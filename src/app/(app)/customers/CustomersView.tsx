@@ -264,7 +264,7 @@ type Props = {
     phase?: string;
     node?: string;
     /** 「全部回收状态」（客户三态开着才给，P-界面-19 ①）：沉睡 / 待回收 / 暂缓回收中 / 不计时；不给 = 不摆这个筛选 */
-    triState?: string;
+    triState?: string; recycleWithin?: string; // recycleWithin = 首页「3 天内回公海」卡点进来（1215A-16），有值才给
     /** 「超过 N 天没跟进」（员工反馈 1I，企业版才有这一格）：天数 */
     idleDays?: string;
     /** 「范围」（客户 11-18 第 12 题）：mine / joined / visible，服务端补过默认；不按范围筛时没有 */
@@ -1349,7 +1349,7 @@ export default function CustomersView({
   const 换项目看法 = (v: "列表" | "看板") => {
     变形起点.current = 少动() ? null : 量变形起点(变形包.current);
     set换项目看法到(v);
-    换客户页看法(v === "看板" ? "board" : "list", router);
+    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : []);
   };
   useLayoutEffect(() => {
     const 包 = 变形包.current;
@@ -1625,11 +1625,8 @@ export default function CustomersView({
               </Tag>
             )}
             {/* 从「数据」页那张卡走进来的：说清这是一个子集，并给一条回到全部的路 */}
-            {本月新增 && (
-              <Tag closable onClose={() => apply({ createdWithin: "" })} color="processing" className="list-chip">
-                只看本月新增
-              </Tag>
-            )}
+            {本月新增 && <Tag closable onClose={() => apply({ createdWithin: "" })} color="processing" className="list-chip">只看本月新增</Tag>}
+            {f.recycleWithin && <Tag closable onClose={() => apply({ recycleWithin: "" })} color="processing" className="list-chip">只看 {f.recycleWithin} 天内回公海的</Tag>}
             {直接推荐 && (
               <Tag closable onClose={() => apply({ directOf: "" })} color="processing" className="list-chip">
                 只看「{直接推荐}」直接带来的 · {total} 位

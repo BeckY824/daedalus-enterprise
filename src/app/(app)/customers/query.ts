@@ -16,6 +16,7 @@ import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
+import { 将回公海条件 } from "./recycle-within";
 import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
@@ -80,6 +81,7 @@ export type 客户条件 = {
   triState?: string;
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16，提醒的临时替代）：正整数天数，口径见 久未跟进条件 */
   idleDays?: string;
+  recycleWithin?: string; // 「3 天内回公海」（首页卡点进来，1215A-16）：只认首页卡那个天数，口径见 recycle-within.ts；客户回收没开时不认（当没筛）
   /**
    * 「范围」（客户 11-18 第 12 题，lib/enterprise/customer-scope.ts）：mine 我负责的 / joined 我参与的 / visible 我可见的（= 不收窄）。
    * 这里只认地址上写明的值、不补默认——默认看角色，客户页（page.tsx）、看板列底（board-actions.ts）先补好再传；企业版才认
@@ -263,6 +265,7 @@ export async function 客户筛选条件(
   // 没带 triState 不读规则（三态关着、没筛时不多一条查询）
   const 三态 = sp.triState ? await 三态筛选条件(sp.triState) : null;
   const 久未跟进 = 久未跟进条件(sp.idleDays);
+  const 将回公海 = await 将回公海条件(sp.recycleWithin, userId);
   const 国家 = 国家条件(sp.country);
   const 范围 = await 客户范围条件(sp.scope, userId);
   // 企业版国家走 addrCountry（上面 国家条件），外贸档案那一层只剩来源
@@ -272,7 +275,7 @@ export async function 客户筛选条件(
   // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
   const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
   return {
-    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
+    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
@@ -481,7 +484,7 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
   // 「我参与的」要按项目组员挑客户，裸 SQL 不另写一份，走老路
   if (sp.scope === "joined" && 企业版()) return null;
-  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays)) return null;
+  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
   if (!kw) return null;

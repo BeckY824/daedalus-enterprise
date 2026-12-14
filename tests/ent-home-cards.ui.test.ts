@@ -26,7 +26,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(数: Record<string, number>): Promise<{ page: Page; errors: string[] }> {
+async function 打开(数: Record<string, number | string[]>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1024, height: 800 }, reducedMotion: "reduce" }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -51,7 +51,7 @@ it("四张卡、顺序、链接；不再有今日待办和「另有 M 条逾期�
     await 卡.nth(i).getByRole("button", { expanded: false }).click();
     链接们.push(await 卡.nth(i).getByRole("link").getAttribute("href"));
   }
-  expect(链接们).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/projects?f=due-soon"]);
+  expect(链接们).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/customers?scope=visible&recycleWithin=3"]);
   // 同一时刻只展开一张
   expect(await page.locator(".home-kpi-card.is-open").count()).toBe(1);
   expect(await page.locator(".home-card-more").count()).toBe(0);
@@ -88,7 +88,7 @@ it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字
   expect(await 数色(1)).not.toBe(await 色("--text-muted", "color"));
   // 说明一行：不折行、不超出卡
   const 说 = await 卡.locator(".home-kpi-note").evaluateAll((es) => es.map((e) => ({ t: e.textContent, h: e.getBoundingClientRect().height, lh: parseFloat(getComputedStyle(e).lineHeight), nw: getComputedStyle(e).whiteSpace })));
-  expect(说.map((x) => x.t)).toEqual(["本月新建 · 含已结束", "S / A 级在推项目", "负责人还没记过沟通", "即将触发自动回收"]);
+  expect(说.map((x) => x.t)).toEqual(["本月新建 · 含已结束", "S / A 级在推项目", "负责人还没记过沟通", "3 天内 · 按客户数"]);
   for (const x of 说) { expect(x.nw).toBe("nowrap"); expect(x.h).toBeLessThanOrEqual(x.lh + 1); }
   // ⓘ：读屏名带完整口径；悬停出浅色浮层（不是黑底）
   const 信息 = 卡.nth(2).locator(".sc-info");
@@ -105,4 +105,28 @@ it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await page.close();
+});
+
+it("3 天内回公海没读出来（取数出错）和没开客户回收分开说：展开写「没读出来，刷新再试」，读屏名同改；别的卡照常有数", async () => {
+  const { page, errors } = await 打开({ "month-new": 1, key: 2, "no-follow": 3, 没读出来: ["due-soon"] });
+  const 卡 = page.locator(".home-cards .home-card");
+  await expect.poll(() => 卡.count()).toBe(4);
+  const 头 = 卡.nth(3).locator(".home-kpi-head");
+  expect(await 头.getAttribute("aria-label")).toContain("没读出来，刷新再试");
+  expect(await 头.getAttribute("aria-label")).not.toContain("没开客户回收");
+  expect(await 卡.nth(3).locator(".home-card-v").innerText()).toBe("—");
+  await 头.click();
+  expect(await 卡.nth(3).locator(".home-kpi-body").innerText()).toContain("没读出来，刷新再试");
+  expect(await 卡.nth(3).innerText()).not.toContain("没开客户回收");
+  expect(await 卡.nth(2).locator(".home-card-v").innerText()).toBe("3");
+  expect(errors).toEqual([]);
+  await page.close();
+  // 没开客户回收（没有 没读出来）：照旧
+  const 没开 = await 打开({ "month-new": 1, key: 2, "no-follow": 3 });
+  const 卡2 = 没开.page.locator(".home-cards .home-card");
+  await 卡2.nth(3).locator(".home-kpi-head").click();
+  expect(await 卡2.nth(3).locator(".home-kpi-body").innerText()).toContain("没开客户回收");
+  expect(await 卡2.nth(3).locator(".home-kpi-head").getAttribute("aria-label")).not.toContain("没读出来");
+  expect(没开.errors).toEqual([]);
+  await 没开.page.close();
 });

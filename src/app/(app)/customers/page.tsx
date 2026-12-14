@@ -59,12 +59,12 @@ import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
 import { 客户页看板条件 } from "./board-query";
-import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
-import { 仅项目列表行们 } from "@/lib/enterprise/project-only-list-rows";
+import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
-import { 三态标们 } from "@/lib/enterprise/tri-state-list";
+import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
+import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 批量可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions";
 
@@ -106,6 +106,7 @@ type SP = Promise<{
   triState?: string;
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16）：正整数天数，口径见 query.ts 久未跟进条件 */
   idleDays?: string;
+  recycleWithin?: string; // 首页「3 天内回公海」卡点进来（1215A-16），口径见 query.ts 将回公海条件
   page?: string;
   pageSize?: string;
   sort?: string;
@@ -253,7 +254,9 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板视图里总数照样要：页头「导出」悬停写「导出 N 位」、空库判定（CustomersView 空库）都用 total，所以总数那条不省
   */
   // 市场角色的看板是上面那套（我分出去的），走到这里的市场角色都是列表
-  const 看板视图 = 按项目 && !子集 && !市场角色 && (await 记的看法()) === "board";
+  // 首页「3 天内回公海」卡点进来（recycleWithin=3，1215A-16）：值有效、客户回收开着才算数；这时一律走客户列表（卡的数是客户数，看板里是项目），不改用户存的看法
+  const 回收天内 = sp.recycleWithin === String(即将逾期天数) && (await 三态界面开着());
+  const 看板视图 = 按项目 && !子集 && !市场角色 && !回收天内 && (await 记的看法()) === "board";
   const 看板P = 看板视图 ? 看板体(me, sp) : null;
   看板P?.catch(() => {});
   // 这两样和总数互不相干，先起（原来总数、公海兜底之后才一个个 await）；出错照样在下面 await 时抛
@@ -334,14 +337,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   */
   // 组织规则（设置缓存里读）：进程下拉的结局叫法、三态开没开都看它
   const 规则P = 按项目 ? 生效组织规则() : null;
-  const 仅项目行P = (async () => {
-    if (!按项目 || 子集 || sp.pool === "1" || 市场角色 || 看板视图 || page !== 1) return undefined;
-    // 三态关着时地址栏带的 triState 列表当没筛（query.ts），这一块也当没筛
-    const 三态关 = !(await 规则P)?.三态.开;
-    const 认的 = Object.entries(sp).filter(([k]) => k in 仅项目筛选口径 && !(k === "triState" && 三态关));
-    const 条件 = 仅项目安全条件({ ...Object.fromEntries(认的), sort: sp.sort });
-    return 条件 ? 仅项目列表行们(me, 条件) : undefined;
-  })();
+  const 仅项目行P = !按项目 || 子集 || sp.pool === "1" || 市场角色 || 看板视图 || page !== 1 ? Promise.resolve(undefined) : 仅项目一小块(me, sp, 规则P, 回收天内);
   仅项目行P.catch(() => {});
   // 这一屏要读的字典先说一声，合成两句（同客户详情，lib/enterprise/dict.ts 预读页面字典）：原来五类各读一遍，每类 2～4 句
   const 直接开表单 = sp.new === "1";
@@ -542,6 +538,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         ...(范围 ? { scope: 范围 } : {}),
         // 三态开着才有「全部回收状态」这一格；关着 filters 和原来一样
         ...(三态开 && !看板视图 ? { triState: sp.triState ?? "" } : {}),
+        // 3 天内回公海（1215A-16）：只在值有效、客户回收开着时给，翻页 / 排序 / 每页条数 / 导出 / 跨页全选都用这份 filters，带着才不会丢
+        ...(回收天内 ? { recycleWithin: sp.recycleWithin } : {}),
         // 企业版才有客户状态这一格（10-28）；别的版本 filters 和原来一样
         ...(企业版() ? { custStatus: sp.custStatus ?? "", customerType: sp.customerType ?? "", archiveTier: sp.archiveTier ?? "", channelId: sp.channelId ?? "", idleDays: sp.idleDays ?? "" } : {}),
       }}
