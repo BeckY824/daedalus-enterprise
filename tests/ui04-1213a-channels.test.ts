@@ -57,7 +57,8 @@ describe("2-一-2d 底表", () => {
 
 describe("分段名原生 title → antd Tooltip + scheme-c 白名单", () => {
   it("环形图例的分段名用 Tooltip，不再带原生 title", () => {
-    expect(面).toContain("<Tooltip title={s.名}><span className=\"chan-dash-ell\">{s.名}</span></Tooltip>");
+    expect(面).toContain("<截才提示 名={s.名} />");
+    expect(面).toContain("<Tooltip title={截 ? 名 : null}>");
     expect(面).not.toContain("title={s.名}>{s.名}");
   });
   it("白名单里 ChannelDash.tsx 的数 = 现在的实数（收紧到底，不留空额）", () => {

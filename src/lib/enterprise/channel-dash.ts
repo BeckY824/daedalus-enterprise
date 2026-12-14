@@ -45,6 +45,11 @@ export type 周期 = (typeof 周期们)[number];
 export const 自定义 = "自定义";
 export type 档 = 周期 | typeof 自定义;
 
+/** 地址栏 view 读成档（1215A-26：时间段写进地址栏，返回、刷新、复制链接都保持）：认不出的、没写的 = 全部 */
+export function 档自地址(view: string | null | undefined): 档 {
+  return view === 自定义 || (周期们 as readonly string[]).includes(view ?? "") ? (view as 档) : "全部";
+}
+
 /** 已判定占同期总线索到这个比例，线索→商机才改用有效线索作分母 */
 export const 判够占比 = 0.5;
 /** 低效预警：同期线索至少这么多才看 */

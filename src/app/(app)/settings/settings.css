@@ -138,6 +138,7 @@
 .ml-count { color: var(--ink-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
 .ml-cell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-tag { margin: 0; }
+.ml-right .ml-cell { text-align: right; }
 @media (max-width: 767px) {
   .ml-range, .ml-search, .ml-type { flex-basis: 100%; max-width: none; }
 }
