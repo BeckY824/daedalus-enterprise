@@ -967,7 +967,7 @@ export default function ProjectDetail({
    * 判无效（dt.invalid，P-界面-42）：一个后果框——后果分条、无效原因点选（字典 invalid，「其他」原地写、必填），
    * 不再先问一道「终止进程？」。服务端按 选的原因("invalid") 核，挡了原因写在框里、框不关
    */
-  /** 市场建的线索在潜客培育 / 线索验证里判无效或终止：不直接结束，送复核（F-079 / E-1290；服务端 lead-verify-terminate.ts 判，这里只改话） */
+  /** 线索在潜客培育 / 线索验证里判无效或终止（销售建的当场结束，其余不直接结束、送复核）（F-079 / E-1290；服务端 lead-verify-terminate.ts 判，这里只改话） */
   const 送复核后果 = (叫: string, 进程: string) => {
     const 给 = p.线索验证?.终止送复核;
     if (!给) return null;
@@ -1044,6 +1044,8 @@ export default function ProjectDetail({
     两边合成一份去重，判「有效」也要的打 •
   */
   const 节点缺 = p.必填 && !p.result ? p.必填.还差 : [];
+  // 停在潜客培育、没在等复核：销售没有「待判定」的事（判无效 / 终止都留在线索验证那一行的入口），不提示「等你判定」也不亮「去处理」；等复核、收到复核结果（待 有值）照常
+  const 潜客没等复核 = !!p.线索验证?.潜客 && !p.线索验证.待;
   const 显示验证缺 = 卡有效沟通 && !p.线索验证?.我能 && !(p.必填 && p.node === 有效线索节点);
   const 叫法到键 = (叫: string) => 必填项们.find((x) => 必填叫法(x.key) === 叫)?.key ?? 叫;
   const 缺项们: { 键: string; 叫: string; 判有效: boolean }[] = [];
@@ -1450,7 +1452,7 @@ export default function ProjectDetail({
         />
       )}
       {/* 线索验证 11-01 挪到项目卡「线索验证」那一行的弹窗里；轮到我判时这里留一句，点了一样开那个框 */}
-      {p.线索验证?.我能 && (
+      {p.线索验证?.我能 && !潜客没等复核 && (
         <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }} data-testid="lead-verify-nudge">
           <span style={{ color: "var(--text-muted)" }}>{p.线索验证.待 ? "这条线索轮到你处理" : "这条线索等你判定"}</span>
           <Button size="small" onClick={() => set验证开着(true)}>打开线索验证</Button>
@@ -1555,7 +1557,7 @@ export default function ProjectDetail({
           <Button type="text" size="small" style={{ paddingInline: 4, marginInlineStart: -4, height: "auto" }} onClick={() => set验证开着(true)} aria-label={`线索验证：${p.线索验证.叫法}，点开查看和操作`} data-testid="lead-verify-row">
             {/* 11-01 会议 §6：结果写成纯字、不套灰框（和下面各行的写法一致） */}
             <span style={{ marginInlineEnd: 4 }} data-testid="lead-verify-result">{p.线索验证.叫法}</span>
-            {p.线索验证.我能 && <span style={{ color: "var(--brand)" }}>去处理</span>}
+            {p.线索验证.我能 && !潜客没等复核 && <span style={{ color: "var(--brand)" }}>去处理</span>}
             <RightOutlined aria-hidden style={{ fontSize: 10, color: "var(--text-muted)" }} />
           </Button>
           <InvalidProofList 凭证们={p.无效凭证 ?? []} />
