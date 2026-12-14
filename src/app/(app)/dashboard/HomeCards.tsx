@@ -27,6 +27,9 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
         const { 名, 说明, 短 } = 首页卡口径[键];
         // 3 天内回公海按客户数；客户回收没开时没有这个数，写「—」（1215A-16）
         const 无数 = 数[键] === undefined && 键 === "due-soon";
+        // 取数出错和没开回收分开说（出错只是这一刻没读出来，刷新再试）
+        const 读失败 = 无数 && !!数.没读出来?.includes(键);
+        const 无数话 = 读失败 ? "没读出来，刷新再试" : "没开客户回收";
         const n = 数[键] ?? 0;
         const 单位 = 键 === "due-soon" ? "客户" : "项目";
         // 有数才着色：快要处理的标橙、正向类标绿；0 就是个灰数。红色只留给已经过期的，这几张都没有
@@ -39,7 +42,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
               type="button"
               className="home-kpi-head"
               aria-expanded={开}
-              aria-label={`${名} ${无数 ? "没开客户回收" : `${n} 个`}，${开 ? "收起" : "展开"}`}
+              aria-label={`${名} ${无数 ? 无数话 : `${n} 个`}，${开 ? "收起" : "展开"}`}
               onClick={() => set开着(开 ? null : 键)}
             >
               <span className="home-card-k">{名}</span>
@@ -53,7 +56,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
             </div>
             {开 && (
               <div className="home-kpi-body">
-                {无数 ? <span className="muted home-kpi-go">没开客户回收</span> : (
+                {无数 ? <span className="muted home-kpi-go">{无数话}</span> : (
                   <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
                     {n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
                     <LinkPending />

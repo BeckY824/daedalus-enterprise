@@ -124,4 +124,35 @@ describe("点卡进客户列表：3 天筛选跟着 filters 走", () => {
     const p = await 页({ scope: "visible", recycleWithin: "3" });
     expect(p.filters.recycleWithin).toBeUndefined();
   });
+
+  it("这一批超过 10 位（共 13 位）：每页 10 条真翻到第 2 页，第 2 页 3 条、总数不变", async () => {
+    for (let i = 0; i < 8; i++) {
+      const c = await prisma.customer.create({ data: { name: `乙多${String(i).padStart(2, "0")}`, phone: `1390000${4000 + i}`, salesOwnerId: 乙.id } });
+      await prisma.entCustomerClock.create({ data: { customerId: c.id, state: "待回收", enteredDay: 加天(今天, -20), blocked: false, poolDueDay: 加天(今天, 1) } });
+    }
+    忘掉企业版范围();
+    const 一 = await 页({ scope: "visible", recycleWithin: "3", pageSize: "10", page: "1" });
+    const 二 = await 页({ scope: "visible", recycleWithin: "3", pageSize: "10", page: "2" });
+    expect(一.total).toBe(13);
+    expect(二.total).toBe(13);
+    expect(一.rows.length).toBe(10);
+    expect(二.rows.length).toBe(3);
+    expect(new Set([...一.rows, ...二.rows].map((r) => r.id)).size).toBe(13);
+    expect(二.filters.recycleWithin).toBe("3");
+  });
+
+  it("带 recycleWithin 切到看板：新地址没有它、cookie = board（看板按项目，不认客户筛选）；CustomersView 切看板时确实传了它", async () => {
+    const { 换客户页看法 } = await import("@/lib/customers-view-pref");
+    const 去过: string[] = [];
+    const 去 = { push: (u: string) => { 去过.push(u); }, refresh: () => { 去过.push("refresh"); } };
+    vi.stubGlobal("document", { cookie: "" });
+    vi.stubGlobal("location", { pathname: "/customers", search: "?scope=visible&recycleWithin=3&page=2" });
+    try {
+      换客户页看法("board", 去, ["recycleWithin"]);
+      expect(去过).toEqual(["/customers?scope=visible"]);
+      expect(document.cookie).toContain("customers-view=board");
+    } finally { vi.unstubAllGlobals(); }
+    const 源 = (await import("node:fs")).readFileSync("src/app/(app)/customers/CustomersView.tsx", "utf8");
+    expect(源).toContain('换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : [])');
+  });
 });

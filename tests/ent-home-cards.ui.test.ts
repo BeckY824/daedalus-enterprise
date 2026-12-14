@@ -26,7 +26,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(数: Record<string, number>): Promise<{ page: Page; errors: string[] }> {
+async function 打开(数: Record<string, number | string[]>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1024, height: 800 }, reducedMotion: "reduce" }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -105,4 +105,28 @@ it("首页定稿（12-07）：独立白卡（细描边 + 柔影）；0 值数字
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   expect(errors).toEqual([]);
   await page.close();
+});
+
+it("3 天内回公海没读出来（取数出错）和没开客户回收分开说：展开写「没读出来，刷新再试」，读屏名同改；别的卡照常有数", async () => {
+  const { page, errors } = await 打开({ "month-new": 1, key: 2, "no-follow": 3, 没读出来: ["due-soon"] });
+  const 卡 = page.locator(".home-cards .home-card");
+  await expect.poll(() => 卡.count()).toBe(4);
+  const 头 = 卡.nth(3).locator(".home-kpi-head");
+  expect(await 头.getAttribute("aria-label")).toContain("没读出来，刷新再试");
+  expect(await 头.getAttribute("aria-label")).not.toContain("没开客户回收");
+  expect(await 卡.nth(3).locator(".home-card-v").innerText()).toBe("—");
+  await 头.click();
+  expect(await 卡.nth(3).locator(".home-kpi-body").innerText()).toContain("没读出来，刷新再试");
+  expect(await 卡.nth(3).innerText()).not.toContain("没开客户回收");
+  expect(await 卡.nth(2).locator(".home-card-v").innerText()).toBe("3");
+  expect(errors).toEqual([]);
+  await page.close();
+  // 没开客户回收（没有 没读出来）：照旧
+  const 没开 = await 打开({ "month-new": 1, key: 2, "no-follow": 3 });
+  const 卡2 = 没开.page.locator(".home-cards .home-card");
+  await 卡2.nth(3).locator(".home-kpi-head").click();
+  expect(await 卡2.nth(3).locator(".home-kpi-body").innerText()).toContain("没开客户回收");
+  expect(await 卡2.nth(3).locator(".home-kpi-head").getAttribute("aria-label")).not.toContain("没读出来");
+  expect(没开.errors).toEqual([]);
+  await 没开.page.close();
 });

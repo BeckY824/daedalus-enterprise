@@ -1348,7 +1348,7 @@ export default function CustomersView({
   const 换项目看法 = (v: "列表" | "看板") => {
     变形起点.current = 少动() ? null : 量变形起点(变形包.current);
     set换项目看法到(v);
-    换客户页看法(v === "看板" ? "board" : "list", router);
+    换客户页看法(v === "看板" ? "board" : "list", router, v === "看板" ? ["recycleWithin"] : []);
   };
   useLayoutEffect(() => {
     const 包 = 变形包.current;

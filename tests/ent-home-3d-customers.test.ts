@@ -7,6 +7,15 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+// 取数出错用例：开了就让 回收匹配们 抛错，别处照旧
+const 炸 = vi.hoisted(() => ({ 开: false }));
+vi.mock("@/lib/agent/recycle-answer", async (原) => {
+  const m = await 原<typeof import("@/lib/agent/recycle-answer")>();
+  return { ...m, 回收匹配们: ((...a: Parameters<typeof m.回收匹配们>) => (炸.开 ? Promise.reject(new Error("库临时读不出")) : m.回收匹配们(...a))) as typeof m.回收匹配们 };
+});
+// 导出要登录的人：用例里按需改（只有导出那条用）
+const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 登录.user, getCurrentUser: async () => 登录.user }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -22,6 +31,8 @@ import { 三态标们 } from "@/lib/enterprise/tri-state-list";
 import { 回收匹配们 } from "@/lib/agent/recycle-answer";
 import { 数首页卡, 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 首页卡链接 } from "@/lib/project/home-cards";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 开始完整导出, 读取完整导出批次 } from "@/app/(app)/customers/export-action";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 
 type 人 = { id: string; name: string; role: string };
@@ -101,6 +112,7 @@ afterAll(async () => { await prisma.$disconnect(); });
 
 
 const 卡数 = (me: 人) => 以谁的身份(me.id, async () => (await 数首页卡({ id: me.id, role: me.role }, 今天时刻(), ["due-soon"]))["due-soon"]);
+const 卡数全 = (me: 人) => 以谁的身份(me.id, () => 数首页卡({ id: me.id, role: me.role }, 今天时刻(), ["due-soon"]));
 const 列表条数 = (me: 人) => 以谁的身份(me.id, async () => prisma.customer.count({ where: await 客户筛选条件({ scope: "visible", recycleWithin: "3" }, me.id) }));
 const 列表名 = (me: 人) => 以谁的身份(me.id, async () => (await prisma.customer.findMany({ where: await 客户筛选条件({ scope: "visible", recycleWithin: "3" }, me.id), select: { name: true } })).map((c) => c.name).sort());
 
@@ -160,5 +172,61 @@ describe("首页 3 天内回公海卡（按客户数）", () => {
     await 开三态(false);
     expect(await 卡数(人们.乙)).toBeUndefined();
     expect(await 列表条数(人们.乙)).toBe(await 以谁的身份(人们.乙.id, async () => prisma.customer.count({ where: await 客户筛选条件({ scope: "visible" }, 人们.乙.id) })));
+  });
+
+  it("教练设了名单（带乙；丙另有 1 位 3 天内的）：卡 = 列表 = 名单内的数（乙 3 位），丙的不算；暂未跟进仍按全员", async () => {
+    await setSetting(教练范围开关key, true);
+    await setSetting(教练范围名单key, { [人们.教练.id]: [人们.乙.id] });
+    忘掉企业版范围();
+    // 暂未跟进：乙、丙各一个在推项目、都没记沟通（统计不按名单收窄，教练卡上两个都数）
+    const 客 = 客户id["乙一天"];
+    for (const [名, 主] of [["乙的项目", 人们.乙.id], ["丙的项目", 人们.丙.id]] as const) await prisma.project.create({ data: { name: 名, customerId: 客, ownerId: 主, creatorId: 主 } });
+    const 卡 = await 以谁的身份(人们.教练.id, () => 数首页卡({ id: 人们.教练.id, role: "SALES" }, 今天时刻(), ["due-soon", "no-follow"]));
+    expect(卡["due-soon"]).toBe(3);
+    expect(await 列表条数(人们.教练)).toBe(3);
+    expect(await 列表名(人们.教练)).toEqual(["乙一天", "乙三天", "乙到期"]);
+    expect(卡["no-follow"]).toBe(2);
+  });
+
+  it("没业务角色、只因入了别人的项目组才看得到客户：卡 = 0、列表 = 0 行（圈里没有人，不是全员）", async () => {
+    const 外人 = await 造人("out", "外人");
+    const p = await prisma.project.create({ data: { name: "乙的项目", customerId: 客户id["乙一天"], ownerId: 人们.乙.id, creatorId: 人们.乙.id } });
+    await prisma.projectMember.create({ data: { projectId: p.id, userId: 外人.id } });
+    忘掉企业版范围();
+    expect(await 卡数(外人)).toBe(0);
+    expect(await 列表条数(外人)).toBe(0);
+    expect(await 列表名(外人)).toEqual([]);
+    expect((await 以谁的身份(外人.id, () => 将回公海的客户们({ id: 外人.id, role: 外人.role }, 今天时刻()))).匹配.length).toBe(0);
+  });
+
+  it("取数抛错：这张卡写「没读出来」（记在 没读出来 里），和「没开客户回收」分开，别的卡照常有数", async () => {
+    const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
+    炸.开 = true;
+    try {
+      const 卡 = await 以谁的身份(人们.乙.id, () => 数首页卡({ id: 人们.乙.id, role: "SALES" }, 今天时刻(), ["due-soon", "month-new"]));
+      expect(卡["due-soon"]).toBeUndefined();
+      expect(卡.没读出来).toEqual(["due-soon"]);
+      expect(卡["month-new"]).toBe(0);
+      expect(错).toHaveBeenCalled();
+    } finally { 炸.开 = false; 错.mockRestore(); }
+    // 没开客户回收：没数，但不记没读出来
+    await 开三态(false);
+    const 没开 = await 卡数全(人们.乙);
+    expect(没开["due-soon"]).toBeUndefined();
+    expect(没开.没读出来).toBeUndefined();
+  });
+
+  it("导出（开始完整导出 / 读取完整导出批次）带 recycleWithin：条数 = 卡（总管理）", async () => {
+    登录.user = { ...登录.user, id: 人们.总.id, name: "总管", role: "SALES" };
+    const 条件 = { scope: "visible", recycleWithin: "3" } as never;
+    const 导出 = await 以谁的身份(人们.总.id, async () => {
+      const 起 = await 开始完整导出(条件);
+      let n = 0;
+      let 游标: string | undefined;
+      do { const r = await 读取完整导出批次(条件, 起.截止, "客户", 游标); n += r.rows.length; 游标 = r.游标 ?? undefined; } while (游标);
+      return { 起, n };
+    });
+    expect(导出.起.客户数).toBe(await 卡数(人们.总));
+    expect(导出.n).toBe(4);
   });
 });

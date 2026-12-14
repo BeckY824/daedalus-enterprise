@@ -305,7 +305,7 @@
       "src/lib/project/db.ts": "6939c89bb2c7592b",
       "src/lib/project/eff-talk.ts": "35d322d7efad33d5",
       "src/lib/project/follow-needs-project.ts": "d5a213b0e7dbfed0",
-      "src/lib/project/home-cards-db.ts": "c3a3bb2869c12fe3",
+      "src/lib/project/home-cards-db.ts": "5424ec8ee1ab811b",
       "src/lib/project/import-history-db.ts": "6438d3429ab1a829",
       "src/lib/project/import-history.ts": "fadacc9e95d16879",
       "src/lib/project/lead-verify.ts": "4410b887158c253c",
