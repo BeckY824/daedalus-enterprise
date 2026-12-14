@@ -132,9 +132,7 @@ export default function ProjectsView({
   页: number;
   每页: number;
   要的页?: string;
-  排序?: string;
-  /** 能不能按金额排（金额藏 / 按行遮的人 = false，金额列不给箭头）；不给 = 能 */
-  金额可排?: boolean;
+  排序?: string; 金额可排?: boolean; // 金额可排：金额藏 / 按行遮的人 = false，金额列不给箭头；不给 = 能
   users: 可选成员[];
   /** f：企业版首页指标卡点进来的筛选（lib/project/home-cards.ts），或首页待办「待分配新线索」点进来的 await-assign，页头标出来、能清掉 */
   filters: { keyword: string; ownerId: string; pool: string; recycled: string; f: string; phase: string; node: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; phone?: string;

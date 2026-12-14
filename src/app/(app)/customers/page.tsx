@@ -21,8 +21,7 @@ import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
-import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
-import { 客户节点分页 } from "./node-sort-page";
+import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间 } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
@@ -241,8 +240,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 页签数P = 子集 ? Promise.resolve(null) : 客户页签数();
   // 中间那两步先抛了的话，这条别成「没人接的拒绝」；它自己出错照样在下面 Promise.all 里抛
   页签数P.catch(() => {});
-  const 企 = 企业版(), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）
-  const 节点排序 = 企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc") ? sp.sort : ""; // 当前节点列只有项目模式有（1214A-sort2）
+  const 企 = 企业版(), 编号排序 = 企 && (sp.sort === "no-asc" || sp.sort === "no-desc") ? sp.sort : "", 节点排序 = 企 && b.projectMode && (sp.sort === "node-asc" || sp.sort === "node-desc") ? sp.sort : ""; // 编号列只有企业版有（T-0158）、当前节点列只有项目模式有（1214A-sort2）
   /** 按转入时间排（12-09，企业版）：in-asc / in-desc，负责人最近一次变成现在这位的时间；新转入的在最前 */
   const 转入排序 = 企 && (sp.sort === "in-asc" || sp.sort === "in-desc") ? sp.sort : "";
   /** 企业版项目模式：客户表格多「当前节点」「项目数」两列和「阶段」「进程」两个筛选（第 3 批） */

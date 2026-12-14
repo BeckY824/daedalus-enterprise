@@ -38,7 +38,7 @@ const 币们 = ["CNY", "USD", "EUR"];
 const 级别们: (string | null)[] = ["S", "A", null, "B", "C", "D"];
 
 const 读 = (谁: 人, sp: Record<string, string>) => 以谁的身份(谁.id, () => 读项目列表(谁, sp));
-const 翻 = async (谁: 人, sort: string, 每页 = 5) => {
+const 翻 = async (谁: 人, sort: string, 每页 = 10) => {
   const 一 = await 读(谁, { sort, page: "1", pageSize: String(每页) });
   const ids = 一.行.map((r) => r.id);
   for (let p = 2; p <= Math.ceil(一.总数 / 每页); p++) ids.push(...(await 读(谁, { sort, page: String(p), pageSize: String(每页) })).行.map((r) => r.id));

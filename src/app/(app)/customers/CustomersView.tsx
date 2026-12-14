@@ -150,8 +150,7 @@ type Props = {
   跟进排序?: string;
   /** 按转入时间排（负责人最近一次变成当前负责人的时间，企业版）：in-asc / in-desc */
   转入排序?: string;
-  节点排序?: string; // 1214A-sort2：node-asc / node-desc（当前节点列）
-  编号排序?: string; 金额可排?: boolean; // T-0158：no-asc / no-desc；金额可排 = false（字段权限「商机金额」藏着）时签约金额列不给排序
+  编号排序?: string; 金额可排?: boolean; 节点排序?: string; // 节点排序：node-asc / node-desc（当前节点列，1214A-sort2）； // T-0158：no-asc / no-desc；金额可排 = false（字段权限「商机金额」藏着）时签约金额列不给排序
   /** 摆不摆「手机号」筛选：电话藏着的人（字段权限 Y27）不摆，服务端也不认。不给 = 摆 */
   能按号码筛?: boolean;
   排序币种?: string;
@@ -1144,8 +1143,7 @@ export default function CustomersView({
       一行放不下省略号，悬停看全（全站 TruncTip）
     */
     ...(项目概况 ? [{
-      title: "当前节点", key: "projectNode", width: 宽(112, 108), 最小宽: 92,
-      sorter: true, sortOrder: 节点排序 === "node-asc" ? "ascend" as const : 节点排序 === "node-desc" ? "descend" as const : null, // 92：四个字的节点名（「方案敲定」）连标签 / 格内边距在偏宽的字体下也放得下（CI 字体曾被截）
+      title: "当前节点", key: "projectNode", width: 宽(112, 108), 最小宽: 92, sorter: true, sortOrder: 节点排序 === "node-asc" ? "ascend" as const : 节点排序 === "node-desc" ? "descend" as const : null, // 92：四个字的节点名（「方案敲定」）连标签 / 格内边距在偏宽的字体下也放得下（CI 字体曾被截）
       render: (_: unknown, r: CustomerRow) => {
         const x = 项目概况[r.id];
         return x?.当前节点
@@ -1780,8 +1778,7 @@ export default function CustomersView({
         }}
         排序={(key, order) => {
           if (key === "signedAmount") apply({ sort: order === "ascend" ? "amount-asc" : order === "descend" ? "amount-desc" : "", sortCurrency: f.sortCurrency || b.currency });
-          if (key === "projectNode") apply({ sort: order === "ascend" ? "node-asc" : order === "descend" ? "node-desc" : "" });
-          if (key === "customerNo") apply({ sort: order === "ascend" ? "no-asc" : order === "descend" ? "no-desc" : "" });
+          if (key === "customerNo") apply({ sort: order === "ascend" ? "no-asc" : order === "descend" ? "no-desc" : "" }); if (key === "projectNode") apply({ sort: order === "ascend" ? "node-asc" : order === "descend" ? "node-desc" : "" });
           if (key === "level") apply({ sort: order === "ascend" ? "level-asc" : order === "descend" ? "level-desc" : "" });
           if (key === "createdAt") apply({ sort: order === "ascend" ? "created-asc" : order === "descend" ? "created-desc" : "" });
           if (key === "transferInAt") apply({ sort: order === "ascend" ? "in-asc" : order === "descend" ? "in-desc" : "" });
