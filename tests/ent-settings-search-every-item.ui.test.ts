@@ -1,0 +1,116 @@
+/**
+ * 1215A-19：设置搜索「每一项」遍历：搜得到、点得过去、落点那一行（页面上 data-set-id 对应元素）在视口内；
+ * 宽度 1280 / 1440 / 390 各量一次目录和内容不横向滚。
+ * 数据全是编的；不用日期。遍历的是系统管理员 + 企业版 + 组织架构有值的页面，
+ * 页面上没渲染出锚的（要真数据才出的卡：业务配置、AI、字典、飞书同步、成员树等，这里的假数据撑不起来）只记日志不判红；
+ * 组织规则、功能开关、数据统计起算日、个人资料这几组用假数据能撑起来，必须落得到（下面「必须落」）。
+ */
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { chromium, type Browser } from "playwright";
+import { 打包, 开页 } from "./settings-ui-kit";
+import { 设置项们, 搜设置 } from "@/lib/enterprise/settings-registry";
+
+let browser: Browser, 页包: string;
+beforeAll(async () => {
+  页包 = await 打包(`
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import V from '@/app/(app)/settings/SettingsView';import {DEFAULT_BUSINESS} from '@/lib/business-config';
+    window.__act=(n)=>({ok:false,error:'不测'});
+    window.__render=(p)=>createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><V business={DEFAULT_BUSINESS} {...p}/></main></div></App>);`);
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 人 = (id: string, name: string) => ({ id, name, email: id, title: "", role: "SALES", active: true, customerCount: 0, oppCount: 0, followCount: 0, 业务角色: ["director"] });
+const 组织架构 = {
+  部门: [], 成员: [], 新建限角色待拦ids: undefined, 能改: true, 是老板: true, 线索不设配额: null,
+  功能开关: { market_judge: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, pool_by_line: false, create_roles: false, paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true, feishu_inbound: false },
+  直写授权未含: false,
+  规则开着: { 按组织看客户: false, 线索分配: false, 字段权限: false, 市场复核: true, 超时自动转: true, 主动放弃: false, 无意义沟通拦: true, 免打扰: true },
+  字段权限: {}, 字段权限挡: null, 改权限: {}, 线索分配: null, 统计起算: null,
+};
+const props = {
+  users: [人("u1", "周宁")], me: { id: "u1", name: "周宁", email: "u1", role: "ADMIN", title: "" },
+  isAdmin: true, 只读: false, 只个人: false, 身份: "系统管理员", 企业版: true, 我的角色: ["director"], 回收站: true,
+  logs: [], llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, aiUsage: [], 机器: null, 导出记录: [], 组织架构,
+};
+
+/** 页面上摆着的段（左目录 tab 的 id = set-tab-<段>） */
+async function 在场段们(page: import("playwright").Page) {
+  const 全 = new Set<string>();
+  const 组们 = await page.locator("[id^='set-grp-']").evaluateAll((els) => els.map((e) => e.id));
+  for (const id of 组们) {
+    await page.locator(`[id="${id}"]`).click();
+    for (const t of await page.locator("[id^='set-tab-']").evaluateAll((els) => els.map((e) => e.id.replace("set-tab-", "")))) 全.add(t);
+  }
+  return 全;
+}
+
+it("1280 / 1440 / 390：目录和内容不横向滚，目录里同时只有一项亮", async () => {
+  for (const w of [1280, 1440, 390]) {
+    const { page, errors } = await 开页(browser, 页包, props, w);
+    try {
+      await page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
+      for (const 组 of ["people", "lead", "data"]) {
+        const 钮 = page.locator(`#set-grp-${组}`);
+        if (await 钮.count()) { await 钮.click(); await page.waitForTimeout(150); }
+        const 横 = await page.evaluate(() => {
+          const nav = document.querySelector(".set-nav") as HTMLElement | null, body = document.querySelector(".set-body") as HTMLElement | null;
+          return { 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 目录: nav ? nav.scrollWidth - nav.clientWidth : 0, 内容: body ? body.scrollWidth - body.clientWidth : 0 };
+        });
+        // 390 宽目录是一排可左右划的小标签（settings.css 有意为之，overflow-x:auto），不算「目录横向滚」；只量页和内容
+        expect(w > 767 ? 横 : { ...横, 目录: 0 }, `${w} 宽 · ${组}`).toEqual({ 页: 0, 目录: 0, 内容: 0 });
+        // 目录同时只一项亮（二级段 .on 至多 1 个；组按钮用 aria-current 至多 1 个）
+        expect(await page.locator(".set-nav-i.on").count(), `${w} 宽 · ${组} 段亮`).toBeLessThanOrEqual(1);
+        expect(await page.locator(".set-nav-grp[aria-current='true']").count(), `${w} 宽 · ${组} 组亮`).toBe(1);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 120_000);
+
+for (const w of [1280, 390]) {
+  it(`${w} 宽：每一项都搜得到、点得过去、落点那行在视口内`, async () => {
+    const { page, errors } = await 开页(browser, 页包, props, w);
+    try {
+      const 栏出错 = new Set<string>();
+      page.on("console", (m) => { const t = m.text(); const g = t.match(/设置页「(\w+)」这一栏出错/); if (m.type() === "error" && g) 栏出错.add(g[1]); });
+      await page.getByRole("searchbox", { name: "搜索设置" }).waitFor();
+      const 在场 = await 在场段们(page);
+      const 框 = page.getByRole("searchbox", { name: "搜索设置" });
+      const 搜不到: string[] = [], 没落点: string[] = [], 屏外: string[] = [];
+      let 试了 = 0;
+      for (const 项 of 设置项们) {
+        if (项.类型 === "按钮" || 项.id.includes(".act.")) continue;
+        const 命中 = 搜设置(项.名, 在场, { 企业版: true }).find((h) => h.项.id === 项.id);
+        if (!命中) { if ([项.段, ...(项.也在段 ?? [])].some((k) => 在场.has(k))) 搜不到.push(项.id); continue; }
+        试了++;
+        await 框.fill(项.名);
+        const 钮 = page.locator(`[data-set-hit="${项.id}"]`);
+        if (!(await 钮.count())) { 搜不到.push(`${项.id}（页面结果里没有）`); continue; }
+        await 钮.first().click();
+        const 落 = page.locator(`[data-set-id="${项.锚}"], [id="${项.锚}"]`).first();
+        try { await 落.waitFor({ timeout: 2500 }); } catch { 没落点.push(项.id); continue; }
+        // 跳转后补对齐最长到 1.6 秒：先等 0.8 秒看一次，不在内再等到 2 秒看第二次（省总时长）
+        const 量 = () => 落.evaluate((el) => { const b = el.getBoundingClientRect(); return { top: b.top, bottom: b.bottom, h: b.height, vh: window.innerHeight }; });
+        // 行比视口还高的（整块卡）只要求顶边在视口内
+        const 在 = (r: Awaited<ReturnType<typeof 量>>) => (r.h > r.vh ? r.top >= 0 && r.top < r.vh : r.top >= 0 && r.bottom <= r.vh);
+        await page.waitForTimeout(800);
+        let r = await 量();
+        if (!在(r)) { await page.waitForTimeout(1200); r = await 量(); }
+        const 在内 = 在(r);
+        if (!在内) 屏外.push(`${项.id}(top ${Math.round(r.top)} bottom ${Math.round(r.bottom)} / ${r.vh})`);
+        await 框.fill("");
+      }
+      console.log(`[${w}] 试了 ${试了}；搜不到 ${搜不到.length}；没落点 ${没落点.length}；屏外 ${屏外.length}`);
+      console.log(JSON.stringify({ 搜不到, 没落点, 屏外, 栏出错: [...栏出错] }));
+      expect(试了).toBeGreaterThan(50);
+      const 必须落 = 设置项们.filter((x) => /^(org\.rule\.|org\.switch\.|org\.stats_start|profile\.name)/.test(x.id) && !x.id.endsWith("no_quota")).map((x) => x.id);
+      expect(必须落.length).toBeGreaterThan(10);
+      expect(没落点.filter((id) => 必须落.includes(id)), "该落得到的项没落点").toEqual([]);
+      expect(搜不到, "搜不到").toEqual([]);
+      expect(屏外, "落点不在视口内").toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 1_500_000);
+}
