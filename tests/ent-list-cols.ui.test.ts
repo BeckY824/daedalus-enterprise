@@ -83,6 +83,44 @@ it("DataList：「恢复默认」回到管理员那套；没设过管理员默�
   await 没设.page.close();
 });
 
+it("DataList：管理员设了、个人第一次勾一列 = 只多这一列（管理员没选的默认列不冒出来）；之后管理员改默认不影响；恢复默认回管理员那套", async () => {
+  const 管 = { "ui-cols-t": ["a", "c"] };
+  const { page } = await 开表({ 管理员: 管 });
+  expect(await 表头(page)).toEqual(["名字", "列A", "列C", "操作"]);
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.getByRole("checkbox", { name: "列D" }).check();
+  expect(await 表头(page)).toEqual(["名字", "列A", "列C", "列D", "操作"]);
+  const 存 = JSON.parse((await page.evaluate(() => localStorage.getItem("list-cols:ui-cols-t"))) as string) as string[];
+  await page.close();
+  // 之后管理员改了默认：自己调过的人不变（和刚才一样）
+  const 改后 = await 开表({ 管理员: { "ui-cols-t": ["b"] } }, 存);
+  expect(await 表头(改后.page)).toEqual(["名字", "列A", "列C", "列D", "操作"]);
+  // 恢复默认 = 回到管理员（新）那一套
+  await 改后.page.getByRole("button", { name: "选择要显示的列" }).click();
+  await 改后.page.getByTestId("list-cols-reset").click();
+  expect(await 表头(改后.page)).toEqual(["名字", "列B", "操作"]);
+  await 改后.page.close();
+});
+
+it("DataList：管理员设了、个人第一次去掉一列 = 只少这一列", async () => {
+  const { page } = await 开表({ 管理员: { "ui-cols-t": ["a", "c"] } });
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.getByRole("checkbox", { name: "列A" }).uncheck();
+  expect(await 表头(page)).toEqual(["名字", "列C", "操作"]);
+  await page.close();
+});
+
+it("DataList：没设管理员默认的公司，第一次勾一列和从前一样（A B D + 勾的 C）；老数据读回不变", async () => {
+  const { page } = await 开表({});
+  await page.getByRole("button", { name: "选择要显示的列" }).click();
+  await page.getByRole("checkbox", { name: "列C" }).check();
+  expect(await 表头(page)).toEqual(["名字", "列A", "列B", "列C", "列D", "操作"]);
+  await page.close();
+  const 老 = await 开表({}, ["b", "-a"]);
+  expect(await 表头(老.page)).toEqual(["名字", "列B", "列D", "操作"]);
+  await 老.page.close();
+});
+
 const 卡props = (能改: boolean) => ({ 能改, 表: { customers: { sales: ["phone", "customerNo"] } } });
 for (const w of [1440, 1280, 390]) {
   it(`设置卡 ${w}：下拉、列名格、保存都在视口内不横滚；选角色、勾列、保存交出整份`, async () => {
