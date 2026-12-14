@@ -29,7 +29,7 @@ import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 存回收上限, 记回收, 解除回收暂停 } from "@/lib/enterprise/recycle-cap";
-import { 手动暂停自建话, 回收满自建话 } from "@/lib/enterprise/receive-pause";
+import { 手动暂停自建话 } from "@/lib/enterprise/receive-pause";
 import { 自建提前话 } from "@/lib/enterprise/receive-create-ui";
 import { 自建不接收话 } from "@/lib/enterprise/receive-create";
 import { BUSINESS_PRESETS } from "@/lib/business-config";
@@ -62,7 +62,7 @@ const 行数 = async () => ({ 客户: await prisma.customer.count(), 项目: awa
 const 成了 = (r: unknown) => (r as { ok?: boolean }).ok === true;
 
 type 态 = "暂停" | "禁止" | "回收满" | "本人关";
-const 话of = (t: 态): string => (t === "回收满" ? 回收满自建话 : t === "本人关" ? 自建不接收话 : 手动暂停自建话(t));
+const 话of = (t: 态): string => (t === "本人关" ? 自建不接收话 : t === "回收满" ? "" : 手动暂停自建话(t));
 const 进入 = async (u: 人, t: 态) => {
   if (t === "本人关") await 存本人接收(u.id, { 接收: false });
   else if (t === "回收满") {
@@ -82,7 +82,7 @@ const 离开 = async (u: 人, t: 态) => {
   invalidateSettingsCache();
 };
 const 拦了 = (r: unknown, t: 态) => (r as { ok?: boolean; error?: string }).ok === false && (r as { error?: string }).error === 话of(t);
-const 全部态: 态[] = ["暂停", "回收满", "本人关"]; // 1215A-06c：「禁止」不管自建（只挡自动、指定），单独一条用例
+const 全部态: 态[] = ["暂停", "本人关"]; // 1215A-06c：「禁止」不管自建（只挡自动、指定），单独一条用例；1215A-06e：「回收满」也不拦自建，单独一组
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -169,16 +169,16 @@ describe("两人同时：以服务端提交那一刻的状态为准", () => {
   });
   it("存着的草稿 / 已填内容：被拦时库里不落行，同一份入参恢复后原样能建（不丢内容在前端，服务端只给原因）", async () => {
     const 入参 = 客户入参(销售.id, "草稿客户");
-    await 进入(销售, "回收满");
-    expect(拦了(await 以(销售, () => saveCustomer(入参 as never)), "回收满")).toBe(true);
+    await 进入(销售, "暂停");
+    expect(拦了(await 以(销售, () => saveCustomer(入参 as never)), "暂停")).toBe(true);
     expect(await prisma.customer.count({ where: { name: "草稿客户" } })).toBe(0);
-    await 离开(销售, "回收满");
+    await 离开(销售, "暂停");
     expect(成了(await 以(销售, () => saveCustomer(入参 as never)))).toBe(true);
     expect(await prisma.customer.count({ where: { name: "草稿客户" } })).toBe(1);
   });
 });
 
-describe("规则「线索分配」没开：手动暂停不管（和指定同一口径）；回收满照拦", () => {
+describe("规则「线索分配」没开：手动暂停不管（和指定同一口径）", () => {
   it("规则关着 + 手动暂停 → 照建", async () => {
     await setSetting(规则.线索分配.key, false);
     await setSetting(自动分配不参与key, { [销售.id]: "暂停" });
@@ -193,5 +193,39 @@ describe("手动禁止（1215A-06c）：自己新建照旧放行", () => {
     expect(await 自建提前话(销售.id)).toBeNull();
     expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "禁止自建") as never)))).toBe(true);
     expect(await prisma.customer.count({ where: { name: "禁止自建" } })).toBe(1);
+  });
+});
+
+describe("回收满（1215A-06e）：不拦本人自己新建；回收满 + 手动暂停 = 拦（话是手动暂停那句）", () => {
+  it("回收满的人新建客户 / 建档向导 / 客户下新建项目 / 提前提示 / Excel 导入落自己名下：都不拦", async () => {
+    const c = await prisma.customer.create({ data: { name: "自己的客户", phone: 新号(), salesOwnerId: 销售.id, bizLine: "内贸" } });
+    await 进入(销售, "回收满");
+    await 进入(总管理, "回收满");
+    expect(await 自建提前话(销售.id)).toBeNull();
+    expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "回收满自建") as never)))).toBe(true);
+    expect(成了(await 以(销售, () => 建档向导(向导入参(销售.id, "回收满向导"))))).toBe(true);
+    expect(成了(await 以(销售, () => 建档只建客户(只建入参(销售.id, "回收满只建"))))).toBe(true);
+    const 项目入参 = { customerId: c.id, 项目: { name: "新一单", amount: 0, currency: "CNY", ownerId: 销售.id, 业务线: "内贸" }, 跟进 } as never;
+    expect(成了(await 以(销售, () => 给客户建项目(项目入参)))).toBe(true);
+    const 表头 = ["姓名", "手机"];
+    const 方案 = { 表头, 数据: [["回收满导入", 新号()]], 映射: 猜列(表头, 字段表(BUSINESS_PRESETS["通用销售"])), 重复行: "补空" as const };
+    const 看 = await 以(总管理, () => 预览导入(方案));
+    if (!看.ok) throw new Error(看.error);
+    expect(看.预览.新建被拦).toBeUndefined();
+    const 开 = await 以(总管理, () => 执行导入(方案, "c.xlsx"));
+    if (!开.ok) throw new Error(开.error);
+    expect(开.新建).toBe(1);
+  });
+  it("回收满 + 手动暂停 同一人：拦、话用手动暂停那句；手动暂停恢复后即放行", async () => {
+    await 进入(销售, "回收满");
+    await 进入(销售, "暂停");
+    const 前 = await 行数();
+    const r = await 以(销售, () => saveCustomer(客户入参(销售.id, "两样都有") as never));
+    expect((r as { ok?: boolean }).ok).toBe(false);
+    expect((r as { error?: string }).error).toBe(手动暂停自建话("暂停"));
+    expect(await 自建提前话(销售.id)).toBe(手动暂停自建话("暂停"));
+    expect(await 行数()).toEqual(前);
+    await 离开(销售, "暂停");
+    expect(成了(await 以(销售, () => saveCustomer(客户入参(销售.id, "只剩回收满") as never)))).toBe(true);
   });
 });
