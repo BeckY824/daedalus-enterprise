@@ -126,7 +126,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   if (在.length === 0) return null;
   const 有写 = 写了.length > 0;
   const 有待 = 待.length > 0;
-  const 已写摘要 = 写了.map((p) => describeProposal(p, b.customer, 字段表, b)).join("；");
+  const 已写摘要 = 写了.map((p) => 况(p)?.结果话 ?? describeProposal(p, b.customer, 字段表, b)).join("；");
 
   /* 待确认和写完两种样子用同一棵树：卡片挂在同一个位置上，换样子时不重挂（重挂会丢掉卡里刚建的那些记号） */
   return (

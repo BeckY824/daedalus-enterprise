@@ -96,7 +96,7 @@ export type 同事号 = { 类型: string; 值: string; 负责人名: string; 交
 export type 我名下客户 = { id: string; 名: string };
 /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」），卡上落印下面一行；推进那句另走 推进，这里不带 */
 /** 推进：写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
-export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string;
+export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string; /** 服务端回话里的真实结果（项目卡：已送市场复核 / 已判无效…），卡上「已写入」那行取它 */ 结果话?: string;
   /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
   直达?: Record<string, string>;
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */

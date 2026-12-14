@@ -18,6 +18,7 @@ import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
 import { 读线索验证, 待我复核的 } from "../project/lead-verify";
+import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal, missingFields } from "./proposals";
@@ -227,7 +228,10 @@ export const 项目写工具: Tool[] = [
       const 类 = str(a.异常类别, 30);
       if (类 && !类们.includes(类)) return { summary: "异常类别不认得", data: { error: `没有异常类别「${类}」，可选：${类们.join(" / ")}` } };
       const 到of = new Map(能.map((x) => [x.p.id, x.认.ok ? x.认.到 : null]));
-      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node }));
+      // 判无效的预告：服务端按 改送市场复核 同一套判法算好带进卡（市场成员负责 / 待分配 / 仅记录用 = 照旧直接结束），前端不另判
+      const 预告of = new Map<string, string>();
+      for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
+      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(预告of.has(p.id) ? { 判无效预告: 预告of.get(p.id) } : {}) }));
       return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, reason: a.reason });
     },
   },

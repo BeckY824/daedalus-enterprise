@@ -6,7 +6,7 @@ import { scheduleValue } from "./schedule-date";
 import { 负责人显示名 } from "@/lib/pool";
 import { 今天零点, 逾期条件 } from "./overdue";
 import { prisma, defaultClient } from "./prisma";
-import { 限定的我 } from "./team-scope";
+import { 限定的我, 组员只看自己条件 } from "./team-scope";
 import { 毫秒, 第几天 } from "./dashboard-sql";
 import { 缓存着 } from "./home-cache";
 import { dayjs } from "./utils";
@@ -28,6 +28,8 @@ type 沉睡取法 = { 前几名: number } | null;
  */
 async function allWatchlist(now = dayjs(), 范围: { ownerId?: string } = {}, 取法: 沉睡取法 = null): Promise<{ items: WatchItem[]; total: number }> {
   const 谁的 = 范围.ownerId;
+  // E-1218：项目组员（不是客户负责人 / 项目负责人）问「团队」逾期时，别人在他那位客户上建的计划不给（只给自己的）；给了 ownerId 的本来只看自己
+  const 收窄 = 谁的 ? null : await 组员只看自己条件(defaultClient);
   /*
     沉睡客户先在库里粗筛一道（2026-10-24 企业版压测：10 万客户全取回来再算天数要一秒多）。
     只筛掉「肯定不到 STALE_DAYS 天」的：最近那一刻离现在不到 12 个 24 小时，
@@ -40,7 +42,7 @@ async function allWatchlist(now = dayjs(), 范围: { ownerId?: string } = {}, �
     buildWatchlist(input, now.toDate(), business.customer, (v) => statusLabel(business, v), Infinity);
 
   if (!边界) {
-    const [别的, customers, business] = await Promise.all([取别的({ 谁的, now }), 取沉睡客户({ 谁的, 肯定没睡, now }), businessP]);
+    const [别的, customers, business] = await Promise.all([取别的({ 谁的, now, 收窄 }), 取沉睡客户({ 谁的, 肯定没睡, now }), businessP]);
     const items = 判({ ...别的, customers }, business);
     return { items, total: items.length };
   }
@@ -57,8 +59,9 @@ async function allWatchlist(now = dayjs(), 范围: { ownerId?: string } = {}, �
     原料只按日子变（逾期、超期按今天零点，天数按日历天，都是业务钟），key 里带业务日零点。
     重叠那句和沉睡那句一样含「此刻」（跟进时间写在未来的客户），同样随缓存最多晚 30 秒
   */
-  const 别的P = 缓存着(`盯盘别的:${谁的 ?? ""}:${今天零点(now.toDate()).valueOf()}`, async () => {
-    const [别的, business] = await Promise.all([取别的({ 谁的, now }), businessP]);
+  // 带「组员只看自己」的人各算各的（条件里带着本人 id，进 key），不和不限定的人共用一份
+  const 别的P = 缓存着(`盯盘别的:${谁的 ?? ""}:${收窄 ? JSON.stringify(收窄) : ""}:${今天零点(now.toDate()).valueOf()}`, async () => {
+    const [别的, business] = await Promise.all([取别的({ 谁的, now, 收窄 }), businessP]);
     const 清单 = 判({ ...别的, customers: [] }, business);
     const 按客户 = new Map(清单.map((x) => [x.customerId, x]));
     return { 清单, 按客户, 重叠: await 沉睡q.重叠([...按客户.keys()]) };
@@ -71,11 +74,11 @@ async function allWatchlist(now = dayjs(), 范围: { ownerId?: string } = {}, �
 /**
  * 逾期计划这一样原料（订单节点 2026-10-28 随开关一起删了；停滞商机 11-11 不再取：企业版只用项目，商机表由启动清理清空）
  */
-async function 取别的(a: { 谁的?: string; now: Dayjs }): Promise<Omit<SentinelInput, "customers">> {
-  const { 谁的, now } = a;
+async function 取别的(a: { 谁的?: string; now: Dayjs; 收窄?: Record<string, unknown> | null }): Promise<Omit<SentinelInput, "customers">> {
+  const { 谁的, now, 收窄 } = a;
   const overduePlans = await prisma.followPlan.findMany({
       // 逾期按今天零点算，和首页、左栏角标、计划页一个口径（lib/overdue.ts）：今天上午没做的还算今天的
-      where: 逾期条件({ ownerId: 谁的 }, now.toDate()).plan,
+      where: { ...逾期条件({ ownerId: 谁的 }, now.toDate()).plan, ...(收窄 ? { AND: [收窄] } : {}) },
       select: { subject: true, plannedAt: true, plannedOn: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { name: true } } },
   });
   return {

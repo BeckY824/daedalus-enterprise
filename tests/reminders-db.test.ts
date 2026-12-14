@@ -28,9 +28,11 @@ describe("真库：计划改删、跟进提醒顺带建的待办", () => {
   });
   const 摘要 = async (now: Date) => 算提醒(await 取提醒项("tester-id"), now);
   const 一小时后 = () => {
-    const t = new Date(Math.ceil((Date.now() + 3_600_000) / 60_000) * 60_000 + 7 * 60_000);
-    // 落在本机零点整就不算「定了时刻」，挪一分钟
-    return t.getHours() === 0 && t.getMinutes() === 0 ? new Date(t.getTime() + 60_000) : t;
+    // 取「明天本机 10:07」：必在将来，且 +30 分钟也不跨午夜、不落在零点整（原写法 now+1h 在本机 23 点后会让 t2 跨到次日）
+    const t = new Date(Date.now());
+    t.setDate(t.getDate() + 1);
+    t.setHours(10, 7, 0, 0);
+    return t;
   };
 
   it("savePlan 改时间：定时里换成新时刻；deletePlan 之后定时里没了、数也少了", async () => {

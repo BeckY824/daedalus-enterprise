@@ -57,6 +57,8 @@ const ACTION_LABEL: Record<string, string> = {
   "clear-commission": "清提成",
   // 应用场景包的总留痕（P2-L3k，settings/scene-pack-actions.ts；对象仍是 Setting、entityId scenePack）
   "scene-pack": "应用场景包", "scene-pack-undo": "撤回场景包",
+  // 公海捞取记法（1215A-07，lib/enterprise/pool-way.ts）：客户 / 项目的分配方式因公海领走、分走（及撤销）而变，原值在摘要里
+  "pool-way": "分配方式变更（公海）",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
@@ -84,7 +86,7 @@ const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r
 const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_helpful: "default", ai_undo: "default",
-  pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
+  pool: "default", claim: "cyan", "pool-way": "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
   "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-base": "gold", "settle-revoke-commission": "warning", "settle-migrate": "default", "settle-migrate-revert": "warning",

@@ -365,7 +365,7 @@ describe("只领旧项目（查重领取口径.新建线索项目 = false，好�
     // 从线索公海带出来的那条不计本月已分（同 assign-actions：counted && !pooledAt）
     expect(记[0]).toMatchObject({ projectId: 晚, toUserId: 甲.id, byUserId: 市场.id, counted: false, way: "自动分配", line: "内贸" });
     expect(await 本月已分(甲.id)).toBe(0);
-    expect((await prisma.auditLog.findFirst({ where: { entity: "Project", entityId: 晚 } }))?.summary).toContain("，不计数");
+    expect((await prisma.auditLog.findFirst({ where: { entity: "Project", entityId: 晚, action: { not: "pool-way" } } }))?.summary).toContain("，不计数");
     const 跟进 = await prisma.followUp.findMany({ where: { customerId: c.id }, include: { projectNode: true } });
     expect(跟进).toHaveLength(1);
     expect(跟进[0]).toMatchObject({ ownerId: 市场.id, content: "客户来电咨询报价", type: "PHONE" });
@@ -389,6 +389,22 @@ describe("只领旧项目（查重领取口径.新建线索项目 = false，好�
     if (!r.ok) throw new Error(r.error);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 晚 } })).assignMode).toBe("自动分配");
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).assignWay).toBe("公海捞取");
+  });
+
+  it("1215A-07b 查重领取（pool-actions 1275）：客户记公海捞取、项目照 F-016 记自动分配，各一条历史，不出现「改成公海捞取又改成自动分配」两条", async () => {
+    const c = await 公海客户(总管.id);
+    await prisma.customer.update({ where: { id: c.id }, data: { assignWay: "暂不分配" } });
+    const 晚 = await 公海项目(c.id, 总管.id, new Date(1_700_000_000_000));
+    await prisma.project.update({ where: { id: 晚 }, data: { assignMode: "个人自持" } });
+    当(市场);
+    const r = await 查重领取("手机号", c.号, 沟通());
+    if (!r.ok) throw new Error(r.error);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).assignWay).toBe("公海捞取");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 晚 } })).assignMode).toBe("自动分配");
+    const 客史 = await prisma.auditLog.findMany({ where: { entity: "Customer", entityId: c.id, action: "pool-way" } });
+    const 项史 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: 晚, action: "pool-way" } });
+    expect(客史.map((x) => x.summary)).toEqual(["分配方式：暂不分配 → 公海捞取（从公海分走）"]);
+    expect(项史.map((x) => x.summary)).toEqual(["分配方式：个人自持 → 自动分配（从公海分走）"]);
   });
 
   it("零项目客户：出公海补潜客培育那一条，分配方式自动分配，沟通挂在它上面", async () => {

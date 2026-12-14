@@ -4,11 +4,12 @@
  * 服务端判（projects/actions.ts 的 终止项目进程、改项目节点 先问这里），界面只是跟着改话。
  *
  * 照旧直接结束、不进这里的：系统代推 / 到期落定、市场判定判不合格选终止（lib 终止进程 的 市场判定终止）、负责人还是市场成员（市场自己名下没分出去的）、
- * 待分配占位、项目合并、复核 / 终判判死、数据脚本（都不走 actions 这两个入口）；销售 / 系统 / 导入 / 总管理建的项目 = 照旧。线索推进及以后照旧（不在潜客培育 / 线索验证）。
+ * 待分配占位（占位人自己点会被拦「待分配不能动」，管理员 / 能分配的人点才直接结束）、项目合并、复核 / 终判判死、数据脚本（都不走 actions 这两个入口）；销售 / 系统 / 导入 / 总管理建的项目 = 照旧。线索推进及以后照旧（不在潜客培育 / 线索验证）。
  */
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, type 谁, type 结果 } from "./lead-verify";
+import { 在潜客培育, 在验证, 读当前, 可判无效, 能拍板, 创建人是销售, 销售初判, 无效交给, type 谁, type 结果 } from "./lead-verify";
+import { 读组织 } from "@/lib/enterprise/org";
 
 export type 终止附 = { 无效原因?: string | null; 备注?: string | null; 凭证?: string | null };
 export type 送复核结果 = 结果 & { 送复核?: "市场复核" | "总管理终判"; 已结束?: true };
@@ -31,4 +32,19 @@ export async function 改送市场复核(me: 谁, projectId: unknown, 附: 终�
   // 销售建的初判即终判：当场结束，不送审（不带 送复核）
   const 终 = 创建人是销售(org, p.creatorId, await 读市场成员们(org));
   return r.ok ? (终 ? { ...r, 已结束: true as const } : { ...r, 送复核: 交给 }) : r;
+}
+
+export type 判无效预告 = "当场结束" | "送市场复核" | "送管理员最终确认" | "已在等复核" | "照旧";
+
+/**
+ * 首页 AI 卡出卡时的预告（F-079 尾巴）：和 改送市场复核 同一套判法（可判无效 + 创建人是销售 + 无效交给），不在前端另判。
+ * 照旧 = 这一条不走判无效（市场成员负责、待分配、仅记录用；有权限的人点确认直接结束，待分配占位人本人点会被拒）；已在等复核 = 卡上写「已在等复核」，不写「会送」；确认时仍以服务端那一刻的状态为准
+ */
+export async function 算判无效预告(p: { id?: string; ownerId: string; creatorId: string; awaitAssignAt: Date | null; source?: string | null; phase?: string; node?: string }): Promise<判无效预告> {
+  const org = await 读组织();
+  if (!可判无效(org, p)) return "照旧";
+  // 已经在等复核 / 等销售处理：不会再送，写「已在等复核」（确认时 改节点 的等复核拦会说话）
+  if (p.id) { const { v, 待 } = await 读当前(p.id); if (待 || v?.pending) return "已在等复核"; }
+  if (创建人是销售(org, p.creatorId, await 读市场成员们(org))) return "当场结束";
+  return (await 无效交给(org)) === "总管理终判" ? "送管理员最终确认" : "送市场复核";
 }
