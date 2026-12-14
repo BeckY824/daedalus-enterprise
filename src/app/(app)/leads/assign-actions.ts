@@ -424,7 +424,7 @@ async function 分项目给(
     await 记转让(tx, p, me.id, 原, input.toUserId, "transfer", 接上待办痕(`分配方式：${input.way}${input.备注 ? `；${input.备注}` : ""}`, 待办痕(带待办, 几条)));
     await 勾掉将回收提醒(tx, 规则, { ...p, ownerId: input.toUserId }, new Date());
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
-    if (整包) { await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign"); await 写项目公海捞取(tx, [p.id], me.id, "分配", { [p.id]: p.assignMode ?? null }); } // 1215A-07c：被点的这个项目（原来也在公海）也记公海捞取，原值取分之前读到的（「暂不分配」上面可能已改掉）
+    if (整包) { await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign"); if (p.pooledAt) await 写项目公海捞取(tx, [p.id], me.id, "分配", { [p.id]: p.assignMode ?? null }); } // 1215A-07c/07d：被点的这个项目自己也在公海才记公海捞取（原值取分之前读到的，「暂不分配」上面可能已改掉）；还在同事名下的不写、不记历史
     else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办);
     const 转 = !整包 && 市场转客户 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way) : undefined;
     // 流转线（32G）：市场分配 / 管理指定写线（自动按方向、手动按操作人认），超时转不改。整包出公海的，客户名下跟着进手的项目一起写

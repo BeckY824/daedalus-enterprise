@@ -155,6 +155,17 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect(await 历史of("Project", p)).toHaveLength(0);
   });
 
+  it("1215A-07d 客户在公海、被点的线索没进公海（还在同事名下）：分出去照原规则，不是公海捞取，没有公海捞取历史；客户照旧整包出公海", async () => {
+    const { c } = await 公海客户("个人自持", "指定分配");
+    const 点的 = await 项目(c, 乙.id, { phase: "线索", assignMode: "个人自持" });
+    expect(await 以(总管, () => 分配线索({ projectId: 点的, toUserId: 丙.id }))).toMatchObject({ ok: true });
+    expect(await 方式of(点的)).toBe("个人自持");
+    expect(await 历史of("Project", 点的)).toHaveLength(0);
+    const 记 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: 点的 }, select: { way: true } });
+    expect(记.way).not.toBe("公海捞取");
+    expect(await 分配of(c)).toBe("公海捞取");
+  });
+
   it("1215A-07c 领取后字典「公海捞取」改名：撤销仍按历史里存的当时叫法还原，客户和项目都还", async () => {
     const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
     const r = await 以(丙, () => 领取([c]));
