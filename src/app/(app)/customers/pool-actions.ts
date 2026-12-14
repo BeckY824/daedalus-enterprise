@@ -61,6 +61,7 @@ import { 客户退回前查联系方式, 退回号码种类表 } from "@/lib/ent
 import { 还负责人 } from "@/lib/project/owner-write";
 import { 要补潜客培育, 零项目客户补潜客培育, 撤回补的潜客培育 } from "@/lib/project/nurture";
 import { 系统分配方式 } from "@/lib/project/proj-fields";
+import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";
 import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原值 } from "@/lib/enterprise/customer-assign-way";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 验号码 } from "@/lib/enterprise/contact-format";
@@ -579,13 +580,14 @@ async function 公海客户出手(
         await tx.customerClaim.upsert({ where: { customerId: id }, update: { userId: 给, at: new Date(), prevCustStatus: null }, create: { customerId: id, userId: 给 } });
         await tx.customerPool.deleteMany({ where: { customerId: id } });
         // 出客户公海归 给：客户分配记「公海捞取」（领取、分配公海都是，customer-assign-way.ts）；盖掉的原值带回去，撤销按它还
-        const 分 = await 写公海捞取(tx, id);
+        const 分 = await 写公海捞取(tx, id, { 操作人, 事由: kind === "pool-assign" ? "分配" : "领取", db: tx });
         到.push({ id, 值: c.salesOwnerId, ...(分 ? { 分: 分.原 } : {}) });
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
       // 企业版：名下放在项目公海里的项目一起归他（领客户即领项目，pool-link.ts）
       const 留数 = { 留公海: 0 };
       const 公海项目 = 企业版() && 公海规则.领客户带走公海里的项目 && 到.length ? await 带走公海项目(tx, 到.map((x) => x.id), 给, 操作人, 带待办, 附?.公海项目痕 ?? (kind === "pool-assign" && 操作人 !== 给 ? 公海分配痕 : null), 冷却, undefined, 留数) : [];
+      await 写项目公海捞取(tx, 公海项目, 操作人, kind === "pool-assign" ? "分配" : "领取"); // 1215A-07：带走的公海项目分配方式也记公海捞取，原值记历史
       // 公海按业务线开着：别线的公海项目留在公海，横幅按实际带走算（E-494 S8）
       if (留数.留公海) 数.留公海 = (数.留公海 ?? 0) + 留数.留公海;
       return { 到, 数, 记下, 公海项目 };
@@ -934,7 +936,7 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       const 还 = await tx.customer.updateMany({ where: { id: x.id, salesOwnerId: 现 }, data: { salesOwnerId: x.值 } });
       if (!还.count) throw new Error(负责人被改过);
       // 出公海时盖成「公海捞取」的客户分配还回原值（P-撤销-01）
-      await 还公海捞取前的客户分配(tx, x.id, x.分);
+      await 还公海捞取前的客户分配(tx, x.id, x.分, { 操作人: me.id, 事由: 动作 === "分配" ? "撤销分配" : "撤销领取", db: tx });
       // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
       const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
       const 原状态 = 领?.userId === 现 ? 读原状态(领.prevCustStatus) : undefined;

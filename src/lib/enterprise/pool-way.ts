@@ -1,0 +1,85 @@
+/**
+ * 公海捞取记法的项目那一半 + 历史（1215A-07；Even E-1275 回第 1 题 A、E-1284 第 3 题 + E-1291 选 A、E-1292 第 3 题答复）：
+ * - 客户从客户公海被领走 / 分走：客户分配方式记「公海捞取」（customer-assign-way.ts 写公海捞取）；跟着一起带走的线索公海项目，
+ *   项目自己的分配方式（Project.assignMode）也记「公海捞取」，客户和项目不再对不上。没带走的项目（留在公海）不动；
+ * - 盖掉的原值不抹掉：每一格各记一条历史（操作记录 AuditLog，对象 = 这位客户 / 这个项目，明细 原 → 新、谁、来源），
+ *   客户详情「历史变更」、项目的操作记录里看得到。和改值同一笔事务写，所以两人同时领只有抢到的那一笔写，历史只一条；
+ *   值本来就是「公海捞取」的不写、不记；
+ * - 撤销领取 / 分配：项目分配方式照记下的原值还回（只在这一格还是「公海捞取」时；只认撤销时限内、和这次领取同一笔写的那条历史），同样记一条历史；
+ * - 分配方式字典（assign）里「公海捞取」被改名：写字典里现在的叫法，历史里写当时的叫法；被停用：客户、项目都不写、也不记历史（同写公海捞取）。
+ * 历史旧数据（已经被盖过的）不动，另走写库。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 分片 } from "@/lib/sql-chunk";
+import { 撤销时限毫秒 } from "@/lib/owner-log-db";
+import { 客户分配叫法, 客户分配序号 } from "./dict";
+import { 企业版 } from "./switch";
+
+export type 事由 = "领取" | "分配" | "撤销领取" | "撤销分配";
+export const 公海捞取历史动作 = "pool-way";
+
+type 历史库 = Pick<Prisma.TransactionClient, "auditLog" | "user">;
+
+const 空写成 = (v: string | null | undefined) => (v == null || String(v).trim() === "" ? "（空）" : String(v));
+
+/** 一格分配方式变了，记一条历史（和改值同一笔事务）。操作人 id 查不到名字就记 id */
+export async function 记分配方式历史(
+  db: 历史库, 人: { id: string; 名?: string }, 对象: { entity: "Customer" | "Project"; id: string }, 原: string | null, 新: string | null, 事由: 事由,
+): Promise<void> {
+  const 名 = 人.名 ?? (await db.user.findUnique({ where: { id: 人.id }, select: { name: true } }))?.name ?? 人.id;
+  const 说 = 对象.entity === "Customer" ? "客户" : "项目";
+  await db.auditLog.create({
+    data: {
+      userId: 人.id, userName: 名, action: 公海捞取历史动作, entity: 对象.entity, entityId: 对象.id,
+      summary: `${说}分配方式由「${空写成(原)}」改为「${空写成(新)}」（${事由}）`,
+      detail: JSON.stringify({ 字段: "分配方式", 原, 新, 事由 }),
+    },
+  });
+}
+
+/** 随客户带走的公海项目：分配方式写「公海捞取」，原值记历史。回实际改了的项目 id；不是企业版 / 字典停用 / 本来就是它的不写 */
+export async function 写项目公海捞取(
+  db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目ids: string[], 操作人: string, 事由: 事由,
+): Promise<string[]> {
+  if (!企业版() || !项目ids.length) return [];
+  const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
+  if (!叫法) return [];
+  const 名 = (await db.user.findUnique({ where: { id: 操作人 }, select: { name: true } }))?.name ?? 操作人;
+  const 改: string[] = [];
+  for (const 段 of 分片(项目ids, 400)) {
+    const 们 = await db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, assignMode: true } });
+    for (const p of 们) {
+      if (p.assignMode === 叫法) continue;
+      const r = await db.project.updateMany({ where: { id: p.id, assignMode: p.assignMode }, data: { assignMode: 叫法 } });
+      if (!r.count) continue;
+      await 记分配方式历史(db, { id: 操作人, 名 }, { entity: "Project", id: p.id }, p.assignMode, 叫法, 事由);
+      改.push(p.id);
+    }
+  }
+  return 改;
+}
+
+/**
+ * 撤回项目公海时把分配方式还回去：读这个项目最近一条「公海捞取」历史，得是撤销时限内、不早于这次领取那一行 pool-claim 一分钟
+ * （这次领取没改它——本来就是公海捞取——就没有这条历史，不会误拿更早的一次还）；这一格现在还是「公海捞取」才还
+ */
+export async function 还项目公海捞取(
+  db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目id: string, 领取时刻: Date, 操作人: string, 事由: 事由,
+): Promise<boolean> {
+  if (!企业版()) return false;
+  const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
+  if (!叫法) return false;
+  const 史 = await db.auditLog.findFirst({
+    where: { entity: "Project", entityId: 项目id, action: 公海捞取历史动作 },
+    orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true },
+  });
+  if (!史 || 史.at.getTime() < Date.now() - 撤销时限毫秒 || 史.at.getTime() < 领取时刻.getTime() - 60_000) return false;
+  let d: { 原?: unknown; 新?: unknown; 事由?: unknown };
+  try { d = JSON.parse(史.detail ?? "{}"); } catch { return false; }
+  // 最近一条已经是撤销（原样还过了）不再还；原值只收空或字符串
+  if (d.事由 === "撤销领取" || d.事由 === "撤销分配" || (d.原 !== null && typeof d.原 !== "string")) return false;
+  const r = await db.project.updateMany({ where: { id: 项目id, assignMode: 叫法 }, data: { assignMode: (d.原 as string | null) || null } });
+  if (!r.count) return false;
+  await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 叫法, (d.原 as string | null) ?? null, 事由);
+  return true;
+}
