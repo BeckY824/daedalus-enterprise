@@ -1200,7 +1200,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
           if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
           const 挂0 = 新建
             ? { id: await 新建这条(tx, { cid, 客户名: 全称或显名(挑), 谁, me: me.id, 渠道, 对接人: 对接人!, 线: 候.向.线, way, org }), 公海: false }
-            : await 领旧的这条(tx, { cid, 谁, 目标, 出, way });
+            : await 领旧的这条(tx, { cid, 谁, me: me.id, 目标, 出, way });
           // 无效客户恢复后领的：恢复也是分配，旧项目那条路也计本月已分（E-666 七；公海行出手时已删，按领取前读到的结论）
           const 挂 = 挂0.公海 && 恢复过 ? { ...挂0, 公海: false } : 挂0;
           项目id = 挂.id;
@@ -1268,7 +1268,7 @@ async function 新建这条(
 /** 只领旧项目那条路（事务里）：最近进公海的那条要真随客户带出来了；没有公海项目 = 补的潜客培育；再没有 = 名下最近建的在推项目。分配方式改成自动分配 */
 async function 领旧的这条(
   tx: Prisma.TransactionClient,
-  a: { cid: string; 谁: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string },
+  a: { cid: string; 谁: string; me: string; 目标: { id: string } | null; 出: { 记下: 带走的; 公海项目: string[] }; way: string },
 ): Promise<{ id: string; 公海: boolean }> {
   const id = a.目标
     ? (a.出.公海项目.includes(a.目标.id) ? a.目标.id : "")
