@@ -18,6 +18,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 分配线索 } from "@/app/(app)/leads/assign-actions";
+import { 记分配方式历史 } from "@/lib/enterprise/pool-way";
 import { 客户历史页, 项目历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
 import { readFileSync } from "node:fs";
 
@@ -126,6 +128,49 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect(await 方式of(公海项)).toBe("公海捞取");
     expect(await 历史of("Customer", c)).toHaveLength(1);
     expect(await 历史of("Project", 公海项)).toHaveLength(1);
+    // 1215A-07c：被点的这个项目（原来也在公海）也写，原值 null 进历史
+    expect(await 方式of(点的)).toBe("公海捞取");
+    expect(JSON.parse((await 历史of("Project", 点的))[0].detail!)).toMatchObject({ 原: null, 新: "公海捞取", 事由: "分配" });
+  });
+
+  it("1215A-07c 销售管理在项目列表点客户也在公海的线索项目分配：被点的项目也是公海捞取（原值进历史）；原本不在公海的不写", async () => {
+    const { c, 公海项 } = await 公海客户("个人自持", "指定分配");
+    const 点的 = await 项目(c, 乙.id, { pooledAt: 固定时刻, phase: "线索", ownerId: "", assignMode: "暂不分配" });
+    expect(await 以(总管, () => 分配线索({ projectId: 点的, toUserId: 丙.id }))).toMatchObject({ ok: true });
+    expect(await 分配of(c)).toBe("公海捞取");
+    expect(await 方式of(公海项)).toBe("公海捞取");
+    expect(await 方式of(点的)).toBe("公海捞取");
+    // 原值取分之前读到的：「暂不分配」分出去时上面那一步会先改成指定分配，历史里仍记「暂不分配」
+    const 史 = await 历史of("Project", 点的);
+    expect(史).toHaveLength(1);
+    expect(JSON.parse(史[0].detail!)).toMatchObject({ 原: "暂不分配", 新: "公海捞取", 事由: "分配" });
+    expect(史[0].userId).toBe(总管.id);
+  });
+
+  it("1215A-07c 项目不在公海（客户也不在）：分配线索不写公海捞取", async () => {
+    const c = await 客户(乙.id, "个人自持");
+    const p = await 项目(c, 乙.id, { phase: "线索", assignMode: "个人自持" });
+    await 以(总管, () => 分配线索({ projectId: p, toUserId: 丙.id }));
+    expect(await 方式of(p)).not.toBe("公海捞取");
+    expect(await 历史of("Project", p)).toHaveLength(0);
+  });
+
+  it("1215A-07c 领取后字典「公海捞取」改名：撤销仍按历史里存的当时叫法还原，客户和项目都还", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    const r = await 以(丙, () => 领取([c]));
+    if (!r.ok) throw new Error("没领成");
+    await prisma.entDictItem.upsert({ where: { id: "dict-assign-2" }, update: { name: "公海改名" }, create: { id: "dict-assign-2", kind: "assign", name: "公海改名", active: true, sort: 2 } });
+    invalidateSettingsCache();
+    const 撤 = await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目));
+    expect(撤).toMatchObject({ ok: true, updated: 1 });
+    expect(await 分配of(c)).toBe("指定分配");
+    expect(await 方式of(公海项)).toBe("个人自持");
+  });
+
+  it("1215A-07c 系统自动分出（操作人 id = system）：历史的「谁」写「系统」，不露英文", async () => {
+    const c = await 客户(乙.id);
+    await 记分配方式历史(prisma, { id: "system" }, { entity: "Customer", id: c }, "指定分配", "公海捞取", "分配");
+    expect((await 历史of("Customer", c))[0].userName).toBe("系统");
   });
 
   it("两人同时领同一位：只成一个，客户和项目的历史各只一条", async () => {

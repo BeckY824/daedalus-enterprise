@@ -25,12 +25,22 @@ export const 分配方式历史句 = (原: string | null | undefined, 新: strin
 
 type 历史库 = Pick<Prisma.TransactionClient, "auditLog" | "user">;
 
+/** 这位客户 / 这个项目最近一条「公海捞取」历史里存的新叫法（撤销时限内、还不是撤销那条）；撤销客户那一格时按它认，字典改名 / 停用不影响 */
+export async function 历史里的公海捞取叫法(db: Pick<Prisma.TransactionClient, "auditLog">, entity: "Customer" | "Project", id: string): Promise<string | null> {
+  const 史 = await db.auditLog.findFirst({ where: { entity, entityId: id, action: 公海捞取历史动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } });
+  if (!史 || 史.at.getTime() < Date.now() - 撤销时限毫秒) return null;
+  try {
+    const d = JSON.parse(史.detail ?? "{}") as { 新?: unknown; 事由?: unknown };
+    return d.事由 !== "撤销领取" && d.事由 !== "撤销分配" && typeof d.新 === "string" && d.新 ? d.新 : null;
+  } catch { return null; }
+}
+
 
 /** 一格分配方式变了，记一条历史（和改值同一笔事务）。操作人 id 查不到名字就记 id */
 export async function 记分配方式历史(
   db: 历史库, 人: { id: string; 名?: string }, 对象: { entity: "Customer" | "Project"; id: string }, 原: string | null, 新: string | null, 事由: 事由,
 ): Promise<void> {
-  const 名 = 人.名 ?? (await db.user.findUnique({ where: { id: 人.id }, select: { name: true } }))?.name ?? 人.id;
+  const 名 = 人.名 ?? (await db.user.findUnique({ where: { id: 人.id }, select: { name: true } }))?.name ?? (人.id === "system" ? "系统" : 人.id); // 系统自动分出的（id=system）显示「系统」，不露英文
   await db.auditLog.create({
     data: {
       userId: 人.id, userName: 名, action: 公海捞取历史动作, entity: 对象.entity, entityId: 对象.id,
@@ -43,6 +53,7 @@ export async function 记分配方式历史(
 /** 随客户带走的公海项目：分配方式写「公海捞取」，原值记历史。回实际改了的项目 id；不是企业版 / 字典停用 / 本来就是它的不写 */
 export async function 写项目公海捞取(
   db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目ids: string[], 操作人: string, 事由: 事由,
+  原值?: Record<string, string | null>, // 调用方已在这笔里改过分配方式（「暂不分配」分出去）的，历史里记它原来的值
 ): Promise<string[]> {
   if (!企业版() || !项目ids.length) return [];
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
@@ -52,10 +63,10 @@ export async function 写项目公海捞取(
   for (const 段 of 分片(项目ids, 400)) {
     const 们 = await db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, assignMode: true } });
     for (const p of 们) {
-      if (p.assignMode === 叫法) continue;
+      if ((原值 && p.id in 原值 ? 原值[p.id] : p.assignMode) === 叫法) continue;
       const r = await db.project.updateMany({ where: { id: p.id, assignMode: p.assignMode }, data: { assignMode: 叫法 } });
       if (!r.count) continue;
-      await 记分配方式历史(db, { id: 操作人, 名 }, { entity: "Project", id: p.id }, p.assignMode, 叫法, 事由);
+      await 记分配方式历史(db, { id: 操作人, 名 }, { entity: "Project", id: p.id }, 原值 && p.id in 原值 ? 原值[p.id] : p.assignMode, 叫法, 事由);
       改.push(p.id);
     }
   }
@@ -70,8 +81,6 @@ export async function 还项目公海捞取(
   db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user" | "entDictItem">, 项目id: string, 领取时刻: Date, 操作人: string, 事由: 事由,
 ): Promise<boolean> {
   if (!企业版()) return false;
-  const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
-  if (!叫法) return false;
   const 史 = await db.auditLog.findFirst({
     where: { entity: "Project", entityId: 项目id, action: 公海捞取历史动作 },
     orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true },
@@ -81,6 +90,9 @@ export async function 还项目公海捞取(
   try { d = JSON.parse(史.detail ?? "{}"); } catch { return false; }
   // 最近一条已经是撤销（原样还过了）不再还；原值只收空或字符串
   if (d.事由 === "撤销领取" || d.事由 === "撤销分配" || (d.原 !== null && typeof d.原 !== "string")) return false;
+  // 领取后字典「公海捞取」改了名 / 停用：按历史里存的当时写进去的叫法认，不看字典现在叫什么
+  const 叫法 = d.新;
+  if (typeof 叫法 !== "string" || !叫法) return false;
   const r = await db.project.updateMany({ where: { id: 项目id, assignMode: 叫法 }, data: { assignMode: (d.原 as string | null) || null } });
   if (!r.count) return false;
   await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 叫法, (d.原 as string | null) ?? null, 事由);
