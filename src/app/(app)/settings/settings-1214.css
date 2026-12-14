@@ -33,3 +33,12 @@
 .appr .appr-opt:hover:not(.on) { border-color: transparent; box-shadow: var(--sc-edge); }
 textarea[data-set-id="business.intro"] { resize: none; }
 .member-table, .member-table .ant-table-content, .member-table .ant-table-body { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+
+/* 1214A 列表默认显示列：两个下拉并排、列名一格一格排开（手机一列）；全部走变量，不写死色 */
+.set-lcols-pick { display: flex; gap: var(--s2); min-width: 0; margin-bottom: var(--s2); }
+.set-lcols-pick > .ant-select { flex: 1 1 0; min-width: 0; max-width: 220px; }
+.set-lcols-note { margin: 0 0 var(--s2); }
+.set-lcols-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s2) var(--s3); min-width: 0; }
+.set-lcols-grid .ant-checkbox-wrapper { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-lcols-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
+@media (max-width: 767px) { .set-lcols-pick { flex-direction: column; } .set-lcols-pick > .ant-select { max-width: none; } .set-lcols-grid { grid-template-columns: minmax(0, 1fr); } }

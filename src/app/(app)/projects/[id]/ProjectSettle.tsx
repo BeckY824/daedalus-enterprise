@@ -103,12 +103,14 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
   const [票开, set票开] = useState(false);
   const [票值, set票值] = useState<number | null>(null);
   const [票错, set票错] = useState("");
-  const 开票 = () => { set票值(结算.已开票金额); set票错(""); set票开(true); };
+  const [票因, set票因] = useState("");
+  const 开票 = () => { set票值(结算.已开票金额); set票因(""); set票错(""); set票开(true); };
   const 存票 = () => void 跑("改开票", async () => {
     if (金额认不出(票值)) { set票错("已开票金额要填数字"); return; }
     if (票值 != null && 票值 <= 0) { set票错("已开票金额要大于 0；没有开票请清空"); return; }
+    if (!票因.trim()) { set票错("改已开票金额要写原因"); return; }
     // 看到的 = 页面此刻显示的已开票金额、结算金额：库里和它不一样 = 别人刚改过，服务端拒并刷新，框里已填的留着
-    const r = await 改项目已开票金额(projectId, 票值, { 已开票金额: 结算.已开票金额, 结算金额: 结算.金额 });
+    const r = await 改项目已开票金额(projectId, 票值, { 已开票金额: 结算.已开票金额, 结算金额: 结算.金额 }, 票因);
     if (!r.ok) { 出错(r.error, set票错); return; }
     set票开(false);
     if (r.变了) message.success("已改已开票金额"); else message.info("和现在一样，没有变化");
@@ -212,6 +214,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
         <div className="proj-settle-form">
           <label>已开票金额（{结算.已开票币种}，没有可清空）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={票值} onChange={(v) => set票值(v)} /></label>
           <p className="muted">只改这一格，结算金额、确认状态和提成都不变；会记进操作记录。</p>
+          <Input.TextArea aria-label="改已开票金额的原因" rows={3} maxLength={原因上限} placeholder="原因（必填，含清空），会记进操作记录" value={票因} onChange={(e) => set票因(e.target.value)} data-testid="proj-settle-invoiced-reason" />
           {开票超可开票(票值, 结算.可开票金额, 结算.已开票币种, 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
           {票错 && <p role="alert" className="proj-settle-err">{票错}</p>}
         </div>

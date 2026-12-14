@@ -45,6 +45,16 @@ export function 订单展示金额(p: 带金额的项目, 结算开?: boolean): 
   return { 数, 币种 };
 }
 
+/** 列表上显示的金额（订单展示金额 的 SQL 孪生，金额排序用；和 订单展示金额含来源 的三支必须一致，tests/ent-settle-base 逐格对拍；纯字符串，不引依赖，浏览器包安全）：结算（开着且已确认）→ 合同 → 预计；币种各带各的、空退回项目币种 */
+export function 展示币种SQL(结算开: boolean): string {
+  const 结算 = `p."phase" = '订单' AND p."settleStatus" = '已确认' AND p."settleAmount" IS NOT NULL`;
+  return `CASE ${结算开 ? `WHEN ${结算} THEN COALESCE(NULLIF(p."settleCurrency", ''), p."currency") ` : ""}WHEN p."phase" = '订单' AND p."contractAmount" IS NOT NULL THEN COALESCE(NULLIF(p."contractCurrency", ''), p."currency") ELSE p."currency" END`;
+}
+export function 展示金额SQL(结算开: boolean): string {
+  const 结算 = `p."phase" = '订单' AND p."settleStatus" = '已确认' AND p."settleAmount" IS NOT NULL`;
+  return `CASE ${结算开 ? `WHEN ${结算} THEN p."settleAmount" ` : ""}WHEN p."phase" = '订单' AND p."contractAmount" IS NOT NULL THEN p."contractAmount" ELSE p."amount" END`;
+}
+
 /**
  * 「合计」用的金额：同 订单展示金额，只是「历史成交・无合同」的单记 0（E-672 第四节，system-created.ts 历史成交无合同来源）。
  * 个数照旧算；单个项目自己的金额栏（卡片、列表、详情）仍用 订单展示金额。凡是把金额加起来的地方（列头、数据页、渠道统计累计成交）用这个。

@@ -29,7 +29,7 @@ import { 结算开着 } from "./settle-switch";
 import { 结算状态值 } from "./order-amount";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
-  结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话,
+  结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
   提成已固定不能改底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
@@ -249,9 +249,10 @@ export type 开票看到的 = { 已开票金额: number | null; 结算金额: nu
  * 确认之后改「已开票金额」（E-1254 只锁结算金额，开票常在确认之后分次发生，所以另开这一个入口）：
  * 同 填结算 的开关 / 视图写拦 / 身份（财务名单 + 系统管理员）；只许订单阶段、没删、非异常、**已确认**的项目；
  * 只写 invoicedAmount（> 0 或 null 清空），不动结算状态、确认人、确认时刻、结算金额、提成（含上线前已固定 / 历史迁移的）；留痕 settle-invoiced（旧值新值）。
- * 没确认的走「填结算」（一起填）。页面必传 看到的；不传 = 不查（只给脚本、老用例）
+ * 没确认的走「填结算」（一起填，不要原因）。页面必传 看到的；不传 = 不查（只给脚本、老用例）
+ * 原因必填（1215A-01，暂停表 297）：改和清空都一样，trim 后不能空、最多 200 字；没确认的项目先回「没确认」，不查原因；原因写进留痕 detail.原因
  */
-export async function 改已开票金额(me: 结算操作人, projectId: string, 新值: number | null, 看到的?: 开票看到的, 现在: Date = new Date()): Promise<结算结果<结算成功>> {
+export async function 改已开票金额(me: 结算操作人, projectId: string, 新值: number | null, 看到的?: 开票看到的, 原因?: string, 现在: Date = new Date()): Promise<结算结果<结算成功>> {
   const 头 = await 开头(me, "填");
   if (!头.ok) return 头;
   if (新值 !== null) {
@@ -259,6 +260,7 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
     if (错) return 拒(错);
   }
   const 值 = 新值 === null ? null : 两位(新值);
+  const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   let 看: 开票看到的 | undefined;
   if (看到的 !== undefined) {
     const o = 看到的 as unknown as Record<string, unknown> | null;
@@ -272,6 +274,8 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
     if (!找.ok) return 找;
     const p = 找.p;
     if (p.settleStatus !== 结算状态值.已确认) return 拒(没确认不能改开票话);
+    if (!说) return 拒(改开票要原因话);
+    if ([...说].length > 原因上限) return 拒(改开票原因太长话);
     if (看 && !(钱同(p.invoicedAmount, 看.已开票金额) && 钱同(p.settleAmount, 看.结算金额))) return 拒(填数对不上话);
     const 信息 = { name: p.name, customerId: p.customerId };
     if (钱同(p.invoicedAmount, 值)) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const };
@@ -284,8 +288,8 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 改已开票动作, entity: "Project", entityId: p.id, at: 现在,
-        summary: `项目「${p.name}」改已开票金额：${值字(p.invoicedAmount)} → ${值字(值)}`,
-        detail: JSON.stringify({ 改前: { 已开票金额: p.invoicedAmount }, 改后: { 已开票金额: 值 }, 负责人: p.ownerId }),
+        summary: `项目「${p.name}」改已开票金额：${值字(p.invoicedAmount)} → ${值字(值)}，原因：${说}`,
+        detail: JSON.stringify({ 改前: { 已开票金额: p.invoicedAmount }, 改后: { 已开票金额: 值 }, 原因: 说, 负责人: p.ownerId }),
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "已确认" as const };
