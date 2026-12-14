@@ -363,6 +363,16 @@ export function 是市场成员of(org: 组织, id: string | null | undefined): b
   if (!id || org.只看某人?.has(id)) return false;
   return 角色们算市场成员(org.成员.get(id)?.角色们 ?? []);
 }
+/**
+ * 项目是不是「市场建的」（F-079 / E-1290）：创建人是市场成员（只认业务角色，同 是市场成员of）；创建人已离职（停用）的按停用前存的业务角色认（同复核名单的「离职」口径），
+ * 认不出（没存角色、不在组织里的 system 补建 / 导入）就不算
+ */
+export function 创建人是市场成员of(org: 组织, creatorId: string | null | undefined): boolean {
+  if (!creatorId) return false;
+  if (org.成员.has(creatorId)) return 是市场成员of(org, creatorId);
+  const 角 = org.离职角色?.get(creatorId);
+  return !!角 && 角色们算市场成员(角);
+}
 /** 市场成员的角色判定（纯函数，是市场成员of 和设置页展示共用，不要在别处另写一份） */
 export function 角色们算市场成员(们: readonly string[]): boolean {
   return 们.some((r) => r === "marketing_mgr" || r === "channel_ops") && !们.some((r) => r === "sales" || r === "sales_mgr");

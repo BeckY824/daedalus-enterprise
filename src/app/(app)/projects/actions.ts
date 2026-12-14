@@ -96,7 +96,8 @@ import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gate
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
 import { 创建人代判, type 验证钟步, type 代判选 } from "@/lib/project/lead-verify-creator";
-import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判 } from "@/lib/project/lead-verify";
+import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 撤回验证, type 初判, type 谁 as 验证谁 } from "@/lib/project/lead-verify";
+import { 改送市场复核 } from "@/lib/project/lead-verify-terminate";
 import { saveCustomer, type CustomerInput } from "../customers/actions";
 import { saveFollowUp, deleteFollowUp } from "../customers/[id]/actions";
 import { 只读客户, 只读话 } from "@/lib/team-scope";
@@ -624,6 +625,20 @@ async function 合无效原因(附: { 备注?: string | null; 无效原因?: str
   return { ok: true, 备注: [`无效原因：${选.值}`, (备注 ?? "").trim()].filter(Boolean).join("\n"), 核附件原因: 选.值 === 需附件的无效原因 ? 选.值 : null };
 }
 
+/**
+ * 市场建的线索在潜客培育 / 线索验证里结局改线索流失（终止进程、进程下拉、看板、首页 AI、冷项目三选一的结束都走这两个入口）：改送市场复核（F-079 / E-1290，lead-verify-terminate.ts）。
+ * 不适用 null；适用回判无效的结果（送复核 = 送给谁），并记一行审计
+ */
+async function 先送市场复核(me: 验证谁, projectId: string, 附: { 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null | undefined, 到结局: string | null | undefined) {
+  const r = await 改送市场复核(me, projectId, 附 && typeof 附 === "object" ? 附 : null, 到结局);
+  if (!r) return null;
+  if (!r.ok) return r;
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, node: true } });
+  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `终止进程改送复核：市场建的项目「${p?.name ?? ""}」在 线索·${p?.node ?? ""} 判无效，送${r.送复核 ?? "市场复核"}`, detail: { 送复核: r.送复核 ?? null, 终止进程: true } });
+  刷新项目(projectId, p?.customerId);
+  return { ...r, 变了: true as const, 成了话: r.送复核 === "总管理终判" ? "已送管理员最终确认" : "已送市场复核（复核也判无效才结束）" };
+}
+
 /** 审计 detail 里写挂上的凭证附件编号（没用凭证的不写这一项） */
 async function 凭证detail(原因: string | null | undefined, 凭证: unknown, 用户: string, 项目: string): Promise<{ 凭证附件?: string[] }> {
   if (!原因) return {};
@@ -652,6 +667,8 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!到 || typeof 到 !== "object") return { ok: false as const, error: "要改到哪个进程？" };
+    const 送 = await 先送市场复核(me, projectId, 异常, 到.result);
+    if (送) return 送;
     const 因 = await 合无效原因(异常);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
@@ -781,6 +798,8 @@ export async function 终止项目进程(projectId: string, 附?: { categoryId?:
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
+    const 送 = await 先送市场复核(me, projectId, 附, "线索流失");
+    if (送) return 送;
     const 因 = await 合无效原因(附);
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 带 = 附 && typeof 附 === "object" ? { categoryId: 附.categoryId ?? null, 备注: 因.备注 } : undefined;

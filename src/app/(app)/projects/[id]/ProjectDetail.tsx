@@ -872,8 +872,9 @@ export default function ProjectDetail({
         // 企业版节点必填：这次保存把必填填齐了，项目自动往前推了几步
         const 推 = r.自动推到?.length ? `必填齐了，自动推进到 ${r.自动推到.join(" → ")}` : null;
         // 成了但有一句要说的（改项目沟通 下一步没同步）：用提醒调，不当「成了」一闪而过
-        if (r.提示) 就地.warning([成了, 推, r.提示].filter(Boolean).join("；"));
-        else if (成了 || 推) 就地.success([成了, 推].filter(Boolean).join("；"));
+        const 话 = r.成了话 ?? 成了;
+        if (r.提示) 就地.warning([话, 推, r.提示].filter(Boolean).join("；"));
+        else if (话 || 推) 就地.success([话, 推].filter(Boolean).join("；"));
         router.refresh();
       }
       return r.ok;
@@ -966,11 +967,21 @@ export default function ProjectDetail({
    * 判无效（dt.invalid，P-界面-42）：一个后果框——后果分条、无效原因点选（字典 invalid，「其他」原地写、必填），
    * 不再先问一道「终止进程？」。服务端按 选的原因("invalid") 核，挡了原因写在框里、框不关
    */
+  /** 市场建的线索在潜客培育 / 线索验证里判无效或终止：不直接结束，送复核（F-079 / E-1290；服务端 lead-verify-terminate.ts 判，这里只改话） */
+  const 送复核后果 = (叫: string, 进程: string) => {
+    const 给 = p.线索验证?.终止送复核;
+    if (!给) return null;
+    const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
+    return [
+      { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },
+      { 标: "能改回" as const, 话: `${谁}判有效，回到「${进程}」继续跟；等的时候可以撤回验证` },
+    ];
+  };
   const 判无效 = async (到: 位置, 终止: boolean) => {
     const 叫 = 结局叫法("线索流失", 字典);
     await 问后果({
       题: `判「${显项目名}」无效`,
-      后果: [
+      后果: 送复核后果(叫, 位.进程) ?? [
         { 标: "会发生", 话: `项目停在「${叫}」，到此结束`, 级: "警" },
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
@@ -980,6 +991,7 @@ export default function ProjectDetail({
       做: async (因, 凭证id) => {
         const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
+        if ("成了话" in r && r.成了话) 就地.success(r.成了话);
         router.refresh();
       },
     });
@@ -1189,6 +1201,7 @@ export default function ProjectDetail({
     // 判无效一个框写清后果和原因，不再先问「终止进程？」（dt.invalid）
     if (终止到 === "线索流失" && p.原因选项.无效.length > 0) return void 判无效({ phase: p.phase, node: p.node, result: 终止到 }, true);
     const 叫 = 结局叫法(终止到, 字典);
+    const 送 = 终止到 === "线索流失" ? 送复核后果(叫, 位.进程) : null;
     void 问后果({
       题: "终止进程？",
       后果: 终止到 === "异常状态"
@@ -1197,6 +1210,7 @@ export default function ProjectDetail({
           { 标: "之后", 话: "下一步选异常类别" },
           { 标: "能改回", 话: "处理好了把进程改回去就恢复" },
         ]
+        : 送 ? [送[0], { 标: "之后" as const, 话: "下一步写原因" }, 送[1]]
         : [
           { 标: "会发生", 话: `项目停在「${位.阶段}·${位.进程}」，落到「${叫}」、到此结束`, 级: "警" },
           { 标: "之后", 话: "下一步写原因" },

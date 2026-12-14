@@ -137,7 +137,8 @@ describe("企业版线索有效性验证", () => {
     });
 
     it("只有停在线索验证的能判", async () => {
-      const id = await 项目({ node: "潜客培育" });
+      // 销售建的在潜客培育不能判（市场建的见 ent-lead-verify-nurture：F-079 / E-1290 能直接判无效）
+      const id = await 项目({ node: "潜客培育", creatorId: 丙.id });
       expect((await 判无效(id)).ok).toBe(false);
       const 结了 = await 项目({ name: "二号", result: "线索流失" });
       expect((await 判无效(结了)).ok).toBe(false);

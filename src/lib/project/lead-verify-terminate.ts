@@ -1,0 +1,29 @@
+/**
+ * 市场建的线索，潜客培育 / 线索验证里「终止进程」（以及任何人工把结局改成线索流失）改送市场复核（F-079 / E-1290 选 A）：
+ * 判无效只要选无效原因，不查节点必填、有效沟通；写 EntLeadVerify pending（无效交给：市场复核，规则关了或没有市场管理 = 总管理终判），复核也判无效才结束。
+ * 服务端判（projects/actions.ts 的 终止项目进程、改项目节点 先问这里），界面只是跟着改话。
+ *
+ * 照旧直接结束、不进这里的：系统代推 / 到期落定、市场判定判不合格选终止（lib 终止进程 的 市场判定终止）、负责人还是市场成员（市场自己名下没分出去的）、
+ * 待分配占位、项目合并、复核 / 终判判死、数据脚本（都不走 actions 这两个入口）；销售 / 系统 / 导入 / 总管理建的项目 = 照旧。线索推进及以后照旧（不在潜客培育 / 线索验证）。
+ */
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 在潜客培育, 在验证, 读当前, 市场建要送复核, 销售初判, type 谁, type 结果 } from "./lead-verify";
+
+export type 终止附 = { 无效原因?: string | null; 备注?: string | null; 凭证?: string | null };
+export type 送复核结果 = 结果 & { 送复核?: "市场复核" | "总管理终判" };
+
+/** 不适用返回 null（调用方走原来的终止 / 改节点）；适用 = 已按判无效送复核（成功带 送复核 = 送给谁；失败把话原样回） */
+export async function 改送市场复核(me: 谁, projectId: unknown, 附: 终止附 | null | undefined, 到结局: string | null | undefined): Promise<送复核结果 | null> {
+  if (!企业版() || 到结局 !== "线索流失") return null;
+  const { p, v, org, 待, 交给 } = await 读当前(projectId);
+  if (!p || p.result || p.pooledAt) return null;
+  if (!(在验证(p) || 在潜客培育(p))) return null;
+  // 已经在等复核 / 等销售处理的：照旧由 改节点 的「等复核拦」说话
+  if (待 || v?.pending) return null;
+  if (!市场建要送复核(org, p)) return null;
+  // 没点选无效原因、只给了一句话的（首页 AI 卡）：当「其他：这句话」，字典里「其他」停用了会被 核无效原因 拦下说明
+  const 备注 = typeof 附?.备注 === "string" ? 附.备注.trim() : "";
+  const 原因 = (typeof 附?.无效原因 === "string" && 附.无效原因.trim()) || (备注 ? `其他：${备注}` : "");
+  const r = await 销售初判(me, p.id, "无效", { invalidReason: 原因, 凭证: 附?.凭证, verifyNote: 附?.无效原因 ? 附.备注 : undefined });
+  return r.ok ? { ...r, 送复核: 交给 } : r;
+}

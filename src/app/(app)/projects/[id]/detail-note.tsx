@@ -54,7 +54,7 @@ export function 框里原因({ 话 }: { 话: string | null }) {
  */
 export type 跑法 = (
   /** 提示：成了但有一句要说的（改项目沟通 下一步没同步，低-6），接在「成了」那句后面 */
-  f: () => Promise<{ ok: boolean; error?: string | null; 自动推到?: string[]; 提示?: string }>,
+  f: () => Promise<{ ok: boolean; error?: string | null; 自动推到?: string[]; 提示?: string; 成了话?: string }>,
   成了?: string,
   选?: { 报错?: (话: string | null) => void },
 ) => Promise<boolean>;
