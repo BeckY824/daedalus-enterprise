@@ -236,6 +236,8 @@
 .cd-notice > .ant-alert { margin-bottom: 0 !important; }
 /* 右上角「更多操作 ▾」「发起点评 ▾」的小标题（antd 菜单分组标题）：灰字「项目 · 当前：名字」「客户」「当前项目：名字（节点）」，不可点；名字太长一行省略、悬停看全 */
 .rec-head-menu .ant-dropdown-menu-item-group-title { padding: 6px 12px 2px; }
+/* 1214A-ui25（T-0257）：弹层 14px 圆角里的选项原来只 4px（antd 小圆角），悬停底成了尖角块；选项统一 8px（--r-ctl） */
+:root:root:root :is(.rec-head-menu .ant-dropdown-menu-item, .rec-link-pop .ant-select-item) { border-radius: var(--r-ctl); }
 /* 菜单项两行（project-menu.tsx 两行）：上面名字，下面一行淡色小字说明 */
 .menu-2l { line-height: 1.4; padding: 2px 0; max-width: 280px; white-space: normal; }
 .menu-2l-note { font-size: var(--dt-aux, 12px); color: var(--text-muted); }

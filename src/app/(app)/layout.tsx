@@ -38,6 +38,8 @@ import { 背调有入口 } from "@/lib/research/channel";
 import { 能首页背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 条线范围Provider } from "@/lib/line-scope-client";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -189,6 +191,8 @@ export default async function AppLayout({
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
   const 企项目 = 企业版() && business.projectMode === true;
+  // 页头只读徽章「当前范围：某业务线」（T-0275）：业务角色是条线总管理、又挂了业务线的人才有；用上面本来就读的组织，不加查询
+  const 条线名 = await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null));
   return (
     <ShortcutProvider mac={/Macintosh|Mac OS|iPhone|iPad/.test(ua)}>
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
@@ -196,6 +200,7 @@ export default async function AppLayout({
       <AiMeterProvider 初值={AI计次}>
       <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id}>
       <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
+      <条线范围Provider value={条线名}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -233,6 +238,7 @@ export default async function AppLayout({
       >
         {children}
       </AppShell>
+      </条线范围Provider>
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />

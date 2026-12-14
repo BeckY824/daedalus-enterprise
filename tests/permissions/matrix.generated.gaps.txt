@@ -114,6 +114,7 @@
     src/lib/enterprise/view-as.ts
     src/lib/enterprise/visibility.ts
     src/lib/favorites.ts
+    src/lib/line-scope-client.tsx
     src/lib/owners.ts
     src/lib/project/after-create-assign.ts
     src/lib/project/amount-pending.ts

@@ -109,6 +109,8 @@ export default function TransferDialog({
   /** 自动分配预看：null = 还没回 / 不给自动 */
   const [预看, set预看] = useState<自动预看 | null>(null);
   /** 自动分配分完（至少分出去一位）：框里原地列结果，只剩「知道了」 */
+  /** 刚打开、人还没动过键盘 / 鼠标：antd 的焦点锁把焦点拉进第一个控件（转给谁的下拉），蓝边 + 蓝晕就出来了——这段时间不画（T-0257）；人一动手就恢复 */
+  const [刚开, set刚开] = useState(true);
   const [分完, set分完] = useState<Extract<自动结果, { ok: true }> | null>(null);
   const 写框 = useRef<HTMLInputElement>(null);
   /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
@@ -131,9 +133,18 @@ export default function TransferDialog({
       set向(null);
       set预看(null);
       set分完(null);
+      set刚开(true);
       set同线(undefined);
     }
   }
+
+  useEffect(() => {
+    if (!open || !刚开) return;
+    const 动手 = () => set刚开(false);
+    window.addEventListener("keydown", 动手, true);
+    window.addEventListener("pointerdown", 动手, true);
+    return () => { window.removeEventListener("keydown", 动手, true); window.removeEventListener("pointerdown", 动手, true); };
+  }, [open, 刚开]);
 
   const 有固定人 = !!固定人;
   useEffect(() => {
@@ -247,7 +258,7 @@ export default function TransferDialog({
       keyboard={!忙}
       closable={false}
       destroyOnHidden
-      className="csq cu-tr"
+      className={`csq cu-tr${刚开 ? " cu-tr-fresh" : ""}`}
       footer={
         <div className="csq-foot">
           {分完 ? (

@@ -4,6 +4,7 @@ import { Tag, Avatar, Space } from "antd";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { palette } from "@/lib/palette";
+import LineScopeBadge from "@/components/LineScopeBadge";
 import {
   ArrowUpOutlined,
   ArrowDownOutlined,
@@ -44,6 +45,7 @@ export function PageHead({
   subtitle,
   extra,
   titleAside,
+  条线范围 = false,
 }: {
   icon?: React.ReactNode;
   title: string;
@@ -53,6 +55,8 @@ export function PageHead({
   extra?: React.ReactNode;
   /** 紧跟在标题右边的一小块（客户页的「客户 / 公海」页签）。不给就和原来一样只有标题 */
   titleAside?: React.ReactNode;
+  /** 摆条线总管理的只读徽章「当前范围：某业务线」（客户、项目、公海、复盘四页给；不是条线总管理的人什么也不出） */
+  条线范围?: boolean;
 }) {
   return (
     <div className="page-head">
@@ -65,6 +69,7 @@ export function PageHead({
         ) : (
           <h1>{title}</h1>
         )}
+        {条线范围 && <LineScopeBadge />}
         {subtitle && <p>{subtitle}</p>}
       </div>
       {extra && <div className="page-head-a">{extra}</div>}

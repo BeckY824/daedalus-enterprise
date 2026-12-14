@@ -21,6 +21,7 @@ import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { 对得上的方式 } from "@/lib/follow-method";
 import { 币种选项, 默认币种 } from "@/lib/currency";
+import { 置顶, type 常用项 } from "@/lib/enterprise/recent-pick";
 import { 金额格式 } from "@/lib/money-input";
 import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/utils";
 import { 外贸精简 } from "@/lib/business-config";
@@ -132,7 +133,7 @@ type 稿 = {
 /** 企业版新建线索（10-26）：负责人、渠道必选；只留联系方式、首次沟通记录、跟进节点、下一步这几格预设 */
 /** 分配方式们：这个人能用、还启用着的分配方式（10-27 A7：五种都生效，只有「指定分配」要选负责人） */
 /** 默认分配方式：按业务角色（11-01 会议 §1 / §3：市场 → 自动分配，销售 → 个人自持，其他 → 暂不分配）；是销售：选自动分配要再确认（A9） */
-export type 企业建档 = { 渠道们: 可选渠道[]; 节点们: readonly string[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式?: number | null; 是销售?: boolean; 没角色?: boolean;
+export type 企业建档 = { 常用?: 常用项; 渠道们: 可选渠道[]; 节点们: readonly string[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式?: number | null; 是销售?: boolean; 没角色?: boolean;
   /** 市场成员（按岗位：市场管理、渠道运营）：选自动分配时业务线换成「分配方向」，默认按客户区域 → 电话 → 本人事业部（P-转-26，11-18） */
   按区域?: boolean;
   /** 本人事业部（分配方向的第三步默认，after-create-assign 新建分配方式数据） */
@@ -153,7 +154,6 @@ export type 企业建档 = { 渠道们: 可选渠道[]; 节点们: readonly stri
 export type 建档数据 = { users: 可选成员[]; 要下一步: boolean; 企业: 企业建档 };
 /** 弹窗里摆向导（U-新建-01，10-31 会议）：不摆页头，「存草稿离开」改成关弹窗，建好了先关再跳 */
 type 弹窗模式 = { 关: () => void } | null;
-
 /**
  * 客户页「新增项目」（原型 cr.old，11-15 起和「新增项目」同一张表）：客户已经定了是这一位——客户段收成一行、不能换，
  * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目（landed 亮一下）
@@ -967,7 +967,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       status={红("业务线")}
       value={d.项目.业务线 || undefined}
       placeholder="内贸 / 外贸 / 暂不分配"
-      options={线下拉选项(线锁, 老客户 ? d.项目.业务线 : null)}
+      options={置顶(线下拉选项(线锁, 老客户 ? d.项目.业务线 : null), 企业?.常用?.业务线)}
       onChange={(v) => 改("项目", { 业务线: v ?? null, 业务线手选: true })}
     />
   ), true, false, 带项目
@@ -1206,7 +1206,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             <ReferrerPicker value={d.客户.介绍人} 叫法={b.customer} onChange={(v) => 改("客户", { 介绍人: v })} />
           ))}
           {/* 客户地址三格（审核 11-18 P1-2，照新建客户页）：国家地区、省、市 */}
-          {企业 && <WizardCustomerAddress value={d.客户.地址} onChange={(v) => 改("客户", { 地址: v })} />}
+          {企业 && <WizardCustomerAddress 常用国家={企业.常用?.国家} value={d.客户.地址} onChange={(v) => 改("客户", { 地址: v })} />}
           {!带项目 && 业务线格}
           {!带项目 && 判定格节点}
           {只建分配格}
