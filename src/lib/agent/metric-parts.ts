@@ -7,20 +7,52 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
+import { 别线公海只给名 } from "../enterprise/pool-line-view";
+import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
 import type { 签约组成 } from "../report-run";
+import type { QuerySpec } from "../report-query";
 
 export const 组成上限 = 30;
 
+/**
+ * 「负责人」参数（签约金额 / 单数追问某个人的数怎么来的）：名字换成 id 塞进 spec.ownerIds，总数、拆分、组成都只算他名下的。
+ * 查不到 / 重名要说清，不替人选一位。没权限看他的单不另判：范围由库里的可见规则收，查出 0 笔时在组成回答里说「没查到可见的」。
+ */
+export async function 指定负责人(args: Record<string, unknown>, spec: QuerySpec): Promise<{ spec: QuerySpec; 回?: { summary: string; data: Record<string, unknown> }; 负责人名?: string }> {
+  const 名 = typeof args.负责人 === "string" ? args.负责人.trim() : "";
+  if (!名) return { spec };
+  const 回 = (summary: string, error: string) => ({ spec, 回: { summary, data: { error } } });
+  if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return 回("负责人只能配签约指标", "「负责人」参数只用于签约金额 / 签约单数；别的指标按「销售」拆分看每个人的数");
+  let 们 = await prisma.user.findMany({ where: { name: 名, ...非历史创建人账号 }, select: { id: true, name: true } });
+  if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: 名 }, ...非历史创建人账号 }, select: { id: true, name: true } });
+  if (!们.length) return 回(`没有叫${名}的同事`, `没有叫「${名}」的同事。换个写法，或先用 query_records 查「同事」表看全名。`);
+  const 不同名 = [...new Set(们.map((u) => u.name))];
+  if (们.length > 1)
+    return 回(`叫${名}的同事不止一位`, 不同名.length === 1
+      ? `有 ${们.length} 位同事都叫「${不同名[0]}」，这里分不出是哪一位：不要替用户选一位，请用户补充（比如所在部门），或按「销售」拆分看每个人的数。`
+      : `「${名}」对上了 ${不同名.length} 位同事（${不同名.slice(0, 5).join("、")}${不同名.length > 5 ? " 等" : ""}）：请用户说明是哪一位，再用全名查。`);
+  return { spec: { ...spec, ownerIds: [们[0].id] }, 负责人名: 们[0].name };
+}
+
 /** 按项目口径的签约指标多给模型的几格；想看 = 追问「怎么来的」时才列明细（listParts） */
-export async function 签约组成回答(组成: 签约组成, 金额: boolean, 想看: boolean): Promise<Record<string, unknown>> {
-  const 笔 = [...组成.笔们].sort((a, b) => (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
+export async function 签约组成回答(组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string }): Promise<Record<string, unknown>> {
+  // 两种币不混排：先列笔数最多的币种，同一币种内金额从大到小（USD 的 1500 和 CNY 的 1000 不能比大小）
+  const 币数 = new Map<string, number>();
+  for (const x of 组成.笔们) 币数.set(x.币种 ?? "", (币数.get(x.币种 ?? "") ?? 0) + 1);
+  const 多币 = 金额 && 币数.size > 1;
+  const 笔 = [...组成.笔们].sort((a, b) => (多币 ? (币数.get(b.币种 ?? "") ?? 0) - (币数.get(a.币种 ?? "") ?? 0) || (a.币种 ?? "").localeCompare(b.币种 ?? "") : 0) || (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
   const 列 = 笔.slice(0, 组成上限);
   const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
-  const 客户名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, c])) : null;
+  const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
+  const 客户名们 = new Map(客户们.map((c) => [c.id, c]));
   const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
+  // 别业务线的公海客户（开关「公海按业务线」开着）：只给项目名和客户名（同 query_records 项目表那一处判定）
+  const 别线 = 想看 && 谁 ? await 别线公海只给名(谁.我, 客户们.filter((c) => c.pool).map((c) => c.id)) : new Set<string>();
+  const 别线笔数 = 列.filter((x) => 别线.has(x.customerId)).length;
   return {
     口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
+    ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "按这个负责人没查到你看得到的订单：他名下这段时间没有进订单的单，或这些单你没有权限看；不要说成他没有业绩" } : {}) } : {}),
     总笔数: 组成.总笔数,
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
@@ -28,11 +60,15 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
     ...(想看
       ? {
           组成: 列.map((x) => {
-            const 客 = 客户名们!.get(x.customerId);
+            const 客 = 客户名们.get(x.customerId);
             const 露 = 看!.has(x.customerId) && !!客;
+            const 在公海 = !!客?.pool;
+            const 项目 = 露 ? 公海名打码(x.项目名, 在公海) : "（项目对你不可见）";
+            const 客名 = 露 && 客 ? 公海名打码(客户显名(客), 在公海) : "（客户对你不可见）";
+            if (露 && 别线.has(x.customerId)) return { 项目, 客户: 客名, 说明: "别业务线的公海客户：只给名字，不给负责人、金额和日期" };
             return {
-              项目: 露 ? x.项目名 : "（项目对你不可见）",
-              客户: 露 && 客 ? 公海名打码(客户显名(客), !!客.pool) : "（客户对你不可见）",
+              项目,
+              客户: 客名,
               负责人: x.pooledAt ? "公海" : 人名们!.get(x.ownerId) ?? "已不在的成员",
               点进订单那天: x.进订单日,
               ...(金额 ? { 金额: x.金额, 币种: x.币种 } : {}),
@@ -41,9 +77,11 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
             };
           }),
           已列出: 列.length,
-          ...(笔.length > 列.length ? { 组成说明: `只列了${金额 ? "金额最大的" : "最近点进订单的"}${列.length}笔，共${笔.length}笔；其余没列，不要把这${列.length}笔说成全部` } : {}),
+          ...(多币 ? { 币种说明: "有两种以上币种：按币种分开排（先列笔数最多的币种，同币种内金额从大到小），不同币种的金额不能比大小、不能相加" } : {}),
+          ...(别线笔数 ? { 别线说明: `其中 ${别线笔数} 笔是别业务线的公海客户，只给了名字、没给金额，所以这里的金额加起来不等于总数` } : {}),
+          ...(笔.length > 列.length ? { 组成说明: `只列了${金额 ? (多币 ? "按币种分开排在前面的" : "金额最大的") : "最近点进订单的"}${列.length}笔，共${笔.length}笔；其余没列，不要把这${列.length}笔说成全部` } : {}),
         }
-      : { 怎么来的: "追问「这个数怎么来的」时，带 listParts: true 再查一次，列出组成这个数的那几笔" }),
+      : { 怎么来的: "追问「这个数怎么来的」时，带 listParts: true 再查一次，列出组成这个数的那几笔；问的是某一个人时再加 负责人（他的全名）" }),
   };
 }
 

@@ -1,0 +1,89 @@
+/**
+ * query_records 交给模型的那一份回答（E-1302 / E-1303 返工）。从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
+ *  - run.ts 把每个工具结果的前 {@link 工具结果字数上限} 个字交给模型，后面的被切掉：
+ *    这里按这个上限算「放得下几行」，「只看了一部分」写的条数 = 模型真看到的条数；合计、说明排在「结果」前面，不会被切。
+ *  - 条件用到备注里的签订日期时，另数没登记的订单（没登记不等于没签）。
+ */
+import { prisma } from "../prisma";
+import { 备注签订日期 } from "../report-query";
+import { 按展示金额分组 } from "@/lib/project/order-amount";
+import type { 条件, 查询规格 } from "./query";
+
+/** run.ts 三处把工具结果交给模型前都按这个字数切 */
+export const 工具结果字数上限 = 12000;
+
+type 回答料 = {
+  话: string;
+  总数: number;
+  /** 库里取到的行数（take 之后） */
+  取到: number;
+  /** 已经整理成中文列名的行；放不下的从后面去掉 */
+  结果: unknown[];
+  /** 合计、说明这类：排在「结果」前面 */
+  前置: Record<string, unknown>;
+  补一句: string;
+};
+
+export function 放得下的回答(o: 回答料): { summary: string; data: Record<string, unknown> } {
+  const 少于 = (k: number) => o.总数 > o.取到 || k < o.结果.length;
+  const 造 = (k: number) => {
+    const 条数 = k < o.结果.length ? k : o.取到;
+    return {
+      条数,
+      data: {
+        查询: o.话, 总数: o.总数, 列出: k,
+        ...(少于(k) ? { 只看了一部分: `共 ${o.总数} 条，只取到前 ${条数} 条；回答里写明「只看了 ${条数} 笔 / 共 ${o.总数} 笔」，不拿这一部分下全部结论（要全貌改用分组 / 只计数，或缩小条件分几次查）` } : {}),
+        ...o.前置,
+        结果: o.结果.slice(0, k),
+      } as Record<string, unknown>,
+    };
+  };
+  // 放得下的最多行数：二分（行数越多字越多）
+  let 低 = 0, 高 = o.结果.length;
+  while (低 < 高) {
+    const 中 = Math.ceil((低 + 高) / 2);
+    if (JSON.stringify(造(中).data).length <= 工具结果字数上限) 低 = 中; else 高 = 中 - 1;
+  }
+  const { 条数, data } = 造(低);
+  return { summary: `${o.话} → ${o.总数} 条${少于(低) ? `（只看了前 ${条数} 条，共 ${o.总数} 条）` : ""}${o.补一句}`, data };
+}
+
+/** 一条「备注」条件是不是在按签订日期筛（写了「签订日期」，或值是 年-月 开头的日期串） */
+export const 按备注签订日期筛 = (c: 条件) =>
+  c.字段 === "备注" && c.运算 === "包含" && typeof c.值 === "string" && (c.值.includes("签订日期") || /^\d{4}\s*[-/.年]/.test(c.值.trim()));
+
+/**
+ * 项目表按备注签订日期筛时，另数「按其余条件」没登记签订日期的订单（没登记的怎么筛都筛不到，不报笔数模型会说成「没有」）。
+ * `编` 把去掉这几条后的规格编成和主查询同一套范围的 where（调用处负责）。不是这种查询返回 null。
+ */
+export async function 数没登记签订日期(规格: 查询规格, 编: (其余: 查询规格) => Promise<Record<string, unknown>>): Promise<Record<string, unknown> | null> {
+  if (规格.表 !== "项目" || !规格.条件.some(按备注签订日期筛)) return null;
+  const where = await 编({ ...规格, 条件: 规格.条件.filter((c) => !按备注签订日期筛(c)) });
+  const 们 = await prisma.project.findMany({ where: { AND: [where, { phase: "订单" }] } as never, select: { remark: true } });
+  return {
+    按其余条件订单备注没登记签订日期的笔数: 们.filter((p) => !备注签订日期(p.remark)).length,
+    没登记说明: "这些订单备注里没写签订日期（只有导入的老合同才写），按签订日期筛一定筛不到它们；没登记不等于没签，回答里要单独写这个笔数",
+  };
+}
+
+// ---- 订单金额合计（从 tools.ts 搬来，行数基线）----
+export const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
+export const 合计说明按列出 = "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它";
+/** 条件把结局收成只有异常状态、合计又是空的：别让模型把空对象说成 0 元（E-789 r3） */
+const 异常不汇总说明 = "异常状态的项目不计业绩，不汇总金额";
+
+export function 空则异常说明(合计: Record<string, number>, 只限异常: boolean, 否则: string): string {
+  return 只限异常 && Object.keys(合计).length === 0 ? 异常不汇总说明 : 否则;
+}
+
+/**
+ * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
+ * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
+ */
+export async function 订单金额合计(where: Record<string, unknown>, 只限异常: boolean, 开: boolean): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
+  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开);
+  const 合计: Record<string, number> = {};
+  for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
+  return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
+}
+

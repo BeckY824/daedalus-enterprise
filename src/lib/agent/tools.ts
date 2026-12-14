@@ -9,7 +9,7 @@
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
-import { 订单展示金额含来源, 合计金额, 是无合同单, 按展示金额分组, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
+import { 订单展示金额含来源, 合计金额, 是无合同单, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
 import type { Dayjs } from "dayjs";
@@ -51,11 +51,12 @@ import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { prisma, defaultClient } from "../prisma";
+import { 放得下的回答, 数没登记签订日期, 订单金额合计, 合计说明按列出, 空则异常说明 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
-import { 签约组成回答, 只列一部分 } from "./metric-parts";
+import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
@@ -271,15 +272,6 @@ async function 读我(userId: string): Promise<{ id: string; role?: string }> {
   return (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
 }
 
-const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
-const 合计说明按列出 = "按上面列出的这批订单算的（不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它";
-/** 条件把结局收成只有异常状态、合计又是空的：别让模型把空对象说成 0 元（E-789 r3） */
-const 异常不汇总说明 = "异常状态的项目不计业绩，不汇总金额";
-
-function 空则异常说明(合计: Record<string, number>, 只限异常: boolean, 否则: string): string {
-  return 只限异常 && Object.keys(合计).length === 0 ? 异常不汇总说明 : 否则;
-}
-
 /**
  * 规格里结局条件是「等于 / 属于」，而且值全都是「异常状态」（含同名）。
  * 别的结局、没写结局、运算不是等于或属于，都不算「只限异常」——合计刚好为空时仍用原来的说明。
@@ -296,17 +288,6 @@ function 条件只限异常(规格: 查询规格, b: BusinessConfig): boolean {
     if (!值们.length || 值们.some((v) => !异常名.has(v))) return false;
   }
   return 有结局;
-}
-
-/**
- * 订单金额合计（E-789）：服务端在全量 where（和总数同一个）上算，只算订单阶段、不含「异常状态」（不计业绩）、不含历史成交无合同的老单（金额不进合计），按币种分开。
- * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
- */
-async function 订单金额合计(where: Record<string, unknown>, 只限异常: boolean, 开: boolean): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
-  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开);
-  const 合计: Record<string, number> = {};
-  for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
-  return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };
 }
 
 export const TOOLS: Tool[] = [
@@ -629,7 +610,7 @@ export const TOOLS: Tool[] = [
   {
     name: "query_metric",
     description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按「点进订单那天」算，没有签约日期这一格，回答不许说成「按签约日期」，结果里的「口径」「订单备注没登记签订日期的笔数」要照写。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
-    args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）}',
+    args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）, "负责人": "某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）"}',
     async run(args, ctx) {
       let spec;
       try {
@@ -637,6 +618,9 @@ export const TOOLS: Tool[] = [
       } catch (e) {
         return { summary: "查询规格不合法", data: { error: e instanceof Error ? e.message : "规格不合法" } };
       }
+      const 指定 = await 指定负责人(args, spec);
+      if (指定.回) return 指定.回;
+      spec = 指定.spec;
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
       if (页面条件 && (spec.metric === "leads_count" || spec.metric === "lead_conversion")) return { summary: "当前范围是客户", data: { error: "客户页筛选不能用于线索统计。请移除页面上下文后查询线索。" } };
       // E-846：签约金额不把「只因创建人看得到」的项目算进去
@@ -645,7 +629,7 @@ export const TOOLS: Tool[] = [
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
-      const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true") : {};
+      const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
       return {
         summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按点进订单那天算（不是签约日期）；订单备注没登记签订日期的 ${组成.没登记签订日期} 笔（共 ${组成.总笔数} 笔）` : ""}`,
         data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
@@ -1000,6 +984,7 @@ export const TOOLS: Tool[] = [
         summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}`,
         data: {
           ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
+        ...(没登记 ?? {}),
           总数: 数,
           各阶段: Object.fromEntries(阶段们.map((ph) => [ph, 个数(ph)])),
           ...合计们,
@@ -1410,6 +1395,8 @@ export const TOOLS: Tool[] = [
       const 数的where0 = 数有效 ? { AND: [where, 只算有效] } : where;
       const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
+      // 按备注签订日期筛项目：另数按其余条件没登记签订日期的订单（同主查询的页面范围、别线公海）
+      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : [])] }));
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。
@@ -1565,10 +1552,7 @@ export const TOOLS: Tool[] = [
       const 项目合计 = 规格.表 === "项目"
         ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
         : null;
-      return {
-        summary: `${话} → ${总数} 条${总数 > rows.length ? `（只看了前 ${rows.length} 条，共 ${总数} 条）` : ""}${补一句}`,
-        data: { 查询: 话, 总数, 列出: 可给行.length, ...(总数 > rows.length ? { 只看了一部分: `共 ${总数} 条，只取到前 ${rows.length} 条；回答里写明「只看了 ${rows.length} 笔 / 共 ${总数} 笔」，不拿这一部分下全部结论（要全貌改用分组 / 只计数，或缩小条件分几次查）` } : {}), ...(非别线 || 仅数别线 || 别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), 结果, ...额外可见, ...(项目合计 ?? {}) },
-      };
+      return 放得下的回答({ 话, 总数, 取到: rows.length, 结果, 补一句, 前置: { ...额外可见, ...(别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), ...(项目合计 ?? {}) } });
     },
   },
   proposeTool(

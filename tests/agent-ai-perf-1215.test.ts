@@ -9,6 +9,12 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+// 「别业务线的公海客户」判定：开关与组织搭起来太重，这里只借它的出口，由用例指定哪些客户算别线
+const 别线们 = new Set<string>();
+vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+  return { ...m, 别线公海只给名: async (u: string, ids: readonly string[]) => (别线们.size ? new Set(ids.filter((i) => 别线们.has(i))) : m.别线公海只给名(u, ids)) };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -18,6 +24,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 备注签订日期, 签约口径说明 } from "@/lib/report-query";
+import { 工具结果字数上限 } from "@/lib/agent/records-reply";
 import { dayjs } from "@/lib/utils";
 
 type 人 = { id: string; name: string };
@@ -43,10 +50,10 @@ const 数据of = (r: { data: unknown }) => r.data as 数据;
 const 天前 = (n: number) => dayjs().subtract(n, "day").toDate();
 
 /** 建一个已进订单的项目（商机 → 订单那条日志落在 n 天前） */
-async function 建单(o: { 名: string; 客户: string; 负责: string; 钱: number; 进订单天前: number; 备注?: string | null; 创建人?: string; 预计成交天前?: number; 结局?: string }) {
+async function 建单(o: { 币种?: string; 名: string; 客户: string; 负责: string; 钱: number; 进订单天前: number; 备注?: string | null; 创建人?: string; 预计成交天前?: number; 结局?: string }) {
   const p = await prisma.project.create({
     data: {
-      name: o.名, customerId: o.客户, ownerId: o.负责, creatorId: o.创建人 ?? o.负责, phase: "订单", node: "合同签订", currency: "CNY",
+      name: o.名, customerId: o.客户, ownerId: o.负责, creatorId: o.创建人 ?? o.负责, phase: "订单", node: "合同签订", currency: o.币种 ?? "CNY",
       amount: o.钱, contractAmount: o.钱, remark: o.备注 ?? null, ...(o.预计成交天前 != null ? { expectedDealAt: 天前(o.预计成交天前) } : {}), ...(o.结局 ? { result: o.结局 } : {}),
     } as never,
   });
@@ -80,7 +87,7 @@ beforeEach(async () => {
   客户乙 = (await prisma.customer.create({ data: { name: "编造客户乙", phone: "13900000001", salesOwnerId: 乙.id } })).id;
   客户丙 = (await prisma.customer.create({ data: { name: "编造客户丙", phone: "13900000002", salesOwnerId: 丙.id } })).id;
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); 别线们.clear(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("备注签订日期：认得出几种写法，没写 / 写不全的算没登记", () => {
@@ -246,5 +253,153 @@ describe("题 4：只看了一部分要写明", () => {
     const { query_records说明 } = await import("@/lib/agent/tools");
     expect(query_records说明(true)).toContain("没有「签约日期」这一格");
     expect(query_records说明(true)).toContain("只看了一部分");
+  });
+});
+
+describe("返工 1：query_records 说的条数 = 模型真看到的条数，合计排在结果前", () => {
+  const 长备注 = "合同备注".repeat(150);
+  it("30 笔以上、备注很长：整份回答不超交给模型的字数上限；列出 = 文字说的条数；合计还在", async () => {
+    let 总 = 0;
+    for (let i = 0; i < 40; i++) { await 建单({ 名: `长备注单${i}`, 客户: 客户乙, 负责: 乙.id, 钱: 1000 + i, 进订单天前: 1, 备注: 长备注 }); 总 += 1000 + i; }
+    for (const me of [总管理, 乙]) {
+      const r = await 跑("query_records", { 表: "项目", 条件: [{ 字段: "阶段", 运算: "等于", 值: "订单" }], 取: 50 }, me);
+      const d = r.data as Record<string, unknown> & { 结果: unknown[] };
+      const 行数 = d.结果.length;
+      expect(JSON.stringify(d).length).toBeLessThanOrEqual(工具结果字数上限);
+      expect(行数).toBeGreaterThan(0);
+      expect(行数).toBeLessThan(40);
+      expect(d.列出).toBe(行数);
+      expect(String(d.只看了一部分)).toContain(`只取到前 ${行数} 条`);
+      expect(String(d.只看了一部分)).toContain("共 40 条");
+      expect(r.summary).toContain(`只看了前 ${行数} 条，共 40 条`);
+      // 被切掉字数之后合计还在（排在「结果」前面）：这一家没开财务管理，按商机金额
+      expect((d.订单金额合计 as Record<string, number>).CNY).toBe(总);
+      expect(Object.keys(d).indexOf("订单金额合计")).toBeLessThan(Object.keys(d).indexOf("结果"));
+      // 模型实际拿到的前 12000 字里，合计和最后一行都是完整的
+      const 见 = JSON.stringify(d).slice(0, 工具结果字数上限);
+      expect(见).toContain("订单金额合计");
+      expect(JSON.parse(见)).toBeTruthy();
+    }
+  });
+  it("放得下的不截：5 笔短备注全放，没有「只看了一部分」", async () => {
+    for (let i = 0; i < 5; i++) await 建单({ 名: `短单${i}`, 客户: 客户乙, 负责: 乙.id, 钱: 10, 进订单天前: 1 });
+    const d = (await 跑("query_records", { 表: "项目", 取: 50 }, 总管理)).data as Record<string, unknown> & { 结果: unknown[] };
+    expect(d.结果).toHaveLength(5);
+    expect(d.只看了一部分).toBeUndefined();
+  });
+});
+
+describe("返工 2：listParts 指定负责人，总数和组成都只算他", () => {
+  beforeEach(async () => {
+    for (let i = 0; i < 20; i++) {
+      await 建单({ 名: `乙的单${i}`, 客户: 客户乙, 负责: 乙.id, 钱: 100 + i, 进订单天前: 2 });
+      await 建单({ 名: `丙的单${i}`, 客户: 客户丙, 负责: 丙.id, 钱: 500 + i, 进订单天前: 2 });
+    }
+  });
+  it("两人各 20 笔：指定一人列满 20 笔，合计等于他那一行；另一人不出现", async () => {
+    const d = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: "sales", from: null, to: null, listParts: true, 负责人: 乙.name }, 总管理));
+    expect(d.负责人).toBe(乙.name);
+    expect(d.总笔数).toBe(20);
+    expect(d.组成).toHaveLength(20);
+    expect(d.组成说明).toBeUndefined();
+    const 他那行 = d.rows.find((x) => x.label === 乙.name)!.value;
+    expect(d.组成!.reduce((n, x) => n + (x.金额 ?? 0), 0)).toBe(他那行);
+    expect(d.rows.map((x) => x.label)).toEqual([乙.name]);
+    expect(JSON.stringify(d)).not.toContain("丙的单");
+    const 不分组 = 数据of(await 跑("query_metric", { metric: "contract_count", groupBy: null, from: null, to: null, listParts: true, 负责人: 丙.name }, 总管理));
+    expect(不分组.rows[0].value).toBe(20);
+    expect(不分组.总笔数).toBe(20);
+  });
+  it("查不到、重名、对不上几位：说清，不替人选；负责人配非签约指标也说清", async () => {
+    const 无 = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, 负责人: "查无此人" }, 总管理);
+    expect(String(数据of(无).error)).toContain("没有叫「查无此人」的同事");
+    await 造人("yi2", 乙.name);
+    const 重 = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, 负责人: 乙.name }, 总管理);
+    expect(String(数据of(重).error)).toContain("2 位同事都叫");
+    expect(数据of(重).rows).toBeUndefined();
+    const 多 = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, 负责人: "销售" }, 总管理);
+    expect(String(数据of(多).error)).toContain("请用户说明是哪一位");
+    const 错指标 = await 跑("query_metric", { metric: "customers_count", groupBy: null, from: null, to: null, 负责人: 丙.name }, 总管理);
+    expect(String(数据of(错指标).error)).toContain("只用于签约");
+  });
+  it("没权限看这个人的单：销售乙问丙，查出 0 笔时说明「没查到你看得到的」，不露丙的单", async () => {
+    const d = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true, 负责人: 丙.name }, 乙));
+    expect(d.总笔数).toBe(0);
+    expect(String(d.负责人说明)).toContain("没有权限看");
+    expect(JSON.stringify(d)).not.toContain("丙的单");
+    const 自己 = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true, 负责人: 乙.name }, 乙));
+    expect(自己.总笔数).toBe(20);
+    expect(自己.负责人说明).toBeUndefined();
+  });
+});
+
+describe("返工 3：按备注签订日期查项目，另数没登记的订单", () => {
+  it("某人 13 笔都没登记：按签订日期查出 0 笔，同时报 13；别人的单不算", async () => {
+    for (let i = 0; i < 13; i++) await 建单({ 名: `没登记${i}`, 客户: 客户乙, 负责: 乙.id, 钱: 10, 进订单天前: 3, 备注: "只写了备注" });
+    await 建单({ 名: "丙的没登记", 客户: 客户丙, 负责: 丙.id, 钱: 10, 进订单天前: 3 });
+    const 某天 = dayjs().subtract(30, "day").format("YYYY-MM-DD");
+    const 条件 = [{ 字段: "负责人", 运算: "等于", 值: 乙.name }, { 字段: "备注", 运算: "包含", 值: `签订日期：${某天}` }];
+    const r = await 跑("query_records", { 表: "项目", 条件, 取: 20 }, 总管理);
+    const d = r.data as Record<string, unknown>;
+    expect(d.总数).toBe(0);
+    expect(d.按其余条件订单备注没登记签订日期的笔数).toBe(13);
+    expect(String(d.没登记说明)).toContain("没登记不等于没签");
+    expect(Object.keys(d).indexOf("按其余条件订单备注没登记签订日期的笔数")).toBeLessThan(Object.keys(d).indexOf("结果"));
+    // 只计数、分组也带
+    const 计数 = await 跑("query_records", { 表: "项目", 条件, 只计数: true }, 总管理);
+    expect((计数.data as Record<string, unknown>).按其余条件订单备注没登记签订日期的笔数).toBe(13);
+    // 登记了的那笔：查得到，没登记的仍是 13
+    await 建单({ 名: "登记了", 客户: 客户乙, 负责: 乙.id, 钱: 10, 进订单天前: 3, 备注: `签订日期：${某天}` });
+    const 二 = (await 跑("query_records", { 表: "项目", 条件, 取: 20 }, 总管理)).data as Record<string, unknown>;
+    expect(二.总数).toBe(1);
+    expect(二.按其余条件订单备注没登记签订日期的笔数).toBe(13);
+    // 不按签订日期筛就不带
+    const 无关 = (await 跑("query_records", { 表: "项目", 条件: [条件[0]], 取: 20 }, 总管理)).data as Record<string, unknown>;
+    expect(无关.按其余条件订单备注没登记签订日期的笔数).toBeUndefined();
+  });
+});
+
+describe("返工 4：口径大白话、两种币不混排、项目名打码与跨线只给名字", () => {
+  it("口径说「不在这个数里」；结算开着写「历史成交・无合同」按 0 计", () => {
+    for (const 口 of ["预计成交金额", "结算优先"] as const) {
+      expect(签约口径说明(口)).toContain("不在这个数里");
+      expect(签约口径说明(口)).not.toContain("不按这一天算");
+    }
+    expect(签约口径说明("结算优先")).toContain("历史成交・无合同");
+    expect(签约口径说明("结算优先")).toContain("按 0 元计");
+    expect(签约口径说明("预计成交金额")).not.toContain("无合同");
+  });
+  it("两种币：按币种分开排（笔数多的币种在前），同币种内金额从大到小，写明不能比大小", async () => {
+    for (let i = 0; i < 31; i++) await 建单({ 名: `人民币单${i}`, 客户: 客户乙, 负责: 乙.id, 钱: 1000 + i, 进订单天前: 1 });
+    await 建单({ 名: "美元大单", 客户: 客户乙, 负责: 乙.id, 钱: 1500, 币种: "USD", 进订单天前: 1 });
+    await 建单({ 名: "美元小单", 客户: 客户乙, 负责: 乙.id, 钱: 1005, 币种: "USD", 进订单天前: 1 });
+    const d = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 总管理));
+    const 币们 = d.组成!.map((x) => x.币种);
+    expect(币们.filter((c, i) => i > 0 && c !== 币们[i - 1])).toHaveLength(0); // 前 30 笔全是人民币，没有夹着美元
+    expect(币们[0]).toBe("CNY");
+    const 钱们 = d.组成!.map((x) => x.金额 ?? 0);
+    expect([...钱们].sort((a, b) => b - a)).toEqual(钱们);
+    expect(String(d.币种说明)).toContain("不同币种的金额不能比大小");
+    expect(String(d.组成说明)).toContain("按币种分开排");
+    // 只有一种币时不写币种说明
+    const 单 = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true, 负责人: 丙.name }, 总管理));
+    expect(单.币种说明).toBeUndefined();
+  });
+  it("公海客户的项目名是号码型：组成里项目名也打码；别业务线的公海客户只给名字，不给金额、日期", async () => {
+    const 号码名 = `1${"3900001234"}`;
+    const 公海客 = (await prisma.customer.create({ data: { name: "编造公海客户", phone: "13900000009", salesOwnerId: 丙.id } })).id;
+    await prisma.customerPool.create({ data: { customerId: 公海客 } });
+    await 建单({ 名: 号码名, 客户: 公海客, 负责: 丙.id, 钱: 777, 进订单天前: 1 });
+    const 看 = async () => 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 总管理)).组成!;
+    const 组 = await 看();
+    expect(JSON.stringify(组)).not.toContain(号码名);
+    expect(组.some((x) => String(x.项目).includes("****"))).toBe(true);
+    expect(组[0].金额).toBe(777);
+    别线们.add(公海客);
+    const 别 = await 看();
+    expect(别[0].金额).toBeUndefined();
+    expect(别[0].点进订单那天).toBeUndefined();
+    expect(String(别[0].说明)).toContain("只给名字");
+    expect(JSON.stringify(别)).not.toContain(号码名);
   });
 });
