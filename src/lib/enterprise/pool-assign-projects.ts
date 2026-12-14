@@ -7,7 +7,6 @@ import type { 组织 } from "@/lib/enterprise/org";
 import { 记转让 } from "@/lib/project/db";
 import { 单项目客户跟着领, 客户整包出公海, type 整包出公海 } from "@/lib/enterprise/pool-link";
 import { 历史负责人 } from "@/lib/project/pool-owner";
-import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";
 import { 换负责人待办, 待办痕, 接上待办痕, 线索公海分配痕 } from "@/lib/project/carry-tasks";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 公海项目市场转, 转客户给销售, 原负责人在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -66,7 +65,7 @@ export async function 在事务里分公海项目们(
     let 包: 整包出公海 | null = null;
     let 同事待分配: 同事待分配条[] = [];
     const 原因 = await (async () => {
-      const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, customerId: true, assignMode: true } });
+      const p = await tx.project.findUnique({ where: { id }, select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, pooledAt: true, customerId: true } });
       if (!p) return "这个项目已经不在了";
       if (!p.pooledAt) return "已经被人领走了";
       // 已结束的项目不能单独分（X-70、P-公海-02，同 领取公海项目）：老数据里已在公海又有结局的，要分走客户整包
@@ -109,7 +108,6 @@ export async function 在事务里分公海项目们(
       // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
       await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(项目带, 几条)));
       if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
-      if (出整包) await 写项目公海捞取(tx, [id], 操作人, "分配", { [id]: p.assignMode ?? null }); // 1215A-07c：被点的这个项目（原来也在公海）也记公海捞取
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
       // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）
       if (转) 同事待分配 = (await 转客户给销售(tx, p.customerId, 转.原, 给, 操作人, way, false, true)).同事待分配;
