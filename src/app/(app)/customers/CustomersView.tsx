@@ -16,6 +16,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import { 登记忙 } from "@/lib/swap-guard";
 import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
+import FollowPlanBox from "./FollowPlanBox";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
@@ -1423,19 +1424,18 @@ export default function CustomersView({
   const 取消导出钮 = <Button size="small" onClick={() => 导出取消.current?.abort()}>取消导出</Button>;
   // F-056：按钮只在收成图标时才挂悬停提示（宽屏字还在，再出一遍是重复）；服务端先按宽屏不挂，水合后按真实宽度。断点同 globals.css：导入 / 离职交接 ≤1199，跟进计划 ≤1439
   // UI-1208e B1：跟进计划入口开右侧 560 抽屉（原地、不跳页）；整页 /follow-ups/plans 仍可直达。挂过一次后保持挂着，关闭有退场动画
-  const [计划开着, set计划开着] = useState(false);
-  const [计划挂过, set计划挂过] = useState(false);
+  const [计划开着, set计划开着] = useState(false), [计划挂过, set计划挂过] = useState(false);
   const 图标收了 = useNarrow("(min-width: 768px) and (max-width: 1199px)");
   const 跟进收了 = useNarrow("(max-width: 1439px)");
   // F-056：左栏「客户」红数是今天到期 + 逾期的跟进计划、待办条数；客户列表里看不到这些条，在页头给个入口去跟进计划页（UI-08 2-二-1a：数到了为 0 也常显，灰色 0，不再整个消失；数晚到时先放同宽隐形占位，避免硬刷新页头跳）
   const 跟进计划钮 = 要跟.未到 ? (
-    <span key="followplans" aria-hidden className="cust-head-follow-ph">
+    <FollowPlanBox key="followplans" 占位>
       <Button tabIndex={-1} className="cust-head-follow" icon={<CalendarOutlined />}><span className="cust-head-follow-t">跟进计划</span><span className="cust-head-follow-n">00</span></Button>
-    </span>
+    </FollowPlanBox>
   ) : (
-    <Tooltip key="followplans" title={跟进收了 ? `我的跟进计划和待办：要跟 ${要跟数} 条（逾期 + 今天）${要跟.逾期 > 0 ? `，其中逾期 ${要跟.逾期} 条` : ""}` : undefined}>
+    <FollowPlanBox key="followplans" 收提示={跟进收了 ? `我的跟进计划和待办：要跟 ${要跟数} 条（逾期 + 今天）${要跟.逾期 > 0 ? `，其中逾期 ${要跟.逾期} 条` : ""}` : undefined}>
         <Button className="cust-head-follow" icon={<CalendarOutlined />} onClick={() => { set计划挂过(true); set计划开着(true); }} aria-haspopup="dialog" aria-label={`跟进计划和待办，要跟 ${要跟数} 条${要跟.逾期 > 0 ? `（逾期 ${要跟.逾期}）` : ""}`}><span className="cust-head-follow-t">跟进计划</span><span className={要跟.逾期 > 0 ? "cust-head-follow-n" : "cust-head-follow-n is-calm"}>{要跟数 > 99 ? "99+" : 要跟数}</span></Button>
-      </Tooltip>
+      </FollowPlanBox>
   );
   /** 离职交接（C15）：页头右端。谁看得见、数怎么数照原来的入口（离职交接入口），不是这页自己数 */
   const 离职交接钮 = 待交接 != null && <Link key="handover" href="/projects/handover"><Tooltip title={图标收了 ? (待交接 ? `离职交接 ${待交接}` : "离职交接") : undefined}><Button className="cust-head-ho" icon={<UserSwitchOutlined />} aria-label={待交接 ? `离职交接 ${待交接}` : "离职交接"}><span className="cust-head-ho-t">离职交接</span>{待交接 ? <span className="cust-head-ho-n">{待交接}</span> : null}</Button></Tooltip></Link>;
