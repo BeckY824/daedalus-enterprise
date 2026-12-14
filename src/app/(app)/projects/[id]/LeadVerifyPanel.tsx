@@ -280,7 +280,7 @@ export default function LeadVerifyPanel({
   })();
 
   // 员工反馈 #7「判定依据不明确」：顶上写系统真在用的判法（lead-verify-basis.ts），不另立规矩
-  const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给 });
+  const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给, 潜客: v.潜客 });
 
   return (
     <div id="lead-verify" data-testid="lead-verify">
@@ -288,10 +288,10 @@ export default function LeadVerifyPanel({
       <div className="lead-verify-basis" data-testid="lead-verify-basis">
         <div className="lead-verify-basis-h">判定依据</div>
         <ul>
-          <li data-testid="lead-verify-basis-valid">{依据.有效}</li>
+          {依据.有效 && <li data-testid="lead-verify-basis-valid">{依据.有效}</li>}
           <li data-testid="lead-verify-basis-invalid">{依据.无效}</li>
-          <li>{依据.培育}</li>
-          <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>
+          {依据.培育 && <li>{依据.培育}</li>}
+          {依据.复购 && <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>}
         </ul>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
