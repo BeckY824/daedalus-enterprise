@@ -235,8 +235,14 @@ it("批量分配：选人框选好人后进后果框，取消不分；单个分�
     await page.getByRole("menuitem", { name: "分配给同事" }).click();
     const 搜 = page.getByLabel("搜同事名字");
     await 搜.waitFor();
-    expect(await page.locator(".pool-pick-eff").innerText()).toContain("会收到通知");
+    // 打开时不替人选（3704 实操：默认选中项目创建人一点就分出去了）：主键灰着、底下写「先选一位同事」，回车不分
+    expect(await page.locator(".pool-pick-eff").innerText()).toContain("先选一位同事");
+    expect(await page.getByRole("button", { name: "分配", exact: true }).isDisabled()).toBe(true);
+    await 搜.press("Enter");
+    expect(await 调(page, "分配公海")).toBe(0);
     await 搜.fill("周");
+    await 搜.press("ArrowDown");
+    expect(await page.locator(".pool-pick-eff").innerText()).toContain("会收到通知");
     await 搜.press("Enter");
     await expect.poll(() => 调(page, "分配公海")).toBe(1);
     await expect.poll(() => 撤销条(page).count()).toBe(1);
@@ -285,6 +291,7 @@ it("权限被挡：领取 / 批量领取 / 标无效 / 分配 / 恢复都不提�
     // 单个分配：框不关，原因在框里
     await 行(page, "c1").getByRole("button", { name: /更多操作/ }).click();
     await page.getByRole("menuitem", { name: "分配给同事" }).click();
+    await page.getByLabel("搜同事名字").press("ArrowDown");
     await page.getByLabel("搜同事名字").press("Enter");
     await expect.poll(() => page.locator(".pool-pick-eff").innerText()).toContain("只有总管理和销售管理能分配");
     await page.getByRole("dialog").getByRole("button", { name: /取\s*消/ }).click();
@@ -348,7 +355,9 @@ it("分配选人框（P-界面-43）：按部门分组，写持有 / 上限，�
     expect(await 单.getByRole("option", { name: /周宁/ }).innerText()).toContain("3 / 10");
     await 满.click({ force: true });
     expect(await 调(page, "分配公海")).toBe(0);
-    // 回车：默认落在第一个选得了的人（周宁），不是满了的李想
+    // 打开时没有选中；↓ 落在第一个选得了的人（周宁），跳过满了的李想，再回车
+    expect(await page.getByRole("button", { name: /^分给/ }).count()).toBe(0);
+    await page.getByLabel("搜同事名字").press("ArrowDown");
     expect(await page.getByRole("button", { name: /^分给/ }).innerText()).toContain("周宁");
     await page.getByLabel("搜同事名字").press("Enter");
     await expect.poll(() => 调(page, "分配公海")).toBe(1);
@@ -397,7 +406,7 @@ it.each([1024, 1280])("回收站（原型 pool.bin）%ipx：不能恢复的人�
   } finally { await page.close(); }
 });
 
-it("分配选人框（原型 pool.assign）：默认选中的人（上次分给的）在名单里高亮带勾、打开就滚到看得见", async () => {
+it("分配选人框（原型 pool.assign）：打开时没有默认选中（上次分给的也不替人选），↓ 选中后带勾、滚到看得见", async () => {
   const { page, errors } = await open();
   try {
     await page.evaluate(() => { localStorage.setItem("pool-assign-recent", JSON.stringify(["m27"])); (window as unknown as W).__render({ 多人: 30 }); });
@@ -405,20 +414,18 @@ it("分配选人框（原型 pool.assign）：默认选中的人（上次分给�
     await page.getByRole("menuitem", { name: "分配给同事" }).click();
     const 单 = page.getByRole("listbox", { name: "同事" });
     await 单.waitFor();
-    // 最近分配给：一点就选
+    // 最近分配给：还在，一点就选；但打开时谁都没选中
     expect(await page.locator(".pool-pick-recent").innerText()).toContain("同事27");
-    expect(await page.getByRole("button", { name: /^分给/ }).innerText()).toContain("同事27");
-    const 人 = 单.getByRole("option", { name: /同事27/ });
-    expect(await 人.getAttribute("aria-selected")).toBe("true");
-    expect(await 人.locator(".pool-pick-ok").count()).toBe(1);
-    await expect.poll(() => 人.evaluate((el) => {
-      const x = el.getBoundingClientRect(), 框 = el.closest("[role=listbox]")!.getBoundingClientRect();
-      return x.top >= 框.top - 1 && x.bottom <= 框.bottom + 1;
-    })).toBe(true);
-    // ↓ 换到下一位，勾跟着走
+    expect(await page.getByRole("button", { name: /^分给/ }).count()).toBe(0);
+    expect(await 单.locator("[aria-selected=true]").count()).toBe(0);
+    expect(await 单.locator(".pool-pick-ok").count()).toBe(0);
+    // ↓ 从没选中落在第一位
     await page.getByLabel("搜同事名字").press("ArrowDown");
-    await expect.poll(() => 单.getByRole("option", { name: /同事28/ }).getAttribute("aria-selected")).toBe("true");
-    expect(await 人.locator(".pool-pick-ok").count()).toBe(0);
+    const 首 = 单.getByRole("option", { name: /李想/ });
+    await expect.poll(() => 首.getAttribute("aria-selected")).toBe("true");
+    expect(await 首.locator(".pool-pick-ok").count()).toBe(1);
+    expect(await page.getByRole("button", { name: /^分给/ }).innerText()).toContain("李想");
+    expect(await 调(page, "分配公海")).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

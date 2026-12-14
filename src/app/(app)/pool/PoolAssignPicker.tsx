@@ -87,7 +87,8 @@ export default function PoolAssignPicker({
       set忙(false);
       set同线(null);
       set最近(近);
-      set当前(近.find((id) => !满了(人们.find((p) => p.value === id)!)) ?? 人们.find((p) => !满了(p))?.value ?? null);
+      // 打开时不替人选：默认选中项目创建人（可能是渠道运营）一点「分给」就分出去了（3704 实操发现）；必须自己点 / ↑↓ 选一位。「最近分配给」几位一点即选，照旧
+      set当前(null);
     }
   }
   // 按部门分组（按组织架构里的部门顺序，没分部门的放最后）；组内按原顺序。搜的时候只留有人的组
@@ -109,9 +110,9 @@ export default function PoolAssignPicker({
   const 剩 = useMemo(() => 组们.flatMap(([, ps]) => ps), [组们]);
   const 能选 = useMemo(() => 剩.filter((p) => !满了(p)), [剩]);
   const 名 = (id: string | null) => 人们.find((p) => p.value === id)?.label ?? "";
-  const 选中 = 当前 && 能选.some((p) => p.value === 当前) ? 当前 : (能选[0]?.value ?? null);
+  const 选中 = 当前 && 能选.some((p) => p.value === 当前) ? 当前 : null;
 
-  // 打开时默认选中的那位（上次分给的 / 第一个能接的）滚到看得见：人多时他可能在名单下面，主键写着「分给 X」却看不到 X（原型 pool.assign）
+  // 打开时默认选中的那位（键盘 / 鼠标选中后）滚到看得见：人多时他可能在名单下面，主键写着「分给 X」却看不到 X（原型 pool.assign）；打开时没有默认选中（见上）
   const 选中钉 = useRef(选中);
   useEffect(() => {
     选中钉.current = 选中;
@@ -143,7 +144,9 @@ export default function PoolAssignPicker({
   // ↑↓ 只在选得了的人之间走（满了的跳过）
   function 挪(d: number) {
     if (!能选.length) return;
-    const i = Math.max(0, Math.min(能选.length - 1, 能选.findIndex((p) => p.value === 选中) + d));
+    const 现 = 能选.findIndex((p) => p.value === 选中);
+    // 还没选人：↓ 落在第一位，↑ 落在最后一位
+    const i = 现 < 0 ? (d > 0 ? 0 : 能选.length - 1) : Math.max(0, Math.min(能选.length - 1, 现 + d));
     set当前(能选[i].value);
     requestAnimationFrame(() => 列表.current?.querySelector<HTMLElement>(`[data-id="${CSS.escape(能选[i].value)}"]`)?.scrollIntoView({ block: "nearest" }));
   }
@@ -158,7 +161,7 @@ export default function PoolAssignPicker({
       destroyOnHidden
       footer={
         <div className="pool-pick-foot">
-          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中)) : 同线?.话 ?? "没有可分的人"}</span>
+          <span className="pool-pick-eff" aria-live="polite">{错 ? <span className="pool-err">{错}</span> : 选中 ? 后果(名(选中)) : 能选.length ? "先选一位同事" : 同线?.话 ?? "没有可分的人"}</span>
           <Button onClick={onClose} disabled={忙}>取消</Button>
           <Button type="primary" disabled={!选中} loading={忙} onClick={() => void 交(选中)}>
             {选中 ? (批 ? `下一步：分给 ${名(选中)}` : `分给 ${名(选中)}`) : "分配"}
