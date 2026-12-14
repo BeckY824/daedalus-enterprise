@@ -54,10 +54,11 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 // 1215A-07：公海领走 / 分走记「公海捞取」，客户和跟着带走的公海项目都写，原值进历史，撤销还原（E-1275 回 1、E-1284 第 3 题、E-1291、E-1292）
+const 固定时刻 = new Date(1_000_000_000_000); // 固定毫秒数，不取真实今天
 const 历史of = (entity: "Customer" | "Project", id: string) => prisma.auditLog.findMany({ where: { entity, entityId: id, action: "pool-way" }, orderBy: [{ at: "asc" }, { id: "asc" }] });
 const 公海客户 = async (assignWay: string | null, 项目方式: string | null) => {
   const c = await 客户(乙.id, assignWay);
-  const 公海项 = await 项目(c, 乙.id, { pooledAt: new Date(), phase: "线索", ownerId: "", assignMode: 项目方式 });
+  const 公海项 = await 项目(c, 乙.id, { pooledAt: 固定时刻, phase: "线索", ownerId: "", assignMode: 项目方式 });
   const 自己项 = await 项目(c, 乙.id, { assignMode: "个人自持" });
   await prisma.customerPool.create({ data: { customerId: c, reason: "手动" } });
   return { c, 公海项, 自己项 };
@@ -117,7 +118,7 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
 
   it("分公海项目（P-公海-10 整包出公海）：客户和一起带出的别的公海项目也记公海捞取", async () => {
     const { c, 公海项 } = await 公海客户("个人自持", "指定分配");
-    const 点的 = await 项目(c, 乙.id, { pooledAt: new Date(), phase: "线索", ownerId: "" });
+    const 点的 = await 项目(c, 乙.id, { pooledAt: 固定时刻, phase: "线索", ownerId: "" });
     expect(await 以(总管, () => 分配公海项目([点的], 丙.id))).toMatchObject({ ok: true, 分到: [点的] });
     expect(await 分配of(c)).toBe("公海捞取");
     expect(await 方式of(公海项)).toBe("公海捞取");
