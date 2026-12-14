@@ -304,7 +304,7 @@
       "src/lib/project/home-cards-db.ts": "8f03a58296c833a0",
       "src/lib/project/import-history-db.ts": "6438d3429ab1a829",
       "src/lib/project/import-history.ts": "fadacc9e95d16879",
-      "src/lib/project/lead-verify.ts": "e4fb5ad8a58923df",
+      "src/lib/project/lead-verify.ts": "b4fcb7de1b8dd768",
       "src/lib/project/new-cust-assign.ts": "9892fa7fecf55bb8",
       "src/lib/project/nightly.ts": "d591c9d0d5104dbb",
       "src/lib/project/pool-owner.ts": "f093ea99703dab9e",
