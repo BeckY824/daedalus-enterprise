@@ -1,4 +1,4 @@
-/** hooks/pre-push：由 GitHub 跑全套的推送（标记 + int/* 两样都对）本机只跑快检并打印「已跳过」；缺一样照旧；静态守门红照样拦（12-15）。临时仓库 + 假 npx。 */
+/** hooks/pre-push：由 GitHub 跑全套的推送（标记 + hotfix/* + ent 都对）本机只跑快检并打印「已跳过」；缺一样照旧；静态守门红照样拦（12-15）。临时仓库 + 假 npx。 */
 import { describe, it, expect, beforeAll } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, writeFileSync, copyFileSync, chmodSync, readFileSync } from "node:fs";
@@ -46,8 +46,8 @@ beforeAll(() => {
 const 跳过句 = "已跳过，GitHub 跑全套";
 
 describe("pre-push：GitHub 跑全套时跳过本机选测", () => {
-  it("标记 + int/* + ent：跳过，只跑 tsc 和静态守门，不跑 eslint / 全套 / 相关用例", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
+  it("标记 + hotfix/* + ent：跳过，只跑 tsc 和静态守门，不跑 eslint / 全套 / 相关用例", () => {
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
     expect(r.status).toBe(0);
     expect(r.stdout).toContain(跳过句);
     expect(r.调用).toContain("tsc --noEmit");
@@ -56,45 +56,55 @@ describe("pre-push：GitHub 跑全套时跳过本机选测", () => {
     expect(r.调用).not.toContain("vitest run --reporter=dot");
     expect(r.调用).not.toContain("related");
   });
-  it("有标记但不是 int/*（功能分支）：不跳，照旧跑相关用例", () => {
+  it("有标记但不是 hotfix/*（普通功能分支）：不跳，照旧跑相关用例", () => {
     const r = 跑(`refs/heads/x ${S} refs/heads/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
     expect(r.stdout).not.toContain(跳过句);
     expect(r.stdout).toContain("功能分支：只跑相关用例");
+  });
+  it("有标记但推的是 int/*（GitHub 不给它跑全套）：不跳，照旧全套", () => {
+    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
+    expect(r.stdout).not.toContain(跳过句);
+    expect(r.stdout).toContain("预推送：全套");
   });
   it("有标记但推的是 main：不跳，照旧全套", () => {
     const r = 跑(`refs/heads/x ${S} refs/heads/main ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
     expect(r.stdout).not.toContain(跳过句);
     expect(r.stdout).toContain("预推送：全套");
   });
-  it("int/* 但没有标记：不跳，照旧全套", () => {
+  it("hotfix/* 但没有标记（人手直推）：不跳，照旧走功能分支档", () => {
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`);
+    expect(r.stdout).not.toContain(跳过句);
+    expect(r.stdout).toContain("功能分支：只跑相关用例");
+  });
+  it("int/* 没有标记：不跳，照旧全套", () => {
     const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`);
     expect(r.stdout).not.toContain(跳过句);
     expect(r.stdout).toContain("预推送：全套");
   });
   it("标记不是 1（例如 yes）：不跳", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "yes" });
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "yes" });
     expect(r.stdout).not.toContain(跳过句);
   });
-  it("一次推 int/* 又推别的分支：不跳", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\nrefs/heads/x ${S} refs/heads/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
+  it("一次推 hotfix/* 又推别的分支：不跳", () => {
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\nrefs/heads/x ${S} refs/heads/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" });
     expect(r.stdout).not.toContain(跳过句);
   });
   it("远端不是 ent：不跳", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "origin");
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "origin");
     expect(r.stdout).not.toContain(跳过句);
   });
   it("PREPUSH_FULL=1：不跳", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1", PREPUSH_FULL: "1" });
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1", PREPUSH_FULL: "1" });
     expect(r.stdout).not.toContain(跳过句);
   });
   it("跳过时静态守门红：照样拦（退出码非 0）", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "ent", "tests/g.test.ts");
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "ent", "tests/g.test.ts");
     expect(r.status).not.toBe(0);
     expect(r.stdout).toContain("静态守门");
     expect(r.stdout).toContain("没过");
   });
   it("跳过时类型检查红：照样拦", () => {
-    const r = 跑(`refs/heads/int/x ${S} refs/heads/int/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "ent", "tsc");
+    const r = 跑(`refs/heads/hotfix/x ${S} refs/heads/hotfix/x ${Z}\n`, { PREPUSH_GH_FULL_CI: "1" }, "ent", "tsc");
     expect(r.status).not.toBe(0);
   });
 });
