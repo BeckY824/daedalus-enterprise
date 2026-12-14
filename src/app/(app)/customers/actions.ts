@@ -59,7 +59,7 @@ import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/h
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
-import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨 } from "@/lib/enterprise/objection-guard";
+import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
 import { 异议已撤销, 异议可提, 异议待裁定 } from "@/lib/enterprise/objection-core";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
@@ -1535,8 +1535,8 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
 
   if (!(await 在职(salesOwnerId))) return { ok: false, error: "该成员不存在或已停用，请选择一位在职成员" };
   // 没设角色的人、只读管理员不能接（交接也一样，原来能交接给管理员，11-03 完成度 C3-1）
-  const 不行 = await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId), await 手工退回放行手拨(prisma, me.id, salesOwnerId, { customerIds: ids })); // 转给自己 = 主动：休息日不拦；手工退回给异议人放行手拨暂停（1215A-06c）
-  if (不行) return { ok: false, error: 不行 };
+  const 不行 = await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId), await 手工退回放行手拨(prisma, me.id, salesOwnerId, { customerIds: ids, 随转: 逐项?.随转 })); // 转给自己 = 主动：休息日不拦；手工退回给异议人放行手拨暂停（1215A-06c；带随转项目的不放行，06d）
+  if (不行) return { ok: false, error: await 随转不放行补话(prisma, 不行, me.id, salesOwnerId, ids, 逐项?.随转) };
   // T-0226：已分出的客户负责人只能是销售（批量转让 / 单个转让 / 客户页转让都走这里）
   const 非销售 = await 客户分出后只能销售(salesOwnerId, ids);
   if (非销售) return { ok: false, error: 非销售 };

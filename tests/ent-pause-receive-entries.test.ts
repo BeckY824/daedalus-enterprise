@@ -192,6 +192,18 @@ describe("手工退回异议放行手拨暂停（1215A-06c）：操作人是系�
     await 异议({ c: c4, 异议人: 甲.id, 状态: "维持" });
     expect(await 以(总管, () => assignSalesOwner([c4], 甲.id, null, undefined, { 说明: "测试原因" }))).toMatchObject({ ok: false, error: 话(甲, "暂停") });
   });
+  it("客户：手工退回带了「随转」的项目 = 不放行手拨暂停，提示说清随转的项目不能给暂停接收的人；随转为空 / 只退客户本身照旧放行", async () => {
+    await 设态(甲, "暂停");
+    const c = await 客户(乙.id);
+    const p = await 项目(c, 乙.id);
+    await 异议({ c, 异议人: 甲.id });
+    const 带随转 = await 以(总管, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因", 随转: [p] }));
+    expect(带随转).toMatchObject({ ok: false });
+    if (!带随转.ok) expect(带随转.error).toContain("随转的项目不能给暂停接收的人");
+    expect(await 客户归(c)).toBe(乙.id);
+    expect(await 以(总管, () => assignSalesOwner([c], 甲.id, null, undefined, { 说明: "测试原因", 随转: [] }))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 客户归(c)).toBe(甲.id);
+  });
   it("项目：系统管理员改回给被暂停的异议人 = 放行；不是异议人照拦", async () => {
     await 设态(甲, "暂停");
     const c = await 客户(乙.id);

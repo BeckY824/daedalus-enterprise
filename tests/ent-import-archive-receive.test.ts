@@ -18,6 +18,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 存回收上限, 记回收 } from "@/lib/enterprise/recycle-cap";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
+import { 定冲突 } from "@/lib/enterprise-import/resolve";
 import { 导入落暂停话 } from "@/lib/enterprise/receive-pause";
 import type { 读出的表 } from "@/lib/enterprise-import/excel";
 import type { 实体, 原始记录, 映射 } from "@/lib/enterprise-import/types";
@@ -154,5 +155,92 @@ describe("1215A-06c：禁止不拦；已有的行负责人变成暂停的人不�
     const 类 = 出.问题.filter((p) => p.外部ID === "9").map((p) => p.类别);
     expect(类).not.toContain("找不到客户");
     expect(类).toContain("负责人暂停接收");
+  });
+});
+
+describe("1215A-06d：定冲突「采用原系统」新负责人在暂停中 = 负责人不写、其余格照写、记进没写进去的；恢复后同一份表再导能写进去", () => {
+  const 导 = async (表们: 读出的表[]) => { const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 我.id, 表: 表们, 建议器: null }); return { 批次Id, r: await 写一批(批次Id, 我) }; };
+  let 王五 = "";
+  beforeEach(async () => {
+    王五 = (await prisma.user.create({ data: { email: "ww@x", name: "王五", title: "销售", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 王五, bizRole: "sales", line: "外贸" } });
+  });
+  const 客 = (名: string, 负: string) => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人", "备注"], [["C1", 名, "13800000001", 负, "原系统备注"]]);
+  const 线 = (名: string, 负: string) => 表("线索.xlsx", "lead", ["线索ID", "线索名称", "联系人", "电话", "负责人"], [["L1", 名, "陈总", "13600000001", 负]]);
+  const 商 = (名: string, 负: string) => 表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段", "负责人"], [["O1", "C1", 名, "需求确认", 负]]);
+  const 定 = async (批次Id: string) => {
+    const 冲 = await prisma.entConflict.findFirstOrThrow({ where: { status: "待定" } });
+    expect(冲.batchId).toBe(批次Id);
+    return 定冲突([冲.id], "采用原系统", 我);
+  };
+  const 没写话 = async (批次Id: string) => (await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } })).note ?? "";
+
+  it("客户：负责人和名称都冲突，新负责人暂停 → 名称照写、负责人不写、说明进没写进去的", async () => {
+    await 导([客("编造客户甲", "张伟")]);
+    await prisma.customer.updateMany({ data: { name: "我们改名", salesOwnerId: 王五 } });
+    const { 批次Id } = await 导([客("原系统改名", "李娜")]);
+    await 进入(李娜, "暂停");
+    const r = await 定(批次Id);
+    expect(r.定了).toBe(1);
+    const c = await prisma.customer.findFirstOrThrow();
+    expect(c.name).toBe("原系统改名");
+    expect(c.salesOwnerId).toBe(王五);
+    expect(await 没写话(r.批次Id!)).toContain("负责人没改");
+  });
+  it("线索：同上", async () => {
+    await 导([线("编造线索", "张伟")]);
+    await prisma.lead.updateMany({ data: { name: "我们改名", ownerId: 王五 } });
+    const { 批次Id } = await 导([线("原系统改名", "李娜")]);
+    await 进入(李娜, "暂停");
+    const r = await 定(批次Id);
+    const l = await prisma.lead.findFirstOrThrow();
+    expect(l.name).toBe("原系统改名");
+    expect(l.ownerId).toBe(王五);
+    expect(await 没写话(r.批次Id!)).toContain("负责人没改");
+  });
+  it("项目：同上", async () => {
+    await 导([客("编造客户甲", "张伟"), 商("编造项目", "张伟")]);
+    await prisma.project.updateMany({ data: { name: "我们改名", ownerId: 王五 } });
+    const { 批次Id } = await 导([客("编造客户甲", "张伟"), 商("原系统改名", "李娜")]);
+    await 进入(李娜, "暂停");
+    const r = await 定(批次Id);
+    const p = await prisma.project.findFirstOrThrow();
+    expect(p.name).toBe("原系统改名");
+    expect(p.ownerId).toBe(王五);
+    expect(await 没写话(r.批次Id!)).toContain("负责人没改");
+  });
+  it("没暂停时照常把负责人换成原系统的人（对照）", async () => {
+    await 导([客("编造客户甲", "张伟")]);
+    await prisma.customer.updateMany({ data: { name: "我们改名", salesOwnerId: 王五 } });
+    const { 批次Id } = await 导([客("原系统改名", "李娜")]);
+    await 定(批次Id);
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(李娜);
+  });
+  it("冲突路径：负责人没写进去的行不记完整指纹，那人恢复后同一份表再导重新比对、再点采用原系统写得进去", async () => {
+    await 导([客("编造客户甲", "张伟")]);
+    await prisma.customer.updateMany({ data: { name: "我们改名", salesOwnerId: 王五 } });
+    const 第二份 = () => 客("原系统改名", "李娜");
+    const { 批次Id } = await 导([第二份()]);
+    await 进入(李娜, "暂停");
+    await 定(批次Id);
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(王五);
+    await setSetting(自动分配不参与key, {});
+    invalidateSettingsCache();
+    // 指纹没记完整：同一份表再导会重新比对（我们改过负责人 → 照旧记一笔待定冲突，不悄悄吞掉），这次点采用原系统就写进去了
+    const { 批次Id: 再 } = await 导([第二份()]);
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(王五);
+    await 定(再);
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(李娜);
+  });
+  it("归档再导入（非冲突路径）：负责人暂停没写进去的行，恢复后同一份表再导，负责人变成新人", async () => {
+    const 导客 = (负: string) => 导([客("编造客户甲", 负)]);
+    await 导客("张伟");
+    await 进入(李娜, "暂停");
+    await 导客("李娜");
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(张伟);
+    await setSetting(自动分配不参与key, {});
+    invalidateSettingsCache();
+    await 导客("李娜");
+    expect((await prisma.customer.findFirstOrThrow()).salesOwnerId).toBe(李娜);
   });
 });

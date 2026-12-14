@@ -98,9 +98,11 @@ export async function 改回异议人记已退回(
  * 三条都满足才放行：操作人是系统管理员 + 这些对象每一个都有「待手工退回」异议 + 异议人 = 新负责人。只管手拨那一半，回收满 / 本人关了接收照旧。
  */
 export async function 手工退回放行手拨(
-  db: 读, 操作人id: string, 新负责人: string, 对象: { customerIds?: readonly string[]; projectId?: string },
+  db: 读, 操作人id: string, 新负责人: string, 对象: { customerIds?: readonly string[]; projectId?: string; 随转?: readonly unknown[] },
 ): Promise<boolean> {
   if (!企业版() || !操作人id || !新负责人) return false;
+  // 1215A-06d：带了「随转」项目的不放行（项目不能随客户落到暂停接收的人名下）；只退客户本身才放行
+  if (对象.随转?.some((x) => typeof x === "string")) return false;
   const 客户们 = [...new Set(对象.customerIds ?? [])];
   if (!客户们.length && !对象.projectId) return false;
   const org = await 读组织();
@@ -115,4 +117,10 @@ export async function 手工退回放行手拨(
     if (!行) return false;
   }
   return true;
+}
+
+/** 1215A-06d：因为带了「随转」才没放行的，在原来的不接收话后面补一句说清；其余原话照给 */
+export async function 随转不放行补话(db: 读, 原话: string, 操作人id: string, 新负责人: string, 客户们: readonly string[], 随转: readonly unknown[] | undefined): Promise<string> {
+  if (!随转?.some((x) => typeof x === "string")) return 原话;
+  return (await 手工退回放行手拨(db, 操作人id, 新负责人, { customerIds: 客户们 })) ? `${原话}；随转的项目不能给暂停接收的人，请取消随转、只退客户本身` : 原话;
 }
