@@ -79,5 +79,5 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
   };
   const 数们 = await Promise.all(摆的.map(数));
   // -1 = 客户回收没开，这张卡没有数（首页写「—」）：不放进结果
-  return Object.fromEntries(摆的.flatMap((键, i) => (数们[i] < 0 ? [] : [[键, 数们[i]]])));
+  return Object.fromEntries(摆的.flatMap((键, i): [首页卡键, number][] => (数们[i] < 0 ? [] : [[键, 数们[i]]])));
 }
