@@ -25,7 +25,7 @@ describe("1215A-26", () => {
     expect(面).toContain('标签("商机", `按头一回到商机');
   });
   it("分段名：被截断才出提示", () => {
-    expect(面).toContain("function 截才提示(");
+    expect(面).toContain("function SegName(");
     expect(面).toContain("scrollWidth > e.currentTarget.clientWidth + 1");
   });
   it("合并台账最右列靠右", () => {

@@ -78,7 +78,7 @@ const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
   ));
 
 /** 分段名：被截断才出悬停提示（没截的名字再弹一遍同样的字是噪音）。鼠标进来时量一次，提示延时出来前就定好了 */
-function 截才提示({ 名 }: { 名: string }) {
+function SegName({ 名 }: { 名: string }) {
   const [截, set截] = useState(false);
   return (
     <Tooltip title={截 ? 名 : null}>
@@ -409,7 +409,7 @@ export default function ChannelDash({
                   {k.环.段.map((s, i) => (
                     <li key={s.名}>
                       <i className={环类(s.名, i)} />
-                      <截才提示 名={s.名} />
+                      <SegName 名={s.名} />
                       <b>{数(s.数)}</b>
                     </li>
                   ))}

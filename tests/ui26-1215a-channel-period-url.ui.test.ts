@@ -31,14 +31,14 @@ beforeAll(async () => {
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true},{id:'u2',name:'小李',email:'s2',role:'SALES',active:true}];
     const 统=(n,成)=>({关联线索:n,有效线索:n,关联商机:n?1:0,关联订单:0,关联项目:n,累计成交:成?[{币种:'CNY',合计:成}]:[],当前投入:[],产出比:null,产出比说明:'还没录投入',累计运营天数:30,线索转商机:{分子:n?1:0,分母:n,比例:n?1/n:null},商机转订单:{分子:0,分母:0,比例:null},
       名单:{关联线索:{列表:n,公海:0},有效线索:{列表:n,公海:0},关联商机:{列表:n?1:0,公海:0},关联订单:{列表:0,公海:0},关联项目:{列表:n,公海:0}}});
-    const 行=(id,name,全,月)=>({id,name,phone:null,remark:null,active:true,attr:'公域引流',platform:name,mainId:'m1',strategies:[],endDate:null,createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',
+    const 行=(id,name,全,月)=>({id,name,phone:null,remark:null,active:true,attr:'公域引流',platform:name,mainId:'m1',strategies:[],endDate:null,createdAt:'2000-10-01T00:00:00.000Z',updatedAt:'2000-10-01T00:00:00.000Z',createdByName:'QA',channelOwnerId:'me',channelOwnerName:'小王',
       统计:统(全,全*100),期统计:{本月:统(月,0),本季:统(全,全*100)}});
     const rows=[行('a',长名+'|账号一',41,7),行('b',长名+'|账号二',23,0),行('c','短名',5,2)];
     const 空期={线索:0,已判定:0,有效:0,商机:0,订单:0,成交:[],投入:[],起线索:0,起有效:0,起转商机:0};
     const 份=(k)=>Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r[k]}]));
     const 底数={本月:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.期统计.本月.关联项目}])),本季:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目}])),全部:Object.fromEntries(rows.map((r)=>[r.id,{...空期,线索:r.统计.关联项目}]))};
     // 地址栏带着自定义、那一段的数还没到（期统计里没有 自定义）：表格出骨架
-    const 段=location.hash==='#custom'?{from:'2026-10-01',to:'2026-10-31'}:null;
+    const 段=location.hash==='#custom'?{from:'2000-10-01',to:'2000-10-31'}:null;
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
       <ChannelsView rows={rows} users={users} 属性选项={['公域引流']} 能管 能录 看板底数={段?{...底数,自定义:底数.本月}:底数} 看板段={段} 主渠道们={[{id:'m1',name:长名,allowSub:true,selfDev:false,category:'三方平台',active:true,sort:1}]} 两层/>
     </我Provider></BusinessProvider></App></ConfigProvider>);
