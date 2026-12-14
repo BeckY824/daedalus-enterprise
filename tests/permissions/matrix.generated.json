@@ -300,8 +300,6 @@
       "src/lib/project/commission-offline.ts": "5f72fa2ee73bbfb1",
       "src/lib/project/commission.ts": "3ae10235464ebf93",
       "src/lib/project/customer-list-projects.ts": "289c01c1d4fb2434",
-      "src/lib/project/db.ts": "32228e51d0eeca57",
-      "src/lib/project/customer-list-projects.ts": "a209310feca5fb04",
       "src/lib/project/db.ts": "77f3e9d657eda118",
       "src/lib/project/eff-talk.ts": "35d322d7efad33d5",
       "src/lib/project/follow-needs-project.ts": "d5a213b0e7dbfed0",
