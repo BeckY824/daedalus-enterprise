@@ -55,8 +55,9 @@ import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
+import { 签约组成回答, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
-import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示, 签约口径说明 } from "../report-query";
+import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
@@ -641,54 +642,13 @@ export const TOOLS: Tool[] = [
       // E-846：签约金额不把「只因创建人看得到」的项目算进去
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 笔们: [] };
       const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
-      const months = spec.groupBy === "month" ? [...new Set(rows.map(r => r.label.slice(0, 7)))].slice(-12) : [];
-      const shown = spec.groupBy === "month" ? rows.filter(r => months.includes(r.label.slice(0, 7))) : rows.slice(0, 12);
-      const truncation = rows.length > shown.length ? spec.groupBy === "month" ? `只列了最近12个月（共${new Set(rows.map(r => r.label.slice(0, 7))).size}个月），更早月份请指定起止日期查询；不要拿这部分下「全部」的结论` : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」` : null;
-      const meta = METRICS[spec.metric];
+      const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
-      // E-1302 / E-1303：签约单数 / 金额按哪天、哪个金额算的写清；没登记签订日期的单独报笔数；追问「怎么来的」列组成那几笔（给 listParts: true）
-      const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count");
-      const 组成上限 = 30;
-      let 组成列: Record<string, unknown> = {};
-      if (按项目) {
-        const 金额 = spec.metric === "contract_amount";
-        const 想看 = args.listParts === true || args.listParts === "true";
-        const 笔 = [...组成.笔们].sort((a, b) => (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
-        const 列 = 笔.slice(0, 组成上限);
-        const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
-        const 客户名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } }))).map((c) => [c.id, c])) : null;
-        const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
-        组成列 = {
-          口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
-          总笔数: 组成.总笔数,
-          订单备注没登记签订日期的笔数: 组成.没登记签订日期,
-          订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
-          ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
-          ...(想看
-            ? {
-                组成: 列.map((x) => {
-                  const 客 = 客户名们!.get(x.customerId);
-                  const 露 = 看!.has(x.customerId) && !!客;
-                  return {
-                    项目: 露 ? x.项目名 : "（项目对你不可见）",
-                    客户: 露 && 客 ? 公海名打码(客户显名(客), !!客.pool) : "（客户对你不可见）",
-                    负责人: x.pooledAt ? "公海" : 人名们!.get(x.ownerId) ?? "已不在的成员",
-                    点进订单那天: x.进订单日,
-                    ...(金额 ? { 金额: x.金额, 币种: x.币种 } : {}),
-                    预计成交日期: x.预计成交,
-                    订单备注签订日期: x.签订日期 ?? "没登记",
-                  };
-                }),
-                已列出: 列.length,
-                ...(笔.length > 列.length ? { 组成说明: `只列了${金额 ? "金额最大的" : "最近点进订单的"}${列.length}笔，共${笔.length}笔；其余没列，不要把这${列.length}笔说成全部` } : {}),
-              }
-            : { 怎么来的: "追问「这个数怎么来的」时，带 listParts: true 再查一次，列出组成这个数的那几笔" }),
-        };
-      }
+      const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true") : {};
       return {
         summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按点进订单那天算（不是签约日期）；订单备注没登记签订日期的 ${组成.没登记签订日期} 笔（共 ${组成.总笔数} 笔）` : ""}`,
-        data: { metric: 指标名, unit: meta.unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
+        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
       };
     },
   },

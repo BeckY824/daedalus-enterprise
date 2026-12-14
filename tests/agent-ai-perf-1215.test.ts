@@ -16,6 +16,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 备注签订日期, 签约口径说明 } from "@/lib/report-query";
 import { dayjs } from "@/lib/utils";
 
@@ -73,6 +74,7 @@ beforeEach(async () => {
     ],
   });
   await setSetting("business", { projectMode: true });
+  await setSetting(规则.按组织看客户.key, true); // 销售只看自己名下的客户，才有「客户对你不可见」
   invalidateSettingsCache();
   忘掉企业版范围();
   客户乙 = (await prisma.customer.create({ data: { name: "编造客户乙", phone: "13900000001", salesOwnerId: 乙.id } })).id;
