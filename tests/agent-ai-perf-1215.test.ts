@@ -399,7 +399,7 @@ describe("返工 4：口径大白话、两种币不混排、项目名打码与�
     const 别 = await 看();
     expect(别[0].金额).toBeUndefined();
     expect(别[0].点进订单那天).toBeUndefined();
-    expect(String(别[0].说明)).toContain("只给名字");
+    expect(String((别[0] as Record<string, unknown>).说明)).toContain("只给名字");
     expect(JSON.stringify(别)).not.toContain(号码名);
   });
 });
