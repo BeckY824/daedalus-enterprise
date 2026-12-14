@@ -629,7 +629,7 @@ async function 合无效原因(附: { 备注?: string | null; 无效原因?: str
  * 市场建的线索在潜客培育 / 线索验证里结局改线索流失（终止进程、进程下拉、看板、首页 AI、冷项目三选一的结束都走这两个入口）：改送市场复核（F-079 / E-1290，lead-verify-terminate.ts）。
  * 不适用 null；适用回判无效的结果（送复核 = 送给谁），并记一行审计
  */
-async function 先送市场复核(me: 验证谁, projectId: string, 附: { 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null | undefined, 到结局: string | null | undefined) {
+async function 先送市场复核(me: 验证谁 & Parameters<typeof recordAudit>[0]["user"], projectId: string, 附: { 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null | undefined, 到结局: string | null | undefined) {
   const r = await 改送市场复核(me, projectId, 附 && typeof 附 === "object" ? 附 : null, 到结局);
   if (!r) return null;
   if (!r.ok) return r;
