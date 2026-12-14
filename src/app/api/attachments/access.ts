@@ -62,7 +62,7 @@ export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附�
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
   let 线索: string | undefined;
   if ("followUpId" in 挂在) return 认沟通(挂在.followUpId, 要改, 附件);
-  if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, true);
+  if ("projectId" in 挂在) return 认项目(挂在.projectId, !!要改, false);
   // 企业版只用项目：商机表由启动清理（lib/enterprise/legacy-cleanup.ts）清空、写入口全挡，挂商机的一律当不在，不再查库
   if ("opportunityId" in 挂在) return { 错: "这个商机已经不在了，刷新看看", 状态: 404 };
   if ("leadId" in 挂在) {
@@ -292,7 +292,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   if (!企业版()) return null;
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
-  if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
+  if ("错" in 底) return null;
   const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }
