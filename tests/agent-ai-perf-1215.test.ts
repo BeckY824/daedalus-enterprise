@@ -198,19 +198,20 @@ describe("金额可见权限不变", () => {
     expect(市.组成!.every((x) => x.金额 === 300)).toBe(true);
     expect(市.进了订单但金额不计的笔数).toBe(1);
     const 乙看 = await 看(乙);
-    expect(乙看.rows.reduce((n, x) => n + x.value, 0)).toBe(5300);
+    expect(乙看.rows.reduce((n, x) => n + x.value, 0)).toBe(5000); // 看得到的范围不变：只有自己负责的那笔，钱照给
     expect(乙看.进了订单但金额不计的笔数).toBeUndefined();
   });
 
-  it("别人的客户：组成里不露项目名和客户名（和 query_records 一样），负责人 / 笔数 / 金额照在汇总里", async () => {
+  it("别人名下的单（销售看不到）：汇总和组成里都没有；总管理看得到，名字和钱照给", async () => {
     await 建单({ 名: "丙的单", 客户: 客户丙, 负责: 丙.id, 钱: 800, 进订单天前: 2 });
     const 乙看 = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 乙));
-    expect(乙看.组成).toHaveLength(1);
-    expect(乙看.组成![0].客户).not.toContain("编造客户丙");
-    expect(乙看.组成![0].项目).not.toContain("丙的单");
+    expect(乙看.总笔数).toBe(0);
+    expect(乙看.组成).toEqual([]);
+    expect(JSON.stringify(乙看)).not.toContain("丙的单");
     const 总 = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 总管理));
     expect(总.组成![0].项目).toBe("丙的单");
     expect(总.组成![0].客户).toContain("编造客户丙");
+    expect(总.组成![0].金额).toBe(800);
   });
 });
 
