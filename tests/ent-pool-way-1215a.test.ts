@@ -173,6 +173,27 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect((await 历史of("Customer", c))[0].userName).toBe("系统");
   });
 
+  it("探针1：客户在公海、被点的项目本来不在公海，整包分出：被点的项目不该写公海捞取", async () => {
+    const { c } = await 公海客户("个人自持", "指定分配");
+    const 点的 = await 项目(c, 乙.id, { phase: "线索", assignMode: "个人自持" });
+    expect(await 以(总管, () => 分配线索({ projectId: 点的, toUserId: 丙.id }))).toMatchObject({ ok: true });
+    expect(await 方式of(点的)).toBe("个人自持");
+    expect(await 历史of("Project", 点的)).toHaveLength(0);
+  });
+
+  for (const 手改 of ["自动分配", "公海改名"]) it(`探针2：领取后字典改名、两格又被人手改成 ${手改}：撤销不动手改的值`, async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    const r = await 以(丙, () => 领取([c]));
+    if (!r.ok) throw new Error("没领成");
+    await prisma.entDictItem.upsert({ where: { id: "dict-assign-2" }, update: { name: "公海改名" }, create: { id: "dict-assign-2", kind: "assign", name: "公海改名", active: true, sort: 2 } });
+    invalidateSettingsCache();
+    await prisma.customer.update({ where: { id: c }, data: { assignWay: 手改 } });
+    await prisma.project.update({ where: { id: 公海项 }, data: { assignMode: 手改 } });
+    expect(await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 分配of(c)).toBe(手改);
+    expect(await 方式of(公海项)).toBe(手改);
+  });
+
   it("两人同时领同一位：只成一个，客户和项目的历史各只一条", async () => {
     const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
     const 两个 = await Promise.allSettled([以(丙, () => 领取([c])), 以(甲, () => 领取([c]))]);
