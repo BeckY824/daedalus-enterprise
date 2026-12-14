@@ -17,8 +17,11 @@ import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 是销售角色 } from "./assign-line";
+import { 历史里的公海捞取叫法, 记分配方式历史, type 事由 } from "./pool-way";
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "entDictItem">;
+/** 带上就在同一笔事务里把「原值 → 公海捞取」记一条历史（1215A-07，pool-way.ts）；没带（老调用）只改值 */
+type 记历史 = { 操作人: string; 事由: 事由; db: Pick<Prisma.TransactionClient, "auditLog" | "user"> };
 
 /** 出公海前各归谁（撤销领取 / 分配按它还）；分 = 出公海时「客户分配」被盖成公海捞取之前的值，没盖过就没有这一项 */
 export type 出公海原值 = { id: string; 值: string; 分?: string | null };
@@ -55,7 +58,7 @@ export async function 补客户分配(db: 库, customerId: string, i: 客户分�
 /**
  * 客户出客户公海归销售：写「公海捞取」，原来有值也盖掉。回写之前的值（撤销按它还）；没写（不是企业版、停用了、本来就是它）回 undefined
  */
-export async function 写公海捞取(db: 库, customerId: string): Promise<{ 原: string | null } | undefined> {
+export async function 写公海捞取(db: 库, customerId: string, 记?: 记历史): Promise<{ 原: string | null } | undefined> {
   if (!企业版()) return undefined;
   const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
   if (!叫法) return undefined;
@@ -69,6 +72,7 @@ export async function 写公海捞取(db: 库, customerId: string): Promise<{ �
   }
   // 1213A-small4：同一条语句写锁定标记（已有标记的不盖）
   await db.customer.update({ where: { id: customerId }, data: { assignWay: 叫法, ...(要写标记 ? { assignLock: 锁定标记(客户分配序号.公海捞取) } : {}) } });
+  if (记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, c.assignWay || null, 叫法, 记.事由);
   return { 原: c.assignWay || null };
 }
 
@@ -86,15 +90,17 @@ export async function 还补的客户分配(db: 库, customerIds: unknown, 只�
  * 撤销公海领取 / 分配：「公海捞取」还回领之前的值。原值是浏览器带回来的：只收空或字典「分配方式」里有的一项（过渡期的旧三值先转成五值再还）；
  * 没带（老页面）、带的不认得、这一格已被人改过都不动
  */
-export async function 还公海捞取前的客户分配(db: 库, customerId: string, 原: unknown): Promise<void> {
+export async function 还公海捞取前的客户分配(db: 库, customerId: string, 原: unknown, 记?: 记历史): Promise<void> {
   if (!企业版() || 原 === undefined) return;
   if (原 !== null && typeof 原 !== "string") return;
   // 带回来的若是旧三值（部署前领取、迁移前撤销）：先转五值再还，免得把旧值写回库；转出来的值要在字典里（没启用就不还）
   const 还成 = typeof 原 === "string" ? (旧分配方式转五值[原] ?? 原) : 原;
   if (还成 !== null && 还成 !== "" && !(await 是客户分配项(还成, db))) return;
-  const 叫法 = await 客户分配叫法(客户分配序号.公海捞取, db);
+  // 领取后字典「公海捞取」改名 / 停用：按历史里存的当时的叫法认；没有历史（老数据）才看字典
+  const 叫法 = (记 ? await 历史里的公海捞取叫法(记.db, "Customer", customerId) : null) ?? (await 客户分配叫法(客户分配序号.公海捞取, db));
   if (!叫法) return;
   const 还了 = await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 || null } });
   // 1213A-small4：领取时我们写的「公海捞取」标记跟着撤掉（只撤这一种标记，人工锁定的不动）
+  if (还了.count > 0 && 记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, 叫法, 还成 || null, 记.事由);
   if (还了.count > 0) await db.customer.updateMany({ where: { id: customerId, assignLock: 锁定标记(客户分配序号.公海捞取)! }, data: { assignLock: null } });
 }

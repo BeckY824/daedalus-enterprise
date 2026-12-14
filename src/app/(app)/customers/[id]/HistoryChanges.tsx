@@ -453,7 +453,7 @@ function 日标(at: string): string {
   if (t.isSame(now.subtract(1, "day"), "day")) return "昨天";
   return t.isSame(now, "year") ? t.format("M 月 D 日") : t.format("YYYY 年 M 月 D 日");
 }
-const 标色: Record<string, string> = { 负责人: "own", 公海: "own", 转让: "own", 领取: "own", 状态: "st", 节点: "node", 线索验证: "node" };
+const 标色: Record<string, string> = { 负责人: "own", 公海: "own", 分配方式: "own", 转让: "own", 领取: "own", 状态: "st", 节点: "node", 线索验证: "node" };
 
 function Timeline({ 数据, 忙, 错, 空话, 更早 }: { 数据: 一列 | null; 忙: boolean; 错: string | null; 空话: string; 更早: () => void }) {
   const [开的批, set开的批] = useState<Set<string>>(new Set());
