@@ -293,6 +293,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；关着 = false
   const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
+  // 隔级遮的项目：别人记的沟通不给，自己记的照给（E-585，和客户页一致）；复盘卡 / 战前速览入口仍按 露沟通（不送模型）
+  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : [];
   // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
   const 金额遮 = 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
   const 钱遮 = 创建只读 || 金额遮;
@@ -339,7 +341,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 最近一次放回（页头「Y 放回的」、提示条「是你放回去的」）：认上面不限条数的放回留痕；p.logs 只取最近 200 条，进出公海多了会掉出去。
   // 不是企业版（放回过 = 空）照旧从 p.logs 找
   const 最近放回: { userId: string; reason: string | null } | undefined = 公海 ? 放回过[0] ?? p.logs.find((l) => l.kind === "pool-release") : undefined;
-  const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...(露沟通 ? p.followUps.map((f) => f.followUp.ownerId) : [])]);
+  const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...可见沟通.map((f) => f.followUp.ownerId)]);
   // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
   for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x);
   const 人 = await prisma.user.findMany({ where: { id: { in: [...人id] } }, select: { id: true, name: true } });
@@ -417,7 +419,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
 
   // 企业版卡点（lib/project/blocker.ts）：沟通编号、卡点列表、发卡点的默认值和阻碍原因下拉；别的版本一样不查
   const [编号, 卡点们, 能发, 卡点默认, 卡点原因们] = 企业
-    ? await Promise.all([沟通编号们(露沟通 ? p.followUps.map((f) => f.followUp.id) : []), 项目的卡点(me, p.id), 能发卡点(me, p.id), 读卡点默认(), 可选原因们()])
+    ? await Promise.all([沟通编号们(可见沟通.map((f) => f.followUp.id)), 项目的卡点(me, p.id), 能发卡点(me, p.id), 读卡点默认(), 可选原因们()])
     : [new Map<string, { code: string; nextAt: Date | null }>(), [], false, null, []];
   const 卡点: 项目卡点 | null = 企业 && 卡点默认 ? { 们: 卡点们.map(卡点给界面), 能发: 能发 && 露, 默认: 卡点默认, 原因们: 卡点原因们 } : null;
   // 企业版联系人附件（2026-10-28）：项目卡联系人那一行下面给「附件」，和客户页同一个弹窗；不是企业版、公海里没领的不查
@@ -526,8 +528,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 给不了的那几条不带 附件 这一格（不是给空的）：界面就不出附件框和「加截图 / 录音」入口（ProjectDetail 里 f.附件 && …），不然传了也被拒
   const 别的客户们 = 企业 && 露 ? [...new Set(p.followUps.map((f) => f.followUp.customerId).filter((c): c is string => !!c && c !== p.customerId))] : [];
   const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
-  const 给附件 = (c: string | null) => 企业 && 露 && !隔级遮 && !别线客户 && !!c && (c === p.customerId || 看得到别的.has(c));
-  const 带附件的 = new Set(p.followUps.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
+  const 给附件 = (c: string | null) => 企业 && 露 && !别线客户 && !!c && (c === p.customerId || 看得到别的.has(c));
+  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
   const 沟通附件 = 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
@@ -545,10 +547,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 本人改候选 = 企业 && (能记沟通 || 能记售后回访) ? p.followUps.map((f) => f.followUp).filter((f) => 本人限时可改of(me, f, 现在) && 要挂项目的类型(f.type) && (能记沟通 || f.afterSale)) : [];
   // 「已修改」和最近一条写没写过下一步合一句留痕（最近一条是候选、我能管时才问）
   const 问下一步 = !!最近一条 && 能改 && 本人改候选.some((f) => f.id === 最近一条) ? 最近一条 : null;
-  const 留痕 = 企业 && 露沟通 && p.followUps.length ? await 沟通留痕们(p.followUps.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
+  const 留痕 = 企业 && 可见沟通.length ? await 沟通留痕们(可见沟通.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
   const 改过的 = 留痕.改过的;
   // 有效沟通二期（P-沟通-16）：判成无效的标「未计入」
-  const 未计入 = 企业 && 露沟通 && p.followUps.length ? await 未计入原因们(p.followUps.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
+  const 未计入 = 企业 && 可见沟通.length ? await 未计入原因们(可见沟通.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
   const 系统的 = 本人改候选.length ? await 系统记的沟通们(本人改候选) : new Set<string>();
   const 本人候选 = new Set(本人改候选.filter((f) => !系统的.has(f.id)).map((f) => f.id));
   const 最近写过下一步 = !!问下一步 && 本人候选.has(问下一步) && 留痕.写过下一步;
@@ -633,7 +635,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       transfer: l.kind === "node" ? null : { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" },
       ...(l.kind === "pool-release" ? { 放回方式: 认放回(l.reason) } : {}),
     })),
-    followUps: (露沟通 ? p.followUps : [])
+    followUps: 可见沟通
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);
         // 记录人本人 30 分钟内能改（11-19）：还能往这个项目记沟通才给；原本就能改的（可改沟通）界面上照旧不看这个
