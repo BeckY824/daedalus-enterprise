@@ -15,23 +15,26 @@ import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 客户分配叫法, 客户分配序号 } from "./dict";
 import { 企业版 } from "./switch";
 
+const 空写成 = (v: string | null | undefined) => (v == null || String(v).trim() === "" ? "（空）" : String(v));
 export type 事由 = "领取" | "分配" | "撤销领取" | "撤销分配";
 export const 公海捞取历史动作 = "pool-way";
+/** 历史里这一条的说法：分配方式：指定分配 → 公海捞取（从公海领走）；客户详情「历史变更」、项目历史、设置里的操作日志都读这一句（summary 就存它） */
+const 事由说法: Record<事由, string> = { 领取: "从公海领走", 分配: "从公海分走", 撤销领取: "撤销领取，还原原值", 撤销分配: "撤销分配，还原原值" };
+export const 分配方式历史句 = (原: string | null | undefined, 新: string | null | undefined, 事由: 事由) =>
+  `分配方式：${空写成(原)} → ${空写成(新)}（${事由说法[事由]}）`;
 
 type 历史库 = Pick<Prisma.TransactionClient, "auditLog" | "user">;
 
-const 空写成 = (v: string | null | undefined) => (v == null || String(v).trim() === "" ? "（空）" : String(v));
 
 /** 一格分配方式变了，记一条历史（和改值同一笔事务）。操作人 id 查不到名字就记 id */
 export async function 记分配方式历史(
   db: 历史库, 人: { id: string; 名?: string }, 对象: { entity: "Customer" | "Project"; id: string }, 原: string | null, 新: string | null, 事由: 事由,
 ): Promise<void> {
   const 名 = 人.名 ?? (await db.user.findUnique({ where: { id: 人.id }, select: { name: true } }))?.name ?? 人.id;
-  const 说 = 对象.entity === "Customer" ? "客户" : "项目";
   await db.auditLog.create({
     data: {
       userId: 人.id, userName: 名, action: 公海捞取历史动作, entity: 对象.entity, entityId: 对象.id,
-      summary: `${说}分配方式由「${空写成(原)}」改为「${空写成(新)}」（${事由}）`,
+      summary: 分配方式历史句(原, 新, 事由),
       detail: JSON.stringify({ 字段: "分配方式", 原, 新, 事由 }),
     },
   });
@@ -84,11 +87,30 @@ export async function 还项目公海捞取(
   return true;
 }
 
-/** 单个项目的分配方式改成 新（值变了才写），同一笔事务里记一条历史；查重领取按自己的口径覆盖时用 */
+/**
+ * 单个项目的分配方式改成 新（值变了才写），同一笔事务里记一条历史；查重领取按自己的口径覆盖时用。
+ * 这个项目刚被随客户写成「公海捞取」（同一次领取记的那条，一分钟内）时，把那一条改成「原值 → 新」合成一条，
+ * 不留「改成公海捞取又改成自动分配」两条互相矛盾的；合成后原值 = 新就删掉那条
+ */
 export async function 改项目分配方式(
   db: Pick<Prisma.TransactionClient, "project" | "auditLog" | "user">, 操作人: string, 项目id: string, 新: string, 事由: 事由,
 ): Promise<void> {
   const 原 = (await db.project.findUnique({ where: { id: 项目id }, select: { assignMode: true } }))?.assignMode ?? null;
   await db.project.update({ where: { id: 项目id }, data: { assignMode: 新 } });
-  if (原 !== 新) await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 原, 新, 事由);
+  if (原 === 新) return;
+  const 前 = await db.auditLog.findFirst({
+    where: { entity: "Project", entityId: 项目id, action: 公海捞取历史动作, userId: 操作人 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, at: true, detail: true },
+  });
+  let d: { 原?: unknown; 新?: unknown; 事由?: unknown } | null = null;
+  try { d = 前 ? JSON.parse(前.detail ?? "{}") : null; } catch { d = null; }
+  if (前 && d && d.新 === 原 && (d.事由 === "领取" || d.事由 === "分配") && Date.now() - 前.at.getTime() < 60_000 && (d.原 === null || typeof d.原 === "string")) {
+    const 最早 = d.原 as string | null;
+    if ((最早 ?? "") === 新) { await db.auditLog.delete({ where: { id: 前.id } }); return; }
+    await db.auditLog.update({
+      where: { id: 前.id },
+      data: { summary: 分配方式历史句(最早, 新, d.事由 as 事由), detail: JSON.stringify({ 字段: "分配方式", 原: 最早, 新, 事由: d.事由 }) },
+    });
+    return;
+  }
+  await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 原, 新, 事由);
 }

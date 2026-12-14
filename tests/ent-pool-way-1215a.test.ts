@@ -18,6 +18,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 不设配额key } from "@/lib/enterprise/lead-assign";
 import { 领取, 撤销公海, 分配公海 } from "@/app/(app)/customers/pool-actions";
 import { 分配公海项目 } from "@/app/(app)/pool/actions";
+import { 客户历史页, 项目历史页, 历史变更摘要 } from "@/app/(app)/customers/[id]/history-data";
+import { readFileSync } from "node:fs";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人;
@@ -80,7 +82,7 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
       expect(JSON.parse(客史[0].detail!)).toMatchObject({ 原: "指定分配", 新: "公海捞取", 事由: 入口 === "领取" ? "领取" : "分配" });
       expect(JSON.parse(项史[0].detail!)).toMatchObject({ 原: "个人自持", 新: "公海捞取" });
       expect(客史[0].userId).toBe(入口 === "领取" ? 丙.id : 总管.id);
-      expect(客史[0].summary).toContain("「指定分配」改为「公海捞取」");
+      expect(客史[0].summary).toBe("分配方式：指定分配 → 公海捞取（从公海领走）");
     });
   }
 
@@ -90,7 +92,7 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect(await 分配of(c)).toBe("公海捞取");
     expect(await 方式of(公海项)).toBe("公海捞取");
     expect(JSON.parse((await 历史of("Customer", c))[0].detail!).原).toBeNull();
-    expect((await 历史of("Project", 公海项))[0].summary).toContain("「（空）」改为「公海捞取」");
+    expect((await 历史of("Project", 公海项))[0].summary).toBe("分配方式：（空） → 公海捞取（从公海领走）");
   });
 
   it("本来就是公海捞取：不写、不记历史", async () => {
@@ -149,5 +151,91 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect(await 方式of(b.公海项)).toBe("个人自持");
     expect(await 历史of("Customer", b.c)).toHaveLength(0);
     expect(await 历史of("Project", b.公海项)).toHaveLength(0);
+  });
+});
+
+
+// 历史读出来是什么话（客户详情「历史变更」读 客户历史页、项目的历史读 项目历史页、设置里的操作日志读 AuditTab 的动作叫法）
+describe("1215A-07b 历史看得见：中文句、谁、什么时候；撤销同样；按行遮不变", () => {
+  const 客户行of = (id: string) => prisma.customer.findUniqueOrThrow({ where: { id }, select: { id: true, createdAt: true, salesOwnerId: true, bizLine: true, touchpoint: true, channel: { select: { name: true } } } });
+  const 客户页 = async (c: string, 筛: "全部" | "负责人" | "资料修改" = "全部") =>
+    (await 以谁的身份(总管.id, async () => 客户历史页({ ...总管 } as never, await 客户行of(c), 筛, [], (x) => x))).行们.flatMap((r) => (r.种 === "事件" ? [r.事件] : []));
+  const 项目页 = async (p: string) => (await 以谁的身份(总管.id, () => 项目历史页(p, (x) => x as never))).行们.flatMap((r) => (r.种 === "事件" ? [r.事件] : []));
+  const 方式行 = <T extends { 标: string }>(们: T[]) => 们.filter((e) => e.标 === "分配方式");
+
+  it("领取：客户历史、项目历史各一行「分配方式：指定分配 → 公海捞取（从公海领走）」，谁 = 领的人，带时刻；摘要的条数也算上", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    expect(await 以(丙, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
+    const 客 = 方式行(await 客户页(c)), 项 = 方式行(await 项目页(公海项));
+    expect(客).toHaveLength(1);
+    expect(客[0]).toMatchObject({ 文: "分配方式：指定分配 → 公海捞取（从公海领走）", 谁: 丙.name });
+    expect(Number.isNaN(Date.parse(客[0].at))).toBe(false);
+    expect(项).toHaveLength(1);
+    expect(项[0]).toMatchObject({ 文: "分配方式：个人自持 → 公海捞取（从公海领走）", 谁: 丙.name });
+    // 筛「负责人」也带；筛「资料修改」不带
+    expect(方式行(await 客户页(c, "负责人"))).toHaveLength(1);
+    expect(方式行(await 客户页(c, "资料修改"))).toHaveLength(0);
+    // 客户块只有客户那条，项目那条不混进来（项目那条只在项目历史里）
+    expect((await 客户页(c)).filter((e) => e.文.includes("个人自持 → 公海捞取"))).toHaveLength(0);
+    expect((await 以谁的身份(总管.id, () => 历史变更摘要(c, [公海项]))).客户).toBeGreaterThanOrEqual(1);
+    expect((await 以谁的身份(总管.id, () => 历史变更摘要(c, [公海项]))).项目).toBeGreaterThanOrEqual(1);
+  });
+
+  it("分配（总管理分给丙）：文字写「从公海分走」，谁 = 做分配的总管理", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    expect(await 以(总管, () => 分配公海([c], 丙.id))).toMatchObject({ ok: true, updated: 1 });
+    expect(方式行(await 客户页(c))[0]).toMatchObject({ 文: "分配方式：指定分配 → 公海捞取（从公海分走）", 谁: 总管.name });
+    expect(方式行(await 项目页(公海项))[0]).toMatchObject({ 文: "分配方式：个人自持 → 公海捞取（从公海分走）", 谁: 总管.name });
+  });
+
+  it("撤销领取：再多一行「公海捞取 → 指定分配（撤销领取，还原原值）」，客户和项目都有", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    const r = await 以(丙, () => 领取([c]));
+    if (!r.ok) throw new Error("没领成");
+    expect(await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目))).toMatchObject({ ok: true, updated: 1 });
+    const 客文 = 方式行(await 客户页(c)).map((e) => e.文), 项文 = 方式行(await 项目页(公海项)).map((e) => e.文);
+    expect(客文).toEqual(expect.arrayContaining(["分配方式：指定分配 → 公海捞取（从公海领走）", "分配方式：公海捞取 → 指定分配（撤销领取，还原原值）"]));
+    expect(项文).toEqual(expect.arrayContaining(["分配方式：个人自持 → 公海捞取（从公海领走）", "分配方式：公海捞取 → 个人自持（撤销领取，还原原值）"]));
+    expect(客文).toHaveLength(2);
+    expect(项文).toHaveLength(2);
+  });
+
+  it("设置里的操作日志有中文名；历史句里没有英文代号", async () => {
+    const 标签 = readFileSync("src/app/(app)/settings/AuditTab.tsx", "utf8");
+    expect(标签).toMatch(/"pool-way": "分配方式变更（公海）"/);
+    const { c } = await 公海客户("指定分配", "个人自持");
+    await 以(丙, () => 领取([c]));
+    const 行 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "Customer", entityId: c, action: "pool-way" } });
+    expect(行.summary).not.toMatch(/pool-way|assignWay|assignMode/);
+  });
+
+  it("按行遮不变：客户块读不到项目那一条，项目历史只按项目 id 读（看不到这个项目的人调不到这页，同开票留痕的守法）", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    await 以(丙, () => 领取([c]));
+    const 客文 = (await 客户页(c)).map((e) => e.文).join("|");
+    expect(客文).not.toContain("个人自持");
+    const 项目页源 = readFileSync("src/app/(app)/customers/[id]/history-data.ts", "utf8");
+    // 项目条数、项目历史页都是按「可看项目」ids / 项目 id 取；pool-way 只加在这两处的同一个 OR 里，不另开不带 id 的查询
+    expect(项目页源.match(/公海捞取历史动作/g)!.length).toBeGreaterThanOrEqual(6);
+    expect((await 项目页(公海项)).some((e) => e.标 === "分配方式")).toBe(true);
+  });
+});
+
+describe("1215A-07b 手机、首页 AI 的领取 / 分配走同一个出口", () => {
+  const 读 = (f: string) => readFileSync(f, "utf8");
+  it("手机（同一批页面按窄屏排）和首页 AI（SalesClaimKey / DedupeKey）都调 pool-actions 的 领取 / 查重领取，不另写 pool 删除", () => {
+    expect(读("src/app/(app)/customers/SalesClaimKey.tsx")).toMatch(/import \{ 领取 \} from "\.\/pool-actions"/);
+    expect(读("src/app/(app)/dashboard/DedupeKey.tsx")).toMatch(/DedupeClaimKey[^]*SalesClaimKey/);
+    expect(读("src/app/(app)/customers/DedupeClaimKey.tsx")).toMatch(/查重领取[^]*from "\.\/pool-actions"/);
+    expect(读("src/app/(app)/customers/[id]/actions.ts")).toMatch(/import \{ 领取 \} from "\.\.\/pool-actions"/);
+    // 首页 AI 助手的工具表里没有领取 / 分配公海的写入口
+    expect(读("src/lib/agent/tools.ts")).not.toMatch(/customerPool\.(delete|deleteMany)/);
+    expect(读("src/lib/agent/tools.ts")).not.toMatch(/from "@\/app\/\(app\)\/customers\/pool-actions"/);
+  });
+  it("领取这个出口：跑一遍，客户、项目都改，历史各一条（电脑、手机、首页都落在这里）", async () => {
+    const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
+    expect(await 以(丙, () => 领取([c]))).toMatchObject({ ok: true, updated: 1 });
+    expect(await 分配of(c)).toBe("公海捞取");
+    expect(await 方式of(公海项)).toBe("公海捞取");
   });
 });
