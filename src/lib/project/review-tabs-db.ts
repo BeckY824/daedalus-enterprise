@@ -6,7 +6,7 @@ import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/li
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 import {
-  沟通条件, 夹页, 复盘列表每页,
+  沟通条件, 沟通条件拆, 夹页, 复盘列表每页,
   type 沟通段, type 沟通方式, type 复盘沟通,
 } from "./review-tabs";
 import type { 日期段 } from "@/lib/custom-date-range";
@@ -37,7 +37,12 @@ async function 取沟通(
 ): Promise<复盘沟通> {
   const 每页 = q.每页 ?? 复盘列表每页;
   const where = 沟通条件(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
-  const [总数, 无效数] = await Promise.all([prisma.followUp.count({ where }), prisma.followUp.count({ where: { AND: [where, 只算无效] } })]);
+  // 计数从 FollowUpProject 起手（见 沟通条件拆）：条件和上面 where 是同一份，只是换了个起点；软删由限定层对两头照加
+  const { 项目, 沟通 } = 沟通条件拆(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
+  const [总数, 无效数] = await Promise.all([
+    prisma.followUpProject.count({ where: { project: 项目, followUp: 沟通 } }),
+    prisma.followUpProject.count({ where: { project: 项目, followUp: { AND: [沟通, 只算无效] } } }),
+  ]);
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   if (!总数) return { 总数, 页, 行: [] };
   const 们 = await prisma.followUp.findMany({

@@ -15,8 +15,11 @@ import { 字典of } from "./stage-dict";
 import type { 组织规则 } from "./org-rules";
 import { 看板的人 } from "./board-member";
 import type { Prisma } from "@/generated/prisma";
-import { 首页卡条件, 即将逾期, 即将逾期紧筛, 首页摆的卡, 在推, type 首页卡键, type 首页卡数 } from "./home-cards";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 首页卡条件, 即将逾期, 即将逾期紧筛, 首页摆的卡, 在推, 即将逾期天数, type 首页卡键, type 首页卡数 } from "./home-cards";
+import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/enterprise/coach-scope-stats";
+import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
+import { 客户id集合 } from "@/lib/search-keyword";
+import { beijingDay } from "@/lib/business-clock";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
@@ -50,6 +53,22 @@ export async function 即将逾期的项目(规则: 组织规则, 今: Date = ne
   return 们.filter((p) => 即将逾期(项目回收日(规则, p, 成员), 今)).map((p) => p.id);
 }
 
+/**
+ * 「3 天内回公海」按客户数（1215A-16，E-1309 一.3 选 A）：今天起 3 天内会进公海的客户，口径 = 客户列表「回收状态」那一格的「N 天后进公海」≤ 3
+ * （待回收、没被暂缓、不在公海、不是市场成员名下、不在驻场暂缓，全由 三态标们 判，这里不另写一份；回收匹配们 是首页 AI「几天内回公海」也在用的那个函数）。
+ * 圈 = 首页卡范围同一圈人，按客户负责人（销售 = 自己；销售管理 = 自己 + 下属；总管理 / 管理员不另筛）。
+ * 客户回收（三态）没开：客户列表没有回收状态一列、也没有倒计时，这里 开 = false，首页卡写「—」，不数 0。
+ * 客户列表点进来（/customers?recycleWithin=3）和首页卡都调这一个，条数一定相等。截断 = 待回收候选超过上限，数字至少这么多
+ */
+export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date()): Promise<回收匹配> {
+  const 谁 = await 首页卡的人(user);
+  // 圈里是人（组织范围内的人数，不是客户数），逐个 equals 拼 OR，不用 in: 变量
+  // 圈里一个人都没有（没业务角色 / 只在别人项目组里）= 谁的客户都不数：空 OR 放进 AND 会被 Prisma 当没有条件、变成全员，所以走 客户id集合([])
+  const where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};
+  // 分批算完（每批 3000 位、最多 10 批），不像首页 AI 那样只核前 3000 位就截断：卡和列表不悄悄少算
+  return 回收匹配们(where, 即将逾期天数, beijingDay(typeof 今 === "string" ? new Date(今) : 今), undefined, 10);
+}
+
 /** user = 当前登录的人（按他能看的那一圈数）；摆的 默认就是首页那一列，单测可以传别的 */
 export const 数首页卡 = (...a: Parameters<typeof 数首页卡内>): ReturnType<typeof 数首页卡内> => 统计按未收窄范围算(() => 数首页卡内(...a));
 async function 数首页卡内(user: { id: string; role: string }, 今: Date = new Date(), 摆的: readonly 首页卡键[] = 首页摆的卡): Promise<首页卡数> {
@@ -57,11 +76,19 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
   const 圈: Prisma.ProjectWhereInput | undefined = 谁 ? { ownerId: { in: [...谁] } } : undefined;
   const 字典 = 字典of(企业版());
   const 数 = async (键: 首页卡键): Promise<number> => {
-    if (键 === "due-soon") return (await 即将逾期的项目(规则, 今, 圈)).length;
+    if (键 === "due-soon") {
+      // 这一张取数出错不拖垮整个首页：记日志、这张卡先没有数（写「—」），别的卡照常
+      // 失败（-2）和客户回收没开（-1）分开：没开写「没开客户回收」，失败写「没读出来，刷新再试」
+      const r = await 按名单收窄算(() => 将回公海的客户们(user, 今)).catch((e) => { console.error("[首页卡] 3 天内回公海取数出错，这张卡先不显示数", e); return null; });
+      return r === null ? -2 : r.开 ? r.匹配.length : -1;
+    }
     const 负责人们 = 键 === "no-follow" ? await 暂未跟进负责人们(谁) : undefined;
     // 卡的条件和圈里都可能有 OR，放进 AND 不打架
     return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : [])] } });
   };
   const 数们 = await Promise.all(摆的.map(数));
-  return Object.fromEntries(摆的.map((键, i) => [键, 数们[i]]));
+  // -1 = 客户回收没开、-2 = 取数出错：都没有数（首页写「—」），不放进数里；出错的键另记在 没读出来，首页据此写「没读出来，刷新再试」
+  const 数里 = Object.fromEntries(摆的.flatMap((键, i): [首页卡键, number][] => (数们[i] < 0 ? [] : [[键, 数们[i]]])));
+  const 没读出来 = 摆的.filter((_, i) => 数们[i] === -2);
+  return 没读出来.length ? { ...数里, 没读出来 } : 数里;
 }

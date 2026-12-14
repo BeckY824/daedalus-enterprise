@@ -4,7 +4,7 @@ import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Dropdown, Segmented, type MenuProps } from "antd";
 import { PlusOutlined, SearchOutlined, MoreOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
@@ -33,7 +33,7 @@ import ChannelDrawer from "./ChannelDrawer";
 import ChannelDash from "./ChannelDash";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 筛渠道, 看板时段, 自定义, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
+import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
@@ -213,7 +213,8 @@ export default function ChannelsView({
     列表统计跟看板时间段（员工反馈第 2 批 2D）：档放这里、看板和列表共用一个，看板上切，列表、抽屉、按主渠道合计跟着换。
     默认同看板：地址栏带着自定义就是自定义，不然「全部」（= 原来的列表）。没有看板（不是企业版）就一直是全部
   */
-  const [期, set期] = useState<档>(看板段 ? 自定义 : "全部");
+  const 地址参数 = useSearchParams();
+  const [期, set期] = useState<档>(() => (看板段 ? 自定义 : 档自地址(地址参数.get("view"))));
   const 有期 = Boolean(看板底数) && 期 !== "全部";
   /** 停用了的主渠道：下面的子渠道一起算停用（主停用） */
   const 停用的主 = useMemo(() => new Set(主渠道们.filter((m) => !m.active).map((m) => m.id)), [主渠道们]);

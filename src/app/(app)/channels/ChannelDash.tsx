@@ -77,6 +77,16 @@ const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
     <Fragment key={i}>{i ? " " : ""}<span className="chan-amt">{x}</span>{i < 全.length - 1 ? " ·" : ""}</Fragment>
   ));
 
+/** 分段名：被截断才出悬停提示（没截的名字再弹一遍同样的字是噪音）。鼠标进来时量一次，提示延时出来前就定好了 */
+function SegName({ 名 }: { 名: string }) {
+  const [截, set截] = useState(false);
+  return (
+    <Tooltip title={截 ? 名 : null}>
+      <span className="chan-dash-ell" onMouseEnter={(e) => set截(e.currentTarget.scrollWidth > e.currentTarget.clientWidth + 1)}>{名}</span>
+    </Tooltip>
+  );
+}
+
 export default function ChannelDash({
   渠道们: 子渠道们,
   底数: 子底数,
@@ -155,8 +165,18 @@ export default function ChannelDash({
   const 换档 = (v: 档) => {
     set期(v);
     if (v === 自定义) 写地址({ view: 自定义, from: 显段.from, to: 显段.to });
-    // 回到预设：去掉地址栏的那一段（预设三份本来就在手上，不用等服务端）
-    else if (参数.get("view")) 写地址({});
+    // 预设三份本来就在手上，不用等服务端：只换地址栏（不发请求），view=本月 / 本季 写进去，返回、刷新、复制链接都停在这一档；
+    // 「全部」是默认，去掉 view（连同自定义留下的 from / to）
+    else 换预设地址(v);
+  };
+  const 换预设地址 = (v: 档) => {
+    const q = new URLSearchParams(参数.toString());
+    q.delete("from");
+    q.delete("to");
+    if (v === "全部") q.delete("view");
+    else q.set("view", v);
+    const qs = q.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${路径}?${qs}` : 路径);
   };
   const [创建人, set创建人] = useState("");
   const 进公海们 = useMemo(
@@ -279,7 +299,7 @@ export default function ChannelDash({
           <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签(判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索", 判开 ? "按线索验证里销售判了「有效」的数（销售验证口径）；和下面「MQL 合格率（市场判定）」各算各的" : undefined, "有效线索怎么数")}
+          {标签(判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索", 判开 ? "按线索验证里销售判了「有效」的数（销售验证口径）；和下面「MQL 合格率（市场判定）」各算各的" : "这段时间新建的线索里，线索验证判了「有效」的条数；「初验无效」「暂未判定」不算", "有效线索怎么数")}
           <span className="chan-dash-kv">{k.已判定 ? 滚数(k.有效, "有效") : "—"}</span>
           <span className="chan-dash-ks">{k.已判定 ? `${有效率叫} ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
           {/* 市场判定（E-951）：起算后市场判合格 ÷ 判过，未判不进分母；一条没判「—」。不是销售验证的口径，各算各的 */}
@@ -389,7 +409,7 @@ export default function ChannelDash({
                   {k.环.段.map((s, i) => (
                     <li key={s.名}>
                       <i className={环类(s.名, i)} />
-                      <Tooltip title={s.名}><span className="chan-dash-ell">{s.名}</span></Tooltip>
+                      <SegName 名={s.名} />
                       <b>{数(s.数)}</b>
                     </li>
                   ))}

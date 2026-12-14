@@ -1,8 +1,8 @@
-import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 只读角色 } from "@/lib/enterprise/permissions";
 import { 待我批的放回, 每日上限, 退回记录, 退回记录范围 } from "@/lib/enterprise/release-cap";
+import NoAccessPage from "@/components/NoAccessPage";
 import ReleaseApprovalView from "./ReleaseApprovalView";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +13,9 @@ export const dynamic = "force-dynamic";
  */
 export default async function ReleaseApprovalPage() {
   const me = await requireUser();
-  const org = await 权限组织(); // 不是企业版 = null，下一句 notFound
-  if (!org || 只读角色(me, org)) notFound();
+  const org = await 权限组织(); // 不是企业版 = null：说「功能还没打开」
+  if (!org) return <NoAccessPage 类型="未打开" />;
+  if (只读角色(me, org)) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
   const 行们 = (await 待我批的放回(me, org)).map((r) => ({ ...r, createdAt: r.createdAt.toISOString() }));
   // E-990：不限量后仍可查「谁哪天退回了几条」（只读）：系统管理员看全部，条线总管理只看本线的人，其他角色没有
   const 范围 = 退回记录范围(me, org);

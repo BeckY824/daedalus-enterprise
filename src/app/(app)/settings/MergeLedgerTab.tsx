@@ -223,7 +223,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
             title: "确认人", key: "确认人", width: 150, ellipsis: true,
             render: (_: unknown, r) => 一行([r.确认人, r.确认人层级].filter(Boolean).join(" · ")),
           },
-          { title: "30 天截止", dataIndex: "三十天截止", width: 140, ellipsis: true, render: (v?: string | null) => 一行(时(v ?? null)) },
+          { title: "30 天截止", dataIndex: "三十天截止", width: 140, ellipsis: true, align: "right", className: "ml-right", render: (v?: string | null) => 一行(时(v ?? null)) },
         ]}
       />
     </div>

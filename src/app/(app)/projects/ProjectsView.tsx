@@ -29,7 +29,7 @@ import { 订单展示金额 } from "@/lib/project/order-amount";
 import { 待核旁注, 列头金额说明, 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 主题颜色 } from "@/lib/chart-theme";
 import { categorical } from "@/lib/palette";
-import { 认首页卡, 首页卡口径 } from "@/lib/project/home-cards";
+import { 认首页卡, 项目页卡口径 } from "@/lib/project/home-cards";
 import { 企业级别, 企业级别说明, 级别选项 } from "@/lib/enterprise/customer-v2";
 import { 未分级 } from "@/app/(app)/customers/query-shared";
 import { 级别星 } from "@/lib/enterprise/level-stars";
@@ -497,8 +497,8 @@ export default function ProjectsView({
   // 从首页指标卡点进来：页头标题右边挂一枚能关掉的标签，说清现在只看哪一批
   const 卡 = 认首页卡(filters.f);
   const 卡标 = 卡 ? (
-    <Tag className="proj-card-filter" closable title={首页卡口径[卡].说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${首页卡口径[卡].名}」筛选`} />}>
-      {首页卡口径[卡].名}
+    <Tag className="proj-card-filter" closable title={项目页卡口径(卡).说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${项目页卡口径(卡).名}」筛选`} />}>
+      {项目页卡口径(卡).名}
     </Tag>
   ) : filters.f === 待分配筛 ? (
     // 首页待办「待分配新线索」点进来（11-21）：同一枚能关掉的标签，行数 = 首页那一行的条数
@@ -644,7 +644,10 @@ export default function ProjectsView({
       // 谁看得见、点了做什么都不变
       render: (_: unknown, r: 项目行) => (分配果们[r.id] ? <分配果标 果={分配果们[r.id]} /> : r.result ? null : r.客户在公海 ? (能分公海客户项目 ? (
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-      ) : null) : r.pooled && !能分公海客户项目 ? null : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
+      ) : null) : r.pooled && !能分公海客户项目 ? null : r.虚线只读 ? (
+        // 虚线上级只读（E-1226 二）：转让、改派、自动分配一律不给，按钮置灰写原因（服务端同样拦；新线索页和项目页筛线索都一样）
+        <Tooltip title={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></Tooltip>
+      ) : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
         // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
         <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
       )) : (

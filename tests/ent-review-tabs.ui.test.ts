@@ -207,7 +207,7 @@ it("沟通：没记录 → 「没有沟通记录」；筛过时提示选全部�
 it("数据 · 现在：六格 KPI、链接、逾期有数标红；卡点摘要 + 超时预警", async () => {
   const { page, errors } = await 打开({ 页: "data", 分布 });
   const 格 = page.locator('section[aria-label="复盘概况"] .rkpi-i');
-  expect(await 格.locator(".rkpi-k").allInnerTexts()).toEqual(["在跟项目", "逾期任务", "未解决卡点", "已回款", "待回款", "3 天内回公海"]);
+  expect(await 格.locator(".rkpi-k").allInnerTexts()).toEqual(["在跟项目", "逾期任务", "未解决卡点", "已回款", "待回款", "3 天内回公海的项目"]);
   const 值 = await 格.locator(".rkpi-v").allInnerTexts();
   expect(值[0]).toBe("12"); expect(值[1]).toBe("3"); expect(值[5]).toBe("2");
   // R-B（D39）：金额窄格缩写，全值在悬停

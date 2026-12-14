@@ -66,14 +66,32 @@ export function 沟通条件(
   方式: 沟通方式 | "" = "",
   区间?: 日期段,
 ): Prisma.FollowUpWhereInput {
+  const { 项目, 沟通 } = 沟通条件拆(谁, 段, now, 方式, 区间);
+  return { projectNode: { is: { project: 项目 } }, ...沟通 };
+}
+
+/**
+ * 沟通条件拆成「项目这头」和「沟通这头」两半（1215A-22）：计数从 FollowUpProject 起手（项目 + 沟通各一半），
+ * SQLite 才会先按负责人在项目表里缩圈、再顺项目找沟通；从 FollowUp 起手它会把约 29 万条沟通整表走一遍（副本实测每次 1.3 秒，和范围大小无关）。
+ * 沟通条件 由它拼出，两处条件永远是同一份
+ */
+export function 沟通条件拆(
+  谁: readonly string[] | undefined,
+  段: 沟通段,
+  now: ReturnType<typeof dayjs>,
+  方式: 沟通方式 | "" = "",
+  区间?: 日期段,
+): { 项目: Prisma.ProjectWhereInput; 沟通: Prisma.FollowUpWhereInput } {
   const 界 = 段 === "custom" && 区间 ? 日期段界(区间) : undefined;
   return {
     // 公海无负责人 是空串（lib/project/pool-owner.ts），这里只用类型的文件不引它
-    projectNode: { is: { project: { deletedAt: null, ...(谁 ? { ownerId: { in: [...谁] }, pooledAt: null } : { ownerId: { not: "" } }) } } },
-    ...(方式 ? { type: 方式 } : {}),
-    ...(段 === "all" || 段 === "custom"
-      ? 界 ? { occurredAt: { gte: 界.from, lte: 界.to } } : {}
-      : { occurredAt: { gte: now.startOf("day").subtract(Number(段) - 1, "day").toDate() } }),
+    项目: { deletedAt: null, ...(谁 ? { ownerId: { in: [...谁] }, pooledAt: null } : { ownerId: { not: "" } }) },
+    沟通: {
+      ...(方式 ? { type: 方式 } : {}),
+      ...(段 === "all" || 段 === "custom"
+        ? 界 ? { occurredAt: { gte: 界.from, lte: 界.to } } : {}
+        : { occurredAt: { gte: now.startOf("day").subtract(Number(段) - 1, "day").toDate() } }),
+    },
   };
 }
 

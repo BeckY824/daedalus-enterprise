@@ -170,7 +170,7 @@ describe("仅项目安全条件", () => {
   it("登记的键和客户条件对得上（客户条件新加键要在这里和 仅项目筛选口径 两边登记）", () => {
     expect(Object.keys(仅项目筛选口径).sort()).toEqual([
       "archiveTier", "batch", "channelId", "channelOwnerId", "country", "createdFrom", "createdTo", "createdWithin", "custStatus", "customerType",
-      "decisionStatus", "dept", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "node", "phase", "phone", "pool", "salesOwnerId", "scope", "source", "triState",
+      "decisionStatus", "dept", "directOf", "followStatus", "grade", "idleDays", "keyword", "level", "node", "phase", "phone", "pool", "recycleWithin", "salesOwnerId", "scope", "source", "triState",
     ].sort());
     expect(Object.entries(仅项目筛选口径).filter(([, v]) => v === "认").map(([k]) => k).sort()).toEqual(["customerType", "keyword", "pool", "scope"]);
   });
@@ -319,7 +319,8 @@ describe("客户页看板（提交 3）", () => {
     const { p, 手机 } = await 搭();
     const 值 = 挡键样值({ phone: 手机, custStatus: "特征状态", 负责人: 甲.id });
     for (const k of 挡键们()) {
-      if (k === "phase" || k === "node" || k === "triState") continue;
+      // recycleWithin：只在值是 3 且客户回收开着才算数（别的当没筛，同 triState），这个看板用例没开三态，专门的断言见 ent-home-3d-page.test.ts
+      if (k === "phase" || k === "node" || k === "triState" || k === "recycleWithin") continue;
       // dept 是团队版（.team.json 编制）的部门筛选，企业版客户筛选条件不认 = 谁都等于没筛，看板照常（不是放宽）
       if (k === "dept") { expect((await 看板(乙, { dept: "x" })).ids).toEqual((await 看板(乙)).ids); continue; }
       expect((await 看板(乙, { [k]: 值[k] ?? "x" })).ids, k).not.toContain(p);
@@ -371,12 +372,16 @@ describe("客户列表「仅项目」一小块（收尾 7）", () => {
     const { 行 } = await 搭();
     const 值 = 挡键样值({ phone: 行.phone!, custStatus: "块特征状态", 负责人: 甲.id });
     for (const k of 挡键们()) {
+      // recycleWithin 同 triState：三态关着当没筛；开着、值是 3 才算筛，这一块摆不出（见下一条）
+      if (k === "recycleWithin") continue;
       // 三态关着：列表把地址栏的 triState 当没筛（query.ts），这一块也当没筛
       if (k === "triState") {
         expect(块ids(await 页(乙, { triState: "沉睡" })), k).toHaveLength(1);
         await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
         invalidateSettingsCache();
         expect(块ids(await 页(乙, { triState: "沉睡" })), "三态开着 triState").toEqual([]);
+        // 3 天内回公海（1215A-16）：三态开着、值是 3 才算筛，这一块同样不摆；关着 / 值不对当没筛
+        expect(块ids(await 页(乙, { recycleWithin: "3" })), "三态开着 recycleWithin").toEqual([]);
         await setSetting("orgRules", 默认组织规则);
         invalidateSettingsCache();
         continue;

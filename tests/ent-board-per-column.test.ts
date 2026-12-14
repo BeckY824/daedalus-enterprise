@@ -46,6 +46,7 @@ async function 数句<T>(fn: () => Promise<T>): Promise<{ 句: string[]; r: T }>
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 
 import { prisma } from "@/lib/prisma";
+import { 注入能力载入器 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -148,7 +149,11 @@ beforeAll(async () => {
   await 建项目("乙", "商机", "痛点挖掘", 4, 人们.市场乙.id);
   忘掉企业版范围();
 });
-afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
+// 能力开关缓存只活 3 秒，到期会在渲染里后台多读一句 Setting（key LIKE enterprise.cap.%）：CI 上机器忙、几次打开间隔拉长就会多出这一句，
+// 句数成了「看有没有赶上 3 秒」（1213A 偶发：/projects 27/28、55/56；本机隔离跑 -t 能稳定复现）。这份用例只数查询条数、不碰能力开关，
+// 注入一个不查库的载入器：条数只由数据和代码决定，不靠时钟
+const 还原能力载入器 = 注入能力载入器(async () => new Map());
+afterAll(async () => { vi.unstubAllEnvs(); 还原能力载入器(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
 describe("首屏每列各取前 20", () => {
   it("销售甲（客户页看板）：30 个的列出 20（最近改过的前 20）、4 个的列全出、0 个的列是空的；不取整页共用的那一页", async () => {

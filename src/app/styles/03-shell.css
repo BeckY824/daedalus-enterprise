@@ -274,6 +274,7 @@ body.rail-resizing { cursor: col-resize; user-select: none; }
 .cust-head-follow-n { margin-left: var(--s2); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle;
   background: var(--danger); color: var(--on-ink); font-size: var(--fs-min); font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
 .cust-head-follow-ph { visibility: hidden; }
+.cust-head-follow-box { display: inline-flex; align-items: center; gap: var(--s1); }
 .cust-head-follow-n.is-calm { background: var(--text-muted); }
 /* F-056 窄电脑宽（768–1439，左栏拖宽时 1200–1439 也一样挤）：页头「标题 + 范围 + 导入 / 导出 / 新建 / 跟进计划」一排放不下（1024 + 左栏最宽实测撑出），
    跟进计划收成日历图标 + 红数，字靠 aria-label；入口、红数都在，点击区仍 ≥ 32（触屏 44） */
