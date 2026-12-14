@@ -418,16 +418,7 @@ jobs:
         run: |
           node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --extra --prepare-only
           DATABASE_URL=file:/tmp/perf/crm.db SEED=/tmp/perf/seed.json NODE_ENV=development npx tsx scripts/perf/enterprise-org-seed.ts
-          # 12-15 红了不立刻判红：同一份构建、同一份库，重启服务再压一整轮（线仍是 400，不动），两轮都红才红。
-          # 原因：#735 同码前后两次都绿、只红过一次，慢机器整体慢约一倍、单人基线也慢三成。真变慢（改动让页面慢）两轮都会超线，照样红；
-          # 唯一会漏的是「贴着 400 线上下抖」的页面，一轮超、一轮不超时放行（这类留给本机 / 夜间量的趋势看）。第一轮的表另存成 B1.md，Summary 里两份都看得到
-          rc=0; node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 400 --reuse-db || rc=$?
-          if [ $rc -ne 0 ]; then
-            echo "B 第一轮红（rc=$rc），同构建重启服务再压一轮"
-            cp /tmp/perf/result.md /tmp/perf/B1.md 2>/dev/null || true
-            cat /tmp/perf/B1.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-            node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 400 --reuse-db --skip-build
-          fi
+          node scripts/perf/enterprise-p95.mjs --out /tmp/perf --scale 1 --duration 60 --rounds 3 --extra --pages4 --limit 400 --reuse-db
         env:
           GATE: "1"
       - name: 结果写进 Summary
