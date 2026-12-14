@@ -68,6 +68,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       groupBy: 串("该指标能用的维度见工具说明"),
       from: 串("YYYY-MM-DD"),
       to: 串("YYYY-MM-DD"),
+      listParts: 真假("签约金额 / 单数追问「怎么来的」时给 true，列出组成这个数的那几笔"),
     },
     required: ["metric"],
     additionalProperties: false,
