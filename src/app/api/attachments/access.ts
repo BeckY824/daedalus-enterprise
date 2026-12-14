@@ -139,6 +139,8 @@ async function 认项目看(projectId: string, 可见: (ids: string[]) => Promis
   if (!p || (await 原负责人挡着(prisma, 我, p))) return { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
   if (!露客户(我, p, await 可见([p.customerId]))) return { 错: "这个项目在公海里，先领取再看附件", 状态: 403 };
   if (await 别线只读(p.customerId, 我)) return { 错: 别线话, 状态: 404 };
+  // 和项目详情同一判定（被遮项目们：进不了详情的、隔级建的只看项目本身的，E-1292 / E-1293）：项目附件（合同、方案、验收报告等）不给取
+  if ((await 被遮项目们(我, [p.id])).has(p.id)) return { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
   return { 我, p };
 }
 

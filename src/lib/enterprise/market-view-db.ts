@@ -6,7 +6,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看已删 } from "./soft-delete-core";
-import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
+import { 能看项目, 权限项目选, 带已加入, 有, 能看全部, 兼读全部, 市场管理看的下级, 看得到的全部下级 } from "./permissions";
+import { 隔级才看得到 } from "./cross-level-view";
+export { 隔级才看得到 }; // 项目详情 load.ts 从这里取，和 被遮项目们 同一判定
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
@@ -110,14 +112,16 @@ export async function 市场进不了详情的(我: string, projectIds: string[]
  * 按部门认的市场成员、没有市场角色（P-看-17）：不在公海、能看项目 不过；别的角色一律不遮。
  * 读项目行时连回收站里的项目一起读（挂在已删项目上、记在客户名下的沟通照旧按负责人遮，客户页、客户列表、左侧名单同口径）。
  */
-type 被遮身份 = { 种: "市场"; org: 组织; 成员集: Set<string>; 圈: string[] } | { 种: "部门"; org: 组织 };
+type 被遮身份 = { 种: "市场"; org: 组织; 成员集: Set<string>; 圈: string[] } | { 种: "部门"; org: 组织 } | { 种: "兼"; org: 组织 };
 const 读被遮身份 = cache(async (我: string): Promise<被遮身份 | null> => {
   if (!企业版()) return null;
   const org = await 读组织();
   const 成员集 = await 读市场成员们(org);
   const 视角 = 市场视角of(org, 我, 成员集);
   if (视角) return { 种: "市场", org, 成员集, 圈: 市场圈(org, 我, 视角) };
-  return 部门市场无市场角色(org, 我, 成员集) ? { 种: "部门", org } : null;
+  if (部门市场无市场角色(org, 我, 成员集)) return { 种: "部门", org };
+  // 兼了销售管理等的市场管理（不是市场视角）：只遮「隔级建的」那一类（cross-level-view.ts，E-1292 / E-1293）；系统管理员 / 教练看全部的不遮
+  return 有(org, 我, ["marketing_mgr"]) && !能看全部({ id: 我 }, org) && !兼读全部({ id: 我 }, org) ? { 种: "兼", org } : null;
 });
 
 /** 这批项目里哪些我（市场视角 / 部门市场）进不了详情、该遮沟通。不是这两种人 = 空集，不读项目 */
@@ -134,6 +138,7 @@ export async function 被遮项目们(我: { id: string; role?: string | null },
     if (r.pooledAt) continue;
     const 挡 = 身.种 === "市场"
       ? 市场挡详情(身.org, 我.id, 身.成员集, { ownerId: r.ownerId, pooledAt: r.pooledAt, 已加入: p.已加入 }, 复核!.has(r.id))
+      : 身.种 === "兼" ? 隔级才看得到(我, p, 身.org)
       : !能看项目(我, { ...p, creatorId: null }, 身.org); // 去掉创建人那条路径：E-846 只给项目详情，客户页沟通照 P-看-20 遮
     if (挡) out.add(r.id);
   }
@@ -156,6 +161,13 @@ export async function 被遮沟通条件宽(我: string): Promise<Prisma.FollowU
   const 身 = await 读被遮身份(我);
   if (!身) return null;
   const 没进组 = { members: { none: { userId: 我, inviteStatus: "JOINED" as const } } };
+  // 兼角色：隔级（非直属）下属建的、负责人不是我也不是我看得到的下属、没进组；条线 / 按线范围内的也一并遮（宁可多遮，逐条的入口按 被遮项目们 精确判）
+  if (身.种 === "兼") {
+    const 直 = new Set(实线下属(身.org, 我, 1));
+    const 隔 = [...市场管理看的下级(身.org, 我)].filter((x) => !直.has(x));
+    if (!隔.length) return null;
+    return { ownerId: { not: 我 }, projectNode: { is: { project: { is: { pooledAt: null, creatorId: { in: 隔 }, ownerId: { notIn: [我, ...看得到的全部下级(身.org, 我)] }, ...没进组 } } } } };
+  }
   const 项目条件: Prisma.ProjectWhereInput = 身.种 === "市场"
     ? { pooledAt: null, ownerId: { notIn: 身.圈 }, ...没进组 }
     : { pooledAt: null, creatorId: 我, ownerId: { not: 我 }, ...没进组 };

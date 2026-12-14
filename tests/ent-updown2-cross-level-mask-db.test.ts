@@ -42,8 +42,7 @@ beforeAll(async () => {
   await setSetting("enterprise.rule.org_scope", true);
   invalidateSettingsCache();
   销售 = await 造人("sale", "sales");
-  兼 = await 造人("jian", "sales_mgr");
-  await prisma.entMember.update({ where: { userId: 兼.id }, data: { bizRole: "sales_mgr", extraRoles: JSON.stringify(["marketing_mgr"]) } }).catch(() => {});
+  兼 = await 造人("jian", "sales_mgr,marketing_mgr");
   纯 = await 造人("chun", "marketing_mgr");
   直 = await 造人("zhi", "channel_ops", { managerId: 兼.id });
   隔 = await 造人("ge", "channel_ops", { managerId: 直.id });

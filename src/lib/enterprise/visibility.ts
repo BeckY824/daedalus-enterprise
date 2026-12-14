@@ -29,7 +29,7 @@ import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
-import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 管理员类别们of, type 组织 } from "./org-core";
+import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
 import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
@@ -415,7 +415,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
   const 读 = 范围.读;
   const 虚线客户 = new Set<string>();
-  const 虚线人 = 读 ? 全部下级(org, id).经虚线 : new Set<string>();
+  const 虚线人 = 读 ? 全部下级(org, id).经虚线 : new Set<string>(); let 隔级缓存: Set<string> | null = null; const 隔级实线人 = () => (隔级缓存 ??= 实线隔级下属(org, id));
   if (读) {
     const 那些 = await db.customer.findMany({
       // 企业版不认渠道负责人（11-04，同 team-scope 可见客户）
@@ -453,7 +453,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       if (c.projects.some((p) => 写.includes(p.ownerId))) continue;
       别人的.add(c.id);
       // 虚线下属（含其实线下属）建的、现归别人的客户：市场管理新看得到，同样不许在它下面直接建项目（和上面负责的那批一致）
-      if (c.creator && 虚线人.has(c.creator.userId)) 虚线客户.add(c.id);
+      if (c.creator && (虚线人.has(c.creator.userId) || 隔级实线人().has(c.creator.userId))) 虚线客户.add(c.id);
     }
   }
   // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）

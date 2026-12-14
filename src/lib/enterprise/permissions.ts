@@ -285,7 +285,7 @@ export function 能看项目(me: 谁, p: 权限项目, org: 组织 | null): bool
 }
 
 /** 能看项目里除「只因是创建人」这一条以外的全部路径（市场角色自己建的那条也不算，创建人一律走只读视图）。创建人只读看 靠它认 */
-function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): boolean {
+export function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null, 仅直属 = false): boolean {
   // 没设角色：只看公海（V3.5.1）
   if (!org || 没设业务角色(org, me.id)) return !老() && !!org && !!p.pooledAt;
   // 只看某人：那个人（和自己）是负责人、那个人是创建人的，加上公海；自己进了组的也看得到（P-看-19，照 P-看-08；被盯的人进组、自己没进的不算）
@@ -312,7 +312,7 @@ function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | null): bo
     if (!是兼管理员(me, org)) return false;
   }
   // 市场管理：下级（逐级、含虚线，E-1226 第二步；原来只直属一级）建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
-  if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && 市场管理看的下级(org, me.id).has(p.creatorId)) return true;
+  if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && (仅直属 ? 实线下属(org, me.id, 1) : 市场管理看的下级(org, me.id)).has(p.creatorId)) return true; // 仅直属 = 隔级判定（cross-level-view.ts）用
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;
