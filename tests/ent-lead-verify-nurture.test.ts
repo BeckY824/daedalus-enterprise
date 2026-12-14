@@ -17,6 +17,9 @@ import { resetDb } from "./reset";
 import { 改节点, 放回公海, 终止进程 } from "@/lib/project/db";
 import { 销售初判, 市场复核, 销售终验, 总管理终判, 销售认领, 读线索验证, 待我复核的, 撤回验证 } from "@/lib/project/lead-verify";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
+import { 按必填推进, 自动推得到 } from "@/lib/project/db";
+import { 等复核拦 } from "@/lib/project/lead-verify-guard";
 import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
 
 type 人 = { id: string; role: string };
@@ -311,6 +314,32 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       expect((await 现(a)).result).toBe("线索流失");
     });
 
+    it("终止送复核成功：复核人恰好各 1 条待办通知（不重复发）；销售建的当场结束，发结果通知那条路和「无效」按钮一致（F-079 审后）", async () => {
+      const id = await 项目();
+      当(乙);
+      expect(await 终止项目进程(id, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true, 送复核: "市场复核" });
+      const 收 = await prisma.entNotice.findMany({ where: { kind: "线索验证", dedupeKey: { startsWith: `verify:${id}:市场复核:` } } });
+      expect(收.length).toBeGreaterThan(0);
+      expect(收.some((n) => n.userId === 市场.id)).toBe(true);
+      // 每位复核人恰好 1 条
+      const 各 = new Map<string, number>();
+      for (const n of 收) 各.set(n.userId, (各.get(n.userId) ?? 0) + 1);
+      expect([...各.values()].every((c) => c === 1)).toBe(true);
+      expect(收.some((n) => n.userId === 乙.id)).toBe(false);
+      // 和「无效」按钮同一条路：同样的项目走初判，收件人集合一样
+      const 另 = await 项目({ name: "按钮那条" });
+      await 判无效(另);
+      const 按钮收 = await prisma.entNotice.findMany({ where: { kind: "线索验证", dedupeKey: { startsWith: `verify:${另}:市场复核:` } } });
+      expect(new Set(按钮收.map((n) => n.userId))).toEqual(new Set(收.map((n) => n.userId)));
+    });
+
+    it("销售建的终止当场结束：不给销售自己发待办；没有复核人的待办通知", async () => {
+      const a = await 项目({ name: "销售建", creatorId: 销售建.id });
+      当(乙);
+      expect(await 终止项目进程(a, { 无效原因: "联系方式无效" })).toMatchObject({ ok: true, 已结束: true });
+      expect(await prisma.entNotice.count({ where: { kind: "线索验证", dedupeKey: { startsWith: `verify:${a}:市场复核:` } } })).toBe(0);
+    });
+
     it("系统补建 × 终止进程：送复核", async () => {
       const b = await 项目({ name: "系统建", creatorId: "system-gone" });
       当(乙);
@@ -334,6 +363,77 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       // 市场成员自己名下的：不改道（服务端不走复核），由原来的权限判断说话
       const r = await 终止项目进程(另, { 无效原因: "联系方式无效" });
       expect(r).not.toHaveProperty("送复核");
+    });
+  });
+
+  describe("等复核时不自动推（自动推得到 复用 等复核拦）", () => {
+    const 规则开 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
+    const 能推吗 = async (id: string, 谁: 人 = 乙) => {
+      const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+      return prisma.$transaction(async (tx) => 自动推得到(tx, 规则, 谁, await tx.project.findUniqueOrThrow({ where: { id } })));
+    };
+    const 存一下 = async (id: string) => {
+      const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+      return prisma.$transaction((tx) => 按必填推进(tx, 规则, 乙, id));
+    };
+
+    it("潜客培育：没在等时必填齐了会推；等复核补齐必填节点不动；撤回、接受复核后再存照常推", async () => {
+      await setSetting("orgRules", 规则开({ 潜客培育: ["预算能力"] }));
+      invalidateSettingsCache();
+      const id = await 项目({ budgetLevel: "预算充足" });
+      expect(await 能推吗(id)).toMatchObject({ node: "线索验证" });
+      await 判无效(id);
+      expect(await 能推吗(id)).toBeNull();
+      expect(await 存一下(id)).toEqual([]);
+      expect((await 现(id)).node).toBe("潜客培育");
+      // 撤回后：照常推
+      expect((await 撤回验证(乙, id)).ok).toBe(true);
+      expect(await 能推吗(id)).toMatchObject({ node: "线索验证" });
+      // 复核有效 → 销售终验（pending 还有值）也不推；接受复核后 pending 清了，照常推
+      await 判无效(id);
+      await 市场复核(市场, id, true);
+      expect(await 能推吗(id)).toBeNull();
+      expect((await 销售终验(乙, id, true)).ok).toBe(true);
+      expect(await 能推吗(id)).toMatchObject({ node: "线索验证" });
+      expect(await 存一下(id)).toEqual(["线索验证"]);
+      expect((await 现(id)).node).toBe("线索验证");
+    });
+
+    it("线索验证等复核：同样不推", async () => {
+      await setSetting("orgRules", 规则开({ 线索验证: ["预算能力"] }));
+      invalidateSettingsCache();
+      const id = await 项目({ node: "线索验证", budgetLevel: "预算充足" });
+      const 前 = await 能推吗(id);
+      await 判无效(id);
+      expect(await 能推吗(id)).toBeNull();
+      expect(await 存一下(id)).toEqual([]);
+      expect((await 现(id)).node).toBe("线索验证");
+      // 对照：没在等时这一格的推进判断不受影响（前后一致 = 没被本改动改变）
+      await 撤回验证(乙, id);
+      expect(await 能推吗(id)).toEqual(前);
+    });
+
+    it("非企业版：不看验证行（等复核拦 返回 null），自动推判断照旧", async () => {
+      const id = await 项目({ budgetLevel: "预算充足" });
+      await 判无效(id);
+      expect(await 等复核拦(prisma, id)).toContain("等市场复核");
+      vi.stubEnv("CRM_ENTERPRISE", "");
+      expect(await 等复核拦(prisma, id)).toBeNull();
+    });
+  });
+
+  describe("总管理终判有效后、认领前项目被挪到线索验证（可改 b）", () => {
+    it("认领时补写成有效线索，不停在暂未验证", async () => {
+      const id = await 项目();
+      await 判无效(id);
+      await 市场复核(市场, id, true);
+      await 销售终验(乙, id, false, "还是无效");
+      await 总管理终判(总管, id, true, "有效");
+      expect(await 状态(id)).toMatchObject({ pending: "销售认领", verdict: "暂未判定" });
+      // 认领前项目被挪到线索验证（数据层直接挪：等复核拦期间页面不给挪）
+      await prisma.project.update({ where: { id }, data: { node: "线索验证" } });
+      expect((await 销售认领(乙, id, true)).ok).toBe(true);
+      expect(await 状态(id)).toMatchObject({ pending: null, verdict: "有效线索", finalResult: "有效线索" });
     });
   });
 });
