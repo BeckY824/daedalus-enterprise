@@ -17,7 +17,7 @@ import { 企业版 } from "./switch";
 import { getBusiness } from "@/lib/business";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import type { 三态规则 } from "@/lib/project/org-rules";
-import { 选套, 加天, 差天, 待回收最早进公海日, 三态扫过键, 扫过的是这份规则, type 三态项目 } from "./tri-state";
+import { 选套, 加天, 差天, 待回收最早进公海日, 沉睡最早进公海日, 项目挡着, 节点天们, 三态扫过键, 扫过的是这份规则, type 三态项目 } from "./tri-state";
 import { getSetting } from "@/lib/settings";
 import { 项目业务线 } from "./assign-line";
 import { 是市场角色, 是销售角色 } from "./permissions";
@@ -92,6 +92,46 @@ export async function 三态标们(
     // 同服务端排期（M-公海-17）：最早进公海 = max(进公海节点, 第 3 次提醒 + 间隔)；提醒没发够，天数到了也还没进
     const 最早 = 待回收最早进公海日({ 待回收: k.enteredDay, 进公海: 加天(k.enteredDay, 套.进公海) }, 套.进公海, 今天, k.noticeCount, k.lastNoticeDay);
     出[k.customerId] = { 态: "待回收", 几天后进公海: 差天(今天, 最早) };
+  }
+  return 出;
+}
+
+/** 沉睡客户的钟能把最早进公海日往前推多少：进入日 + 这个数 = 最早不会早于它（两套取小的那个，库里先用它把候选压小） */
+export const 沉睡最少还要天 = (规则: 三态规则): number => Math.min(...(["内贸", "外贸"] as const).map((k) => { const 天 = 节点天们(规则[k], null); return 天.进公海 - 天.沉睡; }));
+
+export type 沉睡进公海 = { 最早进公海日: string; 几天后进公海: number; 被挡: boolean };
+
+/**
+ * 沉睡待定的客户按现在的动静最早哪天进公海（1215A-31）：「N 天内回公海」把它们也算进来用。
+ * 行 = 已经由 三态标们 判成「沉睡」的客户（市场成员、驻场暂缓、公海的在那一步就排掉了）；钟上存着进入日（已含继续持有顺延），
+ * 套 = 同 三态标们 的做法（项目选套，成交客户带活跃段），最早进公海日走 算三态 那套节点 / 提醒排期（沉睡最早进公海日），不另写天数。
+ * 被挡 = 名下有同事在推的项目（算三态 的 项目挡着）：到那天进不去，调用方不算它 3 天内。不读钟上的 blocked（沉睡的钟没有这一列的值）
+ */
+export async function 沉睡进公海们(
+  行: readonly { id: string; salesOwnerId?: string }[],
+  规则: 三态规则,
+  今天: string = beijingDay(new Date()),
+): Promise<Record<string, 沉睡进公海>> {
+  const 出: Record<string, 沉睡进公海> = {};
+  if (!行.length) return 出;
+  const 钟们 = await 看全部(() => 分段查(行.map((r) => r.id), (段) => prisma.entCustomerClock.findMany({ where: { customerId: { in: 段 }, state: "沉睡" }, select: { customerId: true, enteredDay: true, dealDay: true } })));
+  if (!钟们.length) return 出;
+  const org = await 读组织();
+  const 成员线 = new Map([...org.成员].map(([id, m]) => [id, { line: m.line }]));
+  const ps = await 看全部(() => 分段查(钟们.map((k) => k.customerId), (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null }, select: { customerId: true, ownerId: true, bizLine: true, result: true } })));
+  const 主of = new Map(行.map((r) => [r.id, r.salesOwnerId]));
+  const 项目of = new Map<string, 三态项目[]>();
+  for (const p of ps) {
+    const 同事负责 = !!p.ownerId && p.ownerId !== 主of.get(p.customerId);
+    // 选套只看业务线，别的格子填个样子；结束 = 项目有结局（同 tri-state-db.ts 收三态客户）
+    const 基 = { 阶段: "线索" as const, 业务线: 项目业务线(p, 成员线), 同事负责, 最近推进日: 今天 };
+    项目of.set(p.customerId, [...(项目of.get(p.customerId) ?? []), p.result ? { ...基, 结束: true as const, 结束日: 今天 } : { ...基, 结束: false as const }]);
+  }
+  for (const k of 钟们) {
+    const 项目们 = 项目of.get(k.customerId) ?? [];
+    const 套 = 规则[规则.内贸.进公海 !== 规则.外贸.进公海 || 规则.内贸.待回收 !== 规则.外贸.待回收 || 规则.内贸.沉睡 !== 规则.外贸.沉睡 ? 选套(项目们, 规则, k.dealDay ? 规则.成交.活跃段 : null) : "内贸"];
+    const 最早 = 沉睡最早进公海日(k.enteredDay, 套, k.dealDay ? 规则.成交.活跃段 : null, 今天);
+    出[k.customerId] = { 最早进公海日: 最早, 几天后进公海: 差天(今天, 最早), 被挡: 项目挡着(项目们) };
   }
   return 出;
 }

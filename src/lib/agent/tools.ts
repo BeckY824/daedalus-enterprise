@@ -299,7 +299,7 @@ export const TOOLS: Tool[] = [
       "「小红这个渠道里有谁」用 channelName（先用 list_channels 看渠道叫什么），「李四手上有哪些客户」用 ownerName，「这周新增了哪些」用 createdFrom/To，" +
       "「这个月预计能签哪几个」用 expectedSignFrom/To（按预计签约日从近到远）。找到某一位后用 get_customer 读记录。" +
       "默认只看我负责的；问团队 / 下属 / 同事名下的用 scope=team，问公海里的用 scope=pool。每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开说。" +
-      "「几天内要回公海」「还有几天被收回」用 recycleWithinDays（N 天内进公海，0 = 已到天数、等提醒发够就进）或 recycleSort=true（所有即将回收的按剩余天数从近到远），照 total 数、照 customers 里的 回收.回收日 / 回收.剩余天数 答；开了客户回收时每行都带「回收」一栏，没有回收日的（正常跟进、沉睡待定、暂缓待收、不计时、已在公海）照 回收.说明 答，不要自己编天数。",
+      "「几天内要回公海」「还有几天被收回」用 recycleWithinDays（N 天内进公海，0 = 已到天数、等提醒发够就进）或 recycleSort=true（所有即将回收的按剩余天数从近到远），照 total 数、照 customers 里的 回收.回收日 / 回收.剩余天数 答；开了客户回收时每行都带「回收」一栏，沉睡待定的客户也有回收日 / 剩余天数（最早进公海日，写「沉睡待定：再没有有效沟通，最早 X 月 X 日进公海」，recycleWithinDays 的 N 天内也算它们），名下有同事在推项目会被暂缓的沉睡客户没有；没有回收日的（正常跟进、暂缓待收、不计时、已在公海）照 回收.说明 答，不要自己编天数。",
     args: '{"query": "姓名 / 学校 / 年级 / 专业 / 备注 / WhatsApp / 邮箱里的关键词，可为空", "channelName": "渠道名称（也可写渠道触点：公司资源 / 客户介绍），可选", "ownerName": "销售负责人姓名，可选", "followStatus": "跟进状态，可选", "decisionStatus": "决策状态，可选", "createdFrom": "建档起始 YYYY-MM-DD，可选", "createdTo": "建档截止，可选", "expectedSignFrom": "预计签约起始，可选", "expectedSignTo": "预计签约截止，可选", "mine": true|false 可选, "scope": "mine|team|pool，可空：不给时首页默认 mine（只看我负责的），公海页默认 pool，客户页跟页面", "hist": true|false 可选：scope=pool 时默认不含历史导入默认隐藏的客户（回答里写明「不含已隐藏的 N 位」），问历史导入或要全部公海时填 true, "recycleWithinDays": "N 天内会进公海的即将回收客户，0–3650 的整数，可选", "recycleSort": true|false 可选：只列即将回收的、按剩余天数从近到远}',
     async run(args, ctx) {
       const q = str(args.query, 20);

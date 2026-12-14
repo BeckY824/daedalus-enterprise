@@ -121,7 +121,7 @@ describe("首页 3 天内回公海卡（按客户数）", () => {
     describe(`公海按业务线 ${线 ? "开" : "关"}`, () => {
       beforeEach(async () => { await setSetting(公海按线开关key, 线); invalidateSettingsCache(); 忘掉企业版范围(); });
 
-      it("销售只数自己的：乙 = 1 天、3 天、已到天数 3 位（4 天、沉睡、暂缓、正常、公海都不算）；丙 = 1 位", async () => {
+      it("销售只数自己的：乙 = 1 天、3 天、已到天数 3 位（4 天、沉睡但离进公海还远、暂缓、正常、公海都不算）；丙 = 1 位", async () => {
         expect(await 卡数(人们.乙)).toBe(3);
         expect(await 列表名(人们.乙)).toEqual(["乙一天", "乙三天", "乙到期"]);
         expect(await 卡数(人们.丙)).toBe(1);

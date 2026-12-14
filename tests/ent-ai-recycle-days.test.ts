@@ -3,7 +3,7 @@
  * search_customers 的 recycleWithinDays / recycleSort，以及每行的「回收」一栏：
  * - 回收日、剩余天数和客户列表「N 天后进公海」同一个函数（三态标们），不另写算法；
  * - 可见范围 = 客户页那一圈：六种角色各问一遍，行数和客户列表（客户页同一条件 + 三态标们）筛出来的一致；
- * - 沉睡待定、暂缓待收、不计时、已在公海、正常跟进：不给回收日、不编数字；三态没开：只说一句没开；
+ * - 沉睡待定：按现在的动静给最早进公海日和剩余天数（1215A-31，算三态那套节点；名下有同事在推的不给）；暂缓待收、不计时、已在公海、正常跟进：不给回收日、不编数字；三态没开：只说一句没开；
  * - 天数按北京日历日：用固定时钟（只假 Date），期望值跟着输入的「今天」算，不写日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
@@ -122,7 +122,7 @@ describe("search_customers · N 天内回公海", () => {
     expect(JSON.stringify(r.data)).not.toContain("丙两天");
   });
 
-  it("只排序（recycleSort）= 所有即将回收的；N = 0 只要已到天数的；暂缓待收、沉睡、正常跟进、公海里的都不进", async () => {
+  it("只排序（recycleSort）= 所有即将回收的；N = 0 只要已到天数的；暂缓待收、沉睡（离进公海还远）、正常跟进、公海里的都不进", async () => {
     expect(名字(await 跑({ recycleSort: true }, 人们.乙))).toEqual(["乙到期", "乙一天", "乙三天", "乙四天"]);
     expect(名字(await 跑({ recycleWithinDays: 0 }, 人们.乙))).toEqual(["乙到期"]);
     const 空 = await 跑({ recycleWithinDays: 0, scope: "pool" }, 人们.总);
@@ -132,7 +132,9 @@ describe("search_customers · N 天内回公海", () => {
   it("每行都带回收一栏：不回收的写清楚状态，不给回收日 / 剩余天数", async () => {
     const r = await 跑({ query: "乙", scope: "team" }, 人们.总);
     const 行们 = Object.fromEntries(名单(r).map((c) => [c.name, c.回收]));
-    expect(行们.乙沉睡).toMatchObject({ 状态: "沉睡待定", 回收日: null, 剩余天数: null });
+    // 乙沉睡：钟上进入日 = 今天 − 20、默认规则（沉睡 90 / 即将回收 180 / 进公海 30）→ 最早进公海 = 进入日 + 90 + 30 = 今天 + 100（1215A-31 起给日子，原来写「算不出」）
+    expect(行们.乙沉睡).toMatchObject({ 状态: "沉睡待定", 回收日: 加天(今天, 100), 剩余天数: 100 });
+    expect(行们.乙沉睡?.说明).toContain("沉睡待定：再没有有效沟通，最早");
     expect(行们.乙暂缓).toMatchObject({ 状态: "暂缓待收", 回收日: null, 剩余天数: null });
     expect(行们.乙正常).toMatchObject({ 状态: "正常跟进", 回收日: null, 剩余天数: null });
     const 公海 = await 跑({ query: "乙公海", scope: "pool" }, 人们.总);
