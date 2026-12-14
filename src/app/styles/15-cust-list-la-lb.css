@@ -17,6 +17,7 @@
   :root:root .cust-head-io { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); padding-inline: 0; }
   :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
   /* F-056「跟进计划 N」：手机顶栏已有日历 + 红数入口（AppShell），页头这颗整个不要，免得把导入 / 导出 / 新建那一排挤到换行 */
+  :root:root .cust-head-follow-box { display: none; }
   :root:root .cust-head-follow, :root:root .cust-head-follow-ph { display: none; }
   /* 筛选行三排：①「列表 | 看板」…「列」②搜索 + 重置 ③客户状态、负责人、更多筛选（阶段 / 进程收进更多筛选，同 1366，L-新5）。
      原来五排（列表 | 看板 / 搜索 / 状态 + 负责人 / 阶段 + 进程 / 更多筛选 + 重置）再单独一排「列」，表格从 y≈420 才开始。

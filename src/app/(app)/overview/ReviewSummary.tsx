@@ -162,7 +162,7 @@ export function 客户分布排({ 分布, 不跟批次 = false }: { 分布: 客�
       <section className="btodo-list" aria-label="客户分布·按国家">
         <div className="btodo-head">
           <b className="section-title">客户分布 · 按国家</b>
-          <span className="muted rkpi-cap">共 {分布.总数} 个客户，不含公海{不跟批次 && `，${不跟批次话}`}</span>
+          <span className="muted rkpi-cap">共 {分布.总数} 个客户，按负责人算，不含公海和回收站{不跟批次 && `，${不跟批次话}`}</span>
         </div>
         {分布.总数 === 0 ? 空 : <CountryMapAndRank 分布={分布} />}
       </section>
