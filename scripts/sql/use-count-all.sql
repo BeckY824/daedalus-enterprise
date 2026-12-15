@@ -243,6 +243,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-delete-other', 'delete', 'FollowUp'),
   ('audit-delete-other', 'delete', 'FollowPlan'),
   ('audit-delete-other', 'delete', 'Task'),
+  ('audit-feishu-card', 'update', 'InboundCommunicationIngest'),
   ('audit-ai-profile-dismiss', 'ai_profile_dismiss', 'FollowUp'),
   ('audit-ai_call', 'ai_call', 'Ai'),
   ('audit-ai_call', 'ai_helpful', 'Ai')
