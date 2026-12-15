@@ -39,12 +39,12 @@ export async function 像的客户们(客户id: string): Promise<string[]> {
   if (!先 || 同名.filter((r) => !先.has(r.id)).length < 候选最多) {
     const 头 = [...本.name.trim()].slice(0, 最短).join("");
     const 行们 = await prisma.customer.findMany({
-      where: { id: { not: 客户id, notIn: [...同名ids] }, name: { contains: 头 } },
+      where: { id: { not: 客户id }, name: { contains: 头 } },
       select: 选,
       orderBy: { createdAt: "asc" },
       take: 300,
     });
-    像 = 行们.filter((r) => 名字很像(本.name, r.name));
+    像 = 行们.filter((r) => !同名ids.has(r.id) && 名字很像(本.name, r.name));
   }
   const 全 = [...同名.map((r) => ({ ...r, 同: 规整键(r.name) === 键 ? 0 : 1 })), ...像.map((r) => ({ ...r, 同: 规整键(r.name) === 键 ? 0 : 1 }))];
   const 公海 = await 在公海的客户们(全.map((r) => r.id));
