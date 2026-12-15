@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Empty, Grid, Select, Space, Table, Tag } from "antd";
+import { Button, Card, Empty, Grid, Select, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import InlineConfirm from "@/components/InlineConfirm";
 import { dayjs } from "@/lib/utils";
@@ -92,7 +92,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
 
   return (
     <>
-      {成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />}
+      {成了 && <div role="status" className="cu-said">✓ {成了}</div>}
       {!!栏.待办.length && (
         <Card title="重复咨询：待我选" size="small">
           <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 932 }} locale={{ emptyText: <Empty /> }} />

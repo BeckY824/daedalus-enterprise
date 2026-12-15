@@ -14,7 +14,7 @@ describe("RepeatCards 一步选", () => {
     expect(源).toContain("`已选：自己继续跟（${r.客户名}）`");
     expect(源).toMatch(/已邀请\$\{[^}]*\}协同/);
     expect(源).toMatch(/!栏\.待审\.length && !成了\) return null/);
-    expect(源).toMatch(/<Alert className="ls-ld-result" type="success"/);
+    expect(源).toMatch(/成了 && <div role="status" className="cu-said">/);
   });
   it("二次新建批准 / 拒绝仍是两步确认", () => {
     expect((源.match(/<InlineConfirm/g) ?? []).length).toBe(2);
