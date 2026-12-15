@@ -41,7 +41,7 @@ async function 缩图(f: File): Promise<Blob | null> {
     c.width = w; c.height = h;
     const g = c.getContext("2d");
     if (!g) { 图.close?.(); return null; }
-    g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.drawImage(图, 0, 0, w, h); 图.close?.();
+    g.fillStyle = "white"; g.fillRect(0, 0, w, h); g.drawImage(图, 0, 0, w, h); 图.close?.();
     return await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.85));
   } catch { return null; }
 }
