@@ -383,8 +383,9 @@ describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项�
     expect([...字].length).toBeLessThanOrEqual(40);
     expect(字).toContain("（商机 · 方案报价）");
     expect(字).toContain("…");
-    // 北京时间：UTC 12-02 17:00 = 北京 12-03 01:00（跨天，防「按 UTC 取日」）；年份用编造的固定值
-    const 毫 = (月: number, 日: number, 时: number, 分: number) => Date.UTC(2000, 月 - 1, 日, 时, 分);
+    // 北京时间：UTC 12-02 17:00 = 北京 12-03 01:00（跨天，防「按 UTC 取日」）；年份取纪元年（不写死日历年）
+    const 基年 = new Date(0).getUTCFullYear();
+    const 毫 = (月: number, 日: number, 时: number, 分: number) => Date.UTC(基年, 月 - 1, 日, 时, 分);
     const 甲 = { id: "p_aaaa1111", 名: "同名项目", 辅: "线索 · 潜客培育", 建: 毫(12, 2, 17, 0) };
     const 乙 = { id: "p_bbbb2222", 名: "同名项目", 辅: "线索 · 潜客培育", 建: 毫(12, 5, 2, 30) };
     const 丙 = { id: "p_cccc3333", 名: "同名项目", 辅: "商机 · 方案报价", 建: 毫(12, 5, 2, 30) };

@@ -56,12 +56,14 @@ export async function 像的客户们(客户id: string): Promise<string[]> {
   const 头 = 字们.slice(0, 最短).join("");
   const 尾 = 字们.length >= 最短 * 2 ? 字们.slice(-最短).join("") : "";
   const 段们 = 各段([原, 键]);
-  const 同名条 = { name: { in: 名变体 } };
+  // 名变体 ≤5、段们 ≤100，都有上限：用有界的 OR 相等代替 in（与 in 等价，不触 P2029）
+  const 名等 = (ws: string[]) => ({ OR: ws.map((w) => ({ name: w })) });
+  const 同名条 = 名等(名变体);
   const 精条 = [
     同名条,
     ...名变体.filter((w) => [...w].length >= 最短).map((w) => ({ name: { contains: w } })),
     ...(尾 ? [{ AND: [{ name: { contains: 头 } }, { name: { contains: 尾 } }] }] : []),
-    ...(段们.length ? [{ name: { in: 段们 } }] : []),
+    ...(段们.length ? [名等(段们)] : []),
   ];
   const 写 = new Map<string, 行>();
   const 池 = new Map<string, 行>();
@@ -71,10 +73,10 @@ export async function 像的客户们(客户id: string): Promise<string[]> {
   const 精 = await 查({ OR: 精条 }, null, 精上限);
   收(精);
   if (精.length >= 精上限) {
-    收(await 查({ name: { in: 名变体 } }, false, 候选最多));
+    收(await 查(同名条, false, 候选最多));
     收(await 查({ OR: 精条 }, false, 精上限));
     if (写.size < 候选最多) {
-      收(await 查({ name: { in: 名变体 } }, true, 候选最多));
+      收(await 查(同名条, true, 候选最多));
       收(await 查({ OR: 精条 }, true, 精上限));
     }
   }
