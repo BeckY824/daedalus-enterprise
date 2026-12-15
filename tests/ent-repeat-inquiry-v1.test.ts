@@ -243,7 +243,7 @@ describe("活跃支", () => {
 
   it("F-081 超时后再选：回「已过 90 分钟，直属上级已加为项目组员」，不说已经选过；选过的仍说已经选过了", async () => {
     const x = await 现场();
-    const T = new Date("2000-01-03T02:00:00Z");
+    const T = new Date(Date.now());
     await 触发(x, T);
     const t = (await prisma.entRepeatTodo.findFirst())!;
     await 扫重复咨询待办(new Date(T.getTime() + 90 * 分));
