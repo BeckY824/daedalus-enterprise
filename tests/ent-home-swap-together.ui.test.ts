@@ -233,3 +233,18 @@ for (const 宽 of [1280, 390]) {
     } finally { await page.close(); }
   });
 }
+
+it("取项目超过 8 秒没回来：确认不放行，卡上给人话和「重试」，重试取回来后才能确认", async () => {
+  const page = await open("沟通计划", { __保项目: true });
+  try {
+    await 展开全(page);
+    expect(await 确认钮(page).isDisabled()).toBe(true);
+    await page.locator("[data-testid=prop-proj-timeout]").first().waitFor({ timeout: 12_000 });
+    expect(await 确认钮(page).isDisabled()).toBe(true);
+    await page.locator("[data-testid=prop-proj-retry]").first().click();
+    await page.waitForFunction(() => (Reflect.get(window, "__q") as { 项目: unknown[] }).项目.length >= 2);
+    const n = await page.evaluate(() => (Reflect.get(window, "__q") as { 项目: unknown[] }).项目.length);
+    await 放行(page, "项目", n - 1, { ok: true, 项目们: [{ id: "jc1", name: "项目c1" }], 能建项目: true });
+    await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+  } finally { await page.close(); }
+}, 30_000);

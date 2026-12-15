@@ -18,7 +18,7 @@ export const 取候选超时毫秒 = 8000;
 
 /** 合并确认清单里：一张卡换了人，同一次回答里原来指同一位的卡跟着换（T-0411）。令 = 最近一次人点的那次换人 */
 export type 换令 = { n: number; 来自: string; 原: string; 前: string; 前文: string; id: string; 文: string; 限?: readonly string[] };
-export type 同换 = { 令: 换令 | null; 报换: (来自: string, 原: string, 前: string, 前文: string, id: string, 文: string) => void; 跟完: (id: string) => void };
+export type 同换 = { 令: 换令 | null; 报换: (来自: string, 原: string, 前: string, 前文: string, id: string, 文: string) => void; 跟完: (id: string, 成?: boolean) => void; /** 还有卡在跟着换：先别再点换人，等它们落定 */ 在换?: boolean; 报取中?: (id: string, 取: boolean) => void };
 
 export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己, 同换, 报文 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 报忙?: (忙: boolean, 没查到?: boolean) => void; 自己?: string; 同换?: 同换; 报文?: (文: string | null) => void }) {
   const [候选, set候选] = useState<候选客户们 | null>(null);
@@ -47,7 +47,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
   useEffect(() => () => 报忙?.(false, false), [报忙]);
   const 要现值 = 现.kind === "update_customer" || 现.kind === "set_status";
   async function 换成(id: string, 文: string, 跟随 = false) {
-    if (现.kind === "add_lead" || 现.kind === "update_channel" || 是项目卡(现.kind)) return;
+    if (现.kind === "add_lead" || 现.kind === "update_channel" || 是项目卡(现.kind)) return false;
     const 我的序 = ++序.current;
     set话("");
     const 前 = 现Ref.current.customerId ?? 原;
@@ -67,18 +67,21 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
     if (要现值) {
       set取中(true);
       const 结果 = await 取换人现值(原, id).catch(() => null);
-      if (我的序 !== 序.current) return; // 后点的那位在途：这次的结果作废
+      if (我的序 !== 序.current) return false; // 后点的那位在途：这次的结果作废
       set取中(false);
       if (!结果 || !("值" in 结果)) {
         set话(结果 && "话" in 结果 ? `没换成，还是原来那位：${结果.话}` : "没换成，还是原来那位");
-        return;
+        return false;
       }
       新 = 换后(现Ref.current);
       (新 as Proposal & { 现值?: Record<string, string> }).现值 = 结果.值;
     }
     换(新);
     if (!跟随 && 自己) 同换?.报换(自己, 原, 前, 前文, id, 文);
+    return true;
   }
+  const 报取中 = 同换?.报取中;
+  useEffect(() => { if (!自己 || !取中) return; 报取中?.(自己, true); return () => 报取中?.(自己, false); }, [自己, 取中, 报取中]);
   const 换成Ref = useRef(换成);
   useEffect(() => { 换成Ref.current = 换成; });
   const 全们 = 候选 ? [{ id: 原, 文: 候选.本人 }, ...候选.候选] : [];
@@ -90,20 +93,20 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
   useEffect(() => { 同换Ref.current = 同换; });
   useEffect(() => () => { if (自己) 同换Ref.current?.跟完(自己); }, [自己]);
   const 令 = 同换?.令;
-  const 跟过 = useRef(0);
+  const 跟过 = useRef(同换?.令?.n ?? 0); // 确认后撤销会重新挂上：之前那次换人不算给它的
   const 忙卡 = 忙;
   useEffect(() => {
     if (!令 || !自己 || 令.n === 跟过.current) return;
     // 只跟「最初指同一位」且「现在和点的那张换之前指同一位」的卡；回退令还限定在当时跟过的那几张
     if (令.来自 === 自己 || 令.原 !== 原 || 现.customerId !== 令.前 || (令.限 && !令.限.includes(自己))) { 跟过.current = 令.n; 同换?.跟完(自己); return; }
-    const 完 = () => 同换?.跟完(自己);
+    const 完 = (成 = false) => 同换?.跟完(自己, 成);
     if (取候选中) return; // 候选还在取：取回来再跟
     跟过.current = 令.n;
     if (忙卡) { 完(); return; }
     if (!候选) { if (候选没查到) queueMicrotask(() => set话("这张卡没跟着换：没查到有没有重名")); 完(); return; }
-    if (现.customerId === 令.id) { 完(); return; }
+    if (现.customerId === 令.id) { 完(true); return; }
     if (!全们.some((c) => c.id === 令.id)) { queueMicrotask(() => set话("这张卡没跟着换：这位不在这张卡的候选里")); 完(); return; }
-    void 换成Ref.current(令.id, 令.文, true).finally(完);
+    void 换成Ref.current(令.id, 令.文, true).then(完, () => 完());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [令, 候选, 候选没查到, 取候选中]);
   if (!候选) return 候选没查到 ? <div className="prop-cand-hint" data-testid="prop-cand-fail">没查到有没有重名</div> : null;
@@ -115,7 +118,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
       <div className="prop-cand-now" data-testid="prop-cand-now">客户：{当前.文}</div>
       <div className="prop-cand-hint">还有 {其余.length} 位重名 / 很像的，不是这位可以换：</div>
       {其余.map((c) => (
-        <button key={c.id} type="button" className="cli-link prop-cand-pick" data-testid="prop-cand-pick" disabled={忙} onClick={() => 换成(c.id, c.文)}>
+        <button key={c.id} type="button" className="cli-link prop-cand-pick" data-testid="prop-cand-pick" disabled={忙 || 同换?.在换} onClick={() => 换成(c.id, c.文)}>
           {c.文}
         </button>
       ))}

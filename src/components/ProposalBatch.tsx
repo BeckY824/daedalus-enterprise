@@ -69,6 +69,8 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const [同话, set同话] = useState("");
   const [跟的, set跟的] = useState<{ 来自: string; 原: string; 前: string; 前文: string; id: string; 文: string; 跟: string[] } | null>(null);
   const 令序 = useRef(0);
+  /** 这一次换人里真换到的跟随张数 */
+  const 换到 = useRef(0);
   const 最新 = useRef({ proposals, 况们 });
   useEffect(() => {
     最新.current = { proposals, 况们 };
@@ -79,20 +81,27 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     const 跟 = 们.filter((p) => p.id !== 来自 && p.customerId === 原 && 可换人的卡(p) && 况表[p.id]?.状态 === "idle" && (况表[p.id]?.客户id ?? p.customerId) === 前).map((p) => p.id);
     令序.current += 1;
     set待跟(new Set(跟));
-    set同话(跟.length ? `同一位客户的 ${跟.length + 1} 张卡一起换了` : "");
+    换到.current = 0;
+    set同话(跟.length ? "正在一起换同一位客户的卡…" : "");
     set跟的(跟.length ? { 来自, 原, 前, 前文, id, 文, 跟 } : null);
     set令({ n: 令序.current, 来自, 原, 前, 前文, id, 文 });
   }, []);
   /** 「只换这一张」：跟着换的那几张回到换之前那位（已确认的、被人单独换过的不动） */
   const 只换这张 = useCallback(() => {
     if (!跟的) return;
+    const 回 = 跟的.跟.filter((k) => 最新.current.况们[k]?.状态 === "idle" && 最新.current.况们[k]?.客户id === 跟的.id);
     令序.current += 1;
-    set待跟(new Set(跟的.跟));
+    set待跟(new Set(回));
     set同话("已改回：只换了这一张");
-    set令({ n: 令序.current, 来自: 跟的.来自, 原: 跟的.原, 前: 跟的.id, 前文: 跟的.文, id: 跟的.前, 文: 跟的.前文, 限: 跟的.跟 });
+    set令({ n: 令序.current, 来自: 跟的.来自, 原: 跟的.原, 前: 跟的.id, 前文: 跟的.文, id: 跟的.前, 文: 跟的.前文, 限: 回 });
     set跟的(null);
   }, [跟的]);
-  const 跟完 = useCallback((id: string) => {
+  /** 还在取现值的卡：和 待跟 一起算「在换」，期间换人按钮和「只换这一张」都灰 */
+  const [取中们, set取中们] = useState<ReadonlySet<string>>(() => new Set());
+  const 报取中 = useCallback((id: string, 取: boolean) => set取中们((s) => { const n = new Set(s); if (取) n.add(id); else n.delete(id); return n; }), []);
+  const 在换 = 待跟.size > 0 || 取中们.size > 0;
+  const 跟完 = useCallback((id: string, 成?: boolean) => {
+    if (成) 换到.current += 1;
     set待跟((s) => {
       if (!s.has(id)) return s;
       const n = new Set(s);
@@ -100,9 +109,18 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       return n;
     });
   }, []);
-  const 同换: 同换 = useMemo(() => ({ 令, 报换, 跟完 }), [令, 报换, 跟完]);
+  useEffect(() => {
+    if (!跟的 || 待跟.size) return;
+    const 没 = 跟的.跟.length - 换到.current;
+    set同话(`${换到.current ? `同一位客户的 ${换到.current + 1} 张卡一起换了` : "只换了这一张"}${没 > 0 ? `，${没} 张没换成，还写原来那位` : ""}`);
+  }, [跟的, 待跟]);
+  const 同换: 同换 = useMemo(() => ({ 令, 报换, 跟完, 在换, 报取中 }), [令, 报换, 跟完, 在换, 报取中]);
   const 批 = useMemo(() => ({ 交句柄, 同换 }), [交句柄, 同换]);
+  /** 见过的「客户 id → 带编号的写法」：没查到重名的那张卡借它标明写给哪一位 */
+  const [记着, set记着] = useState<ReadonlyMap<string, string>>(() => new Map());
   const 收况 = useCallback((id: string, 况: 卡况) => {
+    const { 客户文: 文, 客户id: 号, 没核对重名: 没 } = 况;
+    if (文 && 号 && !没) set记着((m) => (m.get(号) === 文 ? m : new Map(m).set(号, 文)));
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);
   }, []);
@@ -114,7 +132,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const 选中 = 待.filter((p) => 勾.has(p.id));
   const 选中缺 = 选中.filter((p) => !况(p)?.能确认);
   const 选中后果 = 选中.filter((p) => 况(p)?.后果);
-  const 能确认 = !忙 && 待跟.size === 0 && 选中.length > 0 && 选中缺.length === 0;
+  const 能确认 = !忙 && !在换 && 选中.length > 0 && 选中缺.length === 0;
   const 可撤 = 写了.filter((p) => 况(p)?.能撤);
 
   async function 确认() {
@@ -210,7 +228,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
         <div className="pbat-swap-note" role="status" data-testid="pbat-swap-note">
           <span className="pbat-swap-t">{同话}</span>
           {跟的 && (
-            <button type="button" className="cli-link pbat-swap-undo" data-testid="pbat-swap-only" onClick={只换这张}>
+            <button type="button" className="cli-link pbat-swap-undo" data-testid="pbat-swap-only" disabled={在换} onClick={只换这张}>
               只换这一张
             </button>
           )}
@@ -247,7 +265,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
                 <span className="pbat-n" title={p.reason ? `${摘要}\n${p.reason}` : 摘要}>
                   {摘要}
                 </span>
-                {c?.客户文 && <span className="pbat-tag" data-testid="pbat-who">{c.客户文}</span>}
+                {c?.客户文 && <span className="pbat-tag" data-testid="pbat-who">{c.没核对重名 ? `${(c.客户id && 记着.get(c.客户id)) || c.客户文} · 没核对重名` : c.客户文}</span>}
                 {c?.后果 && <span className="pbat-tag pbat-tag-warn">确认后自动分出去</span>}
                 {c?.不可撤销 && <span className="pbat-tag pbat-tag-warn">不可撤销</span>}
                 {c && !c.能确认 && c.缺 && (
