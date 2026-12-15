@@ -127,36 +127,51 @@ function 取依据(原话: string, 客户: { name: string; shortName: string | n
 }
 
 /**
- * 同名查全：按规整键比，找出「名字等于、包含或被包含」的别的客户（客户名 / 简称 / 联系人名）。
- * 先用库粗筛（按词、不分大小写的 contains，限定层照旧生效），再在程序里按规整键比；不把整张表搬进内存。
- * 粗筛词：规整键的头几个字，加名字里每个空白隔开的词（「A aa Bbb」这类中间多空格的也能被「Bbb」捞到）。
+ * 同名查全：按规整键比，找出「名字相等、或别人的名字更长且包含这个词」的别的客户（客户名 / 简称 / 联系人名）。
+ * 别人的名字更短、被这个词包含的不算（原话写全名、卡也指向全名那位时，别处叫其中一截的不挡）；卡指向短名、别人是长名 = 多候选。
+ * 先用库粗筛（不分大小写的 contains，限定层照旧生效），再在程序里按规整键比；不把整张表搬进内存：
+ *   1. 整名（原写法、收空白后、去空白）各查一遍，不会被前缀挤掉；
+ *   2. 前缀 + 名字里每个词，补空白 / 写法变体；
+ *   3. 第 2 步撞到上限（常见姓名前两字同前缀的人多）：改成「名字里每个不同的字都要包含」继续收窄；
+ *   4. 收窄后还是撞上限 = 看不全，按「多候选」保守处理（满 = true）。
  */
 const 粗筛上限 = 500;
-async function 同名客户们(词: string, 自己: string): Promise<string[]> {
+async function 同名客户们(词: string, 自己: string): Promise<{ ids: string[]; 满: boolean }> {
   const k = 规整键(词);
-  if (!k) return [];
+  if (!k) return { ids: [], 满: false };
   const 字 = [...k];
   const 头数 = 字.slice(0, 3).every((c) => /[\p{Script=Latin}\p{N}]/u.test(c)) ? 3 : 2;
-  const 粗 = [...new Set([字.slice(0, 头数).join(""), ...收空白(词).split(" ").filter((w) => [...w].length >= 2)])].slice(0, 5);
+  const 收 = 收空白(词);
+  const 整 = [...new Set([词, 收, 收.replace(/ /g, ""), k])].filter(Boolean);
+  const 前缀 = [...new Set([字.slice(0, 头数).join(""), ...收.split(" ").filter((w) => [...w].length >= 2)])].slice(0, 5);
+  const 各字 = [...new Set(字)].slice(0, 16);
   const 关系 = (名: string | null | undefined) => {
     const n = 规整键(名 ?? "");
-    return n.length >= 2 && (n === k || n.includes(k) || k.includes(n));
+    return n.length >= 2 && (n === k || n.includes(k));
   };
-  const 含 = (f: "name" | "shortName") => ({ OR: 粗.map((w) => ({ [f]: { contains: w } })) });
-  const [按客户名, 按联系人] = await Promise.all([
-    prisma.customer.findMany({ where: { id: { not: 自己 }, OR: [含("name"), 含("shortName")] }, select: { id: true, name: true, shortName: true }, take: 粗筛上限 }),
-    prisma.customer.findMany({
-      where: { id: { not: 自己 }, contacts: { some: { deletedAt: null, ...含("name") } } },
-      select: { id: true, contacts: { where: { deletedAt: null, ...含("name") }, select: { name: true } } },
-      take: 粗筛上限,
-    }),
-  ]);
-  return [
-    ...new Set([
-      ...按客户名.filter((c) => 关系(c.name) || 关系(c.shortName)).map((c) => c.id),
-      ...按联系人.filter((c) => c.contacts.some((x) => 关系(x.name))).map((c) => c.id),
-    ]),
-  ];
+  type 条 = (f: "name" | "shortName") => object;
+  const 或含 = (ws: string[]): 条 => (f) => ({ OR: ws.map((w) => ({ [f]: { contains: w } })) });
+  const 且含 = (ws: string[]): 条 => (f) => ({ AND: ws.map((w) => ({ [f]: { contains: w } })) });
+  const 命中 = new Set<string>();
+  let 满 = false;
+  const 一轮 = async (c: 条): Promise<boolean> => {
+    const [按客户名, 按联系人] = await Promise.all([
+      prisma.customer.findMany({ where: { id: { not: 自己 }, OR: [c("name"), c("shortName")] }, select: { id: true, name: true, shortName: true }, take: 粗筛上限 }),
+      prisma.customer.findMany({
+        where: { id: { not: 自己 }, contacts: { some: { deletedAt: null, ...c("name") } } },
+        select: { id: true, contacts: { where: { deletedAt: null, ...c("name") }, select: { name: true } } },
+        take: 粗筛上限,
+      }),
+    ]);
+    for (const x of 按客户名) if (关系(x.name) || 关系(x.shortName)) 命中.add(x.id);
+    for (const x of 按联系人) if (x.contacts.some((y) => 关系(y.name))) 命中.add(x.id);
+    return 按客户名.length >= 粗筛上限 || 按联系人.length >= 粗筛上限;
+  };
+  if (await 一轮(或含(整))) 满 = true;
+  if (await 一轮(或含(前缀))) {
+    if (await 一轮(且含(各字))) 满 = true;
+  }
+  return { ids: [...命中], 满 };
 }
 
 /** 原话里出现了哪些「识别依据」：客户名 / 简称 / 编号 / 联系人名 / 联系人手机号，返回命中的词（用来再找一遍）。号码只认「原话里的某一段号码整段相等」 */
@@ -201,9 +216,9 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     // 谁也算同名：客户表命中 + 联系人表命中里带的客户id（找人详 只给限定层看得见的）+ 按规整键查全的重名 / 包含 + 这一位自己
     // （词本来就取自这一位的名字，库里空白写法不同时 找人详 可能找不到它，不能因此当零命中）
     const 命中联系人客户 = (r.命中.find((h) => h.表 === "联系人")?.记录 ?? []).map((x) => (x.客户id ? String(x.客户id) : "")).filter(Boolean);
-    const 同名 = 像号码(词) || /^NO\.\d+$/.test(词) ? [] : await 同名客户们(词, 客户.id);
+    const { ids: 同名, 满 } = 像号码(词) || /^NO\.\d+$/.test(词) ? { ids: [] as string[], 满: false } : await 同名客户们(词, 客户.id);
     const ids = [...new Set([...(r.命中.find((h) => h.表 === "客户")?.记录 ?? []).map((x) => String(x.id)), ...命中联系人客户, ...同名, 客户.id])];
-    if (ids.length !== 1) return { 状态: "多候选", 候选: ids.filter((i) => i !== 客户.id).concat(客户.id) };
+    if (ids.length !== 1 || 满) return { 状态: "多候选", 候选: ids.filter((i) => i !== 客户.id).concat(客户.id) };
     强唯一++;
   }
   if (!强唯一) return { 状态: "没认出", 原因: "原话里没依据" };

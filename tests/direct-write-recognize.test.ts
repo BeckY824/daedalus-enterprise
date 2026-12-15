@@ -139,6 +139,9 @@ describe("写入前确认：认出了谁带回来，但绝不是「唯一」", (
 
 // ---------- 审后修（T-0388）：重名查全、单词名大小写弱依据、词边界、规整 ----------
 const 多 = async (原话: string, 甲: { 客户?: string; 联系人?: string }, 乙: { 客户?: string; 联系人?: string }) => {
+  // 一条用例里连着问几组：每组先清掉上一组建的客户和联系人
+  await prisma.contact.deleteMany();
+  await prisma.customer.deleteMany();
   const a = await 建客户(甲.客户 ?? "甲公司", 甲.联系人 ? { name: 甲.联系人 } : undefined);
   await 建客户(乙.客户 ?? "乙公司", 乙.联系人 ? { name: 乙.联系人 } : undefined);
   return (await 问(原话, [跟进卡(a.id)])).状态;
@@ -154,20 +157,33 @@ describe("重名查全：同一把规整键（去全部空白、转小写）比�
     expect(await 多(`${甲名} 说下周发货`, { 联系人: 甲名 }, { 联系人: 乙名 })).toBe("多候选");
   });
 
-  it("甲有「Aaa」乙有「Aaa Bbb」而原话写全名 → 多候选（两个方向）", async () => {
+  it("卡指向短名「Aaa」、别人是长名「Aaa Bbb」，原话写全名 → 多候选；反过来（卡指向全名、别处只叫其中一截）不挡 → 唯一", async () => {
     expect(await 多("Aaa Bbb 说下周发货", { 联系人: "Aaa" }, { 联系人: "Aaa Bbb" })).toBe("多候选");
-    expect(await 多("Aaa Bbb 说下周发货", { 联系人: "Aaa Bbb" }, { 联系人: "Aaa" })).toBe("多候选");
+    expect(await 多("Aaa Bbb 说下周发货", { 联系人: "Aaa Bbb" }, { 联系人: "Aaa" })).toBe("唯一");
+    expect(await 多("Aaa Bbb 说下周发货", { 联系人: "Aaa Bbb" }, { 联系人: "Bbb" })).toBe("唯一");
   });
 
-  it("中文三字名与四字名，原话写四字名 → 多候选", async () => {
+  it("中文三字名与四字名，原话写四字名：卡指向三字 → 多候选；卡指向四字 → 唯一", async () => {
     expect(await 多("赵六七八说下周发货", { 联系人: "赵六七" }, { 联系人: "赵六七八" })).toBe("多候选");
-    expect(await 多("赵六七八说下周发货", { 联系人: "赵六七八" }, { 联系人: "赵六七" })).toBe("多候选");
+    expect(await 多("赵六七八说下周发货", { 联系人: "赵六七八" }, { 联系人: "赵六七" })).toBe("唯一");
   });
+
+  it("600 位同前缀的人里，排在最后的那位真同名（原写法 / 中间多空格）也要查出来", async () => {
+    const a = await 建客户("某某公司", { name: "赵六七八" });
+    const 批 = Array.from({ length: 600 }, (_, i) => ({ name: `陌生${i}`, phone: "", salesOwnerId: 我 }));
+    await prisma.customer.createMany({ data: 批 });
+    const 们 = await prisma.customer.findMany({ where: { name: { startsWith: "陌生" } }, select: { id: true } });
+    await prisma.contact.createMany({ data: 们.map((c, i) => ({ customerId: c.id, name: `赵六${i}` })) });
+    const z = await 建客户("最后一位", { name: "赵六 七八" });
+    expect((await 问("赵六七八说下周发货", [跟进卡(a.id)])).状态).toBe("多候选");
+    const y = await 建客户("真最后", { name: "赵六七八" });
+    expect(await 问("赵六七八说下周发货", [跟进卡(a.id)])).toMatchObject({ 状态: "多候选", 候选: expect.arrayContaining([y.id, z.id]) });
+  }, 120_000);
 
   it("客户名之间同样：大小写 / 空格不同的重名、包含", async () => {
     expect(await 多("Blue Harbor Trading 报价", { 客户: "Blue Harbor Trading" }, { 客户: "BLUEHARBOR  trading" })).toBe("多候选");
     expect(await 多("星河贸易有限公司说定了", { 客户: "星河贸易有限公司" }, { 客户: "星河贸易有限公司上海分公司" })).toBe("多候选");
-    expect(await 多("星河贸易有限公司上海分公司说定了", { 客户: "星河贸易有限公司上海分公司" }, { 客户: "星河贸易有限公司" })).toBe("多候选");
+    expect(await 多("星河贸易有限公司上海分公司说定了", { 客户: "星河贸易有限公司上海分公司" }, { 客户: "星河贸易有限公司" })).toBe("唯一");
   });
 
   it("只有一位时库里写了两个空格 / NBSP、原话全角字母，照样认得出（唯一）", async () => {
