@@ -156,12 +156,13 @@ export default function TrashTab() {
           {
             title: "删除时间",
             dataIndex: "deletedAt",
-            width: 100,
+            // 132：「有已确认的回款，」一整句放得下（两行、第二行「不会自动清」），不会折成三行 / 孤字
+            width: 132,
             render: (v: string, r) => (
               <>
                 {smartTime(new Date(v))}
                 <Typography.Text type={!r.有已确认回款 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
-                  {r.有已确认回款 ? "有已确认的回款，不会自动清" : `还剩 ${r.剩几天} 天`}
+                  {r.有已确认回款 ? <><span className="set-trash-nobr">有已确认的回款，</span><span className="set-trash-nobr">不会自动清</span></> : `还剩 ${r.剩几天} 天`}
                 </Typography.Text>
               </>
             ),

@@ -502,3 +502,34 @@ it("发票卡 小账9：390 宽保存被拦，原因写在按钮上方一行、�
     expect(await page.getByTestId("invoice-form").getByRole("alert").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+it("发票卡 小修1：核对后点「已核对，继续保存」再被拒，红字在该键上方、全卡只一处；清单又变时换成最新清单、不重复报错", async () => {
+  const { page } = await open(1280, "inv", { 数据: 发票卡({ 核对话: null }) });
+  try {
+    await page.getByTestId("invoice-add").click();
+    await page.getByLabel("发票号码").fill("NO-7");
+    await page.getByLabel("发票金额").fill("100");
+    await page.getByLabel("开票日期").fill(日(4)); await page.keyboard.press("Enter");
+    const 要核对 = (名: string[]) => ({ ok: false, error: "这个号码在别的订单已经录过，请财务核对下面的订单后再存", 需核对: 名.map((n) => ({ 订单名: n, 登记人: "测试财务甲", 在回收站: false, 在公海: false })), 核对指纹: "指纹" + 名.length });
+    await page.evaluate((r) => { (window as unknown as W).__回 = { 建: r }; }, 要核对(["编造订单甲"]));
+    await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+    await page.getByTestId("invoice-cross-check").waitFor();
+    // 清单又变：换成最新的两行、没有红字
+    await page.evaluate((r) => { (window as unknown as W).__回 = { 建: r }; }, 要核对(["编造订单甲", "编造订单乙"]));
+    await page.getByTestId("invoice-cross-confirm").click();
+    await page.waitForFunction(() => document.querySelectorAll('[data-testid="invoice-cross-row"]').length === 2);
+    expect(await page.getByTestId("invoice-form").getByRole("alert").count()).toBe(0);
+    // 别的原因被拒：红字在「已核对，继续保存」上方，全卡只一处
+    await page.evaluate(() => { (window as unknown as W).__回 = { 建: { ok: false, error: "结算已确认：发票不能直接改，请先作废再新增" } }; });
+    await page.getByTestId("invoice-cross-confirm").click();
+    const 条 = page.getByTestId("invoice-form").getByRole("alert");
+    await 条.waitFor();
+    expect(await 条.count()).toBe(1);
+    expect(await page.getByText("结算已确认：发票不能直接改，请先作废再新增").count()).toBe(1);
+    const 条框 = (await 条.boundingBox())!;
+    const 单框 = (await page.getByTestId("invoice-cross-row").last().boundingBox())!;
+    const 钮框 = (await page.getByTestId("invoice-cross-confirm").boundingBox())!;
+    expect(条框.y).toBeGreaterThanOrEqual(单框.y + 单框.height - 1);
+    expect(条框.y + 条框.height).toBeLessThanOrEqual(钮框.y + 1);
+  } finally { await page.close(); }
+});

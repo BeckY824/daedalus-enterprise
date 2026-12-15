@@ -62,8 +62,11 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
   const 存 = async (标记?: string) => {
     const 键 = 核对键of(值);
     const r = await 做(标记);
-    if (!r.ok && r.需核对?.length && r.核对指纹) set核对({ 清单: r.需核对, 指纹: r.核对指纹, 键 });
-    else if (r.ok) { set核对(null); 拒.清(); }
+    if (!r.ok && r.需核对?.length && r.核对指纹) {
+      // 清单换成服务端此刻最新的；又被同一句「要核对」拦下不重复报错（旧的原因也收掉，红字只留这次的）
+      拒.清();
+      set核对({ 清单: r.需核对, 指纹: r.核对指纹, 键 });
+    } else if (r.ok) { set核对(null); 拒.清(); }
     else if (r.error && !r.error.startsWith(同号要核对话)) 拒.落(r.error);
     return r;
   };
@@ -88,10 +91,11 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
           <b className="pi-cross-title">同一张票分录前核对</b>
           <span className="muted">{同号要核对话}</span>
           <ul className="pi-cross-list">{核对.清单.map((x) => <li key={x.订单名 + x.登记人} data-testid="invoice-cross-row">{已录行字(x)}</li>)}</ul>
+          {拒.总错行}
           <SaveButton 做={() => 存(核对.指纹)} 已保存="已保存" 原因在别处={(原因) => 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)} data-testid="invoice-cross-confirm">已核对，继续保存</SaveButton>
         </div>
       )}
-      {拒.总错行}
+      {!核对 && 拒.总错行}
       <div className="pi-form-acts">
         {!核对 && <SaveButton disabled={缺} 做={() => 存()} 已保存="已保存" 原因在别处={(原因) => 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)}>{存字}</SaveButton>}
         <Button onClick={取消}>取消</Button>
