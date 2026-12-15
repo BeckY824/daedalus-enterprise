@@ -7,6 +7,7 @@
  * 回调 value 只带 act / 序号，不带任何客户、跟进、附件 id（回调里的 id 不可信，落地时一律从库里的入站行取）。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
+import type { 项目判 } from "./feishu-project-pick";
 export type 勾选项 = { 键: string; 文: string; 勾: boolean };
 export type 卡片 = Record<string, unknown>;
 
@@ -95,13 +96,14 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
   const 没存全 = x.没存 ?? [];
   return 壳(头("green", "已写入跟进"), [
     文本(`客户：${x.客户名}`),
+    ...(x.记到项目 ? [文本(`记到项目：${x.记到项目}`)] : []),
     ...(点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     { tag: "hr" },
     勾选表单(x.项们, [
@@ -131,16 +133,26 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_写前确认(x: { 客户名: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
+  const 项 = x.项目;
+  // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
+  const 写入钮 =
+    项?.种 === "多个"
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(截(p.辅 ? `${p.名}（${p.辅}）` : p.名, 40)), behaviors: 回调({ act: "write", i }) }))
+      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
+    ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),
+    ...(项?.种 === "多个" ? [文本(`这位客户有 ${项.选.项们.length + 项.选.更多} 个在推项目，请点一个，这条记到哪个项目：`)] : []),
+    ...(项?.种 === "不能" && 项.话 ? [文本(项.话)] : []),
     ...(x.要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
-    勾选表单(x.项们, [
-      { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
-    ]),
+    勾选表单(x.项们, 写入钮),
+    ...(项?.种 === "多个" && 项.选.更多 > 0
+      ? [说明(`还有 ${项.选.更多} 个项目放不下，请在系统里选。${x.项目链接 ? "" : "（到「飞书消息」页选项目）"}`), ...(x.项目链接 ? [{ tag: "button", type: "primary", text: 纯("在系统里选"), width: "fill", behaviors: [{ type: "open_url", default_url: x.项目链接 }] }] : [])]
+      : []),
     { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis" }) },
     ...没存行(x.没存),
     ...语音行(x.语音),

@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "silent-rewrite", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});export const usePathname=()=>'/projects/p1';");
   stub(/^next\/link$/, "export default function L({children,...p}){return <a {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
-  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;");
+  stub(/dashboard\/candidates$/, "export const 取候选客户们=async()=>null;export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async p=>{window.__交=p;return{ok:true}};export const undoProposal=async()=>({ok:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");

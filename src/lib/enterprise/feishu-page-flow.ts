@@ -20,8 +20,8 @@ import { 清暂存, 暂存根 } from "./feishu-attach";
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
 /** 页上挑客户写入：写成后挂暂存附件、卡片改成已写入。返回值同 挑客户写入 */
-export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}): Promise<挑客户结果> {
-  const r = await 挑客户写入(me, id, customerId, 依赖.写卡);
+export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}, 项目id?: string): Promise<挑客户结果> {
+  const r = await 挑客户写入(me, id, customerId, 依赖.写卡, 项目id);
   if (!r.ok) return r;
   try {
     await 挑后收尾(me, id, 依赖.卡 ?? {});

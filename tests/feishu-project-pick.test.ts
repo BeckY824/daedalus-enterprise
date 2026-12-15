@@ -1,0 +1,278 @@
+/**
+ * T-0398 飞书卡片选项目：判项目（一个 / 几个 / 没有）、选客户后出项目按钮、点项目按钮服务端重核、页上挑客户带回项目们。
+ * 真测试库 + 注入替身；固定注入时钟，数据全是编造的。
+ */
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { resetDb } from "./reset";
+
+const 开关 = new Map<string, boolean>();
+vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(k) === true }));
+vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
+vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
+
+import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
+import { 存态, 读卡片态, 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/lib/enterprise/feishu-project-pick";
+import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
+import { 直写功能键 } from "@/lib/agent/direct-write";
+import type { Proposal } from "@/lib/agent/proposals";
+import type { SessionUser } from "@/lib/auth";
+
+const T0 = 1_800_000_000_000;
+const 号我 = "ou_me";
+let 我 = "";
+let 客户 = "";
+let seq = 0;
+const 更新们: { 号: string; 卡: unknown }[] = [];
+const 写过: Proposal[] = [];
+const 依赖 = (额外: Partial<回调依赖> = {}): 回调依赖 => ({
+  现在: () => T0,
+  更新卡: async (号, 卡) => { 更新们.push({ 号, 卡 }); },
+  写卡: async (_u, c) => {
+    写过.push(c);
+    const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: String((c as { content?: string }).content ?? ""), status: "已完成", customerId: (c as { customerId: string }).customerId, ownerId: 我 } });
+    const 项 = (c as { projectId?: string }).projectId;
+    if (项) await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项, node: "潜客培育" } });
+    return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: f.customerId, id: f.id } };
+  },
+  ...额外,
+});
+const 点 = (消息号: string, act: string, i?: number, 谁 = 号我) => ({
+  header: { event_id: `ev${++seq}`, event_type: "card.action.trigger" },
+  event: { operator: { open_id: 谁 }, action: { value: { act, ...(i !== undefined ? { i } : {}) }, form_value: {}, tag: "button" }, context: { open_message_id: 消息号 } },
+});
+const 跑 = async (事件: Record<string, unknown>, 依 = 依赖()) => {
+  const r = await 处理卡片回调(事件, 依);
+  await r.后台;
+  return r.响应.toast;
+};
+const 建项目 = (n: string, 额外: Record<string, unknown> = {}) => prisma.project.create({ data: { name: n, customerId: 客户, ownerId: 我, creatorId: 我, ...额外 } });
+const 当前人 = () => ({ id: 我, name: "becky", role: "SALES" }) as unknown as SessionUser;
+const 判 = (客?: string) => 以谁的身份(我, () => 判项目(当前人(), 客 ?? 客户, T0));
+
+async function 选人行() {
+  const 草 = { 文: "聊了报价", 卡: { id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" }, 候选: [客户], 原因: "认出多位" };
+  const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `e${++seq}`, senderExternalId: 号我, rawContent: "{}", status: "draft", draftJson: JSON.stringify(草) } });
+  const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: "选", 附: [] });
+  await 存态(行.id, { ...态, 消息号: `om_${行.id}` });
+  return { 行, 消息号: `om_${行.id}` };
+}
+const 读 = async (id: string) => prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+
+beforeEach(async () => {
+  await resetDb();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  开关.clear();
+  更新们.length = 0;
+  写过.length = 0;
+  开关.set("feishu-inbound", true);
+  const u = await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
+  我 = u.id;
+  await prisma.entMember.create({ data: { userId: 我, bizRole: "sales" } });
+  invalidateSettingsCache();
+  await setSetting("enterprise.rule.org_scope", true);
+  忘掉企业版范围();
+  客户 = (await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
+});
+afterEach(() => { vi.unstubAllEnvs(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+describe("判项目", () => {
+  it("没有项目：不能，用现有函数的原话", async () => {
+    const r = await 判();
+    expect(r?.种).toBe("不能");
+    expect(r && r.种 === "不能" && r.话).toContain("先建一个项目");
+  });
+  it("一个：单个，写明名字", async () => {
+    await 建项目("项目甲");
+    expect(await 判()).toEqual({ 种: "单个", 项目名: "项目甲" });
+  });
+  it("几个：多个，带阶段；超过 5 个只列 5 个并记下还有几个", async () => {
+    for (let i = 0; i < 7; i++) await 建项目(`项目${i}`);
+    const r = await 判();
+    expect(r?.种).toBe("多个");
+    if (r?.种 !== "多个") return;
+    expect(r.选.项们).toHaveLength(5);
+    expect(r.选.更多).toBe(2);
+    expect(r.选.项们[0].辅).toContain("线索");
+  });
+  it("已结束的项目不算", async () => {
+    await 建项目("在推");
+    await 建项目("丢了", { result: "丢单" });
+    expect((await 判())?.种).toBe("单个");
+  });
+});
+
+describe("认点的项目（纯函数，服务端重核）", () => {
+  const 选 = { 客户id: "c", 项们: [{ id: "p0", 名: "a", 辅: "" }, { id: "p1", 名: "b", 辅: "" }], 更多: 0, 出卡于: T0 };
+  it("正常 / 序号越界 / 客户换了 / 过期", () => {
+    expect(认点的项目(选, 1, "c", T0 + 1)).toEqual({ 项目id: "p1" });
+    expect(认点的项目(选, 5, "c", T0)).toEqual({ 错: 请点项目话 });
+    expect(认点的项目(选, null, "c", T0)).toEqual({ 错: 请点项目话 });
+    expect("错" in 认点的项目(选, 0, "别人", T0)).toBe(true);
+    expect("错" in 认点的项目(选, 0, "c", T0 + 项目选择有效毫秒 + 1)).toBe(true);
+  });
+});
+
+describe("选客户卡：选定客户后有几个项目", () => {
+  it("几个项目：先不写，卡改成写前确认并出项目按钮；点第二个项目 → 按它写、卡上写明记到哪", async () => {
+    await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    const t = await 跑(点(消息号, "pick", 0));
+    expect(t.type).toBe("info");
+    expect(写过).toHaveLength(0);
+    let 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.模式).toBe("写前确认");
+    expect(态.项目?.种).toBe("多个");
+    expect((await 读(行.id)).status).toBe("draft");
+    expect((await 读(行.id)).customerId).toBe(客户);
+    const 钮 = JSON.stringify(画卡(态, [], null));
+    expect(钮).toContain("项目甲");
+    expect(钮).toContain("项目乙");
+    const idx = (态.项目 as { 选: { 项们: { id: string }[] } }).选.项们.findIndex((p) => p.id === 乙.id);
+    await 跑(点(消息号, "write", idx));
+    expect((写过[0] as { projectId?: string }).projectId).toBe(乙.id);
+    态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.模式).toBe("已写入");
+    expect(态.记到项目).toBe("项目乙");
+    expect((await 读(行.id)).status).toBe("confirmed");
+  });
+
+  it("重复点 / 同时点两次只写一次", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const [a, b] = await Promise.all([跑(点(消息号, "write", 0)), 跑(点(消息号, "write", 0))]);
+    expect(写过).toHaveLength(1);
+    expect([a.type, b.type].sort()).not.toEqual(["info", "info"].sort().map(() => "error"));
+  });
+
+  it("点的人不是发消息本人：拒，不写", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const t = await 跑(点(消息号, "write", 0, "ou_other"));
+    expect(t.type).toBe("error");
+    expect(写过).toHaveLength(0);
+  });
+
+  it("卡过期（出卡超过有效期）：不写，卡留着", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    await 跑(点(消息号, "write", 0), 依赖({ 现在: () => T0 + 项目选择有效毫秒 + 1000 }));
+    expect(写过).toHaveLength(0);
+    expect((await 读(行.id)).status).toBe("draft");
+    expect(读卡片态((await 读(行.id)).draftJson)?.模式).toBe("写前确认");
+  });
+
+  it("点的项目已不属于这位客户（库里被改走）：写入链拒绝，不写", async () => {
+    await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    const 别客户 = await prisma.customer.create({ data: { name: "晨光贸易", phone: "", salesOwnerId: 我 } });
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    await defaultClient.project.update({ where: { id: 乙.id }, data: { customerId: 别客户.id } });
+    // 不注入写卡：走真 applyProposal → saveFollowUp → 核沟通项目
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    const idx = (态.项目 as { 选: { 项们: { id: string }[] } }).选.项们.findIndex((p) => p.id === 乙.id);
+    const t = await 跑(点(消息号, "write", idx), { 现在: () => T0, 更新卡: async () => {} });
+    expect(t.type).toBe("info");
+    expect(await prisma.followUp.count()).toBe(0);
+    expect((await 读(行.id)).status).toBe("draft");
+  });
+
+  it("不是这位：项目选择作废，换客户后不沿用", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.模式).toBe("选人");
+    expect(态.项目).toBeUndefined();
+  });
+
+  it("超过 5 个：只出 5 个按钮，写明「在系统里选」并给链接", async () => {
+    for (let i = 0; i < 7; i++) await 建项目(`项目${i}`);
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    const 有链接 = JSON.stringify(画卡(态, [], "https://x.test/feishu-inbox"));
+    expect(有链接).toContain("在系统里选");
+    expect(有链接).toContain("https://x.test/feishu-inbox");
+    expect((有链接.match(/"act":"write"/g) ?? []).length).toBe(5);
+    expect(JSON.stringify(画卡(态, [], null))).toContain("请在系统里选");
+    expect(JSON.stringify(画卡(态, [], null))).not.toContain("open_url");
+  });
+
+  it("只有一个项目：照旧直接写，不多一步，卡上写明记到哪", async () => {
+    await 建项目("项目甲");
+    const { 行, 消息号 } = await 选人行();
+    const 真写依赖 = 依赖();
+    await 跑(点(消息号, "pick", 0), 真写依赖);
+    expect(写过).toHaveLength(1);
+    expect(读卡片态((await 读(行.id)).draftJson)?.模式).toBe("已写入");
+  });
+});
+
+describe("飞书消息页挑客户写入（挑客户写入）", () => {
+  it("几个项目没选：失败并带回项目们；选了项目：卡里 projectId 就是选的那个", async () => {
+    const 甲 = await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行 } = await 选人行();
+    const 拒 = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, async () => ({ ok: false as const, error: 沟通要选项目话 })));
+    expect(拒.ok).toBe(false);
+    expect(!拒.ok && 拒.项目们?.map((p) => p.name).sort()).toEqual(["项目乙", "项目甲"]);
+    expect((await 读(行.id)).status).toBe("draft");
+    const 好 = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, async (c) => {
+      写过.push(c);
+      const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "x", status: "已完成", customerId: 客户, ownerId: 我 } });
+      return { ok: true as const, message: "ok", 撤销: { kind: "add_followup" as const, customerId: 客户, id: f.id } };
+    }, 甲.id));
+    expect(好.ok).toBe(true);
+    expect((写过[0] as { projectId?: string }).projectId).toBe(甲.id);
+  });
+});
+
+describe("直写开着（写入前确认关着）：几个项目不许瞎挂", () => {
+  const 事件文 = JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } });
+  const 跑直写 = async () => {
+    开关.set(直写功能键, true);
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `d${++seq}`, senderExternalId: 号我, rawContent: 事件文, status: "pending" } });
+    const 发们: Record<string, unknown>[] = [];
+    const 卡: Proposal = { id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" } as unknown as Proposal;
+    const r = await 处理入站消息(行.id, {
+      接口: { 取消息: async () => null, 下载: async () => null } as never,
+      识图: async () => null,
+      出卡: async () => ({ 卡们: [卡] }),
+      写卡: async (_u, c) => { 写过.push(c); return { ok: false as const, error: "不该写" }; },
+      回执发: async () => {},
+      卡: { 暂存根: "/tmp/never-used", 现在: () => T0, 发卡: async (_o, c) => (发们.push(c), "om_x"), 更新卡: async () => {} },
+    });
+    return { r, 行, 发们 };
+  };
+  it("两个项目：不写，出带项目按钮的写前确认卡，行留在待挑", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { r, 行, 发们 } = await 跑直写();
+    expect(r.结果).toBe("待挑");
+    expect(写过).toHaveLength(0);
+    expect((await 读(行.id)).status).toBe("draft");
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.模式).toBe("写前确认");
+    expect(态.项目?.种).toBe("多个");
+    expect(JSON.stringify(发们[0])).toContain("项目乙");
+  });
+});

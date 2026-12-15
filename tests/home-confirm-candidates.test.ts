@@ -15,13 +15,13 @@ vi.mock("@/lib/auth", async (原) => ({
   ...(await 原<object>()),
   requireUser: async () => ({ id: 当前.id, name: "测试员", email: "t", role: "SALES", title: "" }),
 }));
-vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ customer: "客户" }) }));
+vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ customer: "客户", fields: { school: "学校", grade: "年级", major: "专业" }, grades: [] }) }));
 
 import { 名字很像, 像的客户们 } from "@/lib/enterprise/customer-lookalike";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 补内贸线 } from "./helpers/seed-line";
-import { 取候选客户们 } from "@/app/(app)/dashboard/candidates";
+import { 取候选客户们, 取换人现值 } from "@/app/(app)/dashboard/candidates";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
 afterAll(async () => { await prisma.$disconnect(); });
@@ -119,5 +119,38 @@ describe("换人写入", () => {
     const r = await 以谁的身份(甲, () => applyProposal(卡(原.id)));
     expect(r.ok, JSON.stringify(r)).toBe(true);
     expect(await defaultClient.followPlan.count({ where: { customerId: 原.id } })).toBe(1);
+  });
+});
+
+describe("换人后现值重新带上（T-0392 补）", () => {
+  const 改状态卡 = (客户id: string, 换自: string, 现值?: Record<string, string>) => ({ id: "p2", kind: "set_status" as const, field: "followStatus" as const, to: "意向较高", customerId: 客户id, customerName: "星河贸易", reason: "测试", 换自, ...(现值 ? { 现值 } : {}) });
+
+  it("取换人现值：新这位此刻的值；不在候选里 / 看不见 = null", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 新 = await 造("星河贸易", 甲, 2);
+    const 无关 = await 造("晨光贸易", 甲, 3);
+    const 值 = await 以谁的身份(甲, () => 取换人现值(原.id, 新.id));
+    expect(值?.followStatus).toBe(新.followStatus);
+    expect(await 以谁的身份(甲, () => 取换人现值(原.id, 无关.id))).toBeNull();
+  });
+
+  it("换人后、写之前被同事改了：拦住，不盖掉", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 新 = await 造("星河贸易", 甲, 2);
+    const 值 = (await 以谁的身份(甲, () => 取换人现值(原.id, 新.id)))!;
+    await defaultClient.customer.update({ where: { id: 新.id }, data: { followStatus: "已签约" } });
+    const r = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id, 值)));
+    expect(r.ok).toBe(false);
+    expect((await defaultClient.customer.findUnique({ where: { id: 新.id } }))!.followStatus).toBe("已签约");
+  });
+
+  it("换人后没被改：照常写；没带现值的换人改状态：拒（不绕开核对）", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 新 = await 造("星河贸易", 甲, 2);
+    const 值 = (await 以谁的身份(甲, () => 取换人现值(原.id, 新.id)))!;
+    const 缺 = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id)));
+    expect(缺.ok).toBe(false);
+    const 好 = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id, 值)));
+    expect(好.ok, JSON.stringify(好)).toBe(true);
   });
 });

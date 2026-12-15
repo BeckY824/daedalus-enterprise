@@ -16,7 +16,7 @@
   "src/app/(app)/customers/query.ts": 673,
   "src/app/(app)/dashboard/Composer.tsx": 738,
   "src/app/(app)/dashboard/TurnView.tsx": 623,
-  "src/app/(app)/dashboard/apply.ts": 725,
+  "src/app/(app)/dashboard/apply.ts": 727,
   "src/app/(app)/follow-ups/plans/PlansView.tsx": 720,
   "src/app/(app)/leads/assign-actions.ts": 1787,
   "src/app/(app)/pool/PoolView.tsx": 1278,

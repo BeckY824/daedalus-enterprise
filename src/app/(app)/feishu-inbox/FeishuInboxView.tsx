@@ -33,9 +33,19 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
   const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string }[]>>({});
   const 搜 = (id: string, q: string) =>
     void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
+  // 这位客户有几个在推项目：写入被拒时带回项目们，行里多出一个项目下拉，选了再点写入（换客户后作废）
+  const [项目们, 设项目们] = useState<Record<string, { 客户: string; 项们: { id: string; name: string; 阶段?: string }[] }>>({});
+  const [选项目, 设选项目] = useState<Record<string, string>>({});
   const 写 = (id: string) =>
     开始(async () => {
-      const r = await 挑客户写入飞书入站(id, 选[id] ?? "");
+      const 客户 = 选[id] ?? "";
+      const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
+      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined);
+      if (!r.ok && r.项目们?.length) {
+        设项目们((旧) => ({ ...旧, [id]: { 客户, 项们: r.项目们! } }));
+        设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });
+        return void message.warning("这位客户有几个在推项目，请先选一个项目再写入");
+      }
       if (!r.ok) return void message.error(r.error);
       message.success(r.message);
       设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
@@ -85,12 +95,22 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.编号 ? `${c.name} · ${c.编号}` : c.name }))}
                       />
                     ) : null}
+                    {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
+                      <Select
+                        size="small"
+                        placeholder="选项目"
+                        style={全宽}
+                        value={选项目[r.id]}
+                        onChange={(v) => 设选项目((旧) => ({ ...旧, [r.id]: v }))}
+                        options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
+                      />
+                    ) : null}
                     {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
                     {r.项目 ? <> / <Link href={`/projects/${r.项目.id}`}>{r.项目.name}<LinkPending /></Link></> : null}
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
-                    {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id]} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
+                    {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
                     <Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button>{" "}
                     <Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button>
                   </td>
