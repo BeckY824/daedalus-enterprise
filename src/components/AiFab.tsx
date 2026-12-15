@@ -22,7 +22,7 @@ import { useRunningKey } from "@/lib/ai-jobs";
     有对话  球右上角留一个小点：点开对话原样回来
   范围和 AiDock 同一个：底下那页（usePageUnderOverlay），一页一屏
 */
-export default function AiFab({ onClick }: { onClick: () => void }) {
+export default function AiFab({ onClick, 顶栏 = false }: { onClick: () => void; /** 手机（<768）：不悬浮，缩成 22px 放进顶栏搜索左边（热区 44，样式在 18-nav-mobile.css） */ 顶栏?: boolean }) {
   const modifier = useModifierKey();
   const scope = usePageUnderOverlay();
   const 这屏 = useThread(scope);
@@ -34,8 +34,8 @@ export default function AiFab({ onClick }: { onClick: () => void }) {
     if (!在跑) set闪((n) => n + 1);
   }
   return (
-    <Tooltip title={`问一句（${modifier}J）`} placement="left">
-      <button type="button" className={`ai-fab${在跑 ? " is-working" : ""}`} aria-label={在跑 ? "AI 正在做，打开对话" : "打开 AI 对话"} onClick={onClick}>
+    <Tooltip title={`问一句（${modifier}J）`} placement={顶栏 ? "bottom" : "left"}>
+      <button type="button" className={`ai-fab${顶栏 ? " ai-fab-top" : ""}${在跑 ? " is-working" : ""}`} aria-label={在跑 ? "AI 正在做，打开对话" : "打开 AI 对话"} onClick={onClick}>
         <span className="ai-fab-halo" aria-hidden="true" />
         <span className="ai-fab-swirl" aria-hidden="true" />
         <span className="ai-fab-core" aria-hidden="true" />

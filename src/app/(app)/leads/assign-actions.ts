@@ -38,11 +38,12 @@ import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 记回收, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
+import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
 import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
-import { 分配通知, 分配后估算推送, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
+import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 待认领条件 } from "@/lib/project/pending-claim";
@@ -64,7 +65,7 @@ import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方向, 方向分配理由, 本人事业部, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 项目号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
-import { 要按方向指定, 指定方向候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
+import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
@@ -665,7 +666,7 @@ export async function 自动分配线索(id: string, opts: { line?: 线 | null; 
 /**
  * 撤销行末「自动分配」（原型 pr.autoone，6 秒撤销条；P-撤销-01 按原样回滚）：整批还原——负责人、待分配标记、将回收提醒、卡点认领，
  * 市场转销售连带过去的客户和计划 / 待办 / 项目，删被撤的转让痕和这次的分配记录（不占额度）。还原单 是 自动分配线索 回的，不可信，
- * 全靠留痕核对（auto-assign-undo.ts）；对不上整批不动、回原因。谁撤的记操作日志。分配通知发出去了收不回，不另发撤销通知
+ * 全靠留痕核对（auto-assign-undo.ts）；对不上整批不动、回原因。谁撤的记操作日志。接手人未读的「自动分配给你」通知跟着收回（已读 / 飞书已推的收不回），不另发撤销通知
  */
 export async function 撤销自动分配(projectId: string, 还原: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await 进门();
@@ -684,6 +685,7 @@ export async function 撤销自动分配(projectId: string, 还原: unknown): Pr
       throw e;
     }
     if (!r.ok) return r;
+    await 收回自动分配通知(r.现, projectId);
     const 人 = await prisma.user.findMany({ where: { id: { in: [r.原, r.现] } }, select: { id: true, name: true } });
     const 名 = (id: string) => 人.find((u) => u.id === id)?.name ?? id;
     await recordAudit({
@@ -1088,11 +1090,12 @@ function 认勾的客户(customerIds: unknown): { ok: true; ids: string[] } | { 
 export type 批量客户预看 = { ok: true; 可: string[]; 不可: { customerId: string; name: string; error: string }[];
   /** 勾的里有能自动分的（框里摆「指定 / 自动」）：选指定时接手人下拉只列这些人（审核 11-18 追加，同 市场分配指定挡）；兼条线总管理 / 销售管理的不给 = 不筛 */
   可指定?: string[];
+  暂停可指定?: string[];
   /**
    * 指定分配也先定方向（P-转-26，11-18）：勾的里有要按方向指定的（市场成员、暂不分配的客户）才给。
    * 候选表 = 每个方向能接的人；默认线 = 这几位默认方向都一样时那条线，不一样 / 判不出 = null（框里要人选）
    */
-  定向?: { 候选表: 指定候选表; 默认线: 线 | null } } | { ok: false; error: string };
+  定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认线: 线 | null } } | { ok: false; error: string };
 
 /**
  * 客户列表批量转让框：勾的这几位里哪些能选自动分配（和单个客户转让框同一个判定 能自动分配客户：市场成员、暂不分配的客户……）。
@@ -1121,9 +1124,9 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
       const 定向项目 = await 要按方向指定(me, org, c);
       if (定向项目) 默认线们.add((await 客户默认分配方向(org, c.id, me.id, 定向项目)).线);
     }
-    const 定向 = 默认线们.size ? { 候选表: await 指定方向候选表(org), 默认线: 默认线们.size === 1 ? [...默认线们][0] : null } : undefined;
+    const 定向 = 默认线们.size ? { 候选表: await 指定方向候选表(org), 暂停候选表: await 指定方向暂停灰显表(org), 默认线: 默认线们.size === 1 ? [...默认线们][0] : null } : undefined;
     // 可指定：兼条线总管理 / 销售管理的不限（市场分配限指定，同 市场分配指定挡）
-    return { ok: true, 可, 不可, ...(可.length && 市场分配限指定(org, me.id) ? { 可指定: await 可指定的人(org) } : {}), ...(定向 ? { 定向 } : {}) };
+    return { ok: true, 可, 不可, ...(可.length && 市场分配限指定(org, me.id) ? { 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org) } : {}), ...(定向 ? { 定向 } : {}) };
   } catch (e) {
     return 不在了(e);
   }
@@ -1678,7 +1681,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
 }
 
 /** 分配弹窗里一行候选人：只给选人要用的（名字、线、本月已分 / 配额说法的几列），不带设配额 / 参与可选 / 持有 / 轮到 */
-export type 分配候选人行 = Pick<分配情况[number], "userId" | "name" | "line" | "已分" | "配额" | "加额" | "待补" | "另补">;
+export type 分配候选人行 = Pick<分配情况[number], "userId" | "name" | "line" | "已分" | "配额" | "加额" | "待补" | "另补"> & { /** 被管理员暂停接收：框里置灰写原因（T-0384；服务端分配时另拦） */ 暂停话?: string };
 
 /**
  * 分配弹窗的候选人（只读、只返回候选人字段，服务端按调用者权限定范围，不收前端参数）：
@@ -1706,6 +1709,8 @@ export async function 分配候选人(): Promise<分配候选人行[] | null> {
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
   const 人 = new Map(名字.map((u) => [u.id, u]));
+  const { 暂停置灰话们 } = await import("@/lib/enterprise/leave-manual-assign");
+  const 停话 = await 暂停置灰话们();
   return 人们
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
@@ -1716,6 +1721,7 @@ export async function 分配候选人(): Promise<分配候选人行[] | null> {
       加额: 额.has(m.userId) ? (加额.get(m.userId) ?? 0) : 0,
       待补: 待补.get(m.userId) ?? 0,
       另补: 另补.get(m.userId) ?? 0,
+      ...(停话[m.userId] ? { 暂停话: 停话[m.userId] } : {}),
     }));
 }
 

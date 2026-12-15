@@ -21,6 +21,8 @@ const 不用进容器: Record<string, string> = {
   ENT_LICENSE_PATH: "企业版 systemd 部署用，不走 compose；不配走默认位置",
   // 导入每趟写多久（2026-10-21 上万条导入）：只给测试调短用，不配就是 2 秒
   IMPORT_SEGMENT_MS: "测试调短每趟时长用，不配走默认 2 秒",
+  // 发票 PDF 解析线程的路径（lib/invoice-ocr/pdf.ts）：只给用例 / 排查指到别处
+  INVOICE_PDF_WORKER: "用例 / 排查用，不配走默认 ocr-server/pdf-worker.mjs",
   // 桌面端壳（desktop/main.js）起本地服务时传的，托管版没有这回事
   DESKTOP_LOCAL: "桌面端壳传",
   CRM_DATA_DIR: "桌面端壳传",

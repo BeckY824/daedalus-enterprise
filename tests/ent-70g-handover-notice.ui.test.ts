@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "70g-notice", setup(b) {
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   stub(/^\.\/actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return window.__回||{ok:true,message:'好了'}};
-    export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均');
+    export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定');
     export const 交接前留别线=async(...x)=>{(window.__问=window.__问||[]).push(x);return window.__留??null};`);
   stub(/handover-actions$/, `
     const 记=(名)=>async(...x)=>{(window.__调=window.__调||[]).push([名,...x]);return{ok:true,message:'好了'}};

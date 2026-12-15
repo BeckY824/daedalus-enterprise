@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Empty, Modal, Skeleton, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
+import PageBack from "@/components/PageBack";
 import InlineConfirm from "@/components/InlineConfirm";
 import { dayjs } from "@/lib/utils";
 import type { 待审批挂靠, 我的挂靠 } from "@/lib/enterprise/attach-approval";
@@ -82,6 +83,7 @@ export default function AttachView({ 待批, 我的, 待补建 = { 管: null, �
 
   return (
     <div>
+      <PageBack href="/projects" 文字="返回项目" testid="attach-back" />
       <PageHead title="重复客户处理" subtitle={`「申请查看这家客户」已取消：撞号改走「这次是不是重复咨询」。这里只留已批准的只读卡（批准起 ${只读天数} 天失效）和下面的重复咨询待办、审批`} />
       <Space orientation="vertical" size={16} style={{ width: "100%" }}>
         <RepeatCards 栏={重复咨询} />

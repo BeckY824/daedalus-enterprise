@@ -40,7 +40,7 @@ import { 标导入未沟通放回 } from "@/lib/project/import-history-db";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
 import { 回收原因前缀 } from "@/lib/project/timeout";
 import { 要选退回原因提示 } from "@/lib/enterprise/unified-pool";
-import { 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 收回分给你通知, 公海分配通知, 客户放回公海通知, 客户撤销放回通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
@@ -977,6 +977,8 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     });
     if (成) 撤成.push(x);
   }
+  // 撤销老板分配：发给接手人、还没读的「公海分给你」通知收回（整批都撤成才认得出那一条；撤一部分的留着）
+  if (动作 === "分配" && 给谁 && 撤成.length && 撤成.length === new Set(ids).size) await 收回分给你通知(给谁, 撤成.map((x) => x.id), "pool-assign:customer");
   if (撤成.length) {
     await recordAudit({
       user: me, action: 动作 === "分配" ? "assign" : "claim", entity: "Customer", entityId: 撤成.length === 1 ? 撤成[0].id : null, targets: { ids: 撤成.map((x) => x.id) },

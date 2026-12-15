@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证accept, 凭证不收说明, 传凭证失败话 } from "@/lib/project/proof-card";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 退回原因选项 } from "@/lib/project/proof-card";
+import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "./proof-actions";
 
 type 挂 = { paymentId: string } | { invoiceId: string };
@@ -19,7 +19,7 @@ type 文 = { id: string; name: string; mime: string; size: number; 删得了: bo
 /** 没传上的一张：可重试 = 服务端拒、断网（再点一次可能就过）；格式不对、太大要换文件，重试没用，只列出来 */
 type 没传上 = { file: File; 原因: string; 可重试: boolean };
 
-const 按扩展认 = (名: string): string => {
+export const 按扩展认 = (名: string): string => {
   const e = /\.([a-z0-9]+)$/i.exec(名)?.[1]?.toLowerCase();
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
@@ -58,11 +58,11 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
    * 一次传一批：一张不行（格式、太大、服务端拒、断网）记下来接着传后面的，传完统一列出哪几张没传上和原因；
    * 成功的不再碰。重试只带「没传上、且重试有可能过」的；格式 / 太大的留在清单里，等换文件
    */
-  async function 传批(files: File[], 留下: 没传上[] = []) {
+  async function 传批(files: File[], 留下: 没传上[] = [], 当多张 = false) {
     if (锁.current || !files.length) return;
     锁.current = true; set忙(true); set错("");
     const 败: 没传上[] = [...留下];
-    set本批多张(files.length + 留下.length > 1);
+    set本批多张(当多张 || files.length + 留下.length > 1);
     let 成 = 0;
     try {
       for (const file of files) {
@@ -89,14 +89,14 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
     } finally { 锁.current = false; set忙(false); }
   }
   const 能重试的 = 失败们.filter((f) => f.可重试);
-  const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试));
+  const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试), 本批多张);
   const 问退回 = (f: 文) => 问后果({
     题: "退回这个凭证",
     补充: <b>{f.name}</b>,
     后果: [
       { 标: "会发生", 话: "凭证留在记录里并标「已退回」，不再算有效凭证；上传的人会收到通知，请他重传", 级: "警" },
     ],
-    原因: { 选项: 退回原因选项, 叫: "退回原因" },
+    原因: { 选项: 退回原因选项, 叫: "退回原因", 其他: 原因其他设定 },
     是: "退回",
     做: async (原因) => {
       const r = await 退回凭证Action(f.id, 原因 ?? "");
@@ -132,7 +132,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
             <>
               <span>有 {失败们.length} 张没传上：</span>
               <ul className="pf-fails" data-testid="proof-fails">
-                {失败们.map((f, i) => <li key={`${f.file.name}-${i}`} data-testid="proof-fail-item">{f.file.name}：{f.原因}</li>)}
+                {失败们.map((f, i) => <li key={`${f.file.name}-${i}`} data-testid="proof-fail-item">{f.原因.includes(f.file.name) ? f.原因 : `${f.file.name}：${f.原因}`}</li>)}
               </ul>
             </>
           )}
