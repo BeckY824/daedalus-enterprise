@@ -67,19 +67,31 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const [令, set令] = useState<换令 | null>(null);
   const [待跟, set待跟] = useState<ReadonlySet<string>>(() => new Set());
   const [同话, set同话] = useState("");
+  const [跟的, set跟的] = useState<{ 来自: string; 原: string; 前: string; 前文: string; id: string; 文: string; 跟: string[] } | null>(null);
   const 令序 = useRef(0);
   const 最新 = useRef({ proposals, 况们 });
   useEffect(() => {
     最新.current = { proposals, 况们 };
   });
-  const 报换 = useCallback((来自: string, 原: string, id: string, 文: string) => {
+  const 报换 = useCallback((来自: string, 原: string, 前: string, 前文: string, id: string, 文: string) => {
     const { proposals: 们, 况们: 况表 } = 最新.current;
-    const 跟 = 们.filter((p) => p.id !== 来自 && p.customerId === 原 && 可换人的卡(p) && 况表[p.id]?.状态 === "idle").map((p) => p.id);
+    // 跟着换的 = 最初指同一位、且现在和点的这张换之前指同一位、还没确认的卡
+    const 跟 = 们.filter((p) => p.id !== 来自 && p.customerId === 原 && 可换人的卡(p) && 况表[p.id]?.状态 === "idle" && (况表[p.id]?.客户id ?? p.customerId) === 前).map((p) => p.id);
     令序.current += 1;
     set待跟(new Set(跟));
     set同话(跟.length ? `同一位客户的 ${跟.length + 1} 张卡一起换了` : "");
-    set令({ n: 令序.current, 来自, 原, id, 文 });
+    set跟的(跟.length ? { 来自, 原, 前, 前文, id, 文, 跟 } : null);
+    set令({ n: 令序.current, 来自, 原, 前, 前文, id, 文 });
   }, []);
+  /** 「只换这一张」：跟着换的那几张回到换之前那位（已确认的、被人单独换过的不动） */
+  const 只换这张 = useCallback(() => {
+    if (!跟的) return;
+    令序.current += 1;
+    set待跟(new Set(跟的.跟));
+    set同话("已改回：只换了这一张");
+    set令({ n: 令序.current, 来自: 跟的.来自, 原: 跟的.原, 前: 跟的.id, 前文: 跟的.文, id: 跟的.前, 文: 跟的.前文, 限: 跟的.跟 });
+    set跟的(null);
+  }, [跟的]);
   const 跟完 = useCallback((id: string) => {
     set待跟((s) => {
       if (!s.has(id)) return s;
@@ -195,8 +207,13 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
         </div>
       )}
       {同话 && 有待 && (
-        <div className="prop-cand-hint" role="status" data-testid="pbat-swap-note">
-          {同话}
+        <div className="pbat-swap-note" role="status" data-testid="pbat-swap-note">
+          <span className="pbat-swap-t">{同话}</span>
+          {跟的 && (
+            <button type="button" className="cli-link pbat-swap-undo" data-testid="pbat-swap-only" onClick={只换这张}>
+              只换这一张
+            </button>
+          )}
         </div>
       )}
       {没写 > 0 && 有待 && (

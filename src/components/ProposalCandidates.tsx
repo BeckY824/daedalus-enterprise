@@ -17,8 +17,8 @@ export const 可换人的卡 = (p: Proposal): boolean => 能换的种类.include
 export const 取候选超时毫秒 = 8000;
 
 /** 合并确认清单里：一张卡换了人，同一次回答里原来指同一位的卡跟着换（T-0411）。令 = 最近一次人点的那次换人 */
-export type 换令 = { n: number; 来自: string; 原: string; id: string; 文: string };
-export type 同换 = { 令: 换令 | null; 报换: (来自: string, 原: string, id: string, 文: string) => void; 跟完: (id: string) => void };
+export type 换令 = { n: number; 来自: string; 原: string; 前: string; 前文: string; id: string; 文: string; 限?: readonly string[] };
+export type 同换 = { 令: 换令 | null; 报换: (来自: string, 原: string, 前: string, 前文: string, id: string, 文: string) => void; 跟完: (id: string) => void };
 
 export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己, 同换, 报文 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 报忙?: (忙: boolean, 没查到?: boolean) => void; 自己?: string; 同换?: 同换; 报文?: (文: string | null) => void }) {
   const [候选, set候选] = useState<候选客户们 | null>(null);
@@ -50,6 +50,8 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
     if (现.kind === "add_lead" || 现.kind === "update_channel" || 是项目卡(现.kind)) return;
     const 我的序 = ++序.current;
     set话("");
+    const 前 = 现Ref.current.customerId ?? 原;
+    const 前文 = (候选 ? [{ id: 原, 文: 候选.本人 }, ...候选.候选] : []).find((c) => c.id === 前)?.文 ?? "";
     /** 在卡上此刻的样子上换人（取现值要等一会儿，期间人可能改了别的格，不能拿点之前的旧样子盖回去） */
     const 换后 = (底: Proposal) => {
       const { 现值: _现值, ...余 } = 底 as Proposal & { 现值?: unknown };
@@ -75,7 +77,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
       (新 as Proposal & { 现值?: Record<string, string> }).现值 = 结果.值;
     }
     换(新);
-    if (!跟随 && 自己) 同换?.报换(自己, 原, id, 文);
+    if (!跟随 && 自己) 同换?.报换(自己, 原, 前, 前文, id, 文);
   }
   const 换成Ref = useRef(换成);
   useEffect(() => { 换成Ref.current = 换成; });
@@ -92,7 +94,8 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己,
   const 忙卡 = 忙;
   useEffect(() => {
     if (!令 || !自己 || 令.n === 跟过.current) return;
-    if (令.来自 === 自己 || 令.原 !== 原) { 跟过.current = 令.n; return; }
+    // 只跟「最初指同一位」且「现在和点的那张换之前指同一位」的卡；回退令还限定在当时跟过的那几张
+    if (令.来自 === 自己 || 令.原 !== 原 || 现.customerId !== 令.前 || (令.限 && !令.限.includes(自己))) { 跟过.current = 令.n; 同换?.跟完(自己); return; }
     const 完 = () => 同换?.跟完(自己);
     if (取候选中) return; // 候选还在取：取回来再跟
     跟过.current = 令.n;

@@ -137,6 +137,8 @@ export type 卡况 = {
   后果?: string;
   /** 这张卡现在写给哪一位（有重名候选时才有：带编号等区分信息；清单行上显示） */
   客户文?: string;
+  /** 这张卡现在指的客户 id（同一位客户的卡一起换要比这个） */
+  客户id?: string;
   不可撤销: boolean; /** 写进去后服务端回的真实结果（合并清单摘要取它） */ 结果话?: string;
 };
 /** 合并确认清单拿着它逐张确认 / 撤销 / 忽略——走的还是这张卡自己那一套（applyProposal / undoProposal），一行不少 */
@@ -527,8 +529,8 @@ export default function ProposalCard({
   const 能撤 = state === "done" && !!落印?.撤销;
   const 卡不可撤 = 是项目卡(draft.kind) && 不可撤销(draft.kind);
   useEffect(() => {
-    报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤, ...(客户文 ? { 客户文 } : {}), ...(落印?.结果话 ? { 结果话: 落印.结果话 } : {}) });
-  }, [proposal.id, state, 能确认, 提示, 能撤, 后果, 卡不可撤, 落印?.结果话, 客户文]);
+    报Ref.current?.(proposal.id, { 状态: state, 能确认, 缺: 提示, 能撤, 后果, 不可撤销: 卡不可撤, ...(客户文 ? { 客户文 } : {}), ...(draft.customerId ? { 客户id: draft.customerId } : {}), ...(落印?.结果话 ? { 结果话: 落印.结果话 } : {}) });
+  }, [proposal.id, state, 能确认, 提示, 能撤, 后果, 卡不可撤, 落印?.结果话, 客户文, draft.customerId]);
   /* 自动确认：记沟通卡的项目选项读回来那一刻只判一次——能确认就点，不能确认（要选项目、没项目…）就作罢并记下，
      人之后补齐字段也不替他点；点过的记号放模块表里，撤销、重挂载、失败后都不再自动点，失败留在卡上等人 */
   useEffect(() => {

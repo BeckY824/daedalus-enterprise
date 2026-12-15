@@ -41,7 +41,7 @@ beforeAll(async () => {
     const root=createRoot(document.getElementById('root'));
     window.__q={现值:[],项目:[]};
     // 候选：c1 有一位同名 c2；c9 没有重名（null）
-    window.__取候选=async(id)=>id==='c1'?{本人:'星河贸易 · NO.00001',候选:[{id:'c2',文:'星河贸易 · NO.00002'}]}:null;
+    window.__取候选=async(id)=>{const 名=window.__长名?'某某某某某某某某某某国际贸易（深圳）有限责任公司':'星河贸易';return id==='c1'?{本人:名+' · NO.00001',候选:[{id:'c2',文:名+' · NO.00002'},{id:'c3',文:名+' · NO.00003'}]}:null;};
     window.__取现值=(原,新)=>window.__保现值?new Promise((res)=>window.__q.现值.push({res,新})):Promise.resolve(window.__现值败?{话:新+' 在公海，先领取'}:{值:{followStatus:'初次接触'}});
     window.__项目=(id)=>window.__保项目?new Promise((res)=>window.__q.项目.push({res,id})):Promise.resolve({ok:true,项目们:[{id:'j'+id,name:'项目'+id}],能建项目:true});
     const 沟通=(id,c)=>({id,kind:'add_followup',customerId:c,customerName:'星河贸易',reason:'x',type:'PHONE',title:'',content:'电话聊了报价和交期',occurredAt:new Date(946861200000).toISOString()});
@@ -162,26 +162,74 @@ it("某张在新客户上换不成：只那张写明没换成，另一张照换�
   } finally { await page.close(); }
 });
 
-it("截图（只在要截图时开）", async () => {
-  const 目录 = process.env.SWAP_SHOT_DIR;
-  if (!目录) return;
-  for (const 宽 of [1280, 390]) {
-    const page = await open("沟通计划", {}, 宽);
-    try {
-      await 展开全(page); await 等候选(page, 2);
-      await page.locator("[data-testid=prop-cand-pick]").first().click();
-      await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
-      await page.screenshot({ path: `${目录}/swap-${宽}.png`, fullPage: true });
-    } finally { await page.close(); }
-  }
-});
+const 选 = (page: Page, 号: string) => page.locator("[data-testid=prop-cand-pick]").filter({ hasText: 号 }).first();
+const 各客户 = (page: Page) => 客户行(page).allInnerTexts();
 
-it("390 宽：清单行的「写给哪一位」不撑出屏", async () => {
-  const page = await open("沟通计划", {}, 390);
+it("连着换：两张从甲换到乙后，再点一张换丙，两张一起到丙", async () => {
+  const page = await open("沟通计划");
   try {
     await 展开全(page); await 等候选(page, 2);
-    await page.locator("[data-testid=prop-cand-pick]").first().click();
+    await 选(page, "NO.00002").click();
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((e) => e.textContent?.includes("NO.00002")));
+    await 选(page, "NO.00003").click();
+    await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((e) => e.textContent?.includes("NO.00003")));
     await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+    await 确认钮(page).click();
+    await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 2);
+    expect((await 交(page)).map((x) => x.customerId)).toEqual(["c3", "c3"]);
   } finally { await page.close(); }
 });
+
+it("只换这一张：跟着换的回到换之前那位；之后单独换的那张，后来的联动不盖它", async () => {
+  const page = await open("沟通计划");
+  try {
+    await 展开全(page); await 等候选(page, 2);
+    await 选(page, "NO.00002").click();
+    await page.getByTestId("pbat-swap-only").waitFor();
+    await page.getByTestId("pbat-swap-only").click();
+    await page.waitForFunction(() => { const t = [...document.querySelectorAll("[data-testid=prop-cand-now]")].map((e) => e.textContent ?? ""); return t[0].includes("NO.00002") && t[1].includes("NO.00001"); });
+    expect(await page.getByTestId("pbat-swap-only").count()).toBe(0);
+    // 回到各指一位后，第二张单独换到丙：第一张（现在在乙）不是换之前同一位，不跟
+    await page.locator("[data-testid=prop-cand-pick]").filter({ hasText: "NO.00003" }).last().click();
+    await page.waitForFunction(() => document.querySelectorAll("[data-testid=prop-cand-now]")[1]?.textContent?.includes("NO.00003"));
+    await page.waitForTimeout(200);
+    const 各 = await 各客户(page);
+    expect(各[0]).toContain("NO.00002");
+    expect(各[1]).toContain("NO.00003");
+    await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+    await 确认钮(page).click();
+    await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 2);
+    expect((await 交(page)).map((x) => x.customerId).sort()).toEqual(["c2", "c3"]);
+  } finally { await page.close(); }
+});
+
+/** 宽窄两档：说明句、标签、清单行都不撑出屏、一行省略（真实长度的客户名，内容编造）；要截图时设 SWAP_SHOT_DIR */
+for (const 宽 of [1280, 390]) {
+  it(`${宽} 宽：长客户名下说明句和标签一行省略、不撑出屏`, async () => {
+    const page = await open("沟通计划", { __长名: true }, 宽);
+    try {
+      await 展开全(page); await 等候选(page, 2);
+      await 选(page, "NO.00002").click();
+      await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
+      await page.waitForFunction(() => document.querySelectorAll(".pbat-row .pbat-tag").length >= 2);
+      const r = await page.evaluate(() => {
+        const 高 = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].map((e) => e.getBoundingClientRect().height);
+        const tags = [...document.querySelectorAll<HTMLElement>(".pbat-row .pbat-tag")];
+        return {
+          不出屏: document.documentElement.scrollWidth <= window.innerWidth,
+          标签高: 高(".pbat-row .pbat-tag"), 说明高: 高(".pbat-swap-note"), 说明字高: 高(".pbat-swap-t"),
+          标签右: tags.map((e) => e.getBoundingClientRect().right), 屏宽: window.innerWidth,
+          被省略: tags.map((e) => e.scrollWidth > e.clientWidth),
+        };
+      });
+      expect(r.不出屏).toBe(true);
+      expect(r.标签高.every((h) => h > 0 && h <= 20)).toBe(true);
+      expect(r.说明高.every((h) => h > 0 && h <= 24)).toBe(true);
+      expect(r.标签右.every((x) => x <= r.屏宽)).toBe(true);
+      if (宽 === 390) expect(r.被省略.some(Boolean)).toBe(true); // 窄屏下真的在省略，不是撑开
+      const 目录 = process.env.SWAP_SHOT_DIR;
+      if (目录) await page.screenshot({ path: `${目录}/swap-${宽}.png`, fullPage: true });
+    } finally { await page.close(); }
+  });
+}
