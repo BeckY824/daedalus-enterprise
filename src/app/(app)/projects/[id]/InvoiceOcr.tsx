@@ -22,7 +22,7 @@ type 识别返回 = { ok?: boolean; 字段?: 发票字段; 提示?: string; 忙?
 
 export function useInvoiceOcr<T extends 草稿格>({ 值, 改值, 默认币, 录金额, 换文件 }: { 值: T; 改值: (d: T) => void; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
   const 值ref = useRef(值);
-  值ref.current = 值;
+  useEffect(() => { 值ref.current = 值; });
   const 动过 = useRef(new Set<格>());
   const 系统填ref = useRef(new Set<格>());
   const [系统填, set系统填] = useState<格[]>([]);
@@ -107,7 +107,7 @@ export function 格子({ 格: k, 识别, 类, children }: { 格: 格; 识别: �
   );
 }
 
-export function 识别条({ 识别 }: { 识别: 识别 }) {
+export function OcrBar({ 识别 }: { 识别: 识别 }) {
   const 选 = useRef<HTMLInputElement>(null);
   const { 态, 文件, 预览 } = 识别;
   if (识别.不可用) return null;
@@ -123,6 +123,8 @@ export function 识别条({ 识别 }: { 识别: 识别 }) {
       </div>
       {文件 && (
         <div className="pi-ocr-file" data-testid="invoice-ocr-file">
+          {/* 本地 blob 预览，不走 next/image */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           {预览 && <img className="pi-ocr-img" src={预览} alt="所选发票预览" />}
           <span className="pi-ocr-name">{文件.name}</span>
           <span className="muted">保存发票后会自动作为附件上传</span>

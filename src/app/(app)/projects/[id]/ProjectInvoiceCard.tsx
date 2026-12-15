@@ -18,7 +18,7 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码要填话, 整张票金额要填话, 同号要核对话, type 已录项 } from "@/lib/project/proof-rules";
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { useCardName } from "./card-names";
-import { useInvoiceOcr, 识别条, 格子 } from "./InvoiceOcr";
+import { useInvoiceOcr, OcrBar, 格子 } from "./InvoiceOcr";
 import { 计数题 } from "./ProjectFold";
 import { ProofFiles } from "./ProofFiles";
 import { 建发票Action, 改发票Action, 作废发票Action } from "./proof-actions";
@@ -74,7 +74,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   };
   return (
     <div className="pi-form" data-testid="invoice-form">
-      {识别用 && <识别条 识别={识} />}
+      {识别用 && <OcrBar 识别={识} />}
       <格子 格="号" 识别={识别用 ? 识 : null} 类="pi-fld-no"><Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} /></格子>
       {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
       <格子 格="币" 识别={识别用 ? 识 : null}><Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} /></格子>
