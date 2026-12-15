@@ -18,12 +18,11 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
-import { 别线数SQL, 取别线一段SQL, type 别线切分, 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { 别线数SQL, 取别线一段SQL, type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
+import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
 
-/** 公海各组数只取决于这几张表（unified-pool-sql.ts 里 FROM / JOIN 的全部表，CustomerSearch 由触发器跟着 Customer 走）：别的表的写不再让 15 秒的数缓存作废；原生 SQL 写、事务收尾不知道写了谁，照旧全部作废 */
-const 公海数依赖 = ["Customer", "CustomerPool", "Project", "ProjectMember", "CustomerOwnerLog"] as const;
 import { 库里有历史隐藏标记 } from "./history-hide";
 import { 按主键取没删的 } from "./soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
@@ -607,10 +606,9 @@ async function 回避掉的公海客户(): Promise<string[]> {
   return ids.filter((id) => !看得到.has(id));
 }
 
-type 分组行 = { 属性: string; 快捷: string | null; 不全: number | bigint | null; n: number | bigint };
 
-/** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算） */
-export const 候选上限 = 4000;
+/** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算；1216 实测 7 千位候选点名取 ~0.4 s、取全部 7 万项目 ~1 s，上限从 4000 提到 2 万） */
+export const 候选上限 = 20000;
 
 /**
  * 每个词各一份「项目名对上的客户 id」（读公海页_库里分页 用）。口径同改前：客户名下各人看得到的项目按创建先后用「、」连起来，每段按 公海分段名中 比。
@@ -647,12 +645,6 @@ async function 整号词没人对上(筛: 客户行筛): Promise<boolean> {
     if (!(await prisma.$queryRawUnsafe<{ x: number }[]>(q.sql, ...q.值)).length) return true;
   }
   return false;
-}
-
-/** 带关键词的：整句现数（人人的词不同，缓存不上） */
-function 现数分组(筛: 客户行筛): Promise<分组行[]> {
-  const q = 分组数SQL(筛);
-  return prisma.$queryRawUnsafe<分组行[]>(q.sql, ...q.值);
 }
 
 /**
@@ -710,16 +702,6 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
 }
 
 /**
- * 带关键词、默认隐藏生效时（E-829）：关键词整句现数，默认（排掉被隐藏的）和开关打开各数一遍，被隐藏数 = 两者合计之差（同 拆开数分组带隐 的口径）。
- * 两句各自带回避的人（排掉）、关键词、来源等全部筛选，和公海页同一套
- */
-export async function 现数分组带隐(筛: 客户行筛): Promise<{ 默认: 分组行[]; 隐藏数: number }> {
-  const [默认, 全] = await Promise.all([现数分组(筛), 现数分组({ ...筛, 显示历史导入: true })]);
-  const 合 = (xs: readonly 分组行[]) => xs.reduce((a, g) => a + Number(g.n), 0);
-  return { 默认, 隐藏数: Math.max(0, 合(全) - 合(默认)) };
-}
-
-/**
  * 公海页（没渠道名单）：客户行在库里、项目行在内存里，口径和 筛排 一样（tests/ent-unified-pool-paging.test.ts 拿改前的内存写法对拍）。
  *   - 客户行：按 (属性, 快捷, 号码不全) 分组数一次，页签数 / 快捷数 / 总数 / 号码不全数都从这张表加；这一页按排序取一段，再按 id 取这一页的资料
  *   - 项目行：照旧取全（量小），筛排 筛、并、排、数
@@ -746,7 +728,8 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     回避掉的公海客户(),
     sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
-    词 ? 各词项目名对上(词们, 框客户) : [],
+    // 各人看得到的项目不同：键带本人 id；依赖公海那几张表 + 组织 / 设置（可见范围的来源），写过作废、3 秒存活
+    词 ? 缓存分组数("项目名对上", [me.id, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"]) : [],
   ]);
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);

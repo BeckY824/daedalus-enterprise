@@ -21,7 +21,7 @@ const 存活毫秒 = 3000;
 export const 计数存活毫秒 = 15000;
 const 最多几条 = 256;
 
-type 项 = { 到: number; 版本: number; 值: Promise<unknown> };
+type 项 = { 到: number; 版本: number; 依赖?: readonly string[]; 值: Promise<unknown> };
 type 统计 = { 命中: number; 未命中: number; 作废: number };
 const g = globalThis as unknown as { __公海分组缓存?: Map<string, 项>; __写库版本?: number; __未知写版本?: number; __模型写版本?: Map<string, number>; __公海分组缓存测试?: boolean; __公海分组统计?: 统计; __公海分组统计计时?: ReturnType<typeof setInterval> };
 const 表 = () => (g.__公海分组缓存 ??= new Map());
@@ -96,11 +96,11 @@ export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: ()
   if (有 && 有.到 > 现) 计().作废++;
   else 计().未命中++;
   if (表().size >= 最多几条) {
-    for (const [k, v] of 表()) if (v.到 <= 现 || v.版本 !== 版本) 表().delete(k);
+    for (const [k, v] of 表()) if (v.到 <= 现 || v.版本 !== (v.依赖 ? 依赖写库版本(v.依赖) : 写库版本())) 表().delete(k);
     if (表().size >= 最多几条) 表().clear();
   }
   const p = 查();
-  表().set(键, { 到: 现 + 活多久, 版本, 值: p });
+  表().set(键, { 到: 现 + 活多久, 版本, 依赖, 值: p });
   // 出错的不留：下一次照常重查
   p.catch(() => {
     if (表().get(键)?.值 === p) 表().delete(键);
