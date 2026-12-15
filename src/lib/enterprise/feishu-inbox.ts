@@ -13,6 +13,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
+import { 读卡片态 } from "./feishu-card-flow";
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;
@@ -42,6 +43,9 @@ export type 入站行 = {
   能挑: boolean;
   /** 已写入的那条跟进所在的客户（confirmed） */
   跟进id: string | null;
+  /** 微信压缩包里带来的附件个数和文件名（待挑行显示；写入后是已挂上的） */
+  附件数: number;
+  附名们: string[];
 };
 
 const 摘要上限 = 80;
@@ -76,6 +80,8 @@ async function 是管理员(me: 当前人): Promise<boolean> {
   const org = await 读组织().catch(() => null);
   return Boolean(org && 是系统管理员of(org, me.id));
 }
+
+const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson)?.附 ?? []).map((a) => a.名);
 
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
 
@@ -112,6 +118,8 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string } => Boolean(x)),
     能挑: r.status === "draft" && Boolean(我的id) && r.senderExternalId === 我的id && Boolean(草稿们.get(r.id)?.文),
     跟进id: r.followUpId,
+    附件数: 附们of(r.draftJson).length,
+    附名们: 附们of(r.draftJson).slice(0, 10),
   }));
 }
 
