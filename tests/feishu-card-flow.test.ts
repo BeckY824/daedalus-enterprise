@@ -171,8 +171,9 @@ describe("出卡分支", () => {
   it("跟进写成后收尾失败：落不可再挑的 failed 并记 followUpId，不退回待挑", async () => {
     const c = await 建客户("星河贸易有限公司");
     const 行 = await 落();
-    const 原 = prisma.inboundCommunicationIngest.update.bind(prisma.inboundCommunicationIngest);
-    const 炸 = vi.spyOn(prisma.inboundCommunicationIngest, "update").mockImplementation(((a: { data?: { status?: string } }) => {
+    // 标已写入现在是带令号的条件更新（updateMany），收尾失败也从这里炸
+    const 原 = prisma.inboundCommunicationIngest.updateMany.bind(prisma.inboundCommunicationIngest);
+    const 炸 = vi.spyOn(prisma.inboundCommunicationIngest, "updateMany").mockImplementation(((a: { data?: { status?: string } }) => {
       if (a?.data?.status === "confirmed") return Promise.reject(new Error("库忙"));
       return 原(a as never);
     }) as never);

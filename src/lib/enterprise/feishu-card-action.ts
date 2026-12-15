@@ -180,10 +180,12 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   const 拒 = (话: string) => ({ 拒: 话 });
   // 页面上正在写（processing）不是「变了」：别落终态，让页面收尾能照常挂附件，过一会儿再点
   if (点.act === "todo") return 剩待办卡(态).length > 0 && 行.customerId ? { 计划: { 种: "其他" } } : 变();
-  // 处理中但已记上跟进编号（上一次写成了、收尾出错）：写入 / 选客户的再点放行，走「再点一次核对」，不挡在「页面在写」
-  const 写成待核 = 行.status === "processing" && !!行.followUpId;
-  if (点.act === "write" || 点.act === "notthis") return (行.status === "draft" || (写成待核 && 点.act === "write")) && (点.act === "notthis" || 行.customerId) ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
-  if (点.act === "pick") return 行.status === "draft" || 写成待核 ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  // 处理中（上一次写成了收尾出错 / 没写成又没能核对 / 另一次还在写）：写入 / 选客户的再点放行，交给写入那段（挑客户写入）判：
+  // 没满 2 分钟说正在写；有编号认已写成；满了没编号放回待写。不在这里挡，否则没记上编号的处理中行在卡上永远点不动
+  const 能再点 = 行.status === "draft" || 行.status === "processing";
+  if (点.act === "write") return 能再点 && 行.customerId ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  if (点.act === "notthis") return 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  if (点.act === "pick") return 能再点 ? { 计划: { 种: "其他" } } : 变();
   // update / undo：跟进还在、没被撤销、内容没被人改过
   if (行.status === "processing") return 拒(页面在写话);
   const f = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId } }) : null;
@@ -499,7 +501,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
   const 基: 卡片态 = {
     ...态,
     模式: "已写入",
-    客户名: await 回执客户名(客户id).catch(() => "该客户"),
+    客户名: await 回执客户名(后?.customerId ?? 客户id).catch(() => "该客户"),
     要点: 要点 || f?.content || 态.要点,
     写入内容: f?.content ?? "",
     待办卡: 态.待办卡.map((c) => ({ ...c, customerId: 客户id }) as Proposal),

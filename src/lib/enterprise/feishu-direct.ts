@@ -50,6 +50,7 @@ import {
 import { 围住聊天 } from "./wechat-zip";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 判项目 } from "./feishu-project-pick";
+import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "./feishu-write-mark";
 import { 初始态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
@@ -181,10 +182,13 @@ async function 收尾(
   id: string,
   状态: "draft" | "confirmed" | "failed" | "pending",
   额外: { draft?: 草稿; customerId?: string; followUpId?: string } = {},
-) {
+  令?: string,
+): Promise<boolean> {
   const 归属 = 额外.draft ? await 行上归属(id) : undefined;
-  await prisma.inboundCommunicationIngest.update({
-    where: { id },
+  // 带令号：只在这一次的令号还认、还没记编号时才改（改到 0 行 = 已被别的一次接走 / 已写成，什么都不动，返回 false）
+  const 条件 = 令 ? 令条件(id, 令) : { id };
+  const r = await prisma.inboundCommunicationIngest.updateMany({
+    where: 条件,
     data: {
       status: 状态,
       ...(额外.draft ? { draftJson: 存草稿(额外.draft, 归属) } : {}),
@@ -192,6 +196,7 @@ async function 收尾(
       ...(额外.followUpId ? { followUpId: 额外.followUpId } : {}),
     },
   });
+  return r.count === 1;
 }
 
 /** 处理一条刚落表的飞书消息。只处理 pending 的聊天消息；认领用状态 pending → processing，重复触发不会写两遍 */
@@ -209,7 +214,7 @@ export async function 处理入站消息(
     where: { id },
   });
   if (!行) return { 结果: "跳过" };
-  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string } = {
+  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string; 令?: string; 我id?: string } = {
     已取文: null,
     读成员完: false,
     AI出错: false,
@@ -222,6 +227,7 @@ export async function 处理入站消息(
     }
     const 认 = await 认发送人({ openId: 行.senderExternalId, unionId: 取UnionId(行.rawContent) }, 依赖.认人);
     进度.读成员完 = true;
+    if (认.ok) 进度.我id = 认.我.id;
     if (认.ok) await 记成员id(id, 认.我.id, 认.甲号); // 页面和页上动作按这个成员id判，不再外呼飞书
     if (!认.ok && 认.原因 === "暂时查不到") {
       // 配了乙、通讯录权限不足 / 网络错 / 事件没带 union_id：不认人、不写，回执说清是「暂时查不到」（和「没绑定」分开）
@@ -337,13 +343,20 @@ export async function 处理入站消息(
         const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
         const 要选项目 = 判.状态 === "唯一" && !!卡 && 项目?.种 === "多个";
         if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
-          const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
+          // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
+          const 令 = 新令(Date.now());
+          const 现草稿 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson ?? null;
+          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(现草稿, 令) } });
+          if (发.count !== 1) return { 结果: "跳过" };
+          进度.令 = 令.令;
+          const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡));
           if (写.ok && 写.撤销?.kind === "add_followup") {
             进度.已写成跟进 = 写.撤销.id;
-            await 收尾(id, "confirmed", {
-              customerId: 判.客户id,
-              followUpId: 写.撤销.id,
+            const 标 = await prisma.inboundCommunicationIngest.updateMany({
+              where: { id, status: "processing", draftJson: { contains: 令.令 }, OR: [{ followUpId: null }, { followUpId: 写.撤销.id }] },
+              data: { status: "confirmed", customerId: 判.客户id, followUpId: 写.撤销.id },
             });
+            if (标.count === 0) await 按编号认(我, id);
             const 成跟进id = 写.撤销.id;
             // 第二步（粘贴直写后续）：同首页，补画像 / 自动推进；出错只当没补，不影响已写成的跟进和回执
             let 后话 = "";
@@ -382,15 +395,17 @@ export async function 处理入站消息(
             if (!发了) await 回(文话);
             return { 结果: "已写入" };
           }
-          await 收尾(id, "draft", {
-            draft: {
-              文: 取.text,
-              卡,
-              候选: [判.客户id],
-              原因: 写.ok ? "写入没有成功" : 写.error,
-            },
-            customerId: 判.客户id,
-          });
+          // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不落 draft
+          const 认 = await 按编号认(我, id);
+          if (认.种 === "认到") return { 结果: "已写入" };
+          if (认.种 === "查不了") return { 结果: "失败" };
+          const 落 = await 收尾(
+            id,
+            "draft",
+            { draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: 写.ok ? "写入没有成功" : 写.error }, customerId: 判.客户id },
+            令.令,
+          );
+          if (!落) return { 结果: "待挑" };
           // 认出了是谁、只是规则不让写：照实说认出了谁和原因，不再说「没能确定是哪位客户」
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
           await 回执(
@@ -459,6 +474,12 @@ export async function 处理入站消息(
         .catch(() => {});
       return { 结果: "已写入" };
     }
+    // 写成后收尾出错（编号在写跟进的同一个事务里记的）：按编号认，认到不落 draft（再挑一次就是两条）；认的那次查库也失败就留在处理中，等再点一次核对
+    if (进度.我id) {
+      const 认 = await 按编号认({ id: 进度.我id }, id);
+      if (认.种 === "认到") return { 结果: "已写入" };
+      if (认.种 === "查不了") return { 结果: "失败" };
+    }
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
     const 取到 = 进度.已取文 !== null;
     const 只读 = 是只读错(e);
@@ -476,8 +497,11 @@ export async function 处理入站消息(
     let 落成 = true;
     await prisma.inboundCommunicationIngest
       .updateMany({
-        where: { id, status: "processing" },
+        where: 进度.令 ? 令条件(id, 进度.令) : { id, status: "processing", followUpId: null },
         data: { status: "draft", draftJson: 草 },
+      })
+      .then((r) => {
+        if (r.count === 0) 落成 = false; // 令号换了 / 已被别的一次接走：不落、不回
       })
       .catch(() => {
         落成 = false;
