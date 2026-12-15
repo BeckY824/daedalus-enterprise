@@ -61,8 +61,8 @@
 .pi-ocr-msg.is-miss { background: transparent; color: var(--warning-text); padding-left: 0; }
 .pi-fld { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
 .pi-fld-no { flex: 1 1 260px; max-width: 360px; }
-.pi-fld-no .pi-no-input { max-width: none; width: 100%; }
-.pi-fld.is-ocr .ant-input, .pi-fld.is-ocr .ant-input-number, .pi-fld.is-ocr .ant-input-number-input, .pi-fld.is-ocr .ant-select-selector, .pi-fld.is-ocr .ant-picker { background: var(--brand-bg); }
+.pi-fld-no .pi-no-input { flex: none; max-width: none; width: 100%; }
+:root:root .pi-fld.is-ocr :is(.ant-input-outlined, .ant-input-number-outlined, .ant-select-outlined, .ant-picker-outlined) { background: var(--brand-bg); }
 .pi-ocr-tag { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 @media (max-width: 767px), (pointer: coarse) {
   .pi-ocr-pick { min-height: var(--hit-touch); }
