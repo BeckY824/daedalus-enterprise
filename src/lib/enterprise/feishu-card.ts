@@ -40,12 +40,17 @@ export function 勾选项们(x: {
   文字条数: number;
   附件们: { 类: "图片" | "视频" | "文件"; 序号: number; 名: string; 识出?: string | null }[];
   勾?: ReadonlySet<string>;
+  /** 第一次画卡时定下的「其余」附件键（之后删了前面的也不往前顶）；不传 = 按顺序前 30 个之外的 */
+  其余键们?: ReadonlySet<string>;
 }): 勾选项[] {
   const 勾 = (k: string) => (x.勾 ? x.勾.has(k) : true);
   const 出: 勾选项[] = [];
   if (x.文字条数 > 0) 出.push({ 键: "text", 文: `聊天文字 ${x.文字条数} 条`, 勾: 勾("text") });
   let 张 = 0;
-  for (const a of x.附件们.slice(0, 勾选附件上限)) {
+  const 其余们 = x.其余键们;
+  const 列 = 其余们 ? x.附件们.filter((a) => !其余们.has(键of(a.类, a.序号))) : x.附件们.slice(0, 勾选附件上限);
+  const 其余数 = x.附件们.length - 列.length;
+  for (const a of 列) {
     const k = 键of(a.类, a.序号);
     if (a.类 === "图片") {
       张++;
@@ -53,7 +58,7 @@ export function 勾选项们(x: {
       出.push({ 键: k, 文: 字 ? `图片 ${张}：${截(字, 14)}（原图存附件）` : `图片 ${张}（没识出字，原图存附件）`, 勾: 勾(k) });
     } else 出.push({ 键: k, 文: `${a.类}《${截(a.名, 项文上限)}》`, 勾: 勾(k) });
   }
-  if (x.附件们.length > 勾选附件上限) 出.push({ 键: 其余键, 文: `其余 ${x.附件们.length - 勾选附件上限} 个附件一起保存`, 勾: 勾(其余键) });
+  if (其余数 > 0) 出.push({ 键: 其余键, 文: `其余 ${其余数} 个附件一起保存`, 勾: 勾(其余键) });
   return 出;
 }
 
@@ -118,7 +123,7 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
   return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
     文本(截(x.原因, 点上限 > 0 ? 要点上限 : 40)),
     ...(x.AI要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.AI要点, 点上限)}`)] : []),
-    ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(截(n, 30)), width: "fill", behaviors: 回调({ act: "pick", i }) })),
+    ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     说明(x.收到),
     ...没存行(x.没存),

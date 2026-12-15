@@ -20,4 +20,14 @@ describe("默认出卡 围栏", () => {
     expect(见[0].原话).toBe("示例甲：要40座");
     expect(见[1].question).toBe("示例乙：普通文字");
   });
+  it("重出要点带客户：客户行在围栏外（聊天记录之前），聊天在围栏内，原话不含客户 id 和名字", async () => {
+    见.length = 0;
+    await 默认出卡({ 文: "示例甲：要40座", 我, 围: true, 客户: { id: "cust-1", 名: "示例客户" } });
+    const q = 见[0].question;
+    expect(q.indexOf("cust-1")).toBeGreaterThanOrEqual(0);
+    expect(q.indexOf("cust-1")).toBeLessThan(q.indexOf("<聊天记录>"));
+    expect(q.indexOf("示例甲：要40座")).toBeGreaterThan(q.indexOf("<聊天记录>"));
+    expect(q.indexOf("示例甲：要40座")).toBeLessThan(q.indexOf("</聊天记录>"));
+    expect(见[0].原话).toBe("示例甲：要40座");
+  });
 });

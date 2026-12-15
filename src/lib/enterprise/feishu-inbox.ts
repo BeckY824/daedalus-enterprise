@@ -7,6 +7,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 客户编号显示 } from "@/lib/customer-no";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
@@ -39,7 +40,7 @@ export type 入站行 = {
   状态: string;
   /** 草稿：没写的原因 / 候选客户 / 能不能挑（发送人本人且有解出的文字 + 状态是 draft） */
   原因: string;
-  候选: { id: string; name: string }[];
+  候选: { id: string; name: string; 编号?: string }[];
   能挑: boolean;
   /** 已写入的那条跟进所在的客户（confirmed） */
   跟进id: string | null;
@@ -99,8 +100,8 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   const 草稿们 = new Map(候选.map((r) => [r.id, 读草稿(r.draftJson)] as const));
   // 候选客户名：走带范围的 prisma，本人看不见的候选不露
   const 候选ids = [...new Set([...草稿们.values()].flatMap((d) => d?.候选 ?? []))];
-  const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
-  const 候选表 = new Map(候选客户.map((c) => [c.id, c]));
+  const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
+  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: c.name, 编号: 客户编号显示(c) }]));
   const 过 = 候选.filter((r) => 管理员 || (Boolean(我的id) && r.senderExternalId === 我的id)).slice(0, 上限);
   // 发送人：按飞书号反查成员姓名，查不到显示「外部 / 未绑定」
   const 号们 = [...new Set(过.map((r) => r.senderExternalId).filter((x): x is string => Boolean(x)))];
@@ -115,7 +116,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
     原因: 草稿们.get(r.id)?.原因 ?? "",
-    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string } => Boolean(x)),
+    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
     能挑: r.status === "draft" && Boolean(我的id) && r.senderExternalId === 我的id && Boolean(草稿们.get(r.id)?.文),
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
@@ -171,10 +172,11 @@ export async function 处理入站(me: 当前人, id: string, 动作: 入站动�
 }
 
 /** 挑客户时的搜索：走带范围的 prisma（本人看得见的客户），最多 10 位 */
-export async function 搜客户(q: string): Promise<{ id: string; name: string }[]> {
+export async function 搜客户(q: string): Promise<{ id: string; name: string; 编号?: string }[]> {
   const 词 = typeof q === "string" ? q.trim().slice(0, 40) : "";
   if (!飞书直写开着() || [...词].length < 1) return [];
-  return prisma.customer.findMany({ where: { name: { contains: 词 } }, select: { id: true, name: true }, take: 10 });
+  const 们 = await prisma.customer.findMany({ where: { name: { contains: 词 } }, select: { id: true, name: true, customerNo: true }, take: 10 });
+  return 们.map((c) => ({ id: c.id, name: c.name, 编号: 客户编号显示(c) }));
 }
 
 export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string };

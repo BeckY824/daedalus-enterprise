@@ -16,7 +16,7 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { recordAudit } from "@/lib/audit";
 import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
-import { 读成员, 默认写卡, 默认出卡, 回执客户名, 读草稿 } from "./feishu-direct";
+import { 读成员, 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
 import { 挑客户写入 } from "./feishu-inbox";
 import {
   抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
@@ -36,7 +36,7 @@ export type 回调依赖 = 发卡依赖 & {
   /** 重新出要点后改跟进正文：null = 改好了，否则原因。版本 = 写前读到的 updatedAt（版本闸门，期间被改过就一行不写） */
   改内容?: (我: SessionUser, 跟进id: string, 新内容: string, 版本?: string) => Promise<string | null>;
   /** 客户 = 库里这条跟进所属的客户（重出要点时告诉 AI 是谁，不让它再猜） */
-  出卡?: (问: { 文: string; 我: SessionUser; 客户?: { id: string; 名: string } }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
+  出卡?: (问: { 文: string; 我: SessionUser; 客户?: { id: string; 名: string }; 围?: boolean }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：AI 重出要点的总限（毫秒），默认 AI总限毫秒 */
   AI总限?: number;
   搜昵称?: (名: string, 我: string) => Promise<string[]>;
@@ -252,9 +252,7 @@ async function 记(我: SessionUser, 点: 回调, 入站id: string, 话: string)
 async function 候选名们(入站id: string, 态: 卡片态): Promise<string[]> {
   if (态.模式 !== "选人") return [];
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
-  const 名们: string[] = [];
-  for (const c of (读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5)) 名们.push(await 回执客户名(c).catch(() => "该客户"));
-  return 名们;
+  return 候选按钮文们((读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5)).catch(() => []);
 }
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
@@ -348,7 +346,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
     const 新文 = 拼文(态.条 ?? [], new Map(态.图字), { 不要文字: 态.去文字 || 计.去文字, 不要附件: 去名 });
     if (!新文.split("\n").some((l) => l.trim() && !l.startsWith("—— "))) return { 败: "去掉以后没有文字可以出要点；要全部去掉请点「撤销这条跟进」" };
     const 客户 = { id: 行.customerId!, 名: await 回执客户名(行.customerId!).catch(() => "该客户") };
-    const 出 = await 限时((依赖.出卡 ?? 默认出卡)({ 文: 新文, 我, 客户 }).catch(() => null), 依赖.AI总限 ?? AI总限毫秒);
+    const 出 = await 限时((依赖.出卡 ?? 默认出卡)({ 文: 新文, 我, 客户, 围: true }).catch(() => null), 依赖.AI总限 ?? AI总限毫秒);
     if (!出 || 出.写不了) return { 败: "AI 这次没跑成，什么都没改；稍后再点一次" };
     // 只认恰好一张跟进卡、且就是这位客户的：两位客户出两张卡、取第一张会写串
     const 跟进卡们 = 出.卡们.filter((c) => c.kind === "add_followup");

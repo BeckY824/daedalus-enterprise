@@ -26,7 +26,7 @@ export async function 挑客户写入飞书入站(id: string, customerId: string
   return r;
 }
 
-export async function 搜飞书挑客户(q: string): Promise<{ id: string; name: string }[]> {
+export async function 搜飞书挑客户(q: string): Promise<{ id: string; name: string; 编号?: string }[]> {
   await requireUser();
   return 搜客户(q);
 }

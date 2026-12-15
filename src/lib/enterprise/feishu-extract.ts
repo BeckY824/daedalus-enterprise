@@ -13,7 +13,7 @@ import { 框们成文字 } from "@/lib/ask-image";
 import { 文件字数上限 } from "@/lib/ask-files";
 import { 推送凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
-import { 开暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
+import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
 
 export type 飞书子消息 = { id: string; 类型: string; 内容: string; 发送人: string; 上级: string | null };
 export type 飞书接口 = {
@@ -117,7 +117,10 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
         字节 = 取附!(x.名);
       } catch (e) {
         const 话 = e instanceof Error ? e.message : "";
-        if (话.includes("太大")) return { ok: false, 原因: `这个压缩包不能处理：${话}`, 不支持: true };
+        if (话.includes("太大")) {
+          清暂存(环.暂存.入站id, 环.暂存.根 ?? 暂存根()); // 已落的几个不留
+          return { ok: false, 原因: `这个压缩包不能处理：${话}`, 不支持: true };
+        }
         没存.push({ 名: x.名, 原因: "解压失败" });
         continue;
       }

@@ -15,7 +15,7 @@ import { 附件目录 } from "@/lib/attachments";
 import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 规整文件名 } from "@/lib/attachment-rules";
 
 export const 暂存保留毫秒 = 7 * 24 * 3600 * 1000;
-/** 已写入 / 失败的暂存多留一天：入站先标 confirmed、再自动填入、最后才挂附件，撞上清理会丢附件 */
+/** 已写入 / 失败的暂存从开始挂附件起多留一天：入站先标 confirmed、再自动填入、最后才挂附件，撞上清理会丢附件 */
 export const 已处理暂存保留毫秒 = 24 * 3600 * 1000;
 const 是入站id = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(s);
 
@@ -90,13 +90,32 @@ export function 读暂存字节(入站id: string, 序号: number, 根 = 暂存�
   }
 }
 
+/** 「开始挂附件」的时刻标记（清理的 1 天从这里算，不从收到时间算：隔几天才挑客户的别被清掉） */
+const 挂开始文件 = "挂开始.txt";
+function 写挂开始(入站id: string, 毫秒: number, 根: string): void {
+  if (!是入站id(入站id)) return;
+  try {
+    fs.writeFileSync(path.join(目录of(入站id, 根), 挂开始文件), String(Math.trunc(毫秒)), { mode: 0o600 });
+  } catch {
+    /* 写不了就当没有标记：只按 7 天兜底清 */
+  }
+}
+function 读挂开始(入站id: string, 根: string): number | null {
+  try {
+    const n = Number(fs.readFileSync(path.join(目录of(入站id, 根), 挂开始文件), "utf8"));
+    return Number.isFinite(n) && n > 0 ? n : null;
+  } catch {
+    return null;
+  }
+}
+
 export function 清暂存(入站id: string, 根 = 暂存根()): void {
   if (!是入站id(入站id)) return;
   fs.rmSync(目录of(入站id, 根), { recursive: true, force: true });
 }
 
 /**
- * 清过期 / 没人要的暂存：行不在、已忽略的，已写入 / 失败的收到满 1 天（别在挂附件的路上删），或收到满 7 天还没挑的。
+ * 清过期 / 没人要的暂存：行不在、已忽略的，已写入 / 失败的、开始挂附件满 1 天（别在挂附件的路上删；没开始挂的不按这条），或收到满 7 天还没挑的。
  * 查行的方式注入（测试不用库）：返回 { status, receivedAt } 或 null
  */
 export async function 清过期暂存(
@@ -116,7 +135,10 @@ export async function 清过期暂存(
     const 行 = await 查行(名).catch(() => "出错" as const);
     if (行 === "出错") continue;
     const 过了 = (毫秒: number) => !!行 && 现在.getTime() - 行.receivedAt.getTime() >= 毫秒;
-    const 没人要 = !行 || 行.status === "discarded" || (["confirmed", "failed"].includes(行.status) && 过了(已处理暂存保留毫秒)) || 过了(暂存保留毫秒);
+    // 已写入 / 失败的「满 1 天」从开始挂附件时算（没有标记 = 还没开始挂，只按 7 天兜底）
+    const 挂起 = 读挂开始(名, 根);
+    const 挂满 = 挂起 !== null && 现在.getTime() - 挂起 >= 已处理暂存保留毫秒;
+    const 没人要 = !行 || 行.status === "discarded" || (["confirmed", "failed"].includes(行.status) && 挂满) || 过了(暂存保留毫秒);
     if (没人要) {
       清暂存(名, 根);
       删++;
@@ -160,12 +182,13 @@ export type 挂依赖 = {
 };
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
-export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根()): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
+export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根(), 现在: () => number = Date.now): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   const 清单 = new Map(读暂存清单(入站id, 根).map((x) => [x.序号, x]));
   const 存了: 挂结果 = [];
   const 没存: 没存[] = [];
   const 序们 = [...new Set(要挂)];
   if (!序们.length) return { 存了, 没存 };
+  写挂开始(入站id, 现在(), 根);
   const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
   for (const 序 of 序们) {

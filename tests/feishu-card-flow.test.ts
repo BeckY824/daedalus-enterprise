@@ -26,7 +26,7 @@ import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
 import { 初始态, 存态, 读卡片态, 抢忙, 放忙, 发卡并记, 更新卡, 昵称候选, 每天清飞书暂存, 画卡, 忙超时毫秒 } from "@/lib/enterprise/feishu-card-flow";
-import { 暂存附件们, 读暂存清单, 暂存保留毫秒 } from "@/lib/enterprise/feishu-attach";
+import { 暂存附件们, 读暂存清单, 暂存保留毫秒, 挂附件们 } from "@/lib/enterprise/feishu-attach";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
 import type { Proposal } from "@/lib/agent/proposals";
@@ -297,6 +297,7 @@ describe("夜扫清暂存", () => {
     const 满七天 = await 造("draft", new Date(基.getTime() - 暂存保留毫秒));
     const 已忽略 = await 造("discarded", 基);
     const 已写入 = await 造("confirmed", new Date(基.getTime() - 86_400_000)); // 入站先标 confirmed 再挂附件：满 1 天才清
+    await 挂附件们("fu1", [0], 已写入, { 认权: async () => null, 已有: async () => 0, 存: async () => ({ id: "a1" }) }, 根, () => 基.getTime() - 86_400_000); // 1 天从开始挂附件算
     暂存附件们("zzzzzzzz9", [{ 类: "文件", 名: "b.pdf", 字节: PNG }], 根); // 库里没有这行
     expect(await 每天清飞书暂存(基, 根)).toBe(4);
     expect(读暂存清单(新待挑, 根).length).toBe(1);

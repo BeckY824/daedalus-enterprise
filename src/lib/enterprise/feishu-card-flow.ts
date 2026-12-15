@@ -37,6 +37,8 @@ export type 卡片态 = {
   没存: { 名: string; 原因: string }[];
   语音?: { 段数: number; 总秒: number };
   终?: "撤销" | "不是这位" | "忽略" | "已变动";
+  /** 「其余 N 个附件」含哪些附件（键）：第一次画卡时定下，之后删附件不往前顶；老态没有就按当前顺序算 */
+  其余们?: string[];
   /** 取消勾选后去掉的附件名（重新出要点时这些图片文字 / 附件名不再进文字） */
   去附?: string[];
   /** 已处理过的回调事件 id（最近 20 个，重投不重做） */
@@ -138,15 +140,24 @@ export const 列出附件们 = (态: 卡片态): 附项[] => 态.附.filter((a) 
 /** 卡上勾的键 → 实际勾着的键：「其余 N 个附件一起保存」勾着 = 超出上限的那些附件都算勾着，取消 = 都算取消 */
 export function 展开勾(态: 卡片态, 勾: ReadonlySet<string>): Set<string> {
   const 出 = new Set(勾);
-  if (勾.has(其余键)) for (const a of 列出附件们(态).slice(勾选附件上限)) 出.add(键of(a.类, a.序号));
+  if (勾.has(其余键)) for (const k of 其余集(态)) 出.add(k);
   return 出;
 }
+/** 画卡 / 展开勾 / 核变动共用：现在列得出来的附件里，属于「其余」的键 */
+export function 其余集(态: 卡片态): Set<string> {
+  const 列 = 列出附件们(态).map((a) => 键of(a.类, a.序号));
+  const 定 = 态.其余们 ? new Set(态.其余们) : new Set(列.slice(勾选附件上限));
+  return new Set(列.filter((k) => 定.has(k)));
+}
+/** 第一次画卡时把「其余」定下来存进态 */
+const 定其余 = (态: 卡片态): 卡片态 => ({ ...态, 其余们: 列出附件们(态).slice(勾选附件上限).map((a) => 键of(a.类, a.序号)) });
 
 export function 项们of(态: 卡片态): 勾选项[] {
   const 项 = 勾选项们({
     文字条数: 态.去文字 ? 0 : 态.文字条数,
     附件们: 列出附件们(态).map((a) => ({ 类: a.类, 序号: a.序号, 名: a.名, 识出: a.识出 })),
     勾: new Set(态.勾),
+    其余键们: 其余集(态),
   });
   // 写前确认：写的就是卡上这份，文字不能取消勾选，只能选带哪些附件
   return 态.模式 === "写前确认" ? 项.filter((x) => x.键 !== "text") : 项;
@@ -185,8 +196,9 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };
-  态.勾 = 项们of({ ...态, 勾: undefined as never }).map((i) => i.键).concat(态.模式 === "写前确认" && !态.去文字 ? ["text"] : []);
-  return 态;
+  const 定 = 定其余(态);
+  定.勾 = 项们of({ ...定, 勾: undefined as never }).map((i) => i.键).concat(定.模式 === "写前确认" && !定.去文字 ? ["text"] : []);
+  return 定;
 }
 
 /* ───────────────────────── 发 / 更新卡 ───────────────────────── */
@@ -227,7 +239,7 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   let 存了 = new Map<number, string>();
   const 没存 = [...态.没存];
   if (要挂.length) {
-    const r = await 挂附件们(跟进id, 要挂.map((a) => a.序号), 入站id, await (依赖.挂依赖 ?? 真挂依赖)(我), 根);
+    const r = await 挂附件们(跟进id, 要挂.map((a) => a.序号), 入站id, await (依赖.挂依赖 ?? 真挂依赖)(我), 根, 依赖.现在);
     存了 = new Map(r.存了.map((x) => [x.序号, x.附件id]));
     for (const m of r.没存) 没存.push({ 名: 态.附.find((a) => a.序号 === m.序号)?.名 ?? m.名, 原因: m.原因 });
     if (r.存了.length) await 挂后收尾(跟进id);
@@ -235,7 +247,7 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
   清暂存(入站id, 根);
   const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? null }));
-  const 新: 卡片态 = { ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存 };
+  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存 });
   新.勾 = 项们of(新).map((i) => i.键);
   return 新;
 }

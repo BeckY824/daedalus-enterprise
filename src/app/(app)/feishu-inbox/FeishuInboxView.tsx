@@ -30,7 +30,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       设本地((旧) => (动作 === "忽略" ? 旧.filter((x) => x.id !== id) : 旧.map((x) => (x.id === id ? { ...x, 状态: "seen" } : x))));
     });
   const [选, 设选] = useState<Record<string, string>>({});
-  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string }[]>>({});
+  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string }[]>>({});
   const 搜 = (id: string, q: string) =>
     void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
   const 写 = (id: string) =>
@@ -82,7 +82,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.name }))}
+                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.编号 ? `${c.name} · ${c.编号}` : c.name }))}
                       />
                     ) : null}
                     {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}

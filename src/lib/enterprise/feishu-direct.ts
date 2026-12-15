@@ -11,12 +11,14 @@
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
-import { runAgent } from "@/lib/agent/run";
+import { runAgent, AI写不了 } from "@/lib/agent/run";
+import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
+import { 客户编号显示 } from "@/lib/customer-no";
 import { 以谁的身份 } from "./visibility";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 import { 回执, type 回执发送 } from "./feishu-receipt";
@@ -84,6 +86,30 @@ export async function 回执客户名(客户id: string): Promise<string> {
   return c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
 }
 
+const 按钮宽 = 34;
+/**
+ * 选人卡候选按钮文字：「客户名 · NO.编号」，再带负责人 / 最近跟进日里分得开的一项（取库里现成的、发送人看得到的，没有就不写）。
+ * 太长只截客户名（加「…」），编号和区分项完整。公海里整串是号码的客户名照旧打码
+ */
+export async function 候选按钮文们(ids: string[]): Promise<string[]> {
+  const 出: string[] = [];
+  const 公海 = await 在公海的客户们(ids);
+  for (const id of ids) {
+    const c = await prisma.customer.findUnique({ where: { id }, select: { name: true, customerNo: true, salesOwner: { select: { name: true } } } }).catch(() => null);
+    if (!c) {
+      出.push("该客户");
+      continue;
+    }
+    const 日 = await prisma.followUp.findFirst({ where: { customerId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }).catch(() => null);
+    const 区分 = [c.salesOwner?.name ? `负责人${c.salesOwner.name}` : "", 日 ? `跟进${日.createdAt.toISOString().slice(5, 10)}` : ""].filter(Boolean);
+    const 尾 = ` · ${客户编号显示({ id, customerNo: c.customerNo })}${区分.length ? ` · ${区分[0]}` : ""}`;
+    const 名 = 公海名打码(c.name, 公海.has(id));
+    const 留 = Math.max(4, 按钮宽 - [...尾].length);
+    出.push(`${[...名].length > 留 ? `${[...名].slice(0, 留 - 1).join("")}…` : 名}${尾}`);
+  }
+  return 出;
+}
+
 /** 写成后回执里的客户名 / 项目名 */
 async function 回执名字(客户id: string, 跟进id: string) {
   const 名 = await 回执客户名(客户id);
@@ -117,6 +143,11 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<App
   return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡)));
 }
 
+export const 只读原因话 = "你的账号只能查看，没有写入";
+export const 只读回执话 = "你的账号只能查看，没有写入，这条没有写入。";
+/** 漏网抛出的只读权限错误（写拦截的那句话）：按权限原因回，不落到通用失败 */
+const 是只读错 = (e: unknown): boolean => e instanceof Error && [只读角色话, 教练只读话, 只看某人话].some((t) => e.message.includes(t));
+
 export async function 默认出卡(问: {
   文: string;
   我: SessionUser;
@@ -126,13 +157,15 @@ export async function 默认出卡(问: {
   围?: boolean;
 }): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
   const b = await getBusiness();
-  const 原话 = `${问.客户 ? `【已确定客户：${问.客户.名}（客户 id：${问.客户.id}），要点只写这位客户的跟进】\n` : ""}${问.文.slice(0, 20000)}`;
+  // 「已确定客户」那行是我们写的指令，放在围栏外；围栏里只有聊天。原话只放聊天，不带这行
+  const 原话 = 问.文.slice(0, 20000);
+  const 客户行 = 问.客户 ? `【已确定客户：${问.客户.名}（客户 id：${问.客户.id}），要点只写这位客户的跟进】\n` : "";
   const r = await 代某人跑(问.我, () =>
     以谁的身份(问.我.id, () =>
       // 网络 / 中断类错误整次重跑 1 次（此时还没写任何东西）；业务错误不重试
       断线重试一次(() =>
         runAgent({
-          question: 问.围 ? 围住聊天(原话) : 原话,
+          question: 客户行 + (问.围 ? 围住聊天(原话) : 原话),
           原话,
           user: { id: 问.我.id, name: 问.我.name },
           b,
@@ -258,6 +291,13 @@ export async function 处理入站消息(
         }
         进度.已取文 = 取.text;
         const 附 = (取.微信?.附 ?? []).map((a) => ({ ...a }));
+        // 动手前先判只读：只读管理员 / 教练 / 只看某人，写拦截会在出卡里先抛，不能落到通用失败
+        const 先拦 = await AI写不了(我.id).catch(() => null);
+        if (先拦) {
+          await 收尾(id, "draft", { draft: { 文: 取.text, 卡: null, 候选: [], 原因: 只读原因话 } });
+          await 回(只读回执话);
+          return { 结果: "待挑" };
+        }
         const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我, 围: !!取.微信 }).catch(
           (e: unknown) => {
             进度.AI出错 = true; // 出卡这一步还没写任何东西：回执照实说「没跑完、没写入」
@@ -270,10 +310,10 @@ export async function 处理入站消息(
               文: 取.text,
               卡: null,
               候选: [],
-              原因: "你的账号只能查看，不能写入跟进",
+              原因: 只读原因话,
             },
           });
-          await 回("你的账号只能查看，不能写入跟进，这条没有写入。");
+          await 回(只读回执话);
           return { 结果: "待挑" };
         }
         const 判 = await 认客户({
@@ -392,8 +432,7 @@ export async function 处理入站消息(
         let 发了 = false;
         if (!依赖.卡?.不发卡) {
           try {
-            const 名们: string[] = [];
-            for (const c of 候选.slice(0, 5)) 名们.push(await 回执客户名(c));
+            const 名们 = await 候选按钮文们(候选.slice(0, 5));
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
             const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);
@@ -418,11 +457,14 @@ export async function 处理入站消息(
     }
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
     const 取到 = 进度.已取文 !== null;
+    const 只读 = 是只读错(e);
     const 草 = 存草稿({
       文: 进度.已取文 ?? "",
       卡: null,
       候选: [],
-      原因: 取到
+      原因: 只读
+        ? 只读原因话
+        : 取到
         ? "处理出错，请挑客户后再写"
         : "处理出错，没能取到消息文字，请重新转发",
     });
@@ -440,8 +482,8 @@ export async function 处理入站消息(
       await 回执(
         id,
         行.senderExternalId,
-        进度.AI出错 ? 回执AI没跑完话 : 取到 ? 回执待挑话 : 回执没取到文字话,
-        { 待挑页链接: true, 发: 依赖.回执发 },
+        只读 ? 只读回执话 : 进度.AI出错 ? 回执AI没跑完话 : 取到 ? 回执待挑话 : 回执没取到文字话,
+        只读 ? { 发: 依赖.回执发 } : { 待挑页链接: true, 发: 依赖.回执发 },
       );
     }
     return { 结果: "待挑" };

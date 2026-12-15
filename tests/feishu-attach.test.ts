@@ -26,16 +26,22 @@ describe("暂存", () => {
     expect(() => 暂存附件们("../x", [], 根)).toThrow();
     expect(读暂存清单("../x", 根)).toEqual([]);
   });
-  it("清过期：confirmed / failed 收到满 1 天再清（入站先标 confirmed 再挂附件，不能一见就删）", async () => {
-    for (const id of ["inbound00011", "inbound00012", "inbound00013"]) 暂存附件们(id, [{ 类: "文件", 名: "a.pdf", 字节: jpg }], 根);
+  it("清过期：confirmed / failed 满 1 天从「开始挂附件」算（入站先标 confirmed 再挂附件，不能一见就删；隔几天才挑客户的也不被清）", async () => {
     const 现在 = new Date(1_000_000_000_000);
+    const ids = ["inbound00011", "inbound00012", "inbound00013", "inbound00014"];
+    for (const id of ids) 暂存附件们(id, [{ 类: "文件", 名: "a.pdf", 字节: jpg }], 根);
+    // 11 / 12：刚开始挂；13：挂开始满 1 天；14：收到 3 天但还没开始挂（没标记）
+    await 挂附件们("fu1", [0], "inbound00011", 依赖(), 根, () => 现在.getTime() - 3600_000);
+    await 挂附件们("fu1", [0], "inbound00012", 依赖(), 根, () => 现在.getTime() - 3600_000);
+    await 挂附件们("fu1", [0], "inbound00013", 依赖(), 根, () => 现在.getTime() - 86_400_000);
     const 行: Record<string, { status: string; receivedAt: Date }> = {
-      inbound00011: { status: "confirmed", receivedAt: new Date(现在.getTime() - 3600_000) },
-      inbound00012: { status: "failed", receivedAt: new Date(现在.getTime() - 3600_000) },
-      inbound00013: { status: "confirmed", receivedAt: new Date(现在.getTime() - 86_400_000) },
+      inbound00011: { status: "confirmed", receivedAt: new Date(现在.getTime() - 3 * 86_400_000) },
+      inbound00012: { status: "failed", receivedAt: new Date(现在.getTime() - 3 * 86_400_000) },
+      inbound00013: { status: "confirmed", receivedAt: new Date(现在.getTime() - 3 * 86_400_000) },
+      inbound00014: { status: "confirmed", receivedAt: new Date(现在.getTime() - 3 * 86_400_000) },
     };
     expect(await 清过期暂存(async (id) => 行[id], 现在, 根)).toBe(1);
-    expect(fs.readdirSync(根).sort()).toEqual(["inbound00011", "inbound00012"]);
+    expect(fs.readdirSync(根).sort()).toEqual(["inbound00011", "inbound00012", "inbound00014"]);
   });
   it("清过期：7 天（注入时钟）/ 已忽略 / 行没了清，没到期的留", async () => {
     for (const id of ["inbound00001", "inbound00002", "inbound00003", "inbound00004"]) 暂存附件们(id, [{ 类: "文件", 名: "a.pdf", 字节: jpg }], 根);
