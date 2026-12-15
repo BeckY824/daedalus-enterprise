@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-const 文 = ["·客户A", "2026年3月5日 09:05", "要40座", "", "·我方", "2026年3月5日 09:06", "[图片] a.jpg", "", "·我方", "2026年3月5日 09:07", "[图片] b.jpg"].join("\n");
+const 文 = ["·客户A", "2000年3月5日 09:05", "要40座", "", "·我方", "2000年3月5日 09:06", "[图片] a.jpg", "", "·我方", "2000年3月5日 09:07", "[图片] b.jpg"].join("\n");
 vi.mock("@/lib/enterprise/wechat-zip", async (原) => {
   const 真 = await 原<typeof import("@/lib/enterprise/wechat-zip")>();
   return {

@@ -44,7 +44,10 @@ const 入站 = "inbound_real_1";
 const 暂 = (项们: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }[]) => 暂存附件们(入站, 项们, 根);
 const 我 = () => ({ id: 罐.user.id, name: 罐.user.name });
 const 挂 = async (序们: number[]) => 挂附件们(沟通id, 序们, 入站, await 真挂依赖(罐.user), 根);
-const 传于 = (id: string, 分钟: number) => raw.attachment.update({ where: { id }, data: { createdAt: new Date(Date.now() - 分钟 * 60_000) } });
+const 传于 = async (id: string, 分钟: number) => {
+  const 行 = await raw.attachment.findUniqueOrThrow({ where: { id }, select: { createdAt: true } });
+  return raw.attachment.update({ where: { id }, data: { createdAt: new Date(行.createdAt.getTime() - 分钟 * 60_000) } });
+};
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -63,7 +66,7 @@ beforeEach(async () => {
   const 客户 = (await prisma.customer.create({ data: { name: "QA-沟通客户", phone: "13800001190", salesOwnerId: 销售 } })).id;
   const 项目 = (await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "QA-沟通项目", phase: "线索", node: "潜客培育" } })).id;
   当(销售);
-  const r = await 记项目沟通Action(项目, { type: "PHONE", content: "电话聊了报价", occurredAt: "2026-10-20 10:00", 阶段: "线索", 明确回复: true, 下一步: "周五前发报价单" } as never);
+  const r = await 记项目沟通Action(项目, { type: "PHONE", content: "电话聊了报价", occurredAt: "2000-10-20 10:00", 阶段: "线索", 明确回复: true, 下一步: "周五前发报价单" } as never);
   if (!r.ok) throw new Error(r.error);
   沟通id = r.followUpId!;
 });

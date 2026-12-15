@@ -12,7 +12,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import FeishuInboxView from '@/app/(app)/feishu-inbox/FeishuInboxView';
     const 长名='这是一个特别特别长的微信聊天记录附件文件名用来测试一行省略号是否生效-最终版本-再改一次-真的最后一次.pdf';
-    const 行=(id,附件数,附名们)=>({id,发送人:'示例销售',时间:'2026-03-05T01:00:00.000Z',摘要:'示例展会客户有限公司报价聊了很长很长的一段内容用来撑满摘要这一列',客户:null,项目:null,状态:'draft',原因:'认出多位可能的客户，请挑一位',候选:[{id:'c1',name:'示例展会客户甲'},{id:'c2',name:'示例展会客户乙'}],能挑:true,跟进id:null,附件数,附名们});
+    const 行=(id,附件数,附名们)=>({id,发送人:'示例销售',时间:'2000-03-05T01:00:00.000Z',摘要:'示例展会客户有限公司报价聊了很长很长的一段内容用来撑满摘要这一列',客户:null,项目:null,状态:'draft',原因:'认出多位可能的客户，请挑一位',候选:[{id:'c1',name:'示例展会客户甲'},{id:'c2',name:'示例展会客户乙'}],能挑:true,跟进id:null,附件数,附名们});
     window.__render=()=>{
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><div style={{padding:16}}>
         <FeishuInboxView 行们={[行('a',3,['现场.png',长名,'报价.png']),行('b',0,[])]}/>

@@ -43,7 +43,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 9, 9]);
 /** 编造的微信聊天记录包：对方昵称、发送人昵称、一张图、一句含客户名的话 */
 const 微包 = (对方: string, 正文: string) =>
   zipSync({
-    "聊天记录.txt": strToU8([`·${对方}`, "2026年3月5日 09:05", 正文, "", "·becky", "2026年3月5日 09:06", "[图片] a.png"].join("\n")),
+    "聊天记录.txt": strToU8([`·${对方}`, "2000年3月5日 09:05", 正文, "", "·becky", "2000年3月5日 09:06", "[图片] a.png"].join("\n")),
     "res/a.png": PNG,
   });
 const 包事件 = JSON.stringify({ event: { message: { message_id: "om_zip", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: "聊天.zip" }) } } });

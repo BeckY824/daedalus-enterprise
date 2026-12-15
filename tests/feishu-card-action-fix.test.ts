@@ -94,7 +94,7 @@ describe("必改 1：不盖人刚改的正文、锁过期的那次什么都不�
     const 撤附件 = vi.fn(async () => null);
     await 跑(点(消息号, "update", { 表单: { text: false, "img-0": true } }), 依赖({
       能删附件: async () => null, 能改内容: async () => null, 撤附件,
-      出卡: async () => { await prisma.followUp.update({ where: { id: f.id }, data: { title: "改了标题", updatedAt: new Date(Date.now() + 5000) } }); return { 卡们: [提案("AI 要点")] }; },
+      出卡: async () => { await prisma.followUp.update({ where: { id: f.id }, data: { title: "改了标题", updatedAt: new Date(f.updatedAt.getTime() + 5000) } }); return { 卡们: [提案("AI 要点")] }; },
     }));
     expect(await 正文(f.id)).toBe("聊了报价");
     expect(撤附件).not.toHaveBeenCalled();

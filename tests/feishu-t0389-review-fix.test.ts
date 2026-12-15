@@ -50,7 +50,7 @@ async function 已写入行(opts: { 内容?: string; 偏移?: number; 待办卡?
   const f = await 建跟进(opts.内容 ?? "聊了报价", opts.偏移 ?? 1);
   const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `e${++seq}`, senderExternalId: 号我, rawContent: "{}", status: "confirmed", customerId: 客户, followUpId: f.id } });
   const 态 = 初始态({ 模式: "已写入", 客户名: "星河", 要点: "聊了报价", 附: opts.附 ? [{ 序号: 0, 类: "图片", 名: "a.png", 识出: opts.无字 ? null : "报价单", 附件id: "att1" }] : [], 待办卡: opts.待办卡 ?? [], 写入内容: opts.内容 ?? "聊了报价" });
-  if (opts.附) 态.条 = [{ 谁: "甲", 时间: "2026-01-01 10:00", 类: "文字", 文: "你好" }, { 谁: "甲", 时间: "2026-01-01 10:01", 类: "图片", 文: "", 文件: "a.png" }];
+  if (opts.附) 态.条 = [{ 谁: "甲", 时间: "2000-01-01 10:00", 类: "文字", 文: "你好" }, { 谁: "甲", 时间: "2000-01-01 10:01", 类: "图片", 文: "", 文件: "a.png" }];
   if (opts.附) 态.图字 = [["a.png", "报价单"]];
   const 消息号 = `om_${行.id}`;
   await 存态(行.id, { ...态, 消息号 });

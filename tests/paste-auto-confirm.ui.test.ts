@@ -45,7 +45,7 @@ beforeAll(async () => {
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col">{x}</div></BusinessProvider></App></ConfigProvider>;
     window.__render=(自动=true)=>root.render(包(<ProposalCard proposal={卡('p1')} 记号="home:t1:p1" 自动确认={自动}/>));
     window.__批=()=>root.render(包(<ProposalBatch proposals={[卡('p1'),卡('p2')]} 记号前缀="home:t2"/>));
-    const 待办=(id)=>({id,kind:'add_plan',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',subject:'回访',plannedAt:new Date().toISOString(),method:'电话'});
+    const 待办=(id)=>({id,kind:'add_plan',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',subject:'回访',plannedAt:new Date(946861200000).toISOString(),method:'电话'});
     window.__批直写=()=>root.render(包(<ProposalBatch proposals={[待办('p0'),卡('p1')]} 记号前缀="home:t3" 自动确认卡id="p1"/>));
     window.__卸=()=>root.render(<div id="空"/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;

@@ -7,6 +7,7 @@
  * 写入（写前确认 / 选人）靠入站行状态 draft → processing 抢占（挑客户写入 里）。
  * 发卡 / 更新卡片失败不抛：调用方退回文字回执。不看真实今天：现在由调用方传。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -271,7 +272,7 @@ async function 真搜(名: string, 我: string): Promise<string[]> {
   const r = await 找人详(名, await 号码脱敏器(我), (v) => v, 我);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);
   // 再过一遍带范围的 prisma：看不见的不当候选
-  const 见 = await prisma.customer.findMany({ where: { id: { in: ids } }, select: { id: true } });
+  const 见 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
   return 见.map((c) => c.id);
 }
 

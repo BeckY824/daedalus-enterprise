@@ -208,9 +208,9 @@ describe("重名查全：同一把规整键（去全部空白、转小写）比�
     const a = await 建客户("某某公司", { name: "Aaa Bbb" });
     const 批 = Array.from({ length: 80000 }, (_, i) => ({ customerId: a.id, name: `名${i}` }));
     for (let i = 0; i < 批.length; i += 5000) await prisma.contact.createMany({ data: 批.slice(i, i + 5000) });
-    const t0 = Date.now();
+    const t0 = performance.now();
     const r = await 问("aaa  bbb 说下周发货", [跟进卡(a.id)]);
-    const ms = Date.now() - t0;
+    const ms = performance.now() - t0;
     expect(r.状态).toBe("唯一");
     expect(ms).toBeLessThan(5000);
   }, 120_000);
