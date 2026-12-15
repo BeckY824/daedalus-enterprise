@@ -295,6 +295,20 @@ it("暗黑：抽屉是暗底、标题是浅色字", async () => {
   await page.close();
 });
 
+it.each([true, false])("抽屉里面那层 .ant-drawer-section 的底：暗色 = --panel（不再是 antd 的浅色白板），浅色不动（暗色=%s）", async (暗) => {
+  const { page } = await 打开(三条, { 暗 });
+  await 铃(page).click();
+  await expect.poll(() => page.locator(".notice-item").count()).toBe(3);
+  const r = await page.locator(".notice-drawer .ant-drawer-section").first().evaluate((e) => {
+    const 探 = document.createElement("i"); 探.style.background = "var(--panel)"; document.body.appendChild(探);
+    const 板 = getComputedStyle(探).backgroundColor; 探.remove();
+    return { 底: getComputedStyle(e).backgroundColor, 板 };
+  });
+  if (暗) expect(r.底).toBe(r.板);
+  else expect(r.底).not.toBe("rgba(0, 0, 0, 0)"); // 浅色不被这条规则改：保持 antd 自己的底
+  await page.close();
+});
+
 it("减弱动态：抽屉打开不走过渡，一点就到位", async () => {
   const { page, errors } = await 打开(三条, { 减弱: true });
   await 铃(page).click();
