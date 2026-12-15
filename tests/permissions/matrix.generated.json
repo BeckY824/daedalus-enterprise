@@ -239,7 +239,7 @@
       "src/lib/enterprise/import-perm.ts": "cd611728d3ccde23",
       "src/lib/enterprise/lead-assign.ts": "fc66e4b6a10be562",
       "src/lib/enterprise/lead-full-notice.ts": "874d3e0788612cbb",
-      "src/lib/enterprise/leave-manual-assign.ts": "c97632b56cdd92c1",
+      "src/lib/enterprise/leave-manual-assign.ts": "33cdc5a9f0219636",
       "src/lib/enterprise/line-viewer.ts": "f1760b398b300349",
       "src/lib/enterprise/list-cols-table.ts": "7bfaa1ec27b7b6d6",
       "src/lib/enterprise/log-scope.ts": "32f5052abe2fa5fa",
