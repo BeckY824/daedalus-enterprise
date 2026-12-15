@@ -15,7 +15,7 @@ function 拼PDF(页们: { 字?: string[]; jpeg?: Uint8Array; w?: number; h?: num
   const 偏: number[] = [];
   let 长 = 0;
   const 写 = (x: string | Uint8Array) => { const b = typeof x === "string" ? Buffer.from(x, "latin1") : x; 块.push(b); 长 += b.length; };
-  const 物 = (n: number, 体: string | Uint8Array[]) => { 偏[n] = 长; 写(`${n} 0 obj\n`); for (const x of Array.isArray(体) ? 体 : [体]) 写(x); 写("\nendobj\n"); };
+  const 物 = (n: number, 体: string | (string | Uint8Array)[]) => { 偏[n] = 长; 写(`${n} 0 obj\n`); for (const x of Array.isArray(体) ? 体 : [体]) 写(x); 写("\nendobj\n"); };
   写("%PDF-1.4\n");
   const 页号 = 页们.map((_, i) => 4 + i * 3);
   物(1, "<< /Type /Catalog /Pages 2 0 R >>");
