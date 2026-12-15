@@ -1,0 +1,34 @@
+"use client";
+
+import { useState } from "react";
+import { Button, Input, Select, Typography } from "antd";
+import { 交接人工指定 } from "./actions";
+
+/** 人工指定（T-0384）：全公司找不到别的能接手的人、且我是系统管理员时服务端才给；候选 = 被暂停但能放行的在职成员 */
+export type 人工料 = { 候选: { id: string; name: string; 话: string }[] };
+
+/** 离职交接卡里的「人工指定」一行：只在服务端判定找不到人时才会渲染；原因必填；服务端另有同一道判断，这里只是入口 */
+export function 人工指定({ 人, 候选, 单条等确认, 忙, 做 }: {
+  人: string;
+  候选: 人工料["候选"];
+  单条等确认: number;
+  忙: boolean;
+  做: (key: string, f: () => ReturnType<typeof 交接人工指定>) => Promise<{ ok: boolean; error?: string }>;
+}) {
+  const [给, set给] = useState<string | undefined>();
+  const [因, set因] = useState("");
+  const 交 = () => 做("manual", async () => {
+    const r = await 交接人工指定(人, 给 ?? "", { 全部: true }, 因);
+    if (r.ok) { set给(undefined); set因(""); }
+    return r;
+  });
+  return (
+    <div className="ofb-manual" data-testid={`ho-manual-${人}`}>
+      <Typography.Text type="secondary" className="ofb-manual-t">全公司现在找不到能接手的人（都被暂停接收）。系统管理员可人工指定一位，必须写明原因，会留记录；TA 仍要确认才生效。回避期内的人不能选</Typography.Text>
+      <Select className="ofb-manual-pick" showSearch optionFilterProp="label" placeholder="选被暂停的接手人" value={给} onChange={set给} popupMatchSelectWidth={false}
+        options={候选.filter((u) => u.id !== 人).map((u) => ({ value: u.id, label: `${u.name}（${u.话}）` }))} />
+      <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={因} onChange={(e) => set因(e.target.value)} />
+      <Button disabled={!给 || !因.trim() || 单条等确认 > 0} loading={忙} onClick={交}>人工指定并全部交给</Button>
+    </div>
+  );
+}
