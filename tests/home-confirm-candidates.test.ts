@@ -1,0 +1,123 @@
+/**
+ * T-0392 首页 AI 确认卡：重名 / 很像的客户候选。
+ * 钉住：没重名 = 不返回候选（卡上不多一步）；候选最多 5 位、重名排前、带编号；候选过可见范围（销售看不到同事名下的）；
+ *       换人写入：只能换到最初那位的候选里，写到点的那位，不在候选里就拒；服务端按库里的客户落，不信卡上的名字。
+ * 数据全是编造的，不涉及日期。
+ */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { resetDb } from "./reset";
+
+const 当前 = { id: "" };
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+vi.mock("@/lib/auth", async (原) => ({
+  ...(await 原<object>()),
+  requireUser: async () => ({ id: 当前.id, name: "测试员", email: "t", role: "SALES", title: "" }),
+}));
+vi.mock("@/lib/business", async (原) => ({ ...(await 原<object>()), getBusiness: async () => ({ customer: "客户" }) }));
+
+import { 名字很像, 像的客户们 } from "@/lib/enterprise/customer-lookalike";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 补内贸线 } from "./helpers/seed-line";
+import { 取候选客户们 } from "@/app/(app)/dashboard/candidates";
+import { applyProposal } from "@/app/(app)/dashboard/apply";
+
+afterAll(async () => { await prisma.$disconnect(); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+let 甲: string;
+let 乙: string;
+const 造 = (name: string, 负责人: string, customerNo: number) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 负责人, customerNo } });
+
+beforeEach(async () => {
+  await resetDb();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  const a = await prisma.user.create({ data: { email: "a@t", name: "小甲", role: "SALES", title: "销售", password: "x" } });
+  const b = await prisma.user.create({ data: { email: "b@t", name: "小乙", role: "SALES", title: "销售", password: "x" } });
+  甲 = a.id;
+  乙 = b.id;
+  await prisma.entMember.createMany({ data: [{ userId: 甲, bizRole: "sales" }, { userId: 乙, bizRole: "sales" }] });
+  invalidateSettingsCache();
+  await setSetting("enterprise.rule.org_scope", true);
+  忘掉企业版范围();
+  await 补内贸线();
+  当前.id = 甲;
+});
+
+describe("名字很像", () => {
+  it("规整后一样、或一个整个包含在另一个里（至少 2 个字）才算", () => {
+    expect(名字很像("星河贸易", "星河 贸易")).toBe(true);
+    expect(名字很像("星河贸易", "星河贸易有限公司")).toBe(true);
+    expect(名字很像("星河贸易", "晨光贸易")).toBe(false);
+    expect(名字很像("星", "星河贸易")).toBe(false);
+    expect(名字很像("", "星河贸易")).toBe(false);
+  });
+});
+
+describe("候选客户们", () => {
+  it("没重名：返回 null，卡上不多一步", async () => {
+    const c = await 造("星河贸易", 甲, 1);
+    await 造("晨光贸易", 甲, 2);
+    expect(await 以谁的身份(甲, () => 取候选客户们(c.id))).toBeNull();
+  });
+
+  it("重名 / 很像：带编号、最多 5 位、重名排前", async () => {
+    const c = await 造("星河贸易", 甲, 1);
+    for (let i = 0; i < 6; i++) await 造("星河贸易有限公司", 甲, 10 + i);
+    const 同名 = await 造("星河贸易", 甲, 99);
+    const r = await 以谁的身份(甲, () => 取候选客户们(c.id));
+    expect(r!.候选).toHaveLength(5);
+    expect(r!.候选[0].id).toBe(同名.id);
+    expect(r!.候选[0].文).toContain("NO.00099");
+    expect(r!.本人).toContain("NO.00001");
+    expect(r!.候选.map((x) => x.id)).not.toContain(c.id);
+  });
+
+  it("候选过可见范围：销售看不到同事名下的重名客户", async () => {
+    const c = await 造("星河贸易", 甲, 1);
+    const 他人 = await 造("星河贸易", 乙, 2);
+    const 自己另一位 = await 造("星河贸易", 甲, 3);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toContain(自己另一位.id);
+    expect(ids).not.toContain(他人.id);
+  });
+});
+
+describe("换人写入", () => {
+  const 卡 = (客户id: string, 换自?: string) => ({ id: "p1", kind: "add_plan" as const, customerId: 客户id, customerName: "星河贸易", reason: "测试", subject: "回访", plannedAt: "2030-01-01", method: "电话", ...(换自 ? { 换自 } : {}) });
+
+  it("换成候选里的那位：写到点的那位，不写原来那位", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 新 = await 造("星河贸易", 甲, 2);
+    const r = await 以谁的身份(甲, () => applyProposal(卡(新.id, 原.id)));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(await defaultClient.followPlan.count({ where: { customerId: 新.id } })).toBe(1);
+    expect(await defaultClient.followPlan.count({ where: { customerId: 原.id } })).toBe(0);
+  });
+
+  it("换的这位不在最初那位的候选里：不写", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 无关 = await 造("晨光贸易", 甲, 2);
+    const r = await 以谁的身份(甲, () => applyProposal(卡(无关.id, 原.id)));
+    expect(r.ok).toBe(false);
+    expect(await defaultClient.followPlan.count()).toBe(0);
+  });
+
+  it("换的这位我看不见（同事名下）：不写", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 他人 = await 造("星河贸易", 乙, 2);
+    const r = await 以谁的身份(甲, () => applyProposal(卡(他人.id, 原.id)));
+    expect(r.ok).toBe(false);
+    expect(await defaultClient.followPlan.count()).toBe(0);
+  });
+
+  it("没换人（没有换自）：照旧写原来那位", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    await 造("星河贸易", 甲, 2);
+    const r = await 以谁的身份(甲, () => applyProposal(卡(原.id)));
+    expect(r.ok, JSON.stringify(r)).toBe(true);
+    expect(await defaultClient.followPlan.count({ where: { customerId: 原.id } })).toBe(1);
+  });
+});

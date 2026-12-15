@@ -45,6 +45,7 @@ import { 是项目卡, type 项目卡 } from "@/lib/agent/project-proposals";
 import { 做项目卡, 撤回画像卡 } from "@/lib/agent/apply-project";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import { 删回款 } from "../projects/payment-actions";
+import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 认渠道, 候选说明 } from "@/lib/enterprise/channel-match";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -523,6 +524,8 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if (input?.kind !== "add_lead" && input?.kind !== "update_channel") {
     const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: 显名列 });
     if (!found) return { ok: false, error: `这条${b.customer}已被删除` };
+    const 换错 = await 换人核对(input.换自, found.id); // T-0392：卡上换过人，换的这位必须还在最初那位的候选里
+    if (换错) return { ok: false, error: 换错 };
     // 操作日志里叫这位：全称或显名（11-19 口径：有全称照旧写全称，没全称兜简称 → 客户编号）；卡上照旧叫显名
     c = { id: found.id, name: 全称或显名(found) };
   }

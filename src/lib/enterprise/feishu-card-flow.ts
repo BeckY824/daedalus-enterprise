@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
+import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
 import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 条数统计, type 微信条 } from "./wechat-zip";
@@ -19,7 +20,7 @@ import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
 
-export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null };
+export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 export type 卡片态 = {
   模式: "已写入" | "写前确认" | "选人";
   消息号: string | null;
@@ -179,8 +180,25 @@ export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
 
+/**
+ * T-0394：点「写入」之前就把存不进去的附件挑出来：单个超过附件上限的、多到一条放不下的，不列进勾选，
+ * 进「没存进附件」那一行并写原因。只看暂存时记下的大小，不读文件。写入后挂附件时不会再碰到它们，结果行也就不重复说
+ */
+export function 先挑掉存不了的附件(附: 附项[], 没存: { 名: string; 原因: string }[]): { 附: 附项[]; 没存: { 名: string; 原因: string }[] } {
+  const 余: 附项[] = [];
+  const 新没存 = 没存.map((m) => ({ ...m }));
+  for (const a of 附) {
+    if (typeof a.大小 === "number" && a.大小 > 附件上限字节) 新没存.push({ 名: a.名, 原因: `${读大小(a.大小)}，超过单个 ${读大小(附件上限字节)} 的上限` });
+    else 余.push(a);
+  }
+  const 收 = 余.slice(0, 每条最多);
+  for (const a of 余.slice(每条最多)) 新没存.push({ 名: a.名, 原因: `一条最多挂 ${每条最多} 个附件` });
+  return { 附: 收, 没存: 新没存 };
+}
+
 export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
+  const 挑 = 先挑掉存不了的附件(x.附, x.微?.没存 ?? []);
   const 态: 卡片态 = {
     模式: x.模式,
     消息号: null,
@@ -189,12 +207,12 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     ...(x.写入内容 !== undefined ? { 写入内容: x.写入内容 } : {}),
     ...(x.AI要点 ? { AI要点: x.AI要点.slice(0, 600) } : {}),
     文字条数: 统 ? 统.文字 + 统.链接 : 1,
-    附: x.附,
+    附: 挑.附,
     勾: [],
     条: x.微 ? x.微.条 : null,
     图字: x.微 ? [...x.微.图字.entries()] : [],
     待办卡: x.待办卡 ?? [],
-    没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
+    没存: 挑.没存,
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };
   const 定 = 定其余(态);
