@@ -357,6 +357,26 @@ describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项�
     expect(草.候选).not.toContain(客户);
   });
 
+  it("选甲 → 不是这位 → 选乙 → 不是这位：甲仍在候选里（只去掉当前这位）", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const 另 = await prisma.customer.create({ data: { name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
+    for (const n of ["另项目一", "另项目二"]) await prisma.project.create({ data: { name: n, customerId: 另.id, ownerId: 我, creatorId: 我 } });
+    const { 行, 消息号 } = await 选人行();
+    const 旧 = JSON.parse((await 读(行.id)).draftJson!) as Record<string, unknown>;
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...旧, 候选: [客户, 另.id] }) } });
+    await 跑(点(消息号, "pick", 0)); // 选甲（客户）
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    let 草 = JSON.parse((await 读(行.id)).draftJson!) as { 候选: string[] };
+    expect(草.候选).toEqual([另.id]);
+    await 跑(点(消息号, "pick", 0)); // 选乙（另）
+    expect(读卡片态((await 读(行.id)).draftJson)!.模式).toBe("写前确认");
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    草 = JSON.parse((await 读(行.id)).draftJson!) as { 候选: string[] };
+    expect(草.候选).toContain(客户);
+    expect(草.候选).not.toContain(另.id);
+  });
+
   it("项目按钮字：太长只截项目名、阶段保留；同名同阶段加项目编号", () => {
     const 长 = { id: "p_long1234", 名: "某某超长智能装备制造有限公司华东区二期扩产改造项目名字特别特别长", 辅: "商机 · 方案报价" };
     const 字 = 项目钮字(长, [长]);

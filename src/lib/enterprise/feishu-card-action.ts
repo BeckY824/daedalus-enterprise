@@ -334,12 +334,15 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       // 转选项目时留住了原来的候选：点错这位后并回来，不只剩昵称搜出来的那几位
       const 昵称们 = await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[]);
       const 原候选 = 读草稿(行.draftJson)?.候选 ?? [];
-      const 候 = [...new Set([...原候选, ...昵称们])].filter((c) => c !== 行.customerId);
-      const 原因 = "没认出是哪位客户，请选一位";
       const 旧 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>;
+      // 选甲 → 不是 → 选乙 → 不是：只去掉当前这位，之前点掉的甲要回到候选里，所以另存一份「出现过的全部候选」
+      const 出现过 = Array.isArray(旧.候选全) ? (旧.候选全 as unknown[]).filter((c): c is string => typeof c === "string") : [];
+      const 候选全 = [...new Set([...出现过, ...原候选, ...昵称们, ...(行.customerId ? [行.customerId] : [])])];
+      const 候 = 候选全.filter((c) => c !== 行.customerId);
+      const 原因 = "没认出是哪位客户，请选一位";
       const AI要点 = String((读草稿(行.draftJson)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
       const 新态: 卡片态 = { ...去项目(态), 模式: "选人", 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
-      await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { draftJson: JSON.stringify({ ...旧, 候选: 候, 原因, 卡片态: 新态 }) } });
+      await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { draftJson: JSON.stringify({ ...旧, 候选: 候, 候选全, 原因, 卡片态: 新态 }) } });
       return { 态: 新态 };
     }
   }
