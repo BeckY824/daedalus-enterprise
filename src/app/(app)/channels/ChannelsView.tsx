@@ -30,7 +30,7 @@ import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
-import ChannelDash from "./ChannelDash";
+import ChannelDash, { 百分 } from "./ChannelDash";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
@@ -438,7 +438,7 @@ export default function ChannelsView({
       if (无统计(r)) return 无;
       const s = 统计(r);
       const 率 = 市场合格率(s);
-      return 率 === null ? <Tooltip title="还没有市场判过的线索（开关打开前的线索不判、不回溯）">{无}</Tooltip> : <Tooltip title={`${s.市场判过 ?? 0} 条里 ${s.市场判合格 ?? 0} 条判合格`}><span className="chan-num">{转化率字(率)}</span></Tooltip>;
+      return 率 === null ? <Tooltip title="还没有市场判过的线索（开关打开前的线索不判、不回溯）">{无}</Tooltip> : <Tooltip title={`${s.市场判过 ?? 0} 条里 ${s.市场判合格 ?? 0} 条判合格`}><span className="chan-num">{百分(率)}</span></Tooltip>;
     },
   });
   /**
@@ -452,7 +452,7 @@ export default function ChannelsView({
       if (无统计(r)) return 无;
       const s = 统计(r);
       const 率 = SQL有效率(s);
-      return 率 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <Tooltip title={`${s.已判定} 条里 ${s.有效线索} 条判有效`}><span className="chan-num">{转化率字(率)}</span></Tooltip>;
+      return 率 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <Tooltip title={`${s.已判定} 条里 ${s.有效线索} 条判有效`}><span className="chan-num">{百分(率)}</span></Tooltip>;
     },
   });
   const 本位 = (x: { 币种: string; 合计: number }[]) => x.find((y) => y.币种 === b.currency)?.合计 ?? 0;
@@ -700,7 +700,7 @@ export default function ChannelsView({
   const 主名列宽 = Math.min(名字最宽, Math.max(180, ...主行们.map((r) => 名字宽(r.name) + (r.历史 || !r.active ? 84 : 0))));
   const 主列表: 列<主渠道汇总>[] = [
     {
-      title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 常驻: true,
+      title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => (
         // 名字可缩、标签不缩：超长主渠道名省略，「历史渠道」「已停用」不被挤出格子（1024 宽量过）
         <span className="chan-tags" style={{ display: "flex", alignItems: "center", flexWrap: "nowrap", minWidth: 0, maxWidth: "100%" }}>
@@ -720,10 +720,10 @@ export default function ChannelsView({
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
     {
-      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, ellipsis: true,
+      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
-    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
+    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, 最小宽: 84, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
     { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
     ...(判开 ? [市场列<主渠道汇总>(`${市场说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`), SQL列<主渠道汇总>(`${销售说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`)] : []),
@@ -744,7 +744,7 @@ export default function ChannelsView({
       },
     },
     ...(不问归属 ? [] : [{
-      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120,
+      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120, 最小宽: 104,
       render: (_: unknown, r: 主渠道汇总) => (r.负责人id ? <UserCell name={r.负责人 ?? "已不在的成员"} size={24} /> : 无),
     } as 列<主渠道汇总>]),
     // 行尾「编辑」：改这个主渠道的名字、负责人、渠道属性（能管渠道的人才有；还没补挂主渠道的老渠道那几行没有）
