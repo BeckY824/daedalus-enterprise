@@ -24,7 +24,7 @@
   "app/(app)/notice-actions.ts": 1,
   "app/(app)/overview/project-stats.ts": 3,
   "app/(app)/pool/actions.ts": 7,
-  "app/(app)/pool/page.tsx": 1,
+  "app/(app)/pool/pool-body.tsx": 1,
   "app/(app)/projects/[id]/load.ts": 1,
   "app/(app)/projects/commission-actions.ts": 2,
   "app/(app)/projects/handover/page.tsx": 1,

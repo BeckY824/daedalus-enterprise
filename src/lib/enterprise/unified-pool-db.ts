@@ -16,11 +16,13 @@
  * 项目行一律客户池；同一位客户的几行在 筛排 里并成一行（并客户池），补这一页 按里面每个项目补完再并
  */
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
+import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
-import { 别线数SQL, 取别线一段SQL, type 别线切分, 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { 别线数SQL, 取别线一段SQL, type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
+import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
+
 import { 库里有历史隐藏标记 } from "./history-hide";
 import { 按主键取没删的 } from "./soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
@@ -208,7 +210,7 @@ async function 公海客户属性名单(): Promise<{ 商机: string[]; 订单: s
     try { return await defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(true), ...值); }
     catch (e) { if (!/no such index/i.test(String(e))) throw e; 只警告一次("属性名单", e); return defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(false), ...值); }
   };
-  const 行们 = await 缓存分组数(句体(false), 值, 取);
+  const 行们 = await 缓存分组数(句体(false), 值, 取, undefined, ["Project", "CustomerPool"]);
   const 商机: string[] = [], 订单: string[] = [];
   for (const x of 行们) (Number(x.位) === 1 ? 商机 : 订单).push(x.id);
   return { 商机, 订单 };
@@ -264,7 +266,7 @@ function 只警告一次(哪处: string, e: unknown) {
 async function 项目公海候选(): Promise<string[] | null> {
   const 句 = `SELECT p.id AS id FROM "Project" p INDEXED BY "Project_hide_cover_idx" WHERE p."pooledAt" IS NOT NULL AND p."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = p."customerId")`;
   try {
-    return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句))).map((r) => r.id);
+    return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句), undefined, ["Project", "CustomerPool"])).map((r) => r.id);
   } catch (e) {
     只警告一次("项目公海候选", e);
     return null;
@@ -604,10 +606,9 @@ async function 回避掉的公海客户(): Promise<string[]> {
   return ids.filter((id) => !看得到.has(id));
 }
 
-type 分组行 = { 属性: string; 快捷: string | null; 不全: number | bigint | null; n: number | bigint };
 
-/** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算） */
-export const 候选上限 = 4000;
+/** 项目名对上的候选客户超过这个数，退回按公海全部项目比（候选太多时点名取不划算；1216 实测 7 千位候选点名取 ~0.4 s、取全部 7 万项目 ~1 s，上限从 4000 提到 2 万） */
+export const 候选上限 = 20000;
 
 /**
  * 每个词各一份「项目名对上的客户 id」（读公海页_库里分页 用）。口径同改前：客户名下各人看得到的项目按创建先后用「、」连起来，每段按 公海分段名中 比。
@@ -646,12 +647,6 @@ async function 整号词没人对上(筛: 客户行筛): Promise<boolean> {
   return false;
 }
 
-/** 带关键词的：整句现数（人人的词不同，缓存不上） */
-function 现数分组(筛: 客户行筛): Promise<分组行[]> {
-  const q = 分组数SQL(筛);
-  return prisma.$queryRawUnsafe<分组行[]>(q.sql, ...q.值);
-}
-
 /**
  * 没关键词的：拆开数（第四轮 11-14，unified-pool-sql.ts 按快捷分组数SQL 上面那段），每一份进短时缓存（pool-count-cache.ts：键是整句 + 参数，写过库就作废）。
  * 全部那份不带回避的人，30 人共用一个键，3 秒里只现数一次（同一刻没命中的一起等同一个）；回避的人另减自己排掉的那几位（几十上百位，走主键）
@@ -665,10 +660,10 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
       筛.商机.length || 筛.订单.length ? prisma.$queryRawUnsafe<分组行[]>(非线索.sql, ...非线索.值) : [],
     ]);
     return 合分组(a, b);
-  }, 计数存活毫秒);
+  }, 计数存活毫秒, 公海数依赖);
   if (!筛.排掉.length) return 全部;
   const 排 = 排掉分组数SQL(筛);
-  const [全, 掉] = await Promise.all([全部, 缓存分组数(排.sql, 排.值, () => prisma.$queryRawUnsafe<分组行[]>(排.sql, ...排.值), 计数存活毫秒)]);
+  const [全, 掉] = await Promise.all([全部, 缓存分组数(排.sql, 排.值, () => prisma.$queryRawUnsafe<分组行[]>(排.sql, ...排.值), 计数存活毫秒, 公海数依赖)]);
   return 减分组(全, 掉);
 }
 
@@ -682,7 +677,7 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
   const 大 = 按快捷分组数含隐SQL(筛);
   const 有非线索 = 筛.商机.length > 0 || 筛.订单.length > 0;
   const 非默认 = 非线索分组数SQL(筛), 非全 = 非线索分组数SQL(全筛);
-  const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值), 计数存活毫秒);
+  const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值), 计数存活毫秒, 公海数依赖);
   const [大行, 非默认行, 非全行] = await Promise.all([
     取<{ 快捷: string | null; 不全: number | bigint | null; 隐: number | bigint | null; n: number | bigint }>(大),
     有非线索 ? 取<分组行>(非默认) : [],
@@ -702,16 +697,6 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
     默认 = 减分组(默认, 掉默认);
     全 = 减分组(全, 掉全);
   }
-  const 合 = (xs: readonly 分组行[]) => xs.reduce((a, g) => a + Number(g.n), 0);
-  return { 默认, 隐藏数: Math.max(0, 合(全) - 合(默认)) };
-}
-
-/**
- * 带关键词、默认隐藏生效时（E-829）：关键词整句现数，默认（排掉被隐藏的）和开关打开各数一遍，被隐藏数 = 两者合计之差（同 拆开数分组带隐 的口径）。
- * 两句各自带回避的人（排掉）、关键词、来源等全部筛选，和公海页同一套
- */
-export async function 现数分组带隐(筛: 客户行筛): Promise<{ 默认: 分组行[]; 隐藏数: number }> {
-  const [默认, 全] = await Promise.all([现数分组(筛), 现数分组({ ...筛, 显示历史导入: true })]);
   const 合 = (xs: readonly 分组行[]) => xs.reduce((a, g) => a + Number(g.n), 0);
   return { 默认, 隐藏数: Math.max(0, 合(全) - 合(默认)) };
 }
@@ -737,13 +722,15 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
   const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
+  const 项目读 = 词 ? await 项目读条件(defaultClient) : null;
   const [名单, 排掉, 有历史隐藏, 项目名对上] = await Promise.all([
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
     回避掉的公海客户(),
     sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
-    词 ? 各词项目名对上(词们, 框客户) : [],
+    // 各人看得到的项目不同：键带本人 id；依赖公海那几张表 + 组织 / 设置（可见范围的来源），写过作废、3 秒存活
+    词 ? 缓存分组数("项目名对上", [me.id, 项目读, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"]) : [],
   ]);
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);
@@ -763,7 +750,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const 带隐 = 没人对上 ? { 默认: [] as 分组行[], 隐藏数: 0 } : 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
     const 组 = (带隐 ? 带隐.默认 : 没人对上 ? [] : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
     const 别客户数 = 带别线
-      ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值), 计数存活毫秒))[0]?.n ?? 0)
+      ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值), 计数存活毫秒, 公海数依赖))[0]?.n ?? 0)
       : 0;
     return { 带隐, 组, 别客户数 };
   };
