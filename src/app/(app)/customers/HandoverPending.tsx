@@ -138,7 +138,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-who">{`「${h.发起人}」→ 你`}</span>
               {名单(h)}
               <span className="cu-ho-desc">
-                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : h.reason ? `转让原因：${h.reason}` : ""}
+                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>

@@ -16,7 +16,7 @@ import { useBusiness } from "@/lib/business-client";
 import type { 离职待交接, 交接客户, 交接项目, 等确认 } from "@/lib/enterprise/offboard-handover";
 import { deactivateUser } from "../../settings/actions";
 import { 撤回交接, 改接手人 } from "../../customers/handover-actions";
-import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线 } from "./actions";
+import { 交接客户 as 交客户, 交接项目 as 交项目, 交接全部, 交接平均, 交接前留别线, 交接人工指定 } from "./actions";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
 import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, type 交接筛选, type 筛选键 } from "@/lib/enterprise/handover-filter";
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
@@ -25,7 +25,9 @@ import FilterSelect from "@/components/FilterSelect";
 import { 筛人们, 分页 } from "./people-filter";
 import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count";
 
-type 人 = { id: string; name: string };
+type 人 = { id: string; name: string; /** 被管理员暂停接收的原因：有 = 下拉置灰（服务端另有同一道拦） */ 暂停话?: string };
+/** 人工指定（T-0384）：全公司找不到别的能接手的人、且我是系统管理员时服务端才给；候选 = 被暂停但能放行的在职成员 */
+type 人工料 = { 候选: { id: string; name: string; 话: string }[] };
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
 
 /**
@@ -34,7 +36,8 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id }: {
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
+  人工?: 人工料 | null;
   /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
@@ -94,7 +97,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         <Card><Empty description="没有符合条件的离职成员" /></Card>
       ) : 人们.length ? (
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          {本页.map((p) => <PersonCard key={p.id} p={p} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
+          {本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
         </Space>
       ) : (
         <Card><Empty description="没有待交接的离职成员" /></Card>
@@ -137,12 +140,12 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
       style={{ minWidth: 0, ...style }}
       popupMatchSelectWidth={false}
       notFoundContent={无人话}
-      options={候选.filter((u) => u.id !== 不要).map((u) => ({ value: u.id, label: u.name }))}
+      options={候选.filter((u) => u.id !== 不要).map((u) => (u.暂停话 ? { value: u.id, label: `${u.name}（${u.暂停话}）`, disabled: true } : { value: u.id, label: u.name }))}
     />
   );
 }
 
-function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false }: { 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const b = useBusiness();
   const router = useRouter();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
@@ -194,6 +197,15 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
   const [改, set改] = useState<等确认 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const 名 = (id: string) => 候选.find((u) => u.id === id)?.name ?? "";
+
+  /** 人工指定（T-0384）：只在服务端判定全公司找不到别的能接手的人、我是系统管理员时才有 人工；原因必填 */
+  const [人工给, set人工给] = useState<string | undefined>();
+  const [人工因, set人工因] = useState("");
+  const 人工交 = () => 做("manual", async () => {
+    const r = await 交接人工指定(p.id, 人工给 ?? "", { 全部: true }, 人工因);
+    if (r.ok) { set人工给(undefined); set人工因(""); }
+    return r;
+  });
 
   /** 成了回 { ok:true }（行里自己变「等 X 确认」/ 回到可交，不弹提示）；没成原因写在卡顶，也回给调用的确认组件 */
   async function 做(key: string, f: () => Promise<{ ok: true; message?: string; 留别线?: number } | { ok: false; error: string }>): Promise<{ ok: boolean; error?: string }> {
@@ -396,6 +408,15 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
             : 筛着
               ? (不动话 && <Typography.Text type="secondary" className="ls-ho-avg-p">{不动话}</Typography.Text>)
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
+        </div>
+      )}
+      {人工 && !p.整包 && !p.交接中 && (
+        <div className="ofb-manual" data-testid={`ho-manual-${p.id}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>全公司现在找不到能接手的人（都被暂停接收）。系统管理员可人工指定一位，必须写明原因，会留记录；TA 仍要确认才生效。回避期内的人不能选</Typography.Text>
+          <Select className="ofb-manual-pick" showSearch optionFilterProp="label" placeholder="选被暂停的接手人" value={人工给} onChange={set人工给} popupMatchSelectWidth={false} style={{ width: 240 }}
+            options={人工.候选.filter((u) => u.id !== p.id).map((u) => ({ value: u.id, label: `${u.name}（${u.话}）` }))} />
+          <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={人工因} onChange={(e) => set人工因(e.target.value)} style={{ width: 280 }} />
+          <Button disabled={!人工给 || !人工因.trim() || p.单条等确认 > 0} loading={忙 === "manual"} onClick={人工交}>人工指定并全部交给</Button>
         </div>
       )}
       {p.客户.length > 0 && (

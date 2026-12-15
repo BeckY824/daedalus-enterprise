@@ -17,6 +17,7 @@ import { type 交接对象, 交接挡, 能交接, 离职交接留别线数, 平�
 import { 整理线筛选 as 整理筛选, 筛了 as 筛选了, type 线筛选 as 交接筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 留别线话 } from "@/lib/enterprise/owner-same-line-core";
 import { 交接通知 } from "@/lib/enterprise/notice-sources";
+import { 人工指定闸, 记人工原因 } from "@/lib/enterprise/leave-manual-assign";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 type 结果 = { ok: true; message: string; 交接?: string; /** 别线项目留在原负责人名下的个数（1212A-70f） */ 留别线?: number } | { ok: false; error: string };
@@ -135,4 +136,49 @@ export async function 交接前留别线(fromId: string, toId: string, 对象?: 
   if (typeof fromId !== "string" || typeof toId !== "string" || !fromId || !toId) return null;
   const 筛 = 对象?.筛 ? 整理筛选(对象.筛) : null;
   return 离职交接留别线数(fromId, toId, 对象 ? { ...(typeof 对象.客户 === "string" ? { 客户: 对象.客户 } : {}), ...(typeof 对象.项目 === "string" ? { 项目: 对象.项目 } : {}), ...(对象.全部 ? { 全部: true as const } : {}), 筛 } : undefined);
+}
+
+/**
+ * 全公司找不到别的能接手的人时，系统管理员人工指定一位（T-0384，规矩见 lib/enterprise/leave-manual-assign.ts）。
+ * 服务端重判：不是系统管理员 FORBIDDEN；还找得到人 / 没填原因 / 选的人不是「被暂停的在职成员」都拒；
+ * 身份、公海回避冷却、已分出只能销售、跨线照旧由 交接挡 判（回避 90 天绕不过去）。发起后仍要接手人确认；原因写进交接记录、操作日志、确认后的客户备注。
+ * 范围：一位客户 / 一个项目 / 全部（不带筛选）
+ */
+export async function 交接人工指定(fromId: string, toId: string, 范围: { 客户?: string; 项目?: string; 全部?: true }, 原因: string): Promise<结果> {
+  if (!企业版()) throw new Error("FORBIDDEN");
+  const me = await requireUser();
+  const 闸 = await 人工指定闸(me, typeof fromId === "string" ? fromId : "", toId, 原因);
+  if (闸 === "FORBIDDEN") throw new Error("FORBIDDEN");
+  // 先认人再看别的：不是能交接这位的人也 FORBIDDEN（和别的动作同一口径）
+  const 对象: 交接对象 = typeof 范围?.客户 === "string" && 范围.客户 ? { 客户: 范围.客户 } : typeof 范围?.项目 === "string" && 范围.项目 ? { 项目: 范围.项目 } : { 全部: true, 筛: null };
+  const 话 = await 交接挡(me, fromId, toId, 对象, undefined, { 人工放行: true });
+  if (话 === "FORBIDDEN") throw new Error("FORBIDDEN");
+  if (闸) return { ok: false, error: 闸 };
+  if (话) return { ok: false, error: 话 };
+  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [fromId, toId] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 从 = 名.get(fromId) ?? "", 给 = 名.get(toId) ?? "";
+  const reason = 记人工原因(原因);
+  let r: Awaited<ReturnType<typeof 发起交一位客户>>;
+  let 实体: { entity: "Customer" | "Project" | "User"; id: string; 说: string };
+  if (对象.客户) {
+    r = await 发起交一位客户(me, fromId, 对象.客户, toId, reason);
+    const 行 = await prisma.customer.findUnique({ where: { id: 对象.客户 }, select: 显名列 });
+    实体 = { entity: "Customer", id: 对象.客户, 说: `客户「${行 ? 客户显名(行) : ""}」` };
+  } else if (对象.项目) {
+    r = await 发起交一个项目(me, fromId, 对象.项目, toId, reason);
+    实体 = { entity: "Project", id: 对象.项目, 说: `项目「${(await prisma.project.findUnique({ where: { id: 对象.项目 }, select: { name: true } }))?.name ?? ""}」` };
+  } else {
+    r = await 发起全部交给(me, fromId, toId, null, reason);
+    实体 = { entity: "User", id: fromId, 说: `名下${r.ok ? r.段 : ""}全部` };
+  }
+  if (!r.ok) return r;
+  if (!r.交接) return { ok: true, message: "TA 名下已经没有要交的了" };
+  await recordAudit({
+    user: me, action: "handover", entity: 实体.entity, entityId: 实体.id,
+    summary: `离职交接（人工指定）：「${从}」${实体.说}交给「${给}」，等对方确认；全公司找不到别的能接手的人，系统管理员放行「${给}」（暂停接收），原因：${原因.trim()}${r.留别线 ? `；${留别线话(r.留别线)}` : ""}`,
+    detail: { from: fromId, to: toId, 交接: r.交接, 待确认: true, 人工指定: true, 原因: 原因.trim(), ...(r.留别线 ? { 留别线: r.留别线 } : {}) },
+  });
+  await 交接通知(me, r.交接, "发起");
+  刷新();
+  return { ok: true, message: 等确认(给) + (r.留别线 ? `；${留别线话(r.留别线)}` : ""), 交接: r.交接, ...(r.留别线 ? { 留别线: r.留别线 } : {}) };
 }

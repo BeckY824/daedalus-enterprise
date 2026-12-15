@@ -13,6 +13,7 @@ import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
+import { 暂停置灰话们 } from "@/lib/enterprise/leave-manual-assign";
 import { 取同线可选人, 取标签线数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
@@ -413,7 +414,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       要这一页行的（公海别线、原负责人领不回）接在 行P 后面——行没回来它们没法算，这是唯一的先后
     */
     // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
-    企 ? 公海分配候选(me) : undefined,
+    企 ? 公海分配候选(me, { 置灰: true }) : undefined,
     删除挡(me),
     // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
     企 && 能管公海(me, 删权限org)
@@ -476,6 +477,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
       公海分给={公海分给}
+      暂停话们={企 ? await 暂停置灰话们() : undefined}
       // 企业版能删的角色才摆删除（V3.5.1：系统管理员；销售、销管、渠运删自己负责的），不是自己负责的行不摆
       能删={删挡 == null}
       删不了ids={企 ? rows.filter((r) => !能删除(me, 删权限org, r.pool ? null : r.salesOwnerId)).map((r) => r.id) : []}

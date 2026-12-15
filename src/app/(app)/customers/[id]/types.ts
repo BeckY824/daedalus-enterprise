@@ -295,6 +295,8 @@ export type RecordProps = {
   /** 同事在他们项目上排的、我看不到的待办计划条数（P-看-12、P-界面-62：只给个数，不给标题、负责人、链接） */
   同事待办数?: number;
   users: 可选成员[];
+  /** 被管理员暂停接收的人 → 原因：转让弹窗下拉里置灰写原因（服务端另拦）；不是企业版 / 没人暂停 = 空 */
+  暂停话们?: Record<string, string>;
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */
   aiEnabled: boolean;

@@ -172,7 +172,14 @@ export function avatarColor(name: string): string {
   return `var(--avatar-${(h % avatarBg.length) + 1})`;
 }
 
-export type 可选成员 = { id: string; name: string; email: string };
+/** 暂停话：下拉里这位被管理员暂停接收时的原因（只有转让 / 换负责人 / 分配 / 离职交接的候选才会带；有 = 置灰不可选，服务端另有同一道拦） */
+export type 可选成员 = { id: string; name: string; email: string; 暂停话?: string };
+
+/** 给候选标上「被管理员暂停」的原因（转让 / 换负责人 / 分配的下拉用）：标了的由 成员选项 置灰；话们 = 服务端 暂停置灰话们 的结果，没有 = 原样 */
+export function 带暂停<T extends 可选成员>(users: T[], 话们?: Record<string, string>): T[] {
+  if (!话们 || !Object.keys(话们).length) return users;
+  return users.map((u) => (话们[u.id] ? { ...u, 暂停话: 话们[u.id] } : u));
+}
 
 /**
  * 把成员列表转成下拉选项。
@@ -182,9 +189,9 @@ export type 可选成员 = { id: string; name: string; email: string };
  * 所以**只给撞名的那几个**带出登录名区分。
  * 不撞名的保持原样：全都带上等于给每个人加噪音。
  */
-export function 成员选项(users: 可选成员[]): { value: string; label: string }[] {
+export function 成员选项(users: 可选成员[]): { value: string; label: string; disabled?: boolean }[] {
   const 叫 = 同名带邮箱(users);
-  return users.map((u) => ({ value: u.id, label: 叫.get(u.id)! }));
+  return users.map((u) => (u.暂停话 ? { value: u.id, label: `${叫.get(u.id)!}（${u.暂停话}）`, disabled: true } : { value: u.id, label: 叫.get(u.id)! }));
 }
 
 /**

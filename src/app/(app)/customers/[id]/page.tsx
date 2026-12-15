@@ -35,6 +35,7 @@ import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
+import { 暂停置灰话们 } from "@/lib/enterprise/leave-manual-assign";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
@@ -436,6 +437,7 @@ export default async function CustomerDetailPage({
       查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
+      暂停话们={企 ? await 暂停置灰话们() : undefined}
       转让同线={转让同线}
       channels={channels}
       aiEnabled={aiEnabled}
