@@ -26,6 +26,17 @@ describe("暂存", () => {
     expect(() => 暂存附件们("../x", [], 根)).toThrow();
     expect(读暂存清单("../x", 根)).toEqual([]);
   });
+  it("清过期：confirmed / failed 收到满 1 天再清（入站先标 confirmed 再挂附件，不能一见就删）", async () => {
+    for (const id of ["inbound00011", "inbound00012", "inbound00013"]) 暂存附件们(id, [{ 类: "文件", 名: "a.pdf", 字节: jpg }], 根);
+    const 现在 = new Date(1_000_000_000_000);
+    const 行: Record<string, { status: string; receivedAt: Date }> = {
+      inbound00011: { status: "confirmed", receivedAt: new Date(现在.getTime() - 3600_000) },
+      inbound00012: { status: "failed", receivedAt: new Date(现在.getTime() - 3600_000) },
+      inbound00013: { status: "confirmed", receivedAt: new Date(现在.getTime() - 86_400_000) },
+    };
+    expect(await 清过期暂存(async (id) => 行[id], 现在, 根)).toBe(1);
+    expect(fs.readdirSync(根).sort()).toEqual(["inbound00011", "inbound00012"]);
+  });
   it("清过期：7 天（注入时钟）/ 已忽略 / 行没了清，没到期的留", async () => {
     for (const id of ["inbound00001", "inbound00002", "inbound00003", "inbound00004"]) 暂存附件们(id, [{ 类: "文件", 名: "a.pdf", 字节: jpg }], 根);
     const 现在 = new Date(1_000_000_000_000);
@@ -43,6 +54,14 @@ describe("暂存", () => {
 });
 
 describe("挂到跟进", () => {
+  it("选中的暂存文件已不在 / 清单没了：记进 没存「文件已经不在了」，不静默滤掉", async () => {
+    暂存附件们(ID, [{ 类: "图片", 名: "a.jpg", 字节: jpg }, { 类: "文件", 名: "b.pdf", 字节: jpg }], 根);
+    fs.rmSync(path.join(根, ID, "1"));
+    const r = await 挂附件们("fu1", [0, 1, 7], ID, 依赖(), 根);
+    expect(r.存了.map((x) => x.序号)).toEqual([0]);
+    expect(r.没存.map((x) => [x.序号, x.原因])).toEqual([[1, "文件已经不在了"], [7, "文件已经不在了"]]);
+  });
+
   it("图片按图片收；html / 假扩展名图片 / 视频 / 文件按下载文件（聊天记录类型），都不放宽", async () => {
     expect(定类型("a.jpg", jpg)).toEqual({ mime: "image/jpeg", tag: null });
     expect(定类型("a.jpg", new Uint8Array([60, 104]))).toEqual({ mime: "application/octet-stream", tag: "聊天记录" });
@@ -73,12 +92,12 @@ describe("挂到跟进", () => {
     const r2 = await 挂附件们("fu1", [1], ID, 依赖(), 根);
     expect(r2.没存[0].原因).toBe("文件已经不在了");
   });
-  it("没权限：全部没存，不动文件；清单外序号忽略", async () => {
+  it("没权限：全部没存（清单外序号也记同一原因），不动文件", async () => {
     暂存附件们(ID, [{ 类: "图片", 名: "a.jpg", 字节: jpg }], 根);
     const d = 依赖({ 认权: async () => "你没有权限" });
     const r = await 挂附件们("fu1", [0, 99], ID, d, 根);
     expect(r.存了).toEqual([]);
-    expect(r.没存).toEqual([{ 序号: 0, 名: "a.jpg", 原因: "你没有权限" }]);
+    expect(r.没存).toEqual([{ 序号: 0, 名: "a.jpg", 原因: "你没有权限" }, { 序号: 99, 名: "", 原因: "你没有权限" }]);
     expect(d.存过).toEqual([]);
   });
 });

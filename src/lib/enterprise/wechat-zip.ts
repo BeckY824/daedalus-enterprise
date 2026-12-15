@@ -5,6 +5,7 @@
  * 语音只有「[语音] 26"」，微信不导出声音。zip 里没有 聊天记录.txt 的不算微信包（调用方照旧回「暂不支持」）。
  *
  * 安全（压缩包是不可信输入）：
+ *   - 聊天记录.txt 单独限 2 MB（声明和实际解出都限）、消息 ≤ 5000 条（条数在调用方核）；
  *   - 压缩包 ≤ 50 MB、≤ 200 项、声明的解开总量 ≤ 150 MB；实际解出来的字节也按 150 MB 限，边解边数、超了当场停（防压缩炸弹）；
  *   - 带 .. / 绝对路径 / 盘符的名字整包拒收；加密的整包拒收；
  *   - 文件名只当显示名（规整后），不拿来拼磁盘路径；附件只放内存，存盘走 attachments.ts（文件名是系统编号）；
@@ -17,6 +18,11 @@ export const 压缩包上限字节 = 50 * 1024 * 1024;
 export const 解开总上限字节 = 150 * 1024 * 1024;
 export const 压缩包项数上限 = 200;
 export const 识图张数上限 = 10;
+/** 聊天记录.txt 单独上限：声明大小和实际解出都限（357 KB 的包曾解出 120 MB 文本、卡住进程 4.7 秒） */
+export const 聊天文本上限字节 = 2 * 1024 * 1024;
+export const 消息条数上限 = 5000;
+/** 识图文字存进卡片态前截长（每张） */
+export const 识图文字上限 = 2000;
 const 文本名 = "聊天记录.txt";
 
 export type 微信类 = "文字" | "图片" | "视频" | "文件" | "语音" | "链接" | "其他";
@@ -28,7 +34,7 @@ export type 解包结果 =
   /** 不是微信包：照旧「暂不支持」；拒收：是不是微信包说不准，但不安全 / 损坏，回原因 */
   | { ok: false; 种: "不是微信包" | "拒收"; 原因: string };
 
-const 拒 = (原因: string): 解包结果 => ({ ok: false, 种: "拒收", 原因 });
+const 拒 = (原因: string): { ok: false; 种: "拒收"; 原因: string } => ({ ok: false, 种: "拒收", 原因 });
 
 const u16 = (b: Uint8Array, o: number) => b[o] | (b[o + 1] << 8);
 const u32 = (b: Uint8Array, o: number) => (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
@@ -101,7 +107,8 @@ function 读目录(b: Uint8Array): { 项们: 项[] } | { 错: string } {
 }
 
 /** 解一项；实际解出的字节数边解边记进 预算，超了抛 */
-function 解一项(b: Uint8Array, x: 项, 预算: { 余: number }): Uint8Array {
+function 解一项(b: Uint8Array, x: 项, 预算: { 余: number }, 单项上限 = 解开总上限字节): Uint8Array {
+  if (x.原大小 > 单项上限) throw new Error(单项上限 === 聊天文本上限字节 ? "聊天记录.txt 超过 2 MB，暂不支持" : "压缩包解开后太大，暂不支持");
   const o = x.本地偏移;
   if (o + 30 > b.length || u32(b, o) !== 0x04034b50) throw new Error("压缩包已损坏");
   const 起 = o + 30 + u16(b, o + 26) + u16(b, o + 28);
@@ -110,7 +117,7 @@ function 解一项(b: Uint8Array, x: 项, 预算: { 余: number }): Uint8Array {
   const 压 = b.subarray(起, 止);
   if (x.方法 === 0) {
     预算.余 -= 压.length;
-    if (预算.余 < 0 || 压.length !== x.原大小) throw new Error("压缩包解开后太大，暂不支持");
+    if (预算.余 < 0 || 压.length !== x.原大小 || 压.length > 单项上限) throw new Error("压缩包解开后太大，暂不支持");
     return 压.slice();
   }
   if (x.方法 !== 8) throw new Error("压缩包用了暂不支持的压缩方式");
@@ -120,7 +127,7 @@ function 解一项(b: Uint8Array, x: 项, 预算: { 余: number }): Uint8Array {
     共 += d.length;
     预算.余 -= d.length;
     // 实际解出来的超了（含声明大小撒谎的）当场停
-    if (预算.余 < 0 || 共 > x.原大小) throw new Error("压缩包解开后太大，暂不支持");
+    if (预算.余 < 0 || 共 > x.原大小 || 共 > 单项上限) throw new Error("压缩包解开后太大，暂不支持");
     块们.push(d);
   });
   const 步 = 64 * 1024;
@@ -142,8 +149,16 @@ export function 显示名(名: string): string {
   return 末.replace(/[\u0000-\u001f\u007f]/g, "").normalize("NFC").trim().slice(0, 120);
 }
 
-/** 解开压缩包。同步；不是微信包 / 不安全都不抛，返回原因 */
-export function 解微信压缩包(字节: Uint8Array): 解包结果 {
+export type 开包结果 =
+  | { ok: true; 文: string; 名们: Set<string>; 取: (名: string) => Uint8Array }
+  | { ok: false; 种: "不是微信包" | "拒收"; 原因: string };
+
+/**
+ * 打开压缩包但不解附件：先给 聊天记录.txt 的文字和附件名单，附件由 取(名) 一个一个解
+ * （内存峰值 ≈ 压缩包 + 当时在解的那一个，不是全部解开量）。同步；不是微信包 / 不安全都不抛。
+ * 总预算（150 MB）跨所有 取 累计；超了 取 抛「太大」。
+ */
+export function 开微信压缩包(字节: Uint8Array): 开包结果 {
   if (字节.length > 压缩包上限字节) return 拒("压缩包超过 50 MB，暂不支持");
   const 目录 = 读目录(字节);
   if ("错" in 目录) return 拒(目录.错);
@@ -154,22 +169,44 @@ export function 解微信压缩包(字节: Uint8Array): 解包结果 {
   });
   if (!文项) return { ok: false, 种: "不是微信包", 原因: "压缩包里没有 聊天记录.txt" };
   const 预算 = { 余: 解开总上限字节 };
+  let 文: string;
   try {
-    const 文字节 = 解一项(字节, 文项, 预算);
-    let 文: string;
+    const 文字节 = 解一项(字节, 文项, 预算, 聊天文本上限字节);
     try {
       文 = new TextDecoder("utf-8", { fatal: true }).decode(文字节).replace(/^﻿/, "");
     } catch {
       return 拒("聊天记录.txt 的编码暂不支持（只能读 UTF-8）");
     }
+  } catch (e) {
+    return 拒(e instanceof Error && e.message ? e.message : "压缩包已损坏");
+  }
+  const 表 = new Map<string, 项>();
+  for (const x of 目录.项们) {
+    if (x === 文项 || x.名.endsWith("/")) continue;
+    const 名 = 显示名(x.名);
+    if (!名 || 表.has(名)) continue;
+    表.set(名, x);
+  }
+  return {
+    ok: true,
+    文,
+    名们: new Set(表.keys()),
+    取(名) {
+      const x = 表.get(名);
+      if (!x) throw new Error("压缩包里没有这个文件");
+      return 解一项(字节, x, 预算);
+    },
+  };
+}
+
+/** 解开压缩包（附件全进内存，给不在乎峰值的调用方和测试用；线上走 开微信压缩包 逐个解）。同步 */
+export function 解微信压缩包(字节: Uint8Array): 解包结果 {
+  const 开 = 开微信压缩包(字节);
+  if (!开.ok) return 开;
+  try {
     const 附 = new Map<string, Uint8Array>();
-    for (const x of 目录.项们) {
-      if (x === 文项 || x.名.endsWith("/")) continue;
-      const 名 = 显示名(x.名);
-      if (!名 || 附.has(名)) continue;
-      附.set(名, 解一项(字节, x, 预算));
-    }
-    return { ok: true, 文, 附 };
+    for (const 名 of 开.名们) 附.set(名, 开.取(名));
+    return { ok: true, 文: 开.文, 附 };
   } catch (e) {
     return 拒(e instanceof Error && e.message ? e.message : "压缩包已损坏");
   }
@@ -184,7 +221,7 @@ const 两位 = (s: string) => s.padStart(2, "0");
  * 聊天记录.txt → 消息。头 = 「·昵称」且下一行是时刻，并且前一行是空行（或是第一行）：
  * 正文里空行、以「·」开头的行都不会误切。正文里手打的「[图片] xx」但压缩包里没有这个文件的，当文字。
  */
-export function 解析聊天记录(文: string, 附: ReadonlyMap<string, unknown>): 微信条[] {
+export function 解析聊天记录(文: string, 附: { has(名: string): boolean }): 微信条[] {
   const 行 = 文.split(/\r?\n/);
   const 出: 微信条[] = [];
   const 是头 = (i: number) => 行[i]?.startsWith("·") && (i === 0 || 行[i - 1].trim() === "") && 时刻.test(行[i + 1]?.trim() ?? "");
@@ -234,10 +271,10 @@ export function 语音们(们: 微信条[]): 语音统计 {
   return { 段数: v.length, 总秒: v.reduce((s, x) => s + (x.秒 ?? 0), 0) };
 }
 
-/** 识图：最多 10 张、一张一张来；识不出 / 抛错都是 null。返回 文件名 → 文字 */
+/** 识图：最多 10 张、一张一张来；识不出 / 抛错都是 null；文字每张截到 2000 字。附件可以传「按名读」的函数（从暂存读，不整包放内存）。返回 文件名 → 文字 */
 export async function 识别图片们(
   们: 微信条[],
-  附: ReadonlyMap<string, Uint8Array>,
+  附: ReadonlyMap<string, Uint8Array> | ((名: string) => Uint8Array | null),
   识图: (b: Uint8Array) => Promise<string | null>,
   上限 = 识图张数上限,
 ): Promise<Map<string, string | null>> {
@@ -245,13 +282,13 @@ export async function 识别图片们(
   let 用 = 0;
   for (const x of 附件清单(们)) {
     if (x.类 !== "图片") continue;
-    const b = 附.get(x.名);
-    if (!b || 用 >= 上限) {
+    const b = 用 >= 上限 ? null : typeof 附 === "function" ? 附(x.名) : 附.get(x.名);
+    if (!b) {
       字.set(x.名, null);
       continue;
     }
     用++;
-    字.set(x.名, (await 识图(b).catch(() => null))?.trim() || null);
+    字.set(x.名, (await 识图(b).catch(() => null))?.trim().slice(0, 识图文字上限) || null);
   }
   return 字;
 }

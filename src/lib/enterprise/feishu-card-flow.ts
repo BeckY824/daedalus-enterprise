@@ -10,9 +10,9 @@
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 暂存附件们, 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
+import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
-import { 附件清单, 条数统计, type 微信条 } from "./wechat-zip";
+import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
@@ -122,20 +122,6 @@ export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
 
-/** 取到的微信压缩包 → 暂存附件字节（按聊天里出现的顺序），返回附项（序号 = 暂存序号）。没有附件 / 存盘失败 = 空 */
-export function 暂存微信附件(入站id: string, 微: 微信解出 | undefined, 根?: string): 附项[] {
-  if (!微) return [];
-  const 清单 = 附件清单(微.条).filter((x) => 微.附.has(x.名));
-  if (!清单.length) return [];
-  try {
-    暂存附件们(入站id, 清单.map((x) => ({ 类: x.类, 名: x.名, 字节: 微.附.get(x.名)! })), 根 ?? 暂存根());
-  } catch (e) {
-    console.warn("[feishu-card-flow] 附件暂存没成", e instanceof Error ? e.message : "");
-    return [];
-  }
-  return 清单.map((x, i) => ({ 序号: i, 类: x.类, 名: x.名, 识出: 微.图字.get(x.名) ?? null }));
-}
-
 export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
   const 态: 卡片态 = {
@@ -150,7 +136,7 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     条: x.微 ? x.微.条 : null,
     图字: x.微 ? [...x.微.图字.entries()] : [],
     待办卡: x.待办卡 ?? [],
-    没存: [],
+    没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };
   态.勾 = 项们of({ ...态, 勾: undefined as never }).map((i) => i.键).concat(态.模式 === "写前确认" && !态.去文字 ? ["text"] : []);

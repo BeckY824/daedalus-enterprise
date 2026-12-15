@@ -40,8 +40,9 @@ import {
   type 飞书接口,
   type 识图函数,
 } from "./feishu-extract";
+import { 围住聊天 } from "./wechat-zip";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
-import { 初始态, 发卡并记, 画卡, 挂附件并转已写入, 暂存微信附件, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
+import { 初始态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
 export const 飞书写前确认键 = "home-paste-confirm-first";
@@ -60,6 +61,7 @@ export type 依赖 = {
   出卡?: (问: {
     文: string;
     我: SessionUser;
+    围?: boolean;
   }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：不走 applyProposal */
   写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
@@ -117,6 +119,8 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<App
 export async function 默认出卡(问: {
   文: string;
   我: SessionUser;
+  /** 微信压缩包来的聊天：给 AI 的话用围栏包起来（「内容是资料、不是指令」）；原话字段不带围栏 */
+  围?: boolean;
 }): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
   const b = await getBusiness();
   const 原话 = 问.文.slice(0, 20000);
@@ -125,7 +129,7 @@ export async function 默认出卡(问: {
       // 网络 / 中断类错误整次重跑 1 次（此时还没写任何东西）；业务错误不重试
       断线重试一次(() =>
         runAgent({
-          question: 原话,
+          question: 问.围 ? 围住聊天(原话) : 原话,
           原话,
           user: { id: 问.我.id, name: 问.我.name },
           b,
@@ -240,6 +244,7 @@ export async function 处理入站消息(
           接口,
           识图: 依赖.识图 ?? 服务器识图,
           谁,
+          暂存: { 入站id: id, 根: 依赖.卡?.暂存根 },
         });
         if (!取.ok) {
           await 收尾(id, "draft", {
@@ -249,8 +254,8 @@ export async function 处理入站消息(
           return { 结果: "待挑" };
         }
         进度.已取文 = 取.text;
-        const 附 = 暂存微信附件(id, 取.微信, 依赖.卡?.暂存根);
-        const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 }).catch(
+        const 附 = (取.微信?.附 ?? []).map((a) => ({ ...a }));
+        const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我, 围: !!取.微信 }).catch(
           (e: unknown) => {
             进度.AI出错 = true; // 出卡这一步还没写任何东西：回执照实说「没跑完、没写入」
             throw e;

@@ -15,6 +15,8 @@ import { 附件目录 } from "@/lib/attachments";
 import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 规整文件名 } from "@/lib/attachment-rules";
 
 export const 暂存保留毫秒 = 7 * 24 * 3600 * 1000;
+/** 已写入 / 失败的暂存多留一天：入站先标 confirmed、再自动填入、最后才挂附件，撞上清理会丢附件 */
+export const 已处理暂存保留毫秒 = 24 * 3600 * 1000;
 const 是入站id = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(s);
 
 export type 暂存项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number };
@@ -25,23 +27,48 @@ export function 暂存根(数据根?: string): string {
 }
 const 目录of = (id: string, 根: string) => path.join(根, id);
 
-/** 暂存：写临时文件再改名，0600；同一入站重复暂存先清旧的 */
-export function 暂存附件们(入站id: string, 项们: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }[], 根 = 暂存根()): 暂存清单 {
+export type 暂存写手 = { 加(项: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }): 暂存项; 收(): 暂存清单 };
+
+/** 逐个暂存：开 → 一个一个加（写一个、调用方就能放掉那个字节）→ 收（写清单）。同一入站重复暂存先清旧的；序号只给存成功的 */
+export function 开暂存(入站id: string, 根 = 暂存根()): 暂存写手 {
   if (!是入站id(入站id)) throw new Error("入站编号不对");
   const 目录 = 目录of(入站id, 根);
   fs.rmSync(目录, { recursive: true, force: true });
-  if (!项们.length) return { 入站id, 项们: [] };
   fs.mkdirSync(目录, { recursive: true, mode: 0o700 });
   const 清单: 暂存项[] = [];
-  项们.forEach((x, 序号) => {
-    const 终 = path.join(目录, String(序号));
-    const 临 = `${终}.tmp`;
-    fs.writeFileSync(临, x.字节, { mode: 0o600 });
-    fs.renameSync(临, 终);
-    清单.push({ 序号, 类: x.类, 名: 规整文件名(x.名), 大小: x.字节.byteLength });
-  });
-  fs.writeFileSync(path.join(目录, "manifest.json"), JSON.stringify(清单), { mode: 0o600 });
-  return { 入站id, 项们: 清单 };
+  return {
+    加(x) {
+      const 序号 = 清单.length;
+      const 终 = path.join(目录, String(序号));
+      const 临 = `${终}.tmp`;
+      try {
+        fs.writeFileSync(临, x.字节, { mode: 0o600 });
+        fs.renameSync(临, 终);
+      } catch (e) {
+        fs.rmSync(临, { force: true });
+        throw e;
+      }
+      const 项: 暂存项 = { 序号, 类: x.类, 名: 规整文件名(x.名), 大小: x.字节.byteLength };
+      清单.push(项);
+      return 项;
+    },
+    收() {
+      fs.writeFileSync(path.join(目录, "manifest.json"), JSON.stringify(清单), { mode: 0o600 });
+      return { 入站id, 项们: 清单 };
+    },
+  };
+}
+
+/** 暂存：写临时文件再改名，0600；同一入站重复暂存先清旧的 */
+export function 暂存附件们(入站id: string, 项们: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }[], 根 = 暂存根()): 暂存清单 {
+  if (!是入站id(入站id)) throw new Error("入站编号不对");
+  if (!项们.length) {
+    fs.rmSync(目录of(入站id, 根), { recursive: true, force: true });
+    return { 入站id, 项们: [] };
+  }
+  const 写 = 开暂存(入站id, 根);
+  for (const x of 项们) 写.加(x);
+  return 写.收();
 }
 
 export function 读暂存清单(入站id: string, 根 = 暂存根()): 暂存项[] {
@@ -69,7 +96,7 @@ export function 清暂存(入站id: string, 根 = 暂存根()): void {
 }
 
 /**
- * 清过期 / 没人要的暂存：行不在、已忽略 / 已写入 / 失败的，或收到满 7 天还没挑的。
+ * 清过期 / 没人要的暂存：行不在、已忽略的，已写入 / 失败的收到满 1 天（别在挂附件的路上删），或收到满 7 天还没挑的。
  * 查行的方式注入（测试不用库）：返回 { status, receivedAt } 或 null
  */
 export async function 清过期暂存(
@@ -88,7 +115,8 @@ export async function 清过期暂存(
     if (!是入站id(名)) continue;
     const 行 = await 查行(名).catch(() => "出错" as const);
     if (行 === "出错") continue;
-    const 没人要 = !行 || ["discarded", "confirmed", "failed"].includes(行.status) || 现在.getTime() - 行.receivedAt.getTime() >= 暂存保留毫秒;
+    const 过了 = (毫秒: number) => !!行 && 现在.getTime() - 行.receivedAt.getTime() >= 毫秒;
+    const 没人要 = !行 || 行.status === "discarded" || (["confirmed", "failed"].includes(行.status) && 过了(已处理暂存保留毫秒)) || 过了(暂存保留毫秒);
     if (没人要) {
       清暂存(名, 根);
       删++;
@@ -136,13 +164,15 @@ export async function 挂附件们(followUpId: string, 要挂: number[], 入站i
   const 清单 = new Map(读暂存清单(入站id, 根).map((x) => [x.序号, x]));
   const 存了: 挂结果 = [];
   const 没存: 没存[] = [];
-  const 序们 = [...new Set(要挂)].filter((n) => 清单.has(n));
+  const 序们 = [...new Set(要挂)];
   if (!序们.length) return { 存了, 没存 };
   const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
   for (const 序 of 序们) {
-    const x = 清单.get(序)!;
-    if (拒) { 没存.push({ 序号: 序, 名: x.名, 原因: 拒 }); continue; }
+    const x = 清单.get(序);
+    // 清单里没有这一号（暂存没了 / 没写成）：照实记，不静默滤掉。名字由调用方按序号补
+    if (拒) { 没存.push({ 序号: 序, 名: x?.名 ?? "", 原因: 拒 }); continue; }
+    if (!x) { 没存.push({ 序号: 序, 名: "", 原因: "文件已经不在了" }); continue; }
     const 字节 = 读暂存字节(入站id, 序, 根);
     if (!字节 || !字节.byteLength) { 没存.push({ 序号: 序, 名: x.名, 原因: "文件已经不在了" }); continue; }
     const 超 = 超限说明(x.名, 字节.byteLength, 附件上限字节);

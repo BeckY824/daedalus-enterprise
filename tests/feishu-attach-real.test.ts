@@ -110,10 +110,11 @@ describe("挂附件（真库）", () => {
     expect(r.没存[0].原因).toContain("未开放");
   });
 
-  it("超大小的跳过、别的照挂；清单外序号忽略", async () => {
+  it("超大小的跳过、别的照挂；清单外序号记「文件已经不在了」", async () => {
     暂([{ 类: "视频", 名: "大.mp4", 字节: new Uint8Array(20 * 1024 * 1024 + 1) }, { 类: "图片", 名: "a.png", 字节: PNG }]);
     const r = await 挂([0, 1, 9]);
-    expect(r.没存.map((x) => x.名)).toEqual(["大.mp4"]);
+    expect(r.没存.map((x) => x.名)).toEqual(["大.mp4", ""]);
+    expect(r.没存[1].原因).toBe("文件已经不在了");
     expect(r.存了.map((x) => x.名)).toEqual(["a.png"]);
   });
 });
