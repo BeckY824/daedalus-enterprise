@@ -11,8 +11,8 @@ import sharp from "sharp";
 import { getDocumentProxy, extractImages } from "unpdf";
 
 const 最多页 = 5;
-/** 单张图解码前就拒（pdf.js 的 maxImageSize）：约 4000×3000，A4 300dpi 扫描约 870 万 */
-const 单图最多像素 = 12_000_000;
+/** 单张图解码前就拒（pdf.js 的 maxImageSize）：约 4000×3250，A4 300dpi 扫描约 870 万、略大的整页扫描也放得下 */
+const 单图最多像素 = 13_000_000;
 /** 文字量上限：条数和字数，超了就停（不把整份文字层读进内存） */
 const 最多条 = 20_000;
 const 最多字 = 200_000;

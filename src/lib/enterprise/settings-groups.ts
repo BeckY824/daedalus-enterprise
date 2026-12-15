@@ -77,6 +77,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.recording_star", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.finance_mgmt", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.multi_contract", { 组: "people", 新段: "成员与部门" }],
+  ["org.switch.invoice_ocr", { 组: "people", 新段: "成员与部门" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.act.orgsynccard", { 组: "people", 新段: "飞书通讯录与推送" }],

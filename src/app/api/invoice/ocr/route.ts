@@ -6,7 +6,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能填结算, type 谁 } from "@/lib/enterprise/permissions";
 import { getCurrentUser } from "@/lib/auth";
-import { 结算开着 } from "@/lib/project/settle-switch";
+import { 发票识别开着 } from "@/lib/project/invoice-ocr-switch";
 import { 处理发票识别 } from "@/lib/invoice-ocr/handle";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +15,13 @@ export const runtime = "nodejs";
 /**
  * 发票自动识别（E-1296 第 1 条）：财务上传发票图片 / PDF，回预填字段（号码、代码、价税合计、币种、开票日期、购方名）。
  * 只用本机识别（和扫名片同一个线程池，lib/card-scan/server/pool.ts），不接任何外部模型；只预填、不写库。
- * 开关 = 「财务管理」（结算开着 = 企业版 + 开关显式开，默认关，关着当没有这个接口）；谁能用 = 能填结算（财务名单 + 系统管理员）。细节见 lib/invoice-ocr/handle.ts
+ * 开关 = 「发票自动识别」（发票识别开着 = 财务管理开着 + 自己的开关显式开，默认关，关着当没有这个接口）；谁能用 = 能填结算（财务名单 + 系统管理员）。细节见 lib/invoice-ocr/handle.ts
  */
 const 记一次 = 建限次(30);
 
 export async function POST(req: Request) {
   return 处理发票识别(req, {
-    开着: () => 结算开着(),
+    开着: () => 发票识别开着(),
     认人: async () => {
       const 我 = await getCurrentUser();
       if (!我) return NextResponse.json({ ok: false, error: "登录已失效，请重新登录" }, { status: 401 });

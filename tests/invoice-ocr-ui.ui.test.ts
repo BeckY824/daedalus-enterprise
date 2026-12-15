@@ -60,7 +60,7 @@ const 日 = (n: number) => 刻(n).slice(0, 10);
 const 我 = { id: "me", 系统管理员: false };
 const 票 = (id: string, extra: object = {}) => ({ id, amount: 400, currency: "CNY", invoiceDate: 日(2), 登记人: "测试财务甲", 附件数: 0, 已作废: false, 作废人: null, 作废原因: null, 作废时刻: null, 发票号码: `No${id}`, 含订单数: null, 整张票金额: null, ...extra });
 const 发票卡 = (extra: object = {}) => ({
-  projectId: "p1", 默认币: "CNY", 录金额: true, 能写: true, 锁话: null, 有有效发票: true, 结算已确认: false, 我,
+  projectId: "p1", 默认币: "CNY", 录金额: true, 识别开: true, 能写: true, 锁话: null, 有有效发票: true, 结算已确认: false, 我,
   发票们: [票("i2", { invoiceDate: 日(9), amount: 50, currency: "USD", 附件数: 2 }), 票("i1"), 票("i3", { 已作废: true, 作废原因: "开错了", 作废人: "测试财务乙", 作废时刻: 刻(10), amount: 999 })],
   合计: [{ 币种: "CNY", 数: 400 }, { 币种: "USD", 数: 50 }], 核对话: "手填 500，请财务核对", ...extra,
 });
@@ -125,7 +125,7 @@ it("2 认出几样 / 没认出哪几样 / 完全没认出 / 两张票提示 / �
   await 接口(page, [回(认({ 发票号码: 号甲, 币种: "CNY", 购方名: "编造购方甲" }, "文件里像有两张票，只认了第一张")), 回(没认)]);
   await 开表(page); await 选(page);
   const 话 = page.getByTestId("invoice-ocr-msg");
-  await pw(话).toContainText("认出了 2 样：发票号码、币种；没认出：发票金额、开票日期，请手填");
+  await pw(话).toContainText("认出了 2 样：发票号码、币种；没认出：发票金额（价税合计）、开票日期，请手填");
   await pw(page.getByTestId("invoice-ocr-note")).toHaveText("文件里像有两张票，只认了第一张");
   await pw(page.getByTestId("invoice-ocr-buyer")).toContainText("编造购方甲");
   expect(await page.getByTestId("invoice-form").innerText()).not.toContain("buyer");
@@ -183,11 +183,10 @@ it("3 附件没传上：按现有「有 1 张没传上」提示、可重试，�
   await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
   await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
   await expect.poll(async () => (await 调用(page)).length).toBe(1);
-  await 渲染(page, 数据({ 发票们: [票("n1", { 发票号码: 号甲 })] }));
-  await pw(page.getByTestId("proof-error")).toContainText("有 1 张没传上");
-  await page.getByTestId("proof-retry").click();
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("附件还没传上");
+  await page.getByTestId("invoice-attach-retry").click();
   await expect.poll(() => 次).toBe(2);
-  await pw(page.getByTestId("proof-error")).toHaveCount(0);
+  await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
   await page.close();
 });
 
@@ -216,9 +215,9 @@ it("4 换一张文件：系统填的、财务没动过的清掉重填，动过�
   await 二.page.close();
 });
 
-it.each([[403, "没有识别发票的权限"], [413, "文件太大"], [415, "只能识别图片"], [429, "识别得太快"]])("5 失败 %i 只提示、不挡手填", async (状态, 话) => {
+it.each([[403, "没有识别发票的权限"], [413, "太大，没法自动识别"], [415, "只能识别图片"], [429, "识别得太快"]])("5 失败 %i 只提示、不挡手填", async (状态, 话) => {
   const { page } = await open(1280, "inv", 数据());
-  await 接口(page, [回({ ok: false, error: "x" }, 状态)]);
+  await 接口(page, [回({ ok: false, error: 状态 === 429 ? "识别得太快了，请稍后再试" : "x" }, 状态)]);
   await 开表(page); await 选(page);
   await pw(page.getByTestId("invoice-ocr-fail")).toContainText(话);
   await page.getByLabel("发票号码").fill(号甲);
@@ -282,12 +281,12 @@ it("1 取消识别后保存：文件仍当附件传", async () => {
   await page.close();
 });
 
-it("1 413 / 415 照旧去掉文件", async () => {
+it("2 接口回 413：说太大没法识别、文件留着照传；415 照旧去掉文件", async () => {
   const { page } = await open(1280, "inv", 数据());
   await 接口(page, [回({ ok: false }, 413), 回({ ok: false }, 415)]);
   await 开表(page); await 选(page);
-  await pw(page.getByTestId("invoice-ocr-fail")).toBeVisible();
-  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await pw(page.getByTestId("invoice-ocr-fail")).toHaveText("太大，没法自动识别，请手填；保存后仍会作为附件上传");
+  await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
   await 选(page, "发票乙.png");
   await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
   await page.close();
@@ -298,14 +297,14 @@ it("2 币种没认出：说「先按人民币，请核对」、币种格给提�
   await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) })), 回(认({ 发票号码: 号乙, 币种: "USD" }))]);
   await 开表(page); await 选(page);
   const 话 = page.getByTestId("invoice-ocr-msg");
-  await pw(话).toHaveText("认出了 3 样：发票号码、发票金额、开票日期，请逐格核对。币种没认出，先按人民币，请核对");
+  await pw(话).toHaveText("认出了 3 样：发票号码、发票金额（价税合计）、开票日期，请逐格核对。币种没认出，先按人民币，请核对");
   expect(await 话.innerText()).not.toContain("请手填");
   await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveText("没认出，请核对");
   await page.getByLabel("发票币种").click();
   await page.keyboard.type("USD"); await page.keyboard.press("Enter");
   await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveCount(0);
   await 选(page, "发票乙.png");
-  await pw(话).toContainText("认出了 2 样：发票号码、币种；没认出：发票金额、开票日期，请手填");
+  await pw(话).toContainText("认出了 2 样：发票号码、币种；没认出：发票金额（价税合计）、开票日期，请手填");
   await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveCount(0);
   await page.close();
 });
@@ -393,5 +392,224 @@ it("8 超时：60 秒没回就停、提示手填（用假时钟快进，不真�
   await pw(page.getByTestId("invoice-ocr-pick")).toBeEnabled();
   await page.getByLabel("发票号码").fill(号甲);
   expect(await 值(page, "发票号码")).toBe(号甲);
+  await page.close();
+});
+
+/* ===== 31 识别审后改 ===== */
+const 传成 = JSON.stringify({ 附件: { id: "a1", name: "x", mime: "image/png", size: 4 } });
+const 收传 = async (page: Page, 们: string[]) => { await page.route("**/api/proof-attachments**", (r) => { 们.push(r.request().url()); return r.fulfill({ contentType: "application/json", body: 传成 }); }); };
+const 填存 = async (page: Page, 号 = 号甲) => {
+  await page.getByLabel("发票号码").fill(号);
+  await page.getByLabel("发票金额").fill("5");
+  await page.getByLabel("开票日期").fill(日(3)); await page.keyboard.press("Enter");
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+};
+const 大文件 = (n: string, mb: number, mime = "image/png") => ({ name: n, mimeType: mime, buffer: Buffer.alloc(mb * 1024 * 1024, 1) });
+
+it("31-1 新增选了文件不保存、去改别的票再取消、再新增手填保存：不会把票一的文件挂上来（传 0 次）", async () => {
+  const { page } = await open(1280, "inv", 数据({ 发票们: [票("i1", { 发票号码: 号乙 })] }));
+  const 传们: string[] = []; await 收传(page, 传们);
+  await 接口(page, [回(认({ 发票号码: 号甲 }))]);
+  await 开表(page); await 选(page, "票一.png");
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-edit").click();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /^取\s*消$/ }).click();
+  await 开表(page);
+  await 填存(page, 号乙 + "9");
+  await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "建").length).toBe(1);
+  await 渲染(page, 数据({ 发票们: [票("n1", { 发票号码: 号乙 + "9" }), 票("i1", { 发票号码: 号乙 })] }));
+  await page.waitForTimeout(300);
+  expect(传们).toHaveLength(0);
+  await page.close();
+});
+
+it("31-2 5–20 MB 的 PDF：不识别（不发请求）、说太大没法自动识别、文件留着，保存后照传；超 20 MB 才去掉文件", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  const 传们: string[] = []; await 收传(page, 传们);
+  let 识别请求 = 0; await page.route("**/api/invoice/ocr", (r) => { 识别请求++; return r.fulfill({ status: 500, body: "{}" }); });
+  await 开表(page);
+  await page.getByTestId("invoice-ocr-input").setInputFiles(大文件("大票.pdf", 6, "application/pdf"));
+  await pw(page.getByTestId("invoice-ocr-fail")).toHaveText("太大，没法自动识别，请手填；保存后仍会作为附件上传");
+  await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
+  expect(识别请求).toBe(0);
+  await 填存(page);
+  await expect.poll(() => 传们.length).toBe(1);
+  expect(decodeURIComponent(传们[0])).toContain("name=大票.pdf");
+  await 开表(page);
+  await page.getByTestId("invoice-ocr-input").setInputFiles(大文件("巨票.pdf", 21, "application/pdf"));
+  await pw(page.getByTestId("invoice-ocr-fail")).toContainText("超过 20 MB");
+  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  expect(识别请求).toBe(0);
+  await page.close();
+});
+
+it("31-2 5–20 MB 的图片：先缩到长边 1600 再送识别，附件传原图；缩不了的（解不开）按太大处理、文件留着", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  const 传们: number[] = []; const 识别们: { 型: string; 长: number }[] = [];
+  await page.route("**/api/proof-attachments**", (r) => { 传们.push(r.request().postDataBuffer()?.length ?? 0); return r.fulfill({ contentType: "application/json", body: 传成 }); });
+  await page.route("**/api/invoice/ocr", (r) => { 识别们.push({ 型: r.request().headers()["content-type"] ?? "", 长: r.request().postDataBuffer()?.length ?? 0 }); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号甲 })) }); });
+  await 开表(page);
+  // 页面里画一张 2400×2400 的噪点 PNG（> 5 MB），当用户选的文件
+  const 原长 = await page.evaluate(async () => {
+    const c = document.createElement("canvas"); c.width = 2400; c.height = 2400;
+    const g = c.getContext("2d")!; const d = g.createImageData(2400, 2400);
+    for (let i = 0; i < d.data.length; i += 65536) crypto.getRandomValues(d.data.subarray(i, Math.min(i + 65536, d.data.length)));
+    for (let i = 3; i < d.data.length; i += 4) d.data[i] = 255;
+    g.putImageData(d, 0, 0);
+    const b: Blob = await new Promise((ok) => c.toBlob((x) => ok(x!), "image/png"));
+    const f = new File([b], "大图.png", { type: "image/png" });
+    const dt = new DataTransfer(); dt.items.add(f);
+    const inp = document.querySelector<HTMLInputElement>("[data-testid=invoice-ocr-input]")!;
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+    return f.size;
+  });
+  expect(原长).toBeGreaterThan(5 * 1024 * 1024);
+  await expect.poll(() => 识别们.length).toBe(1);
+  expect(识别们[0].长).toBeLessThan(5 * 1024 * 1024);
+  expect(识别们[0].型).toContain("image/");
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await 填存(page);
+  await expect.poll(() => 传们.length).toBe(1);
+  expect(传们[0]).toBe(原长);
+  // 缩不了：6 MB 的「假图」解不开
+  await 开表(page);
+  await page.getByTestId("invoice-ocr-input").setInputFiles(大文件("坏图.png", 6));
+  await pw(page.getByTestId("invoice-ocr-fail")).toContainText("太大，没法自动识别");
+  await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
+  expect(识别们).toHaveLength(1);
+  await page.close();
+});
+
+it("31-3 识别开关关着：入口不出现、手填照常（已有功能不受影响）", async () => {
+  const { page } = await open(1280, "inv", 数据({ 识别开: false }));
+  await page.getByTestId("invoice-add").click();
+  await pw(page.getByTestId("invoice-form")).toBeVisible();
+  await pw(page.getByTestId("invoice-ocr")).toHaveCount(0);
+  await 填存(page);
+  await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "建").length).toBe(1);
+  await page.close();
+});
+
+it("31-4 保存后列表里没出现这张票：拿到 id 就直接传；传不上留一句附件还没传上 + 重试；连录两张各传各的", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  const 传们: string[] = []; let 败 = true;
+  await page.route("**/api/proof-attachments**", (r) => { const u = r.request().url(); if (败 && u.includes("invoiceId=n2")) { return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) }); } 传们.push(u); return r.fulfill({ contentType: "application/json", body: 传成 }); });
+  await page.evaluate(() => { (window as unknown as W).__回 = { 建: { ok: true, id: "n1" } }; });
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) })), 回(认({ 发票号码: 号乙, 金额: 10, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page, "票甲.png"); await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await expect.poll(() => 传们.length).toBe(1);
+  expect(传们[0]).toContain("invoiceId=n1");
+  await page.evaluate(() => { (window as unknown as W).__回 = { 建: { ok: true, id: "n2" } }; });
+  await 开表(page); await 选(page, "票乙.png"); await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("票乙.png");
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("附件还没传上");
+  expect(传们).toHaveLength(1);
+  败 = false;
+  await page.getByTestId("invoice-attach-retry").click();
+  await expect.poll(() => 传们.length).toBe(2);
+  expect(传们[1]).toContain("invoiceId=n2");
+  expect(decodeURIComponent(传们[1])).toContain("name=票乙.png");
+  await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
+  await page.close();
+});
+
+it("31-5 原话让财务看到：429 的话、PDF 页数太多；失败后「再识别一次」不用重选文件；换文件时旧请求真中断", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回({ ok: false, error: "识别的人多，请稍后再试" }, 429), 回({ ok: true, 来源: "没认出", 字段: 字段(), 提示: "PDF 页数太多，请手动填写" }), 回(认({ 发票号码: 号甲 }))]);
+  await 开表(page); await 选(page, "票甲.png");
+  await pw(page.getByTestId("invoice-ocr-fail")).toContainText("识别的人多，请稍后再试");
+  await page.getByTestId("invoice-ocr-retry").click();
+  await pw(page.getByTestId("invoice-ocr-msg")).toHaveText("PDF 页数太多，请手动填写");
+  await pw(page.getByTestId("invoice-ocr-retry")).toHaveCount(0);
+  await 选(page, "票乙.png");
+  await pw(page.getByTestId("invoice-ocr-msg")).toContainText("认出了 1 样");
+  await page.close();
+  // 失败 → 再识别一次，同一个文件、不重选
+  const 二 = await open(1280, "inv", 数据());
+  const 体们: number[] = [];
+  await 二.page.route("**/api/invoice/ocr", (r) => { 体们.push(r.request().postDataBuffer()?.length ?? 0); return 体们.length === 1 ? r.abort("failed") : r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(认({ 发票号码: 号乙 })) }); });
+  await 开表(二.page); await 选(二.page, "票丙.png");
+  await pw(二.page.getByTestId("invoice-ocr-fail")).toContainText("网络断了");
+  await 二.page.getByTestId("invoice-ocr-retry").click();
+  await expect.poll(async () => 值(二.page, "发票号码")).toBe(号乙);
+  expect(体们).toHaveLength(2);
+  await 二.page.close();
+  // 换文件：旧请求被中断
+  const 三 = await open(1280, "inv", 数据());
+  let 断 = 0; 三.page.on("requestfailed", (q) => { if (q.url().includes("/api/invoice/ocr")) 断++; });
+  const 停 = 挂起();
+  await 接口(三.page, [停.回应, 回(认({ 发票号码: 号乙 }))]);
+  await 开表(三.page); await 选(三.page, "旧.png");
+  await pw(三.page.getByTestId("invoice-ocr-pick")).toHaveText(/识别中/);
+  await 三.page.getByTestId("invoice-ocr-input").setInputFiles(好图("新.png"));
+  await expect.poll(() => 断).toBe(1);
+  await 三.page.close();
+});
+
+it("31-6 手填和识别不一致：提示「票上认出的金额是 X，和您填的不一样」，格子不动；号码、日期、币种同理；一致不提示", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 123.45, 币种: "USD", 开票日期: 日(3) }))]);
+  await 开表(page);
+  await page.getByLabel("发票号码").fill("手填号");
+  await page.getByLabel("发票金额").fill("99");
+  await page.getByLabel("开票日期").fill(日(5)); await page.keyboard.press("Enter");
+  await 选(page);
+  const 差 = page.getByTestId("invoice-ocr-diff");
+  await pw(差.filter({ hasText: "金额" })).toHaveText(/票上认出的金额是 123\.45，和您填的不一样/);
+  await pw(差.filter({ hasText: "发票号码" })).toContainText(号甲);
+  await pw(差.filter({ hasText: "开票日期" })).toContainText(日(3));
+  expect(await 值(page, "发票号码")).toBe("手填号");
+  expect(await 值(page, "发票金额")).toBe("99");
+  expect(await 值(page, "开票日期")).toBe(日(5));
+  await page.close();
+  const 一 = await open(1280, "inv", 数据());
+  await 接口(一.page, [回(认({ 发票号码: 号甲, 金额: 99 }))]);
+  await 开表(一.page);
+  await 一.page.getByLabel("发票号码").fill(号甲);
+  await 一.page.getByLabel("发票金额").fill("99");
+  await 选(一.page);
+  await pw(一.page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await pw(一.page.getByTestId("invoice-ocr-diff")).toHaveCount(0);
+  await 一.page.close();
+});
+
+it("31-7 「不用这张」：清掉系统填的、财务没动过的格子；财务动过的留着", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByLabel("发票金额").fill("77");
+  await page.getByTestId("invoice-ocr-drop").click();
+  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  expect(await 值(page, "发票号码")).toBe("");
+  await expect.poll(() => 值(page, "开票日期")).toBe("");
+  expect(await 值(page, "发票金额")).toBe("77");
+  await pw(page.getByTestId("invoice-ocr-tag")).toHaveCount(0);
+  await page.close();
+});
+
+it("31-9 勾「含多个订单」：系统认的总额放整张金额、本单金额留空；已放进本单金额且没动过的挪过去，取消勾再挪回来；财务动过的不挪", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 900, 开票日期: 日(3) })), 回(认({ 发票号码: 号乙, 金额: 800, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  expect(await 值(page, "发票金额")).toBe("900");
+  await page.getByLabel("这张票含多个订单").check();
+  await page.getByLabel("含几个订单").fill("3");
+  expect(await 值(page, "发票金额")).toBe("");
+  expect(await 值(page, "整张票金额")).toBe("900");
+  await pw(page.getByTestId("invoice-ocr-field-整")).toContainText("系统认的，请核对");
+  await page.getByLabel("这张票含多个订单").uncheck();
+  expect(await 值(page, "发票金额")).toBe("900");
+  await page.getByLabel("发票金额").fill("123");
+  await page.getByLabel("这张票含多个订单").check();
+  expect(await 值(page, "发票金额")).toBe("123");
+  expect(await 值(page, "整张票金额")).toBe("");
+  // 已勾着再识别：总额直接进整张金额
+  await 选(page, "票乙.png");
+  await expect.poll(async () => 值(page, "整张票金额")).toBe("800");
+  expect(await 值(page, "发票金额")).toBe("123");
   await page.close();
 });

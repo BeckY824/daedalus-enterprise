@@ -5,7 +5,7 @@
  * 只收图片和 PDF（凭证accept / 凭证不收说明，服务端同一份规则再判）；大小上限沿用项目附件（附件上限字节）；
  * 失败说清原因，失败的文件留着、一点就重试；上传中不收第二下（防重复建）。能传 / 能删由父级按服务端旗给，这里不另判。
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
@@ -19,12 +19,12 @@ type 文 = { id: string; name: string; mime: string; size: number; 删得了: bo
 /** 没传上的一张：可重试 = 服务端拒、断网（再点一次可能就过）；格式不对、太大要换文件，重试没用，只列出来 */
 type 没传上 = { file: File; 原因: string; 可重试: boolean };
 
-const 按扩展认 = (名: string): string => {
+export const 按扩展认 = (名: string): string => {
   const e = /\.([a-z0-9]+)$/i.exec(名)?.[1]?.toLowerCase();
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
 
-export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证", 自动传, 已取走 }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string; /** 发票新增时选的文件：挂上就自动传一次（走下面同一条路，失败同样列「有 1 张没传上」可重试） */ 自动传?: File; 已取走?: () => void }) {
+export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证" }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string; /** 发票新增时选的文件：挂上就自动传一次（走下面同一条路，失败同样列「有 1 张没传上」可重试） */ 自动传?: File; 已取走?: () => void }) {
   const router = useRouter();
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
@@ -88,14 +88,6 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
       }
     } finally { 锁.current = false; set忙(false); }
   }
-  const 自动过 = useRef(false);
-  useEffect(() => {
-    if (!自动传 || 自动过.current) return;
-    自动过.current = true;
-    void 传批([自动传], [], true);
-    已取走?.();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [自动传]);
   const 能重试的 = 失败们.filter((f) => f.可重试);
   const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试), 本批多张);
   const 问退回 = (f: 文) => 问后果({

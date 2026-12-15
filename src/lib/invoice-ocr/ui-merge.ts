@@ -6,7 +6,7 @@ import type { 发票字段 } from "./fields";
 
 export type 格 = "号" | "数" | "币" | "日";
 export type 草稿格 = { 号: string; 数: number | null; 币: string; 日: string | null };
-export const 格名: Record<格, string> = { 号: "发票号码", 数: "发票金额", 币: "币种", 日: "开票日期" };
+export const 格名: Record<格, string> = { 号: "发票号码", 数: "发票金额（价税合计）", 币: "币种", 日: "开票日期" };
 
 /** 本次表单里摆着的格子（口径 ① 不录金额时没有金额格） */
 export const 摆着的格 = (录金额: boolean): 格[] => (录金额 ? ["号", "数", "币", "日"] : ["号", "币", "日"]);
@@ -72,10 +72,32 @@ export function 认出说明(认出: 格[], 摆着: 格[], 默认币 = "CNY"): s
   return 币没 ? `${前}。${币没认出话(默认币)}` : 前;
 }
 
+/** 接口对「认不出」统一回的那句（lib/invoice-ocr/recognize.ts 的 没认出话，要一致）：界面遇到别的提示（页数太多等）就原样给财务看 */
+export const 通用没认出提示 = "没能自动识别，请手动填写";
+
+/** 文件太大识别不了（图片缩不了 / PDF 超 5 MB / 接口回 413）：不识别，文件留着照传 */
+export const 太大不识别话 = "太大，没法自动识别，请手填；保存后仍会作为附件上传";
+/** 超过附件上限（20 MB）：文件去掉 */
+export const 超附件上限话 = "文件超过 20 MB，附件也传不了，请换一张或压缩后再选";
+
+/** 手填和识别不一致：只提示，格子不动。只看这次没被系统填进去的格（财务填过 / 动过的）；认出来的值和格里现有的不一样才说 */
+export function 不一致话(认出: Partial<{ 号: string; 数: number; 币: string; 日: string }>, 当前: 草稿格, 填了: 格[], 摆着: 格[]): string[] {
+  const 名: Record<格, string> = { 号: "发票号码", 数: "金额", 币: "币种", 日: "开票日期" };
+  const 出: string[] = [];
+  for (const k of 摆着) {
+    const v = 认出[k];
+    if (v == null || 填了.includes(k)) continue;
+    const 现 = k === "号" ? 当前.号.trim() : k === "数" ? 当前.数 : k === "币" ? 当前.币 : 当前.日;
+    if (k === "数" ? 现 == null || 现 === v : 现 === v || 现 === "" || 现 == null) continue;
+    出.push(`票上认出的${名[k]}是 ${k === "数" ? (v as number).toFixed(2) : v}，和您填的不一样`);
+  }
+  return 出;
+}
+
 /** 接口失败的话：都只提示，不挡手填 */
 export function 失败话(状态: number | "断网" | "超时"): string {
   if (状态 === 403) return "你没有识别发票的权限，请手动填写";
-  if (状态 === 413) return "文件太大（最多 5 MB）或是空的，请换一张或手动填写";
+  if (状态 === 413) return 太大不识别话;
   if (状态 === 415) return "只能识别图片（JPG / PNG / WebP）或 PDF，请换一张或手动填写";
   if (状态 === 429) return "识别得太快或识别的人多，请稍后再试，也可以手动填写";
   if (状态 === "断网") return "网络断了，没识别成，请手动填写";
