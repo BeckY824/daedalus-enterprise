@@ -18,9 +18,9 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider,Typography,Select} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import TrashTab from '@/app/(app)/settings/TrashTab';import MembersTab from '@/app/(app)/settings/MembersTab';import AuditTab from '@/app/(app)/settings/AuditTab';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长=${JSON.stringify(长)};
-    const 条=(i,表)=>({表,id:'t'+i,名称:长+i,客户:表==='Customer'?null:{id:'c'+i,name:长,也删了:false},deletedAt:'2026-11-20T00:00:00.000Z',剩几天:20,有已确认回款:window.__回款&&表==='Project'?true:undefined,连带:表==='Customer'?{联系人:3,项目:2,沟通记录:12}:undefined});
+    const 条=(i,表)=>({表,id:'t'+i,名称:长+i,客户:表==='Customer'?null:{id:'c'+i,name:长,也删了:false},deletedAt:'2026-11-20T00:00:00.000Z',剩几天:20,连带:表==='Customer'?{联系人:3,项目:2,沟通记录:12}:undefined});
     // 合并客户第一批（11-25）：__并入 = 再加一位已并入别家的客户（恢复、彻底删除灰着）
-    window.__act=(名)=>名==='回收站列表动作'?{ok:true,能彻底删除:true,条目:[条(1,'Customer'),条(2,'Project'),条(3,'Contact'),条(4,'FollowUp'),...(window.__并入?[{...条(5,'Customer'),已并入:{id:'A',名:长}}]:[])]}:{ok:true};
+    window.__act=(名)=>名==='回收站列表动作'?{ok:true,能彻底删除:true,条目:[条(1,'Customer'),{...条(2,'Project'),有已确认回款:window.__回款?true:undefined},条(3,'Contact'),条(4,'FollowUp'),...(window.__并入?[{...条(5,'Customer'),已并入:{id:'A',名:长}}]:[])]}:{ok:true};
     const 人=(id,name,角色,active=true)=>({id,name,email:id,title:'',role:'SALES',active,customerCount:12,oppCount:0,项目阶段:{线索:2,商机:1},业务角色:角色,系统管理员:角色.includes('director')?{on:true,有线:false}:undefined,followCount:30});
     const 们=[人('boss','老板'+长,['director']),人('u1','销售甲',['sales']),人('u2','管理员乙',['admin']),人('u3','走了的丙',['sales'],false)];
     const 日志=[{id:'a1',at:'2026-11-28T10:00:00.000Z',userName:'系统管理员',action:'update',entity:'Setting',summary:'改组织规则：超长摘要'+'x'.repeat(80),detail:JSON.stringify({公海:{持有上限开:true,默认上限:3},超长键:'v'.repeat(120)})}];
