@@ -23,9 +23,11 @@ import { useMotionTheme } from "@/components/MotionTheme";
  *
  * 卡片一直挂着（收起时只是藏起来）：草稿里改过的字段、记号恢复的状态都在卡里，卸掉就丢了。
  */
-export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截图 }: {
+export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截图, 自动确认卡id }: {
   proposals: Proposal[];
   记号前缀: string;
+  /** 首页粘贴直写认出的那一张跟进卡的 id：只有它自己点确认，同一轮的待办卡等人点（和单卡时一样，按卡 id 认） */
+  自动确认卡id?: string;
   报?: (id: string, 况: 卡况) => void;
   /** 这一问带的截图原件（11-18）：只有一张新线索卡时交给它（几张新线索卡分不清截图是谁的，不猜） */
   对话截图?: File[];
@@ -222,7 +224,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
               </div>
             )}
             <div className="pbat-card" hidden={已写 ? !看回执 : !开}>
-              <ProposalCard proposal={p} 记号={记号(p)} 报={收况} 批={批} {...(p.kind === "add_lead" && 只一张新线索 ? { 对话截图 } : {})} />
+              <ProposalCard proposal={p} 记号={记号(p)} 报={收况} 批={批} 自动确认={!!自动确认卡id && 自动确认卡id === p.id && p.kind === "add_followup"} {...(p.kind === "add_lead" && 只一张新线索 ? { 对话截图 } : {})} />
             </div>
           </div>
         );

@@ -12,6 +12,7 @@ import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
 import { runAgent } from "@/lib/agent/run";
+import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
@@ -20,6 +21,11 @@ import { 以谁的身份 } from "./visibility";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import {
+  回执AI没跑完话,
+  回执另有待办话,
+  回执认出待确认话,
+  回执认出没写话,
+  给人看的原因,
   回执已写入,
   回执待挑话,
   回执没取到文字话,
@@ -60,14 +66,19 @@ export type 依赖 = {
   回执发?: 回执发送;
 };
 
-/** 写成后回执里的客户名 / 项目名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
-async function 回执名字(客户id: string, 跟进id: string) {
+/** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
+async function 回执客户名(客户id: string): Promise<string> {
   const c = await prisma.customer.findUnique({
     where: { id: 客户id },
     select: { name: true },
   });
   const 公海 = await 在公海的客户们([客户id]);
-  const 名 = c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
+  return c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
+}
+
+/** 写成后回执里的客户名 / 项目名 */
+async function 回执名字(客户id: string, 跟进id: string) {
+  const 名 = await 回执客户名(客户id);
   const 链 = await prisma.followUpProject.findUnique({
     where: { followUpId: 跟进id },
     select: { project: { select: { name: true } } },
@@ -106,12 +117,15 @@ async function 默认出卡(问: {
   const 原话 = 问.文.slice(0, 20000);
   const r = await 代某人跑(问.我, () =>
     以谁的身份(问.我.id, () =>
-      runAgent({
-        question: 原话,
-        原话,
-        user: { id: 问.我.id, name: 问.我.name },
-        b,
-      }),
+      // 网络 / 中断类错误整次重跑 1 次（此时还没写任何东西）；业务错误不重试
+      断线重试一次(() =>
+        runAgent({
+          question: 原话,
+          原话,
+          user: { id: 问.我.id, name: 问.我.name },
+          b,
+        }),
+      ),
     ),
   );
   return { 卡们: r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
@@ -169,9 +183,10 @@ export async function 处理入站消息(
     where: { id },
   });
   if (!行) return { 结果: "跳过" };
-  const 进度: { 已取文: string | null; 读成员完: boolean } = {
+  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean } = {
     已取文: null,
     读成员完: false,
+    AI出错: false,
   };
   try {
     const 是消息 = /"message"\s*:/.test(行.rawContent);
@@ -229,7 +244,12 @@ export async function 处理入站消息(
           return { 结果: "待挑" };
         }
         进度.已取文 = 取.text;
-        const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 });
+        const 出 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我 }).catch(
+          (e: unknown) => {
+            进度.AI出错 = true; // 出卡这一步还没写任何东西：回执照实说「没跑完、没写入」
+            throw e;
+          },
+        );
         if (出.写不了) {
           await 收尾(id, "draft", {
             draft: {
@@ -242,7 +262,6 @@ export async function 处理入站消息(
           await 待挑回执();
           return { 结果: "待挑" };
         }
-        const 卡们 = 出.卡们.filter((c) => c.kind === "add_followup");
         const 判 = await 认客户({
           原话: 取.text,
           卡们: 出.卡们,
@@ -250,7 +269,12 @@ export async function 处理入站消息(
           号: await 号码脱敏器(我.id),
           入口: "飞书",
         });
-        const 卡 = 卡们.length === 1 ? 卡们[0] : null;
+        // 认出的那一张跟进卡（认客户 保证恰好一张跟进卡，其余只会是同一位客户的待办卡）：待办卡不在这里写，回执里说清
+        const 卡 =
+          (判.状态 === "唯一" || 判.状态 === "要确认"
+            ? 出.卡们.find((c) => c.id === 判.卡id && c.kind === "add_followup")
+            : null) ?? null;
+        const 待办数 = 出.卡们.filter((c) => c.kind === "add_plan").length;
         if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true) {
           const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
           if (写.ok && 写.撤销?.kind === "add_followup") {
@@ -277,7 +301,8 @@ export async function 处理入站消息(
             const 名 = await 回执名字(判.客户id, 写.撤销.id).catch(() => null);
             await 回(
               回执已写入(名?.客户名 ?? "该客户", 名?.项目名 ?? null) +
-                (后话 ? `${后话}。` : ""),
+                (后话 ? `${后话}。` : "") +
+                (待办数 ? 回执另有待办话(待办数) : ""),
             );
             return { 结果: "已写入" };
           }
@@ -290,7 +315,27 @@ export async function 处理入站消息(
             },
             customerId: 判.客户id,
           });
-          await 待挑回执();
+          // 认出了是谁、只是规则不让写：照实说认出了谁和原因，不再说「没能确定是哪位客户」
+          const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
+          await 回执(
+            id,
+            行.senderExternalId,
+            回执认出没写话(客户名, 给人看的原因(写.ok ? "写入没有成功" : 写.error)),
+            { 待挑页链接: true, 发: 依赖.回执发 },
+          );
+          return { 结果: "待挑" };
+        }
+        if (判.状态 === "要确认") {
+          // 认出了唯一一位，但「写入前确认」开着：候选就是这一位，等发送人在待挑页确认；这里绝不直写
+          await 收尾(id, "draft", {
+            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认" },
+            customerId: 判.客户id,
+          });
+          const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
+          await 回执(id, 行.senderExternalId, 回执认出待确认话(客户名), {
+            待挑页链接: true,
+            发: 依赖.回执发,
+          });
           return { 结果: "待挑" };
         }
         const 候选 =
@@ -301,7 +346,7 @@ export async function 处理入站消息(
               : [];
         const 原因 =
           判.状态 === "唯一"
-            ? "已认出客户，按「写入前确认」设置等你确认"
+            ? "已认出客户，等你确认"
             : 判.状态 === "多候选"
               ? "认出多位可能的客户，请挑一位"
               : "没能认出是哪位客户，请挑一位";
@@ -338,7 +383,7 @@ export async function 处理入站消息(
       await 回执(
         id,
         行.senderExternalId,
-        取到 ? 回执待挑话 : 回执没取到文字话,
+        进度.AI出错 ? 回执AI没跑完话 : 取到 ? 回执待挑话 : 回执没取到文字话,
         { 待挑页链接: true, 发: 依赖.回执发 },
       );
     }
