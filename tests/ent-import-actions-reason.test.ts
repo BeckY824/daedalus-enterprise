@@ -12,7 +12,7 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
-import { 下载对照表, 填回对照表, 撤回一段, 定这些冲突, 改映射重新试跑 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 下载对照表, 填回对照表, 撤回一段, 恢复一段, 正式导入一段, 定这些冲突, 改映射重新试跑 } from "@/app/(app)/settings/enterprise-import-actions";
 
 beforeEach(async () => {
   await resetDb();
@@ -48,5 +48,17 @@ describe("导入动作的业务提示回原因、不抛错", () => {
   });
   it("定这些冲突：选项不对", async () => {
     expect(拒(await 定这些冲突(["x"], "乱选" as never))).toContain("只能选采用原系统或保留我们");
+  });
+  it("正式导入一段：找不到这一批 / 没有映射；撤回一段：还没导完；恢复一段：没有撤回过", async () => {
+    expect(拒(await 正式导入一段("不存在"))).toContain("找不到这一批");
+    expect(拒(await 正式导入一段("不存在", "内贸"))).toContain("找不到这一批");
+    const 空映射 = await prisma.entImportBatch.create({ data: { source: "excel", status: "preview", kind: "full" } });
+    expect(拒(await 正式导入一段(空映射.id, "内贸"))).toContain("没有字段映射");
+    const 导一半 = await prisma.entImportBatch.create({ data: { source: "excel", status: "applying", kind: "full" } });
+    expect(拒(await 撤回一段(导一半.id))).toContain("还没导完");
+    expect(拒(await 撤回一段("不存在"))).toContain("找不到这一批");
+    const 没撤过 = await prisma.entImportBatch.create({ data: { source: "excel", status: "preview", kind: "full" } });
+    expect(拒(await 恢复一段(没撤过.id))).toContain("没有撤回");
+    expect(拒(await 恢复一段("不存在"))).toContain("找不到这一批");
   });
 });

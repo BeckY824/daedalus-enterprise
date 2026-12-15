@@ -135,6 +135,7 @@ export default function EnterpriseImportReport({
     try {
       for (;;) {
         const r = await 正式导入一段(批次Id, 要选线 ? (线 ?? undefined) : undefined);
+        if (是导入拒绝(r)) return void 就地.error(r.原因);
         set进度({ 写到: r.写到, 总数: r.总数 });
         if (r.完了 && r.没留批次) {
           modal.info({ title: "都和上次导的一样", content: "这次没有新建或更新任何东西，不留批次。" });

@@ -783,19 +783,39 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
  * 同一位客户别的通知（别的批、别的动作）键不同，不碰；还限在撤销时限内发的（现在 可注入）。飞书已推出去的收不回，不管。
  * 从不抛：撤销主流程不能因为收通知失败而报错；客户已不在接手人名下 / 被删都不影响（只按键找通知，不查客户）
  */
-export async function 收回分给你通知(接手人: string, customerIds: readonly string[], 种: "owner-assign" | "pool-assign:customer" = "owner-assign", 现在: Date = new Date()): Promise<number> {
+export async function 收回分给你通知(接手人: string, customerIds: readonly string[], 种: "owner-assign" | "pool-assign:customer" | "pool-assign:project" = "owner-assign", 现在: Date = new Date()): Promise<number> {
   const ids = [...new Set(customerIds)];
   if (!接手人 || !ids.length) return 0;
   let 收回 = 0;
   // 稳：非企业版直接返回、库错只记日志不抛（撤销主流程不能因为收通知失败而报错）
   await 稳("撤销后收回分给你通知", async () => {
-    收回 = (await prisma.entNotice.deleteMany({
+    // 同一批客户时限内可能给过同一个人两次：只收最近发的那一条，它已读就不动
+    const 近 = await prisma.entNotice.findFirst({
       where: {
-        userId: 接手人, kind: "分配", readAt: null,
+        userId: 接手人, kind: "分配",
         createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) },
         dedupeKey: { startsWith: `${种}:${[...ids].sort().join(",").slice(0, 400)}:${接手人}:` },
       },
-    })).count;
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (近) 收回 = (await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } })).count;
+  });
+  return 收回;
+}
+
+/**
+ * 撤销自动分配后收回接手人那条未读的「自动分配给你」通知（键 `assign:auto:<项目 id>:<分钟>`，不含接手人，靠 userId 限定）：
+ * 只取撤销时限内最近发的一条，已读不删；从不抛。别的项目、别的种类的通知不动；飞书已推出去的收不回
+ */
+export async function 收回自动分配通知(接手人: string, projectId: string, 现在: Date = new Date()): Promise<number> {
+  if (!接手人 || !projectId) return 0;
+  let 收回 = 0;
+  await 稳("撤销自动分配后收回通知", async () => {
+    const 近 = await prisma.entNotice.findFirst({
+      where: { userId: 接手人, kind: "自动分配", createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) }, dedupeKey: { startsWith: `assign:auto:${projectId}:` } },
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (近) 收回 = (await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } })).count;
   });
   return 收回;
 }
