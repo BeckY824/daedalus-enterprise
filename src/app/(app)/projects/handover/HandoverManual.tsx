@@ -8,7 +8,7 @@ import { 交接人工指定 } from "./actions";
 export type 人工料 = { 候选: { id: string; name: string; 话: string }[] };
 
 /** 离职交接卡里的「人工指定」一行：只在服务端判定找不到人时才会渲染；原因必填；服务端另有同一道判断，这里只是入口 */
-export function 人工指定({ 人, 候选, 单条等确认, 忙, 做 }: {
+export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做 }: {
   人: string;
   候选: 人工料["候选"];
   单条等确认: number;
