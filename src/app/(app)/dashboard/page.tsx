@@ -7,7 +7,8 @@ import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { dayjs, 成员选项 } from "@/lib/utils";
+import { dayjs, 成员选项, 带暂停 } from "@/lib/utils";
+import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
@@ -155,9 +156,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       企 ? 新建分配方式数据(user) : null,
     ]);
     const 不能新建话 = 被新建限角色拦(user, await 权限组织()) ? 角色不能新建话 : null;
+    // 卡上负责人下拉把暂停接收的人置灰写原因（T-0384；自己不灰）
+    const 暂停话们 = 企 ? await 暂停置灰话们除(user.id) : {};
     const 新线索企业格 = 候选 && 分配
       ? {
-          成员: 候选.some((u) => u.id === user.id) ? 成员选项(候选) : [...成员选项(候选), { value: user.id, label: user.name }],
+          成员: 候选.some((u) => u.id === user.id) ? 成员选项(带暂停(候选, 暂停话们)) : [...成员选项(带暂停(候选, 暂停话们)), { value: user.id, label: user.name }],
           分配方式们: 分配.分配方式们,
           默认分配方式: 分配.默认分配方式,
           是销售: 分配.是销售,
@@ -165,6 +168,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           本人线: 分配.本人线,
           // 指定给自己 = 记在自己名下（服务端不查参与状态），也列
           可指定: [...分配.可指定, user.id],
+          暂停可指定: 分配.暂停可指定,
           // 市场判定（E-951）：开关开着的市场成员才有，卡上多摆「这条合不合格」
           ...(分配.市场判定 ? { 市场判定: true } : {}),
           // 新建客户限角色开着、角色不够：新线索卡不让确认（1212A-71）

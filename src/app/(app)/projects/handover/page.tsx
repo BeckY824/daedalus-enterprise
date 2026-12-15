@@ -6,6 +6,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置, 只读角色, 是总管理 } from "@/lib/enterprise/permissions";
 import { 平均冷却们, 平均接手人们, 读离职交接 } from "@/lib/enterprise/offboard-handover";
 import { 公海分配候选 } from "@/lib/owners";
+import { 接手状况of } from "@/lib/enterprise/leave-manual-assign";
 import { 各对象的线, 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
@@ -31,7 +32,7 @@ export default async function HandoverPage({ searchParams }: { searchParams?: Pr
   if (!系统管理员 && !(await prisma.entMember.count({ where: { managerId: me.id, userId: { not: me.id } } }))) return <NoAccessPage 类型="无权限" 找谁="系统管理员" />;
   const [人们, 候选, 项目模式, 下属, 规则] = await Promise.all([
     读离职交接(me),
-    公海分配候选(me),
+    公海分配候选(me, { 置灰: true }),
     getBusiness().then((b) => b.projectMode === true),
     // 系统管理员在设置 → 成员里办离职；别人在这里给手填直属上级是自己的在职下属办（总管理不让上级办，同 能办离职）
     系统管理员
@@ -48,11 +49,14 @@ export default async function HandoverPage({ searchParams }: { searchParams?: Pr
   const 同线 = { 行线: Object.fromEntries(行线), 线成员: { 内贸: 接手线成员(org, "内贸"), 外贸: 接手线成员(org, "外贸") } };
   const 平均候选 = await 平均接手人们(me, 人们.map((p) => p.id));
   const 平均冷却 = await 平均冷却们(人们.map((p) => p.id));
+  // T-0384：只有系统管理员、且全公司找不到别的能接手的人，才给人工指定入口（平时不出现；服务端另重判）
+  const 人工状 = 系统管理员 && 人们.length ? await 接手状况of(人们[0].id) : null;
   const 链 = await 项目链接们(me, 人们.flatMap((p) => p.项目.map((x) => x.id)));
   return (
     <HandoverView
       人们={人们.map((p) => ({ ...p, 项目: p.项目.map((x) => ({ ...x, 项目去: 链.get(x.id) })) }))}
-      候选={候选.map((u) => ({ id: u.id, name: u.name }))}
+      候选={候选.map((u) => ({ id: u.id, name: u.name, ...("暂停话" in u && typeof u.暂停话 === "string" ? { 暂停话: u.暂停话 } : {}) }))}
+      人工={人工状 && !人工状.找得到 && 人工状.可人工选.length ? { 候选: 人工状.可人工选 } : null}
       同线={同线}
       平均候选={Object.fromEntries(平均候选)}
       平均冷却={Object.fromEntries(平均冷却)}

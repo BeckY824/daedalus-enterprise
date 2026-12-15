@@ -128,6 +128,8 @@ const 造人 = async (key: string, bizRole: string): Promise<人> => {
 };
 
 let 甲: 人, 客户: string;
+/** 钟固定在这一刻：范围缓存（10 秒）、设置缓存（兜底 3 秒）按 Date.now() 判到期，量的过程中真实时间走过边界会多 / 少一次重读（时多时少 +11 条的真因），所以 量 全程只拨 Date、固定在这一刻，要验到期就明着往后拨 */
+let 基准 = 0;
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
@@ -143,6 +145,7 @@ beforeEach(async () => {
   }
   await prisma.task.create({ data: { title: "回个电话", customerId: 客户, ownerId: 甲.id } });
   忘掉企业版范围();
+  基准 = Date.now();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
@@ -152,14 +155,15 @@ async function 量(谁: 人 = 甲, 过时钟毫秒 = 0): Promise<string[]> {
   mocks.user = { ...谁 };
   const 开 = () => 以谁的身份(谁.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
   // 热两遍：清过的库第一次打开会顺手建默认字典、写记号（Setting 变了，设置缓存按库指纹作废），只热一遍量到的就成了「第一次打开」
-  await 开();
-  记.缓存.clear();
-  await 开();
-  if (过时钟毫秒) { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(Date.now() + 过时钟毫秒); }
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(基准);
   try {
+    await 开();
+    记.缓存.clear();
+    await 开();
+    if (过时钟毫秒) vi.setSystemTime(基准 + 过时钟毫秒);
     记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
     try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
-  } finally { if (过时钟毫秒) vi.useRealTimers(); }
+  } finally { vi.useRealTimers(); }
   return 记.句;
 }
 

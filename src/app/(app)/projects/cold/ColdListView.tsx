@@ -3,6 +3,7 @@
 import { Tag } from "antd";
 import { usePathname, useRouter } from "next/navigation";
 import { PageHead } from "@/components/ui";
+import PageBack from "@/components/PageBack";
 import DataList, { type 列 } from "@/components/DataList";
 import type { 冷项目表行 } from "@/lib/enterprise/cold-choice-list";
 
@@ -24,6 +25,7 @@ export default function ColdListView({ 行们, 总数, 当前页, 每页 }: { �
   const 路径 = usePathname();
   return (
     <>
+      <PageBack href="/projects" 文字="返回项目" testid="cold-back" />
       <PageHead title="冷项目" subtitle="全部冷项目，按冷了多少天从多到少；到了三选一的在项目页选结束、放回公海或继续跟" />
       <DataList<冷项目表行>
         页="cold-projects"

@@ -42,7 +42,7 @@ export async function 公海页主体(me: Awaited<ReturnType<typeof requireUser>
   // 分配选人框（P-界面-43）和读公海页并行跑（1214A-06：原来排在行之后、四步依次等）：它们只要「分配给谁」和组织规则，不依赖这一页的行
   const 候选P = Promise.all([
     // 分配给谁：老板、主管才用得上；只列能当负责人的，不限业务线（P-转-08）
-    能分配 ? 公海分配候选(me) : Promise.resolve([]),
+    能分配 ? 公海分配候选(me, { 置灰: true }) : Promise.resolve([]),
     规则P,
   ]).then(async ([users, 规则]) => {
     // 每位候选按部门分组、写当前持有 / 上限，满了置灰。持有同 持有数 的口径；上限没开 / 不限的不写（只读查询）
