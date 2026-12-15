@@ -44,15 +44,49 @@ export function 是弱联系人名(名: string): boolean {
 
 type 依据项 = { 词: string; 弱: boolean };
 
+const 字母数字 = /[\p{Script=Latin}\p{N}]/u;
+const 转义 = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * 名字在原话里的匹配式（大小写不敏感，空格宽松）：
+ *   - 名字里相邻的拉丁字母 / 数字之间：名字写了空格 = 原话里至少一个空格（个数、全角半角随意，但不跨行）；名字没写 = 原话里也得连着。
+ *     所以「Vishal Marlecha」认「vishal  marlecha」，不认「Vishal Marle cha」，也不认把别的词拼起来的「…al Ice」类假命中
+ *   - 汉字等和别的字符之间的空格照旧忽略（含换行）
+ *   - 名字两头是拉丁字母 / 数字时按词边界判：「Ali」不算「Alibaba」里的
+ */
+function 名字匹配式(名: string): RegExp {
+  const 字 = [...名.replace(/[\s　]+/g, " ").trim()];
+  const 实 = 字.filter((c) => c !== " ");
+  let 源 = "";
+  let 前: string | null = null;
+  let 隔 = false;
+  for (const c of 字) {
+    if (c === " ") {
+      隔 = true;
+      continue;
+    }
+    if (前 !== null) {
+      const 都拉丁 = 字母数字.test(前) && 字母数字.test(c);
+      源 += 都拉丁 ? (隔 ? "[ \\t\u3000]+" : "") : "[\\s\u3000]*";
+    }
+    源 += 转义(c);
+    前 = c;
+    隔 = false;
+  }
+  const 头 = 实.length && 字母数字.test(实[0]) ? "(?<![\\p{Script=Latin}\\p{N}])" : "";
+  const 尾 = 实.length && 字母数字.test(实[实.length - 1]) ? "(?![\\p{Script=Latin}\\p{N}])" : "";
+  return new RegExp(头 + 源 + 尾, "iu");
+}
+
 function 取依据(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): 依据项[] {
-  const 文 = 原话.replace(/[\s　]+/g, "");
   const 出: 依据项[] = [];
   const 加 = (词: string, 弱: boolean) => {
-    if (!出.some((x) => x.词 === 词)) 出.push({ 词, 弱 });
+    if (!出.some((x) => x.词.toLowerCase() === 词.toLowerCase())) 出.push({ 词, 弱 });
   };
   const 试 = (词: string | null | undefined, 弱: boolean) => {
-    const w = (词 ?? "").replace(/[\s　]+/g, "");
-    if ([...w].length >= 名最短 && 文.includes(w)) 加(w, 弱);
+    // 词保留库里的原名（只把连续空白收成一个空格）：后面拿它回库里找人，去掉空格就找不到「Vishal Marlecha」这类了
+    const 原 = (词 ?? "").replace(/[\s　]+/g, " ").trim();
+    if ([...原.replace(/ /g, "")].length >= 名最短 && 名字匹配式(原).test(原话)) 加(原, 弱);
   };
   // 客户名 / 简称同样套弱名判定：两字个人客户名、「X总」类带称呼的简称不单独作强依据
   试(客户.name, 是弱联系人名(客户.name));
@@ -86,15 +120,18 @@ export type 入口 = "首页AI框" | "飞书";
 export type 认客户结果 =
   | { 状态: "唯一"; 客户id: string; 卡id: string }
   | { 状态: "多候选"; 候选: string[] }
-  | { 状态: "没认出"; 原因: "关" | "要确认" | "不是一张跟进卡" | "客户看不到" | "原话里没依据" };
+  /** 认出了唯一一位，但「写入前确认」开着：只告诉调用方认出了谁，**不许当成可以直写**（判直写 / 飞书直写都只认「唯一」） */
+  | { 状态: "要确认"; 客户id: string; 卡id: string }
+  | { 状态: "没认出"; 原因: "关" | "不是一张跟进卡" | "卡指向不同客户或有别种卡" | "客户看不到" | "原话里没依据" };
 
 export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: string; 号: (p: string | null) => string | null; 入口: 入口; 切换视图?: boolean; 名片?: boolean }): Promise<认客户结果> {
   if (!新功能开着(直写功能键)) return { 状态: "没认出", 原因: "关" };
-  // 确认开关直接读开关值，不经授权层：按授权模式下它没进「启用功能」时，经授权层会读成关 = 绕过确认
-  if (读能力开关(写前确认键) === true) return { 状态: "没认出", 原因: "要确认" };
   if (入.切换视图 || 入.名片) return { 状态: "没认出", 原因: "关" };
-  if (入.卡们.length !== 1 || 入.卡们[0].kind !== "add_followup") return { 状态: "没认出", 原因: "不是一张跟进卡" };
-  const 卡 = 入.卡们[0];
+  // 恰好一张跟进卡；其余只许是同一位客户的待办卡（add_plan），别种卡（改档案、改状态、别的客户的卡…）一出现就不直写。两张以上跟进卡照旧不直写
+  const 跟进们 = 入.卡们.filter((c) => c.kind === "add_followup");
+  if (跟进们.length !== 1) return { 状态: "没认出", 原因: "不是一张跟进卡" };
+  const 卡 = 跟进们[0];
+  if (入.卡们.some((c) => c !== 卡 && (c.kind !== "add_plan" || c.customerId !== 卡.customerId))) return { 状态: "没认出", 原因: "卡指向不同客户或有别种卡" };
   const 客户 = await prisma.customer.findFirst({
     where: { id: 卡.customerId },
     select: { ...显名列, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } },
@@ -115,6 +152,8 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     强唯一++;
   }
   if (!强唯一) return { 状态: "没认出", 原因: "原话里没依据" };
+  // 确认开关直接读开关值，不经授权层：按授权模式下它没进「启用功能」时，经授权层会读成关 = 绕过确认。认人照做，只是最后不给「唯一」
+  if (读能力开关(写前确认键) === true) return { 状态: "要确认", 客户id: 客户.id, 卡id: 卡.id };
   return { 状态: "唯一", 客户id: 客户.id, 卡id: 卡.id };
 }
 
