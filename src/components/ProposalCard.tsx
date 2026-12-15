@@ -20,7 +20,7 @@ import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { CheckOutlined, CloseOutlined, RightOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
-import { use换人库, use取项目, type 同换 } from "@/components/swap-store";
+import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
 import { 卡可确认, 在换, 项目提示 } from "@/lib/swap-state";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
@@ -291,11 +291,11 @@ export default function ProposalCard({
   const [跟进能建项目, set跟进能建项目] = useState(false);
   const 跟进客户 = draft.kind === "add_followup" && state !== "done" && state !== "denied" ? draft.customerId : null;
   /* 换人状态：清单里用清单那份，单张卡自己一份；取项目的在途 / 超时 / 失败都记在里面 */
-  const 本库 = use换人库(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId }], [proposal.id, proposal.kind, proposal.customerId]));
+  const 本库 = useSwapStore(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId }], [proposal.id, proposal.kind, proposal.customerId]));
   const 库 = 批?.同换 ?? 本库;
   const { 状态: 换状态, 发: 发换, 读: 读换 } = 库;
   const [项目重试, set项目重试] = useState(0); // 能不能确认全从换人状态算；草稿没跟上状态里的那位也不放行
-  use取项目(跟进客户, 项目重试, proposal.id, 发换, 沟通可选项目, (r) => {
+  useProjectFetch(跟进客户, 项目重试, proposal.id, 发换, 沟通可选项目, (r) => {
     if (r?.ok && "判定" in r) 记下判定(r.判定); // 判定（F-052）：无意义沟通开关和占位词表一起带回来，给内容下面那一行用
     set跟进项目们(r?.ok ? r.项目们 : null); set跟进能建项目(!!r?.ok && r.能建项目);
   }, 取候选超时毫秒);
@@ -548,7 +548,7 @@ export default function ProposalCard({
     if (!能确认) return;
     自动提交中.current = true;
     void 最新.current.提交();
-  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认, 候选忙, 候选没查到, 换状态]);
+  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认, 候选忙, 候选没查到, 换状态, 读换]);
   const 交句柄 = 批?.交句柄;
   useEffect(() => {
     if (!交句柄) return;

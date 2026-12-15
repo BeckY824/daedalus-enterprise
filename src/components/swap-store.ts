@@ -5,10 +5,9 @@ import { 初始状态, 归约, type 卡种, type 事件, type 换人态 } from "
 
 /** 换人状态库：状态放 ref（异步回调里能同步读到最新），变一次通知重画。清单挂一份，单张卡自己挂一份。 */
 export type 同换 = { 状态: 换人态; 读: () => 换人态; 发: (e: 事件) => void; 新令: () => number };
-export function use换人库(卡们: readonly 卡种[]): 同换 {
-  const ref = useRef<换人态>(null as unknown as 换人态);
-  if (!ref.current) ref.current = 初始状态(卡们);
-  const [状态, set状态] = useState(ref.current);
+export function useSwapStore(卡们: readonly 卡种[]): 同换 {
+  const [状态, set状态] = useState(() => 初始状态(卡们));
+  const ref = useRef<换人态>(状态);
   const 令 = useRef(0);
   const 发 = useCallback((e: 事件) => { ref.current = 归约(ref.current, e); set状态(ref.current); }, []);
   const 读 = useCallback(() => ref.current, []);
@@ -20,7 +19,7 @@ export function use换人库(卡们: readonly 卡种[]): 同换 {
  * 取项目（记沟通卡按客户取在推项目）：超时只出提示和「重试」、不作废，同一位客户晚到照收；换了客户旧的作废。
  * 结果交给 收（Card 里放进自己的项目选项），成败 / 超时都报给换人状态。
  */
-export function use取项目<T extends { ok: boolean }>(客户: string | null, 重试: number, id: string, 发: (e: 事件) => void, 取: (客户: string) => Promise<T>, 收: (r: T | null, 客户: string) => void, 毫秒: number) {
+export function useProjectFetch<T extends { ok: boolean }>(客户: string | null, 重试: number, id: string, 发: (e: 事件) => void, 取: (客户: string) => Promise<T>, 收: (r: T | null, 客户: string) => void, 毫秒: number) {
   const 现客户 = useRef(客户);
   useEffect(() => { 现客户.current = 客户; });
   useEffect(() => {

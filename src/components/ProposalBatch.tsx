@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
-import { use换人库 } from "@/components/swap-store";
+import { useSwapStore } from "@/components/swap-store";
 import { 批能确认, 只换可点, 行标, 说明句 } from "@/lib/swap-state";
 import ProposalCard, { 自动分整句, type 卡况, type 卡句柄 } from "@/components/ProposalCard";
 import Shortcut from "@/components/Shortcut";
@@ -65,7 +65,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     else 句柄们.current.delete(id);
   }, []);
   /* 同一位客户的卡一起换（T-0411）：换人状态收成一份（lib/swap-state），这里只发事件、读状态 */
-  const 库 = use换人库(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId })), [proposals]));
+  const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId })), [proposals]));
   const { 状态: 换状态, 发: 发换, 新令 } = 库;
   const 同话 = 说明句(换状态);
   const 批 = useMemo(() => ({ 交句柄, 同换: 库 }), [交句柄, 库]);
