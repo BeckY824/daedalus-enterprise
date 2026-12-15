@@ -64,6 +64,7 @@ import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
@@ -1222,6 +1223,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
     金额没写 = true;
   }
+  // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
+  if (w.实体 === "opportunity" && (await 跳过合同格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新

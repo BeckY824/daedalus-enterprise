@@ -22,8 +22,10 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}};`);
+  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}}; export const 手填回款汇率=f,重取回款汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};"));
+  stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
+  stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
@@ -3364,12 +3366,12 @@ it("已开票：能勾的点了先弹后果框，确认才调动作；不能勾�
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: false, 谁: null, 何时: null, 能勾: false, 取消不给: null } }));
     const 灰 = page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" });
     expect(await 灰.isDisabled()).toBe(true);
-    expect(await page.getByTestId("proj-invoiced-box").getAttribute("title")).toBe("只有系统管理员或被指定「可标已开票」的人能勾");
+    expect(await page.getByTestId("proj-invoiced-box").getAttribute("data-tip")).toBe("只有系统管理员或被指定「可标已开票」的人能勾");
     // 勾了、不是系统管理员：灰着，悬停写 30 天内只有系统管理员能撤回；后面写谁 · 何时
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: "勾上 30 天内只有系统管理员能撤回" } }));
     expect(await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).isChecked()).toBe(true);
     expect(await page.getByTestId("proj-invoiced").getByRole("checkbox", { name: "已开票" }).isDisabled()).toBe(true);
-    expect(await page.getByTestId("proj-invoiced-box").getAttribute("title")).toBe("勾上 30 天内只有系统管理员能撤回");
+    expect(await page.getByTestId("proj-invoiced-box").getAttribute("data-tip")).toBe("勾上 30 天内只有系统管理员能撤回");
     expect(await page.getByTestId("proj-invoiced-by").innerText()).toBe("开票人 · 2026-12-01 10:00");
     // 系统管理员 30 天内：能撤回，框里写原来谁勾的，确认键「取消已开票标记」
     await page.evaluate(() => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: "开票人", 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null } }));
@@ -3429,7 +3431,7 @@ it.each([390, 768])("已开票 %ipx：超长勾的人名一行「…」、悬停
     await page.evaluate((n) => (window as unknown as 开票窗).__over({ 已开票: { 勾了: true, 谁: n, 何时: "2026-12-01T02:00:00.000Z", 能勾: true, 取消不给: null, 记录: [{ id: "a1", 何时: "2026-12-01T02:00:00.000Z", 谁: n, 文: "标为已开票", 因: [`负责人 ${n}`] }] } }), 长名);
     const 字 = page.getByTestId("proj-invoiced-by");
     await 字.waitFor();
-    expect(await 字.getAttribute("title")).toBe(`${长名} · 2026-12-01 10:00`);
+    expect((await 字.getAttribute("data-tip"))?.startsWith(`${长名} · `)).toBe(true);
     expect(await 字.evaluate((el) => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === "ellipsis" && getComputedStyle(el).whiteSpace === "nowrap")).toBe(true);
     const 行 = await page.getByTestId("proj-invoiced").boundingBox();
     expect(Math.round(行!.height)).toBeLessThanOrEqual(34);

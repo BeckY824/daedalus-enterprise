@@ -175,6 +175,11 @@
 /* ⌘K 搜不到（11-03 C10-2）：输入已在 lib/cmdk.ts 截断，这里只兜一手不撑出横滚 */
 .cmdk-sec.cmdk-none { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 /* 录回款少于应收（A5-4）：黄字一句，不拦保存 */
+.pay-fx { flex-basis: 100%; min-width: 0; font-size: var(--fs-note); }
+.pay-fx-line { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pay-fx-todo { color: var(--warning-text); }
+.pay-fx-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.pay-fx-sum { min-width: 0; }
 .pay-short-hint { margin-top: 6px; color: var(--warning-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .cmdk-row.cmdk-hit b { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdk-foot { padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: var(--fs-min); color: var(--text-muted); }

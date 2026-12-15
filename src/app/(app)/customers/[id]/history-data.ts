@@ -50,6 +50,7 @@ import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import { 我回避的公海项目, 回避豁免, 创建人只读看带豁免, 原负责人回避, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户负责人看的同事项目 } from "./project-zone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
+import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
@@ -388,11 +389,11 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
 export async function 客户页可看项目(me: SessionUser, customerId: string) {
   if (await 是市场创建全看客户(me.id, customerId)) {
     const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
-    const 行 = await 看全部(() => prisma.project.findMany({
+    const 行 = await 改写合同列(await 看全部(() => prisma.project.findMany({
       where: { customerId },
       orderBy: { updatedAt: "desc" },
       select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
-    }));
+    })));
     const 留 = 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
     // 市场成员建档的客户名下全看，里面只因是创建人才看得到的项目不给钱：用页签同一把尺（能看的项目 已排除创建人只读）
     const 钱 = await 能看的项目(me, 留.map((p) => p.id));

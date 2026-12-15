@@ -8,6 +8,7 @@ import { isCalendarDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue";
 import { 滚法 } from "@/lib/reduced-motion";
 import { requiredText, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -140,6 +141,19 @@ type Extras = {
  * 跟进表单。两处用：记录页（给了 customerId 和他的联系人、商机）和跟进页页头的「记录跟进」
  * （都不给，第一格挑人，挑中后联系人、商机、到期计划从 CustomerPick 取回来）。只有一份。
  */
+/** 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前）；对不上的写在按钮上方一行，原因的话不改 */
+const 沟通字段对照: 字段对照 = [
+  [/下一步时间/, ["下一步时间"]],
+  [/下一步/, ["下一步"]],
+  [/发生时间/, ["occurredAt"]],
+  [/标题/, ["title"]],
+  [/联系人/, ["contactId"]],
+  [/商机/, ["opportunityId"]],
+  [/发起主体/, ["initiator"]],
+  [/项目/, ["projectId"]],
+  [/沟通内容|太短|内容/, ["content"]],
+];
+
 export default function FollowUpForm({
   open,
   onClose,
@@ -267,7 +281,9 @@ export default function FollowUpForm({
   const 收错 = useRef<(() => void) | null>(null);
   /** 上一次没保存上的原因：本人限时改被拒的那几句（过了 30 分钟、客户进了公海、挂的项目记不了沟通）改哪格都改不好，改格不收（11-26 审查） */
   const 上次没成 = useRef<string | null>(null);
-  const 改了收错 = () => { if (!改格不收(上次没成.current)) 收错.current?.(); };
+  /** 服务端拒绝（太短、版本、联系人不属于这位客户……）：对得上哪一格写在那格下面，对不上写在按钮上方一行，保存键的字不变（1215A-25） */
+  const 拒 = useFormReject(form, 沟通字段对照);
+  const 改了收错 = () => { if (!改格不收(上次没成.current)) { 收错.current?.(); 拒.清(); } };
   /**
    * 被拒之后这条再也改不成了（同项目页 EditFollowModal，11-26 审查）：过了 30 分钟（框里换成「已经超过…已清掉」、草稿清掉、之后不再存）、
    * 客户进了公海、挂的项目记不了沟通——保存灰掉、原因留在框里，不然点了只会再被拒一次
@@ -588,6 +604,7 @@ export default function FollowUpForm({
     if (不能改) return { ok: false, error: 不能改 };
     set存着(true);
     上次没成.current = null;
+    拒.清();
     try {
       const r = await onOk();
       if (!r.ok) {
@@ -604,10 +621,11 @@ export default function FollowUpForm({
           // 原因只写在表单下方（下面 csq-err），保存键上不再浮同一句（SaveButton 原因在别处）
           return { ok: false, error: 锁 };
         }
+        拒.落(r.error);
       }
       return r;
     } catch (error) {
-      if (!error || typeof error !== "object" || !("errorFields" in error)) return { ok: false, error: 动作出错话(error, "保存失败，请刷新确认结果后重试") };
+      if (!error || typeof error !== "object" || !("errorFields" in error)) { const 话 = 动作出错话(error, "保存失败，请刷新确认结果后重试"); 拒.落(话); return { ok: false, error: 话 }; }
       // 收起来的「更多」里有格子没过（比如发生时间）：展开让人看到
       if (收起 && (error as { errorFields: { name: (string | number)[] }[] }).errorFields.some((e) => !主区格.has(String(e.name[0])))) set更多开(true);
       跳到第一处(form)(error); return { ok: false, error: 没填好话 }; // 红字在格下、焦点落第一处错格，按钮回原样（T-0273）
@@ -939,8 +957,9 @@ export default function FollowUpForm({
       footer={停下看 ? [
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
+        拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
       width={640}
       destroyOnHidden

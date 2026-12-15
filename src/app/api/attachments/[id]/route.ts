@@ -8,6 +8,7 @@ import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachment-rules";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
+import { 认凭证挂件 } from "@/lib/project/proof-db";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
@@ -30,7 +31,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!是附件编号(id)) return { 错: "找不到这个附件", 状态: 404 } as const;
   const a = await prisma.attachment.findFirst({ where: { id } });
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
-  const 父 = (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
+  const 父 = (await 认凭证挂件(a, 要改)) ?? (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
   return { a, 叫法: 父.叫法, 删依据: 父.删依据 };
 }

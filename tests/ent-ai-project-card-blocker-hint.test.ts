@@ -19,7 +19,7 @@ vi.mock("@/app/(app)/projects/actions", () => ({
   总管理终判Action: async () => ({ ok: false }), 销售认领Action: async () => ({ ok: false }),
 }));
 vi.mock("@/app/(app)/projects/blocker-actions", () => ({ 完成卡点Action: async () => ({ ok: false }) }));
-vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }) }));
+vi.mock("@/app/(app)/projects/payment-actions", () => ({ 记回款: async () => ({ ok: false }), 删回款: async () => ({ ok: false }), 手填回款汇率: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/[id]/actions", () => ({ saveContact: async () => ({ ok: false }) }));
 vi.mock("@/app/(app)/customers/actions", () => ({ deleteCustomers: async () => ({ ok: false }) }));
 

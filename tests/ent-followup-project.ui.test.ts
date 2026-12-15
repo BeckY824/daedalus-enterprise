@@ -250,14 +250,14 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
   } finally { await page.close(); }
 });
 
-it("项目模式被拦以后改任何一格就收掉保存键上的旧原因（11-26）：断网后逐字改下一步计划收、服务端拦后点下一步时间收，不等 4 秒", async () => {
+it("项目模式被拦以后改任何一格就收掉按钮上方那行旧原因（11-26 / 1215A-25）：断网后逐字改下一步计划收、服务端拦后点下一步时间收；保存键的字始终不变", async () => {
   const { page, errors } = await open({ 项目: "有", 须知: 须知({ 起点日: 今天(), 天数: 7 }) });
   try {
-    const 因 = page.locator(".save-why");
+    const 因 = page.locator(".fm-foot-err");
     await page.locator("#content").click();
     await page.keyboard.type("聊了报价细节", { delay: 20 });
     await 格(page, "下一步计划").locator("input").fill("周五前发报价单");
-    // 断网（网络错）：原因浮在保存键上
+    // 断网（网络错）：原因写在按钮上方一行，保存键不改字
     await page.evaluate(() => Reflect.set(window, "__项目抛", true));
     await page.getByRole("button", { name: /保\s*存/ }).click();
     await 因.waitFor();
@@ -267,9 +267,11 @@ it("项目模式被拦以后改任何一格就收掉保存键上的旧原因（1
     await page.keyboard.type("和样品", { delay: 20 });
     await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
     // 服务端拦：点下一步时间的快捷键也收
-    await page.evaluate(() => { Reflect.deleteProperty(window, "__项目抛"); Reflect.set(window, "__项目存回", { ok: false, error: "这个项目刚被别人结束了，请刷新" }); });
+    await page.evaluate(() => { Reflect.deleteProperty(window, "__项目抛"); Reflect.set(window, "__项目存回", { ok: false, error: "刚被别人结束了，请刷新" }); });
     await page.getByRole("button", { name: /保\s*存/ }).click();
-    await expect.poll(() => 因.innerText()).toBe("这个项目刚被别人结束了，请刷新");
+    await expect.poll(() => 因.innerText()).toBe("刚被别人结束了，请刷新");
+    expect(await page.locator(".save-why").count()).toBe(0);
+    expect(await page.getByRole("button", { name: /保\s*存/ }).count()).toBe(1);
     await 格(page, "下一步时间").getByRole("button", { name: /明\s*天/ }).click();
     await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
     expect(await page.locator("#content").inputValue()).toBe("聊了报价细节");
@@ -293,10 +295,11 @@ const 稿 = (page: import("playwright").Page) => page.evaluate(() => {
   const 们 = Object.keys(localStorage).filter((k) => k.includes("编辑跟进:f9"));
   return { 数: 们.length, 文: 们.map((k) => localStorage.getItem(k) ?? "").join("\n") };
 });
-it("编辑沟通被拒「客户进了公海 / 挂的项目记不了沟通」：保存灰掉、原因只在框里写一遍、刷新页面；草稿不清、再改照常存；关了再开从头来；别的原因照旧浮在键上、一改就收", async () => {
+it("编辑沟通被拒「客户进了公海 / 挂的项目记不了沟通」：保存灰掉、原因只在框里写一遍、刷新页面；草稿不清、再改照常存；关了再开从头来；别的原因写在按钮上方一行（保存键不改字）、一改就收", async () => {
   const { page, errors } = await open({ 项目: null, 编辑: true });
   try {
     const 因 = page.locator(".save-why");
+    const 行 = page.locator(".fm-foot-err");
     const 键 = page.getByRole("button", { name: /保\s*存/ });
     const 框里 = page.locator(".ant-modal-body .csq-err[role=alert]");
     for (const [话, 先写, 再写] of [[本人改公海话, "甲一", "甲二"], [本人改沟通项目话, "乙一", "乙二"]] as const) {
@@ -331,12 +334,13 @@ it("编辑沟通被拒「客户进了公海 / 挂的项目记不了沟通」：�
     }
     await page.evaluate(() => Reflect.set(window, "__存回", { ok: false, error: "这条刚被别人改过，请刷新后再改" }));
     await 键.click();
-    await expect.poll(() => 因.innerText()).toBe("这条刚被别人改过，请刷新后再改");
+    await expect.poll(() => 行.innerText()).toBe("这条刚被别人改过，请刷新后再改");
+    expect(await 因.count()).toBe(0);
     expect(await 键.isDisabled()).toBe(false);
     expect(await 框里.count()).toBe(0);
     await page.locator("#content").click();
     await page.keyboard.type("再", { delay: 20 });
-    await expect.poll(() => 因.count(), { timeout: 1000 }).toBe(0);
+    await expect.poll(() => 行.count(), { timeout: 1000 }).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

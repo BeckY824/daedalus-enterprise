@@ -12,8 +12,10 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 页面字典 } from "@/lib/enterprise/dict";
 import { 状态选项们 } from "@/lib/enterprise/status-dict";
 import { 即将回收 } from "./timeout";
-import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 结算金额列 } from "./order-amount";
+import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
+import { 多合同开着 } from "./contracts-switch";
+import { 换合同合计 } from "./contracts-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { SQL_每段, 分片 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
@@ -485,11 +487,11 @@ type 行带include = Prisma.ProjectGetPayload<{ include: ReturnType<typeof 行in
  */
 async function 后筛候选(c: 列表条件包, 排: 项目排序, 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null) {
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
-  const 候选 = await 补回收起点留痕(await prisma.project.findMany({
+  const 候选 = await 补回收起点留痕(await 换合同合计(await prisma.project.findMany({
     where: c.where,
     orderBy: 排序of(按负责人 ? "" : 排),
     select: { ...算超时要的, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, closedAt: true, source: true, ...(结算开着() ? 结算金额列 : {}) },
-  }), prisma, c.今);
+  })), prisma, c.今);
   const 收回 = c.收回筛 ? await 数收回次数(候选.map((r) => r.id), prisma) : null;
   let 剩 = 候选.filter((p) => 合收回次数(收回?.get(p.id) ?? 0, c.收回筛) && (c.卡 !== "due-soon" || (!!c.规则 && 即将逾期(项目回收日(c.规则, p, 超时线们), c.今))));
   if (按负责人) {
@@ -776,10 +778,11 @@ export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>)
 
 async function 分组不含创建人钱<K extends string>(me: { id: string }, where: Prisma.ProjectWhereInput, by: readonly K[], 仅: ReadonlySet<string>) {
   const 开 = 结算开着(); // 「创建人只读」这层包装把开一路传到底（漏了列头不含结算）
-  if (!仅.size) return 按展示金额分组含待核(prisma, where, by, 开);
+  const 合同开 = 多合同开着(); // 金额第二刀 G：开着时有合同行的项目按合同合计，别的币种各进各的组
+  if (!仅.size) return 按展示金额分组含待核(prisma, where, by, 开, 合同开);
   const 条 = 仅创建人条件(me, 仅);
   const [甲, 乙] = await Promise.all([
-    按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by, 开),
+    按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by, 开, 合同开),
     // 遮掉 / 只读的那批金额记 0，币种也不能用结算币种分组（会露结算币种）：这批一律按不看结算分组（同关着时）
     按展示金额分组含待核(prisma, { AND: [where, 条] }, by, false),
   ]);
@@ -799,6 +802,7 @@ async function 拼项目行(
   c: Pick<列表条件包, "企" | "规则" | "今" | "市场"> & { 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null; 待复核?: Awaited<ReturnType<typeof 待我复核的>>; 跳过?: boolean },
 ): Promise<项目行[]> {
   const { 企, 规则, 今, 市场, 超时线们 } = c;
+  rows = await 换合同合计(rows); // 金额第二刀 G：开着时卡片 / 列表行的合同金额取合同合计（一页一句；关着原样）
   const 将收 = (p: 行带include) => {
     if (!规则 || p.pooledAt) return null;
     const 日 = 项目回收日(规则, p, 超时线们);
@@ -959,7 +963,7 @@ async function 读项目列表内(
   const 后筛 = !!收回筛 || 卡 === "due-soon";
   // 宽词看板先试一次取全（按默认序只取分列要的几列，最多 上限 + 1 行）：超过 一次取全行数上限 退回最后那条分列各取的路
   const 全 = !后筛 && 看板 && 绑定名单长度(sp.客户) > 客户名单一次取全线
-    ? await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } })
+    ? await 换合同合计(await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } }))
     : null;
   if (后筛) {
     const 剩 = await 后筛候选(条件, 排, 超时线们);
@@ -981,6 +985,15 @@ async function 读项目列表内(
       if (待核算数(r, 开)) g.待核 = (g.待核 ?? 0) + 1;
       if (是无合同单(r, 开)) g.无合同 = (g.无合同 ?? 0) + 1;
       组.set(k2, g);
+      // 多合同开着：合同合计里别的币种各进各的组（个数不再记，金额遮住的不记）
+      if (!遮们.has(r.id) && 原.别币?.length && 订单展示金额含来源(r, 开).来源 === "合同") {
+        for (const 别 of 原.别币) {
+          const k3 = JSON.stringify([r.phase, r.node, r.result, 别.币种, r.细分 ?? ""]);
+          const g3 = 组.get(k3) ?? { phase: r.phase, node: r.node, result: r.result, currency: 别.币种, amount: 0, 数: 0, 待核: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
+          g3.amount += 别.数;
+          组.set(k3, g3);
+        }
+      }
     }
     看板合计 = [...组.values()];
   } else if (全 && 全.length <= 一次取全行数上限) {
@@ -1001,6 +1014,15 @@ async function 读项目列表内(
       if (待核算数(r, 开)) g.待核 = (g.待核 ?? 0) + 1;
       if (是无合同单(r, 开)) g.无合同 = (g.无合同 ?? 0) + 1;
       组.set(k, g);
+      // 多合同开着：合同合计里别的币种各进各的组（个数不再记，金额遮住的不记）
+      if (!遮们.has(r.id) && r.别币?.length && 订单展示金额含来源(r, 开).来源 === "合同") {
+        for (const 别 of r.别币) {
+          const k3 = JSON.stringify([r.phase, r.node, r.result, 别.币种]);
+          const g3 = 组.get(k3) ?? { phase: r.phase, node: r.node, result: r.result, currency: 别.币种, amount: 0, 数: 0, 待核: 0 };
+          g3.amount += 别.数;
+          组.set(k3, g3);
+        }
+      }
     }
     看板合计 = [...组.values()];
     总数 = 全.length;

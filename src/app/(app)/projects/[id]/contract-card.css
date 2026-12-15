@@ -1,0 +1,22 @@
+/* 项目详情「合同」卡（金额第二刀 H 单）：一行一份合同；金额右对齐千分位；作废灰显排最后；手机宽点击区 ≥44 */
+.pc-sum { display: flex; align-items: baseline; gap: 12px; padding: 4px 0 8px; min-width: 0; }
+.pc-k { color: var(--text-muted); flex: none; }
+.pc-sum-v { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
+.pc-amt { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pc-empty { color: var(--text-muted); padding: 4px 0 8px; overflow-wrap: anywhere; }
+.pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+.pc-row.is-void { color: var(--text-muted); }
+.pc-row.is-void .pc-amt { text-decoration: line-through; }
+.pc-no { flex: 1 1 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-kind, .pc-st, .pc-cur { white-space: nowrap; color: var(--text-muted); }
+.pc-ops { display: flex; gap: 2px; margin-left: auto; }
+.pc-add { margin-top: 8px; }
+.pc-form { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; min-width: 0; }
+.pc-form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pc-form-row > * { min-width: 0; }
+.pc-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
+@media (max-width: 767px), (pointer: coarse) {
+  .pc-ops .ant-btn, .pc-add, .pc-form .ant-btn { min-height: var(--hit-touch); }
+  .pc-form .ant-select, .pc-form .ant-input, .pc-form .ant-input-number { min-height: var(--hit-touch); }
+  .pc-form-row > * { flex: 1 1 100%; }
+}

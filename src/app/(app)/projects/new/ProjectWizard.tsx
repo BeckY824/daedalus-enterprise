@@ -66,6 +66,7 @@ import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
+import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
@@ -211,6 +212,15 @@ const 查过键 = (d: 稿, 企: boolean) => (企 ? `${d.号码类型 ?? ""}|${d.
 
 /** 一张表上的格子（P-界面-36）：校验出错时按它就地标红、滚过去 */
 type 格 = "号码类型" | "号码" | "更多号码" | "联系人" | "客户名" | "来源" | "业务线" | "项目分配" | "市场判定" | "项目名" | "分配方式" | "负责人" | "分配时间" | "内容" | "节点" | "下一步时间" | "下一步计划";
+/** 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前） */
+const 向导字段对照: 字段对照 = [
+  [/号码|电话|手机|座机/, ["号码"]],
+  [/业务线/, ["业务线"]],
+  [/项目名称|项目名/, ["项目名"]],
+  [/渠道|触点|来源/, ["来源"]],
+  [/联系人姓名/, ["联系人"]],
+  [/客户名称|客户全称|名称/, ["客户名"]],
+];
 type 差项 = { 格: 格; 话: string };
 
 /**
@@ -458,6 +468,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 服务端回错（跨线被拦、查重、超上限…）出现时滚到看得见：手机上它在弹窗最底下，落在可视区外，用户点保存后看不到任何反应（1213A fix70b R2）。
   // nearest：已经看得见就不动（桌面不跳）；role=alert 在元素上，读屏自己会读
   const 交错条 = useScrollErr(交错);
+  // 服务端拒绝对得上哪一格：红字写在那格下面（同点保存缺项的红字）、滚过去聚焦，不再只写在底栏上面；对不上的仍写底栏上面一行（1215A-25）。改任何一格就收
+  const [格拒, set格拒] = useState<{ 格: 格; 话: string } | null>(null);
   // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
   const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
@@ -527,6 +539,9 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       return n;
     });
     set已存(true);
+    set格拒(null);
+    // 改了任何一格，上一次被拒的那句当场收（底栏上面那行同样；撞号的「申请挂靠」条一起）
+    set交错(""); set交错挂靠(null);
   };
 
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
@@ -645,7 +660,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 只认打开那一下
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const 错 = (g: 格) => (显错 ? 差们.find((x) => x.格 === g)?.话 : undefined);
+  const 错 = (g: 格) => (显错 ? 差们.find((x) => x.格 === g)?.话 : undefined) ?? (格拒?.格 === g ? 格拒.话 : undefined);
   const 红 = (g: 格) => (错(g) ? ("error" as const) : undefined);
   // 销售选自动分配：分出去后就看不到这个项目了（A9）。就地黄条说后果、按钮写明「并分出去」，不再叠一层确认框（原型 cr.auto）
   const 自动分出去 = 带项目 && !!企业?.是销售 && d.项目.分配方式 === 1;
@@ -662,6 +677,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     window.setTimeout(聚, 0); // 兜底：重绘没赶在微任务前时再落一次（已在位则不动）
   };
 
+  /** 服务端拒绝落到格：对得上摆着的那一格就写在格下面并滚过去；对不上写底栏上面一行（话一字不改） */
+  const 落交错 = (原因: string) => {
+    const 名 = 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
+    if (!名) return void set交错(原因);
+    set交错("");
+    set格拒({ 格: 名[0] as 格, 话: 原因 });
+    滚到(名[0] as 格);
+  };
+
   // 手动「查重」：号码、客户名都查一遍
   const 手动查重 = () => {
     void 查号();
@@ -672,6 +696,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 点建好 = async () => {
     if (交中 || 建好了) return;
     set显错(true);
+    set格拒(null);
     if (企业?.没角色) return;
     if (差们.length) return 滚到(差们[0].格);
     if (老客户) return void 给老客户建(老客户);
@@ -710,7 +735,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         ...(记录用中 ? { 仅记录用: true } : {}),
         ...(附件们.length ? { 要传附件: true } : {}),
       });
-      if (!r.ok) return void set交错(r.error);
+      if (!r.ok) return void 落交错(r.error);
       丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
@@ -813,8 +838,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         return;
       }
       if (!r.ok) {
-        set交错(r.error);
-        set交错挂靠(名撞 && "撞" in 名撞 ? 名撞.撞 : null);
+        if (名撞 && "撞" in 名撞) { set交错(r.error); set交错挂靠(名撞.撞); } else 落交错(r.error);
         return;
       }
       丢稿();
@@ -1155,12 +1179,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             />
           ), true, false, 企业版 ? <>
             {企业版 && <span className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</span>}
-            {企业版 && 名对上 && !名查?.撞
+            {企业版 && 名对上 && !名查?.撞 && !错("客户名")
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）
             ? 全称像人名(d.客户.name)
               ? <span className="fullname-hint" data-testid="fullname-hint" title={`没有同名${b.customer}；${像人名提示}`}><span className="cr-ok">没有同名{b.customer}</span>；{像人名提示}</span>
               : <span className="cr-ok">没有同名{b.customer}</span>
-            : 企业版 && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
+            : 企业版 && !错("客户名") && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
           </> : undefined, true)}
           {名拦 && 名查 && 名查.撞 && (
             <Alert

@@ -140,6 +140,32 @@ const 结算写这段 = 全进程上下文<true>("结算写");
 export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
   return 结算写这段.run(true, async () => await fn());
 }
+const 合同写这段 = 全进程上下文<true>("合同写");
+/**
+ * 这一段里写 EntProjectContract（金额第二刀 A 单）：财务名单里的人（业务角色是只读管理员）录 / 作废多份合同。
+ * 身份已在 lib/project/contracts-db.ts 里按 能写合同 判过（项目负责人、系统管理员、财务名单）；只放这一张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 合同写<T>(fn: () => Promise<T>): Promise<T> {
+  return 合同写这段.run(true, async () => await fn());
+}
+const 回款汇率写这段 = 全进程上下文<true>("回款汇率写");
+/**
+ * 这一段里写 EntProjectPayment（金额第二刀 C 单）：财务名单里的人（业务角色是只读管理员）手填 / 补回款汇率。
+ * 身份已在 lib/project/payment-fx-db.ts 里按 能填结算 / 系统管理员 判过、已确认的拒改也在那里；只放这一张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 回款汇率写<T>(fn: () => Promise<T>): Promise<T> {
+  return 回款汇率写这段.run(true, async () => await fn());
+}
+const 凭证写这段 = 全进程上下文<true>("凭证写");
+/** 凭证写能写的三张表：发票、回款（只改确认那几列）、附件（回款凭证 / 发票附件） */
+const 凭证表 = new Set(["EntProjectInvoice", "EntProjectPayment", "Attachment"]);
+/**
+ * 这一段里写发票、回款确认、凭证附件（金额第二刀 B1 单）：财务名单里的人（业务角色是只读管理员）录 / 改 / 作废发票、确认回款、传凭证。
+ * 身份已在 lib/project/proof-db.ts 里按 能写发票 / 能传回款凭证 / 能确认回款 判过；只放 凭证表 那三张，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 凭证写<T>(fn: () => Promise<T>): Promise<T> {
+  return 凭证写这段.run(true, async () => await fn());
+}
 const 加精写这段 = 全进程上下文<true>("加精确认写");
 /** 录音加精确认写的三张表：提名、投票、进话术库的那条话术（只读的销售教练勾了「销售教练」确认人后，确认时写这三张） */
 const 加精表 = new Set(["EntRecordingStar", "EntRecordingStarVote", "EntScript"]);
@@ -172,6 +198,9 @@ async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (恢复写这段.getStore()) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
+  if (model === "EntProjectContract" && 合同写这段.getStore()) return;
+  if ((model === "EntProjectPayment" || model === "EntFxRate") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
+  if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
   const 只读 = await 只读的话(db);

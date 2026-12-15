@@ -23,6 +23,7 @@ import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 订单金额锁住 } from "./project-target";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 
 export const 一次最多 = 200;
@@ -242,6 +243,8 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
             金额没写 = true;
           }
         }
+        // 「多合同」开着、项目已有合同行：采用原系统也不写合同金额 / 币种（金额第二刀 H）
+        if (选 === "采用原系统" && e === "opportunity" && (await 跳过合同格(tx, c.targetId, { 改动, 冲: {}, before, 上次, 新上次 }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)))) 金额没写 = true;
         // 客户分配方式锁定：采用原系统也不写这一格（和再导入同一句说明）
         if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, {}, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
         if (Object.keys(改动).length) {

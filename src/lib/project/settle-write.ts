@@ -26,6 +26,8 @@ import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
+import { 发票已开票合计 } from "./proof-db";
+import { 已开票跟发票走话 } from "./proof-rules";
 import { 结算状态值 } from "./order-amount";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
@@ -190,7 +192,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   if (!头.ok) return 头;
   const 验 = 校验填入(填);
   if (!验.ok) return 验;
-  const 值 = 验.值;
+  const 值0 = 验.值;
   const 看 = 规整填看到的((填 as { 看到的?: unknown }).看到的);
   if (看 === null) return 拒(填数对不上话);
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
@@ -199,7 +201,11 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const p = 找.p;
     if (p.settleStatus === 结算状态值.已确认 && !确认后能直接改(me, 头.org)) return 拒(已确认不能填话);
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
-    if (看 && !填看到的对得上(看, p, c)) return 拒(填数对不上话);
+    // 有有效发票的项目（凭证开着）：页面上的已开票金额是发票合计，对账按它比；已开票金额不再从这里写（要改去改发票）
+    const 发 = await 发票已开票合计(tx, p);
+    if (看 && !填看到的对得上(看, 发 ? { ...p, invoicedAmount: 发.数 } : p, c)) return 拒(填数对不上话);
+    if (发 && 值0.已开票金额 !== undefined && !钱同(值0.已开票金额, 发.数)) return 拒(已开票跟发票走话);
+    const 值 = 发 && 值0.已开票金额 !== undefined ? { ...值0, 已开票金额: undefined } : 值0;
     const 前 = { 结算金额: p.settleAmount, 币种: p.settleCurrency, 状态: 状态of(p.settleStatus), 已开票金额: p.invoicedAmount, 底价: c?.basePrice ?? null };
     const 要改底价 = 值.底价 !== undefined;
     // 提成已固定：底价不许改；底价同值、只换币种也不许（已固定行的底价币种要和固定时一致，提成币种按它走）
@@ -276,7 +282,9 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
     if (p.settleStatus !== 结算状态值.已确认) return 拒(没确认不能改开票话);
     if (!说) return 拒(改开票要原因话);
     if ([...说].length > 原因上限) return 拒(改开票原因太长话);
-    if (看 && !(钱同(p.invoicedAmount, 看.已开票金额) && 钱同(p.settleAmount, 看.结算金额))) return 拒(填数对不上话);
+    const 发 = await 发票已开票合计(tx, p);
+    if (看 && !(钱同(发 ? 发.数 : p.invoicedAmount, 看.已开票金额) && 钱同(p.settleAmount, 看.结算金额))) return 拒(填数对不上话);
+    if (发) return 拒(已开票跟发票走话);
     const 信息 = { name: p.name, customerId: p.customerId };
     if (钱同(p.invoicedAmount, 值)) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const };
     // 写入条件带上刚读到的几样：读和写之间别处改过 = 改到 0 行，不会盖回去

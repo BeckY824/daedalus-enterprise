@@ -14,6 +14,7 @@ import { PageHead, RowLink } from "@/components/ui";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
+import { 开票三态字, 原勾没填金额话 } from "@/lib/project/invoiced-words";
 import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
 import { 开票比字 } from "@/lib/project/settle-view";
@@ -22,7 +23,11 @@ import { 勾开票列表, 改开票金额 } from "./actions";
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean }) {
+export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean } }) {
+  // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
+  const 居显 = 费用显?.居间费 ?? true;
+  const 他显 = 费用显?.其他费用 ?? true;
+  const 费用字 = ["合同金额", ...(居显 ? ["居间费"] : []), ...(他显 ? ["其他费用"] : [])].join(" − ");
   const router = useRouter();
   const { message } = App.useApp();
   const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
@@ -71,12 +76,12 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       render: (_: unknown, r) => (/^\s*NO\.?\s*$/i.test(r.订单号 ?? "") || !r.订单号?.trim() ? "—" : <span>{r.订单号}</span>),
     },
     {
-      key: "amount", title: <span title="合同金额 − 居间费 − 其他费用；财务手改过的以手改值为准">可开票金额</span>, 列名: "可开票金额", dataIndex: "可开票金额", align: "right", width: 170,
+      key: "amount", title: <span title={`${费用字}；财务手改过的以手改值为准`}>可开票金额</span>, 列名: "可开票金额", dataIndex: "可开票金额", align: "right", width: 170,
       render: (_: unknown, r) => {
         if (r.可开票金额 == null) return "—";
         const 空 = (n: number | null) => (n == null ? "—" : 金额(n, r.币种));
-        const 公式 = 可开票金额({ contractAmount: r.合同金额, brokerFee: r.居间费, otherFee: r.其他费用, invoiceAmountOverride: null }).值;
-        const 明细 = `合同金额 ${空(r.合同金额)}；居间费 ${空(r.居间费)}；其他费用 ${空(r.其他费用)}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
+        const 公式 = 可开票金额({ contractAmount: r.合同金额, brokerFee: r.居间费, otherFee: r.其他费用, invoiceAmountOverride: null }, { 居间费: 居显, 其他费用: 他显 }).值;
+        const 明细 = `合同金额 ${空(r.合同金额)}${居显 ? `；居间费 ${空(r.居间费)}` : ""}${他显 ? `；其他费用 ${空(r.其他费用)}` : ""}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
         const 负 = r.可开票金额 < 0;
         return (
           <Popover trigger={["hover", "click"]} content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
@@ -98,10 +103,17 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
         render: (_: unknown, r: 开票行) => 开票比字(r.开票?.开票比),
       },
     ] : []),
-    { key: "state", title: "开票状态", dataIndex: "已开票", width: 110, render: (_: unknown, r) => (r.已开票 ? <Tag color="green">已开票</Tag> : <Tag>未开票</Tag>) },
+    {
+      key: "state", title: "开票状态", dataIndex: "已开票", width: 去勾选 ? 190 : 110,
+      render: (_: unknown, r) => (去勾选
+        // 按已开票金额算：未开 / 部分 / 已开满 / 币种不同；旧勾过但没填金额的标出来，不静默丢
+        ? <span>{r.开票态 === "full" ? <Tag color="green">{开票三态字.full}</Tag> : r.开票态 === "partial" ? <Tag color="blue">{开票三态字.partial}</Tag> : r.开票态 === "currency" ? <Tag color="orange">{开票三态字.currency}</Tag> : <Tag>{开票三态字.none}</Tag>}{r.原勾没填金额 && <Tag color="gold" data-testid="inv-legacy-tag">{原勾没填金额话}</Tag>}</span>
+        : (r.已开票 ? <Tag color="green">已开票</Tag> : <Tag>未开票</Tag>)),
+    },
     {
       key: "act", title: "操作", 常驻: true, fixed: "right", width: 270,
       render: (_: unknown, r) => {
+        if (去勾选) return <Button size="small" type="text" className="inv-edit" disabled={!!忙} onClick={() => 开改(r)}>改可开票金额</Button>;
         if (!能勾 && !r.已开票) return <span title="需要系统管理员在设置里把你加进「可标已开票」名单">不能勾</span>;
         if (r.已开票) {
           return <Button size="small" disabled={!!r.取消不给 || 忙 === r.id} title={r.取消不给 ?? undefined} loading={忙 === r.id} onClick={() => void 点(r)}>取消已开票标记</Button>;
@@ -134,7 +146,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
             <Popover
               trigger={["hover", "click"]}
               placement="bottomLeft"
-              content={<div role="note" className="inv-formula"><b>可开票金额口径</b><div>可开票金额 = 合同金额 − 居间费 − 其他费用。</div><div>悬停任意金额可看明细；与实际不符可手改（要写原因，记进操作记录）。</div></div>}
+              content={<div role="note" className="inv-formula"><b>可开票金额口径</b><div>可开票金额 = {费用字}。</div><div>悬停任意金额可看明细；与实际不符可手改（要写原因，记进操作记录）。</div></div>}
             >
               <button type="button" className="inv-formula-pill">计算公式说明 <InfoCircleOutlined aria-hidden /></button>
             </Popover>
@@ -160,7 +172,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
           <>
             <ListSearch className="inv-search" placeholder="搜索客户名 / 项目 / 订单" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
             <FilterSelect aria-label="开票状态" showSearch={false} placeholder="全部开票状态" allowClear value={f.status || undefined} onChange={(v?: string) => apply({ status: v ?? "" })}
-              options={[{ value: "no", label: "未开票" }, { value: "yes", label: "已开票" }]} />
+              options={去勾选 ? [{ value: "none", label: "未开" }, { value: "partial", label: "部分" }, { value: "full", label: "已开满" }, { value: "currency", label: "币种不同" }] : [{ value: "no", label: "未开票" }, { value: "yes", label: "已开票" }]} />
             <span className="inv-range"><CreatedRangeFilter from={f.createdFrom} to={f.createdTo} 改={(v) => apply(v)} /></span>
             <ResetFilters 显示={有筛} onClick={reset} />
           </>

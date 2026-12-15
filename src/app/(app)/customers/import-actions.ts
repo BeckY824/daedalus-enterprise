@@ -53,6 +53,7 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
+import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
@@ -958,6 +959,11 @@ async function 撤这一批(
         }
         if (被改过) {
           没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
+          continue;
+        }
+        // 名下项目有已确认的回款（删客户连带删项目）：不删、留下并写明（金额第二刀；关着开关查不到行 = 照旧）
+        if ((await 有已确认回款的客户(prisma as never, [c.id])).size) {
+          没动.push({ name: 叫这位(c), 原因: 有已确认回款话 });
           continue;
         }
         // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）

@@ -684,6 +684,14 @@ model Attachment {
   /// 谁传的。不建外键，同 AuditLog
   userId        String?
   createdAt     DateTime @default(now())
+  /// 回款凭证：挂在哪笔回款上（金额第二刀 A 单，迁移 20261215020400）。不建外键：回款删了凭证这列不清，由写入口一起处理；传的时候同时写 projectId，项目级的清理 / 合并按 projectId 走
+  paymentId     String?
+  /// 发票附件：挂在哪张发票上，同上不建外键
+  invoiceId     String?
+  /// 凭证被财务退回（金额第二刀 E-1300②，迁移 20261215022100～022300）：退回时刻 / 谁退的 / 原因。退回的行留着作痕迹，不算有效凭证；上传人重传是新建一行
+  returnedAt    DateTime?
+  returnedById  String?
+  returnReason  String?
 
   @@index([opportunityId])
   @@index([orderId])
@@ -691,6 +699,8 @@ model Attachment {
   @@index([contactId])
   @@index([projectId])
   @@index([followUpId])
+  @@index([paymentId])
+  @@index([invoiceId])
 }
 
 model FollowUp {
@@ -1219,6 +1229,10 @@ model Project {
   contactLinks  ProjectContact[]
   /// 企业版回款（2026-10-31，迁移 100）：一笔一行，按币种加起来是「当前回款」。见 EntProjectPayment
   entPayments   EntProjectPayment[]
+  /// 多份合同（金额第二刀 A 单）：项目随删随级联；开关关着时不读，见 lib/project/contracts-db.ts
+  entContracts  EntProjectContract[]
+  /// 发票（金额第二刀 A 单）
+  entInvoices   EntProjectInvoice[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -1916,8 +1930,92 @@ model EntProjectPayment {
   /// 谁记的
   userId    String?
   createdAt DateTime @default(now())
+  /// 汇率：1 单位外币折多少人民币（金额第二刀 A 单，迁移 20261215020200）。空 = 还没取 / 人民币不用折
+  fxRate    Float?
+  /// 实际取到汇率的那一天（YYYY-MM-DD 北京日；款到日是周末假日时往前回退，和款到日不同）
+  fxRateDay String?
+  /// 汇率来源：接口名，或 manual（人工改）
+  fxSource  String?
+  /// 汇率是不是人工改过的
+  fxManual  Boolean  @default(false)
+  /// 人工改汇率的原因（改了必填）
+  fxManualReason String?
+  /// 财务确认人（凭证 / 汇率）。不建外键
+  confirmedById String?
+  confirmedAt   DateTime?
+  /// 没凭证确认时选的：cash 现金（没有凭证）/ later 凭证后补（确认后仍可传凭证）。空 = 确认时已有凭证或还没确认（金额第二刀 E-1300④，迁移 20261215022000）
+  noProofKind   String?
 
   @@index([projectId])
+}
+
+/// 多份合同（金额第二刀 A 单，迁移 20261215020000）：一个项目多份，主合同 + 补充协议（金额可正可负）。
+/// 「多合同」开关关着时整张表不读不写，合同金额仍取 Project.contractAmount。
+model EntProjectContract {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 合同号，可空
+  contractNo  String?
+  /// 主合同 | 补充协议
+  kind        String   @default("主合同")
+  /// 金额：主合同 > 0；补充协议可正可负（增减额），不为 0
+  amount      Float
+  currency    String
+  /// 生效 | 作废（作废不计入合计）
+  status      String   @default("生效")
+  /// 谁建的。不建外键
+  createdById String?
+  createdAt   DateTime @default(now())
+  voidedAt    DateTime?
+  voidedById  String?
+
+  @@index([projectId, status])
+}
+
+/// 发票（金额第二刀 A 单，迁移 20261215020100）：挂项目；金额可空（录不录金额还在等业务方，两种答案都装得下）；附件走 Attachment.invoiceId
+model EntProjectInvoice {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount        Float?
+  currency      String
+  /// 开票日
+  invoiceDate   DateTime?
+  /// 财务确认人、确认时刻。不建外键
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  /// 软作废（金额第二刀 M）：行和附件留着，不计入已开票合计；作废原因必填。不做恢复
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+  /// 发票号码（规整后：全角转半角、去空白、大写；迁移 20261215021000 起）。必填由代码管，老行为空。重复拦截靠两个部分唯一索引（只管没作废的行，Prisma 写不出来，见迁移 021400）
+  invoiceNo     String?
+  /// 同一个号码跨订单录时：第一次录时声明的「这张票含几个订单」、整张票金额；后面的订单行抄第一张的值，没声明 = 空
+  orderCount    Int?
+  invoiceTotal  Float?
+  /// 这个号码在有效发票里的「首张」标记：值 1 = 首张，其余为空；首张作废时把最早的下一张提上来
+  noHead        Int?
+
+  @@index([projectId])
+  @@index([invoiceNo])
+}
+
+/// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口
+model EntFxRate {
+  id        String   @id @default(cuid())
+  currency  String
+  /// 请求的那一天（YYYY-MM-DD 北京日）
+  day       String
+  rate      Float
+  /// 实际取到的那一天（周末假日往前回退时和 day 不同）
+  rateDay   String
+  source    String
+  createdAt DateTime @default(now())
+
+  @@unique([currency, day])
 }
 
 model EntCommissionSplit {

@@ -16,12 +16,13 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
-import { 分段写 } from "../sql-chunk";
+import { 分段写, 分片 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
+import { 有已确认回款的项目, 有已确认回款的客户, 有已确认回款话 } from "./confirmed-payment-guard";
 import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
@@ -357,6 +358,9 @@ export async function 彻底删除(me: 谁, t: 软删表名, id: string): Promis
     if (!行?.deletedAt) return { ok: false as const, error: "这一条不在回收站里了，刷新看看" };
     const 并 = (await 并入了哪(tx, t, [id])).get(id);
     if (并) return { ok: false as const, error: 并入了话(t, 并) };
+    // 有已确认回款的项目 / 客户（删客户连带删项目）拦彻底删（E-1309 2、E-1310）；还原、进回收站不受影响
+    if (t === "Project" && (await 有已确认回款的项目(tx, [id])).size) return { ok: false as const, error: 有已确认回款话 };
+    if (t === "Customer" && (await 有已确认回款的客户(tx, [id])).size) return { ok: false as const, error: 有已确认回款话 };
     const name = await 叫什么(tx, t, id);
     if (t === "Customer") await 看全部(() => 线索退回(tx, [id]));
     // 联系人真删之前先摘他的号：外键置空会把号留在客户上，之后一直撞号（审核 11-18 P1-4）。客户整个删的，号跟着客户级联删
@@ -390,21 +394,29 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
   const 数 = { FollowUp: 0, Contact: 0, Project: 0, Customer: 0 } as Record<软删表名, number>;
   if (!企业版()) return 数;
   await 看全部(() => 看已删(() => prisma.$transaction(async (tx) => {
-    // 沟通上的卡点先脱开（卡点照旧在）；老库脱不开的沟通这次跳过
+    // 先算要留的，再删（审后 3）：有已确认回款的客户 / 项目整户留在回收站——它们的联系人、沟通、同批进回收站的别的项目、附件一起留，
+    // 否则客户和项目留着、名下东西被清空，还原后是一张空壳。没有已确认回款的照旧清
     // 分段（每分钟扫描路径同类缺陷）：一次到期的行可上千，整串 in 过 SQLite 参数上限（999）→ 这一遍永远清不掉；每段 200 个
     const 切 = <T,>(xs: T[]): T[][] => { const 出: T[][] = []; for (let i = 0; i < xs.length; i += 200) 出.push(xs.slice(i, i + 200)); return 出; };
-    const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((f) => f.id);
+    const 到期项目行 = await tx.project.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true } });
+    const 到期客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
+    const 留客户 = await 有已确认回款的客户(tx, 到期客户);
+    const 留项目 = await 有已确认回款的项目(tx, 到期项目行.map((x) => x.id));
+    for (const x of 到期项目行) if (留客户.has(x.customerId)) 留项目.add(x.id);
+    // 沟通上的卡点先脱开（卡点照旧在）；老库脱不开的沟通这次跳过。留下的客户 / 项目的沟通不进来
+    const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true, projectNode: { select: { projectId: true } } } }))
+      .filter((f) => !留客户.has(f.customerId) && !(f.projectNode && 留项目.has(f.projectNode.projectId))).map((f) => f.id);
     const 留 = new Set<string>();
     for (const 段 of 切(到期沟通)) for (const id of await 卡点脱离沟通(tx, 段)) 留.add(id);
-    // notIn: [...留] 只有老库走到（卡点脱不开沟通的才进 留，新库基本是空）；留 超过 900 个会撞 SQLite 999 变量上限，这时改成按到期沟通 id 分段、各段去掉 留 再删
-    if (留.size <= 900) {
-      数.FollowUp = (await tx.followUp.deleteMany({ where: { deletedAt: { lt: 线 }, ...(留.size ? { id: { notIn: [...留] } } : {}) } })).count;
-    } else {
-      for (const 段 of 切(到期沟通.filter((id) => !留.has(id)))) 数.FollowUp += (await tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
+    for (const 段 of 切(到期沟通.filter((id) => !留.has(id)))) 数.FollowUp += (await tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
+    // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）；留下的客户的联系人不动
+    const 到期联系人 = (await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true } })).filter((c) => !留客户.has(c.customerId)).map((c) => c.id);
+    for (const 段 of 切(到期联系人)) {
+      await 摘联系人号(tx, 段);
+      数.Contact += (await 表(tx, "Contact").deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
     }
-    // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）
-    for (const 段 of 切((await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id))) await 摘联系人号(tx, 段);
-    for (const t of ["Contact", "Project"] as const) 数[t] = (await 表(tx, t).deleteMany({ where: { deletedAt: { lt: 线 } } })).count;
+    // 到期自动清也拦：有已确认回款的项目留在回收站（E-1309 2「手动和自动都不删」）
+    for (const 段 of 分片(到期项目行.map((x) => x.id).filter((id) => !留项目.has(id)), 200)) 数.Project += (await tx.project.deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
     // 共享确认：已拒绝 / 已作废的项目和它的首条沟通是借软删藏着的（回收站里看不到、上面的清理也扫不到），处理满 30 天一并真删（EntShareConfirm 随项目级联）
     const 没成立 = await 看待确认(() => tx.entShareConfirm.findMany({ where: { state: { in: ["已拒绝", "已作废"] }, decidedAt: { lt: 线 } }, select: { projectId: true, followUpId: true } }));
     const 没成立沟通 = 没成立.flatMap((r) => (r.followUpId ? [r.followUpId] : []));
@@ -412,7 +424,7 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 藏着的首条沟通上不会有卡点（项目没成立），不用先脱开
     数.FollowUp += (await 看待确认(() => 分段写(没成立沟通, (段) => tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
     数.Project += (await 看待确认(() => 分段写(没成立.map((r) => r.projectId), (段) => tx.project.deleteMany({ where: { id: { in: 段 }, deletedAt: { not: null } } })))).count;
-    const 客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
+    const 客户 = 到期客户.filter((id) => !留客户.has(id));
     for (const 段 of 切(客户)) {
       await 线索退回(tx, 段);
       数.Customer += (await tx.customer.deleteMany({ where: { id: { in: 段 } } })).count;
@@ -463,6 +475,8 @@ export type 回收站条目 = {
   连带?: { 联系人: number; 项目: number; 沟通记录: number };
   /** 合并客户 / 合成联系人并掉的：「已并入 → 留下那位」，不能单独恢复、彻底删除 */
   已并入?: { id: string; 名: string };
+  /** 项目 / 客户（及其名下的联系人、沟通）有已确认回款：到期不会自动清，界面不写「还剩 N 天」（E-1309 2） */
+  有已确认回款?: boolean;
 };
 
 /**
@@ -511,6 +525,12 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
     for (const x of out) {
       const 并 = (x.表 === "Customer" ? 并客户 : x.表 === "Contact" ? 并联系人 : null)?.get(x.id);
       if (并) x.已并入 = 并.去;
+    }
+    // 有已确认回款的：到期不自动清，界面改写「不会自动清」。没有已确认回款（开关关着时永远没有）就不带这个字段 = 和以前一样
+    const 留项目 = await 有已确认回款的项目(prisma, out.filter((x) => x.表 === "Project").map((x) => x.id));
+    const 留客户 = await 有已确认回款的客户(prisma, [...new Set(out.flatMap((x) => (x.表 === "Customer" ? [x.id] : x.客户?.也删了 ? [x.客户.id] : [])))]);
+    for (const x of out) {
+      if ((x.表 === "Project" && 留项目.has(x.id)) || (x.表 === "Customer" && 留客户.has(x.id)) || (x.客户?.也删了 && 留客户.has(x.客户.id))) x.有已确认回款 = true;
     }
     return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   });

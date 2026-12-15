@@ -1,5 +1,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 历史成交无合同的, 是历史成交无合同 } from "./system-created";
+import { 别币种们 } from "./contracts";
+import { 合同行排除of, 取带合同的项目们 } from "./contracts-sql";
 
 /**
  * 订单阶段的金额口径（客户 12-01 定；12-12 金额第一刀加「结算」一支，E-1250）：订单阶段按三支取数，互斥、先到先得：
@@ -120,13 +122,28 @@ export function 订单不取合同条件of(结算开: boolean): Prisma.ProjectWh
  * 合同币种、结算币种空时币种退回项目币种，所以每支拆成「币种有值 / 空」两三支。
  * 结算开（默认 false = 和改前一字不差）：开着时多一支已确认的结算，前两支改互斥
  */
-export function 展示外币条件(币: string, 结算开 = false): Prisma.ProjectWhereInput {
+export function 展示外币条件(币: string, 结算开 = false, 合同开 = false): Prisma.ProjectWhereInput {
   const 外币分支: Prisma.ProjectWhereInput[] = [
     { AND: [订单不取合同条件of(结算开), { currency: { not: 币 }, amount: { gt: 0 } }] },
     { AND: [订单取合同条件of(结算开), { contractAmount: { gt: 0 } }, { OR: [{ contractCurrency: { not: null, notIn: [币, ""] } }, { contractCurrency: { in: [""] }, currency: { not: 币 } }, { contractCurrency: null, currency: { not: 币 } }] }] },
   ];
   if (结算开) 外币分支.push({ AND: [订单取结算条件, { settleAmount: { gt: 0 } }, { OR: [{ settleCurrency: { not: null, notIn: [币, ""] } }, { settleCurrency: { in: [""] }, currency: { not: 币 } }, { settleCurrency: null, currency: { not: 币 } }] }] });
-  return { OR: 外币分支 };
+  // 合同开（多合同开着）：这条只管没有合同行的项目，有合同行的由 带合同行的外币个数 另数
+  return 合同开 ? { AND: [...合同行排除of(true), { OR: 外币分支 }] } : { OR: 外币分支 };
+}
+
+/**
+ * 有合同行的项目里「展示金额 > 0 且币种不是 币」的个数（展示外币条件 的孪生，合同开着时和它相加）：
+ * 取自合同表的看每个币种的合计（任一非本位币的币种合计 > 0 就算外币单）；已确认的结算 / 非订单阶段仍按那一支。一句取回、内存里数。
+ */
+export async function 带合同行的外币个数(db: { project: unknown }, where: Prisma.ProjectWhereInput, 币: string, 结算开 = false): Promise<number> {
+  const 行们 = await 取带合同的项目们(db, where, [], 结算开);
+  let n = 0;
+  for (const p of 行们) {
+    const 钱 = 订单展示金额含来源({ ...p, contractAmount: p.合同.数, contractCurrency: p.合同.币种 } as never, 结算开);
+    if (钱.来源 === "合同" ? p.合同.分币种.some((x) => x.币种 !== 币 && x.数 > 0) : 钱.数 > 0 && 钱.币种 !== 币) n++;
+  }
+  return n;
 }
 
 type 分组行<K extends string> = { [P in K]: P extends "currency" ? string : unknown } & { currency: string; _count: { _all: number }; _sum: { amount: number }; 无合同?: number };
@@ -144,17 +161,21 @@ export async function 按展示金额分组<K extends string>(
   where: Prisma.ProjectWhereInput,
   by: readonly K[],
   结算开 = false,
+  合同开 = false,
 ): Promise<分组行<K>[]> {
   const proj = db.project as { groupBy: (a: unknown) => Promise<Record<string, unknown>[]> };
   // ① 里排掉「历史成交・无合同」的单（金额不进合计）；它们由 ③ 单独数个数并回同一组、金额记 0，另记 无合同 个数给列头悬停用
   // ③ 里已确认的结算不算「无合同」（它们走 ④、记真金额）
-  const [一, 二, 三, 四] = await Promise.all([
-    proj.groupBy({ by: [...by], where: { AND: [where, 订单不取合同条件of(结算开), { NOT: 历史成交无合同的 }] }, _count: { _all: true }, _sum: { amount: true } }),
-    proj.groupBy({ by: [...by, "contractCurrency"], where: { AND: [where, 订单取合同条件of(结算开)] }, _count: { _all: true }, _sum: { contractAmount: true } }),
-    proj.groupBy({ by: [...by], where: { AND: [where, 历史成交无合同的, ...(结算开 ? [{ NOT: 订单取结算条件 }] : [])] }, _count: { _all: true } }),
+  // 合同开（多合同开着，金额第二刀 G 单）：这四句只管没有合同行的项目（AND 无合同行条件，和关着时同一份数）；有合同行的项目由 ⑤ 按合同合计并回（见 contracts-sql.ts）。不传 = 关 = 一字不差
+  const 排 = 合同行排除of(合同开);
+  const [一, 二, 三, 四, 五] = await Promise.all([
+    proj.groupBy({ by: [...by], where: { AND: [where, ...排, 订单不取合同条件of(结算开), { NOT: 历史成交无合同的 }] }, _count: { _all: true }, _sum: { amount: true } }),
+    proj.groupBy({ by: [...by, "contractCurrency"], where: { AND: [where, ...排, 订单取合同条件of(结算开)] }, _count: { _all: true }, _sum: { contractAmount: true } }),
+    proj.groupBy({ by: [...by], where: { AND: [where, ...排, 历史成交无合同的, ...(结算开 ? [{ NOT: 订单取结算条件 }] : [])] }, _count: { _all: true } }),
     结算开
-      ? proj.groupBy({ by: [...by, "settleCurrency"], where: { AND: [where, 订单取结算条件] }, _count: { _all: true }, _sum: { settleAmount: true } })
+      ? proj.groupBy({ by: [...by, "settleCurrency"], where: { AND: [where, ...排, 订单取结算条件] }, _count: { _all: true }, _sum: { settleAmount: true } })
       : Promise.resolve([] as Record<string, unknown>[]),
+    合同开 ? 取带合同的项目们(db, where, by.filter((k) => k !== "currency"), 结算开) : Promise.resolve([]),
   ]);
   const 出 = new Map<string, 分组行<K>>();
   const 并 = (行: Record<string, unknown>, 币种: string, 个: number, 钱: number, 无合同 = 0) => {
@@ -170,6 +191,13 @@ export async function 按展示金额分组<K extends string>(
   for (const r of 三) 并(r, r.currency as string, (r._count as { _all: number })._all, 0, (r._count as { _all: number })._all);
   // 已确认的结算不再「待核」（待核是对预计成交金额说的）：by 里带 amountPending 时，这批一律记成不待核
   for (const r0 of 四) { const r = by.includes("amountPending" as K) ? { ...r0, amountPending: false } : r0; 并(r, ((r.settleCurrency as string | null) || (r.currency as string)), (r._count as { _all: number })._all, ((r._sum as { settleAmount: number | null }).settleAmount) ?? 0); }
+  // ⑤ 有合同行的项目：订单且没被已确认的结算顶掉 → 合同合计，每个币种各进各的组（个数只记在主币种那份上）；其余阶段仍是预计金额
+  for (const p of 五) {
+    const 钱 = 订单展示金额含来源({ ...p, contractAmount: p.合同.数, contractCurrency: p.合同.币种 } as never, 结算开);
+    const 行 = 钱.来源 === "结算" && by.includes("amountPending" as K) ? { ...p, amountPending: false } : p;
+    并(行, 钱.币种, 1, 钱.数);
+    if (钱.来源 === "合同") for (const 别 of 别币种们(p.合同)) 并(行, 别.币种, 0, 别.数);
+  }
   return [...出.values()];
 }
 
@@ -182,8 +210,9 @@ export async function 按展示金额分组含待核<K extends string>(
   where: Prisma.ProjectWhereInput,
   by: readonly K[],
   结算开 = false,
+  合同开 = false,
 ): Promise<(分组行<K> & { 待核: number })[]> {
-  const 细 = await 按展示金额分组(db, where, [...by, "amountPending"] as const, 结算开);
+  const 细 = await 按展示金额分组(db, where, [...by, "amountPending"] as const, 结算开, 合同开);
   const 出 = new Map<string, 分组行<K> & { 待核: number }>();
   for (const g of 细 as unknown as (分组行<K> & { amountPending: boolean })[]) {
     const key = JSON.stringify(by.map((k) => (g as Record<string, unknown>)[k]));

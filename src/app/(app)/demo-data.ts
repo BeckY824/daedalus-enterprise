@@ -7,6 +7,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { recordAudit } from "@/lib/audit";
 import { 灌演示数据 } from "@/lib/shared-ws/dataset";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 
@@ -99,6 +100,9 @@ export async function 清除演示数据(): Promise<{ ok: true } | { ok: false; 
   if (!(await 能管演示数据(me))) return { ok: false, error: "只有管理员能清除数据" };
   const 记号 = await prisma.setting.findUnique({ where: { key: 标记 }, select: { value: true } });
   if (!记号) return { ok: false, error: "这个库里没有灌过演示数据" };
+
+  // 有已确认的回款不清（金额第二刀：确认过的钱不能靠「清除演示数据」抹掉；没有 = 照旧）
+  if ((await 有已确认回款的客户(prisma as never, (await prisma.customer.findMany({ select: { id: true } })).map((c) => c.id))).size) return { ok: false, error: 有已确认回款话 };
 
   // 顺序按外键依赖来，最后才动 customer（它自引用推荐链，要先把引用解开）
   await prisma.auditLog.deleteMany();

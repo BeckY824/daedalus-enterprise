@@ -17,6 +17,9 @@ import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
+import { 已开票只读格 } from "./ProjectInvoiceCard";
+import { 发票卡落点 } from "@/lib/project/proof-card";
+import { 定位到模块 } from "./ProjectFillRequired";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
 
@@ -26,7 +29,7 @@ const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
 const 一行 = (字: string) => <span className="proj-one" data-tip={字}>{字}</span>;
 const 钱格 = (n: number | null, 币: string | null) => (n == null ? 空 : 一行(金额(n, 币 ?? undefined)));
 
-export default function ProjectSettle({ projectId, 结算, 打开请求 }: { projectId: string; 结算: 结算格; 打开请求?: number }) {
+export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean }) {
   const router = useRouter();
   const { message } = App.useApp();
   // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
@@ -170,7 +173,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
       {行("结算币种", 币种说 ? 一行(币种说) : 空)}
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
-      {行("已开票金额", 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
+      {行("已开票金额", 发票只读 && 结算.已开票金额 != null ? <已开票只读格 金额字={金额(结算.已开票金额, 结算.已开票币种 ?? undefined)} 跳={() => 定位到模块(发票卡落点)} /> : 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
       {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null ? (结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : "可开票金额不大于 0，不算开票%") : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
       {(结算.能填 || 结算.能撤销) && (
         <div className="proj-info-row proj-settle-acts" data-testid="proj-settle-actions">
@@ -181,7 +184,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
               <Button size="small" type="primary" loading={忙 === "确认"} disabled={!!忙} data-testid="proj-settle-confirm">确认</Button>
             </Popconfirm>
           )}
-          {结算.能填 && 已确认 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
+          {结算.能填 && 已确认 && !发票只读 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
           {能补底价(结算) && <Button size="small" disabled={!!忙} onClick={开补} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤看过(结算.确认于); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
         </div>
@@ -190,7 +193,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
         <div className="proj-settle-form">
           <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} /></label>
           <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => set币值(v)} style={满宽} /></label>
-          <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>
+          {发票只读 ? <p className="muted" data-testid="proj-settle-invoiced-ro">已开票金额取自发票合计，要改请到发票卡</p> : <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>}
           {结算.底价 && (
             <label>{底价名(true)}（{币}）
               <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={币} disabled={结算.底价.已固定} value={底价有} onChange={(v) => set底价值(v)} />
@@ -198,7 +201,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
               {结算.底价.已固定 && <span className="muted">提成已固定，底价不能再改；要改请系统管理员走「更正实际提成」</span>}
             </label>
           )}
-          {开票超可开票(开票有, 结算.可开票金额, 结算.已开票币种, 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
+          {开票超可开票(开票有, 结算.可开票金额, 结算.已开票币种, 结算.可开票币种 ?? 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
           {填错 && <p role="alert" className="proj-settle-err">{填错}</p>}
         </div>
       </Modal>
@@ -215,7 +218,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求 }: { pro
           <label>已开票金额（{结算.已开票币种}，没有可清空）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={票值} onChange={(v) => set票值(v)} /></label>
           <p className="muted">只改这一格，结算金额、确认状态和提成都不变；会记进操作记录。</p>
           <Input.TextArea aria-label="改已开票金额的原因" rows={3} maxLength={原因上限} placeholder="原因（必填，含清空），会记进操作记录" value={票因} onChange={(e) => set票因(e.target.value)} data-testid="proj-settle-invoiced-reason" />
-          {开票超可开票(票值, 结算.可开票金额, 结算.已开票币种, 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
+          {开票超可开票(票值, 结算.可开票金额, 结算.已开票币种, 结算.可开票币种 ?? 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
           {票错 && <p role="alert" className="proj-settle-err">{票错}</p>}
         </div>
       </Modal>

@@ -61,3 +61,16 @@ describe("结算格of 开票% 的分母是可开票金额（E-1135 / E-1147）",
     expect((await 取({ contractAmount: 50 }))?.开票比).toBe(200);
   });
 });
+
+describe("结算格of 币种：人民币合同只录了美元发票（1215A-27 ⑥）", () => {
+  const 取 = async (补: object) => 结算格of({} as never, null, { ...行, contractCurrency: "CNY", currency: "CNY", invoicedAmount: 100, contractAmount: 1000, ...补 }, () => null, false, 假库(null));
+  it("已开币种 = USD、合同币种 CNY：已开票币种取 USD，可开票币种取 CNY，开票比不算（币种不同）", async () => {
+    const 格 = await 取({ 已开币种: "USD" });
+    expect(格).toMatchObject({ 已开票币种: "USD", 可开票币种: "CNY", 开票比: null, 已开票金额: 100, 可开票金额: 1000 });
+  });
+  it("已开币种和合同币种一样、或没带：照旧算比例", async () => {
+    expect((await 取({ 已开币种: "CNY" }))?.开票比).toBe(10);
+    expect((await 取({}))).toMatchObject({ 已开票币种: "CNY", 可开票币种: "CNY", 开票比: 10 });
+    expect((await 取({ 已开币种: null }))?.开票比).toBe(10);
+  });
+});
