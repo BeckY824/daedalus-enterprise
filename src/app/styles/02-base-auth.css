@@ -121,8 +121,7 @@
 /* 手机顶栏（AppShell 小屏那支的 Header）：底下一根线和页面分开。
    设计语言 D-1（11-22）：底线加深到 --mod-line（= --line）；原来 antd 的 headerBg 是 JS 写死的白，这里接 token，暗黑下跟着变暗。
    卡片改进（11-23 原型「改后 · 页面底白」）：顶栏是手机上的导航栏，和左栏同铺 --rail-bg 浅灰，下面的页面是白（反馈红点的描边本来就读 --rail-bg） */
-.m-top { border-bottom: 1px solid var(--line-soft); }
-.m-top { gap: 10px; }
+.m-top { gap: 10px; border-bottom: 1px solid var(--line-soft); }
 .m-top .m-top-logo { display: inline-flex; }
 :root:root .m-top { background: var(--rail-bg); border-bottom-color: var(--mod-line); }
 /* 手机：顶栏只有一行，浮在上面会盖住菜单键，改成排在顶栏上方；电脑上内容区顶部另留了空（AppShell） */
