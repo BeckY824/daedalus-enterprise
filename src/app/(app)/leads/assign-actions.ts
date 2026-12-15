@@ -38,6 +38,7 @@ import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 记回收, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
+import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
 import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
@@ -1088,6 +1089,7 @@ function 认勾的客户(customerIds: unknown): { ok: true; ids: string[] } | { 
 export type 批量客户预看 = { ok: true; 可: string[]; 不可: { customerId: string; name: string; error: string }[];
   /** 勾的里有能自动分的（框里摆「指定 / 自动」）：选指定时接手人下拉只列这些人（审核 11-18 追加，同 市场分配指定挡）；兼条线总管理 / 销售管理的不给 = 不筛 */
   可指定?: string[];
+  暂停可指定?: string[];
   /**
    * 指定分配也先定方向（P-转-26，11-18）：勾的里有要按方向指定的（市场成员、暂不分配的客户）才给。
    * 候选表 = 每个方向能接的人；默认线 = 这几位默认方向都一样时那条线，不一样 / 判不出 = null（框里要人选）
@@ -1123,7 +1125,7 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
     }
     const 定向 = 默认线们.size ? { 候选表: await 指定方向候选表(org), 默认线: 默认线们.size === 1 ? [...默认线们][0] : null } : undefined;
     // 可指定：兼条线总管理 / 销售管理的不限（市场分配限指定，同 市场分配指定挡）
-    return { ok: true, 可, 不可, ...(可.length && 市场分配限指定(org, me.id) ? { 可指定: await 可指定的人(org) } : {}), ...(定向 ? { 定向 } : {}) };
+    return { ok: true, 可, 不可, ...(可.length && 市场分配限指定(org, me.id) ? { 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org) } : {}), ...(定向 ? { 定向 } : {}) };
   } catch (e) {
     return 不在了(e);
   }

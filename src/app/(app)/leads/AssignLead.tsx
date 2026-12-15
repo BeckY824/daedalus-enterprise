@@ -230,8 +230,8 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   const 带待办勾出 = !!lead?.项目 && 公海规则.换负责人带待办 && 项目线 !== undefined && !项目线?.市场转客户 && !项目线?.原是市场成员 && !!项目线?.在公海;
   const 可选 = lead?.项目 ? (项目线 ? new Set(项目线.可选) : null) : undefined;
   const 选项们 = (人们 ?? [])
-    // 暂停接收的人：服务端的可选名单里没有他，但照列、灰着写原因（T-0384）；新线索（项目）只列和项目同线的
-    .filter((p) => p.userId !== lead?.ownerId && (可选 === undefined || (可选 !== null && (可选.has(p.userId) || (!!p.暂停话 && (!p.line || p.line === 项目线?.线))))));
+    // 暂停接收的人：服务端的可选名单里没有他，但照列、灰着写原因（T-0384）；新线索（项目）只列和项目同线的、没设线的不露（T-0384 审后改）
+    .filter((p) => p.userId !== lead?.ownerId && (可选 === undefined || (可选 !== null && (可选.has(p.userId) || (!!p.暂停话 && !!p.line && p.line === 项目线?.线)))));
   const 选的 = Form.useWatch("toUserId", form);
   const 选的名 = 选项们.find((p) => p.userId === 选的)?.name;
   // 原型 pr.assign：接手人默认上次选的（名单取到了、上次那位在这次可选里才带）

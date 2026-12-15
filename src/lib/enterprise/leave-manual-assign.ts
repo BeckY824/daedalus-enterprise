@@ -19,6 +19,8 @@ import { 本人不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 负责人候选 } from "@/lib/owners";
 import type { 管理员暂停种 } from "./receive-pause";
+import type { 组织 } from "./org-core";
+import { 接手问题 } from "./lead-assign";
 
 export const 人工指定前缀 = "人工指定：";
 export const 原因上限 = 200;
@@ -81,4 +83,18 @@ export async function 暂停置灰话们除(...不灰: (string | null | undefine
   const 话 = { ...(await 暂停置灰话们()) };
   for (const id of 不灰) if (id) delete 话[id];
   return 话;
+}
+
+/**
+ * 指定下拉里能「灰着露出」的暂停的人：除了被管理员暂停这一条，其余都合格（在职、销售 / 销售管理）的人。
+ * 下拉只许灰显这些——不是销售 / 销售管理的角色、停用的本来就不能被指定，不能因为带着灰字就露出来（T-0384 审后改）。方向 / 线由调用方再按 方向可指定 过滤
+ */
+export async function 暂停可指定的人(org: 组织, 现在: Date = 接收现在()): Promise<string[]> {
+  return [...(await 管理员暂停们(现在)).keys()].filter((id) => org.成员.has(id) && 接手问题(org, id, null) === null);
+}
+
+/** 只留候选名单里有的暂停人员话（客户列表 / 详情只发这些给浏览器，不把全公司的暂停名单都发出去，T-0384 审后改） */
+export function 只留候选的暂停话(话们: Record<string, string>, 候选: readonly { id: string }[]): Record<string, string> {
+  const 有 = new Set(候选.map((u) => u.id));
+  return Object.fromEntries(Object.entries(话们).filter(([id]) => 有.has(id)));
 }

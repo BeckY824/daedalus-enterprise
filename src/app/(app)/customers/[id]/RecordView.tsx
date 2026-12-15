@@ -217,6 +217,7 @@ export default function RecordView({
   自动分配方向,
   指定定向,
   自动指定候选,
+  自动暂停可指定,
   原负责人领不回 = false,
   恢复无效,
   驳回申请,
@@ -894,6 +895,7 @@ export default function RecordView({
   const 转让框自动 = useMemo(() => 自动分配 ? {
     默认方向: 自动分配方向 ?? null,
     可指定: 自动指定候选,
+    暂停可指定: 自动暂停可指定,
     做: async (原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> => {
       const r = await 自动分配(customer.id, 原因, 方向);
       router.refresh();
@@ -901,7 +903,7 @@ export default function RecordView({
       return { ok: true, 话: `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}` };
     },
     取预览: () => 转走项目预览of([customer.id], ""),
-  } : undefined, [自动分配, 自动分配方向, 自动指定候选, customer.id, router]);
+  } : undefined, [自动分配, 自动分配方向, 自动指定候选, 自动暂停可指定, customer.id, router]);
   /** 转给谁：在职成员里去掉现任 */
   const 转让候选全 = 成员选项(带暂停(users, 暂停话们)).filter((o) => o.value !== customer.salesOwnerId);
   // 1212A-70c：只列同线的人（服务端算好的可选名单取交集）；筛完没人 = 框照样能开，里面写原因

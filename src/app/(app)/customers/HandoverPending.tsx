@@ -21,12 +21,14 @@ const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
  * 发起人、总管理在「我发起的」里能撤回、改接手人。
  * 没有待确认的交接 = 什么都不显示（不是企业版的页面根本不放这个组件）
  */
-export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 我, 待交接概况 }: {
+export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况 }: {
   /** 和页头角标、离职交接页同一份口径（lib/enterprise/handover-count.ts）；没有待交接客户（接手人、普通销售）就不给，横幅照旧只写这几笔涉及几位 */
   待交接概况?: 待交接口径;
   等我确认: 交接行[]; 我发起的: 交接行[];
   /** 改接手人的下拉（X-46 ⑥）：同转让的负责人候选，服务端再挡一遍 */
   候选?: { id: string; name: string }[]; 我?: string;
+  /** 被管理员暂停接收的人 → 原因：改接手人下拉里置灰写原因（服务端另拦，T-0384）；只含候选里有的 */
+  暂停话们?: Record<string, string>;
 }) {
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
@@ -204,7 +206,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
         okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
         <p>{改?.kind === "离职" ? "这笔离职交接" : "移交申请"}改给另一位，等新接手人确认；原接手人「{改?.给}」不用再确认。</p>
         <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="选新接手人" value={新} onChange={set新}
-          options={候选.filter((u) => u.id !== 改?.接手人id && (改?.kind === "离职" || u.id !== 我)).map((u) => ({ value: u.id, label: u.name }))} />
+          options={候选.filter((u) => u.id !== 改?.接手人id && (改?.kind === "离职" || u.id !== 我)).map((u) => (暂停话们?.[u.id] ? { value: u.id, label: `${u.name}（${暂停话们[u.id]}）`, disabled: true } : { value: u.id, label: u.name }))} />
         {改错 && <div className="csq-err" role="alert">{改错}</div>}
       </Modal>
     </div>

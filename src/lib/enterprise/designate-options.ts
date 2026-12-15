@@ -18,12 +18,14 @@ export function 方向可指定(可指定: readonly string[] | null | undefined,
   return (可指定 ?? [...向]).filter((id) => 向.has(id));
 }
 
-export function 指定选项(全部: readonly 选项[], 可指定: readonly string[] | null | undefined, 我id?: string | null, 现值?: string | null): 选项[] {
+export function 指定选项(全部: readonly 选项[], 可指定: readonly string[] | null | undefined, 我id?: string | null, 现值?: string | null, 暂停可指定?: readonly string[] | null): 选项[] {
   if (!可指定) return [...全部];
   const 能 = new Set(可指定);
   if (我id) 能.add(我id);
   // 被管理员暂停接收的人（成员选项 已把他置灰、原因写在名字后面）不进「可指定」名单，但要照列、灰着写原因，不能让他凭空消失（T-0384）
-  const 出: 选项[] = 全部.filter((o) => 能.has(o.value) || o.disabled);
+  // 灰着露的只限「除了暂停其余都合格」（服务端给的 暂停可指定，调用方已按方向 / 线过滤）：别的角色、别的线的暂停同事不露
+  const 灰 = new Set(暂停可指定 ?? []);
+  const 出: 选项[] = 全部.filter((o) => 能.has(o.value) || (o.disabled && 灰.has(o.value)));
   if (现值 && !出.some((o) => o.value === 现值)) {
     const 原 = 全部.find((o) => o.value === 现值);
     if (原) 出.push({ value: 原.value, label: `${原.label}（不能被指定）`, disabled: true });

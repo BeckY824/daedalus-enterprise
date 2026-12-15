@@ -19,14 +19,16 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接人工指定, 交接全部 } from "@/app/(app)/projects/handover/actions";
-import { 确认交接 } from "@/app/(app)/customers/handover-actions";
+import { 确认交接, 改接手人 } from "@/app/(app)/customers/handover-actions";
 import { 接手状况of, 人工指定前缀 } from "@/lib/enterprise/leave-manual-assign";
 import dayjs from "dayjs";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 公海分配候选 } from "@/lib/owners";
 import { 成员选项, 带暂停 } from "@/lib/utils";
-import { 暂停置灰话们, 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
+import { 暂停置灰话们, 暂停置灰话们除, 暂停可指定的人, 只留候选的暂停话 } from "@/lib/enterprise/leave-manual-assign";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 方向可指定 } from "@/lib/enterprise/designate-options";
 import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { 分配候选人 } from "@/app/(app)/leads/assign-actions";
 import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
@@ -205,11 +207,11 @@ describe("置灰补齐：可指定名单 / 分配框 / 建档向导 / 卡片 / �
   it("可指定名单：暂停的人不在名单里也照列、灰着写原因；不在名单的普通人仍不列；现值是暂停的人不重复", async () => {
     await 暂停(甲);
     const 灰 = 成员选项(带暂停([{ id: 甲, name: "a", email: "a@x" }, { id: 乙, name: "b", email: "b@x" }, { id: 上级, name: "m", email: "m@x" }], await 暂停置灰话们()));
-    const 出 = 指定选项(灰, [乙], null, 甲);
+    const 出 = 指定选项(灰, [乙], null, 甲, [甲]);
     expect(出.map((o) => o.value)).toEqual([甲, 乙]);
     expect(出.find((o) => o.value === 甲)).toMatchObject({ disabled: true, label: expect.stringContaining("暂停") });
     expect(出.some((o) => o.value === 上级)).toBe(false);
-    expect(指定选项(灰, [乙], null, null).filter((o) => o.value === 甲)).toHaveLength(1);
+    expect(指定选项(灰, [乙], null, null, [甲]).filter((o) => o.value === 甲)).toHaveLength(1);
   });
   it("话们除自己和现任：自己、现任负责人不灰", async () => {
     await 暂停(甲, 乙);
@@ -230,5 +232,70 @@ describe("置灰补齐：可指定名单 / 分配框 / 建档向导 / 卡片 / �
     const 数 = await 建档向导数据({ id: 甲, name: "a", email: "a@x", role: "SALES", title: "", avatar: null } as never);
     expect(数.users.find((u) => u.id === 乙)).toMatchObject({ 暂停话: expect.stringContaining("暂停") });
     expect(数.users.find((u) => u.id === 甲)).not.toHaveProperty("暂停话");
+  });
+});
+
+describe("审后改（T-0384）", () => {
+  const 人工给甲 = async () => {
+    await 建客户(离职);
+    await 全停();
+    expect((await 交接人工指定(离职, 甲, { 全部: true }, "全员暂停期间业务不能断")).ok).toBe(true);
+  };
+  it("人工指定改给别人：放行跟着清掉（原因留在操作日志），新接手人被暂停后确认被拒", async () => {
+    await 人工给甲();
+    await 暂停(系统, 系统二, 上级, 甲); // 乙放开，才能被改成接手人
+    当(系统, "ADMIN");
+    expect(await 改接手人((await 待确认们())[0].id, 乙)).toMatchObject({ ok: true });
+    const h = (await 待确认们())[0];
+    expect(h.toUserId).toBe(乙);
+    expect(h.reason).toBeNull();
+    expect((await 日志们()).some((l) => (l.summary ?? "").includes("全员暂停期间业务不能断"))).toBe(true);
+    await 全停(); // 乙现在也被暂停
+    当(乙);
+    expect(await 确认交接(h.id)).toMatchObject({ ok: false, error: expect.stringContaining("暂停") });
+    expect((await 待确认们())).toHaveLength(1);
+  });
+  it("改给别人后乙正常确认：客户备注和待确认条都不带人工原因", async () => {
+    const c = await 建客户(离职);
+    await 全停();
+    await 交接人工指定(离职, 甲, { 全部: true }, "全员暂停期间业务不能断");
+    await 暂停(系统, 系统二, 上级, 甲);
+    当(系统, "ADMIN");
+    await 改接手人((await 待确认们())[0].id, 乙);
+    await 暂停(); // 全放开
+    当(乙);
+    expect(await 确认交接((await 待确认们())[0].id)).toMatchObject({ ok: true });
+    const 客户 = await prisma.customer.findUniqueOrThrow({ where: { id: c } });
+    expect(客户.salesOwnerId).toBe(乙);
+    expect(客户.remark ?? "").not.toContain("全员暂停期间业务不能断");
+    expect(客户.remark ?? "").not.toContain("人工指定");
+  });
+  it("非离职的转让单即使 reason 长得像人工指定，被暂停的接手人也不放行", async () => {
+    const c = await 建客户(上级);
+    await prisma.entHandover.create({ data: { kind: "转让", status: "待确认", fromUserId: 上级, toUserId: 甲, byUserId: 上级, way: "单个", customerIds: JSON.stringify([c]), projectIds: "[]", reason: `${人工指定前缀}伪造` } });
+    await 暂停(甲);
+    当(甲);
+    const h = (await prisma.entHandover.findMany({ where: { kind: "转让" } }))[0];
+    expect(await 确认交接(h.id)).toMatchObject({ ok: false, error: expect.stringContaining("暂停") });
+  });
+  it("暂停可指定：只收除了暂停其余都合格的人（销售 / 销售管理），不收不是这些角色的、停用的", async () => {
+    await 暂停(甲, 系统二, 离职);
+    const 们 = await 暂停可指定的人(await 读组织());
+    expect(们).toContain(甲);
+    expect(们).not.toContain(系统二);
+    expect(们).not.toContain(离职);
+    expect(们).not.toContain(乙);
+  });
+  it("指定选项：没在「暂停可指定」里的暂停同事（别的线 / 别的角色）不露；在的灰着露", async () => {
+    await 暂停(甲, 乙);
+    const 灰 = 成员选项(带暂停([{ id: 甲, name: "a", email: "a@x" }, { id: 乙, name: "b", email: "b@x" }], await 暂停置灰话们()));
+    const 内贸表 = { 内贸: [甲], 外贸: [乙] };
+    const 内贸 = 指定选项(灰, [], null, null, 方向可指定([甲, 乙], 内贸表, "内贸"));
+    expect(内贸.map((o) => o.value)).toEqual([甲]);
+    expect(内贸[0]).toMatchObject({ disabled: true });
+    expect(指定选项(灰, [], null, null, null)).toEqual([]);
+  });
+  it("客户列表只发候选里有的暂停话", () => {
+    expect(只留候选的暂停话({ [甲]: "暂停", [乙]: "暂停" }, [{ id: 甲 }])).toEqual({ [甲]: "暂停" });
   });
 });

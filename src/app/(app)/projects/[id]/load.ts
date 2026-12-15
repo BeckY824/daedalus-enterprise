@@ -326,8 +326,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     不取留痕 ? 留痕概况(p.id) : null,
   ]);
   // 1212A-70b 4：改负责人的候选只留和这个项目同线的人（服务端下发就滤；现负责人留着，不然下拉里显示成一串 id）；线说不清 / 暂不分配 = 不滤
-  // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人和我自己不灰
-  const 暂停话们 = org ? await 暂停置灰话们除(me.id, p.ownerId) : {};
+  // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人不灰；自己也灰（转给自己照样查暂停，project/db.ts，T-0384 审后改）
+  const 暂停话们 = org ? await 暂停置灰话们除(p.ownerId) : {};
   const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
