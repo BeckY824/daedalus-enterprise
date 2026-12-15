@@ -57,7 +57,7 @@ describe("渠道列表 MQL 合格率", () => {
   });
   it("和顶部看板同一个数：同一批项目、同一档、同一个算法", () => {
     const 期 = 算分期统计(渠道们, 项们, [], 今).全部;
-    const 底 = 算看板底数(["c1", "c2"], 项们.map((p) => ({ ...p, createdAt: p.createdAt!, 市场判: p.市场判 ?? null })), [], 今, null, true).全部;
+    const 底 = 算看板底数(["c1", "c2"], 项们.map((p) => ({ ...p, createdAt: p.createdAt!, 判定: p.判定 ?? null, 市场判: p.市场判 ?? null })), [], 今, null, true).全部;
     const 看 = 算看板(渠道们.map((c) => ({ id: c.id, name: c.id, attr: null, channelOwnerName: "—" })), 底, false);
     const 合 = 合并统计([期.c1, 期.c2]);
     expect(看.市场合格率).toBe(市场合格率(合));
