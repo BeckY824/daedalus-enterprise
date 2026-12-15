@@ -16,7 +16,7 @@
  * 项目行一律客户池；同一位客户的几行在 筛排 里并成一行（并客户池），补这一页 按里面每个项目补完再并
  */
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 看全部, 现在的公海回避 } from "@/lib/team-scope";
+import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { 别线数SQL, 取别线一段SQL, type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
@@ -722,6 +722,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
   const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
+  const 项目读 = 词 ? await 项目读条件(defaultClient) : null;
   const [名单, 排掉, 有历史隐藏, 项目名对上] = await Promise.all([
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
@@ -729,7 +730,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
     // 各人看得到的项目不同：键带本人 id；依赖公海那几张表 + 组织 / 设置（可见范围的来源），写过作废、3 秒存活
-    词 ? 缓存分组数("项目名对上", [me.id, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"]) : [],
+    词 ? 缓存分组数("项目名对上", [me.id, 项目读, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"]) : [],
   ]);
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);

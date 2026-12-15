@@ -13,8 +13,10 @@ import { 分组数SQL, type 客户行筛 } from "@/lib/enterprise/unified-pool-s
 import { 现数分组, 现数分组带隐 } from "@/lib/enterprise/pool-kw-count";
 import { 测试里开公海分组缓存, 公海分组缓存统计 } from "@/lib/enterprise/pool-count-cache";
 
-const 前 = new Date("2026-11-14T00:00:00Z");
-const 标 = new Date("2026-12-10T00:00:00Z");
+// 固定时刻（同 ent-pool-cache-random 的钟0），其余按它推算，不依赖日历日期
+const 钟0 = 1_700_000_000_000;
+const 前 = new Date(钟0 - 26 * 86400_000);
+const 标 = new Date(钟0);
 let 负责 = "";
 let 序 = 0;
 

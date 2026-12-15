@@ -95,6 +95,7 @@ export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: ()
   }
   if (有 && 有.到 > 现) 计().作废++;
   else 计().未命中++;
+  for (const [k, v] of 表()) if (v.到 <= 现) 表().delete(k);
   if (表().size >= 最多几条) {
     for (const [k, v] of 表()) if (v.到 <= 现 || v.版本 !== (v.依赖 ? 依赖写库版本(v.依赖) : 写库版本())) 表().delete(k);
     if (表().size >= 最多几条) 表().clear();
