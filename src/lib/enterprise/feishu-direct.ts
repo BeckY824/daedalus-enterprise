@@ -154,12 +154,14 @@ export function 兜底卡(
   文: string,
   customerId: string,
   customerName: string,
+  projectId?: string,
 ): Proposal {
   return {
     id: "feishu-fallback",
     kind: "add_followup",
     customerId,
     customerName,
+    ...(projectId ? { projectId } : {}),
     type: "WECHAT",
     title: "",
     content: 文.slice(0, 2000),
