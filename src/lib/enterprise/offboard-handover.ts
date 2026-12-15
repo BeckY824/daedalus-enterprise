@@ -34,6 +34,7 @@ import { 级别星 } from "@/lib/enterprise/level-stars";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
 import { 客户冷却问题, 项目冷却问题, 名下冷却问题, 客户冷却表, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 平均分配带冷却 } from "@/lib/enterprise/handover-average";
+import { 人工原因of } from "@/lib/enterprise/leave-manual-assign";
 import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
@@ -357,12 +358,14 @@ export async function 离职交接入口(me: 谁): Promise<number | null> {
 export type 交接对象 = { 客户?: string; 项目?: string; 全部?: true; 筛?: 线筛选 | null; /** 平均移交：接手人只在这里按身份、冷却之外的闸挡，跨线按实际分到的那批在发起事务里判（1212A-70f），不按名下全部预判 */ 平均?: true };
 
 /** 交之前的共同检查：能处理这个人、接手人能接。不行返回那句话。和已有待确认交接撞没撞在发起的事务里查（发起交接）。带 对象 = 同时挡冷却中的接手人（事务外读，和回收次数上限并排） */
-export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 交接对象, 现在: Date = new Date()): Promise<string | null> {
+export async function 交接挡(me: 谁, fromId: string, toId: string, 对象?: 交接对象, 现在: Date = new Date(), 选项?: { 人工放行?: boolean }): Promise<string | null> {
   if (!(await 能交接(me, fromId))) return "FORBIDDEN";
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const org = await 权限组织();
   const 范围 = 对象?.客户 ? { 客户: [对象.客户] } : 对象?.项目 ? { 项目: [对象.项目] } : { 名下全部: fromId };
-  return 公海分不给话(me, org, toId) ?? (await 回收暂停问题(toId, undefined, "管理员交接")) ?? (await 交接分出后只能销售(toId, 范围)) ?? (await 交接跨线问题待(toId, fromId, 对象, org)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
+  // 人工放行（T-0384，leave-manual-assign.ts）：只放「管理员暂停」这一道，本人关了接收仍拦；身份、冷却、跨线、只能销售照判
+  const 接收问题 = 选项?.人工放行 ? await (await import("./receive-self")).本人不接收问题(toId, undefined, "管理员交接") : await 回收暂停问题(toId, undefined, "管理员交接");
+  return 公海分不给话(me, org, toId) ?? 接收问题 ?? (await 交接分出后只能销售(toId, 范围)) ?? (await 交接跨线问题待(toId, fromId, 对象, org)) ?? (await 发起冷却问题(me, fromId, toId, 对象, 现在));
 }
 
 /**
@@ -451,8 +454,8 @@ export async function 平均冷却们(离职们: readonly string[], 现在: Date
 }
 
 /** 离职交接转完留在客户备注里的那一行（客户 11-13：别「悄悄转过去没人知道」）。日期是上海日 */
-export function 交接备注行(日: string, 原负责人: string, 接手人: string, 操作人: string): string {
-  return `${日} 离职交接：原负责人 ${原负责人} → 接手人 ${接手人}（操作人 ${操作人}）`;
+export function 交接备注行(日: string, 原负责人: string, 接手人: string, 操作人: string, 人工原因?: string): string {
+  return `${日} 离职交接：原负责人 ${原负责人} → 接手人 ${接手人}（操作人 ${操作人}${人工原因 ? `；系统管理员人工指定，原因：${人工原因}` : ""}）`;
 }
 
 /** 备注末尾追加一行：原有内容不动，只把末尾空白规整掉再换行接上；同一行已经有了 = null（不用写） */
@@ -466,10 +469,10 @@ export function 追加备注行(原: string | null, 行: string): string | null 
  * 交过去的客户每位备注末尾留一行「日期 离职交接：原负责人 → 接手人（操作人）」，和换负责人同一个事务。
  * 11-13 起在接手人确认那一刻写：日期是确认当天，操作人是发起的那位。只改 remark：不碰最近跟进；updatedAt 跟着换负责人那一下本来就会刷
  */
-export async function 留交接备注(tx: Prisma.TransactionClient, 客户: readonly string[], fromId: string, toId: string, 操作人: string): Promise<void> {
+export async function 留交接备注(tx: Prisma.TransactionClient, 客户: readonly string[], fromId: string, toId: string, 操作人: string, 人工原因?: string): Promise<void> {
   if (!客户.length) return;
   const 名of = new Map((await tx.user.findMany({ where: { id: { in: [...new Set([fromId, toId, 操作人])] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-  const 行 = 交接备注行(beijingDay(new Date()), 名of.get(fromId) ?? fromId, 名of.get(toId) ?? toId, 名of.get(操作人) ?? 操作人);
+  const 行 = 交接备注行(beijingDay(new Date()), 名of.get(fromId) ?? fromId, 名of.get(toId) ?? toId, 名of.get(操作人) ?? 操作人, 人工原因);
   // 一笔几百上千位：按 500 一段查（SQLite 参数上限 999）
   for (const 段 of 分片([...客户])) {
     for (const c of await tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, remark: true } })) {
@@ -564,27 +567,27 @@ export async function 离职交接留别线数(fromId: string, toId: string, 对
 }
 
 /** 交一位客户（发起）：负责人还是他、不在公海才能发起；客户先不换负责人，等接手人确认 */
-export async function 发起交一位客户(me: 谁, fromId: string, customerId: string, toId: string): Promise<发起结果> {
-  const r = await 发起交一位客户写(me, fromId, customerId, toId);
+export async function 发起交一位客户(me: 谁, fromId: string, customerId: string, toId: string, reason?: string): Promise<发起结果> {
+  const r = await 发起交一位客户写(me, fromId, customerId, toId, reason);
   if (!r.ok) return r;
   const 留 = await 留别线数(r.客户, fromId, toId);
   return 留 ? { ...r, 留别线: 留 } : r;
 }
 
-async function 发起交一位客户写(me: 谁, fromId: string, customerId: string, toId: string): Promise<发起结果> {
+async function 发起交一位客户写(me: 谁, fromId: string, customerId: string, toId: string, reason?: string): Promise<发起结果> {
   return 看全部(() => 查完再写(async (tx) => {
     const c = await tx.customer.findFirst({ where: { id: customerId, salesOwnerId: fromId, pool: { is: null } }, select: { id: true } });
     if (!c) return { ok: false as const, error: "这位客户已不在 TA 名下，刷新看看" };
     const 话 = await 撞了(tx, fromId, { 范围: "客户", id: customerId });
     if (话) return { ok: false as const, error: 话 };
     const 个数 = { 客户: 1 };
-    const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: toId, byUserId: me.id, customerIds: JSON.stringify([customerId]), counts: JSON.stringify(个数) } });
+    const h = await tx.entHandover.create({ data: { kind: "离职", way: "客户", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), customerIds: JSON.stringify([customerId]), counts: JSON.stringify(个数) } });
     return { ok: true as const, 交接: h.id, 客户: [customerId], 项目: [], 段: 离职段(个数) };
   }));
 }
 
 /** 交一个项目（发起，项目模式才有）：还是他负责、没进公海、没结局才能发起 */
-export async function 发起交一个项目(me: 谁, fromId: string, projectId: string, toId: string): Promise<发起结果> {
+export async function 发起交一个项目(me: 谁, fromId: string, projectId: string, toId: string, reason?: string): Promise<发起结果> {
   if (!(await 项目模式())) return { ok: false, error: "这个项目已不在 TA 名下，刷新看看" };
   return 看全部(() => 查完再写(async (tx) => {
     const p = await tx.project.findFirst({ where: { id: projectId, ownerId: fromId, pooledAt: null, result: null }, select: { id: true } });
@@ -592,7 +595,7 @@ export async function 发起交一个项目(me: 谁, fromId: string, projectId: 
     const 话 = await 撞了(tx, fromId, { 范围: "项目", id: projectId });
     if (话) return { ok: false as const, error: 话 };
     const 个数 = { 项目: 1 };
-    const h = await tx.entHandover.create({ data: { kind: "离职", way: "项目", fromUserId: fromId, toUserId: toId, byUserId: me.id, projectIds: JSON.stringify([projectId]), counts: JSON.stringify(个数) } });
+    const h = await tx.entHandover.create({ data: { kind: "离职", way: "项目", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), projectIds: JSON.stringify([projectId]), counts: JSON.stringify(个数) } });
     return { ok: true as const, 交接: h.id, 客户: [], 项目: [projectId], 段: 离职段(个数) };
   }));
 }
@@ -601,7 +604,7 @@ export async function 发起交一个项目(me: 谁, fromId: string, projectId: 
  * 一键全部交给（发起）：按此刻分拣清点一遍（同原来的「全部转交」），记下客户和个数给接手人看；确认时再按那时候重新分拣。
  * 一样都没有 = 不建交接（段为空，交接 = ""）
  */
-export async function 发起全部交给(me: 谁, fromId: string, toId: string, 筛?: 线筛选 | null): Promise<发起结果> {
+export async function 发起全部交给(me: 谁, fromId: string, toId: string, 筛?: 线筛选 | null, reason?: string): Promise<发起结果> {
   // E-805 第二阶段：筛了 = 只交筛出的客户（连同这些客户上他负责的项目、待办），走「客户」那一种交接；线索、渠道、挂在别人客户上的项目和待办不动。名单服务端按条件重算
   if (筛选了(筛)) {
     const r = await 发起平均交给(me, fromId, [toId], [], 筛);
@@ -618,7 +621,7 @@ export async function 发起全部交给(me: 谁, fromId: string, toId: string, 
     const 个数 = { 客户: 分.客户.length, 项目: 分.项目.length, 计划和待办: 分.计划.length + 分.待办.length, 线索: 分.线索.length, 渠道: 分.渠道.length, 主渠道: 分.主渠道.length };
     const 段 = 离职段(个数);
     if (!段) return { ok: true as const, 交接: "", 客户: [], 项目: [], 段: "" };
-    const h = await tx.entHandover.create({ data: { kind: "离职", way: "全部", fromUserId: fromId, toUserId: toId, byUserId: me.id, customerIds: JSON.stringify(分.客户), counts: JSON.stringify(个数) } });
+    const h = await tx.entHandover.create({ data: { kind: "离职", way: "全部", fromUserId: fromId, toUserId: toId, byUserId: me.id, ...(reason ? { reason } : {}), customerIds: JSON.stringify(分.客户), counts: JSON.stringify(个数) } });
     return { ok: true as const, 交接: h.id, 客户: 分.客户, 项目: 分.项目, 段 };
   }, { timeout: 30_000 }));
   if (!结.ok || !结.交接) return 结;
@@ -712,13 +715,14 @@ export type 离职确认跨线 = { 跨线: string };
  * 再按此刻的数据转（被别的路径动过的跳过），核持有上限（超了抛 整批超上限、整笔回滚，交接还是待确认），交过去的客户备注留一行。
  * 操作人记发起的那位（是他定的交给谁），备注日期是确认当天。改不成（已被处理）返回 null。调用方用 整批或不做 接住
  */
-export async function 确认离职交接(me: { id: string; role: string }, h: { id: string; way: string | null; fromUserId: string; byUserId: string; customerIds: string; projectIds: string }): Promise<离职确认 | 离职确认跨线 | null> {
+export async function 确认离职交接(me: { id: string; role: string }, h: { id: string; way: string | null; fromUserId: string; byUserId: string; customerIds: string; projectIds: string; reason?: string | null }): Promise<离职确认 | 离职确认跨线 | null> {
   const 范围 = 离职范围of(h.way);
   const 带项目 = await 项目模式();
   const 规则 = await 生效组织规则();
   await 钉住老签约();
   const 记分配 = 范围 === "全部" ? await 规则开着("线索分配") : false;
   const from = h.fromUserId, to = me.id, 操作人 = h.byUserId;
+  const 人工原因 = 人工原因of(h.reason) || undefined; // 人工指定的单：客户备注那一行带上原因
   const org = await 权限组织(); // 事务外读好传进去（1212A-70f）
   return 看全部(() => 查完再写(async (tx) => {
     // 1212A-70f：判线和写入在同一个事务里（发起到确认之间客户 / 项目 / 接手人的线被改了，这一下还是挡得住）；先判、挡了一行不写
@@ -732,7 +736,7 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
       // 几百上千位客户一笔：整批按 400 位一段批量转（离职带走一批客户），不再逐位 带走一位（每位 15–20 句 SQL，500 位会超 30 秒事务）
       const { 转了, 同事待分配, 留别线 } = await 离职带走一批客户(tx, 要, from, to, 操作人, 带项目);
       await 整批核上限(tx, 起, "交接", 确认超上限尾);
-      await 留交接备注(tx, 转了, from, to, 操作人);
+      await 留交接备注(tx, 转了, from, to, 操作人, 人工原因);
       const 跳 = 要.length - 转了.length;
       return { 客户: 转了, 项目: [], 同事待分配, 段: 离职段({ 客户: 转了.length }), 跳过: 跳 ? `${跳} 位客户` : "", ...(留别线 ? { 留别线 } : {}) };
     }
@@ -756,7 +760,7 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
     const 同事待分配: 同事待分配条[] = [];
     const 项目 = await 离职转给接手人(tx, 分, from, to, 操作人, 记分配, 同事待分配);
     await 整批核上限(tx, 起, "交接", 确认超上限尾);
-    await 留交接备注(tx, 分.客户, from, to, 操作人);
+    await 留交接备注(tx, 分.客户, from, to, 操作人, 人工原因);
     const 原 = 读ids(h.customerIds);
     const 现 = new Set(分.客户);
     const 跳 = 原.filter((id) => !现.has(id)).length;

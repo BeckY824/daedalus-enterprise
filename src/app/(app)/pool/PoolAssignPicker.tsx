@@ -32,8 +32,8 @@ function 记最近(id: string) {
   }
 }
 
-export type 选人项 = { value: string; label: string; 组?: string; 组序?: number; 持有?: number | null; 上限?: number | null; 超?: { 个: number; 提示: string } };
-const 满了 = (p: 选人项) => p.上限 != null && p.持有 != null && p.持有 >= p.上限;
+export type 选人项 = { value: string; label: string; 组?: string; 组序?: number; 持有?: number | null; 上限?: number | null; 超?: { 个: number; 提示: string }; /** 被管理员暂停接收：置灰选不了，原因已写在名字后面（成员选项；服务端另拦） */ disabled?: boolean };
+const 满了 = (p: 选人项) => !!p.disabled || p.上限 != null && p.持有 != null && p.持有 >= p.上限;
 const 没分部门 = "没分部门";
 
 export default function PoolAssignPicker({

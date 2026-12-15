@@ -12,7 +12,7 @@ import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import SaveButton 
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
-import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
+import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/lib/utils";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
@@ -117,6 +117,8 @@ type FormProps = {
   open: boolean;
   editing: CustomerRow | null;
   users: 可选成员[];
+  /** 被管理员暂停接收的人 → 原因：新建时负责人下拉里置灰写原因（T-0384；服务端另拦）；编辑时负责人格只读，不用 */
+  暂停话们?: Record<string, string>;
   /** 外部渠道（如老师、中介） */
   channels: Option[];
   onClose: (saved: boolean) => void;
@@ -207,6 +209,7 @@ function CustomerFormInner({
   open,
   editing,
   users,
+  暂停话们,
   channels,
   onClose,
   开转让,
@@ -277,7 +280,7 @@ function CustomerFormInner({
   const 锁给自己 = !editing && 负责人只能自己 && 我 ? 我 : null;
   const 负责人选项 = 锁给自己
     ? 成员选项(users).filter((o) => o.value === 锁给自己.id).concat(users.some((u) => u.id === 锁给自己.id) ? [] : [{ value: 锁给自己.id, label: 锁给自己.name }])
-    : 成员选项(users);
+    : 成员选项(editing ? users : 带暂停(users, 暂停话们 && Object.fromEntries(Object.entries(暂停话们).filter(([id]) => id !== 我?.id))));
   if (editing && !users.some((u) => u.id === editing.salesOwnerId)) {
     负责人选项.push({ value: editing.salesOwnerId, label: `${editing.salesOwnerName}（已不再担任负责人）` });
   }

@@ -22,10 +22,9 @@ import { 业务线中, 业务线取值, 筛中, 筛选了, type 业务线值, ty
 import { 超了, 交接沉默筛选天数 } from "@/lib/enterprise/handover-silence-pure";
 import { 企业客户级别 } from "@/lib/enterprise/customer-v2";
 import FilterSelect from "@/components/FilterSelect";
-import { 筛人们, 分页 } from "./people-filter";
-import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count";
+import { 筛人们, 分页 } from "./people-filter"; import { ManualAssign, type 人工料 } from "./HandoverManual"; import { 汇总待交接, 待交接说 } from "@/lib/enterprise/handover-count";
 
-type 人 = { id: string; name: string };
+type 人 = { id: string; name: string; 暂停话?: string }; // 暂停话：被管理员暂停接收的原因，有 = 下拉置灰（服务端另有同一道拦）
 export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Record<线名, string[]> };
 
 /**
@@ -34,12 +33,12 @@ export type 同线料 = { 行线: Record<string, 线名 | null>; 线成员: Reco
  * 11-13 起交了只是发起：接手人确认前这一行显示「等 X 确认」（满 7 天带「已等 N 天」），不能再交，发起人 / 总管理可改接手人、撤回。
  * 名字、客户名都可能很长：表格固定列宽、单元格省略号，1024 宽也不横向溢出
  */
-export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id }: {
+export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均冷却 = {}, 同线, 项目模式, 系统管理员, 下属, 三态开 = false, 定位id, 人工 = null }: {
   /** 1212A-70c：服务端算好的对象线（键「c:客户id」「p:项目id」）和各线能接的人，下拉只列同线的人 */
   同线?: 同线料;
   /** 通知链接带来的 ?focus=<停用同事 id>：滚到那张卡并高亮（E-945 二） */
   定位id?: string;
-  人们: 离职待交接[];
+  人们: 离职待交接[]; 人工?: 人工料 | null; /* 人工指定入口数据：服务端判定找不到人且我是系统管理员才有 */
   候选: 人[];
   /** 平均移交的接手人范围（E-805）：离职成员 id → TA 直属上级名下具备承接资格的成员；服务端算好，页面默认全勾、只能去掉不能加 */
   平均候选?: Record<string, 人[]>;
@@ -94,7 +93,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         <Card><Empty description="没有符合条件的离职成员" /></Card>
       ) : 人们.length ? (
         <Space orientation="vertical" size={16} style={{ width: "100%" }}>
-          {本页.map((p) => <PersonCard key={p.id} p={p} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
+          {本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
         </Space>
       ) : (
         <Card><Empty description="没有待交接的离职成员" /></Card>
@@ -137,12 +136,12 @@ function PickTaker({ 候选, 不要, value, onChange, placeholder = "选接手�
       style={{ minWidth: 0, ...style }}
       popupMatchSelectWidth={false}
       notFoundContent={无人话}
-      options={候选.filter((u) => u.id !== 不要).map((u) => ({ value: u.id, label: u.name }))}
+      options={候选.filter((u) => u.id !== 不要).map((u) => (u.暂停话 ? { value: u.id, label: `${u.name}（${u.暂停话}）`, disabled: true } : { value: u.id, label: u.name }))}
     />
   );
 }
 
-function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false }: { 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
+function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目模式, 定位 = false, 人工 = null }: { 人工?: 人工料 | null; 同线?: 同线料; p: 离职待交接; 候选: 人[]; 平均候选: 人[]; 冷却?: Record<string, string[]>; 项目模式: boolean; 定位?: boolean }) {
   const b = useBusiness();
   const router = useRouter();
   // 1212A-70c：候选只列和这一行 / 这一包同线的人
@@ -398,6 +397,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
               : 其余 && <Typography.Text type="secondary" className="ls-ho-avg-p">另有 {其余}，「全部交给」时一起走</Typography.Text>}
         </div>
       )}
+      {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (
         <div className="ls-ho-filter" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (

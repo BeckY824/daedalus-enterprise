@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Checkbox, Empty, Input, Modal, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
+import PageBack from "@/components/PageBack";
 import InlineConfirm from "@/components/InlineConfirm";
 import { useViewAs } from "@/components/ViewAsContext";
 import { dayjs } from "@/lib/utils";
@@ -236,6 +237,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
 
   return (
     <div>
+      <PageBack href="/customers" 文字="返回客户列表" testid="merge-req-back" />
       <PageHead title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
       <div className="mrq-stack">
         {项目区}
