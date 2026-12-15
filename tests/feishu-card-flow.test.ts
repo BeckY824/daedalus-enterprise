@@ -25,7 +25,7 @@ import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
 import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 初始态, 存态, 读卡片态, 抢忙, 放忙, 发卡并记, 更新卡, 昵称候选, 每天清飞书暂存, 画卡, 忙超时毫秒, 暂存微信附件 } from "@/lib/enterprise/feishu-card-flow";
+import { 初始态, 存态, 读卡片态, 抢忙, 放忙, 发卡并记, 更新卡, 昵称候选, 每天清飞书暂存, 画卡, 忙超时毫秒 } from "@/lib/enterprise/feishu-card-flow";
 import { 暂存附件们, 读暂存清单, 暂存保留毫秒 } from "@/lib/enterprise/feishu-attach";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
@@ -87,6 +87,15 @@ beforeEach(async () => {
 });
 
 describe("出卡分支", () => {
+  it("微信包：给 AI 的原话带「围栏」标记，认客户用的原话不带围栏词", async () => {
+    const a = await 建客户("同名公司");
+    const 行 = await 落();
+    const 见: { 文: string; 围?: boolean }[] = [];
+    await 处理入站消息(行.id, { 接口: 接(微包("示例甲", "同名公司报价")), 识图: async () => null, 出卡: async (问: { 文: string; 围?: boolean }) => (见.push(问), { 卡们: [跟进卡(a.id)] }), 写卡: 写成功([]), 回执发: async () => {}, 卡: 卡依赖() });
+    expect(见[0].围).toBe(true);
+    expect(见[0].文).not.toContain("聊天记录>");
+    expect(见[0].文).toContain("同名公司报价");
+  });
   it("多候选（重名）：草稿存着 add_followup 卡，卡片是选人模式带全部候选名、待办卡和附件清单都不丢，暂存了附件", async () => {
     const a = await 建客户("同名公司");
     const b = await 建客户("同名公司");
@@ -265,14 +274,14 @@ describe("卡片态：抢忙 / 放忙 / 发卡并记 / 更新卡", () => {
     expect(字("不是这位")).toContain("好的，没有写入");
     for (const k of ["撤销", "忽略", "不是这位"] as const) expect(字(k)).not.toContain('"tag":"button"');
   });
-  it("暂存微信附件：没有微信包 = 空；有附件按聊天顺序暂存", async () => {
-    expect(暂存微信附件("abcdefgh1", undefined, 根)).toEqual([]);
+  it("取字时已按聊天顺序落暂存；暂存没成的进态里的 没存", async () => {
     const { 事件取文字 } = await import("@/lib/enterprise/feishu-extract");
-    const r = await 事件取文字(包事件, { 接口: 接(微包("示例甲", "你好")), 识图: async () => "字", 谁: async () => "x" });
+    const r = await 事件取文字(包事件, { 接口: 接(微包("示例甲", "你好")), 识图: async () => "字", 谁: async () => "x", 暂存: { 入站id: "abcdefgh2", 根 } });
     if (!r.ok) throw new Error("应取到");
-    const 附 = 暂存微信附件("abcdefgh2", r.微信, 根);
-    expect(附).toEqual([{ 序号: 0, 类: "图片", 名: "a.png", 识出: "字" }]);
+    expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.png", 识出: "字" }]);
     expect(读暂存清单("abcdefgh2", 根).length).toBe(1);
+    const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: "x", 微: { ...r.微信!, 没存: [{ 名: "b.png", 原因: "存盘失败" }] }, 附: r.微信!.附 });
+    expect(态.没存).toEqual([{ 名: "b.png", 原因: "存盘失败" }]);
   });
 });
 
@@ -287,7 +296,7 @@ describe("夜扫清暂存", () => {
     const 新待挑 = await 造("draft", new Date(基.getTime() - 暂存保留毫秒 + 3600_000));
     const 满七天 = await 造("draft", new Date(基.getTime() - 暂存保留毫秒));
     const 已忽略 = await 造("discarded", 基);
-    const 已写入 = await 造("confirmed", 基);
+    const 已写入 = await 造("confirmed", new Date(基.getTime() - 86_400_000)); // 入站先标 confirmed 再挂附件：满 1 天才清
     暂存附件们("zzzzzzzz9", [{ 类: "文件", 名: "b.pdf", 字节: PNG }], 根); // 库里没有这行
     expect(await 每天清飞书暂存(基, 根)).toBe(4);
     expect(读暂存清单(新待挑, 根).length).toBe(1);

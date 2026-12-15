@@ -11,9 +11,9 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 暂存附件们, 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
+import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
-import { 附件清单, 条数统计, type 微信条 } from "./wechat-zip";
+import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
@@ -160,26 +160,12 @@ export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
-  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, AI要点: 态.AI要点 });
-  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音 });
+  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, AI要点: 态.AI要点, 没存: 态.没存 });
+  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存 });
   return 卡_已写入({ 客户名: 态.客户名, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
 }
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
-
-/** 取到的微信压缩包 → 暂存附件字节（按聊天里出现的顺序），返回附项（序号 = 暂存序号）。没有附件 / 存盘失败 = 空 */
-export function 暂存微信附件(入站id: string, 微: 微信解出 | undefined, 根?: string): 附项[] {
-  if (!微) return [];
-  const 清单 = 附件清单(微.条).filter((x) => 微.附.has(x.名));
-  if (!清单.length) return [];
-  try {
-    暂存附件们(入站id, 清单.map((x) => ({ 类: x.类, 名: x.名, 字节: 微.附.get(x.名)! })), 根 ?? 暂存根());
-  } catch (e) {
-    console.warn("[feishu-card-flow] 附件暂存没成", e instanceof Error ? e.message : "");
-    return [];
-  }
-  return 清单.map((x, i) => ({ 序号: i, 类: x.类, 名: x.名, 识出: 微.图字.get(x.名) ?? null }));
-}
 
 export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
@@ -196,7 +182,7 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     条: x.微 ? x.微.条 : null,
     图字: x.微 ? [...x.微.图字.entries()] : [],
     待办卡: x.待办卡 ?? [],
-    没存: [],
+    没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };
   态.勾 = 项们of({ ...态, 勾: undefined as never }).map((i) => i.键).concat(态.模式 === "写前确认" && !态.去文字 ? ["text"] : []);

@@ -70,6 +70,13 @@ function 勾选表单(项们: 勾选项[], 按钮: object[]): object {
   };
 }
 
+/** 没能存进附件的清单（卡上最多列几个，其余合成「另有 N 个」）；写前确认 / 选客户卡也要让人在点之前就看到，它们不在勾选里 */
+function 没存行(全: { 名: string; 原因: string }[] | undefined): object[] {
+  if (!全?.length) return [];
+  const 列 = 全.slice(0, 没存列出上限);
+  return [说明(`没存进附件：${列.map((n) => `《${截(n.名, 项文上限)}》${截(n.原因, 30)}`).join("；")}${全.length > 列.length ? `；另有 ${全.length - 列.length} 个也没存上` : ""}`)];
+}
+
 /** 整张卡超长时先截要点（再不行连要点都不放），保证不超飞书上限 */
 function 控长(造: (要点上限: number) => 卡片): 卡片 {
   let 卡 = 造(要点上限);
@@ -88,7 +95,6 @@ export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: �
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
   const 没存全 = x.没存 ?? [];
-  const 没存 = 没存全.slice(0, 没存列出上限);
   return 壳(头("green", "已写入跟进"), [
     文本(`客户：${x.客户名}`),
     ...(点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
@@ -96,7 +102,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
     勾选表单(x.项们, [
       { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
     ]),
-    ...(没存全.length ? [说明(`没存进附件：${没存.map((n) => `《${截(n.名, 项文上限)}》${截(n.原因, 30)}`).join("；")}${没存全.length > 没存.length ? `；另有 ${没存全.length - 没存.length} 个也没存上` : ""}`)] : []),
+    ...没存行(没存全),
     ...语音行(x.语音),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },
@@ -104,7 +110,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
   ]);
 }
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; AI要点?: string }): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; AI要点?: string; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造选客户(x, 上限));
 }
 function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
@@ -115,11 +121,12 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(截(n, 30)), width: "fill", behaviors: 回调({ act: "pick", i }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     说明(x.收到),
+    ...没存行(x.没存),
     ...语音行(x.语音),
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number } }): 卡片 {
+export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
@@ -130,6 +137,7 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
       { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
     ]),
     { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis" }) },
+    ...没存行(x.没存),
     ...语音行(x.语音),
   ]);
 }
