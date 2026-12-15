@@ -155,6 +155,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_low_uq" ON "Customer"(lower("name"))
     expect(r).toHaveLength(3);
   });
 
+  it("加列带非空 DEFAULT 的不算新列：老版插行都填默认值，建在它上面的唯一索引（带 / 不带 WHERE）照拦；DEFAULT NULL 照旧放行", () => {
+    const r = 判(`ALTER TABLE "Customer" ADD COLUMN "grade" TEXT NOT NULL DEFAULT 'C';
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_grade_key" ON "Customer"("grade");
+ALTER TABLE "Customer" ADD COLUMN "tier" TEXT DEFAULT 'B';
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_tier_uq" ON "Customer"("tier") WHERE "tier" IS NOT NULL;`);
+    expect(r).toHaveLength(2);
+    expect(r.every((x: string) => x.startsWith("老表老列上的唯一索引"))).toBe(true);
+    expect(
+      判(`ALTER TABLE "Customer" ADD COLUMN "code" TEXT DEFAULT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_key" ON "Customer"("code");
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE "code" IS NOT NULL;`),
+    ).toEqual([]);
+  });
+
   it("金额第二刀那一批迁移放在一起看是只加（发票号唯一索引建在同批新表上）", () => {
     const 批 = fs.readdirSync("migrations").filter((x) => /^2026121502\d{4}-ent-/.test(x)).sort();
     expect(批).toContain("20261215021400-ent-invoice-no-unique.sql");
