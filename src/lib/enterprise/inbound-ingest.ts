@@ -47,7 +47,7 @@ export async function 落入站消息(p: 入站写入参数): Promise<入站写�
 
   const 旧号 = p.旧外部号?.trim();
   const 已有 = await prisma.inboundCommunicationIngest.findFirst({
-    where: { externalMessageId: { in: 旧号 && 旧号 !== 外部id ? [外部id, 旧号] : [外部id] } },
+    where: { OR: [{ externalMessageId: 外部id }, { externalMessageId: 旧号 || 外部id }] },
   });
   if (已有) return { 新建: false, 记录: 已有 };
 
