@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 项目不在推话们, 项目已结束重选话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
@@ -216,7 +217,7 @@ export async function 搜客户(q: string): Promise<{ id: string; name: string; 
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[] };
+export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -248,6 +249,10 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
       // 几个在推项目、没选：不只报错，把能选的项目带回去（页面出下拉、卡片出按钮）
       const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
       if (们?.可记.length) return { ok: false, error: 写.error, 项目们: 们.可记 };
+    }
+    if (!写.ok && 项目id && 项目不在推话们.includes(写.error)) {
+      const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
+      return { ok: false, error: 项目已结束重选话, 项目们: 们?.可记 ?? [], 项目已变: true };
     }
     return { ok: false, error: 写.ok ? "写入没有成功" : 写.error };
   } catch (e) {

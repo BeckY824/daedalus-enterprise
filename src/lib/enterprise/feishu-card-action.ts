@@ -25,8 +25,8 @@ import {
   type 卡片态, type 发卡依赖, type 抢到,
 } from "./feishu-card-flow";
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
-import { 判项目, 认点的项目, 项目对得上, type 项目判 } from "./feishu-project-pick";
-import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 判项目, 认点的项目, 项目对得上, 项目不在推话们, 项目已结束重选话, type 项目判 } from "./feishu-project-pick";
+import { 沟通要选项目话, 核沟通项目 } from "@/lib/project/follow-needs-project";
 import { 拼文 } from "./wechat-zip";
 import { 卡片刚记的能撤, 卡片撤销过时话, 能改这条沟通, 本人限时改挡 } from "./follow-perm";
 
@@ -311,6 +311,9 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
           if (认.过期) return 换新项目卡(态, 行.customerId, 我, 现在, 认.错);
           return { 败: 认.错 };
         }
+        // 点的项目已结束 / 进公海 / 不在了：不写，按现在在推的项目把原卡换成新清单（0 个说明要先建项目），这一次点击不写
+        const 核 = await 核沟通项目(我, 行.customerId!, 认.项目id).catch(() => null);
+        if (核 && 项目不在推话们.includes(核)) return 换新项目卡(态, 行.customerId, 我, 现在, 项目已结束重选话, undefined, true);
         项目id = 认.项目id;
       } else if (态.项目?.种 === "单个" && 态.项目.项目id) {
         // 「只有一个项目」也点时重核：现在还是同一个才写；对不上（项目有增减 / 换了）换成新卡让人再点，不写，免得卡上写甲写进乙
@@ -350,10 +353,11 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
 }
 
 /** 项目对不上 / 过期：按现在的项目换一份新卡（几个出按钮、一个写明、都不能记就说原话），不写 */
-async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: SessionUser, 现在: number, 话: string, 已判?: 项目判 | null): Promise<结果> {
+async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: SessionUser, 现在: number, 话: string, 已判?: 项目判 | null, 清单作废?: boolean): Promise<结果> {
   const 判 = 已判 !== undefined ? 已判 : await 判项目(我, 客户id ?? "", 现在).catch(() => null);
   if (!判) return { 败: 话 };
-  if (判.种 === "不能") return { 败: 判.话 || 话 };
+  // 点的项目已不在推、剩 0 个：卡上换成「先建项目」的说明（旧按钮作废），建了项目回头还能点
+  if (判.种 === "不能") return 清单作废 && 判.话 ? { 态: { ...态, 项目: 判 }, 提示: `${话}。${判.话}` } : { 败: 判.话 || 话 };
   return { 态: { ...态, 项目: 判 }, 提示: 话 };
 }
 

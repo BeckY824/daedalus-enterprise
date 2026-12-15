@@ -7,7 +7,7 @@
  */
 import type { SessionUser } from "@/lib/auth";
 import { 企业版 } from "./switch";
-import { 可记沟通项目们, 定沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 定沟通挂哪个项目, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话 } from "@/lib/project/follow-needs-project";
 
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */
@@ -60,3 +60,7 @@ export function 项目对得上(存: 项目判 | undefined, 现判: 项目判 | 
   if (存?.种 === "单个" && 存.项目id && 现判?.种 === "单个" && 现判.项目id === 存.项目id) return { 项目id: 存.项目id };
   return { 换: 现判 };
 }
+
+export const 项目已结束重选话 = "刚才选的项目已经结束，请重新选";
+/** 核沟通项目 回这几句 = 点的项目已不在推（结束 / 公海 / 不在了或换了客户）：卡和页都按现在的清单刷新、这一次不写 */
+export const 项目不在推话们: string[] = [沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话];
