@@ -243,7 +243,7 @@
       "src/lib/enterprise/lead-full-notice.ts": "874d3e0788612cbb",
       "src/lib/enterprise/leave-manual-assign.ts": "b3e0d9ff800104bd",
       "src/lib/enterprise/line-viewer.ts": "f1760b398b300349",
-      "src/lib/enterprise/list-cols-table.ts": "b4bf6ee70259d389",
+      "src/lib/enterprise/list-cols-table.ts": "569c2e1349ff69d4",
       "src/lib/enterprise/log-scope.ts": "32f5052abe2fa5fa",
       "src/lib/enterprise/market-assign-node.ts": "53dafbfae3be27ed",
       "src/lib/enterprise/market-transfer.ts": "836ca006a8ef7ebc",
