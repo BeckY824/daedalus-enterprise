@@ -459,6 +459,34 @@ it("三态开着、这一页是公海里的客户：负责人列照旧 140，「
     } finally { await page.close(); }
   }
 });
+/**
+ * 水合接管后等排版定下来再量（原来固定等 600 ms：慢机 / CPU 限速 4–6 倍时水合和 antd 表格重算列宽还没完，量到「内部横滚 86 / 24」的中间态，一绿一红；
+ * 限速下 1.3 秒后才出现，之后稳定为 0，条件相同连跑几十次稳定复现）。
+ * 两个信号：① 最后一行已被 React 接管（行元素上有 __reactFiber 记号 = 水合到了这里）；② 表格各层尺寸 / 子树连续 20 帧没有 ResizeObserver、MutationObserver 回调。
+ * 帧数跟机器快慢一起拉长，不是写死的毫秒；断言一条没放宽。
+ */
+async function 等排版定(page: import("playwright").Page) {
+  await page.evaluate(() => new Promise<void>((done) => {
+    const 行们 = () => [...document.querySelectorAll("tbody tr.ant-table-row")];
+    let 静帧 = 0, 水合 = false;
+    const 动 = () => { 静帧 = 0; };
+    const ro = new ResizeObserver(动), mo = new MutationObserver(动);
+    const 挂 = () => {
+      const 表 = document.querySelector(".ant-table");
+      if (!表) return;
+      for (const e of [表, ...表.querySelectorAll(".ant-table-content, table, thead th")]) ro.observe(e);
+      mo.observe(表, { subtree: true, childList: true, attributes: true });
+    };
+    const 帧 = () => {
+      const 末 = 行们().at(-1);
+      if (!水合 && 末 && Object.keys(末).some((k) => k.startsWith("__reactFiber$"))) { 水合 = true; 挂(); 静帧 = 0; }
+      if (水合 && ++静帧 >= 20) { ro.disconnect(); mo.disconnect(); done(); return; }
+      requestAnimationFrame(帧);
+    };
+    requestAnimationFrame(帧);
+  }));
+}
+
 /*
   PR #384 方案 A 跟进：三态开着「项目数」只认三态开着之后在「列」里主动勾出来的（存键「+projectCount」）。
   列设置存的是全部可见列，三态开着动过任何一列的老设置都带着 projectCount——那不算主动，照样收起；三态关着照旧认老设置
@@ -1275,6 +1303,7 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
     const page = await browser.newPage({ viewport: { width: w, height: 900 } }); page.setDefaultTimeout(8000);
     const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
     try {
+      if (process.env.CPU_THROTTLE) await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU_THROTTLE) });
       await page.route("http://cust-cols.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
       await page.goto("http://cust-cols.test"); await page.addStyleTag({ content: 读全局样式() });
       await page.addStyleTag({ path: path.resolve("src/app/(app)/tri-state-ui.css") });
@@ -1290,7 +1319,7 @@ it("UI-08 1e 修：真实规模四宽——1280 / 1440 不内部横滚（差 ≤
       });
       const 首帧 = await 量();
       await page.evaluate(() => (window as unknown as { __水合: () => void }).__水合());
-      await page.waitForTimeout(600);
+      await 等排版定(page);
       const 稳定 = await 量();
       对照.push(`三态=${三} ${w}: 横滚差 首帧 ${首帧.差} / 稳定 ${稳定.差}；项目数 ${稳定.项目数} 预计签约 ${稳定.预计签约}`);
       expect(稳定.行数, "真实规模 ≥50 行").toBeGreaterThanOrEqual(50);
