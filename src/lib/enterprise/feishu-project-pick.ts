@@ -7,7 +7,9 @@
  */
 import type { SessionUser } from "@/lib/auth";
 import { 企业版 } from "./switch";
-import { 可记沟通项目们, 定沟通挂哪个项目, 沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 定沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
 
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */
@@ -19,7 +21,7 @@ export const 请点项目话 = "这位客户有几个在推项目，请点一个
 export type 项目项 = { id: string; 名: string; 辅: string; /** 建项时间（毫秒）：同名同阶段的按钮字用它区分 */ 建?: number };
 export type 选项目 = { 客户id: string; 项们: 项目项[]; 更多: number; 出卡于: number };
 export type 项目判 =
-  | { 种: "单个"; 项目名: string; 项目id?: string }
+  | { 种: "单个"; 项目名: string; 项目id?: string; /** 出卡时刻：按钮带它，对不上 = 点的是旧卡（没有 = 改版前发出的老卡，一律按旧卡处理） */ 出卡于?: number }
   | { 种: "多个"; 选: 选项目 }
   | { 种: "不能"; 话: string };
 
@@ -27,7 +29,7 @@ export type 项目判 =
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
   if (!企业版()) return null;
   const 们 = await 可记沟通项目们(我, 客户id);
-  if (们.可记.length === 1) return { 种: "单个", 项目名: 们.可记[0].name, 项目id: 们.可记[0].id };
+  if (们.可记.length === 1) return { 种: "单个", 项目名: 们.可记[0].name, 项目id: 们.可记[0].id, 出卡于: 现在 };
   if (们.可记.length > 1) {
     return {
       种: "多个",
@@ -62,5 +64,37 @@ export function 项目对得上(存: 项目判 | undefined, 现判: 项目判 | 
 }
 
 export const 项目已结束重选话 = "刚才选的项目已经结束，请重新选";
-/** 核沟通项目 回这几句 = 点的项目已不在推（结束 / 公海 / 不在了或换了客户）：卡和页都按现在的清单刷新、这一次不写 */
-export const 项目不在推话们: string[] = [沟通项目已结束话, 沟通项目在公海话, 沟通项目不在话];
+export const 项目进公海重选话 = "刚才选的项目已进公海，不能再记，请重新选";
+export const 项目不在名下重选话 = "刚才选的项目已不在这位客户名下，请重新选";
+export const 卡已更新话 = "卡已更新，请看最新的卡";
+export const 暂时没取到话 = "暂时没取到，请稍后再点";
+
+export type 项目在推态 = "在推" | "结束" | "公海" | "不在" | "没取到";
+/**
+ * 点的项目现在还在不在推：按项目自己的状态判（有结局 = 结束，含交付结清；有进公海时间 = 公海；不存在 / 不属于这位客户 = 不在），不比对提示文案。
+ * 飞书卡和消息页共用。查库出错 = 没取到（调用方不写、请稍后再点）
+ */
+export async function 查项目在推(项目id: string, 客户id: string): Promise<项目在推态> {
+  try {
+    const p = await 看全部(() => prisma.project.findUnique({ where: { id: 项目id }, select: { customerId: true, pooledAt: true, result: true } }));
+    if (!p || p.customerId !== 客户id) return "不在";
+    if (p.pooledAt) return "公海";
+    if (p.result) return "结束";
+    return "在推";
+  } catch {
+    return "没取到";
+  }
+}
+export function 不在推话(态: Exclude<项目在推态, "在推" | "没取到">): string {
+  return 态 === "结束" ? 项目已结束重选话 : 态 === "公海" ? 项目进公海重选话 : 项目不在名下重选话;
+}
+
+/** 点的这下带的清单版本和项目标识，和服务端现在的卡片态对不对得上（对不上 = 点的是旧卡，不写） */
+export function 点的是现卡(存: 项目判 | undefined, 点: { v: number | null; p: string | null; i: number | null }): boolean {
+  if (存?.种 === "单个") return !!存.项目id && 存.出卡于 !== undefined && 点.v === 存.出卡于 && 点.p === 存.项目id;
+  if (存?.种 === "多个") {
+    const 项 = 点.i === null ? undefined : 存.选.项们[点.i];
+    return !!项 && 点.v === 存.选.出卡于 && 点.p === 项.id;
+  }
+  return true;
+}

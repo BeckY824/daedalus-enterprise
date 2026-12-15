@@ -8,7 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
-import { 项目不在推话们, 项目已结束重选话 } from "./feishu-project-pick";
+import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
@@ -20,7 +20,7 @@ import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
-import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;
@@ -217,7 +217,7 @@ export async function 搜客户(q: string): Promise<{ id: string; name: string; 
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true };
+export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -250,9 +250,16 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
       const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
       if (们?.可记.length) return { ok: false, error: 写.error, 项目们: 们.可记 };
     }
-    if (!写.ok && 项目id && 项目不在推话们.includes(写.error)) {
-      const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
-      return { ok: false, error: 项目已结束重选话, 项目们: 们?.可记 ?? [], 项目已变: true };
+    if (!写.ok && 项目id) {
+      // 选的项目提交时还在不在推：按项目状态判（含交付结清、进公海、不属于这位客户），不比文案；查不到就说暂时没取到、不换下拉
+      const 在 = await 查项目在推(项目id, 客户.id);
+      if (在 === "没取到") return { ok: false, error: 暂时没取到话 };
+      if (在 !== "在推") {
+        const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
+        if (!们) return { ok: false, error: 暂时没取到话 };
+        const 空 = 们.可记.length ? undefined : await 定沟通挂哪个项目({ id: me.id }, 客户.id, null).then((d) => (d.ok ? undefined : d.error), () => undefined);
+        return { ok: false, error: 不在推话(在), 项目们: 们.可记, 项目已变: true, ...(空 ? { 空话: 空 } : {}) };
+      }
     }
     return { ok: false, error: 写.ok ? "写入没有成功" : 写.error };
   } catch (e) {

@@ -49,7 +49,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
           return r.项目们?.length ? { ...余, [id]: { 客户, 项们: r.项目们 } } : 余;
         });
         设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });
-        return void message.warning(r.项目们?.length ? r.error : `${r.error}；这位客户现在没有在推的项目，请先建项目`);
+        return void message.warning(r.项目们?.length ? r.error : `${r.error}${r.空话 ? `；${r.空话}` : ""}`);
       }
       if (!r.ok && r.项目们?.length) {
         设项目们((旧) => ({ ...旧, [id]: { 客户, 项们: r.项目们! } }));

@@ -5,6 +5,7 @@
  *   2 没认出 / 重名：候选最多 5 位按钮（只传序号）+「到系统里搜客户」链接；
  *   3 写入前确认：「认出是 xx，要写入吗」+ 勾选 +「写入」+「不是这位」。
  * 回调 value 只带 act / 序号，不带任何客户、跟进、附件 id（回调里的 id 不可信，落地时一律从库里的入站行取）。
+ * 写入钮例外多带两样：清单版本 v（出卡时刻）和项目标识 p，只用来和库里卡片态比对「点的是不是现在这张卡」，对不上就不写；写哪个项目永远取库里卡片态，不取回调。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
 import type { 项目判 } from "./feishu-project-pick";
@@ -167,8 +168,8 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
   // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
   const 写入钮 =
     项?.种 === "多个"
-      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i }) }))
-      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) }];
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i, v: 项.选.出卡于, p: p.id }) }))
+      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write", ...(项?.种 === "单个" && 项.项目id && 项.出卡于 !== undefined ? { v: 项.出卡于, p: 项.项目id } : {}) }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
     ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),

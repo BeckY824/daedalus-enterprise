@@ -25,8 +25,8 @@ import {
   type 卡片态, type 发卡依赖, type 抢到,
 } from "./feishu-card-flow";
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
-import { 判项目, 认点的项目, 项目对得上, 项目不在推话们, 项目已结束重选话, type 项目判 } from "./feishu-project-pick";
-import { 沟通要选项目话, 核沟通项目 } from "@/lib/project/follow-needs-project";
+import { 判项目, 认点的项目, 项目对得上, 点的是现卡, 查项目在推, 不在推话, 卡已更新话, 暂时没取到话, type 项目判 } from "./feishu-project-pick";
+import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 拼文 } from "./wechat-zip";
 import { 卡片刚记的能撤, 卡片撤销过时话, 能改这条沟通, 本人限时改挡 } from "./follow-perm";
 
@@ -52,7 +52,7 @@ export type 回调依赖 = 发卡依赖 & {
   能改内容?: (我: SessionUser, 跟进: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }, 现在: Date) => Promise<string | null>;
 };
 
-type 回调 = { 事件id: string; openId: string; 消息号: string; act: string; i: number | null; 表单: Record<string, unknown> | null };
+type 回调 = { 事件id: string; openId: string; 消息号: string; act: string; i: number | null; /** 写入钮带的清单版本 / 项目标识（只用来比对，不用来写） */ v: number | null; p: string | null; 表单: Record<string, unknown> | null };
 const 对象 = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const 动作们 = ["update", "undo", "todo", "write", "pick", "notthis"] as const;
@@ -70,11 +70,13 @@ export function 读回调(事件: Record<string, unknown>): 回调 | null {
   }
   const 值 = 对象(v) ? v : {};
   const 号 = typeof 值.i === "number" && Number.isInteger(值.i) ? 值.i : null;
+  const 版 = typeof 值.v === "number" && Number.isFinite(值.v) ? 值.v : null;
+  const 项标 = 文(值.p) || null;
   const 事件id = 文(头.event_id);
   const openId = 文(op.open_id);
   const 消息号 = 文(ctx.open_message_id);
   if (!事件id || !openId || !消息号) return null;
-  return { 事件id, openId, 消息号, act: 文(值.act), i: 号, 表单: 对象(ac.form_value) ? ac.form_value : null };
+  return { 事件id, openId, 消息号, act: 文(值.act), i: 号, v: 版, p: 项标, 表单: 对象(ac.form_value) ? ac.form_value : null };
 }
 
 async function 找卡(消息号: string) {
@@ -302,23 +304,32 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       return { 态: 开, 提示: 败.length ? `写了 ${成} 条待办，另有 ${败.length} 条没写成（可再点一次补上）：${败[0]}` : `已记下 ${成} 条待办` };
     }
     case "write": {
-      // 几个在推项目：必须点了项目按钮；项目清单是库里卡片态存的（回调只带序号），客户没变 / 没过期在这里核，项目仍属于这位客户、我仍能记在写入链（saveFollowUp）里再核
+      // 卡上有项目（几个 = 清单，一个 = 它的 id）：点的这下必须带现在这张卡的版本和项目标识，对不上（旧卡 / 老卡不带版本 / 清单已换过）不写，换成现在的卡；
+      // 写哪个项目只取库里卡片态里存的，回调里的标识只拿来比对。项目仍属于这位客户且我仍能记，在写入链（saveFollowUp）里再核
       let 项目id: string | undefined;
       if (态.项目?.种 === "多个") {
+        if (态.项目.选.客户id === 行.customerId && !点的是现卡(态.项目, 点)) return 换新项目卡(态, 行.customerId, 我, 现在, 卡已更新话, undefined, true);
         const 认 = 认点的项目(态.项目.选, 点.i, 行.customerId, 现在);
         if ("错" in 认) {
           // 过了有效期：当场按现在的项目重出一份新清单，不写、不只说「已过期」
           if (认.过期) return 换新项目卡(态, 行.customerId, 我, 现在, 认.错);
           return { 败: 认.错 };
         }
-        // 点的项目已结束 / 进公海 / 不在了：不写，按现在在推的项目把原卡换成新清单（0 个说明要先建项目），这一次点击不写
-        const 核 = await 核沟通项目(我, 行.customerId!, 认.项目id).catch(() => null);
-        if (核 && 项目不在推话们.includes(核)) return 换新项目卡(态, 行.customerId, 我, 现在, 项目已结束重选话, undefined, true);
+        // 点的项目已结束（含交付结清）/ 进公海 / 不在了或不属于这位客户：按项目状态判（不比文案），不写，原卡换成现在在推的清单，这一次点击不写
+        const 在 = await 查项目在推(认.项目id, 行.customerId!);
+        if (在 === "没取到") return { 败: 暂时没取到话 };
+        if (在 !== "在推") return 换新项目卡(态, 行.customerId, 我, 现在, 不在推话(在), undefined, true);
         项目id = 认.项目id;
       } else if (态.项目?.种 === "单个" && 态.项目.项目id) {
+        if (!点的是现卡(态.项目, 点)) return 换新项目卡(态, 行.customerId, 我, 现在, 卡已更新话, undefined, true);
         // 「只有一个项目」也点时重核：现在还是同一个才写；对不上（项目有增减 / 换了）换成新卡让人再点，不写，免得卡上写甲写进乙
-        const 对 = 项目对得上(态.项目, await 判项目(我, 行.customerId!, 现在).catch(() => null));
-        if ("换" in 对) return 换新项目卡(态, 行.customerId, 我, 现在, "这位客户的项目有变化，请看清项目再点一次", 对.换);
+        const 现判 = await 判项目(我, 行.customerId!, 现在).catch(() => null);
+        if (!现判) return { 败: 暂时没取到话 };
+        const 对 = 项目对得上(态.项目, 现判);
+        if ("换" in 对) {
+          const 在 = await 查项目在推(态.项目.项目id, 行.customerId!);
+          return 换新项目卡(态, 行.customerId, 我, 现在, 在 === "结束" || 在 === "公海" || 在 === "不在" ? 不在推话(在) : "这位客户的项目有变化，请看清项目再点一次", 对.换, true);
+        }
         项目id = 对.项目id;
       }
       return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, 写卡, 态.要点, 项目id, 现在);
@@ -355,7 +366,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
 /** 项目对不上 / 过期：按现在的项目换一份新卡（几个出按钮、一个写明、都不能记就说原话），不写 */
 async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: SessionUser, 现在: number, 话: string, 已判?: 项目判 | null, 清单作废?: boolean): Promise<结果> {
   const 判 = 已判 !== undefined ? 已判 : await 判项目(我, 客户id ?? "", 现在).catch(() => null);
-  if (!判) return { 败: 话 };
+  if (!判) return { 败: 暂时没取到话 };
   // 点的项目已不在推、剩 0 个：卡上换成「先建项目」的说明（旧按钮作废），建了项目回头还能点
   if (判.种 === "不能") return 清单作废 && 判.话 ? { 态: { ...态, 项目: 判 }, 提示: `${话}。${判.话}` } : { 败: 判.话 || 话 };
   return { 态: { ...态, 项目: 判 }, 提示: 话 };
