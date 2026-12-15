@@ -150,7 +150,7 @@ export type 企业建档 = { 常用?: 常用项; 渠道们: 可选渠道[]; 节�
   /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
   暂停可指定?: string[];
   /** 市场成员指定分配按方向筛（P-转-26，11-20）：业务线选了内贸 / 外贸，负责人下拉再只留这个方向能挑的人；没给 = 不按方向筛 */
-  指定候选表?: 指定候选表 | null;
+  指定候选表?: 指定候选表 | null; 暂停候选表?: 指定候选表 | null;
   /** 新建项目的回收日预估（wizard-data.ts 回收预估）：起点日 + 各进程天数（内贸 / 外贸）；超时回收关着 = null */
   回收预估?: { 起点日: string; 内贸: Record<string, number>; 外贸: Record<string, number> } | null } | null;
 /** 向导要的服务端数据（wizard-data.ts 建档向导数据）：页面和弹窗共用 */
@@ -1238,7 +1238,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           {只建分配格}
           {/* 客户负责人默认自己、可改（P-界面-33）；企业版普通销售只能是自己，不摆。市场成员摆了项目分配方式的：只在指定分配时选（选的就是客户负责人） */}
           {(只建摆 ? 只建方式 === 0 : !带项目 && !企业?.客户只给自己 && !独自一人(users, d.客户负责人)) && 一格(null, `${b.customer}负责人`, (
-            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.指定候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
+            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
           ), 只建摆, false, 只建摆 ? `${b.customer}和自动建的潜客培育项目一起给他` : undefined)}
           {!企业 && 一格(null, b.fields.school, <Input aria-label={b.fields.school} value={d.客户.school} onChange={(e) => 改("客户", { school: e.target.value })} />)}
           {!企业 && 一格(null, "备注", <Input.TextArea aria-label={`${b.customer}备注`} rows={2} value={d.客户.remark} onChange={(e) => 改("客户", { remark: e.target.value })} />, false, true)}
@@ -1284,7 +1284,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               />
             ), true, false, 老的?.只自己 ? `${老的.只自己}：只剩「个人自持」「暂不分配」` : d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 分配说明[d.项目.分配方式] || undefined) : undefined)}
             {(企业 ? 要选负责人(d, 企业) : !独自一人(users, d.项目.ownerId)) && 一格("负责人", "项目负责人", (
-              <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId, 方向可指定(企业.暂停可指定, 企业.指定候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
+              <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId, 方向可指定(企业.暂停可指定, 企业.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
             ), !!企业)}
             {/* 指定分配时间（11-17 PR3）：指定分配、自动分配才有；选了指定时间 = 到点前留在新线索待分配，到点后台分 */}
             {企业 && (d.项目.分配方式 === 0 || d.项目.分配方式 === 1) && 一格("分配时间", "分配时间", (

@@ -21,6 +21,10 @@ import { 负责人候选 } from "@/lib/owners";
 import type { 管理员暂停种 } from "./receive-pause";
 import type { 组织 } from "./org-core";
 import { 接手问题 } from "./lead-assign";
+import { prisma } from "@/lib/prisma";
+import { 异议待手工退回 } from "./objection-core";
+import { 系统管理员们 } from "./tri-state-people";
+import { 分段查 } from "@/lib/sql-chunk";
 
 export const 人工指定前缀 = "人工指定：";
 export const 原因上限 = 200;
@@ -97,4 +101,24 @@ export async function 暂停可指定的人(org: 组织, 现在: Date = 接收�
 export function 只留候选的暂停话(话们: Record<string, string>, 候选: readonly { id: string }[]): Record<string, string> {
   const 有 = new Set(候选.map((u) => u.id));
   return Object.fromEntries(Object.entries(话们).filter(([id]) => 有.has(id)));
+}
+
+/**
+ * 系统管理员「手工退回给异议人」时下拉要放开的人（1215A-06c 服务端本来放行，界面不能再把他灰掉）：
+ * 返回 对象 id（客户 id / 项目 id）→ 这个对象「待手工退回」的异议人们，只收**手拨暂停**的（回收满照灰：服务端回收暂停那道仍拦）。
+ * 操作人不是系统管理员、异议已结（不是待手工退回）= 不收。不碰库写。
+ */
+export async function 手工退回放行们(操作人id: string, 对象: { customerIds?: readonly string[]; projectIds?: readonly string[] }, 现在: Date = 接收现在()): Promise<Record<string, string[]>> {
+  const org = await 权限组织();
+  if (!org || !操作人id || !系统管理员们(org).includes(操作人id)) return {};
+  const 客户们 = [...new Set(对象.customerIds ?? [])];
+  const 项目们 = [...new Set(对象.projectIds ?? [])];
+  if (!客户们.length && !项目们.length) return {};
+  const 手拨 = new Set([...(await 管理员暂停们(现在))].filter(([, 种]) => 种 === "暂停").map(([id]) => id));
+  if (!手拨.size) return {};
+  const 出: Record<string, string[]> = {};
+  const 记 = (对象id: string | null, 人: string) => { if (对象id && 手拨.has(人)) (出[对象id] ??= []).push(人); };
+  if (客户们.length) for (const r of await 分段查(客户们, (段) => prisma.entTransferObjection.findMany({ where: { status: 异议待手工退回, kind: "客户", customerId: { in: 段 } }, select: { customerId: true, objectorUserId: true } }))) 记(r.customerId, r.objectorUserId);
+  if (项目们.length) for (const r of await 分段查(项目们, (段) => prisma.entTransferObjection.findMany({ where: { status: 异议待手工退回, kind: "项目", projectId: { in: 段 } }, select: { projectId: true, objectorUserId: true } }))) 记(r.projectId, r.objectorUserId);
+  return 出;
 }

@@ -213,11 +213,14 @@ describe("置灰补齐：可指定名单 / 分配框 / 建档向导 / 卡片 / �
     expect(出.some((o) => o.value === 上级)).toBe(false);
     expect(指定选项(灰, [乙], null, null, [甲]).filter((o) => o.value === 甲)).toHaveLength(1);
   });
-  it("话们除自己和现任：自己、现任负责人不灰", async () => {
+  it("话们除现任：只去掉传进来的现任负责人，自己被暂停自己也灰（项目转给自己照样查暂停，project/db.ts）", async () => {
     await 暂停(甲, 乙);
-    const 话 = await 暂停置灰话们除(甲, null);
-    expect(话).not.toHaveProperty(甲);
-    expect(话).toHaveProperty(乙);
+    // 项目页（load.ts）只传现任负责人：乙是现任，操作人甲自己被暂停 = 甲仍在话里（灰）
+    const 话 = await 暂停置灰话们除(乙);
+    expect(话).not.toHaveProperty(乙);
+    expect(话).toHaveProperty(甲);
+    // 什么都不去掉（null）= 全部暂停的人都灰
+    expect(Object.keys(await 暂停置灰话们除(null)).sort()).toEqual([甲, 乙].sort());
     expect(await 暂停置灰话们除(甲, 乙)).toEqual({});
   });
   it("分配框候选：暂停的人带暂停话，没暂停的不带", async () => {

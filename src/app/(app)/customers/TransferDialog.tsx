@@ -33,7 +33,7 @@ export type 自动预看 = { 可: number; 不可: { name: string; error: string 
   可指定?: string[];
   暂停可指定?: string[];
   /** 指定分配也先定方向（P-转-26，11-18）：勾的里有市场成员要按方向指定的才给；默认线 null = 这几位默认不一样 / 判不出，要人选 */
-  定向?: { 候选表: 指定候选表; 默认线: 线 | null } };
+  定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认线: 线 | null } };
 /** 批量自动分配的结果：分给了谁、哪几位没分成为什么 */
 export type 自动结果 = { ok: false; error: string } | { ok: true; 分成: { name: string; 接手人: string }[]; 没成: { name: string; error: string }[] };
 type 方式 = "指定" | "自动";
@@ -183,7 +183,7 @@ export default function TransferDialog({
   const 定向 = !自动中 && !固定人 ? 预看?.定向 : undefined;
   const 限 = 方向限制(标签分布 ?? { 内贸: 0, 外贸: 0 });
   const 指定线 = 定向 ? 限.唯一线 ?? 向 ?? 定向.默认线 : null;
-  const 可挑 = 定向 ? new Set(按方向挑(定向.候选表, 指定线)) : null;
+  const 可挑 = 定向 ? new Set([...按方向挑(定向.候选表, 指定线), ...(定向.暂停候选表 ? 按方向挑(定向.暂停候选表, 指定线) : [])]) : null;
   const 线内 = 同线?.可选 ? new Set(同线.可选) : null;
   const 列的人们 = (可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人).filter((p) => !线内 || 线内.has(p.value));
   /** 筛完没人的原因（两条线混选 / 这条线没人）；取回来之前不说 */

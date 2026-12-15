@@ -161,7 +161,7 @@ export type RecordProps = {
    * 市场成员指定分配暂不分配的客户也先定方向（P-转-26，11-18）：每个方向能挑的人 + 默认方向。给了转让框「指定」那边也摆方向格、
    * 下拉只列这个方向能接的人；不给 = 照原来（服务端 assignSalesOwner 另核）
    */
-  指定定向?: { 候选表: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/enterprise/customer-region").分配方向 };
+  指定定向?: { 候选表: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 暂停候选表?: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/enterprise/customer-region").分配方向 };
   /** 转让框摆了「指定 / 自动」时，选指定的接手人只列这些人（参与状态正常，审核 11-18 追加，assign-eta 可指定的人）；没给 = 不筛 */
   自动指定候选?: string[];
   /** 除了被管理员暂停其余都合格的人：转让框里只许灰着露这些（T-0384 审后改） */
@@ -299,6 +299,8 @@ export type RecordProps = {
   users: 可选成员[];
   /** 被管理员暂停接收的人 → 原因：转让弹窗下拉里置灰写原因（服务端另拦）；不是企业版 / 没人暂停 = 空 */
   暂停话们?: Record<string, string>;
+  /** 系统管理员手工退回：对象 id → 这个对象「待手工退回」的手拨暂停异议人们；转让下拉放开他（服务端 1215A-06c 放行）。别人 / 异议已结 / 回收满 = 没有 */
+  待退回异议人?: Record<string, string[]>;
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */
   aiEnabled: boolean;

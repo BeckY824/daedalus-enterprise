@@ -32,3 +32,15 @@ export function 指定选项(全部: readonly 选项[], 可指定: readonly stri
   }
   return 出;
 }
+
+/**
+ * 手工退回放开暂停灰（1215A-06c）：勾 / 打开的这些对象，每一个都在「待手工退回」给同一位异议人（手拨暂停）时，才把这位从暂停话里去掉；
+ * 有一个对不上（别的异议人、异议已结、不是待退回的）= 照灰。待退回 = 服务端给的 对象 id → 异议人们（只含系统管理员操作、手拨暂停的）
+ */
+export function 手工退回放灰(话们: Record<string, string> | undefined, 待退回: Record<string, readonly string[]> | undefined, 对象们: readonly string[]): Record<string, string> | undefined {
+  if (!话们 || !待退回 || !对象们.length) return 话们;
+  let 共 = new Set(待退回[对象们[0]] ?? []);
+  for (const id of 对象们.slice(1)) { const 有 = new Set(待退回[id] ?? []); 共 = new Set([...共].filter((x) => 有.has(x))); }
+  if (!共.size) return 话们;
+  return Object.fromEntries(Object.entries(话们).filter(([id]) => !共.has(id)));
+}

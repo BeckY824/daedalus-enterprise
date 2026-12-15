@@ -65,7 +65,7 @@ import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
 import { 按区域分配of, 默认分配方向, 认分配方向, 认交来的方向, 方向分配理由, 本人事业部, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 项目号们, 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
-import { 要按方向指定, 指定方向候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
+import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
@@ -1094,7 +1094,7 @@ export type 批量客户预看 = { ok: true; 可: string[]; 不可: { customerId
    * 指定分配也先定方向（P-转-26，11-18）：勾的里有要按方向指定的（市场成员、暂不分配的客户）才给。
    * 候选表 = 每个方向能接的人；默认线 = 这几位默认方向都一样时那条线，不一样 / 判不出 = null（框里要人选）
    */
-  定向?: { 候选表: 指定候选表; 默认线: 线 | null } } | { ok: false; error: string };
+  定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认线: 线 | null } } | { ok: false; error: string };
 
 /**
  * 客户列表批量转让框：勾的这几位里哪些能选自动分配（和单个客户转让框同一个判定 能自动分配客户：市场成员、暂不分配的客户……）。
@@ -1123,7 +1123,7 @@ export async function 批量客户自动分配预看(customerIds: string[]): Pro
       const 定向项目 = await 要按方向指定(me, org, c);
       if (定向项目) 默认线们.add((await 客户默认分配方向(org, c.id, me.id, 定向项目)).线);
     }
-    const 定向 = 默认线们.size ? { 候选表: await 指定方向候选表(org), 默认线: 默认线们.size === 1 ? [...默认线们][0] : null } : undefined;
+    const 定向 = 默认线们.size ? { 候选表: await 指定方向候选表(org), 暂停候选表: await 指定方向暂停灰显表(org), 默认线: 默认线们.size === 1 ? [...默认线们][0] : null } : undefined;
     // 可指定：兼条线总管理 / 销售管理的不限（市场分配限指定，同 市场分配指定挡）
     return { ok: true, 可, 不可, ...(可.length && 市场分配限指定(org, me.id) ? { 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org) } : {}), ...(定向 ? { 定向 } : {}) };
   } catch (e) {

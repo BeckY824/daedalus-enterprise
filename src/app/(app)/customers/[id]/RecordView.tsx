@@ -50,6 +50,7 @@ import { showUndo } from "@/components/UndoBar";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
 import { 跟进方式名, 筛选方式名 } from "@/lib/follow-method";
 import { 成员选项, 带暂停, dayjs, duration, fmtDate, fmtDateTime, initial, avatarColor, AVATAR_TEXT, 独自一人 } from "@/lib/utils";
+import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { RowLink, FollowStatusTag, DecisionStatusTag, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸订单, 外贸精简, 签约叫 } from "@/lib/business-config";
@@ -202,7 +203,7 @@ export default function RecordView({
   followUpsHasMore = false,
   被遮沟通 = null,
   users,
-  暂停话们,
+  暂停话们, 待退回异议人,
   channels,
   aiEnabled,
   上次背调,
@@ -905,7 +906,7 @@ export default function RecordView({
     取预览: () => 转走项目预览of([customer.id], ""),
   } : undefined, [自动分配, 自动分配方向, 自动指定候选, 自动暂停可指定, customer.id, router]);
   /** 转给谁：在职成员里去掉现任 */
-  const 转让候选全 = 成员选项(带暂停(users, 暂停话们)).filter((o) => o.value !== customer.salesOwnerId);
+  const 转让候选全 = 成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, [customer.id]))).filter((o) => o.value !== customer.salesOwnerId);
   // 1212A-70c：只列同线的人（服务端算好的可选名单取交集）；筛完没人 = 框照样能开，里面写原因
   const 转让可选 = 转让同线?.可选 ? new Set(转让同线.可选) : null;
   const 转让候选 = 转让可选 ? 转让候选全.filter((o) => 转让可选.has(o.value)) : 转让候选全;
