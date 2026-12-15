@@ -302,8 +302,7 @@ export default function ProposalCard({
    */
   const 判定 = useKnownJudge();
   // T-0392 重名候选：整段在 ProposalCandidates.tsx；只有一处挂在卡头下面
-  const 能换人 = 可换人的卡(proposal); const [候选忙, set候选忙] = useState(false); const [候选没查到, set候选没查到] = useState(false);
-  const 报候选 = useCallback((忙: boolean, 没查到?: boolean) => { set候选忙(忙); set候选没查到(!!没查到); }, []); // 候选没取回 / 正在取换人现值：不许确认（单张、清单「全部确认」都读 能确认）
+  const 能换人 = 可换人的卡(proposal); const [候选忙, set候选忙] = useState(false); const [候选没查到, set候选没查到] = useState(false); const 报候选 = useCallback((忙: boolean, 没查到?: boolean) => { set候选忙(忙); set候选没查到(!!没查到); }, []); // 候选没取回 / 正在取换人现值：不许确认（单张、清单「全部确认」都读 能确认）
   // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）停顿后问服务端「和同客户上一条一字不差吗」（只回布尔）
   const 复制 = useSameCustomerCopy(读同客户上一条, 跟进客户, draft.kind === "add_followup" ? draft.content : null);
   // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
@@ -530,8 +529,7 @@ export default function ProposalCard({
   useEffect(() => {
     if (!自动确认 || !记号 || state !== "idle" || draft.kind !== "add_followup") return;
     if (跟进项目们 === undefined || 自动确认过(记号) || 候选忙) return; // 候选还在取：等它取完再判，不算「作罢」
-    记下自动确认(记号);
-    if (候选没查到) return; // 没查到有没有重名（超时 / 出错）：不替人写，留给人点
+    记下自动确认(记号); if (候选没查到) return; // 没查到有没有重名（超时 / 出错）：不替人写，留给人点
     if (!能确认) return;
     自动提交中.current = true;
     void 最新.current.提交();
