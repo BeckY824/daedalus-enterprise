@@ -161,7 +161,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "Customer_grade_key" ON "Customer"("grade");
 ALTER TABLE "Customer" ADD COLUMN "tier" TEXT DEFAULT 'B';
 CREATE UNIQUE INDEX IF NOT EXISTS "Customer_tier_uq" ON "Customer"("tier") WHERE "tier" IS NOT NULL;`);
     expect(r).toHaveLength(2);
-    expect(r.every((x: string) => x.startsWith("老表老列上的唯一索引"))).toBe(true);
+    expect(r.every((x) => String(x).startsWith("老表老列上的唯一索引"))).toBe(true);
     expect(
       判(`ALTER TABLE "Customer" ADD COLUMN "code" TEXT DEFAULT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_key" ON "Customer"("code");
