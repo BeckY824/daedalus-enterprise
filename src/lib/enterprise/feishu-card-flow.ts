@@ -12,7 +12,7 @@ import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 暂存附件们, 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
-import { 附件清单, 条数统计, 拼文, type 微信条 } from "./wechat-zip";
+import { 附件清单, 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
