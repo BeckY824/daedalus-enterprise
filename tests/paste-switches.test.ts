@@ -23,6 +23,8 @@ import { 开关现状, 读开关改动 } from "@/app/(app)/settings/switch-actio
 import { 设粘贴开关 } from "@/app/(app)/settings/paste-switch-actions";
 import { 开关表, 开关of } from "@/lib/enterprise/switch-table";
 import { 粘贴开关们 } from "@/lib/enterprise/paste-switches";
+import { 附件占比键 } from "@/lib/enterprise/attach-usage";
+import { 查重留痕卡KEY } from "@/lib/enterprise/dupe-trail";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 import { 注入授权读取 } from "@/lib/capability";
 import { 清能力缓存, 读能力开关, 载入能力开关 } from "@/lib/capability-store";
@@ -64,7 +66,7 @@ describe("设置页显示四开关和默认值", () => {
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract"]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract", "attach-usage", "onboarding-guide", "dedup-trace-card"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });
@@ -177,8 +179,8 @@ describe("飞书消息直写（总入口，feishu-inbound）", () => {
     当(系统, "ADMIN");
     expect(await 开页()).toBe("没有找到");
   });
-  it("守卫：guide-agent、mobile-bottom-nav、attach-usage 现状模式下总览里不出现、没有写入入口（有意锁住）", () => {
-    const 锁 = ["guide-agent", "mobile-bottom-nav", "attach-usage"];
+  it("守卫：guide-agent、mobile-bottom-nav 现状模式下总览里不出现、没有写入入口（有意锁住）", () => {
+    const 锁 = ["guide-agent", "mobile-bottom-nav"];
     const 表文本 = JSON.stringify(开关表) + JSON.stringify(粘贴开关们);
     for (const k of 锁) expect(表文本).not.toContain(k);
     expect(粘贴开关们.map((x) => x.键)).not.toEqual(expect.arrayContaining(锁));
@@ -197,5 +199,35 @@ describe("界面规矩", () => {
     expect(tab).not.toMatch(/style=/);
     const act = fs.readFileSync(path.join(process.cwd(), "src/app/(app)/settings/paste-switch-actions.ts"), "utf8");
     expect(act).not.toMatch(/style=/);
+  });
+});
+
+describe("三个原先没有入口的开关（1216A-UI）：附件占比、场景引导、查重留痕卡", () => {
+  const 三 = [["attach_usage", "attach-usage"], ["onboarding_guide", "onboarding-guide"], ["dedup_trace_card", "dedup-trace-card"]] as const;
+  it("库里没设 = 关；键和业务代码里读的常量一致", async () => {
+    expect(粘贴开关们.filter((x) => 三.some(([k]) => k === x.k)).map((x) => [x.k, x.键, x.默认])).toEqual(三.map(([k, 键]) => [k, 键, false]));
+    expect(附件占比键).toBe("attach-usage");
+    expect(查重留痕卡KEY).toBe("dedup-trace-card");
+    expect(await 值()).toMatchObject({ attach_usage: false, onboarding_guide: false, dedup_trace_card: false });
+  });
+  it("开关表里有、挂在组里、不是别的开关的子项", () => {
+    for (const [k] of 三) { expect(开关of[k]).toBeTruthy(); expect(开关of[k].parent).toBeUndefined(); expect(开关of[k].默认).toBe(false); }
+  });
+  it("系统管理员能拨、业务读法跟上、关着能再开回；销售拒绝", async () => {
+    for (const [k, 键] of 三) {
+      expect(await 设粘贴开关(k, true)).toEqual({ ok: true });
+      expect(读能力开关(键)).toBe(true);
+      expect((await 值())[k]).toBe(true);
+      expect(await 设粘贴开关(k, false)).toEqual({ ok: true });
+      expect((await 值())[k]).toBe(false);
+      expect(await 设粘贴开关(k, true)).toEqual({ ok: true });
+      expect((await 值())[k]).toBe(true);
+    }
+    当(销售, "SALES");
+    expect((await 设粘贴开关("attach_usage", false)).ok).toBe(false);
+  });
+  it("库里已经显式开着的（现在开着）仍显示开", async () => {
+    for (const [, 键] of 三) await prisma.setting.create({ data: { key: `enterprise.cap.${键}`, value: "true" } });
+    expect(await 值()).toMatchObject({ attach_usage: true, onboarding_guide: true, dedup_trace_card: true });
   });
 });

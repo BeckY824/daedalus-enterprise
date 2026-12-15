@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -265,6 +265,22 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后立即生效（要财务管理也开着）：一、项目详情的合同金额可以录多份合同，合计按生效的主合同加补充协议增减额算，作废的不计，不同币种不相加；二、已有的单份合同金额不会自动变成第一份合同，打开前系统先报有几个项目要带入，由负责人或系统管理员补；三、看板、数据页、开票页的合同金额跟着合计走。关掉后全部回到项目上那一格合同金额，已录的多份合同留着。",
     影响: "项目负责人、财务名单里的人（录、作废）；全员（看合计）；市场管理、渠道运营按原规则不显示金额", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后合同金额回到取项目上那一格；已录的多份合同留着，再打开就恢复" },
+  // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
+  { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
+    what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",
+    开后果: "打开后，设置里多一个「附件占比」页签，只有系统管理员能看，是只读统计，不改任何数据。",
+    影响: "系统管理员（看统计）；其他人没有变化", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后「附件占比」页签不再出现；在这里再打开就回来，附件本身不受影响" },
+  { k: "onboarding_guide", g: "see", 名: "新人场景引导", alias: "引导 新人 新成员 场景引导 浮层 视频 onboarding-guide",
+    what: "开着：新成员进来会看到按场景出现的引导卡（可跳过、可看 30 秒视频）；关着：不出现引导卡。",
+    开后果: "打开后，新成员在对应页面会看到引导卡，每张都能跳过；已经看过或跳过的不会再出。",
+    影响: "新成员（看到引导卡）", when: "立即，只管打开之后出现的引导卡", 默认: false, 关不问: true,
+    off: "关掉以后不再出现引导卡；已经看过、跳过的记录留着" },
+  { k: "dedup_trace_card", g: "lead", 名: "查重留痕卡", alias: "查重 留痕 重复 客户详情 dedup-trace-card",
+    what: "开着：客户详情里多一张只读的「查重留痕」卡，记着这个客户被查重命中的经过；关着：不出现这张卡。",
+    开后果: "打开后，客户详情多一张只读卡片，只看不改，不影响查重本身。",
+    影响: "能打开客户详情的人（只读）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后客户详情不再有这张卡；留痕记录本身留着，再打开就都在" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

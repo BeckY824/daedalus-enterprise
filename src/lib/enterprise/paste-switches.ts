@@ -5,7 +5,7 @@
  *   - 写前确认 home-paste-confirm-first：没设 = 关，显式 true 才算开（同文件）
  *   - 自动填入 home-paste-autofill、自动推进 home-paste-autoadvance：没设 = 开，显式 false 才关（lib/agent/paste-autofill.ts）
  */
-export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract";
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
 
 export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
   { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
@@ -22,6 +22,10 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "finance_mgmt", 键: "finance-mgmt", 名: "财务管理", 默认: false },
   // 多合同（金额第二刀 A 单）：库里是能力开关键 enterprise.cap.multi-contract，没设 = 关；财务管理也开着才生效
   { k: "multi_contract", 键: "multi-contract", 名: "多合同", 默认: false },
+  // 三个原先没有界面入口的开关（1216A-UI）：库里都是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开（新功能开着）
+  { k: "attach_usage", 键: "attach-usage", 名: "附件占比", 默认: false },
+  { k: "onboarding_guide", 键: "onboarding-guide", 名: "新人场景引导", 默认: false },
+  { k: "dedup_trace_card", 键: "dedup-trace-card", 名: "查重留痕卡", 默认: false },
 ];
 
 /** 库里的值（能力开关表：键 → 布尔，没设就没有这一项）→ 总览上显示的开 / 关 */
