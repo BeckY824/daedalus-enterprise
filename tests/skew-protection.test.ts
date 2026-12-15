@@ -141,7 +141,27 @@ CREATE TRIGGER IF NOT EXISTS "t2" BEFORE INSERT ON "Customer" BEGIN SELECT RAISE
     expect(r).toHaveLength(10);
   });
 
-  it("仓库现有迁移里只有四个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器）不算只加", () => {
+  it("带 WHERE 的唯一索引：建在这次的新表 / 新列上放行，建在老表老列上照拦（含新老列混用、WHERE 里带括号）", () => {
+    expect(
+      判(`CREATE TABLE IF NOT EXISTS "N" ("id" TEXT NOT NULL PRIMARY KEY, "no" TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS "N_no_uq" ON "N"("id", "no") WHERE "no" IS NOT NULL AND ("id" <> '');
+ALTER TABLE "Customer" ADD COLUMN "code" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_uq" ON "Customer"("code") WHERE "code" IS NOT NULL;`),
+    ).toEqual([]);
+    const r = 判(`ALTER TABLE "Customer" ADD COLUMN "code" TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_name_uq" ON "Customer"("name") WHERE "deletedAt" IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_code_name_uq" ON "Customer"("code", "name") WHERE ("code") IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS "Customer_low_uq" ON "Customer"(lower("name")) WHERE "name" IS NOT NULL;`);
+    expect(r).toHaveLength(3);
+  });
+
+  it("金额第二刀那一批迁移放在一起看是只加（发票号唯一索引建在同批新表上）", () => {
+    const 批 = fs.readdirSync("migrations").filter((x) => /^2026121502\d{4}-ent-/.test(x)).sort();
+    expect(批).toContain("20261215021400-ent-invoice-no-unique.sql");
+    expect(判(批.map((f) => fs.readFileSync(path.join("migrations", f), "utf8")).join("\n"))).toEqual([]);
+  });
+
+  it("仓库现有迁移里只有五个已知例外（066 删表、107 重建、141 回填删索引行、20261203200000 重建手机号键索引和搜索触发器、20261215021400 单看一份时看不到同批新表）不算只加", () => {
     const 不只加: string[] = [];
     for (const d of ["migrations", "control-migrations"]) {
       for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".sql"))) {
@@ -154,6 +174,8 @@ CREATE TRIGGER IF NOT EXISTS "t2" BEFORE INSERT ON "Customer" BEGIN SELECT RAISE
       "141-search-trigram.sql",
       // 只删老名 5 个手机号键表达式索引与 6 个搜索触发器（新名带 2 由 021/137/141/142/156 重建），不改表结构、不动业务数据
       "20261203200000-phone-key-dot.sql",
+      // 发票号唯一索引：表由同批 20261215020100 新建，这里逐份看所以认不出；整批一起看是只加（上一条用例）
+      "20261215021400-ent-invoice-no-unique.sql",
     ]);
   });
 
