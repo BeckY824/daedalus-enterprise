@@ -61,7 +61,7 @@ const 配乙 = () => {
   vi.stubEnv("ENT_FEISHU_APP_SECRET", "jia_secret");
 };
 const 落 = (sender: string, rawContent: string, status = "draft", 成员id?: string) =>
-  prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `bi${++seq}`, senderExternalId: sender, rawContent, status, draftJson: JSON.stringify({ 文: "原文", 卡: null, 候选: [], 原因: "x", ...(成员id ? { 成员id } : {}) }) } });
+  prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `bi${++seq}`, senderExternalId: sender, rawContent, status, draftJson: JSON.stringify({ 文: "原文", 卡: null, 候选: [], 原因: "x", ...(成员id ? { 成员id, 成员甲号: 成员id === 我id ? 甲号 : "ou_jia_other_person" } : {}) }) } });
 
 beforeEach(async () => {
   await resetDb();

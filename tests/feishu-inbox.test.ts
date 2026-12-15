@@ -205,7 +205,7 @@ describe("审后必改：列表按发送人在查询里筛、管理员加看 pro
     vi.stubEnv("ENT_FEISHU_BOT_ENCRYPT_KEY", "k_fake_0123456789");
     try {
       const 草 = (extra: object) => JSON.stringify({ 文: "x", 卡: null, 候选: [], 原因: "y", ...extra });
-      const 停 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd1", senderExternalId: "ou_bot_1", rawContent: 事件("a"), status: "draft", draftJson: 草({ 成员id: 销售B }) } })).id;
+      const 停 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd1", senderExternalId: "ou_bot_1", rawContent: 事件("a"), status: "draft", draftJson: 草({ 成员id: 销售B, 成员甲号: "ou_jia_rebound_away" }) } })).id; // 甲号与 B 当前绑定对不上（改绑过），管理员姓名列仍按成员id 显示
       const 无 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd2", senderExternalId: "ou_bot_2", rawContent: 事件("b"), status: "pending", draftJson: 草({ 原因: "发送人的飞书号没有绑定系统成员" }) } })).id;
       const 暂 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd3", senderExternalId: "ou_bot_3", rawContent: 事件("c"), status: "pending", draftJson: 草({ 原因: 原因查不到 }) } })).id;
       await raw.user.update({ where: { id: 销售B }, data: { active: false } });

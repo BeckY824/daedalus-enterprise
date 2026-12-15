@@ -18,7 +18,7 @@ import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
 import { 挑客户写入 } from "./feishu-inbox";
-import { 认发送人, 取UnionId, 读行成员id, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
+import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
   抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
@@ -107,7 +107,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   const 行成员 = 读机器人配置().状态 !== "没配" ? 读行成员id(行.draftJson) : null;
   let 我: SessionUser | null;
   if (行成员) {
-    我 = await 按成员id读(行成员);
+    我 = await 按成员id读(行成员, 读行甲号(行.draftJson));
   } else {
     const 认 = await 认发送人({ openId: 点.openId, unionId: 取UnionId(行.rawContent) ?? 取UnionId(事件) }, { ...依赖.认人, 总限毫秒: 依赖.认人?.总限毫秒 ?? 卡片认人总限毫秒 });
     if (!认.ok && 认.原因 === "暂时查不到") return { 响应: 吐("error", "暂时没能确认你的身份（通讯录查询没成功），请稍后再点") };

@@ -8,7 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
-import { 我的发送号们, 读行成员id, 成员id预筛 } from "./feishu-identity";
+import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { prisma } from "@/lib/prisma";
@@ -90,14 +90,15 @@ const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson
 
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
 
-type 本人判 = { 乙: boolean; 号们: Set<string> };
+type 本人判 = { 乙: boolean; 号们: Set<string>; 我的甲号: string | null };
 /** 本人判：配了乙 = 行上成员id；没配乙 = 库里 feishuOpenId（同以前）。不外呼飞书 */
 async function 取本人判(meId: string): Promise<本人判> {
-  if (读机器人配置().状态 !== "没配") return { 乙: true, 号们: new Set() };
-  return { 乙: false, 号们: new Set(await 我的发送号们(meId)) };
+  const 号们 = await 我的发送号们(meId);
+  if (读机器人配置().状态 !== "没配") return { 乙: true, 号们: new Set(), 我的甲号: 号们[0] ?? null };
+  return { 乙: false, 号们: new Set(号们), 我的甲号: null };
 }
 const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
-  判.乙 ? 读行成员id(r.draftJson) === meId : 判.号们.has(r.senderExternalId ?? "");
+  判.乙 ? 判.我的甲号 !== null && 读行成员id(r.draftJson) === meId && 读行甲号(r.draftJson) === 判.我的甲号 : 判.号们.has(r.senderExternalId ?? "");
 
 /** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的（见 是本人的） */
 async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行[], 上限: number): Promise<入站行[]> {
@@ -160,8 +161,10 @@ export async function 待确认列表(me: 当前人): Promise<入站行[]> {
   let 发送人条件: { AND: { OR: ({ senderExternalId: string } | { draftJson: { contains: string } })[] }[] } | Record<string, never> = {};
   if (!管理员) {
     if (读机器人配置().状态 !== "没配") {
-      // 配了乙：在查询里按行上成员id预筛（contains 只当预筛，筛可见里再精确比成员id）；不外呼飞书
-      发送人条件 = { AND: [{ OR: [{ draftJson: { contains: 成员id预筛(me.id) } }] }] };
+      // 配了乙：按「我当前的甲号」在行上预筛（contains 只当预筛，筛可见里再精确比成员id 与甲号）；没绑定直接空；不外呼飞书
+      const 号们 = await 我的发送号们(me.id);
+      if (!号们.length) return [];
+      发送人条件 = { AND: [{ OR: [{ draftJson: { contains: 甲号预筛(号们[0]) } }] }] };
     } else {
       const 号们 = await 我的发送号们(me.id);
       if (!号们.length) return [];
