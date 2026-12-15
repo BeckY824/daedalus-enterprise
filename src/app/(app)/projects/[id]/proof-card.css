@@ -66,10 +66,16 @@
 .pi-ocr-tag { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 .pi-ocr-tag.is-warn { color: var(--warning-text); }
 :root:root .pi-fld.is-warn :is(.ant-select-outlined) { background: var(--warning-bg, var(--brand-bg)); }
-.pi-multi .ant-input-number-group-wrapper { width: auto; }
-.pi-multi .ant-input-number-group-wrapper .ant-input-number { width: 110px; }
+.pi-multi .ant-space-compact { width: auto; }
+.pi-multi .ant-space-compact .ant-input-number { width: 110px; }
 @media (max-width: 767px), (pointer: coarse) {
   .pi-ocr-pick { min-height: var(--hit-touch); }
   .pi-fld, .pi-fld-no { max-width: none; }
-  .pi-fld > .ant-select, .pi-fld > .ant-picker, .pi-fld > .ant-input-number, .pi-fld > .ant-input-group-wrapper, .pi-fld > .ant-input-number-affix-wrapper { width: 100%; }
+  .pi-fld > .ant-select, .pi-fld > .ant-picker, .pi-fld > .ant-input-number, .pi-fld > .ant-input-group-wrapper, .pi-fld > .ant-input-number-affix-wrapper, .pi-fld > .ant-space-compact { width: 100%; }
+  .pi-fld > .ant-space-compact .ant-input-number { flex: 1 1 auto; width: auto; }
 }
+
+/* 作废弹框里的发票信息：号码、金额、日期各占一段，不在段中间折行，段与段之间用圆点隔开 */
+.pi-void-info { display: flex; flex-wrap: wrap; gap: 0 8px; }
+.pi-void-seg { white-space: nowrap; }
+.pi-void-seg:not(:last-child)::after { content: "·"; margin-left: 8px; }

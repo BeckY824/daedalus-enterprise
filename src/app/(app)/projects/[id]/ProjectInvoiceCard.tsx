@@ -130,7 +130,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   async function 问作废(i: 发票卡条) {
     await 问后果({
       题: "作废这张发票",
-      补充: <b className="num">{i.发票号码 ? `发票号码 ${i.发票号码} · ` : ""}{录 ? `${发票金额字(i)} · ` : ""}{开票日字(i.invoiceDate)}</b>,
+      补充: <b className="num pi-void-info">{[i.发票号码 ? `发票号码 ${i.发票号码}` : null, 录 ? 发票金额字(i) : null, 开票日字(i.invoiceDate)].filter((x): x is string => !!x).map((x, k) => <span key={k} className="pi-void-seg">{x}</span>)}</b>,
       后果: [
         { 标: "会发生", 话: "作废的发票不再计入已开票合计，留在列表最后（灰显），不能再改", 级: "警" },
         { 标: "找不回", 话: "作废不能恢复，要恢复请重新录一张", 级: "危" },
