@@ -125,21 +125,22 @@ describe("候选漏列（尾修 2）", () => {
     expect(ids).toContain(短.id);
   });
 
-  it("8.6 万客户量：单张候选中位不超过 40 毫秒", async () => {
+  it("8.6 万客户量：取一次候选不超过同库全表模糊扫 12 趟的时间（和机器快慢无关；实测约 7 趟）", async () => {
     const c = await 造("上海星河贸易", 甲, 1);
     await 批造(86000, (i) => (i % 50 === 0 ? `上海星河${i}号` : `客户${i}号公司`), 10000, false);
     await 造("上海星河贸易有限公司", 甲, 200000);
     await 批造(1000, (i) => `公海客户${i}号`, 300000, true); // 库里本来就有公海的人
     await 以谁的身份(甲, () => 像的客户们(c.id)); // 预热
-    const 用时: number[] = [];
+    // 同一进程里交替量：基准 = 一趟「名字包含」的全表扫；机器慢，两边一起慢
+    const 用时: number[] = [], 基准: number[] = [];
+    const 量 = async (做: () => Promise<unknown>, 记: number[]) => { const t = performance.now(); await 做(); 记.push(performance.now() - t); };
     for (let i = 0; i < 9; i++) {
-      const t = performance.now();
-      await 以谁的身份(甲, () => 像的客户们(c.id));
-      用时.push(performance.now() - t);
+      await 量(() => defaultClient.customer.findMany({ where: { name: { contains: "库里没有的名字" } }, select: { id: true } }), 基准);
+      await 量(() => 以谁的身份(甲, () => 像的客户们(c.id)), 用时);
     }
-    用时.sort((x, y) => x - y);
-    console.log(`像的客户们 8.6 万中位 ${用时[4].toFixed(1)} ms`);
-    expect(用时[4]).toBeLessThanOrEqual(40);
+    const 中 = (xs: number[]) => [...xs].sort((x, y) => x - y)[4];
+    const 倍 = 中(用时) / 中(基准);
+    expect(倍, `候选中位 ${中(用时).toFixed(1)} 毫秒，扫一趟 ${中(基准).toFixed(1)} 毫秒`).toBeLessThanOrEqual(12);
   }, 120_000);
 });
 
