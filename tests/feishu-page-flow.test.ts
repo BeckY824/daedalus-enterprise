@@ -3,7 +3,7 @@
  * 钉住：待挑行显示附件个数；页上挑客户写成后挂暂存附件、卡改成已写入；写前确认只挂勾着的；忽略清暂存、卡改成已忽略；
  *       页上两次同时挑 / 挑与忽略同时点，只生效一次；收尾出错不影响已写成的跟进。
  */
-import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
