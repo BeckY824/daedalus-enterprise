@@ -295,6 +295,20 @@ it("暗黑：抽屉是暗底、标题是浅色字", async () => {
   await page.close();
 });
 
+it.each([true, false])("抽屉里面那层 .ant-drawer-section 的底：暗色 = --panel（不再是 antd 的浅色白板），浅色不动（暗色=%s）", async (暗) => {
+  const { page } = await 打开(三条, { 暗 });
+  await 铃(page).click();
+  await expect.poll(() => page.locator(".notice-item").count()).toBe(3);
+  const r = await page.locator(".notice-drawer .ant-drawer-section").first().evaluate((e) => {
+    const 探 = document.createElement("i"); 探.style.background = "var(--panel)"; document.body.appendChild(探);
+    const 板 = getComputedStyle(探).backgroundColor; 探.remove();
+    return { 底: getComputedStyle(e).backgroundColor, 板 };
+  });
+  if (暗) expect(r.底).toBe(r.板);
+  else expect(r.底).not.toBe("rgba(0, 0, 0, 0)"); // 浅色不被这条规则改：保持 antd 自己的底
+  await page.close();
+});
+
 it("减弱动态：抽屉打开不走过渡，一点就到位", async () => {
   const { page, errors } = await 打开(三条, { 减弱: true });
   await 铃(page).click();
@@ -305,6 +319,27 @@ it("减弱动态：抽屉打开不走过渡，一点就到位", async () => {
   expect(Math.round(盒!.x + 盒!.width)).toBe(1280 - 8);
   const 时长 = await page.locator(".notice-drawer .ant-drawer-content-wrapper").evaluate((e) => getComputedStyle(e).transitionDuration);
   expect(时长.split(",").every((d) => parseFloat(d) === 0)).toBe(true);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it.each([1024, 1280])("%ipx 「展开全文」按真被截断才给：放得下的不给（含超 50 字但两行放得下的）、放不下的给；窄一点放不下了重量就出现（1216A-75）", async (w) => {
+  // 62 个英文字符：老规矩按字数（>50）会给，实际两行里放得下，不该给
+  const 放得下 = "order 2024 follow up customer sample shipped via express today";
+  const 放不下 = "展会上又聊了一次，客户想先看样机再定。".repeat(8);
+  const { page, errors } = await 打开([
+    { id: "S", kind: "提醒", title: "放得下", body: 放得下, link: "/projects/pS", read: false, createdAt: 刚才(2) },
+    { id: "M", kind: "提醒", title: "放不下", body: 放不下, link: "/projects/pM", read: false, createdAt: 刚才(3) },
+  ], { width: w });
+  await 铃(page).click();
+  await expect.poll(() => page.locator(".notice-item").count()).toBe(2);
+  const 有展开 = () => page.locator(".notice-list > li").evaluateAll((l) => l.map((x) => !!x.querySelector(".notice-more")));
+  await expect.poll(有展开).toEqual([false, true]);
+  // 放得下的条没被截断（量出来的）
+  expect(await page.locator(".notice-body").first().evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  // 把抽屉里的正文撑窄：放得下的变放不下，重量后出现
+  await page.addStyleTag({ content: ".notice-drawer .notice-list { width: 150px !important; }" });
+  await expect.poll(有展开).toEqual([true, true]);
   expect(errors).toEqual([]);
   await page.close();
 });

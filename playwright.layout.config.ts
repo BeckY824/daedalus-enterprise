@@ -28,7 +28,7 @@ const 分片表: Record<string, string[]> = {
   "3": ["排版闸门-1366.spec.ts"],
 };
 // 阶段 1 整页横滚（整页横滚.spec.ts）先不进分片：CI 的三片照旧。本机用 LAYOUT_PAGE=1 只跑它。接入进哪一片由总控定，见交回里的方案。
-const 不进分片 = ["整页横滚.spec.ts"];
+const 不进分片 = ["整页横滚.spec.ts", "手机外壳.spec.ts"];
 {
   const 实有 = readdirSync(path.resolve(__dirname, "e2e-layout")).filter((f) => f.endsWith(".spec.ts") && !不进分片.includes(f)).sort();
   const 排了 = Object.values(分片表).flat().sort();
@@ -39,7 +39,7 @@ const 这一片 = process.env.LAYOUT_SHARD;
 if (这一片 && !分片表[这一片]) throw new Error(`LAYOUT_SHARD=${这一片} 不在分片表里（只有 ${Object.keys(分片表).join(" / ")}）`);
 
 // 不设 LAYOUT_SHARD 就全跑已分片的那几份。LAYOUT_PAGE=1 只跑整页横滚，不带动另外三片。
-const 本片 = process.env.LAYOUT_PAGE === "1" ? ["整页横滚.spec.ts"] : 这一片 ? 分片表[这一片] : Object.values(分片表).flat();
+const 本片 = process.env.LAYOUT_PHONE === "1" ? ["手机外壳.spec.ts"] : process.env.LAYOUT_PAGE === "1" ? ["整页横滚.spec.ts"] : 这一片 ? 分片表[这一片] : Object.values(分片表).flat();
 const 生产模式 = process.env.E2E_PROD === "1";
 
 export default defineConfig({
