@@ -29,7 +29,7 @@ import { 管理员类别们of, 是系统管理员of, type 组织 } from "./org-c
 import { 项目在阶段, type 阶段字典 } from "../project/stage-dict";
 import {
   产出比 as 层产出比, 产出比分布数, 进累计成交, 判定已落定, 合并渠道数, 按币种合计, 是有效线索 as 层有效线索, 最远阶段 as 层最远阶段,
-  有效线索格, 市场合格率 as 层市场合格率, 渠道列表数, 渠道转化, 消耗投入 as 层消耗投入, 运营天数 as 层运营天数,
+  有效线索格, 市场合格率 as 层市场合格率, SQL有效率 as 层SQL有效率, 渠道列表数, 渠道转化, 消耗投入 as 层消耗投入, 运营天数 as 层运营天数,
 } from "../review/metrics";
 
 /**
@@ -272,6 +272,9 @@ export const 判定落定: (判定: string | null | undefined) => boolean = 判�
 
 /** MQL 合格率（市场判定）：判合格 ÷ 判过，未判不进分母；一条没判（或没给）→ null（界面「—」）。看板、列表、主渠道合计共用这一个（算法在 review/metrics.ts） */
 export const 市场合格率: (s: Pick<渠道统计, "市场判过" | "市场判合格"> | undefined) => number | null = 层市场合格率;
+
+/** SQL 有效率（销售验证）= 判有效 ÷ 已判定，和看板「有效率」同一个除法；一条没判 → null（界面「—」）。列表每行、主渠道合计共用 */
+export const SQL有效率: (s: Pick<渠道统计, "有效线索" | "已判定"> | undefined) => number | null = 层SQL有效率;
 
 /** 有效线索格子里写什么：一条都没判过 → null（界面「—」）；判过 → 有效线索数（可以是 0） */
 export const 有效线索显示: (s: Pick<渠道统计, "有效线索" | "已判定"> | undefined) => number | null = 有效线索格;

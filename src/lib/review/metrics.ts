@@ -81,6 +81,11 @@ export function 市场合格率(s: { 市场判过?: number; 市场判合格?: nu
   return 过 > 0 ? (s?.市场判合格 ?? 0) / 过 : null;
 }
 
+/** SQL 有效率（销售验证）= 判有效 ÷ 已判定；已判定 0 / 没给 → null。和看板「有效率」同一个除法（下面的 比），列表每行、主渠道合计共用（T-0098） */
+export function SQL有效率(s: { 有效线索: number; 已判定: number } | undefined): number | null {
+  return s ? 比(s.有效线索, s.已判定) : null;
+}
+
 /** 一条都没判过 → null（界面「—」）；判过 → 有效线索数，可以是 0。同 有效线索显示 */
 export function 有效线索格(s: { 有效线索: number; 已判定: number } | undefined): number | null {
   return s && s.已判定 > 0 ? s.有效线索 : null;
