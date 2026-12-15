@@ -120,9 +120,12 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   if (!我) return { 响应: 吐("error", "你的账号已停用或没有绑定，不能操作") };
   const 草 = 读草稿(行.draftJson);
   const 态0 = 读卡片态(行.draftJson);
-  if (!态0 || 态0.模式 !== 动作对模式[点.act]) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片") };
+  const 补刷 = async () => { if (态0 && !态0.忙) await 更新卡(态0, 画卡(态0, await 以谁的身份(我!.id, () => 候选名们(行.id, 态0)), 搜索页链接()), 依赖); };
+  if (!态0 || 态0.模式 !== 动作对模式[点.act]) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 补刷() };
   if (点.act === "pick" && (点.i === null || 点.i < 0 || 点.i >= Math.min(5, 草?.候选.length ?? 0))) return { 响应: 吐("error", "选择无效，请重新点") };
 
+  // 点了「不是这位」后候选会少一位、序号往前挪：旧的选客户卡不认（序号对着新候选会写给别的客户）
+  if (点.act === "pick" && 点.v !== (态0.选版 ?? null)) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 补刷() };
   const 抢结果 = await 抢忙详(行.id, 现在, 点.事件id);
   if (!抢结果.ok) {
     const 抢 = 抢结果;
@@ -134,7 +137,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
       被抢先: ["warning", "同时有人点了，请看最新的卡片"],
     };
     const [t, c] = 话[抢.原因];
-    return { 响应: 吐(t, c) };
+    return { 响应: 吐(t, c), ...(抢.原因 === "已处理过" ? { 后台: 补刷() } : {}) };
   }
   const 抢 = 抢结果.抢;
   return 代某人跑(我, () =>
@@ -331,6 +334,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
           return 换新项目卡(态, 行.customerId, 我, 现在, 在 === "结束" || 在 === "公海" || 在 === "不在" ? 不在推话(在) : "这位客户的项目有变化，请看清项目再点一次", 对.换, true);
         }
         项目id = 对.项目id;
+      } else if (点.v !== null || 点.p !== null || 点.i !== null) {
+        return 换新项目卡(态, 行.customerId, 我, 现在, 卡已更新话, undefined, true);
       }
       return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, 写卡, 态.要点, 项目id, 现在);
     }
@@ -355,7 +360,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 候 = 候选全.filter((c) => c !== 行.customerId);
       const 原因 = "没认出是哪位客户，请选一位";
       const AI要点 = String((读草稿(行.draftJson)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
-      const 新态: 卡片态 = { ...去项目(态), 模式: "选人", 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
+      const 新态: 卡片态 = { ...去项目(态), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
       await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { draftJson: JSON.stringify({ ...旧, 候选: 候, 候选全, 原因, 卡片态: 新态 }) } });
       return { 态: 新态 };
     }

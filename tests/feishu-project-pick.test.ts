@@ -390,7 +390,7 @@ describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项�
     await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
     let 草 = JSON.parse((await 读(行.id)).draftJson!) as { 候选: string[] };
     expect(草.候选).toEqual([另.id]);
-    await 跑(点(消息号, "pick", 0)); // 选乙（另）
+    await 跑(带值(消息号, { act: "pick", i: 0, v: 读卡片态((await 读(行.id)).draftJson)!.选版 })); // 选乙（另），点的是换过候选的新卡
     expect(读卡片态((await 读(行.id)).draftJson)!.模式).toBe("写前确认");
     await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
     草 = JSON.parse((await 读(行.id)).draftJson!) as { 候选: string[] };
@@ -705,5 +705,65 @@ describe("选项目卡审后改：按钮带清单版本和项目标识，旧卡�
     expect(!r5.ok && r5.项目已变).toBeUndefined();
     expect(await defaultClient.followUp.count()).toBe(0);
     expect((await 读(行.id)).status).toBe("draft");
+  });
+});
+
+describe("T-0408 复审：随机顺序测试查出的几处", () => {
+  const 真写 = { 现在: () => T0, 更新卡: async (号: string, 卡: unknown) => { 更新们.push({ 号, 卡 }); } } as Partial<回调依赖>;
+
+  it("卡已换成「先建项目」后新建了项目，再点旧卡上的项目按钮：不写进新项目，换成现在的卡", async () => {
+    const 甲 = await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 旧 = [await 点写(消息号, 0), await 点写(消息号, 1)];
+    await defaultClient.project.updateMany({ where: { id: { in: [甲.id, 乙.id] } }, data: { result: "丢单" } });
+    await 跑(旧[0], 依赖({ ...真写, 现在: () => T0 + 1000 }));
+    expect(读卡片态((await 读(行.id)).draftJson)!.项目?.种).toBe("不能");
+    const 丙 = await 建项目("项目丙");
+    await 跑(旧[1], 依赖({ ...真写, 现在: () => T0 + 2000 }));
+    expect(写过).toHaveLength(0);
+    expect(await defaultClient.followUpProject.count({ where: { projectId: 丙.id } })).toBe(0);
+    expect(读卡片态((await 读(行.id)).draftJson)!.项目).toMatchObject({ 种: "单个", 项目id: 丙.id });
+  });
+
+  it("写成了但换卡请求失败：在旧样子的卡上再点一次，不写第二条，卡刷成已写入", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 钮 = await 点写(消息号, 0);
+    const 再点 = await 点写(消息号, 0);
+    await 跑(钮, 依赖({ 更新卡: async () => { throw new Error("飞书没通"); } }));
+    expect(写过).toHaveLength(1);
+    更新们.length = 0;
+    await 跑(再点);
+    expect(写过).toHaveLength(1);
+    expect(JSON.stringify(更新们)).toContain("撤销这条跟进");
+  });
+
+  it("选了客户但换卡请求失败：再点一次，卡刷成选项目的样子", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0), 依赖({ 更新卡: async () => { throw new Error("飞书没通"); } }));
+    更新们.length = 0;
+    await 跑(点(消息号, "pick", 0));
+    expect(写过).toHaveLength(0);
+    expect(JSON.stringify(更新们)).toContain("项目乙");
+  });
+
+  it("选客户卡：选甲、点不是这位后，再点旧的选客户卡上的「甲」：不写给乙", async () => {
+    await 建项目("项目甲一"); await 建项目("项目甲二");
+    const 乙客 = (await prisma.customer.create({ data: { name: "远山贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
+    await 建项目("项目乙", { customerId: 乙客 });
+    const { 行, 消息号 } = await 选人行();
+    const 旧 = JSON.parse((await 读(行.id)).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...旧, 候选: [客户, 乙客] }) } });
+    const 依 = 依赖({ 搜昵称: async () => [] });
+    await 跑(点(消息号, "pick", 0), 依);
+    await 跑(点(消息号, "notthis"), 依);
+    await 跑(点(消息号, "pick", 0), 依);
+    expect(写过.map((c) => ((c as { customerId: string }).customerId === 乙客 ? "写给了乙" : "写给了甲"))).toEqual([]);
   });
 });
