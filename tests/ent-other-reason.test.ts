@@ -27,6 +27,8 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 建发票, 作废发票, 退回凭证, 传凭证附件, 列凭证附件 } from "@/lib/project/proof-db";
 import { 其他原因要写话, 原因不在名单话, 原因太长话, 规整原因 } from "@/lib/project/proof-rules";
 import { 发票作废原因选项, 退回原因选项 } from "@/lib/project/proof-card";
+import { 合其他, 其他没写好 } from "@/lib/enterprise/dict-kinds";
+import { 认放弃原因 } from "@/lib/enterprise/lead-giveup-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 销售: 人, 财务: 人;
@@ -85,6 +87,23 @@ describe("规整原因（纯判断）", () => {
     expect(规整原因("其他原因：xx", ["甲"])).toEqual({ ok: false, error: 原因不在名单话 });
     expect(发票作废原因选项.at(-1)).toBe("其他原因");
     expect(退回原因选项.at(-1)).toBe("其他原因");
+  });
+  it("只写零宽 / 不可见字符算没写：规整原因、合其他、其他没写好、认放弃原因 同一条规矩", () => {
+    const 隐 = ["\u200b", "\u200b\u200d", "\u2060", "\u00ad", "\ufeff", "\u3164"];
+    for (const z of 隐) {
+      for (const 单 of [发票作废原因选项, 退回原因选项]) {
+        expect(规整原因(`其他原因：${z}`, 单), JSON.stringify(z)).toEqual({ ok: false, error: 其他原因要写话 });
+        expect(规整原因(`其他原因： ${z} `, 单)).toEqual({ ok: false, error: 其他原因要写话 });
+      }
+      expect(合其他("其他", z)).toBe("其他");
+      expect(其他没写好(`其他：${z}`)).not.toBeNull();
+      expect(认放弃原因("其他", z)).toMatchObject({ ok: false });
+    }
+    // 真有字（含夹着零宽的）照收
+    expect(规整原因("其他原因：包\u200b装", 发票作废原因选项)).toMatchObject({ ok: true });
+    expect(合其他("其他", "包装")).toBe("其他：包装");
+    expect(其他没写好("其他：包装")).toBeNull();
+    expect(认放弃原因("其他", "路远")).toMatchObject({ ok: true });
   });
 });
 

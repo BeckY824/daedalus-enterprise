@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
@@ -109,8 +110,8 @@ export default function ConsequenceDialog({
 
   const 其项 = 原因?.其他?.项 ?? 其他项;
   const 其上限 = 原因?.其他?.上限 ?? 其他补充上限;
-  const 原因值 = 原因 ? (原因.其他 ? (选 === 其项 ? (写.trim() ? `${原因.其他.前缀}${写.trim()}` : 其项) : 选) : 合其他(选, 写)) : undefined;
-  const 原因齐 = !原因 || (!!选 && (选 !== 其项 || !!写.trim()));
+  const 原因值 = 原因 ? (原因.其他 ? (选 === 其项 ? (hasVisibleText(写) ? `${原因.其他.前缀}${写.trim()}` : 其项) : 选) : 合其他(选, 写)) : undefined;
+  const 原因齐 = !原因 || (!!选 && (选 !== 其项 || hasVisibleText(写)));
   const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
 

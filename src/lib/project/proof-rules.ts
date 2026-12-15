@@ -9,6 +9,7 @@
  */
 import { parseDateInput } from "@/lib/date-input";
 import { 是币种 } from "@/lib/currency";
+import { hasVisibleText } from "@/lib/form-validation";
 
 /** ① A = 发票录金额（建 / 改发票要填金额、币种、开票日；已开票金额 = 有效发票按币种加总） */
 export const 发票录金额 = true;
@@ -224,7 +225,7 @@ export function 规整原因(原因: unknown, 名单: readonly string[]): { ok: 
   if (说.startsWith(其他原因前缀)) {
     if (!名单.includes(其他原因项)) return { ok: false, error: 原因不在名单话 };
     const 话 = 说.slice(其他原因前缀.length).trim();
-    if (!话) return { ok: false, error: 其他原因要写话 };
+    if (!hasVisibleText(话)) return { ok: false, error: 其他原因要写话 };
     if ([...话].length > 其他原因上限) return { ok: false, error: 其他原因要写话 };
     return { ok: true, 值: `${其他原因前缀}${话}` };
   }

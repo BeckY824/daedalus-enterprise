@@ -3,6 +3,7 @@
  * 整套说明见 lead-giveup.ts 文件头。
  */
 import type { 客户去向 } from "./reply-overdue";
+import { hasVisibleText } from "@/lib/form-validation";
 
 /** 每人每月（北京自然月）几次 */
 export const 每月放弃次数 = 1;
@@ -38,7 +39,7 @@ export function 认放弃原因(原因: unknown, 补充: unknown): { ok: true; �
   const 话 = typeof 补充 === "string" ? 补充.trim() : "";
   if (话.length > 放弃补充上限) return { ok: false, error: `补充说明最多 ${放弃补充上限} 个字` };
   if (像判无效(话)) return { ok: false, error: 走判无效话 };
-  if (原因 === 其他原因 && !话) return { ok: false, error: "选「其他」要写一句为什么" };
+  if (原因 === 其他原因 && !hasVisibleText(话)) return { ok: false, error: "选「其他」要写一句为什么" };
   const 选 = 原因 as 放弃原因;
   return { ok: true, 原因: 选, 补充: 话 || null, 文字: 话 ? `${选}：${话}` : 选 };
 }

@@ -13,6 +13,7 @@ import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -116,7 +117,7 @@ export default function TransferBox({
     return () => { 作废 = true; };
   }, [open, 自动中, 自动预览, 自动]);
 
-  const 原因齐 = !选 || 选 !== 其他项 || !!写.trim();
+  const 原因齐 = !选 || 选 !== 其他项 || hasVisibleText(写);
   // 预览取失败：不知道是不是上级直转，原因框照样摆出来先要填（负责人本人转时服务端不看这句），不等服务端回「请写原因」
   const 没取到 = !!预览 && 预览.谁 === 谁 && !!预览.没取到;
   const 要说明 = !自动中 && !!谁 && !!预览 && 预览.谁 === 谁 && (!!预览.原?.要说明 || 没取到);
