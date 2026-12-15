@@ -16,13 +16,13 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { dayjs } from "../utils";
 import { 看全部, 恢复写 } from "../team-scope";
-import { 分段写, 分片 } from "../sql-chunk";
+import { 分段写, 分段查, 分片 } from "../sql-chunk";
 import { 项目们撤培育计划 } from "../project/nurture-plan";
 import { 系统 } from "../project/timeout";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
 import { 能删除, 能删一些, 能真删, 能恢复 } from "./permissions";
-import { 有已确认回款的项目, 有已确认回款的客户, 有已确认回款话 } from "./confirmed-payment-guard";
+import { 有已确认回款的项目, 有已确认回款的客户, 有已确认回款话, 算留住, 被留住, 留住候选 } from "./confirmed-payment-guard";
 import { 看已删, 看待确认, 回收站保留天数, 客户连带, type 软删表名 } from "./soft-delete-core";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 项目变了 } from "./assign-write";
@@ -398,19 +398,23 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 否则客户和项目留着、名下东西被清空，还原后是一张空壳。没有已确认回款的照旧清
     // 分段（每分钟扫描路径同类缺陷）：一次到期的行可上千，整串 in 过 SQLite 参数上限（999）→ 这一遍永远清不掉；每段 200 个
     const 切 = <T,>(xs: T[]): T[][] => { const 出: T[][] = []; for (let i = 0; i < xs.length; i += 200) 出.push(xs.slice(i, i + 200)); return 出; };
-    const 到期项目行 = await tx.project.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true } });
+    const 到期项目行 = await tx.project.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true, customer: { select: { deletedAt: true } } } });
     const 到期客户 = (await tx.customer.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true } })).map((c) => c.id);
-    const 留客户 = await 有已确认回款的客户(tx, 到期客户);
-    const 留项目 = await 有已确认回款的项目(tx, 到期项目行.map((x) => x.id));
-    for (const x of 到期项目行) if (留客户.has(x.customerId)) 留项目.add(x.id);
+    const 到期联系人行 = await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true, customer: { select: { deletedAt: true } } } });
+    const 到期沟通行 = await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true, customer: { select: { deletedAt: true } }, projectNode: { select: { projectId: true } } } });
+    // 判法在 算留住 / 被留住（列表的旗用同一份）：客户已在回收站（哪怕没到期）且有已确认回款，名下先单独删到期的项目 / 联系人 / 沟通也留
+    const 进了回收站的客户 = new Set<string>(到期客户);
+    for (const x of [...到期项目行, ...到期联系人行, ...到期沟通行]) if (x.customer?.deletedAt) 进了回收站的客户.add(x.customerId);
+    const { 留客户, 留项目 } = await 算留住(tx, { 客户: [...进了回收站的客户], 项目: 到期项目行 });
+    const 客户在回收站 = (id: string) => 进了回收站的客户.has(id);
+    const 该留 = (customerId: string, 项目id?: string | null) => 被留住({ 留客户, 留项目 }, { 客户: { id: customerId, 也删了: 客户在回收站(customerId) }, 项目id });
     // 沟通上的卡点先脱开（卡点照旧在）；老库脱不开的沟通这次跳过。留下的客户 / 项目的沟通不进来
-    const 到期沟通 = (await tx.followUp.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true, projectNode: { select: { projectId: true } } } }))
-      .filter((f) => !留客户.has(f.customerId) && !(f.projectNode && 留项目.has(f.projectNode.projectId))).map((f) => f.id);
+    const 到期沟通 = 到期沟通行.filter((f) => !该留(f.customerId, f.projectNode?.projectId)).map((f) => f.id);
     const 留 = new Set<string>();
     for (const 段 of 切(到期沟通)) for (const id of await 卡点脱离沟通(tx, 段)) 留.add(id);
     for (const 段 of 切(到期沟通.filter((id) => !留.has(id)))) 数.FollowUp += (await tx.followUp.deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
     // 到期的联系人先摘号（审核 11-18 P1-4，同 彻底删除）；留下的客户的联系人不动
-    const 到期联系人 = (await tx.contact.findMany({ where: { deletedAt: { lt: 线 } }, select: { id: true, customerId: true } })).filter((c) => !留客户.has(c.customerId)).map((c) => c.id);
+    const 到期联系人 = 到期联系人行.filter((c) => !该留(c.customerId)).map((c) => c.id);
     for (const 段 of 切(到期联系人)) {
       await 摘联系人号(tx, 段);
       数.Contact += (await 表(tx, "Contact").deleteMany({ where: { id: { in: 段 }, deletedAt: { lt: 线 } } })).count;
@@ -486,15 +490,36 @@ export type 回收站条目 = {
 export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promise<回收站条目[]> {
   if (!(await 能管回收站(me))) return [];
   const 线 = 截止(现在);
-  const 窗 = { deletedAt: { gte: 线 } };
   const 客户选 = { select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } } } as const;
   return 看已删(async () => {
-    const [客户们, 项目们, 联系人们, 记录们] = await Promise.all([
+    // 有已确认回款而被留住的（到期不自动清）过了 30 天也要在列表里：先一句 SQL 取候选、算留住 判定（和 清过期 同一份），再把它们并进各表的取数条件
+    const 候选 = await 留住候选(prisma);
+    const 留 = await 算留住(prisma, 候选);
+    const 留客户ids = [...留.留客户];
+    const 留项目ids = [...留.留项目];
+    const 老 = { deletedAt: { lt: 线 } }; // 超过 30 天、因被留住才补进来的（每表每 500 个 id 一句 SQL，没有被留住的就一句都不发）
+    const 项目选 = { id: true, name: true, deletedAt: true, customer: 客户选 } as const;
+    const 并 = <T extends { id: string }>(a: T[], ...余: T[][]): T[] => { const m = new Map<string, T>(); for (const x of [a, ...余].flat()) m.set(x.id, x); return [...m.values()].sort((x, y) => ((y as unknown as { deletedAt: Date }).deletedAt?.getTime() ?? 0) - ((x as unknown as { deletedAt: Date }).deletedAt?.getTime() ?? 0)); };
+    const 窗 = { deletedAt: { gte: 线 } };
+    const [客户窗, 项目窗, 联系人窗, 记录窗] = await Promise.all([
       prisma.customer.findMany({ where: 窗, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } }, orderBy: { deletedAt: "desc" }, take: 500 }),
-      prisma.project.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
+      prisma.project.findMany({ where: 窗, select: 项目选, orderBy: { deletedAt: "desc" }, take: 500 }),
       prisma.contact.findMany({ where: 窗, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
-      prisma.followUp.findMany({ where: 窗, select: { id: true, title: true, content: true, deletedAt: true, customer: 客户选 }, orderBy: { deletedAt: "desc" }, take: 500 }),
+      prisma.followUp.findMany({ where: 窗, select: { id: true, title: true, content: true, deletedAt: true, customer: 客户选, projectNode: { select: { projectId: true } } }, orderBy: { deletedAt: "desc" }, take: 500 }),
     ]);
+    const 记录选 = { id: true, title: true, content: true, deletedAt: true, customer: 客户选, projectNode: { select: { projectId: true } } } as const;
+    const [客户老, 项目老甲, 项目老乙, 联系人老, 记录老甲, 记录老乙] = await Promise.all([
+      分段查(留客户ids, (段) => prisma.customer.findMany({ where: { ...老, id: { in: 段 } }, select: { ...显名列, deletedAt: true, pool: { select: { customerId: true } } }, take: 500 })),
+      分段查(留项目ids, (段) => prisma.project.findMany({ where: { ...老, id: { in: 段 } }, select: 项目选, take: 500 })),
+      分段查(留客户ids, (段) => prisma.project.findMany({ where: { ...老, customerId: { in: 段 } }, select: 项目选, take: 500 })),
+      分段查(留客户ids, (段) => prisma.contact.findMany({ where: { ...老, customerId: { in: 段 } }, select: { id: true, name: true, deletedAt: true, customer: 客户选 }, take: 500 })),
+      分段查(留客户ids, (段) => prisma.followUp.findMany({ where: { ...老, customerId: { in: 段 } }, select: 记录选, take: 500 })),
+      分段查(留项目ids, (段) => prisma.followUp.findMany({ where: { ...老, projectNode: { projectId: { in: 段 } } }, select: 记录选, take: 500 })),
+    ]);
+    const 客户们 = 并(客户窗, 客户老);
+    const 项目们 = 并(项目窗, 项目老甲, 项目老乙);
+    const 联系人们 = 并(联系人窗, 联系人老);
+    const 记录们 = 并(记录窗, 记录老甲, 记录老乙);
     const 剩 = (d: Date) => Math.max(1, Math.ceil((d.getTime() + 回收站保留天数 * 86_400_000 - 现在.getTime()) / 86_400_000));
     const 连带键 = (customerId: string, d: Date) => `${customerId}|${d.getTime()}`;
     const 连带数 = new Map<string, { 联系人: number; 项目: number; 沟通记录: number }>();
@@ -526,11 +551,11 @@ export async function 回收站列表(me: 谁, 现在: Date = new Date()): Promi
       const 并 = (x.表 === "Customer" ? 并客户 : x.表 === "Contact" ? 并联系人 : null)?.get(x.id);
       if (并) x.已并入 = 并.去;
     }
-    // 有已确认回款的：到期不自动清，界面改写「不会自动清」。没有已确认回款（开关关着时永远没有）就不带这个字段 = 和以前一样
-    const 留项目 = await 有已确认回款的项目(prisma, out.filter((x) => x.表 === "Project").map((x) => x.id));
-    const 留客户 = await 有已确认回款的客户(prisma, [...new Set(out.flatMap((x) => (x.表 === "Customer" ? [x.id] : x.客户?.也删了 ? [x.客户.id] : [])))]);
+    // 有已确认回款的：到期不自动清，界面改写「不会自动清」。没有已确认回款（开关关着时永远没有）就不带这个字段 = 和以前一样。判法同 清过期（被留住）
+    const 沟通项目 = new Map(记录们.map((f) => [f.id, f.projectNode?.projectId ?? null] as const));
     for (const x of out) {
-      if ((x.表 === "Project" && 留项目.has(x.id)) || (x.表 === "Customer" && 留客户.has(x.id)) || (x.客户?.也删了 && 留客户.has(x.客户.id))) x.有已确认回款 = true;
+      const 项目id = x.表 === "Project" ? x.id : x.表 === "FollowUp" ? 沟通项目.get(x.id) : null;
+      if (被留住(留, { 客户: x.表 === "Customer" ? { id: x.id, 也删了: true } : x.客户, 项目id })) x.有已确认回款 = true;
     }
     return out.sort((a, b) => b.deletedAt.localeCompare(a.deletedAt));
   });

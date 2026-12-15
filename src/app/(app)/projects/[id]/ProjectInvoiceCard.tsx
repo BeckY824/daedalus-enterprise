@@ -88,7 +88,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
           <b className="pi-cross-title">同一张票分录前核对</b>
           <span className="muted">{同号要核对话}</span>
           <ul className="pi-cross-list">{核对.清单.map((x) => <li key={x.订单名 + x.登记人} data-testid="invoice-cross-row">{已录行字(x)}</li>)}</ul>
-          <SaveButton 做={() => 存(核对.指纹)} 已保存="已保存" data-testid="invoice-cross-confirm">已核对，继续保存</SaveButton>
+          <SaveButton 做={() => 存(核对.指纹)} 已保存="已保存" 原因在别处={(原因) => 原因 === 同号要核对话 || 原因.startsWith(同号要核对话) || 拒.原因在别处(原因)} data-testid="invoice-cross-confirm">已核对，继续保存</SaveButton>
         </div>
       )}
       {拒.总错行}

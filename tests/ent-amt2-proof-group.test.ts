@@ -271,3 +271,55 @@ describe("⑪ 有已确认回款拦彻底删", () => {
     } finally { fs.rmSync(夹, { recursive: true, force: true }); }
   });
 });
+
+describe("⑪b 审后改：回收站列表与清过期同一个判法", () => {
+  const 现在 = new Date(T0);
+  const 天前 = (n: number) => new Date(T0 - n * 86400_000);
+  const 造沟通 = async (customerId: string, 标题: string, 项目?: string) => {
+    const id = (await prisma.followUp.create({ data: { customerId, ownerId: 销售.id, type: "CALL", title: 标题, content: "x", status: "已完成", occurredAt: 天前(60) } })).id;
+    if (项目) await prisma.followUpProject.create({ data: { followUpId: id, projectId: 项目, node: "生产备货" } });
+    return id;
+  };
+  const 在 = (t: "project" | "customer" | "contact" | "followUp", id: string) => 看已删(() => (prisma[t] as unknown as { count: (a: object) => Promise<number> }).count({ where: { id } }));
+  it("审后2：留住的客户（含连带的联系人、沟通、项目）过了 30 天仍在列表里、带旗、能恢复", async () => {
+    const 款 = await 造款(); await 确认(款, "cash");
+    const 旧 = 天前(40);
+    const 联系人 = (await prisma.contact.create({ data: { customerId: 客户甲, name: "编造联系人甲", phone: "13900000041", isPrimary: true } })).id;
+    const 沟通 = await 造沟通(客户甲, "编造沟通甲", 项目甲);
+    await prisma.project.update({ where: { id: 项目甲 }, data: { deletedAt: 旧 } });
+    await prisma.contact.update({ where: { id: 联系人 }, data: { deletedAt: 旧 } });
+    await prisma.followUp.update({ where: { id: 沟通 }, data: { deletedAt: 旧 } });
+    await prisma.customer.update({ where: { id: 客户甲 }, data: { deletedAt: 旧 } });
+    const 列 = await 以(管, () => 回收站列表({ ...管 }, 现在));
+    const 客 = 列.find((x) => x.id === 客户甲);
+    expect(客?.有已确认回款).toBe(true);
+    expect(客?.连带).toEqual({ 联系人: 1, 项目: 1, 沟通记录: 1 });
+    expect(await 以(管, () => 恢复({ ...管 }, "Customer", 客户甲))).toMatchObject({ ok: true });
+  });
+  it("审后2：客户还在、项目留在回收站超过 30 天，项目和挂它的沟通仍在列表里；没有已确认回款的老条目不在", async () => {
+    const 款 = await 造款(); await 确认(款, "cash");
+    const 旧 = 天前(40);
+    const 沟通 = await 造沟通(客户甲, "编造沟通乙", 项目甲);
+    const 没挂 = await 造沟通(客户甲, "编造沟通丙");
+    await prisma.project.update({ where: { id: 项目甲 }, data: { deletedAt: 旧 } });
+    await prisma.followUp.updateMany({ where: { id: { in: [沟通, 没挂] } }, data: { deletedAt: 旧 } });
+    const 列 = await 以(管, () => 回收站列表({ ...管 }, 现在));
+    expect(列.find((x) => x.id === 项目甲)?.有已确认回款).toBe(true);
+    expect(列.find((x) => x.id === 沟通)?.有已确认回款).toBe(true); // 审后4：挂在留住项目上的沟通旗也带上
+    expect(列.find((x) => x.id === 没挂)).toBeUndefined();
+  });
+  it("审后3：客户有已确认回款、已在回收站但没到 30 天，名下先单独删的联系人 / 沟通 / 项目到期不被真删；列表和清过期同一判法（列表带旗的都不被清）", async () => {
+    const 款 = await 造款(); await 确认(款, "cash");
+    const 联系人 = (await prisma.contact.create({ data: { customerId: 客户甲, name: "编造联系人乙", phone: "13900000042", isPrimary: true } })).id;
+    const 沟通 = await 造沟通(客户甲, "编造沟通丁");
+    const p2 = (await prisma.project.create({ data: { name: "编造订单己", customerId: 客户甲, ownerId: 销售.id, creatorId: 销售.id, phase: "订单", node: "生产备货", amount: 1, currency: "CNY" } })).id;
+    await prisma.contact.update({ where: { id: 联系人 }, data: { deletedAt: 天前(40) } });
+    await prisma.followUp.update({ where: { id: 沟通 }, data: { deletedAt: 天前(40) } });
+    await prisma.project.update({ where: { id: p2 }, data: { deletedAt: 天前(40) } });
+    await prisma.customer.update({ where: { id: 客户甲 }, data: { deletedAt: 天前(10) } });
+    const 前 = await 以(管, () => 回收站列表({ ...管 }, 现在));
+    for (const id of [联系人, 沟通, p2]) expect(前.find((x) => x.id === id)?.有已确认回款, id).toBe(true);
+    await 清过期(现在);
+    for (const [t, id] of [["contact", 联系人], ["followUp", 沟通], ["project", p2], ["customer", 客户甲]] as const) expect(await 在(t, id), t).toBe(1);
+  });
+});

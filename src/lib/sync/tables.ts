@@ -208,6 +208,8 @@ export const 指向人的列: [string, string][] = [
   ["ImportBatch", "userId"],
   ["WorkspaceAccount", "userId"],
   ["Attachment", "userId"],
+  // 回款凭证被财务退回的人（金额第二刀 E-1300②）：不建外键
+  ["Attachment", "returnedById"],
   // 项目模式 1a（2026-10-23）：都不建外键，靠这里改身份
   ["Project", "ownerId"],
   ["Project", "creatorId"],
