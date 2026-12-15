@@ -3,7 +3,7 @@
  *   找不到 = 在职、能当负责人的人都被管理员暂停（或本人关了接收）；还找得到人时这条路不存在，服务端直调也被拒。
  *   只有系统管理员：直属上级不行；原因必填；停用的人不能选；公海回避冷却绕不过；两个管理员同时指定只成一次；
  *   记录（操作日志）和通知各一条；接手人是被暂停的，仍要点确认，确认后客户备注带原因。
- * 数据全是编的；时间只用 Date.now() 偏移，不写日历日期。
+ * 数据全是编的；时间用注入的接收时钟偏移，不写日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -21,6 +21,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接人工指定, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 接手状况of, 人工指定前缀 } from "@/lib/enterprise/leave-manual-assign";
+import dayjs from "dayjs";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 公海分配候选 } from "@/lib/owners";
@@ -29,7 +30,6 @@ import { 暂停置灰话们 } from "@/lib/enterprise/leave-manual-assign";
 
 let 系统: string, 系统二: string, 上级: string, 离职: string, 甲: string, 乙: string;
 let 号 = 0;
-const 天 = 86400_000;
 const 当 = (id: string, role = "SALES") => { mocks.user = { ...mocks.user, id, role, name: id }; };
 const 建人 = async (email: string, bizRole: string, managerId: string | null = null, role = "SALES") => {
   const id = (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
@@ -126,7 +126,7 @@ describe("找不到才有这条路", () => {
 
   it("回避期的人借不了这条路：原负责人 90 天内放进公海的客户，管理员也指定不到他", async () => {
     const c = await 建客户(离职);
-    await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲, fromOwnerId: 甲, toOwnerId: "占位", kind: "pool-release", at: new Date(接收现在().getTime() - 10 * 天) } });
+    await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲, fromOwnerId: 甲, toOwnerId: "占位", kind: "pool-release", at: dayjs(接收现在()).subtract(10, "day").toDate() } });
     await 全停();
     const r = await 交接人工指定(离职, 甲, { 全部: true }, "硬指定");
     expect(r.ok).toBe(false);
