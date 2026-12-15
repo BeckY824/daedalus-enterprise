@@ -20,22 +20,17 @@ vi.mock("@/lib/auth", async (原) => ({
 }));
 
 import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
-import { 存态, 读卡片态, 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
-import { 项目钮字 } from "@/lib/enterprise/feishu-card";
+import { 存态, 读卡片态, 初始态 } from "@/lib/enterprise/feishu-card-flow";
 import * as 选模块 from "@/lib/enterprise/feishu-project-pick";
-import * as 项目沟通模块 from "@/lib/project/follow-needs-project";
-import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/lib/enterprise/feishu-project-pick";
 import * as 提醒模块 from "@/lib/project/db";
 import * as 记号模块 from "@/lib/enterprise/feishu-write-mark";
 import { 带令, 新令, 写入记号, 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
 import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
-import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_800_000_000_000;
 const 号我 = "ou_me";
@@ -60,33 +55,12 @@ const 点 = (消息号: string, act: string, i?: number, 谁 = 号我) => ({
   header: { event_id: `ev${++seq}`, event_type: "card.action.trigger" },
   event: { operator: { open_id: 谁 }, action: { value: { act, ...(i !== undefined ? { i } : {}) }, form_value: {}, tag: "button" }, context: { open_message_id: 消息号 } },
 });
-/** 照库里现在的卡片态画一遍卡，取写入钮自己带的回调值（序号 / 版本 / 项目标识），就是真人点那一下发来的东西 */
-const 钮值们 = (x: unknown, 出: Record<string, Record<string, unknown>> = {}): Record<string, Record<string, unknown>> => {
-  if (Array.isArray(x)) x.forEach((y) => 钮值们(y, 出));
-  else if (x && typeof x === "object") {
-    const o = x as { tag?: string; name?: string; behaviors?: { type?: string; value?: Record<string, unknown> }[] };
-    if (o.tag === "button" && o.name) 出[o.name] = o.behaviors?.find((b) => b.type === "callback")?.value ?? {};
-    Object.values(o).forEach((y) => 钮值们(y, 出));
-  }
-  return 出;
-};
-const 点写 = async (消息号: string, i?: number, 谁 = 号我) => {
-  const 行 = await prisma.inboundCommunicationIngest.findFirstOrThrow({ where: { draftJson: { contains: JSON.stringify(消息号) } } });
-  const 值 = 钮值们(画卡(读卡片态(行.draftJson)!, [], null))[i === undefined ? "write" : `write${i}`] ?? { act: "write", ...(i !== undefined ? { i } : {}) };
-  return 带值(消息号, 值, 谁);
-};
-const 带值 = (消息号: string, 值: Record<string, unknown>, 谁 = 号我) => ({
-  header: { event_id: `ev${++seq}`, event_type: "card.action.trigger" },
-  event: { operator: { open_id: 谁 }, action: { value: 值, form_value: {}, tag: "button" }, context: { open_message_id: 消息号 } },
-});
 const 跑 = async (事件: Record<string, unknown>, 依 = 依赖()) => {
   const r = await 处理卡片回调(事件, 依);
   await r.后台;
   return r.响应.toast;
 };
 const 建项目 = (n: string, 额外: Record<string, unknown> = {}) => prisma.project.create({ data: { name: n, customerId: 客户, ownerId: 我, creatorId: 我, ...额外 } });
-const 当前人 = () => ({ id: 我, name: "becky", role: "SALES" }) as unknown as SessionUser;
-const 判 = (客?: string) => 以谁的身份(我, () => 判项目(当前人(), 客 ?? 客户, T0));
 
 async function 选人行() {
   const 草 = { 文: "聊了报价", 卡: { id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" }, 候选: [客户], 原因: "认出多位" };
@@ -137,8 +111,8 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
   for (const 微信 of [false, true]) it(`K1 直写慢过 2 分钟又被点到：第一次回滚后原文 / 摘要${微信 ? " / 附件" : ""}还在、能挑了写`, async () => {
     const g = 门();
     const { 行, p } = await 直写(微信, async (c) => { await g.等; return 真写(c); });
-    const 钟 = 拨过两分钟(); const 点一 = await 挑(行.id); 钟.mockRestore();
-    g.开(); const 回 = await p;
+    const 钟 = 拨过两分钟(); await 挑(行.id); 钟.mockRestore();
+    g.开(); await p;
     const 后 = await 读(行.id); const 列 = await 以谁的身份(我, () => 待确认列表({ id: 我 }));
     const 再 = await 挑(行.id);
     expect.soft(读草稿(后.draftJson)?.文).toContain("星河贸易有限公司报价");
@@ -159,7 +133,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
   it("K2b 没有令号的老处理中行：页面 / 直接调用点两次要能恢复", async () => {
     await 建项目("项目甲"); const { 行 } = await 选人行();
     await defaultClient.$executeRawUnsafe(`UPDATE InboundCommunicationIngest SET status='processing', updatedAt=${Date.now() - 600_000} WHERE id='${行.id}'`);
-    const a = await 挑(行.id), b = await 挑(行.id);
+    await 挑(行.id); await 挑(行.id);
     expect((await 读(行.id)).status).toBe("confirmed");
   });
   for (const 看不到 of [false, true]) it(`K3 已记到甲、再点乙（${看不到 ? "甲已转走看不到" : "看得到"}）：卡上写的是甲还是乙、有没有说明、撤销撤哪条`, async () => {
@@ -172,7 +146,6 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     vi.spyOn(记号模块, "按编号认").mockImplementationOnce(async () => ({ 种: "查不了" as const }));
     vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
     await 跑(点(消息号, "pick", 0), 真依());
-    const 中 = await 读(行.id);
     if (看不到) {
       const 别 = await defaultClient.user.create({ data: { email: "o", name: "别人", title: "销售", role: "SALES", password: "x" } });
       await defaultClient.entMember.create({ data: { userId: 别.id, bizRole: "sales" } });
@@ -180,7 +153,9 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     }
     await 跑(点(消息号, "pick", 1), 真依());
     const 后 = await 读(行.id); const 卡文 = JSON.stringify(更新们.at(-1)?.卡);
-    const t = await 跑(点(消息号, "undo"), 依赖({ 写卡: undefined, 现在: () => Date.now() }));
+    await 跑(点(消息号, "undo"), 依赖({ 写卡: undefined, 现在: () => Date.now() }));
+    // 撤销只撤记在甲的那条；甲已转走（看不到）时撤不掉，甲那条还在、没误删
+    expect(await defaultClient.followUp.count({ where: { deletedAt: null } })).toBe(看不到 ? 1 : 0);
     expect.soft(卡文).toContain("已经记过了");
     if (看不到) expect.soft(读卡片态(后.draftJson)?.客户名).not.toBe("云帆实业乙");
   });
@@ -190,7 +165,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
     const 卡 = { id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" } as unknown as Proposal;
     vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
-    const r = await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: unknown) => 真写(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
+    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: unknown) => 真写(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
     expect(await defaultClient.followUp.count()).toBe(1);
     expect(回们.length).toBe(1);
   });
@@ -200,7 +175,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户, draftJson: JSON.stringify(草) } });
     const g = 门(); let 页: Promise<unknown> = Promise.resolve();
     await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => { 页 = 挑(行.id, async (c: unknown) => { await g.等; return 真写(c); }); await vi.waitFor(async () => { expect((await 读(行.id)).status).toBe("processing"); }); return []; } } as never));
-    const 中 = await 读(行.id); g.开(); const r = await 页; const 后 = await 读(行.id);
+    const 中 = await 读(行.id); g.开(); const r = await 页;
     expect.soft(中.draftJson).toContain("写令");
     expect(r).toMatchObject({ ok: true });
   });
