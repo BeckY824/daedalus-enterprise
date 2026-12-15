@@ -11,6 +11,7 @@
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
+import { 读成员, 认发送人, 取UnionId, type 认人依赖 } from "./feishu-identity";
 import { runAgent, AI写不了 } from "@/lib/agent/run";
 import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
@@ -32,6 +33,10 @@ import {
   回执待挑话,
   回执没取到文字话,
   回执未绑成员话,
+  回执暂时查不到话,
+  回执查不到权限话,
+  原因查不到,
+  原因查不到权限,
 } from "./feishu-receipt-text";
 import { 飞书直写开着 } from "./feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
@@ -74,6 +79,8 @@ export type 依赖 = {
   卡?: 发卡依赖 & { 不发卡?: boolean };
   /** 测试注入：昵称搜候选 */
   搜昵称?: (名: string, 我: string) => Promise<string[]>;
+  /** 测试注入：配了乙时 union_id → 甲 open_id 的查询与时钟（不连真飞书） */
+  认人?: 认人依赖;
 };
 
 /** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
@@ -120,22 +127,7 @@ async function 回执名字(客户id: string, 跟进id: string) {
   return { 客户名: 名, 项目名: 链?.project?.name ?? null };
 }
 
-export async function 读成员(openId: string): Promise<SessionUser | null> {
-  if (!openId.trim()) return null;
-  const u = await prisma.user.findFirst({
-    where: { feishuOpenId: openId.trim(), active: true },
-  });
-  return u
-    ? {
-        id: u.id,
-        name: u.name,
-        email: u.email,
-        role: u.role,
-        title: u.title,
-        avatar: u.avatar,
-      }
-    : null;
-}
+export { 读成员 };
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
 export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResult> {
@@ -217,7 +209,7 @@ async function 收尾(
 export async function 处理入站消息(
   id: string,
   依赖: 依赖 = {},
-): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "跳过" | "失败" }> {
+): Promise<{ 结果: "已写入" | "待挑" | "未绑成员" | "暂时查不到" | "跳过" | "失败" }> {
   if (!飞书直写开着()) return { 结果: "跳过" };
   const 认领 = await prisma.inboundCommunicationIngest.updateMany({
     where: { id, channel: "feishu", status: "pending" },
@@ -239,8 +231,17 @@ export async function 处理入站消息(
       await 收尾(id, "pending");
       return { 结果: "跳过" };
     }
-    const 我 = await 读成员(行.senderExternalId);
+    const 认 = await 认发送人({ openId: 行.senderExternalId, unionId: 取UnionId(行.rawContent) }, 依赖.认人);
     进度.读成员完 = true;
+    if (!认.ok && 认.原因 === "暂时查不到") {
+      // 配了乙、通讯录权限不足 / 网络错 / 事件没带 union_id：不认人、不写，回执说清是「暂时查不到」（和「没绑定」分开）
+      await 收尾(id, "pending", {
+        draft: { 文: "", 卡: null, 候选: [], 原因: 认.细 === "没权限" ? 原因查不到权限 : 原因查不到 },
+      });
+      await 回执(id, 行.senderExternalId, 认.细 === "没权限" ? 回执查不到权限话 : 回执暂时查不到话, { 发: 依赖.回执发 });
+      return { 结果: "暂时查不到" };
+    }
+    const 我 = 认.ok ? 认.我 : null;
     if (!我) {
       // 没绑成员的一律不写（也不花力气转文字）：留着等管理员看（status 回 pending，不再自动处理）
       await 收尾(id, "pending", {

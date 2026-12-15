@@ -16,8 +16,9 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { recordAudit } from "@/lib/audit";
 import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
-import { 读成员, 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
+import { 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
 import { 挑客户写入 } from "./feishu-inbox";
+import { 认发送人, 取UnionId, type 认人依赖 } from "./feishu-identity";
 import {
   抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
   type 卡片态, type 发卡依赖, type 抢到,
@@ -43,6 +44,8 @@ export type 回调依赖 = 发卡依赖 & {
   /** 删附件前核一遍权限 / 时限（只读不动）：null = 能删 */
   能删附件?: (附件id: string, 跟进id: string) => Promise<string | null>;
   /** 改内容前核权限 / 时限（只读不动）：null = 能改 */
+  /** 测试注入：配了乙时 union_id → 甲 open_id 的查询与时钟（不连真飞书） */
+  认人?: 认人依赖;
   能改内容?: (我: SessionUser, 跟进: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }, 现在: Date) => Promise<string | null>;
 };
 
@@ -98,7 +101,10 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   const 行 = await 找卡(点.消息号);
   if (!行) return { 响应: 吐("error", "这张卡找不到了，请到系统里操作") };
   if (!行.senderExternalId || 行.senderExternalId !== 点.openId) return { 响应: 吐("error", "这张卡不是你的，不能代点") };
-  const 我 = await 读成员(点.openId);
+  // 点的人 = 发送人（乙 open_id 比对，上一行）；再认成员：配了乙时用行上存的（验过签的）事件里的 union_id 查甲 open_id
+  const 认 = await 认发送人({ openId: 点.openId, unionId: 取UnionId(行.rawContent) ?? 取UnionId(事件) }, 依赖.认人);
+  if (!认.ok && 认.原因 === "暂时查不到") return { 响应: 吐("error", "暂时没能确认你的身份（通讯录查询没成功），请稍后再点") };
+  const 我 = 认.ok ? 认.我 : null;
   if (!我) return { 响应: 吐("error", "你的账号已停用或没有绑定，不能操作") };
   const 草 = 读草稿(行.draftJson);
   const 态0 = 读卡片态(行.draftJson);
