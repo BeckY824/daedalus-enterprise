@@ -337,6 +337,19 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   }
 
   const 头 = 是对象(事件.header) ? 事件.header : null;
+  // 卡片点击回调（card.action.trigger）：3 秒内回 toast（HTTP 200），后台处理完再更新卡片；原消息事件行为不变
+  if (头 && 头.event_type === "card.action.trigger") {
+    try {
+      const { 处理卡片回调 } = await import("./feishu-card-action");
+      const { 挂后台推 } = await import("./notify");
+      const r = await 处理卡片回调(事件);
+      if (r.后台) 挂后台推(r.后台);
+      return { status: 200, body: r.响应 };
+    } catch (e) {
+      console.error(`[feishu-events] 卡片回调出错 ${e instanceof Error ? e.message : ""}`);
+      return { status: 200, body: { toast: { type: "error", content: "处理出错，请稍后再点" } } };
+    }
+  }
   const eventId = 头 && 有值(头.event_id) ? 头.event_id.trim() : 有值(事件.uuid) ? 事件.uuid.trim() : "";
   if (!eventId) {
     return { status: 400, body: { error: "缺少 event_id" } };

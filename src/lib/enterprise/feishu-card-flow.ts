@@ -35,7 +35,11 @@ export type 卡片态 = {
   已记待办?: boolean;
   没存: { 名: string; 原因: string }[];
   语音?: { 段数: number; 总秒: number };
-  终?: "撤销" | "不是这位" | "忽略";
+  终?: "撤销" | "不是这位" | "忽略" | "已变动";
+  /** 取消勾选后去掉的附件名（重新出要点时这些图片文字 / 附件名不再进文字） */
+  去附?: string[];
+  /** 已处理过的回调事件 id（最近 20 个，重投不重做） */
+  事件们?: string[];
   忙?: number;
 };
 
@@ -69,16 +73,25 @@ export async function 存态(id: string, 态: 卡片态): Promise<void> {
 }
 
 export const 忙超时毫秒 = 2 * 60_000;
-/** 抢「忙」：条件更新（draftJson 还是读到的那份才成）。两次同时点只有一次拿到；拿不到返回 null */
-export async function 抢忙(id: string, 现在: number): Promise<{ 态: 卡片态; 行: { status: string; customerId: string | null; followUpId: string | null; senderExternalId: string; draftJson: string | null } } | null> {
+export type 抢到 = { 态: 卡片态; 行: { status: string; customerId: string | null; followUpId: string | null; senderExternalId: string; draftJson: string | null } };
+export type 抢忙结果 = { ok: true; 抢: 抢到 } | { ok: false; 原因: "没有这张卡" | "已处理过" | "重复事件" | "在忙" | "被抢先" };
+const 事件上限 = 20;
+/** 抢「忙」：条件更新（draftJson 还是读到的那份才成）。两次同时点只有一次拿到；带事件 id 时同一事件重投不重做（事件 id 随抢忙一起写进卡片态） */
+export async function 抢忙详(id: string, 现在: number, 事件id?: string): Promise<抢忙结果> {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id } });
-  if (!行) return null;
+  if (!行) return { ok: false, 原因: "没有这张卡" };
   const 态 = 读卡片态(行.draftJson);
-  if (!态 || 态.终) return null;
-  if (态.忙 && 现在 - 态.忙 < 忙超时毫秒) return null;
-  const 新 = { ...态, 忙: 现在 };
+  if (!态) return { ok: false, 原因: "没有这张卡" };
+  if (事件id && 态.事件们?.includes(事件id)) return { ok: false, 原因: "重复事件" };
+  if (态.终) return { ok: false, 原因: "已处理过" };
+  if (态.忙 && 现在 - 态.忙 < 忙超时毫秒) return { ok: false, 原因: "在忙" };
+  const 新: 卡片态 = { ...态, 忙: 现在, ...(事件id ? { 事件们: [...(态.事件们 ?? []), 事件id].slice(-事件上限) } : {}) };
   const r = await prisma.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: 带上态(行.draftJson, 新) } });
-  return r.count === 1 ? { 态: 新, 行 } : null;
+  return r.count === 1 ? { ok: true, 抢: { 态: 新, 行 } } : { ok: false, 原因: "被抢先" };
+}
+export async function 抢忙(id: string, 现在: number): Promise<抢到 | null> {
+  const r = await 抢忙详(id, 现在);
+  return r.ok ? r.抢 : null;
 }
 export async function 放忙(id: string, 态: 卡片态): Promise<void> {
   const { 忙: _去掉, ...余 } = 态;
@@ -99,6 +112,7 @@ export function 项们of(态: 卡片态): 勾选项[] {
 }
 
 export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
+  if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
   if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1 });
