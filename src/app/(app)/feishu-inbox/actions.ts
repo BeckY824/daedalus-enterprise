@@ -6,12 +6,13 @@
  */
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
-import { 处理入站, 挑客户写入, 搜客户, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/lib/enterprise/feishu-inbox";
+import { 搜客户, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/lib/enterprise/feishu-inbox";
+import { 页上处理入站, 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
-  const r = await 处理入站(me, id, 动作);
+  const r = await 页上处理入站(me, id, 动作);
   if (r.ok) revalidatePath("/feishu-inbox");
   return r;
 }
@@ -20,7 +21,7 @@ export async function 处理飞书入站(id: string, 动作: 入站动作): Prom
 export async function 挑客户写入飞书入站(id: string, customerId: string): Promise<挑客户结果> {
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
-  const r = await 挑客户写入(me, id, customerId);
+  const r = await 页上挑客户写入(me, id, customerId);
   if (r.ok) revalidatePath("/feishu-inbox");
   return r;
 }

@@ -1,0 +1,221 @@
+/**
+ * 飞书消息页上的挑客户 / 忽略与飞书卡、暂存附件的联动（T-0389 第三段乙）。真库（跟进写入、挂载用注入替身），固定注入时钟、临时暂存根。
+ * 钉住：待挑行显示附件个数；页上挑客户写成后挂暂存附件、卡改成已写入；写前确认只挂勾着的；忽略清暂存、卡改成已忽略；
+ *       页上两次同时挑 / 挑与忽略同时点，只生效一次；收尾出错不影响已写成的跟进。
+ */
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+
+const 开关 = new Map<string, boolean>();
+vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(k) === true }));
+vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
+vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+
+import { 页上挑客户写入, 页上处理入站 } from "@/lib/enterprise/feishu-page-flow";
+import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
+import { 暂存附件们, 读暂存清单 } from "@/lib/enterprise/feishu-attach";
+import type { 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import type { Proposal } from "@/lib/agent/proposals";
+import type { SessionUser } from "@/lib/auth";
+
+const 号我 = "ou_me";
+const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "crm-pageflow-"));
+afterAll(async () => {
+  fs.rmSync(根, { recursive: true, force: true });
+  await prisma.$disconnect();
+});
+
+let 我: SessionUser;
+let seq = 0;
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+const 附们: 附项[] = [
+  { 序号: 0, 类: "图片", 名: "现场.png", 识出: "编造的一行字" },
+  { 序号: 1, 类: "视频", 名: "演示.mp4", 识出: null },
+  { 序号: 2, 类: "文件", 名: "方案.pdf", 识出: null },
+];
+
+const 卡们更新: Record<string, unknown>[] = [];
+const 存了: string[] = [];
+const 依赖 = (改?: Partial<挂依赖>): 发卡依赖 => ({
+  暂存根: 根,
+  更新卡: async (_号, 卡) => void 卡们更新.push(卡),
+  挂依赖: async () => ({
+    认权: async () => null,
+    已有: async () => 0,
+    存: async (x) => {
+      存了.push(x.name);
+      return { id: `att_${x.name}` };
+    },
+    ...改,
+  }),
+});
+const 写卡 = (计: { n: number }) => async (c: Proposal) => {
+  计.n++;
+  await 新跟进内容(c);
+  return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: (c as { customerId: string }).customerId, id: await 跟进id() } };
+};
+let 最近跟进 = "";
+const 新跟进内容 = async (c: Proposal) => {
+  const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: "AI 要点：聊了报价" } });
+  最近跟进 = f.id;
+};
+const 跟进id = async () => 最近跟进;
+
+const 草稿卡 = (customerId: string) => ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI 要点：聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
+
+async function 造行(模式: "选人" | "写前确认", 勾?: string[]) {
+  const c = await prisma.customer.create({ data: { name: `QA-客户${++seq}`, phone: "", salesOwnerId: 我.id } });
+  const 行 = await prisma.inboundCommunicationIngest.create({
+    data: {
+      channel: "feishu",
+      externalMessageId: `pf${++seq}`,
+      senderExternalId: 号我,
+      rawContent: "{}",
+      status: "draft",
+      draftJson: JSON.stringify({ 文: "聊天", 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位" }),
+    },
+  });
+  暂存附件们(行.id, 附们.map((a) => ({ 类: a.类, 名: a.名, 字节: PNG })), 根);
+  const 态 = 初始态({ 模式, 客户名: 模式 === "选人" ? "" : c.name, 要点: "AI 要点：聊了报价", 附: 附们 });
+  await 存态(行.id, { ...态, 消息号: "om_card_1", ...(勾 ? { 勾 } : {}) });
+  return { id: 行.id, 客户: c };
+}
+
+beforeEach(async () => {
+  await resetDb();
+  开关.clear();
+  开关.set("feishu-inbound", true);
+  卡们更新.length = 0;
+  存了.length = 0;
+  fs.rmSync(根, { recursive: true, force: true });
+  fs.mkdirSync(根, { recursive: true });
+  const u = await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
+  我 = { id: u.id, name: u.name, email: u.email, role: "SALES", title: "", avatar: null } as SessionUser;
+});
+
+describe("飞书消息页：附件个数", () => {
+  it("待挑行带附件个数和文件名；没卡片态的行是 0", async () => {
+    const { id } = await 造行("选人");
+    const 无 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "pf-none", senderExternalId: 号我, rawContent: "{}", status: "draft" } });
+    const 列 = await 待确认列表(我);
+    expect(列.find((x) => x.id === id)).toMatchObject({ 附件数: 3, 附名们: ["现场.png", "演示.mp4", "方案.pdf"] });
+    expect(列.find((x) => x.id === 无.id)).toMatchObject({ 附件数: 0, 附名们: [] });
+  });
+});
+
+describe("页上挑客户写入", () => {
+  it("选人：写成后挂全部暂存附件到那条跟进，卡片改成已写入（客户名是人挑的那位），暂存清空", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const 计 = { n: 0 };
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(存了.sort()).toEqual(["方案.pdf", "演示.mp4", "现场.png"].sort());
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    expect(行.status).toBe("confirmed");
+    const 态 = 读卡片态(行.draftJson)!;
+    expect(态).toMatchObject({ 模式: "已写入", 客户名: 客户.name, 消息号: "om_card_1" });
+    expect(态.附.map((a) => a.附件id).sort()).toEqual(["att_方案.pdf", "att_演示.mp4", "att_现场.png"]);
+    expect(读暂存清单(id, 根)).toEqual([]);
+    expect(卡们更新.length).toBe(1);
+    expect(JSON.stringify(卡们更新[0])).toContain(客户.name);
+    expect(JSON.stringify(卡们更新[0])).toContain("撤销");
+  });
+
+  it("写前确认：只挂卡上勾着的", async () => {
+    const { id, 客户 } = await 造行("写前确认", ["img-0", "file-2"]);
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(存了.sort()).toEqual(["方案.pdf", "现场.png"].sort());
+  });
+
+  it("单个附件挂失败：跟进照写成，卡上写明没存哪个", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const r = await 页上挑客户写入(我, id, 客户.id, {
+      写卡: 写卡({ n: 0 }),
+      卡: 依赖({
+        存: async (x) => {
+          if (x.name === "演示.mp4") throw new Error("盘满了");
+          存了.push(x.name);
+          return { id: `att_${x.name}` };
+        },
+      }),
+    });
+    expect(r.ok).toBe(true);
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson)!;
+    expect(态.没存.map((x) => x.名)).toEqual(["演示.mp4"]);
+    expect(态.附.length).toBe(2);
+  });
+
+  it("收尾整段出错（卡依赖抛）也只记日志：返回成功、入站行已写入", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const 警 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: { 暂存根: 根, 挂依赖: async () => { throw new Error("炸"); } } });
+    警.mockRestore();
+    expect(r.ok).toBe(true);
+    expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).status).toBe("confirmed");
+  });
+
+  it("没有卡片态的行（卡没发成过）：照常写，不挂附件不改卡", async () => {
+    const { id, 客户 } = await 造行("选人");
+    await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ 文: "聊天", 卡: 草稿卡(客户.id), 候选: [], 原因: "x" }) } });
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(存了).toEqual([]);
+    expect(卡们更新).toEqual([]);
+  });
+});
+
+describe("页上忽略", () => {
+  it("忽略：状态 discarded、暂存清空、卡改成已忽略；再点一次不再生效", async () => {
+    const { id } = await 造行("选人");
+    expect(读暂存清单(id, 根).length).toBe(3);
+    const r = await 页上处理入站(我, id, "忽略", { 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(读暂存清单(id, 根)).toEqual([]);
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    expect(行.status).toBe("discarded");
+    expect(读卡片态(行.draftJson)?.终).toBe("忽略");
+    expect(JSON.stringify(卡们更新[0])).toContain("已忽略");
+    expect((await 页上处理入站(我, id, "忽略", { 卡: 依赖() })).ok).toBe(false);
+    expect(卡们更新.length).toBe(1);
+  });
+
+  it("标为已看不清暂存、不改卡", async () => {
+    const { id } = await 造行("选人");
+    expect((await 页上处理入站(我, id, "已看", { 卡: 依赖() })).ok).toBe(true);
+    expect(读暂存清单(id, 根).length).toBe(3);
+    expect(卡们更新).toEqual([]);
+  });
+});
+
+describe("页上同时操作只生效一次", () => {
+  it("两次同时挑：只写一条跟进、只挂一份附件", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const 计 = { n: 0 };
+    const 二 = await Promise.all([1, 2].map(() => 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() })));
+    expect(二.filter((x) => x.ok).length).toBe(1);
+    expect(计.n).toBe(1);
+    expect(存了.length).toBe(3);
+    expect(await prisma.followUp.count()).toBe(1);
+  });
+
+  it("挑与忽略同时点：只有一边生效，不会又写又忽略", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const 计 = { n: 0 };
+    const [a, b] = await Promise.all([页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() }), 页上处理入站(我, id, "忽略", { 卡: 依赖() })]);
+    expect([a.ok, b.ok].filter(Boolean).length).toBe(1);
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    if (a.ok) {
+      expect([行.status, 计.n, 存了.length]).toEqual(["confirmed", 1, 3]);
+    } else {
+      expect([行.status, 计.n, 存了.length]).toEqual(["discarded", 0, 0]);
+      expect(读暂存清单(id, 根)).toEqual([]);
+    }
+  });
+});
