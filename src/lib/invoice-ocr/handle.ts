@@ -67,7 +67,7 @@ export async function 处理发票识别(req: Request, 依: 处理依赖): Promi
   if (在认 >= 同时识别上限) return 话("识别的人多，请稍后再试", 429);
   在认++;
   try {
-    const r = await 识别发票(字节, 依.识别依赖);
+    const r = await 识别发票(字节, 依.识别依赖, req.signal);
     return NextResponse.json({ ok: true, ...r }, { headers: { "Cache-Control": "no-store" } });
   } catch (e) {
     const 忙 = 依.是太忙(e);

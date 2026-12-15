@@ -30,7 +30,7 @@ export async function POST(req: Request) {
     },
     能录: async (人) => 能填结算(人 as 谁, await 权限组织()),
     记一次,
-    识别依赖: { 认图: (图) => 取识别池().认(图, "PP-OCRv6_tiny") },
+    识别依赖: { 认图: (图, signal) => 取识别池().认(图, "PP-OCRv6_tiny", { signal }) },
     是太忙: (e) => e instanceof 太忙,
   });
 }

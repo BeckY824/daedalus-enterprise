@@ -2,7 +2,8 @@
  * 发票识别主流程 + 接口（E-1296 第 1 条）：PDF 文字层 / 扫描 PDF 取图 / 图片 / 坏文件，接口的权限、开关、限额。
  * PDF 在用例里手拼（ASCII 文字层、嵌 JPEG 的扫描页），OCR 用替身；真模型识别率要等真样票到了再测。
  */
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, beforeAll } from "vitest";
+import { 备好解析线程 } from "./helpers/invoice-pdf-worker";
 import sharp from "sharp";
 import { NextResponse } from "next/server";
 import { 识别发票, 认文件类型 } from "@/lib/invoice-ocr/recognize";
@@ -36,6 +37,8 @@ function 拼PDF(页们: { 字?: string[]; jpeg?: Uint8Array; w?: number; h?: num
   写(`trailer\n<< /Size ${总} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
   return new Uint8Array(Buffer.concat(块));
 }
+
+beforeAll(async () => { await 备好解析线程(); }, 60_000);
 
 const 假图 = async () => new Uint8Array(await sharp({ create: { width: 120, height: 160, channels: 3, background: "#ffffff" } }).jpeg().toBuffer());
 const 假框 = (t: string, y: number) => ({ poly: [[10, y], [200, y], [200, y + 14], [10, y + 14]], text: t });
@@ -150,7 +153,7 @@ describe("守卫：发票内容不出本机", () => {
   it("识别代码和接口不引 ai-call、不 fetch、不写盘、不打日志", async () => {
     const fs = await import("node:fs");
     const path = await import("node:path");
-    const 文件们 = ["src/lib/invoice-ocr/fields.ts", "src/lib/invoice-ocr/pdf.ts", "src/lib/invoice-ocr/recognize.ts", "src/lib/invoice-ocr/handle.ts", "src/app/api/invoice/ocr/route.ts"];
+    const 文件们 = ["src/lib/invoice-ocr/fields.ts", "src/lib/invoice-ocr/pdf.ts", "src/lib/invoice-ocr/pdf-worker.ts", "src/lib/invoice-ocr/recognize.ts", "src/lib/invoice-ocr/handle.ts", "src/app/api/invoice/ocr/route.ts"];
     for (const f of 文件们) {
       const 码 = fs.readFileSync(path.join(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
       expect(码, f).not.toMatch(/ai-call|\bfetch\s*\(|writeFile|appendFile|console\.|https?:\/\//);

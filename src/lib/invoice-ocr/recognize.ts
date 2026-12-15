@@ -6,7 +6,7 @@
  *
  * 发票内容只在本进程内存里走：不发任何外部模型、不落盘、不打日志。认不出的字段留 null，不挡录入。
  */
-import { 成行, 框转块, 认出了, 认字段, 空字段, type 发票字段 } from "./fields";
+import { 成行, 框转块, 认出了, 认字段, 像有两张票, 空字段, type 发票字段 } from "./fields";
 import { 开PDF, 发票文件错 } from "./pdf";
 
 export type 文件类型 = "pdf" | "jpeg" | "png" | "webp";
@@ -25,23 +25,26 @@ export function 认文件类型(b: Uint8Array): 文件类型 | null {
 export type 识别结果 = {
   来源: "文字层" | "图片识别" | "没认出";
   字段: 发票字段;
-  /** 没认出时给财务看的一句话（不含文件内容） */
+  /** 给财务看的一句话（没认出 / 文件里像有两张票；不含文件内容） */
   提示?: string;
 };
 
 export type 识别依赖 = {
   /** 图 → OCR 框（线程池的 认）；排太久 / 太忙抛 太忙，调用方接住 */
-  认图: (图: Uint8Array) => Promise<{ poly?: unknown; text?: unknown }[]>;
+  认图: (图: Uint8Array, 信号?: AbortSignal) => Promise<{ poly?: unknown; text?: unknown }[]>;
 };
 
 export const 没认出话 = "没能自动识别，请手动填写";
+export const 两张票话 = "文件里像有两张票，只认了第一张";
 
-export async function 识别发票(字节: Uint8Array, 依赖: 识别依赖): Promise<识别结果> {
+export async function 识别发票(字节: Uint8Array, 依赖: 识别依赖, 信号?: AbortSignal): Promise<识别结果> {
   const 类型 = 认文件类型(字节);
   if (!类型) return { 来源: "没认出", 字段: 空字段(), 提示: 没认出话 };
   const 认图片 = async (图: Uint8Array): Promise<识别结果> => {
-    const 字段 = 认字段(成行(框转块(await 依赖.认图(图))));
-    return 认出了(字段) ? { 来源: "图片识别", 字段 } : { 来源: "没认出", 字段, 提示: 没认出话 };
+    const 块们 = 框转块(await 依赖.认图(图, 信号));
+    const 行们 = 成行(块们);
+    const 字段 = 认字段(行们, 块们);
+    return 认出了(字段) ? { 来源: "图片识别", 字段, ...(像有两张票(行们) ? { 提示: 两张票话 } : {}) } : { 来源: "没认出", 字段, 提示: 没认出话 };
   };
   if (类型 !== "pdf") return 认图片(字节);
 
@@ -49,13 +52,15 @@ export async function 识别发票(字节: Uint8Array, 依赖: 识别依赖): Pr
   try {
     文件 = await 开PDF(字节);
   } catch (e) {
-    if (e instanceof 发票文件错) return { 来源: "没认出", 字段: 空字段(), 提示: e.码 === "页数太多" ? "PDF 页数太多，请手动填写" : 没认出话 };
+    if (e instanceof 发票文件错) return { 来源: "没认出", 字段: 空字段(), 提示: e.码 === "页数太多" ? "PDF 页数太多，请手动填写" : e.码 === "忙" ? "识别的人多，请稍后再试，或手动填写" : 没认出话 };
     throw e;
   }
   try {
     try {
-      const 字段 = 认字段(成行(await 文件.取字()));
-      if (认出了(字段)) return { 来源: "文字层", 字段 };
+      const 块们 = await 文件.取字();
+      const 行们 = 成行(块们);
+      const 字段 = 认字段(行们, 块们);
+      if (认出了(字段)) return { 来源: "文字层", 字段, ...(像有两张票(行们) ? { 提示: 两张票话 } : {}) };
     } catch { /* 没有文字层 / 取字失败：往下试扫描图 */ }
     let 图: Uint8Array | null = null;
     try { 图 = await 文件.取图(); } catch { /* 没有图 / 太大 / 解不开 */ }
