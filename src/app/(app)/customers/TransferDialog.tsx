@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
@@ -208,7 +209,7 @@ export default function TransferDialog({
   const 没取到 = !!取转走 && !!转走 && 转走.谁 === 谁 && !!转走.没取到;
   const 要说明 = !自动中 && !!谁 && !!转走 && 转走.谁 === 谁 && (!!转走.原?.要说明 || 没取到);
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 转走?.原;
-  const 原因齐 = !要原因 || 选 !== 其他项 || !!写.trim();
+  const 原因齐 = !要原因 || 选 !== 其他项 || hasVisibleText(写);
   const 转走好了 = !取转走 || (转走 && 转走.谁 === 谁);
   /** 勾了随客户转的同事项目算进「会一起转走的 N 个项目」 */
   const 转走说法 = 转走?.原 ? 转走项目说法(含勾选(转走.原, 逐项)) : 转走?.说法;

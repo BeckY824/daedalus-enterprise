@@ -37,13 +37,13 @@ import { 凭证开着, 口径, 发票合计生效 } from "./proof-switch";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";
-import { 凭证不收说明 } from "./proof-card";
+import { 凭证不收说明, 发票作废原因选项, 退回原因选项 } from "./proof-card";
 import { 开票比分母 } from "./invoice-amount";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
 import {
   规整发票, 已开票合计of, 超可开票, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
-  外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
+  规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
   发票号码要填话, 同号声明不能改话, 同号要核对话, 已录说明, 本项目同号话, 同号没声明话, 同号订单满话, 同号币种不同话, 同号超整张话, 同号被引用话, 同号先到话, 确认后不能改话, 确认后发票附件不能删话,
   已确认锁住话, 没确认不能撤销话, 确认后还能补凭证, 还欠凭证, 是无凭证原因, 没凭证要选话, 退回要原因话, 凭证已退回话, 已确认不能退回话, 不能退回凭证话, 退回的不能删话, 结算确认后不能改发票话, 回款不在话, 发票不在话, 项目不在话, 公海里不能写话, 附件不在话,
   type 已开票合计结果, type 凭证上传口径, type 无凭证原因, type 已录项,
@@ -315,20 +315,20 @@ export async function 作废发票(me: 凭证操作人, invoiceId: string, 原�
   if ("ok" in h) return h;
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(作废要原因话);
-  if ([...说].length > 撤销原因上限) return 拒(原因太长话);
+  const 判 = 规整原因(说, 发票作废原因选项); if (!判.ok) return 拒(判.error);
   return 凭证写(() => 查完再写(async (tx) => {
     const i = await tx.entProjectInvoice.findUnique({ where: { id: String(invoiceId ?? "") }, include: { project: { select: 项目选 } } });
     if (!i) return 拒(发票不在话);
     const p = i.project;
     const 挡 = 发票权限(me, h.org, p);
     if (挡) return 拒(挡);
-    const 赢 = await tx.entProjectInvoice.updateMany({ where: { id: i.id, voidedAt: null }, data: { voidedAt: 现在, voidedById: me.id, voidReason: 说 } });
+    const 赢 = await tx.entProjectInvoice.updateMany({ where: { id: i.id, voidedAt: null }, data: { voidedAt: 现在, voidedById: me.id, voidReason: 判.值 } });
     // 首张作废、同号还有别的订单在用：把最早的一张提成新的首张（声明已抄在每一行上，不丢）
     if (赢.count && i.invoiceNo && i.noHead === 1) {
       const 余 = await 查号(tx, i.invoiceNo, i.id);
       if (余.length) await tx.entProjectInvoice.update({ where: { id: 余[0].id }, data: { noHead: 1 } });
     }
-    if (赢.count) await 记日志(tx, me, "invoice-void", p, "作废了一张发票", { 发票: i.id, 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null, 原因: 说 }, 现在);
+    if (赢.count) await 记日志(tx, me, "invoice-void", p, "作废了一张发票", { 发票: i.id, 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null, 原因: 判.值 }, 现在);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: await 发票合计们(tx, (await 改写合同列([p], tx))[0]) };
   }));
 }
@@ -538,7 +538,7 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
   if ("ok" in h) return h;
   const 说 = typeof 原因 === "string" ? 原因.trim() : "";
   if (!说) return 拒(退回要原因话);
-  if ([...说].length > 撤销原因上限) return 拒(原因太长话);
+  const 判 = 规整原因(说, 退回原因选项); if (!判.ok) return 拒(判.error);
   const 结果 = await 凭证写(() => 查完再写(async (tx) => {
     const a = await tx.attachment.findUnique({ where: { id: String(attachmentId ?? "") }, select: { id: true, userId: true, paymentId: true, name: true, returnedAt: true } });
     if (!a || !a.paymentId) return 拒(附件不在话);
@@ -551,9 +551,9 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
     if (回款已确认(父.回款)) return 拒(已确认不能退回话);
     if (a.returnedAt) return 拒(凭证已退回话);
     // 条件更新：只有「还没退回」的行会被改
-    const n = (await tx.attachment.updateMany({ where: { id: a.id, returnedAt: null }, data: { returnedAt: 现在, returnedById: me.id, returnReason: 说 } })).count;
+    const n = (await tx.attachment.updateMany({ where: { id: a.id, returnedAt: null }, data: { returnedAt: 现在, returnedById: me.id, returnReason: 判.值 } })).count;
     if (n !== 1) return 拒(凭证已退回话);
-    await 记日志(tx, me, "proof-return", p, "退回了一个回款凭证", { 附件: a.id, name: a.name, 回款: 父.回款.id, 原因: 说, 上传人: a.userId }, 现在);
+    await 记日志(tx, me, "proof-return", p, "退回了一个回款凭证", { 附件: a.id, name: a.name, 回款: 父.回款.id, 原因: 判.值, 上传人: a.userId }, 现在);
     return { ok: true as const, projectId: p.id, paymentId: 父.回款.id, projectName: p.name, 上传人: a.userId, 文件名: a.name };
   }));
   if (!结果.ok) return 结果;
@@ -562,7 +562,7 @@ export async function 退回凭证(me: 凭证操作人, attachmentId: string, �
     await notify([结果.上传人], {
       kind: "凭证退回",
       title: `项目「${结果.projectName}」的一个回款凭证被退回，请重传`,
-      body: `原因：${说}。请到项目页这笔回款上重新上传凭证。`,
+      body: `${判.值.startsWith(其他原因前缀) ? "" : "原因："}${判.值}。请到项目页这笔回款上重新上传凭证。`,
       link: `/projects/${结果.projectId}`,
       key: `proof-return:${attachmentId}`,
     });

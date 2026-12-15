@@ -43,7 +43,7 @@ import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开�
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
-import { 分配通知, 分配后估算推送, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
+import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 待认领条件 } from "@/lib/project/pending-claim";
@@ -666,7 +666,7 @@ export async function 自动分配线索(id: string, opts: { line?: 线 | null; 
 /**
  * 撤销行末「自动分配」（原型 pr.autoone，6 秒撤销条；P-撤销-01 按原样回滚）：整批还原——负责人、待分配标记、将回收提醒、卡点认领，
  * 市场转销售连带过去的客户和计划 / 待办 / 项目，删被撤的转让痕和这次的分配记录（不占额度）。还原单 是 自动分配线索 回的，不可信，
- * 全靠留痕核对（auto-assign-undo.ts）；对不上整批不动、回原因。谁撤的记操作日志。分配通知发出去了收不回，不另发撤销通知
+ * 全靠留痕核对（auto-assign-undo.ts）；对不上整批不动、回原因。谁撤的记操作日志。接手人未读的「自动分配给你」通知跟着收回（已读 / 飞书已推的收不回），不另发撤销通知
  */
 export async function 撤销自动分配(projectId: string, 还原: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await 进门();
@@ -685,6 +685,7 @@ export async function 撤销自动分配(projectId: string, 还原: unknown): Pr
       throw e;
     }
     if (!r.ok) return r;
+    await 收回自动分配通知(r.现, projectId);
     const 人 = await prisma.user.findMany({ where: { id: { in: [r.原, r.现] } }, select: { id: true, name: true } });
     const 名 = (id: string) => 人.find((u) => u.id === id)?.name ?? id;
     await recordAudit({

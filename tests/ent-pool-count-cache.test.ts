@@ -66,6 +66,32 @@ describe("公海分组计数短时缓存", () => {
     delete process.env.CRM_ENTERPRISE;
   });
 
+  it("给了依赖的缓存项只认那几张表的写：别的表的写不作废，依赖的表、原生 SQL 写、事务收尾照样作废；没给依赖的认全部写", async () => {
+    process.env.CRM_ENTERPRISE = "1";
+    let 次 = 0, 全次 = 0;
+    const 查 = async () => ++次;
+    const 全查 = async () => ++全次;
+    await 缓存分组数("D", [], 查, undefined, ["Setting"]);
+    await 缓存分组数("D全", [], 全查);
+    // 不相干的表（User）：有依赖的命中，没依赖的作废
+    await prisma.user.create({ data: { email: "pool-cache-dep@x", name: "依赖用例", title: "", role: "SALES", password: "x" } });
+    expect(await 缓存分组数("D", [], 查, undefined, ["Setting"])).toBe(1);
+    expect(await 缓存分组数("D全", [], 全查)).toBe(2);
+    // 依赖的表（Setting）写了：作废
+    await prisma.setting.create({ data: { key: "pool-cache-dep-test", value: "1" } });
+    expect(await 缓存分组数("D", [], 查, undefined, ["Setting"])).toBe(2);
+    // 原生 SQL 写不知道写了谁：作废
+    await prisma.$executeRawUnsafe(`UPDATE "Setting" SET value = '2' WHERE key = 'pool-cache-dep-test'`);
+    expect(await 缓存分组数("D", [], 查, undefined, ["Setting"])).toBe(3);
+    // 事务收尾（数组式 / 交互式不知道写了谁）：作废
+    await prisma.$transaction([prisma.setting.update({ where: { key: "pool-cache-dep-test" }, data: { value: "3" } })]);
+    expect(await 缓存分组数("D", [], 查, undefined, ["Setting"])).toBe(4);
+    // 之后不相干的写仍然不作废
+    await prisma.user.update({ where: { email: "pool-cache-dep@x" }, data: { name: "依赖用例二" } });
+    expect(await 缓存分组数("D", [], 查, undefined, ["Setting"])).toBe(4);
+    delete process.env.CRM_ENTERPRISE;
+  });
+
   it("交互式事务：事务里写 → 提交前另一条连接读到旧数存进缓存 → 提交后再读拿到新数", async () => {
     process.env.CRM_ENTERPRISE = "1";
     // 另一处读：自己一条连接，只看得到已提交的

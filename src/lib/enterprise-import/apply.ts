@@ -78,6 +78,7 @@ import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
+import { 导入业务拒绝 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 
 type Tx = Prisma.TransactionClient;
@@ -1289,12 +1290,12 @@ export async function 开现场(批次Id: string, 源: 来源, m: 映射, 用户
 
 /** 正式导入前定这批的业务线（企业版必选）：只能定还没开始写的批次 */
 export async function 定这批业务线(批次Id: string, 业务线: string): Promise<void> {
-  if (!是项目线(业务线)) throw new Error("业务线只能选内贸、外贸或暂不分配");
+  if (!是项目线(业务线)) throw new 导入业务拒绝("业务线只能选内贸、外贸或暂不分配");
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, mapping: true } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status !== "preview") return;
   const m = 解<映射 | null>(批.mapping, null);
-  if (!m) throw new Error("这一批没有字段映射，请重新试跑");
+  if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
   await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { mapping: J({ ...m, 业务线 }) } });
 }
 
@@ -1305,17 +1306,17 @@ export async function 定这批业务线(批次Id: string, 业务线: string): P
 export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<写入结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status === "preview" && 批.kind !== "sync") {
     const 先看 = 解<映射 | null>(批.mapping, null);
-    if (先看?.项目 && !是项目线(先看.业务线)) throw new Error("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");
+    if (先看?.项目 && !是项目线(先看.业务线)) throw new 导入业务拒绝("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");
   }
   if (批.status === "preview") await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { status: "applying" } });
   else if (批.status !== "applying") return 结果(批次Id);
 
   const 计划 = 解<待写[]>(批.plan, []);
   const m = 解<映射 | null>(批.mapping, null);
-  if (!m) throw new Error("这一批没有字段映射，请重新试跑");
+  if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
   const 现 = await 开现场(批次Id, 批.source as 来源, m, 用户);
   现.不接收 = await 不接收的负责人们(计划.slice(批.cursor).map((w) => (w.实体 === "customer" ? String(w.值.salesOwnerId ?? "") : w.实体 === "contact" || w.实体 === "followup" ? null : String(w.值.ownerId ?? ""))));
   const 失败们 = 解<失败明细[]>(批.note, []);

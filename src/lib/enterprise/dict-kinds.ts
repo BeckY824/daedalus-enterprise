@@ -1,5 +1,6 @@
 /** 企业版选项字典有哪几类、默认选项（纯数据，设置页客户端组件也 import）。读写库在 dict.ts */
 import { 空值符 } from "@/lib/empty-value";
+import { hasVisibleText } from "@/lib/form-validation";
 export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics", "contractStatus", "stockStatus"] as const;
 export type 字典种类 = (typeof 字典种类们)[number];
 
@@ -277,7 +278,7 @@ export function 合其他(选: string | null | undefined, 写: string): string |
   if (!选) return null;
   if (选 !== 其他项) return 选;
   const t = 写.trim();
-  return t ? `${其他前缀}${t}` : 其他项;
+  return hasVisibleText(t) ? `${其他前缀}${t}` : 其他项;
 }
 
 /** 反过来：提交值 → 下拉选的 + 补充的字 */
@@ -292,7 +293,7 @@ export function 其他没写好(v: string | null | undefined): string | null {
   const { 选, 写 } = 拆其他(v);
   if (选 !== 其他项) return null;
   const t = 写.trim();
-  if (!t) return "选了「其他」，请写一下具体是什么";
+  if (!hasVisibleText(t)) return "选了「其他」，请写一下具体是什么";
   if (t.length > 其他补充上限) return `「其他」后面最多写 ${其他补充上限} 个字`;
   return null;
 }

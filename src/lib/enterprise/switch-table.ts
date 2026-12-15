@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -265,6 +265,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后立即生效（要财务管理也开着）：一、项目详情的合同金额可以录多份合同，合计按生效的主合同加补充协议增减额算，作废的不计，不同币种不相加；二、已有的单份合同金额不会自动变成第一份合同，打开前系统先报有几个项目要带入，由负责人或系统管理员补；三、看板、数据页、开票页的合同金额跟着合计走。关掉后全部回到项目上那一格合同金额，已录的多份合同留着。",
     影响: "项目负责人、财务名单里的人（录、作废）；全员（看合计）；市场管理、渠道运营按原规则不显示金额", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后合同金额回到取项目上那一格；已录的多份合同留着，再打开就恢复" },
+  // 发票自动识别（1216）：库里是能力开关键 enterprise.cap.invoice-ocr，没设 = 关；「财务管理」也开着才生效
+  { k: "invoice_ocr", g: "flow", parent: "finance_mgmt", 名: "发票自动识别", alias: "发票 识别 自动填 上传发票 OCR 发票识别 invoice-ocr",
+    what: "开着（且财务管理也开着）：财务新增发票时多一个「上传发票自动填」，选一张图片或 PDF，系统在公司自己的服务器上识别，把发票号码、金额、币种、开票日期填进空着的格子，财务逐格核对后自己点保存；关着：新增发票完全手填，和以前一样。",
+    开后果: "打开后立即生效（要财务管理也开着）：一、新增发票时多一个「上传发票自动填」，只有财务名单里的人和系统管理员看得到；二、识别只填空着的格子，已经填的不覆盖，系统填的格子带「系统认的，请核对」，保存要财务自己点；三、选的文件保存后自动当附件传；四、发票内容只在本机识别，不发给外部模型、不留存。关掉后新增发票回到完全手填，已录的发票和附件都不动。",
+    影响: "财务名单里的人、系统管理员（新增发票时用）", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后新增发票不再有「上传发票自动填」，回到手填；已录的发票和附件留着" },
   // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
   { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
     what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",

@@ -110,7 +110,7 @@ import { 认业务线, 业务线不认得, 客户业务线必填 } from "@/lib/e
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
-import { 交接通知, 分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
@@ -1933,6 +1933,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if ("错" in 结果) return 拒(结果.错);
   const { 退了 } = 结果;
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤销作废通知没发出：", e));
+  // 这次转让发给接手人、还没读的「分给你」通知一起收回（已读的不动；只认这一批 id 的那一条）
+  if (退了.length) await 收回分给你通知(新负责人, 退了.map((x) => x.id));
   if (退了.length) {
     await recordAudit({
       user: me, action: "assign", entity: "Customer", targets: { ids: 退了.map((x) => x.id) },
