@@ -311,6 +311,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       return { 态: 开, 提示: 败.length ? `写了 ${成} 条待办，另有 ${败.length} 条没写成（可再点一次补上）：${败[0]}` : `已记下 ${成} 条待办` };
     }
     case "write": {
+      // 同 pick：处理中的先核对上一次。这一下没核项目，恰好被放回待写也不许写（免得写到别的项目），让人再点
+      if (行.status === "processing") return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, async () => ({ ok: false, error: "这条消息刚才没有写成，请再点一次写入" }), 态.要点, undefined, 现在);
       // 卡上有项目（几个 = 清单，一个 = 它的 id）：点的这下必须带现在这张卡的版本和项目标识，对不上（旧卡 / 老卡不带版本 / 清单已换过）不写，换成现在的卡；
       // 写哪个项目只取库里卡片态里存的，回调里的标识只拿来比对。项目仍属于这位客户且我仍能记，在写入链（saveFollowUp）里再核
       let 项目id: string | undefined;
@@ -354,7 +356,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 要点 = 草?.卡?.kind === "add_followup" ? String((草.卡 as { content?: string }).content ?? "") : "";
       // 客户定下来了：几个在推项目 → 先不写，卡改成「写前确认」并出项目按钮（按钮点了才写）；一个 / 没有 → 照旧写（没有的话被拒、卡留着，项目建好可再点）
       const 判 = await 判项目(我, cid, 现在).catch(() => null);
-      if (判?.种 === "多个") return 转选项目(入站id, 态, cid, 判, 要点, 行.draftJson);
+      // 处理中的行先核对上一次写成没有（挑客户写入判：有编号认已写成、满 2 分钟放回待写），不先谈选项目——转选项目只改得动待写的行，会一直回「正在处理」
+      if (判?.种 === "多个" && 行.status !== "processing") return 转选项目(入站id, 态, cid, 判, 要点, 行.draftJson);
       return 写入(入站id, 态, cid, 点, 我, 依赖, 写卡, 要点, undefined, 现在);
     }
     case "notthis": {

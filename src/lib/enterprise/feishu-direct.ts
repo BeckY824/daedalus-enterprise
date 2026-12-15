@@ -467,17 +467,18 @@ export async function 处理入站消息(
     console.error(
       `[feishu-direct] 处理失败 id=${id} ${e instanceof Error ? e.message : ""}`,
     );
-    // 跟进已经写成、只是后面的步骤出错：绝不退回「待挑」（人再挑就写出第二条）；落到不可再挑的 failed 并记住跟进 id
-    if (进度.已写成跟进) {
-      await prisma.inboundCommunicationIngest
-        .updateMany({ where: { id, status: { in: ["processing", "confirmed"] } }, data: { status: "failed", followUpId: 进度.已写成跟进 } })
-        .catch(() => {});
-      return { 结果: "已写入" };
-    }
-    // 写成后收尾出错（编号在写跟进的同一个事务里记的）：按编号认，认到不落 draft（再挑一次就是两条）；认的那次查库也失败就留在处理中，等再点一次核对
+    // 写成后收尾出错（写的过程中抛、写完返回后才抛两条路都走这里；编号在写跟进的同一个事务里记的）：按编号认，认到不落 draft（再挑一次就是两条）；认的那次查库也失败就留在处理中，等再点一次核对
     if (进度.我id) {
       const 我们 = 进度.我!; const 认 = await 代某人跑(我们, () => 以谁的身份(我们.id, () => 按编号认(我们, id)));
       if (认.种 === "认到") { await 回执(id, 行.senderExternalId, 认.看不到 ? "这条消息已经记过了" : 回执已写入(认.客户名 ?? "该客户", 认.项目名), { 发: 依赖.回执发 }); return { 结果: "已写入" }; }
+      // 写成了行上却没编号（不该有）：绝不落 draft、也不留在处理中（满 2 分钟会放回待写），落不可再挑的 failed 并记住跟进 id
+      if (认.种 === "没有" && 进度.已写成跟进) {
+        await prisma.inboundCommunicationIngest
+          .updateMany({ where: { id, status: { in: ["processing", "confirmed"] } }, data: { status: "failed", followUpId: 进度.已写成跟进 } })
+          .catch(() => {});
+        await 回执(id, 行.senderExternalId, "这条消息已经记上了，请到系统里看一下", { 发: 依赖.回执发 }).catch(() => {});
+        return { 结果: "已写入" };
+      }
       if (认.种 === "查不了") {
         await 回执(id, 行.senderExternalId, "这条消息可能已经记上了，暂时没能核对，请稍后到飞书消息页看一下", { 发: 依赖.回执发 }).catch(() => {});
         return { 结果: "失败" };

@@ -174,6 +174,32 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     expect(await defaultClient.followUp.count()).toBe(1);
     expect(回们.length).toBe(1);
   });
+  it("K12 直写写完返回以后、标已写入那一下才出错（3703 实操第 2 项）：照样已写入、行上有客户、收到回执，不落 failed", async () => {
+    await 建项目("项目甲"); 开关.set(直写功能键, true); const 回们: unknown[] = [];
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
+    const 卡 = { id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" } as unknown as Proposal;
+    await defaultClient.$executeRawUnsafe(`CREATE TRIGGER zz_k12 BEFORE UPDATE OF followUpId ON InboundCommunicationIngest WHEN NEW.status='confirmed' BEGIN SELECT RAISE(ABORT,'zz'); END`);
+    try {
+    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: unknown) => 真写(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
+    } finally { await defaultClient.$executeRawUnsafe("DROP TRIGGER zz_k12"); }
+    expect(await 读(行.id)).toMatchObject({ status: "confirmed", customerId: 客户 });
+    expect(await defaultClient.followUp.count()).toBe(1);
+    expect(回们.length).toBe(1);
+  });
+  for (const 有编号 of [true, false]) it(`K13 处理中的行、客户有两个在推项目，点选客户（${有编号 ? "已写成没标上" : "没写成、放了 10 分钟"}）：先核对，不能一直说正在处理`, async () => {
+    await 建项目("项目甲"); await 建项目("项目乙"); const { 行, 消息号 } = await 选人行();
+    const f = 有编号 ? await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "甲", status: "已完成", customerId: 客户, ownerId: 我 } }) : null;
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "processing", followUpId: f?.id ?? null, draftJson: 带令((await 读(行.id)).draftJson, 新令(Date.now() - 600_000)) } });
+    await 跑(点(消息号, "pick", 0), 真依());
+    const 后 = await 读(行.id);
+    if (f) expect(后).toMatchObject({ status: "confirmed", customerId: 客户, followUpId: f.id });
+    else {
+      expect(后.status).toBe("draft");
+      await 跑(点(消息号, "pick", 0), 真依());
+      expect(JSON.stringify(更新们.at(-1)?.卡)).toContain("项目乙"); // 放回以后再点：照常出选项目的卡
+    }
+    expect(await defaultClient.followUp.count()).toBe(有编号 ? 1 : 0);
+  });
   it("K5 点「不是这位」找候选期间，页上同时点了写入：令号不能被盖掉，过 2 分钟也要能恢复", async () => {
     await 建项目("项目甲"); const { 行, 消息号 } = await 选人行();
     const 草 = JSON.parse((await 读(行.id)).draftJson!); 草.卡片态.模式 = "写前确认"; 草.卡片态.条 = [{ 谁: "王先生", 文: "你好", 本人: false }];
