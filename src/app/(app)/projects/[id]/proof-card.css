@@ -49,3 +49,23 @@
 .pf-returned { color: var(--danger-text); font-size: var(--dt-aux, 12px); margin-left: 6px; overflow-wrap: anywhere; }
 .pp-owe { color: var(--danger-text); font-size: var(--dt-aux, 12px); }
 .pp-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+
+/* 发票识别（E-1296 界面）：识别条、系统认的格子 */
+.pi-ocr { display: flex; flex-direction: column; gap: 6px; flex: 1 1 100%; min-width: 0; }
+.pi-ocr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
+.pi-ocr-hint { font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; min-width: 0; }
+.pi-ocr-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: var(--dt-aux, 12px); }
+.pi-ocr-img { max-height: 72px; max-width: 120px; object-fit: contain; border: 1px solid var(--line-soft); border-radius: 4px; }
+.pi-ocr-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi-ocr-msg { padding: 6px 10px; border-radius: 6px; background: var(--brand-bg); overflow-wrap: anywhere; }
+.pi-ocr-msg.is-miss { background: transparent; color: var(--warning-text); padding-left: 0; }
+.pi-fld { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
+.pi-fld-no { flex: 1 1 260px; max-width: 360px; }
+.pi-fld-no .pi-no-input { max-width: none; width: 100%; }
+.pi-fld.is-ocr .ant-input, .pi-fld.is-ocr .ant-input-number, .pi-fld.is-ocr .ant-input-number-input, .pi-fld.is-ocr .ant-select-selector, .pi-fld.is-ocr .ant-picker { background: var(--brand-bg); }
+.pi-ocr-tag { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+@media (max-width: 767px), (pointer: coarse) {
+  .pi-ocr-pick { min-height: var(--hit-touch); }
+  .pi-fld, .pi-fld-no { max-width: none; }
+  .pi-fld > .ant-select, .pi-fld > .ant-picker, .pi-fld > .ant-input-number, .pi-fld > .ant-input-group-wrapper, .pi-fld > .ant-input-number-affix-wrapper { width: 100%; }
+}

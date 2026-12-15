@@ -5,7 +5,7 @@
  * 只收图片和 PDF（凭证accept / 凭证不收说明，服务端同一份规则再判）；大小上限沿用项目附件（附件上限字节）；
  * 失败说清原因，失败的文件留着、一点就重试；上传中不收第二下（防重复建）。能传 / 能删由父级按服务端旗给，这里不另判。
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
@@ -24,7 +24,7 @@ const 按扩展认 = (名: string): string => {
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
 
-export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证" }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string }) {
+export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证", 自动传, 已取走 }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string; /** 发票新增时选的文件：挂上就自动传一次（走下面同一条路，失败同样列「有 1 张没传上」可重试） */ 自动传?: File; 已取走?: () => void }) {
   const router = useRouter();
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
@@ -58,11 +58,11 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
    * 一次传一批：一张不行（格式、太大、服务端拒、断网）记下来接着传后面的，传完统一列出哪几张没传上和原因；
    * 成功的不再碰。重试只带「没传上、且重试有可能过」的；格式 / 太大的留在清单里，等换文件
    */
-  async function 传批(files: File[], 留下: 没传上[] = []) {
+  async function 传批(files: File[], 留下: 没传上[] = [], 当多张 = false) {
     if (锁.current || !files.length) return;
     锁.current = true; set忙(true); set错("");
     const 败: 没传上[] = [...留下];
-    set本批多张(files.length + 留下.length > 1);
+    set本批多张(当多张 || files.length + 留下.length > 1);
     let 成 = 0;
     try {
       for (const file of files) {
@@ -88,8 +88,16 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
       }
     } finally { 锁.current = false; set忙(false); }
   }
+  const 自动过 = useRef(false);
+  useEffect(() => {
+    if (!自动传 || 自动过.current) return;
+    自动过.current = true;
+    void 传批([自动传], [], true);
+    已取走?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [自动传]);
   const 能重试的 = 失败们.filter((f) => f.可重试);
-  const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试));
+  const 重试 = () => void 传批(能重试的.map((f) => f.file), 失败们.filter((f) => !f.可重试), 本批多张);
   const 问退回 = (f: 文) => 问后果({
     题: "退回这个凭证",
     补充: <b>{f.name}</b>,

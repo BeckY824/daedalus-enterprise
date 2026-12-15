@@ -6,7 +6,7 @@
  * 只在凭证开着、且有权看合同金额的人面前由 load.ts 给数据（p.凭证卡），关着整块不存在。
  * 「能写」旗已含口径 ①（录不录金额）③（结算确认后财务能不能改），界面只认旗；服务端 proof-actions.ts 再判一遍。
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, DatePicker, Input, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
@@ -18,6 +18,7 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码要填话, 整张票金额要填话, 同号要核对话, type 已录项 } from "@/lib/project/proof-rules";
 import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { useCardName } from "./card-names";
+import { useInvoiceOcr, 识别条, 格子 } from "./InvoiceOcr";
 import { 计数题 } from "./ProjectFold";
 import { ProofFiles } from "./ProofFiles";
 import { 建发票Action, 改发票Action, 作废发票Action } from "./proof-actions";
@@ -50,9 +51,10 @@ const 还差of = (d: 草稿, 录金额: boolean): string[] => [
 ];
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void }) {
   const 拒 = useFormReject(无格表, 无格对照);
-  const 改 = (d: 草稿) => { 拒.清(); 改值(d); };
+  const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件 });
+  const 改 = (d: 草稿) => { 拒.清(); 识.摸(值, d); 改值(d); };
   const 还差 = 还差of(值, 录金额);
   const 缺 = 还差.length > 0;
   // 这个号码在别的订单已经录过、没超整张总额：服务端先回已录订单清单，财务核对后点「已核对，继续保存」带标记再存
@@ -72,10 +74,11 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
   };
   return (
     <div className="pi-form" data-testid="invoice-form">
-      <Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} />
-      {录金额 && <AmountInput aria-label="发票金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />}
-      <Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} />
-      <DatePicker aria-label="开票日期" allowClear={!录金额} value={值.日 ? dayjs(值.日, "YYYY-MM-DD") : null} onChange={(v) => 改({ ...值, 日: v ? v.format("YYYY-MM-DD") : null })} />
+      {识别用 && <识别条 识别={识} />}
+      <格子 格="号" 识别={识别用 ? 识 : null} 类="pi-fld-no"><Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} /></格子>
+      {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
+      <格子 格="币" 识别={识别用 ? 识 : null}><Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} /></格子>
+      <格子 格="日" 识别={识别用 ? 识 : null}><DatePicker aria-label="开票日期" allowClear={!录金额} value={值.日 ? dayjs(值.日, "YYYY-MM-DD") : null} onChange={(v) => 改({ ...值, 日: v ? v.format("YYYY-MM-DD") : null })} /></格子>
       <div className="pi-multi">
         <Checkbox aria-label="这张票含多个订单" checked={值.多单} onChange={(e) => 改({ ...值, 多单: e.target.checked })}>这张票含多个订单</Checkbox>
         {值.多单 && (
@@ -111,6 +114,9 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   const [问后果, 后果框] = useConsequence();
   const [新, set新] = useState<草稿 | null>(null);
   const [改中, set改中] = useState<{ id: string; 值: 草稿 } | null>(null);
+  // 新增时选的发票文件：保存成功后交给那张票的附件区自动上传（只传一次）；取消新增就不传
+  const 选的文件 = useRef<File | null>(null);
+  const [待传, set待传] = useState<{ id: string; file: File } | null>(null);
   const 排好 = 发票排序(数据.发票们);
   const 有效数 = 数据.发票们.filter((i) => !i.已作废).length;
   const 录 = 数据.录金额;
@@ -171,7 +177,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
             {i.已作废 && (
               <div className="pi-why" data-testid="invoice-void-why">作废原因：{i.作废原因 ?? "—"}{i.作废人 ? `（${i.作废人}）` : ""}</div>
             )}
-            <ProofFiles 挂={{ invoiceId: i.id }} projectId={数据.projectId} 数={i.附件数} 能传={钮.传附件} 名="附件" />
+            <ProofFiles 挂={{ invoiceId: i.id }} projectId={数据.projectId} 数={i.附件数} 能传={钮.传附件} 名="附件" 自动传={待传?.id === i.id ? 待传.file : undefined} 已取走={() => set待传(null)} />
           </div>
         );
       })}
@@ -179,9 +185,13 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
       {数据.锁话 && <div role="status" className="pi-lock" data-testid="invoice-lock">{数据.锁话}</div>}
       {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => set新(新草稿(数据.默认币))}>新增发票</Button>}
       {数据.能写 && 新 && (
-        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存"
-          做={async (标记) => { const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记))); if (r.ok) set新(null); return r; }}
-          取消={() => set新(null)} />
+        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存" 识别用 默认币={数据.默认币} 换文件={(f) => { 选的文件.current = f; }}
+          做={async (标记) => {
+            const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记)));
+            if (r.ok) { const id = (r as { id?: string }).id; if (id && 选的文件.current) set待传({ id, file: 选的文件.current }); 选的文件.current = null; set新(null); }
+            return r;
+          }}
+          取消={() => { 选的文件.current = null; set新(null); }} />
       )}
       {后果框}
     </Card>
