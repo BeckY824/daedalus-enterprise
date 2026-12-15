@@ -49,9 +49,9 @@ afterAll(async () => { await prisma.$disconnect(); });
 /** 抽屉那样导：先分块暂存，再一趟一趟分段导入直到说完了。返回用时、每一趟写到哪、最后一趟 */
 async function 抽屉导(表头: string[], 数据: string[][], 重复行: 导入方案["重复行"], 业务: BusinessConfig) {
   const 号 = `t-${Math.random().toString(36).slice(2, 10)}`;
-  const 起时 = Date.now();
+  const 起时 = performance.now();
   let 导入毫秒 = 0, 尺毫秒 = 0;
-  const 计 = async <T>(f: () => Promise<T>) => { const 起 = Date.now(); try { return await f(); } finally { 导入毫秒 += Date.now() - 起; } };
+  const 计 = async <T>(f: () => Promise<T>) => { const 起 = performance.now(); try { return await f(); } finally { 导入毫秒 += performance.now() - 起; } };
   for (let 起 = 0; 起 < 数据.length; 起 += 2000) {
     const r = await 计(() => 暂存导入表(号, { 起, 数据: 数据.slice(起, 起 + 2000) }, 起 === 0 ? { 表头, 共: 数据.length } : undefined));
     expect(r.ok).toBe(true);
@@ -62,7 +62,7 @@ async function 抽屉导(表头: string[], 数据: string[][], 重复行: 导入
   for (;;) {
     const r = await 计(() => 分段导入({ 表头, 数据: [], 映射: 猜列(表头, 字段表(业务)), 重复行, 暂存: 号 }, "大表.csv", 续));
     if (!r.ok) throw new Error(r.error);
-    if (r.下一个 === null) return { 用时: Date.now() - 起时, 导入毫秒, 尺毫秒, 倍数: 导入毫秒 / 尺毫秒, 到哪, 末: r };
+    if (r.下一个 === null) return { 用时: performance.now() - 起时, 导入毫秒, 尺毫秒, 倍数: 导入毫秒 / 尺毫秒, 到哪, 末: r };
     到哪.push(r.下一个);
     续 = { batchId: r.batchId, 起: r.下一个 };
     尺毫秒 += await 一小格尺();
@@ -75,7 +75,7 @@ async function 抽屉导(表头: string[], 数据: string[][], 重复行: 导入
  * 不会因为检查机慢了 3 倍就红。
  */
 async function 一小格尺(): Promise<number> {
-  const 起 = Date.now();
+  const 起 = performance.now();
   await prisma.$executeRawUnsafe(`CREATE TABLE IF NOT EXISTS "_尺子" (id TEXT PRIMARY KEY, a TEXT, b TEXT)`);
   await prisma.$executeRawUnsafe(`DELETE FROM "_尺子"`);
   const 行: string[] = [];
@@ -83,7 +83,7 @@ async function 一小格尺(): Promise<number> {
   await prisma.$executeRawUnsafe(`INSERT INTO "_尺子" (id, a, b) VALUES ${行.join(", ")}`);
   await prisma.$queryRawUnsafe(`SELECT id, a, b FROM "_尺子" ORDER BY b`);
   Array.from({ length: 20_000 }, (_, i) => `客户${(i * 7919) % 100003}`).sort((x, y) => x.localeCompare(y));
-  return Date.now() - 起;
+  return performance.now() - 起;
 }
 
 /** 库里先放 1 万位：老{i}、138 号段，外贸再带档案（邮箱 / 微信 / 阿里 ID）。裸 SQL 灌，几百毫秒 */
@@ -109,7 +109,7 @@ describe("D-16 计时", () => {
     expect(r.到哪).toEqual([...r.到哪].sort((a, b) => a - b));
     expect(new Set(r.到哪).size).toBe(r.到哪.length);
     expect(await prisma.customer.count()).toBe(10000);
-    expect(r.倍数, `导入用时 ${r.导入毫秒} ms / 尺子 ${r.尺毫秒} ms`).toBeLessThan(倍数线.一万空库);
+    expect(r.倍数, `导入用时 ${Math.round(r.导入毫秒)} ms / 尺子 ${Math.round(r.尺毫秒)} ms`).toBeLessThan(倍数线.一万空库);
   }, 180_000);
 
   it("已有 1 万再导 3000（一半是老客户，按电话认）：1 分钟内", async () => {
@@ -118,7 +118,7 @@ describe("D-16 计时", () => {
     const r = await 抽屉导(["姓名", "手机号", "学校", "备注"], 数据, "补空", DEFAULT_BUSINESS);
     expect(r.末).toMatchObject({ 新建: 1500, 补空: 1500, 进不了: 0, 共: 3000 });
     expect(await prisma.customer.count()).toBe(11500);
-    expect(r.倍数, `导入用时 ${r.导入毫秒} ms / 尺子 ${r.尺毫秒} ms`).toBeLessThan(倍数线.电话);
+    expect(r.倍数, `导入用时 ${Math.round(r.导入毫秒)} ms / 尺子 ${Math.round(r.尺毫秒)} ms`).toBeLessThan(倍数线.电话);
   }, 180_000);
 
   it("已有 1 万再导 3000（外贸只有邮箱，大小写不同也认）：1 分钟内", async () => {
@@ -129,7 +129,7 @@ describe("D-16 计时", () => {
     const r = await 抽屉导(外贸表头, 数据, "跳过", 外贸);
     expect(r.末).toMatchObject({ 新建: 1500, 跳过: 1500, 进不了: 0, 共: 3000 });
     expect(await prisma.customer.count()).toBe(11500);
-    expect(r.倍数, `导入用时 ${r.导入毫秒} ms / 尺子 ${r.尺毫秒} ms`).toBeLessThan(倍数线.邮箱);
+    expect(r.倍数, `导入用时 ${Math.round(r.导入毫秒)} ms / 尺子 ${Math.round(r.尺毫秒)} ms`).toBeLessThan(倍数线.邮箱);
   }, 180_000);
 });
 
