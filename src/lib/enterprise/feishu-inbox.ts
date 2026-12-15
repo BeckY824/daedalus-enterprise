@@ -19,6 +19,7 @@ import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
+import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;
@@ -214,14 +215,15 @@ export async function 搜客户(q: string): Promise<{ id: string; name: string; 
   return 们.map((c) => ({ id: c.id, name: c.name, 编号: 客户编号显示(c) }));
 }
 
-export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string };
+/** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
+export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[] };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
  * 只有发送人本人能点（管理员不行）；客户必须是本人看得见的（带范围的 prisma 查不到就拒）；写入走 applyProposal，
  * 先把状态 draft → processing 占位（连点不写两遍），写不成放回 draft 并带回原因。
  */
-export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>): Promise<挑客户结果> {
+export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string): Promise<挑客户结果> {
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };
@@ -235,13 +237,18 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   const 占 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "draft" }, data: { status: "processing" } });
   if (占.count === 0) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {
-    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name);
+    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name);
     const 写 = await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡);
     if (写.ok && 写.撤销?.kind === "add_followup") {
       await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 写.撤销.id } });
       return { ok: true, message: 写.message };
     }
     await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "draft" } });
+    if (!写.ok && 写.error === 沟通要选项目话) {
+      // 几个在推项目、没选：不只报错，把能选的项目带回去（页面出下拉、卡片出按钮）
+      const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
+      if (们?.可记.length) return { ok: false, error: 写.error, 项目们: 们.可记 };
+    }
     return { ok: false, error: 写.ok ? "写入没有成功" : 写.error };
   } catch (e) {
     await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "draft" } }).catch(() => {});

@@ -29,7 +29,7 @@ export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
  * 微信压缩包解出来的结构（调用方要出卡片、取消勾选后重拼文字）。附件字节不在这里：
  * 解一个、落暂存一个、放掉一个（附 = 已落暂存的清单，序号 = 暂存序号）；没落成的进 没存
  */
-export type 微信附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null };
+export type 微信附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; /** 暂存大小（字节，写暂存时就有，不读文件；T-0394 写前就判超限） */ 大小?: number };
 export type 微信解出 = { 条: 微信条[]; 附: 微信附项[]; 图字: Map<string, string | null>; 没存: { 名: string; 原因: string }[] };
 export type 取文字结果 = { ok: true; text: string; 微信?: 微信解出 } | { ok: false; 原因: string; 不支持?: true };
 
@@ -100,7 +100,7 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   开 = null;
   const 清单 = 附件清单(条).filter((x) => 名们.has(x.名));
   const 没存: { 名: string; 原因: string }[] = [];
-  const 附: { 序号: number; 类: "图片" | "视频" | "文件"; 名: string }[] = [];
+  const 附: { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number }[] = [];
   if (环.暂存 && 清单.length) {
     let 写: ReturnType<typeof 开暂存> | null = null;
     let 开不了 = false;
@@ -130,7 +130,7 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
       }
       try {
         const 项 = 写.加({ 类: x.类, 名: x.名, 字节 });
-        附.push({ 序号: 项.序号, 类: x.类, 名: x.名 });
+        附.push({ 序号: 项.序号, 类: x.类, 名: x.名, 大小: 项.大小 });
       } catch (e) {
         console.warn("[feishu-extract] 附件暂存没成", e instanceof Error ? e.message : "");
         没存.push({ 名: x.名, 原因: "存盘失败" });

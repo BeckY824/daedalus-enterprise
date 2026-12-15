@@ -20,7 +20,6 @@ import { 认客户 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
-import { 客户编号显示 } from "@/lib/customer-no";
 import { 以谁的身份 } from "./visibility";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 import { 回执, type 回执发送 } from "./feishu-receipt";
@@ -50,6 +49,7 @@ import {
 } from "./feishu-extract";
 import { 围住聊天 } from "./wechat-zip";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import { 判项目 } from "./feishu-project-pick";
 import { 初始态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
@@ -94,29 +94,9 @@ export async function 回执客户名(客户id: string): Promise<string> {
   return c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
 }
 
-const 按钮宽 = 34;
-/**
- * 选人卡候选按钮文字：「客户名 · NO.编号」，再带负责人 / 最近跟进日里分得开的一项（取库里现成的、发送人看得到的，没有就不写）。
- * 太长只截客户名（加「…」），编号和区分项完整。公海里整串是号码的客户名照旧打码
- */
-export async function 候选按钮文们(ids: string[]): Promise<string[]> {
-  const 出: string[] = [];
-  const 公海 = await 在公海的客户们(ids);
-  for (const id of ids) {
-    const c = await prisma.customer.findUnique({ where: { id }, select: { name: true, customerNo: true, salesOwner: { select: { name: true } } } }).catch(() => null);
-    if (!c) {
-      出.push("该客户");
-      continue;
-    }
-    const 日 = await prisma.followUp.findFirst({ where: { customerId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }).catch(() => null);
-    const 区分 = [c.salesOwner?.name ? `负责人${c.salesOwner.name}` : "", 日 ? `跟进${new Date(日.createdAt.getTime() + 8 * 3600_000).toISOString().slice(5, 10)}` : ""].filter(Boolean);
-    const 尾 = ` · ${客户编号显示({ id, customerNo: c.customerNo })}${区分.length ? ` · ${区分[0]}` : ""}`;
-    const 名 = 公海名打码(c.name, 公海.has(id));
-    const 留 = Math.max(4, 按钮宽 - [...尾].length);
-    出.push(`${[...名].length > 留 ? `${[...名].slice(0, 留 - 1).join("")}…` : 名}${尾}`);
-  }
-  return 出;
-}
+/** 候选标签搬到共用文件（首页 AI 确认卡也用）；飞书这边照旧从这里取 */
+import { 候选按钮文们 } from "./customer-candidate-label";
+export { 候选按钮文们 };
 
 /** 写成后回执里的客户名 / 项目名 */
 async function 回执名字(客户id: string, 跟进id: string) {
@@ -350,7 +330,11 @@ export async function 处理入站消息(
               ? 出.卡们.find((c) => c.kind === "add_followup")
               : null) ?? null;
         const 待办数 = 出.卡们.filter((c) => c.kind === "add_plan").length;
-        if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true) {
+        // 沟通必须挂项目：客户定下来、能记的在推项目有几个，直写 / 写前确认都要看（T-0398）。几个 = 不许瞎挂，改出选项目的卡；一个 = 照旧自动挂
+        const 现在 = (依赖.卡?.现在 ?? Date.now)();
+        const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
+        const 要选项目 = 判.状态 === "唯一" && !!卡 && 项目?.种 === "多个";
+        if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
           const 写 = await (依赖.写卡 ?? 默认写卡)(我, 卡);
           if (写.ok && 写.撤销?.kind === "add_followup") {
             进度.已写成跟进 = 写.撤销.id;
@@ -386,7 +370,7 @@ export async function 处理入站消息(
               try {
                 const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-                let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 待办卡: 待办, 写入内容: 内容 });
+                let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 待办卡: 待办, 写入内容: 内容 });
                 态 = await 挂附件并转已写入(id, 我, 态, 成跟进id, null, 依赖.卡);
                 发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
@@ -415,7 +399,7 @@ export async function 处理入站消息(
           );
           return { 结果: "待挑" };
         }
-        if (判.状态 === "要确认") {
+        if (判.状态 === "要确认" || 要选项目) {
           // 认出了唯一一位，但「写入前确认」开着：候选就是这一位，等发送人在待挑页确认；这里绝不直写
           await 收尾(id, "draft", {
             draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认" },
@@ -423,8 +407,8 @@ export async function 处理入站消息(
           });
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
           const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-          const 态 = 初始态({ 模式: "写前确认", 客户名, 要点: String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 待办卡: 待办 });
-          if (依赖.卡?.不发卡 || !(await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡))) {
+          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 待办卡: 待办 });
+          if (依赖.卡?.不发卡 || !(await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, [], 搜索页链接()), 依赖.卡))) {
             await 回执(id, 行.senderExternalId, 回执认出待确认话(客户名) + (待办.length ? 回执另有待办话(待办.length) : ""), {
               待挑页链接: true,
               发: 依赖.回执发,

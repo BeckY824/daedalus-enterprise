@@ -18,10 +18,10 @@ export async function 处理飞书入站(id: string, 动作: 入站动作): Prom
 }
 
 /** 发送人本人挑一位（本人看得见的）客户，把这条消息写成跟进 */
-export async function 挑客户写入飞书入站(id: string, customerId: string): Promise<挑客户结果> {
+export async function 挑客户写入飞书入站(id: string, customerId: string, 项目id?: string): Promise<挑客户结果> {
   const me = await requireUser();
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
-  const r = await 页上挑客户写入(me, id, customerId);
+  const r = await 页上挑客户写入(me, id, customerId, {}, typeof 项目id === "string" ? 项目id : undefined);
   if (r.ok) revalidatePath("/feishu-inbox");
   return r;
 }
