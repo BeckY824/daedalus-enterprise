@@ -180,6 +180,29 @@ describe("页上挑客户写入", () => {
   });
 });
 
+describe("页上挑客户写入：卡上的项目名按实际记到的取", () => {
+  it("卡片态里是旧项目：写完后清掉旧项目，卡上写实际记到的项目", async () => {
+    const { id, 客户 } = await 造行("写前确认");
+    const 实际 = await prisma.project.create({ data: { name: "实际项目乙", customerId: 客户.id, ownerId: 我.id, creatorId: 我.id } });
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    const 旧态 = 读卡片态(行.draftJson)!;
+    await 存态(id, { ...旧态, 项目: { 种: "单个", 项目名: "旧项目甲", 项目id: "old" }, 记到项目: "旧项目甲" });
+    const 写 = async (c: Proposal) => {
+      await 新跟进内容(c);
+      await prisma.followUpProject.create({ data: { followUpId: 最近跟进, projectId: 实际.id, node: "潜客培育" } });
+      return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: 客户.id, id: 最近跟进 } };
+    };
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson)!;
+    expect(态.记到项目).toBe("实际项目乙");
+    expect(态.项目).toBeUndefined();
+    const 卡 = JSON.stringify(卡们更新[0]);
+    expect(卡).toContain("实际项目乙");
+    expect(卡).not.toContain("旧项目甲");
+  });
+});
+
 describe("页上忽略", () => {
   it("忽略：状态 discarded、暂存清空、卡改成已忽略；再点一次不再生效", async () => {
     const { id } = await 造行("选人");

@@ -5,6 +5,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 规整键 } from "@/lib/agent/direct-write";
+import { 在公海的客户们 } from "./phone-mask";
 
 export const 候选最多 = 5;
 const 最短 = 2;
@@ -18,22 +19,37 @@ export function 名字很像(甲: string, 乙: string): boolean {
   return [...短].length >= 最短 && 长.includes(短);
 }
 
-/** 除了这位之外、我看得见的重名 / 很像的客户 id（重名排前，最多 5 位）；这位自己看不见 / 不在 = 空 */
+/**
+ * 除了这位之外、我看得见的重名 / 很像的客户 id（最多 5 位）。
+ * 先单独精确查同名（不被「前两个字相同」的几百位挤掉），再补很像的；排序：我能写的在前、公海的在后，各自同名在前、再按建档先后。
+ * 这位自己看不见 / 不在 = 空
+ */
 export async function 像的客户们(客户id: string): Promise<string[]> {
   const 本 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { name: true } });
   if (!本) return [];
   const 键 = 规整键(本.name);
   if (!键) return [];
-  const 头 = [...本.name.trim()].slice(0, 最短).join("");
-  const 行们 = await prisma.customer.findMany({
-    where: { id: { not: 客户id }, name: { contains: 头 } },
-    select: { id: true, name: true, createdAt: true },
-    orderBy: { createdAt: "asc" },
-    take: 300,
-  });
-  const 像 = 行们.filter((r) => 名字很像(本.name, r.name));
-  像.sort((x, y) => Number(规整键(y.name) === 键) - Number(规整键(x.name) === 键));
-  return 像.slice(0, 候选最多).map((r) => r.id);
+  const 选 = { id: true, name: true, createdAt: true } as const;
+  // 同名：精确等于，单独查（不受下面「前两个字相同」那 300 位上限影响）；公海同名要多取一些，才排得出「自己能写的在前」
+  const 同名 = await prisma.customer.findMany({ where: { id: { not: 客户id }, name: 本.name }, select: 选, orderBy: { createdAt: "asc" }, take: 200 });
+  const 同名ids = new Set(同名.map((r) => r.id));
+  let 像: typeof 同名 = [];
+  const 先 = 同名.length >= 候选最多 ? await 在公海的客户们(同名.map((r) => r.id)) : null;
+  // 能写的同名已经够 5 位：不用再补很像的
+  if (!先 || 同名.filter((r) => !先.has(r.id)).length < 候选最多) {
+    const 头 = [...本.name.trim()].slice(0, 最短).join("");
+    const 行们 = await prisma.customer.findMany({
+      where: { id: { not: 客户id, notIn: [...同名ids] }, name: { contains: 头 } },
+      select: 选,
+      orderBy: { createdAt: "asc" },
+      take: 300,
+    });
+    像 = 行们.filter((r) => 名字很像(本.name, r.name));
+  }
+  const 全 = [...同名.map((r) => ({ ...r, 同: 规整键(r.name) === 键 ? 0 : 1 })), ...像.map((r) => ({ ...r, 同: 规整键(r.name) === 键 ? 0 : 1 }))];
+  const 公海 = await 在公海的客户们(全.map((r) => r.id));
+  全.sort((x, y) => Number(公海.has(x.id)) - Number(公海.has(y.id)) || x.同 - y.同 || x.createdAt.getTime() - y.createdAt.getTime());
+  return 全.slice(0, 候选最多).map((r) => r.id);
 }
 
 /** 换人写入前再核一次：换的这位必须还在最初那位的候选里（走调用人范围，看不见的不在）。返回 null = 可以；否则一句原因 */

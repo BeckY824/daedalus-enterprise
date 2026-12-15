@@ -11,10 +11,17 @@ vi.mock("@/lib/capability", () => ({ 新功能开着: (k: string) => 开关.get(
 vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), 读能力开关: (k: string) => 开关.get(k) }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
-vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
+vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true }) }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+// 真写入链（applyProposal → saveFollowUp）要认得当前人：身份取自测试里建的那位销售
+vi.mock("@/lib/auth", async (原) => ({
+  ...(await 原<object>()),
+  requireUser: async () => ({ id: 我, name: "becky", email: "me", role: "SALES", title: "" }),
+}));
 
 import { 处理卡片回调, type 回调依赖 } from "@/lib/enterprise/feishu-card-action";
 import { 存态, 读卡片态, 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
+import { 项目钮字 } from "@/lib/enterprise/feishu-card";
 import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/lib/enterprise/feishu-project-pick";
 import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -91,8 +98,8 @@ describe("判项目", () => {
     expect(r && r.种 === "不能" && r.话).toContain("先建一个项目");
   });
   it("一个：单个，写明名字", async () => {
-    await 建项目("项目甲");
-    expect(await 判()).toEqual({ 种: "单个", 项目名: "项目甲" });
+    const 甲 = await 建项目("项目甲");
+    expect(await 判()).toEqual({ 种: "单个", 项目名: "项目甲", 项目id: 甲.id });
   });
   it("几个：多个，带阶段；超过 5 个只列 5 个并记下还有几个", async () => {
     for (let i = 0; i < 7; i++) await 建项目(`项目${i}`);
@@ -274,5 +281,93 @@ describe("直写开着（写入前确认关着）：几个项目不许瞎挂", (
     expect(态.模式).toBe("写前确认");
     expect(态.项目?.种).toBe("多个");
     expect(JSON.stringify(发们[0])).toContain("项目乙");
+  });
+});
+
+describe("1216 审后改：单个项目点时重核 / 过期重出 / 转选项目留候选 / 按钮名", () => {
+  /** 写前确认卡，卡上写「将记到项目：甲」（存了甲的 id），行上已定客户 */
+  async function 单个卡行(甲: { id: string; name: string }) {
+    const { 行, 消息号 } = await 选人行();
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    await 存态(行.id, { ...态, 模式: "写前确认", 客户名: "x", 项目: { 种: "单个", 项目名: 甲.name, 项目id: 甲.id } });
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户 } });
+    return { 行, 消息号 };
+  }
+  const 真写 = { 现在: () => T0, 更新卡: async () => {} } as Partial<回调依赖>;
+
+  it("卡上写甲、点之前甲结束了又新建乙：不写，换成写明乙的新卡让人再点（走真写入链）", async () => {
+    const 甲 = await 建项目("项目甲");
+    const { 行, 消息号 } = await 单个卡行(甲);
+    await defaultClient.project.update({ where: { id: 甲.id }, data: { result: "丢单" } });
+    const 乙 = await 建项目("项目乙");
+    await 跑(点(消息号, "write"), 真写);
+    expect(await defaultClient.followUp.count()).toBe(0);
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.模式).toBe("写前确认");
+    expect(态.项目).toMatchObject({ 种: "单个", 项目名: "项目乙", 项目id: 乙.id });
+    // 再点一次（这回卡上写的就是乙）：真写入，记到乙
+    await 跑(点(消息号, "write"), 真写);
+    expect(await defaultClient.followUpProject.count({ where: { projectId: 乙.id } })).toBe(1);
+    expect(await defaultClient.followUpProject.count({ where: { projectId: 甲.id } })).toBe(0);
+  });
+
+  it("点之前又多了一个项目：不写，换成带按钮的新卡", async () => {
+    const 甲 = await 建项目("项目甲");
+    const { 行, 消息号 } = await 单个卡行(甲);
+    await 建项目("项目丙");
+    await 跑(点(消息号, "write"), 真写);
+    expect(await defaultClient.followUp.count()).toBe(0);
+    expect(读卡片态((await 读(行.id)).draftJson)!.项目?.种).toBe("多个");
+  });
+
+  it("没变：照写，记到卡上写的那个项目", async () => {
+    const 甲 = await 建项目("项目甲");
+    const { 消息号 } = await 单个卡行(甲);
+    await 跑(点(消息号, "write"), 真写);
+        expect(await defaultClient.followUpProject.count({ where: { projectId: 甲.id } })).toBe(1);
+  });
+
+  it("项目选择过 24 小时再点：不写，当场重出一份新清单（出卡时刻是现在）", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 晚 = T0 + 项目选择有效毫秒 + 1000;
+    await 跑(点(消息号, "write", 0), 依赖({ 现在: () => 晚 }));
+    expect(写过).toHaveLength(0);
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    expect(态.项目?.种).toBe("多个");
+    expect(态.项目?.种 === "多个" && 态.项目.选.出卡于).toBe(晚);
+    // 新清单点得动
+    await 跑(点(消息号, "write", 0), 依赖({ 现在: () => 晚 + 1000 }));
+    expect(写过).toHaveLength(1);
+  });
+
+  it("选了客户转选项目后点「不是这位」：原来的候选并回来，不只剩昵称搜出的", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const 另 = await prisma.customer.create({ data: { name: "星河贸易有限公司二", phone: "", salesOwnerId: 我 } });
+    const { 行, 消息号 } = await 选人行();
+    const 旧 = JSON.parse((await 读(行.id)).draftJson!) as Record<string, unknown>;
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...旧, 候选: [客户, 另.id] }) } });
+    await 跑(点(消息号, "pick", 0));
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    const 草 = JSON.parse((await 读(行.id)).draftJson!) as { 候选: string[] };
+    expect(草.候选).toContain(另.id);
+    expect(草.候选).not.toContain(客户);
+  });
+
+  it("项目按钮字：太长只截项目名、阶段保留；同名同阶段加项目编号", () => {
+    const 长 = { id: "p_long1234", 名: "某某超长智能装备制造有限公司华东区二期扩产改造项目名字特别特别长", 辅: "商机 · 方案报价" };
+    const 字 = 项目钮字(长, [长]);
+    expect([...字].length).toBeLessThanOrEqual(40);
+    expect(字).toContain("（商机 · 方案报价）");
+    expect(字).toContain("…");
+    const 甲 = { id: "p_aaaa1111", 名: "同名项目", 辅: "线索 · 潜客培育" };
+    const 乙 = { id: "p_bbbb2222", 名: "同名项目", 辅: "线索 · 潜客培育" };
+    const 丙 = { id: "p_cccc3333", 名: "同名项目", 辅: "商机 · 方案报价" };
+    expect(项目钮字(甲, [甲, 乙, 丙])).toContain("#1111");
+    expect(项目钮字(乙, [甲, 乙, 丙])).toContain("#2222");
+    expect(项目钮字(丙, [甲, 乙, 丙])).not.toContain("#");
   });
 });

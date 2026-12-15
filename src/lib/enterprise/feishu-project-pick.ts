@@ -12,14 +12,14 @@ import { 可记沟通项目们, 定沟通挂哪个项目 } from "@/lib/project/f
 export const 项目按钮上限 = 5;
 /** 项目选择的有效期：出卡后超过它，按钮作废，请到系统里选 */
 export const 项目选择有效毫秒 = 24 * 3600_000;
-export const 项目选择过期话 = "这张卡上的项目选择已过期，请到系统里选项目";
+export const 项目选择过期话 = "这张卡上的项目选择已过期，已按现在的项目重出一份清单，请再点一次";
 export const 项目选择客户变话 = "这张卡的客户已经换了，原来的项目选择作废，请重新选";
 export const 请点项目话 = "这位客户有几个在推项目，请点一个项目按钮";
 
 export type 项目项 = { id: string; 名: string; 辅: string };
 export type 选项目 = { 客户id: string; 项们: 项目项[]; 更多: number; 出卡于: number };
 export type 项目判 =
-  | { 种: "单个"; 项目名: string }
+  | { 种: "单个"; 项目名: string; 项目id?: string }
   | { 种: "多个"; 选: 选项目 }
   | { 种: "不能"; 话: string };
 
@@ -27,7 +27,7 @@ export type 项目判 =
 export async function 判项目(我: SessionUser, 客户id: string, 现在: number): Promise<项目判 | null> {
   if (!企业版()) return null;
   const 们 = await 可记沟通项目们(我, 客户id);
-  if (们.可记.length === 1) return { 种: "单个", 项目名: 们.可记[0].name };
+  if (们.可记.length === 1) return { 种: "单个", 项目名: 们.可记[0].name, 项目id: 们.可记[0].id };
   if (们.可记.length > 1) {
     return {
       种: "多个",
@@ -44,10 +44,19 @@ export async function 判项目(我: SessionUser, 客户id: string, 现在: numb
 }
 
 /** 点项目按钮时重核（纯函数，服务端读卡片态里存的清单）：返回项目 id 或一句原因 */
-export function 认点的项目(选: 选项目 | undefined, 序号: number | null, 行客户id: string | null, 现在: number): { 项目id: string } | { 错: string } {
+export function 认点的项目(选: 选项目 | undefined, 序号: number | null, 行客户id: string | null, 现在: number): { 项目id: string } | { 错: string; 过期?: true } {
   if (!选) return { 错: 请点项目话 };
   if (选.客户id !== 行客户id) return { 错: 项目选择客户变话 };
-  if (现在 - 选.出卡于 > 项目选择有效毫秒 || 现在 < 选.出卡于) return { 错: 项目选择过期话 };
+  if (现在 - 选.出卡于 > 项目选择有效毫秒 || 现在 < 选.出卡于) return { 错: 项目选择过期话, 过期: true };
   const 项 = 序号 === null ? undefined : 选.项们[序号];
   return 项 ? { 项目id: 项.id } : { 错: 请点项目话 };
+}
+
+/**
+ * 点写入前重核「卡上写的项目」还对得上：卡片态里存着出卡时的项目（几个 = 清单，一个 = 它的 id），现在重判一遍。
+ * 对得上 = 返回项目 id；对不上（项目有增减 / 换了 / 都不能记了）= 返回换成的新判，调用方换成新卡让人再点，不写
+ */
+export function 项目对得上(存: 项目判 | undefined, 现判: 项目判 | null): { 项目id: string } | { 换: 项目判 | null } {
+  if (存?.种 === "单个" && 存.项目id && 现判?.种 === "单个" && 现判.项目id === 存.项目id) return { 项目id: 存.项目id };
+  return { 换: 现判 };
 }

@@ -22,6 +22,16 @@ const 要点上限 = 600;
 const 项文上限 = 40;
 
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+/**
+ * 项目按钮字：项目名太长只截项目名、阶段保留；同名同阶段的加项目编号（id 末 4 位）区分
+ */
+export function 项目钮字(p: { id: string; 名: string; 辅: string }, 全部: { id: string; 名: string; 辅: string }[], 上限 = 40): string {
+  const 重 = 全部.some((x) => x.id !== p.id && x.名 === p.名 && x.辅 === p.辅);
+  const 尾 = `${p.辅 ? `（${p.辅}）` : ""}${重 ? ` #${p.id.slice(-4)}` : ""}`;
+  const 留 = Math.max(4, 上限 - [...尾].length);
+  const 名 = [...p.名].length > 留 ? `${[...p.名].slice(0, 留 - 1).join("")}…` : p.名;
+  return `${名}${尾}`;
+}
 const 纯 = (content: string) => ({ tag: "plain_text", content });
 /** 说明小字：内容含不可信文字（客户名、文件名）的也走 plain_text，不会被当 markdown / @ 解析 */
 const 说明 = (content: string) => ({ tag: "div", text: { tag: "plain_text", text_size: "notation", content } });
@@ -141,7 +151,7 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
   // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
   const 写入钮 =
     项?.种 === "多个"
-      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(截(p.辅 ? `${p.名}（${p.辅}）` : p.名, 40)), behaviors: 回调({ act: "write", i }) }))
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i }) }))
       : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),

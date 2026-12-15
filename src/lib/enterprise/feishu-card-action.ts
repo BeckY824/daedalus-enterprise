@@ -25,7 +25,7 @@ import {
   type 卡片态, type 发卡依赖, type 抢到,
 } from "./feishu-card-flow";
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
-import { 判项目, 认点的项目 } from "./feishu-project-pick";
+import { 判项目, 认点的项目, 项目对得上, type 项目判 } from "./feishu-project-pick";
 import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 拼文 } from "./wechat-zip";
 import { 卡片刚记的能撤, 卡片撤销过时话, 能改这条沟通, 本人限时改挡 } from "./follow-perm";
@@ -306,8 +306,17 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       let 项目id: string | undefined;
       if (态.项目?.种 === "多个") {
         const 认 = 认点的项目(态.项目.选, 点.i, 行.customerId, 现在);
-        if ("错" in 认) return { 败: 认.错 };
+        if ("错" in 认) {
+          // 过了有效期：当场按现在的项目重出一份新清单，不写、不只说「已过期」
+          if (认.过期) return 换新项目卡(态, 行.customerId, 我, 现在, 认.错);
+          return { 败: 认.错 };
+        }
         项目id = 认.项目id;
+      } else if (态.项目?.种 === "单个" && 态.项目.项目id) {
+        // 「只有一个项目」也点时重核：现在还是同一个才写；对不上（项目有增减 / 换了）换成新卡让人再点，不写，免得卡上写甲写进乙
+        const 对 = 项目对得上(态.项目, await 判项目(我, 行.customerId!, 现在).catch(() => null));
+        if ("换" in 对) return 换新项目卡(态, 行.customerId, 我, 现在, "这位客户的项目有变化，请看清项目再点一次", 对.换);
+        项目id = 对.项目id;
       }
       return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, 写卡, 态.要点, 项目id, 现在);
     }
@@ -322,7 +331,10 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       return 写入(入站id, 态, cid, 点, 我, 依赖, 写卡, 要点, undefined, 现在);
     }
     case "notthis": {
-      const 候 = (await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[])).filter((c) => c !== 行.customerId);
+      // 转选项目时留住了原来的候选：点错这位后并回来，不只剩昵称搜出来的那几位
+      const 昵称们 = await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[]);
+      const 原候选 = 读草稿(行.draftJson)?.候选 ?? [];
+      const 候 = [...new Set([...原候选, ...昵称们])].filter((c) => c !== 行.customerId);
       const 原因 = "没认出是哪位客户，请选一位";
       const 旧 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>;
       const AI要点 = String((读草稿(行.draftJson)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
@@ -332,6 +344,14 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
   }
   return { 败: "不支持的操作" };
+}
+
+/** 项目对不上 / 过期：按现在的项目换一份新卡（几个出按钮、一个写明、都不能记就说原话），不写 */
+async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: SessionUser, 现在: number, 话: string, 已判?: 项目判 | null): Promise<结果> {
+  const 判 = 已判 !== undefined ? 已判 : await 判项目(我, 客户id ?? "", 现在).catch(() => null);
+  if (!判) return { 败: 话 };
+  if (判.种 === "不能") return { 败: 判.话 || 话 };
+  return { 态: { ...态, 项目: 判 }, 提示: 话 };
 }
 
 async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["行"], 我: SessionUser, 依赖: 回调依赖): Promise<结果> {
@@ -466,14 +486,14 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
 }
 
 
-const 去项目 = (态: 卡片态): 卡片态 => {
+export const 去项目 = (态: 卡片态): 卡片态 => {
   const { 项目: _p, 记到项目: _q, ...余 } = 态;
   void _p;
   void _q;
   return 余 as 卡片态;
 };
 
-async function 记到哪个项目(跟进id: string): Promise<string | null> {
+export async function 记到哪个项目(跟进id: string): Promise<string | null> {
   const 链 = await prisma.followUpProject.findUnique({ where: { followUpId: 跟进id }, select: { project: { select: { name: true } } } });
   return 链?.project?.name ?? null;
 }
@@ -484,6 +504,6 @@ async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 
   const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, 项目: 判 };
   新.勾 = 项们of({ ...新, 勾: undefined as never }).map((i) => i.键).concat(新.去文字 ? [] : ["text"]);
   const 旧 = JSON.parse(draftJson ?? "{}") as Record<string, unknown>;
-  await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
+  await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
   return { 态: 新 };
 }

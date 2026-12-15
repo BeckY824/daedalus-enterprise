@@ -130,14 +130,14 @@ describe("换人后现值重新带上（T-0392 补）", () => {
     const 新 = await 造("星河贸易", 甲, 2);
     const 无关 = await 造("晨光贸易", 甲, 3);
     const 值 = await 以谁的身份(甲, () => 取换人现值(原.id, 新.id));
-    expect(值?.followStatus).toBe(新.followStatus);
+    expect(值 && "值" in 值 && 值.值.followStatus).toBe(新.followStatus);
     expect(await 以谁的身份(甲, () => 取换人现值(原.id, 无关.id))).toBeNull();
   });
 
   it("换人后、写之前被同事改了：拦住，不盖掉", async () => {
     const 原 = await 造("星河贸易", 甲, 1);
     const 新 = await 造("星河贸易", 甲, 2);
-    const 值 = (await 以谁的身份(甲, () => 取换人现值(原.id, 新.id)))!;
+    const 值 = ((await 以谁的身份(甲, () => 取换人现值(原.id, 新.id))) as { 值: Record<string, string> }).值;
     await defaultClient.customer.update({ where: { id: 新.id }, data: { followStatus: "已签约" } });
     const r = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id, 值)));
     expect(r.ok).toBe(false);
@@ -147,10 +147,60 @@ describe("换人后现值重新带上（T-0392 补）", () => {
   it("换人后没被改：照常写；没带现值的换人改状态：拒（不绕开核对）", async () => {
     const 原 = await 造("星河贸易", 甲, 1);
     const 新 = await 造("星河贸易", 甲, 2);
-    const 值 = (await 以谁的身份(甲, () => 取换人现值(原.id, 新.id)))!;
+    const 值 = ((await 以谁的身份(甲, () => 取换人现值(原.id, 新.id))) as { 值: Record<string, string> }).值;
     const 缺 = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id)));
     expect(缺.ok).toBe(false);
     const 好 = await 以谁的身份(甲, () => applyProposal(改状态卡(新.id, 原.id, 值)));
     expect(好.ok, JSON.stringify(好)).toBe(true);
+  });
+});
+
+describe("1216 审后改：重名列全 / 公海不外泄 / 负责人显示", () => {
+  it("前两个字相同的客户超过 300 位：同名的照样排进候选（同名单独精确查）", async () => {
+    await prisma.customer.createMany({ data: Array.from({ length: 305 }, (_, i) => ({ name: `星河${i}号店`, phone: "", salesOwnerId: 甲, customerNo: 1000 + i })) });
+    const c = await 造("星河贸易", 甲, 1);
+    const 同名 = await 造("星河贸易", 甲, 2);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toContain(同名.id);
+  });
+
+  it("公海里的同名占满 5 位：我能写的（很像的）排在公海前面，不被挤掉", async () => {
+    const c = await 造("星河贸易", 甲, 1);
+    const 公海们: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const g = await 造("星河贸易", 甲, 10 + i);
+      await prisma.customerPool.create({ data: { customerId: g.id } });
+      公海们.push(g.id);
+    }
+    const 能写 = await 造("星河贸易有限公司", 甲, 50);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toHaveLength(5);
+    expect(ids[0]).toBe(能写.id);
+    expect(ids.slice(1).every((x) => 公海们.includes(x))).toBe(true);
+  });
+
+  it("取换人现值：换到公海客户 = 不返回现值（名字 / 备注 / 电话都没有），说先领取", async () => {
+    const 原 = await 造("星河贸易", 甲, 1);
+    const 公 = await prisma.customer.create({ data: { name: "星河贸易", phone: "13800138000", remark: "私密备注", salesOwnerId: 甲, customerNo: 2 } });
+    await prisma.customerPool.create({ data: { customerId: 公.id } });
+    const r = await 以谁的身份(甲, () => 取换人现值(原.id, 公.id));
+    expect(r && "话" in r && r.话).toContain("先领取");
+    const 文 = JSON.stringify(r);
+    expect(文).not.toContain("私密备注");
+    expect(文).not.toContain("13800138000");
+    expect(r && "值" in r).toBe(false);
+  });
+
+  it("候选上公海客户的负责人写「公海」，不露占位账号名", async () => {
+    const { 无负责人占位名 } = await import("@/lib/pool");
+    const 占 = await prisma.user.create({ data: { email: "ph@t", name: 无负责人占位名, role: "SALES", title: "销售", password: "x" } });
+    await prisma.entMember.create({ data: { userId: 占.id, bizRole: "sales" } });
+    const c = await 造("星河贸易", 甲, 1);
+    const g = await prisma.customer.create({ data: { name: "星河贸易", phone: "", salesOwnerId: 占.id, customerNo: 2 } });
+    await prisma.customerPool.create({ data: { customerId: g.id } });
+    const r = await 以谁的身份(甲, () => 取候选客户们(c.id));
+    const 文 = r!.候选.find((x) => x.id === g.id)!.文;
+    expect(文).toContain("负责人公海");
+    expect(文).not.toContain(无负责人占位名);
   });
 });

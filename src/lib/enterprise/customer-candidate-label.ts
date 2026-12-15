@@ -4,6 +4,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 客户编号显示 } from "@/lib/customer-no";
+import { 负责人显示名 } from "@/lib/pool";
 import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 
 const 按钮宽 = 34;
@@ -21,7 +22,7 @@ export async function 候选按钮文们(ids: string[]): Promise<string[]> {
       continue;
     }
     const 日 = await prisma.followUp.findFirst({ where: { customerId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }).catch(() => null);
-    const 区分 = [c.salesOwner?.name ? `负责人${c.salesOwner.name}` : "", 日 ? `跟进${new Date(日.createdAt.getTime() + 8 * 3600_000).toISOString().slice(5, 10)}` : ""].filter(Boolean);
+    const 区分 = [c.salesOwner?.name ? `负责人${负责人显示名(c.salesOwner.name)}` : "", 日 ? `跟进${new Date(日.createdAt.getTime() + 8 * 3600_000).toISOString().slice(5, 10)}` : ""].filter(Boolean);
     const 尾 = ` · ${客户编号显示({ id, customerNo: c.customerNo })}${区分.length ? ` · ${区分[0]}` : ""}`;
     const 名 = 公海名打码(c.name, 公海.has(id));
     const 留 = Math.max(4, 按钮宽 - [...尾].length);
