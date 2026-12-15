@@ -87,7 +87,7 @@ describe("撤销自动分配：整批还原", () => {
     expect(await 通知()).toHaveLength(0);
     // 已读的：再分、先读掉、再撤，通知留着
     const r2 = 成了(await 以(总管, () => 自动分配线索(p, { 项目: true, 原负责人: 乙.id })));
-    await prisma.entNotice.updateMany({ where: { userId: 甲.id, kind: "自动分配" }, data: { readAt: new Date("2000-01-01T00:00:00Z") } });
+    await prisma.entNotice.updateMany({ where: { userId: 甲.id, kind: "自动分配" }, data: { readAt: new Date(1_000_000_000_000) } });
     expect(await 以(总管, () => 撤销自动分配(p, r2.还原))).toEqual({ ok: true });
     expect(await 通知()).toHaveLength(1);
   });

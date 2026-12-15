@@ -80,7 +80,7 @@ describe("撤销改负责人：收回接手人还没读的分给你通知", () =
   it("已读的不动", async () => {
     const a = await 客户(甲.id);
     const r = await 转([a], 丙);
-    await prisma.entNotice.updateMany({ where: { userId: 丙.id }, data: { readAt: new Date() } });
+    await prisma.entNotice.updateMany({ where: { userId: 丙.id }, data: { readAt: new Date(1_000_000_000_000) } });
     const 撤 = await 以谁的身份(总管.id, () => 撤销改负责人(r.原值!, 丙.id, r.带过来));
     expect(撤).toMatchObject({ ok: true, updated: 1 });
     expect(await 分配通知(丙.id)).toHaveLength(1);
@@ -149,7 +149,7 @@ describe("撤销公海分配：收回接手人还没读的公海分给你通知"
     const c2 = await 公海客户();
     const r2 = await 分配公海([c2], 丙.id);
     if (!r2.ok) throw new Error(r2.error);
-    await prisma.entNotice.updateMany({ where: { userId: 丙.id }, data: { readAt: new Date() } });
+    await prisma.entNotice.updateMany({ where: { userId: 丙.id }, data: { readAt: new Date(1_000_000_000_000) } });
     expect(await 撤销公海("分配", r2.原负责人!, r2.带过来, r2.给谁?.id, r2.公海项目)).toMatchObject({ ok: true, updated: 1 });
     expect(await 分配通知(丙.id)).toHaveLength(1);
   });
