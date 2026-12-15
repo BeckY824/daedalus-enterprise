@@ -1,0 +1,121 @@
+/**
+ * 飞书消息卡片（JSON 2.0，T-0389 C）：只拼 JSON，不碰库、不发消息（发 / 更新走 feishu-push，失败退回文字回执）。
+ * 三种：
+ *   1 已写入：客户名 + AI 要点 + 表单（聊天文字 / 每张图 / 每个视频 / 每个文件各一个勾选，默认全勾）+「按勾选更新」+「撤销这条跟进」，有待办卡再给「记下这条待办」；
+ *   2 没认出 / 重名：候选最多 5 位按钮（只传序号）+「到系统里搜客户」链接；
+ *   3 写入前确认：「认出是 xx，要写入吗」+ 勾选 +「写入」+「不是这位」。
+ * 回调 value 只带 act / 序号，不带任何客户、跟进、附件 id（回调里的 id 不可信，落地时一律从库里的入站行取）。
+ * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
+ */
+export type 勾选项 = { 键: string; 文: string; 勾: boolean };
+export type 卡片 = Record<string, unknown>;
+
+export const 候选上限 = 5;
+const 要点上限 = 600;
+const 项文上限 = 40;
+
+const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+const 纯 = (content: string) => ({ tag: "plain_text", content });
+const 说明 = (content: string) => ({ tag: "markdown", text_size: "notation", content });
+const 回调 = (value: Record<string, unknown>) => [{ type: "callback", value }];
+
+/** 勾选项的键：text / img-序号 / video-序号 / file-序号（序号 = 暂存清单里的序号） */
+export const 键of = (类: "图片" | "视频" | "文件", 序号: number) => `${类 === "图片" ? "img" : 类 === "视频" ? "video" : "file"}-${序号}`;
+export function 读键(键: string): { 类: "文字" | "图片" | "视频" | "文件"; 序号: number } | null {
+  if (键 === "text") return { 类: "文字", 序号: -1 };
+  const m = /^(img|video|file)-(\d{1,4})$/.exec(键);
+  return m ? { 类: m[1] === "img" ? "图片" : m[1] === "video" ? "视频" : "文件", 序号: Number(m[2]) } : null;
+}
+
+export function 勾选项们(x: {
+  文字条数: number;
+  附件们: { 类: "图片" | "视频" | "文件"; 序号: number; 名: string; 识出?: string | null }[];
+  勾?: ReadonlySet<string>;
+}): 勾选项[] {
+  const 勾 = (k: string) => (x.勾 ? x.勾.has(k) : true);
+  const 出: 勾选项[] = [];
+  if (x.文字条数 > 0) 出.push({ 键: "text", 文: `聊天文字 ${x.文字条数} 条`, 勾: 勾("text") });
+  let 张 = 0;
+  for (const a of x.附件们) {
+    const k = 键of(a.类, a.序号);
+    if (a.类 === "图片") {
+      张++;
+      const 字 = (a.识出 ?? "").replace(/\s+/g, " ").trim();
+      出.push({ 键: k, 文: 字 ? `图片 ${张}：${截(字, 14)}（原图存附件）` : `图片 ${张}（没识出字，原图存附件）`, 勾: 勾(k) });
+    } else 出.push({ 键: k, 文: `${a.类}《${截(a.名, 项文上限)}》`, 勾: 勾(k) });
+  }
+  return 出;
+}
+
+const 语音行 = (v?: { 段数: number; 总秒: number }) => (v && v.段数 > 0 ? [说明(`有 ${v.段数} 段语音（共 ${v.总秒} 秒）微信没有导出声音，要记的请打字补一句。`)] : []);
+
+function 勾选表单(项们: 勾选项[], 按钮: object[]): object {
+  return {
+    tag: "form",
+    name: "勾选",
+    elements: [
+      ...项们.map((x) => ({ tag: "checker", name: x.键, checked: x.勾, text: 纯(x.文) })),
+      ...按钮,
+    ],
+  };
+}
+
+const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
+const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
+
+export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+  const 没存 = x.没存 ?? [];
+  return 壳(头("green", "已写入跟进"), [
+    { tag: "markdown", content: `客户：**${x.客户名}**` },
+    { tag: "markdown", content: `**AI 要点**\n${截(x.要点, 要点上限)}` },
+    { tag: "hr" },
+    勾选表单(x.项们, [
+      { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
+    ]),
+    ...(没存.length ? [说明(`没存进附件：${没存.map((n) => `《${截(n.名, 项文上限)}》${截(n.原因, 30)}`).join("；")}`)] : []),
+    ...语音行(x.语音),
+    ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
+    { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },
+    说明("不想留的取消勾选后点「按勾选更新」；全不勾 = 撤销这条跟进。"),
+  ]);
+}
+
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean }): 卡片 {
+  const 名们 = x.候选名们.slice(0, 候选上限);
+  return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
+    { tag: "markdown", content: x.原因 },
+    ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(截(n, 30)), width: "fill", behaviors: 回调({ act: "pick", i }) })),
+    ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
+    说明(x.收到),
+    ...语音行(x.语音),
+  ]);
+}
+
+export function 卡_写前确认(x: { 客户名: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number } }): 卡片 {
+  return 壳(头("blue", "认出了客户，要写入吗"), [
+    { tag: "markdown", content: `认出是 **${x.客户名}**，要写入吗？` },
+    勾选表单(x.项们, [
+      { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
+    ]),
+    { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis" }) },
+    ...语音行(x.语音),
+  ]);
+}
+
+/** 点完以后的结果卡（没有按钮，防再点） */
+export function 卡_结果(x: { 标题: string; 色?: "green" | "grey" | "orange"; 正文: string }): 卡片 {
+  return 壳(头(x.色 ?? "grey", x.标题), [{ tag: "markdown", content: x.正文 }]);
+}
+
+/** 发送用的消息体（msg_type=interactive，content 是卡片 JSON 字符串） */
+export function 卡消息体(卡: 卡片): { msg_type: "interactive"; content: string } {
+  return { msg_type: "interactive", content: JSON.stringify(卡) };
+}
+
+/** 回调里表单提交的勾选：form_value 里 键 → boolean；只认键合法的，其余忽略 */
+export function 读表单勾选(formValue: unknown, 全部键: string[]): Set<string> {
+  const 勾 = new Set<string>();
+  const v = formValue && typeof formValue === "object" ? (formValue as Record<string, unknown>) : {};
+  for (const k of 全部键) if (v[k] === true || v[k] === "true") 勾.add(k);
+  return 勾;
+}
