@@ -1,13 +1,14 @@
 /**
  * 5.1 飞书机器人首通 · 「待确认」列表的读与两个动作（只收、只看，不写跟进 / 客户记录；写入另排一单）。
  *
- * 谁能看哪条（E-1083 收窄）：系统管理员看全部；其他人只看自己发的（发送人飞书号绑的是自己）。
+ * 谁能看哪条（E-1083 收窄）：系统管理员看全部；其他人只看自己发的（没配乙：发送人飞书号绑的是自己；配了乙：行上 draftJson 记的成员id 是自己，
+ * 不外呼飞书；没记成员id 的行——没绑定 / 暂时查不到——只有管理员看得到）。
  *   认不出 / 多候选的草稿只给发送人本人看（含系统管理员，管理员能看到但不能替发送人挑客户）。
  * 动作：忽略（discarded）、标为已看（seen）只改入站表状态；「挑客户写入」只有发送人本人能点，只能挑本人看得见的客户，
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
-import { 我的发送号们, 发送人姓名 } from "./feishu-identity";
+import { 我的发送号们, 读行成员id, 成员id预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { prisma } from "@/lib/prisma";
@@ -16,6 +17,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
+import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -88,10 +90,18 @@ const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson
 
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
 
-/** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的飞书号发的 */
+type 本人判 = { 乙: boolean; 号们: Set<string> };
+/** 本人判：配了乙 = 行上成员id；没配乙 = 库里 feishuOpenId（同以前）。不外呼飞书 */
+async function 取本人判(meId: string): Promise<本人判> {
+  if (读机器人配置().状态 !== "没配") return { 乙: true, 号们: new Set() };
+  return { 乙: false, 号们: new Set(await 我的发送号们(meId)) };
+}
+const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
+  判.乙 ? 读行成员id(r.draftJson) === meId : 判.号们.has(r.senderExternalId ?? "");
+
+/** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的（见 是本人的） */
 async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行[], 上限: number): Promise<入站行[]> {
-  // 本人的发送号们：没配乙 = 库里 feishuOpenId；配了乙 = 按 union_id 认出是本人的乙 open_id（feishu-identity）
-  const 我的号们 = new Set(await 我的发送号们(me.id));
+  const 判 = await 取本人判(me.id);
   // 范围内的客户 / 项目（带范围的 prisma：和客户列表、项目列表同一套可见规则）
   const 客户ids = [...new Set(候选.map((r) => r.customerId).filter((x): x is string => Boolean(x)))];
   const 项目ids = [...new Set(候选.map((r) => r.projectId).filter((x): x is string => Boolean(x)))];
@@ -104,23 +114,31 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   const 候选ids = [...new Set([...草稿们.values()].flatMap((d) => d?.候选 ?? []))];
   const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
   const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: c.name, 编号: 客户编号显示(c) }]));
-  const 过 = 候选.filter((r) => 管理员 || 我的号们.has(r.senderExternalId ?? "")).slice(0, 上限);
-  // 发送人：按飞书号反查成员姓名，查不到显示「外部 / 未绑定」
-  const 号们 = [...new Set(过.map((r) => r.senderExternalId).filter((x): x is string => Boolean(x)))];
+  const 过 = 候选.filter((r) => 管理员 || 是本人的(r, 判, me.id)).slice(0, 上限);
+  // 发送人姓名：没配乙按飞书号反查；配了乙按行上记的成员id查库（含已停用的，管理员列表仍显示姓名），都不外呼飞书
   const 姓名表 = new Map<string | null, string>();
-  if (读机器人配置().状态 === "没配") {
+  if (!判.乙) {
+    const 号们 = [...new Set(过.map((r) => r.senderExternalId).filter((x): x is string => Boolean(x)))];
     const 成员们 = await 分段查(号们, (段) => prisma.user.findMany({ where: { feishuOpenId: { in: 段 } }, select: { feishuOpenId: true, name: true } }));
     for (const u of 成员们) 姓名表.set(u.feishuOpenId, u.name);
-  } else {
-    // 配了乙：发送号是乙的 open_id，按行上事件里的 union_id 认成员
-    for (const 号 of 号们) {
-      const 名 = await 发送人姓名(号, 过.find((r) => r.senderExternalId === 号)?.rawContent ?? "");
-      if (名) 姓名表.set(号, 名);
-    }
   }
+  const 成员名表 = new Map<string, string>();
+  if (判.乙) {
+    const ids = [...new Set(过.map((r) => 读行成员id(r.draftJson)).filter((x): x is string => Boolean(x)))];
+    const 成员们 = await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
+    for (const u of 成员们) 成员名表.set(u.id, u.name);
+  }
+  const 发送人of = (r: 入站原行): string => {
+    if (!r.senderExternalId) return "—";
+    if (!判.乙) return 姓名表.get(r.senderExternalId) || "外部 / 未绑定";
+    const 成员 = 读行成员id(r.draftJson);
+    if (成员 && 成员名表.get(成员)) return 成员名表.get(成员)!;
+    const 因 = 读草稿(r.draftJson)?.原因;
+    return 因 === 原因查不到 || 因 === 原因查不到权限 ? "暂时未能确认身份" : "外部 / 未绑定";
+  };
   return 过.map((r) => ({
     id: r.id,
-    发送人: r.senderExternalId ? 姓名表.get(r.senderExternalId) || "外部 / 未绑定" : "—",
+    发送人: 发送人of(r),
     时间: r.receivedAt.toISOString(),
     摘要: 入站摘要(r.rawContent) || "—",
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
@@ -128,7 +146,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     状态: r.status,
     原因: 草稿们.get(r.id)?.原因 ?? "",
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
-    能挑: r.status === "draft" && r.senderExternalId !== null && 我的号们.has(r.senderExternalId) && Boolean(草稿们.get(r.id)?.文),
+    能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && Boolean(草稿们.get(r.id)?.文),
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
@@ -139,12 +157,16 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
 export async function 待确认列表(me: 当前人): Promise<入站行[]> {
   if (!飞书直写开着()) return [];
   const 管理员 = await 是管理员(me);
-  let 发送人条件: { AND: { OR: { senderExternalId: string }[] }[] } | Record<string, never> = {};
+  let 发送人条件: { AND: { OR: ({ senderExternalId: string } | { draftJson: { contains: string } })[] }[] } | Record<string, never> = {};
   if (!管理员) {
-    // 非管理员：在查询里就按发送人飞书号筛（不先取 N 条再过滤）；没有自己的发送号 = 空（配了乙时发送号是乙的 open_id，按 union_id 认出）
-    const 号们 = await 我的发送号们(me.id);
-    if (!号们.length) return [];
-    发送人条件 = { AND: [{ OR: 号们.map((号) => ({ senderExternalId: 号 })) }] }; // 号们 ≤ 200（我的发送号们 的上限），不会过 999
+    if (读机器人配置().状态 !== "没配") {
+      // 配了乙：在查询里按行上成员id预筛（contains 只当预筛，筛可见里再精确比成员id）；不外呼飞书
+      发送人条件 = { AND: [{ OR: [{ draftJson: { contains: 成员id预筛(me.id) } }] }] };
+    } else {
+      const 号们 = await 我的发送号们(me.id);
+      if (!号们.length) return [];
+      发送人条件 = { AND: [{ OR: 号们.map((号) => ({ senderExternalId: 号 })) }] };
+    }
   }
   const 状态们: readonly string[] = 管理员 ? [...待确认列表状态们, ...管理员加看状态们] : 待确认列表状态们;
   const 候选 = await prisma.inboundCommunicationIngest.findMany({
@@ -201,8 +223,8 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };
   const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id, channel: "feishu", status: "draft" } });
-  const 我的号们 = new Set(await 我的发送号们(me.id));
-  if (!行 || !我的号们.has(行.senderExternalId)) return { ok: false, error: "这条消息不存在或你无权处理" };
+  const 判 = await 取本人判(me.id);
+  if (!行 || !是本人的(行, 判, me.id)) return { ok: false, error: "这条消息不存在或你无权处理" };
   const 草稿 = 读草稿(行.draftJson);
   if (!草稿?.文) return { ok: false, error: "这条消息没有可写入的文字" };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });

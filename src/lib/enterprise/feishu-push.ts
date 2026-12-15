@@ -110,6 +110,11 @@ async function 拿令牌(c: 推送凭据, 换新 = false): Promise<string> {
   }
 }
 
+/** 通讯录真查超时后调：丢掉这个应用「挂住的取令牌」，免得队列里下一条也被它拖住（不动已缓存的有效令牌，日常推送不受影响） */
+export function 放弃在拿令牌(c: 推送凭据) {
+  令牌在拿.delete(令牌键(c));
+}
+
 /** 网页 JSAPI 鉴权签名（feishu-jsapi.ts，录音实测页用）和推送共用一份租户令牌缓存 */
 export const 飞书租户令牌 = (c: 推送凭据, 换新 = false) => 拿令牌(c, 换新);
 

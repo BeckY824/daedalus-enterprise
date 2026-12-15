@@ -6,7 +6,7 @@
  *
  * 环境变量（四项，值不进日志、不进报错）：
  *   ENT_FEISHU_BOT_APP_ID / ENT_FEISHU_BOT_APP_SECRET / ENT_FEISHU_BOT_ENCRYPT_KEY / ENT_FEISHU_BOT_VERIFICATION_TOKEN
- * 判定：有 APP_ID = 配了乙。配了但缺 SECRET、或 ENCRYPT_KEY 与 VERIFICATION_TOKEN 两项都缺 = 不全（回调 503，不落回甲）；
+ * 判定：有 APP_ID = 配了乙。配了但缺 SECRET、或缺 ENCRYPT_KEY（只配 VERIFICATION_TOKEN 不算齐）= 不全（回调 503，不落回甲）；
  * 没有 APP_ID = 没配乙，一切照旧走甲。
  */
 export type 机器人凭据 = { appId: string; appSecret: string; encryptKey: string | null; verificationToken: string | null };
@@ -20,6 +20,6 @@ export function 读机器人配置(env: Record<string, string | undefined> = pro
   const appSecret = 取(env.ENT_FEISHU_BOT_APP_SECRET);
   const encryptKey = 取(env.ENT_FEISHU_BOT_ENCRYPT_KEY);
   const verificationToken = 取(env.ENT_FEISHU_BOT_VERIFICATION_TOKEN);
-  if (!appSecret || (!encryptKey && !verificationToken)) return { 状态: "不全" };
+  if (!appSecret || !encryptKey) return { 状态: "不全" };
   return { 状态: "齐", 凭据: { appId, appSecret, encryptKey, verificationToken } };
 }

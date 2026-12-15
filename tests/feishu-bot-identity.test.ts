@@ -60,8 +60,8 @@ const 配乙 = () => {
   vi.stubEnv("ENT_FEISHU_APP_ID", "cli_jia");
   vi.stubEnv("ENT_FEISHU_APP_SECRET", "jia_secret");
 };
-const 落 = (sender: string, rawContent: string, status = "draft") =>
-  prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `bi${++seq}`, senderExternalId: sender, rawContent, status, draftJson: JSON.stringify({ 文: "原文", 卡: null, 候选: [], 原因: "x" }) } });
+const 落 = (sender: string, rawContent: string, status = "draft", 成员id?: string) =>
+  prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `bi${++seq}`, senderExternalId: sender, rawContent, status, draftJson: JSON.stringify({ 文: "原文", 卡: null, 候选: [], 原因: "x", ...(成员id ? { 成员id } : {}) }) } });
 
 beforeEach(async () => {
   await resetDb();
@@ -151,22 +151,23 @@ describe("认发送人（配了乙）", () => {
 });
 
 describe("飞书消息页列表：senderExternalId 是乙 open_id", () => {
-  it("配了乙：本人看得到自己的行（按 union_id 认），看不到别人的和查不到的；没配乙回归：按甲 open_id", async () => {
+  it("配了乙：本人看得到行上记了自己成员id 的行（不外呼飞书），看不到别人的和没记成员id 的；没配乙回归：按甲 open_id", async () => {
     配乙(); 假飞书();
-    通讯录[联2] = { code: 0, open_id: "ou_jia_other_person" };
-    const 自己 = await 落(乙号, 事件原文(联, 乙号, "om_a"));
-    await 落(乙号2, 事件原文(联2, 乙号2, "om_b"));
+    const 别人 = await prisma.user.create({ data: { email: "o2", name: "别人", title: "销售", role: "SALES", password: "x", feishuOpenId: "ou_jia_other_person" } });
+    const 自己 = await 落(乙号, 事件原文(联, 乙号, "om_a"), "draft", 我id);
+    await 落(乙号2, 事件原文(联2, 乙号2, "om_b"), "draft", 别人.id);
     await 落("ou_bot_side_3", 事件原文("on_unknown", "ou_bot_side_3", "om_c"));
     const 列 = await 待确认列表(我);
     expect(列.map((x) => x.id)).toEqual([自己.id]);
     expect(列[0]).toMatchObject({ 发送人: "becky" });
-    expect(await 我的发送号们(我id)).toEqual([乙号]);
+    expect(查询次数).toBe(0);
+    expect(await 我的发送号们(我id)).toEqual([甲号]);
     // 回归：没配乙时 senderExternalId = 甲 open_id 的行照旧可见
     vi.stubEnv("ENT_FEISHU_BOT_APP_ID", "");
     const 老 = await 落(甲号, "{}");
     expect((await 待确认列表(我)).map((x) => x.id)).toEqual([老.id]);
   });
-  it("配了乙、通讯录权限不足：列表不放行任何行（不猜）", async () => {
+  it("配了乙、行上没记成员id（没绑定 / 暂时查不到）：本人不放行（不猜、不外呼）", async () => {
     配乙(); 假飞书();
     通讯录[联] = { code: 99991672, status: 400 };
     await 落(乙号, 事件原文(联, 乙号));

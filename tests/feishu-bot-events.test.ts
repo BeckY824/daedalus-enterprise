@@ -76,14 +76,15 @@ afterEach(() => {
 afterAll(() => prisma.$disconnect());
 
 describe("乙凭据判定", () => {
-  it("没 APP_ID = 没配；有 APP_ID 缺 SECRET = 不全；两把验证密钥都缺 = 不全；只有一把 = 齐", () => {
+  it("没 APP_ID = 没配；有 APP_ID 缺 SECRET = 不全；缺 ENCRYPT_KEY（含只配 TOKEN）= 不全；只配 ENCRYPT_KEY = 齐", () => {
     expect(读机器人配置({}).状态).toBe("没配");
     expect(读机器人配置({ ENT_FEISHU_BOT_APP_SECRET: "s", ENT_FEISHU_BOT_ENCRYPT_KEY: "k" }).状态).toBe("没配");
     expect(读机器人配置({ ENT_FEISHU_BOT_APP_ID: "a", ENT_FEISHU_BOT_ENCRYPT_KEY: "k" }).状态).toBe("不全");
     expect(读机器人配置({ ENT_FEISHU_BOT_APP_ID: "a", ENT_FEISHU_BOT_APP_SECRET: "s" }).状态).toBe("不全");
-    expect(读机器人配置({ ENT_FEISHU_BOT_APP_ID: "a", ENT_FEISHU_BOT_APP_SECRET: "s", ENT_FEISHU_BOT_VERIFICATION_TOKEN: " t " })).toEqual({
+    expect(读机器人配置({ ENT_FEISHU_BOT_APP_ID: "a", ENT_FEISHU_BOT_APP_SECRET: "s", ENT_FEISHU_BOT_VERIFICATION_TOKEN: " t " }).状态).toBe("不全");
+    expect(读机器人配置({ ENT_FEISHU_BOT_APP_ID: "a", ENT_FEISHU_BOT_APP_SECRET: "s", ENT_FEISHU_BOT_ENCRYPT_KEY: " k " })).toEqual({
       状态: "齐",
-      凭据: { appId: "a", appSecret: "s", encryptKey: null, verificationToken: "t" },
+      凭据: { appId: "a", appSecret: "s", encryptKey: "k", verificationToken: null },
     });
   });
 });
@@ -130,6 +131,12 @@ describe("/api/feishu/events 配了乙", () => {
   it("配了但两把验证密钥都缺 → 503", async () => {
     乙环境({ ENT_FEISHU_BOT_ENCRYPT_KEY: "", ENT_FEISHU_BOT_VERIFICATION_TOKEN: "" });
     const r = await POST(请求(JSON.stringify({ type: "url_verification", challenge: "c" }), 乙钥));
+    expect(r.status).toBe(503);
+  });
+
+  it("只配 VERIFICATION_TOKEN 没配 ENCRYPT_KEY → 判不全，503", async () => {
+    乙环境({ ENT_FEISHU_BOT_ENCRYPT_KEY: "" });
+    const r = await POST(请求(JSON.stringify({ type: "url_verification", token: 乙码, challenge: "c" }), 乙钥));
     expect(r.status).toBe(503);
   });
 

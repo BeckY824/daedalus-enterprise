@@ -18,7 +18,8 @@ import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
 import { 挑客户写入 } from "./feishu-inbox";
-import { 认发送人, 取UnionId, type 认人依赖 } from "./feishu-identity";
+import { 认发送人, 取UnionId, 读行成员id, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
+import { 读机器人配置 } from "./feishu-bot";
 import {
   抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
   type 卡片态, type 发卡依赖, type 抢到,
@@ -43,9 +44,9 @@ export type 回调依赖 = 发卡依赖 & {
   搜昵称?: (名: string, 我: string) => Promise<string[]>;
   /** 删附件前核一遍权限 / 时限（只读不动）：null = 能删 */
   能删附件?: (附件id: string, 跟进id: string) => Promise<string | null>;
-  /** 改内容前核权限 / 时限（只读不动）：null = 能改 */
   /** 测试注入：配了乙时 union_id → 甲 open_id 的查询与时钟（不连真飞书） */
   认人?: 认人依赖;
+  /** 改内容前核权限 / 时限（只读不动）：null = 能改 */
   能改内容?: (我: SessionUser, 跟进: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }, 现在: Date) => Promise<string | null>;
 };
 
@@ -101,10 +102,17 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   const 行 = await 找卡(点.消息号);
   if (!行) return { 响应: 吐("error", "这张卡找不到了，请到系统里操作") };
   if (!行.senderExternalId || 行.senderExternalId !== 点.openId) return { 响应: 吐("error", "这张卡不是你的，不能代点") };
-  // 点的人 = 发送人（乙 open_id 比对，上一行）；再认成员：配了乙时用行上存的（验过签的）事件里的 union_id 查甲 open_id
-  const 认 = await 认发送人({ openId: 点.openId, unionId: 取UnionId(行.rawContent) ?? 取UnionId(事件) }, 依赖.认人);
-  if (!认.ok && 认.原因 === "暂时查不到") return { 响应: 吐("error", "暂时没能确认你的身份（通讯录查询没成功），请稍后再点") };
-  const 我 = 认.ok ? 认.我 : null;
+  // 点的人 = 发送人（乙 open_id 比对，上一行）；再认成员：配了乙且行上记了成员id → 直接按成员id查库（在职、绑定还在，不等飞书）；
+  // 行上没记的才走 认发送人（用行上存的、验过签的事件里的 union_id 查甲 open_id，同步段总限 2 秒，超时当「暂时没能确认」）
+  const 行成员 = 读机器人配置().状态 !== "没配" ? 读行成员id(行.draftJson) : null;
+  let 我: SessionUser | null;
+  if (行成员) {
+    我 = await 按成员id读(行成员);
+  } else {
+    const 认 = await 认发送人({ openId: 点.openId, unionId: 取UnionId(行.rawContent) ?? 取UnionId(事件) }, { ...依赖.认人, 总限毫秒: 依赖.认人?.总限毫秒 ?? 卡片认人总限毫秒 });
+    if (!认.ok && 认.原因 === "暂时查不到") return { 响应: 吐("error", "暂时没能确认你的身份（通讯录查询没成功），请稍后再点") };
+    我 = 认.ok ? 认.我 : null;
+  }
   if (!我) return { 响应: 吐("error", "你的账号已停用或没有绑定，不能操作") };
   const 草 = 读草稿(行.draftJson);
   const 态0 = 读卡片态(行.draftJson);

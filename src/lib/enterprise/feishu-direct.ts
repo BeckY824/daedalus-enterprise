@@ -11,7 +11,8 @@
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
-import { 读成员, 认发送人, 取UnionId, type 认人依赖 } from "./feishu-identity";
+import { 读成员, 认发送人, 取UnionId, 记成员id, 读行成员id, 盖成员id, 成员键, type 认人依赖 } from "./feishu-identity";
+import { 读机器人配置 } from "./feishu-bot";
 import { runAgent, AI写不了 } from "@/lib/agent/run";
 import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
@@ -187,18 +188,21 @@ export function 兜底卡(
   } as unknown as Proposal;
 }
 
-const 存草稿 = (d: 草稿) => JSON.stringify({ ...d, 文: d.文.slice(0, 20000) });
+/** 存草稿会整个替换 draftJson，行上记的「成员id」（认出发送人时记的）要带着走 */
+const 存草稿 = (d: 草稿, 成员id: string | null = null) => 盖成员id(JSON.stringify({ ...d, 文: d.文.slice(0, 20000) }), 成员id);
+const 行上成员id = async (id: string) => 读行成员id((await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson);
 
 async function 收尾(
   id: string,
   状态: "draft" | "confirmed" | "failed" | "pending",
   额外: { draft?: 草稿; customerId?: string; followUpId?: string } = {},
 ) {
+  const 成员id = 额外.draft ? await 行上成员id(id) : null;
   await prisma.inboundCommunicationIngest.update({
     where: { id },
     data: {
       status: 状态,
-      ...(额外.draft ? { draftJson: 存草稿(额外.draft) } : {}),
+      ...(额外.draft ? { draftJson: 存草稿(额外.draft, 成员id) } : {}),
       ...(额外.customerId ? { customerId: 额外.customerId } : {}),
       ...(额外.followUpId ? { followUpId: 额外.followUpId } : {}),
     },
@@ -233,6 +237,7 @@ export async function 处理入站消息(
     }
     const 认 = await 认发送人({ openId: 行.senderExternalId, unionId: 取UnionId(行.rawContent) }, 依赖.认人);
     进度.读成员完 = true;
+    if (认.ok) await 记成员id(id, 认.我.id); // 页面和页上动作按这个成员id判，不再外呼飞书
     if (!认.ok && 认.原因 === "暂时查不到") {
       // 配了乙、通讯录权限不足 / 网络错 / 事件没带 union_id：不认人、不写，回执说清是「暂时查不到」（和「没绑定」分开）
       await 收尾(id, "pending", {
@@ -268,15 +273,22 @@ export async function 处理入站消息(
     return await 代某人跑(我, () =>
       以谁的身份(我.id, async () => {
         const 接口 = 依赖.接口 ?? 真飞书接口();
-        const 谁 = async (号: string) =>
-          (号
-            ? (
-                await prisma.user.findFirst({
-                  where: { feishuOpenId: 号 },
-                  select: { name: true },
-                })
-              )?.name
-            : undefined) ?? "对方";
+        // 合并转发里的人名：本人 = 我.name；配乙时其他同事按库里已有入站行（乙 open_id → 行上成员id）认，认不出写「对方」；
+        // 配乙时不再拿乙的号去查 feishuOpenId（乙的号和甲的不是一套）
+        const 配乙 = 读机器人配置().状态 !== "没配";
+        const 谁 = async (号: string) => {
+          if (!号) return "对方";
+          if (号 === 行.senderExternalId) return 我.name;
+          if (!配乙) return (await prisma.user.findFirst({ where: { feishuOpenId: 号 }, select: { name: true } }))?.name ?? "对方";
+          const 候 = await prisma.inboundCommunicationIngest.findMany({ where: { channel: "feishu", senderExternalId: 号, draftJson: { contains: `"${成员键}":` } }, orderBy: { receivedAt: "desc" }, take: 20, select: { draftJson: true } });
+          for (const r of 候) {
+            const 成员 = 读行成员id(r.draftJson);
+            if (!成员) continue;
+            const u = await prisma.user.findUnique({ where: { id: 成员 }, select: { name: true } });
+            if (u?.name) return u.name;
+          }
+          return "对方";
+        };
         const 取 = await 事件取文字(行.rawContent, {
           接口,
           识图: 依赖.识图 ?? 服务器识图,
@@ -459,6 +471,7 @@ export async function 处理入站消息(
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
     const 取到 = 进度.已取文 !== null;
     const 只读 = 是只读错(e);
+    const 成员id = await 行上成员id(id).catch(() => null);
     const 草 = 存草稿({
       文: 进度.已取文 ?? "",
       卡: null,
@@ -468,7 +481,7 @@ export async function 处理入站消息(
         : 取到
         ? "处理出错，请挑客户后再写"
         : "处理出错，没能取到消息文字，请重新转发",
-    });
+    }, 成员id);
     let 落成 = true;
     await prisma.inboundCommunicationIngest
       .updateMany({
