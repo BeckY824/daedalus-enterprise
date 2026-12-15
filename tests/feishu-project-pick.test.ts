@@ -498,6 +498,9 @@ describe("T-0408 点的项目已不在推：不写，按现在的清单换新卡
     expect((await 读(行.id)).status).toBe("draft");
     await 建项目("项目丙");
     await 跑(await 点写(消息号), 真写);
+    expect(await defaultClient.followUp.count()).toBe(0); // 第一下只换成「将记到项目」，不写
+    expect(JSON.stringify(画卡(读卡片态((await 读(行.id)).draftJson)!, [], null))).toContain("将记到项目：项目丙");
+    await 跑(await 点写(消息号), 真写);
     expect(await defaultClient.followUp.count()).toBe(1);
   });
 
@@ -740,6 +743,50 @@ describe("T-0408 复审：随机顺序测试查出的几处", () => {
     await 跑(再点);
     expect(写过).toHaveLength(1);
     expect(JSON.stringify(更新们)).toContain("撤销这条跟进");
+  });
+
+  it("先建项目的卡：建了项目后点写入，先换成「将记到项目：某某」不写，再点一次才写", async () => {
+    const { 行, 消息号 } = await 选人行();
+    // 客户一个项目都没有时发出的「先建项目」写前确认卡
+    const 判0 = await 判();
+    expect(判0?.种).toBe("不能");
+    const 草0 = JSON.parse((await 读(行.id)).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户 } });
+    await 存态(行.id, { ...读卡片态(JSON.stringify(草0))!, 模式: "写前确认", 客户名: "x", ...(判0 ? { 项目: 判0 } : {}), 消息号 });
+    const 旧钮 = await 点写(消息号);
+    await 建项目("项目丁");
+    await 跑(旧钮);
+    expect(写过).toHaveLength(0);
+    expect(读卡片态((await 读(行.id)).draftJson)!.项目).toMatchObject({ 种: "单个", 项目名: "项目丁" });
+    expect(JSON.stringify(更新们)).toContain("将记到项目：项目丁");
+    await 跑(await 点写(消息号));
+    expect(写过).toHaveLength(1);
+  });
+
+  it("跟进写成了、收尾才出错：消息认走刚写成的那条，再点不写第二条", async () => {
+    const 项 = await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 钮 = await 点写(消息号, 0);
+    const 再点 = await 点写(消息号, 0);
+    const 写完抛错: Partial<回调依赖> = {
+      写卡: async (_u, c) => {
+        写过.push(c);
+        const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: String((c as { content?: string }).content ?? ""), status: "已完成", customerId: (c as { customerId: string }).customerId, ownerId: 我 } });
+        await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: (c as { projectId: string }).projectId, node: "潜客培育" } });
+        throw new Error("库没通");
+      },
+    };
+    void 项;
+    await 跑(钮, 依赖(写完抛错)).catch(() => {});
+    expect(await defaultClient.followUp.count()).toBe(1);
+    const 后 = await 读(行.id);
+    expect(后.status).toBe("confirmed");
+    expect(后.followUpId).toBeTruthy();
+    await 跑(再点, 依赖(写完抛错));
+    expect(await defaultClient.followUp.count()).toBe(1);
+    expect(写过).toHaveLength(1);
   });
 
   it("选了客户但换卡请求失败：再点一次，卡刷成选项目的样子", async () => {

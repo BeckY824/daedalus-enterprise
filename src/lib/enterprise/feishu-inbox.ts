@@ -20,6 +20,7 @@ import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
+import { 认刚写成的跟进 } from "./feishu-recent-followup";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -235,6 +236,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   if (!草稿?.文) return { ok: false, error: "这条消息没有可写入的文字" };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!客户) return { ok: false, error: "找不到这位客户，或你没有权限" };
+  const 占于 = new Date();
   const 占 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "draft" }, data: { status: "processing" } });
   if (占.count === 0) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {
@@ -263,7 +265,18 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     }
     return { ok: false, error: 写.ok ? "写入没有成功" : 写.error };
   } catch (e) {
+    // 跟进可能已经写成、只是收尾出错：退回待写前先认一下刚写成的那条（本人、同一客户、同样的字、占位之后建的、没被别的消息认走），认得就走「已写入」，再点不会写第二条
+    const 刚写成 = await 认刚写成的跟进(me.id, id, 客户.id, 草稿卡正文(草稿), 占于).catch(() => null);
+    if (刚写成) {
+      const 记上 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 刚写成 } }).catch(() => ({ count: 0 }));
+      if (记上.count > 0) return { ok: true, message: "已记" };
+    }
     await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "draft" } }).catch(() => {});
     throw e;
   }
 }
+
+const 草稿卡正文 = (草: NonNullable<ReturnType<typeof 读草稿>>): string => {
+  const 卡 = 草.卡 as { kind?: string; content?: string } | null | undefined;
+  return 卡 && 卡.kind === "add_followup" && typeof 卡.content === "string" ? 卡.content : 草.文;
+};

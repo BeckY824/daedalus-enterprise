@@ -46,8 +46,8 @@ const 步数 = Number(process.env.FUZZ_STEPS ?? 30);
 const 全跑 = process.env.FUZZ_ALL === "1";
 /** 查错时先放过 ⑥ 看别的：FUZZ_ONLY=①②③④⑤ */
 const 查六 = (process.env.FUZZ_ONLY ?? "⑥").includes("⑥");
-/** 查库失败落在点击后的第 1～N 次取数。默认 3 = 都在写成之前；FUZZ_DB=8 会落到「跟进已写成、收尾才出错」，T-0408 复审时那一段会写出第二条（未修，另记） */
-const 查库深 = Number(process.env.FUZZ_DB ?? 3);
+/** 查库失败落在点击后的第 1～N 次取数。默认 20，连「跟进已写成、收尾才出错」那一段也覆盖（T-0408 复审时那里会写出第二条，已修）；FUZZ_DB=3 只测写成之前 */
+const 查库深 = Number(process.env.FUZZ_DB ?? 20);
 /** 挂过的种子：固定下来当回归用例 */
 const 固定种子: number[] = [412788, 927523, 1141336]; // T-0408：点旧卡写进别的项目（前两个红在 70b033a8，后一个红在 2b189ddd）
 const T0 = 1_800_000_000_000;
