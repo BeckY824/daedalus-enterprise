@@ -68,22 +68,28 @@ export const 字段规则: {
     /发\s*票\s*号\s*码\s*[:：]?\s*(\d{20}|\d{8})(?!\d)/,
     /(?<![\d])No\.?\s*[:：]?\s*(\d{8})(?!\d)/i,
     /(?<!\d)(\d{20})(?!\d)/,
+    // 英文发票：Invoice No. / Invoice Number / Invoice #
+    /Invoice\s*(?:No\.?|Number|#)\s*[:：]?\s*([A-Z0-9][A-Z0-9\-\/]{2,29})(?![A-Z0-9])/i,
   ],
   // 数电票没有发票代码，认不出就空
   发票代码: [/发\s*票\s*代\s*码\s*[:：]?\s*(\d{12}|\d{10})(?!\d)/],
-  // 价税合计（小写）：先认「价税合计 … (小写) ¥x」，再认「(小写) ¥x」；最后兜底取全页最大的 ¥ 金额（价税合计 ≥ 其余各格，见 兜底金额）
+  // 价税合计（小写）：先认「价税合计 … (小写) ¥x」，再认「(小写) ¥x」；没有这类标签就给 null（不猜全页最大的 ¥：钱宁可空着让财务填）
   金额: [
     new RegExp(String.raw`价\s*税\s*合\s*计[^\n]*?[(（]\s*小\s*写\s*[)）]\s*[:：]?\s*[¥$€£]?\s*${数}`),
     new RegExp(String.raw`[(（]\s*小\s*写\s*[)）]\s*[:：]?\s*[¥$€£]?\s*${数}`),
     new RegExp(String.raw`价\s*税\s*合\s*计[^\n¥$€£]*[¥$€£]\s*${数}`),
+    // 英文发票：Total Amount / Grand Total / Amount Due 后面带两位小数的数（不认光写 Total 的明细行）
+    /(?:Grand\s+Total|Total\s+Amount(?:\s+Due)?|Amount\s+Due|Invoice\s+Total)\s*(?:\([A-Z]{3}\))?\s*[:：]?\s*(?:USD|CNY|RMB|EUR|GBP|HKD|JPY|[$€£¥])?\s*(\d[\d,]*\.\d{2})(?!\d)/i,
   ],
   开票日期: [
     /开\s*票\s*日\s*期\s*[:：]?\s*(\d{4}\s*[年\-/.]\s*\d{1,2}\s*[月\-/.]\s*\d{1,2})/,
     /(?<!\d)(\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2})\s*日/,
+    // 英文发票：Invoice Date / Date: March 8, 2023 | 8 Mar 2023 | 2023-03-08（Due Date 不算）
+    /(?<!Due\s)(?<![A-Za-z])Date\s*[:：]?\s*([A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}\s+[A-Za-z]{3,9}\.?,?\s+\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2})/i,
   ],
   // 第一个「名称」是购买方（版式左 / 上为购方、右 / 下为销方）；货物名称、项目名称、服务名称不算
   购方名: [
-    /(?<![务物目])名\s*称\s*[:：]\s*([^\n]+?)(?=\s+名\s*称\s*[:：]|\s+销(?:\s|$)|\s+统一社会信用代码|\s+纳税人识别号|\s+地\s*址|\s+开户行|\s+电\s*话|\s*\n|$)/,
+    /(?<![务物目])名\s*称\s*[:：]\s*([^\n]+?)(?=\s+名\s*称\s*[:：]|\s+销(?:\s|$)|\s+销\s*售\s*方|\s+购\s*买\s*方|\s+开\s*票\s*日\s*期|\s+发\s*票\s*(?:号\s*码|代\s*码)|\s+统一社会信用代码|\s+纳税人识别号|\s+地\s*址|\s+开户行|\s+电\s*话|\s*\n|$)/,
   ],
 };
 
@@ -112,27 +118,30 @@ const 首中 = (文: string, 规则: RegExp[]): string | null => {
   return null;
 };
 
+const 月名 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 function 日期(s: string | null): string | null {
   if (!s) return null;
-  const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(s);
-  if (!m) return null;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  let y: number, mo: number, d: number;
+  const 英 = /^(?:([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s+(\d{4})|(\d{1,2})\s+([A-Za-z]{3,9})\.?,?\s+(\d{4}))$/.exec(s.trim());
+  if (英) {
+    const 月 = 月名.indexOf((英[1] ?? 英[5]).slice(0, 3).toLowerCase()) + 1;
+    if (!月) return null;
+    [y, mo, d] = [Number(英[3] ?? 英[6]), 月, Number(英[2] ?? 英[4])];
+  } else {
+    const m = /(\d{4})\D+(\d{1,2})\D+(\d{1,2})/.exec(s);
+    if (!m) return null;
+    [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  }
   const t = new Date(Date.UTC(y, mo - 1, d));
   if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
   return `${String(y).padStart(4, "0")}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
-function 兜底金额(文: string): number | null {
-  let 最大: number | null = null;
-  for (const m of 文.matchAll(/[¥$€£]\s*(\d[\d,]*\.\d{2})(?!\d)/g)) {
-    const n = 取数(m[1]);
-    if (n !== null && (最大 === null || n > 最大)) 最大 = n;
-  }
-  return 最大;
-}
-
+/** 部首补充区里会被字体写进 PDF 文字层的常见字（NFKC 管不到这一区） */
+const 部首表: Record<string, string> = { "⻘": "青", "⻓": "长", "⻢": "马", "⻔": "门", "⻛": "风", "⻜": "飞", "⻅": "见", "⻉": "贝", "⻩": "黄", "⻬": "齐", "⻤": "鬼", "⻨": "麦", "⻙": "韦", "⻚": "页", "⻝": "食", "⻰": "龙", "⻳": "龟" };
 function 购方(文: string): string | null {
-  const v = 首中(文, 字段规则.购方名)?.replace(/\s+/g, " ").trim();
+  // 文字层 / OCR 常把中文逐字拆开（「石 桥」）：两个汉字之间的空格去掉；康熙部首补充区的字（⻘ 等）换回常用字
+  const v = 首中(文, 字段规则.购方名)?.replace(/[\u2e80-\u2eff]/g, (c) => 部首表[c] ?? c).replace(/\s+/g, " ").replace(/(?<=[\u2e80-\u9fff（）]) (?=[\u2e80-\u9fff（）])/g, "").trim();
   if (!v || v.length < 2 || v.length > 80) return null;
   // 「名称：」后面直接是别的格子的标题（值被 OCR 拆到别处）：不猜
   if (/^(统一社会信用代码|纳税人识别号|地址|开户行|电话)/.test(v)) return null;
@@ -148,7 +157,7 @@ export function 认字段(行们: string[]): 发票字段 {
   出.发票号码 = 首中(文, 字段规则.发票号码);
   出.发票代码 = 首中(文, 字段规则.发票代码);
   const 金 = 首中(文, 字段规则.金额);
-  出.金额 = (金 !== null ? 取数(金) : null) ?? 兜底金额(文);
+  出.金额 = 金 !== null ? 取数(金) : null;
   出.开票日期 = 日期(首中(文, 字段规则.开票日期));
   出.购方名 = 购方(文);
   出.币种 = 币种线索.find((x) => x.词.test(文))?.码 ?? (出.金额 !== null && 税票字样.test(文) ? "CNY" : null);
