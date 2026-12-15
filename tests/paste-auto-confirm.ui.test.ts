@@ -3,7 +3,7 @@
  *   带 自动确认 只提交一次，且调用带 来源「粘贴直写」（只进审计）；
  *   撤销后重挂载、写入中切走再切回、失败后重挂载：都不再自动提交；
  *   能确认为假（要选项目）不提交，之后补齐字段也不自动提交；
- *   ProposalBatch 多卡（直写只在单卡）不自动提交；手动点确认不带来源。
+ *   ProposalBatch 多卡：不带 自动确认卡id 不提交；带了（待办卡 + 跟进卡）只自动提交那张跟进卡 1 次、写入中切走再切回不重交，待办卡等人点；手动点确认不带来源。
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "paste-auto-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;(window.__交过=window.__交过||[]).push(p.kind);window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -45,13 +45,15 @@ beforeAll(async () => {
     const 包=(x)=><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col">{x}</div></BusinessProvider></App></ConfigProvider>;
     window.__render=(自动=true)=>root.render(包(<ProposalCard proposal={卡('p1')} 记号="home:t1:p1" 自动确认={自动}/>));
     window.__批=()=>root.render(包(<ProposalBatch proposals={[卡('p1'),卡('p2')]} 记号前缀="home:t2"/>));
+    const 待办=(id)=>({id,kind:'add_plan',customerId:'c1',customerName:'某某贸易有限公司',reason:'x',subject:'回访',plannedAt:new Date(946861200000).toISOString(),method:'电话'});
+    window.__批直写=()=>root.render(包(<ProposalBatch proposals={[待办('p0'),卡('p1')]} 记号前缀="home:t3" 自动确认卡id="p1"/>));
     window.__卸=()=>root.render(<div id="空"/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type W = { __render: (a?: boolean) => void; __批: () => void; __卸: () => void };
+type W = { __render: (a?: boolean) => void; __批: () => void; __批直写: () => void; __卸: () => void };
 async function open(可选: unknown, 额外: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -129,5 +131,35 @@ it("没带自动确认：不提交；ProposalBatch 多卡：不提交", async ()
     expect(await 次(page)).toBe(0);
     await page.evaluate(() => (window as unknown as W).__批()); await 等一下(page);
     expect(await 次(page)).toBe(0);
+  } finally { await page.close(); }
+});
+
+const 交过 = (page: import("playwright").Page) => page.evaluate(() => (Reflect.get(window, "__交过") as string[] | undefined) ?? []);
+
+it("首页多卡（待办卡 + 跟进卡）：只自动提交跟进卡 1 次，待办卡等人点", async () => {
+  const { page, errors } = await open(一个项目);
+  try {
+    await page.evaluate(() => (window as unknown as W).__批直写());
+    await page.waitForFunction(() => Reflect.get(window, "__交次") === 1);
+    await 等一下(page);
+    expect(await 次(page)).toBe(1);
+    expect(await 交过(page)).toEqual(["add_followup"]);
+    expect(await page.evaluate(() => Reflect.get(window, "__选项"))).toMatchObject({ 来源: "粘贴直写" });
+    // 待办卡还没写：页面上仍有可点的确认按钮
+    expect(await page.locator(".prop-ok").count()).toBeGreaterThan(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("首页多卡：写入中切走再切回不重交", async () => {
+  const { page } = await open(一个项目, { __慢: 600 });
+  try {
+    await page.evaluate(() => (window as unknown as W).__批直写());
+    await page.waitForFunction(() => Reflect.get(window, "__交次") === 1);
+    await page.evaluate(() => (window as unknown as W).__卸());
+    await page.evaluate(() => (window as unknown as W).__批直写());
+    await page.waitForTimeout(1200);
+    expect(await 次(page)).toBe(1);
+    expect(await 交过(page)).toEqual(["add_followup"]);
   } finally { await page.close(); }
 });

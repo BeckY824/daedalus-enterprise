@@ -13,6 +13,7 @@ import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户 } f
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 const 滚动 = { overflowX: "auto" } as const;
 const 表样式 = { width: "100%", tableLayout: "fixed", minWidth: 900 } as const;
+const 附名列 = { maxWidth: 240 } as const;
 const 全宽 = { width: "100%" } as const;
 const 列宽 = (w: number) => ({ width: w }) as const;
 const 时间文 = (iso: string) =>
@@ -29,7 +30,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       设本地((旧) => (动作 === "忽略" ? 旧.filter((x) => x.id !== id) : 旧.map((x) => (x.id === id ? { ...x, 状态: "seen" } : x))));
     });
   const [选, 设选] = useState<Record<string, string>>({});
-  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string }[]>>({});
+  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string }[]>>({});
   const 搜 = (id: string, q: string) =>
     void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
   const 写 = (id: string) =>
@@ -62,7 +63,14 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                 <tr key={r.id}>
                   <td style={省略}><Tooltip title={r.发送人}><span>{r.发送人}</span></Tooltip></td>
                   <td style={省略}>{时间文(r.时间)}</td>
-                  <td style={省略}><Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip></td>
+                  <td style={省略}>
+                    {r.附件数 > 0 ? (
+                      <Tooltip title={<div style={附名列}>{r.附名们.map((n, i) => <div key={i} style={省略}>{n}</div>)}{r.附件数 > r.附名们.length ? <div>…共 {r.附件数} 个</div> : null}</div>}>
+                        <Tag className="fi-attach-tag">附件 {r.附件数}</Tag>
+                      </Tooltip>
+                    ) : null}
+                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip>
+                  </td>
                   <td style={省略}>
                     {r.能挑 ? (
                       <Select
@@ -74,7 +82,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.name }))}
+                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.编号 ? `${c.name} · ${c.编号}` : c.name }))}
                       />
                     ) : null}
                     {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}

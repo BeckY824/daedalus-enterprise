@@ -15,11 +15,14 @@ import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
+import { 读机器人配置 } from "./feishu-bot";
 import { 落入站消息 } from "./inbound-ingest";
 
 export type 飞书事件凭据 = {
   encryptKey: string | null;
   verificationToken: string | null;
+  /** 配了乙（收消息机器人）时才有：事件 header.app_id 必须等于它；没配乙 = null，不校验（和以前一样） */
+  appId?: string | null;
 };
 
 export class 飞书验签错 extends Error {}
@@ -70,6 +73,13 @@ function 读凭据项(库值: unknown): string | null {
  * encryptKey 与 verificationToken 两项都未配置时返回 null（调用方回 503）。
  */
 export async function 读飞书事件凭据(): Promise<飞书事件凭据 | null> {
+  // 配了乙（ENT_FEISHU_BOT_*）：验签解密只认乙的 key / token；配得不全 = 当没配（503），绝不落回甲的库里配置
+  const 乙 = 读机器人配置();
+  if (乙.状态 === "不全") return null;
+  if (乙.状态 === "齐") {
+    const { appId, encryptKey, verificationToken } = 乙.凭据;
+    return { encryptKey, verificationToken, appId };
+  }
   // 读原始配置（不走 读连接配置：它把解不开的密文字段直接删掉，分不出「没配」和「解不开」）
   const c = (await getSetting<Record<string, unknown>>(连接键("feishu"))) ?? {};
   const encryptKey = 读凭据项(c.encryptKey ?? c.encrypt_key);
@@ -236,7 +246,7 @@ const 未配凭据响应: 飞书事件响应 = {
   status: 503,
   body: {
     error:
-      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken）",
+      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken；或收消息机器人的配置不全）",
   },
 };
 
@@ -329,6 +339,12 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
     }
   }
 
+  // 配了乙：事件必须是乙这个应用发来的（header.app_id 对不上 / 没带 = 拒；v1 的 url_verification 没有 header，放过）
+  if (凭据.appId && 事件.type !== "url_verification") {
+    const 头A = 是对象(事件.header) ? 事件.header : null;
+    if (!头A || !有值(头A.app_id) || !安全相等(头A.app_id.trim(), 凭据.appId)) return 失败;
+  }
+
   if (事件.type === "url_verification") {
     if (typeof 事件.challenge !== "string") {
       return { status: 400, body: { error: "url_verification 缺少 challenge" } };
@@ -337,6 +353,19 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   }
 
   const 头 = 是对象(事件.header) ? 事件.header : null;
+  // 卡片点击回调（card.action.trigger）：3 秒内回 toast（HTTP 200），后台处理完再更新卡片；原消息事件行为不变
+  if (头 && 头.event_type === "card.action.trigger") {
+    try {
+      const { 处理卡片回调 } = await import("./feishu-card-action");
+      const { 挂后台推 } = await import("./notify");
+      const r = await 处理卡片回调(事件);
+      if (r.后台) 挂后台推(r.后台);
+      return { status: 200, body: r.响应 };
+    } catch (e) {
+      console.error(`[feishu-events] 卡片回调出错 ${e instanceof Error ? e.message : ""}`);
+      return { status: 200, body: { toast: { type: "error", content: "处理出错，请稍后再点" } } };
+    }
+  }
   const eventId = 头 && 有值(头.event_id) ? 头.event_id.trim() : 有值(事件.uuid) ? 事件.uuid.trim() : "";
   if (!eventId) {
     return { status: 400, body: { error: "缺少 event_id" } };

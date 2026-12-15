@@ -34,6 +34,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海超时收回明细, type 超时收回明细 } from "./db";
 import { 系统 } from "./timeout";
 import { 每天清一次 } from "@/lib/enterprise/soft-delete";
+import { 每天清飞书暂存 } from "@/lib/enterprise/feishu-card-flow";
 import { 钟上到期提醒明细, type 到期提醒明细 } from "@/lib/enterprise/due-notice";
 import { 挂起移交作废 } from "@/lib/enterprise/handover-expire";
 import { 关闭未审完挂靠 } from "@/lib/enterprise/attach-approval";
@@ -152,6 +153,9 @@ export function 启动夜扫(间隔毫秒 = 60_000, 先等?: Promise<unknown>): 
       // 功能使用计数 180 天清理（1215A-15）：一天一次，北京 00:05 后、避开备份窗口
       .then(() => 盯夜扫任务("使用计数清理", () => 钟上清使用计数(现在)))
       .then(() => undefined, (e) => console.error("[使用计数] 180 天清理出错，下一遍再试", e))
+      // 飞书转来的微信附件暂存：满 7 天没挑 / 已处理的清掉，一天一遍（沿用这个钟，不新造定时）
+      .then(() => 盯夜扫任务("飞书暂存清理", () => 每天清飞书暂存(现在)))
+      .then(() => undefined, (e) => console.error("[飞书暂存] 清理出错，下一遍再试", e))
       // 回收站到期清理：和超时回收各管各的，一边出错不拦另一边
       .then(() => 盯夜扫任务("回收站清理", () => (过了夜扫时刻(现在) ? 每天清一次(现在) : null)))
       .then((清) => { r.回收站 = 清 ? Object.values(清).reduce((a, b) => a + b, 0) : 0; })

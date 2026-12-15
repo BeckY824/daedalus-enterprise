@@ -461,7 +461,7 @@ export default function TurnView({
         <div className="prop-list">
           {/* 同一轮 ≥2 张卡并成一张「待确认 N 项」清单；只有 1 张照旧 */}
           {answer.proposals.length >= 2 ? (
-            <ProposalBatch proposals={answer.proposals} 记号前缀={`home:${turn.id}`} 报={报卡} 对话截图={对话截图(turn.id)} />
+            <ProposalBatch proposals={answer.proposals} 记号前缀={`home:${turn.id}`} 自动确认卡id={answer.直写} 报={报卡} 对话截图={对话截图(turn.id)} />
           ) : (
             answer.proposals.map((p) => <ProposalCard key={p.id} proposal={p} 记号={`home:${turn.id}:${p.id}`} 自动确认={answer.直写 === p.id} 报={报卡} 对话截图={对话截图(turn.id)} />)
           )}

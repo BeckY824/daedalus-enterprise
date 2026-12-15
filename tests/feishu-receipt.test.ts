@@ -45,6 +45,7 @@ import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
 import {
   回执已写入,
   回执待挑话,
+  回执AI没跑完话,
   回执未绑成员话,
   回执标题,
   回执没取到文字话,
@@ -177,7 +178,7 @@ describe("飞书入站回执：打码、开关、出错话术、不阻塞", () =
     expect(库?.status).toBe("pending");
   });
 
-  it("出错：已取到文字 → 待挑话；没取到文字 → 请重新转发", async () => {
+  it("出错：出卡出错 → AI 没跑完；没取到文字 → 请重新转发", async () => {
     const 行1 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
     await 处理入站消息(行1.id, {
       出卡: async () => {
@@ -185,7 +186,7 @@ describe("飞书入站回执：打码、开关、出错话术、不阻塞", () =
       },
       回执发: 假发,
     });
-    expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
+    expect(发们.map((x) => x.正文)).toEqual([回执AI没跑完话]);
 
     发们 = [];
     取文字抛 = true;
@@ -326,7 +327,7 @@ describe("飞书入站回执", () => {
     expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
   });
 
-  it("出错（出卡抛错）→ 回待挑话", async () => {
+  it("出错（出卡抛错）→ 回「AI 没跑完，没有写入」", async () => {
     const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
     await 处理入站消息(行.id, {
       出卡: async () => {
@@ -334,19 +335,19 @@ describe("飞书入站回执", () => {
       },
       回执发: 假发,
     });
-    expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
+    expect(发们.map((x) => x.正文)).toEqual([回执AI没跑完话]);
   });
 
-  it("只读账号（写不了）→ 回待挑话", async () => {
+  it("只读账号（写不了）→ 回真话（只能查看、没有写入）", async () => {
     const 行 = await 落(事件("text", { text: "星河贸易有限公司" }));
     await 处理入站消息(行.id, {
       出卡: async () => ({ 卡们: [], 写不了: "只读" }),
       回执发: 假发,
     });
-    expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
+    expect(发们.map((x) => x.正文)).toEqual(["你的账号只能查看，这条没有写入。"]);
   });
 
-  it("写入没成功（无权限）→ 回待挑话，不报已记", async () => {
+  it("写入没成功（无权限）→ 回「认出是…但没写入：原因」，不报已记", async () => {
     const c = await 建客户("星河贸易有限公司");
     const 行 = await 落(事件("text", { text: "星河贸易有限公司报价" }));
     await 处理入站消息(行.id, {
@@ -354,7 +355,7 @@ describe("飞书入站回执", () => {
       写卡: async () => ({ ok: false, error: "你没有权限" }),
       回执发: 假发,
     });
-    expect(发们.map((x) => x.正文)).toEqual([回执待挑话]);
+    expect(发们.map((x) => x.正文)).toEqual(["认出是「星河贸易有限公司」，但没写入：你没有权限"]);
   });
 
   it("未绑成员 → 回未绑话，发给消息里的飞书号", async () => {

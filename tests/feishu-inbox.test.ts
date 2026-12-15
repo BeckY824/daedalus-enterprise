@@ -37,6 +37,7 @@ import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capab
 import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import { 原因查不到 } from "@/lib/enterprise/feishu-receipt-text";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 
 const 销售A = "fi_a";
@@ -195,6 +196,29 @@ describe("审后必改：列表按发送人在查询里筛、管理员加看 pro
       expect(行).not.toContain(败);
     });
     expect((await raw.inboundCommunicationIngest.findUnique({ where: { id: 处 } }))?.status).toBe("processing");
+  });
+
+  it("配了乙：管理员列表里已停用员工的行仍显示姓名；没记成员id 的行显示「外部 / 未绑定」，暂时查不到的如实写", async () => {
+    开关(true);
+    vi.stubEnv("ENT_FEISHU_BOT_APP_ID", "cli_bot");
+    vi.stubEnv("ENT_FEISHU_BOT_APP_SECRET", "s_fake");
+    vi.stubEnv("ENT_FEISHU_BOT_ENCRYPT_KEY", "k_fake_0123456789");
+    try {
+      const 草 = (extra: object) => JSON.stringify({ 文: "x", 卡: null, 候选: [], 原因: "y", ...extra });
+      const 停 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd1", senderExternalId: "ou_bot_1", rawContent: 事件("a"), status: "draft", draftJson: 草({ 成员id: 销售B, 成员甲号: "ou_jia_rebound_away" }) } })).id; // 甲号与 B 当前绑定对不上（改绑过），管理员姓名列仍按成员id 显示
+      const 无 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd2", senderExternalId: "ou_bot_2", rawContent: 事件("b"), status: "pending", draftJson: 草({ 原因: "发送人的飞书号没有绑定系统成员" }) } })).id;
+      const 暂 = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "bd3", senderExternalId: "ou_bot_3", rawContent: 事件("c"), status: "pending", draftJson: 草({ 原因: 原因查不到 }) } })).id;
+      await raw.user.update({ where: { id: 销售B }, data: { active: false } });
+      await 作为(总管, async () => {
+        const 行 = await 待确认列表({ id: 总管 });
+        expect(行.find((r) => r.id === 停)?.发送人).toBe(销售B);
+        expect(行.find((r) => r.id === 无)?.发送人).toBe("外部 / 未绑定");
+        expect(行.find((r) => r.id === 暂)?.发送人).toBe("暂时未能确认身份");
+      });
+    } finally {
+      await raw.user.update({ where: { id: 销售B }, data: { active: true } });
+      vi.unstubAllEnvs();
+    }
   });
 
   it("视图模式（me.视图由 有值）：忽略 / 已看 / 挑客户一律拒绝，状态不变", async () => {

@@ -1,0 +1,415 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`飞书卡片 JSON 2.0 > 写前确认卡快照：写入 + 不是这位 1`] = `
+{
+  "body": {
+    "elements": [
+      {
+        "tag": "div",
+        "text": {
+          "content": "认出是 示例客户，要写入吗？",
+          "tag": "plain_text",
+        },
+      },
+      {
+        "elements": [
+          {
+            "checked": true,
+            "name": "text",
+            "tag": "checker",
+            "text": {
+              "content": "聊天文字 6 条",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "img-0",
+            "tag": "checker",
+            "text": {
+              "content": "图片 1：场地 12m x 18m 层…（原图存附件）",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "img-1",
+            "tag": "checker",
+            "text": {
+              "content": "图片 2（没识出字，原图存附件）",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "video-2",
+            "tag": "checker",
+            "text": {
+              "content": "视频《现场.mp4》",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "file-3",
+            "tag": "checker",
+            "text": {
+              "content": "文件《方案.pdf》",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "behaviors": [
+              {
+                "type": "callback",
+                "value": {
+                  "act": "write",
+                },
+              },
+            ],
+            "form_action_type": "submit",
+            "name": "write",
+            "tag": "button",
+            "text": {
+              "content": "写入",
+              "tag": "plain_text",
+            },
+            "type": "primary",
+          },
+        ],
+        "name": "sel",
+        "tag": "form",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "notthis",
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "不是这位",
+          "tag": "plain_text",
+        },
+        "type": "default",
+      },
+    ],
+  },
+  "config": {
+    "update_multi": true,
+  },
+  "header": {
+    "template": "blue",
+    "title": {
+      "content": "认出了客户，要写入吗",
+      "tag": "plain_text",
+    },
+  },
+  "schema": "2.0",
+}
+`;
+
+exports[`飞书卡片 JSON 2.0 > 已写入卡快照：全勾、表单内有勾选与提交按钮、有撤销与待办 1`] = `
+{
+  "body": {
+    "elements": [
+      {
+        "tag": "div",
+        "text": {
+          "content": "客户：示例客户",
+          "tag": "plain_text",
+        },
+      },
+      {
+        "tag": "div",
+        "text": {
+          "content": "AI 要点：要点一句",
+          "tag": "plain_text",
+        },
+      },
+      {
+        "tag": "hr",
+      },
+      {
+        "elements": [
+          {
+            "checked": true,
+            "name": "text",
+            "tag": "checker",
+            "text": {
+              "content": "聊天文字 6 条",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "img-0",
+            "tag": "checker",
+            "text": {
+              "content": "图片 1：场地 12m x 18m 层…（原图存附件）",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "img-1",
+            "tag": "checker",
+            "text": {
+              "content": "图片 2（没识出字，原图存附件）",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "video-2",
+            "tag": "checker",
+            "text": {
+              "content": "视频《现场.mp4》",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "checked": true,
+            "name": "file-3",
+            "tag": "checker",
+            "text": {
+              "content": "文件《方案.pdf》",
+              "tag": "plain_text",
+            },
+          },
+          {
+            "behaviors": [
+              {
+                "type": "callback",
+                "value": {
+                  "act": "update",
+                },
+              },
+            ],
+            "form_action_type": "submit",
+            "name": "update",
+            "tag": "button",
+            "text": {
+              "content": "按勾选更新",
+              "tag": "plain_text",
+            },
+            "type": "primary",
+          },
+        ],
+        "name": "sel",
+        "tag": "form",
+      },
+      {
+        "tag": "div",
+        "text": {
+          "content": "没存进附件：《炸.bin》超了",
+          "tag": "plain_text",
+          "text_size": "notation",
+        },
+      },
+      {
+        "tag": "div",
+        "text": {
+          "content": "有 1 段语音（共 26 秒）微信没有导出声音，要记的请打字补一句。",
+          "tag": "plain_text",
+          "text_size": "notation",
+        },
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "todo",
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "记下这条待办",
+          "tag": "plain_text",
+        },
+        "type": "default",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "undo",
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "撤销这条跟进",
+          "tag": "plain_text",
+        },
+        "type": "danger",
+      },
+      {
+        "tag": "div",
+        "text": {
+          "content": "不想留的取消勾选后点「按勾选更新」；全不勾 = 撤销这条跟进。",
+          "tag": "plain_text",
+          "text_size": "notation",
+        },
+      },
+    ],
+  },
+  "config": {
+    "update_multi": true,
+  },
+  "header": {
+    "template": "green",
+    "title": {
+      "content": "已写入跟进",
+      "tag": "plain_text",
+    },
+  },
+  "schema": "2.0",
+}
+`;
+
+exports[`飞书卡片 JSON 2.0 > 选客户卡快照：候选最多 5 个、只传序号 1`] = `
+{
+  "body": {
+    "elements": [
+      {
+        "tag": "div",
+        "text": {
+          "content": "对上了 7 位客户",
+          "tag": "plain_text",
+        },
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "pick",
+              "i": 0,
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "甲",
+          "tag": "plain_text",
+        },
+        "type": "default",
+        "width": "fill",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "pick",
+              "i": 1,
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "乙",
+          "tag": "plain_text",
+        },
+        "type": "default",
+        "width": "fill",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "pick",
+              "i": 2,
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "丙",
+          "tag": "plain_text",
+        },
+        "type": "default",
+        "width": "fill",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "pick",
+              "i": 3,
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "丁",
+          "tag": "plain_text",
+        },
+        "type": "default",
+        "width": "fill",
+      },
+      {
+        "behaviors": [
+          {
+            "type": "callback",
+            "value": {
+              "act": "pick",
+              "i": 4,
+            },
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "戊",
+          "tag": "plain_text",
+        },
+        "type": "default",
+        "width": "fill",
+      },
+      {
+        "behaviors": [
+          {
+            "default_url": "https://crm.example/feishu-inbox",
+            "type": "open_url",
+          },
+        ],
+        "tag": "button",
+        "text": {
+          "content": "到系统里搜客户",
+          "tag": "plain_text",
+        },
+        "type": "primary",
+        "width": "fill",
+      },
+      {
+        "tag": "div",
+        "text": {
+          "content": "收到：聊天文字 3 条",
+          "tag": "plain_text",
+          "text_size": "notation",
+        },
+      },
+    ],
+  },
+  "config": {
+    "update_multi": true,
+  },
+  "header": {
+    "template": "orange",
+    "title": {
+      "content": "有几位重名客户，请选一位",
+      "tag": "plain_text",
+    },
+  },
+  "schema": "2.0",
+}
+`;

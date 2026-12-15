@@ -1,0 +1,293 @@
+/**
+ * 飞书卡片的状态与出卡（T-0389 接线 / E 存储）。
+ *
+ * 状态存在 InboundCommunicationIngest.draftJson 的「卡片态」里（不加表不加列，无库结构变更）：
+ *   消息号（更新卡片用，不用回调里的 token）、勾选、附件清单（含识出的字、已挂的附件 id）、微信条（取消勾选后重拼文字）、待办卡、要点。
+ * 并发：一律条件更新抢占——改卡片态用「draftJson 还是我读到的那份」才写（抢忙），两次同时点只有一次拿到；
+ * 写入（写前确认 / 选人）靠入站行状态 draft → processing 抢占（挑客户写入 里）。
+ * 发卡 / 更新卡片失败不抛：调用方退回文字回执。不看真实今天：现在由调用方传。
+ */
+import { 分段查 } from "@/lib/sql-chunk";
+import { randomUUID } from "node:crypto";
+import { prisma } from "@/lib/prisma";
+import type { SessionUser } from "@/lib/auth";
+import type { Proposal } from "@/lib/agent/proposals";
+import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
+import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
+import { 条数统计, type 微信条 } from "./wechat-zip";
+import type { 微信解出 } from "./feishu-extract";
+import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
+import { 回执待挑页路径 } from "./feishu-receipt-text";
+
+export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null };
+export type 卡片态 = {
+  模式: "已写入" | "写前确认" | "选人";
+  消息号: string | null;
+  客户名: string;
+  要点: string;
+  /** 跟进写入时的正文（撤销 / 更新前核对有没有被人改过） */
+  写入内容?: string;
+  文字条数: number;
+  去文字?: boolean;
+  附: 附项[];
+  勾: string[];
+  条: 微信条[] | null;
+  图字: [string, string | null][];
+  待办卡: Proposal[];
+  已记待办?: boolean;
+  没存: { 名: string; 原因: string }[];
+  语音?: { 段数: number; 总秒: number };
+  终?: "撤销" | "不是这位" | "忽略" | "已变动";
+  /** 「其余 N 个附件」含哪些附件（键）：第一次画卡时定下，之后删附件不往前顶；老态没有就按当前顺序算 */
+  其余们?: string[];
+  /** 取消勾选后去掉的附件名（重新出要点时这些图片文字 / 附件名不再进文字） */
+  去附?: string[];
+  /** 已处理过的回调事件 id（最近 20 个，重投不重做） */
+  事件们?: string[];
+  忙?: number;
+  /** 拿到忙锁的那一次的标记：存态 / 放忙只在「忙还是我那次」时才写，锁过期被别的点击接走后，先点的那次什么都不写 */
+  忙主?: string;
+  /** 待办卡里已经写成（或写到一半先记下）的卡序号（字符串）：部分失败后再点只补没写的 */
+  已写待办?: string[];
+  /** 选人卡上给人看的 AI 要点（候选里挑人时参考） */
+  AI要点?: string;
+};
+
+export type 发卡依赖 = {
+  发卡?: (openId: string, 卡: 卡片, uuid: string) => Promise<string>;
+  更新卡?: (消息号: string, 卡: 卡片) => Promise<void>;
+  现在?: () => number;
+  暂存根?: string;
+  挂依赖?: (我: SessionUser) => Promise<挂依赖>;
+  撤附件?: typeof 撤附件;
+};
+
+const 解 = (s: string | null): Record<string, unknown> => {
+  try {
+    const j = s ? (JSON.parse(s) as unknown) : null;
+    return j && typeof j === "object" && !Array.isArray(j) ? (j as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+};
+export function 读卡片态(draftJson: string | null): 卡片态 | null {
+  const t = 解(draftJson).卡片态;
+  return t && typeof t === "object" && Array.isArray((t as 卡片态).附) ? (t as 卡片态) : null;
+}
+export const 带上态 = (draftJson: string | null, 态: 卡片态): string => JSON.stringify({ ...解(draftJson), 卡片态: 态 });
+
+/** 直接改（调用方已持有「忙」或还没发出卡，没有并发） */
+export async function 存态(id: string, 态: 卡片态): Promise<void> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+  await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: 带上态(行?.draftJson ?? null, 态) } });
+}
+
+/** AI 重出要点的总限（超了当没跑成）；忙锁必须长过它，否则第二次点会和还在跑的第一次同时改正文 */
+export const AI总限毫秒 = 120_000;
+export const 忙超时毫秒 = 5 * 60_000;
+export type 抢到 = { 态: 卡片态; 行: { status: string; customerId: string | null; followUpId: string | null; senderExternalId: string; draftJson: string | null } };
+export type 抢忙结果 = { ok: true; 抢: 抢到 } | { ok: false; 原因: "没有这张卡" | "已处理过" | "重复事件" | "在忙" | "被抢先" };
+const 事件上限 = 20;
+/** 抢「忙」：条件更新（draftJson 还是读到的那份才成）。两次同时点只有一次拿到；带事件 id 时同一事件重投不重做（事件 id 随抢忙一起写进卡片态） */
+export async function 抢忙详(id: string, 现在: number, 事件id?: string): Promise<抢忙结果> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id } });
+  if (!行) return { ok: false, 原因: "没有这张卡" };
+  const 态 = 读卡片态(行.draftJson);
+  if (!态) return { ok: false, 原因: "没有这张卡" };
+  if (事件id && 态.事件们?.includes(事件id)) return { ok: false, 原因: "重复事件" };
+  if (态.终) return { ok: false, 原因: "已处理过" };
+  if (态.忙 && 现在 - 态.忙 < 忙超时毫秒) return { ok: false, 原因: "在忙" };
+  const 新: 卡片态 = { ...态, 忙: 现在, 忙主: 事件id || randomUUID(), ...(事件id ? { 事件们: [...(态.事件们 ?? []), 事件id].slice(-事件上限) } : {}) };
+  const r = await prisma.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: 带上态(行.draftJson, 新) } });
+  return r.count === 1 ? { ok: true, 抢: { 态: 新, 行 } } : { ok: false, 原因: "被抢先" };
+}
+export async function 抢忙(id: string, 现在: number): Promise<抢到 | null> {
+  const r = await 抢忙详(id, 现在);
+  return r.ok ? r.抢 : null;
+}
+export async function 放忙(id: string, 态: 卡片态): Promise<void> {
+  await 存态(id, 去忙(态));
+}
+export function 去忙(态: 卡片态): 卡片态 {
+  const { 忙: _a, 忙主: _b, ...余 } = 态;
+  void _a;
+  void _b;
+  return 余 as 卡片态;
+}
+/** 库里的忙锁还是不是我这一次拿的 */
+export async function 还持锁(id: string, 忙主: string | undefined): Promise<boolean> {
+  if (!忙主) return false;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+  const 态 = 读卡片态(行?.draftJson ?? null);
+  return !!态 && !!态.忙 && 态.忙主 === 忙主;
+}
+/**
+ * 存态，但只在「忙锁还是我那次」时才写：锁过期被别人接走后，丢了锁的那次什么都不存。
+ * 条件更新（draftJson 还是读到的那份），读到写之间被别人改了也不写。返回 true = 写了
+ */
+export async function 存态持锁(id: string, 态: 卡片态, 忙主: string | undefined): Promise<boolean> {
+  if (!忙主) return false;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+  const 旧 = 读卡片态(行?.draftJson ?? null);
+  if (!行 || !旧 || !旧.忙 || 旧.忙主 !== 忙主) return false;
+  const r = await prisma.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: 带上态(行.draftJson, 态) } });
+  return r.count === 1;
+}
+
+/* ───────────────────────── 卡片 JSON 按状态重画 ───────────────────────── */
+
+/** 卡上列得出来的附件（写前确认 = 全部；已写入 = 已挂的） */
+export const 列出附件们 = (态: 卡片态): 附项[] => 态.附.filter((a) => 态.模式 === "写前确认" || a.附件id);
+/** 卡上勾的键 → 实际勾着的键：「其余 N 个附件一起保存」勾着 = 超出上限的那些附件都算勾着，取消 = 都算取消 */
+export function 展开勾(态: 卡片态, 勾: ReadonlySet<string>): Set<string> {
+  const 出 = new Set(勾);
+  if (勾.has(其余键)) for (const k of 其余集(态)) 出.add(k);
+  return 出;
+}
+/** 画卡 / 展开勾 / 核变动共用：现在列得出来的附件里，属于「其余」的键 */
+export function 其余集(态: 卡片态): Set<string> {
+  const 列 = 列出附件们(态).map((a) => 键of(a.类, a.序号));
+  const 定 = 态.其余们 ? new Set(态.其余们) : new Set(列.slice(勾选附件上限));
+  return new Set(列.filter((k) => 定.has(k)));
+}
+/** 第一次画卡时把「其余」定下来存进态 */
+const 定其余 = (态: 卡片态): 卡片态 => ({ ...态, 其余们: 列出附件们(态).slice(勾选附件上限).map((a) => 键of(a.类, a.序号)) });
+
+export function 项们of(态: 卡片态): 勾选项[] {
+  const 项 = 勾选项们({
+    文字条数: 态.去文字 ? 0 : 态.文字条数,
+    附件们: 列出附件们(态).map((a) => ({ 类: a.类, 序号: a.序号, 名: a.名, 识出: a.识出 })),
+    勾: new Set(态.勾),
+    其余键们: 其余集(态),
+  });
+  // 写前确认：写的就是卡上这份，文字不能取消勾选，只能选带哪些附件
+  return 态.模式 === "写前确认" ? 项.filter((x) => x.键 !== "text") : 项;
+}
+
+/** 还没写的待办卡（逐条记已写的 id；老态只有「已记待办」整体标记） */
+export const 剩待办卡 = (态: 卡片态): { 序: number; 卡: Proposal }[] =>
+  态.已记待办 ? [] : 态.待办卡.map((卡, 序) => ({ 序, 卡 })).filter((x) => !(态.已写待办 ?? []).includes(String(x.序)));
+
+export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
+  if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
+  if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
+  const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
+  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, AI要点: 态.AI要点, 没存: 态.没存 });
+  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存 });
+  return 卡_已写入({ 客户名: 态.客户名, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
+}
+
+/* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
+
+export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string }): 卡片态 {
+  const 统 = x.微 ? 条数统计(x.微.条) : null;
+  const 态: 卡片态 = {
+    模式: x.模式,
+    消息号: null,
+    客户名: x.客户名,
+    要点: x.要点,
+    ...(x.写入内容 !== undefined ? { 写入内容: x.写入内容 } : {}),
+    ...(x.AI要点 ? { AI要点: x.AI要点.slice(0, 600) } : {}),
+    文字条数: 统 ? 统.文字 + 统.链接 : 1,
+    附: x.附,
+    勾: [],
+    条: x.微 ? x.微.条 : null,
+    图字: x.微 ? [...x.微.图字.entries()] : [],
+    待办卡: x.待办卡 ?? [],
+    没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
+    ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
+  };
+  const 定 = 定其余(态);
+  定.勾 = 项们of({ ...定, 勾: undefined as never }).map((i) => i.键).concat(定.模式 === "写前确认" && !定.去文字 ? ["text"] : []);
+  return 定;
+}
+
+/* ───────────────────────── 发 / 更新卡 ───────────────────────── */
+
+/** 发卡并把消息号记进态；失败返回 false（调用方退回文字回执） */
+export async function 发卡并记(入站id: string, openId: string, 态: 卡片态, 卡: 卡片, 依赖: 发卡依赖 = {}): Promise<boolean> {
+  try {
+    await 存态(入站id, 态);
+    const 号 = await (依赖.发卡 ?? 发飞书卡)(openId, 卡, `card-${入站id}`);
+    await 存态(入站id, { ...态, 消息号: 号 });
+    return true;
+  } catch (e) {
+    console.warn(`[feishu-card-flow] 卡片没发出去 id=${入站id} ${e instanceof Error ? e.message : ""}`);
+    return false;
+  }
+}
+
+/** 更新已发出的卡；没有消息号或失败只记日志（库里的状态才是准的） */
+export async function 更新卡(态: 卡片态, 卡: 卡片, 依赖: 发卡依赖 = {}): Promise<boolean> {
+  if (!态.消息号) return false;
+  try {
+    await (依赖.更新卡 ?? 更新飞书卡)(态.消息号, 卡);
+    return true;
+  } catch (e) {
+    console.warn(`[feishu-card-flow] 卡片没更新成 ${e instanceof Error ? e.message : ""}`);
+    return false;
+  }
+}
+
+export const 搜索页链接 = (): string | null => 完整链接(回执待挑页路径);
+
+/* ───────────────────────── 写成后：挂附件、收尾 ───────────────────────── */
+
+/** 写成跟进后挂勾选的附件（单个失败跳过，写进 没存）；挂完清暂存。必须在 代某人跑(发送人) 里调。返回新的态（模式 = 已写入） */
+export async function 挂附件并转已写入(入站id: string, 我: SessionUser, 态: 卡片态, 跟进id: string, 要挂键: ReadonlySet<string> | null, 依赖: 发卡依赖 = {}): Promise<卡片态> {
+  const 根 = 依赖.暂存根 ?? 暂存根();
+  const 要挂 = 态.附.filter((a) => 要挂键 === null || 要挂键.has(键of(a.类, a.序号)));
+  let 存了 = new Map<number, string>();
+  const 没存 = [...态.没存];
+  if (要挂.length) {
+    const r = await 挂附件们(跟进id, 要挂.map((a) => a.序号), 入站id, await (依赖.挂依赖 ?? 真挂依赖)(我), 根, 依赖.现在);
+    存了 = new Map(r.存了.map((x) => [x.序号, x.附件id]));
+    for (const m of r.没存) 没存.push({ 名: 态.附.find((a) => a.序号 === m.序号)?.名 ?? m.名, 原因: m.原因 });
+    if (r.存了.length) await 挂后收尾(跟进id);
+  }
+  // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
+  清暂存(入站id, 根);
+  const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? null }));
+  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存 });
+  新.勾 = 项们of(新).map((i) => i.键);
+  return 新;
+}
+
+/* ───────────────────────── 没候选时按昵称补候选 ───────────────────────── */
+
+const 去饰 = (s: string) => s.replace(/[\p{Extended_Pictographic}‍️]/gu, "").replace(/\s+/g, "");
+/** 聊天里非发送人的昵称（去表情和空格）→ 找人详 搜一次，只作候选（本人看得见的客户 id） */
+export async function 昵称候选(条: 微信条[] | null, 发送人昵称们: ReadonlySet<string>, 我: string, 搜?: (名: string, 我: string) => Promise<string[]>): Promise<string[]> {
+  if (!条) return [];
+  const 名们 = [...new Set(条.map((x) => 去饰(x.谁)).filter((n) => n.length >= 2 && !发送人昵称们.has(n)))].slice(0, 3);
+  const 出: string[] = [];
+  for (const n of 名们) {
+    const ids = await (搜 ?? 真搜)(n, 我).catch(() => [] as string[]);
+    for (const id of ids) if (!出.includes(id)) 出.push(id);
+  }
+  return 出.slice(0, 5);
+}
+async function 真搜(名: string, 我: string): Promise<string[]> {
+  const [{ 找人详 }, { 号码脱敏器 }] = await Promise.all([import("@/lib/agent/find-name"), import("./phone-mask")]).then(async ([a]) => [a, await import("@/lib/enterprise/phone-mask")] as const);
+  const r = await 找人详(名, await 号码脱敏器(我), (v) => v, 我);
+  const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);
+  // 再过一遍带范围的 prisma：看不见的不当候选
+  const 见 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
+  return 见.map((c) => c.id);
+}
+
+/* ───────────────────────── 暂存清理（挂在每日夜扫的钟上） ───────────────────────── */
+
+const g = globalThis as unknown as { __feishuStageDay?: string };
+export async function 每天清飞书暂存(现在: Date, 根?: string): Promise<number | null> {
+  const 天 = 现在.toISOString().slice(0, 10);
+  if (g.__feishuStageDay === 天) return null;
+  const n = await 清过期暂存(async (id) => {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { status: true, receivedAt: true } });
+    return 行;
+  }, 现在, 根 ?? 暂存根());
+  g.__feishuStageDay = 天;
+  return n;
+}
+
+export { 读暂存清单, 读暂存字节, 读键, 读表单勾选 };
