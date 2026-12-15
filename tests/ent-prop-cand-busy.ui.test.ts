@@ -57,8 +57,9 @@ const 候选们 = { 本人: "星河贸易 · NO.00001", 候选: [{ id: "c2", 文
 const 放行 = (page: Page, 队: "候选" | "现值", i: number, 值: unknown) => page.evaluate(([队, i, 值]) => (window as never as { __q: Record<string, { res: (v: unknown) => void }[]> }).__q[队 as string][i as number].res(值), [队, i, 值] as const);
 const 拒 = (page: Page, 队: "候选" | "现值", i: number) => page.evaluate(([队, i]) => (window as never as { __q: Record<string, { rej: (v: unknown) => void }[]> }).__q[队 as string][i as number].rej(new Error("x")), [队, i] as const);
 
-async function open() {
+async function open(假钟 = false) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+  if (假钟) await page.clock.install();
   await page.route("http://cand.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://cand.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate((卡) => (window as never as { __render: (a: unknown) => void }).__render(卡), 卡);
@@ -92,7 +93,7 @@ it("点了另一位、正在取现值：确认禁用；取不到现值：写明�
     await 放行(page, "候选", 0, 候选们);
     await page.locator("[data-testid=prop-cand-pick]").first().click();
     await page.waitForFunction(() => (window as never as { __q: { 现值: unknown[] } }).__q.现值.length === 1);
-    expect(await 确认禁用(page)).toBe(true);
+    await expect.poll(() => 确认禁用(page)).toBe(true);
     await 放行(page, "现值", 0, null);
     await page.getByText("没换成，还是原来那位").waitFor();
     expect(await 确认禁用(page)).toBe(false);
@@ -115,5 +116,41 @@ it("连点两位：以最后点的为准，先点那位后回来也不盖掉", a
     await page.waitForTimeout(150);
     expect(await page.locator("[data-testid=prop-cand-now]").innerText()).toContain("NO.00003");
     expect(await 确认禁用(page)).toBe(false);
+  } finally { await page.close(); }
+});
+
+it("候选 8 秒没回来：按「没查到有没有重名」放开确认；之后才回来的结果不许再改卡", async () => {
+  const page = await open(true);
+  try {
+    expect(await 确认禁用(page)).toBe(true);
+    await page.clock.fastForward(7000);
+    expect(await 确认禁用(page)).toBe(true); // 还没到 8 秒
+    await page.clock.fastForward(1500);
+    await page.getByText("没查到有没有重名").waitFor();
+    expect(await 确认禁用(page)).toBe(false);
+    await 放行(page, "候选", 0, 候选们); // 迟到的结果
+    await page.waitForTimeout(200);
+    expect(await page.locator("[data-testid=prop-cand]").count()).toBe(0);
+    expect(await page.getByText("没查到有没有重名").count()).toBe(1);
+    expect(await 确认禁用(page)).toBe(false);
+  } finally { await page.close(); }
+});
+
+it("取现值期间改了卡上别的格：现值回来不盖掉刚改的", async () => {
+  const page = await open();
+  try {
+    await 放行(page, "候选", 0, 候选们);
+    await page.locator("[data-testid=prop-cand-pick]").first().click();
+    await page.waitForFunction(() => (window as never as { __q: { 现值: unknown[] } }).__q.现值.length === 1);
+    const 选 = page.locator(".prop-body .ant-select");
+    const 原文 = await 选.locator(".ant-select-content").innerText();
+    await 选.click();
+    const 项 = page.locator(".ant-select-item-option").filter({ hasNotText: 原文 }).last();
+    const 新文 = (await 项.innerText()).trim();
+    await 项.click();
+    expect(新文).not.toBe(原文);
+    await 放行(page, "现值", 0, { 值: { followStatus: "初次接触" } });
+    await page.waitForFunction(() => document.querySelector("[data-testid=prop-cand-now]")?.textContent?.includes("NO.00002"));
+    expect((await 选.locator(".ant-select-content").innerText()).trim()).toBe(新文);
   } finally { await page.close(); }
 });
