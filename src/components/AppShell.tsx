@@ -754,7 +754,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
         {挑人框}
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
-        <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
+        <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown
             trigger={["click"]}
             /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
@@ -780,9 +780,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           >
             <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
           </Dropdown>
-          <Link href="/dashboard" aria-label={产品名} className="m-top-logo" style={{ display: "inline-flex" }}>
-            <Logo size={20} />
-          </Link>
+          <Link href="/dashboard" aria-label={产品名} className="m-top-logo"><Logo size={20} /></Link>
           <span style={{ flex: 1 }} />
           {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}
           {显示浮标 && <AiFab 顶栏 onClick={() => set手机开在(底下那页)} />}
