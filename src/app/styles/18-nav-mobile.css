@@ -177,3 +177,16 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
 /* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 手机外壳点击区 ≥ 44（UI-18，1216A） ----------
+   只对粗指针（手指）生效，不放大图标、不撑高行：盒子保持原样，用伪元素把热区向四周撑到 44（盒子已够大的方向不动，同 16-pool.css 那几条）。
+   顶栏几颗钮之间 gap 原来 10，各向两边撑 6 会压到邻居，这里把顶栏 gap 调成 12（差 2px，肉眼看不出），撑出去的热区刚好相接不重叠。顶栏 logo 链接不撑（20 宽，两边都是别的钮，撑了必压）。 */
+@media (pointer: coarse) and (max-width: 767px) {
+  :root:root .m-top { gap: 12px !important; }
+  :root:root :is(.ant-layout-header .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i, .notice-more) { position: relative; }
+  :root:root :is(.ant-layout-header .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i, .notice-more)::after {
+    content: ""; position: absolute;
+    inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+}

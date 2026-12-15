@@ -773,3 +773,12 @@ span.cu-said { display: inline; margin: 0 0 0 var(--s2); }
 .giveup-hint { margin-top: 12px; color: var(--text-muted); }
 .giveup-error { margin-top: 12px; }
 
+
+/* ---------- 手机 AI 浮标让路（UI-18，1216A；lib/useFabAvoid.ts） ----------
+   浮标正压在行内按钮 / 翻页 / 输入框上时（滚到哪儿都量），整颗滑到右边屏外、只在屏边留一小条（点它照样打开 AI）；
+   挪开了滑回原位。translate 不动 left / bottom，输入法弹起时的上抬（--kb-lift）照旧；hook 在键盘弹起时不挂这个标。 */
+@media (max-width: 767px) {
+  html[data-fab-edge] .ai-fab { translate: 44px 0; opacity: .85; transition: scale var(--t-fast) var(--ease), translate var(--t) var(--ease), opacity var(--t) var(--ease); }
+  .ai-fab { transition: scale var(--t-fast) var(--ease), translate var(--t) var(--ease), opacity var(--t) var(--ease); }
+}
+@media (prefers-reduced-motion: reduce) { .ai-fab { transition-property: opacity; } }
