@@ -20,6 +20,7 @@ const 档 = { max: new Set([767, 1199, 1439]), min: new Set([768, 1200, 1440]) }
 /** 放行：文件 + 查询 → 怎么算出来的 */
 const 版面门槛: Record<string, string> = {
   "app/styles/03-shell.css (max-width: 1213px)": "记录页名单放不下就收：左栏 220 + 名单 312 + 留白 52 + 两栏下限 630 = lib/roster.ts 名单门槛 1214（下面有一条测试对数）",
+  "app/styles/18-nav-mobile.css (max-width: 380px)": "手机顶栏放不下 logo 的门槛（360 宽：菜单 + AI 球 + 搜索 + 铃铛 + 日历 + 头像一行排不下）：只在 ≤380 收掉 logo，不是设备档",
   "app/styles/12-antd-skin.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
   "app/styles/14-cust-detail-d.css (max-width: 575px)": "客户页页头两颗按钮各占一半只管手机竖屏（同 antd xs 576）：576–767 窄窗口按钮留在客户名一行右端（11-12 规矩），这是按钮放得下的门槛，不是设备档",
   "app/styles/11-ai-dock.css (max-width: 1799px)": "AI 面板常驻时 xl 栅格重映射：正文 = 窗口 - 左栏 220 - 面板 380，窗口 1800 正文才有 1200",

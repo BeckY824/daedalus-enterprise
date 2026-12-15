@@ -5,6 +5,7 @@
  *   2 没认出 / 重名：候选最多 5 位按钮（只传序号）+「到系统里搜客户」链接；
  *   3 写入前确认：「认出是 xx，要写入吗」+ 勾选 +「写入」+「不是这位」。
  * 回调 value 只带 act / 序号，不带任何客户、跟进、附件 id（回调里的 id 不可信，落地时一律从库里的入站行取）。
+ * 写入钮例外多带两样：清单版本 v（出卡时刻）和项目标识 p，只用来和库里卡片态比对「点的是不是现在这张卡」，对不上就不写；写哪个项目永远取库里卡片态，不取回调。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
 import type { 项目判 } from "./feishu-project-pick";
@@ -143,7 +144,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
   ]);
 }
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; AI要点?: string; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造选客户(x, 上限));
 }
 function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
@@ -151,7 +152,7 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
   return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
     文本(截(x.原因, 点上限 > 0 ? 要点上限 : 40)),
     ...(x.AI要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.AI要点, 点上限)}`)] : []),
-    ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i }) })),
+    ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     说明(x.收到),
     ...没存行(x.没存),
@@ -167,8 +168,8 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
   // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
   const 写入钮 =
     项?.种 === "多个"
-      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i }) }))
-      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) }];
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i, v: 项.选.出卡于, p: p.id }) }))
+      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write", ...(项?.种 === "单个" && 项.项目id && 项.出卡于 !== undefined ? { v: 项.出卡于, p: 项.项目id } : {}) }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
     ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),

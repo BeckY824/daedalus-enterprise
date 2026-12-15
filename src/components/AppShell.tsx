@@ -749,12 +749,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
-        <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
+        <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown
             trigger={["click"]}
             /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
@@ -780,10 +780,10 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           >
             <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
           </Dropdown>
-          <Link href="/dashboard" aria-label={产品名} style={{ display: "inline-flex" }}>
-            <Logo size={20} />
-          </Link>
+          <Link href="/dashboard" aria-label={产品名} className="m-top-logo"><Logo size={20} /></Link>
           <span style={{ flex: 1 }} />
+          {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}
+          {显示浮标 && <AiFab 顶栏 onClick={() => set手机开在(底下那页)} />}
           {/* 设计语言 H-B · D28：手机顶栏一颗搜索，开的是和电脑左栏搜索框同一张跳转单（CommandBar，搜得到的范围不变） */}
           <Button type="text" icon={<SearchOutlined />} aria-label="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} />
           {/* 手机上也要能说一句：用得别扭的时刻多半就发生在手机上（在路上翻学员的时候） */}
@@ -816,7 +816,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
         {有底栏 && <MobileBottomNav 路径={底下那页} 左栏键={nav.map((n) => n.key)} 客户叫法={b.customer} 要跟数={要跟数} 逾期={!!要跟到了 && 要跟到了.逾期 > 0} 要跟说法={要跟说法} 去={(h) => 跳.push(h)} />}
-        {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
             原来没挂，390 下点了只把抽屉开关置成开、名单不在，什么都不出（小修 11-25）。别的页的中栏手机上照旧不挂。

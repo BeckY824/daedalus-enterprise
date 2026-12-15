@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
+import PageBack from "@/components/PageBack";
 import { dayjs } from "@/lib/utils";
 import { 批准放回, 驳回放回 } from "../../customers/pool-actions";
 
@@ -62,6 +63,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
 
   return (
     <div className="ls-release-approval">
+      <PageBack href="/pool" 文字="返回公海" testid="release-approval-back" />
       <PageHead title="放回公海审批" />
       <Alert type="info" showIcon className="ls-release-gap" message={上限 > 0 ? `同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。` : "放回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在他名下。"} />
       {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} className="ls-release-gap" message={话.字} />}

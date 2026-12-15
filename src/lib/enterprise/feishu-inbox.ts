@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
@@ -19,7 +20,8 @@ import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
 import { 读草稿, 兜底卡 } from "./feishu-direct";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
-import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
+import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;
@@ -146,7 +148,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
-    原因: 草稿们.get(r.id)?.原因 ?? "",
+    原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && Boolean(草稿们.get(r.id)?.文),
     跟进id: r.followUpId,
@@ -216,7 +218,7 @@ export async function 搜客户(q: string): Promise<{ id: string; name: string; 
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[] };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean } } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -227,31 +229,84 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };
-  const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id, channel: "feishu", status: "draft" } });
+  const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id, channel: "feishu", status: { in: ["draft", "processing"] } } });
   const 判 = await 取本人判(me.id);
   if (!行 || !是本人的(行, 判, me.id)) return { ok: false, error: "这条消息不存在或你无权处理" };
+  if (行.status === "processing") {
+    // 上一次写到一半（跟进已写成、收尾出错，或认的那次查库也没通），或另一次正在写：按编号认。认到就补留痕、标已写入；
+    // 没编号 = 没写成：占位满 2 分钟才放回待写（按占位时刻算，不看 updatedAt——点卡会刷它），放回时换新令号，旧的那次从此提交不了
+    const 认 = await 按编号认(me, id);
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id), 认到: { 看不到: 认.看不到 } };
+    if (认.种 === "查不了") return { ok: false, error: 核对话 };
+    const 有令 = 读令(行.draftJson);
+    if (!有令 && Date.now() - 行.updatedAt.getTime() < 处理中闲置毫秒) {
+      await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null, draftJson: 行.draftJson }, data: { draftJson: 带令(行.draftJson, 新令(Date.now())) } });
+      return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
+    }
+    const 占时 = 有令?.时 ?? 行.updatedAt.getTime();
+    if (Date.now() - 占时 >= 处理中闲置毫秒) {
+      const 放 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null, draftJson: 行.draftJson }, data: { status: "draft", draftJson: 带令(行.draftJson, 新令(Date.now())) } });
+      if (放.count === 1) return { ok: false, error: "这条消息刚才没有写成，请再点一次写入" };
+      return await 现状回话(me, id, customerId, 项目id);
+    }
+    return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
+  }
   const 草稿 = 读草稿(行.draftJson);
   if (!草稿?.文) return { ok: false, error: "这条消息没有可写入的文字" };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!客户) return { ok: false, error: "找不到这位客户，或你没有权限" };
-  const 占 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "draft" }, data: { status: "processing" } });
-  if (占.count === 0) return { ok: false, error: "这条消息已被处理，请刷新" };
+  const 占 = await 占位(id);
+  if (!占) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {
-    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name);
-    const 写 = await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡);
+    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name, 项目id || undefined);
+    const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
-      await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 写.撤销.id } });
+      // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）
+      const 标 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", draftJson: { contains: 占.令 }, OR: [{ followUpId: null }, { followUpId: 写.撤销.id }] }, data: { status: "confirmed", customerId: 客户.id, projectId: null, followUpId: 写.撤销.id } });
+      if (标.count === 0) return await 现状回话(me, id, customerId, 项目id);
       return { ok: true, message: 写.message };
     }
-    await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "draft" } });
+    // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不退回可写
+    const 认 = await 按编号认(me, id);
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id), 认到: { 看不到: 认.看不到 } };
+    if (认.种 === "查不了") return { ok: false, error: 核对话 };
+    // 退回待写：只认这一次的令号（没编号、令号一致才退；改到 0 行 = 已被别的一次接走，读现状回话），也不清编号
+    const 退 = await prisma.inboundCommunicationIngest.updateMany({ where: 令条件(id, 占.令), data: { status: "draft" } });
+    if (退.count === 0) return await 现状回话(me, id, customerId, 项目id);
     if (!写.ok && 写.error === 沟通要选项目话) {
       // 几个在推项目、没选：不只报错，把能选的项目带回去（页面出下拉、卡片出按钮）
       const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
       if (们?.可记.length) return { ok: false, error: 写.error, 项目们: 们.可记 };
     }
+    if (!写.ok && 项目id) {
+      // 选的项目提交时还在不在推：按项目状态判（含交付结清、进公海、不属于这位客户），不比文案；查不到就说暂时没取到、不换下拉
+      const 在 = await 查项目在推(项目id, 客户.id);
+      if (在 === "没取到") return { ok: false, error: 暂时没取到话 };
+      if (在 !== "在推") {
+        const 们 = await 可记沟通项目们({ id: me.id }, 客户.id).catch(() => null);
+        if (!们) return { ok: false, error: 暂时没取到话 };
+        const 空 = 们.可记.length ? undefined : await 定沟通挂哪个项目({ id: me.id }, 客户.id, null).then((d) => (d.ok ? undefined : d.error), () => undefined);
+        return { ok: false, error: 不在推话(在), 项目们: 们.可记, 项目已变: true, ...(空 ? { 空话: 空 } : {}) };
+      }
+    }
     return { ok: false, error: 写.ok ? "写入没有成功" : 写.error };
   } catch (e) {
-    await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing" }, data: { status: "draft" } }).catch(() => {});
+    // 跟进可能已经写成、只是收尾出错：按写成时记在入站行上的编号认，认到就补留痕、标已写入（再点不写第二条，撤销照常）；认的那次查库也失败就留在处理中，等再点一次核对
+    const 认 = await 按编号认(me, id);
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id), 认到: { 看不到: 认.看不到 } };
+    if (认.种 === "查不了") return { ok: false, error: 核对话 };
+    const 退 = await prisma.inboundCommunicationIngest.updateMany({ where: 令条件(id, 占.令), data: { status: "draft" } }).catch(() => null);
+    // 改到 0 行 = 令号已换 / 已被别的一次接走：读现状回话，不把内部错误原样抛给页上
+    if (退 && 退.count === 0) return 现状回话(me, id, 客户.id, 项目id);
     throw e;
   }
+}
+
+const 核对话 = "这条消息可能已经写成，但这次没能核对，请再点一次核对";
+/** 条件没改到行（令号换了 / 已被别的一次接走）：什么都不动，读现状回话——有编号 = 已写成；没编号 = 这一次没写成、别处在处理 */
+async function 现状回话(me: 当前人, id: string, customerId: string, 项目id?: string): Promise<挑客户结果> {
+  const 认 = await 按编号认(me, id);
+  if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id), 认到: { 看不到: 认.看不到 } };
+  if (认.种 === "查不了") return { ok: false, error: 核对话 };
+  return { ok: false, error: "这条消息已被另一次点击处理，请刷新后再看" };
 }

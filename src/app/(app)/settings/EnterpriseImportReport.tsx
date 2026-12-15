@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
+import { 是导入拒绝 } from "@/lib/enterprise-import/refuse";
 import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照表, 填回对照表, type 企业版概况 } from "./enterprise-import-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -78,6 +79,7 @@ export default function EnterpriseImportReport({
     set忙("重跑");
     try {
       const r = await 改映射重新试跑(批次Id, 改);
+      if (是导入拒绝(r)) return void 就地.error(r.原因);
       set改({});
       on改了(r);
       就地.success("已按改的重新试跑");
@@ -93,6 +95,7 @@ export default function EnterpriseImportReport({
     set忙("对照表");
     try {
       const csv = await 下载对照表(批次Id);
+      if (是导入拒绝(csv)) return void 就地.error(csv.原因);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
       a.download = "导入对照表.csv";
@@ -111,6 +114,7 @@ export default function EnterpriseImportReport({
       const fd = new FormData();
       fd.append("file", f);
       const r = await 填回对照表(批次Id, fd);
+      if (是导入拒绝(r)) return void 就地.error(r.原因);
       if (r.改了) {
         set改({});
         on改了(r.报告);
@@ -131,6 +135,7 @@ export default function EnterpriseImportReport({
     try {
       for (;;) {
         const r = await 正式导入一段(批次Id, 要选线 ? (线 ?? undefined) : undefined);
+        if (是导入拒绝(r)) return void 就地.error(r.原因);
         set进度({ 写到: r.写到, 总数: r.总数 });
         if (r.完了 && r.没留批次) {
           modal.info({ title: "都和上次导的一样", content: "这次没有新建或更新任何东西，不留批次。" });

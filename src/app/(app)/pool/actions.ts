@@ -28,7 +28,7 @@ import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
-import { 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
+import { 收回分给你通知, 公海分配通知, 同事待分配随客户通知 } from "@/lib/enterprise/notice-sources";
 import { 分配方式叫法, 选的原因 } from "@/lib/enterprise/dict";
 import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@/lib/enterprise/invalid-attach-gate";
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
@@ -323,6 +323,7 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
     })));
   }
   const 撤了 = 撤成的.length;
+  if (动作 === "分配" && 撤了 && 撤了 === 们.length) await 收回分给你通知(现, 撤成的, "pool-assign:project");
   // 没撤成的里，我自己刚才已经撤回的（另一个标签页撤过，小修 1126-g 第 4 条，同 #478 客户那边）：算撤成、说一句，不让界面说「有人动过」
   const 已撤回 = (await 刚撤回过的项目(me.id, 动作, 们.filter((id) => !撤成的.includes(id)))).size;
   const 已撤回话 = 已撤回 ? `${们.length === 1 ? "这个项目" : `${已撤回} 个项目`}刚才已经撤回公海了` : undefined;

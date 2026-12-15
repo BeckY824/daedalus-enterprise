@@ -1,7 +1,8 @@
 /**
  * 静态守门：所有 "use client" 文件的引用链都不能到达 src/lib/capability.ts、capability-store.ts、prisma.ts
  * （到了会把服务端代码带进浏览器包，3.2 构建修复的教训）。
- * 做法：用仓库自带 esbuild 按 browser 平台逐个打包，"use server" 文件换成空导出，CSS 当空，只看打包产物里有没有这三个文件。
+ * 做法：用仓库自带 esbuild 按 browser 平台一次打包全部入口（原来几百个逐个打，机器忙时超 5 分钟），"use server" 文件换成空导出，CSS 当空；
+ * 读进来的文件里有这三个之一，再顺着引用图报是哪个入口带进去的。
  * 不连库、不依赖日期。
  */
 import { describe, it, expect } from "vitest";
@@ -45,6 +46,24 @@ const 换空导出: Plugin = {
 
 const 禁 = /(^|\/)src\/lib\/(capability|capability-store|prisma)\.ts$/;
 
+/** 入口 → 引用链上碰到的禁用文件（没有就不列） */
+async function 带进去的(入口: string[]): Promise<string[]> {
+  const r = await build({
+    entryPoints: 入口.map((e) => path.join(根, e)), bundle: true, write: false, metafile: true, platform: "browser", format: "esm",
+    splitting: true, outdir: path.join(根, "node_modules/.guard-client"), outbase: 根, absWorkingDir: 根,
+    packages: "external", plugins: [换空导出], logLevel: "silent", jsx: "automatic", loader: { ".css": "empty" },
+  });
+  const 图 = r.metafile.inputs;
+  for (const e of 入口) if (!图[e]) throw new Error(`入口没进引用图：${e}`);
+  if (!Object.keys(图).some((x) => 禁.test(x))) return [];
+  return 入口.flatMap((e) => {
+    const 见 = new Set([e]);
+    for (const x of 见) for (const y of 图[x]?.imports ?? []) if (!y.external) 见.add(y.path);
+    const 中 = [...见].filter((x) => 禁.test(x));
+    return 中.length ? [`${e} -> ${中.join(", ")}`] : [];
+  });
+}
+
 describe("客户端文件不许引到服务端能力 / 数据库", () => {
   const 客户端们 = 源文件("src").filter((p) => 指令(p) === "client");
 
@@ -53,15 +72,13 @@ describe("客户端文件不许引到服务端能力 / 数据库", () => {
   });
 
   it("所有 use client 文件打包后都没有 capability / capability-store / prisma", async () => {
-    const 坏: string[] = [];
-    for (const e of 客户端们) {
-      const r = await build({
-        entryPoints: [path.join(根, e)], bundle: true, write: false, metafile: true, platform: "browser", format: "esm",
-        packages: "external", plugins: [换空导出], logLevel: "silent", jsx: "automatic", loader: { ".css": "empty" },
-      });
-      const 中 = Object.keys(r.metafile.inputs).filter((x) => 禁.test(x));
-      if (中.length) 坏.push(`${e} -> ${中.join(", ")}`);
-    }
-    expect(坏).toEqual([]);
+    expect(await 带进去的(客户端们)).toEqual([]);
   }, 300_000);
+
+  it("自测：和干净入口一起打，只报真引到的那个", async () => {
+    const 坏 = "src/lib/capability-store.ts";
+    const 报 = await 带进去的([客户端们[0], 坏]);
+    expect(报).toHaveLength(1);
+    expect(报[0].startsWith(`${坏} -> `)).toBe(true);
+  }, 60_000);
 });

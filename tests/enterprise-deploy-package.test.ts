@@ -6,7 +6,9 @@
  * - 首启只建 admin，名单外（界面上加的）账号不提示、不删
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import os from "node:os";
 import path from "node:path";
 import { USERS, 要建的账号 } from "../prisma/seed";
 
@@ -31,5 +33,24 @@ describe("首启建哪些账号", () => {
 
   it("企业版跳过名单外账号那一段（界面上加的成员不提示、PRUNE_ACCOUNTS 也不删）", () => {
     expect(读("prisma/seed.ts")).toMatch(/const 名单外 = 企业版\(\) \? \[\] :/);
+  });
+});
+
+describe("部署包内容检查 check-pkg.sh（发票识别的解析线程不能漏）", () => {
+  const 跑 = (放: string[]) => {
+    const 目录 = mkdtempSync(path.join(os.tmpdir(), "pkg-"));
+    for (const f of 放) { mkdirSync(path.dirname(path.join(目录, f)), { recursive: true }); writeFileSync(path.join(目录, f), "x"); }
+    return spawnSync("bash", [path.join(ROOT, "deploy/enterprise/tools/check-pkg.sh"), 目录], { encoding: "utf8" });
+  };
+  it("可执行；包里没有 ocr-server/pdf-worker.mjs 就报错停下并说缺哪个", () => {
+    expect(statSync(path.join(ROOT, "deploy/enterprise/tools/check-pkg.sh")).mode & 0o111).not.toBe(0);
+    const r = 跑(["ocr-server/worker.mjs"]);
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain("ocr-server/pdf-worker.mjs");
+    expect(跑([]).status).toBe(1);
+  });
+  it("两个线程文件都在就过；目录不存在报用法错", () => {
+    expect(跑(["ocr-server/worker.mjs", "ocr-server/pdf-worker.mjs"]).status).toBe(0);
+    expect(spawnSync("bash", [path.join(ROOT, "deploy/enterprise/tools/check-pkg.sh"), "/不存在的目录"], { encoding: "utf8" }).status).toBe(2);
   });
 });

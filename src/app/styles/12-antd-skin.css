@@ -18,6 +18,8 @@
 :root:root :is(.ant-modal .ant-modal-container, .ant-modal .ant-modal-content, .ant-drawer .ant-drawer-content-wrapper, .ant-drawer .ant-drawer-content) {
   background: var(--panel);
 }
+/* 暗色：antd 6 抽屉里面那层 .ant-drawer-section 自己吃 antd 的浅色底（外层 content-wrapper 已是 --panel），暗色下成了白板 + 浅字（1216A-75 暗色重拍发现的铃铛抽屉）；只在暗色盖成 --panel，浅色不动 */
+:root:root[data-mode="dark"] .ant-drawer .ant-drawer-section { background: var(--panel); }
 /* 渠道页 KPI 格：多币种长数字不撑破格子 */
 .ch-kpi-cell { min-width: 0; overflow: hidden; }
 /* 新建 / 编辑渠道弹窗：输入框、下拉 10px（--r-card），双列紧凑，1440×900 不出内部滚动条 */

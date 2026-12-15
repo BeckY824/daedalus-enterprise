@@ -115,14 +115,14 @@ describe("⑧ 凭证退回", () => {
   it("必写原因；财务退回成功、留痕不删、通知上传人；上传人能重传；已退回的再退回拒、删拒", async () => {
     const 款 = await 造款(); const a = await 传(款);
     expect(await 以(财务, () => 退回凭证({ ...财务 }, a, "  "))).toEqual({ ok: false, error: 退回要原因话 });
-    expect((await 以(销售, () => 退回凭证({ ...销售 }, a, "不清楚")))).toEqual({ ok: false, error: 不能退回凭证话 });
+    expect((await 以(销售, () => 退回凭证({ ...销售 }, a, "凭证看不清")))).toEqual({ ok: false, error: 不能退回凭证话 });
     expect(await 以(财务, () => 退回凭证({ ...财务 }, a, "凭证看不清", new Date(T0)))).toMatchObject({ ok: true, paymentId: 款 });
     const 行 = await prisma.attachment.findUnique({ where: { id: a } });
     expect(行).toMatchObject({ returnedById: 财务.id, returnReason: "凭证看不清" });
     expect(行!.returnedAt!.getTime()).toBe(T0);
     const 通知 = await prisma.entNotice.findMany({ where: { userId: 销售.id } });
     expect(通知.filter((n) => n.kind === "凭证退回")).toHaveLength(1);
-    expect(await 以(财务, () => 退回凭证({ ...财务 }, a, "再退"))).toEqual({ ok: false, error: 凭证已退回话 });
+    expect(await 以(财务, () => 退回凭证({ ...财务 }, a, "凭证看不清"))).toEqual({ ok: false, error: 凭证已退回话 });
     expect(await 以(销售, () => 删凭证附件({ ...销售 }, a))).toEqual({ ok: false, error: 退回的不能删话 });
     await 传(款); // 重传
     expect((await prisma.attachment.count({ where: { paymentId: 款 } }))).toBe(2);
@@ -136,11 +136,11 @@ describe("⑧ 凭证退回", () => {
     expect(await 确认(款)).toEqual({ ok: false, error: 没凭证要选话 });
     const b = await 传(款);
     expect(await 确认(款)).toMatchObject({ ok: true });
-    expect(await 以(财务, () => 退回凭证({ ...财务 }, b, "晚了"))).toEqual({ ok: false, error: 已确认不能退回话 });
+    expect(await 以(财务, () => 退回凭证({ ...财务 }, b, "凭证看不清"))).toEqual({ ok: false, error: 已确认不能退回话 });
   });
   it("并发：一人确认（没带选项）一人退回，库里先到的算：只有一个成功；不会出现「确认了又退回」", async () => {
     const 款 = await 造款(); const a = await 传(款);
-    const [甲, 乙] = await Promise.all([确认(款), 以(管, () => 退回凭证({ ...管 }, a, "有误", new Date(T0)))]);
+    const [甲, 乙] = await Promise.all([确认(款), 以(管, () => 退回凭证({ ...管 }, a, "文件有误", new Date(T0)))]);
     const 确认了 = (await prisma.entProjectPayment.findUnique({ where: { id: 款 } }))!.confirmedAt != null;
     const 退了 = (await prisma.attachment.findUnique({ where: { id: a } }))!.returnedAt != null;
     expect(确认了).toBe(甲.ok);

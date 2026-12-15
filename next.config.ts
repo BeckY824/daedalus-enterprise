@@ -9,7 +9,7 @@ import path from "node:path";
  * 放在这里而不是 package.json 的 build：next dev / next build 有好几处直接调（e2e、桌面打包、Dockerfile），
  * 哪一处起服务都先补上；已经有了就不动（认 manifest.json 和服务器识别的 ocr-server/worker.mjs：2026-10-20 起才有，老副本里的旧产物会重打一遍）
  */
-if (!["public/ocr/v1/manifest.json", "ocr-server/worker.mjs"].every((f) => existsSync(path.join(process.cwd(), f)))) {
+if (!["public/ocr/v1/manifest.json", "ocr-server/worker.mjs", "ocr-server/pdf-worker.mjs"].every((f) => existsSync(path.join(process.cwd(), f)))) {
   execFileSync(process.execPath, [path.join(process.cwd(), "scripts/build-ocr.mjs")], { stdio: "inherit" });
 }
 

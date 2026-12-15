@@ -35,6 +35,7 @@ import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
+import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
@@ -71,7 +72,7 @@ import { 最近一条kind } from "@/lib/owner-log";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
-import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";
+import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 } from "@/lib/enterprise/assign-direction-pick";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
 import { 附件个数, 联系人分类附件数 } from "@/lib/attachments";
@@ -398,7 +399,7 @@ export default async function CustomerDetailPage({
     ? await 要按方向指定(me, (await 权限组织())!, { id: customer.id, salesOwnerId: customer.salesOwnerId, bizLine: customer.bizLine, pool: null })
     : null;
   const 指定定向 = 定向项目
-    ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
+    ? { 候选表: await 指定方向候选表(await 读组织()), 暂停候选表: await 指定方向暂停灰显表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
   // 1212A-70c：转让框候选只列同线的人（服务端算好下发）
   const 转让同线 = 企 && !customer.pool ? await 同线可选人({ 客户: [customer.id] }) : undefined;
@@ -436,6 +437,7 @@ export default async function CustomerDetailPage({
       查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
+      暂停话们={企 ? 只留候选的暂停话(await 暂停置灰话们(), users) : undefined} 待退回异议人={企 ? await 手工退回放行们(me.id, { customerIds: [customer.id] }) : undefined}
       转让同线={转让同线}
       channels={channels}
       aiEnabled={aiEnabled}
@@ -461,6 +463,7 @@ export default async function CustomerDetailPage({
       // 分配方向的默认值（11-18）：客户区域 → 那条暂不分配项目的所在地 → 客户的号 → 我的事业部；框里可以改
       // 兼条线总管理 / 销售管理的不限（市场分配限指定，接手人按普通转让 P-转-01）
       自动指定候选={能自动分 && 市场分配限指定(await 读组织(), me.id) ? await 可指定的人(await 读组织()) : undefined}
+      自动暂停可指定={能自动分 && 市场分配限指定(await 读组织(), me.id) ? await 暂停可指定的人(await 读组织()) : undefined}
       自动分配方向={能自动分 ? await 客户默认分配方向(await 读组织(), customer.id, me.id, await 暂不分配项目of({ id: customer.id, salesOwnerId: customer.salesOwnerId!, bizLine: customer.bizLine })) : undefined}
       原负责人领不回={!!customer.pool && 拦原负责人() && (await 我放出去的公海客户([{ id: customer.id, 在公海: true, salesOwnerId: customer.salesOwnerId }], me.id)).length > 0}
       换负责人记录={换负责人记录}

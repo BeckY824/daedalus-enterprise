@@ -23,6 +23,7 @@ import { 挡分配方式 } from "./dict";
 import { 管理指定不限of, type 组织 } from "./org-core";
 import { 客户显名 } from "./customer-title";
 import { 公海名打码 } from "./phone-mask";
+import { 暂停可指定的人 } from "./leave-manual-assign";
 
 
 export async function 指定方向候选表(org: 组织): Promise<指定候选表> {
@@ -34,6 +35,18 @@ export async function 指定方向候选表(org: 组织): Promise<指定候选�
   return { 内贸: 内贸.filter((id) => !不.has(id)), 外贸: 外贸.filter((id) => !不.has(id)) };
 }
 
+
+/**
+ * 「暂停灰显表」：同一套部门 / 线判断（自动可接），但只留被管理员暂停、其余都合格的人（暂停可指定的人）。
+ * 指定方向候选表 生成时已去掉暂停的人，给服务端校验用、不动；下拉里灰着露出暂停同事要用这张，不然选了方向后同方向的暂停同事会整个消失（T-0384 复审）
+ */
+export async function 指定方向暂停灰显表(org: 组织): Promise<指定候选表> {
+  const [设, 暂停] = await Promise.all([读线部门(), 暂停可指定的人(org)]);
+  const 灰 = new Set(暂停);
+  const 内贸 = 自动可接(org, 按部门候选(org, null, "内贸", 设, 自动候选人们), "内贸", 设);
+  const 外贸 = 自动可接(org, 按部门候选(org, null, "外贸", 设, 自动候选人们), "外贸", 设);
+  return { 内贸: 内贸.filter((id) => 灰.has(id)), 外贸: 外贸.filter((id) => 灰.has(id)) };
+}
 
 /**
  * 新线索向导「指定分配」（市场成员新建时直接选负责人，projects/actions.ts 建档向导）也先定方向（P-转-26，11-20 3703 实操发现：

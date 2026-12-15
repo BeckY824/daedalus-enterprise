@@ -67,7 +67,8 @@ async function 打服务器识别() {
   const 服 = path.join(根, "ocr-server");
   fs.rmSync(服, { recursive: true, force: true });
   await build({
-    entryPoints: { worker: path.join(根, "src/lib/card-scan/server/worker.ts") },
+    // pdf-worker：发票 PDF 解析线程（unpdf 打进去、sharp 外置），lib/invoice-ocr/pdf.ts 按路径起
+    entryPoints: { worker: path.join(根, "src/lib/card-scan/server/worker.ts"), "pdf-worker": path.join(根, "src/lib/invoice-ocr/pdf-worker.ts") },
     bundle: true,
     format: "esm",
     platform: "node",

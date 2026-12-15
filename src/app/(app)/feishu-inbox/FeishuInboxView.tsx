@@ -41,6 +41,16 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       const 客户 = 选[id] ?? "";
       const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
       const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined);
+      if (!r.ok && r.项目已变) {
+        // 选的项目已经结束：这一次不写，下拉换成现在在推的（空了就去掉下拉，提示先建项目）
+        设项目们((旧) => {
+          const { [id]: _y, ...余 } = 旧;
+          void _y;
+          return r.项目们?.length ? { ...余, [id]: { 客户, 项们: r.项目们 } } : 余;
+        });
+        设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });
+        return void message.warning(r.项目们?.length ? r.error : `${r.error}${r.空话 ? `；${r.空话}` : ""}`);
+      }
       if (!r.ok && r.项目们?.length) {
         设项目们((旧) => ({ ...旧, [id]: { 客户, 项们: r.项目们! } }));
         设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });

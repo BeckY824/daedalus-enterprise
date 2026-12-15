@@ -95,7 +95,7 @@
   "app/not-found.tsx": 1,
   "components/AddressInput.tsx": 1,
   "components/AiCost.tsx": 1,
-  "components/AppShell.tsx": 11,
+  "components/AppShell.tsx": 10,
   "components/AskFiles.tsx": 1,
   "components/AttachmentsPanel.tsx": 3,
   "components/ChannelPicker.tsx": 2,

@@ -33,11 +33,17 @@ export const 负责人候选 = cache(async () => {
 });
 
 /** 公海「分配给…」、离职交接接手人的下拉：负责人候选里能当负责人的，不限业务线（P-转-08，覆盖 11-03 B2-7）。不是企业版 = 负责人候选 */
-export async function 公海分配候选(me: 谁, 选项?: { 含暂停?: boolean }) {
+export async function 公海分配候选(me: 谁, 选项?: { 含暂停?: boolean; 置灰?: boolean }) {
   const [们, org] = await Promise.all([负责人候选(), 权限组织()]);
   if (!org) return 们;
   // 1215A-06c：首页「名下 N 人超持有上限」要数暂停的人（他们名下照样持有客户），不滤暂停，和 06 之前一样
   if (选项?.含暂停) return 们.filter((u) => 公海分不给话(me, org, u.id) === null);
+  // 下拉置灰（T-0384）：暂停的人照样列出、带上原因由下拉置灰，不再藏起来；服务端闸不变
+  if (选项?.置灰) {
+    const { 暂停置灰话们 } = await import("./enterprise/leave-manual-assign");
+    const 话 = await 暂停置灰话们();
+    return 们.filter((u) => 公海分不给话(me, org, u.id) === null).map((u) => (话[u.id] ? { ...u, 暂停话: 话[u.id] } : u));
+  }
   // 1215A-06b：被管理员暂停 / 禁止（含回收满）的人不进下拉，和服务端 公海分不给 同一判断
   const { 管理员暂停们 } = await import("./enterprise/receive-pause");
   const 停 = await 管理员暂停们();

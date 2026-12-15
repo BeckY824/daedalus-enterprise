@@ -13,6 +13,8 @@ export * from "./inbound-constants";
 export type 入站写入参数 = {
   channel: 入站通道;
   externalMessageId: string;
+  /** 换键之前落的行用的号（飞书收消息以前按 event_id 落）：查重时一起认 */
+  旧外部号?: string;
   senderExternalId: string;
   rawContent: string;
   attachmentRef?: string | null;
@@ -43,8 +45,9 @@ export async function 落入站消息(p: 入站写入参数): Promise<入站写�
   const 状态 = p.status ?? "pending";
   if (!是入站状态(状态)) throw new Error(`不支持的入站状态：${String(状态)}`);
 
-  const 已有 = await prisma.inboundCommunicationIngest.findUnique({
-    where: { externalMessageId: 外部id },
+  const 旧号 = p.旧外部号?.trim();
+  const 已有 = await prisma.inboundCommunicationIngest.findFirst({
+    where: { OR: [{ externalMessageId: 外部id }, { externalMessageId: 旧号 || 外部id }] },
   });
   if (已有) return { 新建: false, 记录: 已有 };
 
