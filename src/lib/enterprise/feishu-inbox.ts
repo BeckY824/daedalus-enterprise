@@ -139,12 +139,12 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
 export async function 待确认列表(me: 当前人): Promise<入站行[]> {
   if (!飞书直写开着()) return [];
   const 管理员 = await 是管理员(me);
-  let 发送人条件: { senderExternalId: { in: string[] } } | Record<string, never> = {};
+  let 发送人条件: { AND: { OR: { senderExternalId: string }[] }[] } | Record<string, never> = {};
   if (!管理员) {
     // 非管理员：在查询里就按发送人飞书号筛（不先取 N 条再过滤）；没有自己的发送号 = 空（配了乙时发送号是乙的 open_id，按 union_id 认出）
     const 号们 = await 我的发送号们(me.id);
     if (!号们.length) return [];
-    发送人条件 = { senderExternalId: { in: 号们 } };
+    发送人条件 = { AND: [{ OR: 号们.map((号) => ({ senderExternalId: 号 })) }] }; // 号们 ≤ 200（我的发送号们 的上限），不会过 999
   }
   const 状态们: readonly string[] = 管理员 ? [...待确认列表状态们, ...管理员加看状态们] : 待确认列表状态们;
   const 候选 = await prisma.inboundCommunicationIngest.findMany({

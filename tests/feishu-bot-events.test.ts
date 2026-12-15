@@ -20,6 +20,7 @@ const 乙码 = "bot_fake_verify_token";
 const 甲钥 = "jia-fake-encrypt-key-0123456789ab";
 const 甲码 = "jia_fake_verify_token";
 const 乙appId = "cli_bot_fake";
+const T0 = 1_800_000_000_000; // 固定时钟：只冻 Date，签名时间戳和被测代码的防重放窗口用同一个钟
 
 const 乙环境 = (o: Record<string, string> = {}) => {
   vi.stubEnv("ENT_FEISHU_BOT_APP_ID", 乙appId);
@@ -30,12 +31,10 @@ const 乙环境 = (o: Record<string, string> = {}) => {
 };
 
 function 请求(raw: string, key: string) {
-  const ts = "1700000000";
   const headers = new Headers({ "content-type": "application/json" });
-  headers.set("x-lark-request-timestamp", String(Math.floor(Date.now() / 1000)));
+  headers.set("x-lark-request-timestamp", String(Math.floor(T0 / 1000)));
   headers.set("x-lark-request-nonce", "n1");
   headers.set("x-lark-signature", 算飞书事件签名(headers.get("x-lark-request-timestamp")!, "n1", key, raw));
-  void ts;
   return new NextRequest("https://crm.example.test/api/feishu/events", { method: "POST", headers, body: raw });
 }
 const 消息事件 = (p: { eventId: string; appId?: string | null; token: string }) => ({
@@ -50,6 +49,8 @@ const 发加密 = (事件: unknown, key: string) => POST(请求(JSON.stringify({
 
 let 还原: Array<() => void> = [];
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(T0);
   await resetDb();
   invalidateSettingsCache();
   清飞书推送令牌();
@@ -66,6 +67,7 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("禁止访问真实飞书"); }));
 });
 afterEach(() => {
+  vi.useRealTimers();
   for (const f of 还原.splice(0)) f();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
