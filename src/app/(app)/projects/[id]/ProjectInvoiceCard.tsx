@@ -16,14 +16,14 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码要填话, 整张票金额要填话, 同号要核对话, type 已录项 } from "@/lib/project/proof-rules";
-import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
+import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 原因其他设定, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { useCardName } from "./card-names";
 import { useInvoiceOcr, OcrBar, 格子 } from "./InvoiceOcr";
 import { 计数题 } from "./ProjectFold";
 import { ProofFiles, 按扩展认 } from "./ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
-import { 建发票Action, 改发票Action, 作废发票Action } from "./proof-actions";
+import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 
 export { 发票卡落点 };
 
@@ -136,11 +136,23 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   }
   const 改待传 = (k: string, f: (x: 待传项) => 待传项 | null) => set待传们((l) => l.flatMap((x) => (x.k === k ? (f(x) ? [f(x) as 待传项] : []) : [x])));
   /** 拿到发票 id 就直接传附件（不等列表里出现这一行）；各张票各传各的，传不上留在卡上一句话 + 重试 */
-  async function 传附件(项: 待传项) {
+  async function 传附件(项: 待传项, 重试 = false) {
     if (传中.current.has(项.k)) return;
     传中.current.add(项.k);
     改待传(项.k, (x) => ({ ...x, 状态: "传中", 原因: "" }));
     let 原因: string | null = null;
+    // 重试前先问一下这张票上有没有同名同大小的附件：上次其实传上了、只是回包丢了，就算传成，不再传第二份
+    if (重试) {
+      try {
+        const 列 = await 列凭证Action({ invoiceId: 项.id });
+        if (列.ok && 列.附件们.some((a) => a.name === 项.file.name && a.size === 项.file.size)) {
+          传中.current.delete(项.k);
+          改待传(项.k, () => null);
+          router.refresh();
+          return;
+        }
+      } catch { /* 查不了就照常传 */ }
+    }
     const 不收 = 凭证不收说明(项.file.name, 项.file.type || 按扩展认(项.file.name)) ?? 超限说明(项.file.name, 项.file.size);
     if (不收) 原因 = 不收;
     else {
@@ -163,7 +175,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
         { 标: "会发生", 话: "作废的发票不再计入已开票合计，留在列表最后（灰显），不能再改", 级: "警" },
         { 标: "找不回", 话: "作废不能恢复，要恢复请重新录一张", 级: "危" },
       ],
-      原因: { 选项: 发票作废原因选项, 叫: "作废原因" },
+      原因: { 选项: 发票作废原因选项, 叫: "作废原因", 其他: 原因其他设定 },
       是: "作废发票",
       做: async (原因) => 收(await 作废发票Action(i.id, 原因 ?? "")),
     });
@@ -230,12 +242,20 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
           }}
           取消={关新} />
       )}
+      {待传们.some((x) => x.状态 === "传中") && (
+        <div role="status" className="pi-attach-pending pf-err is-busy" data-testid="invoice-attach-uploading">
+          {待传们.filter((x) => x.状态 === "传中").map((x) => (
+            <div key={x.k} data-testid="invoice-attach-uploading-item">发票{x.号 ? `「${x.号}」` : ""}的附件上传中：{x.file.name}</div>
+          ))}
+        </div>
+      )}
       {待传们.some((x) => x.状态 === "没传上") && (
         <div role="alert" className="pi-attach-pending pf-err" data-testid="invoice-attach-pending">
           {待传们.filter((x) => x.状态 === "没传上").map((x) => (
             <div key={x.k} data-testid="invoice-attach-pending-item">
               <span>发票{x.号 ? `「${x.号}」` : ""}的附件还没传上：{x.file.name}（{x.原因}）</span>
-              {x.id && <Button type="link" size="small" data-testid="invoice-attach-retry" onClick={() => void 传附件(x)}>重试</Button>}
+              {x.id && <Button type="link" size="small" data-testid="invoice-attach-retry" onClick={() => void 传附件(x, true)}>重试</Button>}
+              <Button type="link" size="small" data-testid="invoice-attach-drop" onClick={() => 改待传(x.k, () => null)}>不用传了</Button>
             </div>
           ))}
         </div>

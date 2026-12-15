@@ -67,6 +67,17 @@ describe("识别发票", () => {
     expect(r.字段.发票号码).toBe("00123456");
     expect(不该调).not.toHaveBeenCalled();
   });
+  it("12-15 复核 2：PDF 解析排不上（忙）→ 结果带 忙: true（界面据此出「再识别一次」）；别的没认出不带", async () => {
+    const pdf = 拼PDF([{ 字: ["Invoice No. 00123456"] }]);
+    const 占 = await 开PDF(pdf);
+    try {
+      const r = await 识别发票(pdf, { 认图: 不该调 });
+      expect(r).toMatchObject({ 来源: "没认出", 忙: true });
+      expect(r.提示).toContain("请稍后再试");
+    } finally { 占.关(); }
+    const 坏 = await 识别发票(new TextEncoder().encode("%PDF-1.4 坏的"), { 认图: 不该调 });
+    expect(坏.忙).toBeUndefined();
+  });
   it("取完图就关解析线程：OCR 还在跑时，解析的位置已经还回来了", async () => {
     let 占着 = true;
     const 认图 = vi.fn(async () => { 占着 = 解析占着吗(); return OCR框们; });

@@ -118,10 +118,10 @@ describe("二、发票软作废", () => {
     expect(传.ok).toBe(true);
     for (const 原因 of ["", "  ", "字".repeat(201)]) expect((await 以(财务, () => 作废发票({ ...财务 }, a.id, 原因))).ok, `原因「${原因.slice(0, 3)}」`).toBe(false);
     expect(await prisma.entProjectInvoice.count({ where: { voidedAt: { not: null } } })).toBe(0);
-    const r = await 以(财务, () => 作废发票({ ...财务 }, a.id, "开错抬头", new Date(T0)));
+    const r = await 以(财务, () => 作废发票({ ...财务 }, a.id, "开错了", new Date(T0)));
     expect(r).toMatchObject({ ok: true, 合计: { 数: 200, 来源: "发票", 有效发票数: 1 } });
     const 行 = await prisma.entProjectInvoice.findUnique({ where: { id: a.id } });
-    expect(行).toMatchObject({ voidedById: 财务.id, voidReason: "开错抬头" });
+    expect(行).toMatchObject({ voidedById: 财务.id, voidReason: "开错了" });
     expect(行!.voidedAt!.getTime()).toBe(T0);
     expect(await prisma.attachment.count({ where: { invoiceId: a.id } })).toBe(1);
     const 列 = await 以(财务, () => 列发票(财务, id));
@@ -133,11 +133,11 @@ describe("二、发票软作废", () => {
     expect((await 以(财务, () => 传凭证附件({ ...财务 }, { invoiceId: a.id }, { name: "再传.pdf", mime: "application/pdf", 字节: new Uint8Array([9]) }))).ok).toBe(false);
     expect((await 以(财务, () => 改发票({ ...财务 }, a.id, { amount: 1, currency: "CNY", invoiceDate: 某日 }))).ok).toBe(false);
     // 重复作废：当作成功、不改第一次的原因和时刻、不重复留痕
-    expect((await 以(财务, () => 作废发票({ ...财务 }, a.id, "别的原因", new Date(T0 + 1000)))).ok).toBe(true);
-    expect(await prisma.entProjectInvoice.findUnique({ where: { id: a.id } })).toMatchObject({ voidReason: "开错抬头" });
+    expect((await 以(财务, () => 作废发票({ ...财务 }, a.id, "客户退票", new Date(T0 + 1000)))).ok).toBe(true);
+    expect(await prisma.entProjectInvoice.findUnique({ where: { id: a.id } })).toMatchObject({ voidReason: "开错了" });
     expect(await prisma.auditLog.count({ where: { action: "invoice-void" } })).toBe(1);
     // 全部作废：回到手填数 500
-    await 以(财务, () => 作废发票({ ...财务 }, b.id, "重复开"));
+    await 以(财务, () => 作废发票({ ...财务 }, b.id, "重新开具"));
     const 全 = await 以(财务, () => 列发票(财务, id));
     if (!全.ok) throw new Error("应能列");
     // 录过发票、全作废：合计 0，不退回手填数（E-1296 补，1215A-27）；手填原值还带着

@@ -209,6 +209,28 @@ export const 同号先到话 = "刚有人先录了同一个号码，请刷新后
 export const 确认后不能改话 = "这个项目的结算已确认，发票不能直接改：请把原发票作废，再新增一张";
 export const 确认后发票附件不能删话 = "这个项目的结算已确认，发票附件只能再传、不能删；要删请先请系统管理员撤销结算确认";
 export const 发票已作废话 = "这张发票已作废，不能再改";
+/** 作废发票 / 退回凭证的「其他原因」（E-1340）：不加列，存成「其他原因：<写的话>」，写的话去空格后 1–50 字，只当文字显示 */
+export const 其他原因项 = "其他原因";
+export const 其他原因前缀 = "其他原因：";
+export const 其他原因上限 = 50;
+export const 其他原因要写话 = `选「其他原因」要写一句（1–${其他原因上限} 个字）`;
+export const 原因不在名单话 = "原因要从列表里选";
+/** 原因判断（服务端重判）：在名单里的原样收；「其他原因：xxx」要有 1–50 字；名单外的、光写「其他原因」没写字的、超长的都拒。返回存库的值 */
+export function 规整原因(原因: unknown, 名单: readonly string[]): { ok: true; 值: string } | { ok: false; error: string } {
+  const 说 = typeof 原因 === "string" ? 原因.trim() : "";
+  if (!说) return { ok: false, error: "要写原因" };
+  if ([...说].length > 撤销原因上限) return { ok: false, error: 原因太长话 };
+  if (说 === 其他原因项) return { ok: false, error: 其他原因要写话 };
+  if (说.startsWith(其他原因前缀)) {
+    if (!名单.includes(其他原因项)) return { ok: false, error: 原因不在名单话 };
+    const 话 = 说.slice(其他原因前缀.length).trim();
+    if (!话) return { ok: false, error: 其他原因要写话 };
+    if ([...话].length > 其他原因上限) return { ok: false, error: 其他原因要写话 };
+    return { ok: true, 值: `${其他原因前缀}${话}` };
+  }
+  if (!名单.includes(说)) return { ok: false, error: 原因不在名单话 };
+  return { ok: true, 值: 说 };
+}
 export const 原因太长话 = `原因最多 ${撤销原因上限} 个字`;
 export const 已确认锁住话 = "这笔回款已经确认，要改先请系统管理员撤销确认";
 export const 没确认不能撤销话 = "这笔回款还没确认";

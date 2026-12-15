@@ -27,7 +27,7 @@ type 带多单 = 草稿格 & { 多单?: boolean; 整张?: number | null };
 type 态 =
   | { 种: "空闲" }
   | { 种: "识别中" }
-  | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 没认出: boolean; 币没认出: boolean; 不一致: string[]; 可重试: boolean }
+  | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 没认出: boolean; 币没认出: boolean; 可重试: boolean }
   | { 种: "失败"; 话: string; 可重试: boolean };
 type 识别返回 = { ok?: boolean; 字段?: 发票字段; 提示?: string; 忙?: boolean };
 
@@ -58,6 +58,8 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
   const [预览, set预览] = useState<string | null>(null);
   const [态, set态] = useState<态>({ 种: "空闲" });
   const [不可用, set不可用] = useState(false);
+  /** 这次识别认出的值和摆着的格：「不一致」提示按它和格子当前的值现算（改成一致就没了），不在识别完那一刻算死 */
+  const [认快照, set认快照] = useState<{ 认: Partial<{ 号: string; 数: number; 币: string; 日: string }>; 摆: 格[] } | null>(null);
 
   useEffect(() => () => { if (预览) URL.revokeObjectURL(预览); }, [预览]);
   useEffect(() => () => { 序.current++; 控.current?.abort(); }, []);
@@ -144,12 +146,12 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
       const 整填 = 多 && !动过.current.has("整") && 值ref.current.整张 == null;
       const 除数 = { ...认 }; delete 除数.数;
       const { 草稿, 填了 } = 填进去(值ref.current, 多 ? 除数 : 认, 动过.current as Set<格>);
-      const 不一致 = 不一致话(认, 多 ? { ...草稿, 数: 整填 ? null : (值ref.current.整张 ?? null) } : 草稿, 整填 ? [...填了, "数"] : 填了, 摆);
+      set认快照({ 认, 摆 });
       const 新填: 显示格[] = [...填了, ...(整填 ? (["整"] as 显示格[]) : [])];
       if (新填.length) { 放({ ...草稿, ...(整填 ? { 整张: 认.数 } : {}) }); 系统填ref.current = new Set(新填); set系统填(新填); }
       const 认出格 = 摆.filter((k) => 认[k] != null);
       const 话 = j.忙 && j.提示 ? j.提示 : !认出格.length && j.提示 && j.提示 !== 通用没认出提示 ? j.提示 : 认出说明(认出格, 摆, 默认币);
-      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 没认出: !认出格.length, 币没认出: 认.币 == null && !动过.current.has("币"), 不一致, 可重试: !!j.忙 });
+      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 没认出: !认出格.length, 币没认出: 认.币 == null && !动过.current.has("币"), 可重试: !!j.忙 });
     } catch {
       if (我 !== 序.current) return;
       set态({ 种: "失败", 话: 失败话(超时 ? "超时" : "断网"), 可重试: true });
@@ -172,7 +174,11 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
   const 去掉文件 = () => { 序.current++; 控.current?.abort(); 清系统填(); 定文件(null); set态({ 种: "空闲" }); };
   const 再识别 = () => { if (文件) void 识(文件); };
 
-  return { 文件, 预览, 态, 系统填, 不可用, 选, 摸, 取消, 去掉文件, 再识别, 切多单 };
+  // 现算：系统填的格（没被财务动过）不比；整张金额是系统填的、含多单时本单金额不比
+  const 当前草稿: 草稿格 = { ...值, 数: 值.多单 && 认快照?.认.数 != null ? (系统填.includes("整") ? null : (值.整张 ?? null)) : 值.数 };
+  const 不一致 = 态.种 === "完成" && 认快照 ? 不一致话(认快照.认, 当前草稿, 系统填.filter((k): k is 格 => k !== "整"), 认快照.摆) : [];
+
+  return { 文件, 预览, 态, 系统填, 不一致, 不可用, 选, 摸, 取消, 去掉文件, 再识别, 切多单 };
 }
 
 export type 识别 = ReturnType<typeof useInvoiceOcr>;
@@ -219,7 +225,7 @@ export function OcrBar({ 识别 }: { 识别: 识别 }) {
           {态.话}
           {态.提示 && <div data-testid="invoice-ocr-note">{态.提示}</div>}
           {态.购方 && <div className="muted" data-testid="invoice-ocr-buyer">购方：{态.购方}（仅供核对，不会保存）</div>}
-          {态.不一致.map((x) => <div key={x} data-testid="invoice-ocr-diff">{x}</div>)}
+          {识别.不一致.map((x) => <div key={x} data-testid="invoice-ocr-diff">{x}</div>)}
           {整填 && <div data-testid="invoice-ocr-multi-note">这张票含多个订单：认出的金额放在「整张金额」，本单金额请您填</div>}
           {态.可重试 && <Button type="link" size="small" data-testid="invoice-ocr-retry" onClick={识别.再识别}>再识别一次</Button>}
         </div>

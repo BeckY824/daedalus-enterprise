@@ -3,13 +3,16 @@
  * 三处待 Even 定的常量（proof-rules.ts）不在这里重复：服务端算好「能写 / 能传 / 能确认」旗再给界面，界面只认旗，所以 A、B 两种答案界面都不会多露按钮。
  */
 import { 金额 } from "@/lib/currency";
-import { 手填话 } from "./proof-rules";
+import { 手填话, 其他原因项, 其他原因前缀, 其他原因上限 } from "./proof-rules";
+
+/** 给原因框：末尾「其他原因」要写一句、必填、最多 50 字 */
+export const 原因其他设定 = { 项: 其他原因项, 前缀: 其他原因前缀, 上限: 其他原因上限 } as const;
 
 export const 发票卡落点 = "project-invoices-fold";
-export const 发票作废原因选项 = ["开错了", "客户退票", "重新开具", "金额调整"] as const;
+export const 发票作废原因选项 = ["开错了", "客户退票", "重新开具", "金额调整", 其他原因项] as const;
 export const 撤销确认原因选项 = ["金额录错了", "到账日期不对", "重复确认", "凭证有误"] as const;
 /** 凭证只收图片和 PDF（界面 accept 和服务端同一份） */
-export const 退回原因选项 = ["凭证看不清", "金额对不上", "不是这笔回款的凭证", "文件有误"] as const;
+export const 退回原因选项 = ["凭证看不清", "金额对不上", "不是这笔回款的凭证", "文件有误", 其他原因项] as const;
 export const 凭证accept = "image/jpeg,image/png,image/gif,image/webp,image/bmp,application/pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.pdf";
 export const 凭证类型话 = "凭证只收图片（JPG、PNG、GIF、WebP、BMP）和 PDF";
 export const 传凭证失败话 = (原因: string) => `没传上：${原因}。可以再点一次重试`;

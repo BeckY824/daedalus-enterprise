@@ -613,3 +613,85 @@ it("31-9 勾「含多个订单」：系统认的总额放整张金额、本单�
   expect(await 值(page, "发票金额")).toBe("123");
   await page.close();
 });
+
+it("1215复核-1 不一致提示按格子当前的值现算：改成一致就消失，再改回不一致又出现", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 123.45, 开票日期: 日(3) }))]);
+  await 开表(page);
+  await page.getByLabel("发票金额").fill("99");
+  await 选(page);
+  const 差 = page.getByTestId("invoice-ocr-diff").filter({ hasText: "金额" });
+  await pw(差).toHaveText(/票上认出的金额是 123\.45，和您填的不一样/);
+  await page.getByLabel("发票金额").fill("123.45");
+  await pw(差).toHaveCount(0);
+  await page.getByLabel("发票金额").fill("100");
+  await pw(差).toHaveCount(1);
+  await page.close();
+});
+
+it("1215复核-1 系统自己填的格子没被改过：不算不一致；改成别的值就提示", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 50, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await pw(page.getByTestId("invoice-ocr-diff")).toHaveCount(0);
+  await page.getByLabel("发票金额").fill("51");
+  await pw(page.getByTestId("invoice-ocr-diff").filter({ hasText: "金额" })).toHaveCount(1);
+  await page.close();
+});
+
+it("1215复核-3 重试前先查这张票有没有同名同大小的附件：有就算传成，不再传第二份", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  let 次 = 0;
+  await page.route("**/api/proof-attachments**", (r) => { 次++; return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) }); });
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page, "票甲.png");
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("票甲.png");
+  expect(次).toBe(1);
+  // 其实上次已经传上了（好图 4 字节）：列表里有同名同大小
+  await page.evaluate(() => { (window as unknown as W).__回 = { 列: { ok: true, 能传: true, 附件们: [{ id: "z", name: "票甲.png", mime: "image/png", size: 4, 删得了: false }] } }; });
+  await page.getByTestId("invoice-attach-retry").click();
+  await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
+  expect(次).toBe(1);
+  expect((await 调用(page)).filter((c) => c[0] === "列")).toEqual([["列", { invoiceId: "n1" }]]);
+  await page.close();
+});
+
+it("1215复核-3 同名但大小不同：照常重传", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  let 次 = 0;
+  await page.route("**/api/proof-attachments**", (r) => { 次++; return 次 === 1 ? r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) }) : r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "a1", name: "x", mime: "image/png", size: 4 } }) }); });
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page, "票甲.png");
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("票甲.png");
+  await page.evaluate(() => { (window as unknown as W).__回 = { 列: { ok: true, 能传: true, 附件们: [{ id: "z", name: "票甲.png", mime: "image/png", size: 999, 删得了: false }] } }; });
+  await page.getByTestId("invoice-attach-retry").click();
+  await expect.poll(() => 次).toBe(2);
+  await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
+  await page.close();
+});
+
+it("1215复核-4 附件上传中显示「附件上传中」；没传上的有「不用传了」，点了这条就收掉", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  let 放行: () => void = () => {};
+  const 等 = new Promise<void>((res) => { 放行 = res; });
+  let 次 = 0;
+  await page.route("**/api/proof-attachments**", async (r) => { 次++; if (次 === 1) { await 等; return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) }); } return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "a1", name: "x", mime: "image/png", size: 4 } }) }); });
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) }))]);
+  await 开表(page); await 选(page, "票甲.png");
+  await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await pw(page.getByTestId("invoice-attach-uploading")).toContainText("附件上传中");
+  await pw(page.getByTestId("invoice-attach-uploading")).toContainText("票甲.png");
+  放行();
+  await pw(page.getByTestId("invoice-attach-pending")).toContainText("附件还没传上");
+  await pw(page.getByTestId("invoice-attach-uploading")).toHaveCount(0);
+  await page.getByTestId("invoice-attach-drop").click();
+  await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
+  expect(次).toBe(1);
+  await page.close();
+});

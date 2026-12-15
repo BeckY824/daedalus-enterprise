@@ -11,7 +11,7 @@ import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证accept, 凭证不收说明, 传凭证失败话 } from "@/lib/project/proof-card";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import { 退回原因选项 } from "@/lib/project/proof-card";
+import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "./proof-actions";
 
 type 挂 = { paymentId: string } | { invoiceId: string };
@@ -24,7 +24,7 @@ export const 按扩展认 = (名: string): string => {
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
 
-export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证" }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string; /** 发票新增时选的文件：挂上就自动传一次（走下面同一条路，失败同样列「有 1 张没传上」可重试） */ 自动传?: File; 已取走?: () => void }) {
+export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证" }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string }) {
   const router = useRouter();
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
@@ -96,7 +96,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
     后果: [
       { 标: "会发生", 话: "凭证留在记录里并标「已退回」，不再算有效凭证；上传的人会收到通知，请他重传", 级: "警" },
     ],
-    原因: { 选项: 退回原因选项, 叫: "退回原因" },
+    原因: { 选项: 退回原因选项, 叫: "退回原因", 其他: 原因其他设定 },
     是: "退回",
     做: async (原因) => {
       const r = await 退回凭证Action(f.id, 原因 ?? "");

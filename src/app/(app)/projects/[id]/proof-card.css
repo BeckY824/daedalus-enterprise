@@ -33,8 +33,8 @@
 .pf-err { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--danger-text); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
 .pf-fails { flex-basis: 100%; margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
 .pf-list { list-style: none; margin: 0; padding: 0; }
-.pf-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 0; }
-.pf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-item { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; min-width: 0; padding: 2px 0; }
+.pf-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-empty { color: var(--text-muted); padding: 2px 0; }
 .pp { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; flex: 1 1 100%; min-width: 0; }
 .pp-ok { color: var(--text-muted); font-size: var(--dt-aux, 12px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
@@ -47,6 +47,8 @@
 
 /* 凭证退回 / 没凭证确认（金额第二刀 E-1300） */
 .pf-returned { color: var(--danger-text); font-size: var(--dt-aux, 12px); margin-left: 6px; overflow-wrap: anywhere; }
+/* 列表里的退回原因（最长 50 字的其他原因）：单独占一行折行，不把「退回 / 删」键挤出去 */
+.pf-item .pf-returned { order: 3; flex: 1 1 100%; margin-left: 0; white-space: normal; }
 .pp-owe { color: var(--danger-text); font-size: var(--dt-aux, 12px); }
 .pp-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 
@@ -79,3 +81,6 @@
 .pi-void-info { display: flex; flex-wrap: wrap; gap: 0 8px; }
 .pi-void-seg { white-space: nowrap; }
 .pi-void-seg:not(:last-child)::after { content: "·"; margin-left: 8px; }
+
+/* 发票附件上传中（不是出错，不用红字） */
+.pf-err.is-busy { color: var(--text-muted); }
