@@ -505,3 +505,23 @@ describe("/api/feishu/events 签名错与坏输入拦截", () => {
     expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
   });
 });
+
+describe("/api/feishu/events 卡片点击回调（card.action.trigger）", () => {
+  beforeEach(async () => {
+    await setSetting(连接键("feishu"), { encryptKey: encryptSecret(测试加密钥), verificationToken: encryptSecret(测试校验码) });
+  });
+  const 点击 = (eventId: string, token = 测试校验码) => ({
+    schema: "2.0",
+    header: { event_id: eventId, event_type: "card.action.trigger", token, app_id: "cli_fake_app" },
+    event: { operator: { open_id: "ou_nobody" }, action: { value: { act: "undo" }, tag: "button" }, context: { open_message_id: "om_not_exist" } },
+  });
+  it("验签通过后回 HTTP 200 + toast，不落入站行；签名错照旧 401", async () => {
+    const 体 = JSON.stringify(点击("ev_card_1"));
+    const r = await POST(构造请求(体, { encryptKey: 测试加密钥 }));
+    expect(r.status).toBe(200);
+    expect(Object.keys(await r.json())).toEqual(["toast"]);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+    expect((await POST(构造请求(体, { encryptKey: 测试加密钥, sig: "0".repeat(64) }))).status).toBe(401);
+    expect((await POST(构造请求(JSON.stringify(点击("ev_card_2", "bad")), { encryptKey: 测试加密钥 }))).status).toBe(401);
+  });
+});
