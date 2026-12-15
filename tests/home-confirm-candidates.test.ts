@@ -86,7 +86,7 @@ describe("候选客户们", () => {
 });
 
 describe("换人写入", () => {
-  const 卡 = (客户id: string, 换自?: string) => ({ id: "p1", kind: "add_plan" as const, customerId: 客户id, customerName: "星河贸易", reason: "测试", subject: "回访", plannedAt: "2030-01-01", method: "电话", ...(换自 ? { 换自 } : {}) });
+  const 卡 = (客户id: string, 换自?: string) => ({ id: "p1", kind: "add_plan" as const, customerId: 客户id, customerName: "星河贸易", reason: "测试", subject: "回访", plannedAt: "2000-01-01", method: "电话", ...(换自 ? { 换自 } : {}) });
 
   it("换成候选里的那位：写到点的那位，不写原来那位", async () => {
     const 原 = await 造("星河贸易", 甲, 1);

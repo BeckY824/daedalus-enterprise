@@ -18,7 +18,8 @@ const 根 = path.resolve(__dirname, "..");
 // 5.1 直写审后（总控定）：回调落表恢复 ent/main 原条件 企业版() && !multiTenant()（开关全关须与 main 一致），feishu-inbound 开关只管直写与 /feishu-inbox 入口，故基线回到 1091。
 // 本列（12-09）history-why-actions.ts 再 +1，故基线 1092。
 // 12-15 第 3 列合并（件3 / 件4 / 件6 / 件15 各自在飞分支新增的 企业版() 合在一起）：实测 1097，基线抬到 1097；之后迁到 能力() 再降。
-const 基线 = 1097;
+// 12-16 审后改：首页 AI 卡重名候选（T-0392，candidates.ts 3 处）只在企业版有，语义是「企业版才有的接口」、无对应能力 key，基线 1097 → 1100。
+const 基线 = 1100;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
