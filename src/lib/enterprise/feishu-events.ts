@@ -6,8 +6,8 @@
  *   支持 AES-256-CBC（key = sha256(encryptKey)，前 16 字节为 IV）解密 {"encrypt":"..."} 载荷；
  *   配了 verificationToken 时常量时间比对 header.token / token
  * - url_verification：原样返回 { challenge }，不写库
- * - 普通事件：按 event_id（v1 兜底 uuid）写入 InboundCommunicationIngest，只落库不处理；
- *   重复 event_id 由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
+ * - 普通事件：收消息按消息号、其余按 event_id（v1 兜底 uuid）写入 InboundCommunicationIngest，只落库不处理；
+ *   重复的由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
@@ -186,6 +186,14 @@ function 扫富文本媒体(块: unknown, messageId: string | null, 出: 飞书�
   for (const v of Object.values(块)) {
     if (Array.isArray(v) || 是对象(v)) 扫富文本媒体(v, messageId, 出);
   }
+}
+
+/** 收消息事件按消息号去重：飞书会用新的 event_id 重投同一条消息，只认 event_id 就会落两行、写出两条跟进。别的事件没有消息号，照旧认 event_id */
+function 消息号of(事件: Record<string, unknown>, 头: Record<string, unknown> | null): string | null {
+  if (头?.event_type !== "im.message.receive_v1") return null;
+  const ev = 是对象(事件.event) ? 事件.event : null;
+  const msg = ev && 是对象(ev.message) ? ev.message : null;
+  return msg && 有值(msg.message_id) ? msg.message_id.trim() : null;
 }
 
 function 提取附件引用(事件: Record<string, unknown>): string | null {
@@ -374,7 +382,8 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   try {
     const 结果 = await 落入站消息({
       channel: "feishu",
-      externalMessageId: eventId,
+      externalMessageId: 消息号of(事件, 头) ?? eventId,
+      旧外部号: eventId,
       senderExternalId: 提取发送人(事件),
       rawContent: 去敏事件原文(事件),
       attachmentRef: 提取附件引用(事件),
