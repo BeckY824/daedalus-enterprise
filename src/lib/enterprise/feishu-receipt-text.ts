@@ -28,11 +28,13 @@ export const 回执AI没跑完话 = "这次 AI 没跑完，没有写入，请到
 /** 跟进写成了，同一次还拟了待办卡：待办不自动写，要说清，别让人以为也记上了 */
 export const 回执另有待办话 = (n: number): string => `另有 ${n} 张待办卡没有自动写入，请到系统里补。`;
 
-const 内部词 = /prisma|undefined|\bnull\b|\bsql\b|stack|exception|Error\b|\bkind\b|[A-Za-z]+Id\b|[a-z]+_[a-z_]+|\.tsx?:\d|不是合法取值/i;
+const 内部词 = /prisma|undefined|\bnull\b|\bsql\b|stack|exception|Error\b|\bkind\b|[a-z]+_[a-z_]+|\.tsx?:\d|不是合法取值/i;
+/** 驼峰字段名（customerId 这类）：区分大小写，不误伤 -id 结尾的英文名 */
+const 驼峰Id = /[a-z]+Id\b/;
 
 /** applyProposal 给的原因本来是给人看的话；万一带了内部词（字段名、报错原文、取值代码）就换成通用说法，不原样发出去 */
 export const 给人看的原因 = (原因: string | undefined | null): string => {
   const w = (原因 ?? "").replace(/\s+/g, " ").trim();
-  if (!w || 内部词.test(w)) return "按系统规则这次不能写入";
+  if (!w || 内部词.test(w) || 驼峰Id.test(w) || !/[\u4e00-\u9fff]/.test(w)) return "按系统规则这次不能写入";
   return w.length > 80 ? `${w.slice(0, 80)}…` : w;
 };

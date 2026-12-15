@@ -153,6 +153,44 @@ async function 发(c: 推送凭据, openId: string, m: 飞书消息, 已重试 =
   throw new 推送出错(`发消息失败：HTTP ${res.status}，code ${j?.code ?? "?"} ${j?.msg ?? ""}${提示}`.trim());
 }
 
+/* ───────────────────────── 消息卡片（T-0389）：发 / 更新 ───────────────────────── */
+
+type 调返回 = { code?: number; msg?: string; data?: { message_id?: string } } | null;
+
+async function 调卡(c: 推送凭据, 方法: "POST" | "PATCH", 路径: string, 体: unknown, 已重试 = false): Promise<调返回> {
+  const 令牌 = await 拿令牌(c, 已重试);
+  const res = await fetch(`${c.基址}${路径}`, {
+    method: 方法,
+    headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${令牌}` },
+    body: JSON.stringify(体),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const j = (await res.json().catch(() => null)) as 调返回;
+  if (res.ok && j?.code === 0) return j;
+  if (!已重试 && typeof j?.code === "number" && 令牌失效码.has(j.code)) {
+    令牌缓存 = null;
+    return 调卡(c, 方法, 路径, 体, true);
+  }
+  throw new 推送出错(`${方法 === "POST" ? "发卡片" : "更新卡片"}失败：HTTP ${res.status}，code ${j?.code ?? "?"} ${j?.msg ?? ""}`.trim());
+}
+
+/** 给某人发一张卡片（msg_type=interactive），返回飞书消息号（库里存着，更新卡片用）。失败抛，由调用方退回文字回执 */
+export async function 发飞书卡(openId: string, 卡: Record<string, unknown>, uuid: string): Promise<string> {
+  const c = await 推送凭据();
+  if (!c) throw new 推送出错("没配飞书应用凭据");
+  const j = await 调卡(c, "POST", "/open-apis/im/v1/messages?receive_id_type=open_id", { receive_id: openId, msg_type: "interactive", content: JSON.stringify(卡), uuid: uuid.slice(0, 50) });
+  const id = j?.data?.message_id;
+  if (typeof id !== "string" || !id) throw new 推送出错("发卡片没拿到消息号");
+  return id;
+}
+
+/** 更新已发出的卡片（PATCH，用库里存的消息号，不用回调里的 token：那个 30 分钟、只能 2 次） */
+export async function 更新飞书卡(消息号: string, 卡: Record<string, unknown>): Promise<void> {
+  const c = await 推送凭据();
+  if (!c) throw new 推送出错("没配飞书应用凭据");
+  await 调卡(c, "PATCH", `/open-apis/im/v1/messages/${encodeURIComponent(消息号)}`, { content: JSON.stringify(卡) });
+}
+
 /* ───────────────────────── 发送队列 ───────────────────────── */
 
 /** 排了这么久还没轮到就不发了（< 推送卡住分钟，留 2 分钟余量） */

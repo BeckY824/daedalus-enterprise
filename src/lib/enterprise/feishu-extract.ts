@@ -179,11 +179,12 @@ export const 服务器识图: 识图函数 = async (图) => {
 };
 
 export function 真飞书接口(): 飞书接口 {
-  const 调 = async (路径: string): Promise<Response> => {
+  // 取资源：压缩包（上限 50 MB）总超时 120 秒，别的 20 秒不变
+  const 调 = async (路径: string, 超时毫秒 = 20_000): Promise<Response> => {
     const c = await 推送凭据();
     if (!c) throw new Error("没配飞书应用凭据");
     const 令牌 = await 飞书租户令牌(c);
-    return fetch(`${c.基址}${路径}`, { headers: { Authorization: `Bearer ${令牌}` }, signal: AbortSignal.timeout(20_000) });
+    return fetch(`${c.基址}${路径}`, { headers: { Authorization: `Bearer ${令牌}` }, signal: AbortSignal.timeout(超时毫秒) });
   };
   return {
     async 取消息(id) {
@@ -203,7 +204,7 @@ export function 真飞书接口(): 飞书接口 {
       });
     },
     async 取资源(消息id, key, 类, 限) {
-      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`);
+      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`, 限?.最大 === 压缩包上限字节 ? 120_000 : 20_000);
       if (!r.ok) return null;
       if (!限) return new Uint8Array(await r.arrayBuffer());
       // 先看 content-length：声明超限直接不取
