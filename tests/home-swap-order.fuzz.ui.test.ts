@@ -86,7 +86,7 @@ const 页内 = `
       if(种==='写'){
         const i=+a.p.id.slice(1),c=卡[i];q.主=i;
         if(a.p.customerId!==c.要)记('①','第'+i+'张写给 '+a.p.customerId+'，人选的是 '+c.要);
-        const t=行客(i);if(t!==null&&!t.includes(号(a.p.customerId))&&!(c.候选败&&t.includes('没核对重名')))记('②','第'+i+'张写给 '+a.p.customerId+'，行上写的是 '+t);
+        const t=行客(i);if(t!==null&&!t.includes(号(a.p.customerId))&&!(c.候选败&&t.includes('没核对重名')&&!t.includes('NO.')))记('②','第'+i+'张写给 '+a.p.customerId+'，行上写的是 '+t);
         if(c.kind==='add_followup'&&a.p.customerId!==c.客&&!项目到.has(a.p.customerId))记('③','第'+i+'张写给 '+a.p.customerId+' 时这位的项目还没取回来');
         c.态='saving';
       }
@@ -136,7 +136,7 @@ const 页内 = `
     };
     /** 都取回来之后，没确认的卡行上写的要是该是的那位（一张没跟上、停在人亲手点过的那位：不算写错，照它的算） */
     const 看行=()=>{卡.forEach((c,i)=>{if(c.态!=='idle')return;const t=行客(i);if(t===null)return;if(!t.includes(号(c.要))){
-      if(c.候选败&&!c.撤过&&t.includes('没核对重名')){if(!c.亲&&c.要!==c.客)记('①','第'+i+'张没查到重名、没跟上，却标成要写给 '+c.要);return;} // 没查到重名的那张：行上写名字 + 「没核对重名」，不可能带编号
+      if(c.候选败&&!c.撤过&&t.includes('没核对重名')&&!t.includes('NO.')){if(!c.亲&&c.要!==c.客)记('①','第'+i+'张没查到重名、没跟上，却标成要写给 '+c.要);return;} // 没查到重名的那张：行上写名字 + 「没核对重名」，不可能带编号
       if(c.亲&&t.includes(号(c.亲))){c.要=c.亲;return;}
       记(c.撤过?'⑥':'①','第'+i+'张行上是 '+t+'，按人点的顺序该是 '+号(c.要));}});};
     const 迹=[];

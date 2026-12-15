@@ -96,7 +96,7 @@ export function 归约(s: 换人态, e: 事件): 换人态 {
       return 改(s, e.id, (c) => 推进({ ...c, 候选: { 态: "没查到", 文们: {} } }));
     case "点换": {
       const 她 = 找(s, e.来自);
-      if (!她 || !她.可换 || 她.写 !== "idle" || 在换(s) || 她.现 === e.目标) return s;
+      if (!她 || !她.可换 || 她.写 !== "idle" || !可点换(s, e.来自) || 她.现 === e.目标) return s;
       const 前 = 她.现!;
       const 前文 = 她.候选.文们[前] ?? "";
       const 跟 = s.卡们.filter((c) => c.id !== e.来自 && c.原 === 她.原 && c.可换 && c.写 === "idle" && c.现 === 前).map((c) => c.id);
@@ -157,7 +157,9 @@ export function 卡可确认(s: 换人态, id: string): boolean {
   return !c.项目 || c.项目.客户 !== c.现 ? !c.项目 : c.项目.态 === "到了";
 }
 export const 批能确认 = (s: 换人态, 选中: readonly string[]): boolean => !在换(s) && 选中.length > 0 && 选中.every((id) => 卡可确认(s, id));
-export const 换人钮可点 = (s: 换人态, id: string): boolean => { const c = 找(s, id); return !!c && !在换(s) && c.写 === "idle" && c.候选.态 === "到了"; };
+/** 没人在换，或在换的只有这张自己（单张连点两位：以最后点的为准，先点那位晚到的令号对不上、作废） */
+const 可点换 = (s: 换人态, id: string): boolean => !在换(s) || s.卡们.every((c) => c.要 === null || (c.id === id && !c.要.跟随));
+export const 换人钮可点 = (s: 换人态, id: string): boolean => { const c = 找(s, id); return !!c && 可点换(s, id) && c.写 === "idle" && c.候选.态 === "到了"; };
 export const 只换可点 = (s: 换人态): boolean => !!s.跟的 && s.阶段 === "换" && !在换(s) && s.跟的.跟.some((k) => 找(s, k)?.现 === s.跟的!.目标);
 /** 点确认那一刻这张卡写给谁 */
 export const 写给谁 = (s: 换人态, id: string): string | undefined => 找(s, id)?.现;
