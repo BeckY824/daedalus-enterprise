@@ -241,6 +241,17 @@ describe("活跃支", () => {
     for (const n of [...上条, ...主条, ...提醒条]) expect(n.title + n.body).not.toContain("挂靠");
   });
 
+  it("F-081 超时后再选：回「已过 90 分钟，直属上级已加为项目组员」，不说已经选过；选过的仍说已经选过了", async () => {
+    const x = await 现场();
+    const T = new Date("2026-12-05T02:00:00Z");
+    await 触发(x, T);
+    const t = (await prisma.entRepeatTodo.findFirst())!;
+    await 扫重复咨询待办(new Date(T.getTime() + 90 * 分));
+    expect(await 选重复咨询待办(x.负责人, t.id, { 自己跟: true })).toEqual({ ok: false, error: "已过 90 分钟，直属上级已加为项目组员" });
+    await prisma.entRepeatTodo.update({ where: { id: t.id }, data: { status: "自己继续跟" } });
+    expect(await 选重复咨询待办(x.负责人, t.id, { 自己跟: true })).toEqual({ ok: false, error: "这条待办已经选过了" });
+  });
+
   it("负责人选「自己继续跟」/「邀请协同」后不再提醒、不再超时；只有负责人本人能选，选过不能再选", async () => {
     const x = await 现场();
     const T = new Date("2026-12-05T02:00:00Z");
