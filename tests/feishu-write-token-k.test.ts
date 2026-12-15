@@ -255,6 +255,47 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     expect((r as { error: string }).error).toContain("另一次点击");
     expect(await defaultClient.followUp.count()).toBe(0);
   });
+  it("Z1 已记到甲项目没标上，卡上点乙：要说明记在甲", async () => {
+    const 甲 = await 建项目("项目甲"); await 建项目("项目乙"); const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0), 真依());
+    const 选 = (读卡片态((await 读(行.id)).draftJson)!.项目 as never as { 选: { 出卡于: number; 项们: { id: string }[] } }).选;
+    const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "甲", status: "已完成", customerId: 客户, ownerId: 我 } });
+    await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 甲.id, node: "潜客培育" } });
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "processing", followUpId: f.id, draftJson: 带令((await 读(行.id)).draftJson, 新令(Date.now())) } });
+    const i = 选.项们.findIndex((x) => x.id !== 甲.id); const e = 点(消息号, "write", i);
+    Object.assign(e.event.action.value, { v: 选.出卡于, p: 选.项们[i].id });
+    await 跑(e, 真依());
+    expect(JSON.stringify(更新们.at(-1)?.卡)).toContain("不再重复写");
+  });
+  const 直写一条 = async (写卡: (c: unknown) => Promise<unknown>, 出卡: () => Promise<unknown>) => {
+    await 建项目("项目甲"); 开关.set(直写功能键, true); const 回们: unknown[][] = [];
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
+    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: 出卡 as never, 写卡: (async (_u: unknown, c: unknown) => 写卡(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
+    return { 行: await 读(行.id), 回: JSON.stringify(回们), 次: 回们.length };
+  };
+  const 跟进卡 = () => ({ id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" });
+  it("Z2 写卡返回失败、按编号认又查不了：也要有一句回执", async () => {
+    vi.spyOn(记号模块, "按编号认").mockResolvedValueOnce({ 种: "查不了" });
+    const r = await 直写一条(async () => ({ ok: false, error: "没权限" }), async () => ({ 卡们: [跟进卡()] }));
+    expect(r.次).toBe(1); expect(r.回).toContain("没能核对");
+  });
+  it("Z3 写卡返回失败、其实已写成：回「已记到」，仍 1 条", async () => {
+    const r = await 直写一条(async (c) => { await 真写(c); return { ok: false, error: "x" }; }, async () => ({ 卡们: [跟进卡()] }));
+    expect(r.次).toBe(1); expect(r.回).toContain("已记到"); expect(await defaultClient.followUp.count()).toBe(1);
+  });
+  it("Z4 写成后收尾出错、消息带附件和待办：回执照实说没挂上、没建", async () => {
+    vi.spyOn(取模块, "事件取文字").mockResolvedValue({ ok: true, text: "星河贸易有限公司报价", 微信: { 条: [], 附: [{ 序号: 1, 类: "图片", 名: "图1.jpg", 识出: "报价单", 大小: 10 }], 没存: [], 语音: 0, 图字: [] } } as never);
+    await defaultClient.$executeRawUnsafe(`CREATE TRIGGER zz_z4 BEFORE UPDATE OF followUpId ON InboundCommunicationIngest WHEN NEW.status='confirmed' BEGIN SELECT RAISE(ABORT,'zz'); END`);
+    try {
+      const r = await 直写一条(async (c) => 真写(c), async () => ({ 卡们: [跟进卡(), { id: "p1", kind: "add_plan", customerId: 客户, customerName: "x", title: "回电", reason: "r" }] }));
+      expect(r.回).toContain("1 个附件没有挂上"); expect(r.回).toContain("1 条待办没有建");
+    } finally { await defaultClient.$executeRawUnsafe("DROP TRIGGER zz_z4"); }
+  });
+  it("Z5 还没开始写就出错、认那次也查不了：一定没记上，照旧落待写", async () => {
+    vi.spyOn(记号模块, "按编号认").mockResolvedValueOnce({ 种: "查不了" });
+    const r = await 直写一条(async (c) => 真写(c), async () => { throw new Error("模型断了"); });
+    expect(r.行.status).toBe("draft"); expect(r.回).not.toContain("可能已经记上");
+  });
   it("K10 直写写成后收尾出错、按编号认的那次查库也失败：也要给发消息的人一句回执", async () => {
     await 建项目("项目甲"); 开关.set(直写功能键, true); const 回们: unknown[][] = [];
     const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });

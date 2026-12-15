@@ -312,7 +312,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
     case "write": {
       // 同 pick：处理中的先核对上一次。这一下没核项目，恰好被放回待写也不许写（免得写到别的项目），让人再点
-      if (行.status === "processing") return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, async () => ({ ok: false, error: "这条消息刚才没有写成，请再点一次写入" }), 态.要点, undefined, 现在);
+      if (行.status === "processing") return 写入(入站id, 态, 行.customerId!, 点, 我, 依赖, async () => ({ ok: false, error: "这条消息刚才没有写成，请再点一次写入" }), 态.要点, 点的是现卡(态.项目, 点) ? 点.p ?? undefined : undefined, 现在); // 带上点的项目：上次记到别的项目时要说明
       // 卡上有项目（几个 = 清单，一个 = 它的 id）：点的这下必须带现在这张卡的版本和项目标识，对不上（旧卡 / 老卡不带版本 / 清单已换过）不写，换成现在的卡；
       // 写哪个项目只取库里卡片态里存的，回调里的标识只拿来比对。项目仍属于这位客户且我仍能记，在写入链（saveFollowUp）里再核
       let 项目id: string | undefined;

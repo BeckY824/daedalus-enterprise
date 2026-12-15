@@ -29,7 +29,7 @@ import {
   回执认出待确认话,
   回执认出没写话,
   给人看的原因,
-  回执已写入,
+  回执已写入, 回执没办成话, 回执没能核对话,
   回执待挑话,
   回执没取到文字话,
   回执未绑成员话,
@@ -214,10 +214,24 @@ export async function 处理入站消息(
     where: { id },
   });
   if (!行) return { 结果: "跳过" };
-  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string; 令?: string; 我id?: string; 我?: SessionUser } = {
+  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string; 令?: string; 我id?: string; 我?: SessionUser; 附件数?: number; 待办数?: number } = {
     已取文: null,
     读成员完: false,
     AI出错: false,
+  };
+  /** 收尾出错后按编号认的结果怎么回：认到 = 已写入并说记到谁（没挂上的附件、没建的待办照实说）；查不了 = 停在处理中、请人核对；没有 = 交给调用方。
+   *  没发过令号 = 还没开始写，查不了也一定没记上，照旧落待写 */
+  const 回认结果 = async (认: Awaited<ReturnType<typeof 按编号认>>): Promise<{ 结果: "已写入" | "失败" } | null> => {
+    const 回 = (话: string) => 回执(id, 行.senderExternalId, 话, { 发: 依赖.回执发 }).catch(() => {});
+    if (认.种 === "认到") {
+      await 回(认.看不到 ? "这条消息已经记过了" : 回执已写入(认.客户名 ?? "该客户", 认.项目名) + 回执没办成话(进度.附件数 ?? 0, 进度.待办数 ?? 0));
+      return { 结果: "已写入" };
+    }
+    if (认.种 === "查不了" && 进度.令) {
+      await 回(回执没能核对话);
+      return { 结果: "失败" };
+    }
+    return null;
   };
   try {
     const 是消息 = /"message"\s*:/.test(行.rawContent);
@@ -297,6 +311,7 @@ export async function 处理入站消息(
         }
         进度.已取文 = 取.text;
         const 附 = (取.微信?.附 ?? []).map((a) => ({ ...a }));
+        进度.附件数 = 附.length;
         // 动手前先判只读：只读管理员 / 教练 / 只看某人，写拦截会在出卡里先抛，不能落到通用失败
         const 先拦 = await AI写不了(我.id).catch(() => null);
         if (先拦) {
@@ -338,6 +353,7 @@ export async function 处理入站消息(
               ? 出.卡们.find((c) => c.kind === "add_followup")
               : null) ?? null;
         const 待办数 = 出.卡们.filter((c) => c.kind === "add_plan").length;
+        进度.待办数 = 待办数;
         // 沟通必须挂项目：客户定下来、能记的在推项目有几个，直写 / 写前确认都要看（T-0398）。几个 = 不许瞎挂，改出选项目的卡；一个 = 照旧自动挂
         const 现在 = (依赖.卡?.现在 ?? Date.now)();
         const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
@@ -397,8 +413,8 @@ export async function 处理入站消息(
           }
           // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不落 draft
           const 认 = await 按编号认(我, id);
-          if (认.种 === "认到") return { 结果: "已写入" };
-          if (认.种 === "查不了") return { 结果: "失败" };
+          const 认后 = await 回认结果(认);
+          if (认后) return 认后;
           const 落 = await 收尾(
             id,
             "draft",
@@ -470,7 +486,8 @@ export async function 处理入站消息(
     // 写成后收尾出错（写的过程中抛、写完返回后才抛两条路都走这里；编号在写跟进的同一个事务里记的）：按编号认，认到不落 draft（再挑一次就是两条）；认的那次查库也失败就留在处理中，等再点一次核对
     if (进度.我id) {
       const 我们 = 进度.我!; const 认 = await 代某人跑(我们, () => 以谁的身份(我们.id, () => 按编号认(我们, id)));
-      if (认.种 === "认到") { await 回执(id, 行.senderExternalId, 认.看不到 ? "这条消息已经记过了" : 回执已写入(认.客户名 ?? "该客户", 认.项目名), { 发: 依赖.回执发 }); return { 结果: "已写入" }; }
+      const 认后 = await 回认结果(认);
+      if (认后) return 认后;
       // 写成了行上却没编号（不该有）：绝不落 draft、也不留在处理中（满 2 分钟会放回待写），落不可再挑的 failed 并记住跟进 id
       if (认.种 === "没有" && 进度.已写成跟进) {
         await prisma.inboundCommunicationIngest
@@ -478,10 +495,6 @@ export async function 处理入站消息(
           .catch(() => {});
         await 回执(id, 行.senderExternalId, "这条消息已经记上了，请到系统里看一下", { 发: 依赖.回执发 }).catch(() => {});
         return { 结果: "已写入" };
-      }
-      if (认.种 === "查不了") {
-        await 回执(id, 行.senderExternalId, "这条消息可能已经记上了，暂时没能核对，请稍后到飞书消息页看一下", { 发: 依赖.回执发 }).catch(() => {});
-        return { 结果: "失败" };
       }
     }
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
