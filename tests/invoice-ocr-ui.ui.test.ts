@@ -6,6 +6,7 @@ import path from "node:path";
 import { expect as pw } from "@playwright/test";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 识别超时毫秒 } from "@/app/(app)/projects/[id]/InvoiceOcr";
 /*
   金额第二刀 B2：发票卡、回款每笔的凭证 / 财务确认（真浏览器，固定数据，不依赖今天的日期）。
     发票卡：列每张发票、合计分币种、手填对不上的一句话、作废灰显在最后并能看原因；新增带对参数；只能看的人不摆按钮；
@@ -103,16 +104,19 @@ it("1 选文件 → 识别中（可取消、别的格子照样能填）→ 只�
   await page.close();
 });
 
-it("1 取消识别：不填、文件去掉；点取消后旧结果回来也不填", async () => {
+it("1 取消识别：只停识别、不填、文件还在（可点「不用这张」去掉）；点取消后旧结果回来也不填", async () => {
   const { page } = await open(1280, "inv", 数据());
   const 停 = 挂起();
   await 接口(page, [停.回应]);
   await 开表(page); await 选(page);
   await page.getByTestId("invoice-ocr-cancel").click();
-  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
   停.放行(认({ 发票号码: 号甲 }));
   await page.waitForTimeout(200);
   expect(await 值(page, "发票号码")).toBe("");
+  await pw(page.getByTestId("invoice-ocr-msg")).toHaveCount(0);
+  await page.getByTestId("invoice-ocr-drop").click();
+  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
   await page.close();
 });
 
@@ -257,5 +261,137 @@ it("6 手机宽 390：识别后不横滚、不挡字（长文件名、长购方�
   expect(await 无横滚(page)).toBe(true);
   const 框 = await page.getByTestId("invoice-ocr-pick").boundingBox();
   expect(框!.height).toBeGreaterThanOrEqual(44);
+  await page.close();
+});
+
+it("1 取消识别后保存：文件仍当附件传", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  const 传们: string[] = [];
+  await page.route("**/api/proof-attachments**", (r) => { 传们.push(r.request().url()); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "a1", name: "x", mime: "image/png", size: 4 } }) }); });
+  await 接口(page, [挂起().回应]);
+  await 开表(page); await 选(page, "发票戊.png");
+  await page.getByTestId("invoice-ocr-cancel").click();
+  await page.getByLabel("发票号码").fill(号甲);
+  await page.getByLabel("发票金额").fill("5");
+  await page.getByLabel("开票日期").fill(日(3)); await page.keyboard.press("Enter");
+  await page.getByTestId("invoice-form").getByRole("button", { name: /保\s*存/ }).click();
+  await expect.poll(async () => (await 调用(page)).filter((c) => c[0] === "建").length).toBe(1);
+  await 渲染(page, 数据({ 发票们: [票("n1", { 发票号码: 号甲 })] }));
+  await expect.poll(() => 传们.length).toBe(1);
+  expect(decodeURIComponent(传们[0])).toContain("name=发票戊.png");
+  await page.close();
+});
+
+it("1 413 / 415 照旧去掉文件", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回({ ok: false }, 413), 回({ ok: false }, 415)]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-fail")).toBeVisible();
+  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await 选(page, "发票乙.png");
+  await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await page.close();
+});
+
+it("2 币种没认出：说「先按人民币，请核对」、币种格给提示，不叫手填；财务改了币种提示就去掉", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) })), 回(认({ 发票号码: 号乙, 币种: "USD" }))]);
+  await 开表(page); await 选(page);
+  const 话 = page.getByTestId("invoice-ocr-msg");
+  await pw(话).toHaveText("认出了 3 样：发票号码、发票金额、开票日期，请逐格核对。币种没认出，先按人民币，请核对");
+  expect(await 话.innerText()).not.toContain("请手填");
+  await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveText("没认出，请核对");
+  await page.getByLabel("发票币种").click();
+  await page.keyboard.type("USD"); await page.keyboard.press("Enter");
+  await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveCount(0);
+  await 选(page, "发票乙.png");
+  await pw(话).toContainText("认出了 2 样：发票号码、币种；没认出：发票金额、开票日期，请手填");
+  await pw(page.getByTestId("invoice-ocr-cur-tip")).toHaveCount(0);
+  await page.close();
+});
+
+it("3 一排输入框顶端对齐；相邻两格「系统认的，请核对」之间留间隔", async () => {
+  for (const w of [1280, 390]) {
+    const { page } = await open(w, "inv", 数据());
+    await 接口(page, [回(认({ 发票号码: 号甲, 金额: 10, 开票日期: 日(3) }))]);
+    await 开表(page); await 选(page);
+    await pw(page.getByTestId("invoice-ocr-cur-tip")).toBeVisible();
+    const 顶 = await page.evaluate(() => [...document.querySelectorAll(".pi-form > .pi-fld")].map((e) => { const i = e.querySelector("input")!.closest(".ant-select, .ant-picker, .ant-input-number-group-wrapper, .ant-input-group-wrapper, .ant-input-number-affix-wrapper, .ant-input-number")!; return Math.round(i.getBoundingClientRect().top); }));
+    if (w === 1280) {
+      expect(new Set(顶).size).toBe(1);
+      const 签 = await page.evaluate(() => [...document.querySelectorAll(".pi-ocr-tag")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right, r.top]; }));
+      const 同行 = 签.filter((x) => x[2] === 签[0][2]).sort((a, b) => a[0] - b[0]);
+      for (let k = 1; k < 同行.length; k++) expect(同行[k][0] - 同行[k - 1][1]).toBeGreaterThanOrEqual(12);
+    }
+    await page.close();
+  }
+});
+
+it("4 没传上的清单：原因里已带文件名就不再拼前缀", async () => {
+  const { page } = await open(1280, "inv", 数据({ 发票们: [票("i1", { 发票号码: 号甲 })] }));
+  await page.route("**/api/proof-attachments**", (r) => {
+    const 名 = new URL(r.request().url()).searchParams.get("name") ?? "";
+    if (名 === "回单二.pdf") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "「回单二.pdf」是空文件" }) });
+    if (名 === "回单三.pdf") return r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "服务端说这张不收" }) });
+    return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "n", name: 名, mime: "application/pdf", size: 3 } }) });
+  });
+  const pdf = (n: string) => ({ name: n, mimeType: "application/pdf", buffer: Buffer.from("%PDF") });
+  await page.getByTestId("invoice-row").getByTestId("proof-file-input").setInputFiles([pdf("回单一.pdf"), pdf("回单二.pdf"), pdf("回单三.pdf")]);
+  const 项 = page.getByTestId("proof-fail-item");
+  await pw(项).toHaveCount(2);
+  await pw(项.nth(0)).toHaveText("「回单二.pdf」是空文件");
+  await pw(项.nth(1)).toHaveText("回单三.pdf：服务端说这张不收");
+  await page.close();
+});
+
+it.each([1280, 390])("5 含多个订单：两个框带前缀「含几单」「整张金额」，金额格带「金额」，%i 不横滚", async (w) => {
+  const { page } = await open(w, "inv", 数据());
+  await 开表(page);
+  await page.getByLabel("这张票含多个订单").check();
+  await page.getByLabel("含几个订单").fill("3");
+  await page.getByLabel("整张票金额").fill("900");
+  const 表 = await page.getByTestId("invoice-form").innerText();
+  expect(表).toContain("含几单"); expect(表).toContain("整张金额"); expect(表).toMatch(/金额\s*\n?/);
+  await pw(page.getByTestId("invoice-form").getByText("金额", { exact: true })).toHaveCount(1);
+  expect(await 无横滚(page)).toBe(true);
+  await page.close();
+});
+
+it("6 作废弹框里有发票号码（同额两张分得清）", async () => {
+  const { page } = await open(1280, "inv", 数据({ 发票们: [票("i1", { 发票号码: 号甲 }), 票("i2", { 发票号码: 号乙 })] }));
+  await page.getByTestId("invoice-void").nth(1).click();
+  const 框 = page.locator(".ant-modal").last();
+  await pw(框).toContainText(`发票号码 ${号乙}`);
+  expect(await 框.innerText()).not.toContain(号甲);
+  await page.close();
+});
+
+it("7 说明句 390 不折出孤字：不超过两行、末行至少 3 个字", async () => {
+  const { page } = await open(390, "inv", 数据());
+  await 开表(page);
+  const 行 = await page.evaluate(() => {
+    const el = document.querySelector(".pi-ocr-hint")!; const t = el.firstChild!;
+    const r = document.createRange(); r.selectNodeContents(t);
+    const 条 = [...r.getClientRects()].filter((x) => x.width > 0);
+    const tops = [...new Set(条.map((x) => Math.round(x.top)))];
+    const 末 = 条.filter((x) => Math.round(x.top) === tops[tops.length - 1]);
+    return { 行数: tops.length, 末宽: 末.reduce((a, x) => a + x.width, 0), 字号: parseFloat(getComputedStyle(el).fontSize) };
+  });
+  expect(行.行数).toBeLessThanOrEqual(2);
+  if (行.行数 === 2) expect(行.末宽).toBeGreaterThanOrEqual(行.字号 * 3);
+  await page.close();
+});
+
+it("8 超时：60 秒没回就停、提示手填（用假时钟快进，不真等）", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await page.clock.install();
+  await 接口(page, [挂起().回应]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-pick")).toContainText("识别中");
+  await page.clock.fastForward(识别超时毫秒 + 1000);
+  await pw(page.getByTestId("invoice-ocr-fail")).toContainText("识别太久没回");
+  await pw(page.getByTestId("invoice-ocr-pick")).toBeEnabled();
+  await page.getByLabel("发票号码").fill(号甲);
+  expect(await 值(page, "发票号码")).toBe(号甲);
   await page.close();
 });

@@ -140,7 +140,7 @@ export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 
             <>
               <span>有 {失败们.length} 张没传上：</span>
               <ul className="pf-fails" data-testid="proof-fails">
-                {失败们.map((f, i) => <li key={`${f.file.name}-${i}`} data-testid="proof-fail-item">{f.file.name}：{f.原因}</li>)}
+                {失败们.map((f, i) => <li key={`${f.file.name}-${i}`} data-testid="proof-fail-item">{f.原因.includes(f.file.name) ? f.原因 : `${f.file.name}：${f.原因}`}</li>)}
               </ul>
             </>
           )}

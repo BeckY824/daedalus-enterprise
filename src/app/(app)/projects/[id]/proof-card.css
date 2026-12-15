@@ -14,7 +14,7 @@
 .pi-ops { display: flex; gap: 2px; margin-left: auto; }
 .pi-why { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; padding-top: 2px; }
 .pi-add { margin-top: 8px; }
-.pi-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; min-width: 0; }
+.pi-form { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding-top: 8px; min-width: 0; }
 .pi-form > * { min-width: 0; }
 .pi-form-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pi-form > .fm-foot-err { flex: 1 1 100%; margin: 0; text-align: left; }
@@ -59,11 +59,15 @@
 .pi-ocr-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pi-ocr-msg { padding: 6px 10px; border-radius: 8px; background: var(--brand-bg); overflow-wrap: anywhere; }
 .pi-ocr-msg.is-miss { background: transparent; color: var(--warning-text); padding-left: 0; }
-.pi-fld { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
+.pi-fld { align-self: flex-start; display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
 .pi-fld-no { flex: 1 1 260px; max-width: 360px; }
 .pi-fld-no .pi-no-input { flex: none; max-width: none; width: 100%; }
 :root:root .pi-fld.is-ocr :is(.ant-input-outlined, .ant-input-number-outlined, .ant-select-outlined, .ant-picker-outlined) { background: var(--brand-bg); }
 .pi-ocr-tag { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+.pi-ocr-tag.is-warn { color: var(--warning-text); }
+:root:root .pi-fld.is-warn :is(.ant-select-outlined) { background: var(--warning-bg, var(--brand-bg)); }
+.pi-multi .ant-input-number-group-wrapper { width: auto; }
+.pi-multi .ant-input-number-group-wrapper .ant-input-number { width: 110px; }
 @media (max-width: 767px), (pointer: coarse) {
   .pi-ocr-pick { min-height: var(--hit-touch); }
   .pi-fld, .pi-fld-no { max-width: none; }

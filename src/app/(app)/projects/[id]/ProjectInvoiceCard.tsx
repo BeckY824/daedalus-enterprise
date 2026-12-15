@@ -76,15 +76,15 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
     <div className="pi-form" data-testid="invoice-form">
       {识别用 && <OcrBar 识别={识} />}
       <格子 格="号" 识别={识别用 ? 识 : null} 类="pi-fld-no"><Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} /></格子>
-      {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
+      {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" addonBefore="金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
       <格子 格="币" 识别={识别用 ? 识 : null}><Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} /></格子>
       <格子 格="日" 识别={识别用 ? 识 : null}><DatePicker aria-label="开票日期" allowClear={!录金额} value={值.日 ? dayjs(值.日, "YYYY-MM-DD") : null} onChange={(v) => 改({ ...值, 日: v ? v.format("YYYY-MM-DD") : null })} /></格子>
       <div className="pi-multi">
         <Checkbox aria-label="这张票含多个订单" checked={值.多单} onChange={(e) => 改({ ...值, 多单: e.target.checked })}>这张票含多个订单</Checkbox>
         {值.多单 && (
           <>
-            <InputNumber aria-label="含几个订单" min={2} max={50} precision={0} placeholder="含几个订单" value={值.单数} onChange={(v) => 改({ ...值, 单数: typeof v === "number" ? v : null })} />
-            {录金额 && <AmountInput aria-label="整张票金额" min={0.01} max={1e12} precision={2} placeholder="整张票金额" currency={值.币} value={值.整张} onChange={(v) => 改({ ...值, 整张: v })} />}
+            <InputNumber aria-label="含几个订单" addonBefore="含几单" min={2} max={50} precision={0} placeholder="含几个订单" value={值.单数} onChange={(v) => 改({ ...值, 单数: typeof v === "number" ? v : null })} />
+            {录金额 && <AmountInput aria-label="整张票金额" addonBefore="整张金额" min={0.01} max={1e12} precision={2} placeholder="整张票金额" currency={值.币} value={值.整张} onChange={(v) => 改({ ...值, 整张: v })} />}
             <span className="muted pi-multi-tip">只在这个号码第一次录时声明；其他订单再录同一个号码时，各订单合计不能超过整张票金额。</span>
           </>
         )}
@@ -130,7 +130,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   async function 问作废(i: 发票卡条) {
     await 问后果({
       题: "作废这张发票",
-      补充: <b className="num">{录 ? `${发票金额字(i)} · ` : ""}{开票日字(i.invoiceDate)}</b>,
+      补充: <b className="num">{i.发票号码 ? `发票号码 ${i.发票号码} · ` : ""}{录 ? `${发票金额字(i)} · ` : ""}{开票日字(i.invoiceDate)}</b>,
       后果: [
         { 标: "会发生", 话: "作废的发票不再计入已开票合计，留在列表最后（灰显），不能再改", 级: "警" },
         { 标: "找不回", 话: "作废不能恢复，要恢复请重新录一张", 级: "危" },

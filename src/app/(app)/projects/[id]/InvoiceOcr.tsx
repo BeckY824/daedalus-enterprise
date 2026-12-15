@@ -17,7 +17,7 @@ export const 识别超时毫秒 = 60_000;
 export const 识别accept = "image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf";
 const 类型of = (f: File): string => f.type || (/\.pdf$/i.test(f.name) ? "application/pdf" : /\.png$/i.test(f.name) ? "image/png" : /\.webp$/i.test(f.name) ? "image/webp" : "image/jpeg");
 
-type 态 = { 种: "空闲" } | { 种: "识别中" } | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 没认出: boolean } | { 种: "失败"; 话: string };
+type 态 = { 种: "空闲" } | { 种: "识别中" } | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 没认出: boolean; 币没认出: boolean } | { 种: "失败"; 话: string };
 type 识别返回 = { ok?: boolean; 字段?: 发票字段; 提示?: string; 忙?: boolean };
 
 export function useInvoiceOcr<T extends 草稿格>({ 值, 改值, 默认币, 录金额, 换文件 }: { 值: T; 改值: (d: T) => void; 默认币: string; 录金额: boolean; 换文件?: (f: File | null) => void }) {
@@ -46,6 +46,7 @@ export function useInvoiceOcr<T extends 草稿格>({ 值, 改值, 默认币, 录
   /** 财务自己改了哪格：记下来（以后系统不覆盖），并去掉那格的「系统认的」标记 */
   const 摸 = (旧: 草稿格, 新: 草稿格) => {
     let 变 = false;
+    if (旧.币 !== 新.币) set态((x) => (x.种 === "完成" && x.币没认出 ? { ...x, 币没认出: false } : x));
     for (const k of ["号", "数", "币", "日"] as 格[]) {
       if (旧[k] !== 新[k]) { 动过.current.add(k); if (系统填ref.current.delete(k)) 变 = true; }
     }
@@ -80,15 +81,15 @@ export function useInvoiceOcr<T extends 草稿格>({ 值, 改值, 默认币, 录
       const { 草稿, 填了 } = 填进去(值ref.current, 认, 动过.current);
       if (填了.length) { 放(草稿); 系统填ref.current = new Set(填了); set系统填(填了); }
       const 认出格 = 摆.filter((k) => 认[k] != null);
-      const 话 = j.忙 && j.提示 ? j.提示 : 认出说明(认出格, 摆);
-      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 没认出: !认出格.length });
+      const 话 = j.忙 && j.提示 ? j.提示 : 认出说明(认出格, 摆, 默认币);
+      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 没认出: !认出格.length, 币没认出: 认.币 == null && !动过.current.has("币") });
     } catch {
       if (我 !== 序.current) return;
       set态({ 种: "失败", 话: 失败话(超时 ? "超时" : "断网") });
     } finally { clearTimeout(t); }
   }
-  /** 取消：停掉识别、去掉选的文件（不传附件）；已填的格子留着，财务自己改 */
-  const 取消 = () => { 序.current++; 控.current?.abort(); set态({ 种: "空闲" }); 定文件(null); };
+  /** 取消识别：只停识别，文件还在（保存后照样当附件传；要去掉点「不用这张」）；已填的格子留着，财务自己改 */
+  const 取消 = () => { 序.current++; 控.current?.abort(); set态({ 种: "空闲" }); };
   const 去掉文件 = () => { 定文件(null); set态({ 种: "空闲" }); };
 
   return { 文件, 预览, 态, 系统填, 不可用, 选, 摸, 取消, 去掉文件 };
@@ -99,10 +100,12 @@ export type 识别 = ReturnType<typeof useInvoiceOcr>;
 /** 一个格子：被系统填过就浅底色 + 小字「系统认的，请核对」 */
 export function 格子({ 格: k, 识别, 类, children }: { 格: 格; 识别: 识别 | null; 类?: string; children: ReactNode }) {
   const 系统 = !!识别?.系统填.includes(k);
+  const 币待核 = k === "币" && 识别?.态.种 === "完成" && 识别.态.币没认出;
   return (
-    <span className={`pi-fld${系统 ? " is-ocr" : ""}${类 ? ` ${类}` : ""}`} data-testid={系统 ? `invoice-ocr-field-${k}` : undefined}>
+    <span className={`pi-fld${系统 ? " is-ocr" : ""}${币待核 ? " is-warn" : ""}${类 ? ` ${类}` : ""}`} data-testid={系统 ? `invoice-ocr-field-${k}` : 币待核 ? "invoice-ocr-field-币-待核" : undefined}>
       {children}
       {系统 && <span className="pi-ocr-tag" data-testid="invoice-ocr-tag">系统认的，请核对</span>}
+      {币待核 && <span className="pi-ocr-tag is-warn" data-testid="invoice-ocr-cur-tip">没认出，请核对</span>}
     </span>
   );
 }
@@ -119,7 +122,7 @@ export function OcrBar({ 识别 }: { 识别: 识别 }) {
         <input ref={选} type="file" hidden accept={识别accept} data-testid="invoice-ocr-input" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void 识别.选(f); }} />
         {中 && <Button type="link" size="small" data-testid="invoice-ocr-cancel" onClick={识别.取消}>取消识别</Button>}
         {文件 && !中 && <Button type="link" size="small" data-testid="invoice-ocr-drop" onClick={识别.去掉文件}>不用这张</Button>}
-        {!文件 && 态.种 === "空闲" && <span className="muted pi-ocr-hint">选一张图片或 PDF，系统先填，你核对后再保存；认不出就自己填</span>}
+        {!文件 && 态.种 === "空闲" && <span className="muted pi-ocr-hint">选图片或 PDF，系统先填，核对后再保存</span>}
       </div>
       {文件 && (
         <div className="pi-ocr-file" data-testid="invoice-ocr-file">

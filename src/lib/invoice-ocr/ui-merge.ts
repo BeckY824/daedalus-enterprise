@@ -59,13 +59,17 @@ export function 填进去(当前: 草稿格, 认出: Partial<{ 号: string; 数:
   return { 草稿, 填了 };
 }
 
-/** 上方那一句：认出了几样、哪几样没认出请手填；全没认出 = 固定一句 */
-export function 认出说明(认出: 格[], 摆着: 格[]): string {
+/** 币种没认出时的那一句：格子里已经是默认币种，财务直接保存会存错，所以只说「先按 X，请核对」，不叫手填 */
+export const 币没认出话 = (默认币: string): string => `币种没认出，先按${默认币 === "CNY" ? "人民币" : 默认币}，请核对`;
+
+/** 上方那一句：认出了几样、哪几样没认出请手填；币种没认出另说一句（格子里已有默认币）；全没认出 = 固定一句 */
+export function 认出说明(认出: 格[], 摆着: 格[], 默认币 = "CNY"): string {
   const 认 = 摆着.filter((k) => 认出.includes(k));
-  const 没 = 摆着.filter((k) => !认出.includes(k));
+  const 没 = 摆着.filter((k) => !认出.includes(k) && k !== "币");
+  const 币没 = 摆着.includes("币") && !认出.includes("币");
   if (!认.length) return "没认出来，请手动填写";
-  if (!没.length) return `认出了 ${认.length} 样：${认.map((k) => 格名[k]).join("、")}，请逐格核对`;
-  return `认出了 ${认.length} 样：${认.map((k) => 格名[k]).join("、")}；没认出：${没.map((k) => 格名[k]).join("、")}，请手填`;
+  const 前 = !没.length ? `认出了 ${认.length} 样：${认.map((k) => 格名[k]).join("、")}，请逐格核对` : `认出了 ${认.length} 样：${认.map((k) => 格名[k]).join("、")}；没认出：${没.map((k) => 格名[k]).join("、")}，请手填`;
+  return 币没 ? `${前}。${币没认出话(默认币)}` : 前;
 }
 
 /** 接口失败的话：都只提示，不挡手填 */
