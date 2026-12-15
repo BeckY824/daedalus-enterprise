@@ -3,7 +3,10 @@
  *  1. 列表页 AI 悬浮球不盖住任何按钮 / 链接 / 输入框 / 翻页（滚到顶、中、底三处量矩形，不相交）；
  *  2. 触屏点击区：外壳、首页、铃铛里可点的 ≥ 44px，相邻两个热区不重叠（量盒子加伪元素扩区合起来的热区）；
  *  3. 提醒一行省略不折行、不出屏。
- * 量的是真页面矩形，不看样式表文字。用例在这里，不进 CI 分片（不进分片.ts 的名单里，见 playwright.layout.config.ts）：
+ * 量的是真页面矩形，不看样式表文字。
+ * 进 CI 的部分（1216A-75 第 6 条，选「把关键断言搬到会进 CI 的 .ui.test」，不把整份接进排版分片——它要登录后开真页面、一份就几分钟）：
+ *   首页输入框那排小钮的 44 热区（elementFromPoint）+ 内距 → tests/ent-phone-hit-44.ui.test.ts；铃铛「展开全文」按真截断才给 → tests/ent-notice-bell.ui.test.ts。
+ *   这份留给手工看图 / 本机跑（顶栏球、整页热区重叠、看图）：不进 CI 分片（不进分片.ts 的名单里，见 playwright.layout.config.ts）：
  *   LAYOUT_PHONE=1 E2E_PORT=3520 npx playwright test -c playwright.layout.config.ts
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -178,18 +181,50 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
   expect(报, 报.join("\n")).toEqual([]);
 });
 
-/** 看图用（只在设了 PHONE_SHOT_DIR 时跑）：360 / 390 × 浅色 / 暗色，首页和铃铛各一张，顶栏球三种样子（平时 / 有对话小点）靠首页图看 */
+/** 看图用（只在设了 PHONE_SHOT_DIR 时跑）：360 / 390 × 浅色 / 暗色，首页、铃铛、列表页顶栏 AI 入口三种样子（空闲 / 在跑 / 有小点）各一张。
+ *  暗色走 app 自己的外观设置（localStorage daedalus.appearance，同用户在设置里选暗色；emulateMedia 不起作用、中途改 data-mode 又会让 antd 抽屉没跟着变暗，之前两张图 md5 一样就是前者），
+ *  每张都核暗色和浅色 md5 不同。 */
+const 明暗存 = (色: "light" | "dark") => ({ "daedalus.appearance": JSON.stringify({ mode: 色 }) });
 for (const 宽 of [360, 390]) for (const 色 of ["light", "dark"] as const) {
   test(`看图 ${宽} ${色}`, async ({ page }) => {
     test.skip(!截图目录, "只在要截图时跑");
     mkdirSync(截图目录, { recursive: true });
-    await page.emulateMedia({ colorScheme: 色 });
     await page.setViewportSize({ width: 宽, height: 800 });
     await page.goto("/login");
     await 企业版进门(page);
-    await 去(page, "/dashboard", "默认");
+    await 去(page, "/dashboard", "默认", 明暗存(色));
+    await page.waitForTimeout(400);
     await page.screenshot({ path: path.join(截图目录, `首页-${宽}-${色}.png`) });
     const 铃 = page.locator(".notice-bell, button[aria-label*='通知']").first();
-    if (await 铃.count()) { await 铃.click(); await page.waitForTimeout(600); await page.screenshot({ path: path.join(截图目录, `铃铛-${宽}-${色}.png`) }); }
+    if (await 铃.count()) { await 铃.click(); await page.waitForTimeout(600); await page.screenshot({ path: path.join(截图目录, `铃铛-${宽}-${色}.png`) }); await page.keyboard.press("Escape"); }
+    // 客户页（列表）顶栏 AI 入口三种样子：空闲、在跑（挂 is-working + 外圈）、有小点
+    await 去(page, "/customers", "默认", 明暗存(色), { "customers-view": "list" });
+    for (const 样 of ["空闲", "在跑", "有小点"]) {
+      await page.evaluate((x) => {
+        const b = document.querySelector<HTMLElement>(".m-top .ai-fab")!;
+        b.classList.toggle("is-working", x === "在跑");
+        b.querySelectorAll(".ai-fab-ring, .ai-fab-dot").forEach((e) => e.remove());
+        if (x === "在跑") { const r = document.createElement("span"); r.className = "ai-fab-ring"; b.appendChild(r); }
+        if (x === "有小点") { const d = document.createElement("span"); d.className = "ai-fab-dot"; b.appendChild(d); }
+      }, 样);
+      await page.waitForTimeout(200);
+      await page.locator(".m-top").screenshot({ path: path.join(截图目录, `客户页AI入口-${宽}-${色}-${样}.png`) });
+    }
   });
 }
+
+/** 桌面 1280 / 1440 各一张（PHONE_SHOT_TAG = 改前 / 改后），两次跑完逐像素对比应 0 差异 */
+test.describe("桌面看图", () => {
+  test.use({ isMobile: false, hasTouch: false, deviceScaleFactor: 1, userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36" });
+for (const 宽 of [1280, 1440]) {
+  test(`桌面 ${宽}`, async ({ page }) => {
+    test.skip(!截图目录, "只在要截图时跑");
+    await page.setViewportSize({ width: 宽, height: 900 });
+    await page.goto("/login");
+    await 企业版进门(page);
+    await 去(page, "/dashboard", "默认");
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(截图目录, `桌面-${宽}-${process.env.PHONE_SHOT_TAG || "图"}.png`) });
+  });
+}
+});

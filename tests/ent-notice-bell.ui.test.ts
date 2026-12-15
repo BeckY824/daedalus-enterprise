@@ -309,6 +309,27 @@ it("减弱动态：抽屉打开不走过渡，一点就到位", async () => {
   await page.close();
 });
 
+it.each([1024, 1280])("%ipx 「展开全文」按真被截断才给：放得下的不给（含超 50 字但两行放得下的）、放不下的给；窄一点放不下了重量就出现（1216A-75）", async (w) => {
+  // 62 个英文字符：老规矩按字数（>50）会给，实际两行里放得下，不该给
+  const 放得下 = "order 2024 follow up customer sample shipped via express today";
+  const 放不下 = "展会上又聊了一次，客户想先看样机再定。".repeat(8);
+  const { page, errors } = await 打开([
+    { id: "S", kind: "提醒", title: "放得下", body: 放得下, link: "/projects/pS", read: false, createdAt: 刚才(2) },
+    { id: "M", kind: "提醒", title: "放不下", body: 放不下, link: "/projects/pM", read: false, createdAt: 刚才(3) },
+  ], { width: w });
+  await 铃(page).click();
+  await expect.poll(() => page.locator(".notice-item").count()).toBe(2);
+  const 有展开 = () => page.locator(".notice-list > li").evaluateAll((l) => l.map((x) => !!x.querySelector(".notice-more")));
+  await expect.poll(有展开).toEqual([false, true]);
+  // 放得下的条没被截断（量出来的）
+  expect(await page.locator(".notice-body").first().evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
+  // 把抽屉里的正文撑窄：放得下的变放不下，重量后出现
+  await page.addStyleTag({ content: ".notice-drawer .notice-list { width: 150px !important; }" });
+  await expect.poll(有展开).toEqual([true, true]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 it.each([1024, 1280, 1366])("%ipx 正文 1200 字：铃铛里只两行，「展开全文」原地看全文、不跳页；短的不给展开（11-03 B6-6）", async (w) => {
   const 千字 = "展会上又聊了一次，客户想先看样机再定。".repeat(64).slice(0, 1200);
   const { page, errors } = await 打开([{ id: "L", kind: "撞号", title: "同号又录了一次：" + 长, body: 千字, link: "/projects/pL", read: false, createdAt: 刚才(3) }, 三条[0]], { width: w });
