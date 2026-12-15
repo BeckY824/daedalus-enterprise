@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
+import { 可换人的卡, type 换令, type 同换 } from "@/components/ProposalCandidates";
 import ProposalCard, { 自动分整句, type 卡况, type 卡句柄 } from "@/components/ProposalCard";
 import Shortcut from "@/components/Shortcut";
 import { describeProposal, 可改字段表, type Proposal } from "@/lib/agent/proposals";
@@ -62,7 +63,33 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     if (h) 句柄们.current.set(id, h);
     else 句柄们.current.delete(id);
   }, []);
-  const 批 = useMemo(() => ({ 交句柄 }), [交句柄]);
+  /* 同一位客户的卡一起换（T-0411）：一张卡换了人，原来指同一位、还没确认的卡跟着换；跟完之前整张清单不许确认 */
+  const [令, set令] = useState<换令 | null>(null);
+  const [待跟, set待跟] = useState<ReadonlySet<string>>(() => new Set());
+  const [同话, set同话] = useState("");
+  const 令序 = useRef(0);
+  const 最新 = useRef({ proposals, 况们 });
+  useEffect(() => {
+    最新.current = { proposals, 况们 };
+  });
+  const 报换 = useCallback((来自: string, 原: string, id: string, 文: string) => {
+    const { proposals: 们, 况们: 况表 } = 最新.current;
+    const 跟 = 们.filter((p) => p.id !== 来自 && p.customerId === 原 && 可换人的卡(p) && 况表[p.id]?.状态 === "idle").map((p) => p.id);
+    令序.current += 1;
+    set待跟(new Set(跟));
+    set同话(跟.length ? `同一位客户的 ${跟.length + 1} 张卡一起换了` : "");
+    set令({ n: 令序.current, 来自, 原, id, 文 });
+  }, []);
+  const 跟完 = useCallback((id: string) => {
+    set待跟((s) => {
+      if (!s.has(id)) return s;
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+  }, []);
+  const 同换: 同换 = useMemo(() => ({ 令, 报换, 跟完 }), [令, 报换, 跟完]);
+  const 批 = useMemo(() => ({ 交句柄, 同换 }), [交句柄, 同换]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);
@@ -75,7 +102,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const 选中 = 待.filter((p) => 勾.has(p.id));
   const 选中缺 = 选中.filter((p) => !况(p)?.能确认);
   const 选中后果 = 选中.filter((p) => 况(p)?.后果);
-  const 能确认 = !忙 && 选中.length > 0 && 选中缺.length === 0;
+  const 能确认 = !忙 && 待跟.size === 0 && 选中.length > 0 && 选中缺.length === 0;
   const 可撤 = 写了.filter((p) => 况(p)?.能撤);
 
   async function 确认() {
@@ -167,6 +194,11 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
           <span className="pbat-h-t">待确认 {待.length} 项</span>
         </div>
       )}
+      {同话 && 有待 && (
+        <div className="prop-cand-hint" role="status" data-testid="pbat-swap-note">
+          {同话}
+        </div>
+      )}
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
           {没写} 项没写进去，原因写在卡上
@@ -198,6 +230,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
                 <span className="pbat-n" title={p.reason ? `${摘要}\n${p.reason}` : 摘要}>
                   {摘要}
                 </span>
+                {c?.客户文 && <span className="pbat-tag" data-testid="pbat-who">{c.客户文}</span>}
                 {c?.后果 && <span className="pbat-tag pbat-tag-warn">确认后自动分出去</span>}
                 {c?.不可撤销 && <span className="pbat-tag pbat-tag-warn">不可撤销</span>}
                 {c && !c.能确认 && c.缺 && (

@@ -16,7 +16,11 @@ export const 可换人的卡 = (p: Proposal): boolean => 能换的种类.include
 /** 取候选最多等这么久：超时按「没查到有没有重名」放开，之后才回来的结果不再改卡 */
 export const 取候选超时毫秒 = 8000;
 
-export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 报忙?: (忙: boolean, 没查到?: boolean) => void }) {
+/** 合并确认清单里：一张卡换了人，同一次回答里原来指同一位的卡跟着换（T-0411）。令 = 最近一次人点的那次换人 */
+export type 换令 = { n: number; 来自: string; 原: string; id: string; 文: string };
+export type 同换 = { 令: 换令 | null; 报换: (来自: string, 原: string, id: string, 文: string) => void; 跟完: (id: string) => void };
+
+export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙, 自己, 同换, 报文 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 报忙?: (忙: boolean, 没查到?: boolean) => void; 自己?: string; 同换?: 同换; 报文?: (文: string | null) => void }) {
   const [候选, set候选] = useState<候选客户们 | null>(null);
   /** 候选还没取回来：这段时间不许确认（不知道有没有重名，点了可能写错人） */
   const [取候选中, set取候选中] = useState(true);
@@ -41,12 +45,8 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙 }: { 原
   const 在忙 = 取候选中 || 取中;
   useEffect(() => { 报忙?.(在忙, 候选没查到); }, [在忙, 候选没查到, 报忙]);
   useEffect(() => () => 报忙?.(false, false), [报忙]);
-  if (!候选) return 候选没查到 ? <div className="prop-cand-hint" data-testid="prop-cand-fail">没查到有没有重名</div> : null;
-  const 全 = [{ id: 原, 文: 候选.本人 }, ...候选.候选];
-  const 当前 = 全.find((c) => c.id === 现.customerId) ?? 全[0];
-  const 其余 = 全.filter((c) => c.id !== 当前.id);
   const 要现值 = 现.kind === "update_customer" || 现.kind === "set_status";
-  async function 换成(id: string, 文: string) {
+  async function 换成(id: string, 文: string, 跟随 = false) {
     if (现.kind === "add_lead" || 现.kind === "update_channel" || 是项目卡(现.kind)) return;
     const 我的序 = ++序.current;
     set话("");
@@ -75,7 +75,38 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 报忙 }: { 原
       (新 as Proposal & { 现值?: Record<string, string> }).现值 = 结果.值;
     }
     换(新);
+    if (!跟随 && 自己) 同换?.报换(自己, 原, id, 文);
   }
+  const 换成Ref = useRef(换成);
+  useEffect(() => { 换成Ref.current = 换成; });
+  const 全们 = 候选 ? [{ id: 原, 文: 候选.本人 }, ...候选.候选] : [];
+  const 当前文 = 候选 ? (全们.find((c) => c.id === 现.customerId) ?? 全们[0]).文 : null;
+  useEffect(() => { 报文?.(当前文); }, [当前文, 报文]);
+  useEffect(() => () => 报文?.(null), [报文]);
+  /** 同一次回答里别的卡换了人、原来指的和我是同一位：我也换（还没确认的才换；换不成只在我这张上说明） */
+  const 同换Ref = useRef(同换);
+  useEffect(() => { 同换Ref.current = 同换; });
+  useEffect(() => () => { if (自己) 同换Ref.current?.跟完(自己); }, [自己]);
+  const 令 = 同换?.令;
+  const 跟过 = useRef(0);
+  const 忙卡 = 忙;
+  useEffect(() => {
+    if (!令 || !自己 || 令.n === 跟过.current) return;
+    if (令.来自 === 自己 || 令.原 !== 原) { 跟过.current = 令.n; return; }
+    const 完 = () => 同换?.跟完(自己);
+    if (取候选中) return; // 候选还在取：取回来再跟
+    跟过.current = 令.n;
+    if (忙卡) { 完(); return; }
+    if (!候选) { if (候选没查到) queueMicrotask(() => set话("这张卡没跟着换：没查到有没有重名")); 完(); return; }
+    if (现.customerId === 令.id) { 完(); return; }
+    if (!全们.some((c) => c.id === 令.id)) { queueMicrotask(() => set话("这张卡没跟着换：这位不在这张卡的候选里")); 完(); return; }
+    void 换成Ref.current(令.id, 令.文, true).finally(完);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [令, 候选, 候选没查到, 取候选中]);
+  if (!候选) return 候选没查到 ? <div className="prop-cand-hint" data-testid="prop-cand-fail">没查到有没有重名</div> : null;
+  const 全 = [{ id: 原, 文: 候选.本人 }, ...候选.候选];
+  const 当前 = 全.find((c) => c.id === 现.customerId) ?? 全[0];
+  const 其余 = 全.filter((c) => c.id !== 当前.id);
   return (
     <div className="prop-cand" data-testid="prop-cand">
       <div className="prop-cand-now" data-testid="prop-cand-now">客户：{当前.文}</div>
