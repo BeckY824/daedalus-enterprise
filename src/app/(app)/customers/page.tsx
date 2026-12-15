@@ -13,6 +13,7 @@ import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
 import { 负责人候选, 公海分配候选 } from "@/lib/owners";
+import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 取同线可选人, 取标签线数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
@@ -210,7 +211,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 我={me.id} />;
+      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} />;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }
@@ -413,7 +414,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       要这一页行的（公海别线、原负责人领不回）接在 行P 后面——行没回来它们没法算，这是唯一的先后
     */
     // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
-    企 ? 公海分配候选(me) : undefined,
+    企 ? 公海分配候选(me, { 置灰: true }) : undefined,
     删除挡(me),
     // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
     企 && 能管公海(me, 删权限org)
@@ -462,7 +463,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
-      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
+      交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
       待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
@@ -476,6 +477,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
       公海分给={公海分给}
+      暂停话们={企 ? 只留候选的暂停话(await 暂停置灰话们(), users) : undefined} 待退回异议人={企 ? await 手工退回放行们(me.id, { customerIds: rows.map((r) => r.id) }) : undefined}
       // 企业版能删的角色才摆删除（V3.5.1：系统管理员；销售、销管、渠运删自己负责的），不是自己负责的行不摆
       能删={删挡 == null}
       删不了ids={企 ? rows.filter((r) => !能删除(me, 删权限org, r.pool ? null : r.salesOwnerId)).map((r) => r.id) : []}
