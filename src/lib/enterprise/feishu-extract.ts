@@ -12,6 +12,7 @@ import { 四边形转框 } from "@/lib/card-scan/parse";
 import { 框们成文字 } from "@/lib/ask-image";
 import { 文件字数上限 } from "@/lib/ask-files";
 import { 推送凭据, 飞书租户令牌 } from "./feishu-push";
+import { 压缩包上限字节, 解微信压缩包, 解析聊天记录, 识别图片们, 拼文, type 微信条 } from "./wechat-zip";
 
 export type 飞书子消息 = { id: string; 类型: string; 内容: string; 发送人: string; 上级: string | null };
 export type 飞书接口 = {
@@ -23,7 +24,9 @@ export type 飞书接口 = {
 /** 取资源的字节限：最大 = 超过就不取（返回 "过大"）；读到 = 只读前 N 字节（文本按流读够就停） */
 export type 资源限 = { 最大: number; 读到?: number };
 export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
-export type 取文字结果 = { ok: true; text: string } | { ok: false; 原因: string; 不支持?: true };
+/** 微信压缩包解出来的结构（调用方要存附件、出卡片、取消勾选后重拼文字） */
+export type 微信解出 = { 条: 微信条[]; 附: Map<string, Uint8Array>; 图字: Map<string, string | null> };
+export type 取文字结果 = { ok: true; text: string; 微信?: 微信解出 } | { ok: false; 原因: string; 不支持?: true };
 
 export const 不支持文件话 = "这个文件类型暂不支持（目前只能读 txt 文本），请把内容复制成文字发过来";
 export const 没认出图话 = "图里没认出文字，请换一张清楚点的截图或直接发文字";
@@ -85,6 +88,19 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
     }
     case "file": {
       const 名 = 有值(c.file_name) ? c.file_name : "";
+      // 微信聊天记录压缩包（T-0389）：只认顶层单条消息；取资源上限单独 50 MB，别的文件仍 1 MB
+      if (!额 && 有值(c.file_key) && /\.zip$/i.test(名)) {
+        const 包 = await 环.接口.取资源(m.id, c.file_key, "file", { 最大: 压缩包上限字节 }).catch(() => null);
+        if (包 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
+        if (!包) return { ok: false, 原因: "文件没取下来，请稍后再发一次" };
+        const 解 = 解微信压缩包(包);
+        if (!解.ok) return { ok: false, 原因: 解.种 === "拒收" ? `这个压缩包不能处理：${解.原因}` : 不支持文件话, 不支持: true };
+        const 条 = 解析聊天记录(解.文, 解.附);
+        if (!条.length) return { ok: false, 原因: "压缩包里的聊天记录没有读出消息" };
+        const 图字 = await 识别图片们(条, 解.附, 环.识图);
+        const text = 拼文(条, 图字);
+        return text.trim() ? { ok: true, text, 微信: { 条, 附: 解.附, 图字 } } : { ok: false, 原因: "压缩包里没有可读的文字" };
+      }
       if (!有值(c.file_key) || !文本扩展.test(名)) return { ok: false, 原因: 不支持文件话, 不支持: true };
       const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
