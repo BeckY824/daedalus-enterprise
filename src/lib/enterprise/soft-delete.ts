@@ -405,7 +405,9 @@ export async function 清过期(现在: Date = new Date()): Promise<Record<软�
     // 判法在 算留住 / 被留住（列表的旗用同一份）：客户已在回收站（哪怕没到期）且有已确认回款，名下先单独删到期的项目 / 联系人 / 沟通也留
     const 进了回收站的客户 = new Set<string>(到期客户);
     for (const x of [...到期项目行, ...到期联系人行, ...到期沟通行]) if (x.customer?.deletedAt) 进了回收站的客户.add(x.customerId);
-    const { 留客户, 留项目 } = await 算留住(tx, { 客户: [...进了回收站的客户], 项目: 到期项目行 });
+    // 候选和列表同一份（留住候选）：沟通到期时，它挂的、有已确认回款的项目可能后进回收站、还没到期，也要算进来
+    const 候选 = await 留住候选(tx);
+    const { 留客户, 留项目 } = await 算留住(tx, { 客户: [...new Set([...进了回收站的客户, ...候选.客户])], 项目: [...到期项目行, ...候选.项目] });
     const 客户在回收站 = (id: string) => 进了回收站的客户.has(id);
     const 该留 = (customerId: string, 项目id?: string | null) => 被留住({ 留客户, 留项目 }, { 客户: { id: customerId, 也删了: 客户在回收站(customerId) }, 项目id });
     // 沟通上的卡点先脱开（卡点照旧在）；老库脱不开的沟通这次跳过。留下的客户 / 项目的沟通不进来

@@ -322,4 +322,16 @@ describe("⑪b 审后改：回收站列表与清过期同一个判法", () => {
     await 清过期(现在);
     for (const [t, id] of [["contact", 联系人], ["followUp", 沟通], ["project", p2], ["customer", 客户甲]] as const) expect(await 在(t, id), t).toBe(1);
   });
+  it("审后5：沟通先单独删、它挂的（有已确认回款的）项目后进回收站还没到 30 天，沟通到期不被真删；没挂项目的照清", async () => {
+    const 款 = await 造款(); await 确认(款, "cash");
+    const 挂着 = await 造沟通(客户甲, "编造沟通戊", 项目甲);
+    const 没挂 = await 造沟通(客户甲, "编造沟通己");
+    await prisma.followUp.updateMany({ where: { id: { in: [挂着, 没挂] } }, data: { deletedAt: 天前(31) } });
+    await prisma.project.update({ where: { id: 项目甲 }, data: { deletedAt: 天前(10) } });
+    const 列 = await 以(管, () => 回收站列表({ ...管 }, 现在));
+    expect(列.find((x) => x.id === 挂着)?.有已确认回款).toBe(true);
+    await 清过期(现在);
+    expect(await 在("followUp", 挂着)).toBe(1);
+    expect(await 在("followUp", 没挂)).toBe(0);
+  });
 });
