@@ -767,3 +767,66 @@ describe("T-0408 复审：随机顺序测试查出的几处", () => {
     expect(写过.map((c) => ((c as { customerId: string }).customerId === 乙客 ? "写给了乙" : "写给了甲"))).toEqual([]);
   });
 });
+
+/** 草稿没有 AI 卡（走兜底卡）：选的项目不能丢（T-0408 今晚修） */
+describe("没有 AI 卡的草稿：选的项目带进兜底卡", () => {
+  async function 无卡选人行() {
+    const { 行, 消息号 } = await 选人行();
+    const 旧 = JSON.parse((await 读(行.id)).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...旧, 卡: null }) } });
+    return { 行, 消息号 };
+  }
+
+  it("飞书卡：两个在推项目、选乙 → 写进乙", async () => {
+    await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    const { 行, 消息号 } = await 无卡选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 态 = 读卡片态((await 读(行.id)).draftJson)!;
+    const idx = (态.项目 as { 选: { 项们: { id: string }[] } }).选.项们.findIndex((p) => p.id === 乙.id);
+    await 跑(await 点写(消息号, idx));
+    expect((写过[0] as { projectId?: string }).projectId).toBe(乙.id);
+    expect((写过[0] as { id?: string }).id).toBe("feishu-fallback");
+    expect((await 读(行.id)).status).toBe("confirmed");
+    expect(await defaultClient.followUpProject.count({ where: { projectId: 乙.id } })).toBe(1);
+  });
+
+  it("消息页：两个在推项目、选乙 → 写进乙", async () => {
+    await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    const { 行 } = await 无卡选人行();
+    const r = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, undefined, 乙.id));
+    expect(r.ok).toBe(true);
+    const f = await defaultClient.followUpProject.findFirstOrThrow({ where: { followUp: { customerId: 客户 } } });
+    expect(f.projectId).toBe(乙.id);
+  });
+
+  it("没选项目：仍出项目清单、不写", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行 } = await 无卡选人行();
+    const r = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.error).toBe(沟通要选项目话);
+    expect(!r.ok && r.项目们?.length).toBe(2);
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+
+  it("选的项目已结束：不写，换成现在在推的清单", async () => {
+    await 建项目("项目甲");
+    const 乙 = await 建项目("项目乙");
+    await 建项目("项目丙");
+    const { 行 } = await 无卡选人行();
+    await defaultClient.project.update({ where: { id: 乙.id }, data: { result: "丢单" } });
+    const r = await 以谁的身份(我, () => 挑客户写入({ id: 我 }, 行.id, 客户, undefined, 乙.id));
+    expect(r.ok).toBe(false);
+    expect(!r.ok && r.项目已变).toBe(true);
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+
+  it("兜底卡传项目参数时带上，不传时没有 projectId", async () => {
+    const { 兜底卡 } = await import("@/lib/enterprise/feishu-direct");
+    expect((兜底卡("文", "c", "n", "p1") as unknown as { projectId?: string }).projectId).toBe("p1");
+    expect("projectId" in 兜底卡("文", "c", "n")).toBe(false);
+  });
+});

@@ -75,7 +75,7 @@ type 种 = keyof typeof 动作表;
 type 动作 = { 种: 种; r: number[]; 障: "" | "换卡失败" | "查库失败" };
 function 出动作(seed: number): { 局: number[]; 们: 动作[] } {
   const r = 随机(seed);
-  const 局 = Array.from({ length: 8 }, r);
+  const 局 = Array.from({ length: 8 }, r); // 局[4]：< 0.5 = 草稿没有 AI 卡
   const 总 = Object.values(动作表).reduce((a, b) => a + b, 0);
   const 们 = Array.from({ length: 步数 }, () => {
     let x = r() * 总;
@@ -152,7 +152,8 @@ async function 跑一局(局: number[], 们: 动作[], 真写: boolean, 记录: 
     const k = 第几条++;
     const 文 = `${标}第${k}条，客户问了报价和交货时间，等我们回复`;
     const 主客 = 客户们[位];
-    const 草 = { 文, 卡: { id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content: 文, occurredAt: "", reason: "r" }, 候选: 直认 ? [主客] : [...客户们], 原因: "x" };
+    // 局[4] < 0.5 的局：草稿没有 AI 卡（写入走兜底卡，选的项目也得带上）
+    const 草 = { 文, 卡: 局[4] < 0.5 ? null : { id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content: 文, occurredAt: "", reason: "r" }, 候选: 直认 ? [主客] : [...客户们], 原因: "x" };
     const 行 = await 库.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `${标}-${k}`, senderExternalId: 号我, rawContent: "{}", status: "draft", customerId: 直认 ? 主客 : null, draftJson: JSON.stringify(草) } });
     const 项目 = 直认 ? await 判(主客) : null;
     const 号 = `om_${行.id}`;
