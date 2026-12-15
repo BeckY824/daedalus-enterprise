@@ -85,6 +85,64 @@ describe("候选客户们", () => {
   });
 });
 
+describe("候选漏列（尾修 2）", () => {
+  const 批造 = async (n: number, 名: (i: number) => string, 起号: number, 公海: boolean) => {
+    const rows = Array.from({ length: n }, (_, i) => ({ name: 名(i), phone: "", salesOwnerId: 甲, customerNo: 起号 + i }));
+    await defaultClient.customer.createMany({ data: rows });
+    if (公海) {
+      const 们 = await defaultClient.customer.findMany({ where: { customerNo: { gte: 起号, lt: 起号 + n } }, select: { id: true } });
+      await defaultClient.customerPool.createMany({ data: 们.map((x) => ({ customerId: x.id })) });
+    }
+  };
+
+  it("a 公海同名 305 位、自己名下同名建得晚：自己那位必须在候选里", async () => {
+    const c = await 造("星河贸易", 甲, 1);
+    await 批造(305, () => "星河贸易", 1000, true);
+    const 晚 = await 造("星河贸易", 甲, 5000);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toContain(晚.id);
+    expect(ids[0]).toBe(晚.id); // 能写的排在公海前
+    expect(ids).toHaveLength(5);
+  });
+
+  it("b 前两字相同超过 300 位：全名 + 有限公司 找得到；同名只差空格（含全角）也找得到", async () => {
+    const c = await 造("上海星河贸易", 甲, 1);
+    await 批造(320, (i) => `上海星河${i}号`, 1000, false);
+    const 长 = await 造("上海星河贸易有限公司", 甲, 5000);
+    const 空 = await 造("上海星河\u3000贸易", 甲, 5001);
+    const 空2 = await 造("上海 星河贸易", 甲, 5002);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toContain(长.id);
+    expect(ids).toContain(空.id);
+    expect(ids).toContain(空2.id);
+  });
+
+  it("c 方向不对称：上海星河贸易 找得到 星河贸易（整名等于本名的一段）", async () => {
+    const c = await 造("上海星河贸易", 甲, 1);
+    await 批造(320, (i) => `上海星河${i}号`, 1000, false);
+    const 短 = await 造("星河贸易", 甲, 5000);
+    const ids = await 以谁的身份(甲, () => 像的客户们(c.id));
+    expect(ids).toContain(短.id);
+  });
+
+  it("8.6 万客户量：单张候选中位不超过 40 毫秒", async () => {
+    const c = await 造("上海星河贸易", 甲, 1);
+    await 批造(86000, (i) => (i % 50 === 0 ? `上海星河${i}号` : `客户${i}号公司`), 10000, false);
+    await 造("上海星河贸易有限公司", 甲, 200000);
+    await 批造(1000, (i) => `公海客户${i}号`, 300000, true); // 库里本来就有公海的人
+    await 以谁的身份(甲, () => 像的客户们(c.id)); // 预热
+    const 用时: number[] = [];
+    for (let i = 0; i < 9; i++) {
+      const t = performance.now();
+      await 以谁的身份(甲, () => 像的客户们(c.id));
+      用时.push(performance.now() - t);
+    }
+    用时.sort((x, y) => x - y);
+    console.log(`像的客户们 8.6 万中位 ${用时[4].toFixed(1)} ms`);
+    expect(用时[4]).toBeLessThanOrEqual(40);
+  }, 120_000);
+});
+
 describe("换人写入", () => {
   const 卡 = (客户id: string, 换自?: string) => ({ id: "p1", kind: "add_plan" as const, customerId: 客户id, customerName: "星河贸易", reason: "测试", subject: "回访", plannedAt: "2000-01-01", method: "电话", ...(换自 ? { 换自 } : {}) });
 

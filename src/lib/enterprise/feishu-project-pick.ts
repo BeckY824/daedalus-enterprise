@@ -16,7 +16,7 @@ export const 项目选择过期话 = "这张卡上的项目选择已过期，已
 export const 项目选择客户变话 = "这张卡的客户已经换了，原来的项目选择作废，请重新选";
 export const 请点项目话 = "这位客户有几个在推项目，请点一个项目按钮";
 
-export type 项目项 = { id: string; 名: string; 辅: string };
+export type 项目项 = { id: string; 名: string; 辅: string; /** 建项时间（毫秒）：同名同阶段的按钮字用它区分 */ 建?: number };
 export type 选项目 = { 客户id: string; 项们: 项目项[]; 更多: number; 出卡于: number };
 export type 项目判 =
   | { 种: "单个"; 项目名: string; 项目id?: string }
@@ -33,7 +33,7 @@ export async function 判项目(我: SessionUser, 客户id: string, 现在: numb
       种: "多个",
       选: {
         客户id,
-        项们: 们.可记.slice(0, 项目按钮上限).map((p) => ({ id: p.id, 名: p.name, 辅: p.阶段 ?? "" })),
+        项们: 们.可记.slice(0, 项目按钮上限).map((p) => ({ id: p.id, 名: p.name, 辅: p.阶段 ?? "", ...(p.建 ? { 建: p.建 } : {}) })),
         更多: Math.max(0, 们.可记.length - 项目按钮上限),
         出卡于: 现在,
       },

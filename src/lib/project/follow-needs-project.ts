@@ -78,7 +78,7 @@ export async function 售后客户(customerId: string, tx?: Prisma.TransactionCl
 }
 
 /** 阶段：在推项目才带（飞书卡上给人区分几个项目用，如「商机 · 报价」） */
-export type 可记项目 = { id: string; name: string; 阶段?: string };
+export type 可记项目 = { id: string; name: string; 阶段?: string; 建?: number };
 
 /**
  * 这位客户名下的项目：一共几个、在推几个、我能记沟通的在推项目（最近动过的在前）；
@@ -91,7 +91,7 @@ export async function 可记沟通项目们(me: 谁, customerId: string): Promis
     where: { customerId },
     orderBy: { updatedAt: "desc" },
     take: 200,
-    select: { id: true, name: true, phase: true, node: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
+    select: { id: true, name: true, createdAt: true, phase: true, node: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   }));
   const 在推 = 们.filter((p) => !p.result && !p.pooledAt);
   const 交付 = 企业版() ? 们.filter((p) => 是交付(p.result)) : [];
@@ -101,7 +101,7 @@ export async function 可记沟通项目们(me: 谁, customerId: string): Promis
     在推数: 在推.length,
     // 在推项目里我占着待分配的几个：只用来把「都不能记」的提示说准（不影响权限判断）
     占位数: 企业版() ? 在推.filter((p) => 占着待分配(me, p)).length : 0,
-    可记: 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}` })),
+    可记: 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
     售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name })) : [],
   };
 }

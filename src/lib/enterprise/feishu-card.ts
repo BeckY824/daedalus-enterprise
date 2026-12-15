@@ -22,12 +22,28 @@ const 要点上限 = 600;
 const 项文上限 = 40;
 
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+/** 北京时间（UTC+8，不依赖机器时区）的 月-日 / 时:分 */
+const 北京 = (毫: number): { 日: string; 时分: string } => {
+  const d = new Date(毫 + 8 * 3600_000);
+  const 二 = (n: number) => String(n).padStart(2, "0");
+  return { 日: `${二(d.getUTCMonth() + 1)}-${二(d.getUTCDate())}`, 时分: `${二(d.getUTCHours())}:${二(d.getUTCMinutes())}` };
+};
 /**
- * 项目按钮字：项目名太长只截项目名、阶段保留；同名同阶段的加项目编号（id 末 4 位）区分
+ * 项目按钮字：项目名太长只截项目名、阶段保留；同名同阶段的写建项日期（北京时间「12-03 建」，同一天建的再加时分）区分；
+ * 旧卡片态没存建项时间的退回项目编号（id 末 4 位）
  */
-export function 项目钮字(p: { id: string; 名: string; 辅: string }, 全部: { id: string; 名: string; 辅: string }[], 上限 = 40): string {
-  const 重 = 全部.some((x) => x.id !== p.id && x.名 === p.名 && x.辅 === p.辅);
-  const 尾 = `${p.辅 ? `（${p.辅}）` : ""}${重 ? ` #${p.id.slice(-4)}` : ""}`;
+export function 项目钮字(p: { id: string; 名: string; 辅: string; 建?: number }, 全部: { id: string; 名: string; 辅: string; 建?: number }[], 上限 = 40): string {
+  const 同 = 全部.filter((x) => x.id !== p.id && x.名 === p.名 && x.辅 === p.辅);
+  const 重 = 同.length > 0;
+  let 区分 = "";
+  if (重) {
+    if (typeof p.建 === "number" && Number.isFinite(p.建)) {
+      const 我 = 北京(p.建);
+      const 同日 = 同.some((x) => typeof x.建 === "number" && Number.isFinite(x.建) && 北京(x.建).日 === 我.日);
+      区分 = ` ${我.日}${同日 ? ` ${我.时分}` : ""} 建`;
+    } else 区分 = ` #${p.id.slice(-4)}`;
+  }
+  const 尾 = `${p.辅 ? `（${p.辅}）` : ""}${区分}`;
   const 留 = Math.max(4, 上限 - [...尾].length);
   const 名 = [...p.名].length > 留 ? `${[...p.名].slice(0, 留 - 1).join("")}…` : p.名;
   return `${名}${尾}`;
