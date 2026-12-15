@@ -8,7 +8,7 @@ import sharp from "sharp";
 import { NextResponse } from "next/server";
 import { 识别发票, 认文件类型 } from "@/lib/invoice-ocr/recognize";
 import { 处理发票识别, 重置并发, 最大字节, type 处理依赖 } from "@/lib/invoice-ocr/handle";
-import { 开PDF, 最多页 } from "@/lib/invoice-ocr/pdf";
+import { 开PDF, 最多页, 解析占着吗 } from "@/lib/invoice-ocr/pdf";
 
 /** 手拼 PDF：每页一个内容流；图页再带一张 JPEG */
 function 拼PDF(页们: { 字?: string[]; jpeg?: Uint8Array; w?: number; h?: number }[]): Uint8Array {
@@ -58,7 +58,7 @@ describe("认文件类型：按文件头，不信扩展名", () => {
 describe("识别发票", () => {
   const 不该调 = vi.fn(async () => { throw new Error("不该走 OCR"); });
   it("有文字层的 PDF：走文字层，不调 OCR", async () => {
-    const pdf = 拼PDF([{ 字: ["Invoice", "(No) 00123456", "Total (xiao xie) $ 88.50"] }]);
+    const pdf = 拼PDF([{ 字: ["Invoice", "Invoice No. 00123456", "Total Amount USD 88.50"] }]);
     const t = await 开PDF(pdf);
     expect((await t.取字()).map((b) => b.text).join(" ")).toContain("00123456");
     t.关();
@@ -66,6 +66,30 @@ describe("识别发票", () => {
     expect(r.来源).toBe("文字层");
     expect(r.字段.发票号码).toBe("00123456");
     expect(不该调).not.toHaveBeenCalled();
+  });
+  it("取完图就关解析线程：OCR 还在跑时，解析的位置已经还回来了", async () => {
+    let 占着 = true;
+    const 认图 = vi.fn(async () => { 占着 = 解析占着吗(); return OCR框们; });
+    await 识别发票(拼PDF([{ jpeg: await 假图(), w: 120, h: 160 }]), { 认图 });
+    expect(认图).toHaveBeenCalledTimes(1);
+    expect(占着).toBe(false);
+  });
+  it("解析线程起不来（文件不在）：记一行 发票解析线程起不来 + 错误名，不带文件内容，按没认出回", async () => {
+    const 旧 = process.env.INVOICE_PDF_WORKER;
+    process.env.INVOICE_PDF_WORKER = "/不存在的路径/pdf-worker.mjs";
+    const 记 = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const r = await 识别发票(拼PDF([{ 字: ["Invoice No. 00123456"] }]), { 认图: 不该调 });
+      expect(r.来源).toBe("没认出");
+      expect(记).toHaveBeenCalledTimes(1);
+      const 话 = String(记.mock.calls[0][0]);
+      expect(话).toMatch(/^发票解析线程起不来：\S+$/);
+      expect(话).not.toContain("00123456");
+      expect(解析占着吗()).toBe(false);
+    } finally {
+      记.mockRestore();
+      if (旧 === undefined) delete process.env.INVOICE_PDF_WORKER; else process.env.INVOICE_PDF_WORKER = 旧;
+    }
   });
   it("扫描 PDF（没有文字层、整页一张图）：取图 → OCR → 字段", async () => {
     const 认图 = vi.fn(async (图: Uint8Array) => { expect(认文件类型(图)).toBe("png"); return OCR框们; });
@@ -155,7 +179,7 @@ describe("守卫：发票内容不出本机", () => {
     const path = await import("node:path");
     const 文件们 = ["src/lib/invoice-ocr/fields.ts", "src/lib/invoice-ocr/pdf.ts", "src/lib/invoice-ocr/pdf-worker.ts", "src/lib/invoice-ocr/recognize.ts", "src/lib/invoice-ocr/handle.ts", "src/app/api/invoice/ocr/route.ts"];
     for (const f of 文件们) {
-      const 码 = fs.readFileSync(path.join(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      const 码 = fs.readFileSync(path.join(process.cwd(), f), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").replace(/console\.error\(`发票解析线程起不来：\$\{[^`]*`\)/, ""); // 唯一允许的一行：解析线程起不来时记错误名（不带文件内容）
       expect(码, f).not.toMatch(/ai-call|\bfetch\s*\(|writeFile|appendFile|console\.|https?:\/\//);
     }
   });

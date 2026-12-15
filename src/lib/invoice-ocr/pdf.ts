@@ -30,6 +30,11 @@ export class 发票文件错 extends Error {
 /** 解析线程的路径；INVOICE_PDF_WORKER 给用例 / 排查用 */
 const 线程路径 = () => process.env.INVOICE_PDF_WORKER || path.join(process.cwd(), "ocr-server/pdf-worker.mjs");
 
+/** 解析线程一起来就没了（文件不在 / 起来就退）：记一行，只写错误名，不带文件内容；管理员排查装包问题用 */
+function 记起不来(e?: unknown) {
+  console.error(`发票解析线程起不来：${e instanceof Error && e.name ? e.name : "提前退出"}`);
+}
+
 type 文件 = { 页数: number; 关: () => void; 取字: () => Promise<文字块[]>; 取图: () => Promise<Uint8Array | null> };
 
 /** 同时只解析 1 个 PDF（线程池里的识别不受它影响） */
@@ -50,11 +55,13 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
       workerData: { 字节: new Uint8Array(字节) },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
     });
-  } catch {
+  } catch (e) {
     占着 = false;
+    记起不来(e);
     throw new 发票文件错("PDF 解析起不来");
   }
   let 关了 = false;
+  let 收过头 = false;
   let 在等: { ok: (m: any) => void; no: (e: 发票文件错) => void } | null = null; // eslint-disable-line @typescript-eslint/no-explicit-any
   let 先到: any = null; // eslint-disable-line @typescript-eslint/no-explicit-any
   let 死因: 发票文件错 | null = null;
@@ -85,13 +92,14 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
   }, 看内存间隔毫秒);
   内存表.unref?.();
   w.on("message", (m) => {
+    收过头 = true;
     const 等 = 在等;
     if (!等) { 先到 = m; return; }
     在等 = null;
     等.ok(m);
   });
-  w.on("error", (e) => 掐(new 发票文件错(e instanceof Error && /memory|heap/i.test(e.message) ? "PDF 解析占内存太多" : "PDF 打不开", /memory|heap/i.test((e as Error)?.message ?? "") ? "超量" : "解析失败")));
-  w.on("exit", () => 掐(new 发票文件错("PDF 解析线程退出")));
+  w.on("error", (e) => { if (!收过头) 记起不来(e); 掐(new 发票文件错(e instanceof Error && /memory|heap/i.test(e.message) ? "PDF 解析占内存太多" : "PDF 打不开", /memory|heap/i.test((e as Error)?.message ?? "") ? "超量" : "解析失败")); });
+  w.on("exit", () => { if (!收过头 && !死因) 记起不来(); 掐(new 发票文件错("PDF 解析线程退出")); });
 
   const 等一条 = () => new Promise<any>((ok, no) => { // eslint-disable-line @typescript-eslint/no-explicit-any
     if (死因) return no(死因);

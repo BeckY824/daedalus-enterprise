@@ -64,3 +64,22 @@ export function 压缩炸弹PDF(字节数: number): Uint8Array {
   const 两层 = zlib.deflateSync(一层, { level: 9 });
   return 拼对象们({ ...页们("", 4), 4: 流("/Filter [/FlateDecode /FlateDecode]", 两层) });
 }
+
+/**
+ * 文字层 PDF（可写中文）：每块文字一条，简单字体 + ToUnicode 表（不嵌字体，pdf.js 取字走 ToUnicode）。
+ * 用来造「购 / 买 / 方 / 信 / 息 一字一块」这类版式，走真解析线程取字。y 向下为正（页高 800）。
+ */
+export function 文字层PDF(项们: { text: string; x: number; y: number; size?: number }[]): Uint8Array {
+  const 字表 = [...new Set(项们.flatMap((i) => [...i.text]))];
+  if (字表.length > 250) throw new Error("字太多");
+  const 码 = new Map(字表.map((c, i) => [c, i + 1]));
+  const hex2 = (n: number) => n.toString(16).padStart(2, "0");
+  const 内容 = "BT\n" + 项们.map((i) => `/F1 ${i.size ?? 12} Tf 1 0 0 1 ${i.x} ${800 - i.y} Tm <${[...i.text].map((c) => hex2(码.get(c)!)).join("")}> Tj`).join("\n") + "\nET";
+  const cmap = `/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Adobe-Identity-UCS def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange ${字表.length} beginbfchar\n`
+    + 字表.map((c) => `<${hex2(码.get(c)!)}> <${c.codePointAt(0)!.toString(16).padStart(4, "0")}>`).join("\n") + "\nendbfchar endcmap CMapName currentdict /CMap defineresource pop end end";
+  return 拼对象们({
+    ...页们("/Font << /F1 5 0 R >>", 4), 4: 流("", 内容),
+    5: [`<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /FirstChar 1 /LastChar ${字表.length} /Widths [${字表.map(() => 600).join(" ")}] /ToUnicode 6 0 R >>`],
+    6: 流("", cmap),
+  });
+}

@@ -64,32 +64,34 @@ export function 框转块(项们: { poly?: unknown; text?: unknown }[]): 文字�
 const 币符 = "[¥$€£]";
 const 负号 = "[-−–—]";
 const 币码 = "USD|CNY|RMB|EUR|GBP|HKD|JPY";
+/** 正规的数：106、106.00、1,106.00（千分位必须三位一组）。别的写法（106,00 / 1'000.00 / 1O6.00 / 1.000.00）认不全，值后面的检查会把它们挡掉 */
+const 正数 = String.raw`(?<v>(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)`;
 /** 数字部分：可选的负号（在币符前或后）、币码、数；值取命名组 v，负号落在 sg 组 */
-const 数 = String.raw`(?:(?<sg1>${负号})\s*)?(?:${币符}\s*)?(?:(?:${币码})\s*)?(?:(?<sg2>${负号})\s*)?(?<v>\d[\d,]*(?:\.\d{1,2})?)`;
+const 数 = String.raw`(?:(?<sg1>${负号})\s*)?(?:\(\s*)?(?:${币符}\s*)?(?:(?:${币码})\s*)?(?:(?<sg2>${负号})\s*)?${正数}`;
 
 type 文规则 = RegExp[];
 /** 每条正则的值取命名组 v（没有 v 的取第 1 个捕获组） */
 export const 字段规则: {
   发票号码: 文规则; 发票代码: 文规则; 金额: 文规则; 金额英: 文规则; 开票日期: 文规则; 购方名: 文规则;
 } = {
-  // 数电票 20 位、纸质票 8 位；纸质票右上角常只印「No 12345678」。对应蓝字 / 红冲 / 原发票的号码不算本张
+  // 白名单：标签只认「发票号码 / 发票号」（前面紧邻不许是别的汉字：红冲、蓝字、数电、正数、原、对应…），值是完整 20 位或 8 位
+  // 同一行、后面不再跟数字 / 连字符 / 下一行的续位。别的写法一律不取（不再有「No 12345678」和「全文唯一 20 位」兜底）
   发票号码: [
-    /(?<!蓝字)(?<!红字)(?<!红冲)(?<!原)(?<!对应)发\s*票\s*号\s*码\s*[:：]?\s*(\d{20}|\d{8})(?!\d)/,
-    /(?<![\d])No\.?\s*[:：]?\s*(\d{8})(?!\d)/i,
+    /(?<![一-鿿][ \t]*)发\s*票\s*号(?:\s*码)?[ \t]*[:：]?[ \t]*(\d+)/g,
   ],
   // 数电票没有发票代码，认不出就空
   发票代码: [/发\s*票\s*代\s*码\s*[:：]?\s*(\d{12}|\d{10})(?!\d)/],
   // 价税合计（小写）：先认「价税合计 … (小写) ¥x」，再认「(小写) ¥x」；没有这类标签就给 null（不猜全页最大的 ¥：钱宁可空着让财务填）
   // 命中了但分不清（负数、数后面还跟数字 / 点 / 百分号、一行多个 ¥、值在下一行又不像金额）一律给 null，不再试别的规则
   金额: [
-    new RegExp(String.raw`价\s*税\s*合\s*计[^\n]*?[(（]\s*小\s*写\s*[)）]\s*[:：]?\s*${数}`),
-    new RegExp(String.raw`[(（]\s*小\s*写\s*[)）]\s*[:：]?\s*${数}`),
-    new RegExp(String.raw`价\s*税\s*合\s*计(?<g>[^\n¥$€£]*)${币符}\s*(?<sg2>${负号})?\s*(?<v>\d[\d,]*(?:\.\d{1,2})?)`),
+    new RegExp(String.raw`价\s*税\s*合\s*计[^\n]*?[(（]\s*小\s*写\s*[)）][ \t]*[:：]?[ \t]*(?:\n[ \t]*)?${数}`),
+    new RegExp(String.raw`[(（]\s*小\s*写\s*[)）][ \t]*[:：]?[ \t]*(?:\n[ \t]*)?${数}`),
+    new RegExp(String.raw`价\s*税\s*合\s*计(?<g>[^\n¥$€£]*)${币符}\s*(?<sg2>${负号})?\s*${正数}`),
   ],
   // 英文发票：先认 Grand Total / Total Amount / Amount Due / Invoice Total / Total Due 后面带两位小数的数（不认光写 Total 的明细行）；
   // Previous / Subtotal 开头的不算；几处总计不一致就给 null
   金额英: [
-    new RegExp(String.raw`(?<lab>Grand\s+Total|Total\s+Amount(?:\s+Due)?|Total\s+Due|Amount\s+Due|Invoice\s+Total)\s*(?:\([A-Z]{3}\))?\s*[:：]?\s*(?<sg1>${负号})?\s*(?:(?:${币码}|${币符})\s*)?(?<sg2>${负号})?\s*(?<v>\d[\d,]*\.\d{2})`, "gi"),
+    new RegExp(String.raw`(?<lab>Grand\s+Total|Total\s+Amount(?:\s+Due)?|Total\s+Due|Amount\s+Due|Invoice\s+Total)\s*(?:\([A-Z]{3}\))?\s*[:：]?\s*(?<sg1>${负号})?\s*(?:(?:${币码}|${币符})\s*)?(?<sg2>${负号})?\s*(?<v>(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2})`, "gi"),
   ],
   开票日期: [
     /开\s*票\s*日\s*期\s*[:：]?\s*(\d{4}\s*[年\-/.]\s*\d{1,2}\s*[月\-/.]\s*\d{1,2})/,
@@ -99,13 +101,36 @@ export const 字段规则: {
   ],
   // 购方名：「名称：值」；货物名称、项目名称、服务名称、收款单位名称不算。谁是购方看位置（认字段里的 认购方），不取第一个
   购方名: [
-    /(?<![务物目位])名\s*称\s*[:：]\s*([^\n]+?)(?=\s+名\s*称\s*[:：]|\s+销(?:\s|$)|\s+销\s*售\s*方|\s+购\s*买\s*方|\s+开\s*票\s*日\s*期|\s+发\s*票\s*(?:号\s*码|代\s*码)|\s+统一社会信用代码|\s+纳税人识别号|\s+地\s*址|\s+开户行|\s+电\s*话|\s+(?:税\s*额|金\s*额|税\s*率|征\s*收\s*率|数\s*量|单\s*价|单\s*位|规\s*格\s*型\s*号|项\s*目\s*名\s*称|合\s*计)(?:\s|$)|\s*\n|$)/g,
+    /(?<![务物目位])名\s*称\s*[:：]\s*([^\n]+?)(?=\s+名\s*称\s*[:：]|\s+销(?:\s|$)|\s+[购买销售方信息](?=\s|$)|\s+销\s*售\s*方|\s+购\s*买\s*方|\s+开\s*票\s*日\s*期|\s+发\s*票\s*(?:号\s*码|代\s*码)|\s+统一社会信用代码|\s+纳税人识别号|\s+地\s*址|\s+开户行|\s+电\s*话|\s+(?:税\s*额|金\s*额|税\s*率|征\s*收\s*率|数\s*量|单\s*价|单\s*位|规\s*格\s*型\s*号|项\s*目\s*名\s*称|合\s*计)(?:\s|$)|\s*\n|$)/g,
   ],
 };
 
-/** 发票号码里的「别的号」：这些行里的 20 位数不当发票号码（账号、订单、校验码、红冲 / 蓝字对应号） */
-const 非号码行 = /账\s*号|订单|校验码|红冲|蓝字|红字/;
-const 英文号码 = /Invoice\s*(?:No\.?|Number|#)\s*[:：]?\s*(?=[A-Z0-9\-\/]*\d)([A-Z0-9][A-Z0-9\-\/]{2,29})(?![A-Z0-9])/i;
+const 英文号码 = /(?<![A-Za-z])Invoice[ \t]*(?:No\.?|Number|#)[ \t]*[:：]?[ \t]*(?=[A-Z0-9\-\/]*\d)([A-Z0-9][A-Z0-9\-\/]{2,29})(?![A-Z0-9])/gi;
+const 像日期 = /^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}$/;
+
+/** 文里所有认得的发票号码（按出现顺序：先中文标签、再英文标签）。分不清的那一处不算，不影响别处 */
+function 认号们(文: string): string[] {
+  const 出: string[] = [];
+  for (const m of 文.matchAll(new RegExp(字段规则.发票号码[0].source, "g"))) {
+    const 值 = m[1];
+    if (值.length !== 20 && 值.length !== 8) continue;
+    const 后 = 文.slice(m.index + m[0].length);
+    // 后面还跟数字 / 字母 / 连字符 / 隔空格的数 / 下一行开头的数：像是被拆开的长号，不取
+    if (/^(?:[A-Za-z]|[ \t]*[-‐‑–—−][ \t]*\d|[ \t]+\d|[ \t]*\n[ \t]*\d)/.test(后)) continue;
+    出.push(值);
+  }
+  for (const m of 文.matchAll(英文号码)) {
+    if (像日期.test(m[1])) continue;
+    出.push(m[1]);
+  }
+  return 出;
+}
+const 号码 = (文: string): string | null => 认号们(文)[0] ?? null;
+
+/** 一个文件里是不是出现了两个不同的发票号码（多半是两张票拼在一个 PDF 里）；只按认得的号码判 */
+export function 像有两张票(行们: string[]): boolean {
+  return new Set(认号们(归一(行们.join("\n")).slice(0, 20_000)).map((x) => x.toUpperCase())).size > 1;
+}
 
 /** 币种线索：词都带词边界（不在英文单词里面认）。¥ 单算（日元也用 ¥，有「日元 / JPY」字样的先认） */
 export const 币种线索: { 码: string; 词: RegExp }[] = [
@@ -127,7 +152,10 @@ type 查币结果 = { 码: string } | "无" | "不清";
 /** 一段文字里的币种：表外币种 → 不清；明确的币种字样有两种以上 → 不清；只有 ¥ → CNY（有日元字样的已先认成 JPY） */
 function 查币(文: string): 查币结果 {
   if (表外币种.test(文)) return "不清";
-  const 码们 = 币种线索.filter((x) => x.词.test(文)).map((x) => x.码);
+  // ¥ 以外的币符（$ € £）前面没有字母（US$ / HK$ 是写明了的）又没写币种代码 / 币种名：不清，不落到「税票就按人民币」
+  const 去符 = 文.replace(/(?<![A-Za-z])[$€£]/g, "");
+  const 码们 = 币种线索.filter((x) => x.词.test(去符)).map((x) => x.码);
+  if (去符 !== 文 && !码们.length) return "不清";
   if (码们.length > 1) return "不清";
   if (码们.length === 1) return { 码: 码们[0] };
   return /[¥]/.test(文) ? { 码: "CNY" } : "无";
@@ -146,43 +174,33 @@ const 首中 = (文: string, 规则: RegExp[]): string | null => {
   return null;
 };
 
-/** 号码：先认带标签的（标签后 8 位再隔空格还有数字 → 空），再认英文，最后才是 20 位兜底（排除别的号的行，且全文只有一个） */
-function 号码(文: string): string | null {
-  for (const r of 字段规则.发票号码) {
-    const m = r.exec(文);
-    if (!m) continue;
-    const 后 = 文.slice(m.index + m[0].length);
-    if (m[1].length === 8 && /^[ \t]+\d/.test(后)) return null;
-    return m[1];
-  }
-  const 英 = 英文号码.exec(文);
-  if (英) return 英[1];
-  const 候选 = new Set<string>();
-  for (const 行 of 文.split("\n")) {
-    if (非号码行.test(行)) continue;
-    for (const m of 行.matchAll(/(?<!\d)(\d{20})(?!\d)/g)) 候选.add(m[1]);
-  }
-  return 候选.size === 1 ? [...候选][0] : null;
-}
+/** 值后面只许 空白 / 行尾 / 元 / 圆 / 右括号（万元、尾负号、CR、%、再跟数字 都不行） */
+const 尾净 = /^[ \t]*(?:[元圆][ \t]*)?(?:\)[ \t]*)?(?:\n|$)/;
+/** 命中行里有这些：金额是税额 / 不含税 / 税前数，不是价税合计 */
+const 非合计行 = /税\s*额|不\s*含\s*税|excl|before\s*tax|(?<![A-Za-z])net(?![A-Za-z])/i;
+/** 英文里不算总计的行 */
+const 非总计行 = /past\s*due|previous|prev\.|sub[\s-]*total|balance\s*(?:b\/f|brought\s*forward)/i;
+const 单独金额行 = /^[ \t]*(?:[¥$€£][ \t]*)?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?[ \t]*(?:[元圆][ \t]*)?$/;
 
-/** 一个文件里是不是出现了两个不同的发票号码（多半是两张票拼在一个 PDF 里） */
-export function 像有两张票(行们: string[]): boolean {
-  const 文 = 归一(行们.join("\n")).slice(0, 20_000);
-  const 号们 = new Set<string>();
-  for (const m of 文.matchAll(/(?<!蓝字)(?<!红字)(?<!红冲)(?<!原)(?<!对应)发\s*票\s*号\s*码\s*[:：]?\s*(\d{20}|\d{8})(?!\d)/g)) 号们.add(m[1]);
-  for (const m of 文.matchAll(new RegExp(英文号码.source, "gi"))) 号们.add(m[1].toUpperCase());
-  return 号们.size > 1;
-}
-
-/** 金额：命中规则就只看这一处；分不清（负数、数后还有数 / 点 / %、一行多个币符、值在下一行又不像金额、英文总计不一致）一律 null */
+/** 金额：只认正规写法、只看命中的这一处；分不清（负数、尾巴不干净、命中行是税额 / 不含税行、一行多个币符、值在下一行又连着另一个金额、英文总计不一致）一律 null */
 function 金额(文: string): { 值: number | null; 行: string; 中文: boolean } | null {
-  const 行于 = (i: number) => 文.slice(文.lastIndexOf("\n", i - 1) + 1, (文.indexOf("\n", i) + 1 || 文.length + 1) - 1);
+  const 行始 = (i: number) => 文.lastIndexOf("\n", i - 1) + 1;
+  const 行末 = (i: number) => (文.indexOf("\n", i) + 1 || 文.length + 1) - 1;
+  const 行于 = (i: number) => 文.slice(行始(i), 行末(i));
   const 验 = (m: RegExpExecArray): number | null => {
     const g = m.groups ?? {};
-    const 后 = 文.slice(m.index + m[0].length);
+    const 终 = m.index + m[0].length;
+    const 后 = 文.slice(终);
     if (g.sg1 || g.sg2 || /负/.test(m[0]) || (g.g !== undefined && (/负/.test(g.g) || new RegExp(`${负号}\\s*$`).test(g.g)))) return null;
-    if (/^(?:[\d.%]|[ \t]+\d)/.test(后)) return null;
-    if (m[0].includes("\n") && !(new RegExp(币符).test(m[0].slice(m[0].lastIndexOf("\n") + 1)) || /\.\d{2}$/.test(g.v))) return null;
+    if (!尾净.test(后)) return null;
+    // 从标签所在行到值所在行：有税额 / 不含税 / excl 这类字样就不是合计
+    if (非合计行.test(文.slice(行始(m.index), 行末(终 - 1)))) return null;
+    if (m[0].includes("\n")) {
+      if (!(new RegExp(币符).test(m[0].slice(m[0].lastIndexOf("\n") + 1)) || /\.\d{2}$/.test(g.v))) return null;
+      // 值在下一行时，再下一行还是个金额：分不清哪个是价税合计
+      const 下行始 = 行末(终 - 1) + 1;
+      if (下行始 < 文.length && 单独金额行.test(文.slice(下行始, 行末(下行始)))) return null;
+    }
     return 取数(g.v);
   };
   for (const r of 字段规则.金额) {
@@ -196,13 +214,21 @@ function 金额(文: string): { 值: number | null; 行: string; 中文: boolean
   let 行 = "";
   for (const r of 字段规则.金额英) {
     for (const m of 文.matchAll(new RegExp(r.source, r.flags))) {
-      if (/(?:previous|prev\.?|sub[\s-]*|balance\s*(?:b\/f|brought\s*forward)?)\s*$/i.test(文.slice(Math.max(0, m.index - 16), m.index))) continue;
+      if (非总计行.test(行于(m.index))) continue;
       值们.add(验(m as RegExpExecArray));
       行 ||= 行于(m.index + m[0].length - 1);
     }
   }
   if (!值们.size) return null;
-  return { 值: 值们.size === 1 ? [...值们][0] : null, 行, 中文: false };
+  let 值 = 值们.size === 1 ? [...值们][0] : null;
+  // 别处还有写着 Total 的行（含税合计等）且数不同：分不清
+  if (值 !== null) {
+    for (const l of 文.split("\n")) {
+      if (!(/^\s*(?:Grand\s+|Invoice\s+)?Total(?![A-Za-z])/i.test(l) || /(?<![A-Za-z])Total(?![A-Za-z])[^\n]*(?<![A-Za-z])(?:incl|including|inc)(?![A-Za-z])/i.test(l)) || 非总计行.test(l)) continue;
+      for (const n of l.matchAll(/(?<![\d,.])(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}(?![\d])/g)) if (取数(n[0]) !== 值) 值 = null;
+    }
+  }
+  return { 值, 行, 中文: false };
 }
 
 const 月名 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -262,6 +288,7 @@ function 认购方(行们: { 段们: 段[] }[], 有位置: boolean): string | nu
   type 候 = { x: number; y: number; 值: string; 标: "购" | "销" | "无" };
   const 候们: 候[] = [];
   const 标题们: { x: number; y: number; 标: "购" | "销" }[] = [];
+  const 单字们: { x: number; y: number; 字: string }[] = [];
   let 最左 = Infinity;
   let 最右 = -Infinity;
   const 字高们: number[] = [];
@@ -271,6 +298,8 @@ function 认购方(行们: { 段们: 段[] }[], 有位置: boolean): string | nu
       最右 = Math.max(最右, s.x + s.text.length * s.cw);
       字高们.push(s.cw / 0.8);
       const t = 小标题.exec(s.text.replace(/\s+/g, ""));
+      const 单 = s.text.trim();
+      if (有位置 && 单.length === 1 && /[购买销售方信息]/.test(单)) 单字们.push({ x: s.x, y: s.y, 字: 单 });
       if (t && 有位置) 标题们.push({ x: s.x, y: s.y, 标: /[购买]/.test(t[1]) ? "购" : "销" });
     }
     let 文 = "";
@@ -295,6 +324,23 @@ function 认购方(行们: { 段们: 段[] }[], 有位置: boolean): string | nu
   if (!候们.length) return null;
   const 宽 = 最右 - 最左;
   const 字高 = [...字高们].sort((a, b) => a - b)[Math.floor(字高们.length / 2)] ?? 10;
+  // 竖排标签（购 / 买 / 方 / 信 / 息 一字一块）：同一列、挨着的单字拼成一条竖标签，名称在它右边、高度落在它的范围内的算它的
+  const 竖们: { x: number; y0: number; y1: number; 标: "购" | "销" }[] = [];
+  const 列们: (typeof 单字们)[] = [];
+  for (const c of [...单字们].sort((a, b) => a.x - b.x || a.y - b.y)) {
+    const 列 = 列们.find((l) => Math.abs(l[0].x - c.x) <= 字高 * 1.2 && c.y - l[l.length - 1].y <= 字高 * 2.5 && c.y >= l[l.length - 1].y);
+    if (列) 列.push(c); else 列们.push([c]);
+  }
+  for (const l of 列们) {
+    const 串 = l.map((c) => c.字).join("");
+    const 购 = /[购买]/.test(串), 销 = /[销售]/.test(串);
+    if (购 !== 销) 竖们.push({ x: Math.min(...l.map((c) => c.x)), y0: l[0].y, y1: l[l.length - 1].y, 标: 购 ? "购" : "销" });
+  }
+  for (const c of 候们) {
+    if (c.标 !== "无") continue;
+    const 近 = 竖们.filter((v) => v.x <= c.x + 字高 * 0.5 && c.y >= v.y0 - 字高 && c.y <= v.y1 + 字高).sort((a, b) => b.x - a.x)[0];
+    if (近) c.标 = 近.标;
+  }
   // 没有紧挨的标记：按同一列、上面最近的小标题补上
   for (const c of 候们) {
     if (c.标 !== "无") continue;

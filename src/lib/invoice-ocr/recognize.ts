@@ -64,6 +64,8 @@ export async function 识别发票(字节: Uint8Array, 依赖: 识别依赖, 信
     } catch { /* 没有文字层 / 取字失败：往下试扫描图 */ }
     let 图: Uint8Array | null = null;
     try { 图 = await 文件.取图(); } catch { /* 没有图 / 太大 / 解不开 */ }
+    // 图取到手就关线程：识别（OCR）要等很久，别让解析线程和「同时只跑 1 个」的位置占到那时候
+    文件.关();
     return 图 ? await 认图片(图) : { 来源: "没认出", 字段: 空字段(), 提示: 没认出话 };
   } finally {
     文件.关();
