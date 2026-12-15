@@ -21,6 +21,7 @@ import { deactivateUser } from "@/app/(app)/settings/actions";
 import { 交接人工指定, 交接全部 } from "@/app/(app)/projects/handover/actions";
 import { 确认交接 } from "@/app/(app)/customers/handover-actions";
 import { 接手状况of, 人工指定前缀 } from "@/lib/enterprise/leave-manual-assign";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 公海分配候选 } from "@/lib/owners";
 import { 成员选项, 带暂停 } from "@/lib/utils";
@@ -125,7 +126,7 @@ describe("找不到才有这条路", () => {
 
   it("回避期的人借不了这条路：原负责人 90 天内放进公海的客户，管理员也指定不到他", async () => {
     const c = await 建客户(离职);
-    await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲, fromOwnerId: 甲, toOwnerId: "占位", kind: "pool-release", at: new Date(Date.now() - 10 * 天) } });
+    await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 甲, fromOwnerId: 甲, toOwnerId: "占位", kind: "pool-release", at: new Date(接收现在().getTime() - 10 * 天) } });
     await 全停();
     const r = await 交接人工指定(离职, 甲, { 全部: true }, "硬指定");
     expect(r.ok).toBe(false);

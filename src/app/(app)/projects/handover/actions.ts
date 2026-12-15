@@ -145,7 +145,7 @@ export async function 交接前留别线(fromId: string, toId: string, 对象?: 
  * 范围：一位客户 / 一个项目 / 全部（不带筛选）
  */
 export async function 交接人工指定(fromId: string, toId: string, 范围: { 客户?: string; 项目?: string; 全部?: true }, 原因: string): Promise<结果> {
-  if (!企业版()) throw new Error("FORBIDDEN");
+  // 不是企业版：权限组织为空，人工指定闸 一律 FORBIDDEN（不另写 企业版() 判断，省一处调用）
   const me = await requireUser();
   const 闸 = await 人工指定闸(me, typeof fromId === "string" ? fromId : "", toId, 原因);
   if (闸 === "FORBIDDEN") throw new Error("FORBIDDEN");

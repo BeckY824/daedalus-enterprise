@@ -411,11 +411,11 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
         </div>
       )}
       {人工 && !p.整包 && !p.交接中 && (
-        <div className="ofb-manual" data-testid={`ho-manual-${p.id}`} style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
-          <Typography.Text type="secondary" style={{ fontSize: 13 }}>全公司现在找不到能接手的人（都被暂停接收）。系统管理员可人工指定一位，必须写明原因，会留记录；TA 仍要确认才生效。回避期内的人不能选</Typography.Text>
-          <Select className="ofb-manual-pick" showSearch optionFilterProp="label" placeholder="选被暂停的接手人" value={人工给} onChange={set人工给} popupMatchSelectWidth={false} style={{ width: 240 }}
+        <div className="ofb-manual" data-testid={`ho-manual-${p.id}`}>
+          <Typography.Text type="secondary" className="ofb-manual-t">全公司现在找不到能接手的人（都被暂停接收）。系统管理员可人工指定一位，必须写明原因，会留记录；TA 仍要确认才生效。回避期内的人不能选</Typography.Text>
+          <Select className="ofb-manual-pick" showSearch optionFilterProp="label" placeholder="选被暂停的接手人" value={人工给} onChange={set人工给} popupMatchSelectWidth={false}
             options={人工.候选.filter((u) => u.id !== p.id).map((u) => ({ value: u.id, label: `${u.name}（${u.话}）` }))} />
-          <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={人工因} onChange={(e) => set人工因(e.target.value)} style={{ width: 280 }} />
+          <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={人工因} onChange={(e) => set人工因(e.target.value)} />
           <Button disabled={!人工给 || !人工因.trim() || p.单条等确认 > 0} loading={忙 === "manual"} onClick={人工交}>人工指定并全部交给</Button>
         </div>
       )}
