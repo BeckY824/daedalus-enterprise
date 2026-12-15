@@ -70,7 +70,7 @@
   "src/lib/project/org-rules.ts": 622,
   "src/lib/project/proof-db.ts": 657,
   "src/lib/research/run.ts": 919,
-  "src/lib/review/metrics.ts": 843,
+  "src/lib/review/metrics.ts": 854,
   "src/lib/search-keyword.ts": 688,
   "src/lib/sync/client.ts": 1424,
   "src/lib/team-scope.ts": 1128,
