@@ -125,7 +125,9 @@ async function 量热区(page: Page, 范围: string) {
       const 名 = `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]}「${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 10)}」${Math.round(r.width)}×${Math.round(r.height)}`;
       // 行内文字链接夹在一段话里不算（没有自己的一行）：高度 < 24 的 inline 链接放过由 min-height 撑的才量
       全.push({ r, 名 });
-      if (r.width < 43.5 || r.height < 43.5) 小.push(名);
+      // 「展开全文」：为了整条不比改前高、也不压邻居热区，盒子 36 高（够不到 44 的唯一一颗，写在交回里）；其余 ≥ 44
+      const 下限 = e.classList.contains("notice-more") ? 35.5 : 43.5;
+      if (r.width < 下限 || r.height < 下限) 小.push(名);
     }
     for (let i = 0; i < 全.length; i++) for (let j = i + 1; j < 全.length; j++) {
       const a = 全[i].r, b = 全[j].r;
@@ -148,6 +150,20 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
   const 页 = await 量热区(page, "body");
   if (页.小.length) 报.push(`首页 / 外壳 小于 44：\n  ${页.小.join("\n  ")}`);
   if (页.叠.length) 报.push(`首页 / 外壳 热区重叠：\n  ${页.叠.join("\n  ")}`);
+  // 首页输入框：「+」和发送离卡片下沿 ≥ 12、左右 ≥ 12（四边内距一致，不贴边、不压卡片下沿）
+  const 内距 = await page.evaluate(() => {
+    const 卡 = document.querySelector<HTMLElement>(".cli-frame .cli-input, .cli-input");
+    if (!卡) return null;
+    const c = 卡.getBoundingClientRect();
+    const 钮 = [...卡.querySelectorAll<HTMLElement>(".cli-plus, .cli-send, .cli-tool")].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0);
+    return { 下: Math.min(...钮.map((r) => c.bottom - r.bottom)), 右: Math.min(...钮.map((r) => c.right - r.right)), 左: Math.min(...钮.map((r) => r.left - c.left)), 高: c.height, 钮数: 钮.length };
+  });
+  if (!内距 || !内距.钮数) 报.push("找不到首页输入框的按钮");
+  else {
+    if (内距.下 < 11.5) 报.push(`首页输入框按钮离卡片下沿 ${内距.下}px（要 ≥12）`);
+    if (内距.右 < 11.5 || 内距.左 < 11.5) 报.push(`首页输入框按钮离左右边 ${内距.左} / ${内距.右}px（要 ≥12）`);
+    if (内距.高 > 100) 报.push(`首页输入框高 ${内距.高}（改前约 80，不该高出太多）`);
+  }
   const 铃 = page.locator(".notice-bell, button[aria-label*='通知']").first();
   if (await 铃.count()) {
     await 铃.click();
@@ -161,3 +177,19 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
   } else 报.push("找不到铃铛");
   expect(报, 报.join("\n")).toEqual([]);
 });
+
+/** 看图用（只在设了 PHONE_SHOT_DIR 时跑）：360 / 390 × 浅色 / 暗色，首页和铃铛各一张，顶栏球三种样子（平时 / 有对话小点）靠首页图看 */
+for (const 宽 of [360, 390]) for (const 色 of ["light", "dark"] as const) {
+  test(`看图 ${宽} ${色}`, async ({ page }) => {
+    test.skip(!截图目录, "只在要截图时跑");
+    mkdirSync(截图目录, { recursive: true });
+    await page.emulateMedia({ colorScheme: 色 });
+    await page.setViewportSize({ width: 宽, height: 800 });
+    await page.goto("/login");
+    await 企业版进门(page);
+    await 去(page, "/dashboard", "默认");
+    await page.screenshot({ path: path.join(截图目录, `首页-${宽}-${色}.png`) });
+    const 铃 = page.locator(".notice-bell, button[aria-label*='通知']").first();
+    if (await 铃.count()) { await 铃.click(); await page.waitForTimeout(600); await page.screenshot({ path: path.join(截图目录, `铃铛-${宽}-${色}.png`) }); }
+  });
+}

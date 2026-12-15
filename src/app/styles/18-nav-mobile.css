@@ -183,8 +183,8 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
    顶栏几颗钮之间 gap 原来 10，各向两边撑 6 会压到邻居，这里把顶栏 gap 调成 12（差 2px，肉眼看不出），撑出去的热区刚好相接不重叠。顶栏 logo 链接不撑（20 宽，两边都是别的钮，撑了必压）。 */
 @media (pointer: coarse) and (max-width: 767px) {
   :root:root .m-top { gap: 12px !important; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i, .notice-more) { position: relative; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i, .notice-more)::after {
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i) { position: relative; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-tool, .cli-plus, .sc-info, .ant-drawer-close, .notice-tabs .seg-pill-i)::after {
     content: ""; position: absolute;
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
@@ -207,8 +207,10 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 
 /* ---------- 手机点击区收口（1216 总控 51 号第 2、3 条）---------- */
 @media (pointer: coarse) and (max-width: 767px) {
-  /* 首页输入框：盒子本身 ≥ 44 高（textarea 不能靠伪元素扩）。外框上下内边距挪进文字区里，整体高度基本不变 */
-  :root:root .cli-input { padding-block: 0; }
+  /* 首页输入框：文字区盒子本身 ≥ 44 高（textarea 不能靠伪元素扩）。四边内距一致：左右 12、下 12、上边由文字区自己的 11 内距撑；
+     带按钮条的（column）文字区与按钮条留 8（按钮热区向上撑的 8 不压文字区），按钮（28，热区 44）离卡片下沿 12，不贴边；总高 0+44+8+28+12=92（改前 12+22+8+28+10=80） */
+  :root:root .cli-input { padding: 0 12px; align-items: center; }
+  :root:root .cli-input.cli-input-rich { padding: 0 12px 12px; gap: 8px; align-items: stretch; }
   :root:root .cli-input textarea { min-height: 44px; box-sizing: border-box; padding-block: 11px; }
   /* 首页快捷问题：热区向上下各撑 6，行距从 8 调成 12，撑出去的刚好相接、不重叠 */
   :root:root:root:root :is(.cli-welcome-q, .cli-next) { gap: 12px; }
@@ -220,6 +222,7 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
   :root:root .notice-body:not(.full) { -webkit-line-clamp: 1; }
 }
 @media (pointer: coarse) and (max-width: 767px) {
-  /* 「展开全文」自己做到 44 高、不再向上叠进上一条（原来 margin -6 + 热区向上撑，压在条目的热区上） */
-  :root:root .notice-more { margin: 0; min-height: 44px; padding-top: 0; padding-bottom: 0; text-align: left; }
+  /* 「展开全文」：高度与改前一样（条目下边距挪给它，整条不比改前高）；盒子本身 36 高、不用伪元素向上叠，和上下相邻条的热区相接不重叠。够不到 44 的这颗就是它（写进交回） */
+  :root:root .notice-list > li:has(.notice-more) .notice-item { padding-bottom: 0; }
+  :root:root .notice-more { margin: 0; min-height: 36px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; text-align: left; }
 }
