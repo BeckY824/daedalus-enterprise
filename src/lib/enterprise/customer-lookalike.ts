@@ -56,9 +56,11 @@ export async function 像的客户们(客户id: string): Promise<string[]> {
   const 头 = 字们.slice(0, 最短).join("");
   const 尾 = 字们.length >= 最短 * 2 ? 字们.slice(-最短).join("") : "";
   const 段们 = 各段([原, 键]);
-  // 名变体 ≤5、段们 ≤100，都有上限：用有界的 OR 相等代替 in（与 in 等价，不触 P2029）
+  // 名变体最多 5 个（上面 Set 里 5 项）、段们最多 100 个，都有上限。
+  // 同名：固定 5 槽的 in（不足的用第 1 个补，等价；保持单索引 in 查询，8.6 万客户量下比 OR 快）；段们：有界 OR 相等
+  const 名 = (i: number) => 名变体[i] ?? 名变体[0];
+  const 同名条 = { name: { in: [名(0), 名(1), 名(2), 名(3), 名(4)] } };
   const 名等 = (ws: string[]) => ({ OR: ws.map((w) => ({ name: w })) });
-  const 同名条 = 名等(名变体);
   const 精条 = [
     同名条,
     ...名变体.filter((w) => [...w].length >= 最短).map((w) => ({ name: { contains: w } })),
