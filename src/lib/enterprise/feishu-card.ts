@@ -16,7 +16,10 @@ const 项文上限 = 40;
 
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
 const 纯 = (content: string) => ({ tag: "plain_text", content });
-const 说明 = (content: string) => ({ tag: "markdown", text_size: "notation", content });
+/** 说明小字：内容含不可信文字（客户名、文件名）的也走 plain_text，不会被当 markdown / @ 解析 */
+const 说明 = (content: string) => ({ tag: "div", text: { tag: "plain_text", text_size: "notation", content } });
+/** 不可信内容（客户名、AI 要点、文件名、识出的字）一律 plain_text，不进 markdown：<at id=all> / 链接 / 加粗都不会生效 */
+const 文本 = (content: string) => ({ tag: "div", text: { tag: "plain_text", content } });
 const 回调 = (value: Record<string, unknown>) => [{ type: "callback", value }];
 
 /** 勾选项的键：text / img-序号 / video-序号 / file-序号（序号 = 暂存清单里的序号） */
@@ -52,7 +55,7 @@ const 语音行 = (v?: { 段数: number; 总秒: number }) => (v && v.段数 > 0
 function 勾选表单(项们: 勾选项[], 按钮: object[]): object {
   return {
     tag: "form",
-    name: "勾选",
+    name: "sel",
     elements: [
       ...项们.map((x) => ({ tag: "checker", name: x.键, checked: x.勾, text: 纯(x.文) })),
       ...按钮,
@@ -66,8 +69,8 @@ const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", co
 export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   const 没存 = x.没存 ?? [];
   return 壳(头("green", "已写入跟进"), [
-    { tag: "markdown", content: `客户：**${x.客户名}**` },
-    { tag: "markdown", content: `**AI 要点**\n${截(x.要点, 要点上限)}` },
+    文本(`客户：${x.客户名}`),
+    文本(`AI 要点：${截(x.要点, 要点上限)}`),
     { tag: "hr" },
     勾选表单(x.项们, [
       { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
@@ -83,7 +86,7 @@ export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: �
 export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean }): 卡片 {
   const 名们 = x.候选名们.slice(0, 候选上限);
   return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
-    { tag: "markdown", content: x.原因 },
+    文本(x.原因),
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(截(n, 30)), width: "fill", behaviors: 回调({ act: "pick", i }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     说明(x.收到),
@@ -91,9 +94,10 @@ export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜�
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number } }): 卡片 {
+export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number } }): 卡片 {
   return 壳(头("blue", "认出了客户，要写入吗"), [
-    { tag: "markdown", content: `认出是 **${x.客户名}**，要写入吗？` },
+    文本(`认出是 ${x.客户名}，要写入吗？`),
+    ...(x.要点 ? [文本(`AI 要点：${截(x.要点, 要点上限)}`)] : []),
     勾选表单(x.项们, [
       { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
     ]),
@@ -104,7 +108,7 @@ export function 卡_写前确认(x: { 客户名: string; 项们: 勾选项[]; �
 
 /** 点完以后的结果卡（没有按钮，防再点） */
 export function 卡_结果(x: { 标题: string; 色?: "green" | "grey" | "orange"; 正文: string }): 卡片 {
-  return 壳(头(x.色 ?? "grey", x.标题), [{ tag: "markdown", content: x.正文 }]);
+  return 壳(头(x.色 ?? "grey", x.标题), [文本(x.正文)]);
 }
 
 /** 发送用的消息体（msg_type=interactive，content 是卡片 JSON 字符串） */

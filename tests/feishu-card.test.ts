@@ -38,6 +38,20 @@ describe("飞书卡片 JSON 2.0", () => {
   it("写前确认卡快照：写入 + 不是这位", () => {
     expect(卡_写前确认({ 客户名: "示例客户", 项们 })).toMatchSnapshot();
   });
+  it("不可信内容不进 markdown：客户名写 <at id=all> 不会变成 @ 所有人", () => {
+    const 坏 = "<at id=all></at>[点我](http://x.example)**粗**";
+    for (const 卡 of [卡_已写入({ 客户名: 坏, 要点: 坏, 项们: 勾选项们({ 文字条数: 1, 附件们: [{ 类: "文件", 序号: 0, 名: 坏 }] }), 没存: [{ 名: 坏, 原因: 坏 }] }), 卡_写前确认({ 客户名: 坏, 要点: 坏, 项们 }), 卡_选客户({ 原因: 坏, 候选名们: [坏], 搜索链接: null, 收到: 坏 }), 卡_结果({ 标题: "x", 正文: 坏 })]) {
+      expect(递归找(卡, (x) => x.tag === "markdown").length).toBe(0);
+      expect(递归找(卡, (x) => typeof x.content === "string" && String(x.content).includes("<at") && x.tag !== "plain_text").length).toBe(0);
+    }
+  });
+  it("写前确认卡显示 AI 要点；表单 name 是 ASCII 且卡里不重名", () => {
+    const 卡 = 卡_写前确认({ 客户名: "甲", 要点: "要点 ABC", 项们 });
+    expect(JSON.stringify(卡)).toContain("要点 ABC");
+    const 名们 = 递归找(卡, (x) => typeof x.name === "string").map((x) => String(x.name));
+    expect(new Set(名们).size).toBe(名们.length);
+    for (const n of 名们) expect(n).toMatch(/^[A-Za-z0-9_-]+$/);
+  });
   it("结果卡没有按钮；消息体是 interactive", () => {
     const 卡 = 卡_结果({ 标题: "已变动", 正文: "已变动，请到系统里改" });
     expect(递归找(卡, (x) => x.tag === "button").length).toBe(0);
