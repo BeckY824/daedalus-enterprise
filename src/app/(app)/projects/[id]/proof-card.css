@@ -57,7 +57,7 @@
 .pi-ocr-file { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; font-size: var(--dt-aux, 12px); }
 .pi-ocr-img { max-height: 72px; max-width: 120px; object-fit: contain; border: 1px solid var(--line-soft); border-radius: 4px; }
 .pi-ocr-name { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pi-ocr-msg { padding: 6px 10px; border-radius: 6px; background: var(--brand-bg); overflow-wrap: anywhere; }
+.pi-ocr-msg { padding: 6px 10px; border-radius: 8px; background: var(--brand-bg); overflow-wrap: anywhere; }
 .pi-ocr-msg.is-miss { background: transparent; color: var(--warning-text); padding-left: 0; }
 .pi-fld { display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
 .pi-fld-no { flex: 1 1 260px; max-width: 360px; }
