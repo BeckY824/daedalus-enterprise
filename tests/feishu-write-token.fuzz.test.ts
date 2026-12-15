@@ -51,7 +51,7 @@ function 随机(seed: number) {
 }
 
 type 结局 = "真写成" | "写成后抛错" | "写成后返回失败" | "没写返回失败";
-type 一步 = { 直写: boolean; 慢: boolean; 另进程: boolean; 两项目: boolean; 二选另一个项目: boolean; 一结局: 结局; 二先完成: boolean };
+type 一步 = { 直写: boolean; 直写二占位: boolean; 慢: boolean; 另进程: boolean; 两项目: boolean; 二选另一个项目: boolean; 一结局: 结局; 二先完成: boolean };
 const 出步 = (r: () => number): 一步 => ({
   直写: r() < 0.3,
   慢: r() < 0.8,
@@ -60,6 +60,8 @@ const 出步 = (r: () => number): 一步 => ({
   二选另一个项目: r() < 0.5,
   一结局: (["真写成", "写成后抛错", "写成后返回失败", "没写返回失败"] as const)[Math.floor(r() * 4)],
   二先完成: r() < 0.5,
+  // 直写被放回待写后，第二次（页上点的）也占位、卡在写那一步：第一次（直写）后来的收尾不能把它冲掉
+  直写二占位: r() < 0.6,
 });
 
 const 门 = () => { let 开!: () => void; const 等 = new Promise<void>((x) => { 开 = x; }); return { 开, 等 }; };
@@ -67,7 +69,7 @@ const 真写 = async (c: unknown) => (await import("@/app/(app)/dashboard/apply"
 const 读 = (id: string) => defaultClient.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 const 挑 = (id: string, 客: string, 写?: (c: Proposal) => Promise<unknown>, 项?: string) =>
   以谁的身份(我, () => 挑客户写入({ id: 我 } as never, id, 客, 写 as never, 项).then((r) => r as unknown, (e: Error) => ({ 抛: e.message })));
-const 统计 = { 步: 0, 页: 0, 直: 0, 写成: 0, 慢: 0 };
+const 统计 = { 步: 0, 页: 0, 直: 0, 写成: 0, 慢: 0, 直占: 0 };
 
 async function 演一步(标: string, p: 一步, 记: string[]) {
   身.偏 = 0;
@@ -99,10 +101,23 @@ async function 演一步(标: string, p: 一步, 记: string[]) {
     if (p.一结局 === "写成后抛错") vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
     r一 = 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: Proposal) => 一写(c)()) as never, 回执发: async () => {}, 卡: { 不发卡: true } as never }).then((r) => r as unknown, (e: Error) => ({ 抛: e.message }));
     await vi.waitFor(async () => { expect((await 读(行id)).draftJson ?? "").toContain("写令"); }, { timeout: 5000 });
-    if (p.慢) { 钟拨过(); await 挑(行id, 客); }
-    g1.开();
-    记.push(`直写 慢=${p.慢} 一结局=${p.一结局}`);
-    await r一;
+    let r二直: Promise<unknown> | null = null;
+    let 二直占住 = false;
+    if (p.慢) {
+      钟拨过(); await 挑(行id, 客);
+      if (p.直写二占位) {
+        const 令前 = (await 读(行id)).draftJson;
+        r二直 = 挑(行id, 客, async (c) => { await g2.等; return 真写(p.另进程 ? { ...c, 进程: 2 } : c); });
+        await Promise.race([vi.waitFor(async () => { const x = await 读(行id); expect(x.status === "processing" && x.draftJson !== 令前).toBe(true); }, { timeout: 3000 }).then(() => { 二直占住 = true; }, () => {}), r二直]);
+      }
+    }
+    记.push(`直写 慢=${p.慢} 一结局=${p.一结局} 第二次占位=${二直占住} 二先完成=${p.二先完成}`);
+    let 二直结果: unknown = null;
+    if (r二直 && p.二先完成) { g2.开(); 二直结果 = await r二直; g1.开(); await r一; }
+    else { g1.开(); await r一; if (r二直) { g2.开(); 二直结果 = await r二直; } }
+    // 第二次已占位（拿到了新令号）：直写那一次不管怎么收场，都不能误伤它
+    if (二直占住) 统计.直占++;
+    if (二直占住) expect(二直结果, "⑤ 直写被放回后第二次已占位，却被直写第一次的收尾误伤").toMatchObject({ ok: true });
   } else {
     统计.页++;
     const 草 = { 文, 卡: { id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content: 文, occurredAt: "", reason: "r" }, 候选: [客], 原因: "x" };
@@ -179,5 +194,6 @@ describe("飞书不重复写：令号 + 慢写 / 两个进程 / 直写 随机顺
     expect(统计.写成, "几乎没写成过，随机测试在空转").toBeGreaterThanOrEqual(种子们.length);
     expect(统计.慢, "没有走到慢写").toBeGreaterThan(0);
     expect(统计.直, "没有走到直写").toBeGreaterThan(0);
+    expect(统计.直占, "没有走到「直写被放回后第二次也占位」").toBeGreaterThan(0);
   }, Math.max(120_000, 种子们.length * 步数 * 400));
 });

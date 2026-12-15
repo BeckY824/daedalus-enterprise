@@ -969,8 +969,12 @@ describe("T-0440 写成后出错：按入站行上的跟进编号认", () => {
     const 刚 = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
     expect(刚).toMatchObject({ ok: false });
     expect((await 读(行.id)).status).toBe("processing");
-    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { updatedAt: new Date(Date.now() - 10 * 60_000) } });
+    // 没令号的老行：第一次点先补发令号（占位时刻从这里算），再拨钟过 2 分钟才放回待写（不再靠改 updatedAt）
+    expect((await 读(行.id)).draftJson ?? "").toContain("写令");
+    const 真 = Date.now.bind(Date);
+    const 钟 = vi.spyOn(Date, "now").mockImplementation(() => 真() + 3 * 60_000);
     await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
+    钟.mockRestore();
     expect((await 读(行.id)).status).toBe("draft");
   });
 });

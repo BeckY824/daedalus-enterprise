@@ -170,6 +170,22 @@ describe("页上挑客户写入", () => {
     expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).status).toBe("confirmed");
   });
 
+  it("写成后收尾出错、认的时候看不到那条跟进（已转给别人）：不改成已写入卡，只回「已经记过了」", async () => {
+    const { id, 客户 } = await 造行("选人");
+    const 别 = await prisma.user.create({ data: { email: "other", name: "别人", title: "销售", role: "SALES", password: "x" } });
+    const r = await 页上挑客户写入(我, id, 客户.id, {
+      写卡: async (c: Proposal) => {
+        const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 别.id, type: "OTHER", title: "微信", content: "x" } });
+        await prisma.inboundCommunicationIngest.update({ where: { id }, data: { followUpId: f.id } });
+        return { ok: false as const, error: "写完才报错" };
+      },
+      卡: 依赖(),
+    });
+    expect(r).toMatchObject({ ok: true, message: "这条消息已经记过了" });
+    expect(卡们更新.length).toBe(0);
+    expect(存了.length).toBe(0);
+    expect(读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson)?.模式).toBe("选人");
+  });
   it("没有卡片态的行（卡没发成过）：照常写，不挂附件不改卡", async () => {
     const { id, 客户 } = await 造行("选人");
     await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ 文: "聊天", 卡: 草稿卡(客户.id), 候选: [], 原因: "x" }) } });

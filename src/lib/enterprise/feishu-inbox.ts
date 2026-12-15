@@ -218,7 +218,7 @@ export async function 搜客户(q: string): Promise<{ id: string; name: string; 
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean } } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -236,9 +236,14 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     // 上一次写到一半（跟进已写成、收尾出错，或认的那次查库也没通），或另一次正在写：按编号认。认到就补留痕、标已写入；
     // 没编号 = 没写成：占位满 2 分钟才放回待写（按占位时刻算，不看 updatedAt——点卡会刷它），放回时换新令号，旧的那次从此提交不了
     const 认 = await 按编号认(me, id);
-    if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id) };
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id), 认到: { 看不到: 认.看不到 } };
     if (认.种 === "查不了") return { ok: false, error: 核对话 };
-    const 占时 = 读令(行.draftJson)?.时 ?? 行.updatedAt.getTime();
+    const 有令 = 读令(行.draftJson);
+    if (!有令 && Date.now() - 行.updatedAt.getTime() < 处理中闲置毫秒) {
+      await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null, draftJson: 行.draftJson }, data: { draftJson: 带令(行.draftJson, 新令(Date.now())) } });
+      return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
+    }
+    const 占时 = 有令?.时 ?? 行.updatedAt.getTime();
     if (Date.now() - 占时 >= 处理中闲置毫秒) {
       const 放 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null, draftJson: 行.draftJson }, data: { status: "draft", draftJson: 带令(行.draftJson, 新令(Date.now())) } });
       if (放.count === 1) return { ok: false, error: "这条消息刚才没有写成，请再点一次写入" };
@@ -263,7 +268,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     }
     // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不退回可写
     const 认 = await 按编号认(me, id);
-    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id) };
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id), 认到: { 看不到: 认.看不到 } };
     if (认.种 === "查不了") return { ok: false, error: 核对话 };
     // 退回待写：只认这一次的令号（没编号、令号一致才退；改到 0 行 = 已被别的一次接走，读现状回话），也不清编号
     const 退 = await prisma.inboundCommunicationIngest.updateMany({ where: 令条件(id, 占.令), data: { status: "draft" } });
@@ -288,9 +293,11 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   } catch (e) {
     // 跟进可能已经写成、只是收尾出错：按写成时记在入站行上的编号认，认到就补留痕、标已写入（再点不写第二条，撤销照常）；认的那次查库也失败就留在处理中，等再点一次核对
     const 认 = await 按编号认(me, id);
-    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id) };
+    if (认.种 === "认到") return { ok: true, message: 认到话(认, 客户.id, 项目id), 认到: { 看不到: 认.看不到 } };
     if (认.种 === "查不了") return { ok: false, error: 核对话 };
-    await prisma.inboundCommunicationIngest.updateMany({ where: 令条件(id, 占.令), data: { status: "draft" } }).catch(() => {});
+    const 退 = await prisma.inboundCommunicationIngest.updateMany({ where: 令条件(id, 占.令), data: { status: "draft" } }).catch(() => null);
+    // 改到 0 行 = 令号已换 / 已被别的一次接走：读现状回话，不把内部错误原样抛给页上
+    if (退 && 退.count === 0) return 现状回话(me, id, 客户.id, 项目id);
     throw e;
   }
 }
@@ -299,7 +306,7 @@ const 核对话 = "这条消息可能已经写成，但这次没能核对，请�
 /** 条件没改到行（令号换了 / 已被别的一次接走）：什么都不动，读现状回话——有编号 = 已写成；没编号 = 这一次没写成、别处在处理 */
 async function 现状回话(me: 当前人, id: string, customerId: string, 项目id?: string): Promise<挑客户结果> {
   const 认 = await 按编号认(me, id);
-  if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id) };
+  if (认.种 === "认到") return { ok: true, message: 认到话(认, customerId, 项目id), 认到: { 看不到: 认.看不到 } };
   if (认.种 === "查不了") return { ok: false, error: 核对话 };
   return { ok: false, error: "这条消息已被另一次点击处理，请刷新后再看" };
 }

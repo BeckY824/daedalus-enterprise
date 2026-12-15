@@ -214,7 +214,7 @@ export async function 处理入站消息(
     where: { id },
   });
   if (!行) return { 结果: "跳过" };
-  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string; 令?: string; 我id?: string } = {
+  const 进度: { 已取文: string | null; 读成员完: boolean; AI出错: boolean; 已写成跟进?: string; 令?: string; 我id?: string; 我?: SessionUser } = {
     已取文: null,
     读成员完: false,
     AI出错: false,
@@ -227,7 +227,7 @@ export async function 处理入站消息(
     }
     const 认 = await 认发送人({ openId: 行.senderExternalId, unionId: 取UnionId(行.rawContent) }, 依赖.认人);
     进度.读成员完 = true;
-    if (认.ok) 进度.我id = 认.我.id;
+    if (认.ok) { 进度.我id = 认.我.id; 进度.我 = 认.我; }
     if (认.ok) await 记成员id(id, 认.我.id, 认.甲号); // 页面和页上动作按这个成员id判，不再外呼飞书
     if (!认.ok && 认.原因 === "暂时查不到") {
       // 配了乙、通讯录权限不足 / 网络错 / 事件没带 union_id：不认人、不写，回执说清是「暂时查不到」（和「没绑定」分开）
@@ -346,7 +346,7 @@ export async function 处理入站消息(
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
           const 现草稿 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson ?? null;
-          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(现草稿, 令) } });
+          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，上一次没写成，请确认后再写" }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
           if (发.count !== 1) return { 结果: "跳过" };
           进度.令 = 令.令;
           const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡));
@@ -476,9 +476,12 @@ export async function 处理入站消息(
     }
     // 写成后收尾出错（编号在写跟进的同一个事务里记的）：按编号认，认到不落 draft（再挑一次就是两条）；认的那次查库也失败就留在处理中，等再点一次核对
     if (进度.我id) {
-      const 认 = await 按编号认({ id: 进度.我id }, id);
-      if (认.种 === "认到") return { 结果: "已写入" };
-      if (认.种 === "查不了") return { 结果: "失败" };
+      const 我们 = 进度.我!; const 认 = await 代某人跑(我们, () => 以谁的身份(我们.id, () => 按编号认(我们, id)));
+      if (认.种 === "认到") { await 回执(id, 行.senderExternalId, 认.看不到 ? "这条消息已经记过了" : 回执已写入(认.客户名 ?? "该客户", 认.项目名), { 发: 依赖.回执发 }); return { 结果: "已写入" }; }
+      if (认.种 === "查不了") {
+        await 回执(id, 行.senderExternalId, "这条消息可能已经记上了，暂时没能核对，请稍后到飞书消息页看一下", { 发: 依赖.回执发 }).catch(() => {});
+        return { 结果: "失败" };
+      }
     }
     // 不落 failed（没人看得见）：落 draft，发送人在待挑页看得到，挑客户后再写
     const 取到 = 进度.已取文 !== null;
