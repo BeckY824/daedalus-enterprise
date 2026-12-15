@@ -70,8 +70,16 @@ async function 开(入口: string, width = 1280): Promise<{ page: Page; errors: 
 }
 const 项们 = (page: Page) => page.locator(".ant-select-dropdown:visible .ant-select-item-option").evaluateAll((os) => os.map((o) => ({ 字: (o.textContent ?? "").trim(), 禁: o.classList.contains("ant-select-item-option-disabled") })));
 const 等项 = async (page: Page, 开下拉: () => Promise<void>) => {
-  await 开下拉();
-  await expect.poll(async () => { if (!(await 项们(page)).length) await 开下拉(); return (await 项们(page)).length; }, { timeout: 5000 }).toBeGreaterThan(0);
+  // 点一次就等它出来，等不到才再点：下拉动画慢时立刻再点会把刚开的又关上，读到空（12-15 CI 红过）
+  const 有项 = page.locator(".ant-select-dropdown:visible .ant-select-item-option").first();
+  for (let i = 0; i < 4; i++) {
+    await 开下拉();
+    if (!(await 有项.waitFor({ timeout: 2500 }).then(() => true, () => false))) continue;
+    const 前 = await 项们(page); // 连读两次一样才算稳
+    await page.waitForTimeout(150);
+    const 后 = await 项们(page);
+    if (后.length && JSON.stringify(前) === JSON.stringify(后)) return 后;
+  }
   return 项们(page);
 };
 

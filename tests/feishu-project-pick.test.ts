@@ -25,6 +25,8 @@ import { 项目钮字 } from "@/lib/enterprise/feishu-card";
 import * as 选模块 from "@/lib/enterprise/feishu-project-pick";
 import * as 项目沟通模块 from "@/lib/project/follow-needs-project";
 import { 判项目, 认点的项目, 项目选择有效毫秒, 请点项目话 } from "@/lib/enterprise/feishu-project-pick";
+import * as 提醒模块 from "@/lib/project/db";
+import * as 记号模块 from "@/lib/enterprise/feishu-write-mark";
 import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -35,6 +37,8 @@ import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_800_000_000_000;
+/** 注入的固定钟：取一个比任何库里时间戳都早的时刻，「现在 − 写入时刻」恒为负，撤销窗口 / 占位闲置这类相对时间判断不会因真实时间走动而变（不依赖真实今天） */
+const 固定钟 = 1_700_000_000_000;
 const 号我 = "ou_me";
 let 我 = "";
 let 客户 = "";
@@ -498,6 +502,9 @@ describe("T-0408 点的项目已不在推：不写，按现在的清单换新卡
     expect((await 读(行.id)).status).toBe("draft");
     await 建项目("项目丙");
     await 跑(await 点写(消息号), 真写);
+    expect(await defaultClient.followUp.count()).toBe(0); // 第一下只换成「将记到项目」，不写
+    expect(JSON.stringify(画卡(读卡片态((await 读(行.id)).draftJson)!, [], null))).toContain("将记到项目：项目丙");
+    await 跑(await 点写(消息号), 真写);
     expect(await defaultClient.followUp.count()).toBe(1);
   });
 
@@ -742,6 +749,43 @@ describe("T-0408 复审：随机顺序测试查出的几处", () => {
     expect(JSON.stringify(更新们)).toContain("撤销这条跟进");
   });
 
+  it("先建项目的卡：建了项目后点写入，先换成「将记到项目：某某」不写，再点一次才写", async () => {
+    const { 行, 消息号 } = await 选人行();
+    // 客户一个项目都没有时发出的「先建项目」写前确认卡
+    const 判0 = await 判();
+    expect(判0?.种).toBe("不能");
+    const 草0 = JSON.parse((await 读(行.id)).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { customerId: 客户 } });
+    await 存态(行.id, { ...读卡片态(JSON.stringify(草0))!, 模式: "写前确认", 客户名: "x", ...(判0 ? { 项目: 判0 } : {}), 消息号 });
+    const 旧钮 = await 点写(消息号);
+    await 建项目("项目丁");
+    await 跑(旧钮);
+    expect(写过).toHaveLength(0);
+    expect(读卡片态((await 读(行.id)).draftJson)!.项目).toMatchObject({ 种: "单个", 项目名: "项目丁" });
+    expect(JSON.stringify(更新们)).toContain("将记到项目：项目丁");
+    await 跑(await 点写(消息号));
+    expect(写过).toHaveLength(1);
+  });
+
+  it("跟进写成了、收尾才出错：消息认走刚写成的那条，再点不写第二条", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0));
+    const 钮 = await 点写(消息号, 0);
+    const 再点 = await 点写(消息号, 0);
+    vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
+    const 真 = { 写卡: undefined } as unknown as Partial<回调依赖>;
+    await 跑(钮, 依赖(真)).catch(() => {});
+    expect(await defaultClient.followUp.count()).toBe(1);
+    const 后 = await 读(行.id);
+    expect(后.status).toBe("confirmed");
+    expect(后.followUpId).toBeTruthy();
+    await 跑(再点, 依赖(真));
+    expect(await defaultClient.followUp.count()).toBe(1);
+    vi.restoreAllMocks();
+  });
+
   it("选了客户但换卡请求失败：再点一次，卡刷成选项目的样子", async () => {
     await 建项目("项目甲");
     await 建项目("项目乙");
@@ -828,5 +872,207 @@ describe("没有 AI 卡的草稿：选的项目带进兜底卡", () => {
     const { 兜底卡 } = await import("@/lib/enterprise/feishu-direct");
     expect((兜底卡("文", "c", "n", "p1") as unknown as { projectId?: string }).projectId).toBe("p1");
     expect("projectId" in 兜底卡("文", "c", "n")).toBe(false);
+  });
+});
+
+describe("T-0440 写成后出错：按入站行上的跟进编号认", () => {
+  const 真写 = { 现在: () => T0, 更新卡: async (号: string, 卡: unknown) => { 更新们.push({ 号, 卡 }); } } as Partial<回调依赖>;
+  const 裸 = (额: Partial<回调依赖> = {}) => ({ ...真写, ...额 }) as 回调依赖;
+  const 坏 = () => vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
+  // 钟固定在 T0（只固定 Date，不动计时器）：下面「现在: () => Date.now()」读到的就是注入的固定时刻
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(固定钟); });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
+  const 试 = async (草: unknown) => {
+    await 建项目("项目甲");
+    const { 行 } = await 选人行();
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify(草) } });
+    const 一 = () => 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户).then((r) => r, (e: Error) => ({ 抛: e.message })));
+    坏();
+    const r1 = await 一(); const r2 = await 一();
+    return { r1, r2, 条: await defaultClient.followUp.count(), 态: (await 读(行.id)).status };
+  };
+  const 基 = { 文: "聊了报价和交期", 候选: [] as string[], 原因: "x" };
+  const 卡 = (content: string) => ({ id: "c1", kind: "add_followup", customerId: "", customerName: "x", type: "WECHAT", title: "", content, occurredAt: "", reason: "r" });
+  it("P1 基准：正文无空白", async () => { const r = await 试({ ...基, 卡: 卡("聊了报价和交期") }); expect(r.条).toBe(1); });
+  it("P2 AI 要点末尾有换行", async () => { const r = await 试({ ...基, 卡: 卡("聊了报价和交期\n") }); expect(r.条).toBe(1); });
+  it("P3 没有 AI 卡、原文超 2000 字", async () => { const r = await 试({ ...基, 文: "客户问报价和交期，约好下周寄样。".repeat(200), 卡: null }); expect(r.条).toBe(1); });
+  it("P4 没有 AI 卡、原文末尾换行", async () => { const r = await 试({ ...基, 文: "聊了报价和交期\n", 卡: null }); expect(r.条).toBe(1); });
+  it("P5 认走以后点撤销（真撤销链）", async () => {
+    await 建项目("项目甲"); const { 行, 消息号 } = await 选人行();
+    坏();
+    await 跑(点(消息号, "pick", 0), 裸({ 现在: () => Date.now() }));
+    const 中 = await 读(行.id);
+    await 跑(点(消息号, "undo"), 裸({ 现在: () => Date.now() }));
+    const f = await defaultClient.followUp.findFirst({ where: { id: 中.followUpId! } });
+    expect(!f || !!f.deletedAt).toBe(true);
+  });
+  it("P6 对照：没出错时撤销走得通", async () => {
+    await 建项目("项目甲"); const { 行, 消息号 } = await 选人行();
+    await 跑(点(消息号, "pick", 0), 裸({ 现在: () => Date.now() }));
+    const 中 = await 读(行.id);
+    const 话 = await 跑(点(消息号, "undo"), 裸({ 现在: () => Date.now() }));
+    const f = await defaultClient.followUp.findFirst({ where: { id: 中.followUpId! } });
+    expect(!f || !!f.deletedAt).toBe(true);
+  });
+  it("P7 写没写成就抛、同时本人手工另写了一模一样的一条到别的项目：会认走手工那条", async () => {
+    const 甲 = await 建项目("项目甲"); const 乙 = await 建项目("项目乙"); const { 行 } = await 选人行();
+    const r = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户, (async () => {
+      const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "聊了报价", status: "已完成", customerId: 客户, ownerId: 我 } });
+      await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 乙.id, node: "潜客培育" } });
+      throw new Error("没写成");
+    }) as never, 甲.id).then((x) => x, (e: Error) => ({ 抛: e.message })));
+    expect((await 读(行.id)).status).toBe("draft");
+  });
+
+  it("P8 手工那条被误认走后点撤销：会不会删掉手工那条", async () => {
+    const 乙 = await 建项目("项目乙"); const { 行, 消息号 } = await 选人行(); let 手 = "";
+    await 跑(点(消息号, "pick", 0), 裸({ 现在: () => Date.now(), 写卡: (async () => {
+      const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "聊了报价", status: "已完成", customerId: 客户, ownerId: 我 } }); 手 = f.id;
+      await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 乙.id, node: "潜客培育" } });
+      throw new Error("没写成");
+    }) as never }));
+    const 话 = await 跑(点(消息号, "undo"), 裸({ 现在: () => Date.now() }));
+    const f = await defaultClient.followUp.findFirst({ where: { id: 手 } });
+    expect(!!f && !f.deletedAt).toBe(true);
+  });
+
+  it("P9 认的那次查库也失败：留在处理中、给再点一次核对；再点认到，只有一条、只补一次留痕", async () => {
+    await 建项目("项目甲");
+    const { 行 } = await 选人行();
+    // 真查询抛错：跟进写成提交后、收尾出错的同时把跟进表改名，「按编号认」读那条跟进时数据库真的报错；测完改回来
+    vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockReset().mockImplementationOnce(async () => { await defaultClient.$executeRawUnsafe('ALTER TABLE "FollowUp" RENAME TO "FollowUp_断"'); throw new Error("库没通"); });
+    const 一 = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户)).finally(() => defaultClient.$executeRawUnsafe('ALTER TABLE "FollowUp_断" RENAME TO "FollowUp"'));
+    expect(一).toMatchObject({ ok: false });
+    expect(String((一 as { error?: string }).error)).toContain("再点一次核对");
+    expect((await 读(行.id)).status).toBe("processing");
+    const 二 = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
+    expect(二).toMatchObject({ ok: true });
+    const 三 = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
+    expect(三).toMatchObject({ ok: false });
+    expect(await defaultClient.followUp.count()).toBe(1);
+    const 后 = await 读(行.id);
+    expect(后.status).toBe("confirmed");
+    expect(await defaultClient.auditLog.count({ where: { action: "ai_apply", detail: { contains: JSON.stringify(后.followUpId) } } })).toBe(1);
+  });
+
+  it("P10 返回失败（不是抛错）但跟进已在事务里写成：按编号认，不退回可写", async () => {
+    await 建项目("项目甲");
+    const { 行 } = await 选人行();
+    const r = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户, (async (c: { content?: string }) => {
+      const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: String(c.content ?? ""), status: "已完成", customerId: 客户, ownerId: 我 } });
+      await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { followUpId: f.id } });
+      return { ok: false as const, error: "写完才报错" };
+    }) as never));
+    expect(r).toMatchObject({ ok: true });
+    expect((await 读(行.id)).status).toBe("confirmed");
+  });
+
+  it("P11 处理中、没编号：刚占位的不动；闲置过久才放回待写（没写成才会没编号）", async () => {
+    const { 行 } = await 选人行();
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "processing" } });
+    const 刚 = await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
+    expect(刚).toMatchObject({ ok: false });
+    expect((await 读(行.id)).status).toBe("processing");
+    // 没令号的老行：第一次点先补发令号（占位时刻从这里算），再拨钟过 2 分钟才放回待写（不再靠改 updatedAt）
+    expect((await 读(行.id)).draftJson ?? "").toContain("写令");
+    const 真 = Date.now.bind(Date);
+    const 钟 = vi.spyOn(Date, "now").mockImplementation(() => 真() + 3 * 60_000);
+    await 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户));
+    钟.mockRestore();
+    expect((await 读(行.id)).status).toBe("draft");
+  });
+});
+
+describe("T-0440 二审探针", () => {
+  const 门 = () => { let 开!: () => void; const 等 = new Promise<void>((r) => { 开 = r; }); return { 开, 等 }; };
+  const 真写 = async (c: unknown) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c as never);
+  const 挑 = (id: string, 写: unknown = undefined, 谁客户 = 客户) => 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, id, 谁客户, 写 as never).then((r) => r as unknown, (e: Error) => ({ 抛: e.message })));
+  const 等到处理中 = (id: string) => vi.waitFor(async () => { expect((await 读(id)).status).toBe("processing"); });
+  // 注入的钟往后拨 3 分钟（只拨 Date.now，不等真实时间）
+  const 拨过两分钟 = () => { const 真 = Date.now.bind(Date); return vi.spyOn(Date, "now").mockImplementation(() => 真() + 3 * 60_000); };
+  afterEach(() => vi.restoreAllMocks());
+
+  it("Y0 对照：第一次不慢，只一条", async () => {
+    await 建项目("项目甲"); const { 行 } = await 选人行();
+    expect(await 挑(行.id)).toMatchObject({ ok: true });
+    expect(await defaultClient.followUp.count()).toBe(1);
+  });
+  it("Y1 第一次慢过 2 分钟、第二次写成后第一次才提交：只能一条", async () => {
+    await 建项目("项目甲"); const { 行 } = await 选人行(); const g = 门();
+    const 一 = 挑(行.id, async (c: unknown) => { await g.等; return 真写(c); });
+    await 等到处理中(行.id);
+    const 钟 = 拨过两分钟(); await 挑(行.id); 钟.mockRestore();
+    await 挑(行.id); g.开(); await 一;
+    expect(await defaultClient.followUp.count()).toBe(1);
+  });
+  it("Y2 第二次已占位还没提交、第一次先提交：只能一条", async () => {
+    await 建项目("项目甲"); const { 行 } = await 选人行(); const g = 门(), h = 门();
+    const 一 = 挑(行.id, async (c: unknown) => { await g.等; return 真写(c); });
+    await 等到处理中(行.id);
+    const 钟 = 拨过两分钟(); await 挑(行.id); 钟.mockRestore();
+    const 二 = 挑(行.id, async (c: unknown) => { await h.等; return 真写(c); });
+    await 等到处理中(行.id);
+    g.开(); await 一; h.开(); await 二;
+    expect(await defaultClient.followUp.count()).toBe(1);
+  });
+  it("Y3 第二次已写成，迟到的第一次返回失败：不能把已写入退回待写", async () => {
+    await 建项目("项目甲"); const { 行 } = await 选人行(); const g = 门(), h = 门();
+    const 一 = 挑(行.id, async () => { await g.等; return { ok: false, error: "没写成" }; });
+    await 等到处理中(行.id);
+    const 钟 = 拨过两分钟(); await 挑(行.id); 钟.mockRestore();
+    // 第一次的「认」读到没编号之后、退回待写之前，第二次写成
+    const 原 = 记号模块.按编号认;
+    vi.spyOn(记号模块, "按编号认").mockImplementationOnce(async (m, i) => { const r = await 原(m, i); h.开(); await 二写; return r; });
+    const 二写 = (async () => { await h.等; return 挑(行.id); })();
+    g.开(); await 一; const 态 = (await 读(行.id)).status; await 挑(行.id);
+    expect(态).toBe("confirmed");
+    expect(await defaultClient.followUp.count()).toBe(1);
+  });
+  it("Y4 没写成、认的那次查库也失败：过 2 分钟在卡上再点要能恢复", async () => {
+    await 建项目("项目甲"); const { 行, 消息号 } = await 选人行();
+    vi.spyOn(记号模块, "按编号认").mockImplementationOnce(async () => ({ 种: "查不了" as const }));
+    await 跑(点(消息号, "pick", 0), 依赖({ 写卡: async () => { throw new Error("库没通"); } }));
+    expect((await 读(行.id)).status).toBe("processing");
+    拨过两分钟();
+    await 跑(点(消息号, "pick", 0), 依赖({ 写卡: undefined })); await 跑(点(消息号, "pick", 0), 依赖({ 写卡: undefined }));
+    expect((await 读(行.id)).status).toBe("confirmed");
+  });
+  it("Y5 两个请求同时补留痕：只一条", async () => {
+    const 补 = () => 以谁的身份(我, () => 记号模块.补写入留痕({ id: 我 }, "f1", "客户"));
+    await Promise.all([补(), 补()]);
+    await 补();
+    expect(await defaultClient.auditLog.count({ where: { action: "ai_apply" } })).toBe(1);
+  });
+  it("Y7 写成后客户转给了别人、收尾出错：不能当没写成清掉编号", async () => {
+    await 建项目("项目甲"); const { 行 } = await 选人行();
+    const 别 = await defaultClient.user.create({ data: { email: "o", name: "别人", title: "销售", role: "SALES", password: "x" } });
+    await defaultClient.entMember.create({ data: { userId: 别.id, bizRole: "sales" } });
+    await 挑(行.id, async (c: unknown) => { await 真写(c); await defaultClient.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 别.id } }); await defaultClient.project.updateMany({ data: { ownerId: 别.id } }); 忘掉企业版范围(); throw new Error("库没通"); });
+    const 后 = await 读(行.id);
+    expect(后.followUpId).toBeTruthy();
+  });
+  for (const [名, 同项目] of [["第二次选了另一个项目（同一进程）", false], ["第二次落在另一个进程（进程内的卡去重看不见）", true]] as const) for (const 先 of ["第二次写成后第一次才提交", "第二次已占位、第一次先提交"] as const)
+    it(`Z ${名}；${先}：只能一条`, async () => {
+      const 甲 = await 建项目("项目甲"); const 乙 = await 建项目("项目乙"); const { 行 } = await 选人行(); const g = 门(), h = 门();
+      const 写 = (门们: Promise<void>, 进程: number) => async (c: object) => { await 门们; return 真写({ ...c, 进程 }); };
+      const 点一 = (项: string, 写法: unknown) => 以谁的身份(我, () => 挑客户写入({ id: 我 } as never, 行.id, 客户, 写法 as never, 项).then((r) => r as unknown, (e: Error) => ({ 抛: e.message })));
+      const 一 = 点一(甲.id, 写(g.等, 1)); await 等到处理中(行.id);
+      const 钟 = 拨过两分钟(); await 点一(甲.id, undefined); 钟.mockRestore();
+      const 二 = 点一(同项目 ? 甲.id : 乙.id, 写(h.等, 2)); await 等到处理中(行.id);
+      if (先.startsWith("第二次写成")) { h.开(); await 二; g.开(); await 一; } else { g.开(); await 一; h.开(); await 二; }
+      const 条 = await defaultClient.followUp.count();
+      expect(条).toBe(1);
+    });
+  it("W 直写：跟进写成、收尾抛错，落到待挑后再挑：只能一条", async () => {
+    await 建项目("项目甲"); 开关.set(直写功能键, true);
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
+    const 卡 = { id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" } as unknown as Proposal;
+    vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
+    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: unknown) => 真写(c)) as never, 回执发: async () => {}, 卡: { 不发卡: true } as never });
+    const 先条 = await defaultClient.followUp.count();
+    await 挑(行.id);
+    expect(先条).toBe(1);
+    expect(await defaultClient.followUp.count()).toBe(1);
+    expect((await 读(行.id)).status).not.toBe("draft");
   });
 });

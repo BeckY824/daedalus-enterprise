@@ -330,7 +330,7 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     expect(行们).toHaveLength(1);
     expect(行们[0]).toMatchObject({
       channel: "feishu",
-      externalMessageId: "ev_norm_text_01",
+      externalMessageId: "om_text_01",
       senderExternalId: "ou_seller_a",
       attachmentRef: null,
       status: "pending",
@@ -372,16 +372,16 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     const res2 = await POST(构造请求(raw2, { encryptKey: 测试加密钥 }));
     expect(res2.status).toBe(200);
 
-    const 存语音 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { externalMessageId: "ev_audio_01" } });
+    const 存语音 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { externalMessageId: "om_audio_01" } });
     expect(JSON.parse(存语音.attachmentRef!)).toEqual([
       { messageId: "om_audio_01", messageType: "audio", fileKey: "file_v2_audio_key", duration: 8200 },
     ]);
-    const 存转发 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { externalMessageId: "ev_fwd_01" } });
+    const 存转发 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { externalMessageId: "om_fwd_01" } });
     expect(JSON.parse(存转发.attachmentRef!)).toEqual([{ messageId: "om_fwd_01", messageType: "merge_forward" }]);
   });
 
   it("同一 event_id 重复投递（顺序重试与并发双发）：只落一次，第二次回 200 duplicate:true", async () => {
-    const 事件 = 假消息事件({ eventId: "ev_dup_msg_99", content: { text: "首次投递内容" } });
+    const 事件 = 假消息事件({ eventId: "ev_dup_msg_99", messageId: "om_dup_99", content: { text: "首次投递内容" } });
     const rawBody = JSON.stringify({ encrypt: 加密飞书事件(JSON.stringify(事件), 测试加密钥) });
 
     const r1 = await POST(构造请求(rawBody, { encryptKey: 测试加密钥 }));
@@ -390,10 +390,10 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     expect(await r1.json()).toMatchObject({ code: 0, duplicate: false });
     expect(r2.status).toBe(200);
     expect(await r2.json()).toMatchObject({ code: 0, duplicate: true });
-    expect(await prisma.inboundCommunicationIngest.count({ where: { externalMessageId: "ev_dup_msg_99" } })).toBe(1);
+    expect(await prisma.inboundCommunicationIngest.count({ where: { externalMessageId: "om_dup_99" } })).toBe(1);
 
     // 并发同 event_id：唯一索引兜底，两路均 200 且只落 1 行
-    const 并发事件 = 假消息事件({ eventId: "ev_race_msg_100", content: { text: "并发到达" } });
+    const 并发事件 = 假消息事件({ eventId: "ev_race_msg_100", messageId: "om_race_100", content: { text: "并发到达" } });
     const 并发体 = JSON.stringify(并发事件);
     const [c1, c2] = await Promise.all([
       POST(构造请求(并发体, { encryptKey: 测试加密钥, nonce: "n1" })),
@@ -404,7 +404,21 @@ describe("/api/feishu/events 正常消息与重复消息幂等", () => {
     const 结果们 = [await c1.json(), await c2.json()];
     expect(结果们.filter((x) => x.duplicate === false)).toHaveLength(1);
     expect(结果们.filter((x) => x.duplicate === true)).toHaveLength(1);
-    expect(await prisma.inboundCommunicationIngest.count({ where: { externalMessageId: "ev_race_msg_100" } })).toBe(1);
+    expect(await prisma.inboundCommunicationIngest.count({ where: { externalMessageId: "om_race_100" } })).toBe(1);
+  });
+
+  it("同一条消息换了 event_id 再投（顺序与并发）：按消息号认，只落一行、不再处理一遍", async () => {
+    const 投 = (eventId: string, messageId: string, nonce: string) => POST(构造请求(JSON.stringify(假消息事件({ eventId, messageId, content: { text: "同一条" } })), { encryptKey: 测试加密钥, nonce }));
+    expect(await (await 投("ev_same_a", "om_same_1", "s1")).json()).toMatchObject({ duplicate: false });
+    expect(await (await 投("ev_same_b", "om_same_1", "s2")).json()).toMatchObject({ duplicate: true });
+    const 们 = await Promise.all([投("ev_same_c", "om_same_2", "s3"), 投("ev_same_d", "om_same_2", "s4")].map(async (r) => (await r).json()));
+    expect(们.filter((x) => x.duplicate === false)).toHaveLength(1);
+    expect(await prisma.inboundCommunicationIngest.count({ where: { rawContent: { contains: "om_same_" } } })).toBe(2);
+  });
+  it("改之前按 event_id 落的那行，同一事件再投：照样认得", async () => {
+    await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "ev_old_key", senderExternalId: "ou_x", rawContent: "{}", status: "confirmed" } });
+    const r = await POST(构造请求(JSON.stringify(假消息事件({ eventId: "ev_old_key", messageId: "om_old_key", content: { text: "旧" } })), { encryptKey: 测试加密钥, nonce: "o1" }));
+    expect(await r.json()).toMatchObject({ duplicate: true });
   });
 });
 

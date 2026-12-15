@@ -24,6 +24,8 @@ export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?
 export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}, 项目id?: string): Promise<挑客户结果> {
   const r = await 挑客户写入(me, id, customerId, 依赖.写卡, 项目id);
   if (!r.ok) return r;
+  // 认到但看不到那条跟进（写成后客户转给了别人）：不出已写入卡，只回「已经记过了」
+  if (r.认到?.看不到) return r;
   try {
     await 挑后收尾(me, id, 依赖.卡 ?? {});
   } catch (e) {

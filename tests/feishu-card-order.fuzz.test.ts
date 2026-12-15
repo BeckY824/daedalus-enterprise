@@ -46,8 +46,10 @@ const 步数 = Number(process.env.FUZZ_STEPS ?? 30);
 const 全跑 = process.env.FUZZ_ALL === "1";
 /** 查错时先放过 ⑥ 看别的：FUZZ_ONLY=①②③④⑤ */
 const 查六 = (process.env.FUZZ_ONLY ?? "⑥").includes("⑥");
-/** 查库失败落在点击后的第 1～N 次取数。默认 3 = 都在写成之前；FUZZ_DB=8 会落到「跟进已写成、收尾才出错」，T-0408 复审时那一段会写出第二条（未修，另记） */
-const 查库深 = Number(process.env.FUZZ_DB ?? 3);
+/** 查库失败落在点击后的第 1～N 次取数。默认 20，连「跟进已写成、收尾才出错」那一段也覆盖（T-0408 复审时那里会写出第二条，已修）；FUZZ_DB=3 只测写成之前 */
+const 查库深 = Number(process.env.FUZZ_DB ?? 20);
+/** 每局实际用的深度：没指定 FUZZ_DB 时，每三个种子里一个只测「写成之前」出错（深度 3），其余测到写成后的收尾（深度 20） */
+let 本局深 = 查库深;
 /** 挂过的种子：固定下来当回归用例 */
 const 固定种子: number[] = [412788, 927523, 1141336]; // T-0408：点旧卡写进别的项目（前两个红在 70b033a8，后一个红在 2b189ddd）
 const T0 = 1_800_000_000_000;
@@ -340,7 +342,7 @@ async function 跑一局(局: number[], 们: 动作[], 真写: boolean, 记录: 
       continue;
     }
     if (a.障 === "换卡失败") 拒换.次 = 1;
-    if (a.障 === "查库失败") { 障.第几次 = 1 + Math.floor(r3 * 查库深); 障.中了 = false; }
+    if (a.障 === "查库失败") { 障.第几次 = 1 + Math.floor(r3 * 本局深); 障.中了 = false; }
     const 事件 = 造事件(m, 钮, 号我, 全不勾);
     let 回话 = "";
     let 出了错 = false;
@@ -444,6 +446,7 @@ describe("飞书选项目卡：随机顺序操作下六条都成立", () => {
     const 挂种子: string[] = [];
     for (const seed of 种子们) {
       const { 局, 们 } = 出动作(seed);
+      本局深 = process.env.FUZZ_DB || seed % 3 !== 1 ? 查库深 : 3;
       const 真写 = seed % 10 === 3; // 十个里一个
       if (真写) 统计.真写种子++;
       try {
