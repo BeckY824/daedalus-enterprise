@@ -163,7 +163,7 @@ describe("必改 2、3：重出要点只认这位客户的唯一一张跟进卡�
       const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: String((c as { content?: string }).content), status: "已完成", customerId: 客户, ownerId: 我 } });
       return { ok: true as const, message: "ok", 撤销: { kind: "add_followup" as const, customerId: 客户, id: f.id } };
     };
-    await 跑(点(消息号, "pick", { i: 0 }), 依赖({ 写卡: 写, 挂依赖: async () => ({ 认权: async () => null, 已有: async () => 0, 存: async (x) => ({ id: `att_${x.name}` }) }) as never }));
+    await 跑(点(消息号, "pick", { i: 0 }), 依赖({ 写卡: 写, 挂依赖: async () => ({ 认权: async () => null, 已有: async () => 0, 存: async (x: { name: string }) => ({ id: `att_${x.name}` }) }) as never }));
     const 后 = await 读态(草.id);
     expect(后.模式).toBe("已写入");
     // 暂存里没有真文件：把附件补成已挂上的样子再测去文字
