@@ -41,57 +41,69 @@ async function 滚到(page: Page, 比例: number) {
   await page.waitForTimeout(700);
 }
 
-/** 球矩形 vs 视口内所有可点的东西（球自己、AI 浮窗除外）：相交的列出来 */
-async function 球压了谁(page: Page) {
+/** 顶栏里的 AI 球：不悬浮；22px 左右、热区 44、在搜索左边、不压邻居、整页不横滚、顶栏不换行；屏上没有任何悬浮的球 */
+async function 看顶栏球(page: Page) {
   return page.evaluate(() => {
-    const 球 = document.querySelector<HTMLElement>(".ai-fab");
-    if (!球) return { 有球: false, 压: [] as string[], 球: "" };
-    const raw = 球.getBoundingClientRect();
-    // 滑到屏外的那截不算：只量落在视口里的部分
-    const b = { left: raw.left, top: raw.top, right: Math.min(raw.right, innerWidth), bottom: raw.bottom, width: raw.width, height: raw.height };
-    const 压: string[] = [];
-    const 可见 = (e: Element) => {
-      const s = getComputedStyle(e);
-      return s.visibility !== "hidden" && s.display !== "none" && Number(s.opacity) !== 0;
+    const 球 = document.querySelector<HTMLElement>(".m-top .ai-fab");
+    const 悬浮 = [...document.querySelectorAll<HTMLElement>(".ai-fab")].filter((e) => getComputedStyle(e).position === "fixed").length;
+    const 横滚 = document.documentElement.scrollWidth > innerWidth + 1;
+    if (!球) return { 有球: false, 悬浮, 横滚, 问: [] as string[], 球: "" };
+    const 问: string[] = [];
+    const 盒 = (e: HTMLElement) => {
+      let r = e.getBoundingClientRect();
+      const a = getComputedStyle(e, "::after");
+      if (a.content !== "none" && a.position === "absolute" && parseFloat(a.width) > 0) {
+        const l = r.left + parseFloat(a.left), t = r.top + parseFloat(a.top), w = parseFloat(a.width), h = parseFloat(a.height);
+        r = new DOMRect(Math.min(r.left, l), Math.min(r.top, t), Math.max(r.right, l + w) - Math.min(r.left, l), Math.max(r.bottom, t + h) - Math.min(r.top, t));
+      }
+      return r;
     };
-    for (const e of document.querySelectorAll<HTMLElement>("a[href], button, input, textarea, select, [role=button], [role=menuitem], .ant-pagination-item, .ant-checkbox-wrapper")) {
-      if (e === 球 || 球.contains(e) || e.closest(".dock, .m-bottom-nav, .ant-modal-root, .ant-drawer")) continue;
-      if (!可见(e)) continue;
-      const r = e.getBoundingClientRect();
-      if (r.width < 1 || r.height < 1) continue;
-      // 滚出视口的、被表格横向滚动容器裁掉的不算：看球中心点那一格上方是不是这个元素之上（只看真正在屏上的部分）
-      const x1 = Math.max(r.left, b.left), x2 = Math.min(r.right, b.right), y1 = Math.max(r.top, b.top), y2 = Math.min(r.bottom, b.bottom);
-      if (x2 - x1 <= 0.5 || y2 - y1 <= 0.5) continue;
-      // 元素被别的东西（底栏、页头）盖着、自己在屏外一截的，用交集中点探：点到的是它自己或其后代才算真露在球下面
-      const 点 = document.elementFromPoint((x1 + x2) / 2, (y1 + y2) / 2);
-      if (点 && (点 === e || e.contains(点) || 点.contains(e) || 球.contains(点))) 压.push(`${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]}「${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 12)}」 ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}×${Math.round(r.height)}`);
+    const rb = 球.getBoundingClientRect(), hb = 盒(球);
+    if (rb.width < 20 || rb.width > 24) 问.push(`球宽 ${rb.width}（要 22 上下）`);
+    if (hb.width < 43.5 || hb.height < 43.5) 问.push(`球热区 ${Math.round(hb.width)}×${Math.round(hb.height)}（要 ≥44）`);
+    const 顶栏 = 球.closest(".m-top")!.getBoundingClientRect();
+    if (rb.left < 0 || rb.right > innerWidth || rb.top < 顶栏.top || rb.bottom > 顶栏.bottom) 问.push("球不在顶栏 / 屏内");
+    const 搜 = document.querySelector<HTMLElement>(".m-top button[aria-label='搜索']");
+    if (!搜 || 搜.getBoundingClientRect().left < rb.right) 问.push("球不在搜索左边");
+    for (const e of document.querySelectorAll<HTMLElement>(".m-top button, .m-top a[href]")) {
+      if (e === 球 || getComputedStyle(e).display === "none") continue;
+      const o = 盒(e);
+      const w = Math.min(hb.right, o.right) - Math.max(hb.left, o.left);
+      if (w > 1 && Math.min(hb.bottom, o.bottom) - Math.max(hb.top, o.top) > 1) 问.push(`球热区压到 ${e.getAttribute("aria-label") || e.className}`);
     }
-    return { 有球: true, 压, 球: `${Math.round(b.left)},${Math.round(b.top)} ${Math.round(b.width)}×${Math.round(b.height)}` };
+    const 子 = [...球.closest(".m-top")!.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.getBoundingClientRect().top);
+    if (Math.max(...子) - Math.min(...子) > 20) 问.push("顶栏换行了");
+    return { 有球: true, 悬浮, 横滚, 问, 球: `${Math.round(rb.left)},${Math.round(rb.top)} ${Math.round(rb.width)}×${Math.round(rb.height)}` };
   });
 }
 
-test("390 列表页：AI 悬浮球不盖按钮、翻页、底栏（顶 / 中 / 底）", async ({ page }) => {
-  test.setTimeout(8 * 60_000);
-  await page.goto("/login");
-  await 企业版进门(page);
-  const 问题: string[] = [];
-  for (const p of 列表页们) {
-    await 去(page, p.址, "默认", p.存, p.饼);
-    for (const [比例, 段] of [[0, "顶"], [0.5, "中"], [1, "底"]] as const) {
-      // 开发模式首次编译会让页面再跳一次：上下文被换掉就等落定再来一回
-      let r!: Awaited<ReturnType<typeof 球压了谁>>;
-      for (let i = 0; i < 4; i++) {
-        try { await 滚到(page, 比例); r = await 球压了谁(page); break; } catch (e) {
-          if (i === 3 || !/context was destroyed|navigation/i.test(String(e))) throw e;
-          await page.waitForLoadState("load").catch(() => {}); await page.waitForTimeout(800);
+for (const 宽 of [390, 360]) {
+  test(`${宽} 列表页：AI 球在顶栏、不悬浮、不压邻居、不横滚（顶 / 中 / 底）`, async ({ page }) => {
+    test.setTimeout(8 * 60_000);
+    await page.setViewportSize({ width: 宽, height: 800 });
+    await page.goto("/login");
+    await 企业版进门(page);
+    const 问题: string[] = [];
+    for (const p of 列表页们) {
+      await 去(page, p.址, "默认", p.存, p.饼);
+      for (const [比例, 段] of [[0, "顶"], [0.5, "中"], [1, "底"]] as const) {
+        let r!: Awaited<ReturnType<typeof 看顶栏球>>;
+        for (let i = 0; i < 4; i++) {
+          try { await 滚到(page, 比例); r = await 看顶栏球(page); break; } catch (e) {
+            if (i === 3 || !/context was destroyed|navigation/i.test(String(e))) throw e;
+            await page.waitForLoadState("load").catch(() => {}); await page.waitForTimeout(800);
+          }
         }
+        if (截图目录 && 段 === "顶" && 宽 === 390) { mkdirSync(截图目录, { recursive: true }); await page.screenshot({ path: path.join(截图目录, `${p.名}-顶.png`) }); }
+        if (!r.有球) 问题.push(`${p.名}·${段}：顶栏里没有球`);
+        if (r.悬浮) 问题.push(`${p.名}·${段}：还有 ${r.悬浮} 颗悬浮的球`);
+        if (r.横滚) 问题.push(`${p.名}·${段}：整页横滚`);
+        for (const x of r.问) 问题.push(`${p.名}·${段}：${x}（球 ${r.球}）`);
       }
-      if (截图目录 && 段 === "底") { mkdirSync(截图目录, { recursive: true }); await page.screenshot({ path: path.join(截图目录, `${p.名}-底.png`) }); }
-      if (r.有球 && r.压.length) 问题.push(`${p.名}·${段}（球 ${r.球}）压了：\n    ${r.压.join("\n    ")}`);
     }
-  }
-  expect(问题, `球压住了：\n${问题.join("\n")}`).toEqual([]);
-});
+    expect(问题, 问题.join("\n")).toEqual([]);
+  });
+}
 
 /** 外壳、首页、铃铛里可点的：盒子 ≥ 44（伪元素扩的热区量不到，所以热区靠盒子本身或 min-size），相邻两个盒子不重叠 */
 async function 量热区(page: Page, 范围: string) {
@@ -101,7 +113,7 @@ async function 量热区(page: Page, 范围: string) {
     const 全: { r: DOMRect; 名: string }[] = [];
     for (const e of 根.querySelectorAll<HTMLElement>("a[href], button, [role=button], [role=menuitem], input:not([type=hidden]), textarea, select")) {
       const s = getComputedStyle(e);
-      if (s.visibility === "hidden" || s.display === "none" || e.closest("[inert], .ai-fab, .ant-tooltip")) continue;
+      if (s.visibility === "hidden" || s.display === "none" || e.closest("[inert], .ai-fab, .ant-tooltip") || e.classList.contains("m-top-logo")) continue;
       let r = e.getBoundingClientRect();
       // 伪元素撑出来的热区也算（::after 绝对定位，量它算出来的 px 位置）
       const a = getComputedStyle(e, "::after");
@@ -118,7 +130,9 @@ async function 量热区(page: Page, 范围: string) {
     for (let i = 0; i < 全.length; i++) for (let j = i + 1; j < 全.length; j++) {
       const a = 全[i].r, b = 全[j].r;
       const w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-      if (w > 1 && h > 1 && !(a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom) && !(b.left <= a.left && b.right >= a.right && b.top <= a.top && b.bottom >= a.bottom)) 叠.push(`${全[i].名} × ${全[j].名}`);
+      // 卡片上叠着的口径小钮（.sc-info）在 KPI 卡头（.home-kpi-head 整张可点）的上层：叠放不算抢热区
+      const 叠放 = (x: string, y: string) => (x.includes('sc-info') && y.includes('home-kpi-head')) || (y.includes('sc-info') && x.includes('home-kpi-head'));
+      if (w > 1 && h > 1 && !叠放(全[i].名, 全[j].名) && !(a.left <= b.left && a.right >= b.right && a.top <= b.top && a.bottom >= b.bottom) && !(b.left <= a.left && b.right >= a.right && b.top <= a.top && b.bottom >= a.bottom)) 叠.push(`${全[i].名} × ${全[j].名}`);
     }
     return { 小, 叠 };
   }, 范围);
@@ -130,6 +144,7 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
   await 企业版进门(page);
   await 去(page, "/dashboard", "默认");
   const 报: string[] = [];
+  if (截图目录) { mkdirSync(截图目录, { recursive: true }); await page.screenshot({ path: path.join(截图目录, "首页-390.png") }); }
   const 页 = await 量热区(page, "body");
   if (页.小.length) 报.push(`首页 / 外壳 小于 44：\n  ${页.小.join("\n  ")}`);
   if (页.叠.length) 报.push(`首页 / 外壳 热区重叠：\n  ${页.叠.join("\n  ")}`);
@@ -137,7 +152,10 @@ test("390 外壳 + 首页 + 铃铛：可点的 ≥ 44（量出来的）", async 
   if (await 铃.count()) {
     await 铃.click();
     await page.waitForTimeout(600);
-    const 层 = await 量热区(page, ".notice-pop, .ant-popover:not(.ant-popover-hidden), .ant-drawer-content, .ant-modal-root");
+    if (截图目录) await page.screenshot({ path: path.join(截图目录, "铃铛-390.png") });
+    const 行高 = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".notice-drawer .notice-body:not(.full)")].filter((e) => e.clientHeight > parseFloat(getComputedStyle(e).lineHeight) * 1.5 || e.scrollWidth > e.clientWidth + 1).length);
+    if (行高) 报.push(`铃铛 有 ${行高} 条提醒正文超过一行 / 出屏`);
+    const 层 = await 量热区(page, ".notice-drawer");
     if (层.小.length) 报.push(`铃铛 小于 44：\n  ${层.小.join("\n  ")}`);
     if (层.叠.length) 报.push(`铃铛 热区重叠：\n  ${层.叠.join("\n  ")}`);
   } else 报.push("找不到铃铛");

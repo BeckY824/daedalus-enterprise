@@ -345,7 +345,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           {静音败.has(r.静音项目) ? <div className="notice-giveup-done" role="alert" data-testid="notice-mute-failed">没设置成功，请稍后再试</div> : null}
                         </div>
                       ) : null}
-                      {通知要展开(r.body) && (
+                      {通知要展开(r.body, 手机 ? 18 : 50) && (
                         <button type="button" className="notice-more" aria-expanded={展开的.has(r.id)} onClick={() => 切展开(r.id)}>
                           {展开的.has(r.id) ? "收起" : "展开全文"}
                         </button>

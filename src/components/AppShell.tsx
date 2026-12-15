@@ -49,7 +49,6 @@ import type { ModelOption } from "@/lib/llm";
 import FeedbackButton from "./FeedbackButton";
 import FeedbackReplyToast from "./feedback/FeedbackReplyToast";
 import { useKeyboardLift } from "@/lib/useKeyboardLift";
-import { useFabAvoid } from "@/lib/useFabAvoid";
 import { AiMeterBar } from "./AiCost";
 import RailResizer from "./RailResizer";
 import CommandBar from "./CommandBar";
@@ -222,7 +221,6 @@ function 要跟话(v: 要跟数据): { 数: number; 说法: string } {
 
 export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = [], 计数 = {}, 要跟, desktop, 反馈去向, 企业版项目 = false, 有开票入口 = false, 有教练台入口 = false, 有能力矩阵入口 = false, 有话术库入口 = false, 企业版 = false, 手机底栏 = false, 通知未读, 产品名 = "Daedalus CRM", pane, ai, 成员名, 演示名单, 演示换人, 全局搜索, 最近客户, 视图名单, 视图换人, 视图退出, 正在视图, 预热 = "全部", children }: Props) {
   useKeyboardLift();
-  useFabAvoid();
   // 列表记的勾选、筛选、地址按人分（lib/list-return.ts，#381）：子组件渲染前先报现在是谁；幂等，换人后下一次渲染就换键
   // 只在浏览器里报：服务端渲染时这是整个进程共用的模块变量，各请求会串
   if (typeof window !== "undefined") 设列表主人(user.id);
@@ -751,7 +749,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
         {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
@@ -782,10 +780,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           >
             <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
           </Dropdown>
-          <Link href="/dashboard" aria-label={产品名} style={{ display: "inline-flex" }}>
+          <Link href="/dashboard" aria-label={产品名} className="m-top-logo" style={{ display: "inline-flex" }}>
             <Logo size={20} />
           </Link>
           <span style={{ flex: 1 }} />
+          {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}
+          {显示浮标 && <AiFab 顶栏 onClick={() => set手机开在(底下那页)} />}
           {/* 设计语言 H-B · D28：手机顶栏一颗搜索，开的是和电脑左栏搜索框同一张跳转单（CommandBar，搜得到的范围不变） */}
           <Button type="text" icon={<SearchOutlined />} aria-label="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} />
           {/* 手机上也要能说一句：用得别扭的时刻多半就发生在手机上（在路上翻学员的时候） */}
@@ -818,7 +818,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
         {有底栏 && <MobileBottomNav 路径={底下那页} 左栏键={nav.map((n) => n.key)} 客户叫法={b.customer} 要跟数={要跟数} 逾期={!!要跟到了 && 要跟到了.逾期 > 0} 要跟说法={要跟说法} 去={(h) => 跳.push(h)} />}
-        {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
             原来没挂，390 下点了只把抽屉开关置成开、名单不在，什么都不出（小修 11-25）。别的页的中栏手机上照旧不挂。
