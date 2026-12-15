@@ -145,6 +145,21 @@ describe("开关关着：页面、列表、动作、回调入口都不出现", (
 });
 
 describe("开关开着：只显示有权看的条目", () => {
+  it("已写入的行不再挂待写时的说明（上一次没写成）；待写的照挂", async () => {
+    开关(true);
+    const 草 = JSON.stringify({ 文: "x", 卡: null, 候选: [], 原因: "已认出客户，上一次没写成，请确认后再写" });
+    const 原 = await raw.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 条A } });
+    const 看 = async (status: string) => {
+      await raw.inboundCommunicationIngest.update({ where: { id: 条A }, data: { status, draftJson: 草 } });
+      return 作为(总管, async () => (await 待确认列表({ id: 总管 })).find((r) => r.id === 条A)?.原因);
+    };
+    try {
+      expect(await 看("draft")).toContain("上一次没写成");
+      expect(await 看("confirmed")).toBe("");
+    } finally {
+      await raw.inboundCommunicationIngest.update({ where: { id: 条A }, data: { status: 原.status, draftJson: 原.draftJson } });
+    }
+  });
   it("系统管理员看全部三条；摘要来自消息正文", async () => {
     开关(true);
     await 作为(总管, async () => {

@@ -148,7 +148,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
-    原因: 草稿们.get(r.id)?.原因 ?? "",
+    原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && Boolean(草稿们.get(r.id)?.文),
     跟进id: r.followUpId,
