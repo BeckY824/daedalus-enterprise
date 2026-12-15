@@ -18,6 +18,7 @@ import { 最高管理 } from "@/lib/enterprise/import-perm";
 import { 导入分配方式已锁话 } from "@/lib/enterprise/assign-lock";
 import { 视图外部拦 } from "@/lib/enterprise/view-as";
 import { 接口接好了 } from "@/lib/enterprise-import/adapter";
+import { 业务拒绝转原因, 拒了, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
 
 /**
  * 设置页「企业版导入」那一栏的服务端动作。上传文件走 /api/enterprise-import/upload（server action 默认只收 1 MB）。
@@ -156,30 +157,32 @@ export async function 取试跑报告(批次Id: string): Promise<{ 状态: strin
 }
 
 /** 在报告上改了映射：重新试跑（不再问 AI） */
-export async function 改映射重新试跑(批次Id: string, 改: 映射改动): Promise<试跑报告> {
+export async function 改映射重新试跑(批次Id: string, 改: 映射改动): Promise<试跑报告 | 导入拒绝> {
   const me = await 要管理员();
-  return (await 重新试跑(批次Id, 改, me.id)).报告;
+  return 业务拒绝转原因(async () => (await 重新试跑(批次Id, 改, me.id)).报告);
 }
 
 /** 对照表：报告里列、值、负责人怎么对的导成一张 CSV，给原系统那边的人填 */
-export async function 下载对照表(批次Id: string): Promise<string> {
+export async function 下载对照表(批次Id: string): Promise<string | 导入拒绝> {
   await 要管理员();
   await 视图外部拦();
   const r = await 取试跑报告(批次Id);
-  if (!r) throw new Error("找不到这次试跑，请重新上传");
+  if (!r) return 拒了("找不到这次试跑，请重新上传");
   return 导出对照表(r.报告, await 负责人候选());
 }
 
 /** 填好的对照表传回来：和报告不一样的当人改的，重新试跑一遍；填错的行不算，列在 问题 里 */
-export async function 填回对照表(批次Id: string, 表单: FormData): Promise<{ 报告: 试跑报告; 改了: number; 问题: string[] }> {
+export async function 填回对照表(批次Id: string, 表单: FormData): Promise<{ 报告: 试跑报告; 改了: number; 问题: string[] } | 导入拒绝> {
   const me = await 要管理员();
   const f = 表单.get("file");
-  if (!f || typeof f === "string") throw new Error("没收到对照表，请重新选一下");
+  if (!f || typeof f === "string") return 拒了("没收到对照表，请重新选一下");
   const r = await 取试跑报告(批次Id);
-  if (!r) throw new Error("找不到这次试跑，请重新上传");
+  if (!r) return 拒了("找不到这次试跑，请重新上传");
   const 读 = 读回对照表({ 名: f.name, bytes: new Uint8Array(await f.arrayBuffer()) }, r.报告, await 负责人候选());
-  const 报告 = 读.改了 ? (await 重新试跑(批次Id, 读.改, me.id)).报告 : r.报告;
-  return { 报告, 改了: 读.改了, 问题: 读.问题 };
+  return 业务拒绝转原因(async () => {
+    const 报告 = 读.改了 ? (await 重新试跑(批次Id, 读.改, me.id)).报告 : r.报告;
+    return { 报告, 改了: 读.改了, 问题: 读.问题 };
+  });
 }
 
 /** 不要这次试跑了：只删还没开始导入的 */
@@ -206,11 +209,11 @@ export async function 正式导入一段(批次Id: string, 业务线?: string): 
  * 整批撤回一段。开始撤（done 那一刻）时，这个来源的自动同步要先关：
  * 一边撤一边同步，刚撤掉的下一小时又被拉回来，人会以为撤回没起作用。
  */
-export async function 撤回一段(批次Id: string): Promise<撤回一段结果> {
+export async function 撤回一段(批次Id: string): Promise<撤回一段结果 | 导入拒绝> {
   const me = await 要管理员();
   const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { source: true, status: true } });
   if (b?.status === "done" && 能同步的来源.includes(b.source as 来源) && (await 读同步设置(b.source as 来源)).开) {
-    throw new Error(`${来源名[b.source as 来源]}的自动同步开着：先暂停同步再撤回，不然下次同步会把撤掉的又拉回来`);
+    return 拒了(`${来源名[b.source as 来源]}的自动同步开着：先暂停同步再撤回，不然下次同步会把撤掉的又拉回来`);
   }
   return 说清留下(await 撤回一批(批次Id, { id: me.id, name: me.name }));
 }
@@ -230,9 +233,9 @@ export async function 冲突列表(opts: { 来源?: string; 跳过?: number; 取
   return { 总数: r.总数, 条目: r.条目.map((c) => ({ ...c, 记下时间: c.记下时间.toISOString() })) };
 }
 
-export async function 定这些冲突(ids: string[], 选: 冲突选择): Promise<定冲突结果> {
+export async function 定这些冲突(ids: string[], 选: 冲突选择): Promise<定冲突结果 | 导入拒绝> {
   const me = await 要管理员();
-  if (选 !== "采用原系统" && 选 !== "保留我们") throw new Error("只能选采用原系统或保留我们");
+  if (选 !== "采用原系统" && 选 !== "保留我们") return 拒了("只能选采用原系统或保留我们");
   return 定冲突(ids, 选, { id: me.id, name: me.name });
 }
 

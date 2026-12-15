@@ -14,6 +14,7 @@ import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 企业版 } from "./switch";
+import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
 import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-verify";
@@ -774,6 +775,29 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
       key: `owner-assign:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
     }, ids.length);
   });
+}
+
+/**
+ * 撤销转让 / 撤销公海分配后，把这一次动作发给接手人的「分给你」通知里**还没读**的收回（删掉）；已读的不动。
+ * 只认这一次发的那条：去重键 `<种>:<这批客户 id 排序>:<接手人>:<分钟>`，前缀（种 + 这批 id + 接手人）对上才收，
+ * 同一位客户别的通知（别的批、别的动作）键不同，不碰；还限在撤销时限内发的（现在 可注入）。飞书已推出去的收不回，不管。
+ * 从不抛：撤销主流程不能因为收通知失败而报错；客户已不在接手人名下 / 被删都不影响（只按键找通知，不查客户）
+ */
+export async function 收回分给你通知(接手人: string, customerIds: readonly string[], 种: "owner-assign" | "pool-assign:customer" = "owner-assign", 现在: Date = new Date()): Promise<number> {
+  const ids = [...new Set(customerIds)];
+  if (!接手人 || !ids.length) return 0;
+  let 收回 = 0;
+  // 稳：非企业版直接返回、库错只记日志不抛（撤销主流程不能因为收通知失败而报错）
+  await 稳("撤销后收回分给你通知", async () => {
+    收回 = (await prisma.entNotice.deleteMany({
+      where: {
+        userId: 接手人, kind: "分配", readAt: null,
+        createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) },
+        dedupeKey: { startsWith: `${种}:${[...ids].sort().join(",").slice(0, 400)}:${接手人}:` },
+      },
+    })).count;
+  });
+  return 收回;
 }
 
 /**
