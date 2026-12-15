@@ -11,6 +11,12 @@ export type 勾选项 = { 键: string; 文: string; 勾: boolean };
 export type 卡片 = Record<string, unknown>;
 
 export const 候选上限 = 5;
+/** 飞书卡片官方上限 30 KB；留余量按 28 KB 守 */
+export const 卡片字节上限 = 28 * 1024;
+/** 勾选项最多列这么多个附件，其余合成一行「其余 N 个附件一起保存」 */
+export const 勾选附件上限 = 30;
+export const 其余键 = "rest";
+const 没存列出上限 = 5;
 const 要点上限 = 600;
 const 项文上限 = 40;
 
@@ -39,7 +45,7 @@ export function 勾选项们(x: {
   const 出: 勾选项[] = [];
   if (x.文字条数 > 0) 出.push({ 键: "text", 文: `聊天文字 ${x.文字条数} 条`, 勾: 勾("text") });
   let 张 = 0;
-  for (const a of x.附件们) {
+  for (const a of x.附件们.slice(0, 勾选附件上限)) {
     const k = 键of(a.类, a.序号);
     if (a.类 === "图片") {
       张++;
@@ -47,6 +53,7 @@ export function 勾选项们(x: {
       出.push({ 键: k, 文: 字 ? `图片 ${张}：${截(字, 14)}（原图存附件）` : `图片 ${张}（没识出字，原图存附件）`, 勾: 勾(k) });
     } else 出.push({ 键: k, 文: `${a.类}《${截(a.名, 项文上限)}》`, 勾: 勾(k) });
   }
+  if (x.附件们.length > 勾选附件上限) 出.push({ 键: 其余键, 文: `其余 ${x.附件们.length - 勾选附件上限} 个附件一起保存`, 勾: 勾(其余键) });
   return 出;
 }
 
@@ -63,19 +70,33 @@ function 勾选表单(项们: 勾选项[], 按钮: object[]): object {
   };
 }
 
+/** 整张卡超长时先截要点（再不行连要点都不放），保证不超飞书上限 */
+function 控长(造: (要点上限: number) => 卡片): 卡片 {
+  let 卡 = 造(要点上限);
+  for (const 限 of [300, 120, 40, 0]) {
+    if (Buffer.byteLength(JSON.stringify(卡)) <= 卡片字节上限) break;
+    卡 = 造(限);
+  }
+  return 卡;
+}
+
 const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
 export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
-  const 没存 = x.没存 ?? [];
+  return 控长((上限) => 造已写入(x, 上限));
+}
+function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
+  const 没存全 = x.没存 ?? [];
+  const 没存 = 没存全.slice(0, 没存列出上限);
   return 壳(头("green", "已写入跟进"), [
     文本(`客户：${x.客户名}`),
-    文本(`AI 要点：${截(x.要点, 要点上限)}`),
+    ...(点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     { tag: "hr" },
     勾选表单(x.项们, [
       { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
     ]),
-    ...(没存.length ? [说明(`没存进附件：${没存.map((n) => `《${截(n.名, 项文上限)}》${截(n.原因, 30)}`).join("；")}`)] : []),
+    ...(没存全.length ? [说明(`没存进附件：${没存.map((n) => `《${截(n.名, 项文上限)}》${截(n.原因, 30)}`).join("；")}${没存全.length > 没存.length ? `；另有 ${没存全.length - 没存.length} 个也没存上` : ""}`)] : []),
     ...语音行(x.语音),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },
@@ -83,10 +104,14 @@ export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: �
   ]);
 }
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean }): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; AI要点?: string }): 卡片 {
+  return 控长((上限) => 造选客户(x, 上限));
+}
+function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
   const 名们 = x.候选名们.slice(0, 候选上限);
   return 壳(头("orange", x.重名 ? "有几位重名客户，请选一位" : "没认出是哪位客户，请选"), [
-    文本(x.原因),
+    文本(截(x.原因, 点上限 > 0 ? 要点上限 : 40)),
+    ...(x.AI要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.AI要点, 点上限)}`)] : []),
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(截(n, 30)), width: "fill", behaviors: 回调({ act: "pick", i }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     说明(x.收到),
@@ -95,9 +120,12 @@ export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜�
 }
 
 export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number } }): 卡片 {
+  return 控长((上限) => 造写前确认(x, 上限));
+}
+function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
-    ...(x.要点 ? [文本(`AI 要点：${截(x.要点, 要点上限)}`)] : []),
+    ...(x.要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     勾选表单(x.项们, [
       { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
     ]),

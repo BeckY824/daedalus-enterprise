@@ -218,7 +218,8 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
     const 命中联系人客户 = (r.命中.find((h) => h.表 === "联系人")?.记录 ?? []).map((x) => (x.客户id ? String(x.客户id) : "")).filter(Boolean);
     const { ids: 同名, 满 } = 像号码(词) || /^NO\.\d+$/.test(词) ? { ids: [] as string[], 满: false } : await 同名客户们(词, 客户.id);
     const ids = [...new Set([...(r.命中.find((h) => h.表 === "客户")?.记录 ?? []).map((x) => String(x.id)), ...命中联系人客户, ...同名, 客户.id])];
-    if (ids.length !== 1 || 满) return { 状态: "多候选", 候选: ids.filter((i) => i !== 客户.id).concat(客户.id) };
+    // 多候选时 AI 认的那一位排第一（卡只放前 5 位，不能被挤出去）
+    if (ids.length !== 1 || 满) return { 状态: "多候选", 候选: [客户.id, ...ids.filter((i) => i !== 客户.id)] };
     强唯一++;
   }
   if (!强唯一) return { 状态: "没认出", 原因: "原话里没依据" };

@@ -7,11 +7,12 @@
  * 写入（写前确认 / 选人）靠入站行状态 draft → processing 抢占（挑客户写入 里）。
  * 发卡 / 更新卡片失败不抛：调用方退回文字回执。不看真实今天：现在由调用方传。
  */
+import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 暂存附件们, 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
-import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
+import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 附件清单, 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
@@ -41,6 +42,12 @@ export type 卡片态 = {
   /** 已处理过的回调事件 id（最近 20 个，重投不重做） */
   事件们?: string[];
   忙?: number;
+  /** 拿到忙锁的那一次的标记：存态 / 放忙只在「忙还是我那次」时才写，锁过期被别的点击接走后，先点的那次什么都不写 */
+  忙主?: string;
+  /** 待办卡里已经写成（或写到一半先记下）的卡序号（字符串）：部分失败后再点只补没写的 */
+  已写待办?: string[];
+  /** 选人卡上给人看的 AI 要点（候选里挑人时参考） */
+  AI要点?: string;
 };
 
 export type 发卡依赖 = {
@@ -72,7 +79,9 @@ export async function 存态(id: string, 态: 卡片态): Promise<void> {
   await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: 带上态(行?.draftJson ?? null, 态) } });
 }
 
-export const 忙超时毫秒 = 2 * 60_000;
+/** AI 重出要点的总限（超了当没跑成）；忙锁必须长过它，否则第二次点会和还在跑的第一次同时改正文 */
+export const AI总限毫秒 = 120_000;
+export const 忙超时毫秒 = 5 * 60_000;
 export type 抢到 = { 态: 卡片态; 行: { status: string; customerId: string | null; followUpId: string | null; senderExternalId: string; draftJson: string | null } };
 export type 抢忙结果 = { ok: true; 抢: 抢到 } | { ok: false; 原因: "没有这张卡" | "已处理过" | "重复事件" | "在忙" | "被抢先" };
 const 事件上限 = 20;
@@ -85,7 +94,7 @@ export async function 抢忙详(id: string, 现在: number, 事件id?: string): 
   if (事件id && 态.事件们?.includes(事件id)) return { ok: false, 原因: "重复事件" };
   if (态.终) return { ok: false, 原因: "已处理过" };
   if (态.忙 && 现在 - 态.忙 < 忙超时毫秒) return { ok: false, 原因: "在忙" };
-  const 新: 卡片态 = { ...态, 忙: 现在, ...(事件id ? { 事件们: [...(态.事件们 ?? []), 事件id].slice(-事件上限) } : {}) };
+  const 新: 卡片态 = { ...态, 忙: 现在, 忙主: 事件id || randomUUID(), ...(事件id ? { 事件们: [...(态.事件们 ?? []), 事件id].slice(-事件上限) } : {}) };
   const r = await prisma.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: 带上态(行.draftJson, 新) } });
   return r.count === 1 ? { ok: true, 抢: { 态: 新, 行 } } : { ok: false, 原因: "被抢先" };
 }
@@ -94,30 +103,66 @@ export async function 抢忙(id: string, 现在: number): Promise<抢到 | null>
   return r.ok ? r.抢 : null;
 }
 export async function 放忙(id: string, 态: 卡片态): Promise<void> {
-  const { 忙: _去掉, ...余 } = 态;
-  void _去掉;
-  await 存态(id, 余 as 卡片态);
+  await 存态(id, 去忙(态));
+}
+export function 去忙(态: 卡片态): 卡片态 {
+  const { 忙: _a, 忙主: _b, ...余 } = 态;
+  void _a;
+  void _b;
+  return 余 as 卡片态;
+}
+/** 库里的忙锁还是不是我这一次拿的 */
+export async function 还持锁(id: string, 忙主: string | undefined): Promise<boolean> {
+  if (!忙主) return false;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+  const 态 = 读卡片态(行?.draftJson ?? null);
+  return !!态 && !!态.忙 && 态.忙主 === 忙主;
+}
+/**
+ * 存态，但只在「忙锁还是我那次」时才写：锁过期被别人接走后，丢了锁的那次什么都不存。
+ * 条件更新（draftJson 还是读到的那份），读到写之间被别人改了也不写。返回 true = 写了
+ */
+export async function 存态持锁(id: string, 态: 卡片态, 忙主: string | undefined): Promise<boolean> {
+  if (!忙主) return false;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+  const 旧 = 读卡片态(行?.draftJson ?? null);
+  if (!行 || !旧 || !旧.忙 || 旧.忙主 !== 忙主) return false;
+  const r = await prisma.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: 带上态(行.draftJson, 态) } });
+  return r.count === 1;
 }
 
 /* ───────────────────────── 卡片 JSON 按状态重画 ───────────────────────── */
 
+/** 卡上列得出来的附件（写前确认 = 全部；已写入 = 已挂的） */
+export const 列出附件们 = (态: 卡片态): 附项[] => 态.附.filter((a) => 态.模式 === "写前确认" || a.附件id);
+/** 卡上勾的键 → 实际勾着的键：「其余 N 个附件一起保存」勾着 = 超出上限的那些附件都算勾着，取消 = 都算取消 */
+export function 展开勾(态: 卡片态, 勾: ReadonlySet<string>): Set<string> {
+  const 出 = new Set(勾);
+  if (勾.has(其余键)) for (const a of 列出附件们(态).slice(勾选附件上限)) 出.add(键of(a.类, a.序号));
+  return 出;
+}
+
 export function 项们of(态: 卡片态): 勾选项[] {
   const 项 = 勾选项们({
     文字条数: 态.去文字 ? 0 : 态.文字条数,
-    附件们: 态.附.filter((a) => 态.模式 === "写前确认" || a.附件id).map((a) => ({ 类: a.类, 序号: a.序号, 名: a.名, 识出: a.识出 })),
+    附件们: 列出附件们(态).map((a) => ({ 类: a.类, 序号: a.序号, 名: a.名, 识出: a.识出 })),
     勾: new Set(态.勾),
   });
   // 写前确认：写的就是卡上这份，文字不能取消勾选，只能选带哪些附件
   return 态.模式 === "写前确认" ? 项.filter((x) => x.键 !== "text") : 项;
 }
 
+/** 还没写的待办卡（逐条记已写的 id；老态只有「已记待办」整体标记） */
+export const 剩待办卡 = (态: 卡片态): { 序: number; 卡: Proposal }[] =>
+  态.已记待办 ? [] : 态.待办卡.map((卡, 序) => ({ 序, 卡 })).filter((x) => !(态.已写待办 ?? []).includes(String(x.序)));
+
 export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
-  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1 });
+  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, AI要点: 态.AI要点 });
   if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音 });
-  return 卡_已写入({ 客户名: 态.客户名, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 态.待办卡.length > 0 && !态.已记待办, 没存: 态.没存 });
+  return 卡_已写入({ 客户名: 态.客户名, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
 }
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
@@ -136,7 +181,7 @@ export function 暂存微信附件(入站id: string, 微: 微信解出 | undefin
   return 清单.map((x, i) => ({ 序号: i, 类: x.类, 名: x.名, 识出: 微.图字.get(x.名) ?? null }));
 }
 
-export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string }): 卡片态 {
+export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
   const 态: 卡片态 = {
     模式: x.模式,
@@ -144,6 +189,7 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     客户名: x.客户名,
     要点: x.要点,
     ...(x.写入内容 !== undefined ? { 写入内容: x.写入内容 } : {}),
+    ...(x.AI要点 ? { AI要点: x.AI要点.slice(0, 600) } : {}),
     文字条数: 统 ? 统.文字 + 统.链接 : 1,
     附: x.附,
     勾: [],

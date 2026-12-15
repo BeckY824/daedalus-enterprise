@@ -99,7 +99,10 @@ describe("名字带空格 / 大小写 / 词边界", () => {
     const a = await 建客户("Blue Harbor Trading");
     expect(await 问("blue  harbor trading 的人说报价", [跟进卡(a.id)])).toEqual({ 状态: "唯一", 客户id: a.id, 卡id: "followup-0-x" });
     await 建客户("Blue Harbor Trading");
-    expect((await 问("blue harbor trading 的人说报价", [跟进卡(a.id)])).状态).toBe("多候选");
+    const r = await 问("blue harbor trading 的人说报价", [跟进卡(a.id)]);
+    expect(r.状态).toBe("多候选");
+    // AI 认的那一位排第一（卡只放前 5 位）
+    expect((r as { 候选: string[] }).候选[0]).toBe(a.id);
   });
 
   it("同一个英文联系人名在两位客户名下 → 多候选", async () => {

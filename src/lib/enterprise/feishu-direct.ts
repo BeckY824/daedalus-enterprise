@@ -60,6 +60,7 @@ export type 依赖 = {
   出卡?: (问: {
     文: string;
     我: SessionUser;
+    客户?: { id: string; 名: string };
   }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：不走 applyProposal */
   写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
@@ -117,9 +118,11 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<App
 export async function 默认出卡(问: {
   文: string;
   我: SessionUser;
+  /** 重出要点时：库里这条跟进所属的客户，告诉 AI 是谁（不让它再从文字里猜） */
+  客户?: { id: string; 名: string };
 }): Promise<{ 卡们: Proposal[]; 写不了?: string }> {
   const b = await getBusiness();
-  const 原话 = 问.文.slice(0, 20000);
+  const 原话 = `${问.客户 ? `【已确定客户：${问.客户.名}（客户 id：${问.客户.id}），要点只写这位客户的跟进】\n` : ""}${问.文.slice(0, 20000)}`;
   const r = await 代某人跑(问.我, () =>
     以谁的身份(问.我.id, () =>
       // 网络 / 中断类错误整次重跑 1 次（此时还没写任何东西）；业务错误不重试
@@ -387,7 +390,7 @@ export async function 处理入站消息(
             const 名们: string[] = [];
             for (const c of 候选.slice(0, 5)) 名们.push(await 回执客户名(c));
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
-            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因, 微: 取.微信, 附, 待办卡: 待办 });
+            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);
           } catch (e) {
             console.warn(`[feishu-direct] 选人卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);

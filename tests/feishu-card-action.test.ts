@@ -223,20 +223,59 @@ describe("拒绝与边界", () => {
     await prisma.followUp.update({ where: { id: f.id }, data: { deletedAt: new Date(T0) } });
     expect((await 跑(点(消息号, "update", { 表单: { text: false } }), 依赖())).content).toContain(已变动话);
   });
-  it("撤销超过可撤时限：已变动，不撤", async () => {
-    const { f, 消息号 } = await 已写入行({ 偏移: 11 });
+  it("撤销超过可撤时限：这次撤不了，记录没变——卡片留着按钮、加一行原因、不落终态", async () => {
+    const { 行, f, 消息号 } = await 已写入行({ 偏移: 11 });
     const 撤 = vi.fn(撤成);
-    expect((await 跑(点(消息号, "undo"), 依赖({ 撤销: 撤 }))).content).toContain(已变动话);
+    const t = await 跑(点(消息号, "undo"), 依赖({ 撤销: 撤 }));
+    expect(t.type).toBe("warning");
+    expect(t.content).toContain("撤不了");
     expect(撤).not.toHaveBeenCalled();
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).deletedAt).toBeNull();
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    expect(态.终).toBeUndefined();
+    expect(态.忙).toBeUndefined();
+    const 卡 = JSON.stringify(更新们.at(-1)?.卡);
+    expect(卡).toContain("撤不了");
+    expect(卡).toContain('"act":"undo"');
   });
-  it("删附件超时限：先核全部，附件和内容都不动", async () => {
-    const { f, 消息号 } = await 已写入行({ 附: true });
+  it("删附件超时限：先核全部，附件和内容都不动；不落终态，卡片留着按钮和原因", async () => {
+    const { 行, f, 消息号 } = await 已写入行({ 附: true });
     const 撤附件 = vi.fn(async () => null);
     const t = await 跑(点(消息号, "update", { 表单: { text: true, "img-0": false } }), 依赖({ 能删附件: async () => "超过时限", 撤附件 }));
-    expect(t.content).toContain(已变动话);
+    expect(t.content).toContain("超过时限");
     expect(撤附件).not.toHaveBeenCalled();
     expect((await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).content).toBe("聊了报价");
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    expect(态.终).toBeUndefined();
+    expect(态.忙).toBeUndefined();
+    expect(JSON.stringify(更新们.at(-1)?.卡)).toContain("超过时限");
+  });
+  it("读不到勾选 / 核对出错：不落终态，放忙锁、留按钮、加原因", async () => {
+    const { 行, 消息号 } = await 已写入行({ 附: true, 无字: true });
+    const 读态 = async () => 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    const t1 = await 跑(点(消息号, "update"), 依赖());
+    expect(t1.content).toContain("没读到勾选");
+    { const t = await 读态(); expect(t.终).toBeUndefined(); expect(t.忙).toBeUndefined(); }
+    expect(JSON.stringify(更新们.at(-1)?.卡)).toContain("没读到勾选");
+    const t2 = await 跑(点(消息号, "update", { 表单: { text: true, "img-0": false } }), 依赖({ 能删附件: async () => { throw new Error("库断了"); } }));
+    expect(t2.type).toBe("warning");
+    { const t = await 读态(); expect(t.终).toBeUndefined(); expect(t.忙).toBeUndefined(); }
+    // 之后正常点还能成
+    const 撤了: string[] = [];
+    await 跑(点(消息号, "update", { 表单: { text: true, "img-0": false } }), 依赖({ 能删附件: async () => null, 撤附件: async (id) => { 撤了.push(id); return null; } }));
+    expect(撤了).toEqual(["att1"]);
+  });
+  it("页面上正在写（行还是 processing）：不落终态，页面收尾照常挂附件", async () => {
+    const { 行, f, 消息号 } = await 已写入行({ 附: true });
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "processing" } });
+    const 撤 = vi.fn(撤成);
+    const t = await 跑(点(消息号, "undo"), 依赖({ 撤销: 撤 }));
+    expect(t.type).toBe("warning");
+    expect(撤).not.toHaveBeenCalled();
+    expect((await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).deletedAt).toBeNull();
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)!;
+    expect(态.终).toBeUndefined();
+    expect(态.忙).toBeUndefined();
   });
   it("AI 失败：什么都不改，卡片回到可点并说原因", async () => {
     const { 行, f, 消息号 } = await 已写入行({ 附: true });

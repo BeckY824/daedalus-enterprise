@@ -12,8 +12,9 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
+import { 回执客户名 } from "./feishu-direct";
 import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
-import { 画卡, 存态, 更新卡, 挂附件并转已写入, 读卡片态, type 发卡依赖 } from "./feishu-card-flow";
+import { 画卡, 存态, 更新卡, 挂附件并转已写入, 读卡片态, 展开勾, type 发卡依赖 } from "./feishu-card-flow";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
@@ -38,15 +39,17 @@ async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖
   const 客户 = 行.customerId ? await prisma.customer.findUnique({ where: { id: 行.customerId }, select: { id: true, name: true } }) : null;
   const 跟进 = await prisma.followUp.findUnique({ where: { id: 行.followUpId }, select: { content: true } });
   const 内容 = 跟进?.content ?? "";
+  // 卡上显示的客户名走回执同一套打码（公海里整串是号码的名字不露）
+  const 显名 = 客户 ? await 回执客户名(客户.id).catch(() => "该客户") : 态.客户名;
   const 起: typeof 态 = {
     ...态,
-    客户名: 客户?.name ?? 态.客户名,
+    客户名: 显名,
     要点: 态.模式 === "选人" ? 内容.slice(0, 200) || 态.要点 : 态.要点,
     写入内容: 内容,
-    待办卡: 客户 ? 态.待办卡.map((c) => ({ ...c, customerId: 客户.id, customerName: 客户.name }) as Proposal) : 态.待办卡,
+    待办卡: 客户 ? 态.待办卡.map((c) => ({ ...c, customerId: 客户.id, customerName: 显名 }) as Proposal) : 态.待办卡,
   };
   // 选人：没有勾选这一步，附件全挂；写前确认：只挂卡上当前勾着的
-  const 要挂 = 态.模式 === "写前确认" ? new Set(态.勾) : null;
+  const 要挂 = 态.模式 === "写前确认" ? 展开勾(态, new Set(态.勾)) : null;
   const 新 = await 挂附件并转已写入(id, me, 起, 行.followUpId, 要挂, 卡依赖);
   await 存态(id, 新);
   await 更新卡(新, 画卡(新), 卡依赖);

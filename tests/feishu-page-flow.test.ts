@@ -127,6 +127,15 @@ describe("页上挑客户写入", () => {
     expect(JSON.stringify(卡们更新[0])).toContain("撤销");
   });
 
+  it("卡上的客户名走回执同一套打码：公海里整串是号码的名字不露", async () => {
+    const { id, 客户 } = await 造行("选人");
+    await prisma.customer.update({ where: { id: 客户.id }, data: { name: "13800138000" } });
+    await prisma.customerPool.create({ data: { customerId: 客户.id } });
+    await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    const 卡 = JSON.stringify(卡们更新.at(-1));
+    expect(卡).toContain("客户：");
+    expect(卡).not.toContain("13800138000");
+  });
   it("写前确认：只挂卡上勾着的", async () => {
     const { id, 客户 } = await 造行("写前确认", ["img-0", "file-2"]);
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
