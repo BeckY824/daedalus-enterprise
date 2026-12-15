@@ -24,7 +24,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote";
-import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
@@ -424,6 +424,22 @@ export default function ChannelsView({
       return z.比例 === null ? 无 : <Tooltip title={`${z.分母} 个里 ${z.分子} 个`}><span className="chan-num">{转化率字(z.比例)}</span></Tooltip>;
     },
   });
+  /**
+   * MQL 合格率（市场判定，E-951 / T-0098）：开关开着才有这一列（关着列和列名都和原来一模一样）。
+   * = 判合格 ÷ 判过（未判不进分母），一条没判「—」；和看板同一个算法函数（channel-stats.ts 市场合格率），主渠道行 = 子渠道按条数合起来再算，不平均比率。
+   * 和「SQL 有效率（销售验证）」各算各的、不折算；起算后才有，之前不回溯
+   */
+  const 判开 = 看板底数?.市场判定开 === true;
+  const 市场列 = <T extends 有统计,>(说明: string): 列<T> => ({
+    title: <Tooltip title={说明}><span className="nowrap">MQL 合格率（市场判定）</span></Tooltip>, 列名: "MQL 合格率（市场判定）", key: "市场合格率", width: 184, 最小宽: 172, align: "right",
+    sorter: (a, b2) => (市场合格率(统计(a)) ?? -1) - (市场合格率(统计(b2)) ?? -1),
+    render: (_: unknown, r: T) => {
+      if (无统计(r)) return 无;
+      const s = 统计(r);
+      const 率 = 市场合格率(s);
+      return 率 === null ? <Tooltip title="还没有市场判过的线索（开关打开前的线索不判、不回溯）">{无}</Tooltip> : <Tooltip title={`${s.市场判过 ?? 0} 条里 ${s.市场判合格 ?? 0} 条判合格`}><span className="chan-num">{转化率字(率)}</span></Tooltip>;
+    },
+  });
   const 本位 = (x: { 币种: string; 合计: number }[]) => x.find((y) => y.币种 === b.currency)?.合计 ?? 0;
   const 钱列 = <T extends 有统计,>(键: "累计成交" | "当前投入", 说明: string): 列<T> => ({
     title: <Tooltip title={说明}><span className="nowrap">{键}</span></Tooltip>, 列名: 键, key: 键, width: 112, 最小宽: 100, align: "right",
@@ -484,6 +500,8 @@ export default function ChannelsView({
   const 商机说明 = 有期 ? "按进商机的时间算：这段时间里进商机的项目，不看谁建的、哪天建的" : "眼下在商机阶段的项目";
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */
   const 有效说明 = "线索验证里销售判了「有效」的，和上面看板的「有效线索」同一个数；判无效、还没判的不算，这批一条都没判过显示「—」";
+
+  const 市场说明 = "市场判定判「合格」的线索 ÷ 市场判过的线索（未判的不算）；和「SQL 有效率（销售验证）」各算各的、不折算；开关打开后才起算，之前的不回溯";
 
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
@@ -548,6 +566,7 @@ export default function ChannelsView({
     },
     数列<Row>("关联线索", 线索说明),
     { ...数列<Row>("有效线索", 有效说明), 默认: false },
+    ...(判开 ? [{ ...市场列<Row>(市场说明), 默认: false }] : []),
     数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
     { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"), 默认: false },
@@ -691,6 +710,7 @@ export default function ChannelsView({
     { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
     { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
+    ...(判开 ? [{ ...市场列<主渠道汇总>(`${市场说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`), 默认: false }] : []),
     数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
     { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },

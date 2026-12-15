@@ -26,6 +26,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 金额遮角色, 项目金额遮, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 市场判定开着, 读市场判定们 } from "./market-judge";
 import { 看全部 } from "@/lib/team-scope";
 
 /**
@@ -60,7 +61,7 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnType<typeof 取渠道底内> => 统计按未收窄范围算(() => 取渠道底内(...a));
 async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
-  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
+  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行0, 落点, 投入们] = await Promise.all([
     prisma.project.findMany({
@@ -92,10 +93,14 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   const 待认领们 = new Set<string>();
   const 候 = 行.filter((p) => p.importBatch === 补建批次 || p.importTodo);
   for (let i = 0; i < 候.length; i += 400) for (const id of await 待认领的ids(候.slice(i, i + 400))) 待认领们.add(id);
-  return { 行, 落点, 投入们, 待认领们 };
+  // 市场判定（E-951）：开关关着 = 空表（列表和看板都不带市场判，界面不变）；开着 = 起算后最近一次的判定，起算之前没有判定行、不进分母。
+  // 列表和看板共用这一份：同一批项目（已删、被并掉的不在 行 里，判定行不挪、也就不进分子分母，同 SQL 有效率）
+  const 判开 = await 市场判定开着();
+  const 判们: Map<string, "合格" | "不合格"> = 判开 ? await 读市场判定们(行.filter((p) => !待认领们.has(p.id)).map((p) => p.id)) : new Map();
+  return { 行, 落点, 投入们, 待认领们, 判开, 判们 };
 }
 
-function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项目[] {
+function 统计项目们({ 行, 落点, 待认领们, 判开, 判们 }: 渠道底): 统计用项目[] {
   const 开 = 结算开着();
   return 行.map((p) => ({
     ...(p.别币?.length && 订单展示金额含来源(p, 开).来源 === "合同" ? { 别币: p.别币 } : {}),
@@ -104,6 +109,7 @@ function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项
     ...(待认领们.has(p.id) ? { 待认领: true } : {}),
     // 线索验证的判定：有效线索 只认「有效线索」（同看板，channel-stats.ts 是有效线索）
     判定: p.entLeadVerify?.verdict ?? null,
+    ...(判开 ? { 市场判: 判们.get(p.id) ?? null } : {}),
     // 没有建项目那条日志的（很老的数据）当从线索起
     起步阶段: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
     到过阶段们: p.logs.map((l) => l.toPhase),
