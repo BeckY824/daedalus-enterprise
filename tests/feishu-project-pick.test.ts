@@ -37,6 +37,8 @@ import type { Proposal } from "@/lib/agent/proposals";
 import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_800_000_000_000;
+/** 注入的固定钟：取一个比任何库里时间戳都早的时刻，「现在 − 写入时刻」恒为负，撤销窗口 / 占位闲置这类相对时间判断不会因真实时间走动而变（不依赖真实今天） */
+const 固定钟 = 1_700_000_000_000;
 const 号我 = "ou_me";
 let 我 = "";
 let 客户 = "";
@@ -877,7 +879,9 @@ describe("T-0440 写成后出错：按入站行上的跟进编号认", () => {
   const 真写 = { 现在: () => T0, 更新卡: async (号: string, 卡: unknown) => { 更新们.push({ 号, 卡 }); } } as Partial<回调依赖>;
   const 裸 = (额: Partial<回调依赖> = {}) => ({ ...真写, ...额 }) as 回调依赖;
   const 坏 = () => vi.spyOn(提醒模块, "客户跟进后勾掉将回收提醒").mockRejectedValueOnce(new Error("库没通"));
-  afterEach(() => vi.restoreAllMocks());
+  // 钟固定在 T0（只固定 Date，不动计时器）：下面「现在: () => Date.now()」读到的就是注入的固定时刻
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(固定钟); });
+  afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); });
   const 试 = async (草: unknown) => {
     await 建项目("项目甲");
     const { 行 } = await 选人行();

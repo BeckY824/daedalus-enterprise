@@ -33,6 +33,8 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 
 const T0 = 1_800_000_000_000;
+/** 注入的固定钟：取一个比任何库里时间戳都早的时刻，「现在 − 写入时刻」恒为负，撤销窗口 / 占位闲置这类相对时间判断不会因真实时间走动而变（不依赖真实今天） */
+const 固定钟 = 1_700_000_000_000;
 const 号我 = "ou_me";
 let 我 = "";
 let 客户 = "";
@@ -74,6 +76,9 @@ const 读 = async (id: string) => prisma.inboundCommunicationIngest.findUniqueOr
 beforeEach(async () => {
   await resetDb();
   vi.stubEnv("CRM_ENTERPRISE", "1");
+  // 固定注入的钟（只固定 Date，不动计时器）：下面读 Date.now() 的地方拿到的都是 T0
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(固定钟);
   开关.clear();
   更新们.length = 0;
   写过.length = 0;
@@ -86,7 +91,7 @@ beforeEach(async () => {
   忘掉企业版范围();
   客户 = (await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } })).id;
 });
-afterEach(() => { vi.unstubAllEnvs(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 import * as 取模块 from "@/lib/enterprise/feishu-extract";
