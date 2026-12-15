@@ -26,7 +26,10 @@ import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 补内贸线 } from "./helpers/seed-line";
 import { 公海分配候选 } from "@/lib/owners";
 import { 成员选项, 带暂停 } from "@/lib/utils";
-import { 暂停置灰话们 } from "@/lib/enterprise/leave-manual-assign";
+import { 暂停置灰话们, 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
+import { 指定选项 } from "@/lib/enterprise/designate-options";
+import { 分配候选人 } from "@/app/(app)/leads/assign-actions";
+import { 建档向导数据 } from "@/app/(app)/projects/new/wizard-data";
 
 let 系统: string, 系统二: string, 上级: string, 离职: string, 甲: string, 乙: string;
 let 号 = 0;
@@ -195,5 +198,37 @@ describe("下拉置灰（B）", () => {
     await setSetting(规则.线索分配.key, false);
     invalidateSettingsCache();
     expect(await 暂停置灰话们()).toEqual({});
+  });
+});
+
+describe("置灰补齐：可指定名单 / 分配框 / 建档向导 / 卡片 / 项目转让 / 客户表单", () => {
+  it("可指定名单：暂停的人不在名单里也照列、灰着写原因；不在名单的普通人仍不列；现值是暂停的人不重复", async () => {
+    await 暂停(甲);
+    const 灰 = 成员选项(带暂停([{ id: 甲, name: "a", email: "a@x" }, { id: 乙, name: "b", email: "b@x" }, { id: 上级, name: "m", email: "m@x" }], await 暂停置灰话们()));
+    const 出 = 指定选项(灰, [乙], null, 甲);
+    expect(出.map((o) => o.value)).toEqual([甲, 乙]);
+    expect(出.find((o) => o.value === 甲)).toMatchObject({ disabled: true, label: expect.stringContaining("暂停") });
+    expect(出.some((o) => o.value === 上级)).toBe(false);
+    expect(指定选项(灰, [乙], null, null).filter((o) => o.value === 甲)).toHaveLength(1);
+  });
+  it("话们除自己和现任：自己、现任负责人不灰", async () => {
+    await 暂停(甲, 乙);
+    const 话 = await 暂停置灰话们除(甲, null);
+    expect(话).not.toHaveProperty(甲);
+    expect(话).toHaveProperty(乙);
+    expect(await 暂停置灰话们除(甲, 乙)).toEqual({});
+  });
+  it("分配框候选：暂停的人带暂停话，没暂停的不带", async () => {
+    await 暂停(甲);
+    当(系统, "ADMIN");
+    const 行 = (await 分配候选人()) ?? [];
+    expect(行.find((r) => r.userId === 甲)).toMatchObject({ 暂停话: expect.stringContaining("暂停") });
+    expect(行.find((r) => r.userId === 乙)).not.toHaveProperty("暂停话");
+  });
+  it("建档向导数据：别人被暂停带暂停话，自己（暂停了也）不带", async () => {
+    await 暂停(甲, 乙);
+    const 数 = await 建档向导数据({ id: 甲, name: "a", email: "a@x", role: "SALES", title: "", avatar: null } as never);
+    expect(数.users.find((u) => u.id === 乙)).toMatchObject({ 暂停话: expect.stringContaining("暂停") });
+    expect(数.users.find((u) => u.id === 甲)).not.toHaveProperty("暂停话");
   });
 });

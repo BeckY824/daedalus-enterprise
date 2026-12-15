@@ -65,7 +65,8 @@ import { 部门市场无市场角色, 部门市场无市场角色该转向 } fro
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
-import { dayjs } from "@/lib/utils";
+import { dayjs, 带暂停 } from "@/lib/utils";
+import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
 import { 项目的卡点, 能发卡点, 读卡点默认, 可选原因们, 卡点给界面, 沟通编号们 } from "@/lib/project/blocker";
 // 附件接口认权限的同一份（不是路由文件，只是放在接口旁边）：项目页给不给入口、能不能传删和接口一个口径
 import { 联系人附件入口, 项目附件入口 } from "@/app/api/attachments/access";
@@ -325,6 +326,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     不取留痕 ? 留痕概况(p.id) : null,
   ]);
   // 1212A-70b 4：改负责人的候选只留和这个项目同线的人（服务端下发就滤；现负责人留着，不然下拉里显示成一串 id）；线说不清 / 暂不分配 = 不滤
+  // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人和我自己不灰
+  const 暂停话们 = org ? await 暂停置灰话们除(me.id, p.ownerId) : {};
   const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
@@ -693,7 +696,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const AI卡入口 = 算AI卡入口({ 企业, 复盘开: true, 速览开: true, 创建只读, 速览可看: 看得到客户.has(p.customerId) && 露资料, 露沟通, 已结束: !!p.result, 切换视图中: false });
   return {
     种: "有", customerId: p.customerId, 露, 客户入口,
-    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 带暂停(候选同线, 暂停话们), 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 

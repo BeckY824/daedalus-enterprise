@@ -1809,6 +1809,7 @@ export default function CustomersView({
           ? () => { const id = editing.id; setFormOpen(false); setEditing(null); set转让框挂过(true); set转让框({ ids: [id], 清空: () => {} }); }
           : undefined}
         users={users}
+        暂停话们={暂停话们}
         channels={表单料.channels}
         负责人只能自己={负责人只能自己}
         企业版={企业}

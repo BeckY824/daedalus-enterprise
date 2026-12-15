@@ -2124,6 +2124,7 @@ export default function RecordView({
         开转让={能转让 && !转让灰 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
         editing={customer}
         users={users}
+        暂停话们={暂停话们}
         channels={channels}
         企业版={企业}
         客户状态选项={客户状态选项}

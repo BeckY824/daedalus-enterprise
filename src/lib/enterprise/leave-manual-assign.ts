@@ -75,3 +75,10 @@ export async function 暂停置灰话们(现在: Date = 接收现在()): Promise
   for (const [id, 种] of await 管理员暂停们(现在)) 出[id] = 暂停种话(种);
   return 出;
 }
+
+/** 同上，但把「自己」和指定的几位（比如现任负责人）去掉：指定给自己不查暂停、改的人本来就在格子里，不能把他们也灰掉 */
+export async function 暂停置灰话们除(...不灰: (string | null | undefined)[]): Promise<Record<string, string>> {
+  const 话 = { ...(await 暂停置灰话们()) };
+  for (const id of 不灰) if (id) delete 话[id];
+  return 话;
+}

@@ -1678,7 +1678,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
 }
 
 /** 分配弹窗里一行候选人：只给选人要用的（名字、线、本月已分 / 配额说法的几列），不带设配额 / 参与可选 / 持有 / 轮到 */
-export type 分配候选人行 = Pick<分配情况[number], "userId" | "name" | "line" | "已分" | "配额" | "加额" | "待补" | "另补">;
+export type 分配候选人行 = Pick<分配情况[number], "userId" | "name" | "line" | "已分" | "配额" | "加额" | "待补" | "另补"> & { /** 被管理员暂停接收：框里置灰写原因（T-0384；服务端分配时另拦） */ 暂停话?: string };
 
 /**
  * 分配弹窗的候选人（只读、只返回候选人字段，服务端按调用者权限定范围，不收前端参数）：
@@ -1706,6 +1706,8 @@ export async function 分配候选人(): Promise<分配候选人行[] | null> {
   const 数 = new Map(计数.map((c) => [c.toUserId, c._count._all]));
   const 额 = new Map(配额.map((q) => [q.userId, q.quota]));
   const 人 = new Map(名字.map((u) => [u.id, u]));
+  const { 暂停置灰话们 } = await import("@/lib/enterprise/leave-manual-assign");
+  const 停话 = await 暂停置灰话们();
   return 人们
     .filter((m) => 人.has(m.userId))
     .sort((a, b) => 人.get(a.userId)!.createdAt.getTime() - 人.get(b.userId)!.createdAt.getTime())
@@ -1716,6 +1718,7 @@ export async function 分配候选人(): Promise<分配候选人行[] | null> {
       加额: 额.has(m.userId) ? (加额.get(m.userId) ?? 0) : 0,
       待补: 待补.get(m.userId) ?? 0,
       另补: 另补.get(m.userId) ?? 0,
+      ...(停话[m.userId] ? { 暂停话: 停话[m.userId] } : {}),
     }));
 }
 

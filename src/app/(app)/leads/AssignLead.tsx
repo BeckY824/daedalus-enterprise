@@ -230,7 +230,8 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   const 带待办勾出 = !!lead?.项目 && 公海规则.换负责人带待办 && 项目线 !== undefined && !项目线?.市场转客户 && !项目线?.原是市场成员 && !!项目线?.在公海;
   const 可选 = lead?.项目 ? (项目线 ? new Set(项目线.可选) : null) : undefined;
   const 选项们 = (人们 ?? [])
-    .filter((p) => p.userId !== lead?.ownerId && (可选 === undefined || (可选 !== null && 可选.has(p.userId))));
+    // 暂停接收的人：服务端的可选名单里没有他，但照列、灰着写原因（T-0384）；新线索（项目）只列和项目同线的
+    .filter((p) => p.userId !== lead?.ownerId && (可选 === undefined || (可选 !== null && (可选.has(p.userId) || (!!p.暂停话 && (!p.line || p.line === 项目线?.线))))));
   const 选的 = Form.useWatch("toUserId", form);
   const 选的名 = 选项们.find((p) => p.userId === 选的)?.name;
   // 原型 pr.assign：接手人默认上次选的（名单取到了、上次那位在这次可选里才带）
@@ -238,7 +239,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
   useEffect(() => {
     if (!lead || !名单好了 || form.getFieldValue("toUserId")) return;
     const 上次 = 读上次接手人();
-    if (上次 && 选项们.some((p) => p.userId === 上次)) form.setFieldValue("toUserId", 上次);
+    if (上次 && 选项们.some((p) => p.userId === 上次 && !p.暂停话)) form.setFieldValue("toUserId", 上次);
     // 选项们 每次画都是新数组；看取回来的名单（每次打开重取、是新数组）——打开时先清空表单再取，取到那一下带一次就够
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead, 名单好了, 人们, 项目线, form]);
@@ -335,7 +336,9 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
                     : "组织里还没有销售：先在 设置 → 组织架构 里排好"
             }
             options={选项们
-              .map((p) => ({ value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}${不看配额 ? "" : ` · ${配额说法(p)}`}` }))}
+              .map((p) => (p.暂停话
+              ? { value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}（${p.暂停话}）`, disabled: true }
+              : { value: p.userId, label: `${p.name}${p.line ? `（${p.line}）` : ""}${不看配额 ? "" : ` · ${配额说法(p)}`}` }))}
           />
         </Form.Item>
         {lead?.项目 ? (
