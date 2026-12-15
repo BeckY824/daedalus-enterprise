@@ -57,7 +57,7 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒): P
         好.sort((a, b) => b.width * b.height - a.width * a.height);
         const 最大 = 好[0];
         if (!最大) return null;
-        return new Uint8Array(await sharp(最大.data, { raw: { width: 最大.width, height: 最大.height, channels: 4 } }).flatten({ background: "#ffffff" }).png().toBuffer());
+        return new Uint8Array(await sharp(最大.data, { raw: { width: 最大.width, height: 最大.height, channels: 4 } }).flatten({ background: { r: 255, g: 255, b: 255 } }).png().toBuffer());
       },
     };
   } catch (e) {
