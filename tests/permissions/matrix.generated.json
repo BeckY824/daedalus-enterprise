@@ -211,7 +211,7 @@
       "src/lib/enterprise/coach-scope.ts": "819915f47d681c44",
       "src/lib/enterprise/coach-topic-db.ts": "f89550cee2508504",
       "src/lib/enterprise/coach-topic.ts": "c0a301307a2a678b",
-      "src/lib/enterprise/confirmed-payment-guard.ts": "0f68e5f1b8595779",
+      "src/lib/enterprise/confirmed-payment-guard.ts": "3e032fd88fd4ef13",
       "src/lib/enterprise/contact-guard.ts": "52e6a08e99b38ccd",
       "src/lib/enterprise/copy-hint.ts": "77330e4f221a3c3c",
       "src/lib/enterprise/create-roles-switch.ts": "4b2b385fcae33ece",
