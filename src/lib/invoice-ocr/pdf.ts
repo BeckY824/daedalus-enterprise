@@ -29,11 +29,11 @@ export class 发票文件错 extends Error {
 
 /** 解析线程的路径；INVOICE_PDF_WORKER 给用例 / 排查用 */
 /**
- * 路径放进对象再取（同 card-scan/server/pool.ts 的 配.worker路径）：直接 new Worker(环境变量 || 拼路径)，
+ * 路径放进对象（同 card-scan/server/pool.ts），起线程那处标 turbopackIgnore：直接 new Worker(环境变量 || 拼路径)，
  * 打包工具会把它当成「仓库里任意文件」，整个仓库扫进产物，构建报错（12-15 第 5 列）。
  */
 const 配 = { 默认路径: path.join(process.cwd(), "ocr-server/pdf-worker.mjs") };
-const 线程路径 = (): string => { const 环境: Record<string, string | undefined> = process.env; return 环境["INVOICE_PDF_WORKER"] || 配.默认路径; };
+const 线程路径 = () => process.env.INVOICE_PDF_WORKER || 配.默认路径;
 
 /** 解析线程一起来就没了（文件不在 / 起来就退）：记一行，只写错误名，不带文件内容；管理员排查装包问题用 */
 function 记起不来(e?: unknown) {
@@ -55,8 +55,7 @@ export async function 开PDF(字节: Uint8Array, 毫秒 = 解析限时毫秒, �
   const 起点RSS = process.memoryUsage.rss();
   let w: Worker;
   try {
-    const 起 = { 路径: 线程路径() };
-    w = new Worker(/* turbopackIgnore: true */ 起.路径, {
+    w = new Worker(/* turbopackIgnore: true */ 线程路径(), {
       // 字节复制一份再交出去（transfer），调用方的不动
       workerData: { 字节: new Uint8Array(字节) },
       resourceLimits: { maxOldGenerationSizeMb: 256, maxYoungGenerationSizeMb: 32, stackSizeMb: 4 },
