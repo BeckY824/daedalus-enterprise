@@ -21,6 +21,9 @@ import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
 import { 别线数SQL, 取别线一段SQL, type 别线切分, 分组数SQL, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
+
+/** 公海各组数只取决于这几张表（unified-pool-sql.ts 里 FROM / JOIN 的全部表，CustomerSearch 由触发器跟着 Customer 走）：别的表的写不再让 15 秒的数缓存作废；原生 SQL 写、事务收尾不知道写了谁，照旧全部作废 */
+const 公海数依赖 = ["Customer", "CustomerPool", "Project", "ProjectMember", "CustomerOwnerLog"] as const;
 import { 库里有历史隐藏标记 } from "./history-hide";
 import { 按主键取没删的 } from "./soft-delete-core";
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
@@ -208,7 +211,7 @@ async function 公海客户属性名单(): Promise<{ 商机: string[]; 订单: s
     try { return await defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(true), ...值); }
     catch (e) { if (!/no such index/i.test(String(e))) throw e; 只警告一次("属性名单", e); return defaultClient.$queryRawUnsafe<{ id: string; 位: number | bigint }[]>(句体(false), ...值); }
   };
-  const 行们 = await 缓存分组数(句体(false), 值, 取);
+  const 行们 = await 缓存分组数(句体(false), 值, 取, undefined, ["Project", "CustomerPool"]);
   const 商机: string[] = [], 订单: string[] = [];
   for (const x of 行们) (Number(x.位) === 1 ? 商机 : 订单).push(x.id);
   return { 商机, 订单 };
@@ -264,7 +267,7 @@ function 只警告一次(哪处: string, e: unknown) {
 async function 项目公海候选(): Promise<string[] | null> {
   const 句 = `SELECT p.id AS id FROM "Project" p INDEXED BY "Project_hide_cover_idx" WHERE p."pooledAt" IS NOT NULL AND p."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = p."customerId")`;
   try {
-    return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句))).map((r) => r.id);
+    return (await 缓存分组数(句, [], () => defaultClient.$queryRawUnsafe<{ id: string }[]>(句), undefined, ["Project", "CustomerPool"])).map((r) => r.id);
   } catch (e) {
     只警告一次("项目公海候选", e);
     return null;
@@ -665,10 +668,10 @@ export async function 拆开数分组(筛: 客户行筛): Promise<分组行[]> {
       筛.商机.length || 筛.订单.length ? prisma.$queryRawUnsafe<分组行[]>(非线索.sql, ...非线索.值) : [],
     ]);
     return 合分组(a, b);
-  }, 计数存活毫秒);
+  }, 计数存活毫秒, 公海数依赖);
   if (!筛.排掉.length) return 全部;
   const 排 = 排掉分组数SQL(筛);
-  const [全, 掉] = await Promise.all([全部, 缓存分组数(排.sql, 排.值, () => prisma.$queryRawUnsafe<分组行[]>(排.sql, ...排.值), 计数存活毫秒)]);
+  const [全, 掉] = await Promise.all([全部, 缓存分组数(排.sql, 排.值, () => prisma.$queryRawUnsafe<分组行[]>(排.sql, ...排.值), 计数存活毫秒, 公海数依赖)]);
   return 减分组(全, 掉);
 }
 
@@ -682,7 +685,7 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
   const 大 = 按快捷分组数含隐SQL(筛);
   const 有非线索 = 筛.商机.length > 0 || 筛.订单.length > 0;
   const 非默认 = 非线索分组数SQL(筛), 非全 = 非线索分组数SQL(全筛);
-  const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值), 计数存活毫秒);
+  const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值), 计数存活毫秒, 公海数依赖);
   const [大行, 非默认行, 非全行] = await Promise.all([
     取<{ 快捷: string | null; 不全: number | bigint | null; 隐: number | bigint | null; n: number | bigint }>(大),
     有非线索 ? 取<分组行>(非默认) : [],
@@ -763,7 +766,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const 带隐 = 没人对上 ? { 默认: [] as 分组行[], 隐藏数: 0 } : 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
     const 组 = (带隐 ? 带隐.默认 : 没人对上 ? [] : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
     const 别客户数 = 带别线
-      ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值), 计数存活毫秒))[0]?.n ?? 0)
+      ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值), 计数存活毫秒, 公海数依赖))[0]?.n ?? 0)
       : 0;
     return { 带隐, 组, 别客户数 };
   };

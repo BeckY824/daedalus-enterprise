@@ -39,7 +39,7 @@ export function 库里有历史隐藏标记(): Promise<boolean> {
   return 缓存分组数("history-hide:has-any", [], async () => {
     const 有一条 = await 看全部(() => prisma.project.findFirst({ where: { historyHideAt: { not: null }, deletedAt: null }, select: { id: true } }));
     return 有一条 !== null;
-  });
+  }, undefined, ["Project"]);
 }
 
 /**
@@ -72,7 +72,7 @@ export async function 数已排除历史导入(): Promise<number> {
     }
     if (!(await 库里有历史隐藏标记())) return 0;
     return await 看全部(() => prisma.project.count({ where: { historyHideAt: { not: null }, deletedAt: null } }));
-  });
+  }, undefined, ["AuditLog", "Project"]);
 }
 
 /**

@@ -23,7 +23,7 @@ const 最多几条 = 256;
 
 type 项 = { 到: number; 版本: number; 值: Promise<unknown> };
 type 统计 = { 命中: number; 未命中: number; 作废: number };
-const g = globalThis as unknown as { __公海分组缓存?: Map<string, 项>; __写库版本?: number; __公海分组缓存测试?: boolean; __公海分组统计?: 统计; __公海分组统计计时?: ReturnType<typeof setInterval> };
+const g = globalThis as unknown as { __公海分组缓存?: Map<string, 项>; __写库版本?: number; __未知写版本?: number; __模型写版本?: Map<string, number>; __公海分组缓存测试?: boolean; __公海分组统计?: 统计; __公海分组统计计时?: ReturnType<typeof setInterval> };
 const 表 = () => (g.__公海分组缓存 ??= new Map());
 const 计 = () => (g.__公海分组统计 ??= { 命中: 0, 未命中: 0, 作废: 0 });
 
@@ -48,8 +48,21 @@ function 开统计日志() {
 export function 写库版本(): number {
   return g.__写库版本 ?? 0;
 }
-export function 记一次写库() {
+/**
+ * 记一次写库。带模型名的（限定层 $allModels 里的写，知道写的是哪张表）同时记到那张表的版本上；
+ * 不带的（原生 SQL 写、事务收尾，不知道写了哪张表）记到「未知写」上，所有缓存项都当作废
+ */
+export function 记一次写库(模型?: string) {
   g.__写库版本 = 写库版本() + 1;
+  if (模型) (g.__模型写版本 ??= new Map()).set(模型, (g.__模型写版本.get(模型) ?? 0) + 1);
+  else g.__未知写版本 = (g.__未知写版本 ?? 0) + 1;
+}
+
+/** 只认这几张表的写：这几张表的版本之和加上「未知写」。结果只取决于这几张表的缓存项用它判作废，别的表的写（附件、AI 记录、日志……）不再让它重算 */
+export function 依赖写库版本(依赖: readonly string[]): number {
+  let v = g.__未知写版本 ?? 0;
+  for (const m of 依赖) v += g.__模型写版本?.get(m) ?? 0;
+  return v;
 }
 
 export function 测试里开公海分组缓存(开: boolean) {
@@ -68,11 +81,12 @@ function 开着(): boolean {
  * 第三轮（11-14）起也给：跟进数公海那一路（scope-sql 公海跟进数，键 = 整句 + 参数）、客户页国家 / grade 下拉（scope-sql 看得到的下拉值，
  * 键 = 列名 + 这个人读客户时限定层并进去的整句条件，活 60 秒）。键要把「结果取决于的全部输入」放进去，不同范围不会拿到同一份
  */
-export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久 = 存活毫秒): Promise<T> {
+export function 缓存分组数<T>(sql: string, 值: readonly unknown[], 查: () => Promise<T>, 活多久 = 存活毫秒, 依赖?: readonly string[]): Promise<T> {
   if (!开着()) return 查();
   const 键 = JSON.stringify([sql, 值]);
   const 现 = Date.now();
-  const 版本 = 写库版本();
+  // 给了 依赖（结果只取决于这几张表）就只认这几张表的写；没给的认全部写（原样）
+  const 版本 = 依赖 ? 依赖写库版本(依赖) : 写库版本();
   const 有 = 表().get(键);
   开统计日志();
   if (有 && 有.到 > 现 && 有.版本 === 版本) {
