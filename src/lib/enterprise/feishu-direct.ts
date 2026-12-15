@@ -101,7 +101,7 @@ export async function 候选按钮文们(ids: string[]): Promise<string[]> {
       continue;
     }
     const 日 = await prisma.followUp.findFirst({ where: { customerId: id, deletedAt: null }, orderBy: { createdAt: "desc" }, select: { createdAt: true } }).catch(() => null);
-    const 区分 = [c.salesOwner?.name ? `负责人${c.salesOwner.name}` : "", 日 ? `跟进${日.createdAt.toISOString().slice(5, 10)}` : ""].filter(Boolean);
+    const 区分 = [c.salesOwner?.name ? `负责人${c.salesOwner.name}` : "", 日 ? `跟进${new Date(日.createdAt.getTime() + 8 * 3600_000).toISOString().slice(5, 10)}` : ""].filter(Boolean);
     const 尾 = ` · ${客户编号显示({ id, customerNo: c.customerNo })}${区分.length ? ` · ${区分[0]}` : ""}`;
     const 名 = 公海名打码(c.name, 公海.has(id));
     const 留 = Math.max(4, 按钮宽 - [...尾].length);
@@ -144,7 +144,7 @@ export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<App
 }
 
 export const 只读原因话 = "你的账号只能查看，没有写入";
-export const 只读回执话 = "你的账号只能查看，没有写入，这条没有写入。";
+export const 只读回执话 = "你的账号只能查看，这条没有写入。";
 /** 漏网抛出的只读权限错误（写拦截的那句话）：按权限原因回，不落到通用失败 */
 const 是只读错 = (e: unknown): boolean => e instanceof Error && [只读角色话, 教练只读话, 只看某人话].some((t) => e.message.includes(t));
 
