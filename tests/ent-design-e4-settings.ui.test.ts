@@ -20,11 +20,11 @@ beforeAll(async () => {
     const 长=${JSON.stringify(长)};
     const 条=(i,表)=>({表,id:'t'+i,名称:长+i,客户:表==='Customer'?null:{id:'c'+i,name:长,也删了:false},deletedAt:'2026-11-20T00:00:00.000Z',剩几天:20,连带:表==='Customer'?{联系人:3,项目:2,沟通记录:12}:undefined});
     // 合并客户第一批（11-25）：__并入 = 再加一位已并入别家的客户（恢复、彻底删除灰着）
-    window.__act=(名)=>名==='回收站列表动作'?{ok:true,能彻底删除:true,条目:[条(1,'Customer'),条(2,'Project'),条(3,'Contact'),条(4,'FollowUp'),...(window.__并入?[{...条(5,'Customer'),已并入:{id:'A',名:长}}]:[])]}:{ok:true};
+    window.__act=(名)=>名==='回收站列表动作'?{ok:true,能彻底删除:true,条目:[条(1,'Customer'),{...条(2,'Project'),有已确认回款:window.__回款?true:undefined},条(3,'Contact'),条(4,'FollowUp'),...(window.__并入?[{...条(5,'Customer'),已并入:{id:'A',名:长}}]:[])]}:{ok:true};
     const 人=(id,name,角色,active=true)=>({id,name,email:id,title:'',role:'SALES',active,customerCount:12,oppCount:0,项目阶段:{线索:2,商机:1},业务角色:角色,系统管理员:角色.includes('director')?{on:true,有线:false}:undefined,followCount:30});
     const 们=[人('boss','老板'+长,['director']),人('u1','销售甲',['sales']),人('u2','管理员乙',['admin']),人('u3','走了的丙',['sales'],false)];
     const 日志=[{id:'a1',at:'2026-11-28T10:00:00.000Z',userName:'系统管理员',action:'update',entity:'Setting',summary:'改组织规则：超长摘要'+'x'.repeat(80),detail:JSON.stringify({公海:{持有上限开:true,默认上限:3},超长键:'v'.repeat(120)})}];
-    window.__render=({页,宽,isAdmin,并入})=>(window.__并入=并入,createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
+    window.__render=({页,宽,isAdmin,并入,回款})=>(window.__并入=并入,window.__回款=回款,createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
       {页==='零件'?<><Typography.Title level={5}>状态显示名</Typography.Title><span className='set-lock-sent'>已发给总管理</span><span className='mp-note'>备注</span><div className='setm' data-k='setm'><Select open aria-label='下拉' options={[{value:'a',label:'甲'}]}/></div><div className='board-gate' data-k='gate'>没推过去</div></>:页==='回收站'?<TrashTab/>:页==='日志'?<AuditTab logs={日志}/>:<MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin={isAdmin!==false} 用邮箱登录={false} 企业版 下属可停用={isAdmin===false?['u1']:[]}/>}
     </div></BusinessProvider></App></ConfigProvider>));`);
   browser = await chromium.launch();
@@ -32,8 +32,8 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 const 正文宽 = (w: number) => (w >= 1366 ? 784 : w >= 1024 ? 494 : w - 32);
-async function 开(页: "回收站" | "成员" | "零件" | "日志", w: number, isAdmin = true, 并入 = false) {
-  const r = await 开页(browser, bundle, { 页, 宽: 正文宽(w), isAdmin, 并入 }, w);
+async function 开(页: "回收站" | "成员" | "零件" | "日志", w: number, isAdmin = true, 并入 = false, 回款 = false) {
+  const r = await 开页(browser, bundle, { 页, 宽: 正文宽(w), isAdmin, 并入, 回款 }, w);
   await r.page.locator(页 === "零件" ? ".set-lock-sent" : 页 === "回收站" || 页 === "日志" ? "tr.ant-table-row" : ".member-table tr.ant-table-row").first().waitFor();
   return r;
 }
@@ -76,6 +76,25 @@ for (const w of [1024, 390]) {
       expect((await 提示.innerText()).trim()).toBe(`只能在「${"某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期".repeat(2)}」上撤回合并`);
       // 别的行的「恢复」照常能点
       expect(await page.locator("tr.ant-table-row").first().getByRole("button", { name: "恢复" }).isDisabled()).toBe(false);
+      expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+for (const w of [1280, 390]) {
+  it(`[小修2] 回收站 ${w}：有已确认回款的行「有已确认的回款，不会自动清」最多两行、第二行不孤字、不撑出表格；没回款的行仍写「还剩 N 天」`, async () => {
+    const { page, errors } = await 开("回收站", w, true, false, true);
+    try {
+      const 行们 = page.locator("tr.ant-table-row");
+      const 句 = 行们.nth(1).locator("td").nth(1).locator(".ant-typography").first();
+      expect((await 句.innerText()).replace(/\s+/g, "")).toBe("有已确认的回款，不会自动清");
+      const 量 = await 句.evaluate((el) => { const r = document.createRange(); r.selectNodeContents(el); const 行 = new Set([...r.getClientRects()].map((x) => Math.round(x.top))); const 格 = el.closest("td")!.getBoundingClientRect(); return { 行数: 行.size, 出格: Math.max(0, [...r.getClientRects()].reduce((m, x) => Math.max(m, x.right), 0) - 格.right) }; });
+      expect(await 句.locator("span").allInnerTexts()).toEqual(["有已确认的回款，", "不会自动清"]); // 只在两小句之间折，不从句中间断开、不孤字
+      expect(await 句.locator("span").evaluateAll((els) => els.map((e) => e.getClientRects().length))).toEqual([1, 1]);
+      expect(量.行数).toBeLessThanOrEqual(2);
+      expect(量.出格).toBe(0);
+      expect(await 行们.nth(0).locator("td").nth(1).innerText()).toContain("还剩 20 天");
       expect(await 伸出(page)).toEqual({ 正文: 0, 表: 0 });
       expect(errors).toEqual([]);
     } finally { await page.close(); }

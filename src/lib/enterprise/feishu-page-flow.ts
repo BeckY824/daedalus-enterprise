@@ -14,14 +14,15 @@ import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 回执客户名 } from "./feishu-direct";
 import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
+import { 去项目, 记到哪个项目 } from "./feishu-card-action";
 import { 画卡, 存态, 更新卡, 挂附件并转已写入, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
 /** 页上挑客户写入：写成后挂暂存附件、卡片改成已写入。返回值同 挑客户写入 */
-export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}): Promise<挑客户结果> {
-  const r = await 挑客户写入(me, id, customerId, 依赖.写卡);
+export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}, 项目id?: string): Promise<挑客户结果> {
+  const r = await 挑客户写入(me, id, customerId, 依赖.写卡, 项目id);
   if (!r.ok) return r;
   try {
     await 挑后收尾(me, id, 依赖.卡 ?? {});
@@ -41,8 +42,11 @@ async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖
   const 内容 = 跟进?.content ?? "";
   // 卡上显示的客户名走回执同一套打码（公海里整串是号码的名字不露）
   const 显名 = 客户 ? await 回执客户名(客户.id).catch(() => "该客户") : 态.客户名;
+  // 旧项目（出卡时存的清单 / 记到哪）作废：按这条沟通实际记到的项目重取名字，不沿用卡上写的
+  const 记到 = await 记到哪个项目(行.followUpId).catch(() => null);
   const 起: typeof 态 = {
-    ...态,
+    ...去项目(态),
+    ...(记到 ? { 记到项目: 记到 } : {}),
     客户名: 显名,
     要点: 态.模式 === "选人" ? 内容.slice(0, 200) || 态.要点 : 态.要点,
     写入内容: 内容,

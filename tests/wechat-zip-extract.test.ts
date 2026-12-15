@@ -37,7 +37,7 @@ describe("飞书 file 消息里的微信压缩包", () => {
   it("附件逐个解开就落暂存、识图从暂存读：微信结果里不带字节", async () => {
     const r = await 事件取文字(事件("聊天.zip"), 环(接(包, {})));
     if (!r.ok) throw new Error("应取到");
-    expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.jpg", 识出: "现场图字" }]);
+    expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.jpg", 识出: "现场图字", 大小: 1 }]);
     expect(JSON.stringify(r.微信)).not.toContain("Uint8Array");
     expect([...fs.readFileSync(path.join(根, "inbound-x1", "0"))]).toEqual([9]);
   });
