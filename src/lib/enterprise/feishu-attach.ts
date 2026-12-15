@@ -1,0 +1,222 @@
+/**
+ * 飞书转来的微信聊天记录里的附件（T-0389 B）：先按入站 id 暂存、挑了客户 / 写成跟进后再挂到那条跟进上。
+ *
+ *   - 暂存：数据目录下独立子目录 feishu-stage/<入站id>/（目录 0700、文件 0600，多进程共用同一份文件）；
+ *     文件名只用序号、不用原名（原名只在清单 manifest.json 里当显示名）；7 天没挑的清掉（按行的 receivedAt、时钟注入）；忽略 / 写成时立即清。
+ *   - 挂附件：走 attachments.ts 的 存附件 和现有规则（图片按图片收；视频 / 文件按「聊天记录」类型收，不放宽允许的类型）；
+ *     单个超大小 / 类型不对 / 超条数 / 存盘失败的跳过并写明原因，不影响别的，也不影响跟进；
+ *     权限：必须在「代发送人跑」里调，用 认父记录(…, true) 判（同网页上传那一条链）。
+ *   - 撤掉附件：走 认附件父记录(…, "删") 同网页删附件的权限（上传本人 30 分钟内 / 系统管理员）。
+ * 不看真实今天：现在由调用方传。
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { 附件目录 } from "@/lib/attachments";
+import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 规整文件名 } from "@/lib/attachment-rules";
+
+export const 暂存保留毫秒 = 7 * 24 * 3600 * 1000;
+const 是入站id = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(s);
+
+export type 暂存项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number };
+export type 暂存清单 = { 入站id: string; 项们: 暂存项[] };
+
+export function 暂存根(数据根?: string): string {
+  return path.join(数据根 ?? path.dirname(附件目录()), "feishu-stage");
+}
+const 目录of = (id: string, 根: string) => path.join(根, id);
+
+/** 暂存：写临时文件再改名，0600；同一入站重复暂存先清旧的 */
+export function 暂存附件们(入站id: string, 项们: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }[], 根 = 暂存根()): 暂存清单 {
+  if (!是入站id(入站id)) throw new Error("入站编号不对");
+  const 目录 = 目录of(入站id, 根);
+  fs.rmSync(目录, { recursive: true, force: true });
+  if (!项们.length) return { 入站id, 项们: [] };
+  fs.mkdirSync(目录, { recursive: true, mode: 0o700 });
+  const 清单: 暂存项[] = [];
+  项们.forEach((x, 序号) => {
+    const 终 = path.join(目录, String(序号));
+    const 临 = `${终}.tmp`;
+    fs.writeFileSync(临, x.字节, { mode: 0o600 });
+    fs.renameSync(临, 终);
+    清单.push({ 序号, 类: x.类, 名: 规整文件名(x.名), 大小: x.字节.byteLength });
+  });
+  fs.writeFileSync(path.join(目录, "manifest.json"), JSON.stringify(清单), { mode: 0o600 });
+  return { 入站id, 项们: 清单 };
+}
+
+export function 读暂存清单(入站id: string, 根 = 暂存根()): 暂存项[] {
+  if (!是入站id(入站id)) return [];
+  try {
+    const j = JSON.parse(fs.readFileSync(path.join(目录of(入站id, 根), "manifest.json"), "utf8")) as unknown;
+    return Array.isArray(j) ? (j as 暂存项[]).filter((x) => Number.isInteger(x?.序号) && typeof x.名 === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+export function 读暂存字节(入站id: string, 序号: number, 根 = 暂存根()): Uint8Array | null {
+  if (!是入站id(入站id) || !Number.isInteger(序号) || 序号 < 0) return null;
+  try {
+    return new Uint8Array(fs.readFileSync(path.join(目录of(入站id, 根), String(序号))));
+  } catch {
+    return null;
+  }
+}
+
+export function 清暂存(入站id: string, 根 = 暂存根()): void {
+  if (!是入站id(入站id)) return;
+  fs.rmSync(目录of(入站id, 根), { recursive: true, force: true });
+}
+
+/**
+ * 清过期 / 没人要的暂存：行不在、已忽略 / 已写入 / 失败的，或收到满 7 天还没挑的。
+ * 查行的方式注入（测试不用库）：返回 { status, receivedAt } 或 null
+ */
+export async function 清过期暂存(
+  查行: (id: string) => Promise<{ status: string; receivedAt: Date } | null>,
+  现在: Date,
+  根 = 暂存根(),
+): Promise<number> {
+  let 删 = 0;
+  let 名们: string[];
+  try {
+    名们 = fs.readdirSync(根);
+  } catch {
+    return 0;
+  }
+  for (const 名 of 名们) {
+    if (!是入站id(名)) continue;
+    const 行 = await 查行(名).catch(() => "出错" as const);
+    if (行 === "出错") continue;
+    const 没人要 = !行 || ["discarded", "confirmed", "failed"].includes(行.status) || 现在.getTime() - 行.receivedAt.getTime() >= 暂存保留毫秒;
+    if (没人要) {
+      清暂存(名, 根);
+      删++;
+    }
+  }
+  return 删;
+}
+
+/* ───────────────────────── 挂到跟进 ───────────────────────── */
+
+const 图片魔数: [string, (b: Uint8Array) => boolean][] = [
+  ["image/jpeg", (b) => b[0] === 0xff && b[1] === 0xd8],
+  ["image/png", (b) => b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47],
+  ["image/gif", (b) => b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46],
+  ["image/webp", (b) => b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57 && b[9] === 0x45],
+  ["image/bmp", (b) => b[0] === 0x42 && b[1] === 0x4d],
+];
+const 扩展类型: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", mp4: "video/mp4", mov: "video/quicktime", pdf: "application/pdf" };
+
+/**
+ * 定存什么类型：图片必须扩展名和内容魔数都对得上才按图片收；其余（含 html / svg 等）一律按下载文件，类型写 octet-stream，
+ * 取文件那头只对图片、录音按原类型放出去，别的都是 attachment + sandbox，不会在本站直接打开执行
+ */
+export function 定类型(名: string, 字节: Uint8Array): { mime: string; tag: "聊天记录" | null } {
+  const 扩 = (名.toLowerCase().split(".").pop() ?? "").trim();
+  const 猜 = 扩展类型[扩];
+  if (猜 && 是图片(猜) && 图片魔数.some(([m, 对]) => m === 猜 && 对(字节))) return { mime: 猜, tag: null };
+  if (猜 && 是音频(猜)) return { mime: 猜, tag: null };
+  return { mime: "application/octet-stream", tag: "聊天记录" };
+}
+
+export type 挂结果 = { 序号: number; 名: string; 附件id: string }[];
+export type 没存 = { 序号: number; 名: string; 原因: string };
+
+export type 挂依赖 = {
+  /** 当前（发送人）能不能往这条跟进传附件：默认 认父记录 */
+  认权: (followUpId: string) => Promise<string | null>;
+  /** 已有几个 */
+  已有: (followUpId: string) => Promise<number>;
+  存: (x: { followUpId: string; name: string; mime: string; 字节: Uint8Array; tag: string | null }) => Promise<{ id: string }>;
+};
+
+/** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
+export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根()): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
+  const 清单 = new Map(读暂存清单(入站id, 根).map((x) => [x.序号, x]));
+  const 存了: 挂结果 = [];
+  const 没存: 没存[] = [];
+  const 序们 = [...new Set(要挂)].filter((n) => 清单.has(n));
+  if (!序们.length) return { 存了, 没存 };
+  const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
+  let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
+  for (const 序 of 序们) {
+    const x = 清单.get(序)!;
+    if (拒) { 没存.push({ 序号: 序, 名: x.名, 原因: 拒 }); continue; }
+    const 字节 = 读暂存字节(入站id, 序, 根);
+    if (!字节 || !字节.byteLength) { 没存.push({ 序号: 序, 名: x.名, 原因: "文件已经不在了" }); continue; }
+    const 超 = 超限说明(x.名, 字节.byteLength, 附件上限字节);
+    if (超) { 没存.push({ 序号: 序, 名: x.名, 原因: 超 }); continue; }
+    if (已有 >= 每条最多) { 没存.push({ 序号: 序, 名: x.名, 原因: `一条最多挂 ${每条最多} 个附件` }); continue; }
+    const { mime, tag } = 定类型(x.名, 字节);
+    const 不收 = 不收说明(x.名, mime, { followUpId }, tag);
+    if (不收) { 没存.push({ 序号: 序, 名: x.名, 原因: 不收 }); continue; }
+    try {
+      const a = await 依赖.存({ followUpId, name: x.名, mime, 字节, tag });
+      存了.push({ 序号: 序, 名: x.名, 附件id: a.id });
+      已有++;
+    } catch {
+      没存.push({ 序号: 序, 名: x.名, 原因: "存盘失败" });
+    }
+  }
+  return { 存了, 没存 };
+}
+
+/** 真实依赖（必须在 代某人跑(发送人) 里调）：权限走网页上传同一条链，落库后重算停表 / 无效标记 / 三态同网页上传 */
+export async function 真挂依赖(我: { id: string; name: string; email?: string | null; role?: string | null; title?: string | null; avatar?: string | null }): Promise<挂依赖> {
+  const [{ prisma }, { 存附件 }, { recordAudit }, { 认父记录 }] = await Promise.all([
+    import("@/lib/prisma"),
+    import("@/lib/attachments"),
+    import("@/lib/audit"),
+    import("@/app/api/attachments/access"),
+  ]);
+  return {
+    async 认权(followUpId) {
+      const 父 = await 认父记录({ followUpId }, true);
+      return "错" in 父 ? 父.错 : null;
+    },
+    已有: (followUpId) => prisma.attachment.count({ where: { followUpId } }),
+    async 存(x) {
+      const a = await 存附件(prisma, { 挂在: { followUpId: x.followUpId }, name: x.name, mime: x.mime, 字节: x.字节, userId: 我.id, tag: x.tag });
+      await recordAudit({ user: 我 as never, action: "create", entity: "Attachment", entityId: a.id, summary: `飞书转来的聊天记录：给沟通记录加了${x.tag ? `${x.tag}` : "图片"}「${x.name}」`, detail: { followUpId: x.followUpId, 名字: x.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
+      return a;
+    },
+  };
+}
+
+/** 挂完后收尾：重算停表、无效标记、三态（和网页上传同三件，出错吞掉） */
+export async function 挂后收尾(followUpId: string): Promise<void> {
+  try {
+    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态 }] = await Promise.all([
+      import("@/lib/prisma"),
+      import("./reply-overdue"),
+      import("./meaningless-dup"),
+      import("./tri-state-db"),
+    ]);
+    await 附件落库后重算停表(followUpId);
+    await 记无效标记(prisma, followUpId).catch(() => null);
+    const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } });
+    await 存沟通后重算三态(f?.customerId);
+  } catch (e) {
+    console.warn("[feishu-attach] 挂附件后重算没跑完", e instanceof Error ? e.message : "");
+  }
+}
+
+/** 撤掉一个已挂的附件：权限同网页删附件（认附件父记录 "删"）；返回 null = 删了，否则原因 */
+export async function 撤附件(附件id: string, 我: { id: string; name: string }, 限定跟进id: string): Promise<string | null> {
+  const [{ prisma }, { 删附件 }, { recordAudit }, { 认附件父记录 }, { 读大小 }] = await Promise.all([
+    import("@/lib/prisma"),
+    import("@/lib/attachments"),
+    import("@/lib/audit"),
+    import("@/app/api/attachments/access"),
+    import("@/lib/attachment-rules"),
+  ]);
+  // 只删挂在这条跟进上的（附件 id 来自库里的清单，这里再核一次）
+  const a = await prisma.attachment.findFirst({ where: { id: 附件id, followUpId: 限定跟进id } });
+  if (!a) return null;
+  const 父 = await 认附件父记录(a, "删");
+  if ("错" in 父) return 父.错;
+  await 删附件(prisma, a.id);
+  await recordAudit({ user: 我 as never, action: "delete", entity: "Attachment", entityId: a.id, summary: `飞书卡片取消勾选，删了${父.叫法}的附件「${a.name}」（${读大小(a.size)}）`, detail: { 名字: a.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
+  return null;
+}
