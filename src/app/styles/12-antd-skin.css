@@ -459,6 +459,9 @@
 .cr-saved { font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }
 .cr-miss { font-size: var(--fs-note); color: var(--danger-text); white-space: nowrap; }
 .ant-modal-footer > .cr-miss { margin-inline-end: 12px; } /* 编辑客户弹窗底栏的「还差 N 项」（小改 4），和新建弹窗同一个小签 */
+/* 服务端拒绝对不上某一格时，写在按钮上方一行（1215A-25）：底栏换行，整行右对齐；手机宽照样占满一行 */
+.ant-modal-footer:has(> .fm-foot-err) { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; }
+.ant-modal-footer > .fm-foot-err { flex: 0 0 100%; margin: 0 0 8px; text-align: left; }
 @media (max-width: 767px) { .cr-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 老客户新增项目（原型 cr.old）：挑中老客户后客户段收成一行；搜到的候选一行省略 */
 .cr-old { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 0; }

@@ -1,4 +1,6 @@
 import { 复盘在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 换合同合计 } from "./contracts-db";
+import { 多合同开着 } from "./contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
@@ -21,6 +23,7 @@ import { 待认领条件 } from "./pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 回款汇率开着 } from "./payment-fx-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -144,8 +147,10 @@ export async function 复盘概况of(
   const 人 = 负责人条件(范围);
   // 统计起算日（T-0220）：建档在起算日前的不进在跟 / 待认领 / 回款；没设 = 不加条件
   const 起算 = await 统计起算条件();
+  // 金额第二刀 C：「财务管理」开着，回款按各笔款到日汇率折本位币（只在本位币是 CNY 时）；关着一字不差
+  const 折算 = 回款汇率开着() && 本位币 === "CNY";
   const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : []), ...(起算 ? [起算] : [])] });
-  const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
+  const [在跟, 待认领, 计数, 分布, 钱们原, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
     prisma.project.count({ where: 圈(复盘在跟口径().在跟) }),
@@ -153,16 +158,18 @@ export async function 复盘概况of(
     复盘待办计数(范围, now),
     卡点分布of(me),
     prisma.project.findMany({
-      where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }] }),
-      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true } } },
+      where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }, ...(多合同开着() ? [{ entContracts: { some: { status: "生效" } } }] : [])] }),
+      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}) } } },
     }),
     将回公海of(范围, now.toDate(), me),
     生效组织规则(),
   ]);
   // E-1266：市场管理 / 渠道运营看的人：公海里的（本查询已排除）、下级建别人负责的项目，合同和回款不计入已回款 / 待回款
   const 名单 = await 新增金额遮名单(me);
+  // 多合同开着时合同金额取合计（关着原样返回、不查库）；读合同金额清单第 5 项
+  const 钱们 = await 换合同合计(钱们原);
   const 遮们 = 名单.size ? await 展开金额遮(名单, 钱们.map((r) => r.id)) : null;
-  const 回款 = 算回款(遮们 ? 钱们.filter((r) => !遮们.has(r.id)) : 钱们, 本位币);
+  const 回款 = 算回款(遮们 ? 钱们.filter((r) => !遮们.has(r.id)) : 钱们, 本位币, 折算);
   return {
     概况: {
       在跟,
@@ -172,6 +179,7 @@ export async function 复盘概况of(
       已回款: 回款.已回款,
       待回款: 回款.待回款,
       外币项目: 回款.外币项目,
+      ...(折算 ? { 回款折算: true as const, 无率笔数: 回款.无率笔数 ?? 0 } : {}),
       将回公海: 规则.超时回收.开 ? 回公海.提醒.总数 : null,
     },
     预警: 回公海.预警,

@@ -1,0 +1,51 @@
+/* 发票卡、回款凭证 / 财务确认（金额第二刀 B2 单）：一行省略号、金额右对齐千分位、作废灰显排最后；手机宽点击区 ≥44；不画硬边框、不用蓝色聚焦框 */
+.pi-sum { display: flex; align-items: baseline; gap: 12px; padding: 4px 0 8px; min-width: 0; }
+.pi-k { color: var(--text-muted); flex: none; }
+.pi-sum-v { display: flex; flex-direction: column; align-items: flex-end; margin-left: auto; min-width: 0; }
+.pi-amt { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.pi-empty, .pi-check, .pi-lock { color: var(--text-muted); padding: 4px 0 8px; overflow-wrap: anywhere; }
+.pi-check { color: var(--warning-text); }
+.pi-row { padding: 6px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
+.pi-row.is-void { color: var(--text-muted); }
+.pi-row.is-void .pi-amt { text-decoration: line-through; }
+.pi-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.pi-cur, .pi-date, .pi-st { white-space: nowrap; color: var(--text-muted); }
+.pi-by { flex: 1 1 64px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+.pi-ops { display: flex; gap: 2px; margin-left: auto; }
+.pi-why { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; padding-top: 2px; }
+.pi-add { margin-top: 8px; }
+.pi-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 8px; min-width: 0; }
+.pi-form > * { min-width: 0; }
+.pi-form-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pi-form > .fm-foot-err { flex: 1 1 100%; margin: 0; text-align: left; }
+.pi-miss { font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
+.pi-cross { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; flex: 1 1 100%; padding: 8px 12px; border: 1px solid var(--warning-border, var(--border)); border-radius: var(--r-card); }
+.pi-cross-title { color: var(--warning-text); }
+.pi-cross-list { margin: 0; padding-left: 18px; overflow-wrap: anywhere; }
+.pi-multi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; flex: 1 1 100%; }
+.pi-no-input { flex: 1 1 260px; max-width: 360px; }
+.pi-multi .ant-input-number { width: 150px; }
+.pi-multi-tip { flex: 1 1 100%; overflow-wrap: anywhere; }
+.pi-no { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pi-cell { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+.pf { min-width: 0; flex: 1 1 100%; }
+.pf-bar { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.pf-err { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; color: var(--danger-text); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
+.pf-fails { flex-basis: 100%; margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 2px; }
+.pf-list { list-style: none; margin: 0; padding: 0; }
+.pf-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 2px 0; }
+.pf-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-empty { color: var(--text-muted); padding: 2px 0; }
+.pp { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; flex: 1 1 100%; min-width: 0; }
+.pp-ok { color: var(--text-muted); font-size: var(--dt-aux, 12px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+@media (max-width: 767px), (pointer: coarse) {
+  .pi-ops .ant-btn, .pi-add, .pi-form .ant-btn, .pf-btn, .pp-btn, .pi-jump { min-height: var(--hit-touch); }
+  .pi-form .ant-select, .pi-form .ant-input-number, .pi-form .ant-picker { min-height: var(--hit-touch); }
+  .pi-form > * { flex: 1 1 100%; }
+  .pf-name { min-height: var(--hit-touch); display: inline-flex; align-items: center; }
+}
+
+/* 凭证退回 / 没凭证确认（金额第二刀 E-1300） */
+.pf-returned { color: var(--danger-text); font-size: var(--dt-aux, 12px); margin-left: 6px; overflow-wrap: anywhere; }
+.pp-owe { color: var(--danger-text); font-size: var(--dt-aux, 12px); }
+.pp-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); }

@@ -6,6 +6,7 @@
  */
 import { prisma } from "../prisma";
 import { 备注签订日期 } from "../report-query";
+import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 按展示金额分组 } from "@/lib/project/order-amount";
 import type { 条件, 查询规格 } from "./query";
 
@@ -89,7 +90,7 @@ export function 空则异常说明(合计: Record<string, number>, 只限异常:
  * 不靠提示语让模型自己在前 N 行里扣；没有订单行 = 空对象。只限异常且合计为空时换一句说明，不报 0 元。
  */
 export async function 订单金额合计(where: Record<string, unknown>, 只限异常: boolean, 开: boolean): Promise<{ 订单金额合计: Record<string, number>; 订单金额合计说明: string }> {
-  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开);
+  const 组 = await 按展示金额分组(prisma, { AND: [where, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }] } as never, ["currency"] as const, 开, 多合同开着());
   const 合计: Record<string, number> = {};
   for (const g of 组) if (g._sum.amount) 合计[g.currency] = Math.round((合计[g.currency] ?? 0) * 100 + Math.round(g._sum.amount * 100)) / 100;
   return { 订单金额合计: 合计, 订单金额合计说明: 空则异常说明(合计, 只限异常, 合计说明全量) };

@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Select, Space, Tag, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
-import { 币种选项, 默认币种 } from "@/lib/currency";
+import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
+import { 合同格有合同话 } from "@/lib/project/contract-card";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { dayjs, 成员选项, 独自一人, type 可选成员 } from "@/lib/utils";
@@ -55,6 +56,8 @@ export function ProjectEditModal({
   跑: 跑法;
   /** expectedDealAt：企业版才传（YYYY-MM-DD 或 null）；不传 = 不摆这格、不交 */
   p: {
+    /** 多合同开着且有合同行时合同金额一格只读（金额第二刀 H） */
+    合同卡?: { 合同们: readonly unknown[] };
     id: string; name: string; ownerId: string; amount: number; currency: string; remark: string | null; contactId: string | null; expectedDealAt?: string | null; channelId?: string | null;
     /** 企业版才传；不传 = 不摆、不交 */
     level?: string | null;
@@ -66,6 +69,8 @@ export function ProjectEditModal({
     所在地?: (客户地址 & { location: string | null }) | null;
     /** 企业版才传；不传 = 不摆、不交 */
     成交钱?: 项目成交钱;
+    /** 去勾选能力开关开着才传（金额第二刀 F）：居间费 / 其他费用摆不摆；不传 = 都摆。不摆的只是不显示，值照原样带回、不动库 */
+    费用显?: { 居间费: boolean; 其他费用: boolean };
     /** 企业版才传；里面哪个键没有 = 那一项不摆、不交 */
     项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
     /** 企业版、订单阶段才传（迁移 154，同交付卡）：备货状态、物流状态（现值 + 字典选项）、物流单号；不传 = 不摆、不交；没改的那格不交 */
@@ -148,6 +153,7 @@ export function ProjectEditModal({
     稿.丢掉();
     onClose();
   };
+  const 有合同行 = !!p.合同卡?.合同们.length;
   // 没传的不交：服务端按「没传 = 不动」处理（项目级别和地址改成）
   const 附带 = {
     ...(p.level !== undefined ? { level: 级别 } : {}),
@@ -155,7 +161,8 @@ export function ProjectEditModal({
     ...(p.项目标签 && 标签 !== (p.项目标签.值 ?? null) ? { projTag: 标签 } : {}),
     ...(p.bizLine !== undefined && 线 !== (p.bizLine ?? null) ? { 业务线: 线 } : {}),
     ...(p.所在地 ? { ...地址, location: 详细.trim() || null } : {}),
-    ...(钱 ? { ...钱, dealDemand: 钱.dealDemand.trim() || null } : {}),
+    // 多合同开着、项目有合同行：合同金额 / 币种只读（页面上那一格是合计，不是项目上那一格），不交，服务端也拦（金额第二刀 H）
+    ...(钱 ? { ...(有合同行 ? (({ contractAmount: _金额, contractCurrency: _币, ...其余钱 }) => 其余钱)(钱) : 钱), dealDemand: 钱.dealDemand.trim() || null } : {}),
     ...(新 && "painPoints" in 新 ? { painPoints: 痛点.trim() || null } : {}),
     ...(新?.contractStatus !== undefined ? { contractStatus: 合同 } : {}),
     // 备货、物流（迁移 154）：没改的不交（物流状态停用了还留着的那项不会被服务端拿去对字典）
@@ -247,14 +254,15 @@ export function ProjectEditModal({
           <AmountInput style={{ width: "100%" }} aria-label="定金金额" min={0} placeholder="待填写定金金额" currency={钱.depositCurrency} value={钱.depositAmount} onChange={(v) => 改钱({ depositAmount: v })} />
         </Space.Compact>
       ))}
-      {钱 && 行("合同金额", (
+      {钱 && 有合同行 && 行("合同金额", <span className="pc-cell"><span className="num">{金额(钱.contractAmount ?? 0, 钱.contractCurrency)}</span> <span className="pc-k">{合同格有合同话(p.合同卡!.合同们.length)}</span></span>)}
+      {钱 && !有合同行 && 行("合同金额", (
         <Space.Compact style={{ width: "100%" }}>
           <Select style={{ width: 140 }} aria-label="合同金额币种" value={钱.contractCurrency} options={币种选项()} onChange={(v) => 改钱({ contractCurrency: v })} showSearch optionFilterProp="label" />
           <AmountInput style={{ width: "100%" }} aria-label="合同金额" min={0} placeholder="待填写合同金额" currency={钱.contractCurrency} value={钱.contractAmount} onChange={(v) => 改钱({ contractAmount: v })} />
         </Space.Compact>
       ))}
-      {钱 && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
-      {钱 && 行("其他费用（与合同金额同币种）", <AmountInput className="cr-full" aria-label="其他费用" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.otherFee} onChange={(v) => 改钱({ otherFee: v })} />)}
+      {钱 && (p.费用显?.居间费 ?? true) && 行("居间费（与合同金额同币种）", <AmountInput className="cr-full" aria-label="居间费" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.brokerFee} onChange={(v) => 改钱({ brokerFee: v })} />)}
+      {钱 && (p.费用显?.其他费用 ?? true) && 行("其他费用（与合同金额同币种）", <AmountInput className="cr-full" aria-label="其他费用" min={0} placeholder="没有可不填" currency={钱.contractCurrency} value={钱.otherFee} onChange={(v) => 改钱({ otherFee: v })} />)}
       {新?.contractStatus !== undefined && 行("合同状态", <Select style={{ width: "100%" }} aria-label="合同状态" allowClear placeholder={未选占位} value={合同 ?? undefined} options={[不填项, ...(新.合同选项 ?? 种子下拉(合同状态们))]} onChange={(v?: string) => set合同(去不填(v))} />)}
       {货 && 行("备货状态", <Select style={满宽} aria-label="备货状态" allowClear placeholder={未选占位} value={备货 ?? undefined} options={[不填项, ...(货.备货选项 ?? 种子下拉(备货状态们))]} onChange={(v?: string) => set备货(去不填(v))} />)}
       {货 && 行("物流状态", <Select style={满宽} aria-label="物流状态" allowClear placeholder={未选占位} value={物流 ?? undefined} options={[不填项, ...货.物流状态.选项.map((v) => ({ value: v, label: v }))]} onChange={(v?: string) => set物流(去不填(v))} />)}

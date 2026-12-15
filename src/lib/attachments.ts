@@ -71,7 +71,8 @@ export function 分类条件(分类: string | null | undefined) {
 }
 
 export async function 列附件(db: PrismaClient, 挂在: 归属, 目录 = 附件目录(), 分类?: string | null): Promise<附件[]> {
-  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...分类条件(分类) }, orderBy: { createdAt: "asc" }, select: 选列 });
+  // 项目附件列表不带回款凭证 / 发票附件（它们另有鉴权，见 lib/project/proof-db.ts）；没有凭证附件时这两个条件恒真
+  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null } : {}), ...分类条件(分类) }, orderBy: { createdAt: "asc" }, select: 选列 });
   return 行们.map((r) => 给界面(r, 目录));
 }
 
@@ -135,7 +136,7 @@ export async function 附件个数(
     }
   }
   if (q.projectIds?.length) {
-    for (const g of await db.attachment.groupBy({ by: ["projectId"], where: { projectId: { in: q.projectIds } }, _count: { _all: true } })) {
+    for (const g of await db.attachment.groupBy({ by: ["projectId"], where: { projectId: { in: q.projectIds }, paymentId: null, invoiceId: null }, _count: { _all: true } })) {
       if (g.projectId) 项目.set(g.projectId, g._count._all);
     }
   }
@@ -160,7 +161,7 @@ export async function 联系人分类附件数(db: PrismaClient, contactIds: str
 /** 企业版项目附件分格（合同 / 方案 / 验收报告 / 其它，10-31；验收报告 11-08 M-必填-11）：这个项目每格几个。没分类的老附件算其它（同 分类条件） */
 export async function 项目分类附件数(db: PrismaClient, projectId: string): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
   const x = { 合同: 0, 方案: 0, 验收报告: 0, 其它: 0 };
-  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId }, _count: { _all: true } })) {
+  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null }, _count: { _all: true } })) {
     x[g.tag === "合同" || g.tag === "方案" || g.tag === "验收报告" ? g.tag : "其它"] += g._count._all;
   }
   return x;

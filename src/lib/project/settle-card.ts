@@ -4,6 +4,7 @@
  * 底价照现有可见规则：看得到提成卡的人（能看提成）+ 能填结算的人（财务名单、系统管理员；财务看不到提成卡，走 读结算底价）；别的角色底价 = null，界面不摆。
  * 提成金额一概不进这里（财务也看得到这块）。
  */
+import { 费用口径of } from "./invoiced-state";
 import type { Prisma } from "@/generated/prisma";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -16,6 +17,8 @@ export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
   settleAmount: number | null; settleCurrency: string | null; settleStatus: string | null; settleConfirmedById: string | null; settleConfirmedAt: Date | null;
   invoicedAmount: number | null;
+  /** 已开票金额的币种：有有效发票时是发票合计的币种（改写已开票列 带出），可能和合同币种不同（人民币合同只录了美元发票）；没有 = 取合同币种 */
+  已开币种?: string | null;
   /** 结局（异常状态不计提成，也不摆填结算 / 确认）；不传按没有 */
   result?: string | null;
 } & Partial<可开票底子>; // 可开票金额的底子（开票% 的分母）；老用例不传按空
@@ -31,13 +34,14 @@ export async function 结算格of(
   const 订单 = p.phase === "订单";
   const 状态 = p.settleStatus === "已确认" ? "已确认" : p.settleStatus === "待确认" ? "待确认" : null;
   const 能填 = 能填结算(me, org);
-  const 已开票币种 = p.contractCurrency || p.currency;
+  const 可开票币种 = p.contractCurrency || p.currency;
+  const 已开票币种 = p.已开币种 || 可开票币种;
   // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
   const 读 = 订单 && (能填 || 看得到提成卡) ? await 读结算底价(db, p.id) : null;
   // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
   const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
   const 异常 = p.result === 异常结局;
-  const 分母 = 开票比分母(p);
+  const 分母 = 开票比分母(p, 费用口径of());
   return {
     订单,
     金额: p.settleAmount,
@@ -48,7 +52,8 @@ export async function 结算格of(
     已开票金额: p.invoicedAmount,
     已开票币种,
     可开票金额: 分母,
-    开票比: 开票百分比(p.invoicedAmount, 分母, 已开票币种, 已开票币种),
+    可开票币种,
+    开票比: 开票百分比(p.invoicedAmount, 分母, 已开票币种, 可开票币种),
     底价,
     // 异常状态的项目不摆填结算 / 确认 / 补底价
     能填: 订单 && 能填 && !异常,

@@ -2,6 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
+import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
@@ -86,6 +87,8 @@ import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
 import { 结算开着 } from "./settle-switch";
+import { 合同格被占话 } from "./contract-card-db";
+import { 改写合同列 } from "./contracts-db";
 import { 订单预计金额只读话 } from "./settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
@@ -634,6 +637,8 @@ export async function 删项目(me: 谁, projectId: string): Promise<结果 & { 
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (!能管项目(me, p, org)) return { ok: false as const, error: "只有项目负责人、老板或主管能删项目" };
+    // 有已确认回款的项目不能彻底删（E-1309 2；这条是不走回收站的直接删，企业版开着软删时走上面那条进回收站）
+    if ((await 有已确认回款的项目(tx, [p.id])).size) return { ok: false as const, error: 有已确认回款话 };
     await tx.project.delete({ where: { id: p.id } });
     // 删掉的项目不算进客户状态（删光了 = 清空）
     await 跟着项目重算(tx, 状态开, [p.customerId]);
@@ -842,6 +847,9 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (!变了.length) return { ok: true as const, 变了 };
     // 「财务管理」开着：订单阶段的预计成交金额（金额 + 币种）只读（金额第一刀 E-1250 回 2）；赢单前照旧。编辑框、卡片就地改、详情内联、首页 AI 都经这里
     if (结算开着() && p.phase === "订单" && (变了.includes("amount") || 变了.includes("currency"))) return { ok: false as const, error: 订单预计金额只读话 };
+    // 多合同开着、项目已有合同行：项目上的合同金额 / 币种只读，合同要在合同卡里改（金额第二刀 H；关着不查）
+    const 合同占 = await 合同格被占话(tx, p.id, 变了);
+    if (合同占) return { ok: false as const, error: 合同占 };
     // 改负责人 = 转让，要 能转让项目；别的字段 = 编辑内容，要 能管项目（11-01：总管理、上级能转不能改；11-02：负责人本人能改，也能把自己的转出去）
     if (变了.includes("ownerId") && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
@@ -2313,11 +2321,13 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     // 物流状态里算「已签收」的名字（客户 11-19 定稿）：按字典默认项 id 认，改了名也认
     签收已读 ?? 已签收物流状态(tx),
   ]);
+  // 多合同开着、有有效合同行：合同金额取合同合计（项目那一格空着也算有）；关着原数组、不查库（金额第二刀 B2）
+  const 合同后 = (await 改写合同列([{ id: p.id, contractAmount: p.contractAmount, contractCurrency: null, currency: null }]))[0];
   return {
     项目: {
       node: p.node, contactId: p.contactId, nextStepAt: p.nextStepAt, expectedDealAt: p.expectedDealAt, amount: p.amount, remark: p.remark, acceptancePassed: p.acceptancePassed, demandStatus: p.demandStatus ?? null, assignMode: p.assignMode ?? null,
       name: p.name, channelId: p.channelId, addrCountry: p.addrCountry, level: p.level, projTag: p.projTag, dealDemand: p.dealDemand, nextStepText: p.nextStepText,
-      contractAmount: p.contractAmount, depositAmount: p.depositAmount, balanceSettled: p.balanceSettled,
+      contractAmount: 合同后.contractAmount ?? null, depositAmount: p.depositAmount, balanceSettled: p.balanceSettled,
       stockStatus: p.stockStatus, logisticsStatus: p.logisticsStatus, trackingNo: p.trackingNo,
       budgetLevel: p.budgetLevel, priceSense: p.priceSense, decisionChain: p.decisionChain, purchaseCycle: p.purchaseCycle, productFit: p.productFit,
       valueFit: p.valueFit, decisionReach: p.decisionReach, competitor: p.competitor, deployFit: p.deployFit, siteStatus: p.siteStatus,

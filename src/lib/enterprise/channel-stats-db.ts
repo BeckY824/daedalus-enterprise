@@ -20,7 +20,8 @@ import { 列表里的项目, 公海名单条件 } from "@/lib/project/list";
 import { 算分期统计, type 分期统计, type 看板区间 } from "./channel-dash";
 import { 是补建, 不进统计, 补建批次 } from "@/lib/project/system-created";
 import { 待认领的ids } from "@/lib/project/pending-claim-db";
-import { 合计金额, 待核算数, 结算金额列 } from "@/lib/project/order-amount";
+import { 合计金额, 待核算数, 订单展示金额含来源, 结算金额列 } from "@/lib/project/order-amount";
+import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 金额遮角色, 项目金额遮, 清订单展示钱 } from "@/lib/project/amount-mask";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -61,7 +62,7 @@ export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnTy
 async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
   if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>() };
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
-  const [行, 落点, 投入们] = await Promise.all([
+  const [行0, 落点, 投入们] = await Promise.all([
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids),
       select: {
@@ -78,11 +79,13 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
     // kind：消耗 / 充值。能力注册表 src/lib/capability.ts 由 L3 交，交之前新入口认企业版()；阶段 1 不在这里改口径（没标种类当消耗，和加列前同一个数）
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
   ]);
+  // 多合同开着：订单取合同合计，别的币种各进各的累计成交（金额第二刀 G；关着原样、不多一句查询）
+  const 行 = await 换合同合计(行0);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());
   // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，金额、合同金额清零（单数照算）；销售管理等不变，两张图共用这一份
   if (看的人) {
     const org = await 权限组织();
-    if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) Object.assign(p, 清订单展示钱);
+    if (金额遮角色(org, 看的人.id)) for (const p of 行) if (项目金额遮(看的人, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: p.members.map((m) => m.userId) })) Object.assign(p, 清订单展示钱, { 别币: [] });
   }
   // 待认领（E-564）不进统计，单列个数：只有补建批次 / 标了待认领的行才再查一趟（待认领的ids，已含「还在走」限定），大多数渠道不多查；点进去才对得上列表上带小标的那几个
   // IN 一段不超过 400 个（SQLite 变量上限 999）：补建批次的行可能上千
@@ -95,6 +98,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
 function 统计项目们({ 行, 落点, 待认领们 }: 渠道底): 统计用项目[] {
   const 开 = 结算开着();
   return 行.map((p) => ({
+    ...(p.别币?.length && 订单展示金额含来源(p, 开).来源 === "合同" ? { 别币: p.别币 } : {}),
     channelId: 项目算哪个渠道(p.channelId, p.customer.channelId), phase: p.phase, result: p.result, amount: 合计金额(p, 开).数, currency: 合计金额(p, 开).币种, ...(待核算数(p, 开) ? { amountPending: true } : {}), createdAt: p.createdAt,
     ...(是补建(p) ? { 补建: true } : {}),
     ...(待认领们.has(p.id) ? { 待认领: true } : {}),

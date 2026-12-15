@@ -160,8 +160,8 @@ export default function TrashTab() {
             render: (v: string, r) => (
               <>
                 {smartTime(new Date(v))}
-                <Typography.Text type={r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
-                  还剩 {r.剩几天} 天
+                <Typography.Text type={!r.有已确认回款 && r.剩几天 <= 3 ? "danger" : "secondary"} style={{ display: "block", fontSize: 12 }}>
+                  {r.有已确认回款 ? "有已确认的回款，不会自动清" : `还剩 ${r.剩几天} 天`}
                 </Typography.Text>
               </>
             ),

@@ -76,6 +76,7 @@ async function 清空() {
   await prisma.entCustomerStateLog.deleteMany();
   await prisma.entProjectCold.deleteMany();
   await prisma.entShareConfirm.deleteMany();
+  await prisma.entFxRate.deleteMany(); // 汇率缓存（金额第二刀 A 单）：不挂项目，单独清；合同、发票随项目级联
   // 自引用先断开，否则删学员时互相牵制
   await prisma.customer.updateMany({
     data: { referrerCustomerId: null, attributionCustomerId: null },

@@ -127,7 +127,8 @@ export function 判一句(stmt, 新 = { 表: new Set(), 列: new Set() }) {
   if (/^CREATE (TEMP |TEMPORARY )?TABLE IF NOT EXISTS\b/i.test(t)) return null;
   if (/^CREATE VIRTUAL TABLE IF NOT EXISTS\b/i.test(t)) return null;
   if (/^CREATE INDEX IF NOT EXISTS\b/i.test(t)) return null;
-  const 唯一 = t.match(/^CREATE UNIQUE INDEX IF NOT EXISTS \S+ ON (\S+?)\s*\((.*)\)$/i);
+  const 唯一 = t.match(/^CREATE UNIQUE INDEX IF NOT EXISTS \S+ ON (\S+?)\s*\((.*?)\)(?:\s*WHERE\b.*)?$/i);
+  // 带 WHERE 的（只管一部分行）和不带的同一规矩：建在这次的新表 / 新列上才放行
   if (唯一) {
     const 表 = 名(唯一[1]);
     const 列们 = 唯一[2].split(",").map((x) => x.trim());

@@ -24,6 +24,9 @@ import type { 项去向 } from "@/lib/project/profile-receipts";
 import type { 撤销指引 } from "@/lib/project/profile-undo-hint";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
+import { PayFxLine, PayFxSum } from "./PaymentFx";
+import { PayProof, PayRevokeOnly } from "./PayProof";
+import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/project/proof-card";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 项目画像（企业版 P11）：各项字典（10-31 起十二项，见 项目画像项）（所在地、级别在编辑项目框里改）。选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示不出来） */
@@ -240,9 +243,11 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
  * 「回款」卡（2026-10-31，迁移 100）：一笔一行（时间、币种、金额），上面写当前回款（按币种加，不换汇）。
  * 只加、删：记错了删掉重记。能改 = 能改这个项目；字段权限「商机金额」锁了的，服务端拦并回一句人话
  */
-export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同 }: { projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null }) {
+export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口 }: { projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
   const 卡名 = useCardName();
   const router = useRouter();
+  // 删 / 记只认这一个：能改项目的人，或服务端按「财务名单 + 凭证开着」算好的 能管回款；不放宽 能改（汇率、提示等别处仍只看 能改）
+  const 管回款 = 能改 || !!凭证?.能管回款;
   const [问后果, 后果框] = useConsequence();
   const [日, set日] = useState<string | null>(dayjs().format("YYYY-MM-DD"));
   const [币, set币] = useState(默认币 ?? 默认币种);
@@ -295,14 +300,18 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
     <Card title={计数题(卡名("回款"), 回款们.length)}>
       {/* 卡片改进：「当前回款」和项目资料同一套字段行（标签 68 列、值离卡左 92） */}
       <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}</div>
+      <PayFxSum 们={回款们} />
       {回款们.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0", borderTop: "1px solid var(--line-soft)" }}>
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{金额(x.amount, x.currency)}</span>
-          {能改 && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
+          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
+          <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
+          {凭证 && <PayProof paymentId={x.id} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
+          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}
-      {能改 && (
+      {管回款 && (
         <Space wrap style={{ marginTop: 8 }}>
           <DatePicker aria-label="回款时间" allowClear={false} value={日 ? dayjs(日, "YYYY-MM-DD") : null} onChange={(v) => set日(v ? v.format("YYYY-MM-DD") : null)} />
           <Select aria-label="回款币种" showSearch style={{ width: 130 }} value={币} options={币种选项()} onChange={(v: string) => set币(v)} />

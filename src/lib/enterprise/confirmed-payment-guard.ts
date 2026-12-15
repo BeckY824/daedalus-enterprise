@@ -1,0 +1,69 @@
+/**
+ * 有已确认回款的项目 / 客户不能彻底删（金额第二刀 E-1309 第 2 题选 A、E-1310：「手动和自动都不删」，删客户连带删项目也拦）。
+ * 「已确认」只看回款的确认时刻（EntProjectPayment.confirmedAt 非空），不拿结算状态凑。
+ * 只拦「彻底」：移进回收站、从回收站还原都不受影响。已确认回款只有在财务管理 / 凭证开着时才会产生，所以开关一直关着的实例里这里永远查不到行 = 和以前一样。
+ * 入口：回收站手动彻底删（soft-delete.ts 彻底删除）、30 天到期自动清（清过期）、不走回收站的真删客户（customers/actions.ts 搬走并删）。
+ * 查的时候连回收站里的（已软删的）项目一起看，所以包在 看全部 + 看已删 里。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "../team-scope";
+import { 分段查 } from "../sql-chunk";
+import { 看已删 } from "./soft-delete-core";
+
+type Tx = Prisma.TransactionClient;
+export const 有已确认回款话 = "有已确认的回款，不能彻底删除";
+
+/** 这些项目里，有已确认回款的项目 id */
+export async function 有已确认回款的项目(db: Tx, projectIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!projectIds.length) return 出;
+  for (const r of await 分段查([...new Set(projectIds)], (s) => 看全部(() => 看已删(() => db.entProjectPayment.findMany({ where: { projectId: { in: s }, confirmedAt: { not: null } }, select: { projectId: true } }))))) 出.add(r.projectId);
+  return 出;
+}
+
+/** 这些客户里，名下（含回收站里的）有项目带已确认回款的客户 id：删客户连带删项目，一样拦 */
+export async function 有已确认回款的客户(db: Tx, customerIds: readonly string[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  if (!customerIds.length) return 出;
+  for (const r of await 分段查([...new Set(customerIds)], (s) => 看全部(() => 看已删(() => db.entProjectPayment.findMany({ where: { confirmedAt: { not: null }, project: { customerId: { in: s } } }, select: { project: { select: { customerId: true } } } }))))) {
+    if (r.project?.customerId) 出.add(r.project.customerId);
+  }
+  return 出;
+}
+
+/**
+ * 回收站「留不留」的唯一判法（审后改 2 / 3 / 4）：到期自动清（清过期）和回收站列表的旗都走这里，不各写一份。
+ * 留客户 = 已在回收站的客户里，名下有项目带已确认回款的；留项目 = 自己有已确认回款，或所属客户被留住。
+ */
+export type 留住 = { 留客户: Set<string>; 留项目: Set<string> };
+/** 入参：客户 id 只传「已在回收站」的；项目带上所属客户 id。每项最多 ceil(n/500) 句 SQL，不逐条查 */
+export async function 算留住(db: Tx, 入: { 客户: readonly string[]; 项目: readonly { id: string; customerId: string }[] }): Promise<留住> {
+  const 留客户 = await 有已确认回款的客户(db, 入.客户);
+  const 留项目 = await 有已确认回款的项目(db, 入.项目.map((p) => p.id));
+  for (const p of 入.项目) if (留客户.has(p.customerId)) 留项目.add(p.id);
+  return { 留客户, 留项目 };
+}
+/** 一行（客户 / 项目 / 联系人 / 沟通）该不该留：客户已在回收站且被留住，或它挂的项目被留住 */
+export function 被留住(l: 留住, x: { 客户?: { id: string; 也删了: boolean } | null; 项目id?: string | null }): boolean {
+  return !!(x.客户?.也删了 && l.留客户.has(x.客户.id)) || !!(x.项目id && l.留项目.has(x.项目id));
+}
+
+/**
+ * 回收站里可能被留住的（列表用来补取「过了 30 天仍留着」的行）：已确认回款挂在回收站的项目上、或回收站的客户名下。
+ * 只是候选，最终谁留由 算留住 判；一句 SQL，行数 = 回收站里带已确认回款的项目数（很小）
+ */
+export async function 留住候选(db: Tx): Promise<{ 客户: string[]; 项目: { id: string; customerId: string }[] }> {
+  const 行 = await 看全部(() => 看已删(() => db.entProjectPayment.findMany({
+    where: { confirmedAt: { not: null }, OR: [{ project: { deletedAt: { not: null } } }, { project: { customer: { deletedAt: { not: null } } } }] },
+    select: { project: { select: { id: true, customerId: true, deletedAt: true, customer: { select: { deletedAt: true } } } } },
+  })));
+  const 客户 = new Set<string>();
+  const 项目 = new Map<string, string>();
+  for (const r of 行) {
+    const p = r.project;
+    if (!p) continue;
+    项目.set(p.id, p.customerId);
+    if (p.customer?.deletedAt) 客户.add(p.customerId);
+  }
+  return { 客户: [...客户], 项目: [...项目].map(([id, customerId]) => ({ id, customerId })) };
+}

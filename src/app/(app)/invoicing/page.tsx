@@ -1,5 +1,5 @@
 import { requireUser } from "@/lib/auth";
-import { 读开票页, 读页码 } from "@/lib/project/invoice-list";
+import { 读开票页, 读页码, 开票状态们 } from "@/lib/project/invoice-list";
 import NoAccessPage from "@/components/NoAccessPage";
 import { 权限组织 } from "@/lib/enterprise/org";
 import InvoicingView from "./InvoicingView";
@@ -24,7 +24,9 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       每页={r.每页}
       能勾={r.能勾}
       有开票金额列={r.有开票金额列}
-      条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: sp.status === "yes" || sp.status === "no" ? sp.status : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
+      去勾选={r.去勾选}
+      费用显={r.费用显}
+      条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: (开票状态们 as readonly string[]).includes(sp.status ?? "") ? (sp.status ?? "") : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );
 }

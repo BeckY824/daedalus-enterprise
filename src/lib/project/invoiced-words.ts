@@ -24,4 +24,16 @@ export type 已开票记录 = { id: string; 何时: string; 谁: string; 文: st
  * 项目详情要的那一格：勾没勾、谁何时、我能不能勾、能不能取消（不能 = 那一句，悬停写）。
  * 记录：最近几条勾 / 撤回（E-373 ③：勾了别人名下的项目，负责人打开项目能看到谁勾的）；没有不传
  */
-export type 已开票格 = { 勾了: boolean; 谁: string | null; 何时: string | null; 能勾: boolean; 取消不给: string | null; 记录?: 已开票记录[] };
+export type 已开票格 = {
+  勾了: boolean; 谁: string | null; 何时: string | null; 能勾: boolean; 取消不给: string | null; 记录?: 已开票记录[];
+  /** 去勾选开着（金额第二刀 D）：界面不摆勾选框，只读显示「已开票 / 未开票」；原来勾过但没填已开票金额的带这句话 */
+  按金额?: true; 原勾没填金额?: string;
+};
+
+/** 旧勾过已开票、但没填已开票金额的标注（去勾选开着时，开票页、项目详情标出来，不静默丢） */
+export const 原勾没填金额话 = "原来勾过已开票，没填金额";
+
+/** 开票页筛选的四档（按已开票金额算）：未开 / 部分 / 已开满 / 币种不同 */
+export const 开票三态们 = ["none", "partial", "full", "currency"] as const;
+export type 开票三态 = (typeof 开票三态们)[number];
+export const 开票三态字: Record<开票三态, string> = { none: "未开", partial: "部分", full: "已开满", currency: "币种不同" };

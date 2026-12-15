@@ -26,6 +26,7 @@ import { 后售项目们 } from "@/lib/project/after-sale";
 import { 后售培育名 } from "@/lib/project/stage-dict";
 import { 结算金额列 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 改写合同列 } from "@/lib/project/contracts-db";
 
 type 列表项目 = { id: string; name: string; phase: string; node: string; result: string | null; pooledAt: Date | null; createdAt?: Date };
 
@@ -37,11 +38,12 @@ type 列表项目 = { id: string; name: string; phase: string; node: string; res
 export async function 客户页项目列表(me: SessionUser, customerId: string) {
   // F-057：回避名单（退过上千个项目的人）不塞进 notIn（过 SQLite 参数上限 P2029）：先取这位客户的项目（量小），在内存里去掉回避的
   const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
-  const 行 = await prisma.project.findMany({
+  // 订单金额读合同合计（多合同开着时；关着原样返回、不查库），和看板、开票页同一个数
+  const 行 = await 改写合同列(await prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
     select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
-  });
+  }));
   return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
 }
 

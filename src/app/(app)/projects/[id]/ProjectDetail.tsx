@@ -83,7 +83,8 @@ import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../.
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
 import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
-import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
+import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
+import ProjectInvoicedRow from "./ProjectInvoicedRow";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
@@ -116,6 +117,10 @@ import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import CoachTopics, { StartReviewButton } from "./CoachTopics";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
+import { ProjectContractsCard, 合同卡落点, 合同格 } from "./ProjectContractsCard";
+import { ProjectInvoiceCard, 发票卡落点 } from "./ProjectInvoiceCard";
+import type { 凭证卡数据 } from "@/lib/project/proof-card";
+import type { 合同卡数据 } from "@/lib/project/contract-card";
 import { ProjectAttachmentsCard, ProjectPaymentsCard, ProjectProfileCard, type 沟通附件组, type 项目画像 } from "./ProjectExtras";
 import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project/detail-search";
 import type { 回款 } from "@/lib/project/payment-db";
@@ -311,6 +316,8 @@ export type 项目详情 = {
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
+  /** 去勾选能力开关开着才传（金额第二刀 F）：居间费 / 其他费用摆不摆、扣不扣；不传 = 都摆都扣 */
+  费用显?: { 居间费: boolean; 其他费用: boolean };
   /** 企业版「结算」（金额第一刀·界面，lib/project/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
   结算?: 结算格;
   /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
@@ -353,16 +360,17 @@ export type 项目详情 = {
   项目附件?: { 合同: number; 方案: number; 验收报告?: number; 其它: number; 只读: boolean };
   /** 企业版项目回款（10-31，迁移 100）：一笔一行；项目卡上写「当前回款」= 按币种加 */
   回款们?: 回款[];
+  /** 金额第二刀 C：回款卡上能不能手填 / 补汇率（财务名单、系统管理员；财务管理关着不传） */
+  回款汇率能改?: boolean;
+  /** 多合同开着且有权看合同金额才有（金额第二刀 H，lib/project/contract-card-db.ts）；关着不传 */
+  合同卡?: 合同卡数据;
+  /** 金额第二刀 B2：发票卡 + 回款凭证 / 确认（凭证开着且有权看合同金额才有；关着不传） */
+  凭证卡?: 凭证卡数据;
+  撤销确认入口?: string[]; // 凭证关着、财务管理开着时，系统管理员能撤销的已确认回款 id（没有就不传）
 };
 
 /** 项目卡「线索验证」结果的颜色（11-01 六个叫法） */
 const 行样: React.CSSProperties = { display: "flex", gap: 12, alignItems: "center", marginBottom: 8, minWidth: 0 };
-/** 「已开票」那一格后面的「谁 · 何时 / 未开票」灰字（行内样式闸门：用模块常量） */
-const 开票人样: React.CSSProperties = { color: "var(--text-muted)" };
-/** 已开票变更记录一条：「何时 谁 标为已开票（负责人 X；原来 Y 何时 勾的）」 */
-const 开票记录字 = (r: 已开票记录) => `${fmtDateTime(r.何时)} ${r.谁} ${r.文}${r.因.length ? `（${r.因.join("；")}）` : ""}`;
-/** 「已开票」后面那句：勾了写谁 · 何时，没勾写「未开票」 */
-const 开票字 = (g: 已开票格) => (g.勾了 ? [g.谁 ?? "已不在的成员", g.何时 ? fmtDateTime(g.何时) : null].filter(Boolean).join(" · ") : "未开票");
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
 const 订单预计灰样: React.CSSProperties = { color: "var(--text-muted)" };
 /** 详情页顶上提示条和下面隔开（行内样式闸门：新加的提示条用模块常量） */
@@ -812,7 +820,7 @@ export default function ProjectDetail({
   // 往前推另外的关：直属上级才推（p.不给推）、线索验证缺有效沟通
   const 往前不了 = p.不给推 ?? (卡有效沟通 ? 缺有效沟通话! : undefined);
   // 配了必填：缺着必填谁都不能往前推（客户 11-19 定稿，全员统一）；填齐了（占位值不算）照样能推（M-节点-05/09）
-  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.成交钱.brokerFee, 其他费用: p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
+  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.费用显?.居间费 === false ? null : p.成交钱.brokerFee, 其他费用: p.费用显?.其他费用 === false ? null : p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
   const 缺必填 = p.必填?.还差.length ? `还差必填：${p.必填.还差.map(必填叫法).join("、")}；补齐再推` : undefined;
   const 推不了 = 动不了 ?? 往前不了 ?? 缺必填
     ?? (下 ? undefined : p.result ? "先改回某个进程再往前推" : "这是最后一个进程了，接下来点结局");
@@ -1680,14 +1688,14 @@ export default function ProjectDetail({
             <ProjectInlineField<钱格值>
               名="合同金额"
               值={{ 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 }}
-              能改={字段能改("商机金额")}
+              能改={字段能改("商机金额") && !p.合同卡?.合同们.length}
               回车存
-              显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
+              显示={(v) => (p.合同卡?.合同们.length ? 合同格(钱字(金额(v.数 ?? 0, v.币)), p.合同卡.合同们.length) : v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
               存={(v) => 存钱格("合同金额", v)}
               编辑器={钱编辑器("合同金额")}
             />
           </div>
-          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
+          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
             <div key={列} {...资料行()}>
               <span {...键}>{名}</span>
               <ProjectInlineField<钱格值>
@@ -1705,13 +1713,13 @@ export default function ProjectDetail({
           <div {...资料行()}>
             <span {...键}>可开票金额</span>
             {(() => {
-              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
-              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
+              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null }, p.费用显?.居间费 === undefined ? undefined : p.费用显);
+              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : (p.费用显 ? `合同金额${p.费用显.居间费 ? " − 居间费" : ""}${p.费用显.其他费用 ? " − 其他费用" : ""}` : "合同金额 − 居间费 − 其他费用")}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
             })()}
           </div>
           </>)}
           {/* 结算块（金额第一刀·界面）：订单阶段才摆；「财务管理」关着不传 = 不摆。不跟着上面的折叠走（财务要在空项目上填） */}
-          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} />}
+          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} 发票只读={p.凭证卡?.发票卡.有有效发票} />}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1760,39 +1768,9 @@ export default function ProjectDetail({
           )}
         </>
       )}
-      {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
-          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
+      {/* 已开票一行（12-15 第三批；去勾选后只读，金额第二刀 D）：各阶段都摆，逻辑在 ProjectInvoicedRow.tsx */}
       {p.已开票 && !p.钱不给 && (
-        <div {...资料行()} data-testid="proj-invoiced">
-          <span {...键}>已开票</span>
-          {/* 悬停原因挂在外面这层：灰着的 input 不出 title */}
-          <span title={p.已开票.勾了 ? p.已开票.取消不给 ?? undefined : p.已开票.能勾 ? undefined : 不能标已开票话} data-testid="proj-invoiced-box">
-            <Checkbox
-              aria-label="已开票"
-              checked={p.已开票.勾了}
-              disabled={忙 || (p.已开票.勾了 ? !!p.已开票.取消不给 : !p.已开票.能勾)}
-              onChange={(e) => 问已开票(p.已开票!, e.target.checked)}
-            />
-          </span>
-          <span className="proj-one" style={开票人样} title={开票字(p.已开票)} data-testid="proj-invoiced-by">{开票字(p.已开票)}</span>
-          {/* 变更记录（E-373 ③）：最近几条谁勾 / 撤回、负责人是谁；负责人打开自己的项目就看得到别人勾的。点开（手机没有悬停），框样式同「完成节点」补填框 */}
-          {!!p.已开票.记录?.length && (
-            <Popover trigger="click" placement="bottomRight" arrow={false} destroyOnHidden classNames={{ root: "pd-fill-pop" }}
-              content={(
-                <div className="pd-fill-pop-body" data-testid="proj-invoiced-log-list">
-                  <div className="pd-fill-pop-t">已开票变更记录（最近 {p.已开票.记录.length} 条）</div>
-                  {p.已开票.记录.map((r) => <div key={r.id} className="muted">{开票记录字(r)}</div>)}
-                  {/* 只摆最近几条：全部的在客户名下那一行的「历史变更」（同一页的入口，点它就是；受限客户详情没有入口、不摆） */}
-                  {嵌入 && !嵌入.进程变更卡 && (
-                    <Button type="link" size="small" className="proj-inv-all" data-testid="proj-invoiced-log-all"
-                      onClick={() => document.querySelector<HTMLButtonElement>('[data-testid="history-entry"]')?.click()}>全部见历史变更</Button>
-                  )}
-                </div>
-              )}>
-              <Button type="link" size="small" data-testid="proj-invoiced-log" aria-haspopup="dialog">变更记录</Button>
-            </Popover>
-          )}
-        </div>
+        <ProjectInvoicedRow 格={p.已开票} 发票跳={p.凭证卡?.发票卡.有有效发票 ? () => 定位到模块(发票卡落点) : undefined} 忙={忙} 问={问已开票} 行属性={资料行()} 键={键} 全见入口={!!嵌入 && !嵌入.进程变更卡} />
       )}
       {p.企业版 && (
         <div {...资料行()}>
@@ -2318,7 +2296,9 @@ export default function ProjectDetail({
       去看={去看沟通}
     />
   );
-  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
+  const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
+  const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} />;
+  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
 
   const 领取钮 = (
     <>
@@ -2491,7 +2471,7 @@ export default function ProjectDetail({
           open
           onClose={() => set编辑开着(false)}
           跑={跑}
-          p={{ id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
+          p={{ 合同卡: p.合同卡, id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
           候选={候选}
           联系人们={联系人们}
           渠道们={p.企业版 ? p.渠道们 : undefined}
@@ -2674,6 +2654,8 @@ export default function ProjectDetail({
               {折("项目资料", 项目卡)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
+              {折(卡名("合同"), 合同卡, 合同卡落点)}
+              {折(卡名("发票"), 发票卡, 发票卡落点)}
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
@@ -2725,6 +2707,8 @@ export default function ProjectDetail({
               <ProjectFold id="project-follow" 名="沟通" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
               {卡点区 && <ProjectFold id="project-blockers" 名="卡点" 开={卡点开} set开={set卡点开} 锁开={搜着} 控制="project-blockers-body" 连体>{卡点区}</ProjectFold>}
               {折("项目附件", 附件卡, "project-attachments-fold")}
+              {折("合同", 合同卡, 合同卡落点)}
+              {折("发票", 发票卡, 发票卡落点)}
               {折("回款", 回款卡, "project-payments-fold")}
             </div>
             <aside className="proj-side" aria-label="项目资料">

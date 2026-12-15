@@ -6,9 +6,14 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
+import { 换合同合计, 合同金额们of } from "@/lib/project/contracts-db";
+import { 换已开票合计 } from "@/lib/project/proof-db";
+import { 别币种们 } from "@/lib/project/contracts";
+import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 订单展示金额含来源, 合计金额, 是无合同单, 结算金额列, 合计金额列of } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售条件, 后售项目们 } from "@/lib/project/after-sale";
@@ -82,7 +87,7 @@ import { explain_system_usage } from "./usage-tool";
 import { 常用沟通方式of } from "../follow-habit-db";
 
 /** E-846 创建人只读视图里不给的列（项目表）：钱、合同状态、已开票（E-1122） */
-const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt", "settleAmount", "settleCurrency", "settleStatus", "invoicedAmount"]);
+const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "brokerFee", "otherFee", "contractStatus", "invoiced", "invoicedAt", "settleAmount", "settleCurrency", "settleStatus", "invoicedAmount", "合同合计其他币种", "已开票其他币种"]);
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
@@ -936,7 +941,7 @@ export const TOOLS: Tool[] = [
       */
       // 仅记录用的（X-147，还停在潜客培育）同样照列、不计入（不进统计 = 历史分析 + 仅记录用）
       const 计数where = 并条件(where, 不进统计);
-      const [total, 各阶段, 回填数, rows] = await Promise.all([
+      const [total, 各阶段, 回填数, rows0] = await Promise.all([
         prisma.project.count({ where: 计数where }),
         prisma.project.groupBy({ by: ["phase"], where: 计数where, _count: { _all: true } }),
         prisma.project.count({ where: 并条件(where, { OR: [历史分析的, 仅记录用的] }) }),
@@ -948,6 +953,8 @@ export const TOOLS: Tool[] = [
           },
         }),
       ]);
+      // 多合同开着：合同金额取合同合计（一句；关着原样、不查库），别的币种在 别币（金额第二刀 G）
+      const rows = await 换合同合计(rows0);
       const [人, 可见, 后售们] = await Promise.all([
         prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),
         看得到的客户(rows.map((p) => p.customerId)),
@@ -972,7 +979,7 @@ export const TOOLS: Tool[] = [
       const 合计们 = 词
         ? (() => {
             const 合: Record<string, number> = {};
-            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p, 开); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; }
+            for (const p of 计入) if (p.phase === "订单" && p.result !== "异常状态") { const m = 合计金额(p, 开); if (m.数) 合[m.币种] = Math.round(((合[m.币种] ?? 0) + m.数) * 100) / 100; if (!仅创.has(p.id) && 钱of(p).来源 === "合同") for (const 别 of p.别币 ?? []) if (别.数) 合[别.币种] = Math.round(((合[别.币种] ?? 0) + 别.数) * 100) / 100; }
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
         : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态", 开);
@@ -1306,7 +1313,7 @@ export const TOOLS: Tool[] = [
         映射.部门.set(n, 们.map((d) => d.id));
       }
 
-      const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(规格, ctx.b)}`;
+      const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(规格, ctx.b)}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
       const compiled = 编译(await 状态条件换值(规格), ctx.b, 映射);
       const { orderBy, take } = compiled;
       let where = compiled.where;
@@ -1478,6 +1485,19 @@ export const TOOLS: Tool[] = [
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
+      // 多合同开着、查项目表：有合同行的项目，行里「合同金额 / 合同币种」换成合同合计的主币种那份，别的币种另写一列（金额第二刀 G；关着不进来、不多一句查询）
+      if (规格.表 === "项目" && 多合同开着() && rows.length) {
+        const 合同们 = await 合同金额们of(rows.map((r) => ({ id: String(r.id), contractAmount: null, contractCurrency: null, currency: null })));
+        for (const r of rows) {
+          const c = 合同们.get(String(r.id));
+          if (!c || c.来源 !== "合同表") continue;
+          if ("contractAmount" in r) r.contractAmount = c.数;
+          if ("contractCurrency" in r) r.contractCurrency = c.币种;
+          if (别币种们(c).length) r["合同合计其他币种"] = 别币种们(c);
+        }
+      }
+      // 发票合计生效、查项目表且问了「已开票金额」：有有效发票的项目换成发票合计（金额第二刀 M；关着不查库）
+      if (规格.表 === "项目" && rows.length && "invoicedAmount" in rows[0]) await 换已开票合计(rows);
       // E-1266：记号名单（公海 / 下级建别人负责）按这批行展开成具体 id，下面订单金额与清钱列共用同一份
       const 遮们 = 仅创.size && 规格.表 === "项目" ? await 展开金额遮(仅创, rows.map((r) => String(r.id))) : 仅创;
       if (行加订单金额) {

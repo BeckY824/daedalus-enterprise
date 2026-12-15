@@ -12,7 +12,9 @@ import { 项目漏斗of, type 漏斗格 } from "./funnel";
 import { 不算补建, 不进统计, 历史分析来源, 留痕不算历史分析, 并条件 } from "@/lib/project/system-created";
 import { 批次条件, 读批次, 批次参数, 批次下拉项, type 批次筛 } from "@/lib/project/import-batch";
 import { 后售客户片段 } from "@/lib/project/after-sale";
-import { 合计金额, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 无合同单条件of, 结算金额列, 订单取结算条件, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 合计金额, 待核算数, 合计金额列of, 按展示金额分组, 展示外币条件, 带合同行的外币个数, 订单展示金额含来源, 无合同单条件of, 结算金额列, 订单取结算条件, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 多合同开着 } from "@/lib/project/contracts-switch";
+import { 换合同合计 } from "@/lib/project/contracts-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
@@ -184,13 +186,15 @@ function 拆后售<G extends 分组>(全: readonly G[], 后: readonly G[]): (G &
     const h = 后的.get(键of(g));
     if (!h) { 出.push({ ...g, 后售: false }); continue; }
     const n = g._count._all - h._count._all;
-    if (n > 0) 出.push({ ...g, 后售: false, _count: { _all: n }, ...(g._sum ? { _sum: { amount: (g._sum.amount ?? 0) - (h._sum?.amount ?? 0) } } : {}) });
+    // 多合同开着时有「个数 0、只有金额」的组（合同里的别的币种）：个数减成 0 但金额还剩的也留
+    const 钱差 = g._sum ? (g._sum.amount ?? 0) - (h._sum?.amount ?? 0) : 0;
+    if (n > 0 || Math.abs(钱差) > 0.005) 出.push({ ...g, 后售: false, _count: { _all: n }, ...(g._sum ? { _sum: { amount: 钱差 } } : {}) });
   }
   for (const h of 后) 出.push({ ...h, 后售: true });
   return 出;
 }
 
-type 后售行 = { id: string; phase: string; node: string; result: string | null; currency: string; ownerId: string; amount: number; contractAmount?: number | null; contractCurrency?: string | null; settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null; pooledAt: Date | null; source: string | null };
+type 后售行 = { 别币?: { 币种: string; 数: number }[]; id: string; phase: string; node: string; result: string | null; currency: string; ownerId: string; amount: number; contractAmount?: number | null; contractCurrency?: string | null; settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null; pooledAt: Date | null; source: string | null };
 /**
  * 后售那片的项目（范围 ∪ 领走的历史 里的）按 项目现在 那四句分组数的口径分好组：
  *   历史分析来源的 = 领走的历史（范围 排掉了历史分析，能进来的只有领走在推的那条路）；
@@ -210,6 +214,15 @@ function 后售分组(行们: readonly 后售行[], 开: boolean) {
     有._count._all++;
     有._sum.amount += 钱.数;
     m.set(k, 有);
+    // 多合同开着：合同合计里别的币种各进各的组（个数不再记）
+    if (全键 && r.别币?.length && 订单展示金额含来源(r, 开).来源 === "合同") {
+      for (const 别 of r.别币) {
+        const k2 = JSON.stringify([g.phase, g.node, g.result, 别.币种, g.ownerId ?? null]);
+        const 有2 = m.get(k2) ?? { ...g, currency: 别.币种, _count: { _all: 0 }, _sum: { amount: 0 } };
+        有2._sum.amount += 别.数;
+        m.set(k2, 有2);
+      }
+    }
   };
   for (const r of 行们) {
     if (r.source === 历史分析来源) { 记(们.领走的历史, r, true); continue; }
@@ -249,14 +262,15 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
   // 结局、公海、漏斗、线索瀑布、线索转商机照样不算
   const 在跟条件 = 并条件(谁的, 批, 起算, 口径.在跟);
   const 键 = ["phase", "node", "result", "currency", "ownerId"] as const;
+  const 合同开 = 多合同开着(); // 金额第二刀 G：关着一字不差、不多一句查询
   // 金额按「合计金额」（订单展示金额，历史成交・无合同记 0）（订单阶段取合同金额 + 合同币种，空才取金额，lib/project/order-amount.ts）合计，币种也是展示币种
   type 全组 = 分组 & { currency: string; ownerId: string; _sum: { amount: number | null } };
   // E-1266：市场管理 / 渠道运营看的人：公海里的、下级建别人负责的项目，个数照算、金额记 0（不计入负责人名下的金额）
   const 名单 = 看的人 ? await 新增金额遮名单(看的人) : null;
   const 遮条 = 名单 ? 新增金额遮条件(名单) : null;
   const 数组 = async (where: Prisma.ProjectWhereInput): Promise<全组[]> => {
-    if (!遮条) return (await 按展示金额分组(prisma, where, 键, 开)) as unknown as 全组[];
-    const [甲, 乙] = await Promise.all([按展示金额分组(prisma, 并条件(where, { NOT: 遮条 }), 键, 开), 按展示金额分组(prisma, 并条件(where, 遮条), 键, false)]) as unknown as [全组[], 全组[]];
+    if (!遮条) return (await 按展示金额分组(prisma, where, 键, 开, 合同开)) as unknown as 全组[];
+    const [甲, 乙] = await Promise.all([按展示金额分组(prisma, 并条件(where, { NOT: 遮条 }), 键, 开, 合同开), 按展示金额分组(prisma, 并条件(where, 遮条), 键, false)]) as unknown as [全组[], 全组[]];
     const k = (g: 全组) => JSON.stringify(键.map((x) => (g as unknown as Record<string, unknown>)[x]));
     const 出 = new Map(甲.map((g) => [k(g), g] as const));
     for (const g of 乙) {
@@ -278,10 +292,12 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
   const 后售那些 = 后售那片().then((后) => prisma.project.findMany({
     where: 并条件({ OR: [范围, 领走的历史条件] }, 后),
     select: { id: true, phase: true, node: true, result: true, currency: true, ownerId: true, amount: true, contractAmount: true, contractCurrency: true, ...(开 ? 结算金额列 : {}), pooledAt: true, source: true },
-  })).then(async (行们) => {
+  })).then(async (行们0) => {
+    // 多合同开着：取合同合计（一句，不逐行）；关着原样、不查库
+    const 行们 = await 换合同合计(行们0);
     if (!名单) return 行们;
     const 遮们 = await 展开金额遮(名单, 行们.map((r) => r.id));
-    return 行们.map((r) => (遮们.has(r.id) ? { ...r, ...清订单展示钱 } : r));
+    return 行们.map((r) => (遮们.has(r.id) ? { ...r, ...清订单展示钱, 别币: [] } : r));
   });
   const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失, 待核组] = await Promise.all([
     数组(不在公海条件),
@@ -289,12 +305,13 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     数结了(结了条件),
     // 遮住金额的项目不进外币数、待核数：数变不变就能看出它的结算币种、确认没有
     // 外币：在跟的、不是本位币、金额大于 0 的个数（分组的金额是合计，看不出哪几个是 0，单数）
-    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币, 开), { NOT: 无合同单条件of(开) }, ...(遮条 ? [{ NOT: 遮条 }] : [])) }),
+    prisma.project.count({ where: 并条件(在跟条件, 展示外币条件(本位币, 开, 合同开), { NOT: 无合同单条件of(开) }, ...(遮条 ? [{ NOT: 遮条 }] : [])) })
+      .then(async (n) => (合同开 ? n + await 带合同行的外币个数(prisma, 并条件(在跟条件, ...(遮条 ? [{ NOT: 遮条 }] : [])), 本位币, 开) : n)),
     数组(领走的历史条件),
     后售那些,
     流失去向们(范围),
     // 待核单只数展示币种 = 本位币的（外币单的金额不进合计，不该算进「含待核 N 单」），所以按展示币种分组再筛
-    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency"] as const, 开),
+    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency"] as const, 开, 合同开),
   ]);
   const 后 = 后售分组(后售行们, 开);
   const [不在公海, 在公海, 结了组, 领走的历史] = [

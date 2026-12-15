@@ -1,4 +1,5 @@
 import { 分片 } from "@/lib/sql-chunk";
+import { 项目字段按开票开关 } from "@/lib/project/invoiced-state";
 import { 非历史创建人账号 } from "@/lib/pool";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
@@ -422,7 +423,7 @@ export type 表名 = keyof typeof 表们;
 /** 每个请求独立生成显示字段，不修改跨租户共享的静态白名单。只读查询允许历史自由文本职位。 */
 export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; 名: string; 主键?: string; 字段: Record<string, 字段> } {
   const original = 表们[表];
-  if (表 !== "客户") return original;
+  if (表 !== "客户") return 表 === "项目" ? { ...original, 字段: 项目字段按开票开关(original.字段) } : original;
   // 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户表不开「电话」，号码都在联系人表上（认字段 另给一句指路）
   const { 电话: _电话, ...除电话 } = 表们.客户.字段;
   const 开的: Record<string, 字段> = 企业版() ? 除电话 : 表们.客户.字段;
@@ -435,7 +436,6 @@ export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; �
     专业: { ...表们.客户.字段.专业, 名: fields.major },
   } };
 }
-
 
 /**
  * 跨表：**只走这张表上的一跳**。

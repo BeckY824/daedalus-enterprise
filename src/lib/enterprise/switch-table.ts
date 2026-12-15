@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -259,6 +259,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: `打开后立即生效，订单阶段的项目会这样变：一、项目详情「合同与财务」多一块「结算」（结算金额、币种、${结算底价名}、状态、已开票金额、开票%），只有财务名单里的人和系统管理员能填、确认，其他人只能看；二、销售填的「预计成交金额」保留，但订单阶段置灰、只能看；三、财务确认以后，看板、数据页、渠道统计、首页 AI 的金额按结算金额算，没确认的仍按合同金额；提成按确认后的结算金额固定，确认后财务不能直接改，要改请系统管理员撤销确认（这次固定的提成一起退回，重新确认后再算）；四、「${原底价名}」改叫「${结算底价名}」，订单阶段由财务填；五、财务「开票」页多「已开票金额」「开票%」两列；六、设置里的「可标已开票」名单改叫「财务名单」。关掉后以上全部回到现状，已填的结算数据留着。`,
     影响: "全员（看）；财务名单里的人（填、确认）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后各处金额回到按合同金额、预计成交金额算；库里已填的结算金额和确认状态留着，再打开就恢复" },
+  // 多合同（金额第二刀 A 单）：库里是能力开关键 enterprise.cap.multi-contract，没设 = 关；「财务管理」也开着才生效
+  { k: "multi_contract", g: "flow", parent: "finance_mgmt", 名: "多合同", alias: "合同 多份合同 补充协议 主合同 合同合计 合同金额 multi-contract",
+    what: "开着（且财务管理也开着）：一个项目可以录多份合同（主合同、补充协议，补充协议金额可正可负），合同金额 = 生效合同加补充协议增减额，作废的不计，币种不同的不相加、分开标明；关着：一切照旧，合同金额取项目上那一格。",
+    开后果: "打开后立即生效（要财务管理也开着）：一、项目详情的合同金额可以录多份合同，合计按生效的主合同加补充协议增减额算，作废的不计，不同币种不相加；二、已有的单份合同金额不会自动变成第一份合同，打开前系统先报有几个项目要带入，由负责人或系统管理员补；三、看板、数据页、开票页的合同金额跟着合计走。关掉后全部回到项目上那一格合同金额，已录的多份合同留着。",
+    影响: "项目负责人、财务名单里的人（录、作废）；全员（看合计）；市场管理、渠道运营按原规则不显示金额", when: "立即", 默认: false, 关不问: true,
+    off: "关掉以后合同金额回到取项目上那一格；已录的多份合同留着，再打开就恢复" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

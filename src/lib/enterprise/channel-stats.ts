@@ -82,6 +82,8 @@ export type 统计用项目 = {
   currency: string;
   /** 金额待核（Project.amountPending，E-658 二）：照旧计入累计成交，只数个数、列上注「含待核 N 单」；不给 = 不待核 */
   amountPending?: boolean;
+  /** 多合同开着、订单取合同合计时：合计里别的币种各一份（主币种在 amount / currency）；累计成交各进各的币种。关着不给 */
+  别币?: { 币种: string; 数: number }[];
   /** 线索验证的判定（EntLeadVerify.verdict）；没有那一行 = null / 不给（当没判）。有效线索 只认「有效线索」 */
   判定?: string | null;
   /** 项目创建时间：按时间段（本月 / 本季 / 自定义）算列表统计时用（2D），不给只进「全部」 */
