@@ -7,6 +7,7 @@
  * 回调 value 只带 act / 序号，不带任何客户、跟进、附件 id（回调里的 id 不可信，落地时一律从库里的入站行取）。
  * 未验证（没连真飞书）：checker / form 的字段名和表单回调结构按公开资料写，见交回。
  */
+import type { 项目判 } from "./feishu-project-pick";
 export type 勾选项 = { 键: string; 文: string; 勾: boolean };
 export type 卡片 = Record<string, unknown>;
 
@@ -21,6 +22,32 @@ const 要点上限 = 600;
 const 项文上限 = 40;
 
 const 截 = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}…` : s);
+/** 北京时间（UTC+8，不依赖机器时区）的 月-日 / 时:分 */
+const 北京 = (毫: number): { 日: string; 时分: string } => {
+  const d = new Date(毫 + 8 * 3600_000);
+  const 二 = (n: number) => String(n).padStart(2, "0");
+  return { 日: `${二(d.getUTCMonth() + 1)}-${二(d.getUTCDate())}`, 时分: `${二(d.getUTCHours())}:${二(d.getUTCMinutes())}` };
+};
+/**
+ * 项目按钮字：项目名太长只截项目名、阶段保留；同名同阶段的写建项日期（北京时间「12-03 建」，同一天建的再加时分）区分；
+ * 旧卡片态没存建项时间的退回项目编号（id 末 4 位）
+ */
+export function 项目钮字(p: { id: string; 名: string; 辅: string; 建?: number }, 全部: { id: string; 名: string; 辅: string; 建?: number }[], 上限 = 40): string {
+  const 同 = 全部.filter((x) => x.id !== p.id && x.名 === p.名 && x.辅 === p.辅);
+  const 重 = 同.length > 0;
+  let 区分 = "";
+  if (重) {
+    if (typeof p.建 === "number" && Number.isFinite(p.建)) {
+      const 我 = 北京(p.建);
+      const 同日 = 同.some((x) => typeof x.建 === "number" && Number.isFinite(x.建) && 北京(x.建).日 === 我.日);
+      区分 = ` ${我.日}${同日 ? ` ${我.时分}` : ""} 建`;
+    } else 区分 = ` #${p.id.slice(-4)}`;
+  }
+  const 尾 = `${p.辅 ? `（${p.辅}）` : ""}${区分}`;
+  const 留 = Math.max(4, 上限 - [...尾].length);
+  const 名 = [...p.名].length > 留 ? `${[...p.名].slice(0, 留 - 1).join("")}…` : p.名;
+  return `${名}${尾}`;
+}
 const 纯 = (content: string) => ({ tag: "plain_text", content });
 /** 说明小字：内容含不可信文字（客户名、文件名）的也走 plain_text，不会被当 markdown / @ 解析 */
 const 说明 = (content: string) => ({ tag: "div", text: { tag: "plain_text", text_size: "notation", content } });
@@ -95,13 +122,14 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
   const 没存全 = x.没存 ?? [];
   return 壳(头("green", "已写入跟进"), [
     文本(`客户：${x.客户名}`),
+    ...(x.记到项目 ? [文本(`记到项目：${x.记到项目}`)] : []),
     ...(点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     { tag: "hr" },
     勾选表单(x.项们, [
@@ -131,16 +159,26 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_写前确认(x: { 客户名: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[] }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
+  const 项 = x.项目;
+  // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
+  const 写入钮 =
+    项?.种 === "多个"
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i }) }))
+      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
+    ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),
+    ...(项?.种 === "多个" ? [文本(`这位客户有 ${项.选.项们.length + 项.选.更多} 个在推项目，请点一个，这条记到哪个项目：`)] : []),
+    ...(项?.种 === "不能" && 项.话 ? [文本(项.话)] : []),
     ...(x.要点 && 点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
-    勾选表单(x.项们, [
-      { tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write" }) },
-    ]),
+    勾选表单(x.项们, 写入钮),
+    ...(项?.种 === "多个" && 项.选.更多 > 0
+      ? [说明(`还有 ${项.选.更多} 个项目放不下，请在系统里选。${x.项目链接 ? "" : "（到「飞书消息」页选项目）"}`), ...(x.项目链接 ? [{ tag: "button", type: "primary", text: 纯("在系统里选"), width: "fill", behaviors: [{ type: "open_url", default_url: x.项目链接 }] }] : [])]
+      : []),
     { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis" }) },
     ...没存行(x.没存),
     ...语音行(x.语音),

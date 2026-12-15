@@ -278,7 +278,7 @@ describe("卡片态：抢忙 / 放忙 / 发卡并记 / 更新卡", () => {
     const { 事件取文字 } = await import("@/lib/enterprise/feishu-extract");
     const r = await 事件取文字(包事件, { 接口: 接(微包("示例甲", "你好")), 识图: async () => "字", 谁: async () => "x", 暂存: { 入站id: "abcdefgh2", 根 } });
     if (!r.ok) throw new Error("应取到");
-    expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.png", 识出: "字" }]);
+    expect(r.微信?.附).toEqual([{ 序号: 0, 类: "图片", 名: "a.png", 识出: "字", 大小: 7 }]);
     expect(读暂存清单("abcdefgh2", 根).length).toBe(1);
     const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: "x", 微: { ...r.微信!, 没存: [{ 名: "b.png", 原因: "存盘失败" }] }, 附: r.微信!.附 });
     expect(态.没存).toEqual([{ 名: "b.png", 原因: "存盘失败" }]);

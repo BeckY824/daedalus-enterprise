@@ -19,6 +19,7 @@ import { Select, Input, Checkbox, Button, Space } from "antd";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { CheckOutlined, CloseOutlined, RightOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
+import ProposalCandidates, { 可换人的卡 } from "@/components/ProposalCandidates";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
@@ -300,6 +301,8 @@ export default function ProposalCard({
    * 判据同一个 判沟通无意义，服务端 saveFollowUp（沟通无意义挡）再判一遍、以它为准
    */
   const 判定 = useKnownJudge();
+  // T-0392 重名候选：整段在 ProposalCandidates.tsx；只有一处挂在卡头下面
+  const 能换人 = 可换人的卡(proposal); const [候选忙, set候选忙] = useState(false); const [候选没查到, set候选没查到] = useState(false); const 报候选 = useCallback((忙: boolean, 没查到?: boolean) => { set候选忙(忙); set候选没查到(!!没查到); }, []); // 候选没取回 / 正在取换人现值：不许确认（单张、清单「全部确认」都读 能确认）
   // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）停顿后问服务端「和同客户上一条一字不差吗」（只回布尔）
   const 复制 = useSameCustomerCopy(读同客户上一条, 跟进客户, draft.kind === "add_followup" ? draft.content : null);
   // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
@@ -326,7 +329,7 @@ export default function ProposalCard({
   const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: draft.分配方式, 下一步已填: !!draft.下一步?.trim() }) : null;
   if (判差) missing.push(判差);
   const 不能新建话 = 企?.不能新建 && draft.kind === "add_lead" ? 企.不能新建 : null;
-  const 能确认 = state !== "saving" && !停用卡 && missing.length === 0 && 勾了.length > 0 && !不能新建话;
+  const 能确认 = state !== "saving" && !停用卡 && !候选忙 && missing.length === 0 && 勾了.length > 0 && !不能新建话;
 
   /* 销售选自动分配：分出去自己就看不到了。原来点确认后再弹一次框问（两次点击才是一次决定），
      现在后果直接写在确认按钮上，点它就是那一个决定 */
@@ -506,7 +509,7 @@ export default function ProposalCard({
     router.refresh();
   }
 
-  const 提示 = 停用卡 ? "这张卡不能确认" : 勾了.length === 0 ? "一项都没选" : missing.length ? `还差${missing.join("、")}` : "";
+  const 提示 = 停用卡 ? "这张卡不能确认" : 候选忙 ? "正在核对客户…" : 勾了.length === 0 ? "一项都没选" : missing.length ? `还差${missing.join("、")}` : "";
   /* 往外报状态、交句柄。句柄里调的是最新这一次渲染的 提交 / undo（草稿改过的字段要跟着走），所以经 ref 转一道 */
   const 最新 = useRef({ 提交, undo, 能确认, setState });
   useEffect(() => {
@@ -525,12 +528,12 @@ export default function ProposalCard({
      人之后补齐字段也不替他点；点过的记号放模块表里，撤销、重挂载、失败后都不再自动点，失败留在卡上等人 */
   useEffect(() => {
     if (!自动确认 || !记号 || state !== "idle" || draft.kind !== "add_followup") return;
-    if (跟进项目们 === undefined || 自动确认过(记号)) return;
-    记下自动确认(记号);
+    if (跟进项目们 === undefined || 自动确认过(记号) || 候选忙) return; // 候选还在取：等它取完再判，不算「作罢」
+    记下自动确认(记号); if (候选没查到) return; // 没查到有没有重名（超时 / 出错）：不替人写，留给人点
     if (!能确认) return;
     自动提交中.current = true;
     void 最新.current.提交();
-  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认]);
+  }, [自动确认, 记号, state, draft.kind, 跟进项目们, 能确认, 候选忙, 候选没查到]);
   const 交句柄 = 批?.交句柄;
   useEffect(() => {
     if (!交句柄) return;
@@ -658,6 +661,7 @@ export default function ProposalCard({
       </div>
       <div className="prop-why">{draft.reason}</div>
       {稿.提示}
+      {能换人 && <ProposalCandidates 原={proposal.customerId} 现={draft} 忙={state === "saving"} 换={setDraft} 报忙={报候选} />}
 
       <div className="prop-body">
         {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} />}

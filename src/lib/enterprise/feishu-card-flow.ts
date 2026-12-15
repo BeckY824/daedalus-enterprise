@@ -12,14 +12,16 @@ import { randomUUID } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
+import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
 import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
+import type { 项目判 } from "./feishu-project-pick";
 
-export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null };
+export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 export type 卡片态 = {
   模式: "已写入" | "写前确认" | "选人";
   消息号: string | null;
@@ -51,6 +53,10 @@ export type 卡片态 = {
   已写待办?: string[];
   /** 选人卡上给人看的 AI 要点（候选里挑人时参考） */
   AI要点?: string;
+  /** 写前确认卡：这位客户上记沟通挂哪个项目（单个 = 自动挂并写明；多个 = 卡上出项目按钮，清单存这里、回调只带序号；不能 = 原话）。换客户即作废 */
+  项目?: 项目判;
+  /** 已写入卡：记到了哪个项目 */
+  记到项目?: string;
 };
 
 export type 发卡依赖 = {
@@ -173,14 +179,31 @@ export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
   if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, AI要点: 态.AI要点, 没存: 态.没存 });
-  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存 });
-  return 卡_已写入({ 客户名: 态.客户名, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
+  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 项目: 态.项目, 项目链接: 搜索链接, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存 });
+  return 卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
 }
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
 
-export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string }): 卡片态 {
+/**
+ * T-0394：点「写入」之前就把存不进去的附件挑出来：单个超过附件上限的、多到一条放不下的，不列进勾选，
+ * 进「没存进附件」那一行并写原因。只看暂存时记下的大小，不读文件。写入后挂附件时不会再碰到它们，结果行也就不重复说
+ */
+export function 先挑掉存不了的附件(附: 附项[], 没存: { 名: string; 原因: string }[]): { 附: 附项[]; 没存: { 名: string; 原因: string }[] } {
+  const 余: 附项[] = [];
+  const 新没存 = 没存.map((m) => ({ ...m }));
+  for (const a of 附) {
+    if (typeof a.大小 === "number" && a.大小 > 附件上限字节) 新没存.push({ 名: a.名, 原因: `${读大小(a.大小)}，超过单个 ${读大小(附件上限字节)} 的上限` });
+    else 余.push(a);
+  }
+  const 收 = 余.slice(0, 每条最多);
+  for (const a of 余.slice(每条最多)) 新没存.push({ 名: a.名, 原因: `一条最多挂 ${每条最多} 个附件` });
+  return { 附: 收, 没存: 新没存 };
+}
+
+export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string; 项目?: 项目判 }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
+  const 挑 = 先挑掉存不了的附件(x.附, x.微?.没存 ?? []);
   const 态: 卡片态 = {
     模式: x.模式,
     消息号: null,
@@ -188,13 +211,14 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     要点: x.要点,
     ...(x.写入内容 !== undefined ? { 写入内容: x.写入内容 } : {}),
     ...(x.AI要点 ? { AI要点: x.AI要点.slice(0, 600) } : {}),
+    ...(x.项目 ? { 项目: x.项目 } : {}),
     文字条数: 统 ? 统.文字 + 统.链接 : 1,
-    附: x.附,
+    附: 挑.附,
     勾: [],
     条: x.微 ? x.微.条 : null,
     图字: x.微 ? [...x.微.图字.entries()] : [],
     待办卡: x.待办卡 ?? [],
-    没存: x.微?.没存.map((m) => ({ ...m })) ?? [],
+    没存: 挑.没存,
     ...(统 && 统.语音.段数 > 0 ? { 语音: 统.语音 } : {}),
   };
   const 定 = 定其余(态);

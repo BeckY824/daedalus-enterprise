@@ -23,6 +23,7 @@ const plugin: Plugin = { name: "paste-auto-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   // F-052：AI 项目沟通卡（ProjectProposalFields）自己取无意义沟通开关；回 null 按默认（开着）
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>window.__可选?.判定??null;", "async()=>null"));
+  stub(/dashboard\/candidates$/, "export const 取候选客户们=()=>window.__候选悬?new Promise(()=>{}):window.__候选败?Promise.reject(new Error('x')):Promise.resolve(null);export const 取换人现值=async()=>null;");
   stub(/dashboard\/apply$/, "export const applyProposal=async(p,o)=>{window.__交次=(window.__交次||0)+1;(window.__交过=window.__交过||[]).push(p.kind);window.__选项=o;if(window.__慢){await new Promise(r=>setTimeout(r,window.__慢))}if(window.__败){return{ok:false,error:'没写进去'}};return{ok:true,message:'ok',撤销:{kind:'add_followup',customerId:'c1',id:'f1'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
@@ -54,8 +55,9 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type W = { __render: (a?: boolean) => void; __批: () => void; __批直写: () => void; __卸: () => void };
-async function open(可选: unknown, 额外: Record<string, unknown> = {}) {
+async function open(可选: unknown, 额外: Record<string, unknown> = {}, 假钟 = false) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } }); page.setDefaultTimeout(5000);
+  if (假钟) await page.clock.install();
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://paste.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://paste.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
@@ -161,5 +163,33 @@ it("首页多卡：写入中切走再切回不重交", async () => {
     await page.waitForTimeout(1200);
     expect(await 次(page)).toBe(1);
     expect(await 交过(page)).toEqual(["add_followup"]);
+  } finally { await page.close(); }
+});
+
+it("候选 8 秒没回来：确认放开，但自动确认不替人写，留给人点", async () => {
+  const { page } = await open(一个项目, { __候选悬: true }, true);
+  try {
+    await 渲(page);
+    await page.locator(".prop-ok").waitFor();
+    expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
+    await page.clock.fastForward(8500);
+    await page.getByText("没查到有没有重名").waitFor();
+    await page.waitForFunction(() => !(document.querySelector(".prop-ok") as HTMLButtonElement).disabled);
+    await 等一下(page);
+    expect(await 次(page)).toBe(0);
+    await page.locator(".prop-ok").click();
+    await page.waitForFunction(() => Reflect.get(window, "__交次") === 1);
+    expect(await page.evaluate(() => Reflect.get(window, "__选项") ?? null)).toBeNull();
+  } finally { await page.close(); }
+});
+
+it("候选取失败：同样不自动写，留给人点", async () => {
+  const { page } = await open(一个项目, { __候选败: true });
+  try {
+    await 渲(page);
+    await page.getByText("没查到有没有重名").waitFor();
+    await 等一下(page);
+    expect(await 次(page)).toBe(0);
+    expect(await page.locator(".prop-ok").isDisabled()).toBe(false);
   } finally { await page.close(); }
 });

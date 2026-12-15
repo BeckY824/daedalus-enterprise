@@ -42,3 +42,5 @@ textarea[data-set-id="business.intro"] { resize: none; }
 .set-lcols-grid .ant-checkbox-wrapper { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .set-lcols-actions { display: flex; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
 @media (max-width: 767px) { .set-lcols-pick { flex-direction: column; } .set-lcols-pick > .ant-select { max-width: none; } .set-lcols-grid { grid-template-columns: minmax(0, 1fr); } }
+/* 回收站「有已确认的回款，不会自动清」：只在两小句之间折行 */
+.set-trash-nobr { white-space: nowrap; }
