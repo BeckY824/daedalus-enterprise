@@ -180,8 +180,10 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   const 拒 = (话: string) => ({ 拒: 话 });
   // 页面上正在写（processing）不是「变了」：别落终态，让页面收尾能照常挂附件，过一会儿再点
   if (点.act === "todo") return 剩待办卡(态).length > 0 && 行.customerId ? { 计划: { 种: "其他" } } : 变();
-  if (点.act === "write" || 点.act === "notthis") return 行.status === "draft" && (点.act === "notthis" || 行.customerId) ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
-  if (点.act === "pick") return 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  // 处理中但已记上跟进编号（上一次写成了、收尾出错）：写入 / 选客户的再点放行，走「再点一次核对」，不挡在「页面在写」
+  const 写成待核 = 行.status === "processing" && !!行.followUpId;
+  if (点.act === "write" || 点.act === "notthis") return (行.status === "draft" || (写成待核 && 点.act === "write")) && (点.act === "notthis" || 行.customerId) ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  if (点.act === "pick") return 行.status === "draft" || 写成待核 ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   // update / undo：跟进还在、没被撤销、内容没被人改过
   if (行.status === "processing") return 拒(页面在写话);
   const f = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId } }) : null;
