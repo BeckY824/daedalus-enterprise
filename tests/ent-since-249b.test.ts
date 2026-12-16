@@ -8,7 +8,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { 按人异常of, 超时未跟项目of } from "@/lib/project/review-extras-db";
+import { 按人异常of, 超时未跟项目of, 复盘概况of } from "@/lib/project/review-extras-db";
+import { 复盘待办of, 复盘待办计数, 复盘逾期按人of } from "@/lib/project/board-todos-db";
+import { dayjs } from "@/lib/utils";
 import { 有效沟通of } from "@/lib/project/eff-talk-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
@@ -65,5 +67,30 @@ describe("249-B 列上的数 = 点开的行数（设前设后）", () => {
       expect(点开).toBe(期望);
       expect(await 以谁的身份(老板, 量)).toEqual({ 合计: 期望, 行: 期望 });
     }
+  });
+});
+
+describe("249-D 逾期任务：概况数、按人数、点开名单一个条件（按客户建档日截）；不设逐字不变", () => {
+  it("一条旧客户、一条新客户的逾期任务：不设 2 / 2 / 2；设了 1 / 1 / 1", async () => {
+    const 前 = new Date(今.getTime() - 3 * 86_400_000);
+    for (const [名, 建] of [["旧客户", 旧建], ["新客户", 新建]] as const) {
+      const c = await prisma.customer.create({ data: { name: 名, phone: `1394${String(++序).padStart(7, "0")}`, salesOwnerId: 老板, createdAt: 建 } });
+      await prisma.task.create({ data: { title: `${名}待办`, dueAt: 前, ownerId: 老板, customerId: c.id } as never });
+    }
+    const 量 = async () => {
+      const now = dayjs(今);
+      const 概况 = (await 复盘概况of(undefined, { id: 老板, role: "ADMIN" } as never, "CNY", now)).概况.逾期任务;
+      const 按人 = (await 复盘逾期按人of(undefined, now))[老板] ?? 0;
+      const 名单 = (await 复盘待办of(undefined, { 卡: "overdue", now })).总数;
+      const 计数 = (await 复盘待办计数(undefined, now)).overdue;
+      return { 概况, 按人, 名单, 计数 };
+    };
+    for (const [v, n] of [["", 2], [起算, 1]] as const) {
+      await 设(v);
+      expect(await 以谁的身份(老板, 量)).toEqual({ 概况: n, 按人: n, 名单: n, 计数: n });
+    }
+    // 待办列表本身（计划页同一份轻列表）不截
+    const { 未完成轻列表 } = await import("@/lib/plans-page");
+    expect(await 以谁的身份(老板, async () => (await 未完成轻列表(prisma)).length)).toBe(2);
   });
 });
