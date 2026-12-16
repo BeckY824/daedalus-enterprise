@@ -63,7 +63,7 @@ import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
-import { 读统计起算日, 统计起算客户条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
@@ -651,9 +651,11 @@ export const TOOLS: Tool[] = [
       // 沟通条数默认只算有效沟通（P-沟通-16）；不算有效沟通的单报一个数（无效跟进笔数）
       // 数据核算起始时间（E-1372）：个人回顾的笔数 / 单数 / 新建数按客户建档日截（设了才加，不设条件逐字不变）；答话里说清
       const 回顾起算 = await 统计起算客户条件();
+      const 沟通起算 = await 统计起算沟通条件(); // 264-3：沟通按挂项目 / 没挂项目各自的建档日截
       const 客户截 = 回顾起算 ? { customer: 回顾起算 } : {};
-      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效, ...客户截 };
-      const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效, ...客户截 };
+      const 沟通截 = 沟通起算 ? { AND: [沟通起算] } : {};
+      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效, ...沟通截 };
+      const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效, ...沟通截 };
       const 我的签约 = {
         signedAt: 时间范围,
         ...客户截,
@@ -1156,8 +1158,9 @@ export const TOOLS: Tool[] = [
       if (可见跟进) where.AND = [可见跟进];
       // 数据核算起始时间（E-1372）：总数按客户建档日截；列出来的行不截，另说明；不设 = 逐字不变
       const 搜起算 = await 统计起算客户条件();
+      const 沟通起算搜 = await 统计起算沟通条件();
       const [total, rows] = await Promise.all([
-        prisma.followUp.count({ where: 搜起算 ? { AND: [where, { customer: 搜起算 }] } : where }),
+        prisma.followUp.count({ where: 搜起算 ? { AND: [where, ...(沟通起算搜 ? [沟通起算搜] : [])] } : where }),
         prisma.followUp.findMany({
           where, orderBy: { occurredAt: "desc" }, take: 15,
           select: { content: true, type: true, occurredAt: true, customer: { select: { ...显名列, salesOwnerId: true } }, owner: { select: { name: true } } },
@@ -1395,7 +1398,8 @@ export const TOOLS: Tool[] = [
       // 数据核算起始时间（E-1372）：总数 / 分组 / 只计数按建档日截（客户、项目按自己的建档日，客户名下的各表按客户建档日）；列出来的行不截，另说明；不设 = 不加，逐字不变
       const 数起算 = 规格.表 === "项目" ? await 统计起算条件()
         : 规格.表 === "客户" ? await 统计起算客户条件()
-        : ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 统计起算客户条件().then((c) => (c ? { customer: { is: c } } : undefined))
+        : 规格.表 === "跟进记录" ? await 统计起算沟通条件()
+        : ["联系人", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 统计起算客户条件().then((c) => (c ? { customer: { is: c } } : undefined))
         : undefined;
       const 数的where00 = 数有效 ? { AND: [where, 只算有效] } : where;
       const 数的where0 = 数起算 ? { AND: [数的where00, 数起算] } : 数的where00;

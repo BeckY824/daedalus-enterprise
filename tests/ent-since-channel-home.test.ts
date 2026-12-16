@@ -215,9 +215,10 @@ describe("首页卡：设了起算日全部截、没设逐字不变", () => {
     await 设起算(起算日);
     const 数 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
     expect(数["month-new"]).toBe(4);
-    for (const 键 of ["key", "no-follow"] as const) {
-      expect(数[键] ?? 0).toBeLessThanOrEqual(没设[键] ?? 0);
-    }
+    // 没设 = 重点 2、暂未跟进 5（上面「没设」那条）；设了按建档日截：按造数重算 = 重点 1、暂未跟进 3
+    expect(没设).toMatchObject({ key: 2, "no-follow": 5 });
+    expect(数.key).toBe(1);
+    expect(数["no-follow"]).toBe(3);
     expect(数.起算).toBe(true);
   });
 

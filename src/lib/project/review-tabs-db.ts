@@ -1,5 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
@@ -41,7 +41,8 @@ async function 取沟通(
   // 数据核算起始时间（228）：沟通挂在项目上，按项目建档日截（列表和计数同一份）；没设 = 条件对象逐字不变
   const 起算 = await 统计起算条件();
   const 原where = 沟通条件(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
-  const where: Prisma.FollowUpWhereInput = 起算 ? { AND: [原where, { projectNode: { is: { project: 起算 } } }] } : 原where;
+  const 沟通起算 = await 统计起算沟通条件(); // 264-3：没挂项目的沟通按客户建档日
+  const where: Prisma.FollowUpWhereInput = 沟通起算 ? { AND: [原where, 沟通起算] } : 原where;
   // 计数从 FollowUpProject 起手（见 沟通条件拆）：条件和上面 where 是同一份，只是换了个起点；软删由限定层对两头照加
   const 拆 = 沟通条件拆(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
   const 项目: Prisma.ProjectWhereInput = 起算 ? { AND: [拆.项目, 起算] } : 拆.项目;

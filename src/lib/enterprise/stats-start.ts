@@ -34,6 +34,16 @@ export async function 统计起算客户条件(): Promise<Prisma.CustomerWhereIn
   return (await 统计起算条件()) as Prisma.CustomerWhereInput | undefined;
 }
 
+/**
+ * 沟通数的起算条件，全系统一份（264-3）：挂了项目的沟通按项目建档日，没挂项目的按客户建档日。
+ * 「沟通」「有效沟通」页签、首页 AI 沟通数、个人回顾、有效沟通一档（含超时转走）都用它；没设 = undefined
+ */
+export async function 统计起算沟通条件(): Promise<Prisma.FollowUpWhereInput | undefined> {
+  const [项目, 客户] = await Promise.all([统计起算条件(), 统计起算客户条件()]);
+  if (!项目 || !客户) return undefined;
+  return { OR: [{ projectNode: { is: { project: 项目 } } }, { projectNode: { is: null }, customer: 客户 }] };
+}
+
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
   return 版本开着() ? 起算条件(await 读统计起算日()) : undefined;
 }
