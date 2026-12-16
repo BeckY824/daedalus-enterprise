@@ -125,6 +125,11 @@ export const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: 安全头 },
       /*
+        公海页先出行（T-0476 第二步，12-16 查因 148）：c2 的 nginx 没设 proxy_buffering（默认开），Next 先出行的流被整段攒住，员工等到的是「流完」那一刻。
+        这个头 nginx 默认认：只对带它的响应关缓冲，不用改 nginx、不用 reload。只给 /pool，别的路径不变（上面的安全头照旧一并带上）
+        */
+      { source: "/pool", headers: [{ key: "X-Accel-Buffering", value: "no" }] },
+      /*
         [O2] 站点图标长缓存。Next 给 app/ 下的 favicon.ico、icon.svg、apple-icon.png 回的是 `public, max-age=0, must-revalidate`
         （node_modules/next/dist/build/webpack/loaders/next-metadata-route-loader.js 的 CACHE_HEADERS.REVALIDATE），
         浏览器每开一页都要回源问一次，c2 nginx 日志 11-16~11-28 这两个地址占全部请求的 42%。
