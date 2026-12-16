@@ -88,9 +88,52 @@ describe("5 自动直写只给本人负责且不在公海的客户", () => {
   it("AI 认出的客户是同事负责的 → 不直写", async () => {
     const 同事 = await prisma.user.create({ data: { email: "co", name: "同事一", title: "销售", role: "SALES", password: "x" } });
     const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 同事.id } });
-    const { r } = await AI认(c.id);
+    const { r, 行 } = await AI认(c.id);
     expect(r.结果).toBe("待挑");
     expect(写们.length).toBe(0);
+    expect(读草稿((await 草(行.id)).draftJson)?.候选).toEqual([c.id]);
+  });
+});
+
+describe("5c 昵称带号码、号码是同事的客户：不直写，候选就是那位", () => {
+  it("微信包", async () => {
+    const 同事 = await prisma.user.create({ data: { email: "co", name: "同事一", title: "销售", role: "SALES", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "岚川示例科技", phone: "13900001111", salesOwnerId: 同事.id } });
+    const 行 = await 落();
+    const r = await 处理入站消息(行.id, { 接口: 接(聊("小岚 13900001111", "你好，想看看影院方案")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(c.id)] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
+    expect(r.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
+    expect(读草稿((await 草(行.id)).draftJson)?.候选).toEqual([c.id]);
+  });
+});
+
+describe("5b 纯文字消息版：自动直写同样只给本人负责且不在公海的客户（删掉「本人私有客户」判断会红）", () => {
+  const 文字 = async (客户id: string, 文: string) => {
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `gate${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: 文 }) } } }), status: "pending" } });
+    const r = await 处理入站消息(行.id, { 接口: {} as 飞书接口, 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(客户id)] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
+    return { r, 行 };
+  };
+  it("本人负责、不在公海：直写 1 条（对照）", async () => {
+    const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 我 } });
+    const { r } = await 文字(c.id, "示例丙公司问六座报价");
+    expect(r.结果).toBe("已写入");
+    expect(写们.length).toBe(1);
+  });
+  it("AI 认出的客户在公海里：不直写，候选就是这一位", async () => {
+    const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 我 } });
+    await prisma.customerPool.create({ data: { customerId: c.id } });
+    const { r, 行 } = await 文字(c.id, "示例丙公司问六座报价");
+    expect(r.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
+    expect(读草稿((await 草(行.id)).draftJson)?.候选).toEqual([c.id]);
+  });
+  it("AI 认出的客户是同事负责的：不直写，候选就是这一位", async () => {
+    const 同事 = await prisma.user.create({ data: { email: "co", name: "同事一", title: "销售", role: "SALES", password: "x" } });
+    const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 同事.id } });
+    const { r, 行 } = await 文字(c.id, "示例丙公司问六座报价");
+    expect(r.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
+    expect(读草稿((await 草(行.id)).draftJson)?.候选).toEqual([c.id]);
   });
 });
 

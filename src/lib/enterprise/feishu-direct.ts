@@ -525,7 +525,7 @@ export async function 处理入站消息(
         let 发了 = false;
         if (!依赖.卡?.不发卡) {
           try {
-            const 名们 = await 候选按钮文们(候选.slice(0, 5));
+            const 名们 = await 候选按钮文们(候选.slice(0, 5), 我);
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
             const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);

@@ -450,7 +450,7 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
 
   if (走旧版) {
     // 旧版只认卡片点击：平的 body、没有 header、有 action；转成和新版一样的形状再往下走
-    const 转 = 旧版卡片转新版(事件, `legacy-${createHash("sha1").update(`${sig}\n${req.rawBody}`, "utf8").digest("hex")}`);
+    const 转 = 旧版卡片转新版(事件, `legacy-${createHash("sha1").update(`${sig.toLowerCase()}\n${req.rawBody}`, "utf8").digest("hex")}`);
     if (!转) return 拒("旧版签名但不是卡片点击");
     事件 = 转;
     形状.事件类型 = "card.action.trigger";

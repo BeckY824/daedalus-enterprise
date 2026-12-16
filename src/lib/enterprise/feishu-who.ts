@@ -3,6 +3,7 @@
  *
  * 真接口对照（12-16）：把聊天原样给 AI 0/8 出跟进卡；让 AI 自己找客户 6/8（会拿我方昵称去搜）；系统先定客户再让 AI 写要点 8/8。
  *  - 昵称：去表情、首尾空白，中间空格并成一个、不删；NFC；比对不分大小写和全半角；
+ *  - 「唯一」另要命中的名字与昵称原样相等（只放过表情 / 零宽、首尾空白、英文 A–Z 大小写；NFC 等价算同一写法），重音 / 俄文大小写 / 全半角 / 空格多少不同一律确认卡；对方人数按昵称原样数（带表情和不带的算两个人）；
  *  - 排除我方：系统姓名 + 这位发送人以前成功写入的聊天里每次都出现、又从没对上过客户的昵称（从他自己的入站行推，没有就不猜）；
  *    聊天里只剩一个对方时才许自动定；
  *  - 「唯一」：本人负责、不在公海的客户里，客户名 / 简称 / 联系人名完全同名的只有一位；同事名下或公海里另有同名的不影响；
@@ -20,13 +21,16 @@ import { 在公海的客户们 } from "./phone-mask";
 import type { 微信条 } from "./wechat-zip";
 
 /** 昵称规整（展示 / 搜索用）：去表情、首尾空白，中间空白并成一个空格，NFC */
+const 饰们 = /[\p{Extended_Pictographic}\u200B-\u200D\u2060\uFEFF\uFE0F\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}]/gu;
 export function 规整昵称(s: string): string {
   return s
-    .replace(/[\p{Extended_Pictographic}‍️]/gu, "")
+    .replace(饰们, "")
     .normalize("NFC")
     .replace(/\s+/g, " ")
     .trim();
 }
+/** 严格键（「唯一」才认）：只放过去表情 / 零宽 / 肤色 / 国旗、首尾空白、英文 A–Z 大小写；重音、非英文大小写、全半角、空格多少都算不同 */
+export const 严格键 = (s: string | null | undefined): string => (s ?? "").normalize("NFC").replace(饰们, "").trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
 /** 比对键：规整后再 NFKC（全半角）+ 小写；空格仍只留一个 */
 export const 比对键 = (s: string | null | undefined): string => 规整昵称(s ?? "").normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
 
@@ -80,14 +84,15 @@ export async function 推我方昵称(发送人号: string): Promise<Set<string>
   return new Set(每次都在.filter((n) => !对上过.has(n)));
 }
 
-const 变体们 = (原: string): string[] => [...new Set([原, 原.normalize("NFKC"), 原.normalize("NFKC").toLowerCase()].filter((v) => v.length >= 1))];
+/** 粗筛用的写法们：原样（去首尾空白）、规整昵称（保大小写）、键，各加 NFKC / 小写变体；SQLite 只对英文字母不分大小写，所以原样与保大小写的都要查 */
+const 变体们 = (写法们: string[]): string[] => [...new Set(写法们.flatMap((原) => [原, 原.normalize("NFKC"), 原.normalize("NFKC").toLowerCase()]).filter((v) => v.length >= 1))];
 
 const 取上限 = 200;
 /** 粗筛：完全同名的单独查，「包含」另查（客户名走 客户名或整号：公海号码型名字半截不出）；任一取满就标满 */
-async function 按名粗筛(昵称: string): Promise<{ 客们: 客行[]; 满: boolean }> {
+async function 按名粗筛(写法们: string[]): Promise<{ 客们: 客行[]; 满: boolean }> {
   const 出 = new Map<string, 客行>();
   let 满 = false;
-  const 变 = 变体们(昵称);
+  const 变 = 变体们(写法们);
   const 同名批 = await prisma.customer.findMany({
     where: { deletedAt: null, OR: 变.flatMap((v) => [{ name: v }, { shortName: v }, { contacts: { some: { deletedAt: null, name: v } } }]) },
     select: 选,
@@ -124,15 +129,20 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   const 我键 = 比对键(入.我.name);
   const 我方 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
   const 对方们 = new Map<string, string>(); // 可查的：键 → 规整昵称
-  const 全部对方 = new Set<string>(); // 所有「对方」昵称（含太短 / 纯表情 / 「我」「对方」等被丢掉的），一个也不少
+  const 原样们 = new Map<string, string>(); // 键 → 昵称原样（去首尾空白，保留表情）
+  const 全部对方 = new Set<string>(); // 所有「对方」昵称按原样数（去表情前：带表情和不带表情的算两个人；含太短 / 纯表情 / 「我」「对方」等被丢掉的）
   let 我方出现 = false;
+  let 丢了对方 = false;
+  let 疑我 = false; // 只靠系统姓名近似认出「我」（姓名写法不全同）：这个昵称也可能是对方
+  const 我名原 = 入.我.name.trim();
   for (const t of 入.条) {
+    const 原 = (t.谁 ?? "").trim();
     const 名 = 规整昵称(t.谁);
     const 键 = 比对键(名);
-    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; continue; }
-    全部对方.add(键 || `∅${(t.谁 ?? "").trim()}`);
-    if (!键 || 键 === "对方" || 键 === "我" || [...键].length < 2) continue;
-    if (!对方们.has(键)) 对方们.set(键, 名);
+    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; if (!我方.has(键) && 原 !== 我名原) 疑我 = true; continue; }
+    全部对方.add(原 || `∅`);
+    if (!键 || 键 === "对方" || 键 === "我" || [...键].length < 2) { 丢了对方 = true; continue; }
+    if (!对方们.has(键)) { 对方们.set(键, 名); 原样们.set(键, 原); }
   }
   if (!对方们.size) return { 种: "不定" };
   if (对方们.size > 最多查昵称) return { 种: "候选", 候选: [], 多人: true };
@@ -153,6 +163,8 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   for (const [键, 昵称] of 对方们) {
     当前键 = 键;
     const 号们 = 号码们(昵称);
+    let 查键 = 键;
+    let 查写法 = [原样们.get(键) ?? "", 昵称, 键];
     if (号们.length) {
       // 电话对本人藏着：不按号码找（含公海、同事、本人），否则能靠昵称里的号码试出客户
       if (!藏号) {
@@ -162,19 +174,22 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
         if (单一 && 号们.length === 1 && 找到.length === 1) 号码唯一 = { c: 找到[0] };
       }
       // 号码以外的名字部分照样当名字找（同位置 候选）
-      const 余 = 比对键(号们.reduce((s, h) => s.replace(h, ""), 昵称.normalize("NFKC").replace(/[\s\-—–.]/g, "")));
+      const 余名 = 号们.reduce((s, h) => s.replace(h, ""), 昵称.normalize("NFKC").replace(/[\s\-—–.]/g, ""));
+      const 余 = 比对键(余名);
       if (!余 || [...余].length < 2) continue;
+      查键 = 余;
+      查写法 = [余名, 余];
     }
-    const { 客们, 满 } = await 按名粗筛(键);
+    const { 客们, 满 } = await 按名粗筛(查写法);
     if (满) 任一取满 = true;
     for (const c of 客们) {
-      if (同名(c, 键)) 加(c, true);
-      else if (包含(c, 键)) 加(c, false);
+      if (同名(c, 查键)) 加(c, true);
+      else if (包含(c, 查键)) 加(c, false);
     }
   }
-  const 对方不全 = 全部对方.size > 对方们.size;
+  const 对方不全 = 丢了对方;
   if (!全.length) return { 种: "不定", ...(对方不全 ? { 对方不全 } : {}) };
-  if (任一取满) 单一 = false;
+  if (任一取满 || (疑我 && 有命中昵称.size > 0)) 单一 = false;
   const 称呼型 = [...对方们.values()].some((n) => 是称呼型名(n));
 
 
@@ -187,7 +202,10 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
     if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码", 其他候选: 其他(号码唯一.c.id) };
     const 键 = [...对方们.keys()][0];
     const 本人同名 = 全.filter((x) => x.档 === 0 && x.同 && 同名(x.c, 键));
-    if (!称呼型 && 本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称", 其他候选: 其他(本人同名[0].c.id) };
+    // 严格：命中的名字（客户名 / 简称 / 联系人名）要和昵称原样相等（只放过表情、首尾空白、英文大小写）；重音 / 俄文大小写 / 全半角 / 空格不同一律交人确认
+    const 严 = 严格键(原样们.get(键));
+    const 原样相等 = 本人同名.length === 1 && [本人同名[0].c.name, 本人同名[0].c.shortName ?? "", ...本人同名[0].c.contacts.map((x) => x.name)].some((n) => 严格键(n) === 严);
+    if (!称呼型 && 本人同名.length === 1 && 原样相等 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称", 其他候选: 其他(本人同名[0].c.id) };
   }
   return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}), ...(对方不全 ? { 对方不全 } : {}) };
 }
