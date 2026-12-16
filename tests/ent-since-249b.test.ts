@@ -94,3 +94,38 @@ describe("249-D 逾期任务：概况数、按人数、点开名单一个条件�
     expect(await 以谁的身份(老板, async () => (await 未完成轻列表(prisma)).length)).toBe(2);
   });
 });
+
+describe("249-E 页签小字一行；主题「等我回的」不截", () => {
+  it("设了起算日：小字写明从哪天起、一行省略号；不设不渲染", async () => {
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { default: 起算小字 } = await import("@/app/(app)/overview/SinceNote");
+    expect(renderToStaticMarkup(起算小字({ 日: null }) as never)).toBe("");
+    const html = renderToStaticMarkup(起算小字({ 日: 起算 }) as never);
+    expect(html).toContain(`只列 ${起算} 起建档的，更早的到项目页看`);
+    expect(html).toMatch(/white-space:nowrap/);
+    expect(html).toMatch(/text-overflow:ellipsis/);
+    expect(html).not.toMatch(/ title=/);
+  });
+
+  it("页面里卡点、沟通（含有效沟通、主题）、任务页签都挂了小字；主题「等我回的」不挂", async () => {
+    const { readFileSync } = await import("node:fs");
+    const s = readFileSync("src/app/(app)/overview/page.tsx", "utf8");
+    expect((s.match(/<起算小字/g) ?? []).length).toBeGreaterThanOrEqual(6);
+    expect(s).toMatch(/范围档 === "wait" \? null/);
+  });
+
+  it("复盘主题：设了起算日，「等我回的」(wait) 仍列起算日前建档项目上的待回复主题，和首页「待回复主题」一致；别的范围照截", async () => {
+    const { 复盘主题of } = await import("@/lib/enterprise/coach-topic-db");
+    for (const [名, 建] of [["旧", 旧建], ["新", 新建]] as const) {
+      const c = await prisma.customer.create({ data: { name: `${名}主题客户`, phone: `1395${String(++序).padStart(7, "0")}`, salesOwnerId: 老板, createdAt: 建 } });
+      const p = await prisma.project.create({ data: { name: `${名}主题项目`, customerId: c.id, ownerId: 老板, creatorId: 老板, createdAt: 建 } as never });
+      await prisma.entCoachTopic.create({ data: { projectId: p.id, node: "潜客培育", title: `${名}主题`, body: "x", status: "待回复", authorId: 老板, authorRole: "coach" } as never });
+    }
+    const 量 = async (范围: "wait" | "all") => (await 复盘主题of({ id: 老板, role: "ADMIN" } as never, undefined, { 范围 })).总数;
+    await 设("");
+    expect(await 以谁的身份(老板, () => 量("wait"))).toBe(2);
+    await 设(起算);
+    expect(await 以谁的身份(老板, () => 量("wait"))).toBe(2);
+    expect(await 以谁的身份(老板, () => 量("all"))).toBe(1);
+  });
+});

@@ -31,7 +31,6 @@ const 接了 = /统计起算条件\(|统计起算客户条件\(|投入起算条�
 
 /** 不截的清单：相对路径 → 理由（提醒 / 待办 / 回收 / 权限这类动作不是统计；有数字显示的写清楚为什么） */
 const 不截: Record<string, string> = {
-  "src/lib/project/board-todos-db.ts": "待办：今日待办卡 / 复盘待办列表是要办的动作（提醒类），数 = 列出来的条数，不截；首页「今日待办」同一口径",
   "src/lib/enterprise/reply-overdue-stats.ts": "超时未回复提醒的内部计数（提醒动作，数的是提醒表行数，不是业务统计）",
   "src/lib/enterprise/repeat-inquiry-v1-board.ts": "重复咨询待选 / 待审批：待办提醒，数 = 要办的件数，不截",
   "src/lib/enterprise/coach-scope-stats.ts": "只给统计包一层「按未收窄范围算」的权限壳，自己不数数",

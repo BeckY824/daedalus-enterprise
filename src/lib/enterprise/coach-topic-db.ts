@@ -392,7 +392,7 @@ export async function 复盘主题of(
   const 起算 = await 统计起算条件();
   const 行们 = await defaultClient.entCoachTopic.findMany({
     where: {
-      ...(起算 ? { AND: [{ project: 起算 }] } : {}),
+      ...(起算 && q.范围 !== "wait" ? { AND: [{ project: 起算 }] } : {}),
       deletedAt: null,
       ...(状态 ? { status: 状态 } : {}),
       ...(q.范围 === "mine"
