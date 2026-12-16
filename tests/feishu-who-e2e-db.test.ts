@@ -32,6 +32,8 @@ import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { POST } from "../src/app/api/feishu/events/route";
 import type { Proposal } from "@/lib/agent/proposals";
 
+/** 固定时钟（只换 Date）：签名时间戳按它算，不读真实今天 */
+const T0 = 1_800_000_000_000;
 const VT = "vt_fake_e2e_token";
 const EK = "fake-encrypt-key-for-e2e";
 const 号我 = "ou_e2e_me";
@@ -43,6 +45,8 @@ const 发出: string[] = [];
 let 还原: Array<() => void> = [];
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(T0);
   await resetDb();
   invalidateSettingsCache();
   开关.clear();
@@ -66,6 +70,7 @@ beforeEach(async () => {
   忘掉企业版范围();
 });
 afterEach(() => {
+  vi.useRealTimers();
   for (const f of 还原.splice(0)) f();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
@@ -121,6 +126,11 @@ const 跑点击 = async (事件: Record<string, unknown>) => {
   await r.后台;
   return r.响应.toast;
 };
+/** 撤销只认写入后 10 分钟内：把假钟拨到这条跟进写入后 1 秒（取自库里的写入时刻，不读真实今天） */
+const 拨到写后 = async (customerId: string) => {
+  const f = await prisma.followUp.findFirstOrThrow({ where: { customerId }, orderBy: { createdAt: "desc" } });
+  vi.setSystemTime(new Date(f.createdAt.getTime() + 1000));
+};
 const 旧版签名 = (ts: string, nonce: string, body: string) => createHash("sha1").update(ts + nonce + VT + body).digest("hex");
 const 旧版请求 = (消息号: string, 值: string | Record<string, unknown>) => {
   const body = JSON.stringify({ open_id: 号我, open_message_id: 消息号, open_chat_id: "oc_x", tenant_key: "tk", token: "c-card-update-token", action: { value: typeof 值 === "string" ? { act: 值 } : 值, tag: "button" } });
@@ -151,6 +161,7 @@ describe("查库：系统定出直写", () => {
     const 前 = await 行(行id);
     expect(读卡片态(前.draftJson)?.模式).toBe("已写入");
     expect(前.status).toBe("confirmed");
+    await 拨到写后(c.id);
     await 跑点击(点(消息号, "undo", "ev_undo_1"));
     const 剩 = await prisma.followUp.findMany({ where: { customerId: c.id } });
     expect(剩.filter((f) => !(f as { deletedAt?: Date | null }).deletedAt)).toHaveLength(0);
@@ -218,6 +229,7 @@ describe("查库：旧版 40 位签名点击（走真路由）", () => {
     expect(r2.status).toBe(200);
     await 等通知推完();
     expect(await 跟进数(c.id)).toBe(1);
+    await 拨到写后(c.id);
     const r3 = await POST(旧版请求(消息号, "undo"));
     expect(r3.status).toBe(200);
     await 等通知推完();
