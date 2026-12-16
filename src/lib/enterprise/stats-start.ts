@@ -10,14 +10,18 @@ import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
 import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
 import { 待认领条件 } from "@/lib/project/pending-claim";
-import { 统计起算key, 起算时刻, 起算条件 } from "./stats-start-pure";
+import { 统计起算key, 起算时刻, 起算条件, 投入起算条件 } from "./stats-start-pure";
 
-export { 统计起算key, 统计起算参数, 带统计起算, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
+export { 投入起算条件, 统计起算key, 统计起算参数, 带统计起算, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
 
 /** 现在设的起算日（北京日期）；没设 / 存的不对 = null（不启用） */
 export async function 读统计起算日(): Promise<string | null> {
   const v = await getSetting<unknown>(统计起算key);
   return typeof v === "string" && 起算时刻(v) ? v : null;
+}
+
+export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
+  return 投入起算条件(await 读统计起算日());
 }
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {

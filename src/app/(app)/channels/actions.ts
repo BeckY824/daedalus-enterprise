@@ -13,6 +13,7 @@ import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 选的原因 } from "@/lib/enterprise/dict";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/lib/enterprise/channel-stats";
@@ -442,7 +443,7 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
   if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, channelId);
   if ("error" in 查 && 查.不在) return { ok: false, error: 查.error };
-  const 行 = await prisma.entChannelInvest.findMany({ where: { channelId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
+  const 行 = await prisma.entChannelInvest.findMany({ where: { channelId, ...((await 投入起算条件读()) ?? {}) }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return {
     ok: true,

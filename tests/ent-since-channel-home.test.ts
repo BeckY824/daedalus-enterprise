@@ -2,7 +2,7 @@
  * 渠道页、首页按「数据核算起始时间」截（T-0422）。
  * 钉的是：没填 = 和原来逐个相同（渠道项目条件原样、数和起算日设得很早时一样）；填了 = 建档在起算日北京 0 点之前的项目不进渠道列表 / 看板 / 进公海的数，
  * 起算日当天 0 点整起建档的计入；渠道页数字 = 点进去的名单条数（项目列表 stat=1&ss=1、公海页渠道名单 ss=1）；
- * 首页卡：本月新增、重点项目截，暂未跟进、3 天内回公海（现在就该办的事）不截；销售、销售管理、市场管理、总管理、只读各走一遍。
+ * 首页卡：本月新增截，重点项目、暂未跟进、3 天内回公海（现在就该办的事）不截；销售、销售管理、市场管理、总管理、只读各走一遍。
  * 全程用固定的远期年份和注入的时钟，不依赖真实今天。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,6 +25,7 @@ import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { 不进统计 } from "@/lib/project/system-created";
+import { listChannelInvests } from "@/app/(app)/channels/actions";
 
 const 年 = 2099;
 const 起算日 = `${年}-03-10`;
@@ -134,6 +135,33 @@ describe("填了：渠道页的数按建档日截（起算日北京 0 点，当�
   });
 });
 
+describe("渠道投入按投入日期截（投入日期 ≥ 起算日北京 0 点；表里存的是整天，没有只记到月的）", () => {
+  const 投前 = new Date(Date.UTC(年, 2, 8, 16, 0, 0) - 1000); // 起算日前一天
+  const 投当天 = new Date(Date.UTC(年, 2, 9, 16, 0, 0));
+  const 投后 = new Date(Date.UTC(年, 2, 20, 16, 0, 0));
+  const 记 = async (amount: number, date: Date, kind = "消耗") => prisma.entChannelInvest.create({ data: { channelId: 渠道, amount, date, kind, userId: 总管.id } });
+  beforeEach(async () => { await 记(100, 投前); await 记(200, 投当天); await 记(400, 投后); await 记(1000, 投前, "充值"); });
+  const 合 = (r: { 当前投入: { 币种: string; 合计: number }[] }) => r.当前投入.find((x) => x.币种 === "CNY")?.合计 ?? 0;
+
+  it("没设：全算（700）；起算日设得很早也一样", async () => {
+    expect(合(await 全部(总管))).toBe(700);
+    await 设起算(`${年 - 50}-01-01`);
+    expect(合(await 全部(总管))).toBe(700);
+  });
+
+  it("填了：列表合计只算 600；看板投入同；抽屉明细加总 = 合计；删除护栏的笔数不截", async () => {
+    await 设起算(起算日);
+    expect(合(await 全部(总管))).toBe(600);
+    const 底 = await 以(总管, () => 读看板底数([渠道], 今, null, 总管));
+    expect(底.全部[渠道].投入.find((x) => x.币种 === "CNY")?.合计).toBe(600);
+    const 明细 = await 以(总管, () => listChannelInvests(渠道));
+    if (!明细.ok) throw new Error("读不到明细");
+    expect(明细.rows.reduce((s, r) => s + r.amount, 0)).toBe(600);
+    expect(明细.rows.every((r) => new Date(r.date).getTime() >= 当天.getTime())).toBe(true);
+    expect(await prisma.entChannelInvest.count({ where: { channelId: 渠道 } })).toBe(4);
+  });
+});
+
 describe("首页卡：统计量截、待办类不截", () => {
   const 卡们 = ["month-new", "key", "no-follow"] as const;
 
@@ -147,29 +175,30 @@ describe("首页卡：统计量截、待办类不截", () => {
     expect(数).toEqual(没设);
   });
 
-  it("填了：本月新增、重点项目按建档日截；暂未跟进不截", async () => {
+  it("填了：本月新增按建档日截；重点项目、暂未跟进不截", async () => {
     await 设起算(起算日);
     const 数 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
-    expect(数).toMatchObject({ "month-new": 4, key: 1, "no-follow": 5, 起算: true });
+    expect(数).toMatchObject({ "month-new": 4, key: 2, "no-follow": 5, 起算: true });
   });
 
   it.each([
-    ["总管理", () => 总管, 1],
-    ["销售", () => 销售, 1],
-    ["销售管理", () => 销管, 1],
-    ["市场管理", () => 市管, 0],
-    ["只读", () => 只读, 1],
-  ] as const)("%s：重点项目卡的数 = 点进去（f=key&ss=1）的名单条数", async (_名, 谁, 期望) => {
-    await 设起算(起算日);
+    ["总管理", () => 总管],
+    ["销售", () => 销售],
+    ["销售管理", () => 销管],
+    ["市场管理", () => 市管],
+    ["只读", () => 只读],
+  ] as const)("%s：重点项目卡填了起算日也不截：数 = 没填时的数 = 点进去（f=key，不带 ss）的名单条数", async (_名, 谁) => {
     const u = 谁();
+    const 没填 = (await 以(u, () => 数首页卡(u, 今, ["key"]))).key ?? 0;
+    await 设起算(起算日);
     const 数 = await 以(u, () => 数首页卡(u, 今, ["key"]));
-    const 列表 = (await 以(u, () => 读项目列表(u as never, { f: "key", ss: "1" }))).总数;
-    expect(数.key ?? 0).toBe(列表);
-    expect(列表).toBe(期望);
+    const 列表 = (await 以(u, () => 读项目列表(u as never, { f: "key" }))).总数;
+    expect(数.key ?? 0).toBe(没填);
+    expect(列表).toBe(没填);
   });
 
   it("卡的链接：启用后只有截的卡带 ss=1；没启用原样", () => {
-    expect(首页卡链接带起算("key", true)).toBe("/projects?f=key&ss=1");
+    expect(首页卡链接带起算("key", true)).toBe("/projects?f=key");
     expect(首页卡链接带起算("month-new", true)).toBe("/projects?f=month-new&ss=1");
     expect(首页卡链接带起算("no-follow", true)).toBe("/projects?f=no-follow");
     expect(首页卡链接带起算("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
