@@ -119,3 +119,31 @@ export function 认到话(认: Extract<认结果, { 种: "认到" }>, 点的客�
   if (!客户不同 && !项目不同) return "已记";
   return `这条消息已经记过了：记在${认.客户名 ? `「${认.客户名}」` : "另一位客户"}${认.项目名 ? `的项目「${认.项目名}」` : ""}名下，不再重复写`;
 }
+
+/**
+ * 挂附件的库里占位（231A，跨进程）：c2 上有好几个服务进程，进程内排队只防同一进程。
+ * 占位记在入站行 draftJson 顶层的 挂令（不加库表）；条件更新（draftJson 还是读到的那份才成），别处占着且没满 2 分钟就占不到。
+ * 返回释放函数（只认自己的令）；占不到返回 null。
+ */
+export const 挂位闲置毫秒 = 2 * 60_000;
+export async function 占挂位(id: string, 现在: number, 库: typeof prisma = prisma): Promise<(() => Promise<void>) | null> {
+  for (let i = 0; i < 4; i++) {
+    const 行 = await 库.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+    if (!行) return async () => {}; // 没有这条入站行（不该有）：没什么可占的，不拦
+    const 旧 = 解(行.draftJson).挂令 as Partial<令态> | undefined;
+    if (旧 && typeof 旧.时 === "number" && 现在 - 旧.时 < 挂位闲置毫秒) return null;
+    const 令 = 新令(现在);
+    const r = await 库.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 行.draftJson }, data: { draftJson: JSON.stringify({ ...解(行.draftJson), 挂令: 令 }) } });
+    if (r.count === 1) {
+      return async () => {
+        for (let j = 0; j < 4; j++) {
+          const 现 = await 库.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } });
+          if (!现?.draftJson || !现.draftJson.includes(令.令)) return;
+          const { 挂令: _x, ...余 } = 解(现.draftJson); void _x;
+          if ((await 库.inboundCommunicationIngest.updateMany({ where: { id, draftJson: 现.draftJson }, data: { draftJson: JSON.stringify(余) } })).count === 1) return;
+        }
+      };
+    }
+  }
+  return null;
+}

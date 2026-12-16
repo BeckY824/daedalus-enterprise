@@ -7,7 +7,9 @@ import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-constants";
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
-import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户 } from "./actions";
+import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 记未计入条 } from "@/lib/not-counted-dialog";
+import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站 } from "./actions";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
@@ -28,6 +30,13 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       const r = await 处理飞书入站(id, 动作);
       if (!r.ok) return void message.error(r.error);
       设本地((旧) => (动作 === "忽略" ? 旧.filter((x) => x.id !== id) : 旧.map((x) => (x.id === id ? { ...x, 状态: "seen" } : x))));
+    });
+  const 再总结 = (id: string) =>
+    开始(async () => {
+      const r = await 再总结飞书入站(id);
+      if (!r.ok) return void message.error(r.error);
+      message.success(r.message);
+      设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 能再总结: false, 总结首行: r.总结.split("\n")[0]?.slice(0, 60) ?? "" } : x)));
     });
   const [选, 设选] = useState<Record<string, string>>({});
   const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string; 归属?: string }[]>>({});
@@ -58,6 +67,8 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       }
       if (!r.ok) return void message.error(r.error);
       message.success(r.message);
+      if (r.原文不足 !== undefined) 记未计入条({ 原因: "太短", 原因话: `聊天原文不足 ${r.原文不足} 个字` });
+      else 提醒未计入(r);
       设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
     });
   return (
@@ -89,7 +100,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         <Tag className="fi-attach-tag">附件 {r.附件数}</Tag>
                       </Tooltip>
                     ) : null}
-                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip>
+                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.昵称 ? `${r.昵称}：` : ""}{r.总结首行 || (r.原因 ? `${r.原因}：` : "") + r.摘要}{r.文字条数 > 0 || r.附件数 > 0 ? `（${r.文字条数} 条文字 ${r.附件数} 个附件）` : ""}</span></Tooltip>
                   </td>
                   <td style={省略}>
                     {r.能挑 ? (
@@ -102,7 +113,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属].filter(Boolean).join(" · ") }))}
+                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属, c.id === r.上次选的 ? "上次选的" : ""].filter(Boolean).join(" · ") }))}
                       />
                     ) : null}
                     {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
@@ -121,6 +132,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
                     {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
+                    {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
                     <Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button>{" "}
                     <Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button>
                   </td>

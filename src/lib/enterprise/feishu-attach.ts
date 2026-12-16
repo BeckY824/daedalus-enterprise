@@ -179,20 +179,48 @@ export type 挂依赖 = {
   /** 已有几个 */
   已有: (followUpId: string) => Promise<number>;
   存: (x: { followUpId: string; name: string; mime: string; 字节: Uint8Array; tag: string | null }) => Promise<{ id: string }>;
+  /** 跨进程占位（231A）：占到返回释放函数，别处占着返回 null；不给 = 只有进程内排队 */
+  占挂位?: (入站id: string, 现在: number) => Promise<(() => Promise<void>) | null>;
 };
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
+/** 同一入站同时只挂一次（连点 / 第二次落在「跟进已写、还没标已写入」之间）：同进程排队，已挂成的序号记下附件 id，第二次直接认 */
+const 挂队 = new Map<string, Promise<unknown>>();
+const 已挂记 = new Map<string, { 时: number; 序们: Map<number, string> }>();
+const 已挂记上限 = 500;
 export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根(), 现在: () => number = Date.now): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
+  const 键 = `${根}\0${入站id}\0${followUpId}`;
+  const 前 = 挂队.get(键) ?? Promise.resolve();
+  const 本 = 前.catch(() => null).then(() => 挂附件们内(followUpId, 要挂, 入站id, 依赖, 根, 现在, 键));
+  挂队.set(键, 本);
+  try {
+    return await 本;
+  } finally {
+    if (挂队.get(键) === 本) 挂队.delete(键);
+  }
+}
+async function 挂附件们内(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   const 清单 = new Map(读暂存清单(入站id, 根).map((x) => [x.序号, x]));
   const 存了: 挂结果 = [];
   const 没存: 没存[] = [];
   const 序们 = [...new Set(要挂)];
   if (!序们.length) return { 存了, 没存 };
+  const 放 = 依赖.占挂位 ? await 依赖.占挂位(入站id, 现在()).catch(() => null) : undefined;
+  if (放 === null) return { 存了, 没存: 序们.map((序) => ({ 序号: 序, 名: 清单.get(序)?.名 ?? "", 原因: "另一处正在挂这条的附件，稍后在跟进里看" })) };
+  try {
+    return await 挂序们(followUpId, 序们, 入站id, 依赖, 根, 现在, 键, 清单, 存了, 没存);
+  } finally {
+    await 放?.().catch(() => null);
+  }
+}
+async function 挂序们(followUpId: string, 序们: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string, 清单: Map<number, { 名: string; 序号: number }>, 存了: 挂结果, 没存: 没存[]): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   写挂开始(入站id, 现在(), 根);
   const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
   for (const 序 of 序们) {
     const x = 清单.get(序);
+    const 已 = 已挂记.get(键)?.序们.get(序);
+    if (已) { 存了.push({ 序号: 序, 名: x?.名 ?? "", 附件id: 已 }); continue; }
     // 清单里没有这一号（暂存没了 / 没写成）：照实记，不静默滤掉。名字由调用方按序号补
     if (拒) { 没存.push({ 序号: 序, 名: x?.名 ?? "", 原因: 拒 }); continue; }
     if (!x) { 没存.push({ 序号: 序, 名: "", 原因: "文件已经不在了" }); continue; }
@@ -207,12 +235,20 @@ export async function 挂附件们(followUpId: string, 要挂: number[], 入站i
     try {
       const a = await 依赖.存({ followUpId, name: x.名, mime, 字节, tag });
       存了.push({ 序号: 序, 名: x.名, 附件id: a.id });
+      记已挂(键, 序, a.id, 现在());
       已有++;
     } catch {
       没存.push({ 序号: 序, 名: x.名, 原因: "存盘失败" });
     }
   }
   return { 存了, 没存 };
+}
+
+function 记已挂(键: string, 序: number, 附件id: string, 时: number): void {
+  const 记 = 已挂记.get(键) ?? { 时, 序们: new Map<number, string>() };
+  记.序们.set(序, 附件id);
+  已挂记.set(键, 记);
+  if (已挂记.size > 已挂记上限) for (const [k, v] of [...已挂记].sort((a, b) => a[1].时 - b[1].时).slice(0, 已挂记.size - 已挂记上限)) if (k !== 键) 已挂记.delete(k);
 }
 
 /** 真实依赖（必须在 代某人跑(发送人) 里调）：权限走网页上传同一条链，落库后重算停表 / 无效标记 / 三态同网页上传 */
@@ -229,6 +265,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
       return "错" in 父 ? 父.错 : null;
     },
     已有: (followUpId) => prisma.attachment.count({ where: { followUpId } }),
+    占挂位: async (id, 现在) => (await import("./feishu-write-mark")).占挂位(id, 现在),
     async 存(x) {
       const a = await 存附件(prisma, { 挂在: { followUpId: x.followUpId }, name: x.name, mime: x.mime, 字节: x.字节, userId: 我.id, tag: x.tag });
       await recordAudit({ user: 我 as never, action: "create", entity: "Attachment", entityId: a.id, summary: `飞书转来的聊天记录：给沟通记录加了${x.tag ? `${x.tag}` : "图片"}「${x.name}」`, detail: { followUpId: x.followUpId, 名字: x.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
@@ -240,7 +277,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
 /** 挂完后收尾：重算停表、无效标记、三态（和网页上传同三件，出错吞掉） */
 export async function 挂后收尾(followUpId: string): Promise<void> {
   try {
-    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态 }] = await Promise.all([
+    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
       import("@/lib/prisma"),
       import("./reply-overdue"),
       import("./meaningless-dup"),
@@ -248,6 +285,8 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
     ]);
     await 附件落库后重算停表(followUpId);
     await 记无效标记(prisma, followUpId).catch(() => null);
+    // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
+    await 补记首次有效(prisma, followUpId).catch(() => null);
     const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } });
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
@@ -272,4 +311,22 @@ export async function 撤附件(附件id: string, 我: { id: string; name: strin
   await 删附件(prisma, a.id);
   await recordAudit({ user: 我 as never, action: "delete", entity: "Attachment", entityId: a.id, summary: `飞书卡片取消勾选，删了${父.叫法}的附件「${a.name}」（${读大小(a.size)}）`, detail: { 名字: a.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
   return null;
+}
+
+/** 聊天原文存成附件「聊天原文.txt」（E-1374：正文只放总结；不受勾选影响，默认必挂）。
+ *  已有同名附件 / 正文本身就是原文（没配 AI）/ 压缩包里的聊天 txt 已挂上 = 不重复存。失败返回原因（调用方写进卡片），入站行里原文仍在 */
+export const 原文附件名 = "聊天原文.txt";
+export async function 挂聊天原文(x: { followUpId: string; 原文: string; 正文: string; 已挂名们: string[]; 已有同名: boolean }, 依赖: 挂依赖): Promise<{ 结果: "挂了" | "不用挂" } | { 结果: "没挂"; 原因: string }> {
+  const 原 = x.原文.trim();
+  if (!原 || x.正文.trim() === 原 || x.已有同名) return { 结果: "不用挂" };
+  // 只有压缩包自带的聊天文本才算「已带原文」；别的无关 .txt（报价单、需求清单……）在场，原文照挂
+  if (x.已挂名们.some((n) => /^(聊天记录|微信聊天[^/]*)\.txt$/i.test(n.trim()))) return { 结果: "不用挂" };
+  try {
+    const 拒 = await 依赖.认权(x.followUpId);
+    if (拒) return { 结果: "没挂", 原因: 拒 };
+    await 依赖.存({ followUpId: x.followUpId, name: 原文附件名, mime: "application/octet-stream", 字节: new TextEncoder().encode(x.原文), tag: "聊天记录" });
+    return { 结果: "挂了" };
+  } catch {
+    return { 结果: "没挂", 原因: "存盘失败" };
+  }
 }

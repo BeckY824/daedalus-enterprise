@@ -7,6 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 搜客户, type 入站动作, type 入站动作结果, type 挑客户结果 } from "@/lib/enterprise/feishu-inbox";
+import { 再总结一次, type 再总结结果 } from "@/lib/enterprise/feishu-resummary";
 import { 页上处理入站, 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
 
 export async function 处理飞书入站(id: string, 动作: 入站动作): Promise<入站动作结果> {
@@ -29,4 +30,13 @@ export async function 挑客户写入飞书入站(id: string, customerId: string
 export async function 搜飞书挑客户(q: string): Promise<{ id: string; name: string; 编号?: string; 归属?: "我的" | "同事" | "公海" }[]> {
   const me = await requireUser();
   return 搜客户(q, me);
+}
+
+/** 「再总结一次」：当时没总结出来的重出；已写入的走改正文的版本闸门，连点只跑一次 */
+export async function 再总结飞书入站(id: string): Promise<再总结结果> {
+  const me = await requireUser();
+  if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
+  const r = await 再总结一次(me, id);
+  if (r.ok) revalidatePath("/feishu-inbox");
+  return r;
 }

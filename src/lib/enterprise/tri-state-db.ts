@@ -38,6 +38,8 @@ import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
+import { 读沟通附件们 } from "./tri-state-attach";
+export { 读沟通附件们, 补记首次有效 } from "./tri-state-attach";
 import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
@@ -154,22 +156,6 @@ export async function 分段查<T, R>(xs: readonly T[], 查: (段: T[]) => Promi
   return 出;
 }
 
-/**
- * E-843：这些沟通带什么附件（录音 / 通话记录 = audio 类、图片）。附件是保存后才传的，所以计时链每次判有效都现查。
- * 新门槛没启用 = 附件不影响判定，不查库（回空表）。db 默认全局 prisma；在事务里调用要传事务的 db（E-864）
- */
-export async function 读沟通附件们(ids: readonly string[], 词: 判定词表, db: 库 = prisma): Promise<Map<string, 沟通附件>> {
-  const 出 = new Map<string, 沟通附件>();
-  if (!词.首条 || !ids.length) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
-  for (const a of 行们) {
-    if (!a.followUpId) continue;
-    const x = 出.get(a.followUpId) ?? {};
-    x[附件认法(a)] = true;
-    出.set(a.followUpId, x);
-  }
-  return 出;
-}
 const 较晚日 = (a: string | null, b: string | null) => (a === null ? b : b === null ? a : a > b ? a : b);
 
 /**
@@ -380,7 +366,7 @@ export async function 存敷衍词(词们: readonly string[]): Promise<string[]>
  * 要判时多两句读（占位词、是不是 AI 起草的），真的从无效变有效再加一句写
  */
 export async function 记首次有效(
-  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp">,
+  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp" | "attachment">,
   followUpId: string, 改前内容: string | null | undefined, 新内容: string | null | undefined, 现在: Date = new Date(),
 ): Promise<void> {
   if ((改前内容 ?? "").trim() === (新内容 ?? "").trim()) return;
@@ -389,7 +375,9 @@ export async function 记首次有效(
   const AI生成 = !!(await db.followUpSource.findUnique({ where: { followUpId }, select: { followUpId: true } }));
   // 二期三条只管上线后写入的沟通（词表上挂着启用时刻）：历史沟通改字照一期判，所以带上它的写入时间
   const 写入 = (await db.followUp.findUnique({ where: { id: followUpId }, select: { createdAt: true } }))?.createdAt;
-  if (有内容的沟通(改前内容, { 占位词: 词们, AI生成, 写入 }) || !有内容的沟通(新内容, { 占位词: 词们, AI生成, 写入 })) return;
+  // 248：挂着聊天原文的按原文判（改正文不改结果，改前改后同判 = 不是「无效变有效」，不记）
+  const 附件 = (await 读沟通附件们([followUpId], 词们, db)).get(followUpId);
+  if (有内容的沟通(改前内容, { 占位词: 词们, AI生成, 写入, 附件 }) || !有内容的沟通(新内容, { 占位词: 词们, AI生成, 写入, 附件 })) return;
   await db.entFollowUpFirstValid.upsert({ where: { followUpId }, create: { followUpId, at: 现在 }, update: {} });
 }
 
