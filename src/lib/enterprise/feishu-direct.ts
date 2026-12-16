@@ -115,11 +115,12 @@ async function 回执名字(客户id: string, 跟进id: string) {
 
 export { 读成员 };
 
-/** 收到时间（本地时间 YYYY-MM-DD HH:mm）：单条转发的包没有时间时用这个 */
+/** 收到时间（固定东八区 YYYY-MM-DD HH:mm，不随服务器时区）：单条转发的包没有时间时用这个 */
 export function 收到时间文(d: Date | null | undefined): string | undefined {
   if (!d || Number.isNaN(d.getTime())) return undefined;
+  const 八 = new Date(d.getTime() + 8 * 3600_000);
   const 二 = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${二(d.getMonth() + 1)}-${二(d.getDate())} ${二(d.getHours())}:${二(d.getMinutes())}`;
+  return `${八.getUTCFullYear()}-${二(八.getUTCMonth() + 1)}-${二(八.getUTCDate())} ${二(八.getUTCHours())}:${二(八.getUTCMinutes())}`;
 }
 
 /** 这位客户是不是「发送人本人负责、不在公海」（带范围的 prisma：看不到的客户当不是） */
@@ -388,7 +389,8 @@ export async function 处理入站消息(
             });
         // 自动直写只给「发送人本人负责、不在公海」的客户：公海里的、同事负责的，系统认出还是 AI 认出都改成「认出了某客户」的确认卡，由人点了再写
         // （写入权限仍由服务端判；本来就不能写的照旧拦）
-        const 判原 = 判系统.状态 === "唯一" && !(await 本人私有客户(我.id, 判系统.客户id)) ? ({ 状态: "要确认", 客户id: 判系统.客户id, 卡id: 判系统.卡id } as const) : 判系统;
+        // 微信包里系统没定出客户、是 AI 认出的：一律只出确认卡，不直写（首页 AI 框不受影响）
+        const 判原 = 判系统.状态 === "唯一" && (!(定客户 || !取.微信) || !(await 本人私有客户(我.id, 判系统.客户id))) ? ({ 状态: "要确认", 客户id: 判系统.客户id, 卡id: 判系统.卡id } as const) : 判系统;
         // 认出的那一张跟进卡（认客户 保证恰好一张跟进卡，其余只会是同一位客户的待办卡）：待办卡不在这里写，回执里说清
         // 群聊（对方不止一位且至少两位对得上系统里的客户）：AI 认出一位也不直写，交给人挑
         const 判 = 定.种 === "候选" && 定.多人 && (判原.状态 === "唯一" || 判原.状态 === "要确认")

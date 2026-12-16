@@ -13,6 +13,8 @@
 import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
+import { 是称呼型名 } from "@/lib/agent/direct-write";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 微信条 } from "./wechat-zip";
@@ -28,6 +30,7 @@ export function 规整昵称(s: string): string {
 /** 比对键：规整后再 NFKC（全半角）+ 小写；空格仍只留一个 */
 export const 比对键 = (s: string | null | undefined): string => 规整昵称(s ?? "").normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
 
+const 最多查昵称 = 5;
 const 号码们 = (s: string): string[] => {
   const 去 = s.normalize("NFKC").replace(/[\s\-—–.]/g, "");
   return [...new Set([...去.matchAll(/(?<!\d)1[3-9]\d{9}(?!\d)/g)].map((m) => m[0]))];
@@ -78,18 +81,32 @@ export async function 推我方昵称(发送人号: string): Promise<Set<string>
 
 const 变体们 = (原: string): string[] => [...new Set([原, 原.normalize("NFKC"), 原.normalize("NFKC").toLowerCase()].filter((v) => v.length >= 1))];
 
-/** 粗筛：名字里含昵称（几种写法）的客户，只在带范围的 prisma 里查 */
-async function 按名粗筛(昵称: string): Promise<客行[]> {
+const 取上限 = 200;
+/** 粗筛：完全同名的单独查，「包含」另查（客户名走 客户名或整号：公海号码型名字半截不出）；任一取满就标满 */
+async function 按名粗筛(昵称: string): Promise<{ 客们: 客行[]; 满: boolean }> {
   const 出 = new Map<string, 客行>();
-  for (const v of 变体们(昵称)) {
+  let 满 = false;
+  const 变 = 变体们(昵称);
+  const 同名批 = await prisma.customer.findMany({
+    where: { deletedAt: null, OR: [{ name: { in: 变 } }, { shortName: { in: 变 } }, { contacts: { some: { deletedAt: null, name: { in: 变 } } } }] },
+    select: 选,
+    orderBy: { id: "asc" },
+    take: 取上限,
+  });
+  if (同名批.length >= 取上限) 满 = true;
+  for (const c of 同名批) 出.set(c.id, c);
+  for (const v of 变) {
+    const 名条件 = await 客户名或整号(v);
     const 批 = await prisma.customer.findMany({
-      where: { deletedAt: null, OR: [{ name: { contains: v } }, { shortName: { contains: v } }, { contacts: { some: { deletedAt: null, name: { contains: v } } } }] },
+      where: { deletedAt: null, OR: [名条件, { contacts: { some: { deletedAt: null, name: { contains: v } } } }] },
       select: 选,
-      take: 200,
+      orderBy: { id: "asc" },
+      take: 取上限,
     });
+    if (批.length >= 取上限) 满 = true;
     for (const c of 批) 出.set(c.id, c);
   }
-  return [...出.values()];
+  return { 客们: [...出.values()], 满 };
 }
 async function 按号粗筛(号: string): Promise<客行[]> {
   const 批 = await prisma.customer.findMany({
@@ -105,15 +122,22 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   if (!入.条 || !入.条.length) return { 种: "不定" };
   const 我键 = 比对键(入.我.name);
   const 我方 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
-  const 对方们 = new Map<string, string>(); // 键 → 规整昵称
+  const 对方们 = new Map<string, string>(); // 可查的：键 → 规整昵称
+  const 全部对方 = new Set<string>(); // 所有「对方」昵称（含太短 / 纯表情 / 「我」「对方」等被丢掉的），一个也不少
+  let 我方出现 = false;
   for (const t of 入.条) {
     const 名 = 规整昵称(t.谁);
     const 键 = 比对键(名);
-    if (!键 || 键 === 我键 || 我方.has(键) || 键 === "对方" || 键 === "我" || [...键].length < 2) continue;
+    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; continue; }
+    全部对方.add(键 || `∅${(t.谁 ?? "").trim()}`);
+    if (!键 || 键 === "对方" || 键 === "我" || [...键].length < 2) continue;
     if (!对方们.has(键)) 对方们.set(键, 名);
   }
   if (!对方们.size) return { 种: "不定" };
-  const 单一 = 对方们.size === 1;
+  if (对方们.size > 最多查昵称) return { 种: "候选", 候选: [], 多人: true };
+  // 自动定的前提：对方恰好一个（丢掉的也算），并且聊天里确实认出了「我方」（只有一个昵称又认不出哪个是我，不能自动）
+  let 单一 = 全部对方.size === 1 && 我方出现;
+  const 藏号 = await 号码藏着(入.我.id).catch(() => true);
 
   type 档 = { c: 客行; 档: 0 | 1 | 2; 同: boolean };
   const 全: 档[] = [];
@@ -124,24 +148,33 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
     有命中昵称.add(当前键); if (!见.has(c.id)) { 见.add(c.id); 全.push({ c, 档: 0, 同: 同名了 }); } else if (同名了) 全.find((x) => x.c.id === c.id)!.同 = true; };
 
   let 号码唯一: { c: 客行 } | null = null;
+  let 任一取满 = false;
   for (const [键, 昵称] of 对方们) {
     当前键 = 键;
     const 号们 = 号码们(昵称);
     if (号们.length) {
-      const 找到: 客行[] = [];
-      for (const 号 of 号们) for (const c of await 按号粗筛(号)) if (!找到.some((x) => x.id === c.id)) 找到.push(c);
-      for (const c of 找到) 加(c, true);
-      if (单一 && 号们.length === 1 && 找到.length === 1) 号码唯一 = { c: 找到[0] };
+      // 电话对本人藏着：不按号码找（含公海、同事、本人），否则能靠昵称里的号码试出客户
+      if (!藏号) {
+        const 找到: 客行[] = [];
+        for (const 号 of 号们) for (const c of await 按号粗筛(号)) if (!找到.some((x) => x.id === c.id)) 找到.push(c);
+        for (const c of 找到) 加(c, true);
+        if (单一 && 号们.length === 1 && 找到.length === 1) 号码唯一 = { c: 找到[0] };
+      }
       // 号码以外的名字部分照样当名字找（同位置 候选）
       const 余 = 比对键(号们.reduce((s, h) => s.replace(h, ""), 昵称.normalize("NFKC").replace(/[\s\-—–.]/g, "")));
       if (!余 || [...余].length < 2) continue;
     }
-    for (const c of await 按名粗筛(键)) {
+    const { 客们, 满 } = await 按名粗筛(键);
+    if (满) 任一取满 = true;
+    for (const c of 客们) {
       if (同名(c, 键)) 加(c, true);
       else if (包含(c, 键)) 加(c, false);
     }
   }
   if (!全.length) return { 种: "不定" };
+  if (任一取满) 单一 = false;
+  const 称呼型 = [...对方们.values()].some((n) => 是称呼型名(n));
+
 
   const 公海 = await 在公海的客户们(全.map((x) => x.c.id));
   for (const x of 全) x.档 = 公海.has(x.c.id) ? 2 : x.c.salesOwnerId === 入.我.id ? 0 : 1;
@@ -150,7 +183,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
     if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码" };
     const 键 = [...对方们.keys()][0];
     const 本人同名 = 全.filter((x) => x.档 === 0 && x.同 && 同名(x.c, 键));
-    if (本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称" };
+    if (!称呼型 && 本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称" };
   }
   const 序 = [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
   return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}) };

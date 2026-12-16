@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { 按昵称定客户 } from "./feishu-who";
 /**
  * 飞书卡片点击回调（T-0389 第三段甲）：card.action.trigger 进 /api/feishu/events 之后的业务。
  *
@@ -72,7 +74,7 @@ export function 读回调(事件: Record<string, unknown>): 回调 | null {
   const 号 = typeof 值.i === "number" && Number.isInteger(值.i) ? 值.i : null;
   const 版 = typeof 值.v === "number" && Number.isFinite(值.v) ? 值.v : null;
   const 项标 = 文(值.p) || null;
-  const 事件id = 文(头.event_id);
+  const 事件id = 文(头.event_id) || `h-${createHash("sha1").update(JSON.stringify(事件)).digest("hex")}`;
   const openId = 文(op.open_id);
   const 消息号 = 文(ctx.open_message_id);
   if (!事件id || !openId || !消息号) return null;
@@ -362,7 +364,12 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
     case "notthis": {
       // 转选项目时留住了原来的候选：点错这位后并回来，不只剩昵称搜出来的那几位
-      const 昵称们 = await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[]);
+      // 和进来时同一套候选（不删外文名里的空格）；刚否掉的这位下面会排除
+      const 昵称们 = 依赖.搜昵称
+        ? await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[])
+        : await 按昵称定客户({ 条: 态.条, 我: { id: 我.id, name: 我.name }, 发送人号: 行.senderExternalId ?? "" })
+            .then((r) => (r.种 === "候选" ? r.候选 : r.种 === "唯一" ? [r.客户id] : []))
+            .catch(() => [] as string[]);
       const 原候选 = 读草稿(行.draftJson)?.候选 ?? [];
       const 旧 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>;
       // 选甲 → 不是 → 选乙 → 不是：只去掉当前这位，之前点掉的甲要回到候选里，所以另存一份「出现过的全部候选」

@@ -310,7 +310,7 @@ type 拒绝形状 = {
 function 时间戳形态(ts: string): string {
   if (!ts) return "无";
   if (/^[0-9]+$/.test(ts)) return `纯数字${ts.length}位`;
-  return Number.isNaN(Date.parse(ts)) ? "文本解析不出" : "文本可解析";
+  return 解析时间戳秒(ts) === null ? "文本解析不出" : "文本可解析";
 }
 
 /** 秒 / 毫秒纯数字、带日期的文本都认；解析不出回 null。算签名永远用头里的原文，这里只用来防重放 */
@@ -320,8 +320,12 @@ function 解析时间戳秒(ts: string): number | null {
     if (!Number.isFinite(n)) return null;
     return ts.length >= 12 ? Math.floor(n / 1000) : n;
   }
-  if (!/[0-9]{4}/.test(ts)) return null;
-  const ms = Date.parse(ts);
+  // Go 的 time.String() 形态「2006-01-02 15:04:05.999 +0800 CST m=+1.2」：去掉 m=+… 尾巴和时区缩写，只认数字时区
+  const 干净 = ts.trim().replace(/\s+m=[+-]?[0-9.]+$/, "").replace(/\s+[A-Za-z]{2,5}$/, "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?\s*(Z|[+-]\d{2}:?\d{2})$/.exec(干净);
+  if (!m) return null;
+  const 偏 = m[8] === "Z" ? 0 : (m[8][0] === "-" ? -1 : 1) * (Number(m[8].slice(1, 3)) * 60 + Number(m[8].slice(-2)));
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])) - 偏 * 60000;
   return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
 }
 
@@ -338,10 +342,10 @@ function 记拒绝(步骤: 拒绝步骤, 形: 拒绝形状) {
 }
 
 /** 旧版卡片点击 body（平的，没有 header）转成新版 card.action.trigger 的形状；不是卡片点击回 null */
-function 旧版卡片转新版(体: Record<string, unknown>): Record<string, unknown> | null {
+function 旧版卡片转新版(体: Record<string, unknown>, 稳定号: string): Record<string, unknown> | null {
   if (体.header !== undefined || !是对象(体.action)) return null;
-  const 头: Record<string, unknown> = { event_type: "card.action.trigger" };
-  if (有值(体.token)) 头.token = 体.token;
+  // body.token 是更新卡片用的凭证，不是校验码，不带进去比；旧版没有 event_id：用签名 + 原文哈希稳定生成（同一次点击重投号不变）
+  const 头: Record<string, unknown> = { event_type: "card.action.trigger", event_id: 稳定号 };
   const 操作人: Record<string, unknown> = {};
   if (有值(体.open_id)) 操作人.open_id = 体.open_id;
   if (有值(体.user_id)) 操作人.user_id = 体.user_id;
@@ -403,6 +407,7 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   if (旧版签名) {
     // 旧版 card.action.trigger_v1：sha1(timestamp + nonce + verification_token + 原始 body)；只许用于卡片点击，绝不用于收消息
     if (!凭据.verificationToken) return 拒("旧版签名未配校验码");
+    if (!凭据.encryptKey) return 拒("旧版签名未配加密钥");
     if (!ts || !nonce) return 拒("签名头不全");
     const 算 = createHash("sha1").update(`${ts}${nonce}${凭据.verificationToken}${req.rawBody}`, "utf8").digest("hex");
     if (!安全相等(sig.toLowerCase(), 算)) return 拒("签名不符");
@@ -444,7 +449,7 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
 
   if (走旧版) {
     // 旧版只认卡片点击：平的 body、没有 header、有 action；转成和新版一样的形状再往下走
-    const 转 = 旧版卡片转新版(事件);
+    const 转 = 旧版卡片转新版(事件, `legacy-${createHash("sha1").update(`${sig}\n${req.rawBody}`, "utf8").digest("hex")}`);
     if (!转) return 拒("旧版签名但不是卡片点击");
     事件 = 转;
     形状.事件类型 = "card.action.trigger";
@@ -455,7 +460,8 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
     return 拒("未验签的非链接校验事件");
   }
 
-  if (凭据.verificationToken) {
+  // 旧版点击已按 sha1(时间戳 + 随机串 + 校验码 + 原文) 验过，body.token 是更新卡片的凭证，不再比
+  if (凭据.verificationToken && !走旧版) {
     const 头 = 是对象(事件.header) ? 事件.header : null;
     const 传的Token = 头 && 有值(头.token) ? 头.token.trim() : 有值(事件.token) ? 事件.token.trim() : "";
     if (!传的Token || !安全相等(传的Token, 凭据.verificationToken)) {

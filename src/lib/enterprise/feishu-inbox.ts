@@ -12,6 +12,8 @@ import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-proj
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
+import { 在公海的客户们, 公海名打码 } from "./phone-mask";
+import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { prisma } from "@/lib/prisma";
@@ -119,7 +121,10 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   // 候选客户名：走带范围的 prisma，本人看不见的候选不露
   const 候选ids = [...new Set([...草稿们.values()].flatMap((d) => d?.候选 ?? []))];
   const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
-  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: c.name, 编号: 客户编号显示(c) }]));
+  // 公海客户号码型名字整串打码；别线公海客户只给客户名，不给编号（同 global-search）
+  const 候选公海 = await 在公海的客户们(候选客户.map((c) => c.id));
+  const 候选别线 = await 别线公海客户们({ id: me.id }, 候选客户.map((c) => c.id), 候选公海);
+  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: 公海名打码(c.name, 候选公海.has(c.id)), ...(候选别线.has(c.id) ? {} : { 编号: 客户编号显示(c) }) }]));
   const 过 = 候选.filter((r) => 管理员 || 是本人的(r, 判, me.id)).slice(0, 上限);
   // 发送人姓名：没配乙按飞书号反查；配了乙按行上记的成员id查库（含已停用的，管理员列表仍显示姓名），都不外呼飞书
   const 姓名表 = new Map<string | null, string>();
@@ -151,7 +156,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
     原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
-    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
+    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
@@ -241,10 +246,20 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
       出.push({ id: c.id, name: 客户显名(c), 编号: 客户编号显示(c), ...(me ? { 归属: 哪 } : {}) });
     }
   };
+  const 收尾 = async (): Promise<搜到客户[]> => {
+    // 公海客户：号码型名字整串打码；别线公海客户只给客户名、不给编号和标（同 global-search）
+    const 海 = await 在公海的客户们(出.map((x) => x.id));
+    const 别 = me ? await 别线公海客户们({ id: me.id }, 出.map((x) => x.id), 海) : new Set<string>();
+    return 出.map((x) => {
+      const 名 = 公海名打码(x.name, 海.has(x.id));
+      if (别.has(x.id)) return { id: x.id, name: 名 };
+      return { ...x, name: 名 };
+    });
+  };
   await 取("我的");
   await 取("同事");
   await 取("公海");
-  return 出;
+  return 收尾();
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */

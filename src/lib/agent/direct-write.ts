@@ -42,6 +42,14 @@ export function 是弱联系人名(名: string): boolean {
   return !!尾 && n - [...尾].length <= 1;
 }
 
+const 称呼尾们 = ["经理", "老师", "老板", "先生", "女士", "总", "姐", "哥", "工"];
+/** 称呼型名字（姓 + 总 / 经理 / 老师 / 先生 / 女士 / 工 / 老板 等，尾巴前至多一个字）：只是称呼，不足以单独认人（飞书按昵称定客户用，首页判法不变） */
+export function 是称呼型名(名: string): boolean {
+  const w = 名.replace(/[\s　]+/g, "");
+  const 尾 = 称呼尾们.find((t) => w.endsWith(t));
+  return !!尾 && [...w].length - [...尾].length <= 1;
+}
+
 type 依据项 = { 词: string; 弱: boolean };
 
 /** 汉字 / 假名 / 谚文：词与词之间不留空格，不按词边界判（中日文照旧） */
