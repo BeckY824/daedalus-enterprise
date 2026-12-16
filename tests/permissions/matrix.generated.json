@@ -322,7 +322,7 @@
       "src/lib/project/fee-settings.ts": "7a4dce9976218d46",
       "src/lib/project/fee-values.ts": "5d039a082e21aa01",
       "src/lib/project/follow-needs-project.ts": "59fad95515e04811",
-      "src/lib/project/home-cards-db.ts": "36afd4edbd70a321",
+      "src/lib/project/home-cards-db.ts": "dfbe8d536914da60",
       "src/lib/project/import-history-db.ts": "6438d3429ab1a829",
       "src/lib/project/import-history.ts": "fadacc9e95d16879",
       "src/lib/project/lead-verify.ts": "4410b887158c253c",

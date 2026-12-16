@@ -43,4 +43,11 @@ describe("推进卡确认：签约日期", () => {
     await 做({});
     expect(mocks.调用[0][5]).toBeUndefined();
   });
+  it("275 批量确认（逐张走同一个入口）：一张有日期、一张没给日期 → 只推有日期的，缺的写明缺签约日期", async () => {
+    const 结果 = [];
+    for (const o of [{ id: "a", 要签约日期: true, 签约日期: `${2001}-06-02` }, { id: "b", 要签约日期: true }]) 结果.push(await 做(o));
+    expect(结果[0].ok).toBe(true);
+    expect(结果[1]).toEqual({ ok: false, error: "还差签约日期，填好再确认" });
+    expect(mocks.调用).toHaveLength(1);
+  });
 });

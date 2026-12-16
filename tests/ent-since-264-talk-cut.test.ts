@@ -96,6 +96,7 @@ describe("文案（264-6）", () => {
     const 源 = readFileSync("src/app/(app)/settings/StatsStartRow.tsx", "utf8");
     expect(源).toContain("项目、客户名单和导出不截");
     expect(源).not.toContain("名单、导出不截");
+    expect(源).toContain("提成、开票、结算不受影响"); // 275
     expect(源).toMatch(/试算统计起算\(日\)[\s\S]*catch \(e\)[\s\S]*动作出错话\(e,/);
   });
 });
