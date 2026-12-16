@@ -275,7 +275,7 @@ it("D21：搜了没对上写「没有对得上「词」的客户」，只筛了�
 });
 
 for (const w of [1366, 390]) {
-  it(`D20：筛选行「只看本月新增」胶囊同筛选控件一个高（32），关闭键点得中（${w} 宽）`, async () => {
+  it(`D20：筛选行「只看：本月新增」胶囊同筛选控件一个高（32），关闭键点得中（${w} 宽）`, async () => {
     const { page, errors } = await 开列表(w, { 胶囊: true });
     try {
       const 胶囊 = page.locator(".list-bar .list-chip");

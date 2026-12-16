@@ -392,13 +392,12 @@ export default function ProjectsView({
   /* 看板框在不在：0 个结果时框卸掉，再有结果框是新的，横滚监听要重挂（12-16）。
      客户页的搜索词在客户页那一行（地址栏 keyword），不在项目的 filters 里：词对得上客户但名下没有项目时也走这个空状态 */
   const 地址 = useSearchParams();
-  const 搜词 = filters.keyword.trim();
   const 搜到几个 = 看板.reduce((n, c) => n + c.数, 0);
-  const 无结果词 = 客户页 ? (地址?.get("keyword") ?? "").trim() : 搜词;
+  const 看板词 = (客户页 ? 地址?.get("keyword") ?? "" : filters.keyword).trim();
   const 其他筛选在 = 客户页
     ? [...(地址?.entries() ?? [])].some(([k, v]) => !!v && !["keyword", "page", "pageSize", "sort", "sortCurrency", "view", "triState", "new", "hl", "q"].includes(k))
     : Object.entries(filters).some(([k, v]) => k !== "keyword" && !!v);
-  const 看板框在 = !(无结果词 && 搜到几个 === 0);
+  const 看板框在 = !(看板词 && 搜到几个 === 0);
   const 上次框在 = useRef(看板框在);
   useEffect(() => {
     // 搜到 0 个又搜到：只是看板框回来了，重挂监听就行，不还原旧位置
@@ -467,10 +466,10 @@ export default function ProjectsView({
   useEffect(() => { 记位(); }, [追加]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
     搜索时看板只画有结果的列（12-16 Even：搜到的项目在第 5 列，一屏只露 4 列，看着像没搜到）：
-    带着已生效的搜索词（filters.keyword，不是还没提交的输入）时，这一列的总数（c.数，不是已取出的卡数）为 0 的不画，顺序不变；
+    带着已生效的搜索词（项目页 filters.keyword、客户页地址栏 keyword，不是还没提交的输入）时，这一列的总数（c.数，不是已取出的卡数）为 0 的不画，顺序不变；
     没搜词一列不少（拖动换阶段要用空列）；只选负责人、阶段等筛选不算。拖卡只能拖到露着的列，所以拖动也吃这一份
   */
-  const 显示列 = useMemo(() => 搜索时显示的列(看板, 搜词), [看板, 搜词]);
+  const 显示列 = useMemo(() => 搜索时显示的列(看板, 看板词), [看板, 看板词]);
   const 只留搜索词 = () => apply(Object.fromEntries(Object.keys(filters).filter((k) => k !== "keyword").map((k) => [k, ""])));
   const 还有列钮 = useRef<HTMLButtonElement>(null);
   const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 显示列 : null, 还有列钮);
@@ -534,7 +533,7 @@ export default function ProjectsView({
   const 渠道们数 = filters.channelIds ? filters.channelIds.split(",").filter(Boolean).length : 0;
   const 渠道们标 = 渠道们数 > 1 ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ channelIds: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道筛选" />}>
-      <span className="batch-filter-t" aria-label={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>渠道：{渠道们数} 个（渠道页筛选）</span>
+      <span className="batch-filter-t" aria-label={`来自渠道页当前筛选的 ${渠道们数} 个渠道`}>只看：渠道 {渠道们数} 个（渠道页筛选）</span>
     </Tag>
   ) : undefined;
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => apply({ batch: "" })} /> : undefined;
@@ -542,19 +541,19 @@ export default function ProjectsView({
   const 待补筛标 = filters.histTodo ? (
     <Tag className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ histTodo: "" }); }}><span className="batch-filter-t" title={历史待补提示}>只看：{历史待补叫法}</span></Tag>
   ) : undefined;
-  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss", 字: string, 说明: string, 值 = "1") => filters[键] === 值 ? (
-    <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${字}」`} />}>
-      <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{字}</span></Tooltip>
+  const 口径标 = (键: "stat" | "open" | "onlyNew" | "ss", 字: string, 说明: string, 值 = "1", 前缀 = "只看：", 读屏名 = 字) => filters[键] === 值 ? (
+    <Tag key={键} className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply({ [键]: "" }); }} closeIcon={<CloseOutlined aria-label={`去掉「${读屏名}」`} />}>
+      <Tooltip title={说明}><span className="batch-filter-t" tabIndex={0}>{前缀}{字}</span></Tooltip>
     </Tag>
   ) : undefined;
   const 口径们标 = [
     口径标("stat", "仅统计口径", "和渠道页统计同一口径：排掉不进统计的和还在走的待认领，条数 = 渠道页漏斗上的「列表 N」"),
     口径标("stat", "在跟（不含待认领）", "和复盘「在跟项目」那一格同一口径：还在推的，待认领的不算，条数 = 那一格上的数", "2"),
-    口径标("open", "只看没结局的", "只列还没有结局的项目，条数和渠道页一致"),
-    口径标("onlyNew", "不含补建项目", "按创建时间筛时排掉补建的项目"),
+    口径标("open", "没结局的", "只列还没有结局的项目，条数和渠道页一致", "1", "只看：", "只看没结局的"),
+    口径标("onlyNew", "补建项目", "按创建时间筛时排掉补建的项目", "1", "不含：", "不含补建项目"),
     汇总名单中 ? (
       <Tag key="dz" className="batch-filter-tag" closable onClose={(e) => { e.preventDefault(); apply(去掉汇总标(filters)); }} closeIcon={<CloseOutlined aria-label="去掉「从汇总点开的名单」" />}>
-        <Tooltip title="从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"><span className="batch-filter-t" tabIndex={0}>从汇总点开的名单</span></Tooltip>
+        <Tooltip title="从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"><span className="batch-filter-t" tabIndex={0}>只看：从汇总点开的名单</span></Tooltip>
       </Tag>
     ) : undefined,
     口径标("ss", "数据核算起始时间之后", "和数据页同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 数据页上的数"),
@@ -838,7 +837,7 @@ export default function ProjectsView({
         onSearch={(v) => apply({ keyword: v })}
       />
       {筛选外露}
-      {卡标}
+      {卡标}{批标}{待补筛标}{渠道们标}{口径们标}
       {更多筛选按钮}
       <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />
       {/* 企业版项目首页只留看板、列表（U-项目-08）：「新线索列表」「沟通记录」入口去掉：/leads 路由还在、⌘K 搜得到；沟通记录主页 11-15 删了 */}
@@ -908,7 +907,6 @@ export default function ProjectsView({
       ) : (
       <PageHead 条线范围
         title={新线索 ? "新线索" : 标题 ?? "项目"}
-        titleAside={批标 || 待补筛标 || 渠道们标 || 口径们标.length ? <>{批标}{待补筛标}{渠道们标}{口径们标}</> : undefined}
         subtitle={
           新线索
               ? "项目的线索阶段：潜客培育 → 线索验证 → 线索推进，以转商机或线索流失结束；转了商机到「项目」里接着走"
@@ -973,10 +971,10 @@ export default function ProjectsView({
               {还有列}
             </div>
           )}
-          {无结果词 && 搜到几个 === 0 ? (
-            <看板搜索无结果 词={无结果词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
+          {看板词 && 搜到几个 === 0 ? (
+            <看板搜索无结果 词={看板词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
           ) : (<>
-          {搜词 && <看板搜到几个 n={搜到几个} />}
+          {看板词 && <看板搜到几个 n={搜到几个} />}
           {/* 每列都摆（团队版五列；企业版按进程一个一列 + 三个出口，11-03 客户反馈 6），0 个项目的列照常显示、写空态（11-01 用户定，原来企业版空列默认藏起）；列宽固定，放不下在看板框里左右滑（globals.css .pipe）。
               右边还有没露全的列：右沿渐隐 + 上面「→ 还有 N 列」（11-01 会议 C12），横向滚动条常显 */}
           <div className={右边还有 > 0 ? "pipe-wrap pipe-fade-right" : "pipe-wrap"}>

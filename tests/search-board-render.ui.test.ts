@@ -143,6 +143,22 @@ it("客户页看板：词对得上客户但名下没有项目写「没有对得�
   } finally { await 单.page.close(); }
 });
 
+it("客户页看板：带搜索词也只画有结果的列并写搜到几个，没搜词一列不少", async () => {
+  const 搜 = await 开(1280, { 数: [0, 2, 0], 客户页: true }, "?keyword=某词");
+  try {
+    await 搜.page.locator(".pipe-card").first().waitFor();
+    expect(await 搜.page.locator(".pipe-col").count()).toBe(1);
+    expect(await 搜.page.locator(".pipe-found").innerText()).toContain("搜到 2 个项目");
+    expect(搜.errors).toEqual([]);
+  } finally { await 搜.page.close(); }
+  const 全 = await 开(1280, { 数: [0, 2, 0], 客户页: true }, "");
+  try {
+    await 全.page.locator(".pipe-card").first().waitFor();
+    expect(await 全.page.locator(".pipe-col").count()).toBe(3);
+    expect(await 全.page.locator(".pipe-found").count()).toBe(0);
+  } finally { await 全.page.close(); }
+});
+
 for (const w of [390, 768, 1024, 1280, 1440]) {
   it(`筛选行带「只看：」标签（${w} 宽）：页面不横滚，标签小叉整个在屏内`, async () => {
     const { page, errors } = await 开(w, { 数: [1, 0, 0], 筛: { f: "month-new" } });
@@ -154,6 +170,52 @@ for (const w of [390, 768, 1024, 1280, 1440]) {
       expect(叉.宽).toBeGreaterThan(0);
       expect(叉.右).toBeLessThanOrEqual(叉.标右 + 0.5);
       expect(叉.右).toBeLessThanOrEqual(w);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}
+
+/* ---- 12-16 同类显示补齐：批标 / 待补筛标 / 渠道们标 / 口径们标也进筛选行，不挂标题旁 ---- */
+const 多标: Record<string, string> = { batch: "-xbm-incr-1", histTodo: "1", channelIds: "a,b", open: "1", onlyNew: "1" };
+
+it("项目页：批标、待补筛、渠道们、口径们都在筛选行（不在标题旁），文案都是「只看：」「不含：」开头，小叉各清各的参数", async () => {
+  const { page, errors } = await 开(1280, { 数: [1, 0, 0], 筛: 多标 }, "?batch=-xbm-incr-1&histTodo=1&channelIds=a,b&open=1&onlyNew=1");
+  try {
+    await page.locator(".batch-filter-tag").first().waitFor();
+    expect(await page.locator(".page-head-t .batch-filter-tag, .page-head-t .proj-card-filter").count()).toBe(0);
+    const 字们 = await page.locator(".batch-filter-tag").allInnerTexts();
+    expect(字们).toHaveLength(5);
+    for (const t of 字们) expect(t).toMatch(/^(只看|不含)：/);
+    expect(字们.some((t) => t.startsWith("不含：导入批次"))).toBe(true);
+    expect(字们.some((t) => t.startsWith("不含：补建项目"))).toBe(true);
+    const 高 = await page.locator(".batch-filter-tag").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(new Set(高).size).toBe(1);
+    const 清 = [["清掉导入批次筛选", "batch"], ["清掉渠道筛选", "channelIds"], ["去掉「只看没结局的」", "open"], ["去掉「不含补建项目」", "onlyNew"]] as const;
+    for (const [名, 参] of 清) {
+      await page.evaluate(() => { (window as unknown as { __去: string[] }).__去 = []; });
+      await page.locator(`[aria-label="${名}"]`).click();
+      const 去 = await page.evaluate(() => (window as unknown as { __去: string[] }).__去);
+      expect(去, 名).toHaveLength(1);
+      const u = new URL(去[0], "http://sb.test");
+      expect(u.searchParams.get(参) ?? "", 名).toBe("");
+      expect(u.searchParams.get("histTodo") ?? "", 名).toBe("1");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
+  it(`项目页挂 3 枚标签（${w} 宽）：不横滚，小叉点得到`, async () => {
+    const { page, errors } = await 开(w, { 数: [1, 0, 0], 筛: { batch: "-xbm-incr-20261119-pool", histTodo: "1", open: "1" } });
+    try {
+      await page.locator(".batch-filter-tag").first().waitFor();
+      expect(await page.locator(".batch-filter-tag").count()).toBe(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+      for (const el of await page.locator(".batch-filter-tag .anticon-close").all()) {
+        const r = await el.evaluate((n) => { const b = n.getBoundingClientRect(); return { 右: b.right, 宽: b.width }; });
+        expect(r.宽).toBeGreaterThan(0);
+        expect(r.右).toBeLessThanOrEqual(w);
+      }
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });

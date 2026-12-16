@@ -21,7 +21,7 @@ import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type 
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
-  CalendarOutlined,
+  CalendarOutlined, CloseOutlined,
   CopyOutlined,
   DownloadOutlined,
   UploadOutlined,
@@ -1623,21 +1623,21 @@ export default function CustomersView({
           {看法切换 && <div className="list-view-seg">{看法切换}</div>}
           <Space wrap size={[10, 10]}>
             {子集 && f.pool && (
-              <Tag closable onClose={() => apply({ pool: "" })} color="processing" className="list-chip">
-                只看公海里的
+              <Tag closable onClose={() => apply({ pool: "" })} closeIcon={<CloseOutlined aria-label="清掉「公海里的」筛选" />} color="processing" className="list-chip">
+                只看：公海里的
               </Tag>
             )}
             {/* 从「数据」页那张卡走进来的：说清这是一个子集，并给一条回到全部的路 */}
-            {本月新增 && <Tag closable onClose={() => apply({ createdWithin: "" })} color="processing" className="list-chip">只看本月新增</Tag>}
-            {f.recycleWithin && <Tag closable onClose={() => apply({ recycleWithin: "" })} color="processing" className="list-chip">只看 {f.recycleWithin} 天内回公海的</Tag>}
+            {本月新增 && <Tag closable onClose={() => apply({ createdWithin: "" })} closeIcon={<CloseOutlined aria-label="清掉「本月新增」筛选" />} color="processing" className="list-chip">只看：本月新增</Tag>}
+            {f.recycleWithin && <Tag closable onClose={() => apply({ recycleWithin: "" })} closeIcon={<CloseOutlined aria-label="清掉「回公海」筛选" />} color="processing" className="list-chip">只看：{f.recycleWithin} 天内回公海的</Tag>}
             {直接推荐 && (
-              <Tag closable onClose={() => apply({ directOf: "" })} color="processing" className="list-chip">
-                只看「{直接推荐}」直接带来的 · {total} 位
+              <Tag closable onClose={() => apply({ directOf: "" })} closeIcon={<CloseOutlined aria-label="清掉「直接带来的」筛选" />} color="processing" className="list-chip">
+                只看：「{直接推荐}」直接带来的 · {total} 位
               </Tag>
             )}
             {本批 && (
-              <Tag closable onClose={() => apply({ batch: "" })} color="processing" className="list-chip">
-                只看刚导入的这一批 · {本批.几位} 位
+              <Tag closable onClose={() => apply({ batch: "" })} closeIcon={<CloseOutlined aria-label="清掉「刚导入的这一批」筛选" />} color="processing" className="list-chip">
+                只看：刚导入的这一批 · {本批.几位} 位
               </Tag>
             )}
             <ListSearch
@@ -1785,7 +1785,7 @@ export default function CustomersView({
           if (key === "transferInAt") apply({ sort: order === "ascend" ? "in-asc" : order === "descend" ? "in-desc" : "" });
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
-        替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} /> : undefined}
+        替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
         汇总={<>{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
