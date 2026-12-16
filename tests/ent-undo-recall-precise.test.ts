@@ -113,7 +113,9 @@ describe("1 收错：只收被撤那次转让的通知", () => {
 
 describe("2 吞通知：同一分钟甲→丙、已读、撤、甲→丁", () => {
   it("「改给了丁」要发出", async () => {
-    const 定 = Math.floor(Date.now() / 60000) * 60000 + 30000; // 当前分钟中间（撤销时限内）；同一分钟里发两次
+    // 锚点取库里刚写的一行的时刻（不读真实今天）：当前分钟中间，撤销时限内；同一分钟里发两次
+    const 锚 = (await prisma.customer.create({ data: { name: "锚", phone: "", salesOwnerId: 甲.id } })).createdAt.getTime();
+    const 定 = Math.floor(锚 / 60000) * 60000 + 30000;
     vi.spyOn(Date, "now").mockReturnValue(定);
     const c = await 客户(甲.id);
     const r = await 转([c], 丙);

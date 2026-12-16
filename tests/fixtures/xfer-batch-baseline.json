@@ -2477,7 +2477,7 @@
    {
     "body": "有不同意见，30 天内可以提异议（点开这条，写明理由，由上一级裁定）。",
     "createdAt": "时刻",
-    "dedupeKey": "owner-change:bq-c000,bq-c009,bq-c018,bq-c027:bq-s3:时间段",
+    "dedupeKey": "owner-change:bq-c000,bq-c009,bq-c018,bq-c027:bq-s3:bq-s2:时间段",
     "feishuAt": "时刻",
     "feishuError": "飞书推送没开",
     "feishuStatus": "没推",
@@ -2491,7 +2491,7 @@
    {
     "body": "有不同意见，30 天内可以提异议（点开这条，写明理由，由上一级裁定）。",
     "createdAt": "时刻",
-    "dedupeKey": "owner-change:bq-c001,bq-c002,bq-c003,bq-c004,bq-c005,bq-c006,bq-c007,bq-c008,bq-c010,bq-c011,bq-c013,bq-c014,bq-c015,bq-c016,bq-c017,bq-c019,bq-c020,bq-c021,bq-c022,bq-c023,bq-c024,bq-c025,bq-c026,bq-c028,bq-c029,bq-c030,bq-c031,bq-c032,bq-c033,bq-c034,bq-c035:bq-s1:时间段",
+    "dedupeKey": "owner-change:bq-c001,bq-c002,bq-c003,bq-c004,bq-c005,bq-c006,bq-c007,bq-c008,bq-c010,bq-c011,bq-c013,bq-c014,bq-c015,bq-c016,bq-c017,bq-c019,bq-c020,bq-c021,bq-c022,bq-c023,bq-c024,bq-c025,bq-c026,bq-c028,bq-c029,bq-c030,bq-c031,bq-c032,bq-c033,bq-c034,bq-c035:bq-s1:bq-s2:时间段",
     "feishuAt": "时刻",
     "feishuError": "飞书推送没开",
     "feishuStatus": "没推",
