@@ -74,7 +74,7 @@ const 摆 = (page: 页, x: object, 能改 = true) => page.evaluate(([v, g]) => (
 
 /* ---------- 各角色的服务端数据（和 load.ts 按身份给的一致：创建人只读 / 市场管理遮金额 = 钱不给，不给 结算 / 提成 / 回款们 / 已开票） ---------- */
 const 成交钱 = { contractAmount: 80000, contractCurrency: "CNY", depositAmount: 5000, depositCurrency: "CNY", dealDemand: null, brokerFee: 1000, otherFee: null };
-const 回款们 = [{ id: "r1", paidAt: "2001-01-02", currency: "CNY", amount: 30000, createdAt: "2001-01-02T00:00:00.000Z", userName: "财务甲" }, { id: "r2", paidAt: "2001-01-03", currency: "CNY", amount: 20000, createdAt: "2001-01-03T00:00:00.000Z", userName: "财务甲" }];
+const 回款们 = [{ id: "r1", paidAt: "2000-01-02", currency: "CNY", amount: 30000, createdAt: "2000-01-02T00:00:00.000Z", userName: "财务甲" }, { id: "r2", paidAt: "2000-01-03", currency: "CNY", amount: 20000, createdAt: "2000-01-03T00:00:00.000Z", userName: "财务甲" }];
 const 结算基 = { 订单: true, 金额: 100000, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 40000, 已开票币种: "CNY", 可开票金额: 79000, 开票比: 50.6, 底价: { 值: 50000, 币种: "CNY", 已固定: false }, 能填: false, 能撤销: false };
 const 已开票基 = { 勾了: false, 谁: null, 何时: null, 能勾: false, 取消不给: null };
 const 提成基 = { 币种: "CNY", 成交金额: 100000, 项目底价: 50000, 比例: { 底价比例: 2, 溢价比例: 30 }, 范围: "外贸", 预估: { 成交金额: 100000, 项目底价: 50000, 项目溢价: 50000, 底价提成: 1000, 溢价提成: 15000, 合计: 16000 }, 实际: null, 每人: [{ userId: "qa", 比例: 100, 金额: 16000, 组长: true, name: "组长甲" }], 能改: false, 能填底价: false, 能更正: false, 组员: [], 分配: {} };
@@ -198,7 +198,7 @@ describe("项目金额总览卡", () => {
       const 行 = page.getByTestId("proj-amount-commission");
       expect(await 行.innerText()).toMatch(/提成总额\s*¥\s*16,000/);
       expect(await 行.locator(".proj-inline-pen").count()).toBe(0);
-      await 摆(page, { ...角色们.总管理.数据, 提成: { ...提成基, 实际: { ...提成基.预估, 合计: 12345, 比例: 提成基.比例, 固定于: "2001-01-04T00:00:00.000Z" } } });
+      await 摆(page, { ...角色们.总管理.数据, 提成: { ...提成基, 实际: { ...提成基.预估, 合计: 12345, 比例: 提成基.比例, 固定于: "2000-01-04T00:00:00.000Z" } } });
       expect(await page.getByTestId("proj-amount-commission").innerText()).toMatch(/¥\s*12,345/);
       await 摆(page, { ...角色们.总管理.数据, 提成: { ...提成基, 预估: null } });
       expect(await page.getByTestId("proj-amount-commission").innerText()).toMatch(/提成总额\s*—/);
@@ -222,7 +222,7 @@ describe("项目金额总览卡", () => {
       expect(await 百分({ 结算: { ...结算基, 币种: "USD" } })).toBe("—");
       expect(await page.getByTestId("proj-pay-pct").getAttribute("data-tip")).toBe("币种不同，不计算百分比");
       // 回款里混了两种币
-      expect(await 百分({ 回款们: [...回款们, { id: "r3", paidAt: "2001-01-04", currency: "USD", amount: 10, createdAt: "2001-01-04T00:00:00.000Z", userName: "财务甲" }] })).toBe("—");
+      expect(await 百分({ 回款们: [...回款们, { id: "r3", paidAt: "2000-01-04", currency: "USD", amount: 10, createdAt: "2000-01-04T00:00:00.000Z", userName: "财务甲" }] })).toBe("—");
       // 没分母：结算金额、合同金额都没填
       expect(await 百分({ 结算: { ...结算基, 金额: null }, 成交钱: { ...成交钱, contractAmount: null } })).toBe("—");
       // 没有回款：不摆百分比，当前回款写「—」
