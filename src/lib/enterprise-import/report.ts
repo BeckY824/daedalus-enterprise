@@ -25,6 +25,7 @@ import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 导入业务拒绝 } from "./refuse";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
@@ -404,12 +405,12 @@ export type 映射改动 = {
 /** 改映射后重新试跑：只能改还在 preview 的批次 */
 export async function 重新试跑(批次Id: string, 改: 映射改动, 用户Id: string): Promise<试跑结果> {
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这次试跑，请重新上传");
-  if (批.status !== "preview") throw new Error("这一批已经开始导入了，不能再改映射");
+  if (!批) throw new 导入业务拒绝("找不到这次试跑，请重新上传");
+  if (批.status !== "preview") throw new 导入业务拒绝("这一批已经开始导入了，不能再改映射");
   const 原样 = (批.raw ? JSON.parse(批.raw) : null) as 读出的表[] | { 记录: 原始记录[] } | null;
   const 表们 = Array.isArray(原样) ? 原样 : [];
   const 记录 = !Array.isArray(原样) && 原样?.记录?.length ? 原样.记录 : undefined;
-  if (!表们.length && !记录) throw new Error("这一批没存原表，请重新上传");
+  if (!表们.length && !记录) throw new 导入业务拒绝("这一批没存原表，请重新上传");
   for (const t of 表们) {
     const e = 改.文件实体?.[t.名];
     if (e) t.实体 = e;

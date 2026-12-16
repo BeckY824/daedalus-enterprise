@@ -6,7 +6,7 @@
  * 只在凭证开着、且有权看合同金额的人面前由 load.ts 给数据（p.凭证卡），关着整块不存在。
  * 「能写」旗已含口径 ①（录不录金额）③（结算确认后财务能不能改），界面只认旗；服务端 proof-actions.ts 再判一遍。
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, DatePicker, Input, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
@@ -16,11 +16,14 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码要填话, 整张票金额要填话, 同号要核对话, type 已录项 } from "@/lib/project/proof-rules";
-import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
+import { 发票排序, 发票金额字, 开票日字, 发票行按钮, 发票作废原因选项, 原因其他设定, 发票卡落点, type 发票卡条, type 发票卡数据 } from "@/lib/project/proof-card";
 import { useCardName } from "./card-names";
+import { useInvoiceOcr, OcrBar, 格子 } from "./InvoiceOcr";
 import { 计数题 } from "./ProjectFold";
-import { ProofFiles } from "./ProofFiles";
-import { 建发票Action, 改发票Action, 作废发票Action } from "./proof-actions";
+import { ProofFiles, 按扩展认 } from "./ProofFiles";
+import { 超限说明 } from "@/lib/attachment-rules";
+import { 凭证不收说明 } from "@/lib/project/proof-card";
+import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 
 export { 发票卡落点 };
 
@@ -50,9 +53,10 @@ const 还差of = (d: 草稿, 录金额: boolean): string[] => [
 ];
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void }) {
   const 拒 = useFormReject(无格表, 无格对照);
-  const 改 = (d: 草稿) => { 拒.清(); 改值(d); };
+  const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件 });
+  const 改 = (d: 草稿) => { 拒.清(); 识.摸(值, d); 改值(d); };
   const 还差 = 还差of(值, 录金额);
   const 缺 = 还差.length > 0;
   // 这个号码在别的订单已经录过、没超整张总额：服务端先回已录订单清单，财务核对后点「已核对，继续保存」带标记再存
@@ -72,16 +76,17 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
   };
   return (
     <div className="pi-form" data-testid="invoice-form">
-      <Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} />
-      {录金额 && <AmountInput aria-label="发票金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} />}
-      <Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} />
-      <DatePicker aria-label="开票日期" allowClear={!录金额} value={值.日 ? dayjs(值.日, "YYYY-MM-DD") : null} onChange={(v) => 改({ ...值, 日: v ? v.format("YYYY-MM-DD") : null })} />
+      {识别用 && <OcrBar 识别={识} />}
+      <格子 格="号" 识别={识别用 ? 识 : null} 类="pi-fld-no"><Input className="pi-no-input" addonBefore="发票号码" aria-label="发票号码" placeholder="必填" maxLength={40} value={值.号} onChange={(e) => 改({ ...值, 号: e.target.value })} /></格子>
+      {录金额 && <格子 格="数" 识别={识别用 ? 识 : null}><AmountInput aria-label="发票金额" addonBefore="金额" min={0.01} max={1e12} precision={2} placeholder="发票金额" currency={值.币} value={值.数} onChange={(v) => 改({ ...值, 数: v })} /></格子>}
+      <格子 格="币" 识别={识别用 ? 识 : null}><Select aria-label="发票币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} /></格子>
+      <格子 格="日" 识别={识别用 ? 识 : null}><DatePicker aria-label="开票日期" allowClear={!录金额} value={值.日 ? dayjs(值.日, "YYYY-MM-DD") : null} onChange={(v) => 改({ ...值, 日: v ? v.format("YYYY-MM-DD") : null })} /></格子>
       <div className="pi-multi">
-        <Checkbox aria-label="这张票含多个订单" checked={值.多单} onChange={(e) => 改({ ...值, 多单: e.target.checked })}>这张票含多个订单</Checkbox>
+        <Checkbox aria-label="这张票含多个订单" checked={值.多单} onChange={(e) => { 拒.清(); 识.切多单(e.target.checked); }}>这张票含多个订单</Checkbox>
         {值.多单 && (
           <>
-            <InputNumber aria-label="含几个订单" min={2} max={50} precision={0} placeholder="含几个订单" value={值.单数} onChange={(v) => 改({ ...值, 单数: typeof v === "number" ? v : null })} />
-            {录金额 && <AmountInput aria-label="整张票金额" min={0.01} max={1e12} precision={2} placeholder="整张票金额" currency={值.币} value={值.整张} onChange={(v) => 改({ ...值, 整张: v })} />}
+            <InputNumber aria-label="含几个订单" addonBefore="含几单" min={2} max={50} precision={0} placeholder="含几个订单" value={值.单数} onChange={(v) => 改({ ...值, 单数: typeof v === "number" ? v : null })} />
+            {录金额 && <格子 格="整" 识别={识别用 ? 识 : null}><AmountInput aria-label="整张票金额" addonBefore="整张金额" min={0.01} max={1e12} precision={2} placeholder="整张票金额" currency={值.币} value={值.整张} onChange={(v) => 改({ ...值, 整张: v })} /></格子>}
             <span className="muted pi-multi-tip">只在这个号码第一次录时声明；其他订单再录同一个号码时，各订单合计不能超过整张票金额。</span>
           </>
         )}
@@ -105,12 +110,20 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字 }: { 值
   );
 }
 
+/** 保存成功后等着传（或没传上）的附件：每张票各一项 */
+type 待传项 = { k: string; id: string; file: File; 号: string; 状态: "传中" | "没传上"; 原因: string };
+
 export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   const 卡名 = useCardName();
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [新, set新] = useState<草稿 | null>(null);
   const [改中, set改中] = useState<{ id: string; 值: 草稿 } | null>(null);
+  // 新增时选的发票文件：保存成功后交给那张票的附件区自动上传（只传一次）；取消新增就不传
+  const 选的文件 = useRef<File | null>(null);
+  const [待传们, set待传们] = useState<待传项[]>([]);
+  const 传中 = useRef(new Set<string>());
+  const 待传序 = useRef(0);
   const 排好 = 发票排序(数据.发票们);
   const 有效数 = 数据.发票们.filter((i) => !i.已作废).length;
   const 录 = 数据.录金额;
@@ -121,15 +134,48 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
     if (r.ok) { set超开话(r.提醒 ?? null); router.refresh(); }
     return r;
   }
+  const 改待传 = (k: string, f: (x: 待传项) => 待传项 | null) => set待传们((l) => l.flatMap((x) => (x.k === k ? (f(x) ? [f(x) as 待传项] : []) : [x])));
+  /** 拿到发票 id 就直接传附件（不等列表里出现这一行）；各张票各传各的，传不上留在卡上一句话 + 重试 */
+  async function 传附件(项: 待传项, 重试 = false) {
+    if (传中.current.has(项.k)) return;
+    传中.current.add(项.k);
+    改待传(项.k, (x) => ({ ...x, 状态: "传中", 原因: "" }));
+    let 原因: string | null = null;
+    // 重试前先问一下这张票上有没有同名同大小的附件：上次其实传上了、只是回包丢了，就算传成，不再传第二份
+    if (重试) {
+      try {
+        const 列 = await 列凭证Action({ invoiceId: 项.id });
+        if (列.ok && 列.附件们.some((a) => a.name === 项.file.name && a.size === 项.file.size)) {
+          传中.current.delete(项.k);
+          改待传(项.k, () => null);
+          router.refresh();
+          return;
+        }
+      } catch { /* 查不了就照常传 */ }
+    }
+    const 不收 = 凭证不收说明(项.file.name, 项.file.type || 按扩展认(项.file.name)) ?? 超限说明(项.file.name, 项.file.size);
+    if (不收) 原因 = 不收;
+    else {
+      try {
+        const q = new URLSearchParams({ name: 项.file.name, invoiceId: 项.id });
+        const res = await fetch(`/api/proof-attachments?${q}`, { method: "POST", headers: { "Content-Type": 项.file.type || 按扩展认(项.file.name) }, body: 项.file });
+        if (!res.ok) 原因 = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? "服务器没接住，请稍后再试";
+      } catch { 原因 = "网络断了或服务器没响应"; }
+    }
+    传中.current.delete(项.k);
+    if (原因 == null) { 改待传(项.k, () => null); router.refresh(); }
+    else 改待传(项.k, (x) => ({ ...x, 状态: "没传上", 原因: 原因 as string }));
+  }
+  const 关新 = () => { 选的文件.current = null; set新(null); };
   async function 问作废(i: 发票卡条) {
     await 问后果({
       题: "作废这张发票",
-      补充: <b className="num">{录 ? `${发票金额字(i)} · ` : ""}{开票日字(i.invoiceDate)}</b>,
+      补充: <b className="num pi-void-info">{[i.发票号码 ? `发票号码 ${i.发票号码}` : null, 录 ? 发票金额字(i) : null, 开票日字(i.invoiceDate)].filter((x): x is string => !!x).map((x, k) => <span key={k} className="pi-void-seg">{x}</span>)}</b>,
       后果: [
         { 标: "会发生", 话: "作废的发票不再计入已开票合计，留在列表最后（灰显），不能再改", 级: "警" },
         { 标: "找不回", 话: "作废不能恢复，要恢复请重新录一张", 级: "危" },
       ],
-      原因: { 选项: 发票作废原因选项, 叫: "作废原因" },
+      原因: { 选项: 发票作废原因选项, 叫: "作废原因", 其他: 原因其他设定 },
       是: "作废发票",
       做: async (原因) => 收(await 作废发票Action(i.id, 原因 ?? "")),
     });
@@ -163,7 +209,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
               <span className="pi-st">{i.已作废 ? "已作废" : "有效"}</span>
               {(钮.改 || 钮.作废) && (
                 <span className="pi-ops">
-                  {钮.改 && <Button type="link" size="small" data-testid="invoice-edit" onClick={() => { set新(null); set改中({ id: i.id, 值: 草稿of(i) }); }}>改</Button>}
+                  {钮.改 && <Button type="link" size="small" data-testid="invoice-edit" onClick={() => { 关新(); set改中({ id: i.id, 值: 草稿of(i) }); }}>改</Button>}
                   {钮.作废 && <Button type="link" size="small" danger data-testid="invoice-void" onClick={() => void 问作废(i)}>作废</Button>}
                 </span>
               )}
@@ -177,11 +223,42 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
       })}
       {数据.结算已确认 && 数据.能写 && <div role="status" className="pi-lock" data-testid="invoice-confirmed-tip">结算已确认：发票不能直接改，要改请把原发票作废，再新增一张。</div>}
       {数据.锁话 && <div role="status" className="pi-lock" data-testid="invoice-lock">{数据.锁话}</div>}
-      {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => set新(新草稿(数据.默认币))}>新增发票</Button>}
+      {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => { 选的文件.current = null; set新(新草稿(数据.默认币)); }}>新增发票</Button>}
       {数据.能写 && 新 && (
-        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存"
-          做={async (标记) => { const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记))); if (r.ok) set新(null); return r; }}
-          取消={() => set新(null)} />
+        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 换文件={(f) => { 选的文件.current = f; }}
+          做={async (标记) => {
+            const 文件 = 选的文件.current;
+            const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记)));
+            if (r.ok) {
+              const id = (r as { id?: string }).id;
+              选的文件.current = null; set新(null);
+              if (文件) {
+                const 项: 待传项 = { k: id ?? `无号${++待传序.current}`, id: id ?? "", file: 文件, 号: 新.号.trim(), 状态: "传中", 原因: "" };
+                set待传们((l) => [...l, 项]);
+                if (id) void 传附件(项); else set待传们((l) => l.map((x) => (x.k === 项.k ? { ...x, 状态: "没传上", 原因: "没拿到这张发票的编号，请在这张发票上点「传附件」" } : x)));
+              }
+            }
+            return r;
+          }}
+          取消={关新} />
+      )}
+      {待传们.some((x) => x.状态 === "传中") && (
+        <div role="status" className="pi-attach-pending pf-err is-busy" data-testid="invoice-attach-uploading">
+          {待传们.filter((x) => x.状态 === "传中").map((x) => (
+            <div key={x.k} data-testid="invoice-attach-uploading-item">发票{x.号 ? `「${x.号}」` : ""}的附件上传中：{x.file.name}</div>
+          ))}
+        </div>
+      )}
+      {待传们.some((x) => x.状态 === "没传上") && (
+        <div role="alert" className="pi-attach-pending pf-err" data-testid="invoice-attach-pending">
+          {待传们.filter((x) => x.状态 === "没传上").map((x) => (
+            <div key={x.k} data-testid="invoice-attach-pending-item">
+              <span>发票{x.号 ? `「${x.号}」` : ""}的附件还没传上：{x.file.name}（{x.原因}）</span>
+              {x.id && <Button type="link" size="small" data-testid="invoice-attach-retry" onClick={() => void 传附件(x, true)}>重试</Button>}
+              <Button type="link" size="small" data-testid="invoice-attach-drop" onClick={() => 改待传(x.k, () => null)}>不用传了</Button>
+            </div>
+          ))}
+        </div>
       )}
       {后果框}
     </Card>

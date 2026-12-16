@@ -6,6 +6,7 @@
  * 「去判无效」：项目页上直接打开「线索验证」；首页、铃铛里没有那个框，去项目页（判无效去）
  */
 import { useState } from "react";
+import { hasVisibleText } from "@/lib/form-validation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { Alert, Button, Input, Modal, Radio, Space } from "antd";
 import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 每月放弃次数, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
@@ -46,7 +47,7 @@ export default function GiveUpDialog({ projectId, 开, 关, 成, 打开判无效
   return (
     <Modal
       open={开} title="放弃这条线索（豁免）" okText="确认放弃" cancelText="再想想"
-      okButtonProps={{ danger: true, loading: 忙, disabled: !原因 || (原因 === 其他原因 && !补充.trim()), ...{ "data-testid": "proj-giveup-ok" } }}
+      okButtonProps={{ danger: true, loading: 忙, disabled: !原因 || (原因 === 其他原因 && !hasVisibleText(补充)), ...{ "data-testid": "proj-giveup-ok" } }}
       onCancel={收} onOk={() => void 交()} destroyOnHidden
     >
       <p className="giveup-lead">每人每月只能放弃 {每月放弃次数} 次。确认后这条线索立即转给本线内另一位同事（本月分得最少的先给，接手人照记一次分配），你原来这条照算、不退名额，另给你记 1 条待补。转不出去时不扣次数。</p>

@@ -48,7 +48,7 @@ export default function ListColsCard({ ctx }: { ctx: OrgCtx }) {
       </div>
       <p className="muted set-lcols-note">{现.length ? `${范围名(范围)}：默认显示 ${现.length} 列` : `${范围名(范围)}：没设，列表照旧`}</p>
       <div className="set-lcols-grid" data-testid="org-list-cols-grid">
-        {目录.列.map((c) => (
+        {目录.列.filter((c) => !c.要开关 || value.功能开关?.[c.要开关] === true).map((c) => (
           <Checkbox key={c.键} data-set-id="org.list_cols" disabled={禁} checked={现.includes(c.键)}
             onChange={(e) => 设(e.target.checked ? [...现, c.键] : 现.filter((k) => k !== c.键))}>
             {c.名}

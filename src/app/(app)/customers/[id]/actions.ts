@@ -1,5 +1,6 @@
 "use server";
 
+import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -457,6 +458,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
+        await 记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
         // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
         await 记重复标记(tx, id);
         if (会带待办(data) && data.status !== "已完成") 待办id = (await tx.task.create({ data: { title: 待办标题(data), dueAt: data.dueAt!, dueOn: data.dueOn, dueHasTime: data.dueHasTime, customerId: input.customerId, ownerId: user.id } })).id;

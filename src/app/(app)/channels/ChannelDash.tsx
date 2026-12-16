@@ -31,7 +31,7 @@ import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
 const 零宽 = { width: 0 } as const;
 
 /** 一位小数的百分比；算不了是「—」 */
-function 百分(r: number | null): string {
+export function 百分(r: number | null): string {
   if (r == null) return "—";
   if (r > 0 && r < 0.001) return "<0.1%";
   return `${(Math.round(r * 1000) / 10).toLocaleString("zh-CN")}%`;

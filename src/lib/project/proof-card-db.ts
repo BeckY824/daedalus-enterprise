@@ -14,6 +14,7 @@ import { 结算开着 } from "./settle-switch";
 import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票, 结算确认后不能改发票话 } from "./proof-rules";
 import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "./proof-card";
 import type { 合同项目 } from "./contracts-db";
+import { 发票识别开着 } from "./invoice-ocr-switch";
 
 type 项目 = 合同项目 & { id: string; currency: string; contractCurrency: string | null; invoicedAmount: number | null; settleStatus?: string | null };
 
@@ -60,7 +61,7 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
     发票卡: {
       projectId: p.id, 发票们, 合计: 合.分币种, 核对话: 核对话of(合.手填, 合.需核对), 录金额: 口径.发票录金额,
       能写: 能写权 && 确认后放, 锁话: 能写权 && !确认后放 ? 结算确认后不能改发票话 : null,
-      默认币, 有有效发票: 口径.发票录金额 && 合.来源 === "发票", 结算已确认: p.settleStatus === "已确认", 我: { id: me.id, 系统管理员: 系管 },
+      默认币, 识别开: 发票识别开着(), 有有效发票: 口径.发票录金额 && 合.来源 === "发票", 结算已确认: p.settleStatus === "已确认", 我: { id: me.id, 系统管理员: 系管 },
     },
     回款: { 各笔: 项, 能确认: 能确认回款(me, org, p), 能撤销: 能撤销回款确认(me, org, p), 能传: 能传回款凭证(me, org, p), 能管回款: 能改项目 || 能确认回款(me, org, p), 我: { id: me.id, 系统管理员: 系管 } },
   };

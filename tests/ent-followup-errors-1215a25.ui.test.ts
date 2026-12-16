@@ -38,8 +38,12 @@ const 开 = async (回: unknown, 宽 = 1024) => {
 const 填发生时间 = async (page: Page) => {
   await page.locator("#occurredAt").click();
   // 窄屏下弹出的日期面板超出这个简易页的可视区，直接触发点击
-  await page.locator(".ant-picker-now-btn").evaluate((e) => (e as HTMLElement).click());
-  await expect.poll(() => page.locator("#occurredAt").inputValue(), { timeout: 5000 }).not.toBe("");
+  // 检查机忙时「此刻」刚出来、还没接上点击就被点了（1216 班车 CI 红过）：没填上就再点，直到填上
+  await expect.poll(async () => {
+    const 值 = await page.locator("#occurredAt").inputValue();
+    if (!值) await page.locator(".ant-picker-now-btn").first().evaluate((e) => (e as HTMLElement).click());
+    return 值;
+  }, { timeout: 10000 }).not.toBe("");
 };
 const 键 = (page: Page) => page.getByRole("button", { name: /保\s*存|没保存上/ }).first();
 const 键字 = async (page: Page) => ((await 键(page).innerText()) || "").replace(/\s/g, "");

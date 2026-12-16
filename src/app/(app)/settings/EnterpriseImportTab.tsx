@@ -31,6 +31,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
+import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -101,11 +102,15 @@ export default function EnterpriseImportTab() {
   };
 
   /** 一段一段调到完了：写入 / 撤回 / 恢复共用 */
-  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T>): Promise<T | null> {
+  async function 一直跑<T extends { 完了: boolean; 状态: string }>(b: 批次行, 话: string, 进行中: string, 一段: (id: string) => Promise<T | 导入拒绝>): Promise<T | null> {
     set跑({ id: b.id, 话 });
     try {
       for (;;) {
         const r = await 一段(b.id);
+        if (是导入拒绝(r)) {
+          就地.error(r.原因);
+          return null;
+        }
         if (r.完了) return r;
         if (r.状态 !== 进行中) {
           就地.info("这一批别处正在处理，稍后刷新看结果");
@@ -417,6 +422,7 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
     set定(选法);
     try {
       const r = await 定这些冲突(选, 选法);
+      if (是导入拒绝(r)) return void 就地.error(r.原因);
       set选([]);
       const 话 = `定了 ${r.定了} 笔${r.过时 ? `，${r.过时} 笔记下之后两边又变了，标成已过时` : ""}`;
       if (r.没定.length) {

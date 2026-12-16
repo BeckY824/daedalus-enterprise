@@ -8,7 +8,6 @@ import { 项目算哪个渠道 } from "./channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "./channel-stats-db";
 import { 算看板底数, 算公海底数, type 看板底数, type 看板区间, type 看板入池, type 公海底数, type 入池方式 } from "./channel-dash";
 import { 看全部 } from "@/lib/team-scope";
-import { 市场判定开着, 读市场判定们 } from "./market-judge";
 import { 看已删 } from "./soft-delete-core";
 import { 离职理由们, 系统操作人, 拆退回原因 } from "./unified-pool";
 import { 无主入池理由 } from "@/lib/enterprise-import/project-target";
@@ -23,13 +22,11 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 export async function 读看板底数(渠道ids: string[], 今: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<看板底数> {
   if (渠道ids.length === 0) return 算看板底数([], [], [], 今, 区间);
   // 底：渠道页和列表统计共用的那一份（channel-stats-db.ts 取渠道底，11-18 提速），给了就不再读库；渠道要是同一批
-  const { 行: 全行, 落点, 投入们, 待认领们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
+  const { 行: 全行, 落点, 投入们, 待认领们, 判开, 判们 } = await (底 ?? 取渠道底(渠道ids, 看的人));
   // 待认领（E-564）不进看板的数，同列表统计
   const 行 = 全行.filter((p) => !待认领们.has(p.id));
   const 开 = 结算开着();
-  // 市场判定（E-951）：开关关着 = 空表、界面不变；开着 = 起算后最近一次的判定（起算之前没有判定行、不进分母）
-  const 判开 = await 市场判定开着();
-  const 判们 = 判开 ? await 读市场判定们(行.map((p) => p.id)) : new Map<string, "合格" | "不合格">();
+  // 市场判定（E-951）：判开 / 判们 由 取渠道底 一趟读好，和渠道列表是同一份（开关关着 = 空表、界面不变）
   return 算看板底数(
     渠道ids,
     行.map((p) => ({

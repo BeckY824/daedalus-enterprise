@@ -75,6 +75,17 @@ export function 判定已落定(判定: string | null | undefined): boolean {
   return 判定 === "有效线索" || 判定 === "无效线索";
 }
 
+/** MQL 合格率（市场判定）= 判合格 ÷ 判过；判过 0 条 / 没给 → null。同 channel-stats.ts 市场合格率，看板、列表共用 */
+export function 市场合格率(s: { 市场判过?: number; 市场判合格?: number } | undefined): number | null {
+  const 过 = s?.市场判过 ?? 0;
+  return 过 > 0 ? (s?.市场判合格 ?? 0) / 过 : null;
+}
+
+/** SQL 有效率（销售验证）= 判有效 ÷ 已判定；已判定 0 / 没给 → null。和看板「有效率」同一个除法（下面的 比），列表每行、主渠道合计共用（T-0098） */
+export function SQL有效率(s: { 有效线索: number; 已判定: number } | undefined): number | null {
+  return s ? 比(s.有效线索, s.已判定) : null;
+}
+
 /** 一条都没判过 → null（界面「—」）；判过 → 有效线索数，可以是 0。同 有效线索显示 */
 export function 有效线索格(s: { 有效线索: number; 已判定: number } | undefined): number | null {
   return s && s.已判定 > 0 ? s.有效线索 : null;
@@ -144,6 +155,7 @@ export function 渠道列表数(
   const 投入按渠道 = new Map<string, 统计用投入[]>();
   for (const x of 消耗投入(投入们)) (投入按渠道.get(x.channelId) ?? 投入按渠道.set(x.channelId, []).get(x.channelId)!).push(x);
   const 带名单 = 项目们.some((p) => p.在列表 !== undefined);
+  const 带市场判 = 项目们.some((p) => p.市场判 !== undefined);
   const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });
   const out: Record<string, 渠道统计> = {};
   for (const c of 渠道们) {
@@ -155,6 +167,8 @@ export function 渠道列表数(
     const 已流失 = 项.filter((p) => !!p.result && 项目在阶段(p, "线索", 字典)).length;
     const 有效 = 项.filter(是有效线索);
     const 已判定 = 项.filter((p) => 判定已落定(p.判定)).length;
+    // 市场判定（E-951）：开关开着时读库给每个项目 市场判（没判 = null）；关着一个都不给 → 不带这两个数、结果和原来一样
+    const 市场 = 带市场判 ? { 市场判过: 项.filter((p) => p.市场判 === "合格" || p.市场判 === "不合格").length, 市场判合格: 项.filter((p) => p.市场判 === "合格").length } : {};
     const 商机 = 在("商机");
     const 订单 = 在("订单");
     const 成交的 = 项.filter(进累计成交);
@@ -165,6 +179,7 @@ export function 渠道列表数(
       已流失,
       有效线索: 有效.length,
       已判定,
+      ...市场,
       关联商机: 商机.length,
       关联订单: 订单.length,
       关联项目: 项.length,
@@ -183,7 +198,7 @@ export function 渠道列表数(
 
 /** 同一主渠道下各子渠道并成一行。同 channel-stats.ts 合并统计：转化率按分子分母重算，不是把比例平均 */
 export function 合并渠道数(统计们: readonly 渠道统计[]): 渠道统计 {
-  const 加 = (k: "关联线索" | "已流失" | "有效线索" | "已判定" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
+  const 加 = (k: "关联线索" | "已流失" | "有效线索" | "已判定" | "市场判过" | "市场判合格" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
   const 并转化 = (k: "线索转商机" | "商机转订单"): 转化 => {
     const 分子 = 统计们.reduce((s, x) => s + x[k].分子, 0);
     const 分母 = 统计们.reduce((s, x) => s + x[k].分母, 0);
@@ -197,6 +212,7 @@ export function 合并渠道数(统计们: readonly 渠道统计[]): 渠道统�
     已流失: 加("已流失"),
     有效线索: 加("有效线索"),
     已判定: 加("已判定"),
+    ...(统计们.some((x) => x.市场判过 !== undefined) ? { 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") } : {}),
     关联商机: 加("关联商机"),
     关联订单: 加("关联订单"),
     关联项目: 加("关联项目"),
@@ -447,7 +463,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
     渠道数: 渠道们.length,
     线索, 已流失, 关联线索: 加("关联线索"), 已转: 加("已转"), 已判定: 已判定数, 有效, 商机, 订单, 成交, 投入,
     有效率,
-    市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 比(加("市场判合格"), 加("市场判过")),
+    市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 市场合格率({ 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") }),
     转商机: { 比例: 转商机, 分母 },
     转订单: 比(订单, 商机),
     ...产出比(成交, 投入),

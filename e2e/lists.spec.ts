@@ -102,10 +102,10 @@ test("J-011：异常分页参数和超出末页时仍能打开客户列表", asy
 test("J-002 本月新增：翻到第 2 页、再搜一下，子集都还在（地址留着条件、行全是本月的）", async ({ page }) => {
   await 登录(page);
   await page.goto("/customers?createdWithin=本月");
-  await expect(page.getByRole("main").getByText("只看本月新增")).toBeVisible();
+  await expect(page.getByRole("main").getByText("只看：本月新增")).toBeVisible();
   await 翻到第二页(page);
   expect(decodeURIComponent(page.url())).toContain("createdWithin=本月");
-  await expect(page.getByRole("main").getByText("只看本月新增")).toBeVisible();
+  await expect(page.getByRole("main").getByText("只看：本月新增")).toBeVisible();
   await expect.poll(() => 这一屏(page)).toEqual(["本月新01", "本月新00"]);
 
   await page.getByPlaceholder(/姓名 \/ 电话/).fill("新1");
@@ -120,14 +120,14 @@ test("J-002 本月新增：翻到第 2 页、再搜一下，子集都还在（�
 test("J-002 渠道直接带来的、刚导入的这一批：翻页后子集都还在", async ({ page }) => {
   await 登录(page);
   await page.goto(`/customers?directOf=${渠道id}`);
-  await expect(page.getByRole("main").getByText(/只看「协会王主任」直接带来的 · 21 位/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/只看：「协会王主任」直接带来的 · 21 位/)).toBeVisible();
   await 翻到第二页(page);
   expect(page.url()).toContain(`directOf=${渠道id}`);
   await expect.poll(async () => (await 这一屏(page)).length).toBe(1);
   expect((await 这一屏(page))[0]).toMatch(/^老客/);
 
   await page.goto(`/customers?batch=${批次id}`);
-  await expect(page.getByRole("main").getByText(/只看刚导入的这一批 · 21 位/)).toBeVisible();
+  await expect(page.getByRole("main").getByText(/只看：刚导入的这一批 · 21 位/)).toBeVisible();
   await 翻到第二页(page);
   expect(page.url()).toContain(`batch=${批次id}`);
   await expect.poll(async () => (await 这一屏(page)).length).toBe(1);
@@ -137,7 +137,7 @@ test("J-002 渠道直接带来的、刚导入的这一批：翻页后子集都�
 test("导出按当前的子集和筛选：本月新增里导出的是这 22 位全部，不是当前一页、也没有老客", async ({ page }) => {
   await 登录(page, 导出的人);
   await page.goto("/customers?createdWithin=本月");
-  await expect(page.getByRole("main").getByText("只看本月新增")).toBeVisible();
+  await expect(page.getByRole("main").getByText("只看：本月新增")).toBeVisible();
   const [下载] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /导\s*出/ }).click()]);
   // 导出整个筛选范围，核对清单和所有内层客户分片
   const 行 = 读取完整导出(readFileSync((await 下载.path())!)).客户.slice(1);

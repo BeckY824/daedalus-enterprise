@@ -36,6 +36,7 @@ async function 跑() {
 async function 导完(批次Id: string) {
   for (;;) {
     const w = await 正式导入一段(批次Id, "外贸");
+    if ("原因" in w) throw new Error(w.原因);
     if (w.完了) return w;
   }
 }

@@ -369,7 +369,9 @@ describe("撤销还回原值（服务端留痕，复审 11-25）", () => {
     const r = await 以(总管, () => 分配公海项目([公], 丙.id));
     if (!r.ok) throw new Error(r.error);
     expect(await 状态(c)).toBe("潜在");
+    expect(await prisma.entNotice.count({ where: { userId: 丙.id, kind: "分配", readAt: null } }), "审76 撤销前有一条").toBe(1);
     expect(await 以(总管, () => 撤销公海项目("分配", [公], 丙.id, r.整包))).toMatchObject({ ok: true, updated: 1 });
+    expect(await prisma.entNotice.count({ where: { userId: 丙.id, kind: "分配", readAt: null } }), "审76 项目分配通知应收回").toBe(0);
     expect(await 状态(c)).toBe("意向");
     expect(await 状态(旁)).toBe("交付");
   });

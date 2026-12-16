@@ -22,6 +22,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Input, Modal } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
@@ -49,7 +50,10 @@ export type 后果框参数 = {
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
-  原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string };
+  原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string;
+    /** 末尾那项不叫「其他」时指明（发票作废 / 凭证退回叫「其他原因」，前缀「其他原因：」，最多 50 字）；不写 = 字典的「其他」 */
+    其他?: { 项: string; 前缀: string; 上限: number };
+  };
   /**
    * 选中「当原因是」那一项时，原因框下出现「上传客户终止凭证」（E-637）；传好的凭证 id 作为 做 的第二个参数。
    * 查询 = 「customerId=…」（公海）或「projectId=…」（项目），给 POST /api/invalid-proof。没给 = 不出现
@@ -104,8 +108,10 @@ export default function ConsequenceDialog({
     }
   }
 
-  const 原因值 = 原因 ? 合其他(选, 写) : undefined;
-  const 原因齐 = !原因 || (!!选 && (选 !== 其他项 || !!写.trim()));
+  const 其项 = 原因?.其他?.项 ?? 其他项;
+  const 其上限 = 原因?.其他?.上限 ?? 其他补充上限;
+  const 原因值 = 原因 ? (原因.其他 ? (选 === 其项 ? (hasVisibleText(写) ? `${原因.其他.前缀}${写.trim()}` : 其项) : 选) : 合其他(选, 写)) : undefined;
+  const 原因齐 = !原因 || (!!选 && (选 !== 其项 || hasVisibleText(写)));
   const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
 
@@ -186,20 +192,20 @@ export default function ConsequenceDialog({
                   if (传的 && o !== 凭证?.当原因是) { 丢弃凭证(传的); set传的(null); }
                   set选(o);
                   set错("");
-                  if (o === 其他项) requestAnimationFrame(() => 写框.current?.focus());
+                  if (o === 其项) requestAnimationFrame(() => 写框.current?.focus());
                 }}
               >
                 {o}
               </button>
             ))}
           </div>
-          {选 === 其他项 && (
+          {选 === 其项 && (
             <Input
               ref={(r) => {
                 写框.current = r?.input ?? null;
               }}
               className="csq-other"
-              maxLength={其他补充上限}
+              maxLength={其上限}
               showCount
               disabled={忙}
               placeholder="具体是什么（必填）"

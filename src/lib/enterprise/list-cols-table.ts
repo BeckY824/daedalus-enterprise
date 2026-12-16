@@ -13,7 +13,7 @@ import type { 字段名 } from "./field-perm-table";
 
 export const 列表默认列key = "enterprise.list_default_cols";
 
-export type 列项 = { 键: string; 名: string; 字段?: 字段名 };
+export type 列项 = { 键: string; 名: string; 字段?: 字段名; /** 要哪个功能开关开着，设置里才列这一列（目录不删键、已存的键保留，只是关着时不出勾） */ 要开关?: "market_judge" };
 export type 列表目录项 = { 名: string; 页: string[]; 列: 列项[]; 说明?: string };
 
 /** 项目页和新线索页同一套列；DataList 的 页 键不同（见 ProjectsView） */
@@ -97,6 +97,8 @@ export const 列表目录: Record<string, 列表目录项> = {
       { 键: "attr", 名: "渠道属性" },
       { 键: "关联线索", 名: "关联线索" },
       { 键: "有效线索", 名: "有效线索" },
+      { 键: "市场合格率", 名: "MQL 合格率", 要开关: "market_judge" },
+      { 键: "SQL有效率", 名: "SQL 有效率", 要开关: "market_judge" },
       { 键: "关联商机", 名: "关联商机" },
       { 键: "关联订单", 名: "关联订单" },
       { 键: "线索转商机", 名: "线索→商机" },
