@@ -90,8 +90,8 @@ type Props = {
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
-     * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏、不算在筛，
-     * 但要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
+     * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏；open 单独带着也算在筛（重置键亮），
+     * 都要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
      */
     open?: string; onlyNew?: string;
     /** ss=1：数据页点进来、启用了数据核算起始时间时带（filters.ts），随翻页回传 */

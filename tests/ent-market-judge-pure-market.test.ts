@@ -28,7 +28,12 @@ import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 写市场判定开关 } from "@/lib/enterprise/market-judge";
-import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定步, 背调要先判话 } from "@/lib/enterprise/market-judge-core";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
+import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
+import { 新建客户并存背调, 认联系方式 } from "@/lib/research/actions";
+import { 设客户背调 } from "@/lib/research/ent-switch";
+import { 初始状态 } from "@/lib/research/state";
 
 afterAll(() => prisma.$disconnect());
 
@@ -56,6 +61,8 @@ beforeEach(async () => {
   await 人("兼销售管理", "marketing_mgr,sales_mgr", "内贸");
   await 人("兼销售", "channel_ops,sales", "内贸");
   await 人("yi", "sales", "内贸");
+  await 人("只看市场管理", "marketing_mgr");
+  await 人("部门市场", "director"); // 只靠部门算市场、没有市场角色
   await setSetting(规则.线索分配.key, true);
   await setSetting(自动分配不参与key, { [老板]: "禁止" });
 });
@@ -140,5 +147,43 @@ describe("派线的「算市场」不动", () => {
     await 开(true);
     const d = await 新建分配方式数据({ id: 号们["兼销售管理"] } as never);
     expect(d.是市场).toBe(true);
+  });
+});
+
+describe("T-0449 审后：只看角色，设了「只看某人」的市场管理照判", () => {
+  it("只看某人的市场管理：要判、界面有那一格、缺判定被拒", async () => {
+    await setSetting(只看某人键, { [号们["只看市场管理"]]: 号们["yi"] });
+    invalidateSettingsCache();
+    await 开(true); 当(号们["只看市场管理"]);
+    expect(await 要判市场(号们["只看市场管理"])).toBe(true);
+    expect((await 新建分配方式数据({ id: 号们["只看市场管理"] } as never)).市场判定).toBe(true);
+    expect(await 建档向导(向导(1, 号们["只看市场管理"]))).toMatchObject({ ok: false, error: "请先判一下这条线索合格还是不合格" });
+  });
+  it("兼销售 / 兼销售管理、没有市场角色的不用判；开关关着谁都不用判", async () => {
+    await 开(true);
+    for (const 名 of ["兼销售", "兼销售管理", "部门市场", "yi"]) expect(await 要判市场(号们[名]), 名).toBe(false);
+    await 开(false);
+    expect(await 要判市场(号们["纯市场管理"])).toBe(false);
+  });
+});
+
+describe("T-0449 审后：首页背调「新建客户并存入」", () => {
+  const 跑完 = () => ({ ...初始状态({ name: "Acme GmbH" }), done: true });
+  it("开关开着、要判的人：服务端拒绝并说同一句，不建客户；界面旗亮", async () => {
+    await 设客户背调(true); await 开(true); 当(号们["纯市场管理"]);
+    const r = await 新建客户并存背调({ name: "Acme GmbH", phone: "13800005555" }, 跑完());
+    expect(r).toEqual({ ok: false, error: 背调要先判话 });
+    expect(await prisma.customer.count()).toBe(0);
+    expect((await 认联系方式("info@acme.example")).要先判).toBe(true);
+  });
+  it("不要判的人（销售、兼销售）照旧能建；开关关着要判的人也照旧；界面旗不亮", async () => {
+    await 设客户背调(true); await 开(true);
+    当(号们["yi"]);
+    expect((await 认联系方式("x")).要先判).toBeUndefined();
+    const r1 = await 新建客户并存背调({ name: "Acme GmbH", phone: "13800005555" }, 跑完()); expect(r1, JSON.stringify(r1)).toMatchObject({ ok: true });
+    await 开(false); 当(号们["纯市场管理"]);
+    expect((await 认联系方式("x")).要先判).toBeUndefined();
+    const r2 = await 新建客户并存背调({ name: "Beta GmbH", phone: "13800005556" }, 跑完()); expect(r2).not.toEqual({ ok: false, error: 背调要先判话 }); // 客户照建（存报告要不要成另有权限，与判定无关）
+    expect(await prisma.customer.count()).toBe(2);
   });
 });

@@ -30,6 +30,8 @@ import { 报告文本, 背调标题 } from "./report";
 import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
+import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调 } from "./ent-store";
@@ -90,11 +92,13 @@ export async function 存背调到客户(customerId: string, 状态原始: unkno
 }
 
 /** 查到的「公开联系方式」那一格里认出邮箱和电话；认不出就空着，人在表单里补 */
-export async function 认联系方式(s: string | undefined): Promise<{ email: string; phone: string }> {
+/** 同时带一格 要先判（市场判定开着且我是要判的人）：「存进客户」卡据此不摆「新建客户并存入」，改摆一句请去「新增客户」 */
+export async function 认联系方式(s: string | undefined): Promise<{ email: string; phone: string; 要先判?: boolean }> {
   const t = s ?? "";
   const email = t.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/)?.[0] ?? "";
   const phone = t.match(/\+?\d[\d\s()-]{6,}\d/)?.[0]?.replace(/[\s()-]/g, "") ?? "";
-  return { email, phone };
+  const me = await requireUser();
+  return { email, phone, ...((await 要判市场(me.id)) ? { 要先判: true } : {}) };
 }
 
 export async function 新建客户并存背调(
@@ -104,6 +108,8 @@ export async function 新建客户并存背调(
   const me = await requireUser();
   // 开关关着先拦：不然客户建出来了、报告存不上（存背调到客户 里也判，这里是不留半截）
   if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
+  // 市场判定开着、我是要判的人：这里建不了（没有判定那一格），请他去「新增客户」建；不要判的人和开关关着照旧
+  if (await 要判市场(me.id)) return { ok: false, error: 背调要先判话 };
   const s = 认背调状态(状态原始);
   if (!s || !s.done) return { ok: false, error: "这份背调还没跑完，等它跑完再存" };
   const 官网 = s.fields.site?.value;

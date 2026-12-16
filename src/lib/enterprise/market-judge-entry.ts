@@ -1,10 +1,10 @@
 /**
  * 市场判定（E-951）接进建线索入口的公共一步：开关开 + 操作人是市场成员 → 入参必带判定，校验过了在建项目同一事务里记一行；
- * 开关关或不是市场成员（只认 org-core 是市场成员of：市场管理 / 渠运、不兼销售 / 销售管理；兼职不用判，E-1349 / E-1353）= 不认、不拦、不记，行为完全不变。口径见 market-judge-core.ts
+ * 开关关或不是市场成员（只看角色，org-core 角色们算市场成员：市场管理 / 渠运、不兼销售 / 销售管理；设了「只看某人」的照判；兼职不用判，E-1349 / E-1353）= 不认、不拦、不记，行为完全不变。口径见 market-judge-core.ts
  */
 import type { Prisma } from "@/generated/prisma";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 是市场成员of } from "@/lib/enterprise/org-core";
+import { 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 市场判定开着, 记市场判定 } from "./market-judge";
 import { 认市场判定, 判不合格, type 认好的判定 } from "./market-judge-core";
 import { 终止进程 } from "@/lib/project/db";
@@ -12,13 +12,17 @@ import { recordAudit } from "@/lib/audit";
 
 type 谁 = Parameters<typeof 终止进程>[0] & Parameters<typeof recordAudit>[0]["user"];
 
+/** 这个人要不要判（开关开 + 角色是纯市场；只看角色，「只看某人」不影响）。首页背调、闸共用 */
+export async function 要判市场(userId: string | null | undefined): Promise<boolean> {
+  if (!userId || !(await 市场判定开着())) return false;
+  return 角色们算市场成员((await 读组织()).成员.get(userId)?.角色们 ?? []);
+}
+
 /** 建档前（事务外）：这次要不要判、判得对不对。判 = null 表示不用判（开关关 / 不是市场成员 / 不是企业版） */
 export async function 市场判定闸(
   me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean },
 ): Promise<{ ok: true; 判: 认好的判定 | null } | { ok: false; error: string }> {
-  if (!(await 市场判定开着())) return { ok: true, 判: null };
-  const org = await 读组织();
-  if (!是市场成员of(org, me.id)) return { ok: true, 判: null };
+  if (!(await 要判市场(me.id))) return { ok: true, 判: null };
   return 认市场判定(true, 交 && typeof 交 === "object" ? (交 as Record<string, unknown>) : null, a);
 }
 
