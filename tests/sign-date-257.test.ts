@@ -76,3 +76,57 @@ describe("257-2：设了起算日，两类数和点开的名单同口径", () =>
     expect(首页卡链接带起算("no-sign-date", false)).toBe("/projects?f=no-sign-date");
   });
 });
+
+describe("257-3：选了人 / 批次后，说明里的 N = 链接点开的条数", () => {
+  const 链的参数 = (el: unknown): URLSearchParams => {
+    const 找 = (n: unknown): string | null => {
+      if (!n || typeof n !== "object") return null;
+      const o = n as { props?: { href?: string; children?: unknown } };
+      if (typeof o.props?.href === "string" && o.props.href.startsWith("/projects")) return o.props.href;
+      const c = o.props?.children;
+      for (const x of Array.isArray(c) ? c : [c]) { const r = 找(x); if (r) return r; }
+      return null;
+    };
+    return new URL(找(el) ?? "/none", "http://x").searchParams;
+  };
+  it("组件：链接带 ownerId、batch、ss；不给 = 原链接", async () => {
+    const { default: 注 } = await import("@/components/UnsignedDateNote");
+    const 带 = 链的参数(注({ n: 2, 链接: { ownerId: "u1", batch: "-b1", ss: true } }));
+    expect([带.get("f"), 带.get("ownerId"), 带.get("batch"), 带.get("ss")]).toEqual(["no-sign-date", "u1", "-b1", "1"]);
+    expect([...链的参数(注({ n: 2 })).keys()]).toEqual(["f"]);
+  });
+  const 顶条 = async (u: 人, sp: Record<string, string>) => {
+    const { 项目页 } = await import("@/app/(app)/projects/board-page");
+    const el = (await 以(u, () => 项目页(u as never, sp as never))) as { props: { 顶条?: { props?: { n?: number; 暂按?: number; 链接?: object } } | null } };
+    return el.props.顶条?.props ?? null;
+  };
+  const 造 = async () => {
+    await 建("甲老订单", 甲); await 建("甲老订单二", 甲); await 建("乙老订单", 乙);
+    await 留痕(await 建("甲有留痕", 甲), 甲);
+    忘掉企业版范围();
+  };
+  it("总管理选一个销售：n 是那个人的、点开条数相同；换人数字跟着变；链接带 ownerId", async () => {
+    await 造();
+    const { 读项目列表 } = await import("@/lib/project/list");
+    for (const [谁, 没算] of [[甲, 2], [乙, 1]] as const) {
+      const p = await 顶条(管, { f: "month-won", ownerId: 谁.id });
+      expect([谁.name, p?.n]).toEqual([谁.name, 没算]);
+      expect(p?.链接).toMatchObject({ ownerId: 谁.id });
+      const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ownerId: 谁.id } as never));
+      expect(d.行.length).toBe(没算);
+    }
+    expect((await 顶条(管, { f: "month-won" }))?.n).toBe(3);
+  });
+  it("销售地址栏塞别人的 id：不越权，只回自己那一圈的（0 或自己的数），不泄露别人的", async () => {
+    await 造();
+    const p = await 顶条(甲, { f: "month-won", ownerId: 乙.id });
+    expect(p === null || p.n === undefined || p.n === 0).toBe(true);
+    expect((await 顶条(甲, { f: "month-won", ownerId: 甲.id }))?.n).toBe(2);
+  });
+  it("批次：选了批次后 n 只数那一批", async () => {
+    await 造();
+    await prisma.project.updateMany({ where: { name: "乙老订单" }, data: { importBatch: "batch-a" } });
+    expect((await 顶条(管, { f: "month-won", batch: "batch-a" }))?.n).toBe(1);
+    expect((await 顶条(管, { f: "month-won", batch: "-batch-a" }))?.n).toBe(2);
+  });
+});
