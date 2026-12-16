@@ -342,7 +342,7 @@ export const TOOLS: Tool[] = [
       const 数where: Prisma.CustomerWhereInput = 非别 || 起算客户 ? { AND: [where, ...(非别 ? [非别] : []), ...(起算客户 ? [起算客户] : [])] } : where;
       // 「N 天内回公海」：匹配和排序走列表那一格同一个函数（recycle-answer.ts），计数、列表都从匹配来
       // 团队范围、3 天、没带别的筛选：直接调首页卡同一个函数（将回公海的客户们，圈和起算都在里面），AI 的数 = 卡的数（264-1）
-      const 同卡 = 回收模式 && 范围 === "team" && 回收天内 === 即将逾期天数 && args.recycleSort !== true && !页面条件 && !q && !channel && !owner && !status && !decision && !建档条件 && !预签条件 && 企业版();
+      const 同卡 = 回收模式 && 范围 === "team" && 回收天内 === 即将逾期天数 && args.recycleSort !== true && !页面条件 && !q && !channel && !owner && !status && !decision && !建档条件 && !预签条件;
       const 回收 = 回收模式 ? (同卡 ? await 将回公海的客户们(await 读我(me).then((u) => ({ id: u.id, role: u.role ?? "" }))) : await 回收匹配们(数where, 回收天内, undefined, undefined, 10)) : null;
       const 回收行们: 行 = 回收 ? 回收排好(回收, await 分段查(回收前几位(回收), (段) => read({ where: { id: { in: 段 } } }))) as 行 : [];
       const [total, 我的数, 公海数, 我的行, 另有] = 回收 ? ([回收.匹配.length, 回收.匹配.filter((m) => m.salesOwnerId === me).length, 0, 回收行们, 0] as [number, number, number, 行, number]) : await Promise.all([

@@ -19,7 +19,7 @@ import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 统计起算key, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { beijingDay } from "@/lib/business-clock";
 
-const 现在 = new Date("2020-12-30T04:00:00.000Z");
+const 现在 = new Date(1_609_300_800_000);
 const 天 = 86_400_000;
 const 前 = (n: number) => new Date(现在.getTime() - n * 天);
 
