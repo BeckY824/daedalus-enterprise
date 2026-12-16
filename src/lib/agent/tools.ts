@@ -31,7 +31,6 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 公海页回收默认我的, 回收匹配们, 回收前几位, 回收排好, 回收收尾, 认回收天内 } from "./recycle-answer";
 import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海名字例外, 项目关键词条件, 客户名或整号 } from "../search-keyword";
 import { 联系人包含并入ids } from "../search-keyword-contact";
-import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
@@ -93,40 +92,8 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-export type ToolContext = {
-  userId: string;
-  userName: string;
-  页面筛选?: 页面客户筛选;
-  /**
-   * 在哪一页问的（页面范围的「表」：客户 / 公海 / 项目……）。首页、没带页面的入口为空。
-   * 找客户的默认范围按它定（P-看-03，反馈第 1 批 1B）：公海页默认看公海，其余没有客户页筛选的入口默认只看我负责的
-   */
-  页面?: string;
-  /**
-   * 人这一轮的原话（不拼附件、不含前几轮；runAgent 的 原话）。项目类写工具判断「人是不是点名说了是哪个项目」用（project-tools.ts 本轮点名）：
-   * 没点名、客户名下还有别的项目时列候选，不让模型替人挑。不给 = 当没点名
-   */
-  问题?: string;
-  b: BusinessConfig;
-  /** 已读过的记录编号偏移，保证多次读取时编号不重复 */
-  recordOffset: number;
-  /** 这一轮攒下的写入提议。工具只往里放，落库要人在卡片上点确认 */
-  proposals: Proposal[];
-  /** 只读的人这一轮要 AI 记 / 改 / 删，模型调了 say_read_only（设计语言 HC-2b）：回答里带一个固定标记，界面出一行带锁的说明 */
-  拒了写?: boolean;
-  /**
-   * 号码脱敏器。共享工作区打码，自部署原样返回（lib/shared-ws/current.ts）。
-   *
-   * **2026-09-19 补上的洞**：那个脱敏器的注释写着「客户列表、联系人、记录页
-   * 三处共用同一个出口」——而 AI 工具是没人接上的**第四个出口**。
-   * 网页那个共享工作区是多个团队共用一套账号密码进来的，表格里显示 `139****1111`，
-   * 问一句 AI 却能拿到完整号码，而且它还会原样写进回答、写进对话存档。
-   * 数据多半是编的，但一串 11 位数字在截图和录屏里与真号无从分辨。
-   *
-   * 不给就是不打码（自部署实例、单测）——那也是 `号码脱敏器()` 在非多租户下的行为。
-   */
-  号?: <T extends string | null>(p: T) => T;
-};
+import type { ToolContext } from "./tool-context";
+export type { ToolContext } from "./tool-context";
 
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
 /** 结局值（含旧名）与 线索流失 / 丢单 有交集；包含 按子串认 */
