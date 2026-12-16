@@ -18,3 +18,6 @@ export function use链起算(): (href: string) => string {
 export function 起算开Provider({ 开, children }: { 开: boolean; children: React.ReactNode }) {
   return <起算开Context.Provider value={开}>{children}</起算开Context.Provider>;
 }
+
+/** 不走上下文、直接按开关给链接加 ss=1（渠道页主组件自己用，它自己就是 Provider 的位置） */
+export const 链起算of = (开: boolean) => (href: string): string => (!开 || !href || /[?&]ss=1(&|$)/.test(href) ? href : 带统计起算(href, true));
