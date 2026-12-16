@@ -43,7 +43,7 @@ describe("新成员默认", () => {
     await prisma.setting.create({ data: { key: K, value: JSON.stringify({ [a]: { 接收: true, 周末假日接收: false, 批次: "recvdef-1" } }) } });
     expect(await 读本人接收(a)).toEqual({ 接收: true, 周末假日接收: false });
     await 存本人接收(a, { 周末假日接收: true });
-    expect(JSON.parse((await prisma.setting.findUnique({ where: { key: K } }))!.value)[a]).toEqual({ 接收: true, 周末假日接收: true });
+    expect(JSON.parse((await prisma.setting.findUnique({ where: { key: K } }))!.value)[a]).toEqual({ 接收: true, 周末假日接收: true, 周末接收: true, 节假日接收: true }); // 225 第 2 条：老入口改合并开关同步写周末 / 节假日接收
   });
   it("没存过 = 接收开、周末假日接收开：休息日分配不拦，自动分配休息日名单里没有他", async () => {
     const a = await 建人("甲", "sales");
