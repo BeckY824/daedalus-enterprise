@@ -23,7 +23,7 @@ const plugin: Plugin = { name: "swap-together", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 读项目客户上一条=async()=>({ok:true,复制:false});"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通判定须知=async()=>null;", "async()=>null"));
   stub(/dashboard\/candidates$/, "export const 取候选客户们=(id)=>window.__取候选(id);export const 取换人现值=(原,新)=>window.__取现值(原,新);");
-  stub(/dashboard\/apply$/, "export const applyProposal=async(p)=>{(window.__交=window.__交||[]).push({kind:p.kind,customerId:p.customerId});return{ok:true,message:'ok',撤销:{kind:p.kind,customerId:p.customerId,id:'x'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
+  stub(/dashboard\/apply$/, "export const applyProposal=async(p)=>{(window.__交=window.__交||[]).push({kind:p.kind,customerId:p.customerId,...(p.changes?{changes:p.changes,现值:p.现值}:{})});return{ok:true,message:'ok',撤销:{kind:p.kind,customerId:p.customerId,id:'x'}}};export const undoProposal=async()=>({ok:true,全退:true});export const 记AI有用=async()=>({ok:true});");
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>null,记下刚建的=()=>{},忘掉刚建的=()=>{};");
   stub(/attachment-upload$/, "export const 传附件=async()=>({ok:true});");
   stub(/customers\/RescueKey$/, "export default function R(){return null}");
@@ -48,8 +48,9 @@ beforeAll(async () => {
     const 沟通=(id,c)=>({id,kind:'add_followup',customerId:c,customerName:'星河贸易',reason:'x',type:'PHONE',title:'',content:'电话聊了报价和交期',occurredAt:new Date(946861200000).toISOString()});
     const 计划=(id,c)=>({id,kind:'add_plan',customerId:c,customerName:'星河贸易',reason:'x',subject:'回访',plannedAt:new Date(946861200000).toISOString(),method:'电话'});
     const 状态=(id,c)=>({id,kind:'set_status',field:'followStatus',to:'意向较高',customerId:c,customerName:'星河贸易',reason:'x',现值:{followStatus:'初次接触'}});
+    const 备注=(id,c)=>({id,kind:'update_customer',customerId:c,customerName:'星河贸易',reason:'x',changes:[{field:'remark',value:window.__备注||'甲的老备注；偏好月结'}],现值:{remark:'甲的老备注'}});
     window.__render=(组)=>{
-      const 表={ 沟通计划:[沟通('p1','c1'),计划('p2','c1')], 三张:[沟通('p1','c1'),计划('p2','c1'),计划('p3','c9')], 沟通状态:[沟通('p1','c1'),状态('p2','c1')] }[组];
+      const 表={ 沟通计划:[沟通('p1','c1'),计划('p2','c1')], 三张:[沟通('p1','c1'),计划('p2','c1'),计划('p3','c9')], 沟通状态:[沟通('p1','c1'),状态('p2','c1')], 备注三张:[备注('p1','c1'),备注('p2','c1'),备注('p3','c1')] }[组];
       root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><div className="cli-col"><ProposalBatch proposals={表} 记号前缀={'home:'+组}/></div></BusinessProvider></App></ConfigProvider>);
     };
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -251,3 +252,43 @@ it("取项目超过 8 秒没回来：确认不放行，卡上给人话和「重�
     await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
   } finally { await page.close(); }
 }, 30_000);
+
+it("改备注的卡换人：写进去的是新那位的原备注 + 新内容，不带前一位的、不盖新那位的", async () => {
+  const page = await open("备注三张", { __取现值: undefined });
+  await page.evaluate(() => Reflect.set(window, "__取现值", () => Promise.resolve({ 值: { remark: "乙的老备注" } })));
+  await 展开全(page);
+  await page.locator("[data-testid=prop-cand-pick]").first().click();
+  await page.locator("[data-testid=swap-all]").click();
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((x) => x.textContent!.includes("NO.00002")));
+  expect(await page.locator("[data-testid=prop-cand-remark]").count()).toBe(0);
+  await page.getByRole("button", { name: /确认选中/ }).click();
+  await page.waitForFunction(() => ((window as never as { __交?: unknown[] }).__交 ?? []).length === 3);
+  const 交 = await page.evaluate(() => (window as never as { __交: { customerId: string; changes: { value: string }[]; 现值: { remark: string } }[] }).__交);
+  for (const x of 交) expect([x.customerId, x.changes[0].value, x.现值.remark]).toEqual(["c2", "乙的老备注\n偏好月结", "乙的老备注"]);
+  await page.close();
+});
+
+it("改备注的卡换人、分不清哪段是前一位的：保留新那位原样并提示重写", async () => {
+  const page = await open("备注三张", { __备注: "老备注改写过，偏好月结" });
+  await page.evaluate(() => Reflect.set(window, "__取现值", () => Promise.resolve({ 值: { remark: "乙的老备注" } })));
+  await 展开全(page);
+  await page.locator("[data-testid=prop-cand-pick]").first().click();
+  await page.locator("[data-testid=swap-all]").click();
+  await page.locator("[data-testid=prop-cand-remark]").first().waitFor();
+  expect(await page.locator("textarea").first().inputValue()).toBe("乙的老备注");
+  await expect.poll(() => 确认钮(page).isDisabled()).toBe(true); // 还是这位原来的备注：清单不让确认
+  for (const t of await page.locator("textarea:visible").all()) await t.fill("乙的老备注，偏好月结");
+  await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+  await page.close();
+});
+
+it("390 宽：「N 张一起换」「只换这一张」「取消」都不竖排、不撑出屏", async () => {
+  const page = await open("备注三张", { __长名: true }, 390);
+  await 展开全(page);
+  await page.locator("[data-testid=prop-cand-pick]").first().click();
+  for (const t of ["swap-all", "swap-one", "swap-cancel"]) {
+    const b = (await page.locator(`[data-testid=${t}]`).boundingBox())!;
+    expect([b.height < 48, b.x + b.width <= 390], t).toEqual([true, true]);
+  }
+  await page.close();
+});

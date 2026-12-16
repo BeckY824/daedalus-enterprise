@@ -7,6 +7,7 @@ import { 是项目卡 } from "@/lib/agent/project-proposals";
 import type { 同换 } from "@/components/swap-store";
 import SwapBar from "@/components/SwapBar";
 import { 换人钮可点, 可换人的卡 } from "@/lib/swap-state";
+import { 换人重拼备注, 备注还差 } from "@/lib/swap-remark";
 
 /**
  * T-0392 首页 AI 确认卡：命中的客户有重名 / 很像的几位时，卡上写客户编号并列出其余候选（最多 5 位，服务端按我看得见的范围给），可换人再确认。
@@ -20,7 +21,7 @@ export const 取候选超时毫秒 = 8000;
 
 export type { 同换 } from "@/components/swap-store";
 
-export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换, 带条 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 自己: string; 同换: 同换; 带条?: boolean }) {
+export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换, 带条, 最初 }: { 最初?: Proposal; 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 自己: string; 同换: 同换; 带条?: boolean }) {
   const [候选, set候选] = useState<候选客户们 | null>(null);
   const { 状态, 读, 发, 新令 } = 同换;
   const 我 = 状态.卡们.find((c) => c.id === 自己);
@@ -65,14 +66,15 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换,
     if (!目标 || 现Ref.current.customerId === 目标 || 现Ref.current.kind === "add_lead" || 现Ref.current.kind === "update_channel" || 是项目卡(现Ref.current.kind)) return;
     const 文 = 读().卡们.find((c) => c.id === 自己)?.候选.文们[目标] ?? "";
     const { 现值: _现值, ...余 } = 现Ref.current as Proposal & { 现值?: unknown };
-    void _现值;
     const 新 = { ...余, customerId: 目标, customerName: 文 ? 文.split(" · ")[0] : (现Ref.current as { customerName?: string }).customerName } as Proposal & { 换自?: string; projectId?: string; 现值?: Readonly<Record<string, string>> };
     if (目标 === 原) delete 新.换自; else 新.换自 = 原;
     delete 新.projectId; // 关联项目是按客户取的，换人要重选
     const 值 = 读().卡们.find((c) => c.id === 自己)?.现值值;
     if (值 && (现Ref.current.kind === "update_customer" || 现Ref.current.kind === "set_status")) 新.现值 = 值;
+    // 备注是整段覆盖写的：去掉前一位的原备注、接在新这位的后面；换回最初那位且没改过字 = 还原最初写的
+    if (新.kind === "update_customer") 新.changes = 换人重拼备注(新.changes, _现值 as Record<string, string> | undefined, 值, 目标 === 原 && 最初?.kind === "update_customer" ? (最初 as typeof 最初 & { 现值?: Record<string, string> }) : undefined);
     换(新);
-  }, [现号, 原, 自己, 读, 换]);
+  }, [现号, 原, 自己, 读, 换, 最初]);
   const 全 = 候选 ? [{ id: 原, 文: 候选.本人 }, ...候选.候选] : [];
   if (!候选) return 我?.候选.态 === "没查到" ? <div className="prop-cand-hint" data-testid="prop-cand-fail">没查到有没有重名</div> : null;
   const 当前 = 全.find((c) => c.id === 现号) ?? 全[0];
@@ -86,6 +88,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换,
           {c.文}
         </button>
       ))}
+      {(现 as { 换自?: string }).换自 && 备注还差(现) && <div className="prop-cand-hint" data-testid="prop-cand-remark">换了客户，备注请重新写：下面是这位现在的备注，改好才能确认</div>}
       {带条 && <SwapBar 同换={同换} />}
     </div>
   );

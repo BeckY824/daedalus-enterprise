@@ -456,7 +456,7 @@ export function buildProposal(
         changes.push({ field: f, value: w.at });
         continue;
       }
-      changes.push({ field: f, value: str(v, 500) });
+      changes.push({ field: f, value: str(v, f === "remark" ? 2000 : 500) }); // 备注整段覆盖写：和客户备注上限一样长，不然长备注被截短写回
     }
     if (!changes.length) return { ok: false, error: "changes 是空的，没有要改的字段" };
     return { ok: true, proposal: { ...base, kind, changes } };

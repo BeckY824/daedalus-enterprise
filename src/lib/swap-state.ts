@@ -112,7 +112,7 @@ export function 归约(s: 换人态, e: 事件): 换人态 {
     case "取消":
       return { ...s, 换: null, 成话: "" };
     case "带回":
-      return 改({ ...s, 换: null }, e.id, (c) => (c.写 !== "idle" ? c : { ...c, 现: e.客户, 项目: c.项目 ? { ...c.项目, [e.客户]: c.项目[e.客户] ?? "在途" } : null }));
+      return 改({ ...s, 换: null }, e.id, (c) => (c.写 !== "idle" ? c : { ...c, 现: e.客户, 现值值: undefined, 项目: c.项目 ? { ...c.项目, [e.客户]: c.项目[e.客户] ?? "在途" } : null }));
     case "现值到":
       return s.换?.令 === e.令 && s.换.阶段 === "核对" ? 核({ ...s, 换: { ...s.换, 值们: { ...s.换.值们, [e.id]: e.值 } } }) : s;
     case "现值败":
