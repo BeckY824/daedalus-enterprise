@@ -20,7 +20,7 @@ function 全部源码(dir: string, out: string[] = []): string[] {
 }
 /** 新建联系人的写法：任意变量名的 contact.create / createMany / createManyAndReturn / upsert，以及建客户时嵌套的 contacts: { create… }（单行、多行都认） */
 const 直接新建 = /\b\w+\.contact\.(?:create|createMany|createManyAndReturn|upsert)\(/;
-const 写了 = /记主客户挂靠\(|\bcontactCustomer\.(?:create|upsert|createMany|createManyAndReturn)\(|\bcustomerLinks:\s*\{\s*(?:create|createMany|upsert)\b/;
+const 写了 = /记主客户挂靠\(|建回挂靠\(|\bcontactCustomer\.(?:create|upsert|createMany|createManyAndReturn)\(|\bcustomerLinks:\s*\{\s*(?:create|createMany|upsert)\b/;
 /** 登记名单：认不准的写法（路径:行内关键字 → 为什么不用在这里写挂靠行）。没有就不登记 */
 const 登记: Record<string, string> = {};
 
@@ -45,7 +45,7 @@ export function 查新建联系人(文: string, 文件名 = ""): { 数: number; 
     }
     if (!是新建) return;
     数++;
-    if (登记[`${文件名}:${i + 1}`]) return;
+    if (Object.keys(登记).some((k) => k.startsWith(`${文件名}:`) && l.includes(k.slice(文件名.length + 1)))) return;
     const 窗 = 行们.slice(i, Math.min(函数收尾(行们, i), i + 80) + 1);
     if (!窗.some((x) => !注释行(x) && 写了.test(x))) 漏.push(i + 1);
   });

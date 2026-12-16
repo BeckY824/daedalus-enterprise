@@ -174,7 +174,6 @@ describe("T-0443 接线", () => {
     const 派 = readFileSync("src/app/(app)/leads/assign-actions.ts", "utf8");
     expect(派).toMatch(/收回市场改分通知\(\[projectId\], new Date\(\), r\.转让时刻\)/);
     const 客 = readFileSync("src/app/(app)/customers/actions.ts", "utf8");
-    expect(客).toMatch(/收回改负责人通知\(原, 们, 新负责人, 最早\(们\)\)/);
-    expect(客).toMatch(/收回市场改分通知\(退了\.map/);
+    expect(客).toMatch(/收回撤销转让的通知\(退了, 新负责人, 转让时刻\)/);
   });
 });

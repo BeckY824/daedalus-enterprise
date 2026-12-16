@@ -250,7 +250,7 @@
       "src/lib/enterprise/market-view.ts": "a0dcf46eccaf28ba",
       "src/lib/enterprise/market.ts": "35f6eb929941b42c",
       "src/lib/enterprise/nav.ts": "dd867fee5bd57777",
-      "src/lib/enterprise/notice-sources.ts": "1586e62d6acc7568",
+      "src/lib/enterprise/notice-sources.ts": "a76cbe140142c249",
       "src/lib/enterprise/objection-guard.ts": "b4b2924b67f929c5",
       "src/lib/enterprise/offboard-handover.ts": "d55785e6bc577e9b",
       "src/lib/enterprise/org-core.ts": "5e64f747b6c0d734",

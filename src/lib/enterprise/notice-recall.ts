@@ -39,7 +39,7 @@ export async function 收回改负责人通知(原负责人: string, customerIds
 /** 键里 id 串最长留这么多字（notice-sources.ts 的 slice(0, 400)）：到了这个长度，最后一段可能只剩半截 */
 const 键id最长 = 400;
 
-/** 键里的 id 们是否都落在这次撤销的集合里；键被截断时最后一段按前缀比（要唯一对上集合里还没出现的那位，对不唯一的短前缀不收，免得撞到别的客户） */
+/** 键里的 id 们是否都落在这次撤销的集合里；键被截断时最后一段按前缀比（集合里还没出现的、有一位对得上就算：候选都在这次撤销里，同一毫秒建的几位前缀会相同；误收另有「前面各位全对上」和「不早于转让时刻」挡着） */
 function 键id都在集里(键ids: string, 集: ReadonlySet<string>): boolean {
   const 段们 = 键ids.split(",").filter(Boolean);
   if (!段们.length) return false;
@@ -49,12 +49,11 @@ function 键id都在集里(键ids: string, 集: ReadonlySet<string>): boolean {
   if (!整的.every((x) => 集.has(x))) return false;
   if (整的.length === 段们.length) return true;
   const 前面 = new Set(整的);
-  const 候选 = [...集].filter((x) => !前面.has(x) && x.startsWith(末));
-  return 候选.length === 1 || (候选.length > 1 && 末.length >= 12);
+  return [...集].some((x) => !前面.has(x) && x.startsWith(末));
 }
 
 /**
- * 撤销转让 / 撤销自动分配后，收回市场管理改分发给原负责人和他直属上级的「改分给了别人」（市场改分通知，键 `market-reassign:<id 们>:<收件人>:<分钟>`）：
+ * 撤销转让 / 撤销自动分配后，收回市场管理改分发给原负责人和他直属上级的「改分给了别人」（市场改分通知，键 `market-reassign:<id 们>:<收件人>:<新负责人们>:<分钟>`）：
  * 收件人不止一位、各人那条里的 id 可能只是这批的一部分，所以按键里的 id 全落在这次撤销的 id 里认（一批太大键被截断时，最后一段按前缀比）；
  * 每位收件人撤销时限内最近一条、未读才删；从不抛。
  * 自 = 被撤那次转让的时刻：只收不早于它的，前一次转让（市场改分、再被总管转走又撤）留下的不动。
@@ -80,4 +79,20 @@ export async function 收回市场改分通知(ids: readonly string[], 现在: D
     for (const id of 删) 收回 += (await prisma.entNotice.deleteMany({ where: { id, readAt: null } })).count;
   });
   return 收回;
+}
+
+/**
+ * 撤销转让（customers/actions.ts 撤销改负责人）提交后一起收：各位原负责人的改负责人通知 + 市场改分那几条；
+ * 转让时刻 = 各客户被撤那次转让的时刻（删记录前读出），只收不早于它的；没有转让记录的客户不带下限
+ */
+export async function 收回撤销转让的通知(退了: readonly { id: string; salesOwnerId: string }[], 新负责人: string, 转让时刻: ReadonlyMap<string, Date>): Promise<void> {
+  const 最早 = (们: readonly string[]) => {
+    const ts = 们.flatMap((c) => { const t = 转让时刻.get(c); return t ? [t.getTime()] : []; });
+    return ts.length ? new Date(Math.min(...ts)) : undefined;
+  };
+  const 按原 = new Map<string, string[]>();
+  for (const x of 退了) if (x.salesOwnerId) 按原.set(x.salesOwnerId, [...(按原.get(x.salesOwnerId) ?? []), x.id]);
+  for (const [原, 们] of 按原) await 收回改负责人通知(原, 们, 新负责人, 最早(们));
+  const 全 = 退了.map((x) => x.id);
+  await 收回市场改分通知(全, new Date(), 最早(全));
 }

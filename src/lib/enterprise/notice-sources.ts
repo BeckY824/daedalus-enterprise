@@ -233,7 +233,7 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
         title,
         body: 们.length === 1 ? `从 ${句们[0].原名} 改到 ${句们[0].新名}` : 名单(句们.map((x) => `${x.啥}「${x.名}」从 ${x.原名} 改到 ${x.新名}`)),
         link: 页,
-        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${分钟()}`,
+        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${[...new Set(们.map((c) => c.新))].sort().join(",").slice(0, 200)}:${分钟()}`,
       }, 们.length);
     }
   });

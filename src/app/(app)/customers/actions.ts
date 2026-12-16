@@ -58,7 +58,7 @@ import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
-import { 收回改负责人通知, 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
+import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
@@ -1939,13 +1939,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   // 这次转让发给接手人、还没读的「分给你」通知一起收回（已读的不动；只认这一批 id 的那一条）
   if (退了.length) await 收回分给你通知(新负责人, 退了.map((x) => x.id));
   // 原负责人那条「名下客户改给了别人」、市场管理改分发给原负责人 / 上级的一并收回（T-0443）：按原负责人分组，各自认自己那一批
-  if (退了.length) {
-    const 按原 = new Map<string, string[]>();
-    for (const x of 退了) if (x.salesOwnerId) 按原.set(x.salesOwnerId, [...(按原.get(x.salesOwnerId) ?? []), x.id]);
-    const 最早 = (们: string[]) => { const ts = 们.map((c) => 转让时刻.get(c)?.getTime()).filter((t): t is number => t !== undefined); return ts.length ? new Date(Math.min(...ts)) : undefined; };
-    for (const [原, 们] of 按原) await 收回改负责人通知(原, 们, 新负责人, 最早(们));
-    await 收回市场改分通知(退了.map((x) => x.id), new Date(), 最早(退了.map((x) => x.id)));
-  }
+  if (退了.length) await 收回撤销转让的通知(退了, 新负责人, 转让时刻);
   if (退了.length) {
     await recordAudit({
       user: me, action: "assign", entity: "Customer", targets: { ids: 退了.map((x) => x.id) },

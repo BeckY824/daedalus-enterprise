@@ -5,9 +5,22 @@
  * 守卫：tests/contact-main-link-guard.test.ts，新增 contact.create 入口漏写会红。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 联系人挂靠开着 } from "./switch";
+import { 企业版 as 联系人挂靠开着 } from "./switch"; // 挂靠行只在企业版写
 
 export async function 记主客户挂靠(tx: Pick<Prisma.TransactionClient, "contactCustomer">, contactId: string, customerId: string): Promise<void> {
   if (!联系人挂靠开着()) return;
   await tx.contactCustomer.upsert({ where: { contactId_customerId: { contactId, customerId } }, create: { contactId, customerId }, update: {} });
+}
+
+/**
+ * 按快照建回联系人的挂靠行（恢复导入批次）：挂的客户还在才建；主客户那行总补上（旧快照没拍挂靠行、或拍到的不含主客户，
+ * 记主客户挂靠 是 upsert，不和前面建的重复），主客户不在了不补
+ */
+export async function 建回挂靠(
+  tx: Pick<Prisma.TransactionClient, "contactCustomer" | "customer">, contactId: string,
+  挂们: readonly { customerId: string; note?: string | null }[], 主客户: string | null,
+): Promise<void> {
+  const 还在 = async (id: string) => !!(await tx.customer.findUnique({ where: { id }, select: { id: true } }));
+  for (const l of 挂们) if (await 还在(l.customerId)) await tx.contactCustomer.create({ data: { contactId, customerId: l.customerId, note: l.note ?? null } });
+  if (主客户 && (await 还在(主客户))) await 记主客户挂靠(tx, contactId, 主客户);
 }

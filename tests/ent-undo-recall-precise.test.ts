@@ -153,14 +153,28 @@ describe("3 一批 20 位：键被截断也收得回", () => {
     expect(await 市场行()).toHaveLength(1);
   });
 
-  it("短前缀不唯一对上：键截在只剩两个字符，集合里有两位都以它开头，不收", async () => {
-    const 整 = [...Array.from({ length: 15 }, (_, i) => `id-${String(i).padStart(2, "0")}-${"x".repeat(18)}`), "id-15-" + "x".repeat(14)];
-    const 末 = ["zz-1a" + "y".repeat(20), "zz-1b" + "y".repeat(20)];
-    const 键ids = (整.join(",") + "," + 末[0]).slice(0, 400); // 最后一段只剩 "zz-1" 这几个字符
+  it("截断的最后一段对得上这次撤销里的好几位（同一毫秒建的前缀相同）：照收；一位都对不上、前面有一位不在这次撤销里：不收", async () => {
+    const 整 = Array.from({ length: 15 }, (_, i) => `id-${String(i).padStart(2, "0")}-${"x".repeat(19)}`);
+    const 末 = ["zz-samems1" + "a".repeat(15), "zz-samems1" + "b".repeat(15)];
+    const 键ids = [...整, 末[0]].join(",").slice(0, 400);
     expect(键ids.length).toBe(400);
-    expect(键ids.split(",").pop()!.length).toBeLessThan(12);
-    await prisma.entNotice.create({ data: { userId: 经理.id, kind: "分配", title: "测试", dedupeKey: `market-reassign:${键ids}:${经理.id}:1` } });
-    expect(await 收回市场改分通知([...整, ...末])).toBe(0);
-    expect(await 收回市场改分通知([...整, 末[0], "别的"].filter((x) => x !== 末[1]))).toBe(1);
+    expect(末.every((x) => x.startsWith(键ids.split(",").pop()!))).toBe(true);
+    await prisma.entNotice.create({ data: { userId: 经理.id, kind: "分配", title: "测试", dedupeKey: `market-reassign:${键ids}:${经理.id}:${丙.id}:1` } });
+    expect(await 收回市场改分通知([...整, "别的"])).toBe(0);
+    expect(await 收回市场改分通知([...整.slice(1), ...末])).toBe(0);
+    expect(await 收回市场改分通知([...整, ...末])).toBe(1);
+  });
+});
+
+describe("4 市场改分：同一分钟 甲→丙、上级已读、收回、甲→丁", () => {
+  it("上级收得到「改分给了丁」", async () => {
+    const 锚 = (await prisma.customer.create({ data: { name: "锚", phone: "", salesOwnerId: 甲.id } })).createdAt.getTime();
+    const 定 = Math.floor(锚 / 60000) * 60000 + 30000;
+    vi.spyOn(Date, "now").mockReturnValue(定);
+    const c = await 客户(甲.id);
+    await 市场改([c], 丙);
+    await prisma.entNotice.updateMany({ where: { userId: 经理.id }, data: { readAt: new Date(定) } });
+    await 市场改([c], 丁);
+    expect((await 市场行()).map((x) => x.title).join("|")).toContain("销售丁某");
   });
 });
