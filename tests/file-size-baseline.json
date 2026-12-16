@@ -21,7 +21,7 @@
   "src/app/(app)/leads/assign-actions.ts": 1793,
   "src/app/(app)/pool/PoolView.tsx": 1278,
   "src/app/(app)/projects/ProjectsView.tsx": 1159,
-  "src/app/(app)/projects/[id]/ProjectDetail.tsx": 3472,
+  "src/app/(app)/projects/[id]/ProjectDetail.tsx": 3389,
   "src/app/(app)/projects/[id]/load.ts": 776,
   "src/app/(app)/projects/actions.ts": 1846,
   "src/app/(app)/projects/new/ProjectWizard.tsx": 1520,

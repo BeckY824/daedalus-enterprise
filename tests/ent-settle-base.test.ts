@@ -254,6 +254,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
     "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
     "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",
+    "src/app/(app)/projects/[id]/ProjectAmountCard.tsx": "1217A-179：合同金额格 / 回款% 分母从 ProjectDetail 原行搬来，取的还是详情页已按 order-amount 算好的值，界面单",
     "src/app/(app)/projects/[id]/ProjectTeam.tsx": "D：编辑项目弹窗，订单阶段预计成交金额置灰，界面单",
     "src/app/(app)/invoicing/InvoicingView.tsx": "D：财务页加列，界面单",
     "src/lib/project/invoice-list.ts": "D：财务页取数，加结算 / 已开票金额 / 开票%",
