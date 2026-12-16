@@ -71,17 +71,35 @@ describe("审后修 7：SwapBar 同一行的按钮（含重试、取消）手机
   });
 });
 
-describe("审后修 8：回收预警入口只认超时短沟通", () => {
-  it("只有三态那句 / 未计入 = 不弹；有超时短沟通 = 弹", () => {
+describe("238 乙1：回收预警入口记了不算有效的沟通一律弹（E-1358 第 4 条）", () => {
+  it("三态那句 / 未计入也弹；带超时短沟通的照旧；没有原因不弹", () => {
     知道了();
-    expect(提醒超时未计入({ ok: true, 短沟通: "整词重复" })).toBe(false);
-    expect(提醒超时未计入({ ok: true, 未计入: "凑字" })).toBe(false);
-    expect(看未计入()).toHaveLength(0);
+    expect(提醒超时未计入({ ok: true })).toBe(false);
+    expect(提醒超时未计入({ ok: true, 短沟通: "整词重复" }, undefined, "测试测试测试")).toBe(true);
+    expect(提醒超时未计入({ ok: true, 未计入: "凑字" }, undefined, "啊啊啊啊")).toBe(true);
     expect(提醒超时未计入({ ok: true, 超时短沟通: "整词重复" }, undefined, "测试测试测试")).toBe(true);
-    expect(看未计入().map((c) => c.内容)).toEqual(["测试测试测试"]);
+    const 条们 = 看未计入();
+    expect(条们.map((c) => c.内容)).toEqual(["测试测试测试", "啊啊啊啊", "测试测试测试"]);
+    // 不在超时计时中的两条标「不提超时」，在计时中的不标
+    expect(条们.map((c) => !!c.不提超时)).toEqual([true, true, false]);
     知道了();
+  });
+  it("弹窗文案：不在超时计时中的去掉「也不会重置超时计时」半句，在计时中的保留", () => {
+    const 源 = readFileSync("src/components/NotCountedDialog.tsx", "utf8");
+    expect(源).toMatch(/不提超时/);
   });
   it("回收预警入口源码用的是专用函数", () => {
     expect(readFileSync("src/app/(app)/overview/BoardTodos.tsx", "utf8")).toMatch(/提醒超时未计入\(r, undefined, 内容\)/);
+  });
+});
+
+describe("238 乙2：整词重复——一遍不够门槛、又重复 3 遍以上的也判凑字", () => {
+  it.each(["跟进一下客户".repeat(5), "已联系客户".repeat(3), "follow up client ".repeat(4)])("%s 判整词重复", (s) => {
+    expect(判(s)).toBe("整词重复");
+  });
+  it("一遍就够门槛的照旧不判；不够门槛只重复 2 遍的照旧不判", () => {
+    expect(判("客户已确认样品\n客户已确认样品")).toBeNull();
+    expect(判("跟进一下客户".repeat(2))).toBeNull();
+    expect(判("follow up client ".repeat(2))).toBeNull();
   });
 });

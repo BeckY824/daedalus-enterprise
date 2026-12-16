@@ -31,10 +31,14 @@ export function 提醒未计入(res: unknown, 名?: string, 内容?: string | nu
 }
 
 /**
- * 回收预警「记一条沟通」专用（审后修 8）：这个入口旁边是项目超时回收的「还剩 N 天」，回收不看有效沟通，
- * 所以不能说「不会重置超时计时」——只认服务端回的「超时短沟通」（超时未跟进计时中的线索，E-259），三态那条（短沟通 / 未计入）一律不弹
+ * 回收预警「记一条沟通」专用：E-1358 第 4 条「一定要直接弹窗提醒」——记了不算有效的沟通（三态那句 / 未计入 / 超时短沟通）一律弹，标题不变；
+ * 只有服务端带了「超时短沟通」（超时未跟进计时中的线索，E-259）才说「也不会重置超时计时」，其余去掉这半句（回收不看有效沟通）
  */
 export function 提醒超时未计入(res: unknown, 名?: string, 内容?: string | null): boolean {
-  const 超 = res && typeof res === "object" && "超时短沟通" in res ? (res as { 超时短沟通: unknown }).超时短沟通 : undefined;
-  return 超 === undefined ? false : 提醒未计入({ 超时短沟通: 超 }, 名, 内容);
+  const 原因 = 未计入of(res);
+  if (!原因) return false;
+  const 有超时 = !!res && typeof res === "object" && "超时短沟通" in res && (res as { 超时短沟通: unknown }).超时短沟通 !== undefined;
+  const 摘 = 内容摘要(内容);
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(有超时 ? {} : { 不提超时: true }) });
+  return true;
 }

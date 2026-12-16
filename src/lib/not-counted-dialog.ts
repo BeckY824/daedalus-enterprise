@@ -5,7 +5,7 @@
  */
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 
-export type 未计入条 = { 原因: 无效沟通原因; 名?: string; /** 内容前 12 个字（超出加…）：批量和连存两条时分得清是哪一条 */ 内容?: string };
+export type 未计入条 = { 原因: 无效沟通原因; 名?: string; /** 内容前 12 个字（超出加…）：批量和连存两条时分得清是哪一条 */ 内容?: string; /** 不在超时计时中（回收预警入口：服务端没带「超时短沟通」）：弹窗不说「也不会重置超时计时」 */ 不提超时?: boolean };
 export const 内容摘要字数 = 12;
 /** 取内容前 12 个字（按字、不按字节；去掉换行和首尾空白），超出加「…」；没有内容 = undefined */
 export function 内容摘要(内容: string | null | undefined): string | undefined {

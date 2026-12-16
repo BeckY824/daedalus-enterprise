@@ -217,6 +217,8 @@ export function 整词重复生效(选: 沟通判定选项): boolean {
  */
 export const 整词最长字 = 4;
 export const 整词最长词 = 2;
+/** 超过上面两个长度的长单元，要原样重复到这么多遍才判（238 乙2） */
+export const 整词长单元最少遍 = 3;
 export function 整词重复(原: string, 门?: { 字: number; 词: number }): boolean {
   const 够 = (单元: string) => !!门 && (中文字数(单元) >= 门.字 || 英文单词数(单元) >= 门.词);
   const 字们 = [...去杂(原)];
@@ -227,10 +229,22 @@ export function 整词重复(原: string, 门?: { 字: number; 词: number }): b
     const 词 = 字们.slice(0, L).join("");
     if (词.repeat(n / L) === 全) return !够(词);
   }
+  // 238 乙2：5 字以上的长单元（「跟进一下客户」五遍、「已联系客户」三遍）：一遍不够门槛、又原样重复 ≥3 遍才判；两遍的不判（长句连写两遍多半是真话）
+  for (let L = 整词最长字 + 1; L * 整词长单元最少遍 <= n; L++) {
+    if (n % L) continue;
+    const 词 = 字们.slice(0, L).join("");
+    if (词.repeat(n / L) === 全) return !够(词);
+  }
   // 英文按词：同一个（或同一对）单词反复，单元 ≤2 词
   const 词们 = (原.replace(链接, " ").match(单词) ?? []).map((w) => w.toLowerCase());
   if (词们.length >= 2 && 词们.join("") === 全) {
     for (let P = 1; P <= 整词最长词 && P * 2 <= 词们.length; P++) {
+      if (词们.length % P) continue;
+      const 单元 = 词们.slice(0, P);
+      if (词们.every((w, i) => w === 单元[i % P])) return !够(单元.join(" "));
+    }
+    // 238 乙2：3 词以上的长单元（follow up client 四遍）：同样要重复 ≥3 遍、一遍不够门槛
+    for (let P = 整词最长词 + 1; P * 整词长单元最少遍 <= 词们.length; P++) {
       if (词们.length % P) continue;
       const 单元 = 词们.slice(0, P);
       if (词们.every((w, i) => w === 单元[i % P])) return !够(单元.join(" "));
