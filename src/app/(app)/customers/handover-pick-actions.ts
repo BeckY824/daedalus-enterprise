@@ -9,7 +9,7 @@
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
 import { 待确认, 读ids, 能撤回别人的交接 } from "@/lib/enterprise/handover-db";
 import { 能交接 } from "@/lib/enterprise/offboard-handover";
 import { 交接同线可选人, type 同线可选 } from "@/lib/enterprise/owner-same-line-pick";
@@ -18,7 +18,7 @@ export type 改接手人候选结果 = { ok: true; 可选: 同线可选["可选"
 
 export async function 取改接手人候选(id: string): Promise<改接手人候选结果> {
   const me = await requireUser();
-  if (!企业版() || typeof id !== "string" || !id) return { ok: false, error: "这笔交接已经处理过了，刷新看看" };
+  if (!(await 权限组织()) || typeof id !== "string" || !id) return { ok: false, error: "这笔交接已经处理过了，刷新看看" };
   const h = await 看全部(() => prisma.entHandover.findUnique({ where: { id } }));
   if (!h || h.status !== 待确认) return { ok: false, error: "这笔交接已经处理过了，刷新看看" };
   const 离职 = h.kind === "离职";
