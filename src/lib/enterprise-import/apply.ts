@@ -80,6 +80,7 @@ import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
 import { 导入业务拒绝 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";
@@ -426,6 +427,7 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
       },
       select: { id: true },
     });
+    await 记主客户挂靠(tx, c.id, String(v.customerId)); // 主客户挂靠行（T-0445）
     await 记联系人号(tx, String(v.customerId), c.id, v);
     return c.id;
   }

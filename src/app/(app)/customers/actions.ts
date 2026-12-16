@@ -58,6 +58,7 @@ import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
+import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
@@ -1586,7 +1587,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 12-22：上级 / 条线总管理 / 系统管理员直接转别人的客户，原因必填（客户原话摘要），留在换负责人记录上
   const 要说明 = await 直转要说明(me, salesOwnerId, ids);
   const 说明 = typeof 逐项?.说明 === "string" ? 逐项.说明.trim() : "";
-  if (要说明 && !说明) return { ok: false, error: "请写一句转让原因（客户原话摘要），会记进变更历史" };
+  if (要说明 && !hasVisibleText(说明)) return { ok: false, error: "请写一句转让原因（客户原话摘要），会记进变更历史" };
   if (说明.length > 转让说明上限) return { ok: false, error: `转让原因最多 ${转让说明上限} 字` };
   if (勾的.length && (!要说明 || ids.length !== 1)) return { ok: false, error: "同事在推的项目要逐项选，只能一位客户一位客户地转" };
   if (勾的.length) {
@@ -1875,9 +1876,11 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   await 钉住老签约();
   let 结果: { 退了: { id: string; salesOwnerId: string }[] } | { 错: string };
   const 作废的待裁定: EntTransferObjection[] = [];
+  const 转让时刻 = new Map<string, Date>(); // 被撤那次转让的时刻（删记录前读出，收回通知只认不早于它的）
   try {
     结果 = await 看全部(() => 查完再写(async (tx) => {
       作废的待裁定.length = 0;
+      转让时刻.clear();
       // 条件里再带一次新负责人：查完到这里之间被人改走了就不动（企业版：整批不动）
       const 还在 = new Set<string>();
       for (const 段 of 分片(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
@@ -1895,7 +1898,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         // 12-22 审查 M2（口径 A8）：这次转让撤了，它记下的异议入口一起作废（可提 / 待裁定都标「已撤销」）；
         // 状态已是「待裁定」时撤销照常放行，先读出这几行，提交后通知异议人和裁定人
         if (严) {
-          await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id);
+          for (const [k, v] of await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id)) 转让时刻.set(k, v);
           for (const 段 of 分片(cs)) {
             const 条件 = { customerId: { in: 段 }, operatorUserId: me.id, toOwnerId: 新负责人 };
             作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
@@ -1935,6 +1938,8 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤销作废通知没发出：", e));
   // 这次转让发给接手人、还没读的「分给你」通知一起收回（已读的不动；只认这一批 id 的那一条）
   if (退了.length) await 收回分给你通知(新负责人, 退了.map((x) => x.id));
+  // 原负责人那条「名下客户改给了别人」、市场管理改分发给原负责人 / 上级的一并收回（T-0443）：按原负责人分组，各自认自己那一批
+  if (退了.length) await 收回撤销转让的通知(退了, 新负责人, 转让时刻);
   if (退了.length) {
     await recordAudit({
       user: me, action: "assign", entity: "Customer", targets: { ids: 退了.map((x) => x.id) },

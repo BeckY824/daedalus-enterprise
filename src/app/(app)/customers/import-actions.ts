@@ -55,6 +55,7 @@ import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
@@ -625,6 +626,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
               select: { id: true, updatedAt: true },
             })
           : null;
+        if (联系人) await 记主客户挂靠(tx, 联系人.id, c.id); // 主客户挂靠行（T-0445）
         if (联系人 && 号?.ok && 号.键) await 记号码(tx, { 刚建的: c.id }, 联系人.id, { 类型: 号.类型, 值: 号.值, 键: 号.键 });
         await tx.importRow.create({ data: { batchId: 现场.batchId, customerId: c.id, kind: "create", writtenAt: c.updatedAt, ...(联系人 ? { before: JSON.stringify({ [导入联系人键]: 联系人.id, [导入联系人写后键]: 联系人.updatedAt.toISOString() }) } : {}) } });
         return c;

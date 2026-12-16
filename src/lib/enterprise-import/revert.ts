@@ -48,6 +48,7 @@ import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-
 import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 建回挂靠 } from "../enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
@@ -273,10 +274,7 @@ async function 建回(tx: Tx, e: 实体, data: Record<string, unknown>, 批?: �
   else if (e === "contact") {
     const { customerLinks, ...主 } = data as { customerLinks?: { customerId: string; note?: string | null }[] } & Record<string, unknown>;
     await tx.contact.create({ data: 主 as Prisma.ContactUncheckedCreateInput });
-    // 挂靠行：挂的客户还在才建回（老快照没拍这一项 = 不建）
-    for (const l of customerLinks ?? []) {
-      if (await tx.customer.findUnique({ where: { id: l.customerId }, select: { id: true } })) await tx.contactCustomer.create({ data: { contactId: String(主.id), customerId: l.customerId, note: l.note ?? null } });
-    }
+    await 建回挂靠(tx, String(主.id), customerLinks ?? [], 主.customerId ? String(主.customerId) : null); // 挂的客户还在才建回；主客户那行总补上
     await 记联系人号(tx, String(主.customerId), String(主.id), 主);
   } else if (e === "opportunity" && data.__项目) await 建回项目(tx, data);
   else if (e === "opportunity") {

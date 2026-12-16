@@ -233,7 +233,7 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
         title,
         body: 们.length === 1 ? `从 ${句们[0].原名} 改到 ${句们[0].新名}` : 名单(句们.map((x) => `${x.啥}「${x.名}」从 ${x.原名} 改到 ${x.新名}`)),
         link: 页,
-        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${分钟()}`,
+        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${[...new Set(们.map((c) => c.新))].sort().join(",").slice(0, 200)}:${分钟()}`,
       }, 们.length);
     }
   });
@@ -1042,6 +1042,7 @@ export async function 改负责人通知(me: 人, 换了: readonly { customerId:
         title: `${me.name} 把你名下的 ${ids.length} 位客户${客户名} 改给了 ${新名}`,
         ...(异议们.length ? { body: `有不同意见，${异议期天数} 天内可以提异议（点开这条，写明理由，由上一级裁定）。` } : {}),
         link: 异议们.length ? 异议链接(异议们) : "/customers",
+        key: `owner-change:${[...ids].sort().join(",").slice(0, 400)}:${旧}:${新}:${分钟()}`,
       }, ids.length);
     }
   });

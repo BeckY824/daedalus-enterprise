@@ -51,6 +51,7 @@ import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer"
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 /**
  * 企业版「线索分配和配额」开着时，负责人只能经「分配」换（F2，10-25 实测）：编辑、新建里随手改负责人
@@ -369,6 +370,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
       include: { contacts: { select: { id: true } } },
     });
     // 企业版联系人附件：线索上的名片原图跟到新建的联系人上（线索没写联系人就只留在线索上，导出按客户照样数得到）
+    if (customer.contacts[0]) await 记主客户挂靠(tx, customer.contacts[0].id, customer.id); // 主客户挂靠行（T-0445）
     if (企业版() && customer.contacts[0]) await 线索附件转给联系人(tx, id, customer.contacts[0].id);
 
     // 外贸模版：来源、邮箱进客户的外贸档案（2026-10-05）。规整不过（邮箱格式怪）就不带那一格，原文还在线索上

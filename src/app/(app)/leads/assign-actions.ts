@@ -44,6 +44,7 @@ import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
 import { 分配通知, 分配后估算推送, 收回自动分配通知, 同事待分配随客户通知, type 分配条, type 留下的活, type 同事待分配条 } from "@/lib/enterprise/notice-sources";
+import { 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 待认领条件 } from "@/lib/project/pending-claim";
@@ -686,6 +687,7 @@ export async function 撤销自动分配(projectId: string, 还原: unknown): Pr
     }
     if (!r.ok) return r;
     await 收回自动分配通知(r.现, projectId);
+    await 收回市场改分通知([projectId], new Date(), r.转让时刻); // 市场管理改分发给原负责人 / 上级的「改给了别人」一并收回（T-0443）
     const 人 = await prisma.user.findMany({ where: { id: { in: [r.原, r.现] } }, select: { id: true, name: true } });
     const 名 = (id: string) => 人.find((u) => u.id === id)?.name ?? id;
     await recordAudit({
