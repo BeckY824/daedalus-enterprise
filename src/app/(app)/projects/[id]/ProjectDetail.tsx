@@ -1,5 +1,5 @@
 "use client";
-
+import { FollowContent } from "@/components/FollowContent";
 import { 没同线可选话 } from "@/lib/enterprise/owner-same-line-core";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 留落地话 } from "@/lib/landing-note";
@@ -2100,7 +2100,7 @@ export default function ProjectDetail({
                 值={f.content}
                 能改={p.企业版 && 能改这条(f)}
                 多行
-                显示={(v) => <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{空显(v)}</div>}
+                显示={(v) => <div style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}><FollowContent content={v} /></div>}
                 存={(v) => 存沟通正文(f, v)}
                 编辑器={({ 草稿, set草稿, 忙 }) => (<>
                   <Input.TextArea aria-label="沟通内容" autoFocus autoSize={{ minRows: 3, maxRows: 14 }} disabled={忙} value={草稿} onChange={(e) => set草稿(e.target.value)} />

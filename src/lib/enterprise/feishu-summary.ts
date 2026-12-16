@@ -8,7 +8,8 @@
  */
 import { chatJSON, getLlmConfig } from "@/lib/llm";
 
-export const 原文分隔 = "—— 聊天原文（默认收起）——";
+export { 原文分隔, 拆正文 } from "./feishu-summary-text";
+import { 原文分隔, 拆正文 } from "./feishu-summary-text";
 export const 没总结话 = "没总结出来，下面是聊天原文";
 const 总结上限 = 900;
 
@@ -58,13 +59,6 @@ export const 总结文of = (果: 总结结果 | null | undefined): string | unde
 export function 按总结文组(总结文: string | undefined, 原文: string): string {
   if (!总结文) return 原文;
   return `${总结文}\n\n${原文 ? `${原文分隔}\n${原文}` : ""}`.trimEnd();
-}
-
-/** 拆正文：分隔线之前是总结，之后是原文；没有分隔线整段当原文 */
-export function 拆正文(正文: string): { 总结: string; 原文: string } {
-  const i = 正文.indexOf(`\n${原文分隔}\n`);
-  if (i < 0) return { 总结: "", 原文: 正文 };
-  return { 总结: 正文.slice(0, i).trim(), 原文: 正文.slice(i + 原文分隔.length + 2) };
 }
 
 /** 总结第一行（列表里分得清用；没总结取 null） */

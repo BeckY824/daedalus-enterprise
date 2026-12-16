@@ -1,5 +1,6 @@
 "use client";
 
+import { FollowContent } from "@/components/FollowContent";
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -60,7 +61,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
               <LinkPending />
             </Link>
           </div>
-          <div className="rcd-follow-body">{空显(f.content)}</div>
+          <div className="rcd-follow-body"><FollowContent content={f.content} /></div>
         </div>
       ))}
     </div>
