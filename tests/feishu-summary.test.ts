@@ -2,12 +2,9 @@
  * 飞书转聊天的总结（231A）：收到就总结，正文 = 总结 + 收起的原文；三条路同一个组法。
  * 模型与真实写入（applyProposal，权限在 apply-proposal.test.ts 钉）用注入替身，这里钉流程分支。不写死日期。
  */
-import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 规则 } from "@/lib/enterprise/rules";
 
 const 开关 = new Map<string, boolean>();
 vi.mock("@/lib/capability", () => ({
@@ -36,18 +33,8 @@ vi.mock("@/lib/agent/paste-autofill", async (原) => ({
   粘贴直写后续: (u: unknown, i: unknown) => 后续(u, i),
 }));
 
-import { 回执待挑话 } from "@/lib/enterprise/feishu-receipt-text";
-import { 处理入站消息, 读草稿, 飞书写前确认键 } from "@/lib/enterprise/feishu-direct";
+import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
 import { 挑客户写入, 待确认列表 } from "@/lib/enterprise/feishu-inbox";
-import {
-  事件取文字,
-  不支持文件话,
-  没认出图话,
-  过大话,
-  编码不支持话,
-  type 飞书接口,
-  type 飞书子消息,
-} from "@/lib/enterprise/feishu-extract";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
