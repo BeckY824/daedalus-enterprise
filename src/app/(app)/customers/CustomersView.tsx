@@ -21,8 +21,7 @@ import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type 
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
-  CalendarOutlined,
-  CloseOutlined,
+  CalendarOutlined, CloseOutlined,
   CopyOutlined,
   DownloadOutlined,
   UploadOutlined,

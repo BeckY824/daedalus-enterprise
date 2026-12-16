@@ -1092,8 +1092,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           onSearch={(v) => apply({ keyword: v })}
           placeholder="搜客户名 / 项目名"
         />
-        {筛选外露}
-        {名单标}{批标}{进行中标}
+        {筛选外露}{名单标}{批标}{进行中标}
         {更多筛选按钮}
         <ResetFilters 显示={在筛} onClick={reset} />
       </div>
