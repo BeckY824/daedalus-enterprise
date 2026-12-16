@@ -279,13 +279,17 @@ export async function 处理入站消息(
           });
           // 读不出消息但包里的附件已暂存：把附件记进草稿的卡片态，页面才能挑客户、写「原文件见附件」并挂上
           if (取.附?.length) {
-            await 存态(id, 初始态({ 模式: "选人", 客户名: "", 要点: 取.原因, 附: 取.附.map((a) => ({ ...a })), 微: { 条: [], 附: 取.附, 图字: new Map(), 没存: 取.没存 ?? [] } })).catch((e: unknown) => console.warn(`[feishu-direct] 附件没记进草稿 id=${id} ${e instanceof Error ? e.message : ""}`));
+            await 存态(id, 初始态({ 模式: "选人", 客户名: "", 要点: 取.原因, 附: 取.附.map((a) => ({ ...a })), 文字条数: 0, 微: { 条: [], 附: 取.附, 图字: new Map(), 没存: 取.没存 ?? [] } })).catch((e: unknown) => console.warn(`[feishu-direct] 附件没记进草稿 id=${id} ${e instanceof Error ? e.message : ""}`));
           }
-          await 待挑回执(取.不支持 ? 取.原因 : undefined);
+          // 单发原件已留下（图 / 文件 / 视频 / 语音）：回执说清原因和原件已留，请到页上挑客户
+          await (取.附?.length
+            ? 回执(id, 行.senderExternalId, `${取.原因}。原件已留下，请到「飞书消息」页挑客户写入，会挂在那条跟进上。`, { 待挑页链接: true, 发: 依赖.回执发 })
+            : 待挑回执(取.不支持 ? 取.原因 : undefined));
           return { 结果: "待挑" };
         }
         进度.已取文 = 取.text;
-        const 附 = (取.微信?.附 ?? []).map((a) => ({ ...a }));
+        const 附 = (取.微信?.附 ?? 取.单发附 ?? []).map((a) => ({ ...a }));
+        const 单发没存 = 取.没存 ?? [];
         进度.附件数 = 附.length;
         // 动手前先判只读：只读管理员 / 教练 / 只看某人，写拦截会在出卡里先抛，不能落到通用失败
         const 先拦 = await AI写不了(我.id).catch(() => null);
@@ -412,13 +416,14 @@ export async function 处理入站消息(
               (待办数 ? 回执另有待办话(待办数) : "");
             // 出卡（客户名 + AI 要点 + 勾选 + 更新 / 撤销）；挂附件、发卡任一步出错都不影响已写成的跟进，发不出去退回文字回执
             let 发了 = false;
-            if (!依赖.卡?.不发卡) {
+            // 挂附件不看发不发卡：不发卡 / 发卡失败也照挂（221）
+            {
               try {
                 const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-                let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 待办卡: 待办, 写入内容: 内容 });
+                let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, 写入内容: 内容 });
                 态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
-                发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
+                发了 = 依赖.卡?.不发卡 ? false : await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
                 console.warn(`[feishu-direct] 出卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
               }
@@ -455,7 +460,7 @@ export async function 处理入站消息(
           });
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
           const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 待办卡: 待办 });
+          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办 });
           if (依赖.卡?.不发卡 || !(await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, [], 搜索页链接()), 依赖.卡))) {
             await 回执(id, 行.senderExternalId, 回执认出待确认话(客户名) + (待办.length ? 回执另有待办话(待办.length) : ""), {
               待挑页链接: true,
@@ -503,7 +508,7 @@ export async function 处理入站消息(
           try {
             const 名们 = 标上次选的(await 候选按钮文们(候选.slice(0, 5), 我), 候选, 并.上次选的);
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
-            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
+            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);
           } catch (e) {
             console.warn(`[feishu-direct] 选人卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
