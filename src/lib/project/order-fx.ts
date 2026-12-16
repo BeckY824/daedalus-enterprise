@@ -17,11 +17,21 @@ export type 赢单汇率行 = {
   确认于: string | null;
 };
 
-export type 赢单汇率块 = { 行: 赢单汇率行[]; 能录: boolean };
+export type 赢单汇率块 = { 行: 赢单汇率行[]; 能录: boolean; /** 已锁定但结算没确认 / 提成上线前已固定：系统管理员可直接改（原因必填） */ 能改锁定?: boolean };
 
 export const 汇率没录话 = "汇率没录，没算进合计";
 export const 必须录话 = "必须录汇率：没有汇率的订单不能折人民币，也不进合计";
 export const 汇率已锁话 = "财务已确认这个汇率；要改请系统管理员先撤销结算确认";
+
+export const 差得多话 = "和当天中间价差得多，确认就用这个？";
+export const 手录要原因话 = "手录或改动汇率要写原因";
+export const 原因上限话 = "原因最多 200 字";
+export const 手录原因上限 = 200;
+export const 汇率变了话 = "页面上的汇率已经变了，刷新后再确认";
+export const 没取到话 = "汇率未取到，请稍后重试，或在这里手动录汇率和原因";
+export const 不知哪天话 = "不知道哪天进的订单，请手动录";
+/** 手录的和自动取到的差 20% 以上 */
+export const 差得多吗 = (手录: number, 自动: number): boolean => 自动 > 0 && Math.abs(手录 - 自动) / 自动 >= 0.2;
 
 export const 赢单汇率已锁 = (r: { 确认于: string | null }): boolean => !!r.确认于;
 

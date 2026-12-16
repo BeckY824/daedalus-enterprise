@@ -2018,6 +2018,8 @@ model EntProjectFx {
   /// 实际取到的那天（周末假日往前回退时和 day 不同）
   rateDay       String?
   source        String    @default("auto")
+  /// 手录 / 覆盖自动取到的值时必填的原因；只确认自动取到的不填
+  manualReason  String?
   confirmedById String?
   confirmedAt   DateTime?
   createdAt     DateTime  @default(now())

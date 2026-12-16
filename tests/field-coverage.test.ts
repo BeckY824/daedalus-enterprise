@@ -693,7 +693,7 @@ const 派生: Record<string, Record<string, string>> = {
     voidedAt: "作废那一刻，系统写（软作废，行和附件留着）", voidedById: "谁作废的，当前登录账号", voidReason: "作废原因，作废时必填",
     invoiceNo: "发票号码，录 / 改发票时必填（规整后存）", orderCount: "这张票含几个订单，第一次录这个号码时声明，后面的订单抄首张", invoiceTotal: "整张票金额，同上声明、同上抄", noHead: "这个号码的首张标记，系统写（首张作废时系统提下一张）",
   },
-  EntProjectFx: { projectId: "挂哪个项目，进订单时系统定", currency: "币种，进订单时按合同 / 结算币种系统写", rate: "汇率，自动取到或财务录", day: "进订单那天，系统写", rateDay: "实际取到的那天，系统写", source: "来源 auto / manual，系统写", confirmedById: "财务确认人，录汇率时当前登录账号", confirmedAt: "财务确认那一刻，系统写（撤销结算确认时清）" },
+  EntProjectFx: { projectId: "挂哪个项目，进订单时系统定", currency: "币种，进订单时按合同 / 结算币种系统写", rate: "汇率，自动取到或财务录", day: "进订单那天，系统写", rateDay: "实际取到的那天，系统写", source: "来源 auto / manual，系统写", manualReason: "手录 / 覆盖时填的原因，录汇率或填结算时写", confirmedById: "财务确认人，录汇率时当前登录账号", confirmedAt: "财务确认那一刻，系统写（撤销结算确认时清）" },
   EntFxRate: { currency: "币种，取汇率时系统写", day: "请求的那一天，系统写", rate: "汇率，系统写", rateDay: "实际取到的那一天，系统写", source: "来源，系统写" },
   CustomerOwnerLog: {
     customerId: "哪位客户，换负责人时系统写", userId: "谁换的，系统写", at: "换的那一刻，系统写",

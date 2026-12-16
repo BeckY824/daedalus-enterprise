@@ -7,6 +7,7 @@ CREATE TABLE IF NOT EXISTS "EntProjectFx" (
     "day" TEXT NOT NULL,
     "rateDay" TEXT,
     "source" TEXT NOT NULL DEFAULT 'auto',
+    "manualReason" TEXT,
     "confirmedById" TEXT,
     "confirmedAt" DATETIME,
     "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

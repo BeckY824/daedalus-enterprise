@@ -28,7 +28,8 @@ import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commi
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
 import { 已开票跟发票走话 } from "./proof-rules";
-import { 解锁赢单汇率 } from "./order-fx-db";
+import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率门 } from "./order-fx-db";
+import type { FxDeps } from "@/lib/fx";
 import { 结算状态值 } from "./order-amount";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
@@ -58,6 +59,8 @@ export type 结算填入 = {
    * 页面（server action）必传；不传 = 不查（只给不经页面的脚本、老用例用）
    */
   看到的?: 填看到的;
+  /** 外币结算、自动没取到汇率时，同一张表里一起填的汇率和原因（回款汇率 + 财务管理都开着才用；取到了就不用） */
+  汇率?: { rate?: unknown; reason?: unknown };
 };
 
 /** 填结算时页面看到的五样：没有的传 null（库里也空才算对得上）；底价币种只在有底价时比 */
@@ -188,7 +191,7 @@ const 状态of = (s: string | null): 结算状态 => (s === 结算状态值.已�
  * 填结算（存待确认）。已确认的不许填结算金额 / 底价（确认后不能直接改；要系统管理员先撤销确认）；确认后只有「改已开票金额」（改已开票金额，另一个入口）能动已开票金额；填的和库里一样 = 没变、不写留痕。
  * 底价传了就写（沿用 EntCommission.basePrice，币种记结算币种）；提成已固定的底价不许改。同一事务写项目、底价、留痕
  */
-export async function 填结算(me: 结算操作人, projectId: string, 填: 结算填入, 现在: Date = new Date()): Promise<结算结果<填结算成功>> {
+export async function 填结算(me: 结算操作人, projectId: string, 填: 结算填入, 现在: Date = new Date(), 取汇率deps?: Partial<FxDeps>): Promise<结算结果<填结算成功>> {
   const 头 = await 开头(me, "填");
   if (!头.ok) return 头;
   const 验 = 校验填入(填);
@@ -196,6 +199,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   const 值0 = 验.值;
   const 看 = 规整填看到的((填 as { 看到的?: unknown }).看到的);
   if (看 === null) return 拒(填数对不上话);
+  // 外币结算：先在事务外自动取汇率（开关没开 / 人民币 / 已有率 = 不取）
+  const 预取 = await 结算汇率预取(String(projectId ?? ""), 验.值.币种, 取汇率deps);
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
@@ -216,6 +221,9 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const 底价币种变 = 要改底价 && 值.底价 != null && (c?.basePriceCurrency ?? null) !== 值.币种;
     const 没变 = p.settleAmount === 值.结算金额 && p.settleCurrency === 值.币种 && p.settleStatus === 结算状态值.待确认
       && (p.invoicedAmount ?? null) === (新开票 ?? null) && (!要改底价 || ((c?.basePrice ?? null) === (值.底价 ?? null) && !底价币种变));
+    // 外币结算没有汇率就拦（回款汇率 + 财务管理都开着才管；取到的 / 同表手录的落一行，都在写项目之前判）
+    const 汇率错 = await 结算汇率门(tx, me, p, 值.币种, 预取, 填.汇率, 现在);
+    if (汇率错) return 拒(汇率错);
     const 信息 = { name: p.name, customerId: p.customerId };
     if (没变) return { ok: true as const, ...信息, 变了: false, 状态: 状态of(p.settleStatus), 固定了提成: false };
     // 写入条件带上刚读到的几样：就算读和写之间有别处改过，也只会改到 0 行，不会盖回去
@@ -344,6 +352,8 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
     if (!对得上) return 拒(确认数对不上话);
+    const 汇率错 = await 确认汇率门(tx, p.id, p.settleCurrency);
+    if (汇率错) return 拒(汇率错);
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
     const 改 = await tx.project.updateMany({
       where: { id: p.id, settleStatus: 结算状态值.待确认 },

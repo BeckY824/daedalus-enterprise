@@ -28,7 +28,7 @@ const 异常结局 = "异常状态";
 
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
-  db: Pick<Prisma.TransactionClient, "entCommission" | "entProjectFx">,
+  db: Pick<Prisma.TransactionClient, "entCommission" | "entProjectFx" | "project" | "projectNodeLog" | "entProjectContract">,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
   if (!结算开着()) return undefined;

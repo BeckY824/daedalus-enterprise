@@ -79,12 +79,12 @@ export async function 重取回款汇率(paymentId: string) {
 }
 
 /** 财务（和系统管理员）录赢单日汇率并锁定（1217A-191）；服务端再判身份、已锁拒改 */
-export async function 录赢单日汇率(projectId: string, currency: string, rate: number) {
+export async function 录赢单日汇率(projectId: string, currency: string, rate: number, 选项?: { 原因?: string; 看到?: { rate: number | null; day: string }; 确认差大?: boolean }) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
-    const r = await 录赢单(me, projectId, currency, rate);
-    if (!r.ok) return r;
+    const r = await 录赢单(me, projectId, currency, rate, new Date(), { 原因: typeof 选项?.原因 === "string" ? 选项.原因 : undefined, 看到: 选项?.看到 && typeof 选项.看到.day === "string" ? { rate: typeof 选项.看到.rate === "number" ? 选项.看到.rate : null, day: 选项.看到.day } : undefined, 确认差大: 选项?.确认差大 === true });
+    if (!r.ok) return r.需确认差大 ? { ok: false as const, error: r.error, 需确认差大: true as const } : r;
     刷新项目(r.projectId);
     return { ok: true as const };
   } catch (e) { return 不在了(e); }
