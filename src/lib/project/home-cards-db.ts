@@ -7,6 +7,7 @@
  * 项目卡一条 count；即将逾期要算回收日（起点取建项目、最近留痕、客户最近跟进三者最晚的），库里先按三样都够早筛一遍（即将逾期紧筛）再只读算日子要的几列。
  * 只数 首页摆的卡 里的，没摆的不查。
  */
+import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 生效组织规则 } from "./org-rules-store";
@@ -112,11 +113,11 @@ export async function 数未填签约日期(user: { id: string; role: string }, 
 export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date }): Promise<{ 暂按: number; 没算: number }> {
   return 统计按未收窄范围算(async () => {
     const 人 = o.人 ?? (await 首页卡的人(user));
-    const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ ownerId: typeof 人 === "string" ? 人 : { in: [...人] } }];
+    const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
     const 批 = 批次条件(o.批);
     const 共 = [...圈, ...(批 ? [批] : [])];
     const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
-      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(企业版()), o.本月赢单), { signDate: null }, ...共] }
+      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...共] }
       : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...共] };
     const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
     return { 暂按, 没算 };

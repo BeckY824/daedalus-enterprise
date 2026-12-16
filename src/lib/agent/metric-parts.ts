@@ -2,6 +2,7 @@
  * query_metric 签约金额 / 单数的「口径 + 没登记签订日期笔数 + 组成明细」那一段（E-1302 / E-1303）。
  * 从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
  */
+import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "../prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
@@ -10,7 +11,6 @@ import { 公海名打码 } from "../enterprise/phone-mask";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
-import { 企业版 } from "../enterprise/switch";
 import { 数未填签约日期 } from "../project/home-cards-db";
 import type { 签约组成 } from "../report-run";
 import type { QuerySpec } from "../report-query";
@@ -51,7 +51,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 多币 = 金额 && 币数.size > 1;
   const 笔 = [...组成.笔们].sort((a, b) => (多币 ? (币数.get(b.币种 ?? "") ?? 0) - (币数.get(a.币种 ?? "") ?? 0) || (a.币种 ?? "").localeCompare(b.币种 ?? "") : 0) || (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
   const 列 = 笔.slice(0, 组成上限);
-  const 没算 = 谁 && 企业版() ? await 没算进业绩数(谁.我) : 0;
+  const 没算 = 谁 && 签约日期开着() ? await 没算进业绩数(谁.我) : 0;
   const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
   const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
   const 客户名们 = new Map(客户们.map((c) => [c.id, c]));

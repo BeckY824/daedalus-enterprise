@@ -249,9 +249,10 @@ describe("题 4：只看了一部分要写明", () => {
     expect(数据of(全).只看了一部分).toBeUndefined();
   });
 
-  it("query_records 的说明里写了系统没有签约日期这一格（只用项目的企业版）", async () => {
+  it("query_records 的说明里写了业绩按项目的签约日期算、没填的暂按进订单那天（232 起不再说没有这一格）", async () => {
     const { query_records说明 } = await import("@/lib/agent/tools");
-    expect(query_records说明(true)).toContain("没有「签约日期」这一格");
+    expect(query_records说明(true)).not.toContain("没有「签约日期」这一格");
+    expect(query_records说明(true)).toContain("按项目的「签约日期」算");
     expect(query_records说明(true)).toContain("只看了一部分");
   });
 });

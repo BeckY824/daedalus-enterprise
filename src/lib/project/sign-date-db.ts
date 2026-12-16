@@ -2,9 +2,9 @@
  * 项目「签约日期」的写入口（188）：谁能填 = 能改项目合同金额的人（能管项目 + 字段权限里「商机金额」是「改」）。
  * 只企业版；不能填未来；填 / 改 / 清都写操作日志（订单阶段只许改、不许清空）。纯规则在 sign-date.ts。
  */
+import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
@@ -16,7 +16,7 @@ type 谁 = { id: string; name: string; role: string };
 type 结果 = { ok: true; 变了: boolean; customerId: string } | { ok: false; error: string };
 
 export async function 存签约日期(me: 谁, projectId: string, 输入: unknown, 现在: Date = new Date()): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "这个版本没有签约日期" };
+  if (!签约日期开着()) return { ok: false, error: "这个版本没有签约日期" };
   const 认 = 认签约日期(输入, 现在);
   if (!认.ok) return { ok: false, error: 认.error };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, signDate: true, phase: true } });
