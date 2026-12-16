@@ -308,9 +308,9 @@
 
 
 /* 首页卡 / 待分配的「只看：…」标签：在筛选行里，和「负责人 ×」同一排、同高（32px，theme controlHeight）；手机宽同样看得见，过长省略 */
-.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: 14px; white-space: nowrap; }
+.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: var(--fs-body); white-space: nowrap; }
 /* 文字一层可省略的 span，小叉在它外面、不被裁 */
 .proj-card-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .proj-card-filter .anticon-close { flex: none; }
 /* 搜索时看板上方「搜到 N 个项目」 */
-.pipe-found { margin: 0 0 8px; font-size: 13px; color: var(--text-2, #666); }
+.pipe-found { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); }

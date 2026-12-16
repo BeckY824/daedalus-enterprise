@@ -37,7 +37,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import Projects from '@/app/(app)/projects/ProjectsView';import {themeConfig} from '@/lib/theme';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    const row=(id,node)=>({id,name:'项目'+id,customerId:'c'+id,customerName:'客户'+id,ownerId:'u0',ownerName:'王0',phase:'线索',node,result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1000,currency:'CNY',updatedAt:'2026-11-20T00:00:00.000Z'});
+    const row=(id,node)=>({id,name:'项目'+id,customerId:'c'+id,customerName:'客户'+id,ownerId:'u0',ownerName:'王0',phase:'线索',node,result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1000,currency:'CNY',updatedAt:new Date(0).toISOString()});
     /* 数 = 每列的项目总数；N 列、第 k 列有 数[k] 个 */
     const 列们=(数)=>数.map((n,k)=>({列:'节点'+k,名:'节点'+k,色:'线索',阶段:'线索',空态:'还没有',数:n,合计:[],行:Array.from({length:n},(_,i)=>row('p'+k+'_'+i,'节点'+k))}));
     const root=createRoot(document.getElementById('root'));
