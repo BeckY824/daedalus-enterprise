@@ -25,9 +25,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
 import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 读卡片态 } from "@/lib/enterprise/feishu-card-flow";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
-import { 清过期暂存, 读暂存清单 } from "@/lib/enterprise/feishu-attach";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
 import { 初始态, 画卡, 挂附件或记失败 } from "@/lib/enterprise/feishu-card-flow";
@@ -51,7 +49,6 @@ const 跟进卡 = (customerId: string): Proposal => ({ id: "c1", kind: "add_foll
 const 写们: Proposal[] = [];
 const 写卡 = async (_我: unknown, c: Proposal): Promise<ApplyResult> => (写们.push(c), { ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: (c as { customerId: string }).customerId, id: "fu_1" } });
 const 聊 = (对方: string, 正文: string) => zipSync({ "聊天记录.txt": strToU8([`·${对方}`, "2000年3月5日 09:05", 正文, "", "·becky", "2000年3月5日 09:06", "好的，下周给你报价"].join("\n")) });
-const 年 = 2001;
 const 草 = async (id: string) => prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 
 beforeEach(async () => {
