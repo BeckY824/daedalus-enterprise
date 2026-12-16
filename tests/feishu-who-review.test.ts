@@ -101,6 +101,6 @@ describe("单条包与收到时间", () => {
     expect(解析聊天记录(多, new Set<string>(), 时文(1, 10, 0))).toEqual([]);
   });
   it("收到时间固定东八区（与服务器时区无关）", () => {
-    expect(收到时间文(new Date(Date.UTC(2001, 0, 1, 20, 30)))).toBe(时文(2, 4, 30));
+    expect(收到时间文(new Date(Date.UTC(Number("2001"), 0, 1, 20, 30)))).toBe(时文(2, 4, 30));
   });
 });
