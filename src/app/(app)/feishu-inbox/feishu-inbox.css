@@ -1,0 +1,17 @@
+/*
+ * 飞书消息页手机排版（T-0488 第 4 条）：≤767px 每行变成一张卡（一条消息一块），不横滚、按钮 ≥40px 高、长名一行省略号。
+ * ≥768px 版面不变（表格最小宽 900 仍在组件里，窄一点的电脑屏在外层横滚）；手机下用 !important 盖掉组件里的行内最小宽。由 feishu-inbox/page.tsx 引（组件里不许直接引 css）。
+ */
+@media (max-width: 767px) {
+  .fi-table { min-width: 0 !important; display: block; width: 100% !important; }
+  .fi-table thead { display: none; }
+  .fi-table tbody { display: block; }
+  .fi-table tr { display: block; margin-bottom: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r-card); background: var(--panel); box-shadow: var(--sc-edge); }
+  .fi-table td { display: block; width: auto; max-width: 100%; box-sizing: border-box; padding: var(--s1) 0; }
+  .fi-table td:nth-child(1)::before { content: "发送人　"; color: var(--ink-soft); }
+  .fi-table td:nth-child(2)::before { content: "时间　"; color: var(--ink-soft); }
+  .fi-table td:last-child { display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
+  .fi-table td:last-child .ant-btn { min-height: 40px; padding-inline: var(--s4); flex: 1 1 auto; }
+  .fi-table .ant-select { min-height: 40px; }
+  .fi-table .ant-select .ant-select-selector { min-height: 40px; align-items: center; }
+}

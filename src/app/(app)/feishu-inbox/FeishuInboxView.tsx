@@ -67,7 +67,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
         <Empty description="暂无待确认的飞书消息" />
       ) : (
         <div style={滚动}>
-          <table className="org-field-perm" style={表样式}>
+          <table className="org-field-perm fi-table" style={表样式}>
             <thead>
               <tr>
                 <th style={列宽(140)}>发送人</th>
