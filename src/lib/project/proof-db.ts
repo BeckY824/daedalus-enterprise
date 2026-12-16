@@ -38,8 +38,7 @@ import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 汇率待补 } from "./payment-fx";
 import { 凭证不收说明, 发票作废原因选项, 退回原因选项 } from "./proof-card";
-import { 开票比分母 } from "./invoice-amount";
-import { 读算法包, 带自定义费用, type 算法包 } from "./fee-algo";
+import { 开票分母含算法 } from "./fee-algo";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
 import {
@@ -155,9 +154,9 @@ async function 发票合计们(tx: { entProjectInvoice: typeof prisma.entProject
 }
 
 /** 录 / 改发票后的超开提醒：已开票合计（同币种）超过可开票金额 = 一句话，只提醒、不拦（超开、预开票是有的）；币种对不上、算不出 = 不提 */
-function 超开提醒(p: 项目行, 合: 已开票合计结果, 包?: 算法包): string | undefined {
-  if (合.来源 !== "发票") return undefined;
-  return 超可开票(合.数, 开票比分母(带自定义费用(p, 包), 费用口径of(), 包?.算法), 合.币种, p.contractCurrency || p.currency) ? 开票超可开票话 : undefined;
+async function 超开提醒(tx: Prisma.TransactionClient, p: 项目行, 合: 已开票合计结果): Promise<{ 提醒?: string }> {
+  if (合.来源 !== "发票") return {};
+  return 超可开票(合.数, await 开票分母含算法(tx, p, 费用口径of()), 合.币种, p.contractCurrency || p.currency) ? { 提醒: 开票超可开票话 } : {};
 }
 
 type 号行 = { id: string; projectId: string; amount: number | null; currency: string; orderCount: number | null; invoiceTotal: number | null; noHead: number | null; 说: 已录项 };
@@ -258,8 +257,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
     // 合同金额 / 币种按合同合计算（多合同开着；关着原样），和开票页、结算卡同一把尺
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
-    const 提 = 超开提醒(项, 合, await 读算法包([p.id], tx));
-    return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(提 ? { 提醒: 提 } : {}) };
+    return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
 }
 
@@ -304,8 +302,7 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
     await 记日志(tx, me, "invoice-update", p, "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null } });
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
-    const 提 = 超开提醒(项, 合, await 读算法包([p.id], tx));
-    return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(提 ? { 提醒: 提 } : {}) };
+    return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
 }
 

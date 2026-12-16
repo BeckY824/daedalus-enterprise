@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "./settle-switch";
-import type { 可开票算法 } from "./invoice-amount";
+import { 开票比分母, type 可开票算法, type 费用扣口径 } from "./invoice-amount";
 
 export const 算法设置键 = "feeAlgo";
 
@@ -82,3 +82,9 @@ export async function 停用影响项目数(字段id: string): Promise<number> {
 
 /** 把这个项目的自定义费用值挂到行上再交给 可开票金额()（没有算法包 = 原样返回，不多一个键） */
 export const 带自定义费用 = <T extends { id: string }>(p: T, 包?: 算法包): T & { 自定义费用?: { 字段Id: string; 金额: number | null; 币种: string }[] } => (包 ? { ...p, 自定义费用: 包.值of(p.id) } : p);
+
+/** 开票%的分母（含算法设置和自定义费用）：超开提醒这类一次只算一个项目的地方用，自己取算法包 */
+export async function 开票分母含算法(db: 费用库, p: { id: string; contractAmount: number | null; brokerFee: number | null; otherFee: number | null; invoiceAmountOverride: number | null; contractCurrency?: string | null; currency?: string }, 扣?: 费用扣口径): Promise<number | null> {
+  const 包 = await 读算法包([p.id], db);
+  return 开票比分母(带自定义费用(p, 包), 扣, 包?.算法);
+}
