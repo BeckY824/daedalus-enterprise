@@ -16,6 +16,9 @@ import {
 import { 默认停表设置, 走表毫秒 } from "@/lib/enterprise/stop-clock-engine";
 
 const 日 = 24 * 3600 * 1000;
+const 日A = 北京日期(3);
+const 日B = 北京日期(4);
+const 日C = 北京日期(8);
 const 今天零点 = () => 北京时刻(北京日期(0)).getTime();
 const 分 = 60_000;
 async function 找日(休息: boolean, 起偏 = 0): Promise<Date> {
@@ -73,22 +76,22 @@ describe("请假与按天点亮", () => {
   it("增删改、日期校验；只能动自己名下那一段", async () => {
     const a = await 建人("甲");
     const b = await 建人("乙");
-    expect(await 加请假(a, "2000-02-30x", "2000-03-01")).toMatch(/格式/);
-    expect(await 加请假(a, "2000-03-05", "2000-03-01")).toMatch(/不能晚于/);
-    expect(await 加请假(a, "2000-03-01", "2000-03-05")).toBeNull();
+    expect(await 加请假(a, `${日A}x`, 日A)).toMatch(/格式/);
+    expect(await 加请假(a, 日C, 日A)).toMatch(/不能晚于/);
+    expect(await 加请假(a, 日A, 日C)).toBeNull();
     const 行 = await prisma.entReceiveLeave.findFirstOrThrow({ where: { userId: a } });
-    expect(await 改请假(b, 行.id, "2000-03-01", "2000-03-02")).toMatch(/没有/);
-    expect(await 改请假(a, 行.id, "2000-03-01", "2000-03-02")).toBeNull();
-    expect((await 读停表上下文(a)).请假).toEqual([{ 起: "2000-03-01", 止: "2000-03-02" }]);
+    expect(await 改请假(b, 行.id, 日A, 日B)).toMatch(/没有/);
+    expect(await 改请假(a, 行.id, 日A, 日B)).toBeNull();
+    expect((await 读停表上下文(a)).请假).toEqual([{ 起: 日A, 止: 日B }]);
     expect(await 删请假(a, 行.id)).toBe(true);
     expect((await 读停表上下文(a)).请假).toEqual([]);
   });
   it("点亮 / 点灭 / 清除", async () => {
     const a = await 建人("甲");
-    await 设日例外(a, "2000-03-01", false);
-    await 设日例外(a, "2000-03-01", true);
-    expect((await 读停表上下文(a)).日例外).toEqual({ "2000-03-01": true });
-    await 设日例外(a, "2000-03-01", null);
+    await 设日例外(a, 日A, false);
+    await 设日例外(a, 日A, true);
+    expect((await 读停表上下文(a)).日例外).toEqual({ 日A: true });
+    await 设日例外(a, 日A, null);
     expect((await 读停表上下文(a)).日例外).toEqual({});
   });
 });
