@@ -11,6 +11,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 选范围 } from "./helpers/swap-scope";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "swap-together", setup(b) {
@@ -66,7 +67,7 @@ async function open(组: string, 额外: Record<string, unknown> = {}, 宽 = 128
   return page;
 }
 const 展开全 = async (page: Page) => { for (const b of await page.locator(".pbat-edit").all()) await b.click(); };
-const 确认钮 = (page: Page) => page.locator(".prop-ok");
+const 确认钮 = (page: Page) => page.locator(".prop-ok:not([data-testid=swap-all])");
 const 交 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__交") as { kind: string; customerId: string }[] | undefined) ?? []);
 const 等候选 = async (page: Page, n: number) => { await page.waitForFunction((n) => document.querySelectorAll("[data-testid=prop-cand-now]").length === n, n); };
 const 放行 = (page: Page, 队: "现值" | "项目", i: number, 值: unknown) => page.evaluate(([队, i, 值]) => (window as never as Q).__q[队 as "现值"][i as number].res(值), [队, i, 值] as const);
@@ -75,44 +76,47 @@ const 放行 = (page: Page, 队: "现值" | "项目", i: number, 值: unknown) =
 const 话 = (page: Page) => page.locator("[data-testid=pbat-swap-note]").innerText();
 const 行标 = (page: Page) => page.locator("[data-testid=pbat-who]").allInnerTexts();
 const 好 = { ok: true, 项目们: [{ id: "j1", name: "项目甲" }], 能建项目: true };
-const 换到 = (page: Page, 行: number, 号: string) => page.locator(".pbat-row").nth(行).locator("[data-testid=prop-cand-pick]", { hasText: 号 }).click();
+const 换到 = async (page: Page, 行: number, 号: string, 全 = true) => { await page.locator(".pbat-row").nth(行).locator("[data-testid=prop-cand-pick]", { hasText: 号 }).click(); await 选范围(page, 全); };
 const 项目数 = (page: Page, n: number) => page.waitForFunction((n) => (window as never as Q).__q.项目.length >= n, n);
 
-it("R1 跟着换的一张已写入，再点「只换这一张」：不许说「只换了这一张」", async () => {
+it("R1 清单里已写入一张：再换另一张时，「一起换」只数没写的，已写的不动", async () => {
   const page = await open("三计划");
   try {
     await 展开全(page); await 等候选(page, 3);
-    await 换到(page, 0, "NO.00002"); await page.getByText("同一位客户的 3 张卡一起换了").waitFor();
-    for (const i of [0, 2]) await page.locator(".pbat-row").nth(i).locator(".pbat-li .ant-checkbox-input").uncheck();
+    for (const i of [1, 2]) await page.locator(".pbat-row").nth(i).locator(".pbat-li .ant-checkbox-input").uncheck();
     await 确认钮(page).click();
     await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 1);
-    await page.locator("[data-testid=pbat-swap-only]").click(); await page.waitForTimeout(300);
-    console.log("R1", await 交(page), await 行标(page), await 话(page));
-    expect(await 话(page)).not.toBe("已改回：只换了这一张");
+    await 展开全(page); await 等候选(page, 2);
+    await page.locator("[data-testid=prop-cand-pick]", { hasText: "NO.00002" }).first().click();
+    expect(await page.getByTestId("swap-all").innerText()).toContain("2 张一起换");
+    await page.getByTestId("swap-all").click();
+    await page.getByText("2 张都换成了").waitFor();
+    for (const b of await page.locator(".pbat-row .pbat-li .ant-checkbox-input").all()) await b.check(); // 刚才没勾的两张现在勾上
+    await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+    await 确认钮(page).click();
+    await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 3);
+    expect((await 交(page)).map((x) => x.customerId)).toEqual(["c1", "c2", "c2"]);
   } finally { await page.close(); }
 });
-it("R2 「只换这一张」时改状态那张回不去（现值没取到）：不许说已改回", async () => {
-  const page = await open("沟通状态");
+it("R2 改状态那张在新那位取不到现值：一张都不换、说「没换」、仍写原来那位", async () => {
+  const page = await open("沟通状态", { __现值败: true });
   try {
     await 展开全(page); await 等候选(page, 2);
-    await 换到(page, 0, "NO.00002"); await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
-    await page.evaluate(() => Reflect.set(window, "__现值败", true));
-    await page.locator("[data-testid=pbat-swap-only]").click(); await page.waitForTimeout(400);
-    const 标 = await 行标(page), 说 = await 话(page);
+    await 换到(page, 0, "NO.00002");
+    await page.getByText("没换，仍写原来那位").waitFor();
+    expect(await 话(page)).not.toContain("都换成了");
     await 确认钮(page).click(); await page.waitForTimeout(300);
-    console.log("R2", 标, 说, await 交(page));
-    expect(说).not.toBe("已改回：只换了这一张");
+    expect((await 交(page)).map((x) => x.customerId)).toEqual(["c1", "c1"]);
   } finally { await page.close(); }
 });
-it("R3 取现值一直不回：12 秒后别的卡要能确认（或给重试），不许整张一直灰", async () => {
+it("R3 取现值一直不回：8 秒后一张都不换并给重试，确认恢复可点（写原来那位），不许一直灰", async () => {
   const page = await open("沟通状态", { __保现值: true });
   try {
     await 展开全(page); await 等候选(page, 2);
     await 换到(page, 1, "NO.00002");
-    await page.waitForTimeout(12_000);
-    await page.locator(".pbat-row").nth(1).locator(".pbat-li .ant-checkbox-input").uncheck();
-    await page.waitForTimeout(200);
-    console.log("R3 确认灰", await 确认钮(page).isDisabled(), "可点的换人钮", await page.locator("[data-testid=prop-cand-pick]:not([disabled])").count(), await page.locator(".prop-note").allInnerTexts());
+    expect(await 确认钮(page).isDisabled()).toBe(true);
+    await page.getByTestId("swap-retry").waitFor({ timeout: 12_000 });
+    expect(await 话(page)).toContain("没换");
     expect(await 确认钮(page).isDisabled()).toBe(false);
   } finally { await page.close(); }
 }, 40_000);
