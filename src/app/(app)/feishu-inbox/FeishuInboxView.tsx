@@ -12,7 +12,7 @@ import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户 } f
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 const 滚动 = { overflowX: "auto" } as const;
-const 表样式 = { width: "100%", tableLayout: "fixed", minWidth: 900 } as const;
+const 表样式 = { width: "100%", tableLayout: "fixed", minWidth: "var(--fi-table-min, 900px)" } as const;
 const 附名列 = { maxWidth: 240 } as const;
 const 全宽 = { width: "100%" } as const;
 const 列宽 = (w: number) => ({ width: w }) as const;
@@ -67,7 +67,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
         <Empty description="暂无待确认的飞书消息" />
       ) : (
         <div style={滚动}>
-          <table className="org-field-perm" style={表样式}>
+          <table className="org-field-perm fi-table" style={表样式}>
             <thead>
               <tr>
                 <th style={列宽(140)}>发送人</th>
