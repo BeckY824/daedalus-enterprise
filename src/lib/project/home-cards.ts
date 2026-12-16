@@ -73,10 +73,10 @@ export const 首页卡色: Partial<Record<首页卡键, "good" | "soon">> = {
 export type 首页卡数 = Partial<Record<首页卡键, number>> & { 没读出来?: readonly 首页卡键[]; /** 启用了数据核算起始时间：截的那几张卡点进去带 ss=1（首页卡链接） */ 起算?: true };
 
 /**
- * 按「数据核算起始时间」截的卡（T-0422）：建档在起算日之前的项目不数。只有本月新增是统计量，截；
+ * 按「数据核算起始时间」截的卡（T-0422）：建档在起算日之前的项目不数。本月新增是统计量，截；「还没填签约日期的订单」（257）也截，和数据页两类数同口径；
  * 重点项目、暂未跟进、3 天内回公海是现在就该办的事，不截；本月赢单没摆在首页，不动。没设起算日 = 全部原样
  */
-export const 起算截的卡: readonly 首页卡键[] = ["month-new"];
+export const 起算截的卡: readonly 首页卡键[] = ["month-new", "no-sign-date"];
 
 /** 「重点项目」认的项目级别（Project.level，大写）：S、A 两档；项目标签（projTag）不算进来 */
 export const 重点级别 = ["S", "A"] as const;

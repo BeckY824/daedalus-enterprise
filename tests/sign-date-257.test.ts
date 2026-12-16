@@ -1,0 +1,78 @@
+/**
+ * 257：签约日期二次审后修（1 空圈 / 2 起算日 / 3 链接带人和批次 / 4 改节点收签约日期权限 / 5 弹窗提示）。固定年份、不依赖今天。
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 数没填签约两类 } from "@/lib/project/home-cards-db";
+import { 统计起算key } from "@/lib/enterprise/stats-start-pure";
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
+const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
+  if (bizRole) await prisma.entMember.create({ data: { userId: u.id, bizRole, line: null } });
+  return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
+let 管: 人, 甲: 人, 乙: 人, 无: 人, 客户: string;
+const 日 = (s: string) => new Date(`${s}T00:00:00+08:00`);
+const 建 = async (name: string, owner: 人, o: Record<string, unknown> = {}) =>
+  (await prisma.project.create({ data: { name, customerId: 客户, ownerId: owner.id, creatorId: owner.id, phase: "订单", node: "生产备货", amount: 100, currency: "CNY", ...o } as never })).id;
+const 留痕 = (projectId: string, u: 人) => prisma.projectNodeLog.create({ data: { projectId, userId: u.id, kind: "node", fromPhase: "商机", fromNode: "首款到账", toPhase: "订单", toNode: "生产备货", at: 日("2001-05-10") } });
+
+beforeEach(async () => {
+  await resetDb(); invalidateSettingsCache(); vi.stubEnv("CRM_ENTERPRISE", "1");
+  管 = await 造人("dir", "测试管", "ADMIN", "director"); 甲 = await 造人("s1", "测试销售甲", "SALES", "sales"); 乙 = await 造人("s2", "测试销售乙", "SALES", "sales"); 无 = await 造人("none", "无业务角色", "SALES", null);
+  await setSetting("business", { projectMode: true });
+  客户 = (await prisma.customer.create({ data: { name: "编造客户", phone: "13900000004", salesOwnerId: 甲.id } })).id;
+  invalidateSettingsCache(); 忘掉企业版范围();
+});
+afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+
+describe("257-1：圈里一个人都没有 = 0，不是全部", () => {
+  it("人 = []、可选范围为空的账号：暂按 / 没算 都是 0", async () => {
+    await 建("老订单没填", 甲); await 留痕(await 建("有留痕没填", 甲), 甲);
+    expect(await 以(管, () => 数没填签约两类(管, { 人: [] }))).toEqual({ 暂按: 0, 没算: 0 });
+    expect(await 以(无, () => 数没填签约两类(无, {}))).toEqual({ 暂按: 0, 没算: 0 });
+    expect(await 以(管, () => 数没填签约两类(管, {}))).toEqual({ 暂按: 1, 没算: 1 }); // 对照：不给人 = 看得到的全部
+  });
+});
+
+describe("257-2：设了起算日，两类数和点开的名单同口径", () => {
+  const 造 = async () => {
+    await setSetting(统计起算key, "2001-05-01"); invalidateSettingsCache();
+    await 建("起算前留痕", 甲, { createdAt: 日("2001-04-01") }).then((id) => 留痕(id, 甲));
+    await 建("起算前老订单", 甲, { createdAt: 日("2001-04-02") });
+    await 建("起算后留痕", 甲, { createdAt: 日("2001-05-02") }).then((id) => 留痕(id, 甲));
+    await 建("起算后老订单", 甲, { createdAt: 日("2001-05-03") });
+    await 建("公海留痕", 甲, { createdAt: 日("2001-05-04"), pooledAt: 日("2001-05-20") }).then((id) => 留痕(id, 甲));
+    忘掉企业版范围();
+  };
+  it("选了人：暂按不数公海、起算前的；没算 = 点开名单条数", async () => {
+    await 造();
+    expect(await 以(管, () => 数没填签约两类(管, { 人: 甲.id }))).toEqual({ 暂按: 1, 没算: 1 });
+    const { 读项目列表 } = await import("@/lib/project/list");
+    const d = await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1", ownerId: 甲.id } as never));
+    expect(d.行.length).toBe(1);
+  });
+  it("没选人的销售（一圈人）同样：暂按不数公海；不设起算日 = 逐字不变（起算前的也数）", async () => {
+    await 造();
+    expect(await 以(甲, () => 数没填签约两类(甲, {}))).toEqual({ 暂按: 1, 没算: 1 });
+    await setSetting(统计起算key, ""); invalidateSettingsCache(); 忘掉企业版范围();
+    expect(await 以(甲, () => 数没填签约两类(甲, {}))).toEqual({ 暂按: 2, 没算: 2 });
+  });
+  it("起算截的卡含 no-sign-date，卡链接带 ss=1", async () => {
+    const { 起算截的卡, 首页卡链接带起算 } = await import("@/lib/project/home-cards");
+    expect(起算截的卡).toContain("no-sign-date");
+    expect(首页卡链接带起算("no-sign-date", true)).toBe("/projects?f=no-sign-date&ss=1");
+    expect(首页卡链接带起算("no-sign-date", false)).toBe("/projects?f=no-sign-date");
+  });
+});

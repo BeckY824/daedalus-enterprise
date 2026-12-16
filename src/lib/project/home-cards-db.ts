@@ -113,12 +113,18 @@ export async function 数未填签约日期(user: { id: string; role: string }, 
 export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date }): Promise<{ 暂按: number; 没算: number }> {
   return 统计按未收窄范围算(async () => {
     const 人 = o.人 ?? (await 首页卡的人(user));
+    // 257-1：圈里一个人都没有（空数组）= 谁的都不数；OR:[] 放进 AND 会被 Prisma 当没有条件、数成看得到的全部
+    if (typeof 人 !== "string" && 人 !== undefined && 人.length === 0) return { 暂按: 0, 没算: 0 };
+    // 257-2：设了数据核算起始时间，两类都按建档日截（和点开的名单带 ss=1 同一个条件）；没设 = undefined、逐字不变
+    const 起算 = await 统计起算条件();
     const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
     const 批 = 批次条件(o.批);
-    const 共 = [...圈, ...(批 ? [批] : [])];
+    const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : [])];
+    // 选了人 / 一圈人时数据页「转订单」不数公海里的，暂按也不数（保持 暂按 ≤ 转订单）；没选人（总管理看全部）不加
+    const 不数公海: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ pooledAt: null }];
     const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
-      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...共] }
-      : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...共] };
+      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...不数公海, ...共] }
+      : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...不数公海, ...共] };
     const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
     return { 暂按, 没算 };
   });
