@@ -53,12 +53,13 @@ const 跑 = async (对方: string, 正文 = "你好，想了解一下报价", �
 };
 const 人点原因 = "认出多位可能的客户，请挑一位";
 /** 造一条以前已写入的入站行：对方昵称 + 选的客户 + 草稿原因（人点 / 系统直写靠它分） */
+const 基准毫秒 = 1_000_000_000_000; // 固定的假时刻（只求先后有序）
 let 序 = 0;
 const 旧行 = (客户id: string, 昵称: string, 原因: string, 额外: { status?: string; 号?: string } = {}) =>
   prisma.inboundCommunicationIngest.create({
     data: {
       channel: "feishu", externalMessageId: `old${++seq}`, senderExternalId: 额外.号 ?? 号我, rawContent: "", status: 额外.status ?? "confirmed",
-      customerId: 客户id, followUpId: `fu_old${seq}`, receivedAt: new Date(Date.UTC(2000, 0, 1) + ++序 * 60_000),
+      customerId: 客户id, followUpId: `fu_old${seq}`, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
       draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [客户id], 原因, 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 昵称, 时间: "", 类: "文本", 文: "x" }, { 谁: "becky", 时间: "", 类: "文本", 文: "y" }] } }),
     },
   });
@@ -154,7 +155,7 @@ describe("记住昵称：只记人点选写成功的", () => {
     await 旧行(删.id, "路人乙", 人点原因);
     await 旧行(转.id, "路人乙", 人点原因);
     await 旧行(别人的.id, "路人乙", 人点原因, { 号: "ou_other" });
-    await prisma.customer.update({ where: { id: 删.id }, data: { deletedAt: new Date(Date.UTC(2000, 0, 2)) } });
+    await prisma.customer.update({ where: { id: 删.id }, data: { deletedAt: new Date(基准毫秒 + 86_400_000) } });
     await prisma.customer.update({ where: { id: 转.id }, data: { salesOwnerId: 同事.id } });
     const { 草, 原 } = await 跑("路人乙");
     for (const i of [删.id, 转.id, 别人的.id]) expect(草?.候选 ?? []).not.toContain(i);

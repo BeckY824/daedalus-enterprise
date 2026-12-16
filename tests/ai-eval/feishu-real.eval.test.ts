@@ -156,7 +156,7 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
       }
       for (const [i, 旧] of (例.旧选 ?? []).entries()) {
         const cid = id们.get(旧.键)!;
-        await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `evold${序}-${i}`, senderExternalId: 号我, rawContent: "", status: "confirmed", customerId: cid, followUpId: `fu_old${序}_${i}`, receivedAt: new Date(Date.UTC(2000, 0, 1 + i)), draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [cid], 原因: 旧.直写 ? "已认出客户，上一次没写成，请确认后再写" : "认出多位可能的客户，请挑一位", 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 旧.昵, 时间: "", 类: "文本", 文: "x" }, { 谁: 我方, 时间: "", 类: "文本", 文: "y" }] } }) } });
+        await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `evold${序}-${i}`, senderExternalId: 号我, rawContent: "", status: "confirmed", customerId: cid, followUpId: `fu_old${序}_${i}`, receivedAt: new Date(1_000_000_000_000 + i * 86_400_000), draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [cid], 原因: 旧.直写 ? "已认出客户，上一次没写成，请确认后再写" : "认出多位可能的客户，请挑一位", 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 旧.昵, 时间: "", 类: "文本", 文: "x" }, { 谁: 我方, 时间: "", 类: "文本", 文: "y" }] } }) } });
       }
       const 文 = 例.包文 ?? 例.聊.map(([谁, 话], i) => `·${谁}\n2000年3月5日 09:${String(i % 60).padStart(2, "0")}\n${话}\n`).join("\n");
       const 包 = zipSync({ "聊天记录.txt": strToU8(文), ...Object.fromEntries((例.附们 ?? []).map((n) => [n, new Uint8Array([1, 2, 3])])) });
