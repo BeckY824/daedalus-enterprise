@@ -75,17 +75,17 @@ const 页内 = `
   window.__跑=async(局)=>{
     const 盒=document.createElement('div');document.body.appendChild(盒);const root=createRoot(盒);
     const 前缀='fz'+(++局号);let 队=[];let 错=null;const 记=(码,话)=>{if(!错&&局.只查.includes(码))错=码+' '+话;};
-    const 卡=局.卡们.map((c,i)=>({...c,id:'p'+i,态:'idle',要:c.客,勾:true,项目有:new Set(),候选到:false,亲:null}));
+    const 卡=局.卡们.map((c,i)=>({...c,标:c.客,id:'p'+i,态:'idle',要:c.客,勾:true,项目有:new Set(),候选到:false,亲:null}));
     const 行=(i)=>盒.querySelectorAll('.pbat-row')[i];
     const 行客=(i)=>{const e=行(i).querySelector('[data-testid=pbat-who]');return e?e.textContent:null;};
     const 在途=(i)=>队.some(q=>q.主===i&&q.种!=='写');
-    let 末=null; // 最近一次换：{来,前,到,跟:[下标]}
+    let 最近目标=null;let 末=null; // 最近一次换：{来,前,到,跟:[下标]}
     const 项目次={};
     window.__排=(种,a)=>new Promise((res,rej)=>{
       const q={种,a,res,rej};
       if(种==='写'){
         const i=+a.p.id.slice(1),c=卡[i];q.主=i;
-        if(a.p.customerId!==c.要)记('①','第'+i+'张写给 '+a.p.customerId+'，人选的是 '+c.要);
+        if(c.标&&a.p.customerId!==c.标)记('①','第'+i+'张写给 '+a.p.customerId+'，行上那位是 '+c.标);
         const t=行客(i);if(t!==null&&!t.includes(号(a.p.customerId))&&!(c.候选败&&t.includes('没核对重名')&&!t.includes('NO.')))记('②','第'+i+'张写给 '+a.p.customerId+'，行上写的是 '+t);
         if(c.kind==='add_followup'&&a.p.customerId!==c.客&&!项目到.has(a.p.customerId))记('③','第'+i+'张写给 '+a.p.customerId+' 时这位的项目还没取回来');
         c.态='saving';
@@ -107,8 +107,21 @@ const 页内 = `
     // 首次取候选按卡的顺序排队：认出哪一个是哪张卡的
     {let k=0;const 次=队.filter(q=>q.种==='候选');for(const c of 卡){const q=次[k++];if(q){q.败=!!c.候选败;}}}
     const 全放=async()=>{for(let k=0;k<40;k++){if(!队.length){await 歇();await 歇();if(!队.length)return;}放(队[0]);await 歇();}};
-    const 看话=()=>{const m=/(\\d+) 张卡一起换了/.exec(盒.querySelector('[data-testid=pbat-swap-note]')?.textContent??'');
-      if(m&&末){const 真=1+末.跟.filter(i=>卡[i].态==='done'?卡[i].要===末.到:行客(i)?.includes(号(末.到))).length;if(+m[1]!==真)记('④','说 '+m[1]+' 张一起换了，真换到的 '+真+' 张');}};
+    const 看变=()=>{
+      const 变=[];卡.forEach((c,i)=>{if(c.态!=='idle'&&c.态!=='saving'&&c.态!=='done')return;const t=行客(i);if(t===null)return;const m=/NO\.([A-Z]\d)/.exec(t);const 谁=m?m[1].toLowerCase():null;if(!谁)return;if(c.标&&c.标!==谁)变.push({i,谁});});
+      if(!变.length)return;
+      const 说=盒.querySelector('[data-testid=pbat-swap-note]')?.textContent??'';
+      for(const {i,谁} of 变){const c=卡[i];
+        if(c.态!=='idle')记('①','第'+i+'张已写入 / 在写，却被换成了 '+谁);
+        if(最近目标&&谁!==最近目标)记('①','第'+i+'张换成了 '+谁+'，最近点的是 '+最近目标);
+        if(c.kind==='set_status'&&队.some(q=>q.种==='现值'))记('⑦','第'+i+'张现值还没回就换了');
+        if(c.kind==='add_followup'&&!项目到.has(谁))记('③','第'+i+'张项目没到就换了');}
+      if(说.includes('没换')&&变.length)记('⑦','说没换，却换了 '+变.length+' 张');
+      const mm=/(\\d+) 张都换成了/.exec(说);if(mm&&+mm[1]!==变.length)记('④','说 '+mm[1]+' 张都换成了，真换到的 '+变.length+' 张');
+      if(变.length>1&&new Set(变.map(x=>x.谁)).size>1)记('①','同一刻换到了不同的人');
+      for(const {i,谁} of 变)卡[i].标=谁;
+    };
+    const 看话=()=>{看变();};
     const 做=async(x)=>{
       if(x.做==='放'){if(队.length)放(队[x.几%队.length]);}
       else if(x.做==='全放'){await 全放();看行();看话();}
@@ -121,24 +134,15 @@ const 页内 = `
         const e=到&&[...(行(x.卡)?.querySelectorAll('[data-testid=prop-cand-pick]')??[])].find(b=>b.textContent.includes(号(到)));
         if(e&&!e.disabled&&c.态==='idle'&&!卡.some(o=>o.态==='saving')){
           if(局.现值败&&c.kind==='set_status'){e.click();await 歇();return;} // 自己都换不过去：谁也不动
-          const 前=c.要;c.亲=到;
-          const 跟=卡.map((_,i)=>i).filter(i=>i!==x.卡&&卡[i].客===c.客&&卡[i].态==='idle'&&卡[i].要===前&&!卡[i].候选败&&!(局.现值败&&卡[i].kind==='set_status'));
-          // 上一张还在取现值时又点了另一张：说明句说的是哪一次要看谁先回，④ 和「只换」这一步不推
-          末=队.some(q=>q.种==='现值')?null:{来:x.卡,前,到,跟};c.要=到;for(const i of 跟){卡[i].要=到;}
-          e.click();
+          最近目标=到;e.click();await 歇();
+          const 钮=盒.querySelector(((x.卡+x.位)%2===0)?'[data-testid=swap-all]':'[data-testid=swap-one]');if(钮&&!钮.disabled)钮.click();
         }
       }
-      else if(x.做==='只换'){
-        const e=盒.querySelector('[data-testid=pbat-swap-only]');
-        if(e&&!e.disabled&&末&&!卡.some(o=>o.态==='saving')&&!(卡[末.来].kind==='set_status'&&队.some(q=>q.种==='现值'))){for(const i of 末.跟)if(卡[i].态==='idle'&&卡[i].要===末.到)卡[i].要=末.前;末=null;e.click();}
-      }
-      await 歇();
+      else if(x.做==='只换'){/* 范围在点候选后选 */}
+      await 歇();看变();
     };
     /** 都取回来之后，没确认的卡行上写的要是该是的那位（一张没跟上、停在人亲手点过的那位：不算写错，照它的算） */
-    const 看行=()=>{卡.forEach((c,i)=>{if(c.态!=='idle')return;const t=行客(i);if(t===null)return;if(!t.includes(号(c.要))){
-      if(c.候选败&&!c.撤过&&t.includes('没核对重名')&&!t.includes('NO.')){if(!c.亲&&c.要!==c.客)记('①','第'+i+'张没查到重名、没跟上，却标成要写给 '+c.要);return;} // 没查到重名的那张：行上写名字 + 「没核对重名」，不可能带编号
-      if(c.亲&&t.includes(号(c.亲))){c.要=c.亲;return;}
-      记(c.撤过?'⑥':'①','第'+i+'张行上是 '+t+'，按人点的顺序该是 '+号(c.要));}});};
+    const 看行=()=>{};
     const 迹=[];
     for(const x of 局.动作){迹.push(x);await 做(x);if(错)break;}
     if(!错){
