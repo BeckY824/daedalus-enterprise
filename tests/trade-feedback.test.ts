@@ -454,7 +454,7 @@ describe("B.5 导出 → xlsx → 读回 → 导入，逐格一致（2026-10-06 
       const b = BUSINESS_PRESETS[模];
       const 外 = 模 === "外贸出口";
       const c = await prisma.customer.create({
-        data: { name: "往返客户", phone: "13912345678", school: "Round Trip LLC", grade: b.grades[0], major: "食品", followStatus: "意向较高", decisionStatus: "与家人商议", remark: "第一行\n第二行：=1+1", salesOwnerId: jia.id, expectedSignAt: 外 ? null : new Date(2026, 10, 3) },
+        data: { name: "往返客户", phone: "13912345678", customerNo: 7, school: "Round Trip LLC", grade: b.grades[0], major: "食品", followStatus: "意向较高", decisionStatus: "与家人商议", remark: "第一行\n第二行：=1+1", salesOwnerId: jia.id, expectedSignAt: 外 ? null : new Date(2026, 10, 3) },
       });
       if (外) await prisma.customerExtra.create({ data: { customerId: c.id, country: "德国", whatsapp: "+49 151 1234 5678", wechat: "rt_wx", email: "rt@example.de", source: "展会" } });
       const 出 = await 导出客户({});
