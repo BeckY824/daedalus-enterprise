@@ -55,8 +55,11 @@ export const 部门项前缀 = "dept:";
 export const 部门项 = (deptId: string): string => `${部门项前缀}${deptId}`;
 export const 是部门项 = (x: string): boolean => x.startsWith(部门项前缀);
 
+/** 有销售角色 = 角色里有 sales 或 sales_mgr（T-0450：教练能带的只有这类人；组织里只有在职的人） */
+export const 有销售角色 = (org: 组织, id: string): boolean => (org.成员.get(id)?.角色们 ?? []).some((r) => r === "sales" || r === "sales_mgr");
+
 /**
- * 读组织时把部门项展开成「该部门及其下级部门里的在职成员」（每次读组织都重算：部门加减人、挪部门立刻跟着变）。
+ * 读组织时把部门项展开成「该部门及其下级部门里的有销售角色的在职成员」（每次读组织都重算：部门加减人、挪部门立刻跟着变）。
  * 部门不在了的项当没有；教练自己不算；名单里的人（含已停用仍留着的）照认。跨部门自定义分组这次不做。
  */
 export function 展开名单部门(org: 组织, 名单: Map<string, string[]>): Map<string, string[]> {
@@ -73,7 +76,7 @@ export function 展开名单部门(org: 组织, 名单: Map<string, string[]>): 
         加 = false;
         for (const d of org.部门.values()) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; }
       }
-      for (const [id, m] of org.成员) if (m.deptId && 下.has(m.deptId)) 人们.add(id);
+      for (const [id, m] of org.成员) if (m.deptId && 下.has(m.deptId) && 有销售角色(org, id)) 人们.add(id);
     }
     人们.delete(教练);
     if (人们.size) 出.set(教练, [...人们]);

@@ -151,6 +151,20 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
   if (!存的) return null;
   const 教练们 = value.成员.filter((m) => m.bizRole.split(",").includes("coach") && !m.bizRole.split(",").some((r) => r === "director" || r === "admin"));
   const 名 = (id: string) => value.成员.find((m) => m.id === id)?.name;
+  // T-0450：下拉只列在职且有销售 / 销售管理角色的人、底下有这类人的部门；教练自己不列；已经在名单里的其他人、停用的、已删的照旧显示（可去掉）
+  const 是销售 = (m: { bizRole: string }) => m.bizRole.split(",").some((r) => r === "sales" || r === "sales_mgr");
+  const 有销售的部门 = new Set<string>();
+  for (const m of value.成员) if (m.deptId && 是销售(m)) for (let d: string | null | undefined = m.deptId, n = 0; d && !有销售的部门.has(d) && n < 50; n++) { 有销售的部门.add(d); d = value.部门.find((x) => x.id === d)?.parentId; }
+  const 选项们 = (coachId: string, ids: string[]) => {
+    const 停 = value.教练范围停用们 ?? [];
+    return [
+      ...value.部门.filter((d) => 有销售的部门.has(d.id) || ids.includes(`dept:${d.id}`)).map((d) => ({ value: `dept:${d.id}`, label: `部门：${d.name}（含下级）` })),
+      ...value.成员.filter((m) => m.id !== coachId && (是销售(m) || ids.includes(m.id))).map((m) => ({ value: m.id, label: m.name })),
+      ...停.filter((u) => u.id !== coachId && (u.销售 !== false || ids.includes(u.id))).map((u) => ({ value: u.id, label: `${u.name}（已停用）` })),
+      ...ids.filter((id) => !id.startsWith("dept:") && !名(id) && !停.some((u) => u.id === id)).map((id) => ({ value: id, label: "已停用成员" })),
+      ...ids.filter((id) => id.startsWith("dept:") && !value.部门.some((d) => `dept:${d.id}` === id)).map((id) => ({ value: id, label: "已删除的部门" })),
+    ];
+  };
   const 存 = async (coachId: string, ids: string[]) => {
     set改了((x) => ({ ...x, [coachId]: ids }));
     set忙(coachId);
@@ -183,7 +197,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}
               mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选他带的人或部门（不选 = 看不到任何人的）"
               value={ids} disabled={!能改 || 忙 === c.id} popupMatchSelectWidth={false}
-              options={[...value.部门.map((d) => ({ value: `dept:${d.id}`, label: `部门：${d.name}（含下级）` })), ...value.成员.filter((m) => m.id !== c.id).map((m) => ({ value: m.id, label: m.name })), ...(value.教练范围停用们 ?? []).filter((u) => u.id !== c.id).map((u) => ({ value: u.id, label: `${u.name}（已停用）` })), ...ids.filter((id) => !id.startsWith("dept:") && !名(id) && !(value.教练范围停用们 ?? []).some((u) => u.id === id)).map((id) => ({ value: id, label: "已停用成员" })), ...ids.filter((id) => id.startsWith("dept:") && !value.部门.some((d) => `dept:${d.id}` === id)).map((id) => ({ value: id, label: "已删除的部门" }))]}
+              options={选项们(c.id, ids)}
               onChange={(v: string[]) => void 存(c.id, v)}
               data-testid={`coach-scope-select-${c.id}`}
             />
