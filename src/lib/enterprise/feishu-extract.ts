@@ -76,6 +76,8 @@ type 环境 = {
   谁: (飞书号: string) => Promise<string>;
   /** 微信压缩包的附件落到哪（入站编号 + 暂存根）。不给 = 不暂存（附件只用来识图） */
   暂存?: { 入站id: string; 根?: string };
+  /** 单条转发的包没有时间：用收到的时间（YYYY-MM-DD HH:mm）。不给 = 不写时间 */
+  收到时间?: string;
 };
 const 让出 = () => new Promise<void>((r) => setImmediate(r));
 /** 一次取文字里还能识几张图（合并转发用；单条消息不设） */
@@ -92,7 +94,7 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   }
   if (!开.ok) return { ok: false, 原因: 开.种 === "拒收" ? `这个压缩包不能处理：${开.原因}` : 不支持文件话, 不支持: true };
   await 让出();
-  const 条 = 解析聊天记录(开.文, 开.名们);
+  const 条 = 解析聊天记录(开.文, 开.名们, 环.收到时间 ?? "");
   if (!条.length) return { ok: false, 原因: "压缩包里的聊天记录没有读出消息" };
   if (条.length > 消息条数上限) return { ok: false, 原因: `这个压缩包里的聊天记录超过 ${消息条数上限} 条，暂不支持`, 不支持: true };
   const 名们 = 开.名们;
