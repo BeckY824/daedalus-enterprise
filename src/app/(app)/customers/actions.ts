@@ -1876,9 +1876,11 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   await 钉住老签约();
   let 结果: { 退了: { id: string; salesOwnerId: string }[] } | { 错: string };
   const 作废的待裁定: EntTransferObjection[] = [];
+  const 转让时刻 = new Map<string, Date>(); // 被撤那次转让的时刻（删记录前读出，收回通知只认不早于它的）
   try {
     结果 = await 看全部(() => 查完再写(async (tx) => {
       作废的待裁定.length = 0;
+      转让时刻.clear();
       // 条件里再带一次新负责人：查完到这里之间被人改走了就不动（企业版：整批不动）
       const 还在 = new Set<string>();
       for (const 段 of 分片(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
@@ -1896,7 +1898,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         // 12-22 审查 M2（口径 A8）：这次转让撤了，它记下的异议入口一起作废（可提 / 待裁定都标「已撤销」）；
         // 状态已是「待裁定」时撤销照常放行，先读出这几行，提交后通知异议人和裁定人
         if (严) {
-          await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id);
+          for (const [k, v] of await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id)) 转让时刻.set(k, v);
           for (const 段 of 分片(cs)) {
             const 条件 = { customerId: { in: 段 }, operatorUserId: me.id, toOwnerId: 新负责人 };
             作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
@@ -1940,8 +1942,9 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if (退了.length) {
     const 按原 = new Map<string, string[]>();
     for (const x of 退了) if (x.salesOwnerId) 按原.set(x.salesOwnerId, [...(按原.get(x.salesOwnerId) ?? []), x.id]);
-    for (const [原, 们] of 按原) await 收回改负责人通知(原, 们);
-    await 收回市场改分通知(退了.map((x) => x.id));
+    const 最早 = (们: string[]) => { const ts = 们.map((c) => 转让时刻.get(c)?.getTime()).filter((t): t is number => t !== undefined); return ts.length ? new Date(Math.min(...ts)) : undefined; };
+    for (const [原, 们] of 按原) await 收回改负责人通知(原, 们, 新负责人, 最早(们));
+    await 收回市场改分通知(退了.map((x) => x.id), new Date(), 最早(退了.map((x) => x.id)));
   }
   if (退了.length) {
     await recordAudit({

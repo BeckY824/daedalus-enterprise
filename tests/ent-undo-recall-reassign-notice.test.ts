@@ -1,6 +1,6 @@
 /**
  * T-0443 / T-0447：撤销后，原负责人那条「改给了别人」一并收回（只收未读的）。
- *   - 转让（改负责人通知）：现在带去重键 owner-change:<ids>:<原负责人>:<分钟>，撤销转让时按原负责人收
+ *   - 转让（改负责人通知）：现在带去重键 owner-change:<ids>:<原负责人>:<新负责人>:<分钟>，撤销转让时按原负责人收
  *   - 市场管理改分发给原负责人 / 直属上级的 market-reassign：撤销转让、撤销自动分配时收
  *   - 已读的不动；没有键的旧通知认不出，不收（原样留着）
  *   - 驳回恢复申请的理由只贴零宽字符 = 没写
@@ -68,7 +68,7 @@ describe("撤销转让：收回原负责人那条未读的「名下客户改给�
     const r = await 转([a, b], 丙);
     const 前 = await 交接通知(甲.id);
     expect(前).toHaveLength(1);
-    expect(前[0].dedupeKey).toMatch(new RegExp(`^owner-change:${[a, b].sort().join(",")}:${甲.id}:`));
+    expect(前[0].dedupeKey).toMatch(new RegExp(`^owner-change:${[a, b].sort().join(",")}:${甲.id}:${丙.id}:`));
     expect(await 撤(r, 丙)).toMatchObject({ ok: true, updated: 2 });
     expect(await 交接通知(甲.id)).toHaveLength(0);
   });
@@ -87,8 +87,8 @@ describe("撤销转让：收回原负责人那条未读的「名下客户改给�
     const r = await 转([a], 丙);
     await prisma.entNotice.createMany({ data: [
       { userId: 甲.id, kind: "交接", title: "旧的、没键", link: "/customers", dedupeKey: "legacy-no-owner-change-key" },
-      { userId: 甲.id, kind: "交接", title: "另一位客户", dedupeKey: `owner-change:${另}:${甲.id}:1` },
-      { userId: 丙.id, kind: "交接", title: "别人的", dedupeKey: `owner-change:${a}:${丙.id}:1` },
+      { userId: 甲.id, kind: "交接", title: "另一位客户", dedupeKey: `owner-change:${另}:${甲.id}:${丙.id}:1` },
+      { userId: 丙.id, kind: "交接", title: "别人的", dedupeKey: `owner-change:${a}:${丙.id}:${甲.id}:1` },
     ] });
     await 撤(r, 丙);
     expect((await 交接通知(甲.id)).map((x) => x.title).sort()).toEqual(["另一位客户", "旧的、没键"].sort());
@@ -99,12 +99,12 @@ describe("撤销转让：收回原负责人那条未读的「名下客户改给�
     const a = await 客户(甲.id);
     await 转([a], 丙);
     const 行 = (await 交接通知(甲.id))[0];
-    expect(await 收回改负责人通知(甲.id, [a], new Date(行.createdAt.getTime() + 撤销时限毫秒 + 1))).toBe(0);
+    expect(await 收回改负责人通知(甲.id, [a], 丙.id, undefined, new Date(行.createdAt.getTime() + 撤销时限毫秒 + 1))).toBe(0);
     expect(await 交接通知(甲.id)).toHaveLength(1);
-    expect(await 收回改负责人通知(甲.id, [a], new Date(行.createdAt.getTime() + 1000))).toBe(1);
-    expect(await 收回改负责人通知(甲.id, [a])).toBe(0);
-    expect(await 收回改负责人通知("", [a])).toBe(0);
-    expect(await 收回改负责人通知(甲.id, [])).toBe(0);
+    expect(await 收回改负责人通知(甲.id, [a], 丙.id, undefined, new Date(行.createdAt.getTime() + 1000))).toBe(1);
+    expect(await 收回改负责人通知(甲.id, [a], 丙.id)).toBe(0);
+    expect(await 收回改负责人通知("", [a], 丙.id)).toBe(0);
+    expect(await 收回改负责人通知(甲.id, [], 丙.id)).toBe(0);
   });
 });
 
@@ -172,9 +172,9 @@ describe("T-0443 接线", () => {
   it("撤销自动分配、撤销转让都调了收回市场改分通知；撤销转让收回改负责人通知", async () => {
     const { readFileSync } = await import("node:fs");
     const 派 = readFileSync("src/app/(app)/leads/assign-actions.ts", "utf8");
-    expect(派).toMatch(/收回市场改分通知\(\[projectId\]\)/);
+    expect(派).toMatch(/收回市场改分通知\(\[projectId\], new Date\(\), r\.转让时刻\)/);
     const 客 = readFileSync("src/app/(app)/customers/actions.ts", "utf8");
-    expect(客).toMatch(/收回改负责人通知\(原, 们\)/);
+    expect(客).toMatch(/收回改负责人通知\(原, 们, 新负责人, 最早\(们\)\)/);
     expect(客).toMatch(/收回市场改分通知\(退了\.map/);
   });
 });

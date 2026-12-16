@@ -687,7 +687,7 @@ export async function 撤销自动分配(projectId: string, 还原: unknown): Pr
     }
     if (!r.ok) return r;
     await 收回自动分配通知(r.现, projectId);
-    await 收回市场改分通知([projectId]); // 市场管理改分发给原负责人 / 上级的「改给了别人」一并收回（T-0443）
+    await 收回市场改分通知([projectId], new Date(), r.转让时刻); // 市场管理改分发给原负责人 / 上级的「改给了别人」一并收回（T-0443）
     const 人 = await prisma.user.findMany({ where: { id: { in: [r.原, r.现] } }, select: { id: true, name: true } });
     const 名 = (id: string) => 人.find((u) => u.id === id)?.name ?? id;
     await recordAudit({
