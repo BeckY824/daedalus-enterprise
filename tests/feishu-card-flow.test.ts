@@ -141,7 +141,7 @@ describe("出卡分支", () => {
       接口: 接(微包("示例甲", "星河贸易有限公司报价")),
       识图: async () => null,
       出卡: async () => ({ 卡们: [跟进卡(c.id), 待办卡(c.id)] }),
-      写卡: 写成功(写们),
+      定客户: async () => ({ 种: "唯一" as const, 客户id: c.id, 客户名: "x", 依据: "昵称" as const }), 写卡: 写成功(写们),
       回执发: 发,
       卡: 卡依赖({ 发卡: async () => { throw new Error("飞书不通"); } }),
     });
@@ -158,7 +158,7 @@ describe("出卡分支", () => {
     const c = await 建客户("星河贸易有限公司");
     const 行 = await 落();
     const { 话, 发 } = 收发();
-    await 处理入站消息(行.id, { 接口: 接(微包("示例甲", "星河贸易有限公司报价")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(c.id), 待办卡(c.id)] }), 写卡: 写成功([]), 回执发: 发, 卡: 卡依赖() });
+    await 处理入站消息(行.id, { 接口: 接(微包("示例甲", "星河贸易有限公司报价")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(c.id), 待办卡(c.id)] }), 定客户: async () => ({ 种: "唯一" as const, 客户id: c.id, 客户名: "x", 依据: "昵称" as const }), 写卡: 写成功([]), 回执发: 发, 卡: 卡依赖() });
     await 等发出();
     expect(话).toEqual([]);
     expect(发们.length).toBe(1);
@@ -178,7 +178,7 @@ describe("出卡分支", () => {
       return 原(a as never);
     }) as never);
     const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
-    const r = await 处理入站消息(行.id, { 接口: 接(微包("示例甲", "星河贸易有限公司报价")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(c.id)] }), 写卡: 写成功([]), 回执发: async () => {}, 卡: 卡依赖() });
+    const r = await 处理入站消息(行.id, { 接口: 接(微包("示例甲", "星河贸易有限公司报价")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(c.id)] }), 定客户: async () => ({ 种: "唯一" as const, 客户id: c.id, 客户名: "x", 依据: "昵称" as const }), 写卡: 写成功([]), 回执发: async () => {}, 卡: 卡依赖() });
     炸.mockRestore();
     错.mockRestore();
     expect(r.结果).toBe("已写入");
