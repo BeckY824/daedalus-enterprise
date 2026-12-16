@@ -38,6 +38,7 @@ import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
+import { 读聊天原文们 } from "./feishu-raw-judge";
 import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
@@ -160,13 +161,17 @@ export async function 分段查<T, R>(xs: readonly T[], 查: (段: T[]) => Promi
  */
 export async function 读沟通附件们(ids: readonly string[], 词: 判定词表, db: 库 = prisma): Promise<Map<string, 沟通附件>> {
   const 出 = new Map<string, 沟通附件>();
-  if (!词.首条 || !ids.length) return 出;
-  const 行们 = await 分段查([...new Set(ids)], (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, mime: true, tag: true } }));
+  if (!ids.length) return 出;
+  const 行们 = await 分段查([...new Set(ids)], (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { id: true, followUpId: true, mime: true, tag: true, name: true } }));
+  // 242-1：飞书挂的「聊天原文.txt」读出来，有效沟通按原文判；不受新门槛启用与否影响
+  const 原文们 = await 读聊天原文们(行们);
   for (const a of 行们) {
     if (!a.followUpId) continue;
     const x = 出.get(a.followUpId) ?? {};
-    x[附件认法(a)] = true;
-    出.set(a.followUpId, x);
+    if (词.首条) x[附件认法(a)] = true;
+    const 原 = 原文们.get(a.followUpId);
+    if (原) x.原文 = 原;
+    if (Object.keys(x).length) 出.set(a.followUpId, x);
   }
   return 出;
 }

@@ -139,7 +139,7 @@ export const 醒目无效话 = "这条不算有效沟通，也不会重置超时
 /** 一条沟通的判定选项。重复上一条（③）要看同作者同客户的上一条，纯内容判不了，由调用方查好传进来（或读已存的标记） */
 export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null; 附件?: 沟通附件 };
 /** 这条沟通带的附件（调用方查好传进来）：录音 / 通话记录、图片（单张截图）、别的 */
-export type 沟通附件 = { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean };
+export type 沟通附件 = { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean; /** 飞书挂的「聊天原文.txt」的文字：有它就按原文判（纪要字数不算，聊天记录附件也不自动算有效）；242-1 */ 原文?: string };
 /**
  * E-843 / E-848 附件类型（上传时选，默认「普通」）：普通 / 聊天记录 / 通话记录。
  * 认法（只此一处）：录音（audio 文件）、通话记录（类型选「通话记录」）直接算有效；转发的聊天记录 = 类型选「聊天记录」且不是图片才算；
@@ -147,7 +147,7 @@ export type 沟通附件 = { 录音通话?: boolean; 聊天记录文件?: boolea
  */
 export const 附件类型们 = ["普通", "聊天记录", "通话记录"] as const;
 export type 附件类型 = (typeof 附件类型们)[number];
-export function 附件认法(a: { mime: string; tag?: string | null }): keyof 沟通附件 {
+export function 附件认法(a: { mime: string; tag?: string | null }): Exclude<keyof 沟通附件, "原文"> {
   const m = (a.mime ?? "").toLowerCase();
   if (m.startsWith("audio/")) return "录音通话";
   // 图片一律只当截图（要配够字数）：选了「聊天记录」「通话记录」的图片也一样，两种类型对称（审查建议 5）
@@ -229,6 +229,9 @@ function 老无效原因of(内容: string | null | undefined, 选: 沟通判定�
   return 只有占位词(s, 选.占位词 ?? 默认占位词) ? "占位词" : null;
 }
 
+/** 聊天原文每行开头的「客户：」「我：」「Client:」是格式不是内容，判字数前去掉（242-1） */
+export const 去说话人 = (原文: string): string => 原文.split("\n").map((l) => l.replace(/^\s*[^\s：:]{1,16}\s*[：:]\s*/u, "")).join("\n");
+
 /**
  * 一条沟通为什么不算有效沟通（和 有内容的沟通 同一套判定，算有效回 null）。拨钟、回满额度、保存后的提示、列表上的标、统计都认这一处。
  * 二期（P-沟通-16）：① 反复凑字 ② 只有敷衍短句 ③ 重复上一条（选.重复上一条 由调用方算好传入）。AI 起草的不按 ①②（以生成结果判），③ 照认
@@ -237,6 +240,11 @@ export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短"
 /** 二期新加的三条：放行能存、不拦 */
 export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条"];
 export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
+  // 242-1：有聊天原文就只按原文判（E-1374：正文只放纪要，纪要变长变短都不改结果）；原文当普通文字判，聊天记录附件不再自动算有效
+  if (选.附件?.原文?.trim()) {
+    const { 原文, ...余 } = 选.附件;
+    return 无效沟通原因of(去说话人(原文), { ...选, AI生成: false, 附件: { ...余, 聊天记录文件: false } });
+  }
   // E-843：带录音 / 通话记录 / 转发的聊天记录文件直接算有效（复制文字 + 新录音也算），不再判凑字、敷衍、重复（审查必改 2）
   if (附件算有效(选)) return null;
   const 老 = 老无效原因of(内容, 选);
