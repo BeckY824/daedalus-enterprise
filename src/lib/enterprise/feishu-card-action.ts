@@ -23,10 +23,9 @@ import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 标上次选的, 读上次选的 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
-import { 短沟通提示 } from "./tri-state-detail";
-import { 再总结一次 } from "./feishu-resummary";
+import { 重算未计入话 } from "./feishu-short-raw";
+import { 再总结一次, 总结落态 } from "./feishu-resummary";
 import type { 总结依赖 } from "./feishu-summary";
-import { 二期无效原因, 无效原因话 } from "./tri-state-quota";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
@@ -306,7 +305,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
     case "resum": {
       const 总 = await 再总结一次(我, 入站id, { 不改卡: true, ...(依赖.总结 ? { 总结: 依赖.总结 } : {}), ...(依赖.改内容 ? { 改内容: (id, 文, 版本) => 依赖.改内容!(我, id, 文, 版本) } : {}) });
-      return 总.ok ? { 态: 态.模式 === "已写入" ? { ...态, 要点: 总.总结, 写入内容: 总.总结 } : 态.模式 === "选人" ? { ...态, AI要点: 总.总结 } : { ...态, 要点: 总.总结, AI要点: 总.总结 }, 提示: 总.message } : { 败: 总.error };
+      return 总.ok ? { 态: 总结落态(态, 总.总结), 提示: 总.message } : { 败: 总.error };
     }
     case "todo": {
       // 逐条记已写的卡：先记「这条已写」再写，中途死了不会写第二遍；某条没写成就把它的记号拿掉，下次只补没写的
@@ -504,19 +503,6 @@ export async function 真改内容(我: SessionUser, 跟进id: string, 新内容
   const 后 = await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
   if (后?.content === 新内容 && f.content !== 新内容) return null; // 已经写进去了，只是写后的刷新没跑成
   return String((r as { error?: string }).error ?? "没改成");
-}
-
-/** 挂完附件、改完内容 / 删完附件后按库里现状重算一次：现在算有效就去掉那句，仍不算就留 / 补上（审后修 3） */
-async function 重算未计入话(态: 卡片态, 跟进id: string): Promise<卡片态> {
-  const { 未计入话: _旧, ...余 } = 态;
-  void _旧;
-  return { ...余, ...(await 未计入话of(跟进id)) };
-}
-
-/** 这条已存、但不算有效沟通（二期三条 + 整词重复）：飞书没有弹窗，卡上写一句（T-0460）；判不出 / 算有效 = 不写 */
-async function 未计入话of(跟进id: string): Promise<{ 未计入话?: string }> {
-  const 因 = await 短沟通提示(跟进id).catch(() => null);
-  return 因 && 二期无效原因.includes(因) ? { 未计入话: `这条已保存，但不算有效沟通（${无效原因话[因]}），不会重置超时计时` } : {};
 }
 
 async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: 回调, 我: SessionUser, 依赖: 回调依赖, 写卡: (c: Proposal) => Promise<ApplyResult>, 要点: string = 态.要点, 项目id?: string, 现在: number = Date.now()): Promise<结果> {

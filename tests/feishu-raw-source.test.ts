@@ -14,7 +14,7 @@ let uid = "";
 async function 造跟进(入站文: string | null) {
   const c = await prisma.customer.create({ data: { name: "QA-客户", phone: "", salesOwnerId: uid } });
   const f = await prisma.followUp.create({ data: { customerId: c.id, ownerId: uid, type: "OTHER", title: "微信", content: 纪要长 } });
-  if (入站文 !== null) await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `rw-${Math.random()}`, senderExternalId: "ou_me", rawContent: "{}", status: "confirmed", followUpId: f.id, customerId: c.id, draftJson: JSON.stringify({ 文: 入站文 }) } });
+  if (入站文 !== null) await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `rw-${Math.random()}`, senderExternalId: "ou_me", rawContent: "{}", status: "confirmed", followUpId: f.id, customerId: c.id, draftJson: JSON.stringify({ 文: 入站文, 总结: "总结文" }) } });
   return f.id;
 }
 const 挂 = (followUpId: string, name: string, tag: string | null = "聊天记录") => prisma.attachment.create({ data: { followUpId, name, mime: "application/octet-stream", size: 1, sha256: "x", tag } });
@@ -26,6 +26,12 @@ beforeEach(async () => {
 });
 
 describe("判有效的原文来源", () => {
+  it("271-1 老记录（入站行有短「文」、没有「总结」）不重判：不读入站原文，没附件就按正文算有效", async () => {
+    const c = await prisma.customer.create({ data: { name: "QA-客户", phone: "", salesOwnerId: uid } });
+    const f = await prisma.followUp.create({ data: { customerId: c.id, ownerId: uid, type: "OTHER", title: "微信", content: 纪要长 } });
+    await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "old-1", senderExternalId: "ou_me", rawContent: "{}", status: "confirmed", followUpId: f.id, customerId: c.id, draftJson: JSON.stringify({ 文: "客户：在吗" }) } });
+    expect(await 判(f.id)).toBeNull();
+  });
   it("「在吗」+ 长纪要：没挂附件 / 删了附件重算，都仍不算有效", async () => {
     const id = await 造跟进("客户：在吗");
     expect(await 判(id)).not.toBeNull();

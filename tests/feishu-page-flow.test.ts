@@ -17,7 +17,8 @@ vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
+import { 二期起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 未计入话of } from "@/lib/enterprise/feishu-short-raw";
 import { 页上挑客户写入, 页上处理入站 } from "@/lib/enterprise/feishu-page-flow";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
@@ -81,7 +82,7 @@ async function 造行(模式: "选人" | "写前确认", 勾?: string[], 原文 
       senderExternalId: 号我,
       rawContent: "{}",
       status: "draft",
-      draftJson: JSON.stringify({ 文: 原文, 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位" }),
+      draftJson: JSON.stringify({ 文: 原文, 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位", 总结: "总结文" }),
     },
   });
   暂存附件们(行.id, 附们.map((a) => ({ 类: a.类, 名: a.名, 字节: PNG })), 根);
@@ -294,5 +295,40 @@ describe("266 页上挑客户写入：按聊天原文判有效，走真实写入
     expect((r as { 未计入?: string }).未计入).toBeUndefined();
     const { 提醒未计入 } = await import("@/components/NotCountedTag");
     expect(提醒未计入(r)).toBe(false);
+  });
+});
+
+describe("271-5 聊天原文太短也弹", () => {
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";
+  beforeEach(async () => { await setSetting(首条起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  it("「客户：在吗」+ 长纪要、设了启用时刻：弹，写「聊天原文不足 10 个字」，跟进已存", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+    expect(await prisma.followUp.count()).toBe(1);
+    expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
+  });
+  it("三态关着、AI 来源：照样弹", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const 写 = async (c: Proposal) => { const r = await 写卡({ n: 0 })(c); await prisma.followUpSource.create({ data: { followUpId: 最近跟进 } as never }).catch(() => null); return r; };
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+  });
+  it("长原文 + 短纪要：不弹", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, 长原文);
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect((r as { 未计入?: string }).未计入).toBeUndefined();
+    expect((r as { 原文不足?: number }).原文不足).toBeUndefined();
+  });
+  it("页面：有 原文不足 时弹窗条写 原因话，对话框优先用它", async () => {
+    const { 记未计入条, 看未计入, 知道了 } = await import("@/lib/not-counted-dialog");
+    记未计入条({ 原因: "太短", 原因话: "聊天原文不足 10 个字" });
+    expect(看未计入().at(-1)?.原因话).toBe("聊天原文不足 10 个字");
+    知道了();
   });
 });

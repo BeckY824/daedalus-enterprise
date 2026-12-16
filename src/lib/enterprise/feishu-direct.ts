@@ -8,7 +8,7 @@
  *   - 「写入前确认」开关（home-paste-confirm-first，与首页同一个）开着 = 不直写，认出唯一的也进待挑页，候选就是那一位。直读 读能力开关，不经授权层。
  * 功能开关沿用 feishu-inbound（入口）+ home-paste-direct-write（认客户里判）。不看日期。
  */
-import { 出总结, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
+import { 重算未计入话 } from "./feishu-short-raw"; import { 出总结, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
@@ -146,7 +146,7 @@ export async function 默认出卡(问: {
 }
 
 /** 存草稿会整个替换 draftJson，行上记的「成员id」（认出发送人时记的）要带着走 */
-const 存草稿 = (d: 草稿, 归属: { 成员id: string | null; 甲号: string | null } = { 成员id: null, 甲号: null }) => 盖成员id(JSON.stringify({ ...d, 文: d.文.slice(0, 20000) }), 归属.成员id, 归属.甲号);
+const 存草稿 = (d: 草稿, 归属: { 成员id: string | null; 甲号: string | null } = { 成员id: null, 甲号: null }) => 盖成员id(JSON.stringify({ ...d, 文: d.文.slice(0, 200_000) }), 归属.成员id, 归属.甲号);
 const 行上归属 = async (id: string) => {
   const j = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson;
   return { 成员id: 读行成员id(j), 甲号: 读行甲号(j) };
@@ -389,7 +389,7 @@ export async function 处理入站消息(
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
           const 现草稿 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson ?? null;
-          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: 直写预写原因 }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
+          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: 直写预写原因, ...(总文 ? { 总结: 总文 } : {}) }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
           if (发.count !== 1) return { 结果: "跳过" };
           进度.令 = 令.令;
           const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡, 凭据));
@@ -431,7 +431,7 @@ export async function 处理入站消息(
                 const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, 写入内容: 内容 });
-                态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
+                态 = await 重算未计入话(await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡), 成跟进id);
                 未挂数 = (态.没挂数 ?? 0) + 态.没存.filter((x) => x.名 !== "聊天原文.txt").length; 原文存了 = 态.原文已存 ?? false;
                 发了 = 依赖.卡?.不发卡 ? false : await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {

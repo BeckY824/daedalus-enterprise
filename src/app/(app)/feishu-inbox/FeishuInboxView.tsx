@@ -8,6 +8,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-constants";
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
 import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 记未计入条 } from "@/lib/not-counted-dialog";
 import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站 } from "./actions";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
@@ -66,7 +67,8 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       }
       if (!r.ok) return void message.error(r.error);
       message.success(r.message);
-      提醒未计入(r);
+      if (r.原文不足 !== undefined) 记未计入条({ 原因: "太短", 原因话: `聊天原文不足 ${r.原文不足} 个字` });
+      else 提醒未计入(r);
       设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
     });
   return (

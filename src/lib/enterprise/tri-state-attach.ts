@@ -15,7 +15,7 @@ import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 
 type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
 
 const 入站原文 = (draftJson: string | null): string => {
-  try { const t = (JSON.parse(draftJson ?? "null") as { 文?: unknown } | null)?.文; return typeof t === "string" ? t : ""; } catch { return ""; }
+  try { const t = JSON.parse(draftJson ?? "null") as { 文?: unknown; 总结?: unknown } | null; return typeof t?.总结 === "string" && typeof t.文 === "string" ? t.文 : ""; } catch { return ""; }
 };
 
 /** E-843：这些沟通带什么附件（录音 / 通话记录 = audio 类、图片）+ 聊天原文。附件是保存后才传的，所以计时链每次判有效都现查。db 默认全局 prisma；事务里要传事务的 db（E-864） */

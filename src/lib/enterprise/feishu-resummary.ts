@@ -8,7 +8,7 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 出总结, 没总结话, type 总结依赖 } from "./feishu-summary";
 import { 取本人判, 是本人的 } from "./feishu-inbox";
-import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖 } from "./feishu-card-flow";
+import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖, type 卡片态 } from "./feishu-card-flow";
 
 export type 再总结依赖 = { 总结?: 总结依赖; 能改?: (f: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }) => Promise<string | null>; 改内容?: (跟进id: string, 新内容: string, 版本: string) => Promise<string | null>; 卡?: 发卡依赖; 总限毫秒?: number; /** 卡片点的：卡片态由调用方（持着忙锁）存，这里不碰卡 */ 不改卡?: boolean };
 export type 再总结结果 = { ok: true; message: string; 总结: string } | { ok: false; error: string };
@@ -100,6 +100,12 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
   return { ok: true, message: 现写了 ? "已重新总结，正文已更新" : "已重新总结", 总结 };
 }
 
+/** 总结落进卡态（按模式）：已写入 = 要点 + 写入内容；选人 = 只换 AI要点（要点是没认出的原因，不动）；写前确认 = 要点 + AI要点。页面再总结与卡片「再总结」钮共用 */
+export function 总结落态(态: 卡片态, 总结: string, 写了 = false): 卡片态 {
+  if (写了 || 态.模式 === "已写入") return { ...态, 要点: 总结, 写入内容: 总结 };
+  return 态.模式 === "选人" ? { ...态, AI要点: 总结 } : { ...态, 要点: 总结, AI要点: 总结 };
+}
+
 /** 总结同步进草稿（页上不再显示按钮）和卡片态（要点 / 写入内容） */
 async function 落草稿(入站id: string, 总结: string, 写了: boolean, 卡依赖: 发卡依赖 | null): Promise<void> {
   // 条件更新（draftJson 还是读到的那份才成；失败重读重试，同 占挂位）：别处刚往里写的令不被整份盖掉
@@ -115,7 +121,7 @@ async function 落草稿(入站id: string, 总结: string, 写了: boolean, 卡�
   if (!j) throw new Error("草稿一直在变，没写进去");
   const 态 = 读卡片态(JSON.stringify(j));
   if (卡依赖 && 态 && !态.终) {
-    const 新 = 去忙({ ...态, 要点: 总结, ...(写了 ? { 写入内容: 总结 } : {}) });
+    const 新 = 去忙(总结落态(态, 总结, 写了));
     await 存态(入站id, 新);
     await 更新卡(新, 画卡(新), 卡依赖);
   }

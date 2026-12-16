@@ -13,6 +13,8 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({ projectMode: true
 import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
 import { 存态, 读卡片态, 初始态, 画卡 } from "@/lib/enterprise/feishu-card-flow";
 import { 没总结话 } from "@/lib/enterprise/feishu-summary";
+import { 再总结一次 } from "@/lib/enterprise/feishu-resummary";
+import type { SessionUser } from "@/lib/auth";
 
 const T0 = 1_800_000_000_000;
 let seq = 0;
@@ -54,4 +56,24 @@ describe("没写入的卡也给「再总结一次」", () => {
       expect(JSON.stringify(画卡(读卡片态(行.draftJson)!))).not.toContain('"act":"resum"');
     });
   }
+});
+
+describe("271-4 页面再总结：落卡态按模式写", () => {
+  const 我 = (id: string) => ({ id, name: "becky", email: "me", role: "SALES", title: "", avatar: null }) as SessionUser;
+  it("选人卡、不传 卡依赖：原因（要点）不变，AI要点 = 总结，没有 resum 钮", async () => {
+    const { u, id } = await 造("选人");
+    const r = await 再总结一次(我(u.id), id, { 总结: 好 });
+    expect(r.ok).toBe(true);
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson)!;
+    expect(态.要点).toBe("没认出");
+    expect(态.AI要点).toContain("谈了什么");
+    expect(JSON.stringify(画卡(态))).not.toContain('"act":"resum"');
+  });
+  it("写前确认卡：要点 与 AI要点 都换成总结", async () => {
+    const { u, id } = await 造("写前确认");
+    await 再总结一次(我(u.id), id, { 总结: 好 });
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson)!;
+    expect(态.要点).toContain("谈了什么");
+    expect(态.AI要点).toContain("谈了什么");
+  });
 });
