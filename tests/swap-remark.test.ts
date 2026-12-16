@@ -53,7 +53,7 @@ describe("分不清：放新那位原样、不带前一位一个字，且不让�
 describe("长备注", () => {
   it("800 字的备注确认时不被截短；超过 2000 字不让确认", () => {
     const 长 = "字".repeat(800) + "\n偏好月结";
-    const r = buildProposal("x", "update_customer", { id: "c2", name: "星河" }, { changes: 备(长), reason: "x" } as never);
+    const r = buildProposal("x", "update_customer", { id: "c2", name: "星河" }, { changes: 备(长), reason: "x" }, { sources: [], fields: [], grades: [] } as never);
     expect(r.ok && r.proposal.kind === "update_customer" && r.proposal.changes[0].value).toBe(长);
     expect(备注还差(卡("字".repeat(2001), "乙"))).toContain("2000");
   });
