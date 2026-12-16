@@ -121,9 +121,13 @@ export function 是确认人(me: 谁, org: 组织 | null, 选中: readonly 确�
   return 选中.includes("系统管理员") && 是系统管理员(me, org);
 }
 
-/** 能进话术库页的「待确认」：加精开着，且是确认人（读设置里勾的类别） */
+/**
+ * 能进话术库页的「待确认」：加精开着，且是确认人（读设置里勾的类别），或是销售教练（T-0442，只为看自己提名的、撤销自己待确认的：
+ * 列表只列他提名的 + 他能确认的，确认 / 驳回仍要是确认人，话术页仍按话术库名单，均不放宽）
+ */
 export async function 能进待确认(me: 谁, org: 组织 | null): Promise<boolean> {
   if (!录音加精开着()) return false;
+  if (org && 是教练(me, org)) return true;
   return 是确认人(me, org, (await 读确认设置()).角色);
 }
 

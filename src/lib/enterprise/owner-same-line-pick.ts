@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
+import { 交接范围对象, type 交接范围 } from "./owner-same-line";
 import { 对象的线, 接手人的线, 没同线可选话, 分开转话, type 线名 } from "./owner-same-line-core";
 
 export type 同线可选 = {
@@ -59,4 +60,15 @@ export function 按线列人(org: Parameters<typeof 接手人的线>[0], 数: { 
 /** 这条线上的组织成员 id（接手人只能是同线的人） */
 export function 接手线成员(org: Parameters<typeof 接手人的线>[0], 线: 线名): string[] {
   return [...org.成员.keys()].filter((id) => 接手人的线(org, id) === 线);
+}
+
+/** 改接手人下拉用：一笔交接真会换人的那批对象（和 交接跨线问题 同一份范围）里能接的人；点开「改接手人」时才取 */
+export async function 交接同线可选人(范围: 交接范围): Promise<同线可选> {
+  const org = await 权限组织();
+  if (!org) return 不筛;
+  const { 客户, 项目 } = await 交接范围对象(范围);
+  const 线们 = await 各对象的线(客户, 项目);
+  const 数 = { 内贸: 0, 外贸: 0 };
+  for (const l of 线们.values()) if (l) 数[l]++;
+  return 按线列人(org, 数);
 }

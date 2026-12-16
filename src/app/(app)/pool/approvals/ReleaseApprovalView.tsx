@@ -46,13 +46,14 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
   };
 
   const 列: ColumnsType<行> = [
-    { title: "申请人", dataIndex: "申请人", width: 110, ...省略 },
-    { title: "类型", dataIndex: "kind", width: 70, render: (k: string) => (k === "customer" ? "客户" : "项目") },
-    { title: "名称", dataIndex: "名称", width: 220, ...省略 },
-    { title: "退回原因", dataIndex: "reason", width: 140, ...省略, render: (v: string | null) => v ?? "—" },
-    { title: "申请时间", dataIndex: "createdAt", width: 150, render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm") },
+    { title: "申请人", dataIndex: "申请人", ...省略 },
+    { title: "类型", dataIndex: "kind", render: (k: string) => (k === "customer" ? "客户" : "项目") },
+    // 列宽在 18-nav-mobile.css（宽屏固定列宽、窄屏自适应，不写行内宽度，样式才盖得住）；窄屏（≤767）藏掉类型 / 退回原因 / 申请时间三列，三样并进名称格第二行（原因放最后，太长只截它）（.ls-release-sub，宽屏不显示），见 18-nav-mobile.css
+    { title: "名称", dataIndex: "名称", ...省略, onCell: (r) => ({ title: r.名称 }), render: (v: string, r) => (<><span>{v}</span><span className="ls-release-sub">{`${r.kind === "customer" ? "客户" : "项目"} · ${dayjs(r.createdAt).format("MM-DD HH:mm")} · ${r.reason ?? "—"}`}</span></>) },
+    { title: "退回原因", dataIndex: "reason", ...省略, render: (v: string | null) => v ?? "—" },
+    { title: "申请时间", dataIndex: "createdAt", render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm") },
     {
-      title: "", key: "op", width: 150, render: (_, r) => (
+      title: "", key: "op", render: (_, r) => (
         <Space size={4}>
           <Button size="small" type="primary" disabled={忙} onClick={() => void 批([r.id])}>批准</Button>
           <Button size="small" disabled={忙} onClick={() => set驳([r.id])}>驳回</Button>
@@ -74,19 +75,19 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
               <Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button>
               <Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button>
             </Space>
-            <Table<行> rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={列} dataSource={行们} rowSelection={{ selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
+            <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={列} dataSource={行们} rowSelection={{ selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>
         )}
       </Card>
       {记录 && (
         <Card id="return-log" size="small" title="退回记录（近 30 天含今天，每人每天放回公海的条数，含待审批的旧单）" className="ls-release-gap">
-          <Table<记录行> rowKey={(r) => `${r.day}|${r.userId}`} size="small" pagination={{ pageSize: 20, hideOnSinglePage: true }} tableLayout="fixed" locale={{ emptyText: "近 30 天没有放回记录" }} dataSource={记录}
+          <Table<记录行> className="ls-release-log" rowKey={(r) => `${r.day}|${r.userId}`} size="small" pagination={{ pageSize: 20, hideOnSinglePage: true }} tableLayout="fixed" locale={{ emptyText: "近 30 天没有放回记录" }} dataSource={记录}
             columns={[
-              { title: "日期", dataIndex: "day", width: 110 },
-              { title: "负责人", dataIndex: "姓名", width: 140, ...省略 },
-              { title: "放回条数", dataIndex: "条数", width: 90 },
-              { title: "其中客户", dataIndex: "客户", width: 90 },
-              { title: "其中项目", dataIndex: "项目", width: 90 },
+              { title: "日期", dataIndex: "day" },
+              { title: "负责人", dataIndex: "姓名", ...省略 },
+              { title: "放回条数", dataIndex: "条数" },
+              { title: "其中客户", dataIndex: "客户" },
+              { title: "其中项目", dataIndex: "项目" },
             ]} />
         </Card>
       )}
