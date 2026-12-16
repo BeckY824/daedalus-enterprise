@@ -6,7 +6,6 @@ import { 再总结一次, 再失败话, 在总结话, 被改过话, 正在写入
 import { 没总结话 } from "@/lib/enterprise/feishu-summary";
 import { 卡_已写入 } from "@/lib/enterprise/feishu-card";
 import { 回执没办成话 } from "@/lib/enterprise/feishu-receipt-text";
-import { 无效沟通原因of } from "@/lib/enterprise/tri-state-quota";
 import type { SessionUser } from "@/lib/auth";
 
 afterAll(() => prisma.$disconnect());
@@ -130,19 +129,6 @@ describe("卡片与回执不数聊天原文", () => {
     expect(回执没办成话(1, 0, true)).toBe("1 个附件没有挂上，请到系统里补。聊天原文已存附件。");
     expect(JSON.stringify(卡_已写入({ 客户名: "某客户", 要点: "x", 项们: [], 原文已存: true }))).toContain("聊天原文已存附件");
   });
-});
-
-describe("原文判有效：不管有没有「AI 起草」标", () => {
-  const 短原文 = { 原文: "客户：在吗" };
-  const 长原文 = { 原文: "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来" };
-  for (const AI生成 of [true, false]) {
-    it(`原文只有「在吗」+ 纪要长 → 不算有效（AI 起草标 = ${AI生成}）`, () => {
-      expect(无效沟通原因of("谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求。", { AI生成, 附件: 短原文 })).not.toBeNull();
-    });
-    it(`原文长 + 纪要短 → 算有效（AI 起草标 = ${AI生成}）`, () => {
-      expect(无效沟通原因of("报价", { AI生成, 附件: 长原文 })).toBeNull();
-    });
-  }
 });
 
 describe("266 连点：库里占位（跨进程）、带超时释放", () => {

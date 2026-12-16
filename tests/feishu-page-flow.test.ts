@@ -16,6 +16,8 @@ vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 二期起键 } from "@/lib/enterprise/tri-state-quota";
 import { 页上挑客户写入, 页上处理入站 } from "@/lib/enterprise/feishu-page-flow";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
@@ -61,15 +63,16 @@ const 写卡 = (计: { n: number }) => async (c: Proposal) => {
   return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: (c as { customerId: string }).customerId, id: await 跟进id() } };
 };
 let 最近跟进 = "";
+let 当前纪要 = "AI 要点：聊了报价";
 const 新跟进内容 = async (c: Proposal) => {
-  const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: "AI 要点：聊了报价" } });
+  const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: 当前纪要 } });
   最近跟进 = f.id;
 };
 const 跟进id = async () => 最近跟进;
 
 const 草稿卡 = (customerId: string) => ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI 要点：聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
 
-async function 造行(模式: "选人" | "写前确认", 勾?: string[]) {
+async function 造行(模式: "选人" | "写前确认", 勾?: string[], 原文 = "聊天") {
   const c = await prisma.customer.create({ data: { name: `QA-客户${++seq}`, phone: "", salesOwnerId: 我.id } });
   const 行 = await prisma.inboundCommunicationIngest.create({
     data: {
@@ -78,7 +81,7 @@ async function 造行(模式: "选人" | "写前确认", 勾?: string[]) {
       senderExternalId: 号我,
       rawContent: "{}",
       status: "draft",
-      draftJson: JSON.stringify({ 文: "聊天", 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位" }),
+      draftJson: JSON.stringify({ 文: 原文, 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位" }),
     },
   });
   暂存附件们(行.id, 附们.map((a) => ({ 类: a.类, 名: a.名, 字节: PNG })), 根);
@@ -93,6 +96,7 @@ beforeEach(async () => {
   开关.set("feishu-inbound", true);
   卡们更新.length = 0;
   存了.length = 0;
+  当前纪要 = "AI 要点：聊了报价";
   fs.rmSync(根, { recursive: true, force: true });
   fs.mkdirSync(根, { recursive: true });
   const u = await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
@@ -266,5 +270,29 @@ describe("页上同时操作只生效一次", () => {
       expect([行.status, 计.n, 存了.length]).toEqual(["discarded", 0, 0]);
       expect(读暂存清单(id, 根)).toEqual([]);
     }
+  });
+});
+
+describe("266 页上挑客户写入：按聊天原文判有效，走真实写入路径", () => {
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  beforeEach(async () => { await setSetting(二期起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";
+  it("原文只有凑字寒暄 + 纪要长：返回「未计入」，页面收到后调 提醒未计入 弹窗", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：啊啊啊啊啊啊啊啊");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect((r as { 未计入?: string }).未计入).toBeTruthy();
+    const { 提醒未计入 } = await import("@/components/NotCountedTag");
+    expect(提醒未计入(r)).toBe(true);
+  });
+  it("原文长 + 纪要短：不返回「未计入」，页面不弹", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, 长原文);
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect((r as { 未计入?: string }).未计入).toBeUndefined();
+    const { 提醒未计入 } = await import("@/components/NotCountedTag");
+    expect(提醒未计入(r)).toBe(false);
   });
 });
