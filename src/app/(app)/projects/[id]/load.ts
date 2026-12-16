@@ -121,7 +121,6 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
   return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
 
-
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
  * 不在这里 notFound / redirect：项目页照原样 404 / 转向，客户页拿不到就换一个页签或空状态
