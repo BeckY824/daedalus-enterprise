@@ -76,7 +76,7 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
                     data-testid="org-rule-lead-no-quota" onChange={(v) => void 拨不设(v)} />
                   <span className="org-rule-name">不设配额（人人参与、不限额）</span>
                   <p className="muted org-rule-say">
-                    开了以后：自动分配在参与的销售里挑本月已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。
+                    开了以后：自动分配在参与的销售里挑本月白天已分最少的，一样多先给最早进分配池的；手动分也不查满额。设过的配额留着，关掉就照旧按配额分。
                   </p>
                 </div>
               )}
