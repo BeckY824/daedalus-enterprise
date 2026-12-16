@@ -28,7 +28,7 @@ export function FeeRows({ c }: { c: 金额格上下文 }) {
             值={{ 数: f.金额, 币: f.币种 }}
             能改={f.能填 && f.启用}
             回车存
-            显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : <span className="proj-one" style={{ color: "var(--empty-fg)" }} data-empty={f.名称}>{空值符}</span>)}
+            显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : <span className="proj-one proj-fee-empty" data-empty={f.名称}>{空值符}</span>)}
             存={async (v) => {
               const 挡 = 钱格挡话(f.名称, v);
               if (挡) return 挡;
