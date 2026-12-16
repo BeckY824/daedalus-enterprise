@@ -322,7 +322,7 @@
       "src/lib/project/nightly.ts": "01d09586a6841c5c",
       "src/lib/project/pool-owner.ts": "2767ead88c087e41",
       "src/lib/project/profile-receipts.ts": "36002591e2aa65f4",
-      "src/lib/project/proof-db.ts": "55c1d0c6c4980a89",
+      "src/lib/project/proof-db.ts": "bb9cb5d718d9a286",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/project/settle-history.ts": "c619a9d1b40d95a9",
       "src/lib/project/settle-write.ts": "d0c3e56866262486",
