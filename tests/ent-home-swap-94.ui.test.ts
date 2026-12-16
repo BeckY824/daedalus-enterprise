@@ -166,3 +166,18 @@ it("S7 带回草稿后点「清空」：不许一直灰", async () => {
     const r = await 看(page); console.log("S7", JSON.stringify(r)); expect(r.灰).toBe(false);
   } finally { await page.close(); }
 }, 40_000);
+it("W1 写入的客户编号只认换人状态：换到 NO.00002 后确认，写进去的是 c2（单张、清单各一次）", async () => {
+  const 单 = await open("三计划");
+  try {
+    await 单.evaluate(() => Reflect.set(window, "__单", true)); await 重挂(单, "单沟通"); await 等候选(单, 1);
+    await 单.locator("[data-testid=prop-cand-pick]", { hasText: "NO.00002" }).click(); await 选范围(单); await 单.waitForTimeout(400);
+    await 确认钮(单).first().click(); await 单.waitForTimeout(400);
+    expect((await 交(单)).map((x) => x.customerId)).toEqual(["c2"]);
+  } finally { await 单.close(); }
+  const 批 = await open("沟通计划");
+  try {
+    await 展开全(批); await 等候选(批, 2); await 换到(批, 0, "NO.00002", true); await 批.waitForTimeout(400);
+    await 确认钮(批).click(); await 批.waitForTimeout(500);
+    expect((await 交(批)).map((x) => x.customerId)).toEqual(["c2", "c2"]);
+  } finally { await 批.close(); }
+}, 40_000);
