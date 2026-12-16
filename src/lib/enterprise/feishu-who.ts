@@ -250,7 +250,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
       if (宽 && 宽.length > 1) {
         写法混淆 = true;
         const 缺 = 宽.filter((i) => !见.has(i));
-        for (const c of 缺.length ? await prisma.customer.findMany({ where: { id: { in: 缺 } }, select: 选 }) : []) { 见.add(c.id); 全.push({ c, 档: 0, 同: false }); }
+        for (const c of 缺.length ? await 分段查(缺, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 选 })) : []) { 见.add(c.id); 全.push({ c, 档: 0, 同: false }); }
         序 = 排序();
       }
     }
