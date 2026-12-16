@@ -94,3 +94,8 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
   const 带起算 = 起算 ? { 起算: true as const } : {};
   return 没读出来.length ? { ...数里, ...带起算, 没读出来 } : { ...数里, ...带起算 };
 }
+
+/** 「其中 N 单还没填签约日期」的 N：按本人可见范围，和项目页 ?f=no-sign-date 的名单条数同一个条件同一圈人（210） */
+export async function 数未填签约日期(user: { id: string; role: string }, 今: Date = new Date()): Promise<number> {
+  return (await 数首页卡(user, 今, ["no-sign-date"]))["no-sign-date"] ?? 0;
+}

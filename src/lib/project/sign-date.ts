@@ -38,6 +38,18 @@ export const 老订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhere
   AND: [...不进统计.AND],
 });
 
+/**
+ * 「还没填签约日期」的老订单名单条件（210）：在订单阶段、没填签约日期、也没有「商机→订单」留痕。
+ * 这几单现在没有算进业绩（业绩只数有留痕的单，或老订单填了签约日期的）；异常状态、历史分析、仅记录用、历史导入隐藏标记照「不进统计」不放进来。
+ * 「其中 N 单还没填」的 N 和点开的项目列表走这同一个条件（再各按本人可见范围），两边必然相等。
+ */
+export const 未填签约日期条件: Prisma.ProjectWhereInput = {
+  phase: "订单",
+  signDate: null,
+  logs: { none: { kind: "node", fromPhase: "商机", toPhase: "订单" } },
+  AND: [...不进统计.AND],
+};
+
 /** 项目上的「算哪天」落在这一段的条件（首页本月赢单名单用，要和 订单落段 / 老订单落段 同一个答案） */
 export const 项目订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhereInput => ({
   OR: [{ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } }, 老订单落段(段)],
