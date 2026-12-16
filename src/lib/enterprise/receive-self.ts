@@ -87,7 +87,8 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
     // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
     // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
     const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
-    表[userId] = { ...认表(表[userId]), ...合, ...同步 };
+    const { 批次: _批次, ...余 } = 认表(表[userId]); // 默认翻开那批的标记：本人一存就没了（ent-receive-default-on）
+    表[userId] = { ...余, ...合, ...同步 };
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
     await 记翻开(tx, userId, 旧, 合, 现在);
