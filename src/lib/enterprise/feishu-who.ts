@@ -349,7 +349,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   for (const x of 全) x.档 = 公海.has(x.c.id) ? 2 : x.c.salesOwnerId === 入.我.id ? 0 : 1;
 
   const 排序 = () => [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
-  let 序 = 排序();
+  const 序 = 排序();
   let 写法混淆 = false;
   let 闸候选: string[] = [];
   const 其他 = (id: string) => 序.map((x) => x.c.id).filter((i) => i !== id).slice(0, 4);
