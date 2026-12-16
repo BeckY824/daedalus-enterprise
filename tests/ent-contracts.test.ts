@@ -278,7 +278,7 @@ describe("六、合并、删除恢复、带入、汇率缓存表", () => {
     expect(await 钱(prisma, 项目id)).toEqual({ 回款: 0, 提成: 0, 合同: 0, 发票: 0, 费用: 0 });
     await prisma.entProjectContract.create({ data: { projectId: 项目id, amount: 5, currency: "CNY" } });
     await prisma.entProjectInvoice.create({ data: { projectId: 项目id, currency: "CNY" } });
-    expect(await 钱(prisma, 项目id)).toEqual({ 回款: 0, 提成: 0, 合同: 1, 发票: 1 });
+    expect(await 钱(prisma, 项目id)).toEqual({ 回款: 0, 提成: 0, 合同: 1, 发票: 1, 费用: 0 });
   });
   it("删除恢复：软删项目时合同、发票留着，恢复后还在、合计不变；真删（级联）一起没", async () => {
     await 开(true, true);
