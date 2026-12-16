@@ -68,10 +68,10 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 起算前有投入: new Set<string>(), 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
   // 起算日读的是进程内缓存的设置（settings.ts），不多一句查询
   const 起算 = await 统计起算条件();
-  // 投入也按投入日期截（同一个起算日，北京 0 点起算）；没设 = 原样
+  // 投入也按投入日期截（同一个起算日，北京 0 点起算）；没设 = 原样。投入整表读一趟，在内存里分：起算日之前的不进合计，但记下哪些渠道有这类投入（产出比说明要区分）
   const 投入起算 = await 投入起算条件读();
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
-  const [行0, 落点, 投入们, 起算前投入] = await Promise.all([
+  const [行0, 落点, 全投入] = await Promise.all([
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids, 起算),
       select: {
@@ -86,10 +86,11 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
     // 在公海的那几条：只数公海页「渠道名单」里看得到的，点「另 M 条在公海」落地条数 = M
     名单落点(渠道ids, 看的人, 起算),
     // kind：消耗 / 充值。能力注册表 src/lib/capability.ts 由 L3 交，交之前新入口认企业版()；阶段 1 不在这里改口径（没标种类当消耗，和加列前同一个数）
-    prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids }, ...(投入起算 ?? {}) }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
-    // 起算日之前的投入不进合计；有这类投入的渠道另记一份，产出比说明才能区分「起始时间之后还没有投入」和「还没录投入」
-    投入起算 ? prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids }, date: { lt: 投入起算.date.gte } }, select: { channelId: true }, distinct: ["channelId"] }) : Promise.resolve([] as { channelId: string }[]),
+    prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
   ]);
+  const 截 = 投入起算?.date.gte;
+  const 投入们 = 截 ? 全投入.filter((x) => x.date >= 截) : 全投入;
+  const 起算前投入 = 截 ? 全投入.filter((x) => x.date < 截) : [];
   // 多合同开着：订单取合同合计，别的币种各进各的累计成交（金额第二刀 G；关着原样、不多一句查询）
   const 行 = await 换合同合计(行0);
   for (const p of 行) p.logs.sort((a, b) => a.at.getTime() - b.at.getTime());

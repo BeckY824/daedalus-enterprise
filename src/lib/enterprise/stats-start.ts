@@ -9,7 +9,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
 import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
-import { 企业版 } from "./switch";
+import { 企业版 as 版本开着 } from "./switch";
 import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 统计起算key, 起算时刻, 起算条件, 投入起算条件 } from "./stats-start-pure";
 
@@ -23,11 +23,11 @@ export async function 读统计起算日(): Promise<string | null> {
 
 export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
   // 起算日只在企业版生效；不是企业版不截
-  return 企业版() ? 投入起算条件(await 读统计起算日()) : undefined;
+  return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;
 }
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
-  return 企业版() ? 起算条件(await 读统计起算日()) : undefined;
+  return 版本开着() ? 起算条件(await 读统计起算日()) : undefined;
 }
 
 /**
