@@ -38,6 +38,7 @@ import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组�
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
 import { beijingDay } from "@/lib/business-clock";
+import { 进订单要签约日期话 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -460,6 +461,7 @@ export async function 改节点(
       ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
       : null;
     if (不给) return { ok: false as const, error: 不给 };
+    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) return { ok: false as const, error: 进订单要签约日期话 }; // 188：手动推进到订单要先填签约日期（已在订单的空着不挡）
     // 缺必填被拦下记一行（必填拦截记录，客户 11-23）：入口、代推跟着记；没权限那几种上面已经回了，不记
     const 记拦 = (种: 拦截种类, 缺: readonly string[]) => 代 ? Promise.resolve() :
       记必填拦截(tx, { userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到, 种, 缺, 入口: 选项?.入口 ?? "其他", 代推: 上级代推 });

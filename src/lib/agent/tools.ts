@@ -243,7 +243,7 @@ export function query_records说明(只用项目: boolean): string {
     "「客户」表不含公海里的客户，问公海查「公海」表（默认不含历史导入默认隐藏的客户，结果里会写「不含已隐藏的 N 位」，回答照写（搜具体客户名也一样，不含）；用户问历史导入或要全部公海时加 hist: true）。" +
     "「节点记录」里记录类型不是改节点（node）的行——换负责人（transfer）、放回公海、公海领取——原节点 / 新节点只是照抄当时的节点，不是节点变化；" +
     "问项目节点怎么走的，加条件 记录类型 等于 node。" +
-    (只用项目 ? "这一家只用项目：线索、商机、订单是项目的阶段，查「项目」表、按「阶段」筛，没有单独的线索 / 商机 / 签约表。系统里没有「签约日期」这一格：业绩按「点进订单那天」算（用 query_metric）；项目表只有「预计成交时间」，订单备注里「签订日期：」只有导入的老合同才写，没写不等于没签；回答时按各自真实含义说，别都叫签约日期。结果「总数」大于「列出」时只看了一部分，写明看了几笔、不下全部结论。" : "") +
+    (只用项目 ? "这一家只用项目：线索、商机、订单是项目的阶段，查「项目」表、按「阶段」筛，没有单独的线索 / 商机 / 签约表。系统里没有「签约日期」这一格：业绩按项目的「签约日期」算，还没填的暂按点进订单那天（用 query_metric）；项目表有「签约日期」（订单阶段必填，老订单可能还没补，空着不等于没签）和「预计成交时间」，订单备注里「签订日期：」只有导入的老合同才写；回答时按各自真实含义说，别混成一个。结果「总数」大于「列出」时只看了一部分，写明看了几笔、不下全部结论。" : "") +
     "规则：「表」只能填 " + 表.join("、") + " 之一；「字段」填中文字段名；" +
     "「运算」只能填 包含 / 等于 / 不等于 / 属于 / 大于 / 小于 / 不早于 / 不晚于 / 最近天数 / 为空 / 非空 之一。" +
     "日期字段只能用 不早于 / 不晚于 / 最近天数 / 为空 / 非空（某一天写两条：不早于 + 不晚于；值写 YYYY-MM-DD）；" +
@@ -615,7 +615,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "query_metric",
-    description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按「点进订单那天」算，没有签约日期这一格，回答不许说成「按签约日期」，结果里的「口径」「订单备注没登记签订日期的笔数」要照写。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
+    description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按项目的「签约日期」算，还没填的暂按点进订单那天；回答照结果里的「口径」「项目上没填签约日期的笔数」说，没填的要说清有几单、请负责人补填。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
     args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）, "负责人": "某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）"}',
     async run(args, ctx) {
       let spec;
@@ -630,14 +630,14 @@ export const TOOLS: Tool[] = [
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
       if (页面条件 && (spec.metric === "leads_count" || spec.metric === "lead_conversion")) return { summary: "当前范围是客户", data: { error: "客户页筛选不能用于线索统计。请移除页面上下文后查询线索。" } };
       // E-846：签约金额不把「只因创建人看得到」的项目算进去
-      const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 笔们: [] };
+      const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
       const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
       return {
-        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按点进订单那天算（不是签约日期）；订单备注没登记签订日期的 ${组成.没登记签订日期} 笔（共 ${组成.总笔数} 笔）` : ""}`,
+        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
         data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
       };
     },

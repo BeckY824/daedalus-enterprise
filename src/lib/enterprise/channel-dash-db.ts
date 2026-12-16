@@ -39,6 +39,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
       // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）
       起步: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
       节点们: p.logs.map((l) => ({ toPhase: l.toPhase, at: l.at })),
+      signDate: p.signDate ?? null,
       ...(落点 ? { 名单: 落点.列表里.has(p.id) ? ("列表" as const) : 落点.公海里.has(p.id) ? ("公海" as const) : null } : {}),
     })),
     投入们,

@@ -29,6 +29,7 @@
  * 「在推」= 没结局、不在项目公海（active.ts 的 在推项目条件）。
  * 取数还是走带限定的 prisma（lib/team-scope.ts），上面那一圈是在它之上再按负责人筛（服务端兜底）。
  */
+import { 项目订单落段 } from "./sign-date";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
@@ -253,7 +254,7 @@ export function 首页卡条件(键: 项目卡键, 规则: 组织规则, 字典:
       return 即将逾期粗筛(规则, 字典, 今) ?? { id: { in: [] } };
     case "month-won": {
       const { 起, 止 } = 本月起止(今);
-      return { logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: 起, lt: 止 } } } };
+      return 项目订单落段({ gte: 起, lt: 止 }); // 188：本月赢单 = 签约日期落在本月的（没填的按第一次进订单那天）
     }
   }
 }

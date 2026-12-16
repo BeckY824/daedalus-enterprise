@@ -85,6 +85,7 @@ import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区�
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
 import ProjectInvoicedRow from "./ProjectInvoicedRow";
+import ProjectSignDateRow from "./ProjectSignDateRow";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
 import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
@@ -1695,6 +1696,7 @@ export default function ProjectDetail({
               编辑器={钱编辑器("合同金额")}
             />
           </div>
+          {p.企业版 && <ProjectSignDateRow 项目id={p.id} 订单阶段={p.phase === "订单"} 能改={字段能改("商机金额")} 行属性={资料行()} 键={键} />}
           {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
             <div key={列} {...资料行()}>
               <span {...键}>{名}</span>
