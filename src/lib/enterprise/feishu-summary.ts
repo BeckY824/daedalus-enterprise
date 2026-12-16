@@ -20,7 +20,9 @@ const 围栏尾 = "<<<聊天资料结束>>>";
 const 送入上限 = 20000;
 /** 送 AI 前：先去掉原文里的围栏标记（防伪造围栏收尾）；超长留头留尾（尾多于头，结论多在后面），中间写明省略了多少字 */
 export function 截取(聊天: string): string {
-  const 净 = 聊天.split(围栏).join("").split(围栏尾).join("");
+  // 清到没有为止：拼出来的标记（嵌套）一遍清不掉
+  let 净 = 聊天;
+  while (净.includes(围栏) || 净.includes(围栏尾)) 净 = 净.split(围栏).join("").split(围栏尾).join("");
   if (净.length <= 送入上限) return 净;
   const 头 = 6000, 尾 = 13500;
   return `${净.slice(0, 头)}\n（中间省略 ${净.length - 头 - 尾} 字）\n${净.slice(净.length - 尾)}`;

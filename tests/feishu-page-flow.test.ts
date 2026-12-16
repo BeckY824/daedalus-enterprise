@@ -311,12 +311,23 @@ describe("271-5 聊天原文太短也弹", () => {
     expect(await prisma.followUp.count()).toBe(1);
     expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
   });
-  it("三态关着、AI 来源：照样弹", async () => {
+  it("三态关着、AI 来源（真有来源行）：照样弹", async () => {
     当前纪要 = 长纪要;
     const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
-    const 写 = async (c: Proposal) => { const r = await 写卡({ n: 0 })(c); await prisma.followUpSource.create({ data: { followUpId: 最近跟进 } as never }).catch(() => null); return r; };
+    const 写 = async (c: Proposal) => { const r = await 写卡({ n: 0 })(c); await prisma.followUpSource.create({ data: { followUpId: 最近跟进, text: "客户：在吗" } }); return r; };
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(await prisma.followUpSource.count({ where: { followUpId: 最近跟进 } })).toBe(1);
     expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+  });
+  it("网页表单记「在吗」（没有聊天原文）：照旧走轻提示判断，不被聊天原文判断插手", async () => {
+    const { 短沟通提示 } = await import("@/lib/enterprise/tri-state-detail");
+    const { 二期无效原因 } = await import("@/lib/enterprise/tri-state-quota");
+    const { 未计入判, 原文不足字数 } = await import("@/lib/enterprise/feishu-short-raw");
+    const { 客户 } = await 造行("选人");
+    const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 我.id, type: "OTHER", title: "微信", content: "在吗" } });
+    expect(await 原文不足字数(f.id)).toBeNull();
+    const 因 = await 短沟通提示(f.id);
+    expect(await 未计入判(f.id)).toEqual(因 && 二期无效原因.includes(因) ? { 未计入: 因 } : null);
   });
   it("长原文 + 短纪要：不弹", async () => {
     当前纪要 = "报价";

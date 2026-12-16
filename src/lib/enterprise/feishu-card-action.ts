@@ -393,8 +393,13 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 原因 = "没认出是哪位客户，请选一位";
       const AI要点 = String((读草稿(行.draftJson)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
       const 新态: 卡片态 = { ...去项目(态), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
-      const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft" }, data: { draftJson: JSON.stringify({ ...旧, 候选: 候, 候选全, 原因, 卡片态: 新态 }) } });
-      if (换.count === 0) return { 败: 页面在写话 };
+      // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉）
+      let 底 = 行.draftJson, 换 = 0;
+      for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
+        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态 }) } })).count;
+        if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
+      }
+      if (换 === 0) return { 败: 页面在写话 };
       return { 态: 新态 };
     }
   }
@@ -561,7 +566,7 @@ async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 
   const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, 项目: 判 };
   新.勾 = 项们of({ ...新, 勾: undefined as never }).map((i) => i.键).concat(新.去文字 ? [] : ["text"]);
   const 旧 = JSON.parse(draftJson ?? "{}") as Record<string, unknown>;
-  const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft" }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
+  const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 行.draftJson }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
   if (换.count === 0) return { 败: 页面在写话 };
   return { 态: 新 };
 }

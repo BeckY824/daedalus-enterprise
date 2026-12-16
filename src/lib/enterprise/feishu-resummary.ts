@@ -96,7 +96,8 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
     const 拒 = await (依赖.改内容 ?? (async (id, 文, 版本) => { const { 真改内容 } = await import("./feishu-card-action"); return 真改内容(me, id, 文, 版本); }))(回.followUpId!, 总结, 现.updatedAt.toISOString());
     if (拒) return { ok: false, error: 拒 };
   }
-  await 落草稿(入站id, 总结, 现写了, 依赖.不改卡 ? null : (依赖.卡 ?? {})).catch((e) => console.warn(`[feishu-resummary] 草稿 / 卡没同步 id=${入站id} ${e instanceof Error ? e.message : ""}`));
+  const 落败 = await 落草稿(入站id, 总结, 现写了, 依赖.不改卡 ? null : (依赖.卡 ?? {})).catch((e) => { if (e instanceof Error && e.message === 正在写入话) return e; console.warn(`[feishu-resummary] 草稿 / 卡没同步 id=${入站id} ${e instanceof Error ? e.message : ""}`); });
+  if (落败) return { ok: false, error: 正在写入话 };
   return { ok: true, message: 现写了 ? "已重新总结，正文已更新" : "已重新总结", 总结 };
 }
 
@@ -116,7 +117,10 @@ async function 落草稿(入站id: string, 总结: string, 写了: boolean, 卡�
     const 新 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown> & { 卡?: { kind?: string; content?: string } | null };
     新.总结 = 总结;
     if (!写了 && 新.卡?.kind === "add_followup") 新.卡 = { ...新.卡, content: 总结 };
-    if ((await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, draftJson: 行.draftJson }, data: { draftJson: JSON.stringify(新) } })).count === 1) j = 新;
+    // 没写入的仍须 draft（写入的须 confirmed）：状态变了（被占成处理中）= 不落、回「正在写入」
+    const 改 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: 写了 ? "confirmed" : "draft", draftJson: 行.draftJson }, data: { draftJson: JSON.stringify(新) } });
+    if (改.count === 1) j = 新;
+    else if ((await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true } }))?.status !== (写了 ? "confirmed" : "draft")) throw new Error(正在写入话);
   }
   if (!j) throw new Error("草稿一直在变，没写进去");
   const 态 = 读卡片态(JSON.stringify(j));

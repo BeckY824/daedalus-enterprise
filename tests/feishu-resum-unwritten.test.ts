@@ -77,3 +77,21 @@ describe("271-4 页面再总结：落卡态按模式写", () => {
     expect(态.AI要点).toContain("谈了什么");
   });
 });
+
+describe("272-6 再总结落草稿：没写入的要求仍是 draft", () => {
+  it("落草稿前这条被占成 processing：回「正在写入」，草稿不被盖", async () => {
+    const { u, id } = await 造("写前确认");
+    const 原 = prisma.inboundCommunicationIngest.findUnique.bind(prisma.inboundCommunicationIngest);
+    let 只读草稿次 = 0;
+    const 钩 = vi.spyOn(prisma.inboundCommunicationIngest, "findUnique").mockImplementation(((a: never) => {
+      // select 只有 draftJson 的读：第 1 次是 占总结，第 2 次才是 落草稿 的读草稿：此时被别处占成处理中
+      const p = (原 as (x: never) => Promise<unknown>)(a);
+      return (Object.keys((a as { select?: object }).select ?? {}).join() === "draftJson" && ++只读草稿次 === 2 ? p.then(async (r) => { await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "processing" } }); return r; }) : p) as never;
+    }) as never);
+    const r = await 再总结一次({ id: u.id, name: "becky", email: "me", role: "SALES", title: "", avatar: null } as SessionUser, id, { 总结: 好 });
+    钩.mockRestore();
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r)).toContain("正在写入");
+    expect(JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!).总结).toBe(没总结话);
+  });
+});

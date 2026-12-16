@@ -201,6 +201,13 @@ describe("必改 6、建议 a：不是这位 / 选人写入失败后卡上有搜
     expect(卡).toContain("https://crm.example.test");
     expect(卡).toContain("AI 要点：聊了报价的要点");
   });
+  it("272-6 不是这位：算候选这会儿别处写进草稿的总结不被整份盖掉", async () => {
+    const { 行, 消息号 } = await 草稿();
+    await 存态(行.id, { ...(await 读态(行.id)), 条: [{ 谁: "王小明", 时间: "", 类: "文字", 文: "在吗" }] as never });
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => { const 现 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!); await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...现, 总结: "别处刚写的总结" }) } }); return []; } }));
+    const 后 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    expect(后.总结).toBe("别处刚写的总结");
+  });
   it("选人时写入失败：回到选人卡，仍有搜索链接", async () => {
     vi.stubEnv("ENT_PUBLIC_URL", "https://crm.example.test");
     const { 行, 消息号 } = await 草稿();
