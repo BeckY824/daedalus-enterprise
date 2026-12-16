@@ -91,7 +91,7 @@ beforeAll(async () => {
     const 卡=[row('p1','杭州某某机械有限公司','杭州某某机械有限公司'),row('p2','某某超长名字的智能制造装备与工业自动化系统集成有限公司','某某超长名字的智能制造装备与工业自动化系统集成有限公司 '),row('p3','二期扩产项目','宁波某某贸易有限公司'),...Array.from({length:9},(_,i)=>row('q'+i,'项目'+i,'客户'+i))];
     const 列=[{列:'潜客培育',名:'潜客培育',色:'线索',阶段:'线索',空态:'还没有在潜客培育的项目',数:卡.length,合计:[],行:卡},{列:'线索验证',名:'线索验证',色:'线索',阶段:'线索',空态:'还没有在线索验证的项目',数:0,合计:[],行:[]}];
     window.__render=(o={})=>createRoot(document.getElementById('root')).render(<ConfigProvider theme={themeConfig}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
-      <Projects 行={[]} 列={o.空?列.map(c=>({...c,数:0,行:[]})):列} 每列={{}} 总数={卡.length} 页={1} 每页={20} users={[{id:'u0',name:'王0',email:'a'}]} filters={{keyword:o.keyword??'',ownerId:'',pool:'',phase:''}} 企业版 客户页={false}/>
+      <Projects 行={[]} 列={o.空?列.map(c=>({...c,数:0,行:[]})):列} 每列={{}} 总数={卡.length} 页={1} 每页={20} users={[{id:'u0',name:'王0',email:'a'}]} filters={{keyword:o.keyword??'',ownerId:o.ownerId??'',pool:'',phase:''}} 企业版 客户页={false}/>
     </BusinessProvider></App></ConfigProvider>);
   `, 看板桩);
   browser = await chromium.launch();
@@ -344,8 +344,8 @@ it("D30：看板卡悬停只换底色，阴影不变（不浮起）", async () =
   } finally { await page.close(); }
 });
 
-it("D21：看板筛了一列没对上写「这一列没有对得上的项目」", async () => {
-  const { page, errors } = await 开看板(1280, { 空: true, keyword: "某某" });
+it("D21：看板按负责人等筛了（没搜词）、一列没对上写「这一列没有对得上的项目」", async () => {
+  const { page, errors } = await 开看板(1280, { 空: true, ownerId: "u0" });
   try {
     expect(await page.locator(".pipe-empty").first().innerText()).toBe("这一列没有对得上的项目");
     expect(errors).toEqual([]);
