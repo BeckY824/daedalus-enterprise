@@ -26,6 +26,7 @@ import { 改节点问题, 交付不在尾款话, 企业版字典 } from "@/lib/p
 import { 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 企业字典, 改字典项, 加字典项, 已签收认法, 已签收物流状态, 运输中认法 } from "@/lib/enterprise/dict";
+import { 带签约 } from "./sign-date-fixture";
 
 const 开着 = (必填: Record<string, string[]>): 组织规则 => ({ ...默认组织规则, 节点推进: { 开: true, 必填 } });
 
@@ -258,7 +259,7 @@ describe("节点推进规则定稿（真库）", () => {
       // 填齐了谁都能推（往后退照旧不看必填）
       await prisma.project.update({ where: { id: 经理的.id }, data: { stockStatus: "已备货" } });
       expect(await 改节点(经理, 经理的.id, { phase: "订单", node: "物流运输" })).toMatchObject({ ok: true, 变了: true });
-      expect(await 改节点(经理, 经理的.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true, 变了: true });
+      expect(await 改节点(经理, 经理的.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true, 变了: true });
     });
 
     it("看板预检只回还差（不再有能留空推）；项目页必填不再带只能靠填齐", async () => {
@@ -307,7 +308,7 @@ describe("节点推进规则定稿（真库）", () => {
     it("退回的、已结束的、在公海的不推", async () => {
       await setSetting("orgRules", 规则());
       const p = await 项目({ node: "物流运输", trackingNo: "SF1", stockStatus: "已备货" });
-      expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
+      expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true });
       expect(await 改项目(乙, p.id, { remark: "退回来存一下" })).not.toHaveProperty("自动推到");
       const 结 = await 项目({ name: "二号", stockStatus: "已备货", result: "异常状态" });
       expect(await 改项目(乙, 结.id, { remark: "存" })).not.toHaveProperty("自动推到");
@@ -365,7 +366,7 @@ describe("节点推进规则定稿（真库）", () => {
       const 款 = await 项目({ name: "二号", phase: "商机", node: "首款到账" });
       expect(await 改项目(乙, 款.id, { depositAmount: 500 })).not.toHaveProperty("自动推到");
       expect((await 现(款.id)).node).toBe("首款到账");
-      expect(await 改节点(乙, 款.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true, 变了: true });
+      expect(await 改节点(乙, 款.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true, 变了: true });
     });
   });
 

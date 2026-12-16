@@ -463,16 +463,6 @@ export async function 改节点(
       ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
       : null;
     if (不给) return { ok: false as const, error: 不给 };
-    // 188 / 193：手动推进到订单要有签约日期；没填的话在推进那个弹窗里填（选项.签约日期，只日期、不能是未来），不用回详情；已在订单的空着不挡
-    let 弹窗签约: Date | null = null;
-    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) {
-      const 认 = 认签约日期(选项?.签约日期, new Date());
-      if (!认.ok) return { ok: false as const, error: 认.error };
-      if (!认.值) return { ok: false as const, error: 进订单要签约日期话 };
-      const 挡签约 = await 改不了的话(级别, ["商机金额"]); // 和合同金额同一级
-      if (挡签约) return { ok: false as const, error: 挡签约 };
-      弹窗签约 = 认.值;
-    }
     // 缺必填被拦下记一行（必填拦截记录，客户 11-23）：入口、代推跟着记；没权限那几种上面已经回了，不记
     const 记拦 = (种: 拦截种类, 缺: readonly string[]) => 代 ? Promise.resolve() :
       记必填拦截(tx, { userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到, 种, 缺, 入口: 选项?.入口 ?? "其他", 代推: 上级代推 });
@@ -502,6 +492,16 @@ export async function 改节点(
         const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
         return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
       }
+    }
+    // 188 / 193：手动推进到订单要有签约日期；没填的话在推进那个弹窗里填（选项.签约日期，只日期、不能是未来），不用回详情；已在订单的空着不挡
+    let 弹窗签约: Date | null = null;
+    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) {
+      const 认 = 认签约日期(选项?.签约日期, new Date());
+      if (!认.ok) return { ok: false as const, error: 认.error };
+      if (!认.值) return { ok: false as const, error: 进订单要签约日期话 };
+      const 挡签约 = await 改不了的话(级别, ["商机金额"]); // 和合同金额同一级
+      if (挡签约) return { ok: false as const, error: 挡签约 };
+      弹窗签约 = 认.值;
     }
     let 类别: string | null = null;
     let 备注: string | null = null;
