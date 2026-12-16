@@ -65,3 +65,25 @@ describe("还没填签约日期：N 与名单条数相同", () => {
     expect(await 以(管, () => 数未填签约日期(管))).toBe(3);
   });
 });
+
+describe("项目页「本月赢单」筛选头：同一句「其中 N 单还没填签约日期」", () => {
+  const 顶条们 = async (u: 人, f?: string) => {
+    const { 项目页 } = await import("@/app/(app)/projects/board-page");
+    const el = (await 以(u, () => 项目页(u as never, { ...(f ? { f } : {}) } as never))) as { props: { 顶条?: { props?: { n?: number } } | null } };
+    return el.props.顶条 ?? null;
+  };
+  it("f=month-won：顶条是同一个取数函数的 N（甲 3、乙 1、总管理 4）；别的筛选、没筛选不带", async () => {
+    for (const [u, 期望] of [[甲, 3], [乙, 1], [管, 4]] as const) {
+      const 条 = await 顶条们(u, "month-won");
+      expect([u.name, 条?.props?.n]).toEqual([u.name, 期望]);
+      expect(期望).toBe(await 以(u, () => 数未填签约日期(u)));
+    }
+    expect(await 顶条们(甲, "no-follow")).toBeNull();
+    expect(await 顶条们(甲)).toBeNull();
+  });
+  it("N = 0 时组件不画", async () => {
+    const { default: 注 } = await import("@/components/UnsignedDateNote");
+    expect(注({ n: 0 })).toBeNull();
+    expect(注({ n: 2 })).not.toBeNull();
+  });
+});
