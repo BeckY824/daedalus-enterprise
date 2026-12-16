@@ -3182,3 +3182,25 @@ model EntUseCount {
   @@id([userId, feature, day])
   @@index([day, feature])
 }
+
+/// 按人停表（T-0423，Even E-1141 / E-1144）：请假起止日期（按天，北京日 YYYY-MM-DD，含两端）。本人改自己的，系统管理员能改别人的。
+/// 不建外键：同 EntMember。夜间 / 周末 / 节假日 / 请假四个开关存在 Setting enterprise.receive_self 那份本人接收表里（和分配侧读同一份）
+model EntReceiveLeave {
+  id        String   @id @default(cuid())
+  userId    String
+  startDay  String
+  endDay    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// 按人停表（付费点 2）：接收时间日历里单独点亮 / 点灭的某一天。receive = true 点亮（那天照常接收），false 点灭（那天不接收）
+model EntReceiveDay {
+  userId    String
+  day       String
+  receive   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, day])
+}
