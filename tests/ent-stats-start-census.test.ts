@@ -22,6 +22,8 @@ const 统计入口文件们: RegExp[] = [
   /^src\/lib\/project\/(eff-talk-db|board-todos-db|blocker)\.ts$/,
   /^src\/lib\/enterprise\/channel-[a-z-]+-db\.ts$/,
   /^src\/lib\/report-run\.ts$/,
+  /^src\/lib\/enterprise\/coach-topic-db\.ts$/,
+  /^src\/lib\/agent\/tools\.ts$/,
   /^src\/lib\/enterprise\/(coach-scope-stats|reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
 ];
 const 数数 = /\.(count|groupBy|aggregate)\(|COUNT\(\*\)|count\(\*\)/;
