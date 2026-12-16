@@ -47,7 +47,7 @@ async function 放总结(入站id: string, 令牌: number): Promise<void> {
 }
 
 export async function 再总结一次(me: SessionUser, 入站id: string, 依赖: 再总结依赖 = {}, 现在: () => Date = () => new Date()): Promise<再总结结果> {
-  const 前 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true, senderExternalId: true } });
+  const 前 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true, senderExternalId: true, draftJson: true } });
   // 先认人：不是本人的点不到占位（不能让别人占住）
   if (!前 || !是本人的(前, await 取本人判(me.id), me.id)) return { ok: false, error: "没有这条消息" };
   const 令牌 = await 占总结(入站id, 现在().getTime(), (依赖.总限毫秒 ?? 60_000) + 占位余量毫秒);
