@@ -27,8 +27,8 @@ describe("飞书直写总闸结构守卫", () => {
   });
   it("别的飞书文件不许 import applyProposal（自动写入口只能走 feishu-direct）", () => {
     for (const f of 文件们) {
-      if (["feishu-direct.ts", "feishu-inbox.ts", "feishu-card-action.ts"].includes(f)) continue; // inbox / card-action 是人点候选 / 按钮后的写入或撤销
-      expect(读(f), f).not.toMatch(/dashboard\/apply/);
+      if (["feishu-direct.ts", "feishu-inbox.ts"].includes(f)) continue; // inbox 是人点候选后的写入；card-action / page-flow 只引类型和撤销
+      expect(读(f), f).not.toMatch(/applyProposal\s*\(|\{[^}]*applyProposal[^}]*\}/);
     }
   });
 });
