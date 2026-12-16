@@ -1,0 +1,28 @@
+/**
+ * 设置页「可开票金额」卡的数据（1217A-196，服务端）：存着的算法设置（没存过 = 现在的算式）、自定义费用字段全部（含停用）、可选角色。
+ * 「财务管理」关着 = undefined，设置页不出这张卡。口径和算数不在这里：算式文字在 fee-formula.ts，算在 invoice-amount.ts
+ */
+import { 结算开着 } from "./settle-switch";
+import { 读已存算法设置, 默认算法设置, 读费用字段们, type 算法设置 } from "./fee-algo";
+import { 费用口径of } from "./invoiced-state";
+import type { 费用扣口径 } from "./invoice-amount";
+import { 业务角色, 角色名 } from "@/lib/sync/dept-policy";
+
+export type 费用设置字段 = { id: string; name: string; enabled: boolean; fillRoles: string[]; viewRoles: string[] | null };
+export type 费用设置数据 = {
+  设置: 算法设置;
+  /** 现在居间费 / 其他费用到底扣不扣（「去勾选」开着时其他费用不扣）：设置页写算式要和真算的一致 */
+  扣: 费用扣口径;
+  字段们: 费用设置字段[];
+  角色选项: { value: string; label: string }[];
+};
+
+export async function 读费用设置(): Promise<费用设置数据 | undefined> {
+  if (!结算开着()) return undefined;
+  return {
+    设置: (await 读已存算法设置()) ?? 默认算法设置,
+    扣: 费用口径of(),
+    字段们: (await 读费用字段们()).map((f) => ({ id: f.id, name: f.name, enabled: f.enabled, fillRoles: f.fillRoles, viewRoles: f.viewRoles })),
+    角色选项: 业务角色.map((k) => ({ value: k, label: 角色名[k] })),
+  };
+}

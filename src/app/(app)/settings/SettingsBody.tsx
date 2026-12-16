@@ -46,6 +46,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们 } from "@/lib/enterprise/permissions";
@@ -285,6 +286,7 @@ export default async function SettingsBody() {
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
+  const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -334,6 +336,7 @@ export default async function SettingsBody() {
           // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
           可标已开票候选: [...(org?.成员.keys() ?? [])].filter((id) => 能进开票名单(id, org)),
           财务管理开: 结算开着(),
+          费用设置: 费用设置值,
         };
       })()
     : null;

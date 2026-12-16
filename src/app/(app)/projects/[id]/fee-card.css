@@ -1,0 +1,2 @@
+/* 项目总览卡可开票金额下面的「有 N 项币种不同，没有减」（1217A-196）：允许换行，窄屏不横滚 */
+.proj-fee-note { display: block; white-space: normal; overflow-wrap: anywhere; }

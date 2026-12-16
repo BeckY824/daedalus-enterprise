@@ -85,7 +85,7 @@ export const 已签合同的项目不能合并 = "已签合同的项目不能合
 export const 签了合同 = (p: { contractStatus?: string | null }) => p.contractStatus === 生效的合同状态;
 /** 候选里灰着列的那句：留下的那个到了商机 / 订单（能并的阶段.留下 之外），客户 E-331 必改 5「别让人以为功能坏了」 */
 export const 到商机订单不能合并 = "到商机 / 订单的项目暂不能合并";
-export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number }): string[] {
+export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number }): string[] {
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);

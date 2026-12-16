@@ -13,6 +13,8 @@ import { 读结算底价 } from "./settle-write";
 import { 开票百分比, type 结算格 } from "./settle-view";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
 import { 带自定义费用, type 算法包 } from "./fee-algo";
+import type { 费用卡 } from "./fee-card";
+export { 费用卡取 } from "./fee-card";
 
 export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
@@ -31,6 +33,8 @@ export async function 结算格of(
   db: Pick<Prisma.TransactionClient, "entCommission">,
   /** 可开票算法包（fee-algo.ts 读算法包；不传 = 不看算法设置，和改前一样）：调用方一批项目取一次 */
   包?: 算法包,
+  /** 自定义费用卡（fee-card.ts 费用卡取(me)）：不传 = 不带；传了在这里按这一行和算法包算好挂上 */
+  费用卡取?: (行: 结算源行, 包?: 算法包) => Promise<费用卡>,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
   if (!结算开着()) return undefined;
@@ -62,5 +66,6 @@ export async function 结算格of(
     能填: 订单 && 能填 && !异常,
     // 异常状态的项目也不摆撤销确认（服务端本来就拒，不摆一个点了必失败的按钮）
     能撤销: 订单 && 能撤销结算确认(me, org) && !异常,
+    ...(费用卡取 ? { 费用卡: await 费用卡取(p, 包) } : {}),
   };
 }

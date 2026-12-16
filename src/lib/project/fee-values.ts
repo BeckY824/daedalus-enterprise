@@ -74,6 +74,21 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
   });
 }
 
+/** 我（在一个项目上）看得到的费用字段 id：项目金额看不到 / 财务管理关着 = 空；历史变更按它筛（只认这些字段的改动） */
+export async function 我看得到的费用字段ids(me: 谁, projectId: string): Promise<string[]> {
+  if (!结算开着()) return [];
+  const org = await 权限组织();
+  if (!(await 看得到金额(me, org, projectId))) return [];
+  return (await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id);
+}
+
+/** 不看具体项目：这个人按「谁能看」看得到哪些费用字段（开票列表悬停明细用；列表里的金额本来就给他看）；关着 = 空 */
+export async function 我看得到的费用字段集(me: 谁): Promise<ReadonlySet<string>> {
+  if (!结算开着()) return new Set();
+  const org = await 权限组织();
+  return new Set((await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id));
+}
+
 /** 项目操作日志里的费用字段改动：先看得到项目金额，再按字段的谁能看筛；看不到的字段那几条整条不回 */
 export async function 读费用日志(me: 谁, projectId: string): Promise<{ id: string; at: string; 谁: string; 文: string }[]> {
   if (!结算开着()) return [];

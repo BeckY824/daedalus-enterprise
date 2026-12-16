@@ -50,7 +50,7 @@ export async function 读已存算法设置(db: 费用库 = prisma): Promise<算
   try { return 规整算法设置(JSON.parse(行.value)); } catch { return null; }
 }
 
-export type 算法包 = { 算法: 可开票算法; 值of: (项目id: string) => { 字段Id: string; 金额: number | null; 币种: string }[] | undefined };
+export type 算法包 = { 算法: 可开票算法; /** 算法里真在减的自定义字段（启用 + 勾了），按设置里的顺序；算式文字、明细用 */ 字段们: { id: string; name: string }[]; 值of: (项目id: string) => { 字段Id: string; 金额: number | null; 币种: string }[] | undefined };
 
 /**
  * 一批项目算可开票金额要的东西。财务管理关着 / 设置没存过 = undefined（不查库）。
@@ -61,7 +61,8 @@ export async function 读算法包(项目ids: readonly string[], db: 费用库 =
   const 设 = await 读已存算法设置(db);
   if (!设) return undefined;
   const 勾 = new Set(设.勾的字段);
-  const 启用 = new Set((await db.entCustomFeeField.findMany({ where: { enabled: true }, select: { id: true } })).map((f) => f.id).filter((id) => 勾.has(id)));
+  const 在减 = (await db.entCustomFeeField.findMany({ where: { enabled: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: { id: true, name: true } })).filter((f) => 勾.has(f.id));
+  const 启用 = new Set(在减.map((f) => f.id));
   const 算法: 可开票算法 = { 模式: 设.模式, 居间费: 设.居间费, 其他费用: 设.其他费用, 字段Ids: 启用 };
   const 值 = new Map<string, { 字段Id: string; 金额: number | null; 币种: string }[]>();
   if (设.模式 === "算法" && 启用.size && 项目ids.length) {
@@ -70,7 +71,7 @@ export async function 读算法包(项目ids: readonly string[], db: 费用库 =
       (值.get(r.projectId) ?? 值.set(r.projectId, []).get(r.projectId)!).push({ 字段Id: r.fieldId, 金额: r.amount, 币种: r.currency });
     }
   }
-  return { 算法, 值of: (id) => 值.get(id) };
+  return { 算法, 字段们: 在减, 值of: (id) => 值.get(id) };
 }
 
 /** 停用某字段会影响多少个项目的可开票金额（设置页停用前提示用）：该字段现在在算法里、且有填金额的项目数 */

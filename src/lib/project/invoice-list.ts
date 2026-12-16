@@ -28,6 +28,8 @@ import { 开票百分比 } from "./settle-view";
 import { 开票按金额开着, 已开票了, 原勾没填金额, 开票状态of, 开票三态们, 开票条件, 费用口径of, type 开票三态 } from "./invoiced-state";
 import type { 费用扣口径 } from "./invoice-amount";
 import { 读算法包, 带自定义费用, type 算法包 } from "./fee-algo";
+import { 实际扣口径, 算式文字 } from "./fee-formula";
+import { 我看得到的费用字段集 } from "./fee-values";
 
 /** yes / no 是去勾选之前的两档（去勾选开着时 yes = 已开票金额 > 0、no = 未开）；后四档按已开票金额算，只在去勾选开着时认 */
 export const 开票状态们 = ["", "yes", "no", ...开票三态们] as const;
@@ -45,6 +47,10 @@ export type 开票行 = {
   已手改: boolean;
   /** 可开票算法里有 N 项自定义费用币种和合同币种不同、没减（0 不出现这个键；界面标「有 N 项币种不同没减」） */
   费用币种不同?: number;
+  /** 开票列表悬停里自定义费用的明细（1217A-196）：在算法里减的字段、这个人看得到的、这个项目填了金额的；减了 = false 是币种和合同币种不同、没减。没有算法包（关着 / 没存过设置）不带这个键 */
+  自定义费用?: { 名称: string; 金额: number; 币种: string; 减了: boolean }[];
+  /** 手改过的行：按现在的算法算出来的公式值（悬停写「按公式算 …」），和 可开票金额 同一个出口算的 */
+  按公式算?: number | null;
   /** 明细（悬停）：合同金额、居间费、其他费用，空 = null */
   合同金额: number | null;
   居间费: number | null;
@@ -66,7 +72,7 @@ export type 开票行 = {
 };
 
 export type 开票页 =
-  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列?: true; 去勾选?: true; 费用显?: 费用扣口径 }
+  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列?: true; 去勾选?: true; 费用显?: 费用扣口径; /** 可开票金额的算式（「财务管理」开着才有；设置里的算法写成人话，看不到的在减字段只写项数） */ 算式?: string }
   | { ok: false; status: 403; error: string };
 
 /**
@@ -157,8 +163,14 @@ export async function 读开票页(
   // 多合同开着时合同金额取合计（关着原样返回、不查库）；读合同金额清单第 3 项
   // 有有效发票的项目，已开票金额取发票合计（发票录金额 + 凭证开着才生效，关着同一个引用原样返回、不查库）；金额第二刀 B1
   const 取 = 全 ? 取原 : await 改写已开票列(await 改写合同列(取原));
+  // 1217A-196：居间费 / 其他费用到底减不减、自定义费用哪些看得到，全按算法设置和「我」算一次，列表每行和悬停同一口径
+  const 实 = 实际扣口径(扣, 包?.算法);
+  const 可见 = 包 ? await 我看得到的费用字段集(me) : new Set<string>();
+  const 在减 = (包?.字段们 ?? []).filter((f) => 可见.has(f.id));
   const 行 = 取.map((p): 开票行 => {
     const 可开 = 可开票金额(带自定义费用(p, 包), 扣, 包?.算法);
+    const 合币 = 可开票币种(p);
+    const 自 = 包 ? 在减.flatMap((f) => { const v = 包.值of(p.id)?.find((x) => x.字段Id === f.id); return v && v.金额 != null ? [{ 名称: f.name, 金额: v.金额, 币种: v.币种, 减了: v.币种 === 合币 }] : []; }) : [];
     const 已开 = 已开票了(p, 按);
     return {
       id: p.id,
@@ -167,10 +179,12 @@ export async function 读开票页(
       订单号: 公海名打码(p.name, !!p.customer.pool),
       可开票金额: 可开.值,
       已手改: 可开.手改,
+      ...(包 ? { 自定义费用: 自 } : {}),
+      ...(可开.手改 ? { 按公式算: 可开票金额({ ...带自定义费用(p, 包), invoiceAmountOverride: null }, 扣, 包?.算法).值 } : {}),
       ...(可开.币种不同 ? { 费用币种不同: 可开.币种不同 } : {}),
       合同金额: p.contractAmount,
-      居间费: 扣.居间费 ? p.brokerFee : null,
-      其他费用: 扣.其他费用 ? p.otherFee : null,
+      居间费: 实.居间费 ? p.brokerFee : null,
+      其他费用: 实.其他费用 ? p.otherFee : null,
       币种: 可开票币种(p),
       已开票: 已开,
       ...(按 ? { 开票态: 开票状态of(p.invoicedAmount, 可开.值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) } : {}),
@@ -179,5 +193,5 @@ export async function 读开票页(
       ...(开 || 按 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: p.已开币种 ?? 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 可开.值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) } } : {}),
     };
   });
-  return { ok: true, 行, 总数, 页, 每页, 能勾: !按 && 能标已开票(me, org), ...(开 || 按 ? { 有开票金额列: true as const } : {}), ...(按 ? { 去勾选: true as const, 费用显: 扣 } : {}) };
+  return { ok: true, 行, 总数, 页, 每页, 能勾: !按 && 能标已开票(me, org), ...(开 || 按 ? { 有开票金额列: true as const } : {}), ...(按 ? { 去勾选: true as const } : {}), ...(按 || 包 ? { 费用显: 实 } : {}), ...(开 ? { 算式: 算式文字(包?.算法, 扣, 在减.map((f) => f.name), (包?.字段们.length ?? 0) - 在减.length) } : {}) };
 }

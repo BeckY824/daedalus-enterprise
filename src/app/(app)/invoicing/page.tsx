@@ -26,6 +26,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       有开票金额列={r.有开票金额列}
       去勾选={r.去勾选}
       费用显={r.费用显}
+      算式={r.算式}
       条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: (开票状态们 as readonly string[]).includes(sp.status ?? "") ? (sp.status ?? "") : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );
