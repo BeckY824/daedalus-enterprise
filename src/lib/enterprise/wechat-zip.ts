@@ -240,7 +240,7 @@ export function 解析聊天记录(文: string, 附: { has(名: string): boolean
   const 有附件 = (名: string) => 附.has(显示名(名));
   // 单条转发：整份没有一个正常消息头、且以「·」开头 = 一条消息，没有昵称和时间
   if (行.length && 文.trimStart().startsWith("·") && !行.some((_, i) => 是头(i))) {
-    const 内 = 文.trimStart().slice(1).trim();
+    const 内 = 行.join("\n").trimStart().slice(1).trim();
     if (内) return [按内容造条("", 缺省时间, 内, 有附件)];
     return [];
   }
