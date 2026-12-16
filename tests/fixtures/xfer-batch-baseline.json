@@ -2477,21 +2477,7 @@
    {
     "body": "有不同意见，30 天内可以提异议（点开这条，写明理由，由上一级裁定）。",
     "createdAt": "时刻",
-    "dedupeKey": "auto:78d49525d7e91d2d:时间段",
-    "feishuAt": "时刻",
-    "feishuError": "飞书推送没开",
-    "feishuStatus": "没推",
-    "id": "随机id",
-    "kind": "交接",
-    "link": "/objections",
-    "readAt": null,
-    "title": "总管理 把你名下的 31 位客户：对拍客户1、对拍客户2、对拍客户3 等 31 位 改给了 销售乙",
-    "userId": "bq-s1"
-   },
-   {
-    "body": "有不同意见，30 天内可以提异议（点开这条，写明理由，由上一级裁定）。",
-    "createdAt": "时刻",
-    "dedupeKey": "auto:d66a7d35cdca78bb:时间段",
+    "dedupeKey": "owner-change:bq-c000,bq-c009,bq-c018,bq-c027:bq-s3:时间段",
     "feishuAt": "时刻",
     "feishuError": "飞书推送没开",
     "feishuStatus": "没推",
@@ -2501,6 +2487,20 @@
     "readAt": null,
     "title": "总管理 把你名下的 4 位客户：对拍客户0、对拍客户9、对拍客户18 等 4 位 改给了 销售乙",
     "userId": "bq-s3"
+   },
+   {
+    "body": "有不同意见，30 天内可以提异议（点开这条，写明理由，由上一级裁定）。",
+    "createdAt": "时刻",
+    "dedupeKey": "owner-change:bq-c001,bq-c002,bq-c003,bq-c004,bq-c005,bq-c006,bq-c007,bq-c008,bq-c010,bq-c011,bq-c013,bq-c014,bq-c015,bq-c016,bq-c017,bq-c019,bq-c020,bq-c021,bq-c022,bq-c023,bq-c024,bq-c025,bq-c026,bq-c028,bq-c029,bq-c030,bq-c031,bq-c032,bq-c033,bq-c034,bq-c035:bq-s1:时间段",
+    "feishuAt": "时刻",
+    "feishuError": "飞书推送没开",
+    "feishuStatus": "没推",
+    "id": "随机id",
+    "kind": "交接",
+    "link": "/objections",
+    "readAt": null,
+    "title": "总管理 把你名下的 31 位客户：对拍客户1、对拍客户2、对拍客户3 等 31 位 改给了 销售乙",
+    "userId": "bq-s1"
    },
    {
     "body": "这些客户上你的待办和计划还在你名下，没做完的可以照常勾完成。",
