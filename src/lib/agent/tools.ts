@@ -62,6 +62,8 @@ import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import { 起算说明话 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
@@ -633,12 +635,14 @@ export const TOOLS: Tool[] = [
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 笔们: [] };
       const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
+      // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
+      const 起算说明 = 企业版() ? 起算说明话(await 读统计起算日()) : "";
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
       return {
-        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按点进订单那天算（不是签约日期）；订单备注没登记签订日期的 ${组成.没登记签订日期} 笔（共 ${组成.总笔数} 笔）` : ""}`,
-        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
+        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按点进订单那天算（不是签约日期）；订单备注没登记签订日期的 ${组成.没登记签订日期} 笔（共 ${组成.总笔数} 笔）` : ""}`,
+        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列 },
       };
     },
   },

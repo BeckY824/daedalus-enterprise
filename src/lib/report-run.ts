@@ -20,6 +20,7 @@ import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 统计起算条件, 统计起算客户条件 } from "./enterprise/stats-start";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
@@ -68,10 +69,16 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
 
 export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
+  // 数据核算起始时间（228，E-1372）：设了以后问数 / 报表一样按它截（项目、客户都按建档日）；没设 = 不加任何条件、逐字不变。
+  // 客户、签约、沟通走「客户建档日」（客户表也有 createdAt，同一个条件对象），项目那条路在 企业版按项目 里按项目建档日截
+  const 起算 = await 统计起算条件();
+  const 客户起算 = await 统计起算客户条件();
+  const 原客户筛 = customerWhere;
+  if (客户起算) customerWhere = customerWhere ? { AND: [customerWhere, 客户起算] } : 客户起算;
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, customerWhere, 金额不算的项目, 组成);
+    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 起算);
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
@@ -178,7 +185,7 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
-async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
+async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 项目起算?: Prisma.ProjectWhereInput): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 金额第一刀（1212A-67B，E-1250 Q4）：业绩报表 / 首页 AI 的签约金额开着「财务管理」才换成看板同一取法（结算 → 合同 → 预计）；期间（进订单那天）口径不改，关着一字不变
   const 开 = 结算开着();
@@ -203,7 +210,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
     const 们 = await prisma.project.findMany({
-      where: 并条件(dateWhere("createdAt", spec), 不算补建, 客户筛),
+      where: 并条件(dateWhere("createdAt", spec), 不算补建, 客户筛, 项目起算),
       select: { ...项目选, createdAt: true, logs: { where: { kind: "node", fromPhase: null }, select: { toPhase: true, at: true } } },
     });
     // 建项目那条日志的 toPhase = 起步阶段（channel-stats-db.ts 同一条）；没有的当从线索起
@@ -221,7 +228,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     where: {
       kind: "node", fromPhase: "商机", toPhase: "订单", ...dateWhere("at", spec),
       userId: 留痕不算历史分析.userId,
-      project: 并条件(留痕不算历史分析.project, 客户筛),
+      project: 并条件(留痕不算历史分析.project, 客户筛, 项目起算),
     },
     select: { at: true, project: { select: 项目选 } },
     orderBy: { at: "asc" },

@@ -1,3 +1,4 @@
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 /**
  * 企业版卡点的读写和谁能动（2026-10-26 起，11-01 按定稿改版）。规矩（取值、编号、会签、角色开关）在 blocker-rules.ts。
  *
@@ -771,7 +772,9 @@ export async function 卡点看板(me: 谁, f: 看板筛选 = {}): Promise<卡�
   if (!权.开) return 空;
   await 备好原因();
   const 范围 = 权.全部 && !f.只看自己 ? {} : await 自己的条件(me.id, org);
-  const where: Prisma.EntBlockerWhereInput = { AND: [范围, 看板条件(f, me.id)] };
+  // 数据核算起始时间（228）：卡点挂在项目上，按项目建档日截（栏里的卡、统计同一份 where）；没设 = 条件不变
+  const 起算 = await 统计起算条件();
+  const where: Prisma.EntBlockerWhereInput = { AND: [范围, 看板条件(f, me.id), ...(起算 ? [{ project: 起算 }] : [])] };
   const 未解决: Prisma.EntBlockerWhereInput = { AND: [where, { status: { not: "已解决" } }] };
   return 看全部(async () => {
     const [开着, 解决了, 已解决共, 按影响, 原因数, 未分类数, 项目们] = await Promise.all([

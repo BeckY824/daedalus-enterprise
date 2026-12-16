@@ -26,6 +26,11 @@ export async function 投入起算条件读(): Promise<{ date: { gte: Date } } |
   return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;
 }
 
+/** 同一个起算条件，给客户表用（客户按建档日 createdAt 截，228）；没设 / 不是企业版 = undefined */
+export async function 统计起算客户条件(): Promise<Prisma.CustomerWhereInput | undefined> {
+  return (await 统计起算条件()) as Prisma.CustomerWhereInput | undefined;
+}
+
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
   return 版本开着() ? 起算条件(await 读统计起算日()) : undefined;
 }
