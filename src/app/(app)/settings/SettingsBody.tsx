@@ -179,7 +179,7 @@ export default async function SettingsBody() {
   */
   const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
   const 销管看日志 = 企业版() && 只个人 && !!日志范围;
-  const logs读 = 读操作日志(日志范围, me.id);
+  const logs读 = 读操作日志(日志范围, me);
   const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典

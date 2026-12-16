@@ -142,6 +142,8 @@ export type 项目成交钱 = {
   /** 居间费、其他费用（E-628）：和合同金额同币种（不另存币种）；空按 0 算可开票金额 */
   brokerFee: number | null;
   otherFee: number | null;
+  /** 「财务管理」关着时服务端算好的可开票金额格（没有 结算 才给，invoice-closed.ts）；界面只摆不算 */
+  关着可开票?: { 值: number | null; 币种: string; 算式: string };
 };
 export const 成交钱键 = ["dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency", "brokerFee", "otherFee"] as const;
 /** 需求描述（原成交需求，列 dealDemand）最多几个字：和项目备注一个上限 */

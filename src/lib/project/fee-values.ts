@@ -100,3 +100,32 @@ export async function 读费用日志(me: 谁, projectId: string): Promise<{ id:
   return 行们.filter((a) => { try { return 可.has((JSON.parse(a.detail ?? "{}") as { 字段Id?: string }).字段Id ?? ""); } catch { return false; } })
     .map((a) => ({ id: a.id, at: a.at.toISOString(), 谁: a.userName ?? "已不在的成员", 文: a.summary }));
 }
+
+/**
+ * 设置 › 操作日志（范围不是「全部」的人，如销售管理）里的费用字段改动：分页往旧里翻，只留「看得到这个项目的金额 + 看得到这个字段」的，攒够 要几条 条为止。
+ * 筛在取数这一步做（被筛掉的不占名额）；财务管理关着 = 一条没有。范围 = 谁做的人们（log-scope.ts）
+ */
+export async function 读可见费用日志(me: 谁, 人们: readonly string[], 要几条: number) {
+  if (!结算开着() || !人们.length || 要几条 <= 0) return [];
+  const org = await 权限组织();
+  const 可 = await 我看得到的费用字段集(me);
+  if (!可.size) return [];
+  const 项目可 = new Map<string, boolean>();
+  const 出: Awaited<ReturnType<typeof prisma.auditLog.findMany>> = [];
+  let 游标: string | undefined;
+  while (出.length < 要几条) {
+    const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作, userId: { in: [...人们] } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+    if (!页.length) break;
+    for (const a of 页) {
+      if (出.length >= 要几条) break;
+      let 字 = "";
+      try { 字 = (JSON.parse(a.detail ?? "{}") as { 字段Id?: string }).字段Id ?? ""; } catch { /* 读不懂的不给 */ }
+      if (!可.has(字) || !a.entityId) continue;
+      if (!项目可.has(a.entityId)) 项目可.set(a.entityId, !!(await 看得到金额(me, org, a.entityId)));
+      if (项目可.get(a.entityId)) 出.push(a);
+    }
+    if (页.length < 要几条) break;
+    游标 = 页[页.length - 1].id;
+  }
+  return 出;
+}
