@@ -69,6 +69,9 @@ const 可写: Record<string, string[]> = {
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
   EntCommission: ["basePrice"],
   EntCommissionSplit: ["userId", "percent"],
+  // 自定义费用字段（1217A-187）：设置页 lib/project/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 lib/project/fee-values.ts 存项目费用值
+  EntCustomFeeField: ["name", "sortOrder", "enabled", "fillRoles", "viewRoles"],
+  EntProjectFeeValue: ["amount", "currency"],
   // 企业版线索有效性验证（2026-10-29，P12）：projects/actions.ts 的 线索初判 / 市场复核 / 销售终验 / 总管理终判 收的说明和无效原因
   EntLeadVerify: ["invalidReason", "verifyNote", "reviewNote", "disputeNote", "finalNote"],
   // 企业版项目回款（2026-10-31，迁移 100）：projects/payment-actions.ts 的 记回款（只加、删，不改）
@@ -209,6 +212,9 @@ const 派生: Record<string, Record<string, string>> = {
     fixedRateBase: "赢单时设置里的底价比例",
     fixedRatePremium: "赢单时设置里的溢价比例",
     fixedTotal: "赢单时按上面几项算出来的实际提成",
+  },
+  EntProjectFeeValue: {
+    fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",
   },
   EntCommissionSplit: {
     projectId: "哪个项目；分配按项目整份存",

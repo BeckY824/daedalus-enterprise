@@ -60,12 +60,13 @@ export async function 读算法包(项目ids: readonly string[], db: 费用库 =
   if (!结算开着()) return undefined;
   const 设 = await 读已存算法设置(db);
   if (!设) return undefined;
-  const 启用 = new Set((await db.entCustomFeeField.findMany({ where: { enabled: true, id: { in: 设.勾的字段 } }, select: { id: true } })).map((f) => f.id));
+  const 勾 = new Set(设.勾的字段);
+  const 启用 = new Set((await db.entCustomFeeField.findMany({ where: { enabled: true }, select: { id: true } })).map((f) => f.id).filter((id) => 勾.has(id)));
   const 算法: 可开票算法 = { 模式: 设.模式, 居间费: 设.居间费, 其他费用: 设.其他费用, 字段Ids: 启用 };
   const 值 = new Map<string, { 字段Id: string; 金额: number | null; 币种: string }[]>();
   if (设.模式 === "算法" && 启用.size && 项目ids.length) {
-    const ids = [...启用];
-    for (const r of await 分段查([...new Set(项目ids)], (段) => db.entProjectFeeValue.findMany({ where: { projectId: { in: 段 }, fieldId: { in: ids } }, select: { projectId: true, fieldId: true, amount: true, currency: true } }))) {
+    for (const r of await 分段查([...new Set(项目ids)], (段) => db.entProjectFeeValue.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true, fieldId: true, amount: true, currency: true } }))) {
+      if (!启用.has(r.fieldId)) continue;
       (值.get(r.projectId) ?? 值.set(r.projectId, []).get(r.projectId)!).push({ 字段Id: r.fieldId, 金额: r.amount, 币种: r.currency });
     }
   }

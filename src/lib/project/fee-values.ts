@@ -8,7 +8,6 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能看项目, 带已加入, 权限项目选, 有业务角色, type 谁 } from "@/lib/enterprise/permissions";
@@ -42,18 +41,18 @@ export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolea
 
 /** 取数：我看得到的字段（停用的有历史值才出，历史值照旧能看）和值。关着 / 看不到金额 = 空数组 */
 export async function 读项目费用(me: 谁, projectId: string): Promise<{ ok: true; 字段们: 项目费用格[] } | { ok: false; error: string }> {
-  if (!企业版() || !结算开着()) return { ok: true, 字段们: [] };
+  if (!结算开着()) return { ok: true, 字段们: [] };
   const org = await 权限组织();
   if (!(await 看得到金额(me, org, String(projectId ?? "")))) return { ok: false, error: 没看到话 };
   const 字段们 = (await 读费用字段们()).filter((f) => 能看字段(me, org, f));
   if (!字段们.length) return { ok: true, 字段们: [] };
-  const 值 = new Map((await prisma.entProjectFeeValue.findMany({ where: { projectId, fieldId: { in: 字段们.map((f) => f.id) } } })).map((v) => [v.fieldId, v]));
+  const 值 = new Map((await prisma.entProjectFeeValue.findMany({ where: { projectId } })).map((v) => [v.fieldId, v]));
   return { ok: true, 字段们: 字段们.filter((f) => f.enabled || 值.get(f.id)?.amount != null).map((f) => ({ 字段Id: f.id, 名称: f.name, 启用: f.enabled, 金额: 值.get(f.id)?.amount ?? null, 币种: 值.get(f.id)?.currency ?? 默认币种, 能填: 能填字段(me, org, f) })) };
 }
 
 /** 存值：金额空 = 清空（按 0）；币种不传沿用已有的，没有就人民币 */
 export async function 存项目费用值(me: 谁 & { name: string }, projectId: string, 字段id: string, 值: unknown, 币种?: unknown, 现在: Date = new Date()): Promise<{ ok: true; 变了: boolean } | { ok: false; error: string }> {
-  if (!企业版() || !结算开着()) return { ok: false, error: "财务管理还没开，不能填费用" };
+  if (!结算开着()) return { ok: false, error: "财务管理还没开，不能填费用" };
   await 视图写拦("Project.feeValue");
   const 数 = 值 === null || 值 === undefined || 值 === "" ? null : typeof 值 === "number" && Number.isFinite(值) && 值 >= 0 && 值 <= 金额上限 ? Math.round(值 * 100) / 100 : undefined;
   if (数 === undefined) return { ok: false, error: "费用要填不小于 0 的数字" };
@@ -77,7 +76,7 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
 
 /** 项目操作日志里的费用字段改动：先看得到项目金额，再按字段的谁能看筛；看不到的字段那几条整条不回 */
 export async function 读费用日志(me: 谁, projectId: string): Promise<{ id: string; at: string; 谁: string; 文: string }[]> {
-  if (!企业版() || !结算开着()) return [];
+  if (!结算开着()) return [];
   const org = await 权限组织();
   if (!(await 看得到金额(me, org, projectId))) return [];
   const 可 = new Set((await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id));

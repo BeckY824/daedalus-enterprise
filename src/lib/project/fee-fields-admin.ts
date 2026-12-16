@@ -5,7 +5,6 @@
  */
 import { 查完再写 } from "@/lib/check-then-write";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能改后台设置, type 谁 } from "@/lib/enterprise/permissions";
@@ -21,7 +20,6 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 type 操作人 = 谁 & { name: string };
 
 async function 先判(me: 操作人): Promise<string | null> {
-  if (!企业版()) return "可开票算法只在企业版有";
   if (!结算开着()) return 关着话;
   await 视图写拦("Setting.feeAlgo");
   return 能改后台设置(me, await 权限组织()) ? null : 没权限话;
@@ -42,7 +40,7 @@ export async function 存算法设置(me: 操作人, 入: unknown, 现在: Date 
   if (!Array.isArray(o.勾的字段) || o.勾的字段.some((x) => typeof x !== "string")) return { ok: false, error: "勾的费用字段不对" };
   const 新 = 规整算法设置(o);
   return 查完再写(async (tx) => {
-    const 在 = new Set((await tx.entCustomFeeField.findMany({ where: { id: { in: 新.勾的字段 } }, select: { id: true } })).map((f) => f.id));
+    const 在 = new Set((await tx.entCustomFeeField.findMany({ select: { id: true } })).map((f) => f.id));
     if (新.勾的字段.some((id) => !在.has(id))) return { ok: false as const, error: "勾的费用字段已经不在了，刷新看看" };
     const 行 = await tx.setting.findUnique({ where: { key: 算法设置键 } });
     let 旧: 算法设置 = 默认算法设置;
