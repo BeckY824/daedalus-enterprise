@@ -135,7 +135,7 @@ describe("题 1：某人业绩——写清按哪天、哪个金额，没登记�
       expect(d.订单备注没登记签订日期的笔数).toBe(2);
       expect(d.订单备注登记了签订日期的笔数).toBe(1);
       expect(r.summary).toContain("按签约日期算，还没填的暂按点进订单那天");
-      expect(r.summary).toContain("没登记签订日期的 2 笔（共 3 笔）");
+      expect(r.summary).toContain("其中 3 单还没填，共 3 笔");
       expect(d.rows.find((x) => x.label === 乙.name)?.value).toBe(143000);
     }
   });

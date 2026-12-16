@@ -426,7 +426,8 @@ export async function 改节点(
     // 企业版线索验证（P12）在等复核 / 等销售处理：别从这里绕过去（lead-verify.ts 带 验证放行 进来）
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
     if (等着) return { ok: false as const, error: 等着 };
-    const 字典 = 字典of(企业版(), 企业版() ? 规则.阶段.出口叫法 : null);
+    const 是企业版 = 企业版();
+    const 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧客户端交上来的旧名（企业版 验收交付、成功交付）按新名存；库里存着旧名的项目也先对到新名再比变没变（企业版 10-31 改名）
     到 = 本套位置({ ...到, result: 到.result || null }, 字典);
     const result = 到.result || null;
@@ -495,7 +496,7 @@ export async function 改节点(
     }
     // 188 / 193：手动推进到订单要有签约日期；没填的话在推进那个弹窗里填（选项.签约日期，只日期、不能是未来），不用回详情；已在订单的空着不挡
     let 弹窗签约: Date | null = null;
-    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) {
+    if (是企业版 && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) {
       const 认 = 认签约日期(选项?.签约日期, new Date());
       if (!认.ok) return { ok: false as const, error: 认.error };
       if (!认.值) return { ok: false as const, error: 进订单要签约日期话 };
