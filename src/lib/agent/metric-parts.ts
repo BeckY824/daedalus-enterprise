@@ -12,6 +12,8 @@ import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
 import { 数未填签约日期 } from "../project/home-cards-db";
+import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
+import { 起算说明话 } from "../enterprise/stats-start-pure";
 import type { 签约组成 } from "../report-run";
 import type { QuerySpec } from "../report-query";
 
@@ -52,6 +54,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 笔 = [...组成.笔们].sort((a, b) => (多币 ? (币数.get(b.币种 ?? "") ?? 0) - (币数.get(a.币种 ?? "") ?? 0) || (a.币种 ?? "").localeCompare(b.币种 ?? "") : 0) || (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
   const 列 = 笔.slice(0, 组成上限);
   const 没算 = 谁 && 签约日期开着() ? await 没算进业绩数(谁.我) : 0;
+  const 起算话 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
   const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
   const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
   const 客户名们 = new Map(客户们.map((c) => [c.id, c]));
@@ -66,7 +69,8 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
     项目上没填签约日期的笔数: 组成.没填签约日期 ?? 0,
     没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单暂按进订单那天算（还没填签约日期）；要补上请对应的负责人在项目详情里填「签约日期」` : "进了订单的这些单都填了签约日期",
     没算进业绩的笔数: 没算,
-    没算进业绩的说明: 没算 ? `另有 ${没算} 单（你看得到的订单阶段老订单，导入时就在订单、没有进订单记录）没填签约日期，${没算} 单没算进业绩；填了签约日期才会算，不分时间段` : "订单阶段的老订单都已填签约日期，没有漏算的",
+    没算进业绩的说明: 没算 ? `另有 ${没算} 单（你看得到的订单阶段老订单，导入时就在订单、没有进订单记录）没填签约日期，${没算} 单没算进业绩；填了签约日期才会算，不分时间段${起算话}` : "订单阶段的老订单都已填签约日期，没有漏算的",
+    ...(起算话 ? { 起算说明: 起算话.replace(/^；/, "") } : {}),
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),

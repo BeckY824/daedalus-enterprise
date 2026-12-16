@@ -240,7 +240,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     orderBy: { at: "asc" },
   })).map(按签约日落);
   // 193：老订单（现在在订单、没有商机→订单留痕、填了签约日期）补了日期也算，落在签约日期那天；一个项目只数一次（它没有留痕，不会重复）
-  const 老 = await prisma.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 客户筛), select: 项目选 });
+  const 老 = await prisma.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 客户筛, 项目起算), select: 项目选 });
   const 变 = [...留痕们, ...老.map((p) => ({ at: 老订单当留痕(p).at, project: p }))].sort((a, b) => a.at.getTime() - b.at.getTime());
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
