@@ -1,0 +1,175 @@
+/**
+ * 飞书聊天先由系统按对方昵称定客户，AI 只写要点（T-0487 A）。
+ *
+ * 真接口对照（12-16）：把聊天原样给 AI 0/8 出跟进卡；让 AI 自己找客户 6/8（会拿我方昵称去搜）；系统先定客户再让 AI 写要点 8/8。
+ *  - 昵称：去表情、首尾空白，中间空格并成一个、不删；NFC；比对不分大小写和全半角；
+ *  - 排除我方：系统姓名 + 这位发送人以前成功写入的聊天里每次都出现、又从没对上过客户的昵称（从他自己的入站行推，没有就不猜）；
+ *    聊天里只剩一个对方时才许自动定；
+ *  - 「唯一」：本人负责、不在公海的客户里，客户名 / 简称 / 联系人名完全同名的只有一位；同事名下或公海里另有同名的不影响；
+ *  - 昵称里带完整手机号：按号码认，只认本人看得到的（带范围的 prisma），唯一且不在公海才算；
+ *  - 其余给候选（最多 5 位）：本人负责 → 同事 → 公海；同档里完全同名在前、包含在后。
+ * 一律走带范围的 prisma：看不到的客户不露、不当候选。纯查询，不写库，不看日期。
+ */
+import { prisma } from "@/lib/prisma";
+import type { Proposal } from "@/lib/agent/proposals";
+import { 读卡片态 } from "./feishu-card-flow";
+import { 在公海的客户们 } from "./phone-mask";
+import type { 微信条 } from "./wechat-zip";
+
+/** 昵称规整（展示 / 搜索用）：去表情、首尾空白，中间空白并成一个空格，NFC */
+export function 规整昵称(s: string): string {
+  return s
+    .replace(/[\p{Extended_Pictographic}‍️]/gu, "")
+    .normalize("NFC")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+/** 比对键：规整后再 NFKC（全半角）+ 小写；空格仍只留一个 */
+export const 比对键 = (s: string | null | undefined): string => 规整昵称(s ?? "").normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
+
+const 号码们 = (s: string): string[] => {
+  const 去 = s.normalize("NFKC").replace(/[\s\-—–.]/g, "");
+  return [...new Set([...去.matchAll(/(?<!\d)1[3-9]\d{9}(?!\d)/g)].map((m) => m[0]))];
+};
+
+export type 定客户结果 =
+  | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码" }
+  | { 种: "候选"; 候选: string[] }
+  | { 种: "不定" };
+
+export type 定客户入 = {
+  条: 微信条[] | null;
+  我: { id: string; name: string };
+  /** 发送人的飞书号：推「我方昵称」用 */
+  发送人号: string;
+};
+
+type 客行 = { id: string; name: string; shortName: string | null; phone: string; salesOwnerId: string; contacts: { name: string; phone: string | null }[] };
+const 选 = { id: true, name: true, shortName: true, phone: true, salesOwnerId: true, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } } as const;
+
+const 名们of = (c: 客行): string[] => [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].map(比对键).filter(Boolean);
+const 同名 = (c: 客行, 键: string): boolean => 名们of(c).some((n) => n === 键);
+const 包含 = (c: 客行, 键: string): boolean => 名们of(c).some((n) => n !== 键 && n.includes(键));
+
+/** 这位发送人的「我方昵称」：以前成功写入的聊天（至少两条、且落在两位以上不同客户）里每次都出现、又从没对上过那几位客户的昵称 */
+export async function 推我方昵称(发送人号: string): Promise<Set<string>> {
+  if (!发送人号) return new Set();
+  const 行们 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", senderExternalId: 发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
+    orderBy: { receivedAt: "desc" },
+    take: 20,
+    select: { draftJson: true, customerId: true },
+  });
+  const 有条 = 行们.map((r) => ({ 客 : r.customerId as string, 条: 读卡片态(r.draftJson)?.条 ?? null })).filter((x) => x.条 && x.条.length);
+  if (有条.length < 2 || new Set(有条.map((x) => x.客)).size < 2) return new Set();
+  const 客们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(有条.map((x) => x.客))] } }, select: 选 });
+  const 对上过 = new Set<string>();
+  const 各次 = 有条.map((x) => {
+    const 名集 = new Set((x.条 ?? []).map((t) => 比对键(t.谁)).filter(Boolean));
+    const 客 = 客们.find((c) => c.id === x.客);
+    if (客) for (const n of 名们of(客)) if (名集.has(n)) 对上过.add(n);
+    return 名集;
+  });
+  const 每次都在 = [...各次[0]].filter((n) => 各次.every((s) => s.has(n)));
+  return new Set(每次都在.filter((n) => !对上过.has(n)));
+}
+
+const 变体们 = (原: string): string[] => [...new Set([原, 原.normalize("NFKC"), 原.normalize("NFKC").toLowerCase()].filter((v) => v.length >= 1))];
+
+/** 粗筛：名字里含昵称（几种写法）的客户，只在带范围的 prisma 里查 */
+async function 按名粗筛(昵称: string): Promise<客行[]> {
+  const 出 = new Map<string, 客行>();
+  for (const v of 变体们(昵称)) {
+    const 批 = await prisma.customer.findMany({
+      where: { deletedAt: null, OR: [{ name: { contains: v } }, { shortName: { contains: v } }, { contacts: { some: { deletedAt: null, name: { contains: v } } } }] },
+      select: 选,
+      take: 200,
+    });
+    for (const c of 批) 出.set(c.id, c);
+  }
+  return [...出.values()];
+}
+async function 按号粗筛(号: string): Promise<客行[]> {
+  const 批 = await prisma.customer.findMany({
+    where: { deletedAt: null, OR: [{ phone: { contains: 号 } }, { contacts: { some: { deletedAt: null, phone: { contains: 号 } } } }] },
+    select: 选,
+    take: 50,
+  });
+  return 批.filter((c) => 号码们(c.phone).includes(号) || c.contacts.some((x) => 号码们(x.phone ?? "").includes(号)));
+}
+
+/** 按昵称定客户。出错的话调用方当「不定」 */
+export async function 按昵称定客户(入: 定客户入): Promise<定客户结果> {
+  if (!入.条 || !入.条.length) return { 种: "不定" };
+  const 我键 = 比对键(入.我.name);
+  const 我方 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
+  const 对方们 = new Map<string, string>(); // 键 → 规整昵称
+  for (const t of 入.条) {
+    const 名 = 规整昵称(t.谁);
+    const 键 = 比对键(名);
+    if (!键 || 键 === 我键 || 我方.has(键) || 键 === "对方" || 键 === "我" || [...键].length < 2) continue;
+    if (!对方们.has(键)) 对方们.set(键, 名);
+  }
+  if (!对方们.size) return { 种: "不定" };
+  const 单一 = 对方们.size === 1;
+
+  type 档 = { c: 客行; 档: 0 | 1 | 2; 同: boolean };
+  const 全: 档[] = [];
+  const 见 = new Set<string>();
+  const 加 = (c: 客行, 同名了: boolean) => { if (!见.has(c.id)) { 见.add(c.id); 全.push({ c, 档: 0, 同: 同名了 }); } else if (同名了) 全.find((x) => x.c.id === c.id)!.同 = true; };
+
+  let 号码唯一: { c: 客行 } | null = null;
+  for (const [键, 昵称] of 对方们) {
+    const 号们 = 号码们(昵称);
+    if (号们.length) {
+      const 找到: 客行[] = [];
+      for (const 号 of 号们) for (const c of await 按号粗筛(号)) if (!找到.some((x) => x.id === c.id)) 找到.push(c);
+      for (const c of 找到) 加(c, true);
+      if (单一 && 号们.length === 1 && 找到.length === 1) 号码唯一 = { c: 找到[0] };
+      // 号码以外的名字部分照样当名字找（同位置 候选）
+      const 余 = 比对键(号们.reduce((s, h) => s.replace(h, ""), 昵称.normalize("NFKC").replace(/[\s\-—–.]/g, "")));
+      if (!余 || [...余].length < 2) continue;
+    }
+    for (const c of await 按名粗筛(键)) {
+      if (同名(c, 键)) 加(c, true);
+      else if (包含(c, 键)) 加(c, false);
+    }
+  }
+  if (!全.length) return { 种: "不定" };
+
+  const 公海 = await 在公海的客户们(全.map((x) => x.c.id));
+  for (const x of 全) x.档 = 公海.has(x.c.id) ? 2 : x.c.salesOwnerId === 入.我.id ? 0 : 1;
+
+  if (单一) {
+    if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码" };
+    const 键 = [...对方们.keys()][0];
+    const 本人同名 = 全.filter((x) => x.档 === 0 && x.同 && 同名(x.c, 键));
+    if (本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称" };
+  }
+  const 序 = [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
+  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id) };
+}
+
+/** 系统定了客户后，把 AI 出的卡归到这位：跟进卡一律换成这位（没出就用兜底卡）；待办卡跟着换；别种卡丢掉。返回 [卡们, AI有没有整理出要点] */
+export function 归位到定客户(卡们: Proposal[], 客户: { id: string; 名: string }, 原文: string): { 卡们: Proposal[]; AI出了要点: boolean } {
+  const 跟进们 = 卡们.filter((c) => c.kind === "add_followup");
+  const 要点 = (c: Proposal | undefined) => String((c as { content?: string } | undefined)?.content ?? "").trim();
+  const 好 = 跟进们.find((c) => 要点(c));
+  const 待办们 = 卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 客户.id, customerName: 客户.名 }) as unknown as Proposal);
+  if (好) {
+    const 卡 = { ...好, customerId: 客户.id, customerName: 客户.名 } as unknown as Proposal;
+    return { 卡们: [卡, ...待办们], AI出了要点: true };
+  }
+  const 兜底 = {
+    id: "feishu-fallback",
+    kind: "add_followup",
+    customerId: 客户.id,
+    customerName: 客户.名,
+    type: "WECHAT",
+    title: "",
+    content: `（AI 没整理出要点，以下是聊天原文）\n${原文}`.slice(0, 2000),
+    occurredAt: "",
+    reason: "飞书转来的聊天记录",
+  } as unknown as Proposal;
+  return { 卡们: [兜底, ...待办们], AI出了要点: false };
+}
