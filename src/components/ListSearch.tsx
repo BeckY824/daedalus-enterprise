@@ -48,7 +48,7 @@ export default function ListSearch({
   const [草稿, set草稿] = useState<string | null>(null);
   useEffect(() => {
     const g = 筛;
-    if (草稿 === null) { if (!g.忙() || g.是外部改的(value)) g.外部改(value); return; }
+    if (草稿 === null) { if (!g.忙()) g.外部改(value); return; }
     if (value === 草稿) return;
     if (g.忙()) {
       // 上一个词的回包：框里的字不动，父页的值拉回草稿

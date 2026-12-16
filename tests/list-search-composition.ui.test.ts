@@ -16,7 +16,7 @@ beforeAll(async () => {
     import React,{useState} from 'react';import {createRoot} from 'react-dom/client';
     import ListSearch from '@/components/ListSearch';
     function P(){const [q,setQ]=useState('');window.__外部=(v)=>setQ(v);
-      return <div><ListSearch value={q} onChange={setQ} onSearch={(v)=>{(window.__发||=[]).push(v)}} placeholder="搜"/><button id="别处">别处</button></div>;}
+      return <div><ListSearch value={q} onChange={setQ} onSearch={(v)=>{(window.__发||=[]).push(v)}} placeholder="搜"/><button id="别处">别处</button><button id="重置" onClick={()=>{(window.__发||=[]).push('重置');setQ('')}}>重置</button></div>;}
     createRoot(document.getElementById('root')).render(<P/>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
@@ -134,17 +134,19 @@ it("搜两次后光标不离开框、按浏览器后退：框里的词跟着回�
   } finally { await page.close(); }
 });
 
-it("刚打完字、停顿没到就点重置：重置生效，没发出的字不再发", async () => {
+for (const 先搜 of [false, true]) it(`刚打完字、停顿没到就点重置（${先搜 ? "之前搜过" : "之前没搜过"}）：重置是最后一下，字不再回来`, async () => {
   const { page, errors, 发, 值 } = await 开();
   try {
-    await page.keyboard.type("zz");
-    await page.waitForTimeout(450);
+    if (先搜) { await page.keyboard.type("zz"); await page.waitForTimeout(450); }
     await page.keyboard.type("y");
-    // 同一下里先失焦、再由页面改值（真实点击重置的顺序）
-    await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); (window as unknown as W).__外部(""); });
-    await page.waitForTimeout(500);
+    await page.locator("#重置").click();
+    await page.waitForTimeout(600);
     expect(await 值()).toBe("");
-    expect(await 发()).toEqual(["zz"]);
+    expect((await 发()).at(-1)).toBe("重置");
+    await page.getByPlaceholder("搜").click();
+    await page.keyboard.type("y");
+    await page.waitForTimeout(450);
+    expect((await 发()).at(-1)).toBe("y");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
