@@ -37,6 +37,8 @@ export type 导出行 = {
   extra?: 外贸档案 | null;
   /** 客户编号（迁移 146，11-17 PR-1）：导出写 NO.00012，回填前没有编号的留空 */
   customerNo?: number | null;
+  /** 建档（入库）时间 ISO（E-1196：导出不按起算日截，加一列建档时间让人自己看）；导入端当只读列 */
+  createdAt?: string | null;
   /** 这位的联系人上一共挂了几张图片（D-24；企业版联系人附件：名片原图等，10-28）。图片不进 Excel，只写张数 */
   附件数?: { 联系人?: number } | null;
 };
@@ -65,6 +67,8 @@ export function 拆导出渠道(全称: string | null | undefined, 触点?: stri
  */
 export const 编号列 = (b: Pick<BusinessConfig, "customer">) => `${b.customer}编号`;
 export const 系统ID列 = "系统 ID";
+export const 建档时间列 = "建档时间";
+const 建档时间格 = (r: { createdAt?: string | null }) => (r.createdAt ? fmtDateTime(r.createdAt) : "");
 
 export function 客户导出表(rows: 导出行[], b: BusinessConfig, 隐藏负责人 = false, 渠道两层 = false): { head: string[]; body: string[][] } {
   /*
@@ -74,13 +78,13 @@ export function 客户导出表(rows: 导出行[], b: BusinessConfig, 隐藏负�
   if (外贸精简(b)) {
     const 金额 = (r: 导出行) => 签约各币(r).filter((x) => x.合计 > 0).map((x) => `${x.币种} ${x.合计}`).join(" · ");
     return {
-      head: [`${b.customer}姓名`, "联系电话", b.fields.school, b.fields.major, b.fields.grade, "国家", "WhatsApp", "微信", "邮箱", "来源", "客户等级", "官网", "阿里国际站 ID", "跟进状态", "决策状态", `${签约叫(b)}金额`, ...(隐藏负责人 ? [] : ["销售负责人"]), "图片张数", "备注", 编号列(b)],
+      head: [`${b.customer}姓名`, "联系电话", b.fields.school, b.fields.major, b.fields.grade, "国家", "WhatsApp", "微信", "邮箱", "来源", "客户等级", "官网", "阿里国际站 ID", "跟进状态", "决策状态", `${签约叫(b)}金额`, ...(隐藏负责人 ? [] : ["销售负责人"]), "图片张数", "备注", 编号列(b), 建档时间列],
       body: rows.map((r) => [
         r.name, r.phone, r.school ?? "", r.major ?? "", r.grade ?? "",
         r.extra?.country ?? "", r.extra?.whatsapp ?? "", r.extra?.wechat ?? "", r.extra?.email ?? "", r.extra?.source ?? "",
         r.extra?.level ?? "", r.extra?.website ?? "", r.extra?.alibabaId ?? "",
         statusLabel(b, r.followStatus), statusLabel(b, r.decisionStatus), 金额(r), ...(隐藏负责人 ? [] : [r.salesOwnerName]), 附件个数说法(r.附件数), r.remark ?? "",
-        客户编号文字(r.customerNo) ?? "",
+        客户编号文字(r.customerNo) ?? "", 建档时间格(r),
       ]),
     };
   }
@@ -89,7 +93,7 @@ export function 客户导出表(rows: 导出行[], b: BusinessConfig, 隐藏负�
     不会变成「某某：…」并进别处（2026-10-04 J-073）
   */
   // 姓名那一列跟叫法走（L-057：叫「学员」的库导出来还写「客户姓名」）；导入的别名认 `${b.customer}姓名`，导回来照样认得
-  const head = [`${b.customer}姓名`, "联系电话", b.fields.school, b.fields.major, b.fields.grade, "推荐人", "渠道归属", ...(渠道两层 ? ["主渠道", "子渠道"] : []), "跟进状态", "决策状态", "预计签约", "签约金额", ...(隐藏负责人 ? [] : ["销售负责人", "渠道负责人"]), "图片张数", "备注", 编号列(b)];
+  const head = [`${b.customer}姓名`, "联系电话", b.fields.school, b.fields.major, b.fields.grade, "推荐人", "渠道归属", ...(渠道两层 ? ["主渠道", "子渠道"] : []), "跟进状态", "决策状态", "预计签约", "签约金额", ...(隐藏负责人 ? [] : ["销售负责人", "渠道负责人"]), "图片张数", "备注", 编号列(b), 建档时间列];
   const body = rows.map((r) => [
     r.name, r.phone, r.school ?? "", r.major ?? "", r.grade ?? "",
     r.referrerName ?? "", r.attributionName ?? "",
@@ -102,7 +106,7 @@ export function 客户导出表(rows: 导出行[], b: BusinessConfig, 隐藏负�
     // 图片不进 Excel（D-24），写明联系人上挂了几张；导回来这列不收（lib/import/plan.ts 自家导出只读列）
     附件个数说法(r.附件数),
     r.remark ?? "",
-    客户编号文字(r.customerNo) ?? "",
+    客户编号文字(r.customerNo) ?? "", 建档时间格(r),
   ]);
   return { head, body };
 }

@@ -246,7 +246,7 @@ describe("导出：xlsx 两张表，带跟进记录", () => {
     // 末列客户编号（11-17 客户抬头 PR-1b）：表头跟叫法走，和客户表那格同一写法，没编号留空
     expect(跟.head.slice(1)).toEqual(["联系电话", "时间", "方式", "标题", "内容", "状态", "记录人", `${b.customer}编号`]);
     expect(跟.body.map((x) => x.at(-1))).toEqual(["", "NO.00012", "NO.00012"]);
-    expect(客.body.find((x) => x[0] === "A")?.at(-1)).toBe("NO.00012");
+    expect(客.body.find((x) => x[0] === "A")?.at(-2)).toBe("NO.00012");
   });
 
   it("外贸导出的第一张表原样导回来：国家、WhatsApp、邮箱、来源各落各的格，不进备注", async () => {
