@@ -1,7 +1,7 @@
 "use client";
 
 import { createElement } from "react";
-import { Modal } from "antd";
+import { Modal, message } from "antd";
 import dayjs from "dayjs";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 进订单要签约日期话, 取消推进话 } from "@/lib/project/sign-date";
@@ -22,7 +22,7 @@ function 问签约日期(): Promise<string | null> {
         "aria-label": "签约日期", style: { width: "100%" }, disabledDate: (x: dayjs.Dayjs) => x.isAfter(dayjs(), "day"),
         onChange: (d: unknown) => { 值 = d ? (d as dayjs.Dayjs).format("YYYY-MM-DD") : null; },
       }),
-      onOk: () => { if (!值) return Promise.reject(new Error("先选签约日期")); done(值); },
+      onOk: () => { if (!值) { message.warning("先选签约日期"); return Promise.reject(new Error("先选签约日期")); } done(值); },
       onCancel: () => done(null),
     });
   });

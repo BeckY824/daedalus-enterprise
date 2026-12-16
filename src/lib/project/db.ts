@@ -490,7 +490,7 @@ export async function 改节点(
         return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
       }
     }
-    /* 188 / 193：进订单要签约日期 */ const 签约 = 进订单签约(是企业版 && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单", p.signDate, 选项?.签约日期, new Date(), (字段) => 改不了的话(级别, 字段 as ["商机金额"])); if ("error" in 签约) return { ok: false as const, error: 签约.error };
+    /* 188 / 193：进订单要签约日期 */ const 签约 = 进订单签约(是企业版 && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单", p.signDate, 选项?.签约日期, new Date()); if ("error" in 签约) return { ok: false as const, error: 签约.error };
     let 类别: string | null = null, 备注: string | null = null;
     if (result === "异常状态") {
       类别 = String(异常?.categoryId);

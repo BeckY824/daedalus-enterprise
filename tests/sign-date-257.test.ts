@@ -130,3 +130,26 @@ describe("257-3：选了人 / 批次后，说明里的 N = 链接点开的条数
     expect((await 顶条(管, { f: "month-won", batch: "-batch-a" }))?.n).toBe(2);
   });
 });
+
+describe("257-4：能推进、但「商机金额」不可改的人，推进到订单时能填签约日期", () => {
+  const 商机 = async (owner: 人) => (await prisma.project.create({ data: { name: "商机一单", customerId: 客户, ownerId: owner.id, creatorId: owner.id, phase: "商机", node: "首款到账", amount: 100, currency: "CNY" } })).id;
+  const 到 = { phase: "订单", node: "生产备货" };
+  it("商机金额只能看：改节点带签约日期推进成功并写上；存签约日期（别处）仍拦；只读管理员 / 别人的项目仍拦", async () => {
+    const { 改节点 } = await import("@/lib/project/db");
+    const { 存签约日期 } = await import("@/lib/project/sign-date-db");
+    const { 字段权限key } = await import("@/lib/enterprise/field-perm");
+    const { 规则 } = await import("@/lib/enterprise/rules");
+    await setSetting(规则.字段权限.key, true); await setSetting(字段权限key, { 商机金额: { sales: "看" } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const id = await 商机(甲);
+    const r = await 以(甲, () => 改节点(甲, id, 到, undefined, { 签约日期: "2001-06-02" }));
+    expect(r).toMatchObject({ ok: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id } })).signDate?.getTime()).toBe(日("2001-06-02").getTime());
+    const 另 = await 商机(甲);
+    const 改 = await 以(甲, () => 存签约日期(甲, 另, "2001-06-03"));
+    expect(改.ok).toBe(false); // 别处改签约日期的权限不变：仍要商机金额可改
+    const 别人的 = await 商机(乙);
+    expect(await 以(甲, () => 改节点(甲, 别人的, 到, undefined, { 签约日期: "2001-06-02" }))).toMatchObject({ ok: false });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 别人的 } })).phase).toBe("商机");
+  });
+});

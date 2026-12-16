@@ -79,12 +79,12 @@ export function 认签约日期(输入: unknown, 现在: Date): { ok: true; 值:
 /** 页面上显示的北京日 */
 export const 签约日显示 = (d: Date | null | undefined): string | null => (d ? beijingDay(d) : null);
 
-/** 手动推进到订单时的签约日期关：项目上没有就看推进弹窗里填的（不能是未来、要有「商机金额」字段权限）；要 = false 或项目上已有 = 不用管 */
-export function 进订单签约(要: boolean, 已有: Date | null, 输入: unknown, 现在: Date, 挡: (字段: string[]) => string | null): { error: string } | { 值: Date | null } {
+/** 手动推进到订单时的签约日期关：项目上没有就看推进弹窗里填的（不能是未来；257：不再要「商机金额」可改，能推进就能填）；要 = false 或项目上已有 = 不用管 */
+export function 进订单签约(要: boolean, 已有: Date | null, 输入: unknown, 现在: Date): { error: string } | { 值: Date | null } {
   if (!要 || 已有) return { 值: null };
   const 认 = 认签约日期(输入, 现在);
   if (!认.ok) return { error: 认.error };
   if (!认.值) return { error: 进订单要签约日期话 };
-  const 不能 = 挡(["商机金额"]);
-  return 不能 ? { error: 不能 } : { 值: 认.值 };
+  // 257：推进到订单这一下，能推进的人就能填签约日期（不再要「商机金额」可改）；别处改签约日期（存签约日期）的权限不变
+  return { 值: 认.值 };
 }
