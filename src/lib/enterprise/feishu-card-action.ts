@@ -22,6 +22,8 @@ import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 挑客户写入 } from "./feishu-inbox";
+import { 短沟通提示 } from "./tri-state-detail";
+import { 二期无效原因, 无效原因话 } from "./tri-state-quota";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
@@ -492,6 +494,12 @@ async function 真改内容(我: SessionUser, 跟进id: string, 新内容: strin
   return String((r as { error?: string }).error ?? "没改成");
 }
 
+/** 这条已存、但不算有效沟通（二期三条 + 整词重复）：飞书没有弹窗，卡上写一句（T-0460）；判不出 / 算有效 = 不写 */
+async function 未计入话of(跟进id: string): Promise<{ 未计入话?: string }> {
+  const 因 = await 短沟通提示(跟进id).catch(() => null);
+  return 因 && 二期无效原因.includes(因) ? { 未计入话: `这条已保存，但不算有效沟通（${无效原因话[因]}），不会重置超时计时` } : {};
+}
+
 async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: 回调, 我: SessionUser, 依赖: 回调依赖, 写卡: (c: Proposal) => Promise<ApplyResult>, 要点: string = 态.要点, 项目id?: string, 现在: number = Date.now()): Promise<结果> {
   const r = await 挑客户写入({ id: 我.id }, 入站id, 客户id, 写卡, 项目id);
   if (!r.ok) {
@@ -520,6 +528,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
     写入内容: f?.content ?? "",
     待办卡: 态.待办卡.map((c) => ({ ...c, customerId: 客户id }) as Proposal),
     ...(await 记到哪个项目(跟进id).then((名) => (名 ? { 记到项目: 名 } : {}), () => ({}))),
+    ...(await 未计入话of(跟进id)),
   };
   delete (基 as { 项目?: unknown }).项目;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）

@@ -94,7 +94,7 @@ export function 占位式沟通(内容: string, 词们: readonly string[] = 默�
  * 判定词表：占位词表本身，数组上可挂一份敷衍短句词表（P-沟通-16 ②，读占位词 读出来时一起挂上，
  * 这样所有已经把占位词表递进来的地方（拨钟、额度、超时提醒、提示）不用改签名就一起认后台改的敷衍词）
  */
-export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null; 首条?: 首条门槛 | null };
+export type 判定词表 = readonly string[] & { 敷衍?: readonly string[]; 二期起?: Date | null; 首条?: 首条门槛 | null; 整词起?: Date | null };
 /**
  * E-843 首条有效统一尺子：新门槛（中文最少字数、英文最少词数、附件认法）只对 createdAt ≥ 起 的沟通生效，历史沟通照老门槛（4 字 / 2 词）判，不重判。
  * 「起」存在 Setting 首条起键（上线步骤预写，读路径不写库）；没存 = 不启用（全部照老门槛）。字数、词数、附件认法各一个设置项
@@ -112,6 +112,11 @@ export const 首条默认词数 = 5;
  * 没有这个键 / 存坏了 = 二期未启用，新三条都不生效；有启用时刻而调用方没传 写入（正在填的新内容）= 生效
  */
 export const 二期起键 = "entMeaninglessP2StartAt";
+/**
+ * 整词重复（T-0460，E-1358 选 A）启用时刻：「测试测试测试」这类整词反复凑字数，只对 createdAt ≥ 这个时刻的沟通生效，更早写入的沟通永远不重判（拨钟、额度、未计入标都不变）。
+ * 存在 Setting 这个键（ISO 时刻字符串），由上线步骤预写（scripts/ent-whole-word-start.ts，读路径不写库）；没有 / 存坏了 = 不启用
+ */
+export const 整词起键 = "entWholeWordRepeatStartAt";
 /** 把后台敷衍词挂到占位词数组上（客户端拿到的是两个分开的数组，判定用同一个函数） */
 export const 带敷衍词 = (占位词: readonly string[] | undefined, 敷衍词: readonly string[] | undefined): 判定词表 =>
   Object.defineProperty([...(占位词 ?? [])], "敷衍", { value: 敷衍词 ?? 默认敷衍词, enumerable: false });
@@ -119,12 +124,13 @@ export const 带敷衍词 = (占位词: readonly string[] | undefined, 敷衍词
  * 词表挂属性（不可枚举）：展开新建数组会丢掉挂在原数组上的 敷衍 / 二期起 / 首条，所以拼词表一律走这两个，
  * 前端（客户端拿到的是拆开的数组）和服务端才会得到同一个判定结果（E-843 审查必改 1：前端曾因此不判凑字、敷衍）
  */
-export const 挂词表属性 = <K extends "敷衍" | "二期起" | "首条">(表: 判定词表, 键: K, 值: NonNullable<判定词表[K]>): 判定词表 =>
+export const 挂词表属性 = <K extends "敷衍" | "二期起" | "首条" | "整词起">(表: 判定词表, 键: K, 值: NonNullable<判定词表[K]>): 判定词表 =>
   Object.defineProperty(表, 键, { value: 值, enumerable: false, configurable: true, writable: true });
 export const 抄词表 = (原: 判定词表 | undefined, 补首条?: 首条门槛): 判定词表 => {
   let 表: 判定词表 = [...(原 ?? 默认占位词)];
   if (原?.敷衍) 表 = 挂词表属性(表, "敷衍", 原.敷衍);
   if (原?.二期起) 表 = 挂词表属性(表, "二期起", 原.二期起);
+  if (原?.整词起) 表 = 挂词表属性(表, "整词起", 原.整词起);
   const 首 = 补首条 ?? 原?.首条;
   if (首) 表 = 挂词表属性(表, "首条", 首);
   return 表;
@@ -195,6 +201,26 @@ export function 二期生效(选: 沟通判定选项): boolean {
   return Number.isNaN(t) || t >= 起.getTime();
 }
 
+/** 整词重复生效吗：已存的沟通传写入时间（createdAt），早于启用时刻的照旧不判；没有启用时刻 = 不启用 */
+export function 整词重复生效(选: 沟通判定选项): boolean {
+  const 起 = 选.占位词?.整词起;
+  if (!起) return false;
+  if (选.写入 === null || 选.写入 === undefined) return true;
+  const t = new Date(选.写入).getTime();
+  return Number.isNaN(t) || t >= 起.getTime();
+}
+/** 整词重复：去杂后整条是同一个 ≥2 字的词原样重复 ≥2 遍（「测试测试测试」「你好你好」）；单字重复归 反复凑字，夹了别的字的（「好的好的，明天下午三点来看样」）不算 */
+export function 整词重复(原: string): boolean {
+  const 字们 = [...去杂(原)];
+  const n = 字们.length;
+  for (let L = 2; L * 2 <= n; L++) {
+    if (n % L) continue;
+    const 词 = 字们.slice(0, L).join("");
+    if (词.repeat(n / L) === 字们.join("")) return true;
+  }
+  return false;
+}
+
 /** ① 同一个字反复凑字数：去杂后只有一种字（至少 2 个），或英文只是同一个单词反复 */
 function 反复凑字(原: string): boolean {
   const s = 去杂(原);
@@ -233,21 +259,24 @@ function 老无效原因of(内容: string | null | undefined, 选: 沟通判定�
  * 一条沟通为什么不算有效沟通（和 有内容的沟通 同一套判定，算有效回 null）。拨钟、回满额度、保存后的提示、列表上的标、统计都认这一处。
  * 二期（P-沟通-16）：① 反复凑字 ② 只有敷衍短句 ③ 重复上一条（选.重复上一条 由调用方算好传入）。AI 起草的不按 ①②（以生成结果判），③ 照认
  */
-export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短" | "凑字" | "敷衍短句" | "重复上一条";
+export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短" | "凑字" | "敷衍短句" | "重复上一条" | "整词重复";
 /** 二期新加的三条：放行能存、不拦 */
-export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条"];
+export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条", "整词重复"];
 export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   // E-843：带录音 / 通话记录 / 转发的聊天记录文件直接算有效（复制文字 + 新录音也算），不再判凑字、敷衍、重复（审查必改 2）
   if (附件算有效(选)) return null;
   const 老 = 老无效原因of(内容, 选);
   if (老) return 老;
   const 首生效 = 首条生效(选);
-  if (!二期生效(选)) return 首生效 && 选.重复上一条 ? "重复上一条" : null; // E-843：复制不算跟着首条启用时刻走，不依赖二期开关
   const 原 = (内容 ?? "").trim();
-  if (!选.AI生成) {
+  const 二期 = 二期生效(选);
+  if (二期 && !选.AI生成) {
     if (反复凑字(原)) return "凑字";
     if (只有占位词(去杂(原), 选.占位词?.敷衍 ?? 默认敷衍词)) return "敷衍短句";
   }
+  // 整词重复（T-0460）：自己的启用时刻，不依赖二期开关；只判上线后写入的，更早的沟通不重判
+  if (!选.AI生成 && 整词重复生效(选) && 整词重复(原)) return "整词重复";
+  if (!二期) return 首生效 && 选.重复上一条 ? "重复上一条" : null; // E-843：复制不算跟着首条启用时刻走，不依赖二期开关
   return 选.重复上一条 ? "重复上一条" : null;
 }
 
@@ -282,6 +311,7 @@ export const 短沟通话: Record<无效沟通原因, string> = {
   凑字: `已保存。这条是同一个字反复凑字数。${醒目无效话}`,
   敷衍短句: `已保存。这条只有「好的」「收到」这类敷衍短句。${醒目无效话}`,
   重复上一条: `已保存。这条和你 24 小时内的上一条一字不差。${醒目无效话}`,
+  整词重复: `已保存。这条是同一个词反复凑字数。${醒目无效话}`,
 };
 /** 一条沟通为什么不算有效沟通的那半句（超时未跟进那几句用：保存后的提示、超时提醒 / 收回通知正文，E-259） */
 export const 无效原因话: Record<无效沟通原因, string> = {
@@ -292,6 +322,7 @@ export const 无效原因话: Record<无效沟通原因, string> = {
   凑字: "同一个字反复凑字数",
   敷衍短句: "只有「好的」「收到」这类敷衍短句",
   重复上一条: "和你 24 小时内的上一条一字不差",
+  整词重复: "同一个词反复凑字数",
 };
 /**
  * 超时未跟进计时中的线索上，负责人本人记了一条无效沟通（E-259）：保存后那句提示，不看三态开关（超时转不管三态开着没有都按同一判定）。
@@ -302,7 +333,7 @@ export const 超时短沟通话 = (k: 无效沟通原因): string => `已保存�
  * 保存动作回来的结果里有「超时短沟通」（E-259）就给超时那句，否则有「短沟通」给三态那句（客户端拿去就地提示），都没有回 null。
  * 记沟通的入口（客户详情速记 / 记跟进、项目页、完成计划、回收预警、首页 AI 卡）都认这一处
  */
-const 取原因 = (r: unknown, 键: "超时短沟通" | "短沟通"): 无效沟通原因 | null => {
+const 取原因 = (r: unknown, 键: "超时短沟通" | "短沟通" | "未计入"): 无效沟通原因 | null => {
   const k = r && typeof r === "object" && 键 in r ? (r as Record<string, unknown>)[键] : null;
   return typeof k === "string" && k in 短沟通话 ? (k as 无效沟通原因) : null;
 };
@@ -319,6 +350,12 @@ export const 短沟通话of = (r: unknown): string | null => {
 export const 超时短沟通话of = (r: unknown): string | null => {
   const 超时 = 取原因(r, "超时短沟通");
   return 超时 ? 超时短沟通话(超时) : null;
+};
+
+/** 保存结果里带的「已存但不算有效」原因（弹窗用，T-0460）：只认二期三条 + 整词重复，一期那几条（太短等）照旧只出一行轻提示 */
+export const 未计入of = (r: unknown): 无效沟通原因 | null => {
+  const k = 取原因(r, "超时短沟通") ?? 取原因(r, "短沟通") ?? 取原因(r, "未计入");
+  return k && 二期无效原因.includes(k) ? k : null;
 };
 
 /** 跟进任务、跟进提醒（TASK / REMIND）不算沟通：不判有没有意义、不拦（reply-notice.ts 不是沟通的类型 同一份） */

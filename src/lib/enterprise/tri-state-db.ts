@@ -38,7 +38,7 @@ import { 算三态, 沟通是计时起点, 加天, 起算偏移上限天, 解除
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 换负责人们of, 撤销计次方式, 并上撤销计次, 换人方式, type 换人行 } from "./tri-state-transfer";
 export { 换负责人们of } from "./tri-state-transfer";
-import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
+import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, 额度沟通日of, type 额度候选沟通, 新尺子词表, 历史不算原因话, 无效沟通原因of, type 无效沟通原因, type 历史不算 as 历史不算型, type 动静事件, 暂缓回收次数, 默认占位词, 占位词键, 默认敷衍词, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键, 首条默认字数, 首条默认词数, 规整占位词, type 判定词表, type 沟通附件, 附件认法, 留痕转推后, 最近暂缓回收日, 留痕方式, 自动收回次数, 自动进公海说法, type 留痕行 } from "./tri-state-quota";
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
@@ -330,7 +330,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
  * 二期（P-沟通-16 ②）：同时读敷衍短句词表（敷衍词键），挂在返回的数组上（判定词表.敷衍），
  * 所有把它递给 有内容的沟通 / 无效沟通原因of 的地方（拨钟、额度、提示）一起认，不用改签名
  */
-export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 首条起键, 首条字数键, 首条词数键];
+export const 判定词表键们: readonly string[] = [占位词键, 敷衍词键, 二期起键, 整词起键, 首条起键, 首条字数键, 首条词数键];
 export async function 读占位词(db: Pick<Prisma.TransactionClient, "setting"> = prisma): Promise<判定词表> {
   return 按行造词表(await 分段查(判定词表键们, (段) => db.setting.findMany({ where: { key: { in: 段 } }, select: { key: true, value: true } })));
 }
@@ -358,6 +358,11 @@ export function 按行造词表(行们: readonly { key: string; value: string }[
   // 敷衍词表、二期启用时刻挂在数组上但不可枚举：比较、序列化都只看占位词本身
   const 表 = Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });
   Object.defineProperty(表, "二期起", { value: 起, enumerable: false });
+  // 整词重复启用时刻（T-0460）：同二期起，只读不写；没存 / 存坏了 = 不启用
+  let 整起: Date | null = null;
+  const 整起行 = 行们.find((x) => x.key === 整词起键);
+  if (整起行) { try { const d = new Date(JSON.parse(整起行.value)); if (!Number.isNaN(d.getTime())) 整起 = d; } catch { /* 存坏了：当未启用 */ } }
+  Object.defineProperty(表, "整词起", { value: 整起, enumerable: false });
   // E-843 首条有效新门槛：没存启用时刻 = 不启用（全部照老门槛）。字数、词数坏了 / 小于 1 用默认
   const 数 = (键: string, 默认: number): number => {
     const 行 = 行们.find((x) => x.key === 键);
