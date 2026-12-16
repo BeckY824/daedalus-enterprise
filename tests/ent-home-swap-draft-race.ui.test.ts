@@ -55,7 +55,6 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type Q = { __q: { 现值: { res: (v: unknown) => void }[]; 项目: { res: (v: unknown) => void; id: string }[] } };
 async function open(组: string, 额外: Record<string, unknown> = {}, 宽 = 1280) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://swap.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -65,17 +64,11 @@ async function open(组: string, 额外: Record<string, unknown> = {}, 宽 = 128
   return page;
 }
 const 展开全 = async (page: Page) => { for (const b of await page.locator(".pbat-edit").all()) await b.click(); };
-const 确认钮 = (page: Page) => page.locator(".prop-ok:not([data-testid=swap-all])");
 const 交 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__交") as { kind: string; customerId: string }[] | undefined) ?? []);
 const 等候选 = async (page: Page, n: number) => { await page.waitForFunction((n) => document.querySelectorAll("[data-testid=prop-cand-now]").length === n, n); };
-const 放行 = (page: Page, 队: "现值" | "项目", i: number, 值: unknown) => page.evaluate(([队, i, 值]) => (window as never as Q).__q[队 as "现值"][i as number].res(值), [队, i, 值] as const);
 
 
-const 话 = (page: Page) => page.locator("[data-testid=pbat-swap-note]").innerText();
-const 行标 = (page: Page) => page.locator("[data-testid=pbat-who]").allInnerTexts();
-const 好 = { ok: true, 项目们: [{ id: "j1", name: "项目甲" }], 能建项目: true };
 const 换到 = async (page: Page, 行: number, 号: string, 全 = true) => { await page.locator(".pbat-row").nth(行).locator("[data-testid=prop-cand-pick]", { hasText: 号 }).click(); await 选范围(page, 全); };
-const 项目数 = (page: Page, n: number) => page.waitForFunction((n) => (window as never as Q).__q.项目.length >= n, n);
 
 const 两名 = {};
 
