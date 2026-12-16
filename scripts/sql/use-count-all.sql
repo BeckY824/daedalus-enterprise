@@ -82,6 +82,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-create-channel', 'create', 'Channel'),
   ('audit-update-channel', 'update', 'Channel'),
   ('audit-create-attachment', 'create', 'Attachment'),
+  ('audit-create-attachment', 'update', 'Attachment'),
   ('audit-convert-lead', 'convert', 'Lead'),
   ('audit-update-lead', 'update', 'Lead'),
   ('audit-update-lead', 'update', 'Opportunity'),

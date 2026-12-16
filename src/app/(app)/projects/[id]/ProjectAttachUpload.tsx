@@ -98,7 +98,7 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
           </div>
           {行们.map((r) => (
             <div key={r.key} className="akind-row" data-testid="attach-kind-row" data-state={r.态}>
-              <span className="akind-name" title={r.file.name}>{r.file.name}<span className="muted"> · {读大小(r.file.size)}</span></span>
+              <span className="akind-name">{r.file.name}<span className="muted"> · {读大小(r.file.size)}</span></span>
               <Select className="akind-sel" size="large" aria-label={`${r.file.name} 的类型`} placeholder="选类型" disabled={忙} options={类型选项} value={r.类型}
                 onChange={(v: 附件类型) => 改行(r.key, { 类型: v, 回款: 要选回款(v) ? (r.回款 ?? (回款们.length === 1 ? 回款们[0].id : null)) : null })} data-testid="attach-kind-type" />
               {要选回款(r.类型) && (
