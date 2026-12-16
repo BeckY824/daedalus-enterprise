@@ -21,7 +21,7 @@ import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
-import { 卡可确认, 在换, 写给谁, 项目提示 } from "@/lib/swap-state";
+import { 卡可确认, 在换, 写给谁, 草稿对得上, 项目提示 } from "@/lib/swap-state";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
@@ -361,6 +361,7 @@ export default function ProposalCard({
     自动提交中.current = false;
     const 交时号码签 = 号码签;
     const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
+    发换({ 类: "写中", id: proposal.id }); // 点确认这一刻就同步报给换人状态：重画前不能再换人（等重画后的效果才报，中间那一小段仍能换）
     setState("saving");
     setErr("");
     set回收站号(null);
@@ -382,6 +383,8 @@ export default function ProposalCard({
       const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
+      // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
+      if (能换人 && (!草稿对得上(读换(), proposal.id, draft as { customerId?: string; 现值?: Record<string, string> }) || (draft.kind === "add_followup" && !!draft.projectId && Array.isArray(跟进项目们) && !跟进项目们.some((x) => x.id === draft.projectId)))) { 发换({ 类: "写败", id: proposal.id }); setState("idle"); setErr("客户刚换过，这一下没写，请再点一次确认"); return false; }
       r = await applyProposal(写给 && 可换人的卡(proposal) && 写给 !== 要提交的.customerId ? ({ ...要提交的, customerId: 写给 } as Proposal) : 要提交的, Object.keys(选项).length ? 选项 : undefined);
     } catch (e) {
       setState("idle");

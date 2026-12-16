@@ -83,8 +83,8 @@ function 核(s: 换人态): 换人态 {
   return { 卡们: s.卡们.map((c) => (范围.includes(c.id) ? { ...c, 现: w.目标, 现值值: w.值们[c.id] } : c)), 换: null, 成话: 范围.length > 1 ? `${范围.length} 张都换成了${w.文}` : `换成了${w.文}` };
 }
 
-/** 范围内要取项目的卡，换到的那位还没记过就记成在途（卡里的取项目钩子随后发请求） */
-const 备项目 = (s: 换人态): 换人态 => (s.换 ? { ...s, 卡们: s.卡们.map((c) => (s.换!.范围.includes(c.id) && c.项目 && !c.项目[s.换!.目标] ? { ...c, 项目: { ...c.项目, [s.换!.目标]: "在途" as const } } : c)) } : s);
+/** 范围内要取项目的卡，换到的那位没到过就记成在途（卡里的取项目钩子随后发请求）；上一回失败 / 超时的也重取（取消后再点同一位不直接报失败） */
+const 备项目 = (s: 换人态, 重取失败 = false): 换人态 => (s.换 ? { ...s, 卡们: s.卡们.map((c) => (s.换!.范围.includes(c.id) && c.项目 && (重取失败 ? c.项目[s.换!.目标] !== "到了" : !c.项目[s.换!.目标]) ? { ...c, 项目: { ...c.项目, [s.换!.目标]: "在途" as const } } : c)) } : s);
 
 export function 归约(s: 换人态, e: 事件): 换人态 {
   switch (e.类) {
@@ -97,7 +97,7 @@ export function 归约(s: 换人态, e: 事件): 换人态 {
       if (!她 || !换人钮可点(s, e.来自) || 她.现 === e.目标) return s;
       const 全 = s.卡们.filter((c) => c.可换 && c.写 === "idle" && c.原 === 她.原 && c.现 === 她.现).map((c) => c.id);
       const 范围 = 全.length > 1 ? 全 : [e.来自];
-      return 核(备项目({ ...s, 成话: "", 换: { 令: e.令, 来自: e.来自, 目标: e.目标, 文: e.文, 范围, 阶段: 范围.length > 1 ? "选" : "核对", 值们: {} } }));
+      return 核(备项目({ ...s, 成话: "", 换: { 令: e.令, 来自: e.来自, 目标: e.目标, 文: e.文, 范围, 阶段: 范围.length > 1 ? "选" : "核对", 值们: {} } }, true));
     }
     case "开始":
       return s.换?.阶段 === "选" ? 核(备项目({ ...s, 换: { ...s.换, 令: e.令, 阶段: "核对", 范围: e.全 ? s.换.范围 : [s.换.来自] } })) : s;
@@ -154,6 +154,13 @@ export const 批能确认 = (s: 换人态, 选中: readonly string[]): boolean =
 export const 换人钮可点 = (s: 换人态, id: string): boolean => { const c = 找(s, id); return !!c && c.可换 && c.写 === "idle" && c.候选.态 === "到了"; };
 /** 点确认那一刻这张卡写给谁 */
 export const 写给谁 = (s: 换人态, id: string): string | undefined => 找(s, id)?.现;
+/** 点确认那一刻：草稿里的编号、现值和状态里现在那位是不是同一位；不是就不写（换人落定了但草稿还没跟上） */
+export function 草稿对得上(s: 换人态, id: string, 草稿: { customerId?: string; 现值?: Readonly<Record<string, string>> }): boolean {
+  const c = 找(s, id);
+  if (!c || !c.可换) return true;
+  if (草稿.customerId !== c.现) return false;
+  return !(c.要现值 && c.现值值 && JSON.stringify(草稿.现值 ?? null) !== JSON.stringify(c.现值值));
+}
 export const 项目提示 = (s: 换人态, id: string): "超时" | "失败" | null => { const c = 找(s, id); const t = c?.项目?.[c.现 ?? ""]; return t === "超时" || t === "失败" ? t : null; };
 /** 清单行标签：写的是哪一位；没查到有没有重名的标明「没核对重名」 */
 export function 行标(s: 换人态, id: string): { 文?: string; 没核对重名?: boolean } {

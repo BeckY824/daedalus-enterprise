@@ -182,7 +182,9 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       {proposals.map((p, i) => {
         const c = 况(p);
         const 已写 = c?.状态 === "done";
-        const 摘要 = describeProposal(p, b.customer, 字段表, b);
+        // 换人后摘要里的客户名跟标签、实际写入的是同一位（行标取状态里那位的名字）
+        const 现名 = 行标(换状态, p.id).文?.split(" · ")[0];
+        const 摘要 = describeProposal(现名 && "customerName" in p ? ({ ...p, customerName: 现名 } as Proposal) : p, b.customer, 字段表, b);
         const 开 = 展开.has(p.id);
         /* 写进去的那几张收在「已写入 N 项」那一行里，点「逐项看」才露回执；待确认的照常一行一项 */
         return (
