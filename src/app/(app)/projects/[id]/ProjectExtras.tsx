@@ -27,7 +27,7 @@ import { 记回款, 删回款 } from "../payment-actions";
 import { PayFxLine, PayFxSum } from "./PaymentFx";
 import { PayProof, PayRevokeOnly } from "./PayProof";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
-import { 可选类型 } from "@/lib/project/attach-kind-rules";
+import { 可选类型, 是基础类型 } from "@/lib/project/attach-kind-rules";
 import { ProjectAttachUpload } from "./ProjectAttachUpload";
 import { AttachKindChange } from "./AttachKindChange";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -213,18 +213,24 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
   // 「上传附件」选类型（T-0498）：一块一个，传完各格重读（版本号换了就重挂）；回款凭证 / 发票两类按那边服务端算好的旗
   const [版本, set版本] = useState(0);
   const 可传回款们 = (回款们 ?? []).filter((x) => 凭证 && 回款凭证按钮(凭证.回款.各笔[x.id], 凭证.回款).传凭证).map((x) => ({ id: x.id, 字: `${dayjs(x.paidAt).format("YYYY-MM-DD")} · ${金额(x.amount, x.currency)}` }));
-  const 类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 });
+  // 只读的人（财务名单里的）只多「回款凭证」「发票」两类，没有合同 / 方案 / 验收 / 其它，也没有「改类型」；服务端权限不变
+  const 全类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 });
+  const 类型们 = 只读 ? 全类型们.filter((t) => !是基础类型(t)) : 全类型们;
+  // 传完 / 改完类型：只让各格重读列表（信号变了才读），不整格重挂，正在传的进度不丢
   const 换格 = () => { set版本((v) => v + 1); router.refresh(); };
+  const [推话, set推话] = useState<string | null>(null);
+  const 改完 = (推到?: string[]) => { set推话(推到?.length ? `必填齐了，自动推进到 ${推到.join(" → ")}` : null); 换格(); };
   const 沟通个数 = 沟通们.reduce((n, g) => n + g.附件.length, 0);
   const 合计 = 个数.合同 + 个数.方案 + 个数.验收报告 + 个数.其它 + 沟通个数;
   // 设计语言 D5 · M11-b：「上传」挪到各格小标题右边、「单个最多 20 MB」整卡写一次、每格能拖进来
   return (
     <Card title={计数题("项目附件", 合计)} className="proj-att-card" data-testid="project-attachments">
-      {!只读 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
+      {类型们.length > 0 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
+      {推话 && <div role="status" className="akind-said" data-testid="attach-kind-change-said">{推话}</div>}
       {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
-        <section key={`${k}-${版本}`} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
-          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={换格} />} />
+        <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
+          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
         </section>
       ))}
       <section className="proj-att-sec" aria-label="沟通附件">

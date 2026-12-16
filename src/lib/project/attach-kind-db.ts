@@ -17,7 +17,7 @@ export async function 改项目附件类型(me: 操作人, attachmentId: string,
   await 视图写拦("Attachment.update");
   if (!是基础类型(新类型)) return { ok: false, error: "类型不对" };
   const a = await prisma.attachment.findFirst({ where: { id: String(attachmentId ?? "") } });
-  if (!a) return { ok: false, error: "这个附件已经不在了，刷新看看" };
+  if (!a) return { ok: false, error: "这份附件已经被删了，刷新看看" };
   if (!a.projectId || a.followUpId || a.paymentId || a.invoiceId) return { ok: false, error: 改类型不行话 };
   const 父 = await 认附件父记录(a, "删");
   if ("错" in 父) return { ok: false, error: 父.错 };

@@ -23,7 +23,7 @@ import { 计数题 } from "./ProjectFold";
 import { ProofFiles, 按扩展认 } from "./ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
-import { useInvoiceQueue, 取下一张发票 } from "./invoice-handoff";
+import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 
 export { 发票卡落点 };
@@ -59,7 +59,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件 });
   const 已带入 = useRef(false);
   const 选带入 = 识.选;
-  useEffect(() => { if (带入 && !已带入.current) { 已带入.current = true; void 选带入(带入); } }, [带入, 选带入]);
+  useEffect(() => { if (带入 && !已带入.current) { 已带入.current = true; void 选带入(带入, true); } }, [带入, 选带入]);
   const 改 = (d: 草稿) => { 拒.清(); 识.摸(值, d); 改值(d); };
   const 还差 = 还差of(值, 录金额);
   const 缺 = 还差.length > 0;
@@ -171,7 +171,8 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
     if (原因 == null) { 改待传(项.k, () => null); router.refresh(); }
     else 改待传(项.k, (x) => ({ ...x, 状态: "没传上", 原因: 原因 as string }));
   }
-  const 关新 = () => { 选的文件.current = null; set带入(null); set新(null); };
+  const [没录话, set没录话] = useState<string | null>(null);
+  const 关新 = () => { if (带入) set没录话(`「${带入.name}」这张发票没录，文件也没存`); 选的文件.current = null; set带入(null); set新(null); };
   // 「上传附件」里选了「发票」的文件排在这里：卡空着（没开新增 / 改）就取下一张，打开新增表单、送去识别（T-0498）
   const 待录数 = useInvoiceQueue(数据.projectId);
   useEffect(() => {
@@ -263,6 +264,10 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
           取消={关新} />
       )}
       {数据.能写 && 新 && 带入 && !数据.识别开 && <div className="muted pi-handoff" role="status" data-testid="invoice-handoff-note">已带上文件「{带入.name}」，保存发票后自动作为附件上传</div>}
+      {数据.能写 && 待录数 > 0 && (
+        <div className="muted pi-handoff" role="status" data-testid="invoice-queue-left">还有 {待录数} 张待录<Button type="link" size="small" data-testid="invoice-queue-clear" onClick={() => { 清发票队(数据.projectId); set没录话(`剩下的 ${待录数} 张发票都没录，文件也没存`); }}>都不录了</Button></div>
+      )}
+      {没录话 && !新 && <div className="muted pi-handoff" role="status" data-testid="invoice-skip-note">{没录话}</div>}
       {待传们.some((x) => x.状态 === "传中") && (
         <div role="status" className="pi-attach-pending pf-err is-busy" data-testid="invoice-attach-uploading">
           {待传们.filter((x) => x.状态 === "传中").map((x) => (

@@ -6,7 +6,7 @@ import { Select } from "antd";
 import { 基础类型们, 分类转类型, type 基础类型 } from "@/lib/project/attach-kind-rules";
 import { 改附件类型Action } from "./attach-kind-actions";
 
-export function AttachKindChange({ id, 当前, projectId, 完成 }: { id: string; 当前: string; projectId: string; 完成: () => void }) {
+export function AttachKindChange({ id, 当前, projectId, 完成 }: { id: string; 当前: string; projectId: string; 完成: (推到?: string[]) => void }) {
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
   const 现 = 分类转类型(当前);
@@ -18,7 +18,7 @@ export function AttachKindChange({ id, 当前, projectId, 完成 }: { id: string
           set忙(true); set错("");
           try {
             const r = await 改附件类型Action(id, v, projectId);
-            if (!r.ok) set错(r.error); else 完成();
+            if (!r.ok) set错(r.error); else 完成(r.自动推到);
           } catch { set错("没改成，请检查网络后再试"); } finally { set忙(false); }
         }} />
       {错 && <span role="alert" className="akind-err" data-testid="attach-kind-change-err">{错}</span>}

@@ -16,13 +16,32 @@ import { 传附件 } from "@/lib/attachment-upload";
 import { 凭证不收说明, 按扩展认 } from "@/lib/project/proof-card";
 import { 类型转分类, 是基础类型, 要选回款, type 附件类型 } from "@/lib/project/attach-kind-rules";
 import { 排进发票录入 } from "./invoice-handoff";
+import { 列凭证Action } from "./proof-actions";
 
 export type 回款选项 = { id: string; 字: string };
 type 行 = { key: number; file: File; 类型: 附件类型 | null; 回款: string | null; 态: "待" | "传中" | "错"; 错?: string };
 
+/** 重试前先查：同项目同名同大小同类型已经在了（上次其实传上了、只是回包丢了）就算成功，不再存一份；查不了就照常传 */
+async function 已经在(projectId: string, r: 行): Promise<boolean> {
+  try {
+    const t = r.类型 as 附件类型;
+    if (是基础类型(t)) {
+      const res = await fetch(`/api/attachments?projectId=${encodeURIComponent(projectId)}&tag=${encodeURIComponent(类型转分类(t))}`, { cache: "no-store" });
+      const j = (await res.json().catch(() => ({}))) as { 附件?: { name: string; size: number }[] };
+      return res.ok && !!j.附件?.some((a) => a.name === r.file.name && a.size === r.file.size);
+    }
+    if (t === "回款凭证" && r.回款) {
+      const x = await 列凭证Action({ paymentId: r.回款 });
+      return x.ok && x.附件们.some((a) => a.name === r.file.name && a.size === r.file.size);
+    }
+  } catch { /* 查不了就照常传 */ }
+  return false;
+}
+
 /** 一个文件传一次：成了回 null，没成回原因（调用方一行一个原因） */
 async function 传一行(projectId: string, r: 行, 推到: string[]): Promise<string | null> {
   const t = r.类型 as 附件类型;
+  if (r.态 === "错" && await 已经在(projectId, r)) return null;
   if (是基础类型(t)) {
     const x = await 传附件({ projectId }, r.file, 类型转分类(t)).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
     if (!x.ok) return x.error;

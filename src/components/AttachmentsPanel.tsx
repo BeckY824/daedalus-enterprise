@@ -34,7 +34,7 @@ declare global {
  * 行尾（T-0498）：项目附件每一行末尾多摆的小控件（改类型），不给就没有
  * 提示（F-042）：小标题下面一行灰字说这一格放什么（项目方案、合同附件两格），一行放不下省略、悬停看全文
  */
-export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾 }: { 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
+export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
   /**
    * 就地反馈（dt.upload / g.save，不弹顶部提示）：在传的每个文件一行（进度环 → ✓ / 没传上的原因），
    * 读没成、删没成、打不开、自动推进了写在块里一行；几秒后自己收。错 = 红字（role=alert）；常 = 灰字（role=status）
@@ -87,6 +87,10 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
     },
     [读, 说, 叫],
   );
+
+  // 外面换了信号（项目附件改类型 / 选类型传完）：只重读列表，不重挂，正在传的进度不丢
+  const 信号起点 = useRef(刷新信号);
+  useEffect(() => { if (刷新信号 !== 信号起点.current) { 信号起点.current = 刷新信号; void 刷新(); } }, [刷新信号, 刷新]);
 
   useEffect(() => {
     let 走了 = false;

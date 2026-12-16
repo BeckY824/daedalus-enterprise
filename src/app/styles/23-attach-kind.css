@@ -17,4 +17,6 @@
   .akind-name { flex: 0 0 auto; white-space: normal; overflow-wrap: anywhere; }
   .akind-sel { flex: 0 0 auto; width: 100%; }
   .akind-btn, .akind-pick { width: 100%; }
+  .akind-chg-sel.ant-select .ant-select-selector { min-height: 40px; align-items: center; }
+  .akind-chg-sel { min-width: 96px; }
 }
