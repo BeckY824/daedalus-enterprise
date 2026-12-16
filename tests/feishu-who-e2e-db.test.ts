@@ -242,7 +242,7 @@ describe("不是这位 / 人太多的卡面", () => {
     const a = await 客("Mira Volkov");
     const b = await 客("Mira Volkova");
     开关.set(飞书写前确认键, true);
-    const { 行id, 消息号 } = await 收一条("Mira  Volkov", a.id);
+    const { 行id, 消息号 } = await 收一条("Mira Volkov", a.id);
     expect(读草稿((await 行(行id)).draftJson)?.候选).toEqual([a.id]);
     await 跑点击(点(消息号, "notthis", "ev_nt_1"));
     const 候 = 读草稿((await 行(行id)).draftJson)?.候选 ?? [];

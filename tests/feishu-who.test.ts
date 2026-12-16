@@ -129,14 +129,18 @@ describe("系统先定客户", () => {
     expect(r.结果).toBe("已写入");
     expect((写们[0] as { customerId: string }).customerId).toBe(a.id);
   });
-  it("带空格的外文名（大小写、全半角不同）也认；二字名也认", async () => {
+  it("外文名只差英文大小写、带表情：认；全半角 / 空格不同：认得出但只出确认卡（候选是这位）；二字名也认", async () => {
     const a = await 建客户("Anna Marie");
-    const { r } = await 跑("ＡＮＮＡ  marie", () => [跟进卡(a.id)]);
+    const { r } = await 跑("🌸anna MARIE", () => [跟进卡(a.id)]);
     expect(r.结果).toBe("已写入");
     expect(见[0].客户?.id).toBe(a.id);
+    写们.length = 0;
+    const { r: r2 } = await 跑("ＡＮＮＡ  marie", () => [跟进卡(a.id)]);
+    expect(r2.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
     const b = await 建客户("林舟");
     await 跑("林舟", () => [跟进卡(b.id)]);
-    expect((写们[1] as { customerId: string }).customerId).toBe(b.id);
+    expect((写们[0] as { customerId: string }).customerId).toBe(b.id);
   });
   it("AI 没出跟进卡：用兜底卡（原文）并写明「AI 没整理出要点」", async () => {
     const a = await 建客户("示例甲");
