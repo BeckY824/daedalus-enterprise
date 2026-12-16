@@ -2,7 +2,7 @@
 
 import { 去掉汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
-import { useContext, useEffect, useLayoutEffect, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -14,6 +14,8 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
+import { 搜索时显示的列 } from "@/lib/project/board-search";
+import EmptyState from "@/components/EmptyState";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
@@ -449,11 +451,21 @@ export default function ProjectsView({
   }, [每列取数, 看法, 客户页]); // eslint-disable-line react-hooks/exhaustive-deps
   // 必须排在上面那个挂载效果之后：同一次挂载里先让它读到存下的位置、置上「还原中」，这里才不会拿空的盖掉
   useEffect(() => { 记位(); }, [追加]); // eslint-disable-line react-hooks/exhaustive-deps
+  /*
+    搜索时看板只画有结果的列（12-16 Even：搜到的项目在第 5 列，一屏只露 4 列，看着像没搜到）：
+    带着已生效的搜索词（filters.keyword，不是还没提交的输入）时，这一列的总数（c.数，不是已取出的卡数）为 0 的不画，顺序不变；
+    没搜词一列不少（拖动换阶段要用空列）；只选负责人、阶段等筛选不算。拖卡只能拖到露着的列，所以拖动也吃这一份
+  */
+  const 搜词 = filters.keyword.trim();
+  const 显示列 = useMemo(() => 搜索时显示的列(看板, 搜词), [看板, 搜词]);
+  const 搜到几个 = 看板.reduce((n, c) => n + c.数, 0);
+  const 其他筛选在 = Object.entries(filters).some(([k, v]) => k !== "keyword" && !!v);
+  const 只留搜索词 = () => apply(Object.fromEntries(Object.keys(filters).filter((k) => k !== "keyword").map((k) => [k, ""])));
   const 还有列钮 = useRef<HTMLButtonElement>(null);
-  const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 看板 : null, 还有列钮);
+  const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 显示列 : null, 还有列钮);
   // 看板拖动换进程（P-界面-45，原型 pr.drag / cu.board）：企业版进程列才有；规则全在服务端（board-drag.tsx）
   const 拖 = useBoardDrag({
-    看板, 框: 看板框, 开: 企业版 && !新线索 && 看法 === "看板",
+    看板: 显示列, 框: 看板框, 开: 企业版 && !新线索 && 看法 === "看板",
     名of: (r) => r.name, 去补齐: (r) => 去页.push(项目地址(r)), 刷新: () => router.refresh(),
   });
   const 全部卡 = new Map<string, { 卡: 看板卡片; 列: string }>();
@@ -498,12 +510,12 @@ export default function ProjectsView({
   const 卡 = 认首页卡(filters.f);
   const 卡标 = 卡 ? (
     <Tag className="proj-card-filter" closable title={项目页卡口径(卡).说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${项目页卡口径(卡).名}」筛选`} />}>
-      {项目页卡口径(卡).名}
+      只看：{项目页卡口径(卡).名}
     </Tag>
   ) : filters.f === 待分配筛 ? (
     // 首页待办「待分配新线索」点进来（11-21）：同一枚能关掉的标签，行数 = 首页那一行的条数
     <Tag className="proj-card-filter" closable title={待分配筛说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${待分配筛名}」筛选`} />}>
-      {待分配筛名}
+      只看：{待分配筛名}
     </Tag>
   ) : undefined;
   // 从数据页按导入批次点进来：同样挂一枚能关掉的标签，说清只看 / 排掉了哪一批
@@ -815,6 +827,7 @@ export default function ProjectsView({
         onSearch={(v) => apply({ keyword: v })}
       />
       {筛选外露}
+      {卡标}
       {更多筛选按钮}
       <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />
       {/* 企业版项目首页只留看板、列表（U-项目-08）：「新线索列表」「沟通记录」入口去掉：/leads 路由还在、⌘K 搜得到；沟通记录主页 11-15 删了 */}
@@ -884,7 +897,7 @@ export default function ProjectsView({
       ) : (
       <PageHead 条线范围
         title={新线索 ? "新线索" : 标题 ?? "项目"}
-        titleAside={卡标 || 批标 || 待补筛标 || 渠道们标 || 口径们标.length ? <>{卡标}{批标}{待补筛标}{渠道们标}{口径们标}</> : undefined}
+        titleAside={批标 || 待补筛标 || 渠道们标 || 口径们标.length ? <>{批标}{待补筛标}{渠道们标}{口径们标}</> : undefined}
         subtitle={
           新线索
               ? "项目的线索阶段：潜客培育 → 线索验证 → 线索推进，以转商机或线索流失结束；转了商机到「项目」里接着走"
@@ -949,11 +962,18 @@ export default function ProjectsView({
               {还有列}
             </div>
           )}
+          {搜词 && 搜到几个 === 0 ? (
+            <div className="pipe-none" data-testid="pipe-search-none">
+              <EmptyState demo={false} title={`没有搜到「${搜词}」`} hint={其他筛选在 && !客户页 ? "当前还带着别的筛选" : "换个词试试"}
+                primary={其他筛选在 && !客户页 ? { label: "去掉其他筛选再搜", onClick: 只留搜索词 } : undefined} />
+            </div>
+          ) : (<>
+          {搜词 && <div className="pipe-found" role="status">搜到 {搜到几个} 个项目</div>}
           {/* 每列都摆（团队版五列；企业版按进程一个一列 + 三个出口，11-03 客户反馈 6），0 个项目的列照常显示、写空态（11-01 用户定，原来企业版空列默认藏起）；列宽固定，放不下在看板框里左右滑（globals.css .pipe）。
               右边还有没露全的列：右沿渐隐 + 上面「→ 还有 N 列」（11-01 会议 C12），横向滚动条常显 */}
           <div className={右边还有 > 0 ? "pipe-wrap pipe-fade-right" : "pipe-wrap"}>
             <div className="pipe" ref={看板框} aria-busy={pending || undefined}>
-              {看板.map((c) => {
+              {显示列.map((c) => {
                 const sum = 合计文字(c.合计, b.currency);
                 const { 卡们: 这列卡, 数: 这列数 } = 拖.列里(c, [...c.行, ...(每列取数 ? (追加.们[c.列]?.行 ?? []) : [])], 全部卡);
                 const 列拖 = 拖.列属性(c);
@@ -1074,6 +1094,7 @@ export default function ProjectsView({
                 showTotal={(t) => `共 ${t} 个 · 列头按全部算，卡片只摆这一页`} />
             </div>
           )}
+          </>)}
         </>
       )}
       </div>

@@ -121,8 +121,10 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
   /** 一个页面都没匹配上：那这句话多半是个问题，不是页面名 */
   // 搜到的结果带着当时的词：词对得上才算数，对不上就是「还在搜」（不在 effect 里同步清状态）
   const [搜到, set搜到] = useState<{ 词: string; r: 全局搜索结果 | null } | null>(null);
+  // 输入法组字中（12-16）：拼音还在框里，不去搜；选好字（compositionend）后才用选好的词搜。Chrome / Safari 的 change 先后不同，这里只看组字状态、不依赖顺序
+  const [组字, set组字] = useState(false);
   const 词 = q.trim();
-  const 要搜 = 企业版项目 && !!全局搜索 && open && 词.length >= 2;
+  const 要搜 = 企业版项目 && !!全局搜索 && open && !组字 && 词.length >= 2;
   const 数据 = 要搜 && 搜到?.词 === 词 ? 搜到.r : null;
   const 搜着 = 要搜 && 搜到?.词 !== 词;
   const 第几次 = useRef(0);
@@ -236,6 +238,8 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
             autoFocus
             value={q}
             placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
+            onCompositionStart={() => set组字(true)}
+            onCompositionEnd={(e) => { set组字(false); setQ((e.target as HTMLInputElement).value); }}
             onChange={(e) => {
               setQ(e.target.value);
               setIdx(0);

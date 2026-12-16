@@ -306,3 +306,8 @@
   }
 }
 
+
+/* 首页卡 / 待分配的「只看：…」标签：在筛选行里，和「负责人 ×」同一排、同高（32px，theme controlHeight）；手机宽同样看得见，过长省略 */
+.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 搜索时看板上方「搜到 N 个项目」 */
+.pipe-found { margin: 0 0 8px; font-size: 13px; color: var(--text-2, #666); }

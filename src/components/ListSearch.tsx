@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Input } from "antd";
 import { SearchOutlined } from "@ant-design/icons";
+import { 造组字筛 } from "@/lib/composition-search";
 
 /** 打字停多久就筛。短了每个字都跑一趟服务端，长了人会以为没反应 */
 const 停顿 = 300;
@@ -37,12 +38,16 @@ export default function ListSearch({
   useEffect(() => {
     最新.current = onSearch;
   });
-  useEffect(() => () => clearTimeout(计时.current), []);
+  useEffect(() => () => { clearTimeout(计时.current); 筛.current?.销毁(); }, []);
 
-  const 现在筛 = (v: string) => {
-    clearTimeout(计时.current);
-    最新.current(v);
-  };
+  /* 输入法组字（12-16）：逻辑在 lib/composition-search.ts。value 始终是外面给的，不留内部拷贝，外部改回时不会带进残留拼音 */
+  const 筛 = useRef<ReturnType<typeof 造组字筛>>(undefined);
+  if (!筛.current) {
+    筛.current = 造组字筛((v) => 最新.current(v), 停顿, {
+      排: (fn, ms) => { 计时.current = setTimeout(fn, ms); return 计时.current; },
+      撤: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),
+    });
+  }
 
   return (
     <Input
@@ -54,11 +59,11 @@ export default function ListSearch({
       onChange={(e) => {
         const v = e.target.value;
         onChange(v);
-        clearTimeout(计时.current);
-        if (!v) 现在筛("");
-        else 计时.current = setTimeout(() => 最新.current(v), 停顿);
+        筛.current!.变(v, (e.nativeEvent as InputEvent).isComposing);
       }}
-      onPressEnter={() => 现在筛(value)}
+      onCompositionStart={() => 筛.current!.开始()}
+      onCompositionEnd={(e) => 筛.current!.选好((e.target as HTMLInputElement).value)}
+      onPressEnter={(e) => 筛.current!.回车(value, e.nativeEvent.isComposing)}
     />
   );
 }
