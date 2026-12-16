@@ -21,7 +21,7 @@ import { CheckOutlined, CloseOutlined, RightOutlined, MinusCircleOutlined, PlusO
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
 import { useSwapStore, useProjectFetch, type 同换 } from "@/components/swap-store";
-import { 卡可确认, 在换, 项目提示 } from "@/lib/swap-state";
+import { 卡可确认, 在换, 写给谁, 项目提示 } from "@/lib/swap-state";
 import { applyProposal, undoProposal, 记AI有用, type 撤销凭据, type 附件去处 } from "@/app/(app)/dashboard/apply";
 import { 取走名片原图, 记下刚建的, 忘掉刚建的 } from "@/lib/card-scan/originals";
 import { 传附件 } from "@/lib/attachment-upload";
@@ -222,7 +222,7 @@ export default function ProposalCard({
   const 稿 = useFormDraft({
     键: !记号 || state === "done" || state === "denied" ? null : `AI卡:${记号}`,
     值: draft as unknown as Record<string, unknown>,
-    带回: (v) => setDraft((d) => ({ ...d, ...v }) as Proposal),
+    带回: (v) => { setDraft((d) => ({ ...d, ...v }) as Proposal); const 客 = (v as { customerId?: string }).customerId; if (客) 发换({ 类: "带回", id: proposal.id, 客户: 客 }); }, // 草稿带回 / 清空都走事件，换人状态跟着
     算填过: (改过) => Object.keys(改过).length > 0,
     紧凑: true,
   });
@@ -288,20 +288,25 @@ export default function ProposalCard({
    * 记沟通卡（企业版沟通必须挂项目，11-17）：这位客户我能挂沟通的在推项目。undefined = 还在问；null = 不是企业版、不用挂。
    * 几个要人在卡上选（不猜）；一个就挂它（服务端自己挂）；没有就说先建项目、不能确认
    */
-  const [跟进项目们, set跟进项目们] = useState<{ id: string; name: string }[] | null | undefined>(undefined);
-  /** 没项目时我能不能新建项目：能 = 卡上给「去建项目」（客户页直接打开新建项目），不能 = 请负责人先建 */
-  const [跟进能建项目, set跟进能建项目] = useState(false);
-  const 跟进客户 = draft.kind === "add_followup" && state !== "done" && state !== "denied" ? draft.customerId : null;
-  /* 换人状态：清单里用清单那份，单张卡自己一份；取项目的在途 / 超时 / 失败都记在里面 */
-  const 本库 = useSwapStore(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId }], [proposal.id, proposal.kind, proposal.customerId]));
+  const [项目缓存, set项目缓存] = useState<Record<string, { 项目们: { id: string; name: string }[] | null; 能建: boolean } | null>>({});
+  /* 没项目时我能不能新建项目（跟进能建项目）：能 = 卡上给「去建项目」，不能 = 请负责人先建。换人状态：清单里用清单那份，单张卡自己一份；取项目的在途 / 超时 / 失败都记在里面 */
+  const 本库 = useSwapStore(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId, 写: (记号 && 建议结果(记号)) || undefined }], [proposal.id, proposal.kind, proposal.customerId, 记号]));
   const 库 = 批?.同换 ?? 本库;
   const { 状态: 换状态, 发: 发换, 读: 读换 } = 库;
-  const [项目重试, set项目重试] = useState(0); // 能不能确认全从换人状态算；草稿没跟上状态里的那位也不放行
-  useProjectFetch(跟进客户, 项目重试, proposal.id, 发换, 沟通可选项目, (r) => {
-    if (r?.ok && "判定" in r) 记下判定(r.判定); // 判定（F-052）：无意义沟通开关和占位词表一起带回来，给内容下面那一行用
-    set跟进项目们(r?.ok ? r.项目们 : null); set跟进能建项目(!!r?.ok && r.能建项目);
-  }, 取候选超时毫秒);
+  const 我换 = 换状态.卡们.find((c) => c.id === proposal.id);
+  const 跟进客户 = draft.kind === "add_followup" && state !== "done" && state !== "denied" ? (我换?.现 ?? draft.customerId) : null;
+  const 跟进项目们 = 跟进客户 && 跟进客户 in 项目缓存 ? 项目缓存[跟进客户]?.项目们 ?? null : undefined; // undefined = 还在问；null = 不用挂
   const 项目超时 = 跟进客户 !== null && 项目提示(换状态, proposal.id) !== null;
+  const 跟进能建项目 = !!(跟进客户 && 项目缓存[跟进客户]?.能建);
+  const [项目重试, set项目重试] = useState(0); // 能不能确认全从换人状态算；草稿没跟上状态里的那位也不放行
+  const 收项目 = (r: Awaited<ReturnType<typeof 沟通可选项目>> | null, 客: string) => {
+    if (r?.ok && "判定" in r) 记下判定(r.判定); // 判定（F-052）：无意义沟通开关和占位词表一起带回来，给内容下面那一行用
+    set项目缓存((m) => (!r?.ok && m[客] ? m : { ...m, [客]: r?.ok ? { 项目们: r.项目们, 能建: r.能建项目 } : null })); // 已经到了的，之后的失败不清掉
+  };
+  useProjectFetch(跟进客户, 项目重试, proposal.id, 发换, 沟通可选项目, 收项目, 取候选超时毫秒);
+  // 换人核对中：换到的那位的项目也在这里取（卡仍写原来那位；到齐才一起换，没到 / 失败就不换）
+  const 核对 = 换状态.换?.阶段 === "核对" && 换状态.换.范围.includes(proposal.id) && 我换?.项目 && 我换.项目[换状态.换.目标] !== "到了" ? 换状态.换 : null;
+  useProjectFetch(核对 && draft.kind === "add_followup" ? 核对.目标 : null, 核对?.令 ?? 0, proposal.id, 发换, 沟通可选项目, 收项目, 取候选超时毫秒);
   const 要挂项目 = draft.kind === "add_followup" && 要挂项目的类型(draft.type) && Array.isArray(跟进项目们);
   const 跟进没项目 = 要挂项目 && 跟进项目们!.length === 0;
   const 跟进要选 = 要挂项目 && 跟进项目们!.length > 1 && !(draft.kind === "add_followup" && draft.projectId && 跟进项目们!.some((x) => x.id === draft.projectId));
@@ -375,7 +380,9 @@ export default function ProposalCard({
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
       const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}) };
-      r = await applyProposal(要提交的, Object.keys(选项).length ? 选项 : undefined);
+      // 写入用的客户编号只认换人状态里的那位
+      const 写给 = 写给谁(读换(), proposal.id);
+      r = await applyProposal(写给 && 可换人的卡(proposal) && 写给 !== 要提交的.customerId ? ({ ...要提交的, customerId: 写给 } as Proposal) : 要提交的, Object.keys(选项).length ? 选项 : undefined);
     } catch (e) {
       setState("idle");
       // 报错不直出英文（25C）：老版本动作说刷新、断网说网络；别的英文原文进日志，卡上一句中文
@@ -678,7 +685,7 @@ export default function ProposalCard({
       </div>
       <div className="prop-why">{draft.reason}</div>
       {稿.提示}
-      {能换人 && <ProposalCandidates 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} />}
+      {能换人 && <ProposalCandidates 原={proposal.customerId!} 现={draft} 忙={state === "saving"} 换={setDraft} 自己={proposal.id} 同换={库} 带条={!批} />}
 
       <div className="prop-body">
         {是项目卡(draft.kind) && <ProjectProposalFields draft={draft as 项目卡} setDraft={(p) => setDraft(p)} />}

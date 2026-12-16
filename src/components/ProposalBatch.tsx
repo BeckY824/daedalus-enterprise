@@ -5,7 +5,8 @@ import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
 import { useSwapStore } from "@/components/swap-store";
-import { 批能确认, 只换可点, 行标, 说明句 } from "@/lib/swap-state";
+import { 批能确认, 行标 } from "@/lib/swap-state";
+import SwapBar from "@/components/SwapBar";
 import ProposalCard, { 自动分整句, type 卡况, type 卡句柄 } from "@/components/ProposalCard";
 import Shortcut from "@/components/Shortcut";
 import { describeProposal, 可改字段表, type Proposal } from "@/lib/agent/proposals";
@@ -65,9 +66,8 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     else 句柄们.current.delete(id);
   }, []);
   /* 同一位客户的卡一起换（T-0411）：换人状态收成一份（lib/swap-state），这里只发事件、读状态 */
-  const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId })), [proposals]));
-  const { 状态: 换状态, 发: 发换, 新令 } = 库;
-  const 同话 = 说明句(换状态);
+  const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId, 写: 建议结果(记号(p)) ?? undefined })), [proposals, 记号]));
+  const { 状态: 换状态 } = 库;
   const 批 = useMemo(() => ({ 交句柄, 同换: 库 }), [交句柄, 库]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
@@ -173,16 +173,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
           <span className="pbat-h-t">待确认 {待.length} 项</span>
         </div>
       )}
-      {同话 && 有待 && (
-        <div className="pbat-swap-note" role="status" data-testid="pbat-swap-note">
-          <span className="pbat-swap-t">{同话}</span>
-          {换状态.跟的 && 换状态.阶段 === "换" && (
-            <button type="button" className="cli-link pbat-swap-undo" data-testid="pbat-swap-only" disabled={!只换可点(换状态)} onClick={() => 发换({ 类: "只换这张", 令: 新令() })}>
-              只换这一张
-            </button>
-          )}
-        </div>
-      )}
+      {有待 && <SwapBar 同换={库} />}
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
           {没写} 项没写进去，原因写在卡上

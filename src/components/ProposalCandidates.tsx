@@ -5,22 +5,22 @@ import { 取候选客户们, 取换人现值, type 候选客户们 } from "@/app
 import type { Proposal } from "@/lib/agent/proposals";
 import { 是项目卡 } from "@/lib/agent/project-proposals";
 import type { 同换 } from "@/components/swap-store";
-import { 换人钮可点 } from "@/lib/swap-state";
+import SwapBar from "@/components/SwapBar";
+import { 换人钮可点, 可换人的卡 } from "@/lib/swap-state";
 
 /**
  * T-0392 首页 AI 确认卡：命中的客户有重名 / 很像的几位时，卡上写客户编号并列出其余候选（最多 5 位，服务端按我看得见的范围给），可换人再确认。
  * 没重名什么都不画、不多一步。候选总是按最初出卡的那位取；换人后记着最初那位（换自），applyProposal 再核「这位还在候选里、我看得见」，
  * 写入以点的那位为准。现值（卡出来时那位的旧值）换人后作废，由服务端取新这位此刻的现值重新带上（取换人现值），改档案 / 改状态照旧核被同事改过。
  */
-const 能换的种类 = ["set_status", "add_followup", "add_plan", "update_customer", "add_contract"];
-export const 可换人的卡 = (p: Proposal): boolean => 能换的种类.includes(p.kind) && !!p.customerId;
+export { 可换人的卡 };
 
 /** 取候选最多等这么久：超时按「没查到有没有重名」放开，之后才回来的结果不再改卡 */
 export const 取候选超时毫秒 = 8000;
 
 export type { 同换 } from "@/components/swap-store";
 
-export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 自己: string; 同换: 同换 }) {
+export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换, 带条 }: { 原: string; 现: Proposal; 忙: boolean; 换: (p: Proposal) => void; 自己: string; 同换: 同换; 带条?: boolean }) {
   const [候选, set候选] = useState<候选客户们 | null>(null);
   const { 状态, 读, 发, 新令 } = 同换;
   const 我 = 状态.卡们.find((c) => c.id === 自己);
@@ -28,7 +28,9 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换 
   const 现Ref = useRef(现);
   useEffect(() => { 现Ref.current = 现; });
   // 取候选：8 秒没回按「没查到有没有重名」放开，之后才回来的不再改
+  const 取中 = 我?.候选.态 === "取中";
   useEffect(() => {
+    if (!取中) return;
     let 完 = false;
     const 收 = (做: () => void) => { if (完) return; 完 = true; clearTimeout(钟); 做(); };
     const 败 = () => 收(() => 发({ 类: "候选败", id: 自己 }));
@@ -38,11 +40,13 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换 
       败,
     );
     return () => { 完 = true; clearTimeout(钟); };
-  }, [原, 自己, 发]);
+  }, [原, 自己, 发, 取中]);
   useEffect(() => () => 发({ 类: "卸载", id: 自己 }), [自己, 发]);
-  // 要取现值（改档案 / 改状态）：按状态里的令号取，8 秒没回 = 没换成；令号对不上的结果由状态拒收
-  const 令号 = 我?.要?.段 === "取现值" ? 我.要.令 : 0;
-  const 要目标 = 我?.要?.目标;
+  // 核对中且这张要现值：按状态里的令号取新那位此刻的现值，8 秒没回 = 这次整个不换；令号对不上的结果由状态拒收
+  const 当换 = 状态.换;
+  const 要现值 = 当换?.阶段 === "核对" && 当换.范围.includes(自己) && !!我?.要现值 && !当换.值们[自己];
+  const 令号 = 要现值 ? 当换!.令 : 0;
+  const 要目标 = 要现值 ? 当换!.目标 : undefined;
   useEffect(() => {
     if (!令号 || !要目标) return;
     let 完 = false;
@@ -78,11 +82,11 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换 
       <div className="prop-cand-now" data-testid="prop-cand-now">客户：{当前.文}</div>
       <div className="prop-cand-hint">还有 {其余.length} 位重名 / 很像的，不是这位可以换：</div>
       {其余.map((c) => (
-        <button key={c.id} type="button" className="cli-link prop-cand-pick" data-testid="prop-cand-pick" disabled={忙 || !换人钮可点(状态, 自己)} onClick={() => 发({ 类: "点换", 来自: 自己, 目标: c.id, 文: c.文, 令: 新令() })}>
+        <button key={c.id} type="button" className="cli-link prop-cand-pick" data-testid="prop-cand-pick" disabled={忙 || !换人钮可点(状态, 自己)} onClick={() => 发({ 类: "选人", 来自: 自己, 目标: c.id, 文: c.文, 令: 新令() })}>
           {c.文}
         </button>
       ))}
-      {我?.话 && <div className="prop-err prop-err-inline" data-testid="prop-cand-fail">{我.话}</div>}
+      {带条 && <SwapBar 同换={同换} />}
     </div>
   );
 }
