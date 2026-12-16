@@ -199,7 +199,7 @@ async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model === "EntProjectContract" && 合同写这段.getStore()) return;
-  if ((model === "EntProjectPayment" || model === "EntFxRate") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
+  if ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
   if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;

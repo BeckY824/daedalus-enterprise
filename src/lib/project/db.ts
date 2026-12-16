@@ -8,7 +8,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
-import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
+import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -399,9 +399,9 @@ export async function 改节点(
   const 代 = !!选项?.系统代推;
   const 市场终 = !!选项?.市场判定终止;
   // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
-  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null;
+  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null; let 刚进订单 = false;
   const 结 = await 查完再写(async (tx) => {
-    待判定提醒 = null;
+    待判定提醒 = null; 刚进订单 = false;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
@@ -517,7 +517,7 @@ export async function 改节点(
     // 只认往回退、且是能改节点的人自己撤（11-20 复审）：「仅上级推」时直属上级代推只许往前推，带 期望在 + 任意下一步往前推
     // 会把下属项目的下一步写成上级传的；往前推、上级代推带来的一律不认，照旧清掉
     let 撤了 = 0; // 撤了几条自动培育计划（撤销条据此提示「计划不随撤销恢复」）
-    const 清下一步 = 企业版() && (到.phase !== 现.phase || 到.node !== 现.node);
+    const 清下一步 = 企业版() && (到.phase !== 现.phase || 到.node !== 现.node); 刚进订单 = 到.phase === "订单" && 现.phase !== "订单"; // 刚进订单那一次才补取汇率
     const 往回 = !result && !现.result && 节点序号(到, 字典) < 节点序号(p, 字典);
     const 恢 = 选项?.期望在 && 往回 && !上级代推 && 选项.恢复下一步 && typeof 选项.恢复下一步 === "object" ? 选项.恢复下一步 : null;
     const 恢时 = 恢 && typeof 恢.时间 === "string" && 恢.时间 ? new Date(恢.时间) : null;
@@ -548,7 +548,7 @@ export async function 改节点(
   });
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
-  return 结;
+  if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
 /**

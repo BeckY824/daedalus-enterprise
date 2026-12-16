@@ -93,7 +93,8 @@ function 判一条(f: 待判, 词们: 判定词表, 附件?: 沟通附件): 无�
   // 标记（统计的「无效」、列表的「未计入」）只覆盖二期启用时刻以后写入的沟通（E-562）；没有启用时刻 = 二期未启用，不记
   const 起 = 词们.二期起;
   const 首 = 词们.首条;
-  if ((!起 || f.createdAt.getTime() < 起.getTime()) && !(首 && f.createdAt.getTime() >= 首.起.getTime())) return null;
+  const 整 = 词们.整词起;
+  if ((!起 || f.createdAt.getTime() < 起.getTime()) && !(首 && f.createdAt.getTime() >= 首.起.getTime()) && !(整 && f.createdAt.getTime() >= 整.getTime())) return null;
   return 无效沟通原因of(f.content, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件 });
 }
 async function 落无效标记(db: 库, f: 待判, 词们: 判定词表, 附件?: 沟通附件): Promise<无效沟通原因 | null> {

@@ -3,6 +3,7 @@ import AntdRegistry from "@/components/AntdRegistry";
 import { App as AntdApp } from "antd";
 import AntdConfig from "@/components/AntdConfig";
 import MessageSoft from "@/components/MessageSoft";
+import NotCountedDialog from "@/components/NotCountedDialog";
 import MotionTheme from "@/components/MotionTheme";
 import ModeFollow from "@/components/ModeFollow";
 import { 外观预设脚本, 默认外观 } from "@/lib/appearance";
@@ -42,7 +43,7 @@ export default function RootLayout({
             {/* 动效的两条全局约定（减弱动态时 motion 不动、默认过渡用全站那条曲线）挂在 MotionTheme 里——见 components/MotionTheme.tsx */}
             <MotionTheme>
               {/* 操作反馈（message）统一顶部居中、成功 / 提示同一时刻一条（error / warning 不被顶掉，见 lib/message-soft.ts）、停 4 秒（错误调用处自己给更长）；位置变量 --fb-top 见 globals.css 撤销条一节 */}
-              <AntdApp message={{ top: "calc(var(--fb-top) + var(--undo-h, 0px))", duration: 4, maxCount: 3 }}><MessageSoft />{children}</AntdApp>
+              <AntdApp message={{ top: "calc(var(--fb-top) + var(--undo-h, 0px))", duration: 4, maxCount: 3 }}><MessageSoft /><NotCountedDialog />{children}</AntdApp>
             </MotionTheme>
           </AntdConfig>
         </AntdRegistry>

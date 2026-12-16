@@ -149,6 +149,15 @@ export const 不设配额key = "enterprise.lead_assign.no_quota";
 
 export type 候选人 = {
   userId: string; 已分: number; 配额: number | null; 进池: Date;
+  /**
+   * 本月非日常（夜间 / 休息日，assign-slot.ts）分到的条数，已分 里含这些：额度数 = 已分（全部条数），
+   * 排序数按这一刻属于哪个轮次取不同的数（见 排序数）。没有 = 0（老数据、没读到时段的）
+   */
+  非日常?: number;
+  /** 最近一次非日常（不限月份）（夜间 / 休息日）分到的时刻（毫秒）；没分到过 = 没有。非日常轮次按它排：最早的先，没分到过的最先 */
+  非日常末?: number;
+  /** 这一次分配发生在非日常时段（夜间 / 休息日合用一个非日常轮次）：排序只在非日常的条数里比；没有 = 日常轮次 */
+  本次非日常?: boolean;
   /** 中途回来 / 加入时按几条起算（起算补 补过的才有；已分 已经含补的那几条），给 挑的理由 说明用 */
   起算?: number;
   /** 起算补 补了几条（只影响排序；按配额分时满没满按实数 = 已分 − 补） */
@@ -212,80 +221,25 @@ function 可挑(候选: 候选人[], 不参与: ReadonlySet<string>, 查满: boo
   return 候选.filter((c) => !不参与.has(c.userId) && 有配额(c.配额) && !(查满 && !c.待补?.length && 满了(c.已分 - (c.补 ?? 0), c.配额)));
 }
 
-/** 本月已分 / 配额 谁的比例低：交叉相乘比，不做除法，3/9 和 1/3 判成一样。可挑的人配额都 > 0 */
-const 比例差 = (a: 候选人, b: 候选人) => a.已分 * b.配额! - b.已分 * a.配额!;
 /**
- * 起算时刻（11-18 客户定第 3 题 B：休假回来、月中加入的人按池里当前最少的数起算，不从 0 追）：Setting 里存 { userId: ISO 时刻 }。
- * 参与状态从暂停 / 禁止拨回正常时记（assign-actions 设自动分配参与），纯销售管理第一次进自动分配池时记（assign-eta 补记销售管理起算，内贸 11-18 第 9 题 B、外贸 11-23）；
- * 月中新建的账号不用记，按建号时间（= 进池）算。时刻不在本月的不起作用（每月 1 号人人从 0 起）
+ * 排序用的数（E-1141 / E-1243：夜间、休息日接到的线索占额度、不占轮次）。轮次分两个，夜间和休息日合用「非日常」那一个：
+ * - 日常轮次（这一刻是日常）：本月日常已分 = 已分 − 非日常条数（含起算补的那几条），周末夜里分到的不算，周一不用给没开接收的人补差
+ * - 非日常轮次（这一刻是夜间 / 休息日）：不比条数，比「最近一次非日常（不限月份，跨月接着轮）分到的时刻」（最早的先，没分到过的最先），在当时能接的人里轮流分；不做起算补（见 非日常差）
+ * 额度（满没满）不看这个数，仍是 已分（全部条数）
  */
-export const 起算时刻key = "enterprise.lead_assign.start_at";
+export const 排序数 = (c: 候选人): number => c.已分 - (c.非日常 ?? 0);
 
-/** 存着的值规整成 userId → 时刻；存坏了的当没设 */
-export function 认起算时刻(v: unknown): Map<string, Date> {
-  const out = new Map<string, Date>();
-  if (!v || typeof v !== "object" || Array.isArray(v)) return out;
-  for (const [id, x] of Object.entries(v as Record<string, unknown>)) {
-    const t = typeof x === "string" ? new Date(x) : null;
-    if (id && t && !Number.isNaN(t.getTime())) out.set(id, t);
-  }
-  return out;
-}
+/** 非日常轮次：最近一次非日常分到的时刻早的先，没分到过的最先；并列 = 0（交给进池、id） */
+const 非日常差 = (a: 候选人, b: 候选人): number => (a.非日常末 ?? -Infinity) === (b.非日常末 ?? -Infinity) ? 0 : (a.非日常末 ?? -Infinity) < (b.非日常末 ?? -Infinity) ? -1 : 1;
 
-/** 本月一条算数的分配：给谁、什么时候（起算补 数「那一刻之前」用） */
-export type 分配行 = { toUserId: string; at: Date };
-
-/** 按本月算数的分配行重数每人的本月已分（事务里重读计数也走这一句） */
-export function 按行数已分(候选: readonly 候选人[], 行们: readonly 分配行[]): 候选人[] {
-  const 数 = new Map<string, number>();
-  for (const r of 行们) 数.set(r.toUserId, (数.get(r.toUserId) ?? 0) + 1);
-  return 候选.map((c) => ({ ...c, 已分: 数.get(c.userId) ?? 0 }));
-}
-
-/**
- * 起算补（第 3 题 B）：本月中途回来 / 加入的人，排序时按「那一刻同池里正常参与的其他人最少的本月已分」起算。
- * - 起算点 = 起算时刻（回到正常 / 销售管理进池）和进池（建号）里晚的那个，只认落在本月（≥ 月初）的；没有 = 不补
- * - 基数 = 同池（这次的候选）里、现在正常参与、那一刻已经在池里（自己的起算点不晚于他）的其他人，在那一刻之前本月已分最少的条数
- * - 补 = max(0, 基数 − 他那一刻之前自己的本月已分)；排序用的本月已分 = 实际 + 补（补的那几条固定，之后照常一条条加）
- * 例：池 7 人，6 人本月各 20 条，第 7 人休假回来是 0 条 → 补 20，按 20 条起算，之后和大家轮流，不会连收 20 条。
- * 只影响排序（挑接手人 / 前面几条 / 挑的理由），分配记录、本月分配情况那一列照旧是实数
- */
-export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date): 候选人[] {
-  const 起点 = (c: 候选人): Date | null => {
-    const 们 = [起算.get(c.userId), c.进池].filter((t): t is Date => !!t && t.getTime() >= 月初.getTime());
-    return 们.length ? new Date(Math.max(...们.map((t) => t.getTime()))) : null;
-  };
-  const 点 = new Map(候选.map((c) => [c.userId, 起点(c)]));
-  if (![...点.values()].some(Boolean)) return 候选.map((c) => ({ ...c }));
-  const 之前 = (userId: string, t: Date) => 行们.filter((r) => r.toUserId === userId && r.at.getTime() < t.getTime()).length;
-  return 候选.map((c) => {
-    const t = 点.get(c.userId);
-    if (!t) return { ...c };
-    const 别人 = 候选.filter((o) => o.userId !== c.userId && !不参与.has(o.userId) && (点.get(o.userId)?.getTime() ?? -Infinity) <= t.getTime());
-    if (!别人.length) return { ...c };
-    const 基数 = Math.min(...别人.map((o) => 之前(o.userId, t)));
-    const 补 = Math.max(0, 基数 - 之前(c.userId, t));
-    return 补 > 0 ? { ...c, 已分: c.已分 + 补, 起算: 基数, 补 } : { ...c };
-  });
-}
-
-/** 本月月初（北京零点）那一刻：起算补 只认本月的起算点 */
-export function 月初of(d: Date | string = new Date()): Date {
-  // 传「YYYY-MM」= 那一格的月初：和同一流程里已取定的 月份() 用同一格，月末零点前后不会一头 12 月一头 1 月
-  if (typeof d === "string") {
-    if (!/^\d{4}-\d{2}$/.test(d)) throw new Error(`月初of 只认 YYYY-MM：${d}`);
-    return businessDayjs(`${d}-01`).toDate();
-  }
-  return businessDayjs(d).startOf("month").toDate();
-}
-
-/** 某个「YYYY-MM」的月初（业务时区）：超时转出 / 补跑按它跑的那个月算，跨月零点不能拿真实时间的月初 */
-export function 月初of月(月: string): Date {
-  return businessDayjs(`${月}-01`).startOf("month").toDate();
-}
+/** 本月已分 / 配额 谁的比例低：交叉相乘比，不做除法，3/9 和 1/3 判成一样。可挑的人配额都 > 0（比的是 排序数） */
+const 比例差 = (a: 候选人, b: 候选人) => 排序数(a) * b.配额! - 排序数(b) * a.配额!;
+/** 两个轮次合起来的比法：非日常轮次比时刻，日常轮次比 本月已分 / 配额 */
+const 轮次比例差 = (a: 候选人, b: 候选人) => (a.本次非日常 ? 非日常差(a, b) : 比例差(a, b));
+export { 起算时刻key, 认起算时刻, 按行数已分, 起算补, 月初of, 月初of月, type 分配行 } from "./lead-assign-round";
 
 /** 不限额时比本月已分谁少 */
-const 已分差 = (a: 候选人, b: 候选人) => a.已分 - b.已分;
+const 已分差 = (a: 候选人, b: 候选人) => (a.本次非日常 ? 非日常差(a, b) : 排序数(a) - 排序数(b));
 
 /**
  * 自动分配挑谁（D-38，10-26 定成 A7 默认）：去掉不参与的、没填配额的、（这一条算数时）分满的，
@@ -297,7 +251,7 @@ const 已分差 = (a: 候选人, b: 候选人) => a.已分 - b.已分;
  */
 export function 挑接手人(候选: 候选人[], 不参与: ReadonlySet<string>, 查满: boolean, 不限额 = false): string | null {
   const 可 = 可挑(候选, 不参与, 查满, 不限额);
-  const 差 = 不限额 ? 已分差 : 比例差;
+  const 差 = 不限额 ? 已分差 : 轮次比例差;
   // 判无效待补（M-线索-02 补「优先」）：合格的人里有待补的先，多人按退名额时间最早的先；都没有照原来比
   可.sort((a, b) => 待补差(a, b) || 差(a, b) || a.进池.getTime() - b.进池.getTime() || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
   return 可[0]?.userId ?? null;
@@ -311,6 +265,7 @@ export function 挑接手人(候选: 候选人[], 不参与: ReadonlySet<string>
 export function 前面几条(候选: readonly 候选人[], 不参与: ReadonlySet<string>, 查满: boolean, 不限额: boolean, 我: string, 数到 = 5000): number | null {
   if (不参与.has(我) || !候选.some((c) => c.userId === 我)) return null;
   const 们 = 候选.map((c) => ({ ...c }));
+  let 序 = Math.max(0, ...们.map((c) => c.非日常末 ?? 0)); // 模拟「刚分到」的时刻：每挑一条往后推一格，和真分配一样总比已有的晚
   for (let n = 0; n <= 数到; n++) {
     const 谁 = 挑接手人(们, 不参与, 查满, 不限额);
     if (!谁) return null;
@@ -318,7 +273,10 @@ export function 前面几条(候选: readonly 候选人[], 不参与: ReadonlySe
     const 中 = 们.find((c) => c.userId === 谁)!;
     // 挑中有待补的人 = 补发：用掉他最早一个待补，不算本月已分（同真分配）；没待补的照常 +1
     if (中.待补?.length) { 中.待补 = 中.待补.slice(1); if (中.待补种) 中.待补种 = 中.待补种.slice(1); }
-    else 中.已分++;
+    else {
+      中.已分++;
+      if (中.本次非日常) { 中.非日常 = (中.非日常 ?? 0) + 1; 中.非日常末 = ++序; } // 估算按这一刻的时段往下数，和真分配同一套
+    }
   }
   return null;
 }
@@ -339,15 +297,24 @@ export function 挑的理由(候选: 候选人[], 不参与: ReadonlySet<string>
     return `判无效补发：他有 ${他.待补.length} 条线索最终判了无效、待补，优先补给他${别的待补 ? `（还有 ${别的待补} 人待补，按判无效先后）` : ""}；补发不算本月已分（现在 ${他.已分} 条），本轮正常轮到他照常给`;
   }
   const 起算话 = 他.起算 !== undefined ? `，中途回来按 ${他.起算} 条起算` : "";
+  // 非日常（夜间 / 休息日）轮次：不比条数，比最近一次夜间 / 休息日分到的时刻，早的先
+  if (他.本次非日常) {
+    const 并列 = 可.filter((c) => 非日常差(c, 他) === 0).length;
+    const 话 = 他.非日常末 === undefined ? "他还没在夜间 / 休息日分到过" : "他最近一次夜间 / 休息日分到的时间最早（跨月接着轮）";
+    return `现在是夜间或休息日，在这会儿能接的人里单独轮流（占额度、不占日常轮次）：${话}${并列 > 1 ? `（和 ${并列 - 1} 人并列，先给最早进分配池的）` : ""}${!不限额 && !查满 ? "；这条不算数，不占配额" : ""}`;
+  }
+  const 数 = 排序数(他);
+  const 名 = 可.some((c) => (c.非日常 ?? 0) > 0) ? "本月白天已分" : "本月已分"; // 数里已剔除夜间 / 休息日接的，有人接过就不能叫「已分」
+  const 前缀 = "";
   if (不限额) {
-    const 并列 = 可.filter((c) => c.已分 === 他.已分).length;
-    return 并列 > 1
-      ? `本月已分最少（${他.已分} 条${起算话}，和 ${并列 - 1} 人并列，先给最早进分配池的）；不设配额，不限额`
-      : `本月已分最少（${他.已分} 条${起算话}）；不设配额，不限额`;
+    const 并列 = 可.filter((c) => 排序数(c) === 数).length;
+    return 前缀 + (并列 > 1
+      ? `${名}最少（${数} 条${起算话}，和 ${并列 - 1} 人并列，先给最早进分配池的）；不设配额，不限额`
+      : `${名}最少（${数} 条${起算话}）；不设配额，不限额`);
   }
   const 并列 = 可.filter((c) => 比例差(c, 他) === 0).length;
-  const 比 = `${他.已分}/${他.配额}`;
-  const 理由 = 并列 > 1 ? `本月已分 / 配额比例最低（${比}，和 ${并列 - 1} 人并列，先给最早进分配池的）` : `本月已分 / 配额比例最低（${比}）`;
+  const 比 = `${数}/${他.配额}`;
+  const 理由 = 前缀 + (并列 > 1 ? `${名} / 配额比例最低（${比}，和 ${并列 - 1} 人并列，先给最早进分配池的）` : `${名} / 配额比例最低（${比}）`);
   return 查满 ? 理由 : `${理由}；这条不算数，不占配额`;
 }
 

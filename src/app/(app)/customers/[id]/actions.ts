@@ -529,8 +529,8 @@ export async function saveFollowUp(input: FollowUpInput) {
     await 存沟通后重算三态(input.customerId);
     // 新记的这条不算有效沟通，回原因给前端一句轻提示（不拦）：挂的线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；
     // 不然按客户三态（C12，三态关着不查库）。两句只出一句，超时那句为准
-    const 超时短沟通 = !input.id ? await 超时短沟通提示(result.id) : null;
-    const 短沟通 = !input.id && !超时短沟通 ? await 短沟通提示(result.id).catch(() => null) : null;
+    const 超时短沟通 = !input.id ? await 超时短沟通提示(result.id, new Date(), 规整附件摘要(input.附件摘要)) : null;
+    const 短沟通 = !input.id && !超时短沟通 ? await 短沟通提示(result.id, 规整附件摘要(input.附件摘要)).catch(() => null) : null;
     return { ok: true as const, id: result.id, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(result.待办id ? { 待办id: result.待办id } : {}), ...(result.下次计划id ? { 下次计划id: result.下次计划id } : {}), ...(领取了 ? { 领取了: true as const } : {}), ...(自动推进.length ? { 自动推进 } : {}) };
   } catch (e) { return 不在了(e); }
 }

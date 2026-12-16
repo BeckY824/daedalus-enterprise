@@ -123,7 +123,7 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 未计入话?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
@@ -131,6 +131,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
   return 壳(头("green", "已写入跟进"), [
     文本(`客户：${x.客户名}`),
     ...(x.记到项目 ? [文本(`记到项目：${x.记到项目}`)] : []),
+    ...(x.未计入话 ? [文本(x.未计入话)] : []),
     ...(点上限 > 0 ? [文本(`AI 要点：${截(x.要点, 点上限)}`)] : []),
     { tag: "hr" },
     勾选表单(x.项们, [
