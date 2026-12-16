@@ -66,4 +66,18 @@ describe("起算日全站统计入口守卫", () => {
       .filter((p) => /统计起算key/.test(readFileSync(join(根, p), "utf8")) && !/org-actions\.ts$/.test(p));
     expect(拼的).toEqual([]);
   });
+
+  /** 函数级不截：同一文件里别的函数接了起算日，所以不能写进文件级「不截」表（会被判过期），在这里按函数写理由 */
+  const 函数不截: Record<string, { 文件: string; 理由: string }> = {
+    待回复主题of: { 文件: "src/lib/enterprise/coach-topic-db.ts", 理由: "首页「待回复主题」是待办提醒：数 = 要回复的件数、点开去最早那条，不是统计；截了会让起算前建档的待回复主题被藏起来、没人回" },
+  };
+  it.each(Object.keys(函数不截))("函数级不截：%s 写了理由，且函数体确实没接起算日", (名) => {
+    const { 文件, 理由 } = 函数不截[名];
+    expect(理由.length).toBeGreaterThanOrEqual(8);
+    const 源 = readFileSync(join(根, 文件), "utf8");
+    const 起 = 源.indexOf(`export async function ${名}(`);
+    expect(起).toBeGreaterThan(-1);
+    const 止 = 源.indexOf("\n}\n", 起);
+    expect(接了.test(源.slice(起, 止))).toBe(false);
+  });
 });
