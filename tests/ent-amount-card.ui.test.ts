@@ -54,7 +54,12 @@ beforeAll(async () => {
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
-afterAll(async () => { await browser?.close(); });
+const 抄本: Record<string, string[]> = {};
+afterAll(async () => {
+  await browser?.close();
+  // 对拍用：AMT_DUMP=路径 时把各角色 × 开关的格表写出来，在旧代码和新代码上各跑一次再 diff
+  if (process.env.AMT_DUMP) (await import("node:fs")).writeFileSync(process.env.AMT_DUMP, JSON.stringify(抄本, null, 1));
+});
 async function open(宽 = 1366) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -108,13 +113,14 @@ describe("项目金额总览卡", () => {
     const { page, errors } = await open();
     try {
       for (const [名, 角] of Object.entries(角色们)) {
-        await 摆(page, 去结算(角.数), 角.能改);
+        await 摆(page, 去结算(角.数据), 角.能改);
         await page.locator(".proj-side").waitFor();
         expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(0);
         const 行们 = await 抄格(page);
+        抄本[`${名}｜关`] = 行们;
         expect(行们.some((x) => x.startsWith("提成总额")), 名).toBe(false);
         expect(行们.some((x) => x.startsWith("结算")), 名).toBe(false);
-        if (角.数 && (角.数 as { 钱不给?: boolean }).钱不给) expect(行们, 名).toEqual([]);
+        if (角.数据 && (角.数据 as { 钱不给?: boolean }).钱不给) expect(行们, 名).toEqual([]);
         else {
           expect(行们.map((x) => x.split("|")[0]), 名).toEqual(["金额", "定金金额", "合同金额", "居间费", "其他费用", "可开票金额", "当前回款", "已开票"]);
           const 改 = 行们.filter((x) => x.includes("|可改|")).map((x) => x.split("|")[0]);
@@ -140,9 +146,10 @@ describe("项目金额总览卡", () => {
         市场管理: [],
       };
       for (const [名, 角] of Object.entries(角色们)) {
-        await 摆(page, 角.数, 角.能改);
+        await 摆(page, 角.数据, 角.能改);
         await page.locator(".proj-side").waitFor();
         const 行们 = await 抄格(page);
+        抄本[`${名}｜开`] = 行们;
         if (期望[名].length) expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(1);
         else expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(0);
         // 操作行的按钮和键
@@ -161,11 +168,11 @@ describe("项目金额总览卡", () => {
     const { page, errors } = await open();
     try {
       for (const [名, 角] of Object.entries(角色们)) {
-        if ((角.数 as { 钱不给?: boolean }).钱不给) continue;
-        await 摆(page, 去结算(角.数), 角.能改);
+        if ((角.数据 as { 钱不给?: boolean }).钱不给) continue;
+        await 摆(page, 去结算(角.数据), 角.能改);
         await page.locator(".proj-side").waitFor();
         const 关 = 去新增(await 抄格(page)).filter((x) => !x.startsWith("操作"));
-        await 摆(page, 角.数, 角.能改);
+        await 摆(page, 角.数据, 角.能改);
         await page.getByTestId("proj-amount-card").waitFor();
         const 开 = 去新增(await 抄格(page)).filter((x) => !x.startsWith("操作") && !/^(结算|已开票金额|开票%)/.test(x));
         // 「金额」在开着时叫「预计成交金额」且订单阶段只读
@@ -179,15 +186,15 @@ describe("项目金额总览卡", () => {
   it("提成总额：只读，能看提成的人才有；财务没有；固定了用实际；点「提成卡」跳过去", async () => {
     const { page, errors } = await open();
     try {
-      await 摆(page, 角色们.总管理.数);
+      await 摆(page, 角色们.总管理.数据);
       const 行 = page.getByTestId("proj-amount-commission");
       expect(await 行.innerText()).toMatch(/提成总额\s*¥\s*16,000/);
       expect(await 行.locator(".proj-inline-pen").count()).toBe(0);
-      await 摆(page, { ...角色们.总管理.数, 提成: { ...提成基, 实际: { ...提成基.预估, 合计: 12345, 比例: 提成基.比例, 固定于: "2001-01-04T00:00:00.000Z" } } });
+      await 摆(page, { ...角色们.总管理.数据, 提成: { ...提成基, 实际: { ...提成基.预估, 合计: 12345, 比例: 提成基.比例, 固定于: "2001-01-04T00:00:00.000Z" } } });
       expect(await page.getByTestId("proj-amount-commission").innerText()).toMatch(/¥\s*12,345/);
-      await 摆(page, { ...角色们.总管理.数, 提成: { ...提成基, 预估: null } });
+      await 摆(page, { ...角色们.总管理.数据, 提成: { ...提成基, 预估: null } });
       expect(await page.getByTestId("proj-amount-commission").innerText()).toMatch(/提成总额\s*—/);
-      await 摆(page, 角色们.财务名单.数);
+      await 摆(page, 角色们.财务名单.数据);
       expect(await page.getByTestId("proj-amount-commission").count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -196,7 +203,7 @@ describe("项目金额总览卡", () => {
   it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用结算金额再用合同金额", async () => {
     const { page, errors } = await open();
     try {
-      const 百分 = async (x: object) => { await 摆(page, { ...角色们.总管理.数, ...x }); return (await page.getByTestId("proj-pay-pct").innerText()).trim(); };
+      const 百分 = async (x: object) => { await 摆(page, { ...角色们.总管理.数据, ...x }); return (await page.getByTestId("proj-pay-pct").innerText()).trim(); };
       // 回款合计 50000；结算金额 100000 → 50%
       expect(await 百分({})).toBe("50%");
       // 结算金额没有（订单阶段之前），用合同金额 80000 → 62.5%
@@ -211,7 +218,7 @@ describe("项目金额总览卡", () => {
       // 没分母：结算金额、合同金额都没填
       expect(await 百分({ 结算: { ...结算基, 金额: null }, 成交钱: { ...成交钱, contractAmount: null } })).toBe("—");
       // 没有回款：不摆百分比，当前回款写「—」
-      await 摆(page, { ...角色们.总管理.数, 回款们: [] });
+      await 摆(page, { ...角色们.总管理.数据, 回款们: [] });
       expect(await page.getByTestId("proj-pay-pct").count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
@@ -220,7 +227,7 @@ describe("项目金额总览卡", () => {
   it("非订单阶段（结算只带开关）：没有结算那几行，其余格照摆、顺序不乱", async () => {
     const { page, errors } = await open();
     try {
-      await 摆(page, { ...角色们.总管理.数, phase: "商机", node: "方案报价", 结算: { ...结算基, 订单: false } });
+      await 摆(page, { ...角色们.总管理.数据, phase: "商机", node: "方案报价", 结算: { ...结算基, 订单: false } });
       await page.getByTestId("proj-amount-card").waitFor();
       expect((await 抄格(page)).map((x) => x.split("|")[0])).toEqual(["提成总额", "预计成交金额", "定金金额", "合同金额", "居间费", "其他费用", "可开票金额", "已开票", "当前回款"]);
       // 订单之前预计成交金额还能改
@@ -232,11 +239,11 @@ describe("项目金额总览卡", () => {
   it("手机 390 宽：一列排、不横滚，卡里的格能点到改", async () => {
     const { page, errors } = await open(390);
     try {
-      await 摆(page, { ...角色们.总管理.数, 项目来源: null });
+      await 摆(page, { ...角色们.总管理.数据, 项目来源: null });
       await page.getByTestId("proj-amount-card").waitFor();
-      const 宽 = await page.evaluate(() => ({ 文档: document.documentElement.scrollWidth, 窗: window.innerWidth, 卡: (document.querySelector('[data-testid="proj-amount-card"]') as HTMLElement).scrollWidth, 卡框: (document.querySelector('[data-testid="proj-amount-card"]') as HTMLElement).clientWidth }));
+      const 宽 = await page.evaluate(() => ({ 文档: document.documentElement.scrollWidth, 窗: window.innerWidth}));
       expect(宽.文档).toBeLessThanOrEqual(宽.窗);
-      expect(宽.卡).toBeLessThanOrEqual(宽.卡框 + 1);
+      expect(await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.filter((r) => r.scrollWidth > r.clientWidth + 1).length)).toBe(0);
       const 行框们 = await page.locator('[data-testid="proj-amount-card"] .proj-info-row').evaluateAll((rs) => rs.map((r) => r.getBoundingClientRect()).map((b) => ({ 左: Math.round(b.left), 右: Math.round(b.right) })));
       expect(new Set(行框们.map((b) => b.左)).size).toBe(1); // 一列
       expect(Math.max(...行框们.map((b) => b.右))).toBeLessThanOrEqual(宽.窗);
