@@ -20,6 +20,7 @@ import { 可开票金额, type 可开票算法 } from "@/lib/project/invoice-amo
 import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 排序费用字段 } from "@/lib/project/fee-fields-admin";
 import { 读项目费用, 存项目费用值, 读费用日志 } from "@/lib/project/fee-values";
 import { 读算法包, 停用影响项目数 } from "@/lib/project/fee-algo";
+import { 钱 } from "@/lib/enterprise/project-merge";
 
 const 固定 = new Date(1_700_000_000_000);
 const 算 = (模式: "合同金额" | "算法", ids: string[] = [], 居 = true, 他 = true): 可开票算法 => ({ 模式, 居间费: 居, 其他费用: 他, 字段Ids: new Set(ids) });
@@ -198,5 +199,16 @@ describe("停用再启用 / 开关关着", () => {
     expect((await 存值(销售, id, 1)).ok).toBe(false);
     expect(await 以(销售, () => 读项目费用(销售, 项目))).toEqual({ ok: true, 字段们: [] });
     expect((await 行("编造订单甲")).可开票金额).toBe(870);
+  });
+});
+
+describe("项目合并", () => {
+  it("填过自定义费用金额的项目算「有钱」（合并会拦）；只有空值行不算", async () => {
+    const id = await 加();
+    expect((await 钱(prisma, 项目)).费用).toBe(0);
+    await 存值(销售, id, null);
+    expect((await 钱(prisma, 项目)).费用).toBe(0);
+    await 存值(销售, id, 5);
+    expect((await 钱(prisma, 项目)).费用).toBe(1);
   });
 });
