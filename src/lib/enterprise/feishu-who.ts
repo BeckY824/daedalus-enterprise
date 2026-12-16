@@ -174,6 +174,16 @@ export async function 宽松命中(我id: string, 昵称: string): Promise<strin
   return null;
 }
 
+/** 文中他客专用：联系人称呼（王先生 / 王小姐 / 王厂长 / 张主任 / 采购部 这类）不当强名；真名、客户公司名不受影响 */
+const 他客称呼尾们 = ["小姐", "厂长", "主任", "主管", "先生", "女士"];
+function 称呼或部门名(名: string): boolean {
+  const w = 名.replace(/[\s　]+/g, "");
+  if (是称呼型名(w)) return true;
+  const 尾 = 他客称呼尾们.find((t) => w.endsWith(t));
+  if (尾 && [...w].length - [...尾].length <= 1) return true;
+  return w.endsWith("部") && [...w].length <= 4;
+}
+
 /** 纯文字原文里出现的、别的本人客户（没删、不在公海）的强名：{客户id → 命中的词}；没扫全返回 null */
 async function 文中他客(我id: string, 原文: string, 自己id: string): Promise<Map<string, string[]> | null> {
   const 文键 = 宽松键(原文);
@@ -187,8 +197,9 @@ async function 文中他客(我id: string, 原文: string, 自己id: string): Pr
       take: 宽扫页,
       ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}),
     });
-    for (const c of 批) {
-      if (c.id === 自己id) continue;
+    for (const c0 of 批) {
+      if (c0.id === 自己id) continue;
+      const c = { ...c0, contacts: c0.contacts.filter((x) => !称呼或部门名(x.name)) };
       // 粗筛：任一名字的宽松键出现在原文里才细判（强依据判法同 认客户：词边界、弱名不算）
       if (![c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].some((n) => { const k = 宽松键(n); return [...k].length >= 2 && 文键.includes(k); })) continue;
       const 词们 = 原话里的强依据名(原文, c, c.contacts);
