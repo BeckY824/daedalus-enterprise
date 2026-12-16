@@ -34,7 +34,8 @@ const 号码们 = (s: string): string[] => {
 
 export type 定客户结果 =
   | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码" }
-  | { 种: "候选"; 候选: string[] }
+  /** 多人：聊天里不止一位对方、且至少两位在系统里有名字相符的客户（群聊）：调用方不许直写，哪怕 AI 只认出了一位 */
+  | { 种: "候选"; 候选: string[]; 多人?: boolean }
   | { 种: "不定" };
 
 export type 定客户入 = {
@@ -116,10 +117,14 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   type 档 = { c: 客行; 档: 0 | 1 | 2; 同: boolean };
   const 全: 档[] = [];
   const 见 = new Set<string>();
-  const 加 = (c: 客行, 同名了: boolean) => { if (!见.has(c.id)) { 见.add(c.id); 全.push({ c, 档: 0, 同: 同名了 }); } else if (同名了) 全.find((x) => x.c.id === c.id)!.同 = true; };
+  const 有命中昵称 = new Set<string>();
+  let 当前键 = "";
+  const 加 = (c: 客行, 同名了: boolean) => {
+    有命中昵称.add(当前键); if (!见.has(c.id)) { 见.add(c.id); 全.push({ c, 档: 0, 同: 同名了 }); } else if (同名了) 全.find((x) => x.c.id === c.id)!.同 = true; };
 
   let 号码唯一: { c: 客行 } | null = null;
   for (const [键, 昵称] of 对方们) {
+    当前键 = 键;
     const 号们 = 号码们(昵称);
     if (号们.length) {
       const 找到: 客行[] = [];
@@ -147,7 +152,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
     if (本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称" };
   }
   const 序 = [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
-  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id) };
+  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}) };
 }
 
 /** 系统定了客户后，把 AI 出的卡归到这位：跟进卡一律换成这位（没出就用兜底卡）；待办卡跟着换；别种卡丢掉。返回 [卡们, AI有没有整理出要点] */

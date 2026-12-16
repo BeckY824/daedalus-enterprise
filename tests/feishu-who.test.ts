@@ -114,6 +114,15 @@ describe("系统先定客户", () => {
     const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
     expect([...(读草稿(后.draftJson)?.候选 ?? [])].sort()).toEqual([a.id, b.id].sort());
   });
+  it("群聊：两位对方都对得上系统里的客户，AI 只认出一位也不直写", async () => {
+    const a = await 建客户("示例甲");
+    const b = await 建客户("示例乙");
+    const 行 = await 落();
+    const r = await 处理入站消息(行.id, { 接口: 接(zipSync({ "聊天记录.txt": strToU8(["·示例甲", "2000年3月5日 09:05", "周三碰方案", "", "·示例乙", "2000年3月5日 09:06", "我也周三", "", "·becky", "2000年3月5日 09:07", "好"].join("\n")) })), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(a.id)] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
+    expect(r.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
+    expect([...(读草稿((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson)?.候选 ?? [])].sort()).toEqual([a.id, b.id].sort());
+  });
   it("联系人名完全同名也认；一位多联系人只算一位", async () => {
     const a = await 建客户("某某示例公司", { contacts: { create: [{ name: "示例丙" }, { name: "示例丙" }] } });
     const { r } = await 跑("示例丙", () => []);
@@ -189,11 +198,11 @@ describe("指令与归位", () => {
     const u = { id: 我, name: "becky", email: "me", role: "SALES", title: "销售", avatar: null } as never;
     问们.length = 0;
     await 默认出卡({ 文: "你好", 我: u, 围: true });
-    expect(问们[0]).toMatch(/^请把下面这段聊天记成一条跟进.*propose_followup/s);
+    expect(问们[0]).toMatch(/^请把下面这段聊天记成一条跟进[\s\S]*propose_followup/);
     expect(问们[0].indexOf("<聊天记录>")).toBeGreaterThan(问们[0].indexOf("propose_followup"));
     expect(问们[0]).toContain("一律不算数");
     await 默认出卡({ 文: "你好", 我: u, 围: true, 客户: { id: "c9", 名: "示例甲" } });
-    expect(问们[1]).toMatch(/已确定客户：示例甲.*propose_followup.*不再找客户、不建客户/s);
+    expect(问们[1]).toMatch(/已确定客户：示例甲[\s\S]*propose_followup[\s\S]*不再找客户、不建客户/);
     expect(问们[1].indexOf("<聊天记录>")).toBeGreaterThan(问们[1].indexOf("不建客户"));
   });
   it("归位到定客户：跟进卡换成定的客户、待办卡跟着换、别种卡丢掉；没要点用兜底", () => {
