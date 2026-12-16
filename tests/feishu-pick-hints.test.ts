@@ -21,7 +21,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/agent/paste-autofill", async (原) => ({ ...(await 原<object>()), 粘贴直写后续: async () => ({}) }));
 
 import { 处理入站消息, 读草稿 } from "@/lib/enterprise/feishu-direct";
-import { 可记昵称键, 直写预写原因, 上次选的标, 标上次选的 } from "@/lib/enterprise/feishu-pick-hints";
+import { 唯一对方键, 可记昵称键, 直写预写原因, 上次选的标, 标上次选的 } from "@/lib/enterprise/feishu-pick-hints";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { 飞书接口 } from "@/lib/enterprise/feishu-extract";
@@ -45,9 +45,9 @@ const 落 = (号 = 号我) => prisma.inboundCommunicationIngest.create({ data: {
 const 建客户 = (name: string, 额外: Record<string, unknown> = {}) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我, ...额外 } });
 const 写们: Proposal[] = [];
 const 写卡 = async (_我: unknown, c: Proposal): Promise<ApplyResult> => (写们.push(c), { ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: (c as { customerId: string }).customerId, id: "fu_1" } });
-const 跑 = async (对方: string, 正文 = "你好，想了解一下报价", 号 = 号我) => {
+const 跑 = async (对方: string, 正文 = "你好，想了解一下报价", 号 = 号我, 我方 = "becky") => {
   const 行 = await 落(号);
-  const r = await 处理入站消息(行.id, { 接口: 接(微包(对方, 正文)), 识图: async () => null, 出卡: async () => ({ 卡们: [] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
+  const r = await 处理入站消息(行.id, { 接口: 接(微包(对方, 正文, 我方)), 识图: async () => null, 出卡: async () => ({ 卡们: [] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
   const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
   return { r, 草: 读草稿(后.draftJson), 原: JSON.parse(后.draftJson ?? "{}") as { 上次选的?: string } };
 };
@@ -55,12 +55,12 @@ const 人点原因 = "认出多位可能的客户，请挑一位";
 /** 造一条以前已写入的入站行：对方昵称 + 选的客户 + 草稿原因（人点 / 系统直写靠它分） */
 const 基准毫秒 = 1_000_000_000_000; // 固定的假时刻（只求先后有序）
 let 序 = 0;
-const 旧行 = (客户id: string, 昵称: string, 原因: string, 额外: { status?: string; 号?: string } = {}) =>
+const 旧行 = (客户id: string, 昵称: string, 原因: string, 额外: { status?: string; 号?: string; 我方?: string } = {}) =>
   prisma.inboundCommunicationIngest.create({
     data: {
       channel: "feishu", externalMessageId: `old${++seq}`, senderExternalId: 额外.号 ?? 号我, rawContent: "", status: 额外.status ?? "confirmed",
       customerId: 客户id, followUpId: `fu_old${seq}`, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
-      draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [客户id], 原因, 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 昵称, 时间: "", 类: "文本", 文: "x" }, { 谁: "becky", 时间: "", 类: "文本", 文: "y" }] } }),
+      draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [客户id], 原因, 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 昵称, 时间: "", 类: "文本", 文: "x" }, { 谁: 额外.我方 ?? "becky", 时间: "", 类: "文本", 文: "y" }] } }),
     },
   });
 
@@ -171,6 +171,29 @@ describe("记住昵称：只记人点选写成功的", () => {
     expect(可记昵称键("微信用户")).toBe(false);
     expect(可记昵称键("!!!")).toBe(false);
     expect(可记昵称键("路人乙")).toBe(true);
+  });
+  it("发送人的微信网名和系统姓名不同：对方是单字 / 表情 / 微信用户时，不把自己的网名当成对方", async () => {
+    const a = await 建客户("示例甲");
+    for (const 昵 of ["辉", "🌸", "微信用户"]) {
+      await 旧行(a.id, 昵, 人点原因, { 我方: "小示" });
+      const { 草, 原 } = await 跑(昵, undefined, undefined, "小示");
+      expect(草?.候选 ?? [], 昵).not.toContain(a.id);
+      expect(原.上次选的, 昵).toBeUndefined();
+    }
+  });
+  it("网名和系统姓名不同、对方昵称正常：推得出自己的网名后照样记得", async () => {
+    const a = await 建客户("示例甲"), b = await 建客户("示例乙");
+    await 旧行(a.id, "路人乙", 人点原因, { 我方: "小示" });
+    await 旧行(b.id, "路人丙", 人点原因, { 我方: "小示" });
+    const { 原 } = await 跑("路人乙", undefined, undefined, "小示");
+    expect(原.上次选的).toBe(a.id);
+    expect(写们.length).toBe(0);
+  });
+  it("唯一对方键：两个都不认识 = 拿不准", () => {
+    const 条 = [{ 谁: "小示" }, { 谁: "路人乙" }];
+    expect(唯一对方键(条, "becky", new Set())).toBeNull();
+    expect(唯一对方键(条, "becky", new Set(["小示", "路人乙"]))).toBeNull();
+    expect(唯一对方键(条, "小示", new Set())).toBe("路人乙");
   });
   it("按钮加「上次选的」标，只标那一位", () => {
     expect(标上次选的(["甲 · NO.1", "乙 · NO.2"], ["a", "b"], "b")).toEqual(["甲 · NO.1", `${上次选的标}乙 · NO.2`]);

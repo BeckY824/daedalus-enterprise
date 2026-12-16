@@ -7,10 +7,14 @@ export const 图没读出话 = "图片没读出文字";
 
 const 有义字 = /[\p{Script=Han}\p{L}\p{N}]/gu;
 
+/** 整张图只有金额 / 数字（「1,111.11」「111,111.11 元」）：多 1 的数字长得像竖线，先放行 */
+const 金额数字 = /^[¥￥$€£]?(\d{1,3}([,，]\d{3})+|\d{2,})(\.\d+)?(元|万元|万|美元|%)?$/;
+
 export function 像乱码(原: string | null | undefined): boolean {
   const 字 = (原 ?? "").replace(/\s+/g, "");
   if (!字) return true;
   const 全 = [...字];
+  if (金额数字.test(字)) return false;
   if (全.filter((c) => c === "�").length >= 2) return true;
   const 义 = (字.match(有义字) ?? []).length;
   if (义 / 全.length < 0.5) return true;

@@ -137,7 +137,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
       { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
     ]),
     ...没存行(没存全),
-    ...(x.没挂数 ? [说明(`有 ${x.没挂数} 个附件没挂上，请到系统里该条跟进补传。`)] : []),
+    ...(x.没挂数 ? [说明(`${x.没挂数} 个附件可能没挂全，请到系统里该条跟进核对，缺的再补传。`)] : []),
     ...语音行(x.语音),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },

@@ -133,16 +133,16 @@ describe("1 宁可让人选：点名的本人客户", () => {
 describe("2 挂附件整步抛错，绿卡写明没挂上几个", () => {
   const 态 = () => 初始态({ 模式: "已写入", 客户名: "示例甲科技公司", 要点: "要点", 附: [{ 序号: 1, 类: "文件", 名: "a.pdf", 识出: null }, { 序号: 2, 类: "图片", 名: "b.png", 识出: null }] });
   const 炸 = { 挂依赖: async () => { throw new Error("故意抛错"); }, 暂存根: 根 };
-  it("抛错 → 没挂数 = 要挂的个数，卡上有「有 2 个附件没挂上」", async () => {
+  it("抛错 → 没挂数 = 要挂的个数，卡上有「2 个附件可能没挂全」", async () => {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: 我 } });
     const 新 = await 挂附件或记失败("x1", u as never, 态(), "fu_1", null, 炸);
     expect(新.没挂数).toBe(2);
-    expect(JSON.stringify(画卡(新))).toContain("有 2 个附件没挂上");
+    expect(JSON.stringify(画卡(新))).toContain("2 个附件可能没挂全");
   });
   it("只挂勾着的：勾 1 个 → 写 1 个；没抛错时卡上没有这句", async () => {
     const u = await prisma.user.findUniqueOrThrow({ where: { id: 我 } });
     const 新 = await 挂附件或记失败("x2", u as never, 态(), "fu_1", new Set([键of("文件", 1)]), 炸);
     expect(新.没挂数).toBe(1);
-    expect(JSON.stringify(画卡({ ...态(), 附: [] }))).not.toContain("没挂上");
+    expect(JSON.stringify(画卡({ ...态(), 附: [] }))).not.toContain("没挂全");
   });
 });

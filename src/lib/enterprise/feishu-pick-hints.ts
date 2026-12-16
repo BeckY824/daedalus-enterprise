@@ -9,12 +9,12 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在公海的客户们 } from "./phone-mask";
 import { 读卡片态 } from "./feishu-card-flow";
-import { 比对键, 规整昵称, 宽松键, 称呼或部门名 } from "./feishu-who";
+import { 比对键, 规整昵称, 宽松键, 称呼或部门名, 推我方昵称 } from "./feishu-who";
 import type { 微信条 } from "./wechat-zip";
 
 /** 系统直写写之前记在入站行上的原因；也用来认出「系统直写的」行 */
 export const 直写预写原因 = "已认出客户，上一次没写成，请确认后再写";
-export const 记忆取数上限 = 200;
+export const 记忆取数上限 = 100;
 export const 候选最多 = 5;
 const 宽扫页 = 2000;
 const 宽扫最多页 = 10;
@@ -76,15 +76,22 @@ export async function 二字名点到的本人客户(我id: string, 原文: stri
 
 /* ───────────── 2. 记住昵称 ───────────── */
 
-/** 一段聊天里「对方」的昵称键们（去掉发送人自己的系统姓名、通用昵称；聊天里除此之外多于一个昵称就不记，也就不会把推出来的「我方昵称」当对方） */
-function 对方键们(条: 微信条[] | null | undefined, 我键: string): Set<string> {
+/**
+ * 一段聊天里「那一位对方」的昵称键；拿不准就 null（不记也不查）：
+ *  - 去掉发送人自己的系统姓名后，只要有一个昵称不可记（空、单字、纯表情、「微信用户」这类），整段作废——
+ *    不然只剩发送人自己的微信网名，会把它当成对方、把不相干的客户标成「上次选的」；
+ *  - 剩两个时，再去掉推出来的我方网名，恰好剩一个才算；更多 = 群聊，分不清选的是谁。
+ */
+export function 唯一对方键(条: Pick<微信条, "谁">[] | null | undefined, 我键: string, 我方网名: ReadonlySet<string>): string | null {
   const 出 = new Set<string>();
   for (const t of 条 ?? []) {
     const 键 = 比对键(规整昵称(t.谁));
-    if (!键 || 键 === 我键 || !可记昵称键(键)) continue;
+    if (键 && 键 === 我键) continue;
+    if (!键 || !可记昵称键(键)) return null;
     出.add(键);
   }
-  return 出;
+  const 剩 = 出.size === 2 ? [...出].filter((k) => !我方网名.has(k)) : [...出];
+  return 剩.length === 1 ? 剩[0] : null;
 }
 /** 入站行是不是「人点选写成功」的：原因非空且不是直写那一步记的 */
 export function 是人点的(draftJson: string | null): boolean {
@@ -98,15 +105,15 @@ export function 是人点的(draftJson: string | null): boolean {
 
 /**
  * 这位发送人以前对同一个对方昵称「人点选并写成功」的客户，最近一次在前，按现在的权限再过滤（带范围的 prisma 看不到、已删 / 已合并（合并即停用）、已不归这位发送人负责的都不出；管理者挑过别人名下的客户暂不记）。
- * 当前聊天恰好一个可记的对方昵称才查；那条旧聊天也要恰好是这一个昵称才算（群聊分不清选的是谁，不记）。
+ * 当前聊天分得清是哪一位对方才查；旧聊天用同一个判法（见 唯一对方键）。
  * 只取这个人最近 `记忆取数上限` 条已写入的，一次查询；撤销过的（状态已不是已写入）不算。
  */
 export async function 上次选的客户们(入: { 发送人号: string; 我: { id: string; name: string }; 条: 微信条[] | null }): Promise<string[]> {
   if (!入.发送人号 || !入.条?.length) return [];
   const 我键 = 比对键(入.我.name);
-  const 现在们 = 对方键们(入.条, 我键);
-  if (现在们.size !== 1) return [];
-  const 键 = [...现在们][0];
+  const 网名 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
+  const 键 = 唯一对方键(入.条, 我键, 网名);
+  if (!键) return [];
   const 行们 = await prisma.inboundCommunicationIngest.findMany({
     where: { channel: "feishu", senderExternalId: 入.发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
     orderBy: { receivedAt: "desc" },
@@ -116,8 +123,7 @@ export async function 上次选的客户们(入: { 发送人号: string; 我: { 
   const 按序: string[] = [];
   for (const r of 行们) {
     if (!是人点的(r.draftJson)) continue;
-    const 旧们 = 对方键们(读卡片态(r.draftJson)?.条, 我键);
-    if (旧们.size === 1 && 旧们.has(键) && r.customerId && !按序.includes(r.customerId)) 按序.push(r.customerId);
+    if (r.customerId && !按序.includes(r.customerId) && 唯一对方键(读卡片态(r.draftJson)?.条, 我键, 网名) === 键) 按序.push(r.customerId);
   }
   if (!按序.length) return [];
   const 在 = await 分段查(按序, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, salesOwnerId: 入.我.id }, select: { id: true } }));

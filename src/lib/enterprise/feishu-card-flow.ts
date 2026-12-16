@@ -38,7 +38,7 @@ export type 卡片态 = {
   待办卡: Proposal[];
   已记待办?: boolean;
   没存: { 名: string; 原因: string }[];
-  /** 挂附件那一步整个抛错时，有几个附件没挂上（已写入卡上写明） */
+  /** 挂附件那一步整个抛错时，本次要挂几个（可能挂了一部分，卡上请人核对） */
   没挂数?: number;
   语音?: { 段数: number; 总秒: number };
   终?: "撤销" | "不是这位" | "忽略" | "已变动";
@@ -282,7 +282,7 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
   return 新;
 }
 
-/** 挂附件并转已写入，整步抛错也不丢：跟进已写成，绿卡写明「有 N 个附件没挂上」（N = 本次要挂的个数） */
+/** 挂附件并转已写入，整步抛错也不丢：跟进已写成，绿卡写明「N 个附件可能没挂全」（N = 本次要挂的个数） */
 export async function 挂附件或记失败(入站id: string, 我: SessionUser, 态: 卡片态, 跟进id: string, 要挂键: ReadonlySet<string> | null, 依赖: 发卡依赖 = {}): Promise<卡片态> {
   try {
     return await 挂附件并转已写入(入站id, 我, 态, 跟进id, 要挂键, 依赖);
