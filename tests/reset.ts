@@ -113,6 +113,7 @@ async function 清空() {
   await prisma.entLeadVerifyLog.deleteMany();
   await prisma.entLeadVerify.deleteMany();
   await prisma.entFollowUpMark.deleteMany();
+  await prisma.entCoachRecording.deleteMany(); // 没建外键，别的表清掉也带不走（12-16 分片顺序一变，整库对拍那条被留下的录音带红）
   await prisma.entHandover.deleteMany();
   await prisma.entTransferObjection.deleteMany();
   await prisma.entCreditCode.deleteMany();
