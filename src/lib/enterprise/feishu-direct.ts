@@ -18,7 +18,7 @@ import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
-import { 按昵称定客户, 归位到定客户, 直写总闸, type 定客户结果, type 写入凭据 } from "./feishu-who";
+import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "./feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
@@ -53,7 +53,7 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 判项目 } from "./feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "./feishu-write-mark";
 import { 回执客户名, 回执名字, 收到时间文, 本人私有客户, 兜底卡 } from "./feishu-receipt-names";
-import { 初始态, 存态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
+import { 初始态, 存态, 发卡并记, 画卡, 挂附件或记失败, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
 export const 飞书写前确认键 = "home-paste-confirm-first";
@@ -63,6 +63,8 @@ export type 草稿 = {
   卡: Proposal | null;
   候选: string[];
   原因: string;
+  /** 排第一的「上次选的」客户 id（按钮加标；只是显示） */
+  上次选的?: string;
 };
 
 export type 依赖 = {
@@ -89,7 +91,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 上次选的客户们, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints";
 
 export { 读成员 };
 
@@ -375,7 +377,7 @@ export async function 处理入站消息(
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
           const 现草稿 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson ?? null;
-          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，上一次没写成，请确认后再写" }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
+          const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: 直写预写原因 }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
           if (发.count !== 1) return { 结果: "跳过" };
           进度.令 = 令.令;
           const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡, 凭据));
@@ -415,7 +417,7 @@ export async function 处理入站消息(
                 const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 待办卡: 待办, 写入内容: 内容 });
-                态 = await 挂附件并转已写入(id, 我, 态, 成跟进id, null, 依赖.卡);
+                态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
                 发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
                 console.warn(`[feishu-direct] 出卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
@@ -468,12 +470,24 @@ export async function 处理入站消息(
             : 判.状态 === "多候选"
               ? 判.候选
               : [];
-        // 没候选：按聊天里非发送人的昵称补候选（只作候选，绝不因此直写）
+        // 没候选：先按聊天里非发送人的昵称补候选（只作候选，绝不因此直写）
         if (!候选.length) {
           候选 = 依赖.搜昵称
             ? await 昵称候选(取.微信?.条 ?? null, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [])
             : 定.种 === "候选" ? 定.候选 : 定客户 ? [定客户.id] : [];
+          // AI 一位都没认出：原文点到名的本人客户接在昵称那几位后面，不顶掉他们（顺口提到的别家不能变成唯一候选）；看不到的客户不在本人名下 / 在公海，扫不出
+          if (判.状态 === "没认出") {
+            const 点名文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text;
+            候选 = [...new Set([...候选, ...((await 文中点名的本人客户(我.id, 点名文).catch(() => null))?.keys() ?? [])])];
+          }
         }
+        // 二字名客户单独出现 + 上次选的（只作候选、不直写）：上次选的排第一；总数超 5 位的末尾写「还有 N 位没列出」
+        const 点文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text;
+        const 二字 = 判.状态 === "唯一" ? null : await 二字名点到的本人客户(我.id, 点文).catch(() => null);
+        const 长名 = 二字?.size && 判.状态 !== "没认出" ? await 文中点名的本人客户(我.id, 点文).catch(() => null) : null;
+        const 上次 = 判.状态 === "唯一" ? [] : await 上次选的客户们({ 发送人号: 行.senderExternalId, 我: { id: 我.id, name: 我.name }, 条: 取.微信?.条 ?? null }).catch(() => [] as string[]);
+        const 并 = 合并候选(上次, 候选, [...(二字?.keys() ?? []), ...(长名?.keys() ?? [])]);
+        if (上次.length || 二字?.size) 候选 = 并.列;
         const 原因 =
           定.种 === "候选" && 定.多人 && 定.候选.length === 0
             ? "聊天里的人太多（超过 5 个昵称），系统没法替你判断是哪位，请自己搜索挑一位"
@@ -482,13 +496,14 @@ export async function 处理入站消息(
             : 判.状态 === "多候选"
               ? "认出多位可能的客户，请挑一位"
               : "没能认出是哪位客户，请挑一位";
-        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因 } });
+        const 原因末 = 原因 + (候选 === 并.列 ? 没列出话(并.没列出) : "");
+        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因: 原因末, ...(并.上次选的 && 候选.includes(并.上次选的) ? { 上次选的: 并.上次选的 } : {}) } });
         let 发了 = false;
         if (!依赖.卡?.不发卡) {
           try {
-            const 名们 = await 候选按钮文们(候选.slice(0, 5), 我);
+            const 名们 = 标上次选的(await 候选按钮文们(候选.slice(0, 5), 我), 候选, 并.上次选的);
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
-            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
+            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);
           } catch (e) {
             console.warn(`[feishu-direct] 选人卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);

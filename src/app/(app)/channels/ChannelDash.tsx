@@ -22,6 +22,7 @@ import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项�
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
+import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
@@ -136,6 +137,7 @@ export default function ChannelDash({
   const 底数 = 主看?.底数 ?? 子底数;
   // 主渠道行没有渠道抽屉可开（抽屉按子渠道）：名字不做成按钮；「去补录」落到名下第一个没录投入的子渠道
   const 看详情主 = (id: string, 录?: boolean) => 看详情(主看?.首个未录.get(id) ?? id, 录);
+  const 链起算 = useSinceLink();
   const router = useRouter();
   const 路径 = usePathname();
   const 参数 = useSearchParams();
@@ -207,7 +209,7 @@ export default function ChannelDash({
     const 链们 = 子
       ? { 列表: 漏斗链接(子, "", 时段), 公海: 漏斗公海链接(子, 时段) }
       : { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
-    const 链 = { 列表: 链们.列表 ?? "", 公海: 链们.公海 ?? "" };
+    const 链 = { 列表: 链起算(链们.列表 ?? ""), 公海: 链起算(链们.公海 ?? "") };
     const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
     const 数字 = 去 ? <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link> : <span className="chan-dash-top-n"><b>{数(x.线索)}</b></span>;
     return (
@@ -233,7 +235,8 @@ export default function ChannelDash({
   const 渠道ids = 子渠道们.map((r) => r.id);
   const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，先在上面把渠道筛窄再点`;
   const 链 = (阶段: "" | "商机" | "订单", 说: string) => {
-    const href = 漏斗链接(渠道ids, 阶段, 时段);
+    const href0 = 漏斗链接(渠道ids, 阶段, 时段);
+    const href = href0 && 链起算(href0);
     return { href, 链说: href ? 说 : 渠道ids.length > 漏斗渠道上限 ? 超限说 : "当前没有渠道可看" };
   };
   // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
@@ -242,7 +245,8 @@ export default function ChannelDash({
   // 另 M 条单独能点去公海页（同一批渠道 + 同一段时间）；列表一条都没有、全在公海的，整条漏斗直接去公海页（不落在空列表里）
   const 公海数 = k.公海?.线索 ?? 0;
   const 列表数 = k.榜.reduce((s, r) => s + (r.名单?.列表 ?? 0), 0);
-  const 公海href = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  const 公海href0 = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  const 公海href = 公海href0 && 链起算(公海href0);
   // 渠道的名单 = null 的只能数到、两边都不列：N + M 凑不满总线索时把差额说出来（总线索的链说、tooltip）
   const 只计数话 = 总线索只计数话(总线索只计数(k.线索, 列表数, 公海数));
   const 加说 = (t: string) => (只计数话 ? `${t}；${只计数话}` : t);

@@ -15,11 +15,12 @@ import { 字典of } from "./stage-dict";
 import type { 组织规则 } from "./org-rules";
 import { 看板的人 } from "./board-member";
 import type { Prisma } from "@/generated/prisma";
-import { 首页卡条件, 即将逾期, 即将逾期紧筛, 首页摆的卡, 在推, 即将逾期天数, type 首页卡键, type 首页卡数 } from "./home-cards";
+import { 首页卡条件, 起算截的卡, 即将逾期, 即将逾期紧筛, 首页摆的卡, 在推, 即将逾期天数, type 首页卡键, type 首页卡数 } from "./home-cards";
 import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/enterprise/coach-scope-stats";
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
 import { beijingDay } from "@/lib/business-clock";
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
@@ -72,7 +73,7 @@ export async function 将回公海的客户们(user: { id: string; role: string 
 /** user = 当前登录的人（按他能看的那一圈数）；摆的 默认就是首页那一列，单测可以传别的 */
 export const 数首页卡 = (...a: Parameters<typeof 数首页卡内>): ReturnType<typeof 数首页卡内> => 统计按未收窄范围算(() => 数首页卡内(...a));
 async function 数首页卡内(user: { id: string; role: string }, 今: Date = new Date(), 摆的: readonly 首页卡键[] = 首页摆的卡): Promise<首页卡数> {
-  const [规则, 谁] = await Promise.all([生效组织规则(), 首页卡的人(user)]);
+  const [规则, 谁, 起算] = await Promise.all([生效组织规则(), 首页卡的人(user), 统计起算条件()]);
   const 圈: Prisma.ProjectWhereInput | undefined = 谁 ? { ownerId: { in: [...谁] } } : undefined;
   const 字典 = 字典of(企业版());
   const 数 = async (键: 首页卡键): Promise<number> => {
@@ -84,11 +85,12 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
     }
     const 负责人们 = 键 === "no-follow" ? await 暂未跟进负责人们(谁) : undefined;
     // 卡的条件和圈里都可能有 OR，放进 AND 不打架
-    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : [])] } });
+    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : [])] } });
   };
   const 数们 = await Promise.all(摆的.map(数));
   // -1 = 客户回收没开、-2 = 取数出错：都没有数（首页写「—」），不放进数里；出错的键另记在 没读出来，首页据此写「没读出来，刷新再试」
   const 数里 = Object.fromEntries(摆的.flatMap((键, i): [首页卡键, number][] => (数们[i] < 0 ? [] : [[键, 数们[i]]])));
   const 没读出来 = 摆的.filter((_, i) => 数们[i] === -2);
-  return 没读出来.length ? { ...数里, 没读出来 } : 数里;
+  const 带起算 = 起算 ? { 起算: true as const } : {};
+  return 没读出来.length ? { ...数里, ...带起算, 没读出来 } : { ...数里, ...带起算 };
 }

@@ -11,6 +11,7 @@
 import { 四边形转框 } from "@/lib/card-scan/parse";
 import { 框们成文字 } from "@/lib/ask-image";
 import { 文件字数上限 } from "@/lib/ask-files";
+import { 去乱码 } from "./ocr-garbled";
 import { 入站凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
@@ -192,7 +193,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
       const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 图片大小上限 }).catch(() => null);
       if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
-      const 字 = 图 ? await 环.识图(图).catch(() => null) : null;
+      const 字 = 图 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       return 字?.trim() ? { ok: true, text: 字.trim() } : { ok: false, 原因: 没认出图话 };
     }
     case "file": {
