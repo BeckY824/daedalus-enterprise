@@ -116,7 +116,7 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
       const 包 = zipSync({ "聊天记录.txt": strToU8(文), ...Object.fromEntries((例.附们 ?? []).map((n) => [n, new Uint8Array([1, 2, 3])])) });
       const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `ev${++序}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_zip", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: "聊天.zip" }) } } }), status: "pending" } });
       const 写们: Proposal[] = [];
-      const t = Date.now();
+      const t = performance.now();
       const r = await 处理入站消息(行.id, {
         接口: { 取消息: async () => [], 取资源: async () => 包 },
         识图: async () => 例.识图 ?? null,
@@ -124,7 +124,7 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
         回执发: async () => {},
         卡: { 不发卡: true, 暂存根: (await import("node:os")).tmpdir() + "/feishu-eval-stage" },
       }).catch(() => ({ 结果: "失败" as const }));
-      结.毫秒 += Date.now() - t;
+      结.毫秒 += performance.now() - t;
       const 写到 = 写们.length ? String((写们[0] as { customerId: string }).customerId) : null;
       const 写到键 = [...id们.entries()].find(([, v]) => v === 写到)?.[0] ?? null;
       const 要认 = !["留人", "宜留人"].includes(例.期望);

@@ -12,6 +12,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 微信条 } from "./wechat-zip";
@@ -63,7 +64,7 @@ export async function 推我方昵称(发送人号: string): Promise<Set<string>
   });
   const 有条 = 行们.map((r) => ({ 客 : r.customerId as string, 条: 读卡片态(r.draftJson)?.条 ?? null })).filter((x) => x.条 && x.条.length);
   if (有条.length < 2 || new Set(有条.map((x) => x.客)).size < 2) return new Set();
-  const 客们 = await prisma.customer.findMany({ where: { id: { in: [...new Set(有条.map((x) => x.客))] } }, select: 选 });
+  const 客们 = await 分段查([...new Set(有条.map((x) => x.客))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 选 }));
   const 对上过 = new Set<string>();
   const 各次 = 有条.map((x) => {
     const 名集 = new Set((x.条 ?? []).map((t) => 比对键(t.谁)).filter(Boolean));

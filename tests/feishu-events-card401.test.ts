@@ -56,6 +56,8 @@ const 旧版点击 = () => ({
 let 还原: Array<() => void> = [];
 let 日志: ReturnType<typeof vi.spyOn>;
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(1_700_000_000_000);
   await resetDb();
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -75,6 +77,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   日志.mockRestore();
+  vi.useRealTimers();
   invalidateSettingsCache();
 });
 afterAll(() => prisma.$disconnect());

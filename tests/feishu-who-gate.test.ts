@@ -48,6 +48,7 @@ const 跟进卡 = (customerId: string): Proposal => ({ id: "c1", kind: "add_foll
 const 写们: Proposal[] = [];
 const 写卡 = async (_我: unknown, c: Proposal): Promise<ApplyResult> => (写们.push(c), { ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: (c as { customerId: string }).customerId, id: "fu_1" } });
 const 聊 = (对方: string, 正文: string) => zipSync({ "聊天记录.txt": strToU8([`·${对方}`, "2000年3月5日 09:05", 正文, "", "·becky", "2000年3月5日 09:06", "好的，下周给你报价"].join("\n")) });
+const 年 = 2001;
 const 草 = async (id: string) => prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 
 beforeEach(async () => {
@@ -153,7 +154,7 @@ describe("1/8 读不出消息的包：附件先暂存、带回草稿", () => {
     const { 行 } = await 跑(坏包({ "a.jpg": new Uint8Array([1]) }), 暂);
     expect(读暂存清单(行.id, 暂).length).toBe(1);
     await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "discarded" } });
-    const 删 = await 清过期暂存((id) => prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { status: true, receivedAt: true } }), new Date(), 暂);
+    const 删 = await 清过期暂存((id) => prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { status: true, receivedAt: true } }), new Date((await 草(行.id)).receivedAt.getTime() + 1000), 暂);
     expect(删).toBe(1);
     expect(读暂存清单(行.id, 暂).length).toBe(0);
   });
@@ -162,12 +163,12 @@ describe("1/8 读不出消息的包：附件先暂存、带回草稿", () => {
 describe("2 单条消息的包用收到时间", () => {
   it("收到时间文：本地 YYYY-MM-DD HH:mm", async () => {
     const { 收到时间文 } = await import("@/lib/enterprise/feishu-direct");
-    expect(收到时间文(new Date(2001, 4, 6, 7, 8))).toBe("2001-05-06 07:08");
+    expect(收到时间文(new Date(年, 4, 6, 7, 8))).toBe(`${年}-05-06 07:08`);
     expect(收到时间文(null)).toBeUndefined();
   });
   it("单条包（只有「·正文」）：草稿文字里带收到时间，不出「：」开头", async () => {
     const 包 = zipSync({ "聊天记录.txt": strToU8("·请问示例产品多少钱\n") });
-    const 行 = await 落(new Date(2001, 4, 6, 7, 8));
+    const 行 = await 落(new Date(年, 4, 6, 7, 8));
     const r = await 处理入站消息(行.id, { 接口: 接(包), 识图: async () => null, 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
     expect(r.结果).toBe("待挑");
     const 文 = 读草稿((await 草(行.id)).draftJson)?.文 ?? "";
