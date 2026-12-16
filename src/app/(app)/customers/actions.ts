@@ -58,6 +58,7 @@ import { 查并改跟进状态 } from "@/lib/enterprise/bulk-follow-status-db";
 import { 带走并记下在事务里, 还带过来的活, 还项目, 重建带走的, 带过来对不上, 数转走的项目, 数进手的持有项目, 同事在推的项目, type 带走的, type 逐项选项 } from "@/lib/carry-over-db";
 import { 等确认的申请移交, 作废申请移交 } from "@/lib/enterprise/handover-void";
 import { 同事项目保留知会 } from "@/lib/enterprise/notice-sources";
+import { 收回改负责人通知, 收回市场改分通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
@@ -110,7 +111,7 @@ import { 认业务线, 业务线不认得, 客户业务线必填 } from "@/lib/e
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
-import { 交接通知, 分给你通知, 收回分给你通知, 收回改负责人通知, 收回市场改分通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";

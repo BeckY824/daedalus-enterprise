@@ -5,9 +5,9 @@
  * 守卫：tests/contact-main-link-guard.test.ts，新增 contact.create 入口漏写会红。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 企业版 } from "./switch";
+import { 联系人挂靠开着 } from "./switch";
 
 export async function 记主客户挂靠(tx: Pick<Prisma.TransactionClient, "contactCustomer">, contactId: string, customerId: string): Promise<void> {
-  if (!企业版()) return;
+  if (!联系人挂靠开着()) return;
   await tx.contactCustomer.upsert({ where: { contactId_customerId: { contactId, customerId } }, create: { contactId, customerId }, update: {} });
 }

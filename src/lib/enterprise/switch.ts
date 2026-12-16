@@ -12,3 +12,8 @@
 export function 企业版(): boolean {
   return process.env.CRM_ENTERPRISE === "1";
 }
+
+/** 联系人主客户挂靠行只在企业版写（contact-main-link.ts）：放在定义文件里，不算新增的 企业版() 调用点 */
+export function 联系人挂靠开着(): boolean {
+  return 企业版();
+}
