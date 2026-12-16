@@ -143,6 +143,22 @@ it("客户页看板：词对得上客户但名下没有项目写「没有对得�
   } finally { await 单.page.close(); }
 });
 
+it("客户页看板：带搜索词也只画有结果的列并写搜到几个，没搜词一列不少", async () => {
+  const 搜 = await 开(1280, { 数: [0, 2, 0], 客户页: true }, "?keyword=某词");
+  try {
+    await 搜.page.locator(".pipe-card").first().waitFor();
+    expect(await 搜.page.locator(".pipe-col").count()).toBe(1);
+    expect(await 搜.page.locator(".pipe-found").innerText()).toContain("搜到 2 个项目");
+    expect(搜.errors).toEqual([]);
+  } finally { await 搜.page.close(); }
+  const 全 = await 开(1280, { 数: [0, 2, 0], 客户页: true }, "");
+  try {
+    await 全.page.locator(".pipe-card").first().waitFor();
+    expect(await 全.page.locator(".pipe-col").count()).toBe(3);
+    expect(await 全.page.locator(".pipe-found").count()).toBe(0);
+  } finally { await 全.page.close(); }
+});
+
 for (const w of [390, 768, 1024, 1280, 1440]) {
   it(`筛选行带「只看：」标签（${w} 宽）：页面不横滚，标签小叉整个在屏内`, async () => {
     const { page, errors } = await 开(w, { 数: [1, 0, 0], 筛: { f: "month-new" } });
