@@ -538,7 +538,6 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
     写入内容: f?.content ?? "",
     待办卡: 态.待办卡.map((c) => ({ ...c, customerId: 客户id }) as Proposal),
     ...(await 记到哪个项目(跟进id).then((名) => (名 ? { 记到项目: 名 } : {}), () => ({}))),
-    ...(await 未计入话of(跟进id)),
   };
   delete (基 as { 项目?: unknown }).项目;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）

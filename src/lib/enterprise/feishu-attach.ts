@@ -277,7 +277,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
 /** 挂完后收尾：重算停表、无效标记、三态（和网页上传同三件，出错吞掉） */
 export async function 挂后收尾(followUpId: string): Promise<void> {
   try {
-    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态 }] = await Promise.all([
+    const [{ prisma }, { 附件落库后重算停表 }, { 记无效标记 }, { 存沟通后重算三态, 补记首次有效 }] = await Promise.all([
       import("@/lib/prisma"),
       import("./reply-overdue"),
       import("./meaningless-dup"),
@@ -285,6 +285,8 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
     ]);
     await 附件落库后重算停表(followUpId);
     await 记无效标记(prisma, followUpId).catch(() => null);
+    // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
+    await 补记首次有效(prisma, followUpId).catch(() => null);
     const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } });
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
