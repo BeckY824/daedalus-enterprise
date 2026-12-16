@@ -121,7 +121,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
   /** 一个页面都没匹配上：那这句话多半是个问题，不是页面名 */
   // 搜到的结果带着当时的词：词对得上才算数，对不上就是「还在搜」（不在 effect 里同步清状态）
   const [搜到, set搜到] = useState<{ 词: string; r: 全局搜索结果 | null } | null>(null);
-  // 输入法组字中（12-16）：拼音还在框里，不去搜；选好字（compositionend）后才用选好的词搜。Chrome / Safari 的 change 先后不同，这里只看组字状态、不依赖顺序
+  // 输入法组字中（12-16）：拼音还在框里，不去搜；选好字（compositionend）后才用选好的词搜。组字状态以 change 事件自带的 isComposing 校正（外部清框时浏览器不发 compositionend）
   const [组字, set组字] = useState(false);
   const 词 = q.trim();
   const 要搜 = 企业版项目 && !!全局搜索 && open && !组字 && 词.length >= 2;
@@ -197,6 +197,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
       if (!open && 换一位()) return;
       setOpen((v) => !v);
       setQ("");
+      set组字(false);
       setIdx(0);
     };
     window.addEventListener("keydown", onKey);
@@ -204,6 +205,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     const onOpen = () => {
       setOpen(true);
       setQ("");
+      set组字(false);
       setIdx(0);
     };
     window.addEventListener("cmdbar:open", onOpen);
@@ -240,7 +242,10 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
             placeholder={企业版项目 ? `跳到哪一页，搜${b.customer} / 项目 / 联系人 / 设置，或者问一句` : "跳到哪一页，或者直接问一句"}
             onCompositionStart={() => set组字(true)}
             onCompositionEnd={(e) => { set组字(false); setQ((e.target as HTMLInputElement).value); }}
+            onBlur={() => set组字(false)}
             onChange={(e) => {
+              // 以事件自带的 isComposing 为准：外部把框清空（⌘K）时浏览器不发 compositionend，组字状态不能一直挂着
+              set组字(!!(e.nativeEvent as InputEvent).isComposing);
               setQ(e.target.value);
               setIdx(0);
             }}
@@ -253,7 +258,7 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
                 setIdx((i) => (i <= 0 ? 行们.length - 1 : i - 1));
               } else if (e.key === "Enter") {
                 // 输入法还在选字时的回车是上屏，不是「去」
-                if (e.nativeEvent.isComposing) return;
+                if (e.nativeEvent.isComposing || e.keyCode === 229) return;
                 e.preventDefault();
                 if (搜着) { 排队.current = true; return; }
                 走();

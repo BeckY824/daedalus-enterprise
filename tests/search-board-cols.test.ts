@@ -26,15 +26,19 @@ describe("搜索时看板只画有结果的列", () => {
   });
   it("ProjectsView 接上了：空状态文案、重算列、只留搜索词按钮、只看：标签进筛选行", () => {
     const s = readFileSync("src/app/(app)/projects/ProjectsView.tsx", "utf8");
-    expect(s).toContain("没有搜到「${搜词}」");
-    expect(s).toContain("去掉其他筛选再搜");
-    expect(s).toContain("当前还带着别的筛选");
-    expect(s).toContain("搜到 {搜到几个} 个项目");
+    const parts = readFileSync("src/app/(app)/projects/BoardParts.tsx", "utf8");
+    expect(parts).toContain("没有搜到「${词}」");
+    expect(parts).toContain("没有对得上的项目");
+    expect(parts).toContain("去掉其他筛选再搜");
+    expect(parts).toContain("当前还带着别的筛选");
+    expect(parts).toContain("搜到 {n} 个项目");
+    expect(s).toContain("<看板搜索无结果");
     expect(s).toMatch(/useKanbanMoreCols\(看板框, 看法 === "看板" \? 显示列 : null/);
     expect(s).toMatch(/看板: 显示列, 框: 看板框/);
     expect(s).toMatch(/\{筛选外露\}\s*\{卡标\}/);
     expect(s).not.toMatch(/titleAside=\{卡标/);
-    expect(s).toContain("只看：{项目页卡口径(卡).名}");
+    expect(s).toContain('<span className="proj-card-filter-t">只看：{项目页卡口径(卡).名}</span>');
+    expect(s).toMatch(/\[每列取数, 看法, 客户页, 看板框在\]/);
   });
 });
 
@@ -78,14 +82,37 @@ describe("搜索框输入法组字", () => {
   });
   it("组字中回车不筛；非组字回车立刻筛", () => {
     const { c, 筛们 } = 装();
-    c.开始(); c.回车("ni"); expect(筛们).toEqual([]);
+    c.开始(); c.回车("ni", true); expect(筛们).toEqual([]);
     c.选好("你"); c.回车("你"); expect(筛们).toEqual(["你"]);
     c.回车("x", true); expect(筛们).toEqual(["你"]);
+    c.回车("y", false, 229); expect(筛们).toEqual(["你"]);
   });
   it("清空照旧立刻筛；平常打字照原停顿", () => {
     const { c, 筛们, 走 } = 装();
     c.变("abc"); 走(299); expect(筛们).toEqual([]); 走(1); expect(筛们).toEqual(["abc"]);
     c.变(""); expect(筛们).toEqual(["abc", ""]);
+  });
+  it("组字中框被外部改回、浏览器没发 compositionend：input 收到 isComposing=false 就归零，之后打字、回车都筛", () => {
+    const { c, 筛们, 走 } = 装();
+    c.开始(); c.变("ni", true);
+    c.变("a", false); 走(300);
+    expect(筛们).toEqual(["a"]);
+    c.开始(); c.回车("b", false); // 开始后没收到 end，但回车自带 isComposing=false
+    expect(筛们).toEqual(["a", "b"]);
+  });
+  it("失焦把组字归零", () => {
+    const { c, 筛们, 走 } = 装();
+    c.开始(); c.失焦(); c.变("x"); 走(300);
+    expect(筛们).toEqual(["x"]);
+  });
+  it("值和上次发出的一样不再发；空框里拼音删光不发；外部改值后重新算", () => {
+    const { c, 筛们, 走 } = 装();
+    c.开始(); c.变("n", true); c.变("", true); expect(筛们).toEqual([]);
+    c.变("ab"); 走(300); c.变("ab"); 走(300);
+    expect(筛们).toEqual(["ab"]);
+    c.外部改(""); c.变("ab"); 走(300);
+    expect(筛们).toEqual(["ab", "ab"]);
+    expect(c.忙()).toBe(false);
   });
   it("接线：ListSearch 与 CommandBar 都挂了组字事件", () => {
     const l = readFileSync("src/components/ListSearch.tsx", "utf8");
@@ -93,6 +120,10 @@ describe("搜索框输入法组字", () => {
     expect(l).toContain("onCompositionEnd");
     const b = readFileSync("src/components/CommandBar.tsx", "utf8");
     expect(b).toContain("onCompositionStart");
+    expect(b).toContain("onBlur={() => set组字(false)}");
+    expect(b).toContain("keyCode === 229");
+    expect(l).toContain("keyCode");
+    expect(l).toContain("onBlur");
     expect(b).toMatch(/要搜 = [^\n]*!组字/);
   });
 });

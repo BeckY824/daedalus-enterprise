@@ -15,7 +15,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import { 搜索时显示的列 } from "@/lib/project/board-search";
-import EmptyState from "@/components/EmptyState";
+import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
@@ -389,6 +389,16 @@ export default function ProjectsView({
     位.current = { ...位.current, 多 };
     写看板位置(location.pathname, location.search, 位.current);
   };
+  /* 看板框在不在：0 个结果时框卸掉，再有结果框是新的，横滚监听要重挂（12-16）。
+     客户页的搜索词在客户页那一行（地址栏 keyword），不在项目的 filters 里：词对得上客户但名下没有项目时也走这个空状态 */
+  const 地址 = useSearchParams();
+  const 搜词 = filters.keyword.trim();
+  const 搜到几个 = 看板.reduce((n, c) => n + c.数, 0);
+  const 无结果词 = 客户页 ? (地址?.get("keyword") ?? "").trim() : 搜词;
+  const 其他筛选在 = 客户页
+    ? [...(地址?.entries() ?? [])].some(([k, v]) => !!v && !["keyword", "page", "pageSize", "sort", "sortCurrency", "view", "triState", "new", "hl", "q"].includes(k))
+    : Object.entries(filters).some(([k, v]) => k !== "keyword" && !!v);
+  const 看板框在 = !(无结果词 && 搜到几个 === 0);
   useEffect(() => {
     if (!每列取数 || 看法 !== "看板") return;
     let 停 = false;
@@ -448,7 +458,7 @@ export default function ProjectsView({
       框?.removeEventListener("scroll", 记滚);
       还原中.current = false;
     };
-  }, [每列取数, 看法, 客户页]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [每列取数, 看法, 客户页, 看板框在]); // eslint-disable-line react-hooks/exhaustive-deps
   // 必须排在上面那个挂载效果之后：同一次挂载里先让它读到存下的位置、置上「还原中」，这里才不会拿空的盖掉
   useEffect(() => { 记位(); }, [追加]); // eslint-disable-line react-hooks/exhaustive-deps
   /*
@@ -456,10 +466,7 @@ export default function ProjectsView({
     带着已生效的搜索词（filters.keyword，不是还没提交的输入）时，这一列的总数（c.数，不是已取出的卡数）为 0 的不画，顺序不变；
     没搜词一列不少（拖动换阶段要用空列）；只选负责人、阶段等筛选不算。拖卡只能拖到露着的列，所以拖动也吃这一份
   */
-  const 搜词 = filters.keyword.trim();
   const 显示列 = useMemo(() => 搜索时显示的列(看板, 搜词), [看板, 搜词]);
-  const 搜到几个 = 看板.reduce((n, c) => n + c.数, 0);
-  const 其他筛选在 = Object.entries(filters).some(([k, v]) => k !== "keyword" && !!v);
   const 只留搜索词 = () => apply(Object.fromEntries(Object.keys(filters).filter((k) => k !== "keyword").map((k) => [k, ""])));
   const 还有列钮 = useRef<HTMLButtonElement>(null);
   const [右边还有, 滑一列, 横向溢出] = useKanbanMoreCols(看板框, 看法 === "看板" ? 显示列 : null, 还有列钮);
@@ -510,12 +517,12 @@ export default function ProjectsView({
   const 卡 = 认首页卡(filters.f);
   const 卡标 = 卡 ? (
     <Tag className="proj-card-filter" closable title={项目页卡口径(卡).说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${项目页卡口径(卡).名}」筛选`} />}>
-      只看：{项目页卡口径(卡).名}
+      <span className="proj-card-filter-t">只看：{项目页卡口径(卡).名}</span>
     </Tag>
   ) : filters.f === 待分配筛 ? (
     // 首页待办「待分配新线索」点进来（11-21）：同一枚能关掉的标签，行数 = 首页那一行的条数
     <Tag className="proj-card-filter" closable title={待分配筛说明} onClose={(e) => { e.preventDefault(); apply({ f: "" }); }} closeIcon={<CloseOutlined aria-label={`清掉「${待分配筛名}」筛选`} />}>
-      只看：{待分配筛名}
+      <span className="proj-card-filter-t">只看：{待分配筛名}</span>
     </Tag>
   ) : undefined;
   // 从数据页按导入批次点进来：同样挂一枚能关掉的标签，说清只看 / 排掉了哪一批
@@ -962,13 +969,10 @@ export default function ProjectsView({
               {还有列}
             </div>
           )}
-          {搜词 && 搜到几个 === 0 ? (
-            <div className="pipe-none" data-testid="pipe-search-none">
-              <EmptyState demo={false} title={`没有搜到「${搜词}」`} hint={其他筛选在 && !客户页 ? "当前还带着别的筛选" : "换个词试试"}
-                primary={其他筛选在 && !客户页 ? { label: "去掉其他筛选再搜", onClick: 只留搜索词 } : undefined} />
-            </div>
+          {无结果词 && 搜到几个 === 0 ? (
+            <看板搜索无结果 词={无结果词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
           ) : (<>
-          {搜词 && <div className="pipe-found" role="status">搜到 {搜到几个} 个项目</div>}
+          {搜词 && <看板搜到几个 n={搜到几个} />}
           {/* 每列都摆（团队版五列；企业版按进程一个一列 + 三个出口，11-03 客户反馈 6），0 个项目的列照常显示、写空态（11-01 用户定，原来企业版空列默认藏起）；列宽固定，放不下在看板框里左右滑（globals.css .pipe）。
               右边还有没露全的列：右沿渐隐 + 上面「→ 还有 N 列」（11-01 会议 C12），横向滚动条常显 */}
           <div className={右边还有 > 0 ? "pipe-wrap pipe-fade-right" : "pipe-wrap"}>
@@ -1104,64 +1108,6 @@ export default function ProjectsView({
       {批量自动分.框}
       {可分 && <AssignLeadModal lead={分配中 && { id: 分配中.id, name: 分配中.name, ownerId: 分配中.ownerId, 项目: true, 待分配: 分配中.待分配 }} 关={() => set分配中(null)} 不看配额={项目页分}
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
-    </div>
-  );
-}
-
-/**
- * 看板右边还有几列没整列露出来（11-01 会议 C12「加横向滚动条和『→ 还有 N 列』的提示」），以及看板有没有横向溢出。
- * 滚动、框变宽窄、列变了都重算；滑一列 = 把右边第一列没露全的整列滑进来，点几下到头。
- * 到头时按钮要藏起来：焦点正在它上面就先挪到看板框上（tabIndex -1，只接程序焦点），不让焦点掉到 body
- */
-/** 看板右沿渐隐的宽（和 globals.css .pipe-fade-right 的 48px 一致）：滑过来的那一列整列落在渐隐外 */
-const 渐隐宽 = 48;
-function useKanbanMoreCols(框: React.RefObject<HTMLDivElement | null>, 列们: unknown, 钮?: React.RefObject<HTMLButtonElement | null>): [number, () => void, boolean] {
-  const [n, setN] = useState(0);
-  const [溢出, set溢出] = useState(false);
-  const 没露全的 = (el: HTMLDivElement) => {
-    const 右 = el.getBoundingClientRect().right;
-    return Array.from(el.children).filter((c) => c.getBoundingClientRect().right > 右 + 1);
-  };
-  useEffect(() => {
-    const el = 框.current;
-    if (!el) return; // 提示只在看板里显示，切回看板时重算
-    const 算 = () => {
-      const 剩 = 没露全的(el).length;
-      if (剩 === 0 && 钮?.current && document.activeElement === 钮.current) {
-        if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "-1");
-        el.focus({ preventScroll: true });
-      }
-      setN(剩);
-      set溢出(el.scrollWidth > el.clientWidth + 1);
-    };
-    算();
-    el.addEventListener("scroll", 算, { passive: true });
-    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(算);
-    ro?.observe(el);
-    return () => {
-      el.removeEventListener("scroll", 算);
-      ro?.disconnect();
-    };
-  }, [框, 列们, 钮]);
-  const 滑 = () => {
-    const el = 框.current;
-    const 下一列 = el && 没露全的(el)[0];
-    if (!el || !下一列) return;
-    el.scrollBy({ left: 下一列.getBoundingClientRect().right - el.getBoundingClientRect().right + 渐隐宽, behavior: 滚法() });
-  };
-  return [n, 滑, 溢出];
-}
-
-/** 看板列底「再看 N 个」（11-12 每列各自取数）：左边写已显示几个 / 一共几个，右边次级小按钮；摆全了不画。加载中禁用、读屏报忙 */
-function 列底再看({ 名, 已, 总, 取中, 错, 点 }: { 名: string; 已: number; 总: number; 取中: boolean; 错?: string; 点: () => void }) {
-  if (已 >= 总) return null;
-  const 下批 = Math.min(20, 总 - 已);
-  return (
-    <div className="pipe-more">
-      {错 ? <span className="pipe-more-n pipe-more-err" role="alert" title={错}>{错}</span> : <span className="pipe-more-n">已显示 {已} / {总}</span>}
-      <Button size="small" loading={取中} disabled={取中} aria-busy={取中} aria-label={`${名}：再看 ${下批} 个，已显示 ${已} / ${总}`} onClick={点}>
-        再看 {下批} 个
-      </Button>
     </div>
   );
 }
