@@ -35,7 +35,7 @@ export function 规整昵称(s: string): string {
 export const 严格键 = (s: string | null | undefined): string => (s ?? "").normalize("NFC").replace(饰们, "").trim().replace(/[A-Z]/g, (c) => c.toLowerCase());
 /** 比对键：规整后再 NFKC（全半角）+ 小写；空格仍只留一个 */
 /** 宽松比对键（只在「准备直写」时数人用）：比对键再去掉重音和全部空格；写法再不同也算可能是同一个名字 */
-export const 宽松键 = (s: string | null | undefined): string => 比对键(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/\s+/g, "");
+export const 宽松键 = (s: string | null | undefined): string => 比对键(s).normalize("NFD").replace(/\p{M}/gu, "").replace(/[\s\p{Cf}\u115F\u1160\u3164\uFFA0]+/gu, "");
 export const 比对键 = (s: string | null | undefined): string => 规整昵称(s ?? "").normalize("NFKC").replace(/\s+/g, " ").toLowerCase();
 
 /** 疑我用：只放过首尾空白和英文 A–Z 大小写（不放过表情 / 零宽：带表情的仍可能是别人） */
@@ -47,11 +47,15 @@ const 号码们 = (s: string): string[] => {
 };
 
 export type 定客户结果 =
-  | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码"; 其他候选?: string[] }
+  | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码"; 其他候选?: string[]; /** 交给总闸的料：命中的名字（号码依据为空）+ 只靠系统姓名认出的「我方」昵称；没有就不许直写 */ 闸料: 闸料 }
   /** 多人：聊天里不止一位对方、且至少两位在系统里有名字相符的客户（群聊）：调用方不许直写，哪怕 AI 只认出了一位 */
-  | { 种: "候选"; 候选: string[]; 多人?: boolean; 对方不全?: boolean; /** 本人名下写法只差一点的不止一位：AI 认出其中一位也不许当唯一，交人挑 */ 写法混淆?: boolean }
+  | { 种: "候选"; 候选: string[]; 多人?: boolean; 对方不全?: boolean; /** 本人名下写法只差一点的不止一位：AI 认出其中一位也不许当唯一，交人挑 */ 写法混淆?: boolean; /** 总闸认出的几位（宽松键同名），排在候选最前 */ 闸候选?: string[] }
   /** 对方不全：聊天里有被丢掉的对方昵称（单字 / 纯表情 / 「我」等），认不全对方是谁：调用方不许让 AI 认出的一位当唯一，改交人挑 */
   | { 种: "不定"; 对方不全?: boolean };
+
+export type 闸料 = { 命中名: string[]; 我方昵称们: string[] };
+export type 闸入 = { 我: { id: string; name: string }; 客户id: string; 来源: ({ 种: "系统定" } & 闸料) | { 种: "文本"; 原文: string } };
+export type 闸果 = { 过: true } | { 过: false; 候选: string[] };
 
 export type 定客户入 = {
   条: 微信条[] | null;
@@ -136,7 +140,7 @@ const 宽扫最多页 = 10;
  * 查法：按 id 游标翻页，每页 2000 位客户（只取 id / 客户名 / 简称 / 联系人名），最多 10 页（2 万位）；
  * 本人名下超过 2 万位就不敢保证扫全，返回 null（调用方不给「唯一」）。命中的再用 1 次公海查询去掉公海客户。同一位的多个名字都命中只算一位。
  */
-async function 宽松命中(我id: string, 昵称: string): Promise<string[] | null> {
+export async function 宽松命中(我id: string, 昵称: string): Promise<string[] | null> {
   const 键 = 宽松键(昵称);
   if (!键) return null;
   const 命中: string[] = [];
@@ -144,7 +148,7 @@ async function 宽松命中(我id: string, 昵称: string): Promise<string[] | n
   for (let 页 = 0; 页 < 宽扫最多页; 页++) {
     const 批 = await prisma.customer.findMany({
       where: { salesOwnerId: 我id, deletedAt: null },
-      select: { id: true, name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } },
+      select: { id: true, name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true } } },
       orderBy: { id: "asc" },
       take: 宽扫页,
       ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}),
@@ -159,6 +163,51 @@ async function 宽松命中(我id: string, 昵称: string): Promise<string[] | n
   return null;
 }
 
+/**
+ * 飞书侧所有不经人点的写入（系统定的、AI 认的、微信包、纯文字）写跟进之前的唯一一道总闸。任何一条不满足就不直写，返回候选（宽松键同名的几位在最前）：
+ *  a. 命中的名字按宽松键在「本人负责、没删、不在公海」的客户里数，只有这一位；查询出错 / 没扫全都算不满足；
+ *     系统定的用定客户时的命中名（号码依据没有名字）；纯文字取这位客户自己的名字里出现在原文里的；
+ *  b. 聊天里只靠系统姓名认出的「我方」昵称，本人名下有同名客户（宽松键）或没查全，不直写；
+ *  c. 客户本人负责、没删、不在公海（其余原有条件在定客户时已判）。
+ * feishu-direct 里写跟进的调用只有一处，且在这道闸之后（tests/feishu-who-gate-structure.test.ts 守着）。
+ */
+export async function 直写总闸(入: 闸入): Promise<闸果> {
+  const 败 = (候选: string[]): 闸果 => ({ 过: false, 候选: [...new Set([...候选, 入.客户id])].slice(0, 5) });
+  try {
+    const c = await prisma.customer.findFirst({
+      where: { id: 入.客户id, salesOwnerId: 入.我.id, deletedAt: null },
+      select: { id: true, name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true } } },
+    });
+    if (!c) return 败([]);
+    if ((await 在公海的客户们([c.id])).has(c.id)) return 败([]);
+    let 命中名: string[];
+    let 我方昵称们: string[] = [];
+    if (入.来源.种 === "系统定") {
+      命中名 = 入.来源.命中名;
+      我方昵称们 = 入.来源.我方昵称们;
+    } else {
+      const 文键 = 宽松键(入.来源.原文);
+      命中名 = [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].filter((n) => { const k = 宽松键(n); return [...k].length >= 2 && 文键.includes(k); });
+    }
+    const 前: string[] = [];
+    let 不过 = false;
+    for (const 名 of 命中名) {
+      const 命 = await 宽松命中(入.我.id, 名);
+      if (!命) { 不过 = true; continue; }
+      前.push(...命);
+      if (命.length !== 1 || 命[0] !== c.id) 不过 = true;
+    }
+    for (const 名 of 我方昵称们) {
+      const 命 = await 宽松命中(入.我.id, 名);
+      if (!命) { 不过 = true; continue; }
+      if (命.length) { 不过 = true; 前.push(...命); }
+    }
+    return 不过 ? 败(前) : { 过: true };
+  } catch {
+    return 败([]);
+  }
+}
+
 /** 按昵称定客户。出错的话调用方当「不定」 */
 export async function 按昵称定客户(入: 定客户入): Promise<定客户结果> {
   if (!入.条 || !入.条.length) return { 种: "不定" };
@@ -169,13 +218,14 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   const 全部对方 = new Set<string>(); // 所有「对方」昵称按原样数（去表情前：带表情和不带表情的算两个人；含太短 / 纯表情 / 「我」「对方」等被丢掉的）
   let 我方出现 = false;
   let 丢了对方 = false;
+  const 我方昵称们: string[] = []; // 只靠系统姓名认出的「我方」昵称（含完全相同、只差英文大小写）：总闸要查本人名下有没有同名客户
   let 疑我 = false; // 只靠系统姓名近似认出「我」（姓名写法不全同）：这个昵称也可能是对方
   const 我名原 = 入.我.name.trim();
   for (const t of 入.条) {
     const 原 = (t.谁 ?? "").trim();
     const 名 = 规整昵称(t.谁);
     const 键 = 比对键(名);
-    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; if (!我方.has(键) && 仅差大小写键(原) !== 仅差大小写键(我名原)) 疑我 = true; continue; }
+    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; if (!我方.has(键)) 我方昵称们.push(原 || 名); if (!我方.has(键) && 仅差大小写键(原) !== 仅差大小写键(我名原)) 疑我 = true; continue; }
     全部对方.add(原 || `∅`);
     if (!键 || 键 === "对方" || 键 === "我" || [...键].length < 2) { 丢了对方 = true; continue; }
     if (!对方们.has(键)) { 对方们.set(键, 名); 原样们.set(键, 原); }
@@ -235,27 +285,28 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   const 排序 = () => [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
   let 序 = 排序();
   let 写法混淆 = false;
+  let 闸候选: string[] = [];
   const 其他 = (id: string) => 序.map((x) => x.c.id).filter((i) => i !== id).slice(0, 4);
   if (单一) {
-    if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码", 其他候选: 其他(号码唯一.c.id) };
+    if (号码唯一 && !公海.has(号码唯一.c.id)) {
+      const 闸 = await 直写总闸({ 我: 入.我, 客户id: 号码唯一.c.id, 来源: { 种: "系统定", 命中名: [], 我方昵称们 } });
+      if (闸.过) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码", 其他候选: 其他(号码唯一.c.id), 闸料: { 命中名: [], 我方昵称们 } };
+      写法混淆 = true; 闸候选 = 闸.候选;
+    } else {
     const 键 = [...对方们.keys()][0];
     const 本人同名 = 全.filter((x) => x.档 === 0 && x.同 && 同名(x.c, 键));
     // 严格：命中的名字（客户名 / 简称 / 联系人名）要和昵称原样相等（只放过表情、首尾空白、英文大小写）；重音 / 俄文大小写 / 全半角 / 空格不同一律交人确认
     const 严 = 严格键(原样们.get(键));
     const 原样相等 = 本人同名.length === 1 && [本人同名[0].c.name, 本人同名[0].c.shortName ?? "", ...本人同名[0].c.contacts.map((x) => x.name)].some((n) => 严格键(n) === 严);
     if (!称呼型 && 本人同名.length === 1 && 原样相等 && !号码们(对方们.get(键)!).length) {
-      // 直写前再数一遍：本人名下写法只差大小写 / 重音 / 全半角 / 空格 / 零宽的另一位也算同名；多于一位或没扫全就不直写，候选里带上这几位
-      const 宽 = await 宽松命中(入.我.id, 原样们.get(键) ?? "").catch(() => null);
-      if (宽 && 宽.length === 1 && 宽[0] === 本人同名[0].c.id) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称", 其他候选: 其他(本人同名[0].c.id) };
-      if (宽 && 宽.length > 1) {
-        写法混淆 = true;
-        const 缺 = 宽.filter((i) => !见.has(i));
-        for (const c of 缺.length ? await 分段查(缺, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 选 })) : []) { 见.add(c.id); 全.push({ c, 档: 0, 同: false }); }
-        序 = 排序();
-      }
+      // 总闸：本人名下写法只差一点的另一位、只靠系统姓名认出的我方昵称在本人名下有同名客户、没扫全，都不直写，候选里带上这几位（排最前）
+      const 闸 = await 直写总闸({ 我: 入.我, 客户id: 本人同名[0].c.id, 来源: { 种: "系统定", 命中名: [原样们.get(键) ?? ""], 我方昵称们 } });
+      if (闸.过) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称", 其他候选: 其他(本人同名[0].c.id), 闸料: { 命中名: [原样们.get(键) ?? ""], 我方昵称们 } };
+      else { 写法混淆 = true; 闸候选 = 闸.候选; }
+    }
     }
   }
-  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}), ...(对方不全 ? { 对方不全 } : {}), ...(写法混淆 ? { 写法混淆 } : {}) };
+  return { 种: "候选", 候选: [...new Set([...闸候选, ...序.map((x) => x.c.id)])].slice(0, 5), ...(闸候选.length ? { 闸候选 } : {}), ...(有命中昵称.size >= 2 ? { 多人: true } : {}), ...(对方不全 ? { 对方不全 } : {}), ...(写法混淆 ? { 写法混淆 } : {}) };
 }
 
 /** 系统定了客户后，把 AI 出的卡归到这位：跟进卡一律换成这位（没出就用兜底卡）；待办卡跟着换；别种卡丢掉。返回 [卡们, AI有没有整理出要点] */
