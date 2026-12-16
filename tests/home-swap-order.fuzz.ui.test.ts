@@ -84,9 +84,9 @@ const 页内 = `
     window.__排=(种,a)=>new Promise((res,rej)=>{
       const q={种,a,res,rej};
       if(种==='写'){
-        const i=+a.p.id.slice(1),c=卡[i];q.主=i;
-        if(c.标&&a.p.customerId!==c.标)记('①','第'+i+'张写给 '+a.p.customerId+'，行上那位是 '+c.标);
-        const t=行客(i);if(t!==null&&!t.includes(号(a.p.customerId))&&!(c.候选败&&t.includes('没核对重名')&&!t.includes('NO.')))记('②','第'+i+'张写给 '+a.p.customerId+'，行上写的是 '+t);
+        const i=+a.p.id.slice(1),c=卡[i];q.主=i;看变();
+        if(c.标&&a.p.customerId!==c.标)记('①','第'+i+'张写给 '+a.p.customerId+'，行上那位是 '+c.标+' 标签 '+行客(i));
+        const t=行客(i);if(t!==null&&!t.includes(号(a.p.customerId))&&!(t.includes('没核对重名')&&!t.includes('NO.')))记('②','第'+i+'张写给 '+a.p.customerId+'，行上写的是 '+t);
         if(c.kind==='add_followup'&&a.p.customerId!==c.客&&!项目到.has(a.p.customerId))记('③','第'+i+'张写给 '+a.p.customerId+' 时这位的项目还没取回来');
         c.态='saving';
       }
@@ -106,9 +106,9 @@ const 页内 = `
     await 歇();
     // 首次取候选按卡的顺序排队：认出哪一个是哪张卡的
     {let k=0;const 次=队.filter(q=>q.种==='候选');for(const c of 卡){const q=次[k++];if(q){q.败=!!c.候选败;}}}
-    const 全放=async()=>{for(let k=0;k<40;k++){if(!队.length){await 歇();await 歇();if(!队.length)return;}放(队[0]);await 歇();}};
+    const 全放=async()=>{for(let k=0;k<40;k++){if(!队.length){await 歇();await 歇();if(!队.length)return;}放(队[0]);await 歇();看变();}};
     const 看变=()=>{
-      const 变=[];卡.forEach((c,i)=>{if(c.态!=='idle'&&c.态!=='saving'&&c.态!=='done')return;const t=行客(i);if(t===null)return;const m=/NO\.([A-Z]\d)/.exec(t);const 谁=m?m[1].toLowerCase():null;if(!谁)return;if(c.标&&c.标!==谁)变.push({i,谁});});
+      const 变=[];卡.forEach((c,i)=>{if(c.态!=='idle'&&c.态!=='saving'&&c.态!=='done')return;const t=行客(i);if(t===null)return;const m=/NO\\.([A-Z]\\d)/.exec(t);const 谁=m?m[1].toLowerCase():null;if(!谁)return;if(c.标&&c.标!==谁)变.push({i,谁});});
       if(!变.length)return;
       const 说=盒.querySelector('[data-testid=pbat-swap-note]')?.textContent??'';
       for(const {i,谁} of 变){const c=卡[i];
@@ -153,7 +153,7 @@ const 页内 = `
       if(卡.some(c=>c.态==='idle')){
         const 钮=盒.querySelector('.prop-ok');
         if(!钮||钮.disabled)记('⑤','都取回来了，确认还是灰的：'+(盒.querySelector('.prop-note')?.textContent??''));
-        else{钮.click();for(let k=0;k<卡.length+1;k++)await 全放();if(!错&&卡.some(c=>c.态==='idle'))记('⑤','确认了还有没写进去的');}
+        else{钮.click();for(let k=0;k<卡.length+1;k++)await 全放();if(!错&&卡.some(c=>c.态==='idle'))记('⑤','确认了还有没写进去的 '+卡.map(c=>c.态).join(',')+' '+(盒.querySelector('.prop-note')?.textContent??'')+' | '+(盒.querySelector('[data-testid=pbat-swap-note]')?.textContent??'')+' | '+[...盒.querySelectorAll('.pbat-row')].map(r=>r.textContent.slice(0,60)).join(' ; '));}
       }
     }
     root.unmount();盒.remove();
