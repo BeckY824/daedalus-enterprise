@@ -162,7 +162,7 @@ describe("新建线索项目（用户 11-19：项目来源以每次新建的为�
     expect(新项目.node).toBe("线索验证");
     const 记 = await prisma.entLeadAssign.findMany();
     expect(记).toHaveLength(1);
-    expect(记[0]).toMatchObject({ projectId: 新项目.id, toUserId: 甲.id, byUserId: 市场.id, counted: true, way: "自动分配", line: "内贸" });
+    expect(记[0]).toMatchObject({ projectId: 新项目.id, toUserId: 甲.id, byUserId: 市场.id, counted: true, way: "自动分配", line: "内贸", slot: "日常" });
     expect(await 本月已分(甲.id)).toBe(1);
     const 跟进 = await prisma.followUp.findMany({ where: { customerId: c.id }, include: { projectNode: true } });
     expect(跟进).toHaveLength(1);
@@ -363,7 +363,7 @@ describe("只领旧项目（查重领取口径.新建线索项目 = false，好�
     const 记 = await prisma.entLeadAssign.findMany();
     expect(记).toHaveLength(1);
     // 从线索公海带出来的那条不计本月已分（同 assign-actions：counted && !pooledAt）
-    expect(记[0]).toMatchObject({ projectId: 晚, toUserId: 甲.id, byUserId: 市场.id, counted: false, way: "自动分配", line: "内贸" });
+    expect(记[0]).toMatchObject({ projectId: 晚, toUserId: 甲.id, byUserId: 市场.id, counted: false, way: "自动分配", line: "内贸", slot: "日常" });
     expect(await 本月已分(甲.id)).toBe(0);
     expect((await prisma.auditLog.findFirst({ where: { entity: "Project", entityId: 晚, action: { not: "pool-way" } } }))?.summary).toContain("，不计数");
     const 跟进 = await prisma.followUp.findMany({ where: { customerId: c.id }, include: { projectNode: true } });
