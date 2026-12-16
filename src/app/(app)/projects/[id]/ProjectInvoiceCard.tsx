@@ -23,7 +23,7 @@ import { 计数题 } from "./ProjectFold";
 import { ProofFiles, 按扩展认 } from "./ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
-import { use待录发票数, 取下一张发票 } from "./invoice-handoff";
+import { useInvoiceQueue, 取下一张发票 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 
 export { 发票卡落点 };
@@ -173,15 +173,19 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   }
   const 关新 = () => { 选的文件.current = null; set带入(null); set新(null); };
   // 「上传附件」里选了「发票」的文件排在这里：卡空着（没开新增 / 改）就取下一张，打开新增表单、送去识别（T-0498）
-  const 待录数 = use待录发票数(数据.projectId);
+  const 待录数 = useInvoiceQueue(数据.projectId);
   useEffect(() => {
     if (!待录数 || 新 || 改中 || !数据.能写) return;
-    const f = 取下一张发票(数据.projectId);
-    if (!f) return;
-    选的文件.current = f;
-    set带入(f);
-    set新(新草稿(数据.默认币));
-    document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
+    // 下一拍再取（不在 effect 本体里 setState）；卸载 / 状态又变了就作废
+    const t = setTimeout(() => {
+      const f = 取下一张发票(数据.projectId);
+      if (!f) return;
+      选的文件.current = f;
+      set带入(f);
+      set新(新草稿(数据.默认币));
+      document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
+    }, 0);
+    return () => clearTimeout(t);
   }, [待录数, 新, 改中, 数据.能写, 数据.projectId, 数据.默认币]);
   async function 问作废(i: 发票卡条) {
     await 问后果({

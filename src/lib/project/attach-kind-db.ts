@@ -11,7 +11,7 @@ import { 合同附件后推进 } from "@/lib/project/payment-db";
 import { 记这个项目的自动推进 } from "@/lib/project/auto-advance";
 import { 分类转类型, 是基础类型, 类型转分类, 改类型不行话 } from "./attach-kind-rules";
 
-type 操作人 = { id: string; name?: string | null; role?: string | null };
+type 操作人 = Parameters<typeof recordAudit>[0]["user"] & Parameters<typeof 合同附件后推进>[0];
 
 export async function 改项目附件类型(me: 操作人, attachmentId: string, 新类型: string): Promise<{ ok: true; 变了: boolean; 自动推到?: string[] } | { ok: false; error: string }> {
   await 视图写拦("Attachment.update");
@@ -29,7 +29,7 @@ export async function 改项目附件类型(me: 操作人, attachmentId: string,
   if (写.count !== 1) return { ok: false, error: 改类型不行话 };
   await recordAudit({ user: me, action: "update", entity: "Attachment", entityId: a.id, summary: `把${父.叫法}的附件「${a.name}」从「${类型转分类(旧)}」改成「${新分类}」`, detail: { 名字: a.name, 从: 类型转分类(旧), 到: 新分类, projectId: a.projectId } });
   // 合同、方案、验收报告是节点必填之一：改进来的也按必填推一次（和上传同一个口径；推不动 / 没配都不影响改类型）
-  const 推进 = 算必填的项目附件分类.includes(新分类) ? await 合同附件后推进(me as Parameters<typeof 合同附件后推进>[0], a.projectId).catch(() => []) : [];
-  if (推进.length) await 记这个项目的自动推进(me as Parameters<typeof 记这个项目的自动推进>[0], a.projectId, 推进);
+  const 推进 = 算必填的项目附件分类.includes(新分类) ? await 合同附件后推进(me, a.projectId).catch(() => []) : [];
+  if (推进.length) await 记这个项目的自动推进(me, a.projectId, 推进);
   return { ok: true, 变了: true, ...(推进.length ? { 自动推到: 推进 } : {}) };
 }

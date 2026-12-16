@@ -22,6 +22,6 @@ export function 取下一张发票(projectId: string): File | null {
 }
 export function 清发票队(projectId: string) { 队[projectId] = []; 通知(projectId); }
 /** 还在排队的张数（随队变，发票卡用它在空着时取下一张） */
-export function use待录发票数(projectId: string): number {
+export function useInvoiceQueue(projectId: string): number {
   return useSyncExternalStore((cb) => { 听.add(cb); return () => { 听.delete(cb); }; }, () => 队[projectId]?.length ?? 0, () => 0);
 }
