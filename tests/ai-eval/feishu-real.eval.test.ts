@@ -115,11 +115,16 @@ const 例们: 例[] = [
   { 名: "单条消息包：二字名客户单独出现，不算提到两位", 库: [{ 名: "苏衍", 键: "甲" }, { 名: "苏衍商贸", 键: "乙" }], 聊: [], 包文: "·苏衍说想订两台样机，月底前要到货\n", 期望: "确认或选人:甲" },
 ];
 
+/** 单次跑不完时分片：FEISHU_EVAL_SLICE=0/2 只跑第 0 片（共 2 片），另一片 1/2；不设 = 全跑 */
+const 全例们 = [...例们];
+const 片 = (process.env.FEISHU_EVAL_SLICE ?? "").match(/^(\d+)\/(\d+)$/);
+if (片) 例们.splice(0, 例们.length, ...全例们.filter((_, i) => i % Number(片[2]) === Number(片[1])));
+
 describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
   let 序 = 0;
   beforeEach(() => { 忘掉企业版范围(); });
   it(`${例们.length} 段编造聊天`, async () => {
-    expect(例们.length).toBeGreaterThanOrEqual(42);
+    expect(全例们.length).toBeGreaterThanOrEqual(42);
     const 结 = { 该认: 0, 认对: 0, 认错: 0, 出要点: 0, 出卡次数: 0, 毫秒: 0, 明细: [] as string[], 分类: {} as Record<string, number>, 直写不该: 0, 期确认出选人卡: 0, 错们: [] as string[], 没认们: [] as string[] };
     const 模型 = process.env.LLM_MODEL ?? "(默认)";
     for (const 例 of 例们) {
