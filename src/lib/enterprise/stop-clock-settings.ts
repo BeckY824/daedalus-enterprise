@@ -21,9 +21,10 @@ import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日
 import { 本人接收key, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
-import { 规则开着 } from "./rules";
+import { 规则, 按值判规则 } from "./rules";
+import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
 import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
-import { 不执行钟, 顺延钟 } from "./reply-overdue";
+import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点 } from "./reply-overdue";
 import { 走表毫秒, 到点可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
@@ -43,7 +44,10 @@ export async function 设停表开关(开: boolean, 现在: Date): Promise<void>
     const put = (key: string, v: string) => tx.setting.upsert({ where: { key }, update: { value: v }, create: { key, value: v } });
     const 旧行 = await tx.setting.findUnique({ where: { key: 停表开关key } });
     const 已开 = 旧行?.value === "true";
-    if (开 && 已开) return; // 已经开着再开：不重写起点（重写会让开着期间的在途钟重新被当成「开启前」）
+    const 起行 = await tx.setting.findUnique({ where: { key: 停表起key } });
+    let 起有效 = false;
+    try { const v: unknown = 起行 ? JSON.parse(起行.value) : null; 起有效 = typeof v === "string" && !Number.isNaN(new Date(v).getTime()); } catch { /* 坏了 = 无效 */ }
+    if (开 && 已开 && 起有效) return; // 已开且起点有效再开：不重写起点（重写会让开着期间的在途钟重新被当成「开启前」）；已开但起点缺失 / 坏了 = 补成现在
     if (开) await put(停表起key, JSON.stringify(现在.toISOString()));
     await put(停表开关key, JSON.stringify(开));
   });
@@ -196,37 +200,58 @@ export async function 按暂停追加(tx: Parameters<Parameters<typeof 查完再
   await 追加版本(tx, userId, 现在, 前, 暂停);
   return true;
 }
+type Tx = Parameters<Parameters<typeof 查完再写>[0]>[0];
 /**
- * 手拨参与状态（assign-actions）在写参与表的同一事务里调：把改成的新状态换算成「管理员暂停」（规则「线索分配」开着且新状态管全部接收，或回收满）追加版本。
- * 规则开关和回收满是事务外读的现值（不受这次手拨影响），所以和事务外 管理员暂停种of 一致。
+ * 事务里用 tx 读出这个人此刻是不是被管理员暂停（手拨暂停 + 回收满，口径同 管理员暂停种of）：参与表、规则开关、回收上限、事件、解除都在 tx 里读，
+ * 不碰外面的连接（CRM_READ_POOL=0 时外面读会和写事务自锁）、也不吃缓存。新状态（手拨入口传）= 刚拨成的状态，盖过表里这个人的那一格。
  */
-export async function 手拨后追加版本(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 新状态: string, 现在: Date = 接收现在()): Promise<boolean> {
+async function 暂停于事务(tx: Tx, userId: string, 现在: Date, 新状态?: string): Promise<boolean> {
+  const { 认参与状态, 自动分配不参与key } = await import("./lead-assign");
   const { 管全部接收的状态 } = await import("./receive-pause");
-  const { 回收暂停们 } = await import("./recycle-cap");
-  const 暂停 = (await 回收暂停们(现在)).has(userId) || ((await 规则开着("线索分配")) && (管全部接收的状态 as readonly string[]).includes(新状态));
-  return 按暂停追加(tx, userId, 现在, 暂停);
+  const 行 = new Map((await tx.setting.findMany({ where: { key: { in: [规则["线索分配"].key, 自动分配不参与key, 回收上限key, 回收事件key, 回收解除key] } } })).map((r) => [r.key, r.value]));
+  const 读 = (key: string): unknown => { try { const v = 行.get(key); return v === undefined ? null : JSON.parse(v); } catch { return null; } };
+  if (已暂停(认回收上限(读(回收上限key)), 认回收事件(读(回收事件key)), 认回收解除(读(回收解除key)), userId, 现在)) return true;
+  const 规则值 = 读(规则["线索分配"].key);
+  if (!按值判规则("线索分配", typeof 规则值 === "boolean" ? 规则值 : null)) return false;
+  const 态 = 新状态 ?? (认参与状态(读(自动分配不参与key)) as Record<string, string>)[userId];
+  return (管全部接收的状态 as readonly unknown[]).includes(态);
+}
+/** 事务里：按此刻（tx 读）的暂停状态追加版本；暂停状态和最后一版不同才追加（没有版本先补改前那行）；返回追加了没有 */
+export async function 按事务暂停追加(tx: Tx, userId: string, 现在: Date, 新状态?: string): Promise<boolean> {
+  return 按暂停追加(tx, userId, 现在, await 暂停于事务(tx, userId, 现在, 新状态));
+}
+/** 手拨参与状态（assign-actions）在写参与表的同一事务里调：和 同步管理员暂停 共用 按事务暂停追加 */
+export async function 手拨后追加版本(tx: Tx, userId: string, 新状态: string, 现在: Date = 接收现在()): Promise<boolean> {
+  return 按事务暂停追加(tx, userId, 现在, 新状态);
 }
 /**
- * 管理员暂停那一格（接收设置版本里的「暂停」）：把这几个人此刻的暂停状态（手拨暂停 + 回收满，管理员暂停种of）和他们最后一版比，不同就在同一事务里追加一行。
+ * 管理员暂停那一格（接收设置版本里的「暂停」）：这几个人此刻的暂停状态（手拨暂停 + 回收满）和他们最后一版比，不同就在同一事务里追加一行（状态在事务里用 tx 读）。
  * 所有能拨动暂停 / 解除的入口都调它：手拨参与状态（assign-actions 设参与状态）、解除回收暂停、记回收（可能刚好满）、撤回收（可能解开）、存回收上限（可能改满 / 改开）；
- * 规则「线索分配」开关和回收满跨月之类没有拨动动作的变化，由 扫管理员暂停 兜底，误差 = 扫描间隔（巡检每次调一遍）。
+ * 规则「线索分配」开关、直接改库之类没有拨动动作的变化，由 扫管理员暂停 兜底，误差 = 扫描间隔（巡检每次调一遍）；回收满跨月不会自动恢复（只有解除能恢复）。
  * 没有版本的人：先补一行改前的（暂停 = 否），再追加暂停那一行，所以暂停之前的钟不被倒改。返回追加了几行。
  */
 export async function 同步管理员暂停(userIds: readonly string[], 现在: Date = 接收现在()): Promise<number> {
   let 数 = 0;
-  invalidateSettingsCache(); // 调用方刚在别的事务里写过参与表 / 回收事件：现读，不吃缓存
-  for (const userId of new Set(userIds)) {
-    const 现暂停 = (await 管理员暂停种of(userId, 现在)) !== null;
-    if (await 查完再写((tx) => 按暂停追加(tx, userId, 现在, 现暂停))) 数++;
-  }
+  for (const userId of new Set(userIds)) if (await 查完再写((tx) => 按事务暂停追加(tx, userId, 现在))) 数++;
   return 数;
 }
-/** 兜底扫描：有过版本的人 ∪ 此刻被暂停的人（手拨 + 回收满），逐个 同步管理员暂停 */
+/** 兜底扫描：总开关关着直接返回 0、一行不写；先一次读出暂停名单和每人最后一版，只对暂停状态和最后一版不同的人开事务 */
 export async function 扫管理员暂停(现在: Date = 接收现在()): Promise<number> {
+  if (!(await 停表开着())) return 0;
   const { 手动暂停们 } = await import("./receive-pause");
   const { 回收暂停们 } = await import("./recycle-cap");
+  const 暂停名单 = new Set([...Object.keys(await 手动暂停们()), ...(await 回收暂停们(现在)).keys()]);
   const 有版本 = await prisma.entReceiveVersion.findMany({ distinct: ["userId"], select: { userId: true } });
-  return 同步管理员暂停([...new Set([...有版本.map((r) => r.userId), ...Object.keys(await 手动暂停们()), ...(await 回收暂停们(现在)).keys()])], 现在);
+  const 全部 = [...new Set([...有版本.map((r) => r.userId), ...暂停名单])];
+  const 末版 = new Map<string, boolean>();
+  const 行们 = await 分段查(全部, (段) => prisma.entReceiveVersion.findMany({ where: { userId: { in: 段 } }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }], select: { userId: true, snapshot: true } }));
+  for (const r of 行们) {
+    let 暂 = false;
+    try { 暂 = JSON.parse(r.snapshot).暂停 === true; } catch { /* 坏了当否 */ }
+    末版.set(r.userId, 暂); // 按生效时刻升序，后写的覆盖前面的 = 最后一版
+  }
+  const 不同 = 全部.filter((id) => (末版.get(id) ?? false) !== 暂停名单.has(id));
+  return 同步管理员暂停(不同, 现在);
 }
 
 /**
@@ -252,9 +277,14 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
  *   引擎这一步返回的是「到点且此刻可执行」的时刻（到点落在不接收的时刻就顺到下一个接收时刻）；走不满返回 null = 停表中，调用方当「暂不到点」。
  * 执行（提醒、转人、作废）前再过一次 此刻可执行（stop-clock-engine.ts）。
  */
-export function 下一步时刻(开: boolean, 前: Date, 分钟: number, c: 停表上下文 | readonly 版本[], 开启时刻: Date | null = null, 休息日照常 = false): Date | null {
+export type 下一步种类 = "提醒" | "转走" | "收回";
+export function 下一步时刻(开: boolean, 前: Date, 分钟: number, c: 停表上下文 | readonly 版本[], 开启时刻: Date | null = null, 休息日照常 = false, 步?: 下一步种类): Date | null {
   // 开启时刻没记到（null，和 读停表起 一致：不当成现在）= 还没接管，走旧算法；休息日照常 = 首条口径（reply-overdue.ts）算出的值，周末开着的人休息日白天也走
   if (!开 || !开启时刻 || 前.getTime() < 开启时刻.getTime()) {
+    // 带 步 = 线上首条链那三步的落点（reply-overdue.ts 首条提醒到期 / 首条步后 / 收回落点），分钟不用（线上固定 首条步分钟）；不带 = 原来的单步算法
+    if (步 === "提醒") return 首条提醒到期(前, 休息日照常);
+    if (步 === "转走") return 首条步后(前, 休息日照常);
+    if (步 === "收回") return 收回落点(前, 休息日照常);
     const t = new Date(前.getTime() + 分钟 * 60_000);
     return 不执行钟(t, 休息日照常) ? 顺延钟(t, 休息日照常) : t;
   }

@@ -64,15 +64,17 @@ export async function 存回收上限(新: Pick<回收上限设置, "超时" | "
   return 出;
 }
 
-async function 读事件(): Promise<回收事件[]> {
-  const v = await getSetting<unknown>(回收事件key);
+/** 事件 / 解除的解析（纯函数；停表在事务里用 tx 读原始值后也走这两个） */
+export function 认回收事件(v: unknown): 回收事件[] {
   if (!Array.isArray(v)) return [];
   return v.filter((e): e is 回收事件 => !!e && typeof e === "object" && typeof (e as 回收事件).userId === "string" && ((e as 回收事件).种 === "超时" || (e as 回收事件).种 === "沉睡") && typeof (e as 回收事件).对象 === "string" && typeof (e as 回收事件).at === "string");
 }
-async function 读解除(): Promise<Record<string, string>> {
-  const v = await getSetting<unknown>(回收解除key);
+export function 认回收解除(v: unknown): Record<string, string> {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
 }
+
+async function 读事件(): Promise<回收事件[]> { return 认回收事件(await getSetting<unknown>(回收事件key)); }
+async function 读解除(): Promise<Record<string, string>> { return 认回收解除(await getSetting<unknown>(回收解除key)); }
 
 /** 247：回收暂停变了（记满 / 撤回 / 解除 / 改上限）就给停表追加一份「管理员暂停」版本；失败只打日志，不挡本来的动作 */
 async function 同步停表暂停(userIds: readonly string[], 现在: Date): Promise<void> {

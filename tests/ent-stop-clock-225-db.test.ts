@@ -150,7 +150,8 @@ describe("3 每步按上一步时刻现算：早于总开关打开时刻的步�
     const 工作 = await 找日(false);
     const 前 = 北京时刻(`${北京日(工作)} 21:30`);
     const c = await 读停表上下文("无此人");
-    const 新 = 下一步时刻(true, 前, 30, c, null)!;
+    // 开启时刻传早于起点的值才真走到引擎（传 null = 还没接管，走旧算法，测不到引擎，247 起如此）
+    const 新 = 下一步时刻(true, 前, 30, c, new Date(前.getTime() - 60 * 分))!;
     expect(新.getTime()).toBeGreaterThan(北京时刻(`${北京日(工作)} 22:00`).getTime());
     expect(新.getTime() % (30 * 分)).toBe(0); // 接收时段起点（08:30）
   });

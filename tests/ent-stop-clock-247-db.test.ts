@@ -97,6 +97,7 @@ describe("2 管理员暂停那段也停表", () => {
     const a = await 建人("甲"); const d = await 周一();
     await setSetting("enterprise.recycle_cap", { 超时: 1, 沉睡: null, 能自领公海: false, 启用于: 时(d, "09:00").toISOString() });
     await setSetting(回收事件key, [{ userId: a, 种: "超时", 对象: "o1", at: 时(d, "10:00").toISOString() }]);
+    await 设停表开关(true, 时(d, "09:00")); // 260：扫描先判总开关，关着一行不写
     expect(await 扫(a, 时(d, "10:00"))).toBe(2); // 没有版本的人：补改前一行 + 暂停一行
     expect(await 扫(a, 时(d, "10:00"))).toBe(0);
     await setSetting(回收解除key, { [a]: 时(d, "16:00").toISOString() });
