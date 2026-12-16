@@ -1231,6 +1231,7 @@ model Project {
   entPayments   EntProjectPayment[]
   /// 多份合同（金额第二刀 A 单）：项目随删随级联；开关关着时不读，见 lib/project/contracts-db.ts
   entContracts  EntProjectContract[]
+  fxRows        EntProjectFx[]
   /// 发票（金额第二刀 A 单）
   entInvoices   EntProjectInvoice[]
 
@@ -2005,6 +2006,30 @@ model EntProjectInvoice {
 
   @@index([projectId])
   @@index([invoiceNo])
+}
+
+/// 赢单日汇率（1217A-191，Even E-1157 / E-1149 / E-1146）：项目进订单那天按币种取一次，一个项目一个币种一行；合同金额、结算金额折人民币用它。回款汇率是另一套（按款到日），两套不混。
+/// rate 空 = 没取到 / 没录（汇率没录，不进合计）；source = auto 自动取 | manual 财务录；confirmedAt 有值 = 财务已确认并锁定（改走撤销结算确认，系统管理员）。随「回款汇率」开关，关着不读不写。
+model EntProjectFx {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency      String
+  /// 1 单位外币折多少人民币
+  rate          Float?
+  /// 进订单那天（北京日 YYYY-MM-DD，请求日）
+  day           String
+  /// 实际取到的那天（周末假日往前回退时和 day 不同）
+  rateDay       String?
+  source        String    @default("auto")
+  /// 手录 / 覆盖自动取到的值时必填的原因；只确认自动取到的不填
+  manualReason  String?
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([projectId, currency])
 }
 
 /// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口
