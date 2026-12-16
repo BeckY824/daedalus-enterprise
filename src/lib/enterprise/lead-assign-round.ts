@@ -24,7 +24,7 @@ export function 认起算时刻(v: unknown): Map<string, Date> {
 }
 
 /** 本月一条算数的分配：给谁、什么时候（起算补 数「那一刻之前」用） */
-export type 分配行 = { toUserId: string; at: Date; /** 分配那一刻是夜间 / 休息日（EntLeadAssign.slot 不是日常） */ 非日常?: boolean };
+export type 分配行 = { toUserId: string; at: Date; /** 分配那一刻是夜间 / 休息日（EntLeadAssign.slot 不是日常） */ 非日常?: boolean; /** 跨月的「最近一次非日常」行（不分月份取最晚）：只定 非日常末，不进本月条数 */ 跨月末?: boolean };
 
 /** 按本月算数的分配行重数每人的本月已分（事务里重读计数也走这一句） */
 export function 按行数已分(候选: readonly 候选人[], 行们: readonly 分配行[]): 候选人[] {
@@ -32,6 +32,7 @@ export function 按行数已分(候选: readonly 候选人[], 行们: readonly �
   const 非 = new Map<string, number>();
   const 末 = new Map<string, number>();
   for (const r of 行们) {
+    if (r.跨月末) { 末.set(r.toUserId, Math.max(末.get(r.toUserId) ?? -Infinity, r.at.getTime())); continue; }
     数.set(r.toUserId, (数.get(r.toUserId) ?? 0) + 1);
     if (r.非日常) {
       非.set(r.toUserId, (非.get(r.toUserId) ?? 0) + 1);
@@ -51,7 +52,7 @@ export function 按行数已分(候选: readonly 候选人[], 行们: readonly �
  * - 补 = max(0, 基数 − 他那一刻之前自己的本月已分)；排序用的本月已分 = 实际 + 补（补的那几条固定，之后照常一条条加）
  * 例：池 7 人，6 人本月各 20 条，第 7 人休假回来是 0 条 → 补 20，按 20 条起算，之后和大家轮流，不会连收 20 条。
  * 只影响排序（挑接手人 / 前面几条 / 挑的理由），分配记录、本月分配情况那一列照旧是实数
- * 只补日常轮次（基数、他自己都不含非日常条数，补进 已分）；非日常轮次（夜间 / 休息日）按「最近一次非日常分到的时刻」轮流，不做起算补
+ * 只补日常轮次（基数、他自己都不含非日常条数，补进 已分）；非日常轮次（夜间 / 休息日）按「最近一次非日常分到的时刻」（不限月份、跨月接着轮）轮流，不做起算补
  */
 export function 起算补(候选: readonly 候选人[], 起算: ReadonlyMap<string, Date>, 行们: readonly 分配行[], 不参与: ReadonlySet<string>, 月初: Date): 候选人[] {
   const 起点 = (c: 候选人): Date | null => {

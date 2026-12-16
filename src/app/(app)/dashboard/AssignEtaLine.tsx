@@ -19,11 +19,12 @@ export default function AssignEtaLine({ 轮到 }: { 轮到: 轮到 | null | unde
   const 头 = 轮到 === "暂无法估算" ? "暂无法估算" : 轮到.数 === 0 ? "下一条就轮到你" : `前面约 ${轮到.数} 条轮到你`;
   /** 待补：优先补给你（轻胶囊）；估算、规则说明收进 ⓘ（方案 C，12-07） */
   const 待补 = 轮到 !== "暂无法估算" && 轮到.待补 ? 待补来源话(轮到.待补, 轮到.放弃待补, 轮到.人工待补) : "";
-  const 说明们 = [轮到 === "暂无法估算" ? "还没有分配记录" : "", 待补 ? `${待补}，优先补给你` : "", 说明].filter(Boolean).join(" · ");
+  const 夜话 = 轮到 !== "暂无法估算" && 轮到.非日常 ? "夜间、休息日单独排" : "";
+  const 说明们 = [轮到 === "暂无法估算" ? "还没有分配记录" : "", 夜话, 待补 ? `${待补}，优先补给你` : "", 说明].filter(Boolean).join(" · ");
   return (
     <SchemeStatus tone={轮到 === "暂无法估算" ? "idle" : 轮到.数 === 0 || 待补 ? "brand" : "idle"} testid="home-assign-eta" info={说明们}
       extra={待补 ? <SchemeChip kind="info" plain testid="home-assign-eta-fill">待补 {轮到 !== "暂无法估算" ? 轮到.待补 : 0} 条</SchemeChip> : undefined}>
-      自动分配 · {头}
+      自动分配 · {头}{夜话 && `（${夜话}）`}
     </SchemeStatus>
   );
 }

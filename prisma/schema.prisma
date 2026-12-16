@@ -1712,6 +1712,7 @@ model EntLeadAssign {
   createdAt  DateTime @default(now())
 
   @@index([toUserId, month])
+  @@index([toUserId, counted, slot, createdAt])
   @@index([fromUserId])
   @@index([leadId])
   @@index([projectId])

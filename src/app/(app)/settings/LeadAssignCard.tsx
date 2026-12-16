@@ -199,7 +199,7 @@ export default function LeadAssignCard({ rows, 不限额 = false, 只拨暂停 =
                   <td>{r.line ?? "两边都做"}</td>
                   <td>
                     <span className="org-lead-assign-quota">
-                      <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>} /</span>
+                      <span>{r.已分}{r.另补 > 0 && <span className="muted" title="判无效补发的，不算进本月已分、不影响轮转" data-testid={`org-lead-extra-${r.userId}`}>（另补 {r.另补}）</span>}{r.夜间 > 0 && <span className="muted" data-testid={`org-lead-night-${r.userId}`}>（其中夜间、休息日 {r.夜间}）</span>} /</span>
                       {r.能设配额 ? (
                         <InputNumber data-set-id="quota.person" size="small" min={0} max={10000} precision={0} placeholder="没填" style={{ width: 84 }}
                           aria-label={`${r.name} 的每月配额`} disabled={不限额 || 忙 === r.userId || 刷新中}
