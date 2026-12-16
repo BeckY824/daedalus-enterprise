@@ -184,9 +184,16 @@ function 称呼或部门名(名: string): boolean {
   return w.endsWith("部") && [...w].length <= 4;
 }
 
+/** 词在文里每一处的起点（重叠的也算） */
+function 出现处(文: string, 词: string): number[] {
+  const 起们: number[] = [];
+  for (let i = 文.indexOf(词); i >= 0; i = 文.indexOf(词, i + 1)) 起们.push(i);
+  return 起们;
+}
+
 /**
  * 原文（聊天正文）里点到名的本人客户（没删、不在公海，含 自己id 那位）的强名：{客户id → 命中的词}；没扫全返回 null。
- * 名字互相包含：先认长名、在原文里挖掉，挖完短名还在才算点到短名（「华星」只出现在「华星电子」里 = 没点到华星）。
+ * 名字互相包含：短名每一处都整个落在长名里，才算没点到短名（「华星」只出现在「华星电子」里 = 没点到华星）；只重叠一部分的，两个都算点到。
  */
 export async function 文中点名的本人客户(我id: string, 原文: string): Promise<Map<string, string[]> | null> {
   const 文键 = 宽松键(原文);
@@ -210,15 +217,16 @@ export async function 文中点名的本人客户(我id: string, 原文: string)
     if (批.length < 宽扫页) {
       const 海 = 粗.size ? await 在公海的客户们([...粗.keys()]) : new Set<string>();
       for (const i of 海) 粗.delete(i);
-      // 挖长名：按键从长到短，原文里还剩得下才算点到；认下的词挖掉再看更短的
+      // 长短名：这个词在原文里至少有一处没被更长的词整个盖住，才算点到（部分重叠的两位都算点到，交人选）
       const 键们 = new Map<string, { id: string; 词: string }[]>();
       for (const [id, 词们] of 粗) for (const 词 of 词们) { const k = 宽松键(词); if (k) 键们.set(k, [...(键们.get(k) ?? []), { id, 词 }]); }
-      let 余 = 文键;
+      const 处 = new Map([...键们.keys()].map((k) => [k, 出现处(文键, k)] as const));
       const 出 = new Map<string, string[]>();
       for (const k of [...键们.keys()].sort((x, y) => y.length - x.length)) {
-        if (!余.includes(k)) continue;
+        const 更长 = [...处].filter(([o]) => o.length > k.length);
+        const 露着 = 处.get(k)!.some((起) => !更长.some(([o, 起们]) => 起们.some((q) => q <= 起 && 起 + k.length <= q + o.length)));
+        if (!露着) continue;
         for (const { id, 词 } of 键们.get(k)!) 出.set(id, [...(出.get(id) ?? []), 词]);
-        余 = 余.split(k).join("\u0001");
       }
       return 出;
     }

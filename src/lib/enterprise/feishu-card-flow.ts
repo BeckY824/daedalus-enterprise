@@ -274,7 +274,8 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
     if (r.存了.length) await 挂后收尾(跟进id);
   }
   // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
-  清暂存(入站id, 根);
+  // 附件已挂好，清暂存出错只记日志（夜扫会再清），不能算成附件没挂上
+  try { 清暂存(入站id, 根); } catch (e) { console.warn(`[feishu-card-flow] 清暂存出错 ${e instanceof Error ? e.message : ""}`); }
   const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? null }));
   const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存 });
   新.勾 = 项们of(新).map((i) => i.键);

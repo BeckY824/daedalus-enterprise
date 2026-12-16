@@ -65,9 +65,9 @@ beforeEach(async () => {
 const 同 = (a: string[], b: string[]) => expect([...a].sort()).toEqual([...b].sort());
 const 建 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我 } });
 /** 一段聊天（对方昵称不在系统），AI 认 认谁（null = 没认出），返回草稿候选 */
-const 跑 = async (正文: string, 认?: string | null) => {
+const 跑 = async (正文: string, 认?: string | null, 对方 = "路人乙") => {
   const 行 = await 落();
-  await 处理入站消息(行.id, { 接口: 接(聊("路人乙", 正文)), 识图: async () => null, 出卡: async () => ({ 卡们: 认 ? [跟进卡(认)] : [] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
+  await 处理入站消息(行.id, { 接口: 接(聊(对方, 正文)), 识图: async () => null, 出卡: async () => ({ 卡们: 认 ? [跟进卡(认)] : [] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
   return 读草稿((await 草(行.id)).draftJson)?.候选 ?? [];
 };
 
@@ -103,6 +103,24 @@ describe("1 宁可让人选：点名的本人客户", () => {
   it("1c 反例：短名只出现在长名里 → 只有长名这一位", async () => {
     const 长 = await 建("示例华星电子"); await 建("示例华星");
     同(await 跑("示例华星电子想要报价", 长.id), [长.id]);
+  });
+  for (const 确认 of [false, true]) {
+    it(`1c 两位名字只重叠一部分（写入前确认${确认 ? "开" : "关"}）→ 两位都列，不写`, async () => {
+      开关.set("home-paste-confirm-first", 确认);
+      const 甲 = await 建("沪东华星"), 乙 = await 建("华星电子有限公司");
+      同(await 跑("沪东华星电子有限公司想要报价", 乙.id), [甲.id, 乙.id]);
+      const 丙 = await 建("海蓝机械"), 丁 = await 建("机械配件");
+      同(await 跑("海蓝机械配件想要报价", 丙.id), [丙.id, 丁.id]);
+      expect(写们.length).toBe(0);
+    });
+  }
+  it("1b 昵称对上两位、正文顺口提到第三家、AI 没认出 → 昵称那两位在前，第三家接在后面", async () => {
+    const 带人 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 我, contacts: { create: { name: "周明远" } } } });
+    const 甲 = await 带人("甲一工厂"), 乙 = await 带人("乙二工厂"), 丙 = await 建("路过贸易公司");
+    const 候 = await 跑("上次路过贸易公司也这么说，我这边要报价", null, "周明远");
+    同(候.slice(0, 2), [甲.id, 乙.id]);
+    expect(候[2]).toBe(丙.id);
+    expect(写们.length).toBe(0);
   });
   it("1d 二字名客户单独出现不算提到两位", async () => {
     const 甲 = await 建("示例甲科技公司"); await 建("周明");
