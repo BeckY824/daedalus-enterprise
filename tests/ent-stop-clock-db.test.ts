@@ -159,7 +159,7 @@ describe("关着和现在逐分钟一致（对拍）", () => {
     const c = { ...(await 读停表上下文("无此人")), 设置: { 接收: true, 夜间: false, 周末: false, 节假日: false, 请假: false } };
     const 前 = new Date(零 + 21.5 * 3600_000 + 20 * 分); // 21:50
     // 新：10 分钟走到 22:00，剩 20 分钟，下一个接收时段起点（下一个工作日 08:30，中间若是休息日则更晚）+ 20 分钟
-    const 新 = 下一步时刻(true, 前, 30, c)!;
+    const 新 = 下一步时刻(true, 前, 30, c, new Date(前.getTime() - 60 * 分))!; // 247：开启时刻没记到 = 旧算法，所以这里给一个早于起点的开启时刻
     expect(走表毫秒(前, 新, c)).toBe(30 * 分);
     expect(新.getTime()).toBeGreaterThanOrEqual(首条步后(前).getTime());
   });

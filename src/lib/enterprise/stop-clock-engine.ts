@@ -57,10 +57,11 @@ const 日零点 = (日: string): number => Date.UTC(+日.slice(0, 4), +日.slice
 export function 这天接收(日: string, c: 停表上下文): boolean {
   if (!c.设置.接收) return false;
   if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return false; // 请假压过点亮（E-1144）
+  const 类 = c.日历.日类型(日);
+  if (类 === "工作日") return true; // 工作日不看例外（先点灭的休息日后来改成补班，那天照常走）
   const 例外 = c.日例外[日];
   if (例外 !== undefined) return 例外;
-  const 类 = c.日历.日类型(日);
-  return 类 === "工作日" ? true : 类 === "周末" ? c.设置.周末 : c.设置.节假日;
+  return 类 === "周末" ? c.设置.周末 : c.设置.节假日;
 }
 
 /** 某一天里的分段 [开始ms, 结束ms, 接收]，按时间顺序铺满这一天 */

@@ -60,6 +60,7 @@ export async function 存回收上限(新: Pick<回收上限设置, "超时" | "
     启用于: 旧.启用于 ?? (有上限 ? 现在.toISOString() : null),
   };
   await setSetting(回收上限key, 出);
+  await 同步停表暂停((await 读事件()).map((e) => e.userId), 现在); // 改上限可能让人满 / 不满
   return 出;
 }
 
@@ -71,6 +72,12 @@ async function 读事件(): Promise<回收事件[]> {
 async function 读解除(): Promise<Record<string, string>> {
   const v = await getSetting<unknown>(回收解除key);
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, string>) : {};
+}
+
+/** 247：回收暂停变了（记满 / 撤回 / 解除 / 改上限）就给停表追加一份「管理员暂停」版本；失败只打日志，不挡本来的动作 */
+async function 同步停表暂停(userIds: readonly string[], 现在: Date): Promise<void> {
+  try { await (await import("./stop-clock-settings")).同步管理员暂停(userIds, 现在); }
+  catch (e) { console.warn("[停表暂停] 没追加版本：", e instanceof Error ? e.message : e); }
 }
 
 /** 北京自然月：当月 1 日 0 点 */
@@ -182,6 +189,7 @@ export async function 解除回收暂停(userId: string, 现在: Date = new Date
     await tx.setting.upsert({ where: { key: 回收解除key }, update: { value }, create: { key: 回收解除key, value } });
   });
   invalidateSettingsCache();
+  await 同步停表暂停([userId], 现在);
 }
 
 /** 谁能确认恢复：直属上级；没有直属上级（没填 / 已停用 / 离职）才轮到系统管理员；市场管理和其他人都不能 */
@@ -211,6 +219,7 @@ export async function 记回收(userId: string, 种: 回收种, 对象: string, 
     });
     if (!新) return;
     invalidateSettingsCache();
+    await 同步停表暂停([userId], 现在);
     await 通知本次(userId, 种, 对象, 现在);
   } catch (e) {
     console.warn("[回收次数] 没记上：", e instanceof Error ? e.message : e);
@@ -218,8 +227,9 @@ export async function 记回收(userId: string, 种: 回收种, 对象: string, 
 }
 
 /** 收回被撤销：这一次扣回（按对象 key 前缀删，key 形如 overdue:项目id:时刻） */
-export async function 撤回收(对象前缀: string): Promise<void> {
+export async function 撤回收(对象前缀: string, 现在: Date = new Date()): Promise<void> {
   try {
+    const 扣的: string[] = [];
     await 查完再写(async (tx) => {
       const 行 = await tx.setting.findUnique({ where: { key: 回收事件key } });
       if (!行) return;
@@ -227,9 +237,11 @@ export async function 撤回收(对象前缀: string): Promise<void> {
       try { const v: unknown = JSON.parse(行.value); if (Array.isArray(v)) 原 = v as 回收事件[]; } catch { return; }
       const 新们 = 原.filter((e) => !e.对象.startsWith(对象前缀));
       if (新们.length === 原.length) return;
+      扣的.push(...原.filter((e) => e.对象.startsWith(对象前缀)).map((e) => e.userId));
       await tx.setting.update({ where: { key: 回收事件key }, data: { value: JSON.stringify(新们) } });
     });
     invalidateSettingsCache();
+    if (扣的.length) await 同步停表暂停(扣的, 现在);
   } catch (e) {
     console.warn("[回收次数] 没扣回：", e instanceof Error ? e.message : e);
   }

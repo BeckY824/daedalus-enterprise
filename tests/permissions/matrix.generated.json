@@ -274,7 +274,7 @@
       "src/lib/enterprise/pool-rules.ts": "7dfe47c318dbc4ac",
       "src/lib/enterprise/pool-say.ts": "90c92ba9efbb9892",
       "src/lib/enterprise/project-merge-guard.ts": "4a0916ede98b3b04",
-      "src/lib/enterprise/receive-self.ts": "e59f1569b83f963a",
+      "src/lib/enterprise/receive-self.ts": "2e5c4aeb7283ea9d",
       "src/lib/enterprise/recording-star.ts": "9cb00bbfb19e44f5",
       "src/lib/enterprise/repeat-inquiry-v1-board.ts": "0d9b4014cd3e850d",
       "src/lib/enterprise/repeat-inquiry.ts": "14afe4908a273b71",

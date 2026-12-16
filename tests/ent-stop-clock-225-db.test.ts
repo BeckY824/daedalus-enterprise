@@ -110,10 +110,10 @@ describe("4 接收设置版本：每次改设置同一事务追加一行，引�
     await 设日例外(a, 北京日(休), true, T(4));
     await 存本人接收(a, { 接收: false }, T(5));
     await 删请假(a, 行.id, T(6));
-    expect(await 版本数(a)).toBe(6);
+    expect(await 版本数(a)).toBe(7); // 247：这个人原来没有版本，第一次改设置先补一行改前的，所以 6 次改动 = 7 行
     await 改请假(a, "不存在", "2000-01-01", "2000-01-01", T(7));
     await 删请假(a, "不存在", T(8));
-    expect(await 版本数(a)).toBe(6);
+    expect(await 版本数(a)).toBe(7);
     const 末 = JSON.parse((await prisma.entReceiveVersion.findFirstOrThrow({ where: { userId: a }, orderBy: { effectiveAt: "desc" } })).snapshot);
     expect(末.设置.接收).toBe(false);
     expect(末.请假).toEqual([]);

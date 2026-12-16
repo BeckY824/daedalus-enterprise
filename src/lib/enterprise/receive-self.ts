@@ -79,6 +79,7 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
     const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
     let 表: Record<string, unknown> = {};
     try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+    const 前 = await (await import("./stop-clock-version")).取快照(tx, userId); // 写之前先取改前快照（226 复审：首次改设置不倒改历史）
     const 旧 = 认一人(表[userId]);
     const 合: 本人接收设置 = {
       接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
@@ -92,7 +93,7 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
     await 记翻开(tx, userId, 旧, 合, 现在);
-    await (await import("./stop-clock-version")).追加版本(tx, userId, 现在); // 225：同一事务追加一份接收设置版本
+    await (await import("./stop-clock-version")).追加版本(tx, userId, 现在, 前); // 225：同一事务追加一份接收设置版本
     return 合;
   });
   invalidateSettingsCache();

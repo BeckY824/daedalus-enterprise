@@ -14,15 +14,16 @@
  * 权限：只许本人改自己的（E-1141 第 3 条），系统管理员也不能改别人的。
  */
 import { prisma } from "@/lib/prisma";
-import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
 import { 本人接收key, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
-import { 认停表设置, 追加版本, 读版本们 } from "./stop-clock-version";
-import { 不执行, 顺延到可执行 } from "./reply-overdue";
+import { 规则开着 } from "./rules";
+import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
+import { 不执行钟, 顺延钟 } from "./reply-overdue";
 import { 走表毫秒, 到点可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
@@ -40,6 +41,9 @@ export async function 停表开着(): Promise<boolean> {
 export async function 设停表开关(开: boolean, 现在: Date): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const put = (key: string, v: string) => tx.setting.upsert({ where: { key }, update: { value: v }, create: { key, value: v } });
+    const 旧行 = await tx.setting.findUnique({ where: { key: 停表开关key } });
+    const 已开 = 旧行?.value === "true";
+    if (开 && 已开) return; // 已经开着再开：不重写起点（重写会让开着期间的在途钟重新被当成「开启前」）
     if (开) await put(停表起key, JSON.stringify(现在.toISOString()));
     await put(停表开关key, JSON.stringify(开));
   });
@@ -97,13 +101,14 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
     const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
     let 表: Record<string, unknown> = {};
     try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+    const 前 = await 取快照(tx, userId); // 写设置之前先取改前快照
     const 旧 = 认停表设置(表[userId]);
     const 合: 停表设置 = { 接收: 改.接收 ?? 旧.接收, 夜间: 改.夜间 ?? 旧.夜间, 周末: 改.周末 ?? 旧.周末, 节假日: 改.节假日 ?? 旧.节假日, 请假: 改.请假 ?? 旧.请假 };
     表[userId] = { ...认表(表[userId]), 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日, 夜间接收: 合.夜间, 周末接收: 合.周末, 节假日接收: 合.节假日, 请假接收: 合.请假 };
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
     await 记翻开(tx, userId, { 接收: 旧.接收, 周末假日接收: 旧.周末 || 旧.节假日 }, { 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日 }, 现在); // 和老入口同一口径
-    await 追加版本(tx, userId, 现在);
+    await 追加版本(tx, userId, 现在, 前);
     return 合;
   });
   invalidateSettingsCache();
@@ -112,8 +117,9 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
 /** 事务里改请假 / 例外并追加一份版本（改没改到东西不追加） */
 async function 改并记版本(userId: string, 现在: Date, 改: (tx: Parameters<Parameters<typeof 查完再写>[0]>[0]) => Promise<boolean>): Promise<boolean> {
   return 查完再写(async (tx) => {
+    const 前 = await 取快照(tx, userId);
     const 动了 = await 改(tx);
-    if (动了) await 追加版本(tx, userId, 现在);
+    if (动了) await 追加版本(tx, userId, 现在, 前);
     return 动了;
   });
 }
@@ -161,7 +167,7 @@ export async function 停表不接收原因(userId: string, 现在: Date): Promi
   const 日 = 北京日(现在);
   if (!c.设置.接收) return "关了";
   if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return "请假中";
-  if (c.日例外[日] === false) return "这天设了不接收";
+  if (c.日历.日类型(日) !== "工作日" && c.日例外[日] === false) return "这天设了不接收"; // 工作日不看例外（和 这天接收 一致）
   return 这天接收(日, c) ? null : "周末假日";
 }
 export async function 停表此刻不接收(userId: string, 现在: Date): Promise<boolean> {
@@ -181,6 +187,46 @@ export async function 停表不接收名单(现在: Date): Promise<string[]> {
   const 例 = new Map(例外行.map((r) => [r.userId, r.receive]));
   const 历 = 真日历();
   return ids.filter((id) => !这天接收(日, { 设置: 认停表设置(表[id]), 请假: 请假.get(id) ?? [], 日例外: 例.has(id) ? { [日]: 例.get(id)! } : {}, 日历: 历 }));
+}
+
+/** 事务里：暂停状态和最后一版不同就追加一行（没有版本先补改前那行）；返回追加了没有 */
+export async function 按暂停追加(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 现在: Date, 暂停: boolean): Promise<boolean> {
+  const 前 = await 取快照(tx, userId);
+  if ((前.暂停 === true) === 暂停) return false;
+  await 追加版本(tx, userId, 现在, 前, 暂停);
+  return true;
+}
+/**
+ * 手拨参与状态（assign-actions）在写参与表的同一事务里调：把改成的新状态换算成「管理员暂停」（规则「线索分配」开着且新状态管全部接收，或回收满）追加版本。
+ * 规则开关和回收满是事务外读的现值（不受这次手拨影响），所以和事务外 管理员暂停种of 一致。
+ */
+export async function 手拨后追加版本(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 新状态: string, 现在: Date = 接收现在()): Promise<boolean> {
+  const { 管全部接收的状态 } = await import("./receive-pause");
+  const { 回收暂停们 } = await import("./recycle-cap");
+  const 暂停 = (await 回收暂停们(现在)).has(userId) || ((await 规则开着("线索分配")) && (管全部接收的状态 as readonly string[]).includes(新状态));
+  return 按暂停追加(tx, userId, 现在, 暂停);
+}
+/**
+ * 管理员暂停那一格（接收设置版本里的「暂停」）：把这几个人此刻的暂停状态（手拨暂停 + 回收满，管理员暂停种of）和他们最后一版比，不同就在同一事务里追加一行。
+ * 所有能拨动暂停 / 解除的入口都调它：手拨参与状态（assign-actions 设参与状态）、解除回收暂停、记回收（可能刚好满）、撤回收（可能解开）、存回收上限（可能改满 / 改开）；
+ * 规则「线索分配」开关和回收满跨月之类没有拨动动作的变化，由 扫管理员暂停 兜底，误差 = 扫描间隔（巡检每次调一遍）。
+ * 没有版本的人：先补一行改前的（暂停 = 否），再追加暂停那一行，所以暂停之前的钟不被倒改。返回追加了几行。
+ */
+export async function 同步管理员暂停(userIds: readonly string[], 现在: Date = 接收现在()): Promise<number> {
+  let 数 = 0;
+  invalidateSettingsCache(); // 调用方刚在别的事务里写过参与表 / 回收事件：现读，不吃缓存
+  for (const userId of new Set(userIds)) {
+    const 现暂停 = (await 管理员暂停种of(userId, 现在)) !== null;
+    if (await 查完再写((tx) => 按暂停追加(tx, userId, 现在, 现暂停))) 数++;
+  }
+  return 数;
+}
+/** 兜底扫描：有过版本的人 ∪ 此刻被暂停的人（手拨 + 回收满），逐个 同步管理员暂停 */
+export async function 扫管理员暂停(现在: Date = 接收现在()): Promise<number> {
+  const { 手动暂停们 } = await import("./receive-pause");
+  const { 回收暂停们 } = await import("./recycle-cap");
+  const 有版本 = await prisma.entReceiveVersion.findMany({ distinct: ["userId"], select: { userId: true } });
+  return 同步管理员暂停([...new Set([...有版本.map((r) => r.userId), ...Object.keys(await 手动暂停们()), ...(await 回收暂停们(现在)).keys()])], 现在);
 }
 
 /**
@@ -206,10 +252,11 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
  *   引擎这一步返回的是「到点且此刻可执行」的时刻（到点落在不接收的时刻就顺到下一个接收时刻）；走不满返回 null = 停表中，调用方当「暂不到点」。
  * 执行（提醒、转人、作废）前再过一次 此刻可执行（stop-clock-engine.ts）。
  */
-export function 下一步时刻(开: boolean, 前: Date, 分钟: number, c: 停表上下文 | readonly 版本[], 开启时刻: Date | null = null): Date | null {
-  if (!开 || (开启时刻 && 前.getTime() < 开启时刻.getTime())) {
+export function 下一步时刻(开: boolean, 前: Date, 分钟: number, c: 停表上下文 | readonly 版本[], 开启时刻: Date | null = null, 休息日照常 = false): Date | null {
+  // 开启时刻没记到（null，和 读停表起 一致：不当成现在）= 还没接管，走旧算法；休息日照常 = 首条口径（reply-overdue.ts）算出的值，周末开着的人休息日白天也走
+  if (!开 || !开启时刻 || 前.getTime() < 开启时刻.getTime()) {
     const t = new Date(前.getTime() + 分钟 * 60_000);
-    return 不执行(t) ? 顺延到可执行(t) : t;
+    return 不执行钟(t, 休息日照常) ? 顺延钟(t, 休息日照常) : t;
   }
   return 到点可执行(前, 分钟 * 60_000, c);
 }
