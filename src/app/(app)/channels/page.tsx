@@ -17,6 +17,7 @@ import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
 import "./chan-cell-cards.css";
+import "./chan-default-cols.css";
 
 export const dynamic = "force-dynamic";
 

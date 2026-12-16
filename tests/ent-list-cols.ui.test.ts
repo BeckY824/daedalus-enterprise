@@ -27,7 +27,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import C from '@/app/(app)/settings/seg/ListCols';
     window.__render=(p)=>{
-      const ctx={value:{列表默认列:p.表},能改:p.能改,忙:()=>false,存:async(k,f)=>f()};
+      const ctx={value:{列表默认列:p.表,功能开关:p.开关},能改:p.能改,忙:()=>false,存:async(k,f)=>f()};
       createRoot(document.getElementById('root')).render(<App><div className='shell'><main className='main app-content'><div className='set'><C ctx={ctx}/></div></main></div></App>);
     };
   `);
@@ -178,6 +178,43 @@ it("设置卡：只读（不是系统管理员）= 勾选灰掉、没有保存�
     expect(await page.getByTestId("org-list-cols-save").count()).toBe(0);
     expect(await page.getByText("清掉这一套").count()).toBe(0);
     expect(await page.getByText("只有系统管理员能改").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/** 渠道列表在设置里选好：开关 market_judge 关着，MQL / SQL 两列不出勾；已存的这两个键保存时不丢 */
+async function 选渠道(page: Page) {
+  await page.getByTestId("org-list-cols").waitFor();
+  await page.getByRole("combobox", { name: "选列表" }).click();
+  await page.locator(".ant-select-item-option", { hasText: "渠道" }).click();
+}
+it("设置卡：市场判定开关关着，渠道的 MQL 合格率 / SQL 有效率不出现；开着出现", async () => {
+  const 关 = await 开页(browser, 卡包, { 能改: true, 表: {}, 开关: { market_judge: false } }, 1280);
+  try {
+    await 选渠道(关.page);
+    const 字 = await 关.page.getByTestId("org-list-cols-grid").innerText();
+    expect(字).toContain("有效线索");
+    expect(字).not.toContain("MQL 合格率");
+    expect(字).not.toContain("SQL 有效率");
+  } finally { await 关.page.close(); }
+  const 开 = await 开页(browser, 卡包, { 能改: true, 表: {}, 开关: { market_judge: true } }, 1280);
+  try {
+    await 选渠道(开.page);
+    const 字 = await 开.page.getByTestId("org-list-cols-grid").innerText();
+    expect(字).toContain("MQL 合格率");
+    expect(字).toContain("SQL 有效率");
+  } finally { await 开.page.close(); }
+});
+it("设置卡：开关关着时已存的 MQL / SQL 键保存不丢（别的列照常勾）", async () => {
+  const { page, errors } = await 开页(browser, 卡包, { 能改: true, 表: { channels: { all: ["关联线索", "市场合格率", "SQL有效率"] } }, 开关: { market_judge: false } }, 1280);
+  try {
+    await 选渠道(page);
+    await page.getByRole("checkbox", { name: "有效线索" }).check();
+    await page.getByTestId("org-list-cols-save").click();
+    await page.waitForFunction(() => ((window as unknown as { __calls?: unknown[] }).__calls ?? []).length > 0);
+    const 调 = await 调用们(page);
+    expect(调[0][0]).toBe("设列表默认列");
+    expect((调[0][1][0] as { channels: { all: string[] } }).channels.all.slice().sort()).toEqual(["SQL有效率", "关联线索", "市场合格率", "有效线索"].sort());
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
