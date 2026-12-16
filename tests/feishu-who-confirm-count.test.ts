@@ -106,6 +106,18 @@ async function 收一条(对方: string, 出给: string) {
   });
   return { 行id: 行.id, 消息号 };
 }
+/** 任意包内容（单条转发 / 多条聊天）：出卡指给 出给 */
+async function 收包(包文: string, 出给: string) {
+  const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `p${++序}`, senderExternalId: 号我, rawContent: 包事件, status: "pending" } });
+  await 处理入站消息(行.id, {
+    接口: { 取消息: async () => [], 取资源: async () => zipSync({ "聊天记录.txt": strToU8(包文) }) },
+    识图: async () => null,
+    出卡: async () => ({ 卡们: 卡们(出给) }),
+    回执发: async () => {},
+    卡: { 发卡: async () => "om_p", 更新卡: async () => {}, 暂存根: (await import("node:os")).tmpdir() + "/feishu-e2e-stage" },
+  });
+  return 行.id;
+}
 const 行 = (id: string) => prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
 const 跟进数 = (customerId?: string) => prisma.followUp.count({ where: customerId ? { customerId } : {} });
 const 收文字 = async (text: string, 出给: string) => {
@@ -212,6 +224,26 @@ describe("飞书直写总闸：写入前确认开 / 关", () => {
         const 文 = "李示例公司介绍了赵样本工厂，六座报价九万八给赵样本工厂";
         要候选(await 看(await 收文字(文, 甲.id), 们), ["甲", "乙"], ["甲", "乙"]);
         要候选(await 看(await 收文字(文, 乙.id), 们), ["乙", "甲"], ["甲", "乙"]);
+      });
+      it("6 单条转发包：AI 指乙、原文写甲公司名：出候选，乙在前、甲也列", async () => {
+        const 甲 = await 客("李示例公司"); const 乙 = await 客("赵样本工厂"); await 人(乙.id, "王先生");
+        要候选(await 看(await 收包("·今天和李示例公司王先生聊了，六座报价九万八含安装\n", 乙.id), { 甲: 甲.id, 乙: 乙.id }), ["乙", "甲"], ["甲", "乙"]);
+      });
+      it("6 多条包昵称不认识、正文点了另一家公司名：两位都列，AI 指的在前", async () => {
+        const 甲 = await 客("李示例公司"); const 乙 = await 客("赵样本工厂"); await 人(乙.id, "王建国");
+        const 文 = ["·路人甲", "2000年3月5日 09:05", "王建国说李示例公司也在看六座", "", "·becky", "2000年3月5日 09:06", "报价九万八含安装", ""].join("\n");
+        要候选(await 看(await 收包(文, 乙.id), { 甲: 甲.id, 乙: 乙.id }), ["乙", "甲"], ["甲", "乙"]);
+      });
+      it("6 单条包只点一家：照旧那位的确认卡", async () => {
+        const 甲 = await 客("李示例公司"); const 乙 = await 客("赵样本工厂"); await 人(乙.id, "王先生");
+        const r = await 看(await 收包("·今天和李示例公司王先生聊了，六座报价九万八含安装\n", 甲.id), { 甲: 甲.id, 乙: 乙.id });
+        要确认卡(r, "甲", ["甲", "乙"]); // 微信包里 AI 认的一律只出确认卡（开关无关）
+      });
+      it("6 系统按昵称定准的多条包里顺口提到另一家：照旧（开 = 确认卡，关 = 直写）", async () => {
+        const 甲 = await 客("李示例公司"); const 乙 = await 客("赵样本工厂");
+        const 文 = ["·李示例公司", "2000年3月5日 09:05", "上次赵样本工厂也问过六座", "", "·becky", "2000年3月5日 09:06", "报价九万八含安装", ""].join("\n");
+        const r = await 看(await 收包(文, 甲.id), { 甲: 甲.id, 乙: 乙.id });
+        if (开) 要确认卡(r, "甲", ["甲", "乙"]); else 要直写(r, "甲", ["甲", "乙"]);
       });
       it("3 名字互相包含按最长匹配：原文写长名、AI 认长名，不算两位", async () => {
         const 短 = await 客("张伟明"); const 长 = await 客("张伟明辉"); const 们 = { 短: 短.id, 长: 长.id };
