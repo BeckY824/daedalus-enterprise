@@ -3781,7 +3781,8 @@ describe("结算块（财务管理）", () => {
       await 摆(page, { 结算: { ...结算基, 能填: false, 能撤销: false, 底价: null } });
       const 块 = page.getByTestId("proj-settle");
       await 块.waitFor();
-      expect(await 块.locator("button").count()).toBe(0);
+      // 1217A-179：总览卡把定金 / 合同金额等行夹在结算块里（就地改的笔也是 button），所以只数结算自己的按钮
+      expect(await 块.locator('button[data-testid^="proj-settle"]').count()).toBe(0);
       expect(await 块.innerText()).not.toContain("结算底价");
       await 摆(page, { 结算: 结算基 });
       await page.getByTestId("proj-settle-fill").click();
