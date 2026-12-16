@@ -31,7 +31,10 @@ export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
  */
 export type 微信附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; /** 暂存大小（字节，写暂存时就有，不读文件；T-0394 写前就判超限） */ 大小?: number };
 export type 微信解出 = { 条: 微信条[]; 附: 微信附项[]; 图字: Map<string, string | null>; 没存: { 名: string; 原因: string }[] };
-export type 取文字结果 = { ok: true; text: string; 微信?: 微信解出 } | { ok: false; 原因: string; 不支持?: true };
+export type 取文字结果 =
+  | { ok: true; text: string; 微信?: 微信解出 }
+  /** 微信包读不出消息 / 没有可读文字时，包里的附件仍先暂存，带回来让页面挑客户写入（附 = 已落暂存的清单，没存 = 没落成的） */
+  | { ok: false; 原因: string; 不支持?: true; 附?: 微信附项[]; 没存?: { 名: string; 原因: string }[] };
 
 export const 不支持文件话 = "这个文件类型暂不支持（目前只能读 txt 文本），请把内容复制成文字发过来";
 export const 没认出图话 = "图里没认出文字，请换一张清楚点的截图或直接发文字";
@@ -84,6 +87,9 @@ const 让出 = () => new Promise<void>((r) => setImmediate(r));
 type 额度 = { 识图: number };
 
 /** 微信压缩包 → 文字 + 结构。附件一个一个解、写暂存、放掉；识图再从暂存读；大包之间让出事件循环 */
+const 按扩展名定类 = (名: string): "图片" | "视频" | "文件" =>
+  /\.(jpe?g|png|gif|webp|bmp|heic)$/i.test(名) ? "图片" : /\.(mp4|mov|m4v|avi|mkv|3gp)$/i.test(名) ? "视频" : "文件";
+
 async function 取微信包(消息id: string, key: string, 环: 环境): Promise<取文字结果> {
   let 开: ReturnType<typeof 开微信压缩包> | null;
   {
@@ -95,12 +101,15 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
   if (!开.ok) return { ok: false, 原因: 开.种 === "拒收" ? `这个压缩包不能处理：${开.原因}` : 不支持文件话, 不支持: true };
   await 让出();
   const 条 = 解析聊天记录(开.文, 开.名们, 环.收到时间 ?? "");
-  if (!条.length) return { ok: false, 原因: "压缩包里的聊天记录没有读出消息" };
+  // 读不出消息：附件仍先暂存（清单取压缩包里除聊天记录外的全部文件），页面才能挑客户写入
+  const 读不出 = !条.length;
   if (条.length > 消息条数上限) return { ok: false, 原因: `这个压缩包里的聊天记录超过 ${消息条数上限} 条，暂不支持`, 不支持: true };
   const 名们 = 开.名们;
   let 取附: ((名: string) => Uint8Array) | null = 开.取;
   开 = null;
-  const 清单 = 附件清单(条).filter((x) => 名们.has(x.名));
+  const 清单 = 读不出
+    ? [...名们].map((名, 序号) => ({ 序号, 类: 按扩展名定类(名), 名 }))
+    : 附件清单(条).filter((x) => 名们.has(x.名));
   const 没存: { 名: string; 原因: string }[] = [];
   const 附: { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number }[] = [];
   if (环.暂存 && 清单.length) {
@@ -161,9 +170,11 @@ async function 取微信包(消息id: string, key: string, 环: 环境): Promise
       return null;
     }
   };
+  const 带附 = { ...(附.length ? { 附: 附.map((a) => ({ ...a, 识出: null })) } : {}), ...(没存.length ? { 没存 } : {}) };
+  if (读不出) return { ok: false, 原因: "压缩包里的聊天记录没有读出消息", ...带附 };
   const 图字 = await 识别图片们(条, 读, 环.识图);
   const text = 拼文(条, 图字);
-  if (!text.trim()) return { ok: false, 原因: "压缩包里没有可读的文字" };
+  if (!text.trim()) return { ok: false, 原因: "压缩包里没有可读的文字", ...(附.length ? { 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })) } : {}), ...(没存.length ? { 没存 } : {}) };
   return { ok: true, text, 微信: { 条, 附: 附.map((a) => ({ ...a, 识出: 图字.get(a.名) ?? null })), 图字, 没存 } };
 }
 

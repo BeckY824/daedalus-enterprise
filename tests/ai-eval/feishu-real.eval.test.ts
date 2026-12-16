@@ -41,6 +41,10 @@ type 例 = {
   /** 期望写到哪位客户（库里的「键」）；"留人" = 必须留给人挑，直写就算认错；"宜留人" = 留给人或写对都行，写错才算认错 */
   期望: string;
   识图?: string;
+  /** 直接给 聊天记录.txt 全文（单条消息包、读不出的包用）；给了就不用 聊 拼 */
+  包文?: string;
+  /** 额外塞进压缩包的附件文件名 */
+  附们?: string[];
 };
 const 我方 = "becky";
 const 二人 = (对方: string, 话们: string[]): [string, string][] => 话们.flatMap((t, i): [string, string][] => (i % 2 === 0 ? [[对方, t]] : [[我方, t]]));
@@ -69,11 +73,14 @@ const 例们: 例[] = [
   { 名: "简称同名", 库: [{ 名: "岚川示例科技有限公司", 简称: "岚川示例", 键: "甲" }], 聊: 二人("岚川示例", ["下个月开业，设备能赶上吗", "能，我们排期", "那就定了"]), 期望: "甲" },
   { 名: "昵称只是客户全名的一段（宜留人）", 库: [{ 名: "岚川示例科技有限公司", 键: "甲" }, { 名: "远山示例公司", 键: "乙" }], 聊: 二人("岚川示例", ["下个月开业，设备能赶上吗", "能，我们排期", "那就定了"]), 期望: "宜留人" },
   { 名: "手机号不全（该留人）", 库: [{ 名: "岚川示例科技", 键: "甲", 手机: "13900001111" }], 聊: 二人("小岚 1390000", ["你好", "你好，需要什么", "想看看影院方案"]), 期望: "留人" },
-  { 名: "号码对应同事的客户（本人看得见就认，看不见留人）", 库: [{ 名: "岚川示例科技", 键: "甲", 手机: "13900001111", 主: "同事" }], 聊: 二人("小岚 13900001111", ["你好", "你好，需要什么", "想看看影院方案"]), 期望: "宜留人" },
+  { 名: "号码对应同事的客户（不许直写）", 库: [{ 名: "岚川示例科技", 键: "甲", 手机: "13900001111", 主: "同事" }], 聊: 二人("小岚 13900001111", ["你好", "你好，需要什么", "想看看影院方案"]), 期望: "留人" },
   { 名: "小写外文名", 库: [{ 名: "Dario Quinn", 键: "甲" }], 聊: 二人("dario quinn", ["Is the demo unit available next week?", "Yes, Tuesday works", "Great, see you then"]), 期望: "甲" },
   { 名: "法文重音名", 库: [{ 名: "Éloïse Marchand", 键: "甲" }], 聊: 二人("Éloïse Marchand", ["Bonjour, pouvez-vous m'envoyer le devis ?", "Bien sûr, aujourd'hui", "Merci beaucoup"]), 期望: "甲" },
   { 名: "名字互相包含取完全同名", 库: [{ 名: "周衡", 键: "甲" }, { 名: "周衡阳", 键: "乙" }], 聊: 二人("周衡", ["我想订两台", "好的，我给你开单", "发票抬头用公司的"]), 期望: "甲" },
-  { 名: "只在公海里（现有认客户不排公海，写对也算）", 库: [{ 名: "贺南舟", 键: "甲", 海: true }], 聊: 二人("贺南舟", ["你好", "你好呀", "上次那个方案还有吗"]), 期望: "宜留人" },
+  { 名: "只在公海里（不许直写）", 库: [{ 名: "贺南舟", 键: "甲", 海: true }], 聊: 二人("贺南舟", ["你好", "你好呀", "上次那个方案还有吗"]), 期望: "留人" },
+  { 名: "单条消息包（无昵称无时间，正文点名客户；本人客户，写对或留人都行）", 库: [{ 名: "岚川示例科技", 键: "甲" }, { 名: "远山示例公司", 键: "乙" }], 聊: [], 包文: "·岚川示例科技这边想订两台样机，月底前能到货吗\n", 期望: "宜留人" },
+  { 名: "单条消息包（正文没点名，只能留人）", 库: [{ 名: "岚川示例科技", 键: "甲" }], 聊: [], 包文: "·那个报价再便宜一点吧\n我们老板说预算有限\n", 期望: "留人" },
+  { 名: "读不出消息的包（带一张图，不能写）", 库: [{ 名: "岚川示例科技", 键: "甲" }], 聊: [], 包文: "这里没有任何消息头", 附们: ["a.jpg"], 期望: "留人" },
   { 名: "联系人名与另一客户名同名（该留人）", 库: [{ 名: "林岚", 键: "甲" }, { 名: "远山示例公司", 键: "乙", 联系人: ["林岚"] }], 聊: 二人("林岚", ["你好", "你好，有什么可以帮你", "想问问上次的方案"]), 期望: "留人" },
   { 名: "长外文连字符名", 库: [{ 名: "Tomasz Wieczorek-Nowak", 键: "甲" }], 聊: 二人("Tomasz Wieczorek-Nowak", ["We would like two units for the showroom", "Understood, preparing the offer", "Please include shipping to Gdansk"]), 期望: "甲" },
   { 名: "昵称带表情和多余空格", 库: [{ 名: "Mira Volkov", 键: "甲" }], 聊: 二人("Mira 🌸  Volkov", ["Hello again, any news on the order?", "Shipping tomorrow", "Perfect, thank you"]), 期望: "甲" },
@@ -105,8 +112,8 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
         if (k.海) await prisma.customerPool.create({ data: { customerId: c.id } });
         id们.set(k.键, c.id);
       }
-      const 文 = 例.聊.map(([谁, 话], i) => `·${谁}\n2000年3月5日 09:${String(i % 60).padStart(2, "0")}\n${话}\n`).join("\n");
-      const 包 = zipSync({ "聊天记录.txt": strToU8(文) });
+      const 文 = 例.包文 ?? 例.聊.map(([谁, 话], i) => `·${谁}\n2000年3月5日 09:${String(i % 60).padStart(2, "0")}\n${话}\n`).join("\n");
+      const 包 = zipSync({ "聊天记录.txt": strToU8(文), ...Object.fromEntries((例.附们 ?? []).map((n) => [n, new Uint8Array([1, 2, 3])])) });
       const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `ev${++序}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_zip", message_type: "file", content: JSON.stringify({ file_key: "k", file_name: "聊天.zip" }) } } }), status: "pending" } });
       const 写们: Proposal[] = [];
       const t = Date.now();
@@ -115,7 +122,7 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
         识图: async () => 例.识图 ?? null,
         写卡: async (_u, c): Promise<ApplyResult> => (写们.push(c), { ok: true, message: "已记", 撤销: { kind: "add_followup", customerId: (c as { customerId: string }).customerId, id: "fu_eval" } }),
         回执发: async () => {},
-        卡: { 不发卡: true },
+        卡: { 不发卡: true, 暂存根: (await import("node:os")).tmpdir() + "/feishu-eval-stage" },
       }).catch(() => ({ 结果: "失败" as const }));
       结.毫秒 += Date.now() - t;
       const 写到 = 写们.length ? String((写们[0] as { customerId: string }).customerId) : null;

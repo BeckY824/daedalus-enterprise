@@ -53,7 +53,7 @@ import { 围住聊天 } from "./wechat-zip";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 判项目 } from "./feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "./feishu-write-mark";
-import { 初始态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
+import { 初始态, 存态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
 export const 飞书写前确认键 = "home-paste-confirm-first";
@@ -114,6 +114,20 @@ async function 回执名字(客户id: string, 跟进id: string) {
 }
 
 export { 读成员 };
+
+/** 收到时间（本地时间 YYYY-MM-DD HH:mm）：单条转发的包没有时间时用这个 */
+export function 收到时间文(d: Date | null | undefined): string | undefined {
+  if (!d || Number.isNaN(d.getTime())) return undefined;
+  const 二 = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${二(d.getMonth() + 1)}-${二(d.getDate())} ${二(d.getHours())}:${二(d.getMinutes())}`;
+}
+
+/** 这位客户是不是「发送人本人负责、不在公海」（带范围的 prisma：看不到的客户当不是） */
+async function 本人私有客户(我id: string, 客户id: string): Promise<boolean> {
+  const c = await prisma.customer.findFirst({ where: { id: 客户id, deletedAt: null }, select: { salesOwnerId: true } }).catch(() => null);
+  if (!c || c.salesOwnerId !== 我id) return false;
+  return !(await 在公海的客户们([客户id]).catch(() => new Set<string>())).has(客户id);
+}
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
 export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResult> {
@@ -310,11 +324,16 @@ export async function 处理入站消息(
           识图: 依赖.识图 ?? 服务器识图,
           谁,
           暂存: { 入站id: id, 根: 依赖.卡?.暂存根 },
+          收到时间: 收到时间文(行.receivedAt),
         });
         if (!取.ok) {
           await 收尾(id, "draft", {
             draft: { 文: "", 卡: null, 候选: [], 原因: 取.原因 },
           });
+          // 读不出消息但包里的附件已暂存：把附件记进草稿的卡片态，页面才能挑客户、写「原文件见附件」并挂上
+          if (取.附?.length) {
+            await 存态(id, 初始态({ 模式: "选人", 客户名: "", 要点: 取.原因, 附: 取.附.map((a) => ({ ...a })), 微: { 条: [], 附: 取.附, 图字: new Map(), 没存: 取.没存 ?? [] } })).catch((e: unknown) => console.warn(`[feishu-direct] 附件没记进草稿 id=${id} ${e instanceof Error ? e.message : ""}`));
+          }
           await 待挑回执(取.不支持 ? 取.原因 : undefined);
           return { 结果: "待挑" };
         }
@@ -353,7 +372,7 @@ export async function 处理入站消息(
           return { 结果: "待挑" };
         }
         const 定卡 = 定客户 ? 出.卡们.find((c) => c.kind === "add_followup") : undefined;
-        const 判原 = 定客户 && 定卡
+        const 判系统 = 定客户 && 定卡
           ? // 系统定的客户：不再让 AI 认；开关照旧（直写没开 = 不直写；写前确认开着 = 只出确认卡）
             !新功能开着(直写功能键)
             ? ({ 状态: "没认出", 原因: "关" } as const)
@@ -367,6 +386,9 @@ export async function 处理入站消息(
               号: await 号码脱敏器(我.id),
               入口: "飞书",
             });
+        // 自动直写只给「发送人本人负责、不在公海」的客户：公海里的、同事负责的，系统认出还是 AI 认出都改成「认出了某客户」的确认卡，由人点了再写
+        // （写入权限仍由服务端判；本来就不能写的照旧拦）
+        const 判原 = 判系统.状态 === "唯一" && !(await 本人私有客户(我.id, 判系统.客户id)) ? ({ 状态: "要确认", 客户id: 判系统.客户id, 卡id: 判系统.卡id } as const) : 判系统;
         // 认出的那一张跟进卡（认客户 保证恰好一张跟进卡，其余只会是同一位客户的待办卡）：待办卡不在这里写，回执里说清
         // 群聊（对方不止一位且至少两位对得上系统里的客户）：AI 认出一位也不直写，交给人挑
         const 判 = 定.种 === "候选" && 定.多人 && (判原.状态 === "唯一" || 判原.状态 === "要确认")
