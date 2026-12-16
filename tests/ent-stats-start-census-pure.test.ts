@@ -2,7 +2,8 @@
 import { describe, expect, it } from "vitest";
 import { 起算说明话, 起算条件 } from "@/lib/enterprise/stats-start-pure";
 
-const 日 = (偏移天: number) => new Date(Date.UTC(2099, 5, 15 + 偏移天)).toISOString().slice(0, 10);
+const 年 = 2099;
+const 日 = (偏移天: number) => new Date(Date.UTC(年, 5, 15 + 偏移天)).toISOString().slice(0, 10);
 
 describe("起算说明话", () => {
   it("没设 = 空串（答话逐字不变）", () => {
