@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 总结首行, 按总结文组 } from "./feishu-summary";
 import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
@@ -59,9 +60,16 @@ export type 入站行 = {
   /** 微信压缩包里带来的附件个数和文件名（待挑行显示；写入后是已挂上的） */
   附件数: number;
   附名们: string[];
+  /** 231A：分得清是哪条——对方昵称（分得出才有）、总结第一行、几条文字；只有 [文件] 时摘要换成文件名；上次选的客户 id（下拉加「上次选的」） */
+  昵称: string;
+  总结首行: string;
+  文字条数: number;
+  上次选的: string;
 };
 
 const 摘要上限 = 80;
+/** 摘要只是 [文件] 时换成文件名（231A），其余照旧 */
+const 摘要或文件名 = (摘要: string, 附名们: string[]): string => (摘要 === "[文件]" && 附名们.length ? 附名们.slice(0, 2).join("、") : 摘要 || "—");
 
 /** 从事件原文取内容摘要：文本取正文，其余类型写类型名；解析不了就取原文头部 */
 export function 入站摘要(rawContent: string): string {
@@ -95,6 +103,13 @@ async function 是管理员(me: 当前人): Promise<boolean> {
 }
 
 const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson)?.附 ?? []).map((a) => a.名);
+
+/** 列表里分得清的几项（231A）：只读本人这一行自己的草稿，不外呼；昵称 = 聊天里除发送人以外的第一个昵称 */
+function 对方信息(r: { draftJson: string | null; rawContent: string }, 发送人: string, 草: ReturnType<typeof 读草稿> | undefined) {
+  const 态 = 读卡片态(r.draftJson);
+  const 谁们 = [...new Set((态?.条 ?? []).map((x) => x.谁.replace(/\s+/g, "")).filter((n) => n && n !== 发送人.replace(/\s+/g, "")))];
+  return { 昵称: 谁们.length === 1 ? 谁们[0].slice(0, 20) : 谁们.slice(0, 2).join("、").slice(0, 20), 总结首行: 总结首行(草?.总结), 文字条数: 态?.文字条数 ?? 0, 上次选的: 草?.上次选的 ?? "" };
+}
 
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
 
@@ -152,7 +167,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     id: r.id,
     发送人: 发送人of(r),
     时间: r.receivedAt.toISOString(),
-    摘要: 入站摘要(r.rawContent) || "—",
+    摘要: 摘要或文件名(入站摘要(r.rawContent), 附们of(r.draftJson)),
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
@@ -162,6 +177,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
+    ...对方信息(r, 发送人of(r), 草稿们.get(r.id)),
   }));
 }
 
@@ -310,7 +326,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   const 占 = await 占位(id);
   if (!占) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {
-    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name, 项目id || undefined);
+    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined);
     const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
       // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）

@@ -89,7 +89,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         <Tag className="fi-attach-tag">附件 {r.附件数}</Tag>
                       </Tooltip>
                     ) : null}
-                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip>
+                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.昵称 ? `${r.昵称}：` : ""}{r.总结首行 || (r.原因 ? `${r.原因}：` : "") + r.摘要}{r.文字条数 > 0 || r.附件数 > 0 ? `（${r.文字条数} 条文字 ${r.附件数} 个附件）` : ""}</span></Tooltip>
                   </td>
                   <td style={省略}>
                     {r.能挑 ? (
@@ -102,7 +102,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属].filter(Boolean).join(" · ") }))}
+                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属, c.id === r.上次选的 ? "上次选的" : ""].filter(Boolean).join(" · ") }))}
                       />
                     ) : null}
                     {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (

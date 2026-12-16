@@ -179,6 +179,8 @@ export type 挂依赖 = {
   /** 已有几个 */
   已有: (followUpId: string) => Promise<number>;
   存: (x: { followUpId: string; name: string; mime: string; 字节: Uint8Array; tag: string | null }) => Promise<{ id: string }>;
+  /** 跨进程占位（231A）：占到返回释放函数，别处占着返回 null；不给 = 只有进程内排队 */
+  占挂位?: (入站id: string, 现在: number) => Promise<(() => Promise<void>) | null>;
 };
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
@@ -203,6 +205,15 @@ async function 挂附件们内(followUpId: string, 要挂: number[], 入站id: s
   const 没存: 没存[] = [];
   const 序们 = [...new Set(要挂)];
   if (!序们.length) return { 存了, 没存 };
+  const 放 = 依赖.占挂位 ? await 依赖.占挂位(入站id, 现在()).catch(() => null) : undefined;
+  if (放 === null) return { 存了, 没存: 序们.map((序) => ({ 序号: 序, 名: 清单.get(序)?.名 ?? "", 原因: "另一处正在挂这条的附件，稍后在跟进里看" })) };
+  try {
+    return await 挂序们(followUpId, 序们, 入站id, 依赖, 根, 现在, 键, 清单, 存了, 没存);
+  } finally {
+    await 放?.().catch(() => null);
+  }
+}
+async function 挂序们(followUpId: string, 序们: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string, 清单: Map<number, { 名: string; 序号: number }>, 存了: 挂结果, 没存: 没存[]): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   写挂开始(入站id, 现在(), 根);
   const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
@@ -254,6 +265,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
       return "错" in 父 ? 父.错 : null;
     },
     已有: (followUpId) => prisma.attachment.count({ where: { followUpId } }),
+    占挂位: async (id, 现在) => (await import("./feishu-write-mark")).占挂位(id, 现在),
     async 存(x) {
       const a = await 存附件(prisma, { 挂在: { followUpId: x.followUpId }, name: x.name, mime: x.mime, 字节: x.字节, userId: 我.id, tag: x.tag });
       await recordAudit({ user: 我 as never, action: "create", entity: "Attachment", entityId: a.id, summary: `飞书转来的聊天记录：给沟通记录加了${x.tag ? `${x.tag}` : "图片"}「${x.name}」`, detail: { followUpId: x.followUpId, 名字: x.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);

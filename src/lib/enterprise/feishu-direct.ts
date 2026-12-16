@@ -8,6 +8,7 @@
  *   - 「写入前确认」开关（home-paste-confirm-first，与首页同一个）开着 = 不直写，认出唯一的也进待挑页，候选就是那一位。直读 读能力开关，不经授权层。
  * 功能开关沿用 feishu-inbound（入口）+ home-paste-direct-write（认客户里判）。不看日期。
  */
+import { 出总结, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
@@ -66,9 +67,11 @@ export type 草稿 = {
   原因: string;
   /** 排第一的「上次选的」客户 id（按钮加标；只是显示） */
   上次选的?: string;
+  总结?: string; // 收到就出的聊天总结（231A）；没有 = 没配 AI
 };
 
 export type 依赖 = {
+  总结?: 总结依赖;
   接口?: 飞书接口;
   识图?: 识图函数;
   /** 测试注入：不跑模型，直接给卡 */
@@ -304,6 +307,7 @@ export async function 处理入站消息(
           ? await (依赖.定客户 ?? 按昵称定客户)({ 条: 取.微信.条 ?? null, 我: { id: 我.id, name: 我.name }, 发送人号: 行.senderExternalId }).catch((): 定客户结果 => ({ 种: "不定" }))
           : { 种: "不定" };
         const 定客户 = 定.种 === "唯一" ? { id: 定.客户id, 名: 定.客户名 } : null;
+        const 总结待 = 出总结(取.text, 依赖.总结).catch((): 总结结果 => ({ 种: "失败" })); // 收到就总结（只总结、不带工具），和出卡并行
         const 出原 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我, 围: !!取.微信, ...(定客户 ? { 客户: 定客户 } : {}) }).catch(
           (e: unknown) => {
             进度.AI出错 = true; // 出卡这一步还没写任何东西：回执照实说「没跑完、没写入」
@@ -365,13 +369,16 @@ export async function 处理入站消息(
         }
         const 判 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判后;
         const 凭据: 写入凭据 | null = 闸果 && 闸果.过 ? { 种: "过闸", 闸: 闸果 } : null;
-        const 卡 =
+        const 总文 = 总结文of(await 总结待);
+        const 卡原 =
           (判.状态 === "唯一" || 判.状态 === "要确认"
             ? 出.卡们.find((c) => c.id === 判.卡id && c.kind === "add_followup")
             : // 多候选 / 没认出：恰好一张跟进卡也存进草稿（挑完客户写的是 AI 摘要不是聊天原文；挑客户写入 会把客户换成人挑的那位）。能不能直写只看 判.状态
               出.卡们.filter((c) => c.kind === "add_followup").length === 1
               ? 出.卡们.find((c) => c.kind === "add_followup")
               : null) ?? null;
+        const 卡 = // 跟进正文 = 总结 + 收起的原文（三条路同一个组法）
+          总文 && 卡原?.kind === "add_followup" ? ({ ...卡原, content: 按总结文组(总文, 取.text) } as typeof 卡原) : 卡原;
         const 待办数 = 出.卡们.filter((c) => c.kind === "add_plan").length;
         进度.待办数 = 待办数;
         // 沟通必须挂项目：客户定下来、能记的在推项目有几个，直写 / 写前确认都要看（T-0398）。几个 = 不许瞎挂，改出选项目的卡；一个 = 照旧自动挂
@@ -459,12 +466,12 @@ export async function 处理入站消息(
         if (判.状态 === "要确认" || 要选项目) {
           // 认出了唯一一位，但「写入前确认」开着：候选就是这一位，等发送人在待挑页确认；这里绝不直写
           await 收尾(id, "draft", {
-            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认" },
+            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认", ...(总文 ? { 总结: 总文 } : {}) },
             customerId: 判.客户id,
           });
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
           const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办 });
+          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: 总文 ?? String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办 });
           if (依赖.卡?.不发卡 || !(await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, [], 搜索页链接()), 依赖.卡))) {
             await 回执(id, 行.senderExternalId, 回执认出待确认话(客户名) + (待办.length ? 回执另有待办话(待办.length) : ""), {
               待挑页链接: true,
@@ -506,13 +513,13 @@ export async function 处理入站消息(
               ? "认出多位可能的客户，请挑一位"
               : "没能认出是哪位客户，请挑一位";
         const 原因末 = 原因 + (候选 === 并.列 ? 没列出话(并.没列出) : "");
-        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因: 原因末, ...(并.上次选的 && 候选.includes(并.上次选的) ? { 上次选的: 并.上次选的 } : {}) } });
+        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因: 原因末, ...(总文 ? { 总结: 总文 } : {}), ...(并.上次选的 && 候选.includes(并.上次选的) ? { 上次选的: 并.上次选的 } : {}) } });
         let 发了 = false;
         if (!依赖.卡?.不发卡) {
           try {
             const 名们 = 标上次选的(await 候选按钮文们(候选.slice(0, 5), 我), 候选, 并.上次选的);
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
-            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, AI要点: String((卡 as { content?: string } | null)?.content ?? "").trim() });
+            const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, AI要点: 总文 ?? String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);
           } catch (e) {
             console.warn(`[feishu-direct] 选人卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
@@ -586,12 +593,8 @@ export function 读草稿(draftJson: string | null): 草稿 | null {
     return {
       文: typeof d.文 === "string" ? d.文 : "",
       卡: d.卡 && typeof d.卡 === "object" ? (d.卡 as Proposal) : null,
-      候选: Array.isArray(d.候选)
-        ? d.候选.filter((x): x is string => typeof x === "string")
-        : [],
-      原因: typeof d.原因 === "string" ? d.原因 : "",
+      候选: Array.isArray(d.候选) ? d.候选.filter((x): x is string => typeof x === "string") : [],
+      原因: typeof d.原因 === "string" ? d.原因 : "", ...(typeof d.总结 === "string" && d.总结 ? { 总结: d.总结 } : {}),
     };
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
