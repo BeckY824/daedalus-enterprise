@@ -24,6 +24,7 @@ import ProjectSettle from "./ProjectSettle";
 import { 合同格 } from "./ProjectContractsCard";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
 import { 定位到模块 } from "./ProjectFillRequired";
+import { 折人民币后缀, OrderFxDetail } from "./OrderFx";
 import { 钱编辑器, 钱字, 费编辑器, type 钱格存法 } from "./money-cell";
 
 /** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
@@ -111,6 +112,7 @@ export function 钱组行(c: 金额格上下文) {
             存={(v) => 存钱格("合同金额", v)}
             编辑器={钱编辑器("合同金额")}
           />
+          <折人民币后缀 们={p.合同卡?.合计.length ? p.合同卡.合计.map((x) => ({ 币: x.币种, 数: x.数 })) : 钱.contractAmount != null ? [{ 币: 钱.contractCurrency ?? 默认币种, 数: 钱.contractAmount }] : []} 汇率={p.结算?.赢单汇率} testid="proj-contract-rmb" />
         </div>
         {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
           <div key={列} {...资料行()}>
@@ -198,6 +200,7 @@ export default function ProjectAmountCard({ c, 预计后 }: { c: 金额格上下
       {预计成交行(c)}
       {预计后}
       {结算 ?? 钱组}
+      {c.p.结算?.赢单汇率 && <OrderFxDetail projectId={c.p.id} 汇率={c.p.结算.赢单汇率} />}
       {已开票行(c)}
       {回款行(c, true)}
     </div>

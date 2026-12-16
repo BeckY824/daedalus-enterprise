@@ -28,6 +28,7 @@ import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commi
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
 import { 已开票跟发票走话 } from "./proof-rules";
+import { 解锁赢单汇率 } from "./order-fx-db";
 import { 结算状态值 } from "./order-amount";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
@@ -390,6 +391,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       data: { settleStatus: 结算状态值.待确认, settleConfirmedById: null, settleConfirmedAt: null },
     });
     if (!改.count) return 拒(没确认不能撤销话);
+    await 解锁赢单汇率(tx, p.id); // 赢单日汇率跟着解锁（1217A-191）
     if (本次固定) {
       // 被「更正实际提成」改过的：清掉之前留一条只有系统管理员看得到的记录（操作日志页，不进客户历史变更），写明退回的原金额和按算式本来的金额
       const 算式 = c ? 固定行算式合计(c) : null;

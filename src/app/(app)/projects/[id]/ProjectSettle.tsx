@@ -20,6 +20,7 @@ import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
 import { 发票卡落点 } from "@/lib/project/proof-card";
 import { 定位到模块 } from "./ProjectFillRequired";
+import { 折人民币后缀 } from "./OrderFx";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
 
@@ -169,7 +170,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
 
   return (
     <div id="proj-settle" data-testid="proj-settle">
-      {行("结算金额", 钱格(结算.金额, 结算.币种), "proj-settle-amount")}
+      {行("结算金额", <>{钱格(结算.金额, 结算.币种)}<折人民币后缀 们={结算.金额 != null ? [{ 币: 结算.币种 ?? 默认结算币种, 数: 结算.金额 }] : []} 汇率={结算.赢单汇率} testid="proj-settle-rmb" /></>, "proj-settle-amount")}
       {行("结算币种", 币种说 ? 一行(币种说) : 空)}
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}

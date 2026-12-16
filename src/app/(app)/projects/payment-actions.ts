@@ -14,6 +14,7 @@ import { 金额 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 记回款 as 记, 删回款 as 删, type 回款提交 } from "@/lib/project/payment-db";
 import { 手填回款汇率 as 手填, 重取回款汇率 as 重取 } from "@/lib/project/payment-fx-db";
+import { 录赢单汇率 as 录赢单, 重取赢单汇率 as 重取赢单 } from "@/lib/project/order-fx-db";
 import { 记自动推进 } from "@/lib/project/auto-advance";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
@@ -73,6 +74,30 @@ export async function 重取回款汇率(paymentId: string) {
     const r = await 重取(me, paymentId);
     if (!r.ok) return r;
     刷新项目(r.projectId);
+    return { ok: true as const, 取到: r.取到 };
+  } catch (e) { return 不在了(e); }
+}
+
+/** 财务（和系统管理员）录赢单日汇率并锁定（1217A-191）；服务端再判身份、已锁拒改 */
+export async function 录赢单日汇率(projectId: string, currency: string, rate: number) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 录赢单(me, projectId, currency, rate);
+    if (!r.ok) return r;
+    刷新项目(r.projectId);
+    return { ok: true as const };
+  } catch (e) { return 不在了(e); }
+}
+
+/** 重取没取到的赢单日汇率（只有财务 / 系统管理员点）；没取到回 取到: false */
+export async function 重取赢单日汇率(projectId: string) {
+  try {
+    const me = await requireUser();
+    if (!(await 开着())) return 没开;
+    const r = await 重取赢单(me, projectId);
+    if (!r.ok) return r;
+    刷新项目(projectId);
     return { ok: true as const, 取到: r.取到 };
   } catch (e) { return 不在了(e); }
 }

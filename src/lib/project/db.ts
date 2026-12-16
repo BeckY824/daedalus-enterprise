@@ -8,7 +8,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
-import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
+import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -548,7 +548,7 @@ export async function 改节点(
   });
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
-  return 结;
+  return 结.ok && 结.变了 ? 进订单补取(projectId, 结) : 结;
 }
 
 /**
