@@ -36,9 +36,9 @@ export default function ListSearch({
   const 最新改 = useRef(onChange);
 
   /* 输入法组字（12-16）：逻辑在 lib/composition-search.ts。
-   * 框里有人正在输入（组字中、停顿计时没到、或刚发出还没等到回包）时留本地草稿，不吃外部值：
+   * 框里有人正在输入（组字中、停顿计时没到）时留本地草稿，不吃外部值：
    * 否则上一个词的回包会把已经打了一半的第二个词冲掉（setF(初始)）。
-   * 外部主动改值（清筛选 / 重置 / 去掉其他筛选）不在「已发出」的词里，照样生效。 */
+   * 外部主动改值（清筛选 / 重置 / 去掉其他筛选 / 浏览器前进后退）照样生效。 */
   const [筛] = useState(() => 造组字筛(onSearch, 停顿));
   useEffect(() => 筛.销毁, [筛]);
   useEffect(() => {
@@ -48,9 +48,9 @@ export default function ListSearch({
   const [草稿, set草稿] = useState<string | null>(null);
   useEffect(() => {
     const g = 筛;
-    if (草稿 === null) { if (!g.忙()) g.外部改(value); return; }
+    if (草稿 === null) { if (!g.忙() || g.是外部改的(value)) g.外部改(value); return; }
     if (value === 草稿) return;
-    if (g.发过吗(value) || g.忙()) {
+    if (g.忙()) {
       // 上一个词的回包：框里的字不动，父页的值拉回草稿
       最新改.current(草稿);
     } else {

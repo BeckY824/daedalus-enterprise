@@ -114,3 +114,50 @@ it("空框里敲拼音又删光：不发筛选", async () => {
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("搜两次后光标不离开框、按浏览器后退：框里的词跟着回到前一个，失焦后也不变回去", async () => {
+  const { page, errors, 发, 值 } = await 开();
+  try {
+    await page.keyboard.type("ab");
+    await page.waitForTimeout(450);
+    await 外部(page, "ab");
+    await page.keyboard.type("c");
+    await page.waitForTimeout(450);
+    await 外部(page, "ab"); // 后退：地址和列表回到 ab
+    await page.waitForTimeout(100);
+    expect(await 值()).toBe("ab");
+    await page.locator("#别处").click();
+    await page.waitForTimeout(450);
+    expect(await 值()).toBe("ab");
+    expect(await 发()).toEqual(["ab", "abc"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("刚打完字、停顿没到就点重置：重置生效，没发出的字不再发", async () => {
+  const { page, errors, 发, 值 } = await 开();
+  try {
+    await page.keyboard.type("zz");
+    await page.waitForTimeout(450);
+    await page.keyboard.type("y");
+    // 同一下里先失焦、再由页面改值（真实点击重置的顺序）
+    await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); (window as unknown as W).__外部(""); });
+    await page.waitForTimeout(500);
+    expect(await 值()).toBe("");
+    expect(await 发()).toEqual(["zz"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("停顿没到就离开框、上一个词的回包这时才到：打的字仍然会筛", async () => {
+  const { page, errors, 发 } = await 开();
+  try {
+    await page.keyboard.type("zz");
+    await page.waitForTimeout(450);
+    await page.keyboard.type("y");
+    await page.evaluate(() => { (document.activeElement as HTMLElement).blur(); (window as unknown as W).__外部("zz"); });
+    await page.waitForTimeout(500);
+    expect(await 发()).toEqual(["zz", "zzy"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

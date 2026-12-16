@@ -399,7 +399,11 @@ export default function ProjectsView({
     ? [...(地址?.entries() ?? [])].some(([k, v]) => !!v && !["keyword", "page", "pageSize", "sort", "sortCurrency", "view", "triState", "new", "hl", "q"].includes(k))
     : Object.entries(filters).some(([k, v]) => k !== "keyword" && !!v);
   const 看板框在 = !(无结果词 && 搜到几个 === 0);
+  const 上次框在 = useRef(看板框在);
   useEffect(() => {
+    // 搜到 0 个又搜到：只是看板框回来了，重挂监听就行，不还原旧位置
+    const 只是框回来 = 上次框在.current !== 看板框在;
+    上次框在.current = 看板框在;
     if (!每列取数 || 看法 !== "看板") return;
     let 停 = false;
     let 定时: ReturnType<typeof setTimeout> | undefined;
@@ -415,7 +419,7 @@ export default function ProjectsView({
     const 框 = 看板框.current;
     框?.addEventListener("scroll", 记滚, { passive: true });
     刷新则清();
-    const 存 = 读看板位置(location.pathname, location.search);
+    const 存 = 只是框回来 ? null : 读看板位置(location.pathname, location.search);
     const 源 = 看板最新.current;
     if (存) {
       还原中.current = true;
