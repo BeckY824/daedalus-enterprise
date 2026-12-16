@@ -366,7 +366,7 @@ export async function 存敷衍词(词们: readonly string[]): Promise<string[]>
  * 要判时多两句读（占位词、是不是 AI 起草的），真的从无效变有效再加一句写
  */
 export async function 记首次有效(
-  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp" | "attachment" | "inboundCommunicationIngest">,
+  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp" | "attachment">,
   followUpId: string, 改前内容: string | null | undefined, 新内容: string | null | undefined, 现在: Date = new Date(),
 ): Promise<void> {
   if ((改前内容 ?? "").trim() === (新内容 ?? "").trim()) return;

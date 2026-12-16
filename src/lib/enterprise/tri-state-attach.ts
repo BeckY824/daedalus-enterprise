@@ -11,7 +11,8 @@ import { 读聊天原文们, 是聊天原文附件, 真读字节, type 读字节
 import { 分段查, 读占位词 } from "./tri-state-db";
 import { 有内容的沟通, 附件认法, type 判定词表, type 沟通附件 } from "./tri-state-quota";
 
-type 库 = Pick<Prisma.TransactionClient, "attachment" | "inboundCommunicationIngest">;
+/** 入站行没传（旧调用方的窄 db）就用全局 prisma 读：入站原文是早已提交的数据，不受事务影响 */
+type 库 = Pick<Prisma.TransactionClient, "attachment"> & Partial<Pick<Prisma.TransactionClient, "inboundCommunicationIngest">>;
 
 const 入站原文 = (draftJson: string | null): string => {
   try { const t = (JSON.parse(draftJson ?? "null") as { 文?: unknown } | null)?.文; return typeof t === "string" ? t : ""; } catch { return ""; }
@@ -24,7 +25,7 @@ export async function 读沟通附件们(ids: readonly string[], 词: 判定词�
   const 全 = [...new Set(ids)];
   const [行们, 入站们] = await Promise.all([
     分段查(全, (段) => db.attachment.findMany({ where: { followUpId: { in: 段 } }, select: { id: true, followUpId: true, mime: true, tag: true, name: true } })),
-    分段查(全, (段) => db.inboundCommunicationIngest.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, draftJson: true } })),
+    分段查(全, (段) => (db.inboundCommunicationIngest ?? prisma.inboundCommunicationIngest).findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, draftJson: true } })),
   ]);
   const 入站文 = new Map<string, string>();
   for (const r of 入站们) { const 文 = r.followUpId ? 入站原文(r.draftJson) : ""; if (r.followUpId && 文.trim() && !入站文.has(r.followUpId)) 入站文.set(r.followUpId, 文); }
@@ -48,7 +49,7 @@ export async function 读沟通附件们(ids: readonly string[], 词: 判定词�
  * 带原文判有效、不带附件判无效、还没记过 → 记现在为首次有效，返回 true。已记过 / 本来就有效 / 仍无效 = false
  */
 export async function 补记首次有效(
-  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp" | "attachment" | "inboundCommunicationIngest">,
+  db: Pick<Prisma.TransactionClient, "setting" | "followUpSource" | "entFollowUpFirstValid" | "followUp" | "attachment">,
   followUpId: string, 现在: Date = new Date(),
 ): Promise<boolean> {
   if (await db.entFollowUpFirstValid.findUnique({ where: { followUpId }, select: { followUpId: true } })) return false;
