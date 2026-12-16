@@ -9,7 +9,7 @@ import { 带统计起算 } from "@/lib/enterprise/stats-start-pure";
 export const 起算开Context = createContext(false);
 
 /** 渠道页是否启用了起算日（提示文字用） */
-export const use起算开 = (): boolean => useContext(起算开Context);
+export const useSinceOn = (): boolean => useContext(起算开Context);
 
 /** 在站内链接上按需带 ss=1（已带过不重复） */
 export function use链起算(): (href: string) => string {

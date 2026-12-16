@@ -29,7 +29,7 @@ import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
 import { RosterNote } from "./RosterNote";
-import { use链起算, use起算开 } from "./since-ctx";
+import { use链起算, useSinceOn } from "./since-ctx";
 import { 记一次使用 } from "@/lib/use-count-client";
 
 const 投入备注上限 = 200;
@@ -62,7 +62,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   onEdit?: () => void;
 }) {
   const 链起算 = use链起算();
-  const 起算开 = use起算开();
+  const 起算开 = useSinceOn();
   const router = useRouter();
   const b = useBusiness();
   useEffect(() => { 记一次使用("channel-drawer"); }, []); // 抽屉挂上 = 打开
