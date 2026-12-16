@@ -87,3 +87,35 @@ describe("项目页「本月赢单」筛选头：同一句「其中 N 单还没�
     expect(注({ n: 2 })).not.toBeNull();
   });
 });
+
+describe("232-5：两句话与按页面选的人 / 批次", () => {
+  it("数没填签约两类：暂按 = 有进订单记录没填（本段）、没算 = 老订单没填；跟着选的人和批次；各角色", async () => {
+    const { 数没填签约两类 } = await import("@/lib/project/home-cards-db");
+    const 段 = { gte: new Date(`${2001}-05-01T00:00:00+08:00`), lte: new Date(`${2001}-05-31T23:59:59+08:00`) };
+    const 看 = (u: 人, o: Parameters<typeof 数没填签约两类>[1] = {}) => 以(u, () => 数没填签约两类(u, { 段, ...o }));
+    expect(await 看(甲)).toEqual({ 暂按: 1, 没算: 3 });
+    expect(await 看(乙)).toEqual({ 暂按: 0, 没算: 1 });
+    expect(await 看(管)).toEqual({ 暂按: 1, 没算: 4 });
+    expect(await 看(管, { 人: 乙.id })).toEqual({ 暂按: 0, 没算: 1 }); // 总管理选了乙：只数乙
+    await prisma.project.updateMany({ where: { name: "乙老订单" }, data: { importBatch: "批甲" } });
+    expect(await 看(管, { 批: { 批: "批甲", 排: false } })).toEqual({ 暂按: 0, 没算: 1 });
+    expect(await 看(管, { 批: { 批: "批甲", 排: true } })).toEqual({ 暂按: 1, 没算: 3 });
+    expect(await 看(管, { 段: { gte: new Date(`${2001}-06-01T00:00:00+08:00`), lte: new Date(`${2001}-06-30T00:00:00+08:00`) } })).toMatchObject({ 暂按: 0 });
+  });
+  it("组件：两句分开；都为 0 不画；只有一类时只画那一句", async () => {
+    const { default: 注 } = await import("@/components/UnsignedDateNote");
+    expect(注({ n: 0, 暂按: 0 })).toBeNull();
+    expect(JSON.stringify(注({ n: 0, 暂按: 2 }))).toContain("单还没填签约日期，暂按点进订单那天算");
+    const 两 = JSON.stringify(注({ n: 3, 暂按: 2 }), (k, v) => (k === "type" && typeof v !== "string" ? "组件" : v));
+    expect(两).toContain("暂按点进订单那天算");
+    expect(两).toContain("没算进业绩");
+    expect(两).not.toContain("其中");
+  });
+  it("详情页读签约日期：有进订单记录标 true，老订单 false", async () => {
+    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const 有 = (await prisma.project.findFirstOrThrow({ where: { name: "有留痕没填" } })).id;
+    const 无 = (await prisma.project.findFirstOrThrow({ where: { name: "甲老订单一" } })).id;
+    expect(await 以(甲, () => 读签约日期Action(有))).toMatchObject({ ok: true, 日期: null, 有进订单记录: true });
+    expect(await 以(甲, () => 读签约日期Action(无))).toMatchObject({ ok: true, 日期: null, 有进订单记录: false });
+  });
+});

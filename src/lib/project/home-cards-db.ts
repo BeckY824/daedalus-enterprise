@@ -21,6 +21,9 @@ import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
 import { beijingDay } from "@/lib/business-clock";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 批次条件, type 批次筛 } from "./import-batch";
+import { 不进统计 } from "./system-created";
+import { 订单落段, 未填签约日期条件 } from "./sign-date";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
@@ -98,4 +101,24 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
 /** 「其中 N 单还没填签约日期」的 N：按本人可见范围，和项目页 ?f=no-sign-date 的名单条数同一个条件同一圈人（210） */
 export async function 数未填签约日期(user: { id: string; role: string }, 今: Date = new Date()): Promise<number> {
   return (await 数首页卡(user, 今, ["no-sign-date"]))["no-sign-date"] ?? 0;
+}
+
+/**
+ * 232：没填签约日期的两类数（数据页、项目页本月赢单筛选头说明用）：
+ *   暂按：这一段 / 本月赢单里，有「商机→订单」留痕、没填签约日期的（业绩按进订单那天算）；
+ *   没算：在订单、没填、也没有进订单记录的（业绩没数，= 数未填签约日期 的 N 但按页面选的人和批次）。
+ * 人 = 页面选的人 / 一圈人（不给 = 本人可见的那一圈）；批 = 页面选的导入批次。
+ */
+export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date }): Promise<{ 暂按: number; 没算: number }> {
+  return 统计按未收窄范围算(async () => {
+    const 人 = o.人 ?? (await 首页卡的人(user));
+    const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ ownerId: typeof 人 === "string" ? 人 : { in: [...人] } }];
+    const 批 = 批次条件(o.批);
+    const 共 = [...圈, ...(批 ? [批] : [])];
+    const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
+      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(企业版()), o.本月赢单), { signDate: null }, ...共] }
+      : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...共] };
+    const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
+    return { 暂按, 没算 };
+  });
 }

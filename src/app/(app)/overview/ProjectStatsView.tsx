@@ -282,7 +282,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   );
 }
 
-export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次, 起算, 未填签约 }: { 未填签约?: number; 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
+export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次, 起算, 未填签约, 暂按签约 }: { 未填签约?: number; 暂按签约?: number; 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
   // 自定义时间段的口径以日期结尾（「… 2026-11-22」），后面直接接「新建的」会粘在一起：补一个空格（3703 实操）
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
@@ -336,7 +336,7 @@ export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本�
           { k: "没成", 值: String(t.线索流失 + t.丢单), 数: t.线索流失 + t.丢单, 注: "异常还在处理，不算没成", 小: `${流失名} ${t.线索流失} · ${丢单名} ${t.丢单}${t.异常状态 ? `；另有异常 ${t.异常状态}，不算在没成里` : ""}` },
         ]}
       />
-      <UnsignedDateNote n={未填签约 ?? 0} />
+      <UnsignedDateNote n={未填签约 ?? 0} 暂按={暂按签约 ?? 0} />
 
       <漏斗与瀑布
         数={数}

@@ -20,11 +20,11 @@ export async function 改签约日期Action(projectId: string, 日期: string | 
   } catch (e) { return 不在了(e); }
 }
 
-/** 详情页读这一格：{日期: 北京日 | null}；项目看不到 = 日期 null */
+/** 详情页读这一格：{日期: 北京日 | null, 有进订单记录}；项目看不到 = 日期 null */
 export async function 读签约日期Action(projectId: string) {
   try {
     await requireUser();
-    const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { signDate: true } });
-    return { ok: true as const, 日期: 签约日显示(p?.signDate) };
+    const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { signDate: true, logs: { where: { kind: "node", fromPhase: "商机", toPhase: "订单" }, select: { id: true }, take: 1 } } });
+    return { ok: true as const, 日期: 签约日显示(p?.signDate), 有进订单记录: !!p?.logs.length };
   } catch (e) { return 不在了(e); }
 }
