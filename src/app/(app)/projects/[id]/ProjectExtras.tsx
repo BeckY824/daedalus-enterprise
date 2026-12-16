@@ -26,7 +26,10 @@ import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
 import { PayFxLine, PayFxSum } from "./PaymentFx";
 import { PayProof, PayRevokeOnly } from "./PayProof";
-import { 回款凭证按钮, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 可选类型 } from "@/lib/project/attach-kind-rules";
+import { ProjectAttachUpload } from "./ProjectAttachUpload";
+import { AttachKindChange } from "./AttachKindChange";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 项目画像（企业版 P11）：各项字典（10-31 起十二项，见 项目画像项）（所在地、级别在编辑项目框里改）。选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示不出来） */
@@ -195,7 +198,8 @@ const 附件格们: [项目附件格, string, string?][] = [
  * 看得到项目就能看、能改项目才能传和删（接口 api/attachments/access.ts 认项目）；
  * 最后一格「沟通附件」把各条沟通上的截图、录音收过来，每组写明来自哪条沟通（去看 = 跳到那条），这里只看、下载，传和删回那条沟通上
  */
-export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通们, 去看 }: {
+export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通们, 去看, 凭证, 回款们 }: {
+  /** 凭证开着才有（财务管理 + 凭证开关）；回款们 = 这个项目的回款，选「回款凭证」时挑是哪一笔（T-0498） */ 凭证?: 凭证卡数据 | null; 回款们?: 回款[];
   projectId: string; 起始个数: Omit<Record<项目附件格, number>, "验收报告"> & { 验收报告?: number }; 只读: boolean; 沟通们: 沟通附件组[]; 去看?: (followUpId: string) => void;
 }) {
   // 传完、删完刷新项目：节点必填（合同、方案、验收报告）和页上别处跟着变；这一格的列表自己已经更新了（AttachmentsPanel）
@@ -206,15 +210,21 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
     () => Object.fromEntries(附件格们.map(([k]) => [k, (n: number) => set个数((x) => (x[k] === n ? x : { ...x, [k]: n }))])) as Record<项目附件格, (n: number) => void>,
     [],
   );
+  // 「上传附件」选类型（T-0498）：一块一个，传完各格重读（版本号换了就重挂）；回款凭证 / 发票两类按那边服务端算好的旗
+  const [版本, set版本] = useState(0);
+  const 可传回款们 = (回款们 ?? []).filter((x) => 凭证 && 回款凭证按钮(凭证.回款.各笔[x.id], 凭证.回款).传凭证).map((x) => ({ id: x.id, 字: `${dayjs(x.paidAt).format("YYYY-MM-DD")} · ${金额(x.amount, x.currency)}` }));
+  const 类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 });
+  const 换格 = () => { set版本((v) => v + 1); router.refresh(); };
   const 沟通个数 = 沟通们.reduce((n, g) => n + g.附件.length, 0);
   const 合计 = 个数.合同 + 个数.方案 + 个数.验收报告 + 个数.其它 + 沟通个数;
   // 设计语言 D5 · M11-b：「上传」挪到各格小标题右边、「单个最多 20 MB」整卡写一次、每格能拖进来
   return (
     <Card title={计数题("项目附件", 合计)} className="proj-att-card" data-testid="project-attachments">
+      {!只读 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
       {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
-        <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
-          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} />
+        <section key={`${k}-${版本}`} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
+          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={换格} />} />
         </section>
       ))}
       <section className="proj-att-sec" aria-label="沟通附件">

@@ -27,6 +27,11 @@ export function 凭证不收说明(名字: string, mime: string): string | null 
   return `「${名字 || "这个文件"}」${凭证类型话}`;
 }
 
+export const 按扩展认 = (名: string): string => {
+  const e = /\.([a-z0-9]+)$/i.exec(名)?.[1]?.toLowerCase();
+  return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
+};
+
 export type 发票卡条 = {
   id: string; amount: number | null; currency: string; invoiceDate: string | null; 登记人: string | null; 附件数: number;
   已作废: boolean; 作废人: string | null; 作废原因: string | null; 作废时刻: string | null;
