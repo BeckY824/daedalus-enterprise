@@ -267,6 +267,8 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project/fee-impact.ts": "不改：改算法前算影响个数，按合同金额走同一个 可开票金额()（开票口径，不是展示金额）",
+    "src/lib/project/invoice-closed.ts": "不改：财务管理关着时可开票金额由服务端按旧算式给，开票口径（1217A-211）",
     "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
     "src/lib/project/invoiced.ts": "不改：勾已开票的写入口，开票口径（C 单只在合并拦截处加条件）",
     "src/lib/agent/query.ts": "不改（B 单审后更正）：这里只是通用查询的列字典（登记原始列「商机金额」「合同金额」，不取数、不求和）；开着「财务管理」时每行的订单金额 / 订单币种 / 金额来源和合计，都在 tools.ts 的 query_records 里按统一取法算（只读创建人的行不给），合计另走 query_metric；所以字典本身不接",
