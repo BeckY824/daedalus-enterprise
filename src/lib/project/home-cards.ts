@@ -100,7 +100,7 @@ export const 项目页卡口径 = (键: 首页卡键): { 名: string; 说明: st
 export function 首页卡链接(键: 首页卡键, 起算开?: boolean): string {
   // 3 天内回公海改按客户数（1215A-16）：去客户列表，带 recycleWithin（同 将回公海的客户们 的那一批）；范围放开到「我可见的」，圈由服务端按角色收
   if (键 === "due-soon") return `/customers?scope=visible&recycleWithin=${即将逾期天数}`;
-  return `/projects?f=${键}${起算开 && 起算截的卡.includes(键) ? "&ss=1" : ""}`;
+  return `/projects?f=${键}${起算开 === true && 起算截的卡.includes(键) ? "&ss=1" : ""}`;
 }
 
 /** 地址栏里的 f：认得的卡原样给回，乱传、传数组、传老的 today-todo 都当没筛 */
