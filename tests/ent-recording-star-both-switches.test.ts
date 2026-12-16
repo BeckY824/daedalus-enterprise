@@ -154,14 +154,14 @@ describe("两个开关一起开：谁能确认", () => {
     await raw.entMember.update({ where: { userId: 人们.director.id }, data: { line: null } });
     expect((await 确认提名(人们.director, await 组织(), id, 入, 固定时刻, 可见)).ok).toBe(true);
   });
-  it("教练按现有规则：范围没设，勾了也不能确认、也不进待确认；只读管理员不能确认、不进话术库", async () => {
+  it("教练按现有规则：范围没设，勾了也不能确认（T-0442 起能进待确认页，只看自己提名的）；只读管理员不能确认、不进话术库", async () => {
     const org = await 组织();
     await 提名(人们.sales, org, 录音, "", 可见);
     const id = (await 星())!.id;
     await 存确认设置(人们.director, org, { 角色: ["销售管理", "总管理", "销售教练", "系统管理员"] });
     for (const k of ["coach", "admin", "sales", "other"]) {
       expect((await 确认提名(人们[k], org, id, 入, 固定时刻, 可见)).ok, `${k} 不能确认`).toBe(false);
-      expect(await 能进待确认(人们[k], org), `${k} 不进待确认`).toBe(false);
+      expect(await 能进待确认(人们[k], org), `${k} 进不进待确认`).toBe(k === "coach");
     }
     expect(await 能进话术库(人们.admin, org)).toBe(false);
     expect(await raw.entScript.count()).toBe(0);
