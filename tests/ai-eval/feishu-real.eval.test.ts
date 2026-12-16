@@ -134,7 +134,9 @@ describe.skipIf(!有真接口)("飞书聊天 真接口评测", () => {
       }
     }
     const 率 = 结.该认 ? 结.认对 / 结.该认 : 0;
-    console.log(`[feishu-real] 模型 ${模型}｜共 ${例们.length} 段，该认出 ${结.该认}｜认对 ${结.认对}（${(率 * 100).toFixed(1)}%）｜认错 ${结.认错}｜出要点率 ${结.出卡次数 ? ((结.出要点 / 结.出卡次数) * 100).toFixed(1) : "0"}%｜平均耗时 ${Math.round(结.毫秒 / 例们.length)} ms\n认错：${结.错们.join("；") || "无"}\n没认出：${结.没认们.join("；") || "无"}`);
+    const 报告 = `[feishu-real] 模型 ${模型}｜共 ${例们.length} 段，该认出 ${结.该认}｜认对 ${结.认对}（${(率 * 100).toFixed(1)}%）｜认错 ${结.认错}｜出要点率 ${结.出卡次数 ? ((结.出要点 / 结.出卡次数) * 100).toFixed(1) : "0"}%｜平均耗时 ${Math.round(结.毫秒 / 例们.length)} ms\n认错：${结.错们.join("；") || "无"}\n没认出：${结.没认们.join("；") || "无"}`;
+    console.log(报告);
+    if (process.env.FEISHU_EVAL_OUT) (await import("node:fs")).writeFileSync(process.env.FEISHU_EVAL_OUT, 报告);
     expect(结.认错, 结.错们.join("；")).toBe(0);
     expect(率, 结.没认们.join("；")).toBeGreaterThanOrEqual(0.95);
   }, 3_000_000);
