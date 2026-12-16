@@ -662,7 +662,7 @@ export const TOOLS: Tool[] = [
         catch { return []; }
       });
       const ids = [...new Set([...created.map(x => x.entityId), ...imported.map(x => x.customerId), ...convertedIds].filter((id): id is string => typeof id === "string"))];
-      const 我新建的 = { id: { in: ids }, createdAt: 时间范围, ...(回顾起算 ?? {}) };
+      const 我新建的: Prisma.CustomerWhereInput = 回顾起算 ? { id: { in: ids }, AND: [{ createdAt: 时间范围 }, 回顾起算] } : { id: { in: ids }, createdAt: 时间范围 };
       const [跟进笔数, 跟过的, 全部签约, 新建数, 无效笔数] = await Promise.all([
         prisma.followUp.count({ where: 我的跟进 }),
         prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
