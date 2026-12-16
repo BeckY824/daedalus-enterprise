@@ -27,6 +27,7 @@ import { 结算开着 } from "./settle-switch";
 import { 开票百分比 } from "./settle-view";
 import { 开票按金额开着, 已开票了, 原勾没填金额, 开票状态of, 开票三态们, 开票条件, 费用口径of, type 开票三态 } from "./invoiced-state";
 import type { 费用扣口径 } from "./invoice-amount";
+import { 读算法包, 带自定义费用, type 算法包 } from "./fee-algo";
 
 /** yes / no 是去勾选之前的两档（去勾选开着时 yes = 已开票金额 > 0、no = 未开）；后四档按已开票金额算，只在去勾选开着时认 */
 export const 开票状态们 = ["", "yes", "no", ...开票三态们] as const;
@@ -42,6 +43,8 @@ export type 开票行 = {
   可开票金额: number | null;
   /** 财务手改过（界面标「已手改」） */
   已手改: boolean;
+  /** 可开票算法里有 N 项自定义费用币种和合同币种不同、没减（0 不出现这个键；界面标「有 N 项币种不同没减」） */
+  费用币种不同?: number;
   /** 明细（悬停）：合同金额、居间费、其他费用，空 = null */
   合同金额: number | null;
   居间费: number | null;
@@ -128,11 +131,13 @@ export async function 读开票页(
   const 开 = 结算开着();
   const 选 = { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
   let 总数: number;
+  let 包: 算法包 | undefined;
   let 取原: (Awaited<ReturnType<typeof prisma.project.findMany<{ select: typeof 选 }>>>[number] & { 已开币种?: string | null })[];
   if (全) {
     // 合同金额、已开票金额先换成合计（多合同 / 发票）再分档；不换会拿项目上手填那一格去比
     const 一批 = await 改写已开票列(await 改写合同列(await 看全部(() => prisma.project.findMany({ where: 查, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: 选 }))));
-    const 对上 = 一批.filter((p) => 开票状态of(p.invoicedAmount, 可开票金额(p, 扣).值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) === 状态);
+    包 = await 读算法包(一批.map((p) => p.id));
+    const 对上 = 一批.filter((p) => 开票状态of(p.invoicedAmount, 可开票金额(带自定义费用(p, 包), 扣, 包?.算法).值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) === 状态);
     总数 = 对上.length;
     取原 = 对上.slice((页 - 1) * 每页, 页 * 每页);
   } else {
@@ -148,11 +153,12 @@ export async function 读开票页(
       }),
     ]));
   }
+  if (!全) 包 = await 读算法包(取原.map((p) => p.id));
   // 多合同开着时合同金额取合计（关着原样返回、不查库）；读合同金额清单第 3 项
   // 有有效发票的项目，已开票金额取发票合计（发票录金额 + 凭证开着才生效，关着同一个引用原样返回、不查库）；金额第二刀 B1
   const 取 = 全 ? 取原 : await 改写已开票列(await 改写合同列(取原));
   const 行 = 取.map((p): 开票行 => {
-    const 可开 = 可开票金额(p, 扣);
+    const 可开 = 可开票金额(带自定义费用(p, 包), 扣, 包?.算法);
     const 已开 = 已开票了(p, 按);
     return {
       id: p.id,
@@ -161,6 +167,7 @@ export async function 读开票页(
       订单号: 公海名打码(p.name, !!p.customer.pool),
       可开票金额: 可开.值,
       已手改: 可开.手改,
+      ...(可开.币种不同 ? { 费用币种不同: 可开.币种不同 } : {}),
       合同金额: p.contractAmount,
       居间费: 扣.居间费 ? p.brokerFee : null,
       其他费用: 扣.其他费用 ? p.otherFee : null,

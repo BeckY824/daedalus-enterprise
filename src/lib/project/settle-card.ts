@@ -12,6 +12,7 @@ import { 结算开着 } from "./settle-switch";
 import { 读结算底价 } from "./settle-write";
 import { 开票百分比, type 结算格 } from "./settle-view";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
+import { 读算法包, 带自定义费用, type 费用库 } from "./fee-algo";
 
 export type 结算源行 = {
   id: string; phase: string; currency: string; contractCurrency: string | null;
@@ -27,7 +28,7 @@ const 异常结局 = "异常状态";
 
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
-  db: Pick<Prisma.TransactionClient, "entCommission">,
+  db: Pick<Prisma.TransactionClient, "entCommission"> & 费用库,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
   if (!结算开着()) return undefined;
@@ -41,7 +42,8 @@ export async function 结算格of(
   // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
   const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
   const 异常 = p.result === 异常结局;
-  const 分母 = 开票比分母(p, 费用口径of());
+  const 包 = await 读算法包([p.id], db);
+  const 分母 = 开票比分母(带自定义费用(p as typeof p & { id: string }, 包), 费用口径of(), 包?.算法);
   return {
     订单,
     金额: p.settleAmount,
