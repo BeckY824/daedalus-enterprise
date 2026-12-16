@@ -15,7 +15,7 @@ import ProjectInlineField from "./ProjectInlineField";
 import { 存费用值Action } from "./fee-actions";
 import { 钱编辑器, 钱字, 钱格挡话 } from "./money-cell";
 
-export function 自定义费用行们({ c }: { c: 金额格上下文 }) {
+export function FeeRows({ c }: { c: 金额格上下文 }) {
   const router = useRouter();
   const { p, 资料行, 键 } = c;
   return (

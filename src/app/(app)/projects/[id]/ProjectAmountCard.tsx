@@ -21,7 +21,7 @@ import type { 项目详情 } from "./ProjectDetail";
 import ProjectInlineField from "./ProjectInlineField";
 import ProjectInvoicedRow from "./ProjectInvoicedRow";
 import ProjectSettle from "./ProjectSettle";
-import { 币种不同提示, 自定义费用行们 } from "./ProjectFeeRows";
+import { 币种不同提示, FeeRows } from "./ProjectFeeRows";
 import { 合同格 } from "./ProjectContractsCard";
 import { 发票卡落点 } from "./ProjectInvoiceCard";
 import { 定位到模块 } from "./ProjectFillRequired";
@@ -127,7 +127,7 @@ export function 钱组行(c: 金额格上下文) {
             />
           </div>
         ))}
-        <自定义费用行们 c={c} />
+        <FeeRows c={c} />
         {/* 可开票金额（E-628 / 1217A-196）：数、算式、币种不同提示都是服务端 结算格of 按设置算好的（只读）；财务在开票列表可手改，手改过的以手改值为准并标「已手改」；算出负数照实显示 */}
         <div {...资料行()}>
           <span {...键}>可开票金额</span>
