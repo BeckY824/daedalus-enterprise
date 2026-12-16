@@ -461,6 +461,22 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
     expect("汇总名单中" in (await 看("纯教练", 在跟))).toBe(false);
   });
 
+  it("232：首页「还没填签约日期」点开（f=no-sign-date）算汇总名单：纯教练 / 兼销管的教练 / 总管理，N = 点开的条数，教练挂汇总标签", async () => {
+    const { 读项目列表 } = await import("@/lib/project/list");
+    const { 数未填签约日期 } = await import("@/lib/project/home-cards-db");
+    const { 汇总点开的名单 } = await import("@/lib/enterprise/stats-start-pure");
+    expect(汇总点开的名单({ f: "no-sign-date" })).toBe(true);
+    for (const [属, 客户id, 名] of [["甲", 甲客户id, "甲老订单"], ["丙", 丙客户id, "丙老订单"]] as const)
+      await raw.project.create({ data: { name: 名, customerId: 客户id, ownerId: 人[属], creatorId: 人[属], phase: "订单", node: "生产备货" } });
+    for (const r of ["纯教练", "兼销管", "老板"] as const) {
+      const n = await 以谁的身份(人[r], () => 数未填签约日期(当(r)));
+      const 单 = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, { f: "no-sign-date" } as never));
+      expect([r, n, 单.总数]).toEqual([r, 单.总数, 单.总数]);
+      expect(n).toBeGreaterThan(0);
+      expect("汇总名单中" in 单).toBe(r !== "老板");
+    }
+  });
+
   it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {
     const { 全局搜索 } = await import("@/app/(app)/global-search");
     当("纯教练");

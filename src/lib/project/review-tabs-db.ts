@@ -1,3 +1,5 @@
+import type { Prisma } from "@/generated/prisma";
+import { 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
@@ -36,9 +38,15 @@ async function 取沟通(
   q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs> },
 ): Promise<复盘沟通> {
   const 每页 = q.每页 ?? 复盘列表每页;
-  const where = 沟通条件(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
+  // 数据核算起始时间（228）：沟通挂在项目上，按项目建档日截（列表和计数同一份）；没设 = 条件对象逐字不变
+  const 起算 = await 统计起算条件();
+  const 原where = 沟通条件(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
+  const 沟通起算 = await 统计起算沟通条件(); // 264-3：没挂项目的沟通按客户建档日
+  const where: Prisma.FollowUpWhereInput = 沟通起算 ? { AND: [原where, 沟通起算] } : 原where;
   // 计数从 FollowUpProject 起手（见 沟通条件拆）：条件和上面 where 是同一份，只是换了个起点；软删由限定层对两头照加
-  const { 项目, 沟通 } = 沟通条件拆(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
+  const 拆 = 沟通条件拆(谁, q.段, q.now ?? dayjs(), q.方式 ?? "", q.区间);
+  const 项目: Prisma.ProjectWhereInput = 起算 ? { AND: [拆.项目, 起算] } : 拆.项目;
+  const 沟通 = 拆.沟通;
   const [总数, 无效数] = await Promise.all([
     prisma.followUpProject.count({ where: { project: 项目, followUp: 沟通 } }),
     prisma.followUpProject.count({ where: { project: 项目, followUp: { AND: [沟通, 只算无效] } } }),

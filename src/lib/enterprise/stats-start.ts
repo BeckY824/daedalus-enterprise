@@ -21,9 +21,27 @@ export async function 读统计起算日(): Promise<string | null> {
   return typeof v === "string" && 起算时刻(v) ? v : null;
 }
 
+/** 起算日这一套只在企业版有（设置页试算等入口先判它） */
+export const 起算功能开着 = (): boolean => 版本开着();
+
 export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
   // 起算日只在企业版生效；不是企业版不截
   return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;
+}
+
+/** 同一个起算条件，给客户表用（客户按建档日 createdAt 截，228）；没设 / 不是企业版 = undefined */
+export async function 统计起算客户条件(): Promise<Prisma.CustomerWhereInput | undefined> {
+  return (await 统计起算条件()) as Prisma.CustomerWhereInput | undefined;
+}
+
+/**
+ * 沟通数的起算条件，全系统一份（264-3）：挂了项目的沟通按项目建档日，没挂项目的按客户建档日。
+ * 「沟通」「有效沟通」页签、首页 AI 沟通数、个人回顾、有效沟通一档（含超时转走）都用它；没设 = undefined
+ */
+export async function 统计起算沟通条件(): Promise<Prisma.FollowUpWhereInput | undefined> {
+  const [项目, 客户] = await Promise.all([统计起算条件(), 统计起算客户条件()]);
+  if (!项目 || !客户) return undefined;
+  return { OR: [{ projectNode: { is: { project: 项目 } } }, { projectNode: { is: null }, customer: 客户 }] };
 }
 
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {

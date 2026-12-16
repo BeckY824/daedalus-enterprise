@@ -37,10 +37,10 @@ export function 读取完整导出(bytes: Uint8Array) {
     expect(rows[1]?.[idIndex] ?? "").toBe(part.首条ID);
     expect(rows.at(-1)?.[idIndex] && rows.length > 1 ? rows.at(-1)![idIndex] : "").toBe(part.尾条ID);
     if (part.类别 === "客户") {
-      // 客户编号一列：「备注」后、「系统 ID」前，表头跟叫法走（客户编号 / 学员编号）；有号的写 NO. + 5 位以上、互不重复，
+      // 客户编号一列：「备注」后、「建档时间」「系统 ID」前（建档时间 = E-1196 加的只读列），表头跟叫法走（客户编号 / 学员编号）；有号的写 NO. + 5 位以上、互不重复，
       // 没号的留空（界面上的短号不进导出：不唯一，导回来还会被当成别家的号并进备注）
-      const noIndex = idIndex - 1;
-      expect(head.slice(noIndex - 1, idIndex + 1)).toEqual(["备注", expect.stringMatching(/编号$/), "系统 ID"]);
+      const noIndex = idIndex - 2;
+      expect(head.slice(noIndex - 1, idIndex + 1)).toEqual(["备注", expect.stringMatching(/编号$/), "建档时间", "系统 ID"]);
       for (const row of rows.slice(1)) {
         const no = row[noIndex] ?? "";
         if (!no) continue;
@@ -68,7 +68,7 @@ export function 读取完整导出(bytes: Uint8Array) {
     const fNo = customerIndex - 1;
     expect(tables.跟进[0].slice(fNo - 1, customerIndex + 1)).toEqual(["记录人", expect.stringMatching(/编号$/), "客户系统 ID"]);
     const 客头 = tables.客户[0] ?? [];
-    const 客号 = new Map(tables.客户.slice(1).map((r) => [r[客头.indexOf("系统 ID")], r[客头.indexOf("系统 ID") - 1] ?? ""]));
+    const 客号 = new Map(tables.客户.slice(1).map((r) => [r[客头.indexOf("系统 ID")], r[客头.indexOf("系统 ID") - 2] ?? ""]));
     for (const row of tables.跟进.slice(1)) expect(row[fNo] ?? "", `跟进 ${row.at(-1)} 的客户编号`).toBe(客号.get(row[customerIndex]) ?? "");
   }
   return { 清单, 客户: tables.客户, 跟进: tables.跟进, 客户XML: xml.客户.join("\n"), 跟进XML: xml.跟进.join("\n"), 工作簿XML, 工作表XML };

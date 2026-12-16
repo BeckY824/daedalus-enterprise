@@ -7,6 +7,7 @@
  * 项目卡一条 count；即将逾期要算回收日（起点取建项目、最近留痕、客户最近跟进三者最晚的），库里先按三样都够早筛一遍（即将逾期紧筛）再只读算日子要的几列。
  * 只数 首页摆的卡 里的，没摆的不查。
  */
+import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 生效组织规则 } from "./org-rules-store";
@@ -20,7 +21,10 @@ import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/enterpris
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
 import { beijingDay } from "@/lib/business-clock";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+import { 批次条件, type 批次筛 } from "./import-batch";
+import { 不进统计 } from "./system-created";
+import { 订单落段, 未填签约日期条件 } from "./sign-date";
 
 /** 卡和项目页按哪一圈负责人筛：undefined = 不另筛（老板 / 总管理员、或不是企业版） */
 export async function 首页卡的人(user: { id: string; role: string }): Promise<readonly string[] | undefined> {
@@ -61,11 +65,14 @@ export async function 即将逾期的项目(规则: 组织规则, 今: Date = ne
  * 客户回收（三态）没开：客户列表没有回收状态一列、也没有倒计时，这里 开 = false，首页卡写「—」，不数 0。
  * 客户列表点进来（/customers?recycleWithin=3）和首页卡都调这一个，条数一定相等。截断 = 待回收候选超过上限，数字至少这么多
  */
-export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date()): Promise<回收匹配> {
-  const 谁 = await 首页卡的人(user);
+export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date(), 选项: { 起算客户?: Prisma.CustomerWhereInput | null; 全员?: boolean } = {}): Promise<回收匹配> {
+  // 选项只给设置页「试算」用：起算客户 给了（null = 不截）就用它、不读已存的；全员 = 不按人圈（试算列的是全员的数）。不给 = 和以前逐字一样
+  const [谁, 起算] = await Promise.all([选项.全员 ? Promise.resolve(undefined) : 首页卡的人(user), 选项.起算客户 === undefined ? 统计起算客户条件() : Promise.resolve(选项.起算客户 ?? undefined)]);
   // 圈里是人（组织范围内的人数，不是客户数），逐个 equals 拼 OR，不用 in: 变量
   // 圈里一个人都没有（没业务角色 / 只在别人项目组里）= 谁的客户都不数：空 OR 放进 AND 会被 Prisma 当没有条件、变成全员，所以走 客户id集合([])
-  const where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};
+  const 圈where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};
+  // 设了数据核算起始时间：客户按建档日截（和项目同一个取条件函数，客户表也有 createdAt）；没设 = where 逐字不变
+  const where: Prisma.CustomerWhereInput = 起算 ? { AND: [圈where, 起算] } : 圈where;
   // 分批算完（每批 3000 位、最多 10 批），不像首页 AI 那样只核前 3000 位就截断：卡和列表不悄悄少算
   return 回收匹配们(where, 即将逾期天数, beijingDay(typeof 今 === "string" ? new Date(今) : 今), undefined, 10);
 }
@@ -93,4 +100,36 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
   const 没读出来 = 摆的.filter((_, i) => 数们[i] === -2);
   const 带起算 = 起算 ? { 起算: true as const } : {};
   return 没读出来.length ? { ...数里, ...带起算, 没读出来 } : { ...数里, ...带起算 };
+}
+
+/** 「其中 N 单还没填签约日期」的 N：按本人可见范围，和项目页 ?f=no-sign-date 的名单条数同一个条件同一圈人（210） */
+export async function 数未填签约日期(user: { id: string; role: string }, 今: Date = new Date()): Promise<number> {
+  return (await 数首页卡(user, 今, ["no-sign-date"]))["no-sign-date"] ?? 0;
+}
+
+/**
+ * 232：没填签约日期的两类数（数据页、项目页本月赢单筛选头说明用）：
+ *   暂按：这一段 / 本月赢单里，有「商机→订单」留痕、没填签约日期的（业绩按进订单那天算）；
+ *   没算：在订单、没填、也没有进订单记录的（业绩没数，= 数未填签约日期 的 N 但按页面选的人和批次）。
+ * 人 = 页面选的人 / 一圈人（不给 = 本人可见的那一圈）；批 = 页面选的导入批次。
+ */
+export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date; /** 按不按起算日截；不给 = 截（数据页）。项目页本月赢单跟名单的 sp.ss（269） */ 按起算?: boolean }): Promise<{ 暂按: number; 没算: number }> {
+  return 统计按未收窄范围算(async () => {
+    const 人 = o.人 ?? (await 首页卡的人(user));
+    // 257-1：圈里一个人都没有（空数组）= 谁的都不数；OR:[] 放进 AND 会被 Prisma 当没有条件、数成看得到的全部
+    if (typeof 人 !== "string" && 人 !== undefined && 人.length === 0) return { 暂按: 0, 没算: 0 };
+    // 257-2：设了数据核算起始时间，两类都按建档日截（和点开的名单带 ss=1 同一个条件）；没设 = undefined、逐字不变
+    const 起算 = o.按起算 === false ? undefined : await 统计起算条件();
+    const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
+    const 批 = 批次条件(o.批);
+    const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : [])];
+    // 选了人 / 一圈人时数据页「转订单」不数公海里的，数据页那支暂按也不数（保持 暂按 ≤ 转订单）；没选人（总管理看全部）不加。
+    // 274-2：项目页本月赢单那支不加——名单本来就含公海里的，暂按要等于名单里没填的行数
+    const 不数公海: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ pooledAt: null }];
+    const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
+      ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...共] }
+      : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...不数公海, ...共] };
+    const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
+    return { 暂按, 没算 };
+  });
 }
