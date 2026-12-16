@@ -62,7 +62,7 @@ import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
 import { 读统计起算日, 统计起算客户条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { 起算说明话, 起算条件, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
+import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
