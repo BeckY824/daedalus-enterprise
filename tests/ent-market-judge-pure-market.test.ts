@@ -36,7 +36,7 @@ const T0 = 1_000_000_000_000;
 const 号们: Record<string, string> = {};
 let 号 = 0;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id, name: id }; };
-const 现在 = () => new Date().toISOString();
+const 现在 = () => new Date(T0 + 86_400_000).toISOString();
 
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
