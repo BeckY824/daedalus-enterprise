@@ -10,8 +10,11 @@ import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, 包: string;
 const 桩: Plugin = { name: "cust-board-search", setup(b) {
-  b.onResolve({ filter: /components\/EmptyState$/ }, (a) => ({ path: a.path, namespace: "stub" }));
-  b.onLoad({ filter: /.*/, namespace: "stub" }, () => ({ contents: "export default function E({title,hint}){return <div>{title}<i>{hint}</i></div>}", loader: "jsx", resolveDir: process.cwd() }));
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/components\/EmptyState$/, "export default function E({title,hint}){return <div>{title}<i>{hint}</i></div>}");
+  stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
+  b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
 beforeAll(async () => {
@@ -24,7 +27,7 @@ beforeAll(async () => {
     window.__画=(o)=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
       <CustomerBoard 行们={o.属们.map((a,i)=>行(i,a))} 字典={['甲类','乙类','丙类'].map(name=>({name,active:true}))} 加载中={false} 页={1} 每页={o.每页||20} 总数={o.总数} 翻页={()=>{}} 去={()=>{}} 搜索词={o.词||''}/>
     </BusinessProvider></App></ConfigProvider>);
-  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -32,12 +35,15 @@ afterAll(async () => { await browser?.close(); });
 async function 开(o: { 属们: string[]; 总数: number; 词?: string; 每页?: number }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.setDefaultTimeout(5000);
-  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
+  const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
   await page.route("http://cb.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<!doctype html><meta charset='utf-8'><main class='app-content'><div id='root'></div></main>" }));
   await page.goto("http://cb.test/customers");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: 包 });
+  if (errors.length) throw new Error(errors.join('; '));
   await page.evaluate((x) => (window as unknown as { __画: (x: object) => void }).__画(x), o);
+  await page.waitForTimeout(300);
+  if (errors.length) throw new Error(errors.join('; ').slice(0, 600));
   return { page, errors };
 }
 
