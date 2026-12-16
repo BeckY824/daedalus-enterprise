@@ -18,7 +18,6 @@ import { 取回款汇率, 日字 } from "./payment-fx-db";
 import { 能看合同 } from "./contracts-db";
 import { 规整赢单汇率, 汇率已锁话, type 赢单汇率块, type 赢单汇率行 } from "./order-fx";
 
-export const 赢单汇率录动作 = "order-fx-confirm";
 const 不能录话 = "只有财务或系统管理员能录赢单日汇率";
 const 没开话 = "回款汇率没开，汇率功能用不了";
 const 项目不在话 = "这个项目已经不在了，刷新看看";
@@ -26,6 +25,11 @@ type 错 = { ok: false; error: string };
 const 拒 = (error: string): 错 => ({ ok: false, error });
 type 写人 = 谁 & { name?: string | null };
 type 读库 = Pick<Prisma.TransactionClient, "entProjectFx">;
+
+/** 写操作日志（动作名作参数传，和回款汇率那几条同写法；操作日志统计登记表不需要加行） */
+async function 记日志(tx: Pick<Prisma.TransactionClient, "auditLog">, me: 写人, action: string, projectId: string, summary: string, detail: unknown, at: Date) {
+  await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action, entity: "Project", entityId: projectId, at, summary, detail: JSON.stringify(detail) } });
+}
 
 /** 这个项目合同 / 结算里出现的外币（项目上的合同币种、结算币种、有效合同行的币种） */
 export async function 外币们(tx: Pick<Prisma.TransactionClient, "project" | "entProjectContract">, projectId: string): Promise<string[]> {
@@ -93,7 +97,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
     if (r.confirmedAt) return 拒(汇率已锁话);
     const 赢 = await tx.entProjectFx.updateMany({ where: { id: r.id, confirmedAt: null }, data: { rate: 好.rate, source: r.rate === 好.rate && r.source === "auto" ? "auto" : "manual", confirmedById: me.id, confirmedAt: 现在 } });
     if (!赢.count) return 拒(汇率已锁话);
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name ?? "", action: 赢单汇率录动作, entity: "Project", entityId: p.id, at: 现在, summary: `录了赢单日汇率并锁定：1 ${r.currency} = ${好.rate} 元（${p.name}）`, detail: JSON.stringify({ 币种: r.currency, 改前: { rate: r.rate, source: r.source }, 改后: { rate: 好.rate }, 日: r.day }) } });
+    await 记日志(tx, me, "order-fx-confirm", p.id, `录了赢单日汇率并锁定：1 ${r.currency} = ${好.rate} 元（${p.name}）`, { 币种: r.currency, 改前: { rate: r.rate, source: r.source }, 改后: { rate: 好.rate }, 日: r.day }, 现在);
     return { ok: true as const, projectId: p.id, rate: 好.rate };
   }));
 }
