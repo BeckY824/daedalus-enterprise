@@ -44,6 +44,7 @@ import { 号码种类表, 种类叫法 } from "@/lib/enterprise/customer-v2-db";
 import { 认放回 } from "../../projects/[id]/load";
 import { 金额遮的项目ids, 项目金额遮 } from "@/lib/project/amount-mask";
 import { 开票和结算动作们, 已开票历史文, 已开票明细人 } from "@/lib/project/invoiced";
+import { 费用值动作 } from "@/lib/project/fee-values";
 import { 放回留痕标识 } from "@/lib/enterprise/pool-release-trace";
 import { 公海捞取历史动作 } from "@/lib/enterprise/pool-way";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
@@ -497,7 +498,7 @@ export async function 项目结算可见(me: SessionUser, projectId: string): Pr
  * 一个项目的一页：节点记录全部 kind（文案同项目详情「进程变更」卡，lib/project/node-log-text.ts）、线索验证每一步、卡点流转。
  * 调用方先确认这个项目在 客户页可看项目 里。号 = 号码脱敏器（理由、说明、卡点标题里像号码的串打码）
  */
-export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 结算看: 结算可见 = 结算啥也不见, /** 只读建档人（不给金额、不给开票信息）：整条去掉开票和结算类记录，建档那格不透露合同金额填没填 */ 不给钱 = false): Promise<历史页 & { 建档: 建档格 | null }> {
+export async function 项目历史页(projectId: string, 号: 号码器, before?: 历史游标 | null, 结算看: 结算可见 = 结算啥也不见, /** 只读建档人（不给金额、不给开票信息）：整条去掉开票和结算类记录，建档那格不透露合同金额填没填 */ 不给钱 = false, /** 我看得到的自定义费用字段 id（fee-values 我看得到的费用字段ids）：历史里只列这些字段的金额改动，别的整条不查 */ 费用可看ids: readonly string[] = []): Promise<历史页 & { 建档: 建档格 | null }> {
   const 叫法 = await 号码叫法们(号);
   const 游 = 游标of(before);
   const where = <T extends object>(w: T) => (游 ? { AND: [w, 游] } : w);
@@ -507,7 +508,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
     看全部(() => prisma.entLeadVerifyLog.findMany({ where: where({ projectId, step: { not: 市场判定步 } }), orderBy: 倒序, take })),
     看全部(() => prisma.entBlockerLog.findMany({ where: where({ blocker: { projectId } }), orderBy: 倒序, take, include: { blocker: { select: { title: true, code: true } } } })),
     // 已开票勾 / 撤回（12-15 第三批）：留痕就是那条操作日志（lib/project/invoiced.ts），不另建表
-    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(不给钱 ? [] : [{ action: { in: [...开票和结算动作们] } }]), { action: "update", detail: { contains: 放回留痕标识 } }, { action: 公海捞取历史动作 }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
+    看全部(() => prisma.auditLog.findMany({ where: where({ entity: "Project", entityId: projectId, OR: [...(不给钱 ? [] : [{ action: { in: [...开票和结算动作们] } }, ...费用可看ids.map((id) => ({ action: 费用值动作, detail: { contains: `"字段Id":"${id}"` } }))]), { action: "update", detail: { contains: 放回留痕标识 } }, { action: 公海捞取历史动作 }] }), orderBy: 倒序, take, select: { id: true, at: true, userId: true, userName: true, action: true, summary: true, detail: true } })),
     before ? null : 项目建档(projectId, 不给钱),
     生效组织规则(),
   ]);
@@ -553,6 +554,8 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
         // 公海捞取记法（1215A-07，pool-way.ts）：摘要就是「分配方式：原 → 新（从公海领走）」，谁 = 领的 / 分的 / 撤的人
         if (a.action === 公海捞取历史动作) return { id: a.id, at: a.at.toISOString(), 标: "分配方式", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: [] };
         if (a.action === "update") return { id: a.id, at: a.at.toISOString(), 标: "公海", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: 改动行们(a.detail, 号, !!号.在公海, 叫法).filter((x) => !x.startsWith("放回公海：")) };
+        // 自定义费用字段金额改动（1217A-196，fee-values.ts）：摘要就是正文；上面查询已按「我看得到的字段」筛过
+        if (a.action === 费用值动作) return { id: a.id, at: a.at.toISOString(), 标: "费用", 文: a.summary, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因: [] };
         const { 文, 因 } = 已开票历史文(a, 叫, 结算看);
         return { id: a.id, at: a.at.toISOString(), 标: a.action.startsWith("settle-") ? "结算" : "开票", 文, 谁: 叫(a.userId) ?? a.userName ?? "已不在的成员", 因 };
       },

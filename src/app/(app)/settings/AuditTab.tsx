@@ -39,7 +39,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
-  invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额",
+  invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额", "fee-field-value": "改费用字段金额",
   // 财务管理·结算（金额第一刀，lib/project/settle-words.ts 结算动作们）
   "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
@@ -89,7 +89,7 @@ const ACTION_COLOR: Record<string, string> = {
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_helpful: "default", ai_undo: "default",
   pool: "default", claim: "cyan", "pool-way": "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
-  invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
+  invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange", "fee-field-value": "orange",
   "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-base": "gold", "settle-revoke-commission": "warning", "settle-migrate": "default", "settle-migrate-revert": "warning",
   "share-confirm-ask": "gold", "share-confirm-approve": "green", "share-confirm-reject": "error", "share-confirm-expire": "default",
   "commission-offline": "gold", "commission-offline-undo": "default", "commission-pending-offline": "gold", "commission-pending-system": "green",

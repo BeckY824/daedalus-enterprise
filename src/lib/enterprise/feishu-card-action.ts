@@ -23,6 +23,8 @@ import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 标上次选的, 读上次选的 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
+import { 短沟通提示 } from "./tri-state-detail";
+import { 二期无效原因, 无效原因话 } from "./tri-state-quota";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
@@ -475,7 +477,8 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
     附: 态.附.filter((a) => !已删.has(a.序号)),
   };
   新.勾 = 项们of(新).map((x) => x.键);
-  return { 态: 新, 提示: 删败.length ? `已更新，但有附件没删成：${删败.join("；")}` : "已按勾选更新" };
+  const 重算 = 行.followUpId ? await 重算未计入话(新, 行.followUpId).catch(() => 新) : 新;
+  return { 态: 重算, 提示: 删败.length ? `已更新，但有附件没删成：${删败.join("；")}` : "已按勾选更新" };
 }
 
 /** 写成之后的刷新（revalidatePath）失败不算失败：库里已经是新内容就当成功 */
@@ -492,6 +495,19 @@ async function 真改内容(我: SessionUser, 跟进id: string, 新内容: strin
   const 后 = await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } });
   if (后?.content === 新内容 && f.content !== 新内容) return null; // 已经写进去了，只是写后的刷新没跑成
   return String((r as { error?: string }).error ?? "没改成");
+}
+
+/** 挂完附件、改完内容 / 删完附件后按库里现状重算一次：现在算有效就去掉那句，仍不算就留 / 补上（审后修 3） */
+async function 重算未计入话(态: 卡片态, 跟进id: string): Promise<卡片态> {
+  const { 未计入话: _旧, ...余 } = 态;
+  void _旧;
+  return { ...余, ...(await 未计入话of(跟进id)) };
+}
+
+/** 这条已存、但不算有效沟通（二期三条 + 整词重复）：飞书没有弹窗，卡上写一句（T-0460）；判不出 / 算有效 = 不写 */
+async function 未计入话of(跟进id: string): Promise<{ 未计入话?: string }> {
+  const 因 = await 短沟通提示(跟进id).catch(() => null);
+  return 因 && 二期无效原因.includes(因) ? { 未计入话: `这条已保存，但不算有效沟通（${无效原因话[因]}），不会重置超时计时` } : {};
 }
 
 async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: 回调, 我: SessionUser, 依赖: 回调依赖, 写卡: (c: Proposal) => Promise<ApplyResult>, 要点: string = 态.要点, 项目id?: string, 现在: number = Date.now()): Promise<结果> {
@@ -522,11 +538,14 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
     写入内容: f?.content ?? "",
     待办卡: 态.待办卡.map((c) => ({ ...c, customerId: 客户id }) as Proposal),
     ...(await 记到哪个项目(跟进id).then((名) => (名 ? { 记到项目: 名 } : {}), () => ({}))),
+    ...(await 未计入话of(跟进id)),
   };
   delete (基 as { 项目?: unknown }).项目;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）
   const 新 = await 挂附件或记失败(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖);
-  return { 态: 新, ...(r.认到 && r.message !== "已记" ? { 提示: r.message } : {}) };
+  // 附件挂完后再算一次：带录音 / 通话记录等算有效的，就去掉写前那句（审后修 3）
+  const 终 = await 重算未计入话(新, 跟进id).catch(() => 新);
+  return { 态: 终, ...(r.认到 && r.message !== "已记" ? { 提示: r.message } : {}) };
 }
 
 

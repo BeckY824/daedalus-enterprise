@@ -984,7 +984,7 @@ export default function RecordView({
     // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示
     const 领了 = "领取了" in res && res.领取了 ? "已领取并记下跟进，这位现在归你跟进" : "";
     const 短 = 短沟通话of(res);
-    提醒未计入(res);
+    提醒未计入(res, undefined, text);
     // 顺带把名下项目按必填推了一格：一起说（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
     set速记话(领了 || 短 || 推 ? { 话: [领了, 短, 推].filter(Boolean).join("；") } : null);

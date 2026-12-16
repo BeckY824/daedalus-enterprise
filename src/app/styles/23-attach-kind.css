@@ -1,0 +1,22 @@
+/* 项目附件「上传附件」选类型（T-0498）：清单一行一个文件；390 宽改成上下排、不横滚，按钮高 ≥40 */
+.akind { margin-bottom: 10px; }
+.akind-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.akind-pick, .akind-btn { min-height: 40px; }
+.akind-hint { min-width: 0; overflow-wrap: anywhere; }
+.akind-said { margin-top: 8px; color: var(--text-muted); overflow-wrap: anywhere; }
+.akind-list { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.akind-all, .akind-row, .akind-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.akind-row { padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.akind-name { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.akind-sel { min-width: 120px; flex: 0 1 180px; }
+.akind-err { color: var(--danger-text); overflow-wrap: anywhere; flex: 1 1 100%; }
+.akind-chg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; }
+.akind-chg-sel { min-width: 72px; }
+@media (max-width: 767px) {
+  .akind-row { flex-direction: column; align-items: stretch; }
+  .akind-name { flex: 0 0 auto; white-space: normal; overflow-wrap: anywhere; }
+  .akind-sel { flex: 0 0 auto; width: 100%; }
+  .akind-btn, .akind-pick { width: 100%; }
+  .akind-chg-sel.ant-select .ant-select-selector { min-height: 40px; align-items: center; }
+  .akind-chg-sel { min-width: 96px; }
+}

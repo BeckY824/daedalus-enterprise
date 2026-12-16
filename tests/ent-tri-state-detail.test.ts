@@ -17,7 +17,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { 继续持有, 暂缓回收动作, 让同事结束项目动作 } from "@/lib/enterprise/tri-state-hold";
 import { 读三态条, 读客户三态, 读冷项目, 留痕说法, 短沟通提示, 冷项目看沟通条数, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 无效沟通原因of, 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 无效沟通原因of, 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -346,6 +346,12 @@ describe("C13 状态留痕 / C12 短沟通", () => {
     await expect(短沟通提示({ bad: 1 } as unknown as string)).resolves.toBeNull();
     const 又短 = await 记("OK");
     expect(await 短沟通提示(又短)).toBe("太短");
+    // 审后修 2：保存请求带了录音 / 通话记录摘要（附件还没上传）= 算有效，不再弹「不算有效」；单张截图仍不算
+    await setSetting(首条起键, new Date(0).toISOString());
+    expect(await 短沟通提示(又短, { 录音通话: true })).toBeNull();
+    expect(await 短沟通提示(又短, { 图片: true })).toBe("太短");
+    await prisma.setting.deleteMany({ where: { key: 首条起键 } });
+    invalidateSettingsCache();
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 短沟通提示(短)).toBeNull();
   });
