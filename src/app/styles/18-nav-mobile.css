@@ -49,16 +49,22 @@
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
 .ls-release-sub { display: none; }
-/* 窄屏不横滚（T-0444）：两张表的列宽改自适应；审批表藏 类型 / 退回原因 / 申请时间（原因和时间在名称格第二行），退回记录表藏 其中客户 / 其中项目 */
-@media (max-width: 640px) {
-  .ls-release-approval .ant-table table { width: 100% !important; min-width: 0 !important; }
-  .ls-release-approval .ant-table col { width: auto !important; }
-  .ls-release-main col:nth-child(1) { width: 32px !important; }
-  .ls-release-main col:nth-child(2) { width: 72px !important; }
-  .ls-release-main col:nth-child(7) { width: 132px !important; }
-  .ls-release-main col:is(:nth-child(3), :nth-child(5), :nth-child(6)),
+/* 两张表的列宽（T-0444）：列上不写行内宽度，宽屏（≥768）固定列宽 + 省略号，窄屏（≤767）自适应并藏次要列，页面不横滚 */
+@media (min-width: 768px) {
+  .ls-release-main thead th:nth-child(2) { width: 110px; }
+  .ls-release-main thead th:nth-child(3) { width: 70px; }
+  .ls-release-main thead th:nth-child(4) { width: 220px; }
+  .ls-release-main thead th:nth-child(5) { width: 140px; }
+  .ls-release-main thead th:nth-child(6), .ls-release-main thead th:nth-child(7) { width: 150px; }
+  .ls-release-log thead th:nth-child(1) { width: 110px; }
+  .ls-release-log thead th:nth-child(2) { width: 140px; }
+  .ls-release-log thead th:nth-child(n+3) { width: 90px; }
+}
+/* 窄屏：审批表藏 类型 / 退回原因 / 申请时间（原因和时间在名称格第二行），退回记录表藏 其中客户 / 其中项目 */
+@media (max-width: 767px) {
+  .ls-release-main thead th:nth-child(2) { width: 72px; }
+  .ls-release-main thead th:nth-child(7) { width: 132px; }
   .ls-release-main :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)),
-  .ls-release-log col:is(:nth-child(4), :nth-child(5)),
   .ls-release-log :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
   .ls-release-main .ls-release-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--dt-aux, 12px); }
 }

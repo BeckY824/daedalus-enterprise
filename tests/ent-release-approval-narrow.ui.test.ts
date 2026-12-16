@@ -57,6 +57,18 @@ for (const w of [1440, 1280, 390]) {
   });
 }
 
+it("1280 / 1440 版面不变：审批表列宽比例仍是 110 : 70 : 220 : 140 : 150 : 150（容器宽时按比例撑满，同改前），原因行不出现", async () => {
+  for (const w of [1280, 1440]) {
+    const { page } = await 开(w);
+    try {
+      const 宽 = await page.evaluate(() => [...document.querySelectorAll(".ls-release-main thead th")].slice(1).map((e) => Math.round(e.getBoundingClientRect().width)));
+      const 比 = [110, 70, 220, 140, 150, 150];
+      宽.forEach((x, i) => expect(Math.abs(x / 宽[0] - 比[i] / 比[0])).toBeLessThan(0.03));
+      expect(await page.locator(".ls-release-main .ls-release-sub").first().isVisible()).toBe(false);
+    } finally { await page.close(); }
+  }
+});
+
 it("长名称、长理由一行省略号（名称格 / 理由行不换行、超出用省略号）", async () => {
   for (const w of [1280, 390]) {
     const { page } = await 开(w);
