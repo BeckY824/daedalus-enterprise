@@ -13,7 +13,7 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
-import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
+import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 挂聊天原文, 原文附件名, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
@@ -291,6 +291,19 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
     存了 = new Map(r.存了.map((x) => [x.序号, x.附件id]));
     for (const m of r.没存) 没存.push({ 名: 态.附.find((a) => a.序号 === m.序号)?.名 ?? m.名, 原因: m.原因 });
     if (r.存了.length) await 挂后收尾(跟进id);
+  }
+  // 聊天原文.txt 默认必挂（不受勾选影响）；挂不上写进卡片，原文仍留在入站行
+  try {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    const 原文 = (() => { try { return String((JSON.parse(行?.draftJson ?? "null") as { 文?: unknown } | null)?.文 ?? ""); } catch { return ""; } })();
+    const 跟进 = 原文 ? await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
+    const 已有同名 = 原文 ? (await prisma.attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
+    const r = await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 要挂.map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
+    if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文还留在飞书消息页，可到那里查看）` });
+    else if (r.结果 === "挂了") await 挂后收尾(跟进id);
+  } catch (e) {
+    没存.push({ 名: 原文附件名, 原因: "没挂上（原文还留在飞书消息页）" });
+    console.warn(`[feishu-card-flow] 挂聊天原文出错 ${e instanceof Error ? e.message : ""}`);
   }
   // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
   // 附件已挂好，清暂存出错只记日志（夜扫会再清），不能算成附件没挂上

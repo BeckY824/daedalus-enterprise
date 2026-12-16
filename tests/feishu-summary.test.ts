@@ -39,7 +39,7 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 
-import { 原文分隔, 没总结话, 出总结, 组正文, 拆正文, 判定用文 } from "@/lib/enterprise/feishu-summary";
+import { 没总结话, 出总结, 组正文 } from "@/lib/enterprise/feishu-summary";
 
 const 卡 = (customerId: string): Proposal =>
   ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI写的", occurredAt: "", reason: "r" }) as unknown as Proposal;
@@ -69,7 +69,7 @@ describe("总结（231A）", () => {
     expect(r.ok).toBe(true);
     const 正文 = (写们[0] as { content: string }).content;
     expect(正文.startsWith("谈了什么：问六座报价")).toBe(true);
-    expect(正文).toContain(`${原文分隔}\n六座的多少钱？`);
+    expect(正文).not.toContain("六座的多少钱？"); // E-1374：正文只放总结，原文走附件
   });
   it("没认出客户时总结那一步不带写库卡：模型只被问一次、提示里写明不找客户", async () => {
     const 提示: string[] = [];
@@ -83,16 +83,15 @@ describe("总结（231A）", () => {
     const 行 = await 落("星河贸易有限公司的王总说报价看了");
     await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡, 总结: 有 });
     expect(写们).toHaveLength(1);
-    expect((写们[0] as { content: string }).content).toContain(`${原文分隔}\n星河贸易有限公司的王总说报价看了`);
+    expect((写们[0] as { content: string }).content).not.toContain("星河贸易有限公司的王总说报价看了");
     expect((写们[0] as { content: string }).content.startsWith("谈了什么")).toBe(true);
   });
-  it("AI 失败：正文开头写没总结出来，原文照旧", async () => {
+  it("AI 失败：正文写「没总结出来，聊天原文见附件」", async () => {
     const c = await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } });
     const 行 = await 落("星河贸易有限公司的王总说报价看了");
     await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡, 总结: { 配了: async () => true, 模型: async () => { throw new Error("超时"); } } });
     const 正文 = (写们[0] as { content: string }).content;
-    expect(正文.startsWith(没总结话)).toBe(true);
-    expect(正文).toContain("星河贸易有限公司的王总说报价看了");
+    expect(正文).toBe(没总结话);
   });
   it("没配 AI：正文不动（旧行为）", async () => {
     const c = await prisma.customer.create({ data: { name: "星河贸易有限公司", phone: "", salesOwnerId: 我 } });
@@ -100,11 +99,11 @@ describe("总结（231A）", () => {
     await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [卡(c.id)] }), 写卡, 总结: { 配了: async () => false } });
     expect((写们[0] as { content: string }).content).toBe("AI写的");
   });
-  it("拆正文 / 判定用文：有效沟通按原文判，总结变短不影响", () => {
-    const 正文 = 组正文({ 种: "有", 文: "谈了什么：嗯" }, "这是一段足够长的聊天原文内容");
-    expect(拆正文(正文)).toEqual({ 总结: "谈了什么：嗯", 原文: "这是一段足够长的聊天原文内容" });
-    expect(判定用文(正文)).toBe("这是一段足够长的聊天原文内容");
-    expect(判定用文("没有分隔线的旧正文")).toBe("没有分隔线的旧正文");
+  it("组正文：只放总结；失败写「聊天原文见附件」；未配 AI 仍是原文", () => {
+    expect(组正文({ 种: "有", 文: "谈了什么：嗯" }, "很长的聊天原文")).toBe("谈了什么：嗯");
+    expect(组正文({ 种: "失败" }, "很长的聊天原文")).toBe(没总结话);
+    expect(没总结话).toBe("没总结出来，聊天原文见附件");
+    expect(组正文({ 种: "未配" }, "很长的聊天原文")).toBe("很长的聊天原文");
   });
   it("出总结：空聊天 / 非 JSON 形状 = 失败，不抛", async () => {
     expect(await 出总结("你好", { 配了: async () => true, 模型: async () => ({ x: 1 }) })).toEqual({ 种: "失败" });

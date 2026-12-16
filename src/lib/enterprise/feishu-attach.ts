@@ -310,3 +310,20 @@ export async function 撤附件(附件id: string, 我: { id: string; name: strin
   await recordAudit({ user: 我 as never, action: "delete", entity: "Attachment", entityId: a.id, summary: `飞书卡片取消勾选，删了${父.叫法}的附件「${a.name}」（${读大小(a.size)}）`, detail: { 名字: a.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
   return null;
 }
+
+/** 聊天原文存成附件「聊天原文.txt」（E-1374：正文只放总结；不受勾选影响，默认必挂）。
+ *  已有同名附件 / 正文本身就是原文（没配 AI）/ 压缩包里的聊天 txt 已挂上 = 不重复存。失败返回原因（调用方写进卡片），入站行里原文仍在 */
+export const 原文附件名 = "聊天原文.txt";
+export async function 挂聊天原文(x: { followUpId: string; 原文: string; 正文: string; 已挂名们: string[]; 已有同名: boolean }, 依赖: 挂依赖): Promise<{ 结果: "挂了" | "不用挂" } | { 结果: "没挂"; 原因: string }> {
+  const 原 = x.原文.trim();
+  if (!原 || x.正文.trim() === 原 || x.已有同名) return { 结果: "不用挂" };
+  if (x.已挂名们.some((n) => /\.txt$/i.test(n))) return { 结果: "不用挂" };
+  try {
+    const 拒 = await 依赖.认权(x.followUpId);
+    if (拒) return { 结果: "没挂", 原因: 拒 };
+    await 依赖.存({ followUpId: x.followUpId, name: 原文附件名, mime: "application/octet-stream", 字节: new TextEncoder().encode(x.原文), tag: "聊天记录" });
+    return { 结果: "挂了" };
+  } catch {
+    return { 结果: "没挂", 原因: "存盘失败" };
+  }
+}

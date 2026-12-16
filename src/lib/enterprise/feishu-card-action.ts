@@ -1,4 +1,3 @@
-import { 原文分隔, 按总结文组 } from "./feishu-summary";
 import { createHash } from "node:crypto";
 import { 按昵称定客户 } from "./feishu-who";
 /**
@@ -454,7 +453,7 @@ async function 更新(入站id: string, 态: 卡片态, 行: 抢到["行"], 我:
     const 现 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! } });
     if (!现 || 现.deletedAt || 现.content !== 态.写入内容) return { 变: "AI 出要点期间这条跟进被改过，没有覆盖，附件也没动" };
     if (现.updatedAt.toISOString() !== 版本) return { 败: "这条跟进刚刚又变过，没有覆盖，什么都没改；请再点一次" };
-    const 拒 = await (依赖.改内容 ?? 真改内容)(我, 行.followUpId!, 始.content.includes(原文分隔) ? 按总结文组(要点, 新文) : 要点, 版本); // 原来是「总结 + 原文」的，重出要点后仍带收起的原文
+    const 拒 = await (依赖.改内容 ?? 真改内容)(我, 行.followUpId!, 要点, 版本);
     if (拒) return { 败: 拒 };
     新要点 = 要点;
     新内容 = (await prisma.followUp.findUnique({ where: { id: 行.followUpId! }, select: { content: true } }))?.content ?? 要点;
