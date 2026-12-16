@@ -130,7 +130,7 @@ describe("弹窗的数据与口径", () => {
   it("全站挂了弹窗，记沟通的入口都交条目", () => {
     expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("<NotCountedDialog />");
     for (const f of ["src/app/(app)/customers/[id]/FollowUpForm.tsx", "src/app/(app)/customers/[id]/RecordView.tsx", "src/app/(app)/customers/[id]/CompletePlanModal.tsx", "src/app/(app)/projects/[id]/ProjectDetail.tsx", "src/app/(app)/overview/BoardTodos.tsx", "src/components/ProposalCard.tsx"]) {
-      expect(readFileSync(f, "utf8"), f).toMatch(/提醒未计入\(/);
+      expect(readFileSync(f, "utf8"), f).toMatch(/提醒(超时)?未计入\(/);
     }
     expect(readFileSync("src/components/ProposalBatch.tsx", "utf8")).toMatch(/批开始\(\)[\s\S]*批结束\(\)/);
   });
