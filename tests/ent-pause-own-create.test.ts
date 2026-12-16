@@ -52,7 +52,7 @@ const 客户入参 = (负责: string, 名: string) => ({
   name: 名, phone: 新号(), school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: 负责, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: "内贸" },
 });
-const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: 接收现在().toISOString(), 节点: "潜客培育", 明确回复: false };
+const 跟进 = { type: "PHONE", content: "电话聊了需求", occurredAt: new Date(接收现在().getTime() - 30 * 24 * 3600_000).toISOString(), 节点: "潜客培育", 明确回复: false };
 const 向导入参 = (负责: string, 名: string, 分配方式?: number) => ({
   客户: 客户入参(负责, 名), 联系人: { name: "王经理", position: "采购", phone: 新号() },
   项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 负责, 业务线: "内贸", ...(分配方式 === undefined ? {} : { 分配方式 }) }, 跟进, 向导页: true, // 真页面（ProjectWizard）交 true；首页 AI 卡不交（下面「首页 AI 建档卡」组钉住：服务端按最终负责人判，替别人建不误拦）
