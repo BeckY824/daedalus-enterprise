@@ -37,10 +37,11 @@ const 号码们 = (s: string): string[] => {
 };
 
 export type 定客户结果 =
-  | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码" }
+  | { 种: "唯一"; 客户id: string; 客户名: string; 依据: "昵称" | "号码"; 其他候选?: string[] }
   /** 多人：聊天里不止一位对方、且至少两位在系统里有名字相符的客户（群聊）：调用方不许直写，哪怕 AI 只认出了一位 */
-  | { 种: "候选"; 候选: string[]; 多人?: boolean }
-  | { 种: "不定" };
+  | { 种: "候选"; 候选: string[]; 多人?: boolean; 对方不全?: boolean }
+  /** 对方不全：聊天里有被丢掉的对方昵称（单字 / 纯表情 / 「我」等），认不全对方是谁：调用方不许让 AI 认出的一位当唯一，改交人挑 */
+  | { 种: "不定"; 对方不全?: boolean };
 
 export type 定客户入 = {
   条: 微信条[] | null;
@@ -171,7 +172,8 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
       else if (包含(c, 键)) 加(c, false);
     }
   }
-  if (!全.length) return { 种: "不定" };
+  const 对方不全 = 全部对方.size > 对方们.size;
+  if (!全.length) return { 种: "不定", ...(对方不全 ? { 对方不全 } : {}) };
   if (任一取满) 单一 = false;
   const 称呼型 = [...对方们.values()].some((n) => 是称呼型名(n));
 
@@ -179,14 +181,15 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
   const 公海 = await 在公海的客户们(全.map((x) => x.c.id));
   for (const x of 全) x.档 = 公海.has(x.c.id) ? 2 : x.c.salesOwnerId === 入.我.id ? 0 : 1;
 
+  const 序 = [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
+  const 其他 = (id: string) => 序.map((x) => x.c.id).filter((i) => i !== id).slice(0, 4);
   if (单一) {
-    if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码" };
+    if (号码唯一 && !公海.has(号码唯一.c.id)) return { 种: "唯一", 客户id: 号码唯一.c.id, 客户名: 号码唯一.c.name, 依据: "号码", 其他候选: 其他(号码唯一.c.id) };
     const 键 = [...对方们.keys()][0];
     const 本人同名 = 全.filter((x) => x.档 === 0 && x.同 && 同名(x.c, 键));
-    if (!称呼型 && 本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称" };
+    if (!称呼型 && 本人同名.length === 1 && !号码们(对方们.get(键)!).length) return { 种: "唯一", 客户id: 本人同名[0].c.id, 客户名: 本人同名[0].c.name, 依据: "昵称", 其他候选: 其他(本人同名[0].c.id) };
   }
-  const 序 = [...全].sort((a, b) => a.档 - b.档 || Number(b.同) - Number(a.同));
-  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}) };
+  return { 种: "候选", 候选: 序.slice(0, 5).map((x) => x.c.id), ...(有命中昵称.size >= 2 ? { 多人: true } : {}), ...(对方不全 ? { 对方不全 } : {}) };
 }
 
 /** 系统定了客户后，把 AI 出的卡归到这位：跟进卡一律换成这位（没出就用兜底卡）；待办卡跟着换；别种卡丢掉。返回 [卡们, AI有没有整理出要点] */

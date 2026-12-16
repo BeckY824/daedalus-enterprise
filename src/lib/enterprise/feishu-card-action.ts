@@ -368,7 +368,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 昵称们 = 依赖.搜昵称
         ? await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[])
         : await 按昵称定客户({ 条: 态.条, 我: { id: 我.id, name: 我.name }, 发送人号: 行.senderExternalId ?? "" })
-            .then((r) => (r.种 === "候选" ? r.候选 : r.种 === "唯一" ? [r.客户id] : []))
+            .then((r) => (r.种 === "候选" ? r.候选 : r.种 === "唯一" ? [r.客户id, ...(r.其他候选 ?? [])] : []))
             .catch(() => [] as string[]);
       const 原候选 = 读草稿(行.draftJson)?.候选 ?? [];
       const 旧 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>;
