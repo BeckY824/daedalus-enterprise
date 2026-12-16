@@ -181,3 +181,21 @@ it("W1 写入的客户编号只认换人状态：换到 NO.00002 后确认，写
     expect((await 交(批)).map((x) => x.customerId)).toEqual(["c2", "c2"]);
   } finally { await 批.close(); }
 }, 40_000);
+it("N1 390 宽：选范围那一行（N 张一起换 / 只换这一张 / 取消）不挤出屏幕", async () => {
+  const page = await open("沟通计划", { __长名: true }, 390);
+  try {
+    await 展开全(page); await 等候选(page, 2);
+    await page.locator(".pbat-row").nth(0).locator("[data-testid=prop-cand-pick]", { hasText: "NO.00002" }).click();
+    await page.getByTestId("swap-all").waitFor();
+    const 量 = await page.evaluate(() => {
+      const 条 = document.querySelector("[data-testid=pbat-swap-note]") as HTMLElement;
+      const 条右 = 条.getBoundingClientRect().right;
+      const 钮右 = Math.max(...[...条.querySelectorAll("button")].map((b) => b.getBoundingClientRect().right));
+      return { 条宽: 条.scrollWidth, 条框: 条.clientWidth, 页宽: document.documentElement.scrollWidth, 视宽: window.innerWidth, 条右, 钮右 };
+    });
+    console.log("N1", JSON.stringify(量));
+    expect(量.条宽).toBeLessThanOrEqual(量.条框);
+    expect(量.页宽).toBeLessThanOrEqual(量.视宽);
+    expect(量.钮右).toBeLessThanOrEqual(量.视宽);
+  } finally { await page.close(); }
+}, 40_000);

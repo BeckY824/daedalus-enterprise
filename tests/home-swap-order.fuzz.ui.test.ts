@@ -21,7 +21,7 @@ import { 补全动作桩 } from "./helpers/action-stubs";
 const 种子数 = Number(process.env.FUZZ_SEEDS ?? 12);
 const 步数 = Number(process.env.FUZZ_STEPS ?? 24);
 const 全跑 = process.env.FUZZ_ALL === "1";
-const 只查 = process.env.FUZZ_ONLY ?? "①②③④⑤⑥";
+const 只查 = process.env.FUZZ_ONLY ?? "①②③④⑤⑥⑧";
 /** 挂过的种子：修好后把当时红的种子加进来当回归用例 */
 const 固定种子: number[] = [459303]; // T-0411：点的那张还在取现值，别的卡先写给了原来那位
 
@@ -68,6 +68,8 @@ const 页内 = `
   const T=946861200000, iso=new Date(T).toISOString();
   const 组={c1:['c1','c2','c3'],d1:['d1','d2','d3'],z9:['z9']};
   const 号=(id)=>'NO.'+id.toUpperCase();
+  /** 假服务回的现值带上目标客户：每位客户各有自己的跟进状态，卡上显示的现值串了别人的会被认出来（⑧） */
+  const 假值=(id)=>['初次接触','意向较高','持续跟进'][Number(id.slice(1))-1]??'初次接触';
   const 一下=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();setTimeout(r,0);};c.port2.postMessage(0);});
   /** 人再快也比这慢：让一次点击引出的几层重画都落定 */
   const 歇=async()=>{for(let k=0;k<4;k++)await 一下();};
@@ -96,7 +98,7 @@ const 页内 = `
     const 放=(q)=>{
       队=队.filter(x=>x!==q);const id=q.a.id;
       if(q.种==='候选'){const g=组[id];const 败=q.败;if(败)q.rej(new Error('x'));else q.res(g&&g.length>1?{本人:'星河 · '+号(id),候选:g.slice(1).map(x=>({id:x,文:'星河 · '+号(x)}))}:null);}
-      else if(q.种==='现值')q.res(局.现值败?{话:'这位在公海，先领取'}:{值:{followStatus:'初次接触'}});
+      else if(q.种==='现值')q.res(局.现值败?{话:'这位在公海，先领取'}:{值:{followStatus:假值(id)}});
       else if(q.种==='项目'){项目到.add(id);q.res({ok:true,项目们:[{id:'j'+id,name:'项目'+id}],能建项目:true});}
       else if(q.种==='写'){卡[q.主].态='done';q.res({ok:true,message:'ok',...(q.a.p.kind==='add_plan'?{}:{撤销:{kind:q.a.p.kind,customerId:q.a.p.customerId,id:'x'}})});}
     };
@@ -122,6 +124,8 @@ const 页内 = `
       for(const {i,谁} of 变)卡[i].标=谁;
     };
     const 看话=()=>{看变();};
+    /** ⑧ 改状态的卡行上写着哪位，卡上「现值」就得是那位此刻的（晚回来的、上一次的现值不许留着） */
+    const 看现值=()=>{卡.forEach((c,i)=>{if(c.kind!=='set_status'||c.态!=='idle')return;const m=/NO\\.([A-Z]\\d)/.exec(行客(i)||'');if(!m)return;const 谁=m[1].toLowerCase();const 字=(行(i).querySelector('.prop-f-was')?.textContent??'').trim();if(!字.includes(假值(谁)))记('⑧','第'+i+'张行上是 '+谁+'，卡上现值写的是「'+字+'」，该是「'+假值(谁)+'」');});};
     const 做=async(x)=>{
       if(x.做==='放'){if(队.length)放(队[x.几%队.length]);}
       else if(x.做==='全放'){await 全放();看行();看话();}
@@ -147,6 +151,7 @@ const 页内 = `
     for(const x of 局.动作){迹.push(x);await 做(x);if(错)break;}
     if(!错){
       await 全放();看行();看话();
+      看现值();
       // 收尾：停在「选范围」的先点「N 张一起换」收掉；没勾的勾上，再点清单底下的确认，剩下的都要写得成
       {const 选=盒.querySelector('[data-testid=swap-all]');if(选&&!选.disabled){选.click();await 全放();看行();看话();}}
       for(let i=0;i<卡.length;i++){const e=行(i)?.querySelector('.ant-checkbox-input');if(卡[i].态==='idle'&&e&&!e.checked)e.click();}
@@ -198,6 +203,8 @@ const 点名: { 名: string; 卡们: 局["卡们"]; 动作: 动作[]; 现值败?
     卡们: [{ kind: "add_plan", 客: "c1" }, { kind: "add_followup", 客: "c1" }], 动作: [{ 做: "全放" }, { 做: "换", 卡: 0, 位: 1 }, { 做: "全放" }, { 做: "勾", 卡: 0 }, { 做: "确认" }, { 做: "全放" }, { 做: "只换" }, { 做: "全放" }] },
   { 名: "确认过的沟通卡，别的卡换了人之后再撤销它：它还是原来写的那位",
     卡们: [{ kind: "add_followup", 客: "c1" }, { kind: "add_plan", 客: "c1" }], 动作: [{ 做: "全放" }, { 做: "勾", 卡: 1 }, { 做: "确认" }, { 做: "全放" }, { 做: "换", 卡: 1, 位: 1 }, { 做: "全放" }, { 做: "撤" }, { 做: "全放" }] },
+  { 名: "改状态那张：换乙还没回现值、马上改换丙，乙的现值晚回来也不许落到丙上（显示的现值属于现在选的那位）",
+    卡们: [{ kind: "add_plan", 客: "c1" }, { kind: "set_status", 客: "c1" }], 动作: [{ 做: "全放" }, { 做: "换", 卡: 1, 位: 1 }, { 做: "换", 卡: 1, 位: 2 }, { 做: "放", 几: 0 }, { 做: "全放" }] },
   { 名: "跟着换的那张没换成（新那位在公海）：说明句不许说 2 张一起换了",
     卡们: [{ kind: "add_plan", 客: "c1" }, { kind: "set_status", 客: "c1" }], 现值败: true, 动作: [{ 做: "全放" }, { 做: "换", 卡: 0, 位: 1 }, { 做: "全放" }] },
   { 名: "跟着换的那张没查到有没有重名、没跟上：说明句不许说 2 张一起换了",
@@ -208,7 +215,7 @@ const 点名: { 名: string; 卡们: 局["卡们"]; 动作: 动作[]; 现值败?
     卡们: [{ kind: "add_followup", 客: "c1" }, { kind: "add_plan", 客: "c1" }], 动作: [{ 做: "放", 几: 0 }, { 做: "放", 几: 1 }, { 做: "换", 卡: 1, 位: 1 }, { 做: "确认" }] },
 ];
 describe("首页几张卡一起换：点名的顺序", () => {
-  for (const { 名, ...局 } of 点名) it(名, async () => { expect((await 跑({ ...局, 只查: "①②③④⑤⑥" }))?.错 ?? null).toBeNull(); });
+  for (const { 名, ...局 } of 点名) it(名, async () => { expect((await 跑({ ...局, 只查: "①②③④⑤⑥⑧" }))?.错 ?? null).toBeNull(); });
 });
 
 describe("首页几张卡一起换：随机顺序", () => {
