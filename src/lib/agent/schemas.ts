@@ -294,7 +294,7 @@ export const 建议SCHEMAS: Record<string, Schema> = {
   // 项目类建议卡（全页面 AI 写入，企业版只用项目时才给）：按名字找，找到不止一个卡上让人挑
   propose_project_node: {
     type: "object",
-    properties: { project: 串("项目名或客户名"), projectId: 串(), 目标: 串("进程名 / 出口 / 结局 / 下一步 / 终止"), 原因: 串("流失、丢单原因或异常备注"), 异常类别: 串(), reason: 串(理由) },
+    properties: { project: 串("项目名或客户名"), projectId: 串(), 目标: 串("进程名 / 出口 / 结局 / 下一步 / 终止"), 原因: 串("流失、丢单原因或异常备注"), 异常类别: 串(), 签约日期: 串("推进到订单时人明说的签约日期 YYYY-MM-DD，没说不填"), reason: 串(理由) },
     required: ["目标", "reason"],
     additionalProperties: false,
   },

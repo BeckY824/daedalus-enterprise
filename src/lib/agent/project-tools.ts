@@ -22,7 +22,8 @@ import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal, missingFields } from "./proposals";
-import { 认目标, 能判, 联系人可改, type 候选, type 项目卡Kind, type 验证步 } from "./project-proposals";
+import { 认签约日期 } from "@/lib/project/sign-date";
+import { 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡Kind, type 验证步 } from "./project-proposals";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
@@ -41,8 +42,8 @@ const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0,
 /** 一次最多给人挑几个 */
 const 候选上限 = 10;
 
-const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
-type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
+const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
+type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
 const 显项目名 = (p: 项目行) => 公海名打码(p.name, !!p.customer.pool);
 const 显客户 = (c: 项目行["customer"]) => 公海名打码(客户显名(c), !!c.pool);
 
@@ -210,7 +211,7 @@ export const 项目写工具: Tool[] = [
     name: "propose_project_node",
     description: `建议把一个项目推到某个进程、或定结局（线索流失 / 丢单 / 成功交付 / 异常状态）、或终止进程。只出建议卡，人确认后才改。\
 目标可以说进程名、出口（如「转商机」「丢单」）、「下一步」或「终止」。线索流失、丢单要写原因；异常状态要给异常类别（不知道就空着，卡上让人选）。`,
-    args: `{"project": "项目名或客户名", "projectId": "项目 id，知道就给，可空", "目标": "进程名 / 出口 / 结局 / 下一步 / 终止", "原因": "流失、丢单原因或异常备注，可空", "异常类别": "定异常状态时的类别，可空", "reason": "一句话理由"}`,
+    args: `{"project": "项目名或客户名", "projectId": "项目 id，知道就给，可空", "目标": "进程名 / 出口 / 结局 / 下一步 / 终止", "原因": "流失、丢单原因或异常备注，可空", "异常类别": "定异常状态时的类别，可空", "签约日期": "推进到订单时，人在话里明说了签约日期才填（YYYY-MM-DD，不能是未来），没说就空着，不要猜", "reason": "一句话理由"}`,
     async run(a, ctx) {
       const 目标 = str(a.目标, 20);
       if (!目标) return { summary: "没说推到哪", data: { error: "目标 必填：进程名、出口、结局、「下一步」或「终止」" } };
@@ -226,13 +227,16 @@ export const 项目写工具: Tool[] = [
       }
       const 类们 = (await 异常类别字典()).filter((c) => c.active).map((c) => c.name);
       const 类 = str(a.异常类别, 30);
+      // 聊天里明说了签约日期就预填；格式不对 / 未来的不收（卡上让人补）
+      const 日原 = str(a.签约日期, 20);
+      const 日 = 日原 && 认签约日期(日原, new Date()).ok ? 日原 : "";
       if (类 && !类们.includes(类)) return { summary: "异常类别不认得", data: { error: `没有异常类别「${类}」，可选：${类们.join(" / ")}` } };
       const 到of = new Map(能.map((x) => [x.p.id, x.认.ok ? x.认.到 : null]));
       // 判无效的预告：服务端按 改送市场复核 同一套判法算好带进卡（市场成员负责 / 待分配 / 仅记录用 = 照旧直接结束），前端不另判
       const 预告of = new Map<string, string>();
       for (const x of 能) if (x.认.ok && x.认.到.result === "线索流失") 预告of.set(x.p.id, await 算判无效预告(x.p));
-      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(预告of.has(p.id) ? { 判无效预告: 预告of.get(p.id) } : {}) }));
-      return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, reason: a.reason });
+      const 指 = 指向(能.map((x) => x.p), 找.露, (p) => ({ 到: 到of.get(p.id), 从阶段: p.phase, 从节点: p.node, ...(要填签约日期(p.phase, 到of.get(p.id), p.signDate) ? { 要签约日期: true } : {}), ...(预告of.has(p.id) ? { 判无效预告: 预告of.get(p.id) } : {}) }));
+      return 出卡(ctx, "project_node", 指.客户, { ...指.args, 目标, 原因: a.原因, 异常类别: 类, 异常类别们: 类们, 签约日期: 日, reason: a.reason });
     },
   },
   {

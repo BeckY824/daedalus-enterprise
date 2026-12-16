@@ -9,6 +9,7 @@
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
+import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
@@ -95,6 +96,10 @@ export type 项目卡 =
       从节点?: string;
       /** 服务端出卡时按 可判无效 / 创建人是销售 / 无效交给 算好的预告（lead-verify-terminate.ts 算判无效预告）：卡上只照写，不在前端另判；落库不看 */
       判无效预告?: 判无效预告值;
+      /** 出卡时服务端算好的：这一步是推进到订单、项目上还没有签约日期，卡上要出「签约日期」一格（落库那一步按库里此刻的样子再核，不信前端） */
+      要签约日期?: boolean;
+      /** 签约日期（YYYY-MM-DD，北京日）：聊天里明说了就预填，人能改；不能是未来 */
+      签约日期?: string;
     })
   | (项目Base & {
       kind: "project_followup";
@@ -210,6 +215,7 @@ export function buildProjectProposal(
   kind: 项目卡Kind,
   args: Record<string, unknown>,
   b?: { currency?: string },
+  现在: Date = new Date(),
 ): 项目卡结果 {
   const 候 = 收候选(args.候选);
   const 共 = {
@@ -226,9 +232,12 @@ export function buildProjectProposal(
     const 从阶段 = str(args.从阶段, 10);
     const 从节点 = str(args.从节点, 20);
     const 预告 = str(args.判无效预告, 12);
+    const 日 = str(args.签约日期, 20);
+    const 日认 = 日 ? 认签约日期(日, 现在) : null;
+    if (日认 && !日认.ok) return { ok: false, error: 日认.error };
     return {
       ok: true,
-      proposal: { ...共, kind, 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}), ...(从节点 ? { 从节点 } : {}), ...(预告们.includes(预告) ? { 判无效预告: 预告 as 判无效预告值 } : {}) },
+      proposal: { ...共, kind, ...(args.要签约日期 === true ? { 要签约日期: true } : {}), ...(日 ? { 签约日期: 日 } : {}), 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}), ...(从节点 ? { 从节点 } : {}), ...(预告们.includes(预告) ? { 判无效预告: 预告 as 判无效预告值 } : {}) },
     };
   }
 
@@ -328,6 +337,9 @@ export function buildProjectProposal(
   return { ok: true, proposal: { ...共, kind, 改 } };
 }
 
+/** 这一步要不要填签约日期：从别的阶段推进到订单（不含定结局）、项目上还没有。和 lib/project/db.ts 改节点里的签约关同一个条件（企业版才有项目这套） */
+export const 要填签约日期 = (从阶段: string | undefined, 到: 位置 | null | undefined, 已有: Date | null | undefined): boolean => !!到 && !到.result && 到.phase === "订单" && !!从阶段 && 从阶段 !== "订单" && !已有;
+
 /** 还差哪几样（空 = 能确认）。卡片拿它禁确认，落库那一步再兜一次 */
 export function 项目卡缺(p: 项目卡): string[] {
   const miss: string[] = [];
@@ -336,6 +348,8 @@ export function 项目卡缺(p: 项目卡): string[] {
     if (!p.目标 || !p.到) miss.push("去哪一步");
     if (p.到 && 要写原因(p.到.result) && !p.原因.trim()) miss.push("原因");
     if (p.到?.result === "异常状态" && !p.异常类别) miss.push("异常类别");
+    // 推进到订单没有签约日期：不填确认按不动（写明差「签约日期」，批量确认同样走这里）
+    if (p.要签约日期 && !p.签约日期) miss.push("签约日期");
   }
   if (p.kind === "project_followup") {
     // 只有空白 / 零宽字符的同空（同 记沟通卡 add_followup、框上「请填写沟通内容」的 hasVisibleText，11-26）
