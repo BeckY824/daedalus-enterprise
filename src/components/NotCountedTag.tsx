@@ -29,3 +29,12 @@ export function 提醒未计入(res: unknown, 名?: string, 内容?: string | nu
   记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}) });
   return true;
 }
+
+/**
+ * 回收预警「记一条沟通」专用（审后修 8）：这个入口旁边是项目超时回收的「还剩 N 天」，回收不看有效沟通，
+ * 所以不能说「不会重置超时计时」——只认服务端回的「超时短沟通」（超时未跟进计时中的线索，E-259），三态那条（短沟通 / 未计入）一律不弹
+ */
+export function 提醒超时未计入(res: unknown, 名?: string, 内容?: string | null): boolean {
+  const 超 = res && typeof res === "object" && "超时短沟通" in res ? (res as { 超时短沟通: unknown }).超时短沟通 : undefined;
+  return 超 === undefined ? false : 提醒未计入({ 超时短沟通: 超 }, 名, 内容);
+}

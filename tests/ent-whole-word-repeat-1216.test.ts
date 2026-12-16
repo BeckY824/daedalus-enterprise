@@ -1,7 +1,7 @@
 /** T-0460 审后修 1：整词重复只判短单元反复凑字，长句 / 一遍就够门槛的不误伤。时钟注入。 */
 import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
-import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 提醒未计入, 提醒超时未计入 } from "@/components/NotCountedTag";
 import { 看未计入, 知道了, 内容摘要 } from "@/lib/not-counted-dialog";
 import { 无效沟通原因of, 默认占位词, 判沟通无意义, 首条状态of, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
 
@@ -68,5 +68,20 @@ describe("审后修 7：SwapBar 同一行的按钮（含重试、取消）手机
     expect(行).toBeTruthy();
     expect(行).toMatch(/\.pbat-swap-note > button \{ min-height: 40px;/);
     expect(行).toMatch(/min-width: 40px/);
+  });
+});
+
+describe("审后修 8：回收预警入口只认超时短沟通", () => {
+  it("只有三态那句 / 未计入 = 不弹；有超时短沟通 = 弹", () => {
+    知道了();
+    expect(提醒超时未计入({ ok: true, 短沟通: "整词重复" })).toBe(false);
+    expect(提醒超时未计入({ ok: true, 未计入: "凑字" })).toBe(false);
+    expect(看未计入()).toHaveLength(0);
+    expect(提醒超时未计入({ ok: true, 超时短沟通: "整词重复" }, undefined, "测试测试测试")).toBe(true);
+    expect(看未计入().map((c) => c.内容)).toEqual(["测试测试测试"]);
+    知道了();
+  });
+  it("回收预警入口源码用的是专用函数", () => {
+    expect(readFileSync("src/app/(app)/overview/BoardTodos.tsx", "utf8")).toMatch(/提醒超时未计入\(r, undefined, 内容\)/);
   });
 });
