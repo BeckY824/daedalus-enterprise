@@ -15,6 +15,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
+import { runQuery } from "@/lib/report-run";
 
 const 年 = 2099;
 const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));
@@ -60,5 +61,16 @@ describe("沟通数三处同一口径（269-5）：挂项目的算、没挂项�
     const 搜 = (await 以谁的身份(老板, () => 工具("search_followups").run({ keyword: "预算" }, ctx()))).data as { 总数: number };
     const 组 = (await 以谁的身份(老板, () => 工具("query_records").run({ 表: "跟进记录", 分组: "类型" }, ctx()))).data as { 分组?: { 条数: number }[] };
     expect([回.跟进笔数, 搜.总数, (组.分组 ?? []).reduce((a, g) => a + g.条数, 0)]).toEqual([2, 2, 2]);
+  });
+});
+
+describe("报表 followups_count 与三处同口径（274-1）", () => {
+  const 数 = async () => (await runQuery({ metric: "followups_count", groupBy: "sales", from: null, to: null }, DEFAULT_BUSINESS)).reduce((a, r) => a + r.value, 0);
+  it("设起算日：只数挂项目的 1 条，按销售分组合计也是 1", async () => {
+    expect(await 数()).toBe(1);
+  });
+  it("不设起算日：2 条", async () => {
+    await setSetting(统计起算key, ""); invalidateSettingsCache(); 忘掉企业版范围();
+    expect(await 数()).toBe(2);
   });
 });

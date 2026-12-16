@@ -65,3 +65,36 @@ describe("269-2 本月赢单说明跟 sp.ss", () => {
     expect((await 以(管, () => 读项目列表(管 as never, { f: "no-sign-date", ss: "1" } as never))).行.length).toBe(1);
   });
 });
+
+describe("274-2 本月赢单那一支不数公海要去掉：在公海、负责人还在的本月进订单没填一单也算暂按", () => {
+  const 本月 = 日("2001-05-15");
+  const 名单没填 = () => prisma.project.count({ where: { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: 日("2001-05-01"), lt: 日("2001-06-01") } } } } });
+  beforeEach(async () => {
+    const id = await 建("公海里留痕没填", "2001-05-04");
+    await 留痕(id);
+    await prisma.project.update({ where: { id }, data: { pooledAt: 日("2001-05-12") } });
+  });
+  it("销售本人：暂按 = 名单里没填的行数", async () => {
+    const 名 = await 名单没填();
+    expect(名).toBe(3);
+    expect((await 以(甲, () => 数没填签约两类(甲, { 人: 甲.id, 本月赢单: 本月, 按起算: false }))).暂按).toBe(名);
+  });
+  it("管理员带 ownerId：暂按 = 名单里没填的行数", async () => {
+    const 名 = await 名单没填();
+    expect((await 以(管, () => 数没填签约两类(管, { 人: 甲.id, 本月赢单: 本月, 按起算: false }))).暂按).toBe(名);
+  });
+});
+
+describe("274-3 读签约日期Action：看不到的项目读不到日期", () => {
+  it("别人名下的项目：非负责人销售读到 日期 null、没有进订单记录；负责人能读到", async () => {
+    const { 读签约日期Action } = await import("@/app/(app)/projects/sign-date-actions");
+    const 乙 = await 造人("s2", "测试销售乙", "SALES", "sales");
+    const id = await 建("甲的有日期订单", "2001-05-03");
+    await 留痕(id);
+    await prisma.project.update({ where: { id }, data: { signDate: 日("2001-05-08") } });
+    忘掉企业版范围();
+    expect(await 以(乙, () => 读签约日期Action(id))).toMatchObject({ ok: true, 日期: null, 有进订单记录: false });
+    const 甲读 = (await 以(甲, () => 读签约日期Action(id))) as { 日期: string | null };
+    expect(甲读.日期).toBe("2001-05-08");
+  });
+});

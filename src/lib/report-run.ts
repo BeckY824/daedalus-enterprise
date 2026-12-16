@@ -22,7 +22,7 @@ import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
-import { 统计起算条件, 统计起算客户条件 } from "./enterprise/stats-start";
+import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
@@ -148,9 +148,11 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
     );
   }
 
+  // 274-1：沟通条数的起算和全系统一份（统计起算沟通条件：挂项目按项目建档日、没挂按客户建档日），客户筛只带客户页原筛选
+  const 沟通起算 = await 统计起算沟通条件();
   const followUps = await prisma.followUp.findMany({
     // 沟通条数默认只算有效沟通（P-沟通-16；无效的另有统计，不进报告里的条数）
-    where: { ...dateWhere("occurredAt", spec), ...只算有效, ...(customerWhere ? { customer: { is: customerWhere } } : {}) },
+    where: { AND: [{ ...dateWhere("occurredAt", spec), ...只算有效, ...(原客户筛 ? { customer: { is: 原客户筛 } } : {}) }, ...(沟通起算 ? [沟通起算] : [])] },
     select: { occurredAt: true, type: true, owner: { select: { id: true, name: true } } },
   });
   return sumRows(
