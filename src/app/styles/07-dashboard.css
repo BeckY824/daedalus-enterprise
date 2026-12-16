@@ -283,7 +283,7 @@
 .pbat-swap-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; max-width: 100%; color: var(--text-muted); }
 .pbat-swap-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pbat-swap-note > button { flex: none; white-space: nowrap; }
-@media (max-width: 767px) { .pbat-swap-note { align-items: center; } .pbat-swap-note > .pbat-swap-all, .pbat-swap-note > .pbat-swap-undo { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; } }
+@media (max-width: 767px) { .pbat-swap-note { align-items: center; } .pbat-swap-note > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; } }
 .pbat-tag-warn { flex: none; color: var(--warning-text); background: var(--warning-bg); }
 .pbat-edit { flex: none; white-space: nowrap; }
 .pbat-chev { font-size: var(--fs-min); transition: transform var(--t-fast) var(--ease); }

@@ -1,4 +1,5 @@
 /** T-0460 审后修 1：整词重复只判短单元反复凑字，长句 / 一遍就够门槛的不误伤。时钟注入。 */
+import { readFileSync } from "node:fs";
 import { describe, it, expect } from "vitest";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 看未计入, 知道了, 内容摘要 } from "@/lib/not-counted-dialog";
@@ -57,5 +58,15 @@ describe("审后修 6：弹窗每条带内容前 12 个字", () => {
     提醒未计入({ ok: true, 短沟通: "整词重复" }, undefined, "哈哈哈哈哈哈");
     expect(看未计入().map((c) => c.内容)).toEqual(["测试测试测试测试测试测试…", "哈哈哈哈哈哈"]);
     知道了();
+  });
+});
+
+describe("审后修 7：SwapBar 同一行的按钮（含重试、取消）手机上都 ≥40", () => {
+  it("手机宽度规则覆盖该行全部按钮，不只是「一起换 / 只换这一张」", () => {
+    const css = readFileSync("src/app/styles/07-dashboard.css", "utf8");
+    const 行 = css.split("\n").find((l) => l.includes("max-width: 767px") && l.includes(".pbat-swap-note > button"));
+    expect(行).toBeTruthy();
+    expect(行).toMatch(/\.pbat-swap-note > button \{ min-height: 40px;/);
+    expect(行).toMatch(/min-width: 40px/);
   });
 });
