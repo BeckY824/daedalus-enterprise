@@ -17,7 +17,7 @@ import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
@@ -41,7 +41,7 @@ export type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文
 export type 项目卡落库 =
   /** 推进：这张卡写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
   /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」）、项目沟通卡的卡点没发出去那句，卡上落印下面一行 */
-  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
+  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
   | { ok: false; error: string };
 
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
@@ -75,10 +75,10 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const 撤销 = 留痕成 ? done.撤销 : undefined;
   // 画像项：分派始终算出；原来只有可撤时才给卡片（卡上「退回」按钮凭它出），粘贴直写第二步要照实拼回执，带了来源就给
   const 给画像项 = done.画像项 && (撤销 || 选项?.来源);
-  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
+  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string } | { ok: false; error: string };
 
 async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
@@ -129,7 +129,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 短话 = 短沟通话of(结)?.replace(/^已保存。/u, "");
       // 卡点没发出去那句卡上也说（原来只进 message，卡上看不见）：和短沟通那句同一行提示（落印下面 prop-done-hint）
       const 卡上提示 = [没发话, 短话].filter(Boolean).join("；");
-      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}) };
+      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}) };
     }
     case "blocker_resolve": {
       const 卡点 = await prisma.entBlocker.findUnique({ where: { id: p.targetId }, select: { projectId: true } });

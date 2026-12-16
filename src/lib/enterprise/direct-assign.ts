@@ -16,6 +16,7 @@
  * - 记完照分配通知末尾那样推一次「快轮到」（notice-sources 分配后估算推送），排位跟着变
  * - 只是顺带记数：读写出错只打日志、不连累已经建好的客户和项目（同通知）
  */
+import { 当前时段 } from "./assign-slot";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { 看全部 } from "@/lib/team-scope";
@@ -70,7 +71,7 @@ async function 写一条(me: { id: string }, projectId: string, org: 组织): Pr
   const kind = "营销" as const;
   const [企划算数, way] = await Promise.all([getSetting<boolean>(企划线索计数key), 分配方式叫法(0)]);
   await prisma.entLeadAssign.create({
-    data: { projectId, toUserId: ownerId, fromUserId: me.id, byUserId: me.id, line, kind, counted: 计不计数(kind, 企划算数), month: 月份(), way },
+    data: { projectId, toUserId: ownerId, fromUserId: me.id, byUserId: me.id, line, kind, counted: 计不计数(kind, 企划算数), month: 月份(), way, slot: await 当前时段() },
   });
   return true;
 }

@@ -4,6 +4,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 关着可开票格of } from "@/lib/project/invoice-closed";
 /* 项目金额总览卡（1217A-179）：各角色看到哪几格、哪几格能改、关着不变、回款%、手机 390 宽。数据都是编的，不涉日期时钟 */
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
@@ -18,7 +19,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}}; export const 手填回款汇率=f,重取回款汇率=f;`);
+  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}}; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};"));
   stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
   stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
@@ -328,6 +329,71 @@ describe("项目金额总览卡", () => {
       // 点得到：定金金额的笔点开出框
       await page.locator('[data-testid="proj-amount-card"]').getByRole("button", { name: "改定金金额" }).click();
       await page.locator('[data-testid="proj-amount-card"]').getByLabel("定金金额").first().waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+});
+
+/* 1217A-211：「财务管理」关着，可开票金额由服务端算好给（成交钱.关着可开票），界面只摆；金额、币种、悬停文字和 196 之前页面自己算的那份一字不差 */
+const 底子 = { contractAmount: 80000 as number | null, contractCurrency: "CNY", currency: "CNY", brokerFee: 1000, otherFee: null as number | null, invoiceAmountOverride: null as number | null };
+const 关着数据 = (x: Partial<typeof 底子>) => { const 行 = { ...底子, ...x }; return { ...去结算(角色们.财务名单.数据), 可开票手改: 行.invoiceAmountOverride, 成交钱: { ...成交钱, contractAmount: 行.contractAmount, brokerFee: 行.brokerFee, otherFee: 行.otherFee, 关着可开票: 关着可开票格of(行, undefined) } }; };
+const 抄可开票 = async (page: 页) => { const 行 = page.locator(".proj-side .proj-info-row", { has: page.locator(".proj-info-k", { hasText: /^可开票金额$/ }) }); return [((await 行.innerText()).replace(/\s+/g, " ")).trim(), await 行.locator("[data-tip]").first().getAttribute("data-tip").catch(() => null)]; };
+const 钱组和主干 = (page: 页) => page.evaluate(() => Array.from(document.querySelectorAll(".proj-side .proj-info-row")).map((r) => `${(r.querySelector(".proj-info-k")?.textContent ?? "").trim()}｜${(r as HTMLElement).innerText.replace(/\s+/g, " ").trim()}｜${Array.from(r.querySelectorAll("[data-tip]")).map((e) => e.getAttribute("data-tip")).join("；")}`));
+
+const 串 = "X".repeat(90);
+/* 关着、没有结算时整张详情「钱组和主干」逐行的文字和悬停：除可开票那行（服务端给）外，行行和 196 之前一样（红的那次在 HEAD 上抄出，逐行核过） */
+const GOLDEN: string[] = [
+  `客户｜客户 超 超长客户名${串} ${"某某超长公司名有限公司".repeat(4)}｜`,
+  `来源线索｜来源线索 线索${串}（2000-10-01 转入）｜`,
+  "联系人｜联系人 张三 · 采购总监兼华东大区负责人｜",
+  "级别｜级别 A 重点｜",
+  "金额｜金额 ¥ 1,234,567.89｜",
+  "定金金额｜定金金额 ¥ 5,000｜",
+  "合同金额｜合同金额 ¥ 80,000｜",
+  "居间费｜居间费 ¥ 1,000｜",
+  "其他费用｜其他费用 —｜",
+  "可开票金额｜可开票金额 ¥ 79,000｜合同金额 − 居间费 − 其他费用",
+  "当前回款｜当前回款 ¥ 50,000｜",
+  "需求描述｜需求描述 —｜",
+  "已开票｜已开票 未开票｜未开票",
+  "预计成交｜预计成交 2000-12-01｜",
+  "已立项｜已立项 28 天｜",
+  "项目来源｜项目来源 —｜",
+  `区域｜区域 深圳市${"市".repeat(30)} · 广东省 南山区 科技园${串}｜`,
+  "历史｜历史 乙、丙｜",
+  "下一步｜下一步 2000-11-01｜",
+  "备注｜备注 —｜",
+  "｜组长甲 项目负责人｜",
+  `｜组员${串} 选角色 移出｜`,
+];
+describe("财务管理关着：可开票金额由服务端给（1217A-211）", () => {
+  it("普通 / 手改 / 负数 / 合同金额没填：金额和悬停文字和旧样一字不差", async () => {
+    const { page, errors } = await open();
+    try {
+      // 80000 − 1000 − 0；悬停是算式
+      await 摆(page, 关着数据({}));
+      expect(await 抄可开票(page)).toEqual(["可开票金额 ¥ 79,000", "合同金额 − 居间费 − 其他费用"]);
+      // 财务手改：以手改值为准，标「已手改」，悬停是手改说明
+      await 摆(page, 关着数据({ invoiceAmountOverride: 70000 }));
+      expect(await 抄可开票(page)).toEqual(["可开票金额 ¥ 70,000（已手改）", "财务手改过，以手改值为准"]);
+      // 费用超过合同金额：照实写负数，悬停提醒核对
+      await 摆(page, 关着数据({ contractAmount: 500, brokerFee: 800, otherFee: 100 }));
+      expect(await 抄可开票(page)).toEqual(["可开票金额 -¥ 400", "费用超过合同金额，请核对"]);
+      expect(await page.locator(".proj-side .inv-neg").count()).toBe(1);
+      // 合同金额没填：算不出，写待填
+      await 摆(page, 关着数据({ contractAmount: null }));
+      expect((await 抄可开票(page))[0]).not.toMatch(/¥/);
+      expect(await page.locator(".proj-side .inv-neg").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
+  it("关着时整张详情的钱组和主干渲染逐字固定（只有可开票那一行是服务端给的）", async () => {
+    const { page, errors } = await open();
+    try {
+      await 摆(page, 关着数据({}));
+      await page.locator(".proj-side").waitFor();
+      expect(await 钱组和主干(page)).toEqual(GOLDEN);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 120_000);

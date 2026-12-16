@@ -9,7 +9,7 @@ import { useRef, useState } from "react";
 import { Button, Tooltip } from "antd";
 import { useRouter } from "next/navigation";
 import { 超限说明 } from "@/lib/attachment-rules";
-import { 凭证accept, 凭证不收说明, 传凭证失败话 } from "@/lib/project/proof-card";
+import { 凭证accept, 凭证不收说明, 传凭证失败话, 按扩展认 } from "@/lib/project/proof-card";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 退回原因选项, 原因其他设定 } from "@/lib/project/proof-card";
 import { 列凭证Action, 删凭证Action, 退回凭证Action } from "./proof-actions";
@@ -19,10 +19,7 @@ type 文 = { id: string; name: string; mime: string; size: number; 删得了: bo
 /** 没传上的一张：可重试 = 服务端拒、断网（再点一次可能就过）；格式不对、太大要换文件，重试没用，只列出来 */
 type 没传上 = { file: File; 原因: string; 可重试: boolean };
 
-export const 按扩展认 = (名: string): string => {
-  const e = /\.([a-z0-9]+)$/i.exec(名)?.[1]?.toLowerCase();
-  return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
-};
+export { 按扩展认 };
 
 export function ProofFiles({ 挂, projectId, 数, 被退回 = 0, 能传, 能看 = true, 名 = "凭证" }: { 挂: 挂; projectId: string; /** 全部凭证个数（含被退回的） */ 数: number; /** 其中被退回的个数 */ 被退回?: number; 能传: boolean; 能看?: boolean; 名?: string }) {
   const router = useRouter();

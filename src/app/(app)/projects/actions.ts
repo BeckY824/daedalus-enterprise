@@ -112,7 +112,7 @@ import { 字典定义, 项目画像项, 认跟进方式, 选的原因 } from "@/
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
-import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
+import { 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
@@ -133,7 +133,7 @@ function 刷新项目(projectId?: string, customerId?: string) {
 }
 
 /** 要传附件：弹窗里给首条沟通挑了截图 / 附件（11-18）。交了 true 才回一张附件票（lib/enterprise/first-follow-ticket.ts），建好由浏览器凭票接着传 */
-export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
+export type 建档向导输入 = { 客户: CustomerInput; 联系人: 向导联系人; 项目: 向导项目; 跟进: 向导跟进; 要传附件?: boolean; /** 首条沟通挑的附件类型（附件建好后才传，不算有效沟通的判断要带上） */ 附件摘要?: 沟通附件; /** 首页 AI 线索卡交 true：卡上已让人勾过区域去处，项目所在地没勾就不跟客户国家走（T-0251） */ 卡上已选区域?: true; /** 建档向导页自己交 true：保存被拦（号码 / 客户名撞上）记的台账行 entry = 建档向导，确认卡「是」要核材料；首页 AI 卡不交 */ 向导页?: true };
 
 /**
  * 同一号码 30 天内第二次新建（E-850 v1）：拦下，转新建人直属上级审批（24 小时没处理转总管理）；批准后同一人同一号码 30 天内可重新提交。
@@ -430,7 +430,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 去 = 企业版() && !分了?.转走 ? (await 项目链接们(me, [建了.projectId!])).get(建了.projectId!) : undefined;
     // 建档成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条有效 30 / 60 / 90，钟点服务端算好（跨 22:00 / 周末 / 节假日写顺延后的）；指定给别人 / 自动分配走了的不写
     const 起话 = 企 && !分了?.转走 ? await 起链话([建了.projectId!]) : null;
-    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}) };
+    return { ok: true as const, customerId: r.id, projectId: 建了.projectId!, ...(企业版() ? { contactId: 建了.contactId ?? null } : {}), ...(分了 ?? {}), ...(起话 ? { 提示: [分了?.提示, 起话].filter(Boolean).join("；") } : {}), ...(附件票 ? { 附件票 } : {}), ...(去 && !去.startsWith("/projects/") ? { 去 } : {}), ...(await 首条未计入(建了.followUpId, 规整附件摘要(输入.附件摘要))) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -606,7 +606,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   const 起话 = 企 && !r.转走 && !("终止了" in r && r.终止了) && 建了.projectId ? await 起链话([建了.projectId]) : null;
   const 提示 = [r.提示, 起话].filter(Boolean).join("；");
   const 去向 = { ...(提示 ? { 提示 } : {}), ...(r.转走 ? { 转走: true } : {}) };
-  return { ok: true as const, customerId: r.id, projectId: null, ...(企 ? { contactId: 建了.contactId ?? null } : {}), ...去向, ...(附件票 ? { 附件票 } : {}) };
+  return { ok: true as const, customerId: r.id, projectId: null, ...(企 ? { contactId: 建了.contactId ?? null } : {}), ...去向, ...(附件票 ? { 附件票 } : {}), ...(await 首条未计入(建了.followUpId, 规整附件摘要(输入.附件摘要))) };
 }
 
 /** 改节点。进异常状态时带上异常类别（必选）和备注（可空）；企业版点线索流失、丢单时 备注 = 原因（必填） */
@@ -1511,8 +1511,8 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
     }
     // 这条不算有效沟通，回原因给前端一句轻提示（不拦）：线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；
     // 不然按客户三态（C12，三态关着不查库）。两句只出一句，超时那句为准
-    const 超时短沟通 = r.ok ? await 超时短沟通提示(r.followUpId) : null;
-    const 短沟通 = r.ok && !超时短沟通 ? await 短沟通提示(r.followUpId).catch(() => null) : null;
+    const 超时短沟通 = r.ok ? await 超时短沟通提示(r.followUpId, new Date(), 规整附件摘要(附件摘要)) : null;
+    const 短沟通 = r.ok && !超时短沟通 ? await 短沟通提示(r.followUpId, 规整附件摘要(附件摘要)).catch(() => null) : null;
     return r.ok ? { ok: true as const, followUpId: r.followUpId, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.推前 ? { 推前: r.推前 } : {}), ...卡点结果, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}),
       ...(r.下次计划id ? { 下次计划id: r.下次计划id, 下次回访: r.下次回访 } : {}), ...(r.下次没排 ? { 下次没排: r.下次没排 } : {}) } : r;
   } catch (e) { return 不在了(e); }
@@ -1809,7 +1809,7 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
     // 页面必须带「打开时看到的」：没带 = 当对不上（防旧页面、脚本绕过去盖掉别人刚改的），由 填结算 回「填数对不上话」
     const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
-    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, ...(r.汇率话 ? { 汇率话: r.汇率话 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
 

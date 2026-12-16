@@ -6,7 +6,7 @@
  * 只在凭证开着、且有权看合同金额的人面前由 load.ts 给数据（p.凭证卡），关着整块不存在。
  * 「能写」旗已含口径 ①（录不录金额）③（结算确认后财务能不能改），界面只认旗；服务端 proof-actions.ts 再判一遍。
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Checkbox, DatePicker, Input, InputNumber, Select } from "antd";
 import dayjs from "dayjs";
@@ -23,6 +23,7 @@ import { 计数题 } from "./ProjectFold";
 import { ProofFiles, 按扩展认 } from "./ProofFiles";
 import { 超限说明 } from "@/lib/attachment-rules";
 import { 凭证不收说明 } from "@/lib/project/proof-card";
+import { useInvoiceQueue, 取下一张发票, 清发票队 } from "./invoice-handoff";
 import { 建发票Action, 改发票Action, 作废发票Action, 列凭证Action } from "./proof-actions";
 
 export { 发票卡落点 };
@@ -53,9 +54,12 @@ const 还差of = (d: 草稿, 录金额: boolean): string[] => [
 ];
 const 已录行字 = (x: 已录项) => `「${x.订单名}」${x.在回收站 ? "（在回收站）" : ""}${x.在公海 ? "（在公海）" : ""} · 登记人 ${x.登记人}`;
 
-function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void }) {
+function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别用, 默认币, 换文件, 带入 }: { 值: 草稿; 改: (d: 草稿) => void; 做: (标记?: string) => Promise<提交结果>; 取消: () => void; 录金额: boolean; 存字: string; /** 新增时才有「上传发票自动填」；改已有发票不摆 */ 识别用?: boolean; 默认币?: string; 换文件?: (f: File | null) => void; /** 从「上传附件」带来的发票文件：打开表单就送去识别（只送一次） */ 带入?: File | null }) {
   const 拒 = useFormReject(无格表, 无格对照);
   const 识 = useInvoiceOcr({ 值, 改值, 默认币: 默认币 ?? 值.币, 录金额, 换文件 });
+  const 已带入 = useRef(false);
+  const 选带入 = 识.选;
+  useEffect(() => { if (带入 && !已带入.current) { 已带入.current = true; void 选带入(带入, true); } }, [带入, 选带入]);
   const 改 = (d: 草稿) => { 拒.清(); 识.摸(值, d); 改值(d); };
   const 还差 = 还差of(值, 录金额);
   const 缺 = 还差.length > 0;
@@ -118,6 +122,7 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
   const router = useRouter();
   const [问后果, 后果框] = useConsequence();
   const [新, set新] = useState<草稿 | null>(null);
+  const [带入, set带入] = useState<File | null>(null);
   const [改中, set改中] = useState<{ id: string; 值: 草稿 } | null>(null);
   // 新增时选的发票文件：保存成功后交给那张票的附件区自动上传（只传一次）；取消新增就不传
   const 选的文件 = useRef<File | null>(null);
@@ -166,7 +171,23 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
     if (原因 == null) { 改待传(项.k, () => null); router.refresh(); }
     else 改待传(项.k, (x) => ({ ...x, 状态: "没传上", 原因: 原因 as string }));
   }
-  const 关新 = () => { 选的文件.current = null; set新(null); };
+  const [没录话, set没录话] = useState<string | null>(null);
+  const 关新 = () => { if (带入) set没录话(`「${带入.name}」这张发票没录，文件也没存`); 选的文件.current = null; set带入(null); set新(null); };
+  // 「上传附件」里选了「发票」的文件排在这里：卡空着（没开新增 / 改）就取下一张，打开新增表单、送去识别（T-0498）
+  const 待录数 = useInvoiceQueue(数据.projectId);
+  useEffect(() => {
+    if (!待录数 || 新 || 改中 || !数据.能写) return;
+    // 下一拍再取（不在 effect 本体里 setState）；卸载 / 状态又变了就作废
+    const t = setTimeout(() => {
+      const f = 取下一张发票(数据.projectId);
+      if (!f) return;
+      选的文件.current = f;
+      set带入(f);
+      set新(新草稿(数据.默认币));
+      document.getElementById(发票卡落点)?.querySelector<HTMLButtonElement>('.proj-fold-btn[aria-expanded="false"]')?.click();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [待录数, 新, 改中, 数据.能写, 数据.projectId, 数据.默认币]);
   async function 问作废(i: 发票卡条) {
     await 问后果({
       题: "作废这张发票",
@@ -225,13 +246,13 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
       {数据.锁话 && <div role="status" className="pi-lock" data-testid="invoice-lock">{数据.锁话}</div>}
       {数据.能写 && !新 && !改中 && <Button className="pi-add" data-testid="invoice-add" onClick={() => { 选的文件.current = null; set新(新草稿(数据.默认币)); }}>新增发票</Button>}
       {数据.能写 && 新 && (
-        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 换文件={(f) => { 选的文件.current = f; }}
+        <InvoiceForm 值={新} 改={set新} 录金额={录} 存字="保存" 识别用={数据.识别开} 默认币={数据.默认币} 带入={数据.识别开 ? 带入 : null} 换文件={(f) => { 选的文件.current = f; }}
           做={async (标记) => {
             const 文件 = 选的文件.current;
             const r = await 收(await 建发票Action(数据.projectId, 提交of(新, 录, 标记)));
             if (r.ok) {
               const id = (r as { id?: string }).id;
-              选的文件.current = null; set新(null);
+              选的文件.current = null; set带入(null); set新(null);
               if (文件) {
                 const 项: 待传项 = { k: id ?? `无号${++待传序.current}`, id: id ?? "", file: 文件, 号: 新.号.trim(), 状态: "传中", 原因: "" };
                 set待传们((l) => [...l, 项]);
@@ -242,6 +263,11 @@ export function ProjectInvoiceCard({ 数据 }: { 数据: 发票卡数据 }) {
           }}
           取消={关新} />
       )}
+      {数据.能写 && 新 && 带入 && !数据.识别开 && <div className="muted pi-handoff" role="status" data-testid="invoice-handoff-note">已带上文件「{带入.name}」，保存发票后自动作为附件上传</div>}
+      {数据.能写 && 待录数 > 0 && (
+        <div className="muted pi-handoff" role="status" data-testid="invoice-queue-left">还有 {待录数} 张待录<Button type="link" size="small" data-testid="invoice-queue-clear" onClick={() => { 清发票队(数据.projectId); set没录话(`剩下的 ${待录数} 张发票都没录，文件也没存`); }}>都不录了</Button></div>
+      )}
+      {没录话 && !新 && <div className="muted pi-handoff" role="status" data-testid="invoice-skip-note">{没录话}</div>}
       {待传们.some((x) => x.状态 === "传中") && (
         <div role="status" className="pi-attach-pending pf-err is-busy" data-testid="invoice-attach-uploading">
           {待传们.filter((x) => x.状态 === "传中").map((x) => (

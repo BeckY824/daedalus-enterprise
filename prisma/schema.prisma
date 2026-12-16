@@ -1231,8 +1231,10 @@ model Project {
   entPayments   EntProjectPayment[]
   /// 多份合同（金额第二刀 A 单）：项目随删随级联；开关关着时不读，见 lib/project/contracts-db.ts
   entContracts  EntProjectContract[]
+  fxRows        EntProjectFx[]
   /// 发票（金额第二刀 A 单）
   entInvoices   EntProjectInvoice[]
+  feeValues     EntProjectFeeValue[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -1706,9 +1708,13 @@ model EntLeadAssign {
   counted    Boolean  @default(true)
   /// YYYY-MM（业务钟：企业版北京时间），按月清零就是只数本月这一格
   month      String
+  /// 分配那一刻的时段：日常 / 夜间 / 休息日（lib/enterprise/assign-slot.ts，分配时记下、不事后按日历推）。
+  /// 非日常的条数占额度、不占轮次：排序时日常不数它们。迁移前的老行默认日常
+  slot       String   @default("日常")
   createdAt  DateTime @default(now())
 
   @@index([toUserId, month])
+  @@index([toUserId, counted, slot, createdAt])
   @@index([fromUserId])
   @@index([leadId])
   @@index([projectId])
@@ -2001,6 +2007,61 @@ model EntProjectInvoice {
 
   @@index([projectId])
   @@index([invoiceNo])
+}
+
+/// 赢单日汇率（1217A-191，Even E-1157 / E-1149 / E-1146）：项目进订单那天按币种取一次，一个项目一个币种一行；合同金额、结算金额折人民币用它。回款汇率是另一套（按款到日），两套不混。
+/// rate 空 = 没取到 / 没录（汇率没录，不进合计）；source = auto 自动取 | manual 财务录；confirmedAt 有值 = 财务已确认并锁定（改走撤销结算确认，系统管理员）。随「回款汇率」开关，关着不读不写。
+model EntProjectFx {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency      String
+  /// 1 单位外币折多少人民币
+  rate          Float?
+  /// 进订单那天（北京日 YYYY-MM-DD，请求日）
+  day           String
+  /// 实际取到的那天（周末假日往前回退时和 day 不同）
+  rateDay       String?
+  source        String    @default("auto")
+  /// 手录 / 覆盖自动取到的值时必填的原因；只确认自动取到的不填
+  manualReason  String?
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([projectId, currency])
+}
+
+/// 自定义费用字段定义（可开票算法，1217A-187，迁移 20261216010000）：名称、顺序、启停、谁能填 / 谁能看。只增表，停用不删（历史值照旧能看）
+model EntCustomFeeField {
+  id        String   @id @default(cuid())
+  name      String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  /// 谁能填：业务角色 key 的 JSON 数组，必选至少一个（服务端拒空）
+  fillRoles String
+  /// 谁能看：null = 同项目金额可见范围；有值 = 业务角色 key 的 JSON 数组（仍要先能看到这个项目的金额）
+  viewRoles String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  values    EntProjectFeeValue[]
+}
+
+/// 每个项目每个自定义字段一格的值（金额、币种，默认人民币）；没有行 = 没填 = 按 0
+model EntProjectFeeValue {
+  id        String            @id @default(cuid())
+  fieldId   String
+  field     EntCustomFeeField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Float?
+  currency  String            @default("CNY")
+  updatedById String?
+  updatedAt DateTime          @updatedAt
+
+  @@unique([fieldId, projectId])
+  @@index([projectId])
 }
 
 /// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口

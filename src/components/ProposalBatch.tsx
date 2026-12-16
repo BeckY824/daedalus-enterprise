@@ -1,5 +1,6 @@
 "use client";
 
+import { 批开始, 批结束 } from "@/lib/not-counted-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
@@ -88,6 +89,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     if (!能确认) return;
     const 这批 = 选中.slice();
     set忙("写入");
+    批开始(); // 这批里不算有效的沟通攒着，写完一起弹一次（T-0460）
     /** 按 提交() 的返回值认失败的那几张：渲染时的状态这会儿还没更新，靠不住 */
     const 败: string[] = [];
     try {
@@ -104,6 +106,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       }
     } finally {
       set忙(null);
+      批结束();
     }
     // 没勾的不动：留着待确认，人可以接着勾、接着确认；只有点「全部忽略」才算忽略
     set展开(new Set(败));
