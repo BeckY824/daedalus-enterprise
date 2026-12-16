@@ -346,32 +346,23 @@ export function 按行造词表(行们: readonly { key: string; value: string }[
       return 默认;
     }
   };
-  // 二期启用时刻：只读，不写库（读路径不带副作用）。没存 / 存坏了 = null = 二期未启用；上线前由 scripts/ent-meaningless-p2-start.ts 预写
-  let 起: Date | null = null;
-  const 起行 = 行们.find((x) => x.key === 二期起键);
-  if (起行) {
-    try {
-      const d = new Date(JSON.parse(起行.value));
-      if (!Number.isNaN(d.getTime())) 起 = d;
-    } catch { /* 存坏了：当未启用 */ }
-  }
+  // 启用时刻（二期起 / 整词起 / 首条起）：只读，不写库（读路径不带副作用）。没存 / 存坏了 = null = 未启用；上线前由 scripts/ent-meaningless-p2-start.ts 等预写
+  const 读时刻 = (键: string): Date | null => {
+    const 行 = 行们.find((x) => x.key === 键);
+    try { const d = new Date(JSON.parse(行?.value ?? "null")); return 行 && !Number.isNaN(d.getTime()) ? d : null; } catch { return null; }
+  };
+  const 起 = 读时刻(二期起键);
   // 敷衍词表、二期启用时刻挂在数组上但不可枚举：比较、序列化都只看占位词本身
   const 表 = Object.defineProperty([...读(占位词键, 默认占位词)], "敷衍", { value: 读(敷衍词键, 默认敷衍词), enumerable: false });
   Object.defineProperty(表, "二期起", { value: 起, enumerable: false });
-  // 整词重复启用时刻（T-0460）：同二期起，只读不写；没存 / 存坏了 = 不启用
-  let 整起: Date | null = null;
-  const 整起行 = 行们.find((x) => x.key === 整词起键);
-  if (整起行) { try { const d = new Date(JSON.parse(整起行.value)); if (!Number.isNaN(d.getTime())) 整起 = d; } catch { /* 存坏了：当未启用 */ } }
-  Object.defineProperty(表, "整词起", { value: 整起, enumerable: false });
+  Object.defineProperty(表, "整词起", { value: 读时刻(整词起键), enumerable: false }); // 整词重复启用时刻（T-0460）
   // E-843 首条有效新门槛：没存启用时刻 = 不启用（全部照老门槛）。字数、词数坏了 / 小于 1 用默认
   const 数 = (键: string, 默认: number): number => {
     const 行 = 行们.find((x) => x.key === 键);
     if (!行) return 默认;
     try { const n = Number(JSON.parse(行.value)); return Number.isInteger(n) && n >= 1 && n <= 200 ? n : 默认; } catch { return 默认; }
   };
-  let 首起: Date | null = null;
-  const 首起行 = 行们.find((x) => x.key === 首条起键);
-  if (首起行) { try { const d = new Date(JSON.parse(首起行.value)); if (!Number.isNaN(d.getTime())) 首起 = d; } catch { /* 存坏了：当未启用 */ } }
+  const 首起 = 读时刻(首条起键);
   return Object.defineProperty(表, "首条", { value: 首起 ? { 起: 首起, 字: 数(首条字数键, 首条默认字数), 词: 数(首条词数键, 首条默认词数) } : null, enumerable: false });
 }
 
