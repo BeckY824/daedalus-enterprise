@@ -58,7 +58,7 @@ beforeAll(async () => {
     /* 合并客户第二批 2a：项目详情页「⋯」里的「并进另一个项目」点了经 merge-bridge 叫 合并口 开框；合并口 放个探针，把请求写出来 */
     const 并探针=()=>{const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid="pm-probe">{请求.种+'|'+请求.projectId}<button onClick={收}>收</button></div>:null};
     window.__并=(x,口=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={null} 合并口={口?<并探针/>:null}/>));
-    window.__over=(x)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={true} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
+    window.__over=(x,能改=true)=>root.render(包(<ProjectDetail p={{...详情(true).props.p,...x}} 能改={能改} 候选={[]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* U-项目-07 转让：候选里有接手的人（第一个是自己） */
     window.__转=()=>root.render(包(<ProjectDetail p={详情(true).props.p} 能改={true} 候选={[{id:'qa',name:'组长甲',email:'qa@x.test'},{id:'u3',name:'接手乙',email:'u3@x.test'}]} 在职={[]} 联系人们={[]} 角色们={[]} 类别们={[]} 卡点={{们:[],能发:true,默认:{默认类型:'中度卡点',默认影响:'短期不影响'},原因们:['价格']}}/>));
     /* 页头排版（11-12 改名后「项目转让」「项目退回公海」变长）：两枚按钮都在、超长负责人 / 创建人名 */
@@ -3544,7 +3544,7 @@ describe("结算块（财务管理）", () => {
   const 结算基 = { 订单: true, 金额: 1341200, 币种: "CNY", 状态: "待确认", 确认人: null, 确认于: null, 已开票金额: 610000, 已开票币种: "CNY", 可开票金额: 1341200, 开票比: 45.5, 底价: { 值: 1000000, 币种: "CNY", 已固定: false }, 能填: true, 能撤销: false };
   // 成交钱要有（真数据一定有）：没有它整个「合同与财务」组不摆；合同金额填一个，免得整组折起来
   const 成交钱 = { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: null, otherFee: null };
-  const 摆 = (page: import("playwright").Page, x: 摆参) => page.evaluate((v) => (window as unknown as { __over: (x: object) => void }).__over(v), { 成交钱, 项目来源: null, ...x });
+  const 摆 = (page: import("playwright").Page, x: 摆参, 能改 = true) => page.evaluate(([v, g]) => (window as unknown as { __over: (x: object, g: boolean) => void }).__over(v as object, g as boolean), [{ 成交钱, 项目来源: null, ...x }, 能改] as const);
   const 记 = (page: import("playwright").Page, 键: string) => page.evaluate((k) => ((window as unknown as Record<string, unknown[]>)[k] ?? []).length, 键);
   const 打开页 = async (宽 = 1366) => { const r = await open(true, 宽); await 摆(r.page, {}); return r; };
 
@@ -3781,8 +3781,13 @@ describe("结算块（财务管理）", () => {
       await 摆(page, { 结算: { ...结算基, 能填: false, 能撤销: false, 底价: null } });
       const 块 = page.getByTestId("proj-settle");
       await 块.waitFor();
-      expect(await 块.locator("button").count()).toBe(0);
+      // 1217A-179：总览卡把定金 / 合同金额等行夹在结算块里（就地改的笔也是 button），所以只数结算自己的按钮
+      expect(await 块.locator('button[data-testid^="proj-settle"]').count()).toBe(0);
       expect(await 块.innerText()).not.toContain("结算底价");
+      // 12-16 审后：只读角色 = 能改 为假 + 结算块里按钮总数为 0（就地改的笔也是 button，能改为真时会有）
+      await 摆(page, { 结算: { ...结算基, 能填: false, 能撤销: false, 底价: null } }, false);
+      await page.getByTestId("proj-settle").waitFor();
+      expect(await page.getByTestId("proj-settle").locator("button").count()).toBe(0);
       await 摆(page, { 结算: 结算基 });
       await page.getByTestId("proj-settle-fill").click();
       const 框 = page.locator(".proj-settle-modal");
