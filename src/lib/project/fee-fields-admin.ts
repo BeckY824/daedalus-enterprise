@@ -10,8 +10,8 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能改后台设置, type 谁 } from "@/lib/enterprise/permissions";
 import { 业务角色, 角色名 } from "@/lib/sync/dept-policy";
 import { 结算开着 } from "./settle-switch";
-import { 算法设置键, 规整算法设置, 读已存算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "./fee-algo";
-import { 算法改动影响 } from "./fee-impact";
+import { 算法设置键, 规整算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "./fee-algo";
+import { 停用影响 } from "./fee-impact";
 
 export const 字段名上限 = 20;
 export const 关着话 = "财务管理还没开，不能设置可开票算法";
@@ -124,8 +124,8 @@ export async function 停启费用字段(me: 操作人, id: string, 启用: bool
     const 旧 = await tx.entCustomFeeField.findUnique({ where: { id: String(id ?? "") } });
     if (!旧) return { ok: false as const, error: "这个费用字段已经不在了，刷新看看" };
     if (旧.enabled === 启用) return { ok: true as const };
-    const 设 = await 读已存算法设置(tx);
-    const 影响 = !启用 && 设?.模式 === "算法" && 设.勾的字段.includes(旧.id) ? (await 算法改动影响({ ...设, 勾的字段: 设.勾的字段.filter((x) => x !== 旧.id) }, tx)).影响 : 0;
+    // 停用 / 再启用同一个口径：设置里勾着这个字段才有影响（停用 = 不再减；再启用 = 又减上），个数和设置页先问的那个数同一个函数（238 甲 4）
+    const 影响 = (await 停用影响(旧.id, tx)).影响;
     await tx.entCustomFeeField.update({ where: { id: 旧.id }, data: { enabled: 启用 } });
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `${启用 ? "启用" : "停用"}费用字段「${旧.name}」${影响 ? `（会改变 ${影响} 个项目的可开票金额）` : ""}`, detail: JSON.stringify({ enabled: 启用, 影响项目数: 影响 }) } });
     return { ok: true as const, 影响项目数: 影响 };

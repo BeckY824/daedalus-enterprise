@@ -73,6 +73,22 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
       });
       return;
     }
+    // 再启用：设置里还勾着它（按算法算）= 启用后又减上这一项，和停用一样先问影响数（238 甲 4）；没勾 = 对可开票金额没影响，直接启用
+    if (数据.设置.模式 === "算法" && 数据.设置.勾的字段.includes(f.id)) {
+      const 影响 = await 停用影响Action(f.id);
+      if (!影响.ok) { message.error(影响.error); return; }
+      await 问后果({
+        题: `启用费用字段「${f.name}」`,
+        后果: [
+          { 标: "之后", 级: "警", 话: 影响.影响 > 0 ? `会影响 ${影响.影响} 个项目：它们的可开票金额又要减这一项，数会变（手改过的、已删的不算）` : "现在没有项目因此改变可开票金额" },
+          ...(影响.币种不同 > 0 ? [{ 标: "另有", 级: "常" as const, 话: `${影响.币种不同} 个项目这一项的币种和合同币种不同，不会减、也不按 1:1 混算` }] : []),
+          { 标: "不变", 级: "常", 话: "已填的值和操作记录都在；启用后可以再填" },
+        ],
+        是: "启用", 危: false,
+        做: async () => { const r = await 停启费用字段Action(f.id, true); 做完(r, `已启用「${f.name}」`); return r; },
+      });
+      return;
+    }
     set忙(true);
     try { 做完(await 停启费用字段Action(f.id, true), `已启用「${f.name}」`); } finally { set忙(false); }
   };
@@ -143,7 +159,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
           <div className="fee-set-form">
             <label>名称（最多 20 个字）<Input aria-label="费用字段名称" maxLength={20} value={框.name} onChange={(e) => set框({ ...框, name: e.target.value })} /></label>
             <label>可填人员角色（必选）<Select mode="multiple" aria-label="可填人员角色" className="org-pick" placeholder="至少选一个角色" value={框.fill} options={数据.填角色选项} onChange={(v: string[]) => set框({ ...框, fill: v })} /><span className="muted">系统管理员总能填；管理员、销售教练是只读角色，不能填。</span></label>
-            <label>谁能看（不选 = 同项目金额可见范围）<Select mode="multiple" allowClear aria-label="谁能看" className="org-pick" placeholder="同项目金额可见范围" value={框.view} options={数据.角色选项} onChange={(v: string[]) => set框({ ...框, view: v })} /><span className="muted" data-testid="fee-set-view-note">看不到的人仍能看到可开票金额总数，只有这一项时能推算出来</span></label>
+            <label>谁能看（不选 = 同项目金额可见范围）<Select mode="multiple" allowClear aria-label="谁能看" className="org-pick" placeholder="同项目金额可见范围" value={框.view} options={数据.角色选项} onChange={(v: string[]) => set框({ ...框, view: v })} /><span className="muted" data-testid="fee-set-view-note">看不到的人仍能看到可开票金额总数，只有这一项时能推算出来；能填的人都能看</span></label>
             {框.错 && <p role="alert" className="fee-set-err">{框.错}</p>}
           </div>
         )}

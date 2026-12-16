@@ -34,9 +34,13 @@ async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): 
   return { ownerId: r.ownerId, name: r.name };
 }
 const 有角色 = (me: 谁, org: 组织 | null, 们: readonly string[]) => 有业务角色(me, org, ...(们.filter((k) => (业务角色 as readonly string[]).includes(k)) as (typeof 业务角色)[number][]));
-const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles);
 /** 填 = 启用 + 系统管理员总能填 / 勾了「财务名单」且在财务名单里 / 有勾的业务角色（管理员、销售教练这两个只读角色不算，老数据里勾着也当没勾） */
 const 能填字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.enabled && (是系统管理员(me, org) || (f.fillRoles.includes(财务名单键) && 能填结算(me, org)) || 有角色(me, org, f.fillRoles.filter((k) => !费用不可填角色.includes(k))));
+/**
+ * 看 = 谁能看允许 / 没设 / 能填的人（能填的人必能看，238 甲 3：谁能看只选销售管理时系统管理员、财务名单仍填得了）；
+ * 停用字段的历史值再给系统管理员和财务名单照看（停用后没人能填，但历史值他们要对账）
+ */
+const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles) || 能填字段(me, org, f) || (!f.enabled && (是系统管理员(me, org) || 能填结算(me, org)));
 
 export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolean; 金额: number | null; 币种: string; 能填: boolean };
 
@@ -106,17 +110,26 @@ export async function 读费用日志(me: 谁, projectId: string): Promise<{ id:
  * 设置 › 操作日志（范围不是「全部」的人，如销售管理）里的费用字段改动：分页往旧里翻，只留「看得到这个项目的金额 + 看得到这个字段」的，攒够 要几条 条为止。
  * 筛在取数这一步做（被筛掉的不占名额）；财务管理关着 = 一条没有。范围 = 谁做的人们（log-scope.ts）
  */
-export async function 读可见费用日志(me: 谁, 人们: readonly string[], 要几条: number) {
-  if (!结算开着() || !人们.length || 要几条 <= 0) return [];
+export const 费用日志翻页上限 = 20;
+export async function 读可见费用日志(me: 谁, 人们: readonly string[], 要几条: number, 截止?: { at: Date; id: string }) {
+  return (await 读可见费用日志页(me, 人们, 要几条, 截止)).行们;
+}
+/** 同上，另回「翻到页数上限还没攒够」：true = 更早的还可能有，界面给「加载更早的」，用最后一条的 at / id 当 截止 再取（238 甲 5） */
+export async function 读可见费用日志页(me: 谁, 人们: readonly string[], 要几条: number, 截止?: { at: Date; id: string }) {
+  const 空 = { 行们: [] as Awaited<ReturnType<typeof prisma.auditLog.findMany>>, 到上限: false };
+  if (!结算开着() || !人们.length || 要几条 <= 0) return 空;
   const org = await 权限组织();
   const 可 = await 我看得到的费用字段集(me);
-  if (!可.size) return [];
+  if (!可.size) return 空;
   const 人集 = new Set(人们);
   const 项目可 = new Map<string, boolean>();
   const 出: Awaited<ReturnType<typeof prisma.auditLog.findMany>> = [];
   let 游标: string | undefined;
+  let 页数 = 0, 到上限 = false;
   while (出.length < 要几条) {
-    const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+    if (页数 >= 费用日志翻页上限) { 到上限 = true; break; }
+    页数 += 1;
+    const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作, ...(截止 ? { OR: [{ at: { lt: 截止.at } }, { at: 截止.at, id: { lt: 截止.id } }] } : {}) }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
     if (!页.length) break;
     for (const a of 页) {
       if (出.length >= 要几条) break;
@@ -130,5 +143,5 @@ export async function 读可见费用日志(me: 谁, 人们: readonly string[], 
     if (页.length < 要几条) break;
     游标 = 页[页.length - 1].id;
   }
-  return 出;
+  return { 行们: 出, 到上限 };
 }
