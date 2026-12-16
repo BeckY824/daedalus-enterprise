@@ -152,4 +152,17 @@ describe("257-4：能推进、但「商机金额」不可改的人，推进到�
     expect(await 以(甲, () => 改节点(甲, 别人的, 到, undefined, { 签约日期: "2001-06-02" }))).toMatchObject({ ok: false });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 别人的 } })).phase).toBe("商机");
   });
+  it("只读管理员推一次、公海项目推一次：都 ok:false，阶段和签约日期都没变", async () => {
+    const { 改节点 } = await import("@/lib/project/db");
+    const 只读 = await 造人("ro", "只读管理员", "ADMIN", "admin");
+    忘掉企业版范围();
+    const 没变 = async (id: string) => { const p = await prisma.project.findUniqueOrThrow({ where: { id } }); return [p.phase, p.signDate]; };
+    const 一 = await 商机(甲);
+    expect(await 以(只读, () => 改节点(只读, 一, 到, undefined, { 签约日期: "2001-06-02" }))).toMatchObject({ ok: false });
+    expect(await 没变(一)).toEqual(["商机", null]);
+    const 公海 = await 商机(甲);
+    await prisma.project.update({ where: { id: 公海 }, data: { pooledAt: 日("2001-05-20") } });
+    expect(await 以(甲, () => 改节点(甲, 公海, 到, undefined, { 签约日期: "2001-06-02" }))).toMatchObject({ ok: false });
+    expect(await 没变(公海)).toEqual(["商机", null]);
+  });
 });
