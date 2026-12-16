@@ -317,7 +317,8 @@ export const 原文附件名 = "聊天原文.txt";
 export async function 挂聊天原文(x: { followUpId: string; 原文: string; 正文: string; 已挂名们: string[]; 已有同名: boolean }, 依赖: 挂依赖): Promise<{ 结果: "挂了" | "不用挂" } | { 结果: "没挂"; 原因: string }> {
   const 原 = x.原文.trim();
   if (!原 || x.正文.trim() === 原 || x.已有同名) return { 结果: "不用挂" };
-  if (x.已挂名们.some((n) => /\.txt$/i.test(n))) return { 结果: "不用挂" };
+  // 只有压缩包自带的聊天文本才算「已带原文」；别的无关 .txt（报价单、需求清单……）在场，原文照挂
+  if (x.已挂名们.some((n) => /^(聊天记录|微信聊天[^/]*)\.txt$/i.test(n.trim()))) return { 结果: "不用挂" };
   try {
     const 拒 = await 依赖.认权(x.followUpId);
     if (拒) return { 结果: "没挂", 原因: 拒 };
