@@ -22,6 +22,7 @@ import { 是占位值 } from "./required";
 import { 新项目默认值 } from "./proj-fields";
 import type { 补潜客培育 } from "./nurture";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 import { 认业务线, 业务线不认得, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 新项目所在地, type 新项目所在地输入 } from "./profile-rules";
 import { 联系人姓名问题, type 客户地址 } from "@/lib/enterprise/customer-v2";
@@ -281,6 +282,7 @@ export type 起点节点 = (分配方式名: string | null | undefined, 原节�
 export function 向导接着建(me: { id: string }, 好: 规整好的, 出参: Partial<建好的>, 清历史隐藏标记: typeof 清标记函数, 记重复?: 记重复, 起点?: 起点节点): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     // 企业版建档选了跟进节点就落在那，团队版一律潜客培育
     const 原节点 = 好.企业?.节点 ?? 第一个节点.node;
@@ -358,6 +360,7 @@ export type 建好的客户 = { contactId: string; followUpId: string; planId: s
 export function 只建客户接着建(me: { id: string }, 好: 规整好的只建客户, 出参: Partial<建好的客户>, 清历史隐藏标记: typeof 清标记函数, 建潜客培育?: typeof 补潜客培育, 记重复?: 记重复): 接着建 {
   return 登记接着建(async (tx: Prisma.TransactionClient, customerId: string) => {
     const 联系人 = await tx.contact.create({ data: { ...好.联系人, isPrimary: true, customerId, createdById: me.id } });
+    await 记主客户挂靠(tx, 联系人.id, customerId);
     await tx.customerCreator.create({ data: { customerId, userId: me.id } });
     const 跟进 = await tx.followUp.create({
       data: { type: 好.跟进.type, method: 好.跟进.method, initiator: 好.跟进.initiator, content: 好.跟进.content, occurredAt: 好.跟进.occurredAt, title: "", status: "已完成", customerId, contactId: 联系人.id, ownerId: me.id },

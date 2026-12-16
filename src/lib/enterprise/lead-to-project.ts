@@ -22,6 +22,7 @@ import { 重算客户状态 } from "./cust-status-auto-db";
 import { 公海客户要先领取, 公海客户先领取说 } from "./pool-customer-guard";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户名拆人名 } from "./contact-name-from-customer";
+import { 记主客户挂靠 } from "./contact-main-link";
 
 export const 转项目记号键 = "entLeadToProject.v1";
 
@@ -79,6 +80,7 @@ export async function 老线索转项目(): Promise<转项目计数 | null> {
                 select: { id: true },
               })
             ).id;
+            await 记主客户挂靠(tx, 联系人Id, customerId); // 主客户挂靠行（T-0445）
             计.新联系人++;
           }
         }

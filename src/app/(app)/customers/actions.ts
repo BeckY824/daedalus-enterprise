@@ -110,7 +110,7 @@ import { 认业务线, 业务线不认得, 客户业务线必填 } from "@/lib/e
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
-import { 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
+import { 交接通知, 分给你通知, 收回分给你通知, 收回改负责人通知, 收回市场改分通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
@@ -1586,7 +1586,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   // 12-22：上级 / 条线总管理 / 系统管理员直接转别人的客户，原因必填（客户原话摘要），留在换负责人记录上
   const 要说明 = await 直转要说明(me, salesOwnerId, ids);
   const 说明 = typeof 逐项?.说明 === "string" ? 逐项.说明.trim() : "";
-  if (要说明 && !说明) return { ok: false, error: "请写一句转让原因（客户原话摘要），会记进变更历史" };
+  if (要说明 && !hasVisibleText(说明)) return { ok: false, error: "请写一句转让原因（客户原话摘要），会记进变更历史" };
   if (说明.length > 转让说明上限) return { ok: false, error: `转让原因最多 ${转让说明上限} 字` };
   if (勾的.length && (!要说明 || ids.length !== 1)) return { ok: false, error: "同事在推的项目要逐项选，只能一位客户一位客户地转" };
   if (勾的.length) {
@@ -1935,6 +1935,13 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
   if (作废的待裁定.length) await 通知撤销作废异议(作废的待裁定).catch((e) => console.warn("[异议] 撤销作废通知没发出：", e));
   // 这次转让发给接手人、还没读的「分给你」通知一起收回（已读的不动；只认这一批 id 的那一条）
   if (退了.length) await 收回分给你通知(新负责人, 退了.map((x) => x.id));
+  // 原负责人那条「名下客户改给了别人」、市场管理改分发给原负责人 / 上级的一并收回（T-0443）：按原负责人分组，各自认自己那一批
+  if (退了.length) {
+    const 按原 = new Map<string, string[]>();
+    for (const x of 退了) if (x.salesOwnerId) 按原.set(x.salesOwnerId, [...(按原.get(x.salesOwnerId) ?? []), x.id]);
+    for (const [原, 们] of 按原) await 收回改负责人通知(原, 们);
+    await 收回市场改分通知(退了.map((x) => x.id));
+  }
   if (退了.length) {
     await recordAudit({
       user: me, action: "assign", entity: "Customer", targets: { ids: 退了.map((x) => x.id) },

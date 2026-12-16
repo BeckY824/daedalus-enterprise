@@ -24,6 +24,7 @@ import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
 export { 默认驳回理由 } from "./dict-kinds";
 import { 拆其他, 其他项 } from "./dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 
 export const 申请动作 = "restore-request";
 export const 申请通知种类 = "申请恢复";
@@ -104,7 +105,7 @@ export async function 驳回恢复申请(me: 人, 客户id: string, 理由原文
   // 后果框选「其他」交上来的是「其他：…」，申请人只看写的那句
   const 拆 = 拆其他((理由原文 ?? "").trim());
   const 理由 = (拆.写 || (拆.选 === 其他项 ? "" : 拆.选) || "").trim();
-  if (!理由) return { ok: false, error: "请写一句驳回理由" };
+  if (!hasVisibleText(理由)) return { ok: false, error: "请写一句驳回理由" };
   if (理由.length > 驳回理由上限) return { ok: false, error: `理由最多 ${驳回理由上限} 个字` };
   const 客户 = await prisma.customer.findUnique({ where: { id: 客户id }, select: { id: true, customerNo: true, poolInvalidAt: true, pool: { select: { customerId: true } } } });
   if (!客户) return { ok: false, error: "没找到这位客户" };

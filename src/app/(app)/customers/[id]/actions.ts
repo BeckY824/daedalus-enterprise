@@ -59,6 +59,7 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -1139,6 +1140,7 @@ async function 挂上(
       ...(u.createdById ? { createdById: u.createdById } : {}),
     },
   });
+  await 记主客户挂靠(tx, u.id, customerId); // 主客户挂靠行（T-0445）
   if (isPrimary) await 只留这一个关键(tx, customerId, u.id);
   const 跟进 = u.fromCustomerId === customerId ? (JSON.parse(u.followUpIds ?? "[]") as string[]) : [];
   if (跟进.length) {
@@ -1419,6 +1421,7 @@ export async function restoreContact(快照: 删掉的联系人) {
             remark: 快照.remark, isPrimary: 快照.isPrimary, customerId: 快照.customerId, createdAt: new Date(快照.createdAt),
           },
         });
+        await 记主客户挂靠(tx, 快照.id, 快照.customerId); // 主客户挂靠行（T-0445）：拿回来的、新建回来的都核一遍
         if (快照.isPrimary) await 只留这一个关键(tx, 快照.customerId, 快照.id);
         if (快照.跟进.length) {
           await tx.followUp.updateMany({
