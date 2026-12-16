@@ -289,7 +289,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
   const 名单标 = filters.projChannel ? (
     <Tag className="batch-filter-tag" closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
-      <span className="batch-filter-t">只看：渠道名单 {名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}</span>
+      <span className="batch-filter-t">只看：渠道名单 {名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}{filters.ss ? "（核算起始时间之后）" : ""}</span>
     </Tag>
   ) : undefined;
   // 导入批次（数据页「公海里还有 N 个」点进来）：说清只看 / 排掉了哪一批，能关掉；样子同项目列表那一枚

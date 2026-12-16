@@ -1,0 +1,178 @@
+/**
+ * 渠道页、首页按「数据核算起始时间」截（T-0422）。
+ * 钉的是：没填 = 和原来逐个相同（渠道项目条件原样、数和起算日设得很早时一样）；填了 = 建档在起算日北京 0 点之前的项目不进渠道列表 / 看板 / 进公海的数，
+ * 起算日当天 0 点整起建档的计入；渠道页数字 = 点进去的名单条数（项目列表 stat=1&ss=1、公海页渠道名单 ss=1）；
+ * 首页卡：本月新增、重点项目截，暂未跟进、3 天内回公海（现在就该办的事）不截；销售、销售管理、市场管理、总管理、只读各走一遍。
+ * 全程用固定的远期年份和注入的时钟，不依赖真实今天。
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  user: { id: "", name: "老板", email: "a@x", role: "ADMIN", title: "", avatar: null as string | null },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 读项目列表 } from "@/lib/project/list";
+import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 读渠道分期统计, 取渠道底, 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
+import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
+import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 首页卡链接 } from "@/lib/project/home-cards";
+import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 不进统计 } from "@/lib/project/system-created";
+
+const 年 = 2099;
+const 起算日 = `${年}-03-10`;
+/** 起算日北京 00:00 前后各 1 秒（北京 0 点 = 前一天 UTC 16:00） */
+const 前 = new Date(Date.UTC(年, 2, 9, 15, 59, 59));
+const 当天 = new Date(Date.UTC(年, 2, 9, 16, 0, 0));
+const 后 = new Date(Date.UTC(年, 2, 20, 4, 0, 0));
+/** 注入的时钟：起算日之后的一天，本月 = 起算日所在的月 */
+const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));
+
+type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
+const 造人 = async (key: string, bizRole: string, managerId?: string, role = "SALES"): Promise<人> => {
+  const email = `${key}@x`;
+  const u = await prisma.user.create({ data: { email, name: key, title: "", role, password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...(managerId ? { managerId } : {}) } });
+  return { id: u.id, name: key, email, role, title: "", avatar: null };
+};
+const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; 忘掉企业版范围(); return 以谁的身份(u.id, fn); };
+const 设起算 = async (v: string | null) => { await setSetting(统计起算key, v ?? ""); invalidateSettingsCache(); 忘掉企业版范围(); };
+
+let 总管: 人, 销管: 人, 销售: 人, 市管: 人, 只读: 人;
+let 渠道: string, 客户: string;
+
+async function 建(o: Record<string, unknown>) {
+  return prisma.project.create({ data: { customerId: 客户, creatorId: 销售.id, ownerId: 销售.id, channelId: 渠道, phase: "线索", node: "线索验证", currency: "CNY", ...o } as never });
+}
+const 渠道们 = () => [{ id: 渠道, createdAt: new Date(Date.UTC(年 - 1, 0, 1)), endDate: null }];
+const 全部 = (u: 人) => 以(u, async () => (await 读渠道分期统计(渠道们(), 今, null, u)).全部[渠道]);
+
+beforeEach(async () => {
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  await setSetting("business", { projectMode: true });
+  await setSetting("enterprise.rule.org_scope", true);
+  invalidateSettingsCache();
+  总管 = await 造人("zong", "director", undefined, "ADMIN");
+  销管 = await 造人("smgr", "sales_mgr");
+  销售 = await 造人("sale", "sales", 销管.id);
+  市管 = await 造人("shiguan", "marketing_mgr");
+  只读 = await 造人("readonly", "admin", undefined, "ADMIN");
+  const 主 = (await prisma.entChannelMain.create({ data: { name: "示例主渠道" } })).id;
+  渠道 = (await prisma.channel.create({ data: { name: "示例主渠道|官方号", platform: "示例", mainId: 主, channelOwnerId: 总管.id } })).id;
+  客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13900000001", salesOwnerId: 销售.id, channelId: 渠道 } })).id;
+  // 起算日之前 / 之后各几条（含重点级别、公海里的）
+  await 建({ name: "前建线索", createdAt: 前 });
+  await 建({ name: "前建重点", createdAt: 前, level: "S", phase: "商机", node: "明确需求" });
+  await 建({ name: "前建公海", createdAt: 前, pooledAt: 当天 });
+  await 建({ name: "当天线索", createdAt: 当天 });
+  await 建({ name: "当天重点", createdAt: 当天, level: "A", phase: "商机", node: "明确需求" });
+  await 建({ name: "后建线索", createdAt: 后 });
+  await 建({ name: "后建公海", createdAt: 后, pooledAt: 后 });
+});
+afterAll(async () => void (await prisma.$disconnect()));
+
+describe("没填：和原来一样", () => {
+  it("渠道项目条件没给起算 = 原来的两项；起算日设得很早时各数和没设逐个相同", async () => {
+    expect(渠道项目条件(["a"])).toEqual({ OR: [{ channelId: { in: ["a"] } }, { channelId: null, customer: { channelId: { in: ["a"] } } }], ...不进统计 });
+    const 没设 = await 全部(总管);
+    expect(没设.关联项目).toBe(7);
+    await 设起算(`${年 - 50}-01-01`);
+    expect(await 全部(总管)).toEqual(没设);
+  });
+
+  it("没设：看板「全部」总线索、进公海的线索数不变", async () => {
+    const 底 = await 以(总管, () => 读看板底数([渠道], 今, null, 总管));
+    expect(底.全部[渠道].线索).toBe(7);
+    const 海 = await 以(总管, () => 读公海底数([渠道], [销售.id], 今, null));
+    expect(Object.values(海.全部?.[渠道] ?? {}).reduce((s, g) => s + g.线索, 0)).toBe(7);
+  });
+});
+
+describe("填了：渠道页的数按建档日截（起算日北京 0 点，当天 0 点整计入）", () => {
+  it("列表、看板、进公海三处边界：前 1 秒不计、0 点整计", async () => {
+    await 设起算(起算日);
+    expect((await 全部(总管)).关联项目).toBe(4);
+    const 底 = await 以(总管, () => 读看板底数([渠道], 今, null, 总管));
+    expect(底.全部[渠道].线索).toBe(4);
+    const 海 = await 以(总管, () => 读公海底数([渠道], [销售.id], 今, null));
+    expect(Object.values(海.全部?.[渠道] ?? {}).reduce((s, g) => s + g.线索, 0)).toBe(4);
+  });
+
+  it.each([
+    ["总管理", () => 总管, 4],
+    ["销售", () => 销售, 4],
+    ["销售管理", () => 销管, 4],
+    ["市场管理", () => 市管, 0],
+    ["只读", () => 只读, 4],
+  ] as const)("%s：数 = 点进去的名单条数（项目列表 stat=1&ss=1 + 公海页渠道名单 ss=1）", async (_名, 谁, 期望) => {
+    await 设起算(起算日);
+    const u = 谁();
+    const 统计 = await 全部(u);
+    expect(统计.关联项目).toBe(期望);
+    const 名单 = 统计.名单?.关联项目;
+    const 列表数 = (await 以(u, () => 读项目列表(u as never, { channelId: 渠道, stat: "1", ss: "1" }))).总数;
+    const 公海数 = (await 以(u, () => 读公海页(u, {}, 1, 100, { channelId: 渠道, ss: "1" }))).总数;
+    expect(名单?.列表 ?? 0).toBe(列表数);
+    expect(名单?.公海 ?? 0).toBe(公海数);
+    expect(列表数 + 公海数).toBe(期望);
+  });
+
+  it("没带 ss 的名单不套起算（渠道页没启用时的老链接照旧）", async () => {
+    await 设起算(起算日);
+    const 数 = (await 以(总管, () => 读项目列表(总管 as never, { channelId: 渠道, stat: "1" }))).总数;
+    expect(数).toBe(5); // 7 条里 2 条在公海（公海页看），项目列表 5 条，不被起算日截
+  });
+});
+
+describe("首页卡：统计量截、待办类不截", () => {
+  const 卡们 = ["month-new", "key", "no-follow"] as const;
+
+  it("没设：按原来数；设得很早时一样", async () => {
+    const 没设 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
+    expect(没设).toEqual({ "month-new": 7, key: 2, "no-follow": 5 });
+    await 设起算(`${年 - 50}-01-01`);
+    // 起算日有值时多带一个记号给链接用，数本身逐个相同
+    const { 起算, ...数 } = await 以(总管, () => 数首页卡(总管, 今, 卡们));
+    expect(起算).toBe(true);
+    expect(数).toEqual(没设);
+  });
+
+  it("填了：本月新增、重点项目按建档日截；暂未跟进不截", async () => {
+    await 设起算(起算日);
+    const 数 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
+    expect(数).toMatchObject({ "month-new": 4, key: 1, "no-follow": 5, 起算: true });
+  });
+
+  it.each([
+    ["总管理", () => 总管, 1],
+    ["销售", () => 销售, 1],
+    ["销售管理", () => 销管, 1],
+    ["市场管理", () => 市管, 0],
+    ["只读", () => 只读, 1],
+  ] as const)("%s：重点项目卡的数 = 点进去（f=key&ss=1）的名单条数", async (_名, 谁, 期望) => {
+    await 设起算(起算日);
+    const u = 谁();
+    const 数 = await 以(u, () => 数首页卡(u, 今, ["key"]));
+    const 列表 = (await 以(u, () => 读项目列表(u as never, { f: "key", ss: "1" }))).总数;
+    expect(数.key ?? 0).toBe(列表);
+    expect(列表).toBe(期望);
+  });
+
+  it("卡的链接：启用后只有截的卡带 ss=1；没启用原样", () => {
+    expect(首页卡链接("key", true)).toBe("/projects?f=key&ss=1");
+    expect(首页卡链接("month-new", true)).toBe("/projects?f=month-new&ss=1");
+    expect(首页卡链接("no-follow", true)).toBe("/projects?f=no-follow");
+    expect(首页卡链接("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
+    expect(首页卡链接("key")).toBe("/projects?f=key");
+  });
+});

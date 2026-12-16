@@ -57,7 +57,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
             {开 && (
               <div className="home-kpi-body">
                 {无数 ? <span className="muted home-kpi-go">{无数话}</span> : (
-                  <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
+                  <Link href={首页卡链接(键, 数.起算)} className="link-strong home-kpi-go">
                     {n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
                     <LinkPending />
                   </Link>

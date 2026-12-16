@@ -24,6 +24,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
 import { RosterNote } from "./RosterNote";
+import { use链起算 } from "./since-ctx";
 import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
@@ -158,6 +159,7 @@ function 时段字(期: 档, 时段: { createdFrom: string; createdTo?: string }
   if (!时段) return 期;
   return 时段.createdTo ? `${期} · ${时段.createdFrom} 至 ${时段.createdTo}` : `${期} · ${时段.createdFrom} 起`;
 }
+
 
 export default function ChannelsView({
   rows: 原行,
@@ -390,6 +392,7 @@ export default function ChannelsView({
       return 流 ? <span className="chan-num-lost">{格}<span className="muted chan-lost-note" title={`${流}。${已流失公式}`}>{流}</span></span> : 格;
     },
   });
+  const 链起算 = use链起算();
   const 数格 = <T extends 有统计,>(r: T, 键: 数键, n: number) => {
       // 有效线索（客户 11-18 第 10 题 A）：这批一条都没判过写「—」；判过了照实写，0 也写 0
       if (键 === "有效线索") {
@@ -406,10 +409,10 @@ export default function ChannelsView({
       // 选了时间段的商机、订单按到达时间数（同看板）：项目列表不按到达时间筛，点开看全部时间的，不出差额说明（对不上是口径不同，不是少了）
       if (有期 && 到达口径键.includes(键)) {
         const 阶 = 键 === "关联商机" ? "商机" : "订单";
-        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={数字链接(id, 键, 名单[键])} className="chan-num">{千分(n)}</Link></Tooltip>;
+        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={链起算(数字链接(id, 键, 名单[键]))} className="chan-num">{千分(n)}</Link></Tooltip>;
       }
       // 差额说明放进悬停提示，两段各自能点（项目列表 / 公海页渠道名单）；全在公海的数字直接去公海页
-      const 链 = <Link href={数字链接(id, 键, 名单[键], 时段)} className="chan-num">{千分(n)}</Link>;
+      const 链 = <Link href={链起算(数字链接(id, 键, 名单[键], 时段))} className="chan-num">{千分(n)}</Link>;
       return 名单段(n, 名单[键])
         ? <Tooltip title={<RosterNote 总数={n} 名单={名单[键]} channelId={id} 键={键} 时段={时段} />}>{链}</Tooltip>
         : <Tooltip title={`在项目列表里看这 ${n} 条`}>{链}</Tooltip>;

@@ -2,6 +2,8 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "./ChannelsView";
+import { 起算开Provider } from "./since-ctx";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
@@ -103,7 +105,10 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
   const 项目数 = new Map(挂项目.map((x) => [x.channelId, x._count._all]));
 
   const 号 = await 号码脱敏器();
+  // 启用了「数据核算起始时间」：点数字进去的名单带 ss=1，套同一个起算条件（数 = 名单条数）
+  const 起算开 = 企业版() && !!(await 读统计起算日());
   return (
+    <起算开Provider 开={起算开}>
     <ChannelsView
       users={users}
       属性选项={属性选项}
@@ -142,5 +147,6 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
         项目数: 项目数.get(c.id) ?? 0,
       }))}
     />
+    </起算开Provider>
   );
 }

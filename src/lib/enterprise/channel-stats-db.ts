@@ -13,6 +13,8 @@
  * 每条的 toPhase 都算到过；口径见 channel-stats.ts 的 算转化()。
  */
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
+import { 统计起算条件 } from "./stats-start";
 import { 算渠道统计, 项目算哪个渠道, type 统计用渠道, type 统计用项目, type 渠道统计 } from "./channel-stats";
 import { 企业版 } from "./switch";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -34,8 +36,10 @@ import { 看全部 } from "@/lib/team-scope";
  * 历史分析回填的项目不算（system-created.ts）：挂在有来源的老客户名下时会按客户来源落进渠道，把「全部」和各档撑大。
  * 仅记录用的（X-147，还停在潜客培育）也不算：为记一条沟通建的，不是渠道带来的线索
  */
-export const 渠道项目条件 = (渠道ids: string[]) => ({
+export const 渠道项目条件 = (渠道ids: string[], 起算?: Prisma.ProjectWhereInput) => ({
   OR: [{ channelId: { in: 渠道ids } }, { channelId: null, customer: { channelId: { in: 渠道ids } } }],
+  // 统计起算日（T-0422）：建档在起算日（北京 0 点）之前的项目不进渠道页的数；没设 = 不加条件，和原来逐个相同
+  ...(起算 ?? {}),
   ...不进统计,
 });
 
@@ -43,11 +47,11 @@ export const 渠道项目条件 = (渠道ids: string[]) => ({
  * 这批渠道的项目里，看的人点进去在哪看得到（11-11）：项目列表上的（列表里的项目）、公海页渠道名单里的（公海名单条件，和公海页同一句）。
  * 渠道列表的名单和渠道看板 TOP5 都用这一个；不是企业版 / 没带看的人 = null
  */
-export async function 名单落点(渠道ids: string[], 看的人?: { id: string }): Promise<{ 列表里: Set<string>; 公海里: Set<string> } | null> {
+export async function 名单落点(渠道ids: string[], 看的人?: { id: string }, 起算?: Prisma.ProjectWhereInput): Promise<{ 列表里: Set<string>; 公海里: Set<string> } | null> {
   if (!看的人 || !企业版() || 渠道ids.length === 0) return null;
   const [列表里, 公海里] = await Promise.all([
-    列表里的项目(看的人, 渠道项目条件(渠道ids)),
-    公海名单条件(看的人, 渠道项目条件(渠道ids)).then((where) => prisma.project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
+    列表里的项目(看的人, 渠道项目条件(渠道ids, 起算)),
+    公海名单条件(看的人, 渠道项目条件(渠道ids, 起算)).then((where) => prisma.project.findMany({ where, select: { id: true } })).then((rs) => new Set(rs.map((r) => r.id))),
   ]);
   return { 列表里, 公海里 };
 }
@@ -62,10 +66,12 @@ export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnType<typeof 取渠道底内> => 统计按未收窄范围算(() => 取渠道底内(...a));
 async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
   if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
+  // 起算日读的是进程内缓存的设置（settings.ts），不多一句查询
+  const 起算 = await 统计起算条件();
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
   const [行0, 落点, 投入们] = await Promise.all([
     prisma.project.findMany({
-      where: 渠道项目条件(渠道ids),
+      where: 渠道项目条件(渠道ids, 起算),
       select: {
         id: true, createdAt: true, creatorId: true, ownerId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, importBatch: true, importTodo: true,
         channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}),
@@ -76,7 +82,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
       },
     }),
     // 在公海的那几条：只数公海页「渠道名单」里看得到的，点「另 M 条在公海」落地条数 = M
-    名单落点(渠道ids, 看的人),
+    名单落点(渠道ids, 看的人, 起算),
     // kind：消耗 / 充值。能力注册表 src/lib/capability.ts 由 L3 交，交之前新入口认企业版()；阶段 1 不在这里改口径（没标种类当消耗，和加列前同一个数）
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids } }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
   ]);
