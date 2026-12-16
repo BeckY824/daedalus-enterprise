@@ -23,7 +23,7 @@ let 总管: 人, 乙: 人, 客户: string;
 const 建人 = async (email: string, role: string): Promise<人> => ({ id: (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id, role });
 const 建项目 = async (phase: string, node: string) =>
   (await prisma.project.create({ data: { name: "编造订单", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, phase, node, amount: 1000, currency: "CNY", contractAmount: 1000, contractCurrency: "USD" } })).id;
-const 推 = (id: string, phase: string, node: string) => 以谁的身份(总管.id, () => 改节点(总管, id, { phase, node }));
+const 推 = (id: string, phase: string, node: string) => 以谁的身份(总管.id, () => 改节点(总管, id, { phase, node }, undefined, phase === "订单" ? { 签约日期: "2001-06-02" } : undefined));
 let 调用: string[];
 
 beforeEach(async () => {

@@ -25,6 +25,7 @@ import { 改节点 } from "@/lib/project/db";
 import { 算提成, 分到每人, 分配问题, 默认提成比例, 更正问题 } from "@/lib/project/commission";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
+import { 带签约 } from "./sign-date-fixture";
 
 let 甲: string; // 老板（业务角色总管理）
 let 乙: string; // 组长（项目负责人）
@@ -221,7 +222,7 @@ describe("赢单固定实际提成", () => {
     await 存项目底价(项目id, 100000);
     await 存提成分配(项目id, { [丙]: 25 });
     // 11-01：推节点只给负责人本人
-    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true, 变了: true });
+    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true, 变了: true });
     当(甲, "ADMIN");
     const c = await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } });
     expect(c).toMatchObject({ fixedDeal: 120000, fixedBase: 100000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 8000 });
@@ -245,7 +246,7 @@ describe("赢单固定实际提成", () => {
 
   it("没填底价就赢单：在订单阶段补填底价时固定", async () => {
     当(乙, "SALES");
-    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
+    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true });
     expect(await prisma.entCommission.findUnique({ where: { projectId: 项目id } })).toBeNull();
     当(乙, "SALES");
     expect(await 存项目底价(项目id, 100000)).toMatchObject({ ok: true, 变了: true });
@@ -272,14 +273,14 @@ describe("按负责人的业务线取比例（10-27）", () => {
     expect(t.比例).toEqual({ 底价比例: 1, 溢价比例: 10 });
     expect(t.预估?.合计).toBe(3000);
     当(乙, "SALES");
-    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" });
+    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } })).toMatchObject({ fixedRateBase: 1, fixedRatePremium: 10, fixedTotal: 3000 });
   });
   it("负责人是外贸：按外贸", async () => {
     await prisma.entMember.update({ where: { userId: 乙 }, data: { line: "外贸" } });
     expect((await 卡带组织()).预估?.合计).toBe(11000);
     当(乙, "SALES");
-    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" });
+    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } })).toMatchObject({ fixedRateBase: 3, fixedRatePremium: 40, fixedTotal: 11000 });
   });
   it("两边都做（业务线空）：按不限", async () => {
@@ -287,7 +288,7 @@ describe("按负责人的业务线取比例（10-27）", () => {
     const t = await 卡带组织();
     expect([t.范围, t.预估?.合计]).toEqual(["不限", 8000]);
     当(乙, "SALES");
-    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" });
+    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: 项目id } })).toMatchObject({ fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 8000 });
   });
 });
@@ -299,7 +300,7 @@ describe("总管理员更正已固定提成（10-27）", () => {
     await 存项目底价(项目id, 100000);
     await 存提成分配(项目id, { [丙]: 25 });
     // 11-01：推节点只给负责人本人
-    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" });
+    await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     当(甲, "ADMIN");
   };
   const 组织卡 = async (who: { id: string; role: string }) => {
@@ -386,7 +387,7 @@ describe("开关关着照旧", () => {
     当(甲, "ADMIN");
     expect(await 改提成比例(三套(3, 25))).toMatchObject({ ok: false, error: "提成是企业版的功能" });
     expect(await 卡({ id: 甲, role: "ADMIN" })).toBeNull();
-    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
+    expect(await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true });
     expect(await prisma.entCommission.count()).toBe(0);
     expect(await prisma.entCommissionSplit.count()).toBe(0);
     expect(await prisma.setting.findUnique({ where: { key: "entCommissionRates" } })).toBeNull();

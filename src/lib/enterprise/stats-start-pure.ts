@@ -54,7 +54,7 @@ export function 汇总点开的名单(sp: { dz?: string; open?: string; stat?: s
   if (!sp) return false;
   return sp.dz === "1" || sp.open === "1" || sp.stat === "1" || sp.stat === "2" || sp.ss === "1" || (typeof sp.f === "string" && 汇总卡键们.has(sp.f));
 }
-const 汇总卡键们: ReadonlySet<string> = new Set(["month-new", "key", "no-follow", "due-soon", "month-won"]);
+const 汇总卡键们: ReadonlySet<string> = new Set(["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"]);
 
 /**
  * 关掉「从汇总点开的名单」标签要清的参数：数据页链接常常同时带 open / stat / ss，只清 dz 的话 汇总点开的名单 仍成立、照旧不收窄。

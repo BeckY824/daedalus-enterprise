@@ -665,7 +665,7 @@ function 附件钩子(projectId: string, 原因: string | null | undefined, 用�
  * 撤（11-20 审查，撤销条用）：期望在 = 项目现在应该在的那一格（刚推到的），对不上就不撤、说「已经被改过」；
  * 下一步 = 推之前的下一步，撤销时一起带回（推进 / 完成节点会清掉它）
  */
-export async function 改项目节点(projectId: string, 到: 位置, 异常?: { categoryId?: string | null; 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null, 撤?: { 期望在?: 位置 | null; 下一步?: { 文字?: string | null; 时间?: string | null } | null } | null, 入口?: string | null) {
+export async function 改项目节点(projectId: string, 到: 位置, 异常?: { categoryId?: string | null; 备注?: string | null; 无效原因?: string | null; 凭证?: string | null } | null, 撤?: { 期望在?: 位置 | null; 下一步?: { 文字?: string | null; 时间?: string | null } | null } | null, 入口?: string | null, 签约日期?: string | null) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -676,14 +676,14 @@ export async function 改项目节点(projectId: string, 到: 位置, 异常?: {
     if (!因.ok) return { ok: false as const, error: 因.error };
     const 异 = 异常 && typeof 异常 === "object" ? { categoryId: 异常.categoryId ?? null, 备注: 因.备注 } : undefined;
     const 期望在 = 撤 && typeof 撤 === "object" && 撤.期望在 && typeof 撤.期望在 === "object" ? 撤.期望在 : null;
-    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 入口: 认入口(入口), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
+    const r = await 改节点(me, projectId, 到, 异, { 回原: true, 入口: 认入口(入口), ...(签约日期 ? { 签约日期: String(签约日期) } : {}), ...(因.核附件原因 ? { 同事务: 附件钩子(projectId, 因.核附件原因, me.id, 异常?.凭证) } : {}), ...(期望在 ? { 期望在, 恢复下一步: 撤?.下一步 ?? null } : {}) });
     if (r.ok && r.变了) {
-      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, exceptionCategory: { select: { name: true } } } });
+      const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customerId: true, signDate: true, exceptionCategory: { select: { name: true } } } }); const 签 = 到.phase === "订单" && p?.signDate ? beijingDay(p.signDate) : null; // 232：进订单这一步的签约日期也进日志
       const 类别 = 到.result === "异常状态" ? p?.exceptionCategory?.name ?? null : null;
       await recordAudit({
         user: me, action: "update", entity: "Project", entityId: projectId,
-        summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}`,
-        detail: { 阶段: 到.phase, 节点: 到.node, 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证, me.id, projectId)) },
+        summary: `项目「${p?.name ?? ""}」改到 ${到.phase}·${到.node}${到.result ? `（${到.result}${类别 ? `：${类别}` : ""}）` : ""}${签 ? `，签约日期 ${签}` : ""}`,
+        detail: { 阶段: 到.phase, 节点: 到.node, ...(签 ? { 签约日期: 签 } : {}), 结局: 到.result ?? null, 异常类别: 类别, 备注: 类别 || (企业版() && 要写原因(到.result)) ? 异?.备注?.trim() || null : null, ...(await 凭证detail(因.核附件原因, 异常?.凭证, me.id, projectId)) },
       });
       await 记这个项目的自动推进(me, projectId, r.自动推到);
       刷新项目(projectId, p?.customerId);

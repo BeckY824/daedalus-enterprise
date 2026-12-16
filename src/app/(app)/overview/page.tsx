@@ -9,6 +9,7 @@ import DataShell from "./DataShell";
 import { 唯一负责人 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
@@ -215,9 +216,10 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   }
   const 一段 = 这一段(view, sp);
   const [数, 唯一, 规则, 已排除, 异常] = await 统计按未收窄范围算(() => Promise.all([项目一段(一段.from, 一段.to, 一段.粒, 本位币, 范围, 批, user), 唯一负责人(), 生效组织规则(), 范围含六万批(批) ? 数已排除历史导入() : 0, 按人异常of(范围)]));
+  const 没填 = await 数没填签约两类(user, { 人: 范围, 批, 段: { gte: 一段.from, lte: 一段.to } });
   return (
     <DataShell view={view} 项目 选人={选人} 页签="data" 段={一段.段} 批次={批次}>
-      <ProjectPeriodView 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
+      <ProjectPeriodView 只看人={只看 ?? undefined} 未填签约={没填.没算} 暂按签约={没填.暂按} 异常数={异常} 已排除历史导入={已排除} 数={数} 本位币={本位币} 口径={一段.口径} 出口叫法={规则.阶段.出口叫法} 批次={链批} 起算={起算开} 单人={!!只看 || (唯一 !== null && 数.按人.every((r) => r.id === 唯一))} />
     </DataShell>
   );
 }

@@ -23,6 +23,7 @@ import { 默认组织规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
+import { 带签约 } from "./sign-date-fixture";
 
 const 企 = 企业版字典;
 const 在 = (phase: string, node: string, result: string | null = null) => ({ phase, node, result, balanceSettled: false, acceptancePassed: false });
@@ -239,7 +240,7 @@ describe("读写库（CRM_ENTERPRISE 开 / 关）", () => {
     await 记有效沟通(p.id);
     expect(await 改节点(乙, p.id, { phase: "商机", node: "明确需求" })).toMatchObject({ ok: true });
     const r = await 项目({ phase: "商机", node: "首款支付" });
-    expect(await 改节点(乙, r.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
+    expect(await 改节点(乙, r.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true });
   });
 
   it("企业版：线索阶段点丢单被拦，点线索流失（写原因）能点", async () => {

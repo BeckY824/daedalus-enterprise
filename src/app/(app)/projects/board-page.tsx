@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { redirect } from "next/navigation";
 import type { Prisma } from "@/generated/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -12,6 +13,10 @@ import { 能管公海, 能新建 } from "@/lib/enterprise/permissions";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 看板三态点 } from "@/lib/project/board-tri-dots";
+import UnsignedDateNote from "@/components/UnsignedDateNote";
+import { 数没填签约两类, 首页卡的人 } from "@/lib/project/home-cards-db";
+import { 读批次, 批次参数 } from "@/lib/project/import-batch";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
 import { 改项目下一步时间 } from "./actions";
 import { 项目页筛选 } from "./page-query";
@@ -45,6 +50,18 @@ export async function 项目页(me: SessionUser, 原: 项目页参数, 客户页
   */
   const d = await 读项目列表(me, 客户页 ? { ...sp, 客户: 客户页.客户, 仅项目客户: 客户页.仅项目客户 } : sp, undefined, { 每列: true, 要列表页: !客户页 || 能自动分配 });
   // 客户页看板（C5，P-界面-19 ②）：卡片客户名后的三态色点，这一屏看得到的卡片（每列的 + 列表页的）一次取钟；三态关着、不是客户页不取
+  // 本月赢单筛选头上补两句没填签约日期的说明（暂按 X 单 / 没算 N 单；N 和 ?f=no-sign-date 名单同条件同圈人），都为 0 不显示
+  // 257：地址栏选了人 / 批次的，数和链接都跟着；人 = 地址栏的人 ∩ 本人那一圈（不信地址栏：不在圈里的 = 空，数 0），不给 = 本人那一圈
+  let 没填: Awaited<ReturnType<typeof 数没填签约两类>> | null = null;
+  let 没填链接: { ownerId?: string; batch?: string; ss?: boolean } = {};
+  if (!客户页 && 签约日期开着() && sp.f === "month-won") {
+    const 圈 = typeof sp.ownerId === "string" && sp.ownerId ? await 首页卡的人(me) : undefined;
+    const 人 = typeof sp.ownerId === "string" && sp.ownerId ? (圈 === undefined || 圈.includes(sp.ownerId) ? sp.ownerId : []) : undefined;
+    const 批 = 读批次(sp.batch);
+    没填 = await 数没填签约两类(me, { 本月赢单: new Date(), ...(人 !== undefined ? { 人 } : {}), 批 });
+    没填链接 = { ...(typeof 人 === "string" ? { ownerId: 人 } : {}), ...(批 ? { batch: 批次参数(批) } : {}), ...(await 读统计起算日() ? { ss: true } : {}) };
+  }
+  const 赢单注 = 没填 ? <UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} /> : null;
   const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
-  return <ProjectsView 我id={me.id} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 顶条={落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
+  return <ProjectsView 我id={me.id} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
 }

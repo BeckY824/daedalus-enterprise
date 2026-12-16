@@ -7,6 +7,7 @@
  * 每一格谁能看、谁能填、怎么存都沿用原来那一格的判断和动作（就地改框、ProjectSettle、ProjectInvoicedRow 原样复用），这里只管顺序。
  * 取数不加新查询：全是 load.ts 已经给到 项目详情 里的数。
  */
+import ProjectSignDateRow from "./ProjectSignDateRow";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "antd";
 import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
@@ -115,6 +116,7 @@ export function 钱组行(c: 金额格上下文) {
           />
           <折人民币后缀 们={p.合同卡?.合计.length ? p.合同卡.合计.map((x) => ({ 币: x.币种, 数: x.数 })) : 钱.contractAmount != null ? [{ 币: 钱.contractCurrency ?? p.currency ?? 默认币种, 数: 钱.contractAmount }] : []} 汇率={p.结算?.赢单汇率} testid="proj-contract-rmb" />
         </div>
+        {p.企业版 && <ProjectSignDateRow 项目id={p.id} 订单阶段={p.phase === "订单"} 能改={字段能改("商机金额")} 行属性={资料行()} 键={键} />}
         {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
           <div key={列} {...资料行()}>
             <span {...键}>{名}</span>
