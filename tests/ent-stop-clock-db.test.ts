@@ -90,7 +90,7 @@ describe("请假与按天点亮", () => {
     const a = await 建人("甲");
     await 设日例外(a, 日A, false);
     await 设日例外(a, 日A, true);
-    expect((await 读停表上下文(a)).日例外).toEqual({ 日A: true });
+    expect((await 读停表上下文(a)).日例外).toEqual({ [日A]: true });
     await 设日例外(a, 日A, null);
     expect((await 读停表上下文(a)).日例外).toEqual({});
   });

@@ -8,7 +8,7 @@ import { 走表毫秒, 走表分钟, 到点, 此刻接收, 这天接收, 接管�
 
 const 时 = 3_600_000;
 const 分 = 60_000;
-const 零 = Date.UTC(1970, 0, 5) - 8 * 时; // 第 0 天（周一）北京 00:00
+const 零 = 4 * 24 * 时 - 8 * 时; // 第 0 天北京 00:00：从零点算起第 4 天（周一），0 = 周一 … 6 = 周日
 const 日串 = (n: number) => 北京日(new Date(零 + n * 24 * 时 + 12 * 时));
 const 刻 = (n: number, h: number, m = 0) => new Date(零 + n * 24 * 时 + h * 时 + m * 分);
 const 日数 = (s: string) => Math.round((Date.parse(`${s}T00:00:00Z`) - Date.parse(`${日串(0)}T00:00:00Z`)) / (24 * 时));
