@@ -137,7 +137,7 @@ function 改起算说明(统: Record<string, 渠道统计>, 起算前: ReadonlyS
 /** 项目、投入各一趟（不按渠道一条条查）；投入带日期，按时间段算时用。底：渠道页已取好的那一份（取渠道底），给了就不再读库 */
 async function 取底(渠道们: 统计用渠道[], 看的人?: { id: string }, 底?: Promise<渠道底>) {
   const d = await (底 ?? 取渠道底(渠道们.map((c) => c.id), 看的人));
-  return [统计项目们(d), d.投入们, d.起算前有投入] as const;
+  return [统计项目们(d), d.投入们, d.起算前有投入 ?? new Set<string>()] as const;
 }
 
 /** 看的人：给了（渠道页传当前登录的人）才算 渠道统计.名单；单测、别处不给就和原来一样 */
