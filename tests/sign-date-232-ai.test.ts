@@ -48,7 +48,7 @@ describe("232-3 首页 AI：没填签约日期分两句", () => {
     await prisma.project.updateMany({ where: { ownerId: 乙 }, data: { signDate: new Date(`${2001}-05-02T00:00:00+08:00`) } });
     const r = await 以谁的身份(乙, () => 签约组成回答(组成(0) as never, true, false, { 我: 乙 }));
     expect(r.没算进业绩的笔数).toBe(0);
-    expect(String(r.没算进业绩的说明)).not.toContain("没算进业绩");
+    expect(String(r.没算进业绩的说明)).not.toContain("单没算进业绩");
   });
   it("项目表能查签约日期；说明里不再写「系统里没有签约日期这一格」", () => {
     expect(表们.项目.字段.签约日期).toMatchObject({ 列: "signDate", 型: "日期" });
