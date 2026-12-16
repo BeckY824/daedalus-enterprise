@@ -6,6 +6,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
+import { 不进统计 } from "./system-created";
 
 /** 这一单算哪天：有签约日期用它，没有退回第一次进订单的时刻 */
 export const 算哪天 = (签约日期: Date | null | undefined, 进订单: Date): Date => 签约日期 ?? 进订单;
@@ -25,10 +26,27 @@ export function 订单落段(段: Prisma.DateTimeFilter, 签约段: Prisma.DateT
   return { OR: [{ project: { signDate: { not: null, ...签约段 } } }, { project: { signDate: null }, at: 段 }] };
 }
 
-/** 项目上的「算哪天」落在这一段的条件（首页本月赢单名单用，要和 订单落段 同一个答案） */
-export const 项目订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhereInput => ({
-  logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } },
+/**
+ * 老订单（193）：现在在订单阶段、填了签约日期、却没有「商机→订单」留痕（导入时就是订单）的项目，签约日期落在这一段就算。
+ * 异常状态、历史分析、仅记录用、历史导入隐藏标记（M-清理-10）照现有「不进统计」规则不放进来；异常状态的金额 / 单数照有留痕的订单一样处理（调用方同一套）。
+ * 一个项目只数一次：它没有留痕，不会同时被 订单落段 那条路数到。
+ */
+export const 老订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhereInput => ({
+  phase: "订单",
+  signDate: { not: null, ...段 },
+  logs: { none: { kind: "node", fromPhase: "商机", toPhase: "订单" } },
+  AND: [...不进统计.AND],
 });
+
+/** 项目上的「算哪天」落在这一段的条件（首页本月赢单名单用，要和 订单落段 / 老订单落段 同一个答案） */
+export const 项目订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhereInput => ({
+  OR: [{ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } }, 老订单落段(段)],
+});
+
+/** 老订单查出来的项目，装成和「商机→订单」留痕同一个形状（at = 签约日期），各取数口径接着往下走同一套去重 / 异常状态 / 起算处理 */
+export function 老订单当留痕<P extends { id: string; signDate: Date | null }>(p: P): { at: Date; projectId: string; fromPhase: "商机"; project: P } {
+  return { at: p.signDate as Date, projectId: p.id, fromPhase: "商机", project: p };
+}
 
 export const 签约日期未来话 = "签约日期不能填未来的日子";
 export const 签约日期格式话 = "签约日期要写成年-月-日";

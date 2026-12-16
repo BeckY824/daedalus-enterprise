@@ -8,7 +8,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 少动 } from "@/lib/reduced-motion";
 import type { 看板一列, 看板卡片 } from "@/lib/project/board";
 import type { 草稿们 } from "@/lib/project/required-fill";
-import { 改项目节点, 看板推进预检, 看板补必填料 } from "./actions";
+import { 看板推进预检, 看板补必填料 } from "./actions"; import { 改项目节点 } from "./sign-date-prompt";
 import { ProjectFillRequired } from "./[id]/ProjectFillRequired";
 import { 动作出错话 } from "@/lib/stale-deploy";
 /** 推进节点的撤销窗口（原型 6 秒） */

@@ -38,7 +38,7 @@ import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组�
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
 import { beijingDay } from "@/lib/business-clock";
-import { 进订单要签约日期话 } from "./sign-date";
+import { 进订单要签约日期话, 认签约日期 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -374,6 +374,8 @@ export async function 改节点(
     回原?: boolean;
     /** 被缺必填拦下时记哪个入口（lib/project/required-block.ts）；不给记「其他」 */
     入口?: 拦截入口;
+    /** 推进到订单时在弹窗里一起填的签约日期（YYYY-MM-DD，193）；项目上已有的不用传 */
+    签约日期?: string | null;
     /**
      * 系统代推（线索验证时限到期替负责人落定，P-线索-05）：调用方传 系统 身份进来，这里只跳过「能改节点 / 仅上级推 / 字段权限（阶段只读）」四道谁能推的闸，
      * 必填、推进关、被并拦照旧；缺必填被拦时不写必填拦截记录（不是负责人自己点的）；节点变更的操作人记 系统。不传 = 和原来一样
@@ -461,7 +463,16 @@ export async function 改节点(
       ? 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则))
       : null;
     if (不给) return { ok: false as const, error: 不给 };
-    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) return { ok: false as const, error: 进订单要签约日期话 }; // 188：手动推进到订单要先填签约日期（已在订单的空着不挡）
+    // 188 / 193：手动推进到订单要有签约日期；没填的话在推进那个弹窗里填（选项.签约日期，只日期、不能是未来），不用回详情；已在订单的空着不挡
+    let 弹窗签约: Date | null = null;
+    if (企业版() && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单" && !p.signDate) {
+      const 认 = 认签约日期(选项?.签约日期, new Date());
+      if (!认.ok) return { ok: false as const, error: 认.error };
+      if (!认.值) return { ok: false as const, error: 进订单要签约日期话 };
+      const 挡签约 = await 改不了的话(级别, ["商机金额"]); // 和合同金额同一级
+      if (挡签约) return { ok: false as const, error: 挡签约 };
+      弹窗签约 = 认.值;
+    }
     // 缺必填被拦下记一行（必填拦截记录，客户 11-23）：入口、代推跟着记；没权限那几种上面已经回了，不记
     const 记拦 = (种: 拦截种类, 缺: readonly string[]) => 代 ? Promise.resolve() :
       记必填拦截(tx, { userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到, 种, 缺, 入口: 选项?.入口 ?? "其他", 代推: 上级代推 });
@@ -536,6 +547,7 @@ export async function 改节点(
         exceptionCategoryId: 类别, exceptionReason: 备注,
         closedAt: result ? (现.result === result ? p.closedAt : new Date()) : null,
         ...(清下一步 ? 换下一步 : {}),
+        ...(弹窗签约 ? { signDate: 弹窗签约 } : {}),
       },
       留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 || 选项?.留痕备注 ? 拼备注(原因, 清下一步 ? 原下一步备注(p) : null, 选项?.留痕备注) : 原因 },
       // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」

@@ -21,7 +21,7 @@ import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-sp
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件, 读统计起算日, 起算时刻 } from "@/lib/enterprise/stats-start";
-import { 订单落段, 按签约日落 } from "@/lib/project/sign-date";
+import { 订单落段, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 
 /**
@@ -526,7 +526,16 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
       },
       select: { projectId: true, fromPhase: true, at: true, project: { select: { ownerId: true, result: true, signDate: true } } },
       orderBy: { at: "asc" },
-    }).then((rs) => rs.map(按签约日落)),
+    }).then((rs) => rs.map(按签约日落)).then(async (rs) => {
+      // 193：老订单（没有商机→订单留痕、填了签约日期）也按签约日期进转订单
+      if (!企业版()) return rs;
+      const 老 = await prisma.project.findMany({
+        where: 并条件(老订单落段(订单段), 只看 === undefined ? undefined : 谁, 批, 起算),
+        select: { id: true, ownerId: true, result: true, signDate: true },
+      });
+      return [...rs, ...老.map((p) => { const l = 老订单当留痕(p); return { projectId: l.projectId, fromPhase: l.fromPhase, at: l.at, project: { ownerId: p.ownerId, result: p.result, signDate: p.signDate } }; })]
+        .sort((a, b) => a.at.getTime() - b.at.getTime());
+    }),
     // 结局按 closedAt 落段：历史分析回填的 closedAt 是当年的时间，不算（不然 2022–25 年各月凭空多出流失、丢单）
     prisma.project.findMany({ where: 并条件({ result: { not: null }, closedAt: 段, ...谁, ...不进统计 }, 批, 起算), select: { id: true, ownerId: true, result: true, closedAt: true, amountPending: true, ...合计金额列of(开) } }),
     // 线索瀑布的后售培育那行（后售行名）：这一段新建的里落在 后售那片 的（线索 · 潜客培育这一格、有没有结局都算，同 项目现在），条件版一句取 id、不按行查

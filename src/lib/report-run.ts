@@ -21,7 +21,7 @@ import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/sys
 import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { beijingDay } from "@/lib/business-clock";
-import { 订单落段, 按签约日落 } from "@/lib/project/sign-date";
+import { 订单落段, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
@@ -223,7 +223,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
 
   // 188：这一单算哪天 = 签约日期，没填 = 第一次进订单那天（lib/project/sign-date.ts 唯一出口）；有签约日期的按它落段、其余照旧按留痕时刻
   const 落段 = dateWhere("at", spec).at;
-  const 变 = (await prisma.projectNodeLog.findMany({
+  const 留痕们 = (await prisma.projectNodeLog.findMany({
     where: {
       kind: "node", fromPhase: "商机", toPhase: "订单", ...(落段 ? { AND: [订单落段(落段)] } : {}),
       userId: 留痕不算历史分析.userId,
@@ -231,7 +231,10 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     },
     select: { at: true, project: { select: 项目选 } },
     orderBy: { at: "asc" },
-  })).map(按签约日落).sort((a, b) => a.at.getTime() - b.at.getTime());
+  })).map(按签约日落);
+  // 193：老订单（现在在订单、没有商机→订单留痕、填了签约日期）补了日期也算，落在签约日期那天；一个项目只数一次（它没有留痕，不会重复）
+  const 老 = await prisma.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 客户筛), select: 项目选 });
+  const 变 = [...留痕们, ...老.map((p) => ({ at: 老订单当留痕(p).at, project: p }))].sort((a, b) => a.at.getTime() - b.at.getTime());
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
