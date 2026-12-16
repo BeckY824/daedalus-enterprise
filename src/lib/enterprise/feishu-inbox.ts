@@ -12,12 +12,17 @@ import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-proj
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
+import { 在公海的客户们, 公海名打码 } from "./phone-mask";
+import { 别线公海客户们 } from "./pool-line-view";
+import { 客户关键词条件 } from "@/lib/search-keyword";
+import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
-import { 读草稿, 兜底卡 } from "./feishu-direct";
+import { 读草稿 } from "./feishu-direct";
+import { 兜底卡 } from "./feishu-receipt-names";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
@@ -117,7 +122,10 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   // 候选客户名：走带范围的 prisma，本人看不见的候选不露
   const 候选ids = [...new Set([...草稿们.values()].flatMap((d) => d?.候选 ?? []))];
   const 候选客户 = await 分段查(候选ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, customerNo: true } }));
-  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: c.name, 编号: 客户编号显示(c) }]));
+  // 公海客户号码型名字整串打码；别线公海客户只给客户名，不给编号（同 global-search）
+  const 候选公海 = await 在公海的客户们(候选客户.map((c) => c.id));
+  const 候选别线 = await 别线公海客户们({ id: me.id }, 候选客户.map((c) => c.id), 候选公海);
+  const 候选表 = new Map(候选客户.map((c) => [c.id, { id: c.id, name: 公海名打码(c.name, 候选公海.has(c.id)), ...(候选别线.has(c.id) ? {} : { 编号: 客户编号显示(c) }) }]));
   const 过 = 候选.filter((r) => 管理员 || 是本人的(r, 判, me.id)).slice(0, 上限);
   // 发送人姓名：没配乙按飞书号反查；配了乙按行上记的成员id查库（含已停用的，管理员列表仍显示姓名），都不外呼飞书
   const 姓名表 = new Map<string | null, string>();
@@ -149,8 +157,8 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
     原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
-    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号: string } => Boolean(x)),
-    能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && Boolean(草稿们.get(r.id)?.文),
+    候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
+    能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
@@ -209,12 +217,50 @@ export async function 处理入站(me: 当前人, id: string, 动作: 入站动�
   return { ok: true };
 }
 
-/** 挑客户时的搜索：走带范围的 prisma（本人看得见的客户），最多 10 位 */
-export async function 搜客户(q: string): Promise<{ id: string; name: string; 编号?: string }[]> {
+export type 搜到客户 = { id: string; name: string; 编号?: string; 归属?: "我的" | "同事" | "公海" };
+
+/**
+ * 挑客户时的搜索：复用客户关键词条件（名称、简称、手机号、编号、联系人都能搜；电话藏着的人不按号码搜），
+ * 走带范围的 prisma（本人看得见的客户，流失的也在）。本人负责的排前、同事的居中、公海的排后，最多 10 位。
+ */
+export async function 搜客户(q: string, me?: { id: string }): Promise<搜到客户[]> {
   const 词 = typeof q === "string" ? q.trim().slice(0, 40) : "";
   if (!飞书直写开着() || [...词].length < 1) return [];
-  const 们 = await prisma.customer.findMany({ where: { name: { contains: 词 } }, select: { id: true, name: true, customerNo: true }, take: 10 });
-  return 们.map((c) => ({ id: c.id, name: c.name, 编号: 客户编号显示(c) }));
+  const 条件 = await 客户关键词条件(词, false, me?.id);
+  const 选 = { ...显名列, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } as const;
+  const 排 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }, { id: "desc" as const }];
+  const 出: 搜到客户[] = [];
+  const 取 = async (哪: "我的" | "同事" | "公海") => {
+    if (出.length >= 10) return;
+    if (哪 !== "公海" && !me) {
+      // 不知道是谁：不分我的 / 同事，归在一起
+      if (哪 === "我的") return;
+    }
+    const 归属条件 =
+      哪 === "公海"
+        ? { pool: { isNot: null } }
+        : me
+          ? { pool: { is: null }, salesOwnerId: 哪 === "我的" ? me.id : { not: me.id } }
+          : { pool: { is: null } };
+    const 们 = await prisma.customer.findMany({ where: { AND: [条件, 归属条件] }, orderBy: 排, take: 10 - 出.length, select: 选 });
+    for (const c of 们) {
+      出.push({ id: c.id, name: 客户显名(c), 编号: 客户编号显示(c), ...(me ? { 归属: 哪 } : {}) });
+    }
+  };
+  const 收尾 = async (): Promise<搜到客户[]> => {
+    // 公海客户：号码型名字整串打码；别线公海客户只给客户名、不给编号和标（同 global-search）
+    const 海 = await 在公海的客户们(出.map((x) => x.id));
+    const 别 = me ? await 别线公海客户们({ id: me.id }, 出.map((x) => x.id), 海) : new Set<string>();
+    return 出.map((x) => {
+      const 名 = 公海名打码(x.name, 海.has(x.id));
+      if (别.has(x.id)) return { id: x.id, name: 名 };
+      return { ...x, name: 名 };
+    });
+  };
+  await 取("我的");
+  await 取("同事");
+  await 取("公海");
+  return 收尾();
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
@@ -251,8 +297,11 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     }
     return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
   }
-  const 草稿 = 读草稿(行.draftJson);
-  if (!草稿?.文) return { ok: false, error: "这条消息没有可写入的文字" };
+  const 草稿读 = 读草稿(行.draftJson);
+  // 没读出文字的草稿（没读出消息、图没认出字）：有已存下的附件就写「聊天没有读出来，原文件见附件」，附件照常挂；一样附件都没有就不写
+  const 有附件 = (读卡片态(行.draftJson)?.附.length ?? 0) > 0;
+  if (!草稿读?.文 && !有附件) return { ok: false, error: 没读出无附件话 };
+  const 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!客户) return { ok: false, error: "找不到这位客户，或你没有权限" };
   const 占 = await 占位(id);
@@ -302,6 +351,8 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   }
 }
 
+export const 没读出写入话 = "聊天没有读出来，原文件见附件";
+export const 没读出无附件话 = "这条消息没有读出内容，也没有存下附件，请重新转发";
 const 核对话 = "这条消息可能已经写成，但这次没能核对，请再点一次核对";
 /** 条件没改到行（令号换了 / 已被别的一次接走）：什么都不动，读现状回话——有编号 = 已写成；没编号 = 这一次没写成、别处在处理 */
 async function 现状回话(me: 当前人, id: string, customerId: string, 项目id?: string): Promise<挑客户结果> {

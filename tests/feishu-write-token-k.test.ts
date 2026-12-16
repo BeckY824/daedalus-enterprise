@@ -109,7 +109,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
     const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: 微信 ? "file" : "text", content: JSON.stringify(微信 ? { file_key: "k" } : { text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
     const 卡 = { id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "AI 摘要：聊了报价", occurredAt: "", reason: "r" } as unknown as Proposal;
     if (微信) vi.spyOn(取模块, "事件取文字").mockResolvedValue({ ok: true, text: "星河贸易有限公司报价", 微信: { 条: [], 附: [{ 序号: 1, 类: "图片", 名: "图1.jpg", 识出: "报价单", 大小: 10 }], 没存: [], 语音: 0, 图字: [] } } as never);
-    const p = 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 写卡: (async (_u: unknown, c: unknown) => 写前(c)) as never, 回执发: async () => {}, 卡: { 不发卡: true } as never });
+    const p = 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: async () => ({ 卡们: [卡] }), 定客户: async () => ({ 种: "唯一" as const, 客户id: 客户, 客户名: "x", 依据: "昵称" as const, 闸料: { 命中名: [], 我方昵称们: [] } }), 写卡: (async (_u: unknown, c: unknown) => 写前(c)) as never, 回执发: async () => {}, 卡: { 不发卡: true } as never });
     await vi.waitFor(async () => { expect((await 读(行.id)).draftJson ?? "").toContain("写令"); });
     return { 行, p };
   };
@@ -270,7 +270,7 @@ describe("T-0440 收尾 4 条（K1–K7）", () => {
   const 直写一条 = async (写卡: (c: unknown) => Promise<unknown>, 出卡: () => Promise<unknown>) => {
     await 建项目("项目甲"); 开关.set(直写功能键, true); const 回们: unknown[][] = [];
     const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `w${++seq}`, senderExternalId: 号我, rawContent: JSON.stringify({ event: { message: { message_id: "om_t", message_type: "text", content: JSON.stringify({ text: "星河贸易有限公司报价" }) } } }), status: "pending" } });
-    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: 出卡 as never, 写卡: (async (_u: unknown, c: unknown) => 写卡(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
+    await 处理入站消息(行.id, { 接口: { 取消息: async () => null, 下载: async () => null } as never, 识图: async () => null, 出卡: 出卡 as never, 定客户: async () => ({ 种: "唯一" as const, 客户id: 客户, 客户名: "x", 依据: "昵称" as const, 闸料: { 命中名: [], 我方昵称们: [] } }), 写卡: (async (_u: unknown, c: unknown) => 写卡(c)) as never, 回执发: (async (...a: unknown[]) => { 回们.push(a); }) as never, 卡: { 不发卡: true } as never });
     return { 行: await 读(行.id), 回: JSON.stringify(回们), 次: 回们.length };
   };
   const 跟进卡 = () => ({ id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: "聊了报价", occurredAt: "", reason: "r" });

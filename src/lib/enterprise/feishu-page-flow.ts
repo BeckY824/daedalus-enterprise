@@ -12,7 +12,7 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
-import { 回执客户名 } from "./feishu-direct";
+import { 回执客户名 } from "./feishu-receipt-names";
 import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
 import { 去项目, 记到哪个项目 } from "./feishu-card-action";
 import { 画卡, 存态, 更新卡, 挂附件并转已写入, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";

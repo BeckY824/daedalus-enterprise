@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { 按昵称定客户 } from "./feishu-who";
 /**
  * 飞书卡片点击回调（T-0389 第三段甲）：card.action.trigger 进 /api/feishu/events 之后的业务。
  *
@@ -16,7 +18,9 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { recordAudit } from "@/lib/audit";
 import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
-import { 默认写卡, 默认出卡, 回执客户名, 读草稿, 候选按钮文们 } from "./feishu-direct";
+import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
+import { 回执客户名 } from "./feishu-receipt-names";
+import { 候选按钮文们 } from "./customer-candidate-label";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
@@ -72,7 +76,7 @@ export function 读回调(事件: Record<string, unknown>): 回调 | null {
   const 号 = typeof 值.i === "number" && Number.isInteger(值.i) ? 值.i : null;
   const 版 = typeof 值.v === "number" && Number.isFinite(值.v) ? 值.v : null;
   const 项标 = 文(值.p) || null;
-  const 事件id = 文(头.event_id);
+  const 事件id = 文(头.event_id) || `h-${createHash("sha1").update(JSON.stringify(事件)).digest("hex")}`;
   const openId = 文(op.open_id);
   const 消息号 = 文(ctx.open_message_id);
   if (!事件id || !openId || !消息号) return null;
@@ -120,7 +124,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   if (!我) return { 响应: 吐("error", "你的账号已停用或没有绑定，不能操作") };
   const 草 = 读草稿(行.draftJson);
   const 态0 = 读卡片态(行.draftJson);
-  const 补刷 = async () => { if (态0 && !态0.忙) await 更新卡(态0, 画卡(态0, await 以谁的身份(我!.id, () => 候选名们(行.id, 态0)), 搜索页链接()), 依赖); };
+  const 补刷 = async () => { if (态0 && !态0.忙) await 更新卡(态0, 画卡(态0, await 以谁的身份(我!.id, () => 候选名们(行.id, 态0, 我!)), 搜索页链接()), 依赖); };
   if (!态0 || 态0.模式 !== 动作对模式[点.act]) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 补刷() };
   if (点.act === "pick" && (点.i === null || 点.i < 0 || 点.i >= Math.min(5, 草?.候选.length ?? 0))) return { 响应: 吐("error", "选择无效，请重新点") };
 
@@ -157,7 +161,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
         // 这次点不成，但记录没变：放忙锁、卡片留着按钮、加一行原因（不落终态）
         const 原 = 去忙(抢.态);
         await 存态持锁(行.id, 原, 抢.态.忙主);
-        const 卡 = 加提示(画卡(原, await 候选名们(行.id, 原), 搜索页链接()), `这次没有成功：${核.拒}`);
+        const 卡 = 加提示(画卡(原, await 候选名们(行.id, 原, 我!), 搜索页链接()), `这次没有成功：${核.拒}`);
         return { 响应: 吐("warning", 核.拒), 后台: 更新卡(原, 卡, 依赖).then(() => {}) };
       }
       if ("变动" in 核) {
@@ -249,7 +253,7 @@ function 跑后台(入站id: string, 点: 回调, 抢: 抢到, 我: SessionUser,
     if ("败" in r) {
       const 原 = 去忙(抢.态);
       if (!(await 存态持锁(入站id, 原, 忙主).catch(() => false))) return;
-      await 更新卡(原, 加提示(画卡(原, await 候选名们(入站id, 原), 搜索页链接()), `没有成功：${r.败}`), 依赖);
+      await 更新卡(原, 加提示(画卡(原, await 候选名们(入站id, 原, 我), 搜索页链接()), `没有成功：${r.败}`), 依赖);
       await 记(我, 点, 入站id, `飞书卡片点「${动作名[点.act]}」没有成功：${r.败}`);
       return;
     }
@@ -262,7 +266,7 @@ function 跑后台(入站id: string, 点: 回调, 抢: 抢到, 我: SessionUser,
     }
     const 新 = 去忙(r.态);
     if (!(await 存态持锁(入站id, 新, 忙主).catch(() => false))) return;
-    const 卡 = 画卡(新, await 候选名们(入站id, 新), 搜索页链接());
+    const 卡 = 画卡(新, await 候选名们(入站id, 新, 我), 搜索页链接());
     await 更新卡(新, r.提示 ? 加提示(卡, r.提示) : 卡, 依赖);
     await 记(我, 点, 入站id, `飞书卡片点「${动作名[点.act]}」${r.提示 ? `：${r.提示}` : "：已处理"}`);
   })();
@@ -274,15 +278,15 @@ async function 记(我: SessionUser, 点: 回调, 入站id: string, 话: string)
 }
 
 /** 选人卡的按钮名：从库里的候选现取（候选 id 来自草稿，不来自回调） */
-async function 候选名们(入站id: string, 态: 卡片态): Promise<string[]> {
+async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser): Promise<string[]> {
   if (态.模式 !== "选人") return [];
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
-  return 候选按钮文们((读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5)).catch(() => []);
+  return 候选按钮文们((读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5), 我).catch(() => []);
 }
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
   const { 态, 行 } = 抢;
-  const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c);
+  const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c, { 种: "人点" });
   switch (点.act) {
     case "undo":
       return 撤这条(入站id, 态, 行, 我, 依赖);
@@ -362,7 +366,12 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
     case "notthis": {
       // 转选项目时留住了原来的候选：点错这位后并回来，不只剩昵称搜出来的那几位
-      const 昵称们 = await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[]);
+      // 和进来时同一套候选（不删外文名里的空格）；刚否掉的这位下面会排除
+      const 昵称们 = 依赖.搜昵称
+        ? await 昵称候选(态.条, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [] as string[])
+        : await 按昵称定客户({ 条: 态.条, 我: { id: 我.id, name: 我.name }, 发送人号: 行.senderExternalId ?? "" })
+            .then((r) => (r.种 === "候选" ? r.候选 : r.种 === "唯一" ? [r.客户id, ...(r.其他候选 ?? [])] : []))
+            .catch(() => [] as string[]);
       const 原候选 = 读草稿(行.draftJson)?.候选 ?? [];
       const 旧 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>;
       // 选甲 → 不是 → 选乙 → 不是：只去掉当前这位，之前点掉的甲要回到候选里，所以另存一份「出现过的全部候选」

@@ -42,6 +42,14 @@ export function 是弱联系人名(名: string): boolean {
   return !!尾 && n - [...尾].length <= 1;
 }
 
+const 称呼尾们 = ["经理", "老师", "老板", "先生", "女士", "总", "姐", "哥", "工"];
+/** 称呼型名字（姓 + 总 / 经理 / 老师 / 先生 / 女士 / 工 / 老板 等，尾巴前至多一个字）：只是称呼，不足以单独认人（飞书按昵称定客户用，首页判法不变） */
+export function 是称呼型名(名: string): boolean {
+  const w = 名.replace(/[\s　]+/g, "");
+  const 尾 = 称呼尾们.find((t) => w.endsWith(t));
+  return !!尾 && [...w].length - [...尾].length <= 1;
+}
+
 type 依据项 = { 词: string; 弱: boolean };
 
 /** 汉字 / 假名 / 谚文：词与词之间不留空格，不按词边界判（中日文照旧） */
@@ -177,6 +185,16 @@ async function 同名客户们(词: string, 自己: string): Promise<{ ids: stri
 /** 原话里出现了哪些「识别依据」：客户名 / 简称 / 编号 / 联系人名 / 联系人手机号，返回命中的词（用来再找一遍）。号码只认「原话里的某一段号码整段相等」 */
 export function 原话里的依据(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): string[] {
   return 取依据(原话, 客户, 联系人们).map((x) => x.词);
+}
+
+/**
+ * 原话里的强依据名（飞书总闸数人用）：只取 认客户 用来认人的强依据词里的「名字」（客户名 / 简称 / 联系人名）；
+ * 弱名（二字名、「王经理」类称呼）和号码、编号不算。只导出，不改 认客户 的判法。
+ */
+export function 原话里的强依据名(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): string[] {
+  return 取依据(原话, 客户, 联系人们)
+    .filter((x) => !x.弱 && !/^NO\.\d+$/.test(x.词) && !像号码(x.词) && !/^\d+$/.test(x.词))
+    .map((x) => x.词);
 }
 
 /** 入口标记：判定与入口无关，入口只决定「谁来执行写」（首页 = 卡片自动确认；飞书 = 服务端按发送人写，下一单接） */

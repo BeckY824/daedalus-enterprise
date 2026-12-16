@@ -16,11 +16,11 @@ import { 公海客户先领取说 } from "@/lib/enterprise/pool-customer-guard";
 export type 候选客户们 = { 本人: string; 候选: { id: string; 文: string }[] };
 
 export async function 取候选客户们(客户id: string): Promise<候选客户们 | null> {
-  await requireUser();
+  const 我 = await requireUser();
   if (!企业版() || typeof 客户id !== "string" || !客户id) return null;
   const ids = await 像的客户们(客户id);
   if (!ids.length) return null; // 没重名：卡上照旧，不多一步
-  const 文们 = await 候选按钮文们([客户id, ...ids]);
+  const 文们 = await 候选按钮文们([客户id, ...ids], 我);
   return { 本人: 文们[0] ?? "", 候选: ids.map((id, i) => ({ id, 文: 文们[i + 1] ?? "该客户" })) };
 }
 
@@ -32,12 +32,12 @@ export async function 取候选客户们(客户id: string): Promise<候选客户
  */
 export type 换人现值结果 = { 值: Record<string, string> } | { 话: string } | null;
 export async function 取换人现值(原: string, 新: string): Promise<换人现值结果> {
-  await requireUser();
+  const 我 = await requireUser();
   if (!企业版() || typeof 原 !== "string" || typeof 新 !== "string" || !原 || !新) return null;
   if (await 换人核对(原, 新)) return null;
   const 公海 = await 在公海的客户们([新]);
   if (公海.has(新)) {
-    const 文 = (await 候选按钮文们([新]))[0] ?? "该客户";
+    const 文 = (await 候选按钮文们([新], 我))[0] ?? "该客户";
     return { 话: 公海客户先领取说(文.split(" · ")[0], "改") };
   }
   const 表 = await 读现值(新);

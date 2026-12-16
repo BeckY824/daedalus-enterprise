@@ -869,7 +869,7 @@ describe("没有 AI 卡的草稿：选的项目带进兜底卡", () => {
   });
 
   it("兜底卡传项目参数时带上，不传时没有 projectId", async () => {
-    const { 兜底卡 } = await import("@/lib/enterprise/feishu-direct");
+    const { 兜底卡 } = await import("@/lib/enterprise/feishu-receipt-names");
     expect((兜底卡("文", "c", "n", "p1") as unknown as { projectId?: string }).projectId).toBe("p1");
     expect("projectId" in 兜底卡("文", "c", "n")).toBe(false);
   });

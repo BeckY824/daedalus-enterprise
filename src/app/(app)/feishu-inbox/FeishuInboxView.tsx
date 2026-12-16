@@ -30,7 +30,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       设本地((旧) => (动作 === "忽略" ? 旧.filter((x) => x.id !== id) : 旧.map((x) => (x.id === id ? { ...x, 状态: "seen" } : x))));
     });
   const [选, 设选] = useState<Record<string, string>>({});
-  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string }[]>>({});
+  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string; 归属?: string }[]>>({});
   const 搜 = (id: string, q: string) =>
     void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
   // 这位客户有几个在推项目：写入被拒时带回项目们，行里多出一个项目下拉，选了再点写入（换客户后作废）
@@ -102,7 +102,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.编号 ? `${c.name} · ${c.编号}` : c.name }))}
+                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属].filter(Boolean).join(" · ") }))}
                       />
                     ) : null}
                     {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
