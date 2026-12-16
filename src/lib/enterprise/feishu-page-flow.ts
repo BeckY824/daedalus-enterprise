@@ -15,14 +15,15 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
 import { 去项目, 记到哪个项目 } from "./feishu-card-action";
-import { 画卡, 存态, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
+import { 先补取旧原件, 画卡, 存态, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
 import { 清暂存, 暂存根 } from "./feishu-attach";
+import { 未计入判 } from "./feishu-short-raw";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
 /** 页上挑客户写入：写成后挂暂存附件、卡片改成已写入。返回值同 挑客户写入 */
 export async function 页上挑客户写入(me: SessionUser, id: string, customerId: string, 依赖: 页依赖 = {}, 项目id?: string): Promise<挑客户结果> {
-  const r = await 挑客户写入(me, id, customerId, 依赖.写卡, 项目id);
+  const r = await 挑客户写入(me, id, customerId, 依赖.写卡, 项目id, (i) => 先补取旧原件(i, 依赖.卡 ?? {}));
   if (!r.ok) return r;
   // 认到但看不到那条跟进（写成后客户转给了别人）：不出已写入卡，只回「已经记过了」
   if (r.认到?.看不到) return r;
@@ -31,7 +32,14 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   } catch (e) {
     console.warn(`[feishu-page-flow] 挑客户后挂附件 / 改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`);
   }
-  return r;
+  // 挂完聊天原文再判（按原文，不按纪要）：不算有效的带回去，页上弹窗（E-1358「一定要直接弹窗提醒」）
+  const 因 = await 写后未计入(id).catch(() => null);
+  return 因 ? { ...r, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}) } : r;
+}
+
+async function 写后未计入(入站id: string) {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } });
+  return 行?.followUpId ? 未计入判(行.followUpId) : null;
 }
 
 async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖): Promise<void> {

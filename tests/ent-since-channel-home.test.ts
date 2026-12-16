@@ -2,7 +2,7 @@
  * 渠道页、首页按「数据核算起始时间」截（T-0422）。
  * 钉的是：没填 = 和原来逐个相同（渠道项目条件原样、数和起算日设得很早时一样）；填了 = 建档在起算日北京 0 点之前的项目不进渠道列表 / 看板 / 进公海的数，
  * 起算日当天 0 点整起建档的计入；渠道页数字 = 点进去的名单条数（项目列表 stat=1&ss=1、公海页渠道名单 ss=1）；
- * 首页卡：本月新增截，重点项目、暂未跟进、3 天内回公海（现在就该办的事）不截；销售、销售管理、市场管理、总管理、只读各走一遍。
+ * 首页卡：228 起重点项目、暂未跟进、3 天内回公海也截（E-1372 设了日期全站不例外）；销售、销售管理、市场管理、总管理、只读各走一遍。
  * 全程用固定的远期年份和注入的时钟，不依赖真实今天。
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -197,7 +197,7 @@ describe("渠道投入按投入日期截（投入日期 ≥ 起算日北京 0 �
   });
 });
 
-describe("首页卡：统计量截、待办类不截", () => {
+describe("首页卡：设了起算日全部截、没设逐字不变", () => {
   const 卡们 = ["month-new", "key", "no-follow"] as const;
 
   it("没设：按原来数；设得很早时一样", async () => {
@@ -210,10 +210,16 @@ describe("首页卡：统计量截、待办类不截", () => {
     expect(数).toEqual(没设);
   });
 
-  it("填了：本月新增按建档日截；重点项目、暂未跟进不截", async () => {
+  it("填了：本月新增、重点项目、暂未跟进都按建档日截（228，E-1372：首页不例外）", async () => {
+    const 没设 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
     await 设起算(起算日);
     const 数 = await 以(总管, () => 数首页卡(总管, 今, 卡们));
-    expect(数).toMatchObject({ "month-new": 4, key: 2, "no-follow": 5, 起算: true });
+    expect(数["month-new"]).toBe(4);
+    // 没设 = 重点 2、暂未跟进 5（上面「没设」那条）；设了按建档日截：按造数重算 = 重点 1、暂未跟进 3
+    expect(没设).toMatchObject({ key: 2, "no-follow": 5 });
+    expect(数.key).toBe(1);
+    expect(数["no-follow"]).toBe(3);
+    expect(数.起算).toBe(true);
   });
 
   it.each([
@@ -222,21 +228,25 @@ describe("首页卡：统计量截、待办类不截", () => {
     ["销售管理", () => 销管],
     ["市场管理", () => 市管],
     ["只读", () => 只读],
-  ] as const)("%s：重点项目卡填了起算日也不截：数 = 没填时的数 = 点进去（f=key，不带 ss）的名单条数", async (_名, 谁) => {
+  ] as const)("%s：重点项目 / 暂未跟进卡填了起算日也截：数 = 点进去（带 ss=1）的名单条数；起算日设在建档日之后 = 0", async (_名, 谁) => {
     const u = 谁();
-    const 没填 = (await 以(u, () => 数首页卡(u, 今, ["key"]))).key ?? 0;
-    await 设起算(起算日);
-    const 数 = await 以(u, () => 数首页卡(u, 今, ["key"]));
-    const 列表 = (await 以(u, () => 读项目列表(u as never, { f: "key" }))).总数;
-    expect(数.key ?? 0).toBe(没填);
-    expect(列表).toBe(没填);
+    for (const 键 of ["key", "no-follow"] as const) {
+      await 设起算(起算日);
+      const 数 = await 以(u, () => 数首页卡(u, 今, [键]));
+      const 列表 = (await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }))).总数;
+      expect(数[键] ?? 0).toBe(列表);
+      // 起算日设到所有项目建档日之后 = 全截掉
+      await 设起算(`${年 + 1}-01-01`);
+      expect((await 以(u, () => 数首页卡(u, 今, [键])))[键] ?? 0).toBe(0);
+      expect((await 以(u, () => 读项目列表(u as never, { f: 键, ss: "1" }))).总数).toBe(0);
+    }
   });
 
-  it("卡的链接：启用后只有截的卡带 ss=1；没启用原样", () => {
-    expect(首页卡链接带起算("key", true)).toBe("/projects?f=key");
+  it("卡的链接：启用后截的卡（含重点项目、暂未跟进、3 天内回公海）带 ss=1；没启用原样", () => {
+    expect(首页卡链接带起算("key", true)).toBe("/projects?f=key&ss=1");
     expect(首页卡链接带起算("month-new", true)).toBe("/projects?f=month-new&ss=1");
-    expect(首页卡链接带起算("no-follow", true)).toBe("/projects?f=no-follow");
-    expect(首页卡链接带起算("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
+    expect(首页卡链接带起算("no-follow", true)).toBe("/projects?f=no-follow&ss=1");
+    expect(首页卡链接带起算("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3&ss=1");
     expect(首页卡链接带起算("key")).toBe("/projects?f=key");
     expect(首页卡链接("key")).toBe("/projects?f=key");
   });

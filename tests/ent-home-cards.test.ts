@@ -32,6 +32,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 订单落段, 项目订单落段 } from "@/lib/project/sign-date";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: {} } };
 /** 首页摆的四张 */
@@ -42,8 +43,8 @@ const 数首页卡 = (id: string, 今?: Date, 摆的?: readonly 首页卡键[]) 
 
 describe("口径（纯函数）", () => {
   it("卡的键、名字固定，乱传 f 当没筛", () => {
-    expect([...首页卡键们]).toEqual(["month-new", "key", "no-follow", "due-soon", "month-won"]);
-    expect(首页卡键们.map((k) => 首页卡口径[k].名)).toEqual(["本月新增", "重点项目", "暂未跟进", "3 天内回公海", "本月赢单"]);
+    expect([...首页卡键们]).toEqual(["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"]);
+    expect(首页卡键们.map((k) => 首页卡口径[k].名)).toEqual(["本月新增", "重点项目", "暂未跟进", "3 天内回公海", "本月赢单", "还没填签约日期的订单"]);
     // 口径写在卡下面：本月新增连已结束的也算，写明
     expect(首页卡口径["month-new"].说明).toContain("含已结束");
     expect(认首页卡("key")).toBe("key");
@@ -65,9 +66,11 @@ describe("口径（纯函数）", () => {
 
   it("本月赢单：本月有一条商机 → 订单的节点留痕", () => {
     const 今 = new Date("2026-10-15T04:00:00Z");
-    expect(首页卡条件("month-won", 默认组织规则, 字典of(true), 今)).toEqual({
-      logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: new Date("2026-09-30T16:00:00.000Z"), lt: new Date("2026-10-31T16:00:00.000Z") } } },
-    });
+    const 段 = { gte: 本月起止(今).起, lt: 本月起止(今).止 }; // 起止由注入的「今」算出，不写死日期
+    const 条 = 首页卡条件("month-won", 默认组织规则, 字典of(true), 今);
+    expect(条).toEqual(项目订单落段(段)); // 193：留痕那一支 + 老订单（没留痕、填了签约日期）那一支，同一个出口
+    expect(条.OR).toHaveLength(2);
+    expect(条.OR?.[0]).toEqual({ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } });
   });
 
   it("本月按北京时间的自然月算：UTC 10-31 17:00 已经是北京 11 月", () => {

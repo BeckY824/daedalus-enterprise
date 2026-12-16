@@ -29,6 +29,7 @@
  * 「在推」= 没结局、不在项目公海（active.ts 的 在推项目条件）。
  * 取数还是走带限定的 prisma（lib/team-scope.ts），上面那一圈是在它之上再按负责人筛（服务端兜底）。
  */
+import { 未填签约日期条件, 项目订单落段 } from "./sign-date";
 import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import type { 组织规则 } from "./org-rules";
@@ -40,7 +41,7 @@ import { 待认领条件 } from "./pending-claim";
 const 有过沟通 = { followUps: { some: { deletedAt: null } } } satisfies Prisma.CustomerWhereInput;
 
 /** 能当项目页筛选（/projects?f=…）的卡 */
-export const 项目卡键们 = ["month-new", "key", "no-follow", "due-soon", "month-won"] as const;
+export const 项目卡键们 = ["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"] as const;
 export type 项目卡键 = (typeof 项目卡键们)[number];
 /** 全部认得的卡（都是项目筛选） */
 export const 首页卡键们 = 项目卡键们;
@@ -72,10 +73,10 @@ export const 首页卡色: Partial<Record<首页卡键, "good" | "soon">> = {
 export type 首页卡数 = Partial<Record<首页卡键, number>> & { 没读出来?: readonly 首页卡键[]; /** 启用了数据核算起始时间：截的那几张卡点进去带 ss=1（首页卡链接） */ 起算?: true };
 
 /**
- * 按「数据核算起始时间」截的卡（T-0422）：建档在起算日之前的项目不数。只有本月新增是统计量，截；
- * 重点项目、暂未跟进、3 天内回公海是现在就该办的事，不截；本月赢单没摆在首页，不动。没设起算日 = 全部原样
+ * 按「数据核算起始时间」截的卡（T-0422；228 起 E-1372 定：设了以后全站不例外，首页也截）：建档在起算日之前的项目（3 天内回公海按客户建档日）不数，
+ * 点进去的名单带 ss=1、和卡上数一致。「还没填签约日期的订单」（257）和本月赢单（暂按那句）也在列。没设起算日 = 全部原样
  */
-export const 起算截的卡: readonly 首页卡键[] = ["month-new"];
+export const 起算截的卡: readonly 首页卡键[] = ["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"];
 
 /** 「重点项目」认的项目级别（Project.level，大写）：S、A 两档；项目标签（projTag）不算进来 */
 export const 重点级别 = ["S", "A"] as const;
@@ -89,7 +90,8 @@ export const 首页卡口径: Record<首页卡键, { 名: string; 说明: string
   key: { 名: "重点项目", 说明: `在推的项目里，项目级别是 ${重点级别.join(" / ")} 的`, 短: `${重点级别.join(" / ")} 级在推项目` },
   "no-follow": { 名: "暂未跟进", 说明: "在推的项目里，负责人自己还没在项目上记过一条沟通的", 短: "负责人还没记过沟通" },
   "due-soon": { 名: `${即将逾期天数} 天内回公海`, 说明: `${即将逾期天数} 天内、按客户数：今天起 ${即将逾期天数} 天内，再没有有效沟通就会进公海的客户；其中有的在客户列表里还标着「沉睡待定」；没开客户回收时不计，显示「—」`, 短: `${即将逾期天数} 天内 · 按客户数` },
-  "month-won": { 名: "本月赢单", 说明: "这个月从商机转成订单的项目", 短: "本月商机转订单" },
+  "month-won": { 名: "本月赢单", 说明: "这个月签约的项目（按签约日期；没填的按进订单那天）。老订单没填签约日期的暂不在内，见「还没填签约日期的订单」", 短: "本月商机转订单" },
+  "no-sign-date": { 名: "还没填签约日期的订单", 说明: "在订单阶段、没填签约日期、也没有进订单记录的项目；这几单现在没有算进业绩，填了签约日期就按那一天算", 短: "订单还没填签约日期" },
 };
 
 /** 项目页「3 天内回公海」筛选（f=due-soon，复盘页 / 回收提醒进来）仍是项目口径，名和说明单独给，不借首页卡那份（卡是按客户数） */
@@ -251,9 +253,10 @@ export function 首页卡条件(键: 项目卡键, 规则: 组织规则, 字典:
       return { ...在推, AND: [现负责人没记过沟通(负责人们)], NOT: [{ ...补建的, customer: 有过沟通 }, { ...历史分析的, customer: 有过沟通 }, 仅记录用的, 待认领条件()] };
     case "due-soon":
       return 即将逾期粗筛(规则, 字典, 今) ?? { id: { in: [] } };
+    case "no-sign-date": return 未填签约日期条件;
     case "month-won": {
       const { 起, 止 } = 本月起止(今);
-      return { logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: 起, lt: 止 } } } };
+      return 项目订单落段({ gte: 起, lt: 止 }); // 188：本月赢单 = 签约日期落在本月的（没填的按第一次进订单那天）
     }
   }
 }

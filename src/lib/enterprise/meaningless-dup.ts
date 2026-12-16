@@ -9,9 +9,9 @@
  * 比的是写入时间（createdAt）：补录的旧日期不改变「是不是刚刚又粘了一遍」。放行能存，不拦
  */
 import type { Prisma } from "@/generated/prisma";
-import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, 附件认法, type 沟通附件, type 判定词表, type 无效沟通原因 } from "./tri-state-quota";
+import { 不算沟通的类型, 是重复上一条, 无效沟通原因of, 首条状态of, type 沟通附件, type 判定词表, type 无效沟通原因 } from "./tri-state-quota";
 import { prisma } from "@/lib/prisma";
-import { 读占位词 } from "./tri-state-db";
+import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 不是同号留痕 } from "./same-number-mark";
 
@@ -79,10 +79,10 @@ export async function 记无效标记(db: 库, followUpId: string, 预读词们?
     select: { id: true, type: true, title: true, content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, p2Pending: { select: { followUpId: true } } },
   }));
   if (!f) return null;
-  const 附件们 = await 看全部(() => db.attachment.findMany({ where: { followUpId }, select: { mime: true, tag: true } }));
-  const 附件: 沟通附件 = {};
-  for (const a of 附件们) 附件[附件认法(a)] = true;
-  return 落无效标记(db, f, 预读词们 ?? await 读占位词(db), 附件);
+  const 词们 = 预读词们 ?? await 读占位词(db);
+  // 248：和拨钟同口径，带上聊天原文 / 读不到原文的标记
+  const 附件: 沟通附件 = (await 看全部(() => 读沟通附件们([followUpId], 词们, db))).get(followUpId) ?? {};
+  return 落无效标记(db, f, 词们, 附件);
 }
 
 type 待判 = { id: string; type: string; title: string; content: string | null; createdAt: Date; source: { followUpId: string } | null; dup: { followUpId: string } | null; p2Pending: { followUpId: string } | null };

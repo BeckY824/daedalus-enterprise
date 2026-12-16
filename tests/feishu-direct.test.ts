@@ -410,14 +410,14 @@ describe("发送人身份与出错落点", () => {
     expect(后.status).not.toBe("failed");
   });
 
-  it("draftJson 里的文字截到 20000 字", async () => {
-    const 长 = "星".repeat(30000);
+  it("draftJson 里的文字截到 200000 字（271-3，原 20000）", async () => {
+    const 长 = "星".repeat(250000);
     const 行 = await 落(事件("text", { text: 长 }));
     await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [] }) });
     const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
       where: { id: 行.id },
     });
-    expect(JSON.parse(后.draftJson ?? "{}").文).toHaveLength(20000);
+    expect(JSON.parse(后.draftJson ?? "{}").文).toHaveLength(200_000);
   });
 });
 

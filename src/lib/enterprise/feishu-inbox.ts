@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 总结首行, 按总结文组, 没总结话 } from "./feishu-summary";
 import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
@@ -54,14 +55,23 @@ export type 入站行 = {
   原因: string;
   候选: { id: string; name: string; 编号?: string }[];
   能挑: boolean;
+  /** 当时没总结出来（正文 = 「没总结出来」），本人能点「再总结一次」（253-2） */
+  能再总结: boolean;
   /** 已写入的那条跟进所在的客户（confirmed） */
   跟进id: string | null;
   /** 微信压缩包里带来的附件个数和文件名（待挑行显示；写入后是已挂上的） */
   附件数: number;
   附名们: string[];
+  /** 231A：分得清是哪条——对方昵称（分得出才有）、总结第一行、几条文字；只有 [文件] 时摘要换成文件名；上次选的客户 id（下拉加「上次选的」） */
+  昵称: string;
+  总结首行: string;
+  文字条数: number;
+  上次选的: string;
 };
 
 const 摘要上限 = 80;
+/** 摘要只是 [文件] 时换成文件名（231A），其余照旧 */
+const 摘要或文件名 = (摘要: string, 附名们: string[]): string => (摘要 === "[文件]" && 附名们.length ? 附名们.slice(0, 2).join("、") : 摘要 || "—");
 
 /** 从事件原文取内容摘要：文本取正文，其余类型写类型名；解析不了就取原文头部 */
 export function 入站摘要(rawContent: string): string {
@@ -96,16 +106,23 @@ async function 是管理员(me: 当前人): Promise<boolean> {
 
 const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson)?.附 ?? []).map((a) => a.名);
 
+/** 列表里分得清的几项（231A）：只读本人这一行自己的草稿，不外呼；昵称 = 聊天里除发送人以外的第一个昵称 */
+function 对方信息(r: { draftJson: string | null; rawContent: string }, 发送人: string, 草: ReturnType<typeof 读草稿> | undefined) {
+  const 态 = 读卡片态(r.draftJson);
+  const 谁们 = [...new Set((态?.条 ?? []).map((x) => x.谁.replace(/\s+/g, "")).filter((n) => n && n !== 发送人.replace(/\s+/g, "")))];
+  return { 昵称: 谁们.length === 1 ? 谁们[0].slice(0, 20) : 谁们.slice(0, 2).join("、").slice(0, 20), 总结首行: 总结首行(草?.总结), 文字条数: 态?.文字条数 ?? 0, 上次选的: 草?.上次选的 ?? "" };
+}
+
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
 
 type 本人判 = { 乙: boolean; 号们: Set<string>; 我的甲号: string | null };
 /** 本人判：配了乙 = 行上成员id；没配乙 = 库里 feishuOpenId（同以前）。不外呼飞书 */
-async function 取本人判(meId: string): Promise<本人判> {
+export async function 取本人判(meId: string): Promise<本人判> {
   const 号们 = await 我的发送号们(meId);
   if (读机器人配置().状态 !== "没配") return { 乙: true, 号们: new Set(), 我的甲号: 号们[0] ?? null };
   return { 乙: false, 号们: new Set(号们), 我的甲号: null };
 }
-const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
+export const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
   判.乙 ? 判.我的甲号 !== null && 读行成员id(r.draftJson) === meId && 读行甲号(r.draftJson) === 判.我的甲号 : 判.号们.has(r.senderExternalId ?? "");
 
 /** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的（见 是本人的） */
@@ -152,16 +169,18 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     id: r.id,
     发送人: 发送人of(r),
     时间: r.receivedAt.toISOString(),
-    摘要: 入站摘要(r.rawContent) || "—",
+    摘要: 摘要或文件名(入站摘要(r.rawContent), 附们of(r.draftJson)),
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
     原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
+    能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
+    ...对方信息(r, 发送人of(r), 草稿们.get(r.id)),
   }));
 }
 
@@ -264,14 +283,14 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean } } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string; /** 因聊天原文太短不算有效：门槛字数（弹窗写「聊天原文不足 N 个字」） */ 原文不足?: number } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
  * 只有发送人本人能点（管理员不行）；客户必须是本人看得见的（带范围的 prisma 查不到就拒）；写入走 applyProposal，
  * 先把状态 draft → processing 占位（连点不写两遍），写不成放回 draft 并带回原因。
  */
-export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string): Promise<挑客户结果> {
+export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };
@@ -297,17 +316,23 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     }
     return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
   }
-  const 草稿读 = 读草稿(行.draftJson);
+  // 上线前收到的单发图 / 文件：先按消息 id 补取原件（记进草稿），再判「有没有附件」
+  const 后行 = 补取旧原件 ? await 补取旧原件(id).then(() => prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }), () => null) : null;
+  const 草稿json = 后行?.draftJson ?? 行.draftJson;
+  let 草稿读 = 读草稿(草稿json);
   // 没读出文字的草稿（没读出消息、图没认出字）：有已存下的附件就写「聊天没有读出来，原文件见附件」，附件照常挂；一样附件都没有就不写
-  const 有附件 = (读卡片态(行.draftJson)?.附.length ?? 0) > 0;
+  const 有附件 = (读卡片态(草稿json)?.附.length ?? 0) > 0;
   if (!草稿读?.文 && !有附件) return { ok: false, error: 没读出无附件话 };
-  const 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
+  let 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
   if (!客户) return { ok: false, error: "找不到这位客户，或你没有权限" };
   const 占 = await 占位(id);
   if (!占) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {
-    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿.文, 客户.id, 客户.name, 项目id || undefined);
+    // 占位后重读草稿再组正文：读草稿到占位之间别处（再总结等）写进去的总结不丢
+    const 占后 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson;
+    if (占后) { 草稿读 = 读草稿(占后) ?? 草稿读; 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null }; }
+    const 卡 = 草稿.卡 && 草稿.卡.kind === "add_followup" ? ({ ...草稿.卡, customerId: 客户.id, customerName: 客户.name, projectId: 项目id || undefined, 现值: undefined, contactId: undefined, contactName: undefined } as typeof 草稿.卡) : 兜底卡(草稿读?.文 ? 按总结文组(草稿读.总结, 草稿.文) : 草稿.文, 客户.id, 客户.name, 项目id || undefined);
     const 写 = await 写入记号.run({ 入站id: id, 用户id: me.id, 令: 占.令 }, async () => (await (写卡 ?? (async (c) => (await import("@/app/(app)/dashboard/apply")).applyProposal(c)))(卡)));
     if (写.ok && 写.撤销?.kind === "add_followup") {
       // 标已写入：只认这一次的令号（编号在写跟进的事务里已按令号记上；换过令号 / 已被别的一次接走 = 改到 0 行，什么都不动，读现状回话）

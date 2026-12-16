@@ -21,6 +21,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
 import { 改项目画像 } from "@/lib/project/profile";
+import { 带签约 } from "./sign-date-fixture";
 
 type 人 = { id: string; role: string };
 const 规则 = (补: Partial<组织规则["阶段"]> = {}, 必填: Record<string, string[]> = {}): 组织规则 => ({
@@ -171,7 +172,7 @@ describe("企业版推进 / 终止（P2）", () => {
       const 末 = 企业版字典.节点们.商机.at(-1)!;
       const 首 = 企业版字典.节点们.订单[0];
       const p = await 项目({ phase: "商机", node: 末 });
-      expect(await 改节点(成员, p.id, { phase: "订单", node: 首 })).toMatchObject({ ok: true });
+      expect(await 改节点(成员, p.id, { phase: "订单", node: 首 }, undefined, 带签约)).toMatchObject({ ok: true });
       expect(await 现(p.id)).toMatchObject({ phase: "订单", node: 首, result: null });
       expect(企业版字典.出口们.商机[0].叫法).toBe("商机赢单");
       expect(企业版字典.出口们.线索[0].叫法).toBe("已转商机");
