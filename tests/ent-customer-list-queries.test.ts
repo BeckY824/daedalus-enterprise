@@ -324,8 +324,10 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect(列.列.find((c) => c.列 === "方案敲定")!.行).toHaveLength(20);
     expect(列.行).toHaveLength(20);
     await 加(12);
-    expect((await 项目页()).句.length).toBe(大.句.length);
-    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页查询数 + 1);
+    const 再多 = await 项目页();
+    expect(再多.句.length, `大 ${大.句.length} 句，再多 ${再多.句.length} 句，多出的：\n${再多.句.filter((q) => !大.句.includes(q)).map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 300)).join("\n")}`).toBe(大.句.length);
+    const 按负责人 = await 项目页({ sort: "owner-asc" });
+    expect(按负责人.句.length, `再多 ${再多.句.length} 句，按负责人 ${按负责人.句.length} 句，多出的：\n${按负责人.句.filter((q) => !再多.句.includes(q)).map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 300)).join("\n")}`).toBe(项目页查询数 + 1);
   });
 
   it("/projects 首屏：甲名下有待批的入组申请时，只多读待批这一块（最多多 2 句），申请和项目再多条数不涨", async () => {
