@@ -12,7 +12,7 @@ export const 起算开Context = createContext(false);
 export const useSinceOn = (): boolean => useContext(起算开Context);
 
 /** 在站内链接上按需带 ss=1（已带过不重复） */
-export function use链起算(): (href: string) => string {
+export function useSinceLink(): (href: string) => string {
   const 开 = useContext(起算开Context);
   return (href) => (!开 || !href || /[?&]ss=1(&|$)/.test(href) ? href : 带统计起算(href, true));
 }

@@ -22,7 +22,7 @@ import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项�
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
-import { use链起算 } from "./since-ctx";
+import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
@@ -137,7 +137,7 @@ export default function ChannelDash({
   const 底数 = 主看?.底数 ?? 子底数;
   // 主渠道行没有渠道抽屉可开（抽屉按子渠道）：名字不做成按钮；「去补录」落到名下第一个没录投入的子渠道
   const 看详情主 = (id: string, 录?: boolean) => 看详情(主看?.首个未录.get(id) ?? id, 录);
-  const 链起算 = use链起算();
+  const 链起算 = useSinceLink();
   const router = useRouter();
   const 路径 = usePathname();
   const 参数 = useSearchParams();

@@ -29,7 +29,7 @@ import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
 import { RosterNote } from "./RosterNote";
-import { use链起算, useSinceOn } from "./since-ctx";
+import { useSinceLink, useSinceOn } from "./since-ctx";
 import { 记一次使用 } from "@/lib/use-count-client";
 
 const 投入备注上限 = 200;
@@ -61,7 +61,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   /** 不能管渠道的人不给，右上的「编辑」就不出 */
   onEdit?: () => void;
 }) {
-  const 链起算 = use链起算();
+  const 链起算 = useSinceLink();
   const 起算开 = useSinceOn();
   const router = useRouter();
   const b = useBusiness();
