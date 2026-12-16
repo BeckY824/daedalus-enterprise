@@ -102,8 +102,10 @@ describe("249-E 页签小字一行；主题「等我回的」不截", () => {
     expect(renderToStaticMarkup(起算小字({ 日: null }) as never)).toBe("");
     const html = renderToStaticMarkup(起算小字({ 日: 起算 }) as never);
     expect(html).toContain(`只列 ${起算} 起建档的，更早的到项目页看`);
-    expect(html).toMatch(/white-space:nowrap/);
-    expect(html).toMatch(/text-overflow:ellipsis/);
+    expect(html).toContain("since-note");
+    const { readFileSync } = await import("node:fs");
+    const css = readFileSync("src/app/styles/09-board-nav.css", "utf8");
+    expect(css).toMatch(/\.since-note \{[^}]*white-space: nowrap[^}]*text-overflow: ellipsis/);
     expect(html).not.toMatch(/ title=/);
   });
 

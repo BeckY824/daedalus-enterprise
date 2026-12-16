@@ -5,7 +5,7 @@
 export default function 起算小字({ 日 }: { 日: string | null }) {
   if (!日) return null;
   return (
-    <p className="muted" data-testid="since-note" style={{ margin: "0 0 8px", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+    <p className="muted since-note" data-testid="since-note">
       只列 {日} 起建档的，更早的到项目页看
     </p>
   );
