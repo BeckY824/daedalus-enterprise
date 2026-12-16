@@ -32,6 +32,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 订单落段, 项目订单落段 } from "@/lib/project/sign-date";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: {} } };
 /** 首页摆的四张 */
@@ -65,9 +66,11 @@ describe("口径（纯函数）", () => {
 
   it("本月赢单：本月有一条商机 → 订单的节点留痕", () => {
     const 今 = new Date("2026-10-15T04:00:00Z");
-    expect(首页卡条件("month-won", 默认组织规则, 字典of(true), 今)).toEqual({
-      logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: new Date("2026-09-30T16:00:00.000Z"), lt: new Date("2026-10-31T16:00:00.000Z") } } },
-    });
+    const 段 = { gte: new Date("2026-09-30T16:00:00.000Z"), lt: new Date("2026-10-31T16:00:00.000Z") };
+    const 条 = 首页卡条件("month-won", 默认组织规则, 字典of(true), 今);
+    expect(条).toEqual(项目订单落段(段)); // 193：留痕那一支 + 老订单（没留痕、填了签约日期）那一支，同一个出口
+    expect(条.OR).toHaveLength(2);
+    expect(条.OR?.[0]).toEqual({ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } });
   });
 
   it("本月按北京时间的自然月算：UTC 10-31 17:00 已经是北京 11 月", () => {
