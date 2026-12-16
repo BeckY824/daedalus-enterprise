@@ -252,6 +252,11 @@
 .org-hist-ctl { margin-top: 6px; }
 .org-hist-date { width: 160px; }
 .org-hist-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* 起算日试算表（设置页）：定宽 100%、位置列可换行、两列数字定宽右对齐；390 宽不溢出 */
+.org-trial-table { width: 100%; max-width: 100%; table-layout: fixed; }
+.org-trial-table th, .org-trial-table td { text-align: right; }
+.org-trial-table th:first-child, .org-trial-table td:first-child { text-align: left; overflow-wrap: anywhere; }
+.org-trial-table th:nth-child(n+2) { width: 56px; }
 .org-hist-err { margin: 4px 0 0; color: var(--danger-text); }
 .org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */

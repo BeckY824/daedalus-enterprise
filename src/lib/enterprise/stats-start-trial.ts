@@ -12,7 +12,6 @@ import { 首页卡条件, type 项目卡键 } from "@/lib/project/home-cards";
 import { 暂未跟进负责人们, 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
-import { 企业版 } from "./switch";
 
 /** null = 这一项没开（客户回收没开），界面写「—」 */
 export type 试算行 = { 名: string; 现在: number | null; 以后: number | null };
@@ -27,7 +26,8 @@ export async function 试算起算日(试算日: string, 已存日: string | nul
   const 客户 = (w: Prisma.CustomerWhereInput) => (起算: Prisma.ProjectWhereInput | undefined) => prisma.customer.count({ where: { AND: [w, ...(起算 ? [起算 as Prisma.CustomerWhereInput] : [])] } });
   // 首页卡（全员的圈）：条件走首页卡自己的那一个函数，和首页数卡、项目页点卡进去是同一句
   const 规则 = await 生效组织规则();
-  const 字典 = 字典of(企业版());
+  // 只在企业版的设置页调用（入口先判企业版）
+  const 字典 = 字典of(true);
   const 卡 = (键: 项目卡键, 负责人们?: readonly string[]) => 项目(首页卡条件(键, 规则, 字典, 现在, 负责人们));
   const 没跟进的人 = await 暂未跟进负责人们(undefined);
   return [

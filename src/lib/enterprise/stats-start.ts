@@ -21,6 +21,9 @@ export async function 读统计起算日(): Promise<string | null> {
   return typeof v === "string" && 起算时刻(v) ? v : null;
 }
 
+/** 起算日这一套只在企业版有（设置页试算等入口先判它） */
+export const 起算功能开着 = (): boolean => 版本开着();
+
 export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
   // 起算日只在企业版生效；不是企业版不截
   return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;

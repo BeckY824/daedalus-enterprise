@@ -140,8 +140,11 @@ describe("试算表 390 宽不溢出（钉写法；实机宽度由实操量）",
   it("表格定宽 100%、位置列可换行、数字两列定宽", async () => {
     const { readFileSync } = await import("node:fs");
     const s = readFileSync("src/app/(app)/settings/StatsStartRow.tsx", "utf8");
-    expect(s).toMatch(/tableLayout: "fixed"/);
-    expect(s).toMatch(/overflowWrap: "anywhere"/);
-    expect(s).toMatch(/width: "100%"/);
+    // 行内样式搬进 class（org-trial-table，样式在 09-board-nav.css）
+    expect(s).toMatch(/org-trial-table/);
+    const css = readFileSync("src/app/styles/09-board-nav.css", "utf8");
+    expect(css).toMatch(/\.org-trial-table \{[^}]*table-layout: fixed/);
+    expect(css).toMatch(/overflow-wrap: anywhere/);
+    expect(css).toMatch(/\.org-trial-table \{[^}]*width: 100%/);
   });
 });

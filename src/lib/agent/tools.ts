@@ -607,7 +607,7 @@ export const TOOLS: Tool[] = [
       const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
-      const 起算说明 = 企业版() ? 起算说明话(await 读统计起算日()) : "";
+      const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
@@ -920,8 +920,9 @@ export const TOOLS: Tool[] = [
       */
       // 仅记录用的（X-147，还停在潜客培育）同样照列、不计入（不进统计 = 历史分析 + 仅记录用）
       // 数据核算起始时间（E-1372）：「有几个」按起算日截（建档日在这天之前的项目不数）；「列出来」的明细不截，答话里说清列表含起算日以前的。不设 = 不加
-      const 起算日 = 企业版() ? await 读统计起算日() : null;
-      const 起算where = 企业版() ? 起算条件(起算日) : undefined;
+      // 统计起算条件 里已判企业版：不是企业版 = undefined（不截）
+      const 起算where = await 统计起算条件();
+      const 起算日 = 起算where ? await 读统计起算日() : null;
       const 计数where = 并条件(并条件(where, 不进统计), 起算where);
       const [total, 各阶段, 回填数, rows0] = await Promise.all([
         prisma.project.count({ where: 计数where }),
