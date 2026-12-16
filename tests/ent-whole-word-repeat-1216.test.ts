@@ -1,5 +1,7 @@
 /** T-0460 审后修 1：整词重复只判短单元反复凑字，长句 / 一遍就够门槛的不误伤。时钟注入。 */
 import { describe, it, expect } from "vitest";
+import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 看未计入, 知道了, 内容摘要 } from "@/lib/not-counted-dialog";
 import { 无效沟通原因of, 默认占位词, 判沟通无意义, 首条状态of, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
 
 const 起 = new Date(1_000_000_000_000);
@@ -38,5 +40,22 @@ describe("审后修 5：灰字提示认整词已启用（照二期敷衍词的�
     const 状 = 首条状态of("测试".repeat(6), "PHONE", { 门槛, 整词已启用: true });
     expect(状.算).toBe(false);
     expect(状.话).toBe("同一个词反复凑数，不算");
+  });
+});
+
+describe("审后修 6：弹窗每条带内容前 12 个字", () => {
+  it("摘要：≤12 字原样，超出加…，按字不按字节，空白折叠", () => {
+    expect(内容摘要("聊了报价")).toBe("聊了报价");
+    expect(内容摘要("一二三四五六七八九十甲乙")).toBe("一二三四五六七八九十甲乙");
+    expect(内容摘要("一二三四五六七八九十甲乙丙")).toBe("一二三四五六七八九十甲乙…");
+    expect(内容摘要("  a\n b  ")).toBe("a b");
+    expect(内容摘要("   ")).toBeUndefined();
+  });
+  it("连存两条：条目里各带自己的摘要", () => {
+    知道了();
+    提醒未计入({ ok: true, 短沟通: "整词重复" }, undefined, "测试测试测试测试测试测试测试测试测试测试测试测试测试");
+    提醒未计入({ ok: true, 短沟通: "整词重复" }, undefined, "哈哈哈哈哈哈");
+    expect(看未计入().map((c) => c.内容)).toEqual(["测试测试测试测试测试测试…", "哈哈哈哈哈哈"]);
+    知道了();
   });
 });

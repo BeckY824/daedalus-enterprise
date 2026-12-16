@@ -3164,7 +3164,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       // 本人撤销沟通去掉了（P-沟通-01，11-09），回执里不摆「撤销」。框关了，回执合成一句写在详情底部（一条盖一条，所以合起来说）：
       // 客户三态（C12）这条不算有效沟通时换成一句轻提示（照常保存，不拦）；卡点生成 / 没生成；附件没传上的（出错，role=alert）
       const 短 = 短沟通话of(r);
-      提醒未计入(r);
+      提醒未计入(r, undefined, content);
       const 话们: string[] = [短 ?? "已记下这条沟通"];
       let 调: "success" | "warning" | "error" = 短 ? "warning" : "success";
       if ("卡点" in r && r.卡点) 话们.push(`已生成卡点 ${r.卡点}`);

@@ -398,7 +398,7 @@ export default function ProposalCard({
     }
     if (r.ok) {
       const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
-      提醒未计入(r, describeProposal(draft, b.customer, 字段表, b));
+      提醒未计入(r, describeProposal(draft, b.customer, 字段表, b), "content" in draft && typeof draft.content === "string" ? draft.content : undefined);
       set落印(回执);
       if (记号) 记下回执(记号, 回执);
       set刚("落印");

@@ -741,7 +741,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
-      const 附件话 = await 传首条附件(r); 提醒未计入(r); // 首条沟通不算有效沟通：弹同一个弹窗（审后修 4）
+      const 附件话 = await 传首条附件(r); 提醒未计入(r, undefined, d.跟进.content); // 首条沟通不算有效沟通：弹同一个弹窗（审后修 4）
       const 话 = [看不到 ? r.提示 ?? `${b.customer}已转出` : r.提示, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
@@ -847,7 +847,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       set建好了(true);
       const 转走 = "转走" in r && !!r.转走;
       // 首条沟通的截图 / 附件：带项目的挂在新项目的首条沟通上；只建客户的首条沟通挂在潜客培育项目上，同样凭票传（企业版才摆挑选）
-      const 附件话 = await 传首条附件(r); 提醒未计入(r);
+      const 附件话 = await 传首条附件(r); 提醒未计入(r, undefined, 跟进.content);
       const 话 = ["提示" in r ? r.提示 : null, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, 转走 && !附件话, () => {
         弹窗?.关();

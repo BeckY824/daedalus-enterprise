@@ -499,7 +499,7 @@ function RecycleProjectRow({ p, 只读 = false }: { p: 预警行; 只读?: boole
     if (!r.ok) return { ok: false, error: "error" in r ? r.error : "没记上，请刷新后重试" };
     // 顺带推了一格、这条不算有效沟通（超时未跟进计时中的线索 E-259）：记完那一行一起说。
     // 只出超时那句：旁边「还剩 N 天」看客户最近跟进时间、短沟通照样更新，三态那句「不会重置回收倒计时」在这里不对
-    提醒未计入(r);
+    提醒未计入(r, undefined, 内容);
     set推话([自动推进话of(r), 超时短沟通话of(r)].filter(Boolean).join("；") || null);
     return { ok: true };
   }

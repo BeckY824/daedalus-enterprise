@@ -1,7 +1,7 @@
 "use client";
 
 import { Tag, Tooltip } from "antd";
-import { 记未计入条 } from "@/lib/not-counted-dialog";
+import { 记未计入条, 内容摘要 } from "@/lib/not-counted-dialog";
 import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 
 /**
@@ -22,9 +22,10 @@ export function 未计入标({ 原因, testId }: { 原因: 无效沟通原因; t
  * 交给全站那个弹窗（NotCountedDialog，只有「知道了」能关）。沟通已经存下了，所以保存本身不拦；批量时由 批开始 / 批结束 合成一次。
  * 名 = 批量时区分是哪一条的称呼（单条入口不传）
  */
-export function 提醒未计入(res: unknown, 名?: string): boolean {
+export function 提醒未计入(res: unknown, 名?: string, 内容?: string | null): boolean {
   const 原因 = 未计入of(res);
   if (!原因) return false;
-  记未计入条({ 原因, ...(名 ? { 名 } : {}) });
+  const 摘 = 内容摘要(内容);
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}) });
   return true;
 }

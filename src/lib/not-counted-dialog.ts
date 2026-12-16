@@ -5,7 +5,14 @@
  */
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 
-export type 未计入条 = { 原因: 无效沟通原因; 名?: string };
+export type 未计入条 = { 原因: 无效沟通原因; 名?: string; /** 内容前 12 个字（超出加…）：批量和连存两条时分得清是哪一条 */ 内容?: string };
+export const 内容摘要字数 = 12;
+/** 取内容前 12 个字（按字、不按字节；去掉换行和首尾空白），超出加「…」；没有内容 = undefined */
+export function 内容摘要(内容: string | null | undefined): string | undefined {
+  const 字们 = [...(内容 ?? "").replace(/\s+/g, " ").trim()];
+  if (!字们.length) return undefined;
+  return 字们.length > 内容摘要字数 ? `${字们.slice(0, 内容摘要字数).join("")}…` : 字们.join("");
+}
 
 let 现: readonly 未计入条[] = [];
 let 攒: 未计入条[] = [];
