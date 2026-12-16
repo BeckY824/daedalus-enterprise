@@ -187,6 +187,16 @@ export function 原话里的依据(原话: string, 客户: { name: string; short
   return 取依据(原话, 客户, 联系人们).map((x) => x.词);
 }
 
+/**
+ * 原话里的强依据名（飞书总闸数人用）：只取 认客户 用来认人的强依据词里的「名字」（客户名 / 简称 / 联系人名）；
+ * 弱名（二字名、「王经理」类称呼）和号码、编号不算。只导出，不改 认客户 的判法。
+ */
+export function 原话里的强依据名(原话: string, 客户: { name: string; shortName: string | null; customerNo: number | null }, 联系人们: { name: string; phone: string | null }[]): string[] {
+  return 取依据(原话, 客户, 联系人们)
+    .filter((x) => !x.弱 && !/^NO\.\d+$/.test(x.词) && !像号码(x.词) && !/^\d+$/.test(x.词))
+    .map((x) => x.词);
+}
+
 /** 入口标记：判定与入口无关，入口只决定「谁来执行写」（首页 = 卡片自动确认；飞书 = 服务端按发送人写，下一单接） */
 export type 入口 = "首页AI框" | "飞书";
 

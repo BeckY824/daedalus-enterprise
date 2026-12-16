@@ -18,7 +18,7 @@ import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
-import { 按昵称定客户, 归位到定客户, 直写总闸, type 定客户结果 } from "./feishu-who";
+import { 按昵称定客户, 归位到定客户, 直写总闸, type 定客户结果, type 写入凭据 } from "./feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
@@ -76,7 +76,7 @@ export type 依赖 = {
     围?: boolean;
   }) => Promise<{ 卡们: Proposal[]; 写不了?: string }>;
   /** 测试注入：不走 applyProposal */
-  写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
+  写卡?: (我: SessionUser, 卡: Proposal, 凭据: 写入凭据) => Promise<ApplyResult>;
   /** 测试注入：回执发给谁、发什么（默认走 feishu-push 的发消息） */
   回执发?: 回执发送;
   /** 卡片（T-0389）：测试注入发 / 更新 / 暂存目录；不注入走真飞书 */
@@ -94,7 +94,9 @@ import { 候选按钮文们 } from "./customer-candidate-label";
 export { 读成员 };
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
-export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResult> {
+export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写入凭据): Promise<ApplyResult> {
+  // 凭据必填（类型守着）：自动写带总闸放行的结果，人点的写带「人点」；运行时再核一遍，防被强转绕过
+  if (凭据.种 === "过闸" ? 凭据.闸.过 !== true : 凭据.种 !== "人点") return { ok: false, error: "没有总闸放行的凭据，不写入" } as ApplyResult;
   const { applyProposal } = await import("@/app/(app)/dashboard/apply");
   return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡)));
 }
@@ -340,11 +342,22 @@ export async function 处理入站消息(
           ? ({ 状态: "多候选", 候选: [...new Set([...(定.种 === "候选" ? 定.闸候选 ?? [] : []), 判原.客户id, ...(定.种 === "候选" ? 定.候选 : [])])].slice(0, 5) } as const)
           : 判原;
         // 总闸：飞书侧所有不经人点的写入（系统定的 / AI 认的、微信包 / 纯文字）写跟进之前都过这一道；过不了就出候选给人挑（写跟进的调用只有下面一处，守卫用例盯着）
+        const 闸来源 = 定客户 && 定.种 === "唯一" ? ({ 种: "系统定", ...定.闸料 } as const) : ({ 种: "文本", 原文: 取.text, 纯文字: !取.微信 } as const);
         const 闸果 =
-          判前.状态 === "唯一"
-            ? await 直写总闸({ 我: { id: 我.id, name: 我.name }, 客户id: 判前.客户id, 来源: 定客户 && 定.种 === "唯一" ? { 种: "系统定", ...定.闸料 } : { 种: "文本", 原文: 取.text } })
+          判前.状态 === "唯一" || 判前.状态 === "要确认"
+            ? await 直写总闸({ 我: { id: 我.id, name: 我.name }, 客户id: 判前.客户id, 来源: 闸来源, ...(判前.状态 === "要确认" ? { 确认: true } : {}) })
             : null;
-        const 判 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判前;
+        // 认客户 自己返回多候选：AI 认的那一位在前，宽松键同名的几位并到紧随其后，不被「包含」类挤出前 5
+        let 判后 = 判前;
+        if (判前.状态 === "多候选" && 判系统.状态 === "多候选") {
+          const 单卡 = 出.卡们.filter((c) => c.kind === "add_followup");
+          if (单卡.length === 1) {
+            const 果 = await 直写总闸({ 我: { id: 我.id, name: 我.name }, 客户id: (单卡[0] as { customerId: string }).customerId, 来源: 闸来源, 确认: true });
+            if (!果.过) 判后 = { 状态: "多候选", 候选: [...new Set([...果.候选, ...判前.候选])].slice(0, 5) };
+          }
+        }
+        const 判 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判后;
+        const 凭据: 写入凭据 | null = 闸果 && 闸果.过 ? { 种: "过闸", 闸: 闸果 } : null;
         const 卡 =
           (判.状态 === "唯一" || 判.状态 === "要确认"
             ? 出.卡们.find((c) => c.id === 判.卡id && c.kind === "add_followup")
@@ -358,14 +371,14 @@ export async function 处理入站消息(
         const 现在 = (依赖.卡?.现在 ?? Date.now)();
         const 项目 = (判.状态 === "唯一" || 判.状态 === "要确认") && 卡 ? await 判项目(我, 判.客户id, 现在).catch(() => null) : null;
         const 要选项目 = 判.状态 === "唯一" && !!卡 && 项目?.种 === "多个";
-        if (判.状态 === "唯一" && 卡 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
+        if (判.状态 === "唯一" && 卡 && 凭据 && 读能力开关(飞书写前确认键) !== true && !要选项目) {
           // 写之前发令号（同页上挑客户写入）：记编号、标已写入、落 draft 都只认它；写跟进的事务里把编号记到入站行，出错后按编号认，不落 draft、不写第二条
           const 令 = 新令(Date.now());
           const 现草稿 = (await prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }))?.draftJson ?? null;
           const 发 = await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "processing", followUpId: null }, data: { draftJson: 带令(JSON.stringify({ ...JSON.parse(存草稿({ 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，上一次没写成，请确认后再写" }, { 成员id: 读行成员id(现草稿), 甲号: 读行甲号(现草稿) })), 卡片态: 初始态({ 模式: "写前确认", 客户名: await 回执客户名(判.客户id).catch(() => "该客户"), 要点: String((卡 as { content?: string }).content ?? ""), 微: 取.微信, 附 }) }), 令) } });
           if (发.count !== 1) return { 结果: "跳过" };
           进度.令 = 令.令;
-          const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡));
+          const 写 = await 写入记号.run({ 入站id: id, 用户id: 我.id, 令: 令.令 }, async () => (依赖.写卡 ?? 默认写卡)(我, 卡, 凭据));
           if (写.ok && 写.撤销?.kind === "add_followup") {
             进度.已写成跟进 = 写.撤销.id;
             const 标 = await prisma.inboundCommunicationIngest.updateMany({

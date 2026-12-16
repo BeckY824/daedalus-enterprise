@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 号码藏着, 客户名或整号 } from "@/lib/search-keyword";
-import { 是称呼型名 } from "@/lib/agent/direct-write";
+import { 是称呼型名, 原话里的强依据名 } from "@/lib/agent/direct-write";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 微信条 } from "./wechat-zip";
@@ -54,8 +54,19 @@ export type 定客户结果 =
   | { 种: "不定"; 对方不全?: boolean };
 
 export type 闸料 = { 命中名: string[]; 我方昵称们: string[] };
-export type 闸入 = { 我: { id: string; name: string }; 客户id: string; 来源: ({ 种: "系统定" } & 闸料) | { 种: "文本"; 原文: string } };
-export type 闸果 = { 过: true } | { 过: false; 候选: string[] };
+export type 闸入 = {
+  我: { id: string; name: string };
+  客户id: string;
+  来源: ({ 种: "系统定" } & 闸料) | { 种: "文本"; 原文: string; /** 纯文字消息（不是微信包）：另查原文里有没有别的本人客户的强名 */ 纯文字?: boolean };
+  /** 「要确认」（人点了才写）：只数同名，不套「本人负责、不在公海」；同事名下 / 公海的客户照出确认卡 */
+  确认?: boolean;
+};
+declare const 过闸牌: unique symbol;
+/** 只有 直写总闸 返回得出来的凭据 */
+export type 过闸凭据 = { 过: true; readonly [过闸牌]: true };
+export type 闸果 = 过闸凭据 | { 过: false; 候选: string[] };
+/** 写跟进的凭据：自动写必须带总闸放行的结果，人点的写（卡片按钮 / 待挑页）带「人点」；漏带编译就报错 */
+export type 写入凭据 = { 种: "过闸"; 闸: 过闸凭据 } | { 种: "人点" };
 
 export type 定客户入 = {
   条: 微信条[] | null;
@@ -163,46 +174,90 @@ export async function 宽松命中(我id: string, 昵称: string): Promise<strin
   return null;
 }
 
+/** 纯文字原文里出现的、别的本人客户（没删、不在公海）的强名：{客户id → 命中的词}；没扫全返回 null */
+async function 文中他客(我id: string, 原文: string, 自己id: string): Promise<Map<string, string[]> | null> {
+  const 文键 = 宽松键(原文);
+  const 出 = new Map<string, string[]>();
+  let 游标: string | undefined;
+  for (let 页 = 0; 页 < 宽扫最多页; 页++) {
+    const 批 = await prisma.customer.findMany({
+      where: { salesOwnerId: 我id, deletedAt: null },
+      select: { id: true, name: true, shortName: true, customerNo: true, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } },
+      orderBy: { id: "asc" },
+      take: 宽扫页,
+      ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}),
+    });
+    for (const c of 批) {
+      if (c.id === 自己id) continue;
+      // 粗筛：任一名字的宽松键出现在原文里才细判（强依据判法同 认客户：词边界、弱名不算）
+      if (![c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].some((n) => { const k = 宽松键(n); return [...k].length >= 2 && 文键.includes(k); })) continue;
+      const 词们 = 原话里的强依据名(原文, c, c.contacts);
+      if (词们.length) 出.set(c.id, 词们);
+    }
+    if (批.length < 宽扫页) {
+      const 海 = 出.size ? await 在公海的客户们([...出.keys()]) : new Set<string>();
+      for (const i of 海) 出.delete(i);
+      return 出;
+    }
+    游标 = 批[批.length - 1].id;
+  }
+  return null;
+}
+
 /**
- * 飞书侧所有不经人点的写入（系统定的、AI 认的、微信包、纯文字）写跟进之前的唯一一道总闸。任何一条不满足就不直写，返回候选（宽松键同名的几位在最前）：
+ * 飞书侧所有不经人点的写入（系统定的、AI 认的、微信包、纯文字）写跟进之前的唯一一道总闸。任何一条不满足就不直写，返回候选（AI 指的在前，宽松键同名的几位紧随）：
  *  a. 命中的名字按宽松键在「本人负责、没删、不在公海」的客户里数，只有这一位；查询出错 / 没扫全都算不满足；
- *     系统定的用定客户时的命中名（号码依据没有名字）；纯文字取这位客户自己的名字里出现在原文里的；
+ *     系统定的用定客户时的命中名（号码依据没有名字）；纯文字取这位客户自己的名字里 认客户 认人用的强依据词（称呼 / 弱名不参与）；
+ *  a2. 纯文字原文里同时出现别的本人客户的强名：不直写，两位都列；名字互相包含按最长匹配算（短的被长的吞掉，不重复数）；
  *  b. 聊天里只靠系统姓名认出的「我方」昵称，本人名下有同名客户（宽松键）或没查全，不直写；
  *  c. 客户本人负责、没删、不在公海（其余原有条件在定客户时已判）。
+ * 「要确认」（入.确认）：只套 a、a2、b，不套 c（同事名下 / 公海的客户出确认卡照旧）；同名的数法是「这几位里超过一位」。
  * feishu-direct 里写跟进的调用只有一处，且在这道闸之后（tests/feishu-who-gate-structure.test.ts 守着）。
  */
 export async function 直写总闸(入: 闸入): Promise<闸果> {
-  const 败 = (候选: string[]): 闸果 => ({ 过: false, 候选: [...new Set([...候选, 入.客户id])].slice(0, 5) });
+  const 败 = (候选: string[]): 闸果 => ({ 过: false, 候选: [...new Set([入.客户id, ...候选])].slice(0, 5) });
+  const 确认 = !!入.确认;
   try {
     const c = await prisma.customer.findFirst({
-      where: { id: 入.客户id, salesOwnerId: 入.我.id, deletedAt: null },
-      select: { id: true, name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true } } },
+      where: { id: 入.客户id, deletedAt: null, ...(确认 ? {} : { salesOwnerId: 入.我.id }) },
+      select: { id: true, name: true, shortName: true, customerNo: true, contacts: { where: { deletedAt: null }, select: { name: true, phone: true }, take: 50 } },
     });
     if (!c) return 败([]);
-    if ((await 在公海的客户们([c.id])).has(c.id)) return 败([]);
+    if (!确认 && (await 在公海的客户们([c.id])).has(c.id)) return 败([]);
     let 命中名: string[];
     let 我方昵称们: string[] = [];
+    const 前: string[] = [];
+    let 不过 = false;
     if (入.来源.种 === "系统定") {
       命中名 = 入.来源.命中名;
       我方昵称们 = 入.来源.我方昵称们;
     } else {
-      const 文键 = 宽松键(入.来源.原文);
-      命中名 = [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].filter((n) => { const k = 宽松键(n); return [...k].length >= 2 && 文键.includes(k); });
+      命中名 = 原话里的强依据名(入.来源.原文, c, c.contacts);
+      if (入.来源.纯文字) {
+        const 他客 = await 文中他客(入.我.id, 入.来源.原文, c.id);
+        if (!他客) 不过 = true;
+        else {
+          // 最长匹配：一个词被另一个更长的词（任何一位的）包含，就算被吞掉，不重复数
+          const 全词 = [...命中名, ...[...他客.values()].flat()].map(宽松键);
+          const 被吞 = (w: string) => { const k = 宽松键(w); return 全词.some((o) => o.length > k.length && o.includes(k)); };
+          命中名 = 命中名.filter((w) => !被吞(w));
+          for (const [id, 词们] of 他客) if (词们.some((w) => !被吞(w))) { 不过 = true; 前.push(id); }
+        }
+      }
     }
-    const 前: string[] = [];
-    let 不过 = false;
     for (const 名 of 命中名) {
       const 命 = await 宽松命中(入.我.id, 名);
       if (!命) { 不过 = true; continue; }
       前.push(...命);
-      if (命.length !== 1 || 命[0] !== c.id) 不过 = true;
+      const 集 = new Set(确认 ? [...命, c.id] : 命);
+      if (确认 ? 集.size > 1 : 命.length !== 1 || 命[0] !== c.id) 不过 = true;
     }
     for (const 名 of 我方昵称们) {
       const 命 = await 宽松命中(入.我.id, 名);
       if (!命) { 不过 = true; continue; }
       if (命.length) { 不过 = true; 前.push(...命); }
     }
-    return 不过 ? 败(前) : { 过: true };
+    return 不过 ? 败(前) : ({ 过: true } as 过闸凭据);
   } catch {
     return 败([]);
   }
@@ -225,7 +280,7 @@ export async function 按昵称定客户(入: 定客户入): Promise<定客户�
     const 原 = (t.谁 ?? "").trim();
     const 名 = 规整昵称(t.谁);
     const 键 = 比对键(名);
-    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; if (!我方.has(键)) 我方昵称们.push(原 || 名); if (!我方.has(键) && 仅差大小写键(原) !== 仅差大小写键(我名原)) 疑我 = true; continue; }
+    if (键 && (键 === 我键 || 我方.has(键))) { 我方出现 = true; if (键 === 我键) 我方昵称们.push(原 || 名); if (!我方.has(键) && 仅差大小写键(原) !== 仅差大小写键(我名原)) 疑我 = true; continue; }
     全部对方.add(原 || `∅`);
     if (!键 || 键 === "对方" || 键 === "我" || [...键].length < 2) { 丢了对方 = true; continue; }
     if (!对方们.has(键)) { 对方们.set(键, 名); 原样们.set(键, 原); }

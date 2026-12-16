@@ -31,4 +31,12 @@ describe("飞书直写总闸结构守卫", () => {
       expect(读(f), f).not.toMatch(/applyProposal\s*\(|\{[^}]*applyProposal[^}]*\}/);
     }
   });
+  it("默认写卡的凭据必填（类型上没有问号），自动写带总闸放行的凭据、卡片按钮带「人点」", () => {
+    const 自动 = 读("feishu-direct.ts");
+    expect(自动).toMatch(/export async function 默认写卡\(我: SessionUser, 卡: Proposal, 凭据: 写入凭据\)/);
+    expect(自动).toMatch(/\(依赖\.写卡 \?\? 默认写卡\)\(我, 卡, 凭据\)/);
+    expect(读("feishu-card-action.ts")).toMatch(/默认写卡\)\(我, c, \{ 种: "人点" \}\)/);
+    // 凭据只在总闸放行时才有
+    expect(自动).toMatch(/凭据: 写入凭据 \| null = 闸果 && 闸果\.过 \? \{ 种: "过闸", 闸: 闸果 \} : null/);
+  });
 });

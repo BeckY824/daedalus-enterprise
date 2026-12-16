@@ -286,7 +286,7 @@ async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser):
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
   const { 态, 行 } = 抢;
-  const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c);
+  const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c, { 种: "人点" });
   switch (点.act) {
     case "undo":
       return 撤这条(入站id, 态, 行, 我, 依赖);
