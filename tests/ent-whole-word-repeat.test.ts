@@ -141,8 +141,8 @@ describe("T-0501 两个矮按钮（手机宽度 ≥40，电脑不变）", () => 
     const css = readFileSync("src/app/styles/07-dashboard.css", "utf8");
     const m = css.match(/@media \(max-width: 767px\) \{ \.pbat-swap-note \{[^\n]*\}/);
     expect(m, "没找到手机段").not.toBeNull();
-    expect(m![0]).toContain(".pbat-swap-all");
-    expect(m![0]).toContain(".pbat-swap-undo");
+    // 审后修 7：从只点名这两个类，改成该行全部按钮（含重试、取消）
+    expect(m![0]).toContain(".pbat-swap-note > button");
     expect(m![0]).toMatch(/min-height: 40px/);
     expect(css).toContain(".pbat-swap-note > button { flex: none; white-space: nowrap; }");
     const 按钮 = readFileSync("src/components/SwapBar.tsx", "utf8");
