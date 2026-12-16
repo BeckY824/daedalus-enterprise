@@ -9,7 +9,7 @@
 .akind-row { padding-top: 8px; border-top: 1px solid var(--line-soft); }
 .akind-name { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .akind-sel { min-width: 120px; flex: 0 1 180px; }
-.akind-err { color: var(--danger, #cf1322); overflow-wrap: anywhere; flex: 1 1 100%; }
+.akind-err { color: var(--danger-text); overflow-wrap: anywhere; flex: 1 1 100%; }
 .akind-chg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; }
 .akind-chg-sel { min-width: 72px; }
 @media (max-width: 480px) {
