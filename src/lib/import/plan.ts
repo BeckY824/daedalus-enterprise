@@ -33,6 +33,8 @@ const 自家导出只读列 = new Set(["签约金额", "订单金额", "渠道�
 /** 「建档时间」别家的表也可能有（是人家的备注信息）：只有同表带「系统 ID」或自家发的编号（NO.00012）才当自家导出的只读列（249-F） */
 const 建档时间头 = 规整表头("建档时间");
 /** 自家导出的编号列：表头跟叫法走（「客户编号」「学员编号」），格子是 NO. + 5 位以上 */
+/** 判「自家导出表」只认这两列的表头（别家表的订单编号等里有 NO.00123 不算） */
+const 自家编号头 = new Set(["客户编号", "学员编号"].map(规整表头));
 const 像编号头 = (h: string) => 规整表头(h).endsWith("编号");
 const 自家号式 = /^NO\.\d{5,}$/i;
 import { 规整手机号, 像手机号, 号码带着字, 号码粘着字母, 粘字母电话挪微信 } from "../phone";
@@ -233,10 +235,11 @@ export function 改动键(列: number, 原值: string): string {
 function 是自家导出表(p: 排布): boolean {
   const 头们 = p.表头.map((h) => 规整表头(h ?? ""));
   if (头们.includes(规整表头("系统 ID"))) return true;
-  return 头们.some((h, 列) => 像编号头(h) && p.数据.some((r) => 自家号式.test((r[列] ?? "").trim())));
+  return 头们.some((h, 列) => 自家编号头.has(h) && p.数据.some((r) => 自家号式.test((r[列] ?? "").trim())));
 }
 
 export function 摊开(p: 排布): 一行[] {
+  const 自家表 = 是自家导出表(p); // 整表只判一次
   const 规格 = new Map(p.字段表.map((f) => [f.名, f]));
   return p.数据.map((r, i) => {
     const 原 = p.行号?.[i];
@@ -392,7 +395,6 @@ export function 摊开(p: 排布): 一行[] {
       （改成了合法值就不会走到这里）。
     */
     const 并备注 = (p.没对上的列 ?? "并进备注") === "并进备注";
-    const 自家表 = 是自家导出表(p);
     const 捡回来: string[] = [];
     p.映射.forEach((字段, 列) => {
       if (字段 ? !落默认的列.has(列) : !并备注) return;

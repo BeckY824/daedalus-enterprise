@@ -82,6 +82,10 @@ const AI = (me: 人) => 以谁的身份(me.id, async () => {
   return (r.data as { total: number }).total;
 });
 const 起算日 = () => 加天(今天, -10);
+const AI全 = (me: 人) => 以谁的身份(me.id, async () => {
+  const ctx = { userId: me.id, userName: me.name, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] };
+  return TOOLS.find((x) => x.name === "search_customers")!.run({ scope: "team", recycleWithinDays: 3 }, ctx as never);
+});
 
 describe("249-A 首页 AI「团队哪些客户 3 天内回公海」= 首页卡", () => {
   // 圈：销售 = 自己；销售管理 = 自己 + 下属；总管理 = 全员（卡的圈由 首页卡的人 定，AI 要调同一个取数函数）
@@ -112,4 +116,21 @@ describe("249-C 试算表「3 天内回公海」= 存了之后首页卡（总管
     invalidateSettingsCache();
     expect(await 以谁的身份(人们.总.id, 行)).toMatchObject({ 现在: null, 以后: null });
   });
+});
+
+describe("264-1 乙是丙某项目的组员：AI 的数 = 乙的卡，答话不写「列出的行含起算日以前建档的」", () => {
+  for (const 设 of [false, true]) {
+    it(`${设 ? "设了" : "不设"}起算日：丙新（3 天内回公海）因组员身份乙看得到，卡不数、AI 也不数`, async () => {
+      const 丙新 = await prisma.customer.findFirstOrThrow({ where: { name: "丙新" } });
+      const 项目 = await prisma.project.create({ data: { name: "丙的项目", customerId: 丙新.id, ownerId: 人们.丙.id, creatorId: 人们.丙.id } });
+      await prisma.projectMember.create({ data: { projectId: 项目.id, userId: 人们.乙.id, inviteStatus: "JOINED" } });
+      await 设起算(设 ? 起算日() : "");
+      忘掉企业版范围();
+      const 卡数 = await 卡(人们.乙);
+      const r = await AI全(人们.乙);
+      expect((r.data as { total: number }).total).toBe(卡数);
+      expect(r.summary).not.toContain("列出的行含起算日以前建档的");
+      expect(JSON.stringify(r.data)).not.toContain("列出来的行没按起算日截");
+    });
+  }
 });
