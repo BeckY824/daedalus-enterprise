@@ -8,11 +8,10 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { App, Button, Card, Checkbox, Input, Modal, Radio, Select, Space, Tag } from "antd";
-import SaveButton from "@/components/SaveButton";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 算式文字 } from "@/lib/project/fee-formula";
 import type { 费用设置数据, 费用设置字段 } from "@/lib/project/fee-settings";
-import { 存算法设置Action, 加费用字段Action, 改费用字段Action, 停启费用字段Action, 排序费用字段Action, 停用影响Action } from "@/app/(app)/settings/fee-actions";
+import { 存算法设置Action, 加费用字段Action, 改费用字段Action, 停启费用字段Action, 排序费用字段Action, 停用影响Action, 算法影响Action } from "@/app/(app)/settings/fee-actions";
 
 type 草稿 = { 模式: "合同金额" | "算法"; 居间费: boolean; 其他费用: boolean; 勾的字段: string[] };
 type 弹窗 = { id: string | null; name: string; fill: string[]; view: string[]; 错: string; 忙: boolean };
@@ -29,6 +28,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
   const [框, set框] = useState<弹窗 | null>(null);
   const [忙, set忙] = useState(false);
   const 角色字 = (ks: readonly string[]) => ks.map((k) => 数据.角色选项.find((o) => o.value === k)?.label ?? k).join("、") || "—";
+  const 填字 = (ks: readonly string[]) => ks.map((k) => 数据.填角色选项.find((o) => o.value === k)?.label ?? k).join("、") || "仅系统管理员";
   const 勾 = new Set(现.勾的字段);
   const 在减名 = 数据.字段们.filter((f) => f.enabled && 勾.has(f.id)).map((f) => f.name);
   const 算式 = 算式文字(现, 数据.扣, 在减名);
@@ -39,6 +39,23 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
     router.refresh();
     return true;
   };
+  const 存算法 = async () => {
+    set忙(true);
+    try {
+      const 影 = await 算法影响Action({ ...现 });
+      if (!影.ok) { message.error(影.error); return; }
+      await 问后果({
+        题: "保存可开票金额的算法",
+        后果: [
+          { 标: "之后", 级: "警", 话: 影.影响 > 0 ? `会影响 ${影.影响} 个项目：它们的可开票金额按新算式重算，数会变` : "现在没有项目因此改变可开票金额" },
+          { 标: "不动", 级: "常", 话: "财务手改过的项目以手改值为准，已删的项目不算" },
+          ...(影.币种不同 > 0 ? [{ 标: "另有", 级: "常" as const, 话: `${影.币种不同} 个项目的自定义费用币种和合同币种不同，不会减、也不按 1:1 混算` }] : []),
+        ],
+        是: "保存", 危: false,
+        做: async () => { const r = await 存算法设置Action({ ...现 }); if (做完(r, "已保存，各页按新算式算")) set改过(null); return r; },
+      });
+    } finally { set忙(false); }
+  };
   const 切换勾 = (id: string, 开: boolean) => 改({ 勾的字段: 开 ? [...现.勾的字段, id] : 现.勾的字段.filter((x) => x !== id) });
   const 停启 = async (f: 费用设置字段) => {
     if (f.enabled) {
@@ -47,7 +64,8 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
       await 问后果({
         题: `停用费用字段「${f.name}」`,
         后果: [
-          { 标: "之后", 级: "警", 话: 影响.n > 0 ? `会影响 ${影响.n} 个项目：它们的可开票金额不再减这一项，数会变` : "现在没有项目因此改变可开票金额" },
+          { 标: "之后", 级: "警", 话: 影响.影响 > 0 ? `会影响 ${影响.影响} 个项目：它们的可开票金额不再减这一项，数会变（手改过的、已删的不算）` : "现在没有项目因此改变可开票金额" },
+          ...(影响.币种不同 > 0 ? [{ 标: "另有", 级: "常" as const, 话: `${影响.币种不同} 个项目这一项的币种和合同币种不同，本来就没减，不受影响` }] : []),
           { 标: "不变", 级: "常", 话: "已填的值和操作记录都还在，随时可以再启用；停用后不能再填" },
         ],
         是: "停用", 危: false,
@@ -93,7 +111,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
       <p data-testid="fee-set-formula" className="fee-set-formula">现在的算式：可开票金额 = {算式}</p>
       {能改 && (
         <Space wrap className="org-save-row">
-          <SaveButton disabled={!变了} data-testid="org-fee-algo-save" 已保存="已保存，各页按新算式算" 做={async () => { const r = await 存算法设置Action({ ...现 }); if (r.ok) { set改过(null); router.refresh(); } return r; }}>保存</SaveButton>
+          <Button type="primary" disabled={!变了 || 忙} data-testid="org-fee-algo-save" onClick={存算法}>保存</Button>
           <Button disabled={!变了} onClick={() => set改过(null)}>放弃修改</Button>
         </Space>
       )}
@@ -105,7 +123,8 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
           <li key={f.id} className="fee-set-row" data-testid={`fee-set-row-${f.id}`}>
             <div className="fee-set-info">
               <b>{f.name}</b> {!f.enabled && <Tag>已停用</Tag>}
-              <div className="muted">可填：{角色字(f.fillRoles)}；谁能看：{f.viewRoles ? 角色字(f.viewRoles) : "同项目金额可见范围"}</div>
+              <div className="muted">可填：{填字(f.fillRoles)}；谁能看：{f.viewRoles ? 角色字(f.viewRoles) : "同项目金额可见范围"}</div>
+              {f.只读已勾 && <div className="fee-set-warn" role="note">原来勾的{角色字(f.只读已勾)}是只读角色，不能填费用，已按没勾处理；编辑一次保存即可去掉{f.fillRoles.length ? "" : "（现在没有别的可填角色，除系统管理员外没人能填，请补选）"}</div>}
             </div>
             {能改 && (
               <Space wrap className="fee-set-ops">
@@ -123,8 +142,8 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
         {框 && (
           <div className="fee-set-form">
             <label>名称（最多 20 个字）<Input aria-label="费用字段名称" maxLength={20} value={框.name} onChange={(e) => set框({ ...框, name: e.target.value })} /></label>
-            <label>可填人员角色（必选）<Select mode="multiple" aria-label="可填人员角色" className="org-pick" placeholder="至少选一个角色" value={框.fill} options={数据.角色选项} onChange={(v: string[]) => set框({ ...框, fill: v })} /></label>
-            <label>谁能看（不选 = 同项目金额可见范围）<Select mode="multiple" allowClear aria-label="谁能看" className="org-pick" placeholder="同项目金额可见范围" value={框.view} options={数据.角色选项} onChange={(v: string[]) => set框({ ...框, view: v })} /></label>
+            <label>可填人员角色（必选）<Select mode="multiple" aria-label="可填人员角色" className="org-pick" placeholder="至少选一个角色" value={框.fill} options={数据.填角色选项} onChange={(v: string[]) => set框({ ...框, fill: v })} /><span className="muted">系统管理员总能填；管理员、销售教练是只读角色，不能填。</span></label>
+            <label>谁能看（不选 = 同项目金额可见范围）<Select mode="multiple" allowClear aria-label="谁能看" className="org-pick" placeholder="同项目金额可见范围" value={框.view} options={数据.角色选项} onChange={(v: string[]) => set框({ ...框, view: v })} /><span className="muted" data-testid="fee-set-view-note">看不到的人仍能看到可开票金额总数，只有这一项时能推算出来</span></label>
             {框.错 && <p role="alert" className="fee-set-err">{框.错}</p>}
           </div>
         )}

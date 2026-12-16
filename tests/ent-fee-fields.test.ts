@@ -19,7 +19,8 @@ import { 读开票页 } from "@/lib/project/invoice-list";
 import { 可开票金额, type 可开票算法 } from "@/lib/project/invoice-amount";
 import { 存算法设置, 加费用字段, 改费用字段, 停启费用字段, 排序费用字段 } from "@/lib/project/fee-fields-admin";
 import { 读项目费用, 存项目费用值, 读费用日志 } from "@/lib/project/fee-values";
-import { 读算法包, 停用影响项目数 } from "@/lib/project/fee-algo";
+import { 读算法包 } from "@/lib/project/fee-algo";
+import { 停用影响项目数 } from "@/lib/project/fee-impact";
 import { 钱 } from "@/lib/enterprise/project-merge";
 
 const 固定 = new Date(1_700_000_000_000);
@@ -166,7 +167,7 @@ describe("存取值：谁能填 / 谁能看，直接调服务端也拦", () => {
     expect(销.ok && 销.字段们.map((f) => f.名称)).toEqual(["保险费"]);
     expect(JSON.stringify(销)).not.toContain("11");
     const 管 = await 以(管理, () => 读项目费用(管理, 项目));
-    expect(管.ok && 管.字段们.map((f) => [f.名称, f.金额, f.能填])).toEqual([["保险费", 7, false], ["物流费用", 11, true]]);
+    expect(管.ok && 管.字段们.map((f) => [f.名称, f.金额, f.能填])).toEqual([["保险费", 7, true], ["物流费用", 11, true]]);
     expect((await 以(销售, () => 读费用日志(销售, 项目))).map((a) => a.文)).toEqual([expect.stringContaining("保险费")]);
     expect((await 以(管理, () => 读费用日志(管理, 项目))).length).toBe(2);
     expect((await 以(销售乙, () => 读项目费用(销售乙, 项目))).ok).toBe(false);

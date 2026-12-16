@@ -10,14 +10,14 @@ import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能看项目, 带已加入, 权限项目选, 有业务角色, type 谁 } from "@/lib/enterprise/permissions";
+import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 创建人只读看带豁免 } from "./pool-owner";
 import { 项目金额遮 } from "./amount-mask";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
 import { 结算开着 } from "./settle-switch";
-import { 读费用字段们, type 费用字段行 } from "./fee-algo";
+import { 读费用字段们, 财务名单键, 费用不可填角色, type 费用字段行 } from "./fee-algo";
 
 export const 费用值动作 = "fee-field-value";
 export const 没看到话 = "这个项目不存在或当前账号无权查看，请刷新确认";
@@ -35,7 +35,8 @@ async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): 
 }
 const 有角色 = (me: 谁, org: 组织 | null, 们: readonly string[]) => 有业务角色(me, org, ...(们.filter((k) => (业务角色 as readonly string[]).includes(k)) as (typeof 业务角色)[number][]));
 const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles);
-const 能填字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.enabled && 有角色(me, org, f.fillRoles);
+/** 填 = 启用 + 系统管理员总能填 / 勾了「财务名单」且在财务名单里 / 有勾的业务角色（管理员、销售教练这两个只读角色不算，老数据里勾着也当没勾） */
+const 能填字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.enabled && (是系统管理员(me, org) || (f.fillRoles.includes(财务名单键) && 能填结算(me, org)) || 有角色(me, org, f.fillRoles.filter((k) => !费用不可填角色.includes(k))));
 
 export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolean; 金额: number | null; 币种: string; 能填: boolean };
 
@@ -62,7 +63,7 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
   const 项目 = await 看得到金额(me, org, String(projectId ?? ""));
   if (!项目) return { ok: false, error: 没看到话 };
   return 查完再写(async (tx) => {
-    const f = (await 读费用字段们()).find((x) => x.id === 字段id);
+    const f = (await 读费用字段们(tx)).find((x) => x.id === 字段id);
     if (!f || !能看字段(me, org, f) || !能填字段(me, org, f)) return { ok: false as const, error: 不能填话 };
     const 旧 = await tx.entProjectFeeValue.findUnique({ where: { fieldId_projectId: { fieldId: f.id, projectId } } });
     const 新币 = 币 ?? 旧?.currency ?? 默认币种;
@@ -110,14 +111,16 @@ export async function 读可见费用日志(me: 谁, 人们: readonly string[], 
   const org = await 权限组织();
   const 可 = await 我看得到的费用字段集(me);
   if (!可.size) return [];
+  const 人集 = new Set(人们);
   const 项目可 = new Map<string, boolean>();
   const 出: Awaited<ReturnType<typeof prisma.auditLog.findMany>> = [];
   let 游标: string | undefined;
   while (出.length < 要几条) {
-    const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作, userId: { in: [...人们] } }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
+    const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
     if (!页.length) break;
     for (const a of 页) {
       if (出.length >= 要几条) break;
+      if (!a.userId || !人集.has(a.userId)) continue; // 范围按人在内存里认：人们 可能很长，不拼进查询条件（P2029）
       let 字 = "";
       try { 字 = (JSON.parse(a.detail ?? "{}") as { 字段Id?: string }).字段Id ?? ""; } catch { /* 读不懂的不给 */ }
       if (!可.has(字) || !a.entityId) continue;

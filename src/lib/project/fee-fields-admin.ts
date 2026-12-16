@@ -10,12 +10,14 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能改后台设置, type 谁 } from "@/lib/enterprise/permissions";
 import { 业务角色, 角色名 } from "@/lib/sync/dept-policy";
 import { 结算开着 } from "./settle-switch";
-import { 算法设置键, 规整算法设置, 读已存算法设置, 默认算法设置, type 算法设置 } from "./fee-algo";
+import { 算法设置键, 规整算法设置, 读已存算法设置, 默认算法设置, 可填角色键们, 费用不可填角色, 财务名单键, type 算法设置 } from "./fee-algo";
+import { 算法改动影响 } from "./fee-impact";
 
 export const 字段名上限 = 20;
 export const 关着话 = "财务管理还没开，不能设置可开票算法";
 export const 没权限话 = "只有能改组织设置的人才能改可开票算法和费用字段";
 export const 角色必选话 = "请选择至少一个可填人员角色";
+export const 只读角色话 = "管理员、销售教练是只读角色，不能填费用；请换成别的角色或「财务名单」";
 type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 type 操作人 = 谁 & { name: string };
 
@@ -29,7 +31,12 @@ const 认角色 = (v: unknown): string[] | null => {
   const 们 = [...new Set(v)];
   return 们.every((x): x is string => typeof x === "string" && (业务角色 as readonly string[]).includes(x)) ? 们 : null;
 };
-const 角色字 = (r: readonly string[]) => r.map((k) => 角色名[k as keyof typeof 角色名] ?? k).join("、") || "—";
+/** 可填角色：业务角色去掉两个只读角色，再加「财务名单」 */
+const 认可填 = (v: unknown): string[] | null => {
+  const 们 = Array.isArray(v) ? [...new Set(v)] : null;
+  return 们 && 们.every((x): x is string => typeof x === "string" && 可填角色键们.includes(x)) ? 们 : null;
+};
+const 角色字 = (r: readonly string[]) => r.map((k) => (k === 财务名单键 ? "财务名单" : 角色名[k as keyof typeof 角色名] ?? k)).join("、") || "—";
 
 /** 「可开票金额按」合同金额 / 算法 + 勾的成本项（居间费、其他费用、自定义字段 id） */
 export async function 存算法设置(me: 操作人, 入: unknown, 现在: Date = new Date()): Promise<结果<{ 变了: boolean }>> {
@@ -65,7 +72,8 @@ function 认字段入(入: 字段入, 新建: boolean): { ok: true; name?: strin
     出.name = n;
   }
   if (新建 || 入.fillRoles !== undefined) {
-    const r = 认角色(入.fillRoles);
+    if (Array.isArray(入.fillRoles) && 入.fillRoles.some((k) => typeof k === "string" && 费用不可填角色.includes(k))) return { ok: false, error: 只读角色话 };
+    const r = 认可填(入.fillRoles);
     if (!r || !r.length) return { ok: false, error: 角色必选话 };
     出.fill = r;
   }
@@ -116,8 +124,8 @@ export async function 停启费用字段(me: 操作人, id: string, 启用: bool
     const 旧 = await tx.entCustomFeeField.findUnique({ where: { id: String(id ?? "") } });
     if (!旧) return { ok: false as const, error: "这个费用字段已经不在了，刷新看看" };
     if (旧.enabled === 启用) return { ok: true as const };
-    const 设 = await 读已存算法设置();
-    const 影响 = !启用 && 设?.模式 === "算法" && 设.勾的字段.includes(旧.id) ? await tx.entProjectFeeValue.count({ where: { fieldId: 旧.id, amount: { not: null } } }) : 0;
+    const 设 = await 读已存算法设置(tx);
+    const 影响 = !启用 && 设?.模式 === "算法" && 设.勾的字段.includes(旧.id) ? (await 算法改动影响({ ...设, 勾的字段: 设.勾的字段.filter((x) => x !== 旧.id) }, tx)).影响 : 0;
     await tx.entCustomFeeField.update({ where: { id: 旧.id }, data: { enabled: 启用 } });
     await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "update", entity: "Setting", entityId: `feeField:${旧.id}`, at: 现在, summary: `${启用 ? "启用" : "停用"}费用字段「${旧.name}」${影响 ? `（会改变 ${影响} 个项目的可开票金额）` : ""}`, detail: JSON.stringify({ enabled: 启用, 影响项目数: 影响 }) } });
     return { ok: true as const, 影响项目数: 影响 };

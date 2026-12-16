@@ -10,6 +10,7 @@ import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "./settle-switch";
+import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 开票比分母, type 可开票算法, type 费用扣口径 } from "./invoice-amount";
 
 export const 算法设置键 = "feeAlgo";
@@ -28,16 +29,25 @@ export function 规整算法设置(v: unknown): 算法设置 {
   };
 }
 
-export type 费用字段行 = { id: string; name: string; sortOrder: number; enabled: boolean; fillRoles: string[]; viewRoles: string[] | null };
+/** 可填角色里的「财务名单」（认 org-structure 的财务名单，和已开票、汇率同一份）；系统管理员不用勾也总能填 */
+export const 财务名单键 = "finance_roster";
+/** 只读角色（管理员、销售教练）填不了任何业务数据：不能当可填角色。老设置里已勾的按没勾处理（读出来就滤掉，设置页提示） */
+export const 费用不可填角色: readonly string[] = ["admin", "coach"];
+export const 可填角色键们: readonly string[] = [...业务角色.filter((k) => !费用不可填角色.includes(k)), 财务名单键];
+
+export type 费用字段行 = { id: string; name: string; sortOrder: number; enabled: boolean; fillRoles: string[]; viewRoles: string[] | null; /** 老设置里勾过的只读角色（已按没勾处理）；没有 = 不出现这个键 */ 只读已勾?: string[] };
 export const 角色们of = (raw: string | null): string[] | null => {
   if (raw == null) return null;
   try { const v: unknown = JSON.parse(raw); return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []; } catch { return []; }
 };
-export const 转字段行 = (f: { id: string; name: string; sortOrder: number; enabled: boolean; fillRoles: string; viewRoles: string | null }): 费用字段行 =>
-  ({ id: f.id, name: f.name, sortOrder: f.sortOrder, enabled: f.enabled, fillRoles: 角色们of(f.fillRoles) ?? [], viewRoles: 角色们of(f.viewRoles) });
+export const 转字段行 = (f: { id: string; name: string; sortOrder: number; enabled: boolean; fillRoles: string; viewRoles: string | null }): 费用字段行 => {
+  const 全 = 角色们of(f.fillRoles) ?? [];
+  const 只读 = 全.filter((k) => 费用不可填角色.includes(k));
+  return { id: f.id, name: f.name, sortOrder: f.sortOrder, enabled: f.enabled, fillRoles: 全.filter((k) => !费用不可填角色.includes(k)), viewRoles: 角色们of(f.viewRoles), ...(只读.length ? { 只读已勾: 只读 } : {}) };
+};
 
-export async function 读费用字段们(): Promise<费用字段行[]> {
-  return (await prisma.entCustomFeeField.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] })).map(转字段行);
+export async function 读费用字段们(db: Pick<Prisma.TransactionClient, "entCustomFeeField"> = prisma): Promise<费用字段行[]> {
+  return (await db.entCustomFeeField.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }, { id: "asc" }] })).map(转字段行);
 }
 
 /** 库连接：事务里调就传 tx（企业版库只开一条连接，事务里走外面的 prisma 会排在事务后面干等）；表和 Setting 都直接读、不走设置缓存 */
@@ -72,13 +82,6 @@ export async function 读算法包(项目ids: readonly string[], db: 费用库 =
     }
   }
   return { 算法, 字段们: 在减, 值of: (id) => 值.get(id) };
-}
-
-/** 停用某字段会影响多少个项目的可开票金额（设置页停用前提示用）：该字段现在在算法里、且有填金额的项目数 */
-export async function 停用影响项目数(字段id: string): Promise<number> {
-  const 设 = await 读已存算法设置();
-  if (!设 || 设.模式 !== "算法" || !设.勾的字段.includes(字段id)) return 0;
-  return prisma.entProjectFeeValue.count({ where: { fieldId: 字段id, amount: { not: null } } });
 }
 
 /** 把这个项目的自定义费用值挂到行上再交给 可开票金额()（没有算法包 = 原样返回，不多一个键） */

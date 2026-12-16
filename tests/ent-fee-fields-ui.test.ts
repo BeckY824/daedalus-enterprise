@@ -102,7 +102,7 @@ describe("总览卡的费用卡：各角色看 / 填，算式，币种不同", (
     expect(销.算式).toBe("合同金额 − 居间费 − 其他费用 − 保险费 − 另有 1 项你无权查看的费用");
     expect(JSON.stringify(销)).not.toContain("物流");
     const 管 = (await 卡(管理))!.费用卡!;
-    expect(管.字段们.map((f) => [f.名称, f.能填])).toEqual([["保险费", false], ["物流费用", true]]);
+    expect(管.字段们.map((f) => [f.名称, f.能填])).toEqual([["保险费", true], ["物流费用", true]]);
     expect(管.算式).toBe("合同金额 − 居间费 − 其他费用 − 保险费 − 物流费用");
   });
   it("币种不同：数出来、不减；财务手改过的项目按手改值、不提币种不同", async () => {
