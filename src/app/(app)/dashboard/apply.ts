@@ -331,7 +331,7 @@ async function 查看直达(me: { id: string; role: string }, p: Proposal, 建�
  * 建之前按全部联系方式查重（10-27 会议，ai-lead-dedupe.ts）：电话加备注里认得出的邮箱 / 微信 / 阿里国际站ID，撞了不建、提醒原负责人。
  * 不撞：创建人 = 录入人；负责人按分配方式（指定 → 那位销售，客户跟着走；自动 → 建在我名下再按业务线分；暂不分配 / 个人自持 → 自己）
  */
-async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 }> {
+async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 未计入?: string; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 }> {
   const meId = me.id;
   const { 号们: 备注号们, 剩 } = 认出备注里的号码(p.remark || "");
   /*
@@ -440,7 +440,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
     const 走了 = "转走" in r && r.转走 === true;
     const 提示 = "提示" in r && typeof r.提示 === "string" ? r.提示 : undefined;
     const 票 = "附件票" in r && r.附件票 ? r.附件票 : null;
-    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}), ...(票 ? { 首条附件票: 票 } : {}) };
+    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}), ...(票 ? { 首条附件票: 票 } : {}), ...("未计入" in r && typeof r.未计入 === "string" ? { 未计入: r.未计入 } : {}) };
   }
   // 开了超时回收：首条跟进要填下一步时间（卡上「下一步」那格）
   if (r.error === 要下一步时间) return { ok: false, error: "开了超时回收，新线索要填「下一步」时间" };
@@ -461,7 +461,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
 async function 记到已有客户(
   p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, customerId: string,
   卡: { 项目负责人: string; 业务线: string; 渠道id: string | null; 进项目: ReturnType<typeof 线索卡地址>["项目"]; 跟进: 给客户建项目输入["跟进"]; 要传附件: boolean },
-): Promise<{ ok: true; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 我名下客户?: 我名下客户 }> {
+): Promise<{ ok: true; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 未计入?: string } | { ok: false; error: string; 我名下客户?: 我名下客户 }> {
   const 客 = await prisma.customer.findFirst({ where: { id: customerId }, select: { name: true, salesOwnerId: true } });
   const 卡名键 = 名键(p.name ?? "");
   // 看不到的（限定层查不到）照 给客户建项目 那句说，不露是谁
@@ -493,7 +493,7 @@ async function 记到已有客户(
   if (!r.ok) return { ok: false, error: r.error === 要下一步时间 ? "开了超时回收，新线索要填「下一步」时间" : r.error };
   const 走了 = !!r.转走 || !!r.看不到客户了;
   const 提示 = ["记到了已有客户上，没新建客户；卡上的联系人和号码没带过去，要加请到客户页", r.提示].filter(Boolean).join("；");
-  return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), 提示, ...(r.附件票 ? { 首条附件票: r.附件票 } : {}) };
+  return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), 提示, ...(r.附件票 ? { 首条附件票: r.附件票 } : {}), ...(r.未计入 ? { 未计入: r.未计入 } : {}) };
 }
 
 /** 粘贴直写第二步（lib/agent/paste-autofill.ts）：把自动补的话接在回执后面；没补 / 失败 = 原样返回 */

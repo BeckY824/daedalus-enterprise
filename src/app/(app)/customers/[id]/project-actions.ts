@@ -64,6 +64,9 @@ import { 区域线of, 按区域分配of, 默认分配方向, 认分配方向, �
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
+import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
+import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 要待确认, 记待确认, 申请收尾 } from "@/lib/enterprise/share-confirm";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -81,6 +84,7 @@ export type 给客户建项目输入 = {
   联系人Id?: string | null;
   /** 弹窗里给首条沟通挑了截图 / 附件（11-18）：交了 true 才回附件票，同 建档向导 */
   要传附件?: boolean;
+  /** 首条沟通挑的附件类型（附件建好后才传）：不算有效沟通的判断要带上 */ 附件摘要?: 沟通附件;
   /**
    * 仅记录用（X-147）：记沟通没项目时点「新建项目 / 去建项目」进来、勾着「仅记录用」建的。组织规则 阶段.仅记录用 开着才认（关着当没交，照旧建普通项目）；
    * 认了就记 source = 仅记录用来源，进程只能是潜客培育（交了别的进程拦下说清楚，不悄悄改）
@@ -88,7 +92,7 @@ export type 给客户建项目输入 = {
   仅记录用?: boolean;
 };
 
-type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string } } | { ok: false; error: string };
+type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string }; 未计入?: string } | { ok: false; error: string };
 
 /** 跟进节点（和 规整向导 企业版那段同一套口径；11-05 去掉明确回复） */
 function 认节点和回复(f: 向导跟进): { 节点: string } | { error: string } {
@@ -420,7 +424,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
     const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
     const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
-    return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };
+    return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}), ...(await 首条未计入(followUpId, 规整附件摘要(输入.附件摘要))) };
   } catch (e) {
     return 不在了(e);
   }

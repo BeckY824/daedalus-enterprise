@@ -428,6 +428,15 @@ export async function 短沟通提示(followUpId: string | null | undefined, 附
   }
 }
 
+/**
+ * 建档带出的首条沟通（建档向导 / 只建客户 / 给已有客户建项目 / AI 建线索卡）建成后的「不算有效」原因，随建档结果回去，客户端弹同一个弹窗（审后修 4）。
+ * 附件摘要 = 请求里挑的附件类型（附件建好后才传）；判不出 / 算有效 / 没有这条 = 空对象
+ */
+export async function 首条未计入(followUpId: string | null | undefined, 附件摘要?: 沟通附件): Promise<{ 未计入?: 无效沟通原因 }> {
+  const 因 = await 短沟通提示(followUpId, 附件摘要).catch(() => null);
+  return 因 && 二期无效原因.includes(因) ? { 未计入: 因 } : {};
+}
+
 /** E-906：项目 id → 0–9 天的稳定偏移（FNV-1a，同一 id 永远同一个数；不写库） */
 export function 项目起算偏移天(id: string): number {
   let h = 0x811c9dc5;

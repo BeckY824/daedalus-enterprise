@@ -75,7 +75,7 @@ import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
 import { 判定交, 判定还差, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
@@ -735,13 +735,13 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         },
         跟进: { ...d.跟进, ...(记录用中 ? { 节点: 仅记录用节点 } : {}), method: 对得上的方式(d.跟进.type, d.跟进.method) },
         ...(记录用中 ? { 仅记录用: true } : {}),
-        ...(附件们.length ? { 要传附件: true } : {}),
+        ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
       });
       if (!r.ok) return void 落交错(r.error);
       丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
-      const 附件话 = await 传首条附件(r);
+      const 附件话 = await 传首条附件(r); 提醒未计入(r); // 首条沟通不算有效沟通：弹同一个弹窗（审后修 4）
       const 话 = [看不到 ? r.提示 ?? `${b.customer}已转出` : r.提示, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
@@ -818,9 +818,9 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           },
           跟进,
           向导页: true,
-          ...(附件们.length ? { 要传附件: true } : {}),
+          ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
         })
-        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true } : {}) });
+        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
         丢稿();
@@ -847,7 +847,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       set建好了(true);
       const 转走 = "转走" in r && !!r.转走;
       // 首条沟通的截图 / 附件：带项目的挂在新项目的首条沟通上；只建客户的首条沟通挂在潜客培育项目上，同样凭票传（企业版才摆挑选）
-      const 附件话 = await 传首条附件(r);
+      const 附件话 = await 传首条附件(r); 提醒未计入(r);
       const 话 = ["提示" in r ? r.提示 : null, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, 转走 && !附件话, () => {
         弹窗?.关();
