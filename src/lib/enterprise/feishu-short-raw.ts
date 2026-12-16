@@ -19,7 +19,7 @@ export async function 原文不足字数(跟进id: string): Promise<number | nul
   const 原文 = 附?.原文;
   if (!原文?.trim()) return null;
   const 因 = 无效沟通原因of(f.content, { 占位词: 词, 写入: f.createdAt, 附件: 附 });
-  if (因 !== "太短" && 因 !== "占位词") return null;
+  if (因 !== "太短" && 因 !== "占位词" && 因 !== "空") return null; // 空 = 只有没读出字的图片
   const 门 = 门槛of({ 占位词: 词, 写入: f.createdAt });
   const 净 = 去说话人(原文);
   return 中文字数(净) < 门.字 && 英文单词数(净) < 门.词 ? 门.字 : null;

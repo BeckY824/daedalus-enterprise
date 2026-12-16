@@ -311,6 +311,15 @@ describe("271-5 聊天原文太短也弹", () => {
     expect(await prisma.followUp.count()).toBe(1);
     expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
   });
+  it("聊天里只有没读出字的图片 + 长纪要：也弹，写「聊天原文不足 10 个字」，跟进已存", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "19:03 甲：[图片]\n19:04 乙：[图片] 图片没读出文字");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+    expect(await prisma.followUp.count()).toBe(1);
+    expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
+  });
   it("三态关着、AI 来源（真有来源行）：照样弹", async () => {
     当前纪要 = 长纪要;
     const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
