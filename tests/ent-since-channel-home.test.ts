@@ -19,7 +19,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
-import { 读渠道分期统计, 取渠道底, 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道分期统计, 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
