@@ -20,7 +20,6 @@ import type { Proposal } from "@/lib/agent/proposals";
 
 const T0 = 1_800_000_000_000; // 固定时钟
 const 号我 = "ou_me";
-const 号别人 = "ou_other";
 let 我 = "";
 let 客户 = "";
 let seq = 0;
@@ -47,7 +46,6 @@ const 跑 = async (事件: Record<string, unknown>, 依 = 依赖()) => {
 const 建跟进 = (content: string, 偏移分钟 = 0) =>
   prisma.followUp.create({ data: { type: "WECHAT", title: "", content, status: "已完成", customerId: 客户, ownerId: 我, createdAt: new Date(T0 - 偏移分钟 * 60_000) } });
 const 提案 = (c: string): Proposal => ({ id: "c1", kind: "add_followup", customerId: 客户, customerName: "x", type: "WECHAT", title: "", content: c, occurredAt: "", reason: "r" }) as unknown as Proposal;
-const 待办 = { id: "t1", kind: "add_plan", customerId: "", customerName: "x" } as unknown as Proposal;
 
 async function 已写入行(opts: { 内容?: string; 偏移?: number; 待办卡?: Proposal[]; 附?: boolean; 无字?: boolean } = {}) {
   const f = await 建跟进(opts.内容 ?? "聊了报价", opts.偏移 ?? 1);
@@ -59,18 +57,6 @@ async function 已写入行(opts: { 内容?: string; 偏移?: number; 待办卡?
   await 存态(行.id, { ...态, 消息号 });
   return { 行, f, 消息号 };
 }
-async function 草稿行(模式: "写前确认" | "选人", 候选: string[]) {
-  const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `e${++seq}`, senderExternalId: 号我, rawContent: "{}", status: "draft", customerId: 模式 === "写前确认" ? 客户 : null, draftJson: JSON.stringify({ 文: "原文", 卡: 提案("要点内容"), 候选, 原因: "x" }) } });
-  const 态 = 初始态({ 模式, 客户名: "星河", 要点: "要点内容", 附: [], 待办卡: [] });
-  const 消息号 = `om_${行.id}`;
-  await 存态(行.id, { ...态, 消息号 });
-  return { 行, 消息号 };
-}
-const 真写 = async (_u: unknown, c: Proposal) => {
-  const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: String((c as { content?: string }).content ?? ""), status: "已完成", customerId: (c as { customerId: string }).customerId, ownerId: 我 } });
-  return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: f.customerId, id: f.id } };
-};
-const 撤成 = async (_u: unknown, f: { id: string }) => { await prisma.followUp.update({ where: { id: f.id }, data: { deletedAt: new Date(T0) } }); return { ok: true as const }; };
 
 beforeEach(async () => {
   await resetDb();
