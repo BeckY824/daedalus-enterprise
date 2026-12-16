@@ -335,7 +335,7 @@ describe("项目金额总览卡", () => {
 });
 
 /* 1217A-211：「财务管理」关着，可开票金额由服务端算好给（成交钱.关着可开票），界面只摆；金额、币种、悬停文字和 196 之前页面自己算的那份一字不差 */
-const 底子 = { contractAmount: 80000, contractCurrency: "CNY", currency: "CNY", brokerFee: 1000, otherFee: null as number | null, invoiceAmountOverride: null as number | null };
+const 底子 = { contractAmount: 80000 as number | null, contractCurrency: "CNY", currency: "CNY", brokerFee: 1000, otherFee: null as number | null, invoiceAmountOverride: null as number | null };
 const 关着数据 = (x: Partial<typeof 底子>) => { const 行 = { ...底子, ...x }; return { ...去结算(角色们.财务名单.数据), 可开票手改: 行.invoiceAmountOverride, 成交钱: { ...成交钱, contractAmount: 行.contractAmount, brokerFee: 行.brokerFee, otherFee: 行.otherFee, 关着可开票: 关着可开票格of(行, undefined) } }; };
 const 抄可开票 = async (page: 页) => { const 行 = page.locator(".proj-side .proj-info-row", { has: page.locator(".proj-info-k", { hasText: /^可开票金额$/ }) }); return [((await 行.innerText()).replace(/\s+/g, " ")).trim(), await 行.locator("[data-tip]").first().getAttribute("data-tip").catch(() => null)]; };
 const 钱组和主干 = (page: 页) => page.evaluate(() => Array.from(document.querySelectorAll(".proj-side .proj-info-row")).map((r) => `${(r.querySelector(".proj-info-k")?.textContent ?? "").trim()}｜${(r as HTMLElement).innerText.replace(/\s+/g, " ").trim()}｜${Array.from(r.querySelectorAll("[data-tip]")).map((e) => e.getAttribute("data-tip")).join("；")}`));
