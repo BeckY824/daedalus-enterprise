@@ -28,8 +28,7 @@ export async function 读聊天原文们(行们: readonly 附件行[], 读: 读�
   for (const a of 行们) {
     if (!a.followUpId || !是聊天原文附件(a.name) || 出.has(a.followUpId)) continue;
     const b = await 读(a.id).catch(() => null);
-    const 文 = b ? new TextDecoder().decode(b).slice(0, 原文读上限) : "";
-    if (文.trim()) 出.set(a.followUpId, 文);
+    if (b) 出.set(a.followUpId, new TextDecoder().decode(b).slice(0, 原文读上限)); // 空文件 = ""（没内容）；读盘失败 = 不放进去（读不到）
   }
   return 出;
 }

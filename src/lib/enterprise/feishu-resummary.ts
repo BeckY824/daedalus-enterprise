@@ -7,6 +7,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 出总结, 没总结话, type 总结依赖 } from "./feishu-summary";
+import { 取本人判, 是本人的 } from "./feishu-inbox";
 import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖 } from "./feishu-card-flow";
 
 export type 再总结依赖 = { 总结?: 总结依赖; 能改?: (f: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }) => Promise<string | null>; 改内容?: (跟进id: string, 新内容: string, 版本: string) => Promise<string | null>; 卡?: 发卡依赖; 总限毫秒?: number; /** 卡片点的：卡片态由调用方（持着忙锁）存，这里不碰卡 */ 不改卡?: boolean };
@@ -14,6 +15,7 @@ export type 再总结结果 = { ok: true; message: string; 总结: string } | { 
 
 export const 在总结话 = "正在总结，请稍等几秒，不用重复点";
 export const 再失败话 = "AI 这次还是没总结出来，什么都没改；聊天原文仍在附件里，可稍后再点一次";
+export const 正在写入话 = "这条正在写入，请稍后再点";
 export const 被改过话 = "这条跟进的正文已经不是「没总结出来」（可能被人改过），没有覆盖";
 
 const 在跑 = new Set<string>();
@@ -30,7 +32,8 @@ export async function 再总结一次(me: SessionUser, 入站id: string, 依赖:
 
 async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, 现在: () => Date): Promise<再总结结果> {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true, draftJson: true, senderExternalId: true } });
-  if (!行) return { ok: false, error: "没有这条消息" };
+  // 已写入的和待挑的一样：只有发送人本人能再总结（管理员也不行），不是本人 = 当没有这条
+  if (!行 || !是本人的(行, await 取本人判(me.id), me.id)) return { ok: false, error: "没有这条消息" };
   const 草 = (() => { try { return JSON.parse(行.draftJson ?? "null") as { 文?: unknown; 总结?: unknown; 卡?: { kind?: string; content?: string } | null } | null; } catch { return null; } })();
   const 原文 = typeof 草?.文 === "string" ? 草.文 : "";
   if (!原文.trim()) return { ok: false, error: "这条没有保存聊天原文，没法再总结，请到系统里改" };
@@ -43,29 +46,43 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
     const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-action"); return 真能改内容(me, f, 现在()); }))(现正文!);
     if (挡) return { ok: false, error: 挡 };
   } else if (行.senderExternalId === null) return { ok: false, error: "只有发送人本人能再总结" };
+  const 写前态 = 写了;
   const 果 = await Promise.race([出总结(原文, 依赖.总结).catch(() => ({ 种: "失败" as const })), new Promise<null>((r) => setTimeout(() => r(null), 依赖.总限毫秒 ?? 60_000))]);
   if (!果 || 果.种 === "失败") return { ok: false, error: 再失败话 };
   if (果.种 === "未配") return { ok: false, error: "还没配 AI，没法总结" };
   const 总结 = 果.文;
-  if (写了) {
+  // AI 回来后重读状态（模型这几十秒里，这条可能已被写成跟进 / 正在写入）
+  const 回 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true } });
+  if (!回) return { ok: false, error: "没有这条消息" };
+  if (回.status === "processing") return { ok: false, error: 正在写入话 };
+  const 现写了 = 回.status === "confirmed" && !!回.followUpId;
+  if (!现写了 && 回.status !== "draft") return { ok: false, error: "这条消息已经处理过了，不能再总结" };
+  if (现写了) {
     // 写前再核：AI 出总结这会儿正文被人改过 / 变过版本就不盖
-    const 现 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! } });
+    const 现 = await prisma.followUp.findUnique({ where: { id: 回.followUpId! } });
     if (!现 || 现.deletedAt || 现.content !== 没总结话) return { ok: false, error: 被改过话 };
-    if (现.updatedAt.toISOString() !== 现正文!.updatedAt.toISOString()) return { ok: false, error: "这条跟进刚刚又变过，没有覆盖；请再点一次" };
-    const 拒 = await (依赖.改内容 ?? (async (id, 文, 版本) => { const { 真改内容 } = await import("./feishu-card-action"); return 真改内容(me, id, 文, 版本); }))(行.followUpId!, 总结, 现.updatedAt.toISOString());
+    if (写前态 && 现正文 && 现.updatedAt.toISOString() !== 现正文.updatedAt.toISOString()) return { ok: false, error: "这条跟进刚刚又变过，没有覆盖；请再点一次" };
+    if (!写前态) { const 挡 = await (依赖.能改 ?? (async (f) => { const { 真能改内容 } = await import("./feishu-card-action"); return 真能改内容(me, f, 现在()); }))(现); if (挡) return { ok: false, error: 挡 }; }
+    const 拒 = await (依赖.改内容 ?? (async (id, 文, 版本) => { const { 真改内容 } = await import("./feishu-card-action"); return 真改内容(me, id, 文, 版本); }))(回.followUpId!, 总结, 现.updatedAt.toISOString());
     if (拒) return { ok: false, error: 拒 };
   }
-  await 落草稿(入站id, 总结, 写了, 依赖.不改卡 ? null : (依赖.卡 ?? {})).catch((e) => console.warn(`[feishu-resummary] 草稿 / 卡没同步 id=${入站id} ${e instanceof Error ? e.message : ""}`));
-  return { ok: true, message: 写了 ? "已重新总结，正文已更新" : "已重新总结", 总结 };
+  await 落草稿(入站id, 总结, 现写了, 依赖.不改卡 ? null : (依赖.卡 ?? {})).catch((e) => console.warn(`[feishu-resummary] 草稿 / 卡没同步 id=${入站id} ${e instanceof Error ? e.message : ""}`));
+  return { ok: true, message: 现写了 ? "已重新总结，正文已更新" : "已重新总结", 总结 };
 }
 
 /** 总结同步进草稿（页上不再显示按钮）和卡片态（要点 / 写入内容） */
 async function 落草稿(入站id: string, 总结: string, 写了: boolean, 卡依赖: 发卡依赖 | null): Promise<void> {
-  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
-  const j = JSON.parse(行?.draftJson ?? "{}") as Record<string, unknown> & { 卡?: { kind?: string; content?: string } | null };
-  j.总结 = 总结;
-  if (!写了 && j.卡?.kind === "add_followup") j.卡 = { ...j.卡, content: 总结 };
-  await prisma.inboundCommunicationIngest.update({ where: { id: 入站id }, data: { draftJson: JSON.stringify(j) } });
+  // 条件更新（draftJson 还是读到的那份才成；失败重读重试，同 占挂位）：别处刚往里写的令不被整份盖掉
+  let j: Record<string, unknown> & { 卡?: { kind?: string; content?: string } | null } | null = null;
+  for (let i = 0; i < 5 && !j; i++) {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    if (!行) return;
+    const 新 = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown> & { 卡?: { kind?: string; content?: string } | null };
+    新.总结 = 总结;
+    if (!写了 && 新.卡?.kind === "add_followup") 新.卡 = { ...新.卡, content: 总结 };
+    if ((await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, draftJson: 行.draftJson }, data: { draftJson: JSON.stringify(新) } })).count === 1) j = 新;
+  }
+  if (!j) throw new Error("草稿一直在变，没写进去");
   const 态 = 读卡片态(JSON.stringify(j));
   if (卡依赖 && 态 && !态.终) {
     const 新 = 去忙({ ...态, 要点: 总结, ...(写了 ? { 写入内容: 总结 } : {}) });

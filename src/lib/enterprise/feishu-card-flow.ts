@@ -304,7 +304,7 @@ export async function 挂附件并转已写入(入站id: string, 我: SessionUse
     const 原文 = (() => { try { return String((JSON.parse(行?.draftJson ?? "null") as { 文?: unknown } | null)?.文 ?? ""); } catch { return ""; } })();
     const 跟进 = 原文 ? await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
     const 已有同名 = 原文 ? (await prisma.attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
-    const r = await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 要挂.map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
+    const r = await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 态.附.filter((a) => !!a.附件id || 存了.has(a.序号)).map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
     if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文还留在飞书消息页，可到那里查看）` });
     else if (r.结果 === "挂了") { 原文已存 = true; await 挂后收尾(跟进id); }
     else if (已有同名) 原文已存 = true;

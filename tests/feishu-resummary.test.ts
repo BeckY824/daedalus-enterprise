@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeEach, afterAll } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 再总结一次, 再失败话, 在总结话, 被改过话 } from "@/lib/enterprise/feishu-resummary";
+import { 再总结一次, 再失败话, 在总结话, 被改过话, 正在写入话 } from "@/lib/enterprise/feishu-resummary";
 import { 没总结话 } from "@/lib/enterprise/feishu-summary";
 import { 卡_已写入 } from "@/lib/enterprise/feishu-card";
 import { 回执没办成话 } from "@/lib/enterprise/feishu-receipt-text";
@@ -70,6 +70,52 @@ describe("再总结一次", () => {
     const { id } = await 造("draft");
     expect((await 再总结一次(我, id, { 总结: 好, 不改卡: true })).ok).toBe(true);
     expect(JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!).总结).toContain("谈了什么");
+  });
+});
+
+describe("261 审后修：只认发送人本人、AI 回来后重读状态、落草稿条件更新", () => {
+  const 数模型 = () => { const n = { 次: 0 }; return { n, 总结: { 配了: async () => true, 模型: async () => { n.次++; return { 总结: "新总结" }; } } }; };
+  for (const 状态 of ["confirmed", "draft"] as const) {
+    it(`别的销售 / 非发送人的系统管理员点（${状态}）：回「没有这条消息」、模型 0 次、草稿不变`, async () => {
+      const { id } = await 造(状态);
+      const 前 = (await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson;
+      const 别人 = await prisma.user.create({ data: { email: "other", name: "other", title: "销售", role: "SALES", password: "x" } });
+      const 管理 = await prisma.user.create({ data: { email: "adm", name: "adm", title: "系统管理员", role: "ADMIN", password: "x" } });
+      for (const u of [别人, 管理]) {
+        const { n, 总结 } = 数模型();
+        const r = await 再总结一次({ id: u.id, name: u.name, email: u.email, role: u.role, title: "", avatar: null } as SessionUser, id, { 总结, 能改, 改内容: 写内容, 不改卡: true });
+        expect(r).toEqual({ ok: false, error: "没有这条消息" });
+        expect(n.次).toBe(0);
+      }
+      expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson).toBe(前);
+    });
+  }
+  it("待挑行挂起时被写成跟进（变 confirmed）：放行后走改正文，正文 = 总结", async () => {
+    const { id } = await 造("draft");
+    const c = await prisma.customer.create({ data: { name: "QA-客户2", phone: "", salesOwnerId: 我.id } });
+    const f = await prisma.followUp.create({ data: { customerId: c.id, ownerId: 我.id, type: "OTHER", title: "微信", content: 没总结话 } });
+    const 慢 = { 配了: async () => true, 模型: async () => { await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "confirmed", followUpId: f.id, customerId: c.id } }); return { 总结: "新总结" }; } };
+    const r = await 再总结一次(我, id, { 总结: 慢, 能改, 改内容: 写内容, 不改卡: true });
+    expect(r.ok).toBe(true);
+    expect((await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).content).toBe("新总结");
+  });
+  it("待挑行挂起时变 processing（正在写入）：回「正在写入，请稍后再点」，草稿总结不动", async () => {
+    const { id } = await 造("draft");
+    const 慢 = { 配了: async () => true, 模型: async () => { await prisma.inboundCommunicationIngest.update({ where: { id }, data: { status: "processing" } }); return { 总结: "新总结" }; } };
+    expect(await 再总结一次(我, id, { 总结: 慢, 能改, 不改卡: true })).toEqual({ ok: false, error: 正在写入话 });
+    expect(JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!).总结).toBe(没总结话);
+  });
+  it("挂起时别处往草稿里写了写令：放行后令还在、总结也落了", async () => {
+    const { id } = await 造("draft");
+    const 慢 = { 配了: async () => true, 模型: async () => {
+      const 现 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+      await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ ...JSON.parse(现.draftJson!), 写令: { 令: "tok", 时: 1 } }) } });
+      return { 总结: "新总结" };
+    } };
+    expect((await 再总结一次(我, id, { 总结: 慢, 不改卡: true })).ok).toBe(true);
+    const j = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!);
+    expect(j.写令).toEqual({ 令: "tok", 时: 1 });
+    expect(j.总结).toBe("新总结");
   });
 });
 

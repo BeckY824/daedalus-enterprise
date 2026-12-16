@@ -117,12 +117,12 @@ type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: D
 
 type 本人判 = { 乙: boolean; 号们: Set<string>; 我的甲号: string | null };
 /** 本人判：配了乙 = 行上成员id；没配乙 = 库里 feishuOpenId（同以前）。不外呼飞书 */
-async function 取本人判(meId: string): Promise<本人判> {
+export async function 取本人判(meId: string): Promise<本人判> {
   const 号们 = await 我的发送号们(meId);
   if (读机器人配置().状态 !== "没配") return { 乙: true, 号们: new Set(), 我的甲号: 号们[0] ?? null };
   return { 乙: false, 号们: new Set(号们), 我的甲号: null };
 }
-const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
+export const 是本人的 = (r: { senderExternalId: string | null; draftJson: string | null }, 判: 本人判, meId: string): boolean =>
   判.乙 ? 判.我的甲号 !== null && 读行成员id(r.draftJson) === meId && 读行甲号(r.draftJson) === 判.我的甲号 : 判.号们.has(r.senderExternalId ?? "");
 
 /** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的（见 是本人的） */

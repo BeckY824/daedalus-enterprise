@@ -25,6 +25,7 @@ function 假库(f: { content: string; 有原文附件: boolean; 已记?: boolean
     setting: { findMany: async () => [] },
     followUpSource: { findUnique: async () => null },
     followUp: { findUnique: async () => ({ createdAt: new Date(0), content: f.content }) },
+    inboundCommunicationIngest: { findMany: async () => [] },
     attachment: { findMany: async () => (f.有原文附件 ? [{ id: "a1", followUpId: "f1", mime: "text/plain", tag: null, name: "聊天原文.txt" }] : []) },
     entFollowUpFirstValid: {
       findUnique: async () => (f.已记 ? { followUpId: "f1" } : null),
