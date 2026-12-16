@@ -48,8 +48,8 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
   const 列: ColumnsType<行> = [
     { title: "申请人", dataIndex: "申请人", ...省略 },
     { title: "类型", dataIndex: "kind", render: (k: string) => (k === "customer" ? "客户" : "项目") },
-    // 列宽在 18-nav-mobile.css（宽屏固定列宽、窄屏自适应，不写行内宽度，样式才盖得住）；窄屏（≤767）藏掉类型 / 退回原因 / 申请时间三列，原因和时间并进名称格第二行（.ls-release-sub，宽屏不显示），见 18-nav-mobile.css
-    { title: "名称", dataIndex: "名称", ...省略, render: (v: string, r) => (<><span>{v}</span><span className="ls-release-sub">{`${r.reason ?? "—"} · ${dayjs(r.createdAt).format("MM-DD HH:mm")}`}</span></>) },
+    // 列宽在 18-nav-mobile.css（宽屏固定列宽、窄屏自适应，不写行内宽度，样式才盖得住）；窄屏（≤767）藏掉类型 / 退回原因 / 申请时间三列，三样并进名称格第二行（原因放最后，太长只截它）（.ls-release-sub，宽屏不显示），见 18-nav-mobile.css
+    { title: "名称", dataIndex: "名称", ...省略, onCell: (r) => ({ title: r.名称 }), render: (v: string, r) => (<><span>{v}</span><span className="ls-release-sub">{`${r.kind === "customer" ? "客户" : "项目"} · ${dayjs(r.createdAt).format("MM-DD HH:mm")} · ${r.reason ?? "—"}`}</span></>) },
     { title: "退回原因", dataIndex: "reason", ...省略, render: (v: string | null) => v ?? "—" },
     { title: "申请时间", dataIndex: "createdAt", render: (v: string) => dayjs(v).format("YYYY-MM-DD HH:mm") },
     {

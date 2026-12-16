@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -46,6 +46,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [改错, set改错] = useState("");
   /** 改接手人下拉的同线名单：null = 不筛（还没取到 / 没给取法）；取失败按空名单处理（服务端写入也会拦，不放人进来） */
   const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 载入: boolean }>({ 可选: null, 话: null, 载入: false });
+  const 第几次 = useRef(0); // 先点甲单、关掉又点乙单：甲单晚到的名单不盖乙单的
   const [面板开, set面板开] = useState(false);
   const [展开名单, set展开名单] = useState<Set<string>>(() => new Set());
   /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰 */
@@ -85,9 +86,11 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
     set改错("");
     if (!取候选) return set同线({ 可选: null, 话: null, 载入: false });
     set同线({ 可选: [], 话: null, 载入: true });
+    const 这次 = ++第几次.current;
+    const 收 = (x: typeof 同线) => { if (这次 === 第几次.current) set同线(x); };
     取候选(h.id).then(
-      (r) => set同线(r.ok ? { 可选: r.可选, 话: r.话, 载入: false } : { 可选: [], 话: r.error, 载入: false }),
-      () => set同线({ 可选: [], 话: "没取到可选的人，刷新再试", 载入: false }),
+      (r) => 收(r.ok ? { 可选: r.可选, 话: r.话, 载入: false } : { 可选: [], 话: r.error, 载入: false }),
+      () => 收({ 可选: [], 话: "没取到可选的人，刷新再试", 载入: false }),
     );
   }
 

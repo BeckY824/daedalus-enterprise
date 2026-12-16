@@ -81,3 +81,14 @@ it("长名称、长理由一行省略号（名称格 / 理由行不换行、超�
     } finally { await page.close(); }
   }
 });
+
+it("名称格悬停看得到全名；窄屏第二行先写类型和时间，原因放最后", async () => {
+  const { page } = await 开(390);
+  try {
+    const 格 = page.locator(".ls-release-main tbody tr.ant-table-row").first().locator("td").nth(3);
+    const 名 = await 格.locator("span").first().textContent();
+    expect(名!.length).toBeGreaterThan(0);
+    expect(await 格.getAttribute("title")).toBe(名);
+    expect(await 格.locator(".ls-release-sub").innerText()).toMatch(/^(客户|项目) · \d{2}-\d{2} \d{2}:\d{2} · /);
+  } finally { await page.close(); }
+});

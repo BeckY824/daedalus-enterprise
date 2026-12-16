@@ -71,3 +71,19 @@ it("没人可选：下拉空，写服务端给的话；取失败也不放人进�
     expect(await b.locator(".ant-select-dropdown:visible .ant-select-item-option").count()).toBe(0);
   } finally { await b.close(); }
 });
+
+it("关掉再点一次：前一次晚到的名单不盖掉这一次的", async () => {
+  const page = await 开("new Promise((r)=>{(window.__放=window.__放||[]).push(r);})");
+  const 放 = (第: number, 可选: string[]) => page.evaluate(([i, x]) => (window as unknown as { __放: ((v: unknown) => void)[] }).__放[i as number]({ ok: true, 可选: x, 话: null }), [第, 可选] as const);
+  try {
+    await page.getByRole("button", { name: "改接手人" }).click();
+    await page.locator(".ant-modal-footer button").first().click(); // 取消
+    await page.locator(".ant-modal").waitFor({ state: "hidden" });
+    await page.getByRole("button", { name: "改接手人" }).click();
+    await page.waitForFunction(() => (window as unknown as { __放: unknown[] }).__放.length === 2);
+    await 放(1, ["u3"]);
+    await 放(0, ["u4"]);
+    await page.locator(".ant-modal .ant-select").click();
+    expect((await page.locator(".ant-select-dropdown:visible .ant-select-item-option").allInnerTexts()).map((x) => x.trim())).toEqual(["丙内贸"]);
+  } finally { await page.close(); }
+});
