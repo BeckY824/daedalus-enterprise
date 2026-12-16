@@ -12,6 +12,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
+import { 有效沟通of } from "@/lib/project/eff-talk-db";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 超时自动转理由 } from "@/lib/project/timeout";
+import { 系统操作人 } from "@/lib/enterprise/scheduled-assign";
 
 const 年 = 2099;
 const 今 = new Date(Date.UTC(年, 2, 25, 4, 0, 0));
@@ -76,5 +80,21 @@ describe("245-2 首页 AI 的计数接上起算日", () => {
     expect(await 以谁的身份(老板, 数)).toMatchObject({ 客户总数: 1, 客户行: 2, 记录客户数: 1, 分组合计: 1, 搜总数: 1, 搜行: 2, 计划数: 1 });
     await 设(`${年 + 5}-01-01`);
     expect(await 以谁的身份(老板, 数)).toMatchObject({ 客户总数: 0, 记录客户数: 0, 分组合计: 0, 搜总数: 0, 计划数: 0 });
+  });
+});
+
+describe("245-3 有效沟通「转走」按项目建档日截", () => {
+  it("建档在起算日前的项目被超时转走：设了不计，不设计", async () => {
+    const 旧 = await prisma.customer.findFirstOrThrow({ where: { name: "客户旧" } });
+    const 新 = await prisma.customer.findFirstOrThrow({ where: { name: "客户新" } });
+    for (const [c, 建] of [[旧, new Date(Date.UTC(年, 2, 5, 4))], [新, new Date(Date.UTC(年, 2, 20, 4))]] as const) {
+      const p = await prisma.project.create({ data: { name: `P${c.name}`, customerId: c.id, creatorId: 老板, ownerId: 老板, phase: "线索", node: "潜客培育", createdAt: 建 } as never });
+      await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 系统操作人.id, kind: "transfer", fromOwnerId: 老板, toOwnerId: 老板, toPhase: "线索", toNode: "潜客培育", reason: `x；${超时自动转理由}`, at: 记 } as never });
+    }
+    const 量 = async () => { const org = await 读组织(); return (await 有效沟通of(undefined, { 周数: 8, org, now: 今 })).合计.转走; };
+    await 设("");
+    expect(await 以谁的身份(老板, 量)).toBe(2);
+    await 设(起算);
+    expect(await 以谁的身份(老板, 量)).toBe(1);
   });
 });

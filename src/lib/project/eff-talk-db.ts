@@ -1,4 +1,4 @@
-import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算客户条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -33,6 +33,8 @@ export async function 有效沟通of(
   // 数据核算起始时间（228）：沟通按所属客户建档日截；没设 = 条件逐字不变
   const 起算 = await 统计起算客户条件();
   const 客户截 = 起算 ? { customer: 起算 } : {};
+  // 转走（节点记录）按所属项目建档日截，同沟通；没设 = 不加
+  const 项目起算 = await 统计起算条件();
   const 收 = 收到这一组(q.org, 谁, q.组);
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
@@ -50,7 +52,7 @@ export async function 有效沟通of(
     }));
   const 转走们 = (): Promise<Map<string, number>[]> =>
     Promise.all(周们.map(async (w) => {
-      const 基 = { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 } };
+      const 基 = { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 }, ...(项目起算 ? { project: 项目起算 } : {}) };
       return 落计数(范围 ? await 分段查(范围, (段) => 取转走({ ...基, fromOwnerId: { in: 段 } })) : await 取转走({ ...基, fromOwnerId: { not: null } }));
     }));
 

@@ -213,7 +213,12 @@ async function 超时未跟项目of内(范围: 范围): Promise<超时未跟行[
   const ids = 候选.map((x) => x.ownerId);
   // 批量判（公共查询只跑一次，不再逐人并发各发一轮）
   const [叫, 各人] = await Promise.all([叫们(ids), 我超时未跟进们(ids)]);
-  return ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+  const 行们 = ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+  // 统计起算日（E-1372）：按项目建档日过滤最后的结果行，列上的数 = 点开的行数；没设 = 原样
+  const 起算 = await 统计起算条件();
+  if (!起算 || !行们.length) return 行们;
+  const 留 = new Set((await 分段查(行们.map((r) => r.id), (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 起算] }, select: { id: true } }))).map((x) => x.id));
+  return 行们.filter((r) => 留.has(r.id));
 }
 
 /**
