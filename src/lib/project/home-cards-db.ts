@@ -61,8 +61,9 @@ export async function 即将逾期的项目(规则: 组织规则, 今: Date = ne
  * 客户回收（三态）没开：客户列表没有回收状态一列、也没有倒计时，这里 开 = false，首页卡写「—」，不数 0。
  * 客户列表点进来（/customers?recycleWithin=3）和首页卡都调这一个，条数一定相等。截断 = 待回收候选超过上限，数字至少这么多
  */
-export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date()): Promise<回收匹配> {
-  const [谁, 起算] = await Promise.all([首页卡的人(user), 统计起算客户条件()]);
+export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date(), 选项: { 起算客户?: Prisma.CustomerWhereInput | null; 全员?: boolean } = {}): Promise<回收匹配> {
+  // 选项只给设置页「试算」用：起算客户 给了（null = 不截）就用它、不读已存的；全员 = 不按人圈（试算列的是全员的数）。不给 = 和以前逐字一样
+  const [谁, 起算] = await Promise.all([选项.全员 ? Promise.resolve(undefined) : 首页卡的人(user), 选项.起算客户 === undefined ? 统计起算客户条件() : Promise.resolve(选项.起算客户 ?? undefined)]);
   // 圈里是人（组织范围内的人数，不是客户数），逐个 equals 拼 OR，不用 in: 变量
   // 圈里一个人都没有（没业务角色 / 只在别人项目组里）= 谁的客户都不数：空 OR 放进 AND 会被 Prisma 当没有条件、变成全员，所以走 客户id集合([])
   const 圈where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};

@@ -21,11 +21,16 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
   const [忙, set忙] = useState(false);
   const [错, set错] = useState<string | null>(null);
   const [试算, set试算] = useState<{ 日: string; 行: 试算行[] } | null>(null);
+  const [试忙, set试忙] = useState(false);
   const 试 = async () => {
+    if (试忙) return;
+    set试忙(true);
     set错(null);
-    const r = await 试算统计起算(日);
-    if (r.ok) set试算({ 日, 行: r.行 });
-    else set错(r.error);
+    try {
+      const r = await 试算统计起算(日);
+      if (r.ok) set试算({ 日, 行: r.行 });
+      else set错(r.error);
+    } finally { set试忙(false); }
   };
   const 日 = 草稿 && 草稿.基于 === 日期 ? 草稿.日 : (日期 ?? "");
   const 改了 = 日 !== (日期 ?? "");
@@ -80,7 +85,7 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
           <Input data-set-id="org.stats_start" type="date" value={日} disabled={忙} aria-label="数据核算起始时间" data-testid="org-stats-start-input"
             className="org-hist-date" onChange={(e) => set草稿({ 基于: 日期, 日: e.target.value })} />
           <Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button>
-          <Button data-set-id="org.act.statsstartrow3" disabled={忙 || !日} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button>
+          <Button data-set-id="org.act.statsstartrow3" disabled={忙 || 试忙 || !日} loading={试忙} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button>
           <Button data-set-id="org.act.statsstartrow2" disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button>
         </Space>
       )}
@@ -88,7 +93,7 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
         <table className="muted org-hist-note" style={{ width: "100%", maxWidth: "100%", tableLayout: "fixed" }} data-testid="org-stats-start-trial-table" aria-label="试算（只读，还没保存）">
           <caption>按 {试算.日} 起算之后各处的数（只读，还没保存）</caption>
           <thead><tr><th style={{ textAlign: "left" }}>位置</th><th style={{ width: 56, textAlign: "right" }}>现在</th><th style={{ width: 56, textAlign: "right" }}>以后</th></tr></thead>
-          <tbody>{试算.行.map((r) => <tr key={r.名}><td style={{ overflowWrap: "anywhere" }}>{r.名}</td><td style={{ textAlign: "right" }}>{r.现在}</td><td style={{ textAlign: "right" }}>{r.以后}</td></tr>)}</tbody>
+          <tbody>{试算.行.map((r) => <tr key={r.名}><td style={{ overflowWrap: "anywhere" }}>{r.名}</td><td style={{ textAlign: "right" }}>{r.现在 ?? "—"}</td><td style={{ textAlign: "right" }}>{r.以后 ?? "—"}</td></tr>)}</tbody>
         </table>
       )}
       {错 && <p className="org-hist-err" role="alert">{错}</p>}

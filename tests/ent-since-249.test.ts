@@ -19,6 +19,7 @@ import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { TOOLS } from "@/lib/agent/tools";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
+import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";
 
 type 人 = { id: string; name: string; role: string };
 const 人们 = {} as Record<string, 人>;
@@ -96,4 +97,19 @@ describe("249-A 首页 AI「团队哪些客户 3 天内回公海」= 首页卡",
       expect(await AI(me)).toBe(await 卡(me));
     });
   }
+});
+
+describe("249-C 试算表「3 天内回公海」= 存了之后首页卡（总管理）", () => {
+  const 行 = async () => ((await 试算起算日(起算日(), null, 今天时刻())) ?? []).find((r) => r.名 === "首页「3 天内回公海」卡")!;
+  it("现在 = 不设时的卡数 5、以后 = 存了之后的卡数 3；客户回收没开 = 两列都是 null（写「—」）", async () => {
+    const r = await 以谁的身份(人们.总.id, 行);
+    expect(r).toMatchObject({ 现在: 5, 以后: 3 });
+    await 设起算(起算日());
+    expect(await 卡(人们.总)).toBe(r.以后);
+    await 设起算("");
+    const 组织 = { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 加天(今天, -400) }, 三态: { ...默认三态规则, 开: false } };
+    await setSetting("orgRules", 组织);
+    invalidateSettingsCache();
+    expect(await 以谁的身份(人们.总.id, 行)).toMatchObject({ 现在: null, 以后: null });
+  });
 });

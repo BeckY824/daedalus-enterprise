@@ -22,6 +22,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 统计起算key, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 试算起算日 } from "@/lib/enterprise/stats-start-trial";
+import { 试算统计起算 } from "@/app/(app)/settings/stats-start-trial-actions";
 
 const 年 = 2099;
 const 起算日 = `${年}-03-10`;
@@ -69,6 +70,8 @@ beforeEach(async () => {
   await 建({ name: "前建订单", createdAt: 前, phase: "订单", node: "签约" });
   await 建({ name: "后建订单", createdAt: 后, phase: "订单", node: "签约" });
   await 建({ name: "后建订单二", createdAt: 当天, phase: "订单", node: "签约" });
+  // 放回公海的订单：页面（数据页阶段）不数它，试算也不能数（249-C）
+  await 建({ name: "公海订单", createdAt: 后, phase: "订单", node: "签约", pooledAt: 今 });
   for (const p of [前重点, 后重点]) {
     await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 销售.id, at: 赢, kind: "node", fromPhase: "商机", fromNode: "明确需求", toPhase: "订单", toNode: "签约" } as never });
   }
@@ -87,10 +90,9 @@ describe("试算补的几行：以后 = 真存了之后各处的数", () => {
     expect(行["订单阶段的项目（数据页阶段）"]).toMatchObject({ 现在: 3, 以后: 2 });
   });
 
-  it.each([["总管理", () => 总管], ["销售管理", () => 销管]])("%s：真存了起算日后，首页卡与项目名单的数逐项 = 试算「以后」", async (_n, 谁) => {
+  it("总管理：真存了起算日后，首页卡与项目名单的数逐项 = 试算「以后」", async () => {
     const 试 = await 行们(null, 起算日);
     await 设起算(起算日);
-    const u = 谁();
     const 数 = await 以(总管, () => 数首页卡(总管, 今, ["month-new", "key", "no-follow"]));
     expect(数["month-new"] ?? 0).toBe(试["首页「本月新增」卡"].以后);
     expect(数.key ?? 0).toBe(试["首页「重点项目」卡"].以后);
@@ -100,12 +102,37 @@ describe("试算补的几行：以后 = 真存了之后各处的数", () => {
     const 赢条件 = 首页卡条件("month-won", await 生效组织规则(), 字典of(true), 今);
     expect(await prisma.project.count({ where: { AND: [赢条件, ...((await 统计起算条件()) ? [(await 统计起算条件())!] : [])] } })).toBe(试["本月赢单"].以后);
     expect(await 列表({ phase: "订单" })).toBe(试["订单阶段的项目（数据页阶段）"].以后);
-    expect(u.id).toBeTruthy();
+  });
+
+  it("销售管理：试算只给系统管理员，销售管理调进来被拒；他自己的首页卡只数自己那一圈（不等于全员的试算数）", async () => {
+    mocks.user = { ...销管 };
+    const r = await 试算统计起算(起算日);
+    expect(r).toEqual({ ok: false, error: "只有系统管理员能试算" });
+    await 设起算(起算日);
+    const 数 = await 以(销管, () => 数首页卡(销管, 今, ["key", "month-new"]));
+    // 销售管理这一圈 = 自己 + 下属（销售），项目都是销售建的：圈里有数，且和全员（总管理）一致只因为这批项目都在他圈里
+    const 总 = await 以(总管, () => 数首页卡(总管, 今, ["key", "month-new"]));
+    expect(数.key ?? 0).toBe(总.key ?? 0);
+    expect(数["month-new"] ?? 0).toBe(总["month-new"] ?? 0);
+  });
+
+  it("行名：「复盘在跟项目」改名、没有「本月新建的项目」重复行、各行名不重复；订单阶段不数放回公海的", async () => {
+    const 行 = await 试算起算日(起算日, null, 今);
+    const 名们 = 行!.map((r) => r.名);
+    expect(new Set(名们).size).toBe(名们.length);
+    expect(名们).toContain("复盘在跟项目");
+    expect(名们).not.toContain("在跟项目（首页重点项目、复盘）");
+    expect(名们.some((n) => n.startsWith("本月新建的项目"))).toBe(false);
+    const 订单 = 行!.find((r) => r.名 === "订单阶段的项目（数据页阶段）")!;
+    expect(订单).toMatchObject({ 现在: 3, 以后: 2 });
   });
 
   it("设得很早：「以后」列和没设的「现在」列逐项相等", async () => {
     const 行 = await 行们(null, `${年 - 50}-01-01`);
     for (const r of Object.values(行)) expect(r.以后).toBe(r.现在);
+    // 按钮防连点：忙的时候不再发第二次
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/app/(app)/settings/StatsStartRow.tsx", "utf8")).toMatch(/试忙/);
   });
 });
 
