@@ -115,7 +115,8 @@ describe("页上挑客户写入", () => {
     const 计 = { n: 0 };
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() });
     expect(r.ok).toBe(true);
-    expect(存了.sort()).toEqual(["方案.pdf", "演示.mp4", "现场.png"].sort());
+    // E-1374：默认再挂一个「聊天原文.txt」（不算进卡上的附件个数）
+    expect(存了.sort()).toEqual(["方案.pdf", "演示.mp4", "现场.png", "聊天原文.txt"].sort());
     const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
     expect(行.status).toBe("confirmed");
     const 态 = 读卡片态(行.draftJson)!;
@@ -140,7 +141,7 @@ describe("页上挑客户写入", () => {
     const { id, 客户 } = await 造行("写前确认", ["img-0", "file-2"]);
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
     expect(r.ok).toBe(true);
-    expect(存了.sort()).toEqual(["方案.pdf", "现场.png"].sort());
+    expect(存了.sort()).toEqual(["方案.pdf", "现场.png", "聊天原文.txt"].sort());
   });
 
   it("单个附件挂失败：跟进照写成，卡上写明没存哪个", async () => {
@@ -249,7 +250,7 @@ describe("页上同时操作只生效一次", () => {
     const 二 = await Promise.all([1, 2].map(() => 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() })));
     expect(二.filter((x) => x.ok).length).toBe(1);
     expect(计.n).toBe(1);
-    expect(存了.length).toBe(3);
+    expect(存了.length).toBe(4); // 3 个附件 + 聊天原文.txt
     expect(await prisma.followUp.count()).toBe(1);
   });
 

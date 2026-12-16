@@ -8,7 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
-import { 总结首行, 按总结文组 } from "./feishu-summary";
+import { 总结首行, 按总结文组, 没总结话 } from "./feishu-summary";
 import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
@@ -55,6 +55,8 @@ export type 入站行 = {
   原因: string;
   候选: { id: string; name: string; 编号?: string }[];
   能挑: boolean;
+  /** 当时没总结出来（正文 = 「没总结出来」），本人能点「再总结一次」（253-2） */
+  能再总结: boolean;
   /** 已写入的那条跟进所在的客户（confirmed） */
   跟进id: string | null;
   /** 微信压缩包里带来的附件个数和文件名（待挑行显示；写入后是已挂上的） */
@@ -174,6 +176,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
+    能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
@@ -280,7 +283,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean } } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。

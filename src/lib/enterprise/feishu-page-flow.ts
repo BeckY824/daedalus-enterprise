@@ -17,6 +17,8 @@ import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结�
 import { 去项目, 记到哪个项目 } from "./feishu-card-action";
 import { 先补取旧原件, 画卡, 存态, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
 import { 清暂存, 暂存根 } from "./feishu-attach";
+import { 短沟通提示 } from "./tri-state-detail";
+import { 二期无效原因 } from "./tri-state-quota";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
@@ -31,7 +33,16 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   } catch (e) {
     console.warn(`[feishu-page-flow] 挑客户后挂附件 / 改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`);
   }
-  return r;
+  // 挂完聊天原文再判（按原文，不按纪要）：不算有效的带回去，页上弹窗（E-1358「一定要直接弹窗提醒」）
+  const 因 = await 写后未计入(id).catch(() => null);
+  return 因 ? { ...r, 未计入: 因 } : r;
+}
+
+async function 写后未计入(入站id: string): Promise<string | null> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } });
+  if (!行?.followUpId) return null;
+  const 因 = await 短沟通提示(行.followUpId);
+  return 因 && 二期无效原因.includes(因) ? 因 : null;
 }
 
 async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖): Promise<void> {

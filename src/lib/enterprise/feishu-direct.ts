@@ -424,7 +424,7 @@ export async function 处理入站消息(
               (待办数 ? 回执另有待办话(待办数) : "");
             // 出卡（客户名 + AI 要点 + 勾选 + 更新 / 撤销）；挂附件、发卡任一步出错都不影响已写成的跟进，发不出去退回文字回执
             let 发了 = false;
-            let 未挂数 = 0;
+            let 未挂数 = 0, 原文存了 = false;
             // 挂附件不看发不发卡：不发卡 / 发卡失败也照挂（221）
             {
               try {
@@ -432,14 +432,14 @@ export async function 处理入站消息(
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, 写入内容: 内容 });
                 态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
-                未挂数 = (态.没挂数 ?? 0) + 态.没存.length;
+                未挂数 = (态.没挂数 ?? 0) + 态.没存.filter((x) => x.名 !== "聊天原文.txt").length; 原文存了 = 态.原文已存 ?? false;
                 发了 = 依赖.卡?.不发卡 ? false : await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
                 console.warn(`[feishu-direct] 出卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
               }
             }
             // 发卡失败 / 不发卡时附件没挂上的，文字回执里要说（卡上本来会写）
-            if (!发了) await 回(文话 + 回执没办成话(未挂数, 0));
+            if (!发了) await 回(文话 + 回执没办成话(未挂数, 0, 原文存了));
             return { 结果: "已写入" };
           }
           // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不落 draft
