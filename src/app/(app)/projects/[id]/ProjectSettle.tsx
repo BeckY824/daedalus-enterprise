@@ -29,7 +29,7 @@ const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
 const 一行 = (字: string) => <span className="proj-one" data-tip={字}>{字}</span>;
 const 钱格 = (n: number | null, 币: string | null) => (n == null ? 空 : 一行(金额(n, 币 ?? undefined)));
 
-export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean }) {
+export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读, 中间行 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean; /** 项目金额总览卡把定金 / 合同金额 / 居间费 / 可开票夹在结算状态和已开票金额之间；不传 = 原样 */ 中间行?: React.ReactNode }) {
   const router = useRouter();
   const { message } = App.useApp();
   // 防重复点：ref 立刻锁（state 要等下一轮渲染），state 只管按钮转圈
@@ -173,6 +173,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       {行("结算币种", 币种说 ? 一行(币种说) : 空)}
       {结算.底价 && 行(底价名(true), 钱格(结算.底价.值, 结算.底价.币种), "proj-settle-base")}
       {行("结算状态", <span className="proj-one" data-testid="proj-settle-state">{状态字}{确认字 && <span className="proj-settle-by" data-tip={确认字}>{确认字}</span>}</span>)}
+      {中间行}
       {行("已开票金额", 发票只读 && 结算.已开票金额 != null ? <已开票只读格 金额字={金额(结算.已开票金额, 结算.已开票币种 ?? undefined)} 跳={() => 定位到模块(发票卡落点)} /> : 钱格(结算.已开票金额, 结算.已开票币种), "proj-settle-invoiced")}
       {行("开票%", <span className="proj-one" data-testid="proj-settle-pct" data-tip={结算.开票比 == null && 结算.已开票金额 != null ? (结算.可开票金额 == null ? "可开票金额还没有（合同金额没填），不算开票%" : "可开票金额不大于 0，不算开票%") : undefined}>{结算.开票比 == null ? 空值符 : 开票比字(结算.开票比)}</span>)}
       {(结算.能填 || 结算.能撤销) && (
