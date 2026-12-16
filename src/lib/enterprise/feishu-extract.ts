@@ -40,6 +40,7 @@ export type 取文字结果 =
 
 export const 不支持文件话 = "这个文件类型暂不支持（目前只能读 txt 文本），请把内容复制成文字发过来";
 export const 没认出图话 = "图里没认出文字，请换一张清楚点的截图或直接发文字";
+export const 没取下来话 = "没取下来，请再发一次";
 export const 过大话 = "文件或图片过大，暂不支持，请把内容复制成文字发过来";
 export const 编码不支持话 = "这个文本文件的编码暂不支持（只能读 UTF-8），请另存为 UTF-8 或把内容复制成文字发过来";
 export const 图片大小上限 = 10 * 1024 * 1024;
@@ -83,6 +84,8 @@ type 环境 = {
   暂存?: { 入站id: string; 根?: string };
   /** 单条转发的包没有时间：用收到的时间（YYYY-MM-DD HH:mm）。不给 = 不写时间 */
   收到时间?: string;
+  /** 时钟（毫秒，测试注入；不给 = Date.now） */
+  现在?: () => number;
 };
 const 让出 = () => new Promise<void>((r) => setImmediate(r));
 /** 一次取文字里还能识几张图（合并转发用；单条消息不设） */
@@ -222,20 +225,32 @@ function 富文本图们(内容: Record<string, unknown>): string[] {
     Object.values(o).forEach((v) => (v && typeof v === "object" ? 走(v) : undefined));
   };
   走(内容);
-  return 出.slice(0, 9);
+  return 出;
 }
+export const 富文本图上限 = 9;
+export const 富文本并行数 = 3;
+/** 一条消息里取图的总时限：别撞 2 分钟闲置线 */
+export const 富文本总时限毫秒 = 90_000;
 async function 取富文本图们(消息id: string, 内容: Record<string, unknown>, 环: 环境): Promise<{ 附: 微信附项[]; 没存: { 名: string; 原因: string }[] }> {
-  const 件们: 单发件[] = [];
-  const 没取: { 名: string; 原因: string }[] = [];
-  let 号 = 0;
-  for (const key of 富文本图们(内容)) {
-    号++;
-    const 图 = await 环.接口.取资源(消息id, key, "image", { 最大: 附件上限字节 }).catch(() => null);
-    if (图 === "过大") 没取.push({ 名: `图片${号}`, 原因: "图片过大，没有留下原图" });
-    else if (!图) 没取.push({ 名: `图片${号}`, 原因: "没能从飞书取下来" });
-    else 件们.push({ 类: "图片", 名: `图片${号}.${图扩展(图)}`, 字节: 图 });
-  }
-  const r = 暂存单发(环, 件们);
+  const 全 = 富文本图们(内容);
+  const keys = 全.slice(0, 富文本图上限);
+  const 现在 = 环.现在 ?? Date.now;
+  const 止 = 现在() + 富文本总时限毫秒;
+  const 结果: ({ 件: 单发件 } | { 没: { 名: string; 原因: string } })[] = new Array(keys.length);
+  let 下一个 = 0;
+  const 工 = async () => {
+    while (下一个 < keys.length) {
+      const i = 下一个++;
+      const 名 = `图片${i + 1}`;
+      if (现在() >= 止) { 结果[i] = { 没: { 名, 原因: "取图用的时间超过了上限，没有留下原图" } }; continue; }
+      const 图 = await 环.接口.取资源(消息id, keys[i], "image", { 最大: 附件上限字节 }).catch(() => null);
+      结果[i] = 图 === "过大" ? { 没: { 名, 原因: "图片过大，没有留下原图" } } : !图 ? { 没: { 名, 原因: "没能从飞书取下来" } } : { 件: { 类: "图片", 名: `${名}.${图扩展(图)}`, 字节: 图 } };
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(富文本并行数, keys.length) }, 工));
+  const 没取: { 名: string; 原因: string }[] = 结果.flatMap((x) => ("没" in x ? [x.没] : []));
+  for (let i = 富文本图上限; i < 全.length; i++) 没取.push({ 名: `图片${i + 1}`, 原因: `一次最多留 ${富文本图上限} 张，这张没有留下` });
+  const r = 暂存单发(环, 结果.flatMap((x) => ("件" in x ? [x.件] : [])));
   return { 附: r.附, 没存: [...没取, ...r.没存] };
 }
 
@@ -267,6 +282,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
       const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 图片大小上限 }).catch(() => null);
       if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
+      if (!图 && !额) return { ok: false, 原因: 没取下来话 };
       const 字 = 图 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       // 单发的图：原图先落暂存（识不出字也留），挑了客户写入后挂附件。合并转发里的子图不留（额 有值）
       const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图 }]) : null;
@@ -283,7 +299,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (!有值(c.file_key) || (!文本扩展.test(名) && !留原件)) return { ok: false, 原因: 不支持文件话, 不支持: true };
       const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
-      if (!数据) return 文本扩展.test(名) ? { ok: false, 原因: "文件没取下来，请稍后再发一次" } : { ok: false, 原因: 不支持文件话, 不支持: true };
+      if (!数据) return { ok: false, 原因: 没取下来话 };
       if (留原件) {
         const 留 = 暂存单发(环, [{ 类: 按扩展名定类(名), 名: 名 || "文件", 字节: 数据 }]);
         if (!文本扩展.test(名)) return { ok: false, 原因: 不支持文件话, 不支持: true, ...带附(留) };
@@ -300,7 +316,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (!键 || 额 || !环.暂存) return { ok: false, 原因: 不支持文件话, 不支持: true };
       const 数据 = await 环.接口.取资源(m.id, 键, "file", { 最大: 附件上限字节 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
-      if (!数据) return { ok: false, 原因: "文件没取下来，请稍后再发一次" };
+      if (!数据) return { ok: false, 原因: 没取下来话 };
       const 留 = 暂存单发(环, [{ 类: m.类型 === "audio" ? "文件" : "视频", 名: 有值(c.file_name) ? c.file_name : 默认名, 字节: 数据 }]);
       return { ok: false, 原因: 不支持文件话, 不支持: true, ...带附(留) };
     }

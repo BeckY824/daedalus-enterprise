@@ -267,7 +267,7 @@ export const 搜索页链接 = (): string | null => 完整链接(回执待挑页
 /* ───────────────────────── 写成后：挂附件、收尾 ───────────────────────── */
 
 /** 上线前收到的单发图 / 文件（卡片态里没有附件）：写入后按消息 id 再取一次原件；取不到就在卡上写明「原图没有留下」 */
-async function 补取旧原件(入站id: string, 态: 卡片态, 根: string, 依赖: 发卡依赖): Promise<卡片态> {
+export async function 补取旧原件(入站id: string, 态: 卡片态, 根: string, 依赖: 发卡依赖): Promise<卡片态> {
   if (态.附.length || 态.没存.length || 读暂存清单(入站id, 根).length) return 态;
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { rawContent: true } });
   if (!行) return 态;
@@ -280,6 +280,8 @@ async function 补取旧原件(入站id: string, 态: 卡片态, 根: string, �
 /** 写成跟进后挂勾选的附件（单个失败跳过，写进 没存）；挂完清暂存。必须在 代某人跑(发送人) 里调。返回新的态（模式 = 已写入） */
 export async function 挂附件并转已写入(入站id: string, 我: SessionUser, 态: 卡片态, 跟进id: string, 要挂键: ReadonlySet<string> | null, 依赖: 发卡依赖 = {}): Promise<卡片态> {
   const 根 = 依赖.暂存根 ?? 暂存根();
+  // 上线前收到的单发图 / 文件：卡片态里没有附件，先按消息 id 补取再算「要挂」（取不到的进 没存，不假装有）
+  态 = await 补取旧原件(入站id, 态, 根, 依赖).catch(() => 态);
   // 已经挂上的（有附件 id）不再挂：重复投递 / 连点不挂两份
   const 要挂 = 态.附.filter((a) => !a.附件id && (要挂键 === null || 要挂键.has(键of(a.类, a.序号))));
   let 存了 = new Map<number, string>();
@@ -348,3 +350,14 @@ export async function 每天清飞书暂存(现在: Date, 根?: string): Promise
 }
 
 export { 读暂存清单, 读暂存字节, 读键, 读表单勾选 };
+
+/** 页上挑客户写入前：旧单发图 / 文件（草稿里没有附件）先补取原件并记进草稿卡片态，这样「没读出文字、只有原件」的也能写。已有附件 / 不是单发 = 什么都不动 */
+export async function 先补取旧原件(入站id: string, 依赖: 发卡依赖 = {}): Promise<void> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+  if (!行) return;
+  const 旧 = 读卡片态(行.draftJson);
+  const 起 = 旧 ?? 初始态({ 模式: "选人", 客户名: "", 要点: "", 附: [], 文字条数: 0 });
+  const 新 = await 补取旧原件(入站id, 起, 依赖.暂存根 ?? 暂存根(), 依赖);
+  if (新 === 起) return;
+  await 存态(入站id, 旧 ? 新 : { ...新, 消息号: null });
+}

@@ -271,7 +271,7 @@ export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到:
  * 只有发送人本人能点（管理员不行）；客户必须是本人看得见的（带范围的 prisma 查不到就拒）；写入走 applyProposal，
  * 先把状态 draft → processing 占位（连点不写两遍），写不成放回 draft 并带回原因。
  */
-export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string): Promise<挑客户结果> {
+export async function 挑客户写入(me: 当前人, id: string, customerId: string, 写卡?: (卡: import("@/lib/agent/proposals").Proposal) => Promise<import("@/app/(app)/dashboard/apply").ApplyResult>, 项目id?: string, 补取旧原件?: (id: string) => Promise<void>): Promise<挑客户结果> {
   if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
   if (me.视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
   if (typeof id !== "string" || !id || typeof customerId !== "string" || !customerId) return { ok: false, error: "这条消息不存在或你无权处理" };
@@ -297,9 +297,12 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
     }
     return { ok: false, error: "这条消息正在处理，请几秒后再点一次核对" };
   }
-  const 草稿读 = 读草稿(行.draftJson);
+  // 上线前收到的单发图 / 文件：先按消息 id 补取原件（记进草稿），再判「有没有附件」
+  const 后行 = 补取旧原件 ? await 补取旧原件(id).then(() => prisma.inboundCommunicationIngest.findUnique({ where: { id }, select: { draftJson: true } }), () => null) : null;
+  const 草稿json = 后行?.draftJson ?? 行.draftJson;
+  const 草稿读 = 读草稿(草稿json);
   // 没读出文字的草稿（没读出消息、图没认出字）：有已存下的附件就写「聊天没有读出来，原文件见附件」，附件照常挂；一样附件都没有就不写
-  const 有附件 = (读卡片态(行.draftJson)?.附.length ?? 0) > 0;
+  const 有附件 = (读卡片态(草稿json)?.附.length ?? 0) > 0;
   if (!草稿读?.文 && !有附件) return { ok: false, error: 没读出无附件话 };
   const 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });

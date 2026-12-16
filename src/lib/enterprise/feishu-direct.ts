@@ -30,7 +30,7 @@ import {
   回执认出待确认话,
   回执认出没写话,
   给人看的原因,
-  回执已写入, 回执没办成话, 回执没能核对话,
+  回执已写入, 回执没办成话, 回执原件留下话, 回执没能核对话,
   回执待挑话,
   回执没取到文字话,
   回执未绑成员话,
@@ -43,6 +43,7 @@ import { 飞书直写开着 } from "./feishu-events";
 import { 粘贴直写后续 } from "@/lib/agent/paste-autofill";
 import {
   事件取文字,
+  没取下来话,
   真飞书接口,
   服务器识图,
   type 飞书接口,
@@ -283,8 +284,8 @@ export async function 处理入站消息(
           }
           // 单发原件已留下（图 / 文件 / 视频 / 语音）：回执说清原因和原件已留，请到页上挑客户
           await (取.附?.length
-            ? 回执(id, 行.senderExternalId, `${取.原因}。原件已留下，请到「飞书消息」页挑客户写入，会挂在那条跟进上。`, { 待挑页链接: true, 发: 依赖.回执发 })
-            : 待挑回执(取.不支持 ? 取.原因 : undefined));
+            ? 回执(id, 行.senderExternalId, 回执原件留下话, { 待挑页链接: true, 发: 依赖.回执发 })
+            : 待挑回执(取.不支持 || 取.原因 === 没取下来话 ? 取.原因 : undefined));
           return { 结果: "待挑" };
         }
         进度.已取文 = 取.text;
@@ -416,6 +417,7 @@ export async function 处理入站消息(
               (待办数 ? 回执另有待办话(待办数) : "");
             // 出卡（客户名 + AI 要点 + 勾选 + 更新 / 撤销）；挂附件、发卡任一步出错都不影响已写成的跟进，发不出去退回文字回执
             let 发了 = false;
+            let 未挂数 = 0;
             // 挂附件不看发不发卡：不发卡 / 发卡失败也照挂（221）
             {
               try {
@@ -423,12 +425,14 @@ export async function 处理入站消息(
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, 写入内容: 内容 });
                 态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
+                未挂数 = (态.没挂数 ?? 0) + 态.没存.length;
                 发了 = 依赖.卡?.不发卡 ? false : await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
                 console.warn(`[feishu-direct] 出卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
               }
             }
-            if (!发了) await 回(文话);
+            // 发卡失败 / 不发卡时附件没挂上的，文字回执里要说（卡上本来会写）
+            if (!发了) await 回(文话 + 回执没办成话(未挂数, 0));
             return { 结果: "已写入" };
           }
           // 返回失败（不是抛错）也先按编号认：跟进若已在事务里写成，不落 draft

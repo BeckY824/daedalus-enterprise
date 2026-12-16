@@ -182,7 +182,22 @@ export type 挂依赖 = {
 };
 
 /** 把暂存里选中的序号挂到跟进上。认权失败 = 全部没存（原因同一句）。单个失败跳过 */
+/** 同一入站同时只挂一次（连点 / 第二次落在「跟进已写、还没标已写入」之间）：同进程排队，已挂成的序号记下附件 id，第二次直接认 */
+const 挂队 = new Map<string, Promise<unknown>>();
+const 已挂记 = new Map<string, { 时: number; 序们: Map<number, string> }>();
+const 已挂记上限 = 500;
 export async function 挂附件们(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根 = 暂存根(), 现在: () => number = Date.now): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
+  const 键 = `${根}\0${入站id}\0${followUpId}`;
+  const 前 = 挂队.get(键) ?? Promise.resolve();
+  const 本 = 前.catch(() => null).then(() => 挂附件们内(followUpId, 要挂, 入站id, 依赖, 根, 现在, 键));
+  挂队.set(键, 本);
+  try {
+    return await 本;
+  } finally {
+    if (挂队.get(键) === 本) 挂队.delete(键);
+  }
+}
+async function 挂附件们内(followUpId: string, 要挂: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   const 清单 = new Map(读暂存清单(入站id, 根).map((x) => [x.序号, x]));
   const 存了: 挂结果 = [];
   const 没存: 没存[] = [];
@@ -193,6 +208,8 @@ export async function 挂附件们(followUpId: string, 要挂: number[], 入站i
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
   for (const 序 of 序们) {
     const x = 清单.get(序);
+    const 已 = 已挂记.get(键)?.序们.get(序);
+    if (已) { 存了.push({ 序号: 序, 名: x?.名 ?? "", 附件id: 已 }); continue; }
     // 清单里没有这一号（暂存没了 / 没写成）：照实记，不静默滤掉。名字由调用方按序号补
     if (拒) { 没存.push({ 序号: 序, 名: x?.名 ?? "", 原因: 拒 }); continue; }
     if (!x) { 没存.push({ 序号: 序, 名: "", 原因: "文件已经不在了" }); continue; }
@@ -207,12 +224,20 @@ export async function 挂附件们(followUpId: string, 要挂: number[], 入站i
     try {
       const a = await 依赖.存({ followUpId, name: x.名, mime, 字节, tag });
       存了.push({ 序号: 序, 名: x.名, 附件id: a.id });
+      记已挂(键, 序, a.id, 现在());
       已有++;
     } catch {
       没存.push({ 序号: 序, 名: x.名, 原因: "存盘失败" });
     }
   }
   return { 存了, 没存 };
+}
+
+function 记已挂(键: string, 序: number, 附件id: string, 时: number): void {
+  const 记 = 已挂记.get(键) ?? { 时, 序们: new Map<number, string>() };
+  记.序们.set(序, 附件id);
+  已挂记.set(键, 记);
+  if (已挂记.size > 已挂记上限) for (const [k, v] of [...已挂记].sort((a, b) => a[1].时 - b[1].时).slice(0, 已挂记.size - 已挂记上限)) if (k !== 键) 已挂记.delete(k);
 }
 
 /** 真实依赖（必须在 代某人跑(发送人) 里调）：权限走网页上传同一条链，落库后重算停表 / 无效标记 / 三态同网页上传 */
