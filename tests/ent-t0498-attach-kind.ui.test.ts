@@ -121,4 +121,59 @@ describe("T-0498 上传附件选类型 · 390 宽", () => {
       expect(请求们.filter((r) => r.url.includes("name=bad.pdf"))).toHaveLength(1);
     } finally { await page.close(); }
   });
+
+  // 真图：重画后大小 / 扩展名都会变；服务端按「实际收到的名和大小」存，第一次存上了但回包丢了
+  async function 真图们(page: Page, 件们: { name: string; type: string; 色: string }[]) {
+    const 里 = await page.evaluate(async (fs) => {
+      const out: { name: string; mimeType: string; b64: string }[] = [];
+      for (const f of fs) {
+        const c = document.createElement("canvas"); c.width = 300; c.height = 200;
+        const g = c.getContext("2d")!; g.fillStyle = f.色; g.fillRect(0, 0, 300, 200); g.fillStyle = "#123"; g.fillRect(20, 20, 90, 60);
+        const b = await new Promise<Blob>((ok) => c.toBlob((x) => ok(x!), f.type, 1));
+        const buf = new Uint8Array(await b.arrayBuffer()); let s = ""; buf.forEach((v) => (s += String.fromCharCode(v)));
+        out.push({ name: f.name, mimeType: f.type, b64: btoa(s) });
+      }
+      return out;
+    }, 件们);
+    await page.locator('[data-testid="attach-kind-input"]').setInputFiles(里.map((x) => ({ name: x.name, mimeType: x.mimeType, buffer: Buffer.from(x.b64, "base64") })));
+  }
+  async function 起真图(丢回包: boolean) {
+    const 存了: { name: string; size: number }[] = [];
+    const { page } = await 开页(browser, bundle, { 类型们: ["合同", "其它"], 回款们 }, 390);
+    let 丢过 = false;
+    await page.route("http://settings.test/api/**", async (r) => {
+      const req = r.request();
+      if (req.method() === "GET") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: 存了.map((a, i) => ({ id: `a${i}`, ...a })) }) });
+      const name = new URL(req.url()).searchParams.get("name")!;
+      存了.push({ name, size: req.postDataBuffer()?.length ?? 0 });
+      if (丢回包 && !丢过) { 丢过 = true; return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) }); }
+      await r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "z", name, mime: "image/jpeg", size: 1 } }) });
+    });
+    return { page, 存了 };
+  }
+  for (const 件 of [{ name: "p.jpg", type: "image/jpeg" }, { name: "w.webp", type: "image/webp" }]) {
+    it(`真图 ${件.type}：第一次已存、回话丢了，重试后仍只有 1 份（重画后名 / 大小都变了也认得）`, async () => {
+      const { page, 存了 } = await 起真图(true);
+      try {
+        await 真图们(page, [{ ...件, 色: "#ccd" }]);
+        await 选类型(page, 0, "其它");
+        await page.locator('[data-testid="attach-kind-submit"]').click();
+        await page.locator('[data-testid="attach-kind-err"]').waitFor();
+        await page.locator('[data-testid="attach-kind-retry"]').click();
+        await page.locator('[data-testid="attach-kind-row"]').waitFor({ state: "detached" });
+        expect(存了).toHaveLength(1);
+      } finally { await page.close(); }
+    });
+  }
+
+  it("真图：两张同名不同内容的图各存一份", async () => {
+    const { page, 存了 } = await 起真图(false);
+    try {
+      await 真图们(page, [{ name: "same.jpg", type: "image/jpeg", 色: "#ccd" }, { name: "same.jpg", type: "image/jpeg", 色: "#d33" }]);
+      await 选类型(page, 0, "其它"); await 选类型(page, 1, "其它");
+      await page.locator('[data-testid="attach-kind-submit"]').click();
+      await page.locator('[data-testid="attach-kind-said"]').waitFor();
+      expect(存了).toHaveLength(2);
+    } finally { await page.close(); }
+  });
 });

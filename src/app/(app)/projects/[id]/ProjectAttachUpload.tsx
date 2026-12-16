@@ -12,7 +12,7 @@ import { Button, Select } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 读大小, 超限说明 } from "@/lib/attachment-rules";
-import { 传附件 } from "@/lib/attachment-upload";
+import { 传附件, 预备附件, type 备好的 } from "@/lib/attachment-upload";
 import { 凭证不收说明, 按扩展认 } from "@/lib/project/proof-card";
 import { 类型转分类, 是基础类型, 要选回款, type 附件类型 } from "@/lib/project/attach-kind-rules";
 import { 排进发票录入 } from "./invoice-handoff";
@@ -22,13 +22,14 @@ export type 回款选项 = { id: string; 字: string };
 type 行 = { key: number; file: File; 类型: 附件类型 | null; 回款: string | null; 态: "待" | "传中" | "错"; 错?: string };
 
 /** 重试前先查：同项目同名同大小同类型已经在了（上次其实传上了、只是回包丢了）就算成功，不再存一份；查不了就照常传 */
-async function 已经在(projectId: string, r: 行): Promise<boolean> {
+async function 已经在(projectId: string, r: 行, 好?: 备好的): Promise<boolean> {
   try {
     const t = r.类型 as 附件类型;
     if (是基础类型(t)) {
       const res = await fetch(`/api/attachments?projectId=${encodeURIComponent(projectId)}&tag=${encodeURIComponent(类型转分类(t))}`, { cache: "no-store" });
       const j = (await res.json().catch(() => ({}))) as { 附件?: { name: string; size: number }[] };
-      return res.ok && !!j.附件?.some((a) => a.name === r.file.name && a.size === r.file.size);
+      const 名 = 好?.名 ?? r.file.name, 大 = 好?.体.size ?? r.file.size;
+      return res.ok && !!j.附件?.some((a) => a.name === 名 && a.size === 大);
     }
     if (t === "回款凭证" && r.回款) {
       const x = await 列凭证Action({ paymentId: r.回款 });
@@ -39,11 +40,17 @@ async function 已经在(projectId: string, r: 行): Promise<boolean> {
 }
 
 /** 一个文件传一次：成了回 null，没成回原因（调用方一行一个原因） */
-async function 传一行(projectId: string, r: 行, 推到: string[]): Promise<string | null> {
+async function 传一行(projectId: string, r: 行, 推到: string[], 备们: Map<number, 备好的>): Promise<string | null> {
   const t = r.类型 as 附件类型;
-  if (r.态 === "错" && await 已经在(projectId, r)) return null;
+  let 好: 备好的 | undefined;
   if (是基础类型(t)) {
-    const x = await 传附件({ projectId }, r.file, 类型转分类(t)).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
+    // 图片会被重画（名 / 大小都变），查重和上传都用同一份准备好的；重试时复用上次那份
+    好 = 备们.get(r.key);
+    if (!好) { try { 好 = await 预备附件(r.file); 备们.set(r.key, 好); } catch { /* 准备不了就让上传自己报错 */ } }
+  }
+  if (r.态 === "错" && await 已经在(projectId, r, 好)) return null;
+  if (是基础类型(t)) {
+    const x = await 传附件({ projectId }, r.file, 类型转分类(t), null, 好).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
     if (!x.ok) return x.error;
     if (x.自动推到?.length) 推到.push(...x.自动推到);
     return null;
@@ -64,6 +71,7 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
   const 选 = useRef<HTMLInputElement>(null);
   const 锁 = useRef(false);
   const 号 = useRef(0);
+  const 备们 = useRef(new Map<number, 备好的>());
   const [行们, set行们] = useState<行[]>([]);
   const [忙, set忙] = useState(false);
   const [话, set话] = useState<string | null>(null);
@@ -85,12 +93,13 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
     try {
       for (const r of 要传) {
         改行(r.key, { 态: "传中", 错: undefined });
-        const 错 = await 传一行(projectId, r, 推到);
+        const 错 = await 传一行(projectId, r, 推到, 备们.current);
         if (错) { 改行(r.key, { 态: "错", 错 }); continue; }
         成了.add(r.key);
         if (r.类型 === "发票") 发票们.push(r.file);
       }
       if (发票们.length) 排进发票录入(projectId, 发票们);
+      成了.forEach((k) => 备们.current.delete(k));
       set行们((l) => l.filter((r) => !成了.has(r.key)));
       if (成了.size) {
         set话(`已处理 ${成了.size} 个${发票们.length ? `，其中 ${发票们.length} 张发票已带到「发票」卡的新增发票，核对后点保存` : ""}${推到.length ? `；必填齐了，自动推进到 ${推到.join(" → ")}` : ""}`);

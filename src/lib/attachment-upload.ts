@@ -15,12 +15,19 @@ export function 归属查询(挂在: 归属): string {
  * 分类：企业版联系人附件的 名片 / 相册（api/attachments 只在挂联系人时认）。
  * 票：建档时首条沟通的附件票（11-18，lib/enterprise/first-follow-ticket.ts），走请求头
  */
-export async function 传附件(挂在: 归属, f: File, 分类?: string | null, 票?: string | null): Promise<{ ok: true; 附件?: 附件; 自动推到?: string[] } | { ok: false; error: string }> {
+export type 备好的 = { 体: Blob; 名: string; w?: number; h?: number };
+
+/** 先算出「实际要存的」名和体（图片会重画、可能换扩展名）；重试查重和真正上传共用这一份，不重画第二遍 */
+export async function 预备附件(f: File): Promise<备好的> {
+  return 准备(f, 规整文件名(f.name));
+}
+
+export async function 传附件(挂在: 归属, f: File, 分类?: string | null, 票?: string | null, 已备?: 备好的): Promise<{ ok: true; 附件?: 附件; 自动推到?: string[] } | { ok: false; error: string }> {
   const 名 = 规整文件名(f.name);
   const 不收 = 不收说明(名, f.type, 挂在, 分类);
   if (不收) return { ok: false, error: 不收 };
   try {
-    const 好 = await 准备(f, 名);
+    const 好 = 已备 ?? await 准备(f, 名);
     const 超 = 超限说明(好.名, 好.体.size);
     if (超) return { ok: false, error: 超 };
     const q = new URLSearchParams({ name: 好.名 });
