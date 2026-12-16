@@ -69,7 +69,13 @@ export const 首页卡色: Partial<Record<首页卡键, "good" | "soon">> = {
 };
 
 /** 摆着的卡各几个（home-cards-db.ts 的 数首页卡 给，首页右侧那一列画）；没摆的卡不数 */
-export type 首页卡数 = Partial<Record<首页卡键, number>> & { 没读出来?: readonly 首页卡键[] };
+export type 首页卡数 = Partial<Record<首页卡键, number>> & { 没读出来?: readonly 首页卡键[]; /** 启用了数据核算起始时间：截的那几张卡点进去带 ss=1（首页卡链接） */ 起算?: true };
+
+/**
+ * 按「数据核算起始时间」截的卡（T-0422）：建档在起算日之前的项目不数。只有本月新增是统计量，截；
+ * 重点项目、暂未跟进、3 天内回公海是现在就该办的事，不截；本月赢单没摆在首页，不动。没设起算日 = 全部原样
+ */
+export const 起算截的卡: readonly 首页卡键[] = ["month-new"];
 
 /** 「重点项目」认的项目级别（Project.level，大写）：S、A 两档；项目标签（projTag）不算进来 */
 export const 重点级别 = ["S", "A"] as const;
@@ -95,6 +101,12 @@ export function 首页卡链接(键: 首页卡键): string {
   // 3 天内回公海改按客户数（1215A-16）：去客户列表，带 recycleWithin（同 将回公海的客户们 的那一批）；范围放开到「我可见的」，圈由服务端按角色收
   if (键 === "due-soon") return `/customers?scope=visible&recycleWithin=${即将逾期天数}`;
   return `/projects?f=${键}`;
+}
+
+/** 启用了数据核算起始时间时的卡链接：截的卡带 ss=1（名单套同一个起算条件），别的卡原样（T-0422） */
+export function 首页卡链接带起算(键: 首页卡键, 起算开?: boolean): string {
+  const 链 = 首页卡链接(键);
+  return 起算开 && 起算截的卡.includes(键) ? `${链}&ss=1` : 链;
 }
 
 /** 地址栏里的 f：认得的卡原样给回，乱传、传数组、传老的 today-todo 都当没筛 */

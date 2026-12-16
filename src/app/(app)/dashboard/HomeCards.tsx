@@ -17,7 +17,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import CountUp from "@/components/CountUp";
 import { InfoTip } from "@/components/SchemeC";
-import { 首页摆的卡, 首页卡口径, 首页卡色, 首页卡链接, type 首页卡数 } from "@/lib/project/home-cards";
+import { 首页摆的卡, 首页卡口径, 首页卡色, 首页卡链接带起算, type 首页卡数 } from "@/lib/project/home-cards";
 
 export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
   const [开着, set开着] = useState<string | null>(null);
@@ -57,7 +57,7 @@ export default function HomeCards({ 数 }: { 数: 首页卡数 }) {
             {开 && (
               <div className="home-kpi-body">
                 {无数 ? <span className="muted home-kpi-go">{无数话}</span> : (
-                  <Link href={首页卡链接(键)} className="link-strong home-kpi-go">
+                  <Link href={首页卡链接带起算(键, 数.起算)} className="link-strong home-kpi-go">
                     {n > 0 ? `看这 ${n} 个${单位} ›` : `去${单位}页 ›`}
                     <LinkPending />
                   </Link>
