@@ -10,6 +10,8 @@ import { 公海名打码 } from "../enterprise/phone-mask";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
+import { 企业版 } from "../enterprise/switch";
+import { 数未填签约日期 } from "../project/home-cards-db";
 import type { 签约组成 } from "../report-run";
 import type { QuerySpec } from "../report-query";
 
@@ -35,6 +37,12 @@ export async function 指定负责人(args: Record<string, unknown>, spec: Query
   return { spec: { ...spec, ownerIds: [们[0].id] }, 负责人名: 们[0].name };
 }
 
+/** 232：订单阶段、没填签约日期、也没有进订单记录的单数（业绩没数它们）：同首页「还没填」N，按这个人看得到的范围 */
+async function 没算进业绩数(我: string): Promise<number> {
+  const u = await prisma.user.findUnique({ where: { id: 我 }, select: { id: true, role: true } });
+  return u ? 数未填签约日期(u) : 0;
+}
+
 /** 按项目口径的签约指标多给模型的几格；想看 = 追问「怎么来的」时才列明细（listParts） */
 export async function 签约组成回答(组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string }): Promise<Record<string, unknown>> {
   // 两种币不混排：先列笔数最多的币种，同一币种内金额从大到小（USD 的 1500 和 CNY 的 1000 不能比大小）
@@ -43,6 +51,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 多币 = 金额 && 币数.size > 1;
   const 笔 = [...组成.笔们].sort((a, b) => (多币 ? (币数.get(b.币种 ?? "") ?? 0) - (币数.get(a.币种 ?? "") ?? 0) || (a.币种 ?? "").localeCompare(b.币种 ?? "") : 0) || (金额 ? (b.金额 ?? 0) - (a.金额 ?? 0) : 0) || b.进订单日.localeCompare(a.进订单日));
   const 列 = 笔.slice(0, 组成上限);
+  const 没算 = 谁 && 企业版() ? await 没算进业绩数(谁.我) : 0;
   const 看 = 想看 ? await 看得到的客户(列.map((x) => x.customerId)) : null;
   const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
   const 客户名们 = new Map(客户们.map((c) => [c.id, c]));
@@ -55,7 +64,9 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
     ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "按这个负责人没查到你看得到的订单：他名下这段时间没有进订单的单，或这些单你没有权限看；不要说成他没有业绩" } : {}) } : {}),
     总笔数: 组成.总笔数,
     项目上没填签约日期的笔数: 组成.没填签约日期 ?? 0,
-    没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单还没填签约日期，暂按点进订单那天算；要补上请对应的负责人在项目详情里填「签约日期」` : "这些单都填了签约日期",
+    没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单暂按进订单那天算（还没填签约日期）；要补上请对应的负责人在项目详情里填「签约日期」` : "进了订单的这些单都填了签约日期",
+    没算进业绩的笔数: 没算,
+    没算进业绩的说明: 没算 ? `另有 ${没算} 单（你看得到的订单阶段老订单，导入时就在订单、没有进订单记录）没填签约日期，${没算} 单没算进业绩；填了签约日期才会算，不分时间段` : "没有因为没填签约日期而没算进业绩的订单",
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
