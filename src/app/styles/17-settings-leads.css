@@ -285,3 +285,15 @@
 /* K5 补填框：挂在「完成节点」下面那 4px 间距从浮层偏移挪进外框（ProjectDetail 补填框不偏移）——浮层库往屏里挪时把它也算进去，外框下沿不再出屏 3–4px */
 :root:root .pd-fill-pop.ant-popover:is(.ant-popover-placement-bottom, .ant-popover-placement-bottomLeft, .ant-popover-placement-bottomRight) { padding-top: 4px; }
 
+
+/* 设置页「可开票金额」卡（1217A-196）：窄屏不横滚、按钮高不低于 40 */
+.fee-set-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; align-items: center; }
+.fee-set-formula { margin-top: 12px; overflow-wrap: anywhere; }
+.fee-set-h { margin: 20px 0 4px; }
+.fee-set-list { list-style: none; margin: 8px 0 12px; padding: 0; }
+.fee-set-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.fee-set-info { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
+.fee-set-row .ant-btn, .fee-set-modal .ant-btn, .fee-set-add.ant-btn { min-height: 40px; }
+.fee-set-form { display: grid; gap: 12px; }
+.fee-set-form label { display: grid; gap: 4px; }
+.fee-set-err { color: var(--danger-text); margin: 0; }

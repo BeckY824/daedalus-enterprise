@@ -1234,6 +1234,7 @@ model Project {
   fxRows        EntProjectFx[]
   /// 发票（金额第二刀 A 单）
   entInvoices   EntProjectInvoice[]
+  feeValues     EntProjectFeeValue[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -2030,6 +2031,37 @@ model EntProjectFx {
   updatedAt     DateTime  @updatedAt
 
   @@unique([projectId, currency])
+}
+
+/// 自定义费用字段定义（可开票算法，1217A-187，迁移 20261216010000）：名称、顺序、启停、谁能填 / 谁能看。只增表，停用不删（历史值照旧能看）
+model EntCustomFeeField {
+  id        String   @id @default(cuid())
+  name      String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  /// 谁能填：业务角色 key 的 JSON 数组，必选至少一个（服务端拒空）
+  fillRoles String
+  /// 谁能看：null = 同项目金额可见范围；有值 = 业务角色 key 的 JSON 数组（仍要先能看到这个项目的金额）
+  viewRoles String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  values    EntProjectFeeValue[]
+}
+
+/// 每个项目每个自定义字段一格的值（金额、币种，默认人民币）；没有行 = 没填 = 按 0
+model EntProjectFeeValue {
+  id        String            @id @default(cuid())
+  fieldId   String
+  field     EntCustomFeeField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Float?
+  currency  String            @default("CNY")
+  updatedById String?
+  updatedAt DateTime          @updatedAt
+
+  @@unique([fieldId, projectId])
+  @@index([projectId])
 }
 
 /// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口

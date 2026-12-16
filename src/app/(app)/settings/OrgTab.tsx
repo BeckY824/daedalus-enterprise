@@ -20,6 +20,8 @@ import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
+import FeeAlgoCard from "@/components/FeeAlgoCard";
+import type { 费用设置数据 } from "@/lib/project/fee-settings";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
 import { useOrgShared } from "./seg/org-shared";
 
@@ -84,6 +86,8 @@ export type 组织架构 = {
   可标已开票停用?: { id: string; name: string }[];
   /** 「财务管理」开着（金额第一刀·界面）：这张名单卡改叫「财务名单」并写清他们还能填结算金额、确认；关着一个字不动 */
   财务管理开?: boolean;
+  /** 「可开票金额」卡的数据（1217A-196）：「财务管理」开着才有；关着不传，这张卡不摆 */
+  费用设置?: 费用设置数据;
 };
 
 export default function OrgTab({ value }: { value: 组织架构 }) {
@@ -108,6 +112,7 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <EditPermCard ctx={ctx} />
       <TrashHelpersCard ctx={ctx} />
       <InvoiceMarkersCard ctx={ctx} />
+      {value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       <OrphanReviewerCard ctx={ctx} />
     </div>
   );

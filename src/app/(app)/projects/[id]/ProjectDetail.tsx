@@ -81,7 +81,7 @@ import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInp
 import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
-import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
+import type { 关着可开票格 } from "@/lib/project/invoice-closed"; import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
@@ -269,7 +269,7 @@ export type 项目详情 = {
   /** 企业版业务线（内贸 / 外贸 / 暂不分配，老项目可能是 null）：只给编辑框用；不是企业版不传 */
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
-  成交钱?: 项目成交钱;
+  成交钱?: 项目成交钱 & { 关着可开票?: 关着可开票格 }; // 关着可开票：「财务管理」关着时服务端算好的可开票金额格（invoice-closed.ts）
   /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
   可开票手改?: number | null;
   /**

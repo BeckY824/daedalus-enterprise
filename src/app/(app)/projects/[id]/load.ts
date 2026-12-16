@@ -43,7 +43,8 @@ import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
-import { 结算格of } from "@/lib/project/settle-card";
+import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
+import { 读算法包 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
@@ -119,7 +120,6 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
   const r = await 放弃资格(me, projectId);
   return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
-
 
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
@@ -488,10 +488,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
-    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee },
+    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
