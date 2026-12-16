@@ -23,7 +23,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
-import { RosterNote } from "./RosterNote";
+import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算of } from "./since-ctx";
 import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
@@ -170,7 +170,7 @@ export default function ChannelsView({
   公海 = null,
   主渠道们 = [],
   策略选项 = [],
-  两层: 开两层 = false,
+  两层: 开两层 = false, 起算开 = false,
 }: {
   rows: Row[];
   users: 可选成员[];
@@ -192,7 +192,7 @@ export default function ChannelsView({
   /** 主渠道清单（企业版渠道两层，11-08）；是不是两层看下面的「两层」，不看这里空不空 */
   主渠道们?: 主渠道行[];
   /** 企业版渠道两层（11-08）：开着时主渠道一个都还没有，也照样走「主渠道 + 子渠道」表单，不退回老的单个名字 */
-  两层?: boolean;
+  两层?: boolean; /** 渠道页的数按数据核算起始时间截了：链出去的名单带 ss=1（T-0422） */ 起算开?: boolean;
   /** 字典里启用着的运营策略（设置 → 字典 → 运营策略），没有默认项 */
   策略选项?: string[];
 }) {
@@ -406,10 +406,10 @@ export default function ChannelsView({
       // 选了时间段的商机、订单按到达时间数（同看板）：项目列表不按到达时间筛，点开看全部时间的，不出差额说明（对不上是口径不同，不是少了）
       if (有期 && 到达口径键.includes(键)) {
         const 阶 = 键 === "关联商机" ? "商机" : "订单";
-        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={数字链接(id, 键, 名单[键])} className="chan-num">{千分(n)}</Link></Tooltip>;
+        return <Tooltip title={`这段时间到${阶}的${起算开 ? "（起始时间之后的）" : ""} ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={链起算of(起算开)(数字链接(id, 键, 名单[键]))} className="chan-num">{千分(n)}</Link></Tooltip>;
       }
       // 差额说明放进悬停提示，两段各自能点（项目列表 / 公海页渠道名单）；全在公海的数字直接去公海页
-      const 链 = <Link href={数字链接(id, 键, 名单[键], 时段)} className="chan-num">{千分(n)}</Link>;
+      const 链 = <Link href={链起算of(起算开)(数字链接(id, 键, 名单[键], 时段))} className="chan-num">{千分(n)}</Link>;
       return 名单段(n, 名单[键])
         ? <Tooltip title={<RosterNote 总数={n} 名单={名单[键]} channelId={id} 键={键} 时段={时段} />}>{链}</Tooltip>
         : <Tooltip title={`在项目列表里看这 ${n} 条`}>{链}</Tooltip>;
@@ -827,7 +827,7 @@ export default function ChannelsView({
   );
 
   return (
-    <>
+    <起算开Provider 开={起算开}><>
       <PageHead
         title="渠道"
         /*
@@ -1062,6 +1062,6 @@ export default function ChannelsView({
           </Form>
         </Modal>
       )}
-    </>
+    </></起算开Provider>
   );
 }
