@@ -504,7 +504,8 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
   const 批 = 批次条件(批次);
   const 起算 = await 统计起算条件();
   const 段 = { gte: from, lte: to };
-  const 起算日 = 企业版() ? 起算时刻((await 读统计起算日()) ?? "") : null;
+  const 起算设 = await 读统计起算日();
+  const 起算日 = 起算设 ? 起算时刻(起算设) : null;
   const 订单段 = 起算日 && 起算日 > from ? { gte: 起算日, lte: to } : 段; // 填了签约日期的：签约日期在起算日之前的不进
   // 同 项目现在：按人看时公海里的不算在谁头上（线索瀑布除外，它要数退回公海的）
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
@@ -528,7 +529,6 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
       orderBy: { at: "asc" },
     }).then((rs) => rs.map(按签约日落)).then(async (rs) => {
       // 193：老订单（没有商机→订单留痕、填了签约日期）也按签约日期进转订单
-      if (!企业版()) return rs;
       const 老 = await prisma.project.findMany({
         where: 并条件(老订单落段(订单段), 只看 === undefined ? undefined : 谁, 批, 起算),
         select: { id: true, ownerId: true, result: true, signDate: true },

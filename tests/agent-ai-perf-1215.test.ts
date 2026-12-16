@@ -40,7 +40,7 @@ const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
   以谁的身份(me.id, () =>
     TOOLS.find((t) => t.name === 工具)!.run(args, { userId: me.id, userName: me.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never),
   );
-type 组成行 = { 项目: string; 客户: string; 负责人: string; 点进订单那天: string; 金额?: number | null; 币种?: string | null; 预计成交日期: string | null; 订单备注签订日期: string };
+type 组成行 = { 项目: string; 客户: string; 负责人: string; 算在哪天: string; 金额?: number | null; 币种?: string | null; 预计成交日期: string | null; 订单备注签订日期: string };
 type 数据 = Record<string, unknown> & {
   rows: { label: string; value: number; currency?: string }[]; 总行数: number; 说明?: string; 口径?: string; 总笔数?: number;
   订单备注没登记签订日期的笔数?: number; 订单备注登记了签订日期的笔数?: number; 进了订单但金额不计的笔数?: number;
@@ -109,7 +109,7 @@ describe("备注签订日期：认得出几种写法，没写 / 写不全的算�
   it("口径说明不叫「签约日期」是系统里的一格，写明点进订单那天与哪个金额", () => {
     for (const 口 of ["预计成交金额", "结算优先"] as const) {
       const s = 签约口径说明(口);
-      expect(s).toContain("没有「签约日期」这一格");
+      expect(s).toContain("按每个项目的「签约日期」算");
       expect(s).toContain("点进订单");
       expect(s).toContain("金额取");
     }
@@ -130,11 +130,11 @@ describe("题 1：某人业绩——写清按哪天、哪个金额，没登记�
       const r = await 跑("query_metric", { metric: "contract_amount", groupBy: "sales", from: null, to: null }, me);
       const d = 数据of(r);
       expect(d.口径).toContain("点进订单");
-      expect(d.口径).toContain("没有「签约日期」这一格");
+      expect(d.口径).toContain("按每个项目的「签约日期」算");
       expect(d.总笔数).toBe(3);
       expect(d.订单备注没登记签订日期的笔数).toBe(2);
       expect(d.订单备注登记了签订日期的笔数).toBe(1);
-      expect(r.summary).toContain("按点进订单那天算（不是签约日期）");
+      expect(r.summary).toContain("按签约日期算，还没填的暂按点进订单那天");
       expect(r.summary).toContain("没登记签订日期的 2 笔（共 3 笔）");
       expect(d.rows.find((x) => x.label === 乙.name)?.value).toBe(143000);
     }
@@ -166,7 +166,7 @@ describe("题 2：追问「怎么来的」——列组成这个数的那几笔",
     expect(d.已列出).toBe(3);
     expect(组.reduce((n, x) => n + (x.金额 ?? 0), 0)).toBe(d.rows.reduce((n, x) => n + x.value, 0));
     expect(组[0].项目).toBe("大单"); // 金额从大到小
-    expect(组[0].点进订单那天).toBe(dayjs().subtract(9, "day").format("YYYY-MM-DD"));
+    expect(组[0].算在哪天).toBe(dayjs().subtract(9, "day").format("YYYY-MM-DD"));
     expect(组[0].预计成交日期).toBe(dayjs().subtract(800, "day").format("YYYY-MM-DD"));
     expect(组[0].订单备注签订日期).toBe("没登记");
     expect(组[1].订单备注签订日期).toBe(dayjs().subtract(20, "day").format("YYYY-MM-DD"));
@@ -430,7 +430,7 @@ describe("返工 4：口径大白话、两种币不混排、项目名打码与�
     别线们.add(公海客);
     const 别 = await 看();
     expect(别[0].金额).toBeUndefined();
-    expect(别[0].点进订单那天).toBeUndefined();
+    expect(别[0].算在哪天).toBeUndefined();
     expect(String((别[0] as Record<string, unknown>).说明)).toContain("只给名字");
     expect(JSON.stringify(别)).not.toContain(号码名);
   });

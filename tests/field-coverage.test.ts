@@ -132,6 +132,8 @@ const 可写: Record<string, string[]> = {
     // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/project/db.ts 改项目）
     "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
+    // 企业版签约日期（迁移 20261216010000，188 / 193）：详情就地改（存签约日期 → lib/project/sign-date-db.ts）、推进到订单的弹窗里一起填（改节点 选项.签约日期，lib/project/db.ts）
+    "signDate",
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
     // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
     "brokerFee", "otherFee",
