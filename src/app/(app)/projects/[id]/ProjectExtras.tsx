@@ -27,7 +27,7 @@ import { 记回款, 删回款 } from "../payment-actions";
 import { PayFxLine, PayFxSum } from "./PaymentFx";
 import { PayProof, PayRevokeOnly } from "./PayProof";
 import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
-import { 可选类型, 是基础类型 } from "@/lib/project/attach-kind-rules";
+import { 可选类型 } from "@/lib/project/attach-kind-rules";
 import { ProjectAttachUpload } from "./ProjectAttachUpload";
 import { AttachKindChange } from "./AttachKindChange";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -214,8 +214,7 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
   const [版本, set版本] = useState(0);
   const 可传回款们 = (回款们 ?? []).filter((x) => 凭证 && 回款凭证按钮(凭证.回款.各笔[x.id], 凭证.回款).传凭证).map((x) => ({ id: x.id, 字: `${dayjs(x.paidAt).format("YYYY-MM-DD")} · ${金额(x.amount, x.currency)}` }));
   // 只读的人（财务名单里的）只多「回款凭证」「发票」两类，没有合同 / 方案 / 验收 / 其它，也没有「改类型」；服务端权限不变
-  const 全类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 });
-  const 类型们 = 只读 ? 全类型们.filter((t) => !是基础类型(t)) : 全类型们;
+  const 类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 }, 只读);
   // 传完 / 改完类型：只让各格重读列表（信号变了才读），不整格重挂，正在传的进度不丢
   const 换格 = () => { set版本((v) => v + 1); router.refresh(); };
   const [推话, set推话] = useState<string | null>(null);

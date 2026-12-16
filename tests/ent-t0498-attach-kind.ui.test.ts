@@ -25,7 +25,7 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type 请求 = { url: string; ct: string };
-async function 起(类型们: string[], 失败名 = "") {
+async function 起(类型们: string[], 失败名 = "", 已存 = false) {
   const 请求们: 请求[] = [];
   const { page, errors } = await 开页(browser, bundle, { 类型们, 回款们 }, 390);
   {
@@ -33,6 +33,8 @@ async function 起(类型们: string[], 失败名 = "") {
     await page.route("http://settings.test/api/**", async (r) => {
       const u = r.request().url();
       请求们.push({ url: u, ct: r.request().headers()["content-type"] ?? "" });
+      // 已存 = 上次其实存上了、只是回包丢了：读列表能看到这份
+      if (已存 && r.request().method() === "GET") return r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: [{ id: "a1", name: 失败名, size: Buffer.byteLength("内容-" + 失败名) }] }) });
       if (失败名 && u.includes(encodeURIComponent(失败名))) return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "服务器没接住，请稍后再试" }) });
       await r.fulfill({ contentType: "application/json", body: JSON.stringify({ 附件: { id: "abc12345", name: "x", mime: "text/plain", size: 1 } }) });
     });
@@ -104,6 +106,19 @@ describe("T-0498 上传附件选类型 · 390 宽", () => {
       await page.locator('[data-testid="attach-kind-err"]').waitFor();
       expect(数("bad.pdf")).toBe(2); expect(数("ok1.pdf")).toBe(1);
       expect(await 不横滚(page)).toBeLessThanOrEqual(0);
+    } finally { await page.close(); }
+  });
+
+  it("重试前先查：上次其实已经存上了就算成功，不再存第二份", async () => {
+    const { page, 请求们 } = await 起(["合同", "其它"], "bad.pdf", true);
+    try {
+      await 选文件(page, ["bad.pdf"]);
+      await 选类型(page, 0, "其它");
+      await page.locator('[data-testid="attach-kind-submit"]').click();
+      await page.locator('[data-testid="attach-kind-err"]').waitFor();
+      await page.locator('[data-testid="attach-kind-retry"]').click();
+      await page.locator('[data-testid="attach-kind-row"]').waitFor({ state: "detached" });
+      expect(请求们.filter((r) => r.url.includes("name=bad.pdf"))).toHaveLength(1);
     } finally { await page.close(); }
   });
 });
