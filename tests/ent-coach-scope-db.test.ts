@@ -208,6 +208,38 @@ describe("设置动作：只有系统管理员能改，改了写审计并立刻�
   });
 });
 
+describe("设名单：新加的人要有销售角色（T-0450）", () => {
+  it("没有销售角色的人新加被拒并写明；销售管理、销售可加；原来就在的可留；部门项不受限", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    expect(await 设教练范围名单(人.纯教练, [人.老板])).toEqual({ ok: false, error: "只能选有销售角色的人，这位没有销售角色" });
+    expect(await 设教练范围名单(人.纯教练, [人.兼销管, 人.甲])).toEqual({ ok: true });
+    await 设名单({ 纯教练: ["老板"] });
+    expect(await 设教练范围名单(人.纯教练, [人.老板, 人.甲])).toEqual({ ok: true });
+    expect(await 设教练范围名单(人.纯教练, [人.甲])).toEqual({ ok: true });
+  });
+  it("已停用的人：停用前有销售角色可新加，没有的拒绝", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toMatchObject({ ok: false });
+    expect(await 设教练范围名单(人.纯教练, [人.停用])).toEqual({ ok: true });
+  });
+  it("已停用又没有成员行或角色是空的：可以新加（152）", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "" } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
+    await raw.entMember.delete({ where: { userId: 人.乙 } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
+  });
+});
+
 describe("待办 / 计划 / 卡点：教练那部分不单独放开（E-1220 审后修）", () => {
   beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
   const 建事项 = async () => {

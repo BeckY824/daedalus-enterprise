@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 process.env.CRM_ENTERPRISE = "1";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, 教练结项修正, 教练名单内项目, AI范围注, 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 填教练范围, 解教练范围名单, 教练范围人们, 教练看得到负责人, 教练结项修正, 教练名单内项目, AI范围注, 能加进教练名单, 名单展开后人数, 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 能看项目, 能看全部, 兼看全部, 兼读全部, 教练看全部 } from "@/lib/enterprise/permissions";
 import { 组织范围of, 回显可见 } from "@/lib/enterprise/visibility";
 import { 我带的人 } from "@/lib/enterprise/coach-desk";
@@ -230,5 +230,27 @@ describe("AI 回答末尾的注明句由代码补（E-1220 三）", () => {
     const { 本轮范围注 } = await import("@/lib/enterprise/coach-scope");
     expect(补范围注("你好，有什么能帮你？", 本轮范围注(注, 0))).toBe("你好，有什么能帮你？");
     expect(补范围注("本月成交 3 单。", 本轮范围注(注, 2))).toBe("本月成交 3 单。\n\n（仅限你负责范围内）");
+  });
+});
+
+describe("152 名单判断函数", () => {
+  it("能加进教练名单：在职看现角色；停用没存角色可加；停用存着非销售不可加；停用存着销售可加", () => {
+    expect(能加进教练名单(true, ["sales"])).toBe(true);
+    expect(能加进教练名单(true, ["sales_mgr", "marketing"])).toBe(true);
+    expect(能加进教练名单(true, ["marketing"])).toBe(false);
+    expect(能加进教练名单(true, [])).toBe(false);
+    expect(能加进教练名单(false, undefined)).toBe(true);
+    expect(能加进教练名单(false, [])).toBe(true);
+    expect(能加进教练名单(false, ["marketing"])).toBe(false);
+    expect(能加进教练名单(false, ["sales"])).toBe(true);
+  });
+  it("名单展开后人数：部门里没有销售算 0；有销售按人数；人项照数；教练自己不算；部门不存在算 0", () => {
+    const 部门们 = [{ id: "d1", parentId: null }, { id: "d2", parentId: "d1" }, { id: "d3", parentId: null }];
+    const 成员们 = [{ id: "c", deptId: "d1", bizRole: "coach,sales" }, { id: "s", deptId: "d2", bizRole: "sales" }, { id: "k", deptId: "d3", bizRole: "marketing" }];
+    expect(名单展开后人数(["dept:d3"], "c", 成员们, 部门们)).toBe(0);
+    expect(名单展开后人数(["dept:d1"], "c", 成员们, 部门们)).toBe(1);
+    expect(名单展开后人数(["dept:d1", "s", "x9"], "c", 成员们, 部门们)).toBe(2);
+    expect(名单展开后人数(["dept:gone"], "c", 成员们, 部门们)).toBe(0);
+    expect(名单展开后人数([], "c", 成员们, 部门们)).toBe(0);
   });
 });

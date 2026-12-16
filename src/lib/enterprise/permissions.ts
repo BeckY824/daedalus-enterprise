@@ -32,7 +32,7 @@
  */
 import { 创建人算市场成员 } from "./creator-market";
 import { 教练范围人们, 教练名单内项目 } from "./coach-scope";
-import { 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
+import { 销售角色们, 是只读角色们, 是兼教练们, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import { 项目业务线 } from "./assign-line";
 import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
@@ -78,7 +78,7 @@ const 角色们 = (org: 组织, id: string): readonly 业务角色[] => org.成�
 // 只供 permissions-delete.ts 用，别处别引
 export const 有 = (org: 组织, id: string, 们: readonly 业务角色[]) => 角色们(org, id).some((r) => 们.includes(r));
 /** 销售：销售、销售管理（市场分给销售算转客户时认这两个，只看业务角色） */
-const 销售角色: readonly 业务角色[] = ["sales", "sales_mgr"];
+const 销售角色: readonly 业务角色[] = 销售角色们;
 export const 是市场角色 = (org: 组织, id: string): boolean => 有(org, id, 市场角色);
 export const 是销售角色 = (org: 组织, id: string): boolean => 有(org, id, 销售角色);
 
