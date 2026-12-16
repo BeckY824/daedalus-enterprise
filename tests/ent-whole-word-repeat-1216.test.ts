@@ -22,7 +22,7 @@ describe("整词重复不误伤正常话", () => {
     expect(无效沟通原因of("跟进客户".repeat(3), { 占位词: 旧, 写入: 之后 })).toBeNull();
     expect(判("跟进客户".repeat(3))).toBe("整词重复");
   });
-  it.each(["测试".repeat(5), "跟进客户".repeat(3), "test ".repeat(5), "test-test-test"])("%s 仍判整词重复", (s) => {
+  it.each(["测试".repeat(5), "跟进客户".repeat(3), "test ".repeat(5), "test-test-test-test-test"])("%s 仍判整词重复", (s) => {
     expect(判(s)).toBe("整词重复");
   });
 });

@@ -142,7 +142,7 @@ import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
-import { 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
+import { 并附件, type 沟通附件, 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
 import { recordAudit } from "@/lib/audit";
 import { 超时转令牌 } from "./scheduled-assign-token";
@@ -1370,7 +1370,7 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
  * 而这条按 是有效沟通 不算（同号留痕、跟进任务 / 提醒不算沟通，不提），回原因给前端一句提示（tri-state-quota.ts 超时短沟通话）。
  * 不看三态开关；超时转关着、不是企业版、出任何错都回 null（沟通已经存了，不能让提示把保存说成失败）
  */
-export async function 超时短沟通提示(followUpId: string | null | undefined, 现在: Date = new Date()): Promise<无效沟通原因 | null> {
+export async function 超时短沟通提示(followUpId: string | null | undefined, 现在: Date = new Date(), 附件摘要?: 沟通附件): Promise<无效沟通原因 | null> {
   try {
     if (!followUpId || typeof followUpId !== "string" || !企业版() || !(await 超时自动转开着())) return null;
     return await 看全部(async () => {
@@ -1391,7 +1391,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
       const p = 挂.project;
       if (p.ownerId !== f.ownerId || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return null;
       const 词 = await 读占位词();
-      const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: (await 读沟通附件们([followUpId], 词)).get(followUpId) });
+      const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: 并附件((await 读沟通附件们([followUpId], 词)).get(followUpId), 附件摘要) });
       if (!原因) return null;
       if (!(await 超时时限们([{ id: p.id, 接手于: 现在 }], 现在)).has(p.id)) return null;
       // 负责人在这位客户上已经记过有效沟通（之前的跟进也算）：链下一遍就停，不说「计时不会停」
