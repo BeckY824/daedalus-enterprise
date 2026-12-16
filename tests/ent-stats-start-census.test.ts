@@ -80,4 +80,49 @@ describe("起算日全站统计入口守卫", () => {
     const 止 = 源.indexOf("\n}\n", 起);
     expect(接了.test(源.slice(起, 止))).toBe(false);
   });
+
+  /**
+   * 函数级清单（245-9）：tools.ts（按工具名）、review-extras-db.ts、eff-talk-db.ts（按函数名）里读库的单元，
+   * 要么本体接了统一取条件函数（含 读统计起算日），要么在下面登记「不截的理由」。新增取数函数没登记 = 红。
+   */
+  const 单元切法: Record<string, RegExp> = {
+    "src/lib/agent/tools.ts": /^ {4}name: "([^"]+)"/,
+    "src/lib/project/review-extras-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+    "src/lib/project/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
+  };
+  const 读库 = /\.(count|groupBy|aggregate|findMany)\(/;
+  const 单元接了 = /统计起算条件\(|统计起算客户条件\(|投入起算条件读\(|读统计起算日\(/;
+  const 函数清单不截: Record<string, string> = {
+    "src/lib/agent/tools.ts#get_customer": "读单个客户的档案和记录：看的是一位具体的人，不是统计，没有总数",
+    "src/lib/agent/tools.ts#get_my_plans": "我的待办计划：提醒类，列出的条数就是要办的件数，不截",
+    "src/lib/agent/tools.ts#list_channels": "渠道名单：渠道自己的列表，渠道看板的数在 channel-*-db 里接了起算",
+    "src/lib/agent/tools.ts#list_leads": "线索名单：线索是还没建档的条目，起算日只管客户 / 项目建档日",
+    "src/lib/agent/tools.ts#list_contracts": "签约列表：按签约日列出，签约金额统计走 query_metric（已接）；这里是明细",
+    "src/lib/agent/tools.ts#list_users": "成员名单：人员目录，不是业务统计",
+    "src/lib/agent/tools.ts#say_read_only": "切分尾部的辅助函数（不是工具），没有业务计数",
+    "src/lib/project/review-extras-db.ts#叫们": "按 id 查姓名的辅助取数，不数业务数字",
+  };
+  const 单元们 = Object.entries(单元切法).flatMap(([文件, 正则]) => {
+    const 组: Record<string, string[]> = {};
+    let 当前: string | null = null;
+    for (const 行 of readFileSync(join(根, 文件), "utf8").split("\n")) {
+      const m = 正则.exec(行);
+      if (m) { 当前 = m.slice(1).find(Boolean) ?? null; if (当前) 组[当前] ??= []; }
+      if (当前) 组[当前].push(行);
+    }
+    return Object.entries(组).filter(([, 行们]) => 读库.test(行们.join("\n"))).map(([名, 行们]) => ({ 键: `${文件}#${名}`, 接了: 单元接了.test(行们.join("\n")) }));
+  });
+  it("函数级：读库的取数单元要么接了起算日，要么登记了理由（新加的没登记就红）", () => {
+    expect(单元们.length).toBeGreaterThan(15);
+    const 没着落 = 单元们.filter((u) => !u.接了 && !(u.键 in 函数清单不截)).map((u) => u.键);
+    expect(没着落, "这些取数函数没接起算日、也没登记不截的理由").toEqual([]);
+  });
+  it("函数级清单没有过期条目（函数没了 / 其实接了 / 理由太短）", () => {
+    for (const [键, 理由] of Object.entries(函数清单不截)) {
+      const u = 单元们.find((x) => x.键 === 键);
+      expect(u, `${键} 已不是读库单元，从清单删掉`).toBeDefined();
+      expect(u!.接了, `${键} 已接起算日，从清单删掉`).toBe(false);
+      expect(理由.length).toBeGreaterThanOrEqual(8);
+    }
+  });
 });
