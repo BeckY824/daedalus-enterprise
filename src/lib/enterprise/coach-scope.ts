@@ -14,6 +14,7 @@
  * 内部教练现有的限制（电话打码、提成藏）不在这里动。只靠设置值，不看日期。
  */
 import type { 组织 } from "./org-core";
+import { 销售角色们 } from "@/lib/sync/dept-policy";
 
 /** 总开关存的 Setting 键 */
 export const 教练范围开关key = "enterprise.coach_scope.on";
@@ -55,8 +56,38 @@ export const 部门项前缀 = "dept:";
 export const 部门项 = (deptId: string): string => `${部门项前缀}${deptId}`;
 export const 是部门项 = (x: string): boolean => x.startsWith(部门项前缀);
 
+/** 有销售角色 = 角色里有销售 / 销售管理（T-0450：教练能带的只有这类人；组织里只有在职的人） */
+export const 有销售角色们 = (角色们: readonly string[] | null | undefined): boolean => (角色们 ?? []).some((r) => (销售角色们 as readonly string[]).includes(r));
+export const 有销售角色 = (org: 组织, id: string): boolean => 有销售角色们(org.成员.get(id)?.角色们);
+
 /**
- * 读组织时把部门项展开成「该部门及其下级部门里的在职成员」（每次读组织都重算：部门加减人、挪部门立刻跟着变）。
+ * 能不能新加进教练名单（下拉和服务端共用这一个判断，152）：在职的看现在的角色；已停用的看停用前存着的角色，
+ * 停用又没存角色（没有成员行或角色是空的，补不了角色）的放行；停用且存着非销售角色的不行。
+ */
+export const 能加进教练名单 = (在职: boolean, 角色们: readonly string[] | null | undefined): boolean =>
+  有销售角色们(角色们) || (!在职 && !(角色们 ?? []).length);
+
+/** 按展开后算这位教练名单里有几个人：人项照数（含已停用）；部门项数该部门及下级里有销售角色的在职成员（教练自己不算）；已不存在的部门算 0 */
+export function 名单展开后人数(
+  项们: readonly string[], 教练id: string,
+  成员们: readonly { id: string; deptId?: string | null; bizRole: string }[], 部门们: readonly { id: string; parentId?: string | null }[],
+): number {
+  const 人 = new Set(项们.filter((x) => !是部门项(x) && x !== 教练id));
+  for (const x of 项们.filter(是部门项)) {
+    const 根 = x.slice(部门项前缀.length);
+    if (!部门们.some((d) => d.id === 根)) continue;
+    const 下 = new Set([根]);
+    for (let 加 = true; 加;) {
+      加 = false;
+      for (const d of 部门们) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; }
+    }
+    for (const m of 成员们) if (m.deptId && 下.has(m.deptId) && m.id !== 教练id && 有销售角色们(m.bizRole.split(","))) 人.add(m.id);
+  }
+  return 人.size;
+}
+
+/**
+ * 读组织时把部门项展开成「该部门及其下级部门里的有销售角色的在职成员」（每次读组织都重算：部门加减人、挪部门立刻跟着变）。
  * 部门不在了的项当没有；教练自己不算；名单里的人（含已停用仍留着的）照认。跨部门自定义分组这次不做。
  */
 export function 展开名单部门(org: 组织, 名单: Map<string, string[]>): Map<string, string[]> {
@@ -73,7 +104,7 @@ export function 展开名单部门(org: 组织, 名单: Map<string, string[]>): 
         加 = false;
         for (const d of org.部门.values()) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; }
       }
-      for (const [id, m] of org.成员) if (m.deptId && 下.has(m.deptId)) 人们.add(id);
+      for (const [id, m] of org.成员) if (m.deptId && 下.has(m.deptId) && 有销售角色(org, id)) 人们.add(id);
     }
     人们.delete(教练);
     if (人们.size) 出.set(教练, [...人们]);

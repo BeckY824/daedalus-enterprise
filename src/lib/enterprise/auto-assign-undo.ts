@@ -87,13 +87,13 @@ class 对不上 extends Error {}
 
 /**
  * 在调用方的事务里调（调用方包 看全部：撤完项目归原负责人，按「我」限定着查会查不到）。
- * 成了回 { ok: true, 名, 原 }；对不上回 { ok: false, error }（事务里已经写的由抛错回滚）
+ * 成了回 { ok: true, 名, 原, 现, 转让时刻（被撤那次转让的时刻，收回通知只认不早于它的）}；对不上回 { ok: false, error }（事务里已经写的由抛错回滚）
  */
 export async function 撤回自动分配(
   tx: Prisma.TransactionClient, projectId: string, 单: 自动分配还原, 操作人: string,
   /** 这次补进带过去项目「分配方式」格的叫法（字典「分配方式」第 2 项，调用方事务外读好）：补方式 按它核对、还成空 */
   方式: string, now = Date.now(),
-): Promise<{ ok: true; 名: string; 原: string; 现: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; 名: string; 原: string; 现: string; 转让时刻: Date } | { ok: false; error: string }> {
   const 撤不了 = (为什么: string) => ({ ok: false as const, error: `${为什么}，要改回请手工改` });
   if (单.公海) return 撤不了("从公海分出去的撤不了整批（客户可能一起出了客户公海），到公海里放回");
   if (!单.原) return 撤不了("分之前没有负责人");
@@ -182,7 +182,7 @@ export async function 撤回自动分配(
     // 这次自动分配用掉的判无效待补退回待用（invalid-makeup.ts）：分配撤了，补的那条也就没补上
     await 退回补位(tx, [记.id]);
   }
-  return { ok: true, 名: p.name, 原, 现 };
+  return { ok: true, 名: p.name, 原, 现, 转让时刻: 痕.at };
 }
 
 export { 对不上 as 自动分配撤销对不上 };

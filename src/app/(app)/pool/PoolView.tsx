@@ -90,8 +90,8 @@ type Props = {
     /** 导入批次（11-19，lib/project/import-batch.ts）：数据页点进来带的；不进筛选栏，页头挂一枚能关掉的标签 */
     batch?: string;
     /**
-     * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏、不算在筛，
-     * 但要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
+     * open=1 只看没结局的、onlyNew=1 按创建时间筛时排掉补建（filters.ts 读公海页筛）：不进筛选栏；open 单独带着也算在筛（重置键亮），
+     * 都要留在 filters 里——翻页、换池、改筛选都按它重拼地址，不留就丢了，名单条数和点进来的卡对不上
      */
     open?: string; onlyNew?: string;
     /** ss=1：数据页点进来、启用了数据核算起始时间时带（filters.ts），随翻页回传 */
@@ -279,7 +279,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   };
   const 数串 = (组: "池" | "总", n: number | undefined) => (晚[组].态 !== "到" || n === undefined ? "" : ` ${n}`);
   const { f, setF, apply, 翻页, reset, pending } = useUrlFilters("/pool", filters, pageSize, undefined, "pool");
-  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo);
+  const 在筛 = !!(f.keyword || f.attr || f.quick || f.sort || f.channelId || f.projChannel || f.createdFrom || f.createdTo || f.batch || (三态开 && f.phoneIncomplete) || (能看小标 && f.poolTag) || f.follow || f.followFrom || f.followTo || f.open);
   /** 关掉名单类的标签 / 清掉创建时间：名单的条件都没了，open / onlyNew 一起去掉（它们只对名单起作用，留着会跟到下次筛的名单上） */
   const 改名单 = (改: Partial<typeof f>) => {
     const 后 = { ...f, ...改 };

@@ -24,6 +24,7 @@ import type { 背调状态 } from "@/lib/research/state";
 import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { Turn } from "@/lib/home-thread";
 import { 报告文本 } from "@/lib/research/report";
+import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
 
 /** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */
@@ -312,6 +313,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
   const [电话, set电话] = useState("");
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
+  const [要先判, set要先判] = useState(false);
   useEffect(() => {
     let 活 = true;
     找同名客户(s.目标.name).then((r) => 活 && set像的(r)).catch(() => 活 && set像的([]));
@@ -319,6 +321,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
       if (!活) return;
       set邮箱(r.email);
       set电话(r.phone);
+      set要先判(!!r.要先判);
     });
     return () => {
       活 = false;
@@ -346,6 +349,9 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
           ))}
         </div>
       )}
+      {要先判 ? (
+        <span className="rs-save-hint" data-testid="rs-judge-first">{背调要先判话}</span>
+      ) : (<>
       <div className="rs-save-row">
         <input aria-label="公司名" value={名} onChange={(e) => set名(e.target.value)} placeholder="公司名" />
         <input aria-label="国家" value={国家} onChange={(e) => set国家(e.target.value)} placeholder="国家" />
@@ -366,6 +372,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
         {/* 认人的规矩和新建客户表单同一条（customers/actions.ts saveCustomer）：外贸三样填一样，别的模版电话必填 */}
         {外贸 ? "电话、WhatsApp、邮箱至少填一个（CRM 靠它认人）。" : "电话必填（CRM 靠它认人）。"}报告会存进这位客户，来源链接都在。
       </span>
+      </>)}
     </div>
   );
 }
