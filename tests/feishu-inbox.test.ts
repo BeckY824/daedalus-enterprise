@@ -37,6 +37,7 @@ import { 注入授权读取, 注入开关读取, type 授权 } from "@/lib/capab
 import { 待确认列表, 处理入站, 入站摘要, 列表上限, 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 处理飞书入站 } from "@/app/(app)/feishu-inbox/actions";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";
+import { 初始态 } from "@/lib/enterprise/feishu-card-flow";
 import { 原因查不到 } from "@/lib/enterprise/feishu-receipt-text";
 import FeishuInboxPage from "@/app/(app)/feishu-inbox/page";
 
@@ -365,5 +366,33 @@ describe("源码守卫", () => {
       expect(码).not.toMatch(/prisma\.followUp|跟进表/);
       expect(码).not.toMatch(/\.(create|createMany|upsert|delete|deleteMany)\(/);
     }
+  });
+});
+
+describe("读不出也能挑客户（没读出文字的草稿）", () => {
+  const 造草稿 = async (e: string, 带附件: boolean) => {
+    const 态 = 带附件 ? { 卡片态: 初始态({ 模式: "选人", 客户名: "", 要点: "", 附: [{ 序号: 0, 类: "图片", 名: "现场.jpg", 识出: null, 大小: 10 }] }) } : {};
+    return (await raw.inboundCommunicationIngest.create({
+      data: { channel: "feishu", externalMessageId: e, senderExternalId: 号A, rawContent: 事件("x"), status: "draft", draftJson: JSON.stringify({ 文: "", 卡: null, 候选: [], 原因: "压缩包里的聊天记录没有读出消息", ...态 }) },
+    })).id;
+  };
+  it("有附件：本人能挑；写入内容写明没读出来、原文件见附件", async () => {
+    开关(true);
+    const id = await 造草稿("e_nr1", true);
+    const 行 = (await 作为(销售A, () => 待确认列表({ id: 销售A }))).find((x) => x.id === id)!;
+    expect(行.能挑).toBe(true);
+    let 卡内容 = "";
+    const r = await 作为(销售A, () => 挑客户写入({ id: 销售A }, id, 客户A, async (c) => { 卡内容 = String((c as { content?: string }).content ?? ""); return { ok: false, error: "stop" } as never; }));
+    expect(r.ok).toBe(false);
+    expect(卡内容).toContain("聊天没有读出来，原文件见附件");
+  });
+  it("一样附件都没有：不给挑、不给写，提示重新转发", async () => {
+    开关(true);
+    const id = await 造草稿("e_nr2", false);
+    const 行 = (await 作为(销售A, () => 待确认列表({ id: 销售A }))).find((x) => x.id === id)!;
+    expect(行.能挑).toBe(false);
+    const r = await 作为(销售A, () => 挑客户写入({ id: 销售A }, id, 客户A, async () => { throw new Error("不该写"); }));
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { error: string }).error).toContain("重新转发");
   });
 });

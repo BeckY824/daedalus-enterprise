@@ -217,15 +217,33 @@ export function 解微信压缩包(字节: Uint8Array): 解包结果 {
 const 时刻 = /^(\d{4})年(\d{1,2})月(\d{1,2})日 (\d{1,2}):(\d{2})$/;
 const 两位 = (s: string) => s.padStart(2, "0");
 
+
+function 按内容造条(谁: string, 时间: string, 内: string, 有附件: (名: string) => boolean): 微信条 {
+  const a = /^\[(图片|视频|文件)\] ([^\n]+)$/.exec(内);
+  const v = /^\[语音\] (\d+)"$/.exec(内);
+  const l = /^\[链接\] ([\s\S]+)$/.exec(内);
+  if (a && 有附件(a[2].trim())) return { 谁, 时间, 类: a[1] as 微信类, 文: "", 文件: 显示名(a[2]) };
+  if (v) return { 谁, 时间, 类: "语音", 文: "", 秒: Number(v[1]) };
+  if (l) return { 谁, 时间, 类: "链接", 文: l[1] };
+  return { 谁, 时间, 类: /^\[[^\]]{1,8}\]/.test(内) && !a ? "其他" : "文字", 文: 内 };
+}
+
 /**
  * 聊天记录.txt → 消息。头 = 「·昵称」且下一行是时刻，并且前一行是空行（或是第一行）：
  * 正文里空行、以「·」开头的行都不会误切。正文里手打的「[图片] xx」但压缩包里没有这个文件的，当文字。
  */
-export function 解析聊天记录(文: string, 附: { has(名: string): boolean }): 微信条[] {
+export function 解析聊天记录(文: string, 附: { has(名: string): boolean }, 缺省时间 = ""): 微信条[] {
+  文 = 文.replace(/^\uFEFF/, "");
   const 行 = 文.split(/\r?\n/);
   const 出: 微信条[] = [];
   const 是头 = (i: number) => 行[i]?.startsWith("·") && (i === 0 || 行[i - 1].trim() === "") && 时刻.test(行[i + 1]?.trim() ?? "");
   const 有附件 = (名: string) => 附.has(显示名(名));
+  // 单条转发：整份没有一个正常消息头、且以「·」开头 = 一条消息，没有昵称和时间
+  if (行.length && 文.trimStart().startsWith("·") && !行.some((_, i) => 是头(i))) {
+    const 内 = 行.join("\n").trimStart().slice(1).trim();
+    if (内) return [按内容造条("", 缺省时间, 内, 有附件)];
+    return [];
+  }
   for (let i = 0; i < 行.length; ) {
     if (!是头(i)) {
       i++;
@@ -238,13 +256,7 @@ export function 解析聊天记录(文: string, 附: { has(名: string): boolean
     while (i < 行.length && !是头(i)) 体.push(行[i++]);
     const 内 = 体.join("\n").trim();
     const 时间 = `${m[1]}-${两位(m[2])}-${两位(m[3])} ${两位(m[4])}:${m[5]}`;
-    const a = /^\[(图片|视频|文件)\] ([^\n]+)$/.exec(内);
-    const v = /^\[语音\] (\d+)"$/.exec(内);
-    const l = /^\[链接\] ([\s\S]+)$/.exec(内);
-    if (a && 有附件(a[2].trim())) 出.push({ 谁, 时间, 类: a[1] as 微信类, 文: "", 文件: 显示名(a[2]) });
-    else if (v) 出.push({ 谁, 时间, 类: "语音", 文: "", 秒: Number(v[1]) });
-    else if (l) 出.push({ 谁, 时间, 类: "链接", 文: l[1] });
-    else 出.push({ 谁, 时间, 类: /^\[[^\]]{1,8}\]/.test(内) && !a ? "其他" : "文字", 文: 内 });
+    出.push(按内容造条(谁, 时间, 内, 有附件));
   }
   return 出;
 }
@@ -330,11 +342,11 @@ export function 拼文(们: 微信条[], 图字: ReadonlyMap<string, string | nu
         if (选项.不要文字) continue;
         t = 并行(x.文);
     }
-    if (x.时间.slice(0, 10) !== 日) {
+    if (x.时间 && x.时间.slice(0, 10) !== 日) {
       日 = x.时间.slice(0, 10);
       行.push(`—— ${日} ——`);
     }
-    行.push(`${x.时间.slice(11)} ${并行(x.谁)}：${t}`);
+    行.push(x.谁.trim() ? `${x.时间.slice(11)} ${并行(x.谁)}：${t}`.trimStart() : `${x.时间.slice(11)} ${t}`.trimStart());
   }
   return 行.join("\n");
 }
