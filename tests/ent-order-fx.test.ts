@@ -336,3 +336,51 @@ describe("六、外币结算没汇率要拦（203 第 5 条）+ 解锁两个开�
     expect((await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).confirmedAt).toBeNull();
   });
 });
+
+describe("七、216 二次审后修", () => {
+  const 填 = (u: 人, 币: string, 汇率?: { rate?: unknown; reason?: unknown }, f?: unknown) => 以(u, () => 填结算({ ...u, name: u.name }, 项目id, { 结算金额: 100, 币种: 币, ...(汇率 ? { 汇率 } : {}) }, 此刻(), { now: 此刻, fetchImpl: (f ?? 挂了()) as typeof fetch, cache: undefined }));
+  beforeEach(async () => { await prisma.project.update({ where: { id: 项目id }, data: { settleCurrency: null, settleAmount: null, settleStatus: null, contractCurrency: "CNY" } }); await 开财务(true); });
+  it("1 服务端拒时都带「要手录汇率」标记：没取到 / 不知哪天 / 缺原因 / 原因太长 / 汇率不合法；a 没进订单记录也能手录一次成功", async () => {
+    await 记进订单();
+    for (const 汇率 of [undefined, { rate: 7.1 }, { rate: 7.1, reason: "x".repeat(201) }, { rate: 0, reason: "r" }]) expect(await 填(财务, "USD", 汇率)).toMatchObject({ ok: false, 需手录汇率: true });
+    await prisma.projectNodeLog.deleteMany({});
+    expect(await 填(财务, "USD")).toMatchObject({ ok: false, 需手录汇率: true });
+    expect(await 填(财务, "USD", { rate: 7.1, reason: "银行牌价" })).toMatchObject({ ok: true });
+  });
+  it("4 确认结算同事务锁住结算币种那行（人、时刻照写）；撤销解锁；开关关着不锁", async () => {
+    await 记进订单();
+    await 填(财务, "USD", { rate: 7.1, reason: "银行牌价" });
+    expect(await 以(财务, () => 确认结算({ ...财务, name: 财务.name }, 项目id, { 结算金额: 100, 币种: "USD", 底价: null }, 此刻()))).toMatchObject({ ok: true });
+    expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ confirmedById: 财务.id, confirmedAt: 此刻() });
+    expect(await 以(财务, () => 录赢单汇率(财务, 项目id, "USD", 7.3, 此刻(), 带))).toMatchObject({ ok: false });
+    await 以(管, () => 撤销确认结算({ ...管, name: 管.name }, 项目id, "原因", 此刻().getTime(), 此刻()));
+    expect(await 以(财务, () => 录赢单汇率(财务, 项目id, "USD", 7.3, 此刻(), 带))).toMatchObject({ ok: true });
+    await 以(管, () => 撤销确认结算({ ...管, name: 管.name }, 项目id, "原因", 0, 此刻()));
+    await prisma.entProjectFx.updateMany({ data: { confirmedAt: null, confirmedById: null } });
+    await prisma.project.update({ where: { id: 项目id }, data: { settleStatus: "待确认" } });
+    await 写能力开关("payment-fx", false);
+    await 以(财务, () => 确认结算({ ...财务, name: 财务.name }, 项目id, { 结算金额: 100, 币种: "USD", 底价: null }, 此刻()));
+    expect((await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).confirmedAt).toBeNull();
+  });
+  it("5 差 20% 以上仍确认：日志里记一项", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { settleCurrency: "USD" } });
+    await 记进订单(); await 补取赢单汇率(项目id, deps(server(usd)));
+    const 自动 = val(usd, FRI);
+    await 以(财务, () => 录赢单汇率(财务, 项目id, "USD", 自动 * 2, 此刻(), { 原因: "合同约定", 确认差大: true }));
+    const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { action: "order-fx-confirm", entityId: 项目id } });
+    expect(JSON.parse(日志.detail ?? "{}").差大仍确认).toBe(true);
+  });
+  it("6 重取：没有没录的就不报「还没公布」（后台刚取到）", async () => {
+    await 记进订单();
+    await prisma.project.update({ where: { id: 项目id }, data: { settleCurrency: "USD" } });
+    await 补取赢单汇率(项目id, deps(server(usd)));
+    expect(await 以(财务, () => 重取赢单汇率(财务, 项目id, deps(挂了())))).toMatchObject({ ok: true, 取到: true });
+  });
+  it("7 同表手录了、这次又自动取到：用手录的，话里说当天中间价", async () => {
+    await 记进订单();
+    const r = await 填(财务, "USD", { rate: 7.1, reason: "银行牌价" }, server(usd));
+    expect(r).toMatchObject({ ok: true });
+    expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ rate: 7.1, source: "manual" });
+    expect((r as { 汇率话?: string }).汇率话).toContain(String(val(usd, FRI)));
+  });
+});

@@ -32,13 +32,17 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
   const [率, set率] = useState<number | null>(null);
   const [原因, set原因] = useState("");
   const [问差, set问差] = useState<string | null>(null);
+  const [输过, set输过] = useState(false);
   const 有没录 = 汇率.行.some((r) => r.rate == null);
-  const 换开 = (币: string | null) => { set开(币); set率(null); set原因(""); set问差(null); };
+  const 换开 = (币: string | null) => { set开(币); set率(null); set原因(""); set问差(null); set输过(false); };
   async function 存(r: 赢单汇率行, 确认差大?: boolean) {
     // 只是确认自动取到的值（没改）不用填原因；手录 / 覆盖才必填
-    const 只确认 = r.rate != null && r.source === "auto" && 率 === r.rate && !赢单汇率已锁(r);
-    if (!率) return { ok: false, error: "先填汇率" };
-    const x = await 录赢单日汇率(projectId, r.currency, 率, { 原因: 只确认 ? undefined : 原因, 看到: { rate: r.rate, day: r.day }, 确认差大 });
+    // 自动取到、没锁的行：框空着也能直接确认（提交 r.rate、不要原因）；输入过又清空的不能存
+    const 直接确认 = 率 == null && !输过 && r.rate != null && r.source === "auto" && !赢单汇率已锁(r);
+    const 用率 = 直接确认 ? r.rate : 率;
+    const 只确认 = r.rate != null && r.source === "auto" && 用率 === r.rate && !赢单汇率已锁(r);
+    if (!用率) return { ok: false, error: "先填汇率" };
+    const x = await 录赢单日汇率(projectId, r.currency, 用率, { 原因: 只确认 ? undefined : 原因, 看到: { rate: r.rate, day: r.day }, 确认差大 });
     if (!x.ok) { if ("需确认差大" in x && x.需确认差大) set问差(x.error); return x; }
     换开(null);
     router.refresh();
@@ -64,10 +68,10 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
               {锁 && !汇率.能改锁定 && <span className="muted" data-tip={汇率已锁话}>已锁定　</span>}
               {可改 && 开 === r.currency && (
                 <span className="pay-fx-form">
-                  <InputNumber aria-label="赢单日汇率（1 单位外币折多少人民币）" placeholder={r.rate == null ? "1 单位外币折多少元" : `${r.rate}（自动取到的，直接保存即确认）`} min={0.0001} max={1000} precision={6} controls={false} value={率} onChange={(v) => { set率(typeof v === "number" ? v : null); set问差(null); }} />
+                  <InputNumber aria-label="赢单日汇率（1 单位外币折多少人民币）" placeholder={r.rate == null ? "1 单位外币折多少元" : r.source === "auto" && !锁 ? `${r.rate}（自动取到的，直接保存即确认）` : `${r.rate}`} min={0.0001} max={1000} precision={6} controls={false} value={率} onChange={(v) => { set率(typeof v === "number" ? v : null); set输过(true); set问差(null); }} />
                   <Input aria-label="赢单日汇率原因" placeholder="手录 / 改动要写原因" maxLength={200} value={原因} onChange={(e) => set原因(e.target.value)} />
                   {问差 && <span className="pay-fx-todo" data-testid="order-fx-ask">{问差}</span>}
-                  <SaveButton disabled={!率} 做={() => 存(r, !!问差)} 已保存="已录汇率并锁定">{问差 ? "确认用这个" : "保存并锁定"}</SaveButton>
+                  <SaveButton disabled={!率 && !(!输过 && r.rate != null && r.source === "auto" && !锁)} 做={() => 存(r, !!问差)} 已保存="已录汇率并锁定">{问差 ? "确认用这个" : "保存并锁定"}</SaveButton>
                 </span>
               )}
             </span>

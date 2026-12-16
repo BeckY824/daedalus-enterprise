@@ -144,7 +144,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
     if (!只确认 && r.rate != null && r.source === "auto" && 差得多吗(好.rate, r.rate) && !选项.确认差大) return { ok: false, error: 差得多话, 需确认差大: true };
     const 赢 = await tx.entProjectFx.updateMany({ where: { id: r.id, confirmedAt: r.confirmedAt }, data: { rate: 好.rate, source: 只确认 ? "auto" : "manual", manualReason: 只确认 ? null : 说, confirmedById: me.id, confirmedAt: 现在 } });
     if (!赢.count) return 拒(汇率已锁话);
-    await 记日志(tx, me, 直改 ? "order-fx-override" : "order-fx-confirm", p.id, `${直改 ? "改了已锁定的" : "录了"}赢单日汇率${直改 ? "" : "并锁定"}：1 ${r.currency} = ${好.rate} 元（${p.name}）`, { 币种: r.currency, 改前: { rate: r.rate, source: r.source, 已锁: 直改 }, 改后: { rate: 好.rate, source: 只确认 ? "auto" : "manual" }, 原因: 说 || null, 日: r.day }, 现在);
+    await 记日志(tx, me, 直改 ? "order-fx-override" : "order-fx-confirm", p.id, `${直改 ? "改了已锁定的" : "录了"}赢单日汇率${直改 ? "" : "并锁定"}：1 ${r.currency} = ${好.rate} 元（${p.name}）`, { 币种: r.currency, 改前: { rate: r.rate, source: r.source, 已锁: 直改 }, 改后: { rate: 好.rate, source: 只确认 ? "auto" : "manual" }, 原因: 说 || null, 日: r.day, 差大仍确认: !只确认 && r.rate != null && r.source === "auto" && 差得多吗(好.rate, r.rate) }, 现在);
     return { ok: true as const, projectId: p.id, rate: 好.rate };
   }));
 }
@@ -158,7 +158,11 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
-  const 取到 = (await 补取赢单汇率(p.id, deps)) > 0;
+  const 新取 = await 补取赢单汇率(p.id, deps);
+  // 按「还有没有没录的」给话：补取这一下没取到、但后台刚取到的也算取到
+  const 币们 = await 外币们(prisma, p.id);
+  const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));
+  const 取到 = 新取 > 0 || 币们.every((c) => 有率.has(c));
   if (!取到 && !(await 赢单日(prisma, p.id))) return 拒(不知哪天话);
   return { ok: true, 取到 };
 }
@@ -186,17 +190,18 @@ export async function 结算汇率预取(projectId: string, 币种: string, deps
  * 填结算在事务里的门（回款汇率开着才管、外币才管）：已有率放行；预取到了就落一行（自动）；没取到但同一张表里带了汇率 + 原因就落手录（不锁，确认结算时再锁）；都没有就拒。
  * 调用方在 结算写 里调，写库自己包 回款汇率写
  */
-export async function 结算汇率门(tx: Prisma.TransactionClient, me: 写人, p: { id: string; name: string }, 币种: string, 取: 预取 | null, 手录: { rate?: unknown; reason?: unknown } | undefined, 现在: Date): Promise<string | null> {
+export async function 结算汇率门(tx: Prisma.TransactionClient, me: 写人, p: { id: string; name: string }, 币种: string, 取: 预取 | null, 手录: { rate?: unknown; reason?: unknown } | undefined, 现在: Date, 提示?: { 话?: string }): Promise<string | null> {
   if (!回款汇率开着() || 币种 === 默认币种) return null;
   const 有 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 币种 } } });
   if (有?.rate != null) return null;
   const day = 有?.day || 取?.day || (await 赢单日(tx, p.id)) || "";
-  if (取?.取到) {
+  const 手录了 = !!手录 && 手录.rate != null && 手录.rate !== "";
+  if (取?.取到 && !手录了) {
     const 列 = { rate: 取.取到.rate, rateDay: 取.取到.rateDay, source: "auto", manualReason: null, day };
     await 回款汇率写(() => (有 ? tx.entProjectFx.update({ where: { id: 有.id }, data: 列 }) : tx.entProjectFx.create({ data: { projectId: p.id, currency: 币种, ...列 } })));
     return null;
   }
-  if (手录 && 手录.rate != null && 手录.rate !== "") {
+  if (手录 && 手录了) {
     const 好 = 规整赢单汇率(手录.rate);
     if ("error" in 好) return 好.error;
     const 说 = typeof 手录.reason === "string" ? 手录.reason.trim() : "";
@@ -205,12 +210,20 @@ export async function 结算汇率门(tx: Prisma.TransactionClient, me: 写人, 
     const 列 = { rate: 好.rate, rateDay: null, source: "manual", manualReason: 说, day };
     await 回款汇率写(() => (有 ? tx.entProjectFx.update({ where: { id: 有.id }, data: 列 }) : tx.entProjectFx.create({ data: { projectId: p.id, currency: 币种, ...列 } })));
     await 记日志(tx, me, "order-fx-manual", p.id, `填结算时手录了赢单日汇率：1 ${币种} = ${好.rate} 元（${p.name}）`, { 币种, 改前: { rate: null }, 改后: { rate: 好.rate, source: "manual" }, 原因: 说, 日: day }, 现在);
+    if (取?.取到 && 提示) 提示.话 = `已按你手录的汇率 ${好.rate} 保存；当天中间价是 ${取.取到.rate}`;
     return null;
   }
   return 取 && !取.day ? 不知哪天话 : 没取到话;
 }
 
 /** 确认结算的门：外币结算、两个开关都开着，没有率照拒（老数据）；不连网 */
+/** 确认结算同事务锁住结算币种那行汇率（确认人、时刻照写）；两个开关都开才锁，人民币 / 没行不动 */
+export async function 锁结算汇率(tx: Pick<Prisma.TransactionClient, "entProjectFx">, projectId: string, 币种: string | null, 人: string, 现在: Date): Promise<number> {
+  if (!回款汇率开着() || !币种 || 币种 === 默认币种) return 0;
+  const r = await 回款汇率写(() => tx.entProjectFx.updateMany({ where: { projectId, currency: 币种, rate: { not: null }, confirmedAt: null }, data: { confirmedById: 人, confirmedAt: 现在 } }));
+  return r.count;
+}
+
 export async function 确认汇率门(tx: Pick<Prisma.TransactionClient, "entProjectFx">, projectId: string, 币种: string | null): Promise<string | null> {
   if (!回款汇率开着() || !币种 || 币种 === 默认币种) return null;
   const 有 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId, currency: 币种 } } });

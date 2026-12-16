@@ -28,7 +28,7 @@ import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commi
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
 import { 已开票跟发票走话 } from "./proof-rules";
-import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率门 } from "./order-fx-db";
+import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率门, 锁结算汇率 } from "./order-fx-db";
 import type { FxDeps } from "@/lib/fx";
 import { 结算状态值 } from "./order-amount";
 import {
@@ -79,6 +79,8 @@ export type 结算成功 = 结算项目信息 & {
 export type 填结算成功 = 结算成功 & {
   /** 填的时候不会固定提成（固定只在确认、确认后补底价那一刻发生），恒 false；留着让界面和确认返回同一个形状 */
   固定了提成: boolean;
+  /** 同表手录了、这次又自动取到：用手录的，话里说当天中间价 */
+  汇率话?: string;
 };
 export type 确认结算成功 = 结算成功 & {
   /** 这次确认当场固定了提成（底价已有）；没有底价 = false，补底价那刻再固定 */
@@ -90,7 +92,7 @@ export type 撤销结算成功 = 结算成功 & {
   /** 撤销时一起退回的、因这次确认才固定的提成条数（0 或 1） */
   退回提成: number;
 };
-export type 结算结果<T> = ({ ok: true } & T) | { ok: false; error: string };
+export type 结算结果<T> = ({ ok: true } & T) | { ok: false; error: string; /** 要在界面里手录汇率 + 原因（没取到 / 不知哪天 / 缺原因 / 太长 / 不合法） */ 需手录汇率?: true };
 
 const 异常结局 = "异常状态";
 type 错 = { ok: false; error: string };
@@ -222,10 +224,11 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     const 没变 = p.settleAmount === 值.结算金额 && p.settleCurrency === 值.币种 && p.settleStatus === 结算状态值.待确认
       && (p.invoicedAmount ?? null) === (新开票 ?? null) && (!要改底价 || ((c?.basePrice ?? null) === (值.底价 ?? null) && !底价币种变));
     // 外币结算没有汇率就拦（回款汇率 + 财务管理都开着才管；取到的 / 同表手录的落一行，都在写项目之前判）
-    const 汇率错 = await 结算汇率门(tx, me, p, 值.币种, 预取, 填.汇率, 现在);
-    if (汇率错) return 拒(汇率错);
+    const 汇率提示: { 话?: string } = {};
+    const 汇率错 = await 结算汇率门(tx, me, p, 值.币种, 预取, 填.汇率, 现在, 汇率提示);
+    if (汇率错) return { ok: false as const, error: 汇率错, 需手录汇率: true as const };
     const 信息 = { name: p.name, customerId: p.customerId };
-    if (没变) return { ok: true as const, ...信息, 变了: false, 状态: 状态of(p.settleStatus), 固定了提成: false };
+    if (没变) return { ok: true as const, ...信息, 变了: false, 状态: 状态of(p.settleStatus), 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };
     // 写入条件带上刚读到的几样：就算读和写之间有别处改过，也只会改到 0 行，不会盖回去
     const 写 = await tx.project.updateMany({
       where: { id: p.id, settleAmount: p.settleAmount, settleCurrency: p.settleCurrency, settleStatus: p.settleStatus, invoicedAmount: p.invoicedAmount },
@@ -253,7 +256,7 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
         detail: JSON.stringify({ 改前: 前, 改后: 后, 负责人: p.ownerId }),
       },
     });
-    return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false };
+    return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };
   })));
 }
 
@@ -360,6 +363,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
       data: { settleStatus: 结算状态值.已确认, settleConfirmedById: me.id, settleConfirmedAt: 现在 },
     });
     if (!改.count) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false };
+    await 锁结算汇率(tx, p.id, p.settleCurrency, me.id, 现在); // 同事务锁住结算币种那行汇率（两个开关都开才锁）
     // 固定时刻 = 确认时刻（同一个 现在）：撤销时靠「固定时刻 >= 确认时刻」认出是这次确认固定的
     const 固定了 = await 固定实际提成(tx, p.id, 现在);
     const 原因 = 固定了 ? undefined : await 没固定的原因(tx, p);

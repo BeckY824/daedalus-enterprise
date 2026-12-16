@@ -1809,7 +1809,7 @@ export async function 填项目结算(projectId: string, 填: 结算填入) {
     // 页面必须带「打开时看到的」：没带 = 当对不上（防旧页面、脚本绕过去盖掉别人刚改的），由 填结算 回「填数对不上话」
     const r = await 填结算({ ...me, name: me.name }, String(projectId ?? ""), { ...填, 看到的: 填?.看到的 ?? ({ 结算金额: Number.NaN } as never) });
     if (r.ok && r.变了) { 刷新项目(projectId, r.customerId); revalidatePath("/invoicing"); }
-    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态 } : r;
+    return r.ok ? { ok: true as const, 变了: r.变了, 状态: r.状态, ...(r.汇率话 ? { 汇率话: r.汇率话 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
 

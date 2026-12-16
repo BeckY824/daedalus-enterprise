@@ -112,7 +112,7 @@ export function 钱组行(c: 金额格上下文) {
             存={(v) => 存钱格("合同金额", v)}
             编辑器={钱编辑器("合同金额")}
           />
-          <折人民币后缀 们={p.合同卡?.合计.length ? p.合同卡.合计.map((x) => ({ 币: x.币种, 数: x.数 })) : 钱.contractAmount != null ? [{ 币: 钱.contractCurrency ?? 默认币种, 数: 钱.contractAmount }] : []} 汇率={p.结算?.赢单汇率} testid="proj-contract-rmb" />
+          <折人民币后缀 们={p.合同卡?.合计.length ? p.合同卡.合计.map((x) => ({ 币: x.币种, 数: x.数 })) : 钱.contractAmount != null ? [{ 币: 钱.contractCurrency ?? p.currency ?? 默认币种, 数: 钱.contractAmount }] : []} 汇率={p.结算?.赢单汇率} testid="proj-contract-rmb" />
         </div>
         {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
           <div key={列} {...资料行()}>

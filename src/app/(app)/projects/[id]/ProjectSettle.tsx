@@ -21,7 +21,6 @@ import { 已开票只读格 } from "./ProjectInvoiceCard";
 import { 发票卡落点 } from "@/lib/project/proof-card";
 import { 定位到模块 } from "./ProjectFillRequired";
 import { 折人民币后缀 } from "./OrderFx";
-import { 没取到话 } from "@/lib/project/order-fx";
 import { 填项目结算, 确认项目结算, 撤销项目结算确认, 改项目已开票金额 } from "../actions";
 import { 存项目底价 } from "../commission-actions";
 
@@ -53,12 +52,14 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   // 外币结算自动没取到汇率时，同一张表里手填汇率 + 原因，一次提交
   const [汇率值, set汇率值] = useState<number | null>(null);
   const [汇率说, set汇率说] = useState("");
+  // 服务端拒时带「要手录汇率」标记就显示汇率 + 原因两格，显示后留到关弹窗或换币种
+  const [要手录, set要手录] = useState(false);
   const 金额有 = 金额值 === undefined ? 结算.金额 : 金额值;
   const 币 = 币值 ?? 结算.币种 ?? 默认结算币种;
   const 开票有 = 开票值 === undefined ? 结算.已开票金额 : 开票值;
   const 底价有 = 底价值 === undefined ? 底价预填(结算.底价, 币) : 底价值;
   const 重填话 = 底价值 === undefined ? 底价重填话(结算.底价, 币) : null;
-  const 开填 = () => { set金额值(undefined); set币值(undefined); set开票值(undefined); set底价值(undefined); set填错(""); set汇率值(null); set汇率说(""); set填开(true); };
+  const 开填 = () => { set金额值(undefined); set币值(undefined); set开票值(undefined); set底价值(undefined); set填错(""); set汇率值(null); set汇率说(""); set要手录(false); set填开(true); };
   // 出错（被别人确认 / 撤销 / 补过底价、离开订单阶段、断网）：刷新一次拿最新数，框里已填的留着
   const 出错 = (话: string, 放: (s: string) => void) => { 放(话); router.refresh(); };
   const 存 = () => void 跑("填", async () => {
@@ -75,9 +76,10 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       ...(底价能写 && 底价值 !== undefined ? { 底价: 底价值 } : {}),
       ...(汇率值 != null ? { 汇率: { rate: 汇率值, reason: 汇率说 } } : {}),
     });
-    if (!r.ok) { 出错(r.error, set填错); return; }
+    if (!r.ok) { if ("需手录汇率" in r && r.需手录汇率) set要手录(true); 出错(r.error, set填错); return; }
     set填开(false);
     if (r.变了) message.success("已保存，等确认"); else message.info("和现在一样，没有变化");
+    if ("汇率话" in r && r.汇率话) message.info(r.汇率话);
     router.refresh();
   });
 
@@ -199,7 +201,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       <Modal rootClassName="proj-settle-modal" open={填开} title={结算.金额 == null ? "填结算" : "改结算"} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
         <div className="proj-settle-form">
           <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} /></label>
-          <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => set币值(v)} style={满宽} /></label>
+          <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => { set币值(v); set汇率值(null); set汇率说(""); set要手录(false); }} style={满宽} /></label>
           {发票只读 ? <p className="muted" data-testid="proj-settle-invoiced-ro">已开票金额取自发票合计，要改请到发票卡</p> : <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>}
           {结算.底价 && (
             <label>{底价名(true)}（{币}）
@@ -209,7 +211,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
             </label>
           )}
           {开票超可开票(开票有, 结算.可开票金额, 结算.已开票币种, 结算.可开票币种 ?? 结算.已开票币种) && <p className="muted" data-testid="proj-settle-over-tip">{开票超可开票话}</p>}
-          {填错.startsWith(没取到话.slice(0, 6)) && (
+          {要手录 && (
             <div data-testid="proj-settle-fx-manual">
               <label>汇率（1 {币} 折多少元）<InputNumber aria-label="手动汇率" min={0.0001} max={1000} precision={6} controls={false} value={汇率值} onChange={(v) => set汇率值(typeof v === "number" ? v : null)} style={满宽} /></label>
               <label>手动录汇率的原因<Input aria-label="手动汇率原因" maxLength={200} value={汇率说} onChange={(e) => set汇率说(e.target.value)} /></label>

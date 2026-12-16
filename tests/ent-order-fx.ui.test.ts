@@ -62,4 +62,19 @@ describe("赢单日汇率录入框", () => {
     expect((调用[1][3] as { 原因?: string }).原因).toBe("客户合同约定");
     await page.close();
   });
+  it("自动取到、没锁的行：框空着直接确认，提交自动值、不带原因；输入过又清空的不能存", async () => {
+    const page = await open();
+    await page.getByTestId("order-fx-USD").getByRole("button", { name: "确认汇率" }).click();
+    await page.getByRole("button", { name: "保存并锁定" }).click();
+    await page.getByTestId("order-fx-USD").getByRole("button", { name: "确认汇率" }).waitFor();
+    const 调用 = await page.evaluate(() => (window as unknown as { __录: unknown[][] }).__录);
+    expect(调用).toHaveLength(1);
+    expect(调用[0][2]).toBe(7.1);
+    expect((调用[0][3] as { 原因?: string }).原因).toBeUndefined();
+    await page.getByTestId("order-fx-USD").getByRole("button", { name: "确认汇率" }).click();
+    await 框(page).fill("9");
+    await 框(page).fill("");
+    expect(await page.getByRole("button", { name: "保存并锁定" }).isDisabled()).toBe(true);
+    await page.close();
+  });
 });
