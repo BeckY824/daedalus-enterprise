@@ -110,8 +110,10 @@ it("守卫：「结算底价」只写在 settle-names.ts（搜索关键词表里
 
 it("守卫：财务管理关着时详情页只在有「结算」数据才摆结算块（没传 = 不摆），叫法一律经 预计金额名 / 底价名 取", () => {
   const 详情 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/ProjectDetail.tsx"), "utf8");
-  expect(详情).toContain("p.结算?.订单 && <ProjectSettle");
-  expect(详情).toContain("预计金额名(!!p.结算)");
+  // 1217A-179：结算块和预计成交金额行搬进 ProjectAmountCard.tsx
+  const 总览 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/ProjectAmountCard.tsx"), "utf8");
+  expect(总览).toContain("!p.结算?.订单) return null;\n  return <ProjectSettle");
+  expect(总览).toContain("预计金额名(!!p.结算)");
   expect(详情).toContain("底价名(!!p.结算, p.结算?.订单)");
   const 载 = fs.readFileSync(path.join(源, "app/(app)/projects/[id]/load.ts"), "utf8");
   // 创建人只读视图不给结算；关着时 结算格of 返回 undefined

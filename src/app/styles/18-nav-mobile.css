@@ -48,6 +48,26 @@
 .ls-release-gap { margin-bottom: 12px; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
+.ls-release-sub { display: none; }
+/* 两张表的列宽（T-0444）：列上不写行内宽度，宽屏（≥768）固定列宽 + 省略号，窄屏（≤767）自适应并藏次要列，页面不横滚 */
+@media (min-width: 768px) {
+  .ls-release-main thead th:nth-child(2) { width: 110px; }
+  .ls-release-main thead th:nth-child(3) { width: 70px; }
+  .ls-release-main thead th:nth-child(4) { width: 220px; }
+  .ls-release-main thead th:nth-child(5) { width: 140px; }
+  .ls-release-main thead th:nth-child(6), .ls-release-main thead th:nth-child(7) { width: 150px; }
+  .ls-release-log thead th:nth-child(1) { width: 110px; }
+  .ls-release-log thead th:nth-child(2) { width: 140px; }
+  .ls-release-log thead th:nth-child(n+3) { width: 90px; }
+}
+/* 窄屏：审批表藏 类型 / 退回原因 / 申请时间（原因和时间在名称格第二行），退回记录表藏 其中客户 / 其中项目 */
+@media (max-width: 767px) {
+  .ls-release-main thead th:nth-child(2) { width: 72px; }
+  .ls-release-main thead th:nth-child(7) { width: 132px; }
+  .ls-release-main :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)),
+  .ls-release-log :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
+  .ls-release-main .ls-release-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+}
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
 .profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); outline: none; }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }

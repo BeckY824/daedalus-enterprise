@@ -318,7 +318,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 批 = 读批次(sp.batch);
   const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
   // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算），条数 = 数据页那个数；没启用（起算没设）不加
-  const 起算名单 = 起算 ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
+  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给

@@ -1,7 +1,7 @@
 /**
  * 首页 AI 确认卡 · 重名候选的「忙」状态（1216 审后改 1）：
  *   - 候选还没取回：「确认」禁用；候选取失败：放开并写一句「没查到有没有重名」
- *   - 点了另一位、正在取现值：「确认」禁用；取不到现值：写「没换成，还是原来那位」，不静默
+ *   - 点了另一位、正在取现值：「确认」禁用；取不到现值：写「没换，仍写原来那位」，不静默
  *   - 连点两位：以最后点的为准，先点的那位后回来也不许盖掉
  * 候选 / 现值两个服务端调用换成页面里手动放行的承诺，不连库。数据全是编造的，不涉及日期。
  */
@@ -95,7 +95,7 @@ it("点了另一位、正在取现值：确认禁用；取不到现值：写明�
     await page.waitForFunction(() => (window as never as { __q: { 现值: unknown[] } }).__q.现值.length === 1);
     await expect.poll(() => 确认禁用(page)).toBe(true);
     await 放行(page, "现值", 0, null);
-    await page.getByText("没换成，还是原来那位").waitFor();
+    await page.getByText("没换，仍写原来那位").waitFor();
     expect(await 确认禁用(page)).toBe(false);
     expect(await page.locator("[data-testid=prop-cand-now]").innerText()).toContain("NO.00001");
   } finally { await page.close(); }
