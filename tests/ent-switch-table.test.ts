@@ -107,3 +107,14 @@ describe("话术库开关说明不再写「全员」（1212A-65b）", () => {
     expect(段).toContain("销售要另外勾进名单");
   });
 });
+
+describe("市场判定开关说明（T-0449）", () => {
+  it("说明写「多两列」、列名 MQL 合格率 / SQL 有效率，并写明兼职不用判", () => {
+    const w = 开关of.market_judge.what;
+    expect(w).toContain("渠道页多两列");
+    expect(w).toContain("「MQL 合格率」");
+    expect(w).toContain("「SQL 有效率」");
+    expect(w).not.toContain("多一列");
+    expect(w).toContain("兼销售或销售管理的不用判");
+  });
+});

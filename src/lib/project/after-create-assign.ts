@@ -13,6 +13,7 @@ import { 待分配停线索验证 } from "./first-node-db";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 是市场成员of } from "@/lib/enterprise/org-core";
 import { 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
@@ -155,5 +156,5 @@ export async function 新建分配方式数据(me: 我): Promise<{ 分配方式�
   // 按区域：市场成员（按岗位：市场管理、渠道运营，X-141 ②）选自动分配时业务线不用选，按客户区域定（P-转-26）
   const 按区域 = 按区域分配(角色们);
   const 表 = await 新建指定候选表(me, org);
-  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 算市场(角色们, 部门市场) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org), 指定候选表: 表, 暂停候选表: 表 ? await 指定方向暂停灰显表(org) : null };
+  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 是市场成员of(org, me.id) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org), 指定候选表: 表, 暂停候选表: 表 ? await 指定方向暂停灰显表(org) : null };
 }
