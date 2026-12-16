@@ -1522,6 +1522,19 @@ export default function ProjectDetail({
   // 项目金额总览卡（1217A-179）：「财务管理」开着才摆，把金额行收到一张卡里；关着时这些行还在原位置（行函数两边共用，逻辑在 ProjectAmountCard.tsx）
   const 卡开 = 摆金额总览卡(p);
   const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱, 钱展开, set钱展开, 结算请求 };
+  const 金额核实行 = !p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+    <div {...资料行()} data-testid="proj-amount-pending">
+      <span {...键}>金额核实</span>
+      {p.金额待核.待核
+        ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
+        : <span className="proj-one">—</span>}
+      {p.金额待核.能切 && (
+        <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
+          {p.金额待核.待核 ? "取消待核" : "标为待核"}
+        </Button>
+      )}
+    </div>
+  );
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1623,20 +1636,7 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      {卡开 ? <ProjectAmountCard c={金额格} /> : 预计成交行(金额格)}
-      {!p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
-        <div {...资料行()} data-testid="proj-amount-pending">
-          <span {...键}>金额核实</span>
-          {p.金额待核.待核
-            ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
-            : <span className="proj-one">—</span>}
-          {p.金额待核.能切 && (
-            <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
-              {p.金额待核.待核 ? "取消待核" : "标为待核"}
-            </Button>
-          )}
-        </div>
-      )}
+      {卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : <>{预计成交行(金额格)}{金额核实行}</>}
       {p.企业版 && p.成交钱 && (
         <>
           {!卡开 && 钱组行(金额格)}

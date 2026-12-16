@@ -208,26 +208,96 @@ describe("项目金额总览卡", () => {
     } finally { await page.close(); }
   }, 120_000);
 
-  it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用结算金额再用合同金额", async () => {
+  it("回款%：同币种照算（超过 100% 照实写）、不同币种写「—」、没分母写「—」、分母先用已确认的结算金额再用合同金额", async () => {
     const { page, errors } = await open();
     try {
       const 百分 = async (x: object) => { await 摆(page, { ...角色们.总管理.数据, ...x }); return (await page.getByTestId("proj-pay-pct").innerText()).trim(); };
-      // 回款合计 50000；结算金额 100000 → 50%
-      expect(await 百分({})).toBe("50%");
-      // 结算金额没有（订单阶段之前），用合同金额 80000 → 62.5%
-      expect(await 百分({ 结算: { ...结算基, 金额: null } })).toBe("62.5%");
+      const 确 = { ...结算基, 状态: "已确认" };
+      // 回款合计 50000；结算金额待确认不当分母 → 用合同金额 80000 → 62.5%
+      expect(await 百分({})).toBe("62.5%");
+      // 已确认的结算金额 100000 → 50%
+      expect(await 百分({ 结算: 确 })).toBe("50%");
+      // 结算金额没有，用合同金额 80000 → 62.5%
+      expect(await 百分({ 结算: { ...确, 金额: null } })).toBe("62.5%");
       // 超过 100%
-      expect(await 百分({ 结算: { ...结算基, 金额: 25000 } })).toBe("200%");
+      expect(await 百分({ 结算: { ...确, 金额: 25000 } })).toBe("200%");
       // 币种不同：结算美元，回款人民币
-      expect(await 百分({ 结算: { ...结算基, 币种: "USD" } })).toBe("—");
+      expect(await 百分({ 结算: { ...确, 币种: "USD" } })).toBe("—");
       expect(await page.getByTestId("proj-pay-pct").getAttribute("data-tip")).toBe("币种不同，不计算百分比");
       // 回款里混了两种币
       expect(await 百分({ 回款们: [...回款们, { id: "r3", paidAt: "2000-01-04", currency: "USD", amount: 10, createdAt: "2000-01-04T00:00:00.000Z", userName: "财务甲" }] })).toBe("—");
       // 没分母：结算金额、合同金额都没填
-      expect(await 百分({ 结算: { ...结算基, 金额: null }, 成交钱: { ...成交钱, contractAmount: null } })).toBe("—");
-      // 没有回款：不摆百分比，当前回款写「—」
+      expect(await 百分({ 结算: { ...确, 金额: null }, 成交钱: { ...成交钱, contractAmount: null } })).toBe("—");
+      expect(await page.getByTestId("proj-pay-pct").getAttribute("data-tip")).toBe("结算金额和合同金额都没填，不算回款%");
+      // 已确认结算的币种没填：照实写，不说「都没填」
+      expect(await 百分({ 结算: { ...确, 币种: null } })).toBe("—");
+      expect(await page.getByTestId("proj-pay-pct").getAttribute("data-tip")).toBe("结算币种没填，不算回款%");
+      // 不在订单阶段：库里留着的已确认结算不当分母（用合同金额 → 62.5%）
+      expect(await 百分({ phase: "商机", 结算: { ...确, 订单: false } })).toBe("62.5%");
+      // 没有回款：不摆百分比、也不摆「回款卡」跳转，当前回款写「—」
       await 摆(page, { ...角色们.总管理.数据, 回款们: [] });
       expect(await page.getByTestId("proj-pay-pct").count()).toBe(0);
+      expect(await page.getByTestId("proj-pay-jump").count()).toBe(0);
+      await 摆(page, { ...角色们.总管理.数据 });
+      expect(await page.getByTestId("proj-pay-jump").count()).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
+  it("回款%：多份生效合同币种多于 1 种、又没有已确认的结算 = 「—」＋悬停「币种不同」；有已确认结算不受影响", async () => {
+    const { page, errors } = await open();
+    try {
+      const 卡 = (合计: { 币种: string; 数: number }[]) => ({ projectId: "p1", 合同们: [], 合计, 能写: false, 结算已确认: false, 项目格: { 数: null, 币: null } });
+      const 两币 = 卡([{ 币种: "CNY", 数: 80000 }, { 币种: "USD", 数: 10000 }]);
+      const 读 = async (x: object) => { await 摆(page, { ...角色们.总管理.数据, ...x }); const g = page.getByTestId("proj-pay-pct"); return [(await g.innerText()).trim(), await g.getAttribute("data-tip")]; };
+      // 回款 50000，合同主币种 80000：改前会写 62.5%（美元那份一分没回）
+      expect(await 读({ 合同卡: 两币 })).toEqual(["—", "币种不同，不计算百分比"]);
+      expect((await 读({ 合同卡: 卡([{ 币种: "CNY", 数: 80000 }]) }))[0]).toBe("62.5%");
+      expect((await 读({ 合同卡: 两币, 结算: { ...结算基, 状态: "已确认" } }))[0]).toBe("50%");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 120_000);
+
+  it("回款%那格不收缩、不省略：1280、1440 宽 + 十位数美元，格内 scrollWidth ≤ clientWidth；三种币并列时「—」看得见；390 宽不横滚", async () => {
+    const 币们 = [["USD", 1234567890.12], ["CNY", 234567.89], ["EUR", 99999.5]] as const;
+    const 大回款 = [{ id: "r1", paidAt: "2000-01-02", currency: "USD", amount: 1234567890.12, createdAt: "2000-01-02T00:00:00.000Z", userName: "财务甲" }];
+    const 三币回款 = 币们.map(([c, n], i) => ({ id: `r${i}`, paidAt: "2000-01-02", currency: c, amount: n, createdAt: "2000-01-02T00:00:00.000Z", userName: "财务甲" }));
+    const 美元数据 = { ...角色们.总管理.数据, 成交钱: { ...成交钱, contractAmount: 1234567890.12, contractCurrency: "USD" }, 结算: { ...结算基, 状态: "已确认", 金额: 1234567890.12, 币种: "USD" }, 回款们: 大回款 };
+    for (const 宽 of [1280, 1440, 390]) {
+      const { page, errors } = await open(宽);
+      try {
+        for (const [数据, 期望] of [[美元数据, "100%"], [{ ...美元数据, 回款们: 三币回款 }, "—"]] as const) {
+          await 摆(page, 数据);
+          const 格 = page.getByTestId("proj-pay-pct");
+          await 格.waitFor();
+          expect((await 格.innerText()).trim()).toBe(期望);
+          expect(await 格.evaluate((e) => ({ 溢出: e.scrollWidth > e.clientWidth, 缩: e.getBoundingClientRect().width < 10 }))).toEqual({ 溢出: false, 缩: false });
+          // 格内文字完整可见（没被省略号截断）
+          expect(await 格.evaluate((e) => getComputedStyle(e).textOverflow)).not.toBe("ellipsis");
+        }
+        const 窗 = await page.evaluate(() => ({ 文档: document.documentElement.scrollWidth, 窗: window.innerWidth }));
+        expect(窗.文档).toBeLessThanOrEqual(窗.窗);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 120_000);
+
+  it("金额核实那行紧跟预计成交金额（开着：在卡里预计成交下面；关着：位置不变，也在预计成交下面），可见可改不变", async () => {
+    const { page, errors } = await open();
+    try {
+      const 序 = () => page.locator(".proj-info-k, [data-testid=proj-amount-pending] > span:first-child").evaluateAll((es) => es.map((e) => (e.textContent ?? "").trim()).filter((t) => t === "预计成交金额" || t === "金额" || t === "金额核实"));
+      const 核 = { 待核: true, 能切: true };
+      await 摆(page, { ...角色们.总管理.数据, 金额待核: 核 });
+      expect(await 序()).toEqual(["预计成交金额", "金额核实"]);
+      // 紧挨着：预计成交金额行的下一行就是金额核实
+      expect(await page.getByTestId("proj-amount-pending").evaluate((e) => (e.previousElementSibling?.textContent ?? "").startsWith("预计成交金额"))).toBe(true);
+      expect(await page.getByTestId("proj-amount-pending-toggle").innerText()).toContain("取消待核");
+      await 摆(page, { ...角色们.总管理.数据, 金额待核: { 待核: false, 能切: false } });
+      expect(await page.getByTestId("proj-amount-pending").count()).toBe(0);
+      // 关着（没有结算）
+      await 摆(page, { ...去结算(角色们.总管理.数据), 金额待核: 核 });
+      expect(await 序()).toEqual(["金额", "金额核实"]);
+      expect(await page.getByTestId("proj-amount-pending").evaluate((e) => (e.previousElementSibling?.textContent ?? "").startsWith("金额"))).toBe(true);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 120_000);

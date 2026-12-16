@@ -14,7 +14,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
 import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 开票比字 } from "@/lib/project/settle-view";
-import { 回款百分比, 回款比没算话, 选回款分母 } from "@/lib/project/payment-pct";
+import { 回款比, 回款比没算话 } from "@/lib/project/payment-pct";
 import type { 钱格值 } from "@/lib/project/inline-edit";
 import type { 已开票格 } from "@/lib/project/invoiced-words";
 import type { 项目详情 } from "./ProjectDetail";
@@ -151,26 +151,24 @@ export function 已开票行({ p, 资料行, 键, 忙, 问已开票, 全见入�
   return <ProjectInvoicedRow 格={p.已开票} 发票跳={p.凭证卡?.发票卡.有有效发票 ? () => 定位到模块(发票卡落点) : undefined} 忙={忙} 问={问已开票} 行属性={资料行()} 键={键} 全见入口={全见入口} />;
 }
 
-/** 当前回款；总览卡里后面跟回款%（分母 = 结算金额优先，没有用合同金额；同币种才算，不同币种写「—」，超过 100% 照实写） */
+/** 当前回款；总览卡里后面跟回款%（分母 = 已确认的结算金额优先，没有用合同金额（口径同订单展示金额）；同币种才算，不同币种写「—」，超过 100% 照实写） */
 export function 回款行(c: 金额格上下文, 带比 = false) {
   const { p, 资料行, 键, 待填 } = c;
   if (!p.企业版 || !p.成交钱 || p.钱不给 || !p.回款们) return null;
   const 们 = p.回款们;
-  const 比 = 带比 && 们.length ? (() => {
-    const 母 = 选回款分母(
-      p.结算 ? { 数: p.结算.金额, 币: p.结算.币种 } : null,
-      { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 },
-    );
-    return 回款百分比(们, 母);
-  })() : null;
+  const 比 = 带比 && 们.length ? 回款比(们, {
+    结算: p.结算 ?? null,
+    合同: { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 },
+    合同合计币种数: p.合同卡?.合计.length,
+  }) : null;
   return (
     <div {...资料行()}>
       <span {...键}>当前回款</span>
       {们.length ? 钱字(合计文字(按币种合计(们, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}
       {比 && (
-        <span className="proj-one muted" data-testid="proj-pay-pct" data-tip={比.比 == null && 比.因 ? 回款比没算话[比.因] : "回款% = 当前回款 ÷ 结算金额（没有结算金额用合同金额）"}>{比.比 == null ? 空值符 : 开票比字(比.比)}</span>
+        <span className="proj-pay-pct muted" data-testid="proj-pay-pct" data-tip={比.比 == null && 比.因 ? 回款比没算话[比.因] : "回款% = 当前回款 ÷ 已确认的结算金额（没有用合同金额）"}>{比.比 == null ? 空值符 : 开票比字(比.比)}</span>
       )}
-      {带比 && <Button type="link" size="small" className="pi-jump" data-testid="proj-pay-jump" aria-label="去回款卡" onClick={() => 定位到模块(回款落点)}>回款卡</Button>}
+      {带比 && 们.length > 0 && <Button type="link" size="small" className="pi-jump" data-testid="proj-pay-jump" aria-label="去回款卡" onClick={() => 定位到模块(回款落点)}>回款卡</Button>}
     </div>
   );
 }
@@ -189,7 +187,8 @@ function 提成总额行({ p, 资料行, 键 }: 金额格上下文) {
   );
 }
 
-export default function ProjectAmountCard({ c }: { c: 金额格上下文 }) {
+/** 预计后 = 紧跟预计成交金额摆的一行（金额核实，详情页给；12-16 审后挪回预计成交金额下面） */
+export default function ProjectAmountCard({ c, 预计后 }: { c: 金额格上下文; 预计后?: ReactNode }) {
   const 钱组 = 钱组行(c);
   const 结算 = 结算块行(c, 钱组);
   return (
@@ -197,6 +196,7 @@ export default function ProjectAmountCard({ c }: { c: 金额格上下文 }) {
       <div className="proj-one"><strong>项目金额总览</strong></div>
       {提成总额行(c)}
       {预计成交行(c)}
+      {预计后}
       {结算 ?? 钱组}
       {已开票行(c)}
       {回款行(c, true)}
