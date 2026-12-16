@@ -566,7 +566,7 @@ async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 
   const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, 项目: 判 };
   新.勾 = 项们of({ ...新, 勾: undefined as never }).map((i) => i.键).concat(新.去文字 ? [] : ["text"]);
   const 旧 = JSON.parse(draftJson ?? "{}") as Record<string, unknown>;
-  const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 行.draftJson }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
+  const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft" }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
   if (换.count === 0) return { 败: 页面在写话 };
   return { 态: 新 };
 }
