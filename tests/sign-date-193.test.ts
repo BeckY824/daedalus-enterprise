@@ -29,7 +29,7 @@ const 年 = 2001, 过去年 = 年; // 取数按真实「现在」封顶（report
 const 北京日 = (y: number, m: number, d: number) => new Date(`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}T00:00:00+08:00`);
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 let 管: 人, 甲: 人, 乙: 人, 经理: 人, 客户: string;
-let 有留痕无日, 有留痕早填, 老填, 老没填, 老异常, 老隐藏: string;
+let 有留痕无日 = "", 有留痕早填 = "", 老填 = "", 老没填 = "", 老异常 = "", 老隐藏 = "";
 
 const 造人 = async (key: string, name: string, role: string, bizRole: string): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });

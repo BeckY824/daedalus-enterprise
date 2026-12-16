@@ -7,8 +7,8 @@
 import { DatabaseSync } from "node:sqlite";
 import { 备注签订日期 } from "../src/lib/report-query";
 
-export function 数一数(备注们: readonly (string | null)[]): { 订单未填: number; 认得出: number; 认不出: number } {
-  const 认得出 = 备注们.filter((r) => 备注签订日期(r) !== null).length;
+export function 数一数(备注们: readonly (string | null)[], 现在: Date = new Date()): { 订单未填: number; 认得出: number; 认不出: number } {
+  const 认得出 = 备注们.filter((r) => 备注签订日期(r, 现在) !== null).length;
   return { 订单未填: 备注们.length, 认得出, 认不出: 备注们.length - 认得出 };
 }
 
