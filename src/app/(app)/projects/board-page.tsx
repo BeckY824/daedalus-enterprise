@@ -58,8 +58,8 @@ export async function 项目页(me: SessionUser, 原: 项目页参数, 客户页
     const 圈 = typeof sp.ownerId === "string" && sp.ownerId ? await 首页卡的人(me) : undefined;
     const 人 = typeof sp.ownerId === "string" && sp.ownerId ? (圈 === undefined || 圈.includes(sp.ownerId) ? sp.ownerId : []) : undefined;
     const 批 = 读批次(sp.batch);
-    没填 = await 数没填签约两类(me, { 本月赢单: new Date(), ...(人 !== undefined ? { 人 } : {}), 批 });
-    没填链接 = { ...(typeof 人 === "string" ? { ownerId: 人 } : {}), ...(批 ? { batch: 批次参数(批) } : {}), ...(await 读统计起算日() ? { ss: true } : {}) };
+    没填 = await 数没填签约两类(me, { 本月赢单: new Date(), ...(人 !== undefined ? { 人 } : {}), 批, 按起算: sp.ss === "1" });
+    没填链接 = { ...(typeof 人 === "string" ? { ownerId: 人 } : {}), ...(批 ? { batch: 批次参数(批) } : {}), ...(sp.ss === "1" && (await 读统计起算日()) ? { ss: true } : {}) };
   }
   const 赢单注 = 没填 ? <UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} /> : null;
   const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;

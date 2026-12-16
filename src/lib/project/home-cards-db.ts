@@ -113,13 +113,13 @@ export async function 数未填签约日期(user: { id: string; role: string }, 
  *   没算：在订单、没填、也没有进订单记录的（业绩没数，= 数未填签约日期 的 N 但按页面选的人和批次）。
  * 人 = 页面选的人 / 一圈人（不给 = 本人可见的那一圈）；批 = 页面选的导入批次。
  */
-export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date }): Promise<{ 暂按: number; 没算: number }> {
+export async function 数没填签约两类(user: { id: string; role: string }, o: { 人?: string | readonly string[]; 批?: 批次筛 | null; 段?: { gte: Date; lte: Date }; 本月赢单?: Date; /** 按不按起算日截；不给 = 截（数据页）。项目页本月赢单跟名单的 sp.ss（269） */ 按起算?: boolean }): Promise<{ 暂按: number; 没算: number }> {
   return 统计按未收窄范围算(async () => {
     const 人 = o.人 ?? (await 首页卡的人(user));
     // 257-1：圈里一个人都没有（空数组）= 谁的都不数；OR:[] 放进 AND 会被 Prisma 当没有条件、数成看得到的全部
     if (typeof 人 !== "string" && 人 !== undefined && 人.length === 0) return { 暂按: 0, 没算: 0 };
     // 257-2：设了数据核算起始时间，两类都按建档日截（和点开的名单带 ss=1 同一个条件）；没设 = undefined、逐字不变
-    const 起算 = await 统计起算条件();
+    const 起算 = o.按起算 === false ? undefined : await 统计起算条件();
     const 圈: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [typeof 人 === "string" ? { ownerId: 人 } : { OR: [...人].map((id) => ({ ownerId: id })) }];
     const 批 = 批次条件(o.批);
     const 共 = [...圈, ...(批 ? [批] : []), ...(起算 ? [起算] : [])];
