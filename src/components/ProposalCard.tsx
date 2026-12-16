@@ -324,8 +324,8 @@ export default function ProposalCard({
   // E-843：状态条与固化逐字一致——AI 沟通卡（add_followup）停顿后问服务端「和同客户上一条一字不差吗」（只回布尔）
   const 复制 = useSameCustomerCopy(读同客户上一条, 跟进客户, draft.kind === "add_followup" ? draft.content : null);
   // 首页 AI 项目沟通卡（project_followup）同一套（11-26 班车审查）：开关开着时卡上就拦，不再先能点、服务端再退；量的是交上去的那段（旧卡的卡点描述并进内容）
-  const 跟进无意义 = 判定.拦 && (draft.kind === "add_followup" ? 判沟通无意义(draft.content, draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 }).无意义
-    : draft.kind === "project_followup" && 判沟通无意义(并进描述(draft.content, draft.卡点描述), draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛 }).无意义);
+  const 跟进无意义 = 判定.拦 && (draft.kind === "add_followup" ? 判沟通无意义(draft.content, draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 整词已启用: 判定.整词已启用 }).无意义
+    : draft.kind === "project_followup" && 判沟通无意义(并进描述(draft.content, draft.卡点描述), draft.type, { 占位词: 判定.占位词, 敷衍词: 判定.敷衍词, 门槛: 判定.门槛, 整词已启用: 判定.整词已启用 }).无意义);
 
   /** 真正要提交的那张卡：逐项时只带勾上的那几项 */
   const 要提交的 = useMemo<Proposal>(() => 只留选中的改动(draft, 勾了), [draft, 勾了]);

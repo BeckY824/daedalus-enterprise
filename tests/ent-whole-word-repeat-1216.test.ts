@@ -1,6 +1,6 @@
 /** T-0460 审后修 1：整词重复只判短单元反复凑字，长句 / 一遍就够门槛的不误伤。时钟注入。 */
 import { describe, it, expect } from "vitest";
-import { 无效沟通原因of, 默认占位词, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
+import { 无效沟通原因of, 默认占位词, 判沟通无意义, 首条状态of, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
 
 const 起 = new Date(1_000_000_000_000);
 const 之后 = new Date(起.getTime() + 60_000);
@@ -24,5 +24,19 @@ describe("整词重复不误伤正常话", () => {
   });
   it.each(["测试".repeat(5), "跟进客户".repeat(3), "test ".repeat(5), "test-test-test-test-test"])("%s 仍判整词重复", (s) => {
     expect(判(s)).toBe("整词重复");
+  });
+});
+
+describe("审后修 5：灰字提示认整词已启用（照二期敷衍词的做法）", () => {
+  const 门槛 = { 字: 10, 词: 5 };
+  it("客户端带 整词已启用 才在填写时判整词重复；没带不判", () => {
+    const 内容 = "测试".repeat(6);
+    expect(判沟通无意义(内容, "PHONE", { 门槛, 整词已启用: true }).种).toBe("整词重复");
+    expect(判沟通无意义(内容, "PHONE", { 门槛 }).种).toBeNull();
+  });
+  it("状态行：整词重复说「同一个词反复凑数」，不再误说成复制", () => {
+    const 状 = 首条状态of("测试".repeat(6), "PHONE", { 门槛, 整词已启用: true });
+    expect(状.算).toBe(false);
+    expect(状.话).toBe("同一个词反复凑数，不算");
   });
 });
