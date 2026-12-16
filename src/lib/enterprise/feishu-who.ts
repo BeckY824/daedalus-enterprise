@@ -176,7 +176,7 @@ export async function 宽松命中(我id: string, 昵称: string): Promise<strin
 
 /** 文中他客专用：联系人称呼（王先生 / 王小姐 / 王厂长 / 张主任 / 采购部 这类）不当强名；真名、客户公司名不受影响 */
 const 他客称呼尾们 = ["小姐", "厂长", "主任", "主管", "先生", "女士"];
-function 称呼或部门名(名: string): boolean {
+export function 称呼或部门名(名: string): boolean {
   const w = 名.replace(/[\s　]+/g, "");
   if (是称呼型名(w)) return true;
   const 尾 = 他客称呼尾们.find((t) => w.endsWith(t));
