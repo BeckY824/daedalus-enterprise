@@ -14,6 +14,7 @@ import { 项目现在, 项目一段, 数据页批次 } from "./project-stats";
 import { 数已排除历史导入 } from "@/lib/enterprise/history-hide";
 import { 批次参数, 范围含六万批 } from "@/lib/project/import-batch";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
+import 起算小字 from "./SinceNote";
 import { ProjectNowView, ProjectPeriodView } from "./ProjectStatsView";
 import BoardTodos from "./BoardTodos";
 import "./review-cards.css";
@@ -99,6 +100,8 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
   // 我 = 「我的 / 团队」快捷分段用（只是下拉的快捷键，范围还是 看板的人 定）
   const 选人 = 人.选项 ? { 选项: 人.选项, 当前: 只看 ?? "", 我: user.id } : undefined;
   const 页签 = 读页签(sp.tab, sp.view);
+  // 设了数据核算起始时间：名单 / 卡片页签顶上加一行小字（没设 = null，不渲染）
+  const 起算日 = await 读统计起算日();
 
   if (页签 === "todo" && sp.f === "overdue-follow") {
     // 数据页签「超时未跟」列的钻取：范围同表（看板的人 兜底，不扩大）
@@ -106,6 +109,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const 去 = await 项目链接们(user, 行们?.map((r) => r.id) ?? []);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
+        <起算小字 日={起算日} 去="计划页" />
         <OverdueFollowList 行们={行们} 项目去={去} 返回={`/overview?tab=todo${sp.ownerId ? `&ownerId=${encodeURIComponent(sp.ownerId)}` : ""}${sp.batch ? `&batch=${encodeURIComponent(sp.batch)}` : ""}`} />
       </DataShell>
     );
@@ -127,6 +131,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     ]);
     return (
       <DataShell view={view} 项目 选人={选人} 页签="todo">
+        <起算小字 日={起算日} 去="计划页" />
         <BoardTodos 数={d} 看板={板} 布局={布局} 回收={回公海.提醒} 回收项目={回公海.预警} 卡={卡} 只看自己={只看 === user.id} 看全员={只看 !== user.id} 范围词={只看 === user.id ? "我的" : 只看 ? "所选成员" : "团队"} 只读={只读} 我id={user.id} 我是系统管理员={管理员} 改不了的客户={够不着.改不了} 我负责项目的客户={够不着.我负责项目的客户} />
       </DataShell>
     );
@@ -144,6 +149,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const 给界面 = (b: Parameters<typeof 卡点给界面>[0]) => ({ ...卡点给界面(b), 项目去: 链.get(b.projectId) });
     return (
       <DataShell view={view} 项目 选人={选人} 页签="block">
+        <起算小字 日={起算日} />
         <BoardBlockers
           开={d.开}
           全部={d.全部}
@@ -169,6 +175,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const 钻 = sp.eo ? { 数: await 有效沟通钻取of(谁, { 人: sp.eo, 周们: d.周们, 哪周, 状态, 页: 读页码(sp.p) }), 人: sp.eo, 哪周, 状态 } : null;
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
+        <起算小字 日={起算日} />
         <BoardEffTalk 数={d} 周数={周数} 钻={钻} />
       </DataShell>
     );
@@ -181,6 +188,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
+        <起算小字 日={范围档 === "wait" ? null : 起算日} />
         <BoardTopics 数={d} 范围={范围档} 状态={状态} />
       </DataShell>
     );
@@ -194,6 +202,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
+        <起算小字 日={起算日} />
         <BoardTalks 数={d} 段={段} 区间={区间} 方式={方式} 缺={缺} 只看自己={只看 === user.id} 有主题={企业版()} />
       </DataShell>
     );

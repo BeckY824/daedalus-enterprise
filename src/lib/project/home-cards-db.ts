@@ -21,7 +21,7 @@ import { 统计按未收窄范围算, 按名单收窄算 } from "@/lib/enterpris
 import { 回收匹配们, type 回收匹配 } from "@/lib/agent/recycle-answer";
 import { 客户id集合 } from "@/lib/search-keyword";
 import { beijingDay } from "@/lib/business-clock";
-import { 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
 import { 批次条件, type 批次筛 } from "./import-batch";
 import { 不进统计 } from "./system-created";
 import { 订单落段, 未填签约日期条件 } from "./sign-date";
@@ -65,11 +65,14 @@ export async function 即将逾期的项目(规则: 组织规则, 今: Date = ne
  * 客户回收（三态）没开：客户列表没有回收状态一列、也没有倒计时，这里 开 = false，首页卡写「—」，不数 0。
  * 客户列表点进来（/customers?recycleWithin=3）和首页卡都调这一个，条数一定相等。截断 = 待回收候选超过上限，数字至少这么多
  */
-export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date()): Promise<回收匹配> {
-  const 谁 = await 首页卡的人(user);
+export async function 将回公海的客户们(user: { id: string; role: string }, 今: Date | string = new Date(), 选项: { 起算客户?: Prisma.CustomerWhereInput | null; 全员?: boolean } = {}): Promise<回收匹配> {
+  // 选项只给设置页「试算」用：起算客户 给了（null = 不截）就用它、不读已存的；全员 = 不按人圈（试算列的是全员的数）。不给 = 和以前逐字一样
+  const [谁, 起算] = await Promise.all([选项.全员 ? Promise.resolve(undefined) : 首页卡的人(user), 选项.起算客户 === undefined ? 统计起算客户条件() : Promise.resolve(选项.起算客户 ?? undefined)]);
   // 圈里是人（组织范围内的人数，不是客户数），逐个 equals 拼 OR，不用 in: 变量
   // 圈里一个人都没有（没业务角色 / 只在别人项目组里）= 谁的客户都不数：空 OR 放进 AND 会被 Prisma 当没有条件、变成全员，所以走 客户id集合([])
-  const where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};
+  const 圈where: Prisma.CustomerWhereInput = 谁 ? (谁.length ? { OR: 谁.map((id) => ({ salesOwnerId: id })) } : 客户id集合([])) : {};
+  // 设了数据核算起始时间：客户按建档日截（和项目同一个取条件函数，客户表也有 createdAt）；没设 = where 逐字不变
+  const where: Prisma.CustomerWhereInput = 起算 ? { AND: [圈where, 起算] } : 圈where;
   // 分批算完（每批 3000 位、最多 10 批），不像首页 AI 那样只核前 3000 位就截断：卡和列表不悄悄少算
   return 回收匹配们(where, 即将逾期天数, beijingDay(typeof 今 === "string" ? new Date(今) : 今), undefined, 10);
 }

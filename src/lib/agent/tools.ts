@@ -31,13 +31,14 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 公海页回收默认我的, 回收匹配们, 回收前几位, 回收排好, 回收收尾, 认回收天内 } from "./recycle-answer";
 import { 客户关键词条件, 线索关键词条件, 号码藏着, 公海名字例外, 项目关键词条件, 客户名或整号 } from "../search-keyword";
 import { 联系人包含并入ids } from "../search-keyword-contact";
-import type { 页面客户筛选 } from "../ai-page-filters";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
 import { 合计文字 } from "../currency";
 import { 客户来源线索 } from "../customer-lead-origin";
+import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
+import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
 import { 后售培育名, 显示节点名 } from "../project/stage-dict";
 import { 看得到的客户, 露客户 } from "../project/db";
@@ -62,6 +63,8 @@ import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
 import { formatTimeline } from "../ai-context";
 import { runQuery, type 签约组成 } from "../report-run";
+import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统计起算沟通条件 } from "@/lib/enterprise/stats-start";
+import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
@@ -91,40 +94,8 @@ const 创建人钱列 = new Set(["amount", "contractAmount", "depositAmount", "b
 /** 带项目钱的表：回款、提成、提成分配（只因创建人看得到的项目不出行） */
 const 创建人钱表 = new Set(["项目回款", "提成", "提成分配"]);
 
-export type ToolContext = {
-  userId: string;
-  userName: string;
-  页面筛选?: 页面客户筛选;
-  /**
-   * 在哪一页问的（页面范围的「表」：客户 / 公海 / 项目……）。首页、没带页面的入口为空。
-   * 找客户的默认范围按它定（P-看-03，反馈第 1 批 1B）：公海页默认看公海，其余没有客户页筛选的入口默认只看我负责的
-   */
-  页面?: string;
-  /**
-   * 人这一轮的原话（不拼附件、不含前几轮；runAgent 的 原话）。项目类写工具判断「人是不是点名说了是哪个项目」用（project-tools.ts 本轮点名）：
-   * 没点名、客户名下还有别的项目时列候选，不让模型替人挑。不给 = 当没点名
-   */
-  问题?: string;
-  b: BusinessConfig;
-  /** 已读过的记录编号偏移，保证多次读取时编号不重复 */
-  recordOffset: number;
-  /** 这一轮攒下的写入提议。工具只往里放，落库要人在卡片上点确认 */
-  proposals: Proposal[];
-  /** 只读的人这一轮要 AI 记 / 改 / 删，模型调了 say_read_only（设计语言 HC-2b）：回答里带一个固定标记，界面出一行带锁的说明 */
-  拒了写?: boolean;
-  /**
-   * 号码脱敏器。共享工作区打码，自部署原样返回（lib/shared-ws/current.ts）。
-   *
-   * **2026-09-19 补上的洞**：那个脱敏器的注释写着「客户列表、联系人、记录页
-   * 三处共用同一个出口」——而 AI 工具是没人接上的**第四个出口**。
-   * 网页那个共享工作区是多个团队共用一套账号密码进来的，表格里显示 `139****1111`，
-   * 问一句 AI 却能拿到完整号码，而且它还会原样写进回答、写进对话存档。
-   * 数据多半是编的，但一串 11 位数字在截图和录屏里与真号无从分辨。
-   *
-   * 不给就是不打码（自部署实例、单测）——那也是 `号码脱敏器()` 在非多租户下的行为。
-   */
-  号?: <T extends string | null>(p: T) => T;
-};
+import type { ToolContext } from "./tool-context";
+export type { ToolContext } from "./tool-context";
 
 const 丢单流失名们 = new Set([...同名们("线索流失"), ...同名们("丢单")]);
 /** 结局值（含旧名）与 线索流失 / 丢单 有交集；包含 按子串认 */
@@ -366,16 +337,19 @@ export const TOOLS: Tool[] = [
           : read({ where: w, take: n, orderBy: { lastFollowAt: "desc" } });
       // 开关开着：计数和分组不含别线公海客户（P-公海-21）；行里的别线公海客户仍只给名。关着 = null，与之前一样
       const 非别 = await 非别线公海客户条件(me);
-      const 数where: Prisma.CustomerWhereInput = 非别 ? { AND: [where, 非别] } : where;
+      // 数据核算起始时间（E-1372）：计数、分组、回收匹配按建档日截；列出来的行不截，另说明；不设 = 不加，逐字不变
+      const 起算客户 = await 统计起算客户条件();
+      const 数where: Prisma.CustomerWhereInput = 非别 || 起算客户 ? { AND: [where, ...(非别 ? [非别] : []), ...(起算客户 ? [起算客户] : [])] } : where;
       // 「N 天内回公海」：匹配和排序走列表那一格同一个函数（recycle-answer.ts），计数、列表都从匹配来
-      const 回收 = 回收模式 ? await 回收匹配们(数where, 回收天内, undefined, undefined, 10) : null;
+      const 同卡 = /* 团队 3 天无别的筛选 = 首页卡同一函数（264-1） */ 回收模式 && 范围 === "team" && 回收天内 === 即将逾期天数 && args.recycleSort !== true && !页面条件 && !q && !channel && !owner && !status && !decision && !建档条件 && !预签条件;
+      const 回收 = 回收模式 ? (同卡 ? await 将回公海的客户们(await 读我(me).then((u) => ({ id: u.id, role: u.role ?? "" }))) : await 回收匹配们(数where, 回收天内, undefined, undefined, 10)) : null;
       const 回收行们: 行 = 回收 ? 回收排好(回收, await 分段查(回收前几位(回收), (段) => read({ where: { id: { in: 段 } } }))) as 行 : [];
       const [total, 我的数, 公海数, 我的行, 另有] = 回收 ? ([回收.匹配.length, 回收.匹配.filter((m) => m.salesOwnerId === me).length, 0, 回收行们, 0] as [number, number, number, 行, number]) : await Promise.all([
         prisma.customer.count({ where: 数where }),
-        prisma.customer.count({ where: 我的 }),
+        prisma.customer.count({ where: 起算客户 ? { AND: [我的, 起算客户] } : 我的 }),
         范围 === "pool" || 范围 === "page" || 范围 === "all" ? prisma.customer.count({ where: { AND: [数where, { pool: { isNot: null } }] } }) : Promise.resolve(0),
         取(我的, 30),
-        范围 === "mine" ? prisma.customer.count({ where: { AND: [条件, { pool: { is: null } }, { salesOwnerId: { not: me } }] } }) : Promise.resolve(0),
+        范围 === "mine" ? prisma.customer.count({ where: { AND: [条件, { pool: { is: null } }, { salesOwnerId: { not: me } }, ...(起算客户 ? [起算客户] : [])] } }) : Promise.resolve(0),
       ]);
       const rows = 回收 ? 我的行 : 范围 === "mine" ? 我的行 : [...我的行, ...(await 取(别的, 30 - 我的行.length))];
       // 开关「公海按业务线」开着：别线公海客户只回客户名（P-公海-21）；关着 = 空集，与没有这条一样
@@ -394,11 +368,13 @@ export const TOOLS: Tool[] = [
       const 区间说法 = (r: { from?: Dayjs; to?: Dayjs }, 名: string) =>
         r.from || r.to ? `${名} ${r.from ? r.from.format("YYYY-MM-DD") : "最早"}~${r.to ? r.to.format("YYYY-MM-DD") : "今天"}` : "";
       const cond = [页面条件 && "当前客户页筛选", q && `「${q}」`, channel && `渠道 ${channel}`, owner && `负责人 ${owner}`, status && `状态 ${status}`, decision && `决策 ${decision}`, 区间说法(建档, "建档"), 区间说法(预签, "预计签约"), 回收天内 !== null && `${回收天内} 天内进公海`, 回收模式 && 回收天内 === null && "即将回收按剩余天数排"].filter(Boolean).join("、") || "全部";
-      if (total || (非别 && rows.length)) {
+      const 起算话 = 起算客户 ? 起算说明话(await 读统计起算日()) : "";
+      if (起算话) (data as Record<string, unknown>).起算说明 = 回收模式 ? `total 和 customers 都只算建档在起算日及以后的${起算话}` : `上面的 total / 分组只算建档在起算日及以后的；下面 customers 列出来的行没按起算日截，可能含起算日以前建档的${起算话}`;
+      if (total || ((非别 || 起算客户) && rows.length)) {
         // 开关开着：人数只认 total（不含别线公海客户）；列出的行里有别线只给名的，补一句不带数字的说明；total 为 0 时直说可算进来的没有
         const 别话 = 别线.size ? "；另有别业务线公海客户只给名、没算进计数" : "";
-        const 人数话 = 非别 && !total ? "可算进来的没有" : `${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}`;
-        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${回收话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}`, data };
+        const 人数话 = (非别 || 起算客户) && !total ? "可算进来的没有" : `${total} 位${total > rows.length ? `，列出前 ${rows.length}` : ""}`;
+        return { summary: `${范围说法[范围]} · ${cond}：${人数话}${回收话}${rows.length ? `——${rows.slice(0, 6).map((r) => 公海名打码(客户显名(r), !!r.pool)).join("、")}${rows.length > 6 ? "…" : ""}` : ""}${别话}${隐话}${起算话}${起算话 && rows.length && !回收模式 ? "（列出的行含起算日以前建档的）" : ""}`, data };
       }
       // 我负责的里没有、但看得到的别人名下有：照实说「你负责的里没有」，不去别的表找（那一位就在客户表里）
       if (另有) return { summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}（另有 ${另有} 位不归你负责）${隐话}${回收话}`, data: { ...data, 没有匹配: cond } };
@@ -633,12 +609,14 @@ export const TOOLS: Tool[] = [
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
       const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
+      // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
+      const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
       // 指标名跟这家的叫法：外贸「签约金额」说「订单金额」（G.3 实测模型照抄成「这个月签了 2 单」）
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
       return {
-        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
-        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...组成列 },
+        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
+        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列 },
       };
     },
   },
@@ -670,10 +648,15 @@ export const TOOLS: Tool[] = [
       */
       // 这里只数「我自己记的」：市场视角 / 部门市场只遮别人记的沟通（E-585，P-看-20），记录人 = 我的照常给，所以不再加遮挡条件
       // 沟通条数默认只算有效沟通（P-沟通-16）；不算有效沟通的单报一个数（无效跟进笔数）
-      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效 };
-      const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效 };
+      // 数据核算起始时间（E-1372）：个人回顾的笔数 / 单数 / 新建数按客户建档日截（设了才加，不设条件逐字不变）；答话里说清
+      const 回顾起算 = await 统计起算客户条件();
+      const 客户截 = 回顾起算 ? { customer: 回顾起算 } : {};
+      const 沟通截 = await 统计起算沟通条件().then((c) => (c ? { AND: [c] } : {})); // 264-3：挂项目 / 没挂各按各的建档日
+      const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效, ...沟通截 };
+      const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效, ...沟通截 };
       const 我的签约 = {
         signedAt: 时间范围,
+        ...客户截,
         OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }],
       };
       // 建档人由操作留痕/导入记录核实，不能用现在的负责人推断历史创建。
@@ -687,7 +670,7 @@ export const TOOLS: Tool[] = [
         catch { return []; }
       });
       const ids = [...new Set([...created.map(x => x.entityId), ...imported.map(x => x.customerId), ...convertedIds].filter((id): id is string => typeof id === "string"))];
-      const 我新建的 = { id: { in: ids }, createdAt: 时间范围 };
+      const 我新建的: Prisma.CustomerWhereInput = 回顾起算 ? { id: { in: ids }, AND: [{ createdAt: 时间范围 }, 回顾起算] } : { id: { in: ids }, createdAt: 时间范围 };
       const [跟进笔数, 跟过的, 全部签约, 新建数, 无效笔数] = await Promise.all([
         prisma.followUp.count({ where: 我的跟进 }),
         prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
@@ -715,7 +698,7 @@ export const TOOLS: Tool[] = [
           take: 30,
           select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } },
         }),
-        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
+        prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, ...客户截, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
       // 同一个人这一段里跟了几次，合成一行——一周跟同一位五次，列五行只是噪音
       const 按人 = new Map<string, { 姓名: string; 次数: number; 最近: string; 最近聊了: string; 跟进状态: string }>();
@@ -739,7 +722,7 @@ export const TOOLS: Tool[] = [
         summary:
           `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
           `${签约数 ? `，签了 ${签约数} 单共 ${金额}` : "，没有签约"}` +
-          `，可核实本人建档 ${新建数} 位`,
+          `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}`,
         data: {
           天数: n,
           范围: `${dayjs(range.from).format("YYYY-MM-DD HH:mm")} ~ ${dayjs(range.to).format("YYYY-MM-DD HH:mm")}`,
@@ -940,7 +923,11 @@ export const TOOLS: Tool[] = [
         明细照旧列出（同项目列表 / 公海页），行上标「数据来源」、写明不计入，另报有几个
       */
       // 仅记录用的（X-147，还停在潜客培育）同样照列、不计入（不进统计 = 历史分析 + 仅记录用）
-      const 计数where = 并条件(where, 不进统计);
+      // 数据核算起始时间（E-1372）：「有几个」按起算日截（建档日在这天之前的项目不数）；「列出来」的明细不截，答话里说清列表含起算日以前的。不设 = 不加
+      // 统计起算条件 里已判企业版：不是企业版 = undefined（不截）
+      const 起算where = await 统计起算条件();
+      const 起算日 = 起算where ? await 读统计起算日() : null;
+      const 计数where = 并条件(并条件(where, 不进统计), 起算where);
       const [total, 各阶段, 回填数, rows0] = await Promise.all([
         prisma.project.count({ where: 计数where }),
         prisma.project.groupBy({ by: ["phase"], where: 计数where, _count: { _all: true } }),
@@ -949,7 +936,7 @@ export const TOOLS: Tool[] = [
           where, orderBy: { updatedAt: "desc" }, take: 30,
           select: {
             id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, source: true, ...(结算开着() ? 结算金额列 : {}),
-            nextStepAt: true, nextStepText: true, updatedAt: true, pooledAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, exceptionCategory: { select: { name: true } },
+            nextStepAt: true, nextStepText: true, updatedAt: true, createdAt: true, pooledAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, exceptionCategory: { select: { name: true } },
           },
         }),
       ]);
@@ -974,7 +961,8 @@ export const TOOLS: Tool[] = [
       const 钱of = (p: Parameters<typeof 订单展示金额含来源>[0]) => 订单展示金额含来源(p, 开);
       const 列 = rows.filter((p) => !词 || 项目名对上(p.name) || 露客户(me, p, 可见)).map((p) => 本套位置(仅创.has(p.id) ? { ...p, amount: 0, contractAmount: null, ...(开 ? { settleAmount: null, settleCurrency: null, settleStatus: null } : {}) } : p, 字典));
       // 带关键词时总数也按剔过的算（最多 30 个），不然「1 个项目、列出 0 个」一样露了底；历史回填的照样不算
-      const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p));
+      const 起算时 = 起算日 ? 起算时刻(起算日) : null;
+      const 计入 = 列.filter((p) => !是历史分析(p) && !是仅记录用(p) && (!起算时 || p.createdAt >= 起算时));
       // 带关键词时按剔过的（最多 30 个）在内存里合；不带关键词 = 全量条件下服务端合
       const 合计们 = 词
         ? (() => {
@@ -989,7 +977,7 @@ export const TOOLS: Tool[] = [
       // 丢单 / 流失（E-822）：按这两个结局看时带「已排除历史导入 N 个项目」（总数已排掉；只看这两个结局才带，别的结局 / 全部不带）
       const 排除话 = 企业版() && r && r !== "全部" && 是结局(r) && 值碰丢单流失({ 运算: "等于", 值: r }) ? 已排除历史导入字(await 数已排除历史导入()) : null;
       return {
-        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}`,
+        summary: `${数} 个项目（${阶段们.map((ph) => `${ph} ${个数(ph)}`).join("、")}）${数 + 回填 > 列.length ? `，列出最近改过的 ${列.length} 个` : ""}${回填 ? `；另有 ${回填} 个历史分析回填 / 仅记录用的项目（照列、不计入个数）` : ""}${排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : ""}${起算日 && 起算时 ? `${起算说明话(起算日)}；下面列出的项目不按起算日截，含建档在这天以前的` : ""}`,
         data: {
           ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
           总数: 数,
@@ -1166,8 +1154,10 @@ export const TOOLS: Tool[] = [
       // 企业版：挂在我看不到的项目上的沟通不搜出来、也不进总数（P-看-12，同 get_customer）。非企业版 null 照旧
       const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
       if (可见跟进) where.AND = [可见跟进];
+      // 数据核算起始时间（E-1372）：总数按客户建档日截；列出来的行不截，另说明；不设 = 逐字不变
+      const [搜起算, 沟通起算搜] = [await 统计起算客户条件(), await 统计起算沟通条件()];
       const [total, rows] = await Promise.all([
-        prisma.followUp.count({ where }),
+        prisma.followUp.count({ where: 搜起算 ? { AND: [where, ...(沟通起算搜 ? [沟通起算搜] : [])] } : where }),
         prisma.followUp.findMany({
           where, orderBy: { occurredAt: "desc" }, take: 15,
           select: { content: true, type: true, occurredAt: true, customer: { select: { ...显名列, salesOwnerId: true } }, owner: { select: { name: true } } },
@@ -1176,8 +1166,9 @@ export const TOOLS: Tool[] = [
       // 说清到底搜了哪些词：答案里出现「费用」而用户问的是「预算」时，人要能看懂为什么
       const 搜了 = 词们.length > 1 ? `「${词们.slice(0, 4).join("」「")}」` : `「${q}」`;
       return {
-        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出最近 ${rows.length} 条）` : ""}`,
+        summary: `${total} 条提到${搜了}${total > rows.length ? `（列出最近 ${rows.length} 条）` : ""}${搜起算 ? `${起算说明话(await 读统计起算日())}（列出的行含起算日以前建档的）` : ""}`,
         data: {
+          ...(搜起算 ? { 起算说明: "总数只算建档在起算日及以后的客户的沟通；列出的记录没按起算日截，含起算日以前建档的" } : {}),
           搜的词: 词们,
           总数: total,
           记录: rows.map((f) => ({
@@ -1401,12 +1392,19 @@ export const TOOLS: Tool[] = [
       }
       // 沟通条数默认只算有效沟通（P-沟通-16）：问「跟进记录有多少 / 按谁分组数」时数有效的，不算有效沟通的另说一个数；列出来看的明细不筛
       const 数有效 = 规格.表 === "跟进记录" && (规格.只计数 || !!规格.分组);
-      const 数的where0 = 数有效 ? { AND: [where, 只算有效] } : where;
+      // 数据核算起始时间（E-1372）：总数 / 分组 / 只计数按建档日截（客户、项目按自己的建档日，客户名下的各表按客户建档日）；列出来的行不截，另说明；不设 = 不加，逐字不变
+      const 数起算 = 规格.表 === "项目" ? await 统计起算条件()
+        : 规格.表 === "客户" ? await 统计起算客户条件()
+        : 规格.表 === "跟进记录" ? await 统计起算沟通条件()
+        : ["联系人", "跟进计划", "任务", "商机", "签约"].includes(规格.表) ? await 统计起算客户条件().then((c) => (c ? { customer: { is: c } } : undefined))
+        : undefined;
+      const 数的where00 = 数有效 ? { AND: [where, 只算有效] } : where;
+      const 数的where0 = 数起算 ? { AND: [数的where00, 数起算] } : 数的where00;
       const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
       // 按备注签订日期筛项目：另数按其余条件没登记签订日期的订单（同主查询的页面范围、别线公海）
       const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), ...(钱排除 ? [钱排除] : [])] }));
-      const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效] } }) : 0;
+      const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效, ...(数起算 ? [数起算] : [])] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。
         不加条件数联系人时说一声，不然 AI 报 18、页面写 20，人以为丢了两个（2026-10-01 排查 C4）。
@@ -1419,13 +1417,15 @@ export const TOOLS: Tool[] = [
       const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
         + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
-        + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "");
+        + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
+        + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 额外可见 = {
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(没登记 ?? {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),
+        ...(数起算 ? { 起算说明: "总数 / 分组只算建档在起算日及以后的；列出来的行没按起算日截，含起算日以前建档的" } : {}),
         ...(非别线 || 仅数别线 ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}),
       };
 

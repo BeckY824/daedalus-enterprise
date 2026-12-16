@@ -68,3 +68,8 @@ export function 去掉汇总标(当前: { f?: string }): { dz: string; open: str
 export function 带汇总标(href: string): string {
   return `${href}${href.includes("?") ? "&" : "?"}dz=1`;
 }
+
+/** 首页 AI 问数答话里说清口径：设了起算日 = 「；按数据核算起始时间 X 起算（建档在这天之前的项目 / 客户不计）」；没设 = 空串（不加一个字） */
+export function 起算说明话(日: string | null): string {
+  return 日 && 起算时刻(日) ? `；按数据核算起始时间 ${日} 起算（建档在这天之前的项目 / 客户不计）` : "";
+}
