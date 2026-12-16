@@ -1,6 +1,6 @@
 /**
  * 项目「签约日期」的写入口（188）：谁能填 = 能改项目合同金额的人（能管项目 + 字段权限里「商机金额」是「改」）。
- * 只企业版；不能填未来；填 / 改 / 清都写操作日志。纯规则在 sign-date.ts。
+ * 只企业版；不能填未来；填 / 改 / 清都写操作日志（订单阶段只许改、不许清空）。纯规则在 sign-date.ts。
  */
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
@@ -9,7 +9,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
-import { 认签约日期, 签约日显示, 老订单落段, 老订单当留痕 } from "./sign-date";
+import { 认签约日期, 签约日显示, 老订单落段, 老订单当留痕, 订单清空话 } from "./sign-date";
 export { 订单落段, 按签约日落 } from "./sign-date"; // 取数口径只认这一个入口
 
 type 谁 = { id: string; name: string; role: string };
@@ -19,9 +19,10 @@ export async function 存签约日期(me: 谁, projectId: string, 输入: unknow
   if (!企业版()) return { ok: false, error: "这个版本没有签约日期" };
   const 认 = 认签约日期(输入, 现在);
   if (!认.ok) return { ok: false, error: 认.error };
-  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, signDate: true } });
+  const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, signDate: true, phase: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
   if (!能管项目(me, p, await 权限组织())) return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
+  if (认.值 === null && p.phase === "订单") return { ok: false, error: 订单清空话 }; // 232：订单阶段只许改、不许清空
   const 挡 = await 挡字段(me.id, ["商机金额"]); // 和合同金额同一级
   if (挡) return { ok: false, error: 挡 };
   if ((认.值?.getTime() ?? null) === (p.signDate?.getTime() ?? null)) return { ok: true, 变了: false, customerId: p.customerId };

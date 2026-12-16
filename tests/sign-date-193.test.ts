@@ -22,7 +22,7 @@ import { 存签约日期 } from "@/lib/project/sign-date-db";
 import { 改节点 } from "@/lib/project/db";
 import { 订单时间 } from "@/lib/review/metrics";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
-import { 进订单要签约日期话, 签约日期未来话 } from "@/lib/project/sign-date";
+import { 进订单要签约日期话, 签约日期未来话, 订单清空话 } from "@/lib/project/sign-date";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: string | null };
 const 年 = 2001, 过去年 = 年; // 取数按真实「现在」封顶（report-run dateWhere），所以用过去的固定年份
@@ -127,7 +127,16 @@ describe("填签约日期：各角色与规则", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 老填 } })).signDate?.getTime()).toBe(北京日(过去年, 6, 2).getTime());
     expect(await prisma.auditLog.count({ where: { entityId: 老填, summary: { contains: "签约日期" } } })).toBe(1);
     expect(await 存(乙, 老填, `${过去年}-06-03`)).toMatchObject({ ok: false });
-    expect(await 存(甲, 老填, null)).toMatchObject({ ok: true, 变了: true });
+    expect(await 存(甲, 老填, null)).toEqual({ ok: false, error: 订单清空话 }); // 232：订单阶段不许清空（原来能清）
+  });
+  it("232：订单阶段的签约日期只许改、不许清空；不在订单阶段的还能清", async () => {
+    await 存(甲, 老填, `${过去年}-06-02`);
+    expect(await 存(甲, 老填, null)).toEqual({ ok: false, error: 订单清空话 });
+    expect(await 存(甲, 老填, "")).toEqual({ ok: false, error: 订单清空话 });
+    expect(await 存(甲, 老填, `${过去年}-06-03`)).toMatchObject({ ok: true, 变了: true });
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: 老填 } })).signDate?.getTime()).toBe(北京日(过去年, 6, 3).getTime());
+    const 商 = await prisma.project.create({ data: { name: "商机先填", customerId: 客户, ownerId: 甲.id, creatorId: 甲.id, phase: "商机", node: "首款到账", signDate: 北京日(过去年, 6, 2) } });
+    expect(await 存(甲, 商.id, null)).toMatchObject({ ok: true, 变了: true });
   });
   it("总管理、销售管理：按能管项目的现有规则（总管理能，销售管理管下属）", async () => {
     expect(await 存(管, 老填, `${过去年}-06-02`)).toMatchObject({ ok: true });

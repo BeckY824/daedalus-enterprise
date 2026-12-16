@@ -35,10 +35,10 @@ export default function ProjectSignDateRow({ 项目id, 订单阶段, 能改, 行
       <span {...键}>签约日期</span>
       {能改 ? (
         <DatePicker
-          aria-label="签约日期" size="small" allowClear disabled={忙 || 日期 === undefined}
+          aria-label="签约日期" size="small" allowClear={!订单阶段} disabled={忙 || 日期 === undefined}
           value={日期 ? dayjs(日期) : null}
           disabledDate={(x) => x.isAfter(dayjs(), "day")}
-          onChange={(d) => void 存(d ? d.format("YYYY-MM-DD") : null)}
+          onChange={(d) => { if (d || !订单阶段) void 存(d ? d.format("YYYY-MM-DD") : null); }}
         />
       ) : <span className="proj-one">{日期 ?? "—"}</span>}
       {订单阶段 && 日期 === null && (有记录

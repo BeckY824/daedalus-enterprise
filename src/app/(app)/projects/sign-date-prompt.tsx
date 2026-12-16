@@ -4,13 +4,13 @@ import { createElement } from "react";
 import { Modal } from "antd";
 import dayjs from "dayjs";
 import DatePicker from "@/components/BusinessDatePicker";
-import { 进订单要签约日期话 } from "@/lib/project/sign-date";
+import { 进订单要签约日期话, 取消推进话 } from "@/lib/project/sign-date";
 import { 改项目节点 as 原改项目节点 } from "./actions";
 
 /**
  * 推进到订单缺签约日期时，在推进当场弹一个小框填日期再推（193，不让人跑回详情）。
  * 和 actions 里的 改项目节点 同名同参：调用方只换 import；其余错误、其余推进原样返回。
- * 只日期、不能是未来；取消 = 不推（原样回「进订单要先填…」那句错误）。
+ * 只日期、不能是未来；取消 = 不推（回 取消推进话：再推一次，在弹出的框里填）。
  */
 function 问签约日期(): Promise<string | null> {
   return new Promise((done) => {
@@ -33,6 +33,7 @@ export const 改项目节点: typeof 原改项目节点 = async (...a) => {
   if (r && "error" in r && r.error === 进订单要签约日期话 && a[5] === undefined) {
     const 日 = await 问签约日期();
     if (日) return 原改项目节点(a[0], a[1], a[2], a[3], a[4], 日);
+    return { ok: false as const, error: 取消推进话 }; // 232：弹窗里就能填，不再让人回详情
   }
   return r;
 };
