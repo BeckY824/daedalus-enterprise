@@ -11,6 +11,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 选范围 } from "./helpers/swap-scope";
 
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "swap-together", setup(b) {
@@ -67,7 +68,7 @@ async function open(组: string, 额外: Record<string, unknown> = {}, 宽 = 128
 }
 const 展开全 = async (page: Page) => { for (const b of await page.locator(".pbat-edit").all()) await b.click(); };
 const 客户行 = (page: Page) => page.locator("[data-testid=prop-cand-now]");
-const 确认钮 = (page: Page) => page.locator(".prop-ok");
+const 确认钮 = (page: Page) => page.locator(".prop-ok:not([data-testid=swap-all])");
 const 交 = (page: Page) => page.evaluate(() => (Reflect.get(window, "__交") as { kind: string; customerId: string }[] | undefined) ?? []);
 const 等候选 = async (page: Page, n: number) => { await page.waitForFunction((n) => document.querySelectorAll("[data-testid=prop-cand-now]").length === n, n); };
 const 放行 = (page: Page, 队: "现值" | "项目", i: number, 值: unknown) => page.evaluate(([队, i, 值]) => (window as never as Q).__q[队 as "现值"][i as number].res(值), [队, i, 值] as const);
@@ -76,8 +77,8 @@ it("记沟通 + 排下一步同指一位：换第一张，第二张跟着换并�
   const page = await open("沟通计划");
   try {
     await 展开全(page); await 等候选(page, 2);
-    await page.locator("[data-testid=prop-cand-pick]").first().click();
-    await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
+    await page.locator("[data-testid=prop-cand-pick]").first().click(); await 选范围(page);
+    await page.getByText("2 张都换成了").waitFor();
     await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((e) => e.textContent?.includes("NO.00002")));
     // 清单每一行都看得出写给哪一位
     await page.waitForFunction(() => document.querySelectorAll(".pbat-row .pbat-tag").length >= 2 && [...document.querySelectorAll(".pbat-row .pbat-tag")].every((e) => e.textContent?.includes("NO.00002")));
@@ -97,7 +98,7 @@ it("限速：换过去要重取现值 / 在推项目，取到前「确认选中�
     const 先 = await page.evaluate(() => (window as never as Q).__q.项目.length);
     for (let i = 0; i < 先; i++) await 放行(page, "项目", i, { ok: true, 项目们: [{ id: "j1", name: "项目甲" }], 能建项目: true });
     await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
-    await page.locator("[data-testid=prop-cand-pick]").first().click(); // 沟通卡先换（沟通卡不取现值，取项目）；状态卡取现值
+    await page.locator("[data-testid=prop-cand-pick]").first().click(); await 选范围(page); // 沟通卡先换（沟通卡不取现值，取项目）；状态卡取现值
     await page.waitForFunction(() => (window as never as Q).__q.现值.length >= 1 || (window as never as Q).__q.项目.length > 0);
     expect(await 确认钮(page).isDisabled()).toBe(true);
     await 确认钮(page).click({ force: true }).catch(() => {});
@@ -122,7 +123,7 @@ it("一张已确认的不动：先确认第二张，再换第一张，第二张�
     await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 1);
     expect((await 交(page))[0]).toMatchObject({ kind: "add_plan", customerId: "c1" });
     await page.locator(".pbat-edit").first().click(); // 确认后清单收起了，再展开那张
-    await page.locator("[data-testid=prop-cand-pick]").first().click();
+    await page.locator("[data-testid=prop-cand-pick]").first().click(); await 选范围(page);
     await page.waitForFunction(() => document.querySelector("[data-testid=prop-cand-now]")?.textContent?.includes("NO.00002"));
     await page.waitForTimeout(200);
     expect(await page.getByText("一起换了").count()).toBe(0);
@@ -138,8 +139,8 @@ it("3 张里 2 张指同一位、1 张指别人：只换那 2 张，别人的不
   const page = await open("三张");
   try {
     await 展开全(page); await 等候选(page, 2);
-    await page.locator("[data-testid=prop-cand-pick]").first().click();
-    await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
+    await page.locator("[data-testid=prop-cand-pick]").first().click(); await 选范围(page);
+    await page.getByText("2 张都换成了").waitFor();
     await 确认钮(page).waitFor();
     await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
     await 确认钮(page).click();
@@ -148,17 +149,20 @@ it("3 张里 2 张指同一位、1 张指别人：只换那 2 张，别人的不
   } finally { await page.close(); }
 });
 
-it("某张在新客户上换不成：只那张写明没换成，另一张照换，不拖累确认别的", async () => {
+it("某张在新客户上换不成：一张都不换，说清哪张，仍写原来那位，确认立刻可点", async () => {
   const page = await open("沟通状态", { __现值败: true });
   try {
     await 展开全(page); await 等候选(page, 2);
-    await page.locator("[data-testid=prop-cand-pick]").first().click();
-    await page.getByText("没换成，还是原来那位").waitFor();
-    await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].map((e) => e.textContent).join("|").includes("NO.00002"));
+    await page.locator("[data-testid=prop-cand-pick]").first().click(); await 选范围(page);
+    await page.getByText("没换，仍写原来那位").waitFor();
+    expect(await page.getByTestId("pbat-swap-note").innerText()).toContain("第 2 张");
+    expect(await page.getByTestId("swap-retry").count()).toBe(1);
     const 各 = await 客户行(page).allInnerTexts();
-    expect(各.filter((t) => t.includes("NO.00002"))).toHaveLength(1);
-    expect(各.filter((t) => t.includes("NO.00001"))).toHaveLength(1);
+    expect(各.filter((t) => t.includes("NO.00001"))).toHaveLength(2);
     await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
+    await 确认钮(page).click();
+    await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 2);
+    expect((await 交(page)).map((x) => x.customerId)).toEqual(["c1", "c1"]);
   } finally { await page.close(); }
 });
 
@@ -169,11 +173,11 @@ it("连着换：两张从甲换到乙后，再点一张换丙，两张一起到�
   const page = await open("沟通计划");
   try {
     await 展开全(page); await 等候选(page, 2);
-    await 选(page, "NO.00002").click();
+    await 选(page, "NO.00002").click(); await 选范围(page);
     await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((e) => e.textContent?.includes("NO.00002")));
-    await 选(page, "NO.00003").click();
+    await 选(page, "NO.00003").click(); await 选范围(page);
     await page.waitForFunction(() => [...document.querySelectorAll("[data-testid=prop-cand-now]")].every((e) => e.textContent?.includes("NO.00003")));
-    await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
+    await page.getByText("2 张都换成了").waitFor();
     await expect.poll(() => 确认钮(page).isDisabled()).toBe(false);
     await 确认钮(page).click();
     await page.waitForFunction(() => ((Reflect.get(window, "__交") as unknown[]) ?? []).length === 2);
@@ -181,17 +185,16 @@ it("连着换：两张从甲换到乙后，再点一张换丙，两张一起到�
   } finally { await page.close(); }
 });
 
-it("只换这一张：跟着换的回到换之前那位；之后单独换的那张，后来的联动不盖它", async () => {
+it("只换这一张：只那张换，另一张仍原来那位；之后单独换的那张，不被联动盖掉", async () => {
   const page = await open("沟通计划");
   try {
     await 展开全(page); await 等候选(page, 2);
     await 选(page, "NO.00002").click();
-    await page.getByTestId("pbat-swap-only").waitFor();
-    await page.getByTestId("pbat-swap-only").click();
+    await 选范围(page, false);
     await page.waitForFunction(() => { const t = [...document.querySelectorAll("[data-testid=prop-cand-now]")].map((e) => e.textContent ?? ""); return t[0].includes("NO.00002") && t[1].includes("NO.00001"); });
-    expect(await page.getByTestId("pbat-swap-only").count()).toBe(0);
-    // 回到各指一位后，第二张单独换到丙：第一张（现在在乙）不是换之前同一位，不跟
+    expect(await page.getByTestId("swap-one").count()).toBe(0);
     await page.locator("[data-testid=prop-cand-pick]").filter({ hasText: "NO.00003" }).last().click();
+    await 选范围(page);
     await page.waitForFunction(() => document.querySelectorAll("[data-testid=prop-cand-now]")[1]?.textContent?.includes("NO.00003"));
     await page.waitForTimeout(200);
     const 各 = await 各客户(page);
@@ -210,8 +213,8 @@ for (const 宽 of [1280, 390]) {
     const page = await open("沟通计划", { __长名: true }, 宽);
     try {
       await 展开全(page); await 等候选(page, 2);
-      await 选(page, "NO.00002").click();
-      await page.getByText("同一位客户的 2 张卡一起换了").waitFor();
+      await 选(page, "NO.00002").click(); await 选范围(page);
+      await page.getByText("2 张都换成了").waitFor();
       await page.waitForFunction(() => document.querySelectorAll(".pbat-row .pbat-tag").length >= 2);
       const r = await page.evaluate(() => {
         const 高 = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].map((e) => e.getBoundingClientRect().height);
