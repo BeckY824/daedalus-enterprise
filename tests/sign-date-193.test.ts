@@ -102,16 +102,21 @@ describe("补了签约日期以后四处一起动、数对得上", () => {
     expect([五.单数, 五.转订单, 五.首页]).toEqual([3, 3, 3]);
     expect([六.单数, 六.转订单, 六.首页]).toEqual([0, 0, 0]);
   });
+  it("232：商机阶段先填了签约日期的项目（没进过订单）：数据页、本月赢单、业绩、渠道都不多一单", async () => {
+    await 建("商机先填", { phase: "商机", node: "首款到账", signDate: 北京日(年, 6, 8) });
+    const 六 = await 四处(6);
+    expect([六.单数, 六.金额, 六.转订单, 六.首页]).toEqual([0, 0, 0, 0]);
+  });
   it("异常状态：老订单补了日期，金额不计、单数照有留痕的订单一样（同一套）", async () => {
     await prisma.project.update({ where: { id: 老异常 }, data: { signDate: 北京日(年, 6, 7) } });
     const 六 = await 四处(6);
     expect([六.单数, 六.金额]).toEqual([1, 0]);
   });
-  it("起算日叠加：老订单签约日期在起算日之前的数据页不进，起算日当天进", async () => {
+  it("起算日只按项目建档日截（232：不再按签约日期再截一道）：建档在起算日之后的老订单，签约日期早于起算日也进", async () => {
     await prisma.project.update({ where: { id: 老填 }, data: { signDate: 北京日(年, 6, 3), createdAt: 北京日(年, 6, 10) } });
     await prisma.project.update({ where: { id: 老没填 }, data: { signDate: 北京日(年, 6, 9), createdAt: 北京日(年, 6, 10) } });
     await setSetting(统计起算key, `${年}-06-05`); invalidateSettingsCache();
-    expect((await 四处(6)).转订单).toBe(1);
+    expect((await 四处(6)).转订单).toBe(2);
   });
 });
 

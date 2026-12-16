@@ -46,3 +46,15 @@ describe("签约日期 · 唯一出口（纯规则）", () => {
     expect(备注签订日期(`签订日期：${年}-04-18`, 现在)).toBe(`${年}-04-18`);
   });
 });
+
+describe("232 订单时间：没进过订单的不取签约日期", () => {
+  it("商机阶段先填了签约日期、没有进订单留痕：不算进订单（null）", () => {
+    const 板 = { phase: "商机", createdAt: new Date(`${年}-05-01T00:00:00+08:00`), signDate: 北京日(`${年}-06-03`), 节点们: [{ toPhase: "商机", at: new Date(`${年}-05-02T00:00:00+08:00`) }] };
+    expect(订单时间(板)).toBeNull();
+  });
+  it("有进订单留痕（后来退回商机）填了日期：取签约日期；现在在订单没留痕：取签约日期", () => {
+    const 日 = 北京日(`${年}-06-03`);
+    expect(订单时间({ phase: "商机", createdAt: 日, signDate: 日, 节点们: [{ toPhase: "订单", at: new Date(`${年}-05-02T00:00:00+08:00`) }] })?.getTime()).toBe(日.getTime());
+    expect(订单时间({ phase: "订单", createdAt: new Date(`${年}-05-01T00:00:00+08:00`), signDate: 日, 节点们: [] })?.getTime()).toBe(日.getTime());
+  });
+});

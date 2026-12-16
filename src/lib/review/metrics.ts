@@ -262,7 +262,9 @@ export function 商机时间(p: { phase: string; createdAt: Date; 节点们?: { 
 
 /** 头一回进订单。同 channel-dash.ts 订单时间 */
 export function 订单时间(p: { phase: string; createdAt: Date; signDate?: Date | null; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
-  return p.signDate ?? 早((p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? (p.phase === "订单" ? p.createdAt : null); // 188：填了签约日期就是它
+  const 进过 = (p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at);
+  if (!进过.length && p.phase !== "订单") return null; // 232：没进过订单（商机阶段先填了日期）不算
+  return p.signDate ?? 早(进过) ?? p.createdAt; // 188：填了签约日期就是它
 }
 
 type 分期统计 = Record<周期, Record<string, 渠道统计>> & { 自定义?: Record<string, 渠道统计> };

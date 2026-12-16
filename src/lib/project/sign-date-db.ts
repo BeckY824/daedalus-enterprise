@@ -9,8 +9,6 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
-import { 读统计起算日 } from "@/lib/enterprise/stats-start";
-import { 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 认签约日期, 签约日显示, 老订单落段, 老订单当留痕 } from "./sign-date";
 export { 订单落段, 按签约日落 } from "./sign-date"; // 取数口径只认这一个入口
 
@@ -38,13 +36,7 @@ export async function 存签约日期(me: 谁, projectId: string, 输入: unknow
 
 /** 193：「商机→订单」留痕之外，把老订单（没有这条留痕、填了签约日期）也按签约日期并进来，按时间排好；其余条件（谁、批次、起算）由调用方给 */
 export async function 并入老订单<T extends { at: Date }>(留痕们: T[], from: Date, to: Date, 其余: Prisma.ProjectWhereInput): Promise<T[]> {
-  const 老 = await prisma.project.findMany({ where: { AND: [老订单落段(await 订单起算段(from, to)), 其余] }, select: { id: true, ownerId: true, result: true, signDate: true } });
+  const 老 = await prisma.project.findMany({ where: { AND: [老订单落段({ gte: from, lte: to }), 其余] }, select: { id: true, ownerId: true, result: true, signDate: true } });
   const 补 = 老.map((p) => { const l = 老订单当留痕(p); return { projectId: l.projectId, fromPhase: l.fromPhase, at: l.at, project: { ownerId: p.ownerId, result: p.result, signDate: p.signDate } }; });
   return [...留痕们, ...(补 as unknown as T[])].sort((a, b) => a.at.getTime() - b.at.getTime());
-}
-
-/** 193：订单落段用的那一段：填了签约日期的，签约日期在起算日之前的不进（没填的照旧按留痕时刻，不受起算日这条影响） */
-export async function 订单起算段(from: Date, to: Date): Promise<Prisma.DateTimeFilter> {
-  const 起算日 = 起算时刻(await 读统计起算日());
-  return 起算日 && 起算日 > from ? { gte: 起算日, lte: to } : { gte: from, lte: to };
 }

@@ -21,7 +21,7 @@ import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-sp
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
 import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单, 订单起算段 } from "@/lib/project/sign-date-db";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db";
 
 /**
  * 企业版只用项目时「数据」页的数（10-26 用户：「「数据」页改成按项目统计」，线索 / 商机 / 订单是项目的三大阶段）。
@@ -515,7 +515,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
     // 历史分析回填约定不写节点变更；万一写了（留痕人 = 历史分析留痕人）、或项目是历史分析的，都不算转商机 / 转订单（system-created.ts）
     prisma.projectNodeLog.findMany({
       where: {
-        kind: "node", OR: [{ fromPhase: "线索", toPhase: "商机", at: 段 }, { fromPhase: "商机", toPhase: "订单", AND: [订单落段(段, await 订单起算段(from, to))] }],
+        kind: "node", OR: [{ fromPhase: "线索", toPhase: "商机", at: 段 }, { fromPhase: "商机", toPhase: "订单", AND: [订单落段(段)] }],
         userId: 留痕不算历史分析.userId,
         project: 并条件(留痕不算历史分析.project, 只看 === undefined ? undefined : 谁, 批, 起算),
       },
