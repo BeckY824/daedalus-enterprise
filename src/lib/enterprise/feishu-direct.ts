@@ -23,7 +23,6 @@ import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "./visibility";
-import { 在公海的客户们, 公海名打码 } from "./phone-mask";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import {
   回执AI没跑完话,
@@ -53,6 +52,7 @@ import { 围住聊天 } from "./wechat-zip";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 判项目 } from "./feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "./feishu-write-mark";
+import { 回执客户名, 回执名字, 收到时间文, 本人私有客户, 兜底卡 } from "./feishu-receipt-names";
 import { 初始态, 存态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
@@ -89,46 +89,9 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-/** 回执里的客户名：走发送人身份的带范围 prisma（看不见的不露），公海里整串是号码的客户名打码 */
-export async function 回执客户名(客户id: string): Promise<string> {
-  const c = await prisma.customer.findUnique({
-    where: { id: 客户id },
-    select: { name: true },
-  });
-  const 公海 = await 在公海的客户们([客户id]);
-  return c ? 公海名打码(c.name, 公海.has(客户id)) : "该客户";
-}
-
-/** 候选标签搬到共用文件（首页 AI 确认卡也用）；飞书这边照旧从这里取 */
 import { 候选按钮文们 } from "./customer-candidate-label";
-export { 候选按钮文们 };
-
-/** 写成后回执里的客户名 / 项目名 */
-async function 回执名字(客户id: string, 跟进id: string) {
-  const 名 = await 回执客户名(客户id);
-  const 链 = await prisma.followUpProject.findUnique({
-    where: { followUpId: 跟进id },
-    select: { project: { select: { name: true } } },
-  });
-  return { 客户名: 名, 项目名: 链?.project?.name ?? null };
-}
 
 export { 读成员 };
-
-/** 收到时间（固定东八区 YYYY-MM-DD HH:mm，不随服务器时区）：单条转发的包没有时间时用这个 */
-export function 收到时间文(d: Date | null | undefined): string | undefined {
-  if (!d || Number.isNaN(d.getTime())) return undefined;
-  const 八 = new Date(d.getTime() + 8 * 3600_000);
-  const 二 = (n: number) => String(n).padStart(2, "0");
-  return `${八.getUTCFullYear()}-${二(八.getUTCMonth() + 1)}-${二(八.getUTCDate())} ${二(八.getUTCHours())}:${二(八.getUTCMinutes())}`;
-}
-
-/** 这位客户是不是「发送人本人负责、不在公海」（带范围的 prisma：看不到的客户当不是） */
-async function 本人私有客户(我id: string, 客户id: string): Promise<boolean> {
-  const c = await prisma.customer.findFirst({ where: { id: 客户id, deletedAt: null }, select: { salesOwnerId: true } }).catch(() => null);
-  if (!c || c.salesOwnerId !== 我id) return false;
-  return !(await 在公海的客户们([客户id]).catch(() => new Set<string>())).has(客户id);
-}
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
 export async function 默认写卡(我: SessionUser, 卡: Proposal): Promise<ApplyResult> {
@@ -172,27 +135,6 @@ export async function 默认出卡(问: {
     ),
   );
   return { 卡们: r.proposals, ...(r.写不了 ? { 写不了: r.写不了 } : {}) };
-}
-
-/** 没有模型卡时兜底的一张微信沟通卡（挑客户后写）：内容 = 解出来的原文 */
-export function 兜底卡(
-  文: string,
-  customerId: string,
-  customerName: string,
-  projectId?: string,
-): Proposal {
-  return {
-    id: "feishu-fallback",
-    kind: "add_followup",
-    customerId,
-    customerName,
-    ...(projectId ? { projectId } : {}),
-    type: "WECHAT",
-    title: "",
-    content: 文.slice(0, 2000),
-    occurredAt: "",
-    reason: "飞书转来的聊天记录",
-  } as unknown as Proposal;
 }
 
 /** 存草稿会整个替换 draftJson，行上记的「成员id」（认出发送人时记的）要带着走 */

@@ -5,7 +5,7 @@ import { resetDb } from "./reset";
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
-import { 候选按钮文们 } from "@/lib/enterprise/feishu-direct";
+import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
 import { 卡_选客户 } from "@/lib/enterprise/feishu-card";
 import { 搜客户 } from "@/lib/enterprise/feishu-inbox";
 

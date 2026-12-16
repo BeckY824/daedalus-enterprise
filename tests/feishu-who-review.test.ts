@@ -21,7 +21,7 @@ vi.mock("@/lib/business", () => ({ getBusiness: async () => ({}) }));
 import { 按昵称定客户 } from "@/lib/enterprise/feishu-who";
 import { 搜客户 } from "@/lib/enterprise/feishu-inbox";
 import { 解析聊天记录 } from "@/lib/enterprise/wechat-zip";
-import { 收到时间文 } from "@/lib/enterprise/feishu-direct";
+import { 收到时间文 } from "@/lib/enterprise/feishu-receipt-names";
 
 afterAll(() => prisma.$disconnect());
 let 我 = "";

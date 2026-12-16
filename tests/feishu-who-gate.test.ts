@@ -205,7 +205,7 @@ describe("1/8 读不出消息的包：附件先暂存、带回草稿", () => {
 
 describe("2 单条消息的包用收到时间", () => {
   it("收到时间文：本地 YYYY-MM-DD HH:mm", async () => {
-    const { 收到时间文 } = await import("@/lib/enterprise/feishu-direct");
+    const { 收到时间文 } = await import("@/lib/enterprise/feishu-receipt-names");
     expect(收到时间文(new Date(年, 4, 6, 7, 8))).toBe(`${年}-05-06 07:08`);
     expect(收到时间文(null)).toBeUndefined();
   });
