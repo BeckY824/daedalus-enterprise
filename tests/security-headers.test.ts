@@ -45,6 +45,27 @@ describe("安全响应头", () => {
   });
 });
 
+/** 公海页先出行（T-0476 第二步）：只有 /pool 带 X-Accel-Buffering: no（nginx 默认缓冲会把先出行的流攒到流完），别的路径一条都不带，安全头照旧 */
+describe("公海页不被反代攒流", () => {
+  it("只 /pool 带 X-Accel-Buffering: no，安全头一并在", async () => {
+    const { getPathMatch } = await import("next/dist/shared/lib/router/utils/path-match");
+    const 规则 = await nextConfig.headers!();
+    const 头 = (路径: string) => {
+      const o: Record<string, string> = {};
+      for (const r of 规则) {
+        if (!getPathMatch(r.source, { strict: true, removeUnnamedParams: true })(路径)) continue;
+        for (const h of r.headers) o[h.key.toLowerCase()] = h.value;
+      }
+      return o;
+    };
+    expect(头("/pool")["x-accel-buffering"]).toBe("no");
+    expect(头("/pool")["x-frame-options"]).toBe("SAMEORIGIN");
+    for (const p of ["/pool/x", "/customers", "/projects/x", "/login", "/api/page-version", "/", "/_next/static/a.js", "/favicon.ico"]) {
+      expect(头(p)["x-accel-buffering"], p).toBeUndefined();
+    }
+  });
+});
+
 /** 商机列表和商机管道、订单、供应商 10-28 删了（企业版只用项目）：老链接转去项目，不落 404 */
 describe("旧商机地址", () => {
   it("/opportunities、/orders、/suppliers 和它们下面的地址都转到 /projects，且不是永久转", async () => {

@@ -778,10 +778,11 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const q = 取一段SQL(筛, { 属性, 快捷, 排序, 跳过, 取几 });
     return prisma.$queryRawUnsafe<{ id: string; k: unknown }[]>(q.sql, ...q.值);
   };
-  // 先出行：行那句先发、回来后再起数（1214A-poolid：数的几句很重，同时发行会排在它们后面白等约 100–250 ms；数到齐时刻不变）
+  // 先出行：行那句先发、数紧跟着起（1214A-poolid 曾改成行回来后再起数，怕数的几句排在行前；12-16 T-0476 第二步在生产模式 4 进程上新旧交替实测：同时起行不慢、数到齐更早，所以改回同时起）
   const 首发 = 选.先出行 ? (() => { const 页码 = Math.max(1, Math.floor(page) || 1), 起 = (页码 - 1) * pageSize, 跳过 = Math.max(0, 起 - 项目筛.行.length); return { 页码, 起, 止: 起 + pageSize, 跳过, 段P: Promise.resolve(取段(跳过, 起 + pageSize - 跳过)) }; })() : null;
   const 起数 = () => { const p = 数一数().then(算数); p.catch(() => undefined); return p; };
-  const 数P = 首发 ? 首发.段P.then(() => undefined, () => undefined).then(起数) : 起数();
+  // 行那句已先发出（上一行）：数紧跟着一起起，不再等行回来（12-16 实测：行不被拖慢，数到齐更早）
+  const 数P = 起数();
   数P.catch(() => undefined);
   // 合起来：比 筛排 的排序（键倒序、同键比行 id），项目行的键照 筛排 的 取
   const { 键: 排序基 } = 拆排序(排序);
