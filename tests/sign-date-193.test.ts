@@ -150,6 +150,15 @@ describe("推进到订单：缺签约日期在推进当场填", () => {
     const p = await prisma.project.findUniqueOrThrow({ where: { id } });
     expect([p.phase, p.signDate?.getTime()]).toEqual(["订单", 北京日(过去年, 6, 2).getTime()]);
   });
+  it("232：从页面推进（改项目节点）写的操作日志，摘要和 detail 带上签约日期", async () => {
+    const { 改项目节点 } = await import("../src/app/(app)/projects/actions");
+    const id = await 商机();
+    const r = await 以(甲, () => 改项目节点(id, { phase: "订单", node: "生产备货" }, null, null, null, `${过去年}-06-02`));
+    expect(r).toMatchObject({ ok: true });
+    const 志 = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id, summary: { contains: "改到 订单" } } });
+    expect(志.summary).toContain(`签约日期 ${过去年}-06-02`);
+    expect(JSON.parse(String(志.detail)).签约日期).toBe(`${过去年}-06-02`);
+  });
   it("已有签约日期的项目推进不用再填；已在订单阶段还空着的，改别的节点不挡", async () => {
     const id = await 商机();
     await prisma.project.update({ where: { id }, data: { signDate: 北京日(过去年, 6, 2) } });
