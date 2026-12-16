@@ -9,6 +9,8 @@ import type { Proposal, 一处改动 } from "@/lib/agent/proposals";
  * 「备注和这位现在的一样」= 没写要改什么，卡和清单都不让确认（备注还差），人改了字才放开；不另存状态，草稿带回、连着换都管得住。
  */
 export const 备注上限 = 2000; // 同客户备注上限（customers/actions.ts）
+export const 备注要写话 = "备注要改的内容";
+export const 备注超长话 = `备注改短一些（最多 ${备注上限} 字）`;
 type 值 = Readonly<Record<string, string>>;
 
 const 齐 = (s: string | undefined) => (s ?? "").replace(/\r\n?/g, "\n").trim();
@@ -42,12 +44,14 @@ export function 换人重拼备注(changes: readonly 一处改动[], 旧现值: 
   });
 }
 
-/** 改备注的卡还差什么：和这位现在的一样 = 没写要改什么；太长 = 写进去会被截断。只看勾上要交的那几项 */
+/** 改备注的卡还差什么：换过人、备注和这位现在的一样 = 没写要改什么；太长 = 写进去会被截断。只看勾上要交的那几项 */
 export function 备注还差(p: Proposal): string | null {
   if (p.kind !== "update_customer") return null;
   const 写 = p.changes.find((c) => c.field === "remark")?.value;
   if (写 === undefined) return null;
-  if (写.length > 备注上限) return `备注改短（最多 ${备注上限} 字）`;
-  const 现 = (p as { 现值?: 值 }).现值?.remark;
-  return 现 !== undefined && 齐(写) === 齐(现) ? "备注要改的内容" : null;
+  if (写.length > 备注上限) return 备注超长话;
+  const { 现值, 换自 } = p as { 现值?: 值; 换自?: string };
+  const 现 = 现值?.remark;
+  // 没换过人的卡照旧放行：AI 一张卡改两格、备注照抄原样是常见的，那一格等于没改
+  return 换自 && 现 !== undefined && 齐(写) === 齐(现) ? 备注要写话 : null;
 }

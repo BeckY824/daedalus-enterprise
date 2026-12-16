@@ -7,7 +7,7 @@ import { 是项目卡 } from "@/lib/agent/project-proposals";
 import type { 同换 } from "@/components/swap-store";
 import SwapBar from "@/components/SwapBar";
 import { 换人钮可点, 可换人的卡 } from "@/lib/swap-state";
-import { 换人重拼备注, 备注还差 } from "@/lib/swap-remark";
+import { 换人重拼备注, 备注还差, 备注要写话 } from "@/lib/swap-remark";
 
 /**
  * T-0392 首页 AI 确认卡：命中的客户有重名 / 很像的几位时，卡上写客户编号并列出其余候选（最多 5 位，服务端按我看得见的范围给），可换人再确认。
@@ -88,7 +88,7 @@ export default function ProposalCandidates({ 原, 现, 忙, 换, 自己, 同换,
           {c.文}
         </button>
       ))}
-      {(现 as { 换自?: string }).换自 && 备注还差(现) && <div className="prop-cand-hint" data-testid="prop-cand-remark">换了客户，备注请重新写：下面是这位现在的备注，改好才能确认</div>}
+      {(现 as { 换自?: string }).换自 && 备注还差(现) === 备注要写话 && <div className="prop-cand-hint" data-testid="prop-cand-remark">换了客户，备注请重新写（现在放的是这位原来的备注），改好才能确认</div>}
       {带条 && <SwapBar 同换={同换} />}
     </div>
   );

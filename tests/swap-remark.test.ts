@@ -5,7 +5,7 @@ import { 换人重拼备注, 备注还差 } from "../src/lib/swap-remark";
 
 const 备 = (value: string) => [{ field: "remark" as const, value }];
 const 拼 = (v: string, 旧: string | undefined, 新: string) => 换人重拼备注(备(v), 旧 === undefined ? undefined : { remark: 旧 }, { remark: 新 })[0].value;
-const 卡 = (value: string, 现: string) => ({ id: "x", kind: "update_customer", customerId: "c2", customerName: "星河", reason: "", changes: 备(value), 现值: { remark: 现 } }) as Proposal;
+const 卡 = (value: string, 现: string) => ({ id: "x", kind: "update_customer", customerId: "c2", customerName: "星河", reason: "", 换自: "c1", changes: 备(value), 现值: { remark: 现 } }) as Proposal;
 
 describe("分得清：去掉前一位的，接在新那位后面", () => {
   it.each([
@@ -56,5 +56,10 @@ describe("长备注", () => {
     const r = buildProposal("x", "update_customer", { id: "c2", name: "星河" }, { changes: 备(长), reason: "x" }, { sources: [], fields: [], grades: [] } as never);
     expect(r.ok && r.proposal.kind === "update_customer" && r.proposal.changes[0].value).toBe(长);
     expect(备注还差(卡("字".repeat(2001), "乙"))).toContain("2000");
+    const 超 = buildProposal("x", "update_customer", { id: "c2", name: "星河" }, { changes: 备("字".repeat(2001)), reason: "x" }, { sources: [], fields: [], grades: [] } as never);
+    expect(超).toEqual({ ok: false, error: expect.stringContaining("2000") }); // 当场退回，不悄悄截掉尾巴
+  });
+  it("没换过人的卡：备注照抄原样不拦（一张卡改两格时常见）", () => {
+    expect(备注还差({ ...卡("乙的老备注", "乙的老备注"), 换自: undefined } as Proposal)).toBeNull();
   });
 });
