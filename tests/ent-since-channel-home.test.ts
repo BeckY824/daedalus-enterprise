@@ -22,7 +22,7 @@ import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
 import { 读渠道分期统计, 取渠道底, 渠道项目条件 } from "@/lib/enterprise/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
-import { 首页卡链接 } from "@/lib/project/home-cards";
+import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
 import { 不进统计 } from "@/lib/project/system-created";
 
@@ -169,10 +169,11 @@ describe("首页卡：统计量截、待办类不截", () => {
   });
 
   it("卡的链接：启用后只有截的卡带 ss=1；没启用原样", () => {
-    expect(首页卡链接("key", true)).toBe("/projects?f=key&ss=1");
-    expect(首页卡链接("month-new", true)).toBe("/projects?f=month-new&ss=1");
-    expect(首页卡链接("no-follow", true)).toBe("/projects?f=no-follow");
-    expect(首页卡链接("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
+    expect(首页卡链接带起算("key", true)).toBe("/projects?f=key&ss=1");
+    expect(首页卡链接带起算("month-new", true)).toBe("/projects?f=month-new&ss=1");
+    expect(首页卡链接带起算("no-follow", true)).toBe("/projects?f=no-follow");
+    expect(首页卡链接带起算("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
+    expect(首页卡链接带起算("key")).toBe("/projects?f=key");
     expect(首页卡链接("key")).toBe("/projects?f=key");
   });
 });

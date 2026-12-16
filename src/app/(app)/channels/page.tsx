@@ -106,7 +106,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
 
   const 号 = await 号码脱敏器();
   // 启用了「数据核算起始时间」：点数字进去的名单带 ss=1，套同一个起算条件（数 = 名单条数）
-  const 起算开 = 企业版() && !!(await 读统计起算日());
+  const 起算开 = !!(await 读统计起算日());
   return (
     <起算开Provider 开={起算开}>
     <ChannelsView

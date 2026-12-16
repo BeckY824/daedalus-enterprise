@@ -97,10 +97,16 @@ export const 项目页回收筛 = { 名: `${即将逾期天数} 天内回公海�
 export const 项目页卡口径 = (键: 首页卡键): { 名: string; 说明: string } => (键 === "due-soon" ? 项目页回收筛 : 首页卡口径[键]);
 
 /** 点卡去哪：项目页带上这张卡的筛选（列表按同一圈人筛，行数 = 卡上的数） */
-export function 首页卡链接(键: 首页卡键, 起算开?: boolean): string {
+export function 首页卡链接(键: 首页卡键): string {
   // 3 天内回公海改按客户数（1215A-16）：去客户列表，带 recycleWithin（同 将回公海的客户们 的那一批）；范围放开到「我可见的」，圈由服务端按角色收
   if (键 === "due-soon") return `/customers?scope=visible&recycleWithin=${即将逾期天数}`;
-  return `/projects?f=${键}${起算开 === true && 起算截的卡.includes(键) ? "&ss=1" : ""}`;
+  return `/projects?f=${键}`;
+}
+
+/** 启用了数据核算起始时间时的卡链接：截的卡带 ss=1（名单套同一个起算条件），别的卡原样（T-0422） */
+export function 首页卡链接带起算(键: 首页卡键, 起算开?: boolean): string {
+  const 链 = 首页卡链接(键);
+  return 起算开 && 起算截的卡.includes(键) ? `${链}&ss=1` : 链;
 }
 
 /** 地址栏里的 f：认得的卡原样给回，乱传、传数组、传老的 today-todo 都当没筛 */
