@@ -109,6 +109,16 @@ const 去新增 = (行们: string[]) => 行们.filter((x) => !x.startsWith("提�
 const 表 = (行们: string[]) => [...行们].sort();
 
 describe("项目金额总览卡", () => {
+  it("抄表（只记录不断言，对拍旧代码用）：各角色 × 开关的金额格", async () => {
+    const { page } = await open();
+    try {
+      for (const [名, 角] of Object.entries(角色们)) {
+        await 摆(page, 去结算(角.数据), 角.能改); await page.locator(".proj-side").waitFor(); 抄本[`${名}｜关`] = await 抄格(page);
+        await 摆(page, 角.数据, 角.能改); await page.locator(".proj-side").waitFor(); 抄本[`${名}｜开`] = await 抄格(page);
+      }
+    } finally { await page.close(); }
+  }, 120_000);
+
   it("关着（没有结算）：没有这张卡，各行回到原位，每个角色的金额格和改之前一样", async () => {
     const { page, errors } = await open();
     try {
@@ -117,7 +127,6 @@ describe("项目金额总览卡", () => {
         await page.locator(".proj-side").waitFor();
         expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(0);
         const 行们 = await 抄格(page);
-        抄本[`${名}｜关`] = 行们;
         expect(行们.some((x) => x.startsWith("提成总额")), 名).toBe(false);
         expect(行们.some((x) => x.startsWith("结算")), 名).toBe(false);
         if (角.数据 && (角.数据 as { 钱不给?: boolean }).钱不给) expect(行们, 名).toEqual([]);
@@ -149,7 +158,6 @@ describe("项目金额总览卡", () => {
         await 摆(page, 角.数据, 角.能改);
         await page.locator(".proj-side").waitFor();
         const 行们 = await 抄格(page);
-        抄本[`${名}｜开`] = 行们;
         if (期望[名].length) expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(1);
         else expect(await page.getByTestId("proj-amount-card").count(), 名).toBe(0);
         // 操作行的按钮和键
