@@ -105,7 +105,7 @@ it("列表页头标签：最长批次名 390 / 1024 宽不撑出、一行省略�
     expect(量.右).toBeLessThanOrEqual(量.宽);
     // 一行：不折成两行
     expect(量.高).toBeLessThan(30);
-    expect(量.提示).toBe("导入批次：排掉 销帮帮增量 11-19 · 公海客户项目（批次号 xbm-incr-20261119-pool）");
+    expect(量.提示).toBe("不含：导入批次 销帮帮增量 11-19 · 公海客户项目（批次号 xbm-incr-20261119-pool）");
     await page.locator('.batch-filter-tag [aria-label="清掉导入批次筛选"]').click();
     expect(await page.evaluate(() => (window as unknown as { __清: number }).__清)).toBe(1);
     expect(errors).toEqual([]);

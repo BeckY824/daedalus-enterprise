@@ -174,3 +174,49 @@ for (const w of [390, 768, 1024, 1280, 1440]) {
     } finally { await page.close(); }
   });
 }
+
+/* ---- 12-16 同类显示补齐：批标 / 待补筛标 / 渠道们标 / 口径们标也进筛选行，不挂标题旁 ---- */
+const 多标: Record<string, string> = { batch: "-xbm-incr-1", histTodo: "1", channelIds: "a,b", open: "1", onlyNew: "1" };
+
+it("项目页：批标、待补筛、渠道们、口径们都在筛选行（不在标题旁），文案都是「只看：」「不含：」开头，小叉各清各的参数", async () => {
+  const { page, errors } = await 开(1280, { 数: [1, 0, 0], 筛: 多标 }, "?batch=-xbm-incr-1&histTodo=1&channelIds=a,b&open=1&onlyNew=1");
+  try {
+    await page.locator(".batch-filter-tag").first().waitFor();
+    expect(await page.locator(".page-head-t .batch-filter-tag, .page-head-t .proj-card-filter").count()).toBe(0);
+    const 字们 = await page.locator(".batch-filter-tag").allInnerTexts();
+    expect(字们).toHaveLength(5);
+    for (const t of 字们) expect(t).toMatch(/^(只看|不含)：/);
+    expect(字们.some((t) => t.startsWith("不含：导入批次"))).toBe(true);
+    expect(字们.some((t) => t.startsWith("不含：补建项目"))).toBe(true);
+    const 高 = await page.locator(".batch-filter-tag").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    expect(new Set(高).size).toBe(1);
+    const 清 = [["清掉导入批次筛选", "batch"], ["清掉渠道筛选", "channelIds"], ["去掉「只看没结局的」", "open"], ["去掉「不含补建项目」", "onlyNew"]] as const;
+    for (const [名, 参] of 清) {
+      await page.evaluate(() => { (window as unknown as { __去: string[] }).__去 = []; });
+      await page.locator(`[aria-label="${名}"]`).click();
+      const 去 = await page.evaluate(() => (window as unknown as { __去: string[] }).__去);
+      expect(去, 名).toHaveLength(1);
+      const u = new URL(去[0], "http://sb.test");
+      expect(u.searchParams.get(参) ?? "", 名).toBe("");
+      expect(u.searchParams.get("histTodo") ?? "", 名).toBe("1");
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+for (const w of [390, 768, 1024, 1199, 1200, 1280, 1440]) {
+  it(`项目页挂 3 枚标签（${w} 宽）：不横滚，小叉点得到`, async () => {
+    const { page, errors } = await 开(w, { 数: [1, 0, 0], 筛: { batch: "-xbm-incr-20261119-pool", histTodo: "1", open: "1" } });
+    try {
+      await page.locator(".batch-filter-tag").first().waitFor();
+      expect(await page.locator(".batch-filter-tag").count()).toBe(3);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)).toBe(false);
+      for (const el of await page.locator(".batch-filter-tag .anticon-close").all()) {
+        const r = await el.evaluate((n) => { const b = n.getBoundingClientRect(); return { 右: b.right, 宽: b.width }; });
+        expect(r.宽).toBeGreaterThan(0);
+        expect(r.右).toBeLessThanOrEqual(w);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+}

@@ -288,16 +288,16 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   // 渠道名单：说清现在只看哪个渠道、哪个阶段的公海项目（一条一行，条数 = 渠道页的「另 M 条在公海」），能关掉
   const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
   const 名单标 = filters.projChannel ? (
-    <Tag closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
-      渠道名单：{名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}
+    <Tag className="batch-filter-tag" closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
+      <span className="batch-filter-t">只看：渠道名单 {名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}</span>
     </Tag>
   ) : undefined;
   // 导入批次（数据页「公海里还有 N 个」点进来）：说清只看 / 排掉了哪一批，能关掉；样子同项目列表那一枚
   const 批标 = filters.batch ? <BatchFilterTag batch={filters.batch} 清掉={() => 改名单({ batch: "" })} /> : undefined;
   // 只带 open=1（数据页没选批次时「公海里还有 N 个 ›」点进来）：公海里还没结局的项目一个一行，条数 = 那个 N；能关掉回到平常的公海
   const 进行中标 = filters.open && !(filters.projChannel || filters.createdFrom || filters.createdTo || filters.batch) ? (
-    <Tag closable title={filters.ss ? "从数据页点进来的：公海里还没结局、建档在「数据核算起始时间」之后的项目，一个一行" : "从数据页点进来的：公海里还没结局的项目，一个一行"} onClose={(e) => { e.preventDefault(); 改名单({ ss: "" }); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
-      公海里进行中的项目{filters.ss ? "（核算起始时间之后）" : ""}
+    <Tag className="batch-filter-tag" closable title={filters.ss ? "从数据页点进来的：公海里还没结局、建档在「数据核算起始时间」之后的项目，一个一行" : "从数据页点进来的：公海里还没结局的项目，一个一行"} onClose={(e) => { e.preventDefault(); 改名单({ ss: "" }); }} closeIcon={<CloseOutlined aria-label="清掉进行中项目筛选" />}>
+      <span className="batch-filter-t">只看：公海里进行中的项目{filters.ss ? "（核算起始时间之后）" : ""}</span>
     </Tag>
   ) : undefined;
   const 到上限 = !!持有 && 持有.有 >= 持有.上限;
@@ -1093,6 +1093,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           placeholder="搜客户名 / 项目名"
         />
         {筛选外露}
+        {名单标}{批标}{进行中标}
         {更多筛选按钮}
         <ResetFilters 显示={在筛} onClick={reset} />
       </div>
@@ -1153,10 +1154,10 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       <PageHead 条线范围
         title={回收站态 ? 公海回收站 : "公海"}
         // G0：标题后挂总数（四池之和，--count-fg，同客户列表「客户 N」的位置）；跟着搜索 / 来源变，不跟池子、入池方式变。
-        // 名单类标签（渠道名单 / 导入批次 / 数据页点进来的「公海里进行中的项目」）跟在后面
+        // 名单类标签（渠道名单 / 导入批次 / 进行中的项目）12-16 起在筛选行，不挂标题旁
         titleAside={<>{回收站态
           ? <span className="pool-head-n" title="标了无效的客户；数字是现在这一池里的">· {数格("总", 快捷数.无效客户)} 位无效客户</span>
-          : <span className="pool-head-n" title="四个池加起来">{数格("池", 属性数.全部)}</span>}{名单标}{批标}{进行中标}{回收站态 ? null : 历史开关}</>}
+          : <span className="pool-head-n" title="四个池加起来">{数格("池", 属性数.全部)}</span>}{回收站态 ? null : 历史开关}</>}
         // 只读角色（没有领取权限，如渠道运营）：副标题写明是总览、不是待领名单（UI-1208g 四）
         subtitle={回收站态 ? "标了无效的客户都在这里：全员看得到、查重查得到，不能直接领取" : 只读 ? "公海客户与项目总览（只读）" : "没人负责的客户和项目都在这里：领了就归你"}
         // G0：「我手上 N / 上限 M」做成右上一枚中性胶囊（--tag-bg），到上限换要人处理的橙底（--warning-bg）
