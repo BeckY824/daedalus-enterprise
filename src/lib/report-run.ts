@@ -20,11 +20,14 @@ import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
 import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { beijingDay } from "@/lib/business-clock";
+import { 订单落段, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
+import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
 export type 签约组成笔 = {
   projectId: string; 项目名: string; customerId: string; ownerId: string; pooledAt: Date | null;
-  进订单日: string; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null;
+  进订单日: string; /** 填了签约日期 = 它（北京日），没填 = null（那时「进订单日」就是第一次进订单那天） */ 签约日期: string | null; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null;
   预计成交: string | null; 签订日期: string | null;
 };
 export type 签约组成 = {
@@ -37,6 +40,8 @@ export type 签约组成 = {
   不计金额笔数: number;
   /** 组成里订单备注没登记签订日期的笔数 */
   没登记签订日期: number;
+  /** 188：组成里项目上还没填「签约日期」、按第一次进订单那天算的笔数（笔们里 签约日期 为 null 的） */
+  没填签约日期?: number;
   笔们: 签约组成笔[];
 };
 
@@ -68,10 +73,16 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
 
 export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
+  // 数据核算起始时间（228，E-1372）：设了以后问数 / 报表一样按它截（项目、客户都按建档日）；没设 = 不加任何条件、逐字不变。
+  // 客户、签约、沟通走「客户建档日」（客户表也有 createdAt，同一个条件对象），项目那条路在 企业版按项目 里按项目建档日截
+  const 起算 = await 统计起算条件();
+  const 客户起算 = await 统计起算客户条件();
+  const 原客户筛 = customerWhere;
+  if (客户起算) customerWhere = customerWhere ? { AND: [customerWhere, 客户起算] } : 客户起算;
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, customerWhere, 金额不算的项目, 组成);
+    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 起算);
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
@@ -137,9 +148,11 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
     );
   }
 
+  // 274-1：沟通条数的起算和全系统一份（统计起算沟通条件：挂项目按项目建档日、没挂按客户建档日），客户筛只带客户页原筛选
+  const 沟通起算 = await 统计起算沟通条件();
   const followUps = await prisma.followUp.findMany({
     // 沟通条数默认只算有效沟通（P-沟通-16；无效的另有统计，不进报告里的条数）
-    where: { ...dateWhere("occurredAt", spec), ...只算有效, ...(customerWhere ? { customer: { is: customerWhere } } : {}) },
+    where: { AND: [{ ...dateWhere("occurredAt", spec), ...只算有效, ...(原客户筛 ? { customer: { is: 原客户筛 } } : {}) }, ...(沟通起算 ? [沟通起算] : [])] },
     select: { occurredAt: true, type: true, owner: { select: { id: true, name: true } } },
   });
   return sumRows(
@@ -178,13 +191,13 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
-async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
+async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 项目起算?: Prisma.ProjectWhereInput): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 金额第一刀（1212A-67B，E-1250 Q4）：业绩报表 / 首页 AI 的签约金额开着「财务管理」才换成看板同一取法（结算 → 合同 → 预计）；期间（进订单那天）口径不改，关着一字不变
   const 开 = 结算开着();
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
-    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
+    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, signDate: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
     ...(开 ? { ...合计金额列of(true) } : {}),
     channel: { select: { id: true, name: true, main: { select: { category: true } } } },
     customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
@@ -203,7 +216,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
     const 们 = await prisma.project.findMany({
-      where: 并条件(dateWhere("createdAt", spec), 不算补建, 客户筛),
+      where: 并条件(dateWhere("createdAt", spec), 不算补建, 客户筛, 项目起算),
       select: { ...项目选, createdAt: true, logs: { where: { kind: "node", fromPhase: null }, select: { toPhase: true, at: true } } },
     });
     // 建项目那条日志的 toPhase = 起步阶段（channel-stats-db.ts 同一条）；没有的当从线索起
@@ -217,15 +230,20 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     return rateRows(shaped.map((s) => ({ key: s.key, label: s.label, created: 1, converted: s.converted })), { byMonth });
   }
 
-  const 变 = await prisma.projectNodeLog.findMany({
+  // 188：这一单算哪天 = 签约日期，没填 = 第一次进订单那天（lib/project/sign-date.ts 唯一出口）；有签约日期的按它落段、其余照旧按留痕时刻
+  const 落段 = dateWhere("at", spec).at;
+  const 留痕们 = (await prisma.projectNodeLog.findMany({
     where: {
-      kind: "node", fromPhase: "商机", toPhase: "订单", ...dateWhere("at", spec),
+      kind: "node", fromPhase: "商机", toPhase: "订单", ...(落段 ? { AND: [订单落段(落段)] } : {}),
       userId: 留痕不算历史分析.userId,
-      project: 并条件(留痕不算历史分析.project, 客户筛),
+      project: 并条件(留痕不算历史分析.project, 客户筛, 项目起算),
     },
     select: { at: true, project: { select: 项目选 } },
     orderBy: { at: "asc" },
-  });
+  })).map(按签约日落);
+  // 193：老订单（现在在订单、没有商机→订单留痕、填了签约日期）补了日期也算，落在签约日期那天；一个项目只数一次（它没有留痕，不会重复）
+  const 老 = await prisma.project.findMany({ where: 并条件(老订单落段(落段 ?? {}), 客户筛, 项目起算), select: 项目选 });
+  const 变 = [...留痕们, ...老.map((p) => ({ at: 老订单当留痕(p).at, project: p }))].sort((a, b) => a.at.getTime() - b.at.getTime());
   // 一个项目只数一次，按这一段里第一次进订单落（同数据页 转订单）
   // 金额不算的项目（E-846：只因创建人看得到的，钱不给）：签约金额把这批排除；签约单数照算
   // 现在结局是「异常状态」的项目（纠纷取消 / 项目停滞 / 作废）签约金额也不算（M-状态-04，同 project-stats.ts / channel-stats.ts 的 result !== "异常状态"）；
@@ -249,11 +267,12 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       const 钱 = 给钱 ? 钱of(p) : null;
       return {
         projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt,
-        进订单日: dayjs(l.at).format("YYYY-MM-DD"), 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null,
+        进订单日: dayjs(l.at).format("YYYY-MM-DD"), 签约日期: p.signDate ? beijingDay(p.signDate) : null, 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null,
         预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark),
       };
     });
     组成.没登记签订日期 = 组成.笔们.filter((x) => !x.签订日期).length;
+    组成.没填签约日期 = 组成.笔们.filter((x) => !x.签约日期).length;
   }
   return sumRows(
     单们.map((l) => {

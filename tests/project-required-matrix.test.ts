@@ -21,6 +21,7 @@ import { 企业版字典, 本套节点名 } from "@/lib/project/stage-dict";
 import { 改节点问题 } from "@/lib/project/nodes";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 记有效沟通 } from "./helpers/ent-valid-followup";
+import { 带签约 } from "./sign-date-fixture";
 
 const 开着 = (必填: Record<string, string[]>, 开 = true): 组织规则 => ({ ...默认组织规则, 节点推进: { 开, 必填 } });
 /** 设置页「用建议清单」一键填的那一套：节点名对到企业版 */
@@ -97,7 +98,7 @@ describe("节点必填按矩阵（真库）", () => {
     const p = await 项目({ phase: "商机", node: "首款到账", ...下一步 });
     await setSetting("orgRules", 开着({}));
     invalidateSettingsCache();
-    expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true, 变了: true });
+    expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true, 变了: true });
     await setSetting("orgRules", 开着(带下一步配置()));
     invalidateSettingsCache();
     expect(await 现(p.id)).toMatchObject({ node: "生产备货", nextStepText: null, nextStepAt: null });
@@ -119,7 +120,7 @@ describe("节点必填按矩阵（真库）", () => {
     const p = await 项目({ phase: "商机", node: "首款到账", ...下一步 });
     await setSetting("orgRules", 开着({}));
     invalidateSettingsCache();
-    expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: true });
+    expect(await 改节点(乙, p.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: true });
     await setSetting("orgRules", 开着(带下一步配置()));
     invalidateSettingsCache();
     const r = await 改节点(乙, p.id, { phase: "订单", node: "物流运输" });
@@ -193,17 +194,17 @@ describe("节点必填按矩阵（真库）", () => {
   it("配了的节点：销售手动往前推被拦，还差用中文叫法列；系统管理员、销售管理也一样拦（客户 11-19 定稿全员统一）；没配的节点不拦", async () => {
     await setSetting("orgRules", 开着(带下一步配置()));
     const p = await 项目({ phase: "商机", node: "首款到账" });
-    const r = await 改节点(乙, p.id, { phase: "订单", node: "生产备货" });
+    const r = await 改节点(乙, p.id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     expect(r.ok).toBe(false);
     expect(!r.ok && r.error).toContain("还差必填：当前回款、当前进程沟通（发起主体、沟通内容、沟通方式）、下一步计划、下一步时间");
     // 客户 11-19 定稿「必须全员统一规则必须填齐」：系统管理员（老板）推别人的、销售管理推自己负责的，缺着必填一样拦（原来能留空先推）
-    const 老板推 = await 改节点(老板, p.id, { phase: "订单", node: "生产备货" });
+    const 老板推 = await 改节点(老板, p.id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
     expect(老板推.ok).toBe(false);
     expect(!老板推.ok && 老板推.error).toContain("还差必填");
     const 经理 = await 人("mgr", "MANAGER");
     await prisma.entMember.create({ data: { userId: 经理.id, bizRole: "sales_mgr" } });
     const 自己的 = await 项目({ phase: "商机", node: "首款到账", ownerId: 经理.id });
-    expect(await 改节点(经理, 自己的.id, { phase: "订单", node: "生产备货" })).toMatchObject({ ok: false });
+    expect(await 改节点(经理, 自己的.id, { phase: "订单", node: "生产备货" }, undefined, 带签约)).toMatchObject({ ok: false });
     expect((await 现(自己的.id)).node).toBe("首款到账");
     // 只配一个节点：别的节点照旧手动推
     await setSetting("orgRules", 开着({ 交付验收: ["验收通过"] }));

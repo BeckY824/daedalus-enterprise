@@ -75,7 +75,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids, 起算),
       select: {
-        id: true, createdAt: true, creatorId: true, ownerId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, importBatch: true, importTodo: true,
+        id: true, signDate: true, createdAt: true, creatorId: true, ownerId: true, pooledAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, importBatch: true, importTodo: true,
         channelId: true, phase: true, result: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}),
         customer: { select: { channelId: true } },
         entLeadVerify: { select: { verdict: true } },
@@ -125,6 +125,7 @@ function 统计项目们({ 行, 落点, 待认领们, 判开, 判们 }: 渠道�
     起步阶段: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
     到过阶段们: p.logs.map((l) => l.toPhase),
     节点们: p.logs.map((l) => ({ toPhase: l.toPhase, at: l.at })),
+    signDate: p.signDate ?? null,
     ...(落点 ? { 在列表: 落点.列表里.has(p.id), 在公海: 落点.公海里.has(p.id) } : {}),
   }));
 }

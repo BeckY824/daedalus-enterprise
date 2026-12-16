@@ -1,3 +1,4 @@
+import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -29,6 +30,11 @@ export async function 有效沟通of(
   q: { 周数: number; 组?: string; org: 组织; now?: Date },
 ): Promise<有效沟通数> {
   const 周们 = 最近几周(q.now ?? new Date(), q.周数);
+  // 数据核算起始时间（228）：沟通按所属客户建档日截；没设 = 条件逐字不变
+  const 沟通起算 = await 统计起算沟通条件(); // 264-3：挂项目按项目建档日、没挂按客户建档日
+  const 客户截 = 沟通起算 ? { AND: [沟通起算] } : {};
+  // 转走（节点记录）按所属项目建档日截，同沟通；没设 = 不加
+  const 项目起算 = await 统计起算条件();
   const 收 = 收到这一组(q.org, 谁, q.组);
   const 范围 = 收.谁;
   const 组选项 = 看得到的组们(q.org, 谁);
@@ -41,12 +47,12 @@ export async function 有效沟通of(
   };
   const 沟通们 = (条件: object): Promise<Map<string, number>[]> =>
     Promise.all(周们.map(async (w) => {
-      const 基 = { ...条件, occurredAt: { gte: w.始, lt: w.止 } };
+      const 基 = { ...条件, ...客户截, occurredAt: { gte: w.始, lt: w.止 } };
       return 落计数(范围 ? await 分段查(范围, (段) => 取沟通({ ...基, ownerId: { in: 段 } })) : await 取沟通(基));
     }));
   const 转走们 = (): Promise<Map<string, number>[]> =>
     Promise.all(周们.map(async (w) => {
-      const 基 = { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 } };
+      const 基 = { kind: "transfer", userId: 系统操作人.id, reason: { contains: 超时自动转理由 }, at: { gte: w.始, lt: w.止 }, ...(项目起算 ? { project: 项目起算 } : {}) };
       return 落计数(范围 ? await 分段查(范围, (段) => 取转走({ ...基, fromOwnerId: { in: 段 } })) : await 取转走({ ...基, fromOwnerId: { not: null } }));
     }));
 
@@ -88,8 +94,10 @@ export async function 有效沟通钻取of(
   if (谁 && !谁.includes(q.人)) return { 总数: 0, 页: 1, 行: [] };
   const 选 = q.哪周 ? q.周们.filter((w) => w.起 === q.哪周) : [...q.周们];
   if (!选.length) return { 总数: 0, 页: 1, 行: [] };
+  const 沟通起算 = await 统计起算沟通条件();
   const where = {
     ...(q.状态 === "ok" ? 有效条件 : q.状态 === "bad" ? 无效条件 : 沟通基),
+    ...(沟通起算 ? { AND: [沟通起算] } : {}),
     ownerId: q.人,
     occurredAt: { gte: 选[0].始, lt: 选[选.length - 1].止 },
   };
