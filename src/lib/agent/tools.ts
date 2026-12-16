@@ -341,8 +341,7 @@ export const TOOLS: Tool[] = [
       const 起算客户 = await 统计起算客户条件();
       const 数where: Prisma.CustomerWhereInput = 非别 || 起算客户 ? { AND: [where, ...(非别 ? [非别] : []), ...(起算客户 ? [起算客户] : [])] } : where;
       // 「N 天内回公海」：匹配和排序走列表那一格同一个函数（recycle-answer.ts），计数、列表都从匹配来
-      // 团队范围、3 天、没带别的筛选：直接调首页卡同一个函数（将回公海的客户们，圈和起算都在里面），AI 的数 = 卡的数（264-1）
-      const 同卡 = 回收模式 && 范围 === "team" && 回收天内 === 即将逾期天数 && args.recycleSort !== true && !页面条件 && !q && !channel && !owner && !status && !decision && !建档条件 && !预签条件;
+      const 同卡 = /* 团队 3 天无别的筛选 = 首页卡同一函数（264-1） */ 回收模式 && 范围 === "team" && 回收天内 === 即将逾期天数 && args.recycleSort !== true && !页面条件 && !q && !channel && !owner && !status && !decision && !建档条件 && !预签条件;
       const 回收 = 回收模式 ? (同卡 ? await 将回公海的客户们(await 读我(me).then((u) => ({ id: u.id, role: u.role ?? "" }))) : await 回收匹配们(数where, 回收天内, undefined, undefined, 10)) : null;
       const 回收行们: 行 = 回收 ? 回收排好(回收, await 分段查(回收前几位(回收), (段) => read({ where: { id: { in: 段 } } }))) as 行 : [];
       const [total, 我的数, 公海数, 我的行, 另有] = 回收 ? ([回收.匹配.length, 回收.匹配.filter((m) => m.salesOwnerId === me).length, 0, 回收行们, 0] as [number, number, number, 行, number]) : await Promise.all([
@@ -651,9 +650,8 @@ export const TOOLS: Tool[] = [
       // 沟通条数默认只算有效沟通（P-沟通-16）；不算有效沟通的单报一个数（无效跟进笔数）
       // 数据核算起始时间（E-1372）：个人回顾的笔数 / 单数 / 新建数按客户建档日截（设了才加，不设条件逐字不变）；答话里说清
       const 回顾起算 = await 统计起算客户条件();
-      const 沟通起算 = await 统计起算沟通条件(); // 264-3：沟通按挂项目 / 没挂项目各自的建档日截
       const 客户截 = 回顾起算 ? { customer: 回顾起算 } : {};
-      const 沟通截 = 沟通起算 ? { AND: [沟通起算] } : {};
+      const 沟通截 = await 统计起算沟通条件().then((c) => (c ? { AND: [c] } : {})); // 264-3：挂项目 / 没挂各按各的建档日
       const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效, ...沟通截 };
       const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效, ...沟通截 };
       const 我的签约 = {
@@ -1157,8 +1155,7 @@ export const TOOLS: Tool[] = [
       const 可见跟进 = await 跨客户跟进可见条件(await 读我(ctx.userId));
       if (可见跟进) where.AND = [可见跟进];
       // 数据核算起始时间（E-1372）：总数按客户建档日截；列出来的行不截，另说明；不设 = 逐字不变
-      const 搜起算 = await 统计起算客户条件();
-      const 沟通起算搜 = await 统计起算沟通条件();
+      const [搜起算, 沟通起算搜] = [await 统计起算客户条件(), await 统计起算沟通条件()];
       const [total, rows] = await Promise.all([
         prisma.followUp.count({ where: 搜起算 ? { AND: [where, ...(沟通起算搜 ? [沟通起算搜] : [])] } : where }),
         prisma.followUp.findMany({
