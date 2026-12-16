@@ -23,9 +23,9 @@ import { 读渠道分期统计, 渠道项目条件 } from "@/lib/enterprise/chan
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 首页卡链接, 首页卡链接带起算 } from "@/lib/project/home-cards";
-import { 统计起算key } from "@/lib/enterprise/stats-start";
+import { 统计起算key, 统计起算条件, 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 不进统计 } from "@/lib/project/system-created";
-import { listChannelInvests } from "@/app/(app)/channels/actions";
+import { listChannelInvests, addChannelInvest, deleteChannelInvest, deleteChannel } from "@/app/(app)/channels/actions";
 
 const 年 = 2099;
 const 起算日 = `${年}-03-10`;
@@ -149,16 +149,51 @@ describe("渠道投入按投入日期截（投入日期 ≥ 起算日北京 0 �
     expect(合(await 全部(总管))).toBe(700);
   });
 
-  it("填了：列表合计只算 600；看板投入同；抽屉明细加总 = 合计；删除护栏的笔数不截", async () => {
+  it("填了：列表合计只算 600；看板投入同；明细全列、起算前的标出来，计入的几笔加总 = 合计；删除护栏的笔数不截", async () => {
     await 设起算(起算日);
     expect(合(await 全部(总管))).toBe(600);
     const 底 = await 以(总管, () => 读看板底数([渠道], 今, null, 总管));
     expect(底.全部[渠道].投入.find((x) => x.币种 === "CNY")?.合计).toBe(600);
     const 明细 = await 以(总管, () => listChannelInvests(渠道));
     if (!明细.ok) throw new Error("读不到明细");
-    expect(明细.rows.reduce((s, r) => s + r.amount, 0)).toBe(600);
-    expect(明细.rows.every((r) => new Date(r.date).getTime() >= 当天.getTime())).toBe(true);
+    expect(明细.rows).toHaveLength(4);
+    const 计入 = 明细.rows.filter((r) => !r.起算前);
+    expect(计入.reduce((s, r) => s + r.amount, 0)).toBe(600);
+    expect(明细.rows.filter((r) => r.起算前).map((r) => r.amount).sort((x, y) => x - y)).toEqual([100, 1000]);
+    expect(计入.every((r) => new Date(r.date).getTime() >= 当天.getTime())).toBe(true);
     expect(await prisma.entChannelInvest.count({ where: { channelId: 渠道 } })).toBe(4);
+  });
+
+  it("没设：明细不带起算前标记", async () => {
+    const 明细 = await 以(总管, () => listChannelInvests(渠道));
+    if (!明细.ok) throw new Error("读不到明细");
+    expect(明细.rows).toHaveLength(4);
+    expect(明细.rows.some((r) => r.起算前)).toBe(false);
+  });
+
+  it("只有起算日前投入的渠道：明细看得到、产出比说明写起始时间之后还没有投入、能删，删完能删渠道", async () => {
+    const 新 = (await prisma.channel.create({ data: { name: "示例主渠道|备用号", platform: "示例", mainId: (await prisma.channel.findUniqueOrThrow({ where: { id: 渠道 } })).mainId, channelOwnerId: 总管.id } })).id;
+    const 笔 = await prisma.entChannelInvest.create({ data: { channelId: 新, amount: 50, date: 投前, kind: "消耗", userId: 总管.id } });
+    const 统 = (u: 人) => 以(u, async () => (await 读渠道分期统计([...渠道们(), { id: 新, createdAt: new Date(Date.UTC(年 - 1, 0, 1)), endDate: null }], 今, null, u)).全部[新]);
+    expect((await 统(总管)).产出比说明).toBe(null);
+    await 设起算(起算日);
+    expect((await 统(总管)).产出比说明).toBe("起始时间之后还没有投入");
+    const 明细 = await 以(总管, () => listChannelInvests(新));
+    if (!明细.ok) throw new Error("读不到明细");
+    expect(明细.rows.map((r) => [r.amount, r.起算前])).toEqual([[50, true]]);
+    expect((await 以(总管, () => deleteChannel(新))).ok).toBe(false);
+    expect((await 以(总管, () => deleteChannelInvest(笔.id))).ok).toBe(true);
+    expect((await 以(总管, () => deleteChannel(新))).ok).toBe(true);
+  });
+
+  it("补录一笔起算日之前的：保存后明细里看得到，合计不变", async () => {
+    await 设起算(起算日);
+    const r = await 以(总管, () => addChannelInvest({ channelId: 渠道, amount: 7, currency: "CNY", date: `${年}-01-05`, remark: "补" }));
+    expect(r.ok).toBe(true);
+    const 明细 = await 以(总管, () => listChannelInvests(渠道));
+    if (!明细.ok) throw new Error("读不到明细");
+    expect(明细.rows.some((x) => x.amount === 7 && x.起算前)).toBe(true);
+    expect(合(await 全部(总管))).toBe(600);
   });
 });
 
@@ -204,5 +239,18 @@ describe("首页卡：统计量截、待办类不截", () => {
     expect(首页卡链接带起算("due-soon", true)).toBe("/customers?scope=visible&recycleWithin=3");
     expect(首页卡链接带起算("key")).toBe("/projects?f=key");
     expect(首页卡链接("key")).toBe("/projects?f=key");
+  });
+});
+
+describe("起算日只在企业版生效", () => {
+  it("不是企业版：设了起算日也不截（两个读条件函数都返回 undefined）；企业版照截", async () => {
+    await resetDb();
+    await setSetting(统计起算key, 起算日); invalidateSettingsCache();
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    expect(await 统计起算条件()).toBeUndefined();
+    expect(await 投入起算条件读()).toBeUndefined();
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    expect(await 统计起算条件()).toBeDefined();
+    expect(await 投入起算条件读()).toBeDefined();
   });
 });

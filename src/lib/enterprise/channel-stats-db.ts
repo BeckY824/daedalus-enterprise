@@ -65,13 +65,13 @@ export async function 名单落点(渠道ids: string[], 看的人?: { id: string
 export type 渠道底 = Awaited<ReturnType<typeof 取渠道底>>;
 export const 取渠道底 = (...a: Parameters<typeof 取渠道底内>): ReturnType<typeof 取渠道底内> => 统计按未收窄范围算(() => 取渠道底内(...a));
 async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) {
-  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
+  if (渠道ids.length === 0) return { 行: [], 落点: null, 投入们: [], 起算前有投入: new Set<string>(), 待认领们: new Set<string>(), 判开: false, 判们: new Map<string, "合格" | "不合格">() };
   // 起算日读的是进程内缓存的设置（settings.ts），不多一句查询
   const 起算 = await 统计起算条件();
   // 投入也按投入日期截（同一个起算日，北京 0 点起算）；没设 = 原样
   const 投入起算 = await 投入起算条件读();
   // 名单（11-11）：企业版带了是谁在看，再取一趟「这些里哪些在他的项目列表上」，界面上每个数点进去对得上、对不上说清差在哪
-  const [行0, 落点, 投入们] = await Promise.all([
+  const [行0, 落点, 投入们, 起算前投入] = await Promise.all([
     prisma.project.findMany({
       where: 渠道项目条件(渠道ids, 起算),
       select: {
@@ -87,6 +87,8 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
     名单落点(渠道ids, 看的人, 起算),
     // kind：消耗 / 充值。能力注册表 src/lib/capability.ts 由 L3 交，交之前新入口认企业版()；阶段 1 不在这里改口径（没标种类当消耗，和加列前同一个数）
     prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids }, ...(投入起算 ?? {}) }, select: { channelId: true, amount: true, currency: true, date: true, kind: true } }),
+    // 起算日之前的投入不进合计；有这类投入的渠道另记一份，产出比说明才能区分「起始时间之后还没有投入」和「还没录投入」
+    投入起算 ? prisma.entChannelInvest.findMany({ where: { channelId: { in: 渠道ids }, date: { lt: 投入起算.date.gte } }, select: { channelId: true }, distinct: ["channelId"] }) : Promise.resolve([] as { channelId: string }[]),
   ]);
   // 多合同开着：订单取合同合计，别的币种各进各的累计成交（金额第二刀 G；关着原样、不多一句查询）
   const 行 = await 换合同合计(行0);
@@ -105,7 +107,7 @@ async function 取渠道底内(渠道ids: string[], 看的人?: { id: string }) 
   // 列表和看板共用这一份：同一批项目（已删、被并掉的不在 行 里，判定行不挪、也就不进分子分母，同 SQL 有效率）
   const 判开 = await 市场判定开着();
   const 判们: Map<string, "合格" | "不合格"> = 判开 ? await 读市场判定们(行.filter((p) => !待认领们.has(p.id)).map((p) => p.id)) : new Map();
-  return { 行, 落点, 投入们, 待认领们, 判开, 判们 };
+  return { 行, 落点, 投入们, 起算前有投入: new Set(起算前投入.map((x) => x.channelId)), 待认领们, 判开, 判们 };
 }
 
 function 统计项目们({ 行, 落点, 待认领们, 判开, 判们 }: 渠道底): 统计用项目[] {
@@ -126,17 +128,24 @@ function 统计项目们({ 行, 落点, 待认领们, 判开, 判们 }: 渠道�
   }));
 }
 
+/** 渠道有投入、但都在起算日之前：产出比说明写「起始时间之后还没有投入」，不写「还没录投入」（没设起算日时集合为空，原样） */
+function 改起算说明(统: Record<string, 渠道统计>, 起算前: ReadonlySet<string>): void {
+  for (const [id, s] of Object.entries(统)) if (起算前.has(id) && s.产出比说明 === "还没录投入") s.产出比说明 = "起始时间之后还没有投入";
+}
+
 /** 项目、投入各一趟（不按渠道一条条查）；投入带日期，按时间段算时用。底：渠道页已取好的那一份（取渠道底），给了就不再读库 */
 async function 取底(渠道们: 统计用渠道[], 看的人?: { id: string }, 底?: Promise<渠道底>) {
   const d = await (底 ?? 取渠道底(渠道们.map((c) => c.id), 看的人));
-  return [统计项目们(d), d.投入们] as const;
+  return [统计项目们(d), d.投入们, d.起算前有投入] as const;
 }
 
 /** 看的人：给了（渠道页传当前登录的人）才算 渠道统计.名单；单测、别处不给就和原来一样 */
 export const 读渠道统计 = (...a: Parameters<typeof 读渠道统计内>): ReturnType<typeof 读渠道统计内> => 统计按未收窄范围算(() => 读渠道统计内(...a));
 async function 读渠道统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 看的人?: { id: string }): Promise<Record<string, 渠道统计>> {
-  const [项目们, 投入们] = await 取底(渠道们, 看的人);
-  return 算渠道统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()));
+  const [项目们, 投入们, 起算前] = await 取底(渠道们, 看的人);
+  const 统 = 算渠道统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()));
+  改起算说明(统, 起算前);
+  return 统;
 }
 
 /**
@@ -145,8 +154,10 @@ async function 读渠道统计内(渠道们: 统计用渠道[], 今天: Date = n
  */
 export const 读渠道分期统计 = (...a: Parameters<typeof 读渠道分期统计内>): ReturnType<typeof 读渠道分期统计内> => 统计按未收窄范围算(() => 读渠道分期统计内(...a));
 async function 读渠道分期统计内(渠道们: 统计用渠道[], 今天: Date = new Date(), 区间?: 看板区间 | null, 看的人?: { id: string }, 底?: Promise<渠道底>): Promise<分期统计> {
-  const [项目们, 投入们] = await 取底(渠道们, 看的人, 底);
-  return 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()), 区间);
+  const [项目们, 投入们, 起算前] = await 取底(渠道们, 看的人, 底);
+  const 统 = 算分期统计(渠道们, 项目们, 投入们, 今天, 字典of(企业版()), 区间);
+  for (const 档 of Object.values(统)) if (档) 改起算说明(档, 起算前);
+  return 统;
 }
 
 /**

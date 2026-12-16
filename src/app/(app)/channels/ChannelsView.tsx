@@ -406,7 +406,7 @@ export default function ChannelsView({
       // 选了时间段的商机、订单按到达时间数（同看板）：项目列表不按到达时间筛，点开看全部时间的，不出差额说明（对不上是口径不同，不是少了）
       if (有期 && 到达口径键.includes(键)) {
         const 阶 = 键 === "关联商机" ? "商机" : "订单";
-        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={链起算of(起算开)(数字链接(id, 键, 名单[键]))} className="chan-num">{千分(n)}</Link></Tooltip>;
+        return <Tooltip title={`这段时间到${阶}的${起算开 ? "（起始时间之后的）" : ""} ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={链起算of(起算开)(数字链接(id, 键, 名单[键]))} className="chan-num">{千分(n)}</Link></Tooltip>;
       }
       // 差额说明放进悬停提示，两段各自能点（项目列表 / 公海页渠道名单）；全在公海的数字直接去公海页
       const 链 = <Link href={链起算of(起算开)(数字链接(id, 键, 名单[键], 时段))} className="chan-num">{千分(n)}</Link>;

@@ -29,7 +29,7 @@ import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
 import { RosterNote } from "./RosterNote";
-import { use链起算 } from "./since-ctx";
+import { use链起算, use起算开 } from "./since-ctx";
 import { 记一次使用 } from "@/lib/use-count-client";
 
 const 投入备注上限 = 200;
@@ -62,6 +62,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   onEdit?: () => void;
 }) {
   const 链起算 = use链起算();
+  const 起算开 = use起算开();
   const router = useRouter();
   const b = useBusiness();
   useEffect(() => { 记一次使用("channel-drawer"); }, []); // 抽屉挂上 = 打开
@@ -185,7 +186,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     // 选了时间段的商机、订单按到达时间数（同看板）：点开不带时间段、看全部时间的，不出差额说明
     if (时段 && 到达口径键.includes(键)) {
       const 阶 = 键 === "关联商机" ? "商机" : "订单";
-      return <Link href={链起算(数字链接(row.id, 键, 名单))} className="chan-num" title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}>{n}</Link>;
+      return <Link href={链起算(数字链接(row.id, 键, 名单))} className="chan-num" title={`这段时间到${阶}的${起算开 ? "（起始时间之后的）" : ""} ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}>{n}</Link>;
     }
     // 项目列表里一条没有、全在公海的：数字直接去公海页的渠道名单，不先落到空的项目列表
     const 去公海 = 名单.列表 === 0 && 名单.公海 > 0;
@@ -359,6 +360,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                 <span className="chan-num">{合计文字([{ 币种: x.currency, 合计: x.amount }], b.currency)}</span>
                 <span className="muted nowrap">{fmtDate(x.date)}</span>
                 {x.userName && <span className="muted chan-invest-who" title={x.userName}>{x.userName} 录</span>}
+                {x.起算前 && <span className="muted nowrap" data-testid="chan-invest-before-start">起始时间之前，不计入合计</span>}
               </div>
               {x.remark && <div className="muted chan-invest-remark">{x.remark}</div>}
               {能录 && (

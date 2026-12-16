@@ -556,7 +556,7 @@ export default function ProjectsView({
         <Tooltip title="从数据页 / 首页的汇总数字点开的名单，行数和汇总数一致；关掉回到普通项目列表"><span className="batch-filter-t" tabIndex={0}>只看：从汇总点开的名单</span></Tooltip>
       </Tag>
     ) : undefined,
-    口径标("ss", "数据核算起始时间之后", "和数据页同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 数据页上的数"),
+    口径标("ss", "数据核算起始时间之后", "和数据页、渠道页、首页「本月新增」同一口径：建档在「数据核算起始时间」之前的项目不列，条数 = 那边的数"),
   ].filter(Boolean);
   // 看不到的客户不给客户名（page.tsx 露客户）：在公海的领了再看；不在公海的（比如组员）领不了，不写「领取」（11-03 B6-1）
   const 领了再看 = (r: { pooled: boolean }) => (r.pooled ? "领取后可见" : "无权查看");
