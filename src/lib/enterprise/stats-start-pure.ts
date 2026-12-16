@@ -39,6 +39,12 @@ export function 起算条件(日: string | null): Prisma.ProjectWhereInput | und
   return t ? { createdAt: { gte: t } } : undefined;
 }
 
+/** 渠道投入的起算条件：投入日期在起算日（北京 0 点）之前的不进；没设 = undefined（和原来一样）。投入表存整天，没有只记到月的 */
+export function 投入起算条件(日: string | null): { date: { gte: Date } } | undefined {
+  const t = 日 ? 起算时刻(日) : null;
+  return t ? { date: { gte: t } } : undefined;
+}
+
 /**
  * 项目名单是不是「从汇总点开的」（数据页数字 / 首页卡 / 复盘概况格点进来）：这类名单照汇总的范围列（行数 = 汇总数，E-1220 第二条），
  * 点进去的项目不在范围内的出提示页。判定只看地址栏：dz=1（数据页链接统一带）、open=1 / stat=1|2 / ss=1（数据页老链接）、f=首页卡键。

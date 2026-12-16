@@ -13,6 +13,7 @@ import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { getBusiness } from "@/lib/business";
 import { 不在了 } from "@/lib/not-there";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 投入起算条件读 } from "@/lib/enterprise/stats-start";
 import { 选的原因 } from "@/lib/enterprise/dict";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 拼全称, 全称上限, 能录投入, 不能录投入, 能管渠道, 不能管渠道 } from "@/lib/enterprise/channel-stats";
@@ -422,7 +423,7 @@ export async function deleteMainChannel(id: string): Promise<{ ok: true } | { ok
 
 /* ───────────── 企业版渠道投入（2026-10-29） ───────────── */
 
-export type 投入行 = { id: string; amount: number; currency: string; date: string; remark: string | null; userName: string | null; createdAt: string };
+export type 投入行 = { id: string; amount: number; currency: string; date: string; remark: string | null; userName: string | null; createdAt: string; /** 投入日期在数据核算起始时间之前：明细照列、可删，不计入合计 */ 起算前?: true };
 
 /**
  * 能不能给这个渠道录 / 删投入：只有系统管理员、市场管理（10-29 P16、11-19，channel-stats.ts 的 能录投入）。
@@ -442,13 +443,15 @@ export async function listChannelInvests(channelId: string): Promise<{ ok: true;
   if (typeof channelId !== "string" || !channelId) return { ok: false, error: "缺渠道" };
   const 查 = await 挡投入(me, channelId);
   if ("error" in 查 && 查.不在) return { ok: false, error: 查.error };
+  // 明细全部列出（含起算日之前的，标出来、可删）；合计、产出比、看板才截
+  const 截 = (await 投入起算条件读())?.date.gte;
   const 行 = await prisma.entChannelInvest.findMany({ where: { channelId }, orderBy: [{ date: "desc" }, { createdAt: "desc" }] });
   const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.map((r) => r.userId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
   return {
     ok: true,
     能录: !("error" in 查),
     ...("error" in 查 ? { 不能录因: 查.error } : {}),
-    rows: 行.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, date: r.date.toISOString(), remark: r.remark, userName: 人.get(r.userId) ?? null, createdAt: r.createdAt.toISOString() })),
+    rows: 行.map((r) => ({ id: r.id, amount: r.amount, currency: r.currency, date: r.date.toISOString(), remark: r.remark, userName: 人.get(r.userId) ?? null, createdAt: r.createdAt.toISOString(), ...(截 && r.date < 截 ? { 起算前: true as const } : {}) })),
   };
 }
 

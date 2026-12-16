@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSinceLink } from "./since-ctx";
 import { 名单段, 名单链接, 公海名单链接, type 名单键, type 名单时段 } from "@/lib/enterprise/channel-stats";
 
 /**
@@ -18,9 +19,11 @@ export function RosterNote({ 总数, 名单, channelId, 键, 链, 时段 }: {
   /** 列表统计跟看板时间段（2D）：按 键 链过去时带同一段创建时间；全部不带 */
   时段?: 名单时段;
 }) {
+  const 链起算 = useSinceLink();
   const 段 = 名单段(总数, 名单);
   if (!段) return null;
-  const 去 = 链 ?? { 列表: 名单链接(channelId, 键 ?? "关联项目", 时段), 公海: 公海名单链接(channelId, 键 ?? "关联项目", 时段) };
+  const 去0 = 链 ?? { 列表: 名单链接(channelId, 键 ?? "关联项目", 时段), 公海: 公海名单链接(channelId, 键 ?? "关联项目", 时段) };
+  const 去 = { 列表: 链起算(去0.列表), 公海: 链起算(去0.公海) };
   return (
     <>
       <Link href={去.列表}>项目列表里 {段.列表} 条</Link>
