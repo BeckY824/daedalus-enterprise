@@ -27,7 +27,7 @@ const 统计入口文件们: RegExp[] = [
   /^src\/lib\/enterprise\/(coach-scope-stats|reply-overdue-stats|repeat-inquiry-v1-board)\.ts$/,
 ];
 const 数数 = /\.(count|groupBy|aggregate)\(|COUNT\(\*\)|count\(\*\)/;
-const 接了 = /统计起算条件\(|统计起算客户条件\(|投入起算条件读\(/;
+const 接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟通条件\(|投入起算条件读\(/;
 
 /** 不截的清单：相对路径 → 理由（提醒 / 待办 / 回收 / 权限这类动作不是统计；有数字显示的写清楚为什么） */
 const 不截: Record<string, string> = {
@@ -90,7 +90,7 @@ describe("起算日全站统计入口守卫", () => {
     "src/lib/project/eff-talk-db.ts": /^(?:export )?(?:async )?function (\S+?)\(|^(?:export )?const (\S+?) = (?:async )?\(/,
   };
   const 读库 = /\.(count|groupBy|aggregate|findMany)\(/;
-  const 单元接了 = /统计起算条件\(|统计起算客户条件\(|投入起算条件读\(|读统计起算日\(/;
+  const 单元接了 = /统计起算条件\(|统计起算客户条件\(|统计起算沟通条件\(|投入起算条件读\(|读统计起算日\(/;
   const 函数清单不截: Record<string, string> = {
     "src/lib/agent/tools.ts#get_customer": "读单个客户的档案和记录：看的是一位具体的人，不是统计，没有总数",
     "src/lib/agent/tools.ts#get_my_plans": "我的待办计划：提醒类，列出的条数就是要办的件数，不截",
