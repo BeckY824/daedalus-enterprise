@@ -283,7 +283,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (!有值(c.file_key) || (!文本扩展.test(名) && !留原件)) return { ok: false, 原因: 不支持文件话, 不支持: true };
       const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
-      if (!数据) return { ok: false, 原因: "文件没取下来，请稍后再发一次" };
+      if (!数据) return 文本扩展.test(名) ? { ok: false, 原因: "文件没取下来，请稍后再发一次" } : { ok: false, 原因: 不支持文件话, 不支持: true };
       if (留原件) {
         const 留 = 暂存单发(环, [{ 类: 按扩展名定类(名), 名: 名 || "文件", 字节: 数据 }]);
         if (!文本扩展.test(名)) return { ok: false, 原因: 不支持文件话, 不支持: true, ...带附(留) };
