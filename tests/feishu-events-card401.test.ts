@@ -117,10 +117,21 @@ describe("旧版 trigger_v1（sha1）", () => {
     const ts = String(现在秒());
     const 体 = JSON.stringify(旧版点击());
     expect((await POST(请求(体, 头(ts, "n5", "0".repeat(40))))).status).toBe(401);
-    const 错码 = JSON.stringify({ ...旧版点击(), token: "bad" });
-    expect((await POST(请求(错码, 头(ts, "n5", 官方旧版签名(ts, "n5", 错码))))).status).toBe(401);
+    // 校验码错（签名按错的码算）= 401；body.token 是更新卡片的凭证，不是校验码，不再拿它比
+    const 错码签 = createHash("sha1").update(ts + "n5" + "bad-vt" + 体).digest("hex");
+    expect((await POST(请求(体, 头(ts, "n5", 错码签)))).status).toBe(401);
     const 旧 = String(现在秒() - 400);
     expect((await POST(请求(体, 头(旧, "n5", 官方旧版签名(旧, "n5", 体))))).status).toBe(401);
+  });
+  it("旧版点击：body.token 与校验码不同照样放行；Go 时间字符串（带 m=+ 尾巴和 CST）也认", async () => {
+    const 体 = JSON.stringify({ ...旧版点击(), token: "c-some-card-update-token" });
+    const d = new Date(Date.now() + 8 * 3600_000).toISOString();
+    const go = `${d.slice(0, 10)} ${d.slice(11, 19)}.123 +0800 CST m=+1.25`;
+    const r = await POST(请求(体, 头(go, "n7", 官方旧版签名(go, "n7", 体))));
+    expect(r.status).toBe(200);
+    expect(Object.keys(await r.json())).toEqual(["toast"]);
+    const 旧 = `${new Date(Date.now() - 400_000 + 8 * 3600_000).toISOString().slice(0, 19).replace("T", " ")}.000 +0800 CST m=+9`;
+    expect((await POST(请求(体, 头(旧, "n8", 官方旧版签名(旧, "n8", 体))))).status).toBe(401);
   });
   it("40 位签名不许用于收消息事件", async () => {
     const 消息 = JSON.stringify({

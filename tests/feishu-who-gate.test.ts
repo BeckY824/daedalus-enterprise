@@ -68,11 +68,11 @@ describe("5 自动直写只给本人负责且不在公海的客户", () => {
     const r = await 处理入站消息(行.id, { 接口: 接(聊("路人乙", "我是示例丙公司的采购，想问下报价")), 识图: async () => null, 出卡: async () => ({ 卡们: [跟进卡(客户id)] }), 写卡, 回执发: async () => {}, 卡: { 不发卡: true } });
     return { r, 行 };
   };
-  it("对照：AI 认出本人名下的客户 → 照旧直写", async () => {
+  it("微信包里系统没定出客户、AI 认出本人名下的客户 → 只出确认卡，不直写", async () => {
     const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 我 } });
     const { r } = await AI认(c.id);
-    expect(r.结果).toBe("已写入");
-    expect((写们[0] as { customerId: string }).customerId).toBe(c.id);
+    expect(r.结果).toBe("待挑");
+    expect(写们.length).toBe(0);
   });
   it("AI 认出的客户在公海里 → 不直写，出确认（候选就是这一位）", async () => {
     const c = await prisma.customer.create({ data: { name: "示例丙公司", phone: "", salesOwnerId: 我 } });
