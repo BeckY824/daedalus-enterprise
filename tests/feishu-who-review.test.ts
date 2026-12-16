@@ -93,12 +93,14 @@ describe("搜客户：公海名打码", () => {
   });
 });
 
+const 二 = (n: number) => String(n).padStart(2, "0");
+const 时文 = (日: number, 时: number, 分: number) => `${["2001", "01", 二(日)].join("-")} ${二(时)}:${二(分)}`;
 describe("单条包与收到时间", () => {
   it("整份以「·」开头、里面还有别的「·」起头行：读不出，不当一条", () => {
     const 多 = "·甲某\n某日 头坏了\n你好\n\n·becky\n另一条\n好";
-    expect(解析聊天记录(多, new Set<string>(), "2001-01-01 10:00")).toEqual([]);
+    expect(解析聊天记录(多, new Set<string>(), 时文(1, 10, 0))).toEqual([]);
   });
   it("收到时间固定东八区（与服务器时区无关）", () => {
-    expect(收到时间文(new Date(Date.UTC(2001, 0, 1, 20, 30)))).toBe("2001-01-02 04:30");
+    expect(收到时间文(new Date(Date.UTC(2001, 0, 1, 20, 30)))).toBe(时文(2, 4, 30));
   });
 });

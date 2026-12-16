@@ -88,7 +88,7 @@ async function 按名粗筛(昵称: string): Promise<{ 客们: 客行[]; 满: bo
   let 满 = false;
   const 变 = 变体们(昵称);
   const 同名批 = await prisma.customer.findMany({
-    where: { deletedAt: null, OR: [{ name: { in: 变 } }, { shortName: { in: 变 } }, { contacts: { some: { deletedAt: null, name: { in: 变 } } } }] },
+    where: { deletedAt: null, OR: 变.flatMap((v) => [{ name: v }, { shortName: v }, { contacts: { some: { deletedAt: null, name: v } } }]) },
     select: 选,
     orderBy: { id: "asc" },
     take: 取上限,
