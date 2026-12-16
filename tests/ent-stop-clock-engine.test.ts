@@ -3,12 +3,13 @@
  * 日子 = 第 n 天（第 0 天是一个周一，用数字构造），一周七天按 n % 7（0 = 周一 … 5 = 周六、6 = 周日）；放假 / 调休上班用偏移量造。
  */
 import { describe, it, expect } from "vitest";
+import { 北京日 } from "./helpers/beijing-date";
 import { 走表毫秒, 走表分钟, 到点, 此刻接收, 这天接收, 接管在途, 续走, 到点了, 预计到点, 默认停表设置, 旧口径设置, type 日历, type 停表上下文, type 停表设置 } from "@/lib/enterprise/stop-clock-engine";
 
 const 时 = 3_600_000;
 const 分 = 60_000;
 const 零 = Date.UTC(1970, 0, 5) - 8 * 时; // 第 0 天（周一）北京 00:00
-const 日串 = (n: number) => new Date(零 + n * 24 * 时 + 8 * 时).toISOString().slice(0, 10);
+const 日串 = (n: number) => 北京日(new Date(零 + n * 24 * 时 + 12 * 时));
 const 刻 = (n: number, h: number, m = 0) => new Date(零 + n * 24 * 时 + h * 时 + m * 分);
 const 日数 = (s: string) => Math.round((Date.parse(`${s}T00:00:00Z`) - Date.parse(`${日串(0)}T00:00:00Z`)) / (24 * 时));
 

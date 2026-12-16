@@ -13,6 +13,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 下一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
 import { 本人接收key, 认一人, 读本人接收表 } from "./receive-self";
@@ -75,7 +76,7 @@ const 校日 = (s: string) => 日格式.test(s) && !Number.isNaN(Date.parse(s));
 export async function 读请假(userIds: readonly string[]): Promise<Map<string, 请假段[]>> {
   const 出 = new Map<string, 请假段[]>();
   if (!userIds.length) return 出;
-  const 行 = await prisma.entReceiveLeave.findMany({ where: { userId: { in: [...userIds] } }, select: { userId: true, startDay: true, endDay: true } });
+  const 行 = await 分段查(userIds, (段) => prisma.entReceiveLeave.findMany({ where: { userId: { in: 段 } }, select: { userId: true, startDay: true, endDay: true } }));
   for (const r of 行) 出.set(r.userId, [...(出.get(r.userId) ?? []), { 起: r.startDay, 止: r.endDay }]);
   return 出;
 }

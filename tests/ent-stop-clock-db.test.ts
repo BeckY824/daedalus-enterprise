@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
 import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 本人接收key } from "@/lib/enterprise/receive-self";
 import { 首条步后 } from "@/lib/enterprise/reply-overdue";
@@ -15,10 +16,11 @@ import {
 import { 默认停表设置, 走表毫秒 } from "@/lib/enterprise/stop-clock-engine";
 
 const 日 = 24 * 3600 * 1000;
+const 今天零点 = () => 北京时刻(北京日期(0)).getTime();
 const 分 = 60_000;
 async function 找日(休息: boolean, 起偏 = 0): Promise<Date> {
   await 刷新公司自定日();
-  const 起 = Date.now() + 起偏 * 日;
+  const 起 = 今天零点() + 起偏 * 日;
   for (let i = 0; i < 800; i++) {
     const d = new Date(起 + i * 日);
     if (是工作日(北京日(d)) !== 休息) return d;
@@ -95,11 +97,11 @@ describe("总开关：默认关；打开记起点；关着分配侧不多拦", (
   it("默认关；打开记起点（注入时钟）；再关", async () => {
     expect(await 停表开着()).toBe(false);
     expect(await 读停表起()).toBeNull();
-    const S = new Date(Date.now() - 3 * 日);
+    const S = new Date(今天零点() - 3 * 日);
     await 设停表开关(true, S);
     expect(await 停表开着()).toBe(true);
     expect((await 读停表起())?.getTime()).toBe(S.getTime());
-    await 设停表开关(false, new Date());
+    await 设停表开关(false, new Date(今天零点()));
     expect(await 停表开着()).toBe(false);
   });
   it("分配侧：请假中的人，开关关着照旧能分、开着不能分；点灭那天同理；名单同一份", async () => {
@@ -110,7 +112,7 @@ describe("总开关：默认关；打开记起点；关着分配侧不多拦", (
     await 加请假(a, 日串, 日串);
     expect(await 本人不接收问题(a, 工作)).toBeNull();
     expect(await 本人不接收名单(工作)).not.toContain(a);
-    await 设停表开关(true, new Date());
+    await 设停表开关(true, new Date(今天零点()));
     expect(await 本人不接收问题(a, 工作)).not.toBeNull();
     expect(await 本人不接收名单(工作)).toContain(a);
     // 主动领取不看请假（只拦「接收 = 关」，和原来一样）
@@ -119,11 +121,11 @@ describe("总开关：默认关；打开记起点；关着分配侧不多拦", (
   it("分配侧周末 / 节假日分开：只开周末的人，休息日若是周一到周五放假则不接", async () => {
     const a = await 建人("甲");
     await 存停表设置(a, { 周末: true, 节假日: false });
-    await 设停表开关(true, new Date());
+    await 设停表开关(true, new Date(今天零点()));
     let 假日: Date | null = null;
     let 周末日: Date | null = null;
     for (let i = 0; i < 800 && !(假日 && 周末日); i++) {
-      const d = new Date(Date.now() + i * 日);
+      const d = new Date(今天零点() + i * 日);
       const 串 = 北京日(d);
       if (是工作日(串)) continue;
       const 周 = new Date(`${串}T00:00:00Z`).getUTCDay();
