@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 时段of } from "./assign-slot";
+import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
@@ -35,6 +36,9 @@ export async function 仍在项目公海的最晚一条(tx: Pick<Prisma.Transact
   });
   return p?.id ?? null;
 }
+
+/** 开事务前先调：公司自定休息日读好（记恢复分配在事务里同步取时段，不在事务里读库） */
+export const 预读恢复时段 = 刷新公司自定日;
 
 /**
  * 公海页分配（分配公海 / 分配公海项目）分恢复过的客户：像整包指定分配一样查满额、写一行 counted=true 的分配记录（月份、方式同 分项目给）。

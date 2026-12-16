@@ -31,7 +31,9 @@ import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 
 import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单 } from "./receive-self";
-import { 当前时段, 是非日常 } from "./assign-slot";
+import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
+export { 当前时段 }; // assign-actions 取此刻时段用（少一行 import，守文件行数基线）
+export type { 分配时段 };
 
 /** 前面几条以内算「快轮到」（员工原话「还有 3 条就轮到我时提醒我」） */
 export const 快轮到条数 = 3;

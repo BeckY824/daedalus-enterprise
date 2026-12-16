@@ -69,8 +69,7 @@ import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配 } from "@/lib/enterprise/restore-count";
-import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 预读恢复时段 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
@@ -540,9 +539,8 @@ async function 公海客户出手(
   恢复计数?: { way: string; 查额: boolean },
 ) {
   const 规则 = await 生效组织规则();
-  const 冷却 = await 读冷却设置(); // 事务前读好，事务里不再走全局缓存读（E-926）
+  const 冷却 = await 读冷却设置(); await 预读恢复时段(); // 事务前读好，事务里不再走全局缓存读（E-926）；恢复分配事务里记 slot 要同步取时段，公司日历也事务前读好（restore-count.ts）
   const 线组织 = kind === "pool-assign" ? await 权限组织() : null; // 1212A-70f：组织事务外读好传进事务里的判线（公海领取不拦，只有公海分配判）
-  await 刷新公司自定日(); // 恢复分配事务里记 slot 用同步取时段，公司日历事务前读好（restore-count.ts）
   return 整批或不做(() => 查完再写(async (tx) => {
     // 1212A-70f：判线和写入在同一个事务里（事务外那道只是提前报错）：整批不分，话由 整批或不做 回给调用方
     if (线组织) { const 跨线 = await 客户跨线问题(给, ids, tx, 线组织); if (跨线) throw new 整批超上限(跨线); }

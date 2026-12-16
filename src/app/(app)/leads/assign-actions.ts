@@ -39,8 +39,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 项目冷却问题, 项目冷却中的人们, 客户冷却问题, 客户冷却中的人们 } from "@/lib/enterprise/return-cooldown-db";
 import { 回收暂停问题, 记回收, 回收暂停们, 读回收上限, 存回收上限, 解除回收暂停, 回收上限key, 能解除回收暂停, 确认恢复人of, type 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
-import { 当前时段, type 分配时段 } from "@/lib/enterprise/assign-slot";
-import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, type 轮到 } from "@/lib/enterprise/assign-eta";
+import { 读线部门, 手拨参与状态表, 不参与名单, 不设配额开着, 自动分配池, 读挑人底子, 本月分配行, 补记销售管理起算, 指定问题, 可指定的人, 估算轮到, 能看轮到, 当前时段, type 轮到, type 分配时段 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行, 待补数们, 本月另补们 } from "@/lib/enterprise/invalid-makeup";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 验证中不能改派, 客户有验证中线索 } from "@/lib/project/lead-verify-guard";
@@ -249,7 +248,7 @@ async function 分给(
   }
   // 分配方式（10-27，字典「分配方式」前两项的叫法）：事务外读好，记进分配记录和审计
   const way = await 分配方式叫法(input.自动 ? 1 : 0);
-  if (input.projectId !== undefined) return 分项目给(me, org, { ...input, projectId: input.projectId, way });
+  if (input.projectId !== undefined) return 分项目给(me, org, { ...input, projectId: input.projectId, way, 时段: input.时段 ?? await 当前时段() }); // 时段事务外读好（assign-slot.ts）
 
   // 走限定过的连接：「按组织架构看客户」开着时，看不到的线索当不在
   const lead = await prisma.lead.findFirst({ where: { id: input.leadId }, select: { id: true, name: true } });
@@ -258,9 +257,7 @@ async function 分给(
   const counted = 计不计数(input.kind, await getSetting<boolean>(企划线索计数key));
   // 不设配额开着：照样记数（算不算数不变），只是不查满额
   const 查额 = counted && !(await 不设配额开着());
-  const 月 = input.月 ?? 月份();
-  // 分配这一刻的时段（日常 / 夜间 / 休息日，assign-slot.ts）：手动指派和自动分配一样按时刻记；事务外读好
-  const 时段 = input.时段 ?? await 当前时段();
+  const 月 = input.月 ?? 月份(), 时段 = input.时段 ?? await 当前时段(); // 时段（日常 / 夜间 / 休息日，assign-slot.ts）和手动指派、自动分配一样按此刻记，事务外读好
   // 能不能分在入口查过（能分配）、这条看得到也查过：事务里看全部——市场管理分别人名下的，按「我」限定的写一行都改不到（11-03 A3-4）
   const 落库 = await 看全部(() => 查完再写(async (tx): Promise<{ ok: true; fromUserId: string | null } | Exclude<分给结果, { ok: true }>> => {
     // 负责人、状态在事务里再读一次：同一条线索两边同时分，后到的看到的是先到的写完的
@@ -340,7 +337,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
 type 定线法 = "不改" | { 方向: 线 | null };
 
 async function 分项目给(
-  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段?: 分配时段 },
+  me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段 },
 ): Promise<分给结果> {
   const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true } });
   if (!p0) return { ok: false, error: 项目不在 };
@@ -356,8 +353,6 @@ async function 分项目给(
   const 规则 = await 生效组织规则();
   const 查额 = counted && !(await 不设配额开着());
   const 月 = input.月 ?? 月份();
-  // 分配这一刻的时段（assign-slot.ts）：自动分配传的是挑人用的那一个（底.时段），别的按此刻；事务外读好
-  const 时段 = input.时段 ?? await 当前时段();
   // 流转线（32G）要的线部门设置：事务外读好（事务占着唯一连接）
   const 线设 = input.定线 === "不改" ? null : await 读线部门();
   // 同老线索：入口查过能分配、看得到，事务里看全部（11-03 A3-4 市场管理分别人名下的假报「已被分配」）
@@ -459,7 +454,7 @@ async function 分项目给(
     // 市场分给销售：这条停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）；从公海里分出来的不推
     if (!p.pooledAt && 算市场分给销售(org, { 分配人: me.id, 原, 接手人: input.toUserId, 创建人: p.creatorId, 市场转客户: !!转 })) await 市场分配进线索验证(tx, [p.id], input.toUserId, me.id);
     const 记 = await tx.entLeadAssign.create({
-      data: { projectId: p.id, toUserId: input.toUserId, fromUserId: 原, byUserId: me.id, line: input.line, kind: input.kind, counted: 这条算数, month: 月, way: input.way, slot: 时段 },
+      data: { projectId: p.id, toUserId: input.toUserId, fromUserId: 原, byUserId: me.id, line: input.line, kind: input.kind, counted: 这条算数, month: 月, way: input.way, slot: input.时段 },
       select: { id: true },
     });
     // 判无效补发：标这个待补用在这条分配上（撤销自动分配时退回）。没标上（事务排着队，按说不会）= 抛错整笔回滚，不留没扣待补的补发

@@ -19,7 +19,8 @@ import { resetDb } from "./reset";
 import { 自动分配线索, 设线部门 } from "@/app/(app)/leads/assign-actions";
 import { 按行数已分, 起算补, 挑接手人, 前面几条, 满了, 排序数, 不设配额key, 自动分配不参与key, type 候选人, type 分配行 } from "@/lib/enterprise/lead-assign";
 import { 时段of, 当前时段, 是非日常 } from "@/lib/enterprise/assign-slot";
-import { 北京日, 是工作日, 刷新公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 刷新公司自定日, 设免打扰 } from "@/lib/enterprise/cn-workday";
+import { 找日 } from "./offhours-clock";
 import { 设接收时钟 } from "@/lib/enterprise/receive-clock";
 import { 存本人接收 } from "@/lib/enterprise/receive-self";
 import { 估算轮到, 读挑人底子, 快轮到提醒 } from "@/lib/enterprise/assign-eta";
@@ -30,17 +31,8 @@ import { 快轮到kind } from "@/lib/enterprise/assign-eta";
 const 日 = 24 * 3600 * 1000;
 /** 模拟用的固定起点（毫秒数，远早于任何「近期」；只当相对时间用，不是日历日期） */
 const 基 = 1e12;
-/** 从今天往后数第一个满足 要上班 的日子的下一个（含）：按公司日历现扫，只取「一个这样的日子」；返回那天北京 钟点 的时刻 */
-async function 找(要工作日: boolean, 钟点: string, 跳过: number = 0): Promise<Date> {
-  await 刷新公司自定日();
-  const 起 = Date.now();
-  let 见 = 0;
-  for (let i = 0; i < 800; i++) {
-    const d = new Date(起 + i * 日);
-    if (是工作日(北京日(d)) === 要工作日 && 见++ >= 跳过) return new Date(`${北京日(d)}T${钟点}:00+08:00`);
-  }
-  throw new Error("日历里找不到这种日子");
-}
+/** 按公司日历现扫「一个这样的日子」的北京钟点时刻（tests/offhours-clock.ts），不写死日期 */
+const 找 = 找日;
 afterEach(() => { 设免打扰(null); }); // 接收时钟的全局钉（setup-receive-clock.ts）不动，用例自己按需覆盖
 
 describe("时段判定（纯函数，注入时钟）", () => {
@@ -298,7 +290,8 @@ describe("真分配：时段随分配那一刻记下，周末只分给开着的�
 
   it("休息日只有开了周末接收的 2 人拿到，各 3 条、记「休息日」；周一 6 条 6 人各 1 条；额度数照算全部条数", async () => {
     // 周末只有 内[1]、内[4] 开着接收
-    for (const id of [内[1], 内[4]]) await 存本人接收(id, { 周末假日接收: true });
+    // 默认已改成「开」（E-1240，12-12）：别的人显式关，不靠默认值
+    for (const id of 内) await 存本人接收(id, { 周末假日接收: id === 内[1] || id === 内[4] });
     设接收时钟(() => 休息日白天);
     const 周末得: string[] = [];
     for (let i = 0; i < 6; i++) 周末得.push(await 自动分一条());
@@ -334,6 +327,24 @@ describe("真分配：时段随分配那一刻记下，周末只分给开着的�
     for (let i = 0; i <= N; i++) 真.push(await 自动分一条());
     expect(真.slice(0, N)).not.toContain(内[5]);
     expect(真[N]).toBe(内[5]);
+  });
+
+  it("和判无效补发叠加：夜里有待补的人先拿（补发行不算数、不进非日常轮次）；补发不推动夜间轮流，也不抢走白天轮次", async () => {
+    设接收时钟(() => 工作日夜里);
+    expect([await 自动分一条(), await 自动分一条()]).toEqual(内.slice(0, 2)); // 夜里轮流：内[0]、内[1]
+    // 内[4] 有一个待补（判无效记的）：夜里下一条先给他，补发行 counted=false、记「夜间」
+    await prisma.entLeadMakeup.create({ data: { userId: 内[4], projectId: "判无效-1", line: "内贸" } });
+    expect(await 自动分一条()).toBe(内[4]);
+    const 补行 = await prisma.entLeadAssign.findFirst({ where: { toUserId: 内[4] }, select: { counted: true, slot: true } });
+    expect(补行).toEqual({ counted: false, slot: "夜间" });
+    expect(await prisma.entLeadMakeup.count({ where: { userId: 内[4], usedAt: null } })).toBe(0);
+    // 补发那条不进夜间轮次：接下来夜里接着从内[2]、内[3]、内[4]（内[4] 夜里还没算数地分到过，仍是没分到过的最先）轮
+    expect([await 自动分一条(), await 自动分一条(), await 自动分一条()]).toEqual([内[2], 内[3], 内[4]]);
+    // 白天：内[4] 的补发那条、夜里那条都不占日常轮次
+    设接收时钟(() => 工作日白天);
+    const 底 = await 读挑人底子(内);
+    expect(底.排位().map(排序数)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(底.排位().find((c) => c.userId === 内[4])!.已分).toBe(1); // 额度数只数算数的 1 条，补发那条不数
   });
 
   it("快轮到提醒：夜里 / 休息日分一条不推；白天进入「前面 3 条内」照推（和白天共用去重键，夜里不占键）", async () => {
