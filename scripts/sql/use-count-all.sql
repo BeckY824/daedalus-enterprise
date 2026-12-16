@@ -172,6 +172,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-invoice', 'invoice', 'Project'),
   ('audit-invoice', 'invoice-undo', 'Project'),
   ('audit-invoice', 'invoice-amount', 'Project'),
+  ('audit-invoice', 'fee-field-value', 'Project'),
   ('audit-invoice', 'settle-invoiced', 'Project'),
   ('audit-commission-offline', 'commission-offline', 'Project'),
   ('audit-commission-offline', 'commission-offline-undo', 'Project'),
