@@ -209,14 +209,30 @@ export function 整词重复生效(选: 沟通判定选项): boolean {
   const t = new Date(选.写入).getTime();
   return Number.isNaN(t) || t >= 起.getTime();
 }
-/** 整词重复：去杂后整条是同一个 ≥2 字的词原样重复 ≥2 遍（「测试测试测试」「你好你好」）；单字重复归 反复凑字，夹了别的字的（「好的好的，明天下午三点来看样」）不算 */
-export function 整词重复(原: string): boolean {
+/**
+ * 整词重复：去杂后整条是同一个词原样重复 ≥2 遍（「测试测试测试」「你好你好」）；单字重复归 反复凑字，夹了别的字的不算。
+ * 重复单元限中文 ≤4 字、英文 ≤2 词（更长的是真话，如「保湿精华液」连写两遍不判）；只留一遍也够门槛（传了 门）的一律算有效
+ */
+export const 整词最长字 = 4;
+export const 整词最长词 = 2;
+export function 整词重复(原: string, 门?: { 字: number; 词: number }): boolean {
+  const 够 = (单元: string) => !!门 && (中文字数(单元) >= 门.字 || 英文单词数(单元) >= 门.词);
   const 字们 = [...去杂(原)];
   const n = 字们.length;
-  for (let L = 2; L * 2 <= n; L++) {
+  const 全 = 字们.join("");
+  for (let L = 2; L <= 整词最长字 && L * 2 <= n; L++) {
     if (n % L) continue;
     const 词 = 字们.slice(0, L).join("");
-    if (词.repeat(n / L) === 字们.join("")) return true;
+    if (词.repeat(n / L) === 全) return !够(词);
+  }
+  // 英文按词：同一个（或同一对）单词反复，单元 ≤2 词
+  const 词们 = (原.replace(链接, " ").match(单词) ?? []).map((w) => w.toLowerCase());
+  if (词们.length >= 2 && 词们.join("") === 全) {
+    for (let P = 1; P <= 整词最长词 && P * 2 <= 词们.length; P++) {
+      if (词们.length % P) continue;
+      const 单元 = 词们.slice(0, P);
+      if (词们.every((w, i) => w === 单元[i % P])) return !够(单元.join(" "));
+    }
   }
   return false;
 }
@@ -275,7 +291,7 @@ export function 无效沟通原因of(内容: string | null | undefined, 选: 沟
     if (只有占位词(去杂(原), 选.占位词?.敷衍 ?? 默认敷衍词)) return "敷衍短句";
   }
   // 整词重复（T-0460）：自己的启用时刻，不依赖二期开关；只判上线后写入的，更早的沟通不重判
-  if (!选.AI生成 && 整词重复生效(选) && 整词重复(原)) return "整词重复";
+  if (!选.AI生成 && 整词重复生效(选) && 整词重复(原, 门槛of(选))) return "整词重复";
   if (!二期) return 首生效 && 选.重复上一条 ? "重复上一条" : null; // E-843：复制不算跟着首条启用时刻走，不依赖二期开关
   return 选.重复上一条 ? "重复上一条" : null;
 }

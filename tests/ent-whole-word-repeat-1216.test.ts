@@ -1,0 +1,28 @@
+/** T-0460 审后修 1：整词重复只判短单元反复凑字，长句 / 一遍就够门槛的不误伤。时钟注入。 */
+import { describe, it, expect } from "vitest";
+import { 无效沟通原因of, 默认占位词, type 判定词表 } from "@/lib/enterprise/tri-state-quota";
+
+const 起 = new Date(1_000_000_000_000);
+const 之后 = new Date(起.getTime() + 60_000);
+const 表: 判定词表 = (() => {
+  const t = [...默认占位词] as unknown as 判定词表;
+  Object.defineProperty(t, "整词起", { value: 起, enumerable: false });
+  Object.defineProperty(t, "首条", { value: { 起: new Date(0), 字: 10, 词: 5 }, enumerable: false }); // 正式系统门槛已启用：10 字 / 5 词
+  return t;
+})();
+const 判 = (s: string) => 无效沟通原因of(s, { 占位词: 表, 写入: 之后 });
+
+describe("整词重复不误伤正常话", () => {
+  it.each(["客户已确认样品\n客户已确认样品", "明天上午十点半明天上午十点半", "保湿精华液保湿精华液"])("%s 有效", (s) => {
+    expect(判(s)).toBeNull();
+  });
+  it("旧门槛下一遍就够（4 字）的不判，新门槛下 4 字单元仍判", () => {
+    const 旧 = [...默认占位词] as unknown as 判定词表;
+    Object.defineProperty(旧, "整词起", { value: 起, enumerable: false });
+    expect(无效沟通原因of("跟进客户".repeat(3), { 占位词: 旧, 写入: 之后 })).toBeNull();
+    expect(判("跟进客户".repeat(3))).toBe("整词重复");
+  });
+  it.each(["测试".repeat(5), "跟进客户".repeat(3), "test ".repeat(5), "test-test-test"])("%s 仍判整词重复", (s) => {
+    expect(判(s)).toBe("整词重复");
+  });
+});
