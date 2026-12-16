@@ -7,7 +7,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "order-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>({ok:true,取到:true});");
+  stub(/^\.\.\/payment-actions$/, "export const 录赢单日汇率=async(...a)=>{(window.__录||=[]).push(a);return window.__录回??{ok:true}},重取赢单日汇率=async()=>{window.__重取数=(window.__重取数||0)+1;return window.__重取回??{ok:true,取到:true}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -15,13 +15,14 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {OrderFxDetail} from '@/app/(app)/projects/[id]/OrderFx';
     const 行=(c,rate)=>({currency:c,rate,day:'2000-01-05',rateDay:rate?'2000-01-05':null,source:'auto',确认人:null,确认于:null});
-    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><OrderFxDetail projectId='p1' 汇率={{行:[行('USD',7.1),行('JPY',null)],能录:true}}/></App></ConfigProvider>);
+    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><OrderFxDetail projectId='p1' 汇率={{行:window.__行??[行('USD',7.1),行('JPY',null)],能录:true}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open() {
+async function open(行?: unknown[]) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
+  if (行) await page.addInitScript((x) => { (window as unknown as { __行: unknown }).__行 = x; }, 行);
   await page.route("http://fx.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fx.test"); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
@@ -75,6 +76,34 @@ describe("赢单日汇率录入框", () => {
     await 框(page).fill("9");
     await 框(page).fill("");
     expect(await page.getByRole("button", { name: "保存并锁定" }).isDisabled()).toBe(true);
+    await page.close();
+  });
+  it("自动值小数超 6 位（反向报价币种）：框空着直接确认，提交的是完整值，不被框的 6 位精度截掉", async () => {
+    const 长 = 0.00734567891;
+    const page = await open([{ currency: "JPY", rate: 长, day: "2000-01-05", rateDay: "2000-01-05", source: "auto", 确认人: null, 确认于: null }]);
+    await page.getByTestId("order-fx-JPY").getByRole("button", { name: "确认汇率" }).click();
+    expect(await 框(page).inputValue()).toBe("");
+    await page.getByRole("button", { name: "保存并锁定" }).click();
+    await page.getByTestId("order-fx-JPY").getByRole("button", { name: "确认汇率" }).waitFor();
+    const 调用 = await page.evaluate(() => (window as unknown as { __录: unknown[][] }).__录);
+    expect(调用).toHaveLength(1);
+    expect(调用[0][2]).toBe(长);
+    expect((调用[0][3] as { 原因?: string }).原因).toBeUndefined();
+    await page.close();
+  });
+  it("重取按钮的话跟服务端一致：还没公布才说「还没公布」；服务端说取到了就不说", async () => {
+    const page = await open();
+    await page.evaluate(() => { (window as unknown as { __重取回: unknown }).__重取回 = { ok: true, 取到: false }; });
+    await page.getByRole("button", { name: /^重\s*取$/ }).click();
+    await page.getByRole("tooltip", { name: "这个日期的汇率还没公布，晚点再取，或者直接录" }).waitFor();
+    await page.evaluate(() => { (window as unknown as { __重取回: unknown }).__重取回 = { ok: false, error: "不知道这单哪天进的订单，只能手录" }; });
+    await page.getByRole("button", { name: /^重\s*取$/ }).click();
+    await page.getByRole("tooltip", { name: "不知道这单哪天进的订单，只能手录" }).waitFor();
+    await page.evaluate(() => { (window as unknown as { __重取回: unknown }).__重取回 = { ok: true, 取到: true }; });
+    await page.getByRole("button", { name: /^重\s*取$/ }).click();
+    await page.getByRole("button", { name: /已取到汇率/ }).waitFor();
+    expect(await page.getByRole("tooltip", { name: "这个日期的汇率还没公布，晚点再取，或者直接录" }).count()).toBe(0);
+    expect(await page.evaluate(() => (window as unknown as { __重取数: number }).__重取数)).toBe(3);
     await page.close();
   });
 });

@@ -323,7 +323,7 @@
       "src/lib/project/proof-db.ts": "59b4d340050b115d",
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/project/settle-history.ts": "c619a9d1b40d95a9",
-      "src/lib/project/settle-write.ts": "c2bbb0267c2ad558",
+      "src/lib/project/settle-write.ts": "60cb9a826f3b6dcd",
       "src/lib/research/actions.ts": "4f2c2205c3f5f20f",
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
       "src/lib/research/stream.ts": "804876c1784816ef",
