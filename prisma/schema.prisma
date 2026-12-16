@@ -3204,3 +3204,15 @@ model EntReceiveDay {
 
   @@id([userId, day])
 }
+
+/// 按人停表（T-0423，225）：接收设置版本。一行 = 这个人从 effectiveAt 起用的那份设置（四个开关 + 总的接收开关 + 请假段 + 按天例外，JSON 快照）；
+/// 每次改设置在同一事务里追加一行，只追加不改；钟按时刻分段取版本，改设置不回头改已走的，反复拨开关也不重新计时。不建外键：同 EntReceiveLeave
+model EntReceiveVersion {
+  id          String   @id @default(cuid())
+  userId      String
+  effectiveAt DateTime
+  snapshot    String
+  createdAt   DateTime @default(now())
+
+  @@index([userId, effectiveAt])
+}

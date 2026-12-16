@@ -14,3 +14,12 @@ CREATE TABLE IF NOT EXISTS "EntReceiveDay" (
   "updatedAt" DATETIME NOT NULL,
   PRIMARY KEY ("userId", "day")
 );
+-- 接收设置版本（225）：人、生效时刻、当时的开关 + 请假 + 例外（JSON 快照）；每次改设置同一事务追加一行
+CREATE TABLE IF NOT EXISTS "EntReceiveVersion" (
+  "id" TEXT NOT NULL PRIMARY KEY,
+  "userId" TEXT NOT NULL,
+  "effectiveAt" DATETIME NOT NULL,
+  "snapshot" TEXT NOT NULL,
+  "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS "EntReceiveVersion_userId_effectiveAt_idx" ON "EntReceiveVersion"("userId", "effectiveAt");

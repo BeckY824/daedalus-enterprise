@@ -23,7 +23,7 @@ import { 企业版 } from "./switch";
 import { 接收现在 } from "./receive-clock";
 
 export type 本人接收设置 = { 接收: boolean; 周末假日接收: boolean };
-export type 不接收原因 = "关了" | "周末假日";
+export type 不接收原因 = "关了" | "周末假日" | "请假中" | "这天设了不接收"; // 后两种只在按人停表总开关开着时出现（225）
 /**
  * 接收的方式（12-10 总控定）：
  *   被动       他人指定分配、自动分配、他人转让给他：「接收 = 关」与「休息日不接收」都拦
@@ -58,6 +58,21 @@ export async function 读本人接收(userId: string): Promise<本人接收设�
   return 认一人((await 读本人接收表())[userId]);
 }
 
+/**
+ * 1213A-69：从「不会在休息日接收」翻到「会」的那一刻记下来（接收关 → 开、周末假日接收关 → 开都算）；首次跟进钟不回头算翻开以前的时间。
+ * 老入口（存本人接收）和新入口（存停表设置）都调这里，同一个事务里写
+ */
+export async function 记翻开(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 旧: 本人接收设置, 合: 本人接收设置, 现在: Date): Promise<void> {
+  if (!(旧.接收 && 旧.周末假日接收) && 合.接收 && 合.周末假日接收) {
+    const 行2 = await tx.setting.findUnique({ where: { key: 周末开于key } });
+    let 开于: Record<string, unknown> = {};
+    try { 开于 = 认表(行2 ? JSON.parse(行2.value) : {}); } catch { /* 坏了当空 */ }
+    开于[userId] = 现在.toISOString();
+    const v2 = JSON.stringify(开于);
+    await tx.setting.upsert({ where: { key: 周末开于key }, update: { value: v2 }, create: { key: 周末开于key, value: v2 } });
+  }
+}
+
 /** 本人存自己的两个开关（调用方保证 userId 就是登录人）。只动这一格，其余人的原样写回 */
 export async function 存本人接收(userId: string, 新: Partial<本人接收设置>, 现在: Date = 接收现在()): Promise<本人接收设置> {
   const 出 = await 查完再写(async (tx) => {
@@ -70,18 +85,13 @@ export async function 存本人接收(userId: string, 新: Partial<本人接收�
       周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
     };
     // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
-    表[userId] = { ...认表(表[userId]), ...合 }; // 按人停表（T-0423）加的新字段（夜间接收等）原样留着
+    // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
+    const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
+    表[userId] = { ...认表(表[userId]), ...合, ...同步 };
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
-    // 1213A-69：从「不会在休息日接收」翻到「会」的那一刻记下来（接收关 → 开、周末假日接收关 → 开都算）；首次跟进钟不回头算翻开以前的时间
-    if (!(旧.接收 && 旧.周末假日接收) && 合.接收 && 合.周末假日接收) {
-      const 行2 = await tx.setting.findUnique({ where: { key: 周末开于key } });
-      let 开于: Record<string, unknown> = {};
-      try { 开于 = 认表(行2 ? JSON.parse(行2.value) : {}); } catch { /* 坏了当空 */ }
-      开于[userId] = 现在.toISOString();
-      const v2 = JSON.stringify(开于);
-      await tx.setting.upsert({ where: { key: 周末开于key }, update: { value: v2 }, create: { key: 周末开于key, value: v2 } });
-    }
+    await 记翻开(tx, userId, 旧, 合, 现在);
+    await (await import("./stop-clock-version")).追加版本(tx, userId, 现在); // 225：同一事务追加一份接收设置版本
     return 合;
   });
   invalidateSettingsCache();
@@ -96,17 +106,10 @@ export function 此刻不接收(设: 本人接收设置, 是休息日: boolean):
 }
 
 /**
- * 按人停表（T-0423）：总开关「enterprise.stop_clock.on」默认关，关着这两个函数什么都不加；开着时，分配侧再按同一份设置多看一层（请假、按天点灭、
- * 周末 / 节假日分开）。动态引入避免和 stop-clock-settings.ts 互相引用
+ * 按人停表（T-0423）：总开关「enterprise.stop_clock.on」默认关，关着下面全部走原来的判断、什么都不加；
+ * 开着时「能不能接收」只走新判断（停表不接收原因 / 停表不接收名单），替换旧判断、不叠加（225 第 1 条）。动态引入避免和 stop-clock-settings.ts 互相引用
  */
-async function 停表分配拦(userId: string, 现在: Date): Promise<不接收原因 | null> {
-  const m = await import("./stop-clock-settings");
-  return (await m.停表开着()) && (await m.停表此刻不接收(userId, 现在)) ? "周末假日" : null;
-}
-async function 停表分配名单(现在: Date): Promise<string[]> {
-  const m = await import("./stop-clock-settings");
-  return (await m.停表开着()) ? m.停表不接收名单(现在) : [];
-}
+const 停表设置模块 = () => import("./stop-clock-settings");
 
 /** 北京「今天」是不是休息日（周末、法定放假、公司自定放假；调休上班算工作日）。用注入的现在，不读真实时钟 */
 export async function 今天是休息日(现在: Date): Promise<boolean> {
@@ -115,7 +118,7 @@ export async function 今天是休息日(现在: Date): Promise<boolean> {
 }
 
 export const 不接收话 = (原因: 不接收原因, 名?: string | null) =>
-  `${名 ? `「${名}」` : "他"}${原因 === "关了" ? "自己关了接收新的线索 / 客户" : "设置了周末、节假日不接收，今天是休息日"}，暂不能分给他`;
+  `${名 ? `「${名}」` : "他"}${原因 === "关了" ? "自己关了接收新的线索 / 客户" : 原因 === "请假中" ? "今天在请假中" : 原因 === "这天设了不接收" ? "把今天设成了不接收" : "设置了周末、节假日不接收，今天是休息日"}，暂不能分给他`;
 export const 自领不接收话 = (原因: 不接收原因) =>
   原因 === "关了" ? "你在「设置 → 个人资料 → 接收设置」里关了接收，需先打开才能自己去公海领取" : "你设置了周末、节假日不接收，今天是休息日，需先在「设置 → 个人资料 → 接收设置」里打开才能领取";
 
@@ -123,8 +126,13 @@ export const 自领不接收话 = (原因: 不接收原因) =>
 export async function 本人不接收原因(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<不接收原因 | null> {
   if (!企业版()) return null; // 团队版、桌面端没有接收设置，行为不变
   const 设 = 认一人((await 读本人接收表())[userId]);
-  // 开着接收、也开了周末假日接收的人不用查日历；主动 / 管理员交接不看休息日
-  if (设.接收 && (设.周末假日接收 || 方式 !== "被动")) return 设.接收 && 方式 === "被动" ? await 停表分配拦(userId, 现在) : null;
+  // 主动 / 管理员交接不看休息日、请假：只拦「接收 = 关」
+  if (方式 !== "被动") return 设.接收 ? null : "关了";
+  // 总开关开着：被动接收只走新判断（接收、请假、这天点亮 / 点灭、周末与节假日分开），替换下面旧判断
+  const m = await 停表设置模块();
+  if (await m.停表开着()) return m.停表不接收原因(userId, 现在);
+  // 开着接收、也开了周末假日接收的人不用查日历
+  if (设.接收 && 设.周末假日接收) return null;
   return 此刻不接收(设, 设.接收 ? await 今天是休息日(现在) : false);
 }
 
@@ -148,11 +156,12 @@ export async function 本人自领问题(userId: string, 现在: Date = 接收�
  */
 export async function 本人不接收名单(现在: Date = 接收现在()): Promise<string[]> {
   if (!企业版()) return [];
+  const m = await 停表设置模块();
+  if (await m.停表开着()) return m.停表不接收名单(现在); // 开着：只走新判断，人员 = 接收表 ∪ 请假表 ∪ 当天例外表
   const 表 = await 读本人接收表();
   const 休 = await 今天是休息日(现在);
   const 出 = new Set<string>();
   for (const [id, v] of Object.entries(表)) if (此刻不接收(认一人(v), 休)) 出.add(id);
-  for (const id of await 停表分配名单(现在)) 出.add(id);
   return [...出];
 }
 

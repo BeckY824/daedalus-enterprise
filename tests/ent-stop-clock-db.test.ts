@@ -65,10 +65,9 @@ describe("现有设置不丢、读同一份", () => {
     expect(格.夜间接收).toBe(true);
     expect(格.节假日接收).toBe(false);
   });
-  it("权限：本人改自己的；管理员能改别人的；别人不行", () => {
-    expect(能改停表("a", "a", false)).toBe(true);
-    expect(能改停表("b", "a", false)).toBe(false);
-    expect(能改停表("b", "a", true)).toBe(true);
+  it("权限：只许本人改自己的（E-1141 第 3 条，225 去掉了系统管理员能改别人的）", () => {
+    expect(能改停表("a", "a")).toBe(true);
+    expect(能改停表("b", "a")).toBe(false);
   });
 });
 

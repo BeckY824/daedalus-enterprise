@@ -8,7 +8,8 @@
  *
  * 所有外部事实都注入：日历（哪天是工作日 / 周末 / 节假日、夜里时段）、时刻。全部按北京时间，没有夏令时。
  *
- * 日类型：不上班的日子里，周一到周五的算「节假日」，周六周日算「周末」（假期里的周六日按周末算——口径没细说，待确认）；调休上班日算工作日。
+ * 日类型：不上班的日子里，周一到周五的算「节假日」，周六周日算「周末」；放假区间里的周六日、公司自定放假日算「节假日」（E-1144 第 7 条，真日历在 stop-clock-settings.ts）；调休上班日算工作日。
+ * 设置会改：钟按「接收设置版本」（人、生效时刻、当时的开关 + 请假 + 例外）分段走，每段用当时那份；不接收「在途钟接管」，每步按上一步时刻现算。
  * 开关关着（总开关默认关）时，调用方走「旧口径」（reply-overdue.ts 的 首条步后 等），本文件的 到点 在 关着 时原样回旧算法，见 对旧到点。
  */
 export type 日类型 = "工作日" | "周末" | "节假日";
@@ -32,12 +33,18 @@ export type 日例外 = Readonly<Record<string, boolean>>; // 北京日 → 点�
 
 export type 日历 = {
   日类型(日: string): 日类型;
-  /** 一天里夜里（免打扰）的时段，北京时间小时数（可带 .5）；免打扰关着 = null */
+  /** 一天里夜里（免打扰）的时段，北京时间小时数（可带 .5）；免打扰关着 = null（工作日用） */
   夜里: { 起: number; 止: number } | null;
+  /** 非工作日（周末、节假日）的夜里：一律按设定的起止切，不看免打扰开没开（E-1244）；没给 = 同 夜里 */
+  非工作日夜里?: { 起: number; 止: number } | null;
   下一天(日: string): string;
 };
 
-export type 停表上下文 = { 设置: 停表设置; 请假: readonly 请假段[]; 日例外: 日例外; 日历: 日历 };
+export type 停表上下文 = {
+  设置: 停表设置; 请假: readonly 请假段[]; 日例外: 日例外; 日历: 日历;
+  /** 夜里照常计时（约定了回复时间、被指定的那位，E-978 / E-1240 三稿）：夜里不停表，整天不接收的日子仍停；调用方按链的种类传 */
+  夜里照常?: boolean;
+};
 
 const 分 = 60_000;
 const 时 = 3_600_000;
@@ -46,12 +53,12 @@ const 天 = 24 * 时;
 const 北京日of = (ms: number): string => new Date(ms + 京偏).toISOString().slice(0, 10);
 const 日零点 = (日: string): number => Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) - 京偏;
 
-/** 这一天（整天）按日规则收不收：例外 > 请假 > 日类型 > 总开关。夜里另算 */
+/** 这一天（整天）按日规则收不收：总开关 > 请假 > 例外 > 日类型。夜里另算 */
 export function 这天接收(日: string, c: 停表上下文): boolean {
   if (!c.设置.接收) return false;
+  if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return false; // 请假压过点亮（E-1144）
   const 例外 = c.日例外[日];
   if (例外 !== undefined) return 例外;
-  if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return false;
   const 类 = c.日历.日类型(日);
   return 类 === "工作日" ? true : 类 === "周末" ? c.设置.周末 : c.设置.节假日;
 }
@@ -60,8 +67,8 @@ export function 这天接收(日: string, c: 停表上下文): boolean {
 function 一天的段(日: string, c: 停表上下文): Array<[number, number, boolean]> {
   const 零 = 日零点(日);
   const 整天 = 这天接收(日, c);
-  const n = c.日历.夜里;
-  if (!n || c.设置.夜间 || !整天) return [[零, 零 + 天, 整天]];
+  const n = c.日历.日类型(日) === "工作日" ? c.日历.夜里 : (c.日历.非工作日夜里 !== undefined ? c.日历.非工作日夜里 : c.日历.夜里);
+  if (!n || c.设置.夜间 || c.夜里照常 || !整天) return [[零, 零 + 天, 整天]];
   // 夜里不接收：把夜里时段切出去（起 > 止 跨零点，起 < 止 同天内）
   const a = 零 + n.起 * 时;
   const b = 零 + n.止 * 时;
@@ -111,21 +118,64 @@ export function 到点(t0: Date, 需要毫秒: number, c: 停表上下文, 上�
   return null;
 }
 
-/**
- * 在途的钟（上线 / 开关打开那一刻 S 已经在走的）：
- * 旧口径下它已走多少（走表毫秒 用 旧口径设置、没有请假和例外），封顶 需要 - 1 毫秒（旧口径还没到点的，不因换算法在 S 当场到点）；
- * 旧口径在 S 已到点的，原样已到点（不倒退，也不补发由调用方的「已发」标记管）。之后每次续走只加新口径下的增量。
- */
-export type 钟状态 = { 已走: number; 截至: number };
-export function 接管在途(起点: Date, S: Date, 需要毫秒: number, 旧: 停表上下文): 钟状态 {
-  const 旧走 = 走表毫秒(起点, S, 旧);
-  return { 已走: 旧走 >= 需要毫秒 ? 需要毫秒 : Math.min(旧走, 需要毫秒 - 1), 截至: S.getTime() };
+/** 一个人的设置版本：从 从（毫秒；第一份可以是 -Infinity）起用这份上下文，到下一份的 从 为止 */
+export type 版本 = { 从: number; 上下文: 停表上下文 };
+const 单版 = (c: 停表上下文 | readonly 版本[]): readonly 版本[] => (Array.isArray(c) ? (c as readonly 版本[]) : [{ 从: -Infinity, 上下文: c as 停表上下文 }]);
+const 版本at = (vs: readonly 版本[], ms: number): 停表上下文 => {
+  let 用 = vs[0]!.上下文;
+  for (const v of vs) if (v.从 <= ms) 用 = v.上下文;
+  return 用;
+};
+/** 分段 [开始ms, 结束ms, 上下文]：只取和 [t0, t1) 相交的，按时间顺序 */
+function 分段们(t0: number, t1: number, vs: readonly 版本[]): Array<[number, number, 停表上下文]> {
+  const 出: Array<[number, number, 停表上下文]> = [];
+  vs.forEach((v, i) => {
+    const lo = Math.max(t0, i === 0 ? -Infinity : v.从);
+    const hi = Math.min(t1, i + 1 < vs.length ? vs[i + 1]!.从 : Infinity);
+    if (hi > lo) 出.push([lo, hi, v.上下文]);
+  });
+  return 出;
 }
-/** 从状态续走到现在：只加「截至 → 现在」这一段在当前设置下的增量；设置中途改了，只影响这之后的增量，已走的不回头改 */
+/** 按版本分段的走表毫秒：每一段用当时那份设置 */
+export function 走表毫秒分段(t0: Date, t1: Date, 版本们: readonly 版本[]): number {
+  let 合 = 0;
+  for (const [lo, hi, c] of 分段们(t0.getTime(), t1.getTime(), 版本们)) 合 += 走表毫秒(new Date(lo), new Date(hi), c);
+  return 合;
+}
+/** 按版本分段的到点；最后一段不设终点，走不满（长假全关）= null */
+export function 到点分段(t0: Date, 需要毫秒: number, 版本们: readonly 版本[], 上限天 = 400): Date | null {
+  if (需要毫秒 <= 0) return t0;
+  let 剩 = 需要毫秒;
+  const 末 = t0.getTime() + 上限天 * 天;
+  for (const [lo, hi, c] of 分段们(t0.getTime(), Infinity, 版本们)) {
+    if (hi === Infinity) return 到点(new Date(lo), 剩, c, 上限天);
+    const 有 = 走表毫秒(new Date(lo), new Date(Math.min(hi, 末)), c);
+    if (有 >= 剩) return 到点(new Date(lo), 剩, c, 上限天);
+    剩 -= 有;
+  }
+  return null;
+}
+/** 此刻接收（按版本取当时那份）：钟到点后真正去执行前都要过这一道（要提醒、转人、作废时再问一次） */
+export const 此刻可执行 = (t: Date, c: 停表上下文 | readonly 版本[]): boolean => 此刻接收(t, 版本at(单版(c), t.getTime()));
+/**
+ * 到点且此刻可执行：钟走满 需要毫秒 的那一刻，若落在不接收的时刻（21:30 + 30 = 22:00），顺到下一个接收的时刻。
+ * 返回 null = 停表中（走不满），调用方不当到点；Date = 已到点、可以执行的时刻（和已到点是两种结果，不要用 null 当「到了」）。
+ */
+export function 到点可执行(t0: Date, 需要毫秒: number, c: 停表上下文 | readonly 版本[], 上限天 = 400): Date | null {
+  const vs = 单版(c);
+  const d = 到点分段(t0, 需要毫秒, vs, 上限天);
+  if (!d || 此刻可执行(d, vs)) return d;
+  const 下 = 到点分段(d, 1, vs, 上限天); // 往后第一个接收的毫秒走完那一刻 = 接收时刻 + 1ms
+  return 下 ? new Date(下.getTime() - 1) : null;
+}
+
+/** 钟的状态：已走毫秒 + 截至哪一刻；只在单份设置下续走用（有版本表时用 走表毫秒分段 / 到点分段，从上一步时刻现算） */
+export type 钟状态 = { 已走: number; 截至: number };
+/** 从状态续走到现在：只加「截至 → 现在」这一段在当前设置下的增量 */
 export function 续走(状态: 钟状态, 现在: Date, c: 停表上下文): 钟状态 {
   if (现在.getTime() <= 状态.截至) return 状态;
   return { 已走: 状态.已走 + 走表毫秒(new Date(状态.截至), 现在, c), 截至: 现在.getTime() };
 }
 export const 到点了 = (状态: 钟状态, 需要毫秒: number): boolean => 状态.已走 >= 需要毫秒;
-/** 按当前设置预计到点时刻（只用来显示 / 排下一遍扫描，实际判到没到用 续走） */
+/** 按当前设置预计到点时刻（只用来显示 / 排下一遍扫描） */
 export const 预计到点 = (状态: 钟状态, 需要毫秒: number, c: 停表上下文): Date | null => 到点(new Date(状态.截至), 需要毫秒 - 状态.已走, c);
