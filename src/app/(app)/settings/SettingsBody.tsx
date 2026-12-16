@@ -319,7 +319,7 @@ export default async function SettingsBody() {
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
-          教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 销售: (org.离职角色?.get(u.id) ?? []).some((r) => r === "sales" || r === "sales_mgr") })) : undefined,
+          教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 角色们: [...(org.离职角色?.get(u.id) ?? [])] })) : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,

@@ -25,6 +25,8 @@ export const 角色名: Record<业务角色, string> = {
  */
 export const 只读业务角色: readonly 业务角色[] = ["admin", "coach"];
 /** 管理员能兼的业务角色（P-角色-02，E-789 三，12-03）：只销售、销售管理；不兼总管理，别的角色也不兼 */
+/** 销售角色：销售、销售管理（教练名单、市场转客户等认这两个；各处都收在这一个常量） */
+export const 销售角色们: readonly 业务角色[] = ["sales", "sales_mgr"];
 export const 管理员可兼角色: readonly 业务角色[] = ["sales", "sales_mgr"];
 /**
  * 兼管理员（P-角色-02）：有 admin、没有 director，又兼了销售 / 销售管理。权限取并集：

@@ -15,7 +15,7 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 教练范围开关key, 教练范围名单key, 解教练范围名单, 是部门项, 部门项前缀, 有销售角色 } from "@/lib/enterprise/coach-scope";
+import { 教练范围开关key, 教练范围名单key, 解教练范围名单, 是部门项, 部门项前缀, 能加进教练名单 } from "@/lib/enterprise/coach-scope";
 
 type 结果 = { ok: true } | { ok: false; error: string };
 
@@ -62,8 +62,8 @@ export async function 设教练范围名单(coachId: string, ids: unknown): Prom
     const 不在组织的人 = 新.filter((x) => !是部门项(x) && !org.成员.has(x) && !旧.has(x));
     const 在库的 = new Set((await 分段查(不在组织的人, (段) => prisma.user.findMany({ where: { id: { in: 段 }, email: { not: 无负责人占位邮箱 } }, select: { id: true } }))).map((u) => u.id));
     if (新.some((x) => (是部门项(x) ? !org.部门.has(x.slice(部门项前缀.length)) : !org.成员.has(x) && !在库的.has(x)) && !旧.has(x))) return { ok: false, error: "选的人或部门有的已经不在组织里了，刷新再选" };
-    // T-0450：新加的人要有销售角色（销售 / 销售管理）：在职的看现在的角色，已停用的看停用前存着的角色；原来就在名单里的可留；部门项展开时自会只取有销售角色的人
-    const 无销售 = (x: string) => !是部门项(x) && !旧.has(x) && !(org.成员.has(x) ? 有销售角色(org, x) : (org.离职角色?.get(x) ?? []).some((r) => r === "sales" || r === "sales_mgr"));
+    // T-0450：新加的人要有销售角色（销售 / 销售管理）：在职的看现在的角色，已停用的看停用前存着的角色（停用又没存角色的也可加）；原来就在名单里的可留；部门项展开时自会只取有销售角色的人
+    const 无销售 = (x: string) => !是部门项(x) && !旧.has(x) && !(org.成员.has(x) ? 能加进教练名单(true, org.成员.get(x)!.角色们) : 能加进教练名单(false, org.离职角色?.get(x)));
     if (新.some(无销售)) return { ok: false, error: "只能选有销售角色的人，这位没有销售角色" };
     if (新.length) 现.set(coachId, 新);
     else 现.delete(coachId);

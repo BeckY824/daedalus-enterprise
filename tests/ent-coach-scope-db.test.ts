@@ -222,10 +222,21 @@ describe("设名单：新加的人要有销售角色（T-0450）", () => {
     当("老板");
     await 存(教练范围开关key, true);
     await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
-    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "marketing" } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "marketing_mgr" } });
     忘掉企业版范围();
     expect(await 设教练范围名单(人.纯教练, [人.乙])).toMatchObject({ ok: false });
     expect(await 设教练范围名单(人.纯教练, [人.停用])).toEqual({ ok: true });
+  });
+  it("已停用又没有成员行或角色是空的：可以新加（152）", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "" } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
+    await raw.entMember.delete({ where: { userId: 人.乙 } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
   });
 });
 
