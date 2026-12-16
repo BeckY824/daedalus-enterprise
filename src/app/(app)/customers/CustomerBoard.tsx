@@ -5,6 +5,8 @@ import LevelLetter from "@/components/LevelLetter";
 import { 客户看板分列 } from "@/lib/enterprise/cust-attr";
 import { 有值, 空显 } from "@/lib/empty-value";
 import type { CustomerRow } from "./CustomerForm";
+import { 搜索时显示的列 } from "@/lib/project/board-search";
+import EmptyState from "@/components/EmptyState";
 import { 客户抬头, type 抬头节点格 } from "@/lib/enterprise/customer-title";
 
 /**
@@ -12,7 +14,7 @@ import { 客户抬头, type 抬头节点格 } from "@/lib/enterprise/customer-ti
  * 列多（10 项起），沿用项目看板的 .pipe：列宽固定（一屏约 4 列），放不下在看板框里左右滑；0 位客户的属性列照常摆、写空态（11-01）。
  * 卡片：客户名（整段显示，同项目看板 10-30）、级别字母、客户状态、负责人；客户状态、负责人没填写「—」（lib/empty-value.ts）
  */
-export default function CustomerBoard({ 行们, 字典, 加载中, 页, 每页, 总数, 翻页, 去, 去的, 抬头节点 }: {
+export default function CustomerBoard({ 行们, 字典, 加载中, 页, 每页, 总数, 翻页, 去, 去的, 抬头节点, 搜索词 = "" }: {
   行们: CustomerRow[];
   字典: { name: string; active: boolean }[];
   加载中: boolean;
@@ -25,10 +27,26 @@ export default function CustomerBoard({ 行们, 字典, 加载中, 页, 每页, 
   去的?: string | null;
   /** 抬头里的当前节点（同列表第一列，CustomersView 的 抬头节点）：只有简称、全称、类型都空的客户才有 */
   抬头节点?: Record<string, 抬头节点格>;
+  /** 已生效的搜索词（地址栏 keyword，不是还没提交的输入）：有词时只画有客户的列（12-16，同项目看板） */
+  搜索词?: string;
 }) {
-  const 列们 = 客户看板分列(行们, (r) => r.customerAttr, 字典);
+  const 全部列 = 客户看板分列(行们, (r) => r.customerAttr, 字典);
+  // 列里只有本页的客户（看板分页），本页没有的列不画；总数用 总数（全部页），不是本页数
+  const 列们 = 搜索时显示的列(全部列.map((c) => ({ ...c, 数: c.行们.length })), 搜索词);
+  const 搜着 = !!搜索词.trim();
+  const 分页 = 总数 > 每页;
+  if (搜着 && 总数 === 0) {
+    return (
+      <div className="pipe-wrap cust-board" aria-busy={加载中}>
+        <div className="pipe-none" data-testid="pipe-search-none">
+          <EmptyState demo={false} title={`没有搜到「${搜索词.trim()}」`} hint="换个词试试" />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="pipe-wrap cust-board" aria-busy={加载中}>
+      {搜着 && <div className="pipe-found" role="status">搜到 {总数} 位客户{分页 ? `（以下分列的是本页的 ${行们.length} 位）` : ""}</div>}
       <div className="pipe">
         {列们.map((c) => {
           return (
