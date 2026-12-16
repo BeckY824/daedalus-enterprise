@@ -85,10 +85,10 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
         </Space>
       )}
       {试算 && 试算.日 === 日 && (
-        <table className="muted org-hist-note" data-testid="org-stats-start-trial-table" aria-label="试算（只读，还没保存）">
+        <table className="muted org-hist-note" style={{ width: "100%", maxWidth: "100%", tableLayout: "fixed" }} data-testid="org-stats-start-trial-table" aria-label="试算（只读，还没保存）">
           <caption>按 {试算.日} 起算之后各处的数（只读，还没保存）</caption>
-          <thead><tr><th>位置</th><th>现在</th><th>以后</th></tr></thead>
-          <tbody>{试算.行.map((r) => <tr key={r.名}><td>{r.名}</td><td>{r.现在}</td><td>{r.以后}</td></tr>)}</tbody>
+          <thead><tr><th style={{ textAlign: "left" }}>位置</th><th style={{ width: 56, textAlign: "right" }}>现在</th><th style={{ width: 56, textAlign: "right" }}>以后</th></tr></thead>
+          <tbody>{试算.行.map((r) => <tr key={r.名}><td style={{ overflowWrap: "anywhere" }}>{r.名}</td><td style={{ textAlign: "right" }}>{r.现在}</td><td style={{ textAlign: "right" }}>{r.以后}</td></tr>)}</tbody>
         </table>
       )}
       {错 && <p className="org-hist-err" role="alert">{错}</p>}
