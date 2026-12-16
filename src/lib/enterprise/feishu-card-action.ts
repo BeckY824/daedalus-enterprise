@@ -67,7 +67,7 @@ type 回调 = { 事件id: string; openId: string; 消息号: string; act: string
 const 对象 = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const 动作们 = ["update", "undo", "todo", "write", "pick", "notthis", "resum"] as const;
-const 动作对模式: Record<string, 卡片态["模式"]> = { update: "已写入", undo: "已写入", todo: "已写入", write: "写前确认", notthis: "写前确认", pick: "选人", resum: "已写入" };
+const 动作对模式: Record<string, 卡片态["模式"][]> = { update: ["已写入"], undo: ["已写入"], todo: ["已写入"], write: ["写前确认"], notthis: ["写前确认"], pick: ["选人"], resum: ["已写入", "选人", "写前确认"] };
 
 export function 读回调(事件: Record<string, unknown>): 回调 | null {
   const 头 = 对象(事件.header) ? 事件.header : {};
@@ -132,7 +132,7 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   const 草 = 读草稿(行.draftJson);
   const 态0 = 读卡片态(行.draftJson);
   const 补刷 = async () => { if (态0 && !态0.忙) await 更新卡(态0, 画卡(态0, await 以谁的身份(我!.id, () => 候选名们(行.id, 态0, 我!)), 搜索页链接()), 依赖); };
-  if (!态0 || 态0.模式 !== 动作对模式[点.act]) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 补刷() };
+  if (!态0 || !动作对模式[点.act]?.includes(态0.模式)) return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 补刷() };
   if (点.act === "pick" && (点.i === null || 点.i < 0 || 点.i >= Math.min(5, 草?.候选.length ?? 0))) return { 响应: 吐("error", "选择无效，请重新点") };
 
   // 点了「不是这位」后候选会少一位、序号往前挪：旧的选客户卡不认（序号对着新候选会写给别的客户）
@@ -197,7 +197,7 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   if (点.act === "write") return 能再点 && 行.customerId ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   if (点.act === "notthis") return 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   if (点.act === "pick") return 能再点 ? { 计划: { 种: "其他" } } : 变();
-  if (点.act === "resum") return 行.status === "confirmed" && 行.followUpId ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
+  if (点.act === "resum") return (行.status === "confirmed" && 行.followUpId) || 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   // update / undo：跟进还在、没被撤销、内容没被人改过
   if (行.status === "processing") return 拒(页面在写话);
   const f = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId } }) : null;
@@ -306,7 +306,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     }
     case "resum": {
       const 总 = await 再总结一次(我, 入站id, { 不改卡: true, ...(依赖.总结 ? { 总结: 依赖.总结 } : {}), ...(依赖.改内容 ? { 改内容: (id, 文, 版本) => 依赖.改内容!(我, id, 文, 版本) } : {}) });
-      return 总.ok ? { 态: { ...态, 要点: 总.总结, 写入内容: 总.总结 }, 提示: 总.message } : { 败: 总.error };
+      return 总.ok ? { 态: 态.模式 === "已写入" ? { ...态, 要点: 总.总结, 写入内容: 总.总结 } : 态.模式 === "选人" ? { ...态, AI要点: 总.总结 } : { ...态, 要点: 总.总结, AI要点: 总.总结 }, 提示: 总.message } : { 败: 总.error };
     }
     case "todo": {
       // 逐条记已写的卡：先记「这条已写」再写，中途死了不会写第二遍；某条没写成就把它的记号拿掉，下次只补没写的

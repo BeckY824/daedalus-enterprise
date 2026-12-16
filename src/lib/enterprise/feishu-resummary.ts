@@ -18,15 +18,45 @@ export const 再失败话 = "AI 这次还是没总结出来，什么都没改；
 export const 正在写入话 = "这条正在写入，请稍后再点";
 export const 被改过话 = "这条跟进的正文已经不是「没总结出来」（可能被人改过），没有覆盖";
 
-const 在跑 = new Set<string>();
+/** 占位超过这么久当那个进程死了（总限 + 余量），放行 */
+const 占位余量毫秒 = 30_000;
+
+/** 库里占位（draftJson.总结中 = 开始的毫秒；跨进程，条件更新，同 占挂位）：占到回令牌（毫秒），别人刚占着回 null */
+async function 占总结(入站id: string, 现: number, 时限: number): Promise<number | null | "无"> {
+  for (let i = 0; i < 5; i++) {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    if (!行) return "无";
+    let j: Record<string, unknown>;
+    try { j = JSON.parse(行.draftJson ?? "{}") as Record<string, unknown>; } catch { return "无"; }
+    if (typeof j.总结中 === "number" && 现 - j.总结中 < 时限) return null;
+    j.总结中 = 现;
+    if ((await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, draftJson: 行.draftJson }, data: { draftJson: JSON.stringify(j) } })).count === 1) return 现;
+  }
+  return null;
+}
+async function 放总结(入站id: string, 令牌: number): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    if (!行?.draftJson) return;
+    let j: Record<string, unknown>;
+    try { j = JSON.parse(行.draftJson) as Record<string, unknown>; } catch { return; }
+    if (j.总结中 !== 令牌) return;
+    delete j.总结中;
+    if ((await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, draftJson: 行.draftJson }, data: { draftJson: JSON.stringify(j) } })).count === 1) return;
+  }
+}
 
 export async function 再总结一次(me: SessionUser, 入站id: string, 依赖: 再总结依赖 = {}, 现在: () => Date = () => new Date()): Promise<再总结结果> {
-  if (在跑.has(入站id)) return { ok: false, error: 在总结话 };
-  在跑.add(入站id);
+  const 前 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true, senderExternalId: true } });
+  // 先认人：不是本人的点不到占位（不能让别人占住）
+  if (!前 || !是本人的(前, await 取本人判(me.id), me.id)) return { ok: false, error: "没有这条消息" };
+  const 令牌 = await 占总结(入站id, 现在().getTime(), (依赖.总限毫秒 ?? 60_000) + 占位余量毫秒);
+  if (令牌 === "无") return { ok: false, error: "没有这条消息" };
+  if (令牌 === null) return { ok: false, error: 在总结话 };
   try {
     return await 跑(me, 入站id, 依赖, 现在);
   } finally {
-    在跑.delete(入站id);
+    await 放总结(入站id, 令牌).catch(() => {});
   }
 }
 

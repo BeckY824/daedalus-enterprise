@@ -144,3 +144,38 @@ describe("原文判有效：不管有没有「AI 起草」标", () => {
     });
   }
 });
+
+describe("266 连点：库里占位（跨进程）、带超时释放", () => {
+  const T = new Date(1_800_000_000_000);
+  const 占着 = async (id: string, 时: number) => {
+    const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
+    await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ ...JSON.parse(行.draftJson!), 总结中: 时 }) } });
+  };
+  it("别的进程刚占着（库里有占位）：回「正在总结」，模型 0 次，不回「被改过」", async () => {
+    for (const 状态 of ["confirmed", "draft"] as const) {
+      const { id } = await 造(状态);
+      await 占着(id, T.getTime() - 5_000);
+      let n = 0;
+      const r = await 再总结一次(我, id, { 总结: { 配了: async () => true, 模型: async () => { n++; return { 总结: "x" }; } }, 能改, 改内容: 写内容, 不改卡: true }, () => T);
+      expect(r).toEqual({ ok: false, error: 在总结话 });
+      expect(n).toBe(0);
+    }
+  });
+  it("占位过了时限（那个进程死了）：放行，跑完把占位清掉", async () => {
+    const { id } = await 造("draft");
+    await 占着(id, T.getTime() - 10 * 60_000);
+    const r = await 再总结一次(我, id, { 总结: 好, 不改卡: true }, () => T);
+    expect(r.ok).toBe(true);
+    const j = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!);
+    expect(j.总结中).toBeUndefined();
+    expect(j.总结).toContain("谈了什么");
+  });
+  it("跑的时候库里有占位，失败也释放", async () => {
+    const { id } = await 造("draft");
+    let 见 = false;
+    const 看 = { 配了: async () => true, 模型: async () => { 见 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!).总结中 === T.getTime(); throw new Error("x"); } };
+    expect((await 再总结一次(我, id, { 总结: 看, 不改卡: true }, () => T)).ok).toBe(false);
+    expect(见).toBe(true);
+    expect(JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!).总结中).toBeUndefined();
+  });
+});
