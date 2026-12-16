@@ -126,7 +126,7 @@ const 页内 = `
       if(x.做==='放'){if(队.length)放(队[x.几%队.length]);}
       else if(x.做==='全放'){await 全放();看行();看话();}
       else if(x.做==='勾'){const e=行(x.卡)?.querySelector('.ant-checkbox-input');if(e&&!e.disabled){e.click();}}
-      else if(x.做==='确认'){盒.querySelector('.prop-ok')?.click();}
+      else if(x.做==='确认'){盒.querySelector('.pbat>.prop-foot .prop-ok')?.click();} // 清单底下那个确认（范围条里的「N 张一起换」也带 prop-ok 样式，别点到它）
       else if(x.做==='键'){盒.querySelector('.pbat')?.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',metaKey:true,bubbles:true}));}
       else if(x.做==='撤'){const e=[...盒.querySelectorAll('.pbat-done-h .cli-link')].find(b=>b.textContent.startsWith('撤销'));if(e&&!e.disabled){const 前=卡.map(c=>c.态);e.click();await 歇();await 歇();卡.forEach((c,i)=>{if(前[i]==='done'&&c.kind!=='add_plan'){c.态='idle';c.撤过=true;c.候选败=false;}});}}
       else if(x.做==='换'){
@@ -147,11 +147,12 @@ const 页内 = `
     for(const x of 局.动作){迹.push(x);await 做(x);if(错)break;}
     if(!错){
       await 全放();看行();看话();
-      // 收尾：没勾的勾上，再确认一次，剩下的都要写得成
+      // 收尾：停在「选范围」的先点「N 张一起换」收掉；没勾的勾上，再点清单底下的确认，剩下的都要写得成
+      {const 选=盒.querySelector('[data-testid=swap-all]');if(选&&!选.disabled){选.click();await 全放();看行();看话();}}
       for(let i=0;i<卡.length;i++){const e=行(i)?.querySelector('.ant-checkbox-input');if(卡[i].态==='idle'&&e&&!e.checked)e.click();}
       await 歇();
       if(卡.some(c=>c.态==='idle')){
-        const 钮=盒.querySelector('.prop-ok');
+        const 钮=盒.querySelector('.pbat>.prop-foot .prop-ok');
         if(!钮||钮.disabled)记('⑤','都取回来了，确认还是灰的：'+(盒.querySelector('.prop-note')?.textContent??''));
         else{钮.click();for(let k=0;k<卡.length+1;k++)await 全放();if(!错&&卡.some(c=>c.态==='idle'))记('⑤','确认了还有没写进去的 '+卡.map(c=>c.态).join(',')+' '+(盒.querySelector('.prop-note')?.textContent??'')+' | '+(盒.querySelector('[data-testid=pbat-swap-note]')?.textContent??'')+' | '+[...盒.querySelectorAll('.pbat-row')].map(r=>r.textContent.slice(0,60)).join(' ; '));}
       }
