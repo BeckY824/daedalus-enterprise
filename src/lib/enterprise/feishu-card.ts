@@ -123,7 +123,7 @@ function 控长(造: (要点上限: number) => 卡片): 卡片 {
 const 头 = (template: string, title: string) => ({ template, title: 纯(title) });
 const 壳 = (header: object, elements: object[]): 卡片 => ({ schema: "2.0", config: { update_multi: true }, header, body: { elements } });
 
-export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[] }): 卡片 {
+export function 卡_已写入(x: { 客户名: string; 记到项目?: string; 要点: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 有待办卡?: boolean; 没存?: { 名: string; 原因: string }[]; /** 挂附件那一步整个抛错：有几个附件没挂上 */ 没挂数?: number }): 卡片 {
   return 控长((上限) => 造已写入(x, 上限));
 }
 function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number): 卡片 {
@@ -137,6 +137,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
       { tag: "button", name: "update", type: "primary", form_action_type: "submit", text: 纯("按勾选更新"), behaviors: 回调({ act: "update" }) },
     ]),
     ...没存行(没存全),
+    ...(x.没挂数 ? [说明(`有 ${x.没挂数} 个附件没挂上，请到系统里该条跟进补传。`)] : []),
     ...语音行(x.语音),
     ...(x.有待办卡 ? [{ tag: "button", type: "default", text: 纯("记下这条待办"), behaviors: 回调({ act: "todo" }) }] : []),
     { tag: "button", type: "danger", text: 纯("撤销这条跟进"), behaviors: 回调({ act: "undo" }) },

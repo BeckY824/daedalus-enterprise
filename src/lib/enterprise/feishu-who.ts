@@ -184,10 +184,13 @@ function 称呼或部门名(名: string): boolean {
   return w.endsWith("部") && [...w].length <= 4;
 }
 
-/** 原文（聊天正文）里出现的、别的本人客户（没删、不在公海）的强名：{客户id → 命中的词}；没扫全返回 null */
-async function 文中他客(我id: string, 原文: string, 自己id: string): Promise<Map<string, string[]> | null> {
+/**
+ * 原文（聊天正文）里点到名的本人客户（没删、不在公海，含 自己id 那位）的强名：{客户id → 命中的词}；没扫全返回 null。
+ * 名字互相包含：先认长名、在原文里挖掉，挖完短名还在才算点到短名（「华星」只出现在「华星电子」里 = 没点到华星）。
+ */
+export async function 文中点名的本人客户(我id: string, 原文: string): Promise<Map<string, string[]> | null> {
   const 文键 = 宽松键(原文);
-  const 出 = new Map<string, string[]>();
+  const 粗 = new Map<string, string[]>();
   let 游标: string | undefined;
   for (let 页 = 0; 页 < 宽扫最多页; 页++) {
     const 批 = await prisma.customer.findMany({
@@ -198,21 +201,36 @@ async function 文中他客(我id: string, 原文: string, 自己id: string): Pr
       ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}),
     });
     for (const c0 of 批) {
-      if (c0.id === 自己id) continue;
       const c = { ...c0, contacts: c0.contacts.filter((x) => !称呼或部门名(x.name)) };
       // 粗筛：任一名字的宽松键出现在原文里才细判（强依据判法同 认客户：词边界、弱名不算）
       if (![c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].some((n) => { const k = 宽松键(n); return [...k].length >= 2 && 文键.includes(k); })) continue;
       const 词们 = 原话里的强依据名(原文, c, c.contacts);
-      if (词们.length) 出.set(c.id, 词们);
+      if (词们.length) 粗.set(c.id, 词们);
     }
     if (批.length < 宽扫页) {
-      const 海 = 出.size ? await 在公海的客户们([...出.keys()]) : new Set<string>();
-      for (const i of 海) 出.delete(i);
+      const 海 = 粗.size ? await 在公海的客户们([...粗.keys()]) : new Set<string>();
+      for (const i of 海) 粗.delete(i);
+      // 挖长名：按键从长到短，原文里还剩得下才算点到；认下的词挖掉再看更短的
+      const 键们 = new Map<string, { id: string; 词: string }[]>();
+      for (const [id, 词们] of 粗) for (const 词 of 词们) { const k = 宽松键(词); if (k) 键们.set(k, [...(键们.get(k) ?? []), { id, 词 }]); }
+      let 余 = 文键;
+      const 出 = new Map<string, string[]>();
+      for (const k of [...键们.keys()].sort((x, y) => y.length - x.length)) {
+        if (!余.includes(k)) continue;
+        for (const { id, 词 } of 键们.get(k)!) 出.set(id, [...(出.get(id) ?? []), 词]);
+        余 = 余.split(k).join("\u0001");
+      }
       return 出;
     }
     游标 = 批[批.length - 1].id;
   }
   return null;
+}
+/** 原文里点到名的、别的本人客户 */
+async function 文中他客(我id: string, 原文: string, 自己id: string): Promise<Map<string, string[]> | null> {
+  const 全 = await 文中点名的本人客户(我id, 原文);
+  if (全) 全.delete(自己id);
+  return 全;
 }
 
 /**
@@ -244,16 +262,13 @@ export async function 直写总闸(入: 闸入): Promise<闸果> {
       我方昵称们 = 入.来源.我方昵称们;
     } else {
       命中名 = 原话里的强依据名(入.来源.原文, c, c.contacts);
-      {
-        const 他客 = await 文中他客(入.我.id, 入.来源.扫文 ?? 入.来源.原文, c.id);
-        if (!他客) 不过 = true;
-        else {
-          // 最长匹配：一个词被另一个更长的词（任何一位的）包含，就算被吞掉，不重复数
-          const 全词 = [...命中名, ...[...他客.values()].flat()].map(宽松键);
-          const 被吞 = (w: string) => { const k = 宽松键(w); return 全词.some((o) => o.length > k.length && o.includes(k)); };
-          命中名 = 命中名.filter((w) => !被吞(w));
-          for (const [id, 词们] of 他客) if (词们.some((w) => !被吞(w))) { 不过 = true; 前.push(id); }
-        }
+      const 全 = await 文中点名的本人客户(入.我.id, 入.来源.扫文 ?? 入.来源.原文);
+      if (!全) 不过 = true;
+      else {
+        // 挖长名之后还点到的才算：自己的词只留挖完还在的，别的本人客户点到了就不直写、两位都列
+        const 长们 = [...全.values()].flat().map(宽松键);
+        命中名 = 命中名.filter((w) => (全.get(c.id) ?? []).includes(w) || !长们.some((o) => o.length > 宽松键(w).length && o.includes(宽松键(w))));
+        for (const id of 全.keys()) if (id !== c.id) { 不过 = true; 前.push(id); }
       }
     }
     for (const 名 of 命中名) {

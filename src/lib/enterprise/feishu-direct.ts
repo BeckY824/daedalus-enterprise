@@ -18,7 +18,7 @@ import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
-import { 按昵称定客户, 归位到定客户, 直写总闸, type 定客户结果, type 写入凭据 } from "./feishu-who";
+import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "./feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store";
@@ -53,7 +53,7 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 判项目 } from "./feishu-project-pick";
 import { 写入记号, 按编号认, 令条件, 带令, 新令 } from "./feishu-write-mark";
 import { 回执客户名, 回执名字, 收到时间文, 本人私有客户, 兜底卡 } from "./feishu-receipt-names";
-import { 初始态, 存态, 发卡并记, 画卡, 挂附件并转已写入, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
+import { 初始态, 存态, 发卡并记, 画卡, 挂附件或记失败, 昵称候选, 搜索页链接, type 发卡依赖 } from "./feishu-card-flow";
 
 /** 与首页同一个「写入前确认」开关键（直读开关值，不经授权层；写死在这里是因为核心文件的常量另一单在改） */
 export const 飞书写前确认键 = "home-paste-confirm-first";
@@ -415,7 +415,7 @@ export async function 处理入站消息(
                 const 内容 = (await prisma.followUp.findUnique({ where: { id: 成跟进id }, select: { content: true } }))?.content ?? (卡 as { content?: string }).content ?? "";
                 const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
                 let 态 = 初始态({ 模式: "已写入", 客户名: 名?.客户名 ?? "该客户", ...(名?.项目名 ? { 项目: { 种: "单个" as const, 项目名: 名.项目名 } } : {}), 要点: String((卡 as { content?: string }).content ?? 内容), 微: 取.微信, 附, 待办卡: 待办, 写入内容: 内容 });
-                态 = await 挂附件并转已写入(id, 我, 态, 成跟进id, null, 依赖.卡);
+                态 = await 挂附件或记失败(id, 我, 态, 成跟进id, null, 依赖.卡);
                 发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态), 依赖.卡);
               } catch (e) {
                 console.warn(`[feishu-direct] 出卡没成 id=${id} ${e instanceof Error ? e.message : ""}`);
@@ -469,6 +469,11 @@ export async function 处理入站消息(
               ? 判.候选
               : [];
         // 没候选：按聊天里非发送人的昵称补候选（只作候选，绝不因此直写）
+        // AI 一位都没认出：原文点到名的本人客户（挖长名后）列成候选，只作候选不直写；看不到的客户不在本人名下 / 在公海，扫不出
+        if (!候选.length && 判.状态 === "没认出") {
+          const 点名文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text;
+          候选 = [...((await 文中点名的本人客户(我.id, 点名文).catch(() => null))?.keys() ?? [])].slice(0, 5);
+        }
         if (!候选.length) {
           候选 = 依赖.搜昵称
             ? await 昵称候选(取.微信?.条 ?? null, new Set([我.name.replace(/\s+/g, "")]), 我.id, 依赖.搜昵称).catch(() => [])

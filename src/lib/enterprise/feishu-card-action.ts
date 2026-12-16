@@ -25,7 +25,7 @@ import { 挑客户写入 } from "./feishu-inbox";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
-  抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
+  抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件或记失败, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
   type 卡片态, type 发卡依赖, type 抢到,
 } from "./feishu-card-flow";
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
@@ -523,10 +523,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
   };
   delete (基 as { 项目?: unknown }).项目;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）
-  const 新 = await 挂附件并转已写入(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖).catch((e: unknown) => {
-    console.warn(`[feishu-card-action] 挂附件出错 ${e instanceof Error ? e.message : ""}`);
-    return { ...基, 附: [] };
-  });
+  const 新 = await 挂附件或记失败(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖);
   return { 态: 新, ...(r.认到 && r.message !== "已记" ? { 提示: r.message } : {}) };
 }
 

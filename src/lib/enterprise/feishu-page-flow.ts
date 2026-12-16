@@ -15,7 +15,7 @@ import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
 import { 去项目, 记到哪个项目 } from "./feishu-card-action";
-import { 画卡, 存态, 更新卡, 挂附件并转已写入, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
+import { 画卡, 存态, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
@@ -56,7 +56,7 @@ async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖
   };
   // 选人：没有勾选这一步，附件全挂；写前确认：只挂卡上当前勾着的
   const 要挂 = 态.模式 === "写前确认" ? 展开勾(态, new Set(态.勾)) : null;
-  const 新 = 去忙(await 挂附件并转已写入(id, me, 起, 行.followUpId, 要挂, 卡依赖));
+  const 新 = 去忙(await 挂附件或记失败(id, me, 起, 行.followUpId, 要挂, 卡依赖));
   await 存态(id, 新);
   await 更新卡(新, 画卡(新), 卡依赖);
 }
