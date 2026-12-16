@@ -21,11 +21,12 @@ import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
+import { 标上次选的, 读上次选的 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 认发送人, 取UnionId, 读行成员id, 读行甲号, 按成员id读, 卡片认人总限毫秒, type 认人依赖 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import {
-  抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件并转已写入, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
+  抢忙详, 存态, 存态持锁, 还持锁, 去忙, 读卡片态, 项们of, 画卡, 更新卡, 挂附件或记失败, 昵称候选, 展开勾, 列出附件们, 剩待办卡, 搜索页链接, AI总限毫秒,
   type 卡片态, type 发卡依赖, type 抢到,
 } from "./feishu-card-flow";
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
@@ -281,7 +282,8 @@ async function 记(我: SessionUser, 点: 回调, 入站id: string, 话: string)
 async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser): Promise<string[]> {
   if (态.模式 !== "选人") return [];
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
-  return 候选按钮文们((读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5), 我).catch(() => []);
+  const 候选 = (读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5);
+  return 候选按钮文们(候选, 我).then((文们) => 标上次选的(文们, 候选, 读上次选的(行?.draftJson ?? null))).catch(() => []);
 }
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
@@ -523,10 +525,7 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
   };
   delete (基 as { 项目?: unknown }).项目;
   // 写进去了：挂勾着的附件（单个失败跳过并写明，不影响跟进）
-  const 新 = await 挂附件并转已写入(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖).catch((e: unknown) => {
-    console.warn(`[feishu-card-action] 挂附件出错 ${e instanceof Error ? e.message : ""}`);
-    return { ...基, 附: [] };
-  });
+  const 新 = await 挂附件或记失败(入站id, 我, 基, 跟进id, 点.act === "pick" ? null : 勾, 依赖);
   return { 态: 新, ...(r.认到 && r.message !== "已记" ? { 提示: r.message } : {}) };
 }
 

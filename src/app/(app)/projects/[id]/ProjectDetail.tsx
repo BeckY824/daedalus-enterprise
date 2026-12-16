@@ -38,7 +38,7 @@ import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { 外贸精简 } from "@/lib/business-config";
-import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
+import { 默认币种 } from "@/lib/currency";
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project/nodes";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
@@ -84,24 +84,22 @@ import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时�
 import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
 import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
-import ProjectInvoicedRow from "./ProjectInvoicedRow";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
-import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
+import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 钱格存法 } from "./money-cell";
+import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } from "./ProjectAmountCard";
 import { 折叠合同与财务 } from "@/lib/project/money-fold";
-import ProjectSettle from "./ProjectSettle";
-import { 底价名, 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
+import { 底价名 } from "@/lib/project/settle-names";
 import type { 结算格 } from "@/lib/project/settle-view";
-import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import ProjectSignDateRow from "./ProjectSignDateRow"; import { 改项目节点 } from "../sign-date-prompt"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -117,7 +115,7 @@ import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import CoachTopics, { StartReviewButton } from "./CoachTopics";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
-import { ProjectContractsCard, 合同卡落点, 合同格 } from "./ProjectContractsCard";
+import { ProjectContractsCard, 合同卡落点 } from "./ProjectContractsCard";
 import { ProjectInvoiceCard, 发票卡落点 } from "./ProjectInvoiceCard";
 import type { 凭证卡数据 } from "@/lib/project/proof-card";
 import type { 合同卡数据 } from "@/lib/project/contract-card";
@@ -371,8 +369,6 @@ export type 项目详情 = {
 
 /** 项目卡「线索验证」结果的颜色（11-01 六个叫法） */
 const 行样: React.CSSProperties = { display: "flex", gap: 12, alignItems: "center", marginBottom: 8, minWidth: 0 };
-/** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
-const 订单预计灰样: React.CSSProperties = { color: "var(--text-muted)" };
 /** 详情页顶上提示条和下面隔开（行内样式闸门：新加的提示条用模块常量） */
 const 提示条下距: React.CSSProperties = { marginBottom: 16 };
 /** 指定分配时间那一行（11-17）：窄宽度折行；写在组件外，行内样式只减不增（tests/inline-style-cap.test.ts） */
@@ -484,16 +480,6 @@ const 待填 = (名: string) => <span style={{ color: "var(--empty-fg)" }} title
 /** 这个进程配了必填、还没填的那几格：同样写「—」，悬停写「必填：X，填齐后自动往前推」（10-31 原来写「占位确认」四个字，11-01 会议改成一律 —） */
 const 占位确认 = (名: string) => <span style={{ color: "var(--empty-fg)" }} title={`必填：${名}，填齐后自动往前推`} data-empty={名} data-required="">{空值符}</span>;
 
-/**
- * 设计语言 D5 · M10-b：金额不用省略号截断——几种币用「 · 」连，放不下就在「 · 」处换到下一行，每段数字本身不拆（.proj-money-seg nowrap）
- */
-function 钱字(话: string) {
-  return (
-    <span className="proj-money">
-      {话.split(" · ").map((段, i) => <Fragment key={i}>{i > 0 && " · "}<span className="proj-money-seg">{段}</span></Fragment>)}
-    </span>
-  );
-}
 const 空色样: React.CSSProperties = { color: "var(--empty-fg)" };
 /** 联系人那一格（D5 · M10-a）：名字没填的「—」和别的空值同一个色（原来墨色），职位照写 */
 function 联系人字(c: { name: string | null; position?: string | null }) {
@@ -1533,6 +1519,22 @@ export default function ProjectDetail({
   ) : null;
   /** 嵌在客户页：项目资料只显已填（OnlyFilled.tsx）；独立项目页照旧全摆 */
   const 卡内包 = 嵌入 ? 只显已填 : Fragment;
+  // 项目金额总览卡（1217A-179）：「财务管理」开着才摆，把金额行收到一张卡里；关着时这些行还在原位置（行函数两边共用，逻辑在 ProjectAmountCard.tsx）
+  const 卡开 = 摆金额总览卡(p);
+  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱, 钱展开, set钱展开, 结算请求 };
+  const 金额核实行 = !p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+    <div {...资料行()} data-testid="proj-amount-pending">
+      <span {...键}>金额核实</span>
+      {p.金额待核.待核
+        ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
+        : <span className="proj-one">—</span>}
+      {p.金额待核.能切 && (
+        <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
+          {p.金额待核.待核 ? "取消待核" : "标为待核"}
+        </Button>
+      )}
+    </div>
+  );
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1634,92 +1636,10 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      {!p.钱不给 && <div {...资料行()}>
-        {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
-        <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
-        <ProjectInlineField<钱格值>
-          名="金额"
-          值={{ 数: p.amount || null, 币: p.currency }}
-          能改={字段能改("商机金额") && !p.结算?.订单}
-          回车存
-          // 必填占位只对库里那个值说话：刚改过（乐观值）就直接显示新值
-          显示={(v) => (p.结算?.订单 ? <span className="proj-one" style={订单预计灰样} data-tip={`${v.数 ? `${金额(v.数, v.币)}：` : ""}${预计金额置灰原因}`} data-testid="proj-amount-locked">{v.数 ? 金额(v.数, v.币) : 空值符}（以结算金额为准）</span> : v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
-          存={(v) => 存钱格("金额", v)}
-          编辑器={钱编辑器("金额")}
-        />
-      </div>}
-      {!p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
-        <div {...资料行()} data-testid="proj-amount-pending">
-          <span {...键}>金额核实</span>
-          {p.金额待核.待核
-            ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
-            : <span className="proj-one">—</span>}
-          {p.金额待核.能切 && (
-            <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
-              {p.金额待核.待核 ? "取消待核" : "标为待核"}
-            </Button>
-          )}
-        </div>
-      )}
+      {卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : <>{预计成交行(金额格)}{金额核实行}</>}
       {p.企业版 && p.成交钱 && (
         <>
-          {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
-          {!p.钱不给 && 折钱 && (
-            <div {...资料行()}>
-              <span {...键}>合同与财务</span>
-              <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
-            </div>
-          )}
-          {!p.钱不给 && (!折钱 || 钱展开) && (<>
-          <div {...资料行()}>
-            <span {...键}>定金金额</span>
-            <ProjectInlineField<钱格值>
-              名="定金金额"
-              值={{ 数: p.成交钱.depositAmount, 币: p.成交钱.depositCurrency ?? 默认币种 }}
-              能改={字段能改("商机金额")}
-              回车存
-              显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("定金金额"))}
-              存={(v) => 存钱格("定金金额", v)}
-              编辑器={钱编辑器("定金金额")}
-            />
-          </div>
-          <div {...资料行()}>
-            <span {...键}>合同金额</span>
-            <ProjectInlineField<钱格值>
-              名="合同金额"
-              值={{ 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 }}
-              能改={字段能改("商机金额") && !p.合同卡?.合同们.length}
-              回车存
-              显示={(v) => (p.合同卡?.合同们.length ? 合同格(钱字(金额(v.数 ?? 0, v.币)), p.合同卡.合同们.length) : v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
-              存={(v) => 存钱格("合同金额", v)}
-              编辑器={钱编辑器("合同金额")}
-            />
-          </div>
-          {p.企业版 && <ProjectSignDateRow 项目id={p.id} 订单阶段={p.phase === "订单"} 能改={字段能改("商机金额")} 行属性={资料行()} 键={键} />}{([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).filter(([名]) => (名 === "居间费" ? p.费用显?.居间费 : p.费用显?.其他费用) ?? true).map(([名, 列]) => (
-            <div key={列} {...资料行()}>
-              <span {...键}>{名}</span>
-              <ProjectInlineField<钱格值>
-                名={名}
-                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
-                能改={字段能改("商机金额")}
-                回车存
-                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
-                存={(v) => 存钱格(名, v)}
-                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
-              />
-            </div>
-          ))}
-          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
-          <div {...资料行()}>
-            <span {...键}>可开票金额</span>
-            {(() => {
-              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null }, p.费用显?.居间费 === undefined ? undefined : p.费用显);
-              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : (p.费用显 ? `合同金额${p.费用显.居间费 ? " − 居间费" : ""}${p.费用显.其他费用 ? " − 其他费用" : ""}` : "合同金额 − 居间费 − 其他费用")}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
-            })()}
-          </div>
-          </>)}
-          {/* 结算块（金额第一刀·界面）：订单阶段才摆；「财务管理」关着不传 = 不摆。不跟着上面的折叠走（财务要在空项目上填） */}
-          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} 发票只读={p.凭证卡?.发票卡.有有效发票} />}
+          {!卡开 && 钱组行(金额格)}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1735,7 +1655,7 @@ export default function ProjectDetail({
               />
             </div>
           )}
-          {!p.钱不给 && p.回款们 && <div {...资料行()}><span {...键}>当前回款</span>{p.回款们.length ? 钱字(合计文字(按币种合计(p.回款们, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}</div>}
+          {!卡开 && 回款行(金额格)}
           <div {...资料行(多行行样)}>
             <span {...键}>需求描述</span>
             <ProjectInlineField<string>
@@ -1768,10 +1688,7 @@ export default function ProjectDetail({
           )}
         </>
       )}
-      {/* 已开票一行（12-15 第三批；去勾选后只读，金额第二刀 D）：各阶段都摆，逻辑在 ProjectInvoicedRow.tsx */}
-      {p.已开票 && !p.钱不给 && (
-        <ProjectInvoicedRow 格={p.已开票} 发票跳={p.凭证卡?.发票卡.有有效发票 ? () => 定位到模块(发票卡落点) : undefined} 忙={忙} 问={问已开票} 行属性={资料行()} 键={键} 全见入口={!!嵌入 && !嵌入.进程变更卡} />
-      )}
+      {!卡开 && 已开票行(金额格)}
       {p.企业版 && (
         <div {...资料行()}>
           <span {...键}>预计成交</span>

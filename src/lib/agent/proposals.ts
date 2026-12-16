@@ -53,7 +53,6 @@ export const 可改字段 = {
   /** 单独订正这一位的渠道负责人；留空 = 恢复按推荐链。改渠道本身用 propose_channel_update */
   channelOwnerName: { label: "渠道负责人", kind: "name" },
 } as const;
-
 export type 字段规格 = { label: string; kind: "text" | "enum" | "date" | "name"; values?: readonly string[] };
 
 /**
@@ -456,7 +455,8 @@ export function buildProposal(
         changes.push({ field: f, value: w.at });
         continue;
       }
-      changes.push({ field: f, value: str(v, 500) });
+      if (f === "remark" && str(v, 1e6).length > 2000) return { ok: false, error: "备注最多 2000 字，请写短一些" }; // 整段覆盖写，截了会丢原备注的尾巴；上限同客户备注
+      changes.push({ field: f, value: str(v, f === "remark" ? 2000 : 500) });
     }
     if (!changes.length) return { ok: false, error: "changes 是空的，没有要改的字段" };
     return { ok: true, proposal: { ...base, kind, changes } };

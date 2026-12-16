@@ -66,9 +66,10 @@ export async function 项目跨线问题(userId: string, projectIds: readonly st
  * 名下客户（和 名下全部 二选一）：只取名下客户，项目不判——离职「全部交给」遇到在推的别线项目留在原负责人名下、不整批拒（1212A-70i）。
  * 还归：只判此刻还归这位交出人的（客户：负责人是他、不在公海；项目：负责人是他、不在公海），交接期间已换人 / 进公海的不判，和确认时「已换人的照旧跳过」同一把尺（1212A-70i）
  */
-export async function 交接跨线问题(toId: string, 范围: { 客户?: readonly string[]; 项目?: readonly string[]; 名下全部?: string; 名下客户?: string; 还归?: string }, db: Db = prisma, org?: 组织 | null): Promise<string | null> {
-  const o = org === undefined ? await 权限组织() : org;
-  if (!o) return null;
+export type 交接范围 = { 客户?: readonly string[]; 项目?: readonly string[]; 名下全部?: string; 名下客户?: string; 还归?: string };
+
+/** 一笔交接真会换人的客户 / 项目（交接跨线问题 判的就是它；改接手人的候选名单用同一份，两边口径一致） */
+export async function 交接范围对象(范围: 交接范围, db: Db = prisma): Promise<{ 客户: string[]; 项目: string[] }> {
   let 客户 = [...(范围.客户 ?? [])], 项目 = [...(范围.项目 ?? [])];
   if (范围.名下全部 || 范围.名下客户) {
     const [c, p] = await 看全部(() => Promise.all([
@@ -82,6 +83,13 @@ export async function 交接跨线问题(toId: string, 范围: { 客户?: readon
     客户 = (await 分段查([...new Set(客户)], (段) => 看全部(() => db.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 谁, pool: { is: null } }, select: { id: true } })))).map((x) => x.id);
     项目 = (await 分段查([...new Set(项目)], (段) => 看全部(() => db.project.findMany({ where: { id: { in: 段 }, ownerId: 谁, pooledAt: null }, select: { id: true } })))).map((x) => x.id);
   }
+  return { 客户, 项目 };
+}
+
+export async function 交接跨线问题(toId: string, 范围: 交接范围, db: Db = prisma, org?: 组织 | null): Promise<string | null> {
+  const o = org === undefined ? await 权限组织() : org;
+  if (!o) return null;
+  const { 客户, 项目 } = await 交接范围对象(范围, db);
   return (await 客户跨线问题(toId, 客户, db, o)) ?? (await 项目跨线问题(toId, 项目, db, o));
 }
 

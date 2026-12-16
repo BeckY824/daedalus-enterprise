@@ -1,3 +1,4 @@
+import "./feishu-inbox.css";
 import { notFound } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { 飞书直写开着 } from "@/lib/enterprise/feishu-events";

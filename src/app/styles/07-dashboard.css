@@ -280,6 +280,9 @@
 .pbat-row.is-done .pbat-n { color: var(--text-muted); }
 .pbat-ok { flex: none; width: 16px; text-align: center; color: var(--success); font-size: var(--fs-min); }
 .pbat-tag { flex: 0 1 auto; min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-min); color: var(--text-muted); background: var(--hover); border-radius: var(--r-ctl); padding: 0 6px; line-height: 18px; }
+.pbat-swap-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; max-width: 100%; color: var(--text-muted); }
+.pbat-swap-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbat-swap-note > button { flex: none; white-space: nowrap; }
 .pbat-tag-warn { flex: none; color: var(--warning-text); background: var(--warning-bg); }
 .pbat-edit { flex: none; white-space: nowrap; }
 .pbat-chev { font-size: var(--fs-min); transition: transform var(--t-fast) var(--ease); }
