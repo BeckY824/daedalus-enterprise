@@ -249,7 +249,7 @@ describe("建议 3：旧版点击去重号用小写签名", () => {
 });
 
 describe("必改 2：选人卡按钮不露别线公海客户的编号 / 负责人 / 跟进日", () => {
-  it("公海按线开着：别线公海 → 只回客户名；本线 / 不在公海 / 没给 me → 照旧带编号", async () => {
+  it("公海按线开着：别线公海 → 只回客户名；本线 / 不在公海 → 照旧带编号", async () => {
     const { 公海按线开关key } = await import("../src/lib/enterprise/pool-by-line-switch");
     await setSetting(公海按线开关key, true);
     await setSetting("business", { projectMode: true });
@@ -262,11 +262,27 @@ describe("必改 2：选人卡按钮不露别线公海客户的编号 / 负责�
     await prisma.followUp.create({ data: { customerId: 别.id, ownerId: 同事, type: "WECHAT", title: "", content: "x" } as never });
     await prisma.customerPool.create({ data: { customerId: 别.id } });
     const 本 = await 裸("岚川示例本线", { customerNo: 42 });
+    const 长别 = await 裸("岚川示例国际贸易集团有限责任公司华东区域总部第二分公司筹备办公室联络处临时工作组", { salesOwnerId: 同事, bizLine: "外贸", customerNo: 43 });
+    await prisma.customerPool.create({ data: { customerId: 长别.id } });
+    const 长文 = (await 以谁的身份(我, () => 候选按钮文们([长别.id], { id: 我, role: "SALES" })))[0];
+    expect([...长文].length).toBeLessThanOrEqual(34);
+    expect(长文, 长文).toMatch(/…$/);
+    expect(长文).not.toContain("NO.");
     const 文们 = await 以谁的身份(我, () => 候选按钮文们([别.id, 本.id], { id: 我, role: "SALES" }));
     expect(文们[0]).toBe("岚川示例公司");
     expect(文们[1]).toContain("NO.00042");
-    // 没给 me：与改之前一样（别的调用方不受影响）
-    const 旧 = await 以谁的身份(我, () => 候选按钮文们([别.id]));
-    expect(旧[0]).toContain("NO.00041");
+    // me 现在必填（类型检查保证）；不再有「没给 me」的旧路径
+  });
+});
+
+describe("131：疑我只看严格键", () => {
+  it("昵称只和系统姓名差英文大小写：仍认作我方，对方唯一的客户直写（唯一）", async () => {
+    await 裸("张伟明");
+    expect((await 定(["张伟明", "becky"], "", "Becky")).种).toBe("唯一");
+    expect((await 定(["张伟明", "BECKY"], "", "becky")).种).toBe("唯一");
+  });
+  it("昵称和系统姓名差的不只是大小写（多一个字）：不当成我方，不给唯一", async () => {
+    await 裸("张伟明");
+    expect((await 定(["张伟明", "becky 王"], "", "becky")).种).not.toBe("唯一");
   });
 });

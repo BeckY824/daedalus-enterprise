@@ -278,7 +278,7 @@ async function 记(我: SessionUser, 点: 回调, 入站id: string, 话: string)
 }
 
 /** 选人卡的按钮名：从库里的候选现取（候选 id 来自草稿，不来自回调） */
-async function 候选名们(入站id: string, 态: 卡片态, 我?: SessionUser): Promise<string[]> {
+async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser): Promise<string[]> {
   if (态.模式 !== "选人") return [];
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
   return 候选按钮文们((读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5), 我).catch(() => []);

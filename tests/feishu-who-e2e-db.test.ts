@@ -271,3 +271,58 @@ describe("不是这位 / 人太多的卡面", () => {
     expect(JSON.stringify(发们)).toContain("人太多");
   });
 });
+
+/** 131：昵称和甲原样相等、乙只差写法：粗筛查不到乙也不许把甲当唯一直写（直写前按宽松键数本人名下的客户） */
+describe("查库：写法只差一点的两位，两个方向都不直写", () => {
+  const 重 = "Andrés";
+  const 组: [string, string, string][] = [
+    ["俄文 小写 / 大写", "ольга", "Ольга"],
+    ["俄文 首字母大写 / 全大写", "Ольга", "ОЛЬГА"],
+    ["重音 小写 / 大写", "élodie", "Élodie"],
+    ["半角 / 全角", "ABC示例", "ＡＢＣ示例"],
+    ["半角空格 / 全角空格", "李 示例", "李　示例"],
+    ["单空格 / 双空格", "Mira Volkov", "Mira  Volkov"],
+    ["NFC / NFD", 重, 重.normalize("NFD")],
+    ["有无零宽字符", "张伟明", "张​伟明"],
+    ["中间带表情", "张伟明", "张🌸伟明"],
+    ["有无重音", "Andres", 重],
+    ["有无空格", "李示例", "李 示例"],
+  ];
+  for (const [名, 甲写法, 乙写法] of 组) {
+    for (const [向, 昵称] of [["昵称 = 甲", 甲写法], ["昵称 = 乙", 乙写法]] as const) {
+      it(`${名}｜${向}：跟进 0 条，候选含两位`, async () => {
+        const 甲 = await 客(甲写法);
+        const 乙 = await 客(乙写法);
+        const { 行id } = await 收一条(昵称, 甲.id);
+        expect(await 跟进数()).toBe(0);
+        const 候选 = 读草稿((await 行(行id)).draftJson)?.候选 ?? [];
+        expect(候选).toContain(甲.id);
+        expect(候选).toContain(乙.id);
+      });
+    }
+  }
+  it("对照：只有一位、写法完全相同：照旧直写", async () => {
+    const 甲 = await 客("Ольга");
+    await 收一条("Ольга", 甲.id);
+    expect(await 跟进数(甲.id)).toBe(1);
+  });
+  it("对照：同一位客户的客户名和联系人名都命中：照旧直写 1 条", async () => {
+    const 甲 = await 客("Ольга");
+    await prisma.contact.create({ data: { customerId: 甲.id, name: "ольга" } });
+    await 收一条("Ольга", 甲.id);
+    expect(await 跟进数(甲.id)).toBe(1);
+  });
+  it("对照：另一位近似写法的是同事的客户：照旧直写本人这位（现状）", async () => {
+    const 甲 = await 客("Ольга");
+    await prisma.customer.create({ data: { name: "ОЛЬГА", phone: "", salesOwnerId: 同事 } });
+    await 收一条("Ольга", 甲.id);
+    expect(await 跟进数(甲.id)).toBe(1);
+  });
+  it("对照：另一位近似写法的在公海：照旧直写本人这位（现状）", async () => {
+    const 甲 = await 客("Ольга");
+    const 海 = await 客("ОЛЬГА");
+    await prisma.customerPool.create({ data: { customerId: 海.id } });
+    await 收一条("Ольга", 甲.id);
+    expect(await 跟进数(甲.id)).toBe(1);
+  });
+});

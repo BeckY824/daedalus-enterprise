@@ -18,7 +18,7 @@ describe("选人卡候选按钮", () => {
     const 甲 = await prisma.customer.create({ data: { name: "星河贸易", phone: "", salesOwnerId: u.id, customerNo: 12 } });
     const 乙 = await prisma.customer.create({ data: { name: "星河贸易", phone: "", salesOwnerId: u.id, customerNo: 345 } });
     const 长 = await prisma.customer.create({ data: { name: "星河国际贸易集团有限责任公司华东区域总部", phone: "", salesOwnerId: u.id, customerNo: 99999 } });
-    const 文们 = await 候选按钮文们([甲.id, 乙.id, 长.id]);
+    const 文们 = await 候选按钮文们([甲.id, 乙.id, 长.id], { id: u.id, role: "SALES" });
     expect(文们[0]).toContain("NO.00012");
     expect(文们[1]).toContain("NO.00345");
     expect(文们[0]).not.toBe(文们[1]);
