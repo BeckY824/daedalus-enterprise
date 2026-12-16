@@ -31,6 +31,7 @@ import { 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 
 import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单 } from "./receive-self";
+import { 当前时段, 是非日常 } from "./assign-slot";
 
 /** 前面几条以内算「快轮到」（员工原话「还有 3 条就轮到我时提醒我」） */
 export const 快轮到条数 = 3;
@@ -91,8 +92,8 @@ export async function 起算时刻表(): Promise<Map<string, Date>> {
 /** 本月算数的分配行（谁、什么时候）：本月已分和起算补都从这里数；事务里重读计数传 tx */
 export async function 本月分配行(ids: readonly string[], 月 = 月份(), db: Pick<typeof prisma, "entLeadAssign"> = prisma): Promise<分配行[]> {
   if (!ids.length) return [];
-  const 们 = await db.entLeadAssign.findMany({ where: { month: 月, counted: true, toUserId: { in: [...ids] } }, select: { toUserId: true, createdAt: true } });
-  return 们.map((r) => ({ toUserId: r.toUserId, at: r.createdAt }));
+  const 们 = await db.entLeadAssign.findMany({ where: { month: 月, counted: true, toUserId: { in: [...ids] } }, select: { toUserId: true, createdAt: true, slot: true } });
+  return 们.map((r) => ({ toUserId: r.toUserId, at: r.createdAt, ...(是非日常(r.slot) ? { 非日常: true } : {}) }));
 }
 
 /**
@@ -104,6 +105,8 @@ export async function 本月分配行(ids: readonly string[], 月 = 月份(), db
  */
 export async function 读挑人底子(人们: readonly string[], 月 = 月份(), 补位: { 线: 线 | null; kind?: 线索种类 } | null = null) {
   const ids = [...人们];
+  const 时段 = await 当前时段(); // 这一刻（注入的接收时钟，和 不参与名单 同一个钟，不看调用方传的现在）的时段：分配写 slot 用它，排序按它选轮次（assign-slot.ts）；不传 = 注入的接收时钟
+  const 非日常 = 是非日常(时段);
   const [行们, 配额, 加额, 建号, 不参与, 企划算数, 不限额, 起算, 补位行们] = await Promise.all([
     本月分配行(ids, 月),
     prisma.entLeadQuota.findMany({ where: { userId: { in: ids } } }),
@@ -119,7 +122,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
   const 用补位 = !!补位 && 计不计数(补位.kind ?? "营销", 企划算数);
   // 生效配额 = 设的 + 本月加的额（线索最终判无效 +1）
   const 额 = new Map(配额.map((q) => [q.userId, 生效配额(q.quota, 加额.get(q.userId) ?? 0)]));
-  const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt })), 行们);
+  const 候选: 候选人[] = 按行数已分(建号.map((u) => ({ userId: u.id, 已分: 0, 配额: 额.get(u.id) ?? null, 进池: u.createdAt, ...(非日常 ? { 本次非日常: true } : {}) })), 行们);
   const 不参与集 = new Set(不参与);
   const 月初 = 月初of月(月);
   /**
@@ -132,7 +135,7 @@ export async function 读挑人底子(人们: readonly string[], 月 = 月份(),
     const 排 = 起算补(数过, 起算, 行 ?? 行们, 不参与集, 月初);
     return 用补位 ? 挂补位(排, 补 ?? 补位行们, 线 === undefined ? 补位!.线 : 线) : 排;
   };
-  return { 候选, 额, 建号, 不参与, 企划算数, 不限额, 排位, 用补位 };
+  return { 候选, 额, 建号, 不参与, 企划算数, 不限额, 排位, 用补位, 时段 };
 }
 
 /**
@@ -269,6 +272,8 @@ const 快轮到种: 汇总种 = { 种: "快轮到", 类名: "快轮到", kind: �
  * 返回这次新推了几位（测试用）
  */
 export async function 快轮到提醒(org: 组织): Promise<number> {
+  // 夜间 / 休息日不推（和白天共用去重键：夜里推过白天就不推了，所以夜里干脆不推；白天进入前面 3 条内照推）
+  if (是非日常(await 当前时段())) return 0;
   const 估 = await 估算轮到(org);
   const 近的 = [...估].filter((e): e is [string, { 数: number }] => e[1] !== "暂无法估算" && e[1].数 <= 快轮到条数);
   if (!近的.length) return 0;

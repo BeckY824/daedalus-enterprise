@@ -1706,6 +1706,9 @@ model EntLeadAssign {
   counted    Boolean  @default(true)
   /// YYYY-MM（业务钟：企业版北京时间），按月清零就是只数本月这一格
   month      String
+  /// 分配那一刻的时段：日常 / 夜间 / 休息日（lib/enterprise/assign-slot.ts，分配时记下、不事后按日历推）。
+  /// 非日常的条数占额度、不占轮次：排序时日常不数它们。迁移前的老行默认日常
+  slot       String   @default("日常")
   createdAt  DateTime @default(now())
 
   @@index([toUserId, month])

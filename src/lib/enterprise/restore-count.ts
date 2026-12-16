@@ -1,4 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
+import { 时段of } from "./assign-slot";
+import { 接收现在 } from "./receive-clock";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
 /**
@@ -36,6 +38,7 @@ export async function 仍在项目公海的最晚一条(tx: Pick<Prisma.Transact
 
 /**
  * 公海页分配（分配公海 / 分配公海项目）分恢复过的客户：像整包指定分配一样查满额、写一行 counted=true 的分配记录（月份、方式同 分项目给）。
+ * 调用方开事务前要先 await 刷新公司自定日()（这里用同步取时段，不在事务里读库）。
  * 满了回一句原因（调用方当没分到 / 整批拦），没满或不限额返回 null。必须在客户公海那一行删掉之前调。
  * 出参：要事后按这行 id 补项目号时传一个空对象，写下后 行id 有值。不传就不写。返回值仍是原因句或 null，id 不会被当成失败。
  */
@@ -51,7 +54,7 @@ export async function 记恢复分配(
     if (满了(已分, 配额)) return `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人`;
   }
   const 行 = await tx.entLeadAssign.create({
-    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way },
+    data: { projectId: a.projectId, toUserId: a.给, fromUserId: a.原, byUserId: a.操作人, line: null, kind: "营销", counted: true, month: 月, way: a.way, slot: 时段of(接收现在()) },
   });
   if (出参) 出参.行id = 行.id;
   return null;

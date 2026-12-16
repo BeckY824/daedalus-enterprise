@@ -34,6 +34,7 @@ import { 核无效原因附件, 无效要附件话, 凭证附件编号 } from "@
 import { 撤销公海 } from "@/app/(app)/customers/pool-actions";
 import { 在事务里分公海项目们, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
+import { 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 恢复了回给申请人 } from "@/lib/enterprise/restore-request";
@@ -202,6 +203,7 @@ async function 分配公海项目内(ids: string[], userId: string, 带待办?: 
   const way = 企业版() ? await 分配方式叫法(0) : "";
   const 查额 = 企业版() && !(await 不设配额开着()); // 恢复过的客户整包出公海计本月已分、查满额（E-666 七），设置事务外读好
   const 冷却 = await 读冷却设置(); // E-926：冷却设置事务前读好
+  await 刷新公司自定日(); // 恢复分配事务里记 slot 用同步取时段，公司日历事务前读好（restore-count.ts）
   // 一个事务分完（M-公海-18，11-10 用户定）：分不了的（被人领走、已结束、验证中……）各说各的原因、不拦别的；
   // 持有上限整批核：动手前记下他名下原有几个，全部写完再数，超了整个事务回滚、一个都不分，回那句话（并发的后到那次同样整批失败）
   const 整批 = await 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
