@@ -33,6 +33,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
     import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import {排进发票录入} from '@/app/(app)/projects/[id]/invoice-handoff';
+    window.__排=排进发票录入;
     const root=createRoot(document.getElementById('root'));
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -289,6 +291,18 @@ it("2 接口回 413：说太大没法识别、文件留着照传；415 照旧去
   await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
   await 选(page, "发票乙.png");
   await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await page.close();
+});
+
+it("197-1 从「上传附件」带来的 GIF：识别回 415 也留着文件、说「文件会照常存」；还有待录的有「都不录了」", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回({ ok: false }, 415)]);
+  await page.evaluate(() => { const g = (n: string) => new File([new Uint8Array([71, 73, 70, 56, 57, 97])], n, { type: "image/gif" }); (window as unknown as { __排: (id: string, f: File[]) => void }).__排("p1", [g("甲.gif"), g("乙.gif")]); });
+  await pw(page.getByTestId("invoice-ocr-fail")).toHaveText("这张读不出来，请手动填；文件会照常存");
+  await pw(page.getByTestId("invoice-ocr-file")).toContainText("甲.gif");
+  await pw(page.getByTestId("invoice-queue-left")).toContainText("还有 1 张待录");
+  await page.getByTestId("invoice-queue-clear").click();
+  await pw(page.getByTestId("invoice-queue-left")).toHaveCount(0);
   await page.close();
 });
 

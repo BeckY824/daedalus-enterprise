@@ -12,7 +12,7 @@ import { LoadingOutlined } from "@ant-design/icons";
 import { 是币种 } from "@/lib/currency";
 import { 附件上限字节 } from "@/lib/attachment-rules";
 import { 空字段, type 发票字段 } from "@/lib/invoice-ocr/fields";
-import { 认出的值, 填进去, 清上次, 认出说明, 失败话, 摆着的格, 不一致话, 太大不识别话, 超附件上限话, 通用没认出提示, type 格, type 草稿格 } from "@/lib/invoice-ocr/ui-merge";
+import { 认出的值, 填进去, 清上次, 认出说明, 失败话, 附件读不出话, 摆着的格, 不一致话, 太大不识别话, 超附件上限话, 通用没认出提示, type 格, type 草稿格 } from "@/lib/invoice-ocr/ui-merge";
 
 export const 识别超时毫秒 = 60_000;
 /** 识别接口收的上限（和服务端 handle.ts 的 最大字节 一致）：超了先缩图 / 不识别，不白传 */
@@ -53,6 +53,8 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
   const 系统填ref = useRef(new Set<显示格>());
   const [系统填, set系统填] = useState<显示格[]>([]);
   const 序 = useRef(0);
+  /** 这张文件是从「上传附件」带来的：识别 415 时文件留着，照常当附件存 */
+  const 来自附件 = useRef(false);
   const 控 = useRef<AbortController | null>(null);
   const [文件, set文件] = useState<File | null>(null);
   const [预览, set预览] = useState<string | null>(null);
@@ -130,7 +132,7 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
       if (res.status === 404) { set不可用(true); set态({ 种: "空闲" }); 定文件(null); return; }
       if (!res.ok) {
         if (res.status === 413) { set态(太大态()); return; }
-        if (res.status === 415) { set态({ 种: "失败", 话: 失败话(415), 可重试: false }); 定文件(null); return; }
+        if (res.status === 415) { if (来自附件.current) { set态({ 种: "失败", 话: 附件读不出话, 可重试: false }); return; } set态({ 种: "失败", 话: 失败话(415), 可重试: false }); 定文件(null); return; }
         const 原话 = res.status === 429 ? ((await res.json().catch(() => ({}))) as { error?: string }).error : undefined;
         if (我 !== 序.current) return;
         set态({ 种: "失败", 话: 原话 ? `${原话}，也可以手动填写` : 失败话(res.status), 可重试: res.status === 429 || res.status >= 500 });
@@ -158,7 +160,8 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
     } finally { clearTimeout(t); }
   }
 
-  async function 选(f: File) {
+  async function 选(f: File, 附件来的 = false) {
+    来自附件.current = 附件来的;
     控.current?.abort();
     序.current++;
     // 换一张：系统上次填的、财务没动过的清掉重填

@@ -2204,14 +2204,7 @@ export default function ProjectDetail({
     setTimeout(() => document.getElementById(`follow-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
   };
   const 附件卡 = p.项目附件 && (
-    <ProjectAttachmentsCard
-      key={p.id}
-      projectId={p.id}
-      起始个数={p.项目附件}
-      只读={p.项目附件.只读}
-      沟通们={沟通附件们}
-      去看={去看沟通}
-    />
+    <ProjectAttachmentsCard key={p.id} projectId={p.id} 起始个数={p.项目附件} 只读={p.项目附件.只读} 沟通们={沟通附件们} 去看={去看沟通} 凭证={p.凭证卡} 回款们={p.回款们} />
   );
   const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
   const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} />;
