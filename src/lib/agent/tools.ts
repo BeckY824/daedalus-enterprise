@@ -84,6 +84,7 @@ import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
 import { 读组织 } from "../enterprise/org";
+import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 教练部门们, 上级名遮 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
@@ -1424,15 +1425,30 @@ export const TOOLS: Tool[] = [
         const 叫 = await 名字表(g, [列], 教练?.可见);
         // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
         const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
-        const 行 = g
+        // 1217n：按「人」分组不截前 N（原来只回前 20 位，模型再自己按部门加总就少算）；别的分组仍取前 N，被截断时明说
+        const 按人分 = 列.型 === "人";
+        const 全行 = g
           .map((r) => {
             const 原 = 叫(列.列, r[列.列]) ?? 显示(列.列, r[列.列]) ?? "(空)";
             const 值 = 分组打码 && typeof 原 === "string" ? 号码型名打码(原) : 原;
             return { [列.名]: 值, 条数: (r._count as { _all: number })._all };
           })
-          .sort((a, b) => (b.条数 as number) - (a.条数 as number))
-          .slice(0, 分组上限);
-        return { summary: `${话} → ${行.length} 组，共 ${总数} 条${补一句}`, data: { 查询: 话, 总数, 分组: 行, ...额外可见 } };
+          .sort((a, b) => (b.条数 as number) - (a.条数 as number));
+        const 行 = 按人分 ? 全行.slice(0, 分组人数上限) : 全行.slice(0, 分组上限);
+        const 截掉 = 全行.slice(行.length);
+        // 按人分组时顺带按部门汇总（战队 = 部门）；问各部门多少直接用它，不要自己把前几位加起来
+        const 部门汇总 = 按人分 ? await 按部门汇总(列.列, g.map((r) => ({ 人: r[列.列] as string | null, 条数: (r._count as { _all: number })._all })), ctx.userId, 教练?.可见) : null;
+        // 工具结果超 12000 字会被 run.ts 从后面切：截断说明和部门汇总排在分组前面
+        return {
+          summary: `${话} → ${截掉.length ? `前 ${行.length} 组（共 ${全行.length} 组）` : `${行.length} 组`}，共 ${总数} 条${补一句}`,
+          data: {
+            查询: 话, 总数,
+            ...(截掉.length ? { 分组被截断: `只列了条数最多的前 ${行.length} 组，另有 ${截掉.length} 组共 ${截掉.reduce((a, r) => a + (r.条数 as number), 0)} 条没列出；不要把列出的几组当全部去加总` } : {}),
+            ...(部门汇总 ? { 按部门汇总: 部门汇总, 部门汇总说明 } : {}),
+            ...额外可见,
+            分组: 行,
+          },
+        };
       }
 
       if (规格.只计数) {
