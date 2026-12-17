@@ -16,6 +16,7 @@ import { 入站凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
 import { 附件上限字节 } from "@/lib/attachment-rules";
+import { 原件留下话 } from "./feishu-raw-note";
 
 export type 飞书子消息 = { id: string; 类型: string; 内容: string; 发送人: string; 上级: string | null };
 export type 飞书接口 = {
@@ -25,7 +26,7 @@ export type 飞书接口 = {
   取资源(消息id: string, key: string, 类: "image" | "file", 限?: 资源限): Promise<Uint8Array | null | "过大">;
 };
 /** 取资源的字节限：最大 = 超过就不取（返回 "过大"）；读到 = 只读前 N 字节（文本按流读够就停） */
-export type 资源限 = { 最大: number; 读到?: number };
+export type 资源限 = { 最大: number; 读到?: number; /** 总超时毫秒，调用处显式传：单发图 / 单发非文本文件 60 秒；不传 20 秒（压缩包 120 秒另算） */ 超时毫秒?: number };
 export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
 /**
  * 微信压缩包解出来的结构（调用方要出卡片、取消勾选后重拼文字）。附件字节不在这里：
@@ -199,7 +200,7 @@ export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附
     const 写 = 开暂存(环.暂存.入站id, 根);
     for (const x of 件们) {
       try {
-        const 项 = 写.加(x);
+        const 项 = 写.加({ ...x, 单发: true }); // 单发标记：挂附件时据此分得清（1217e）
         附.push({ 序号: 项.序号, 类: x.类, 名: 项.名, 识出: null, 大小: 项.大小 });
       } catch (e) {
         console.warn("[feishu-extract] 单发原件暂存没成", e instanceof Error ? e.message : "");
@@ -213,7 +214,8 @@ export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附
   }
   return { 附, 没存 };
 }
-const 带附 = (r: { 附: 微信附项[]; 没存: { 名: string; 原因: string }[] }) => ({ ...(r.附.length ? { 附: r.附 } : {}), ...(r.没存.length ? { 没存: r.没存 } : {}) });
+/** 原件已落暂存的，原因统一换成「没读出文字，原件已留下，请挑客户写入」（1217e）；没留下的（没存）不动原来的原因 */
+const 带附 = (r: { 附: 微信附项[]; 没存: { 名: string; 原因: string }[] }) => ({ ...(r.附.length ? { 原因: 原件留下话, 附: r.附 } : {}), ...(r.没存.length ? { 没存: r.没存 } : {}) });
 /** 富文本里夹的图：image_key 逐个取（最多 9 张），取不下来的写进「没存」 */
 function 富文本图们(内容: Record<string, unknown>): string[] {
   const 出: string[] = [];
@@ -280,13 +282,14 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
     case "image": {
       if (!有值(c.image_key)) return { ok: false, 原因: 没认出图话 };
       if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
-      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 图片大小上限 }).catch(() => null);
+      // 单发的图取到附件上限（20 MB）：超过识图上限（10 MB）的不识图、原图照留；合并转发里的子图（额 有值）仍按识图上限，不留
+      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 额 ? 图片大小上限 : 附件上限字节, ...(额 ? {} : { 超时毫秒: 60_000 }) }).catch(() => null);
       if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!图 && !额) return { ok: false, 原因: 没取下来话 };
-      const 字 = 图 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
+      const 字 = 图 && 图.length <= 图片大小上限 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       // 单发的图：原图先落暂存（识不出字也留），挑了客户写入后挂附件。合并转发里的子图不留（额 有值）
       const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图 }]) : null;
-      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, 原因: 没认出图话, ...(留 ? 带附(留) : {}) };
+      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, 原因: 没认出图话, ...(留 ? 带附(留) : {}) }; // 单发图没认出字：原件留下了就用 带附 里的统一新句（后面的覆盖前面的 原因）；没留下照旧
     }
     case "file": {
       const 名 = 有值(c.file_name) ? c.file_name : "";
@@ -297,7 +300,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       // 单发的文件（221）：整个原件取下来落暂存（上限同附件），txt 照旧取字；其余标「不支持」但原件留着，挑客户写入后挂上
       const 留原件 = !额 && !!环.暂存 && 有值(c.file_key);
       if (!有值(c.file_key) || (!文本扩展.test(名) && !留原件)) return { ok: false, 原因: 不支持文件话, 不支持: true };
-      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
+      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节, 超时毫秒: 60_000 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!数据) return { ok: false, 原因: 没取下来话 };
       if (留原件) {
@@ -414,7 +417,7 @@ export const 服务器识图: 识图函数 = async (图) => {
 };
 
 export function 真飞书接口(): 飞书接口 {
-  // 取资源：压缩包（上限 50 MB）总超时 120 秒，别的 20 秒不变
+  // 取资源：压缩包（上限 50 MB）总超时 120 秒，单发图 / 单发非文本文件由调用处传 60 秒，别的 20 秒不变
   const 调 = async (路径: string, 超时毫秒 = 20_000): Promise<Response> => {
     const c = await 入站凭据();
     if (!c) throw new Error("没配飞书应用凭据");
@@ -439,7 +442,7 @@ export function 真飞书接口(): 飞书接口 {
       });
     },
     async 取资源(消息id, key, 类, 限) {
-      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`, 限?.最大 === 压缩包上限字节 ? 120_000 : 20_000);
+      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`, 限?.最大 === 压缩包上限字节 ? 120_000 : (限?.超时毫秒 ?? 20_000));
       if (!r.ok) return null;
       if (!限) return new Uint8Array(await r.arrayBuffer());
       // 先看 content-length：声明超限直接不取

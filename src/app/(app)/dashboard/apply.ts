@@ -292,10 +292,10 @@ export async function applyProposal(input: Proposal, 选项?: 确认选项): Pro
   const me = await requireUser();
   /*
     同一张卡确认第二次：不再做一遍（第二轮 AI）。原来只靠前端按钮变灰，网慢时连点、或者刷新后又点一次，
-    记跟进卡就记成两条。按「谁 + 卡的内容」认，10 分钟内同样的一张算同一张。
+    记跟进卡就记成两条。按「谁 + 卡的内容」认（飞书消息写入的再带消息编号），10 分钟内同样的一张算同一张。
     **一进来就占位**（两次几乎同时到时，后到的那次也看得见），没做成就把位让出来
   */
-  const 卡键 = `${me.id}:${JSON.stringify({ ...input, 现值: undefined })}`;
+  const 卡键 = (await import("@/lib/enterprise/feishu-card-key")).卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
   const 上次 = 确认过的卡.get(卡键);
   if (上次 && Date.now() - 上次 < 卡记多久) return { ok: false, error: "这张卡刚刚已经确认过了，没有再做一次" };
   记下确认过(卡键);

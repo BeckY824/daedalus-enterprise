@@ -27,7 +27,9 @@ import { 兜底卡 } from "./feishu-receipt-names";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
+import { 没读出占位句, 显示原因 } from "./feishu-raw-note";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 撤销剩余们 } from "./feishu-undo-window";
 
 /** 列表里出现的状态（已忽略的不再出现） */
 export const 待确认列表状态们 = ["pending", "draft", "seen", "confirmed"] as const;
@@ -67,6 +69,8 @@ export type 入站行 = {
   总结首行: string;
   文字条数: number;
   上次选的: string;
+  /** 已写入、本人写的、飞书卡「撤销这条跟进」同一判定下现在还能撤：离撤销截止还剩多少毫秒（服务器算；null = 不出撤销钮）。页面按它自己倒计时，不比对两边时钟 */
+  剩毫秒: number | null;
 };
 
 const 摘要上限 = 80;
@@ -126,7 +130,7 @@ export const 是本人的 = (r: { senderExternalId: string | null; draftJson: st
   判.乙 ? 判.我的甲号 !== null && 读行成员id(r.draftJson) === meId && 读行甲号(r.draftJson) === 判.我的甲号 : 判.号们.has(r.senderExternalId ?? "");
 
 /** 对一批候选行套同一套可见判断（列表和动作复核共用）：管理员全部；其他人 = 只看自己的（见 是本人的） */
-async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行[], 上限: number): Promise<入站行[]> {
+async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行[], 上限: number, 现在: number = Date.now()): Promise<入站行[]> {
   const 判 = await 取本人判(me.id);
   // 范围内的客户 / 项目（带范围的 prisma：和客户列表、项目列表同一套可见规则）
   const 客户ids = [...new Set(候选.map((r) => r.customerId).filter((x): x is string => Boolean(x)))];
@@ -165,6 +169,8 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     const 因 = 读草稿(r.draftJson)?.原因;
     return 因 === 原因查不到 || 因 === 原因查不到权限 ? "暂时未能确认身份" : "外部 / 未绑定";
   };
+  // 能撤销的（和飞书卡同一判定，见 feishu-undo-window.ts）：只看本人已写入的行
+  const 剩余们 = await 撤销剩余们(me, 过.filter((r) => 是本人的(r, 判, me.id)), 现在);
   return 过.map((r) => ({
     id: r.id,
     发送人: 发送人of(r),
@@ -173,19 +179,20 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
-    原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
+    原因: r.status === "confirmed" ? "" : 显示原因(草稿们.get(r.id)?.原因 ?? "", 附们of(r.draftJson).length > 0), // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
     能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
     附名们: 附们of(r.draftJson).slice(0, 10),
+    剩毫秒: 剩余们.get(r.id) ?? null,
     ...对方信息(r, 发送人of(r), 草稿们.get(r.id)),
   }));
 }
 
 /** 能看的条目（含看得见的客户 / 项目名）。开关关着返回空，不查库 */
-export async function 待确认列表(me: 当前人): Promise<入站行[]> {
+export async function 待确认列表(me: 当前人, 现在: number = Date.now()): Promise<入站行[]> {
   if (!飞书直写开着()) return [];
   const 管理员 = await 是管理员(me);
   let 发送人条件: { AND: { OR: ({ senderExternalId: string } | { draftJson: { contains: string } })[] }[] } | Record<string, never> = {};
@@ -207,7 +214,16 @@ export async function 待确认列表(me: 当前人): Promise<入站行[]> {
     orderBy: { receivedAt: "desc" },
     take: 列表上限,
   });
-  return 筛可见(me, 管理员, 候选, 列表上限);
+  return 筛可见(me, 管理员, 候选, 列表上限, 现在);
+}
+
+/** 按 id 取这一行（列表同一套可见判断和打码）：页上写入成功后带回，客户 / 项目当场显示。看不到 = null */
+export async function 取单条(me: 当前人, id: string, 现在: number = Date.now()): Promise<入站行 | null> {
+  if (!飞书直写开着() || typeof id !== "string" || !id) return null;
+  const 管理员 = await 是管理员(me);
+  const 状态们: readonly string[] = 管理员 ? [...待确认列表状态们, ...管理员加看状态们] : 待确认列表状态们;
+  const 行 = await prisma.inboundCommunicationIngest.findFirst({ where: { id, channel: "feishu", OR: 状态们.map((status) => ({ status })) } });
+  return 行 ? ((await 筛可见(me, 管理员, [行], 1, 现在))[0] ?? null) : null;
 }
 
 /** 当前人能不能看这一条（动作前复核）：按 id 取单条（不借列表的窗口），再套列表同一套可见判断；已忽略 / 已确认 / 失败的不算 */
@@ -283,7 +299,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string; /** 因聊天原文太短不算有效：门槛字数（弹窗写「聊天原文不足 N 个字」） */ 原文不足?: number } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string; /** 因聊天原文太短不算有效：门槛字数（弹窗写「聊天原文不足 N 个字」） */ 原文不足?: number; /** 弹窗自己的原因话（没读出文字的原件，1217e）：有就照它说 */ 原因话?: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -376,7 +392,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   }
 }
 
-export const 没读出写入话 = "聊天没有读出来，原文件见附件";
+export const 没读出写入话 = 没读出占位句;
 export const 没读出无附件话 = "这条消息没有读出内容，也没有存下附件，请重新转发";
 const 核对话 = "这条消息可能已经写成，但这次没能核对，请再点一次核对";
 /** 条件没改到行（令号换了 / 已被别的一次接走）：什么都不动，读现状回话——有编号 = 已写成；没编号 = 这一次没写成、别处在处理 */

@@ -82,11 +82,11 @@ export async function 二字名点到的本人客户(我id: string, 原文: stri
  *    不然只剩发送人自己的微信网名，会把它当成对方、把不相干的客户标成「上次选的」；
  *  - 剩两个时，再去掉推出来的我方网名，恰好剩一个才算；更多 = 群聊，分不清选的是谁。
  */
-export function 唯一对方键(条: Pick<微信条, "谁">[] | null | undefined, 我键: string, 我方网名: ReadonlySet<string>): string | null {
+export function 唯一对方键(条: Pick<微信条, "谁">[] | null | undefined, 我键: string, 我方网名: ReadonlySet<string>, 含我名的我方: ReadonlySet<string> = new Set()): string | null {
   const 出 = new Set<string>();
   for (const t of 条 ?? []) {
     const 键 = 比对键(规整昵称(t.谁));
-    if (键 && 键 === 我键) continue;
+    if (键 && (键 === 我键 || 含我名的我方.has(键))) continue;
     if (!键 || !可记昵称键(键)) return null;
     出.add(键);
   }
@@ -104,39 +104,101 @@ export function 是人点的(draftJson: string | null): boolean {
 }
 
 /**
- * 这位发送人以前对同一个对方昵称「人点选并写成功」的客户，最近一次在前，按现在的权限再过滤（带范围的 prisma 看不到、已删 / 已合并（合并即停用）、已不归这位发送人负责的都不出；管理者挑过别人名下的客户暂不记）。
+ * 首次就能分清我方（T-0520 乙 A3）：昵称里含发送人系统姓名（两字以上），且不是本人名下客户 / 联系人的同名 → 当我方网名。
+ * 只用在候选和确认卡的「上次选的」判断里，不放宽直写。
+ */
+export async function 含我名的我方键们(我id: string, 我名: string, 条: Pick<微信条, "谁">[] | null | undefined): Promise<Set<string>> {
+  const 我键 = 比对键(我名).replace(/\s+/g, "");
+  const 出 = new Set<string>();
+  if ([...我键].length < 2) return 出;
+  // 聊天里已有与本人系统姓名完全相同的昵称：那就是我方，别的含名昵称不再当我方（T-0521 9）
+  if ((条 ?? []).some((t) => 比对键(规整昵称(t.谁)) === 我键)) return 出;
+  const 原名们 = new Map<string, string>();
+  for (const t of 条 ?? []) {
+    const 原 = 规整昵称(t.谁), 键 = 比对键(原);
+    if (键 && 键 !== 我键 && 键.replace(/\s+/g, "").includes(我键)) 原名们.set(键, 原);
+  }
+  if (!原名们.size) return 出;
+  const 写法们 = [...new Set([...原名们.values(), ...原名们.keys()])];
+  const 同名们 = await 分段查(写法们, (段) => prisma.customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, OR: [{ name: { in: 段 } }, { shortName: { in: 段 } }, { contacts: { some: { deletedAt: null, name: { in: 段 } } } }] }, select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } }));
+  const 本人名键 = new Set(同名们.flatMap((c) => [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)]).map((n) => 比对键(n)));
+  for (const 键 of 原名们.keys()) if (!本人名键.has(键)) 出.add(键);
+  return 出;
+}
+
+export type 上次选的结果 = {
+  /** 按最近在前；仍归本人、没删、不在公海 */
+  客户们: string[];
+  /** 以前选过的不同客户有几位（算掉「不是这位」否认过的；过滤前） */
+  选过几位: number;
+  /** 对方昵称原文（给确认卡写「上次「某昵称」选的是这位」） */
+  昵称: string | null;
+};
+const 没有: 上次选的结果 = { 客户们: [], 选过几位: 0, 昵称: null };
+/** 行上记的「不是这位」否认过的客户 id（点「不是这位」时记在草稿里） */
+export function 读否认们(draftJson: string | null): string[] {
+  try {
+    const v = (JSON.parse(draftJson ?? "null") as { 否认?: unknown } | null)?.否认;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * 这位发送人以前对同一个对方昵称「人点选并写成功」的客户，最近一次在前，按现在的权限再过滤（带范围的 prisma 看不到、已删 / 已合并（合并即停用）、已不归这位发送人负责、在公海的都不出；管理者挑过别人名下的客户暂不记）。
+ * 点过「不是这位」再另挑的：被否认的那位不再算，以最新一次人点的为准。
  * 当前聊天分得清是哪一位对方才查；旧聊天用同一个判法（见 唯一对方键）。
  * 只取这个人最近 `记忆取数上限` 条已写入的，一次查询；撤销过的（状态已不是已写入）不算。
  */
-export async function 上次选的客户们(入: { 发送人号: string; 我: { id: string; name: string }; 条: 微信条[] | null }): Promise<string[]> {
-  if (!入.发送人号 || !入.条?.length) return [];
+export async function 上次选的详(入: { 发送人号: string; 我: { id: string; name: string }; 条: 微信条[] | null }): Promise<上次选的结果> {
+  if (!入.发送人号 || !入.条?.length) return 没有;
   const 我键 = 比对键(入.我.name);
   const 网名 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
-  const 键 = 唯一对方键(入.条, 我键, 网名);
-  if (!键) return [];
-  const 行们 = await prisma.inboundCommunicationIngest.findMany({
+  const 含名 = await 含我名的我方键们(入.我.id, 入.我.name, 入.条).catch(() => new Set<string>());
+  const 键 = 唯一对方键(入.条, 我键, 网名, 含名);
+  if (!键) return 没有;
+  const 行们0 = await prisma.inboundCommunicationIngest.findMany({
     where: { channel: "feishu", senderExternalId: 入.发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
     orderBy: { receivedAt: "desc" },
     take: 记忆取数上限,
-    select: { draftJson: true, customerId: true },
+    select: { draftJson: true, customerId: true, followUpId: true, receivedAt: true },
   });
+  // 在系统里直接删掉的那条跟进，对应的「上次选的」不再算数（followUp 已删就跳过）
+  const 在的跟进 = new Set((await 分段查(行们0.map((r) => r.followUpId as string), (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((f) => f.id));
+  // 点了「不是这位」后没写成 / 被忽略的行：否认也要记住（只记否认，不算选过）
+  const 否认行们 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", senderExternalId: 入.发送人号, status: { in: ["draft", "discarded", "seen", "failed"] }, draftJson: { contains: "\"否认\"" } },
+    orderBy: { receivedAt: "desc" },
+    take: 记忆取数上限,
+    select: { draftJson: true, customerId: true, followUpId: true, receivedAt: true },
+  });
+  const 行们 = [...行们0.filter((r) => r.followUpId && 在的跟进.has(r.followUpId)).map((r) => ({ ...r, 选过: true })), ...否认行们.map((r) => ({ ...r, 选过: false }))].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
   const 按序: string[] = [];
+  const 否认 = new Set<string>();
   for (const r of 行们) {
-    if (!是人点的(r.draftJson)) continue;
-    if (r.customerId && !按序.includes(r.customerId) && 唯一对方键(读卡片态(r.draftJson)?.条, 我键, 网名) === 键) 按序.push(r.customerId);
+    if (r.选过 && !是人点的(r.draftJson)) continue;
+    if (唯一对方键(读卡片态(r.draftJson)?.条, 我键, 网名, 含名) !== 键) continue;
+    if (r.选过 && r.customerId && !否认.has(r.customerId) && !按序.includes(r.customerId)) 按序.push(r.customerId);
+    for (const x of 读否认们(r.draftJson)) 否认.add(x);
   }
-  if (!按序.length) return [];
+  if (!按序.length) return 没有;
   const 在 = await 分段查(按序, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, salesOwnerId: 入.我.id }, select: { id: true } }));
-  const 在集 = new Set(在.map((c) => c.id));
-  return 按序.filter((i) => 在集.has(i));
+  const 海 = await 在公海的客户们(在.map((c) => c.id)).catch(() => new Set<string>());
+  const 在集 = new Set(在.map((c) => c.id).filter((i) => !海.has(i)));
+  const 原昵称 = 规整昵称((入.条.find((t) => 比对键(规整昵称(t.谁)) === 键)?.谁) ?? "");
+  return { 客户们: 按序.filter((i) => 在集.has(i)), 选过几位: 按序.length, 昵称: 原昵称 || null };
+}
+export async function 上次选的客户们(入: Parameters<typeof 上次选的详>[0]): Promise<string[]> {
+  return (await 上次选的详(入)).客户们;
 }
 
 /* ───────────── 合并候选 / 按钮字 ───────────── */
 
 export const 上次选的标 = "上次选的·";
-/** 上次选的排第一、其余照原顺序、去重，只留前 5；超出的个数另给（文案「还有 N 位没列出」） */
+/** 上次选过的（几位都在最前、最近一次排第一）、其余照原顺序、去重，只留前 5；超出的个数另给（文案「还有 N 位没列出」） */
 export function 合并候选(上次: string[], 原有: string[], 二字名: string[]): { 列: string[]; 没列出: number; 上次选的: string | null } {
-  const 全 = [...new Set([...上次.slice(0, 1), ...原有, ...二字名, ...上次.slice(1)])];
+  const 全 = [...new Set([...上次, ...原有, ...二字名])];
   return { 列: 全.slice(0, 候选最多), 没列出: Math.max(0, 全.length - 候选最多), 上次选的: 上次[0] ?? null };
 }
 export const 没列出话 = (n: number): string => (n > 0 ? `（还有 ${n} 位没列出）` : "");

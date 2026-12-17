@@ -11,8 +11,11 @@ import path from "node:path";
 
 const ROOT = path.resolve(__dirname, "..");
 const TEST_DB = path.resolve(ROOT, "prisma/test.db");
+// 飞书入站暂存目录：用例按默认路径会写到这里，每轮开头和收尾都清掉，不留在仓库里
+const 飞书暂存 = path.resolve(ROOT, "prisma/feishu-stage");
 
 export default function setup() {
+  rmSync(飞书暂存, { recursive: true, force: true });
   // Prisma 客户端是 generate 出来的、不进版本库，新克隆的仓库里还没有
   if (!existsSync(path.resolve(ROOT, "src/generated/prisma"))) {
     execFileSync(process.execPath, [path.join(ROOT, "node_modules/prisma/build/index.js"), "generate"], { cwd: ROOT, stdio: "pipe" });
@@ -31,4 +34,5 @@ export default function setup() {
       stdio: "pipe",
     },
   );
+  return () => rmSync(飞书暂存, { recursive: true, force: true });
 }
