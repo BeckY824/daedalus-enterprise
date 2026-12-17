@@ -15,8 +15,12 @@ import { 教练范围人们 } from "../enterprise/coach-scope";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import type { 条件, 查询规格 } from "./query";
 
-/** 收窄中的教练能看到哪些人（名单里的人 + 自己）；null = 不收窄 */
+/**
+ * 收窄中的教练能看到哪些人（名单里的人 + 自己）；null = 不收窄。
+ * 只对纯教练收窄：角色里除 coach 还有别的角色（如 coach,sales_mgr）= 并集（P-判定-01、P-教练-25），人员类查询不收窄。
+ */
 export function 教练可见人们(org: 组织 | null | undefined, id: string): string[] | null {
+  if ((org?.成员.get(id)?.角色们 ?? []).some((r) => r !== "coach")) return null;
   const 带 = 教练范围人们(org, id);
   return 带 ? [...new Set([...带, id])] : null;
 }
@@ -91,4 +95,10 @@ export async function 教练用户where(id: string): Promise<Record<string, unkn
 /** 收窄中的教练按部门名查人：部门含下级；别的人原样 */
 export async function 教练部门们(教练中: boolean, ids: string[]): Promise<string[]> {
   return 教练中 ? 部门含下级(await 权限组织(), ids) : ids;
+}
+
+/** 组织成员表「直属上级 / 虚线上级」两列：收窄中的教练只在上级是名单内的人（或自己）时显示姓名，否则「—」 */
+export function 上级名遮(列: string, 原名: string, 上级id: string, 可见: readonly string[] | undefined): string {
+  if (!可见 || (列 !== "managerId" && 列 !== "dottedManagerId")) return 原名;
+  return 可见.includes(上级id) ? 原名 : "—";
 }

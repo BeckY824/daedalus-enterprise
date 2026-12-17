@@ -1,7 +1,7 @@
 /**
- * 6.3 教练范围收窄：数据层（限定钩子）+ 设置动作。拷出来的一份库、显式单连接。
- * 纯教练 / 兼销售的教练 / 系统管理员各一遍：列表、计数不漏、直链（findUnique）、搜索、联系人、公海、自己入组、切换视图（按被看的人算）、
- * 开关关 = 看全部、空名单 = 看全部、被设的人变了立刻生效、设置动作的权限与审计、AI 汇总（数字只算范围内）。
+ * T-0528 首页 AI 人员 / 部门类查询对设了名单的销售教练收窄（coach-people.ts）。拷出来的一份库、显式单连接。
+ * 覆盖：list_users / 同事表 / 组织成员表 / find_person 只出名单内 + 自己；部门含下级、业务角色整词匹配（只对纯教练）；
+ * 兼别的角色的教练不收窄（并集）；名单为空只出自己；开关关着不收窄；指定负责人不列名单外姓名；直属 / 虚线上级在名单外显示「—」；改写后的查询说明仍带角色条件。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 process.env.CRM_CROSS_REQ_CACHE = "0";
@@ -32,7 +32,7 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 
-const 人 = { 老板: "ca_boss", 纯教练: "ca_coach", 兼总管: "ca_cd", 甲: "ca_a", 乙: "ca_b", 丙: "ca_c", 丁: "ca_d", 非销售: "ca_ops" } as const;
+const 人 = { 老板: "ca_boss", 纯教练: "ca_coach", 兼总管: "ca_cd", 甲: "ca_a", 乙: "ca_b", 丙: "ca_c", 丁: "ca_d", 非销售: "ca_ops", 兼管理: "ca_cm" } as const;
 type 谁 = keyof typeof 人;
 const 存 = async (key: string, v: unknown) => { await raw.setting.upsert({ where: { key }, update: { value: JSON.stringify(v) }, create: { key, value: JSON.stringify(v) } }); invalidateSettingsCache(); 忘掉企业版范围(); };
 const 设名单 = (m: Record<string, string[]>) => 存(教练范围名单key, Object.fromEntries(Object.entries(m).map(([k, v]) => [人[k as 谁], v.map((x) => 人[x as 谁])])));
@@ -49,8 +49,9 @@ async function 建() {
     { userId: 人.老板, bizRole: "director" },
     { userId: 人.纯教练, bizRole: "coach" },
     { userId: 人.兼总管, bizRole: "coach,director" },
+    { userId: 人.兼管理, bizRole: "coach,sales_mgr", deptId: "d_wm" },
     { userId: 人.甲, bizRole: "sales_mgr", deptId: "d_wm" },
-    { userId: 人.乙, bizRole: "sales", deptId: "d_wm1" },
+    { userId: 人.乙, bizRole: "sales", deptId: "d_wm1", managerId: 人.丙, dottedManagerId: 人.甲 },
     { userId: 人.丙, bizRole: "sales", deptId: "d_nm1" },
     { userId: 人.丁, bizRole: "sales" },
     { userId: 人.非销售, bizRole: "project_ops", deptId: "d_wm1" },
@@ -99,7 +100,7 @@ describe("T-0528 收窄中的教练：人员类工具只出名单内的人", () 
       const r = await 跑(谁, "list_users", {});
       for (const x of ["甲", "乙", "丙", "丁"]) expect(r, 谁).toContain(`"${x}"`);
     }
-    expect(await 跑("老板", "query_records", { 表: "组织成员", 条件: [], 只计数: true })).toContain('"总数":8');
+    expect(await 跑("老板", "query_records", { 表: "组织成员", 条件: [], 只计数: true })).toContain('"总数":9');
   });
 });
 
@@ -120,8 +121,55 @@ describe("T-0528 部门类问法：名单内的部门成员能答对", () => {
       expect(r, 值).toContain("甲"); expect(r, 值).not.toContain("乙");
     }
   });
-  it("非教练按部门筛仍是直属（行为不变）：总管理问外贸事业部只出甲", async () => {
+  it("非教练按部门筛仍是直属（行为不变）：总管理问外贸事业部只出直属（甲、兼管理）", async () => {
     const r = await 跑("老板", "query_records", { 表: "组织成员", 条件: [{ 字段: "部门", 运算: "等于", 值: "外贸事业部" }], 只计数: true });
-    expect(r).toContain('"总数":1');
+    expect(r).toContain('"总数":2');
+  });
+});
+
+describe("T-0528 审后修", () => {
+  it("兼销售管理的教练（coach,sales_mgr）不收窄：list_users 看得到名单外同事；按部门筛仍只认直属", async () => {
+    await 设名单({ 兼管理: ["甲"] });
+    const r = await 跑("兼管理", "list_users", {});
+    for (const x of ["甲", "乙", "丙", "丁"]) expect(r).toContain(`"${x}"`);
+    const 部 = await 跑("兼管理", "query_records", { 表: "组织成员", 条件: [{ 字段: "部门", 运算: "等于", 值: "外贸事业部" }], 只计数: true });
+    expect(部).toContain('"总数":2'); // 直属：甲 + 兼管理，不含下级小组的乙
+  });
+  it("名单为空：只出自己", async () => {
+    await 设名单({});
+    const r = await 跑("纯教练", "list_users", {});
+    expect(r).toContain('"纯教练"');
+    for (const x of ["甲", "乙", "丙", "丁"]) expect(r).not.toContain(`"${x}"`);
+  });
+  it("开关关着不收窄", async () => {
+    await 设名单({ 纯教练: ["甲"] });
+    await 存(教练范围开关key, false);
+    const r = await 跑("纯教练", "list_users", {});
+    for (const x of ["甲", "乙", "丙", "丁"]) expect(r).toContain(`"${x}"`);
+  });
+  it("指定负责人：名单外的人当不存在，重名 / 模糊不列名单外姓名", async () => {
+    await 设名单({ 纯教练: ["甲"] });
+    await raw.user.create({ data: { id: "ca_a2", email: "ca_a2@x.com", name: "乙二", password: "x", role: "SALES", active: true } });
+    const { 指定负责人 } = await import("@/lib/agent/metric-parts");
+    const spec = { metric: "contract_amount" } as never;
+    const 外 = await 以谁的身份(人.纯教练, () => 指定负责人({ 负责人: "乙" }, spec, 人.纯教练));
+    expect(JSON.stringify(外)).not.toContain("乙二");
+    expect(JSON.stringify(外.回)).toContain("没有叫");
+    const 内 = await 以谁的身份(人.纯教练, () => 指定负责人({ 负责人: "甲" }, spec, 人.纯教练));
+    expect(内.负责人名).toBe("甲");
+  });
+  it("组织成员表直属 / 虚线上级：上级在名单外显示「—」，名单内显示姓名", async () => {
+    await 设名单({ 纯教练: ["甲", "乙"] });
+    const r = await 跑("纯教练", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
+    expect(r).not.toContain("丙");
+    expect(r).toContain("甲"); // 虚线上级在名单内
+    expect(r).toContain("—"); // 直属上级（丙）在名单外
+    const 全 = await 跑("老板", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
+    expect(全).toContain("丙");
+  });
+  it("拆出角色条件后「查询」说明仍带角色条件", async () => {
+    await 设名单({ 纯教练: ["甲", "乙"] });
+    const r = await 跑("纯教练", "query_records", { 表: "组织成员", 条件: [{ 字段: "业务角色", 运算: "等于", 值: "销售管理" }], 取: 5 });
+    expect(r).toContain("业务角色");
   });
 });

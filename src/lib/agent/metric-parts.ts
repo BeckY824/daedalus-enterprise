@@ -15,6 +15,7 @@ import { 数未填签约日期 } from "../project/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
 import { 起算说明话 } from "../enterprise/stats-start-pure";
 import type { 签约组成 } from "../report-run";
+import { 教练用户where } from "./coach-people";
 import type { QuerySpec } from "../report-query";
 
 export const 组成上限 = 30;
@@ -23,13 +24,14 @@ export const 组成上限 = 30;
  * 「负责人」参数（签约金额 / 单数追问某个人的数怎么来的）：名字换成 id 塞进 spec.ownerIds，总数、拆分、组成都只算他名下的。
  * 查不到 / 重名要说清，不替人选一位。没权限看他的单不另判：范围由库里的可见规则收，查出 0 笔时在组成回答里说「没查到可见的」。
  */
-export async function 指定负责人(args: Record<string, unknown>, spec: QuerySpec): Promise<{ spec: QuerySpec; 回?: { summary: string; data: Record<string, unknown> }; 负责人名?: string }> {
+export async function 指定负责人(args: Record<string, unknown>, spec: QuerySpec, 我?: string): Promise<{ spec: QuerySpec; 回?: { summary: string; data: Record<string, unknown> }; 负责人名?: string }> {
   const 名 = typeof args.负责人 === "string" ? args.负责人.trim() : "";
   if (!名) return { spec };
   const 回 = (summary: string, error: string) => ({ spec, 回: { summary, data: { error } } });
   if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return 回("负责人只能配签约指标", "「负责人」参数只用于签约金额 / 签约单数；别的指标按「销售」拆分看每个人的数");
-  let 们 = await prisma.user.findMany({ where: { name: 名, ...非历史创建人账号 }, select: { id: true, name: true } });
-  if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: 名 }, ...非历史创建人账号 }, select: { id: true, name: true } });
+  const 教练 = 我 ? await 教练用户where(我) : {}; // 设了名单的销售教练只认名单里的人（T-0528）
+  let 们 = await prisma.user.findMany({ where: { name: 名, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
+  if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: 名 }, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
   if (!们.length) return 回(`没有叫${名}的同事`, `没有叫「${名}」的同事。换个写法，或先用 query_records 查「同事」表看全名。`);
   const 不同名 = [...new Set(们.map((u) => u.name))];
   if (们.length > 1)
