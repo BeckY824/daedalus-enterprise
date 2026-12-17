@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { App, Button, Empty, Select, Tag, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
@@ -9,7 +9,7 @@ import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-con
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 记未计入条 } from "@/lib/not-counted-dialog";
-import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站 } from "./actions";
+import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站, 撤销飞书入站 } from "./actions";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
@@ -22,9 +22,40 @@ const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 
 export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [忙, 开始] = useTransition();
   const [本地, 设本地] = useState(行们);
+  // 撤销钮的截止时刻（客户端时钟 = 拿到行的那一刻 + 服务器算好的剩余毫秒，不比对两边时钟）；到点页面不刷新也把钮收起来
+  const [截止, 设截止] = useState<Record<string, number>>({});
+  const [现, 设现] = useState(0);
+  useEffect(() => {
+    const t = Date.now();
+    设截止((旧) => ({ ...旧, ...Object.fromEntries(行们.filter((r) => r.剩毫秒 !== null).map((r) => [r.id, t + (r.剩毫秒 as number)])) }));
+  }, [行们]);
+  useEffect(() => {
+    const 之后 = Object.values(截止).filter((d) => d > (现 || Date.now()));
+    if (!之后.length) return;
+    const 钟 = setTimeout(() => 设现(Date.now()), Math.max(0, Math.min(...之后) - Date.now()) + 30);
+    return () => clearTimeout(钟);
+  }, [截止, 现]);
+  const 能撤 = (r: 入站行) => r.状态 === "confirmed" && r.剩毫秒 !== null && (截止[r.id] === undefined ? r.剩毫秒 > 0 : (现 || Date.now()) < 截止[r.id]);
+  const 撤 = (id: string) =>
+    modal.confirm({
+      title: "撤销这条跟进？",
+      content: "已记的这条跟进会被撤掉，这条消息也不再出现在这里；要重记请重新转发。",
+      okText: "撤销",
+      cancelText: "不撤",
+      onOk: async () => {
+        const r = await 撤销飞书入站(id);
+        if (r.ok) {
+          message.success(r.message);
+          设本地((旧) => 旧.filter((x) => x.id !== id));
+          return;
+        }
+        message.error(r.error);
+        if (r.不可再撤) 设截止((旧) => ({ ...旧, [id]: 0 }));
+      },
+    });
   const 点 = (id: string, 动作: "忽略" | "已看") =>
     开始(async () => {
       const r = await 处理飞书入站(id, 动作);
@@ -70,7 +101,10 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       if (r.原文不足 !== undefined) 记未计入条({ 原因: "太短", 原因话: `聊天原文不足 ${r.原文不足} 个字` });
       else if (r.原因话) 记未计入条({ 原因: "空", 原因话: r.原因话 });
       else 提醒未计入(r);
-      设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
+      // 服务端带回这一行（客户 / 项目真名和链接、撤销钮剩余时间）：整行换掉，不用刷新
+      const 新行 = r.行;
+      if (新行) 设截止((旧) => ({ ...旧, ...(新行.剩毫秒 !== null ? { [id]: Date.now() + 新行.剩毫秒 } : {}) }));
+      设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "confirmed", 能挑: false }) : x)));
     });
   return (
     <div>
@@ -132,6 +166,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
+                    {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
                     {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
                     {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
                     <Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button>{" "}
