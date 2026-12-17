@@ -42,6 +42,7 @@ import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
+import { 并入企业查号, 并入联系人电话, 并进当前稿 } from "./wizard-merge-phone";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, 二次新建放行, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
@@ -533,6 +534,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     撤未提交(全名);
   };
 
+  // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
+  const dRef = useRef(d);
+  useEffect(() => { dRef.current = d; });
+
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
       const n = { ...o, [k]: typeof v === "object" && v !== null ? { ...(o[k] as object), ...v } : v } as 稿;
@@ -548,8 +553,6 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
   const 查号 = async (稿面: 稿 = d): Promise<稿 | null> => {
-    // 回写草稿用原稿合并（d 带预填的业务线，预填值不进草稿）
-    const 回写 = (n: 稿): 稿 => (稿面.项目 === d.项目 ? { ...n, 项目: 原稿.项目 } : n);
     const 号 = 稿面.phone.trim();
     if (!号 || (企业版 && !稿面.号码类型)) return null;
     set查中(true);
@@ -561,20 +564,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         if (!(r.ok && r.状态 === "首次录入")) return null;
-        // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的
-        const t = 带进联系人(稿面.联系人, 稿面.带过, 稿面.号码类型 ?? "", r.值);
-        const n = { ...稿面, 联系人: { ...稿面.联系人, ...t.改 }, 带过: t.带过 };
-        setD(回写(n));
-        存草稿(全名, { 稿: 回写(n) });
-        return n;
+        // 查号码等了一阵服务端，人可能已改了别的格：按当前稿并进去（见 wizard-merge-phone.ts）
+        return 并进当前稿(setD, dRef, (o) => 并入企业查号(o, 号, 稿面.号码类型, r.值), (现) => 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型, (新) => 存草稿(全名, { 稿: 新 }));
       }
       const hit = await checkDuplicate(号);
       set撞(hit);
       set已查(号);
       if (hit) return null;
-      const n = 稿面.联系人.phone ? 稿面 : { ...稿面, 联系人: { ...稿面.联系人, phone: 号 } };
-      if (n !== 稿面) { setD(回写(n)); 存草稿(全名, { 稿: 回写(n) }); }
-      return n;
+      // 同上：只补联系人电话，并进当前稿；号码已经改了就丢
+      return 并进当前稿(setD, dRef, (o) => 并入联系人电话(o, 号), (现) => 现.phone.trim() === 号, (新) => 存草稿(全名, { 稿: 新 }));
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
       return null;

@@ -15,7 +15,7 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
-import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
+import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
 import { 算算式 } from "@/lib/money-formula";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
@@ -44,7 +44,7 @@ const 有效算式 = (对: 算式对 | null, 数: number | null | undefined): st
 /** 框下一行小字：敲的是算式时写原式（框里已是算出来的数）；数不是数（认不出）、没有原式、框里的数已被改成别的都不摆；含 % 时同一行补一句口径 */
 const 算式行 = (对: 算式对 | null, 数: number | null | undefined, id: string) => {
   const 原式 = 有效算式(对, 数);
-  return 原式 ? <span className="muted proj-settle-formula" data-testid={id}>算式：{原式}{原式.includes("%") ? " % 按除以 100 算" : ""}</span> : null;
+  return 原式 ? <span className="muted proj-settle-formula" data-testid={id}>算式：{原式}{原式.includes("%") ? "（百分号按除以 100 算）" : ""}</span> : null;
 };
 
 export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读, 中间行 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean; /** 项目金额总览卡把定金 / 合同金额 / 居间费 / 可开票夹在结算状态和已开票金额之间；不传 = 原样 */ 中间行?: React.ReactNode }) {
@@ -83,9 +83,10 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   // 出错（被别人确认 / 撤销 / 补过底价、离开订单阶段、断网）：刷新一次拿最新数，框里已填的留着
   const 出错 = (话: string, 放: (s: string) => void) => { 放(话); router.refresh(); };
   const 存 = () => void 跑("填", async () => {
-    const 问 = 填结算前端问题({ 金额: 金额认不出(金额有) ? null : 金额有, 币种: 币 });
+    const 问 = 填结算前端问题({ 金额: 金额认不出(金额有) ? null : 金额有, 币种: 币, 认不出: 金额认不出(金额有) });
     if (问) { set填错(问); return; }
-    if (金额认不出(开票有) || 金额认不出(底价有)) { set填错("已开票金额、底价要填数字"); return; }
+    if (金额认不出(底价有)) { set填错(算式没看懂话); return; }
+    if (金额认不出(开票有)) { set填错("已开票金额要填数字"); return; }
     const 底价能写 = !!结算.底价 && !结算.底价.已固定;
     // 只交本人改过的格：没动的不传（不传 = 服务端不动）；本人清空才传 null
     // 看到的 = 页面此刻显示的五样（出错刷新后跟着最新的）：库里和它不一样 = 别人刚改过，服务端拒，框里已填的留着
@@ -127,7 +128,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const 补币 = 结算.币种 ?? 默认结算币种;
   const 补重填话 = 底价重填话(结算.底价, 补币);
   const 补 = () => void 跑("补底价", async () => {
-    if (金额认不出(补值) || 补值 == null || 补值 <= 0) { set补错(`请填大于 0 的${底价名(true)}`); return; }
+    if (金额认不出(补值)) { set补错(算式没看懂话); return; }
+    if (补值 == null || 补值 <= 0) { set补错(`请填大于 0 的${底价名(true)}`); return; }
     const r = await 存项目底价(projectId, 补值, { 结算币种: 结算.币种, 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null }, 有效算式(补算式, 补值));
     if (!r.ok) { 出错(r.error, set补错); return; }
     set补开(false);

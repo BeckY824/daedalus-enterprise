@@ -8,7 +8,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { 开票百分比, 开票比分母, 开票超可开票, 开票超可开票话, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/lib/project/settle-view";
+import { 算式没看懂话, 开票百分比, 开票比分母, 开票超可开票, 开票超可开票话, 开票比字, 填结算前端问题, 清看到的, 底价预填, 底价重填话, 能补底价, 底价币种不同 } from "@/lib/project/settle-view";
 import { 底价名, 预计金额名, 结算底价名, 原底价名, 预计成交金额名, 原预计金额名, 预计金额置灰原因, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 订单预计金额只读话, 撤销要原因话, 已确认过话 } from "@/lib/project/settle-words";
 import { 搜设置 } from "@/lib/enterprise/settings-registry";
@@ -76,6 +76,9 @@ describe("叫法一处定", () => {
     expect(填结算前端问题({ 金额: -1, 币种: "CNY" })).toBe("结算金额要大于 0");
     expect(填结算前端问题({ 金额: 5, 币种: "" })).toBe("请选结算币种");
     expect(填结算前端问题({ 金额: 5, 币种: "USD" })).toBeNull();
+    // 框里是认不出的写法（100* / 1++2 / abc）：说是算式没看懂，不再说「请填」；真空值仍是「请填结算金额」
+    expect(填结算前端问题({ 金额: null, 币种: "CNY", 认不出: true })).toBe("算式没看懂，请检查（例：100*0.9+50）");
+    expect(算式没看懂话).toBe("算式没看懂，请检查（例：100*0.9+50）");
   });
 });
 
