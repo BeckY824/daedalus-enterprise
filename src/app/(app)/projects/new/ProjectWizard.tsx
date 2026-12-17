@@ -533,6 +533,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     撤未提交(全名);
   };
 
+  // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
+  const dRef = useRef(d);
+  useEffect(() => { dRef.current = d; });
+
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
       const n = { ...o, [k]: typeof v === "object" && v !== null ? { ...(o[k] as object), ...v } : v } as 稿;
@@ -559,32 +563,35 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         if (!(r.ok && r.状态 === "首次录入")) return null;
-        // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的
-        const t = 带进联系人(稿面.联系人, 稿面.带过, 稿面.号码类型 ?? "", r.值);
-        const n = { ...稿面, 联系人: { ...稿面.联系人, ...t.改 }, 带过: t.带过 };
+        // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的。
         // 查号码等了一阵服务端：这期间人可能已经在别的格里打了字，不能拿发起时的旧稿整份盖回去（客户名少开头几个字）。
-        // 只把联系人 / 带过 这两样并进「当前」稿
+        // 按「当前」稿算联系人 / 带过 这两样并进去；号码或类型已经改了就丢这份过期结果
+        const 并 = (o: 稿): 稿 => {
+          if (o.phone.trim() !== 号 || o.号码类型 !== 稿面.号码类型) return o;
+          const t = 带进联系人(o.联系人, o.带过, o.号码类型 ?? "", r.值);
+          return { ...o, 联系人: { ...o.联系人, ...t.改 }, 带过: t.带过 };
+        };
         setD((o) => {
-          const 新 = { ...o, 联系人: { ...o.联系人, ...t.改 }, 带过: t.带过 };
-          存草稿(全名, { 稿: 新 });
+          const 新 = 并(o);
+          if (新 !== o) 存草稿(全名, { 稿: 新 });
           return 新;
         });
-        return n;
+        const 现 = dRef.current;
+        return 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型 ? 并(现) : null;
       }
       const hit = await checkDuplicate(号);
       set撞(hit);
       set已查(号);
       if (hit) return null;
-      const n = 稿面.联系人.phone ? 稿面 : { ...稿面, 联系人: { ...稿面.联系人, phone: 号 } };
-      if (n !== 稿面) {
-        // 同上：只补联系人电话，并进当前稿
-        setD((o) => {
-          const 新 = o.联系人.phone ? o : { ...o, 联系人: { ...o.联系人, phone: 号 } };
-          存草稿(全名, { 稿: 新 });
-          return 新;
-        });
-      }
-      return n;
+      // 同上：只补联系人电话，并进当前稿；号码已经改了就丢
+      const 并 = (o: 稿): 稿 => (o.phone.trim() !== 号 || o.联系人.phone ? o : { ...o, 联系人: { ...o.联系人, phone: 号 } });
+      setD((o) => {
+        const 新 = 并(o);
+        if (新 !== o) 存草稿(全名, { 稿: 新 });
+        return 新;
+      });
+      const 现 = dRef.current;
+      return 现.phone.trim() === 号 ? 并(现) : null;
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
       return null;
