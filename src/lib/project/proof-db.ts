@@ -490,16 +490,16 @@ export async function 删凭证附件(me: 凭证操作人, attachmentId: string)
  * 列一笔回款（或一张发票）的凭证附件。看不到金额的人、开关关着、父记录不在了（回款删了 / 发票作废了）、项目在回收站里：一律拒、不返回附件。
  * 签名：(me, 挂在) => { ok: true, 附件们, 能传 } | { ok: false, error }
  */
-export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok: true; 附件们: ReturnType<typeof 给界面>[]; 能传: boolean; 能删: boolean; 能退回: boolean } | 错> {
+export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok: true; 附件们: (ReturnType<typeof 给界面> & { sha256?: string | null })[]; 能传: boolean; 能删: boolean; 能退回: boolean } | 错> {
   if (!凭证开着()) return 拒(凭证关着话);
   const org = await 权限组织();
   const 父 = await 找父(prisma, 挂);
   if (!父 || 父.p.deletedAt || !(await 项目看得到(父.p.id))) return 拒(附件不在话);
   if (!能看凭证(me, org, 项目权限(父.p))) return 拒(不能看凭证话);
   const 键 = "paymentId" in 挂 ? { paymentId: 挂.paymentId } : { invoiceId: 挂.invoiceId };
-  const 行们 = await prisma.attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true } });
+  const 行们 = await prisma.attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, sha256: true } });
   const 能退回 = !!父.回款 && !回款已确认(父.回款) && 能确认回款(me, org, 项目权限(父.p));
-  return { ok: true, 附件们: 行们.map((r) => 给界面(r)), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
+  return { ok: true, 附件们: 行们.map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
 }
 
 /**

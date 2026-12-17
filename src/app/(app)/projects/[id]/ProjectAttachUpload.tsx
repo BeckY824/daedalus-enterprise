@@ -15,40 +15,39 @@ import { 读大小, 超限说明 } from "@/lib/attachment-rules";
 import { 传附件, 预备附件, type 备好的 } from "@/lib/attachment-upload";
 import { 凭证不收说明, 按扩展认 } from "@/lib/project/proof-card";
 import { 类型转分类, 是基础类型, 要选回款, type 附件类型 } from "@/lib/project/attach-kind-rules";
+import { 在别处话, 查不了话, 重试前查, type 对比项, type 试过 } from "@/lib/project/attach-retry";
 import { 排进发票录入 } from "./invoice-handoff";
 import { 列凭证Action } from "./proof-actions";
 
 export type 回款选项 = { id: string; 字: string };
 type 行 = { key: number; file: File; 类型: 附件类型 | null; 回款: string | null; 态: "待" | "传中" | "错"; 错?: string };
 
-/** 重试前先查：同项目同名同大小同类型已经在了（上次其实传上了、只是回包丢了）就算成功，不再存一份；查不了就照常传 */
-async function 已经在(projectId: string, r: 行, 好?: 备好的): Promise<boolean> {
+/** 回款凭证列表（server action）转成比对用的一项；读不了回 null（不当成「没有」） */
+async function 读凭证(paymentId: string): Promise<对比项[] | null> {
   try {
-    const t = r.类型 as 附件类型;
-    if (是基础类型(t)) {
-      const res = await fetch(`/api/attachments?projectId=${encodeURIComponent(projectId)}&tag=${encodeURIComponent(类型转分类(t))}`, { cache: "no-store" });
-      const j = (await res.json().catch(() => ({}))) as { 附件?: { name: string; size: number }[] };
-      const 名 = 好?.名 ?? r.file.name, 大 = 好?.体.size ?? r.file.size;
-      return res.ok && !!j.附件?.some((a) => a.name === 名 && a.size === 大);
-    }
-    if (t === "回款凭证" && r.回款) {
-      const x = await 列凭证Action({ paymentId: r.回款 });
-      return x.ok && x.附件们.some((a) => a.name === r.file.name && a.size === r.file.size);
-    }
-  } catch { /* 查不了就照常传 */ }
-  return false;
+    const x = await 列凭证Action({ paymentId });
+    return x.ok ? x.附件们.map((a) => ({ name: a.name, size: a.size, sha256: a.sha256 ?? null, 已退回: a.已退回 })) : null;
+  } catch { return null; }
 }
 
 /** 一个文件传一次：成了回 null，没成回原因（调用方一行一个原因） */
-async function 传一行(projectId: string, r: 行, 推到: string[], 备们: Map<number, 备好的>): Promise<string | null> {
+async function 传一行(projectId: string, r: 行, 推到: string[], 备们: Map<number, 备好的>, 试过们: 试过[]): Promise<string | null> {
   const t = r.类型 as 附件类型;
+  const 本次: 试过 = { 类型: t, 回款: 要选回款(t) ? r.回款 : null };
   let 好: 备好的 | undefined;
   if (是基础类型(t)) {
     // 图片会被重画（名 / 大小都变），查重和上传都用同一份准备好的；重试时复用上次那份
     好 = 备们.get(r.key);
     if (!好) { try { 好 = await 预备附件(r.file); 备们.set(r.key, 好); } catch { /* 准备不了就让上传自己报错 */ } }
   }
-  if (r.态 === "错" && await 已经在(projectId, r, 好)) return null;
+  // 重试前先查：这一行传过的每个地方（含现在选的）有没有已经存上的；查不了就不盲目再传（第一次上传不用查）
+  if (r.态 === "错" && t !== "发票") {
+    const 查 = await 重试前查({ projectId, 名: 好?.名 ?? r.file.name, 体: 好?.体 ?? r.file, 本次, 试过们, 列凭证: 读凭证 });
+    if (查.结果 === "已在当前") return null;
+    if (查.结果 === "在别处") return 在别处话(查.类型);
+    if (查.结果 === "查不了") return 查不了话;
+  }
+  if (t !== "发票" && !试过们.some((y) => y.类型 === 本次.类型 && y.回款 === 本次.回款)) 试过们.push(本次);
   if (是基础类型(t)) {
     const x = await 传附件({ projectId }, r.file, 类型转分类(t), null, 好).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
     if (!x.ok) return x.error;
@@ -72,6 +71,7 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
   const 锁 = useRef(false);
   const 号 = useRef(0);
   const 备们 = useRef(new Map<number, 备好的>());
+  const 试过们 = useRef(new Map<number, 试过[]>());
   const [行们, set行们] = useState<行[]>([]);
   const [忙, set忙] = useState(false);
   const [话, set话] = useState<string | null>(null);
@@ -93,13 +93,15 @@ export function ProjectAttachUpload({ projectId, 类型们, 回款们, 完成 }:
     try {
       for (const r of 要传) {
         改行(r.key, { 态: "传中", 错: undefined });
-        const 错 = await 传一行(projectId, r, 推到, 备们.current);
+        const 这行试过 = 试过们.current.get(r.key) ?? [];
+        试过们.current.set(r.key, 这行试过);
+        const 错 = await 传一行(projectId, r, 推到, 备们.current, 这行试过);
         if (错) { 改行(r.key, { 态: "错", 错 }); continue; }
         成了.add(r.key);
         if (r.类型 === "发票") 发票们.push(r.file);
       }
       if (发票们.length) 排进发票录入(projectId, 发票们);
-      成了.forEach((k) => 备们.current.delete(k));
+      成了.forEach((k) => { 备们.current.delete(k); 试过们.current.delete(k); });
       set行们((l) => l.filter((r) => !成了.has(r.key)));
       if (成了.size) {
         set话(`已处理 ${成了.size} 个${发票们.length ? `，其中 ${发票们.length} 张发票已带到「发票」卡的新增发票，核对后点保存` : ""}${推到.length ? `；必填齐了，自动推进到 ${推到.join(" → ")}` : ""}`);
