@@ -60,6 +60,16 @@ export async function 再总结一次(me: SessionUser, 入站id: string, 依赖:
   }
 }
 
+/** 已写入的这条跟进挂的客户：名 / 简称 / 联系人名（认两人聊天里谁是客户）；取不到就空 */
+async function 客方名们(followUpId: string | null): Promise<string[]> {
+  if (!followUpId) return [];
+  try {
+    const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customer: { select: { name: true, shortName: true, contacts: { where: { deletedAt: null }, select: { name: true }, take: 50 } } } } });
+    const c = f?.customer;
+    return c ? [c.name, c.shortName ?? "", ...c.contacts.map((x) => x.name)].filter(Boolean) : [];
+  } catch { return []; }
+}
+
 async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, 现在: () => Date): Promise<再总结结果> {
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { status: true, followUpId: true, draftJson: true, senderExternalId: true } });
   // 已写入的和待挑的一样：只有发送人本人能再总结（管理员也不行），不是本人 = 当没有这条
@@ -77,7 +87,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
     if (挡) return { ok: false, error: 挡 };
   } else if (行.senderExternalId === null) return { ok: false, error: "只有发送人本人能再总结" };
   const 写前态 = 写了;
-  const 果 = await Promise.race([出总结(原文, 带我方(依赖.总结, me)).catch(() => ({ 种: "失败" as const })), new Promise<null>((r) => setTimeout(() => r(null), 依赖.总限毫秒 ?? 60_000))]);
+  const 果 = await Promise.race([出总结(原文, 带我方(依赖.总结, me, await 客方名们(行.followUpId))).catch(() => ({ 种: "失败" as const })), new Promise<null>((r) => setTimeout(() => r(null), 依赖.总限毫秒 ?? 60_000))]);
   if (!果 || 果.种 === "失败") return { ok: false, error: 再失败话 };
   if (果.种 === "未配") return { ok: false, error: "还没配 AI，没法总结" };
   const 总结 = 果.文;
