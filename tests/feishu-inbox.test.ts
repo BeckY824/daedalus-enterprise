@@ -401,7 +401,7 @@ describe("读不出也能挑客户（没读出文字的草稿）", () => {
     let 卡内容 = "";
     const r = await 作为(销售A, () => 挑客户写入({ id: 销售A }, id, 客户A, async (c) => { 卡内容 = String((c as { content?: string }).content ?? ""); return { ok: false, error: "stop" } as never; }));
     expect(r.ok).toBe(false);
-    expect(卡内容).toContain("聊天没有读出来，原文件见附件");
+    expect(卡内容).toContain("没读出文字，原件见附件");
   });
   it("一样附件都没有：不给挑、不给写，提示重新转发", async () => {
     开关(true);
