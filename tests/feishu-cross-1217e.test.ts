@@ -57,7 +57,7 @@ const 卡依赖 = (): 发卡依赖 => ({
   暂存根: 根,
   现在: () => T0,
   发卡: async () => "om_x",
-  更新卡: async () => true,
+  更新卡: (async () => true) as unknown as NonNullable<发卡依赖["更新卡"]>, // 回复改卡要认「改成了」，类型是 void 所以转一下
   挂依赖: async () => ({
     认权: async () => null,
     已有: async () => 0,
