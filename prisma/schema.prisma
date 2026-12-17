@@ -748,6 +748,8 @@ model FollowUp {
   firstValid  EntFollowUpFirstValid?
   /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
   judgeNote   EntFollowJudgeNote?
+  /// T-0532 凑字 / 敷衍的 AI 语义复核结论（迁移 20261217020000）。见 EntFollowAiJudge
+  aiJudge     EntFollowAiJudge?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -2461,6 +2463,19 @@ model EntFollowJudgeNote {
   text       String
   reason     String?
   version    String
+  at         DateTime @default(now())
+}
+
+/// T-0532 凑字 / 敷衍判定的 AI 语义复核结论（迁移 20261217020000）：规则判「凑字 / 敷衍短句 / 整词重复」的沟通，保存后交 AI 复核一次，结论存这里，各处现算都认它、不再现调 AI。
+/// status：认真（AI 判是认真的业务记录 → 按有效）/ 不认真（维持规则判的无效）/ 未复核（AI 不通、超时、返回格式不对 → 按有效，note 记「AI 未复核，按有效」）。
+/// hash = 复核时正文的指纹：正文改了指纹对不上，这行就不再算数，按规则重判、必要时重新复核。只能把无效改有效，规则判有效的从不送 AI。沟通删了随沟通级联
+model EntFollowAiJudge {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  status     String
+  hash       String
+  model      String?
+  note       String?
   at         DateTime @default(now())
 }
 

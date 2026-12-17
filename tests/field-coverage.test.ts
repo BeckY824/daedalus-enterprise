@@ -802,6 +802,9 @@ const 派生: Record<string, Record<string, string>> = {
   EntFollowJudgeNote: {
     followUpId: "哪条沟通，保存时系统建（迁移 20261204110000）", ok: "算不算首条有效沟通，系统判", text: "沟通框下面那一行的字，系统写", reason: "不算时的一句原因，系统写", version: "按哪版门槛判的，系统写", at: "判出的那一刻，系统写",
   },
+  EntFollowAiJudge: {
+    followUpId: "哪条沟通，规则判凑字 / 敷衍后系统复核时建（迁移 20261217020000）", status: "AI 复核结论：认真 / 不认真 / 未复核，系统写", hash: "复核时正文的指纹，系统写", model: "用的模型，系统写", note: "未复核时记「AI 未复核，按有效」，系统写", at: "复核的那一刻，系统写",
+  },
   EntFollowUpInvalid: {
     followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
   },
