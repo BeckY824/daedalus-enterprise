@@ -39,3 +39,18 @@ describe("未计入弹窗：原因话", () => {
     expect(页).toContain(无效原因话["太短"]);
   });
 });
+
+describe("未计入弹窗：AI 复核中（T-0532 审后修）", () => {
+  it("软无效且 AI 已配置：说「已保存……AI 正在复核」，不说「不算有效沟通」", () => {
+    记未计入条({ 原因: "凑字", AI复核中: true });
+    const 页 = 渲();
+    expect(页).toContain("AI 正在复核");
+    expect(页).toContain("几秒后刷新看结果");
+    expect(页).not.toContain("不算有效沟通");
+  });
+  it("没标 AI复核中：照旧", () => {
+    记未计入条({ 原因: "凑字" });
+    expect(渲()).toContain("不算有效沟通");
+  });
+});
+

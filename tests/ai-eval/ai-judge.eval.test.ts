@@ -31,7 +31,7 @@ const 敷衍 = [
   "好的收到谢谢", "嗯嗯好的", "收到，谢谢", "好的好的收到", "了解了谢谢", "OK 收到", "好的，谢谢", "明白了收到", "嗯好的了解", "收到收到谢谢",
 ];
 const 判 = async (类: string, 们: string[]) => {
-  const 结 = await Promise.all(们.map((t) => 复核一条(t, 真判官, AI复核超时毫秒 * 2)));
+  const 结 = await Promise.all(们.map((t) => 复核一条(t, 真判官, AI复核超时毫秒)));
   结.forEach((r, i) => 记(`${类}#${i + 1}\t${r}`));
   return 结;
 };

@@ -3,6 +3,7 @@ import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
 import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
+import { 读AI改有效们 } from "@/lib/enterprise/ai-judge";
 import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
@@ -569,6 +570,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 改过的 = 留痕.改过的;
   // 有效沟通二期（P-沟通-16）：判成无效的标「未计入」
   const 未计入 = 企业 && 可见沟通.length ? await 未计入原因们(可见沟通.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
+  const AI改有效 = 企业 && 可见沟通.length ? await 读AI改有效们(可见沟通.map((f) => ({ id: f.followUp.id, content: f.followUp.content }))) : new Set<string>();
   const 系统的 = 本人改候选.length ? await 系统记的沟通们(本人改候选) : new Set<string>();
   const 本人候选 = new Set(本人改候选.filter((f) => !系统的.has(f.id)).map((f) => f.id));
   const 最近写过下一步 = !!问下一步 && 本人候选.has(问下一步) && 留痕.写过下一步;
@@ -667,6 +669,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
           ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
+          ...(AI改有效.has(f.followUp.id) ? { AI算有效: true } : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
         };
       })

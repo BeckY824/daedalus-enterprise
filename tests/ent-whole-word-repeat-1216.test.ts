@@ -38,7 +38,7 @@ describe("审后修 5：灰字提示认整词已启用（照二期敷衍词的�
     expect(判沟通无意义(内容, "PHONE", { 门槛 }).种).toBeNull();
   });
   it("状态行：整词重复说「同一个词反复凑数」，不再误说成复制", () => {
-    const 状 = 首条状态of("测试".repeat(6), "PHONE", { 门槛, 整词已启用: true });
+    const 状 = 首条状态of("测试".repeat(6), "PHONE", { 门槛, 整词已启用: true, AI已配置: true });
     expect(状.算).toBe(false);
     expect(状.话).toBe("同一个词反复凑数，保存后由 AI 复核");
   });

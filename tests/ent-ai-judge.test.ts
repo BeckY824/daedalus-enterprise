@@ -48,7 +48,7 @@ describe("纯判定：AI 只能把软无效改有效", () => {
   });
   it("输入时状态行：软无效说「保存后由 AI 复核」，复核过维持的 / 硬判的照旧", () => {
     const 词 = Object.assign([] as string[], { 二期起: new Date(0) }) as never;
-    expect(首条状态of("哈哈哈哈哈哈哈哈", "PHONE", { 占位词: 词 }).话).toContain("保存后由 AI 复核");
+    expect(首条状态of("哈哈哈哈哈哈哈哈", "PHONE", { 占位词: 词, AI已配置: true }).话).toContain("保存后由 AI 复核");
     expect(首条状态of("哈哈哈哈哈哈哈哈", "PHONE", { 占位词: 词, 附件: { AI复核: "无效" } }).话).not.toContain("AI 复核");
     expect(首条状态of("嗯", "PHONE", { 占位词: 词 }).话).not.toContain("AI 复核");
   });

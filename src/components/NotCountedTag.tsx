@@ -2,7 +2,8 @@
 
 import { Tag, Tooltip } from "antd";
 import { 记未计入条, 内容摘要 } from "@/lib/not-counted-dialog";
-import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { AI复核原因们, 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 已知AI已配置 } from "@/components/FollowMeaningLine";
 
 /**
  * 有效沟通二期（P-沟通-16）：所有不算有效沟通的沟通（二期三条，也包括一期那几条：太短、占位词、只有链接、没有文字——
@@ -17,6 +18,15 @@ export function 未计入标({ 原因, testId }: { 原因: 无效沟通原因; t
   );
 }
 
+/** AI 复核后改判有效的沟通：悬浮写「AI 复核：算有效」（列表 / 客户页 / 项目页共用） */
+export function AI算有效标({ testId }: { testId?: string }) {
+  return (
+    <Tooltip title="AI 复核：算有效">
+      <Tag variant="filled" data-testid={testId ?? "follow-ai-valid"}>AI 复核</Tag>
+    </Tooltip>
+  );
+}
+
 /**
  * 保存那一下的醒目提示（T-0460 起是弹窗，不再是 8 秒的 message）：保存动作回来的结果里带「不算有效」的原因（二期三条 + 整词重复），
  * 交给全站那个弹窗（NotCountedDialog，只有「知道了」能关）。沟通已经存下了，所以保存本身不拦；批量时由 批开始 / 批结束 合成一次。
@@ -26,7 +36,7 @@ export function 提醒未计入(res: unknown, 名?: string, 内容?: string | nu
   const 原因 = 未计入of(res);
   if (!原因) return false;
   const 摘 = 内容摘要(内容);
-  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}) });
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(AI复核原因们.includes(原因) && 已知AI已配置() ? { AI复核中: true } : {}) });
   return true;
 }
 
@@ -39,6 +49,6 @@ export function 提醒超时未计入(res: unknown, 名?: string, 内容?: strin
   if (!原因) return false;
   const 有超时 = !!res && typeof res === "object" && "超时短沟通" in res && (res as { 超时短沟通: unknown }).超时短沟通 !== undefined;
   const 摘 = 内容摘要(内容);
-  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(有超时 ? {} : { 不提超时: true }) });
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(有超时 ? {} : { 不提超时: true }), ...(AI复核原因们.includes(原因) && 已知AI已配置() ? { AI复核中: true } : {}) });
   return true;
 }

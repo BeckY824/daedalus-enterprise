@@ -14,6 +14,8 @@ import { prisma } from "@/lib/prisma";
 import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 import { AI复核原因们 } from "./tri-state-quota";
 import { 请AI复核 } from "./ai-judge-run";
+import { 读AI复核们 } from "./ai-judge";
+import { AI可用 } from "./ai-judge-llm";
 import { 看全部 } from "@/lib/team-scope";
 import { 不是同号留痕 } from "./same-number-mark";
 
@@ -103,7 +105,7 @@ async function 落无效标记(db: 库, f: 待判, 词们: 判定词表, 附件?
   const 因 = 判一条(f, 词们, 附件);
   await 固化首条状态(db, f, 词们, 附件);
   // T-0532：软无效（凑字 / 敷衍 / 整词重复）且没有 AI 复核结论：提交后交 AI 复核一次（AI 只会把它改有效）；AI 生成的不按这几条判
-  if (因 && AI复核原因们.includes(因) && !附件?.AI复核 && !f.source) 请AI复核(f.id);
+  if (因 && AI复核原因们.includes(因) && !附件?.AI复核 && !f.source && !f.dup) 请AI复核(f.id);
   if (因) await db.entFollowUpInvalid.upsert({ where: { followUpId: f.id }, create: { followUpId: f.id, reason: 因 }, update: { reason: 因 } });
   else await db.entFollowUpInvalid.deleteMany({ where: { followUpId: f.id } });
   return 因;
@@ -116,7 +118,7 @@ async function 落无效标记(db: 库, f: 待判, 词们: 判定词表, 附件?
 async function 固化首条状态(db: 库, f: 待判, 词们: 判定词表, 附件?: 沟通附件): Promise<void> {
   const 首 = 词们.首条;
   if (!首 || f.createdAt.getTime() < 首.起.getTime() || 不算沟通的类型.includes(f.type) || f.title.startsWith("同号再次录入")) return;
-  const 状 = 首条状态of(f.content, f.type, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件 });
+  const 状 = 首条状态of(f.content, f.type, { 占位词: 词们, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件, AI已配置: await AI可用() });
   const 数据 = { ok: 状.算, text: 状.话, reason: 状.原因, version: 状.版本, at: new Date() };
   await db.entFollowJudgeNote.upsert({ where: { followUpId: f.id }, create: { followUpId: f.id, ...数据 }, update: 数据 });
 }
@@ -145,8 +147,10 @@ export async function 重算无效标记(db: 库, 选: { 每批?: number; dryRun
     出.扫 += 批.length;
     const 现有 = new Map((await db.entFollowUpInvalid.findMany({ where: { followUpId: { in: 批.map((x) => x.id) } }, select: { followUpId: true, reason: true } })).map((x) => [x.followUpId, x.reason]));
     const 要写: { id: string; 因: 无效沟通原因 | null }[] = [];
+    // 带上每条已存的 AI 复核结论（按指纹）：改词表重算不能把 AI 判有效的又打回无效；这里只读结论，不触发新的 AI 调用。录音 / 聊天原文等别的附件仍不传（保持原行为）
+    const AI们 = await 读AI复核们(批.map((x) => x.id), { entFollowAiJudge: ((db as Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge">>).entFollowAiJudge ?? prisma.entFollowAiJudge) as never });
     for (const f of 批) {
-      const 因 = 判一条(f, 词们);
+      const 因 = 判一条(f, 词们, AI们.has(f.id) ? { AI复核: AI们.get(f.id) } : undefined);
       const 旧 = 现有.get(f.id) ?? null;
       if (因 === 旧) continue;
       if (!因) 出.删++;

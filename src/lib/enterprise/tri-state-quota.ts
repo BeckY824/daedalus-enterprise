@@ -145,24 +145,9 @@ export const 醒目无效话 = "这条不算有效沟通，也不会重置超时
 
 /** 一条沟通的判定选项。重复上一条（③）要看同作者同客户的上一条，纯内容判不了，由调用方查好传进来（或读已存的标记） */
 export type 沟通判定选项 = { 占位词?: 判定词表; AI生成?: boolean; 重复上一条?: boolean; 写入?: Date | number | string | null; 附件?: 沟通附件 };
-/** 这条沟通带的附件（调用方查好传进来）：录音 / 通话记录、图片（单张截图）、别的 */
-export type 沟通附件 = { 录音通话?: boolean; 聊天记录文件?: boolean; 图片?: boolean; 其它?: boolean; /** 飞书挂的「聊天原文.txt」的文字：有它就按原文判（纪要字数不算，聊天记录附件也不自动算有效）；242-1 */ 原文?: string; /** 挂着「聊天原文.txt」但文件读不到：按算有效（不按短纪要判无效），248 */ 原文读不到?: boolean; /** T-0532 凑字 / 敷衍的 AI 复核结论（EntFollowAiJudge，读沟通附件们带出，只认正文指纹对得上的）：有效 = 改判有效，无效 = 复核过、维持 */ AI复核?: "有效" | "无效" };
-/**
- * E-843 / E-848 附件类型（上传时选，默认「普通」）：普通 / 聊天记录 / 通话记录。
- * 认法（只此一处）：录音（audio 文件）、通话记录（类型选「通话记录」）直接算有效；转发的聊天记录 = 类型选「聊天记录」且不是图片才算；
- * 图片（含选了「聊天记录」的图片）只当截图，要配够字数；别的普通文件不算
- */
-export const 附件类型们 = ["普通", "聊天记录", "通话记录"] as const;
-export type 附件类型 = (typeof 附件类型们)[number];
-export function 附件认法(a: { mime: string; tag?: string | null }): Exclude<keyof 沟通附件, "原文" | "AI复核"> {
-  const m = (a.mime ?? "").toLowerCase();
-  if (m.startsWith("audio/")) return "录音通话";
-  // 图片一律只当截图（要配够字数）：选了「聊天记录」「通话记录」的图片也一样，两种类型对称（审查建议 5）
-  if (m.startsWith("image/")) return "图片";
-  if (a.tag === "通话记录") return "录音通话";
-  if (a.tag === "聊天记录") return "聊天记录文件";
-  return "其它";
-}
+import { 附件类型们, 附件认法, type 附件类型, type 沟通附件 } from "./tri-state-attach-type";
+export { 附件类型们, 附件认法 };
+export type { 附件类型, 沟通附件 };
 /** 这条沟通适用的字数 / 词数门槛：新门槛已启用且这条是启用后写的 = 新值，否则老 4 字 / 2 词（写入没传 = 正在填的新内容 = 新值） */
 export function 门槛of(选: 沟通判定选项): { 字: number; 词: number } {
   const 首 = 选.占位词?.首条;
@@ -303,7 +288,8 @@ export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷
 export const AI复核原因们: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "整词重复"];
 export function 无效沟通原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 因 = 规则无效原因of(内容原, 选);
-  return 因 && 选.附件?.AI复核 === "有效" && AI复核原因们.includes(因) ? null : 因;
+  // 重复上一条是硬门槛：同一条又贴一遍，AI 说它「认真」也不放行（审后修 1）
+  return 因 && 选.附件?.AI复核 === "有效" && !选.重复上一条 && AI复核原因们.includes(因) ? null : 因;
 }
 function 规则无效原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 内容 = 去占位句(内容原); // 1217e：飞书「没读出文字，原件见附件」那句不算内容
@@ -432,7 +418,7 @@ export type 沟通意义判定 = {
  *   - 跟进任务 / 提醒、同号再次录入的系统留痕不判（返回不是无意义）；导入、飞书 / 钉钉同步不走记沟通的入口，不拦
  *   - AI 解析出来的同样只量内容本身（不认 AI生成；拨钟那边 有内容的沟通 的 AI生成 有字即有效不动）
  */
-export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } | null; 附件?: 沟通附件; /** 整词重复已启用（服务端读到了启用时刻，客户端拿到这个布尔）：填写时灰字就提示 */ 整词已启用?: boolean };
+export type 意义判定选项 = { 占位词?: 判定词表; 标题?: string | null; 重复上一条?: boolean; 敷衍词?: readonly string[]; 门槛?: { 字: number; 词: number } | null; 附件?: 沟通附件; /** 整词重复已启用（服务端读到了启用时刻，客户端拿到这个布尔）：填写时灰字就提示 */ 整词已启用?: boolean; /** AI 已配置（getLlmConfig 有值）：软无效才说「保存后由 AI 复核」；没配置照旧说「不算」 */ AI已配置?: boolean };
 export function 判沟通无意义(内容: string | null | undefined, 类型: string | null | undefined, 选: 意义判定选项 = {}): 沟通意义判定 {
   const 不判: 沟通意义判定 = { 无意义: false, 种: null, 还差: 0 };
   if (类型 && 不算沟通的类型.includes(类型)) return 不判;
@@ -594,6 +580,6 @@ export function 首条状态of(内容: string | null | undefined, 类型: string
     : 种 === "整词重复" ? "同一个词反复凑数，不算"
     : 种 === "敷衍短句" ? "只有「好的」「收到」这类敷衍短句，不算"
     : "和同客户上一条一字不差（复制），不算";
-  const 软 = AI复核原因们.includes(种) && !选.附件?.AI复核; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」
+  const 软 = !!选.AI已配置 && AI复核原因们.includes(种) && !选.附件?.AI复核; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」
   return { 算: false, 话: 软 ? 话.replace(/，不算$/, "，保存后由 AI 复核") : 话, 原因: 话.replace(/，暂不算.*$|，不算$/, ""), 种, 版本 };
 }
