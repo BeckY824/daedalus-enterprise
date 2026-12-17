@@ -84,6 +84,7 @@ import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
 import { 读组织 } from "../enterprise/org";
+import { 教练查询收窄, 教练用户where, 教练部门们, 上级名遮 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -604,7 +605,7 @@ export const TOOLS: Tool[] = [
       } catch (e) {
         return { summary: "查询规格不合法", data: { error: e instanceof Error ? e.message : "规格不合法" } };
       }
-      const 指定 = await 指定负责人(args, spec);
+      const 指定 = await 指定负责人(args, spec, ctx.userId);
       if (指定.回) return 指定.回;
       spec = 指定.spec;
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
@@ -1083,10 +1084,10 @@ export const TOOLS: Tool[] = [
     name: "list_users",
     description: "列这个工作区里的人：姓名、岗位、角色、手上多少客户、负责几个渠道。问「团队里有哪些人」「我们有几个销售」「谁是渠道负责人」用它。",
     args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
-    async run(args) {
+    async run(args, ctx) {
       const kw = str(args.keyword, 20);
       const rows = await prisma.user.findMany({
-        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
+        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(await 教练用户where(ctx.userId)), ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
         orderBy: { createdAt: "asc" },
         take: 50,
         select: {
@@ -1205,9 +1206,8 @@ export const TOOLS: Tool[] = [
     args: query_records参数(false),
     async run(args, ctx) {
       /*
-        校验失败**不抛异常**，而是当成一次正常的工具结果返回错误说明。
-        抛出去的话 run.ts 只会记一句「工具出错」，模型看不到哪儿错了；
-        而这些错误信息全是「没有『意向高』这个取值，只能是：…」这种照着改一次就对的话。
+        校验失败**不抛异常**，而是当成一次正常的工具结果返回错误说明：抛出去的话 run.ts 只会记一句「工具出错」，
+        模型看不到哪儿错了；而这些错误信息全是「没有『意向高』这个取值，只能是：…」这种照着改一次就对的话。
       */
       let 规格;
       try {
@@ -1219,6 +1219,7 @@ export const TOOLS: Tool[] = [
           data: { error: e instanceof Error ? e.message : "查询规格不合法", 怎么改: "照 error 里列的可用项只改错的那一处，再调一次 query_records；别换个写法重新猜，也别据此回答「查不到」" },
         };
       }
+      const 教练 = await 教练查询收窄(ctx.userId, 规格); const 原规格 = 规格; 规格 = 教练?.规格 ?? 规格; // 设了名单的销售教练（T-0528，coach-people.ts）
       // 电话藏着的人不能按号码筛、排、分组（Y27）：号码打了码，按「电话包含 1234」一筛还是能试出是谁
       if (用到电话(规格, ctx.b) && (await 号码藏着(ctx.userId)))
         return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
@@ -1241,10 +1242,7 @@ export const TOOLS: Tool[] = [
           return { summary: "字段对你不可见", data: { error: "你的字段权限里痛点标注 / 合同状态是隐藏的，不能按它筛选。" } };
       }
 
-      /*
-        条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；
-        先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜。
-      */
+      // 条件里写的是人名 / 部门名，库里存的是 id：先查一次库对上。重名的都算；先精确后模糊（「小王」对不上全名时按包含找），都对不上就照实说，不瞎猜
       const 名字 = 用到的名字(规格, ctx.b);
       const 映射: 名映射 = { 人: new Map(), 部门: new Map(), 创建人: new Map() };
       const 人名 = 用到的人名分用(规格, ctx.b);
@@ -1281,13 +1279,13 @@ export const TOOLS: Tool[] = [
         let 们 = await prisma.entDept.findMany({ where: { name: n }, select: { id: true } });
         if (!们.length) 们 = await prisma.entDept.findMany({ where: { name: { contains: n } }, select: { id: true } });
         if (!们.length) return { summary: `没有叫${n}的部门`, data: { error: `没有叫「${n}」的部门。先查「部门」表看全名。` } };
-        映射.部门.set(n, 们.map((d) => d.id));
+        映射.部门.set(n, await 教练部门们(!!教练 && 规格.表 === "组织成员", 们.map((d) => d.id)));
       }
 
-      const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(规格, ctx.b)}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
+      const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(原规格, ctx.b)}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
       const compiled = 编译(await 状态条件换值(规格), ctx.b, 映射);
       const { orderBy, take } = compiled;
-      let where = compiled.where;
+      let where = 教练?.叠.length ? { AND: [compiled.where, ...教练.叠] } : compiled.where;
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
       if (页面条件) {
         if (规格.表 === "客户") where = { AND: [where, 页面条件] };
@@ -1423,7 +1421,7 @@ export const TOOLS: Tool[] = [
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
         const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
-        const 叫 = await 名字表(g, [列]);
+        const 叫 = await 名字表(g, [列], 教练?.可见);
         // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
         const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
         const 行 = g
@@ -1514,7 +1512,7 @@ export const TOOLS: Tool[] = [
         按列名认，不按中文名认——中文名是显示用的，可能重复也可能改。
       */
       const 是电话 = (列: string) => 列 === "phone";
-      const 叫 = await 名字表(rows, Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>));
+      const 叫 = await 名字表(rows, Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>), 教练?.可见);
       const 露 = 规格.表 === "项目"
         ? await (async () => {
             const 看得到 = await 看得到的客户(rows.map((r) => String(r.customerId)));
@@ -1592,7 +1590,7 @@ export const TOOLS: Tool[] = [
  * 「人」「部门」列存的是 id，喂回模型前换成名字：一批行里出现的 id 只查一次库。
  * 返回 (列, 值) → 名字；不是人 / 部门列、或值不是 id 时返回 undefined，调用方照原样处理。
  */
-async function 名字表(rows: Record<string, unknown>[], 字段们: { 列: string; 型: string }[]): Promise<(列: string, v: unknown) => string | undefined> {
+async function 名字表(rows: Record<string, unknown>[], 字段们: { 列: string; 型: string }[], 可见?: readonly string[]): Promise<(列: string, v: unknown) => string | undefined> {
   const 人列 = new Set(字段们.filter((f) => f.型 === "人").map((f) => f.列));
   const 部门列 = new Set(字段们.filter((f) => f.型 === "部门").map((f) => f.列));
   const 收 = (列们: Set<string>) => [...new Set(rows.flatMap((r) => [...列们].map((l) => r[l]).filter((v): v is string => typeof v === "string")))];
@@ -1605,7 +1603,7 @@ async function 名字表(rows: Record<string, unknown>[], 字段们: { 列: stri
   return (列, v) => {
     if (typeof v !== "string") return undefined;
     // system 不是真账号：创建人列是补建的（系统补建），别的人名列是「系统」（超时回收等），共用 人名显示（25E）
-    if (人列.has(列)) return 人名显示(v, 人名, { 创建人: 列 === "creatorId", 不在: "（已删除的账号）" });
+    if (人列.has(列)) return 上级名遮(列, 人名显示(v, 人名, { 创建人: 列 === "creatorId", 不在: "（已删除的账号）" }), v, 可见);
     if (部门列.has(列)) return 部门名.get(v) ?? "（已删除的部门）";
     return undefined;
   };

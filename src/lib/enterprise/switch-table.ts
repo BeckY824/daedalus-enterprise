@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -271,6 +271,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后立即生效（要财务管理也开着）：一、新增发票时多一个「上传发票自动填」，只有财务名单里的人和系统管理员看得到；二、识别只填空着的格子，已经填的不覆盖，系统填的格子带「系统认的，请核对」，保存要财务自己点；三、选的文件保存后自动当附件传；四、发票内容只在本机识别，不发给外部模型、不留存。关掉后新增发票回到完全手填，已录的发票和附件都不动。",
     影响: "财务名单里的人、系统管理员（新增发票时用）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后新增发票不再有「上传发票自动填」，回到手填；已录的发票和附件留着" },
+  // 回款汇率（金额第二刀 C 单；1218A T-0508 ③ 补设置页拨块）：库里是能力开关键 enterprise.cap.payment-fx，没设 = 关；「财务管理」也开着才生效
+  { k: "payment_fx", g: "flow", parent: "finance_mgmt", 名: "回款汇率", alias: "回款 汇率 外币 美元 折人民币 中间价 赢单日汇率 结算汇率 payment-fx",
+    what: "开着（且财务管理也开着）：记外币回款时按款到当天的官方人民币汇率中间价自动取、存下来，回款卡多一行汇率和折合人民币，财务可手填或重取；赢单日汇率、外币结算金额也按它取；关着：一切照旧，不取、不存、不折算，已存的汇率留着。",
+    开后果: "打开后立即生效（要财务管理也开着）：一、新记的外币回款会按款到当天的官方中间价取汇率并存下来，回款卡多一行汇率和折合人民币（只有看得到金额的人看得到），财务名单里的人和系统管理员能手填、重取（手填要写原因）；二、进订单后外币合同和结算币种要有赢单日汇率，财务填外币结算时没有汇率会被拦下，要自动取到或手录；三、复盘和数据页的已回款、待回款外币部分折成人民币；四、取汇率要服务器能访问外汇交易中心的公开接口，访问不了时汇率显示「待补」，不会悄悄按 1:1 折算。已有的回款不会自动补汇率。",
+    影响: "全员（看，限看得到金额的人）；财务名单里的人、系统管理员（手填、重取、录赢单日汇率）", when: "立即，只管打开之后新记、新进订单的", 默认: false, 关不问: true,
+    off: "关掉以后不再取、不再存汇率，回款卡没有汇率行和折合人民币，外币结算不再要汇率，复盘和数据页不折算；已存的汇率数据留着，再打开就恢复" },
   // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
   { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
     what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",

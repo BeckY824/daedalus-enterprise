@@ -4018,7 +4018,7 @@ describe("结算块（财务管理）", () => {
       await 框.getByRole("button", { name: /保\s*存/ }).click();
       await 框.getByRole("alert").getByText("刚有人改过").waitFor();
       expect(await 刷()).toBe(1);
-      expect(await page.evaluate(() => (window as unknown as { __存底价: unknown[][] }).__存底价[0])).toEqual(["p1", 800000, { 结算币种: "CNY", 底价: null, 底价币种: null }]);
+      expect(await page.evaluate(() => (window as unknown as { __存底价: unknown[][] }).__存底价[0])).toEqual(["p1", 800000, { 结算币种: "CNY", 底价: null, 底价币种: null }, null]);
       await page.evaluate(() => { (window as unknown as Record<string, unknown>).__存底价抛 = true; });
       await 框.getByRole("button", { name: /保\s*存/ }).click();
       await page.locator(".ant-message-error").getByText("没成功，请稍后再试").first().waitFor();

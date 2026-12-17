@@ -13,12 +13,16 @@ const 同一个 = (a: 失败记, 好: 备好的, 指纹: string | null) =>
   a.指纹 && 指纹 ? a.指纹 === 指纹 : a.好.名 === 好.名 && a.好.体.size === 好.体.size;
 
 /** 失败了就记下（同一个文件已经记过不重复记）；准备不了（读不出来）就不记 */
-export async function 记下失败(失败们: 失败记[], f: File, 已备?: 备好的): Promise<void> {
+export async function 记下失败(失败们: 失败记[], f: File, 已备?: 备好的): Promise<失败记 | undefined> {
   try {
     const 好 = 已备 ?? await 预备附件(f);
     const 指纹 = await 算指纹(好.体);
-    if (!失败们.some((a) => 同一个(a, 好, 指纹))) 失败们.push({ 好, 指纹 });
-  } catch { /* 记不下就当没失败过，照旧传 */ }
+    const 已有 = 失败们.find((a) => 同一个(a, 好, 指纹));
+    if (已有) return 已有;
+    const 新: 失败记 = { 好, 指纹 };
+    失败们.push(新);
+    return 新;
+  } catch { /* 记不下就当没失败过，照旧传 */ return undefined; }
 }
 
 export type 面板查结果 = { 结果: "没失败过" | "没有" | "已在" | "查不了"; 好?: 备好的; 记?: 失败记 };

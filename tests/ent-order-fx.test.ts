@@ -26,7 +26,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 登记赢单汇率, 补取赢单汇率, 录赢单汇率, 重取赢单汇率, 解锁赢单汇率, 读赢单汇率 } from "@/lib/project/order-fx-db";
-import { 折人民币格of, 规整赢单汇率, 赢单汇率说明, 汇率没录话 } from "@/lib/project/order-fx";
+import { 折人民币格of, 规整赢单汇率, 赢单汇率说明, 汇率没录话, 取不到话 } from "@/lib/project/order-fx";
 import { 填结算, 确认结算, 撤销确认结算 } from "@/lib/project/settle-write";
 import { 空跑赢单汇率 } from "@/lib/project/order-fx-dryrun";
 
@@ -382,5 +382,48 @@ describe("七、216 二次审后修", () => {
     expect(r).toMatchObject({ ok: true });
     expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ rate: 7.1, source: "manual" });
     expect((r as { 汇率话?: string }).汇率话).toContain(String(val(usd, FRI)));
+  });
+});
+
+describe("八、重取没取到：按原因说话（1218A T-0508 ①，假网络回包）", () => {
+  const 重取 = (f: unknown) => 以(财务, () => 重取赢单汇率(财务, 项目id, deps(f)));
+  beforeEach(async () => { await prisma.project.update({ where: { id: 项目id }, data: { settleCurrency: "USD" } }); await 开财务(true); });
+  it("外网不通 / 超时：回 network，不说「还没公布」", async () => {
+    await 记进订单();
+    expect(await 重取(挂了())).toMatchObject({ ok: true, 取到: false, 没取到原因: "network" });
+    expect(await prisma.entProjectFx.count({ where: { rate: { not: null } } })).toBe(0);
+  });
+  it("来源回 500：network；回的不是 JSON / 格式变了：bad_format", async () => {
+    await 记进订单();
+    expect(await 重取(vi.fn(async () => new Response("oops", { status: 503 })))).toMatchObject({ 取到: false, 没取到原因: "network" });
+    expect(await 重取(vi.fn(async () => new Response("<html>", { status: 200 })))).toMatchObject({ 取到: false, 没取到原因: "bad_format" });
+    expect(await 重取(vi.fn(async () => new Response(JSON.stringify({ head: { rep_code: "500" } }), { status: 200 })))).toMatchObject({ 取到: false, 没取到原因: "bad_format" });
+  });
+  it("赢单日是今天（工作日）、中间价还没公布：not_yet，不拿前一天冒充", async () => {
+    await 记进订单();
+    const 没当天 = mk({ ...(usdRaw as Raw), records: (usdRaw as Raw).records.filter((r) => r.off !== 0) });
+    expect(await 重取(server(没当天))).toMatchObject({ 取到: false, 没取到原因: "not_yet" });
+    expect(await prisma.entProjectFx.count({ where: { rate: { not: null } } })).toBe(0);
+  });
+  it("赢单日是周末（当天没有中间价）：往前取最近一个公布日，行上写明取的是哪天", async () => {
+    await 记进订单(北京时刻(`${add(FRI, -5)} 10:00`));
+    expect(await 重取(server(usd))).toMatchObject({ ok: true, 取到: true });
+    const u = await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } });
+    expect(u).toMatchObject({ day: add(FRI, -5), rateDay: add(FRI, -7), rate: val(usd, add(FRI, -7)) });
+  });
+  it("取到了就不带原因", async () => {
+    await 记进订单();
+    const r = await 重取(server(usd));
+    expect(r).toMatchObject({ ok: true, 取到: true });
+    expect("没取到原因" in r).toBe(false);
+  });
+  it("话：每个原因一句、互不相同；不给原因 = 原来那句；回款写「手填」", () => {
+    const 因们 = ["not_yet", "network", "timeout", "bad_format", "unsupported_currency", "no_quote_in_window", "out_of_range", "bad_input"];
+    expect(new Set(因们.filter((x) => x !== "timeout").map((x) => 取不到话(x))).size).toBe(因们.length - 1);
+    expect(取不到话(undefined)).toBe("这个日期的汇率还没公布，晚点再取，或者直接录");
+    expect(取不到话("not_yet", "手填")).toBe("这个日期的汇率还没公布，晚点再取，或者手填");
+    expect(取不到话("network")).toContain("连不上汇率来源");
+    expect(取不到话("timeout")).toBe(取不到话("network"));
+    expect(取不到话("network")).not.toContain("还没公布");
   });
 });

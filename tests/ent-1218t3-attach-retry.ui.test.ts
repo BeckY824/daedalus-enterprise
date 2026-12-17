@@ -333,6 +333,22 @@ describe("T-0505 各格粘贴 / 拖放 / 点选：失败过的同一个文件再
     });
   }
 
+  for (const [名, 传法] of [["拖放", 拖进], ["粘贴", 粘进]] as const) {
+    it(`${名}：第一次没传上，再${名}同一个文件传成 → 旧的失败提示消失，格里 1 份`, async () => {
+      const { page, 服务 } = await 起面板({ projectId: "p1" }, "其它", { 失败次数: 1, 失败时存上: false });
+      try {
+        await 传法(page, "a.pdf", "甲内容");
+        await 面板错(page).waitFor();
+        await 传法(page, "a.pdf", "甲内容");
+        await page.locator(".att-up-row[data-state='成']").waitFor();
+        await expect.poll(() => 面板错(page).count()).toBe(0);
+        await page.locator(".att-up-row").first().waitFor({ state: "detached" });
+        expect(服务.存了).toHaveLength(1);
+        expect(await page.locator('[data-testid="attachments-panel"]').getByText("a.pdf").count()).toBe(1);
+      } finally { await page.close(); }
+    });
+  }
+
   it("同名同大小、内容不同的文件：失败过的那份（没存上）再传，两份都在", async () => {
     const 旧 = 内容("AAAA");
     const { page, 服务 } = await 起面板({ projectId: "p1" }, "其它", { 失败次数: 1, 失败时存上: false }, [{ id: "old", tag: "其它", name: "same.pdf", size: 旧.length, sha256: 指纹(旧) }]);

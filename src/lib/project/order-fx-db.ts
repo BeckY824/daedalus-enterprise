@@ -79,21 +79,27 @@ async function 补建赢单汇率行(projectId: string): Promise<string[]> {
   return 建.count ? 缺 : [];
 }
 
-/** 补取：没率、没确认、有日期的行按各自的日期取（行不全先补建）；取不到留着「汇率没录」；写库带上日期和没确认的条件，不盖财务刚录的 */
+/** 补取：没率、没确认、有日期的行按各自的日期取（行不全先补建）；取不到留着「汇率没录」；写库带上日期和没确认的条件，不盖财务刚录的。返回取到几行 */
 export async function 补取赢单汇率(projectId: string, deps?: Partial<FxDeps>): Promise<number> {
-  if (!回款汇率开着()) return 0;
+  return (await 补取赢单汇率明细(projectId, deps)).取到;
+}
+
+/** 补取，并带回头一个没取到的原因（FxFailReason 或 no_rate = 取到了但没有率）：「重取」按它给页面说清楚；全取到 / 没有要取的 = 原因空 */
+export async function 补取赢单汇率明细(projectId: string, deps?: Partial<FxDeps>): Promise<{ 取到: number; 原因?: string }> {
+  if (!回款汇率开着()) return { 取到: 0 };
   await 补建赢单汇率行(projectId);
   const 币们 = await 外币们(prisma, projectId);
   const 行们 = (await prisma.entProjectFx.findMany({ where: { projectId, rate: null, confirmedAt: null } })).filter((r) => r.day && 币们.includes(r.currency));
   let 取到 = 0;
+  let 原因: string | undefined;
   for (const r of 行们) {
     const 取 = await 取回款汇率(r.currency, r.day, deps);
-    if (!取.ok || 取.列.fxRate === null) continue;
+    if (!取.ok || 取.列.fxRate === null) { 原因 ??= 取.ok ? "no_rate" : 取.reason; continue; }
     const 列 = 取.列;
     const 赢 = await 回款汇率写(() => prisma.entProjectFx.updateMany({ where: { id: r.id, day: r.day, rate: null, confirmedAt: null }, data: { rate: 列.fxRate, rateDay: 列.fxRateDay, source: "auto" } }));
     取到 += 赢.count;
   }
-  return 取到;
+  return { 取到, ...(原因 ? { 原因 } : {}) };
 }
 
 /** 刚进订单那一次的收尾（db.ts 的 改节点 调，不等结果）：补取；任何错误都吞掉，不拦推进，行里写着「汇率没录」 */
@@ -150,7 +156,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
 }
 
 /** 财务 / 系统管理员点「重取」：身份和录一样判，缺行先补建，再补取没率没确认的行；取不到回 取到: false；不知道哪天进的订单的回话让手录 */
-export async function 重取赢单汇率(me: 写人, projectId: string, deps?: Partial<FxDeps>): Promise<{ ok: true; 取到: boolean } | 错> {
+export async function 重取赢单汇率(me: 写人, projectId: string, deps?: Partial<FxDeps>): Promise<{ ok: true; 取到: boolean; 没取到原因?: string } | 错> {
   if (!回款汇率开着()) return 拒(没开话);
   await 视图写拦("EntProjectFx.update");
   const org = await 权限组织();
@@ -158,13 +164,13 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
-  const 新取 = await 补取赢单汇率(p.id, deps);
+  const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps);
   // 按「还有没有没录的」给话：补取这一下没取到、但后台刚取到的也算取到
   const 币们 = await 外币们(prisma, p.id);
   const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));
   const 取到 = 新取 > 0 || 币们.every((c) => 有率.has(c));
   if (!取到 && !(await 赢单日(prisma, p.id))) return 拒(不知哪天话);
-  return { ok: true, 取到 };
+  return { ok: true, 取到, ...(!取到 && 原因 ? { 没取到原因: 原因 } : {}) };
 }
 
 /** 撤销结算确认时顺手解锁（同事务）：确认人 / 时刻清掉，汇率值留着，财务可重新确认。回款汇率没开（含财务管理关着）= 不动 */

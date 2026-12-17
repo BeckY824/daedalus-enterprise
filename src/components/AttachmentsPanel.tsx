@@ -41,7 +41,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
    * 就地反馈（dt.upload / g.save，不弹顶部提示）：在传的每个文件一行（进度环 → ✓ / 没传上的原因），
    * 读没成、删没成、打不开、自动推进了写在块里一行；几秒后自己收。错 = 红字（role=alert）；常 = 灰字（role=status）
    */
-  const [在传们, set在传们] = useState<{ key: number; 名: string; 态: "传" | "成" | "错"; 错?: string }[]>([]);
+  const [在传们, set在传们] = useState<{ key: number; 名: string; 态: "传" | "成" | "错"; 错?: string; 记?: 失败记 }[]>([]);
   const 传号 = useRef(0);
   // 项目附件这一格里刚失败过的文件（T-0505）：再传同一个先查上次有没有其实传上；别的挂法（客户、联系人、沟通）不记、不查
   const 项目号 = "projectId" in 挂在 ? String(挂在.projectId) : null;
@@ -116,7 +116,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
     set传着((n) => n + 1);
     const key = ++传号.current;
     set在传们((x) => [...x, { key, 名: f.name, 态: "传" }]);
-    const 改行 = (改: { 态: "成" | "错"; 错?: string }) => set在传们((x) => x.map((y) => (y.key === key ? { ...y, ...改 } : y)));
+    const 改行 = (改: { 态: "成" | "错"; 错?: string; 记?: 失败记 }) => set在传们((x) => x.map((y) => (y.key === key ? { ...y, ...改 } : y)));
     // ✓ 停一会儿再收；没传上的那行留着（点 × 收），原因写在行上
     const 收 = () => set在传们((x) => x.filter((y) => y.key !== key));
     try {
@@ -131,10 +131,14 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
       // 上次其实已经存上了：当传成，不再存第二份（列表在这批传完后重读）
       const r = 已在 ? { ok: true as const, 附件: undefined, 自动推到: undefined } : await 传附件(挂在, f, 分类, null, 好).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
       if (!r.ok) {
-        if (项目号) await 记下失败(失败们.current, f, 好);
-        return void 改行({ 态: "错", 错: r.error });
+        const 新记 = 项目号 ? await 记下失败(失败们.current, f, 好) : undefined;
+        return void 改行({ 态: "错", 错: r.error, 记: 新记 });
       }
-      if (记) 失败们.current = 失败们.current.filter((a) => a !== 记);
+      if (记) {
+        失败们.current = 失败们.current.filter((a) => a !== 记);
+        // 同一个文件之前失败留下的红字行不再有意义：收掉（只收这一个文件的；别的文件、别的格的不动）
+        set在传们((x) => x.filter((y) => y.记 !== 记));
+      }
       改行({ 态: "成" });
       setTimeout(收, 1500);
       这批.current.传成++;
