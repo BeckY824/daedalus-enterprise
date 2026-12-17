@@ -292,7 +292,7 @@ export default async function CustomerDetailPage({
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
     企 ? 项目区P.then(async (z) => {
       // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
-      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, ids, await 费用字段们of(me)); }
+      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, [...await 能看钱的页签ids(me, ids)], await 费用字段们of(me)); }
       const 看 = await 客户页可看项目(me, customer.id);
       return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id), await 费用字段们of(me));
     }) : null,

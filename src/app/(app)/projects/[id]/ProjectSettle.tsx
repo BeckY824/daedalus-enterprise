@@ -16,6 +16,7 @@ import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
 import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
+import { 算算式 } from "@/lib/money-formula";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
 import { 发票卡落点 } from "@/lib/project/proof-card";
@@ -29,9 +30,22 @@ const 空 = <span className="proj-one proj-settle-empty">{空值符}</span>;
 /** 一行放不下「…」，悬停（data-tip）看全文 */
 const 一行 = (字: string) => <span className="proj-one" data-tip={字}>{字}</span>;
 const 钱格 = (n: number | null, 币: string | null) => (n == null ? 空 : 一行(金额(n, 币 ?? undefined)));
-/** 框下一行小字：敲的是算式时写原式（框里已是算出来的数）；数不是数（认不出）或没有原式不摆 */
-const 算式行 = (原式: string | null, 数: number | null | undefined, id: string) =>
-  原式 && typeof 数 === "number" && !Number.isNaN(数) ? <span className="muted proj-settle-formula" data-testid={id}>算式：{原式}</span> : null;
+/** 敲的算式连同算出来的数一对存（审后修 1）：之后框里的数被步进 / 别的办法改成别的，对不上就当算式不作数 */
+type 算式对 = { 式: string; 值: number | null };
+const 记算式 = (set: (v: 算式对 | null) => void) => (式: string | null) => {
+  if (!式) { set(null); return; }
+  const r = 算算式(式);
+  set({ 式, 值: r.类 === "值" ? r.值 : null });
+};
+/** 原式只在「算出来的数 = 框里现在的数」时作数；用来显示，也用来决定提交带不带 */
+const 有效算式 = (对: 算式对 | null, 数: number | null | undefined): string | null =>
+  对 && typeof 数 === "number" && !Number.isNaN(数) && 对.值 === 数 ? 对.式 : null;
+
+/** 框下一行小字：敲的是算式时写原式（框里已是算出来的数）；数不是数（认不出）、没有原式、框里的数已被改成别的都不摆；含 % 时同一行补一句口径 */
+const 算式行 = (对: 算式对 | null, 数: number | null | undefined, id: string) => {
+  const 原式 = 有效算式(对, 数);
+  return 原式 ? <span className="muted proj-settle-formula" data-testid={id}>算式：{原式}{原式.includes("%") ? " % 按除以 100 算" : ""}</span> : null;
+};
 
 export default function ProjectSettle({ projectId, 结算, 打开请求, 发票只读, 中间行 }: { projectId: string; 结算: 结算格; 打开请求?: number; 发票只读?: boolean; /** 项目金额总览卡把定金 / 合同金额 / 居间费 / 可开票夹在结算状态和已开票金额之间；不传 = 原样 */ 中间行?: React.ReactNode }) {
   const router = useRouter();
@@ -53,8 +67,8 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const [底价值, set底价值] = useState<number | null | undefined>(undefined);
   const [填错, set填错] = useState("");
   // 1218A T-0507：结算金额、底价敲的是算式时的原式（框里换成算出来的数，原式写在框下；不是算式 = null）
-  const [金额算式, set金额算式] = useState<string | null>(null);
-  const [底价算式, set底价算式] = useState<string | null>(null);
+  const [金额算式, set金额算式] = useState<算式对 | null>(null);
+  const [底价算式, set底价算式] = useState<算式对 | null>(null);
   // 外币结算自动没取到汇率时，同一张表里手填汇率 + 原因，一次提交
   const [汇率值, set汇率值] = useState<number | null>(null);
   const [汇率说, set汇率说] = useState("");
@@ -75,14 +89,16 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
     const 底价能写 = !!结算.底价 && !结算.底价.已固定;
     // 只交本人改过的格：没动的不传（不传 = 服务端不动）；本人清空才传 null
     // 看到的 = 页面此刻显示的五样（出错刷新后跟着最新的）：库里和它不一样 = 别人刚改过，服务端拒，框里已填的留着
+    const 带金额算式 = 金额值 !== undefined ? 有效算式(金额算式, 金额有) : null;
+    const 带底价算式 = 底价能写 && 底价值 !== undefined ? 有效算式(底价算式, 底价有) : null;
     const r = await 填项目结算(projectId, {
       看到的: { 结算金额: 结算.金额, 币种: 结算.币种, 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null, 已开票金额: 结算.已开票金额 },
       结算金额: 金额有 as number, 币种: 币,
       ...(开票值 !== undefined ? { 已开票金额: 开票值 } : {}),
       ...(底价能写 && 底价值 !== undefined ? { 底价: 底价值 } : {}),
       // 数是按算式算的：把原式一起交，服务端再算一遍、对上才存，原式进操作日志
-      ...((金额值 !== undefined && 金额算式) || (底价能写 && 底价值 !== undefined && 底价算式)
-        ? { 算式: { ...(金额值 !== undefined && 金额算式 ? { 结算金额: 金额算式 } : {}), ...(底价能写 && 底价值 !== undefined && 底价算式 ? { 底价: 底价算式 } : {}) } }
+      ...(带金额算式 || 带底价算式
+        ? { 算式: { ...(带金额算式 ? { 结算金额: 带金额算式 } : {}), ...(带底价算式 ? { 底价: 带底价算式 } : {}) } }
         : {}),
       ...(汇率值 != null ? { 汇率: { rate: 汇率值, reason: 汇率说 } } : {}),
     });
@@ -107,12 +123,12 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const [补开, set补开] = useState(false);
   const [补值, set补值] = useState<number | null>(null);
   const [补错, set补错] = useState("");
-  const [补算式, set补算式] = useState<string | null>(null);
+  const [补算式, set补算式] = useState<算式对 | null>(null);
   const 补币 = 结算.币种 ?? 默认结算币种;
   const 补重填话 = 底价重填话(结算.底价, 补币);
   const 补 = () => void 跑("补底价", async () => {
     if (金额认不出(补值) || 补值 == null || 补值 <= 0) { set补错(`请填大于 0 的${底价名(true)}`); return; }
-    const r = await 存项目底价(projectId, 补值, { 结算币种: 结算.币种, 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null }, 补算式);
+    const r = await 存项目底价(projectId, 补值, { 结算币种: 结算.币种, 底价: 结算.底价?.值 ?? null, 底价币种: 结算.底价?.币种 ?? null }, 有效算式(补算式, 补值));
     if (!r.ok) { 出错(r.error, set补错); return; }
     set补开(false);
     // 按实际说：固定了才说「提成已固定」
@@ -211,12 +227,12 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       )}
       <Modal rootClassName="proj-settle-modal" open={填开} title={结算.金额 == null ? "填结算" : "改结算"} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "填"} onOk={存} onCancel={() => { if (!锁.current) set填开(false); }} destroyOnHidden>
         <div className="proj-settle-form">
-          <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} 允许算式 on算式={set金额算式} />{算式行(金额算式, 金额有, "proj-settle-formula-amount")}</label>
+          <label>结算金额<AmountInput aria-label="结算金额" min={0} max={1e12} precision={2} currency={币} value={金额有} onChange={(v) => set金额值(v)} 允许算式 on算式={记算式(set金额算式)} />{算式行(金额算式, 金额有, "proj-settle-formula-amount")}</label>
           <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => { set币值(v); set汇率值(null); set汇率说(""); set要手录(false); }} style={满宽} /></label>
           {发票只读 ? <p className="muted" data-testid="proj-settle-invoiced-ro">已开票金额取自发票合计，要改请到发票卡</p> : <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>}
           {结算.底价 && (
             <label>{底价名(true)}（{币}）
-              <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={币} disabled={结算.底价.已固定} value={底价有} onChange={(v) => set底价值(v)} 允许算式 on算式={set底价算式} />
+              <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={币} disabled={结算.底价.已固定} value={底价有} onChange={(v) => set底价值(v)} 允许算式 on算式={记算式(set底价算式)} />
               {算式行(底价算式, 底价有, "proj-settle-formula-base")}
               {重填话 && <span className="muted" data-testid="proj-settle-rebase-tip">{重填话}</span>}
               {结算.底价.已固定 && <span className="muted">提成已固定，底价不能再改；要改请系统管理员走「更正实际提成」</span>}
@@ -234,7 +250,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
       </Modal>
       <Modal rootClassName="proj-settle-modal" open={补开} title={`补${底价名(true)}`} okText="保存" cancelText="取消" width={420} confirmLoading={忙 === "补底价"} onOk={补} onCancel={() => { if (!锁.current) set补开(false); }} destroyOnHidden>
         <div className="proj-settle-form">
-          <label>{底价名(true)}（{补币}）<AmountInput aria-label={`补${底价名(true)}`} min={0} max={1e12} precision={2} currency={补币} value={补值} onChange={(v) => set补值(v)} 允许算式 on算式={set补算式} />{算式行(补算式, 补值, "proj-settle-formula-addbase")}</label>
+          <label>{底价名(true)}（{补币}）<AmountInput aria-label={`补${底价名(true)}`} min={0} max={1e12} precision={2} currency={补币} value={补值} onChange={(v) => set补值(v)} 允许算式 on算式={记算式(set补算式)} />{算式行(补算式, 补值, "proj-settle-formula-addbase")}</label>
           {补重填话 && <p className="muted" data-testid="proj-settle-rebase-tip">{补重填话}</p>}
           <p className="muted">补上后，提成能固定的话当场固定。</p>
           {补错 && <p role="alert" className="proj-settle-err">{补错}</p>}

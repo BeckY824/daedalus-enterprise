@@ -18,17 +18,17 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import ProjectSettle from '@/app/(app)/projects/[id]/ProjectSettle';
     const 结算={订单:true,金额:null,币种:null,状态:null,确认人:null,确认于:null,已开票金额:null,已开票币种:'CNY',可开票金额:null,开票比:null,底价:{值:null,币种:null,已固定:false},能填:true,能撤销:false};
-    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><ProjectSettle projectId='p1' 结算={结算}/></App></ConfigProvider>);
+    window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><ProjectSettle projectId='p1' 结算={{...结算,...(window.__结算||{})}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open() {
+async function open(结算?: object) {
   const page = await browser.newPage({ viewport: { width: 1366, height: 900 } }); page.setDefaultTimeout(5000);
   await page.route("http://fx.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://fx.test"); await page.addScriptTag({ content: bundle });
+  await page.goto("http://fx.test"); if (结算) await page.evaluate((x) => { (window as unknown as { __结算: object }).__结算 = x; }, 结算); await page.addScriptTag({ content: bundle });
   await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
-  await page.getByTestId("proj-settle-fill").click();
+  await page.getByTestId(结算 ? "proj-settle-addbase" : "proj-settle-fill").click();
   return page;
 }
 /*
@@ -89,6 +89,67 @@ describe("填结算：算式", () => {
     await page.waitForFunction(() => ((window as unknown as { __填: unknown[] }).__填 ?? []).length === 1);
     const [[, 填]] = await 调用们(page);
     expect(填.算式).toBeUndefined();
+    await page.close();
+  });
+  it("敲算式后用上键步进改数：算式行消失、提交不带算式、存 201", async () => {
+    const page = await open();
+    const 框 = page.getByLabel("结算金额");
+    await 框.fill("=100*2");
+    await 框.blur();
+    await page.getByTestId("proj-settle-formula-amount").waitFor();
+    await 框.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => !document.querySelector("[data-testid='proj-settle-formula-amount']"));
+    expect(await 框.inputValue()).toBe("201");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __填: unknown[] }).__填 ?? []).length === 1);
+    const [[, 填]] = await 调用们(page);
+    expect(填.结算金额).toBe(201);
+    expect(填.算式).toBeUndefined();
+    await page.close();
+  });
+  it("底价同样：敲算式后点步进按钮，算式行消失、不带算式", async () => {
+    const page = await open();
+    await page.getByLabel("结算金额").fill("500");
+    const 框 = page.getByLabel(/底价/);
+    await 框.fill("=100*2");
+    await 框.blur();
+    await page.getByTestId("proj-settle-formula-base").waitFor();
+    await 框.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => !document.querySelector("[data-testid='proj-settle-formula-base']"));
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __填: unknown[] }).__填 ?? []).length === 1);
+    const [[, 填]] = await 调用们(page);
+    expect(填.底价).toBe(201);
+    expect(填.算式?.底价).toBeUndefined();
+    await page.close();
+  });
+  it("补底价弹窗同样：敲算式后上键步进，算式行消失、提交不带算式", async () => {
+    const page = await open({ 状态: "已确认", 金额: 1000, 币种: "CNY", 底价: { 值: null, 币种: null, 已固定: false } });
+    const 框 = page.getByRole("spinbutton", { name: /^补/ });
+    await 框.fill("=100*2");
+    await 框.blur();
+    await page.getByTestId("proj-settle-formula-addbase").waitFor();
+    await 框.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.waitForFunction(() => !document.querySelector("[data-testid='proj-settle-formula-addbase']"));
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __补: unknown[] }).__补 ?? []).length === 1);
+    const [补] = await page.evaluate(() => (window as unknown as { __补: unknown[][] }).__补);
+    expect(补[1]).toBe(201);
+    expect(补[3]).toBeNull();
+    await page.close();
+  });
+  it("算式里有百分号：同一行加小字「% 按除以 100 算」；没有就不加", async () => {
+    const page = await open();
+    const 框 = page.getByLabel("结算金额");
+    await 框.fill("=200*5%");
+    await 框.blur();
+    expect(await page.getByTestId("proj-settle-formula-amount").innerText()).toBe("算式：200*5% % 按除以 100 算");
+    await 框.fill("=200*2");
+    await 框.blur();
+    expect(await page.getByTestId("proj-settle-formula-amount").innerText()).toBe("算式：200*2");
     await page.close();
   });
   it("出错各一句人话、不提交：除以 0、没写完、负数", async () => {
