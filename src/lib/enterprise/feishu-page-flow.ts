@@ -21,7 +21,8 @@ import { 先补取旧原件, 画卡, 存态, 存态持锁, 抢忙详, 更新卡,
 import { 飞书直写开着 } from "./feishu-events";
 import { 卡片刚记的能撤, 卡片撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
-import { 未计入判, 没读出未计入话 } from "./feishu-short-raw";
+import { 未计入判, 没读出未计入话, 现状算有效 } from "./feishu-short-raw";
+import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
@@ -38,7 +39,29 @@ export async function 页上挑客户写入(me: SessionUser, id: string, custome
   }
   // 挂完聊天原文再判（按原文，不按纪要）：不算有效的带回去，页上弹窗（E-1358「一定要直接弹窗提醒」）
   const 因 = await 写后未计入(id).catch(() => null);
+  // 写入那一刻只看正文（单发录音正文是占位句 = 「没有文字」），附件挂完才真正算有效：现在算有效就去掉那句错的提示（T-0522）
+  if (!因 && (await 页上现状算有效(id))) return { ...r, message: 去短沟通话(r.message) };
   return 因 ? { ...r, 未计入: 因.未计入, ...(因.原文不足 !== undefined ? { 原文不足: 因.原文不足 } : {}), ...(因.没读出 ? { 原因话: 没读出未计入话 } : {}) } : r;
+}
+
+async function 页上现状算有效(入站id: string): Promise<boolean> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { followUpId: true } });
+  return 行?.followUpId ? (await 现状算有效(行.followUpId).catch(() => null)) === true : false;
+}
+
+/** 提示条里「不计入有效沟通」那几句（短沟通话 去掉「已保存。」）去掉；其余提示不动 */
+function 去短沟通话(message: string): string {
+  let 出 = message;
+  for (const v of Object.values(短沟通话)) {
+    const 句 = v.replace(/^已保存。/u, "");
+    出 = 出.split(`；${句}`).join("").split(句).join("");
+  }
+  // 超时未跟进那句（超时短沟通话）中间自带「；」，要整句去
+  for (const k of Object.keys(短沟通话) as 无效沟通原因[]) {
+    const 句 = 超时短沟通话(k).replace(/^已保存。/u, "");
+    出 = 出.split(`；${句}`).join("").split(句).join("");
+  }
+  return 出.replace(/^；+|；+$/gu, "");
 }
 
 async function 写后未计入(入站id: string) {

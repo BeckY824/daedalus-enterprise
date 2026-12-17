@@ -79,8 +79,8 @@ it("服务端拒了：不出「已写入」，卡留着、写拒的原因，能�
     const 错 = page.locator(".prop-err", { hasText: "项目进程已经变了" });
     await 错.waitFor();
     expect(await 错.innerText()).toContain("刷新后重新让 AI 出卡");
+    await expect.poll(() => page.locator(".prop-ok").isEnabled()).toBe(true);
     expect(await page.locator(".prop-done").count()).toBe(0);
-    expect(await page.locator(".prop-ok").isEnabled()).toBe(true);
   } finally { await page.close(); }
 });
 
