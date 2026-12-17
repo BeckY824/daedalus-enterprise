@@ -17,7 +17,7 @@ vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 首条起键, 短沟通话 } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 短沟通话, 超时短沟通话 } from "@/lib/enterprise/tri-state-quota";
 import { 页上挑客户写入 } from "@/lib/enterprise/feishu-page-flow";
 import { 待确认列表, 取单条 } from "@/lib/enterprise/feishu-inbox";
 import { 初始态, 存态, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
@@ -52,10 +52,11 @@ const 依赖 = (): 发卡依赖 => ({
   }),
 });
 /** 像真写入那样：写入时只看正文（占位句 = 没有文字），提示带进 message */
+let 提示尾 = 空话;
 const 写卡 = async (c: Proposal) => {
   const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: String((c as { content?: string }).content ?? "") } });
   最近跟进 = f.id;
-  return { ok: true as const, message: `已记；${空话}`, 撤销: { kind: "add_followup" as const, customerId: (c as { customerId: string }).customerId, id: f.id } };
+  return { ok: true as const, message: `已记；${提示尾}`, 撤销: { kind: "add_followup" as const, customerId: (c as { customerId: string }).customerId, id: f.id } };
 };
 
 async function 造行(名: string, 字节: Uint8Array) {
@@ -105,6 +106,16 @@ describe("2. 单发录音写入的提示条按真实判定", () => {
     expect(话).not.toContain("不计入有效沟通");
     expect(话).toBe("已记");
     expect((r as { 未计入?: string }).未计入).toBeUndefined();
+  });
+  it("线索阶段项目 + 超时自动转开着：写入时带的是超时短沟通话（中间自带「；」），现在算有效就整句去掉", async () => {
+    提示尾 = 超时短沟通话("空").replace(/^已保存。/u, "");
+    expect(提示尾).toContain("；");
+    try {
+      const { id, 客户 } = await 造行("语音.opus", ogg);
+      const r = await 页上挑客户写入(我, id, 客户.id, { 写卡, 卡: 依赖() });
+      expect(r.ok).toBe(true);
+      expect((r as { message: string }).message).toBe("已记");
+    } finally { 提示尾 = 空话; }
   });
   it("pdf（不算有效）：message 照旧带原因，并有未计入原因话", async () => {
     const { id, 客户 } = await 造行("合同.pdf", pdf);

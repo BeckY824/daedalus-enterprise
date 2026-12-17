@@ -1,5 +1,5 @@
 /**
- * AI 评测（真接口）：首页 AI 问自己签了几单、做了什么，单数和金额要按项目答对（1218-t1）。没有 LLM_API_KEY 整档跳过；样本全部编造，日期按「现在」推算。
+ * AI 评测（真接口）：首页 AI 问自己签了几单、做了什么，单数和金额要按项目答对（1218-t1）。没有 LLM_API_KEY 整档跳过；样本全部编造，日期按固定注入的时钟推算。
  * 跑法：( set -a; . ~/CRM/ent-demo-data/.llm-env; set +a; zsh ~/Opensource_CRM/.claude/skills/crm-start/scripts/test-slot.sh vitest -- npx vitest run tests/ai-eval/recap-sign-real.eval.test.ts )
  */
 import { appendFileSync } from "node:fs";
@@ -20,13 +20,17 @@ import { runAgent } from "@/lib/agent/run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
 
-afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+/** 固定时钟（只换 Date）：「这个月」按它算，不依赖真实今天 */
+const 固定现在 = new Date("2000-01-15T12:00:00+08:00");
+afterAll(async () => { vi.useRealTimers(); vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
 const 记 = (x: string) => { console.log(x); if (process.env.EVAL_LOG) appendFileSync(process.env.EVAL_LOG, x + "\n"); };
 const 题们 = ["我这个月做了什么", "我这个月签了几单", "这个月我的签约情况怎么样，一共多少钱"];
 
 describe.skipIf(!有真接口)("首页 AI 回顾签约 真接口评测", () => {
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(固定现在);
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await resetDb(); invalidateSettingsCache(); 忘掉企业版范围();
   });
@@ -40,7 +44,7 @@ describe.skipIf(!有真接口)("首页 AI 回顾签约 真接口评测", () => {
     const 甲 = await 造("ev-a", "测试甲"), 乙 = await 造("ev-b", "测试乙");
     await setSetting("business", { projectMode: true });
     await setSetting(规则.按组织看客户.key, true);
-    const 月初 = dayjs().startOf("month").toDate();
+    const 月初 = dayjs(固定现在).startOf("month").toDate();
     const 单 = async (谁: typeof 甲, name: string, amount: number, o: Record<string, unknown> = {}) => {
       const p = await prisma.project.create({ data: { name, customerId: 谁.c.id, ownerId: 谁.u.id, creatorId: 谁.u.id, phase: "订单", node: "生产备货", amount, currency: "CNY", ...o } as never });
       await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 谁.u.id, kind: "node", fromPhase: "商机", fromNode: "首款到账", toPhase: "订单", toNode: "生产备货", at: 月初 } });

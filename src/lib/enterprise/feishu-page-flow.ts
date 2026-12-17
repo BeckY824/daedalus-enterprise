@@ -22,7 +22,7 @@ import { 飞书直写开着 } from "./feishu-events";
 import { 卡片刚记的能撤, 卡片撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判, 没读出未计入话, 现状算有效 } from "./feishu-short-raw";
-import { 短沟通话 } from "./tri-state-quota";
+import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
 
@@ -54,6 +54,11 @@ function 去短沟通话(message: string): string {
   let 出 = message;
   for (const v of Object.values(短沟通话)) {
     const 句 = v.replace(/^已保存。/u, "");
+    出 = 出.split(`；${句}`).join("").split(句).join("");
+  }
+  // 超时未跟进那句（超时短沟通话）中间自带「；」，要整句去
+  for (const k of Object.keys(短沟通话) as 无效沟通原因[]) {
+    const 句 = 超时短沟通话(k).replace(/^已保存。/u, "");
     出 = 出.split(`；${句}`).join("").split(句).join("");
   }
   return 出.replace(/^；+|；+$/gu, "");

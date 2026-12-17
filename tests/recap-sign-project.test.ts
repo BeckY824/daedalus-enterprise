@@ -23,6 +23,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { getBusiness, DEFAULT_BUSINESS } from "@/lib/business";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOLS } from "@/lib/agent/tools";
+import { 金额没算说明 } from "@/lib/agent/recap-sign";
 import { runQuery } from "@/lib/report-run";
 import { 按币种合计, 合计文字 } from "@/lib/currency";
 import { 统计起算key } from "@/lib/enterprise/stats-start";
@@ -61,7 +62,7 @@ const 建项目 = async (name: string, owner: 人, o: Record<string, unknown> = 
       node: "生产备货",
       amount: 12000,
       currency: "CNY",
-      createdAt: 日("2026-10-02"),
+      createdAt: 日("2000-01-02"),
       ...o,
     } as never,
   });
@@ -72,7 +73,7 @@ const 进订单留痕 = (projectId: string, u: 人, at: Date) =>
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(时("2026-10-31T12:00:00"));
+  vi.setSystemTime(时("2000-01-31T12:00:00"));
   await resetDb();
   invalidateSettingsCache();
   态.签约日开 = null;
@@ -82,8 +83,8 @@ beforeEach(async () => {
   乙 = await 造人("s2", "测试销售乙", "SALES", "sales");
   await setSetting("business", { projectMode: true });
   invalidateSettingsCache();
-  客户甲 = (await prisma.customer.create({ data: { name: "编造客户甲", phone: "13900000021", salesOwnerId: 甲.id, createdAt: 日("2026-09-01") } })).id;
-  客户乙 = (await prisma.customer.create({ data: { name: "编造客户乙", phone: "13900000022", salesOwnerId: 乙.id, createdAt: 日("2026-09-01") } })).id;
+  客户甲 = (await prisma.customer.create({ data: { name: "编造客户甲", phone: "13900000021", salesOwnerId: 甲.id, createdAt: 日("1999-12-01") } })).id;
+  客户乙 = (await prisma.customer.create({ data: { name: "编造客户乙", phone: "13900000022", salesOwnerId: 乙.id, createdAt: 日("1999-12-01") } })).id;
   忘掉企业版范围();
 });
 
@@ -97,25 +98,48 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 
+describe("1218-t1 金额没算说明", () => {
+  it("只有结局是异常状态才写「结局是异常状态」，其余被排除的不加这句", () => {
+    expect(金额没算说明("异常状态")).toEqual({ 金额说明: "结局是异常状态，金额不计（不是没填，不用补）" });
+    expect(金额没算说明(null)).toEqual({});
+    expect(金额没算说明("成功")).toEqual({});
+    expect(金额没算说明(undefined)).toEqual({});
+  });
+});
+
+describe("T-0511 my_recap 跟进次数口径写清", () => {
+  it("只数本人记的有效沟通：同事记在我项目上的不算、无效的另列；data 里写明，和复盘沟通页签（谁记的都算）区分", async () => {
+    const p = await 建项目("测试项目口径", 甲, { amount: 1000, currency: "CNY" });
+    const 节点 = await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 甲.id, kind: "node", fromPhase: "商机", fromNode: "首款到账", toPhase: "订单", toNode: "生产备货", at: 时("2000-01-10T10:00:00") } });
+    void 节点;
+    const ctx = await 上下文(甲);
+    const r = await 以(甲, () => 工具("my_recap").run({ period: "this_month" }, ctx));
+    const 说 = (r.data as { 跟进口径?: string }).跟进口径 ?? "";
+    expect(说).toContain("本人记的");
+    expect(说).toContain("同事记在你项目上的不算");
+    expect(说).toContain("复盘「沟通」页签");
+  });
+});
+
 describe("1218-t1 my_recap 签约按项目统计", () => {
   it("本月签 1 单：summary 写 1 单和金额，data.签约 跟着换项目来源", async () => {
-    const p = await 建项目("测试项目一", 甲, { amount: 18000, currency: "CNY", signDate: 日("2026-10-12") });
-    await 进订单留痕(p.id, 甲, 时("2026-10-10T10:00:00"));
+    const p = await 建项目("测试项目一", 甲, { amount: 18000, currency: "CNY", signDate: 日("2000-01-12") });
+    await 进订单留痕(p.id, 甲, 时("2000-01-10T10:00:00"));
     const ctx = await 上下文(甲);
     const r = await 以(甲, () => 工具("my_recap").run({ period: "this_month" }, ctx));
     expect(r.summary).toContain("签了 1 单共 ¥ 18,000");
     const data = r.data as { 签约合计: string; 签约: Record<string, unknown>[] };
     expect(data.签约合计).toBe("¥ 18,000");
     expect(data.签约).toEqual([
-      expect.objectContaining({ 项目: "测试项目一", 客户: "编造客户甲", 金额: 18000, 币种: "CNY", 签约日: "2026-10-12" }),
+      expect.objectContaining({ 项目: "测试项目一", 客户: "编造客户甲", 金额: 18000, 币种: "CNY", 签约日: "2000-01-12" }),
     ]);
   });
 
   it("上月签的不算：10 月进订单但补填了 9 月签约日期，或 9 月进订单，都不进本月", async () => {
-    const 补九月 = await 建项目("九月签约项目", 甲, { amount: 15000, signDate: 日("2026-09-25"), createdAt: 日("2026-09-10") });
-    await 进订单留痕(补九月.id, 甲, 时("2026-10-05T10:00:00"));
-    const 九月进 = await 建项目("九月进单项目", 甲, { amount: 9000, createdAt: 日("2026-09-10") });
-    await 进订单留痕(九月进.id, 甲, 时("2026-09-28T16:00:00"));
+    const 补九月 = await 建项目("九月签约项目", 甲, { amount: 15000, signDate: 日("1999-12-25"), createdAt: 日("1999-12-10") });
+    await 进订单留痕(补九月.id, 甲, 时("2000-01-05T10:00:00"));
+    const 九月进 = await 建项目("九月进单项目", 甲, { amount: 9000, createdAt: 日("1999-12-10") });
+    await 进订单留痕(九月进.id, 甲, 时("1999-12-28T16:00:00"));
     const ctx = await 上下文(甲);
     const r = await 以(甲, () => 工具("my_recap").run({ period: "this_month" }, ctx));
     expect(r.summary).toContain("没有签约");
@@ -125,10 +149,10 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
   });
 
   it("别人的单和公海里的单都不算我的", async () => {
-    const 乙单 = await 建项目("乙的订单", 乙, { amount: 20000, signDate: 日("2026-10-15") });
-    await 进订单留痕(乙单.id, 乙, 时("2026-10-15T10:00:00"));
-    const 公海单 = await 建项目("进公海订单", 甲, { amount: 30000, signDate: 日("2026-10-16"), pooledAt: 时("2026-10-20T09:00:00") });
-    await 进订单留痕(公海单.id, 甲, 时("2026-10-16T10:00:00"));
+    const 乙单 = await 建项目("乙的订单", 乙, { amount: 20000, signDate: 日("2000-01-15") });
+    await 进订单留痕(乙单.id, 乙, 时("2000-01-15T10:00:00"));
+    const 公海单 = await 建项目("进公海订单", 甲, { amount: 30000, signDate: 日("2000-01-16"), pooledAt: 时("2000-01-20T09:00:00") });
+    await 进订单留痕(公海单.id, 甲, 时("2000-01-16T10:00:00"));
     const ctx = await 上下文(甲);
     const r = await 以(甲, () => 工具("my_recap").run({ period: "this_month" }, ctx));
     expect(r.summary).toContain("没有签约");
@@ -140,11 +164,11 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
 
   it("没填签约日期：按第一次从商机进订单那天算，答话和 data 里说清有几单暂按进订单那天算", async () => {
     const 无日一 = await 建项目("未填日项目一", 甲, { amount: 10000, signDate: null });
-    await 进订单留痕(无日一.id, 甲, 时("2026-10-08T11:00:00"));
+    await 进订单留痕(无日一.id, 甲, 时("2000-01-08T11:00:00"));
     // 同一项目第二次进订单留痕：一个项目只数一次
-    await 进订单留痕(无日一.id, 甲, 时("2026-10-18T11:00:00"));
-    const 有日 = await 建项目("已填日项目", 甲, { amount: 6000, signDate: 日("2026-10-20") });
-    await 进订单留痕(有日.id, 甲, 时("2026-10-20T09:00:00"));
+    await 进订单留痕(无日一.id, 甲, 时("2000-01-18T11:00:00"));
+    const 有日 = await 建项目("已填日项目", 甲, { amount: 6000, signDate: 日("2000-01-20") });
+    await 进订单留痕(有日.id, 甲, 时("2000-01-20T09:00:00"));
     const ctx = await 上下文(甲);
     const r = await 以(甲, () => 工具("my_recap").run({ period: "this_month" }, ctx));
     expect(r.summary).toContain("签了 2 单共 ¥ 16,000");
@@ -153,15 +177,15 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
     const data = r.data as { 项目上没填签约日期的笔数: number; 没填签约日期的说明: string; 签约: { 项目: string; 签约日: string; 签约日期: string }[] };
     expect(data.项目上没填签约日期的笔数).toBe(1);
     expect(data.没填签约日期的说明).toContain("1 单暂按进订单那天算");
-    expect(data.签约.find((x) => x.项目 === "未填日项目一")?.签约日).toBe("2026-10-08");
+    expect(data.签约.find((x) => x.项目 === "未填日项目一")?.签约日).toBe("2000-01-08");
   });
 
   it("设了数据起算日后，起算日之前建档的项目不算，起算日及之后建档的照算", async () => {
-    const 早建 = await 建项目("起算前建项目", 甲, { amount: 11000, createdAt: 日("2026-10-05"), signDate: 日("2026-10-18") });
-    await 进订单留痕(早建.id, 甲, 时("2026-10-18T10:00:00"));
-    const 晚建 = await 建项目("起算后建项目", 甲, { amount: 22000, createdAt: 日("2026-10-15"), signDate: 日("2026-10-22") });
-    await 进订单留痕(晚建.id, 甲, 时("2026-10-22T10:00:00"));
-    await setSetting(统计起算key, "2026-10-10");
+    const 早建 = await 建项目("起算前建项目", 甲, { amount: 11000, createdAt: 日("2000-01-05"), signDate: 日("2000-01-18") });
+    await 进订单留痕(早建.id, 甲, 时("2000-01-18T10:00:00"));
+    const 晚建 = await 建项目("起算后建项目", 甲, { amount: 22000, createdAt: 日("2000-01-15"), signDate: 日("2000-01-22") });
+    await 进订单留痕(晚建.id, 甲, 时("2000-01-22T10:00:00"));
+    await setSetting(统计起算key, "2000-01-10");
     invalidateSettingsCache();
     忘掉企业版范围();
     const ctx = await 上下文(甲);
@@ -174,9 +198,9 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
 
   it("标准版与未开签约日期时：照旧按合同表算，输出逐字不变", async () => {
     // 既有项目订单，也有合同表记录
-    const p = await 建项目("企业版项目单", 甲, { amount: 88000, signDate: 日("2026-10-12") });
-    await 进订单留痕(p.id, 甲, 时("2026-10-12T10:00:00"));
-    await prisma.contract.create({ data: { customerId: 客户甲, amount: 5000, signedAt: 时("2026-10-14T10:00:00") } });
+    const p = await 建项目("企业版项目单", 甲, { amount: 88000, signDate: 日("2000-01-12") });
+    await 进订单留痕(p.id, 甲, 时("2000-01-12T10:00:00"));
+    await prisma.contract.create({ data: { customerId: 客户甲, amount: 5000, signedAt: 时("2000-01-14T10:00:00") } });
 
     // 1) 标准版
     vi.unstubAllEnvs();
@@ -185,7 +209,7 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
     const 标准回 = await 工具("my_recap").run({ period: "this_month" }, 标准ctx);
     expect(标准回.summary).toBe("本月：跟了 0 位客户、0 笔记录，签了 1 单共 ¥ 5,000，可核实本人建档 0 位");
     expect(标准回.data).toMatchObject({
-      签约: [{ 客户: "编造客户甲", 金额: 5000, 币种: "CNY", 签约日: "2026-10-14" }],
+      签约: [{ 客户: "编造客户甲", 金额: 5000, 币种: "CNY", 签约日: "2000-01-14" }],
       签约合计: "¥ 5,000",
     });
     expect(标准回.data).not.toHaveProperty("项目上没填签约日期的笔数");
@@ -202,28 +226,28 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
 
   it("同一份复杂数据（多币种、老订单补日期/没补、重复留痕、异常状态、同事单）下：回顾的单数和金额 = 报表按负责人查到本人的单数和金额", async () => {
     // 1) 正常人民币已填签约日
-    const 一 = await 建项目("甲人民币单", 甲, { amount: 25000, currency: "CNY", signDate: 日("2026-10-06") });
-    await 进订单留痕(一.id, 甲, 时("2026-10-06T10:00:00"));
-    await 进订单留痕(一.id, 甲, 时("2026-10-09T10:00:00"));
+    const 一 = await 建项目("甲人民币单", 甲, { amount: 25000, currency: "CNY", signDate: 日("2000-01-06") });
+    await 进订单留痕(一.id, 甲, 时("2000-01-06T10:00:00"));
+    await 进订单留痕(一.id, 甲, 时("2000-01-09T10:00:00"));
     // 2) 美元未填签约日，按进订单那天
     const 二 = await 建项目("甲美元未填单", 甲, { amount: 4000, currency: "USD", signDate: null });
-    await 进订单留痕(二.id, 甲, 时("2026-10-11T14:00:00"));
+    await 进订单留痕(二.id, 甲, 时("2000-01-11T14:00:00"));
     // 3) 老订单（无商机→订单留痕）补了本月签约日：计入
-    await 建项目("甲老订单已补", 甲, { amount: 7000, currency: "CNY", signDate: 日("2026-10-19") });
+    await 建项目("甲老订单已补", 甲, { amount: 7000, currency: "CNY", signDate: 日("2000-01-19") });
     // 4) 老订单未填签约日：不计入
     await 建项目("甲老订单未补", 甲, { amount: 99000, currency: "CNY", signDate: null });
     // 5) 异常状态：单数计入、金额不计
-    const 异 = await 建项目("甲异常状态单", 甲, { amount: 50000, currency: "CNY", signDate: 日("2026-10-21"), result: "异常状态" });
-    await 进订单留痕(异.id, 甲, 时("2026-10-21T10:00:00"));
+    const 异 = await 建项目("甲异常状态单", 甲, { amount: 50000, currency: "CNY", signDate: 日("2000-01-21"), result: "异常状态" });
+    await 进订单留痕(异.id, 甲, 时("2000-01-21T10:00:00"));
     // 6) 同事乙的订单
-    const 乙单 = await 建项目("乙本月单", 乙, { amount: 13000, currency: "CNY", signDate: 日("2026-10-12") });
-    await 进订单留痕(乙单.id, 乙, 时("2026-10-12T10:00:00"));
+    const 乙单 = await 建项目("乙本月单", 乙, { amount: 13000, currency: "CNY", signDate: 日("2000-01-12") });
+    await 进订单留痕(乙单.id, 乙, 时("2000-01-12T10:00:00"));
 
     const b = await getBusiness();
     const [报表按人单数, 报表按人金额] = await 以(管, () =>
       Promise.all([
-        runQuery({ metric: "contract_count", groupBy: "sales", from: "2026-10-01", to: "2026-10-31" }, b),
-        runQuery({ metric: "contract_amount", groupBy: "sales", from: "2026-10-01", to: "2026-10-31" }, b),
+        runQuery({ metric: "contract_count", groupBy: "sales", from: "2000-01-01", to: "2000-01-31" }, b),
+        runQuery({ metric: "contract_amount", groupBy: "sales", from: "2000-01-01", to: "2000-01-31" }, b),
       ]),
     );
     const 报表甲单数 = 报表按人单数.find((r) => r.label === 甲.name)?.value ?? 0;

@@ -38,6 +38,11 @@ export type 回顾项目签约结果 = {
 
 const 明细上限 = 30;
 
+/** 金额没算的那一单要写的说明：只有结局真是异常状态才写这句，其余被排除的不加（不乱说原因） */
+export function 金额没算说明(result: string | null | undefined): { 金额说明?: string } {
+  return result === "异常状态" ? { 金额说明: "结局是异常状态，金额不计（不是没填，不用补）" } : {};
+}
+
 export async function 回顾按项目签约(
   userId: string,
   b: BusinessConfig,
@@ -62,6 +67,8 @@ export async function 回顾按项目签约(
   const 客户表 = new Map(客户们.map((c) => [c.id, c]));
   const 公海客户ids = 客户们.filter((c) => c.pool).map((c) => c.id);
   const 别线 = 公海客户ids.length ? await 别线公海只给名(userId, 公海客户ids) : new Set<string>();
+  const 结局们 = 列.length ? await 分段查(列.map((x) => x.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, result: true } })) : [];
+  const 结局表 = new Map(结局们.map((p) => [p.id, p.result]));
   const 签约行: 回顾项目签约行[] = 列.map((x) => {
     const 客 = 客户表.get(x.customerId);
     const 在公海 = !!客?.pool;
@@ -70,7 +77,7 @@ export async function 回顾按项目签约(
       项目: 公海名打码(x.项目名, 在公海),
       客户: 客 ? 公海名打码(客户显名(客), 在公海) : "",
       金额: 钱 ? 钱.金额 : null,
-      ...(金额表.has(x.projectId) ? {} : { 金额说明: "结局是异常状态，金额不计（不是没填，不用补）" }),
+      ...(金额表.has(x.projectId) ? {} : 金额没算说明(结局表.get(x.projectId))),
       币种: 钱 && 钱.币种 ? 规整币种(钱.币种) : null,
       签约日: x.进订单日,
       签约日期: x.签约日期 ?? "还没填（暂按进订单那天算）",
