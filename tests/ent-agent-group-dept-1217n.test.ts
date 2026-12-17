@@ -27,6 +27,9 @@ vi.mock("@/lib/prisma", async () => {
 
 import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { invalidateSettingsCache } from "@/lib/settings";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 
 const 老板 = "gd_boss";
 const 人数 = 25;
@@ -50,11 +53,11 @@ beforeEach(async () => {
   }
   忘掉企业版范围();
 });
-const 跑 = async (args: Record<string, unknown>) => {
+const 跑 = async (args: Record<string, unknown>, 我 = 老板) => {
   const { TOOLS } = await import("@/lib/agent/tools");
   const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
-  const ctx = { userId: 老板, userName: "老板", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never;
-  return (await 以谁的身份(老板, () => TOOLS.find((x) => x.name === "query_records")!.run(args, ctx))).data as Record<string, unknown>;
+  const ctx = { userId: 我, userName: "我", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never;
+  return (await 以谁的身份(我, () => TOOLS.find((x) => x.name === "query_records")!.run(args, ctx))).data as Record<string, unknown>;
 };
 const 期望 = (谁: (i: number) => boolean) => { let n = 0; for (let i = 0; i < 人数; i++) if (谁(i)) n += i + 1; return n; };
 
@@ -70,5 +73,73 @@ describe("1217n 按负责人分组不被前 20 位截断；按部门汇总等于
     const 汇 = Object.fromEntries((d.按部门汇总 as { 部门: string; 条数: number }[]).map((r) => [r.部门, r.条数]));
     expect(汇["甲战队"]).toBe(期望((i) => i % 2 === 0));
     expect(汇["乙战队"]).toBe(期望((i) => i % 2 === 1));
+  });
+});
+
+type 汇 = { 部门: string; 条数: number; 含下级条数: number }[];
+const 汇表 = (d: Record<string, unknown>) => Object.fromEntries(((d.按部门汇总 ?? []) as 汇).map((r) => [r.部门, r]));
+const 开规则 = async () => { await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } }); 刷(); };
+const 刷 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
+const 分组销售 = { 表: "客户", 条件: [], 分组: "销售负责人" };
+
+describe("1217n 审后修：多级部门 / 停用账号 / 身份范围 / 上级列", () => {
+  it("多级部门：小组直属 + 上级含下级；祖先没有直属成员时也列出（直属 0、含下级照算）", async () => {
+    await raw.entDept.create({ data: { id: "d_a1", name: "甲一组", parentId: "d_a", sort: 0 } });
+    await raw.entMember.updateMany({ where: { deptId: "d_a" }, data: { deptId: "d_a1" } });
+    忘掉企业版范围();
+    const 表 = 汇表(await 跑(分组销售));
+    const 甲 = 期望((i) => i % 2 === 0);
+    expect(表["甲一组"]).toMatchObject({ 条数: 甲, 含下级条数: 甲 });
+    expect(表["甲战队"]).toMatchObject({ 条数: 0, 含下级条数: 甲 });
+  });
+  it("停用账号名下的客户单独归「（已停用账号）」，不混进「（无部门）」或原部门", async () => {
+    await raw.user.update({ where: { id: 编(3) }, data: { active: false } });
+    刷();
+    const d = await 跑(分组销售);
+    const 表 = 汇表(d);
+    expect(表["（已停用账号）"].条数).toBe(4);
+    expect(表["（无部门）"]).toBeUndefined();
+    expect(表["乙战队"].条数).toBe(期望((i) => i % 2 === 1) - 4);
+    expect(String(d.部门汇总说明)).toContain("当前部门");
+  });
+  it("销售管理：范围内看得到的部门才补祖先；上级部门（范围外）不出名", async () => {
+    await raw.entDept.create({ data: { id: "d_a1", name: "甲一组", parentId: "d_a", sort: 0 } });
+    await raw.user.create({ data: { id: "gd_mgr", email: "gd_mgr@x.com", name: "管", password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: "gd_mgr", bizRole: "sales_mgr", deptId: "d_a1" } });
+    await raw.entMember.updateMany({ where: { userId: { in: [编(0), 编(2)] } }, data: { deptId: "d_a1", managerId: "gd_mgr" } });
+    await 开规则();
+    const 表 = 汇表(await 跑(分组销售, "gd_mgr"));
+    expect(Object.keys(表)).toEqual(["甲一组"]);
+    expect(表["甲一组"].条数).toBe(1 + 3);
+  });
+  it("销售：只有自己，部门汇总只含自己所在部门", async () => {
+    await 开规则();
+    const 表 = 汇表(await 跑(分组销售, 编(5)));
+    expect(Object.keys(表)).toEqual(["乙战队"]);
+    expect(表["乙战队"].条数).toBe(6);
+  });
+  it("纯教练：名单外的人一律「（名单外）」，不出名单外的部门名；按上级列分组不做部门汇总", async () => {
+    await raw.user.create({ data: { id: "gd_coach", email: "gd_coach@x.com", name: "教", password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: "gd_coach", bizRole: "coach" } });
+    await raw.setting.createMany({ data: [{ key: 教练范围开关key, value: "true" }, { key: 教练范围名单key, value: JSON.stringify({ gd_coach: [编(0), 编(2)] }) }] });
+    await raw.entMember.update({ where: { userId: 编(0) }, data: { managerId: 编(1) } });
+    await raw.customer.updateMany({ where: { salesOwnerId: 编(0) }, data: { channelOwnerId: 编(1) } }); // 渠道负责人在名单外（乙战队）
+    刷();
+    const 表 = 汇表(await 跑({ 表: "客户", 条件: [], 分组: "渠道负责人" }, "gd_coach"));
+    expect(表["（名单外）"].条数).toBe(1);
+    expect(JSON.stringify(表)).not.toContain("乙战队");
+    const 按负责人 = 汇表(await 跑(分组销售, "gd_coach"));
+    expect(Object.keys(按负责人)).toEqual(["甲战队"]);
+    const 上级 = await 跑({ 表: "组织成员", 条件: [], 分组: "直属上级" }, "gd_coach");
+    expect(上级.按部门汇总).toBeUndefined();
+    expect(JSON.stringify(上级)).not.toContain("乙战队");
+  });
+  it("分组被截断时：说明与部门汇总排在分组前面，summary 写「前 N 组（共 M 组）」", async () => {
+    const d = await 跑({ 表: "客户", 条件: [], 分组: "销售负责人" });
+    const 键 = Object.keys(d);
+    expect(键.indexOf("按部门汇总")).toBeLessThan(键.indexOf("分组"));
+    expect(键.indexOf("部门汇总说明")).toBeLessThan(键.indexOf("分组"));
+    const { 分组人数上限 } = await import("@/lib/agent/group-dept");
+    expect(分组人数上限).toBe(200);
   });
 });

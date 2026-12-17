@@ -79,11 +79,12 @@ import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } 
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
-import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 分组人数上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
 import { 限定的我 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
-import { 读组织, 权限组织 } from "../enterprise/org";
+import { 读组织 } from "../enterprise/org";
+import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 教练部门们, 上级名遮 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
@@ -1433,14 +1434,16 @@ export const TOOLS: Tool[] = [
           .sort((a, b) => (b.条数 as number) - (a.条数 as number));
         const 行 = 按人分 ? 全行.slice(0, 分组人数上限) : 全行.slice(0, 分组上限);
         const 截掉 = 全行.slice(行.length);
-        // 按人分组时顺带按部门汇总（战队 = 部门；含下级部门的合计另给），问「各部门 / 各战队多少」直接用这个，不要自己把前几位加起来
-        const 部门汇总 = 按人分 ? await 按部门汇总(g.map((r) => ({ 人: r[列.列] as string | null, 条数: (r._count as { _all: number })._all }))) : null;
+        // 按人分组时顺带按部门汇总（战队 = 部门）；问各部门多少直接用它，不要自己把前几位加起来
+        const 部门汇总 = 按人分 ? await 按部门汇总(列.列, g.map((r) => ({ 人: r[列.列] as string | null, 条数: (r._count as { _all: number })._all })), ctx.userId, 教练?.可见) : null;
+        // 工具结果超 12000 字会被 run.ts 从后面切：截断说明和部门汇总排在分组前面
         return {
-          summary: `${话} → ${行.length} 组，共 ${总数} 条${补一句}`,
+          summary: `${话} → ${截掉.length ? `前 ${行.length} 组（共 ${全行.length} 组）` : `${行.length} 组`}，共 ${总数} 条${补一句}`,
           data: {
-            查询: 话, 总数, 分组: 行,
+            查询: 话, 总数,
             ...(截掉.length ? { 分组被截断: `只列了条数最多的前 ${行.length} 组，另有 ${截掉.length} 组共 ${截掉.reduce((a, r) => a + (r.条数 as number), 0)} 条没列出；不要把列出的几组当全部去加总` } : {}),
-            ...(部门汇总 ? { 按部门汇总: 部门汇总, 部门汇总说明: "每个部门的条数 = 该部门成员负责的合计（含全部人，不受上面分组行数影响）；含下级条数 = 连同下级部门；问各部门 / 战队多少直接用它" } : {}),
+            ...(部门汇总 ? { 按部门汇总: 部门汇总, 部门汇总说明 } : {}),
+            分组: 行,
             ...额外可见,
           },
         };
@@ -1602,26 +1605,6 @@ export const TOOLS: Tool[] = [
  * 「人」「部门」列存的是 id，喂回模型前换成名字：一批行里出现的 id 只查一次库。
  * 返回 (列, 值) → 名字；不是人 / 部门列、或值不是 id 时返回 undefined，调用方照原样处理。
  */
-/** 按人分组的结果 → 按部门汇总（直属条数 + 含下级条数）；人不在组织 / 没部门归「（无部门）」，没有负责人的归「（无负责人）」。不是企业版 = null */
-async function 按部门汇总(组们: { 人: string | null; 条数: number }[]): Promise<{ 部门: string; 条数: number; 含下级条数: number }[] | null> {
-  const org = await 权限组织();
-  if (!org) return null;
-  const 直 = new Map<string, number>();
-  for (const { 人, 条数 } of 组们) {
-    const d = 人 ? org.成员.get(人)?.deptId : null;
-    const 键 = 人 ? (d && org.部门.has(d) ? d : "（无部门）") : "（无负责人）";
-    直.set(键, (直.get(键) ?? 0) + 条数);
-  }
-  const 含下级 = (根: string): number => {
-    const 下 = new Set([根]);
-    for (let 加 = true; 加;) { 加 = false; for (const d of org.部门.values()) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; } }
-    let n = 0;
-    for (const x of 下) n += 直.get(x) ?? 0;
-    return n;
-  };
-  return [...直].map(([键, 条数]) => ({ 部门: org.部门.get(键)?.name ?? 键, 条数, 含下级条数: org.部门.has(键) ? 含下级(键) : 条数 })).sort((a, b) => b.条数 - a.条数);
-}
-
 async function 名字表(rows: Record<string, unknown>[], 字段们: { 列: string; 型: string }[], 可见?: readonly string[]): Promise<(列: string, v: unknown) => string | undefined> {
   const 人列 = new Set(字段们.filter((f) => f.型 === "人").map((f) => f.列));
   const 部门列 = new Set(字段们.filter((f) => f.型 === "部门").map((f) => f.列));
