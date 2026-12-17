@@ -173,7 +173,7 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
   if (!org || (负责人可推 && me.id === ownerId)) return null;
   const 上级 = 直属上级of(org, ownerId);
   if (!上级 || me.id === 上级 || 是总管理(me, org)) return null;
-  return me.id === ownerId ? "往前推进程要由你的直属上级来推" : 负责人可推 ? "只有负责人能往前推进程" : "只有负责人的直属上级能往前推进程";
+  return me.id === ownerId ? (只读角色({ id: 上级 }, org) ? "往前推进程要由总管理来推" : "往前推进程要由你的直属上级来推") : 负责人可推 ? "只有负责人能往前推进程" : "只有负责人的直属上级能往前推进程";
 }
 
 /** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
