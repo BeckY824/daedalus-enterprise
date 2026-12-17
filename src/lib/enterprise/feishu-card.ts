@@ -150,7 +150,7 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
 
 const 再总结钮 = { tag: "button", type: "default", text: 纯("再总结一次"), behaviors: 回调({ act: "resum" }) };
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean }): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean}): 卡片 {
   return 控长((上限) => 造选客户(x, 上限));
 }
 function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
@@ -161,24 +161,27 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     ...(x.可再总结 ? [再总结钮] : []),
+    说明("也可以直接回复客户名"),
     说明(x.收到),
     ...没存行(x.没存),
     ...语音行(x.语音),
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean }): 卡片 {
+export function 卡_写前确认(x: { /** 写前确认卡的选版：写入 / 不是这位钮带上（字段 sv），回名改人后旧卡的钮对不上就作废 */ 版?: number; 客户名: string; 记忆话?: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
   const 项 = x.项目;
+  const sv = x.版 !== undefined ? { sv: x.版 } : {};
   // 几个在推项目：写入按钮换成项目按钮（都是表单提交，勾选的附件照带）；其余情况一个「写入」
   const 写入钮 =
     项?.种 === "多个"
-      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i, v: 项.选.出卡于, p: p.id }) }))
-      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write", ...(项?.种 === "单个" && 项.项目id && 项.出卡于 !== undefined ? { v: 项.出卡于, p: 项.项目id } : {}) }) }];
+      ? 项.选.项们.map((p, i) => ({ tag: "button", name: `write${i}`, type: i === 0 ? "primary" : "default", form_action_type: "submit", width: "fill", text: 纯(项目钮字(p, 项.选.项们)), behaviors: 回调({ act: "write", i, v: 项.选.出卡于, p: p.id, ...sv }) }))
+      : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write", ...sv, ...(项?.种 === "单个" && 项.项目id && 项.出卡于 !== undefined ? { v: 项.出卡于, p: 项.项目id } : {}) }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
+    ...(x.记忆话 ? [文本(x.记忆话)] : []),
     ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),
     ...(项?.种 === "多个" ? [文本(`这位客户有 ${项.选.项们.length + 项.选.更多} 个在推项目，请点一个，这条记到哪个项目：`)] : []),
     ...(项?.种 === "不能" && 项.话 ? [文本(项.话)] : []),
@@ -188,7 +191,7 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
     ...(项?.种 === "多个" && 项.选.更多 > 0
       ? [说明(`还有 ${项.选.更多} 个项目放不下，请在系统里选。${x.项目链接 ? "" : "（到「飞书消息」页选项目）"}`), ...(x.项目链接 ? [{ tag: "button", type: "primary", text: 纯("在系统里选"), width: "fill", behaviors: [{ type: "open_url", default_url: x.项目链接 }] }] : [])]
       : []),
-    { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis" }) },
+    { tag: "button", type: "default", text: 纯("不是这位"), behaviors: 回调({ act: "notthis", ...sv }) },
     ...没存行(x.没存),
     ...语音行(x.语音),
   ]);

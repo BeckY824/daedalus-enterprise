@@ -6,7 +6,7 @@
  */
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { 出总结, 没总结话, type 总结依赖 } from "./feishu-summary";
+import { 出总结, 带我方, 没总结话, type 总结依赖 } from "./feishu-summary";
 import { 取本人判, 是本人的 } from "./feishu-inbox";
 import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖, type 卡片态 } from "./feishu-card-flow";
 
@@ -77,7 +77,7 @@ async function 跑(me: SessionUser, 入站id: string, 依赖: 再总结依赖, �
     if (挡) return { ok: false, error: 挡 };
   } else if (行.senderExternalId === null) return { ok: false, error: "只有发送人本人能再总结" };
   const 写前态 = 写了;
-  const 果 = await Promise.race([出总结(原文, 依赖.总结).catch(() => ({ 种: "失败" as const })), new Promise<null>((r) => setTimeout(() => r(null), 依赖.总限毫秒 ?? 60_000))]);
+  const 果 = await Promise.race([出总结(原文, 带我方(依赖.总结, me)).catch(() => ({ 种: "失败" as const })), new Promise<null>((r) => setTimeout(() => r(null), 依赖.总限毫秒 ?? 60_000))]);
   if (!果 || 果.种 === "失败") return { ok: false, error: 再失败话 };
   if (果.种 === "未配") return { ok: false, error: "还没配 AI，没法总结" };
   const 总结 = 果.文;

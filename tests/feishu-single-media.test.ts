@@ -4,6 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { 事件取文字, type 飞书接口 } from "@/lib/enterprise/feishu-extract";
 import { 读暂存清单, 读暂存字节, 挂附件们, type 挂依赖 } from "@/lib/enterprise/feishu-attach";
+import { 原件留下话 } from "@/lib/enterprise/feishu-raw-note";
 import { 初始态, 画卡, 收到话, 挂附件并转已写入 } from "@/lib/enterprise/feishu-card-flow";
 
 // 221：单发的图 / 文件 / 视频 / 语音、富文本夹图——原件走压缩包同一套暂存，识不出字也留
@@ -35,7 +36,7 @@ describe("单发图片留原件", () => {
     const r = await 事件取文字(事件("image", { image_key: "k1" }), 环({ k1: png }, null));
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.原因).toContain("图里没认出文字");
+    expect(r.原因).toBe(原件留下话);
     expect(r.附).toHaveLength(1);
     expect(读暂存清单(ID, 根)).toHaveLength(1);
   });

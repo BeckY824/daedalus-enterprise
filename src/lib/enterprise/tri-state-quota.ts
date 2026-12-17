@@ -12,6 +12,7 @@ import type { 推后记录 } from "./tri-state";
 import { beijingDay } from "@/lib/business-clock";
 import { 是同号留痕 } from "./same-number-mark";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 去占位句, 没读出占位句 } from "./feishu-raw-note";
 
 /**
  * 沟通生效日（M-公海-54，客户 11-12 定）：一条沟通算哪天的动静，取「沟通日期」（occurredAt）和「记录写入时间」（createdAt）里较早的那个；
@@ -305,7 +306,8 @@ export const 去说话人 = (原文: string): string => 原文.split("\n").filte
 export type 无效沟通原因 = "空" | "只有链接" | "占位词" | "太短" | "凑字" | "敷衍短句" | "重复上一条" | "整词重复";
 /** 二期新加的三条：放行能存、不拦 */
 export const 二期无效原因: readonly 无效沟通原因[] = ["凑字", "敷衍短句", "重复上一条", "整词重复"];
-export function 无效沟通原因of(内容: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
+export function 无效沟通原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
+  const 内容 = 去占位句(内容原); // 1217e：飞书「没读出文字，原件见附件」那句不算内容
   // 248：聊天原文附件在、文件读不到 = 算有效（宁可放过，不让一条正常沟通因纪要短被判无效）
   if (选.附件?.原文读不到 && !选.附件.原文?.trim()) return null;
   // 242-1：有聊天原文就只按原文判（E-1374：正文只放纪要，纪要变长变短都不改结果）；原文当普通文字判，聊天记录附件不再自动算有效
@@ -448,7 +450,7 @@ export function 判沟通无意义(内容: string | null | undefined, 类型: st
   const 门 = 门槛of({ 占位词: 词表 });
   const 种 = 无效沟通原因of(内容, { 占位词: 词表, 重复上一条: 选.重复上一条, 附件: 选.附件 });
   if (!种) return 不判;
-  return { 无意义: 一期拦的.includes(种), 种, 还差: 种 === "太短" ? Math.max(1, 门.字 - 中文字数((内容 ?? "").trim())) : 0, 门 };
+  return { 无意义: 一期拦的.includes(种) && (内容 ?? "").trim() !== 没读出占位句, 种, 还差: 种 === "太短" ? Math.max(1, 门.字 - 中文字数((内容 ?? "").trim())) : 0, 门 };
 }
 /** 太短那半句：「不足 4 个字，还差 2 个字」（带一个英文单词的补「或写满 2 个英文单词」） */
 const 太短半句 = (内容: string | null | undefined, 判: 沟通意义判定): string =>
