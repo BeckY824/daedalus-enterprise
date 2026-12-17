@@ -189,6 +189,7 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
       签约合计: "¥ 5,000",
     });
     expect(标准回.data).not.toHaveProperty("项目上没填签约日期的笔数");
+    expect(标准回.data).not.toHaveProperty("进了订单但金额不计的笔数");
 
     // 2) 企业版但没开签约日期功能
     vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -238,5 +239,11 @@ describe("1218-t1 my_recap 签约按项目统计", () => {
     expect(data.签约.length).toBe(报表甲单数);
     expect(data.签约合计).toBe(报表甲合计);
     expect(回顾.summary).toContain(`签了 ${报表甲单数} 单共 ${报表甲合计}`);
+    // 异常状态那单：单数算、金额不算，要说清，不让人拿 4 单去对 3 单的钱
+    expect(回顾.summary).toContain("其中 1 单金额没算进去");
+    expect(回顾.data).toMatchObject({ 进了订单但金额不计的笔数: 1, 不计原因: "结局是异常状态" });
+    const 异行 = (data.签约 as { 项目: string; 金额说明?: string }[]).filter((x) => x.金额说明);
+    expect(异行).toEqual([expect.objectContaining({ 项目: "甲异常状态单", 金额: null, 金额说明: "结局是异常状态，金额不计（不是没填，不用补）" })]);
+    expect(回顾.summary).toContain("其中 1 单还没填签约日期");
   });
 });
