@@ -36,6 +36,7 @@ const 工具上下文 = async (我: 人) =>
 const 全文 = (r: { summary: string; data: unknown }) => `${r.summary}\n${JSON.stringify(r.data)}`;
 const 找人 = (name: string) => 以(兼, async () => 全文(await TOOL_MAP.get("find_person")!.run({ name }, await 工具上下文(兼))));
 const 查电话 = (值: string) => 以(兼, async () => 全文(await TOOL_MAP.get("query_records")!.run({ 表: "联系人", 条件: [{ 字段: "电话", 运算: "包含", 值 }], 取: 50 }, await 工具上下文(兼))));
+const 查客户电话 = (值: string) => 以(兼, async () => 全文(await TOOL_MAP.get("query_records")!.run({ 表: "客户", 条件: [{ 字段: "电话", 运算: "包含", 值 }], 取: 50 }, await 工具上下文(兼))));
 
 beforeAll(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
@@ -81,5 +82,12 @@ describe("R5 兼用号码片段找联系人：不中隔级客户，整号中", (
     expect(await 查电话("1390005111")).not.toContain("编造五客隔联系人");
     expect(await 查电话(号.隔)).toContain("编造五客隔联系人");
     expect(await 查电话("5222")).toContain("编造五客直联系人");
+  });
+  it("query_records 客户表电话「包含」：企业版客户没有电话（E-260），整条被拒、不返回任何客户（片段、整号都不泄）", async () => {
+    for (const v of ["5111", "1390005111", 号.隔, "5222"]) {
+      const r = await 查客户电话(v);
+      expect(r).toContain("企业版客户没有电话");
+      expect(r).not.toContain("编造五客");
+    }
   });
 });
