@@ -9,7 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在公海的客户们 } from "./phone-mask";
 import { 读卡片态 } from "./feishu-card-flow";
-import { 比对键, 规整昵称, 宽松键, 称呼或部门名, 推我方昵称 } from "./feishu-who";
+import { 比对键, 规整昵称, 宽松键, 称呼或部门名, 推我方昵称含两人 } from "./feishu-who";
 import type { 微信条 } from "./wechat-zip";
 
 /** 系统直写写之前记在入站行上的原因；也用来认出「系统直写的」行 */
@@ -154,7 +154,7 @@ export function 读否认们(draftJson: string | null): string[] {
 export async function 上次选的详(入: { 发送人号: string; 我: { id: string; name: string }; 条: 微信条[] | null }): Promise<上次选的结果> {
   if (!入.发送人号 || !入.条?.length) return 没有;
   const 我键 = 比对键(入.我.name);
-  const 网名 = await 推我方昵称(入.发送人号).catch(() => new Set<string>());
+  const 网名 = await 推我方昵称含两人(入.发送人号).catch(() => new Set<string>());
   const 含名 = await 含我名的我方键们(入.我.id, 入.我.name, 入.条).catch(() => new Set<string>());
   const 键 = 唯一对方键(入.条, 我键, 网名, 含名);
   if (!键) return 没有;
