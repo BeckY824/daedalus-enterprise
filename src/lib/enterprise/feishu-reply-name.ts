@@ -19,6 +19,7 @@ import { 回执, type 回执发送 } from "./feishu-receipt";
 import type { 搜到客户 } from "./feishu-inbox";
 
 export const 回复有效毫秒 = 30 * 60_000;
+const 一天毫秒 = 24 * 60 * 60_000;
 export const 名字最长 = 30;
 const 没找到最长 = 12;
 const 寒暄 = new Set(["好的", "好", "嗯", "嗯嗯", "哦", "收到", "谢谢", "多谢", "感谢", "ok", "okay", "好滴", "行", "可以", "对", "是的", "不是", "没有", "不用", "稍等", "知道了"]);
@@ -50,22 +51,40 @@ export type 回复依赖 = { 回执发?: 回执发送; 卡?: 发卡依赖; 搜?:
 
 /** 卡上回显人家回的那句：夹着号码的（手机号）不回显，卡会留在飞书里 */
 const 回显 = (词: string): string => (/\d{7,}/.test(词) ? "你回复的内容" : `你回复的「${词.slice(0, 20)}」`);
-const 没找到话 = (词: string): string => `没找到「${词.slice(0, 30)}」，请写全名或到系统里搜`;
+const 打码 = (词: string): string => 词.replace(/\d{7,}/g, (m) => `${m.slice(0, 3)}****${m.slice(-4)}`);
+const 没找到话 = (词: string): string => `没找到「${打码(词).slice(0, 30)}」。请写全名或到系统里搜；如果是要记的内容，请写成带标点的一句话再发`;
 const 处理过话 = "这张卡已经处理过了，请看最新的卡片或到系统里操作";
 
-/** 本人最近一张还没处理的选人卡（状态 draft、选人模式、没落终态、卡真的发出去了有消息号、30 分钟内） */
-async function 找待选人卡(发送人号: string, 本行id: string, 现在: number) {
-  const 们 = await prisma.inboundCommunicationIngest.findMany({
-    where: { channel: "feishu", senderExternalId: 发送人号, status: "draft", id: { not: 本行id }, receivedAt: { gte: new Date(现在 - 回复有效毫秒) } },
-    orderBy: { receivedAt: "desc" },
-    take: 10,
-    select: { id: true, draftJson: true },
-  });
-  for (const r of 们) {
-    const 态 = 读卡片态(r.draftJson);
-    if (态 && 态.模式 === "选人" && !态.终 && 态.消息号) return { id: r.id, 底: r.draftJson as string, 态 };
+/** 由回复认出、还没写入的确认卡：卡上的「记忆话」是「按…认出」（记住的昵称那类不算） */
+const 回复认出的确认卡 = (态: 卡片态): boolean => 态.模式 === "写前确认" && /^按.*认出$/.test(态.记忆话 ?? "");
+/** 这条入站消息带的引用（parent_id）和会话类型（chat_type）；读不出就都是 null */
+export function 读事件边信息(rawContent: string): { 引用: string | null; 会话: string | null } {
+  try {
+    const m = (JSON.parse(rawContent) as { event?: { message?: { parent_id?: unknown; chat_type?: unknown } } }).event?.message;
+    return { 引用: typeof m?.parent_id === "string" && m.parent_id ? m.parent_id : null, 会话: typeof m?.chat_type === "string" && m.chat_type ? m.chat_type : null };
+  } catch {
+    return { 引用: null, 会话: null };
   }
-  return null;
+}
+/**
+ * 本人最近一张还没处理的选人卡（状态 draft、选人模式、没落终态、卡真的发出去了有消息号）；
+ * 由回复认出、还没写入的确认卡也算（30 分钟内再回一句客户名能改人）。
+ * 只认收到时间早于这条回复的卡；30 分钟从「收到」和「最近一次换出选人卡（选版）」较晚的算；带引用先按消息号对卡，对上了就认那张，对不上才取最近一张。
+ */
+async function 找待选人卡(发送人号: string, 本行id: string, 现在: number, 收到?: Date | null, 引用?: string | null) {
+  const 们 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", senderExternalId: 发送人号, status: "draft", id: { not: 本行id }, receivedAt: { ...(收到 ? { lt: 收到 } : {}), gte: new Date(现在 - 一天毫秒) } },
+    orderBy: { receivedAt: "desc" },
+    take: 20,
+    select: { id: true, draftJson: true, receivedAt: true },
+  });
+  const 可 = 们.flatMap((r) => {
+    const 态 = 读卡片态(r.draftJson);
+    if (!态 || 态.终 || !态.消息号 || !(态.模式 === "选人" || 回复认出的确认卡(态))) return [];
+    if (现在 - Math.max(r.receivedAt.getTime(), 态.选版 ?? 0) > 回复有效毫秒) return [];
+    return [{ id: r.id, 底: r.draftJson as string, 态 }];
+  });
+  return (引用 ? 可.find((x) => x.态.消息号 === 引用) : null) ?? 可[0] ?? null;
 }
 
 const 去记 = (态: 卡片态): 卡片态 => {
@@ -78,47 +97,60 @@ const 去记 = (态: 卡片态): 卡片态 => {
  * 试着把这条文字当客户名。吃掉了（含「没找到」回话）返回 true；不适用返回 false，调用方照旧处理。
  * 必须在发送人身份下调（搜客户 / 判项目 都按他的权限）。
  */
-export async function 按回复认客户(入: { 行: { id: string; senderExternalId: string; rawContent: string; attachmentRef: string | null }; 我: SessionUser; 现在: number; 依赖?: 回复依赖 }): Promise<boolean> {
+export async function 按回复认客户(入: { 行: { id: string; senderExternalId: string; rawContent: string; attachmentRef: string | null; receivedAt?: Date | null }; 我: SessionUser; 现在: number; 依赖?: 回复依赖 }): Promise<boolean> {
   const 词 = 读短文字(入.行.rawContent, 入.行.attachmentRef);
   if (!词) return false;
-  const 卡 = await 找待选人卡(入.行.senderExternalId, 入.行.id, 入.现在);
+  const 边 = 读事件边信息(入.行.rawContent);
+  if (边.会话 && 边.会话 !== "p2p") return false; // 不是单聊（群里等）：回客户名这条路不走
+  const 卡 = await 找待选人卡(入.行.senderExternalId, 入.行.id, 入.现在, 入.行.receivedAt, 边.引用);
   if (!卡) return false;
   const 依 = 入.依赖 ?? {};
   const 回 = (话: string, 带链接 = false) => 回执(入.行.id, 入.行.senderExternalId, 话, { ...(带链接 ? { 待挑页链接: true } : {}), 发: 依.回执发 });
+  // 纯数字只认完整 11 位手机号或客户编号整号（编号在搜到的结果里对）；别的数字（国外号码写法、零碎数字）不确定就当聊天
+  const 纯数字 = /^\+?\d[\d\s-]*$/.test(词);
   const 找 = await (依.搜 ?? (async (q, me) => (await import("./feishu-inbox")).搜客户(q, me)))(词, { id: 入.我.id }).catch(() => null);
   // 一位都没找到、又超过 12 字、也不是号码 / 编号：多半是句闲聊，照旧当聊天（宁可不吞）
+  const 键0 = 词.replace(/\s+/g, "").toLowerCase();
+  if (找 && 纯数字 && !/^1\d{10}$/.test(键0) && !找.some((c) => (c.编号 ?? "").toLowerCase() === 键0)) return false;
   if (找 && !找.length && [...词].length > 没找到最长 && !/^[\dA-Za-z.\-_ ]+$/.test(词)) return false;
   // 这条短文字本身不存成跟进：落已忽略（现有状态），不再出卡。「改卡」那条路径要等卡改成功后再标（改卡出错要留下这条短句）
   const 标已忽略 = () => prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "discarded" } });
-  if (!找 || !找.length) await 标已忽略();
+  if (!找) await 标已忽略();
+  if (找 && !找.length) await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "seen" } }); // 没找到客户的短句标「已看」，飞书消息页能看到
   if (!找) { await 回("这次没能查客户，请稍后再回一次或到系统里搜", true); return true; }
   if (!找.length) { await 回(没找到话(词)); return true; }
   // 名字 / 编号完全一样的那几位优先（回「示例甲」不被「示例甲科技」顶成两位）
   const 键 = 词.replace(/\s+/g, "").toLowerCase();
   const 全同 = 找.filter((c) => c.name.replace(/\s+/g, "").toLowerCase() === 键 || (c.编号 ?? "").toLowerCase() === 键);
   const 们 = 全同.length ? 全同 : 找;
+  // 两个字的词：要和客户名 / 简称 / 联系人名全同才算唯一，否则只出候选（不直接出确认卡）
+  let 只出候选 = false;
+  if (们.length === 1 && [...键].length === 2) {
+    const 同 = await prisma.customer.findFirst({ where: { id: 们[0].id, OR: [{ name: 词.trim() }, { shortName: 词.trim() }, { contacts: { some: { deletedAt: null, name: 词.trim() } } }] }, select: { id: true } }).catch(() => null);
+    只出候选 = !同;
+  }
   // 条件更新：状态仍是 draft 且草稿还是读到的那份才改；变了重读重来，最多 3 次，再不成 / 已被处理 = 回「已处理过」
   let 底: string | null = 卡.底;
   for (let k = 0; k < 3 && 底; k++) {
     const 态 = 读卡片态(底);
-    if (!态 || 态.模式 !== "选人" || 态.终) break;
+    if (!态 || !(态.模式 === "选人" || 回复认出的确认卡(态)) || 态.终) break;
     if (态.忙 && 入.现在 - 态.忙 < 忙超时毫秒) { await 标已忽略(); await 回("这张卡正在处理，请稍后再回一次"); return true; }
     const 旧 = JSON.parse(底) as Record<string, unknown>;
     const 候旧 = Array.isArray(旧.候选) ? (旧.候选 as unknown[]).filter((x): x is string => typeof x === "string") : [];
     const 候全旧 = Array.isArray(旧.候选全) ? (旧.候选全 as unknown[]).filter((x): x is string => typeof x === "string") : [];
     let 新态: 卡片态, 新草: Record<string, unknown>, 客户id: string | null = null, 名们: string[] = [];
-    if (们.length === 1) {
+    if (们.length === 1 && !只出候选) {
       客户id = 们[0].id;
       const 项目 = await 判项目(入.我, 客户id, 入.现在).catch(() => null);
       const 要点 = String((旧.卡 as { kind?: string; content?: string } | null | undefined)?.kind === "add_followup" ? ((旧.卡 as { content?: string }).content ?? "") : "");
-      新态 = { ...去记(态), 模式: "写前确认", 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
+      新态 = { ...去记(态), 模式: "写前确认", 选版: 入.现在, 客户名: await 回执客户名(客户id).catch(() => 们[0].name), 要点: 要点 || 态.AI要点 || 态.要点, ...(项目 ? { 项目 } : {}), 记忆话: `按${回显(词)}认出` };
       新态.勾 = 项们of({ ...新态, 勾: undefined as never }).map((i) => i.键).concat(新态.去文字 ? [] : ["text"]);
       新草 = { ...旧, 候选: [客户id], 原因: "已认出客户，等你确认", 卡片态: 新态 };
     } else {
       const 列 = 们.slice(0, 5).map((c) => c.id);
       const 多 = 们.length - 5;
       const 话 = `按${回显(词)}找到 ${们.length >= 10 ? "多" : String(们.length)} 位，请选一位${多 > 0 ? `（${们.length >= 10 ? "还有 5 位以上" : `还有 ${多} 位`}没列出，请写全一点）` : ""}`;
-      新态 = { ...去记(态), 模式: "选人", 选版: 入.现在, 要点: 话 };
+      新态 = { ...去记(态), 模式: "选人", 客户名: "", 选版: 入.现在, 要点: 话 };
       新草 = { ...旧, 候选: 列, 候选全: [...new Set([...候全旧, ...候旧, ...列])], 原因: 话, 卡片态: 新态 };
       名们 = await 候选按钮文们(列, 入.我).catch(() => 们.slice(0, 5).map((c) => c.name));
     }

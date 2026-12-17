@@ -55,14 +55,16 @@ const 人点原因 = "认出多位可能的客户，请挑一位";
 /** 造一条以前已写入的入站行：对方昵称 + 选的客户 + 草稿原因（人点 / 系统直写靠它分） */
 const 基准毫秒 = 1_000_000_000_000; // 固定的假时刻（只求先后有序）
 let 序 = 0;
-const 旧行 = (客户id: string, 昵称: string, 原因: string, 额外: { status?: string; 号?: string; 我方?: string } = {}) =>
-  prisma.inboundCommunicationIngest.create({
+const 旧行 = async (客户id: string, 昵称: string, 原因: string, 额外: { status?: string; 号?: string; 我方?: string } = {}) => {
+  const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "x", status: "已完成", customerId: 客户id, ownerId: (await prisma.user.findFirstOrThrow()).id } }); // 上次选的只认还在的跟进
+  return prisma.inboundCommunicationIngest.create({
     data: {
       channel: "feishu", externalMessageId: `old${++seq}`, senderExternalId: 额外.号 ?? 号我, rawContent: "", status: 额外.status ?? "confirmed",
-      customerId: 客户id, followUpId: `fu_old${seq}`, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
+      customerId: 客户id, followUpId: f.id, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
       draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [客户id], 原因, 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 昵称, 时间: "", 类: "文本", 文: "x" }, { 谁: 额外.我方 ?? "becky", 时间: "", 类: "文本", 文: "y" }] } }),
     },
   });
+};
 
 beforeEach(async () => {
   清回执记录();

@@ -54,14 +54,17 @@ const 跑 = async (对方: string, 我方 = "becky") => {
 const 人点原因 = "认出多位可能的客户，请挑一位";
 const 基准毫秒 = 1_000_000_000_000;
 let 序 = 0;
-const 旧行 = (客户id: string, 昵称: string, 额外: { 我方?: string; 否认?: string[] } = {}) =>
-  prisma.inboundCommunicationIngest.create({
+const 旧行 = async (客户id: string, 昵称: string, 额外: { 我方?: string; 否认?: string[]; 删跟进?: boolean; 状态?: string } = {}) => {
+  // 上次选的只认还在的跟进（T-0521 11）：每条旧行配一条真跟进
+  const f = await prisma.followUp.create({ data: { type: "WECHAT", title: "", content: "x", status: "已完成", customerId: 客户id, ownerId: 我, ...(额外.删跟进 ? { deletedAt: new Date(基准毫秒) } : {}) } });
+  return prisma.inboundCommunicationIngest.create({
     data: {
-      channel: "feishu", externalMessageId: `rmold${++seq}`, senderExternalId: 号我, rawContent: "", status: "confirmed",
-      customerId: 客户id, followUpId: `fu_old${seq}`, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
+      channel: "feishu", externalMessageId: `rmold${++seq}`, senderExternalId: 号我, rawContent: "", status: 额外.状态 ?? "confirmed",
+      customerId: 客户id, followUpId: f.id, receivedAt: new Date(基准毫秒 + ++序 * 60_000),
       draftJson: JSON.stringify({ 文: "x", 卡: null, 候选: [客户id], 原因: 人点原因, ...(额外.否认 ? { 否认: 额外.否认 } : {}), 卡片态: { 模式: "已写入", 客户名: "x", 要点: "x", 附: [], 条: [{ 谁: 昵称, 时间: "", 类: "文本", 文: "x" }, { 谁: 额外.我方 ?? "becky", 时间: "", 类: "文本", 文: "y" }] } }),
     },
   });
+};
 
 beforeEach(async () => {
   清回执记录();
@@ -102,7 +105,7 @@ describe("A1 记住的昵称：恰好一位 → 确认卡，本人点了才写",
     await 旧行(a.id, "路人乙");
     const { 行 } = await 跑("路人乙");
     expect(写们.length).toBe(0);
-    expect(await prisma.followUp.count({ where: { customerId: a.id } })).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: a.id } })).toBe(1); // 只有造旧行时配的那条
     void 行;
   });
   it("客户已不在本人名下 / 已删 / 在公海：不出确认卡（也不进候选）", async () => {
@@ -189,5 +192,28 @@ describe("A3 首次就能分清我方：昵称里含发送人姓名", () => {
   });
   it("姓名不足两个字不推", async () => {
     expect(await 含我名的我方键们(我, "李", [{ 谁: "李先生" }])).toEqual(new Set());
+  });
+});
+
+describe("审后修：9 / 11 / 7", () => {
+  it("11 在系统里直接删掉的那条跟进，对应的「上次选的」不再算数", async () => {
+    const a = await 建客户("示例甲");
+    await 旧行(a.id, "路人乙", { 删跟进: true });
+    const { 态 } = await 跑("路人乙");
+    expect(态?.记忆话).toBeUndefined();
+  });
+  it("7 点了「不是这位」后没写成 / 被忽略：否认也记住，下次同昵称不再直接认成那位（撤销的照旧不算选过）", async () => {
+    const a = await 建客户("示例甲");
+    await 旧行(a.id, "路人乙");
+    await 旧行(a.id, "路人乙", { 否认: [a.id], 状态: "discarded" });
+    const { 态, 草 } = await 跑("路人乙");
+    expect(态?.记忆话).toBeUndefined();
+    expect(草?.上次选的 ?? null).toBeNull();
+  });
+  it("9 聊天里已有与本人系统姓名完全相同的昵称：别的含名昵称不再当我方", async () => {
+    const { 含我名的我方键们 } = await import("@/lib/enterprise/feishu-pick-hints");
+    const 谁 = (n: string) => ({ 谁: n });
+    expect([...(await 含我名的我方键们(我, "becky", [谁("becky"), 谁("becky 的助理"), 谁("路人乙")]))]).toEqual([]);
+    expect([...(await 含我名的我方键们(我, "becky", [谁("becky 的助理"), 谁("路人乙")]))]).toEqual(["becky 的助理"]);
   });
 });

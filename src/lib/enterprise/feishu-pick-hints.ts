@@ -111,6 +111,8 @@ export async function 含我名的我方键们(我id: string, 我名: string, �
   const 我键 = 比对键(我名).replace(/\s+/g, "");
   const 出 = new Set<string>();
   if ([...我键].length < 2) return 出;
+  // 聊天里已有与本人系统姓名完全相同的昵称：那就是我方，别的含名昵称不再当我方（T-0521 9）
+  if ((条 ?? []).some((t) => 比对键(规整昵称(t.谁)) === 我键)) return 出;
   const 原名们 = new Map<string, string>();
   for (const t of 条 ?? []) {
     const 原 = 规整昵称(t.谁), 键 = 比对键(原);
@@ -156,18 +158,28 @@ export async function 上次选的详(入: { 发送人号: string; 我: { id: st
   const 含名 = await 含我名的我方键们(入.我.id, 入.我.name, 入.条).catch(() => new Set<string>());
   const 键 = 唯一对方键(入.条, 我键, 网名, 含名);
   if (!键) return 没有;
-  const 行们 = await prisma.inboundCommunicationIngest.findMany({
+  const 行们0 = await prisma.inboundCommunicationIngest.findMany({
     where: { channel: "feishu", senderExternalId: 入.发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
     orderBy: { receivedAt: "desc" },
     take: 记忆取数上限,
-    select: { draftJson: true, customerId: true },
+    select: { draftJson: true, customerId: true, followUpId: true, receivedAt: true },
   });
+  // 在系统里直接删掉的那条跟进，对应的「上次选的」不再算数（followUp 已删就跳过）
+  const 在的跟进 = new Set((await 分段查(行们0.map((r) => r.followUpId as string), (段) => prisma.followUp.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((f) => f.id));
+  // 点了「不是这位」后没写成 / 被忽略的行：否认也要记住（只记否认，不算选过）
+  const 否认行们 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", senderExternalId: 入.发送人号, status: { in: ["draft", "discarded", "seen", "failed"] }, draftJson: { contains: "\"否认\"" } },
+    orderBy: { receivedAt: "desc" },
+    take: 记忆取数上限,
+    select: { draftJson: true, customerId: true, followUpId: true, receivedAt: true },
+  });
+  const 行们 = [...行们0.filter((r) => r.followUpId && 在的跟进.has(r.followUpId)).map((r) => ({ ...r, 选过: true })), ...否认行们.map((r) => ({ ...r, 选过: false }))].sort((a, b) => b.receivedAt.getTime() - a.receivedAt.getTime());
   const 按序: string[] = [];
   const 否认 = new Set<string>();
   for (const r of 行们) {
-    if (!是人点的(r.draftJson)) continue;
+    if (r.选过 && !是人点的(r.draftJson)) continue;
     if (唯一对方键(读卡片态(r.draftJson)?.条, 我键, 网名, 含名) !== 键) continue;
-    if (r.customerId && !否认.has(r.customerId) && !按序.includes(r.customerId)) 按序.push(r.customerId);
+    if (r.选过 && r.customerId && !否认.has(r.customerId) && !按序.includes(r.customerId)) 按序.push(r.customerId);
     for (const x of 读否认们(r.draftJson)) 否认.add(x);
   }
   if (!按序.length) return 没有;

@@ -132,7 +132,7 @@ describe("回一句客户名：没配 / 配了机器人应用都通", () => {
     const 卡 = await 选人卡();
     const 前 = await prisma.customer.count();
     await 回复("查无此人");
-    expect(回们.some((t) => t.includes("没找到「查无此人」，请写全名或到系统里搜"))).toBe(true);
+    expect(回们.some((t) => t.includes("没找到「查无此人」。请写全名或到系统里搜；如果是要记的内容，请写成带标点的一句话再发"))).toBe(true);
     expect(await prisma.customer.count()).toBe(前);
     expect((await 读卡(卡.id)).态?.模式).toBe("选人");
   });
@@ -245,5 +245,79 @@ describe("审后修（必改 2）：改卡出错不丢短句", () => {
     await 处理入站消息(ok.行.id, 依赖());
     expect(更新们.length).toBe(更新数);
     expect((await 读卡(卡.id)).j.候选).toEqual([a.id]);
+  });
+});
+
+describe("审后修：3 4 5 6 10", () => {
+  const 回复带 = async (text: string, 额外: { 引用?: string; 会话?: string; 收到?: number } = {}) => {
+    const ev = JSON.parse(文事件(text));
+    if (额外.引用) ev.event.message.parent_id = 额外.引用;
+    if (额外.会话) ev.event.message.chat_type = 额外.会话;
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `rp${++seq}`, senderExternalId: 发号, rawContent: JSON.stringify(ev), status: "pending", receivedAt: new Date(额外.收到 ?? T0) } });
+    await 处理入站消息(行.id, 依赖());
+    return prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
+  };
+  const 换号 = async (id: string, 号: string) => { const 态 = (await 读卡(id)).态!; await 存态(id, { ...态, 消息号: 号 }); };
+  it("3 没找到客户的短句标「已看」，回话带「写成带标点的一句话」，手机号打码", async () => {
+    await 选人卡();
+    const 行 = await 回复带("13800000077");
+    expect(行.status).toBe("seen");
+    const 话 = 回们.join("|");
+    expect(话).toContain("如果是要记的内容，请写成带标点的一句话再发");
+    expect(话).toContain("138****0077");
+    expect(话).not.toContain("13800000077");
+  });
+  it("4 带引用先按消息号对卡；对不上取最近一张；晚于这条回复的卡不认", async () => {
+    const a = await 建客户("示例甲");
+    const 旧 = await 选人卡(120_000); await 换号(旧.id, "om_old");
+    const 新 = await 选人卡(60_000); await 换号(新.id, "om_new");
+    await 回复带("示例甲", { 引用: "om_old" });
+    expect((await 读卡(旧.id)).j.候选).toEqual([a.id]);
+    expect((await 读卡(新.id)).j.候选).toEqual([]);
+    await 回复带("示例甲", { 引用: "om_nobody" });
+    expect((await 读卡(新.id)).j.候选).toEqual([a.id]);
+    const 晚 = await 选人卡(-5_000); await 换号(晚.id, "om_late");
+    await 回复带("示例甲", { 引用: "om_late" });
+    expect((await 读卡(晚.id)).j.候选).toEqual([]);
+  });
+  it("4 30 分钟从「最近一次换出选人卡」较晚的算", async () => {
+    await 建客户("示例丙一"); await 建客户("示例丙二");
+    const 卡 = await 选人卡(回复有效毫秒 - 60_000);
+    await 回复带("示例丙");
+    expect((await 读卡(卡.id)).态?.选版).toBe(T0);
+    const 行 = await 回复带("示例丙一", { 收到: T0 + 回复有效毫秒 - 30_000 });
+    void 行;
+    expect((await 读卡(卡.id)).j.候选.length).toBe(1);
+  });
+  it("5 回复认出、还没写入的确认卡：30 分钟内再回一句客户名能改人（换卡、旧按钮作废）；已写入的不动", async () => {
+    const a = await 建客户("示例甲"); const b = await 建客户("示例乙");
+    const 卡 = await 选人卡();
+    await 回复带("示例甲");
+    expect((await 读卡(卡.id)).j.候选).toEqual([a.id]);
+    const 版前 = (await 读卡(卡.id)).态?.选版;
+    await 回复带("示例乙", { 收到: T0 + 1000 });
+    const 后 = await 读卡(卡.id);
+    expect(后.j.候选).toEqual([b.id]);
+    expect(后.态?.模式).toBe("写前确认");
+    expect(后.态?.选版).not.toBe(版前 === undefined ? "x" : 版前 - 1);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 卡.id }, data: { status: "confirmed" } });
+    const 行 = await 回复带("示例甲", { 收到: T0 + 2000 });
+    expect(行.status).not.toBe("discarded");
+  });
+  it("6 纯数字只认完整 11 位手机号或编号整号；两个字的词要全同才直接出确认卡", async () => {
+    await 建客户("示例甲科技", { phone: "13900000002" });
+    await 建客户("甲乙科技");
+    await 选人卡();
+    expect((await 回复带("1390000")).status).not.toBe("discarded");
+    expect((await 回复带("甲乙")).status).toBe("discarded");
+    const 卡 = (await prisma.inboundCommunicationIngest.findMany({ where: { draftJson: { contains: "om_card" } } }))[0];
+    expect(读卡片态(卡.draftJson)?.模式).toBe("选人");
+  });
+  it("10 入站能看出不是单聊（chat_type 不是 p2p）：不走回客户名这条路", async () => {
+    await 建客户("示例甲");
+    const 卡 = await 选人卡();
+    expect((await 回复带("示例甲", { 会话: "group" })).status).not.toBe("discarded");
+    expect((await 读卡(卡.id)).j.候选).toEqual([]);
+    expect((await 回复带("示例甲", { 会话: "p2p" })).status).toBe("discarded");
   });
 });
