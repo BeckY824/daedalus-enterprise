@@ -28,7 +28,7 @@ export async function 按部门汇总(列: string, 组们: { 人: string | null;
     直.set(键, (直.get(键) ?? 0) + 条数);
   }
   const 范围 = 组织范围of(org, null, 调用人);
-  const 看得到 = (id: string) => !范围 || [...(范围.读 ?? 范围.写), 调用人].some((x) => org.成员.get(x)?.deptId === id);
+  const 看得到 = (id: string) => !范围 || (可见 ? [...可见, 调用人] : [...(范围.读 ?? 范围.写), 调用人]).some((x) => org.成员.get(x)?.deptId === id);
   for (const 键 of [...直.keys()]) {
     const 见 = new Set([键]);
     for (let p = org.部门.get(键)?.parentId; p && !见.has(p) && org.部门.has(p); p = org.部门.get(p)?.parentId) {

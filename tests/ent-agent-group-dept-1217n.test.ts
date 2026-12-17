@@ -100,7 +100,21 @@ describe("1217n 审后修：多级部门 / 停用账号 / 身份范围 / 上级�
     expect(表["（已停用账号）"].条数).toBe(4);
     expect(表["（无部门）"]).toBeUndefined();
     expect(表["乙战队"].条数).toBe(期望((i) => i % 2 === 1) - 4);
+    expect(Object.values(表).reduce((a, r) => a + r.条数, 0)).toBe(d.总数);
     expect(String(d.部门汇总说明)).toContain("当前部门");
+  });
+  it("教练有名单：名单外的实线下属所在祖先部门名不出现", async () => {
+    await raw.entDept.create({ data: { id: "d_a1", name: "甲一组", parentId: "d_a", sort: 0 } });
+    await raw.entDept.create({ data: { id: "d_b1", name: "乙一组", parentId: "d_b", sort: 0 } });
+    await raw.user.create({ data: { id: "gd_coach", email: "gd_coach@x.com", name: "教", password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: "gd_coach", bizRole: "coach" } });
+    await raw.entMember.update({ where: { userId: 编(0) }, data: { deptId: "d_a1" } });
+    await raw.entMember.update({ where: { userId: 编(1) }, data: { deptId: "d_b1", managerId: "gd_coach" } }); // 实线下属但不在名单
+    await raw.setting.createMany({ data: [{ key: 教练范围开关key, value: "true" }, { key: 教练范围名单key, value: JSON.stringify({ gd_coach: [编(0)] }) }] });
+    刷();
+    const 表 = 汇表(await 跑(分组销售, "gd_coach"));
+    expect(JSON.stringify(表)).not.toContain("乙");
+    expect(表["甲一组"].条数).toBe(1);
   });
   it("销售管理：范围内看得到的部门才补祖先；上级部门（范围外）不出名", async () => {
     await raw.entDept.create({ data: { id: "d_a1", name: "甲一组", parentId: "d_a", sort: 0 } });
@@ -134,12 +148,25 @@ describe("1217n 审后修：多级部门 / 停用账号 / 身份范围 / 上级�
     expect(上级.按部门汇总).toBeUndefined();
     expect(JSON.stringify(上级)).not.toContain("乙战队");
   });
-  it("分组被截断时：说明与部门汇总排在分组前面，summary 写「前 N 组（共 M 组）」", async () => {
+  it("按人分组：说明与部门汇总排在分组前面，额外可见也在分组前面", async () => {
     const d = await 跑({ 表: "客户", 条件: [], 分组: "销售负责人" });
     const 键 = Object.keys(d);
     expect(键.indexOf("按部门汇总")).toBeLessThan(键.indexOf("分组"));
     expect(键.indexOf("部门汇总说明")).toBeLessThan(键.indexOf("分组"));
     const { 分组人数上限 } = await import("@/lib/agent/group-dept");
     expect(分组人数上限).toBe(200);
+  });
+  it("非人型列分组且组数 > 20：真截断，带「分组被截断」，summary 写「前 20 组（共 M 组）」", async () => {
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+    const ctx = { userId: 老板, userName: "我", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never;
+    const r = await 以谁的身份(老板, () => TOOLS.find((x) => x.name === "query_records")!.run({ 表: "客户", 条件: [], 分组: "姓名" }, ctx));
+    const d = r.data as Record<string, unknown>;
+    const 总组数 = (期望(() => true));
+    expect(d.分组被截断).toBeDefined();
+    expect((d.分组 as unknown[]).length).toBe(20);
+    expect(r.summary).toContain(`前 20 组（共 ${总组数} 组）`);
+    const 键 = Object.keys(d);
+    expect(键.indexOf("分组被截断")).toBeLessThan(键.indexOf("分组"));
   });
 });
