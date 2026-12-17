@@ -235,7 +235,6 @@
       "src/lib/enterprise/dupe-ledger.ts": "464c1c4d45f3b937",
       "src/lib/enterprise/edit-perm-table.ts": "e9a55992b276f925",
       "src/lib/enterprise/edit-perm.ts": "ef70b7697f4ef367",
-      "src/lib/enterprise/feishu-summary.ts": "259a20c279aec222",
       "src/lib/enterprise/field-perm-table.ts": "a4f86a6417242c54",
       "src/lib/enterprise/field-perm.ts": "ce4dac65eda95978",
       "src/lib/enterprise/flow-line-core.ts": "eed4a722e025164c",

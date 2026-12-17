@@ -8,7 +8,7 @@
  *   - 「写入前确认」开关（home-paste-confirm-first，与首页同一个）开着 = 不直写，认出唯一的也进待挑页，候选就是那一位。直读 读能力开关，不经授权层。
  * 功能开关沿用 feishu-inbound（入口）+ home-paste-direct-write（认客户里判）。不看日期。
  */
-import { 重算未计入话 } from "./feishu-short-raw"; import { 出总结, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
+import { 重算未计入话 } from "./feishu-short-raw"; import { 出总结, 带我方, 总结文of, 按总结文组, type 总结依赖, type 总结结果 } from "./feishu-summary";
 import { prisma } from "@/lib/prisma";
 import { getBusiness } from "@/lib/business";
 import { 代某人跑, type SessionUser } from "@/lib/auth";
@@ -307,7 +307,7 @@ export async function 处理入站消息(
           ? await (依赖.定客户 ?? 按昵称定客户)({ 条: 取.微信.条 ?? null, 我: { id: 我.id, name: 我.name }, 发送人号: 行.senderExternalId }).catch((): 定客户结果 => ({ 种: "不定" }))
           : { 种: "不定" };
         const 定客户 = 定.种 === "唯一" ? { id: 定.客户id, 名: 定.客户名 } : null;
-        const 总结待 = 出总结(取.text, 依赖.总结).catch((): 总结结果 => ({ 种: "失败" })); // 收到就总结（只总结、不带工具），和出卡并行
+        const 总结待 = 出总结(取.text, 带我方(依赖.总结, 我)).catch((): 总结结果 => ({ 种: "失败" })); // 收到就总结（只总结、不带工具），和出卡并行
         const 出原 = await (依赖.出卡 ?? 默认出卡)({ 文: 取.text, 我, 围: !!取.微信, ...(定客户 ? { 客户: 定客户 } : {}) }).catch(
           (e: unknown) => {
             进度.AI出错 = true; // 出卡这一步还没写任何东西：回执照实说「没跑完、没写入」
