@@ -27,7 +27,7 @@ import { 兜底卡 } from "./feishu-receipt-names";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
-import { 没读出占位句 } from "./feishu-raw-note";
+import { 没读出占位句, 显示原因 } from "./feishu-raw-note";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -174,7 +174,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
-    原因: r.status === "confirmed" ? "" : 草稿们.get(r.id)?.原因 ?? "", // 已写入的不再挂「上一次没写成」这类待写时的说明
+    原因: r.status === "confirmed" ? "" : 显示原因(草稿们.get(r.id)?.原因 ?? "", 附们of(r.draftJson).length > 0), // 已写入的不再挂「上一次没写成」这类待写时的说明
     候选: (草稿们.get(r.id)?.候选 ?? []).map((i) => 候选表.get(i)).filter((x): x is { id: string; name: string; 编号?: string } => Boolean(x)),
     能挑: r.status === "draft" && r.senderExternalId !== null && 是本人的(r, 判, me.id) && (Boolean(草稿们.get(r.id)?.文) || 附们of(r.draftJson).length > 0),
     能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,

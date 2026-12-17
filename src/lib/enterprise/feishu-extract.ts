@@ -16,6 +16,7 @@ import { 入站凭据, 飞书租户令牌 } from "./feishu-push";
 import { 压缩包上限字节, 开微信压缩包, 解析聊天记录, 识别图片们, 拼文, 附件清单, 消息条数上限, type 微信条 } from "./wechat-zip";
 import { 开暂存, 清暂存, 读暂存字节, 暂存根 } from "./feishu-attach";
 import { 附件上限字节 } from "@/lib/attachment-rules";
+import { 原件留下话 } from "./feishu-raw-note";
 
 export type 飞书子消息 = { id: string; 类型: string; 内容: string; 发送人: string; 上级: string | null };
 export type 飞书接口 = {
@@ -213,7 +214,8 @@ export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附
   }
   return { 附, 没存 };
 }
-const 带附 = (r: { 附: 微信附项[]; 没存: { 名: string; 原因: string }[] }) => ({ ...(r.附.length ? { 附: r.附 } : {}), ...(r.没存.length ? { 没存: r.没存 } : {}) });
+/** 原件已落暂存的，原因统一换成「没读出文字，原件已留下，请挑客户写入」（1217e）；没留下的（没存）不动原来的原因 */
+const 带附 = (r: { 附: 微信附项[]; 没存: { 名: string; 原因: string }[] }) => ({ ...(r.附.length ? { 原因: 原件留下话, 附: r.附 } : {}), ...(r.没存.length ? { 没存: r.没存 } : {}) });
 /** 富文本里夹的图：image_key 逐个取（最多 9 张），取不下来的写进「没存」 */
 function 富文本图们(内容: Record<string, unknown>): string[] {
   const 出: string[] = [];
@@ -286,7 +288,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       const 字 = 图 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       // 单发的图：原图先落暂存（识不出字也留），挑了客户写入后挂附件。合并转发里的子图不留（额 有值）
       const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图 }]) : null;
-      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, 原因: 没认出图话, ...(留 ? 带附(留) : {}) };
+      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, ...(留 ? 带附(留) : {}), 原因: 没认出图话 }; // 单发图没认出字：旧用例钉着这句，不在本单点名范围，照旧
     }
     case "file": {
       const 名 = 有值(c.file_name) ? c.file_name : "";

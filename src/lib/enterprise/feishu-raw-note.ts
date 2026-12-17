@@ -13,3 +13,11 @@ export function 去占位句(内容: string | null | undefined): string | null |
   const 去头 = 净.startsWith(没读出占位句) ? 净.slice(没读出占位句.length) : 净;
   return 去头.split("\n").filter((行) => 行.trim() !== 没读出占位句).join("\n").trim();
 }
+
+/** 没读出文字、但原件已留下：页上、卡片、回执说同一个意思（回执另带「请到『飞书消息』页」，见 feishu-receipt-text 的 回执原件留下话）。原件没留下的（太大、取不下来）不用这句 */
+export const 原件留下话 = "没读出文字，原件已留下，请挑客户写入";
+/** 旧行里存着的老提示（不支持的文件 / 编码不支持；单发图「没认出字」那句本单不动）：原件其实已留下时，显示换成上面那句；不改库里的数据 */
+const 老提示 = /复制成文字发过来/;
+export function 显示原因(原因: string, 有原件: boolean): string {
+  return 有原件 && !原因.includes("过大") && 老提示.test(原因) ? 原件留下话 : 原因; // 过大 = 原件没留下，照旧
+}
