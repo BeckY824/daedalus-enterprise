@@ -216,6 +216,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-settle-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .proj-settle-form label { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-muted); }
 .proj-settle-form .ant-input-number, .proj-settle-form .ant-input-affix-wrapper { width: 100%; }
+.proj-settle-formula { overflow-wrap: anywhere; font-size: var(--fs-note); }
 .proj-settle-empty { color: var(--empty-fg); }
 .proj-settle-by { margin-left: 8px; color: var(--text-muted); }
 .proj-settle-acts { flex-wrap: wrap; gap: 8px; }

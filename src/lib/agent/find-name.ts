@@ -14,6 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
+import { 教练用户where } from "./coach-people";
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
@@ -140,7 +141,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     片段
       ? Promise.resolve([] as { name: string; title: string | null; role: string; active: boolean }[])
       : prisma.user.findMany({
-          where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
+          where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(法.我 ? await 教练用户where(法.我) : {}) }, // 设了名单的教练只找得到名单里的同事（T-0528）
           take: 每表最多,
           select: { name: true, title: true, role: true, active: true },
         }),

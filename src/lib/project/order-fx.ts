@@ -3,6 +3,7 @@
  * 口径：进订单那天一单取一次（按币种一行）；没有率的不进合计、不按 1:1 混；人民币不折。回款汇率（款到日）是另一套，见 payment-fx.ts，这里只复用它的折算和文案。
  */
 import { 默认币种 } from "@/lib/currency";
+import { 最多往前天数 } from "@/lib/fx/rate";
 import { 折人民币, 没率话, 手填下限, 手填上限, 率字, 月日 } from "./payment-fx";
 
 export type 赢单汇率行 = {
@@ -30,6 +31,22 @@ export const 手录原因上限 = 200;
 export const 汇率变了话 = "页面上的汇率已经变了，刷新后再确认";
 export const 没取到话 = "汇率未取到，请稍后重试，或在这里手动录汇率和原因";
 export const 不知哪天话 = "不知道哪天进的订单，请手动录";
+/**
+ * 点「重取」没取到时页面上说的那句（1218A T-0508①）：按服务端回的原因说，不再一律说「还没公布」——
+ * 连不上 / 超时 / 来源格式变了，说「还没公布」会让人白等。没给原因（老回包）= 原来那句。录法 = 订单写「直接录」、回款写「手填」
+ */
+export function 取不到话(原因: string | undefined, 录法: string = "直接录"): string {
+  const 尾 = `，或者${录法}`;
+  switch (原因) {
+    case "network": case "timeout": return `连不上汇率来源（外汇交易中心中间价），请检查服务器的外网后再取${尾}`;
+    case "bad_format": return `汇率来源返回的内容和预期不一样，暂时没法自动取，请${录法}并告知开发`;
+    case "unsupported_currency": return `汇率来源没有这个币种的中间价，请${录法}`;
+    case "no_quote_in_window": return `往前 ${最多往前天数} 天都查不到这个币种的中间价，请${录法}`;
+    case "out_of_range": return `取到的汇率数值不合理，已丢弃，请${录法}`;
+    case "bad_input": return `币种或日期写法不对，没法自动取，请${录法}`;
+    default: return `这个日期的汇率还没公布，晚点再取${尾}`;
+  }
+}
 /** 手录的和自动取到的差 20% 以上 */
 export const 差得多吗 = (手录: number, 自动: number): boolean => 自动 > 0 && Math.abs(手录 - 自动) / 自动 >= 0.2;
 
