@@ -72,8 +72,10 @@ export function 分类条件(分类: string | null | undefined) {
 
 export async function 列附件(db: PrismaClient, 挂在: 归属, 目录 = 附件目录(), 分类?: string | null): Promise<附件[]> {
   // 项目附件列表不带回款凭证 / 发票附件（它们另有鉴权，见 lib/project/proof-db.ts）；没有凭证附件时这两个条件恒真
-  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null } : {}), ...分类条件(分类) }, orderBy: { createdAt: "asc" }, select: 选列 });
-  return 行们.map((r) => 给界面(r, 目录));
+  const 行们 = await db.attachment.findMany({ where: { ...挂在, ...("projectId" in 挂在 ? { paymentId: null, invoiceId: null } : {}), ...分类条件(分类) }, orderBy: { createdAt: "asc" }, select: { ...选列, sha256: true } });
+  // T-0505：只有项目附件多带内容指纹（浏览器重试前按内容认是不是已经传上了）；别的挂法返回内容不变
+  const 项目 = "projectId" in 挂在;
+  return 行们.map(({ sha256, ...r }) => ({ ...给界面(r, 目录), ...(项目 ? { sha256 } : {}) }));
 }
 
 /** 先写临时文件、改名到位，再插行；插行失败把文件删掉 */
