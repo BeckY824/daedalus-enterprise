@@ -1,0 +1,94 @@
+/**
+ * T-0528 首页 AI 里「人员 / 部门类」查询对设了名单的销售教练收窄（E-1361、E-1381）。
+ *
+ * 名单的判定不另写，全用 coach-scope.ts 的 教练范围人们（含名单里的「部门项」已展开）；这里只管 AI 查询怎么用它：
+ *  - 同事、组织成员两张表、list_users、find_person 的同事一栏：只给 名单里的人 + 教练自己，名单外的人不出姓名；
+ *  - 组织成员表按「部门」筛：部门含下级（原来只认直属，事业部下面还有小组时答 0）；只对收窄中的教练生效，别的角色不变；
+ *  - 组织成员表按「业务角色」筛：库里存的是 "coach,sales_mgr" 这样的英文串，模型传「销售管理」或 sales_mgr 用「等于」对不上，
+ *    收窄中的教练改成按角色词整词匹配（中文名、英文键都认）；别的角色不变。
+ * 纯函数（不碰库），调用方先取好组织。
+ */
+import type { 组织 } from "../enterprise/org-core";
+import { 权限组织 } from "../enterprise/org";
+import { 分片 } from "@/lib/sql-chunk";
+import { 教练范围人们 } from "../enterprise/coach-scope";
+import { 角色名 } from "@/lib/sync/dept-policy";
+import type { 条件, 查询规格 } from "./query";
+
+/** 收窄中的教练能看到哪些人（名单里的人 + 自己）；null = 不收窄 */
+export function 教练可见人们(org: 组织 | null | undefined, id: string): string[] | null {
+  const 带 = 教练范围人们(org, id);
+  return 带 ? [...new Set([...带, id])] : null;
+}
+
+/** 这几个部门及其所有下级部门的 id（成环也不会死循环） */
+export function 部门含下级(org: 组织 | null, 根们: readonly string[]): string[] {
+  if (!org) return [...根们];
+  const 下 = new Set(根们);
+  for (let 加 = true; 加;) {
+    加 = false;
+    for (const d of org.部门.values()) if (d.parentId && 下.has(d.parentId) && !下.has(d.id)) { 下.add(d.id); 加 = true; }
+  }
+  return [...下];
+}
+
+/** 某列在这批 id 里：过 999 个也不会报 P2029（分段 OR） */
+function 按ids(列: string, ids: readonly string[]): Record<string, unknown> {
+  const 或: Record<string, unknown>[] = [];
+  for (const 段 of 分片(ids)) 或.push({ [列]: { in: 段 } });
+  return { OR: 或 };
+}
+
+/** 同事表 / 组织成员表上叠的条件；别的表 null */
+export function 人员收窄where(表: string, 可见: readonly string[]): Record<string, unknown> | null {
+  const 列 = 表 === "同事" ? "id" : 表 === "组织成员" ? "userId" : null;
+  return 列 ? 按ids(列, 可见) : null;
+}
+
+const 角色别名: Record<string, string> = { 销售负责人: "sales_mgr", 销售主管: "sales_mgr", 销售经理: "sales_mgr", 销售: "sales" };
+const 认角色 = (v: string): string | null => {
+  const s = v.trim();
+  if (s in 角色名) return s;
+  const 中 = Object.entries(角色名).find(([, n]) => n === s)?.[0];
+  return 中 ?? 角色别名[s] ?? null;
+};
+/** 业务角色列是逗号串：整词匹配某个角色 */
+const 含角色 = (k: string) => ({ OR: [{ bizRole: k }, { bizRole: { startsWith: `${k},` } }, { bizRole: { endsWith: `,${k}` } }, { bizRole: { contains: `,${k},` } }] });
+
+/**
+ * 把「组织成员」表上对业务角色的 等于 / 属于 / 不等于 条件拆出来改成整词匹配：返回去掉这些条件后的规格 + 要叠的 where。
+ * 值里有认不出的角色词就整条原样留着（走原来的写法，不瞎猜）。
+ */
+export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; 叠: Record<string, unknown>[] } {
+  if (规格.表 !== "组织成员") return { 规格, 叠: [] };
+  const 叠: Record<string, unknown>[] = [];
+  const 留: 条件[] = [];
+  for (const c of 规格.条件) {
+    if (c.字段 !== "业务角色" || !["等于", "属于", "不等于"].includes(c.运算) || c.值 == null) { 留.push(c); continue; }
+    const 键们 = (Array.isArray(c.值) ? c.值 : [String(c.值)]).map((v) => 认角色(String(v)));
+    if (键们.some((k) => !k)) { 留.push(c); continue; }
+    const 中 = { OR: (键们 as string[]).map(含角色) };
+    叠.push(c.运算 === "不等于" ? { NOT: 中 } : 中);
+  }
+  return { 规格: { ...规格, 条件: 留 }, 叠 };
+}
+
+/** query_records 入口一次算好：收窄中的教练 → 改写后的规格 + 要叠的 where + 可见人们；不收窄 null */
+export async function 教练查询收窄(id: string, 规格: 查询规格): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见: string[] } | null> {
+  const 可见 = 教练可见人们(await 权限组织(), id);
+  if (!可见) return null;
+  const 收 = 人员收窄where(规格.表, 可见);
+  const 拆 = 拆角色条件(规格);
+  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...拆.叠], 可见 };
+}
+
+/** list_users 用：收窄中的教练只列名单里的人 + 自己；别的人给空对象（展开进 where） */
+export async function 教练用户where(id: string): Promise<Record<string, unknown>> {
+  const 可见 = 教练可见人们(await 权限组织(), id);
+  return 可见 ? 按ids("id", 可见) : {};
+}
+
+/** 收窄中的教练按部门名查人：部门含下级；别的人原样 */
+export async function 教练部门们(教练中: boolean, ids: string[]): Promise<string[]> {
+  return 教练中 ? 部门含下级(await 权限组织(), ids) : ids;
+}
