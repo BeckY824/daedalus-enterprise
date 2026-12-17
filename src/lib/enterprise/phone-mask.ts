@@ -35,6 +35,9 @@ export async function 号码脱敏器(userId?: string): Promise<<T extends strin
   return <T extends string | null>(p: T): T => (藏 && p ? (maskPhone(p) as T) : p);
 }
 
+/** 一律打码的出口（只因市场下级建过项目才看得到的客户，不看角色电话权限） */
+export const 藏全部号 = <T extends string | null>(p: T): T => (p ? (maskPhone(p) as T) : p);
+
 // ———— 公海客户的号码（E-628 三）————
 export type 号码出口 = <T extends string | null>(p: T) => T;
 

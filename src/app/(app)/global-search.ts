@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
 import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
@@ -50,7 +50,7 @@ async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项�
     const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: 跳, take: 项目批量, select });
     // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
     const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
-    for (const p of 批) if (出.length < 每组上限 && !市场挡.has(p.id) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p);
+    for (const p of 批) if (出.length < 每组上限 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
     if (批.length < 项目批量) break;
   }
   return 出;

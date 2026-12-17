@@ -39,7 +39,7 @@ import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练�
 import { 读已结项转手 } from "./coach-scope-closed";
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
-import { 写集合of, 条线并市管 } from "./offboard-view";
+import { 写集合of, 条线并市管 } from "./offboard-scope"; import { 市管才看得到的客户 } from "./market-built-only";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
@@ -398,8 +398,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     for (const c of 那些) if (!看得到(c, 写) && !c.projects.some((p) => 写.includes(p.ownerId))) 线建只读.add(c.id);
     带条线 = { 条线建的: { 项目: 本线建的项目条件(条线), 客户: 那些.length > 组员名单上限 ? null : 那些.map((c) => c.id), 客户条件: 本线建的客户条件(条线) } };
   }
-  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责（不在自己和下属名下）、不在公海的客户。市场成员那条（市场相关客户）已含创建人，不重复；
-  // 没设业务角色的在上面已经没权限。名单算好带下来（同组员客户）；过上限是 null，退回按关联写的条件，裸 SQL 快路走回 Prisma
+  // 创建人只读（E-602 / F-058）：自己创建、现由别人负责（不在自己和下属名下）、不在公海的客户。市场成员那条（市场相关客户）已含创建人，不重复；没设业务角色的在上面已经没权限。名单算好带下来（同组员客户）；过上限是 null，退回按关联写的条件，裸 SQL 快路走回 Prisma
   const 创建只读 = new Set<string>();
   let 带创建: { 创建人客户?: 创建人客户读 } = {};
   if (!市场.includes(id)) {
@@ -409,6 +408,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
     if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !自己负责.has(c) && !组员只读.has(c) && !线建只读.has(c))) } };
   }
+  const 市管仅 = 线建只读.size && 类别.has("市场管理") ? await 市管才看得到的客户(db, org, id, 线建只读, new Set([...组员只读, ...创建只读])) : new Set<string>(); // 只因市场下级建过项目才看得到：号码藏、沟通只给本人记的
   if (!兼线 && !范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
@@ -463,7 +463,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
   const 话 = 兼线 ? 管理员同事只读话 : 兼看全部({ id }, org) ? (是兼管理员({ id }, org) ? 管理员同事只读话 : 教练同事只读话) : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
-    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索,
+    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索, ...(市管仅.size ? { 市管建仅: 市管仅 } : {}),
     ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),

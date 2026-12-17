@@ -37,7 +37,7 @@ import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
-import { 停用下属的项目原上级可看 } from "./offboard-view"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
+import { 停用下属的项目原上级可看 } from "./offboard-scope"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
 import { 找条线总管理 } from "./tri-state-people";

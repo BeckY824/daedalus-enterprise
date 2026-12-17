@@ -18,6 +18,7 @@ import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 仅市管建项目看得到的 } from "./market-built-only";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
@@ -250,6 +251,8 @@ export async function 客户页可见项目ids(me: { id: string; role?: string }
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
+/** 只给本人记的那批：创建人只读的 + 只因市场下级建过项目才看得到的（T-0527）；不挂项目的老沟通也一样不露 */
+const 仅创建或市管 = async (ids: readonly string[]) => new Set([...(await 仅创建人看得到的(defaultClient, [...new Set(ids)])), ...(await 仅市管建项目看得到的(defaultClient, [...new Set(ids)]))]);
 export const 一句字数 = 300;
 
 /**
@@ -281,7 +284,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const 今 = Date.now();
   const 全 = await 看全部(() => prisma.followUp.findMany(取法));
   // 只因创建人身份看得到的客户（E-602 / E-613）：最近那一句是别人记的就不给（只留 lastFollowAt 时间），本人记的给，同市场那条（P-看-20）
-  const 仅创建 = await 仅创建人看得到的(defaultClient, [...new Set(全.map((f) => f.customerId))]);
+  const 仅创建 = await 仅创建或市管(全.map((f) => f.customerId));
   const 最近 = new Map<string, (typeof 全)[number]>();
   // 同号再次录入的系统留痕不续最近跟进（same-number-mark.ts），句子也跳过它，和 lastFollowAt 对得上；读回来再滤，不改句子（计划钉在 perf-85k-indexes）
   for (const f of 全) if (f.occurredAt.getTime() <= 今 && !是同号留痕(f.title) && !最近.has(f.customerId)) 最近.set(f.customerId, f);
@@ -417,7 +420,7 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
-  const 仅创建 = (await 仅创建人看得到的(defaultClient, [customerId])).size > 0;
+  const 仅创建 = (await 仅创建或市管([customerId])).size > 0;
   const 市场全看 = 我 ? await 是市场创建全看客户(我.id, customerId) : false;
   if (仅创建 && !我) return { rows: [], hasMore: false };
   const 非导入ids = 市场全看 ? await 客户非导入跟进ids(customerId) : [];
