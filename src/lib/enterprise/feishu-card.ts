@@ -161,13 +161,14 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     ...(x.可再总结 ? [再总结钮] : []),
+    说明("也可以直接回复客户名"),
     说明(x.收到),
     ...没存行(x.没存),
     ...语音行(x.语音),
   ]);
 }
 
-export function 卡_写前确认(x: { 客户名: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean }): 卡片 {
+export function 卡_写前确认(x: { 客户名: string; 记忆话?: string; 项目?: 项目判; 项目链接?: string | null; 要点?: string; 项们: 勾选项[]; 语音?: { 段数: number; 总秒: number }; 没存?: { 名: string; 原因: string }[]; 可再总结?: boolean }): 卡片 {
   return 控长((上限) => 造写前确认(x, 上限));
 }
 function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: number): 卡片 {
@@ -179,6 +180,7 @@ function 造写前确认(x: Parameters<typeof 卡_写前确认>[0], 点上限: n
       : [{ tag: "button", name: "write", type: "primary", form_action_type: "submit", text: 纯("写入"), behaviors: 回调({ act: "write", ...(项?.种 === "单个" && 项.项目id && 项.出卡于 !== undefined ? { v: 项.出卡于, p: 项.项目id } : {}) }) }];
   return 壳(头("blue", "认出了客户，要写入吗"), [
     文本(`认出是 ${x.客户名}，要写入吗？`),
+    ...(x.记忆话 ? [文本(x.记忆话)] : []),
     ...(项?.种 === "单个" ? [文本(`将记到项目：${项.项目名}`)] : []),
     ...(项?.种 === "多个" ? [文本(`这位客户有 ${项.选.项们.length + 项.选.更多} 个在推项目，请点一个，这条记到哪个项目：`)] : []),
     ...(项?.种 === "不能" && 项.话 ? [文本(项.话)] : []),

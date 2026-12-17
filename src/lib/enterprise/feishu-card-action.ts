@@ -21,7 +21,7 @@ import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
-import { 标上次选的, 读上次选的 } from "./feishu-pick-hints";
+import { 标上次选的, 读上次选的, 读否认们 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
@@ -150,6 +150,15 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
     return { 响应: 吐(t, c), ...(抢.原因 === "已处理过" ? { 后台: 补刷() } : {}) };
   }
   const 抢 = 抢结果.抢;
+  // 抢到锁后用重读的态再核一次「动作对模式」「候选序号」「点.v === 选版」：上面那次核的是抢锁前的草稿，
+  // 期间若飞书里回了客户名（换卡 / 换候选）或页面改了，旧按钮的序号会对着新候选写给别的客户。对不上 = 放锁、什么都不动
+  const 重读草 = 读草稿(抢.行.draftJson);
+  const 对得上 = 动作对模式[点.act]?.includes(抢.态.模式) && (点.act !== "pick" || (点.i !== null && 点.i >= 0 && 点.i < Math.min(5, 重读草?.候选.length ?? 0) && 点.v === (抢.态.选版 ?? null)));
+  if (!对得上) {
+    await 存态持锁(行.id, 去忙(抢.态), 抢.态.忙主).catch(() => false);
+    const 新态 = 去忙(抢.态);
+    return { 响应: 吐("warning", "这张卡已变动，请看最新的卡片"), 后台: 更新卡(新态, 画卡(新态, await 以谁的身份(我.id, () => 候选名们(行.id, 新态, 我!)), 搜索页链接()), 依赖).then(() => {}) };
+  }
   return 代某人跑(我, () =>
     以谁的身份(我.id, async () => {
       let 核: 核结果;
@@ -396,7 +405,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉）
       let 底 = 行.draftJson, 换 = 0;
       for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
-        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态 }) } })).count;
+        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态, ...(行.customerId ? { 否认: [...new Set([...读否认们(底), 行.customerId])] } : {}) }) } })).count;
         if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
       }
       if (换 === 0) return { 败: 页面在写话 };
@@ -549,9 +558,10 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
 
 
 export const 去项目 = (态: 卡片态): 卡片态 => {
-  const { 项目: _p, 记到项目: _q, ...余 } = 态;
+  const { 项目: _p, 记到项目: _q, 记忆话: _r, ...余 } = 态;
   void _p;
   void _q;
+  void _r;
   return 余 as 卡片态;
 };
 
