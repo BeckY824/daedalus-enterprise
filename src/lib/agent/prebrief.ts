@@ -20,7 +20,8 @@ import type { Prisma } from "@/generated/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
-import { 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 看全部 } from "@/lib/team-scope";
+import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { chatJSON, llmEnabled } from "@/lib/llm";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
@@ -268,7 +269,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
   // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
-  const 仅创建 = 企业 && (await 仅创建人看得到的(defaultClient, [cid])).size > 0;
+  const 仅创建 = 企业 && (await 仅创建或市管(defaultClient, [cid])).size > 0;
   const 项目线 = 项目本体 ? [{ projectNode: null }, { projectNode: { projectId: 项目本体.id } }] : null;
   const customer = await prisma.customer.findUnique({
     where: { id: cid },

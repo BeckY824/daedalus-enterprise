@@ -14,7 +14,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 字段权限of } from "./field-perm";
 import { 企业版 } from "./switch";
 import { maskPhone } from "@/lib/utils";
-import { prisma } from "@/lib/prisma";
+import { prisma, defaultClient } from "@/lib/prisma";
 import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 逐个号码, 逐个微信号 } from "./notice-mask";
 
@@ -33,6 +33,18 @@ export async function 号码脱敏器(userId?: string): Promise<<T extends strin
   const 放行 = await 兼教练放行号码(userId);
   if (放行) return <T extends string | null>(p: T): T => (p && (藏 || !放行.has(p)) ? (maskPhone(p) as T) : p);
   return <T extends string | null>(p: T): T => (藏 && p ? (maskPhone(p) as T) : p);
+}
+
+/**
+ * 按客户版：这批客户里只因市场下级（含隔级）建过项目才看得到的（T-0527），号码一律藏（不看角色电话权限）；其余照 号码脱敏器。
+ * 返回 (客户id) => 出口；没带客户 id（或不在这批里）按原脱敏器。客户号码的出口（列表、搜索、导出、详情、AI、选客户……）都过它，不再直接用 号码脱敏器()
+ */
+export async function 号码脱敏器按客户(ids: readonly string[], userId?: string): Promise<(customerId: string | null | undefined) => 号码出口> {
+  const 基础 = await 号码脱敏器(userId);
+  if (!ids.length) return () => 基础 as 号码出口;
+  const { 仅市管建项目看得到的 } = await import("./market-built-scope");
+  const 仅 = await 仅市管建项目看得到的(defaultClient, [...new Set(ids)]);
+  return (cid) => (cid && 仅.has(cid) ? 藏全部号 : 基础) as 号码出口;
 }
 
 /** 一律打码的出口（只因市场下级建过项目才看得到的客户，不看角色电话权限） */

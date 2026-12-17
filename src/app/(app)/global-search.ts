@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
-import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -63,7 +63,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   if (!词 || 词.length < 2) return 空;
   // 设置那一组：身份判定同设置页（设置范围of）；全局搜索只在企业版项目模式开着时挂，项目模式按开着算
   const 设置 = 全局设置命中(词, 设置范围of(me, await 权限组织(), true), true, 生效能力of(), 结算开着());
-  const [客户条件, 藏号, 号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 号码脱敏器(me.id), 读市场身份(me.id)]);
+  const [客户条件, 藏号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 读市场身份(me.id)]);
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
@@ -94,6 +94,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
   // 搜索比对仍用原值。显示时：联系人号码、以及整串是号码的客户名 / 项目名，按在不在公海打码
+  const 号 = await 号码脱敏器按客户(联系人们.map((c) => c.customerId), me.id); // 只因市场下级建过项目才看得到的客户，联系人号码一律藏（T-0527）
   const 公海客户 = await 在公海的客户们([
     ...联系人们.map((c) => c.customerId),
     ...客户们.map((c) => c.id),
@@ -124,7 +125,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       去: 链.get(p.id) ?? `/projects/${p.id}`,
     })),
     // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号(c.customerId), 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
     设置,
   };
 }

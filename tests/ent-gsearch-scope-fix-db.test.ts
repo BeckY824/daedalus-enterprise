@@ -20,7 +20,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-only";
+import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 客户沟通汇总, 列表最近一句们 } from "@/lib/enterprise/customer-follow-feed";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
