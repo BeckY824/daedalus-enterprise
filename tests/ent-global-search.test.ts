@@ -32,6 +32,8 @@ vi.mock("@/lib/prisma", async () => {
 import { defaultClient as raw } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 能编辑项目, 能转让项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 全局搜索, 最近客户, type 全局搜索结果 } from "@/app/(app)/global-search";
 
 const 销售A = "gs_a";
@@ -43,6 +45,7 @@ const 只读 = "gs_ro";
 const 市场 = "gs_mk";
 const 停用的 = "gs_gone";
 const 链外同事 = "gs_far";
+const 链外停用 = "gs_gone_far";
 
 const 搜 = (id: string, q: string, role = "SALES") => {
   登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role };
@@ -72,8 +75,10 @@ beforeAll(async () => {
   // 停用的下属（上级链里留着、数据层读得到）和链外同事：销售管理搜项目时，详情进不去的不能露项目名 / 客户名
   await raw.user.create({ data: { id: 停用的, email: `${停用的}@x.com`, name: 停用的, password: "x", role: "SALES", active: false } });
   await raw.user.create({ data: { id: 链外同事, email: `${链外同事}@x.com`, name: 链外同事, password: "x", role: "SALES" } });
-  await raw.entMember.createMany({ data: [{ userId: 停用的, managerId: 上级 }, { userId: 链外同事 }] });
-  for (const [人, 标] of [[停用的, "停用"], [链外同事, "链外"], [销售A, "链内"]] as const) {
+  // 链外停用账号：他停用前的上级是销售 B（不在销售管理的写集合内）
+  await raw.user.create({ data: { id: 链外停用, email: `${链外停用}@x.com`, name: 链外停用, password: "x", role: "SALES", active: false } });
+  await raw.entMember.createMany({ data: [{ userId: 停用的, managerId: 上级 }, { userId: 链外同事 }, { userId: 链外停用, managerId: 销售B }] });
+  for (const [人, 标] of [[停用的, "停用"], [链外同事, "链外"], [销售A, "链内"], [链外停用, "链外停用"]] as const) {
     const c = (await raw.customer.create({ data: { name: `QZ范围-${标}公司`, phone: `1380000${标.length}${人.length}0`, salesOwnerId: 人 } })).id;
     await raw.project.create({ data: { customerId: c, ownerId: 人, creatorId: 人, name: `QZ范围-${标}项目`, phase: "商机", node: "明确需求" } });
   }
@@ -132,14 +137,42 @@ describe("全局搜索按角色限定范围（U-项目-04）", () => {
     expect(名字们(await 搜(上级, "QA搜索"))).toEqual(只有甲);
   });
 
-  it("销售管理只搜得到链内下属的项目：链外同事、已停用下属的项目与客户名都不露（点开是无权查看）", async () => {
+  it("销售管理：停用下属（离职上级是他）的项目搜得到；在职链外同事、链外停用账号（离职上级不是他）的搜不到", async () => {
     const r = await 搜(上级, "QZ范围");
-    expect(r.项目.map((x) => x.name)).toEqual(["QZ范围-链内项目"]);
-    expect(JSON.stringify(r.项目)).not.toMatch(/链外|停用/);
+    expect(r.项目.map((x) => x.name).sort()).toEqual(["QZ范围-停用项目", "QZ范围-链内项目"]);
+    expect(JSON.stringify(r.项目)).not.toMatch(/链外/);
   });
 
-  it("总管理员搜得到链外、停用下属的项目", async () => {
-    expect((await 搜(老板, "QZ范围", "ADMIN")).项目.map((x) => x.name).sort()).toEqual(["QZ范围-停用项目", "QZ范围-链内项目", "QZ范围-链外项目"]);
+  it("停用下属的项目：原上级点开只读能看（能看项目），不能编辑、不能转让；链外的看不到", async () => {
+    const org = await 权限组织();
+    const 行 = async (名: string) => { const p = await raw.project.findFirstOrThrow({ where: { name: 名 }, select: { id: true, name: true, ...权限项目选 } }); return 带已加入(p); };
+    const 停 = await 行("QZ范围-停用项目");
+    expect(能看项目({ id: 上级 }, 停, org)).toBe(true);
+    expect(能编辑项目({ id: 上级 }, 停, org)).toBe(false);
+    expect(能转让项目({ id: 上级 }, 停, org)).toBe(false);
+    expect(能看项目({ id: 上级 }, await 行("QZ范围-链外停用项目"), org)).toBe(false);
+    expect(能看项目({ id: 上级 }, await 行("QZ范围-链外项目"), org)).toBe(false);
+    // 销售 B（不是他的上级）看不到停用下属的；销售 A 也看不到
+    expect(能看项目({ id: 销售B }, 停, org)).toBe(false);
+    expect(能看项目({ id: 销售A }, 停, org)).toBe(false);
+  });
+
+  it("总管理员搜得到链外、停用下属、链外停用账号的项目", async () => {
+    expect((await 搜(老板, "QZ范围", "ADMIN")).项目.map((x) => x.name).sort()).toEqual(["QZ范围-停用项目", "QZ范围-链内项目", "QZ范围-链外停用项目", "QZ范围-链外项目"]);
+  });
+
+  it("凑不满场景：30 个判不过的排在前面、2 个能看的在后面，仍搜得到那 2 个", async () => {
+    for (let i = 0; i < 30; i++) {
+      const c = (await raw.customer.create({ data: { name: `QM凑数-远${i}公司`, phone: `1370000${String(i).padStart(4, "0")}`, salesOwnerId: 链外同事 } })).id;
+      await raw.project.create({ data: { customerId: c, ownerId: 链外同事, creatorId: 链外同事, name: `QM凑数-远${i}项目`, phase: "商机", node: "明确需求" } });
+    }
+    for (let i = 0; i < 2; i++) {
+      const c = (await raw.customer.create({ data: { name: `QM凑数-近${i}公司`, phone: `1370001${String(i).padStart(4, "0")}`, salesOwnerId: 销售A } })).id;
+      await raw.project.create({ data: { customerId: c, ownerId: 销售A, creatorId: 销售A, name: `QM凑数-近${i}项目`, phase: "商机", node: "明确需求" } });
+    }
+    await raw.$executeRawUnsafe(`UPDATE "Project" SET updatedAt = 1000 WHERE name LIKE 'QM凑数-近%'`);
+    const r = await 搜(上级, "QM凑数");
+    expect(r.项目.map((x) => x.name).sort()).toEqual(["QM凑数-近0项目", "QM凑数-近1项目"]);
   });
 
   it("总管理员全搜得到", async () => {

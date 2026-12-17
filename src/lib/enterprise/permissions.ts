@@ -25,8 +25,7 @@
  *     按线只看这条线只认管理员（line-viewer.ts 按线的线 只认 admin，visibility.ts 只读那一支）；
  *     另能发起教练主题（单独的表，判定在 coach-topic.ts），电话对他藏（field-perm.ts 教练固定字段）
  *   - 没设角色 / 停用：只看公海
- * 转让白名单（四选一）：负责人本人、实线直属上级（只一级）、条线总管理（条线内）、系统管理员。
- * 领公海：销售、销管、条线总管理、系统管理员（市管、渠运仅经号码查重可领，自动分给销售）。回收站：系统管理员 + 回收站副手（org.回收站副手）。
+ * 转让白名单（四选一）：负责人本人、实线直属上级（只一级）、条线总管理（条线内）、系统管理员。领公海：销售、销管、条线总管理、系统管理员（市管、渠运仅经号码查重可领，自动分给销售）。回收站：系统管理员 + 回收站副手（org.回收站副手）。
  *
  * 不是企业版（这个仓库已不部署）按老规矩（账号角色）走，见 老；企业版里 org 传 null 一律拒。org 用 org.ts 的 权限组织() 读。
  */
@@ -38,6 +37,7 @@ import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
+import { 停用下属的项目原上级可看 } from "./offboard-view"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
 import { 找条线总管理 } from "./tri-state-people";
@@ -316,7 +316,7 @@ export function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | nu
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;
-  return 看得到下属的(org, me.id, p.ownerId);
+  return 停用下属的项目原上级可看(org, me.id, p.ownerId) || 看得到下属的(org, me.id, p.ownerId); // 只放看：编辑 / 转让照旧按在职成员判
 }
 
 /**

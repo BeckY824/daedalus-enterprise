@@ -37,8 +37,9 @@ import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./vie
 import { 统计未收窄中 } from "./coach-scope-stats";
 import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练范围人们, 要读已结项转手, 教练结项修正 } from "./coach-scope";
 import { 读已结项转手 } from "./coach-scope-closed";
-import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色, 业务线放行 } from "./permissions";
+import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
+import { 写集合of, 条线并市管 } from "./offboard-view";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
@@ -82,9 +83,8 @@ export function 组织范围of(org: 组织, _账号角色: string | null, 我: s
   if (能看全部({ id: 我 }, org)) return null;
   if (没设业务角色(org, 我)) return { 写: ["__无"] };
   // 管理类成员按自己的业务线过滤下属（外贸只看外贸、内贸只看内贸；自己没设业务线不限，同 业务线放行）
-  const 线上 = (x: string) => 业务线放行(org, 我, { ownerId: x });
   const 下级 = 全部下级(org, 我);
-  const 写 = new Set([我, ...[...下级.实线].filter(线上)]);
+  const 写 = new Set(写集合of(org, 我));
   const 读 = new Set(写);
   // 经虚线到的人（D-39 只读；E-1228 起含实线下属的虚线下属等混合链）是专门跨线配的，不按业务线滤；写范围上面那一行，只认实线
   for (const x of 下级.经虚线) 读.add(x);
@@ -382,12 +382,12 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     if (!看得到(c, 写) && !c.projects.some((p) => 写.includes(p.ownerId))) 组员只读.add(c.id);
   }
   const 带组员 = 组员的.length ? { 组员客户: 组员的.length > 组员名单上限 ? null : 组员的.map((c) => c.id) } : {};
-  // 条线总管理补「创建人在本线」（P-看-18，用户 11-24）：详情 能看项目 认负责人或创建人在本线（line-viewer.ts 本线的项目），
-  // 列表原来只按负责人（读）带。项目补本线建的；客户补名下有本线建的项目的，只读（自己负责的项目挂着的不降，同市场那条）。
+  // 条线总管理补「创建人在本线」（P-看-18，用户 11-24）：详情 能看项目 认负责人或创建人在本线（line-viewer.ts 本线的项目），列表原来只按负责人（读）带。项目补本线建的；客户补名下有本线建的项目的，只读（自己负责的项目挂着的不降，同市场那条）。
   // 名单 = 本线建的客户条件（过上限退回的那句）减掉按负责人（读）、公海早看得到的那几位（现库几十位；名下有本线建的项目的客户大多负责人就在本线），
   // 两路挑出来的客户同一批（审查 11-24）：都从 本线建的客户条件 出发，名单不再另带「不进回收站」（回收站里的照退回那句算，列表那边扩展另会滤掉）。
   // 名单不过上限，裸 SQL 快路照走（过上限 有市场只读 让快路走 Prisma，客户条件 那句是全集，OR 起来一样）
-  const 条线 = 条线范围of(org, id);
+  // 市场管理下级建的项目的客户也并进这条路径（P-看-04；E-1293 选 A）：只读，同客户别人的项目不露，沟通正文照 隔级才看得到 遮
+  const 条线 = 条线并市管(org, id, 类别.has("市场管理"));
   const 线建只读 = new Set<string>();
   let 带条线: { 条线建的?: 条线建的读 } = {};
   if (条线) {
