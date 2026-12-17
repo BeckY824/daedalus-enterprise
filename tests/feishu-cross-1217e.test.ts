@@ -172,7 +172,8 @@ describe("3 回客户名的短句标「已看」：飞书消息页那一行", ()
     await 建客户("示例甲");
     await 造原件行();
     const 短 = await 回复("示例甲");
-    expect((await 待确认列表(我, T0)).find((x) => x.id === 短.id)?.剩毫秒 ?? null).toBeNull();
+    expect(短.status).toBe("discarded");
+    expect((await 待确认列表(我, T0)).find((x) => x.id === 短.id)).toBeUndefined(); // 不在列表里：没有撤销钮可点
   });
 });
 

@@ -23,6 +23,7 @@ vi.mock("@/lib/agent/run", async (原) => ({ ...(await 原<object>()), runAgent:
 import { 处理入站消息 } from "@/lib/enterprise/feishu-direct";
 import { 读卡片态, 初始态, 存态 } from "@/lib/enterprise/feishu-card-flow";
 import { 像客户名, 读短文字, 回复有效毫秒 } from "@/lib/enterprise/feishu-reply-name";
+import { 处理卡片回调 } from "@/lib/enterprise/feishu-card-action";
 import { 挑客户写入 } from "@/lib/enterprise/feishu-inbox";
 import { 清回执记录 } from "@/lib/enterprise/feishu-receipt";
 import { 清认人缓存 } from "@/lib/enterprise/feishu-identity";
@@ -38,9 +39,10 @@ let 发号 = "ou_me"; // 配了机器人应用时是乙应用下的号
 let seq = 0;
 const 回们: string[] = [];
 const 更新们: unknown[] = [];
+const 更新抛 = { 开: false };
 const 依赖 = (现在 = T0) => ({
   回执发: async (_o: string, m: { 正文: string }) => { 回们.push(m.正文); },
-  卡: { 现在: () => 现在, 发卡: async () => "om_x", 更新卡: async (_h: string, c: unknown) => { 更新们.push(c); } },
+  卡: { 现在: () => 现在, 发卡: async () => "om_x", 更新卡: async (_h: string, c: unknown) => { if (更新抛.开) throw new Error("boom"); 更新们.push(c); } },
   识图: async () => null,
   认人: { 查: async () => ({ ok: true as const, openId: 号我 }) },
   接口: { 取消息: async () => [], 取资源: async () => new Uint8Array() },
@@ -65,7 +67,7 @@ beforeEach(async () => {
   清回执记录(); 清认人缓存(); 发号 = 号我;
   await resetDb();
   开关.clear(); 开关.set("feishu-inbound", true); 开关.set(直写功能键, true);
-  回们.length = 0; 搜过.length = 0; 更新们.length = 0; 出卡次数.n = 0;
+  回们.length = 0; 搜过.length = 0; 更新们.length = 0; 出卡次数.n = 0; 更新抛.开 = false;
   for (const k of ["APP_ID", "APP_SECRET", "ENCRYPT_KEY", "VERIFICATION_TOKEN"]) vi.stubEnv(`ENT_FEISHU_BOT_${k}`, "");
   我 = (await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } })).id;
 });
@@ -297,14 +299,44 @@ describe("审后修：3 4 5 6 10", () => {
     await 回复带("示例甲");
     expect((await 读卡(卡.id)).j.候选).toEqual([a.id]);
     const 版前 = (await 读卡(卡.id)).态?.选版;
-    await 回复带("示例乙", { 收到: T0 + 1000 });
+    await 回复带("示例乙", { 收到: T0 + 1000, 现在: T0 + 1000 });
     const 后 = await 读卡(卡.id);
     expect(后.j.候选).toEqual([b.id]);
     expect(后.态?.模式).toBe("写前确认");
     expect(后.态?.选版).not.toBe(版前 === undefined ? "x" : 版前 - 1);
+    // 真点旧钮：甲的确认卡上的「写入」「不是这位」（带甲的选版 sv）在换成乙之后不许生效
+    const 按钮们 = (卡: unknown) => { const 出: { act: string; sv?: number }[] = []; JSON.stringify(卡, (_k, v) => { if (v && typeof v === "object" && (v as { type?: unknown }).type === "callback") 出.push((v as { value: { act: string; sv?: number } }).value); return v; }); return 出; };
+    const 甲卡钮 = 按钮们(更新们[0]);
+    const 旧写 = 甲卡钮.find((b) => b.act === "write")!; const 旧不是 = 甲卡钮.find((b) => b.act === "notthis")!;
+    expect(旧写.sv).toBe(版前);
+    expect(按钮们(更新们[更新们.length - 1]).find((b) => b.act === "write")?.sv).toBe(后.态?.选版);
+    const 点旧 = (值: object) => ({ header: { event_id: `ev${++seq}`, event_type: "card.action.trigger" }, event: { operator: { open_id: 发号 }, action: { value: 值, tag: "button" }, context: { open_message_id: "om_card" } } });
+    const 依旧 = { 现在: () => T0 + 2000, 更新卡: async () => {}, 认人: { 查: async () => ({ ok: true as const, openId: 号我 }) } };
+    for (const 钮 of [旧写, 旧不是]) {
+      const r = await 处理卡片回调(点旧(钮), 依旧); await r.后台;
+      expect(r.响应.toast.type).toBe("warning");
+    }
+    const 点后 = await 读卡(卡.id);
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(点后.r.status).toBe("draft");
+    expect(点后.j.候选).toEqual([b.id]);
+    expect(点后.态?.忙).toBeUndefined();
+    // 老卡不带 sv 的钮照旧能点（不是这位：回到选人）
+    const r老 = await 处理卡片回调(点旧({ act: "notthis" }), 依旧); await r老.后台;
+    expect(r老.响应.toast.type).not.toBe("warning");
     await prisma.inboundCommunicationIngest.update({ where: { id: 卡.id }, data: { status: "confirmed" } });
     const 行 = await 回复带("示例甲", { 收到: T0 + 2000 });
     expect(行.status).not.toBe("discarded");
+  });
+  it("5b 改卡出错：短句标「已看」（飞书消息页看得到），库里的卡换回原样，回「没处理成，请再回一次」", async () => {
+    const a = await 建客户("示例甲");
+    const 卡 = await 选人卡();
+    更新抛.开 = true;
+    const 行 = await 回复带("示例甲");
+    expect(行.status).toBe("seen");
+    expect((await 读卡(卡.id)).j.候选).toEqual([]);
+    expect(a.id).toBeTruthy();
+    expect(回们.some((t) => t.includes("没处理成，请再回一次"))).toBe(true);
   });
   it("6 纯数字只认完整 11 位手机号或编号整号；两个字的词要全同才直接出确认卡", async () => {
     await 建客户("示例甲科技", { phone: "13900000002" });

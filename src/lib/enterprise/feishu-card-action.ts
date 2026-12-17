@@ -63,7 +63,7 @@ export type 回调依赖 = 发卡依赖 & {
   能改内容?: (我: SessionUser, 跟进: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }, 现在: Date) => Promise<string | null>;
 };
 
-type 回调 = { 事件id: string; openId: string; 消息号: string; act: string; i: number | null; /** 写入钮带的清单版本 / 项目标识（只用来比对，不用来写） */ v: number | null; p: string | null; 表单: Record<string, unknown> | null };
+type 回调 = { 事件id: string; openId: string; 消息号: string; act: string; i: number | null; /** 写入钮带的清单版本 / 项目标识（只用来比对，不用来写） */ v: number | null; /** 写前确认卡的选版（写入 / 不是这位钮带）；老卡没有 = null，不比 */ sv: number | null; p: string | null; 表单: Record<string, unknown> | null };
 const 对象 = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const 文 = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 const 动作们 = ["update", "undo", "todo", "write", "pick", "notthis", "resum"] as const;
@@ -82,12 +82,13 @@ export function 读回调(事件: Record<string, unknown>): 回调 | null {
   const 值 = 对象(v) ? v : {};
   const 号 = typeof 值.i === "number" && Number.isInteger(值.i) ? 值.i : null;
   const 版 = typeof 值.v === "number" && Number.isFinite(值.v) ? 值.v : null;
+  const 选版标 = typeof 值.sv === "number" && Number.isFinite(值.sv) ? 值.sv : null;
   const 项标 = 文(值.p) || null;
   const 事件id = 文(头.event_id) || `h-${createHash("sha1").update(JSON.stringify(事件)).digest("hex")}`;
   const openId = 文(op.open_id);
   const 消息号 = 文(ctx.open_message_id);
   if (!事件id || !openId || !消息号) return null;
-  return { 事件id, openId, 消息号, act: 文(值.act), i: 号, v: 版, p: 项标, 表单: 对象(ac.form_value) ? ac.form_value : null };
+  return { 事件id, openId, 消息号, act: 文(值.act), i: 号, v: 版, sv: 选版标, p: 项标, 表单: 对象(ac.form_value) ? ac.form_value : null };
 }
 
 async function 找卡(消息号: string) {
@@ -154,7 +155,9 @@ export async function 处理卡片回调(事件: Record<string, unknown>, 依赖
   // 抢到锁后用重读的态再核一次「动作对模式」「候选序号」「点.v === 选版」：上面那次核的是抢锁前的草稿，
   // 期间若飞书里回了客户名（换卡 / 换候选）或页面改了，旧按钮的序号会对着新候选写给别的客户。对不上 = 放锁、什么都不动
   const 重读草 = 读草稿(抢.行.draftJson);
-  const 对得上 = 动作对模式[点.act]?.includes(抢.态.模式) && (点.act !== "pick" || (点.i !== null && 点.i >= 0 && 点.i < Math.min(5, 重读草?.候选.length ?? 0) && 点.v === (抢.态.选版 ?? null)));
+  const 对得上 = 动作对模式[点.act]?.includes(抢.态.模式) && (点.act !== "pick" || (点.i !== null && 点.i >= 0 && 点.i < Math.min(5, 重读草?.候选.length ?? 0) && 点.v === (抢.态.选版 ?? null))) &&
+    // 写前确认卡的「写入」「不是这位」带选版 sv：回名改人后旧卡的钮对不上就作废（老卡不带 sv 的照旧能点）
+    ((点.act !== "write" && 点.act !== "notthis") || 点.sv === null || 点.sv === (抢.态.选版 ?? null));
   if (!对得上) {
     await 存态持锁(行.id, 去忙(抢.态), 抢.态.忙主).catch(() => false);
     const 新态 = 去忙(抢.态);

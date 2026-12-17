@@ -119,7 +119,8 @@ export async function 出总结(聊天: string, 依赖: 总结依赖 = {}): Prom
   const 配了 = await (依赖.配了 ?? (async () => (await getLlmConfig()) !== null))().catch(() => false);
   if (!配了) return { 种: "未配" };
   try {
-    const 我方 = await Promise.race([(依赖.我方 ?? (async () => null))().catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
+    let 钟: ReturnType<typeof setTimeout> | undefined;
+    const 我方 = await Promise.race([(依赖.我方 ?? (async () => null))().catch(() => null), new Promise<null>((r) => { 钟 = setTimeout(() => r(null), 3000); })]).finally(() => clearTimeout(钟));
     const r = await (依赖.模型 ?? ((p) => chatJSON(p, { maxTokens: 1800, temperature: 0.2, timeoutMs: 40_000 })))(总结提示(聊天, 我方));
     const 文 = typeof (r as { 总结?: unknown } | null)?.总结 === "string" ? ((r as { 总结: string }).总结).trim() : "";
     return 文 ? { 种: "有", 文: 校对日期(文, 聊天).slice(0, 总结上限) } : { 种: "失败" };

@@ -156,7 +156,7 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
     }
     const 换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify(新草), ...(客户id ? { customerId: 客户id } : {}) } })).count;
     if (换 === 1) {
-      // 先改库、再改飞书上的卡；换回原样也带条件（库里还是我刚写的那份才换，别处中间改过的不盖），客户号一并还原；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句保持「处理中」不标已忽略，回「没处理成，请再回一次」
+      // 先改库、再改飞书上的卡；换回原样也带条件（库里还是我刚写的那份才换，别处中间改过的不盖），客户号一并还原；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句标「已看」、不标已忽略，回「没处理成，请再回一次」
       let 改成 = false;
       try {
         const 画 = 画卡(新态, 名们, 搜索页链接());
@@ -166,6 +166,8 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
       }
       if (改成) { await 标已忽略(); return true; }
       await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: JSON.stringify(新草) }, data: { draftJson: 底 as string, customerId: 卡.原客户id } });
+      // 短句标「已看」（不停在处理中）：飞书消息页能看到这一行，不当成还在处理的聊天
+      await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "seen" } }).catch(() => undefined);
       await 回("没处理成，请再回一次", true);
       return true;
     }
