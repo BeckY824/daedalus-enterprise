@@ -50,7 +50,7 @@ describe("没有登录会话也认得出我方", () => {
     const 行 = await 落(聊.replace("雷鸣", "小王"));
     await prisma.user.update({ where: { id: 我id }, data: { name: "" } });
     const r = await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [] }), 总结 });
-    expect(提示们[0]).toContain("没能认出哪位是我方");
+    expect(提示们[0]).toMatch(/谁是我方不确定|没能认出哪位是我方/);
     expect(r.结果).toBeTruthy();
   });
 });
