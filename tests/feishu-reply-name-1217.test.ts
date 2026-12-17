@@ -200,13 +200,16 @@ describe("不适用：完全照旧", () => {
 });
 
 describe("并发：同一张卡在网页被写入 / 飞书被回复，只有一边成", () => {
-  it("网页先占位写入（状态离开 draft）：飞书这边回「已处理过」，不改卡", async () => {
-    const a = await 建客户("示例甲");
+  it("网页先占位写入（找卡之前状态已离开 draft）：这条回复走「没有待处理的卡」那条路，当聊天处理，不改卡、不回「已处理过」", async () => {
+    await 建客户("示例甲");
     const 卡 = await 选人卡();
     await prisma.inboundCommunicationIngest.update({ where: { id: 卡.id }, data: { status: "processing" } });
-    await 回复("示例甲");
+    const { 行 } = await 回复("示例甲");
+    expect(行.status).not.toBe("discarded");
+    expect(出卡次数.n).toBeGreaterThan(0);
+    expect(回们.some((t) => t.includes("已经处理过"))).toBe(false);
     expect((await 读卡(卡.id)).态?.模式).toBe("选人");
-    void a;
+    expect(更新们.length).toBe(0);
   });
   it("飞书这边先改成确认卡：网页再按旧的挑 = 以现在库里为准，只写一条", async () => {
     const a = await 建客户("示例甲");
@@ -216,14 +219,7 @@ describe("并发：同一张卡在网页被写入 / 飞书被回复，只有一�
     const [甲, 乙] = await Promise.all([挑客户写入({ id: 我 }, 卡.id, a.id, 写), 挑客户写入({ id: 我 }, 卡.id, a.id, 写)]);
     expect([甲.ok, 乙.ok].filter(Boolean).length).toBe(1);
   });
-  it("两条回复同时到：只有一条改得成卡，另一条回已处理过 / 照样落已忽略", async () => {
-    await 建客户("示例甲"); await 建客户("示例乙");
-    const 卡 = await 选人卡();
-    const [x, y] = await Promise.all([回复("示例甲"), 回复("示例乙")]);
-    expect(x.行.status).toBe("discarded"); expect(y.行.status).toBe("discarded");
-    const { j } = await 读卡(卡.id);
-    expect(j.候选.length).toBe(1);
-  });
+  // 两条回复同时到的稳定性断言（不看先后、连跑 20 遍）在 tests/feishu-reply-guard-1217.test.ts
 });
 
 describe("审后修（必改 2）：改卡出错不丢短句", () => {
@@ -249,12 +245,12 @@ describe("审后修（必改 2）：改卡出错不丢短句", () => {
 });
 
 describe("审后修：3 4 5 6 10", () => {
-  const 回复带 = async (text: string, 额外: { 引用?: string; 会话?: string; 收到?: number } = {}) => {
+  const 回复带 = async (text: string, 额外: { 引用?: string; 会话?: string; 收到?: number; 现在?: number } = {}) => {
     const ev = JSON.parse(文事件(text));
     if (额外.引用) ev.event.message.parent_id = 额外.引用;
     if (额外.会话) ev.event.message.chat_type = 额外.会话;
     const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `rp${++seq}`, senderExternalId: 发号, rawContent: JSON.stringify(ev), status: "pending", receivedAt: new Date(额外.收到 ?? T0) } });
-    await 处理入站消息(行.id, 依赖());
+    await 处理入站消息(行.id, 依赖(额外.现在));
     return prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } });
   };
   const 换号 = async (id: string, 号: string) => { const 态 = (await 读卡(id)).态!; await 存态(id, { ...态, 消息号: 号 }); };
@@ -280,14 +276,20 @@ describe("审后修：3 4 5 6 10", () => {
     await 回复带("示例甲", { 引用: "om_late" });
     expect((await 读卡(晚.id)).j.候选).toEqual([]);
   });
-  it("4 30 分钟从「最近一次换出选人卡」较晚的算", async () => {
+  it("4 30 分钟从「最近一次换出选人卡」较晚的算（卡本身已出来快 30 分钟，换卡后再等到卡出来 30 分钟之后、换卡 30 分钟之内回，仍认；只按卡出来的时间算的旧代码会放过）", async () => {
     await 建客户("示例丙一"); await 建客户("示例丙二");
     const 卡 = await 选人卡(回复有效毫秒 - 60_000);
     await 回复带("示例丙");
     expect((await 读卡(卡.id)).态?.选版).toBe(T0);
-    const 行 = await 回复带("示例丙一", { 收到: T0 + 回复有效毫秒 - 30_000 });
-    void 行;
+    const 晚 = T0 + 回复有效毫秒 - 30_000; // 距卡出来 > 30 分钟，距换卡 < 30 分钟
+    await 回复带("示例丙一", { 现在: 晚 });
     expect((await 读卡(卡.id)).j.候选.length).toBe(1);
+    // 距换卡也超过 30 分钟：不认
+    await prisma.inboundCommunicationIngest.update({ where: { id: 卡.id }, data: { status: "confirmed" } });
+    const 卡2 = await 选人卡(回复有效毫秒 - 60_000); await 换号(卡2.id, "om_two");
+    await 存态(卡2.id, { ...(await 读卡(卡2.id)).态!, 选版: T0 });
+    const 行 = await 回复带("示例丙二", { 现在: T0 + 回复有效毫秒 + 1000 });
+    expect(行.status).not.toBe("discarded");
   });
   it("5 回复认出、还没写入的确认卡：30 分钟内再回一句客户名能改人（换卡、旧按钮作废）；已写入的不动", async () => {
     const a = await 建客户("示例甲"); const b = await 建客户("示例乙");

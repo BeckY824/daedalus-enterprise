@@ -76,13 +76,13 @@ async function 找待选人卡(发送人号: string, 本行id: string, 现在: n
     where: { channel: "feishu", senderExternalId: 发送人号, status: "draft", id: { not: 本行id }, receivedAt: { ...(收到 ? { lt: 收到 } : {}), gte: new Date(现在 - 一天毫秒) } },
     orderBy: { receivedAt: "desc" },
     take: 20,
-    select: { id: true, draftJson: true, receivedAt: true },
+    select: { id: true, draftJson: true, receivedAt: true, customerId: true },
   });
   const 可 = 们.flatMap((r) => {
     const 态 = 读卡片态(r.draftJson);
     if (!态 || 态.终 || !态.消息号 || !(态.模式 === "选人" || 回复认出的确认卡(态))) return [];
     if (现在 - Math.max(r.receivedAt.getTime(), 态.选版 ?? 0) > 回复有效毫秒) return [];
-    return [{ id: r.id, 底: r.draftJson as string, 态 }];
+    return [{ id: r.id, 底: r.draftJson as string, 态, 原客户id: r.customerId }];
   });
   return (引用 ? 可.find((x) => x.态.消息号 === 引用) : null) ?? 可[0] ?? null;
 }
@@ -156,7 +156,7 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
     }
     const 换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify(新草), ...(客户id ? { customerId: 客户id } : {}) } })).count;
     if (换 === 1) {
-      // 先改库、再改飞书上的卡；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句保持「处理中」不标已忽略，回「没处理成，请再回一次」
+      // 先改库、再改飞书上的卡；换回原样也带条件（库里还是我刚写的那份才换，别处中间改过的不盖），客户号一并还原；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句保持「处理中」不标已忽略，回「没处理成，请再回一次」
       let 改成 = false;
       try {
         const 画 = 画卡(新态, 名们, 搜索页链接());
@@ -165,7 +165,7 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
         console.warn(`[feishu-reply-name] 改卡出错 ${e instanceof Error ? e.message : ""}`);
       }
       if (改成) { await 标已忽略(); return true; }
-      await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: JSON.stringify(新草) }, data: { draftJson: 底 as string, customerId: null } });
+      await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: JSON.stringify(新草) }, data: { draftJson: 底 as string, customerId: 卡.原客户id } });
       await 回("没处理成，请再回一次", true);
       return true;
     }

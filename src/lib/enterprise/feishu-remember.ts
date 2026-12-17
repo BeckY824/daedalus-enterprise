@@ -6,6 +6,7 @@
 import type { Proposal } from "@/lib/agent/proposals";
 import type { 微信条 } from "./wechat-zip";
 import { 上次选的详 } from "./feishu-pick-hints";
+import { 文中点名的本人客户 } from "./feishu-who";
 
 export type 记住结果 = {
   /** 以前人点选过的客户（最近在前），作选人卡候选的前几位 */
@@ -24,4 +25,13 @@ export async function 认记住的客户(入: { 状态: string; 发送人号: st
   const 跟进卡们 = 入.卡们.filter((c) => c.kind === "add_followup");
   const 认 = r.选过几位 === 1 && r.客户们.length === 1 && r.昵称 ? { 客户id: r.客户们[0], 卡id: 跟进卡们.length === 1 ? 跟进卡们[0].id : "", 话: 记忆话(r.昵称) } : null;
   return { 上次: r.客户们, 认 };
+}
+
+/**
+ * 记忆出确认卡时写进草稿「候选全」的名单：AI 认出的其他候选 + 原文点名的本人客户（认出的那位排最前）。
+ * 点「不是这位」回到选人卡时，候选 = 候选全 去掉被否认的那位，所以其他可能的客户要先存在这里。
+ */
+export async function 记忆确认卡候选全(入: { 认id: string; AI候选: string[]; 我id: string; 点名文: string }): Promise<string[]> {
+  const 点名 = [...((await 文中点名的本人客户(入.我id, 入.点名文).catch(() => null))?.keys() ?? [])];
+  return [...new Set([入.认id, ...入.AI候选, ...点名])];
 }

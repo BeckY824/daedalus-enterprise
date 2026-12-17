@@ -93,7 +93,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name";
 
 export { 读成员 };
 
@@ -467,7 +467,7 @@ export async function 处理入站消息(
         if (判.状态 === "要确认" || 要选项目) {
           // 认出了唯一一位，但「写入前确认」开着：候选就是这一位，等发送人在待挑页确认；这里绝不直写
           await 收尾(id, "draft", {
-            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认", ...(总文 ? { 总结: 总文 } : {}), ...(记.认 ? { 上次选的: 判.客户id } : {}) },
+            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认", ...(总文 ? { 总结: 总文 } : {}), ...(记.认 ? { 上次选的: 判.客户id, 候选全: await 记忆确认卡候选全({ 认id: 判.客户id, AI候选: 判前记.状态 === "多候选" ? 判前记.候选 : [], 我id: 我.id, 点名文: 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text }) } : {}) },
             customerId: 判.客户id,
           });
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
