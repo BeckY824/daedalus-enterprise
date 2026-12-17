@@ -42,6 +42,7 @@ import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
+import { 并入企业查号, 并入联系人电话, 并进当前稿 } from "./wizard-merge-phone";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, 二次新建放行, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
@@ -563,35 +564,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         if (!(r.ok && r.状态 === "首次录入")) return null;
-        // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的。
-        // 查号码等了一阵服务端：这期间人可能已经在别的格里打了字，不能拿发起时的旧稿整份盖回去（客户名少开头几个字）。
-        // 按「当前」稿算联系人 / 带过 这两样并进去；号码或类型已经改了就丢这份过期结果
-        const 并 = (o: 稿): 稿 => {
-          if (o.phone.trim() !== 号 || o.号码类型 !== 稿面.号码类型) return o;
-          const t = 带进联系人(o.联系人, o.带过, o.号码类型 ?? "", r.值);
-          return { ...o, 联系人: { ...o.联系人, ...t.改 }, 带过: t.带过 };
-        };
-        setD((o) => {
-          const 新 = 并(o);
-          if (新 !== o) 存草稿(全名, { 稿: 新 });
-          return 新;
-        });
-        const 现 = dRef.current;
-        return 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型 ? 并(现) : null;
+        // 查号码等了一阵服务端，人可能已改了别的格：按当前稿并进去（见 wizard-merge-phone.ts）
+        return 并进当前稿(setD, dRef, (o) => 并入企业查号(o, 号, 稿面.号码类型, r.值), (现) => 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型, (新) => 存草稿(全名, { 稿: 新 }));
       }
       const hit = await checkDuplicate(号);
       set撞(hit);
       set已查(号);
       if (hit) return null;
       // 同上：只补联系人电话，并进当前稿；号码已经改了就丢
-      const 并 = (o: 稿): 稿 => (o.phone.trim() !== 号 || o.联系人.phone ? o : { ...o, 联系人: { ...o.联系人, phone: 号 } });
-      setD((o) => {
-        const 新 = 并(o);
-        if (新 !== o) 存草稿(全名, { 稿: 新 });
-        return 新;
-      });
-      const 现 = dRef.current;
-      return 现.phone.trim() === 号 ? 并(现) : null;
+      return 并进当前稿(setD, dRef, (o) => 并入联系人电话(o, 号), (现) => 现.phone.trim() === 号, (新) => 存草稿(全名, { 稿: 新 }));
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
       return null;
