@@ -148,10 +148,9 @@ function 造已写入(x: Parameters<typeof 卡_已写入>[0], 点上限: number)
   ]);
 }
 
-export const 回名提示字 = "也可以直接回复客户名";
 const 再总结钮 = { tag: "button", type: "default", text: 纯("再总结一次"), behaviors: 回调({ act: "resum" }) };
 
-export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean; /** 单聊才提示「也可以直接回复客户名」；不传 = 提示 */ 可回名?: boolean }): 卡片 {
+export function 卡_选客户(x: { 原因: string; 候选名们: string[]; 搜索链接: string | null; 收到: string; 语音?: { 段数: number; 总秒: number }; 重名?: boolean; 版?: number; AI要点?: string; 没存?: { 名: string; 原因: string }[]; /** AI 要点是「没总结出来」：给「再总结一次」钮 */ 可再总结?: boolean}): 卡片 {
   return 控长((上限) => 造选客户(x, 上限));
 }
 function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number): 卡片 {
@@ -162,7 +161,7 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     ...(x.可再总结 ? [再总结钮] : []),
-    ...(x.可回名 === false ? [] : [说明(回名提示字)]),
+    说明("也可以直接回复客户名"),
     说明(x.收到),
     ...没存行(x.没存),
     ...语音行(x.语音),

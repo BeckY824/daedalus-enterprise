@@ -68,3 +68,17 @@ describe("单发图 10–20 MB", () => {
     expect(读暂存清单(ID, 根)).toHaveLength(0);
   });
 });
+
+describe("取资源超时由调用处显式传", () => {
+  it("单发图 60 秒；富文本内嵌图不传（真接口按 20 秒）", async () => {
+    const 记: (number | undefined)[] = [];
+    const 接: 飞书接口 = { 取消息: async () => [], 取资源: async (_m, _k, _t, 选) => { 记.push(选?.超时毫秒); return 图(100); } };
+    const 环2 = { 接口: 接, 识图: async () => null, 谁: async () => "我", 暂存: { 入站id: ID, 根 } };
+    await 事件取文字(事件, 环2);
+    expect(记).toEqual([60_000]);
+    记.length = 0;
+    const 帖 = JSON.stringify({ event: { message: { message_id: "om_p1", message_type: "post", content: JSON.stringify({ title: "", content: [[{ tag: "text", text: "报价" }], [{ tag: "img", image_key: "k9" }]] }) } } });
+    await 事件取文字(帖, 环2);
+    expect(记).toEqual([undefined]);
+  });
+});

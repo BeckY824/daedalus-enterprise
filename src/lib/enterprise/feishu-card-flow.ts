@@ -15,7 +15,7 @@ import type { Proposal } from "@/lib/agent/proposals";
 import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
 import { 没总结话 } from "./feishu-summary";
 import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 挂聊天原文, 原文附件名, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
-import { 回名提示字, 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
+import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
@@ -61,8 +61,6 @@ export type 卡片态 = {
   AI要点?: string;
   /** 写前确认卡：这位客户上记沟通挂哪个项目（单个 = 自动挂并写明；多个 = 卡上出项目按钮，清单存这里、回调只带序号；不能 = 原话）。换客户即作废 */
   项目?: 项目判;
-  /** 这条是群聊里来的（回客户名只认单聊）：选人卡不写「也可以直接回复客户名」 */
-  非单聊?: boolean;
   /** 选客户卡换过几次候选的记号（点「不是这位」的时刻）：按钮带它，对不上 = 旧卡。第一张卡没有 */
   选版?: number;
   /** 写前确认卡：为什么认出这位（记住的昵称：上次「某昵称」选的是这位）；换客户即作废 */
@@ -197,7 +195,7 @@ export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
-  if (态.模式 === "选人") return 卡_选客户({ 原因: 显示原因(态.要点, 态.附.length > 0) + 待办话, 候选名们, 搜索链接, 收到: 收到话(态), 语音: 态.语音, 重名: 候选名们.length > 1, 版: 态.选版, AI要点: 态.AI要点, 没存: 态.没存, 可再总结: !!态.AI要点?.startsWith(没总结话), 可回名: !态.非单聊 });
+  if (态.模式 === "选人") return 卡_选客户({ 原因: 显示原因(态.要点, 态.附.length > 0) + 待办话, 候选名们, 搜索链接, 收到: 收到话(态), 语音: 态.语音, 重名: 候选名们.length > 1, 版: 态.选版, AI要点: 态.AI要点, 没存: 态.没存, 可再总结: !!态.AI要点?.startsWith(没总结话) });
   if (态.模式 === "写前确认") return 卡_写前确认({ 版: 态.选版, 客户名: 态.客户名, 记忆话: 态.记忆话, 项目: 态.项目, 项目链接: 搜索链接, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存, 可再总结: 态.要点.startsWith(没总结话) });
   return 卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 未计入话: 态.未计入话, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存, 没挂数: 态.没挂数, 原文已存: 态.原文已存, 可再总结: 态.要点.startsWith(没总结话) });
 }
@@ -249,20 +247,8 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
 /* ───────────────────────── 发 / 更新卡 ───────────────────────── */
 
 /** 发卡并把消息号记进态；失败返回 false（调用方退回文字回执） */
-/** 群聊里发的选人卡：去掉「也可以直接回复客户名」那一行 */
-const 去回名提示 = (卡: 卡片): 卡片 => {
-  const body = (卡.body ?? {}) as { elements?: unknown[] };
-  return { ...卡, body: { ...body, elements: (body.elements ?? []).filter((e) => !JSON.stringify(e).includes(回名提示字)) } };
-};
-
-export async function 发卡并记(入站id: string, openId: string, 态入: 卡片态, 卡入: 卡片, 依赖: 发卡依赖 = {}): Promise<boolean> {
+export async function 发卡并记(入站id: string, openId: string, 态: 卡片态, 卡: 卡片, 依赖: 发卡依赖 = {}): Promise<boolean> {
   try {
-    // 群聊里回客户名不认（只认单聊）：记下来，选人卡不写「也可以直接回复客户名」
-    let 态 = 态入;
-    let 卡 = 卡入;
-    const 原 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { rawContent: true } }).catch(() => null);
-    const 会话 = (() => { try { const c = (JSON.parse(原?.rawContent ?? "") as { event?: { message?: { chat_type?: unknown } } }).event?.message?.chat_type; return typeof c === "string" && c ? c : null; } catch { return null; } })();
-    if (会话 && 会话 !== "p2p" && !态.非单聊) { 态 = { ...态, 非单聊: true }; 卡 = 去回名提示(卡入); }
     await 存态(入站id, 态);
     const 号 = await (依赖.发卡 ?? 发飞书卡)(openId, 卡, `card-${入站id}`);
     await 存态(入站id, { ...态, 消息号: 号 });

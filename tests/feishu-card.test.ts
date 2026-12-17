@@ -66,12 +66,3 @@ describe("飞书卡片 JSON 2.0", () => {
     expect([...读表单勾选({ text: true, "img-0": false, evil: true }, ["text", "img-0"])]).toEqual(["text"]);
   });
 });
-
-describe("1217e 审后：选人卡的回名提示只在单聊出现", () => {
-  const 含提示 = (可回名?: boolean) => JSON.stringify(卡_选客户({ 原因: "x", 候选名们: ["示例甲"], 搜索链接: null, 收到: "收到：1 条聊天文字", ...(可回名 === undefined ? {} : { 可回名 }) })).includes("也可以直接回复客户名");
-  it("单聊（默认）有；群聊没有", () => {
-    expect(含提示()).toBe(true);
-    expect(含提示(true)).toBe(true);
-    expect(含提示(false)).toBe(false);
-  });
-});

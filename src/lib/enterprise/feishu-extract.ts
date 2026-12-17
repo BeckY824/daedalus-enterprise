@@ -26,7 +26,7 @@ export type 飞书接口 = {
   取资源(消息id: string, key: string, 类: "image" | "file", 限?: 资源限): Promise<Uint8Array | null | "过大">;
 };
 /** 取资源的字节限：最大 = 超过就不取（返回 "过大"）；读到 = 只读前 N 字节（文本按流读够就停） */
-export type 资源限 = { 最大: number; 读到?: number };
+export type 资源限 = { 最大: number; 读到?: number; /** 总超时毫秒，调用处显式传：单发图 / 单发非文本文件 60 秒；不传 20 秒（压缩包 120 秒另算） */ 超时毫秒?: number };
 export type 识图函数 = (图: Uint8Array) => Promise<string | null>;
 /**
  * 微信压缩包解出来的结构（调用方要出卡片、取消勾选后重拼文字）。附件字节不在这里：
@@ -283,7 +283,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       if (!有值(c.image_key)) return { ok: false, 原因: 没认出图话 };
       if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
       // 单发的图取到附件上限（20 MB）：超过识图上限（10 MB）的不识图、原图照留；合并转发里的子图（额 有值）仍按识图上限，不留
-      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 额 ? 图片大小上限 : 附件上限字节 }).catch(() => null);
+      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 额 ? 图片大小上限 : 附件上限字节, ...(额 ? {} : { 超时毫秒: 60_000 }) }).catch(() => null);
       if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!图 && !额) return { ok: false, 原因: 没取下来话 };
       const 字 = 图 && 图.length <= 图片大小上限 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
@@ -300,7 +300,7 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
       // 单发的文件（221）：整个原件取下来落暂存（上限同附件），txt 照旧取字；其余标「不支持」但原件留着，挑客户写入后挂上
       const 留原件 = !额 && !!环.暂存 && 有值(c.file_key);
       if (!有值(c.file_key) || (!文本扩展.test(名) && !留原件)) return { ok: false, 原因: 不支持文件话, 不支持: true };
-      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
+      const 数据 = await 环.接口.取资源(m.id, c.file_key, "file", 留原件 ? (文本扩展.test(名) ? { 最大: 文件大小上限 } : { 最大: 附件上限字节, 超时毫秒: 60_000 }) : { 最大: 文件大小上限, 读到: 每段上限 }).catch(() => null);
       if (数据 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!数据) return { ok: false, 原因: 没取下来话 };
       if (留原件) {
@@ -417,7 +417,7 @@ export const 服务器识图: 识图函数 = async (图) => {
 };
 
 export function 真飞书接口(): 飞书接口 {
-  // 取资源：压缩包（上限 50 MB）总超时 120 秒，单发图 / 文件取到附件上限（20 MB）的 60 秒，别的 20 秒不变
+  // 取资源：压缩包（上限 50 MB）总超时 120 秒，单发图 / 单发非文本文件由调用处传 60 秒，别的 20 秒不变
   const 调 = async (路径: string, 超时毫秒 = 20_000): Promise<Response> => {
     const c = await 入站凭据();
     if (!c) throw new Error("没配飞书应用凭据");
@@ -442,7 +442,7 @@ export function 真飞书接口(): 飞书接口 {
       });
     },
     async 取资源(消息id, key, 类, 限) {
-      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`, 限?.最大 === 压缩包上限字节 ? 120_000 : 限?.最大 === 附件上限字节 ? 60_000 : 20_000);
+      const r = await 调(`/open-apis/im/v1/messages/${encodeURIComponent(消息id)}/resources/${encodeURIComponent(key)}?type=${类}`, 限?.最大 === 压缩包上限字节 ? 120_000 : (限?.超时毫秒 ?? 20_000));
       if (!r.ok) return null;
       if (!限) return new Uint8Array(await r.arrayBuffer());
       // 先看 content-length：声明超限直接不取
