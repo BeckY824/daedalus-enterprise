@@ -72,7 +72,7 @@ beforeAll(async () => {
     const 清单 = [
       "ContactCustomer", "ContactMethod", "EntBlockerClaim", "EntBlockerLog", "EntBlockerReasonLink", "EntBlocker",
       "EntFollowJudgeNote", "EntFollowUpDup", "EntFollowUpFirstValid", "EntFollowUpInvalid", "EntFollowUpMeta", "EntFollowUpP2Pending", "FollowUpProject", "FollowUpSource",
-      "EntCoachReply", "EntCoachTopic", "EntCommission", "EntCommissionSplit", "EntLeadVerify", "EntLeadVerifyLog", "EntProjectCold", "EntProjectPayment", "EntReplyOverdue",
+      "EntCoachReply", "EntCoachTopic", "EntCommission", "EntCommissionSplit", "EntLeadVerify", "EntLeadVerifyLog", "EntProjectCold", "EntProjectInvoice", "EntProjectPayment", "EntReplyOverdue", "EntFollowAiJudge",
       "ProjectContact", "ProjectCustomer", "ProjectNodeLog", "ProjectMember", "Project", "AiMessage", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportRow", "ImportBatch", "FollowPlan", "FollowUp", "ContractMoney", "ContractWin", "ContractOwner", "Contract",
       "OpportunityClose", "OpportunityMoney", "QuoteLine", "Quote", "Opportunity", "Task", "CustomerPool", "CustomerClaim", "CustomerCreator", "CustomerExtra", "CustomerOwnerLog",
       "EntCustomerClock", "EntCustomerLink", "EntCustomerResearch", "EntCustomerStateLog", "Contact", "UnassignedContact", "Lead", "EntMember", "EntDept",
