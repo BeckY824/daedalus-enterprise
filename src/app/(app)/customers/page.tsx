@@ -17,7 +17,7 @@ import { 暂停置灰话们, 只留候选的暂停话, 手工退回放行们 } f
 import { 取同线可选人, 取标签线数 } from "./pick-actions";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
@@ -359,7 +359,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     // 国家筛选只给库里真有的（外贸，2026-10-05）：一百多个国家摆一长串，挑到的多半是 0 条。
     // 企业版（1C，11-16）按客户地址里的国家（列表「国家」一列那一格），不再取外贸档案的国家（企业版不用它）
     看得到的下拉值(企 ? "addrCountry" : "country"),
-    号码脱敏器(),
+    行P.then((rs) => 号码脱敏器按客户(rs.map((r) => r.id))),
     llmEnabled(),
     // 企业版「交接中」（D10）：等我确认 / 我发起的交接，客户页顶上一条。不是企业版不查、不放
     企 ? 待确认的交接() : null,
@@ -489,7 +489,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // P-公海-07：公海里不是我这条业务线的（销管、条线总管理），不摆「分配给…」；服务端 分配公海 另拦
       公海别线ids={公海别线ids}
       负责人只能自己={只给自己}
-      rows={rows.map((r) => ({ ...成列表行(r, 号), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))}
+      rows={rows.map((r) => ({ ...成列表行(r, 号(r.id)), 转入时间: 转入时间们?.get(r.id)?.toISOString() ?? null }))}
       total={total}
       page={page}
       // 看板视图的 page 是看板翻项目用的（项目页自己纠正），不按客户总数改地址

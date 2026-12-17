@@ -16,7 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { scheduleValue } from "@/lib/schedule-date";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { 读卡底子, 拼卡, type 客户只读卡 } from "@/lib/enterprise/customer-readonly-card";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 export { 受限页头名 } from "@/lib/pool-phone-mask";
 import { 联系人号码们, 页面号码种类表 } from "@/lib/enterprise/customer-v2-db";
 import { 页面可选项, 预读页面字典 } from "@/lib/enterprise/dict";
@@ -75,7 +75,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
         contactMethods: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { kind: true, value: true } },
       },
     })),
-    号码脱敏器(me.id),
+    号码脱敏器按客户([customerId], me.id).then((按) => 按(customerId)),
   ]);
   if (!客户行 || !项目行.length) return null;
   const 项目们 = 项目行.map((p) => ({ ...本套位置(p, 企业版字典), id: p.id, name: p.name, pooledAt: p.pooledAt }));

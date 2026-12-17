@@ -10,9 +10,10 @@ import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
-import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁 } from "@/lib/enterprise/permissions";
+import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 创建人只读看带豁免 } from "./pool-owner";
+import { 停用下属的项目原上级可看 } from "@/lib/enterprise/offboard-scope";
 import { 项目金额遮 } from "./amount-mask";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
@@ -24,14 +25,18 @@ export const 没看到话 = "这个项目不存在或当前账号无权查看，
 export const 不能填话 = "你没有填这个费用字段的权限";
 const 金额上限 = 1e12;
 
-async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string } | null> {
+export const 只能看话 = "这个项目只能看，不能改";
+/** 只因「停用下属的项目原上级可看」才看得到的项目：去掉负责人这一条路径后看不到（同 隔级才看得到 的判法） */
+const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && 停用下属的项目原上级可看(org, me.id, p.ownerId) && !能看项目(me, { ...p, ownerId: "" }, org);
+
+async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
   if (!r) return null;
   const p = 带已加入(r);
   if (!能看项目(me, p, org)) return null;
   if (await 创建人只读看带豁免(prisma, me, { ...p, id: projectId }, org)) return null;
   if (项目金额遮(me, org, p)) return null;
-  return { ownerId: r.ownerId, name: r.name };
+  return { ownerId: r.ownerId, name: r.name, 只能看: 只因停用下属才看得到(me, org, p) };
 }
 const 有角色 = (me: 谁, org: 组织 | null, 们: readonly string[]) => 有业务角色(me, org, ...(们.filter((k) => (业务角色 as readonly string[]).includes(k)) as (typeof 业务角色)[number][]));
 /** 填 = 启用 + 系统管理员总能填 / 勾了「财务名单」且在财务名单里 / 有勾的业务角色（管理员、销售教练这两个只读角色不算，老数据里勾着也当没勾） */
@@ -48,11 +53,12 @@ export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolea
 export async function 读项目费用(me: 谁, projectId: string): Promise<{ ok: true; 字段们: 项目费用格[] } | { ok: false; error: string }> {
   if (!结算开着()) return { ok: true, 字段们: [] };
   const org = await 权限组织();
-  if (!(await 看得到金额(me, org, String(projectId ?? "")))) return { ok: false, error: 没看到话 };
+  const 项 = await 看得到金额(me, org, String(projectId ?? ""));
+  if (!项) return { ok: false, error: 没看到话 };
   const 字段们 = (await 读费用字段们()).filter((f) => 能看字段(me, org, f));
   if (!字段们.length) return { ok: true, 字段们: [] };
   const 值 = new Map((await prisma.entProjectFeeValue.findMany({ where: { projectId } })).map((v) => [v.fieldId, v]));
-  return { ok: true, 字段们: 字段们.filter((f) => f.enabled || 值.get(f.id)?.amount != null).map((f) => ({ 字段Id: f.id, 名称: f.name, 启用: f.enabled, 金额: 值.get(f.id)?.amount ?? null, 币种: 值.get(f.id)?.currency ?? 默认币种, 能填: 能填字段(me, org, f) })) };
+  return { ok: true, 字段们: 字段们.filter((f) => f.enabled || 值.get(f.id)?.amount != null).map((f) => ({ 字段Id: f.id, 名称: f.name, 启用: f.enabled, 金额: 值.get(f.id)?.amount ?? null, 币种: 值.get(f.id)?.currency ?? 默认币种, 能填: !项.只能看 && 能填字段(me, org, f) })) };
 }
 
 /** 存值：金额空 = 清空（按 0）；币种不传沿用已有的，没有就人民币 */
@@ -66,6 +72,7 @@ export async function 存项目费用值(me: 谁 & { name: string }, projectId: 
   const org = await 权限组织();
   const 项目 = await 看得到金额(me, org, String(projectId ?? ""));
   if (!项目) return { ok: false, error: 没看到话 };
+  if (项目.只能看) return { ok: false, error: 只能看话 };
   return 查完再写(async (tx) => {
     const f = (await 读费用字段们(tx)).find((x) => x.id === 字段id);
     if (!f || !能看字段(me, org, f) || !能填字段(me, org, f)) return { ok: false as const, error: 不能填话 };

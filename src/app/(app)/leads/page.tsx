@@ -1,4 +1,4 @@
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 线索关键词条件 } from "@/lib/search-keyword";
@@ -79,7 +79,7 @@ export default async function LeadsPage({
    */
   const 候选 = users.some((u) => u.id === me.id) ? users : [...users, { id: me.id, name: me.name, email: me.email }];
 
-  const 号 = await 号码脱敏器();
+  const 按 = await 号码脱敏器按客户(rows.map((l) => l.customerId).filter((x): x is string => !!x)); // 线索挂着的客户若只因市场下级建过项目才看得到，号码一律藏（T-0527）
   // 企业版「线索分配和配额」开着、我能分配（老板、总管理员、市场管理）才摆「分配」「自动分配」；服务端还会再查一遍
   const 线索分配开着 = await 规则开着("线索分配");
   const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
@@ -103,7 +103,7 @@ export default async function LeadsPage({
         name: l.name,
         contact: l.contact,
         // 共享试用区打码，和客户、联系人同一个出口（2026-10-02 排查 A6）
-        phone: 号(l.phone),
+        phone: 按(l.customerId)(l.phone),
         email: l.email,
         industry: l.industry,
         source: l.source,

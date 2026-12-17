@@ -19,6 +19,7 @@ vi.mock("@/lib/enterprise/phone-mask", async (原) => {
   return {
     ...(await 原<object>()),
     号码脱敏器: async () => <T extends string | null>(p: T): T => (p ? (maskPhone(p) as T) : p),
+    号码脱敏器按客户: async () => () => <T extends string | null>(p: T): T => (p ? (maskPhone(p) as T) : p),
   };
 });
 

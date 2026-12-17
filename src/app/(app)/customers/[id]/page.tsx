@@ -40,7 +40,7 @@ import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -209,12 +209,12 @@ export default async function CustomerDetailPage({
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
-    号藏, users, channels, 挂来的, 另挂, 只项目几样,
+    号藏原, users, channels, 挂来的, 另挂, 只项目几样,
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
     三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
-    归属人们, 组织, 凭证们,
+    归属人们, 组织, 凭证们, 市管仅,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -314,10 +314,10 @@ export default async function CustomerDetailPage({
           })
       : Promise.resolve({} as Record<string, { name: string; bizRole: string | null }>),
     企 ? 权限组织() : Promise.resolve(null),
-    凭证们P,
+    凭证们P, 企 ? 仅市管建项目看得到的(defaultClient, [customer.id]) : Promise.resolve(new Set<string>()),
   ]);
-  // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
-  const 在公海 = !!customer.pool;
+  const 在公海 = !!customer.pool; // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
+  const 号藏 = 市管仅.size ? 藏全部号 : 号藏原; // 只因市场下级建过项目才看得到的客户：号码一律藏，不管角色电话权限（T-0527）
   const 号 = 公海脱敏(号藏, 在公海);
   const 文字 = 公海脱敏文字(在公海);
   // 挂来的联系人（主客户是别家）：主客户在公海里，号码按公海打码，不因挂在这位名下就露出来

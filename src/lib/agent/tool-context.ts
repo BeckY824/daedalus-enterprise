@@ -36,4 +36,16 @@ export type ToolContext = {
    * 不给就是不打码（自部署实例、单测）——那也是 `号码脱敏器()` 在非多租户下的行为。
    */
   号?: <T extends string | null>(p: T) => T;
+  /** 按客户版出口（T-0527）：只因市场下级建过项目才看得到的客户，号码一律藏；其余同 号。客户号码出口都走它（tools.ts 脱敏客户），不给 = 按 号 */
+  按客户?: (customerId: string | null | undefined) => <T extends string | null>(p: T) => T;
 };
+
+/**
+ * 工具上下文的号码出口（号 + 按客户）：首页 AI（run.ts）和 MCP（mcp/tools.ts）都过这一个，不各写一份（T-0527）。
+ * 不走 cookie 的入口（MCP 令牌）传 userId；隔级才看得到的客户范围按当前请求的身份算（MCP 路由已用 以谁的身份 包住）。
+ */
+export async function 带号码出口<B extends Omit<ToolContext, "号" | "按客户">>(基础: B, userId?: string): Promise<B & Pick<ToolContext, "号" | "按客户">> {
+  const { 号码脱敏器按客户全集 } = await import("@/lib/enterprise/phone-mask");
+  const 按 = await 号码脱敏器按客户全集(userId);
+  return { ...基础, 号: 按(null), 按客户: 按 };
+}

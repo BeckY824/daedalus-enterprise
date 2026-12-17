@@ -39,7 +39,7 @@ import { 同事项目几个话 } from "@/lib/carry-over";
 import { 忘掉企业版范围, 以谁的身份 } from "./visibility";
 import { 合成一对, 拆开一对, 类叫 } from "./contact-merge";
 import { 挂靠联系人不能合成 } from "./merge-hints";
-import { 号码脱敏器, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
+import { 号码脱敏器按客户, 联系方式脱敏, 在公海的客户们 } from "./phone-mask";
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
@@ -271,7 +271,7 @@ export async function 预览联系人们(db: 库, customerId: string, me: 合并
       where: { customerId, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }, { id: "asc" }],
       select: { id: true, name: true, position: true, isPrimary: true, contactMethods: { select: { kind: true, value: true }, orderBy: { createdAt: "asc" } } },
     })),
-    号码脱敏器(me.id),
+    号码脱敏器按客户([customerId], me.id).then((按) => 按(customerId)), // 只因市场下级建过项目才看得到的客户，预览号码一律藏（T-0527）
     在公海的客户们([customerId]),
   ]);
   // 在公海的那家：号码按公海码、微信邮箱前 2 位（联系方式脱敏，审查必改 2），领回才看全

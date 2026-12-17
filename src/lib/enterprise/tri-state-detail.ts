@@ -41,6 +41,8 @@ import { 读组织, 是系统管理员of, type 组织 } from "./org";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
+import { AI复核中带 } from "./ai-judge-run";
+export { AI复核中带 }; // 保存返回值并 AI复核中 用（调用方不用多开一行 import）
 
 /** 状态条上的一颗按钮：动作对应 customers/tri-state-actions.ts（客户转让走客户页头那个框） */
 export type 三态条按钮 = {
@@ -432,9 +434,9 @@ export async function 短沟通提示(followUpId: string | null | undefined, 附
  * 建档带出的首条沟通（建档向导 / 只建客户 / 给已有客户建项目 / AI 建线索卡）建成后的「不算有效」原因，随建档结果回去，客户端弹同一个弹窗（审后修 4）。
  * 附件摘要 = 请求里挑的附件类型（附件建好后才传）；判不出 / 算有效 / 没有这条 = 空对象
  */
-export async function 首条未计入(followUpId: string | null | undefined, 附件摘要?: 沟通附件): Promise<{ 未计入?: 无效沟通原因 }> {
+export async function 首条未计入(followUpId: string | null | undefined, 附件摘要?: 沟通附件): Promise<{ 未计入?: 无效沟通原因; AI复核中?: true }> {
   const 因 = await 短沟通提示(followUpId, 附件摘要).catch(() => null);
-  return 因 && 二期无效原因.includes(因) ? { 未计入: 因 } : {};
+  return 因 && 二期无效原因.includes(因) ? { 未计入: 因, ...(await AI复核中带(followUpId)) } : {};
 }
 
 /** E-906：项目 id → 0–9 天的稳定偏移（FNV-1a，同一 id 永远同一个数；不写库） */
