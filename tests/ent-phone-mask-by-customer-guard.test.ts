@@ -56,8 +56,26 @@ describe("号码脱敏器 调用点", () => {
   it("已改的客户号码出口都走按客户版", () => {
     for (const r of ["app/(app)/customers/query.ts", "app/(app)/customers/page.tsx", "app/(app)/global-search.ts", "app/(app)/customers/export-action.ts", "app/(app)/customers/[id]/pick.ts", "app/(app)/customers/[id]/history-actions.ts", "app/(app)/customers/[id]/restricted.ts", "lib/enterprise/customer-readonly-card.ts"]) {
       const f = path.join(根, r);
-      if (!fs.existsSync(f)) continue;
+      expect(fs.existsSync(f), `${r} 不存在：守卫清单过期，改名要同步改这里`).toBe(true);
       expect(代码行(fs.readFileSync(f, "utf8")).join("\n"), r).not.toMatch(/号码脱敏器\(/);
     }
+  });
+  it("src 里出现 客户电话( 的行必须同时带按客户版出口（脱敏客户( / 按( / 按客户 / 号(…id)）", () => {
+    const 带出口 = /脱敏客户\(|按\(|按客户|号\([^)]*\bid\b/;
+    // 行内没有出口名、但号已是按客户版结果的文件，逐个写理由；只许减、不许加
+    const 豁免: Record<string, string> = {
+      "app/(app)/customers/[id]/pick.ts": "号 = 号码脱敏器按客户([c.id])(c.id) 的结果（pick.ts :50）",
+      "app/(app)/customers/query.ts": "成客户行 的 号 由调用方传入，调用方在上面「已改的客户号码出口」清单里走按客户版",
+      "lib/research/stream.ts": "调研检索取主联系人号当搜索词（推断：不回显到客户界面，未逐行核）",
+    };
+    const 坏: string[] = [];
+    for (const p of 走(根)) {
+      if (/(\.d\.ts|primary-contact-phone\.ts)$/.test(p) || path.relative(根, p) in 豁免) continue;
+      for (const l of 代码行(fs.readFileSync(p, "utf8"))) if (/(?<!验)客户电话\(/.test(l) && !带出口.test(l) && !/^\s*(import|export )/.test(l)) 坏.push(`${path.relative(根, p)}: ${l.trim().slice(0, 100)}`);
+    }
+    expect(坏).toEqual([]);
+  });
+  it("tools.ts、find-name.ts 不许再用公海脱敏(号, …)：号码一律走按客户版", () => {
+    for (const r of ["lib/agent/tools.ts", "lib/agent/find-name.ts"]) expect(代码行(fs.readFileSync(path.join(根, r), "utf8")).join("\n"), r).not.toMatch(/公海脱敏\(号,/);
   });
 });

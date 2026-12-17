@@ -41,8 +41,8 @@ const 标题们 = async (customerId: string, 条件: object | null) =>
   (await raw.followUp.findMany({ where: { customerId, ...(条件 ? { AND: [条件] } : {}) }, select: { title: true } })).map((r) => r.title).sort();
 
 let 兼: 人, 直: 人, 隔: 人, 销售: 人, 创人: 人;
-let 客隔: string, 客直: string, 客混: string, 客创: string;
-const 号 = { 隔: "13900031111", 直: "13900032222", 混: "13900033333", 创: "13900034444", 线索: "13900035555" };
+let 客隔二: string, 客隔: string, 客直: string, 客混: string, 客创: string;
+const 号 = { 隔: "13900031111", 直: "13900032222", 混: "13900033333", 创: "13900034444", 线索: "13900035555", 隔二: "13900036666" };
 const 工具上下文 = async (我: 人, userId?: string) =>
   带号码出口({ userId: 我.id, userName: 我.name, b: { customer: "客户", brief: "", statusLabels: {}, 术语: {} } as never, recordOffset: 0, proposals: [] }, userId);
 const 全文 = (r: { summary: string; data: unknown }) => `${r.summary}\n${JSON.stringify(r.data)}`;
@@ -66,12 +66,14 @@ beforeAll(async () => {
     return c.id;
   };
   客隔 = await 客("编造三客隔", 号.隔, 销售);
+  客隔二 = await 客("编造三客隔二", 号.隔二, 销售);
   客直 = await 客("编造三客直", 号.直, 销售);
   客混 = await 客("编造三客混", 号.混, 销售);
   客创 = await 客("编造三客创", 号.创, 创人);
   const 建 = async (name: string, customerId: string, creator: 人) =>
     (await prisma.project.create({ data: { name, customerId, phase: "订单", node: "生产备货", currency: "CNY", ownerId: 销售.id, creatorId: creator.id, amount: 1 } })).id;
   const 隔项 = await 建("三隔建项目", 客隔, 隔);
+  await 建("三隔二建项目", 客隔二, 隔);
   const 直项 = await 建("三直建项目", 客直, 直);
   const 混直项 = await 建("三混直建项目", 客混, 直);
   const 混隔项 = await 建("三混隔建项目", 客混, 隔);
@@ -100,7 +102,8 @@ describe("1 号码出口：首页 AI / MCP 的工具上下文", () => {
   });
   const 隔出口们: { 名: string; args: (id: string) => Record<string, unknown> }[] = [
     { 名: "get_customer", args: (id) => ({ id }) },
-    { 名: "search_customers", args: () => ({ query: "编造三客隔" }) },
+    { 名: "search_customers", args: () => ({ query: "编造三客隔", scope: "team" }) },
+    { 名: "find_person", args: () => ({ name: "编造三客隔" }) },
     { 名: "find_person", args: () => ({ name: "编造三客隔联系人" }) },
     { 名: "list_leads", args: () => ({}) },
     { 名: "query_records", args: () => ({ 表: "联系人", 条件: [{ 字段: "姓名", 运算: "包含", 值: "编造三客隔" }] }) },
@@ -113,6 +116,24 @@ describe("1 号码出口：首页 AI / MCP 的工具上下文", () => {
       expect(文).not.toContain(号.线索);
     });
   }
+  it("首页 AI search_customers scope=team：结果真含隔级客户（不空过）且号藏着", async () => {
+    const r = await 以(兼, async () => TOOL_MAP.get("search_customers")!.run({ query: "编造三客隔", scope: "team" }, await 工具上下文(兼)));
+    const 行 = (r.data as { customers: { id: string; phone?: string }[] }).customers.find((x) => x.id === 客隔);
+    expect(行, "scope=team 没搜到隔级客户").toBeTruthy();
+    expect(行!.phone).toMatch(/\*/);
+  });
+  it("首页 AI find_person 按客户名：搜到隔级客户一条且号藏着", async () => {
+    const r = await 以(兼, async () => TOOL_MAP.get("find_person")!.run({ name: "编造三客隔" }, await 工具上下文(兼)));
+    expect(全文(r)).toContain("编造三客隔");
+    expect(全文(r)).toMatch(/139\*+1111/);
+  });
+  it("首页 AI get_customer 按名字出重名候选：候选里的号藏着", async () => {
+    const r = await 以(兼, async () => TOOL_MAP.get("get_customer")!.run({ name: "编造三客隔" }, await 工具上下文(兼)));
+    const 文 = 全文(r);
+    expect(文).toContain("需要挑一位");
+    expect(文).not.toContain(号.隔);
+    expect(文).not.toContain(号.隔二);
+  });
   it("首页 AI get_customer：能读到这位（用例不空过），直属建的客户号码原样", async () => {
     const 隔文 = await 以(兼, async () => 全文(await TOOL_MAP.get("get_customer")!.run({ id: 客隔 }, await 工具上下文(兼))));
     expect(隔文).toContain("编造三客隔");

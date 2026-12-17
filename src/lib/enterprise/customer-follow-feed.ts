@@ -254,7 +254,10 @@ export async function 客户页可见项目ids(me: { id: string; role?: string }
 /** 只给本人记的那批：创建人只读的 + 只因市场下级建过项目才看得到的（T-0527）；不挂项目的老沟通也一样不露 */
 const 仅创建或市管 = (ids: readonly string[]) => 仅创建或市管库(defaultClient, ids);
 /** 这个请求里「只给本人记的」客户全集（创建人只读 ∪ 只因市场下级建过项目才看得到）：跨客户那一道按它挡 */
-const 仅本人记的全集 = async () => { const x = await 现在的限定(defaultClient); return new Set<string>([...(x.创建人客户?.仅 ?? []), ...(x.市管建仅 ?? [])]); };
+const 仅本人记的全集 = async () => {
+  const x = await 现在的限定(defaultClient);
+  return new Set<string>([...(x.创建人客户?.仅 ?? []), ...(x.市管建仅 ?? [])]);
+};
 export const 一句字数 = 300;
 
 /**

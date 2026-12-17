@@ -112,7 +112,8 @@ export function 提丢单流失(规格: { 表: string; 条件: { 字段: string;
 
 /** ctx 没带脱敏器时原样返回。自部署实例本来就该看见真号 */
 export const 脱敏 = (ctx: ToolContext) => ctx.号 ?? (<T extends string | null>(p: T): T => p);
-/** 客户名下的号码出口：隔级才看得到的客户一律藏（T-0527），其余同 脱敏 */
+/** 号码脱敏器按客户全集 取的是当前请求身份：新入口必须包 以谁的身份，否则按客户版会拿错人。
+ * 客户名下的号码出口：隔级才看得到的客户一律藏（T-0527），其余同 脱敏 */
 export const 脱敏客户 = (ctx: ToolContext, customerId: string | null | undefined) => ctx.按客户?.(customerId) ?? 脱敏(ctx);
 export type ToolResult = {
   summary: string;
@@ -363,7 +364,7 @@ export const TOOLS: Tool[] = [
         ...(隐藏数 ? { 已隐藏历史导入: 隐藏数, 已隐藏说明: 隐话.slice(1) } : {}),
         分组: { [归属叫法.我]: 我的数, [归属叫法.别人]: total - 我的数 - 公海数, [归属叫法.公海]: 公海数 },
         ...(另有 ? { 另有, 另有说明: `另有 ${另有} 位你看得到、但不归你负责（同事或下属负责的、你在组里的项目挂的）；用户问团队 / 下属 / 同事的才用 scope=team 查，别混进「我的客户」` } : {}),
-        customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(号, !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
+        customers: rows.map((r) => 别线.has(r.id) ? { id: r.id, name: 公海名打码(客户显名(r), true), 归属: 客户归属(me, r) } : ({ id: r.id, name: 公海名打码(客户显名(r), !!r.pool), 归属: 客户归属(me, r), phone: 公海脱敏(脱敏客户(ctx, r.id), !!r.pool)(客户电话(r)), school: r.school, grade: r.grade, major: r.major, followStatus: statusLabel(ctx.b, r.followStatus), decisionStatus: statusLabel(ctx.b, r.decisionStatus), owner: 客户负责人名(r), channel: r.channel?.name ?? null, touchpoint: r.touchpoint || null, expectedSignAt: r.expectedSignOn ?? (r.expectedSignAt ? dayjs(r.expectedSignAt).format("YYYY-MM-DD") : null), createdAt: dayjs(r.createdAt).format("YYYY-MM-DD"), lastFollowAt: r.lastFollowAt ? dayjs(r.lastFollowAt).format("MM-DD") : null }) ),
       };
       // 回收日、剩余天数：和客户列表「N 天后进公海」同一个函数；客户回收没开的只在问回收时才说一句，不往每行加字
       const 回收话 = await 回收收尾(data, rows, 回收模式, 回收, 回收天内, 今天);
@@ -480,7 +481,7 @@ export const TOOLS: Tool[] = [
           const 别候选 = await 别线公海只给名(ctx.userId, 候选.filter((c) => c.pool).map((c) => c.id));
           return {
             summary: `叫「${name}」的有 ${候选.length} 位，要哪一位`,
-            data: { 需要挑一位: 候选.map((c) => 别候选.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
+            data: { 需要挑一位: 候选.map((c) => 别候选.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), 学校: c.school, [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(脱敏客户(ctx, c.id), !!c.pool)(客户电话(c)), 负责人: 客户负责人名(c) })) },
           };
         }
         id = 候选[0].id;

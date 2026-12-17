@@ -39,7 +39,8 @@ import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练�
 import { 读已结项转手 } from "./coach-scope-closed";
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
-import { 写集合of, 条线并市管 } from "./offboard-scope"; import { 市管才看得到的客户 } from "./market-built-scope";
+import { 写集合of, 条线并市管 } from "./offboard-scope";
+import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
 import { 读通道不限定 } from "@/lib/read-pool";
@@ -435,7 +436,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       }
     }
   }
-  const 市场客户 = new Set<string>(); const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
+  const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
   if (市场.length) {
     // 市场成员相关的客户（11-04 改：负责的 + 建的且不在公海）：看得到、只能看。原来就能动的不降——自己（含实线下属）负责的、公海的，
     // 以及自己负责的项目挂着的客户（在项目下记沟通）都不算只读；只是进了组的照上面组员那条，只读（V3.5.1）
@@ -448,7 +449,6 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       },
     });
     for (const c of 那些) {
-      市场客户.add(c.id);
       if (看得到(c, 写)) continue;
       if (c.projects.some((p) => 写.includes(p.ownerId))) continue;
       别人的.add(c.id);
@@ -456,7 +456,6 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
       if (c.creator && (虚线人.has(c.creator.userId) || 隔级实线人().has(c.creator.userId))) 虚线客户.add(c.id);
     }
   }
-  const 市管仅 = 线建只读.size && 类别.has("市场管理") ? await 市管才看得到的客户(db, org, id, 线建只读, new Set([...组员只读, ...创建只读, ...市场客户])) : new Set<string>();
   // 条线总管理的 读 是本线成员（虚线下属另算），加上本线建的那批：不说「虚线下属」（审查 11-24）
   const 线话 = 条线 ? (市场.length ? 条线或市场只读话 : 全部下级(org, id).经虚线.size ? 虚线或条线只读话 : 条线只读话) : null;
   const 原话 = 线话 ?? (读 && 市场.length ? 虚线或市场只读话 : 读 ? 虚线只读话 : 市场.length ? 市场只读话 : 组员只读话);
@@ -464,7 +463,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
   const 话 = 兼线 ? 管理员同事只读话 : 兼看全部({ id }, org) ? (是兼管理员({ id }, org) ? 管理员同事只读话 : 教练同事只读话) : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
-    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索, ...(市管仅.size ? { 市管建仅: 市管仅 } : {}),
+    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索, ...(await 市管建仅带(db, org, id, 类别.has("市场管理"), 线建只读, [组员只读, 创建只读], 市场, 并入)),
     ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),

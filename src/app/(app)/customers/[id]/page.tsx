@@ -316,9 +316,9 @@ export default async function CustomerDetailPage({
     企 ? 权限组织() : Promise.resolve(null),
     凭证们P, 企 ? 仅市管建项目看得到的(defaultClient, [customer.id]) : Promise.resolve(new Set<string>()),
   ]);
-  // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
-  const 在公海 = !!customer.pool;
-  const 号藏 = 市管仅.size ? 藏全部号 : 号藏原; const 号 = 公海脱敏(号藏, 在公海); // 只因市场下级建过项目才看得到的客户：号码一律藏，不管角色电话权限（T-0527）
+  const 在公海 = !!customer.pool; // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
+  const 号藏 = 市管仅.size ? 藏全部号 : 号藏原; // 只因市场下级建过项目才看得到的客户：号码一律藏，不管角色电话权限（T-0527）
+  const 号 = 公海脱敏(号藏, 在公海);
   const 文字 = 公海脱敏文字(在公海);
   // 挂来的联系人（主客户是别家）：主客户在公海里，号码按公海打码，不因挂在这位名下就露出来
   const 挂来主在公海 = 企 && !在公海 && 挂来的.length ? await 在公海的客户们(挂来的.map((x) => x.主客户.id)) : new Set<string>();
