@@ -199,7 +199,7 @@ export function 暂存单发(环: 环境, 件们: 单发件[]): { 附: 微信附
     const 写 = 开暂存(环.暂存.入站id, 根);
     for (const x of 件们) {
       try {
-        const 项 = 写.加(x);
+        const 项 = 写.加({ ...x, 单发: true }); // 单发标记：挂附件时据此分得清（1217e）
         附.push({ 序号: 项.序号, 类: x.类, 名: 项.名, 识出: null, 大小: 项.大小 });
       } catch (e) {
         console.warn("[feishu-extract] 单发原件暂存没成", e instanceof Error ? e.message : "");

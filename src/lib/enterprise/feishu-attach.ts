@@ -12,14 +12,15 @@
 import fs from "node:fs";
 import path from "node:path";
 import { 附件目录 } from "@/lib/attachments";
-import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 规整文件名 } from "@/lib/attachment-rules";
+import { 附件上限字节, 每条最多, 不收说明, 超限说明, 是图片, 是音频, 猜音频类型, 规整文件名 } from "@/lib/attachment-rules";
 
 export const 暂存保留毫秒 = 7 * 24 * 3600 * 1000;
 /** 已写入 / 失败的暂存从开始挂附件起多留一天：入站先标 confirmed、再自动填入、最后才挂附件，撞上清理会丢附件 */
 export const 已处理暂存保留毫秒 = 24 * 3600 * 1000;
 const 是入站id = (s: unknown): s is string => typeof s === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(s);
 
-export type 暂存项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number };
+/** 单发 = 飞书单独发来的原件（1217e）：没有这个标记的（压缩包里的、合并转发里的、更新前已暂存的）一律照旧办法处理 */
+export type 暂存项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 大小: number; 单发?: true };
 export type 暂存清单 = { 入站id: string; 项们: 暂存项[] };
 
 export function 暂存根(数据根?: string): string {
@@ -27,7 +28,7 @@ export function 暂存根(数据根?: string): string {
 }
 const 目录of = (id: string, 根: string) => path.join(根, id);
 
-export type 暂存写手 = { 加(项: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array }): 暂存项; 收(): 暂存清单 };
+export type 暂存写手 = { 加(项: { 类: "图片" | "视频" | "文件"; 名: string; 字节: Uint8Array; 单发?: boolean }): 暂存项; 收(): 暂存清单 };
 
 /** 逐个暂存：开 → 一个一个加（写一个、调用方就能放掉那个字节）→ 收（写清单）。同一入站重复暂存先清旧的；序号只给存成功的 */
 export function 开暂存(入站id: string, 根 = 暂存根()): 暂存写手 {
@@ -48,7 +49,7 @@ export function 开暂存(入站id: string, 根 = 暂存根()): 暂存写手 {
         fs.rmSync(临, { force: true });
         throw e;
       }
-      const 项: 暂存项 = { 序号, 类: x.类, 名: 规整文件名(x.名), 大小: x.字节.byteLength };
+      const 项: 暂存项 = { 序号, 类: x.类, 名: 规整文件名(x.名), 大小: x.字节.byteLength, ...(x.单发 ? { 单发: true as const } : {}) };
       清单.push(项);
       return 项;
     },
@@ -162,12 +163,17 @@ const 扩展类型: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/j
  * 定存什么类型：图片必须扩展名和内容魔数都对得上才按图片收；其余（含 html / svg 等）一律按下载文件，类型写 octet-stream，
  * 取文件那头只对图片、录音按原类型放出去，别的都是 attachment + sandbox，不会在本站直接打开执行
  */
-export function 定类型(名: string, 字节: Uint8Array): { mime: string; tag: "聊天记录" | null } {
+export function 定类型(名: string, 字节: Uint8Array, 单发 = false): { mime: string; tag: "聊天记录" | null } {
   const 扩 = (名.toLowerCase().split(".").pop() ?? "").trim();
   const 猜 = 扩展类型[扩];
   if (猜 && 是图片(猜) && 图片魔数.some(([m, 对]) => m === 猜 && 对(字节))) return { mime: 猜, tag: null };
   if (猜 && 是音频(猜)) return { mime: 猜, tag: null };
-  return { mime: "application/octet-stream", tag: "聊天记录" };
+  if (!单发) return { mime: "application/octet-stream", tag: "聊天记录" };
+  // 飞书单独发来的原件（1217e）：录音按扩展名认（.opus 还要文件开头是 OggS）；.txt 照旧「聊天记录」；pdf、视频、别的文件 = 普通附件
+  if (扩 === "opus") return 字节[0] === 0x4f && 字节[1] === 0x67 && 字节[2] === 0x67 && 字节[3] === 0x53 ? { mime: "audio/ogg", tag: null } : { mime: "application/octet-stream", tag: null };
+  const 音 = 猜音频类型(名);
+  if (音) return { mime: 音, tag: null };
+  return { mime: "application/octet-stream", tag: 扩 === "txt" ? "聊天记录" : null };
 }
 
 export type 挂结果 = { 序号: number; 名: string; 附件id: string }[];
@@ -213,7 +219,7 @@ async function 挂附件们内(followUpId: string, 要挂: number[], 入站id: s
     await 放?.().catch(() => null);
   }
 }
-async function 挂序们(followUpId: string, 序们: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string, 清单: Map<number, { 名: string; 序号: number }>, 存了: 挂结果, 没存: 没存[]): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
+async function 挂序们(followUpId: string, 序们: number[], 入站id: string, 依赖: 挂依赖, 根: string, 现在: () => number, 键: string, 清单: Map<number, { 名: string; 序号: number; 单发?: true }>, 存了: 挂结果, 没存: 没存[]): Promise<{ 存了: 挂结果; 没存: 没存[] }> {
   写挂开始(入站id, 现在(), 根);
   const 拒 = await 依赖.认权(followUpId).catch(() => "没有权限往这条跟进传附件");
   let 已有 = 拒 ? 0 : await 依赖.已有(followUpId).catch(() => 每条最多);
@@ -229,8 +235,8 @@ async function 挂序们(followUpId: string, 序们: number[], 入站id: string,
     const 超 = 超限说明(x.名, 字节.byteLength, 附件上限字节);
     if (超) { 没存.push({ 序号: 序, 名: x.名, 原因: 超 }); continue; }
     if (已有 >= 每条最多) { 没存.push({ 序号: 序, 名: x.名, 原因: `一条最多挂 ${每条最多} 个附件` }); continue; }
-    const { mime, tag } = 定类型(x.名, 字节);
-    const 不收 = 不收说明(x.名, mime, { followUpId }, tag);
+    const { mime, tag } = 定类型(x.名, 字节, x.单发 === true);
+    const 不收 = x.单发 ? null : 不收说明(x.名, mime, { followUpId }, tag); // 飞书单独发来的原件放行（普通附件）；网页上传的规矩不变
     if (不收) { 没存.push({ 序号: 序, 名: x.名, 原因: 不收 }); continue; }
     try {
       const a = await 依赖.存({ followUpId, name: x.名, mime, 字节, tag });
@@ -268,7 +274,7 @@ export async function 真挂依赖(我: { id: string; name: string; email?: stri
     占挂位: async (id, 现在) => (await import("./feishu-write-mark")).占挂位(id, 现在),
     async 存(x) {
       const a = await 存附件(prisma, { 挂在: { followUpId: x.followUpId }, name: x.name, mime: x.mime, 字节: x.字节, userId: 我.id, tag: x.tag });
-      await recordAudit({ user: 我 as never, action: "create", entity: "Attachment", entityId: a.id, summary: `飞书转来的聊天记录：给沟通记录加了${x.tag ? `${x.tag}` : "图片"}「${x.name}」`, detail: { followUpId: x.followUpId, 名字: x.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
+      await recordAudit({ user: 我 as never, action: "create", entity: "Attachment", entityId: a.id, summary: `飞书转来的聊天记录：给沟通记录加了${x.tag ? `${x.tag}` : 是图片(x.mime) ? "图片" : 是音频(x.mime) ? "录音" : "文件"}「${x.name}」`, detail: { followUpId: x.followUpId, 名字: x.name, 大小: a.size, 来源: "飞书" } }).catch(() => null);
       return a;
     },
   };

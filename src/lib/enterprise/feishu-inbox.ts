@@ -27,6 +27,7 @@ import { 兜底卡 } from "./feishu-receipt-names";
 import { 原因查不到, 原因查不到权限 } from "./feishu-receipt-text";
 import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
+import { 没读出占位句 } from "./feishu-raw-note";
 import { 可记沟通项目们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -283,7 +284,7 @@ export async function 搜客户(q: string, me?: { id: string }): Promise<搜到�
 }
 
 /** 失败时带「项目们」= 这位客户有几个在推项目要人选（页面 / 卡片据此出选项目；沿用 可记沟通项目们 的顺序） */
-export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string; /** 因聊天原文太短不算有效：门槛字数（弹窗写「聊天原文不足 N 个字」） */ 原文不足?: number } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
+export type 挑客户结果 = { ok: true; message: string; 认到?: { 看不到: boolean }; /** 已写入但不算有效沟通的原因（挂完聊天原文后判；页上弹「这不是一次有效的跟进记录」，E-1358） */ 未计入?: string; /** 因聊天原文太短不算有效：门槛字数（弹窗写「聊天原文不足 N 个字」） */ 原文不足?: number; /** 弹窗自己的原因话（没读出文字的原件，1217e）：有就照它说 */ 原因话?: string } | { ok: false; error: string; 项目们?: { id: string; name: string; 阶段?: string }[]; /** 选的项目提交时已不在推：这一次不写，项目们 = 现在在推的（可能是空），页上把下拉换成它 */ 项目已变?: true; /** 项目已变且现在一个在推的都没有时：定沟通挂哪个项目 给的原话（页上照它说，不一律说先建项目） */ 空话?: string };
 
 /**
  * 发送人本人在待挑页挑一位客户，把这条消息写成那位客户的跟进（挑完才写）。
@@ -376,7 +377,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   }
 }
 
-export const 没读出写入话 = "聊天没有读出来，原文件见附件";
+export const 没读出写入话 = 没读出占位句;
 export const 没读出无附件话 = "这条消息没有读出内容，也没有存下附件，请重新转发";
 const 核对话 = "这条消息可能已经写成，但这次没能核对，请再点一次核对";
 /** 条件没改到行（令号换了 / 已被别的一次接走）：什么都不动，读现状回话——有编号 = 已写成；没编号 = 这一次没写成、别处在处理 */

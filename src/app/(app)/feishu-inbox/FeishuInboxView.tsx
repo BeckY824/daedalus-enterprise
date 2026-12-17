@@ -68,6 +68,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
       if (!r.ok) return void message.error(r.error);
       message.success(r.message);
       if (r.原文不足 !== undefined) 记未计入条({ 原因: "太短", 原因话: `聊天原文不足 ${r.原文不足} 个字` });
+      else if (r.原因话) 记未计入条({ 原因: "空", 原因话: r.原因话 });
       else 提醒未计入(r);
       设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
     });
