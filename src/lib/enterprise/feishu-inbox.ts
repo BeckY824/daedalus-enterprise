@@ -170,7 +170,8 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     return 因 === 原因查不到 || 因 === 原因查不到权限 ? "暂时未能确认身份" : "外部 / 未绑定";
   };
   // 能撤销的（和飞书卡同一判定，见 feishu-undo-window.ts）：只看本人已写入的行
-  const 剩余们 = await 撤销剩余们(me, 过.filter((r) => 是本人的(r, 判, me.id)), 现在);
+  // 视图模式下撤销动作服务端一律拒（见 撤销飞书入站），所以不给剩毫秒、页面不出钮（T-0522）
+  const 剩余们 = me.视图由 ? new Map<string, number>() : await 撤销剩余们(me, 过.filter((r) => 是本人的(r, 判, me.id)), 现在);
   return 过.map((r) => ({
     id: r.id,
     发送人: 发送人of(r),
