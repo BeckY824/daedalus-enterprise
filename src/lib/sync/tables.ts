@@ -128,6 +128,8 @@ export const 不同步表 = [
   "EntFollowUpInvalid",
   // E-843 / E-848 首条有效状态条固化记录（2026-12-04）：同上
   "EntFollowJudgeNote",
+  // T-0532 凑字 / 敷衍的 AI 语义复核结论（迁移 20261217020000）：同上
+  "EntFollowAiJudge",
   // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/199）
   "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上

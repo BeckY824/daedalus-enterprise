@@ -112,7 +112,7 @@ import { 字典定义, 项目画像项, 认跟进方式, 选的原因 } from "@/
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
-import { 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
+import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
@@ -1513,7 +1513,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
     // 不然按客户三态（C12，三态关着不查库）。两句只出一句，超时那句为准
     const 超时短沟通 = r.ok ? await 超时短沟通提示(r.followUpId, new Date(), 规整附件摘要(附件摘要)) : null;
     const 短沟通 = r.ok && !超时短沟通 ? await 短沟通提示(r.followUpId, 规整附件摘要(附件摘要)).catch(() => null) : null;
-    return r.ok ? { ok: true as const, followUpId: r.followUpId, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.推前 ? { 推前: r.推前 } : {}), ...卡点结果, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}),
+    return r.ok ? { ok: true as const, followUpId: r.followUpId, ...(r.自动推到 ? { 自动推到: r.自动推到 } : {}), ...(r.推前 ? { 推前: r.推前 } : {}), ...卡点结果, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(r.ok ? await AI复核中带(r.followUpId) : {}),
       ...(r.下次计划id ? { 下次计划id: r.下次计划id, 下次回访: r.下次回访 } : {}), ...(r.下次没排 ? { 下次没排: r.下次没排 } : {}) } : r;
   } catch (e) { return 不在了(e); }
 }
