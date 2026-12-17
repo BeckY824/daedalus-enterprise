@@ -49,7 +49,10 @@ export const 设AI复核调度 = (f: 调度 | null): void => { 调度函数 = f;
 
 /** 保存时真的排了 AI 复核的编号：保存返回值据此带 AI复核中（取一次就删；留着不取的最多留 500 个） */
 const 排过 = new Set<string>();
-const 记排过 = (id: string): void => { if (排过.size >= 500) 排过.clear(); 排过.add(id); };
+const 记排过 = (id: string): void => {
+  if (排过.size >= 500) 排过.clear();
+  排过.add(id);
+};
 /** 保存返回值里并进去：这条真的排了 AI 复核、且 AI 现在配置着，才带 AI复核中: true；其余一律不带 */
 export async function AI复核中带(followUpId: string | null | undefined): Promise<{ AI复核中?: true }> {
   if (!followUpId || !排过.delete(followUpId)) return {};
