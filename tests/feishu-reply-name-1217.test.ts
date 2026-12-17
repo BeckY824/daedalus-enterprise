@@ -90,7 +90,7 @@ describe("回一句客户名：没配 / 配了机器人应用都通", () => {
   for (const 配 of [false, true]) {
     it(`唯一一位：选人卡改成确认卡，这条短文字不存跟进（${配 ? "配了机器人应用" : "没配"}）`, async () => {
       if (配) {
-        vi.stubEnv("ENT_FEISHU_BOT_APP_ID", "cli_bot"); vi.stubEnv("ENT_FEISHU_BOT_APP_SECRET", "s"); vi.stubEnv("ENT_FEISHU_BOT_ENCRYPT_KEY", "k0123456789abcdef");
+        vi.stubEnv("ENT_FEISHU_BOT_APP_ID", "cli_bot"); vi.stubEnv("ENT_FEISHU_BOT_APP_SECRET", "s"); vi.stubEnv("ENT_FEISHU_BOT_ENCRYPT_KEY", "k0123456789abcdef"); // gitleaks:allow
         发号 = "ou_bot_me";
       }
       const a = await 建客户("示例甲");
