@@ -79,6 +79,7 @@ describe("S1 只因市场下级建过项目才看得到的客户：搜索只认�
   });
   it("客户号码条件（项目列表手机号筛选、全局搜索同走这个）：片段搜不中，整号搜得中，直属建的片段照旧", async () => {
     expect(await 以(兼, async () => 找客户(await 客户号码条件("1390004111", 兼.id)))).not.toContain(客隔);
+    expect(await 以(兼, async () => 找客户(await 客户号码条件("4111", 兼.id)))).not.toContain(客隔); // 4 位短片段
     expect(await 以(兼, async () => 找客户(await 客户号码条件(号.隔, 兼.id)))).toContain(客隔);
     expect(await 以(兼, async () => 找客户(await 客户号码条件("1390004222", 兼.id)))).toContain(客直);
   });

@@ -61,12 +61,12 @@ describe("号码脱敏器 调用点", () => {
     }
   });
   it("src 里出现 客户电话( 的行必须同时带按客户版出口（脱敏客户( / 按( / 按客户 / 号(…id)）", () => {
-    const 带出口 = /脱敏客户\(|按\(|按客户|号\([^)]*\bid\b/;
+    const 带出口 = /脱敏客户\(|按\([^)]*[iI]d\b|按客户|号\([^)]*\bid\b/;
     // 行内没有出口名、但号已是按客户版结果的文件，逐个写理由；只许减、不许加
     const 豁免: Record<string, string> = {
       "app/(app)/customers/[id]/pick.ts": "号 = 号码脱敏器按客户([c.id])(c.id) 的结果（pick.ts :50）",
       "app/(app)/customers/query.ts": "成客户行 的 号 由调用方传入，调用方在上面「已改的客户号码出口」清单里走按客户版",
-      "lib/research/stream.ts": "调研检索取主联系人号当搜索词（推断：不回显到客户界面，未逐行核）",
+      "lib/research/stream.ts": "从客户页发起背调要能编辑该客户（ent-store 客户背调挡，已核在 stream.ts:180），市管建仅客户对市场管理只读、发起不了；号只当搜索词、不回显",
     };
     const 坏: string[] = [];
     for (const p of 走(根)) {

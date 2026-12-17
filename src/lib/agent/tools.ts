@@ -79,7 +79,7 @@ import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
-import { 限定的我 } from "../team-scope";
+import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
 import { 读组织 } from "../enterprise/org";
@@ -1277,6 +1277,7 @@ export const TOOLS: Tool[] = [
         const 整号 = 用到的联系人整号(规格, ctx.b);
         if (整号.length) {
           映射.联系人整号 = new Map();
+          映射.市管仅 = [...((await 现在的限定(defaultClient)).市管建仅 ?? [])]; // 市管建仅 客户算「公海」，「包含」不中、只认整号（T-0527 R5）
           for (const x of 整号) {
             // 电话「包含」再比联系人号码子表（手机 / WhatsApp / 座机，P2-L1f）、微信「包含」再比子表微信（F-058 余项）：名下片段、公海整号，同全局搜索；电话藏着的人上面已拦下，到不了这里
             映射.联系人整号.set(联系人整号键(x.列, x.值), await 联系人包含并入ids(x.列, x.值));

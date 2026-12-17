@@ -18,6 +18,7 @@ import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
+import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
@@ -55,7 +56,8 @@ export function 像号码(q: string): string | null {
  * 裸 SQL 只取 id，行照旧经 prisma 限定层取，可见范围不放宽；每张最多先取 200 个候选。
  * 联系人连号码子表（ContactMethod 的手机号 / WhatsApp / 座机）一起比：老 Contact.phone 只存一个号，多出来的号只在子表里
  */
-async function 号码命中的id(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
+const 号码命中的id = (片段: string) => 按市管仅(() => 号码命中的id本体(片段)); // 隔级才看得到的客户（市管建仅）按公海整号算：包内不得切身份
+async function 号码命中的id本体(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
   const p = 包含模式(片段);
   const 键们 = 整号键们(片段);
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
@@ -65,11 +67,11 @@ async function 号码命中的id(片段: string): Promise<{ 联系人: string[];
       // 电话格走 Contact_phoneKey2_idx 的 rowid 子查询；子表走 ContactMethod_kind_valueKey2_idx（子表号码联系人SQL）。
       // 公海客户名下只认整号（防片段试探打码号）；不在公海的照旧包含
       `SELECT id FROM (
-        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ${池外SQL('t."customerId"')} AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)
         UNION
         ${子表号码联系人SQL("池外")}
         ${键们.length ? `UNION
-        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} IN (${键们.map(() => "?").join(", ")}))
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ${池内SQL('t."customerId"')} AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} IN (${键们.map(() => "?").join(", ")}))
         UNION
         ${子表号码联系人SQL("池内", 键们.length)}` : ""}
       ) WHERE id IS NOT NULL LIMIT 200`,
