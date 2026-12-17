@@ -14,7 +14,6 @@ import { prisma } from "@/lib/prisma";
 import { 读占位词, 读沟通附件们 } from "./tri-state-db";
 import { AI复核原因们 } from "./tri-state-quota";
 import { 请AI复核 } from "./ai-judge-run";
-import { 读AI复核们 } from "./ai-judge";
 import { AI可用 } from "./ai-judge-llm";
 import { 看全部 } from "@/lib/team-scope";
 import { 不是同号留痕 } from "./same-number-mark";
@@ -147,10 +146,10 @@ export async function 重算无效标记(db: 库, 选: { 每批?: number; dryRun
     出.扫 += 批.length;
     const 现有 = new Map((await db.entFollowUpInvalid.findMany({ where: { followUpId: { in: 批.map((x) => x.id) } }, select: { followUpId: true, reason: true } })).map((x) => [x.followUpId, x.reason]));
     const 要写: { id: string; 因: 无效沟通原因 | null }[] = [];
-    // 带上每条已存的 AI 复核结论（按指纹）：改词表重算不能把 AI 判有效的又打回无效；这里只读结论，不触发新的 AI 调用。录音 / 聊天原文等别的附件仍不传（保持原行为）
-    const AI们 = await 读AI复核们(批.map((x) => x.id), { entFollowAiJudge: ((db as Partial<Pick<Prisma.TransactionClient, "entFollowAiJudge">>).entFollowAiJudge ?? prisma.entFollowAiJudge) as never });
+    // 和保存路径同口径：按批一次读这些沟通的附件 / 飞书原文 / 已存 AI 复核结论（批量、不 N+1）。飞书来的按原文判（E-1374），AI 结论翻不了按原文判的软无效；只读结论，不触发新的 AI 调用
+    const 附件们 = await 看全部(() => 读沟通附件们(批.map((x) => x.id), 词们, db));
     for (const f of 批) {
-      const 因 = 判一条(f, 词们, AI们.has(f.id) ? { AI复核: AI们.get(f.id) } : undefined);
+      const 因 = 判一条(f, 词们, 附件们.get(f.id));
       const 旧 = 现有.get(f.id) ?? null;
       if (因 === 旧) continue;
       if (!因) 出.删++;
