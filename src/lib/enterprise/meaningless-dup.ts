@@ -104,8 +104,8 @@ export function 判一条(f: 待判, 词们: 判定词表, 附件?: 沟通附件
 async function 落无效标记(db: 库, f: 待判, 词们: 判定词表, 附件?: 沟通附件): Promise<无效沟通原因 | null> {
   const 因 = 判一条(f, 词们, 附件);
   await 固化首条状态(db, f, 词们, 附件);
-  // T-0532：软无效（凑字 / 敷衍 / 整词重复）且没有 AI 复核结论：提交后交 AI 复核一次（AI 只会把它改有效）；AI 生成的不按这几条判
-  if (因 && AI复核原因们.includes(因) && !附件?.AI复核 && !f.source && !f.dup) 请AI复核(f.id);
+  // T-0532：软无效（凑字 / 敷衍 / 整词重复）且没有 AI 复核结论：提交后交 AI 复核一次（AI 只会把它改有效）；AI 生成的、重复上一条、按飞书原文判的（E-1374）不送
+  if (因 && AI复核原因们.includes(因) && !附件?.AI复核 && 附件?.原文 === undefined && !f.source && !f.dup) 请AI复核(f.id);
   if (因) await db.entFollowUpInvalid.upsert({ where: { followUpId: f.id }, create: { followUpId: f.id, reason: 因 }, update: { reason: 因 } });
   else await db.entFollowUpInvalid.deleteMany({ where: { followUpId: f.id } });
   return 因;

@@ -42,7 +42,7 @@ import { 默认币种 } from "@/lib/currency";
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project/nodes";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { AI算有效标, 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
+import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -2065,8 +2065,7 @@ export default function ProjectDetail({
               </span>
               <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
               {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
-              {f.未计入 && <未计入标 原因={f.未计入} testId="follow-not-counted" />}
-              {f.AI算有效 && !f.未计入 && <AI算有效标 testId="follow-ai-valid" />}
+              <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} testId="follow-not-counted" />
               {(能改这条(f) || p.可删沟通 || 卡点?.能发) && (
                 // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
                 <span className="proj-fu-kb">

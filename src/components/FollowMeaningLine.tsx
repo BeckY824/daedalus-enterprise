@@ -51,9 +51,6 @@ export function 记下判定(v: unknown) {
   for (const f of 听的) f();
 }
 
-/** 这一页已知 AI 是否配置（保存后弹窗据此说「AI 正在复核」；没取到判定 = 没配置） */
-export const 已知AI已配置 = (): boolean => 已知?.AI已配置 === true;
-
 export function useKnownJudge(): 判定须知 {
   return useSyncExternalStore(
     (f) => { 听的.add(f); return () => { 听的.delete(f); }; },

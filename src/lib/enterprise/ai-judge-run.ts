@@ -29,7 +29,8 @@ export async function AI复核并重判(followUpId: string, 选: { 判官?: 判�
   const { AI复核: _略, ...无AI附件 } = 附件 ?? {};
   const 原因 = 判一条(f, 词们, 无AI附件);
   // 重复上一条是硬门槛：同一条又贴一遍，不送 AI（审后修 1）
-  if (f.dup || !原因 || !AI复核原因们.includes(原因)) return { 结果: "不用复核", 原因 };
+  // 按飞书聊天原文判的（E-1374 纪要变长变短都不改结果）同样不送：纪要不能绕过原文
+  if (f.dup || 无AI附件.原文 !== undefined || !原因 || !AI复核原因们.includes(原因)) return { 结果: "不用复核", 原因 };
   if (选.空跑) return { 结果: "已复核", 原因, 结论: "空跑，没调 AI" };
   // 只送这条沟通自己的正文（总控定，审后修 6）：飞书聊天原文不送出去，哪怕规则是按原文判的
   const 正文 = f.content ?? "";
@@ -46,10 +47,24 @@ let 调度函数: 调度 | null = null;
 /** 测试注入：传函数 = 保存时调它（不走定时器）；传 null = 恢复默认 */
 export const 设AI复核调度 = (f: 调度 | null): void => { 调度函数 = f; };
 
+/** 保存时真的排了 AI 复核的编号：保存返回值据此带 AI复核中（取一次就删；留着不取的最多留 500 个） */
+const 排过 = new Set<string>();
+const 记排过 = (id: string): void => { if (排过.size >= 500) 排过.clear(); 排过.add(id); };
+/** 保存返回值里并进去：这条真的排了 AI 复核、且 AI 现在配置着，才带 AI复核中: true；其余一律不带 */
+export async function AI复核中带(followUpId: string | null | undefined): Promise<{ AI复核中?: true }> {
+  if (!followUpId || !排过.delete(followUpId)) return {};
+  return (await AI可用()) ? { AI复核中: true } : {};
+}
+
 /** 保存时（落无效标记）规则判成软无效、还没复核结论时调：事务提交后再跑。测试环境默认不排（没注入就不动） */
 export function 请AI复核(followUpId: string): void {
-  if (调度函数) { 调度函数(followUpId); return; }
+  if (调度函数) {
+    记排过(followUpId);
+    调度函数(followUpId);
+    return;
+  }
   if (process.env.NODE_ENV === "test") return;
+  记排过(followUpId);
   const 跑 = (剩: number) => {
     const t = setTimeout(() => {
       AI复核并重判(followUpId).then((r) => { if (r.结果 === "没找到" && 剩 > 0) 跑(剩 - 1); }).catch((e) => console.warn("[AI复核] 失败（按规则判）：", e instanceof Error ? e.message : e));

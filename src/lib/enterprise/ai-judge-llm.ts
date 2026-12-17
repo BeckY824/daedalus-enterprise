@@ -8,4 +8,5 @@ export const 真判官: 判官 = async (正文, 超时) => 解析判官回答(aw
 ));
 /** 读不到配置（含读配置本身出错）= 当没配置：只影响提示用语和要不要复核，不能让保存沟通连带失败 */
 export const AI可用 = async (): Promise<boolean> => { try { return (await getLlmConfig()) !== null; } catch { return false; } };
-export const 当前模型名 = async (): Promise<string | null> => (await getLlmConfig())?.model ?? null;
+/** 读配置出错按没配置（不让落结论连带失败） */
+export const 当前模型名 = async (): Promise<string | null> => { try { return (await getLlmConfig())?.model ?? null; } catch { return null; } };

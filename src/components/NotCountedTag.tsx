@@ -2,8 +2,7 @@
 
 import { Tag, Tooltip } from "antd";
 import { 记未计入条, 内容摘要 } from "@/lib/not-counted-dialog";
-import { AI复核原因们, 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
-import { 已知AI已配置 } from "@/components/FollowMeaningLine";
+import { 无效原因话, 醒目无效话, 未计入of, type 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
 
 /**
  * 有效沟通二期（P-沟通-16）：所有不算有效沟通的沟通（二期三条，也包括一期那几条：太短、占位词、只有链接、没有文字——
@@ -27,16 +26,25 @@ export function AI算有效标({ testId }: { testId?: string }) {
   );
 }
 
+/** 沟通行上的判定小标：判成不算有效出「未计入」，否则 AI 复核改判有效的出「AI 复核」（记录列表 / 客户页 / 项目页共用） */
+export function 沟通判定标({ 未计入, AI算有效, testId }: { 未计入?: 无效沟通原因; AI算有效?: boolean; testId?: string }) {
+  if (未计入) return <未计入标 原因={未计入} testId={testId} />;
+  return AI算有效 ? <AI算有效标 /> : null;
+}
+
 /**
  * 保存那一下的醒目提示（T-0460 起是弹窗，不再是 8 秒的 message）：保存动作回来的结果里带「不算有效」的原因（二期三条 + 整词重复），
  * 交给全站那个弹窗（NotCountedDialog，只有「知道了」能关）。沟通已经存下了，所以保存本身不拦；批量时由 批开始 / 批结束 合成一次。
  * 名 = 批量时区分是哪一条的称呼（单条入口不传）
  */
+/** 服务端保存返回值带 AI复核中: true = 这条真的排了 AI 复核（没排的不说「AI 正在复核」） */
+const AI复核中of = (res: unknown): boolean => !!res && typeof res === "object" && (res as { AI复核中?: unknown }).AI复核中 === true;
+
 export function 提醒未计入(res: unknown, 名?: string, 内容?: string | null): boolean {
   const 原因 = 未计入of(res);
   if (!原因) return false;
   const 摘 = 内容摘要(内容);
-  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(AI复核原因们.includes(原因) && 已知AI已配置() ? { AI复核中: true } : {}) });
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(AI复核中of(res) ? { AI复核中: true } : {}) });
   return true;
 }
 
@@ -49,6 +57,6 @@ export function 提醒超时未计入(res: unknown, 名?: string, 内容?: strin
   if (!原因) return false;
   const 有超时 = !!res && typeof res === "object" && "超时短沟通" in res && (res as { 超时短沟通: unknown }).超时短沟通 !== undefined;
   const 摘 = 内容摘要(内容);
-  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(有超时 ? {} : { 不提超时: true }), ...(AI复核原因们.includes(原因) && 已知AI已配置() ? { AI复核中: true } : {}) });
+  记未计入条({ 原因, ...(名 ? { 名 } : {}), ...(摘 ? { 内容: 摘 } : {}), ...(有超时 ? {} : { 不提超时: true }), ...(AI复核中of(res) ? { AI复核中: true } : {}) });
   return true;
 }

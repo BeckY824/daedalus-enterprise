@@ -289,7 +289,7 @@ export const AI复核原因们: readonly 无效沟通原因[] = ["凑字", "敷�
 export function 无效沟通原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 因 = 规则无效原因of(内容原, 选);
   // 重复上一条是硬门槛：同一条又贴一遍，AI 说它「认真」也不放行（审后修 1）
-  return 因 && 选.附件?.AI复核 === "有效" && !选.重复上一条 && AI复核原因们.includes(因) ? null : 因;
+  return 因 && 选.附件?.AI复核 === "有效" && !选.重复上一条 && 选.附件.原文 === undefined && AI复核原因们.includes(因) ? null : 因;
 }
 function 规则无效原因of(内容原: string | null | undefined, 选: 沟通判定选项 = {}): 无效沟通原因 | null {
   const 内容 = 去占位句(内容原); // 1217e：飞书「没读出文字，原件见附件」那句不算内容
@@ -580,6 +580,6 @@ export function 首条状态of(内容: string | null | undefined, 类型: string
     : 种 === "整词重复" ? "同一个词反复凑数，不算"
     : 种 === "敷衍短句" ? "只有「好的」「收到」这类敷衍短句，不算"
     : "和同客户上一条一字不差（复制），不算";
-  const 软 = !!选.AI已配置 && AI复核原因们.includes(种) && !选.附件?.AI复核; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」
+  const 软 = !!选.AI已配置 && AI复核原因们.includes(种) && !选.附件?.AI复核 && !选.重复上一条 && 选.附件?.原文 === undefined; // T-0532：软判定保存后交 AI 复核，输入时只说「保存后由 AI 复核」；重复上一条（硬门槛）和按飞书原文判的（E-1374 纪要不能绕过原文）不送 AI，不说由 AI 复核
   return { 算: false, 话: 软 ? 话.replace(/，不算$/, "，保存后由 AI 复核") : 话, 原因: 话.replace(/，暂不算.*$|，不算$/, ""), 种, 版本 };
 }

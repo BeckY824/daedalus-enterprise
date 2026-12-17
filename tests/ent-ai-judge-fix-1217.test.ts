@@ -56,6 +56,18 @@ describe("必改 4 / 6：AI 没配置时输入状态行不说「由 AI 复核」
   });
 });
 
+describe("审后修 2 B / C：不送 AI 的不说「由 AI 复核」", () => {
+  it("重复上一条的凑字：输入状态行不说「AI 复核」，没重复才说", () => {
+    expect(首条状态of("哈哈哈哈哈哈哈哈", "PHONE", { 占位词: 词, 重复上一条: true, AI已配置: true }).话).not.toContain("AI 复核");
+    expect(首条状态of("哈哈哈哈哈哈哈哈", "PHONE", { 占位词: 词, AI已配置: true }).话).toContain("AI 复核");
+  });
+  it("按飞书原文判的软无效：状态行不说「AI 复核」，AI 结论也不翻它", () => {
+    const 附件 = { 原文: "哈哈哈哈哈哈哈哈" };
+    expect(首条状态of("今天沟通了报价和交期，对方说下周回复", "PHONE", { 占位词: 词, AI已配置: true, 附件 }).话).not.toContain("AI 复核");
+    expect(无效沟通原因of("今天沟通了报价和交期，对方说下周回复", { 占位词: 词, 附件: { ...附件, AI复核: "有效" } })).not.toBeNull();
+  });
+});
+
 describe("必改 5：读结论只吞「表不存在」", () => {
   it("表不存在 → 空结果；别的错 → 记 error 并抛出", async () => {
     const 坏 = (e: unknown) => ({ entFollowAiJudge: { findMany: async () => { throw e; } } }) as never;
@@ -155,18 +167,40 @@ describe("存库场景", () => {
     expect(await 说(a.id)).toContain("AI 复核");
   });
 
-  it("必改 6：只送这条自己的正文，不送飞书聊天原文", async () => {
+  it("审后修 2 B：只有真排了 AI 复核的保存才带 AI复核中；重复上一条的不带", async () => {
     设AI复核调度(() => {});
-    const 原文 = "ZZYY ZZYY ZZYY ZZYY ZZYY ZZYY ZZYY ZZYY";
-    const f = await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "沟通", content: "哈哈哈哈哈哈哈哈", status: "已完成", occurredAt: new Date(0) } });
-    await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "m-1", senderExternalId: "s-1", followUpId: f.id, status: "confirmed", draftJson: JSON.stringify({ 文: 原文, 总结: "x" }) } });
+    const 取 = (r: unknown) => (r as { AI复核中?: boolean }).AI复核中;
+    expect(取(await 记("哈哈哈哈哈哈哈哈"))).toBeUndefined(); // AI 没配置：排了也不说
+    mocks.配置 = { model: "测试模型" };
+    expect(取(await 记("呵呵呵呵呵呵呵呵"))).toBe(true);
+    expect(取(await 记("呵呵呵呵呵呵呵呵"))).toBeUndefined(); // 重复上一条：不排、不带
+    expect(取(await 记("今天沟通了报价，对方下周回复交期"))).toBeUndefined(); // 算有效的不带
+  });
+
+  it("审后修 2 C：按飞书原文判的软无效不排队、不调 AI、仍无效", async () => {
+    const 排: string[] = [];
+    设AI复核调度((id) => 排.push(id));
+    mocks.配置 = { model: "测试模型" };
+    const f = await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "沟通", content: "今天沟通了报价和交期，对方说下周回复我们", status: "已完成", occurredAt: new Date(0) } });
+    await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "m-2", senderExternalId: "s-2", followUpId: f.id, status: "confirmed", draftJson: JSON.stringify({ 文: "哈哈哈哈哈哈哈哈", 总结: "x" }) } });
+    expect(await 记无效标记(prisma, f.id)).toBe("凑字");
+    expect(排).toEqual([]);
+    const 判官 = vi.fn(async () => true);
+    expect((await AI复核并重判(f.id, { 判官 })).结果).toBe("不用复核");
+    expect(判官).not.toHaveBeenCalled();
+    expect(await 记无效标记(prisma, f.id)).toBe("凑字");
+  });
+
+  it("必改 6：只送这条自己的正文（不是原文、不是别的）", async () => {
+    设AI复核调度(() => {});
+    const 正文 = "哈哈哈哈哈哈哈哈";
+    const f = await prisma.followUp.create({ data: { customerId: 客户, ownerId: 乙, type: "PHONE", title: "沟通", content: 正文, status: "已完成", occurredAt: new Date(0) } });
     const 见: string[] = [];
-    await AI复核并重判(f.id, { 判官: async (正文) => { 见.push(正文); return true; } });
-    // 规则判的是原文：原文哪怕是软无效，送出去的也只有正文自己
-    for (const 文 of 见) expect(文).not.toContain("ZZYY");
+    await AI复核并重判(f.id, { 判官: async (文) => { 见.push(文); return true; } });
+    expect(见).toEqual([正文]); // 不能是空数组误过
     mocks.配置 = { model: "测试模型" };
     await 真判官("联系 13800000001 报价 9800", 1000);
-    expect(JSON.stringify(mocks.发出)).not.toContain("ZZYY");
+    expect(JSON.stringify(mocks.发出)).not.toContain("13800000001");
     expect(JSON.stringify(mocks.发出)).toContain("[号码]");
   });
 
