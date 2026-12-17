@@ -82,7 +82,7 @@ export async function 列凭证Action(挂: 凭证挂在) {
     if (!r.ok) return r;
     const 传的人 = new Map((await 分段查(r.附件们.map((a) => a.id), (段) => prisma.attachment.findMany({ where: { id: { in: 段 } }, select: { id: true, userId: true, returnedAt: true, returnReason: true } }))).map((a) => [a.id, a]));
     const 系管 = 是系统管理员(me, await 权限组织());
-    return { ok: true as const, 能传: r.能传, 能退回: r.能退回, 附件们: r.附件们.map((a) => { const 行 = 传的人.get(a.id); return { id: a.id, name: a.name, mime: a.mime, size: a.size, 删得了: r.能删 && !行?.returnedAt && (系管 || 行?.userId === me.id), 已退回: !!行?.returnedAt, 退回原因: 行?.returnReason ?? null }; }) };
+    return { ok: true as const, 能传: r.能传, 能退回: r.能退回, 附件们: r.附件们.map((a) => { const 行 = 传的人.get(a.id); return { id: a.id, name: a.name, mime: a.mime, size: a.size, ...("sha256" in a ? { sha256: a.sha256 } : {}), 删得了: r.能删 && !行?.returnedAt && (系管 || 行?.userId === me.id), 已退回: !!行?.returnedAt, 退回原因: 行?.returnReason ?? null }; }) };
   } catch (e) { return 不在了(e); }
 }
 
