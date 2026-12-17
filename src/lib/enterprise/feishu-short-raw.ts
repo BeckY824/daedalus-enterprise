@@ -36,6 +36,15 @@ export async function 原文不足字数(跟进id: string): Promise<number | nul
   return 中文字数(净) < 门.字 && 英文单词数(净) < 门.词 ? 门.字 : null;
 }
 
+/** 挂完附件后按库里现状判：这条跟进现在算有效沟通吗（查不到 = null，不当「算有效」） */
+export async function 现状算有效(跟进id: string): Promise<boolean | null> {
+  const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true, createdAt: true } }));
+  if (!f) return null;
+  const 词 = await 读占位词();
+  const 附 = (await 读沟通附件们([跟进id], 词)).get(跟进id);
+  return 无效沟通原因of(f.content, { 占位词: 词, 写入: f.createdAt, 附件: 附 }) === null;
+}
+
 /** 这条已存但不算有效沟通：先照旧判二期；没有结果再看原文太短 */
 export async function 未计入判(跟进id: string): Promise<{ 未计入: 无效沟通原因; 原文不足?: number; 没读出?: true } | null> {
   const 因 = await 短沟通提示(跟进id).catch(() => null);
