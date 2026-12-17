@@ -36,6 +36,7 @@ import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
 import { 判项目, 认点的项目, 项目对得上, 点的是现卡, 查项目在推, 不在推话, 卡已更新话, 暂时没取到话, type 项目判 } from "./feishu-project-pick";
 import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
 import { 拼文 } from "./wechat-zip";
+import { 读未变跟进, 撤这条 } from "./feishu-undo-core";
 import { 卡片刚记的能撤, 卡片撤销过时话, 能改这条沟通, 本人限时改挡 } from "./follow-perm";
 
 export type 回调响应 = { toast: { type: "info" | "success" | "error" | "warning"; content: string } };
@@ -208,8 +209,8 @@ async function 核变动(点: 回调, 抢: 抢到, 我: SessionUser, 现在: num
   if (点.act === "resum") return (行.status === "confirmed" && 行.followUpId) || 行.status === "draft" ? { 计划: { 种: "其他" } } : 行.status === "processing" ? 拒(页面在写话) : 变();
   // update / undo：跟进还在、没被撤销、内容没被人改过
   if (行.status === "processing") return 拒(页面在写话);
-  const f = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId } }) : null;
-  if (行.status !== "confirmed" || !f || f.deletedAt || 态.写入内容 === undefined || f.content !== 态.写入内容 || f.customerId !== 行.customerId) return 变();
+  const f = await 读未变跟进(态, 行);
+  if (!f) return 变();
   // 超过可撤的时限只是这次撤不了，记录没变：不落终态
   const 要撤 = (): 核结果 => (卡片刚记的能撤(我, f, new Date(现在)) ? { 计划: { 种: "undo" } } : 拒(卡片撤销过时话));
   if (点.act === "undo") return 要撤();
@@ -306,9 +307,9 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
   const 写卡 = (c: Proposal) => (依赖.写卡 ?? 默认写卡)(我, c, { 种: "人点" });
   switch (点.act) {
     case "undo":
-      return 撤这条(入站id, 态, 行, 我, 依赖);
+      return 撤这条(入站id, 态, 行, 我, 依赖.撤销);
     case "update": {
-      if (计.种 === "undo") return 撤这条(入站id, 态, 行, 我, 依赖);
+      if (计.种 === "undo") return 撤这条(入站id, 态, 行, 我, 依赖.撤销);
       if (计.种 !== "update") return { 败: 已变动话 };
       return 更新(入站id, 态, 行, 我, 计, 依赖);
     }
@@ -422,22 +423,6 @@ async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: Ses
   // 点的项目已不在推、剩 0 个：卡上换成「先建项目」的说明（旧按钮作废），建了项目回头还能点
   if (判.种 === "不能") return 清单作废 && 判.话 ? { 态: { ...态, 项目: 判 }, 提示: `${话}。${判.话}` } : { 败: 判.话 || 话 };
   return { 态: { ...态, 项目: 判 }, 提示: 话 };
-}
-
-async function 撤这条(入站id: string, 态: 卡片态, 行: 抢到["行"], 我: SessionUser, 依赖: 回调依赖): Promise<结果> {
-  const 撤 = 依赖.撤销 ?? (async (_我, f) => {
-    const { undoProposal } = await import("@/app/(app)/dashboard/apply");
-    return undoProposal({ kind: "add_followup", customerId: f.customerId, id: f.id });
-  });
-  const r = await 撤(我, { customerId: 行.customerId!, id: 行.followUpId! }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没撤成" }));
-  if (!r.ok) {
-    // 撤销已经落库、只是写后的刷新（revalidatePath）没跑成：不算失败
-    // 真撤销是真删：带范围的读读不到（或已软删）都算撤掉了
-    const 后 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! }, select: { deletedAt: true } });
-    if (后 && !后.deletedAt) return { 败: r.error };
-  }
-  await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "confirmed" }, data: { status: "discarded" } });
-  return { 态: { ...态, 终: "撤销" } };
 }
 
 /** 限时：超时当作没跑成（返回 null），不让一次长跑把忙锁拖过期 */
