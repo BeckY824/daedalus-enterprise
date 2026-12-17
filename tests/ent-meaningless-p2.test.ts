@@ -21,6 +21,20 @@ describe("① 同一个字反复凑字数", () => {
     expect(无效沟通原因of("客户确认下周来厂验货", 启用)).toBeNull();
     expect(无效沟通原因of("哈哈哈嘻嘻嘻", 启用)).toBeNull();
   });
+  it("中文正文里夹同一个英文缩写 ≥2 次不算凑字（急修 17k）", () => {
+    const 句 = "客户这边打算下个月把车间的图纸都整理好，需要我们先出一版 CAD 方案，再对照 CAD 的尺寸报价，周三前给他们回复确认细节和交期安排。";
+    expect(无效沟通原因of(句, 启用)).toBeNull();
+    expect(有内容的沟通(句, 启用)).toBe(true);
+    expect(无效沟通原因of("客户说 ok，我回 ok，下周来厂里谈价格和付款方式", 启用)).toBeNull();
+    expect(无效沟通原因of("他们要求 CAD 图纸，我答应 CAD 周五前发过去，另外报价单也一起准备", 启用)).toBeNull();
+  });
+  it("纯同一个词反复仍算凑字（含大写、带链接）", () => {
+    for (const s of ["ok ok ok", "OK OK", "哈哈哈哈", "ok, ok, ok!", "ok ok https://example.com/a"]) expect(无效沟通原因of(s, 启用)).toBe("凑字");
+  });
+  it("英文句里同一个词反复夹别的英文词不算凑字", () => {
+    expect(无效沟通原因of("the client wants the drawing and the quote by friday", 启用)).toBeNull();
+    expect(无效沟通原因of("ok ok sample ready tomorrow", 启用)).toBeNull();
+  });
   it("放行能存：不算无意义（不拦）", () => {
     const 判 = 判沟通无意义("哈哈哈哈哈哈", "PHONE", 启用);
     expect(判.无意义).toBe(false);
