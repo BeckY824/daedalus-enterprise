@@ -50,9 +50,9 @@ describe("新收到的：原件留下了就说「原件已留下」", () => {
       expect(r.原因).not.toContain("复制成文字");
     });
   }
-  it("单发图没认出字：原件留下了，但这一句照旧（feishu-single-media 旧用例钉着，本单不动，写进交回）", async () => {
+  it("单发图没认出字：原件留下了，也说「原件已留下」（1217e 合列统一）", async () => {
     const r = await 事件取文字(事件("image", { image_key: "k" }), 环({ k: png }));
-    expect(!r.ok && r.原因).toBe(没认出图话);
+    expect(!r.ok && r.原因).toBe(原件留下话);
     expect(!r.ok && r.附).toHaveLength(1);
   });
   it("原件没留下的：太大、取不下来、没配暂存都照旧提示重新发", async () => {
@@ -77,7 +77,8 @@ describe("旧行显示时换成同一句（不改库）", () => {
       expect(显示原因(老, false)).toBe(老);
     }
     expect(显示原因(过大话, true)).toBe(过大话);
-    expect(显示原因(没认出图话, true)).toBe(没认出图话); // 单发图没认出字那句：旧用例钉着，本单不动
+    expect(显示原因(没认出图话, true)).toBe(原件留下话); // 单发图没认出字那句：有原件也统一成新句
+    expect(显示原因(没认出图话, false)).toBe(没认出图话);
     expect(显示原因("请挑一位", true)).toBe("请挑一位");
   });
   it("卡上：旧态（要点里是老提示、有附件）画出来是新句、没有「复制成文字」", () => {

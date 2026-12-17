@@ -282,13 +282,14 @@ async function 单条取字(m: { id: string; 类型: string; 内容: string }, �
     case "image": {
       if (!有值(c.image_key)) return { ok: false, 原因: 没认出图话 };
       if (额 && 额.识图-- <= 0) return { ok: false, 原因: 没认出图话 };
-      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 图片大小上限 }).catch(() => null);
+      // 单发的图取到附件上限（20 MB）：超过识图上限（10 MB）的不识图、原图照留；合并转发里的子图（额 有值）仍按识图上限，不留
+      const 图 = await 环.接口.取资源(m.id, c.image_key, "image", { 最大: 额 ? 图片大小上限 : 附件上限字节 }).catch(() => null);
       if (图 === "过大") return { ok: false, 原因: 过大话, 不支持: true };
       if (!图 && !额) return { ok: false, 原因: 没取下来话 };
-      const 字 = 图 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
+      const 字 = 图 && 图.length <= 图片大小上限 ? 去乱码(await 环.识图(图).catch(() => null)) : null;
       // 单发的图：原图先落暂存（识不出字也留），挑了客户写入后挂附件。合并转发里的子图不留（额 有值）
       const 留 = !额 && 图 ? 暂存单发(环, [{ 类: "图片", 名: `图片.${图扩展(图)}`, 字节: 图 }]) : null;
-      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, ...(留 ? 带附(留) : {}), 原因: 没认出图话 }; // 单发图没认出字：旧用例钉着这句，不在本单点名范围，照旧
+      return 字?.trim() ? { ok: true, text: 字.trim(), ...(留?.附.length ? { 单发附: 留.附 } : {}), ...(留?.没存.length ? { 没存: 留.没存 } : {}) } : { ok: false, 原因: 没认出图话, ...(留 ? 带附(留) : {}) }; // 单发图没认出字：原件留下了就用 带附 里的统一新句（后面的覆盖前面的 原因）；没留下照旧
     }
     case "file": {
       const 名 = 有值(c.file_name) ? c.file_name : "";
