@@ -259,7 +259,8 @@ function 反复凑字(原: string): boolean {
   const s = 去杂(原);
   if ([...s].length >= 2 && new Set(s).size === 1) return true;
   const 词们 = (原.replace(链接, " ").match(单词) ?? []).map((w) => w.toLowerCase());
-  return 词们.length >= 2 && 词们.every((w) => w === 词们[0]) && !s.replace(/[a-z\p{L}\p{M}]/gu, "");
+  // 去掉这个词的所有出现后，不剩任何字母 / 汉字 / 数字才算凑字（中文正文里夹同一个英文缩写不算）
+  return 词们.length >= 2 && 词们.every((w) => w === 词们[0]) && !s.split(词们[0]).join("").replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 /** ③ 24 小时内和自己上一条一字不差：调用方保证 上一条 是同一作者、同一客户、更早的那条沟通（不含任务、提醒、同号留痕、已删）；只比首尾空白以外的字 */
