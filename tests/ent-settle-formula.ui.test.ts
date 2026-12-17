@@ -141,12 +141,12 @@ describe("填结算：算式", () => {
     expect(补[3]).toBeNull();
     await page.close();
   });
-  it("算式里有百分号：同一行加小字「% 按除以 100 算」；没有就不加", async () => {
+  it("算式里有百分号：同一行加小字「百分号按除以 100 算」；没有就不加", async () => {
     const page = await open();
     const 框 = page.getByLabel("结算金额");
     await 框.fill("=200*5%");
     await 框.blur();
-    expect(await page.getByTestId("proj-settle-formula-amount").innerText()).toBe("算式：200*5% % 按除以 100 算");
+    expect(await page.getByTestId("proj-settle-formula-amount").innerText()).toBe("算式：200*5%（百分号按除以 100 算）");
     await 框.fill("=200*2");
     await 框.blur();
     expect(await page.getByTestId("proj-settle-formula-amount").innerText()).toBe("算式：200*2");

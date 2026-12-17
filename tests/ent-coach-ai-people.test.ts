@@ -173,3 +173,15 @@ describe("T-0528 审后修", () => {
     expect(r).toContain("业务角色");
   });
 });
+
+describe("1217n 系统角色 ADMIN + 业务角色只有 coach 的教练（逐人 id 名单、无部门项）：同事名录照样收窄", () => {
+  beforeEach(async () => {
+    await raw.user.update({ where: { id: 人.纯教练 }, data: { role: "ADMIN" } });
+    await 设名单({ 纯教练: ["甲", "乙", "丙", "丁"] });
+  });
+  it("list_users / 同事 / 组织成员：名单外的非销售不出现", async () => {
+    expect(await 跑("纯教练", "list_users", {})).not.toContain("非销售");
+    for (const 表 of ["同事", "组织成员"]) expect(await 跑("纯教练", "query_records", { 表, 条件: [], 取: 50 }), 表).not.toContain("非销售");
+    expect(await 跑("纯教练", "query_records", { 表: "同事", 条件: [], 只计数: true })).toContain('"总数":5');
+  });
+});

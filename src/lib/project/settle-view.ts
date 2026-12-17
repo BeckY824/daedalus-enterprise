@@ -60,7 +60,9 @@ export { 开票比分母 } from "./invoice-amount";
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);
 
 /** 填结算框里的前端校验：按 C 单的话术先挡一道（服务端 填结算 再判），返回一句话，没问题 = null */
-export function 填结算前端问题(填: { 金额: number | null; 币种: string | null }): string | null {
+export const 算式没看懂话 = "算式没看懂，请检查（例：100*0.9+50）";
+export function 填结算前端问题(填: { 金额: number | null; 币种: string | null; 认不出?: boolean }): string | null {
+  if (填.认不出) return 算式没看懂话;
   if (填.金额 == null || !Number.isFinite(填.金额)) return "请填结算金额";
   if (填.金额 <= 0) return "结算金额要大于 0";
   if (!填.币种) return "请选结算币种";
