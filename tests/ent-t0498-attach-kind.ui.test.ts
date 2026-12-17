@@ -100,7 +100,8 @@ describe("T-0498 上传附件选类型 · 390 宽", () => {
       await page.locator('[data-testid="attach-kind-err"]').waitFor().catch(async (e) => { throw new Error(`${e.message}\n${请求们.map((r) => r.url).join("\n")}\n${await page.locator('[data-testid="attach-kind"]').innerText()}`); });
       const 数 = (名: string) => 请求们.filter((r) => r.url.includes(`name=${名}`)).length;
       expect(数("ok1.pdf")).toBe(1); expect(数("ok2.pdf")).toBe(1); expect(数("bad.pdf")).toBe(1);
-      expect(await page.locator('[data-testid="attach-kind-row"]').count()).toBe(1);
+      // 失败那行一出来别的文件可能还没收完（机器慢时会数到 3 行）：等行数变成 1 再断言
+      await expect.poll(() => page.locator('[data-testid="attach-kind-row"]').count()).toBe(1);
       expect(await page.locator('[data-testid="attach-kind-err"]').innerText()).toContain("服务器没接住");
       await page.locator('[data-testid="attach-kind-retry"]').click();
       await page.locator('[data-testid="attach-kind-err"]').waitFor();
