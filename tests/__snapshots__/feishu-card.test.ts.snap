@@ -393,6 +393,14 @@ exports[`飞书卡片 JSON 2.0 > 选客户卡快照：候选最多 5 个、只�
       {
         "tag": "div",
         "text": {
+          "content": "也可以直接回复客户名",
+          "tag": "plain_text",
+          "text_size": "notation",
+        },
+      },
+      {
+        "tag": "div",
+        "text": {
           "content": "收到：聊天文字 3 条",
           "tag": "plain_text",
           "text_size": "notation",
