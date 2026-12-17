@@ -21,7 +21,7 @@ import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
-import { 标上次选的, 读上次选的 } from "./feishu-pick-hints";
+import { 标上次选的, 读上次选的, 读否认们 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
@@ -396,7 +396,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉）
       let 底 = 行.draftJson, 换 = 0;
       for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
-        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态 }) } })).count;
+        换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态, ...(行.customerId ? { 否认: [...new Set([...读否认们(底), 行.customerId])] } : {}) }) } })).count;
         if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
       }
       if (换 === 0) return { 败: 页面在写话 };
@@ -549,9 +549,10 @@ async function 写入(入站id: string, 态: 卡片态, 客户id: string, 点: �
 
 
 export const 去项目 = (态: 卡片态): 卡片态 => {
-  const { 项目: _p, 记到项目: _q, ...余 } = 态;
+  const { 项目: _p, 记到项目: _q, 记忆话: _r, ...余 } = 态;
   void _p;
   void _q;
+  void _r;
   return 余 as 卡片态;
 };
 

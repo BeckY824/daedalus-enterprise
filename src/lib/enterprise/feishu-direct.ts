@@ -17,13 +17,11 @@ import { 读机器人配置 } from "./feishu-bot";
 import { runAgent, AI写不了 } from "@/lib/agent/run";
 import { 只读角色话, 教练只读话, 只看某人话 } from "./permissions";
 import { 断线重试一次 } from "@/lib/agent/ai-retry";
-import { 认客户, 直写功能键 } from "@/lib/agent/direct-write";
-import { 新功能开着 } from "@/lib/capability";
+import { 认客户, 直写功能键 } from "@/lib/agent/direct-write"; import { 新功能开着 } from "@/lib/capability";
 import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "./feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
-import { 读能力开关 } from "@/lib/capability-store";
-import { 以谁的身份 } from "./visibility";
+import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "./visibility";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import {
   回执AI没跑完话,
@@ -95,7 +93,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 上次选的客户们, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户 } from "./feishu-remember";
 
 export { 读成员 };
 
@@ -367,7 +365,9 @@ export async function 处理入站消息(
             if (!果.过) 判后 = { 状态: "多候选", 候选: [...new Set([...果.候选, ...判前.候选])].slice(0, 5) };
           }
         }
-        const 判 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判后;
+        const 判前记 = 闸果 && !闸果.过 ? ({ 状态: "多候选", 候选: 闸果.候选 } as const) : 判后;
+        const 记 = await 认记住的客户({ 状态: 判前记.状态, 发送人号: 行.senderExternalId, 我: { id: 我.id, name: 我.name }, 条: 取.微信?.条 ?? null, 卡们: 出.卡们 }); // T-0520 乙
+        const 判 = 记.认 ? ({ 状态: "要确认", 客户id: 记.认.客户id, 卡id: 记.认.卡id } as const) : 判前记;
         const 凭据: 写入凭据 | null = 闸果 && 闸果.过 ? { 种: "过闸", 闸: 闸果 } : null;
         const 总文 = 总结文of(await 总结待);
         const 卡原 =
@@ -466,12 +466,12 @@ export async function 处理入站消息(
         if (判.状态 === "要确认" || 要选项目) {
           // 认出了唯一一位，但「写入前确认」开着：候选就是这一位，等发送人在待挑页确认；这里绝不直写
           await 收尾(id, "draft", {
-            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认", ...(总文 ? { 总结: 总文 } : {}) },
+            draft: { 文: 取.text, 卡, 候选: [判.客户id], 原因: "已认出客户，等你确认", ...(总文 ? { 总结: 总文 } : {}), ...(记.认 ? { 上次选的: 判.客户id } : {}) },
             customerId: 判.客户id,
           });
           const 客户名 = await 回执客户名(判.客户id).catch(() => "该客户");
           const 待办 = 出.卡们.filter((c) => c.kind === "add_plan").map((c) => ({ ...c, customerId: 判.客户id }) as Proposal);
-          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), 要点: 总文 ?? String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办 });
+          const 态 = 初始态({ 模式: "写前确认", 客户名, ...(项目 ? { 项目 } : {}), ...(记.认 ? { 记忆话: 记.认.话 } : {}), 要点: 总文 ?? String((卡 as { content?: string } | null)?.content ?? 取.text.slice(0, 200)), 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办 });
           if (依赖.卡?.不发卡 || !(await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, [], 搜索页链接()), 依赖.卡))) {
             await 回执(id, 行.senderExternalId, 回执认出待确认话(客户名) + (待办.length ? 回执另有待办话(待办.length) : ""), {
               待挑页链接: true,
@@ -497,13 +497,11 @@ export async function 处理入站消息(
             候选 = [...new Set([...候选, ...((await 文中点名的本人客户(我.id, 点名文).catch(() => null))?.keys() ?? [])])];
           }
         }
-        // 二字名客户单独出现 + 上次选的（只作候选、不直写）：上次选的排第一；总数超 5 位的末尾写「还有 N 位没列出」
         const 点文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text;
         const 二字 = 判.状态 === "唯一" ? null : await 二字名点到的本人客户(我.id, 点文).catch(() => null);
         const 长名 = 二字?.size && 判.状态 !== "没认出" ? await 文中点名的本人客户(我.id, 点文).catch(() => null) : null;
-        const 上次 = 判.状态 === "唯一" ? [] : await 上次选的客户们({ 发送人号: 行.senderExternalId, 我: { id: 我.id, name: 我.name }, 条: 取.微信?.条 ?? null }).catch(() => [] as string[]);
-        const 并 = 合并候选(上次, 候选, [...(二字?.keys() ?? []), ...(长名?.keys() ?? [])]);
-        if (上次.length || 二字?.size) 候选 = 并.列;
+        const 并 = 合并候选(记.上次, 候选, [...(二字?.keys() ?? []), ...(长名?.keys() ?? [])]);
+        if (记.上次.length || 二字?.size) 候选 = 并.列;
         const 原因 =
           定.种 === "候选" && 定.多人 && 定.候选.length === 0
             ? "聊天里的人太多（超过 5 个昵称），系统没法替你判断是哪位，请自己搜索挑一位"
