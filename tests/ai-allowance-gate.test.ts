@@ -308,6 +308,8 @@ const 底层 = (f: string) => f === "lib/llm.ts" || f.startsWith("lib/agent/");
  * 调了模型却**故意不扣**的地方，每一条写清理由。加一条之前先想想：它花的是不是我们的钱？
  */
 const 不扣: Record<string, string> = {
+  // T-0532 凑字 / 敷衍的 AI 语义复核：保存沟通后系统后台判一条（不是用户点的 AI 功能），只发打码后的一条正文、一次几十个字，不计用户次数
+  "lib/enterprise/ai-judge-llm.ts": "沟通有效性后台复核，不是用户点的 AI 功能",
   // 设置页「测试连接」：发一句最小请求验证管理员自己填的地址和 Key。
   // 平台那把 Key 只肯发给它自己的地址（lib/llm-config.ts 的 resolveLlmConfigForTest），共享工作区直接拒
   "app/(app)/settings/actions.ts#testLlmSettings": "连通性测试，不是 AI 功能",

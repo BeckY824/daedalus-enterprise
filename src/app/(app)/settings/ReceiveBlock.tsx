@@ -36,9 +36,9 @@ export default function ReceiveBlock({ 初值 }: { 初值: { 接收: boolean; �
         <span>接收新线索</span>
         <Switch data-set-id="profile.receive" data-testid="receive-main" checked={值.接收} disabled={忙} onChange={(v) => 拨({ 接收: v })} aria-label="接收新线索" />
       </div>
-      <div className="receive-row">
+      <div className={值.接收 ? "receive-row" : "receive-row receive-row-off"}>
         <span>周末、节假日也接收</span>
-        <Switch data-set-id="profile.receive_weekend" data-testid="receive-weekend" checked={值.周末假日接收} disabled={忙 || !值.接收} onChange={(v) => 拨({ 周末假日接收: v })} aria-label="周末、节假日也接收" />
+        <Switch className={值.接收 ? undefined : "receive-weekend-sw-off"} data-set-id="profile.receive_weekend" data-testid="receive-weekend" checked={值.周末假日接收} disabled={忙 || !值.接收} onChange={(v) => 拨({ 周末假日接收: v })} aria-label="周末、节假日也接收" />
       </div>
       {错 && <div role="alert" data-testid="receive-error" className="receive-error">{错}</div>}
     </div>

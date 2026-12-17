@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
  */
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
+import { 带号码出口 } from "./tool-context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名, 原因名列多少 } from "./project-tools";
@@ -96,7 +97,6 @@ import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
 import type { BusinessConfig } from "../business-config";
 import { dayjs, 现在带周几 } from "../utils";
-import { 号码脱敏器 } from "../enterprise/phone-mask";
 import { 权限组织 } from "../enterprise/org";
 import { AI范围注, 补范围注, 本轮范围注 } from "../enterprise/coach-scope";
 import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
@@ -552,7 +552,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = { userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 号: await 号码脱敏器(), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 };
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();

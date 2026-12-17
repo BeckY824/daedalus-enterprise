@@ -115,7 +115,7 @@ describe("弹窗的数据与口径", () => {
   });
   it("弹窗组件：固定标题、只有「知道了」、遮罩 / Esc / 叉都不关", () => {
     const 源 = readFileSync("src/components/NotCountedDialog.tsx", "utf8");
-    expect(源).toContain('title="这不是一次有效的跟进记录"');
+    expect(源).toContain('"这不是一次有效的跟进记录"'); // 标题只在「全是 AI 复核中」时换成「已保存」（T-0532 审后修 8）
     expect(源).toContain("maskClosable={false}");
     expect(源).toContain("keyboard={false}");
     expect(源).toContain("closable={false}");

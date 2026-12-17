@@ -10,7 +10,7 @@ import { 像的客户们 } from "@/lib/enterprise/customer-lookalike";
 import { 候选按钮文们 } from "@/lib/enterprise/customer-candidate-label";
 import { 换人核对 } from "@/lib/enterprise/customer-lookalike";
 import { 读现值 } from "@/lib/agent/current-values";
-import { 号码脱敏器, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 公海客户先领取说 } from "@/lib/enterprise/pool-customer-guard";
 
 export type 候选客户们 = { 本人: string; 候选: { id: string; 文: string }[] };
@@ -42,6 +42,6 @@ export async function 取换人现值(原: string, 新: string): Promise<换人�
   }
   const 表 = await 读现值(新);
   if (!表) return null;
-  const 号 = await 号码脱敏器();
+  const 号 = (await 号码脱敏器按客户([新]))(新); // 隔级才看得到的客户号码一律藏（T-0527），与出卡时 脱敏客户 同一口径
   return { 值: { ...表, phone: 号(表.phone) } };
 }

@@ -9,11 +9,12 @@ import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { 号码脱敏器, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 
 /** 历史变更里的号码（资料修改的原值 / 新值、理由里像号码的串）：公海客户的按公海码打（E-628 三），不在公海同客户页 */
 async function 历史号出口(userId: string, customerId: string) {
-  const [号, 在公海] = await Promise.all([号码脱敏器(userId), 在公海的客户们([customerId])]);
+  const [按客户, 在公海] = await Promise.all([号码脱敏器按客户([customerId], userId), 在公海的客户们([customerId])]);
+  const 号 = 按客户(customerId);
   const 公 = 在公海.has(customerId);
   const 出 = 公海脱敏(号, 公);
   // 带上「在公海」交给历史页：微信、邮箱、联系号码里的非号码也要按公海打（号码器本身只会打号码）
