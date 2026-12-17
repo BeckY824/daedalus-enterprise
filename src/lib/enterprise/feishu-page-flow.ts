@@ -13,9 +13,12 @@ import { prisma } from "@/lib/prisma";
 import type { Proposal } from "@/lib/agent/proposals";
 import type { ApplyResult } from "@/app/(app)/dashboard/apply";
 import { 回执客户名 } from "./feishu-receipt-names";
-import { 处理入站, 挑客户写入, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
-import { 去项目, 记到哪个项目 } from "./feishu-card-action";
-import { 先补取旧原件, 画卡, 存态, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
+import { recordAudit } from "@/lib/audit";
+import { 处理入站, 挑客户写入, 取本人判, 是本人的, type 入站动作, type 入站动作结果, type 挑客户结果 } from "./feishu-inbox";
+import { 去项目, 记到哪个项目, 已变动话, type 回调依赖 } from "./feishu-card-action";
+import { 先补取旧原件, 画卡, 存态, 存态持锁, 抢忙详, 更新卡, 挂附件或记失败, 读卡片态, 展开勾, 去忙, type 发卡依赖 } from "./feishu-card-flow";
+import { 飞书直写开着 } from "./feishu-events";
+import { 卡片刚记的能撤, 卡片撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
 import { 未计入判 } from "./feishu-short-raw";
 
@@ -86,4 +89,68 @@ export async function 页上处理入站(me: SessionUser, id: string, 动作: �
     console.warn(`[feishu-page-flow] 忽略后清暂存 / 改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`);
   }
   return r;
+}
+
+export type 页撤结果 = { ok: true; message: string } | { ok: false; error: string; /** 这条已经不能撤了（过了时限 / 被改过 / 已撤）：页面把撤销钮收起来，不用再点 */ 不可再撤?: true };
+export type 页撤依赖 = { 现在?: () => number; 卡?: 发卡依赖; 撤销?: 回调依赖["撤销"] };
+const 撤忙话 = "这条正在处理（可能刚在飞书卡上点过），请几秒后刷新再看";
+
+/**
+ * 页上「撤销」：和飞书卡「撤销这条跟进」同一套判定与同一个撤销函数（卡片刚记的能撤：本人记的、10 分钟内；正文被改过不撤；撤销用 undoProposal；
+ * 入站行 confirmed → discarded；卡片态落「撤销」、卡片改灰）。先抢卡片态的「忙」锁（和卡上点同一把），两边同时点只有一边抢到，另一边拿到「已处理 / 正在处理」。
+ * 撤了以后这一行状态是已忽略（和卡上撤销一样，不再回到待挑），所以页上这一行消失、不能重新挑客户写；要重记请重新转发。时钟由依赖注入。
+ */
+export async function 页上撤销(me: SessionUser, id: string, 依赖: 页撤依赖 = {}): Promise<页撤结果> {
+  if (!飞书直写开着()) return { ok: false, error: "此功能未开放" };
+  if ((me as { 视图由?: unknown }).视图由) return { ok: false, error: "视图模式下不能处理飞书消息" };
+  if (typeof id !== "string" || !id) return { ok: false, error: "这条消息不存在或你无权处理" };
+  const 原 = await prisma.inboundCommunicationIngest.findFirst({ where: { id, channel: "feishu" }, select: { senderExternalId: true, draftJson: true } });
+  if (!原 || !是本人的(原, await 取本人判(me.id), me.id)) return { ok: false, error: "这条消息不存在或你无权处理" };
+  const 现在 = (依赖.现在 ?? Date.now)();
+  const 抢结果 = await 抢忙详(id, 现在);
+  if (!抢结果.ok) {
+    if (抢结果.原因 === "没有这张卡") return { ok: false, error: "这条消息没有可撤销的记录", 不可再撤: true };
+    if (抢结果.原因 === "已处理过") return { ok: false, error: "这条记录已经处理过（已撤销或已变动），请刷新", 不可再撤: true };
+    return { ok: false, error: 撤忙话 };
+  }
+  const { 态, 行 } = 抢结果.抢;
+  const 忙主 = 态.忙主;
+  const 放 = () => 存态持锁(id, 去忙(态), 忙主).catch(() => false);
+  try {
+    if (行.status === "processing") {
+      await 放();
+      return { ok: false, error: "页面上正在处理这条消息，请几秒后再点" };
+    }
+    const f = 行.followUpId ? await prisma.followUp.findUnique({ where: { id: 行.followUpId } }) : null;
+    if (行.status !== "confirmed" || !f || f.deletedAt || 态.写入内容 === undefined || f.content !== 态.写入内容 || f.customerId !== 行.customerId) {
+      // 记录变了（被改过 / 已撤）：什么都不动，卡片改成「已变动」（同飞书卡）
+      const 终 = { ...去忙(态), 终: "已变动" as const };
+      if (await 存态持锁(id, 终, 忙主).catch(() => false)) await 更新卡(终, 画卡(终), 依赖.卡 ?? {}).catch(() => false);
+      return { ok: false, error: 已变动话, 不可再撤: true };
+    }
+    if (!卡片刚记的能撤(me, f, new Date(现在))) {
+      await 放();
+      return { ok: false, error: 卡片撤销过时话, 不可再撤: true };
+    }
+    const 撤 = 依赖.撤销 ?? (async (_我, x) => (await import("@/app/(app)/dashboard/apply")).undoProposal({ kind: "add_followup", customerId: x.customerId, id: x.id }));
+    const r = await 撤(me, { customerId: 行.customerId!, id: 行.followUpId! }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "没撤成" }));
+    if (!r.ok) {
+      // 撤销已经落库、只是写后的刷新没跑成：不算失败（同飞书卡）
+      const 后 = await prisma.followUp.findUnique({ where: { id: 行.followUpId! }, select: { deletedAt: true } });
+      if (后 && !后.deletedAt) {
+        await 放();
+        return { ok: false, error: r.error };
+      }
+    }
+    await prisma.inboundCommunicationIngest.updateMany({ where: { id, status: "confirmed" }, data: { status: "discarded" } });
+    const 新 = { ...去忙(态), 终: "撤销" as const };
+    await 存态持锁(id, 新, 忙主).catch(() => false);
+    await 更新卡(新, 画卡(新), 依赖.卡 ?? {}).catch((e: unknown) => console.warn(`[feishu-page-flow] 撤销后改卡没做完 id=${id} ${e instanceof Error ? e.message : ""}`));
+    await recordAudit({ user: me, action: "update", entity: "InboundCommunicationIngest", entityId: id, summary: "飞书消息页点「撤销这条跟进」：已处理", detail: { 来源: "飞书消息页", act: "undo" } }).catch(() => null);
+    return { ok: true, message: "已撤销这条跟进" };
+  } catch (e) {
+    await 放();
+    console.warn(`[feishu-page-flow] 页上撤销出错 id=${id} ${e instanceof Error ? e.message : ""}`);
+    return { ok: false, error: "没能撤销，请稍后再点一次" };
+  }
 }
