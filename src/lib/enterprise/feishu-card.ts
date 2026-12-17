@@ -161,6 +161,7 @@ function 造选客户(x: Parameters<typeof 卡_选客户>[0], 点上限: number)
     ...名们.map((n, i) => ({ tag: "button", type: "default", text: 纯(n), width: "fill", behaviors: 回调({ act: "pick", i, ...(x.版 !== undefined ? { v: x.版 } : {}) }) })),
     ...(x.搜索链接 ? [{ tag: "button", type: "primary", text: 纯("到系统里搜客户"), width: "fill", behaviors: [{ type: "open_url", default_url: x.搜索链接 }] }] : []),
     ...(x.可再总结 ? [再总结钮] : []),
+    说明("也可以直接回复客户名"),
     说明(x.收到),
     ...没存行(x.没存),
     ...语音行(x.语音),

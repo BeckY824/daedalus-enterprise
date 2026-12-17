@@ -93,7 +93,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户 } from "./feishu-remember";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name";
 
 export { 读成员 };
 
@@ -249,6 +249,7 @@ export async function 处理入站消息(
           });
     return await 代某人跑(我, () =>
       以谁的身份(我.id, async () => {
+        if (await 按回复认客户({ 行, 我, 现在: (依赖.卡?.现在 ?? Date.now)(), 依赖: { 回执发: 依赖.回执发, 卡: 依赖.卡 } })) return { 结果: "跳过" }; // T-0520 乙 B：回一句客户名
         const 接口 = 依赖.接口 ?? 真飞书接口();
         // 合并转发里的人名：本人 = 我.name；配乙时其他同事按库里已有入站行（乙 open_id → 行上成员id）认，认不出写「对方」；
         // 配乙时不再拿乙的号去查 feishuOpenId（乙的号和甲的不是一套）
