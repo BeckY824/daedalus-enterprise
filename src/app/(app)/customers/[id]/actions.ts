@@ -1365,8 +1365,7 @@ export async function deleteUnassignedContact(id: string) {
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
 async function 快照号码(p: string | null, 在公海 = false, 客户id: string | null = null) {
-  // 按客户版：只因市场下级建过项目才看得到的客户，快照号码一律藏（T-0527）；未归属联系人没有客户 id，按角色权限
-  return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p;
+  return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */
