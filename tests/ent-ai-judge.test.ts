@@ -73,7 +73,7 @@ describe("判官外壳", () => {
 });
 
 let 乙 = "", 客户 = "";
-const 记 = (content: string) => saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content, occurredAt: `${beijingDay(new Date())} 00:00` }) as Promise<{ ok: boolean; id: string }>;
+const 记 = (content: string) => saveFollowUp({ customerId: 客户, type: "PHONE", status: "已完成", content, occurredAt: `${beijingDay(new Date(86_400_000))} 00:00` }) as Promise<{ ok: boolean; id: string }>;
 const 无效行 = (id: string) => prisma.entFollowUpInvalid.findUnique({ where: { followUpId: id } });
 const 复核行 = (id: string) => prisma.entFollowAiJudge.findUnique({ where: { followUpId: id } });
 
@@ -88,8 +88,8 @@ describe("存库", () => {
     客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙, contacts: { create: { name: "甲联系人", phone: "13800000001", isPrimary: true } } } })).id;
     await prisma.project.create({ data: { name: "项目", customerId: 客户, ownerId: 乙, creatorId: 乙, phase: "线索", node: "线索验证" } });
     await setSetting(规则.无意义沟通拦.key, false);
-    await setSetting(二期起键, new Date(Date.now() - 3600_000).toISOString());
-    await setSetting(整词起键, new Date(Date.now() - 3600_000).toISOString());
+    await setSetting(二期起键, new Date(0).toISOString());
+    await setSetting(整词起键, new Date(0).toISOString());
     invalidateSettingsCache();
     设AI复核调度(null);
   });
