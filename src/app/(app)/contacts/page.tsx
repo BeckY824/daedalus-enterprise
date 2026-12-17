@@ -4,7 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号码条件, 客户名或整号 } from "@/lib/search-keyword";
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
-import { 公海文字打码, 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -67,7 +67,8 @@ export default async function ContactsPage({
     // 只拿来判断「是不是只有一个人」（负责人那一列摆不摆，见 lib/solo.ts）
     负责人候选(),
   ]);
-  const 号 = await 号码脱敏器();
+  const 按 = await 号码脱敏器按客户(rows.map((c) => c.customer.id)); // 联系人所属客户若只因市场下级建过项目才看得到，号码一律藏（T-0527）
+  const 号 = 按(null); // 未归属联系人没有客户
   // 公海客户名下的联系人：号码、微信、邮箱在服务端打公海码（E-628 三）
   const 公海们 = 企业版() ? await 在公海的客户们(rows.map((c) => c.customer.id)) : new Set<string>();
   // 企业版联系人挂多位客户（P13）：所属客户后面摆 +N，鼠标停上去看另外挂在哪几位（开关关着给空）
@@ -97,7 +98,7 @@ export default async function ContactsPage({
         id: c.id,
         name: c.name,
         position: c.position,
-        phone: 公海脱敏(号, 公海们.has(c.customer.id))(c.phone),
+        phone: 公海脱敏(按(c.customer.id), 公海们.has(c.customer.id))(c.phone),
         email: 公海脱敏文字(公海们.has(c.customer.id))(c.email),
         wechat: 公海脱敏文字(公海们.has(c.customer.id))(c.wechat),
         isPrimary: c.isPrimary,

@@ -112,6 +112,8 @@ export function 提丢单流失(规格: { 表: string; 条件: { 字段: string;
 
 /** ctx 没带脱敏器时原样返回。自部署实例本来就该看见真号 */
 export const 脱敏 = (ctx: ToolContext) => ctx.号 ?? (<T extends string | null>(p: T): T => p);
+/** 客户名下的号码出口：隔级才看得到的客户一律藏（T-0527），其余同 脱敏 */
+export const 脱敏客户 = (ctx: ToolContext, customerId: string | null | undefined) => ctx.按客户?.(customerId) ?? 脱敏(ctx);
 export type ToolResult = {
   summary: string;
   data: unknown;
@@ -388,7 +390,7 @@ export const TOOLS: Tool[] = [
 
         只在 q 非空且真的一条都没有时才多查这四次。有结果的那条路一次都不多花。
       */
-      const 别处 = q ? await 名字在别处(q, 号, { 我: ctx.userId }) : [];
+      const 别处 = q ? await 名字在别处(q, 号, { 我: ctx.userId, 按客户: ctx.按客户 }) : [];
       const 附 = 别处附件(q, 别处);
       return {
         summary: `${范围说法[范围]}里没有匹配 ${cond} 的${ctx.b.customer}${别处说法(q, 别处)}${隐话}${回收话}`,
@@ -407,7 +409,7 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       const name = str(args.name, 40);
       if (!name) return { summary: "没给名字", data: { error: "name 必填" } };
-      const r = await 找人详(name, 脱敏(ctx), (v) => statusLabel(ctx.b, v), ctx.userId);
+      const r = await 找人详(name, 脱敏(ctx), (v) => statusLabel(ctx.b, v), ctx.userId, ctx.按客户);
       const 找的 = r.号码 ? `号码「${r.号码}」` : `「${name}」`;
       if (r.号码藏着)
         return {
@@ -467,7 +469,7 @@ export const TOOLS: Tool[] = [
         });
         if (!候选.length) {
           // 和 search_customers 同一条：查无此人时把别的表一起看了，别让模型只会说「没有」
-          const 别处 = await 名字在别处(name, 号, { 我: ctx.userId });
+          const 别处 = await 名字在别处(name, 号, { 我: ctx.userId, 按客户: ctx.按客户 });
           const 附 = 别处附件(name, 别处);
           return {
             summary: `当前可访问范围内未找到叫「${name}」的${ctx.b.customer}${别处说法(name, 别处)}`,
@@ -513,7 +515,7 @@ export const TOOLS: Tool[] = [
       if (c.pool && (await 别线公海只给名(ctx.userId, [c.id])).has(c.id))
         return { summary: `${公海名打码(客户显名(c), true)}：别业务线的公海客户，只能看到客户名`, data: { id: c.id, name: 公海名打码(客户显名(c), true), 归属: "公海", 说明: "别业务线的公海客户，只给客户名；领取后才能看档案" }, records: [] };
       // 公海里的客户（E-628 三）：电话、WhatsApp 按公海码，微信、邮箱只留前 2 位，领回才看全
-      const 号C = 公海脱敏(号, !!c.pool);
+      const 号C = 公海脱敏(脱敏客户(ctx, c.id), !!c.pool);
       const 字C = <T extends string | null | undefined>(v: T): T => (c.pool && v ? (公海打码文字(v) as T) : v);
       // 自由文本（备注、沟通、转写、任务、计划、下一步）里写的号码也按公海码打；名字整串是号码的另走公海名打码
       const 文C = (v: string): string => 公海文字打码(v, !!c.pool);
@@ -640,7 +642,6 @@ export const TOOLS: Tool[] = [
       if (!range) return { summary: "时间范围不合法", data: { error: "请选择自然月/周或最近N天" } };
       const n = range.days;
       const 时间范围 = { gte: range.from, lte: range.to };
-      const 号 = 脱敏(ctx);
       /*
         条数、金额一律数全量（count / aggregate / groupBy），列表只是给模型看几条样子。
         原来拿只取了 50 / 30 条的列表去数：这个月 80 笔记录，AI 说 50 笔（2026-10-01 排查 C4）。
@@ -736,7 +737,7 @@ export const TOOLS: Tool[] = [
           跟过的人: [...按人.values()],
           签约: 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
           签约合计: 金额,
-          新建的客户: 新建.map((c) => ({ 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
+          新建的客户: 新建.map((c) => ({ 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 脱敏客户(ctx, c.id)(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
         },
       };
     },
@@ -851,7 +852,6 @@ export const TOOLS: Tool[] = [
     description: "列线索（还没建档的潜在客户）。问「有哪些线索」「哪些线索还没跟」用它；线索和客户是两张表，别用 search_customers 找线索。",
     args: `{"keyword": "名称/联系人/电话里的关键词，可空", "status": "${LEAD_STATUSES.join("/")}，可空", "source": "线索来源，可空"}`,
     async run(args, ctx) {
-      const 号 = 脱敏(ctx);
       const q = str(args.keyword, 20);
       const status = str(args.status, 10);
       const source = str(args.source, 20);
@@ -876,7 +876,7 @@ export const TOOLS: Tool[] = [
         data: {
           总数: total,
           线索: rows.map((l) => ({
-            id: l.id, 名称: l.name, 联系人: l.contact, 电话: 号(l.phone),
+            id: l.id, 名称: l.name, 联系人: l.contact, 电话: 脱敏客户(ctx, l.customerId)(l.phone),
             来源: l.source, 状态: l.status, 行业: l.industry,
             负责人: l.owner?.name ?? null,
             // 按状态认，和报表的转化率一个口径（排查 C7）：客户后来被删了，customerId 会被置空，但这条线索确实转化过
@@ -1533,7 +1533,6 @@ export const TOOLS: Tool[] = [
         （客户 / 线索 / 联系人 / 渠道），是这个洞最宽的一处。
         按列名认，不按中文名认——中文名是显示用的，可能重复也可能改。
       */
-      const 号 = 脱敏(ctx);
       const 是电话 = (列: string) => 列 === "phone";
       const 叫 = await 名字表(rows, Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>));
       const 露 = 规格.表 === "项目"
@@ -1566,7 +1565,7 @@ export const TOOLS: Tool[] = [
             k === "project" ? 公海名打码((v as { name: string } | null)?.name ?? null, 行在公海(r))
               : k === "customer" ? (露(r) ? (v ? 公海名打码(客户显名(v as Parameters<typeof 客户显名>[0]), 行在公海(r)) : null) : "（客户对你不可见）")
               : (k === "name" || k === "shortName") && typeof v === "string" ? 公海名打码(v, 行在公海(r))
-              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(号, 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
+              : 叫(k, v) ?? (是电话(k) && typeof v === "string" ? 公海脱敏(脱敏客户(ctx, String(规格.表 === "客户" ? r[主键] : r.customerId ?? "")), 行在公海(r))(v) : (k === "wechat" || k === "email") && typeof v === "string" && 行在公海(r) ? 公海打码文字(v) : 打文字(r, k, 日历列[k] && typeof r[日历列[k]] === "string" ? r[日历列[k]] : v instanceof Date ? dayjs(v).format("YYYY-MM-DD") : 显示(k, v))),
           ]),
         ),
       );
@@ -1669,8 +1668,7 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
             卡上改电话时交回来的若正是打码的样子，saveCustomer 的 认回打码号 认回原号，不会写坏。
           */
           const 表 = 现值表(found);
-          const 号 = 脱敏(ctx);
-          现值 = { ...表, phone: 号(表.phone) };
+          现值 = { ...表, phone: 脱敏客户(ctx, found.id)(表.phone) };
         }
       }
       /*

@@ -47,6 +47,17 @@ export async function 号码脱敏器按客户(ids: readonly string[], userId?: 
   return (cid) => (cid && 仅.has(cid) ? 藏全部号 : 基础) as 号码出口;
 }
 
+/**
+ * 按客户版（不预知客户 id 的入口：AI 助手、MCP、飞书）：一次取出「这个人名下只因市场下级建过项目才看得到的」全部客户，之后逐客户出口同上。
+ * 范围按当前请求的身份算（cookie，或 以谁的身份 包住的令牌 / 飞书发送人），和工具里查客户的限定是同一个人。
+ */
+export async function 号码脱敏器按客户全集(userId?: string): Promise<(customerId: string | null | undefined) => 号码出口> {
+  const 基础 = await 号码脱敏器(userId);
+  const { 现在的限定 } = await import("@/lib/team-scope");
+  const 仅 = (await 现在的限定(defaultClient)).市管建仅;
+  return (cid) => (cid && 仅?.has(cid) ? 藏全部号 : 基础) as 号码出口;
+}
+
 /** 一律打码的出口（只因市场下级建过项目才看得到的客户，不看角色电话权限） */
 export const 藏全部号 = <T extends string | null>(p: T): T => (p ? (maskPhone(p) as T) : p);
 

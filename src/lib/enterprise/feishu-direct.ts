@@ -20,7 +20,7 @@ import { 断线重试一次 } from "@/lib/agent/ai-retry";
 import { 认客户, 直写功能键 } from "@/lib/agent/direct-write"; import { 新功能开着 } from "@/lib/capability";
 import { 按昵称定客户, 归位到定客户, 直写总闸, 文中点名的本人客户, type 定客户结果, type 写入凭据 } from "./feishu-who";
 import type { Proposal } from "@/lib/agent/proposals";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 读能力开关 } from "@/lib/capability-store"; import { 以谁的身份 } from "./visibility";
 import { 回执, type 回执发送 } from "./feishu-receipt";
 import {
@@ -334,13 +334,14 @@ export async function 处理入站消息(
             : 读能力开关(飞书写前确认键) === true
               ? ({ 状态: "要确认", 客户id: 定客户.id, 卡id: 定卡.id } as const)
               : ({ 状态: "唯一", 客户id: 定客户.id, 卡id: 定卡.id } as const)
-          : await 认客户({
+          : await 号码脱敏器按客户全集(我.id).then((按) => 认客户({
               原话: 取.text,
               卡们: 出.卡们,
               我: 我.id,
-              号: await 号码脱敏器(我.id),
+              号: 按(null),
+              按客户: 按,
               入口: "飞书",
-            });
+            }));
         // 自动直写只给「发送人本人负责、不在公海」的客户：公海里的、同事负责的，系统认出还是 AI 认出都改成「认出了某客户」的确认卡，由人点了再写
         // （写入权限仍由服务端判；本来就不能写的照旧拦）
         // 微信包里系统没定出客户、是 AI 认出的：一律只出确认卡，不直写（首页 AI 框不受影响）

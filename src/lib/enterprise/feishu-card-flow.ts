@@ -351,8 +351,9 @@ export async function 昵称候选(条: 微信条[] | null, 发送人昵称们: 
   return 出.slice(0, 5);
 }
 async function 真搜(名: string, 我: string): Promise<string[]> {
-  const [{ 找人详 }, { 号码脱敏器 }] = await Promise.all([import("@/lib/agent/find-name"), import("./phone-mask")]).then(async ([a]) => [a, await import("@/lib/enterprise/phone-mask")] as const);
-  const r = await 找人详(名, await 号码脱敏器(我), (v) => v, 我);
+  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("./phone-mask")]);
+  const 按 = await 号码脱敏器按客户全集(我);
+  const r = await 找人详(名, 按(null), (v) => v, 我, 按);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);
   // 再过一遍带范围的 prisma：看不见的不当候选
   const 见 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
