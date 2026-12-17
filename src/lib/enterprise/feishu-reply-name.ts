@@ -88,8 +88,9 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
   const 找 = await (依.搜 ?? (async (q, me) => (await import("./feishu-inbox")).搜客户(q, me)))(词, { id: 入.我.id }).catch(() => null);
   // 一位都没找到、又超过 12 字、也不是号码 / 编号：多半是句闲聊，照旧当聊天（宁可不吞）
   if (找 && !找.length && [...词].length > 没找到最长 && !/^[\dA-Za-z.\-_ ]+$/.test(词)) return false;
-  // 这条短文字本身不存成跟进：落已忽略（现有状态），不再出卡
-  await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "discarded" } });
+  // 这条短文字本身不存成跟进：落已忽略（现有状态），不再出卡。「改卡」那条路径要等卡改成功后再标（改卡出错要留下这条短句）
+  const 标已忽略 = () => prisma.inboundCommunicationIngest.updateMany({ where: { id: 入.行.id, status: "processing" }, data: { status: "discarded" } });
+  if (!找 || !找.length) await 标已忽略();
   if (!找) { await 回("这次没能查客户，请稍后再回一次或到系统里搜", true); return true; }
   if (!找.length) { await 回(没找到话(词)); return true; }
   // 名字 / 编号完全一样的那几位优先（回「示例甲」不被「示例甲科技」顶成两位）
@@ -101,7 +102,7 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
   for (let k = 0; k < 3 && 底; k++) {
     const 态 = 读卡片态(底);
     if (!态 || 态.模式 !== "选人" || 态.终) break;
-    if (态.忙 && 入.现在 - 态.忙 < 忙超时毫秒) { await 回("这张卡正在处理，请稍后再回一次"); return true; }
+    if (态.忙 && 入.现在 - 态.忙 < 忙超时毫秒) { await 标已忽略(); await 回("这张卡正在处理，请稍后再回一次"); return true; }
     const 旧 = JSON.parse(底) as Record<string, unknown>;
     const 候旧 = Array.isArray(旧.候选) ? (旧.候选 as unknown[]).filter((x): x is string => typeof x === "string") : [];
     const 候全旧 = Array.isArray(旧.候选全) ? (旧.候选全 as unknown[]).filter((x): x is string => typeof x === "string") : [];
@@ -123,12 +124,22 @@ export async function 按回复认客户(入: { 行: { id: string; senderExterna
     }
     const 换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify(新草), ...(客户id ? { customerId: 客户id } : {}) } })).count;
     if (换 === 1) {
-      const 画 = 画卡(新态, 名们, 搜索页链接());
-      if (!(await 更新卡(新态, 画, 依.卡))) await 回(客户id ? `认出是「${们[0].name}」，要写入请到系统里确认` : "候选已换成你回复的客户，请到系统里挑一位", true);
+      // 先改库、再改飞书上的卡；卡改不成（返回 false 或抛错）就把库里的卡换回去、这条短句保持「处理中」不标已忽略，回「没处理成，请再回一次」
+      let 改成 = false;
+      try {
+        const 画 = 画卡(新态, 名们, 搜索页链接());
+        改成 = await 更新卡(新态, 画, 依.卡);
+      } catch (e) {
+        console.warn(`[feishu-reply-name] 改卡出错 ${e instanceof Error ? e.message : ""}`);
+      }
+      if (改成) { await 标已忽略(); return true; }
+      await prisma.inboundCommunicationIngest.updateMany({ where: { id: 卡.id, status: "draft", draftJson: JSON.stringify(新草) }, data: { draftJson: 底 as string, customerId: null } });
+      await 回("没处理成，请再回一次", true);
       return true;
     }
     底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 卡.id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
   }
+  await 标已忽略();
   await 回(处理过话);
   return true;
 }

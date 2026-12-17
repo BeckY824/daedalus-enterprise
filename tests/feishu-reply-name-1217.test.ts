@@ -225,3 +225,25 @@ describe("并发：同一张卡在网页被写入 / 飞书被回复，只有一�
     expect(j.候选.length).toBe(1);
   });
 });
+
+describe("审后修（必改 2）：改卡出错不丢短句", () => {
+  it("改卡抛错：这条回复状态不是已忽略、有「没处理成」回执、库里的卡换回原样；重回一次照常认出，成功后再重跑同一行不处理两遍", async () => {
+    const a = await 建客户("示例甲");
+    const 卡 = await 选人卡();
+    const 坏 = { ...依赖(), 卡: { 现在: () => T0, 发卡: async () => "om_x", 更新卡: async () => { throw new Error("飞书挂了"); } } };
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `rp${++seq}`, senderExternalId: 发号, rawContent: 文事件("示例甲"), status: "pending", receivedAt: new Date(T0) } });
+    await 处理入站消息(行.id, 坏);
+    expect((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).status).not.toBe("discarded");
+    expect(回们.some((t) => t.includes("没处理成，请再回一次"))).toBe(true);
+    const 后 = await 读卡(卡.id);
+    expect(后.态?.模式).toBe("选人");
+    expect(后.j.候选).toEqual([]);
+    const ok = await 回复("示例甲");
+    expect(ok.行.status).toBe("discarded");
+    expect((await 读卡(卡.id)).j.候选).toEqual([a.id]);
+    const 更新数 = 更新们.length;
+    await 处理入站消息(ok.行.id, 依赖());
+    expect(更新们.length).toBe(更新数);
+    expect((await 读卡(卡.id)).j.候选).toEqual([a.id]);
+  });
+});
