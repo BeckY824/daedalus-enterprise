@@ -67,6 +67,7 @@ import { 读统计起算日, 统计起算客户条件, 统计起算条件, 统�
 import { 起算说明话, 起算时刻 } from "@/lib/enterprise/stats-start-pure";
 import { 签约组成回答, 指定负责人, 只列一部分 } from "./metric-parts";
 import { recapRange } from "./recap-range";
+import { 回顾按项目签约 } from "./recap-sign";
 import { METRICS, VALID_GROUPS, sanitizeQuerySpec, 指标显示, 维度显示 } from "../report-query";
 import { loadWatchlistPage } from "../sentinel-data";
 import { statusLabel, 外贸精简 } from "../business-config";
@@ -654,11 +655,8 @@ export const TOOLS: Tool[] = [
       const 沟通截 = await 统计起算沟通条件().then((c) => (c ? { AND: [c] } : {})); // 264-3：挂项目 / 没挂各按各的建档日
       const 我的跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算有效, ...沟通截 };
       const 我的无效跟进: Prisma.FollowUpWhereInput = { ownerId: ctx.userId, occurredAt: 时间范围, ...只算无效, ...沟通截 };
-      const 我的签约 = {
-        signedAt: 时间范围,
-        ...客户截,
-        OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }],
-      };
+      const 我的签约 = { signedAt: 时间范围, ...客户截, OR: [{ owner: { is: { salesOwnerId: ctx.userId } } }, { owner: { is: null }, customer: { salesOwnerId: ctx.userId } }] };
+      const 项目签约 = await 回顾按项目签约(ctx.userId, ctx.b, range);
       // 建档人由操作留痕/导入记录核实，不能用现在的负责人推断历史创建。
       const [created, imported, converted] = await Promise.all([
         prisma.auditLog.findMany({ where: { userId: ctx.userId, action: "create", entity: "Customer", at: 时间范围 }, select: { entityId: true } }),
@@ -675,53 +673,30 @@ export const TOOLS: Tool[] = [
         prisma.followUp.count({ where: 我的跟进 }),
         prisma.followUp.groupBy({ by: ["customerId"], where: 我的跟进 }),
         // 取行按币种合计（不换汇）：币种在 ContractMoney 上，aggregate 分不了
-        prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } }),
+        项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, select: { amount: true, ...带币种.签约 } }),
         prisma.customer.count({ where: 我新建的 }),
         prisma.followUp.count({ where: 我的无效跟进 }),
       ]);
       const [跟进, 签约, 新建, 完成的计划] = await Promise.all([
-        prisma.followUp.findMany({
-          where: 我的跟进,
-          orderBy: { occurredAt: "desc" },
-          take: 50,
-          select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } },
-        }),
-        prisma.contract.findMany({
-          where: 我的签约,
-          orderBy: { signedAt: "desc" },
-          take: 30,
-          select: { amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 },
-        }),
-        prisma.customer.findMany({
-          where: 我新建的,
-          orderBy: { createdAt: "desc" },
-          take: 30,
-          select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } },
-        }),
+        prisma.followUp.findMany({ where: 我的跟进, orderBy: { occurredAt: "desc" }, take: 50, select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } } }),
+        项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, orderBy: { signedAt: "desc" }, take: 30, select: { amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 } }),
+        prisma.customer.findMany({ where: 我新建的, orderBy: { createdAt: "desc" }, take: 30, select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } } }),
         prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, ...客户截, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
       // 同一个人这一段里跟了几次，合成一行——一周跟同一位五次，列五行只是噪音
       const 按人 = new Map<string, { 姓名: string; 次数: number; 最近: string; 最近聊了: string; 跟进状态: string }>();
       for (const f of 跟进) {
-        const k = f.customer.id;
-        const 有 = 按人.get(k);
+        const k = f.customer.id, 有 = 按人.get(k);
         if (有) 有.次数++;
-        else
-          按人.set(k, {
-            姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool),
-            次数: 1,
-            最近: dayjs(f.occurredAt).format("MM-DD"),
-            最近聊了: (f.title || f.content).slice(0, 60),
-            跟进状态: statusLabel(ctx.b, f.customer.followStatus),
-          });
+        else 按人.set(k, { 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: (f.title || f.content).slice(0, 60), 跟进状态: statusLabel(ctx.b, f.customer.followStatus) });
       }
       const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
-      const 金额 = 合计文字(签约合计(全部签约));
-      const 签约数 = 全部签约.length;
+      const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0;
+      const 签约明细 = 项目签约 ? 项目签约.签约行 : 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") }));
       return {
         summary:
           `${range.label}：跟了 ${跟过的.length} 位${ctx.b.customer}、${跟进笔数} 笔${无效笔数 ? "有效" : ""}记录${无效笔数 ? `（另有 ${无效笔数} 笔不算有效沟通）` : ""}` +
-          `${签约数 ? `，签了 ${签约数} 单共 ${金额}` : "，没有签约"}` +
+          `${签约数 ? `，签了 ${签约数} 单共 ${金额}${暂按 ? `（其中 ${暂按} 单还没填签约日期，暂按进订单那天算）` : ""}` : "，没有签约"}` +
           `，可核实本人建档 ${新建数} 位${回顾起算 ? 起算说明话(await 读统计起算日()) : ""}`,
         data: {
           天数: n,
@@ -731,10 +706,11 @@ export const TOOLS: Tool[] = [
           跟了几位: 跟过的.length,
           跟进笔数,
           ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
-          ...(跟进笔数 > 跟进.length || 签约数 > 签约.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
+          ...(跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
+          ...(暂按 ? { 项目上没填签约日期的笔数: 暂按, 没填签约日期的说明: `其中 ${暂按} 单暂按进订单那天算（还没填签约日期）；要补上请在项目详情里填「签约日期」` } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
-          签约: 签约.map((c) => ({ 客户: 公海名打码(客户显名(c.customer), !!c.customer.pool), 金额: 签约金额(c), 币种: 签约币种(c), 签约日: dayjs(c.signedAt).format("YYYY-MM-DD") })),
+          签约: 签约明细,
           签约合计: 金额,
           新建的客户: 新建.map((c) => ({ 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 号(客户电话(c)), 跟进状态: statusLabel(ctx.b, c.followStatus), 建档日: dayjs(c.createdAt).format("YYYY-MM-DD") })),
         },
