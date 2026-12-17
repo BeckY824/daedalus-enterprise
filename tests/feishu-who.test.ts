@@ -190,7 +190,7 @@ describe("系统先定客户", () => {
     expect(见[0].客户?.id).toBe(x.id);
     // 没有历史时不猜：两个陌生昵称都在系统里 → 聊天里有两个「对方」，不自动定
     写们.length = 0; 见.length = 0;
-    await prisma.inboundCommunicationIngest.deleteMany({ where: { externalMessageId: { startsWith: "old" } } });
+    await prisma.inboundCommunicationIngest.deleteMany({ where: { OR: [{ externalMessageId: { startsWith: "old" } }, { status: "confirmed", senderExternalId: 号我 }] } }); // T-0524：第一次写入的两人聊天本身也会学到我方昵称，也要清掉才是「没有历史」
     const { r: r2 } = await 跑("示例甲", () => [跟进卡(x.id)], "Shop Alias");
     expect(r2.结果).toBeDefined();
     expect(见[0].客户).toBeUndefined(); // 两个「对方」：系统不自动定，交给 AI 找（照旧过认客户核对）

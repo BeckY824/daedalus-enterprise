@@ -82,9 +82,32 @@ const 名们of = (c: 客行): string[] => [c.name, c.shortName ?? "", ...c.conta
 const 同名 = (c: 客行, 键: string): boolean => 名们of(c).some((n) => n === 键);
 const 包含 = (c: 客行, 键: string): boolean => 名们of(c).some((n) => n !== 键 && n.includes(键));
 
+/** 两人聊天里学：已写入的聊天恰好两位说话人、其中恰好一位与那位客户的名 / 简称 / 联系人名相同，另一位记为我方昵称（群聊不学、认不准不学） */
+async function 两人聊天学我方(发送人号: string): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  const 行们 = await prisma.inboundCommunicationIngest.findMany({
+    where: { channel: "feishu", senderExternalId: 发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
+    orderBy: { receivedAt: "desc" }, take: 20, select: { draftJson: true, customerId: true },
+  });
+  const 两人 = 行们.map((r) => ({ 客: r.customerId as string, 名们: [...new Set((读卡片态(r.draftJson)?.条 ?? []).map((t) => 比对键(t.谁)).filter(Boolean))] })).filter((x) => x.名们.length === 2);
+  if (!两人.length) return 出;
+  const 客们 = await 分段查([...new Set(两人.map((x) => x.客))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 选 }));
+  for (const x of 两人) {
+    const 客 = 客们.find((c) => c.id === x.客);
+    const 中 = 客 ? x.名们.filter((n) => 名们of(客).includes(n)) : [];
+    if (中.length === 1) 出.add(x.名们.find((n) => n !== 中[0]) as string);
+  }
+  return 出;
+}
+
 /** 这位发送人的「我方昵称」：以前成功写入的聊天（至少两条、且落在两位以上不同客户）里每次都出现、又从没对上过那几位客户的昵称 */
 export async function 推我方昵称(发送人号: string): Promise<Set<string>> {
   if (!发送人号) return new Set();
+  const 学到 = await 两人聊天学我方(发送人号).catch(() => new Set<string>());
+  const 旧 = await 旧推我方昵称(发送人号);
+  return new Set([...旧, ...学到]);
+}
+async function 旧推我方昵称(发送人号: string): Promise<Set<string>> {
   const 行们 = await prisma.inboundCommunicationIngest.findMany({
     where: { channel: "feishu", senderExternalId: 发送人号, status: "confirmed", followUpId: { not: null }, customerId: { not: null } },
     orderBy: { receivedAt: "desc" },
