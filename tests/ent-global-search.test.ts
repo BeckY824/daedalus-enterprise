@@ -41,6 +41,8 @@ const 老板 = "gs_boss";
 const 渠道 = "gs_ch";
 const 只读 = "gs_ro";
 const 市场 = "gs_mk";
+const 停用的 = "gs_gone";
+const 链外同事 = "gs_far";
 
 const 搜 = (id: string, q: string, role = "SALES") => {
   登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role };
@@ -67,6 +69,14 @@ beforeAll(async () => {
   await raw.entMember.createMany({
     data: [{ userId: 渠道, bizRole: "channel_ops" }, { userId: 只读, bizRole: "admin" }, { userId: 市场, bizRole: "marketing_mgr" }, { userId: 上级, bizRole: "sales_mgr" }, { userId: 销售A, managerId: 上级 }, { userId: 销售B }, { userId: 老板, bizRole: "director" }],
   });
+  // 停用的下属（上级链里留着、数据层读得到）和链外同事：销售管理搜项目时，详情进不去的不能露项目名 / 客户名
+  await raw.user.create({ data: { id: 停用的, email: `${停用的}@x.com`, name: 停用的, password: "x", role: "SALES", active: false } });
+  await raw.user.create({ data: { id: 链外同事, email: `${链外同事}@x.com`, name: 链外同事, password: "x", role: "SALES" } });
+  await raw.entMember.createMany({ data: [{ userId: 停用的, managerId: 上级 }, { userId: 链外同事 }] });
+  for (const [人, 标] of [[停用的, "停用"], [链外同事, "链外"], [销售A, "链内"]] as const) {
+    const c = (await raw.customer.create({ data: { name: `QZ范围-${标}公司`, phone: `1380000${标.length}${人.length}0`, salesOwnerId: 人 } })).id;
+    await raw.project.create({ data: { customerId: c, ownerId: 人, creatorId: 人, name: `QZ范围-${标}项目`, phase: "商机", node: "明确需求" } });
+  }
   甲 = (await raw.customer.create({ data: { name: "QA搜索-甲公司", phone: "13800003001", salesOwnerId: 销售A } })).id;
   const 乙 = (await raw.customer.create({ data: { name: "QA搜索-乙公司", phone: "13800003002", salesOwnerId: 销售B } })).id;
   await raw.project.create({ data: { customerId: 甲, ownerId: 销售A, creatorId: 销售A, name: "QA搜索-甲一期", phase: "商机", node: "明确需求" } });
@@ -120,6 +130,16 @@ describe("全局搜索按角色限定范围（U-项目-04）", () => {
 
   it("A 的直属上级搜得到 A 的，搜不到 B 的", async () => {
     expect(名字们(await 搜(上级, "QA搜索"))).toEqual(只有甲);
+  });
+
+  it("销售管理只搜得到链内下属的项目：链外同事、已停用下属的项目与客户名都不露（点开是无权查看）", async () => {
+    const r = await 搜(上级, "QZ范围");
+    expect(r.项目.map((x) => x.name)).toEqual(["QZ范围-链内项目"]);
+    expect(JSON.stringify(r.项目)).not.toMatch(/链外|停用/);
+  });
+
+  it("总管理员搜得到链外、停用下属的项目", async () => {
+    expect((await 搜(老板, "QZ范围", "ADMIN")).项目.map((x) => x.name).sort()).toEqual(["QZ范围-停用项目", "QZ范围-链内项目", "QZ范围-链外项目"]);
   });
 
   it("总管理员全搜得到", async () => {

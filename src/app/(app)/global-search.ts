@@ -13,6 +13,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
@@ -60,9 +61,9 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     prisma.project.findMany({
       where: { AND: 项目条件 },
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      // 市场角色多取几条：已分给圈外的人的那几条下面要去掉（点进去是 404）
-      take: 市场 ? 每组上限 * 4 : 每组上限,
-      select: { id: true, name: true, phase: true, node: true, customer: { select: 显名列 } },
+      // 多取几条：市场角色已分给圈外的、数据层读得到但详情不让进的（停用下属名下）下面要去掉（点进去是 404 / 无权查看）
+      take: 每组上限 * 4,
+      select: { id: true, name: true, node: true, customer: { select: 显名列 }, ...权限项目选 },
     }),
     prisma.contact.findMany({
       where: { AND: 联系人条件 },
@@ -77,7 +78,9 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
 
   // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
   const 市场挡 = 市场 ? await 市场进不了详情的(me.id, 项目们.map((p) => p.id)) : new Set<string>();
-  const 能开项目 = 项目们.filter((p) => !市场挡.has(p.id)).slice(0, 每组上限);
+  // 项目详情的判定（能看项目，项目列表点进去用的同一个）：数据层读范围里有「停用下属名下」这一支只给只读名单，详情不放，搜索也不露项目名 / 客户名
+  const org = await 权限组织();
+  const 能开项目 = 项目们.filter((p) => !市场挡.has(p.id) && (!org || 能看项目(me, 带已加入(p), org))).slice(0, 每组上限);
   // 进得了客户详情的直接去客户页那个项目页签（第 2 批审查 #3），拿不准的照旧 /projects/<id> 由项目页判
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
