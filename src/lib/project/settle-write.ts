@@ -31,6 +31,7 @@ import { 已开票跟发票走话 } from "./proof-rules";
 import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率门, 锁结算汇率 } from "./order-fx-db";
 import type { FxDeps } from "@/lib/fx";
 import { 结算状态值 } from "./order-amount";
+import { 核对算式 } from "@/lib/money-formula";
 import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
@@ -59,6 +60,10 @@ export type 结算填入 = {
    * 页面（server action）必传；不传 = 不查（只给不经页面的脚本、老用例用）
    */
   看到的?: 填看到的;
+  /**
+   * 数是按算式算出来的（1218A T-0507）：{ 结算金额?: 原式, 底价?: 原式 }。传了服务端自己再算一遍，对不上就拒；原式写进操作日志（结算金额的写摘要和明细，底价的只写明细，摘要里不露底价）。不传 = 没用算式
+   */
+  算式?: { 结算金额?: string; 底价?: string };
   /** 外币结算、自动没取到汇率时，同一张表里一起填的汇率和原因（回款汇率 + 财务管理都开着才用；取到了就不用） */
   汇率?: { rate?: unknown; reason?: unknown };
 };
@@ -106,6 +111,7 @@ export function 确认后能直接改(_me: 谁, _org: Awaited<ReturnType<typeof 
   return false;
 }
 
+const 金额上限 = 1e12;
 const 两位 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 const 值字 = (n: number | null | undefined, 币?: string | null) => (n == null ? "空" : 金额(n, 币 || undefined));
 
@@ -114,7 +120,7 @@ function 金额问题(v: unknown, 名: string): string | null {
   if (typeof v !== "number" || !Number.isFinite(v)) return 金额格式话(名);
   if (v < 0) return 金额负数话(名);
   if (v === 0) return 金额零话(名);
-  if (v > 1e12) return 金额太大话(名);
+  if (v > 金额上限) return 金额太大话(名);
   if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return 小数位话(名);
   return null;
 }
@@ -142,7 +148,7 @@ function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: 
 }
 
 /** 填的入参整体校验：返回规整后的值或一句话 */
-function 校验填入(填: unknown): { ok: true; 值: { 结算金额: number; 币种: string; 已开票金额?: number | null; 底价?: number | null } } | 错 {
+function 校验填入(填: unknown): { ok: true; 值: { 结算金额: number; 币种: string; 已开票金额?: number | null; 底价?: number | null; 算式?: { 结算金额?: string; 底价?: string } } } | 错 {
   if (!填 || typeof 填 !== "object") return 拒("要填什么？");
   const x = 填 as Record<string, unknown>;
   const 金额错 = 金额问题(x.结算金额, "结算金额");
@@ -150,13 +156,26 @@ function 校验填入(填: unknown): { ok: true; 值: { 结算金额: number; �
   const 币 = typeof x.币种 === "string" ? x.币种.trim().toUpperCase() : "";
   if (!币) return 拒(币种必填话);
   if (!是币种(币)) return 拒(币种不认话(币));
-  const 值: { 结算金额: number; 币种: string; 已开票金额?: number | null; 底价?: number | null } = { 结算金额: 两位(x.结算金额 as number), 币种: 币 };
+  const 值: { 结算金额: number; 币种: string; 已开票金额?: number | null; 底价?: number | null; 算式?: { 结算金额?: string; 底价?: string } } = { 结算金额: 两位(x.结算金额 as number), 币种: 币 };
   for (const [键, 名] of [["已开票金额", "已开票金额"], ["底价", "底价"]] as const) {
     if (x[键] === undefined) continue;
     if (x[键] === null) { 值[键] = null; continue; }
     const 错 = 金额问题(x[键], 名);
     if (错) return 拒(错);
     值[键] = 两位(x[键] as number);
+  }
+  // 算式：服务端再算一遍，对不上拒；原式只在对上时留下（写日志）
+  if (x.算式 !== undefined && x.算式 !== null) {
+    if (typeof x.算式 !== "object") return 拒("算式格式不对，请刷新页面重填");
+    const 算 = x.算式 as Record<string, unknown>;
+    const 留: { 结算金额?: string; 底价?: string } = {};
+    for (const 键 of ["结算金额", "底价"] as const) {
+      if (算[键] === undefined || 算[键] === null) continue;
+      const 核 = 核对算式(算[键], 值[键], 键, 金额上限);
+      if ("话" in 核) return 拒(核.话);
+      if (核.原式 !== null) 留[键] = 核.原式;
+    }
+    if (留.结算金额 || 留.底价) 值.算式 = 留;
   }
   return { ok: true, 值 };
 }
@@ -252,8 +271,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 填结算动作, entity: "Project", entityId: p.id, at: 现在,
-        summary: `项目「${p.name}」填结算：结算金额 ${值字(前.结算金额, 前.币种)} → ${值字(后.结算金额, 后.币种)}（待确认）`,
-        detail: JSON.stringify({ 改前: 前, 改后: 后, 负责人: p.ownerId }),
+        summary: `项目「${p.name}」填结算：结算金额 ${值字(前.结算金额, 前.币种)} → ${值字(后.结算金额, 后.币种)}（待确认）${值.算式?.结算金额 ? `，结算金额按算式 ${值.算式.结算金额}` : ""}`,
+        detail: JSON.stringify({ 改前: 前, 改后: 后, 负责人: p.ownerId, ...(值.算式 ? { 算式: 值.算式 } : {}) }),
       },
     });
     return { ok: true as const, ...信息, 变了: true, 状态: "待确认" as const, 固定了提成: false, ...(汇率提示.话 ? { 汇率话: 汇率提示.话 } : {}) };

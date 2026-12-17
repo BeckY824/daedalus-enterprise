@@ -33,21 +33,22 @@ type 透传 = Omit<InputNumberProps<number>, "value" | "defaultValue" | "onChang
  * 提示浮在框上方、不放进框里：项目卡就地改的金额框连币种只有一百来宽，放框里会把敲的字挤没（11-20 生产构建实量）。
  * 拼音输入（敲 wan 选「万」）中途不判，选完再认。
  * on原文 = 每敲一下报一声框里的原文（在交 onChange 之前、同步），保存挡住时拿它配 金额框挡住话 说清是认不出还是币种对不上。
+ * 允许算式 / on算式（1218A T-0507，只有结算金额、结算底价框传）：敲的是算式（「=100*1.06」）就算出数填进框里，on算式 报原式（不是算式 / 认不出 = null），页面把原式写在框下；不传 = 老行为。
  * currency = 旁边选的币种（审查 11-20）：敲的字里带了币种记号（「5000元」「USD 5000」「¥5万」）又和选的对不上，算认不出、说清楚，
  *   不悄悄按选的币种存；改了币种对上了就照常认。没写记号的照常按选的币种。
  */
 export default function AmountInput({
-  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, ...rest
-}: 透传 & { value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void }) {
+  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, 允许算式, on算式, ...rest
+}: 透传 & { value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void; 允许算式?: boolean; on算式?: (原式: string | null) => void }) {
   const [原文, set原文] = useState<string | null>(null);
   const [聚焦, set聚焦] = useState(false);
   const [悬停, set悬停] = useState(false);
   const 拼 = useRef(false);
   const 上限 = typeof max === "number" ? max : undefined;
   const 错 = 金额认不出(value);
-  const 读 = 原文 === null ? null : 读金额原文(原文, 上限, currency);
+  const 读 = 原文 === null ? null : 读金额原文(原文, 上限, currency, 允许算式);
   const 话 = 错 ? (读?.类 === "错" ? 读.话 : 金额框认不出提示) : null;
-  const 换算 = !错 && 读?.类 === "换算" && 读.值 === value ? 读.值 : null;
+  const 换算 = !错 && (读?.类 === "换算" || 读?.类 === "算式") && 读.值 === value ? 读.值 : null;
   // 认不出的说为什么（聚焦、悬停都出）；换算只在敲的时候出
   const 浮 = 话 ?? (换算 !== null && 原文 ? `「${原文.trim()}」= ${千分位(换算)}` : null);
   const 浮着 = 话 ? 聚焦 || 悬停 : 聚焦 && !!浮;
@@ -57,7 +58,8 @@ export default function AmountInput({
     if (拼.current) return;
     set原文(s);
     on原文?.(s);
-    const r = 读金额原文(s, 上限, currency);
+    const r = 读金额原文(s, 上限, currency, 允许算式);
+    on算式?.(r.类 === "算式" ? r.原式 : null);
     if (r.类 === "错") {
       if (!错) onChange?.(Number.NaN);
     } else if (r.类 === "空" && 错) onChange?.(null);
@@ -72,11 +74,11 @@ export default function AmountInput({
     if (上回币.current === currency) return;
     上回币.current = currency;
     if (原文 === null || 拼.current) return;
-    const r = 读金额原文(原文, 上限, currency);
+    const r = 读金额原文(原文, 上限, currency, 允许算式);
     if (r.类 === "错") {
       if (!错) onChange?.(Number.NaN);
     } else if (r.类 !== "空" && 错) onChange?.(r.值);
-  }, [currency, 原文, 上限, 错, onChange]);
+  }, [currency, 原文, 上限, 错, onChange, 允许算式]);
 
   return (
     <Tooltip open={浮着} title={浮}>
@@ -87,7 +89,7 @@ export default function AmountInput({
         value={错 ? null : value}
         formatter={金额格式}
         parser={(s) => {
-          const r = 读金额原文(s ?? "", 上限, currency);
+          const r = 读金额原文(s ?? "", 上限, currency, 允许算式);
           return (r.类 === "空" ? "" : r.类 === "错" ? "NaN" : String(r.值)) as unknown as number;
         }}
         status={错 ? "error" : status}

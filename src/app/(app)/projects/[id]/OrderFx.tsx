@@ -9,7 +9,7 @@ import { Button, Input, InputNumber } from "antd";
 import { useRouter } from "next/navigation";
 import SaveButton from "@/components/SaveButton";
 import { 币种名, 金额 } from "@/lib/currency";
-import { 折人民币格of, 汇率没录话, 必须录话, 赢单汇率已锁, 赢单汇率说明, 汇率已锁话, 不知哪天话, type 折格, type 赢单汇率行, type 赢单汇率块 } from "@/lib/project/order-fx";
+import { 折人民币格of, 汇率没录话, 必须录话, 赢单汇率已锁, 赢单汇率说明, 汇率已锁话, 不知哪天话, 取不到话, type 折格, type 赢单汇率行, type 赢单汇率块 } from "@/lib/project/order-fx";
 import { 录赢单日汇率, 重取赢单日汇率 } from "../payment-actions";
 
 export function 折人民币后缀({ 们, 汇率, testid }: { 们: readonly 折格[]; 汇率?: 赢单汇率块; testid: string }) {
@@ -50,7 +50,7 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
   async function 重取() {
     const r = await 重取赢单日汇率(projectId);
     if (!r.ok) return r;
-    if (!r.取到) return { ok: false, error: "这个日期的汇率还没公布，晚点再取，或者直接录" };
+    if (!r.取到) return { ok: false, error: 取不到话("没取到原因" in r ? r.没取到原因 : undefined) };
     router.refresh();
   }
   return (

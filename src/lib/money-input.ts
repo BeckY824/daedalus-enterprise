@@ -1,5 +1,6 @@
 import { 币种名 } from "./currency";
 import { 全角转半角 } from "./fullwidth";
+import { 是算式, 算算式 } from "./money-formula";
 
 /**
  * 金额输入框（antd InputNumber）的 formatter。商机、签约、赢单顺手登记签约三处共用。
@@ -164,14 +165,21 @@ export type 金额原文 =
   | { 类: "数"; 值: number; 币: string | null }
   /** 带了单位：框旁写「＝ 换算后」 */
   | { 类: "换算"; 值: number; 币: string | null }
+  /** 写的是算式（只在 允许算式 时才有）：框里换成算出来的数，原式留着给页面写在框下 */
+  | { 类: "算式"; 值: number; 原式: string }
   | { 类: "错"; 话: string };
 
 /**
  * 金额框里敲的这串字算什么。上限：超了也算错（不悄悄压成上限）。
  * 币种 = 框旁选的币种：字里写了币种记号（「5000元」「USD 5000」）又和选的不一样，算错、说清楚（不悄悄按选的存）；没写记号的照常按选的
+ * 允许算式（1218A T-0507，只有结算金额、结算底价框传 true）：带运算符 / 括号 / 百分号 / 开头「=」的当算式算（money-formula.ts）；不传 = 老行为（算式认不出），旧写法两种都一样
  */
-export function 读金额原文(原文: string, 上限?: number, 币种?: string | null): 金额原文 {
+export function 读金额原文(原文: string, 上限?: number, 币种?: string | null, 允许算式?: boolean): 金额原文 {
   if (!原文.trim()) return { 类: "空" };
+  if (允许算式 && 是算式(原文)) {
+    const r = 算算式(原文, 上限);
+    return r.类 === "值" ? { 类: "算式", 值: r.值, 原式: r.原式 } : { 类: "错", 话: r.话 };
+  }
   const r = 拆金额(原文);
   if (!r) return { 类: "错", 话: 金额认不出话(原文.trim()) };
   if (币种 && r.币 && !r.可为.includes(币种)) return { 类: "错", 话: 币种对不上话(原文.trim(), r.币, 币种) };

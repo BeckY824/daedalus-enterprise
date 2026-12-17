@@ -74,7 +74,7 @@ export async function 重取回款汇率(paymentId: string) {
     const r = await 重取(me, paymentId);
     if (!r.ok) return r;
     刷新项目(r.projectId);
-    return { ok: true as const, 取到: r.取到 };
+    return { ok: true as const, 取到: r.取到, ...("没取到原因" in r && r.没取到原因 ? { 没取到原因: r.没取到原因 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -98,7 +98,7 @@ export async function 重取赢单日汇率(projectId: string) {
     const r = await 重取赢单(me, projectId);
     if (!r.ok) return r;
     刷新项目(projectId);
-    return { ok: true as const, 取到: r.取到 };
+    return { ok: true as const, 取到: r.取到, ...(r.没取到原因 ? { 没取到原因: r.没取到原因 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
