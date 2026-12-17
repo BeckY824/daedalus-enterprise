@@ -140,7 +140,7 @@ describe("别再长出第六个出口", () => {
       if (/select:|contains: q|phone: true|const 是电话|列 === "phone"/.test(行)) return;
       if (例外.some((e) => 行.includes(e.记))) return;
       // 公海客户的号（E-628 三）：公海脱敏(号, 在公海)(…) / 号C(…) 里面照样先过 号（藏优先），再按公海码打
-      if (!/号\(|号C\(|公海脱敏\(号/.test(行)) 可疑.push(`${i + 1}: ${行.trim().slice(0, 100)}`);
+      if (!/号\(|号C\(|公海脱敏\(号|脱敏客户\(/.test(行)) 可疑.push(`${i + 1}: ${行.trim().slice(0, 100)}`);
     });
     expect(可疑, `这几行把 phone 往外吐却没走 号()：\n${可疑.join("\n")}`).toEqual([]);
   });

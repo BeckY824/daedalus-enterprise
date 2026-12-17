@@ -1,3 +1,4 @@
+import { 按市管仅, 池内SQL, 池外SQL } from "./search-pool-sql";
 import { 分片 } from "@/lib/sql-chunk";
 import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-exception";
 /**
@@ -193,12 +194,8 @@ export function 客户id集合(ids: readonly string[]): Prisma.CustomerWhereInpu
  */
 const 客户号键SQL = () => `c.rowid IN (SELECT x.rowid FROM "Customer" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
 
-/**
- * 联系人电话按号键比：同 客户号键SQL，按 rowid 的子查询只读号键表达式索引（迁移 142 Contact_phoneKey2_idx）里存好的值，
- * 不在联系人表上一行行现算 20 层 replace（5.5 千联系人约 5 ms → 0.3 ms，11-14）。用在 t = Contact 的子查询里；索引没建上照样对
- */
+/** 联系人电话按号键比：同 客户号键SQL，按 rowid 子查询只读号键表达式索引（迁移 142 Contact_phoneKey2_idx）的存值，不逐行现算（11-14）。用在 t = Contact 的子查询里 */
 const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)`;
-
 /*
   公海客户的号码只认整号（防止拿片段试探打码号）：
   每个电话 / 微信 / 邮箱条件拆成两句——不在公海的客户照旧片段包含；在公海的客户只认整号（号键整串相等）或整串相等（微信、邮箱等）。
@@ -206,8 +203,6 @@ const 联系人号键SQL = () => `t.rowid IN (SELECT x.rowid FROM "Contact" x WH
   整号 = 搜的号码片段（去空格横杠、+86 / 0086）≥ 7 位（手机 11 位、座机含区号 ≥ 7 位）时，库里那一侧号键 = 它（手机另认库里带 86 / 0086 的老写法）；
   不到 7 位的片段对公海客户不命中任何号码。
 */
-const 池内SQL = (id: string) => `EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = ${id})`;
-const 池外SQL = (id: string) => `NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = ${id})`;
 type 条 = { sql: string; values: string[] };
 const 占位们 = (n: number) => Array.from({ length: n }, () => "?").join(", ");
 
@@ -296,7 +291,8 @@ export async function 子表号码联系人ids(词: string): Promise<string[]> {
  * 电话「藏」着的人（字段权限，Y27，同 号码藏着）不按号码比：返回 null，调用方当没筛（页面上也不摆这一项）；
  * 不像号码的（带字母、不到 3 位数字）返回一个谁都不中的条件。只给客户 id，行照旧经限定层取，可见范围不放宽
  */
-export async function 客户号码SQL(raw: unknown, userId?: string, 含座机 = false): Promise<{ sql: string; values: string[] } | null> {
+export const 客户号码SQL = (raw: unknown, userId?: string, 含座机 = false): Promise<{ sql: string; values: string[] } | null> => 按市管仅(() => 客户号码SQL本体(raw, userId, 含座机));
+async function 客户号码SQL本体(raw: unknown, userId?: string, 含座机 = false): Promise<{ sql: string; values: string[] } | null> {
   const k = 搜索词(raw);
   if (!k || (await 号码藏着(userId))) return null;
   const phone = 号码片段(k);
@@ -348,7 +344,8 @@ export async function 客户号码条件(raw: unknown, userId?: string, 含座�
  * 写成 + 才会从名单出发逐个按主键取（MULTI-INDEX OR，名字 11 → 1 ms）
  * 关键词先规整、拆词（拆搜索词，2F）：每个词各拼一段、AND 起来；一个词时和原来同一段 SQL。
  */
-export async function 客户关键词SQL(raw: unknown, onlyPicker = false, userId?: string, 另比?: 另比一词): Promise<关键词段 | null> {
+export const 客户关键词SQL = (raw: unknown, onlyPicker = false, userId?: string, 另比?: 另比一词): Promise<关键词段 | null> => 按市管仅(() => 客户关键词SQL本体(raw, onlyPicker, userId, 另比));
+async function 客户关键词SQL本体(raw: unknown, onlyPicker = false, userId?: string, 另比?: 另比一词): Promise<关键词段 | null> {
   const 词们 = 拆搜索词(raw);
   if (!词们.length) return null;
   const 藏号 = await 号码藏着(userId);
@@ -602,7 +599,8 @@ export async function 项目关键词条件(词: string): Promise<Prisma.Project
  * 联系人列表 / 全局搜索（Prisma 写法）里联系人电话、微信、号码子表怎么比：所属客户不在公海 = 包含；在公海 = 整号 / 整串相等（见 整号键们）。
  * 比号 = true 时再比子表手机 / WhatsApp / 座机（子表号码联系人ids，走号键表达式索引）。比号 = false（电话藏着的人）只比微信。返回的是 OR 的几项，调用方并进自己的 OR
  */
-export async function 联系人号码微信条件(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
+export const 联系人号码微信条件 = (w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> => 按市管仅(() => 联系人号码微信条件本体(w, 比号));
+async function 联系人号码微信条件本体(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
   const phone = 号码片段(w);
   // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
   const [ids0, 子表微, 子表号, 主电话] = await Promise.all([

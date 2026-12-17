@@ -5,7 +5,7 @@ import { 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { scheduleValue } from "@/lib/schedule-date";
 
 import { 读现值 } from "@/lib/agent/current-values";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
@@ -561,7 +561,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if ((p.kind === "update_customer" || p.kind === "set_status") && input.现值) {
     const 此刻原样 = await 读现值(c.id);
     // 卡上的现值电话是打过码的（共享试用区），比对时这边也按同样的打码比
-    const 号 = await 号码脱敏器();
+    const 号 = (await 号码脱敏器按客户([c.id]))(c.id); // 同出卡时按客户的口径
     const 此刻: Record<string, string> | null = 此刻原样 ? { ...此刻原样, phone: 号(此刻原样.phone) } : null;
     const 要改 = p.kind === "set_status" ? [p.field] : p.changes.map((x) => x.field);
     const 动过 = 要改.filter((f) => f in input.现值! && 此刻 && 此刻[f] !== input.现值![f]);

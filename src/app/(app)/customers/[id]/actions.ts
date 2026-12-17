@@ -17,7 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
 import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
@@ -1321,7 +1321,7 @@ export async function deleteContact(id: string) {
     const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海, c.customerId), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
@@ -1364,8 +1364,8 @@ export async function deleteUnassignedContact(id: string) {
  * 撤销快照会交回界面：企业版里号码和页面上一样过一遍打码（字段权限藏电话的角色直接调接口也拿不到原号），撤销时按删除记录认回。
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
-async function 快照号码(p: string | null, 在公海 = false) {
-  return 企业版() ? 公海脱敏(await 号码脱敏器(), 在公海)(p) : p;
+async function 快照号码(p: string | null, 在公海 = false, 客户id: string | null = null) {
+  return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */
