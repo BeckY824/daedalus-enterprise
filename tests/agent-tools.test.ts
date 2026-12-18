@@ -478,6 +478,14 @@ describe("list_users：团队名单", () => {
     expect(甲).toMatchObject({ 姓名: "甲", 岗位: "销售", 角色: "销售", 你看得到的负责客户数: 1, 负责渠道: 1 });
   });
 
+  it("看得全的人：0 就是真 0，照旧给 0，不加「看不到」说明", async () => {
+    await prisma.user.create({ data: { email: "xin2", name: "没客户的", title: "销售", role: "SALES", password: "x" } });
+    const d = (await 用("list_users").run({}, ctx())).data as Record<string, unknown>[];
+    const 行 = d.find((u) => u.姓名 === "没客户的")!;
+    expect(行.你看得到的负责客户数).toBe(0);
+    expect(行.客户数说明).toBeUndefined();
+  });
+
   it("默认不列已停用的，要看得显式要", async () => {
     await prisma.user.create({ data: { email: "zou", name: "走了的", title: "销售", role: "SALES", password: "x", active: false } });
     const 默认 = (await 用("list_users").run({}, ctx())).data as unknown[];
