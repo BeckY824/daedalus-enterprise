@@ -7,6 +7,7 @@ import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -79,10 +80,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
       序 * ((x.nextStepAt!.getTime() - y.nextStepAt!.getTime()) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
     const 分段 = (行: typeof 轻) => ({ 今起: 行.filter((r) => r.nextStepAt!.getTime() >= 零点.getTime()).sort(比(1)), 逾期: 行.filter((r) => r.nextStepAt!.getTime() < 零点.getTime()).sort(比(-1)) });
     const 全 = 分段(轻), 我 = 分段(轻.filter((r) => r.ownerId === me.id));
-    const 详情 = (ids: string[]) => prisma.project.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } },
-    });
+    const 详情 = (ids: string[]) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
     // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数；「我的」排除公海，所以先查公海再各取上限
     const 我详情 = await 详情([...我.今起, ...我.逾期].map((r) => r.id));
     const 我在库 = new Map(我详情.map((r) => [r.id, r]));
