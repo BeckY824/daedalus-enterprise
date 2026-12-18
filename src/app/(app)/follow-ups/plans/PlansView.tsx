@@ -150,6 +150,7 @@ export default function PlansView({
   plans,
   tasks,
   项目下一步 = [],
+  项目下一步总数,
   done,
   meId,
   我是系统管理员 = false,
@@ -174,6 +175,8 @@ export default function PlansView({
   plans: Plan[];
   tasks: Task[];
   项目下一步?: 项目下一步[];
+  /** 项目下一步超出服务端每段上限时的总数（T-0615）；没超出不给 */
+  项目下一步总数?: number;
   done: 已完成[];
   meId: string;
   /** 系统管理员不受「同事名下的只能看」限制（colleague-item.ts） */
@@ -459,6 +462,7 @@ export default function PlansView({
         </>
       )}
 
+      {项目下一步总数 !== undefined && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
       {空了 ? (
         <div className="card-soft">
           <EmptyState

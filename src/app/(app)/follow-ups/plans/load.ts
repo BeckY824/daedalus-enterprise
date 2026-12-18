@@ -7,6 +7,7 @@ import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
 import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 北京今天零点 } from "@/lib/roster-week";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
@@ -59,14 +60,26 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   };
   // 企业版：项目上填的下一步时间一起摆进来（只读，标「来自项目」）。进行中、不在公海的；看得到哪些项目跟着按团队范围收窄的 prisma
   const 是企业版 = 企业版();
+  /*
+    T-0615：原来按 nextStepAt 升序 take 500、没有下界，c2 上逾期约 420 且还在涨，全量可见的角色只看到最老的约 500 条，本周到期的被截掉。
+    现在与客户名单「本周要跟」（F-085）同排序：北京今天 00:00 起按时间升序在前（最快到期的先摆），逾期按时间降序在后（最近逾期的先摆），两段各取 项目下一步每段上限。
+    上限依据：c2 进行中有下一步约 1,500（逾期约 420 + 今起约 1,080），页面每行还要查一次可见性 / 链接，所以每段 600（共 ≤1,200 行，比原来 500 多约 700 行读；整表 1,500 都读才是上限）；
+    超出时页面写总数（项目下一步总数 = 带范围的 count，只在某一段取满时才多问一句）。库里北京 00:00 的老数据与当天 08:30 同日，按日历日分组不受影响
+  */
+  const 项目下一步每段上限 = 600;
+  let 项目总数: number | undefined;
   const 项目下一步们 = async () => {
     if (!是企业版) return [];
-    const rows = await prisma.project.findMany({
-      where: { ...进行中有下一步 },
-      orderBy: [{ nextStepAt: "asc" }, { id: "asc" }],
-      take: 500,
+    const 零点 = 北京今天零点(new Date());
+    const 取段 = (时间: object, 序: "asc" | "desc") => prisma.project.findMany({
+      where: { ...进行中有下一步, ...时间 },
+      orderBy: [{ nextStepAt: 序 }, { id: 序 }],
+      take: 项目下一步每段上限,
       select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true },
     });
+    const [今起, 逾期] = await Promise.all([取段({ nextStepAt: { gte: 零点 } }, "asc"), 取段({ nextStepAt: { lt: 零点 } }, "desc")]);
+    const rows = [...今起, ...逾期];
+    if (今起.length >= 项目下一步每段上限 || 逾期.length >= 项目下一步每段上限) 项目总数 = await prisma.project.count({ where: { ...进行中有下一步 } });
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     // 查询已保证不在公海、没结局。一页一次问组织和切换视图，行内同步算，不按行查库
     const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
@@ -104,6 +117,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     plans: 计划们,
     tasks,
     项目下一步,
+    ...(项目总数 !== undefined && 项目总数 > 项目下一步.length ? { 项目下一步总数: 项目总数 } : {}),
     进不了的客户: 够不着.进不了,
     改不了的客户: 够不着.改不了,
     我负责项目的客户: 够不着.我负责项目的客户,
