@@ -173,7 +173,7 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     const c = await 公海客户({ 标签: "外贸" });
     const 占位 = await 无负责人占位Id(prisma);
     await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: "", creatorId: 占位 } });
-    expect((await 页(内贸销售, { keyword: "QZX" })).行.map((r) => r.客户名)).not.toContain(c.name);
+    const 内贸QZX = await 页(内贸销售, { keyword: "QZX" }); expect(内贸QZX.行.map((r) => r.客户名)).not.toContain(c.name); expect(内贸QZX.总数).toBe(0);
     // 系统管理员（不限线）照旧搜得到
     expect((await 页(系统管理员, { keyword: "QZX" })).行.map((r) => r.客户名)).toContain(c.name);
   });
