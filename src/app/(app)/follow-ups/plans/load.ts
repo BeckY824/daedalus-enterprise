@@ -75,23 +75,20 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     // P-看-03 只说个人视角不含公海：「我的」范围（及红数）排除客户在公海的项目；团队 / 全部范围保留，项目名与下一步文字按公海口径打码（联动-B）
     const 基 = { ...进行中有下一步 };
     // 只扫一遍库：先轻取「进行中有下一步」的 id / 时间 / 负责人（c2 约 1,500 行；nextStepAt 没有索引，原来 4 句各扫一遍全表），在内存里分两段并各取上限，再按 id 取详情（主键）
-    const 轻 = await prisma.project.findMany({ where: 基, select: { id: true, nextStepAt: true, ownerId: true } });
+    const 轻 = await prisma.project.findMany({ where: 基, select: { id: true, nextStepAt: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } });
     const 比 = (序: 1 | -1) => (x: { id: string; nextStepAt: Date | null }, y: { id: string; nextStepAt: Date | null }) =>
       序 * ((x.nextStepAt!.getTime() - y.nextStepAt!.getTime()) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
     const 分段 = (行: typeof 轻) => ({ 今起: 行.filter((r) => r.nextStepAt!.getTime() >= 零点.getTime()).sort(比(1)), 逾期: 行.filter((r) => r.nextStepAt!.getTime() < 零点.getTime()).sort(比(-1)) });
     const 全 = 分段(轻), 我 = 分段(轻.filter((r) => r.ownerId === me.id));
     const 详情 = (ids: string[]) => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }));
-    // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数；「我的」排除公海，所以先查公海再各取上限
-    const 我详情 = await 详情([...我.今起, ...我.逾期].map((r) => r.id));
-    const 我在库 = new Map(我详情.map((r) => [r.id, r]));
-    const 我不公海 = (段: typeof 轻) => 段.filter((r) => 我在库.has(r.id) && !我在库.get(r.id)!.customer.pool).slice(0, 项目下一步每段上限);
+    // 「我的」排公海：轻取时带上公海标记，先在内存里选出两组各段上限（全员 / 我的），合并去重后一次分段取详情（不再把我名下全部项目详情都取出）
+    const 我不公海 = (段: typeof 轻) => 段.filter((r) => !r.customer.pool).slice(0, 项目下一步每段上限);
     const 全选 = [...全.今起.slice(0, 项目下一步每段上限), ...全.逾期.slice(0, 项目下一步每段上限)];
     const 已有 = new Set(全选.map((r) => r.id));
     const 我选 = [...我不公海(我.今起), ...我不公海(我.逾期)].filter((r) => !已有.has(r.id));
-    const 缺 = 全选.map((r) => r.id).filter((id) => !我在库.has(id));
-    const 补 = new Map((缺.length ? await 详情(缺) : []).map((r) => [r.id, r]));
-    // 轻取与取详情两句之间项目被删：详情缺的行直接不出现（不抛错）
-    const rows = [...全选, ...我选].flatMap((r) => { const d = 我在库.get(r.id) ?? 补.get(r.id); return d ? [d] : []; });
+    const 详情们 = new Map((await 详情([...全选, ...我选].map((r) => r.id))).map((r) => [r.id, r]));
+    // 轻取与取详情之间项目被删：详情缺的行直接不出现（不抛错）
+    const rows = [...全选, ...我选].flatMap((r) => { const d = 详情们.get(r.id); return d ? [d] : []; });
     if (全.今起.length >= 项目下一步每段上限 || 全.逾期.length >= 项目下一步每段上限) 项目总数 = 轻.length;
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     // 查询已保证没结局；在公海的带标记，页面「我的」范围滤掉、团队范围打码。一页一次问组织和切换视图，行内同步算，不按行查库
