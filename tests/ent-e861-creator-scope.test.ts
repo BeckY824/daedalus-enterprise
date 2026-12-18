@@ -16,6 +16,7 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 创建人只读看 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 建组织世界 } from "./fixtures/org-world";
 
 const 人们: Record<string, string> = {};
 let 客户id: string;
@@ -59,6 +60,16 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("E-858 兼销售管理的市场管理：创建人这条不给", () => {
+  // T-0568 示范：改用 org-world 夹具造人（断言口径不变），把用例里的角色名对到夹具里的人
+  beforeEach(async () => {
+    const 世 = await 建组织世界(prisma as never, new Date(1_700_000_000_000));
+    Object.assign(人们, { 管: 世.人.总管.id, 乙: 世.人.销一.id, 纯市管: 世.人.市管.id, 兼销管市管: 世.人.兼管.id, 市管下级: 世.人.兼管下属.id });
+    await setSetting("business", { projectMode: true });
+    await setSetting(规则.按组织看客户.key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    客户id = (await prisma.customer.create({ data: { name: "客户一", phone: "13900000003", salesOwnerId: 人们["乙"] } })).id;
+  });
   it("自己建、转给乙：列表 / 详情都看不到（总管理、负责人靠自己的路径看得到）；创建人只读看也不算", async () => {
     const p = await 建("兼销管市管建的", "兼销管市管", "乙");
     expect(await 列表看得到("兼销管市管", p.id)).toBe(false);
