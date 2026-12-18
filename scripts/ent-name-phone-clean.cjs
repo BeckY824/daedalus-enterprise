@@ -315,8 +315,9 @@ function main(argv, env, 现在 = () => Date.now()) {
       for (const [cid, ps] of 项带号) {
         if (范围ids.has(cid)) continue;
         const c = 客户表.get(cid); if (!c) continue;
+        if (取号(c.name).length) continue; // 客户名本身还带号的不进「项」组
         const 联系 = 联系们(cid), 有 = 名下号(cid, 联系);
-        for (const n of 取号(c.remark)) 有.add(n);
+        for (const l of String(c.remark ?? "").split("\n")) for (const n of 取号(l)) if (l.trim() === 备注行(n)) 有.add(n); // 备注里只认整行等于「电话：号」的
         const 号们 = [...new Set(ps.flatMap((p) => 取号(p.name)))].filter((n) => 有.has(n));
         if (!号们.length) { 统计.项目号不在名下++; continue; }
         统计.项客户++;
@@ -355,7 +356,7 @@ function main(argv, env, 现在 = () => Date.now()) {
         const 新 = 去号留字(x.旧备注, x.号们);
         if (!可去(x.旧备注)) 统计.备注疑微信不动++; else if (字数(新) < 1) 统计.备注清后空++; else { 统计.备注可改++; x.新备注清 = 新; }
       }
-      if (x.组 !== "项" && (在用名.get(x.新名.trim()) ?? []).some((i) => i !== x.id) || 新名数.get(x.新名.trim()) > 1) { x.提示.push("同名"); 统计.同名++; }
+      if ((x.组 !== "项" && (在用名.get(x.新名.trim()) ?? []).some((i) => i !== x.id)) || 新名数.get(x.新名.trim()) > 1) { x.提示.push("同名"); 统计.同名++; }
       if (x.组 !== "项" && 收了标签(x.旧名, x.号们)) { x.提示.push("收标签"); 统计.收标签++; }
       if (x.组 !== "项" && 留标签正则.test(x.新名)) { x.提示.push("留标签"); 统计.留标签++; }
       if (x.组 !== "项" && 杂符正则.test(x.新名)) { x.提示.push("杂符"); 统计.杂符++; }

@@ -538,4 +538,25 @@ describe("脚本读写（合成库）", () => {
     expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
     expect(查<{ name: string }>("select name from Project where id='p61'")[0].name).toBe("六十二项目 13800000062");
   });
+  it("组 项：备注里只认整行等于「电话：号」的；备注里夹着的别的 11 位数不算本客户的号", () => {
+    加客("c71", 71, "吴七十一", null, null, "订单号 13800000071 已发");
+    改("insert into Project(id,name,customerId) values('p71','七一项目 13800000071','c71')");
+    const f = path.join(目录, "list71.tsv");
+    日志 = [];
+    expect(跑(["--missing", "remark", "--with-projects", "--list-out", f])).toBe(0);
+    expect(读行(f)["c71"]).toBeUndefined();
+    expect(全部()).toMatch(/名下项目名带号但号不属于这位客户、不动 1 个客户/);
+  });
+
+  it("组 项：备注整行是「电话：号」的算本客户的号；客户名本身还带号的不进「项」组", () => {
+    加客("c72", 72, "郑七十二", null, null, "电话：13800000072");
+    改("insert into Project(id,name,customerId) values('p72','七二项目 13800000072','c72')");
+    加客("c73", 73, "13800000073", null, "13800000073");
+    改("insert into Project(id,name,customerId) values('p73','七三项目 13800000073','c73')");
+    const f = path.join(目录, "list72.tsv");
+    日志 = [];
+    expect(跑(["--missing", "remark", "--with-projects", "--list-out", f])).toBe(0);
+    expect(读行(f)["c72"][1]).toBe("项");
+    expect(读行(f)["c73"]?.[1]).not.toBe("项");
+  });
 });
