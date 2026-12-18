@@ -8,6 +8,7 @@ import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
+import { 取AI项目下一步, 项目下一步合起来 } from "@/lib/project/next-step-ai";
 import { recordAiUse, 简报名 } from "@/lib/ai-usage";
 import { chatJSON } from "@/lib/llm";
 import { sanitizeFollowUpDraft, sanitizeBrief, type FollowUpDraft, type CustomerBrief } from "@/lib/ai-draft";
@@ -236,6 +237,9 @@ async function 生成简报(input: {
   const taskLines = customer.tasks.length
     ? customer.tasks.map((t) => `- ${打(t.title)}${t.dueAt ? `（截止 ${dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm")}）` : ""}`).join("\n")
     : "（无）";
+  // 企业版：这位客户名下「进行中有下一步」的项目（客户级计划之外的另一份下一步，联动-B）；看不到的项目由带限定的 prisma 挡掉，号码照公海同口径打码
+  const 项目们 = 项目下一步合起来(await 取AI项目下一步({ 我: user.id, now: new Date(), customerId: input.customerId, 脱敏: 打 }));
+  const 项目段 = 项目们.length ? `【项目下一步（项目上填的，北京时间）】\n${项目们.map((p) => `- ${p.项目}：${p.下一步 ?? "（没写内容）"}（${p.when}${p.overdue ? "，已逾期" : ""}）`).join("\n")}\n\n` : "";
   const plan = earliestScheduled(customer.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
   // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
   const 已签 = 签约合计(customer.contracts).filter((x) => x.合计 > 0);
@@ -261,7 +265,7 @@ ${taskLines}
 【下次跟进计划】
 ${plan ? `${dayjs(scheduleValue(plan.plannedAt, plan.plannedOn)).format(plan.plannedOn ? "YYYY-MM-DD" : "YYYY-MM-DD HH:mm")} ${plan.method}：${打(plan.subject)}` : "（未安排）"}
 
-【跟进时间线（新→旧，最近 ${customer.followUps.length} 条，每条前面的 [编号] 是它的引用号；带「原文」的是当时的聊天记录原话）】
+${项目段}【跟进时间线（新→旧，最近 ${customer.followUps.length} 条，每条前面的 [编号] 是它的引用号；带「原文」的是当时的聊天记录原话）】
 ${timeline}
 ${question ? `\n【销售此刻的问题】\n${question}\n` : ""}
 请输出严格 JSON：

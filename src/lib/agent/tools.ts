@@ -56,6 +56,7 @@ import { 渠道启用, 渠道不进分组统计 } from "../enterprise/channel-ma
 import { 无负责人占位邮箱, 非历史创建人账号 } from "../pool";
 import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
+import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
 import { 放得下的回答, 数没登记签订日期, 订单金额合计, 合计说明按列出, 空则异常说明 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
@@ -730,9 +731,9 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       if (args.scope !== undefined && args.scope !== "mine" && args.scope !== "team") return { summary: "范围不正确", data: { error: "scope只能是mine或team" } };
       const team = args.scope === "team";
-      const page = await loadWatchlistPage(dayjs(), team ? {} : { ownerId: ctx.userId }, 0, 12);
-      return { summary: `${team ? "当前可见团队" : "我名下"}共 ${page.total} 位，显示 ${page.items.length} 位`, data: {
-        范围: team ? "当前权限内团队" : "我名下", 总数: page.total, 显示: page.items.length,
+      const [page, 项目] = await Promise.all([loadWatchlistPage(dayjs(), team ? {} : { ownerId: ctx.userId }, 0, 12), 取AI项目下一步({ 我: ctx.userId, now: new Date(), ...(team ? {} : { ownerId: ctx.userId }), 只逾期: true })]);
+      return { summary: `${team ? "当前可见团队" : "我名下"}共 ${page.total} 位，显示 ${page.items.length} 位${项目.逾期数 ? `；另有 ${项目.逾期数} 个项目的下一步已逾期` : ""}`, data: {
+        范围: team ? "当前权限内团队" : "我名下", 总数: page.total, 显示: page.items.length, ...(项目.逾期数 ? { 项目下一步逾期: { 总数: 项目.逾期数, 最近逾期: 项目.逾期 } } : {}),
         items: page.items.map((w) => ({ customerId: w.customerId, name: w.customerName, owner: w.ownerName, reason: w.reason })),
       } };
     },
@@ -758,17 +759,19 @@ export const TOOLS: Tool[] = [
         口径和首页、左栏角标、Dock 一个（lib/overdue.ts）：早于**今天零点**才算逾期，今天上午 9 点没做的还算今天的。
         条数用 count 数全量，不拿只取了 10 条的列表去数——手上 15 条，原来会说 10 条（2026-10-01 排查 C4）。
       */
-      const [计划数, 待办数, 逾期数] = await Promise.all([
+      const [计划数, 待办数, 逾期数, 项目] = await Promise.all([
         prisma.followPlan.count({ where: { done: false, ownerId: ctx.userId } }),
         prisma.task.count({ where: { done: false, ownerId: ctx.userId } }),
         数逾期跟进(prisma, { ownerId: ctx.userId }),
+        取AI项目下一步({ 我: ctx.userId, now: new Date(), ownerId: ctx.userId }),
       ]);
       const data = {
+        项目下一步: 项目下一步合起来(项目),
         跟进计划: plans.map((p) => ({ customerId: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), when: dayjs(scheduleValue(p.plannedAt, p.plannedOn)).format(p.plannedOn ? "MM-DD" : "MM-DD HH:mm"), method: p.method, subject: p.subject, overdue: 是逾期(scheduleValue(p.plannedAt, p.plannedOn)), ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}) })),
         待办: tasks.map((t) => ({ customerId: t.customer.id, name: 公海名打码(客户显名(t.customer), !!t.customer.pool), when: t.dueAt ? dayjs(scheduleValue(t.dueAt, t.dueOn)).format(t.dueOn ? "MM-DD" : "MM-DD HH:mm") : null, title: t.title, overdue: 是逾期(scheduleValue(t.dueAt, t.dueOn)), ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),
-        ...(计划数 > plans.length || 待办数 > tasks.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准" } : {}),
+        ...(计划数 > plans.length || 待办数 > tasks.length || 项目.今起数 > 项目.今起.length || 项目.逾期数 > 项目.逾期.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准；项目下一步先列今天起（时间早的在前）再列逾期（最近逾期的在前）" } : {}),
       };
-      const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`].filter(Boolean).join("、");
+      const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`, 项目.今起数 + 项目.逾期数 && `${项目.今起数 + 项目.逾期数} 个项目有下一步（其中 ${项目.逾期数} 个已逾期）`].filter(Boolean).join("、");
       return { summary: 段 ? `${段}${逾期数 ? `，其中 ${逾期数} 条已逾期` : ""}` : "手上没有没做完的", data };
     },
   },

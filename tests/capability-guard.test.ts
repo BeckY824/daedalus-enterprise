@@ -21,7 +21,8 @@ const 根 = path.resolve(__dirname, "..");
 // 12-16 审后改：首页 AI 卡重名候选（T-0392，candidates.ts 2 处 + feishu-project-pick.ts 1 处）只在企业版有，语义是「企业版才有的接口」、无对应能力 key，基线 1097 → 1100。
 // 12-18 T-0558：roster-data.ts 本周要跟数据() 1 处（F-085「本周要跟」接口，语义是「企业版才有的接口」、无对应能力 key；与 weekEnabled 同条件，基线 1100 → 1101）。
 // 12-18 T-0560 联动-A：reminders-db.ts 照数() 1 处（红数补算项目下一步，仅企业版有项目下一步；与同文件 一句数 里已有的 企业版() 同条件，语义不是能力开关、无对应能力 key），基线 1101 → 1102。
-const 基线 = 1102;
+// 12-19 T-0561 联动-B：project/next-step-ai.ts 取AI项目下一步 1 处（AI 工具 / 智能总结补项目下一步，仅企业版有项目下一步；语义是「企业版才有的数据」、无对应能力 key，与日程页 / 红数同条件），基线 1102 → 1103。
+const 基线 = 1103;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
