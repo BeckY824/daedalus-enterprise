@@ -26,6 +26,8 @@ const { randomBytes, createHash } = require("node:crypto");
 
 const 执行 = "Becky（服务商）";
 const 脚本名 = "ent-name-phone-clean.cjs";
+// 字母无意义的客户编号（Even 12-18 E-1421：12791 号码前的字母 q 无意义、后面就是手机号）：按手机号处理（组 删 / 补，不进微信栏）；该编号默认仍跳过，要写须 --unskip 12791
+const 字母无意义 = [12791];
 const 默认跳过 = [12791]; // 客户编号：名字里的单个字母可能是 QQ，Even 还没定，默认不动、单列；定了要写用 --unskip 12791
 const 号正则源 = String.raw`(?<!\d)(?:\+?86[ -]?)?(1[3-9]\d(?:[ -]?\d){8})(?!\d)`;
 const 子表种类 = ["phone", "landline", "whatsapp", "wechat"];
@@ -85,7 +87,8 @@ function 去号(原, 要删, 连字母 = false, 收右 = true) {
 }
 
 /** 疑似微信号：要删的号前面紧贴着字母（中间没有空格、冒号）。返回这些「字母 + 号」整串（去掉空格横杠、小写，用来比库里存没存过） */
-function 疑似微信串们(原, 要删) {
+function 疑似微信串们(原, 要删, 无意义 = false) {
+  if (无意义) return [];
   const 串 = String(原), 删 = new Set(要删), 出 = [];
   for (const m of 串.matchAll(new RegExp(号正则源, "g"))) {
     if (!删.has(数字(m[1]).slice(-11))) continue;
@@ -95,7 +98,8 @@ function 疑似微信串们(原, 要删) {
   return 出;
 }
 /** 同上，但带明细：值 = 字母 + 11 位号（存进微信栏的样子）、键 = 小写规整、字母、号 */
-function 疑似微信明细(原, 要删) {
+function 疑似微信明细(原, 要删, 无意义 = false) {
+  if (无意义) return [];
   const 串 = String(原), 删 = new Set(要删), 出 = [];
   for (const m of 串.matchAll(new RegExp(号正则源, "g"))) {
     const 号 = 数字(m[1]).slice(-11);
@@ -280,14 +284,15 @@ function main(argv, env, 现在 = () => Date.now()) {
       统计.已有号 += 已有.length; 统计.要补号 += 没有.length;
       const 新名 = 去号(c.name, 号们, true); // 紧贴的字母（像微信号的 wx 之类）跟号一起删：整串已存在（或这次先存进）微信栏
       // 疑似微信号（号前紧贴字母）：「字母 + 号」整串名下没存过的，先存进主联系人的微信再删；号本身不再当手机补
-      const 疑明细 = 疑似微信明细(c.name, 号们), 疑 = 疑明细.map((t) => t.键);
+      const 无字 = 字母无意义.includes(Number(c.customerNo));
+      const 疑明细 = 疑似微信明细(c.name, 号们, 无字), 疑 = 疑明细.map((t) => t.键);
       const 微信待 = [], 见键 = new Set();
       for (const t of 疑明细) if (!见键.has(t.键) && !整串存过(c.id, 联系, t.键)) { 见键.add(t.键); 微信待.push(t); }
       const 微信号集 = new Set(微信待.map((t) => t.号));
       let 新简称 = null;
       if (!空(c.shortName) && 取号(c.shortName).some((n) => 号们.includes(n))) {
         // 简称里的「字母 + 号」整串也要先看存没存过（名下存过 / 这次先存进）；没存过的简称不动，只计数
-        const 简称可去 = 疑似微信串们(c.shortName, 号们).every((k) => 见键.has(k) || 整串存过(c.id, 联系, k));
+        const 简称可去 = 疑似微信串们(c.shortName, 号们, 无字).every((k) => 见键.has(k) || 整串存过(c.id, 联系, k));
         const t = 去号(c.shortName, 号们, true);
         if (!简称可去 || 字数(t) < 2) 统计.简称不动++; else { 新简称 = t; 统计.简称一并++; }
       }
@@ -300,7 +305,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       else if ((缺 === "contact" && 补手机.some((n) => 撞别家(c.id, n))) || 微信待.some((t) => 撞别家微信(c.id, t.键))) 组 = "撞";
       else 组 = 微信待.length ? "微信" : 补手机.length ? "补" : "删";
       if (跳过.has(Number(c.customerNo))) { 组 = "跳"; 统计.跳过++; }
-      行.push({ id: c.id, 组, 旧名: c.name, 新名, 旧简称: c.shortName ?? null, 新简称, 旧备注: c.remark ?? null, 没有: 补手机, 微信待, 已有, 联系, 号们, 项目: [], 联系名: [], 新备注清: null, 提示: [], 疑似微信: 疑.length > 0, 整串存过: (串) => 整串存过(c.id, 联系, 串) });
+      行.push({ id: c.id, 组, 旧名: c.name, 新名, 旧简称: c.shortName ?? null, 新简称, 旧备注: c.remark ?? null, 没有: 补手机, 微信待, 已有, 联系, 号们, 项目: [], 联系名: [], 新备注清: null, 提示: [], 疑似微信: 疑.length > 0, 无字, 整串存过: (串) => 整串存过(c.id, 联系, 串) });
     }
     // 同一批里两位客户带同一整串：谁的说不准，两位都不动、单列（应用里同一个微信号只能挂一位客户）
     const 键数 = new Map();
@@ -317,7 +322,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       if (!写组(x.组)) continue;
       if (x.组 === "微信") x.提示.push("补微信");
       // 项目名里「字母 + 号」整串：已存过 / 这次先存进的，和客户名一样整串删；没存过的不动、单列（页面上找不回来）
-      const 键们 = new Set(x.微信待.map((t) => t.键)), 可去 = (文) => 疑似微信串们(文, x.号们).every((k) => 键们.has(k) || x.整串存过(k));
+      const 键们 = new Set(x.微信待.map((t) => t.键)), 可去 = (文) => 疑似微信串们(文, x.号们, x.无字).every((k) => 键们.has(k) || x.整串存过(k));
       x.项目 = d.prepare("select id, name from Project where customerId=? and deletedAt is null").all(x.id).filter((p) => 取号(p.name).some((n) => x.号们.includes(n))).map((p) => { const 疑 = !可去(p.name); return { id: p.id, 客户: x.id, 旧名: p.name, 新名: 疑 ? p.name : 去号(p.name, x.号们, true), 疑微信: 疑 }; });
       if (x.项目.length) { 统计.项目带号 += x.项目.length; 统计.项目客户++; for (const p of x.项目) { if (p.疑微信) 统计.项目疑微信不动++; else if (字数(p.新名) < 2) { p.短 = true; 统计.项目太短++; } else 统计.项目可改++; } }
       const 联系人们 = d.prepare("select id, name from Contact where customerId=? and deletedAt is null").all(x.id).filter((t) => 取号(t.name).some((n) => x.号们.includes(n)));
