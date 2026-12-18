@@ -35,8 +35,8 @@ import { 规则, 开关值开着 } from "./rules";
 import { 市场部门key, 市场成员key, 市场成员们, 市场相关客户, 市场只读话, 规整市场部门 } from "./market";
 import { 视图票, 验视图票, 会话时刻, 切换视图开着 } from "./view-as";
 import { 统计未收窄中 } from "./coach-scope-stats";
-import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练范围人们, 要读已结项转手, 教练结项修正 } from "./coach-scope";
-import { 读已结项转手 } from "./coach-scope-closed";
+import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练范围人们, 教练结项修正 } from "./coach-scope";
+import { 取已结项转手, 忘掉已结项转手缓存 } from "./coach-scope-closed";
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 写集合of, 条线并市管 } from "./offboard-scope";
@@ -155,8 +155,8 @@ const 刷新中 = () => (g.__企业范围刷新 ??= new Map());
 function 清本进程() {
   g.__企业范围 = undefined;
   g.__企业范围刷新 = undefined;
-  // 兼教练可见号码的 3 秒缓存（coach-union-phone.ts）跟范围一起清：组织、规则、人员改了别等它过期
-  (globalThis as unknown as { __兼教练号码缓存?: Map<string, unknown> }).__兼教练号码缓存?.clear();
+  // 兼教练可见号码的 3 秒缓存（coach-union-phone.ts）、已结项转手缓存（T-0550）跟范围一起清：组织、规则、人员改了别等它过期
+  (globalThis as unknown as { __兼教练号码缓存?: Map<string, unknown> }).__兼教练号码缓存?.clear(); 忘掉已结项转手缓存();
 }
 
 /**
@@ -297,8 +297,8 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (!我 || !我.active) return 只看公海;
   const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
   填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
-  // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：开着且有人设了名单才读
-  if (要读已结项转手(org)) org.已结项转手 = await 读已结项转手(db);
+  // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有名单非空的收窄教练才读，只读他名单相关的、带缓存（T-0550）
+  if (教练范围人们(org, id)?.size) org.已结项转手 = await 取已结项转手(db, [...教练范围人们(org, id)!]);
   旗.创建人读 = 创建人算市场成员(org, id);
   旗.教练收窄 = 教练范围人们(org, id) !== null;
   // 管理员（admin）、销售教练（coach）：看全部、写全拒（规则开不开都一样）
