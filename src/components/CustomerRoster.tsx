@@ -50,6 +50,8 @@ export type CustomerRosterData = {
   mineRows?: CustomerRosterData["rows"];
   /** 「我的」一共几位（= 客户页「范围：我负责的」那个数，企业版给）：停在「我的」时底下那句写它、链到 /customers?scope=mine */
   mineTotal?: number;
+  /** 企业版「本周要跟」：七天内有计划（客户计划或进行中项目下一步）却不在上面两份 50 位里的客户，服务端另取（上限 200）；页签里与 rows / mineRows 合并去重 */
+  weekRows?: CustomerRosterData["rows"];
   /**
    * 企业版：按客户状态分组（10-29）。顺序 = 字典里启用的几项按字典排，颜色按字典项给（lib/enterprise/cust-status-color.ts）。
    * 别的版本不给，照旧按跟进状态分
@@ -100,6 +102,14 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
 
   const rows = useMemo(() => 搜名单(data.rows, q), [data.rows, q]);
   const 我的rows = useMemo(() => (data.mineRows ? 搜名单(data.mineRows, q) : null), [data.mineRows, q]);
+  // 「本周要跟」的候选：最近 50 位 + 我的 50 位 + 服务端另取的本周要跟（去重）
+  const 本周候选 = useMemo(() => {
+    if (!data.weekRows?.length) return rows;
+    const 已有 = new Set(rows.map((r) => r.id));
+    const 全 = [...rows];
+    for (const r of [...(我的rows ?? []), ...搜名单(data.weekRows, q)]) if (!已有.has(r.id)) { 已有.add(r.id); 全.push(r); }
+    return 全;
+  }, [rows, 我的rows, data.weekRows, q]);
 
   /*
     按跟进状态分组、组可以折叠（2026-10-02，学 MonoCode 的会话列表）：50 位挤成一列时，
@@ -120,18 +130,18 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
     () =>
       当前页签 === "我的" && 我的rows
         ? 我的rows
-        : rows.filter((r) =>
+        : (当前页签 === "本周" ? 本周候选 : rows).filter((r) =>
             当前页签 === "我的" ? r.mine !== false : 当前页签 === "本周" ? Boolean(r.nextPlanAt && dayjs(r.nextPlanAt).isBefore(七天后)) : true,
           ),
     // 七天后 每次渲染都新算，按天变就够了，不进依赖
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, 我的rows, 当前页签],
+    [rows, 我的rows, 本周候选, 当前页签],
   );
   /* 设计语言 D2 · M2-a / 规范 M2-7：「这里只有最近 50 位…」只在「全部」「我的」写（我的那句是 11-18 第 12 题对齐的数）；
      「本周要跟」是在这 50 位里再筛，写「本周要跟就这 N 位」。名单没摆全（客户多于 50 位）时如实说是「最近 50 位里」的 */
   const 本周句 =
     当前页签 === "本周" && !q.trim() && 页签里.length > 0
-      ? data.total > data.rows.length
+      ? data.total > data.rows.length && !data.weekRows
         ? `最近 ${data.rows.length} 位里本周要跟的有 ${页签里.length} 位`
         : `本周要跟就这 ${页签里.length} 位`
       : null;
@@ -174,7 +184,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   const 今天末 = dayjs().endOf("day");
   const 点 = (r: CustomerRosterData["rows"][number]) =>
     r.nextPlanAt && dayjs(r.nextPlanAt).isBefore(今天末)
-      ? { cls: "due", 说: "计划的跟进到期了" }
+      ? { cls: "due", 说: "跟进到期了" }
       : !r.lastFollowAt || dayjs().diff(dayjs(r.lastFollowAt), "day") >= 30
         ? { cls: "cold", 说: "一个月没跟进了" }
         : { cls: "ok", 说: "最近跟进过" };
