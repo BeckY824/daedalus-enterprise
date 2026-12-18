@@ -49,3 +49,38 @@ describe("分配方式那一格怎么摆", () => {
     expect(判显值(undefined, undefined)).toBeUndefined();
   });
 });
+
+describe("指定给自己（按暂不分配记）没写下一步：话和落格", () => {
+  const 自指话 = /负责人是你自己，按暂不分配记（潜客培育）：请写下一步计划；要交给销售请把负责人换成一位销售/;
+  it("纯函数：指定给自己折 3 + 没下一步 = 自指话；写了下一步 = 齐", () => {
+    expect(判定还差(undefined, { 分配方式: 3, 下一步已填: false, 指定给自己: true })).toMatch(自指话);
+    expect(判定还差短(undefined, { 分配方式: 3, 下一步已填: false, 指定给自己: true })).toBe("下一步计划（暂不分配要填）");
+    expect(判定还差(undefined, { 分配方式: 3, 下一步已填: true, 指定给自己: true })).toBeNull();
+  });
+  it("向导：市场成员带项目 / 只建客户两条路，差项落在「下一步计划」格、话对；终止才记「市场判定」；没选分配方式不另记", async () => {
+    const { 还差们, 空稿 } = await import("@/app/(app)/projects/new/ProjectWizard");
+    const 企业 = { 渠道们: [], 节点们: [], 分配方式们: 们, 市场判定: true, 是市场: true } as never;
+    const 我 = "u-me";
+    const 稿 = 空稿(我, "CNY", "PHONE");
+    const 带项目 = { ...稿, 项目: { ...稿.项目, 分配方式: 0, ownerId: 我 } };
+    const 项差 = 还差们(带项目, true, false, 企业, false, false, false, 我).filter((x) => x.格 === "下一步计划" || x.格 === "市场判定");
+    expect(项差.map((x) => x.格)).toEqual(["下一步计划"]);
+    expect(项差[0].话).toMatch(自指话);
+    const 只建 = { ...稿, 客户负责人: 我, 只建分配: { 方式: 0 } };
+    const 只差 = 还差们(只建, false, false, 企业, false, false, false, 我).filter((x) => x.格 === "下一步计划" || x.格 === "市场判定");
+    expect(只差.map((x) => x.格)).toEqual(["下一步计划"]);
+    expect(只差[0].话).toMatch(自指话);
+    // 写了下一步 = 不差
+    const 写了 = { ...带项目, 跟进: { ...带项目.跟进, 下一步: "发报价单" } };
+    expect(还差们(写了, true, false, 企业, false, false, false, 我).filter((x) => x.格 === "下一步计划" || x.格 === "市场判定")).toEqual([]);
+    // 终止没写原因 = 记在「市场判定」格，不落下一步计划
+    const 终止 = { ...稿, 项目: { ...稿.项目, 分配方式: 3 }, 市场判定: { 去向: "终止" as const } };
+    expect(还差们(终止, true, false, 企业, false, false, false, 我).filter((x) => x.格 === "下一步计划" || x.格 === "市场判定").map((x) => x.格)).toEqual(["市场判定"]);
+    // 没选分配方式 = 只有「项目分配」差项，不另记市场判定 / 下一步计划
+    const 没选 = { ...稿, 项目: { ...稿.项目, 分配方式: undefined } };
+    expect(还差们(没选, true, false, 企业, false, false, false, 我).filter((x) => x.格 === "市场判定" || x.格 === "下一步计划")).toEqual([]);
+  });
+  it("下拉：列表里没有暂不分配就不摆终止", () => {
+    expect(市场分配选项(们.filter((x) => x.i !== 3)).map((x) => x.value)).toEqual([0, 1]);
+  });
+});

@@ -399,7 +399,7 @@ describe("T-0549：市场判定开着，指定给自己 = 暂不分配 → 记�
   it("只建客户入口：指定给自己（不交结论）→ 暂不分配、记不合格·潜客培育；没填下一步拦在下一步上", async () => {
     当(渠运);
     const 缺 = await 建档只建客户(带下一步(只建(渠运, { 分配方式: 0 }), null));
-    expect(缺).toEqual({ ok: false, error: "暂不分配转潜客培育，要填下一步（培育计划）" });
+    expect(缺).toEqual({ ok: false, error: "负责人是你自己，按暂不分配记（潜客培育）：请写下一步计划；要交给销售请把负责人换成一位销售" });
     expect(await prisma.customer.count()).toBe(0);
     const r = await 建档只建客户(带下一步(只建(渠运, { 分配方式: 0 }), "三天后再电话确认预算"));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);

@@ -1452,7 +1452,7 @@ export async function 设待认领提醒(on: boolean): Promise<结果> {
 }
 
 /**
- * 设置 →「开关总览」里的「市场建线索当场判合格 / 不合格」开关（E-951）。同 设待认领提醒 一道门：只有系统管理员。
+ * 设置 →「开关总览」里的「市场建线索按去向记合格 / 不合格（MQL）」开关（E-951）。同 设待认领提醒 一道门：只有系统管理员。
  * 默认关；打开时记下打开时刻（Setting enterprise.market_judge.since）；写 Setting + 操作日志（摘要「打开 / 关掉」打头）
  */
 export async function 设市场判定(on: boolean): Promise<结果> {
@@ -1465,7 +1465,7 @@ export async function 设市场判定(on: boolean): Promise<结果> {
     await 写市场判定开关(on, new Date());
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 市场判定开关key,
-      summary: on ? "打开市场建线索当场判合格 / 不合格" : "关掉市场建线索当场判合格 / 不合格",
+      summary: on ? "打开市场建线索按去向记合格 / 不合格（MQL）" : "关掉市场建线索按去向记合格 / 不合格（MQL）",
     });
     revalidatePath("/settings");
     return { ok: true };

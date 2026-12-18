@@ -15,6 +15,9 @@ export const 判不合格 = "不合格";
 export type 判定结论 = typeof 判合格 | typeof 判不合格;
 export type 不合格去向 = "潜客培育" | "终止";
 
+/** 指定给自己（负责人留着默认的自己）按暂不分配记时，没写下一步的话 */
+export const 自指话 = "负责人是你自己，按暂不分配记（潜客培育）：请写下一步计划；要交给销售请把负责人换成一位销售";
+
 export const 分配方式序号 = { 指定: 0, 自动: 1, 暂不分配: 3 } as const;
 
 /** 终止前确认一次的话（建档保存前弹） */
@@ -40,7 +43,7 @@ export type 认好的判定 = { 结论: 判定结论; 去向: 不合格去向 | 
  */
 export function 认市场判定(
   开着: boolean, 交: 市场判定交 | null | undefined,
-  a: { 分配方式: number; 下一步已填: boolean },
+  a: { 分配方式: number; 下一步已填: boolean; 指定给自己?: boolean },
 ): { ok: true; 判: 认好的判定 | null } | { ok: false; error: string } {
   if (!开着) return { ok: true, 判: null };
   if (交?.去向 === "终止") {
@@ -52,7 +55,7 @@ export function 认市场判定(
   }
   if (a.分配方式 === 分配方式序号.指定 || a.分配方式 === 分配方式序号.自动) return { ok: true, 判: { 结论: 判合格, 去向: null } };
   if (a.分配方式 !== 分配方式序号.暂不分配) return { ok: false, error: "请选分配方式：指定分配、自动分配、暂不分配或终止" };
-  if (!a.下一步已填) return { ok: false, error: "暂不分配转潜客培育，要填下一步（培育计划）" };
+  if (!a.下一步已填) return { ok: false, error: a.指定给自己 ? 自指话 : "暂不分配转潜客培育，要填下一步（培育计划）" };
   return { ok: true, 判: { 结论: 判不合格, 去向: "潜客培育" } };
 }
 

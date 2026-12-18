@@ -79,7 +79,7 @@ export type 向导项目 = { name: string; ownerId?: string | null; amount?: num
   跟客户起名?: boolean;
   /**
    * 市场判定（E-951，开关 enterprise.market_judge.on 开着、操作人是市场成员才认，别的人 / 开关关着交了也忽略）：
-   * { 结论: 合格 / 不合格, 去向?: 潜客培育 / 终止, 原因?: 终止原因 }；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
+   * { 去向?: 终止, 原因?: 终止原因 }（合格 / 不合格按分配方式推出，老前端交的结论忽略）；口径见 lib/enterprise/market-judge-core.ts。建档向导、首页 AI 新线索卡共用
    */
   市场判定?: unknown };
 /** 下一步时间：企业版开了超时回收时线索、商机阶段必填（lib/project/timeout.ts），没开可不填 */

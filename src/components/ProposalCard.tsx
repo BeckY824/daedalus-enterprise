@@ -114,8 +114,10 @@ export type 新线索企业格 = { 成员: { value: string; label: string }[]; �
   可指定?: string[];
   /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
   暂停可指定?: string[];
-  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上多摆「这条合不合格」；别的人 / 开关关着没有这格，卡和原来一样 */
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上分配方式多摆「终止」（不再摆合不合格）；别的人 / 开关关着没有这格，卡和原来一样 */
   市场判定?: boolean;
+  /** 我的 id（市场判定开着时才给）：卡上指定分配、负责人是自己 = 按暂不分配记，还差的折算要认得 */
+  我id?: string;
   /** 新建客户限角色开着、我的角色不够（服务端 不能新建项目话，1212A-71）：新线索卡不让确认，卡上说这句；没有 = 能新建 */
   不能新建?: string };
 export const 新线索企业 = createContext<新线索企业格 | null>(null);
@@ -344,7 +346,8 @@ export default function ProposalCard({
   // 市场判定（E-951）：只有开关开着的市场成员的新线索卡才要判；还差的并进「还差…」一行
   const 判显 = !!企?.市场判定 && draft.kind === "add_lead";
   const 判稿 = draft.kind === "add_lead" ? (draft.市场判定 as 判定稿 | undefined) : undefined;
-  const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: draft.分配方式, 下一步已填: !!draft.下一步?.trim() }) : null;
+  const 判自指 = 判显 && draft.kind === "add_lead" && draft.分配方式 === 0 && !!企?.我id && draft.ownerId === 企.我id && 企.分配方式们.some((x) => x.i === 3);
+  const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: 判自指 ? 3 : draft.分配方式, 下一步已填: !!draft.下一步?.trim(), 指定给自己: 判自指 }) : null;
   if (判差) missing.push(判差);
   const 不能新建话 = 企?.不能新建 && draft.kind === "add_lead" ? 企.不能新建 : null;
   const 能确认 = state !== "saving" && !停用卡 && !候选忙 && missing.length === 0 && 勾了.length > 0 && !不能新建话;
@@ -995,7 +998,7 @@ export default function ProposalCard({
                         setDraft({ ...draft, 市场判定: r.稿, 分配方式: r.分配方式 });
                       }}
                     />
-                    {typeof draft.分配方式 === "number" && 判稿?.去向 !== "终止" && 分配说明[draft.分配方式] && <span className="muted" style={{ fontSize: 12 }}>{分配说明[draft.分配方式]}</span>}
+                    {typeof draft.分配方式 === "number" && !(判显 && 判稿?.去向 === "终止") && 分配说明[draft.分配方式] && <span className="muted" style={{ fontSize: 12 }}>{分配说明[draft.分配方式]}</span>}
                   </Field>
                 )}
                 {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n }), { size: "small", 窄: true }).map((c) => (
@@ -1201,7 +1204,7 @@ export default function ProposalCard({
           <CheckOutlined /> {state === "saving" ? "写入中…" : 逐项 ? `确认选中 ${勾了.length} 项` : 后果 ? "确认，自动分出去" : "确认"}
         </button>
         {不能新建话 && <span className="prop-note" data-testid="prop-no-create-note">{不能新建话}</span>}
-        {draft.kind === "add_lead" && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 3 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
+        {draft.kind === "add_lead" && !(判显 && 判稿?.去向 === "终止") && (draft.分配方式 === undefined || draft.分配方式 === 0 || draft.分配方式 === 3 || draft.分配方式 === 4) && <ReceiveOffNotice 负责人={draft.ownerId} 空即自己 />}
         {逐项 && (
           <button
             type="button"

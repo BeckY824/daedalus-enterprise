@@ -18,8 +18,8 @@ export function 判定交(稿: 判定稿 | null | undefined): { 去向: string; 
 }
 
 /** 还差什么（null = 齐了）：要选分配方式，暂不分配要下一步、终止要原因（占位词不收） */
-export function 判定还差(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean }): string | null {
-  const r = 认市场判定(true, 判定交(稿) ?? null, { 分配方式: a.分配方式 ?? -1, 下一步已填: a.下一步已填 });
+export function 判定还差(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean; 指定给自己?: boolean }): string | null {
+  const r = 认市场判定(true, 判定交(稿) ?? null, { 分配方式: a.分配方式 ?? -1, 下一步已填: a.下一步已填, 指定给自己: a.指定给自己 });
   return r.ok ? null : r.error;
 }
 
@@ -28,10 +28,12 @@ export function 判显值(稿: 判定稿 | null | undefined, 现: number | undef
   return 稿?.去向 === 终止项值 ? 终止项值 : 现;
 }
 
-/** 下拉选项：市场成员这一格只留 指定 / 自动 / 暂不分配，再加「终止」 */
+/** 下拉选项：市场成员这一格只留 指定 / 自动 / 暂不分配，列表里有暂不分配才再加「终止」 */
 export function 市场分配选项<T extends { i: number; 名: string }>(们: T[]): { value: 分配下拉值; label: string }[] {
   const 要: number[] = [分配方式序号.指定, 分配方式序号.自动, 分配方式序号.暂不分配];
-  return [...们.filter((x) => 要.includes(x.i)).map((x) => ({ value: x.i as 分配下拉值, label: x.名 })), { value: 终止项值, label: "终止" }];
+  const 列 = 们.filter((x) => 要.includes(x.i)).map((x) => ({ value: x.i as 分配下拉值, label: x.名 }));
+  // 终止 = 暂不分配 + 去向终止：这个人用不了暂不分配（被停用 / 角色不够）就不摆终止，不然选了也过不了服务端
+  return 列.some((x) => x.value === 分配方式序号.暂不分配) ? [...列, { value: 终止项值, label: "终止" }] : 列;
 }
 
 /** 选了下拉里的一项以后：稿和分配方式怎么跟着变（终止 = 分配方式暂不分配 + 去向终止；别的 = 清掉终止和原因） */
@@ -41,7 +43,7 @@ export function 选分配后(v: 分配下拉值, 稿: 判定稿 | null | undefin
 }
 
 /** 还差什么的一个短词（首页卡「还差 X、Y」那一行用；齐了 = null） */
-export function 判定还差短(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean }): string | null {
+export function 判定还差短(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean; 指定给自己?: boolean }): string | null {
   if (!判定还差(稿, a)) return null;
   if (稿?.去向 === 终止项值) return 稿.原因?.trim() ? "终止原因（别写稍等 / 暂缓这类）" : "终止原因";
   if (a.分配方式 === 分配方式序号.暂不分配) return "下一步计划（暂不分配要填）";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 认市场判定, 起算后的判定, 算MQL合格率, 判合格, 判不合格, 合成建档提示, 市场终止成功提示, 终止占位话 } from "@/lib/enterprise/market-judge-core";
+import { 认市场判定, 起算后的判定, 算MQL合格率, 判合格, 判不合格, 合成建档提示, 市场终止成功提示, 终止占位话, 自指话 } from "@/lib/enterprise/market-judge-core";
 
 // 固定毫秒常量（不写日历日期）：起算时刻 T0，之后 / 之前各偏一小时
 const T0 = 1_000_000_000_000;
@@ -76,5 +76,17 @@ describe("合成建档提示（弹层底部那句）", () => {
     expect(合成建档提示({ 结论: 判不合格, 去向: "潜客培育" }, null, 暂不)).toBe(暂不);
     expect(合成建档提示({ 结论: 判合格 }, null, "已分给某人")).toBe("已分给某人");
     expect(合成建档提示(null, null, undefined)).toBeUndefined();
+  });
+});
+
+describe("指定给自己（调用方折成暂不分配）没写下一步", () => {
+  it("给了「指定给自己」= 换成自指话；写了下一步 = 记不合格·潜客培育；没给 = 原话", () => {
+    const r = 认市场判定(true, null, { 分配方式: 3, 下一步已填: false, 指定给自己: true });
+    expect(r).toEqual({ ok: false, error: 自指话 });
+    expect(自指话).toMatch(/负责人是你自己，按暂不分配记（潜客培育）：请写下一步计划；要交给销售请把负责人换成一位销售/);
+    expect(认市场判定(true, null, { 分配方式: 3, 下一步已填: true, 指定给自己: true })).toEqual({ ok: true, 判: { 结论: 判不合格, 去向: "潜客培育" } });
+    const 原 = 认市场判定(true, null, { 分配方式: 3, 下一步已填: false });
+    expect(原.ok).toBe(false);
+    expect(原.ok ? "" : 原.error).not.toBe(自指话);
   });
 });
