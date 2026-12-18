@@ -25,7 +25,7 @@ import { RowLink } from "@/components/ui";
 import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
 import SegTabs from "@/components/SegTabs";
 import { 合并本周候选, 本周说明 } from "@/lib/roster-week";
-import { use本周拉取, 本周空态文案 } from "@/lib/roster-week-fetch";
+import { useWeekFetch, 本周空态文案 } from "@/lib/roster-week-fetch";
 
 export type CustomerRosterData = {
   total: number;
@@ -121,7 +121,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   const 七天后 = dayjs().add(7, "day").endOf("day");
   const 当前页签 = 页签 === "我的" && !有别人的 ? "全部" : 页签;
   // 「本周要跟」：点开「本周」页签时才拉服务端另取的那份（最多 200 位 + 总数）；候选 = 全部 + 我的 + 它，按 id 去重（审查必改 2、3）
-  const { 周, 状态: 周状态, 重试: 重拉本周 } = use本周拉取<CustomerRosterData["rows"][number]>(当前页签 === "本周" && Boolean(data.weekEnabled), data);
+  const { 周, 状态: 周状态, 重试: 重拉本周 } = useWeekFetch<CustomerRosterData["rows"][number]>(当前页签 === "本周" && Boolean(data.weekEnabled), data);
   const 本周候选 = useMemo(() => 合并本周候选(rows, 我的rows, 周 ? 搜名单(周.weekRows, q) : null), [rows, 我的rows, 周, q]);
   const 页签里 = useMemo(
     () =>
@@ -138,7 +138,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
      「本周要跟」是在这 50 位里再筛，写「本周要跟就这 N 位」。名单没摆全（客户多于 50 位）时如实说是「最近 50 位里」的 */
   const 本周句 =
     当前页签 === "本周" && !q.trim() && !(data.weekEnabled && 周状态 !== "好了") // 没拉到之前不下「就这 N 位」的结论
-      ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: 周状态 === "好了" || !data.weekEnabled })
+      ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: 周状态 === "好了" })
       : null;
   const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length });
   const 分组 = !q.trim();
