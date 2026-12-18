@@ -7,6 +7,7 @@ import type { requireUser } from "@/lib/auth";
 import { 我能用的分配方式, 挡分配方式, 是分配方式序号, type 分配方式序号 } from "@/lib/enterprise/dict";
 import { 放回公海 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 企业版 } from "@/lib/enterprise/switch";
 import { 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 待分配停线索验证 } from "./first-node-db";
@@ -43,6 +44,18 @@ function 刷新(projectId: string) {
 }
 
 /**
+ * F-083（P-转-32）：市场成员选「指定分配」、负责人留着默认的自己 = 暂不分配（和系统代建给自己 self-assign-mode.ts 同一口径，客户转让框才摆自动分配）。
+ * 兼销售 / 销售管理的按销售算（P-转-20）、不是市场成员的，都照旧记指定分配。新建客户弹窗、建档向导、客户页新建项目共用 定分配方式 这一处
+ */
+async function 市场成员选了自己(me: 我): Promise<boolean> {
+  if (!企业版()) return false;
+  const org = await 读组织();
+  const 角色们 = org.成员.get(me.id)?.角色们 ?? [];
+  if (角色们.some((r) => r === "sales" || r === "sales_mgr")) return false;
+  return 算市场(角色们, (await 读市场成员们(org)).has(me.id));
+}
+
+/**
  * 这次用哪种分配方式：传了就用传的；没传（老草稿、老调用）照负责人推：选了别人 / 没选 = 指定分配（没选照旧拦「请选项目负责人」），
  * 建给自己 = 个人自持，用不了个人自持的 = 暂不分配。推出来的也要过「谁能用」。
  * 界面上的默认值（市场 → 自动，销售 → 个人自持，其他 → 暂不分配；市场 = 市场管理 + 渠运 + 按部门认的市场成员，X-93）在 assign-line.ts 默认分配方式，由页面先填好
@@ -52,7 +65,8 @@ export async function 定分配方式(me: 我, 项目: { 分配方式?: number |
   const 传 = 项目?.分配方式;
   if (传 !== undefined && 传 !== null && !是分配方式序号(传)) return { error: "没有这种分配方式，刷新后再选" };
   const 有 = (i: 分配方式序号) => 能用.some((x) => x.i === i);
-  const i: 分配方式序号 = 是分配方式序号(传) ? 传 : 项目?.ownerId !== me.id ? 0 : 有(4) ? 4 : 有(3) ? 3 : 0;
+  const 自指定 = 传 === 0 && !!项目?.ownerId && 项目.ownerId === me.id && 有(3) && (await 市场成员选了自己(me));
+  const i: 分配方式序号 = 自指定 ? 3 : 是分配方式序号(传) ? 传 : 项目?.ownerId !== me.id ? 0 : 有(4) ? 4 : 有(3) ? 3 : 0;
   const 中 = 能用.find((x) => x.i === i);
   if (中) return 中;
   return { error: (await 挡分配方式(me, i)) ?? "这种分配方式已停用，换一种" };

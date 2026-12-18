@@ -29,6 +29,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
+import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 新客户默认分配方式, 新客户分配方式们 } from "@/lib/enterprise/assign-line";
@@ -273,6 +274,68 @@ describe("服务端拒：什么都不建", () => {
     if (!r.ok) return;
     const 们 = await prisma.project.findMany({ where: { customerId: r.customerId } });
     expect(们.map((p) => [p.ownerId, p.assignMode])).toEqual([[市场, "暂不分配"]]);
+  });
+});
+
+describe("F-083：市场成员选指定分配、负责人留着自己 = 按暂不分配记（P-转-32）", () => {
+  const 转让框可自动分配 = async (customerId: string, 我: string) => {
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: customerId }, select: { id: true, salesOwnerId: true, bizLine: true } });
+    return 页面可自动分配({ id: 我, role: "SALES" }, { ...c, pool: null });
+  };
+
+  it("渠道运营新建客户选指定分配、负责人是自己：潜客培育记暂不分配，转让框能自动分配", async () => {
+    当(渠运);
+    const r = await 建档只建客户(只建(渠运, { 分配方式: 0 }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.customer.salesOwnerId, p.assignMode]).toEqual([渠运, 渠运, "暂不分配"]);
+    expect(await 记录们()).toHaveLength(0);
+    expect(await 转让框可自动分配(r.customerId, 渠运)).toBe(true);
+  });
+
+  it("渠道运营指定给别的销售：仍记指定分配", async () => {
+    当(渠运);
+    const r = await 建档只建客户(只建(丙, { 分配方式: 0 }, { 企业资料: { bizLine: "外贸" } }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.assignMode]).toEqual([丙, "指定分配"]);
+  });
+
+  it("兼渠运和销售的人按销售算：指定给自己仍记指定分配、转让框不摆自动分配", async () => {
+    await prisma.entMember.update({ where: { userId: 渠运 }, data: { bizRole: "channel_ops,sales" } });
+    当(渠运);
+    const r = await 建档只建客户(只建(渠运, { 分配方式: 0 }));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect(p.assignMode).toBe("指定分配");
+    expect(await 转让框可自动分配(r.customerId, 渠运)).toBe(false);
+  });
+
+  it("带项目的建档向导：市场管理选指定分配、负责人是自己，项目记暂不分配", async () => {
+    const r = await 建档向导({
+      ...(只建(市场) as unknown as 建档向导输入),
+      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 市场, 分配方式: 0, 业务线: "内贸" },
+      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false },
+    } as 建档向导输入);
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const 们 = await prisma.project.findMany({ where: { customerId: r.customerId } });
+    expect(们.map((p) => [p.ownerId, p.assignMode])).toEqual([[市场, "暂不分配"]]);
+  });
+
+  it("销售带项目向导自建（指定分配、负责人自己）：照旧记指定分配", async () => {
+    当(乙);
+    const r = await 建档向导({
+      ...(只建(乙) as unknown as 建档向导输入),
+      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 乙, 分配方式: 0, 业务线: "内贸" },
+      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: "2026-10-20 10:00", 节点: "潜客培育", 明确回复: false },
+    } as 建档向导输入);
+    if (!r.ok) return; // 销售能不能选指定分配由字典决定；成功时钉记法
+    const 们 = await prisma.project.findMany({ where: { customerId: r.customerId } });
+    expect(们.map((p) => p.assignMode)).toEqual(["指定分配"]);
   });
 });
 

@@ -67,10 +67,12 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
   // 这人能不能用这种（谁能用、字典停用、自动分配要规则开着），同建档向导
   const 分配 = await 定分配方式(me, { 分配方式: 序, ownerId: 负责人 });
   if ("error" in 分配) return 分配;
+  // F-083（P-转-32）：选指定分配、负责人留着自己，定分配方式 已按暂不分配记（兼销售的不变）：往下按暂不分配走（建给自己的拦照判、不转客户）
+  const 实序 = 序 === 0 && 分配.i === 3 ? 3 : 序;
   if (负责人 !== me.id) {
     const 问题 = (await 不能接收(负责人)) ?? (await 指定问题(org, 负责人));
     if (问题) return { error: 问题 };
-  } else if (!过渡建(序, null)) {
+  } else if (!过渡建(实序, null)) {
     // recv4：指定给自己、暂不分配 = 建好就是自己持有，关了接收的拦（自动分配先建后分，不拦）；同一个判断 自建不接收问题
     const 自建 = await 自建不接收问题(me.id, 负责人);
     if (自建) return { error: 自建 };
