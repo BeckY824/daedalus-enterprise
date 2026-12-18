@@ -417,6 +417,26 @@ describe("点进范围外的出提示、真不存在仍 404（判定函数）", 
   });
 });
 
+describe("T-0550：非教练的请求不读已结项转手", () => {
+  it("开关开、名单非空：老板 / 乙 / 甲读客户和项目，已结项转手那句（带 closedAt 条件的 project.findMany）一次都不跑；教练自己的请求才读", async () => {
+    await 存(教练范围开关key, true);
+    await 设名单({ 纯教练: ["甲"] });
+    const p = await raw.project.create({ data: { name: "甲结束后转丙", customerId: 甲客户id, ownerId: 人.丙, creatorId: 人.甲, phase: "订单", node: "交付", closedAt: new Date(1000) } });
+    await raw.projectNodeLog.create({ data: { projectId: p.id, userId: 人.老板, at: new Date(2000), kind: "transfer", fromOwnerId: 人.甲, toOwnerId: 人.丙, toPhase: "订单", toNode: "交付" } });
+    忘掉企业版范围();
+    const spy = vi.spyOn(raw.project, "findMany");
+    const 读转手次数 = () => spy.mock.calls.filter(([a]) => !!(a as { where?: { closedAt?: unknown } } | undefined)?.where?.closedAt).length;
+    for (const r of ["老板", "乙", "甲"] as const) {
+      await 看客户(r);
+      await 看项目(r);
+    }
+    expect(读转手次数()).toBe(0);
+    await 看项目("纯教练");
+    expect(读转手次数()).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
 describe("系统管理员不受影响", () => {
   it("开着开关、给别人设了名单，系统管理员仍看全部", async () => {
     await 存(教练范围开关key, true);
