@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
-const mocks = vi.hoisted(() => ({ user: null as unknown as { id: string; name: string; email: string; role: string; title: string; avatar: null } }));
+const mocks = vi.hoisted(() => ({ 漏: null as string | null, user: null as unknown as { id: string; name: string; email: string; role: string; title: string; avatar: null } }));
 const 临时 = vi.hoisted(() => {
   const fs = process.getBuiltinModule("node:fs") as typeof import("node:fs");
   const os = process.getBuiltinModule("node:os") as typeof import("node:os");
@@ -24,7 +24,12 @@ vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
-  return { prisma: 加上限定(raw), defaultClient: raw };
+  // 替身：mocks.漏 有值时，按 id 取详情那句不返回该 id（模拟轻取与取详情之间项目被删）
+  const 漏 = 加上限定(raw).$extends({ query: { project: { findMany({ args, query }) {
+    const 组 = (args.where?.id as { in?: string[] } | undefined)?.in;
+    return query(mocks.漏 && 组 ? { ...args, where: { ...args.where, id: { in: 组.filter((i) => i !== mocks.漏) } } } : args);
+  } } } });
+  return { prisma: 漏, defaultClient: raw };
 });
 
 import { defaultClient as raw } from "@/lib/prisma";
@@ -203,5 +208,18 @@ describe("T-0615 日程页项目下一步：同排序、有上限、超出写总
     const r = await 以("lka_admin", () => 取计划页属性(mocks.user as never, {}));
     expect(r.项目下一步?.length).toBe(1);
     expect("项目下一步总数" in r).toBe(false);
+  });
+
+  it("轻取与取详情之间项目被删：详情缺一行，页面数据不抛错、该行不出现，其余照常", async () => {
+    await 清项目();
+    const 甲 = await 建("还在", 2 * 小时);
+    const 乙 = await 建("被删了", 3 * 小时);
+    mocks.漏 = 乙.id;
+    try {
+      const r = await 以("lka_admin", () => 取计划页属性(mocks.user as never, {}));
+      expect((r.项目下一步 ?? []).map((x) => x.id)).toEqual([甲.id]);
+      const 我 = await 以("lka_a", () => 取计划页属性(mocks.user as never, {}));
+      expect((我.项目下一步 ?? []).map((x) => x.id)).toEqual([甲.id]);
+    } finally { mocks.漏 = null; }
   });
 });

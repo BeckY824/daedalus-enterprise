@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
-import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
+import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
@@ -20,9 +20,10 @@ import TaskForm from "../../customers/[id]/TaskForm";
 import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
-import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
+import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
+import PlansProjectGroup from "./PlansProjectGroup";
 
 
 /** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
@@ -335,7 +336,6 @@ export default function PlansView({
    * 每条重算一遍今天零点，几千条时服务端渲染这一页要多花上百毫秒）
    */
   const 组 = useMemo(() => 分组(我的), [我的]);
-  const [项目显示, set项目显示] = useState(100); const 加项目 = () => set项目显示((n) => n + 100);
   const 项目组 = useMemo(() => 分组(项目下一步.filter((x) => (scope === "我的" ? x.ownerId === meId && !x.在公海 : true))), [项目下一步, scope, meId]);
 
   /** 每组摆出来的：前 N 条（分批时），加上这一页新建过的；没详情的先占一行「正在取」 */
@@ -520,11 +520,11 @@ export default function PlansView({
           <div className="plans">
             {/* 三组的空文案各不相同：全写「这一组是空的」，人分不出
                 「今天没排」和「已经全做完了」——那是两件完全不同的事 */}
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="逾期" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明={`${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`} 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 项目显示={项目显示} 加项目={加项目} 存下一步={存下一步} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="今天" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 项目显示={项目显示} 加项目={加项目} 存下一步={存下一步} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
-            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="本周" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 项目显示={项目显示} 加项目={加项目} 存下一步={存下一步} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="逾期" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明={`${scope === "我的" ? "我名下" : "全部成员"}，计划时间已经过去了，先处理这些`} 空话="没有逾期的，都跟上了" 行={摆.逾期.行} 项目={项目组.逾期} 存下一步={存下一步} 共={组.逾期.length} 还有={摆.逾期.还有} 再看={() => 再看(0)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 危险 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="今天" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="今天之内要做的" 空话="今天没有排计划" 行={摆.今天.行} 项目={项目组.今天} 存下一步={存下一步} 共={组.今天.length} 还有={摆.今天.还有} 再看={() => 再看(1)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+            <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="本周" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="这周剩下的几天" 空话="这周剩下的几天还没排" 行={摆.本周.行} 项目={项目组.本周} 存下一步={存下一步} 共={组.本周.length} 还有={摆.本周.还有} 再看={() => 再看(2)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
             {组.以后.length + 项目组.以后.length > 0 && (
-              <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="以后" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 项目显示={项目显示} 加项目={加项目} 存下一步={存下一步} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
+              <组块 meId={meId} 管理员={我是系统管理员} 公海事项锁={公海事项锁} 名="以后" 进不了={进不了} 改不了={改不了} 我的项目客户={我的项目客户} 说明="更远的，和还没定时间的" 空话="没有更远的" 行={摆.以后.行} 项目={项目组.以后} 存下一步={存下一步} 共={组.以后.length} 还有={摆.以后.还有} 再看={() => 再看(3)} 翻着={翻着} 没取到={没取到 ? 重取 : undefined} 完成={点完成} 刚完成={刚完成} 刚建={刚建} 刚建那行={刚建那行} scope={scope} 只有我={只有我} 只能看={只能看} 改={set在改} 删={删掉} 收起={收起} 行错={行错} />
             )}
           </div>
           )}
@@ -573,7 +573,7 @@ export default function PlansView({
 type 待取 = { key: string; 待取: true };
 
 function 组块({
-  meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 项目显示, 加项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
+  meId, 管理员, 公海事项锁, 进不了, 改不了, 我的项目客户, 名, 说明, 空话, 行, 项目, 存下一步, 共, 还有, 再看, 翻着, 没取到, 危险, 完成, 刚完成, 刚建, 刚建那行, scope, 只有我, 改, 删, 收起, 行错, 只能看 = false,
 }: {
   /** 改这一条：计划开计划表单，待办开待办表单（2026-10-02 排查 3-4：原来计划页上只能「完成」） */
   改: (x: 事项) => void;
@@ -594,7 +594,7 @@ function 组块({
   /** 摆出来的那些（不分批时就是这一组全部） */
   行: (事项 | 待取)[];
   /** 企业版：项目上填的下一步时间落在这一组的，摆在计划后面。能改且传入存法时这一格是按钮，否则纯文字 */
-  项目: 项目下一步[]; 项目显示: number; 加项目: () => void; // 一组先摆前几行（T-0615：管理员全部范围可上千行），点「再看」加一批
+  项目: 项目下一步[]; // 一组先摆前几行（T-0615：管理员全部范围可上千行），点「再看」加一批
   存下一步?: 存下一步时间;
   /** 这一组一共多少条计划和待办（不含 项目）：组头上的数是两样加起来 */
   共: number;
@@ -696,23 +696,7 @@ function 组块({
           );
         })
       )}
-      {项目.slice(0, 项目显示).map((x) => (
-        <div key={x.key} className="plan-row">
-          <ProjectOutlined aria-hidden style={{ width: 24, display: "inline-flex", justifyContent: "center", color: "var(--text-muted)" }} />
-          <span className="plan-row-m">
-            <span className="plan-row-t">{x.下一步 || "下一步"}</span>
-            <span className="plan-row-s">
-              {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <RowLink href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</RowLink>}
-              <Tag style={{ margin: 0 }}>来自项目</Tag>
-            </span>
-          </span>
-          {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
-          {x.能改下一步 && 存下一步
-            ? <下一步时刻 projectId={x.id} 墙钟={x.墙钟 ?? null} 能改 存={存下一步} className="plan-row-d" />
-            : <span className="plan-row-d" title={x.有效时刻 ? fmtDateTime(x.有效时刻) : undefined}>{截止说法(x.有效时刻 ?? x.时间)}</span>}
-        </div>
-      ))}
-      {项目.length > 项目显示 && <Button block type="text" size="small" className="pipe-more" onClick={加项目}>再看 {Math.min(100, 项目.length - 项目显示)} 个项目下一步<span className="pipe-n">还有 {项目.length - 项目显示}</span></Button>}
+      {项目.length > 0 && <PlansProjectGroup key={scope} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} />}
       {还有 > 0 && (
         <Button block type="text" size="small" className="pipe-more" loading={翻着} onClick={再看}>
           {还有 > 每批 ? `再看 ${每批} 条` : `再看剩下 ${还有} 条`}

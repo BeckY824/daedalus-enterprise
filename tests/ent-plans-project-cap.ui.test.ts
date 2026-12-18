@@ -4,7 +4,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
 import path from "node:path";
-import { chromium, type Browser } from "playwright";
+import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
 
 let browser: Browser; let bundle: string;
@@ -24,7 +24,10 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import PlansView from '@/app/(app)/follow-ups/plans/PlansView';
-    const 项目们 = Array.from({ length: 250 }, (_, i) => ({ key: 'project:p' + i, id: 'p' + i, 项目名: '项目' + i, 下一步: '跟进' + i, 时间: '2020-01-01', 有效时刻: '2020-01-01T00:30:00.000Z', ownerId: 'u1', ownerName: '同事' }));
+    const 现在 = new Date(1_700_000_000_000); // 注入时钟，日期都从它往前 / 往后推
+    const 日 = (d) => new Date(现在.getTime() + d * 86400000).toISOString();
+    const 造 = (前缀, 数, 天, ownerId) => Array.from({ length: 数 }, (_, i) => ({ key: 'project:' + 前缀 + i, id: 前缀 + i, 项目名: 前缀 + '项目' + i, 下一步: '跟进' + i, 时间: 日(天).slice(0, 10), 有效时刻: 日(天), ownerId, ownerName: '同事' }));
+    const 项目们 = [...造('p', 250, -3, 'u1'), ...造('t', 130, 30, 'u1'), ...造('m', 120, -2, 'me')];
     window.__画 = () => createRoot(document.getElementById('root')).render(
       <ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS} timeZone={null}>
         <PlansView meId="me" 公海事项锁={true} 我是系统管理员={true} 全员={true} 预选客户={null} 直接新建={false} plans={[]} tasks={[]} done={[]} 项目下一步={项目们} 项目下一步总数={900} 进不了的客户={[]} 改不了的客户={[]} />
@@ -35,21 +38,43 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-it("一组项目下一步先摆 100 行，再看 +100，组头仍写全部 250，页头写总数", async () => {
+const 开 = async () => {
   const page = await browser.newPage({ viewport: { width: 1200, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(1_700_000_000_000)); // 分组用页面里的 dayjs()，钉在注入时钟上
   await page.route("http://ent.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://ent.test/follow-ups/plans");
   await page.addScriptTag({ content: bundle });
   await page.evaluate(() => { (window as unknown as { __画: () => void }).__画(); });
   await page.locator(".plan-row").first().waitFor();
-  expect(await page.locator(".plan-row").count()).toBe(100);
-  expect(await page.locator(".plan-g-p").first().innerText()).toBe("250");
+  return { page, errors };
+};
+const 组行数 = (page: Page, 名: string) => page.locator(".plan-g", { has: page.locator(`.plan-g-h b:text-is("${名}")`) }).locator(".plan-row").count();
+
+it("一组项目下一步先摆 100 行，再看 +100，组头仍写全部，页头写总数", async () => {
+  const { page, errors } = await 开();
+  expect(await 组行数(page, "逾期")).toBe(100);
+  expect(await page.locator(".plan-g-p").first().innerText()).toBe("370");
   expect(await page.getByTestId("plans-project-total").innerText()).toContain("共 900 个");
-  await page.getByRole("button", { name: /再看 100 个项目下一步/ }).click();
-  expect(await page.locator(".plan-row").count()).toBe(200);
-  await page.getByRole("button", { name: /再看 50 个项目下一步/ }).click();
-  expect(await page.locator(".plan-row").count()).toBe(250);
+  await page.getByRole("button", { name: /再看 100 个项目下一步/ }).first().click();
+  expect(await 组行数(page, "逾期")).toBe(200);
+  await page.getByRole("button", { name: /再看 100 个项目下一步/ }).first().click();
+  expect(await 组行数(page, "逾期")).toBe(300);
+  await page.getByRole("button", { name: /再看 70 个项目下一步/ }).click();
+  expect(await 组行数(page, "逾期")).toBe(370);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("各组计数各自的：点「逾期」组再看，「以后」组仍是 100；切范围后回到 100", async () => {
+  const { page, errors } = await 开();
+  expect(await 组行数(page, "以后")).toBe(100);
+  await page.locator(".plan-g", { has: page.locator('.plan-g-h b:text-is("逾期")') }).getByRole("button", { name: /再看 100 个项目下一步/ }).click();
+  expect(await 组行数(page, "逾期")).toBe(200);
+  expect(await 组行数(page, "以后")).toBe(100);
+  await page.getByText("我的", { exact: true }).first().click(); // 切到「我的」：只剩 me 名下的 120 条逾期，计数复位后先摆 100
+  await page.getByText("我名下，计划时间已经过去了").waitFor();
+  expect(await 组行数(page, "逾期")).toBe(100);
   expect(errors).toEqual([]);
   await page.close();
 });
