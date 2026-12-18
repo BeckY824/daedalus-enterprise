@@ -309,7 +309,7 @@
       "src/lib/favorites.ts": "299668641b42328e",
       "src/lib/line-scope-client.tsx": "62873966c4d3d1e9",
       "src/lib/owners.ts": "73d6b44904d765f6",
-      "src/lib/project/after-create-assign.ts": "9e52c576eae68374",
+      "src/lib/project/after-create-assign.ts": "7fcc67a3278fc8a0",
       "src/lib/project/amount-pending.ts": "2ba8713cb85a1a3f",
       "src/lib/project/blocker-rules.ts": "7becf09fc2d1ca75",
       "src/lib/project/blocker.ts": "60464bd2d22ec873",

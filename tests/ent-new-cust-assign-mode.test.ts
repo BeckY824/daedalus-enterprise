@@ -85,7 +85,7 @@ function 只建(负责人: string, 项目分配?: unknown, 补: Record<string, u
   } as never;
 }
 /** 注入式时间：按当前时钟往前推一小时（不写死日历日期） */
-const 固定时钟 = new Date("2026-06-15T04:00:00Z");
+const 固定时钟 = new Date(1_700_000_000_000); // 固定的一个过去毫秒时刻（只当基准，不代表哪一天；要早于真实现在，跟进时间不能在未来）
 const 一小时前 = () => { const d = new Date(固定时钟.getTime() - 3600_000); const 二 = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${二(d.getMonth() + 1)}-${二(d.getDate())} ${二(d.getHours())}:${二(d.getMinutes())}`; };
 const 培育of = (customerId: string) => prisma.project.findFirstOrThrow({ where: { customerId }, include: { customer: true } });
 const 记录们 = () => prisma.entLeadAssign.findMany({ orderBy: { createdAt: "asc" } });
