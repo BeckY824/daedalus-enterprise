@@ -1096,6 +1096,8 @@ export const TOOLS: Tool[] = [
           _count: { select: { salesCustomers: true, channels: true } },
         },
       });
+      // 看得全（不受限定）的人，0 就是真 0；受限的人 0 只代表「你看不到」，不给 0，模型就说不出「名下没有客户」
+      const 看得全 = (await 限定的我(defaultClient)) === null;
       return {
         summary: rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员",
         data: rows.map((u) => ({
@@ -1103,7 +1105,9 @@ export const TOOLS: Tool[] = [
           姓名: u.name,
           岗位: u.title,
           角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售",
-          你看得到的负责客户数: u._count.salesCustomers,
+          ...(看得全 || u._count.salesCustomers > 0
+            ? { 你看得到的负责客户数: u._count.salesCustomers }
+            : { 你看得到的负责客户数: null, 客户数说明: "这位同事的客户不在你能看的范围，不代表没有" }),
           负责渠道: u._count.channels,
           状态: u.active ? "在职" : "已停用",
         })),
