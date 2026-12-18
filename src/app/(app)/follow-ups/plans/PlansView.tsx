@@ -119,7 +119,7 @@ type 事项 = {
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组。能改时点时刻直接改，否则纯文字 */
-export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
+export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 客户在公海：「我的」范围不摆，团队 / 全部范围摆但已打码 */ 在公海?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
 
 /** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/plans-page.ts） */
 type 轻事项 = { key: string; 时间: string | null; ownerId: string };
@@ -337,7 +337,7 @@ export default function PlansView({
    * 每条重算一遍今天零点，几千条时服务端渲染这一页要多花上百毫秒）
    */
   const 组 = useMemo(() => 分组(我的), [我的]);
-  const 项目组 = useMemo(() => 分组(项目下一步.filter((x) => (scope === "我的" ? x.ownerId === meId : true))), [项目下一步, scope, meId]);
+  const 项目组 = useMemo(() => 分组(项目下一步.filter((x) => (scope === "我的" ? x.ownerId === meId && !x.在公海 : true))), [项目下一步, scope, meId]);
 
   /** 每组摆出来的：前 N 条（分批时），加上这一页新建过的；没详情的先占一行「正在取」 */
   const 摆 = useMemo(() => {

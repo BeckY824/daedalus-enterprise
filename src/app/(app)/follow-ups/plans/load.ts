@@ -19,7 +19,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 
 import type { ComponentProps } from "react";
 import type { requireUser } from "@/lib/auth";
@@ -71,27 +71,28 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   const 项目下一步们 = async () => {
     if (!是企业版) return [];
     const 零点 = 北京今天零点(new Date());
-    // 客户在公海的项目不摆（P-看-03 个人视角不含公海，同 F-085「本周要跟」的 customer.pool is null），红数同口径
-    const 基 = { ...进行中有下一步, customer: { pool: { is: null } } };
+    // P-看-03 只说个人视角不含公海：「我的」范围（及红数）排除客户在公海的项目；团队 / 全部范围保留，项目名与下一步文字按公海口径打码（联动-B）
+    const 基 = { ...进行中有下一步 };
+    const 不在公海 = { customer: { pool: { is: null } } };
     const 取段 = (时间: object, 序: "asc" | "desc", 额外: object = {}) => prisma.project.findMany({
       where: { ...基, ...额外, ...时间 },
       orderBy: [{ nextStepAt: 序 }, { id: 序 }],
       take: 项目下一步每段上限,
-      select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true },
+      select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } },
     });
     // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数
     const [今起, 逾期, 我今起, 我逾期] = await Promise.all([
       取段({ nextStepAt: { gte: 零点 } }, "asc"), 取段({ nextStepAt: { lt: 零点 } }, "desc"),
-      取段({ nextStepAt: { gte: 零点 } }, "asc", { ownerId: me.id }), 取段({ nextStepAt: { lt: 零点 } }, "desc", { ownerId: me.id }),
+      取段({ nextStepAt: { gte: 零点 } }, "asc", { ownerId: me.id, ...不在公海 }), 取段({ nextStepAt: { lt: 零点 } }, "desc", { ownerId: me.id, ...不在公海 }),
     ]);
     const 已有 = new Set([...今起, ...逾期].map((r) => r.id));
     const rows = [...今起, ...逾期, ...[...我今起, ...我逾期].filter((r) => !已有.has(r.id))];
     if (今起.length >= 项目下一步每段上限 || 逾期.length >= 项目下一步每段上限) 项目总数 = await prisma.project.count({ where: { ...基 } });
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
-    // 查询已保证不在公海、没结局。一页一次问组织和切换视图，行内同步算，不按行查库
+    // 查询已保证没结局；在公海的带标记，页面「我的」范围滤掉、团队范围打码。一页一次问组织和切换视图，行内同步算，不按行查库
     const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
     return rows.map((r) => ({
-      key: `project:${r.id}`, id: r.id, 项目名: r.name, 下一步: r.nextStepText, 时间: calendarDay(r.nextStepAt!), 有效时刻: 下一步有效时刻(r.nextStepAt)!.toISOString(),
+      key: `project:${r.id}`, id: r.id, 项目名: 公海文字打码(r.name, !!r.customer.pool), 下一步: 公海文字打码(r.nextStepText, !!r.customer.pool), 在公海: !!r.customer.pool, 时间: calendarDay(r.nextStepAt!), 有效时刻: 下一步有效时刻(r.nextStepAt)!.toISOString(),
       墙钟: 下一步墙钟(r.nextStepAt), 能改下一步: !跳过 && 能改项目下一步时间(me, { ownerId: r.ownerId, pooledAt: null, result: null }, org),
       ownerId: r.ownerId, ownerName: 名.get(r.ownerId) ?? "已不在的成员", 进不了: 进不了.has(r.id), 地址: 链.get(r.id),
     }));

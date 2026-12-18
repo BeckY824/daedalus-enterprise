@@ -147,20 +147,24 @@ describe("T-0560 红数 / 角标补算项目下一步", () => {
     expect(await 以("lka_a", () => 看已删(() => 数角标("lka_a", false, 现在)))).toMatchObject(期望);
   });
 
-  it("日程页：「我的」项目行不被全员那段上限挤掉，公海客户的项目不摆", async () => {
+  it("日程页：「我的」项目行不被全员那段上限挤掉，公海客户的项目「我的」不摆、团队保留且打码", async () => {
     await 清项目();
     const 行 = (i: number, 时: number, owner: string) => ({ name: `Q${i}`, customerId: 客户A, ownerId: owner, creatorId: owner, nextStepAt: new Date(零点.getTime() + 时) });
     // 他人 650 个更近的逾期把全员段占满；我（lka_admin）名下 1 个很老的逾期，应仍在列表里
     await raw.project.createMany({ data: Array.from({ length: 650 }, (_, i) => 行(i, -(i + 1) * 60_000, "lka_a")) });
     await raw.project.create({ data: 行(9999, -90 * 24 * 小时, "lka_admin") });
     const 公海客户 = (await raw.customer.findFirst({ where: { phone: "13800005603" } }))!.id;
-    await 建("公海那条", -60_000 * 2, { customerId: 公海客户, owner: "lka_admin" });
+    await 建("公海那条 13800005603", -60_000 * 2, { customerId: 公海客户, owner: "lka_admin" });
     const r = await 以("lka_admin", () => 取计划页属性(mocks.user as never, {}));
     const 项目们 = r.项目下一步 ?? [];
     expect(项目们.some((x) => x.项目名 === "Q9999")).toBe(true);
-    expect(项目们.some((x) => x.项目名 === "公海那条")).toBe(false);
+    // 团队 / 全部范围保留，项目名按公海口径打码（原名不外露）；「我的」范围（页面按 在公海 滤）排除
+    const 公海行 = 项目们.filter((x) => x.在公海);
+    expect(公海行.length).toBeGreaterThan(0);
+    expect(项目们.some((x) => x.项目名.includes("13800005603"))).toBe(false);
+    expect(公海行.every((x) => x.项目名.includes("公海那条"))).toBe(true);
     const 红 = await 以("lka_admin", () => 数角标("lka_admin", false, 现在));
-    expect(项目们.filter((x) => x.ownerId === "lka_admin").length).toBe(红.逾期 + 红.今天);
+    expect(项目们.filter((x) => x.ownerId === "lka_admin" && !x.在公海).length).toBe(红.逾期 + 红.今天);
   });
 
   it("不是企业版：不补项目（个人版没有项目下一步）", async () => {
