@@ -92,17 +92,21 @@ const 要判的: [string][] = [["纯市场管理"], ["纯渠道运营"]];
 const 不用判的: [string][] = [["兼销售管理"], ["兼销售"]];
 
 describe("开关开着：纯市场要判", () => {
-  it.each(要判的)("%s 建档向导缺判定被拒、界面多那一格", async (名) => {
+  it.each(要判的)("%s 建档向导不交结论也建成（自动分配 = 推出合格）、界面照旧有终止那一项的开关旗", async (名) => {
     await 开(true); 当(号们[名]);
-    const r = await 建档向导(向导(1, 号们[名]));
-    expect(r).toMatchObject({ ok: false, error: "请先判一下这条线索合格还是不合格" });
+    const r = (await 建档向导(向导(1, 号们[名]))) as { ok: boolean; error?: string };
+    expect(r.ok, r.error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "合格", userId: 号们[名] }]);
     expect((await 新建分配方式数据({ id: 号们[名] } as never)).市场判定).toBe(true);
   });
-  it.each(要判的)("%s 只建客户、客户页新增项目缺判定也被拒", async (名) => {
+  it.each(要判的)("%s 只建客户：交了项目分配照建（不交结论）；一个项目分配都不交被拒", async (名) => {
     await 开(true); 当(号们[名]);
-    const r = await 建档只建客户({ ...(只建(号们[名]) as object), 客户: { ...(只建(号们[名]) as { 客户: object }).客户, 项目分配: { 分配方式: 1 } } } as never);
-    expect(r).toMatchObject({ ok: false });
+    const 无 = await 建档只建客户(只建(号们[名]));
+    expect(无).toMatchObject({ ok: false, error: "请先选项目分配方式（指定分配 / 自动分配 / 暂不分配 / 终止）" });
     expect(await prisma.customer.count()).toBe(0);
+    const r = await 建档只建客户({ ...(只建(号们[名]) as object), 客户: { ...(只建(号们[名]) as { 客户: object }).客户, 项目分配: { 分配方式: 1 } } } as never);
+    expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "合格" }]);
   });
 });
 
@@ -120,7 +124,7 @@ describe("开关开着：兼职不用判（服务端和界面一致）", () => {
   it.each(不用判的)("%s 只建客户不带项目分配：不被判定闸拦", async (名) => {
     await 开(true); 当(号们[名]);
     const r = await 建档只建客户(只建(号们[名]));
-    expect((r as { error?: string }).error ?? "").not.toBe("请先选项目分配方式并判合格 / 不合格");
+    expect((r as { error?: string }).error ?? "").not.toBe("请先选项目分配方式（指定分配 / 自动分配 / 暂不分配 / 终止）");
     expect((r as { error?: string }).error ?? "").not.toBe("请先判一下这条线索合格还是不合格");
   });
   it.each(不用判的)("%s 给已有客户新增项目不带判定：不被拦、不记", async (名) => {
@@ -151,13 +155,12 @@ describe("派线的「算市场」不动", () => {
 });
 
 describe("T-0449 审后：只看角色，设了「只看某人」的市场管理照判", () => {
-  it("只看某人的市场管理：要判、界面有那一格、缺判定被拒", async () => {
+  it("只看某人的市场管理：要判、界面有那一格", async () => {
     await setSetting(只看某人键, { [号们["只看市场管理"]]: 号们["yi"] });
     invalidateSettingsCache();
     await 开(true); 当(号们["只看市场管理"]);
     expect(await 要判市场(号们["只看市场管理"])).toBe(true);
     expect((await 新建分配方式数据({ id: 号们["只看市场管理"] } as never)).市场判定).toBe(true);
-    expect(await 建档向导(向导(1, 号们["只看市场管理"]))).toMatchObject({ ok: false, error: "请先判一下这条线索合格还是不合格" });
   });
   it("兼销售 / 兼销售管理、没有市场角色的不用判；开关关着谁都不用判", async () => {
     await 开(true);

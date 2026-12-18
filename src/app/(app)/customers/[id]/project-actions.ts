@@ -266,8 +266,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null });
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
-    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要当场判；仅记录用的不是真线索（不进统计），不判
-    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText, 原选指定给自己: 输入.项目.分配方式 === 0 && 项目.ownerId === me.id });
+    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）；仅记录用的不是真线索（不进统计），不判
+    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });

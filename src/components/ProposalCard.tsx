@@ -9,7 +9,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import OptionInput from "@/components/OptionInput";
 import Shortcut from "./Shortcut";
 import { 判定格们 } from "@/components/MarketJudgeFields";
-import { 判定还差短, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
+import { 判定还差短, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import type { 项去向 } from "@/lib/project/profile-receipts";
 import AmountTextInput from "@/components/AmountTextInput";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
@@ -980,27 +980,30 @@ export default function ProposalCard({
             {/* 企业版建成项目时不读「状态」（dashboard/apply.ts 的 建成项目），选了也没用：不摆下拉，直接写明会建成什么（10-30 交互审核 P0-4） */}
             {企卡 && 企 ? (
               <>
-                {/* 市场判定（E-951）：开关开着的市场成员才有；判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动） */}
-                {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n, 分配方式: 判后分配方式(n.结论, draft.分配方式) }), { size: "small", 窄: true }).map((c) => (
-                  <Field key={c.key} label={c.label} block>
-                    {c.el}
-                    {c.注 && <span className="muted mj-note">{c.注}</span>}
-                  </Field>
-                ))}
                 {企.分配方式们.length > 0 && (
                   <Field label="分配方式" block>
                     <Select
                       size="small"
                       style={{ width: 160 }}
                       placeholder="选一种"
-                      value={判显 && !判后可选分配(判稿?.结论, 企.分配方式们).some((x) => x.i === draft.分配方式) ? undefined : draft.分配方式}
-                      disabled={判显 && 判稿?.结论 === "不合格"}
-                      options={(判显 ? 判后可选分配(判稿?.结论, 企.分配方式们) : 企.分配方式们).map((x) => ({ value: x.i, label: x.名 }))}
-                      onChange={(v) => setDraft({ ...draft, 分配方式: v })}
+                      value={判显 ? 判显值(判稿, draft.分配方式) : draft.分配方式}
+                      options={判显 ? 市场分配选项(企.分配方式们) : 企.分配方式们.map((x) => ({ value: x.i, label: x.名 }))}
+                      onChange={(v: number | "终止") => {
+                        // 市场判定（E-951，Even 12-18）：不摆「合不合格」，分配方式下拉多一项「终止」，选了才多一格终止原因
+                        if (!判显) return setDraft({ ...draft, 分配方式: v as number });
+                        const r = 选分配后(v, 判稿);
+                        setDraft({ ...draft, 市场判定: r.稿, 分配方式: r.分配方式 });
+                      }}
                     />
-                    {typeof draft.分配方式 === "number" && 分配说明[draft.分配方式] && <span className="muted" style={{ fontSize: 12 }}>{分配说明[draft.分配方式]}</span>}
+                    {typeof draft.分配方式 === "number" && 判稿?.去向 !== "终止" && 分配说明[draft.分配方式] && <span className="muted" style={{ fontSize: 12 }}>{分配说明[draft.分配方式]}</span>}
                   </Field>
                 )}
+                {判显 && 判定格们(判稿, (n) => setDraft({ ...draft, 市场判定: n }), { size: "small", 窄: true }).map((c) => (
+                  <Field key={c.key} label={c.label} block>
+                    {c.el}
+                    {c.注 && <span className="muted mj-note">{c.注}</span>}
+                  </Field>
+                ))}
                 {(企.分配方式们.length === 0 || draft.分配方式 === 0) && (
                   <Field label="项目负责人">
                     <Select size="small" style={{ width: 160 }} showSearch optionFilterProp="label" placeholder="选一位" value={draft.ownerId || undefined} options={负责人选项} onChange={(v) => setDraft({ ...draft, ownerId: v })} />

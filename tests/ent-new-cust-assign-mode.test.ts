@@ -31,7 +31,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 建档只建客户, 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 页面可自动分配 } from "@/lib/enterprise/cust-auto-assign";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
-import { 市场判定开关key, 市场判定起点key, 指定给自己话 } from "@/lib/enterprise/market-judge-core";
+import { 市场判定开关key, 市场判定起点key, 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 判定还差 } from "@/lib/enterprise/market-judge-ui";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
@@ -388,48 +388,63 @@ describe("F-083：市场成员选指定分配、负责人留着自己 = 按暂�
   });
 });
 
-describe("F-083 审后：市场判定开着，判合格 + 指定给自己 照拦（P-渠道-25），话要对、什么都不建", () => {
-  const 合格 = { 结论: "合格" };
+describe("T-0549：市场判定开着，指定给自己 = 暂不分配 → 记不合格·潜客培育（不再拦、不交结论）", () => {
+  const 判们 = () => prisma.entLeadVerifyLog.findMany({ where: { step: 市场判定步 } });
+  const 带下一步 = (入: unknown, 下一步: string | null) => ({ ...(入 as object), 跟进: { ...((入 as { 跟进: object }).跟进), ...(下一步 ? { 下一步 } : {}) } }) as never;
   beforeEach(async () => {
     await setSetting(市场判定开关key, true);
     await setSetting(市场判定起点key, new Date(固定时钟.getTime() - 86400_000).toISOString());
   });
 
-  it("只建客户入口：判合格 + 指定给自己 拒", async () => {
+  it("只建客户入口：指定给自己（不交结论）→ 暂不分配、记不合格·潜客培育；没填下一步拦在下一步上", async () => {
     当(渠运);
-    const r = await 建档只建客户(只建(渠运, { 分配方式: 0, 市场判定: 合格 }));
-    expect(r).toEqual({ ok: false, error: 指定给自己话 });
+    const 缺 = await 建档只建客户(带下一步(只建(渠运, { 分配方式: 0 }), null));
+    expect(缺).toEqual({ ok: false, error: "暂不分配转潜客培育，要填下一步（培育计划）" });
     expect(await prisma.customer.count()).toBe(0);
+    const r = await 建档只建客户(带下一步(只建(渠运, { 分配方式: 0 }), "三天后再电话确认预算"));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    if (!r.ok) return;
+    const p = await 培育of(r.customerId);
+    expect([p.ownerId, p.assignMode]).toEqual([渠运, "暂不分配"]);
+    expect(await 判们()).toMatchObject([{ projectId: p.id, verdict: "不合格", reason: "潜客培育", userId: 渠运 }]);
   });
 
-  it("建档向导入口：判合格 + 指定给自己 拒", async () => {
+  it("老前端仍交 结论=合格 + 指定给自己：不报错，以推出的为准（不合格·潜客培育）", async () => {
+    当(渠运);
+    const r = await 建档只建客户(带下一步(只建(渠运, { 分配方式: 0, 市场判定: { 结论: "合格" } }), "三天后再电话确认预算"));
+    expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "潜客培育" }]);
+  });
+
+  it("建档向导入口：指定给自己 → 暂不分配、记不合格·潜客培育", async () => {
     当(渠运);
     const r = await 建档向导({
       ...(只建(渠运) as unknown as 建档向导输入),
-      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸", 市场判定: 合格 },
-      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: 一小时前(), 节点: "潜客培育", 明确回复: false },
+      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸" },
+      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: 一小时前(), 节点: "潜客培育", 明确回复: false, 下一步: "三天后再电话确认预算" },
     } as 建档向导输入);
-    expect(r).toEqual({ ok: false, error: 指定给自己话 });
-    expect(await prisma.customer.count()).toBe(0);
+    expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "潜客培育", userId: 渠运 }]);
   });
 
-  it("客户页建项目入口：判合格 + 指定给自己 拒", async () => {
+  it("客户页建项目入口：指定给自己 → 暂不分配、记不合格·潜客培育", async () => {
     当(渠运);
     const c = await prisma.customer.create({ data: { name: "自己的客户", phone: "13700000002", salesOwnerId: 渠运, bizLine: "内贸" } });
     const r = await 给客户建项目({
-      customerId: c.id, 项目: { name: "新一单", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸", 市场判定: 合格 },
-      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: 一小时前(), 节点: "潜客培育", 明确回复: false },
+      customerId: c.id, 项目: { name: "新一单", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸" },
+      跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: 一小时前(), 节点: "潜客培育", 明确回复: false, 下一步: "三天后再电话确认预算" },
     } as never);
-    expect(r).toEqual({ ok: false, error: 指定给自己话 });
-    expect(await prisma.project.count({ where: { customerId: c.id } })).toBe(0);
+    expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
+    expect(await 判们()).toMatchObject([{ verdict: "不合格", reason: "潜客培育" }]);
   });
 
-  it("判合格 + 指定给销售照常放行；前端判定还差同一句", async () => {
+  it("指定给销售照常放行 = 记合格；前端还差：指定给自己按暂不分配核下一步", async () => {
     当(渠运);
-    const r = await 建档只建客户(只建(乙, { 分配方式: 0, 市场判定: 合格 }));
+    const r = await 建档只建客户(只建(乙, { 分配方式: 0 }));
     expect(r.ok, r.ok ? "" : (r as { error: string }).error).toBe(true);
-    expect(判定还差(合格 as never, { 分配方式: 0, 下一步已填: false, 原选指定给自己: true })).toBe(指定给自己话);
-    expect(判定还差(合格 as never, { 分配方式: 0, 下一步已填: false, 原选指定给自己: false })).toBeNull();
+    expect(await 判们()).toMatchObject([{ verdict: "合格", reason: null }]);
+    expect(判定还差(undefined, { 分配方式: 0, 下一步已填: false })).toBeNull();
+    expect(判定还差(undefined, { 分配方式: 3, 下一步已填: false })).toMatch(/下一步/);
   });
 });
 

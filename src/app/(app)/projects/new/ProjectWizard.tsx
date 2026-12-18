@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, AutoComplete, Button, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import { Alert, App, AutoComplete, Button, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -74,7 +74,8 @@ import ReplyWindowInput from "@/components/ReplyWindowInput";
 import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
-import { 判定交, 判定还差, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
+import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
+import { 判定交, 判定还差, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
 import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
@@ -239,10 +240,10 @@ function 还差们(d: 稿, 带项目: boolean, 要下一步: boolean, 企业: �
   if (!老 && 摆只建分配(带项目, 企业) && d.只建分配?.方式 === undefined) 记("项目分配", "请选项目分配方式");
   // 市场判定（E-951）：开关开着的市场成员，带项目看项目分配方式、只建客户看项目分配方式那一格；仅记录用的不是真线索，不判
   if (企业?.市场判定 && !不判 && (带项目 || 摆只建分配(带项目, 企业))) {
-    // P-渠道-25：判合格 + 指定分配、负责人是自己 = 服务端会拦（F-083 起指定给自己记暂不分配），这里当场提示同一句
+    // Even 12-18：只看去向；指定给自己服务端按暂不分配记，这里同样按暂不分配核下一步
     const 方式 = 带项目 ? d.项目.分配方式 : d.只建分配?.方式;
     const 负责 = 带项目 ? d.项目.ownerId : d.客户负责人;
-    const 话 = 判定还差(d.市场判定, { 分配方式: 方式, 下一步已填: !!d.跟进.下一步?.trim(), 原选指定给自己: 方式 === 0 && !!我id && 负责 === 我id });
+    const 话 = 判定还差(d.市场判定, { 分配方式: 方式 === 0 && !!我id && 负责 === 我id ? 3 : 方式, 下一步已填: !!d.跟进.下一步?.trim() });
     if (话) 记("市场判定", 话);
   }
   项目沟通还差(d, 带项目, 要下一步, 企业, 记);
@@ -464,6 +465,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const [联系人Id, set联系人Id] = useState<string | undefined>(() => (联系人们.find((c) => c.isPrimary) ?? 联系人们[0])?.id);
   // P-转-07：这次走 X-18、客户名下有同事的项目，会一起转走的先列出来（同分配弹窗、原客户页「新增项目」）
   const 问一起转 = useCarryConfirm();
+  const { modal: 弹框 } = App.useApp();
   const [交中, set交中] = useState(false);
   const [建好了, set建好了] = useState(false);
   // 设计语言 E1（D14）：提交键统一叫「保存」（建好 → 保存、建好并分出去 → 保存并分出去、已建好 → 已保存）
@@ -695,6 +697,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     if (企业版 && d.客户.name.trim()) void 查名();
   };
 
+  const 确认终止 = () => new Promise<boolean>((done) => 弹框.confirm({ title: "确认终止这条线索？", content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+
   // 点「建好」：按钮不变灰；缺的格就地标红、滚到第一格。号码、客户名没查过的先查（离开输入框就查了，这里兜底）
   const 点建好 = async () => {
     if (交中 || 建好了) return;
@@ -702,6 +706,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set格拒(null);
     if (企业?.没角色) return;
     if (差们.length) return 滚到(差们[0].格);
+    if (市场判定要交 && d.市场判定?.去向 === "终止" && !(await 确认终止())) return;
     if (老客户) return void 给老客户建(老客户);
     let 稿面: 稿 | null = d;
     if (!号查过) 稿面 = await 查号(d);
@@ -943,21 +948,11 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 提前拦负责人 = 向导提前拦负责人({ 企业: !!企业, 带项目, 要选负责人: !!企业 && 要选负责人(d, 企业), 分配方式: d.项目.分配方式, 项目负责人: d.项目.ownerId, 只建方式, 客户负责人: d.客户负责人, 我: 我?.id }); // 接收关着时的提前提示
   const 只建说明 = 只建方式 === 0 ? `${b.customer}和潜客培育项目一起给下面选的负责人`
     : 只建方式 === 1 ? (企业?.按区域 ? 区域分配说明 : 分配说明[1]) : 只建方式 !== undefined ? 分配说明[只建方式] : "自动建的潜客培育项目怎么分";
-  // 市场判定（E-951）：判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动），判定的几格摆在分配方式前面
-  const 判结论 = d.市场判定?.结论;
-  const 判改 = (n: 判定稿) => {
-    改("市场判定", n);
-    const 现 = 带项目 ? d.项目.分配方式 : d.只建分配?.方式;
-    const 后 = 判后分配方式(n.结论, 现);
-    if (后 === 现) return;
-    if (带项目) 改("项目", { 分配方式: 后 });
-    else 改("只建分配", { 方式: 后 });
-  };
-  const 判分配们 = <T extends { i: number }>(们: T[]) => (市场判定要交 ? 判后可选分配(判结论, 们) : 们);
-  /** 判过之后当前分配方式不在可选里（比如默认是暂不分配、还没判）= 不显示，免得下拉里冒出一个数字 */
-  const 判显值 = (v: number | undefined, 们: { i: number }[]) => (市场判定要交 && !判分配们(们).some((x) => x.i === v) ? undefined : v);
+  // 市场判定（E-951，Even 12-18）：不再摆「合不合格」，分配方式下拉多一项「终止」；选了终止才多出「终止原因」一格（分配方式后面）
+  const 判改 = (n: 判定稿) => 改("市场判定", n);
+  const 选市场分配 = (v: number | "终止") => { const r = 选分配后(v, d.市场判定); 改("市场判定", r.稿); if (带项目) 改("项目", { 分配方式: r.分配方式 }); else 改("只建分配", { 方式: r.分配方式 }); };
   const 判定格节点 = 市场判定要交 ? 判定格们(d.市场判定, 判改, { 状态: 错("市场判定") ? "error" : undefined }).map((c) => (
-    <Fragment key={c.key}>{一格(c.key === "结论" ? "市场判定" : null, c.label, c.el, c.必填, false, c.注)}</Fragment>
+    <Fragment key={c.key}>{一格("市场判定", c.label, c.el, c.必填, false, c.注)}</Fragment>
   )) : null;
   const 只建分配格 = 只建摆 && 一格("项目分配", "项目分配方式", (
     <Select
@@ -965,11 +960,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       aria-label="项目分配方式"
       data-testid="cust-assign-mode"
       status={红("项目分配")}
-      value={判显值(只建方式, 只建分配们(企业))}
-      disabled={市场判定要交 && 判结论 === "不合格"}
+      value={市场判定要交 ? 判显值(d.市场判定, 只建方式) : 只建方式}
       placeholder="选分配方式"
-      options={判分配们(只建分配们(企业)).map((x) => ({ value: x.i, label: x.名 }))}
-      onChange={(v: number) => 改("只建分配", { 方式: v })}
+      options={市场判定要交 ? 市场分配选项(只建分配们(企业)) : 只建分配们(企业).map((x) => ({ value: x.i, label: x.名 }))}
+      onChange={(v: number | "终止") => (市场判定要交 ? 选市场分配(v) : 改("只建分配", { 方式: v as number }))}
     />
   ), true, false, 只建说明);
   // 业务线预填说明（只建客户页，F-063）：预填值和来源见上面 只建方向默认
@@ -1235,8 +1229,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           {/* 客户地址三格（审核 11-18 P1-2，照新建客户页）：国家地区、省、市 */}
           {企业 && <WizardCustomerAddress 常用国家={企业.常用?.国家} value={d.客户.地址} onChange={(v) => 改("客户", { 地址: v })} />}
           {!带项目 && 业务线格}
-          {!带项目 && 判定格节点}
           {只建分配格}
+          {!带项目 && 判定格节点}
           {/* 客户负责人默认自己、可改（P-界面-33）；企业版普通销售只能是自己，不摆。市场成员摆了项目分配方式的：只在指定分配时选（选的就是客户负责人） */}
           {(只建摆 ? 只建方式 === 0 : !带项目 && !企业?.客户只给自己 && !独自一人(users, d.客户负责人)) && 一格(null, `${b.customer}负责人`, (
             <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
@@ -1271,19 +1265,20 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 onChange={(v) => 改("项目", { 渠道: v === 客户渠道 ? null : v })}
               />
             ), false, false, d.项目.渠道 && d.项目.渠道 !== 客户渠道 ? "和客户的渠道不同：渠道统计里这个项目算在这里" : 客户渠道 ? "默认跟客户的渠道" : 老客户 ? "客户没有来源渠道：项目来源可以空着" : "客户只选了渠道触点：项目来源可以空着")}
-            {带项目 && 判定格节点}
             {企业 && 企业.分配方式们.length > 0 && 一格("分配方式", "分配方式", (
               <Select
                 className="cr-full"
                 aria-label="分配方式"
                 status={红("分配方式")}
-                value={判显值(d.项目.分配方式, 企业.分配方式们)}
-                disabled={市场判定要交 && 判结论 === "不合格"}
+                value={市场判定要交 ? 判显值(d.市场判定, d.项目.分配方式) : d.项目.分配方式}
                 placeholder="选分配方式"
-                options={判分配们(企业.分配方式们).map((x) => ({ value: x.i, label: x.名, ...(老的?.只自己 && x.i !== 3 && x.i !== 4 ? { disabled: true } : {}) }))}
-                onChange={(v) => 改("项目", { 分配方式: v })}
+                options={市场判定要交
+                  ? 市场分配选项(企业.分配方式们).map((o) => ({ ...o, ...(老的?.只自己 && o.value !== 3 && o.value !== 4 && o.value !== "终止" ? { disabled: true } : {}) }))
+                  : 企业.分配方式们.map((x) => ({ value: x.i, label: x.名, ...(老的?.只自己 && x.i !== 3 && x.i !== 4 ? { disabled: true } : {}) }))}
+                onChange={(v: number | "终止") => (市场判定要交 ? 选市场分配(v) : 改("项目", { 分配方式: v as number }))}
               />
             ), true, false, 老的?.只自己 ? `${老的.只自己}：只剩「个人自持」「暂不分配」` : d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 分配说明[d.项目.分配方式] || undefined) : undefined)}
+            {带项目 && 判定格节点}
             {(企业 ? 要选负责人(d, 企业) : !独自一人(users, d.项目.ownerId)) && 一格("负责人", "项目负责人", (
               <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId, 方向可指定(企业.暂停可指定, 企业.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
             ), !!企业)}

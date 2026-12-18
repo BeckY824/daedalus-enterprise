@@ -214,7 +214,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 好 = 规整向导(me, 要下一步 || 企业版() || !带方式.跟进 ? 带方式 : { ...带方式, 跟进: { ...带方式.跟进, 下一步时间: null } }, new Date(), 要下一步, 企业版());
     if ("error" in 好) return { ok: false as const, error: 好.error };
     // 市场判定（E-951）：开关开着、操作人是市场成员才要；合格配指定 / 自动，不合格配暂不分配 + 下一步（培育）或暂不分配 + 原因（终止）
-    const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText, 原选指定给自己: 输入.项目?.分配方式 === 0 && !!输入.项目.ownerId && 输入.项目.ownerId === me.id });
+    const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText });
     if (!市场判.ok) return { ok: false as const, error: 市场判.error };
     /** 市场成员选自动分配：业务线按客户区域定（下面企业版那段算） */
     let 区域定线 = false;
@@ -529,7 +529,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
   if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
-    if (!要判.ok) return { ok: false as const, error: "请先选项目分配方式并判合格 / 不合格" };
+    if (!要判.ok) return { ok: false as const, error: "请先选项目分配方式（指定分配 / 自动分配 / 暂不分配 / 终止）" };
   }
   const 认 = 输入.跟进 ? await 认跟进方式(输入.跟进) : 输入.跟进;
   if (认 && "error" in 认) return { ok: false as const, error: 认.error };

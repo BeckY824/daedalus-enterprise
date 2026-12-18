@@ -20,7 +20,7 @@ export async function 要判市场(userId: string | null | undefined): Promise<b
 
 /** 建档前（事务外）：这次要不要判、判得对不对。判 = null 表示不用判（开关关 / 不是市场成员 / 不是企业版） */
 export async function 市场判定闸(
-  me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean; 原选指定给自己?: boolean },
+  me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean },
 ): Promise<{ ok: true; 判: 认好的判定 | null } | { ok: false; error: string }> {
   if (!(await 要判市场(me.id))) return { ok: true, 判: null };
   return 认市场判定(true, 交 && typeof 交 === "object" ? (交 as Record<string, unknown>) : null, a);
