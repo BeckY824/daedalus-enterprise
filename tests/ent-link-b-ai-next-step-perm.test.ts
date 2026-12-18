@@ -89,7 +89,7 @@ describe("必改 1：项目下一步按战前速览同一套挡", () => {
 describe("必改 2：get_watchlist team 范围公海客户的项目文字先打码", () => {
   it("管理员 team：公海客户的逾期项目，项目名与下一步里的 11 位号码已打码", async () => {
     const ctx = { userId: 管理员.id, userName: 管理员.name, b: await getBusiness(), recordOffset: 0, proposals: [] };
-    const r = (await 以(管理员, () => TOOL_MAP.get("get_watchlist")!.run({ scope: "team" }, ctx as never))) as { data: Record<string, any> };
+    const r = (await 以(管理员, () => TOOL_MAP.get("get_watchlist")!.run({ scope: "team" }, ctx as never))) as { data: { 项目下一步逾期?: { 最近逾期?: unknown[] } } };
     const 行 = (r.data.项目下一步逾期?.最近逾期 ?? []) as { 项目: string; 下一步: string | null }[];
     const 公 = 行.find((x) => x.项目.startsWith("公海客户项目"));
     expect(公).toBeTruthy();

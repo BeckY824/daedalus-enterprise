@@ -74,9 +74,11 @@ afterAll(async () => {
   fs.rmSync(临时.dir, { recursive: true, force: true });
 });
 
+type 项目行 = { 项目: string; when: string; overdue: boolean };
+type 看板数据 = { 项目下一步: 项目行[]; 说明: string; 项目下一步逾期: { 最近逾期?: 项目行[]; 总数: number } };
 const 工具 = async (名: string, id: string, args: Record<string, unknown> = {}) => {
   const ctx = { userId: id, userName: id, b: await getBusiness(), recordOffset: 0, proposals: [] };
-  return 以(id, () => TOOL_MAP.get(名)!.run(args, ctx as never)) as Promise<{ summary: string; data: Record<string, any> }>;
+  return 以(id, () => TOOL_MAP.get(名)!.run(args, ctx as never)) as Promise<{ summary: string; data: 看板数据 }>;
 };
 
 describe("T-0561 get_my_plans 补项目下一步", () => {
@@ -146,7 +148,7 @@ describe("T-0561 get_watchlist 补项目下一步逾期", () => {
     await 建("甲逾期", -3 * 小时);
     await 建("乙逾期", -5 * 小时, { owner: "lka_b", customerId: 客户B });
     await 建("甲今天", 3 * 小时);
-    const 名们 = (r: { data: Record<string, any> }) => (r.data.项目下一步逾期?.最近逾期 ?? []).map((x: { 项目: string }) => x.项目);
+    const 名们 = (r: { data: 看板数据 }) => (r.data.项目下一步逾期?.最近逾期 ?? []).map((x: { 项目: string }) => x.项目);
     const mine = await 工具("get_watchlist", "lka_a");
     expect(名们(mine)).toEqual(["甲逾期"]);
     expect(mine.data.项目下一步逾期.总数).toBe(1);

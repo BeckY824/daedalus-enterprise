@@ -73,21 +73,27 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
     const 零点 = 北京今天零点(new Date());
     // P-看-03 只说个人视角不含公海：「我的」范围（及红数）排除客户在公海的项目；团队 / 全部范围保留，项目名与下一步文字按公海口径打码（联动-B）
     const 基 = { ...进行中有下一步 };
-    const 不在公海 = { customer: { pool: { is: null } } };
-    const 取段 = (时间: object, 序: "asc" | "desc", 额外: object = {}) => prisma.project.findMany({
-      where: { ...基, ...额外, ...时间 },
-      orderBy: [{ nextStepAt: 序 }, { id: 序 }],
-      take: 项目下一步每段上限,
+    // 只扫一遍库：先轻取「进行中有下一步」的 id / 时间 / 负责人（c2 约 1,500 行；nextStepAt 没有索引，原来 4 句各扫一遍全表），在内存里分两段并各取上限，再按 id 取详情（主键）
+    const 轻 = await prisma.project.findMany({ where: 基, select: { id: true, nextStepAt: true, ownerId: true } });
+    const 比 = (序: 1 | -1) => (x: { id: string; nextStepAt: Date | null }, y: { id: string; nextStepAt: Date | null }) =>
+      序 * ((x.nextStepAt!.getTime() - y.nextStepAt!.getTime()) || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    const 分段 = (行: typeof 轻) => ({ 今起: 行.filter((r) => r.nextStepAt!.getTime() >= 零点.getTime()).sort(比(1)), 逾期: 行.filter((r) => r.nextStepAt!.getTime() < 零点.getTime()).sort(比(-1)) });
+    const 全 = 分段(轻), 我 = 分段(轻.filter((r) => r.ownerId === me.id));
+    const 详情 = (ids: string[]) => prisma.project.findMany({
+      where: { id: { in: ids } },
       select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } },
     });
-    // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数
-    const [今起, 逾期, 我今起, 我逾期] = await Promise.all([
-      取段({ nextStepAt: { gte: 零点 } }, "asc"), 取段({ nextStepAt: { lt: 零点 } }, "desc"),
-      取段({ nextStepAt: { gte: 零点 } }, "asc", { ownerId: me.id, ...不在公海 }), 取段({ nextStepAt: { lt: 零点 } }, "desc", { ownerId: me.id, ...不在公海 }),
-    ]);
-    const 已有 = new Set([...今起, ...逾期].map((r) => r.id));
-    const rows = [...今起, ...逾期, ...[...我今起, ...我逾期].filter((r) => !已有.has(r.id))];
-    if (今起.length >= 项目下一步每段上限 || 逾期.length >= 项目下一步每段上限) 项目总数 = await prisma.project.count({ where: { ...基 } });
+    // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数；「我的」排除公海，所以先查公海再各取上限
+    const 我详情 = await 详情([...我.今起, ...我.逾期].map((r) => r.id));
+    const 我在库 = new Map(我详情.map((r) => [r.id, r]));
+    const 我不公海 = (段: typeof 轻) => 段.filter((r) => !我在库.get(r.id)?.customer.pool).slice(0, 项目下一步每段上限);
+    const 全选 = [...全.今起.slice(0, 项目下一步每段上限), ...全.逾期.slice(0, 项目下一步每段上限)];
+    const 已有 = new Set(全选.map((r) => r.id));
+    const 我选 = [...我不公海(我.今起), ...我不公海(我.逾期)].filter((r) => !已有.has(r.id));
+    const 缺 = 全选.map((r) => r.id).filter((id) => !我在库.has(id));
+    const 补 = new Map((缺.length ? await 详情(缺) : []).map((r) => [r.id, r]));
+    const rows = [...全选, ...我选].map((r) => 我在库.get(r.id) ?? 补.get(r.id)!);
+    if (全.今起.length >= 项目下一步每段上限 || 全.逾期.length >= 项目下一步每段上限) 项目总数 = 轻.length;
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     // 查询已保证没结局；在公海的带标记，页面「我的」范围滤掉、团队范围打码。一页一次问组织和切换视图，行内同步算，不按行查库
     const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);
