@@ -10,6 +10,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
+import { 名单下一步 } from "@/lib/project/roster-next";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -77,6 +78,13 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
   // 市场视角 / 部门市场：名单上「最近一句」挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给（P-看-20）；不是这两种人不读项目
   const 被遮的 = 企业 ? await 被遮的沟通们(me, [...new Set([...rows, ...我的].flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))]) : new Set<string>();
+  // 企业版：客户名下进行中项目的下一步时间也算进「本周要跟」（日程页「项目下一步」同一份；F-085）
+  const 项目下一步按客户 = new Map<string, Date[]>();
+  if (企业) {
+    const 客户们 = [...new Set([...rows, ...我的].map((c) => c.id))];
+    const 项目们 = 客户们.length ? await prisma.project.findMany({ where: { customerId: { in: 客户们 }, result: null, pooledAt: null, nextStepAt: { not: null } }, select: { customerId: true, nextStepAt: true } }) : [];
+    for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
+  }
   const 一行 = (c: (typeof 取)[number]) => {
     const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
     return {
@@ -90,7 +98,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
       // 渠道名 > 转介绍 > 最近一次跟进方式，都没有就留空。
       // 企业版（11-04 用户：名单里名字上方从「来源」改成客户所在国家地区）：国内「省 市」、国外「国家 城市」，不带区；没填就留空
       source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),
-      nextPlanAt: p ? scheduleValue(p.plannedAt, p.plannedOn) : null,
+      nextPlanAt: 名单下一步(p ? scheduleValue(p.plannedAt, p.plannedOn) : null, 项目下一步按客户.get(c.id) ?? []),
     };
   };
   const 行们 = rows.map(一行);
