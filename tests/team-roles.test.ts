@@ -294,7 +294,7 @@ describe("业务员只看自己的 + 公海", () => {
     当("wang"); 进团队();
     const ctx: ToolContext = { userId: 小王, userName: "小王", b: await getBusiness(), recordOffset: 0, proposals: [] };
     const r = await TOOL_MAP.get("list_users")!.run({ keyword: "老板" }, ctx);
-    expect(r.data).toMatchObject([{ 姓名: "老板", 负责客户: 0 }]);
+    expect(r.data).toMatchObject([{ 姓名: "老板", 你看得到的负责客户数: 0 }]);
   });
 
   it("审计补测：仍在团队但凭据丢失时，不能放宽成全队可见", async () => {

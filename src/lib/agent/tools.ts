@@ -1083,7 +1083,7 @@ export const TOOLS: Tool[] = [
       刚入职、这个月还没开单的一个都不出现，和「有哪些渠道」当初那个坑一模一样。
     */
     name: "list_users",
-    description: "列这个工作区里的人：姓名、岗位、角色、手上多少客户、负责几个渠道。问「团队里有哪些人」「我们有几个销售」「谁是渠道负责人」用它。",
+    description: "列这个工作区里的人：姓名、岗位、角色、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「我们有几个销售」「谁是渠道负责人」用它。",
     args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const kw = str(args.keyword, 20);
@@ -1103,7 +1103,7 @@ export const TOOLS: Tool[] = [
           姓名: u.name,
           岗位: u.title,
           角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售",
-          负责客户: u._count.salesCustomers,
+          你看得到的负责客户数: u._count.salesCustomers,
           负责渠道: u._count.channels,
           状态: u.active ? "在职" : "已停用",
         })),

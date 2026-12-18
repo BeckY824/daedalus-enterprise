@@ -114,11 +114,11 @@ describe("83 随机顺序：带缓存 = 不带缓存（钟不走，一条旧数�
     const 甲 = await 造("外贸"), 乙 = await 造("外贸"), 丙 = await 造(null);
     await prisma.projectMember.create({ data: { projectId: 甲.p, userId: 内.id, inviteStatus: "JOINED" } });
     const 数 = async () => { const d = await 以(内, () => 读公海页(内, {}, 1, 10)) as { 本线数?: number; 别线数?: number }; return [d.本线数, d.别线数]; };
-    expect(await 数()).toEqual([2, 1]); // 甲（组员）+ 丙（没标签算内贸） / 乙
+    expect(await 数()).toEqual([2, 0]); // 甲（组员）+ 丙（没标签算内贸）；乙是别线、不出（1218，别线数恒 0）
     await prisma.projectMember.create({ data: { projectId: 乙.p, userId: 内.id, inviteStatus: "JOINED" } });
     expect(await 数(), "组员进").toEqual([3, 0]);
     await prisma.customerOwnerLog.create({ data: { customerId: 丙.c, userId: 外.id, fromOwnerId: 外.id, toOwnerId: 占位, kind: "pool-release", at: new Date(钟0 - 天) } });
-    expect(await 数(), "外贸放回的留痕").toEqual([2, 1]);
+    expect(await 数(), "外贸放回的留痕").toEqual([2, 0]);
     await prisma.customer.updateMany({ where: { id: 丙.c }, data: { bizLine: "内贸" } });
     expect(await 数(), "客户换线").toEqual([3, 0]);
   });
