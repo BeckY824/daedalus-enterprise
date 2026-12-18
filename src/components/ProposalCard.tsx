@@ -16,7 +16,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Select, Input, Checkbox, Button, Space } from "antd";
+import { Select, Input, Checkbox, Button, Space, App } from "antd";
+import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
@@ -152,7 +153,7 @@ export type 卡况 = {
   不可撤销: boolean; /** 写进去后服务端回的真实结果（合并清单摘要取它） */ 结果话?: string;
 };
 /** 合并确认清单拿着它逐张确认 / 撤销 / 忽略——走的还是这张卡自己那一套（applyProposal / undoProposal），一行不少 */
-export type 卡句柄 = { 提交: () => Promise<boolean>; 撤销: () => Promise<boolean>; 忽略: () => void };
+export type 卡句柄 = { 提交: () => Promise<boolean | "跳过">; 撤销: () => Promise<boolean>; 忽略: () => void };
 
 /** 销售选自动分配：分出去自己就看不到了。原来确认前再弹一次框问，现在把这句写在按钮上（照新建向导的 销售自动分确认 那个意思） */
 export const 自动分后果 = "分出去后你将看不到这个项目";
@@ -191,6 +192,7 @@ export default function ProposalCard({
   const b = useBusiness();
   const 渠道名们 = useContext(新线索来源);
   const 要下一步 = useContext(新线索要下一步);
+  const { modal: 弹框 } = App.useApp();
   const 企 = useContext(新线索企业);
   const 线锁 = useLineLock(!!企); // 1212A-70：别线置灰
   /* 三个档案字段叫什么、「职位」那一格有哪些选项，跟着业务配置走（通用版 vs 教培预设） */
@@ -333,7 +335,9 @@ export default function ProposalCard({
   const 要提交的 = useMemo<Proposal>(() => 只留选中的改动(draft, 勾了), [draft, 勾了]);
   // 模型不知道的字段留空，人在卡片上补齐才能确认
   // 企业版卡上那一格叫「渠道」（术语表），提示里跟着叫；lib 里那句「来源（渠道）」AI 的提示词也在用，不动
-  const missing = missingFields(要提交的, b, 渠道名们 ? { 只用项目: true, 要下一步, ...(企 ? { 企业: { 有分配方式: 企.分配方式们.length > 0, 节点们: 线索节点们, 按区域: !!企.按区域 } } : {}) } : undefined)
+  // T-0551：市场成员选「终止」= 线索流失，下一步不必填
+  const 终止免下一步 = !!企?.市场判定 && draft.kind === "add_lead" && (draft.市场判定 as 判定稿 | undefined)?.去向 === "终止";
+  const missing = missingFields(要提交的, b, 渠道名们 ? { 只用项目: true, 要下一步: 要下一步 && !终止免下一步, ...(企 ? { 企业: { 有分配方式: 企.分配方式们.length > 0, 节点们: 线索节点们, 按区域: !!企.按区域 } } : {}) } : undefined)
     .map((m) => (渠道名们 && m === "来源（渠道）" ? "渠道" : m))
     .concat(跟进没项目 || 跟进要选 ? ["关联项目"] : [], 备注还差(要提交的) ?? []);
   // 写了但无意义（太短 / 只有表情标点）：写「还差有效的沟通内容」——内容框里有字，只说「还差沟通内容」像是没看见（11-26）；真空着的照旧「沟通内容」
@@ -361,9 +365,15 @@ export default function ProposalCard({
     void 提交();
   }
 
-  async function 提交(记到客户?: string): Promise<boolean> {
+  async function 提交(记到客户?: string): Promise<boolean | "跳过"> {
     const 自动 = 自动提交中.current;
     自动提交中.current = false;
+    // T-0548：选终止保存前确认一次（终止 = 线索流失，之后不能记沟通）
+    if (!自动 && 终止免下一步) {
+      const 客户名 = draft.kind === "add_lead" && draft.name ? `「${draft.name}」` : "";
+      const 确认了 = await new Promise<boolean>((done) => 弹框.confirm({ title: `确认终止这条线索${客户名}？`, content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+      if (!确认了) { setErr("已取消终止，没写"); return "跳过"; } // 人自己点了「再想想」：不算没写进去，批量清单里记成跳过
+    }
     const 交时号码签 = 号码签;
     const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
     发换({ 类: "写中", id: proposal.id }); // 点确认这一刻就同步报给换人状态：重画前不能再换人（等重画后的效果才报，中间那一小段仍能换）

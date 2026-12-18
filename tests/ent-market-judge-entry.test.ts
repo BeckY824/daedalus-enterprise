@@ -34,6 +34,7 @@ import { 暂不分配提示 } from "@/lib/project/after-create-assign";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 读验证痕们 } from "@/lib/project/list";
+import { 默认组织规则 } from "@/lib/project/org-rules";
 
 afterAll(() => prisma.$disconnect());
 
@@ -250,5 +251,41 @@ describe("市场判定 · saveCustomer 直接新建不能绕过判定", () => {
   it("开关关 → 照旧能建", async () => {
     const r = await 直建();
     expect((r as { ok: boolean; error?: string }).ok, (r as { error?: string }).error).toBe(true);
+  });
+});
+
+/** T-0551：市场成员选终止 = 线索流失，开了超时回收也不必填下一步（时间、计划）；非终止仍必填 */
+describe("市场判定 · 终止免下一步（开了超时回收）", () => {
+  const 开回收 = async () => { await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 开: true } }); invalidateSettingsCache(); };
+  it("向导：终止不填下一步建成；暂不分配（培育）没下一步仍被拒", async () => {
+    await 开(); await 开回收();
+    const 止 = await 建档向导(向导(3, { 去向: "终止", 原因: "客户明确不需要" }));
+    expect((止 as { ok: boolean; error?: string }).ok, (止 as { error?: string }).error).toBe(true);
+    const 培 = await 建档向导(向导(3));
+    expect((培 as { ok: boolean }).ok).toBe(false);
+    const 合 = await 建档向导(向导(1));
+    expect((合 as { ok: boolean }).ok).toBe(false);
+  });
+  it("向导：终止原因是占位词仍被拒（免下一步不放过原因）", async () => {
+    await 开(); await 开回收();
+    expect(await 建档向导(向导(3, { 去向: "终止", 原因: "暂缓" }))).toMatchObject({ ok: false, error: 终止占位话 });
+  });
+  it("给已有客户建项目：终止免下一步，别的仍必填", async () => {
+    const r0 = (await 建档只建客户(只建(市场, { 分配方式: 3 }))) as { customerId?: string };
+    await 开(); await 开回收();
+    const 建 = (市场判定?: unknown) => 给客户建项目({
+      customerId: r0.customerId!,
+      项目: { name: "二期", amount: 0, currency: "CNY", ownerId: 市场, 分配方式: 3, 业务线: "内贸", ...(市场判定 === undefined ? {} : { 市场判定 }) },
+      跟进: { type: "PHONE", content: "再聊了需求", occurredAt: 现在(), 节点: "潜客培育" },
+    } as never);
+    const 缺 = await 建();
+    expect(缺.ok).toBe(false);
+    const 止 = await 建({ 去向: "终止", 原因: "客户明确不需要" });
+    expect(止.ok, (止 as { error?: string }).error).toBe(true);
+  });
+  it("销售管理交终止也不免下一步（只认市场成员）", async () => {
+    await 开(); await 开回收(); 当(销管);
+    const r = await 建档向导(向导(3, { 去向: "终止", 原因: "客户明确不需要" }, undefined, 销管));
+    expect((r as { ok: boolean }).ok).toBe(false);
   });
 });
