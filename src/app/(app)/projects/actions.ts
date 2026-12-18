@@ -214,7 +214,7 @@ export async function 建档向导(输入: 建档向导输入) {
     const 好 = 规整向导(me, 要下一步 || 企业版() || !带方式.跟进 ? 带方式 : { ...带方式, 跟进: { ...带方式.跟进, 下一步时间: null } }, new Date(), 要下一步, 企业版());
     if ("error" in 好) return { ok: false as const, error: 好.error };
     // 市场判定（E-951）：开关开着、操作人是市场成员才要；合格配指定 / 自动，不合格配暂不分配 + 下一步（培育）或暂不分配 + 原因（终止）
-    const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText });
+    const 市场判 = await 市场判定闸(me, 输入.项目?.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!好.跟进.nextStepText, 指定给自己: 输入.项目?.分配方式 === 0 && 分配?.i === 3 });
     if (!市场判.ok) return { ok: false as const, error: 市场判.error };
     /** 市场成员选自动分配：业务线按客户区域定（下面企业版那段算） */
     let 区域定线 = false;
@@ -400,7 +400,7 @@ export async function 建档向导(输入: 建档向导输入) {
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: 建了.projectId,
       summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${好.联系人.name || "—"}」和首条跟进`,
-      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}) },
+      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}) },
     });
     // 首条跟进记在潜客培育上：配的必填建档时就齐了的，接着往前推。
     // 客户是刚建的、名下只有这一个项目；指定给了别人时在我这儿已只读，放开范围，不然推进被拦、静默跳过
@@ -529,7 +529,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
   if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
-    if (!要判.ok) return { ok: false as const, error: "请先选项目分配方式并判合格 / 不合格" };
+    if (!要判.ok) return { ok: false as const, error: "请先选项目分配方式（指定分配 / 自动分配 / 暂不分配 / 终止）" };
   }
   const 认 = 输入.跟进 ? await 认跟进方式(输入.跟进) : 输入.跟进;
   if (认 && "error" in 认) return { ok: false as const, error: 认.error };

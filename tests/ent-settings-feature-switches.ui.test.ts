@@ -44,16 +44,16 @@ it("四个开关都在设置页里，值跟着服务端", async () => {
 it("市场判定：打开先弹后果框，取消不调、确认才调；关掉一步完成", async () => {
   const { page } = await 开页(browser, 包, { 判: false });
   try {
-    const 开关 = page.getByRole("switch", { name: "市场建线索当场判合格 / 不合格" });
+    const 开关 = page.getByRole("switch", { name: "市场建线索按去向记合格 / 不合格（MQL）" });
     await 开关.click();
-    const 框 = page.getByRole("dialog", { name: "打开「市场建线索当场判合格 / 不合格」？" });
+    const 框 = page.getByRole("dialog", { name: "打开「市场建线索按去向记合格 / 不合格（MQL）」？" });
     await 框.waitFor();
     expect(await 框.innerText()).toContain("之前建的线索不回溯");
     await 框.getByRole("button", { name: /^取\s*消$/ }).click();
     await 框.waitFor({ state: "hidden" });
     expect(await 调的(page, "设市场判定")).toEqual([]);
     await 开关.click();
-    await page.getByRole("dialog", { name: "打开「市场建线索当场判合格 / 不合格」？" }).getByRole("button", { name: "确认打开" }).click();
+    await page.getByRole("dialog", { name: "打开「市场建线索按去向记合格 / 不合格（MQL）」？" }).getByRole("button", { name: "确认打开" }).click();
     await expect.poll(() => 调的(page, "设市场判定")).toEqual([true]);
   } finally { await page.close(); }
   const b = await 开页(browser, 包, { 判: true });
