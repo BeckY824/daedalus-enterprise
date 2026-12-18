@@ -45,6 +45,7 @@ function 刷新(projectId: string) {
 
 /**
  * F-083（P-转-32）：市场成员选「指定分配」、负责人留着默认的自己 = 暂不分配（和系统代建给自己 self-assign-mode.ts 同一口径，客户转让框才摆自动分配）。
+ * 市场判定（E-951）开着且判合格时，这种「指定给自己」由 市场判定闸 先拦（话见 指定给自己话）；选了指定时间也拦（暂不分配不用定时）。
  * 兼销售 / 销售管理的按销售算（P-转-20）、不是市场成员的，都照旧记指定分配。新建客户弹窗、建档向导、客户页新建项目共用 定分配方式 这一处
  */
 async function 市场成员选了自己(me: 我): Promise<boolean> {
@@ -60,12 +61,14 @@ async function 市场成员选了自己(me: 我): Promise<boolean> {
  * 建给自己 = 个人自持，用不了个人自持的 = 暂不分配。推出来的也要过「谁能用」。
  * 界面上的默认值（市场 → 自动，销售 → 个人自持，其他 → 暂不分配；市场 = 市场管理 + 渠运 + 按部门认的市场成员，X-93）在 assign-line.ts 默认分配方式，由页面先填好
  */
-export async function 定分配方式(me: 我, 项目: { 分配方式?: number | null; ownerId?: string | null } | undefined): Promise<定好的分配 | { error: string }> {
+export async function 定分配方式(me: 我, 项目: { 分配方式?: number | null; ownerId?: string | null; 定时分配?: unknown } | undefined): Promise<定好的分配 | { error: string }> {
   const 能用 = await 我能用的分配方式(me);
   const 传 = 项目?.分配方式;
   if (传 !== undefined && 传 !== null && !是分配方式序号(传)) return { error: "没有这种分配方式，刷新后再选" };
   const 有 = (i: 分配方式序号) => 能用.some((x) => x.i === i);
   const 自指定 = 传 === 0 && !!项目?.ownerId && 项目.ownerId === me.id && 有(3) && (await 市场成员选了自己(me));
+  // 暂不分配不用定时：选了「指定时间」会被悄悄丢掉，不如当场说清
+  if (自指定 && 项目?.定时分配 !== undefined && 项目.定时分配 !== null && !(typeof 项目.定时分配 === "string" && !项目.定时分配.trim())) return { error: "暂不分配不用定时：去掉「指定时间」，或把负责人改成一位销售" };
   const i: 分配方式序号 = 自指定 ? 3 : 是分配方式序号(传) ? 传 : 项目?.ownerId !== me.id ? 0 : 有(4) ? 4 : 有(3) ? 3 : 0;
   const 中 = 能用.find((x) => x.i === i);
   if (中) return 中;

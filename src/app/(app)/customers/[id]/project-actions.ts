@@ -267,7 +267,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
     // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要当场判；仅记录用的不是真线索（不进统计），不判
-    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText });
+    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText, 原选指定给自己: 输入.项目.分配方式 === 0 && 项目.ownerId === me.id });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });
@@ -395,7 +395,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,
       summary: `客户页新建项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}${记录用 ? "，仅记录用" : ""}），连同首条沟通`,
-      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(记录用 ? { 数据来源: "仅记录用" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
+      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(记录用 ? { 数据来源: "仅记录用" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
     });
     // 转走了：这位客户我可能已经看不到了，放开范围，不然推进被拦、静默跳过（同 建档向导）
     if (留下) await 看全部(() => 客户存了推项目(me, customerId, { 新建的: projectId }));

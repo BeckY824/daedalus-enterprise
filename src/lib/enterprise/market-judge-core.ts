@@ -15,6 +15,7 @@ export const 判不合格 = "不合格";
 export type 判定结论 = typeof 判合格 | typeof 判不合格;
 export type 不合格去向 = "潜客培育" | "终止";
 
+export const 指定给自己话 = "判合格要交给销售：指定分配请选一位销售，或改选自动分配";
 export const 分配方式序号 = { 指定: 0, 自动: 1, 暂不分配: 3 } as const;
 
 export type 市场判定交 = { 结论?: unknown; 去向?: unknown; 原因?: unknown };
@@ -27,12 +28,14 @@ export type 认好的判定 = { 结论: 判定结论; 去向: 不合格去向 | 
  */
 export function 认市场判定(
   开着: boolean, 交: 市场判定交 | null | undefined,
-  a: { 分配方式: number; 下一步已填: boolean },
+  a: { 分配方式: number; 下一步已填: boolean; 原选指定给自己?: boolean },
 ): { ok: true; 判: 认好的判定 | null } | { ok: false; error: string } {
   if (!开着) return { ok: true, 判: null };
   const 结论 = 交?.结论;
   if (结论 !== 判合格 && 结论 !== 判不合格) return { ok: false, error: "请先判一下这条线索合格还是不合格" };
   if (结论 === 判合格) {
+    // P-渠道-25：判合格 = 直接分配给销售；原选「指定分配」负责人却是自己（F-083 起会被记成暂不分配）照拦，话要说对
+    if (a.原选指定给自己) return { ok: false, error: 指定给自己话 };
     if (a.分配方式 !== 分配方式序号.指定 && a.分配方式 !== 分配方式序号.自动) return { ok: false, error: "判合格要选分配（指定或自动）" };
     return { ok: true, 判: { 结论: 判合格, 去向: null } };
   }

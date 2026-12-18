@@ -15,8 +15,8 @@ export function 判定交(稿: 判定稿 | null | undefined): { 结论: string; 
 }
 
 /** 还差什么（null = 齐了）：合格要配指定 / 自动，不合格要配暂不分配，培育要下一步、终止要原因 */
-export function 判定还差(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean }): string | null {
-  const r = 认市场判定(true, 判定交(稿) ?? null, { 分配方式: a.分配方式 ?? -1, 下一步已填: a.下一步已填 });
+export function 判定还差(稿: 判定稿 | null | undefined, a: { 分配方式: number | undefined; 下一步已填: boolean; 原选指定给自己?: boolean }): string | null {
+  const r = 认市场判定(true, 判定交(稿) ?? null, { 分配方式: a.分配方式 ?? -1, 下一步已填: a.下一步已填, 原选指定给自己: a.原选指定给自己 });
   return r.ok ? null : r.error;
 }
 
