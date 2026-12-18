@@ -7,7 +7,6 @@ import type { requireUser } from "@/lib/auth";
 import { 我能用的分配方式, 挡分配方式, 是分配方式序号, type 分配方式序号 } from "@/lib/enterprise/dict";
 import { 放回公海 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 没设业务角色 } from "@/lib/enterprise/permissions";
 import { 标待分配 } from "@/lib/enterprise/await-assign";
 import { 待分配停线索验证 } from "./first-node-db";
@@ -49,7 +48,6 @@ function 刷新(projectId: string) {
  * 兼销售 / 销售管理的按销售算（P-转-20）、不是市场成员的，都照旧记指定分配。新建客户弹窗、建档向导、客户页新建项目共用 定分配方式 这一处
  */
 async function 市场成员选了自己(me: 我): Promise<boolean> {
-  if (!企业版()) return false;
   const org = await 读组织();
   const 角色们 = org.成员.get(me.id)?.角色们 ?? [];
   if (角色们.some((r) => r === "sales" || r === "sales_mgr")) return false;

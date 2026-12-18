@@ -85,7 +85,8 @@ function 只建(负责人: string, 项目分配?: unknown, 补: Record<string, u
   } as never;
 }
 /** 注入式时间：按当前时钟往前推一小时（不写死日历日期） */
-const 一小时前 = () => { const d = new Date(Date.now() - 3600_000); const 二 = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${二(d.getMonth() + 1)}-${二(d.getDate())} ${二(d.getHours())}:${二(d.getMinutes())}`; };
+const 固定时钟 = new Date("2026-06-15T04:00:00Z");
+const 一小时前 = () => { const d = new Date(固定时钟.getTime() - 3600_000); const 二 = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${二(d.getMonth() + 1)}-${二(d.getDate())} ${二(d.getHours())}:${二(d.getMinutes())}`; };
 const 培育of = (customerId: string) => prisma.project.findFirstOrThrow({ where: { customerId }, include: { customer: true } });
 const 记录们 = () => prisma.entLeadAssign.findMany({ orderBy: { createdAt: "asc" } });
 
@@ -378,7 +379,7 @@ describe("F-083：市场成员选指定分配、负责人留着自己 = 按暂�
     const 前 = await prisma.customer.count();
     const r = await 建档向导({
       ...(只建(渠运) as unknown as 建档向导输入),
-      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸", 定时分配: new Date(Date.now() + 3600_000 * 5).toISOString() },
+      项目: { name: "一期", amount: 0, currency: "CNY", ownerId: 渠运, 分配方式: 0, 业务线: "内贸", 定时分配: new Date(固定时钟.getTime() + 3600_000 * 5).toISOString() },
       跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: 一小时前(), 节点: "潜客培育", 明确回复: false },
     } as 建档向导输入);
     expect(r.ok).toBe(false);
@@ -391,7 +392,7 @@ describe("F-083 审后：市场判定开着，判合格 + 指定给自己 照拦
   const 合格 = { 结论: "合格" };
   beforeEach(async () => {
     await setSetting(市场判定开关key, true);
-    await setSetting(市场判定起点key, new Date(Date.now() - 86400_000).toISOString());
+    await setSetting(市场判定起点key, new Date(固定时钟.getTime() - 86400_000).toISOString());
   });
 
   it("只建客户入口：判合格 + 指定给自己 拒", async () => {
