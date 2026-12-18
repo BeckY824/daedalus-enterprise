@@ -73,7 +73,7 @@ import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
-import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 
 export type 给客户建项目输入 = {
@@ -263,7 +263,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 记录用 = 输入.仅记录用 === true && 规则.阶段.仅记录用 === true;
     if (记录用 && 落.节点 !== 仅记录用节点) return { ok: false, error: `「仅记录用」的项目停在「${仅记录用节点}」，要建在别的进程请取消勾选「仅记录用」` };
     // 首条沟通的下一步（时间 + 计划）：开了超时回收要填；仅记录用的不回收时不强制（X-147 待定 6，timeout.ts 记沟通要下一步时间）
-    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null });
+    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null }) && !(!记录用 && await 终止免下一步(me, 输入.项目.市场判定));
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
     // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）；仅记录用的不是真线索（不进统计），不判

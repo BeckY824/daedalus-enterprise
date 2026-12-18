@@ -125,7 +125,7 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     const 默认 = await 页(内贸销售, {}, 1, 100);
     expect(默认.行.some((r) => r.别线 || r.客户名 === "乙别线客户")).toBe(false);
     const 搜别 = await 页(内贸销售, { keyword: "乙别线" });
-    expect(搜别.行).toHaveLength(0);
+    expect(搜别.行.map((r) => r.客户名)).not.toContain("乙别线客户");
     expect(搜别.总数).toBe(0);
     const 搜 = await 页(内贸销售, { keyword: "乙" });
     expect(搜.行.map((r) => [r.客户名, !!r.别线])).toEqual([["乙本线客户", false]]);
@@ -173,9 +173,38 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     const c = await 公海客户({ 标签: "外贸" });
     const 占位 = await 无负责人占位Id(prisma);
     await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: "", creatorId: 占位 } });
-    expect((await 页(内贸销售, { keyword: "QZX" })).行).toHaveLength(0);
+    const 内贸QZX = await 页(内贸销售, { keyword: "QZX" }); expect(内贸QZX.行.map((r) => r.客户名)).not.toContain(c.name); expect(内贸QZX.总数).toBe(0);
     // 系统管理员（不限线）照旧搜得到
-    expect((await 页(系统管理员, { keyword: "QZX" })).行).toHaveLength(1);
+    expect((await 页(系统管理员, { keyword: "QZX" })).行.map((r) => r.客户名)).toContain(c.name);
+  });
+});
+
+describe("限线用户本线没有、公海里只剩别线：空态说清是本业务线（别线有）", () => {
+  it("只有别线客户：库里有 假、别线有 真；本线一有行就都不带别线有", async () => {
+    await 设开关(true);
+    await 公海客户({ 名: "仅别线客户", 标签: "外贸" });
+    const d = await 页(内贸销售);
+    expect(d.行.map((r) => r.客户名)).not.toContain("仅别线客户");
+    expect(d).toMatchObject({ 库里有: false, 别线有: true, 本线数: 0 });
+    // 不限线的人看到整个公海，没有这一格
+    expect(await 页(系统管理员)).not.toHaveProperty("别线有");
+    await 公海客户({ 名: "本线客户", 标签: "内贸" });
+    expect(await 页(内贸销售)).toMatchObject({ 库里有: true, 别线有: false });
+  });
+
+  it("只有别线项目行：同样别线有 真，项目名不露", async () => {
+    await 设开关(true);
+    const 占位 = await 无负责人占位Id(prisma);
+    const c = await prisma.customer.create({ data: { name: "项目客户甲", phone: "13700000001", salesOwnerId: 占位 } });
+    await prisma.project.create({ data: { name: "别线项目甲", customerId: c.id, ownerId: "", creatorId: 占位, bizLine: "外贸", pooledAt: new Date(1_700_000_000_000) } });
+    const d = await 页(内贸销售);
+    expect(d.行.map((r) => r.项目名)).not.toContain("别线项目甲");
+    expect(d).toMatchObject({ 库里有: false, 别线有: true });
+  });
+
+  it("整个公海都空：别线有 假（照旧写公海里还没有）", async () => {
+    await 设开关(true);
+    expect(await 页(内贸销售)).toMatchObject({ 库里有: false, 别线有: false });
   });
 });
 

@@ -80,6 +80,18 @@ describe("指定给自己（按暂不分配记）没写下一步：话和落格"
     const 没选 = { ...稿, 项目: { ...稿.项目, 分配方式: undefined } };
     expect(还差们(没选, true, false, 企业, false, false, false, 我).filter((x) => x.格 === "市场判定" || x.格 === "下一步计划")).toEqual([]);
   });
+  it("T-0551 向导：开了超时回收（要下一步）选终止 + 填了原因 = 不要下一步时间 / 计划；暂不分配仍要", async () => {
+    const { 还差们, 空稿 } = await import("@/app/(app)/projects/new/ProjectWizard");
+    const 企业 = { 渠道们: [], 节点们: [], 分配方式们: 们, 市场判定: true, 是市场: true } as never;
+    const 稿 = 空稿("u-me", "CNY", "PHONE");
+    const 看 = (x: ReturnType<typeof 还差们>) => x.filter((y) => y.格 === "下一步时间" || y.格 === "下一步计划").map((y) => y.格);
+    const 终止 = { ...稿, 项目: { ...稿.项目, 分配方式: 3 }, 市场判定: { 去向: "终止" as const, 原因: "客户明确不需要" } };
+    expect(看(还差们(终止, true, true, 企业, false, false, false, "u-me"))).toEqual([]);
+    const 培育 = { ...稿, 项目: { ...稿.项目, 分配方式: 3 } };
+    expect(看(还差们(培育, true, true, 企业, false, false, false, "u-me")).sort()).toEqual(["下一步时间", "下一步计划"].sort());
+    // 仅记录用的不判（不判 = true）：终止不生效，沿用必填
+    expect(看(还差们(终止, true, true, 企业, false, false, true, "u-me")).length).toBeGreaterThan(0);
+  });
   it("下拉：列表里没有暂不分配就不摆终止", () => {
     expect(市场分配选项(们.filter((x) => x.i !== 3)).map((x) => x.value)).toEqual([0, 1]);
   });

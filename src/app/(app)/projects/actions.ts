@@ -38,7 +38,7 @@ import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
 import { 登记接着建, 记已判负责人, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
-import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
@@ -207,7 +207,7 @@ export async function 建档向导(输入: 建档向导输入) {
     // 开了超时回收：项目建在线索阶段，首条跟进也得填下一步时间
     const 规则 = await 生效组织规则();
     // 下一步时间：开了超时回收必填；企业版没开也能选填（验收 #4）；不是企业版没有这格，老草稿里留着的也不认、不写，和原来一样
-    const 要下一步 = 规则.超时回收.开;
+    const 要下一步 = 规则.超时回收.开 && !(await 终止免下一步(me, 输入.项目?.市场判定)); // T-0551 终止免下一步
     const 认 = input.跟进 ? await 认跟进方式(input.跟进) : input.跟进;
     if (认 && "error" in 认) return { ok: false as const, error: 认.error };
     const 带方式 = 认 ? { ...input, 跟进: 认 } : input;
