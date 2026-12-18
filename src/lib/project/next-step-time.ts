@@ -9,6 +9,9 @@ import { 北京墙钟转时刻, 时刻转北京墙钟 } from "./time-fields";
 
 export const 默认钟点 = "08:30";
 
+/** 「进行中有下一步」的项目条件：没结局（result）、不在公海（pooledAt）、填了下一步时间。日程页「项目下一步」和客户名单「本周要跟」共用，别各写各的（F-085 审查必改 1） */
+export const 进行中有下一步 = { result: null, pooledAt: null, nextStepAt: { not: null } } as const;
+
 const 纯日期式 = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 「YYYY-MM-DD」（纯日期）→ 当天 08:30；「YYYY-MM-DD HH:mm」按北京墙钟；认不出 = null。带 Z / 偏移的串不归这里 */

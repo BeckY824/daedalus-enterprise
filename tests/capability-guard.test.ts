@@ -19,7 +19,8 @@ const 根 = path.resolve(__dirname, "..");
 // 本列（12-09）history-why-actions.ts 再 +1，故基线 1092。
 // 12-15 第 3 列合并（件3 / 件4 / 件6 / 件15 各自在飞分支新增的 企业版() 合在一起）：实测 1097，基线抬到 1097；之后迁到 能力() 再降。
 // 12-16 审后改：首页 AI 卡重名候选（T-0392，candidates.ts 2 处 + feishu-project-pick.ts 1 处）只在企业版有，语义是「企业版才有的接口」、无对应能力 key，基线 1097 → 1100。
-const 基线 = 1100;
+// 12-18 T-0558：roster-data.ts 本周要跟数据() 1 处（F-085「本周要跟」接口，语义是「企业版才有的接口」、无对应能力 key；与 weekEnabled 同条件，基线 1100 → 1101）。
+const 基线 = 1101;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

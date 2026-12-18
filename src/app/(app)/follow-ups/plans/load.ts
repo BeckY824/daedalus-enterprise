@@ -6,7 +6,7 @@ import { 带过来的客户 } from "@/lib/options";
 import { 取计划页 } from "@/lib/plans-page";
 import { 压轻 } from "@/lib/plans-light";
 import { 读每组 } from "@/lib/plans-groups";
-import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
+import { 下一步有效时刻, 下一步墙钟, 进行中有下一步 } from "@/lib/project/next-step-time";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
@@ -62,7 +62,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   const 项目下一步们 = async () => {
     if (!是企业版) return [];
     const rows = await prisma.project.findMany({
-      where: { result: null, pooledAt: null, nextStepAt: { not: null } },
+      where: { ...进行中有下一步 },
       orderBy: [{ nextStepAt: "asc" }, { id: "asc" }],
       take: 500,
       select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true },
