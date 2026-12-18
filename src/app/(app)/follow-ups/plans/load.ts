@@ -71,15 +71,22 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   const 项目下一步们 = async () => {
     if (!是企业版) return [];
     const 零点 = 北京今天零点(new Date());
-    const 取段 = (时间: object, 序: "asc" | "desc") => prisma.project.findMany({
-      where: { ...进行中有下一步, ...时间 },
+    // 客户在公海的项目不摆（P-看-03 个人视角不含公海，同 F-085「本周要跟」的 customer.pool is null），红数同口径
+    const 基 = { ...进行中有下一步, customer: { pool: { is: null } } };
+    const 取段 = (时间: object, 序: "asc" | "desc", 额外: object = {}) => prisma.project.findMany({
+      where: { ...基, ...额外, ...时间 },
       orderBy: [{ nextStepAt: 序 }, { id: 序 }],
       take: 项目下一步每段上限,
       select: { id: true, name: true, nextStepAt: true, nextStepText: true, ownerId: true },
     });
-    const [今起, 逾期] = await Promise.all([取段({ nextStepAt: { gte: 零点 } }, "asc"), 取段({ nextStepAt: { lt: 零点 } }, "desc")]);
-    const rows = [...今起, ...逾期];
-    if (今起.length >= 项目下一步每段上限 || 逾期.length >= 项目下一步每段上限) 项目总数 = await prisma.project.count({ where: { ...进行中有下一步 } });
+    // 「我的」范围另取一份我名下的（不受上面全员那段截断挤掉），按 id 去重并进来：「我的 · 逾期」项目行数 = 左栏红数
+    const [今起, 逾期, 我今起, 我逾期] = await Promise.all([
+      取段({ nextStepAt: { gte: 零点 } }, "asc"), 取段({ nextStepAt: { lt: 零点 } }, "desc"),
+      取段({ nextStepAt: { gte: 零点 } }, "asc", { ownerId: me.id }), 取段({ nextStepAt: { lt: 零点 } }, "desc", { ownerId: me.id }),
+    ]);
+    const 已有 = new Set([...今起, ...逾期].map((r) => r.id));
+    const rows = [...今起, ...逾期, ...[...我今起, ...我逾期].filter((r) => !已有.has(r.id))];
+    if (今起.length >= 项目下一步每段上限 || 逾期.length >= 项目下一步每段上限) 项目总数 = await prisma.project.count({ where: { ...基 } });
     const 名 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     // 查询已保证不在公海、没结局。一页一次问组织和切换视图，行内同步算，不按行查库
     const [进不了, 链, 跳过, org] = await Promise.all([市场进不了详情的(me.id, rows.map((r) => r.id)), 项目链接们(me, rows.map((r) => r.id)), 视图中跳过(), 权限组织()]);

@@ -462,7 +462,7 @@ export default function PlansView({
         </>
       )}
 
-      {项目下一步总数 !== undefined && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
+      {项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
       {空了 ? (
         <div className="card-soft">
           <EmptyState
@@ -622,7 +622,7 @@ function 组块({
     <section className={`plan-g${危险 ? " plan-g-warn" : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
       <div className="plan-g-h">
         <b>{名}</b>
-        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」、左栏红点同口径（各组合计 = N）；项目下一步是项目上填的下一步时间，另算，为 0 不写。
+        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」；左栏红点 = 计划和待办 + 「我的」范围的项目下一步（逾期 + 今天），项目下一步是项目上填的下一步时间，另列，为 0 不写。
             一行放不下截断，悬停看全文（全站一行 + 省略号） */}
         {共 + 项目.length > 0 && <span className="plan-g-c" title={`${名}${共 > 0 ? ` · 计划和待办 ${共}` : ""}${项目.length > 0 ? ` · 项目下一步 ${项目.length}` : ""}`}>
           {共 > 0 && <><span className="plan-g-d">·</span>计划和待办 <span className="plan-g-n">{共}</span></>}

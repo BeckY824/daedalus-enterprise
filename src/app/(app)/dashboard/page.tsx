@@ -18,6 +18,7 @@ import { 读对话 } from "./threads";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒 } from "@/lib/reminders-db";
+import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 自定产品名 } from "@/lib/enterprise/brand";
@@ -232,14 +233,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const 就我一个人 = (await 唯一负责人()) !== null;
   const parts: string[] = [];
-  const 今天要跟 = 要跟.逾期 + 要跟.今天;
   const 没做完 = myPlans + 没做完的待办;
   parts.push(
-    今天要跟 > 0
-      ? `今天要跟 ${今天要跟} 条${要跟.逾期 ? `（${要跟.逾期} 条已逾期）` : ""}`
-      : 没做完 > 0
+    今天要跟句(要跟) ??
+      (没做完 > 0
         ? `有 ${没做完} 条没做完的计划和待办`
-        : "今天没有要跟的",
+        : "今天没有要跟的"),
   );
   if (mine.total > 0) parts.push(`${mine.total} 位${b.customer}正在被遗忘`);
   if (myLast?.customer) parts.push(`上次跟的是${公海名打码(客户显名(myLast.customer), !!myLast.customer.pool)}`);
