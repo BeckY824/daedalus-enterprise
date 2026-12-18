@@ -90,7 +90,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
 export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 默认页签: "全部" | "我的" }> {
   const me = await requireUser();
   // 业务员（带范围）先用裸 SQL 挑出那 50 位的编号再按编号取，免得范围那句 OR 把客户表整张扫两遍（lib/scope-sql.ts）
-  const 企业 = 企业版();
+  const 企业 = 企业版名单();
   /*
     公海不进这张名单（P-看-03「公海只在公海页签出现」，11-11 实点：总数和「全部」混进公海、「我的」从 50 位里筛成空）：
     总数 = 客户列表「客户」页签那个数（lib/pool-db.ts 客户页签数 的非公海；这里直接数非公海（scope-sql 看得到的非公海数），不数公海那头：
@@ -139,17 +139,23 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   };
 }
 
+/** 名单里「本周要跟」等企业版功能开不开：名单数据（weekEnabled）和本周接口共用这一处，门控同源、不另增 企业版() 调用点（capability-guard 基线不动） */
+export function 企业版名单(): boolean {
+  return 企业版();
+}
+
 /**
  * 企业版「本周要跟」：点「本周」页签时才拉（/api/roster/customers?week=1），不挂在每次进详情的请求上（F-085 审查必改 3）。
- * 候选 = 客户计划 ∪ 能看的进行中项目下一步（截止 = 现在 + 8 天，比 7 天放宽一天，页面再精确筛）：
+ * 候选 = 客户计划 ∪ 能看的进行中项目下一步（截止 = 北京今天零点 + 8 天，页面再精确筛）：
  * 先「北京今天 00:00 起」按截止升序、再逾期按降序（排候选），项目每段取 项目候选上限；项目查询排除公海客户（占名额）。
  * 客户先只取 id（按列表条件过滤、保序），weekTotal = 可见候选总数；再截前 本周要跟上限 位取整行
  */
 export async function 本周要跟数据(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number }> {
   const me = await requireUser();
-  // 不另判企业版：只有企业版的名单会带 weekEnabled 来拉；别的版本直接调也只回自己看得到的客户（范围走带限定的 prisma / 列表条件）
+  // 门控与 weekEnabled 同源（企业版名单()）：非企业版直接调也不扫表，回空
+  if (!企业版名单()) return { weekRows: [], weekTotal: 0 };
   const 零点 = 北京今天零点(现在);
-  const 截止 = new Date(现在.getTime() + 8 * 86_400_000);
+  const 截止 = new Date(零点.getTime() + 8 * 86_400_000); // 北京今天零点 + 8 天 = 第 7 天（含今天共 8 个自然日）末，与页面「今天 + 7 天 23:59」同口径
   const 今起 = (k: "plannedAt" | "nextStepAt") => ({ [k]: { gte: 零点, lt: 截止 } });
   const 逾期 = (k: "plannedAt" | "nextStepAt") => ({ [k]: { lt: 零点 } });
   const 计划查 = (时间: object, 序: "asc" | "desc") => prisma.followPlan.findMany({ where: { done: false, ...时间 }, orderBy: { plannedAt: 序 }, select: { customerId: true, plannedAt: true }, take: 项目候选上限 });

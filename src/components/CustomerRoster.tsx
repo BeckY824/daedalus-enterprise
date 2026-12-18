@@ -25,6 +25,7 @@ import { RowLink } from "@/components/ui";
 import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
 import SegTabs from "@/components/SegTabs";
 import { 合并本周候选, 本周说明 } from "@/lib/roster-week";
+import { use本周拉取, 本周空态文案 } from "@/lib/roster-week-fetch";
 
 export type CustomerRosterData = {
   total: number;
@@ -120,16 +121,7 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   const 七天后 = dayjs().add(7, "day").endOf("day");
   const 当前页签 = 页签 === "我的" && !有别人的 ? "全部" : 页签;
   // 「本周要跟」：点开「本周」页签时才拉服务端另取的那份（最多 200 位 + 总数）；候选 = 全部 + 我的 + 它，按 id 去重（审查必改 2、3）
-  const [周, set周] = useState<{ weekRows: CustomerRosterData["rows"]; weekTotal: number } | null>(null);
-  useEffect(() => {
-    if (当前页签 !== "本周" || !data.weekEnabled) return;
-    let 作废 = false;
-    fetch("/api/roster/customers?week=1", { cache: "no-store", headers: { accept: "application/json" } })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((j) => { if (!作废 && j && Array.isArray(j.weekRows)) set周(j); })
-      .catch(() => {});
-    return () => { 作废 = true; };
-  }, [当前页签, data.weekEnabled]);
+  const { 周, 状态: 周状态, 重试: 重拉本周 } = use本周拉取<CustomerRosterData["rows"][number]>(当前页签 === "本周" && Boolean(data.weekEnabled), data);
   const 本周候选 = useMemo(() => 合并本周候选(rows, 我的rows, 周 ? 搜名单(周.weekRows, q) : null), [rows, 我的rows, 周, q]);
   const 页签里 = useMemo(
     () =>
@@ -145,8 +137,8 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   /* 设计语言 D2 · M2-a / 规范 M2-7：「这里只有最近 50 位…」只在「全部」「我的」写（我的那句是 11-18 第 12 题对齐的数）；
      「本周要跟」是在这 50 位里再筛，写「本周要跟就这 N 位」。名单没摆全（客户多于 50 位）时如实说是「最近 50 位里」的 */
   const 本周句 =
-    当前页签 === "本周" && !q.trim()
-      ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: !!周 || !data.weekEnabled })
+    当前页签 === "本周" && !q.trim() && !(data.weekEnabled && 周状态 !== "好了") // 没拉到之前不下「就这 N 位」的结论
+      ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: 周状态 === "好了" || !data.weekEnabled })
       : null;
   const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length });
   const 分组 = !q.trim();
@@ -307,7 +299,11 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
             {q
               ? "这 50 位里没有，回车去全量里搜"
               : 当前页签 === "本周"
-                ? "这一周没有排好的跟进"
+                ? 本周空态文案(Boolean(data.weekEnabled), 周状态) === null
+                  ? "这一周没有排好的跟进"
+                  : 周状态 === "失败"
+                    ? <button type="button" className="pane-retry" onClick={重拉本周}>{本周空态文案(true, 周状态)}</button>
+                    : 本周空态文案(true, 周状态)
                 : 当前页签 === "我的"
                   ? `名下还没有${b.customer}`
                   : /* 一条都没有 ≠ 搜完没有。空库时说「没搜到」是句错话 */
