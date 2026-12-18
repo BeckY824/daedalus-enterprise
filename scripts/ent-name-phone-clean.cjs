@@ -130,7 +130,7 @@ function 收了标签(原, 要删) {
   return false;
 }
 
-const 写组 = (g) => g === "删" || g === "补" || g === "微信";
+const 写组 = (g) => g === "删" || g === "补" || g === "微信" || g === "项"; // 项 = 客户名已没有号、只清名下项目名里的号（E-1438 后补：号属于本客户名下；只在 --with-projects 时出现）
 const 添备注 = (旧, 号) => ((旧 ?? "").split("\n").some((l) => l.trim() === 备注行(号)) ? 旧 : 旧 ? `${旧}\n${备注行(号)}` : 备注行(号));
 
 function main(argv, env, 现在 = () => Date.now()) {
@@ -307,6 +307,22 @@ function main(argv, env, 现在 = () => Date.now()) {
       if (跳过.has(Number(c.customerNo))) { 组 = "跳"; 统计.跳过++; }
       行.push({ id: c.id, 组, 旧名: c.name, 新名, 旧简称: c.shortName ?? null, 新简称, 旧备注: c.remark ?? null, 没有: 补手机, 微信待, 已有, 联系, 号们, 项目: [], 联系名: [], 新备注清: null, 提示: [], 疑似微信: 疑.length > 0, 无字, 整串存过: (串) => 整串存过(c.id, 联系, 串) });
     }
+    // 组 项：客户名已清、名下项目名里还带着本客户名下的号（号在联系人 / 联系方式 / 备注里）→ 只清项目名，客户名不动；号不属于本客户的不动、只计数
+    统计.项目号不在名下 = 0; 统计.项客户 = 0;
+    if (带项目) {
+      const 范围ids = new Set(范围.map((c) => c.id)), 客户表 = new Map(在.map((c) => [c.id, c])), 项带号 = new Map();
+      for (const p of d.prepare("select id, name, customerId from Project where deletedAt is null").all()) if (取号(p.name).length) (项带号.get(p.customerId) ?? 项带号.set(p.customerId, []).get(p.customerId)).push(p);
+      for (const [cid, ps] of 项带号) {
+        if (范围ids.has(cid)) continue;
+        const c = 客户表.get(cid); if (!c) continue;
+        const 联系 = 联系们(cid), 有 = 名下号(cid, 联系);
+        for (const n of 取号(c.remark)) 有.add(n);
+        const 号们 = [...new Set(ps.flatMap((p) => 取号(p.name)))].filter((n) => 有.has(n));
+        if (!号们.length) { 统计.项目号不在名下++; continue; }
+        统计.项客户++;
+        行.push({ id: c.id, 组: 跳过.has(Number(c.customerNo)) ? "跳" : "项", 旧名: c.name, 新名: c.name, 旧简称: c.shortName ?? null, 新简称: null, 旧备注: c.remark ?? null, 没有: [], 微信待: [], 已有: 号们, 联系, 号们, 项目: [], 联系名: [], 新备注清: null, 提示: [], 疑似微信: false, 无字: 字母无意义.includes(Number(c.customerNo)), 整串存过: (串) => 整串存过(cid, 联系, 串) });
+      }
+    }
     // 同一批里两位客户带同一整串：谁的说不准，两位都不动、单列（应用里同一个微信号只能挂一位客户）
     const 键数 = new Map();
     for (const x of 行) if (x.组 === "微信") for (const k of new Set(x.微信待.map((t) => t.键))) 键数.set(k, (键数.get(k) ?? 0) + 1);
@@ -316,7 +332,7 @@ function main(argv, env, 现在 = () => Date.now()) {
     const 在用名 = new Map();
     for (const c of 在) { const k = String(c.name).trim(); (在用名.get(k) ?? 在用名.set(k, []).get(k)).push(c.id); }
     const 新名数 = new Map();
-    for (const x of 行) if (写组(x.组)) 新名数.set(x.新名.trim(), (新名数.get(x.新名.trim()) ?? 0) + 1);
+    for (const x of 行) if (写组(x.组) && x.组 !== "项") 新名数.set(x.新名.trim(), (新名数.get(x.新名.trim()) ?? 0) + 1);
     for (const x of 行) {
       if (x.疑似微信) { x.提示.push("疑似微信号"); 统计.疑微信++; }
       if (!写组(x.组)) continue;
@@ -325,9 +341,10 @@ function main(argv, env, 现在 = () => Date.now()) {
       const 键们 = new Set(x.微信待.map((t) => t.键)), 可去 = (文) => 疑似微信串们(文, x.号们, x.无字).every((k) => 键们.has(k) || x.整串存过(k));
       x.项目 = d.prepare("select id, name from Project where customerId=? and deletedAt is null").all(x.id).filter((p) => 取号(p.name).some((n) => x.号们.includes(n))).map((p) => { const 疑 = !可去(p.name); return { id: p.id, 客户: x.id, 旧名: p.name, 新名: 疑 ? p.name : 去号(p.name, x.号们, true), 疑微信: 疑 }; });
       if (x.项目.length) { 统计.项目带号 += x.项目.length; 统计.项目客户++; for (const p of x.项目) { if (p.疑微信) 统计.项目疑微信不动++; else if (字数(p.新名) < 2) { p.短 = true; 统计.项目太短++; } else 统计.项目可改++; } }
-      const 联系人们 = d.prepare("select id, name from Contact where customerId=? and deletedAt is null").all(x.id).filter((t) => 取号(t.name).some((n) => x.号们.includes(n)));
+      if (x.组 === "项") x.提示.push("只改项目名");
+      const 联系人们 = x.组 === "项" ? [] : d.prepare("select id, name from Contact where customerId=? and deletedAt is null").all(x.id).filter((t) => 取号(t.name).some((n) => x.号们.includes(n)));
       if (联系人们.length) 统计.联系人名带号++;
-      const 备注带 = 取号(x.旧备注).some((n) => x.号们.includes(n));
+      const 备注带 = x.组 !== "项" && 取号(x.旧备注).some((n) => x.号们.includes(n));
       if (备注带) 统计.备注带号++;
       // --with-contacts-remarks：清后为空 / 太短的不动单列；里面还有没存过的「字母 + 号」整串的不动单列（页面上找不回来）
       for (const t of 联系人们) {
@@ -338,11 +355,13 @@ function main(argv, env, 现在 = () => Date.now()) {
         const 新 = 去号留字(x.旧备注, x.号们);
         if (!可去(x.旧备注)) 统计.备注疑微信不动++; else if (字数(新) < 1) 统计.备注清后空++; else { 统计.备注可改++; x.新备注清 = 新; }
       }
-      if ((在用名.get(x.新名.trim()) ?? []).some((i) => i !== x.id) || 新名数.get(x.新名.trim()) > 1) { x.提示.push("同名"); 统计.同名++; }
-      if (收了标签(x.旧名, x.号们)) { x.提示.push("收标签"); 统计.收标签++; }
-      if (留标签正则.test(x.新名)) { x.提示.push("留标签"); 统计.留标签++; }
-      if (杂符正则.test(x.新名)) { x.提示.push("杂符"); 统计.杂符++; }
+      if (x.组 !== "项" && (在用名.get(x.新名.trim()) ?? []).some((i) => i !== x.id) || 新名数.get(x.新名.trim()) > 1) { x.提示.push("同名"); 统计.同名++; }
+      if (x.组 !== "项" && 收了标签(x.旧名, x.号们)) { x.提示.push("收标签"); 统计.收标签++; }
+      if (x.组 !== "项" && 留标签正则.test(x.新名)) { x.提示.push("留标签"); 统计.留标签++; }
+      if (x.组 !== "项" && 杂符正则.test(x.新名)) { x.提示.push("杂符"); 统计.杂符++; }
     }
+    // 组 项：名下项目名没有一个能改的（都是疑微信 / 去号后不足 2 字）→ 不进名单（否则写后永远再空跑出来）
+    for (let i = 行.length - 1; i >= 0; i--) if (行[i].组 === "项" && !行[i].项目.some((p) => !p.疑微信 && !p.短)) { 行.splice(i, 1); 统计.项客户--; }
     行.sort((a, b) => (a.id < b.id ? -1 : 1));
     return { 行, 统计 };
   };
@@ -359,7 +378,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       const [id, 组, 新名j, 新简j = ""] = l.split("\t");
       let 新名, 新简称 = null;
       try { 新名 = JSON.parse(新名j); if (新简j) 新简称 = JSON.parse(新简j); } catch { return { 错: "名单文件格式不对（新名要是 JSON 串）" }; }
-      if (!id || !["删", "补", "微信", "撞", "无联系人", "短", "格式", "跳"].includes(组) || typeof 新名 !== "string" || 见.has(id)) return { 错: "名单文件格式不对（id、组、新名，id 不重复）" };
+      if (!id || !["删", "补", "微信", "项", "撞", "无联系人", "短", "格式", "跳"].includes(组) || typeof 新名 !== "string" || 见.has(id)) return { 错: "名单文件格式不对（id、组、新名，id 不重复）" };
       见.add(id);
       行.push({ id, 组, 新名, 新简称 });
     }
@@ -368,7 +387,7 @@ function main(argv, env, 现在 = () => Date.now()) {
 
   const o = 现算();
   const 数 = (g) => o.行.filter((x) => x.组 === g).length;
-  const 能写 = 数("删") + 数("补"), 能写微信 = 数("微信");
+  const 能写 = 数("删") + 数("补") + 数("项"), 能写微信 = 数("微信");
 
   if (!写) {
     console.log([
@@ -385,7 +404,8 @@ function main(argv, env, 现在 = () => Date.now()) {
       `去号后和别的客户（或本批别的人）同名 ${o.统计.同名} 位；名字里还留着「微信 / 手机 / 电话 / 联系」字样（夹在别的文字里、没自动收）${o.统计.留标签} 位；去号后首尾剩杂符 ${o.统计.杂符} 位；紧贴的标签收掉了的（收标签）${o.统计.收标签} 位 —— 名单第 6 列标着，写前人看一眼`,
       `联系人姓名 / 备注（要写的里；--with-contacts-remarks ${带联系备注 ? "已带" : "没带，只数不改"}）：联系人姓名可改 ${o.统计.联系名可改} 位（清后不足 2 字不动 ${o.统计.联系名太短}、含没存过的微信串不动 ${o.统计.联系名疑微信不动}）；备注可改 ${o.统计.备注可改} 位（清后为空不动 ${o.统计.备注清后空}、含没存过的微信串不动 ${o.统计.备注疑微信不动}）${带联系备注 ? `；写时带 --with-contacts-remarks --expect-contact-names ${o.统计.联系名可改} --expect-remarks ${o.统计.备注可改}` : ""}`,
       ...(带项目 ? [`--with-projects：要改的项目名 ${o.统计.项目可改} 个（去号后不足 2 字、不动 ${o.统计.项目太短} 个）；写时带 --with-projects --expect-projects ${o.统计.项目可改}`] : []),
-      `其中 删 + 补 ${能写} 位、微信 ${能写微信} 位`,
+      `项 客户名已清、只清名下项目名里本客户的号（客户名不动，不计入「已写 N 位」）：${数("项")} 位；名下项目名带号但号不属于这位客户、不动 ${o.统计.项目号不在名下} 个客户`,
+      `其中 删 + 补 + 项 ${能写} 位、微信 ${能写微信} 位`,
       `合计要写 ${能写 + 能写微信} 位`,
     ].join("\n"));
     const 清单 = 值("--list-out");
@@ -437,7 +457,18 @@ function main(argv, env, 现在 = () => Date.now()) {
     const 批次 = `namephone-${北京(T)}-${randomBytes(3).toString("hex")}`;
     const 写了 = [], 项目写了 = [];
     let 并发跳过 = 0, 项目并发跳过 = 0, 项目太短 = 0, 微信写 = 0, 联名写 = 0, 备注写 = 0;
+    const 写项目 = (x) => {
+      if (!带项目) return;
+      for (const p of x.项目) {
+        if (p.疑微信) continue;
+        if (p.短) { 项目太短++; continue; }
+        if (Number(d.prepare("update Project set name=? where id=? and name=? and deletedAt is null").run(p.新名, p.id, p.旧名).changes) !== 1) { 项目并发跳过++; continue; }
+        记日志(T, op, 批次, x.id, `修改项目名称：去掉手机号（${取号(p.旧名).map(掩).join("、")}）`, { 字段: "项目名称", 原值: p.旧名.replace(new RegExp(号正则源, "g"), (m, g) => 掩(数字(g).slice(-11))), 新值: p.新名, 说明: "项目名里的手机号清掉（E-1279）" }, p.id);
+        项目写了.push({ id: p.id, 客户: x.id, 旧名: p.旧名, 新名: p.新名 });
+      }
+    };
     for (const x of 待写) {
+      if (x.组 === "项") { 写项目(x); continue; }
       const 清后备注 = 带联系备注 && x.新备注清 != null ? x.新备注清 : x.旧备注;
       const 新备注 = 缺 === "remark" && x.没有.length ? x.没有.reduce((acc, n) => 添备注(acc, n), 清后备注) : 清后备注;
       const c = d.prepare("update Customer set name=?, shortName=?, remark=? where id=? and deletedAt is null and name=? and coalesce(shortName,'')=? and coalesce(remark,'')=?")
@@ -473,15 +504,7 @@ function main(argv, env, 现在 = () => Date.now()) {
       const 掩旧名 = x.旧名.replace(new RegExp(号正则源, "g"), (m, g) => 掩(数字(g).slice(-11)));
       const 做了 = [`名称去掉手机号（${取号(x.旧名).map(掩).join("、")}）`, ...(x.新简称 != null ? ["简称同步去号"] : []), ...(x.组 === "微信" ? [`联系方式新增微信（${x.微信待.map((t) => t.字母 + 掩(t.号)).join("、")}）`] : []), ...(联系名写.length ? [`联系人姓名去号 ${联系名写.length} 位`] : []), ...(带联系备注 && x.新备注清 != null ? ["备注去号"] : []), ...(x.没有.length ? [缺 === "contact" ? `联系方式新增手机号（${x.没有.map(掩).join("、")}）` : `备注追加电话（${x.没有.map(掩).join("、")}）`] : [])];
       记日志(T, op, 批次, x.id, `修改客户「${x.新名}」：${做了.join("；")}`, { 字段: "名称", 原值: 掩旧名, 新值: x.新名, 处理: x.组 === "微信" ? "补微信" : x.组 === "补" ? 缺 : "号已在名下", 说明: "名字里的手机号清掉（E-1279）" });
-      if (带项目) {
-        for (const p of x.项目) {
-          if (p.疑微信) continue;
-          if (p.短) { 项目太短++; continue; }
-          if (Number(d.prepare("update Project set name=? where id=? and name=? and deletedAt is null").run(p.新名, p.id, p.旧名).changes) !== 1) { 项目并发跳过++; continue; }
-          记日志(T, op, 批次, x.id, `修改项目名称：去掉手机号（${取号(p.旧名).map(掩).join("、")}）`, { 字段: "项目名称", 原值: p.旧名.replace(new RegExp(号正则源, "g"), (m, g) => 掩(数字(g).slice(-11))), 新值: p.新名, 说明: "项目名里的手机号清掉（E-1279）" }, p.id);
-          项目写了.push({ id: p.id, 客户: x.id, 旧名: p.旧名, 新名: p.新名 });
-        }
-      }
+      写项目(x);
       写了.push({ id: x.id, 旧名: x.旧名, 新名: x.新名, 旧简称: x.旧简称, 新简称: x.新简称 ?? x.旧简称, 旧备注: x.旧备注, 新备注, 加的子表, 补电话格, 补微信格, 联系名: 联系名写 });
     }
     for (const w of 写了) for (const t of w.联系名) if (!d.prepare("select 1 from Contact where id=? and name=?").get(t.id, t.新名)) throw new Error("回读：联系人姓名现值不对");

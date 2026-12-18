@@ -517,4 +517,25 @@ describe("脚本读写（合成库）", () => {
     expect(查<{ wechat: string | null }>("select wechat from Contact where id='kc15'")[0].wechat).toBe("wx13800000015");
     expect(查<{ wechat: string | null }>("select wechat from Contact where id='kc16'")[0].wechat).toBeNull();
   });
+
+  it("组 项（客户名已清、只剩项目名带号）：号属于本客户 → 只改项目名、客户名不动、可撤回；号不属于本客户不动；写后再空跑为 0", () => {
+    加客("c61", 61, "孙六十一 13800000061", null, "13800000061");
+    加客("c62", 62, "周六十二", null, "13800000062"); // 名字已清
+    改("insert into Project(id,name,customerId) values('p61','六十二项目 13800000062','c62'),('p62','别人的 13800000099','c62')");
+    const f = path.join(目录, "list61.tsv");
+    日志 = [];
+    expect(跑(["--missing", "remark", "--with-projects", "--list-out", f])).toBe(0);
+    expect(读行(f)["c62"][1]).toBe("项");
+    expect(全部()).toMatch(/只清名下项目名里本客户的号.*：1 位；名下项目名带号但号不属于这位客户、不动 0 个客户/);
+    const n = Object.values(读行(f)).filter((c) => c[1] === "删" || c[1] === "补" || c[1] === "项").length;
+    expect(写(f, n, "remark", ["--with-projects", "--expect-projects", "3"])).toBe(0);
+    expect(查<{ name: string }>("select name from Customer where id='c62'")[0].name).toBe("周六十二");
+    expect(查<{ name: string }>("select name from Project where id='p61'")[0].name).toBe("六十二项目");
+    expect(查<{ name: string }>("select name from Project where id='p62'")[0].name).toBe("别人的 13800000099");
+    日志 = [];
+    expect(跑(["--missing", "remark", "--with-projects"])).toBe(0);
+    expect(全部()).toMatch(/合计要写 0 位/);
+    expect(跑(["--undo", 回, "--operator", "op"], { CONFIRM: "yes" })).toBe(0);
+    expect(查<{ name: string }>("select name from Project where id='p61'")[0].name).toBe("六十二项目 13800000062");
+  });
 });
