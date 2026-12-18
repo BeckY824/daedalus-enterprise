@@ -9,6 +9,7 @@ import { 截止说法 } from "@/lib/deadline";
 import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
 import type { 项目下一步 } from "./PlansView";
 
+const 标签样式 = { margin: 0 } as const;
 const 图标样式 = { width: 24, display: "inline-flex", justifyContent: "center", color: "var(--text-muted)" } as const;
 const 客户名样式 = { minWidth: 0, overflowWrap: "anywhere" } as const;
 
@@ -24,7 +25,7 @@ export default function PlansProjectGroup({ 项目, 看全部, 只有我, 存下
             <span className="plan-row-t">{x.下一步 || "下一步"}</span>
             <span className="plan-row-s">
               {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <RowLink href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</RowLink>}
-              <Tag style={{ margin: 0 }}>来自项目</Tag>
+              <Tag style={标签样式}>来自项目</Tag>
             </span>
           </span>
           {!只有我 && 看全部 && <UserCell name={x.ownerName} size={22} />}
