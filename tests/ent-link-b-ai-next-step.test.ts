@@ -133,7 +133,7 @@ describe("T-0561 get_my_plans 补项目下一步", () => {
     await 建("企业版才有", 3 * 小时);
     delete process.env.CRM_ENTERPRISE;
     忘掉企业版范围();
-    const r = await 取AI项目下一步({ 我: "lka_a", now: 现在, ownerId: "lka_a" });
+    const r = await 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, ownerId: "lka_a" });
     expect(r).toEqual({ 今起: [], 逾期: [], 今起数: 0, 逾期数: 0 });
     process.env.CRM_ENTERPRISE = "1";
     忘掉企业版范围();
@@ -163,10 +163,10 @@ describe("T-0561 智能总结（客户页简报）取这位客户名下的项目
     await 清项目();
     await raw.project.create({ data: { name: "A客户项目", customerId: 客户A, ownerId: "lka_a", creatorId: "lka_a", nextStepAt: new Date(零点.getTime() + 2 * 小时), nextStepText: "约签 13800005601" } });
     await 建("B客户项目", 2 * 小时, { owner: "lka_b", customerId: 客户B });
-    const r = await 以("lka_a", () => 取AI项目下一步({ 我: "lka_a", now: 现在, customerId: 客户A, 脱敏: (s) => (s ? s.replace(/\d{11}/g, "***") : s) }));
+    const r = await 以("lka_a", () => 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, customerId: 客户A, 脱敏: (s) => (s ? s.replace(/\d{11}/g, "***") : s) }));
     expect(项目下一步合起来(r).map((x) => [x.项目, x.下一步])).toEqual([["A客户项目", "约签 ***"]]);
     // 看不到的客户：带限定的 prisma 挡掉
-    const 别 = await 以("lka_a", () => 取AI项目下一步({ 我: "lka_a", now: 现在, customerId: 客户B }));
+    const 别 = await 以("lka_a", () => 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, customerId: 客户B }));
     expect(项目下一步合起来(别)).toEqual([]);
   });
 });
@@ -180,13 +180,13 @@ describe("T-0561 与日程页同口径对拍", () => {
     const 今 = 零点.getTime();
     const 页今起 = (页.项目下一步 ?? []).filter((x) => new Date(x.有效时刻!).getTime() >= 今 - 0 && !x.项目名.startsWith("Q2-"));
     const 页逾期 = (页.项目下一步 ?? []).filter((x) => x.项目名.startsWith("Q2-"));
-    const ai = await 以("lka_admin", () => 取AI项目下一步({ 我: "lka_admin", now: 现在 }));
+    const ai = await 以("lka_admin", () => 取AI项目下一步({ 我: { id: "lka_admin" }, now: 现在 }));
     expect(ai.今起.map((x) => x.projectId)).toEqual(页今起.slice(0, 10).map((x) => x.id));
     expect(ai.逾期.map((x) => x.projectId)).toEqual(页逾期.slice(0, 10).map((x) => x.id));
     expect(ai.今起数).toBe(页今起.length);
     expect(ai.逾期数).toBe(页逾期.length);
     // 红数口径：lka_a 名下逾期数 = 角标
-    const 我 = await 以("lka_a", () => 取AI项目下一步({ 我: "lka_a", now: 现在, ownerId: "lka_a" }));
+    const 我 = await 以("lka_a", () => 取AI项目下一步({ 我: { id: "lka_a" }, now: 现在, ownerId: "lka_a" }));
     expect(我.逾期数).toBe(14);
     expect(我.今起数).toBe(25);
   });

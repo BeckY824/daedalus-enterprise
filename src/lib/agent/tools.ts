@@ -731,7 +731,7 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       if (args.scope !== undefined && args.scope !== "mine" && args.scope !== "team") return { summary: "范围不正确", data: { error: "scope只能是mine或team" } };
       const team = args.scope === "team";
-      const [page, 项目] = await Promise.all([loadWatchlistPage(dayjs(), team ? {} : { ownerId: ctx.userId }, 0, 12), 取AI项目下一步({ 我: ctx.userId, now: new Date(), ...(team ? {} : { ownerId: ctx.userId }), 只逾期: true })]);
+      const [page, 项目] = await Promise.all([loadWatchlistPage(dayjs(), team ? {} : { ownerId: ctx.userId }, 0, 12), 取AI项目下一步({ 我: await 读我(ctx.userId), now: new Date(), ...(team ? {} : { ownerId: ctx.userId }), 只逾期: true })]);
       return { summary: `${team ? "当前可见团队" : "我名下"}共 ${page.total} 位，显示 ${page.items.length} 位${项目.逾期数 ? `；另有 ${项目.逾期数} 个项目的下一步已逾期` : ""}`, data: {
         范围: team ? "当前权限内团队" : "我名下", 总数: page.total, 显示: page.items.length, ...(项目.逾期数 ? { 项目下一步逾期: { 总数: 项目.逾期数, 最近逾期: 项目.逾期 } } : {}),
         items: page.items.map((w) => ({ customerId: w.customerId, name: w.customerName, owner: w.ownerName, reason: w.reason })),
@@ -763,7 +763,7 @@ export const TOOLS: Tool[] = [
         prisma.followPlan.count({ where: { done: false, ownerId: ctx.userId } }),
         prisma.task.count({ where: { done: false, ownerId: ctx.userId } }),
         数逾期跟进(prisma, { ownerId: ctx.userId }),
-        取AI项目下一步({ 我: ctx.userId, now: new Date(), ownerId: ctx.userId }),
+        取AI项目下一步({ 我: await 读我(ctx.userId), now: new Date(), ownerId: ctx.userId }),
       ]);
       const data = {
         项目下一步: 项目下一步合起来(项目),
@@ -772,7 +772,7 @@ export const TOOLS: Tool[] = [
         ...(计划数 > plans.length || 待办数 > tasks.length || 项目.今起数 > 项目.今起.length || 项目.逾期数 > 项目.逾期.length ? { 说明: "下面只列了最早的各 10 条，条数以 summary 为准；项目下一步先列今天起（时间早的在前）再列逾期（最近逾期的在前）" } : {}),
       };
       const 段 = [计划数 && `${计划数} 条计划`, 待办数 && `${待办数} 条待办`, 项目.今起数 + 项目.逾期数 && `${项目.今起数 + 项目.逾期数} 个项目有下一步（其中 ${项目.逾期数} 个已逾期）`].filter(Boolean).join("、");
-      return { summary: 段 ? `${段}${逾期数 ? `，其中 ${逾期数} 条已逾期` : ""}` : "手上没有没做完的", data };
+      return { summary: 段 ? `${段}${逾期数 ? `，其中计划和待办里 ${逾期数} 条已逾期` : ""}` : "手上没有没做完的", data };
     },
   },
   /*
