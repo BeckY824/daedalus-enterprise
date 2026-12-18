@@ -37,6 +37,9 @@ export async function 读组织于(db: 库): Promise<组织> {
   org.线索分配开着 = 开关值开着(await 设(规则.线索分配.key));
   org.新建限角色开着 = 开关值开着(await 设(新建限角色开关key));
   填教练范围(org, 开关值开着(await 设(教练范围开关key)), await 设(教练范围名单key));
+  // 已结项转手要带上：点评进展提醒（review-progress-notice.ts）、写节点（node-write）都拿这份 org 判教练看不看得到已结项目。
+  // 读用传进来的 db（事务里是 tx，不换全局 prisma：事务占着单连接）；事务内读到的若随后回滚，缓存最多 3 秒内被轻指纹复查纠正
+  if (要读已结项转手(org)) org.已结项转手 = await 取已结项转手(db as unknown as Parameters<typeof 取已结项转手>[0], 名单里的人们(org));
   return org;
 }
 

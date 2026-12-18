@@ -155,8 +155,8 @@ const 刷新中 = () => (g.__企业范围刷新 ??= new Map());
 function 清本进程() {
   g.__企业范围 = undefined;
   g.__企业范围刷新 = undefined;
-  // 兼教练可见号码的 3 秒缓存（coach-union-phone.ts）、已结项转手缓存（T-0550）跟范围一起清：组织、规则、人员改了别等它过期
-  (globalThis as unknown as { __兼教练号码缓存?: Map<string, unknown> }).__兼教练号码缓存?.clear(); 忘掉已结项转手缓存();
+  (globalThis as unknown as { __兼教练号码缓存?: Map<string, unknown> }).__兼教练号码缓存?.clear();
+  忘掉已结项转手缓存();
 }
 
 /**
