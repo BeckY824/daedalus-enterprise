@@ -16,9 +16,9 @@ let browser: Browser; let bundle: string;
 beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';
-    import {use本周拉取, 本周空态文案} from '@/lib/roster-week-fetch';
+    import {useWeekFetch, 本周空态文案} from '@/lib/roster-week-fetch';
     function 页({开, data}){
-      const {周, 状态, 重试} = use本周拉取(开, data);
+      const {周, 状态, 重试} = useWeekFetch(开, data);
       const 文案 = 本周空态文案(true, 状态);
       const 空 = (周 ? 周.weekRows.length : 0) === 0;
       return <div><i id="s">{状态}</i>{空 && (文案 === null ? <p id="e">这一周没有排好的跟进</p> : 状态 === '失败' ? <button id="e" onClick={重试}>{文案}</button> : <p id="e">{文案}</p>)}</div>
