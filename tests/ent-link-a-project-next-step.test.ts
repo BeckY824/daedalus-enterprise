@@ -32,6 +32,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 数角标, 数提醒, 照数 } from "@/lib/reminders-db";
+import { 今天要跟句 } from "@/lib/follow-sentence";
 import { 北京今天零点 } from "@/lib/roster-week";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 
@@ -90,9 +91,9 @@ describe("T-0560 红数 / 角标补算项目下一步", () => {
     await 建("别人的", 2 * 小时, { owner: "lka_b", customerId: 客户B });
     const 数 = await 以("lka_a", () => 数角标("lka_a", false, 现在));
     expect(数).toMatchObject({ 逾期: 2, 今天: 2 });
-    expect(await 以("lka_a", () => 数提醒("lka_a", 现在))).toEqual({ 逾期: 2, 今天: 2 });
+    expect(await 以("lka_a", () => 数提醒("lka_a", 现在))).toEqual({ 逾期: 2, 今天: 2, 项目: 4 });
     // 老写法（带限定的 count）与一句 SQL 同数
-    expect(await 以("lka_a", () => 照数("lka_a", 现在))).toEqual({ 逾期: 2, 今天: 2 });
+    expect(await 以("lka_a", () => 照数("lka_a", 现在))).toEqual({ 逾期: 2, 今天: 2, 项目: 4 });
     // 另一个钟：08:30 之后，00:00 的老数据照样是今天（日历日口径），不会因为过了 08:30 变逾期
     const 晚 = new Date(现在.getTime() + 3 * 小时);
     expect(await 以("lka_a", () => 数角标("lka_a", false, 晚))).toMatchObject({ 逾期: 2, 今天: 2 });
@@ -108,6 +109,62 @@ describe("T-0560 红数 / 角标补算项目下一步", () => {
     const 红 = await 以("lka_a", () => 数角标("lka_a", false, 现在));
     expect({ 逾期, 今天 }).toEqual({ 逾期: 红.逾期, 今天: 红.今天 });
     expect(我的.length).toBeGreaterThan(红.逾期 + 红.今天 - 1); // 列表里还有明天的
+  });
+
+  it("欢迎句：名下只有逾期项目下一步时，括号里写出项目那部分（和「逾期跟进」信号只数计划待办的口径分开写）", async () => {
+    await 清项目();
+    await raw.$executeRawUnsafe('DELETE FROM "FollowPlan"');
+    await raw.$executeRawUnsafe('DELETE FROM "Task"');
+    await 建("逾期甲", -48 * 小时);
+    await 建("逾期乙", -2 * 小时);
+    await 建("逾期丙", -26 * 小时);
+    const 数 = await 以("lka_a", () => 数提醒("lka_a", 现在));
+    expect(数).toEqual({ 逾期: 3, 今天: 0, 项目: 3 });
+    expect(今天要跟句(数)).toBe("今天要跟 3 条（3 条已逾期，含项目下一步 3 条）");
+    // 只有今天的项目：不写已逾期，只写含项目
+    await 清项目();
+    await 建("今天甲", 2 * 小时);
+    expect(今天要跟句(await 以("lka_a", () => 数提醒("lka_a", 现在)))).toBe("今天要跟 1 条（含项目下一步 1 条）");
+    // 项目为 0：不写括号里那半句
+    expect(今天要跟句({ 逾期: 2, 今天: 1, 项目: 0 })).toBe("今天要跟 3 条（2 条已逾期）");
+    expect(今天要跟句({ 逾期: 0, 今天: 0, 项目: 0 })).toBeNull();
+  });
+
+  it("照数（带限定的 prisma 那条路，数角标 范围不含本人时走它）：项目计数与一句数同口径；客户在公海的项目不数；待确认共享项目不数（含 看已删）", async () => {
+    await 清项目();
+    await 建("正常逾期", -2 * 小时);
+    await 建("正常今天", 2 * 小时);
+    const 公海客户 = (await raw.customer.create({ data: { name: "QA-联动公海客户", phone: "13800005603", salesOwnerId: "lka_a" } })).id;
+    await raw.customerPool.create({ data: { customerId: 公海客户 } });
+    await 建("客户在公海", -2 * 小时, { customerId: 公海客户 });
+    const 待 = await 建("待确认共享", -2 * 小时, { deletedAt: 现在 });
+    await raw.entShareConfirm.create({ data: { projectId: 待.id, customerId: 客户A, creatorId: "lka_a", state: "待确认", createdAt: 现在 } });
+    const 期望 = { 逾期: 1, 今天: 1, 项目: 2 };
+    expect(await 以("lka_a", () => 数角标("lka_a", false, 现在))).toMatchObject(期望);
+    expect(await 以("lka_a", () => 照数("lka_a", 现在))).toEqual(期望);
+    // 看已删() 里裸 SQL 不加 deletedAt 条件，但待确认借的软删仍排除（同 soft-delete-core 去掉待确认）
+    const { 看已删 } = await import("@/lib/enterprise/soft-delete-core");
+    expect(await 以("lka_a", () => 看已删(() => 数角标("lka_a", false, 现在)))).toMatchObject(期望);
+  });
+
+  it("日程页：「我的」项目行不被全员那段上限挤掉，公海客户的项目「我的」不摆、团队保留且打码", async () => {
+    await 清项目();
+    const 行 = (i: number, 时: number, owner: string) => ({ name: `Q${i}`, customerId: 客户A, ownerId: owner, creatorId: owner, nextStepAt: new Date(零点.getTime() + 时) });
+    // 他人 650 个更近的逾期把全员段占满；我（lka_admin）名下 1 个很老的逾期，应仍在列表里
+    await raw.project.createMany({ data: Array.from({ length: 650 }, (_, i) => 行(i, -(i + 1) * 60_000, "lka_a")) });
+    await raw.project.create({ data: 行(9999, -90 * 24 * 小时, "lka_admin") });
+    const 公海客户 = (await raw.customer.findFirst({ where: { phone: "13800005603" } }))!.id;
+    await 建("公海那条 13800005603", -60_000 * 2, { customerId: 公海客户, owner: "lka_admin" });
+    const r = await 以("lka_admin", () => 取计划页属性(mocks.user as never, {}));
+    const 项目们 = r.项目下一步 ?? [];
+    expect(项目们.some((x) => x.项目名 === "Q9999")).toBe(true);
+    // 团队 / 全部范围保留，项目名按公海口径打码（原名不外露）；「我的」范围（页面按 在公海 滤）排除
+    const 公海行 = 项目们.filter((x) => x.在公海);
+    expect(公海行.length).toBeGreaterThan(0);
+    expect(项目们.some((x) => x.项目名.includes("13800005603"))).toBe(false);
+    expect(公海行.every((x) => x.项目名.includes("公海那条"))).toBe(true);
+    const 红 = await 以("lka_admin", () => 数角标("lka_admin", false, 现在));
+    expect(项目们.filter((x) => x.ownerId === "lka_admin" && !x.在公海).length).toBe(红.逾期 + 红.今天);
   });
 
   it("不是企业版：不补项目（个人版没有项目下一步）", async () => {
@@ -133,7 +190,7 @@ describe("T-0615 日程页项目下一步：同排序、有上限、超出写总
     const 时们 = 项目们.map((x) => new Date(x.有效时刻!).getTime());
     // 前 600 = 今天零点起：时间升序，第一个是零点那条（老数据 00:00 → 08:30 有效时刻）
     expect(项目们[0].项目名).toBe("P1000");
-    expect(项目们.slice(0, 600).every((x) => x.项目名.startsWith("P1"))).toBe(true);
+    expect(项目们.slice(0, 600).every((x) => Number(x.项目名.slice(1)) >= 1000)).toBe(true);
     // 后 600 = 逾期：降序（最近逾期在前），最老的 50 个被截；最近一个是 P0
     expect(项目们[600].项目名).toBe("P0");
     expect(项目们[1199].项目名).toBe("P599");

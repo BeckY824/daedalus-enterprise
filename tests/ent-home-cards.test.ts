@@ -255,8 +255,8 @@ describe("取数和项目页筛选", () => {
     await 待办(老板, null); // 没排时间，不算
     await 计划(业务员, 今天.subtract(1, "day").toDate()); // 别人的
     await 待办(老板, 今天.add(9, "hour").toDate()); // 今天（任务也算）
-    expect(await 数提醒(老板)).toEqual({ 逾期: 2, 今天: 2 });
-    expect(await 数提醒(业务员)).toEqual({ 逾期: 1, 今天: 0 });
+    expect(await 数提醒(老板)).toMatchObject({ 逾期: 2, 今天: 2 });
+    expect(await 数提醒(业务员)).toMatchObject({ 逾期: 1, 今天: 0 });
     for (const 我 of [老板, 业务员]) {
       const 提醒 = await 数提醒(我);
       const 计数 = (await 复盘待办of(我, {})).计数;
