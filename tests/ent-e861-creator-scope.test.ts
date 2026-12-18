@@ -16,7 +16,7 @@ import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 创建人只读看 } from "@/lib/enterprise/permissions";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 建组织世界 } from "./fixtures/org-world";
+import { 建组织世界, 冻钟 } from "./fixtures/org-world";
 
 const 人们: Record<string, string> = {};
 let 客户id: string;
@@ -54,7 +54,7 @@ beforeEach(async () => {
   await setSetting(只看某人键, { [人们["只看人"]]: 人们["目标"] });
   invalidateSettingsCache();
   忘掉企业版范围();
-  客户id = (await prisma.customer.create({ data: { name: "客户一", phone: "13900000003", salesOwnerId: 人们["乙"] } })).id;
+  客户id = (await prisma.customer.create({ data: { name: "客户一", phone: "13800000003", salesOwnerId: 人们["乙"] } })).id;
 });
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
@@ -68,7 +68,7 @@ describe("E-858 兼销售管理的市场管理：创建人这条不给", () => {
     await setSetting(规则.按组织看客户.key, true);
     invalidateSettingsCache();
     忘掉企业版范围();
-    客户id = (await prisma.customer.create({ data: { name: "客户一", phone: "13900000003", salesOwnerId: 人们["乙"] } })).id;
+    客户id = (await prisma.customer.create({ data: { name: "客户一", phone: "13800000003", salesOwnerId: 人们["乙"] } })).id;
   });
   it("自己建、转给乙：列表 / 详情都看不到（总管理、负责人靠自己的路径看得到）；创建人只读看也不算", async () => {
     const p = await 建("兼销管市管建的", "兼销管市管", "乙");
@@ -110,5 +110,32 @@ describe("E-861 「只看某人」账号：本人是创建人这一半撤掉", (
     await prisma.projectMember.create({ data: { projectId: 自建.id, userId: 人们["只看人"], inviteStatus: "JOINED" } });
     expect(await 列表看得到("只看人", 自建.id)).toBe(true);
     expect(await 详情看得到("只看人", 自建.id)).toBe(true);
+  });
+});
+
+describe("org-world 公海回避（T-0568 必改 1 / 4）：原负责人退到公海后客户和项目都看不到，且对时钟敏感", () => {
+  const 现在 = new Date(1_700_000_000_000);
+  const 看 = async (冻: boolean) => {
+    if (冻) 冻钟(现在);
+    try {
+      await resetDb();
+      忘掉企业版范围();
+      vi.stubEnv("CRM_ENTERPRISE", "1");
+      const 世 = await 建组织世界(prisma as never, 现在);
+      await setSetting(规则.按组织看客户.key, true);
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      return await 以谁的身份(世.人.销三.id, async () => ({
+        客户: !!(await prisma.customer.findFirst({ where: { id: 世.客户.公海 }, select: { id: true } })),
+        项目: !!(await prisma.project.findFirst({ where: { id: 世.项目.公海[0] }, select: { id: true } })),
+      }));
+    } finally { vi.useRealTimers(); }
+  };
+  it("冻钟：销三看不到自己放进公海的客户和它的项目", async () => {
+    expect(await 看(true)).toEqual({ 客户: false, 项目: false });
+  });
+  it("不冻钟：系统时钟比夹具 now 晚了几年，冷却早满，回避不触发（证明用例对时钟敏感）", async () => {
+    const r = await 看(false);
+    expect(r.客户 || r.项目).toBe(true);
   });
 });
