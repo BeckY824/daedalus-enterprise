@@ -24,6 +24,7 @@ import { 名单底句 } from "@/lib/enterprise/customer-scope";
 import { RowLink } from "@/components/ui";
 import { 名单可到, 名单宽变量, 名单默认宽, 名单最窄, 夹名单宽, 存名单宽, 读名单宽 } from "@/lib/roster-width";
 import SegTabs from "@/components/SegTabs";
+import { 合并本周候选, 本周说明 } from "@/lib/roster-week";
 
 export type CustomerRosterData = {
   total: number;
@@ -50,8 +51,8 @@ export type CustomerRosterData = {
   mineRows?: CustomerRosterData["rows"];
   /** 「我的」一共几位（= 客户页「范围：我负责的」那个数，企业版给）：停在「我的」时底下那句写它、链到 /customers?scope=mine */
   mineTotal?: number;
-  /** 企业版「本周要跟」：七天内有计划（客户计划或进行中项目下一步）却不在上面两份 50 位里的客户，服务端另取（上限 200）；页签里与 rows / mineRows 合并去重 */
-  weekRows?: CustomerRosterData["rows"];
+  /** 企业版：「本周」页签点开时再向 /api/roster/customers?week=1 拉本周要跟（F-085），有这个标记才拉 */
+  weekEnabled?: true;
   /**
    * 企业版：按客户状态分组（10-29）。顺序 = 字典里启用的几项按字典排，颜色按字典项给（lib/enterprise/cust-status-color.ts）。
    * 别的版本不给，照旧按跟进状态分
@@ -102,14 +103,6 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
 
   const rows = useMemo(() => 搜名单(data.rows, q), [data.rows, q]);
   const 我的rows = useMemo(() => (data.mineRows ? 搜名单(data.mineRows, q) : null), [data.mineRows, q]);
-  // 「本周要跟」的候选：最近 50 位 + 我的 50 位 + 服务端另取的本周要跟（去重）
-  const 本周候选 = useMemo(() => {
-    if (!data.weekRows?.length) return rows;
-    const 已有 = new Set(rows.map((r) => r.id));
-    const 全 = [...rows];
-    for (const r of [...(我的rows ?? []), ...搜名单(data.weekRows, q)]) if (!已有.has(r.id)) { 已有.add(r.id); 全.push(r); }
-    return 全;
-  }, [rows, 我的rows, data.weekRows, q]);
 
   /*
     按跟进状态分组、组可以折叠（2026-10-02，学 MonoCode 的会话列表）：50 位挤成一列时，
@@ -126,6 +119,18 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   const 有别人的 = data.rows.some((r) => r.mine === false);
   const 七天后 = dayjs().add(7, "day").endOf("day");
   const 当前页签 = 页签 === "我的" && !有别人的 ? "全部" : 页签;
+  // 「本周要跟」：点开「本周」页签时才拉服务端另取的那份（最多 200 位 + 总数）；候选 = 全部 + 我的 + 它，按 id 去重（审查必改 2、3）
+  const [周, set周] = useState<{ weekRows: CustomerRosterData["rows"]; weekTotal: number } | null>(null);
+  useEffect(() => {
+    if (当前页签 !== "本周" || !data.weekEnabled) return;
+    let 作废 = false;
+    fetch("/api/roster/customers?week=1", { cache: "no-store", headers: { accept: "application/json" } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (!作废 && j && Array.isArray(j.weekRows)) set周(j); })
+      .catch(() => {});
+    return () => { 作废 = true; };
+  }, [当前页签, data.weekEnabled]);
+  const 本周候选 = useMemo(() => 合并本周候选(rows, 我的rows, 周 ? 搜名单(周.weekRows, q) : null), [rows, 我的rows, 周, q]);
   const 页签里 = useMemo(
     () =>
       当前页签 === "我的" && 我的rows
@@ -140,10 +145,8 @@ export default function CustomerRoster({ data: 服务端给的, 默认页签 = "
   /* 设计语言 D2 · M2-a / 规范 M2-7：「这里只有最近 50 位…」只在「全部」「我的」写（我的那句是 11-18 第 12 题对齐的数）；
      「本周要跟」是在这 50 位里再筛，写「本周要跟就这 N 位」。名单没摆全（客户多于 50 位）时如实说是「最近 50 位里」的 */
   const 本周句 =
-    当前页签 === "本周" && !q.trim() && 页签里.length > 0
-      ? data.total > data.rows.length && !data.weekRows
-        ? `最近 ${data.rows.length} 位里本周要跟的有 ${页签里.length} 位`
-        : `本周要跟就这 ${页签里.length} 位`
+    当前页签 === "本周" && !q.trim()
+      ? 本周说明({ 条数: 页签里.length, 周总数: 周?.weekTotal, 周条数: 周?.weekRows.length, 总数: data.total, 全部条数: data.rows.length, 有周数据: !!周 || !data.weekEnabled })
       : null;
   const 底句 = 当前页签 === "本周" ? null : 名单底句({ 页签: 当前页签, 默认页签, 全部总数: data.total, 全部条数: data.rows.length, 我负责总数: data.mineTotal, 我的条数: 我的rows?.length });
   const 分组 = !q.trim();

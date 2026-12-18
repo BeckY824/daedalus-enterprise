@@ -11,8 +11,9 @@ import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 北京今天零点, 排候选, 本周要跟上限, 项目候选上限 } from "@/lib/roster-week";
 import { 名单下一步 } from "@/lib/project/roster-next";
-import { 进行中有下一步 } from "@/lib/project/next-step-time";
+import { 进行中有下一步, 下一步有效时刻 } from "@/lib/project/next-step-time";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of } from "@/lib/project/stage-dict";
@@ -25,6 +26,60 @@ import { 有管理范围 } from "@/lib/enterprise/permissions";
 import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
+
+/** 名单上一行要读的客户字段（名单本身和「本周要跟」共用） */
+const 字段 = {
+  id: true, name: true, shortName: true, customerNo: true, followStatus: true, custStatus: true, lastFollowAt: true, salesOwnerId: true,
+  salesOwner: { select: { name: true } },
+  channel: { select: { name: true } },
+  addrCountry: true, addrProvince: true, addrCity: true,
+  referrerCustomerId: true,
+  /*
+    每位最近一条跟进：Prisma 把 50 位的跟进一句取回（customerId IN (50 个)，take 在内存里按位截）。只按 occurredAt 排时，
+    没统计信息的 SQLite 会挑 (deletedAt, occurredAt) 顺着时间扫 25 万条再挑这 50 位（55–60 ms，迁移 137 带出来的）；
+    先按 customerId 排，(customerId, …) 的索引接得住，每位内部还是按时间倒序，截出来的那条不变（0.2 ms，tests/perf-85k-indexes.test.ts 钉着）
+  */
+  followUps: { orderBy: [{ customerId: "asc" as const }, { occurredAt: "desc" as const }], take: 1, select: { id: true, content: true, type: true } },
+  // 最近一条还没做的计划：「本周要跟」那个页签和右下角的圆点都看它
+  plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" as const }, { id: "asc" as const }], select: { plannedAt: true, plannedOn: true } },
+} satisfies Prisma.CustomerSelect;
+
+type 名单客户 = Prisma.CustomerGetPayload<{ select: typeof 字段 }>;
+type 登录人 = Awaited<ReturnType<typeof requireUser>>;
+
+/**
+ * 把客户们造成名单上的一行：企业版客户名下进行中项目的下一步时间也算进「本周要跟」（日程页「项目下一步」同一份；F-085），
+ * 市场视角 / 部门市场：名单上「最近一句」挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给（P-看-20）。两句并行读好，返回同步的造行函数
+ */
+async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客户[]) {
+  const 项目下一步按客户 = new Map<string, Date[]>();
+  const 被遮的 = (
+    await Promise.all([
+      企业 ? 被遮的沟通们(me, [...new Set(客户们.flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))]) : new Set<string>(),
+      企业
+        ? 分段查([...new Set(客户们.map((c) => c.id))], (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, ...进行中有下一步 }, select: { customerId: true, nextStepAt: true } })).then((项目们) => {
+            for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
+          })
+        : undefined,
+    ])
+  )[0];
+  return (c: 名单客户) => {
+    const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
+    return {
+      // 企业版客户名称选填（11-19）：名单上的名字（头像、名单内筛也按它）没全称按简称 → 客户编号叫
+      id: c.id, name: 企业 ? 客户显名(c) : c.name, followStatus: c.followStatus,
+      ...(企业 ? { custStatus: c.custStatus } : {}),
+      lastFollowAt: c.lastFollowAt ? c.lastFollowAt.toISOString() : null,
+      ownerName: 负责人显示名(c.salesOwner.name),
+      mine: c.salesOwnerId === me.id,
+      lastNote: c.followUps[0] && !被遮的.has(c.followUps[0].id) ? c.followUps[0].content?.trim().slice(0, 60) || null : null,
+      // 渠道名 > 转介绍 > 最近一次跟进方式，都没有就留空。
+      // 企业版（11-04 用户：名单里名字上方从「来源」改成客户所在国家地区）：国内「省 市」、国外「国家 城市」，不带区；没填就留空
+      source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),
+      nextPlanAt: 名单下一步(p ? scheduleValue(p.plannedAt, p.plannedOn) : null, 项目下一步按客户.get(c.id) ?? []),
+    };
+  };
+}
 
 /**
  * 客户详情中栏名单的数据（原来写在 @pane/panes.tsx 学员名单 里，名单现在在 roster-panes.tsx）。拆出来是为了两处共用（跳转优化 PR-A 审查补）：
@@ -48,21 +103,6 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   */
   const [非公海数, ids, 列表条件, 状态字典] = await Promise.all([看得到的非公海数(), 最近跟进的客户(50).then((x) => x ?? 不限定时最近跟进的客户(50)), 客户筛选条件({}, me.id), 企业 ? 页面字典("custStatus") : null]);
   const 排序 = [{ lastFollowAt: "desc" as const }, { createdAt: "desc" as const }];
-  const 字段 = {
-    id: true, name: true, shortName: true, customerNo: true, followStatus: true, custStatus: true, lastFollowAt: true, salesOwnerId: true,
-    salesOwner: { select: { name: true } },
-    channel: { select: { name: true } },
-    addrCountry: true, addrProvince: true, addrCity: true,
-    referrerCustomerId: true,
-    /*
-      每位最近一条跟进：Prisma 把 50 位的跟进一句取回（customerId IN (50 个)，take 在内存里按位截）。只按 occurredAt 排时，
-      没统计信息的 SQLite 会挑 (deletedAt, occurredAt) 顺着时间扫 25 万条再挑这 50 位（55–60 ms，迁移 137 带出来的）；
-      先按 customerId 排，(customerId, …) 的索引接得住，每位内部还是按时间倒序，截出来的那条不变（0.2 ms，tests/perf-85k-indexes.test.ts 钉着）
-    */
-    followUps: { orderBy: [{ customerId: "asc" as const }, { occurredAt: "desc" as const }], take: 1, select: { id: true, content: true, type: true } },
-    // 最近一条还没做的计划：「本周要跟」那个页签和右下角的圆点都看它
-    plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" as const }, { id: "asc" as const }], select: { plannedAt: true, plannedOn: true } },
-  } satisfies Prisma.CustomerSelect;
   /*
     和客户页「范围」对齐（客户 11-18 第 12 题）：「我的」= 我负责的。企业版里没有管理范围的（销售）默认停在「我的」，
     「我的」那一页的总数另数一句（= 客户页「我负责的」= 设置里的客户数）；有管理范围的默认「全部」（= 我可见的）
@@ -78,52 +118,8 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   ]);
   const 位 = new Map(ids?.map((id, i) => [id, i]));
   const rows = ids ? 取.sort((a, b) => 位.get(a.id)! - 位.get(b.id)!) : 取;
-  /*
-    企业版「本周要跟」要看全部：另取七天内有计划的客户（客户计划 ∪ 能看的进行中项目下一步），不止最近 50 位里筛（F-085 审查第 4 条）。
-    先用 FollowPlan / Project 表按时间范围查出客户编号（Project 走范围限定的 prisma；只取编号，不读全部客户的项目），
-    合并去重、扣掉已在两份 50 位里的、最多 200 位，再按客户可见条件（列表条件）取客户；截止放宽一天，页面再按本地七天精确筛
-  */
-  const 已有编号 = new Set([...rows, ...我的].map((c) => c.id));
-  let 本周们: typeof rows = [];
-  if (企业) {
-    const 截止 = new Date(Date.now() + 8 * 86_400_000);
-    const [计划们, 项目们] = await Promise.all([
-      prisma.followPlan.findMany({ where: { done: false, plannedAt: { lt: 截止 } }, select: { customerId: true }, take: 600 }),
-      prisma.project.findMany({ where: { ...进行中有下一步, nextStepAt: { lt: 截止 } }, orderBy: [{ nextStepAt: "asc" }, { id: "asc" }], select: { customerId: true }, take: 600 }),
-    ]);
-    const 候选 = [...new Set([...计划们.map((x) => x.customerId), ...项目们.map((x) => x.customerId)])].filter((id): id is string => !!id && !已有编号.has(id)).slice(0, 400);
-    本周们 = (await 分段查(候选, (段) => prisma.customer.findMany({ where: { AND: [列表条件, { id: { in: 段 } }] }, select: 字段 }))).slice(0, 200);
-  }
-  const 全部客户 = [...rows, ...我的, ...本周们];
-  // 市场视角 / 部门市场：名单上「最近一句」挂在被遮的项目上（尺同客户页，含回收站里的项目）就不给（P-看-20）；不是这两种人不读项目
-  // 企业版：客户名下进行中项目的下一步时间也算进「本周要跟」（日程页「项目下一步」同一份；F-085），两句并行
-  const 项目下一步按客户 = new Map<string, Date[]>();
-  const 被遮的 = (
-    await Promise.all([
-      企业 ? 被遮的沟通们(me, [...new Set(全部客户.flatMap((c) => (c.followUps[0] ? [c.followUps[0].id] : [])))]) : new Set<string>(),
-      企业
-        ? 分段查([...new Set(全部客户.map((c) => c.id))], (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, ...进行中有下一步 }, select: { customerId: true, nextStepAt: true } })).then((项目们) => {
-            for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
-          })
-        : undefined,
-    ])
-  )[0];
-  const 一行 = (c: (typeof 取)[number]) => {
-    const p = earliestScheduled(c.plans, p => scheduleOrder(p.plannedAt, p.plannedOn), 1)[0];
-    return {
-      // 企业版客户名称选填（11-19）：名单上的名字（头像、名单内筛也按它）没全称按简称 → 客户编号叫
-      id: c.id, name: 企业 ? 客户显名(c) : c.name, followStatus: c.followStatus,
-      ...(企业 ? { custStatus: c.custStatus } : {}),
-      lastFollowAt: c.lastFollowAt ? c.lastFollowAt.toISOString() : null,
-      ownerName: 负责人显示名(c.salesOwner.name),
-      mine: c.salesOwnerId === me.id,
-      lastNote: c.followUps[0] && !被遮的.has(c.followUps[0].id) ? c.followUps[0].content?.trim().slice(0, 60) || null : null,
-      // 渠道名 > 转介绍 > 最近一次跟进方式，都没有就留空。
-      // 企业版（11-04 用户：名单里名字上方从「来源」改成客户所在国家地区）：国内「省 市」、国外「国家 城市」，不带区；没填就留空
-      source: 企业 ? 拼地址({ addrCountry: c.addrCountry, addrProvince: c.addrProvince, addrCity: c.addrCity }) || null : c.channel?.name ?? (c.referrerCustomerId ? "转介绍" : c.followUps[0] ? (FOLLOW_TYPE_MAP[c.followUps[0].type]?.label ?? null) : null),
-      nextPlanAt: 名单下一步(p ? scheduleValue(p.plannedAt, p.plannedOn) : null, 项目下一步按客户.get(c.id) ?? []),
-    };
-  };
+  // 企业版「本周要跟」不在这里算（F-085 审查必改 3）：点「本周」页签时由名单自己拉 /api/roster/customers?week=1（本周要跟数据），不挂在每次进详情的请求上
+  const 一行 = await 造行函数(me, 企业, [...rows, ...我的]);
   const 行们 = rows.map(一行);
   /*
     业务员看得到的不在公海的客户就是自己名下的：两份 50 位一模一样。同一个数组交给页面，RSC 只写一遍
@@ -137,10 +133,45 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
       rows: 行们,
       mineRows: 同一份 ? 行们 : 我的.map(一行),
       ...(我的总数 !== undefined ? { mineTotal: 我的总数 } : {}),
-      ...(企业 ? { weekRows: 本周们.map(一行) } : {}),
+      ...(企业 ? { weekEnabled: true as const } : {}),
     },
     默认页签: 管理 ? "全部" : "我的",
   };
+}
+
+/**
+ * 企业版「本周要跟」：点「本周」页签时才拉（/api/roster/customers?week=1），不挂在每次进详情的请求上（F-085 审查必改 3）。
+ * 候选 = 客户计划 ∪ 能看的进行中项目下一步（截止 = 现在 + 8 天，比 7 天放宽一天，页面再精确筛）：
+ * 先「北京今天 00:00 起」按截止升序、再逾期按降序（排候选），项目每段取 项目候选上限；项目查询排除公海客户（占名额）。
+ * 客户先只取 id（按列表条件过滤、保序），weekTotal = 可见候选总数；再截前 本周要跟上限 位取整行
+ */
+export async function 本周要跟数据(现在: Date = new Date()): Promise<{ weekRows: CustomerRosterData["rows"]; weekTotal: number }> {
+  const me = await requireUser();
+  // 不另判企业版：只有企业版的名单会带 weekEnabled 来拉；别的版本直接调也只回自己看得到的客户（范围走带限定的 prisma / 列表条件）
+  const 零点 = 北京今天零点(现在);
+  const 截止 = new Date(现在.getTime() + 8 * 86_400_000);
+  const 今起 = (k: "plannedAt" | "nextStepAt") => ({ [k]: { gte: 零点, lt: 截止 } });
+  const 逾期 = (k: "plannedAt" | "nextStepAt") => ({ [k]: { lt: 零点 } });
+  const 计划查 = (时间: object, 序: "asc" | "desc") => prisma.followPlan.findMany({ where: { done: false, ...时间 }, orderBy: { plannedAt: 序 }, select: { customerId: true, plannedAt: true }, take: 项目候选上限 });
+  const 项目查 = (时间: object, 序: "asc" | "desc") =>
+    prisma.project.findMany({ where: { ...进行中有下一步, ...时间, customer: { pool: { is: null } } }, orderBy: [{ nextStepAt: 序 }, { id: 序 }], select: { customerId: true, nextStepAt: true }, take: 项目候选上限 });
+  const [列表条件, 计划们, 项目们] = await Promise.all([
+    客户筛选条件({}, me.id),
+    Promise.all([计划查(今起("plannedAt"), "asc"), 计划查(逾期("plannedAt"), "desc")]).then((x) => x.flat()),
+    Promise.all([项目查(今起("nextStepAt"), "asc"), 项目查(逾期("nextStepAt"), "desc")]).then((x) => x.flat()),
+  ]);
+  const 候选 = 排候选(
+    [
+      ...计划们.map((x) => ({ customerId: x.customerId, 时刻: x.plannedAt.getTime() })),
+      ...项目们.flatMap((x) => (x.customerId && x.nextStepAt ? [{ customerId: x.customerId, 时刻: (下一步有效时刻(x.nextStepAt) ?? x.nextStepAt).getTime() }] : [])),
+    ],
+    零点.getTime(),
+  );
+  // 只取 id 看谁可见（列表条件 + 软删由扩展带上），保候选的顺序
+  const 可见 = (await 分段查(候选, (段) => prisma.customer.findMany({ where: { AND: [列表条件, { id: { in: 段 } }] }, select: { id: true } }), { 保序: (r) => r.id })).map((r) => r.id);
+  const 取 = await 分段查(可见.slice(0, 本周要跟上限), (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: 字段 }), { 保序: (r) => r.id });
+  const 一行 = await 造行函数(me, true, 取);
+  return { weekRows: 取.map(一行), weekTotal: 可见.length };
 }
 
 /** 项目详情中栏名单的数据（同上：@pane/projects/(detail)/layout.tsx 和 /api/roster/projects 共用）；不是企业版、项目模式关着回 null */
