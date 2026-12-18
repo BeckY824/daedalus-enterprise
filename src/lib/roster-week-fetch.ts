@@ -11,13 +11,14 @@ export type 周数据<R> = { weekRows: R[]; weekTotal: number };
  * - 每次开始拉前先清空旧数据、标「在拉」；切走 / 换依赖 / 卸载时标「作废」，晚到的旧响应不写入
  * - 失败（非 2xx、断网、体不对）标「失败」，调 重试() 再拉一次
  */
-export function use本周拉取<R>(开: boolean, data: unknown): { 周: 周数据<R> | null; 状态: 周状态; 重试: () => void } {
+export function useWeekFetch<R>(开: boolean, data: unknown): { 周: 周数据<R> | null; 状态: 周状态; 重试: () => void } {
   const [周, set周] = useState<周数据<R> | null>(null);
   const [状态, set状态] = useState<周状态>("未拉");
   const [次, set次] = useState(0);
   useEffect(() => {
     if (!开) return;
     let 作废 = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- 拉取开始前的状态切换，外部请求同步
     set周(null);
     set状态("在拉");
     fetch("/api/roster/customers?week=1", { cache: "no-store", headers: { accept: "application/json" } })
