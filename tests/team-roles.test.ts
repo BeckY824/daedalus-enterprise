@@ -294,7 +294,21 @@ describe("业务员只看自己的 + 公海", () => {
     当("wang"); 进团队();
     const ctx: ToolContext = { userId: 小王, userName: "小王", b: await getBusiness(), recordOffset: 0, proposals: [] };
     const r = await TOOL_MAP.get("list_users")!.run({ keyword: "老板" }, ctx);
-    expect(r.data).toMatchObject([{ 姓名: "老板", 你看得到的负责客户数: 0 }]);
+    // 受限用户：看不到的人不给 0（模型拿到 0 会说成「名下没有客户」），改给 null + 说明
+    const 行 = r.data as Record<string, unknown>[];
+    expect(行).toMatchObject([{ 姓名: "老板", 你看得到的负责客户数: null }]);
+    expect(行.some((x) => x.你看得到的负责客户数 === 0)).toBe(false);
+    expect(String(行[0].客户数说明)).toContain("不代表没有");
+  });
+
+  it("T-0544 后续：全可见的人（老板）看到的 0 是真 0，照旧给 0", async () => {
+    await raw.user.create({ data: { id: "acct_zero", email: "acct_zero@x.com", name: "零客户", password: "x", role: "SALES" } });
+    try {
+      当("boss"); 进团队();
+      const ctx: ToolContext = { userId: 老板, userName: "老板", b: await getBusiness(), recordOffset: 0, proposals: [] };
+      const r = await TOOL_MAP.get("list_users")!.run({ keyword: "零客户" }, ctx);
+      expect((r.data as Record<string, unknown>[])[0]?.你看得到的负责客户数).toBe(0);
+    } finally { 当("wang"); await raw.user.delete({ where: { id: "acct_zero" } }); }
   });
 
   it("审计补测：仍在团队但凭据丢失时，不能放宽成全队可见", async () => {
