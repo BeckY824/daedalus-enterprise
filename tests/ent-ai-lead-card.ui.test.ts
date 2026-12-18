@@ -42,14 +42,14 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ProposalCard,{新线索来源,新线索企业} from '@/components/ProposalCard';
+    import ProposalCard,{新线索来源,新线索企业,新线索要下一步} from '@/components/ProposalCard';
     const root=createRoot(document.getElementById('root'));
     const 长名='某某超长国际贸易进出口集团股份有限公司华东区域分公司'.repeat(4);
     const 企={成员:[{value:'u1',label:'乙'}],分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'},{i:3,名:'暂不分配'}],默认分配方式:null,是销售:false};
     window.__render=(补={},企补={},图=0)=>{const 截图=图?Array.from({length:图},(_,i)=>new File([new Uint8Array(16)],'微信截图'+i+'.png',{type:'image/png'})):undefined;root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <新线索来源.Provider value={['展会',${JSON.stringify(长渠道)}]}><新线索企业.Provider value={{...企,...企补}}>
+      <新线索来源.Provider value={['展会',${JSON.stringify(长渠道)}]}><新线索要下一步.Provider value={!!window.__要下一步}><新线索企业.Provider value={{...企,...企补}}>
         <div className="cli-col"><ProposalCard 对话截图={截图} proposal={{id:'p1',kind:'add_lead',customerId:'',customerName:'',reason:'x',name:长名,contact:'周经理',phone:'13812000000',source:${JSON.stringify(长渠道)},status:'待跟进',remark:'',country:'摩洛哥',city:'卡萨布兰卡',...补}}/></div>
-      </新线索企业.Provider></新线索来源.Provider>
+      </新线索企业.Provider></新线索要下一步.Provider></新线索来源.Provider>
     </BusinessProvider></App></ConfigProvider>);};
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -658,4 +658,30 @@ it("撞公海的号：不露负责人、不给申请挂靠入口", async () => {
     expect(await page.getByTestId("attach-stub").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+// T-0548 / T-0551：市场成员在卡上选「终止」——保存前确认一次；开了超时回收也不必填下一步；别的去向仍必填
+it("市场判定选终止：不填下一步也能确认，点确认先弹框（再想想不交、确认终止才交）；暂不分配仍要下一步", async () => {
+  const 企补 = { 市场判定: true, 分配方式们: [{ i: 0, 名: "指定分配" }, { i: 1, 名: "自动分配" }, { i: 3, 名: "暂不分配" }] };
+  const 终止 = { 分配方式: 3, 业务线: "外贸", 区域去处: ["客户"], 市场判定: { 去向: "终止", 原因: "客户明确不需要" } };
+  const 二 = await open(1280, 900, 终止, 企补);
+  try {
+    await 二.page.evaluate(() => Reflect.set(window, "__要下一步", true));
+    await 二.page.evaluate(([a, b]) => (window as unknown as { __render: (a: unknown, b: unknown, c: unknown) => void }).__render(a, b, 0), [终止, 企补] as const);
+    await expect.poll(() => 二.page.locator(".prop-ok").isDisabled()).toBe(false);
+    await 二.page.locator(".prop-ok").click();
+    await 二.page.locator(".ant-modal-confirm-title", { hasText: "确认终止这条线索" }).waitFor();
+    await 二.page.locator(".ant-modal-confirm .ant-btn", { hasText: "再想想" }).click();
+    expect(await 二.page.evaluate(() => Reflect.get(window, "__交"))).toBeFalsy();
+    await 二.page.locator(".prop-ok").click();
+    await 二.page.locator(".ant-modal-confirm .ant-btn-primary", { hasText: "确认终止" }).click();
+    await 二.page.waitForFunction(() => Reflect.get(window, "__交"));
+    expect(二.errors).toEqual([]);
+  } finally { await 二.page.close(); }
+  const 三 = await open(1280, 900, { ...终止, 市场判定: undefined }, 企补);
+  try {
+    await 三.page.evaluate(() => Reflect.set(window, "__要下一步", true));
+    await 三.page.evaluate(([a, b]) => (window as unknown as { __render: (a: unknown, b: unknown, c: unknown) => void }).__render(a, b, 0), [{ ...终止, 市场判定: undefined }, 企补] as const);
+    expect(await 三.page.locator(".prop-ok").isDisabled()).toBe(true);
+  } finally { await 三.page.close(); }
 });

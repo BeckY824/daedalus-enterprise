@@ -18,6 +18,12 @@ export async function 要判市场(userId: string | null | undefined): Promise<b
   return 角色们算市场成员((await 读组织()).成员.get(userId)?.角色们 ?? []);
 }
 
+/** T-0551：市场成员选「终止」= 线索流失，没有下一步：首条沟通的下一步（时间、计划）不必填。只认要判的人（同 市场判定闸）；终止本身对不对（原因、占位词、分配方式）仍由闸核 */
+export async function 终止免下一步(me: { id: string }, 交: unknown): Promise<boolean> {
+  if (!交 || typeof 交 !== "object" || (交 as Record<string, unknown>).去向 !== "终止") return false;
+  return 要判市场(me.id);
+}
+
 /** 建档前（事务外）：这次要不要判、判得对不对。判 = null 表示不用判（开关关 / 不是市场成员 / 不是企业版） */
 export async function 市场判定闸(
   me: { id: string }, 交: unknown, a: { 分配方式: number; 下一步已填: boolean; 指定给自己?: boolean },
