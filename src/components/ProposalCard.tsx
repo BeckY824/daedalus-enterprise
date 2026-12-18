@@ -153,7 +153,7 @@ export type 卡况 = {
   不可撤销: boolean; /** 写进去后服务端回的真实结果（合并清单摘要取它） */ 结果话?: string;
 };
 /** 合并确认清单拿着它逐张确认 / 撤销 / 忽略——走的还是这张卡自己那一套（applyProposal / undoProposal），一行不少 */
-export type 卡句柄 = { 提交: () => Promise<boolean>; 撤销: () => Promise<boolean>; 忽略: () => void };
+export type 卡句柄 = { 提交: () => Promise<boolean | "跳过">; 撤销: () => Promise<boolean>; 忽略: () => void };
 
 /** 销售选自动分配：分出去自己就看不到了。原来确认前再弹一次框问，现在把这句写在按钮上（照新建向导的 销售自动分确认 那个意思） */
 export const 自动分后果 = "分出去后你将看不到这个项目";
@@ -365,11 +365,15 @@ export default function ProposalCard({
     void 提交();
   }
 
-  async function 提交(记到客户?: string): Promise<boolean> {
+  async function 提交(记到客户?: string): Promise<boolean | "跳过"> {
     const 自动 = 自动提交中.current;
     自动提交中.current = false;
     // T-0548：选终止保存前确认一次（终止 = 线索流失，之后不能记沟通）
-    if (!自动 && 终止免下一步 && !(await new Promise<boolean>((done) => 弹框.confirm({ title: "确认终止这条线索？", content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) })))) return false;
+    if (!自动 && 终止免下一步) {
+      const 客户名 = draft.kind === "add_lead" && draft.name ? `「${draft.name}」` : "";
+      const 确认了 = await new Promise<boolean>((done) => 弹框.confirm({ title: `确认终止这条线索${客户名}？`, content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+      if (!确认了) { setErr("已取消终止，没写"); return "跳过"; } // 人自己点了「再想想」：不算没写进去，批量清单里记成跳过
+    }
     const 交时号码签 = 号码签;
     const 交时客户名 = draft.kind === "add_lead" ? draft.name : null;
     发换({ 类: "写中", id: proposal.id }); // 点确认这一刻就同步报给换人状态：重画前不能再换人（等重画后的效果才报，中间那一小段仍能换）
