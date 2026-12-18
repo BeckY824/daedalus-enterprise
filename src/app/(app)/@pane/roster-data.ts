@@ -10,6 +10,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { 读名单项目 } from "@/lib/project/list";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 名单下一步 } from "@/lib/project/roster-next";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -82,7 +83,7 @@ export async function 客户名单数据(): Promise<{ data: CustomerRosterData; 
   const 项目下一步按客户 = new Map<string, Date[]>();
   if (企业) {
     const 客户们 = [...new Set([...rows, ...我的].map((c) => c.id))];
-    const 项目们 = 客户们.length ? await prisma.project.findMany({ where: { customerId: { in: 客户们 }, result: null, pooledAt: null, nextStepAt: { not: null } }, select: { customerId: true, nextStepAt: true } }) : [];
+    const 项目们 = await 分段查(客户们, (段) => prisma.project.findMany({ where: { customerId: { in: 段 }, result: null, pooledAt: null, nextStepAt: { not: null } }, select: { customerId: true, nextStepAt: true } }));
     for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
   }
   const 一行 = (c: (typeof 取)[number]) => {
