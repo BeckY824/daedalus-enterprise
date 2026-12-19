@@ -6,7 +6,8 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
-import { 顺排日, 顺排日已过 } from "@/lib/follow-next-plan";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 顺排日已过 } from "@/lib/follow-next-plan";
 import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
@@ -16,7 +17,7 @@ beforeAll(async () => {
     import {顺排下次跟进, AI计划行} from '@/app/(app)/customers/[id]/NextPlanPick';
     function 壳(){const [form]=Form.useForm();const 选=Form.useWatch('顺排选',form);window.__form=form;
       return <Form form={form} layout="vertical"><顺排下次跟进 form={form} 选={选} 改了={()=>{}}/>
-        <AI计划行 plan={{subject:'确认报价',plannedAt:new Date().toISOString().slice(0,10),method:'电话沟通',checked:true}} 手排了={选!=null} onChange={()=>{}}/></Form>;}
+        <AI计划行 plan={{subject:'确认报价',plannedAt:"${北京日期(0)}",method:'电话沟通',checked:true}} 手排了={选!=null} onChange={()=>{}}/></Form>;}
     createRoot(document.getElementById('root')).render(<App><壳/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -78,9 +79,8 @@ it("AI 拆出计划 + 选 3 天后：AI 行置灰并写「已手排下次跟进�
 });
 
 it("自定义日期置灰按北京日：伦敦傍晚（北京已过零点）时北京的「今天」可选、前一天不可选", () => {
-  const 现在 = new Date(); 现在.setUTCHours(20, 30, 0, 0); // 伦敦（冬令时）傍晚 20:30 = 北京次日 04:30
-  const 北京今天 = 顺排日(0, 现在), 前一天 = 顺排日(-1, 现在);
-  expect(北京今天 > 现在.toISOString().slice(0, 10)).toBe(true); // 北京日比伦敦日期晚一天
+  const 现在 = 北京时刻(`${北京日期(0)} 04:30`); // 北京凌晨 04:30 = 伦敦前一天傍晚 20:30（冬令时）/ 21:30（夏令时）
+  const 北京今天 = 北京日期(0), 前一天 = 北京日期(-1);
   expect(顺排日已过(北京今天, 现在)).toBe(false);
   expect(顺排日已过(前一天, 现在)).toBe(true);
 });
