@@ -18,12 +18,13 @@ import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
 import { 默认落点项目 } from "@/lib/agent/plan-to-project";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
+import { 北京日 } from "./helpers/beijing-date";
 import { buildProposal } from "@/lib/agent/proposals";
 
 afterAll(() => prisma.$disconnect());
 const T0 = 1_700_000_000_000;
 const 天 = 86_400_000;
-const 日 = (n: number) => new Date(T0 + n * 天 + 8 * 3600_000).toISOString().slice(0, 10);
+const 日 = (n: number) => 北京日(new Date(T0 + n * 天));
 let 我: string, 他: string, 观察: string, 客户: string;
 const 当 = (id: string) => { mocks.user = { ...mocks.user, id, name: id }; };
 let 序 = 0;
@@ -72,7 +73,7 @@ describe("AI 跟进计划卡 · 落点", () => {
     expect(r).toMatchObject({ ok: true, 项目: p.id });
     const 后 = await 取(p.id);
     expect(后.nextStepText).toBe("确认报价细节");
-    expect(后.nextStepAt?.toISOString().slice(0, 10)).toBe(日(3));
+    expect(北京日(后.nextStepAt!)).toBe(日(3));
     expect(await 计划数()).toBe(0);
   });
   it("3 个进行中项目：不带选择 = 默认下一步最近到期的；带选择 = 写选的", async () => {
@@ -159,7 +160,7 @@ describe("相对日期按北京日界解析（D15，注入时钟）", () => {
   it("日界按北京：UTC 傍晚已是北京次日", () => {
     const 零点 = T0 - (T0 % 天); // 某个 UTC 零点
     const 傍晚 = new Date(零点 + 18 * 3600_000); // 北京已是次日 02:00
-    expect(解析相对日期("今天", 傍晚)).toBe(new Date(零点 + 天).toISOString().slice(0, 10));
+    expect(解析相对日期("今天", 傍晚)).toBe(北京日(new Date(零点 + 天 + 12 * 3600_000)));
   });
   it("buildProposal 认「下周三」并带 projectId", () => {
     const r = buildProposal("p", "add_plan", { id: "c", name: "x" }, { reason: "r", plannedAt: "下周三", subject: "s", method: "电话沟通", projectId: "pj" }, { sources: [], fields: [], grades: [] } as never, new Date(T0));
