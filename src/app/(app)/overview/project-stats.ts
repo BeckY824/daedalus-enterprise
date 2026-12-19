@@ -75,7 +75,7 @@ export type 项目现在 = {
 export type 线索节点格 = { node: string; count: number; 流失: number; 判无效: number; 项目合并: number; 重复线索: number; 退回公海: number };
 /**
  * n = 这一行代表几个项目（库里分组数出来的一组）；不给 = 1 个（逐个项目的行）。
- * 后售 = 这一行停（或结束）在潜客培育、客户名下有交付结清的（后售那片），数进「后售培育」那一行、不进潜客培育
+ * 后售 = 这一行停（或结束）在潜客培育、客户名下有订单阶段在途或交付结清的（后售那片），数进「后售培育」那一行、不进潜客培育
  * 拆出 = 结局线索流失里归项目合并 / 重复线索的（P-界面-66），给了就不看 判无效
  */
 type 线索行 = { phase: string; node: string; result: string | null; pooledAt?: Date | null; 判无效?: boolean; 拆出?: 拆出类; n?: number; 后售?: boolean };
