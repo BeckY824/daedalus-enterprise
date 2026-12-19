@@ -123,7 +123,12 @@ export async function 读可见费用日志(me: 谁, 人们: readonly string[], 
 }
 /** 同上，另回「翻到页数上限还没攒够」：true = 更早的还可能有，界面给「加载更早的」，用最后一条的 at / id 当 截止 再取（238 甲 5） */
 export async function 读可见费用日志页(me: 谁, 人们: readonly string[], 要几条: number, 截止?: { at: Date; id: string }) {
-  const 空 = { 行们: [] as Awaited<ReturnType<typeof prisma.auditLog.findMany>>, 到上限: false };
+  const { 行们, 到上限 } = await 读可见费用日志页带扫到(me, 人们, 要几条, 截止);
+  return { 行们, 到上限 };
+}
+/** 同上，另回「扫到哪一条」（最后翻过的一行的 at / id）：到上限时界面按它接着往前翻，哪怕翻过的页里一条都不可见（T-0506） */
+export async function 读可见费用日志页带扫到(me: 谁, 人们: readonly string[], 要几条: number, 截止?: { at: Date; id: string }) {
+  const 空 = { 行们: [] as Awaited<ReturnType<typeof prisma.auditLog.findMany>>, 到上限: false, 扫到: null as { at: Date; id: string } | null };
   if (!结算开着() || !人们.length || 要几条 <= 0) return 空;
   const org = await 权限组织();
   const 可 = await 我看得到的费用字段集(me);
@@ -133,11 +138,13 @@ export async function 读可见费用日志页(me: 谁, 人们: readonly string[
   const 出: Awaited<ReturnType<typeof prisma.auditLog.findMany>> = [];
   let 游标: string | undefined;
   let 页数 = 0, 到上限 = false;
+  let 扫到: { at: Date; id: string } | null = null;
   while (出.length < 要几条) {
     if (页数 >= 费用日志翻页上限) { 到上限 = true; break; }
     页数 += 1;
     const 页 = await prisma.auditLog.findMany({ where: { action: 费用值动作, ...(截止 ? { OR: [{ at: { lt: 截止.at } }, { at: 截止.at, id: { lt: 截止.id } }] } : {}) }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 要几条, ...(游标 ? { cursor: { id: 游标 }, skip: 1 } : {}) });
     if (!页.length) break;
+    扫到 = { at: 页[页.length - 1].at, id: 页[页.length - 1].id };
     for (const a of 页) {
       if (出.length >= 要几条) break;
       if (!a.userId || !人集.has(a.userId)) continue; // 范围按人在内存里认：人们 可能很长，不拼进查询条件（P2029）
@@ -150,5 +157,5 @@ export async function 读可见费用日志页(me: 谁, 人们: readonly string[
     if (页.length < 要几条) break;
     游标 = 页[页.length - 1].id;
   }
-  return { 行们: 出, 到上限 };
+  return { 行们: 出, 到上限, 扫到 };
 }
