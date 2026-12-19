@@ -552,11 +552,12 @@ export const TOOLS: Tool[] = [
       // 后售培育（P-界面-63）：这几个项目一次判，节点按显示名报
       const 后售们 = 项目行.length ? await 后售项目们(项目行.map((p) => ({ ...p, customerId: c.id }))) : new Set<string>();
       // 改名后（10-31）库里旧节点名按新名报（本套位置，旧名换新名）
-      const 项目 = 项目行.slice(0, 项目最多).map((p) => 本套位置(p, 字典of(企业版()))).map((p) => ({
+      const 本套字典 = 字典of(企业版());
+      const 项目 = 项目行.slice(0, 项目最多).map((p) => 本套位置(p, 本套字典)).map((p) => ({
         id: p.id,
         名称: 公海名打码(p.name, !!c.pool),
         阶段: p.phase,
-        节点: 显示节点名(p.node, 后售们.has(p.id), 字典of(企业版())),
+        节点: 显示节点名(p.node, 后售们.has(p.id), 本套字典),
         结局: p.result ?? "进行中",
         下一步: p.nextStepText ? 文C(p.nextStepText) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
         负责人: p.pooledAt ? "在公海" : (项目负责人.get(p.ownerId) ?? "已不在的成员"),
@@ -1087,8 +1088,9 @@ export const TOOLS: Tool[] = [
     */
     name: "list_users",
     get description() {
-      return "列这个工作区里的人：姓名、岗位、" + (企业版() ? "业务角色" : "角色") + "、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「谁是渠道负责人」用它；"
-        + (企业版() ? "数「销售 / 销售管理有几个人」改用 query_records 的「组织成员」表按业务角色计数（默认只数在职；问停用 / 离职的人加 含停用: true），不要数这里的行数；" : "")
+      const 企 = 企业版();
+      return "列这个工作区里的人：姓名、岗位、" + (企 ? "业务角色" : "角色") + "、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「谁是渠道负责人」用它；"
+        + (企 ? "数「销售 / 销售管理有几个人」改用 query_records 的「组织成员」表按业务角色计数（默认只数在职；问停用 / 离职的人加 含停用: true），不要数这里的行数；" : "")
         + "最多 50 行。";
     },
     args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
