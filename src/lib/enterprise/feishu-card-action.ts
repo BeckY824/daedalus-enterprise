@@ -19,6 +19,7 @@ import { recordAudit } from "@/lib/audit";
 import { 以谁的身份 } from "./visibility";
 import { 飞书直写开着 } from "./feishu-events";
 import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
+import type { 写入凭据 } from "./feishu-who";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
 import { 标上次选的, 读上次选的, 读否认们 } from "./feishu-pick-hints";
@@ -44,7 +45,7 @@ const 吐 = (type: 回调响应["toast"]["type"], content: string): 回调响应
 export const 已变动话 = "已变动，请到系统里改";
 
 export type 回调依赖 = 发卡依赖 & {
-  写卡?: (我: SessionUser, 卡: Proposal) => Promise<ApplyResult>;
+  写卡?: (我: SessionUser, 卡: Proposal, 凭据?: 写入凭据, 选项?: { 同批已占客户?: string[] }) => Promise<ApplyResult>;
   撤销?: (我: SessionUser, 跟进: { customerId: string; id: string }) => Promise<{ ok: true } | { ok: false; error: string }>;
   /** 重新出要点后改跟进正文：null = 改好了，否则原因。版本 = 写前读到的 updatedAt（版本闸门，期间被改过就一行不写） */
   改内容?: (我: SessionUser, 跟进id: string, 新内容: string, 版本?: string) => Promise<string | null>;
@@ -323,21 +324,29 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
     case "todo": {
       // 逐条记已写的卡：先记「这条已写」再写，中途死了不会写第二遍；某条没写成就把它的记号拿掉，下次只补没写的
       let 已写 = [...(态.已写待办 ?? [])];
+      let 退回 = 0;
+      const 项目写话: string[] = [];
+      const 同批已占客户: string[] = []; // 这一批里已写进项目下一步的客户：同客户后面的 add_plan 退回写客户计划，不覆盖（T-0563）
+      // 补写（上次部分失败后再点）：已写的卡里有 add_plan，不知道它是写了项目还是客户计划，保守当作已占，这次的 add_plan 退回写客户计划
+      if (态.待办卡.some((c, 序) => c.kind === "add_plan" && 已写.includes(String(序)))) 同批已占客户.push(行.customerId!);
       let 成 = 0;
       const 败: string[] = [];
       for (const { 序, 卡 } of 剩待办卡(态)) {
         已写.push(String(序));
         if (!(await 存态持锁(入站id, { ...态, 已写待办: 已写, 忙: 现在 }, 抢.态.忙主))) return { 丢锁: true };
-        const r = await 写卡({ ...卡, customerId: 行.customerId! } as Proposal).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
-        if (r.ok) 成++;
-        else {
+        const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
+        if (r.ok) {
+          成++;
+          if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); if (r.项目话) 项目写话.push(r.项目话); }
+          if (r.退回) 退回++;
+        } else {
           败.push(r.error);
           已写 = 已写.filter((x) => x !== String(序));
         }
       }
       if (!成) return { 败: `待办没写成：${败[0] ?? ""}` };
       const 开: 卡片态 = { ...态, 已写待办: 已写, ...(败.length ? {} : { 已记待办: true }) };
-      return { 态: 开, 提示: 败.length ? `写了 ${成} 条待办，另有 ${败.length} 条没写成（可再点一次补上）：${败[0]}` : `已记下 ${成} 条待办` };
+      return { 态: 开, 提示: 败.length ? `写了 ${成} 条待办，另有 ${败.length} 条没写成（可再点一次补上）：${败[0]}` : `已记下 ${成} 条待办${项目写话.length ? `；${项目写话[0]}` : ""}${退回 ? `；另有 ${退回} 条同一客户已写进项目下一步，这 ${退回} 条记成了客户跟进计划（没覆盖）` : ""}` };
     }
     case "write": {
       // 同 pick：处理中的先核对上一次。这一下没核项目，恰好被放回待写也不许写（免得写到别的项目），让人再点

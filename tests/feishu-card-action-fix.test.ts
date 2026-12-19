@@ -241,6 +241,26 @@ describe("建议 c：待办逐条记已写，部分失败后只补没写的", ()
   });
 });
 
+describe("T-0563 必改1：补写时同批已占客户从已写的卡里恢复", () => {
+  it("两张 add_plan，第二张第一次失败；补写时第二张拿到已占客户（退回写客户计划，不覆盖项目）", async () => {
+    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x" }] as unknown as Proposal[];
+    const { 消息号 } = await 已写入行({ 待办卡: 卡们 });
+    const 占们: (string[] | undefined)[] = [];
+    let 次 = 0;
+    const 写 = async (_我: unknown, _卡: unknown, _凭: unknown, 选项?: { 同批已占客户?: string[] }) => {
+      次++;
+      占们.push(选项?.同批已占客户);
+      if (次 === 1) return { ok: true as const, message: "已写入；写到了项目「甲」的下一步", 项目: "pj1", 项目话: "写到了项目「甲」的下一步" };
+      if (次 === 2) return { ok: false as const, error: "写不了" };
+      return { ok: true as const, message: "ok", 退回: true as const };
+    };
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    expect(占们[1]).toEqual([客户]); // 第一次点内：第一张写进项目后第二张就带上已占
+    expect(占们[2]).toEqual([客户]); // 补写：第一张已写，保守当作已占
+  });
+});
+
 describe("勾选项最多 30 个附件，其余合成一行并跟随更新规矩", () => {
   it("35 个附件：卡上 31 行（30 + 其余 5 个）；去掉「其余」→ 删掉那 5 个，其余留着", async () => {
     const { 行, 消息号 } = await 已写入行({ 附数: 35 });
