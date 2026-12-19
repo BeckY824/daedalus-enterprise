@@ -197,3 +197,46 @@ describe("缓存：按留痕 / 结束状态的轻指纹失效，不按全库写�
     重读.mockRestore();
   });
 });
+
+describe("T-0556 在途共用：缓存未命中时并发读者共用一份指纹判断 + 重读", () => {
+  const 库 = () => "库指纹-不变";
+  /** 包一层 db：轻指纹的 count 被拦住，由测试放行；模拟指纹 / 重读在途 */
+  const 拦指纹 = () => {
+    let 放: () => void = () => {};
+    const 闸 = new Promise<void>((r) => { 放 = r; });
+    const 库们 = { project: raw.project, projectNodeLog: { count: (a: never) => 闸.then(() => raw.projectNodeLog.count(a)), aggregate: (a: never) => raw.projectNodeLog.aggregate(a), findMany: (a: never) => raw.projectNodeLog.findMany(a) } } as unknown as Parameters<typeof 取已结项转手>[0];
+    return { db: 库们, 放 };
+  };
+  it("5 个读者并发冷读：指纹只算 1 份（count 1 次）、整批重读只 1 次，拿到同一份表", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany");
+    const 查指纹 = vi.spyOn(raw.projectNodeLog, "count");
+    const 表们 = await Promise.all([1, 2, 3, 4, 5].map(() => 取已结项转手(raw, ["u1", "u3"], () => 1_000_000, 库)));
+    expect(查指纹, `指纹 count 期望 1 次，实际 ${查指纹.mock.calls.length}`).toHaveBeenCalledTimes(1);
+    expect(重读, `整批重读 findMany 期望 1 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(1);
+    for (const t of 表们) expect(t).toBe(表们[0]);
+    重读.mockRestore();
+    查指纹.mockRestore();
+  });
+  it("在途中 忘掉已结项转手缓存：下一次读不复用旧在途结果，另起一份重读", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany");
+    const { db, 放 } = 拦指纹();
+    const 旧 = 取已结项转手(db, ["u1", "u3"], () => 2_000_000, 库);
+    忘掉已结项转手缓存();
+    const 新 = 取已结项转手(db, ["u1", "u3"], () => 2_000_000, 库);
+    放();
+    const [旧表, 新表] = await Promise.all([旧, 新]);
+    expect(新表).not.toBe(旧表);
+    expect(重读, `期望旧、新各读 1 次共 2 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(2);
+    重读.mockRestore();
+  });
+  it("在途失败：并发读者都收到失败，缓存里不留失败的 Promise，下一次能重试", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany").mockRejectedValueOnce(new Error("读挂了") as never);
+    const 结果 = await Promise.allSettled([1, 2, 3].map(() => 取已结项转手(raw, ["u1", "u3"], () => 3_000_000, 库)));
+    expect(结果.map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"]);
+    expect(重读).toHaveBeenCalledTimes(1);
+    const 好 = await 取已结项转手(raw, ["u1", "u3"], () => 3_000_001, 库);
+    expect(好.size, "重试应读到数据").toBeGreaterThan(0);
+    expect(重读).toHaveBeenCalledTimes(2);
+    重读.mockRestore();
+  });
+});
