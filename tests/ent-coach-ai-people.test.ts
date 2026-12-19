@@ -192,7 +192,7 @@ describe("T-0530 所有角色：部门含下级小组、业务角色按逗号串
     await raw.entDept.create({ data: { id: "d_wm1a", name: "外贸一组A", parentId: "d_wm1", sort: 0 } });
     await raw.user.create({ data: { id: "ca_multi", email: "ca_multi@x.com", name: "多角色", password: "x", role: "SALES", active: true } });
     await raw.entMember.create({ data: { userId: "ca_multi", bizRole: "sales,sales_mgr", deptId: "d_wm1a" } });
-    await raw.entMember.update({ where: { userId: 人.老板 }, data: { bizRole: "director,admin" } }).catch(() => {});
+    await raw.entMember.update({ where: { userId: 人.老板 }, data: { bizRole: "director,admin" } });
     忘掉企业版范围();
   });
   const 问 = (谁: 谁, 条件: unknown[]) => 跑(谁, "query_records", { 表: "组织成员", 条件, 取: 50 });
@@ -216,7 +216,7 @@ describe("T-0530 所有角色：部门含下级小组、业务角色按逗号串
     expect(await 问("兼管理", [{ 字段: "业务角色", 运算: "等于", 值: "销售" }])).toContain("多角色");
   });
   it("纯教练名单内的多角色人：销售管理问法照样答到，名单外的不出现", async () => {
-    await await 存(教练范围名单key, { [人.纯教练]: ["ca_multi"] });
+    await 存(教练范围名单key, { [人.纯教练]: ["ca_multi"] });
     const r = await 问("纯教练", [部]);
     expect(r).toContain("多角色"); expect(r).not.toContain('"成员":"乙"'); expect(r).not.toContain('"成员":"甲"');
   });
