@@ -60,7 +60,7 @@ const 认角色 = (v: string): string | null => {
 const 含角色 = (k: string) => ({ OR: [{ bizRole: k }, { bizRole: { startsWith: `${k},` } }, { bizRole: { endsWith: `,${k}` } }, { bizRole: { contains: `,${k},` } }] });
 
 /**
- * 把「组织成员」表上对业务角色的 等于 / 属于 / 不等于 条件拆出来改成整词匹配：返回去掉这些条件后的规格 + 要叠的 where。
+ * 把「组织成员」表上对业务角色的 等于 / 属于 / 不等于 / 包含 条件（T-0617：包含也整词，「包含 sales」不命中 sales_mgr）拆出来改成整词匹配：返回去掉这些条件后的规格 + 要叠的 where。
  * 值里有认不出的角色词就整条原样留着（走原来的写法，不瞎猜）。
  */
 export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; 叠: Record<string, unknown>[] } {
@@ -68,7 +68,7 @@ export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; �
   const 叠: Record<string, unknown>[] = [];
   const 留: 条件[] = [];
   for (const c of 规格.条件) {
-    if (c.字段 !== "业务角色" || !["等于", "属于", "不等于"].includes(c.运算) || c.值 == null) { 留.push(c); continue; }
+    if (c.字段 !== "业务角色" || !["等于", "属于", "不等于", "包含"].includes(c.运算) || c.值 == null) { 留.push(c); continue; }
     const 键们 = (Array.isArray(c.值) ? c.值 : [String(c.值)]).map((v) => 认角色(String(v)));
     if (键们.some((k) => !k)) { 留.push(c); continue; }
     const 中 = { OR: (键们 as string[]).map(含角色) };
@@ -103,4 +103,10 @@ export async function 部门含下级们(组织成员表: boolean, ids: string[]
 export function 上级名遮(列: string, 原名: string, 上级id: string, 可见: readonly string[] | undefined): string {
   if (!可见 || (列 !== "managerId" && 列 !== "dottedManagerId")) return 原名;
   return 可见.includes(上级id) ? 原名 : "—";
+}
+
+/** T-0617：企业版里给模型看的「角色」= 业务角色中文名（销售管理、销售成员…），不给账号权限档；没设业务角色 = 「未设置」 */
+export function 业务角色名们(org: 组织 | null | undefined, id: string): string {
+  const 们 = org?.成员.get(id)?.角色们 ?? [];
+  return 们.length ? 们.map((r) => 角色名[r] ?? r).join("、") : "未设置";
 }

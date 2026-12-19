@@ -84,9 +84,9 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
-import { 读组织 } from "../enterprise/org";
+import { 读组织, 权限组织 } from "../enterprise/org";
 import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
-import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮 } from "./coach-people";
+import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -1086,7 +1086,7 @@ export const TOOLS: Tool[] = [
       刚入职、这个月还没开单的一个都不出现，和「有哪些渠道」当初那个坑一模一样。
     */
     name: "list_users",
-    description: "列这个工作区里的人：姓名、岗位、角色、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「我们有几个销售」「谁是渠道负责人」用它。",
+    description: "列这个工作区里的人：姓名、岗位、角色（企业版给业务角色）、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「谁是渠道负责人」用它；企业版数「销售 / 销售管理有几个人」改用 query_records 的「组织成员」表按业务角色计数，不要数这里的行数（最多 50 行）。",
     args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const kw = str(args.keyword, 20);
@@ -1101,13 +1101,15 @@ export const TOOLS: Tool[] = [
       });
       // 看得全（不受限定）的人，0 就是真 0；受限的人 0 只代表「你看不到」，不给 0，模型就说不出「名下没有客户」
       const 看得全 = (await 限定的我(defaultClient)) === null;
+      const 权限org = 企业版() ? await 权限组织() : null;
       return {
         summary: rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员",
         data: rows.map((u) => ({
           id: u.id,
           姓名: u.name,
           岗位: u.title,
-          角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售",
+          // 企业版不给账号权限档（管理员 / 主管 / 销售不是业务角色，T-0617）：给业务角色中文名；别的版本照旧
+          ...(企业版() ? { 业务角色: 业务角色名们(权限org, u.id) } : { 角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售" }),
           ...(看得全 || u._count.salesCustomers > 0
             ? { 你看得到的负责客户数: u._count.salesCustomers }
             : { 你看得到的负责客户数: null, 客户数说明: "这位同事的客户不在你能看的范围，不代表没有" }),
