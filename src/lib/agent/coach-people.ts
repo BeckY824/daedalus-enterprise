@@ -115,16 +115,20 @@ export async function 教练查询收窄(id: string, 规格: 查询规格, 含�
   const org = await 权限组织();
   const 可见 = 名册可见人们(org, id);
   const 收 = 可见 ? 人员收窄where(规格.表, 可见) : null;
-  // 组织成员表默认只数在职的人（org.成员 只含在职，停用的人组织行还在）；问停用 / 离职才带 含停用: true 放开
+  // 组织成员 / 同事表默认只数在职的人（org.成员 只含在职，停用的人组织行还在）；问停用 / 离职才带 含停用: true 放开
   const 在职 = 规格.表 === "组织成员" && !含停用 && org ? 按ids("userId", [...org.成员.keys()]) : null;
+  // 同事表同样默认只数在职（active:true）；含停用 为真、或条件里自己写了「在职」字段时不叠
+  const 写了在职 = 规格.条件.some((c) => ["在职", "是否在职", "active"].includes(String(c.字段).trim()));
+  const 同事在职 = 规格.表 === "同事" && !含停用 && !写了在职 ? { active: true } : null;
   const 拆 = 拆角色条件(规格);
   const 话 = 规格.表 === "同事" || 规格.表 === "组织成员" ? 名册范围话(org, id) : null;
-  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...(在职 ? [在职] : []), ...拆.叠], 可见: 可见 ?? undefined, 范围: 话 ?? undefined };
+  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...(在职 ? [在职] : []), ...(同事在职 ? [同事在职] : []), ...拆.叠], 可见: 可见 ?? undefined, 范围: 话 ?? undefined };
 }
 
 /** list_users 用：收窄中的教练只列名单里的人 + 自己；别的人给空对象（展开进 where） */
-export async function 教练用户where(id: string): Promise<Record<string, unknown>> {
-  const 可见 = 名册可见人们(await 权限组织(), id);
+export async function 教练用户where(id: string, 仅教练 = false): Promise<Record<string, unknown>> {
+  const org = await 权限组织();
+  const 可见 = 仅教练 ? 教练可见人们(org, id) : 名册可见人们(org, id);
   return 可见 ? 按ids("id", 可见) : {};
 }
 
