@@ -217,7 +217,7 @@
       "src/lib/enterprise/channel-stats.ts": "34799877b199cf03",
       "src/lib/enterprise/coach-desk-rules.ts": "2b3538108ba8d1d9",
       "src/lib/enterprise/coach-desk.ts": "646ba79ffa76ad72",
-      "src/lib/enterprise/coach-scope-closed.ts": "a5570cd5c2a6f6cb",
+      "src/lib/enterprise/coach-scope-closed.ts": "550570866c2a9c96",
       "src/lib/enterprise/coach-scope-notice.ts": "cf1f95c4861326ff",
       "src/lib/enterprise/coach-scope-stats.ts": "0a376f5d329cc68e",
       "src/lib/enterprise/coach-scope.ts": "8bd1b8e00f19e96c",
