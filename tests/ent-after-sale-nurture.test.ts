@@ -167,7 +167,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
   it("T-0570 没签单的不算：商机阶段在推、订单异常状态、订单在途已软删、订单在途已转走", async () => {
     await 建({ phase: "商机", node: "成交推进" });
     await 建({ phase: "订单", node: "安装实施", result: "异常状态" });
-    await 建({ phase: "订单", node: "生产备货", deletedAt: new Date() });
+    await 建({ phase: "订单", node: "生产备货", deletedAt: new Date(0) });
     await 建({ phase: "订单", node: "生产备货", customerId: 别的客户 });
     const 新 = await 建();
     expect(await 批量判(新.id), "只有商机在推 / 异常状态 / 软删订单，期望 false").toBe(false);
@@ -180,12 +180,12 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
     await 判(新.id, true);
     await raw.project.update({ where: { id: 单.id }, data: { result: "异常状态" } });
     await 判(新.id, false);
-    await raw.project.update({ where: { id: 单.id }, data: { result: "交付结清", node: "尾款结算", closedAt: new Date(Date.now() - 864e5) } });
+    await raw.project.update({ where: { id: 单.id }, data: { result: "交付结清", node: "尾款结算" } });
     await 判(新.id, true);
   });
 
   it("T-0570 在途的老项目（订单签了之前就建好、一直停在潜客培育）：不迁移，按现状直接显示后售；库里仍存潜客培育", async () => {
-    const 老 = await 建({ createdAt: new Date("2025-01-01T00:00:00Z") });
+    const 老 = await 建();
     await 判(老.id, false);
     await 建({ phase: "订单", node: "物流运输" });
     await 判(老.id, true);
@@ -204,7 +204,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
   });
 
   it("🔍 老项目按「算」：结清之前就建好、一直停在潜客培育的也显示后售", async () => {
-    const 老 = await 建({ createdAt: new Date(Date.now() - 4000 * 864e5) });
+    const 老 = await 建({ createdAt: new Date("2025-01-01T00:00:00Z") });
     await 交付({ createdAt: new Date("2025-03-01T00:00:00Z"), closedAt: new Date("2026-06-01T00:00:00Z") });
     await 判(老.id, true);
   });

@@ -46,7 +46,7 @@ export const 交付结清的项目 = { result: { in: 同名们("交付结清") }
 export const 订单阶段在途 = { phase: "订单", result: null } satisfies Prisma.ProjectWhereInput;
 
 /** 后售的依据项目（T-0570 放宽）：订单阶段在途 或 交付结清，没软删。放进 some 里用，deletedAt 必须手写 */
-export const 后售依据的项目 = { deletedAt: null, OR: [{ result: { in: 同名们("交付结清") } }, 订单阶段在途] } satisfies Prisma.ProjectWhereInput;
+export const 后售依据的项目 = { deletedAt: null, OR: [{ result: 交付结清的项目.result }, 订单阶段在途] } satisfies Prisma.ProjectWhereInput;
 
 /** 名下有后售依据项目的客户（客户 where；项目 where 里写 customer: 有后售依据的客户） */
 export const 有后售依据的客户 = { projects: { some: 后售依据的项目 } } satisfies Prisma.CustomerWhereInput;
@@ -82,19 +82,31 @@ export async function 后售客户们(customerIds: Iterable<string | null | unde
   const ids = [...new Set([...customerIds].filter((x): x is string => !!x))];
   if (!ids.length) return new Map();
   if (db !== prisma || ids.length > 一批) return 查后售客户们(ids, db);
+  if (ids.length === 1) {
+    const 表 = new Map<string, Date | null>();
+    for (const r of await 客户名下后售依据(ids[0])) 记最早(表, ids[0], r.closedAt);
+    return 表;
+  }
   return 请求内记住(`after-sale:后售依据:${[...ids].sort().join(",")}`, () => 查后售客户们(ids, db));
+}
+
+/** 这位客户名下后售依据项目一句查出来的行（客户页一次打开：判后售和售后回访去处共用这一句） */
+type 依据行 = { id: string; name: string; ownerId: string; result: string | null; closedAt: Date | null };
+function 客户名下后售依据(customerId: string): Promise<依据行[]> {
+  return 请求内记住(`after-sale:客户后售依据:${customerId}`, () => 看全部(() => prisma.project.findMany({
+    where: { customerId, ...后售依据的项目 },
+    select: { id: true, name: true, ownerId: true, result: true, closedAt: true }, orderBy: { updatedAt: "desc" },
+  })));
 }
 
 /**
  * 这位客户名下全部交付结清的项目（看全部、没软删，最近改的在前）：客户页售后回访去处（customer-follow-feed.ts 补进来的售后项目）用，
- * 不随后售放宽（售后回访只记在交付结清的项目上），一次请求只查一句（请求内记住，不跨请求、写过库就现读）。
- * 平铺一句、不 include；记的数组调用方别改
+ * 不随后售放宽（售后回访只记在交付结清的项目上）。和判后售（后售客户们 只有一位客户时）共用一句查询（请求内记住，不跨请求、写过库就现读；
+ * 查的是后售依据，这里再滤出交付结清，客户页一次打开的条数不涨）。平铺一句、不 include；记的数组调用方别改
  */
-export function 客户名下交付结清(customerId: string): Promise<{ id: string; name: string; ownerId: string; result: string | null; closedAt: Date | null }[]> {
-  return 请求内记住(`after-sale:客户交付结清:${customerId}`, () => 看全部(() => prisma.project.findMany({
-    where: { customerId, ...交付结清的项目 },
-    select: { id: true, name: true, ownerId: true, result: true, closedAt: true }, orderBy: { updatedAt: "desc" },
-  })));
+export async function 客户名下交付结清(customerId: string): Promise<依据行[]> {
+  const 交付们 = new Set<string | null>(同名们("交付结清"));
+  return (await 客户名下后售依据(customerId)).filter((r) => 交付们.has(r.result));
 }
 
 async function 查后售客户们(ids: string[], db: 读库): Promise<Map<string, Date | null>> {
