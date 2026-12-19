@@ -98,11 +98,11 @@ import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写
 export { 读成员 };
 
 /** 代发送人写一张跟进卡：和首页卡片确认同一条链（applyProposal），身份是发送人 */
-export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写入凭据): Promise<ApplyResult> {
+export async function 默认写卡(我: SessionUser, 卡: Proposal, 凭据: 写入凭据, 选项?: { 同批已占客户?: string[] }): Promise<ApplyResult> {
   // 凭据必填（类型守着）：自动写带总闸放行的结果，人点的写带「人点」；运行时再核一遍，防被强转绕过
   if (凭据.种 === "过闸" ? 凭据.闸.过 !== true : 凭据.种 !== "人点") return { ok: false, error: "没有总闸放行的凭据，不写入" } as ApplyResult;
   const { applyProposal } = await import("@/app/(app)/dashboard/apply");
-  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡)));
+  return 代某人跑(我, () => 以谁的身份(我.id, () => applyProposal(卡, 选项)));
 }
 
 export const 只读原因话 = "你的账号只能查看，没有写入";
