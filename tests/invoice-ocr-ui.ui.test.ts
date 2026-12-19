@@ -709,3 +709,19 @@ it("1215复核-4 附件上传中显示「附件上传中」；没传上的有「
   expect(次).toBe(1);
   await page.close();
 });
+
+it("T-0458 发票号码格下面有一句提示（老式票代码 + 号码连着填）：只有一格、不另设「发票代码」格；390 / 1280 都在视口内、单行不横滚", async () => {
+  for (const w of [1280, 390]) {
+    const { page } = await open(w, "inv", 数据());
+    await 开表(page);
+    const 提示 = page.getByTestId("invoice-no-hint");
+    await pw(提示).toHaveText("老式票：发票代码 + 号码连着填");
+    expect(await page.getByLabel("发票代码").count()).toBe(0);
+    const b = (await 提示.boundingBox())!;
+    expect(b.x >= 0 && b.x + b.width <= w, `宽 ${w}：提示框 x=${b.x} 宽=${b.width} 应在 0..${w} 内`).toBe(true);
+    expect(await 提示.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
+    expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
+    await page.screenshot({ path: `/private/tmp/claude-501/s/954579323845/scratchpad/invno-${w}.png` });
+    await page.context().close();
+  }
+});
