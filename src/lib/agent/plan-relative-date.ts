@@ -12,8 +12,12 @@ export function 解析相对日期(话: string, 现在: Date): string | null {
   if (s === "今天") return 今;
   if (s === "明天") return 写(日数 + 1);
   if (s === "后天") return 写(日数 + 2);
-  const m = /^(下{0,2})(?:周|星期|礼拜)([一二三四五六日天])$/.exec(s);
+  const m = /^(本|这|下{0,2})(?:周|星期|礼拜)([一二三四五六日天])$/.exec(s);
   if (!m) return null;
-  const 目标 = "一二三四五六日天".indexOf(m[2]) % 7;
-  return 写(日数 - 周序 + m[1].length * 7 + 目标);
+  const 目标 = "一二三四五六日".indexOf(m[2] === "天" ? "日" : m[2]);
+  const 本周说法 = m[1] === "本" || m[1] === "这";
+  const 前缀 = 本周说法 ? 0 : m[1].length;
+  // 「周X / 本周X / 这周X」没说下周：本周还没过（含今天）用本周，已过顺延到下周；「下周X」「下下周X」不变
+  const 顺延 = 前缀 === 0 && 目标 < 周序 ? 1 : 0;
+  return 写(日数 - 周序 + (前缀 + 顺延) * 7 + 目标);
 }

@@ -16,7 +16,9 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 计划可选项目 } from "@/app/(app)/dashboard/plan-target-actions";
-import { 默认落点项目 } from "@/lib/agent/plan-to-project";
+import { 默认落点项目, 写项目下一步 } from "@/lib/agent/plan-to-project";
+import { readFileSync } from "node:fs";
+import { 下一步文字上限 } from "@/lib/project/project-fields";
 import { 解析相对日期 } from "@/lib/agent/plan-relative-date";
 import { 北京日 } from "./helpers/beijing-date";
 import { buildProposal } from "@/lib/agent/proposals";
@@ -165,5 +167,74 @@ describe("相对日期按北京日界解析（D15，注入时钟）", () => {
   it("buildProposal 认「下周三」并带 projectId", () => {
     const r = buildProposal("p", "add_plan", { id: "c", name: "x" }, { reason: "r", plannedAt: "下周三", subject: "s", method: "电话沟通", projectId: "pj" }, { sources: [], fields: [], grades: [] } as never, new Date(T0));
     expect(r).toMatchObject({ ok: true, proposal: { projectId: "pj", plannedAt: 解析相对日期("下周三", new Date(T0)) } });
+  });
+});
+
+describe("T-0563 审后修复", () => {
+  const 现在 = new Date(T0);
+  const 我人 = () => ({ id: 我, name: "yi", role: "SALES" });
+  it("必改1：写项目下一步的查与写在同一事务（查完再写），条件不满足不写", async () => {
+    const 源 = readFileSync("src/lib/agent/plan-to-project.ts", "utf8");
+    expect(/写项目下一步[\s\S]*查完再写\(async \(tx\)/.test(源)).toBe(true);
+    const 海 = await 项目("核完被放海", { pooledAt: new Date(T0) });
+    const 丢 = await 项目("核完点结局", { result: "丢单" });
+    for (const p of [海, 丢]) {
+      const r = await 写项目下一步(我人(), p.id, "不该写", 日(2), 现在);
+      expect(r).toMatchObject({ ok: false });
+      expect((await 取(p.id)).nextStepText).toBeNull();
+    }
+    const 审计 = await prisma.auditLog.count({ where: { entity: "Project" } });
+    expect(审计).toBe(0);
+  });
+  it("必改2：不是项目模式 → 项目们 = null", async () => {
+    await 项目("甲");
+    vi.stubEnv("CRM_ENTERPRISE", "0");
+    invalidateSettingsCache();
+    expect(await 计划可选项目(客户)).toMatchObject({ ok: true, 项目们: null });
+  });
+  it("必改3：同批同一客户多张 add_plan：第一张写项目，后面退回写客户计划、不覆盖", async () => {
+    const p = await 项目("甲");
+    const r1 = await applyProposal(卡({ subject: "第一张" }) as never, { 同批已占客户: [] });
+    expect(r1).toMatchObject({ ok: true, 项目: p.id });
+    expect((r1 as { message: string }).message).not.toContain("替换了原来的下一步");
+    const r2 = await applyProposal(卡({ subject: "第二张" }) as never, { 同批已占客户: [客户] });
+    expect(r2).toMatchObject({ ok: true, 退回: true });
+    expect((r2 as { message: string }).message).toContain("没有覆盖");
+    expect((await 取(p.id)).nextStepText).toBe("第一张");
+    expect(await 计划数()).toBe(1);
+  });
+  it("回执：项目原来有下一步时写明「替换了原来的下一步」", async () => {
+    const p = await 项目("甲", { nextStepAt: new Date(T0 + 5 * 天), nextStepText: "旧的" });
+    const r = await applyProposal(卡({ subject: "新的" }) as never);
+    expect((r as { message: string }).message).toContain("替换了原来的下一步");
+    expect((await 取(p.id)).nextStepText).toBe("新的");
+  });
+  it("⑤ 有进行中项目但都不是我负责：拒；可选项目回 有进行中但不能写", async () => {
+    await 项目("他的", { ownerId: 他 });
+    expect(await 计划可选项目(客户)).toMatchObject({ ok: true, 项目们: [], 有进行中但不能写: true });
+    expect(await applyProposal(卡() as never)).toMatchObject({ ok: false });
+    expect(await 计划数()).toBe(0);
+  });
+  it("下一步文字按常量截断；时间和文字都没变不写不留痕", async () => {
+    const p = await 项目("甲");
+    const 长 = "字".repeat(下一步文字上限 + 20);
+    expect((await 写项目下一步(我人(), p.id, 长, 日(3), 现在)).ok).toBe(true);
+    expect((await 取(p.id)).nextStepText).toHaveLength(下一步文字上限);
+    const 前 = await prisma.auditLog.count({ where: { entity: "Project", entityId: p.id } });
+    const r = await 写项目下一步(我人(), p.id, 长, 日(3), 现在);
+    expect(r).toMatchObject({ ok: true, 替换: false });
+    expect(await prisma.auditLog.count({ where: { entity: "Project", entityId: p.id } })).toBe(前);
+  });
+  it("④ 周X：本周没过（含今天）用本周，已过顺延下周；下周X 不变", () => {
+    const 周三 = new Date(T0); // 北京周三
+    const 周五 = new Date(T0 + 2 * 天); // 北京周五
+    expect(解析相对日期("周三", 周三)).toBe(日(0));
+    expect(解析相对日期("本周三", 周三)).toBe(日(0));
+    expect(解析相对日期("这周五", 周三)).toBe(日(2));
+    expect(解析相对日期("周三", 周五)).toBe(日(7));
+    expect(解析相对日期("这周三", 周五)).toBe(日(7));
+    expect(解析相对日期("下周三", 周三)).toBe(日(7));
+    expect(解析相对日期("下下周三", 周三)).toBe(日(14));
+    expect(解析相对日期("周日", 周三)).toBe(日(4));
   });
 });
