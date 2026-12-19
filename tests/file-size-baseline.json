@@ -3,7 +3,7 @@
   "src/app/(app)/customers/CustomerForm.tsx": 1263,
   "src/app/(app)/customers/CustomersView.tsx": 1845,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
-  "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1294,
+  "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1307,
   "src/app/(app)/customers/[id]/MergeHost.tsx": 948,
   "src/app/(app)/customers/[id]/RecordView.tsx": 2446,
   "src/app/(app)/customers/[id]/actions.ts": 1444,
