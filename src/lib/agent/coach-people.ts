@@ -144,3 +144,17 @@ export function 业务角色名们(org: 组织 | null | undefined, id: string): 
   const 们 = org?.成员.get(id)?.角色们 ?? [];
   return 们.length ? 们.map((r) => 角色名[r] ?? r).join("、") : "未设置";
 }
+
+/** list_users 的工具说明：企业版才带「数人数改用组织成员表」那句 */
+export function list_users说明(企: boolean): string {
+  return "列这个工作区里的人：姓名、岗位、" + (企 ? "业务角色" : "角色") + "、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「谁是渠道负责人」用它；"
+    + (企 ? "数「销售 / 销售管理有几个人」改用 query_records 的「组织成员」表按业务角色计数（默认只数在职；问停用 / 离职的人加 含停用: true），不要数这里的行数；" : "")
+    + "最多 50 行。";
+}
+
+/** 人名换 id 查不到：收窄中的人说「你能看的同事里没有」（范围外的人不能靠找不找得到试出来） */
+export function 查无此同事(名: string, 收窄: boolean): { summary: string; data: { error: string } } {
+  return 收窄
+    ? { summary: `你能看的同事里没有叫${名}的`, data: { error: `你能看的同事里没有叫「${名}」的。换个写法，或先用 query_records 查「同事」表看你能看的人。` } }
+    : { summary: `没有叫${名}的同事`, data: { error: `没有叫「${名}」的同事。换个写法，或先用 query_records 查「同事」表看全名。` } };
+}
