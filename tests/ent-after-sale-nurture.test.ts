@@ -83,6 +83,14 @@ describe("显示名（纯函数）", () => {
   });
 });
 
+describe("首页 AI 查项目工具说明（T-0570）", () => {
+  it("list_projects 的 node 说明写明订单阶段口径", async () => {
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const 工具 = TOOLS.find((t) => t.name === "list_projects")!;
+    expect(JSON.stringify(工具)).toContain("订单阶段");
+  });
+});
+
 describe("判定式（纯函数，判后售）", () => {
   const 停 = { phase: "线索", node: "潜客培育", result: null, createdAt: new Date("2026-01-01T00:00:00Z") };
   const 结清 = new Date("2026-06-01T00:00:00Z");
