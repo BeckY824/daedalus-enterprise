@@ -20,6 +20,11 @@ export function 顺排日(天: number, 现在: Date): string {
   return new Date((日数 + 天) * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** 自定义日期框里「早于今天」的格子置灰：按北京日比，不读宿主时区（日 = YYYY-MM-DD） */
+export function 顺排日已过(日: string, 现在: Date): boolean {
+  return 日 < 顺排日(0, 现在);
+}
+
 /** 没选 = 不排；选了：主题必填、自定义日不能早于今天（北京日）。返回交给 saveFollowUp 附带.plan 的那一条 */
 export function 顺排附带(x: 顺排输入, 现在: Date): 顺排结果 {
   if (x.选 == null) return { ok: true, plan: null };

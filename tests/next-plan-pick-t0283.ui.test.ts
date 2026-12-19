@@ -6,15 +6,17 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
+import { 顺排日已过 } from "@/lib/follow-next-plan";
 import { 读全局样式 } from "./css-read";
 
 let browser: Browser, bundle: string;
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,Form} from 'antd';
-    import {顺排下次跟进} from '@/app/(app)/customers/[id]/NextPlanPick';
+    import {顺排下次跟进, AI计划行} from '@/app/(app)/customers/[id]/NextPlanPick';
     function 壳(){const [form]=Form.useForm();const 选=Form.useWatch('顺排选',form);window.__form=form;
-      return <Form form={form} layout="vertical"><顺排下次跟进 form={form} 选={选} 改了={()=>{}}/></Form>;}
+      return <Form form={form} layout="vertical"><顺排下次跟进 form={form} 选={选} 改了={()=>{}}/>
+        <AI计划行 plan={{subject:'确认报价',plannedAt:'2030-01-02',method:'电话沟通',checked:true}} 手排了={选!=null} onChange={()=>{}}/></Form>;}
     createRoot(document.getElementById('root')).render(<App><壳/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -52,3 +54,31 @@ for (const 宽 of [390, 1280]) {
     await page.close();
   });
 }
+
+it("AI 拆出计划 + 选 3 天后：AI 行置灰并写「已手排下次跟进，这条不建」，只落手排那条；取消后恢复", async () => {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  page.setDefaultTimeout(5000);
+  await page.route("http://pick.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://pick.test/x");
+  await page.addStyleTag({ content: 读全局样式() });
+  await page.addScriptTag({ content: bundle });
+  const 框 = page.getByTestId("fu-ai-plan");
+  const AI行 = page.locator("label", { hasText: "同时创建下次跟进计划" });
+  await AI行.waitFor();
+  expect(await 框.isDisabled()).toBe(false);
+  expect(await 框.isChecked()).toBe(true);
+  expect(await AI行.innerText()).not.toContain("这条不建");
+  await page.getByRole("button", { name: "3 天后" }).click();
+  await expect.poll(() => 框.isDisabled()).toBe(true);
+  expect(await 框.isChecked()).toBe(false);
+  expect(await AI行.innerText()).toContain("已手排下次跟进，这条不建");
+  await page.getByRole("button", { name: "3 天后" }).click();
+  await expect.poll(() => 框.isDisabled()).toBe(false);
+  await page.close();
+});
+
+it("自定义日期置灰按北京日：伦敦傍晚（北京已过零点）时北京的「今天」可选、前一天不可选", () => {
+  const 现在 = new Date("2030-06-10T20:30:00Z"); // 伦敦 21:30 / 北京 6-11 04:30
+  expect(顺排日已过("2030-06-11", 现在)).toBe(false);
+  expect(顺排日已过("2030-06-10", 现在)).toBe(true);
+});

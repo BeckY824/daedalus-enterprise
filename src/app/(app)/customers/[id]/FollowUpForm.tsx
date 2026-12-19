@@ -47,7 +47,7 @@ import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
-import { 顺排下次跟进 } from "./NextPlanPick";
+import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
@@ -1280,12 +1280,7 @@ export default function FollowUpForm({
               </Checkbox>
             ))}
             {extras.plan && (
-              <Checkbox
-                checked={extras.plan.checked}
-                onChange={(e) => setExtras({ ...extras, plan: { ...extras.plan!, checked: e.target.checked } })}
-              >
-                同时创建下次跟进计划：{extras.plan.subject} · {fmtDateTime(extras.plan.plannedAt)} · {extras.plan.method}
-              </Checkbox>
+              <AI计划行 plan={extras.plan} 手排了={顺排选值 != null} onChange={(v) => setExtras({ ...extras, plan: { ...extras.plan!, checked: v } })} />
             )}
             {suggestions.length > 0 && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>

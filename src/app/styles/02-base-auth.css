@@ -188,7 +188,7 @@ a {
 
 
 /* 记沟通弹窗底部「顺便排下次跟进」（T-0283）：一行快捷钮 + 选了才出的日期、主题；窄屏钮折行、框不撑出视口 */
-.fu-next { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.fu-next { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .fu-next-t { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; }
 .fu-next-day { color: var(--text-muted); font-size: var(--fs-min); }
 .fu-next-item { margin: 8px 0 0; }
