@@ -180,7 +180,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
     await 判(新.id, true);
     await raw.project.update({ where: { id: 单.id }, data: { result: "异常状态" } });
     await 判(新.id, false);
-    await raw.project.update({ where: { id: 单.id }, data: { result: "交付结清", node: "尾款结算", closedAt: new Date("2026-06-01T00:00:00Z") } });
+    await raw.project.update({ where: { id: 单.id }, data: { result: "交付结清", node: "尾款结算", closedAt: new Date(Date.now() - 864e5) } });
     await 判(新.id, true);
   });
 
@@ -204,7 +204,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
   });
 
   it("🔍 老项目按「算」：结清之前就建好、一直停在潜客培育的也显示后售", async () => {
-    const 老 = await 建({ createdAt: new Date("2025-01-01T00:00:00Z") });
+    const 老 = await 建({ createdAt: new Date(Date.now() - 4000 * 864e5) });
     await 交付({ createdAt: new Date("2025-03-01T00:00:00Z"), closedAt: new Date("2026-06-01T00:00:00Z") });
     await 判(老.id, true);
   });
