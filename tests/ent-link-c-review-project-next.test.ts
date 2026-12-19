@@ -103,9 +103,19 @@ describe("T-0562 复盘页任务页签：下属逾期的项目下一步", () => 
     expect(r.行.at(-1)!.项目名).toBe("逾期甲");
   });
 
-  it("中间一层也看得到下属的下属；下属自己看到自己的（范围 = 看板的人）", async () => {
+  it("中间一层也看得到下属的下属；下属自己看到自己的、不含公海项目（口径更正：个人视角不含公海，P-看-03）", async () => {
     expect((await 看("lkc_mid")).总数).toBe(3);
-    expect((await 看("lkc_sub")).总数).toBe(3);
+    const r = await 看("lkc_sub");
+    expect(r.总数).toBe(2);
+    expect(r.行.map((x) => x.项目名).sort()).toEqual(["逾期乙", "逾期甲"]);
+    // 只看 = 单个 id 且是我：同样不含公海；换成所选成员（别人）仍保留并打码
+    expect((await 以("lkc_sub", () => 复盘项目下一步逾期of("lkc_sub", mocks.user, 现在))).总数).toBe(2);
+    expect((await 以("lkc_boss", () => 复盘项目下一步逾期of("lkc_sub", mocks.user, 现在))).总数).toBe(3);
+  });
+
+  it("轻取后详情为空（总数 > 0、行为空）时不出空标题", async () => {
+    const { default: BoardProjectNext } = await import("@/app/(app)/overview/BoardProjectNext");
+    expect(BoardProjectNext({ 行: [], 总数: 3, 范围词: "团队", 只有我: false })).toBeNull();
   });
 
   it("无关人只看到自己名下的，看不到这一圈", async () => {

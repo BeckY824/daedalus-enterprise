@@ -30,8 +30,11 @@ async function 内(只看: string | readonly string[] | undefined, 我: 谁, now
   if (范围 && !范围.length) return { 总数: 0, 行: [] };
   // 范围里的人可能很多（in 会过 SQLite 参数上限）：同日程页，先轻取「进行中有下一步 + 早于零点」的 id / 负责人（逾期约几百行），在内存里按范围筛、排、截，再分段取详情
   const 人 = 范围 ? new Set(范围) : null;
-  const 轻 = (await prisma.project.findMany({ where: { ...进行中有下一步, deletedAt: null, nextStepAt: { lt: 北京今天零点(now) } }, select: { id: true, nextStepAt: true, ownerId: true } }))
+  // 「我的」视角（只看 = 单个 id 且就是我）不含公海客户的项目（P-看-03，同日程页与红数）；团队 / 所选成员照旧保留并打码
+  const 只有我 = !!范围 && 范围.length === 1 && 范围[0] === 我.id;
+  const 轻 = (await prisma.project.findMany({ where: { ...进行中有下一步, deletedAt: null, nextStepAt: { lt: 北京今天零点(now) } }, select: { id: true, nextStepAt: true, ownerId: true, customer: { select: { pool: { select: { customerId: true } } } } } }))
     .filter((r) => !人 || 人.has(r.ownerId))
+    .filter((r) => !只有我 || !r.customer.pool)
     .sort((x, y) => (y.nextStepAt!.getTime() - x.nextStepAt!.getTime()) || (x.id < y.id ? 1 : x.id > y.id ? -1 : 0));
   const 总数 = 轻.length;
   const 选 = 轻.slice(0, 复盘项目下一步上限).map((r) => r.id);
