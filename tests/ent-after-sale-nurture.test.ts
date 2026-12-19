@@ -28,7 +28,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 仅记录用来源 } from "@/lib/project/system-created";
 import { 企业版字典, 团队版字典, 阶段与进程, 显示节点名, 后售培育名 } from "@/lib/project/stage-dict";
 import {
-  老项目算后售, 判后售, 交付结清客户们, 后售项目们, 后售条件, 潜客不含后售条件, 停在潜客培育, 是停在潜客培育, 交付结清的项目,
+  老项目算后售, 判后售, 后售客户们, 后售项目们, 后售条件, 潜客不含后售条件, 停在潜客培育, 是停在潜客培育, 交付结清的项目,
 } from "@/lib/project/after-sale";
 
 let 我: string, 同事: string, 客户: string, 别的客户: string;
@@ -131,7 +131,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
     const 结 = await 交付();
     const 新 = await 建();
     await 判(新.id, true);
-    await raw.project.update({ where: { id: 结.id }, data: { result: null, closedAt: null } });
+    await raw.project.update({ where: { id: 结.id }, data: { result: null, closedAt: null, phase: "商机", node: "成交推进" } });
     await 判(新.id, false);
   });
 
@@ -147,8 +147,55 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
     await 建({ phase: "商机", node: "成交推进", result: "丢单" });
     await 建({ result: "线索流失" });
     await 建({ phase: "订单", node: "安装实施", result: "异常状态" });
-    await 建({ phase: "订单", node: "尾款结算" });
     await 判((await 建()).id, false);
+  });
+
+  /* T-0570（Even E-1412 第 15 条 + E-1414 选 B）：后售放宽到订单阶段，签了单就算。边界表（输入 → 期望，批量和条件版同判）：
+   *   客户名下只有 订单阶段在途（phase 订单、没结局）→ 后售
+   *   只有 商机阶段在推（没签单）→ 不是；只有 订单异常状态 → 不是；订单在途但已软删 → 不是
+   *   订单在途 → 撤成异常状态 → 立刻变回潜客培育；订单在途 → 交付结清 → 仍是后售（不抖） */
+  it("T-0570 订单阶段在途（签了单、还没结清）→ 同客户停在潜客培育的项目显示后售", async () => {
+    await 建({ phase: "订单", node: "生产备货" });
+    const 新 = await 建();
+    const 别的 = await 建({ customerId: 别的客户 });
+    const 判 = await 批量判(新.id);
+    expect(判, "订单阶段在途应判后售，期望 true 实际 " + 判).toBe(true);
+    expect(await 条件判(新.id)).toEqual({ 后: 1, 潜: 0 });
+    expect(await 批量判(别的.id)).toBe(false);
+  });
+
+  it("T-0570 没签单的不算：商机阶段在推、订单异常状态、订单在途已软删、订单在途已转走", async () => {
+    await 建({ phase: "商机", node: "成交推进" });
+    await 建({ phase: "订单", node: "安装实施", result: "异常状态" });
+    await 建({ phase: "订单", node: "生产备货", deletedAt: new Date() });
+    await 建({ phase: "订单", node: "生产备货", customerId: 别的客户 });
+    const 新 = await 建();
+    expect(await 批量判(新.id), "只有商机在推 / 异常状态 / 软删订单，期望 false").toBe(false);
+    expect(await 条件判(新.id)).toEqual({ 后: 0, 潜: 1 });
+  });
+
+  it("T-0570 订单撤成异常状态 → 立刻变回潜客培育；订单走到交付结清 → 仍是后售", async () => {
+    const 单 = await 建({ phase: "订单", node: "生产备货" });
+    const 新 = await 建();
+    await 判(新.id, true);
+    await raw.project.update({ where: { id: 单.id }, data: { result: "异常状态" } });
+    await 判(新.id, false);
+    await raw.project.update({ where: { id: 单.id }, data: { result: "交付结清", node: "尾款结算", closedAt: new Date("2026-06-01T00:00:00Z") } });
+    await 判(新.id, true);
+  });
+
+  it("T-0570 在途的老项目（订单签了之前就建好、一直停在潜客培育）：不迁移，按现状直接显示后售；库里仍存潜客培育", async () => {
+    const 老 = await 建({ createdAt: new Date("2025-01-01T00:00:00Z") });
+    await 判(老.id, false);
+    await 建({ phase: "订单", node: "物流运输" });
+    await 判(老.id, true);
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 老.id } })).node).toBe("潜客培育");
+  });
+
+  it("T-0570 售后回访那把尺不放宽：客户名下只有订单在途时，交付结清的项目列表是空的", async () => {
+    await 建({ phase: "订单", node: "生产备货" });
+    const { 客户名下交付结清 } = await import("@/lib/project/after-sale");
+    expect(await 客户名下交付结清(客户)).toEqual([]);
   });
 
   it("仅记录用的项目照样显示后售培育", async () => {
@@ -208,7 +255,7 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
       await 以谁的身份(外人, async () => {
         // 前提：他在限定层里看不到那两个项目
         expect(await prisma.project.count({ where: { id: { in: [结.id, 新.id] } } })).toBe(0);
-        expect((await 交付结清客户们([他的客户])).has(他的客户)).toBe(true);
+        expect((await 后售客户们([他的客户])).has(他的客户)).toBe(true);
         expect([...(await 后售项目们([p]))]).toEqual([新.id]);
       });
     } finally {
@@ -217,13 +264,13 @@ describe("按库判（批量 + 条件版，两条路说同一句话）", () => {
     }
   });
 
-  it("交付结清客户们：只回有交付结清的客户、值是最早那次结清时间；空列表不查库", async () => {
+  it("后售客户们：只回有交付结清的客户、值是最早那次结清时间；空列表不查库", async () => {
     await 交付({ closedAt: new Date("2026-06-01T00:00:00Z") });
     await 交付({ closedAt: new Date("2026-02-01T00:00:00Z") });
-    const 表 = await 交付结清客户们([客户, 别的客户, 客户]);
+    const 表 = await 后售客户们([客户, 别的客户, 客户]);
     expect([...表.keys()]).toEqual([客户]);
     expect(表.get(客户)?.toISOString()).toBe("2026-02-01T00:00:00.000Z");
-    expect((await 交付结清客户们([])).size).toBe(0);
+    expect((await 后售客户们([])).size).toBe(0);
   });
 });
 
@@ -263,7 +310,7 @@ describe("批量：几千行一次判、500 位一批", () => {
     await 交付();
     await raw.project.update({ where: { id: "d-q-0003" }, data: { deletedAt: new Date() } });
     const 停的 = await raw.project.findMany({ where: { id: { startsWith: "p-q-" } }, select: { id: true, customerId: true, phase: true, node: true, result: true, createdAt: true } });
-    const 表 = await 交付结清客户们(停的.map((p) => p.customerId));
+    const 表 = await 后售客户们(停的.map((p) => p.customerId));
     expect(表.size).toBe(699);
     expect(表.has(客户)).toBe(false);
     const 后 = await 后售项目们(停的);
