@@ -152,6 +152,10 @@ body:has(.view-as-bar) .update-bar { top: 40px; }
 .draft-hint-t { min-width: 0; overflow-wrap: anywhere; }
 .draft-hint-clear { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
 .draft-hint-clear:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+/* 输入框右上的轻标「已暂存草稿」（T-0277）：摆在输入框那一格的标签行右端，不占行、不挡输入；一行省略号，窄屏不撑出视口 */
+.draft-tag-item { position: relative; }
+.draft-tag { position: absolute; top: 0; right: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); line-height: 22px; pointer-events: none; }
+.draft-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
 /* 「以某人的视角查看」挑人框（components/ViewAsPicker.tsx）：下拉占满框宽 */
 .view-as-pick { width: 100%; }
 
@@ -182,3 +186,10 @@ a {
 
 /* ---------- 登录页：网页版和桌面端同一扇门，样式见上面 .auth（2026-10-04 起旧的 .login-card 删了） ---------- */
 
+
+/* 记沟通弹窗底部「顺便排下次跟进」（T-0283）：一行快捷钮 + 选了才出的日期、主题；窄屏钮折行、框不撑出视口 */
+.fu-next { margin-top: 4px; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.fu-next-t { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; }
+.fu-next-day { color: var(--text-muted); font-size: var(--fs-min); }
+.fu-next-item { margin: 8px 0 0; }
+.fu-next-date { width: 200px; max-width: 100%; }

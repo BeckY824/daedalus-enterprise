@@ -46,6 +46,8 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
+import { 顺排下次跟进 } from "./NextPlanPick";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
@@ -252,6 +254,8 @@ export default function FollowUpForm({
   const projectId = Form.useWatch("projectId", form) as string | undefined;
   const 沟通时刻 = Form.useWatch("occurredAt", form) as ReturnType<typeof dayjs> | undefined;
   const 下一步时刻 = Form.useWatch("下一步时间", form) as ReturnType<typeof dayjs> | null | undefined;
+  /** 顺便排下次跟进（T-0283）：只在没有项目的客户模式摆；项目模式的「下一步 + 下一步时间」就是项目下一步（T-0563），不重复摆 */
+  const 顺排选值 = Form.useWatch("顺排选", form) as 顺排选 | undefined;
   /*
     选了关联项目（10-30 P0-3）：和项目详情「记一条沟通」走同一条路（记项目沟通Action）——
     要写下一步，阶段记在项目现在的阶段上（11-05 起不再问客户明确回复了吗）。能不能走这条路问服务端（项目沟通须知，只读）：
@@ -642,6 +646,11 @@ export default function FollowUpForm({
     // 沟通必须挂项目（11-17）：没项目先不发，服务端也拦；框不关、写好的内容留着
     if (没项目 && 要挂项目的类型(v.type)) return { ok: false, error: 没项目说法 };
     if (项目模式 && 须知 && v.projectId) return 售后模式 ? 记售后回访(v, 谁, 要收口) : 记到项目(v, 谁, 要收口);
+    // 顺便排下次跟进：选了就和这条沟通同一个事务落计划（附带.plan），没填好先在保存键上说，框不关
+    const 顺排 = !record?.id && !只读 && !projects && 要挂项目的类型(v.type)
+      ? 顺排附带({ 选: v.顺排选, 自定义日: v.顺排日 ? v.顺排日.format("YYYY-MM-DD") : null, 主题: v.顺排主题, 方式: 有WhatsApp ? "WhatsApp" : "电话沟通" }, new Date())
+      : ({ ok: true, plan: null } as const);
+    if (!顺排.ok) return { ok: false, error: 顺排.error };
     const res = await saveFollowUp({
       id: record?.id,
       版本: record?.id ? record.updatedAt : null,
@@ -665,7 +674,8 @@ export default function FollowUpForm({
       ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
-        plan: !只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null,
+        // 手排的「下次跟进」优先于 AI 拆出来的那一条（附带只有一个计划位）
+        plan: 顺排.plan ?? (!只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null),
         完成计划: 只读 ? undefined : 要收口?.id,
       } } : {}),
     });
@@ -1007,7 +1017,7 @@ export default function FollowUpForm({
               </Col>
             )}
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1168,7 +1178,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1233,6 +1243,9 @@ export default function FollowUpForm({
                   <Input placeholder="周总, 小李" />
                 </Form.Item>
               </Col>
+            )}
+            {!record?.id && !只读 && !projects && 要挂项目的类型(type) && (
+              <Col span={24}><顺排下次跟进 form={form} 选={顺排选值} 改了={() => { 改了收错(); 记改(); }} /></Col>
             )}
           </Row>
         )}
