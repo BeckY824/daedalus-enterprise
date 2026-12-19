@@ -8,7 +8,9 @@
  * 已过这两步的项目不回头拦（只在离开首款到账 / 点结清那一刻判）；停在这两步上还没过的照样要补齐。
  */
 import { 同名们 } from "./stage-dict";
-import { 回款比 } from "./payment-pct";
+import { 回款分母of } from "./payment-pct";
+import { 折人民币 } from "./payment-fx";
+import { 默认币种 } from "@/lib/currency";
 
 export const 首款节点 = "首款到账";
 export type 财务步 = "首款到账" | "交付结清";
@@ -22,12 +24,16 @@ export const 缺项叫法 = {
   结算确认: "结算财务确认",
   已开票: "已开票",
   回款收齐: "回款收齐",
+  回款缺汇率: "有一笔外币回款缺汇率，财务补汇率后可推",
+  分母缺汇率: "合同 / 结算金额的汇率没录，财务补汇率后可推",
 } as const;
 
 export type 财务数据 = {
-  回款们: ReadonlyArray<{ amount: number; currency: string; confirmed: boolean }>;
+  回款们: ReadonlyArray<{ amount: number; currency: string; confirmed: boolean; /** 款到日汇率（1 单位外币折人民币）；人民币不用 */ fxRate?: number | null }>;
   结算: { 状态: string | null; 金额: number | null; 币种: string | null };
   合同: { 数: number | null; 币: string | null };
+  /** 分母币种（合同 / 结算金额的币种）折人民币的率：赢单日汇率那套；人民币不用传，没录 = null / 不传 */
+  分母率?: number | null;
   /** 已开票：有效发票合计或已开票金额大于 0 */
   已开票: boolean;
 };
@@ -37,18 +43,34 @@ export function 首款还差(d: Pick<财务数据, "回款们">): string[] {
   return d.回款们.some((r) => r.confirmed) ? [] : [缺项叫法.首款确认];
 }
 
-/** 回款收齐：已确认的回款合计 ÷ 分母（已确认的结算金额，否则合同金额）≥ 100%（超收算收齐，总控定 2）；算不出（没确认的回款、没分母、币种不同）= 没收齐 */
-export function 回款收齐了(d: Pick<财务数据, "回款们" | "结算" | "合同">): boolean {
-  const r = 回款比(d.回款们.filter((x) => x.confirmed), { 结算: { 订单: true, 状态: d.结算.状态, 金额: d.结算.金额, 币种: d.结算.币种 }, 合同: d.合同 });
-  return r.比 != null && r.比 >= 100;
+/**
+ * 回款收齐：已确认的回款合计 ÷ 分母（已确认的结算金额，否则合同金额）≥ 100%（超收算收齐，总控定 2）。
+ * 回款与分母同币种直接比；不同币种按全站「折人民币」口径两边都折（回款按各笔款到日的率，分母按赢单日的率）；
+ * 某笔外币折不出（缺汇率）= 没收齐，并给出「财务补汇率后可推」的缺项文案，不静默永远缺。没确认的回款、没分母 = 没收齐。
+ */
+export function 回款收齐判(d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率">): { 齐: boolean; 缺汇率?: "回款" | "分母" } {
+  const 确 = d.回款们.filter((x) => x.confirmed);
+  if (!确.length) return { 齐: false };
+  const 母 = 回款分母of({ 结算: { 订单: true, 状态: d.结算.状态, 金额: d.结算.金额, 币种: d.结算.币种 }, 合同: d.合同 });
+  if (母.因 || 母.数 == null || !Number.isFinite(母.数) || 母.数 <= 0 || !母.币) return { 齐: false };
+  const 比齐 = (合: number, 母数: number) => Number.isFinite(合) && Math.round((合 / 母数) * 1000) / 10 >= 100;
+  if (确.every((x) => x.currency === 母.币)) return { 齐: 比齐(确.reduce((s, x) => s + x.amount, 0), 母.数) };
+  const 折 = 折人民币(确.map((x) => ({ currency: x.currency, amount: x.amount, fxRate: x.fxRate ?? null })));
+  if (折.没率几笔 > 0) return { 齐: false, 缺汇率: "回款" };
+  const 分母 = 母.币 === 默认币种 ? 母.数 : typeof d.分母率 === "number" && d.分母率 > 0 ? 母.数 * d.分母率 : null;
+  if (分母 == null) return { 齐: false, 缺汇率: "分母" };
+  return { 齐: 比齐(折.合计, 分母) };
 }
+
+export const 回款收齐了 = (d: Pick<财务数据, "回款们" | "结算" | "合同" | "分母率">): boolean => 回款收齐判(d).齐;
 
 /** 交付结清还差（按固定顺序） */
 export function 结清还差(d: 财务数据): string[] {
   const 缺: string[] = [];
   if (!(d.结算.状态 === "已确认" && d.结算.金额 != null)) 缺.push(缺项叫法.结算确认);
   if (!d.已开票) 缺.push(缺项叫法.已开票);
-  if (!回款收齐了(d)) 缺.push(缺项叫法.回款收齐);
+  const 收 = 回款收齐判(d);
+  if (!收.齐) 缺.push(收.缺汇率 === "回款" ? 缺项叫法.回款缺汇率 : 收.缺汇率 === "分母" ? 缺项叫法.分母缺汇率 : 缺项叫法.回款收齐);
   return 缺;
 }
 
@@ -59,6 +81,6 @@ export function 财务还差(步: 财务步, d: 财务数据): string[] {
 /** 拦下时给销售的话：缺什么、在等谁 */
 export function 财务拦话(步: 财务步, 缺: readonly string[], 等谁: readonly string[]): string {
   const 头 = 步 === "首款到账" ? "「首款到账」" : "交付结清";
-  const 尾 = 等谁.length ? `已提醒财务名单里的${等谁.join("、")}，等她们处理` : "财务名单里还没有人，请系统管理员在设置里加";
+  const 尾 = 等谁.length ? `已提醒财务名单里的${等谁.join("、")}，等财务处理` : "财务名单里还没有人，请系统管理员在设置里加";
   return `${头}还差财务项：${缺.join("、")}；${尾}，处理好再${步 === "首款到账" ? "推" : "点"}`;
 }

@@ -8,7 +8,11 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单 } from "@/lib/enterprise/permissions";
 import { notify } from "@/lib/enterprise/notify";
 import type { 组织 } from "@/lib/enterprise/org";
-import { 凭证开着 } from "./proof-switch";
+import { 凭证开着, 口径 } from "./proof-switch";
+import { 已开票合计of } from "./proof-rules";
+import { 改写合同列 } from "./contracts-db";
+import { 回款分母of } from "./payment-pct";
+import { 默认币种 } from "@/lib/currency";
 import { 节点推进管 } from "./required";
 import type { 组织规则 } from "./org-rules";
 import { 同名们 } from "./stage-dict";
@@ -25,33 +29,43 @@ export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; n
   return null;
 }
 
-export async function 读财务数据(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice">, p: 项目行): Promise<财务数据> {
-  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null }));
-  const 发票 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { amount: true } });
-  const 发票合计 = 发票.reduce((s, x) => s + (x.amount ?? 0), 0);
-  return {
-    回款们,
-    结算: { 状态: p.settleStatus, 金额: p.settleAmount, 币种: p.settleCurrency },
-    合同: { 数: p.contractAmount, 币: p.contractCurrency },
-    已开票: Math.max(发票合计, p.invoicedAmount ?? 0) > 0,
-  };
+type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "entProjectFx" | "entProjectContract">;
+
+export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
+  // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
+  const [行] = await 改写合同列([p], tx);
+  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true, fxRate: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null, fxRate: r.fxRate }));
+  // 已开票：和全站同一把尺（已开票合计of）：录过发票又全作废 = 未开，从没录过发票才看手填数
+  const 发票们 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
+  const 有效 = 发票们.filter((i) => !i.voidedAt);
+  const 合 = 已开票合计of(p.invoicedAmount, 有效, 行.contractCurrency || null, 口径.发票录金额, 发票们.length - 有效.length);
+  const 已开票 = 合.来源 === "发票" ? 合.有效发票数 > 0 : (合.数 ?? 0) > 0;
+  const 结算 = { 状态: p.settleStatus, 金额: p.settleAmount, 币种: p.settleCurrency };
+  const 合同 = { 数: 行.contractAmount, 币: 行.contractCurrency };
+  // 分母币种和某笔已确认回款币种不同才需要分母的汇率（赢单日那套）
+  let 分母率: number | null = null;
+  const 母 = 回款分母of({ 结算: { 订单: true, ...结算 }, 合同 });
+  if (母.币 && 母.币 !== 默认币种 && 回款们.some((x) => x.confirmed && x.currency !== 母.币)) {
+    分母率 = (await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 母.币 } }, select: { rate: true } }))?.rate ?? null;
+  }
+  return { 回款们, 结算, 合同, 已开票, 分母率 };
 }
 
 /** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它 */
-export async function 财务步还差(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice">, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[] } | null> {
+export async function 财务步还差(tx: 读库, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[] } | null> {
   const 步 = 哪一步(规则, p, 去向);
   if (!步) return null;
   const 缺 = 财务还差(步, await 读财务数据(tx, p));
   return 缺.length ? { 步, 缺 } : null;
 }
 
-/** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取） */
+/** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取；名字为空的只在显示时滤，收件人照发） */
 export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
   if (!org?.可标已开票) return [];
   const ids = [...org.可标已开票].filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
-  return ids.map((id) => ({ id, name: 们.find((u) => u.id === id)?.name ?? "" })).filter((x) => x.name);
+  return ids.map((id) => ({ id, name: 们.find((u) => u.id === id)?.name ?? "" }));
 }
 
 /**
@@ -61,7 +75,7 @@ export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">
 export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[]): Promise<{ 话: string; 发提醒: () => Promise<number> }> {
   const 名单 = await 财务名单们(db, org);
   return {
-    话: 财务拦话(步, 缺, 名单.map((x) => x.name)),
+    话: 财务拦话(步, 缺, 名单.map((x) => x.name).filter(Boolean)),
     发提醒: () => notify(名单.map((x) => x.id), {
       kind: "财务待办",
       title: `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
@@ -78,14 +92,14 @@ export async function 页面财务等待(规则: 组织规则, org: 组织 | nul
   const 去向 = 是首款节点(p.node) ? { 往前: true, 点交付结清: false } : 同名们("尾款结算").includes(p.node) ? { 往前: false, 点交付结清: true } : null;
   if (!去向) return null;
   const r = await 财务步还差(prisma, 规则, p, 去向);
-  return r ? { ...r, 等谁: (await 财务名单们(prisma, org)).map((x) => x.name) } : null;
+  return r ? { ...r, 等谁: (await 财务名单们(prisma, org)).map((x) => x.name).filter(Boolean) } : null;
 }
 
 /**
  * 各入口共用的一个判断（改节点、看板拖动预检）：这次要走的一步财务项没齐 → 回话和「发提醒」（事务外调），齐了 / 不是财务步 / 开关关着 → null。
  * 关着时 哪一步 第一行返回，不读库。
  */
-export async function 财务拦下(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 话: string; 发提醒: () => Promise<number> } | null> {
+export async function 财务拦下(tx: 读库 & Pick<Prisma.TransactionClient, "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 话: string; 发提醒: () => Promise<number> } | null> {
   const 财 = await 财务步还差(tx, 规则, p, 去向);
   if (!财) return null;
   return { ...财, ...(await 拦的话与提醒(tx, org, p, 财.步, 财.缺)) };

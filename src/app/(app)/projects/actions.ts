@@ -758,7 +758,15 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     // 财务项（T-0573）：必填齐了再看；和 改节点 同一个判断函数（财务拦下），拖之前就回原因、卡片不放行；关着不读库
     if (!差.length && !没权限) {
       const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清: false });
-      if (财) { await 财.发提醒().catch(() => 0); return { ok: false, error: 财.话 }; }
+      if (财) {
+        // 被财务拦下也记必填拦截（和改节点同口径）
+        await 记必填拦截(prisma, {
+          userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
+          种: "节点必填", 缺: 财.缺, 入口: "看板拖动", 代推: !自己能,
+        });
+        await 财.发提醒().catch(() => 0);
+        return { ok: false, error: 财.话 };
+      }
     }
     return { ok: true, 还差: 差.map(必填叫法) };
   } catch (e) { return 不在了(e); }

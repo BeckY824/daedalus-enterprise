@@ -238,6 +238,43 @@ describe("三补、总控定的口径（首款至少一笔、超收、导入不�
   });
 });
 
+describe("三补二、审后修复（已开票口径、外币折人民币）", () => {
+  const 外币回款 = (projectId: string, amount: number, fxRate: number | null) => prisma.entProjectPayment.create({ data: { projectId, paidAt: new Date(T0), currency: "USD", amount, userId: 销售.id, fxRate, confirmedAt: new Date(T0), confirmedById: 财务.id } as never });
+  it("已开票：录过发票又全作废 = 未开，手填 > 0 也仍拦；从没录过发票才看手填", async () => {
+    await 开(true);
+    const p = await 结清齐的项目({ invoicedAmount: 120000 }); const hk = await 回款(p.id, 120000); await 以(财务, () => 确认回款(财务, hk, new Date(T0), "later"));
+    await prisma.entProjectInvoice.create({ data: { projectId: p.id, amount: 120000, currency: "CNY", invoiceNo: "N1", invoiceDate: new Date(T0), voidedAt: new Date(T0), createdById: 财务.id } as never });
+    const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("已开票");
+    const q = await 结清齐的项目({ invoicedAmount: 120000 }); const hk2 = await 回款(q.id, 120000); await 以(财务, () => 确认回款(财务, hk2, new Date(T0), "later"));
+    expect(await 点结清(q.id)).toMatchObject({ ok: true });
+  });
+  it("外币回款折人民币比：USD 已确认对 CNY 结算，够额放行、不够拦", async () => {
+    await 开(true);
+    const p = await 结清齐的项目(); await 外币回款(p.id, 20000, 6.5); // 130000 >= 120000
+    expect(await 点结清(p.id)).toMatchObject({ ok: true });
+    const q = await 结清齐的项目(); await 外币回款(q.id, 10000, 6.5); // 65000
+    const r = (await 点结清(q.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("回款收齐");
+  });
+  it("外币回款缺汇率：缺项文案写明财务补汇率后可推，不是静默永远缺", async () => {
+    await 开(true);
+    const p = await 结清齐的项目(); await 外币回款(p.id, 20000, null);
+    const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("有一笔外币回款缺汇率，财务补汇率后可推");
+  });
+  it("纯规则：外币折算、缺汇率、外币分母", () => {
+    const 合 = { 结算: { 状态: "已确认", 金额: 1000, 币种: "USD" }, 合同: { 数: 1000, 币: "USD" } };
+    expect(结清还差(数据({ 回款们: [{ amount: 1000, currency: "USD", confirmed: true }], ...合 }))).toEqual([]); // 同币种不要汇率
+    expect(结清还差(数据({ 回款们: [{ amount: 7000, currency: "CNY", confirmed: true }], ...合, 分母率: 7 }))).toEqual([]);
+    expect(结清还差(数据({ 回款们: [{ amount: 6000, currency: "CNY", confirmed: true }], ...合, 分母率: 7 }))).toEqual(["回款收齐"]);
+    expect(结清还差(数据({ 回款们: [{ amount: 7000, currency: "CNY", confirmed: true }], ...合 }))).toEqual(["合同 / 结算金额的汇率没录，财务补汇率后可推"]);
+  });
+});
+
 describe("五、已过节点不回拦", () => {
   it("已经在生产备货的项目（首款没确认）照常往后走；已有结局的不再拦", async () => {
     await 开(true);
