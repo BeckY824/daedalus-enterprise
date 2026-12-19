@@ -69,7 +69,7 @@ describe("C4 AI 报的数和页面一个口径", () => {
     await prisma.followPlan.create({ data: { customerId: 客户.id, ownerId: mocks.user.id, subject: "昨天的", plannedAt: 昨天 } });
     for (let i = 0; i < 12; i++) await prisma.task.create({ data: { customerId: 客户.id, ownerId: mocks.user.id, title: `待办${i}` } });
     const r = await 跑("get_my_plans");
-    expect(r.summary).toBe("2 条计划、12 条待办，其中 1 条已逾期");
+    expect(r.summary).toBe("2 条计划、12 条待办，其中计划和待办里 1 条已逾期");
   });
 
   it("渠道：「直接带来」只数没有上游学员的，和渠道页一样", async () => {
