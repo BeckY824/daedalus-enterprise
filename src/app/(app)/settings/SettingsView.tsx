@@ -165,7 +165,7 @@ export default function SettingsView({
   合并台账 = null,
   附件占比 = null,
   只个人 = false,
-  销管看日志 = false,
+  销管看日志 = false, 日志更早 = null,
   拦截记录 = null,
   客户回收 = null,
   线索配额 = null,
@@ -228,7 +228,7 @@ export default function SettingsView({
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
   /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
-  销管看日志?: boolean;
+  销管看日志?: boolean; 日志更早?: { at: string; id: string } | null; // 日志更早：费用字段改动还有更早的，最老一条已显示的 at / id（AuditFeeMore 往前取）
   拦截记录?: 拦截记录行[] | null;
   /** 企业版项目模式多一栏「客户回收」（客户三态的开关、天数、占位词，C16）；null = 不摆 */
   客户回收?: 客户回收设置 | null;
@@ -297,7 +297,7 @@ export default function SettingsView({
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
     ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []),
-    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
+    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 更早={日志更早} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡
     ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
