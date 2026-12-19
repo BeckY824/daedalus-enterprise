@@ -25,7 +25,7 @@
   "app/(app)/customers/import-steps.tsx": 37,
   "app/(app)/dashboard/ComposerParts.tsx": 1,
   "app/(app)/dashboard/DedupeKey.tsx": 2,
-  "app/(app)/follow-ups/plans/PlansView.tsx": 10,
+  "app/(app)/follow-ups/plans/PlansView.tsx": 8,
   "app/(app)/leads/AssignLead.tsx": 7,
   "app/(app)/leads/ConvertProjectModal.tsx": 10,
   "app/(app)/leads/LeadsView.tsx": 10,
