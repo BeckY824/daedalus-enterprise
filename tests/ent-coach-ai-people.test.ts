@@ -163,7 +163,7 @@ describe("T-0528 审后修", () => {
     const r = await 跑("纯教练", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
     expect(r).not.toContain("丙");
     expect(r).toContain("甲"); // 虚线上级在名单内
-    expect(r).toContain("—"); // 直属上级（丙）在名单外
+    expect(r).toContain("（不在你能看的范围）"); // 直属上级（丙）在名单外（T-0617 审修：原「—」模型会说成没有上级）
     const 全 = await 跑("老板", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
     expect(全).toContain("丙");
   });

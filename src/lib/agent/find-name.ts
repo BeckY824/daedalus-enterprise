@@ -14,7 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
-import { 教练用户where, 业务角色名们 } from "./coach-people";
+import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
@@ -193,6 +193,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     out.push({
       表: "团队成员",
       条数: 成员.length,
+      ...(法.我 && 成员org && 名册范围话(成员org, 法.我) ? { 范围: 名册范围话(成员org, 法.我) } : {}),
       // 成员不给电话：那是同事的私人号码，不是客户资料
       记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })),
       怎么查: `list_users（keyword="${q}"）`,

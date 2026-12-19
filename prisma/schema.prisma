@@ -1673,7 +1673,7 @@ model EntMember {
   bizRole         String   @default("sales")
   /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
   line            String?
-  /// 直属上级（显式指定）。空着 = 同部门、再往上级部门找销售管理（lib/enterprise/org.ts 的 直属上级of）
+  /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转
   dottedManagerId String?

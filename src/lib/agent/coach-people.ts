@@ -27,7 +27,7 @@ export function 教练可见人们(org: 组织 | null | undefined, id: string): 
 }
 
 /**
- * T-0618：销售管理在 AI 成员名册里能看到谁 = 本人 + 下属（实线 + 虚线，含下级部门里没写直属上级、按部门往上找到他的人），
+ * T-0618：销售管理在 AI 成员名册里能看到谁 = 本人 + 下属（实线 + 虚线；不含下级部门里没写直属上级的人，没填上级的不算下属），
  * 算法就是操作日志范围的那一份（log-scope.ts 日志范围of → 复盘负责人of，不另写一套）。null = 不收窄。
  * 取宽（P-判定-01 并集）：角色里除了 销售管理 / 销售 还有别的（总管理 / 条线总管理 / 管理员 / 销售教练 / 市场管理 / 渠道运营 / 项目组员）的人不收窄，
  * 系统管理员、条线总管理、只读管理员照旧全组织；没有销售管理的（纯销售、市场…）现状不变。
@@ -42,6 +42,17 @@ export function 销售管理可见人们(org: 组织 | null | undefined, id: str
 /** 首页 AI 成员名册对这个人收窄到哪些人：收窄中的教练（T-0528）或销售管理（T-0618）；null = 不收窄 */
 export function 名册可见人们(org: 组织 | null | undefined, id: string): string[] | null {
   return 教练可见人们(org, id) ?? 销售管理可见人们(org, id);
+}
+
+/**
+ * 名册范围话：收窄中的人问人员类工具时，结果里要带一句范围（销售管理只有本人 + 下属，模型容易答成「公司有 N 个」）。
+ * 销售管理 / 收窄中的教练才有，总管等不收窄的 null（不带）。
+ */
+export function 名册范围话(org: 组织 | null | undefined, id: string): string | null {
+  const 销 = 销售管理可见人们(org, id);
+  if (销) return `范围：你本人 + 你的下属（实线 / 虚线），不是全公司；回答时说「你的下属范围内」，不要说成公司总数`;
+  const 教 = 教练可见人们(org, id);
+  return 教 ? "范围：你名单里的人 + 你自己，不是全公司；回答时说「你名单范围内」，不要说成公司总数" : null;
 }
 
 /** 这几个部门及其所有下级部门的 id（成环也不会死循环） */
@@ -100,11 +111,15 @@ export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; �
  * query_records 入口一次算好：改写后的规格 + 要叠的 where + 可见人们（收窄中的教练 / 销售管理才有，其余 undefined）。
  * T-0530：业务角色整词匹配对所有角色生效（组织成员表）；可见范围仍只对收窄中的教练收窄，别的角色可见范围不变。
  */
-export async function 教练查询收窄(id: string, 规格: 查询规格): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见?: string[] }> {
-  const 可见 = 名册可见人们(await 权限组织(), id);
+export async function 教练查询收窄(id: string, 规格: 查询规格, 含停用 = false): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见?: string[]; 范围?: string }> {
+  const org = await 权限组织();
+  const 可见 = 名册可见人们(org, id);
   const 收 = 可见 ? 人员收窄where(规格.表, 可见) : null;
+  // 组织成员表默认只数在职的人（org.成员 只含在职，停用的人组织行还在）；问停用 / 离职才带 含停用: true 放开
+  const 在职 = 规格.表 === "组织成员" && !含停用 && org ? 按ids("userId", [...org.成员.keys()]) : null;
   const 拆 = 拆角色条件(规格);
-  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...拆.叠], 可见: 可见 ?? undefined };
+  const 话 = 规格.表 === "同事" || 规格.表 === "组织成员" ? 名册范围话(org, id) : null;
+  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...(在职 ? [在职] : []), ...拆.叠], 可见: 可见 ?? undefined, 范围: 话 ?? undefined };
 }
 
 /** list_users 用：收窄中的教练只列名单里的人 + 自己；别的人给空对象（展开进 where） */
@@ -121,7 +136,7 @@ export async function 部门含下级们(组织成员表: boolean, ids: string[]
 /** 组织成员表「直属上级 / 虚线上级」两列：收窄中的教练只在上级是名单内的人（或自己）时显示姓名，否则「—」 */
 export function 上级名遮(列: string, 原名: string, 上级id: string, 可见: readonly string[] | undefined): string {
   if (!可见 || (列 !== "managerId" && 列 !== "dottedManagerId")) return 原名;
-  return 可见.includes(上级id) ? 原名 : "—";
+  return 可见.includes(上级id) ? 原名 : 上级id ? "（不在你能看的范围）" : "—";
 }
 
 /** T-0617：企业版里给模型看的「角色」= 业务角色中文名（销售管理、销售成员…），不给账号权限档；没设业务角色 = 「未设置」 */

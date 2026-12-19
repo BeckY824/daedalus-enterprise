@@ -32,7 +32,9 @@ export async function 指定负责人(args: Record<string, unknown>, spec: Query
   const 教练 = 我 ? await 教练用户where(我) : {}; // 设了名单的销售教练只认名单里的人（T-0528）
   let 们 = await prisma.user.findMany({ where: { name: 名, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
   if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: 名 }, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
-  if (!们.length) return 回(`没有叫${名}的同事`, `没有叫「${名}」的同事。换个写法，或先用 query_records 查「同事」表看全名。`);
+  if (!们.length) return 我 && Object.keys(教练).length
+    ? 回(`你能看的同事里没有叫${名}的`, `你能看的同事里没有叫「${名}」的。换个写法，或先用 query_records 查「同事」表看你能看的人。`)
+    : 回(`没有叫${名}的同事`, `没有叫「${名}」的同事。换个写法，或先用 query_records 查「同事」表看全名。`);
   const 不同名 = [...new Set(们.map((u) => u.name))];
   if (们.length > 1)
     return 回(`叫${名}的同事不止一位`, 不同名.length === 1

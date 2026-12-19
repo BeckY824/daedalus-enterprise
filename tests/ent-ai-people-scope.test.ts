@@ -101,16 +101,16 @@ describe("T-0617 首页 AI 不把系统权限档当业务角色", () => {
     expect(r, r).not.toContain('"角色"');
   });
   it("业务角色「包含」整词：包含 sales 不命中 sales_mgr / 英文键与中文名都认", async () => {
-    // 总管看全组织：整词 sales 的人 = 下实 下虚 孙 小组 外销 停用 = 6（停用也在组织成员里）；含 sales_mgr 的人不算
-    expect(await 数("总管", [角色条件("包含", "sales")]), "包含 sales").toBe(6);
-    expect(await 数("总管", [角色条件("包含", "销售")]), "包含 销售（别名 = sales）").toBe(6);
+    // 总管看全组织：整词 sales 的在职人 = 下实 下虚 孙 小组 外销 = 5（停用的不数，T-0617 审修）；含 sales_mgr 的人不算
+    expect(await 数("总管", [角色条件("包含", "sales")]), "包含 sales").toBe(5);
+    expect(await 数("总管", [角色条件("包含", "销售")]), "包含 销售（别名 = sales）").toBe(5);
     expect(await 数("总管", [角色条件("包含", "sales_mgr")]), "包含 sales_mgr").toBe(4); // 销管 外管 兼条线 兼管理员
     expect(await 数("总管", [角色条件("包含", "销售管理")]), "包含 销售管理").toBe(4);
-    expect(await 数("总管", [角色条件("等于", "销售")]), "等于 销售").toBe(6);
+    expect(await 数("总管", [角色条件("等于", "销售")]), "等于 销售").toBe(5);
   });
   it("人数问题走组织成员表业务角色：权限档全是 MANAGER，数「销售」不是账号数", async () => {
-    // 账号权限档 MANAGER 的有 14 个（除总管），业务角色销售只有 6 个
-    expect(await 数("总管", [角色条件("等于", "销售")])).toBe(6);
+    // 账号权限档 MANAGER 的有 14 个（除总管），业务角色销售在职只有 5 个
+    expect(await 数("总管", [角色条件("等于", "销售")])).toBe(5);
     expect(await 数("总管", [角色条件("属于", ["渠道运营", "市场管理"])])).toBe(2);
   });
 });
@@ -121,11 +121,11 @@ describe("T-0618 首页 AI 成员名册：销售管理只见本人 + 下属", ()
     const r = JSON.parse(await 跑(谁, "query_records", { 表, 条件: [], 取: 50 })) as { 结果?: Record<string, unknown>[] };
     return (r.结果 ?? []).map((x) => String(x.成员 ?? x.姓名));
   };
-  const 可见 = ["销管", "下实", "下虚", "孙", "小组", "停用"]; // 本人、实线下属、虚线下属、下属的下属、三层下属（在下级部门）、停用前挂在他下面的人（离职链只看，和全组织视图一样出现在组织成员里）
-  it("销售管理问「销售有几个人」：只数范围内的销售（边界：恰好 5 个，不是全组织的 6 个）", async () => {
-    expect(await 数("销管", [角色条件("等于", "销售")]), "销售").toBe(5);
-    expect(await 数("销管", [角色条件("包含", "sales")]), "包含 sales").toBe(5);
-    expect(await 数("销管", []), "组织里有多少人（含自己）").toBe(可见.length);
+  const 可见 = ["销管", "下实", "下虚", "孙", "小组"]; // 本人、实线下属、虚线下属、下属的下属、三层下属（在下级部门）；停用前挂在他下面的人默认不数，带 含停用 才出现
+  it("销售管理问「销售有几个人」：只数范围内的在职销售（边界：恰好 4 个，不是全组织的 5 个）", async () => {
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售").toBe(4);
+    expect(await 数("销管", [角色条件("包含", "sales")]), "包含 sales").toBe(4);
+    expect(await 数("销管", []), "组织里有多少在职人（含自己）").toBe(可见.length);
     const 他 = await 名们("销管");
     for (const 外 of ["外销", "外管", "总管", "条线", "只读", "兼条线", "兼管理员", "渠道", "市场"]) expect(他, `范围外的 ${外} 不该出现：${他.join("、")}`).not.toContain(外);
     for (const 内 of 可见) expect(他, `范围内的 ${内} 该出现：${他.join("、")}`).toContain(内);
@@ -141,23 +141,23 @@ describe("T-0618 首页 AI 成员名册：销售管理只见本人 + 下属", ()
     expect(await 跑("销管", "find_person", { name: "孙" })).toContain("孙");
     expect(await 数("销管", [{ 字段: "姓名", 运算: "等于", 值: "外销" }], "同事"), "同事表按名字数范围外的").toBe(0);
   });
-  it("系统管理员 / 条线总管理 / 只读管理员照旧全组织；数销售 6 个（不含系统权限档干扰）", async () => {
+  it("系统管理员 / 条线总管理 / 只读管理员照旧全组织；数销售 5 个（只数在职，不含系统权限档干扰）", async () => {
     for (const 谁 of ["总管", "条线", "只读"] as const) {
-      expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(6);
+      expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(5);
       expect((await 名们(谁)).length, `${谁} 组织成员行数`).toBeGreaterThanOrEqual(14);
       expect(await 名们(谁, "同事"), `${谁} 同事表`).toContain("外销");
     }
   });
   it("兼角色按并集取宽：销售管理兼总管理（条线）/ 兼管理员 / 兼市场管理 不收窄", async () => {
-    expect(await 数("兼条线", [角色条件("等于", "销售")]), "销售管理 + 条线总管理").toBe(6);
-    expect(await 数("兼管理员", [角色条件("等于", "销售")]), "销售管理 + 管理员").toBe(6);
+    expect(await 数("兼条线", [角色条件("等于", "销售")]), "销售管理 + 条线总管理").toBe(5);
+    expect(await 数("兼管理员", [角色条件("等于", "销售")]), "销售管理 + 管理员").toBe(5);
     await raw.entMember.update({ where: { userId: 人.销管 }, data: { bizRole: "sales_mgr,marketing_mgr" } }); 忘掉企业版范围();
-    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理 + 市场管理").toBe(6);
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理 + 市场管理").toBe(5);
     await raw.entMember.update({ where: { userId: 人.销管 }, data: { bizRole: "sales_mgr,sales" } }); 忘掉企业版范围();
-    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理兼销售（销售不放宽）").toBe(6); // 5 个下属 + 自己
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理兼销售（销售不放宽）").toBe(5); // 4 个在职下属 + 自己
   });
   it("销售、市场、渠道运营现状不变：不收窄", async () => {
-    for (const 谁 of ["外销", "市场", "渠道"] as const) expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(6);
+    for (const 谁 of ["外销", "市场", "渠道"] as const) expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(5);
   });
   it("虚线下属的下属也算；换岗后（下实改挂别的上级）孙不再可见；另一位销售管理看不到本组的人", async () => {
     await raw.entMember.update({ where: { userId: 人.孙 }, data: { managerId: 人.下虚 } }); 忘掉企业版范围();
@@ -172,8 +172,55 @@ describe("T-0618 首页 AI 成员名册：销售管理只见本人 + 下属", ()
   });
   it("停用的下属：停用前直属上级是销管，名册里只看（离职链），不丢；停用账号不进 list_users 默认名单", async () => {
     const 他 = await 名们("销管");
-    expect(他, `停用的下属和全组织视图一样出现（只看）：${他.join("、")}`).toContain("停用");
-    expect(await 名们("外管"), "别的销售管理看不到别人名下停用的人").not.toContain("停用");
+    expect(他, `默认只数在职，不带含停用不出现：${他.join("、")}`).not.toContain("停用");
+    const 带 = (JSON.parse(await 跑("销管", "query_records", { 表: "组织成员", 条件: [], 取: 50, 含停用: true })).结果 as Record<string, unknown>[]).map((x) => String(x.成员));
+    expect(带, `带 含停用 才出现（离职链只看）：${带.join("、")}`).toContain("停用");
+    const 外带 = (JSON.parse(await 跑("外管", "query_records", { 表: "组织成员", 条件: [], 取: 50, 含停用: true })).结果 as Record<string, unknown>[]).map((x) => String(x.成员));
+    expect(外带, "别的销售管理带 含停用 也看不到别人名下停用的人").not.toContain("停用");
     expect(await 跑("销管", "list_users", {})).not.toContain("停用");
+  });
+});
+
+describe("T-0617 / T-0618 审修：只数在职 / 范围提示 / 范围外文案", () => {
+  const 跑JSON = async (谁: 谁, name: string, args: Record<string, unknown>) => JSON.parse(await 跑(谁, name, args)) as Record<string, unknown>;
+  it("组织成员表默认不数停用的人；带 含停用 才数（总管看全组织）", async () => {
+    const 默认 = await 数("总管", []);
+    const 带 = (await 跑JSON("总管", "query_records", { 表: "组织成员", 条件: [], 只计数: true, 含停用: true })).总数 as number;
+    expect(带 - 默认, "停用 1 人").toBe(1);
+    const 停用销售 = (await 跑JSON("总管", "query_records", { 表: "组织成员", 条件: [角色条件("等于", "销售")], 只计数: true, 含停用: true })).总数 as number;
+    expect(停用销售).toBe(6);
+  });
+  it("范围提示：销管数销售结果带 范围 且含「下属」；总管不带", async () => {
+    const 销管 = await 跑JSON("销管", "query_records", { 表: "组织成员", 条件: [角色条件("等于", "销售")], 只计数: true });
+    expect(String(销管.范围), JSON.stringify(销管)).toContain("下属");
+    const 取行 = await 跑JSON("销管", "query_records", { 表: "组织成员", 条件: [], 取: 5 });
+    expect(String(取行.范围)).toContain("下属");
+    const 分组 = await 跑JSON("销管", "query_records", { 表: "组织成员", 条件: [], 分组: "业务角色" });
+    expect(String(分组.范围)).toContain("下属");
+    const 总管 = await 跑JSON("总管", "query_records", { 表: "组织成员", 条件: [角色条件("等于", "销售")], 只计数: true });
+    expect(总管).not.toHaveProperty("范围");
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const { DEFAULT_BUSINESS } = await import("@/lib/business-config");
+    const ctx = { userId: 人.销管, userName: "销管", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] } as never;
+    const 列 = await 以谁的身份(人.销管, () => TOOLS.find((x) => x.name === "list_users")!.run({}, ctx));
+    expect(列.summary, 列.summary).toContain("下属");
+  });
+  it("范围外的上级显示「（不在你能看的范围）」，不是「—」", async () => {
+    await raw.entMember.update({ where: { userId: 人.下实 }, data: { managerId: 人.外管 } }); // 下实的直属上级换成范围外的人
+    await raw.entMember.update({ where: { userId: 人.销管 }, data: { dottedManagerId: 人.外管 } }); 忘掉企业版范围();
+    const 行 = (await 跑JSON("销管", "query_records", { 表: "组织成员", 条件: [], 取: 50 })).结果 as Record<string, unknown>[];
+    const 销管行 = 行.find((x) => x.成员 === "销管")!;
+    expect(销管行.虚线上级, JSON.stringify(销管行)).toBe("（不在你能看的范围）");
+  });
+  it("收窄者按范围外人名换 id：说「你能看的同事里没有叫 X 的」；总管仍是「没有叫 X 的同事」", async () => {
+    const r = await 跑("销管", "query_records", { 表: "项目", 条件: [{ 字段: "负责人", 运算: "等于", 值: "外销" }], 只计数: true });
+    expect(r, r).toContain("你能看的同事里没有叫");
+  });
+  it("list_users 说明按企业版拼接：非企业版不带「企业版数…」", async () => {
+    const { TOOLS } = await import("@/lib/agent/tools");
+    const d = () => TOOLS.find((x) => x.name === "list_users")!.description;
+    expect(d()).toContain("组织成员");
+    delete process.env.CRM_ENTERPRISE;
+    try { expect(d()).not.toContain("组织成员"); } finally { process.env.CRM_ENTERPRISE = "1"; }
   });
 });
