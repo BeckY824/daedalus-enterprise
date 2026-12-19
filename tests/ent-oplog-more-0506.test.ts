@@ -18,6 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 加费用字段 } from "@/lib/project/fee-fields-admin";
 import { 费用值动作, 费用日志翻页上限 } from "@/lib/project/fee-values";
 import { 读操作日志页, 日志取数上限 } from "@/lib/enterprise/log-read";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 加载更早费用日志Action } from "@/app/(app)/settings/audit-fee-more-actions";
@@ -82,6 +83,34 @@ describe("加载更早的：服务端游标", () => {
     expect(new Set(ids).size).toBe(120); // 不重复
     expect(第一.行们[0].summary).toBe(`我${费用日志翻页上限 * 日志取数上限 + 1}`); // 紧接着上限那一页往旧
     expect(第三.更早).toBeNull(); // 到底
+  });
+
+  /** 3703 的真实形态：企业版「按组织看客户」规则开着，库层先把 操作日志 按人限在 本人 + 下属（team-scope.ts AuditLog = userId 限定），范围外的人的行根本取不到、不占翻页名额 */
+  const 开组织规则 = async () => { await prisma.setting.create({ data: { key: 规则.按组织看客户.key, value: JSON.stringify(true) } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  const 他的行 = (n: number) => prisma.auditLog.createMany({ data: Array.from({ length: n }, (_, i) => ({ userId: 别人.id, userName: 别人.name, action: 费用值动作, entity: "Project", entityId: 项目, at: new Date(固定.getTime() - 1000 * Math.floor(i / 50)), summary: `他${i}`, detail: JSON.stringify({ 字段Id: 字段 }) })) });
+
+  it("T-0506 3703 复盘：规则开着时范围外 4100 条较新费用改动被库层挡掉、不占翻页名额，本人 20 条第一页就取全，不需要「加载更早的」", async () => {
+    await 开组织规则();
+    await 他的行(4100);
+    await 造日志(销管, 20, 5000, "我");
+    const 首 = await 看(销管);
+    expect(首.行们.filter((x) => x.action === 费用值动作)).toHaveLength(20);
+    expect(首.更早).toBeNull();
+  });
+
+  it("T-0506 3703 复盘：按钮真正需要的数据——本人先有 20 页（4000 条）看不到的费用改动（项目金额看不到），可见的 20 条在更旧处：首屏给游标，加载后取全、再点到「没有更多了」", async () => {
+    await 开组织规则();
+    const 他的客户 = (await prisma.customer.create({ data: { name: "编造客户二", phone: "13900000002", salesOwnerId: 别人.id } })).id;
+    const 看不到的项目 = (await prisma.project.create({ data: { name: "编造订单乙", customerId: 他的客户, ownerId: 别人.id, creatorId: 别人.id, amount: 10, phase: "订单", node: "合同签订", currency: "CNY" } as never })).id;
+    await prisma.auditLog.createMany({ data: Array.from({ length: 费用日志翻页上限 * 日志取数上限 }, (_, i) => ({ userId: 销管.id, userName: 销管.name, action: 费用值动作, entity: "Project", entityId: 看不到的项目, at: new Date(固定.getTime() - 1000 * Math.floor(i / 50)), summary: `藏${i}`, detail: JSON.stringify({ 字段Id: 字段 }) })) });
+    await 造日志(销管, 20, 5000, "我");
+    const 首 = await 看(销管);
+    expect(首.行们.filter((x) => x.action === 费用值动作)).toHaveLength(0);
+    expect(首.更早).not.toBeNull();
+    const r = await 加载更早费用日志Action(首.更早!.at, 首.更早!.id);
+    if (!r.ok) throw new Error("应成功");
+    expect(r.行们).toHaveLength(20);
+    expect(r.更早).toBeNull();
   });
 
   it("近期普通操作满 200 条把可见费用改动全截掉：游标取合并后最后一行，往前取回被截的费用行（撤改动红）", async () => {
