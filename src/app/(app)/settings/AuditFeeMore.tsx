@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "antd";
+import { Button, Flex, Typography } from "antd";
 import { 加载更早费用日志Action } from "./audit-fee-more-actions";
 import type { AuditRow } from "./AuditTab";
 
@@ -25,9 +25,9 @@ export default function AuditFeeMore({ 起点, 追加 }: { 起点: { at: string;
     } catch { set错("加载失败，请重试"); } finally { set加载中(false); }
   };
   return (
-    <div style={{ marginTop: 12, textAlign: "center" }} data-testid="audit-fee-more">
+    <Flex vertical gap={6} data-testid="audit-fee-more">
       <Button data-set-id="audit.fee.more" block loading={加载中} disabled={加载中} onClick={() => void 点()}>加载更早的</Button>
-      {错 && <div role="alert" style={{ marginTop: 6, color: "#cf1322", fontSize: 12 }}>{错}</div>}
-    </div>
+      {错 && <Typography.Text type="danger" role="alert">{错}</Typography.Text>}
+    </Flex>
   );
 }

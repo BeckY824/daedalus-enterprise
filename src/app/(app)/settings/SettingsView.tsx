@@ -165,8 +165,7 @@ export default function SettingsView({
   合并台账 = null,
   附件占比 = null,
   只个人 = false,
-  销管看日志 = false,
-  日志更早 = null,
+  销管看日志 = false, 日志更早 = null,
   拦截记录 = null,
   客户回收 = null,
   线索配额 = null,
@@ -229,9 +228,7 @@ export default function SettingsView({
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
   /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
-  销管看日志?: boolean;
-  /** 费用字段改动还有更早的：最老一条已显示的 at / id（AuditFeeMore 的「加载更早的」从这儿往前取） */
-  日志更早?: { at: string; id: string } | null;
+  销管看日志?: boolean; 日志更早?: { at: string; id: string } | null; // 日志更早：费用字段改动还有更早的，最老一条已显示的 at / id（AuditFeeMore 往前取）
   拦截记录?: 拦截记录行[] | null;
   /** 企业版项目模式多一栏「客户回收」（客户三态的开关、天数、占位词，C16）；null = 不摆 */
   客户回收?: 客户回收设置 | null;
