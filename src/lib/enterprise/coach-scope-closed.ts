@@ -45,7 +45,8 @@ async function 现指纹(db: 库): Promise<string> {
   return `${留痕数}|${末留痕._max.at?.getTime() ?? 0}|${结束._count._all}|${结束._max.updatedAt?.getTime() ?? 0}`;
 }
 
-type 条 = { 指纹: string; 库: string | null; 查于: number; 表: Promise<已结项转手表> };
+/** 在途：指纹判断 + 重读还没落地；期间同库指纹的并发读者共用这一条的 表（不各自再算指纹 3 句、再整批重读） */
+type 条 = { 指纹: string | null; 库: string | null; 查于: number; 表: Promise<已结项转手表>; 在途: boolean; db: 库 };
 const 全局 = globalThis as unknown as { __已结项转手缓存?: Map<string, 条> };
 /** 缓存最多几份名单（每位收窄中的教练一份）：满了丢最老的 */
 export const 转手缓存上限 = 32;
@@ -65,23 +66,38 @@ export async function 取已结项转手(db: 库, 人们: readonly string[], 现
   if (!人们.length) return new Map();
   const 缓存 = (全局.__已结项转手缓存 ??= new Map());
   const key = [...new Set(人们)].sort().join(",");
-  const 有 = 缓存.get(key);
+  const 旧条 = 缓存.get(key);
+  // 在途的只给同一个 db 发起的读者共用（事务客户端读到的未提交数据不外传、全局在途也不灌进事务）；落定的表照旧共用
+  const 有 = 旧条 && 旧条.在途 && 旧条.db !== db ? undefined : 旧条;
   const 现 = 现时钟();
   // 库指纹先于一切读取取：窗内库指纹没变 = 没有任何提交，旧表一定还对；变了（刚转手）就不能信窗，要查轻指纹。拿不到库指纹（null）每次都查，不留陈旧窗
   const 库 = 取库指纹();
-  if (有 && 库 !== null && 有.库 === 库 && 现 - 有.查于 < 转手指纹复查毫秒) return 有.表;
-  const 指纹 = await 现指纹(db);
-  if (有 && 有.指纹 === 指纹) {
-    有.查于 = 现;
-    有.库 = 库;
-    return 有.表;
-  }
-  const 表 = 读已结项转手(db, 人们);
+  if (有 && 库 !== null && 有.库 === 库 && (有.在途 || 现 - 有.查于 < 转手指纹复查毫秒)) return 有.表;
+  // 条目同步放进缓存（在 await 之前）：覆盖指纹判断和重读，并发读者拿同一个 Promise。忘掉缓存后这条不再被找到，下一次读另起一条
+  const 条: 条 = { 指纹: null, 库, 查于: 现, 表: undefined as unknown as Promise<已结项转手表>, 在途: true, db };
+  条.表 = (async () => {
+    const 指纹 = await 现指纹(db);
+    条.指纹 = 指纹;
+    if (有 && 有.指纹 === 指纹) {
+      try {
+        return await 有.表;
+      } catch {
+        // 旧表读失败：往下重读
+      }
+    }
+    return await 读已结项转手(db, 人们);
+  })();
   缓存.delete(key);
-  缓存.set(key, { 指纹, 库, 查于: 现, 表 });
+  缓存.set(key, 条);
   while (缓存.size > 转手缓存上限) 缓存.delete(缓存.keys().next().value as string);
-  表.catch(() => {
-    if (缓存.get(key)?.表 === 表) 缓存.delete(key);
-  });
-  return 表;
+  条.表.then(
+    () => {
+      条.在途 = false;
+    },
+    () => {
+      条.在途 = false;
+      if (缓存.get(key) === 条) 缓存.delete(key);
+    },
+  );
+  return 条.表;
 }
