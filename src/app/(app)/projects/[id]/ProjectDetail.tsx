@@ -289,7 +289,6 @@ export type 项目详情 = {
    */
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
-  /** 推进必填里的财务项（T-0573）：停在首款到账 / 尾款结算、财务确认开着时才有；等谁 = 财务名单里的人 */
   财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] };
   必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
   /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
@@ -1494,11 +1493,7 @@ export default function ProjectDetail({
           <div className="proj-miss-t">{齐话}</div>
         </div>
       )}
-      {p.财务等待 && !p.result && (
-        <div className="proj-miss" data-testid="proj-finance-wait">
-          <div className="proj-miss-t">{p.财务等待.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：{p.财务等待.缺.join("、")}；{p.财务等待.等谁.length ? `在等财务名单里的${p.财务等待.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}</div>
-        </div>
-      )}
+      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{p.财务等待.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：{p.财务等待.缺.join("、")}；{p.财务等待.等谁.length ? `在等财务名单里的${p.财务等待.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}</div></div>}
       {p.导入订单豁免 && (
         <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
           {导入项目灰字}
