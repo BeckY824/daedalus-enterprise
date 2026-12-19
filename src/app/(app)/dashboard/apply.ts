@@ -19,6 +19,7 @@ import { buildProposal, missingFields, summarizeApplied, 可改字段表, 线索
 import { statusLabel, type BusinessConfig } from "@/lib/business-config";
 import { patchCustomer, saveCustomer, saveContract } from "../customers/actions";
 import { saveFollowUp, savePlan, deleteFollowUp } from "../customers/[id]/actions";
+import { 落计划卡 } from "@/lib/agent/plan-to-project";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { saveLead } from "../leads/actions";
@@ -638,8 +639,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     done = r.ok ? { ok: true, ...(提示 ? { 提示 } : {}), ...(推话 ? { 推进: `${推话}（撤销这条沟通不会把进程退回去）` } : {}), ...(短话 ? { 短话 } : {}), ...(未计入of(r) ? { 未计入: 未计入of(r) as string } : {}), ...(r.AI复核中 ? { AI复核中: true as const } : {}) } : { ok: false, error: r.error };
     if (r.ok) 撤销 = { kind: "add_followup", customerId: p.customerId, id: r.id };
   } else if (p.kind === "add_plan") {
-    const r = await savePlan({ customerId: p.customerId, subject: p.subject, plannedAt: p.plannedAt, method: p.method });
-    done = r.ok ? { ok: true } : { ok: false, error: "计划没能保存" };
+    done = await 落计划卡(me, p, 只用项目, () => savePlan({ customerId: p.customerId, subject: p.subject, plannedAt: p.plannedAt, method: p.method }), new Date()); // 项目模式有进行中项目写项目下一步，否则照旧写客户计划（T-0563）
   } else if (p.kind === "add_lead") {
     const r = await saveLead({ name: p.name, contact: p.contact || null, phone: p.phone || null, source: p.source, status: p.status, remark: p.remark || null });
     done = !r.ok ? { ok: false, error: r.error } : { ok: true, ...(企业版() && r.id ? { 附件去处: { leadId: r.id } } : {}) };
