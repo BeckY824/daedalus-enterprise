@@ -31,7 +31,7 @@ import { 读上一版 } from "@/lib/project/org-rules-revert";
 import { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
-import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
+import { 读操作日志页, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import { 读库能力开关, 载入能力开关 } from "@/lib/capability-store";
@@ -179,7 +179,7 @@ export default async function SettingsBody() {
   */
   const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
   const 销管看日志 = 企业版() && 只个人 && !!日志范围;
-  const logs读 = 读操作日志(日志范围, me);
+  const logs读 = 读操作日志页(日志范围, me);
   const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
@@ -225,7 +225,7 @@ export default async function SettingsBody() {
   // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
   const 企业选项读 = !只个人 ? 全部企业字典() : null;
   // 第二批（1214A-03）：上面几样都是过了权限判断才发的，互相不依赖，一起等；飞书登录凭据只在企业版读
-  const [logs, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
+  const [{ 行们: logs, 更早: 日志更早 }, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
     logs读, 拦截记录读, 项目设置底读, 导出日志读, 企业选项读,
     企业版() ? 飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
   ]);
@@ -438,6 +438,7 @@ export default async function SettingsBody() {
       机器={机器}
       logs={logs.map(成日志行)}
       销管看日志={销管看日志}
+      日志更早={日志更早}
       拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */

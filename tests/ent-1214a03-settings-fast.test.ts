@@ -66,14 +66,14 @@ describe("1214A-03 SettingsBody 取数顺序", () => {
   it("要先过权限判断的取数，都排在 范围 / 可进 / 日志范围 算出来之后", () => {
     const 判 = 位("const 日志范围 = ");
     expect(位("const 范围 = 设置范围of")).toBeLessThan(判);
-    for (const k of ["const logs读 = 读操作日志(", "const 拦截记录读 = ", "const 导出日志读 = 可进 ?", "const 企业选项读 = !只个人 ?", "const 项目设置底读 = business.projectMode && !只个人"]) {
+    for (const k of ["const logs读 = 读操作日志页(", "const 拦截记录读 = ", "const 导出日志读 = 可进 ?", "const 企业选项读 = !只个人 ?", "const 项目设置底读 = business.projectMode && !只个人"]) {
       expect(位(k), k).toBeGreaterThan(判);
     }
     expect(位("const 导出日志读")).toBeGreaterThan(位("const 可进 = "));
   });
   it("第一批、第二批各是一个 Promise.all，不再逐句 await 老的串行写法", () => {
     expect(体).toContain("const [[llm, business, aiUsage, 机器], users, 无效数们,");
-    expect(体).toContain("const [logs, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([");
+    expect(体).toContain("const [{ 行们: logs, 更早: 日志更早 }, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([");
     expect(体).not.toMatch(/const logs = await 读操作日志/);
     expect(体).not.toMatch(/const 导出日志 = 可进 \? await/);
   });
