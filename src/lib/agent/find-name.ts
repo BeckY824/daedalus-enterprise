@@ -189,11 +189,12 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       怎么查: `list_leads（keyword="${q}"）`,
     });
   const 成员org = 成员.length ? await 权限组织() : null; // 不是企业版 = null
+  const 范围话 = 法.我 && 成员org ? 名册范围话(成员org, 法.我) : null;
   if (成员.length)
     out.push({
       表: "团队成员",
       条数: 成员.length,
-      ...(法.我 && 成员org && 名册范围话(成员org, 法.我) ? { 范围: 名册范围话(成员org, 法.我) } : {}),
+      ...(范围话 ? { 范围: 范围话 } : {}),
       // 成员不给电话：那是同事的私人号码，不是客户资料
       记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })),
       怎么查: `list_users（keyword="${q}"）`,

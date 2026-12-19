@@ -212,9 +212,38 @@ describe("T-0617 / T-0618 审修：只数在职 / 范围提示 / 范围外文案
     const 销管行 = 行.find((x) => x.成员 === "销管")!;
     expect(销管行.虚线上级, JSON.stringify(销管行)).toBe("（不在你能看的范围）");
   });
-  it("收窄者按范围外人名换 id：说「你能看的同事里没有叫 X 的」；总管仍是「没有叫 X 的同事」", async () => {
-    const r = await 跑("销管", "query_records", { 表: "项目", 条件: [{ 字段: "负责人", 运算: "等于", 值: "外销" }], 只计数: true });
-    expect(r, r).toContain("你能看的同事里没有叫");
+  it("收窄者按范围外人名换 id（同事表）：说「你能看的同事里没有叫 X 的」；总管仍是「没有叫 X 的同事」", async () => {
+    const r = await 跑("销管", "query_records", { 表: "同事", 条件: [{ 字段: "姓名", 运算: "等于", 值: "外销" }], 只计数: true });
+    expect(r, r).toContain("0");
+    const 组织 = await 跑("销管", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "外销" }], 只计数: true });
+    expect(组织, 组织).toContain("你能看的同事里没有叫");
+    const 总 = await 跑("总管", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "不存在的人" }], 只计数: true });
+    expect(总, 总).toContain("没有叫");
+    expect(总, 总).not.toContain("你能看的");
+  });
+  it("业务表人名换 id 不分范围：项目负责人 = 下实、创建人 = 外销，销管按「创建人 = 外销」数 = 1；查不到用原文案", async () => {
+    const 客 = await raw.customer.create({ data: { name: "测试客户甲", phone: "13800000001", salesOwnerId: 人.下实 } as never });
+    await raw.project.create({ data: { name: "项目甲", customerId: 客.id, ownerId: 人.下实, creatorId: 人.外销 } });
+    忘掉企业版范围();
+    expect(await 数("销管", [{ 字段: "创建人", 运算: "等于", 值: "外销" }], "项目")).toBe(1);
+    expect(await 数("销管", [{ 字段: "负责人", 运算: "等于", 值: "下实" }], "项目")).toBe(1);
+    const 无 = await 跑("销管", "query_records", { 表: "项目", 条件: [{ 字段: "负责人", 运算: "等于", 值: "查无此人" }], 只计数: true });
+    expect(无, 无).toContain("没有叫");
+    expect(无, 无).not.toContain("你能看的");
+  });
+  it("同事表默认只数在职：总管 14、带 含停用 15；带「在职」条件不再叠；销管默认看不到停用者、含停用才看到；外管含停用也看不到", async () => {
+    const q = async (谁: 谁, 条件: unknown[], 含停用?: boolean) => (JSON.parse(await 跑(谁, "query_records", { 表: "同事", 条件, 只计数: true, ...(含停用 ? { 含停用: true } : {}) })).总数) as number;
+    expect(await q("总管", [])).toBe(14);
+    expect(await q("总管", [], true)).toBe(15);
+    expect(await q("总管", [{ 字段: "在职", 运算: "等于", 值: false }]), "条件里写了在职就不叠 active").toBe(1);
+    const 停 = [{ 字段: "姓名", 运算: "等于", 值: "停用" }];
+    expect(await q("销管", 停)).toBe(0);
+    expect(await q("销管", 停, true)).toBe(1);
+    expect(await q("外管", 停, true)).toBe(0);
+  });
+  it("summary 用教练.范围的准确文案：销管含本人", async () => {
+    const r = await 跑("销管", "query_records", { 表: "组织成员", 条件: [], 只计数: true });
+    expect(r, r).toContain("你本人");
   });
   it("list_users 说明按企业版拼接：非企业版不带「企业版数…」", async () => {
     const { TOOLS } = await import("@/lib/agent/tools");

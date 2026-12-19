@@ -29,7 +29,7 @@ export async function 指定负责人(args: Record<string, unknown>, spec: Query
   if (!名) return { spec };
   const 回 = (summary: string, error: string) => ({ spec, 回: { summary, data: { error } } });
   if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return 回("负责人只能配签约指标", "「负责人」参数只用于签约金额 / 签约单数；别的指标按「销售」拆分看每个人的数");
-  const 教练 = 我 ? await 教练用户where(我) : {}; // 设了名单的销售教练只认名单里的人（T-0528）
+  const 教练 = 我 ? await 教练用户where(我, true) : {}; // 设了名单的销售教练只认名单里的人（T-0528）；销售管理的名册范围只管成员名册，指标按负责人不限
   let 们 = await prisma.user.findMany({ where: { name: 名, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
   if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: 名 }, ...非历史创建人账号, ...教练 }, select: { id: true, name: true } });
   if (!们.length) return 我 && Object.keys(教练).length
