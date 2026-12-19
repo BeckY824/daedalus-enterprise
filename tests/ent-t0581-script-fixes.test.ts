@@ -28,7 +28,9 @@ describe("e1186 续写带 --ids-from", () => {
   it("明确报「续写不比清单」（不改续写逻辑）", async () => {
     const 包 = path.join(目录, "e1186.cjs");
     await build({ entryPoints: [path.join(ROOT, "scripts/ent-e1186-former-creator.ts")], bundle: true, platform: "node", format: "cjs", target: "node22", outfile: 包, logLevel: "silent" });
-    const r = spawnSync(process.execPath, ["--no-warnings", 包, path.join(目录, "无此库.db"), "--write", "--续写", "e1186-x-1", "--ids-from", path.join(目录, "x.json"), "--basis", "E-1194", "--操作人", "u"], { encoding: "utf8", env: { ...process.env, CONFIRM: "yes" }, timeout: 60_000 });
+    const 名单 = path.join(目录, "名单.csv");
+    writeFileSync(名单, "姓名,待回挂客户数\n甲,1\n");
+    const r = spawnSync(process.execPath, ["--no-warnings", 包, path.join(目录, "无此库.db"), "--write", "--续写", "e1186-x-1", "--ids-from", path.join(目录, "x.json"), "--expect-accounts", "1", "--expect-attach", "1", "--核准名单", 名单, "--backup-dir", path.join(目录, "bk"), "--回滚目录", path.join(目录, "rb"), "--basis", "E-1194", "--操作人", "u"], { encoding: "utf8", env: { ...process.env, CONFIRM: "yes" }, timeout: 60_000 });
     expect(`${r.stdout}${r.stderr}`).toContain("续写不比清单");
   });
 });
