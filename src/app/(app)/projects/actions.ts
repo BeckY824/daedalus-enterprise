@@ -110,6 +110,7 @@ import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 字典定义, 项目画像项, 认跟进方式, 选的原因 } from "@/lib/enterprise/dict";
 import { 改项目画像, type 画像改动, type 画像字段 } from "@/lib/project/profile";
+import { 财务拦下 } from "@/lib/project/finance-required-db";
 import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点预检 } from "@/lib/project/blocker";
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
@@ -743,8 +744,8 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
     // 节点推进管不管这个项目（默认全部项目都管，客户 11-19；设置成只管新建的时存量不拦）：和 改节点 同一个判断
     // 导入的订单项目豁免节点必填（E-735 / E-737），和 改节点 同一个判断
     const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(prisma, p) : false;
-    if (!往前 || !项目按必填走(规则, { ...p, 导入的 })) return { ok: true, 还差: [] };
-    const 差 = 必填还差(规则, await 读必填数据(prisma, p, 规则));
+    if (!往前) return { ok: true, 还差: [] };
+    const 差 = 项目按必填走(规则, { ...p, 导入的 }) ? 必填还差(规则, await 读必填数据(prisma, p, 规则)) : [];
     // 缺着必填拖不过去 = 被拦一次（必填拦截记录，客户 11-23）；卡片弹回、就地补填。补齐后真推再被拦，10 分钟内不重复记。
     // 和 记完成节点被拦 同一套排除：待分配占位、往前推不给（「仅上级推」时负责人本人往前推）是没权限，真推也推不动，不记
     const 没权限 = 待分配占位(me, p) || 往前推不给(me, p.ownerId, 推的组织, 负责人可推(规则));
@@ -753,6 +754,11 @@ export async function 看板推进预检(projectId: string, 到: 位置): Promis
         userId: me.id, p: { id: p.id, customerId: p.customerId, phase: 现.phase, node: 现.node }, 到: { phase: 去.phase, node: 去.node },
         种: "节点必填", 缺: 差.map(必填叫法), 入口: "看板拖动", 代推: !自己能,
       });
+    }
+    // 财务项（T-0573）：必填齐了再看；和 改节点 同一个判断函数（财务拦下），拖之前就回原因、卡片不放行；关着不读库
+    if (!差.length && !没权限) {
+      const 财 = await 财务拦下(prisma, 规则, org, p, { 往前, 点交付结清: false });
+      if (财) { await 财.发提醒().catch(() => 0); return { ok: false, error: 财.话 }; }
     }
     return { ok: true, 还差: 差.map(必填叫法) };
   } catch (e) { return 不在了(e); }

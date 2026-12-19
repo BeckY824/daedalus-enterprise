@@ -80,3 +80,13 @@ export async function 页面财务等待(规则: 组织规则, org: 组织 | nul
   const r = await 财务步还差(prisma, 规则, p, 去向);
   return r ? { ...r, 等谁: (await 财务名单们(prisma, org)).map((x) => x.name) } : null;
 }
+
+/**
+ * 各入口共用的一个判断（改节点、看板拖动预检）：这次要走的一步财务项没齐 → 回话和「发提醒」（事务外调），齐了 / 不是财务步 / 开关关着 → null。
+ * 关着时 哪一步 第一行返回，不读库。
+ */
+export async function 财务拦下(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice" | "user">, 规则: 组织规则, org: 组织 | null, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[]; 话: string; 发提醒: () => Promise<number> } | null> {
+  const 财 = await 财务步还差(tx, 规则, p, 去向);
+  if (!财) return null;
+  return { ...财, ...(await 拦的话与提醒(tx, org, p, 财.步, 财.缺)) };
+}

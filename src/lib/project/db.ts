@@ -78,7 +78,7 @@ import { 客户状态自动, 跟着项目重算, 项目变了重算, 进出公�
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕 } from "@/lib/enterprise/cust-status-undo";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { notify } from "@/lib/enterprise/notify";
-import { 财务步还差, 拦的话与提醒 } from "./finance-required-db";
+import { 财务步还差, 财务拦下 } from "./finance-required-db";
 import { 记或发, 简种 } from "@/lib/enterprise/digest-round";
 import { 项目业务线, 认业务线, 业务线不认得, 业务线必填, type 成员线查 } from "@/lib/enterprise/assign-line";
 import { 进公海后负责人, 历史负责人, 项目放回人, 项目回避人, 回避人of, 进公海关待办, 一批id数, 进公海清组员, 进公海关主题, 放弃没发出的录音 } from "./pool-owner";
@@ -497,12 +497,11 @@ export async function 改节点(
     // 只在「财务确认」开关开着且节点推进管这个项目时查；关着第一行就返回、一个库也不读（和改前一字不差）
     {
       const 点结清 = !!result && 是交付(result) && !(现.result && 是交付(现.result));
-      const 财 = await 财务步还差(tx, 规则, p, { 往前, 点交付结清: 点结清 });
+      const 财 = await 财务拦下(tx, 规则, org, p, { 往前, 点交付结清: 点结清 });
       if (财) {
         await 记拦("节点必填", 财.缺);
-        const 拦 = await 拦的话与提醒(tx, org, p, 财.步, 财.缺);
-        财务提醒 = 拦.发提醒;
-        return { ok: false as const, error: 拦.话 };
+        财务提醒 = 财.发提醒;
+        return { ok: false as const, error: 财.话 };
       }
     }
     /* 188 / 193：进订单要签约日期 */ const 签约 = 进订单签约(是企业版 && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单", p.signDate, 选项?.签约日期, new Date()); if ("error" in 签约) return { ok: false as const, error: 签约.error };

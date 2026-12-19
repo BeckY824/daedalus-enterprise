@@ -29,6 +29,7 @@ import { 确认回款, 撤销回款确认 } from "@/lib/project/proof-db";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 首款还差, 结清还差, 回款收齐了, 财务拦话, 是首款节点, type 财务数据 } from "@/lib/project/finance-required";
 import { 页面财务等待 } from "@/lib/project/finance-required-db";
+import { 看板推进预检 } from "@/app/(app)/projects/actions";
 import { 权限组织 } from "@/lib/enterprise/org";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -78,10 +79,18 @@ const 数据 = (补: Partial<财务数据> = {}): 财务数据 => ({
 });
 
 describe("一、纯规则", () => {
-  it("首款：没回款 / 有一笔没确认 = 还差；全确认 = 齐", () => {
+  it("首款：没回款 / 回款都没确认 = 还差；至少一笔确认 = 齐（总控定 1：不要求全部）", () => {
     expect(首款还差({ 回款们: [] })).toEqual(["首款回款财务确认"]);
-    expect(首款还差({ 回款们: [{ amount: 1, currency: "CNY", confirmed: true }, { amount: 1, currency: "CNY", confirmed: false }] })).toEqual(["首款回款财务确认"]);
+    expect(首款还差({ 回款们: [{ amount: 1, currency: "CNY", confirmed: false }] })).toEqual(["首款回款财务确认"]);
+    expect(首款还差({ 回款们: [{ amount: 1, currency: "CNY", confirmed: true }, { amount: 1, currency: "CNY", confirmed: false }] })).toEqual([]);
     expect(首款还差({ 回款们: [{ amount: 1, currency: "CNY", confirmed: true }] })).toEqual([]);
+  });
+  it("回款收齐只算已确认的回款（总控定 2）：没确认的不计入合计；超收算收齐", () => {
+    const 合 = { 结算: { 状态: null, 金额: null, 币种: null }, 合同: { 数: 100, 币: "CNY" } };
+    expect(回款收齐了({ ...合, 回款们: [{ amount: 100, currency: "CNY", confirmed: false }] })).toBe(false);
+    expect(回款收齐了({ ...合, 回款们: [{ amount: 60, currency: "CNY", confirmed: true }, { amount: 40, currency: "CNY", confirmed: false }] })).toBe(false);
+    expect(回款收齐了({ ...合, 回款们: [{ amount: 60, currency: "CNY", confirmed: true }, { amount: 40, currency: "CNY", confirmed: true }] })).toBe(true);
+    expect(回款收齐了({ ...合, 回款们: [{ amount: 150, currency: "CNY", confirmed: true }] })).toBe(true);
   });
   it("回款收齐边界：99.9% 没收齐、100% 收齐、超过也算；币种不同 / 没分母 = 没收齐", () => {
     const 回 = (n: number) => [{ amount: n, currency: "CNY", confirmed: true }];
@@ -175,18 +184,57 @@ describe("四、交付结清", () => {
   it("只缺回款收齐：补到 100% 就过（边界 119880 拦、120000 过）", async () => {
     await 开(true);
     const p = await 结清齐的项目();
-    await 回款(p.id, 119880);
+    const a = await 回款(p.id, 119880); await 以(财务, () => 确认回款(财务, a, new Date(T0), "later"));
     expect(await 点结清(p.id)).toMatchObject({ ok: false });
-    await 回款(p.id, 120);
+    const b = await 回款(p.id, 120); // 还没确认：不计入
+    expect(await 点结清(p.id)).toMatchObject({ ok: false });
+    await 以(财务, () => 确认回款(财务, b, new Date(T0), "later"));
     expect(await 点结清(p.id)).toMatchObject({ ok: true });
   });
   it("作废的发票不算已开票；有效发票算", async () => {
     await 开(true);
-    const p = await 结清齐的项目({ invoicedAmount: null }); await 回款(p.id, 120000);
+    const p = await 结清齐的项目({ invoicedAmount: null }); const hk = await 回款(p.id, 120000); await 以(财务, () => 确认回款(财务, hk, new Date(T0), "later"));
     await prisma.entProjectInvoice.create({ data: { projectId: p.id, amount: 120000, currency: "CNY", invoiceNo: "N1", invoiceDate: new Date(T0), voidedAt: new Date(T0), createdById: 财务.id } as never });
     expect(await 点结清(p.id)).toMatchObject({ ok: false });
     await prisma.entProjectInvoice.create({ data: { projectId: p.id, amount: 120000, currency: "CNY", invoiceNo: "N2", invoiceDate: new Date(T0), createdById: 财务.id } as never });
     expect(await 点结清(p.id)).toMatchObject({ ok: true });
+  });
+});
+
+describe("三补、总控定的口径（首款至少一笔、超收、导入不豁免、拖动预检同判）", () => {
+  it("首款：两笔回款只确认一笔就能推", async () => {
+    await 开(true);
+    const p = await 首款项目(); const a = await 回款(p.id); await 回款(p.id, 100);
+    await 以(财务, () => 确认回款(财务, a, new Date(T0), "later"));
+    expect(await 推首款(p.id)).toMatchObject({ ok: true });
+  });
+  it("结清：超收（确认合计 > 分母）算收齐", async () => {
+    await 开(true);
+    const p = await 结清齐的项目(); const a = await 回款(p.id, 150000);
+    await 以(财务, () => 确认回款(财务, a, new Date(T0), "later"));
+    expect(await 点结清(p.id)).toMatchObject({ ok: true });
+  });
+  it("导入来的老订单不豁免：停在尾款结算、财务项没齐照样拦", async () => {
+    await 开(true);
+    const p = await 结清齐的项目();
+    await prisma.entExternalRef.create({ data: { source: "测试源", entity: "opportunity", externalId: "ext-1", targetId: p.id, fingerprint: "f", written: "{}", raw: "{}" } });
+    const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("回款收齐");
+  });
+  it("看板拖动预检和改节点同一判断：缺财务项拖之前就回原因（带缺项、在等谁），不放行；补齐后放行；开关关着一字不变", async () => {
+    await 开(true);
+    const p = await 首款项目();
+    const 预 = await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" })) as { ok: boolean; error?: string; 还差?: string[] };
+    expect(预.ok).toBe(false);
+    expect(预.error).toContain("首款回款财务确认");
+    expect(预.error).toContain("测试财务甲");
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).node).toBe("首款到账");
+    const a = await 回款(p.id); await 以(财务, () => 确认回款(财务, a, new Date(T0), "later"));
+    expect(await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }))).toMatchObject({ ok: true, 还差: [] });
+    await 开(false);
+    const q = await 首款项目();
+    expect(await 以(销售, () => 看板推进预检(q.id, { phase: "订单", node: "生产备货" }))).toMatchObject({ ok: true, 还差: [] });
   });
 });
 
