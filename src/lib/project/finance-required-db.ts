@@ -1,0 +1,81 @@
+/**
+ * 推进必填里的财务项（T-0573）：读数据、拦、提醒财务。规则在 finance-required.ts。
+ * 关着（凭证开着 = false）时第一行就返回，不查库、不提醒。
+ */
+import type { Prisma } from "@/generated/prisma";
+import { prisma } from "@/lib/prisma";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 能进开票名单 } from "@/lib/enterprise/permissions";
+import { notify } from "@/lib/enterprise/notify";
+import type { 组织 } from "@/lib/enterprise/org";
+import { 凭证开着 } from "./proof-switch";
+import { 节点推进管 } from "./required";
+import type { 组织规则 } from "./org-rules";
+import { 同名们 } from "./stage-dict";
+import { 财务还差, 财务拦话, 是首款节点, type 财务步, type 财务数据 } from "./finance-required";
+
+type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?: string | null; node: string; settleStatus: string | null; settleAmount: number | null; settleCurrency: string | null; contractAmount: number | null; contractCurrency: string | null; invoicedAmount: number | null };
+
+/** 这次离开 / 点结局算哪一步：往前离开首款到账 = 首款到账；点交付结清（结局还没有）= 交付结清；其它 = 不是财务步 */
+export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; node: string }, 去向: { 往前: boolean; 点交付结清: boolean }): 财务步 | null {
+  if (!企业版() || !凭证开着() || !节点推进管(规则, p)) return null;
+  if (去向.点交付结清) return "交付结清";
+  if (去向.往前 && 是首款节点(p.node)) return "首款到账";
+  return null;
+}
+
+export async function 读财务数据(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice">, p: 项目行): Promise<财务数据> {
+  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null }));
+  const 发票 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id, voidedAt: null }, select: { amount: true } });
+  const 发票合计 = 发票.reduce((s, x) => s + (x.amount ?? 0), 0);
+  return {
+    回款们,
+    结算: { 状态: p.settleStatus, 金额: p.settleAmount, 币种: p.settleCurrency },
+    合同: { 数: p.contractAmount, 币: p.contractCurrency },
+    已开票: Math.max(发票合计, p.invoicedAmount ?? 0) > 0,
+  };
+}
+
+/** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它 */
+export async function 财务步还差(tx: Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectInvoice">, 规则: 组织规则, p: 项目行, 去向: { 往前: boolean; 点交付结清: boolean }): Promise<{ 步: 财务步; 缺: string[] } | null> {
+  const 步 = 哪一步(规则, p, 去向);
+  if (!步) return null;
+  const 缺 = 财务还差(步, await 读财务数据(tx, p));
+  return 缺.length ? { 步, 缺 } : null;
+}
+
+/** 财务名单里的人（设置「可标已开票」名单里当下还能进开票名单的），带名字（名字从账号表取） */
+export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null): Promise<{ id: string; name: string }[]> {
+  if (!org?.可标已开票) return [];
+  const ids = [...org.可标已开票].filter((id) => 能进开票名单(id, org));
+  if (!ids.length) return [];
+  const 们 = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  return ids.map((id) => ({ id, name: 们.find((u) => u.id === id)?.name ?? "" })).filter((x) => x.name);
+}
+
+/**
+ * 被拦下：提醒财务名单里的人（同一项目、同一步、同样的缺项只提醒一次，key 里不放时间），回给销售的那句话带上「在等谁」。
+ * 提醒出错不影响拦；通知在事务外发（调用方先收好，事务回滚后再调 发提醒）
+ */
+export async function 拦的话与提醒(db: Pick<Prisma.TransactionClient, "user">, org: 组织 | null, p: { id: string; name: string }, 步: 财务步, 缺: readonly string[]): Promise<{ 话: string; 发提醒: () => Promise<number> }> {
+  const 名单 = await 财务名单们(db, org);
+  return {
+    话: 财务拦话(步, 缺, 名单.map((x) => x.name)),
+    发提醒: () => notify(名单.map((x) => x.id), {
+      kind: "财务待办",
+      title: `项目「${p.name}」${步 === "首款到账" ? "首款到账" : "交付结清"}在等财务：${缺.join("、")}`,
+      body: "这一步要财务处理完才能往下走，请到项目页处理。",
+      link: `/projects/${p.id}`,
+      key: `fin-req:${p.id}:${步}:${缺.join("|")}`,
+    }),
+  };
+}
+
+/** 页面用：现在这个项目等不等财务、等谁（不发提醒） */
+export async function 页面财务等待(规则: 组织规则, org: 组织 | null, p: 项目行 & { result?: string | null }): Promise<{ 步: 财务步; 缺: string[]; 等谁: string[] } | null> {
+  if (p.result) return null;
+  const 去向 = 是首款节点(p.node) ? { 往前: true, 点交付结清: false } : 同名们("尾款结算").includes(p.node) ? { 往前: false, 点交付结清: true } : null;
+  if (!去向) return null;
+  const r = await 财务步还差(prisma, 规则, p, 去向);
+  return r ? { ...r, 等谁: (await 财务名单们(prisma, org)).map((x) => x.name) } : null;
+}
