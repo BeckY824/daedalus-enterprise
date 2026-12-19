@@ -721,7 +721,34 @@ it("T-0458 发票号码格下面有一句提示（老式票代码 + 号码连着
     expect(b.x >= 0 && b.x + b.width <= w, `宽 ${w}：提示框 x=${b.x} 宽=${b.width} 应在 0..${w} 内`).toBe(true);
     expect(await 提示.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
     expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
-    await page.screenshot({ path: `/private/tmp/claude-501/s/954579323845/scratchpad/invno-${w}.png` });
+    if (process.env.INVNO_SHOT) await page.screenshot({ path: `${process.env.INVNO_SHOT}/invno-${w}.png` });
     await page.context().close();
+  }
+});
+
+it("T-0458 审后：人民币票只填了纯 8 位号码 → 多一行软提示「老式票请连发票代码一起填」（不拦保存、单行省略）；20 位 / 连代码填的 / 非人民币不显示；与「系统认的，请核对」叠着 390 / 1280 不溢出", async () => {
+  for (const w of [1280, 390]) {
+    const { page } = await open(w, "inv", 数据());
+    await 接口(page, [回(认({ 发票号码: "12345678", 币种: "CNY", 金额: 10, 开票日期: 日(3) }))]);
+    await 开表(page);
+    const 软 = page.getByTestId("invoice-no-soft");
+    await pw(软).toHaveCount(0);
+    await 选(page, "票甲.png");
+    await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+    await pw(软).toHaveText("老式票请连发票代码一起填");
+    expect(await 软.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
+    const 框们 = await page.locator(".pi-fld-no").first().evaluate((el) => {
+      const f = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".pi-ocr-tag")].map((t) => { const r = t.getBoundingClientRect(); return { 左: r.left, 右: r.right, 容左: f.left, 容右: f.right }; });
+    });
+    expect(框们.length, `宽 ${w}：系统认的 + 老式票 + 软提示`).toBeGreaterThanOrEqual(3);
+    for (const k of 框们) expect(k.左 >= k.容左 - 0.5 && k.右 <= k.容右 + 0.5 && k.右 <= w, `宽 ${w}：提示不溢出 ${JSON.stringify(k)}`).toBe(true);
+    expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
+    const 输入 = page.getByLabel("发票号码");
+    await 输入.fill("04400190011100123456");
+    await pw(软).toHaveCount(0);
+    await 输入.fill("12345678");
+    await pw(软).toHaveCount(1);
+    await page.close();
   }
 });
