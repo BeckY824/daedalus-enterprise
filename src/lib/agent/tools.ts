@@ -1101,7 +1101,7 @@ export const TOOLS: Tool[] = [
       });
       // 看得全（不受限定）的人，0 就是真 0；受限的人 0 只代表「你看不到」，不给 0，模型就说不出「名下没有客户」
       const 看得全 = (await 限定的我(defaultClient)) === null;
-      const 权限org = 企业版() ? await 权限组织() : null;
+      const 权限org = await 权限组织(); // 不是企业版 = null
       return {
         summary: rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员",
         data: rows.map((u) => ({
@@ -1109,7 +1109,7 @@ export const TOOLS: Tool[] = [
           姓名: u.name,
           岗位: u.title,
           // 企业版不给账号权限档（管理员 / 主管 / 销售不是业务角色，T-0617）：给业务角色中文名；别的版本照旧
-          ...(企业版() ? { 业务角色: 业务角色名们(权限org, u.id) } : { 角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售" }),
+          ...(权限org ? { 业务角色: 业务角色名们(权限org, u.id) } : { 角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售" }),
           ...(看得全 || u._count.salesCustomers > 0
             ? { 你看得到的负责客户数: u._count.salesCustomers }
             : { 你看得到的负责客户数: null, 客户数说明: "这位同事的客户不在你能看的范围，不代表没有" }),
