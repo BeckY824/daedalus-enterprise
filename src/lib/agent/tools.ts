@@ -1279,8 +1279,7 @@ export const TOOLS: Tool[] = [
       for (const [名们, 目标, 排历史] of [[人名.普通, 映射.人, true], [人名.创建人, 映射.创建人!, false]] as const) {
         const 排 = 排历史 ? 非历史创建人账号 : {};
         for (const n of 名们) {
-          const 人员表 = 规格.表 === "同事" || 规格.表 === "组织成员"; // 范围只管成员名册；业务表（项目 / 客户…）的人名换 id 不分范围
-          const 限 = 教练.可见 && 人员表 ? { AND: [人员收窄where("同事", 教练.可见)!] } : {}; // 收窄中的人只在能看的同事里找（范围外的人不能靠「找得到 / 找不到」试出来）
+          const 人员表 = 规格.表 === "同事" || 规格.表 === "组织成员"; const 限 = 教练.可见 && 人员表 ? { AND: [人员收窄where("同事", 教练.可见)!] } : {}; // 范围只管成员名册（同事 / 组织成员表）；业务表人名换 id 不分范围。收窄中的人只在能看的同事里找（范围外的人不能靠「找得到 / 找不到」试出来）
           let 们 = await prisma.user.findMany({ where: { name: n, ...排, ...限 }, select: { id: true } });
           if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n }, ...排, ...限 }, select: { id: true } });
           if (!们.length) return 查无此同事(n, !!教练.可见 && 人员表);
