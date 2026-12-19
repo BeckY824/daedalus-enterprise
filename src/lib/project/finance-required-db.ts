@@ -10,8 +10,9 @@ import { notify } from "@/lib/enterprise/notify";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 凭证开着, 口径 } from "./proof-switch";
 import { 已开票合计of } from "./proof-rules";
-import { 改写合同列 } from "./contracts-db";
 import { 回款分母of } from "./payment-pct";
+import { 回款汇率开着 } from "./payment-fx-switch";
+import { 换合同合计 } from "./contracts-db";
 import { 默认币种 } from "@/lib/currency";
 import { 节点推进管 } from "./required";
 import type { 组织规则 } from "./org-rules";
@@ -33,8 +34,10 @@ type 读库 = Pick<Prisma.TransactionClient, "entProjectPayment" | "entProjectIn
 
 export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务数据> {
   // 合同金额：多合同开着时和总览卡同一份（改写合同列）；关着原样
-  const [行] = await 改写合同列([p], tx);
-  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true, fxRate: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null, fxRate: r.fxRate }));
+  const [行] = await 换合同合计([p], tx);
+  const 汇率开 = 回款汇率开着(); // 关着：已存的汇率一律忽略（回款 fxRate 当没有、分母率不查）
+  const 合同币种数 = 行.别币?.length ? 行.别币.length + 1 : undefined;
+  const 回款们 = (await tx.entProjectPayment.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, confirmedAt: true, fxRate: true } })).map((r) => ({ amount: r.amount, currency: r.currency, confirmed: r.confirmedAt != null, fxRate: 汇率开 ? r.fxRate : null }));
   // 已开票：和全站同一把尺（已开票合计of）：录过发票又全作废 = 未开，从没录过发票才看手填数
   const 发票们 = await tx.entProjectInvoice.findMany({ where: { projectId: p.id }, select: { amount: true, currency: true, voidedAt: true } });
   const 有效 = 发票们.filter((i) => !i.voidedAt);
@@ -45,10 +48,10 @@ export async function 读财务数据(tx: 读库, p: 项目行): Promise<财务�
   // 分母币种和某笔已确认回款币种不同才需要分母的汇率（赢单日那套）
   let 分母率: number | null = null;
   const 母 = 回款分母of({ 结算: { 订单: true, ...结算 }, 合同 });
-  if (母.币 && 母.币 !== 默认币种 && 回款们.some((x) => x.confirmed && x.currency !== 母.币)) {
+  if (汇率开 && 母.币 && 母.币 !== 默认币种 && 回款们.some((x) => x.confirmed && x.currency !== 母.币)) {
     分母率 = (await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 母.币 } }, select: { rate: true } }))?.rate ?? null;
   }
-  return { 回款们, 结算, 合同, 已开票, 分母率 };
+  return { 回款们, 结算, 合同, 已开票, 分母率, 汇率开着: 汇率开, 合同币种数 };
 }
 
 /** 这一步还差哪几项（空 = 齐了 / 这次不是财务步）。只读，自动推也用它 */

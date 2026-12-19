@@ -42,6 +42,7 @@ const 造人 = async (key: string, name: string, role: string, bizRole: string |
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
 const 开 = async (凭证: boolean) => { await 写能力开关("finance-mgmt", 凭证); await 写能力开关("finance-proof", 凭证); await 写能力开关("invoice-by-amount", 凭证); };
+const 汇率 = (v: boolean) => 写能力开关("payment-fx", v);
 const 推进规则: 组织规则 = { ...默认组织规则, 节点推进: { 开: true, 必填: { 生产备货: ["备货状态"] }, 生效于: null, 范围: "全部" } };
 const T0 = 1_900_000_000_000;
 
@@ -251,7 +252,7 @@ describe("三补二、审后修复（已开票口径、外币折人民币）", (
     expect(await 点结清(q.id)).toMatchObject({ ok: true });
   });
   it("外币回款折人民币比：USD 已确认对 CNY 结算，够额放行、不够拦", async () => {
-    await 开(true);
+    await 开(true); await 汇率(true);
     const p = await 结清齐的项目(); await 外币回款(p.id, 20000, 6.5); // 130000 >= 120000
     expect(await 点结清(p.id)).toMatchObject({ ok: true });
     const q = await 结清齐的项目(); await 外币回款(q.id, 10000, 6.5); // 65000
@@ -259,19 +260,49 @@ describe("三补二、审后修复（已开票口径、外币折人民币）", (
     expect(r.ok).toBe(false);
     expect(r.error).toContain("回款收齐");
   });
-  it("外币回款缺汇率：缺项文案写明财务补汇率后可推，不是静默永远缺", async () => {
-    await 开(true);
+  it("外币回款缺汇率（汇率开着）：已确认的历史回款缺率，写明撤销确认、补汇率后再确认，不是静默永远缺", async () => {
+    await 开(true); await 汇率(true);
     const p = await 结清齐的项目(); await 外币回款(p.id, 20000, null);
     const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
     expect(r.ok).toBe(false);
-    expect(r.error).toContain("有一笔外币回款缺汇率，财务补汇率后可推");
+    expect(r.error).toContain("有一笔外币回款缺汇率，财务撤销确认、补汇率后再确认即可推");
+  });
+  it("回款汇率关着：有旧率也不折算，话里是「打开回款汇率」不是「补汇率」", async () => {
+    await 开(true); await 汇率(false);
+    const p = await 结清齐的项目(); await 外币回款(p.id, 20000, 6.5); // 开着时 130000 够额；关着旧率忽略
+    const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("需系统管理员打开「回款汇率」");
+    expect(r.error).not.toContain("补汇率");
+  });
+  it("回款汇率关着：分母外币、回款人民币，也不查赢单日汇率，话同上", async () => {
+    await 开(true); await 汇率(false);
+    const p = await 结清齐的项目({ settleCurrency: "USD", settleAmount: 1000, contractCurrency: "USD", contractAmount: 1000 });
+    await prisma.entProjectFx.create({ data: { projectId: p.id, currency: "USD", rate: 7 } } as never).catch(() => null);
+    await prisma.entProjectPayment.create({ data: { projectId: p.id, paidAt: new Date(T0), currency: "CNY", amount: 7000, userId: 销售.id, confirmedAt: new Date(T0), confirmedById: 财务.id } as never });
+    const r = (await 点结清(p.id)) as { ok: boolean; error?: string };
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain("需系统管理员打开「回款汇率」");
+  });
+  it("多合同含两个币种、没有已确认结算：币种不同判不出，按开关给话（开着 / 关着各一句）", async () => {
+    await 开(true); await 写能力开关("multi-contract", true);
+    const p = await 结清齐的项目({ settleStatus: null, settleAmount: null, settleCurrency: null });
+    for (const [a, c] of [[100000, "CNY"], [5000, "USD"]] as const) await prisma.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: a, currency: c, status: "生效", createdById: 管.id } });
+    const hk = await 回款(p.id, 100000); await 以(财务, () => 确认回款(财务, hk, new Date(T0), "later"));
+    await 汇率(true);
+    expect(((await 点结清(p.id)) as { error?: string }).error).toContain("合同含多个币种");
+    await 汇率(false);
+    expect(((await 点结清(p.id)) as { error?: string }).error).toContain("打开「回款汇率」");
   });
   it("纯规则：外币折算、缺汇率、外币分母", () => {
-    const 合 = { 结算: { 状态: "已确认", 金额: 1000, 币种: "USD" }, 合同: { 数: 1000, 币: "USD" } };
+    const 合 = { 结算: { 状态: "已确认", 金额: 1000, 币种: "USD" }, 合同: { 数: 1000, 币: "USD" }, 汇率开着: true };
     expect(结清还差(数据({ 回款们: [{ amount: 1000, currency: "USD", confirmed: true }], ...合 }))).toEqual([]); // 同币种不要汇率
     expect(结清还差(数据({ 回款们: [{ amount: 7000, currency: "CNY", confirmed: true }], ...合, 分母率: 7 }))).toEqual([]);
     expect(结清还差(数据({ 回款们: [{ amount: 6000, currency: "CNY", confirmed: true }], ...合, 分母率: 7 }))).toEqual(["回款收齐"]);
     expect(结清还差(数据({ 回款们: [{ amount: 7000, currency: "CNY", confirmed: true }], ...合 }))).toEqual(["合同 / 结算金额的汇率没录，财务补汇率后可推"]);
+    // 汇率关着：旧率、分母率一律忽略，话是打开回款汇率
+    expect(结清还差(数据({ 回款们: [{ amount: 7000, currency: "CNY", confirmed: true }], ...合, 分母率: 7, 汇率开着: false }))).toEqual(["回款与结算币种不同，需系统管理员打开「回款汇率」、财务录汇率后可推"]);
+    expect(结清还差(数据({ 回款们: [{ amount: 1000, currency: "USD", confirmed: true, fxRate: 7 }], 结算: { 状态: "已确认", 金额: 5000, 币种: "CNY" }, 合同: { 数: 5000, 币: "CNY" }, 汇率开着: false }))).toEqual(["回款与结算币种不同，需系统管理员打开「回款汇率」、财务录汇率后可推"]);
   });
 });
 
