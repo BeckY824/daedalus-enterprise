@@ -98,7 +98,7 @@ export type 同事号 = { 类型: string; 值: string; 负责人名: string; 交
 export type 我名下客户 = { id: string; 名: string };
 /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」），卡上落印下面一行；推进那句另走 推进，这里不带 */
 /** 推进：写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
-export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; /** add_plan：同批里同客户已有一张写进项目下一步，这张退回写了客户跟进计划 */ 退回?: true; 首条附件票?: 首条附件票; 推进?: string; 提示?: string; /** 不算有效沟通的原因（弹窗用，T-0460） */ 未计入?: string; /** 这条真排了 AI 复核（弹窗说「AI 正在复核」） */ AI复核中?: true; /** 服务端回话里的真实结果（项目卡：已送市场复核 / 已判无效…），卡上「已写入」那行取它 */ 结果话?: string;
+export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; /** add_plan 写到项目时，项目那一句（飞书合并提示取它，不截 message） */ 项目话?: string; /** add_plan：同批里同客户已有一张写进项目下一步，这张退回写了客户跟进计划 */ 退回?: true; 首条附件票?: 首条附件票; 推进?: string; 提示?: string; /** 不算有效沟通的原因（弹窗用，T-0460） */ 未计入?: string; /** 这条真排了 AI 复核（弹窗说「AI 正在复核」） */ AI复核中?: true; /** 服务端回话里的真实结果（项目卡：已送市场复核 / 已判无效…），卡上「已写入」那行取它 */ 结果话?: string;
   /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
   直达?: Record<string, string>;
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
@@ -653,7 +653,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
   await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
   const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
-  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
+  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.项目 && p.kind === "add_plan" && done.提示 ? { 项目话: done.提示 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
 }
 
 /**

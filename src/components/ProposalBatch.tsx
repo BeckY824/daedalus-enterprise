@@ -91,7 +91,6 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     if (!能确认) return;
     const 这批 = 选中.slice();
     set忙("写入");
-    已占客户.current.clear();
     批开始(); // 这批里不算有效的沟通攒着，写完一起弹一次（T-0460）
     /** 按 提交() 的返回值认失败的那几张：渲染时的状态这会儿还没更新，靠不住 */
     const 败: string[] = [];

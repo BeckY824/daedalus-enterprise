@@ -327,6 +327,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       let 退回 = 0;
       const 项目写话: string[] = [];
       const 同批已占客户: string[] = []; // 这一批里已写进项目下一步的客户：同客户后面的 add_plan 退回写客户计划，不覆盖（T-0563）
+      // 补写（上次部分失败后再点）：已写的卡里有 add_plan，不知道它是写了项目还是客户计划，保守当作已占，这次的 add_plan 退回写客户计划
+      if (态.待办卡.some((c, 序) => c.kind === "add_plan" && 已写.includes(String(序)))) 同批已占客户.push(行.customerId!);
       let 成 = 0;
       const 败: string[] = [];
       for (const { 序, 卡 } of 剩待办卡(态)) {
@@ -335,7 +337,7 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
         const r = await (依赖.写卡 ?? 默认写卡)(我, { ...卡, customerId: 行.customerId! } as Proposal, { 种: "人点" }, { 同批已占客户: [...同批已占客户] }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : "出错" }));
         if (r.ok) {
           成++;
-          if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); const 话 = r.message.split("；").pop(); if (话) 项目写话.push(话); }
+          if (卡.kind === "add_plan" && r.项目) { 同批已占客户.push(行.customerId!); if (r.项目话) 项目写话.push(r.项目话); }
           if (r.退回) 退回++;
         } else {
           败.push(r.error);

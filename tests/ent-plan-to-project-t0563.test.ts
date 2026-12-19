@@ -237,4 +237,11 @@ describe("T-0563 审后修复", () => {
     expect(解析相对日期("下下周三", 周三)).toBe(日(14));
     expect(解析相对日期("周日", 周三)).toBe(日(4));
   });
+  it("必改2：批量确认不清空已占客户；撤销成功把客户还回集合；项目那句由 ApplyResult 带", () => {
+    const 批 = readFileSync("src/components/ProposalBatch.tsx", "utf8");
+    expect(批).not.toContain("已占客户.current.clear");
+    const 卡 = readFileSync("src/components/ProposalCard.tsx", "utf8");
+    expect(卡).toContain("批?.已占客户?.current.delete(占着.current)");
+    expect(readFileSync("src/lib/enterprise/feishu-card-action.ts", "utf8")).not.toContain('split("；").pop()');
+  });
 });

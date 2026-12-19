@@ -187,7 +187,7 @@ export default function ProposalCard({
   /** 状态变了就报一声（见 卡况） */
   报?: (id: string, 况: 卡况) => void;
   /** 在合并确认清单里：不画自己的确认 / 忽略按钮，⌘↵ 交给清单；把 卡句柄 交出去 */
-  批?: { 交句柄: (id: string, h: 卡句柄 | null) => void; 同换: 同换; /** 这一批里已写进项目下一步的客户（add_plan）：同客户后面的退回写客户计划（T-0563）；开始确认时清空 */ 已占客户?: { current: Set<string> } };
+  批?: { 交句柄: (id: string, h: 卡句柄 | null) => void; 同换: 同换; /** 这一批里已写进项目下一步的客户（add_plan）：同客户后面的退回写客户计划（T-0563）；随批量组件存在，不在确认时清空；这张卡撤销成功时把它占的客户删掉 */ 已占客户?: { current: Set<string> } };
 }) {
   const { 曲线, 时长 } = useMotionTheme();
   const b = useBusiness();
@@ -273,6 +273,7 @@ export default function ProposalCard({
   /** 这一下刚发生：只有刚点的那次落印才「盖下去」、刚撤销的那次才「褪回去」；重挂时都是静止的结果 */
   const [刚, set刚] = useState<"落印" | "撤销" | null>(null);
   const [撤销中, set撤销中] = useState(false);
+  const 占着 = useRef<string | null>(null); // 这张卡写进项目下一步时占的客户（撤销成功时还给批量集合）
   /** 点过「有用 / 没用」就收成一句谢谢，只记一次（T-0209） */
   const [反馈, set反馈] = useState<"有用" | "没用" | null>(null);
   /** 撤销没成的原因 / 名片原图没存全：都写在回执那一行下面，不弹顶部提示 */
@@ -413,7 +414,7 @@ export default function ProposalCard({
       return false;
     }
     if (r.ok) {
-      if (批?.已占客户 && 要提交的.kind === "add_plan" && r.项目) 批.已占客户.current.add((可换人的卡(proposal) && 写给谁(读换(), proposal.id)) || 要提交的.customerId);
+      if (批?.已占客户 && 要提交的.kind === "add_plan" && r.项目) { const 占 = (可换人的卡(proposal) && 写给谁(读换(), proposal.id)) || 要提交的.customerId; 批.已占客户.current.add(占); 占着.current = 占; }
       const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
       提醒未计入(r, describeProposal(draft, b.customer, 字段表, b), "content" in draft && typeof draft.content === "string" ? draft.content : undefined);
       set落印(回执);
@@ -532,6 +533,7 @@ export default function ProposalCard({
     if (建出的去处.current) 忘掉刚建的(建出的去处.current);
     建出的去处.current = null;
     // 回到「等你确认」：卡片还是那张，人可以改一改再确认，或者忽略。原地褪回铅笔，不重新浮现一遍
+    if (占着.current) { 批?.已占客户?.current.delete(占着.current); 占着.current = null; }
     set落印(null);
     set刚("撤销");
     set状态("idle");

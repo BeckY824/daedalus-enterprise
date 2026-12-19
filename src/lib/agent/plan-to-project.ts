@@ -95,27 +95,27 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
   // 组织表在事务外读（事务里再用全局连接读会等到超时），同 改项目下一步时间
   const org = await 权限组织();
   type 行 = { id: string; name: string; customerId: string; nextStepAt: Date | null; nextStepText: string | null };
-  let p: 行;
-  let 变了 = true;
+  let 结果: { p: 行; 变了: boolean };
   try {
-    p = await 查完再写(async (tx) => {
+    结果 = await 查完再写(async (tx) => {
       const q = await 看全部(() => tx.project.findUnique({ where: { id: 项目id }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, nextStepText: true } }));
       if (!q) throw new 写不了("这个项目已经不在了，刷新看看");
       if (q.pooledAt) throw new 写不了("这个项目在公海里，先领取再改");
       if (q.result) throw new 写不了(`这个项目已经结束（${q.result}），不能改下一步`);
       if (!能改项目下一步时间(me, q, org)) throw new 写不了("只有项目负责人能改项目的下一步");
-      if ((q.nextStepAt?.getTime() ?? null) === 新.getTime() && (q.nextStepText ?? "") === 字) { 变了 = false; return q; }
+      if ((q.nextStepAt?.getTime() ?? null) === 新.getTime() && (q.nextStepText ?? "") === 字) { return { p: q, 变了: false }; }
       if (q.nextStepAt) {
         const 沟通 = await 看全部(() => tx.entFollowUpMeta.findFirst({ where: { projectId: q.id, nextAt: q.nextStepAt, followUp: { deletedAt: null } }, orderBy: { followUp: { createdAt: "desc" } }, select: { followUpId: true } }));
         if (沟通) await tx.entFollowUpMeta.update({ where: { followUpId: 沟通.followUpId }, data: { nextAt: 新 } });
       }
       await tx.project.update({ where: { id: q.id }, data: { nextStepAt: 新, nextStepText: 字 } });
-      return q;
+      return { p: q, 变了: true };
     });
   } catch (e) {
     if (e instanceof 写不了) return { ok: false, error: e.message };
     throw e;
   }
+  const { p, 变了 } = 结果;
   const 替换 = !!(p.nextStepAt || p.nextStepText?.trim());
   if (!变了) return { ok: true, 项目名: p.name, 客户id: p.customerId, 替换: false };
   const 原 = p.nextStepAt ? (时刻转北京墙钟(p.nextStepAt) ?? 空值符) : 空值符;
