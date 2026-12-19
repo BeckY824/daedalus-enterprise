@@ -52,7 +52,7 @@ async function 建() {
     { userId: 人.下实, bizRole: "sales", deptId: "d_a", managerId: 人.销管 },
     { userId: 人.下虚, bizRole: "sales", deptId: "d_b", dottedManagerId: 人.销管 },
     { userId: 人.孙, bizRole: "sales", deptId: "d_b", managerId: 人.下实 },
-    { userId: 人.小组, bizRole: "sales", deptId: "d_a1" }, // 没写直属上级：同部门往上找销售管理 = 销管（下级部门的人）
+    { userId: 人.小组, bizRole: "sales", deptId: "d_a1", managerId: 人.孙 }, // 下级部门里的人，挂在孙下面（三层）
     { userId: 人.外销, bizRole: "sales", deptId: "d_b" },
     { userId: 人.外管, bizRole: "sales_mgr", deptId: "d_b" },
     { userId: 人.兼条线, bizRole: "sales_mgr,director", line: "外贸", deptId: "d_b" },
@@ -112,5 +112,68 @@ describe("T-0617 首页 AI 不把系统权限档当业务角色", () => {
     // 账号权限档 MANAGER 的有 14 个（除总管），业务角色销售只有 6 个
     expect(await 数("总管", [角色条件("等于", "销售")])).toBe(6);
     expect(await 数("总管", [角色条件("属于", ["渠道运营", "市场管理"])])).toBe(2);
+  });
+});
+
+describe("T-0618 首页 AI 成员名册：销售管理只见本人 + 下属", () => {
+  const 全 = Object.keys(人).length; // 同事表 15 人（含 1 位停用）
+  const 名们 = async (谁: 谁, 表 = "组织成员") => {
+    const r = JSON.parse(await 跑(谁, "query_records", { 表, 条件: [], 取: 50 })) as { 结果?: Record<string, unknown>[] };
+    return (r.结果 ?? []).map((x) => String(x.成员 ?? x.姓名));
+  };
+  const 可见 = ["销管", "下实", "下虚", "孙", "小组", "停用"]; // 本人、实线下属、虚线下属、下属的下属、三层下属（在下级部门）、停用前挂在他下面的人（离职链只看，和全组织视图一样出现在组织成员里）
+  it("销售管理问「销售有几个人」：只数范围内的销售（边界：恰好 5 个，不是全组织的 6 个）", async () => {
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售").toBe(5);
+    expect(await 数("销管", [角色条件("包含", "sales")]), "包含 sales").toBe(5);
+    expect(await 数("销管", []), "组织里有多少人（含自己）").toBe(可见.length);
+    const 他 = await 名们("销管");
+    for (const 外 of ["外销", "外管", "总管", "条线", "只读", "兼条线", "兼管理员", "渠道", "市场"]) expect(他, `范围外的 ${外} 不该出现：${他.join("、")}`).not.toContain(外);
+    for (const 内 of 可见) expect(他, `范围内的 ${内} 该出现：${他.join("、")}`).toContain(内);
+  });
+  it("销售管理问范围外同事：同事表、list_users、find_person 都得不到名字", async () => {
+    const 同事 = await 名们("销管", "同事");
+    expect(同事, 同事.join("、")).not.toContain("外销");
+    expect(同事, 同事.join("、")).toContain("孙");
+    const 列 = await 跑("销管", "list_users", {});
+    expect(列).not.toContain("外销"); expect(列).not.toContain("外管"); expect(列).toContain("下实");
+    const 找 = await 跑("销管", "find_person", { name: "外销" });
+    expect(找, 找).toContain('"找到":0'); // 结论里会复述被问的名字，所以看条数不看名字
+    expect(await 跑("销管", "find_person", { name: "孙" })).toContain("孙");
+    expect(await 数("销管", [{ 字段: "姓名", 运算: "等于", 值: "外销" }], "同事"), "同事表按名字数范围外的").toBe(0);
+  });
+  it("系统管理员 / 条线总管理 / 只读管理员照旧全组织；数销售 6 个（不含系统权限档干扰）", async () => {
+    for (const 谁 of ["总管", "条线", "只读"] as const) {
+      expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(6);
+      expect((await 名们(谁)).length, `${谁} 组织成员行数`).toBeGreaterThanOrEqual(14);
+      expect(await 名们(谁, "同事"), `${谁} 同事表`).toContain("外销");
+    }
+  });
+  it("兼角色按并集取宽：销售管理兼总管理（条线）/ 兼管理员 / 兼市场管理 不收窄", async () => {
+    expect(await 数("兼条线", [角色条件("等于", "销售")]), "销售管理 + 条线总管理").toBe(6);
+    expect(await 数("兼管理员", [角色条件("等于", "销售")]), "销售管理 + 管理员").toBe(6);
+    await raw.entMember.update({ where: { userId: 人.销管 }, data: { bizRole: "sales_mgr,marketing_mgr" } }); 忘掉企业版范围();
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理 + 市场管理").toBe(6);
+    await raw.entMember.update({ where: { userId: 人.销管 }, data: { bizRole: "sales_mgr,sales" } }); 忘掉企业版范围();
+    expect(await 数("销管", [角色条件("等于", "销售")]), "销售管理兼销售（销售不放宽）").toBe(6); // 5 个下属 + 自己
+  });
+  it("销售、市场、渠道运营现状不变：不收窄", async () => {
+    for (const 谁 of ["外销", "市场", "渠道"] as const) expect(await 数(谁, [角色条件("等于", "销售")]), `${谁} 数销售`).toBe(6);
+  });
+  it("虚线下属的下属也算；换岗后（下实改挂别的上级）孙不再可见；另一位销售管理看不到本组的人", async () => {
+    await raw.entMember.update({ where: { userId: 人.孙 }, data: { managerId: 人.下虚 } }); 忘掉企业版范围();
+    expect(await 名们("销管"), "孙改挂虚线下属后仍在范围内").toContain("孙");
+    expect(await 名们("销管"), "孙的下属小组跟着在范围内").toContain("小组");
+    await raw.entMember.update({ where: { userId: 人.孙 }, data: { managerId: 人.外管 } }); 忘掉企业版范围();
+    const 他 = await 名们("销管");
+    expect(他, 他.join("、")).not.toContain("孙");
+    expect(他, 他.join("、")).not.toContain("小组");
+    expect(await 名们("外管"), "外管的下属").toContain("孙");
+    expect(await 名们("外管")).not.toContain("下实");
+  });
+  it("停用的下属：停用前直属上级是销管，名册里只看（离职链），不丢；停用账号不进 list_users 默认名单", async () => {
+    const 他 = await 名们("销管");
+    expect(他, `停用的下属和全组织视图一样出现（只看）：${他.join("、")}`).toContain("停用");
+    expect(await 名们("外管"), "别的销售管理看不到别人名下停用的人").not.toContain("停用");
+    expect(await 跑("销管", "list_users", {})).not.toContain("停用");
   });
 });

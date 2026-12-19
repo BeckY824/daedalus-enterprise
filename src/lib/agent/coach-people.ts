@@ -13,6 +13,7 @@ import { 权限组织 } from "../enterprise/org";
 import { 分片 } from "@/lib/sql-chunk";
 import { 教练范围人们 } from "../enterprise/coach-scope";
 import { 角色名 } from "@/lib/sync/dept-policy";
+import { 日志范围of } from "../enterprise/log-scope";
 import type { 条件, 查询规格 } from "./query";
 
 /**
@@ -23,6 +24,24 @@ export function 教练可见人们(org: 组织 | null | undefined, id: string): 
   if ((org?.成员.get(id)?.角色们 ?? []).some((r) => r !== "coach")) return null;
   const 带 = 教练范围人们(org, id);
   return 带 ? [...new Set([...带, id])] : null;
+}
+
+/**
+ * T-0618：销售管理在 AI 成员名册里能看到谁 = 本人 + 下属（实线 + 虚线，含下级部门里没写直属上级、按部门往上找到他的人），
+ * 算法就是操作日志范围的那一份（log-scope.ts 日志范围of → 复盘负责人of，不另写一套）。null = 不收窄。
+ * 取宽（P-判定-01 并集）：角色里除了 销售管理 / 销售 还有别的（总管理 / 条线总管理 / 管理员 / 销售教练 / 市场管理 / 渠道运营 / 项目组员）的人不收窄，
+ * 系统管理员、条线总管理、只读管理员照旧全组织；没有销售管理的（纯销售、市场…）现状不变。
+ */
+export function 销售管理可见人们(org: 组织 | null | undefined, id: string): string[] | null {
+  const 们 = org?.成员.get(id)?.角色们 ?? [];
+  if (!org || !们.includes("sales_mgr") || 们.some((r) => r !== "sales_mgr" && r !== "sales")) return null;
+  const 范围 = 日志范围of({ id }, org, false);
+  return 范围 && !范围.全部 ? 范围.人们 : null;
+}
+
+/** 首页 AI 成员名册对这个人收窄到哪些人：收窄中的教练（T-0528）或销售管理（T-0618）；null = 不收窄 */
+export function 名册可见人们(org: 组织 | null | undefined, id: string): string[] | null {
+  return 教练可见人们(org, id) ?? 销售管理可见人们(org, id);
 }
 
 /** 这几个部门及其所有下级部门的 id（成环也不会死循环） */
@@ -78,11 +97,11 @@ export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; �
 }
 
 /**
- * query_records 入口一次算好：改写后的规格 + 要叠的 where + 可见人们（收窄中的教练才有，其余 undefined）。
+ * query_records 入口一次算好：改写后的规格 + 要叠的 where + 可见人们（收窄中的教练 / 销售管理才有，其余 undefined）。
  * T-0530：业务角色整词匹配对所有角色生效（组织成员表）；可见范围仍只对收窄中的教练收窄，别的角色可见范围不变。
  */
 export async function 教练查询收窄(id: string, 规格: 查询规格): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见?: string[] }> {
-  const 可见 = 教练可见人们(await 权限组织(), id);
+  const 可见 = 名册可见人们(await 权限组织(), id);
   const 收 = 可见 ? 人员收窄where(规格.表, 可见) : null;
   const 拆 = 拆角色条件(规格);
   return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...拆.叠], 可见: 可见 ?? undefined };
@@ -90,7 +109,7 @@ export async function 教练查询收窄(id: string, 规格: 查询规格): Prom
 
 /** list_users 用：收窄中的教练只列名单里的人 + 自己；别的人给空对象（展开进 where） */
 export async function 教练用户where(id: string): Promise<Record<string, unknown>> {
-  const 可见 = 教练可见人们(await 权限组织(), id);
+  const 可见 = 名册可见人们(await 权限组织(), id);
   return 可见 ? 按ids("id", 可见) : {};
 }
 
