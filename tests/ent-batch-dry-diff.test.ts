@@ -66,7 +66,7 @@ describe("时间参数必须带时区", () => {
   });
   it.each([
     ["不带时区", (m: number) => new Date(m).toISOString().slice(0, 19)],
-    ["只有日期", (m: number) => new Date(m).toISOString().slice(0, 10)],
+    ["只有日期", (m: number) => new Date(m).toISOString().slice(0, 7) + "-01"],
     ["偏移没冒号", (m: number) => new Date(m).toISOString().slice(0, 19) + "+0800"],
     ["空串", () => ""],
   ])("%s → 拒，提示里有『时区』", (_n, 造) => {
