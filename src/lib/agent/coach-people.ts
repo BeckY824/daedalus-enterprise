@@ -3,9 +3,9 @@
  *
  * 名单的判定不另写，全用 coach-scope.ts 的 教练范围人们（含名单里的「部门项」已展开）；这里只管 AI 查询怎么用它：
  *  - 同事、组织成员两张表、list_users、find_person 的同事一栏：只给 名单里的人 + 教练自己，名单外的人不出姓名；
- *  - 组织成员表按「部门」筛：部门含下级（原来只认直属，事业部下面还有小组时答 0）；只对收窄中的教练生效，别的角色不变；
+ *  - 组织成员表按「部门」筛：部门含下级（原来只认直属，事业部下面还有小组时答 0）；T-0530 起所有角色都含下级；
  *  - 组织成员表按「业务角色」筛：库里存的是 "coach,sales_mgr" 这样的英文串，模型传「销售管理」或 sales_mgr 用「等于」对不上，
- *    收窄中的教练改成按角色词整词匹配（中文名、英文键都认）；别的角色不变。
+ *    改成按角色词整词匹配（中文名、英文键都认）；T-0530 起所有角色都这样，可见范围不变。
  * 纯函数（不碰库），调用方先取好组织。
  */
 import type { 组织 } from "../enterprise/org-core";
@@ -77,13 +77,15 @@ export function 拆角色条件(规格: 查询规格): { 规格: 查询规格; �
   return { 规格: { ...规格, 条件: 留 }, 叠 };
 }
 
-/** query_records 入口一次算好：收窄中的教练 → 改写后的规格 + 要叠的 where + 可见人们；不收窄 null */
-export async function 教练查询收窄(id: string, 规格: 查询规格): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见: string[] } | null> {
+/**
+ * query_records 入口一次算好：改写后的规格 + 要叠的 where + 可见人们（收窄中的教练才有，其余 undefined）。
+ * T-0530：业务角色整词匹配对所有角色生效（组织成员表）；可见范围仍只对收窄中的教练收窄，别的角色可见范围不变。
+ */
+export async function 教练查询收窄(id: string, 规格: 查询规格): Promise<{ 规格: 查询规格; 叠: Record<string, unknown>[]; 可见?: string[] }> {
   const 可见 = 教练可见人们(await 权限组织(), id);
-  if (!可见) return null;
-  const 收 = 人员收窄where(规格.表, 可见);
+  const 收 = 可见 ? 人员收窄where(规格.表, 可见) : null;
   const 拆 = 拆角色条件(规格);
-  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...拆.叠], 可见 };
+  return { 规格: 拆.规格, 叠: [...(收 ? [收] : []), ...拆.叠], 可见: 可见 ?? undefined };
 }
 
 /** list_users 用：收窄中的教练只列名单里的人 + 自己；别的人给空对象（展开进 where） */
@@ -92,9 +94,9 @@ export async function 教练用户where(id: string): Promise<Record<string, unkn
   return 可见 ? 按ids("id", 可见) : {};
 }
 
-/** 收窄中的教练按部门名查人：部门含下级；别的人原样 */
-export async function 教练部门们(教练中: boolean, ids: string[]): Promise<string[]> {
-  return 教练中 ? 部门含下级(await 权限组织(), ids) : ids;
+/** 组织成员表按部门名查人：部门含下级（T-0530 起所有角色；非组织成员表原样） */
+export async function 部门含下级们(组织成员表: boolean, ids: string[]): Promise<string[]> {
+  return 组织成员表 ? 部门含下级(await 权限组织(), ids) : ids;
 }
 
 /** 组织成员表「直属上级 / 虚线上级」两列：收窄中的教练只在上级是名单内的人（或自己）时显示姓名，否则「—」 */

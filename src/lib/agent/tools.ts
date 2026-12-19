@@ -86,7 +86,7 @@ import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
 import { 读组织 } from "../enterprise/org";
 import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
-import { 教练查询收窄, 教练用户where, 教练部门们, 上级名遮 } from "./coach-people";
+import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -1227,7 +1227,7 @@ export const TOOLS: Tool[] = [
           data: { error: e instanceof Error ? e.message : "查询规格不合法", 怎么改: "照 error 里列的可用项只改错的那一处，再调一次 query_records；别换个写法重新猜，也别据此回答「查不到」" },
         };
       }
-      const 教练 = await 教练查询收窄(ctx.userId, 规格); const 原规格 = 规格; 规格 = 教练?.规格 ?? 规格; // 设了名单的销售教练（T-0528，coach-people.ts）
+      const 教练 = await 教练查询收窄(ctx.userId, 规格); const 原规格 = 规格; 规格 = 教练.规格; // 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
       // 电话藏着的人不能按号码筛、排、分组（Y27）：号码打了码，按「电话包含 1234」一筛还是能试出是谁
       if (用到电话(规格, ctx.b) && (await 号码藏着(ctx.userId)))
         return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
@@ -1287,13 +1287,13 @@ export const TOOLS: Tool[] = [
         let 们 = await prisma.entDept.findMany({ where: { name: n }, select: { id: true } });
         if (!们.length) 们 = await prisma.entDept.findMany({ where: { name: { contains: n } }, select: { id: true } });
         if (!们.length) return { summary: `没有叫${n}的部门`, data: { error: `没有叫「${n}」的部门。先查「部门」表看全名。` } };
-        映射.部门.set(n, await 教练部门们(!!教练 && 规格.表 === "组织成员", 们.map((d) => d.id)));
+        映射.部门.set(n, await 部门含下级们(规格.表 === "组织成员", 们.map((d) => d.id)));
       }
 
       const 话 = `${ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? "当前客户页范围；" : ""}${说人话(原规格, ctx.b)}${合同金额说明(规格, ctx.b)}${已开票金额说明(规格, ctx.b)}`;
       const compiled = 编译(await 状态条件换值(规格), ctx.b, 映射);
       const { orderBy, take } = compiled;
-      let where = 教练?.叠.length ? { AND: [compiled.where, ...教练.叠] } : compiled.where;
+      let where = 教练.叠.length ? { AND: [compiled.where, ...教练.叠] } : compiled.where;
       const 页面条件 = ctx.页面筛选 && Object.keys(ctx.页面筛选).length ? await 客户筛选条件(ctx.页面筛选, ctx.userId) : undefined;
       if (页面条件) {
         if (规格.表 === "客户") where = { AND: [where, 页面条件] };
@@ -1429,7 +1429,7 @@ export const TOOLS: Tool[] = [
       if (规格.分组) {
         const 列 = (表定义.字段 as Record<string, { 列: string; 名: string; 型: string }>)[规格.分组];
         const g = await 表.groupBy({ by: [列.列], where: 数的where, _count: { _all: true } });
-        const 叫 = await 名字表(g, [列], 教练?.可见);
+        const 叫 = await 名字表(g, [列], 教练.可见);
         // 范围含公海时，按名字分组的键一律过号码型打码（正常名字原样）。客户表没带页面筛选时已经排除公海，名下的不打；项目表默认含公海项目，号码型键都打。
         const 分组打码 = 企业版() && (列.列 === "name" || 列.列 === "shortName") && (规格.表 === "项目" || (规格.表 === "客户" && !!页面条件));
         // 1217n：按「人」分组不截前 N（原来只回前 20 位，模型再自己按部门加总就少算）；别的分组仍取前 N，被截断时明说
@@ -1444,7 +1444,7 @@ export const TOOLS: Tool[] = [
         const 行 = 按人分 ? 全行.slice(0, 分组人数上限) : 全行.slice(0, 分组上限);
         const 截掉 = 全行.slice(行.length);
         // 按人分组时顺带按部门汇总（战队 = 部门）；问各部门多少直接用它，不要自己把前几位加起来
-        const 部门汇总 = 按人分 ? await 按部门汇总(列.列, g.map((r) => ({ 人: r[列.列] as string | null, 条数: (r._count as { _all: number })._all })), ctx.userId, 教练?.可见) : null;
+        const 部门汇总 = 按人分 ? await 按部门汇总(列.列, g.map((r) => ({ 人: r[列.列] as string | null, 条数: (r._count as { _all: number })._all })), ctx.userId, 教练.可见) : null;
         // 工具结果超 12000 字会被 run.ts 从后面切：截断说明和部门汇总排在分组前面
         return {
           summary: `${话} → ${截掉.length ? `前 ${行.length} 组（共 ${全行.length} 组）` : `${行.length} 组`}，共 ${总数} 条${补一句}`,
@@ -1535,7 +1535,7 @@ export const TOOLS: Tool[] = [
         按列名认，不按中文名认——中文名是显示用的，可能重复也可能改。
       */
       const 是电话 = (列: string) => 列 === "phone";
-      const 叫 = await 名字表(rows, Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>), 教练?.可见);
+      const 叫 = await 名字表(rows, Object.values(表定义.字段 as Record<string, { 列: string; 型: string }>), 教练.可见);
       const 露 = 规格.表 === "项目"
         ? await (async () => {
             const 看得到 = await 看得到的客户(rows.map((r) => String(r.customerId)));
