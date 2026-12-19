@@ -9,7 +9,7 @@
  * 写前必须整库备份（拷 crm.db 连同 -wal / -shm，或 sqlite3 .backup）；回滚 = 还原这份备份，或按 AuditLog 的 detail「旧」整行回写（批次前缀可筛出本批）。
  * **只写副本 / 测试库**：正式库写入另走流程（先报 Even 再写）。
  * 用法（代码副本根目录）：
- *   npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --dry-run --basis E-1111 --操作人 <userId>      --ids-out <清单.json>  （--dry 同义）空跑：出 旧值 × 新值 计数表 + 意外值，并把将改的客户 ID 落成清单，一行不写
+ *   npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --dry-run --basis E-1111 --操作人 <userId> --ids-out <清单.json>  （--dry 同义）空跑：出 旧值 × 新值 计数表 + 意外值，并把将改的客户 ID 落成清单，一行不写
  *   CONFIRM=yes npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --write --expect <总条数> --ids-from <空跑的清单.json> --basis E-1111 --操作人 <userId>
  * --ids-from（T-0581）：写时必带，事务里把真正改到的客户 ID 集合和空跑清单逐个比对，多一个少一个都整批回滚、报出差异的 ID（只比条数会漏「一进一出」）。
  * --expect：写时必带，照抄空跑的「写入时带：--expect N」；事务里重算的数不一致整批不写、退出码 1。分段写（每段 ≤500 个客户）、整批一个事务。

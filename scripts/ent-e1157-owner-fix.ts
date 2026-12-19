@@ -58,11 +58,11 @@ async function main() {
   const 异常类别 = 取("--异常类别") ?? null;
   if (终止记 === "异常状态" && !异常类别) { console.error("--订单终止记=异常状态 要同时给 --异常类别=<类别 id>"); process.exit(2); }
   if (!回滚文件 && !文件们.length) { console.error("用法：<确认表…> --basis E-1157 --操作人 <userId> [--apply]"); process.exit(2); }
-  const u = await prisma.user.findUnique({ where: { id: 操作人id }, select: { id: true, name: true, role: true } });
-  if (!u) { console.error(`找不到操作人「${操作人id}」（--操作人 要填账号的 userId）`); process.exit(2); }
   // T-0581：空跑落「将处理的项目 ID」清单（--ids-out），--apply 带 --ids-from 比对；回滚不用
   const 清单出 = !回滚文件 && !写 ? 差分件.取清单路径(argv, "--ids-out") : undefined;
   const 清单入 = !回滚文件 && 写 ? 差分件.取清单路径(argv, "--ids-from") : undefined;
+  const u = await prisma.user.findUnique({ where: { id: 操作人id }, select: { id: true, name: true, role: true } });
+  if (!u) { console.error(`找不到操作人「${操作人id}」（--操作人 要填账号的 userId）`); process.exit(2); }
   const 批次 = `e1157-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`;
 
   if (回滚文件) {

@@ -4,10 +4,10 @@
  * 时间一律由固定注入的毫秒基准推出，不写日历日期字面量（红线 3）。
  */
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { 差分, 写ID清单, 读ID清单, 核对清单或抛, 解析带时区时间, 北京日界 } from "../scripts/ent-batch-dry-diff";
+import { 差分, 写ID清单, 读ID清单, 核对清单或抛, 解析带时区时间 } from "../scripts/ent-batch-dry-diff";
 
 const 基准 = 1_750_000_000_000; // 固定注入的时钟
 const 元 = { 脚本: "ent-x.ts", 批次: "x-1", 依据: "E-1", 生成于: 基准 };
@@ -77,16 +77,15 @@ describe("时间参数必须带时区", () => {
   });
 });
 
-describe("北京日界", () => {
-  it("北京 23:30 与次日 00:30 分属两天，止 = 次日起", () => {
-    const 零点 = 北京日界(基准).起; // 基准所在北京日的 0 点
-    const 前 = 北京日界(零点 - 30 * 60e3), 后 = 北京日界(零点 + 30 * 60e3);
-    expect(前.止, "23:30 的日界止 = 次日 0 点").toBe(零点);
-    expect(后.起, "00:30 的日界起 = 当日 0 点").toBe(零点);
-    expect(后.止 - 后.起).toBe(24 * 3600e3);
-  });
-  it("日界不随机器时区：零点换成北京时间正好是 00:00", () => {
-    const { 起 } = 北京日界(基准);
-    expect(new Date(起 + 8 * 3600e3).toISOString().slice(11, 19)).toBe("00:00:00");
+describe("清单文件权限", () => {
+  it("已存在的 644 文件被覆盖写后变 600（writeFileSync 的 mode 只对新建文件生效）", () => {
+    const d = 临时();
+    try {
+      const f = path.join(d, "旧.json");
+      writeFileSync(f, "x", { mode: 0o644 });
+      expect(statSync(f).mode & 0o777).toBe(0o644);
+      写ID清单(f, 元, ["a"]);
+      expect(statSync(f).mode & 0o777).toBe(0o600);
+    } finally { rmSync(d, { recursive: true, force: true }); }
   });
 });

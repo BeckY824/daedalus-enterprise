@@ -88,6 +88,7 @@ const 操作人id = 前缀件.取操作人(argv);
 // T-0581：空跑落「将回挂的客户 ID」清单；真写（非续写）带 --ids-from 比对，不一致一行不写（续写只剩一部分，不比）
 const 清单出 = !写 && !撤销批 ? 差分件.取清单路径(argv, "--ids-out") : undefined;
 const 清单入 = 写 && !续写批 ? 差分件.取清单路径(argv, "--ids-from") : undefined;
+if (续写批 && argv.includes("--ids-from")) console.log("续写不比清单：--ids-from 已忽略（续写只剩一部分，和整份空跑清单对不上；续写的数靠 --expect-* 与已写数核）");
 
 const 打开 = DatabaseSync as unknown as new (路径: string, 选项: { readOnly: boolean }) => DatabaseSync;
 const db = new 打开(库路径, { readOnly: !(写 || (撤销批 && !只看)) });

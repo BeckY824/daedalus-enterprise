@@ -7,13 +7,10 @@
  *   真写（事务里、写完后、COMMIT 之前）：核对清单或抛(清单路径, 脚本名, 真写的ids) → 不一致抛错，调用方照常 ROLLBACK，整单不写，报「多写了 / 少写了」哪些 id
  *   纯函数：差分(空跑ids, 真写ids) → { 多: 真写有空跑没有, 少: 空跑有真写没有 }
  * ② 时间参数：解析带时区时间("…T22:30+08:00") → 毫秒；没带时区（含只写日期、写 Z / ±hh:mm 之外的）一律抛错，不猜时区。
- *   北京日界(ms) → 该时刻所在北京日 [起, 止)（止 = 次日 0 点），脚本内部按北京日界算「某天」，不看机器时区。
+ *   按北京日界算「某天」用 src/lib/enterprise/credit.ts 的 北京今日零点（同一算法，不在这里另写一份）。
  *   取时间参数(argv, 键) → 脚本入口用：没传返回 undefined，格式不对打印提示并 exit 2（和 核参数 同一口径）。
  */
-import { readFileSync, writeFileSync } from "node:fs";
-
-const 北京偏移 = 8 * 3600e3;
-const 日 = 24 * 3600e3;
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 
 export type 清单元信息 = { 脚本: string; 批次: string; 依据: string; 生成于: number };
 export type ID清单 = 清单元信息 & { 版本: 1; 条数: number; ids: string[] };
@@ -28,6 +25,7 @@ export function 写ID清单(路径: string, 元: 清单元信息, ids: Iterable<
   const 排序 = [...new Set(ids)].sort();
   const 清单: ID清单 = { 版本: 1, ...元, 条数: 排序.length, ids: 排序 };
   writeFileSync(路径, JSON.stringify(清单, null, 1), { mode: 0o600 });
+  chmodSync(路径, 0o600); // mode 只对新建文件生效；已存在的 644 文件覆盖写后也收到 600
   return 清单;
 }
 
@@ -67,12 +65,6 @@ export function 解析带时区时间(s: string): number {
   const 回 = new Date(ms + 偏).toISOString();
   if (回.slice(0, 10) !== `${y}-${mo}-${d}` || 回.slice(11, 16) !== `${h}:${mi}` || (sec != null && 回.slice(17, 19) !== sec)) throw 假();
   return ms;
-}
-
-/** 该时刻所在的北京日 [起, 止)，止 = 次日 0 点；机器时区不影响 */
-export function 北京日界(ms: number): { 起: number; 止: number } {
-  const 起 = Math.floor((ms + 北京偏移) / 日) * 日 - 北京偏移;
-  return { 起, 止: 起 + 日 };
 }
 
 /** 脚本入口用：没传返回 undefined；缺值 / 没带时区 / 不是真实时刻 → 打印提示、exit 2（什么都没写） */
