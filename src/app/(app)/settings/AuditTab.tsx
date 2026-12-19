@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Table, Tag, Alert } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 明细文字 } from "@/lib/audit-detail";
@@ -102,8 +102,18 @@ const ACTION_COLOR: Record<string, string> = {
 export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; /** 费用字段改动还有更早的：最老一条已显示的 at / id（给了才出「加载更早的」） */ 更早?: { at: string; id: string } | null; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
   const b = useBusiness();
   const [更多, set更多] = useState<AuditRow[]>([]);
-  const 追加 = useCallback((行们: AuditRow[]) => set更多((c) => { const 有 = new Set(c.map((r) => r.id)); return [...c, ...行们.filter((r) => !有.has(r.id))]; }), []);
-  const 全部行 = 更多.length ? [...logs, ...更多.filter((r) => !logs.some((l) => l.id === r.id))] : logs;
+  const 已有 = useRef<Set<string> | null>(null);
+  if (已有.current === null) 已有.current = new Set(logs.map((r) => r.id));
+  const 追加 = useCallback((行们: AuditRow[]): number => {
+    const 有 = 已有.current ?? new Set<string>();
+    const 新 = 行们.filter((r) => !有.has(r.id));
+    新.forEach((r) => 有.add(r.id));
+    已有.current = 有;
+    if (新.length) set更多((c) => [...c, ...新]);
+    return 新.length;
+  }, []);
+  // 全部行合并后按时间新到旧排一次（同刻 id 大的在前）
+  const 全部行 = [...logs, ...更多.filter((r) => !logs.some((l) => l.id === r.id))].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
   const [撤态, set撤态] = useState<Record<string, string>>({});
   const 报状态 = useCallback((id: string, 句: string) => set撤态((c) => (c[id] === 句 ? c : { ...c, [id]: 句 })), []);
@@ -175,7 +185,7 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                   { title: "内容", dataIndex: "summary", ellipsis: true, render: (v: string) => <span title={v}>{v}</span> },
                 ]}
               />
-      {更早 && !导出 && <AuditFeeMore 起点={更早} 追加={追加} />}
+      {更早 && !导出 && <AuditFeeMore key={更早?.id} 起点={更早} 追加={追加} />}
     </>
   );
 }

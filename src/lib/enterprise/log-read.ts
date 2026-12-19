@@ -30,12 +30,15 @@ async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Pr
   const 费用页 = 范围.全部 || !谁对象 ? null : await 读可见费用日志页带扫到(谁对象, 范围.人们, 日志取数上限);
   const 费用 = 费用页?.行们 ?? [];
   const 合 = 费用.length ? [...基, ...费用].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1)).slice(0, 日志取数上限) : 基;
-  // 更早游标：翻到页数上限 = 扫到的那一行（比它新的都看过了）；被 200 条截掉 / 刚好取满 = 留下来的最老一条（优先，免得丢被截的）
+  // 更早游标：被 200 条截掉（留下的比取到的少）= 合并后最后一行（后面被截的费用行都比它旧，不能漏）；
+  // 没被截：刚好取满 = 留下来的最老一条；翻到页数上限 = 扫到的那一行（比它新的都看过了）
   const 费用id = new Set(费用.map((r) => r.id));
   const 留下 = 合.filter((r) => 费用id.has(r.id));
   const 最老 = 留下[留下.length - 1];
   const 被截 = 留下.length < 费用.length;
-  const 更早 = 最老 && (被截 || 费用.length >= 日志取数上限) ? { at: 最老.at.toISOString(), id: 最老.id }
+  const 末 = 合[合.length - 1];
+  const 更早 = 被截 && 末 ? { at: 末.at.toISOString(), id: 末.id }
+    : 最老 && 费用.length >= 日志取数上限 ? { at: 最老.at.toISOString(), id: 最老.id }
     : 费用页?.到上限 && 费用页.扫到 ? { at: 费用页.扫到.at.toISOString(), id: 费用页.扫到.id } : null;
   // 能力打分：上级给「我」打的分（含分数）不进我看到的日志，免得本人在交自评之前从日志里看到上级打没打、打了多少（E-1269）
   return { 行们: 看的人 ? 合.filter((r) => !(r.entity === "EntSkillScore" && 是给我的上级分(r.detail, 看的人))) : 合, 更早 };

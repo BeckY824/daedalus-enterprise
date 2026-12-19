@@ -84,6 +84,28 @@ describe("加载更早的：服务端游标", () => {
     expect(第三.更早).toBeNull(); // 到底
   });
 
+  it("近期普通操作满 200 条把可见费用改动全截掉：游标取合并后最后一行，往前取回被截的费用行（撤改动红）", async () => {
+    // 200 条比费用改动更新的普通日志（自己的），再往旧 4 条费用改动
+    await prisma.auditLog.createMany({ data: Array.from({ length: 日志取数上限 }, (_, i) => ({ userId: 销管.id, userName: 销管.name, action: "update", entity: "Customer", entityId: "c", at: new Date(固定.getTime() + (i + 1) * 1000), summary: `普通${i}` })) });
+    await 造日志(销管, 4, 1, "费");
+    const 首 = await 看(销管);
+    expect(首.行们.filter((x) => x.action === 费用值动作)).toHaveLength(0);
+    expect(首.更早).not.toBeNull(); // 没翻满上限也要给游标，否则被截的永远看不到
+    const r = await 加载更早费用日志Action(首.更早!.at, 首.更早!.id);
+    if (!r.ok) throw new Error("应成功");
+    expect(r.行们.map((x) => x.summary)).toEqual(["费1", "费2", "费3", "费4"]);
+  });
+
+  it("同上但费用查询翻满上限：游标仍取合并后最后一行，不跳过被截的费用行", async () => {
+    await prisma.auditLog.createMany({ data: Array.from({ length: 日志取数上限 }, (_, i) => ({ userId: 销管.id, userName: 销管.name, action: "update", entity: "Customer", entityId: "c", at: new Date(固定.getTime() + (i + 1) * 1000), summary: `普通${i}` })) });
+    await 造日志(销管, 3, 1, "费");
+    await 造日志(别人, 费用日志翻页上限 * 日志取数上限, 10, "他");
+    const 首 = await 看(销管);
+    const r = await 加载更早费用日志Action(首.更早!.at, 首.更早!.id);
+    if (!r.ok) throw new Error("应成功");
+    expect(r.行们.map((x) => x.summary).slice(0, 3)).toEqual(["费1", "费2", "费3"]);
+  });
+
   it("无权限角色：普通销售回「没有权限查看操作日志」，一条都不给", async () => {
     await 造日志(销管, 3, 1);
     mocks.user = { ...别人 };
