@@ -63,7 +63,7 @@
 .pi-ocr-msg.is-miss { background: transparent; color: var(--warning-text); padding-left: 0; }
 .pi-fld { align-self: flex-start; display: inline-flex; flex-direction: column; gap: 2px; min-width: 0; max-width: 100%; }
 .pi-fld-no { flex: 1 1 260px; max-width: 360px; }
-.pi-no-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pi-no-hint { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pi-fld-no .pi-no-input { flex: none; max-width: none; width: 100%; }
 :root:root .pi-fld.is-ocr :is(.ant-input-outlined, .ant-input-number-outlined, .ant-select-outlined, .ant-picker-outlined) { background: var(--brand-bg); }
 .pi-ocr-tag { color: var(--text-muted); font-size: var(--dt-aux, 12px); }
