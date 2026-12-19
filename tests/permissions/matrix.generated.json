@@ -202,6 +202,7 @@
       "src/lib/agent/query.ts": "ba58350715b6f2fc",
       "src/lib/agent/run.ts": "2cfcd1fbe421708b",
       "src/lib/agent/tools.ts": "9d4462049d8f7a81",
+      "src/lib/agent/tools.ts": "53eb68646aaad313",
       "src/lib/agent/usage-guide.ts": "dc73f1ba334456fd",
       "src/lib/agent/usage-tool.ts": "e9e84a39f682c2a9",
       "src/lib/ai-quota.ts": "fadb0a7d0941f24f",

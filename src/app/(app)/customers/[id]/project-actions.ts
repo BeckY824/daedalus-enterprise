@@ -15,7 +15,7 @@
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
-import { 交付结清客户们 } from "@/lib/project/after-sale";
+import { 后售客户们 } from "@/lib/project/after-sale";
 import { 仅记录用来源, 仅记录用节点 } from "@/lib/project/system-created";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -108,7 +108,7 @@ export type 新项目分配数据 = Awaited<ReturnType<typeof 新建分配方式
   客户电话线: 线 | null;
   /** 客户的来源渠道：新项目的项目来源默认带它，建时可另选（P-删-03，审核 11-18 P1-1） */
   客户渠道: string | null;
-  /** 后售培育（P-界面-63）：这位客户名下有交付结清的项目（after-sale.ts 交付结清客户们，看全部）。向导里「潜客培育」那一项显示成后售培育，存的照旧潜客培育 */
+  /** 后售培育（P-界面-63，T-0570 放宽）：这位客户名下有订单阶段在途或交付结清的项目（after-sale.ts 后售客户们，看全部）。向导里「潜客培育」那一项显示成后售培育，存的照旧潜客培育 */
   客户有交付结清?: boolean;
   /** 兼教练在同事的客户下建项目：有值 = 只能自己负责，表单把指定 / 自动 / 公海置灰并写这句原因；其余 undefined */
   只能自己负责?: string };
@@ -126,7 +126,7 @@ export async function 新项目分配数据(customerId: string): Promise<新项�
       客户区域线: 区域线, 客户有地址: !!(客户.addrCountry || 客户.addrProvince || 客户.addrCity || 客户.addrDistrict),
       客户电话线: 电话定线(await 客户号们(String(customerId)), { 国家: 客户.addrCountry }),
       客户渠道: 客户.channelId ?? null,
-      客户有交付结清: (await 交付结清客户们([String(customerId)])).has(String(customerId)),
+      客户有交付结清: (await 后售客户们([String(customerId)])).has(String(customerId)),
       ...((await 同事的客户(defaultClient, String(customerId))) && (await 教练可建项目(defaultClient, String(customerId))) ? { 只能自己负责: 教练建只自己话 } : {}),
     };
   } catch {
