@@ -57,7 +57,7 @@ const 带时区式 = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(\.\
 /** "YYYY-MM-DDTHH:mm[:ss[.SSS]]" 后面必须跟 Z 或 ±hh:mm；否则抛错。不给默认时区 */
 export function 解析带时区时间(s: string): number {
   const m = 带时区式.exec(s.trim());
-  if (!m) throw new Error(`时间「${s}」没带时区或格式不对：要写成 2025-01-02T22:30+08:00（北京时间写 +08:00，UTC 写 Z），不带时区不收`);
+  if (!m) throw new Error(`时间「${s}」没带时区或格式不对：要写成 年-月-日T时:分+08:00（北京时间写 +08:00，UTC 写 Z），不带时区不收`);
   const ms = Date.parse(s.trim().replace(" ", "T"));
   const 假 = () => new Error(`时间「${s}」不是一个真实存在的时刻`);
   if (Number.isNaN(ms)) throw 假();
@@ -81,7 +81,7 @@ export function 取时间参数(argv: readonly string[], 键: string): number | 
   if (i < 0) return undefined;
   const v = argv[i + 1];
   try {
-    if (v == null || v.startsWith("--")) throw new Error(`${键} 缺值：要写成 ${键} 2025-01-02T22:30+08:00`);
+    if (v == null || v.startsWith("--")) throw new Error(`${键} 缺值：要写成 ${键} 年-月-日T时:分+08:00`);
     return 解析带时区时间(v);
   } catch (e) {
     console.error(`${键}：${(e as Error).message}，不跑（什么都没写）`);
