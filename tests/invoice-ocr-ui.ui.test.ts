@@ -737,11 +737,14 @@ it("T-0458 审后：人民币票只填了纯 8 位号码 → 多一行软提示�
     await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
     await pw(软).toHaveText("老式票请连发票代码一起填");
     expect(await 软.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
+    await pw(page.getByTestId("invoice-no-hint")).toHaveCount(0);
+    const 软高 = await 软.evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, lh: parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5 }; });
+    expect(软高.h, `宽 ${w}：软提示只一行`).toBeLessThanOrEqual(软高.lh + 2);
     const 框们 = await page.locator(".pi-fld-no").first().evaluate((el) => {
       const f = el.getBoundingClientRect();
       return [...el.querySelectorAll(".pi-ocr-tag")].map((t) => { const r = t.getBoundingClientRect(); return { 左: r.left, 右: r.right, 容左: f.left, 容右: f.right }; });
     });
-    expect(框们.length, `宽 ${w}：系统认的 + 老式票 + 软提示`).toBeGreaterThanOrEqual(3);
+    expect(框们.length, `宽 ${w}：系统认的 + 软提示（软提示替换静态提示）`).toBeGreaterThanOrEqual(2);
     for (const k of 框们) expect(k.左 >= k.容左 - 0.5 && k.右 <= k.容右 + 0.5 && k.右 <= w, `宽 ${w}：提示不溢出 ${JSON.stringify(k)}`).toBe(true);
     expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
     const 输入 = page.getByLabel("发票号码");
