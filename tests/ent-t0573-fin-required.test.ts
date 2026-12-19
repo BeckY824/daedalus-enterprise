@@ -284,15 +284,19 @@ describe("三补二、审后修复（已开票口径、外币折人民币）", (
     expect(r.ok).toBe(false);
     expect(r.error).toContain("需系统管理员打开「回款汇率」");
   });
-  it("多合同含两个币种、没有已确认结算：币种不同判不出，按开关给话（开着 / 关着各一句）", async () => {
+  it("多合同含两个币种、没有已确认结算：币种不同判不出，按开关给话（开关两态都只提结算财务确认）", async () => {
     await 开(true); await 写能力开关("multi-contract", true);
     const p = await 结清齐的项目({ settleStatus: null, settleAmount: null, settleCurrency: null });
     for (const [a, c] of [[100000, "CNY"], [5000, "USD"]] as const) await prisma.entProjectContract.create({ data: { projectId: p.id, kind: "主合同", amount: a, currency: c, status: "生效", createdById: 管.id } });
     const hk = await 回款(p.id, 100000); await 以(财务, () => 确认回款(财务, hk, new Date(T0), "later"));
     await 汇率(true);
-    expect(((await 点结清(p.id)) as { error?: string }).error).toContain("合同含多个币种");
-    await 汇率(false);
-    expect(((await 点结清(p.id)) as { error?: string }).error).toContain("打开「回款汇率」");
+    for (const 开着 of [true, false]) {
+      await 汇率(开着);
+      const e = ((await 点结清(p.id)) as { error?: string }).error;
+      expect(e).toContain("结算财务确认");
+      expect(e).not.toContain("合同含多个币种");
+      expect(e).not.toContain("打开「回款汇率」");
+    }
   });
   it("纯规则：外币折算、缺汇率、外币分母", () => {
     const 合 = { 结算: { 状态: "已确认", 金额: 1000, 币种: "USD" }, 合同: { 数: 1000, 币: "USD" }, 汇率开着: true };
