@@ -70,7 +70,8 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   /* 同一位客户的卡一起换（T-0411）：换人状态收成一份（lib/swap-state），这里只发事件、读状态 */
   const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId, 写: 建议结果(记号(p)) ?? undefined })), [proposals, 记号]));
   const { 状态: 换状态 } = 库;
-  const 批 = useMemo(() => ({ 交句柄, 同换: 库 }), [交句柄, 库]);
+  const 已占客户 = useRef(new Set<string>());
+  const 批 = useMemo(() => ({ 交句柄, 同换: 库, 已占客户 }), [交句柄, 库]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);

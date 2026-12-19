@@ -17,6 +17,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Select, Input, Checkbox, Button, Space, App } from "antd";
+import PlanProjectPick from "@/components/PlanProjectPick";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
@@ -186,7 +187,7 @@ export default function ProposalCard({
   /** 状态变了就报一声（见 卡况） */
   报?: (id: string, 况: 卡况) => void;
   /** 在合并确认清单里：不画自己的确认 / 忽略按钮，⌘↵ 交给清单；把 卡句柄 交出去 */
-  批?: { 交句柄: (id: string, h: 卡句柄 | null) => void; 同换: 同换 };
+  批?: { 交句柄: (id: string, h: 卡句柄 | null) => void; 同换: 同换; /** 这一批里已写进项目下一步的客户（add_plan）：同客户后面的退回写客户计划（T-0563）；随批量组件存在，不在确认时清空；这张卡撤销成功时把它占的客户删掉 */ 已占客户?: { current: Set<string> } };
 }) {
   const { 曲线, 时长 } = useMotionTheme();
   const b = useBusiness();
@@ -272,6 +273,7 @@ export default function ProposalCard({
   /** 这一下刚发生：只有刚点的那次落印才「盖下去」、刚撤销的那次才「褪回去」；重挂时都是静止的结果 */
   const [刚, set刚] = useState<"落印" | "撤销" | null>(null);
   const [撤销中, set撤销中] = useState(false);
+  const 占着 = useRef<string | null>(null); // 这张卡写进项目下一步时占的客户（撤销成功时还给批量集合）
   /** 点过「有用 / 没用」就收成一句谢谢，只记一次（T-0209） */
   const [反馈, set反馈] = useState<"有用" | "没用" | null>(null);
   /** 撤销没成的原因 / 名片原图没存全：都写在回执那一行下面，不弹顶部提示 */
@@ -280,6 +282,8 @@ export default function ProposalCard({
   const 根 = useRef<HTMLDivElement>(null);
   /** 这一次 提交 是不是自动确认点的（只进审计记录的来源，不参与权限） */
   const 自动提交中 = useRef(false);
+  /** 计划卡：这位客户有进行中项目但都不是我负责的（PlanProjectPick 报上来）：确认按钮不可点（T-0563） */
+  const [计划被挡, set计划被挡] = useState(false);
   /** 这张卡建出来的联系人 / 线索：撤销时连「刚建的」一起忘掉 */
   const 建出的去处 = useRef<附件去处 | null>(null);
   /** 改档案时逐项勾选。默认全勾上——建议是它提的，人只需要否掉不想要的那几项 */
@@ -354,7 +358,7 @@ export default function ProposalCard({
   const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: 判自指 ? 3 : draft.分配方式, 下一步已填: !!draft.下一步?.trim(), 指定给自己: 判自指 }) : null;
   if (判差) missing.push(判差);
   const 不能新建话 = 企?.不能新建 && draft.kind === "add_lead" ? 企.不能新建 : null;
-  const 能确认 = state !== "saving" && !停用卡 && !候选忙 && missing.length === 0 && 勾了.length > 0 && !不能新建话;
+  const 能确认 = state !== "saving" && !停用卡 && !候选忙 && missing.length === 0 && 勾了.length > 0 && !不能新建话 && !(draft.kind === "add_plan" && 计划被挡);
 
   /* 销售选自动分配：分出去自己就看不到了。原来点确认后再弹一次框问（两次点击才是一次决定），
      现在后果直接写在确认按钮上，点它就是那一个决定 */
@@ -395,7 +399,7 @@ export default function ProposalCard({
     /* 断网 / 服务端抛错：卡片回到能再点一次的样子，原因写在卡上（不然一直「写入中…」，合并清单也跟着锁死） */
     let r: Awaited<ReturnType<typeof applyProposal>>;
     try {
-      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}) };
+      const 选项 = { ...(要存截图 ? { 首条附件: true } : {}), ...(记到客户 ? { 记到客户 } : {}), ...(自动 ? { 来源: "粘贴直写" as const } : {}), ...(批?.已占客户 && 要提交的.kind === "add_plan" && 批.已占客户.current.size ? { 同批已占客户: [...批.已占客户.current] } : {}) };
       // 写入用的客户编号只认换人状态里的那位
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
@@ -410,6 +414,7 @@ export default function ProposalCard({
       return false;
     }
     if (r.ok) {
+      if (批?.已占客户 && 要提交的.kind === "add_plan" && r.项目) { const 占 = (可换人的卡(proposal) && 写给谁(读换(), proposal.id)) || 要提交的.customerId; 批.已占客户.current.add(占); 占着.current = 占; }
       const 回执: 落印回执 = { at: dayjs().format("HH:mm"), 撤销: r.撤销, ...(r.画像项?.length ? { 画像项: r.画像项 } : {}), ...(r.项目 ? { 项目: r.项目 } : {}), ...(r.推进 ? { 推进: r.推进 } : {}), ...(r.提示 ? { 提示: r.提示 } : {}), ...(r.直达 ? { 直达: r.直达 } : {}), ...(r.结果话 ? { 结果话: r.结果话 } : {}) };
       提醒未计入(r, describeProposal(draft, b.customer, 字段表, b), "content" in draft && typeof draft.content === "string" ? draft.content : undefined);
       set落印(回执);
@@ -528,6 +533,7 @@ export default function ProposalCard({
     if (建出的去处.current) 忘掉刚建的(建出的去处.current);
     建出的去处.current = null;
     // 回到「等你确认」：卡片还是那张，人可以改一改再确认，或者忽略。原地褪回铅笔，不重新浮现一遍
+    if (占着.current) { 批?.已占客户?.current.delete(占着.current); 占着.current = null; }
     set落印(null);
     set刚("撤销");
     set状态("idle");
@@ -881,6 +887,7 @@ export default function ProposalCard({
               />
               <Checkbox checked={!isCalendarDate(draft.plannedAt)} onChange={e => setDraft({ ...draft, plannedAt: e.target.checked ? dayjs(draft.plannedAt || undefined).toISOString() : dayjs(draft.plannedAt || undefined).format("YYYY-MM-DD") })}>指定钟点并到点提醒</Checkbox>
             </Field>
+            {b.projectMode && <PlanProjectPick customerId={我换?.现 ?? draft.customerId} value={draft.projectId} onBlocked={set计划被挡} onChange={(id) => setDraft((d) => (d.kind === "add_plan" ? { ...d, projectId: id } : d))} />}
             <Field label="方式">
               <OptionInput size="small" style={{ width: 140 }} placeholder="选一种或直接填" allowClear={false} value={draft.method} options={FOLLOW_METHODS} onChange={(v) => setDraft({ ...draft, method: v })} />
             </Field>

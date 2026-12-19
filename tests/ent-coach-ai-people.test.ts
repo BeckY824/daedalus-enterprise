@@ -121,19 +121,19 @@ describe("T-0528 部门类问法：名单内的部门成员能答对", () => {
       expect(r, 值).toContain("甲"); expect(r, 值).not.toContain("乙");
     }
   });
-  it("非教练按部门筛仍是直属（行为不变）：总管理问外贸事业部只出直属（甲、兼管理）", async () => {
+  it("非教练按部门筛含下级（T-0530）：总管理问外贸事业部 = 甲、兼管理、乙、非销售 4 人", async () => {
     const r = await 跑("老板", "query_records", { 表: "组织成员", 条件: [{ 字段: "部门", 运算: "等于", 值: "外贸事业部" }], 只计数: true });
-    expect(r).toContain('"总数":2');
+    expect(r).toContain('"总数":4');
   });
 });
 
 describe("T-0528 审后修", () => {
-  it("兼销售管理的教练（coach,sales_mgr）不收窄：list_users 看得到名单外同事；按部门筛仍只认直属", async () => {
+  it("兼销售管理的教练（coach,sales_mgr）不收窄：list_users 看得到名单外同事；按部门筛含下级（T-0530）", async () => {
     await 设名单({ 兼管理: ["甲"] });
     const r = await 跑("兼管理", "list_users", {});
     for (const x of ["甲", "乙", "丙", "丁"]) expect(r).toContain(`"${x}"`);
     const 部 = await 跑("兼管理", "query_records", { 表: "组织成员", 条件: [{ 字段: "部门", 运算: "等于", 值: "外贸事业部" }], 只计数: true });
-    expect(部).toContain('"总数":2'); // 直属：甲 + 兼管理，不含下级小组的乙
+    expect(部).toContain('"总数":4'); // 含下级小组：甲 + 兼管理 + 乙 + 非销售
   });
   it("名单为空：只出自己", async () => {
     await 设名单({});
@@ -183,5 +183,41 @@ describe("1217n 系统角色 ADMIN + 业务角色只有 coach 的教练（逐人
     expect(await 跑("纯教练", "list_users", {})).not.toContain("非销售");
     for (const 表 of ["同事", "组织成员"]) expect(await 跑("纯教练", "query_records", { 表, 条件: [], 取: 50 }), 表).not.toContain("非销售");
     expect(await 跑("纯教练", "query_records", { 表: "同事", 条件: [], 只计数: true })).toContain('"总数":5');
+  });
+});
+
+describe("T-0530 所有角色：部门含下级小组、业务角色按逗号串整词匹配", () => {
+  // 外贸事业部 > 外贸一组 > 外贸一组A（3 层）；一人多角色「sales,sales_mgr」放在第 3 层
+  beforeEach(async () => {
+    await raw.entDept.create({ data: { id: "d_wm1a", name: "外贸一组A", parentId: "d_wm1", sort: 0 } });
+    await raw.user.create({ data: { id: "ca_multi", email: "ca_multi@x.com", name: "多角色", password: "x", role: "SALES", active: true } });
+    await raw.entMember.create({ data: { userId: "ca_multi", bizRole: "sales,sales_mgr", deptId: "d_wm1a" } });
+    await raw.entMember.update({ where: { userId: 人.老板 }, data: { bizRole: "director,admin" } });
+    忘掉企业版范围();
+  });
+  const 问 = (谁: 谁, 条件: unknown[]) => 跑(谁, "query_records", { 表: "组织成员", 条件, 取: 50 });
+  const 部 = { 字段: "部门", 运算: "等于", 值: "外贸事业部" };
+  const 数 = async (谁: 谁, 条件: unknown[]) => JSON.parse(await 跑(谁, "query_records", { 表: "组织成员", 条件, 只计数: true })).总数 as number;
+  it("总管理（director）：部门含 3 层下级 5 人；销售管理 3 人（含多角色）；销售 4 人", async () => {
+    expect(await 数("老板", [部])).toBe(5);
+    expect(await 数("老板", [部, { 字段: "业务角色", 运算: "等于", 值: "销售管理" }])).toBe(3);
+    expect(await 数("老板", [{ 字段: "业务角色", 运算: "等于", 值: "销售" }])).toBe(4); // 乙、丙、丁、多角色
+    expect(await 问("老板", [{ 字段: "业务角色", 运算: "等于", 值: "销售管理" }])).toContain("多角色");
+  });
+  it("销售管理（甲，sales_mgr）：同样按部门含下级、角色整词匹配，可见范围外的不出现", async () => {
+    const n = await 数("甲", [部]);
+    const r = await 问("甲", [部]);
+    expect(n).toBeGreaterThan(0);
+    expect(r).not.toContain('"成员":"丙"'); // 内贸一组不在外贸事业部下（丙只作乙的直属上级名出现）
+    expect(r).toContain("多角色"); // 3 层下级也含
+  });
+  it("兼销售管理的教练（不收窄）：同上", async () => {
+    expect(await 数("兼管理", [部])).toBe(5);
+    expect(await 问("兼管理", [{ 字段: "业务角色", 运算: "等于", 值: "销售" }])).toContain("多角色");
+  });
+  it("纯教练名单内的多角色人：销售管理问法照样答到，名单外的不出现", async () => {
+    await 存(教练范围名单key, { [人.纯教练]: ["ca_multi"] });
+    const r = await 问("纯教练", [部]);
+    expect(r).toContain("多角色"); expect(r).not.toContain('"成员":"乙"'); expect(r).not.toContain('"成员":"甲"');
   });
 });
