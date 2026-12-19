@@ -163,7 +163,7 @@ describe("T-0528 审后修", () => {
     const r = await 跑("纯教练", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
     expect(r).not.toContain("丙");
     expect(r).toContain("甲"); // 虚线上级在名单内
-    expect(r).toContain("—"); // 直属上级（丙）在名单外
+    expect(r).toContain("（不在你能看的范围）"); // 直属上级（丙）在名单外（T-0617 审修：原「—」模型会说成没有上级）
     const 全 = await 跑("老板", "query_records", { 表: "组织成员", 条件: [{ 字段: "成员", 运算: "等于", 值: "乙" }], 取: 5 });
     expect(全).toContain("丙");
   });
@@ -209,7 +209,9 @@ describe("T-0530 所有角色：部门含下级小组、业务角色按逗号串
     const r = await 问("甲", [部]);
     expect(n).toBeGreaterThan(0);
     expect(r).not.toContain('"成员":"丙"'); // 内贸一组不在外贸事业部下（丙只作乙的直属上级名出现）
-    expect(r).toContain("多角色"); // 3 层下级也含
+    // T-0618：销售管理只见本人 + 下属，部门里不在他名下链上的人（3 层下级「多角色」）不再出现；部门含下级本身不变
+    expect(r).toContain('"成员":"乙"');
+    expect(r).not.toContain("多角色");
   });
   it("兼销售管理的教练（不收窄）：同上", async () => {
     expect(await 数("兼管理", [部])).toBe(5);
