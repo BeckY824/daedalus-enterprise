@@ -4,7 +4,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 能进开票名单 } from "@/lib/enterprise/permissions";
 import { notify } from "@/lib/enterprise/notify";
 import type { 组织 } from "@/lib/enterprise/org";
@@ -18,7 +18,8 @@ type 项目行 = { id: string; name: string; createdAt: Date | string; ownerId?:
 
 /** 这次离开 / 点结局算哪一步：往前离开首款到账 = 首款到账；点交付结清（结局还没有）= 交付结清；其它 = 不是财务步 */
 export function 哪一步(规则: 组织规则, p: { createdAt: Date | string; node: string }, 去向: { 往前: boolean; 点交付结清: boolean }): 财务步 | null {
-  if (!企业版() || !凭证开着() || !节点推进管(规则, p)) return null;
+  // 凭证开着 已含企业版（新功能开着：企业版 + 授权 + 显式开）
+  if (!凭证开着() || !节点推进管(规则, p)) return null;
   if (去向.点交付结清) return "交付结清";
   if (去向.往前 && 是首款节点(p.node)) return "首款到账";
   return null;
@@ -49,7 +50,7 @@ export async function 财务名单们(db: Pick<Prisma.TransactionClient, "user">
   if (!org?.可标已开票) return [];
   const ids = [...org.可标已开票].filter((id) => 能进开票名单(id, org));
   if (!ids.length) return [];
-  const 们 = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const 们 = await 分段查(ids, (段) => db.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }));
   return ids.map((id) => ({ id, name: 们.find((u) => u.id === id)?.name ?? "" })).filter((x) => x.name);
 }
 
