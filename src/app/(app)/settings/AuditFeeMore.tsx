@@ -26,7 +26,7 @@ export default function AuditFeeMore({ 起点, 追加 }: { 起点: { at: string;
   };
   return (
     <div style={{ marginTop: 12, textAlign: "center" }} data-testid="audit-fee-more">
-      <Button block loading={加载中} disabled={加载中} onClick={() => void 点()}>加载更早的</Button>
+      <Button data-set-id="audit.fee.more" block loading={加载中} disabled={加载中} onClick={() => void 点()}>加载更早的</Button>
       {错 && <div role="alert" style={{ marginTop: 6, color: "#cf1322", fontSize: 12 }}>{错}</div>}
     </div>
   );

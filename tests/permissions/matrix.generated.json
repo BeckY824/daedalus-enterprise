@@ -295,7 +295,7 @@
       "src/lib/enterprise/scope-epoch.ts": "e710d10689e755e3",
       "src/lib/enterprise/script-perm.ts": "141c05d688f05a12",
       "src/lib/enterprise/script-roles.ts": "60f34c7e9661a9d8",
-      "src/lib/enterprise/settings-registry.ts": "b565a04b5b3d6903",
+      "src/lib/enterprise/settings-registry.ts": "3e607683b40978df",
       "src/lib/enterprise/settings-scope-data.ts": "d08848328ad23fd0",
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/skill-score-rules.ts": "eb7a527d73cc7d3f",
