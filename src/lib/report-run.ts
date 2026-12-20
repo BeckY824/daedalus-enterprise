@@ -38,6 +38,8 @@ export type 签约组成 = {
   总笔数: number;
   /** 金额指标：进了订单但金额不计的笔数（异常状态、创建人只读），不在组成里 */
   不计金额笔数: number;
+  /** 金额指标：其中因金额被遮（只因创建人看得到、公海里的、下级建别人负责的）没算进合计的笔数，不含异常状态；回答要写「另有 N 项您看不到，没算进来」 */
+  金额被遮笔数?: number;
   /** 组成里订单备注没登记签订日期的笔数 */
   没登记签订日期: number;
   /** 188：组成里项目上还没填「签约日期」、按第一次进订单那天算的笔数（笔们里 签约日期 为 null 的） */
@@ -261,6 +263,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
     组成.金额口径 = 开 ? "结算优先" : "预计成交金额";
     组成.总笔数 = 单们.length;
     组成.不计金额笔数 = 全单们.length - 单们.length;
+    组成.金额被遮笔数 = 金额 ? 全单们.filter((l) => 金额遮们?.has(l.project.id) && l.project.result !== "异常状态").length : 0;
     组成.笔们 = 单们.map((l) => {
       const p = l.project;
       const 给钱 = 金额 && !金额遮们?.has(p.id);
