@@ -37,7 +37,7 @@ import { 本线放开看得到 } from "./await-assign-open";
 import { 按线的线, 按线范围of, 条线范围of, 本线的项目 } from "./line-viewer";
 import { 实线下属, 虚线下属, 全部下级, 是系统管理员of, 能新建的业务角色, type 组织 } from "./org-core";
 import { 企业版 } from "./switch";
-import { 停用下属的项目原上级可看 } from "./offboard-scope"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
+import { 停用下属的项目原上级可看, 是停用直属上级, 离职交接走了 } from "./offboard-scope"; // 停用下属名下的：原上级只读可见，与数据层同一写集合
 import { 新功能开着 } from "@/lib/new-feature-gate";
 import { 查动作放行, 策略表开关, type 动作能力名 } from "./policy-table";
 import { 找条线总管理 } from "./tri-state-people";
@@ -46,7 +46,9 @@ export type 谁 = { id: string; role?: string | null };
 /** 判权限用到的项目字段。已加入 = 点了同意（inviteStatus = JOINED）的组员 userId */
 export type 权限项目 = { /** 教练范围按「结束时的负责人」认已结项目要它（coach-scope.ts 教练名单内项目）；没带 = 按现在的负责人 */ id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
   /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
-  phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null };
+  phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null;
+  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId，带已加入 从 权限项目选 的 logs 取）；停用下级建的项目交接走了就不再放行（T-0565 ②） */
+  离职交接自?: readonly string[] };
 
 /**
  * 判 能看项目（等四权）要从库里取的全部项目列（组员另带）。凡是查出项目再交给 能看项目 的地方都用这份（或 权限项目选），
@@ -58,9 +60,9 @@ export const 权限项目列 = {
   phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true,
 } as const;
 /** 权限项目列 + 点了同意的组员（交给 能看项目 前用 带已加入 转成 已加入） */
-export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } as const;
+export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, logs: { where: { kind: "transfer", reason: { startsWith: "离职交接" } }, select: { fromOwnerId: true } } } as const;
 /** 按 权限项目选 查回来的行 → 交给 能看项目 的 权限项目（members → 已加入） */
-export const 带已加入 = <T extends { members: readonly { userId: string }[] }>(r: T): T & { 已加入: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId) });
+export const 带已加入 = <T extends { members: readonly { userId: string }[]; logs?: readonly { fromOwnerId: string | null }[] }>(r: T): T & { 已加入: string[]; 离职交接自: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: (r.logs ?? []).flatMap((l) => (l.fromOwnerId ? [l.fromOwnerId] : [])) });
 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];
@@ -313,6 +315,8 @@ export function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | nu
   }
   // 市场管理：下级（逐级、含虚线，E-1226 第二步；原来只直属一级）建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && (仅直属 ? 实线下属(org, me.id, 1) : 市场管理看的下级(org, me.id)).has(p.creatorId)) return true; // 仅直属 = 隔级判定（cross-level-view.ts）用
+  // 停用下级建的项目：停用前直属上级（市场管理）只读可见，交接走了就不看（T-0565 ①②，F-086；数据层同 visibility.ts 并进 市场并入项目）
+  if (!仅直属 && 是停用直属上级(org, me.id, p.creatorId) && !离职交接走了(p.creatorId, p.离职交接自)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;

@@ -13,7 +13,8 @@ import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
-import { 并入留下项目 } from "./visibility";
+import { 并入留下项目, 停用下级建的 } from "./visibility";
+import { 停用直属下属们 } from "./offboard-scope";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
 
@@ -31,7 +32,8 @@ export const 读市场身份 = cache(async (我: string): Promise<市场身份 |
 /** 圈里的人建的项目被合并走后留下的那几个项目（市场项目条件 的 并入，E-575 同类）；不是市场视角 = 空。同一请求内算一次 */
 export const 读市场并入项目 = cache(async (我: string): Promise<string[]> => {
   const 身份 = await 读市场身份(我);
-  return 身份 ? 看全部(() => 并入留下项目(prisma, 身份.圈)) : [];
+  // 停用下级建的、没交接走的项目也并进来（T-0565 ①，同 visibility.ts 算原）
+  return 身份 ? 看全部(async () => [...new Set([...(await 并入留下项目(prisma, 身份.圈)), ...(await 停用下级建的(defaultClient, 停用直属下属们(身份.org, 我))).项目])]) : [];
 });
 
 /** 我自己建的项目被合并走后留下的那几个项目（按部门认的市场成员没有市场身份，读市场并入项目 给空，这里直接按本人算）。同一请求内算一次 */

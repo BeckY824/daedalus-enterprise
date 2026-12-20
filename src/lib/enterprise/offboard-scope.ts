@@ -3,7 +3,7 @@
  * 「写集合」= 自己 + 按业务线滤过的实线下属，数据层 组织范围of 和详情 能看项目原路径 共用这一个函数，不各算一份。
  * 只放「看」：编辑 / 转让 / 推进照旧按在职成员判，接手走离职交接（P-转-14）。
  */
-import { 全部下级, type 组织 } from "./org-core";
+import { 全部下级, 管理员类别们of, type 组织 } from "./org-core";
 import { 业务线放行, 市场管理看的下级 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
 
@@ -34,4 +34,30 @@ export function 条线并市管(org: 组织, 我: string, 是市场管理: boole
   const 线 = 条线范围of(org, 我);
   const 市管 = 是市场管理 ? [...市场管理看的下级(org, 我)] : [];
   return 线 || 市管.length ? { 人们: [...new Set([...(线?.人们 ?? []), ...市管])] } : null;
+}
+
+/**
+ * 停用（离职）下级建的客户 / 项目，停用前直属上级（市场管理）只读可见（T-0565 ①，F-086，Even E-1432 同意）。
+ * 市场管理本来就看得到直属下级建的（P-看-04），下级停用后他不在 org.成员 里，这一圈就丢了；这里补回：
+ * 停用者手填的直属上级（org.离职上级，= EntMember.managerId）就是我、我是市场管理。只认直属一级，不逐级。
+ * 数据层（visibility.ts 算原 并进 市场并入 / 市场并入项目，客户列表、号码搜、全局搜、详情、首页、AI、导出都走那一份）和
+ * 详情判定（permissions.ts 能看项目原路径）共用这一个函数，不各页另判。交接走的那部分另判（见 离职交接走了）
+ */
+export function 停用直属下属们(org: 组织, 我: string): string[] {
+  if (!org.离职上级?.size || !管理员类别们of(org, 我).has("市场管理")) return [];
+  return [...org.离职上级].filter(([, 上]) => 上 === 我).map(([停用]) => 停用);
+}
+
+/** 这位停用者的直属上级是不是我（且我是市场管理） */
+export function 是停用直属上级(org: 组织, 我: string, 停用者: string | null | undefined): boolean {
+  return !!停用者 && org.离职上级?.get(停用者) === 我 && 管理员类别们of(org, 我).has("市场管理");
+}
+
+/**
+ * 项目是不是已经由离职交接从这位停用者名下转走了：转让痕（ProjectNodeLog kind = transfer）里有一行「从他转出、原因是离职交接」。
+ * 交接走了就按新负责人走，旧上级不再因为「下级建的」看到（T-0565 ②）；转让痕的读法同 carry-over-db 还项目。
+ * 没带转让痕（调用方没用 权限项目选）= 没交接过，偏看得到，调用方都用 权限项目选 + 带已加入
+ */
+export function 离职交接走了(创建人: string | null | undefined, 交接转出自: readonly string[] | undefined): boolean {
+  return !!创建人 && !!交接转出自?.includes(创建人);
 }
