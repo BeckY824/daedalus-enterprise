@@ -24,7 +24,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查, 分段写, 分片 } from "@/lib/sql-chunk";
 import { 是币种 } from "@/lib/currency";
 import { 合计合同, 两位, type 合同行 } from "./contracts";
 import { 合计金额, 订单展示金额含来源, type 带金额的项目 } from "./order-amount";
@@ -357,7 +357,7 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
       // 事务里再算一遍这批（算完到写之间没人能插进来）：和外面算的不一样就回滚
       const 再 = await 算撤回(tx, { ...清单, 行: 批 });
       if (再.撤.length !== 批.length) throw new Error(`撤回时发现有合同已变，这一批回滚：${再.跳过.map((s) => s.id).join(" ")}`);
-      const 删 = await tx.entProjectContract.deleteMany({ where: { id: { in: 批.map((x) => x.合同id) } } });
+      const 删 = await 分段写(批.map((x) => x.合同id), (段) => tx.entProjectContract.deleteMany({ where: { id: { in: 段 } } }));
       if (删.count !== 批.length) throw new Error(`撤回删了 ${删.count} 条、该删 ${批.length} 条，这一批回滚`);
       await tx.auditLog.createMany({
         data: 批.map((x) => ({
@@ -366,7 +366,7 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
           detail: JSON.stringify(写法.加详情({ 来源: 来源名, 合同: x.合同id, 金额: x.金额, 币种: x.币种, 已备份: o.已备份!.trim() }, x.项目id)),
         })),
       });
-      const 剩 = await tx.entProjectContract.count({ where: { id: { in: 批.map((x) => x.合同id) } } });
+      const 剩 = (await 分段查(批.map((x) => x.合同id), (段) => tx.entProjectContract.findMany({ where: { id: { in: 段 } }, select: { id: true } }))).length;
       if (剩 !== 0) throw new Error(`撤回后回读还剩 ${剩} 条，这一批回滚`);
     }, 事务选项);
     撤了 += 批.length;
