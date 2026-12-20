@@ -157,7 +157,7 @@ beforeAll(async () => {
   // 审后可改 a：市管兼 + 渠运乙（停用）：没交接 / 交接走的项目各一个（含已交付的）
   客兼甲 = await 建客("客户兼甲", "13911110021", 销售A, 同级销售);
   客兼乙 = await 建客("客户兼乙", "13911110022", 销售C, 同级销售);
-  const 下一步 = new Date(Date.now() + 3 * 86400000);
+  const 下一步 = new Date(3 * 86400000); // 固定时钟：「今天」= new Date(0)，下一步在三天后（红线 3）
   const 建兼 = async (name: string, customerId: string, ownerId: string, result: string | null) =>
     (await raw.project.create({ data: { name, customerId, ownerId, creatorId: 渠运乙, phase: result ? "订单" : "商机", node: "需求确认", result, signDate: new Date(0), nextStepAt: result ? null : 下一步, nextStepText: result ? null : "约下周回访" } })).id;
   P兼甲 = await 建兼("P-兼甲", 客兼甲, 销售A, null);
@@ -380,7 +380,7 @@ describe("T-0565 审后可改 a：补交接痕的各入口，交接走的不放�
     expect(去.has("j2")).toBe(false);
   });
   it("AI 下一步（取AI项目下一步）", async () => {
-    const 名 = (await 不限定(市管兼, () => 取AI项目下一步({ 我: { id: 市管兼, role: "SALES" }, now: new Date() }))).今起.map((x) => x.项目);
+    const 名 = (await 不限定(市管兼, () => 取AI项目下一步({ 我: { id: 市管兼, role: "SALES" }, now: new Date(0) }))).今起.map((x) => x.项目);
     expect(名).toContain("P-兼甲");
     expect(名).not.toContain("P-兼乙");
   });
