@@ -34,6 +34,7 @@ import { 联系人包含并入ids } from "../search-keyword-contact";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
+import { 企业版只用项目 } from "../enterprise/project-only";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
 import { 合计文字 } from "../currency";
 import { 客户来源线索 } from "../customer-lead-origin";
@@ -813,6 +814,18 @@ export const TOOLS: Tool[] = [
         rows.map((c) => c.id),
         rows.flatMap((c) => c.directCustomers.map((cu) => ({ channelId: c.id, referrerCustomerId: cu.referrerCustomerId, contracts: cu.contracts }))),
       );
+      /*
+        T-0642：企业版只用项目时合同表是空的（c2 实测各渠道都是 0），签约额改和 query_metric 同一个取数函数（runQuery 按项目签约口径、按渠道分组）；
+        两位小数、按币种分开、遮金额 / 异常状态 / 起算日都跟 query_metric 一样。别的版本照旧按合同表。
+      */
+      const 项目签约 = (await 企业版只用项目())
+        ? await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, ctx.b, undefined, await 仅创建人ids({ id: ctx.userId }))
+        : null;
+      const 渠道签约额 = (名: string, 合同表: ReturnType<typeof 渠道汇总>[string]) => {
+        if (!项目签约) return 合同表.chainMoney.length ? 合计文字(合同表.chainMoney) : 0;
+        const 币们 = 项目签约.filter((r) => r.label === 名 || r.label.startsWith(`${名}（`)).map((r) => ({ 币种: r.currency ?? "CNY", 合计: Math.round(r.value * 100) / 100 }));
+        return 币们.length ? 合计文字(币们) : 0;
+      };
       return {
         summary: `${rows.length} 个渠道`,
         data: rows.map((c) => 渠道不进分组统计(c)
@@ -824,7 +837,7 @@ export const TOOLS: Tool[] = [
           直接带来: 汇总[c.id].directCustomers,
           连转介绍一共: 汇总[c.id].chainCustomers,
           // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
-          这条链的签约额: 汇总[c.id].chainMoney.length ? 合计文字(汇总[c.id].chainMoney) : 0,
+          这条链的签约额: 渠道签约额(c.name, 汇总[c.id]),
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
