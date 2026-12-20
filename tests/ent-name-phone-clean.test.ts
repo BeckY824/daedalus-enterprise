@@ -21,7 +21,7 @@ const 脚本 = createRequire(import.meta.url)("../scripts/ent-name-phone-clean.c
 };
 const 钟 = () => 6_000_000;
 
-describe("去号：删号后收拾空格、空括号、首尾标点", () => {
+describe("M-清理-14 去号：删号后收拾空格、空括号、首尾标点", () => {
   it.each([
     ["张三 13800000001 公司", "张三 公司"],
     ["张三13800000001公司", "张三公司"],
@@ -52,7 +52,7 @@ describe("去号：删号后收拾空格、空括号、首尾标点", () => {
   });
 });
 
-describe("脚本读写（合成库）", () => {
+describe("M-清理-14 脚本读写（合成库）", () => {
   let 目录: string, 库: string, 日志: string[], 回: string;
   const 跑 = (args: string[], env: Record<string, string> = {}) => 脚本.main([库, ...args], env, 钟);
   const 查 = <T>(sql: string, ...a: (string | number)[]) => { const d = new DatabaseSync(库, { readOnly: true }); const r = d.prepare(sql).all(...a) as T[]; d.close(); return r; };
