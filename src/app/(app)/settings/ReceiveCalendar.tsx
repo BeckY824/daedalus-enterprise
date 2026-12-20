@@ -25,6 +25,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
     const r = await 读我的接收月历(m);
     if (r.ok) { set历(r.历); set错(null); } else set错(r.error);
   }, []);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- 进页 / 换月拉一次服务端月历，读回后才有东西可显示
   useEffect(() => { void 读(月); }, [月, 读]);
 
   async function 跑(f: () => Promise<{ ok: boolean; error?: string }>) {

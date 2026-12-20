@@ -90,7 +90,7 @@ const 原表: readonly 设置项[] = [
   {"id":"profile.receive_night","段":"profile","名":"夜间也接收","别名":["接收设置","夜间接收","接收日历"],"说明":"付费档：开 = 夜间也接收、照常计时；关 = 夜间停表（起止以管理员那边的夜间设置为准）","类型":"开关","锚":"profile.receive_night","企业版专属":true},
   {"id":"profile.receive_cal_weekend","段":"profile","名":"周末也接收（日历）","别名":["接收设置","周末","接收日历"],"说明":"付费档：关 = 周末不接收、停表；日历里可点亮 / 点灭某一天","类型":"开关","锚":"profile.receive_cal_weekend","企业版专属":true},
   {"id":"profile.receive_holiday","段":"profile","名":"节假日也接收","别名":["接收设置","节假日","接收日历"],"说明":"付费档：关 = 法定节假日不接收、停表","类型":"开关","锚":"profile.receive_holiday","企业版专属":true},
-  {"id":"profile.receive_leave_on","段":"profile","名":"请假期间也接收","别名":["接收设置","请假"],"说明":"付费档：默认关；请假的日子不分配新线索、停表","类型":"开关","锚":"profile.receive_leave_on","企业版专属":true},
+  {"id":"profile.receive_leave_on","段":"profile","名":"请假期间也接收","别名":["接收设置","请假"],"说明":"付费档：默认关；请假的日子不派新线索、停表","类型":"开关","锚":"profile.receive_leave_on","企业版专属":true},
   {"id":"profile.receive_leave_from","段":"profile","名":"请假开始日期","别名":["接收设置","请假","起止日期"],"说明":"付费档：按天选请假起止","类型":"输入框","锚":"profile.receive_leave_from","企业版专属":true},
   {"id":"profile.receive_leave_to","段":"profile","名":"请假结束日期","别名":["接收设置","请假","起止日期"],"说明":"付费档：按天选请假起止","类型":"输入框","锚":"profile.receive_leave_to","企业版专属":true},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},
