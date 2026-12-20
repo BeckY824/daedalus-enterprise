@@ -121,6 +121,16 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     else ol.scrollLeft = 到;
     量滚();
   }, [量滚]);
+  /** 页签条（项目阶段三个页签）：窄屏装不下时，切换后把当前页签滚进条内；只动这一条的横向，不带整页 */
+  const 页签条 = useRef<HTMLDivElement>(null);
+  useIsoLayoutEffect(() => {
+    const 条 = 页签条.current;
+    const 签 = 条?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!条 || !签) return;
+    const 条框 = 条.getBoundingClientRect(), 签框 = 签.getBoundingClientRect();
+    const 页签到 = 条.scrollLeft + (签框.left < 条框.left ? 签框.left - 条框.left : 签框.right > 条框.right ? 签框.right - 条框.right : 0);
+    if (Math.abs(页签到 - 条.scrollLeft) > 1) 条.scrollLeft = 页签到;
+  }, [看]);
   const 滚一下 = (向: 1 | -1) => { 待居中.current = false; 排.current?.scrollBy({ left: 向 * 排.current.clientWidth * 0.7, behavior: 少动() ? "auto" : "smooth" }); };
   useIsoLayoutEffect(() => {
     const ol = 排.current;
@@ -179,7 +189,7 @@ export default function ProjectStages({ 字典, 所在阶段, 所在进程, 后�
     <div className="proj-stages">
       <div className={`proj-stage-bar${卡头 ? " has-head" : ""}`}>
         {卡头 && <div className="proj-stage-head">{卡头}</div>}
-        {!不摆阶段页签 && <div className="proj-stage-tabs" role="tablist" aria-label="项目阶段">
+        {!不摆阶段页签 && <div ref={页签条} className="proj-stage-tabs" role="tablist" aria-label="项目阶段">
           {阶段们.map((s, i) => (
             <button
               key={s}

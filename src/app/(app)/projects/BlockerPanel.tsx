@@ -363,7 +363,7 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
       set试过(true);
       const 第一处 = 缺方案 ? "解决方案" : "解决结果";
       window.setTimeout(() => document.querySelector<HTMLElement>(`.bk-done-modal textarea[aria-label="${第一处}"]`)?.focus(), 0);
-      return { ok: false, error: "有一项没填好，看标红的" };
+      return { ok: false, error: 没填好话 };
     }
     return 跑(() => 完成卡点Action(b.id, { note, ...(最后 ? { solution, result } : {}) }));
   };
@@ -376,7 +376,7 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
       onCancel={关}
       footer={<Space>
         <Button onClick={关} disabled={忙}>取消</Button>
-        <SaveButton 已保存="已记上" 没保存="没记上" 做={交} 成了={关}>{叫}</SaveButton>
+        <SaveButton 已保存="已记上" 没保存="没记上" 做={交} 原因在别处={是没填好话} 成了={关}>{叫}</SaveButton>
       </Space>}
     >
       <div className="bk-done-form">

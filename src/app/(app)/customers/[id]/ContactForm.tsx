@@ -1,6 +1,6 @@
 "use client";
 
-import { requiredText, isFormValidationError } from "@/lib/form-validation";
+import { requiredText, isFormValidationError, 没填好话, 是没填好话 } from "@/lib/form-validation";
 import CustomerSearchSelect from "@/components/CustomerSearchSelect";
 
 import { useEffect, useRef, useState } from "react";
@@ -218,7 +218,7 @@ export default function ContactForm({
     try {
       return await onOk();
     } catch (error) {
-      return { ok: false, error: isFormValidationError(error) ? "有几项没填好，看标红的" : "保存失败，请刷新确认结果后重试" };
+      return { ok: false, error: isFormValidationError(error) ? 没填好话 : "保存失败，请刷新确认结果后重试" };
     } finally {
       set存着(false);
     }
@@ -229,7 +229,7 @@ export default function ContactForm({
       if (联系人姓名问题(true, form.getFieldValue("name"), 号们)) {
         set两格红(true);
         await form.validateFields().catch(() => {});
-        return { ok: false, error: "有几项没填好，看标红的" };
+        return { ok: false, error: 没填好话 };
       }
     }
     const v = await form.validateFields();
@@ -270,7 +270,7 @@ export default function ContactForm({
     const 原来的 = (
       <>
         <Button onClick={关或收尾}>取消</Button>
-        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 成了={交回}>保存</SaveButton>
+        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 原因在别处={是没填好话} 成了={交回}>保存</SaveButton>
       </>
     );
     return onDelete ? (
