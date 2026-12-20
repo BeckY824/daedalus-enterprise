@@ -255,9 +255,10 @@ export function 读建档候选(draftJson: string | null): string[] {
 
 export const 上次选的标 = "上次选的·";
 /** 上次选过的（几位都在最前、最近一次排第一）、其次建档邻近的、其余照原顺序、去重，只留前 5；超出的个数另给（文案「还有 N 位没列出」） */
-export function 合并候选(上次: string[], 原有: string[], 二字名: string[], 建档: string[] = []): { 列: string[]; 没列出: number; 上次选的: string | null } {
+export function 合并候选(上次: string[], 原有: string[], 二字名: string[], 建档: string[] = []): { 列: string[]; 没列出: number; 上次选的: string | null; 建档列: string[] } {
   const 全 = [...new Set([...上次, ...建档, ...原有, ...二字名])];
-  return { 列: 全.slice(0, 候选最多), 没列出: Math.max(0, 全.length - 候选最多), 上次选的: 上次[0] ?? null };
+  const 列 = 全.slice(0, 候选最多);
+  return { 列, 没列出: Math.max(0, 全.length - 候选最多), 上次选的: 上次[0] ?? null, 建档列: 建档.filter((i) => 列.includes(i)) };
 }
 export const 没列出话 = (n: number): string => (n > 0 ? `（还有 ${n} 位没列出）` : "");
 /** 给「上次选的」那位的按钮字加标（按 id 对位置） */
