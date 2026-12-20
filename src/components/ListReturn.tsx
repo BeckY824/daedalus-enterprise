@@ -26,6 +26,9 @@ function 地址栏() {
   return q ? `${location.pathname}?${q}` : location.pathname;
 }
 
+/** 列表的行（表格行或手机卡片）已经画出来了：滚回等数据的时钟从这时起算（T-0645） */
+const 列表行出来了 = () => !!document.querySelector("tr.ant-table-row, [data-row-key]");
+
 export function ListMemory() {
   const { pathname, href } = useHereHref();
   const 上一页 = useRef<string | null>(null);
@@ -55,7 +58,7 @@ export function ListMemory() {
     let 取消: (() => void) | undefined;
     if (老 && 老.href === href && 老.y > 0 && (是详情页(从哪来) || 后退)) {
       滚回中.current = true;
-      取消 = 滚回(老.y, () => (滚回中.current = false));
+      取消 = 滚回(老.y, () => (滚回中.current = false), undefined, 列表行出来了);
     } else {
       记滚动(种, href, 现在滚到());
     }

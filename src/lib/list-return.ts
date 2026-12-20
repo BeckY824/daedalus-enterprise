@@ -347,10 +347,16 @@ export const 现在滚到 = () => window.scrollY || document.scrollingElement?.s
   慢网、冷启动的真人同理。等的上限放宽到 15 秒；人动了、离开这页（清理）照旧立刻停，不跟人抢
 */
 export const 滚回最多等毫秒 = 15000;
-export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now()): () => void {
+/*
+  T-0645：项目列表回来滚不回去。项目页服务端取数 + 看板按需加载慢，列表行出来得比客户列表晚；等的时钟从「列表行出来」才起算（就绪），
+  行迟迟不出来也有总上限，不无限等
+*/
+export const 滚回总上限毫秒 = 30000;
+export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now(), 就绪: () => boolean = () => true): () => void {
   let 停 = false;
   let 够到了 = 0;
   const 开始 = now();
+  let 就绪于: number | null = null;
   const 人动了 = () => (停 = true);
   const 事件 = ["wheel", "touchstart", "keydown", "mousedown"] as const;
   for (const e of 事件) window.addEventListener(e, 人动了, { passive: true, capture: true });
@@ -360,7 +366,8 @@ export function 滚回(y: number, 完了: () => void, now: () => number = () => 
   };
   let 帧 = 0;
   const 一步 = () => {
-    if (停 || now() - 开始 > 滚回最多等毫秒) return 收();
+    if (就绪于 === null && 就绪()) 就绪于 = now();
+    if (停 || now() - 开始 > 滚回总上限毫秒 || (就绪于 !== null && now() - 就绪于 > 滚回最多等毫秒)) return 收();
     const 最多 = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
     if (最多 >= y - 1) {
       window.scrollTo(0, y);
