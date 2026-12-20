@@ -335,3 +335,44 @@ export function 定详情来源(id: string, 前: { 从: string | null; 刷新或
   if (记的 && 记的.位[id] && (从详情 || 前.刷新或后退)) return 记的;
   return null;
 }
+
+export const 现在滚到 = () => window.scrollY || document.scrollingElement?.scrollTop || 0;
+
+/**
+ * 滚回 y：列表的数据可能还在路上（loading 骨架先出来），页面不够高就等，最多等 滚回最多等毫秒（15 秒）；
+ * 人自己动了（滚轮、触摸、按键、按下鼠标）立刻停，不跟人抢
+ */
+/*
+  T-0452：原来只等 3 秒。CI 慢机上（登录 19 秒、进详情 15 秒）回到列表后数据 3.5 秒才出来，滚回已经放弃、位置停在 0；
+  慢网、冷启动的真人同理。等的上限放宽到 15 秒；人动了、离开这页（清理）照旧立刻停，不跟人抢
+*/
+export const 滚回最多等毫秒 = 15000;
+export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now()): () => void {
+  let 停 = false;
+  let 够到了 = 0;
+  const 开始 = now();
+  const 人动了 = () => (停 = true);
+  const 事件 = ["wheel", "touchstart", "keydown", "mousedown"] as const;
+  for (const e of 事件) window.addEventListener(e, 人动了, { passive: true, capture: true });
+  const 收 = () => {
+    for (const e of 事件) window.removeEventListener(e, 人动了, { capture: true });
+    完了();
+  };
+  let 帧 = 0;
+  const 一步 = () => {
+    if (停 || now() - 开始 > 滚回最多等毫秒) return 收();
+    const 最多 = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
+    if (最多 >= y - 1) {
+      window.scrollTo(0, y);
+      // 到了再看两帧：Next 换页、表格撑开时可能又被顶回去
+      if (Math.abs(现在滚到() - y) <= 2 && ++够到了 >= 3) return 收();
+    }
+    帧 = requestAnimationFrame(一步);
+  };
+  帧 = requestAnimationFrame(一步);
+  return () => {
+    停 = true;
+    cancelAnimationFrame(帧);
+    收();
+  };
+}
