@@ -88,8 +88,7 @@ export function 换成项目(c: { name: string; args: Record<string, unknown> })
 export function 页面说法换成项目(s: string): string {
   return s.replace(/list_leads/g, "list_projects（phase=线索）");
 }
-import { 操作步骤表 } from "./howto";
-import { SCHEMAS } from "./schemas";
+import { SCHEMAS } from "./schemas"; import { 操作步骤表 } from "./howto";
 import { 查询表 } from "./query";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
 import { 认意图, type 命中结果, type 页面范围 } from "./intents";
