@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-// @ts-expect-error 纯 mjs 工具，无类型
 import { 解析快照, 两组 } from "../scripts/perf/switches-snapshot.mjs";
 
 describe("enterprise-p95 --switches 快照解析（T-0607）", () => {
