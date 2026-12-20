@@ -3111,6 +3111,8 @@ model InboundCommunicationIngest {
   @@index([senderExternalId, receivedAt])
   @@index([customerId])
   @@index([projectId])
+  /// 按跟进 id 找入站行（撤销 / 追溯 / 页上写后重算）：飞书全员开放前补（#755 查询条数用例留的尾巴）
+  @@index([followUpId])
 }
 
 /// 话术库的场景字典（6.3 组织内教练·话术库，迁移 20261211120000）：默认四项（首次联系、价格异议、催回复、复购）首次读取时补进；

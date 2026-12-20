@@ -29,7 +29,7 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 export default function CountUp({
   值,
   记号,
-  格式 = (n) => String(Math.round(n)),
+  格式 = (n) => (Math.round(n) || 0).toLocaleString("en-US"),
   时长 = 0.6,
   只滚变化 = false,
 }: {

@@ -433,6 +433,8 @@ it("D3 · M4-d 新建联系人：标题「新建联系人」、提交键「保�
     expect(await 框.locator(".ant-form-item-has-error").filter({ has: page.getByLabel("姓名") }).count()).toBe(1);
     expect(await 框.locator(".ant-input-status-error, .ant-input-affix-wrapper-status-error").count()).toBeGreaterThanOrEqual(1);
     expect(await page.evaluate(() => (window as unknown as { __存?: unknown[] }).__存 ?? [])).toEqual([]);
+    const 姓名格 = await 框.getByLabel("姓名").elementHandle();
+    await page.waitForFunction((el) => document.activeElement === el, 姓名格, { timeout: 3000 });
     // 填了姓名红就退
     await 框.getByLabel("姓名").fill("李四");
     expect(await 框.locator(".cf-two-err").count()).toBe(0);
