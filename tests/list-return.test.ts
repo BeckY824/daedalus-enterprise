@@ -4,7 +4,7 @@
  * 这里没有 window：读写走模块里的内存兜底（和存储被禁时同一条路）。
  */
 import { describe, it, expect, vi } from "vitest";
-import { 列表种of, 是详情页, 页码of, 回列表文字, 记地址, 地址快照, 解析地址们, 订阅地址, 读滚动, 记滚动, 读勾选, 记勾选, 记横滚, 记本地页, 当前列表地址, 设列表主人, 清列表记忆, 记进入, 记后退, 进来可还原, 清勾选 } from "@/lib/list-return";
+import { 列表种of, 是详情页, 页码of, 回列表文字, 记地址, 地址快照, 解析地址们, 订阅地址, 读滚动, 记滚动, 读勾选, 记勾选, 记横滚, 记本地页, 当前列表地址, 设列表主人, 清列表记忆, 记进入, 记后退, 进来可还原, 清勾选, 滚回, 滚回最多等毫秒 } from "@/lib/list-return";
 
 describe("认路径", () => {
   it("七张列表：客户 / 公海 / 项目，11-20 起加线索 / 渠道 / 联系人 / 跟进计划；子路径、别的页都不算", () => {
@@ -217,5 +217,50 @@ describe("不还原时清掉这张表的记录（#381 复审）", () => {
     expect(读勾选("客户列表x", "/customers")).toBeNull();
     expect(读勾选("联系人x", "/contacts")?.ids).toEqual(["b"]);
     清勾选("没记过的表");
+  });
+});
+
+/*
+  T-0452：滚回等数据的上限（原来 3 秒，CI 慢机上列表 3.5 秒才出来、位置永远停在 0）。
+  固定注入的时钟 + 手动推进的帧，页面高度「过了 N 毫秒才够高」
+*/
+describe("滚回：数据迟到也滚得回去", () => {
+  type 桩 = { 帧们: Array<() => void>; 到: number[]; 高: number; 滚: number };
+  function 装(): 桩 {
+    const s: 桩 = { 帧们: [], 到: [], 高: 800, 滚: 0 };
+    const g = globalThis as Record<string, unknown>;
+    g.window = {
+      innerHeight: 700,
+      get scrollY() { return s.滚; },
+      scrollTo: (_x: number, y: number) => { s.滚 = y; s.到.push(y); },
+      addEventListener() {}, removeEventListener() {},
+    };
+    g.document = { get scrollingElement() { return { scrollHeight: s.高, scrollTop: s.滚 }; } };
+    g.requestAnimationFrame = (f: () => void) => { s.帧们.push(f); return s.帧们.length; };
+    g.cancelAnimationFrame = () => {};
+    return s;
+  }
+  function 推(s: 桩) { const f = s.帧们.shift(); f?.(); }
+
+  it("页面 4 秒后才够高：照样滚到位", () => {
+    const s = 装();
+    let 钟 = 0;
+    let 完 = 0;
+    滚回(900, () => 完++, () => 钟);
+    for (钟 = 0; 钟 <= 4000; 钟 += 16) { if (钟 === 4000) s.高 = 1700; 推(s); }
+    for (let i = 0; i < 5; i++) { 钟 += 16; 推(s); }
+    expect(s.到.length).toBeGreaterThan(0);
+    expect(s.滚).toBe(900);
+    expect(完).toBe(1);
+  });
+
+  it("到上限还不够高：放弃、不乱滚、收尾一次", () => {
+    const s = 装();
+    let 钟 = 0;
+    let 完 = 0;
+    滚回(900, () => 完++, () => 钟);
+    for (钟 = 0; 钟 <= 滚回最多等毫秒 + 100; 钟 += 100) 推(s);
+    expect(s.到).toEqual([]);
+    expect(完).toBe(1);
   });
 });
