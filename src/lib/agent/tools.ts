@@ -826,7 +826,7 @@ export const TOOLS: Tool[] = [
       const 渠道签约额 = (id: string) => (项目签约 ? 币额文字(项目签约.get(id)) : 汇总[id].chainMoney.length ? 合计文字(汇总[id].chainMoney) : 0);
       const 签约排序数 = (id: string) => (项目签约 ? 币额排序数(项目签约.get(id)) : 汇总[id].chainAmount);
       const 总数 = 排序 ? rows.length : await prisma.channel.count({ where });
-      const 有签约数 = 项目签约 ? (await prisma.channel.findMany({ where, select: { id: true } })).filter((c) => 项目签约.has(c.id)).length : 排序 ? rows.filter((c) => 汇总[c.id].chainMoney.length).length : null;
+      const 有签约数 = 排序 ? (项目签约 ? rows.filter((c) => 项目签约.has(c.id)).length : rows.filter((c) => 汇总[c.id].chainMoney.length).length) : 项目签约 ? (await prisma.channel.findMany({ where, select: { id: true } })).filter((c) => 项目签约.has(c.id)).length : null;
       if (排序) {
         const 值 = (c: (typeof rows)[number]) => (渠道不进分组统计(c) ? -1 : 排序 === "签约额" ? 签约排序数(c.id) : 汇总[c.id].chainCustomers);
         rows.sort((a, b) => 值(b) - 值(a));

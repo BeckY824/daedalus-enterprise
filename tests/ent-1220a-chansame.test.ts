@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 认意图 } from "@/lib/agent/intents";
 import { TOOL_MAP, type ToolContext } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
@@ -136,5 +137,21 @@ describe("T-0642 实操补：渠道多于 50 个、签约在旧渠道里", () =>
       expect(String(行.find((c) => c.名称 === 名)?.这条链的签约额)).toContain(数(m.value));
     }
     expect(r.summary).toContain(`有签约的渠道共 ${new Set(指标.rows.map((m) => m.label.replace(/（.*）$/, ""))).size} 个`);
+  });
+});
+
+describe("T-0642 审后：直连路径端到端（问句 → 意图参数 → 工具）", () => {
+  it("渠道超过 50 个、签约在最旧渠道：「哪个渠道签约最多？」直连参数跑出来的答案含该渠道", async () => {
+    const 旧 = (await prisma.channel.create({ data: { name: "渠道旧签", channelOwnerId: 老板, createdAt: new Date(1_000) } })).id;
+    const c = await prisma.customer.create({ data: { name: "客户旧签一", phone: "13600000001", salesOwnerId: 老板, channelId: 旧 } });
+    const p = await prisma.project.create({ data: { name: "旧签一", customerId: c.id, ownerId: 老板, creatorId: 老板, channelId: 旧, phase: "订单", node: "x", amount: 99999, currency: "CNY", signDate: new Date(Date.now() - 86_400_000) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 老板, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "x", at: new Date(Date.now() - 3600_000) } });
+    await prisma.channel.createMany({ data: Array.from({ length: 55 }, (_, i) => ({ name: `新渠道${i}`, channelOwnerId: 老板, createdAt: new Date(Date.now() - 1000 * (i + 1)) })) });
+    const 命中 = 认意图("哪个渠道签约最多？");
+    expect(命中?.调用[0].name).toBe("list_channels");
+    const r = await TOOL_MAP.get("list_channels")!.run(命中!.调用[0].args, ctx());
+    const 行 = r.data as { 名称: string }[];
+    expect(行[0].名称).toBe("渠道旧签");
+    expect(JSON.stringify(行)).toContain("99,999");
   });
 });
