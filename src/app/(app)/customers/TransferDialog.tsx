@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 移交作废天数 } from "@/lib/enterprise/handover-expire-days";
@@ -31,8 +32,9 @@ export type 人 = { value: string; label: string };
 export type 自动预看 = { 可: number; 不可: { name: string; error: string }[];
   /** 摆了「指定 / 自动」时选指定，接手人下拉只列这些人（参与状态正常，审核 11-18 追加；服务端 市场分配指定挡 同口径）；没给 = 不筛 */
   可指定?: string[];
+  暂停可指定?: string[];
   /** 指定分配也先定方向（P-转-26，11-18）：勾的里有市场成员要按方向指定的才给；默认线 null = 这几位默认不一样 / 判不出，要人选 */
-  定向?: { 候选表: 指定候选表; 默认线: 线 | null } };
+  定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认线: 线 | null } };
 /** 批量自动分配的结果：分给了谁、哪几位没分成为什么 */
 export type 自动结果 = { ok: false; error: string } | { ok: true; 分成: { name: string; 接手人: string }[]; 没成: { name: string; error: string }[] };
 type 方式 = "指定" | "自动";
@@ -109,6 +111,8 @@ export default function TransferDialog({
   /** 自动分配预看：null = 还没回 / 不给自动 */
   const [预看, set预看] = useState<自动预看 | null>(null);
   /** 自动分配分完（至少分出去一位）：框里原地列结果，只剩「知道了」 */
+  /** 刚打开、人还没动过键盘 / 鼠标：antd 的焦点锁把焦点拉进第一个控件（转给谁的下拉），蓝边 + 蓝晕就出来了——这段时间不画（T-0257）；人一动手就恢复 */
+  const [刚开, set刚开] = useState(true);
   const [分完, set分完] = useState<Extract<自动结果, { ok: true }> | null>(null);
   const 写框 = useRef<HTMLInputElement>(null);
   /** 同线可选：undefined = 还没回；null = 不筛 / 取不到（不拦，服务端转时照样拒跨线） */
@@ -131,9 +135,18 @@ export default function TransferDialog({
       set向(null);
       set预看(null);
       set分完(null);
+      set刚开(true);
       set同线(undefined);
     }
   }
+
+  useEffect(() => {
+    if (!open || !刚开) return;
+    const 动手 = () => set刚开(false);
+    window.addEventListener("keydown", 动手, true);
+    window.addEventListener("pointerdown", 动手, true);
+    return () => { window.removeEventListener("keydown", 动手, true); window.removeEventListener("pointerdown", 动手, true); };
+  }, [open, 刚开]);
 
   const 有固定人 = !!固定人;
   useEffect(() => {
@@ -166,12 +179,12 @@ export default function TransferDialog({
   const 有自动 = !!自动 && !!预看 && 预看.可 > 0;
   const 自动中 = 有自动 && 法 === "自动";
   /** 市场分配（摆了「指定 / 自动」）选指定：只列能被指定的；普通批量转让照旧 */
-  const 列的人 = 有自动 ? 指定选项(人们, 预看?.可指定, null, 谁) : 人们;
+  const 列的人 = 有自动 ? 指定选项(人们, 预看?.可指定, null, 谁, 预看?.暂停可指定) : 人们;
   /** 指定也定方向（P-转-26）：预看给了定向才摆方向格，下拉只列这个方向能接的人；没定（默认不一样 / 判不出）= 两条线都列，服务端每位按各自默认核 */
   const 定向 = !自动中 && !固定人 ? 预看?.定向 : undefined;
   const 限 = 方向限制(标签分布 ?? { 内贸: 0, 外贸: 0 });
   const 指定线 = 定向 ? 限.唯一线 ?? 向 ?? 定向.默认线 : null;
-  const 可挑 = 定向 ? new Set(按方向挑(定向.候选表, 指定线)) : null;
+  const 可挑 = 定向 ? new Set([...按方向挑(定向.候选表, 指定线), ...(定向.暂停候选表 ? 按方向挑(定向.暂停候选表, 指定线) : [])]) : null;
   const 线内 = 同线?.可选 ? new Set(同线.可选) : null;
   const 列的人们 = (可挑 ? 列的人.filter((p) => 可挑.has(p.value)) : 列的人).filter((p) => !线内 || 线内.has(p.value));
   /** 筛完没人的原因（两条线混选 / 这条线没人）；取回来之前不说 */
@@ -196,13 +209,13 @@ export default function TransferDialog({
   const 没取到 = !!取转走 && !!转走 && 转走.谁 === 谁 && !!转走.没取到;
   const 要说明 = !自动中 && !!谁 && !!转走 && 转走.谁 === 谁 && (!!转走.原?.要说明 || 没取到);
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 转走?.原;
-  const 原因齐 = !要原因 || 选 !== 其他项 || !!写.trim();
+  const 原因齐 = !要原因 || 选 !== 其他项 || hasVisibleText(写);
   const 转走好了 = !取转走 || (转走 && 转走.谁 === 谁);
   /** 勾了随客户转的同事项目算进「会一起转走的 N 个项目」 */
   const 转走说法 = 转走?.原 ? 转走项目说法(含勾选(转走.原, 逐项)) : 转走?.说法;
   /** 接手人选好了、服务端预览没回来：原因区只显示加载态（预览说了算是单选还是必填输入框），已选 / 已填的内容留着 */
   const 等预览 = !自动中 && !!谁 && !!取转走 && !转走好了;
-  const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || !!说明.trim());
+  const 能转 = (自动中 || !!谁) && !(定向 && 限.混话) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
   /** true 要确认 / false 直接生效 / undefined 说不清（还在取、取不到） */
   const 是申请: boolean | undefined = !谁 ? undefined : 申请 ?? (转走好了 ? 转走?.要确认 : undefined);
 
@@ -247,7 +260,7 @@ export default function TransferDialog({
       keyboard={!忙}
       closable={false}
       destroyOnHidden
-      className="csq cu-tr"
+      className={`csq cu-tr${刚开 ? " cu-tr-fresh" : ""}`}
       footer={
         <div className="csq-foot">
           {分完 ? (

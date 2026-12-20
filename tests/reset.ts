@@ -24,6 +24,7 @@ async function 清空() {
   await prisma.aiConversation.deleteMany();
   await prisma.aiProject.deleteMany();
   await prisma.setting.deleteMany();
+  await prisma.entCustomFeeField.deleteMany(); // 自定义费用字段（1217A-187）：值随字段 / 项目级联删
   await prisma.auditLog.deleteMany();
   await prisma.auditLogTarget.deleteMany(); // 批量操作对象清单（1213A-B3）：不建外键，单独清
   // 导入批次（ImportRow 随批次级联删）
@@ -48,6 +49,7 @@ async function 清空() {
   await prisma.entRepeatEntry.deleteMany();
   await prisma.entRepeatCreateGate.deleteMany();
   await prisma.entScanQuery.deleteMany();
+  await prisma.entUseCount.deleteMany();
   await prisma.entScanTrigger.deleteMany();
   await prisma.entInvalidProof.deleteMany();
   await prisma.task.deleteMany();
@@ -75,6 +77,7 @@ async function 清空() {
   await prisma.entCustomerStateLog.deleteMany();
   await prisma.entProjectCold.deleteMany();
   await prisma.entShareConfirm.deleteMany();
+  await prisma.entFxRate.deleteMany(); // 汇率缓存（金额第二刀 A 单）：不挂项目，单独清；合同、发票随项目级联
   // 自引用先断开，否则删学员时互相牵制
   await prisma.customer.updateMany({
     data: { referrerCustomerId: null, attributionCustomerId: null },
@@ -111,6 +114,7 @@ async function 清空() {
   await prisma.entLeadVerifyLog.deleteMany();
   await prisma.entLeadVerify.deleteMany();
   await prisma.entFollowUpMark.deleteMany();
+  await prisma.entCoachRecording.deleteMany(); // 没建外键，别的表清掉也带不走（12-16 分片顺序一变，整库对拍那条被留下的录音带红）
   await prisma.entHandover.deleteMany();
   await prisma.entTransferObjection.deleteMany();
   await prisma.entCreditCode.deleteMany();

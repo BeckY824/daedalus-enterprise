@@ -44,7 +44,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { TOOLS } from "@/lib/agent/tools";
 import { 这一家的工具 } from "@/lib/agent/run";
-import { buildProposal, missingFields, type Proposal } from "@/lib/agent/proposals";
+import { buildProposal, missingFields, describeProposal, type Proposal } from "@/lib/agent/proposals";
 import { 不可撤销, 跨阶段提醒, type 项目卡 } from "@/lib/agent/project-proposals";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
@@ -138,6 +138,42 @@ describe("推进节点 / 定结局", () => {
     expect(项目动作.改项目节点).not.toHaveBeenCalled();
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).result).toBe("线索流失");
     expect(await prisma.auditLog.count({ where: { action: "ai_apply" } })).toBe(1);
+  });
+
+  it("潜客培育 / 线索验证里终止（= 判无效）：卡片预告按判无效处理；回执和 ai_apply 记录用成了话，不写「定结局」（F-079）", async () => {
+    // 乙自己建的项目：当场结束
+    const 预告 = "按判无效处理：当场结束，不送审";
+    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", 目标: "终止", 原因: "预算砍了", reason: "人说丢了" });
+    expect(卡).toMatchObject({ 从阶段: "线索", 从节点: "潜客培育" });
+    expect(describeProposal(卡!, "客户")).toContain(预告);
+    expect(describeProposal(卡!, "客户")).not.toContain("定结局");
+    const r = await 确认(卡!, 乙);
+    expect(r).toMatchObject({ ok: true, message: expect.stringContaining("已判无效，这条线索结束"), 结果话: expect.stringContaining("已判无效，这条线索结束") });
+    expect((r as { message: string }).message).not.toContain("定结局");
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: "ai_apply" } });
+    expect(记.summary).toContain("已判无效，这条线索结束");
+    expect(记.summary).not.toContain("定结局");
+
+    // 别人建的、在线索验证：送复核，回执写送复核
+    const 另 = (await prisma.project.create({ data: { name: "云帆二期", customerId: 客户id, ownerId: 乙.id, creatorId: 老板.id, phase: "线索", node: "线索验证" } })).id;
+    const { 卡: 卡二 } = await 出("propose_project_node", { project: "云帆二期", 目标: "终止", 原因: "预算砍了", reason: "人说丢了" });
+    expect(卡二).toMatchObject({ targetId: 另, 从节点: "线索验证" });
+    expect(describeProposal(卡二!, "客户")).toMatch(/按判无效处理：会送(市场复核|管理员最终确认)/);
+    const r2 = await 确认(卡二!, 乙);
+    expect(r2).toMatchObject({ ok: true, message: expect.stringMatching(/已送(市场复核|管理员最终确认)/) });
+    expect((r2 as { message: string }).message).not.toContain("定结局");
+    const 记二 = await prisma.auditLog.findMany({ where: { action: "ai_apply" }, orderBy: { at: "desc" } });
+    expect(记二[0].summary).toMatch(/已送(市场复核|管理员最终确认)/);
+    expect(记二[0].summary).not.toContain("定结局");
+  });
+
+  it("别的节点（线索推进）终止：卡片和回执照旧写「定结局」", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { node: "线索推进" } });
+    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", 目标: "终止", 原因: "预算砍了", reason: "人说丢了" });
+    expect(describeProposal(卡!, "客户")).toContain("定结局");
+    expect(describeProposal(卡!, "客户")).not.toContain("按判无效处理");
+    const r = await 确认(卡!, 乙);
+    expect(r).toMatchObject({ ok: true, message: expect.stringContaining("定结局") });
   });
 
   it("跨阶段推（线索→商机、商机→订单）卡上带「进了 X 就退不回 Y」；同阶段、定结局不带", async () => {

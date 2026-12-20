@@ -152,6 +152,9 @@
 .prop-tag { flex: none; font-size: var(--fs-min); color: var(--pencil-text); border: 1px var(--draft) var(--pencil); border-radius: var(--r-ctl); padding: 0 6px; }
 .prop-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 500; font-size: var(--fs-body); }
 .prop-why { margin-top: 6px; color: var(--text-muted); font-size: var(--fs-note); line-height: 1.6; }
+.prop-cand { margin-top: 6px; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; font-size: var(--fs-note); line-height: 1.6; max-width: 100%; }
+.prop-cand-now, .prop-cand-hint { color: var(--text-muted); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prop-cand-pick { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .prop-body { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px 16px; }
 /* 一格不许把卡撑宽（窄屏 375）：值放不下在格里「…」，不顶出卡外被裁掉 */
 .prop-f { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
@@ -277,6 +280,10 @@
 .pbat-row.is-done .pbat-n { color: var(--text-muted); }
 .pbat-ok { flex: none; width: 16px; text-align: center; color: var(--success); font-size: var(--fs-min); }
 .pbat-tag { flex: 0 1 auto; min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-min); color: var(--text-muted); background: var(--hover); border-radius: var(--r-ctl); padding: 0 6px; line-height: 18px; }
+.pbat-swap-note { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; max-width: 100%; color: var(--text-muted); }
+.pbat-swap-t { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pbat-swap-note > button { flex: none; white-space: nowrap; }
+@media (max-width: 767px) { .pbat-swap-note { align-items: center; } .pbat-swap-note > button { min-height: 40px; display: inline-flex; align-items: center; justify-content: center; min-width: 40px; } }
 .pbat-tag-warn { flex: none; color: var(--warning-text); background: var(--warning-bg); }
 .pbat-edit { flex: none; white-space: nowrap; }
 .pbat-chev { font-size: var(--fs-min); transition: transform var(--t-fast) var(--ease); }

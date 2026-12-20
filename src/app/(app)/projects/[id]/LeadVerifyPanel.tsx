@@ -147,7 +147,8 @@ export default function LeadVerifyPanel({
     set框(k);
   };
   // 往前推（有效 / 接受复核 / 认领继续）一样要过有效沟通、直属推进这两道门
-  const 推不了 = 缺有效沟通话 ?? 不给推;
+  // 停在潜客培育的（F-079）：复核有效后的接受复核 / 认领不推进、不查有效沟通，这两道门不适用
+  const 推不了 = v.潜客 ? null : 缺有效沟通话 ?? 不给推;
   const 推按钮 = (文字: string, 做: () => void, testid: string) => (
     <Tooltip title={推不了 ?? undefined}>
       <span>
@@ -171,8 +172,10 @@ export default function LeadVerifyPanel({
         身: (
           <>
             <div style={{ marginBottom: 8, color: "var(--text-muted)" }} data-testid="lead-verify-invalid-hint">
-              {v.初判即终判
-                ? "这个项目是销售建的：你判无效就是最终结果，这条线索结束（记为线索流失），不再交管理员复核。"
+              {v.潜客 && !v.初判即终判
+                ? "这个项目还在潜客培育：直接判无效、只选无效原因，不用填其他必填；送复核，复核也判无效才算无效线索，复核判有效会回到潜客培育继续跟。"
+                : v.初判即终判
+                ? `这个项目是销售建的：你判无效就是最终结果，这条线索结束（记为线索流失），判了就结束，不用别人审核。${v.潜客 ? "只选无效原因就行，不用填其他必填。" : ""}`
                 : v.无效交给 === "总管理终判"
                   ? "判无效直接交管理员最终确认：确认无效才算无效线索，确认有效会回到你这里继续跟。"
                   : "判无效要过复核：复核也判无效才算无效线索，复核判有效会回到你这里。"}
@@ -277,7 +280,7 @@ export default function LeadVerifyPanel({
   })();
 
   // 员工反馈 #7「判定依据不明确」：顶上写系统真在用的判法（lead-verify-basis.ts），不另立规矩
-  const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给 });
+  const 依据 = 线索验证依据({ 线索验证必填, 初判即终判: v.初判即终判, 无效交给: v.无效交给, 潜客: v.潜客 });
 
   return (
     <div id="lead-verify" data-testid="lead-verify">
@@ -285,10 +288,10 @@ export default function LeadVerifyPanel({
       <div className="lead-verify-basis" data-testid="lead-verify-basis">
         <div className="lead-verify-basis-h">判定依据</div>
         <ul>
-          <li data-testid="lead-verify-basis-valid">{依据.有效}</li>
+          {依据.有效 && <li data-testid="lead-verify-basis-valid">{依据.有效}</li>}
           <li data-testid="lead-verify-basis-invalid">{依据.无效}</li>
-          <li>{依据.培育}</li>
-          <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>
+          {依据.培育 && <li>{依据.培育}</li>}
+          {依据.复购 && <li data-testid="lead-verify-basis-repeat">{依据.复购}</li>}
         </ul>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
@@ -302,20 +305,20 @@ export default function LeadVerifyPanel({
         <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
           {v.我能 === "初判" && (
             <>
-              {推按钮("有效", () => void 跑这(() => 线索初判Action(projectId, "有效"), "判为有效线索，已推到线索推进"), "lead-verify-valid")}
+              {!v.潜客 && 推按钮("有效", () => void 跑这(() => 线索初判Action(projectId, "有效"), "判为有效线索，已推到线索推进"), "lead-verify-valid")}
               <Button size="small" danger disabled={忙} onClick={() => 开("无效")} data-testid="lead-verify-invalid">无效</Button>
-              {!v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
+              {!v.潜客 && !v.隐藏培育 && <Button size="small" disabled={忙} onClick={() => 开("培育")} data-testid="lead-verify-nurture">还需培育</Button>}
             </>
           )}
           {v.我能 === "销售终验" && (
             <>
-              {推按钮("接受复核", () => void 跑这(() => 销售终验Action(projectId, true), "已接受复核，推到线索推进"), "lead-verify-accept")}
+              {推按钮("接受复核", () => void 跑这(() => 销售终验Action(projectId, true), v.潜客 ? "已接受复核，继续在潜客培育跟" : "已接受复核，推到线索推进"), "lead-verify-accept")}
               <Button size="small" disabled={忙} onClick={() => 开("异议")} data-testid="lead-verify-dispute">提交异议</Button>
             </>
           )}
           {v.我能 === "销售认领" && (
             <>
-              {推按钮("认领继续", () => void 跑这(() => 销售认领Action(projectId, true), "已认领，推到线索推进"), "lead-verify-claim")}
+              {推按钮("认领继续", () => void 跑这(() => 销售认领Action(projectId, true), v.潜客 ? "已认领，继续在潜客培育跟" : "已认领，推到线索推进"), "lead-verify-claim")}
               <Button size="small" disabled={忙} onClick={退回问} data-testid="lead-verify-return">放回公海</Button>
             </>
           )}

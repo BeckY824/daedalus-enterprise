@@ -41,6 +41,8 @@ import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 交接通知, 同事待分配随客户通知, 离职带走待分配通知 } from "@/lib/enterprise/notice-sources";
 import { 不能当负责人 } from "@/lib/owners";
 import { 回收暂停问题 } from "@/lib/enterprise/recycle-cap";
+import { 本人不接收问题 } from "@/lib/enterprise/receive-self";
+import { 是人工指定 } from "@/lib/enterprise/leave-manual-assign";
 import { notify } from "@/lib/enterprise/notify";
 import { 客户有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
@@ -291,8 +293,12 @@ export async function 确认交接(id: string): Promise<结果> {
   {
     const 不行 = (await prisma.user.findUnique({ where: { id: me.id }, select: { active: true } }))?.active === false
       ? "该成员已停用"
-      : (公海分不给话(me, await 权限组织(), me.id) ?? (await 回收暂停问题(me.id, undefined, "主动"))); // 本人确认交接 = 主动：休息日不拦，只拦「接收 = 关」
-    if (不行) return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，请发起人改接手人或撤回` };
+      : (公海分不给话(me, await 权限组织(), me.id) ?? (h.kind === "离职" && 是人工指定(h.reason) ? await 本人不接收问题(me.id, undefined, "主动") : await 回收暂停问题(me.id, undefined, "主动"))); // 本人确认交接 = 主动：休息日不拦，只拦「接收 = 关」；系统管理员人工指定的单（T-0384）管理员暂停那一道不再拦，否则被暂停的人永远确认不了
+    if (不行) {
+      // 1215A-06b：确认那一刻才被暂停 / 禁止 / 回收满：交接留在待确认，通知发起人原因（和跨业务线拒收同一做法）
+      await notify([...new Set([h.byUserId, h.fromUserId])].filter((u) => u !== me.id), { kind: "交接", title: `${me.name} 现在接不了你发起的${h.kind === "离职" ? "离职交接" : "移交"}：${不行}。请改接手人或撤回`, link: "/customers", key: `handover:${h.id}:暂停:${me.id}` }).catch((e) => console.warn("[通知] 暂停拒收没发出：", e));
+      return { ok: false, error: `你现在接不了这笔${h.kind === "离职" ? "离职" : ""}交接（${不行}）；交接还在等确认，已通知发起人改接手人或撤回` };
+    }
   }
   // T-0226：已分出的客户 / 项目，接手人只能是销售（确认那一刻再核；发起时没拦住的、发起后被改了角色的都在这里挡）
   {
@@ -507,7 +513,7 @@ export async function 改接手人(id: string, toUserId: string): Promise<结果
     const 冷 = (离职 && h.way === "全部" ? await 名下冷却问题(h.fromUserId, toUserId, me.id, undefined, 经上级) : null) ?? (await 客户冷却问题(读ids(h.customerIds), toUserId, me.id, undefined, 经上级)) ?? (await 项目冷却问题(读ids(h.projectIds), toUserId, me.id, undefined, 经上级)); // E-926 二
     if (冷) return { ok: false, error: 冷 };
   }
-  const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId } }));
+  const r = await 看全部(() => prisma.entHandover.updateMany({ where: { id, status: 待确认, toUserId: h.toUserId, ...(离职 ? {} : { byUserId: me.id }) }, data: { toUserId, ...(离职 && 是人工指定(h.reason) ? { reason: null } : {}) } })); // 人工指定的放行只给当时指定的那位：改给别人就清掉（原因仍在发起时的操作日志里），否则新接手人也照被暂停放行（T-0384 审后改）
   if (r.count !== 1) return { ok: false, error: 已处理 };
   const 原 = await prisma.user.findUnique({ where: { id: h.toUserId }, select: { name: true } });
   const n = 读ids(h.customerIds).length;

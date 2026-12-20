@@ -23,3 +23,5 @@
 @import "./styles/19-shell-1207.css"; /* 外壳配色、对话区、分段切换、白色模块、客户详情二轮 */
 @import "./styles/20-home-final.css"; /* 首页定稿、列表筛选条 */
 @import "./styles/21-1208.css"; /* 12-08 客户详情空态 / 详情页与设置页面板 */
+@import "./styles/22-rail-narrow.css"; /* UI-16 768–1120 左栏收成 64px 图标栏 + 名字提示 */
+@import "./styles/23-attach-kind.css"; /* T-0498 项目附件上传选类型 */

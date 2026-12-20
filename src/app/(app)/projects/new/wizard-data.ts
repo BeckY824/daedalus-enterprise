@@ -5,9 +5,12 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版字典 } from "@/lib/project/nodes";
 import { 计时起点, 节点超时天数 } from "@/lib/project/timeout";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
+import { 带常用, 我的最近用过 } from "@/lib/enterprise/channel-recent";
 import type { 建档数据 } from "./ProjectWizard";
 import type { SessionUser } from "@/lib/auth";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
+import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
+import { 带暂停 } from "@/lib/utils";
 
 /**
  * 向导要的数据：客户页「新增客户」、项目页「新增项目」、新线索页的建档弹窗（U-新建-01）共用。调用方自己先认人、判项目模式。
@@ -19,16 +22,19 @@ export async function 建档向导数据(me: SessionUser): Promise<建档数据>
   // 企业版新建线索：渠道、负责人、跟进节点必选（节点只到线索验证，11-05 去掉明确回复）（lib/project/wizard.ts 规整向导 + 建档向导 也拦）
   // 四样互不依赖，一起取（11-01 速度闸门：原来渠道、分配方式各等一轮）
   const 企 = 企业版();
-  const [users, 规则, 渠道们, 分配方式们, 只给自己] = await Promise.all([
+  const [users, 规则, 渠道们, 分配方式们, 只给自己, 最近] = await Promise.all([
     负责人候选(),
     生效组织规则(),
-    企 ? 可选渠道们() : null,
+    企 ? 可选渠道们().then((cs) => 带常用(cs, me.id)) : null,
     企 ? 新建分配方式数据(me) : null,
     企 ? 新建只给自己(me) : false,
+    // 国家、业务线（企业版新建没有币种格，币种在项目合同里）：本人最近用过的前 3 置顶（T-0280），和上面渠道的常用同一次查询（channel-recent.ts 并发合一）
+    企 ? 我的最近用过(me.id) : null,
   ]);
   // 客户只给自己（10-27 会议）：新建弹窗没开项目时「客户负责人」不给选（服务端 saveCustomer 同样落到自己）
-  const 企业 = 企 ? { 渠道们: 渠道们!, 节点们: 企业版字典.节点们.线索, ...分配方式们!, 客户只给自己: 只给自己, 回收预估: 回收预估(规则) } : null;
-  return { users, 要下一步: 规则.超时回收.开, 企业 };
+  const 企业 = 企 ? { 渠道们: 渠道们!, 节点们: 企业版字典.节点们.线索, ...分配方式们!, 客户只给自己: 只给自己, 回收预估: 回收预估(规则), 常用: 最近 ? { 国家: 最近.国家, 业务线: 最近.业务线 } : undefined } : null;
+  // 负责人下拉把「本月暂停接收」的人置灰写原因（T-0384，同转让框同一份话；自己不灰：指定给自己服务端不查暂停）；服务端闸不变
+  return { users: 企 ? 带暂停(users, await 暂停置灰话们除(me.id)) : users, 要下一步: 规则.超时回收.开, 企业 };
 }
 
 /**

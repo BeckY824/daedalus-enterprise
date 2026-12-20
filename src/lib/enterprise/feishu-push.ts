@@ -26,6 +26,7 @@ import { 正在切换视图 } from "./view-as";
 import { 通知文字打码 } from "./notice-mask";
 import { 通知显示 } from "./notice-display";
 import { 推送队列, 本进程每秒, type 排队条, type 队列设置 } from "./feishu-queue";
+import { 读机器人配置 } from "./feishu-bot";
 import { 推送先后 } from "./notice-kinds";
 import { 有放弃参数, 去放弃参数 } from "./lead-giveup-core";
 import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
@@ -43,6 +44,20 @@ export type 推送凭据 = { appId: string; appSecret: string; 基址: string };
 
 export async function 飞书推送开着(): Promise<boolean> {
   return (await getSetting<boolean>(飞书推送开关键)) === true;
+}
+
+/**
+ * 入站（收微信转发的飞书机器人）用的凭据：配了乙（ENT_FEISHU_BOT_*）就用乙；没配 = 和 推送凭据 完全一样；
+ * 配了但不全 = null（不落回甲：用甲的令牌去取乙收到的消息必然不通，还会把错当成别的问题）。
+ * 发卡 / 更新卡 / 入站回执 / 取消息和资源走这个；通知推送、登录、通讯录、jsapi 仍走 推送凭据（甲）。
+ */
+export async function 入站凭据(): Promise<推送凭据 | null> {
+  const 乙 = 读机器人配置();
+  if (乙.状态 === "没配") return 推送凭据();
+  if (乙.状态 === "不全" || multiTenant()) return null;
+  const c = (await 读连接配置("feishu")) ?? {};
+  const 基址 = (有值(c.基址) ? c.基址 : 默认基址).trim().replace(/\/+$/, "");
+  return { appId: 乙.凭据.appId, appSecret: 乙.凭据.appSecret, 基址 };
 }
 
 /** 配了飞书应用才推；多租户托管不推 */
@@ -66,29 +81,38 @@ export function 完整链接(link: string | null | undefined): string | null {
 
 /* ───────────────────────── 令牌 ───────────────────────── */
 
-let 令牌缓存: { 键: string; 值: string; 到期: number } | null = null;
-/** 发送并发以后，几条同时要令牌只去拿一次 */
-let 令牌在拿: { 键: string; p: Promise<string> } | null = null;
+/** 按「基址|appId」分开存：甲（登录 / 通知）和乙（收消息机器人）两个应用的令牌各缓存各的，互不顶掉 */
+const 令牌缓存 = new Map<string, { 值: string; 到期: number }>();
+/** 发送并发以后，几条同时要令牌只去拿一次（同样按应用分开） */
+const 令牌在拿 = new Map<string, Promise<string>>();
+const 令牌键 = (c: 推送凭据) => `${c.基址}|${c.appId}`;
 
 /** 测试用：清掉缓存的令牌 */
 export function 清飞书推送令牌() {
-  令牌缓存 = null;
-  令牌在拿 = null;
+  令牌缓存.clear();
+  令牌在拿.clear();
 }
 
 class 推送出错 extends Error {}
 
 async function 拿令牌(c: 推送凭据, 换新 = false): Promise<string> {
-  const 键 = `${c.基址}|${c.appId}`;
-  if (!换新 && 令牌缓存 && 令牌缓存.键 === 键 && 令牌缓存.到期 > Date.now()) return 令牌缓存.值;
-  if (!换新 && 令牌在拿?.键 === 键) return 令牌在拿.p;
+  const 键 = 令牌键(c);
+  const 缓 = 令牌缓存.get(键);
+  if (!换新 && 缓 && 缓.到期 > Date.now()) return 缓.值;
+  const 在拿 = 令牌在拿.get(键);
+  if (!换新 && 在拿) return 在拿;
   const p = 去拿令牌(c, 键);
-  令牌在拿 = { 键, p };
+  令牌在拿.set(键, p);
   try {
     return await p;
   } finally {
-    if (令牌在拿?.p === p) 令牌在拿 = null;
+    if (令牌在拿.get(键) === p) 令牌在拿.delete(键);
   }
+}
+
+/** 通讯录真查超时后调：丢掉这个应用「挂住的取令牌」，免得队列里下一条也被它拖住（不动已缓存的有效令牌，日常推送不受影响） */
+export function 放弃在拿令牌(c: 推送凭据) {
+  令牌在拿.delete(令牌键(c));
 }
 
 /** 网页 JSAPI 鉴权签名（feishu-jsapi.ts，录音实测页用）和推送共用一份租户令牌缓存 */
@@ -102,12 +126,12 @@ async function 去拿令牌(c: 推送凭据, 键: string): Promise<string> {
   });
   const j = (await res.json().catch(() => null)) as { code?: number; msg?: string; tenant_access_token?: unknown; expire?: unknown } | null;
   if (!res.ok || j?.code !== 0 || typeof j?.tenant_access_token !== "string") {
-    令牌缓存 = null;
+    令牌缓存.delete(键);
     throw new 推送出错(`拿令牌失败：HTTP ${res.status}，code ${j?.code ?? "?"} ${j?.msg ?? ""}`.trim());
   }
   const 秒 = typeof j.expire === "number" && j.expire > 0 ? j.expire : 7200;
-  令牌缓存 = { 键, 值: j.tenant_access_token, 到期: Date.now() + Math.max(60, 秒 - 300) * 1000 };
-  return 令牌缓存.值;
+  令牌缓存.set(键, { 值: j.tenant_access_token, 到期: Date.now() + Math.max(60, 秒 - 300) * 1000 });
+  return j.tenant_access_token;
 }
 
 /* ───────────────────────── 发一条 ───────────────────────── */
@@ -146,11 +170,49 @@ async function 发(c: 推送凭据, openId: string, m: 飞书消息, 已重试 =
   const j = (await res.json().catch(() => null)) as { code?: number; msg?: string } | null;
   if (res.ok && j?.code === 0) return;
   if (!已重试 && typeof j?.code === "number" && 令牌失效码.has(j.code)) {
-    令牌缓存 = null;
+    令牌缓存.delete(令牌键(c));
     return 发(c, openId, m, true);
   }
   const 提示 = j?.code === 没权限码 ? "（飞书应用没开「以应用身份发消息」权限或没发布版本）" : "";
   throw new 推送出错(`发消息失败：HTTP ${res.status}，code ${j?.code ?? "?"} ${j?.msg ?? ""}${提示}`.trim());
+}
+
+/* ───────────────────────── 消息卡片（T-0389）：发 / 更新 ───────────────────────── */
+
+type 调返回 = { code?: number; msg?: string; data?: { message_id?: string } } | null;
+
+async function 调卡(c: 推送凭据, 方法: "POST" | "PATCH", 路径: string, 体: unknown, 已重试 = false): Promise<调返回> {
+  const 令牌 = await 拿令牌(c, 已重试);
+  const res = await fetch(`${c.基址}${路径}`, {
+    method: 方法,
+    headers: { "Content-Type": "application/json; charset=utf-8", Authorization: `Bearer ${令牌}` },
+    body: JSON.stringify(体),
+    signal: AbortSignal.timeout(15_000),
+  });
+  const j = (await res.json().catch(() => null)) as 调返回;
+  if (res.ok && j?.code === 0) return j;
+  if (!已重试 && typeof j?.code === "number" && 令牌失效码.has(j.code)) {
+    令牌缓存.delete(令牌键(c));
+    return 调卡(c, 方法, 路径, 体, true);
+  }
+  throw new 推送出错(`${方法 === "POST" ? "发卡片" : "更新卡片"}失败：HTTP ${res.status}，code ${j?.code ?? "?"} ${j?.msg ?? ""}`.trim());
+}
+
+/** 给某人发一张卡片（msg_type=interactive），返回飞书消息号（库里存着，更新卡片用）。失败抛，由调用方退回文字回执 */
+export async function 发飞书卡(openId: string, 卡: Record<string, unknown>, uuid: string): Promise<string> {
+  const c = await 入站凭据();
+  if (!c) throw new 推送出错("没配飞书应用凭据");
+  const j = await 调卡(c, "POST", "/open-apis/im/v1/messages?receive_id_type=open_id", { receive_id: openId, msg_type: "interactive", content: JSON.stringify(卡), uuid: uuid.slice(0, 50) });
+  const id = j?.data?.message_id;
+  if (typeof id !== "string" || !id) throw new 推送出错("发卡片没拿到消息号");
+  return id;
+}
+
+/** 更新已发出的卡片（PATCH，用库里存的消息号，不用回调里的 token：那个 30 分钟、只能 2 次） */
+export async function 更新飞书卡(消息号: string, 卡: Record<string, unknown>): Promise<void> {
+  const c = await 入站凭据();
+  if (!c) throw new 推送出错("没配飞书应用凭据");
+  await 调卡(c, "PATCH", `/open-apis/im/v1/messages/${encodeURIComponent(消息号)}`, { content: JSON.stringify(卡) });
 }
 
 /* ───────────────────────── 发送队列 ───────────────────────── */
@@ -325,7 +387,7 @@ export async function 收拾卡住的推送(现在: Date = new Date(), 不限频
  * 没配飞书应用返回 false，不发请求；发送失败会抛，由调用方决定怎么记（回执只记日志）。
  */
 export async function 发飞书消息给(openId: string, m: 飞书消息): Promise<boolean> {
-  const c = await 推送凭据();
+  const c = await 入站凭据();
   if (!c || !有值(openId)) return false;
   await 发(c, openId.trim(), { ...m, 标题: 通知文字打码(m.标题), 正文: 通知文字打码(m.正文) });
   return true;

@@ -71,6 +71,7 @@ vi.mock("@/app/(app)/customers/HandoverPendingLazy", () => ({ default: () => nul
 vi.mock("@/app/(app)/projects/ProjectsView", () => ({ default: () => null }));
 
 import { prisma } from "@/lib/prisma";
+import { 注入能力载入器 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -141,7 +142,11 @@ beforeEach(async () => {
   }
   忘掉企业版范围();
 });
-afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
+// 能力开关缓存只活 3 秒，到期会在渲染里后台多读一句 Setting（key LIKE enterprise.cap.%）：CI 上机器忙、几次打开间隔拉长就会多出这一句，
+// 句数成了「看有没有赶上 3 秒」（1213A 偶发：/projects 27/28、55/56；本机隔离跑 -t 能稳定复现）。这份用例只数查询条数、不碰能力开关，
+// 注入一个不查库的载入器：条数只由数据和代码决定，不靠时钟
+const 还原能力载入器 = 注入能力载入器(async () => new Map());
+afterAll(async () => { vi.unstubAllEnvs(); 还原能力载入器(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
 /** 打开一次客户列表：先热一遍，再清掉请求内缓存量第二遍 */
 async function 量(sp: Record<string, string> = {}, 谁: 人 = 甲, 页 = CustomersPage as (a: never) => Promise<unknown>): Promise<{ 句: string[]; el: unknown }> {
@@ -319,8 +324,10 @@ describe("客户页「看板」视图（11-12 第 3 批 C17 / C18：页头、筛
     expect(列.列.find((c) => c.列 === "方案敲定")!.行).toHaveLength(20);
     expect(列.行).toHaveLength(20);
     await 加(12);
-    expect((await 项目页()).句.length).toBe(大.句.length);
-    expect((await 项目页({ sort: "owner-asc" })).句.length).toBe(项目页查询数 + 1);
+    const 再多 = await 项目页();
+    expect(再多.句.length, `大 ${大.句.length} 句，再多 ${再多.句.length} 句，多出的：\n${再多.句.filter((q) => !大.句.includes(q)).map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 300)).join("\n")}`).toBe(大.句.length);
+    const 按负责人 = await 项目页({ sort: "owner-asc" });
+    expect(按负责人.句.length, `再多 ${再多.句.length} 句，按负责人 ${按负责人.句.length} 句，多出的：\n${按负责人.句.filter((q) => !再多.句.includes(q)).map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 300)).join("\n")}`).toBe(项目页查询数 + 1);
   });
 
   it("/projects 首屏：甲名下有待批的入组申请时，只多读待批这一块（最多多 2 句），申请和项目再多条数不涨", async () => {

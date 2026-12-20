@@ -1,5 +1,6 @@
 "use server";
 
+import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
 
@@ -16,7 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 联系方式文, 记联系号码改动, 前后明细 } from "@/lib/enterprise/contact-change-log";
 import { 领取 } from "../pool-actions";
 import { 认回打码号, 认回其一, 打码号对不上话, 号键 } from "@/lib/phone";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 待分配不能动 } from "@/lib/enterprise/await-assign";
 import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
@@ -45,7 +46,7 @@ import { 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 摘联系人号 } from "@/lib/enterprise/contact-number-detach";
 import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人回收站撞话, type 撞到的联系人 } from "@/lib/enterprise/contact-dedupe";
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
-import { 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
+import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
@@ -58,6 +59,7 @@ import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 const 只有总管理能恢复话 = "只有系统管理员或回收站副手能恢复删掉的记录";
 
 /**
@@ -457,6 +459,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       } else {
         const sourceText = input.sourceText?.trim().slice(0, SOURCE_TEXT_MAX);
         id = (await tx.followUp.create({ data: { ...data, ownerId: user.id, afterSale: 售后, source: sourceText ? { create: { text: sourceText } } : undefined } })).id;
+        await 记入站编号(tx, user.id, id); // 飞书消息写成的跟进：同一个事务里把编号记到入站行（挑客户写入 放了记号才动；平时什么都不做）
         // 二期（P-沟通-16 ③）：和自己上一条 24 小时内一字不差的记标记（放行能存，不拨钟、不重置额度）
         await 记重复标记(tx, id);
         if (会带待办(data) && data.status !== "已完成") 待办id = (await tx.task.create({ data: { title: 待办标题(data), dueAt: data.dueAt!, dueOn: data.dueOn, dueHasTime: data.dueHasTime, customerId: input.customerId, ownerId: user.id } })).id;
@@ -526,9 +529,9 @@ export async function saveFollowUp(input: FollowUpInput) {
     await 存沟通后重算三态(input.customerId);
     // 新记的这条不算有效沟通，回原因给前端一句轻提示（不拦）：挂的线索正在超时未跟进计时的，不看三态开关、说计时不会停（E-259）；
     // 不然按客户三态（C12，三态关着不查库）。两句只出一句，超时那句为准
-    const 超时短沟通 = !input.id ? await 超时短沟通提示(result.id) : null;
-    const 短沟通 = !input.id && !超时短沟通 ? await 短沟通提示(result.id).catch(() => null) : null;
-    return { ok: true as const, id: result.id, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(result.待办id ? { 待办id: result.待办id } : {}), ...(result.下次计划id ? { 下次计划id: result.下次计划id } : {}), ...(领取了 ? { 领取了: true as const } : {}), ...(自动推进.length ? { 自动推进 } : {}) };
+    const 超时短沟通 = !input.id ? await 超时短沟通提示(result.id, new Date(), 规整附件摘要(input.附件摘要)) : null;
+    const 短沟通 = !input.id && !超时短沟通 ? await 短沟通提示(result.id, 规整附件摘要(input.附件摘要)).catch(() => null) : null;
+    return { ok: true as const, id: result.id, ...(超时短沟通 ? { 超时短沟通 } : {}), ...(短沟通 ? { 短沟通 } : {}), ...(!input.id ? await AI复核中带(result.id) : {}), ...(result.待办id ? { 待办id: result.待办id } : {}), ...(result.下次计划id ? { 下次计划id: result.下次计划id } : {}), ...(领取了 ? { 领取了: true as const } : {}), ...(自动推进.length ? { 自动推进 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -1137,6 +1140,7 @@ async function 挂上(
       ...(u.createdById ? { createdById: u.createdById } : {}),
     },
   });
+  await 记主客户挂靠(tx, u.id, customerId); // 主客户挂靠行（T-0445）
   if (isPrimary) await 只留这一个关键(tx, customerId, u.id);
   const 跟进 = u.fromCustomerId === customerId ? (JSON.parse(u.followUpIds ?? "[]") as string[]) : [];
   if (跟进.length) {
@@ -1317,7 +1321,7 @@ export async function deleteContact(id: string) {
     const 字 = 公海脱敏文字(在公海);
     const 快照: 删掉的联系人 = {
       哪种: "挂着",
-      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
+      id: c.id, name: c.name, position: c.position, phone: await 快照号码(c.phone, 在公海, c.customerId), email: 字(c.email), wechat: 字(c.wechat), remark: 公海文字打码(c.remark, 在公海),
       isPrimary: c.isPrimary, customerId: c.customerId, createdAt: c.createdAt.toISOString(),
       跟进: 跟进.map((f) => f.id),
     };
@@ -1360,8 +1364,8 @@ export async function deleteUnassignedContact(id: string) {
  * 撤销快照会交回界面：企业版里号码和页面上一样过一遍打码（字段权限藏电话的角色直接调接口也拿不到原号），撤销时按删除记录认回。
  * 不是企业版照旧给原号，个人版 / 团队版不变。
  */
-async function 快照号码(p: string | null, 在公海 = false) {
-  return 企业版() ? 公海脱敏(await 号码脱敏器(), 在公海)(p) : p;
+async function 快照号码(p: string | null, 在公海 = false, 客户id: string | null = null) {
+  return 企业版() ? 公海脱敏((await 号码脱敏器按客户(客户id ? [客户id] : []))(客户id), 在公海)(p) : p; // 按客户版（T-0527）：隔级才看得到的客户一律藏；未归属联系人无客户 id 按角色
 }
 
 /** 撤销快照里的号码是打码过的：按删除时留的那条记录认回原号；认不回（不是原号打码的样子）照交来的存 */
@@ -1417,6 +1421,7 @@ export async function restoreContact(快照: 删掉的联系人) {
             remark: 快照.remark, isPrimary: 快照.isPrimary, customerId: 快照.customerId, createdAt: new Date(快照.createdAt),
           },
         });
+        await 记主客户挂靠(tx, 快照.id, 快照.customerId); // 主客户挂靠行（T-0445）：拿回来的、新建回来的都核一遍
         if (快照.isPrimary) await 只留这一个关键(tx, 快照.customerId, 快照.id);
         if (快照.跟进.length) {
           await tx.followUp.updateMany({

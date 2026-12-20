@@ -2,10 +2,11 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import ChannelsView from "./ChannelsView";
+import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 负责人候选 } from "@/lib/owners";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 可选项, 字典定义 } from "@/lib/enterprise/dict";
-import { 读渠道分期统计, 取渠道底 } from "@/lib/enterprise/channel-stats-db";
+import { 读渠道分期统计, 取渠道底, 读客户数们 } from "@/lib/enterprise/channel-stats-db";
 import { 读看板底数, 读公海底数 } from "@/lib/enterprise/channel-dash-db";
 import { 读市场身份 } from "@/lib/enterprise/market-view-db";
 import { 读日期段, 日期段界 } from "@/lib/custom-date-range";
@@ -16,6 +17,8 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 读主渠道们 } from "@/lib/enterprise/channel-main";
 import { 读策略, 沿用主渠道属性, 渠道不进分组统计 } from "@/lib/enterprise/channel-main-core";
 import "./chan-kpi-cards.css";
+import "./chan-cell-cards.css";
+import "./chan-default-cols.css";
 
 export const dynamic = "force-dynamic";
 
@@ -68,7 +71,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
   const 渠道ids = 统计渠道们.map((c) => c.id);
   // 项目、投入、名单落点只读一趟，列表统计和看板共用（11-18 提速：原来两边各读一遍，渠道页比别的页慢一截）
   const 底 = 取渠道底(渠道ids, me);
-  const [统计, 看板底数, 创建人们, 属性选项, 挂客户, 投入笔数, 挂项目, 能录, 能管, 公海底数, 圈里的人, 主渠道们, 策略选项] = await Promise.all([
+  const [统计, 看板底数, 创建人们, 属性选项, 客户数, 投入笔数, 挂项目, 能录, 能管, 公海底数, 圈里的人, 主渠道们, 策略选项] = await Promise.all([
     // 带上是谁在看：每个数点进项目列表能看到几条（名单），对不上的抽屉里写一句
     // 列表统计跟看板时间段（2D）：同一趟取数按 本月 / 本季 / 全部（带了自定义再加那一段）各算一份，界面跟看板的档换
     读渠道分期统计(统计渠道们, new Date(), 区间, me, 底),
@@ -82,10 +85,7 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
     // 不是企业版（单测里）字典是空的，退回默认那五项，表单照样能选
     企业版() ? 可选项("channelAttr") : Promise.resolve([...字典定义.channelAttr.默认]),
     // 数全部客户（和 deleteChannel 一样不按「按组织看客户」限定），不然别人名下有客户的渠道删除项不变灰
-    看全部(() => prisma.customer.findMany({
-      where: { OR: [{ channelId: { not: null } }, { attributionChannelId: { not: null } }] },
-      select: { channelId: true, attributionChannelId: true },
-    })),
+    读客户数们(),
     prisma.entChannelInvest.groupBy({ by: ["channelId"], _count: { _all: true } }),
     // 项目来源挂在渠道上的项目（11-03 A1-1），同样数全部
     看全部(() => prisma.project.groupBy({ by: ["channelId"], where: { channelId: { not: null } }, _count: { _all: true } })),
@@ -100,17 +100,15 @@ export default async function ChannelsPage({ searchParams }: { searchParams?: Pr
     企业版() ? 可选项("channelStrategy") : Promise.resolve([] as string[]),
   ]);
   const 创建人 = new Map(创建人们.map((u) => [u.id, u.name]));
-  const 客户数 = new Map<string, number>();
-  for (const c of 挂客户) {
-    // 来源和归属是同一个渠道的只算一位（deleteChannel 那条 OR 也是按人数）
-    for (const id of new Set([c.channelId, c.attributionChannelId])) if (id) 客户数.set(id, (客户数.get(id) ?? 0) + 1);
-  }
   const 投入数 = new Map(投入笔数.map((x) => [x.channelId, x._count._all]));
   const 项目数 = new Map(挂项目.map((x) => [x.channelId, x._count._all]));
 
   const 号 = await 号码脱敏器();
+  // 启用了「数据核算起始时间」：点数字进去的名单带 ss=1，套同一个起算条件（数 = 名单条数）
+  const 起算开 = !!(await 读统计起算日());
   return (
     <ChannelsView
+      起算开={起算开}
       users={users}
       属性选项={属性选项}
       能录={能录}

@@ -1,5 +1,6 @@
 "use client";
 
+import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
 import { useMemo, useState, type ReactNode } from "react";
 import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
@@ -224,7 +225,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
         名="各阶段"
         列={4}
         格们={[
-          { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的", 小: "线索阶段、进行中的", 去: 在跟链("/leads") },
+          { k: "新线索", 值: String(段.线索?.count ?? 0), 数: 段.线索?.count ?? 0, 注: "线索阶段、进行中的；不含公海里的、仅记录用的和历史导入隐藏的，含待认领", 小: "进行中的，不含公海和仅记录用的", 去: 在跟链("/leads") },
           { k: "商机阶段", 值: String(段.商机?.count ?? 0), 数: 段.商机?.count ?? 0, 注: `进行中的商机 · ${money(段.商机?.amount ?? 0)}${待核旁注(数.待核.商机) && `，${待核旁注(数.待核.商机)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.商机?.amount ?? 0, 本位币)}</span>{数.待核.商机 > 0 && ` · ${待核旁注(数.待核.商机)}`}</>, 去: 在跟链("/projects?phase=商机") },
           { k: "订单阶段", 值: String(段.订单?.count ?? 0), 数: 段.订单?.count ?? 0, 注: `进行中的订单 · ${money(段.订单?.amount ?? 0)}${待核旁注(数.待核.订单) && `，${待核旁注(数.待核.订单)}`}`, 小: <>进行中的 · <span className="nowrap">{金额缩写(段.订单?.amount ?? 0, 本位币)}</span>{数.待核.订单 > 0 && ` · ${待核旁注(数.待核.订单)}`}</>, 去: 在跟链("/projects?phase=订单") },
           数.公海
@@ -281,7 +282,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
   );
 }
 
-export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次, 起算 }: { 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
+export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入, 数, 本位币, 口径, 单人, 出口叫法, 批次, 起算, 未填签约, 暂按签约 }: { 只看人?: string; 未填签约?: number; 暂按签约?: number; 异常数?: 按人异常; 已排除历史导入?: number; 数: 项目一段; 本位币: string; 口径: string; 单人: boolean; 出口叫法?: 出口叫法改动; 批次?: string; 起算?: boolean }) {
   // 自定义时间段的口径以日期结尾（「… 2026-11-22」），后面直接接「新建的」会粘在一起：补一个空格（3703 实操）
   const 段前 = /\d$/.test(口径) ? `${口径} ` : 口径;
   const 字典 = 字典of(true, 出口叫法);
@@ -335,6 +336,7 @@ export function ProjectPeriodView({ 异常数, 已排除历史导入, 数, 本�
           { k: "没成", 值: String(t.线索流失 + t.丢单), 数: t.线索流失 + t.丢单, 注: "异常还在处理，不算没成", 小: `${流失名} ${t.线索流失} · ${丢单名} ${t.丢单}${t.异常状态 ? `；另有异常 ${t.异常状态}，不算在没成里` : ""}` },
         ]}
       />
+      <UnsignedDateNote n={未填签约 ?? 0} 暂按={暂按签约 ?? 0} 链接={{ ...(只看人 ? { ownerId: 只看人 } : {}), ...(批次 ? { batch: 批次 } : {}), ...(起算 ? { ss: true } : {}) }} />
 
       <漏斗与瀑布
         数={数}

@@ -7,7 +7,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
-import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海, 能管公海, 转让为什么不给, 虚线上级只读转让话, 非上级不能转让话 } from "@/lib/enterprise/permissions";
+import { 能转让项目, 能转让客户, 能放回公海, 能放回客户公海, 能管公海, 转让为什么不给, 虚线上级只读转让话, 非上级不能转让话, 虚线上级只读改派 } from "@/lib/enterprise/permissions";
 import { 条线范围of } from "@/lib/enterprise/line-viewer";
 
 type 行 = { id: string; bizRole: string; line?: string | null; managerId?: string | null; dottedManagerId?: string | null };
@@ -77,4 +77,43 @@ describe("条线总管理转让：别线的虚线下属只读", () => {
     expect(转让为什么不给(谁("系统"), "外虚", o)).toBeNull();
     expect(转让为什么不给(谁("外销管上"), "外销管", o)).toBe(虚线上级只读转让话);
   });
+});
+
+describe("新线索改派的虚线上级只读判定（1215A-18b）", () => {
+  it("别线虚线下属 / 他的实线下属名下 = 只读；实线下属、本线成员、本人、系统管理员、没关系的人不在此列", () => {
+    expect(虚线上级只读改派(谁("内线总"), "外虚", o)).toBe(true);
+    expect(虚线上级只读改派(谁("内线总"), "外虚下", o)).toBe(true);
+    expect(虚线上级只读改派(谁("外销管上"), "外销管", o)).toBe(true);
+    for (const 负责 of ["内销", "内员", "外实", "内虚", "内线总", "外无关"]) expect(虚线上级只读改派(谁("内线总"), 负责, o), 负责).toBe(false);
+    expect(虚线上级只读改派(谁("系统"), "外虚", o)).toBe(false);
+    expect(虚线上级只读改派(谁("内线总"), null, o)).toBe(false);
+  });
+});
+
+
+describe("虚线挂在自己的实线下属上（1215A-18c）：实线管得到的不算虚线上级只读", () => {
+  // A（销售管理）实线管 B、D；B 实线管 C；虚线分别挂在 B 或 C 上
+  const 两种 = {
+    "B 的虚线上级 = D": [{ id: "B", dottedManagerId: "D" }, { id: "C" }],
+    "C 的虚线上级 = D": [{ id: "B" }, { id: "C", dottedManagerId: "D" }],
+  } as const;
+  for (const [名, 改] of Object.entries(两种)) {
+    const 组 = (extra: readonly { id: string; dottedManagerId?: string }[]) => 组织of([
+      { id: "A", bizRole: "sales_mgr", line: "内贸" },
+      { id: "B", bizRole: "sales", line: "内贸", managerId: "A", dottedManagerId: extra.find((x) => x.id === "B")?.dottedManagerId },
+      { id: "C", bizRole: "sales", line: "内贸", managerId: "B", dottedManagerId: extra.find((x) => x.id === "C")?.dottedManagerId },
+      { id: "D", bizRole: "sales_mgr", line: "内贸", managerId: "A" },
+    ]);
+    it(`${名}：A 改派 B、C 名下都不拦；D 对被挂虚线的人仍是虚线上级只读`, () => {
+      const org = 组(改);
+      for (const 负责 of ["B", "C"]) expect(虚线上级只读改派(谁("A"), 负责, org), `A→${负责}`).toBe(false);
+      const 被挂 = 名.startsWith("B") ? "B" : "C";
+      expect(虚线上级只读改派(谁("D"), 被挂, org), `D→${被挂}`).toBe(true);
+    });
+    it(`${名}：转让为什么不给 对 A（销售管理只转直属一级）：C 是隔级，销售管理本来就转不了（不是误拦）；但原因话在这两种组织下误报成「虚线上级只读」，只是话不准，本次不改`, () => {
+      const org = 组(改);
+      expect(转让为什么不给(谁("A"), "B", org)).toBeNull();
+      expect(转让为什么不给(谁("A"), "C", org)).toBe(虚线上级只读转让话);
+    });
+  }
 });

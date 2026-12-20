@@ -25,6 +25,7 @@
  * 两条路都没有选人：负责人由系统按上面写，参数里没有负责人，交了别的字段（ownerId 之类）也不认（tests/ent-repeat-inquiry.test.ts 钉着）。
  * 项目名「重复咨询-NO.客户编号」，同一位客户第 2 次起「-2」「-3」，序号读只读字段 repeatSeq（迁移 163）
  */
+import { 当前时段 } from "@/lib/enterprise/assign-slot";
 import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
@@ -182,6 +183,8 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   // 交销售挑人（同查重领取那一圈）：跳过 = 不参与的 + 事务里核出分满的；底 = 挑人底子（同一刻有别的自动分配先写了就重读）
   const 跳过 = new Set(候?.底.不参与 ?? []);
   let 底 = 候?.底 ?? null;
+  // 分配这一刻的时段（assign-slot.ts）：自动分配用挑人那份底子的，指定分配（没有底子）按此刻；事务外读好
+  const 外时段 = await 当前时段();
   let 谁 = "";
   let 为什么 = "";
   let 补发 = false;
@@ -232,7 +235,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
         else await 写流转线(tx, 线!, { 项目: [id] });
         // 一条分配记录：主路径 = 指定分配、交销售 = 自动分配，都计入接手人本月已分（P-转-30）；交销售用了判无效待补的 = 补发，不计数
         const 记 = await tx.entLeadAssign.create({
-          data: { projectId: id, toUserId: 接手人, fromUserId: me.id, byUserId: me.id, line: 线, kind: "营销", counted: 算数 && !补位id, month: 月, way },
+          data: { projectId: id, toUserId: 接手人, fromUserId: me.id, byUserId: me.id, line: 线, kind: "营销", counted: 算数 && !补位id, month: 月, way, slot: 底?.时段 ?? 外时段 },
           select: { id: true },
         });
         // 判无效补发：标这个待补用在这条分配上（同 assign-actions 分项目给）；没标上 = 换人重挑

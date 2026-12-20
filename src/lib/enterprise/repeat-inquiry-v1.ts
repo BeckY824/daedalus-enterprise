@@ -266,6 +266,7 @@ export async function 选重复咨询待办(me: { id: string }, todoId: string, 
   return 看全部(() => 查完再写(async (tx) => {
     const t = await tx.entRepeatTodo.findUnique({ where: { id: todoId } });
     if (!t || t.ownerId !== me.id) return { ok: false as const, error: "这条待办不是给你的" };
+    if (t.status === "超时默认协同") return { ok: false as const, error: t.memberUserId ? "已过 90 分钟，上级已加为项目组员" : "已过 90 分钟，这条待办已按默认处理" };
     if (t.status !== "待选") return { ok: false as const, error: "这条待办已经选过了" };
     if ("自己跟" in 选) {
       await tx.entRepeatTodo.update({ where: { id: t.id }, data: { status: "自己继续跟", decidedAt: 现在, nextRemindAt: null } });

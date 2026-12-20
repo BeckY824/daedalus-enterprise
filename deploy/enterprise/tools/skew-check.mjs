@@ -105,7 +105,7 @@ export function 切语句(sql) {
 
 const 名 = (x) => x.replace(/^["`\[]|["`\]]$/g, "");
 
-/** 这次新加的表和列：{ 表: Set<表名>, 列: Set<"表.列"> }。唯一索引只建在它们上面时上一版碰不到（老代码不写新表、不写新列，空值不算重复） */
+/** 这次新加的表和列：{ 表: Set<表名>, 列: Set<"表.列"> }。唯一索引只建在它们上面时上一版碰不到（老代码不写新表、不写新列，空值不算重复；加列带非空默认值的除外，见下） */
 export function 新加的(stmts) {
   const 表 = new Set();
   const 列 = new Set();
@@ -114,7 +114,8 @@ export function 新加的(stmts) {
     const a = t.match(/^CREATE (?:VIRTUAL )?TABLE IF NOT EXISTS (\S+?)\s*[( ]/i);
     if (a) 表.add(名(a[1]));
     const b = t.match(/^ALTER TABLE (\S+) ADD (?:COLUMN )?(\S+)/i);
-    if (b) 列.add(`${名(b[1])}.${名(b[2])}`);
+    // 带非空 DEFAULT 的列不算「新列」：老版插行不写这一列，数据库会都填同一个默认值，撞上这一列上的唯一索引（DEFAULT NULL 不算，空值不算重复）
+    if (b && !/\bDEFAULT\b(?!\s+NULL\b)/i.test(t.slice(b[0].length))) 列.add(`${名(b[1])}.${名(b[2])}`);
   }
   return { 表, 列 };
 }
@@ -127,7 +128,8 @@ export function 判一句(stmt, 新 = { 表: new Set(), 列: new Set() }) {
   if (/^CREATE (TEMP |TEMPORARY )?TABLE IF NOT EXISTS\b/i.test(t)) return null;
   if (/^CREATE VIRTUAL TABLE IF NOT EXISTS\b/i.test(t)) return null;
   if (/^CREATE INDEX IF NOT EXISTS\b/i.test(t)) return null;
-  const 唯一 = t.match(/^CREATE UNIQUE INDEX IF NOT EXISTS \S+ ON (\S+?)\s*\((.*)\)$/i);
+  const 唯一 = t.match(/^CREATE UNIQUE INDEX IF NOT EXISTS \S+ ON (\S+?)\s*\((.*?)\)(?:\s*WHERE\b.*)?$/i);
+  // 带 WHERE 的（只管一部分行）和不带的同一规矩：建在这次的新表 / 新列上才放行
   if (唯一) {
     const 表 = 名(唯一[1]);
     const 列们 = 唯一[2].split(",").map((x) => x.trim());

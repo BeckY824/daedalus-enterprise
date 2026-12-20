@@ -43,6 +43,7 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
     export const 项目沟通须知=async()=>window.__须知??({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});
     export const 编辑项目=f,改项目沟通=f,改项目节点=f,记完成节点被拦=f,终止项目进程=f,勾项目交付=f,勾项目已开票=f,判项目提成待判定=f,标项目提成已线下结清=f,删除项目=f,放回项目公海=(...a)=>window.__挂起?new Promise(()=>{}):f(...a),领取项目=f,判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,线索代判Action=f,改项目画像Action=f,撤回补画像Action=f,删项目沟通=f,加项目组员=f,换项目组员角色=f,移出项目组员=f,切项目金额待核=f,项目放回额度预告=async()=>({会挂起:0,已用:0,审批人:null});`));
   stub(/^\.\/actions$/, `
+      export const 改项目节点=async()=>({ok:true,变了:true});
     export const 客户删除预检=async()=>({ok:true}),删除前清点=async()=>({}),deleteCustomers=async()=>({ok:false});
     export const toggleTask=async()=>({ok:true}),deleteTask=toggleTask,completePlan=toggleTask,撤销记一笔=toggleTask,沟通可选项目=async()=>({ok:true,项目们:null,能建项目:true}),saveFollowUp=async(...a)=>{(window.__存跟进||=[]).push(a);return{ok:true,id:'nf'}},deleteFollowUp=toggleTask;
     export const 转走项目预览of=async()=>({项目数:0,项目:[]});
@@ -51,8 +52,10 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f;`);
+  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'桩'});"));
+  stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
+  stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts",
     "export const 放弃说明Action=async(id)=>{(window.__问||(window.__问=[])).push(id);return {可:false,话:'你已经在这条线索（这位客户）上记过有效沟通，不能放弃了'}};"));
   stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
@@ -915,7 +918,8 @@ it("受限客户详情：page.tsx 的受限分支给当前项目接上 MergedInt
   const { readFileSync } = await import("node:fs");
   const 源 = readFileSync("src/app/(app)/customers/[id]/page.tsx", "utf8");
   const 段 = 源.slice(源.indexOf("if (!受限) return"), 源.indexOf("<RestrictedCustomerDetail"));
-  expect(段).toContain("受限.项目区.已并入口 = <MergedIntoLine");
+  // 冷项目三选一卡口并在同一格里（<>…</>），所以不要求 = 后面直接是 MergedIntoLine
+  expect(段).toMatch(/受限\.项目区\.已并入口 = <>?<MergedIntoLine/);
   expect(段).toContain("受限.项目区.当前.p.已并入");
 });
 
@@ -1367,7 +1371,7 @@ it("合同号胶囊：1280 两颗都摆着（没有「更多」「+1」），点
   expect(errors).toEqual([]);
 });
 
-it("胶囊焦点框不被裁：键盘 Tab 到胶囊，2px 焦点框整圈都在胶囊组的裁切框里", async () => {
+it("胶囊没有焦点框（1214A）：键盘 Tab 到胶囊、鼠标点，都不画 outline，也不换灰框", async () => {
   for (const w of [1280, 1366, 390]) {
     const { page } = await 开(w, { 名们: 合同号们 });
     try {
@@ -1376,13 +1380,10 @@ it("胶囊焦点框不被裁：键盘 Tab 到胶囊，2px 焦点框整圈都在�
       await page.keyboard.press("Tab");
       const r = await page.evaluate(() => {
         const 胶 = document.activeElement as HTMLElement;
-        const 组 = 胶.closest<HTMLElement>(".cd-pj-pills")!;
-        const s = getComputedStyle(胶), a = 胶.getBoundingClientRect(), b = 组.getBoundingClientRect();
-        const 伸 = parseFloat(s.outlineWidth) + parseFloat(s.outlineOffset);
-        return { 是胶囊: 胶.matches(".cd-pj-pill"), 可见: 胶.matches(":focus-visible"), 伸, 裁: [b.left - (a.left - 伸), (a.right + 伸) - b.right, b.top - (a.top - 伸), (a.bottom + 伸) - b.bottom].map(v => Math.max(0, Math.round(v * 10) / 10)) };
+        const s = getComputedStyle(胶);
+        return { 是胶囊: 胶.matches(".cd-pj-pill"), 可见: 胶.matches(":focus-visible"), 轮廓: s.outlineStyle, 轮廓宽: s.outlineWidth, 边: s.borderTopWidth };
       });
-      expect(r, `${w}`).toMatchObject({ 是胶囊: true, 可见: true, 裁: [0, 0, 0, 0] });
-      expect(r.伸, `${w}`).toBeGreaterThanOrEqual(2);
+      expect(r, `${w}`).toMatchObject({ 是胶囊: true, 可见: true, 轮廓: "none", 边: "0px" });
     } finally { await page.close(); }
   }
 });
@@ -1809,7 +1810,7 @@ it("J 切换器选中态：外槽冰雾灰 3px / 12px、选中项白底轻柔影
     expect(样.重).toBe("600");
     expect(样.影).not.toBe("none");
     expect(样.影, "不再有 2px 的描边影").not.toMatch(/\b2px 0px 0px\b|inset/);
-    expect(await 选.evaluate(e => getComputedStyle(e, "::after").opacity), "选中项没有常驻的光圈").toBe("0");
+    expect(await 选.evaluate(e => getComputedStyle(e, "::after").content), "选中项没有常驻的光圈").toBe("none");
     const 徽 = async (el: ReturnType<typeof page.locator>) => el.locator(".cd-pj-st").evaluate(e => { const c = getComputedStyle(e); return { 底: c.backgroundColor, 字: c.color, 圆: c.borderTopLeftRadius }; });
     const 选徽 = await 徽(选);
     const 未选徽 = await 徽(槽.locator(".cd-pj-pill:not(.on)").first());

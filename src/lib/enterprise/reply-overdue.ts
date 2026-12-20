@@ -142,7 +142,7 @@ import { 视图中跳过 } from "./view-as";
 import { 客户有未裁定异议, 读全部待裁定行, 挡着项目的异议 } from "./objection-guard";
 import type { 待裁定行 } from "./objection-guard";
 import { 已回复的, 是有效沟通, 读沟通附件们, 不是沟通的类型, 回复提醒时刻 } from "./reply-notice";
-import { 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
+import { 并附件, type 沟通附件, 无效沟通原因of, 无效原因话, 有效沟通最少字数, type 无效沟通原因 } from "./tri-state-quota";
 import { 系统操作人 } from "./scheduled-assign";
 import { recordAudit } from "@/lib/audit";
 import { 超时转令牌 } from "./scheduled-assign-token";
@@ -157,7 +157,7 @@ import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于, 权限组织 } from "./org";
 import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
-import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
+import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "./owner-same-line";
@@ -248,17 +248,8 @@ const 京偏 = 8 * 3_600_000;
  * 北京时间夜里不执行：[起, 止) 点（默认 22:00–08:30，可配）；周末、法定节假日整天不执行（见 不执行）。落在这些时段的一步不顺延着执行，
  * 而是在下一个工作日的 止 点（08:30）从头重新计时（11-22，见文件头规则 1）
  */
-export function 在夜里(t: Date): boolean {
-  if (!读免打扰().开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
-  return 在夜里时段(t);
-}
-/** 只看免打扰设的起止（不管开关开没开）：休息日照常计时的白天范围用它——免打扰关了，周末也不变成全天（E-1244：周末白天 08:30–22:00），改了时段跟着改 */
-export function 在夜里时段(t: Date): boolean {
-  const { 起, 止 } = 读免打扰();
-  const 墙 = new Date(t.getTime() + 京偏);
-  const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60; // 止 可以是半点（默认 08:30 = 8.5）
-  return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
-}
+// 在夜里 / 在夜里时段 搬到 cn-workday.ts（分配时段 assign-slot.ts 也要用，不能引 reply-overdue）；这里原样再导出，老引用不变
+export { 在夜里, 在夜里时段 };
 
 /** E-978 4A：约了回复时间、计时起点 = 约定基准（被指定的那一位）、且这个基准落在夜里的，夜里照常提醒、收回；其余按免打扰走 */
 export function 被指定者照常(p: { 按分配: boolean }, since: Date, 基: Date): boolean {
@@ -1370,7 +1361,7 @@ async function 无效沟通话of(p: 链项目, since: Date, 现在: Date): Promi
  * 而这条按 是有效沟通 不算（同号留痕、跟进任务 / 提醒不算沟通，不提），回原因给前端一句提示（tri-state-quota.ts 超时短沟通话）。
  * 不看三态开关；超时转关着、不是企业版、出任何错都回 null（沟通已经存了，不能让提示把保存说成失败）
  */
-export async function 超时短沟通提示(followUpId: string | null | undefined, 现在: Date = new Date()): Promise<无效沟通原因 | null> {
+export async function 超时短沟通提示(followUpId: string | null | undefined, 现在: Date = new Date(), 附件摘要?: 沟通附件): Promise<无效沟通原因 | null> {
   try {
     if (!followUpId || typeof followUpId !== "string" || !企业版() || !(await 超时自动转开着())) return null;
     return await 看全部(async () => {
@@ -1391,7 +1382,7 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
       const p = 挂.project;
       if (p.ownerId !== f.ownerId || p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt || p.deletedAt || p.customer.pool) return null;
       const 词 = await 读占位词();
-      const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: (await 读沟通附件们([followUpId], 词)).get(followUpId) });
+      const 原因 = 无效沟通原因of(f.content, { 占位词: 词, 重复上一条: !!f.dup, 写入: f.createdAt, 附件: 并附件((await 读沟通附件们([followUpId], 词)).get(followUpId), 附件摘要) });
       if (!原因) return null;
       if (!(await 超时时限们([{ id: p.id, 接手于: 现在 }], 现在)).has(p.id)) return null;
       // 负责人在这位客户上已经记过有效沟通（之前的跟进也算）：链下一遍就停，不说「计时不会停」

@@ -9,13 +9,14 @@
  * 把几个都放进 候选，人在卡上挑一个（挑了把 候选.补 合进卡里，比如那个项目算好的「到哪」）。
  */
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
+import { 认签约日期 } from "@/lib/project/sign-date";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP } from "../constants";
 import { 是币种 } from "../currency";
 import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { parseDateInput } from "@/lib/date-input";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 阶段们, 是阶段, 本套名, 结局叫法, 字典of, 终止结局, 下一步, 要写原因, 原因上限, type 位置, type 阶段字典 } from "../project/nodes";
-import { 后售培育名 } from "../project/stage-dict";
+import { 后售培育名, 同名们 } from "../project/stage-dict";
 import { 卡点类型们, 影响等级们, 描述上限, 原因最多, 清原因们 } from "../project/blocker-rules";
 import { 项目画像项, type 项目画像键 } from "../enterprise/dict-kinds";
 import { 性别们, 爱好上限, 联系人地址上限, 认生日 } from "../enterprise/customer-v2";
@@ -75,6 +76,9 @@ export type 联系人可改字段 = keyof typeof 联系人可改;
  */
 export type 画像条 = { 键: 项目画像键; 名: string; 多选: boolean; 值: string[]; 现值: string[]; 覆盖: boolean; /** 多选在原有列表上新增（值 = 旧列表 + 新增）：不算「和现在不一样」，不显示警示 */ 追加?: boolean; 勾: boolean; 来源: string; 选项: string[] };
 
+export type 判无效预告值 = "当场结束" | "送市场复核" | "送管理员最终确认" | "已在等复核" | "照旧";
+const 预告们: readonly string[] = ["当场结束", "送市场复核", "送管理员最终确认", "已在等复核", "照旧"];
+
 export type 项目卡 =
   | (项目Base & {
       kind: "project_node";
@@ -88,6 +92,14 @@ export type 项目卡 =
       到?: 位置 | null;
       /** 出卡时项目在哪个阶段（只给卡上那句「进了 X 就退不回 Y」用，落库不看） */
       从阶段?: string;
+      /** 出卡时项目在哪个节点（只给卡上预告用：潜客培育 / 线索验证里改线索流失 = 判无效，落库不看） */
+      从节点?: string;
+      /** 服务端出卡时按 可判无效 / 创建人是销售 / 无效交给 算好的预告（lead-verify-terminate.ts 算判无效预告）：卡上只照写，不在前端另判；落库不看 */
+      判无效预告?: 判无效预告值;
+      /** 出卡时服务端算好的：这一步是推进到订单、项目上还没有签约日期，卡上要出「签约日期」一格（落库那一步按库里此刻的样子再核，不信前端） */
+      要签约日期?: boolean;
+      /** 签约日期（YYYY-MM-DD，北京日）：聊天里明说了就预填，人能改；不能是未来 */
+      签约日期?: string;
     })
   | (项目Base & {
       kind: "project_followup";
@@ -203,6 +215,7 @@ export function buildProjectProposal(
   kind: 项目卡Kind,
   args: Record<string, unknown>,
   b?: { currency?: string },
+  现在: Date = new Date(),
 ): 项目卡结果 {
   const 候 = 收候选(args.候选);
   const 共 = {
@@ -217,9 +230,14 @@ export function buildProjectProposal(
     const 到 = 收位置(args.到);
     const 们 = 名单(args.异常类别们);
     const 从阶段 = str(args.从阶段, 10);
+    const 从节点 = str(args.从节点, 20);
+    const 预告 = str(args.判无效预告, 12);
+    const 日 = str(args.签约日期, 20);
+    const 日认 = 日 ? 认签约日期(日, 现在) : null;
+    if (日认 && !日认.ok) return { ok: false, error: 日认.error };
     return {
       ok: true,
-      proposal: { ...共, kind, 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}) },
+      proposal: { ...共, kind, ...(args.要签约日期 === true ? { 要签约日期: true } : {}), ...(日 ? { 签约日期: 日 } : {}), 目标: str(args.目标, 20), 原因: str(args.原因, 原因上限), 异常类别: str(args.异常类别, 30), ...(们 ? { 异常类别们: 们 } : {}), ...(到 ? { 到 } : {}), ...(从阶段 ? { 从阶段 } : {}), ...(从节点 ? { 从节点 } : {}), ...(预告们.includes(预告) ? { 判无效预告: 预告 as 判无效预告值 } : {}) },
     };
   }
 
@@ -319,6 +337,9 @@ export function buildProjectProposal(
   return { ok: true, proposal: { ...共, kind, 改 } };
 }
 
+/** 这一步要不要填签约日期：从别的阶段推进到订单（不含定结局）、项目上还没有。和 lib/project/db.ts 改节点里的签约关同一个条件（企业版才有项目这套） */
+export const 要填签约日期 = (从阶段: string | undefined, 到: 位置 | null | undefined, 已有: Date | null | undefined): boolean => !!到 && !到.result && 到.phase === "订单" && !!从阶段 && 从阶段 !== "订单" && !已有;
+
 /** 还差哪几样（空 = 能确认）。卡片拿它禁确认，落库那一步再兜一次 */
 export function 项目卡缺(p: 项目卡): string[] {
   const miss: string[] = [];
@@ -327,6 +348,8 @@ export function 项目卡缺(p: 项目卡): string[] {
     if (!p.目标 || !p.到) miss.push("去哪一步");
     if (p.到 && 要写原因(p.到.result) && !p.原因.trim()) miss.push("原因");
     if (p.到?.result === "异常状态" && !p.异常类别) miss.push("异常类别");
+    // 推进到订单没有签约日期：不填确认按不动（写明差「签约日期」，批量确认同样走这里）
+    if (p.要签约日期 && !p.签约日期) miss.push("签约日期");
   }
   if (p.kind === "project_followup") {
     // 只有空白 / 零宽字符的同空（同 记沟通卡 add_followup、框上「请填写沟通内容」的 hasVisibleText，11-26）
@@ -383,11 +406,21 @@ export function 跨阶段提醒(p: 项目卡): string | null {
   return `进了${到}就退不回${从}`;
 }
 
-/** 卡片抬头 / 操作记录那句话。删除类一定带「删除」和名字 */
-export function 描述项目卡(p: 项目卡): string {
+// 和 lead-verify.ts 的 在潜客培育 / 在验证 同两个节点（本文件客户端也引，不 import 那边带库的文件）
+const 判无效的节点们 = ["潜客培育", "线索验证"];
+
+/** 卡片抬头 / 操作记录那句话。删除类一定带「删除」和名字。成了话 = 落库回话；已落库 = 服务端已写完而没给成了话（那一刻按直接结束处理了），不再写出卡时的预告（线索判无效走的是送复核 / 当场结束，不是「定结局」，回执和操作记录写它） */
+export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = false): string {
   switch (p.kind) {
     case "project_node": {
       const r = p.到?.result;
+      if (成了话 && r) return `项目「${名(p)}」${p.目标 === "终止" ? "终止进程，" : ""}${成了话}`;
+      // 线索在潜客培育 / 线索验证里改线索流失 = 判无效（F-079）：卡上不写「定结局」，预告取服务端出卡时算好的（市场成员负责 / 待分配 / 仅记录用的服务端算「照旧」，直接结束，仍写定结局）
+      if (r === "线索流失" && p.从阶段 === "线索" && p.从节点 && 判无效的节点们.some((n) => 同名们(n).includes(p.从节点!)) && p.判无效预告 !== "照旧" && !已落库) {
+        const 终止头 = p.目标 === "终止" ? "终止进程，" : "";
+        const 预告话 = p.判无效预告 === "当场结束" ? "当场结束，不送审" : p.判无效预告 === "送市场复核" ? "会送市场复核" : p.判无效预告 === "送管理员最终确认" ? "会送管理员最终确认" : p.判无效预告 === "已在等复核" ? "已在等复核，不会再送" : "销售建的当场结束，其余送市场复核";
+        return `项目「${名(p)}」${终止头}按判无效处理：${预告话}`;
+      }
       if (r) return `项目「${名(p)}」${p.目标 === "终止" ? "终止进程，" : ""}定结局「${结局叫法(r, 字典of(true))}」`;
       return `把项目「${名(p)}」推到 ${p.到 ? `${p.到.phase}·${p.到.node}` : p.目标 || "…"}`;
     }

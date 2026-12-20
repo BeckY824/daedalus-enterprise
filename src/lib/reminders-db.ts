@@ -3,6 +3,7 @@ import { 读的我 } from "@/lib/team-scope";
 import { 今天界线, type 提醒项 } from "@/lib/reminders";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 进行中有下一步 } from "@/lib/project/next-step-time";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
@@ -35,9 +36,9 @@ export async function 取提醒项(ownerId: string): Promise<提醒项[]> {
  * layout 每个页面都走一遍，企业版业务员名下动辄几千条，整份拉回来光解析就几十毫秒。
  * 口径和 算提醒(取提醒项()) 一样（tests/reminder-count.test.ts 对拍）：有原日历日的按日历日比，没有的按时间比，没排时间的不算
  */
-export async function 数提醒(ownerId: string, now = new Date()): Promise<{ 逾期: number; 今天: number }> {
-  const { 逾期, 今天 } = await 数角标(ownerId, false, now);
-  return { 逾期, 今天 };
+export async function 数提醒(ownerId: string, now = new Date()): Promise<{ 逾期: number; 今天: number; 项目: number }> {
+  const { 逾期, 今天, 项目 } = await 数角标(ownerId, false, now);
+  return { 逾期, 今天, 项目 };
 }
 
 /**
@@ -49,7 +50,7 @@ export async function 数提醒(ownerId: string, now = new Date()): Promise<{ �
  *   - 名下这人不在读的范围里（没认出的人）才照旧走带限定的 4 句 count（范围条件太多，不手写）；
  *   - 未读通知：EntNotice 不挂客户、不在范围表里、也不跟软删走，原来那句就只有 userId + readAt IS NULL
  */
-export async function 数角标(ownerId: string, 带通知: boolean, now = new Date()): Promise<{ 逾期: number; 今天: number; 通知未读: number | undefined }> {
+export async function 数角标(ownerId: string, 带通知: boolean, now = new Date()): Promise<{ 逾期: number; 今天: number; 项目: number; 通知未读: number | undefined }> {
   const 读 = await 读的我(defaultClient);
   const 恒真 = !读 || (typeof 读 === "string" ? 读 === ownerId : 读.includes(ownerId));
   if (恒真) return 一句数(ownerId, now, 带通知);
@@ -57,28 +58,43 @@ export async function 数角标(ownerId: string, 带通知: boolean, now = new D
   return { ...数, 通知未读 };
 }
 
-async function 一句数(ownerId: string, now: Date, 带通知: boolean): Promise<{ 逾期: number; 今天: number; 通知未读: number | undefined }> {
+async function 一句数(ownerId: string, now: Date, 带通知: boolean): Promise<{ 逾期: number; 今天: number; 项目: number; 通知未读: number | undefined }> {
   const { 今天开始, 明天开始, 今天串 } = 今天界线(now);
   // 软删那层（enterprise/soft-delete-core.ts 去掉已删）：计划、待办挂的客户没进回收站。不是企业版、或在 看已删() 里，原来也不加
-  const 未删 = (表: string) => (企业版() && !在看已删() ? ` JOIN "Customer" c ON c.id = ${表}."customerId" AND c."deletedAt" IS NULL` : "");
+  const 数项目 = 企业版();
+  const 未删 = (表: string) => (数项目 && !在看已删() ? ` JOIN "Customer" c ON c.id = ${表}."customerId" AND c."deletedAt" IS NULL` : "");
   // Prisma 在 SQLite 里把 DateTime 存成毫秒数：参数也给毫秒数。空串的日历日当没有（同 算提醒()）
   const 开 = 今天开始.getTime(), 明 = 明天开始.getTime();
+  /*
+    T-0560 联动-A：企业版再加「我负责的进行中有下一步的项目」两个数（同一句 SQL，不多一次往返、不读行）。
+    库里 nextStepAt 北京 00:00 的老数据按当天 08:30 算，而 08:30 与 00:00 在同一个北京日历日，日历日分组（逾期 = 早于今天、今天 = 今天）与日程页「项目下一步」分组同口径，
+    所以直接比 [今天开始, 明天开始) 即可，北京 00:00–08:30 不会多算逾期。条件 = 进行中有下一步（result / pooledAt 空、有 nextStepAt）+ 没软删的项目 + 客户不在公海（P-看-03 个人视角不含公海，同 F-085）。
+    在 看已删() 里不加 deletedAt 条件，但「待确认共享」借的软删仍排除（同 soft-delete-core 去掉待确认）。
+    「其中项目」（欢迎句要写）= 项目的 逾期 + 今天，单独带出
+  */
+  const 项目段 = 数项目
+    ? `(SELECT COUNT(CASE WHEN x."nextStepAt" < ? THEN 1 END) AS overdue, COUNT(CASE WHEN x."nextStepAt" >= ? AND x."nextStepAt" < ? THEN 1 END) AS today ` +
+      `FROM "Project" x WHERE x."ownerId" = ? AND x."result" IS NULL AND x."pooledAt" IS NULL AND x."nextStepAt" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" cp WHERE cp."customerId" = x."customerId")` +
+      (在看已删() ? ` AND (x."deletedAt" IS NULL OR NOT EXISTS (SELECT 1 FROM "EntShareConfirm" s WHERE s."projectId" = x."id" AND s."state" IN ('待确认', '已拒绝', '已作废')))` : ` AND x."deletedAt" IS NULL`) + `) j`
+    : `(SELECT 0 AS overdue, 0 AS today) j`;
+  const 项目值 = 数项目 ? [开, 开, 明, ownerId] : [];
   const sql =
-    `SELECT p.overdue AS a, t.overdue AS b, p.today AS c, t.today AS d${带通知 ? ", n.n AS n" : ""} FROM ` +
+    `SELECT p.overdue + j.overdue AS a, t.overdue AS b, p.today + j.today AS c, t.today AS d, j.overdue + j.today AS e${带通知 ? ", n.n AS n" : ""} FROM ` +
     `(SELECT COUNT(CASE WHEN (x."plannedOn" > '' AND x."plannedOn" < ?) OR ((x."plannedOn" IS NULL OR x."plannedOn" = '') AND x."plannedAt" < ?) THEN 1 END) AS overdue, ` +
     `COUNT(CASE WHEN x."plannedOn" = ? OR ((x."plannedOn" IS NULL OR x."plannedOn" = '') AND x."plannedAt" >= ? AND x."plannedAt" < ?) THEN 1 END) AS today ` +
     `FROM "FollowPlan" x${未删("x")} WHERE x."done" = 0 AND x."ownerId" = ?) p, ` +
     `(SELECT COUNT(CASE WHEN (x."dueOn" > '' AND x."dueOn" < ?) OR ((x."dueOn" IS NULL OR x."dueOn" = '') AND x."dueAt" < ?) THEN 1 END) AS overdue, ` +
     `COUNT(CASE WHEN x."dueOn" = ? OR ((x."dueOn" IS NULL OR x."dueOn" = '') AND x."dueAt" >= ? AND x."dueAt" < ?) THEN 1 END) AS today ` +
     `FROM "Task" x${未删("x")} WHERE x."done" = 0 AND x."ownerId" = ? AND x."dueAt" IS NOT NULL) t` +
+    `, ${项目段}` +
     (带通知 ? `, (SELECT COUNT(*) AS n FROM "EntNotice" WHERE "userId" = ? AND "readAt" IS NULL) n` : "");
-  const 值 = [今天串, 开, 今天串, 开, 明, ownerId, 今天串, 开, 今天串, 开, 明, ownerId, ...(带通知 ? [ownerId] : [])];
-  const [r] = await prisma.$queryRawUnsafe<{ a: bigint | number; b: bigint | number; c: bigint | number; d: bigint | number; n?: bigint | number }[]>(sql, ...值);
-  return { 逾期: Number(r.a) + Number(r.b), 今天: Number(r.c) + Number(r.d), 通知未读: 带通知 ? Number(r.n) : undefined };
+  const 值 = [今天串, 开, 今天串, 开, 明, ownerId, 今天串, 开, 今天串, 开, 明, ownerId, ...项目值, ...(带通知 ? [ownerId] : [])];
+  const [r] = await prisma.$queryRawUnsafe<{ a: bigint | number; b: bigint | number; c: bigint | number; d: bigint | number; e: bigint | number; n?: bigint | number }[]>(sql, ...值);
+  return { 逾期: Number(r.a) + Number(r.b), 今天: Number(r.c) + Number(r.d), 项目: Number(r.e), 通知未读: 带通知 ? Number(r.n) : undefined };
 }
 
 /** 带限定的老数法：4 句 count。名下这人不在读的范围里时用；也是 一句数 的对拍基准 */
-export async function 照数(ownerId: string, now: Date): Promise<{ 逾期: number; 今天: number }> {
+export async function 照数(ownerId: string, now: Date): Promise<{ 逾期: number; 今天: number; 项目: number }> {
   const { 今天开始, 明天开始, 今天串 } = 今天界线(now);
   // 算提醒() 里空串的日历日当没有：按时间算
   const [a, b, c, d] = await Promise.all([
@@ -87,5 +103,12 @@ export async function 照数(ownerId: string, now: Date): Promise<{ 逾期: numb
     prisma.followPlan.count({ where: { done: false, ownerId, OR: [{ plannedOn: 今天串 }, { OR: [{ plannedOn: null }, { plannedOn: "" }], plannedAt: { gte: 今天开始, lt: 明天开始 } }] } }),
     prisma.task.count({ where: { done: false, ownerId, dueAt: { not: null }, OR: [{ dueOn: 今天串 }, { OR: [{ dueOn: null }, { dueOn: "" }], dueAt: { gte: 今天开始, lt: 明天开始 } }] } }),
   ]);
-  return { 逾期: a + b, 今天: c + d };
+  // 项目下一步（T-0560）：和 一句数 同口径；带限定的 prisma 自己补范围与软删
+  const [e, f] = 企业版()
+    ? await Promise.all([
+        prisma.project.count({ where: { ...进行中有下一步, ownerId, customer: { pool: { is: null } }, nextStepAt: { lt: 今天开始 } } }),
+        prisma.project.count({ where: { ...进行中有下一步, ownerId, customer: { pool: { is: null } }, nextStepAt: { gte: 今天开始, lt: 明天开始 } } }),
+      ])
+    : [0, 0];
+  return { 逾期: a + b + e, 今天: c + d + f, 项目: e + f };
 }

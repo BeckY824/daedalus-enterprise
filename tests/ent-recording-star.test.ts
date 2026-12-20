@@ -432,7 +432,7 @@ describe("待确认入口 = 勾选的确认类别里真能确认的人（1212A-6
     const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
     const 页 = 读("app/(app)/script-library/page.tsx");
     expect(页).toMatch(/const 只待确认 = !进库 && \(await 能进待确认\(me, org\)\)/);
-    expect(页).toMatch(/if \(!进库 && !只待确认\) notFound\(\)/);
+    expect(页).toMatch(/if \(!进库 && !只待确认\) return <NoScriptAccess \/>/);
     expect(页).toMatch(/\{进库 && <StarTabs 当前="pending" \/>\}/);
     expect(读("app/(app)/layout.tsx")).toMatch(/\(await 能进话术库\(user[^)]*\)[^)]*\)\) \|\| \(await 能进待确认\(user/);
   });

@@ -95,6 +95,8 @@
 .cust-board-page { display: flex; justify-content: flex-end; margin-top: var(--s3); }
 /* 客户表格「当前节点」（11-12 第 3 批）：标签宽到格子为止，放不下省略号（.clamp-1 是块级，这里改回行内块不撑满格） */
 .cust-node-tag { display: inline-block; vertical-align: middle; margin-inline-end: 0; }
+/* 「当前节点」表头带排序箭头：最小宽 92 放不下 字 53 + 箭头 16 + 左右内边距 28（盒 48 < 字 53，排版闸门红）。只收表头右内边距 14 → 2（左边不动，字仍和格内字左对齐），盒 = 92 − 14 − 2 − 16 = 60 ≥ 53；不加宽这一列，所以 1280 / 1366 三态开着的表内横滚不变 */
+:root:root .ant-table-thead > tr > th.dl-col-projectNode.ant-table-column-has-sorters { padding-inline-end: 2px; }
 /* 企业版客户页「列表 / 看板」单独一行：只剩空库（筛选行不画）时市场角色那颗「客户列表 / 我分出去的」还这么摆 */
 .cust-view-seg { margin-bottom: var(--s3); }
 /* 筛选行最左那颗「列表 / 看板」（11-12 用户：「列表｜看板 放到和筛选栏一行，最左边」）：筛选组之外单独一格、不缩，
@@ -156,7 +158,7 @@
 .cmdk-in { display: flex; align-items: center; gap: var(--s2); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--line); color: var(--text-muted); }
 .cmdk-in input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: var(--fs-section); color: var(--ink); }
 .cmdk-in input::placeholder { color: var(--text-faint); }
-.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); }
+.cmdk-list { max-height: 320px; overflow: auto; padding: var(--s2); scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
 .cmdk-row { display: flex; align-items: baseline; gap: var(--s3); width: 100%; text-align: left; border: 0; background: none;
   padding: var(--s2) var(--s3); border-radius: var(--r-ctl); cursor: pointer; font: inherit; }
 .cmdk-row b { flex: none; font-weight: 500; color: var(--ink); }
@@ -173,6 +175,11 @@
 /* ⌘K 搜不到（11-03 C10-2）：输入已在 lib/cmdk.ts 截断，这里只兜一手不撑出横滚 */
 .cmdk-sec.cmdk-none { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 /* 录回款少于应收（A5-4）：黄字一句，不拦保存 */
+.pay-fx { flex-basis: 100%; min-width: 0; font-size: var(--fs-note); }
+.pay-fx-line { min-width: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pay-fx-todo { color: var(--warning-text); }
+.pay-fx-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; }
+.pay-fx-sum { min-width: 0; }
 .pay-short-hint { margin-top: 6px; color: var(--warning-text); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .cmdk-row.cmdk-hit b { flex: 0 1 auto; min-width: 0; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmdk-foot { padding: var(--s2) var(--s4); border-top: 1px solid var(--line); font-size: var(--fs-min); color: var(--text-muted); }
@@ -211,6 +218,8 @@
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
 /* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
+/* U-15：当前组的组名只加粗变品牌色，不铺底色；底色只给当前这一栏（.on），目录里同时只亮一处 */
+.set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i b { display: block; font-weight: 500; color: var(--ink); }
 .set-nav-i.on b { color: var(--brand-deep); font-weight: 600; }
 .set-nav-i span { display: block; margin-top: 1px; font-size: var(--fs-note); color: var(--text-muted); }
@@ -243,6 +252,11 @@
 .org-hist-ctl { margin-top: 6px; }
 .org-hist-date { width: 160px; }
 .org-hist-note { margin: 4px 0 0; overflow-wrap: anywhere; }
+/* 起算日试算表（设置页）：定宽 100%、位置列可换行、两列数字定宽右对齐；390 宽不溢出 */
+.org-trial-table { width: 100%; max-width: 100%; table-layout: fixed; }
+.org-trial-table th, .org-trial-table td { text-align: right; }
+.org-trial-table th:first-child, .org-trial-table td:first-child { text-align: left; overflow-wrap: anywhere; }
+.org-trial-table th:nth-child(n+2) { width: 56px; }
 .org-hist-err { margin: 4px 0 0; color: var(--danger-text); }
 .org-hist-since { margin-top: 4px; }
 /* 项目模式卡里单摆的一条开关（「仅记录用」两条，X-147）：和上下几行一样隔 16px */
@@ -350,3 +364,6 @@
 @keyframes app-loading-in { from { opacity: 0; } to { opacity: 1; } }
 
 
+
+/* 复盘页签顶上的起算日小字（249-E）：一行省略号，390 宽不撑出去 */
+.since-note { margin: 0 0 8px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

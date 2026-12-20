@@ -12,8 +12,10 @@ import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 页面字典 } from "@/lib/enterprise/dict";
 import { 状态选项们 } from "@/lib/enterprise/status-dict";
 import { 即将回收 } from "./timeout";
-import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 结算金额列 } from "./order-amount";
+import { 合计金额, 待核算数, 是无合同单, 按展示金额分组含待核, 订单展示金额含来源, 结算金额列 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
+import { 多合同开着 } from "./contracts-switch";
+import { 换合同合计 } from "./contracts-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { SQL_每段, 分片 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
@@ -30,7 +32,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 读市场并入项目, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
@@ -54,13 +56,14 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
-import { 能看项目, 权限项目选, 带已加入, 创建人只读看 } from "@/lib/enterprise/permissions";
+import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目金额遮 } from "./amount-mask";
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
+import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -218,11 +221,8 @@ function 认页码(v: unknown): number {
   return Number.isSafeInteger(n) && n > 0 ? n : 1;
 }
 
-/**
- * 项目列表能排的列（11-11 改服务端排，在全部筛选结果里排）：创建时间、预计成交（没填的总在最后）、负责人（按名字拼音）。
- * 不给 = 默认最近改过在前。每种都带主键做最后一道，翻页顺序稳定
- */
-export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc"] as const;
+/** 项目列表能排的列（服务端在全部筛选结果里排）：创建时间、预计成交、负责人，加进程 / 金额 / 级别（sort-extra.ts）；不给 = 最近改过在前，每种都带主键兜底翻页稳定 */
+export const 项目排序们 = ["created-asc", "created-desc", "deal-asc", "deal-desc", "owner-asc", "owner-desc", ...新排序们] as const;
 export type 项目排序 = (typeof 项目排序们)[number] | "";
 export const 认项目排序 = (v: unknown): 项目排序 => ((项目排序们 as readonly unknown[]).includes(v) ? (v as 项目排序) : "");
 /** 列表（/projects 列表视图、/leads）认的排序：负责人列已无箭头（无天然先后），旧链接里的 owner-* 在这一步丢掉回默认；看板「再看」（读看板一列）仍用 认项目排序 认 owner-* */
@@ -318,7 +318,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 批 = 读批次(sp.batch);
   const 起算 = 企 && sp.ss === "1" ? await 统计起算条件() : undefined;
   // 启用了起算日、数据页点进来：另套数据页同一口径（不进统计的不列、按人时待认领不算），条数 = 数据页那个数；没启用（起算没设）不加
-  const 起算名单 = 起算 ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
+  const 起算名单 = 起算 && !认首页卡(sp.f) ? 统计名单条件(typeof sp.ownerId === "string" && !!sp.ownerId) : undefined;
   // 手机号（11-11）：先按号码找客户（电话藏着的人 = null，不筛），再取挂在这些客户上的项目，客户要露
   const 号码 = await 客户号码条件(sp.phone, me.id);
   // 客户条件只认服务端给的对象（客户页看板视图）；地址栏原样传进来的字符串（新线索页等直接把 searchParams 给进来）当没给
@@ -487,17 +487,17 @@ type 行带include = Prisma.ProjectGetPayload<{ include: ReturnType<typeof 行in
  */
 async function 后筛候选(c: 列表条件包, 排: 项目排序, 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null) {
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
-  const 候选 = await 补回收起点留痕(await prisma.project.findMany({
+  const 候选 = await 补回收起点留痕(await 换合同合计(await prisma.project.findMany({
     where: c.where,
     orderBy: 排序of(按负责人 ? "" : 排),
     select: { ...算超时要的, amount: true, currency: true, contractAmount: true, contractCurrency: true, amountPending: true, closedAt: true, source: true, ...(结算开着() ? 结算金额列 : {}) },
-  }), prisma, c.今);
+  })), prisma, c.今);
   const 收回 = c.收回筛 ? await 数收回次数(候选.map((r) => r.id), prisma) : null;
   let 剩 = 候选.filter((p) => 合收回次数(收回?.get(p.id) ?? 0, c.收回筛) && (c.卡 !== "due-soon" || (!!c.规则 && 即将逾期(项目回收日(c.规则, p, 超时线们), c.今))));
   if (按负责人) {
     const 位 = new Map((await 负责人顺序([...new Set(剩.map((r) => r.ownerId))], 排 === "owner-desc")).map((id, i) => [id, i]));
     剩 = 剩.map((r, i) => ({ r, i })).sort((a, b) => 位.get(a.r.ownerId)! - 位.get(b.r.ownerId)! || a.i - b.i).map((x) => x.r);
-  }
+  } else if (是新排序(排)) 剩 = await 按新排序重排(剩, 排, c.企, 结算开着());
   return 剩;
 }
 
@@ -686,7 +686,7 @@ async function 读看板一列内(me: Parameters<typeof 公海超时收回>[0] &
   const 列键们 = 看板列键们(字典, sp.phase);
   if (!列键们.includes(列)) return null;
   const 落 = 看板落列(字典);
-  const 排 = 认项目排序(sp.sort);
+  const 排 = 是金额排序(认项目排序(sp.sort)) && !(await 金额能按列排(me.id)) ? "" : 认项目排序(sp.sort); // 金额排序闸：看不到全部行金额的人不认（同列表那一路）
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
   const 超时线们 = c.规则 ? await 超时成员线(c.规则) : null;
   let 总: number;
@@ -778,10 +778,11 @@ export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>)
 
 async function 分组不含创建人钱<K extends string>(me: { id: string }, where: Prisma.ProjectWhereInput, by: readonly K[], 仅: ReadonlySet<string>) {
   const 开 = 结算开着(); // 「创建人只读」这层包装把开一路传到底（漏了列头不含结算）
-  if (!仅.size) return 按展示金额分组含待核(prisma, where, by, 开);
+  const 合同开 = 多合同开着(); // 金额第二刀 G：开着时有合同行的项目按合同合计，别的币种各进各的组
+  if (!仅.size) return 按展示金额分组含待核(prisma, where, by, 开, 合同开);
   const 条 = 仅创建人条件(me, 仅);
   const [甲, 乙] = await Promise.all([
-    按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by, 开),
+    按展示金额分组含待核(prisma, { AND: [where, { NOT: 条 }] }, by, 开, 合同开),
     // 遮掉 / 只读的那批金额记 0，币种也不能用结算币种分组（会露结算币种）：这批一律按不看结算分组（同关着时）
     按展示金额分组含待核(prisma, { AND: [where, 条] }, by, false),
   ]);
@@ -801,6 +802,7 @@ async function 拼项目行(
   c: Pick<列表条件包, "企" | "规则" | "今" | "市场"> & { 超时线们: Awaited<ReturnType<typeof 超时成员线>> | null; 待复核?: Awaited<ReturnType<typeof 待我复核的>>; 跳过?: boolean },
 ): Promise<项目行[]> {
   const { 企, 规则, 今, 市场, 超时线们 } = c;
+  rows = await 换合同合计(rows); // 金额第二刀 G：开着时卡片 / 列表行的合同金额取合同合计（一页一句；关着原样）
   const 将收 = (p: 行带include) => {
     if (!规则 || p.pooledAt) return null;
     const 日 = 项目回收日(规则, p, 超时线们);
@@ -815,7 +817,7 @@ async function 拼项目行(
     看得到的客户(rows.map((r) => r.customerId)),
     企 ? 数收回次数(rows.map((r) => r.id), prisma) : Promise.resolve(null),
     c.待复核 ? Promise.resolve(c.待复核) : 企 ? 待我复核的(me) : Promise.resolve([]),
-    // 后售培育（P-界面-63）：这一页一次判完（后售项目们，一句查交付结清），不逐行查
+    // 后售培育（P-界面-63）：这一页一次判完（后售项目们，一句查订单阶段在途或交付结清），不逐行查
     企 ? 后售项目们(rows) : Promise.resolve(new Set<string>()),
     // 待认领小标（E-564 + E-577）：只有补建批次、或导入标了待认领的行才查库，一页最多 100 行
     企 ? 待认领的ids(rows) : Promise.resolve(new Set<string>()),
@@ -869,6 +871,9 @@ async function 拼项目行(
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
+    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 是销售角色(下一步组织, p.ownerId) ? { 已分给销售: true as const, ...(能转让项目(me as never, p as never, 下一步组织) ? { 能转让: true as const } : {}) } : {}),
+    // 虚线上级只读（E-1226 二）：和服务端 虚线只读挡 同一判定（有负责人、不在公海、非待分配、虚线上级只读改派），不看负责人是不是销售角色
+    ...(企 && 下一步组织 && p.ownerId && !p.pooledAt && !p.awaitAssignAt && 虚线上级只读改派(me as never, p.ownerId, 下一步组织) ? { 虚线只读: 虚线上级只读转让话 } : {}),
     // 老客户重复咨询（重复咨询第一步）：项目名旁一枚小标签
     ...(企 && 是重复咨询(p) ? { 重复咨询: true as const } : {}),
     // 历史成交・无合同（E-672 第四节）：金额不进看板列头合计（只合计排它，卡片自己的金额栏照显示）
@@ -923,7 +928,7 @@ async function 读项目列表内(
   const { where, 词, 企, 规则, 卡, 阶进, 市场, 创建人, 来源, 级别筛, 标签筛, 号码, 收回筛, 批 } = 条件;
   const 仅创 = await 仅创建人ids(me, where); // E-846：只因创建人看得到的项目，金额不给、合计不算
   const 开 = 结算开着(); // 金额第一刀：关着一切照旧；开着多取结算三列、合计带结算那支
-  const 排 = 认列表排序(sp.sort);
+  const 金额可排 = await 金额能按列排(me.id), 排 = 是金额排序(认列表排序(sp.sort)) && !金额可排 ? "" : 认列表排序(sp.sort); // 新排序（sort-extra.ts）；金额：看不到全部行金额的人不认
   const 每页 = 认每页(sp.pageSize);
   const 要页 = 认页码(sp.page);
   const 按负责人 = 排 === "owner-asc" || 排 === "owner-desc";
@@ -958,7 +963,7 @@ async function 读项目列表内(
   const 后筛 = !!收回筛 || 卡 === "due-soon";
   // 宽词看板先试一次取全（按默认序只取分列要的几列，最多 上限 + 1 行）：超过 一次取全行数上限 退回最后那条分列各取的路
   const 全 = !后筛 && 看板 && 绑定名单长度(sp.客户) > 客户名单一次取全线
-    ? await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } })
+    ? await 换合同合计(await prisma.project.findMany({ where, orderBy: 默认序, take: 一次取全行数上限 + 1, select: { id: true, phase: true, node: true, result: true, currency: true, amount: true, contractAmount: true, contractCurrency: true, amountPending: true, source: true, ...(结算开着() ? 结算金额列 : {}) } }))
     : null;
   if (后筛) {
     const 剩 = await 后筛候选(条件, 排, 超时线们);
@@ -980,6 +985,15 @@ async function 读项目列表内(
       if (待核算数(r, 开)) g.待核 = (g.待核 ?? 0) + 1;
       if (是无合同单(r, 开)) g.无合同 = (g.无合同 ?? 0) + 1;
       组.set(k2, g);
+      // 多合同开着：合同合计里别的币种各进各的组（个数不再记，金额遮住的不记）
+      if (!遮们.has(r.id) && 原.别币?.length && 订单展示金额含来源(r, 开).来源 === "合同") {
+        for (const 别 of 原.别币) {
+          const k3 = JSON.stringify([r.phase, r.node, r.result, 别.币种, r.细分 ?? ""]);
+          const g3 = 组.get(k3) ?? { phase: r.phase, node: r.node, result: r.result, currency: 别.币种, amount: 0, 数: 0, 待核: 0, ...(r.细分 ? { 细分: r.细分 } : {}) };
+          g3.amount += 别.数;
+          组.set(k3, g3);
+        }
+      }
     }
     看板合计 = [...组.values()];
   } else if (全 && 全.length <= 一次取全行数上限) {
@@ -1000,6 +1014,15 @@ async function 读项目列表内(
       if (待核算数(r, 开)) g.待核 = (g.待核 ?? 0) + 1;
       if (是无合同单(r, 开)) g.无合同 = (g.无合同 ?? 0) + 1;
       组.set(k, g);
+      // 多合同开着：合同合计里别的币种各进各的组（个数不再记，金额遮住的不记）
+      if (!遮们.has(r.id) && r.别币?.length && 订单展示金额含来源(r, 开).来源 === "合同") {
+        for (const 别 of r.别币) {
+          const k3 = JSON.stringify([r.phase, r.node, r.result, 别.币种]);
+          const g3 = 组.get(k3) ?? { phase: r.phase, node: r.node, result: r.result, currency: 别.币种, amount: 0, 数: 0, 待核: 0 };
+          g3.amount += 别.数;
+          组.set(k3, g3);
+        }
+      }
     }
     看板合计 = [...组.values()];
     总数 = 全.length;
@@ -1009,7 +1032,7 @@ async function 读项目列表内(
       const 数 = new Map((await prisma.project.groupBy({ by: ["ownerId"], where, _count: { _all: true } })).map((g) => [g.ownerId, g._count._all]));
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
     } else if (!排) 列表ids = 全.slice((页 - 1) * 每页, 页 * 每页).map((r) => r.id);
-    else 列表ids = (await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
+    else 列表ids = 是新排序(排) ? await 新排序页ids(where, 排, 企, 开, 页, 每页) : (await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, select: { id: true } })).map((r) => r.id);
     列ids = 分到列(全);
   } else {
     // 一句 groupBy 出总数（各组相加）和看板列头；按负责人排时再按负责人数一遍，用来定这一页落在哪几位名下
@@ -1025,6 +1048,7 @@ async function 读项目列表内(
       // 负责人按名字拼音排（库里只会按编码排汉字）：先按人数定这一页落在哪几位名下，再最多 3 句取（按负责人取ids），不随人数涨
       const 数 = new Map(按人.map((g) => [g.ownerId, g._count._all]));
       列表ids = await 按负责人取ids(where, await 负责人顺序([...数.keys()], 排 === "owner-desc"), 数, (页 - 1) * 每页, 每页);
+    } else if (是新排序(排)) { 列表ids = await 新排序页ids(where, 排, 企, 开, 页, 每页);
     } else if (!看板) {
       直接取 = await 补回收起点留痕(await prisma.project.findMany({ where, orderBy: 排序of(排), skip: (页 - 1) * 每页, take: 每页, include }), prisma, 条件.今);
       列表ids = 直接取.map((r) => r.id);
@@ -1087,7 +1111,7 @@ async function 读项目列表内(
     /** 要的页码原样（地址栏上越界时界面把它改成实际的页，同客户列表） */
     // 不取列表页（客户页看板）时页码不归这里管，不给，界面就不会把地址栏上客户列表的页码改掉
     要的页: 要列表页 && typeof sp.page === "string" ? sp.page : undefined,
-    排序: 排,
+    排序: 排, 金额可排, // 金额可排 = 这个人能不能按金额排（金额藏 / 按行遮的人 = false，表头不给箭头）
     /** 看板列头按全部算（看板分列 的 全部） */
     看板合计,
     /** 看板每列各自取数时：列键 → 这一列按当前排序的前 每列条数 张卡片（看板分列 的 每列）；不是 = 不给 */
@@ -1196,7 +1220,7 @@ export type 名单项目 = {
   /** 企业版沟通方式（10-31） */
   lastMethod: string | null;
   lastAt: string | null;
-  lastNote: string | null;
+  lastNote: string | null; 沟通被遮?: true; // 最近一句被遮（隔级只看等）：名单上写「沟通内容不可见」，不写「还没沟通」
   /** 项目的下一步日期：「本周要跟」和右下角圆点看它（计划是挂在客户上的，按项目只有这一格）；有结局或在公海就不算 */
   nextAt: string | null;
   /** 项目的下一步做什么（10-29，一句话）；老数据、有结局或在公海是空 */
@@ -1223,7 +1247,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     select: {
       id: true, name: true, node: true, customerId: true, nextStepAt: true, nextStepText: true, ...权限项目选,
       customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } },
-      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { type: true, method: true, content: true, occurredAt: true } } } },
+      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { id: true, type: true, method: true, content: true, occurredAt: true } } } },
     },
   });
   // 名单只列点得进详情的（11-24）：这里的「能看项目」只是兜底筛选——数据层组员条件已只认本人（11-24 ②，管理者不再带出下属进组的），
@@ -1244,12 +1268,13 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
+  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
-      const f = 露 ? r.followUps[0]?.followUp : undefined;
+      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && 被遮.has(f0.id), f = f0 && !遮 ? f0 : undefined;
       return {
         id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
         // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
@@ -1257,7 +1282,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
-        lastNote: f?.content?.trim().slice(0, 60) || null,
+        lastNote: f?.content?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
         nextAt: r.nextStepAt && !r.result && !r.pooledAt ? dayjs(r.nextStepAt).format("YYYY-MM-DD") : null,
         nextText: !r.result && !r.pooledAt ? r.nextStepText : null,
       };

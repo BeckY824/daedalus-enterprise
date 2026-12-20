@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Table, Tag, Alert } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 明细文字 } from "@/lib/audit-detail";
@@ -8,6 +8,7 @@ import { useBusiness } from "@/lib/business-client";
 import { AI明细行们 } from "./audit-ai-detail";
 import AuditProfileUndo from "./AuditProfileUndo";
 import AuditCustomerFilter from "./AuditCustomerFilter";
+import AuditFeeMore from "./AuditFeeMore";
 import { 结算底价名 } from "@/lib/project/settle-names";
 
 /** 设置 · 操作日志：每一次改动的记录，只增不改不删。最近 200 条由 SettingsBody 取好传进来 */
@@ -25,7 +26,7 @@ export type AuditRow = {
 /** 动作与对象的中文叫法，日志里直接显示英文没人看得懂 */
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
-  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_apply: "确认 AI 建议", ai_helpful: "AI 建议反馈", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记", credit_member_cap: "成员月上限",
+  convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_call: "AI 调用明细", ai_apply: "确认 AI 建议", ai_helpful: "AI 建议反馈", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记", credit_member_cap: "成员月上限",
   pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
@@ -39,7 +40,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 合并客户第一批（11-25）：合并客户 / 合成联系人记 merge，撤回记 merge-undo；项目换客户在项目、两位客户上各一条
   "merge-undo": "撤回合并", "project-move-customer": "项目换客户", "project-move-customer-undo": "撤销换客户",
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
-  invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额",
+  invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额", "fee-field-value": "改费用字段金额",
   // 财务管理·结算（金额第一刀，lib/project/settle-words.ts 结算动作们）
   "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
@@ -57,6 +58,8 @@ const ACTION_LABEL: Record<string, string> = {
   "clear-commission": "清提成",
   // 应用场景包的总留痕（P2-L3k，settings/scene-pack-actions.ts；对象仍是 Setting、entityId scenePack）
   "scene-pack": "应用场景包", "scene-pack-undo": "撤回场景包",
+  // 公海捞取记法（1215A-07，lib/enterprise/pool-way.ts）：客户 / 项目的分配方式因公海领走、分走（及撤销）而变，原值在摘要里
+  "pool-way": "分配方式变更（公海）",
 };
 /** 同一个动作按对象另起叫法：项目合并（第二批 2a，project-merge.ts 在两个项目上各记一条 merge / merge-undo）和客户合并分开 */
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
@@ -64,6 +67,7 @@ const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
 };
 const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
+  InboundCommunicationIngest: "飞书消息",
   EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办", EntRepeatCreateGate: "二次新建审批", EntRepeatEntry: "重复咨询录入记录",
   Customer: "学员", Contract: "签约", Lead: "线索", User: "成员", Channel: "渠道", Setting: "系统设置", Ai: "AI 功能", Device: "机器",
   Opportunity: "商机", Contact: "联系人", FollowUp: "沟通记录", Task: "待办", FollowPlan: "跟进计划",
@@ -84,9 +88,9 @@ const 是补画像 = (r: AuditRow) => r.action === "ai_apply" && !!r.detail && r
 const ACTION_COLOR: Record<string, string> = {
   create: "success", update: "processing", delete: "error",
   assign: "cyan", convert: "gold", deactivate: "warning", reactivate: "default", password: "default", ai_use: "purple", ai_apply: "green", ai_helpful: "default", ai_undo: "default",
-  pool: "default", claim: "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
+  pool: "default", claim: "cyan", "pool-way": "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
-  invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange",
+  invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange", "fee-field-value": "orange",
   "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-base": "gold", "settle-revoke-commission": "warning", "settle-migrate": "default", "settle-migrate-revert": "warning",
   "share-confirm-ask": "gold", "share-confirm-approve": "green", "share-confirm-reject": "error", "share-confirm-expire": "default",
   "commission-offline": "gold", "commission-offline-undo": "default", "commission-pending-offline": "gold", "commission-pending-system": "green",
@@ -95,8 +99,21 @@ const ACTION_COLOR: Record<string, string> = {
 };
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
-export default function AuditTab({ logs, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
+export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; /** 费用字段改动还有更早的：最老一条已显示的 at / id（给了才出「加载更早的」） */ 更早?: { at: string; id: string } | null; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
   const b = useBusiness();
+  const [更多, set更多] = useState<AuditRow[]>([]);
+  const 已有 = useRef<Set<string> | null>(null);
+  if (已有.current === null) 已有.current = new Set(logs.map((r) => r.id));
+  const 追加 = useCallback((行们: AuditRow[]): number => {
+    const 有 = 已有.current ?? new Set<string>();
+    const 新 = 行们.filter((r) => !有.has(r.id));
+    新.forEach((r) => 有.add(r.id));
+    已有.current = 有;
+    if (新.length) set更多((c) => [...c, ...新]);
+    return 新.length;
+  }, []);
+  // 全部行合并后按时间新到旧排一次（同刻 id 大的在前）
+  const 全部行 = [...logs, ...更多.filter((r) => !logs.some((l) => l.id === r.id))].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
   const [撤态, set撤态] = useState<Record<string, string>>({});
   const 报状态 = useCallback((id: string, 句: string) => set撤态((c) => (c[id] === 句 ? c : { ...c, [id]: 句 })), []);
@@ -113,7 +130,7 @@ export default function AuditTab({ logs, 导出 = false, 范围, 查客户 = fal
               <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"
-                dataSource={logs}
+                dataSource={全部行}
                 // 留个底：手机上（scroll x=560）内容那列还有 168 宽（560-152-96-144），再扣展开列约 48 后约 120，放不下就在框里横滚；1024 的设置页正文约 670，不滚
                 scroll={{ x: 560 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
@@ -168,6 +185,7 @@ export default function AuditTab({ logs, 导出 = false, 范围, 查客户 = fal
                   { title: "内容", dataIndex: "summary", ellipsis: true, render: (v: string) => <span title={v}>{v}</span> },
                 ]}
               />
+      {更早 && !导出 && <AuditFeeMore key={更早?.id} 起点={更早} 追加={追加} />}
     </>
   );
 }

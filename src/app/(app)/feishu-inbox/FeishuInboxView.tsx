@@ -1,43 +1,110 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { App, Button, Empty, Select, Tag, Tooltip } from "antd";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
 import { 入站状态名, type 入站状态 } from "@/lib/enterprise/inbound-constants";
 import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
-import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户 } from "./actions";
+import { 提醒未计入 } from "@/components/NotCountedTag";
+import { 记未计入条 } from "@/lib/not-counted-dialog";
+import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站, 撤销飞书入站 } from "./actions";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
 const 滚动 = { overflowX: "auto" } as const;
-const 表样式 = { width: "100%", tableLayout: "fixed", minWidth: 900 } as const;
+const 表样式 = { width: "100%", tableLayout: "fixed", minWidth: "var(--fi-table-min, 900px)" } as const;
+const 附名列 = { maxWidth: 240 } as const;
 const 全宽 = { width: "100%" } as const;
 const 列宽 = (w: number) => ({ width: w }) as const;
 const 时间文 = (iso: string) =>
   new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "short", hour12: false }).format(new Date(iso));
 
 export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [忙, 开始] = useTransition();
   const [本地, 设本地] = useState(行们);
+  // 撤销钮的截止时刻（客户端时钟 = 拿到行的那一刻 + 服务器算好的剩余毫秒，不比对两边时钟）；到点页面不刷新也把钮收起来
+  const [截止, 设截止] = useState<Record<string, number>>({});
+  const [现, 设现] = useState(0);
+  useEffect(() => {
+    const t = Date.now();
+    设截止((旧) => ({ ...旧, ...Object.fromEntries(行们.filter((r) => r.剩毫秒 !== null).map((r) => [r.id, t + (r.剩毫秒 as number)])) }));
+  }, [行们]);
+  useEffect(() => {
+    const 之后 = Object.values(截止).filter((d) => d > (现 || Date.now()));
+    if (!之后.length) return;
+    const 钟 = setTimeout(() => 设现(Date.now()), Math.max(0, Math.min(...之后) - Date.now()) + 30);
+    return () => clearTimeout(钟);
+  }, [截止, 现]);
+  const 能撤 = (r: 入站行) => r.状态 === "confirmed" && r.剩毫秒 !== null && (截止[r.id] === undefined ? r.剩毫秒 > 0 : (现 || Date.now()) < 截止[r.id]);
+  const 撤 = (id: string) =>
+    modal.confirm({
+      title: "撤销这条跟进？",
+      content: "已记的这条跟进会被撤掉，这条消息也不再出现在这里；要重记请重新转发。",
+      okText: "撤销",
+      cancelText: "不撤",
+      onOk: async () => {
+        const r = await 撤销飞书入站(id);
+        if (r.ok) {
+          message.success(r.message);
+          设本地((旧) => 旧.filter((x) => x.id !== id));
+          return;
+        }
+        message.error(r.error);
+        if (r.不可再撤) 设截止((旧) => ({ ...旧, [id]: 0 }));
+      },
+    });
   const 点 = (id: string, 动作: "忽略" | "已看") =>
     开始(async () => {
       const r = await 处理飞书入站(id, 动作);
       if (!r.ok) return void message.error(r.error);
       设本地((旧) => (动作 === "忽略" ? 旧.filter((x) => x.id !== id) : 旧.map((x) => (x.id === id ? { ...x, 状态: "seen" } : x))));
     });
-  const [选, 设选] = useState<Record<string, string>>({});
-  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string }[]>>({});
-  const 搜 = (id: string, q: string) =>
-    void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
-  const 写 = (id: string) =>
+  const 再总结 = (id: string) =>
     开始(async () => {
-      const r = await 挑客户写入飞书入站(id, 选[id] ?? "");
+      const r = await 再总结飞书入站(id);
       if (!r.ok) return void message.error(r.error);
       message.success(r.message);
-      设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 状态: "confirmed", 能挑: false } : x)));
+      设本地((旧) => 旧.map((x) => (x.id === id ? { ...x, 能再总结: false, 总结首行: r.总结.split("\n")[0]?.slice(0, 60) ?? "" } : x)));
+    });
+  const [选, 设选] = useState<Record<string, string>>({});
+  const [搜到, 设搜到] = useState<Record<string, { id: string; name: string; 编号?: string; 归属?: string }[]>>({});
+  const 搜 = (id: string, q: string) =>
+    void 搜飞书挑客户(q).then((r) => 设搜到((旧) => ({ ...旧, [id]: r })));
+  // 这位客户有几个在推项目：写入被拒时带回项目们，行里多出一个项目下拉，选了再点写入（换客户后作废）
+  const [项目们, 设项目们] = useState<Record<string, { 客户: string; 项们: { id: string; name: string; 阶段?: string }[] }>>({});
+  const [选项目, 设选项目] = useState<Record<string, string>>({});
+  const 写 = (id: string) =>
+    开始(async () => {
+      const 客户 = 选[id] ?? "";
+      const 要选 = 项目们[id]?.客户 === 客户 ? 项目们[id] : undefined;
+      const r = await 挑客户写入飞书入站(id, 客户, 要选 ? 选项目[id] : undefined);
+      if (!r.ok && r.项目已变) {
+        // 选的项目已经结束：这一次不写，下拉换成现在在推的（空了就去掉下拉，提示先建项目）
+        设项目们((旧) => {
+          const { [id]: _y, ...余 } = 旧;
+          void _y;
+          return r.项目们?.length ? { ...余, [id]: { 客户, 项们: r.项目们 } } : 余;
+        });
+        设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });
+        return void message.warning(r.项目们?.length ? r.error : `${r.error}${r.空话 ? `；${r.空话}` : ""}`);
+      }
+      if (!r.ok && r.项目们?.length) {
+        设项目们((旧) => ({ ...旧, [id]: { 客户, 项们: r.项目们! } }));
+        设选项目((旧) => { const { [id]: _x, ...余 } = 旧; void _x; return 余; });
+        return void message.warning("这位客户有几个在推项目，请先选一个项目再写入");
+      }
+      if (!r.ok) return void message.error(r.error);
+      message.success(r.message);
+      if (r.原文不足 !== undefined) 记未计入条({ 原因: "太短", 原因话: `聊天原文不足 ${r.原文不足} 个字` });
+      else if (r.原因话) 记未计入条({ 原因: "空", 原因话: r.原因话 });
+      else 提醒未计入(r);
+      // 服务端带回这一行（客户 / 项目真名和链接、撤销钮剩余时间）：整行换掉，不用刷新
+      const 新行 = r.行;
+      if (新行) 设截止((旧) => ({ ...旧, ...(新行.剩毫秒 !== null ? { [id]: Date.now() + 新行.剩毫秒 } : {}) }));
+      设本地((旧) => 旧.map((x) => (x.id === id ? (新行 ?? { ...x, 状态: "confirmed", 能挑: false }) : x)));
     });
   return (
     <div>
@@ -46,7 +113,7 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
         <Empty description="暂无待确认的飞书消息" />
       ) : (
         <div style={滚动}>
-          <table className="org-field-perm" style={表样式}>
+          <table className="org-field-perm fi-table" style={表样式}>
             <thead>
               <tr>
                 <th style={列宽(140)}>发送人</th>
@@ -62,7 +129,14 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                 <tr key={r.id}>
                   <td style={省略}><Tooltip title={r.发送人}><span>{r.发送人}</span></Tooltip></td>
                   <td style={省略}>{时间文(r.时间)}</td>
-                  <td style={省略}><Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.原因 ? `${r.原因}：` : ""}{r.摘要}</span></Tooltip></td>
+                  <td style={省略}>
+                    {r.附件数 > 0 ? (
+                      <Tooltip title={<div style={附名列}>{r.附名们.map((n, i) => <div key={i} style={省略}>{n}</div>)}{r.附件数 > r.附名们.length ? <div>…共 {r.附件数} 个</div> : null}</div>}>
+                        <Tag className="fi-attach-tag">附件 {r.附件数}</Tag>
+                      </Tooltip>
+                    ) : null}
+                    <Tooltip title={r.原因 ? `${r.摘要}（${r.原因}）` : r.摘要}><span>{r.昵称 ? `${r.昵称}：` : ""}{r.总结首行 || (r.原因 ? `${r.原因}：` : "") + r.摘要}{r.文字条数 > 0 || r.附件数 > 0 ? `（${r.文字条数} 条文字 ${r.附件数} 个附件）` : ""}</span></Tooltip>
+                  </td>
                   <td style={省略}>
                     {r.能挑 ? (
                       <Select
@@ -74,7 +148,17 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                         value={选[r.id]}
                         onSearch={(q) => 搜(r.id, q)}
                         onChange={(v) => 设选((旧) => ({ ...旧, [r.id]: v }))}
-                        options={[...new Map([...r.候选, ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: c.name }))}
+                        options={[...new Map([...(r.候选 as { id: string; name: string; 编号?: string; 归属?: string }[]), ...(搜到[r.id] ?? [])].map((c) => [c.id, c])).values()].map((c) => ({ value: c.id, label: [c.name, c.编号, c.归属, c.id === r.上次选的 ? "上次选的" : ""].filter(Boolean).join(" · ") }))}
+                      />
+                    ) : null}
+                    {r.能挑 && 项目们[r.id] && 项目们[r.id].客户 === 选[r.id] ? (
+                      <Select
+                        size="small"
+                        placeholder="选项目"
+                        style={全宽}
+                        value={选项目[r.id]}
+                        onChange={(v) => 设选项目((旧) => ({ ...旧, [r.id]: v }))}
+                        options={项目们[r.id].项们.map((p) => ({ value: p.id, label: p.阶段 ? `${p.name} · ${p.阶段}` : p.name }))}
                       />
                     ) : null}
                     {r.能挑 ? null : r.客户 ? <Link href={`/customers/${r.客户.id}`}>{r.客户.name}<LinkPending /></Link> : "—"}
@@ -82,7 +166,9 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                   </td>
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
-                    {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id]} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
+                    {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
+                    {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
+                    {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
                     <Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button>{" "}
                     <Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button>
                   </td>

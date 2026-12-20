@@ -167,7 +167,9 @@ test("有数据的首页：一行三个信号，不是三张卡（企业版：�
       const 头 = 卡.getByRole("button", { name: /展开$/ });
       await 头.click();
       await expect(卡.getByRole("button", { name: /收起$/ }).first()).toHaveAttribute("aria-expanded", "true");
-      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|overview\?(ownerId=[^&]+&)?f=today$)/);
+      // 「3 天内回公海」按客户数（1215A-16）：点进客户列表；客户回收没开时没有数，只写一句话、不给链接
+      if (await 卡.getByText("没开客户回收").count()) continue;
+      expect(await 卡.getByRole("link").getAttribute("href")).toMatch(/^\/(projects\?f=|customers\?recycleWithin=\d+$|overview\?(ownerId=[^&]+&)?f=today$)/);
     }
     return;
   }
@@ -857,7 +859,7 @@ test("从「新增客户」点进来时，列表要说清自己只是一个子�
   await page.goto("/customers?createdWithin=本月");
   // 不说的话，人会把这一屏当成全部
   // Next 流式导航会保留隐藏的预渲染副本，只核对用户当前可操作的 main。
-  await expect(page.getByRole("main").getByText("只看本月新增")).toBeVisible();
+  await expect(page.getByRole("main").getByText("只看：本月新增")).toBeVisible();
   // 而且要给一条回到全部的路
   await page.getByRole("main").locator(".ant-tag-close-icon").first().click();
   await expect(page).toHaveURL(url => url.pathname === "/customers" && !url.searchParams.has("createdWithin"));

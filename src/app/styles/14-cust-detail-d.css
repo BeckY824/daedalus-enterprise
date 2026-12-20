@@ -310,10 +310,17 @@ button.proj-miss-chip { cursor: pointer; }
 @media (hover: none), (max-width: 767px) {
   :root:root .proj-info > .ant-card-head .ant-card-extra :is(.ant-btn, button) { min-width: var(--hit-touch); height: var(--hit-touch); }
 }
+/* U-08②：嵌在客户页的右栏「项目资料」卡头，标题不被卡头右边的几个钮（没填底价 / 战前速览 / 收藏星 / 编辑笔）挤成「项…」：
+   放不下时右边的钮整组落到下一行、靠右，标题始终写全。和沟通卡头同一做法（.cd-comm） */
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; row-gap: 2px; padding-block: 2px; }
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-title { flex: 0 0 auto; max-width: 100%; overflow: visible; text-overflow: clip; }
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-extra { margin-inline-start: auto; }
 /* M10-b 金额不截断：放不下在「 · 」处换行，每段数字不拆 */
 :root:root .proj-inline-val:has(> .proj-money) { overflow: visible; white-space: normal; text-overflow: clip; }
 :root:root .proj-money { min-width: 0; white-space: normal; }
 :root:root .proj-info-row > .proj-money { flex: 1 1 auto; }
+/* 总览卡回款%：不收缩、不省略，金额那段去折行（宽度不够时「—」也要看得见） */
+:root:root .proj-info-row > .proj-pay-pct { flex: none; white-space: nowrap; }
 /* 金额折成两三行时标签和第一行顶对齐（3704 实操），行内改的金额格也一样 */
 :root:root .proj-info-row:has(.proj-money) { align-items: flex-start; }
 /* 每段是一个整块（inline-block）：先在「 · 」处换行；一段自己都放不下一行时（右栏 300 宽 + 字段名 68 列，Linux 字体下

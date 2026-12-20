@@ -22,6 +22,7 @@ import { 名单段, 总线索只计数, 总线索只计数话, 总线索三项�
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { RosterNote } from "./RosterNote";
+import { useSinceLink } from "./since-ctx";
 import CountUp from "@/components/CountUp";
 import Skeleton from "@/components/Skeleton";
 import FilterSelect from "@/components/FilterSelect";
@@ -31,7 +32,7 @@ import type { 主渠道行 } from "@/lib/enterprise/channel-main-core";
 const 零宽 = { width: 0 } as const;
 
 /** 一位小数的百分比；算不了是「—」 */
-function 百分(r: number | null): string {
+export function 百分(r: number | null): string {
   if (r == null) return "—";
   if (r > 0 && r < 0.001) return "<0.1%";
   return `${(Math.round(r * 1000) / 10).toLocaleString("zh-CN")}%`;
@@ -76,6 +77,16 @@ const 缩写段 = (合计: { 币种: string; 合计: number }[]) =>
     // 「 ·」跟在前一段后面、段与段之间留一个能换行的空格：币种一多整段换到下一行，不再整串不折压到右边的格（12-08 3704 实操）
     <Fragment key={i}>{i ? " " : ""}<span className="chan-amt">{x}</span>{i < 全.length - 1 ? " ·" : ""}</Fragment>
   ));
+
+/** 分段名：被截断才出悬停提示（没截的名字再弹一遍同样的字是噪音）。鼠标进来时量一次，提示延时出来前就定好了 */
+function SegName({ 名 }: { 名: string }) {
+  const [截, set截] = useState(false);
+  return (
+    <Tooltip title={截 ? 名 : null}>
+      <span className="chan-dash-ell" onMouseEnter={(e) => set截(e.currentTarget.scrollWidth > e.currentTarget.clientWidth + 1)}>{名}</span>
+    </Tooltip>
+  );
+}
 
 export default function ChannelDash({
   渠道们: 子渠道们,
@@ -126,6 +137,7 @@ export default function ChannelDash({
   const 底数 = 主看?.底数 ?? 子底数;
   // 主渠道行没有渠道抽屉可开（抽屉按子渠道）：名字不做成按钮；「去补录」落到名下第一个没录投入的子渠道
   const 看详情主 = (id: string, 录?: boolean) => 看详情(主看?.首个未录.get(id) ?? id, 录);
+  const 链起算 = useSinceLink();
   const router = useRouter();
   const 路径 = usePathname();
   const 参数 = useSearchParams();
@@ -155,8 +167,18 @@ export default function ChannelDash({
   const 换档 = (v: 档) => {
     set期(v);
     if (v === 自定义) 写地址({ view: 自定义, from: 显段.from, to: 显段.to });
-    // 回到预设：去掉地址栏的那一段（预设三份本来就在手上，不用等服务端）
-    else if (参数.get("view")) 写地址({});
+    // 预设三份本来就在手上，不用等服务端：只换地址栏（不发请求），view=本月 / 本季 写进去，返回、刷新、复制链接都停在这一档；
+    // 「全部」是默认，去掉 view（连同自定义留下的 from / to）
+    else 换预设地址(v);
+  };
+  const 换预设地址 = (v: 档) => {
+    const q = new URLSearchParams(参数.toString());
+    q.delete("from");
+    q.delete("to");
+    if (v === "全部") q.delete("view");
+    else q.set("view", v);
+    const qs = q.toString();
+    window.history.replaceState(window.history.state, "", qs ? `${路径}?${qs}` : 路径);
   };
   const [创建人, set创建人] = useState("");
   const 进公海们 = useMemo(
@@ -187,7 +209,7 @@ export default function ChannelDash({
     const 链们 = 子
       ? { 列表: 漏斗链接(子, "", 时段), 公海: 漏斗公海链接(子, 时段) }
       : { 列表: 榜链接(x.id, 时段, "列表"), 公海: 榜链接(x.id, 时段, "公海") };
-    const 链 = { 列表: 链们.列表 ?? "", 公海: 链们.公海 ?? "" };
+    const 链 = { 列表: 链起算(链们.列表 ?? ""), 公海: 链起算(链们.公海 ?? "") };
     const 去 = x.名单 && x.名单.列表 === 0 && x.名单.公海 > 0 ? 链.公海 : 链.列表;
     const 数字 = 去 ? <Link href={去} className="chan-dash-top-n"><b>{数(x.线索)}</b><LinkPending /></Link> : <span className="chan-dash-top-n"><b>{数(x.线索)}</b></span>;
     return (
@@ -213,7 +235,8 @@ export default function ChannelDash({
   const 渠道ids = 子渠道们.map((r) => r.id);
   const 超限说 = `这批渠道有 ${渠道ids.length} 个，一次最多带 ${漏斗渠道上限} 个去列表，先在上面把渠道筛窄再点`;
   const 链 = (阶段: "" | "商机" | "订单", 说: string) => {
-    const href = 漏斗链接(渠道ids, 阶段, 时段);
+    const href0 = 漏斗链接(渠道ids, 阶段, 时段);
+    const href = href0 && 链起算(href0);
     return { href, 链说: href ? 说 : 渠道ids.length > 漏斗渠道上限 ? 超限说 : "当前没有渠道可看" };
   };
   // 商机 / 订单层的数是「到过该阶段」（含已进订单、按到达时间分档），项目列表只会按「眼下在哪个阶段」筛、也不按到达时间筛，点进去条数对不上漏斗：不做成可点（F-073 审查定）
@@ -222,7 +245,8 @@ export default function ChannelDash({
   // 另 M 条单独能点去公海页（同一批渠道 + 同一段时间）；列表一条都没有、全在公海的，整条漏斗直接去公海页（不落在空列表里）
   const 公海数 = k.公海?.线索 ?? 0;
   const 列表数 = k.榜.reduce((s, r) => s + (r.名单?.列表 ?? 0), 0);
-  const 公海href = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  const 公海href0 = 公海数 > 0 ? 漏斗公海链接(渠道ids, 时段) : null;
+  const 公海href = 公海href0 && 链起算(公海href0);
   // 渠道的名单 = null 的只能数到、两边都不列：N + M 凑不满总线索时把差额说出来（总线索的链说、tooltip）
   const 只计数话 = 总线索只计数话(总线索只计数(k.线索, 列表数, 公海数));
   const 加说 = (t: string) => (只计数话 ? `${t}；${只计数话}` : t);
@@ -279,7 +303,7 @@ export default function ChannelDash({
           <Tooltip trigger={["hover", "focus"]} title={总线索悬停(k.关联线索, k.已流失, k.已转, k.线索)}><span tabIndex={0} className="chan-dash-ks chan-dash-eq">{总线索三项话(k.关联线索, k.已流失, k.已转)}</span></Tooltip>
         </div>
         <div className="chan-dash-k ch-kpi-cell">
-          {标签(判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索", 判开 ? "按线索验证里销售判了「有效」的数（销售验证口径）；和下面「MQL 合格率（市场判定）」各算各的" : undefined, "有效线索怎么数")}
+          {标签(判开 ? "SQL 有效线索（销售验证）" : "MQL 有效线索", 判开 ? "按线索验证里销售判了「有效」的数（销售验证口径）；和下面「MQL 合格率（市场判定）」各算各的" : "这段时间新建的线索里，线索验证判了「有效」的条数；「初验无效」「暂未判定」不算", "有效线索怎么数")}
           <span className="chan-dash-kv">{k.已判定 ? 滚数(k.有效, "有效") : "—"}</span>
           <span className="chan-dash-ks">{k.已判定 ? `${有效率叫} ${百分(k.有效率)} · ` : ""}已判定 {数(k.已判定)} 条</span>
           {/* 市场判定（E-951）：起算后市场判合格 ÷ 判过，未判不进分母；一条没判「—」。不是销售验证的口径，各算各的 */}
@@ -389,7 +413,7 @@ export default function ChannelDash({
                   {k.环.段.map((s, i) => (
                     <li key={s.名}>
                       <i className={环类(s.名, i)} />
-                      <Tooltip title={s.名}><span className="chan-dash-ell">{s.名}</span></Tooltip>
+                      <SegName 名={s.名} />
                       <b>{数(s.数)}</b>
                     </li>
                   ))}

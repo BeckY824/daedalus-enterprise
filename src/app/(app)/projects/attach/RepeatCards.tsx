@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Empty, Grid, Select, Space, Table, Tag } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -24,15 +24,24 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
   const 固定右 = 宽屏 ? ("right" as const) : undefined;
   const [忙, set忙] = useState<string | null>(null);
   const [行错, set行错] = useState<{ id: string; 话: string } | null>(null);
+  const [忙哪颗, set忙哪颗] = useState<"自己" | "邀请" | null>(null);
+  const [成了, set成了] = useState<string | null>(null);
+  const 在跑 = useRef(false);
   const [邀请选, set邀请选] = useState<Record<string, string | undefined>>({});
-  if (!栏.待办.length && !栏.待审.length) return null;
+  if (!栏.待办.length && !栏.待审.length && !成了) return null;
 
-  const 跑 = async (id: string, 做: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+  // 点一下就提交（在跑锁防连点）；成功后留一句话，刷新后这一行消失也看得见
+  const 跑 = async (id: string, 哪颗: "自己" | "邀请" | null, 成话: string | null, 做: () => Promise<{ ok: true } | { ok: false; error: string }>) => {
+    if (在跑.current) return { ok: false as const, error: "" };
+    在跑.current = true;
     set忙(id);
+    set忙哪颗(哪颗);
     set行错(null);
     const r = await 做().catch(() => 断网);
+    在跑.current = false;
     set忙(null);
-    if (r.ok) { router.refresh(); return { ok: true }; }
+    set忙哪颗(null);
+    if (r.ok) { if (成话) set成了(成话); router.refresh(); return { ok: true }; }
     set行错({ id, 话: r.error });
     return r;
   };
@@ -47,14 +56,12 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
       title: "", key: "op", width: 340, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4} wrap={false}>
-            <InlineConfirm 问="这条咨询由你继续跟，不再提醒" 是="自己继续跟" 中性 做={() => 跑(r.id, () => 选待办(r.id))}>
-              <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>我自己继续跟</Button>
-            </InlineConfirm>
+            <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id} loading={忙 === r.id && 忙哪颗 === "自己"} onClick={() => void 跑(r.id, "自己", `已选：自己继续跟（${r.客户名}）`, () => 选待办(r.id))}>我自己继续跟</Button>
             <Select
               size="small" showSearch optionFilterProp="label" placeholder="邀请组员协同" className="rc-invite-sel" value={邀请选[r.id]}
               options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
             />
-            <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id} onClick={() => void 跑(r.id, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
+            <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id && 忙哪颗 === "邀请"} onClick={() => void 跑(r.id, "邀请", `已邀请${栏.候选.find((u) => u.id === 邀请选[r.id])?.name ?? "同事"}协同（${r.客户名}）`, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
           </Space>
           {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}
         </div>
@@ -70,10 +77,10 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
       title: "", key: "op", width: 300, fixed: 固定右, render: (_, r) => (
         <div className="ls-at-op">
           <Space size={4}>
-            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, true))}>
+            <InlineConfirm 问="对方可以重新提交新建" 是="批准" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, true))}>
               <Button size="small" type="primary" disabled={!!忙 && 忙 !== r.id}>批准</Button>
             </InlineConfirm>
-            <InlineConfirm 问="对方这次不能新建" 是="拒绝" 中性 做={() => 跑(r.id, () => 审二次新建申请(r.id, false))}>
+            <InlineConfirm 问="对方这次不能新建" 是="拒绝" 中性 做={() => 跑(r.id, null, null, () => 审二次新建申请(r.id, false))}>
               <Button size="small" disabled={!!忙 && 忙 !== r.id}>拒绝</Button>
             </InlineConfirm>
           </Space>
@@ -85,6 +92,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
 
   return (
     <>
+      {成了 && <div role="status" className="cu-said">✓ {成了}</div>}
       {!!栏.待办.length && (
         <Card title="重复咨询：待我选" size="small">
           <Table rowKey="id" size="small" columns={待办列} dataSource={栏.待办} pagination={false} tableLayout="fixed" scroll={{ x: 932 }} locale={{ emptyText: <Empty /> }} />

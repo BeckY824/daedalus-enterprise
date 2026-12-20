@@ -95,8 +95,11 @@
 
 /* 标题和紧跟着它的那一小块（客户页的「客户 / 公海」页签）摆一行 */
 .page-head-t { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+/* 条线总管理页头的只读徽章（T-0275）：浅灰底小胶囊、无边；手机宽放不下整块换行，不裁不省略 */
+.line-scope-badge { display: inline-block; max-width: 100%; margin-top: 4px; padding: 2px 10px; border-radius: var(--r-tag); background: var(--hover); color: var(--text-muted); font-size: var(--fs-note); line-height: 20px; white-space: normal; overflow-wrap: anywhere; }
 /* 列表页头「导入批次：… ×」（11-19，数据页按批次点进来）：批次名长，一行省略、悬停看全，窄屏不撑出页宽 */
-.batch-filter-tag { display: inline-flex; align-items: center; max-width: 100%; min-width: 0; margin-inline-end: 0; }
+.batch-filter-tag { display: inline-flex; align-items: center; height: 32px; max-width: 100%; min-width: 0; margin-inline-end: 0; font-size: var(--fs-body); }
+.batch-filter-tag .anticon-close { flex: none; }
 .batch-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* 页头右上角那组动作。⌘N 也认这个选择器找主按钮，别改名 */
@@ -304,3 +307,11 @@
   }
 }
 
+
+/* 首页卡 / 待分配的「只看：…」标签：在筛选行里，和「负责人 ×」同一排、同高（32px，theme controlHeight）；手机宽同样看得见，过长省略 */
+.proj-card-filter { display: inline-flex; align-items: center; height: 32px; max-width: 100%; margin-inline-end: 0; font-size: var(--fs-body); white-space: nowrap; }
+/* 文字一层可省略的 span，小叉在它外面、不被裁 */
+.proj-card-filter-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.proj-card-filter .anticon-close { flex: none; }
+/* 搜索时看板上方「搜到 N 个项目」 */
+.pipe-found { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); }

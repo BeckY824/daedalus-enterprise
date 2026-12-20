@@ -9,6 +9,7 @@
  * - 通知：notice-sources.ts 主题通知（站内铃铛 + 飞书只推已绑定的、只推标题），不带手机号、不带正文。
  * - 第一版主题不进 AI、导出、全局搜索（那几处都不认这两张表）。
  */
+import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
@@ -23,7 +24,8 @@ import {
 } from "./coach-topic";
 import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
-import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, 删主题的录音文件, type 录音给界面 } from "./coach-rec-db";
+import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./coach-rec-db";
+import { 删主题的录音文件 } from "./coach-rec-read";
 import { 能听原声, 给人看的文字 } from "./coach-rec";
 import { 夹页, 复盘列表每页, type 主题范围, type 主题状态筛, type 复盘主题 } from "@/lib/project/review-tabs";
 
@@ -74,7 +76,7 @@ export type 项目主题们 = {
    * 开关关着 = 没有这一格，页面和原来一样。
    * 可录（PR4）= 录音可用（开关 + 密钥 + ffmpeg 自检）：false 时不出「传录音文件」、待提交卡「提交整理」灰着，已有的草稿照样显示
    */
-  录音?: { 草稿们: 录音给界面[]; 可录: boolean };
+  录音?: { 草稿们: 录音给界面[]; 可录: boolean; /** 录音点评开关被关：只留草稿的「保存 / 删掉」，不能新录（12-08 F-071） */ 已暂停?: boolean };
 };
 
 /** 人的叫法：主业务角色（教练写「销售教练」，兼了总管理的写总管理）。署名不直接用它，见 署名身份 */
@@ -169,7 +171,12 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
     当前节点: p.node,
     待回复数: 们.filter((t) => t.status === "待回复").length,
     冻结: 冻结了(判),
-    ...(能发主题(me, 判, org) && (await 录音点评开着()) ? { 录音: { 草稿们: await 我的录音草稿(me, p.id), 可录: await 录音可用() } } : {}),
+    ...(await (async () => {
+      if (!能发主题(me, 判, org)) return {};
+      if (await 录音点评开着()) return { 录音: { 草稿们: await 我的录音草稿(me, p.id), 可录: await 录音可用() } };
+      const 留着 = await 我的录音草稿(me, p.id);
+      return 留着.length ? { 录音: { 草稿们: 留着, 可录: false, 已暂停: true } } : {};
+    })()),
   };
 }
 
@@ -357,6 +364,7 @@ export async function 删主题(me: 人, topicId: string): Promise<结果> {
  */
 export async function 待回复主题of(userId: string): Promise<{ 条数: number; 最早: { at: string; projectId: string; title: string } | null }> {
   if (!企业版() || !userId) return { 条数: 0, 最早: null };
+  // 待办提醒（要回复的件数），不按起算日截：数 = 要办的件
   const where = { status: "待回复", deletedAt: null, project: { ownerId: userId, pooledAt: null, deletedAt: null } };
   const [条数, 最早] = await Promise.all([
     defaultClient.entCoachTopic.count({ where }),
@@ -380,8 +388,11 @@ export async function 复盘主题of(
   const 每页 = q.每页 ?? 复盘列表每页;
   if (!企业版()) return { 总数: 0, 页: 1, 行: [] };
   const 状态 = q.范围 === "wait" ? "待回复" : q.状态 || undefined;
+  // 数据核算起始时间（E-1372）：议题挂在项目上，按项目建档日截（总数、分页同一份）；没设 = 条件逐字不变。首页「待回复主题」是待办提醒，不截（见 待回复主题of）
+  const 起算 = await 统计起算条件();
   const 行们 = await defaultClient.entCoachTopic.findMany({
     where: {
+      ...(起算 && q.范围 !== "wait" ? { AND: [{ project: 起算 }] } : {}),
       deletedAt: null,
       ...(状态 ? { status: 状态 } : {}),
       ...(q.范围 === "mine"

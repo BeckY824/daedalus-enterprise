@@ -5,7 +5,9 @@ import { Button, Image, Spin, Upload } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { DeleteOutlined, FileOutlined, InboxOutlined, UploadOutlined } from "@ant-design/icons";
 import { 附件上限字节, 图片长边, 是图片, 每条最多, 读大小, 只收图片, 收的类型, 收所有文件, type 附件, type 归属 } from "@/lib/attachment-rules";
-import { 传附件, 归属查询 } from "@/lib/attachment-upload";
+import { 传附件, 归属查询, type 备好的 } from "@/lib/attachment-upload";
+import { 格里查不了话 } from "@/lib/project/attach-retry";
+import { 记下失败, 面板重试前查, type 失败记 } from "@/lib/project/attach-panel-retry";
 import { usePasteUpload, 粘贴标记 } from "@/lib/paste-upload";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
@@ -31,15 +33,19 @@ declare global {
  * 粘贴截图（11-17）：焦点在这块或它所在的弹窗 / 格里时 Ctrl+V / ⌘V，走和点选同一个 传一个（lib/paste-upload.ts）
  * 小标题（设计语言 D5 · M11-b，项目附件）：这一格自己画小标题，「上传」挪到小标题右边；「单个最多 20 MB」由外面整卡写一次，
  *   这里不再每格写；整格能拖进来（和点选同一个 传一个）；空态「还没有附件」不带句号
+ * 行尾（T-0498）：项目附件每一行末尾多摆的小控件（改类型），不给就没有
  * 提示（F-042）：小标题下面一行灰字说这一格放什么（项目方案、合同附件两格），一行放不下省略、悬停看全文
  */
-export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示 }: { 归属: 归属; 只读?: boolean; 能删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
+export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = false, 能删: 能删参 = false, 说明, on个数, 分类, 紧凑 = false, on变了, 小标题, 提示, 行尾, 刷新信号 }: { 刷新信号?: number; 行尾?: (a: 附件) => ReactNode; 归属: 归属; 只读?: boolean; 能删?: boolean; 说明?: string; on个数?: (n: number) => void; 分类?: string | null; 紧凑?: boolean; on变了?: () => void; 小标题?: ReactNode; 提示?: ReactNode }) {
   /**
    * 就地反馈（dt.upload / g.save，不弹顶部提示）：在传的每个文件一行（进度环 → ✓ / 没传上的原因），
    * 读没成、删没成、打不开、自动推进了写在块里一行；几秒后自己收。错 = 红字（role=alert）；常 = 灰字（role=status）
    */
-  const [在传们, set在传们] = useState<{ key: number; 名: string; 态: "传" | "成" | "错"; 错?: string }[]>([]);
+  const [在传们, set在传们] = useState<{ key: number; 名: string; 态: "传" | "成" | "错"; 错?: string; 记?: 失败记 }[]>([]);
   const 传号 = useRef(0);
+  // 项目附件这一格里刚失败过的文件（T-0505）：再传同一个先查上次有没有其实传上；别的挂法（客户、联系人、沟通）不记、不查
+  const 项目号 = "projectId" in 挂在 ? String(挂在.projectId) : null;
+  const 失败们 = useRef<失败记[]>([]);
   const [块话, set块话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 块话计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 说 = useCallback((话: string, 错 = true) => {
@@ -87,6 +93,10 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
     [读, 说, 叫],
   );
 
+  // 外面换了信号（项目附件改类型 / 选类型传完）：只重读列表，不重挂，正在传的进度不丢
+  const 信号起点 = useRef(刷新信号);
+  useEffect(() => { if (刷新信号 !== 信号起点.current) { 信号起点.current = 刷新信号; void 刷新(); } }, [刷新信号, 刷新]);
+
   useEffect(() => {
     let 走了 = false;
     const 序 = ++读序.current;
@@ -106,12 +116,29 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
     set传着((n) => n + 1);
     const key = ++传号.current;
     set在传们((x) => [...x, { key, 名: f.name, 态: "传" }]);
-    const 改行 = (改: { 态: "成" | "错"; 错?: string }) => set在传们((x) => x.map((y) => (y.key === key ? { ...y, ...改 } : y)));
+    const 改行 = (改: { 态: "成" | "错"; 错?: string; 记?: 失败记 }) => set在传们((x) => x.map((y) => (y.key === key ? { ...y, ...改 } : y)));
     // ✓ 停一会儿再收；没传上的那行留着（点 × 收），原因写在行上
     const 收 = () => set在传们((x) => x.filter((y) => y.key !== key));
     try {
-      const r = await 传附件(挂在, f, 分类).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
-      if (!r.ok) return void 改行({ 态: "错", 错: r.error });
+      let 好: 备好的 | undefined;
+      let 记: 失败记 | undefined;
+      let 已在 = false;
+      if (项目号) {
+        const q = await 面板重试前查({ projectId: 项目号, 分类: 分类 ?? null, f, 失败们: 失败们.current });
+        好 = q.好; 记 = q.记; 已在 = q.结果 === "已在";
+        if (q.结果 === "查不了") return void 改行({ 态: "错", 错: 格里查不了话 });
+      }
+      // 上次其实已经存上了：当传成，不再存第二份（列表在这批传完后重读）
+      const r = 已在 ? { ok: true as const, 附件: undefined, 自动推到: undefined } : await 传附件(挂在, f, 分类, null, 好).catch(() => ({ ok: false as const, error: "没传上，请检查网络后再试" }));
+      if (!r.ok) {
+        const 新记 = 项目号 ? await 记下失败(失败们.current, f, 好) : undefined;
+        return void 改行({ 态: "错", 错: r.error, 记: 新记 });
+      }
+      if (记) {
+        失败们.current = 失败们.current.filter((a) => a !== 记);
+        // 同一个文件之前失败留下的红字行不再有意义：收掉（只收这一个文件的；别的文件、别的格的不动）
+        set在传们((x) => x.filter((y) => y.记 !== 记));
+      }
       改行({ 态: "成" });
       setTimeout(收, 1500);
       这批.current.传成++;
@@ -285,6 +312,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
                       <div className="att-missing" data-testid="attachment-missing">文件不在这台电脑上</div>
                     )}
                     <div className="att-pic-name">{a.name}</div>
+                    {行尾?.(a)}
                     {可删 && <删按钮 a={a} 删={删} />}
                   </div>
                 ))}
@@ -298,7 +326,8 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
                   <FileOutlined />
                   <a onClick={() => void 打开(a)} title="用这台电脑上的程序打开">{a.name}</a>
                   {a.有文件 ? <span className="muted">{读大小(a.size)}</span> : <span className="muted" data-testid="attachment-missing">文件不在这台电脑上</span>}
-                  {可删 && <删按钮 a={a} 删={删} />}
+                  {行尾?.(a)}
+                    {可删 && <删按钮 a={a} 删={删} />}
                 </li>
               ))}
             </ul>

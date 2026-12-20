@@ -1,18 +1,47 @@
 /** 操作日志、必填拦截记录按范围取最近 200 条（范围见 log-scope.ts；只读，没有导出） */
 import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
+import { 费用值动作, 读可见费用日志页带扫到 } from "@/lib/project/fee-values";
+import type { 谁 } from "./permissions";
 
 export const 日志取数上限 = 200;
 
-export async function 读操作日志(范围: 日志范围, 看的人?: string) {
-  if (!范围) return [];
-  const 行们 = await prisma.auditLog.findMany({
-    where: 范围.全部 ? {} : { userId: { in: 范围.人们 } },
+/** 看的人：传 谁 对象（设置页）才会筛费用字段改动；只传 id 字符串（老写法）= 范围不是「全部」时一律不带费用字段改动 */
+export async function 读操作日志(范围: 日志范围, 我?: 谁 | string) {
+  return (await 读操作日志页(范围, 我)).行们;
+}
+
+/** 同上，另回「费用字段改动还有更早的」：有 = 最老一条已显示的费用改动的 at / id（界面「加载更早的」按它往前取，见 audit-fee-more-actions.ts） */
+export async function 读操作日志页(范围: 日志范围, 我?: 谁 | string) {
+  if (!范围) return { 行们: [], 更早: null };
+  return 读基(范围, 我);
+}
+
+async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Promise<{ 行们: Awaited<ReturnType<typeof prisma.auditLog.findMany>>; 更早: { at: string; id: string } | null }> {
+  const 看的人 = typeof 我 === "string" ? 我 : 我?.id;
+  const 谁对象 = typeof 我 === "string" ? undefined : 我;
+  // 范围不是「全部」（销售管理）：费用字段改动的摘要带金额和字段名，不在这里一股脑取，下面按「看得到项目金额 + 看得到字段」单独筛了再并进来（筛在取 200 条之前）
+  const 基 = await prisma.auditLog.findMany({
+    // ai_call = 每次调模型一行的用量明细（1214A-09，不给人看、数量大）：不进这份最近 200 条，免得把真正的操作挤出去
+    where: 范围.全部 ? { action: { not: "ai_call" } } : { userId: { in: 范围.人们 }, action: { notIn: ["ai_call", 费用值动作] } },
     orderBy: { at: "desc" },
     take: 日志取数上限,
   });
+  const 费用页 = 范围.全部 || !谁对象 ? null : await 读可见费用日志页带扫到(谁对象, 范围.人们, 日志取数上限);
+  const 费用 = 费用页?.行们 ?? [];
+  const 合 = 费用.length ? [...基, ...费用].sort((a, b) => b.at.getTime() - a.at.getTime() || (a.id < b.id ? 1 : -1)).slice(0, 日志取数上限) : 基;
+  // 更早游标：被 200 条截掉（留下的比取到的少）= 合并后最后一行（后面被截的费用行都比它旧，不能漏）；
+  // 没被截：刚好取满 = 留下来的最老一条；翻到页数上限 = 扫到的那一行（比它新的都看过了）
+  const 费用id = new Set(费用.map((r) => r.id));
+  const 留下 = 合.filter((r) => 费用id.has(r.id));
+  const 最老 = 留下[留下.length - 1];
+  const 被截 = 留下.length < 费用.length;
+  const 末 = 合[合.length - 1];
+  const 更早 = 被截 && 末 ? { at: 末.at.toISOString(), id: 末.id }
+    : 最老 && 费用.length >= 日志取数上限 ? { at: 最老.at.toISOString(), id: 最老.id }
+    : 费用页?.到上限 && 费用页.扫到 ? { at: 费用页.扫到.at.toISOString(), id: 费用页.扫到.id } : null;
   // 能力打分：上级给「我」打的分（含分数）不进我看到的日志，免得本人在交自评之前从日志里看到上级打没打、打了多少（E-1269）
-  return 看的人 ? 行们.filter((r) => !(r.entity === "EntSkillScore" && 是给我的上级分(r.detail, 看的人))) : 行们;
+  return { 行们: 看的人 ? 合.filter((r) => !(r.entity === "EntSkillScore" && 是给我的上级分(r.detail, 看的人))) : 合, 更早 };
 }
 function 是给我的上级分(detail: string | null, 我: string): boolean {
   try {

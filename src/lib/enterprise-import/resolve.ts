@@ -15,6 +15,7 @@ import { 看全部 } from "../team-scope";
 import { 去掉锁定的分配方式, 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, 金额没写标记, 是金额没写标记, type 现场, type 改的批 } from "./apply";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
+import { 不接收的负责人们, 导入落暂停话 } from "../enterprise/receive-pause";
 import { 写不进, 规, type 值表 } from "./values";
 import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -22,6 +23,7 @@ import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
 import { 订单金额锁住 } from "./project-target";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 
 export const 一次最多 = 200;
@@ -228,6 +230,21 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入订单金额已锁话);
           金额没写 = true;
         }
+        // 1215A-06d：新负责人此刻不接收（暂停 / 回收满 / 本人关了）= 同 apply.ts 再导入：负责人不写、其余格照写、记进「没写进去的」，「上次已写」留旧值、指纹记标记（那人恢复后同一份表再导能写进去）
+        if (选 === "采用原系统" && (e === "customer" || e === "lead" || e === "opportunity")) {
+          const 键 = e === "customer" ? "salesOwnerId" : "ownerId";
+          const 种 = 键 in 改动 ? (await 不接收的负责人们([String(改动[键] ?? "")])).get(String(改动[键] ?? "")) : undefined;
+          if (种) {
+            delete 改动[键];
+            delete before[键];
+            if (键 in 上次) 新上次[键] = 上次[键];
+            else delete 新上次[键];
+            await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, `负责人没改：${导入落暂停话(种)}，这一行的负责人仍是原来的`);
+            金额没写 = true;
+          }
+        }
+        // 「多合同」开着、项目已有合同行：采用原系统也不写合同金额 / 币种（金额第二刀 H）
+        if (选 === "采用原系统" && e === "opportunity" && (await 跳过合同格(tx, c.targetId, { 改动, 冲: {}, before, 上次, 新上次 }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)))) 金额没写 = true;
         // 客户分配方式锁定：采用原系统也不写这一格（和再导入同一句说明）
         if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, {}, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
         if (Object.keys(改动).length) {

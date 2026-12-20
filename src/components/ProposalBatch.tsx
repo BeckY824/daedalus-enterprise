@@ -1,9 +1,13 @@
 "use client";
 
+import { 批开始, 批结束 } from "@/lib/not-counted-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
+import { useSwapStore } from "@/components/swap-store";
+import { 批能确认, 行标 } from "@/lib/swap-state";
+import SwapBar from "@/components/SwapBar";
 import ProposalCard, { 自动分整句, type 卡况, type 卡句柄 } from "@/components/ProposalCard";
 import Shortcut from "@/components/Shortcut";
 import { describeProposal, 可改字段表, type Proposal } from "@/lib/agent/proposals";
@@ -23,9 +27,11 @@ import { useMotionTheme } from "@/components/MotionTheme";
  *
  * 卡片一直挂着（收起时只是藏起来）：草稿里改过的字段、记号恢复的状态都在卡里，卸掉就丢了。
  */
-export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截图 }: {
+export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截图, 自动确认卡id }: {
   proposals: Proposal[];
   记号前缀: string;
+  /** 首页粘贴直写认出的那一张跟进卡的 id：只有它自己点确认，同一轮的待办卡等人点（和单卡时一样，按卡 id 认） */
+  自动确认卡id?: string;
   报?: (id: string, 况: 卡况) => void;
   /** 这一问带的截图原件（11-18）：只有一张新线索卡时交给它（几张新线索卡分不清截图是谁的，不猜） */
   对话截图?: File[];
@@ -33,6 +39,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const b = useBusiness();
   /** 上一次「确认」里没写进去的项数：清单头下面就地说一句 */
   const [没写, set没写] = useState(0);
+  const [跳过, set跳过] = useState(0);
   const { 曲线, 时长 } = useMotionTheme();
   const 字段表 = 可改字段表(b);
   const 记号 = useCallback((p: Proposal) => `${记号前缀}:${p.id}`, [记号前缀]);
@@ -60,7 +67,11 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     if (h) 句柄们.current.set(id, h);
     else 句柄们.current.delete(id);
   }, []);
-  const 批 = useMemo(() => ({ 交句柄 }), [交句柄]);
+  /* 同一位客户的卡一起换（T-0411）：换人状态收成一份（lib/swap-state），这里只发事件、读状态 */
+  const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId, 写: 建议结果(记号(p)) ?? undefined })), [proposals, 记号]));
+  const { 状态: 换状态 } = 库;
+  const 已占客户 = useRef(new Set<string>());
+  const 批 = useMemo(() => ({ 交句柄, 同换: 库, 已占客户 }), [交句柄, 库]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);
@@ -73,22 +84,26 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const 选中 = 待.filter((p) => 勾.has(p.id));
   const 选中缺 = 选中.filter((p) => !况(p)?.能确认);
   const 选中后果 = 选中.filter((p) => 况(p)?.后果);
-  const 能确认 = !忙 && 选中.length > 0 && 选中缺.length === 0;
+  const 能确认 = !忙 && 批能确认(换状态, 选中.map((p) => p.id)) && 选中缺.length === 0;
   const 可撤 = 写了.filter((p) => 况(p)?.能撤);
 
   async function 确认() {
     if (!能确认) return;
     const 这批 = 选中.slice();
     set忙("写入");
+    批开始(); // 这批里不算有效的沟通攒着，写完一起弹一次（T-0460）
     /** 按 提交() 的返回值认失败的那几张：渲染时的状态这会儿还没更新，靠不住 */
     const 败: string[] = [];
+    const 跳: string[] = []; // 人在卡上取消了（如终止确认点「再想想」）：不算没写进去
     try {
       // 逐张、按顺序：每张走它自己的 applyProposal，服务端每张各判一次权限
       for (const p of 这批) {
         const h = 句柄们.current.get(p.id);
         let 成 = false;
         try {
-          成 = !!h && (await h.提交());
+          const 果 = h ? await h.提交() : false;
+          if (果 === "跳过") { 跳.push(p.id); continue; }
+          成 = !!果;
         } catch {
           成 = false; // 卡片自己已经接住并写了原因；这里兜底，后面的卡照样往下走
         }
@@ -96,11 +111,13 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       }
     } finally {
       set忙(null);
+      批结束();
     }
     // 没勾的不动：留着待确认，人可以接着勾、接着确认；只有点「全部忽略」才算忽略
-    set展开(new Set(败));
+    set展开(new Set([...败, ...跳]));
     // 没写进去的几项：清单头下面就地写一句，原因各写在卡上（原型 g.notice：不弹顶部提示）
     set没写(败.length);
+    set跳过(跳.length);
   }
 
   async function 撤销() {
@@ -126,7 +143,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   if (在.length === 0) return null;
   const 有写 = 写了.length > 0;
   const 有待 = 待.length > 0;
-  const 已写摘要 = 写了.map((p) => describeProposal(p, b.customer, 字段表, b)).join("；");
+  const 已写摘要 = 写了.map((p) => 况(p)?.结果话 ?? describeProposal(p, b.customer, 字段表, b)).join("；");
 
   /* 待确认和写完两种样子用同一棵树：卡片挂在同一个位置上，换样子时不重挂（重挂会丢掉卡里刚建的那些记号） */
   return (
@@ -165,15 +182,23 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
           <span className="pbat-h-t">待确认 {待.length} 项</span>
         </div>
       )}
+      {有待 && <SwapBar 同换={库} />}
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
           {没写} 项没写进去，原因写在卡上
         </div>
       )}
+      {跳过 > 0 && 有待 && (
+        <div className="prop-err" role="status">
+          {跳过} 项已跳过（取消了终止，没写）
+        </div>
+      )}
       {proposals.map((p, i) => {
         const c = 况(p);
         const 已写 = c?.状态 === "done";
-        const 摘要 = describeProposal(p, b.customer, 字段表, b);
+        // 换人后摘要里的客户名跟标签、实际写入的是同一位（行标取状态里那位的名字）
+        const 现名 = 行标(换状态, p.id).文?.split(" · ")[0];
+        const 摘要 = describeProposal(现名 && "customerName" in p ? ({ ...p, customerName: 现名 } as Proposal) : p, b.customer, 字段表, b);
         const 开 = 展开.has(p.id);
         /* 写进去的那几张收在「已写入 N 项」那一行里，点「逐项看」才露回执；待确认的照常一行一项 */
         return (
@@ -196,6 +221,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
                 <span className="pbat-n" title={p.reason ? `${摘要}\n${p.reason}` : 摘要}>
                   {摘要}
                 </span>
+                {(() => { const 标 = 行标(换状态, p.id); return 标.文 !== undefined && <span className="pbat-tag" data-testid="pbat-who">{标.没核对重名 ? `${标.文 || (p as { customerName?: string }).customerName || "这位客户"} · 没核对重名` : 标.文}</span>; })()}
                 {c?.后果 && <span className="pbat-tag pbat-tag-warn">确认后自动分出去</span>}
                 {c?.不可撤销 && <span className="pbat-tag pbat-tag-warn">不可撤销</span>}
                 {c && !c.能确认 && c.缺 && (
@@ -222,7 +248,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
               </div>
             )}
             <div className="pbat-card" hidden={已写 ? !看回执 : !开}>
-              <ProposalCard proposal={p} 记号={记号(p)} 报={收况} 批={批} {...(p.kind === "add_lead" && 只一张新线索 ? { 对话截图 } : {})} />
+              <ProposalCard proposal={p} 记号={记号(p)} 报={收况} 批={批} 自动确认={!!自动确认卡id && 自动确认卡id === p.id && p.kind === "add_followup"} {...(p.kind === "add_lead" && 只一张新线索 ? { 对话截图 } : {})} />
             </div>
           </div>
         );

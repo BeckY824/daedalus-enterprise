@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -21,12 +21,16 @@ const 线撤框 = dynamic(() => import("./HandoverLineWithdrawDialog"));
  * 发起人、总管理在「我发起的」里能撤回、改接手人。
  * 没有待确认的交接 = 什么都不显示（不是企业版的页面根本不放这个组件）
  */
-export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 我, 待交接概况 }: {
+export default function HandoverPending({ 等我确认, 我发起的, 候选 = [], 暂停话们, 我, 待交接概况, 取候选 }: {
   /** 和页头角标、离职交接页同一份口径（lib/enterprise/handover-count.ts）；没有待交接客户（接手人、普通销售）就不给，横幅照旧只写这几笔涉及几位 */
   待交接概况?: 待交接口径;
   等我确认: 交接行[]; 我发起的: 交接行[];
   /** 改接手人的下拉（X-46 ⑥）：同转让的负责人候选，服务端再挡一遍 */
   候选?: { id: string; name: string }[]; 我?: string;
+  /** 被管理员暂停接收的人 → 原因：改接手人下拉里置灰写原因（服务端另拦，T-0384）；只含候选里有的 */
+  暂停话们?: Record<string, string>;
+  /** 改接手人下拉只列同一条业务线的人（T-0444）：点「改接手人」才调，服务端按这笔真会换人的客户 / 项目算好；不给 = 不筛（只在单测里） */
+  取候选?: (id: string) => Promise<{ ok: true; 可选: string[] | null; 话: string | null } | { ok: false; error: string }>;
 }) {
   const router = useRouter();
   const [忙, set忙] = useState<string | null>(null);
@@ -40,6 +44,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
   const [改, set改] = useState<交接行 | null>(null);
   const [新, set新] = useState<string | undefined>();
   const [改错, set改错] = useState("");
+  /** 改接手人下拉的同线名单：null = 不筛（还没取到 / 没给取法）；取失败按空名单处理（服务端写入也会拦，不放人进来） */
+  const [同线, set同线] = useState<{ 可选: string[] | null; 话: string | null; 载入: boolean }>({ 可选: null, 话: null, 载入: false });
+  const 第几次 = useRef(0); // 先点甲单、关掉又点乙单：甲单晚到的名单不盖乙单的
   const [面板开, set面板开] = useState(false);
   const [展开名单, set展开名单] = useState<Set<string>>(() => new Set());
   /** 条线总管理撤回本线同事发起的待生效交接：开框填理由（P-转-59），理由空时「撤回」灰 */
@@ -71,6 +78,20 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
       set忙(null);
       router.refresh();
     }
+  }
+
+  function 开改(h: 交接行) {
+    set新(undefined);
+    set改(h);
+    set改错("");
+    if (!取候选) return set同线({ 可选: null, 话: null, 载入: false });
+    set同线({ 可选: [], 话: null, 载入: true });
+    const 这次 = ++第几次.current;
+    const 收 = (x: typeof 同线) => { if (这次 === 第几次.current) set同线(x); };
+    取候选(h.id).then(
+      (r) => 收(r.ok ? { 可选: r.可选, 话: r.话, 载入: false } : { 可选: [], 话: r.error, 载入: false }),
+      () => 收({ 可选: [], 话: "没取到可选的人，刷新再试", 载入: false }),
+    );
   }
 
   async function 改成() {
@@ -138,7 +159,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
               <span className="cu-ho-who">{`「${h.发起人}」→ 你`}</span>
               {名单(h)}
               <span className="cu-ho-desc">
-                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? 范围(h, true) : h.reason ? `转让原因：${h.reason}` : ""}
+                {是申请(h) ? "申请移交，你接受后才生效" : h.kind === "离职" ? `${范围(h, true)}${h.reason ? `（${h.reason}）` : ""}` : h.reason ? `转让原因：${h.reason}` : ""}
               </span>
               {接了.has(h.id) ? <span className="cu-ho-done cu-ho-acts" role="status">✓ {是申请(h) ? "已接受" : "已接手"}</span> : <span className="sc-bar-act cu-ho-acts">
                 <Button size="small" type="primary" loading={忙 === h.id} onClick={() => void 办(h, "确认")}>{是申请(h) ? "接受" : "确认接手"}</Button>
@@ -176,7 +197,7 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
                 {h.kind === "离职" ? `${范围(h)}，` : ""}{`待「${h.给}」确认`}{是申请(h) ? "，确认前仍在原负责人名下" : ""}
               </span>
               <span className="sc-bar-act cu-ho-acts">
-                {h.我能改接手人 ? <SchemeAct disabled={忙 === h.id} onClick={() => { set新(undefined); set改(h); }}>改接手人</SchemeAct> : null}
+                {h.我能改接手人 ? <SchemeAct disabled={忙 === h.id} onClick={() => 开改(h)}>改接手人</SchemeAct> : null}
                 {h.我能撤回 && h.要理由 ? (
                   <SchemeAct disabled={忙 === h.id} onClick={() => { set线撤(h); }}>撤回</SchemeAct>
                 ) : h.我能撤回 ? (
@@ -203,8 +224,9 @@ export default function HandoverPending({ 等我确认, 我发起的, 候选 = [
       <Modal open={!!改} title="改接手人" okText="改" cancelText="取消" onCancel={() => { set改(null); set改错(""); }} onOk={改成}
         okButtonProps={{ disabled: !新, loading: !!改 && 忙 === 改.id }} destroyOnHidden>
         <p>{改?.kind === "离职" ? "这笔离职交接" : "移交申请"}改给另一位，等新接手人确认；原接手人「{改?.给}」不用再确认。</p>
-        <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="选新接手人" value={新} onChange={set新}
-          options={候选.filter((u) => u.id !== 改?.接手人id && (改?.kind === "离职" || u.id !== 我)).map((u) => ({ value: u.id, label: u.name }))} />
+        <Select showSearch optionFilterProp="label" style={{ width: "100%" }} placeholder="选新接手人" value={新} onChange={set新} loading={同线.载入}
+          options={候选.filter((u) => u.id !== 改?.接手人id && (改?.kind === "离职" || u.id !== 我) && (!同线.可选 || 同线.可选.includes(u.id))).map((u) => (暂停话们?.[u.id] ? { value: u.id, label: `${u.name}（${暂停话们[u.id]}）`, disabled: true } : { value: u.id, label: u.name }))} />
+        {同线.话 && !同线.载入 && 同线.可选?.length === 0 && <div className="csq-err" role="alert" data-testid="cu-ho-pick-none">{同线.话}</div>}
         {改错 && <div className="csq-err" role="alert">{改错}</div>}
       </Modal>
     </div>

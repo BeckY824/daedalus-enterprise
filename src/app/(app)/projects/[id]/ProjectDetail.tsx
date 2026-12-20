@@ -38,11 +38,11 @@ import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { InitiatorSelect, useFollowHabit, useFollowInitiators, useFollowMethods, 默认沟通方式, 默认发起主体 } from "@/components/FollowMethodSelect";
 import { 对得上的方式, 方式对类型 } from "@/lib/follow-method";
 import { 外贸精简 } from "@/lib/business-config";
-import { 金额, 合计文字, 按币种合计, 默认币种 } from "@/lib/currency";
+import { 默认币种 } from "@/lib/currency";
 import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止结局, 下一步, 节点序号, 节点总数of, 原因上限, 要写原因, 字典of, 结局叫法, 是交付, 团队版字典, type 位置, type 阶段字典 } from "@/lib/project/nodes";
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
+import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
 import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
@@ -56,7 +56,7 @@ import { 历史待补详情提示 } from "@/lib/project/import-history";
 import GiveUpBanner from "./GiveUpBanner";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./detail-note";
-import { FoldSplit, ProjectFold, 模块钮色, 连体箭头, 计数题 } from "./ProjectFold";
+import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
 import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
@@ -81,26 +81,25 @@ import ReplyWindowInput, { type 回复两格 } from "@/components/ReplyWindowInp
 import { 定时时刻格 } from "@/components/ScheduleAssignInput";
 import { 改定时分配, 取消定时分配, 定时分配现在分 } from "../../leads/schedule-actions";
 import { 指定回复文字, 北京墙钟转时刻, 回复晚于回收, 短时刻, 客户在谁名下话 } from "@/lib/project/time-fields";
-import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
+import type { 关着可开票格 } from "@/lib/project/invoice-closed"; import { 成交需求上限, 详细地址上限, 详细地址提示, 项目区域, 项目地址尾, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 待核角标字, 待核角标说明 } from "@/lib/project/amount-pending-words";
-import { 已开票撤回天数, 不能标已开票话, type 已开票格, type 已开票记录 } from "@/lib/project/invoiced-words";
+import { 已开票撤回天数, type 已开票格 } from "@/lib/project/invoiced-words";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 默认运输中, 种子下拉, 状态名, type 状态下拉行 } from "@/lib/project/proj-fields";
 import { 备注上限 } from "@/lib/project/wizard";
-import { 文字格改动, 沟通正文改动, type 钱格值 } from "@/lib/project/inline-edit";
+import { 文字格改动, 沟通正文改动 } from "@/lib/project/inline-edit";
 import ProjectInlineField, { type 编辑器参数 } from "./ProjectInlineField";
-import { 钱编辑器, 钱格存法, 费编辑器 } from "./money-cell";
+import { 钱格存法 } from "./money-cell";
+import ProjectAmountCard, { 摆金额总览卡, 预计成交行, 钱组行, 回款行, 已开票行 } from "./ProjectAmountCard";
 import { 折叠合同与财务 } from "@/lib/project/money-fold";
-import ProjectSettle from "./ProjectSettle";
-import { 底价名, 预计金额名, 预计金额置灰原因 } from "@/lib/project/settle-names";
+import { 底价名 } from "@/lib/project/settle-names";
 import type { 结算格 } from "@/lib/project/settle-view";
-import { 可开票金额, 可开票币种 } from "@/lib/project/invoice-amount";
 import { 项目沟通预填, 沟通时间格式, 下一步文字上限 } from "@/lib/project/project-fields";
 import { 补默认钟点, 选择器取值 } from "@/lib/project/next-step-time";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点, 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -116,6 +115,10 @@ import type { 项目主题们 } from "@/lib/enterprise/coach-topic-db";
 import CoachTopics, { StartReviewButton } from "./CoachTopics";
 import PaneToggle from "@/components/PaneToggle";
 import BackToList from "@/components/BackToList";
+import { ProjectContractsCard, 合同卡落点 } from "./ProjectContractsCard";
+import { ProjectInvoiceCard, 发票卡落点 } from "./ProjectInvoiceCard";
+import type { 凭证卡数据 } from "@/lib/project/proof-card";
+import type { 合同卡数据 } from "@/lib/project/contract-card";
 import { ProjectAttachmentsCard, ProjectPaymentsCard, ProjectProfileCard, type 沟通附件组, type 项目画像 } from "./ProjectExtras";
 import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏接手前 } from "@/lib/project/detail-search";
 import type { 回款 } from "@/lib/project/payment-db";
@@ -172,7 +175,7 @@ export type 项目详情 = {
   /** 在公海里、最近一次是我放回的（load.ts）；老调用方没给当不是 */
   放回的是我?: boolean;
   /** 服务端读的 企业版()：放回公海的说法跟着它走 */
-  企业版: boolean;
+  企业版: boolean; /** 隔级只看：沟通正文不给（空了写「沟通内容不可见」，不写「还没有沟通」） */ 沟通被遮?: boolean;
   /** 能删这个项目：企业版系统管理员或负责人本人（销售、销管、渠运，V3.5.1；进回收站），别的版本 = 能改 */
   能删?: boolean;
   /** 摆不摆「换客户」（合并客户第一批，11-25）：企业版、看得到客户、客户负责人本人（能删客户的角色）或系统管理员；拦不拦在预览里说 */
@@ -266,7 +269,7 @@ export type 项目详情 = {
   /** 企业版业务线（内贸 / 外贸 / 暂不分配，老项目可能是 null）：只给编辑框用；不是企业版不传 */
   bizLine?: string | null;
   /** 企业版需求描述（10-31 前叫成交需求）、合同金额 + 币种、定金金额 + 币种（迁移 097）；不是企业版不传 */
-  成交钱?: 项目成交钱;
+  成交钱?: 项目成交钱 & { 关着可开票?: 关着可开票格 }; // 关着可开票：「财务管理」关着时服务端算好的可开票金额格（invoice-closed.ts）
   /** 财务手改的可开票金额（E-628）：空 = 按公式算 */
   可开票手改?: number | null;
   /**
@@ -311,6 +314,8 @@ export type 项目详情 = {
   acceptancePassed: boolean; acceptancePassedBy: string | null; acceptancePassedAt: string | null;
   /** 企业版「已开票」（12-15 第三批，lib/project/invoiced.ts）：不是企业版不传。能勾 / 取消不给 由服务端算，点了服务端再判 */
   已开票?: 已开票格;
+  /** 去勾选能力开关开着才传（金额第二刀 F）：居间费 / 其他费用摆不摆、扣不扣；不传 = 都摆都扣 */
+  费用显?: { 居间费: boolean; 其他费用: boolean };
   /** 企业版「结算」（金额第一刀·界面，lib/project/settle-card.ts）：「财务管理」关着 / 创建人只读视图不传；订单 = false 时只带开关，给底价、预计成交金额改叫法用 */
   结算?: 结算格;
   /** 企业版「金额待核」（E-658 二，lib/project/amount-pending.ts）：不是企业版不传。待核 = 角标；能切 = 系统管理员才给，服务端再判 */
@@ -337,7 +342,9 @@ export type 项目详情 = {
     /** 改过（操作日志里有「改了沟通」）：行上标「已修改」 */
     已修改?: boolean;
     /** 有效沟通二期（P-沟通-16）：判成无效，行上标「未计入」 */
-    未计入?: 无效沟通原因 }[];
+    未计入?: 无效沟通原因;
+    /** AI 复核后改判有效（T-0532）：行上挂「AI 复核」小标 */
+    AI算有效?: boolean }[];
   members: 组员[];
   /** 企业版提成卡：不是企业版、我看不了（不是组长 / 组员 / 管理员 / 上级）= null，卡片不出 */
   提成: 提成卡 | null;
@@ -353,18 +360,17 @@ export type 项目详情 = {
   项目附件?: { 合同: number; 方案: number; 验收报告?: number; 其它: number; 只读: boolean };
   /** 企业版项目回款（10-31，迁移 100）：一笔一行；项目卡上写「当前回款」= 按币种加 */
   回款们?: 回款[];
+  /** 金额第二刀 C：回款卡上能不能手填 / 补汇率（财务名单、系统管理员；财务管理关着不传） */
+  回款汇率能改?: boolean;
+  /** 多合同开着且有权看合同金额才有（金额第二刀 H，lib/project/contract-card-db.ts）；关着不传 */
+  合同卡?: 合同卡数据;
+  /** 金额第二刀 B2：发票卡 + 回款凭证 / 确认（凭证开着且有权看合同金额才有；关着不传） */
+  凭证卡?: 凭证卡数据;
+  撤销确认入口?: string[]; // 凭证关着、财务管理开着时，系统管理员能撤销的已确认回款 id（没有就不传）
 };
 
 /** 项目卡「线索验证」结果的颜色（11-01 六个叫法） */
 const 行样: React.CSSProperties = { display: "flex", gap: 12, alignItems: "center", marginBottom: 8, minWidth: 0 };
-/** 「已开票」那一格后面的「谁 · 何时 / 未开票」灰字（行内样式闸门：用模块常量） */
-const 开票人样: React.CSSProperties = { color: "var(--text-muted)" };
-/** 已开票变更记录一条：「何时 谁 标为已开票（负责人 X；原来 Y 何时 勾的）」 */
-const 开票记录字 = (r: 已开票记录) => `${fmtDateTime(r.何时)} ${r.谁} ${r.文}${r.因.length ? `（${r.因.join("；")}）` : ""}`;
-/** 「已开票」后面那句：勾了写谁 · 何时，没勾写「未开票」 */
-const 开票字 = (g: 已开票格) => (g.勾了 ? [g.谁 ?? "已不在的成员", g.何时 ? fmtDateTime(g.何时) : null].filter(Boolean).join(" · ") : "未开票");
-/** 订单阶段预计成交金额置灰（金额第一刀·界面）：灰字、不可点，原因在悬停 */
-const 订单预计灰样: React.CSSProperties = { color: "var(--text-muted)" };
 /** 详情页顶上提示条和下面隔开（行内样式闸门：新加的提示条用模块常量） */
 const 提示条下距: React.CSSProperties = { marginBottom: 16 };
 /** 指定分配时间那一行（11-17）：窄宽度折行；写在组件外，行内样式只减不增（tests/inline-style-cap.test.ts） */
@@ -476,16 +482,6 @@ const 待填 = (名: string) => <span style={{ color: "var(--empty-fg)" }} title
 /** 这个进程配了必填、还没填的那几格：同样写「—」，悬停写「必填：X，填齐后自动往前推」（10-31 原来写「占位确认」四个字，11-01 会议改成一律 —） */
 const 占位确认 = (名: string) => <span style={{ color: "var(--empty-fg)" }} title={`必填：${名}，填齐后自动往前推`} data-empty={名} data-required="">{空值符}</span>;
 
-/**
- * 设计语言 D5 · M10-b：金额不用省略号截断——几种币用「 · 」连，放不下就在「 · 」处换到下一行，每段数字本身不拆（.proj-money-seg nowrap）
- */
-function 钱字(话: string) {
-  return (
-    <span className="proj-money">
-      {话.split(" · ").map((段, i) => <Fragment key={i}>{i > 0 && " · "}<span className="proj-money-seg">{段}</span></Fragment>)}
-    </span>
-  );
-}
 const 空色样: React.CSSProperties = { color: "var(--empty-fg)" };
 /** 联系人那一格（D5 · M10-a）：名字没填的「—」和别的空值同一个色（原来墨色），职位照写 */
 function 联系人字(c: { name: string | null; position?: string | null }) {
@@ -524,7 +520,7 @@ function 公海告示话(p: Pick<项目详情, "能领取" | "领取不给" | "�
   if (p.能领取) return "领取了你就是负责人，可以接着推进程";
   if (p.领取不给 === 原负责人不能领回提示) return `你是原负责人，${原负责人不能领回提示}，等同事领取`;
   if (p.领取不给) return p.领取不给;
-  return p.放回的是我 ? "是你放回去的，等同事领取" : "你的账号不能领公海项目，等能领的同事领取";
+  return p.放回的是我 ? "是你放回去的，等同事领取" : "你的账号不能领公海项目，请找销售或销售管理领取";
 }
 
 function 进公海说法(进: 项目详情["进公海"], 原负责人: string): string {
@@ -560,8 +556,8 @@ const 提成落点 = "project-commission-fold";
 /**
  * 弹框里一格的标签（D4 · M7-b / M9-a）：* 在前、说明挪到格子下面（fm-help）
  */
-function 格标签({ 名, 必填 }: { 名: string; 必填?: boolean }) {
-  return <div className="fm-label">{必填 && <span className="fm-req" aria-hidden>*</span>}{名}</div>;
+function 格标签({ 名, 必填, 标 }: { 名: string; 必填?: boolean; 标?: React.ReactNode }) {
+  return <div className={标 ? "fm-label draft-tag-item" : "fm-label"}>{必填 && <span className="fm-req" aria-hidden>*</span>}{名}{标}</div>;
 }
 /** 必填键 → 右栏就地改那一格的名字（ProjectInlineField 名），一样的不列 */
 const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 预计成交日期: "预计成交", 项目所在地: "区域" };
@@ -762,8 +758,8 @@ export default function ProjectDetail({
   const 框错 = 框错原 && 框错原.框 === 开着的框 ? 框错原.话 : null;
   const 框报错 = { 报错: (话: string | null) => set框错原(话 ? { 框: 开着的框, 话 } : null) };
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
-  const [沟通开, set沟通开] = useState(true);
-  const [卡点开, set卡点开] = useState(false);
+  const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
+  const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
   const [搜, set搜] = useState("");
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
   const [看全部沟通, set看全部沟通] = useState(false);
@@ -790,7 +786,7 @@ export default function ProjectDetail({
   const 可改 = 能改 && !p.pooled;
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
   const 改不了话 = p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
-  const 不能改 = p.pooled ? "这个项目在线索公海里，领取了才能改" : 能改 ? undefined : 改不了话;
+  const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
   const 节点可改 = p.能改节点 && !p.pooled;
   const 节点不能改 = p.能改节点 ? (p.pooled ? 不能改 : undefined) : 不能改;
   // 企业版：线索阶段线索验证的必填项还没填齐（没配就看需求状态），推不过「线索验证」（服务端 lib/project/stage-gates.ts 同一条）
@@ -812,7 +808,7 @@ export default function ProjectDetail({
   // 往前推另外的关：直属上级才推（p.不给推）、线索验证缺有效沟通
   const 往前不了 = p.不给推 ?? (卡有效沟通 ? 缺有效沟通话! : undefined);
   // 配了必填：缺着必填谁都不能往前推（客户 11-19 定稿，全员统一）；填齐了（占位值不算）照样能推（M-节点-05/09）
-  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.成交钱.brokerFee, 其他费用: p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
+  const 折钱 = !!p.成交钱 && 折叠合同与财务({ 定金: p.成交钱.depositAmount, 合同: p.成交钱.contractAmount, 居间费: p.费用显?.居间费 === false ? null : p.成交钱.brokerFee, 其他费用: p.费用显?.其他费用 === false ? null : p.成交钱.otherFee, 可开票手改: p.可开票手改, 本节点必填: [...(p.必填?.配了 ?? []), ...(p.必填?.还差 ?? [])] });
   const 缺必填 = p.必填?.还差.length ? `还差必填：${p.必填.还差.map(必填叫法).join("、")}；补齐再推` : undefined;
   const 推不了 = 动不了 ?? 往前不了 ?? 缺必填
     ?? (下 ? undefined : p.result ? "先改回某个进程再往前推" : "这是最后一个进程了，接下来点结局");
@@ -872,8 +868,9 @@ export default function ProjectDetail({
         // 企业版节点必填：这次保存把必填填齐了，项目自动往前推了几步
         const 推 = r.自动推到?.length ? `必填齐了，自动推进到 ${r.自动推到.join(" → ")}` : null;
         // 成了但有一句要说的（改项目沟通 下一步没同步）：用提醒调，不当「成了」一闪而过
-        if (r.提示) 就地.warning([成了, 推, r.提示].filter(Boolean).join("；"));
-        else if (成了 || 推) 就地.success([成了, 推].filter(Boolean).join("；"));
+        const 话 = r.成了话 ?? 成了;
+        if (r.提示) 就地.warning([话, 推, r.提示].filter(Boolean).join("；"));
+        else if (话 || 推) 就地.success([话, 推].filter(Boolean).join("；"));
         router.refresh();
       }
       return r.ok;
@@ -966,11 +963,25 @@ export default function ProjectDetail({
    * 判无效（dt.invalid，P-界面-42）：一个后果框——后果分条、无效原因点选（字典 invalid，「其他」原地写、必填），
    * 不再先问一道「终止进程？」。服务端按 选的原因("invalid") 核，挡了原因写在框里、框不关
    */
+  /** 线索在潜客培育 / 线索验证里判无效或终止（销售建的当场结束，其余不直接结束、送复核）（F-079 / E-1290；服务端 lead-verify-terminate.ts 判，这里只改话） */
+  const 送复核后果 = (叫: string, 进程: string) => {
+    const 给 = p.线索验证?.终止送复核;
+    if (!给) return null;
+    if (给 === "直接结束") return [
+      { 标: "会发生" as const, 话: `按判无效处理：项目停在「${叫}」，到此结束；销售自己建的，判了就结束，不用别人审核`, 级: "警" as const },
+      { 标: "能改回" as const, 话: "以后可用「改回进程」捡回来" },
+    ];
+    const 谁 = 给 === "市场复核" ? "市场复核" : "管理员最终确认";
+    return [
+      { 标: "会发生" as const, 话: `送${谁}；${谁}也判无效才结束（落到「${叫}」），在这之前项目留在「${进程}」`, 级: "警" as const },
+      { 标: "能改回" as const, 话: `${谁}判有效，回到「${进程}」继续跟；等的时候可以撤回验证` },
+    ];
+  };
   const 判无效 = async (到: 位置, 终止: boolean) => {
     const 叫 = 结局叫法("线索流失", 字典);
     await 问后果({
       题: `判「${显项目名}」无效`,
-      后果: [
+      后果: 送复核后果(叫, 位.进程) ?? [
         { 标: "会发生", 话: `项目停在「${叫}」，到此结束`, 级: "警" },
         { 标: "能改回", 话: "以后可用「改回进程」捡回来" },
       ],
@@ -980,6 +991,7 @@ export default function ProjectDetail({
       做: async (因, 凭证id) => {
         const r = await (终止 ? 终止项目进程(p.id, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }) : 改项目节点(p.id, 到, { 无效原因: 因 ?? null, ...(凭证id ? { 凭证: 凭证id } : {}) }));
         if (!r.ok) return r;
+        if ("成了话" in r && r.成了话) 就地.success(r.成了话);
         router.refresh();
       },
     });
@@ -1028,6 +1040,8 @@ export default function ProjectDetail({
     两边合成一份去重，判「有效」也要的打 •
   */
   const 节点缺 = p.必填 && !p.result ? p.必填.还差 : [];
+  // 停在潜客培育、没在等复核：销售没有「待判定」的事（判无效 / 终止都留在线索验证那一行的入口），不提示「等你判定」也不亮「去处理」；等复核、收到复核结果（待 有值）照常
+  const 潜客没等复核 = !!p.线索验证?.潜客 && !p.线索验证.待;
   const 显示验证缺 = 卡有效沟通 && !p.线索验证?.我能 && !(p.必填 && p.node === 有效线索节点);
   const 叫法到键 = (叫: string) => 必填项们.find((x) => 必填叫法(x.key) === 叫)?.key ?? 叫;
   const 缺项们: { 键: string; 叫: string; 判有效: boolean }[] = [];
@@ -1189,6 +1203,7 @@ export default function ProjectDetail({
     // 判无效一个框写清后果和原因，不再先问「终止进程？」（dt.invalid）
     if (终止到 === "线索流失" && p.原因选项.无效.length > 0) return void 判无效({ phase: p.phase, node: p.node, result: 终止到 }, true);
     const 叫 = 结局叫法(终止到, 字典);
+    const 送 = 终止到 === "线索流失" ? 送复核后果(叫, 位.进程) : null;
     void 问后果({
       题: "终止进程？",
       后果: 终止到 === "异常状态"
@@ -1197,6 +1212,7 @@ export default function ProjectDetail({
           { 标: "之后", 话: "下一步选异常类别" },
           { 标: "能改回", 话: "处理好了把进程改回去就恢复" },
         ]
+        : 送 ? [送[0], { 标: "之后" as const, 话: "下一步写原因" }, 送[1]]
         : [
           { 标: "会发生", 话: `项目停在「${位.阶段}·${位.进程}」，落到「${叫}」、到此结束`, 级: "警" },
           { 标: "之后", 话: "下一步写原因" },
@@ -1432,7 +1448,7 @@ export default function ProjectDetail({
         />
       )}
       {/* 线索验证 11-01 挪到项目卡「线索验证」那一行的弹窗里；轮到我判时这里留一句，点了一样开那个框 */}
-      {p.线索验证?.我能 && (
+      {p.线索验证?.我能 && !潜客没等复核 && (
         <div style={{ marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }} data-testid="lead-verify-nudge">
           <span style={{ color: "var(--text-muted)" }}>{p.线索验证.待 ? "这条线索轮到你处理" : "这条线索等你判定"}</span>
           <Button size="small" onClick={() => set验证开着(true)}>打开线索验证</Button>
@@ -1505,6 +1521,22 @@ export default function ProjectDetail({
   ) : null;
   /** 嵌在客户页：项目资料只显已填（OnlyFilled.tsx）；独立项目页照旧全摆 */
   const 卡内包 = 嵌入 ? 只显已填 : Fragment;
+  // 项目金额总览卡（1217A-179）：「财务管理」开着才摆，把金额行收到一张卡里；关着时这些行还在原位置（行函数两边共用，逻辑在 ProjectAmountCard.tsx）
+  const 卡开 = 摆金额总览卡(p);
+  const 金额格 = { p, 资料行, 键, 字段能改, 存钱格, 待填, 占位确认, 忙, 问已开票, 全见入口: !!嵌入 && !嵌入.进程变更卡, 折钱, 钱展开, set钱展开, 结算请求 };
+  const 金额核实行 = !p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
+    <div {...资料行()} data-testid="proj-amount-pending">
+      <span {...键}>金额核实</span>
+      {p.金额待核.待核
+        ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
+        : <span className="proj-one">—</span>}
+      {p.金额待核.能切 && (
+        <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
+          {p.金额待核.待核 ? "取消待核" : "标为待核"}
+        </Button>
+      )}
+    </div>
+  );
   const 项目卡 = (
     <Card
       // 设计语言 D5 · M10：行距 34、悬停整行浅底 + 行尾铅笔、改的时候标签顶对齐、卡头图标点击区 28 / 44（globals.css .proj-info）
@@ -1537,7 +1569,7 @@ export default function ProjectDetail({
           <Button type="text" size="small" style={{ paddingInline: 4, marginInlineStart: -4, height: "auto" }} onClick={() => set验证开着(true)} aria-label={`线索验证：${p.线索验证.叫法}，点开查看和操作`} data-testid="lead-verify-row">
             {/* 11-01 会议 §6：结果写成纯字、不套灰框（和下面各行的写法一致） */}
             <span style={{ marginInlineEnd: 4 }} data-testid="lead-verify-result">{p.线索验证.叫法}</span>
-            {p.线索验证.我能 && <span style={{ color: "var(--brand)" }}>去处理</span>}
+            {p.线索验证.我能 && !潜客没等复核 && <span style={{ color: "var(--brand)" }}>去处理</span>}
             <RightOutlined aria-hidden style={{ fontSize: 10, color: "var(--text-muted)" }} />
           </Button>
           <InvalidProofList 凭证们={p.无效凭证 ?? []} />
@@ -1606,92 +1638,10 @@ export default function ProjectDetail({
           />
         </div>
       )}
-      {!p.钱不给 && <div {...资料行()}>
-        {/* 「财务管理」开着：全站这一格叫「预计成交金额」；订单阶段置灰（以结算金额为准，服务端 改项目 也拦）。关着一个字不动 */}
-        <span {...键} data-tip={p.结算 ? 预计金额名(true) : undefined}>{预计金额名(!!p.结算)}</span>
-        <ProjectInlineField<钱格值>
-          名="金额"
-          值={{ 数: p.amount || null, 币: p.currency }}
-          能改={字段能改("商机金额") && !p.结算?.订单}
-          回车存
-          // 必填占位只对库里那个值说话：刚改过（乐观值）就直接显示新值
-          显示={(v) => (p.结算?.订单 ? <span className="proj-one" style={订单预计灰样} data-tip={`${v.数 ? `${金额(v.数, v.币)}：` : ""}${预计金额置灰原因}`} data-testid="proj-amount-locked">{v.数 ? 金额(v.数, v.币) : 空值符}（以结算金额为准）</span> : v.数 === (p.amount || null) && p.必填?.还差.includes("金额") ? 占位确认("金额") : v.数 ? 钱字(金额(v.数, v.币)) : 待填("金额"))}
-          存={(v) => 存钱格("金额", v)}
-          编辑器={钱编辑器("金额")}
-        />
-      </div>}
-      {!p.钱不给 && p.金额待核 && (p.金额待核.待核 || p.金额待核.能切) && (
-        <div {...资料行()} data-testid="proj-amount-pending">
-          <span {...键}>金额核实</span>
-          {p.金额待核.待核
-            ? <Tag bordered={false} className="proj-repeat-tag" title={待核角标说明} data-testid="proj-amount-pending-tag">{待核角标字}</Tag>
-            : <span className="proj-one">—</span>}
-          {p.金额待核.能切 && (
-            <Button type="link" size="small" disabled={忙} data-testid="proj-amount-pending-toggle" onClick={() => void 切待核(!p.金额待核!.待核)}>
-              {p.金额待核.待核 ? "取消待核" : "标为待核"}
-            </Button>
-          )}
-        </div>
-      )}
+      {卡开 ? <ProjectAmountCard c={金额格} 预计后={金额核实行} /> : <>{预计成交行(金额格)}{金额核实行}</>}
       {p.企业版 && p.成交钱 && (
         <>
-          {/* 折不折：钱都空 + 本节点必填里没有这几项（配了的不折，只折空的非必填项） */}
-          {!p.钱不给 && 折钱 && (
-            <div {...资料行()}>
-              <span {...键}>合同与财务</span>
-              <Button type="link" size="small" data-testid="proj-money-fold" aria-expanded={钱展开} onClick={() => set钱展开(!钱展开)}>{钱展开 ? "收起" : "展开"}</Button>
-            </div>
-          )}
-          {!p.钱不给 && (!折钱 || 钱展开) && (<>
-          <div {...资料行()}>
-            <span {...键}>定金金额</span>
-            <ProjectInlineField<钱格值>
-              名="定金金额"
-              值={{ 数: p.成交钱.depositAmount, 币: p.成交钱.depositCurrency ?? 默认币种 }}
-              能改={字段能改("商机金额")}
-              回车存
-              显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("定金金额"))}
-              存={(v) => 存钱格("定金金额", v)}
-              编辑器={钱编辑器("定金金额")}
-            />
-          </div>
-          <div {...资料行()}>
-            <span {...键}>合同金额</span>
-            <ProjectInlineField<钱格值>
-              名="合同金额"
-              值={{ 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 }}
-              能改={字段能改("商机金额")}
-              回车存
-              显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填("合同金额"))}
-              存={(v) => 存钱格("合同金额", v)}
-              编辑器={钱编辑器("合同金额")}
-            />
-          </div>
-          {([["居间费", "brokerFee"], ["其他费用", "otherFee"]] as const).map(([名, 列]) => (
-            <div key={列} {...资料行()}>
-              <span {...键}>{名}</span>
-              <ProjectInlineField<钱格值>
-                名={名}
-                值={{ 数: p.成交钱![列] ?? null, 币: p.成交钱!.contractCurrency ?? 默认币种 }}
-                能改={字段能改("商机金额")}
-                回车存
-                显示={(v) => (v.数 !== null ? 钱字(金额(v.数, v.币)) : 待填(名))}
-                存={(v) => 存钱格(名, v)}
-                编辑器={费编辑器(名, p.成交钱!.contractCurrency ?? 默认币种)}
-              />
-            </div>
-          ))}
-          {/* 可开票金额（E-628）：合同金额 − 居间费 − 其他费用算出来、只读；财务在开票列表可手改，手改过的以手改值为准并标「已手改」 */}
-          <div {...资料行()}>
-            <span {...键}>可开票金额</span>
-            {(() => {
-              const 结 = 可开票金额({ contractAmount: p.成交钱.contractAmount, brokerFee: p.成交钱.brokerFee ?? null, otherFee: p.成交钱.otherFee ?? null, invoiceAmountOverride: p.可开票手改 ?? null });
-              return 结.值 === null ? 待填("可开票金额") : <span className={结.值 < 0 ? "proj-one inv-neg" : "proj-one"} data-tip={结.值 < 0 ? "费用超过合同金额，请核对" : 结.手改 ? "财务手改过，以手改值为准" : "合同金额 − 居间费 − 其他费用"}>{钱字(金额(结.值, 可开票币种({ contractCurrency: p.成交钱.contractCurrency, currency: p.currency })))}{结.手改 ? "（已手改）" : ""}</span>;
-            })()}
-          </div>
-          </>)}
-          {/* 结算块（金额第一刀·界面）：订单阶段才摆；「财务管理」关着不传 = 不摆。不跟着上面的折叠走（财务要在空项目上填） */}
-          {!p.钱不给 && p.结算?.订单 && <ProjectSettle projectId={p.id} 结算={p.结算} 打开请求={结算请求} />}
+          {!卡开 && 钱组行(金额格)}
           {p.项目新字段?.contractStatus !== undefined && (
             <div {...资料行()}>
               <span {...键}>合同状态</span>
@@ -1707,7 +1657,7 @@ export default function ProjectDetail({
               />
             </div>
           )}
-          {!p.钱不给 && p.回款们 && <div {...资料行()}><span {...键}>当前回款</span>{p.回款们.length ? 钱字(合计文字(按币种合计(p.回款们, (x) => x.amount, (x) => x.currency))) : <span className="proj-one">{待填("当前回款")}</span>}</div>}
+          {!卡开 && 回款行(金额格)}
           <div {...资料行(多行行样)}>
             <span {...键}>需求描述</span>
             <ProjectInlineField<string>
@@ -1740,40 +1690,7 @@ export default function ProjectDetail({
           )}
         </>
       )}
-      {/* 已开票（12-15 第三批，lib/project/invoiced.ts）：各阶段都摆（项目合并只在线索阶段，放在只在订单阶段出现的交付卡里就拦不到）。
-          勾 = 系统管理员 + 可标已开票名单；取消 = 30 天内财务和系统管理员，过 30 天只有系统管理员。灰着悬停写为什么，服务端再判一遍。一行放不下「…」、悬停看全文 */}
-      {p.已开票 && !p.钱不给 && (
-        <div {...资料行()} data-testid="proj-invoiced">
-          <span {...键}>已开票</span>
-          {/* 悬停原因挂在外面这层：灰着的 input 不出 title */}
-          <span title={p.已开票.勾了 ? p.已开票.取消不给 ?? undefined : p.已开票.能勾 ? undefined : 不能标已开票话} data-testid="proj-invoiced-box">
-            <Checkbox
-              aria-label="已开票"
-              checked={p.已开票.勾了}
-              disabled={忙 || (p.已开票.勾了 ? !!p.已开票.取消不给 : !p.已开票.能勾)}
-              onChange={(e) => 问已开票(p.已开票!, e.target.checked)}
-            />
-          </span>
-          <span className="proj-one" style={开票人样} title={开票字(p.已开票)} data-testid="proj-invoiced-by">{开票字(p.已开票)}</span>
-          {/* 变更记录（E-373 ③）：最近几条谁勾 / 撤回、负责人是谁；负责人打开自己的项目就看得到别人勾的。点开（手机没有悬停），框样式同「完成节点」补填框 */}
-          {!!p.已开票.记录?.length && (
-            <Popover trigger="click" placement="bottomRight" arrow={false} destroyOnHidden classNames={{ root: "pd-fill-pop" }}
-              content={(
-                <div className="pd-fill-pop-body" data-testid="proj-invoiced-log-list">
-                  <div className="pd-fill-pop-t">已开票变更记录（最近 {p.已开票.记录.length} 条）</div>
-                  {p.已开票.记录.map((r) => <div key={r.id} className="muted">{开票记录字(r)}</div>)}
-                  {/* 只摆最近几条：全部的在客户名下那一行的「历史变更」（同一页的入口，点它就是；受限客户详情没有入口、不摆） */}
-                  {嵌入 && !嵌入.进程变更卡 && (
-                    <Button type="link" size="small" className="proj-inv-all" data-testid="proj-invoiced-log-all"
-                      onClick={() => document.querySelector<HTMLButtonElement>('[data-testid="history-entry"]')?.click()}>全部见历史变更</Button>
-                  )}
-                </div>
-              )}>
-              <Button type="link" size="small" data-testid="proj-invoiced-log" aria-haspopup="dialog">变更记录</Button>
-            </Popover>
-          )}
-        </div>
-      )}
+      {!卡开 && 已开票行(金额格)}
       {p.企业版 && (
         <div {...资料行()}>
           <span {...键}>预计成交</span>
@@ -2122,7 +2039,7 @@ export default function ProjectDetail({
         <div id="project-follow-body" className={p.企业版 ? "proj-mod-body" : undefined}>
         {/* 教练主题（11-17）：没关的钉在最上面，不混进下面这一串沟通（看全部沟通那条时间线里也不混） */}
         <CoachTopics 数据={教练主题} projectId={p.id} />
-        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
+        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
         {搜着 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>没有对得上「{搜.trim()}」的沟通</div>}
         {!搜着 && 隐藏中 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {列沟通.map((f) => (
@@ -2148,7 +2065,7 @@ export default function ProjectDetail({
               </span>
               <span className="proj-fu-t" title={fmtDateTime(f.occurredAt)}>{smartTime(f.occurredAt)}</span>
               {f.已修改 && <span data-testid="follow-edited" title="这条沟通提交后改过，改了什么见操作日志" className="proj-fu-edited">已修改</span>}
-              {f.未计入 && <未计入标 原因={f.未计入} testId="follow-not-counted" />}
+              <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} testId="follow-not-counted" />
               {(能改这条(f) || p.可删沟通 || 卡点?.能发) && (
                 // 「…」放在这一行最右（时间已经靠右顶过来，这里不再 auto）：发卡点、修改、删除（10-30 发卡点从行上收进来）；删除 = 这一条下面长出确认条（dt.talkdel），见 删沟通条
                 <span className="proj-fu-kb">
@@ -2289,16 +2206,11 @@ export default function ProjectDetail({
     setTimeout(() => document.getElementById(`follow-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
   };
   const 附件卡 = p.项目附件 && (
-    <ProjectAttachmentsCard
-      key={p.id}
-      projectId={p.id}
-      起始个数={p.项目附件}
-      只读={p.项目附件.只读}
-      沟通们={沟通附件们}
-      去看={去看沟通}
-    />
+    <ProjectAttachmentsCard key={p.id} projectId={p.id} 起始个数={p.项目附件} 只读={p.项目附件.只读} 沟通们={沟通附件们} 去看={去看沟通} 凭证={p.凭证卡} 回款们={p.回款们} />
   );
-  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
+  const 合同卡 = p.合同卡 && <ProjectContractsCard key={p.id} 数据={p.合同卡} />;
+  const 发票卡 = p.凭证卡 && <ProjectInvoiceCard key={p.id} 数据={p.凭证卡.发票卡} />;
+  const 回款卡 = p.回款们 && <ProjectPaymentsCard key={p.id} projectId={p.id} 回款们={p.回款们} 能改={可改} 汇率能改={p.回款汇率能改} 凭证={p.凭证卡?.回款} 撤销入口={p.撤销确认入口} 默认={p.成交钱?.contractCurrency ?? p.currency} 合同={p.成交钱 ? { 数: p.成交钱.contractAmount, 币: p.成交钱.contractCurrency ?? 默认币种 } : null} />;
 
   const 领取钮 = (
     <>
@@ -2471,7 +2383,7 @@ export default function ProjectDetail({
           open
           onClose={() => set编辑开着(false)}
           跑={跑}
-          p={{ id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
+          p={{ 合同卡: p.合同卡, id: p.id, name: p.name, ownerId: p.ownerId, amount: p.amount, currency: p.currency, remark: p.remark, contactId: p.contact?.id ?? null, ...(p.企业版 ? { expectedDealAt: p.expectedDealAt ?? null, channelId: p.channelId ?? null, level: p.level ?? null, ...(p.项目标签 ? { 项目标签: p.项目标签 } : {}), bizLine: p.bizLine ?? null, 所在地: p.所在地 ?? null, ...(p.成交钱 ? { 成交钱: p.成交钱 } : {}), ...(p.项目新字段 ? { 项目新字段: p.项目新字段 } : {}), ...(p.备货物流 && 显示交付 ? { 备货物流: p.备货物流 } : {}) } : {}) }}
           候选={候选}
           联系人们={联系人们}
           渠道们={p.企业版 ? p.渠道们 : undefined}
@@ -2480,7 +2392,7 @@ export default function ProjectDetail({
         />
       )}
 
-      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} onClose={() => set发卡点于(null)} />}
+      {卡点?.能发 && 发卡点于 && <PublishBlockerModal followUpId={发卡点于} 默认={卡点.默认} 原因们={卡点.原因们} 沟通们={p.followUps} on存好={() => set卡点开(true)} onClose={() => set发卡点于(null)} />}
 
       {/* 本人限时改的框打开后到点不收，框里说一句「过了 30 分钟」、清掉草稿、保存灰掉（低-1）；原本就能改的不限时 */}
       {改沟通于 && (p.可改沟通 || !!改沟通于.本人可改到) && <EditFollowModal projectId={p.id} f={改沟通于} 外贸={外贸精简(b)} 要下一步={!!p.要下一步} 限时到={p.可改沟通 ? undefined : 改沟通于.本人可改到} 钟差={钟差} onClose={() => set改沟通于(null)} 跑={跑} />}
@@ -2654,6 +2566,8 @@ export default function ProjectDetail({
               {折("项目资料", 项目卡)}
               {折("项目画像", 画像卡, 画像落点)}
               {折("项目附件", 附件卡, "project-attachments-fold")}
+              {折(卡名("合同"), 合同卡, 合同卡落点)}
+              {折(卡名("发票"), 发票卡, 发票卡落点)}
               {折(卡名("回款"), 回款卡, "project-payments-fold", false)}
               {显示交付 && 折(卡名("交付"), 交付卡, undefined, false)}
               {折("项目组", 项目组卡, undefined, false)}
@@ -2705,6 +2619,8 @@ export default function ProjectDetail({
               <ProjectFold id="project-follow" 名="沟通" 开={沟通开} set开={set沟通开} 锁开={搜着} 控制="project-follow-body" 连体>{沟通卡}</ProjectFold>
               {卡点区 && <ProjectFold id="project-blockers" 名="卡点" 开={卡点开} set开={set卡点开} 锁开={搜着} 控制="project-blockers-body" 连体>{卡点区}</ProjectFold>}
               {折("项目附件", 附件卡, "project-attachments-fold")}
+              {折("合同", 合同卡, 合同卡落点)}
+              {折("发票", 发票卡, 发票卡落点)}
               {折("回款", 回款卡, "project-payments-fold")}
             </div>
             <aside className="proj-side" aria-label="项目资料">
@@ -3160,7 +3076,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       // 本人撤销沟通去掉了（P-沟通-01，11-09），回执里不摆「撤销」。框关了，回执合成一句写在详情底部（一条盖一条，所以合起来说）：
       // 客户三态（C12）这条不算有效沟通时换成一句轻提示（照常保存，不拦）；卡点生成 / 没生成；附件没传上的（出错，role=alert）
       const 短 = 短沟通话of(r);
-      提醒未计入(r);
+      提醒未计入(r, undefined, content);
       const 话们: string[] = [短 ?? "已记下这条沟通"];
       let 调: "success" | "warning" | "error" = 短 ? "warning" : "success";
       if ("卡点" in r && r.卡点) 话们.push(`已生成卡点 ${r.卡点}`);
@@ -3304,7 +3220,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           </div>
         )}
         <div data-fk="沟通内容">
-          <格标签 名="沟通内容" 必填={!附件们.length} />
+          <格标签 名="沟通内容" 必填={!附件们.length} 标={稿.标} />
           <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}

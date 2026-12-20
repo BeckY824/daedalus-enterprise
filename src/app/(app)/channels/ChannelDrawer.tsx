@@ -20,7 +20,7 @@ import SaveButton from "@/components/SaveButton";
 import { useBusiness } from "@/lib/business-client";
 import { 合计文字 } from "@/lib/currency";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
-import { isFormValidationError } from "@/lib/form-validation";
+import { isFormValidationError, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
 import { dayjs, fmtDate } from "@/lib/utils";
 import Link from "next/link";
 import { 拆来源, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 名单键, type 名单时段, type 渠道统计, type 产出比分布, type 转化 } from "@/lib/enterprise/channel-stats";
@@ -29,6 +29,8 @@ import { 转化率字 } from "../overview/funnel";
 import { addChannelInvest, deleteChannelInvest, listChannelInvests, type 投入行 } from "./actions";
 import type { 渠道行 } from "./ChannelsView";
 import { RosterNote } from "./RosterNote";
+import { useSinceLink, useSinceOn } from "./since-ctx";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 const 投入备注上限 = 200;
 const 无 = <span className="muted">—</span>;
@@ -59,8 +61,11 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
   /** 不能管渠道的人不给，右上的「编辑」就不出 */
   onEdit?: () => void;
 }) {
+  const 链起算 = useSinceLink();
+  const 起算开 = useSinceOn();
   const router = useRouter();
   const b = useBusiness();
+  useEffect(() => { 记一次使用("channel-drawer"); }, []); // 抽屉挂上 = 打开
   // 设计语言 C-A1 C5：三块卡头统一（动作在卡头右侧 ghost）、字段行无冒号定宽、空值一律「—」原因进悬停、投入空态句
   const [投入, set投入] = useState<投入行[] | null>(null);
   const [能录, set能录] = useState(false);
@@ -132,10 +137,10 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     try {
       v = await form.validateFields();
     } catch (e) {
+      // 红字写在各格下面（金额那句见下面表单里的 fm-err），焦点落到第一处没填好的格；按钮回原样，不浮「没存上」（T-0273）
       if (isFormValidationError(e)) {
-        // 金额框敲了认不出的字：按钮上说为什么（认不出 / 币种记号对不上），不笼统说「要先填好」（审查 11-20 第二轮）
-        if (金额认不出(form.getFieldValue("amount"))) return { ok: false, error: 金额框挡住话(金额原文.current, form.getFieldValue("currency")) };
-        return { ok: false, error: "金额和日期要先填好" };
+        跳到第一处(form)(e);
+        return { ok: false, error: 没填好话 };
       }
       throw e;
     }
@@ -181,13 +186,13 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
     // 选了时间段的商机、订单按到达时间数（同看板）：点开不带时间段、看全部时间的，不出差额说明
     if (时段 && 到达口径键.includes(键)) {
       const 阶 = 键 === "关联商机" ? "商机" : "订单";
-      return <Link href={数字链接(row.id, 键, 名单)} className="chan-num" title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}>{n}</Link>;
+      return <Link href={链起算(数字链接(row.id, 键, 名单))} className="chan-num" title={`这段时间到${阶}的${起算开 ? "（起始时间之后的）" : ""} ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}>{n}</Link>;
     }
     // 项目列表里一条没有、全在公海的：数字直接去公海页的渠道名单，不先落到空的项目列表
     const 去公海 = 名单.列表 === 0 && 名单.公海 > 0;
     return (
       <span>
-        <Link href={数字链接(row.id, 键, 名单, 时段)} className="chan-num" title={去公海 ? `这 ${n} 条都在公海，到公海页看` : `在项目列表里看这 ${n} 条，能按创建时间、负责人再筛`}>{n}</Link>
+        <Link href={链起算(数字链接(row.id, 键, 名单, 时段))} className="chan-num" title={去公海 ? `这 ${n} 条都在公海，到公海页看` : `在项目列表里看这 ${n} 条，能按创建时间、负责人再筛`}>{n}</Link>
         {名单段(n, 名单) && <span className="muted chan-num-note"><RosterNote 总数={n} 名单={名单} channelId={row.id} 键={键} 时段={时段} /></span>}
       </span>
     );
@@ -321,6 +326,10 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
               <AmountInput aria-label="投入金额" placeholder="投入金额" min={0} precision={2} style={{ width: "100%" }} currency={录币种} on原文={(s) => (金额原文.current = s)} />
             </Form.Item>
           </Space.Compact>
+          {/* 金额那一格的 Form.Item 是 noStyle（和币种并排），自己不画红字：这里补一行，认不出 / 要大于 0 / 没填都在这（T-0273） */}
+          <Form.Item noStyle shouldUpdate>
+            {() => { const 错 = form.getFieldError("amount")[0]; return 错 ? <div className="fm-err" role="alert">{错}</div> : null; }}
+          </Form.Item>
           <Form.Item label="投入日期" name="date" rules={[{ required: true, message: "请选择日期" }]} style={{ marginTop: 12 }}>
             <DatePicker style={{ width: "100%" }} format="YYYY-MM-DD" />
           </Form.Item>
@@ -328,7 +337,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
             <Input placeholder="如：十月投流" maxLength={投入备注上限} />
           </Form.Item>
           <Space>
-            <SaveButton 做={存} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
+            <SaveButton 做={存} 原因在别处={是没填好话} 成了={() => { form.resetFields(); set录(false); }}>保存</SaveButton>
             <Button onClick={() => { form.resetFields(); set录(false); }}>取消</Button>
           </Space>
         </Form>
@@ -351,6 +360,7 @@ export default function ChannelDrawer({ row, 同名分布, 不问归属, 先录 
                 <span className="chan-num">{合计文字([{ 币种: x.currency, 合计: x.amount }], b.currency)}</span>
                 <span className="muted nowrap">{fmtDate(x.date)}</span>
                 {x.userName && <span className="muted chan-invest-who" title={x.userName}>{x.userName} 录</span>}
+                {x.起算前 && <span className="muted nowrap" data-testid="chan-invest-before-start">起始时间之前，不计入合计</span>}
               </div>
               {x.remark && <div className="muted chan-invest-remark">{x.remark}</div>}
               {能录 && (

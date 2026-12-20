@@ -38,6 +38,8 @@ import type { EntTransferObjection } from "@/generated/prisma";
 import { 项目单, 项目合并撤回天数, 项目合并单们, 项目合并验证步 } from "./project-merge-guard";
 import { 生效的合同状态 } from "@/lib/project/proj-fields";
 import { 已开票拦合并, 已开票不能合并 } from "@/lib/project/invoiced-words";
+import { 已开票了, 开票按金额开着, 开票条件 } from "@/lib/project/invoiced-state";
+import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 结算拦合并, 结算已确认不能合并 } from "@/lib/project/settle-words";
 import { 在潜客培育, 培育计划来源, 撤培育计划 } from "@/lib/project/nurture-plan";
 import { 改项目节点 } from "@/lib/project/node-write";
@@ -45,7 +47,6 @@ import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
 import { 占过名额 } from "./lead-assign";
 import { 记并走待补, 作废并走待补 } from "./invalid-makeup";
-
 export { 项目单, 项目合并撤回天数, 项目合并验证步 };
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -61,7 +62,7 @@ export const 项目合并撤回过期话 = `合并已超过 ${项目合并撤回
 
 const 项目列 = {
   id: true, name: true, customerId: true, ownerId: true, creatorId: true, phase: true, node: true, result: true, closedAt: true,
-  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, settleStatus: true, channel: { select: { channelOwnerId: true } },
+  pooledAt: true, awaitAssignAt: true, deletedAt: true, commissionOfflineSettledAt: true, commissionOfflineSettledById: true, commissionOfflinePendingAt: true, channelId: true, bizLine: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, channel: { select: { channelOwnerId: true } },
 } satisfies Prisma.ProjectSelect;
 export type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 
@@ -84,25 +85,30 @@ export const 已签合同的项目不能合并 = "已签合同的项目不能合
 export const 签了合同 = (p: { contractStatus?: string | null }) => p.contractStatus === 生效的合同状态;
 /** 候选里灰着列的那句：留下的那个到了商机 / 订单（能并的阶段.留下 之外），客户 E-331 必改 5「别让人以为功能坏了」 */
 export const 到商机订单不能合并 = "到商机 / 订单的项目暂不能合并";
-export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number }): string[] {
+export function 阶段和钱拦(p: Pick<项目行, "name" | "phase"> & { contractStatus?: string | null; invoiced?: boolean | null; invoicedAmount?: number | null; settleStatus?: string | null }, 角色: "留下" | "并掉", 钱: { 回款: number; 提成: number; 合同?: number; 发票?: number; 费用?: number }): string[] {
   const 因: string[] = [];
   if (!能并的阶段[角色].includes(p.phase)) 因.push(`「${名(p)}」在${p.phase}阶段，只有${能并的阶段[角色].join("、")}阶段的项目能合并`);
   if (签了合同(p)) 因.push(`「${名(p)}」已签合同，不能合并`);
-  因.push(...已开票拦合并({ name: 名(p), invoiced: p.invoiced }));
+  因.push(...已开票拦合并({ name: 名(p), invoiced: 已开票了(p, 开票按金额开着()) }));
   // 结算已确认的钱不能被并掉（金额第一刀，和已开票同一做法）；不看「财务管理」开关：确认过就是确认过
   因.push(...结算拦合并({ name: 名(p), settleStatus: p.settleStatus }));
   if (!钱也能有[角色] && 钱.回款) 因.push(`「${名(p)}」有回款，不能合并`);
   if (!钱也能有[角色] && 钱.提成) 因.push(`「${名(p)}」有提成记录，不能合并`);
+  // 金额第二刀 A 单：录过多份合同、发票的项目同回款一样不能合并（合同、发票挂在项目上，并掉的那个一删就连带没了）；不看「多合同」开关：录过就是录过
+  if (!钱也能有[角色] && 钱.合同) 因.push(`「${名(p)}」有合同记录，不能合并`);
+  if (!钱也能有[角色] && (钱.发票 || 钱.费用)) 因.push(`「${名(p)}」有${钱.发票 ? "发票记录" : "自定义费用"}，不能合并`);
   return 因;
 }
 
-export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit">, projectId: string) {
-  const [回款, 提成, 分配] = await 看全部(() => Promise.all([
+export async function 钱(db: Pick<Tx, "entProjectPayment" | "entCommission" | "entCommissionSplit" | "entProjectContract" | "entProjectInvoice" | "entProjectFeeValue">, projectId: string) {
+  const [回款, 提成, 分配, 合同, 发票, 费用] = await 看全部(() => Promise.all([
     db.entProjectPayment.count({ where: { projectId } }),
     db.entCommission.count({ where: { projectId } }),
     db.entCommissionSplit.count({ where: { projectId } }),
+    db.entProjectContract.count({ where: { projectId } }),
+    db.entProjectInvoice.count({ where: { projectId } }), db.entProjectFeeValue.count({ where: { projectId, amount: { not: null } } }), // 后一个：自定义费用（1217A-187），填过金额的算
   ]));
-  return { 回款, 提成: 提成 + 分配 };
+  return { 回款, 提成: 提成 + 分配, 合同, 发票, 费用 };
 }
 
 /** 业务线不同的那一句（两边都有值、不一样才拦；一边空着不拦）。合并框的预览和候选的灰着列共用这一处 */
@@ -221,7 +227,7 @@ export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目�
   for (const p of [A, B]) if (挂.some((r) => r.fromProjectId === p.id || r.intoProjectId === p.id)) 因.push(跨并待确认挡话(p));
   for (const [p, 角色] of [[A, "留下"], [B, "并掉"]] as const) {
     if (p.result) { 因.push(`「${名(p)}」已经结束（${p.result}），不能合并`); continue; }
-    因.push(...阶段和钱拦(p, 角色, await 钱(db as Tx, p.id)));
+    因.push(...阶段和钱拦((await 改写已开票列([p]))[0], 角色, await 钱(db as Tx, p.id)));
   }
   // 被并掉的那个：线索验证判过有效、在等复核 / 终验 / 终判 / 认领、已判无效的都拦（再记一遍重复线索会盖掉原结局）
   // 留下的那个也一样（P-合并-09）：在等复核 / 终验 / 终判 / 认领不能把别的并进来。「等销售初判」= 刚分来还没初判，pending 是 null（lead-verify.ts 只有初判无效才写 pending = 复核 / 终判），不拦
@@ -353,11 +359,13 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   const 线同或空: Prisma.ProjectWhereInput[] = 有值(B.bizLine) ? [{ OR: [{ bizLine: null }, { bizLine: "" }, { bizLine: B.bizLine }] }] : [];
   const 验证中: Prisma.ProjectWhereInput = { entLeadVerify: { is: { pending: { not: null } } } };
   const 没签合同: Prisma.ProjectWhereInput = { OR: [{ contractStatus: null }, { contractStatus: { not: 生效的合同状态 } }] };
-  const 没开票: Prisma.ProjectWhereInput = { invoiced: false };
+  const 没开票: Prisma.ProjectWhereInput = 开票条件.没开();
   const 没确认结算: Prisma.ProjectWhereInput = { OR: [{ settleStatus: null }, { settleStatus: { not: "已确认" } }] };
-  const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, 没确认结算, { NOT: 验证中 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
-  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, { invoiced: true }, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
-  const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, settleStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } } } satisfies Prisma.ProjectSelect;
+  // 金额第二刀 B2：有发票记录（含只有作废的）真合并时会被拦（阶段和钱拦 的 钱.发票，不看开关），所以不能出现在「能选」里，和那一句对齐
+  const 有发票记录: Prisma.ProjectWhereInput = { entInvoices: { some: {} } };
+  const 能选的条件: Prisma.ProjectWhereInput = { ...底, AND: [没签合同, 没开票, 没确认结算, { NOT: 验证中 }, { NOT: 有发票记录 }, { phase: { in: [...能并的阶段.留下] } }, ...线同或空] };
+  const 灰的条件: Prisma.ProjectWhereInput = { ...底, OR: [验证中, { contractStatus: 生效的合同状态 }, 开票条件.已开(), 有发票记录, { settleStatus: "已确认" }, { phase: { notIn: [...能并的阶段.留下] } }, ...线不同] };
+  const 选 = { id: true, name: true, node: true, phase: true, contractStatus: true, invoiced: true, invoicedAmount: true, settleStatus: true, bizLine: true, entLeadVerify: { select: { pending: true } }, _count: { select: { entInvoices: true } } } satisfies Prisma.ProjectSelect;
   const 交给 = await 现在交给(await 权限组织());
   const [能, 灰, 灰共] = await 看全部(() => Promise.all([
     db.project.findMany({ where: 能选的条件, orderBy: [{ updatedAt: "desc" }, { id: "asc" }], select: 选 }),
@@ -366,7 +374,7 @@ export async function 能并进的候选们(db: 库, B: { id: string; customerId
   ]));
   const 列 = [
     ...能.map(({ id, name, node }): 并进候选 => ({ id, name, node })),
-    ...灰.map(({ id, name, node, contractStatus, invoiced, settleStatus, phase, bizLine, entLeadVerify }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : invoiced ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
+    ...(await 改写已开票列(灰)).map(({ id, name, node, contractStatus, invoiced, invoicedAmount, settleStatus, phase, bizLine, entLeadVerify, _count }): 并进候选 => ({ id, name, node, 不能: entLeadVerify?.pending ? 留下在等的原因({ name }, 等谁(entLeadVerify.pending, 交给)) : 签了合同({ contractStatus }) ? 已签合同的项目不能合并 : 已开票了({ invoiced, invoicedAmount }, 开票按金额开着()) ? 已开票不能合并(name) : settleStatus === "已确认" ? 结算已确认不能合并(name) : _count.entInvoices > 0 ? `「${name}」有发票记录，不能合并` : !能并的阶段.留下.includes(phase) ? 到商机订单不能合并 : 业务线不同的原因({ bizLine }, B) ?? 到商机订单不能合并 })),
   ];
   return { 列, 灰共 };
 }

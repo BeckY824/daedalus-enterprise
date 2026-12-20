@@ -98,6 +98,8 @@ export const 不同步表 = [
   "EntScanQuery", "EntScanTrigger",
   // 企业版客户终止凭证（2026-12-01，迁移 200）：同上
   "EntInvalidProof",
+  // 企业版功能使用计数（2026-12-15，迁移 20261215010000）：同上
+  "EntUseCount",
   // 企业版教练主题（2026-11-17，迁移 144）：企业版是一台服务器上的网页，不走团队同步
   "EntCoachTopic", "EntCoachReply",
   // 企业版录音点评的录音（2026-11-22，迁移 162）：同上
@@ -110,6 +112,10 @@ export const 不同步表 = [
   "EntSkillScore",
   // 共享确认（1213A-H10，迁移 20261213230000）：同上，企业版一台服务器上的网页
   "EntShareConfirm",
+  // 金额第二刀 A 单（迁移 20261215020000 起）：多份合同、发票、汇率缓存，同上，企业版一台服务器上的网页
+  "EntProjectContract", "EntProjectInvoice", "EntFxRate", "EntProjectFx",
+  // 可开票算法的自定义费用字段和每个项目的值（1217A-187，迁移 20261216010000）：同上
+  "EntCustomFeeField", "EntProjectFeeValue",
   // 企业版客户三态：客户钟、状态留痕、冷项目（2026-11-11，migrations/121–123）：同上
   "EntCustomerClock", "EntCustomerStateLog", "EntProjectCold",
   // E-1021 起算往后挪小表（迁移 E-1021）：同上，企业版一台服务器上的写入脚本落的，不走团队同步
@@ -122,6 +128,8 @@ export const 不同步表 = [
   "EntFollowUpInvalid",
   // E-843 / E-848 首条有效状态条固化记录（2026-12-04）：同上
   "EntFollowJudgeNote",
+  // T-0532 凑字 / 敷衍的 AI 语义复核结论（迁移 20261217020000）：同上
+  "EntFollowAiJudge",
   // 同上：4 个待定入口带出的沟通不打未计入标（2026-12-01，migrations/199）
   "EntFollowUpP2Pending",
   // 企业版超时未跟进自动转（2026-11-17，migrations/150）：同上
@@ -204,6 +212,8 @@ export const 指向人的列: [string, string][] = [
   ["ImportBatch", "userId"],
   ["WorkspaceAccount", "userId"],
   ["Attachment", "userId"],
+  // 回款凭证被财务退回的人（金额第二刀 E-1300②）：不建外键
+  ["Attachment", "returnedById"],
   // 项目模式 1a（2026-10-23）：都不建外键，靠这里改身份
   ["Project", "ownerId"],
   ["Project", "creatorId"],
@@ -242,6 +252,8 @@ export const 指向人的列: [string, string][] = [
   ["EntScanTrigger", "notifiedTo"],
   // 企业版客户终止凭证（2026-12-01，迁移 200）：上传人，不建外键
   ["EntInvalidProof", "createdById"],
+  // 企业版功能使用计数（2026-12-15）：用的人，不建外键
+  ["EntUseCount", "userId"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],
@@ -258,6 +270,15 @@ export const 指向人的列: [string, string][] = [
   // 能力打分（2026-12-13）：被评人、打分人，不建外键
   ["EntSkillScore", "subjectId"],
   ["EntSkillScore", "raterId"],
+  // 金额第二刀 A 单：建合同 / 作废合同 / 建发票的人，回款与发票的财务确认人，不建外键
+  ["EntProjectContract", "createdById"],
+  ["EntProjectContract", "voidedById"],
+  ["EntProjectInvoice", "createdById"],
+  ["EntProjectInvoice", "confirmedById"],
+  ["EntProjectInvoice", "voidedById"],
+  ["EntProjectPayment", "confirmedById"],
+  ["EntProjectFx", "confirmedById"],
+  ["EntProjectFeeValue", "updatedById"],
   ["EntShareConfirm", "creatorId"],
   ["EntShareConfirm", "decidedById"],
   // 企业版客户三态状态留痕（2026-11-11）：谁改的；撤销转让 / 待交接那几行的从谁、到谁（迁移 128 / 129）。都不建外键

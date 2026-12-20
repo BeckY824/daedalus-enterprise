@@ -148,7 +148,8 @@ describe("没统计的历史渠道显示「—」不是 0（源码守卫，界�
     expect(v).toMatch(/if \(无统计\(r\)\) return 无;[^\n]*\n\s*const n = 统计\(r\)\[键\]/);
     expect(v).toMatch(/if \(无统计\(r\)\) return 无;\n\s*const z = 统计\(r\)\[键\]/);
     expect(v).toContain("if (无统计(r) || !统计(r)[键].length) return 无;");
-    expect((v.match(/if \(无统计\(r\)\) return 无;\n\s*const s = 统计\(r\)/g) ?? []).length).toBe(2);
+    // 旧两处 + MQL 合格率、SQL 有效率两列（各自 if (无统计(r)) return 无;，没统计一律「—」）
+    expect((v.match(/if \(无统计\(r\)\) return 无;\n\s*const s = 统计\(r\)/g) ?? []).length).toBe(4);
   });
   it("抽屉：没有统计的历史渠道，关联数字格返回「—」", () => {
     const d = 读("ChannelDrawer.tsx");

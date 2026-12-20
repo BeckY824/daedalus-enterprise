@@ -18,6 +18,10 @@ import { 金额 } from "@/lib/currency";
 import { 已成交条件 } from "./invoice-list";
 import { 改可开票金额动作 } from "./invoiced";
 import { 可开票币种, 可开票金额, 手改原因上限, 认手改金额 } from "./invoice-amount";
+import { 读算法包, 带自定义费用 } from "./fee-algo";
+import { 开票按金额开着, 已开票了, 费用口径of } from "./invoiced-state";
+import { 改写合同列 } from "./contracts-db";
+import { 发票已开票合计 } from "./proof-db";
 
 type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
 
@@ -27,26 +31,36 @@ export async function 改可开票金额(me: 谁 & { name: string }, projectId: 
   const org = await 权限组织();
   if (!能标已开票(me, org)) return { ok: false, error: "只有系统管理员或被指定「可标已开票」的人能改可开票金额" };
   const 认 = 认手改金额(新值);
+  const 按 = 开票按金额开着();
   if (!认.ok) return { ok: false, error: 认.error };
   if (typeof 原因 !== "string" || !原因.trim()) return { ok: false, error: "请填写手改的原因" };
   const 因 = 原因.trim();
   if ([...因].length > 手改原因上限) return { ok: false, error: `原因最多 ${手改原因上限} 个字` };
   return 查完再写(async (tx) => {
-    const p = await 看全部(() => tx.project.findUnique({
+    const p0 = await 看全部(() => tx.project.findUnique({
       where: { id: String(projectId ?? ""), ...已成交条件 },
-      select: { id: true, name: true, ownerId: true, invoiced: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true },
+      select: { id: true, name: true, ownerId: true, invoiced: true, invoicedAmount: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true },
     }));
-    if (!p) return { ok: false as const, error: "这个订单已经不在了，刷新看看" };
-    if (p.invoiced) return { ok: false as const, error: "这个订单已标为已开票，先取消已开票标记再改可开票金额" };
-    const 前 = 可开票金额(p);
-    const 后 = 可开票金额({ ...p, invoiceAmountOverride: 认.值 });
+    if (!p0) return { ok: false as const, error: "这个订单已经不在了，刷新看看" };
+    // 可开票金额按合同合计算（多合同开着；关着原行原样），留痕里的改前 / 改后也是这一个数
+    const p = (await 改写合同列([p0], tx))[0];
+    // 有有效发票（凭证开着）：已开票金额是发票合计，等于「已开票」，不能再手改可开票金额（凭证开着才查，关着不多一句）
+    // 发票合计的数 > 0 才拦：有发票但已经作废光了，合计是 0、手填数此时也不许改，这时可开票金额放行（不再被卡死）
+    const 发 = 按 ? await 发票已开票合计(tx, p) : null;
+    if (发 && (发.数 ?? 0) > 0) return { ok: false as const, error: "这个订单已有发票，可开票金额不能再手改；要改请先到发票里作废或调整发票" };
+    if (按 ? (发 ? (发.数 ?? 0) > 0 : 已开票了(p, true)) : p.invoiced) return { ok: false as const, error: 按 ? "这个订单已有已开票金额，先把已开票金额清空再改可开票金额" : "这个订单已标为已开票，先取消已开票标记再改可开票金额" };
+    const 扣 = 费用口径of();
+    const 包 = await 读算法包([p.id], tx);
+    const 底 = 带自定义费用(p, 包);
+    const 前 = 可开票金额(底, 扣, 包?.算法);
+    const 后 = 可开票金额({ ...底, invoiceAmountOverride: 认.值 }, 扣, 包?.算法);
     if (认.值 === p.invoiceAmountOverride) return { ok: true as const, 变了: false };
     if (认.值 === null && p.invoiceAmountOverride === null) return { ok: true as const, 变了: false };
     const 币 = 可开票币种(p);
     const 字 = (v: number | null) => (v === null ? "—" : 金额(v, 币));
     return 看全部(async () => {
       const 改 = await 开票写(() => tx.project.updateMany({
-        where: { id: p.id, invoiced: false, invoiceAmountOverride: p.invoiceAmountOverride },
+        where: { id: p.id, ...(按 ? { invoicedAmount: p.invoicedAmount } : { invoiced: false }), invoiceAmountOverride: p.invoiceAmountOverride },
         data: { invoiceAmountOverride: 认.值 },
       }));
       if (!改.count) return { ok: false as const, error: "这个订单刚被别人改过，刷新看看再改" };

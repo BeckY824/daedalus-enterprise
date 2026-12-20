@@ -889,13 +889,15 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
     const 挪 = ["FollowUpProject.projectId", "EntFollowUpMark.projectId", "EntFollowUpMeta.projectId", "Attachment.projectId", "EntInvalidProof.projectId", "EntCoachRecording.projectId", "EntCoachTopic.projectId", "EntBlocker.projectId", "EntRepeatTodo.projectId", "ProjectContact.projectId", "ProjectCustomer.projectId", "FollowPlan.projectId"];
     // 人勾的
     const 勾 = ["ProjectMember.projectId"];
-    // 不挪 / 不涉及（规划逐表清单）：项目自己的经历、前提拦住的回款提成、售后列、AI 对话自己的项目
+    // 不挪 / 不涉及（规划逐表清单）：项目自己的经历、前提拦住的回款提成（金额第二刀 A 单：合同、发票同回款，钱() 数到就拦合并）、售后列、AI 对话自己的项目
     const 不挪 = [
       "ProjectNodeLog.projectId", "EntLeadVerify.projectId", "EntLeadVerifyLog.projectId", "EntLeadAssign.projectId", "EntLeadGiveUp.projectId",
       "EntLeadMakeup.projectId", "EntLeadMakeup.usedProjectId", "EntReplyOverdue.projectId", "EntRequiredBlock.projectId", "EntProjectCold.projectId",
-      "EntProjectPayment.projectId", "EntCommission.projectId", "EntCommissionSplit.projectId", "FollowPlan.afterSaleProjectId", "AiConversation.projectId",
+      "EntProjectPayment.projectId", "EntProjectContract.projectId", "EntProjectInvoice.projectId", "EntProjectFeeValue.projectId", "EntCommission.projectId", "EntCommissionSplit.projectId", "FollowPlan.afterSaleProjectId", "AiConversation.projectId",
       // 转让异议（12-22）：合并不挪；被并的项目上有没裁定的异议时合并被拦（objection-guard.ts），已裁定的留着当历史
       "EntTransferObjection.projectId",
+      // 赢单日汇率（1217A-191）：一个项目一个币种一行，只管这个项目自己的合同、结算怎么折；合并不挪（留下的用自己那天的汇率，缺行读时补建），并掉的软删后行还在，撤回就接着用
+      "EntProjectFx.projectId",
       // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：两头都是申请自己的记录，合并不挪；有待确认申请的项目别的合并被拦（project-merge.ts 拦的原因）
       "EntProjectMergeRequest.fromProjectId", "EntProjectMergeRequest.intoProjectId",
       // 沟通无感录入入站采集表（5.3，迁移 20261205160000）：入站原账，projectId 不建外键、照留原值；合并不挪（后续确认写沟通记录时才落到项目）

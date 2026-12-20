@@ -30,12 +30,13 @@ const 分 = (x: number) => Math.round(x * 100) / 100;
 const 个数 = (rows: readonly { n?: number }[]) => rows.reduce((s, p) => s + (p.n ?? 1), 0);
 
 /** 按币种加（跳过 0、两位小数、大的在前）。同 channel-stats.ts 合计 */
-export function 按币种合计(行: readonly { amount: number; currency: string }[]): 币种合计[] {
+export function 按币种合计(行: readonly { amount: number; currency: string; 别币?: readonly { 币种: string; 数: number }[] }[]): 币种合计[] {
   const m = new Map<string, number>();
   for (const r of 行) {
     const v = Number(r.amount) || 0;
-    if (v === 0) continue;
-    m.set(r.currency, (m.get(r.currency) ?? 0) + v);
+    if (v !== 0) m.set(r.currency, (m.get(r.currency) ?? 0) + v);
+    // 多合同开着：合同合计里别的币种各进各的合计（金额第二刀 G）；关着没有这一项
+    for (const b of r.别币 ?? []) if (b.数 !== 0) m.set(b.币种, (m.get(b.币种) ?? 0) + b.数);
   }
   return [...m.entries()].map(([币种, 合]) => ({ 币种, 合计: 分(合) })).sort((a, b) => b.合计 - a.合计);
 }
@@ -72,6 +73,17 @@ export function 是有效线索(p: { 判定?: string | null }): boolean {
 /** 落定的判定：有效线索、无效线索。同 channel-stats.ts 判定落定 */
 export function 判定已落定(判定: string | null | undefined): boolean {
   return 判定 === "有效线索" || 判定 === "无效线索";
+}
+
+/** MQL 合格率（市场判定）= 判合格 ÷ 判过；判过 0 条 / 没给 → null。同 channel-stats.ts 市场合格率，看板、列表共用 */
+export function 市场合格率(s: { 市场判过?: number; 市场判合格?: number } | undefined): number | null {
+  const 过 = s?.市场判过 ?? 0;
+  return 过 > 0 ? (s?.市场判合格 ?? 0) / 过 : null;
+}
+
+/** SQL 有效率（销售验证）= 判有效 ÷ 已判定；已判定 0 / 没给 → null。和看板「有效率」同一个除法（下面的 比），列表每行、主渠道合计共用（T-0098） */
+export function SQL有效率(s: { 有效线索: number; 已判定: number } | undefined): number | null {
+  return s ? 比(s.有效线索, s.已判定) : null;
 }
 
 /** 一条都没判过 → null（界面「—」）；判过 → 有效线索数，可以是 0。同 有效线索显示 */
@@ -143,6 +155,7 @@ export function 渠道列表数(
   const 投入按渠道 = new Map<string, 统计用投入[]>();
   for (const x of 消耗投入(投入们)) (投入按渠道.get(x.channelId) ?? 投入按渠道.set(x.channelId, []).get(x.channelId)!).push(x);
   const 带名单 = 项目们.some((p) => p.在列表 !== undefined);
+  const 带市场判 = 项目们.some((p) => p.市场判 !== undefined);
   const 名单of = (们: 统计用项目[]) => ({ 列表: 们.filter((p) => p.在列表).length, 公海: 们.filter((p) => !p.在列表 && p.在公海).length });
   const out: Record<string, 渠道统计> = {};
   for (const c of 渠道们) {
@@ -154,6 +167,8 @@ export function 渠道列表数(
     const 已流失 = 项.filter((p) => !!p.result && 项目在阶段(p, "线索", 字典)).length;
     const 有效 = 项.filter(是有效线索);
     const 已判定 = 项.filter((p) => 判定已落定(p.判定)).length;
+    // 市场判定（E-951）：开关开着时读库给每个项目 市场判（没判 = null）；关着一个都不给 → 不带这两个数、结果和原来一样
+    const 市场 = 带市场判 ? { 市场判过: 项.filter((p) => p.市场判 === "合格" || p.市场判 === "不合格").length, 市场判合格: 项.filter((p) => p.市场判 === "合格").length } : {};
     const 商机 = 在("商机");
     const 订单 = 在("订单");
     const 成交的 = 项.filter(进累计成交);
@@ -164,6 +179,7 @@ export function 渠道列表数(
       已流失,
       有效线索: 有效.length,
       已判定,
+      ...市场,
       关联商机: 商机.length,
       关联订单: 订单.length,
       关联项目: 项.length,
@@ -182,7 +198,7 @@ export function 渠道列表数(
 
 /** 同一主渠道下各子渠道并成一行。同 channel-stats.ts 合并统计：转化率按分子分母重算，不是把比例平均 */
 export function 合并渠道数(统计们: readonly 渠道统计[]): 渠道统计 {
-  const 加 = (k: "关联线索" | "已流失" | "有效线索" | "已判定" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
+  const 加 = (k: "关联线索" | "已流失" | "有效线索" | "已判定" | "市场判过" | "市场判合格" | "关联商机" | "关联订单" | "关联项目") => 统计们.reduce((s, x) => s + (x[k] ?? 0), 0);
   const 并转化 = (k: "线索转商机" | "商机转订单"): 转化 => {
     const 分子 = 统计们.reduce((s, x) => s + x[k].分子, 0);
     const 分母 = 统计们.reduce((s, x) => s + x[k].分母, 0);
@@ -196,6 +212,7 @@ export function 合并渠道数(统计们: readonly 渠道统计[]): 渠道统�
     已流失: 加("已流失"),
     有效线索: 加("有效线索"),
     已判定: 加("已判定"),
+    ...(统计们.some((x) => x.市场判过 !== undefined) ? { 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") } : {}),
     关联商机: 加("关联商机"),
     关联订单: 加("关联订单"),
     关联项目: 加("关联项目"),
@@ -244,9 +261,9 @@ export function 商机时间(p: { phase: string; createdAt: Date; 节点们?: { 
 }
 
 /** 头一回进订单。同 channel-dash.ts 订单时间 */
-export function 订单时间(p: { phase: string; createdAt: Date; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
-  return 早((p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? (p.phase === "订单" ? p.createdAt : null);
-}
+export function 订单时间(p: { phase: string; createdAt: Date; signDate?: Date | null; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
+  const 进过 = (p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at); // 232：没进过订单（商机阶段先填了日期）不算；188：填了签约日期就是它
+  return !进过.length && p.phase !== "订单" ? null : p.signDate ?? 早(进过) ?? p.createdAt; }
 
 type 分期统计 = Record<周期, Record<string, 渠道统计>> & { 自定义?: Record<string, 渠道统计> };
 
@@ -273,7 +290,7 @@ export function 渠道分期数(
     const 到 = new Map<string, { 商机: 统计用项目[]; 订单: 统计用项目[] }>();
     for (const p of 项目们) {
       if (!p.channelId || !表[p.channelId] || !p.createdAt) continue;
-      const 板 = { phase: p.phase, createdAt: p.createdAt, 节点们: p.节点们 ?? [] };
+      const 板 = { phase: p.phase, createdAt: p.createdAt, signDate: p.signDate ?? null, 节点们: p.节点们 ?? [] };
       const 格 = 到.get(p.channelId) ?? 到.set(p.channelId, { 商机: [], 订单: [] }).get(p.channelId)!;
       if (在(商机时间(板))) 格.商机.push(p);
       if (在(订单时间(板))) 格.订单.push(p);
@@ -446,7 +463,7 @@ export function 看板一屏(渠道们: readonly 看板渠道[], 底: Record<str
     渠道数: 渠道们.length,
     线索, 已流失, 关联线索: 加("关联线索"), 已转: 加("已转"), 已判定: 已判定数, 有效, 商机, 订单, 成交, 投入,
     有效率,
-    市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 比(加("市场判合格"), 加("市场判过")),
+    市场合格: 加("市场判合格"), 市场判过: 加("市场判过"), 市场合格率: 市场合格率({ 市场判过: 加("市场判过"), 市场判合格: 加("市场判合格") }),
     转商机: { 比例: 转商机, 分母 },
     转订单: 比(订单, 商机),
     ...产出比(成交, 投入),
@@ -744,21 +761,42 @@ export function 回款(
     contractCurrency: string | null;
     currency?: string | null;
     result: string | null;
-    entPayments: readonly { currency: string; amount: number }[];
+    entPayments: readonly { currency: string; amount: number; fxRate?: number | null }[];
+    /** 多合同开着时合同合计里别的币种（金额第二刀 G）：本位币那份也要算待回款；关着没有 */
+    别币?: readonly { 币种: string; 数: number }[];
   }[],
   本位币: string,
-): { 已回款: number; 待回款: number; 外币项目: number } {
-  let 已回款 = 0, 待回款 = 0, 外币项目 = 0;
+  /** 金额第二刀 C：「财务管理」开着且本位币是 CNY 时传 true：外币回款按各笔自己的汇率折进已回款，没有汇率的不进（数在 无率笔数）。不传 = 和以前完全一样 */
+  折算 = false,
+): { 已回款: number; 待回款: number; 外币项目: number; 无率笔数?: number } {
+  let 已回款 = 0, 待回款 = 0, 外币项目 = 0, 无率笔数 = 0;
   for (const p of 们) {
-    const 本币回 = p.entPayments.filter((x) => x.currency === 本位币).reduce((s, x) => s + x.amount, 0);
+    let 本币回 = p.entPayments.filter((x) => x.currency === 本位币).reduce((s, x) => s + x.amount, 0);
+    let 冲待回 = 本币回;
+    let 无率 = 0;
     const 合同币 = p.contractCurrency ?? p.currency ?? 本位币;
-    const 有外币 = p.entPayments.some((x) => x.currency !== 本位币) || (!!p.contractAmount && 合同币 !== 本位币);
+    if (折算 && 本位币 === "CNY") {
+      // 外币回款先冲同币种的合同（美元合同的待回款由美元回款冲，不动人民币待回款）；项目里没有那个币种的合同时，才折人民币去冲主币种。没有汇率的不折、不冲，数在 无率笔数
+      const 有合同币 = new Set<string>();
+      if (p.contractAmount) 有合同币.add(合同币);
+      for (const b of p.别币 ?? []) if (b.数 > 0) 有合同币.add(b.币种);
+      for (const x of p.entPayments) {
+        if (x.currency === 本位币) continue;
+        if (typeof x.fxRate === "number" && x.fxRate > 0) {
+          本币回 += x.amount * x.fxRate;
+          if (!有合同币.has(x.currency)) 冲待回 += x.amount * x.fxRate;
+        } else 无率++;
+      }
+      无率笔数 += 无率;
+    } else 冲待回 = 本币回;
+    const 有外币 = (折算 && 本位币 === "CNY" ? 无率 > 0 : p.entPayments.some((x) => x.currency !== 本位币)) || (!!p.contractAmount && 合同币 !== 本位币) || (p.别币 ?? []).some((b) => b.币种 !== 本位币 && b.数 > 0);
     if (有外币) 外币项目++;
     已回款 += 本币回;
-    if (p.contractAmount && 合同币 === 本位币 && !(不催回款的结局 as readonly string[]).includes(p.result ?? ""))
-      待回款 += Math.max(0, p.contractAmount - 本币回);
+    const 本币合同 = (p.contractAmount && 合同币 === 本位币 ? p.contractAmount : 0) + (p.别币 ?? []).filter((b) => b.币种 === 本位币).reduce((s, b) => s + b.数, 0);
+    if (本币合同 && !(不催回款的结局 as readonly string[]).includes(p.result ?? ""))
+      待回款 += Math.max(0, 本币合同 - 冲待回);
   }
-  return { 已回款, 待回款, 外币项目 };
+  return 折算 && 本位币 === "CNY" ? { 已回款: Math.round(已回款 * 100) / 100, 待回款: Math.round(待回款 * 100) / 100, 外币项目, 无率笔数 } : { 已回款, 待回款, 外币项目 };
 }
 
 export type 分布条 = { 名: string; 数: number };

@@ -22,10 +22,13 @@ import { 看全部, 开票写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
+import { 读算法包, 带自定义费用 } from "./fee-algo";
+import { 开票按金额开着, 已开票了, 原勾没填金额, 原勾没填金额话, 费用口径of } from "./invoiced-state";
 import { 金额 } from "@/lib/currency";
 import { 结算动作们, 是结算动作, 结算历史文, type 结算可见 } from "./settle-words";
 import { 已开票撤回天数, 不能标已开票话, 不再是财务话, type 已开票格, type 已开票记录 } from "./invoiced-words";
 
+export { 已开票了, 开票按金额开着, 费用口径of } from "./invoiced-state";
 export { 已开票撤回天数, 不能标已开票话, 不再是财务话, 名单只限财务话, 已开票不能合并, 已开票拦合并, type 已开票格, type 已开票记录 } from "./invoiced-words";
 
 type 结果 = { ok: true; 变了: boolean } | { ok: false; error: string };
@@ -55,6 +58,8 @@ const 时刻字 = (d: Date) => dayjs(d).format("YYYY-MM-DD HH:mm");
  */
 export async function 勾已开票(me: 谁 & { name: string }, projectId: string, 勾: boolean, 现在: Date = new Date(), 全部订单 = false): Promise<结果> {
   if (!企业版()) return { ok: false, error: "已开票只在企业版有" };
+  // 去勾选（金额第二刀 D）开着：已开票改按已开票金额算，不再有勾 / 取消；旧列不写
+  if (开票按金额开着()) return { ok: false, error: "已开票状态现在按已开票金额算，不再勾选；请填已开票金额" };
   await 视图写拦("Project.invoice");
   const org = await 权限组织();
   // 名单里的人勾不了：只有确实不在写死的开票名单里才说「你已不在开票名单里」；被设只看某人、改成只读角色的回原来那句
@@ -85,7 +90,8 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
       const 原勾的人 = !勾 && p.invoicedById ? 名们.get(p.invoicedById) ?? "已不在的成员" : null;
       // E-373 ③：写清谁勾的（userId / userName）、这个项目负责人是谁（摘要 + 明细 负责人）
       // E-628：勾上那一刻的可开票金额写进日志（公式或手改值，当时的合同金额、居间费、其他费用一并留底）
-      const 开 = 可开票金额(p);
+      const 包 = await 读算法包([p.id], tx);
+      const 开 = 可开票金额(带自定义费用(p, 包), 费用口径of(), 包?.算法);
       const 开币 = 可开票币种(p);
       const 开字 = 开.值 === null ? "—" : 金额(开.值, 开币);
       const 括 = [`负责人 ${负责人}`, ...(勾 ? [`可开票金额 ${开字}${开.手改 ? "（已手改）" : ""}`] : []), ...(原勾的人 && p.invoicedAt ? [`原来 ${原勾的人} ${时刻字(p.invoicedAt)} 勾的`] : [])].join("；");
@@ -106,8 +112,16 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
  * 项目详情 load.ts 用：org 由调用方传（同一次渲染已经读过）。调到这里说明这个项目我看得到（读项目详情 按读范围取的），
  * 看得到就能勾（E-373 ①），不再看写范围。记录：最近几条勾 / 撤回（谁、何时、负责人），负责人打开自己的项目就看得到别人勾的那条（E-373 ③）
  */
-export async function 已开票格of(me: 谁, org: Parameters<typeof 能标已开票>[1], p: { id: string; invoiced: boolean; invoicedAt: Date | null }, 谁勾的: string | null, 现在: Date = new Date()): Promise<已开票格> {
+export async function 已开票格of(me: 谁, org: Parameters<typeof 能标已开票>[1], p: { id: string; invoiced: boolean; invoicedAt: Date | null; invoicedAmount?: number | null }, 谁勾的: string | null, 现在: Date = new Date()): Promise<已开票格> {
   const 记录 = await 已开票最近记录(p.id);
+  // 去勾选开着：状态读已开票金额 > 0，没有勾选框、不给勾 / 取消；旧勾过没填金额的标出来（金额第二刀 D）
+  if (开票按金额开着()) {
+    return {
+      勾了: 已开票了(p, true), 谁: null, 何时: null, 能勾: false, 取消不给: null, 按金额: true,
+      ...(原勾没填金额(p, true) ? { 原勾没填金额: 原勾没填金额话 } : {}),
+      ...(记录.length ? { 记录 } : {}),
+    };
+  }
   return {
     勾了: p.invoiced,
     谁: p.invoiced ? 谁勾的 : null,

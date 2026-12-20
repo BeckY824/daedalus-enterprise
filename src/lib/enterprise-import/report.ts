@@ -15,6 +15,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 看全部 } from "@/lib/team-scope";
 import { 号键 } from "@/lib/phone";
 import { 不掉公海的状态, 公海截止 } from "@/lib/pool";
+import { 在用量里 } from "@/lib/ai-call-log";
 import { AI补清洗, 去掉AI清洗, 格式说明键, 同一家说明键, type 清洗器 } from "./ai-clean";
 import { 预演, type 预演计数 } from "./apply";
 import { 清洗, 数一数, 名键, 联系人查重格, 归档号索引, type 本地索引, type 清洗结果, type 已有联系人 } from "./clean";
@@ -24,10 +25,12 @@ import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 导入业务拒绝 } from "./refuse";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
 import { 猜映射, 客户类型留空提醒, 汇总客户类型留空, 说明键, 值对照, 值叫法, 值说法, 进备注, type 建议器, type 成员, type 表概要 } from "./mapping";
 import { 实体顺序, 字段中文, 格式类们, type 格式类, type 来源, type 实体, type 映射, type 原始记录, type 问题, type 待写, type 值对照名, type 列映射 } from "./types";
 import { 全称或显名, 显名列 } from "../enterprise/customer-title";
+import { 不接收的负责人们 } from "../enterprise/receive-pause";
 
 /** 报告里最多列多少条问题（存进库的那份）；总数另记，界面上说「还有 N 条没列出」 */
 const 问题上限 = 5000;
@@ -250,7 +253,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   // 11-02：没人指定就空着，不替人挑（原来挑「唯一的业务员 / 导入的人 / 名单第一个」，大批客户错归一个不相干的同事）。
   // 空着时负责人空、对不上的行进公海，清单里照列（clean.ts 负责人、apply.ts 落值）
   const 默认负责人Id = 能任(p.已有映射?.默认负责人Id) ? p.已有映射!.默认负责人Id : "";
-  const 猜 = await 猜映射({
+  const 猜 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, async () => 猜映射({
     表: 概要,
     记录: 粗记录,
     候选,
@@ -260,7 +263,7 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
     已有: p.已有映射,
     留AI: p.留AI,
     项目: await 企业版只用项目(),
-  });
+  }));
   提醒.push(...猜.提醒);
   const m = 猜.映射;
   // 人手动对上的成员也要能当负责人：写的时候只认这份名单，对不上的按没对上落（11-03 完成度 D7-1，原来报告不说，写完才发现进了公海）
@@ -280,9 +283,10 @@ export async function 试跑(p: 试跑参数): Promise<试跑结果> {
   // 3) 清洗：规则认不出的格子先问一次 AI（补认的落进 m.格式 / m.同一家，按规则再认一遍才用），再按映射洗
   // 没说用哪个清洗器、又明说了不用 AI 猜映射（每小时增量同步、测试）：也不问 AI 清洗
   const 导入的人 = await prisma.user.findUnique({ where: { id: p.用户Id }, select: { id: true, name: true } });
-  const 补 = await AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined);
+  const 补 = await 在用量里({ 功能: "ai-import", 谁: p.用户Id }, () => AI补清洗(记录, m, p.清洗器 !== undefined ? p.清洗器 : p.建议器 === null ? null : undefined, 导入的人 ?? undefined));
   提醒.push(...补.提醒);
   const 索引 = await 读本地索引(p.来源);
+  索引.不接收负责人 = await 不接收的负责人们([...Object.values(m.负责人), m.默认负责人Id]); // 1215A-06：归档导入接「接收关」/ 暂停
   const 结果 = 清洗(记录, m, 索引);
   // 留空的四个原词按条数汇总一句，不逐行记进问题（问题分类数字不能被「意向客户」撑大）
   const 留空话 = 客户类型留空提醒(汇总客户类型留空(记录, m.列.customer));
@@ -401,12 +405,12 @@ export type 映射改动 = {
 /** 改映射后重新试跑：只能改还在 preview 的批次 */
 export async function 重新试跑(批次Id: string, 改: 映射改动, 用户Id: string): Promise<试跑结果> {
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这次试跑，请重新上传");
-  if (批.status !== "preview") throw new Error("这一批已经开始导入了，不能再改映射");
+  if (!批) throw new 导入业务拒绝("找不到这次试跑，请重新上传");
+  if (批.status !== "preview") throw new 导入业务拒绝("这一批已经开始导入了，不能再改映射");
   const 原样 = (批.raw ? JSON.parse(批.raw) : null) as 读出的表[] | { 记录: 原始记录[] } | null;
   const 表们 = Array.isArray(原样) ? 原样 : [];
   const 记录 = !Array.isArray(原样) && 原样?.记录?.length ? 原样.记录 : undefined;
-  if (!表们.length && !记录) throw new Error("这一批没存原表，请重新上传");
+  if (!表们.length && !记录) throw new 导入业务拒绝("这一批没存原表，请重新上传");
   for (const t of 表们) {
     const e = 改.文件实体?.[t.名];
     if (e) t.实体 = e;

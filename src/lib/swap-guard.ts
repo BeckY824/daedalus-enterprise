@@ -31,6 +31,12 @@ export function 登记忙(原因: string): () => void {
     忙们.delete(号);
   };
 }
+/** 某个原因的忙有几件（录音面板正在录 =「录音」+「录音上传」） */
+export function 忙原因数(原因: string): number {
+  let n = 0;
+  for (const v of 忙们.values()) if (v === 原因) n += 1;
+  return n;
+}
 export function 忙数(): number {
   return 忙们.size;
 }
@@ -182,7 +188,7 @@ export function 取现场(后台起: number | null, 动静: number, 现在 = Dat
 
 // ── 请求计数：不是 GET 的请求（server action、上传、AI 流）没回完就算忙 ──
 let 装了 = false;
-const 不算忙 = /\/api\/(version|client-report)(\?|$)/;
+const 不算忙 = /\/api\/(version|client-report|use-count)(\?|$)/;
 export function 装请求计数(): void {
   if (装了 || typeof window === "undefined" || typeof window.fetch !== "function") return;
   装了 = true;

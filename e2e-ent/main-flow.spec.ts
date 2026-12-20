@@ -177,12 +177,16 @@ test("线索分配：老板、销售管理、市场管理有「分配」，销�
   const 正文 = page.getByRole("main");
   const 分配 = (名: string) => 正文.getByRole("button", { name: `分配 ${名}`, exact: true });
   // 经理只看得到手填了直属上级是他的人的线索（11-03 C10-1），市场建的线索甲他看不到，验他下属销售甲的线索乙
-  for (const [谁, 线索] of [["老板", "线索甲"], ["经理", "线索乙"]] as const) {
-    await page.context().clearCookies();
-    await 登录(page, 谁);
-    await page.goto("/leads");
-    await expect(分配(线索)).toBeVisible();
-  }
+  // 1214A p1：已经分给销售的行，能转让的人（直属上级）去项目详情转让，行上不再摆「分配」；还没分到销售手里的照旧有
+  await 登录(page, "老板");
+  await page.goto("/leads");
+  await expect(分配("线索甲")).toBeVisible();
+  await page.context().clearCookies();
+  await 登录(page, "经理");
+  await page.goto("/leads");
+  await expect(正文.getByText("线索乙").first()).toBeVisible();
+  await expect(分配("同客户项目二")).toBeVisible();
+  await expect(正文.getByRole("button", { name: /^(分配|改派|自动分配) 线索乙$/ })).toHaveCount(0);
 
   await page.context().clearCookies();
   await 登录(page, "销售1");
@@ -222,8 +226,15 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
     await 登录(page, "销售1");
     await page.goto("/leads");
     await expect(正文.getByText("线索乙").first()).toBeVisible();
-    await expect(正文.getByRole("button", { name: "分配 线索乙", exact: true })).toHaveCount(有 ? 1 : 0);
+    // 1214A p1：线索乙是他自己名下的（能转让），行上不摆；看待分配的那条：能分的人才有「分配」「自动分配」
+    const 键 = 正文.getByRole("button", { name: "分配 待分配线索丙", exact: true });
+    if (有) await expect(键).toBeVisible();
+    await expect(正文.getByRole("button", { name: /^(分配|改派|自动分配) / })).toHaveCount(有 ? 2 : 0);
   };
+
+  // 还没分出去的线索（他建的、先占着负责人一格）：只是销售时没有键，加上市场管理就能分
+  const 丙客户 = await db.customer.create({ data: { name: "待分配客户丙", phone: "", salesOwnerId: 销售1.id } });
+  const 丙 = await db.project.create({ data: { name: "待分配线索丙", customerId: 丙客户.id, ownerId: 销售1.id, creatorId: 销售1.id, awaitAssignAt: 丙客户.createdAt } });
 
   await 登录(page, "老板");
   // 单 3 起角色在「团队成员」段的右侧抽屉里改：点成员行 → 抽屉 [data-testid=member-drawer] → 角色框 aria-label「{名} 的角色」→ 保存 [data-set-id=member.drawer.save]
@@ -251,6 +262,9 @@ test("多角色：老板给销售甲加上市场管理，他就能分配线索�
   await 抽屉保存(抽屉);
   await expect.poll(角色).toBe("sales");
   await 看分配(false);
+  // 后面的用例按「销售甲名下有什么」点，这条用完就收
+  await db.project.delete({ where: { id: 丙.id } });
+  await db.customer.delete({ where: { id: 丙客户.id } });
 });
 
 test("字段权限：销售的备注只能看就改不了；电话看不到就打码，改别的照样能存；老板不受限", async ({ page }) => {

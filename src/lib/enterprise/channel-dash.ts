@@ -45,6 +45,11 @@ export type 周期 = (typeof 周期们)[number];
 export const 自定义 = "自定义";
 export type 档 = 周期 | typeof 自定义;
 
+/** 地址栏 view 读成档（1215A-26：时间段写进地址栏，返回、刷新、复制链接都保持）：认不出的、没写的 = 全部 */
+export function 档自地址(view: string | null | undefined): 档 {
+  return view === 自定义 || (周期们 as readonly string[]).includes(view ?? "") ? (view as 档) : "全部";
+}
+
 /** 已判定占同期总线索到这个比例，线索→商机才改用有效线索作分母 */
 export const 判够占比 = 0.5;
 /** 低效预警：同期线索至少这么多才看 */
@@ -79,6 +84,8 @@ export type 看板项目 = {
   起步?: string;
   /** 节点日志（kind = node）的到哪、何时，顺序不要紧 */
   节点们: { toPhase: string; at: Date }[];
+  /** 签约日期（188）：填了订单时间就取它 */
+  signDate?: Date | null;
   /**
    * 看的人点进去在哪看得到（11-11）：项目列表 / 公海页（公海名单条件）/ 两边都不列（null，只能数到）。
    * 读库带了「是谁在看」才有；没有就不拆
@@ -109,7 +116,7 @@ export type 看板底数 = Record<周期, Record<string, 渠道期数>> & { 自�
   市场判定开?: boolean };
 
 /** 算到达时间只要这三样（看板项目、列表的 统计用项目 都能给） */
-type 到达用 = Pick<看板项目, "phase" | "createdAt" | "节点们">;
+type 到达用 = Pick<看板项目, "phase" | "createdAt" | "节点们" | "signDate">;
 
 /** 头一回到商机（或直接到订单）的时间；没到过 = null。算法在 review/metrics.ts */
 export const 商机时间: (p: 到达用) => Date | null = 层商机时间;

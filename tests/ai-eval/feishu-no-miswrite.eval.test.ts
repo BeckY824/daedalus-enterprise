@@ -162,7 +162,7 @@ describe("飞书误写 0 条评估：应拒写的输入", () => {
   it("15 「写入前确认」开着", async () => {
     const c = await 建客户("示例子公司");
     开关.set(写前确认键, true);
-    expect(await 应拒({ 原话: "示例子公司回复了", 卡们: [卡(c.id)] })).toEqual({ 状态: "没认出", 原因: "要确认" });
+    expect(await 应拒({ 原话: "示例子公司回复了", 卡们: [卡(c.id)] })).toEqual({ 状态: "要确认", 客户id: c.id, 卡id: 卡(c.id).id });
   });
   it("16 名片识别 / 切换视图的话不直写", async () => {
     const c = await 建客户("示例丑公司");

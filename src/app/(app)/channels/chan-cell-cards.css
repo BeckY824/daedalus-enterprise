@@ -1,0 +1,19 @@
+/*
+  渠道页看板其余各区（漏斗 / 属性分布 / 低效预警 / 三层转化 / TOP5 / 进公海）去硬边改白卡（1214A 界面小包 21：T-0236）
+  和漏斗进度条左右端对齐（T-0240）。承 chan-kpi-cards.css 的同一套卡：14px 圆角（--r-pop）+ 柔影、不用 1px 边，暗色靠内描边认出来。
+  只放页面级覆盖，globals 不加；前缀 :root:root:root:root 压过 12-antd-skin / 14-cust-detail-d 里的边和影，不用 !important。
+*/
+:root:root:root:root .chan-dash .chan-dash-cell {
+  border: 0; border-radius: var(--r-pop); background: var(--panel); box-shadow: var(--ck-shadow);
+}
+
+/*
+  漏斗：三列（名 56 / 进度条 / 数值）由整个 <ol> 定一次，每行用 subgrid 套同一份列。
+  原来每行各自 auto 的数值列宽度不同（「123」和「1,234,567 → 23.4%」），进度条右端跟着参差；现在每行进度条的左右端一致。
+  数值列 minmax(0, max-content)：够放就按最长一行定，窄屏放不下才收，不撑破卡。
+*/
+:root:root:root:root .chan-dash .chan-dash-fun { display: grid; grid-template-columns: 56px minmax(0, 1fr) minmax(0, max-content); column-gap: var(--s2); row-gap: 4px; }
+:root:root:root:root .chan-dash .chan-dash-fun > li { grid-template-columns: subgrid; grid-column: 1 / -1; column-gap: var(--s2); }
+
+/* T-0239 新建 / 编辑渠道弹窗：底部按钮同输入框 10px 圆角、32px 高（下拉的 10px 圆角在 12-antd-skin.css：antd 6 的下拉没有 .ant-select-selector 了，原写法没生效，已改成认 .ant-select 本身） */
+:root:root .ch-form-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }

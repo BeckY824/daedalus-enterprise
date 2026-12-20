@@ -7,13 +7,14 @@
 .appr-row { display: flex; flex-direction: column; gap: var(--s2); }
 .appr-h { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
 .appr-opts { display: flex; flex-wrap: wrap; gap: var(--s3); }
-.appr-opt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
+.appr-opt { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 200px; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--panel); text-align: left; cursor: pointer; color: var(--ink);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
 .appr-opt:hover { border-color: var(--field-line); }
-.appr-opt.on { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); background: var(--brand-bg); } /* 选中项要有底色：深色下 --panel 与页面底同色，只剩描边看不出选了哪个；--brand-bg 浅深两套都有 */
+.appr-opt.on { border-color: var(--field-line); background: var(--brand-bg); }
+.appr-opt.on::after { content: "✓"; position: absolute; bottom: 31px; right: 12px; line-height: 1.5; font-size: var(--fs-note); font-weight: 600; color: var(--brand-deep); } /* 选中项要有底色：深色下 --panel 与页面底同色，只剩描边看不出选了哪个；--brand-bg 浅深两套都有 */
 .appr-opt b { font-size: var(--fs-body); font-weight: 600; }
 .appr-opt > span:last-child { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.5; }
-.appr-opt:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.appr-opt:focus, .appr-opt:focus-visible { outline: none; }
 /* 小样：左边一条左栏、右边一张卡 */
 .appr-mini { display: flex; gap: 6px; width: 100%; height: 64px; padding: 6px; margin-bottom: 4px; border-radius: var(--r-ctl); border: 1px solid var(--line-soft); }
 /* 明暗那一行的小样：挂着 data-mode-preview，读 dark.css 里那份暗底或明亮小样那份浅底；「跟随系统」左右各半。
@@ -120,7 +121,8 @@
 /* 手机顶栏（AppShell 小屏那支的 Header）：底下一根线和页面分开。
    设计语言 D-1（11-22）：底线加深到 --mod-line（= --line）；原来 antd 的 headerBg 是 JS 写死的白，这里接 token，暗黑下跟着变暗。
    卡片改进（11-23 原型「改后 · 页面底白」）：顶栏是手机上的导航栏，和左栏同铺 --rail-bg 浅灰，下面的页面是白（反馈红点的描边本来就读 --rail-bg） */
-.m-top { border-bottom: 1px solid var(--line-soft); }
+.m-top { gap: 10px; border-bottom: 1px solid var(--line-soft); }
+.m-top .m-top-logo { display: inline-flex; }
 :root:root .m-top { background: var(--rail-bg); border-bottom-color: var(--mod-line); }
 /* 手机：顶栏只有一行，浮在上面会盖住菜单键，改成排在顶栏上方；电脑上内容区顶部另留了空（AppShell） */
 @media (max-width: 767px) { .view-as-bar { position: static; transform: none; align-self: center; margin: 6px 16px; } }
@@ -150,6 +152,10 @@ body:has(.view-as-bar) .update-bar { top: 40px; }
 .draft-hint-t { min-width: 0; overflow-wrap: anywhere; }
 .draft-hint-clear { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
 .draft-hint-clear:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+/* 输入框右上的轻标「已暂存草稿」（T-0277）：摆在输入框那一格的标签行右端，不占行、不挡输入；一行省略号，窄屏不撑出视口 */
+.draft-tag-item { position: relative; }
+.draft-tag { position: absolute; top: 0; right: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); line-height: 22px; pointer-events: none; }
+.draft-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
 /* 「以某人的视角查看」挑人框（components/ViewAsPicker.tsx）：下拉占满框宽 */
 .view-as-pick { width: 100%; }
 
@@ -180,3 +186,10 @@ a {
 
 /* ---------- 登录页：网页版和桌面端同一扇门，样式见上面 .auth（2026-10-04 起旧的 .login-card 删了） ---------- */
 
+
+/* 记沟通弹窗底部「顺便排下次跟进」（T-0283）：一行快捷钮 + 选了才出的日期、主题；窄屏钮折行、框不撑出视口 */
+.fu-next { margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fu-next-t { margin-bottom: 8px; color: var(--text-muted); font-size: var(--fs-min); line-height: 20px; }
+.fu-next-day { color: var(--text-muted); font-size: var(--fs-min); }
+.fu-next-item { margin: 8px 0 0; }
+.fu-next-date { width: 200px; max-width: 100%; }

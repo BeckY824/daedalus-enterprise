@@ -161,7 +161,9 @@ async function 取轻份(db: Db, 额外?: Record<string, unknown> | null): Promi
  * 全部未完成事项的轻列表（企业版复盘页「待办」用，P15）：和计划页同一句查询、同一个缓存键，口径不另起一套。
  * 共用时给出的是共用的那份，只读，别改
  */
-export async function 未完成轻列表(db: Db, 共用?: <T>(key: string, 算: () => Promise<T>) => Promise<T>): Promise<readonly 轻项[]> {
+export async function 未完成轻列表(db: Db, 共用?: <T>(key: string, 算: () => Promise<T>) => Promise<T>, 额外?: Record<string, unknown> | null): Promise<readonly 轻项[]> {
+  // 给了额外条件（复盘页按客户建档日截）= 不走共用缓存（缓存那份是不带条件的）
+  if (额外) return (await 取轻份(db, 额外)).全部;
   return (共用 ? await 共用("计划页轻列表", () => 取轻份(db)) : await 取轻份(db)).全部;
 }
 

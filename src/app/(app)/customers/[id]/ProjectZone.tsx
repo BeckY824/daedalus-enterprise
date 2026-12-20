@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { 少动 } from "@/lib/reduced-motion";
 import Link from "next/link";
+import { 项目计数 } from "./project-count";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
@@ -241,7 +242,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {槽.提醒 && <div className="cd-alert">{槽.提醒}</div>}
         {/* 空态卡（12-08 J）：「项目 N」收进纯白卡顶栏，下面是居中的图标 + 标题 + 副文案 + 主按钮；N 照现有可见项目数 */}
         <div className="cd-empty-card" data-testid="project-zone-empty-card">
-        <div className="cd-zh cd-empty-hd"><ProjectSwitch 数据={数据} 当前id={null} 计数={数据.页签们.length + (数据.创建人看的项目?.length ?? 0)} /></div>
+        <div className="cd-zh cd-empty-hd"><ProjectSwitch 数据={数据} 当前id={null} 计数={项目计数(数据)} /></div>
         <同事项目区 们={数据.同事项目行} 共={数据.同事项目共} />
         <div className={`cd-empty${数据.创建人看的项目?.length ? " cd-empty-compact" : ""}`} data-testid="project-zone-empty">
           {/* 名下有我能记售后回访的交付结清项目（我看不到它，所以没有页签）：不说「还没有项目」，指到下面的「记售后回访」（3703 实操 r84）；

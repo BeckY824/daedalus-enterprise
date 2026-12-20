@@ -407,7 +407,7 @@ describe("页面", () => {
     expect(members).not.toMatch(/value[:=]\s*"公海"/);
     const page = await readFile("src/app/(app)/projects/handover/page.tsx", "utf8");
     expect(page).toContain("只读角色(me, org)");
-    expect(page).toContain("notFound()");
+    expect(page).toContain("NoAccessPage");
     expect(page).toContain("managerId: me.id, userId: { not: me.id }");
   });
 });

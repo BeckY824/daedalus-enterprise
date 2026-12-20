@@ -77,6 +77,21 @@ describe("撤销自动分配：整批还原", () => {
     expect(await prisma.auditLog.count({ where: { entityId: p, summary: { contains: "撤销了刚才的自动分配" } } })).toBe(1);
   });
 
+  it("撤销后接手人未读的「自动分配给你」通知跟着收回；已读的不动", async () => {
+    const c = await 客户(乙.id);
+    const p = await 项目(c, 乙.id);
+    const r = 成了(await 以(总管, () => 自动分配线索(p, { 项目: true, 原负责人: 乙.id })));
+    const 通知 = () => prisma.entNotice.findMany({ where: { userId: 甲.id, kind: "自动分配", dedupeKey: { startsWith: `assign:auto:${p}:` } } });
+    expect(await 通知()).toHaveLength(1);
+    expect(await 以(总管, () => 撤销自动分配(p, r.还原))).toEqual({ ok: true });
+    expect(await 通知()).toHaveLength(0);
+    // 已读的：再分、先读掉、再撤，通知留着
+    const r2 = 成了(await 以(总管, () => 自动分配线索(p, { 项目: true, 原负责人: 乙.id })));
+    await prisma.entNotice.updateMany({ where: { userId: 甲.id, kind: "自动分配" }, data: { readAt: new Date(1_000_000_000_000) } });
+    expect(await 以(总管, () => 撤销自动分配(p, r2.还原))).toEqual({ ok: true });
+    expect(await 通知()).toHaveLength(1);
+  });
+
   it("自动分配搬走的待办、计划（项目层，E-597 四.3）：撤销还回原人、标还成搬之前的（有前一位的标还前一位，没有还空）", async () => {
     const c = await 客户(乙.id);
     const p = await 项目(c, 乙.id, { name: "搬活项目" });

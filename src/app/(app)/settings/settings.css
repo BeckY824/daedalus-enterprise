@@ -121,6 +121,7 @@
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t); animation-timing-function: var(--ease); }
 .set-advance-since { margin-bottom: var(--s3, 12px); color: var(--text-muted); overflow-wrap: anywhere; }
 .set-advance-scope { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: var(--s2, 8px); }
+.set-timeout-pair { display: inline-flex; align-items: center; gap: 8px; flex: none; }
 /* 父开关关着的子开关（设置开关 11-23）：只拦「打开」，一句橙字说明 */
 .org-rule-lock { color: var(--warning-text); font-size: var(--fs-note); }
 
@@ -137,6 +138,7 @@
 .ml-count { color: var(--ink-soft); font-size: var(--fs-note); min-width: 0; overflow-wrap: anywhere; }
 .ml-cell { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ml-tag { margin: 0; }
+.ml-right .ml-cell { text-align: right; }
 @media (max-width: 767px) {
   .ml-range, .ml-search, .ml-type { flex-basis: 100%; max-width: none; }
 }
@@ -240,6 +242,9 @@
 .receive-note { font-size: var(--fs-note); margin-bottom: 12px; }
 .receive-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .receive-row:last-of-type { margin-bottom: 0; }
+/* 主开关关时第二行整行灰掉：字用 muted，开关不论原值都显示关着的灰底（原值不改，主开关再开即恢复） */
+.receive-row-off { color: var(--text-muted); }
+:root:root .receive-row-off .receive-weekend-sw-off { background: var(--toggle-off); }
 .receive-error { color: var(--danger-text); font-size: var(--fs-note); margin-top: 8px; }
 /* 主管工作台设置卡（6.3） */
 .cdc-note { margin: 0 0 12px; }

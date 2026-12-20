@@ -140,6 +140,32 @@ const 结算写这段 = 全进程上下文<true>("结算写");
 export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
   return 结算写这段.run(true, async () => await fn());
 }
+const 合同写这段 = 全进程上下文<true>("合同写");
+/**
+ * 这一段里写 EntProjectContract（金额第二刀 A 单）：财务名单里的人（业务角色是只读管理员）录 / 作废多份合同。
+ * 身份已在 lib/project/contracts-db.ts 里按 能写合同 判过（项目负责人、系统管理员、财务名单）；只放这一张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 合同写<T>(fn: () => Promise<T>): Promise<T> {
+  return 合同写这段.run(true, async () => await fn());
+}
+const 回款汇率写这段 = 全进程上下文<true>("回款汇率写");
+/**
+ * 这一段里写 EntProjectPayment（金额第二刀 C 单）：财务名单里的人（业务角色是只读管理员）手填 / 补回款汇率。
+ * 身份已在 lib/project/payment-fx-db.ts 里按 能填结算 / 系统管理员 判过、已确认的拒改也在那里；只放这一张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 回款汇率写<T>(fn: () => Promise<T>): Promise<T> {
+  return 回款汇率写这段.run(true, async () => await fn());
+}
+const 凭证写这段 = 全进程上下文<true>("凭证写");
+/** 凭证写能写的三张表：发票、回款（只改确认那几列）、附件（回款凭证 / 发票附件） */
+const 凭证表 = new Set(["EntProjectInvoice", "EntProjectPayment", "Attachment"]);
+/**
+ * 这一段里写发票、回款确认、凭证附件（金额第二刀 B1 单）：财务名单里的人（业务角色是只读管理员）录 / 改 / 作废发票、确认回款、传凭证。
+ * 身份已在 lib/project/proof-db.ts 里按 能写发票 / 能传回款凭证 / 能确认回款 判过；只放 凭证表 那三张，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 凭证写<T>(fn: () => Promise<T>): Promise<T> {
+  return 凭证写这段.run(true, async () => await fn());
+}
 const 加精写这段 = 全进程上下文<true>("加精确认写");
 /** 录音加精确认写的三张表：提名、投票、进话术库的那条话术（只读的销售教练勾了「销售教练」确认人后，确认时写这三张） */
 const 加精表 = new Set(["EntRecordingStar", "EntRecordingStarVote", "EntScript"]);
@@ -158,10 +184,23 @@ const 开票写这段 = 全进程上下文<true>("开票写");
 export function 开票写<T>(fn: () => Promise<T>): Promise<T> {
   return 开票写这段.run(true, async () => await fn());
 }
+const 恢复写这段 = 全进程上下文<true>("恢复写");
+/**
+ * 这一段里写的是「恢复」：公海回收站恢复无效客户、系统回收站恢复一条（P-删-02：回收站副手可以是只读管理员，他们能看和恢复，彻底删只给系统管理员）。
+ * 只给两个入口用（pool/actions.ts 恢复有效客户、soft-delete.ts 恢复），且都在 能恢复 / 能管回收站 判过之后才进；领取、分配、彻底删、别的写不包。
+ * 切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 恢复写<T>(fn: () => Promise<T>): Promise<T> {
+  return 恢复写这段.run(true, async () => await fn());
+}
 async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
+  if (恢复写这段.getStore()) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
+  if (model === "EntProjectContract" && 合同写这段.getStore()) return;
+  if ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
+  if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
   const 只读 = await 只读的话(db);
@@ -223,7 +262,7 @@ export type 限定 = {
   /** 条线总管理的「创建人在本线」（P-看-18），见 条线建的读 */
   条线建的?: 条线建的读;
   /** 创建人只读（E-602），见 创建人客户读 */
-  创建人客户?: 创建人客户读;
+  创建人客户?: 创建人客户读; /** 只因「市场下级（含隔级）建过项目」才看得到的客户（visibility.ts 算原；T-0527）：号码一律藏、沟通只给本人记的 */ 市管建仅?: ReadonlySet<string>;
   /** 创建人读自己建的项目（E-846 / E-857）：只有市场成员有；非市场成员创建人转出后看不到 */
   创建人读?: boolean;
   公海回避?: 公海回避;
@@ -472,7 +511,7 @@ export async function 只读身份中(db: PrismaClient): Promise<boolean> {
   return !!(await 只读的话(db));
 }
 
-async function 现在的限定(db: PrismaClient): Promise<限定> {
+export async function 现在的限定(db: PrismaClient): Promise<限定> {
   if (不限.getStore()) return 不限定;
   if (process.env.DESKTOP_LOCAL !== "1") {
     if (!企业版()) return 不限定;
@@ -1003,18 +1042,18 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           if (写操作.has(operation)) { const 教练状态 = 教练建这笔.getStore(); if (教练状态) 核教练建事务的写(model, operation, 原参数, 教练状态); }
           if (写操作.has(operation)) 改完推一下();
           // 写库版本前后各加一次（公海分组计数的短时缓存认它作废，enterprise/pool-count-cache.ts）：写着的时候开始读、读到旧数的那份也作废
-          if (写操作.has(operation)) 记一次写库();
+          if (写操作.has(operation)) 记一次写库(model);
           // 企业版软删（P9）：回收站里的统一滤掉，比业务员范围先算（老板也看不到删了的，除非在 看已删() 里）
           const args = (企业版() ? (!在看已删() ? 去掉已删(model, operation, 原参数) : !在看待确认() ? 去掉待确认(model, operation, 原参数) : 原参数) : 原参数) as typeof 原参数;
           const { 我, 互看, 别人的, 虚线客户, 教练, 教练已入组客户, 读, 全拦, 话, 线索全看, 线索圈, 市场, 按线, 公海回避, 组员客户, 市场全看, 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读, 教练名单, 教练结项 } = await 现在的限定(db);
           if (!我) {
-            if (!公海回避) return 写操作.has(operation) ? query(args).finally(记一次写库) : query(args);
+            if (!公海回避) return 写操作.has(operation) ? query(args).finally(() => 记一次写库(model)) : query(args);
             // 规则关着（别人都不限定）：只加原负责人回避这一段，读写都挡
             const 条件of = (m: string) => 只回避条件(m, 公海回避);
             const a = 限定关联(model, (args ?? {}) as 查询参数, 条件of);
             const 条件 = 限定的操作.has(operation) ? (读操作.has(operation) && 限在非公海(a.where) ? 只回避条件(model, 公海回避, true) : 条件of(model)) : null;
             const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
-            return 写操作.has(operation) ? q0.finally(记一次写库) : q0;
+            return 写操作.has(operation) ? q0.finally(() => 记一次写库(model)) : q0;
           }
           // 有只读的客户：团队版互看、企业版虚线下属、市场成员相关（10-31）、待分配对本线管理放开的新线索（P-转-42，读得到改不到）。
           // 读谁 / 读互看 = 查、数、带出来的关联按哪个范围放开
@@ -1033,7 +1072,7 @@ export function 加上限定(db: PrismaClient): PrismaClient {
           const 条件 = !限定的操作.has(operation) ? null : 线索放 || 写操作.has(operation) ? 写范围条件(model, { 我, 线索全看, 线索圈, 公海回避, 本人 }) : 限定条件(model, 读谁, 读互看, 市场, 按线, 公海回避, 组员客户, 市场全看, model === "Customer" && 限在非公海(a.where), 待分配放开, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, !!创建人读, 教练名单, 教练结项);
           // 原来的 where 原样摊开、条件并进 AND：findUnique / update / delete 要求唯一键留在最外层
           const q0 = query((条件 ? { ...a, where: 并限定(a.where, 条件) } : a) as typeof args);
-          const q = 写操作.has(operation) ? q0.finally(记一次写库) : q0;
+          const q = 写操作.has(operation) ? q0.finally(() => 记一次写库(model)) : q0;
           if (!有只读 || !条件 || !单条改删.has(operation)) return q;
           try {
             return await q;

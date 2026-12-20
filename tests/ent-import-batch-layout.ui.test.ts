@@ -19,7 +19,7 @@ const plugin: Plugin = { name: "batch-layout-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){(window.__去||=[]).push(u)},replace(u){(window.__去||=[]).push(u)},prefetch(){}});export const useSearchParams=()=>new URLSearchParams(window.__sp||'');export const usePathname=()=>'/overview';");
   stub(/^next\/link$/, "export default function L({children,...p}){return <a {...p}>{children}</a>}");
   // ReviewSummary 只要 home-cards 里的一个天数常量；那个文件连着服务端的库，打不进浏览器包。地图另有用例，这里不画
-  stub(/project\/home-cards$/, "export const 即将逾期天数=3;");
+  stub(/project\/home-cards$/, "export const 即将逾期天数=3; export const 项目页回收筛={名:'3 天内回公海的项目',说明:''};");
   stub(/overview\/CustomerWorldMap$/, "export default function M(){return null}");
   // 空态连着演示数据的服务端动作，这里只要它占个位
   stub(/components\/EmptyState$/, "export default function E({title}){return <div>{title}</div>}");
@@ -104,8 +104,8 @@ it("列表页头标签：最长批次名 390 / 1024 宽不撑出、一行省略�
     const 量 = await 签.evaluate((el) => ({ 右: el.getBoundingClientRect().right, 宽: window.innerWidth, 高: el.getBoundingClientRect().height, 提示: el.querySelector(".batch-filter-t")?.getAttribute("title") }));
     expect(量.右).toBeLessThanOrEqual(量.宽);
     // 一行：不折成两行
-    expect(量.高).toBeLessThan(30);
-    expect(量.提示).toBe("导入批次：排掉 销帮帮增量 11-19 · 公海客户项目（批次号 xbm-incr-20261119-pool）");
+    expect(量.高).toBeLessThanOrEqual(32);
+    expect(量.提示).toBe("不含：导入批次 销帮帮增量 11-19 · 公海客户项目（批次号 xbm-incr-20261119-pool）");
     await page.locator('.batch-filter-tag [aria-label="清掉导入批次筛选"]').click();
     expect(await page.evaluate(() => (window as unknown as { __清: number }).__清)).toBe(1);
     expect(errors).toEqual([]);

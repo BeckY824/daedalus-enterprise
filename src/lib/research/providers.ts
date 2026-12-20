@@ -1,3 +1,4 @@
+import { 记调用 } from "@/lib/ai-call-log";
 import { 背调超时 } from "./retry";
 import { createHash } from "node:crypto";
 import { 搜索结果量 } from "./price";
@@ -217,6 +218,8 @@ export function claude搜索(cfg: 网关配置, model: string = 默认搜索模�
         u && typeof u.input_tokens === "number"
           ? { model: String((data as { model?: unknown }).model ?? model), input: u.input_tokens + 缓存, output: typeof u.output_tokens === "number" ? u.output_tokens : 0, cached: 缓存 }
           : undefined;
+      // AI 调用明细（1214A-09）：联网搜索也是真调模型；回包有 usage 记实数，没有按查询字数估
+      记调用(undefined, usage ? { prompt_tokens: usage.input, completion_tokens: usage.output } : undefined, 0, usage?.model ?? model, "research", query.length);
       return { results, usage };
     },
   };
@@ -321,6 +324,7 @@ export function gpt搜索(cfg: 网关配置, model: string = 默认搜索模型.
         const 搜过 = Array.isArray(output) && output.some((x) => (x as { type?: string })?.type === "web_search_call");
         if (!搜过) throw new 搜索出错(`GPT 回应里没有联网搜索（模型 ${model}）`, 422);
       }
+      记调用(undefined, usage ? { prompt_tokens: usage.input, completion_tokens: usage.output } : undefined, 0, usage?.model ?? model, "research", query.length);
       return { results, usage };
     },
   };

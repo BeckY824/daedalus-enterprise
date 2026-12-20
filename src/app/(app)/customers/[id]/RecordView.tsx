@@ -49,7 +49,8 @@ import TransferBox, { type 转让结果 } from "./TransferBox";
 import { showUndo } from "@/components/UndoBar";
 import { 跟进类型们, FOLLOW_TYPE_MAP, FOLLOW_STATUSES, DECISION_STATUSES, FOLLOW_RECORD_STATUS_COLOR } from "@/lib/constants";
 import { 跟进方式名, 筛选方式名 } from "@/lib/follow-method";
-import { 成员选项, dayjs, duration, fmtDate, fmtDateTime, initial, avatarColor, AVATAR_TEXT, 独自一人 } from "@/lib/utils";
+import { 成员选项, 带暂停, dayjs, duration, fmtDate, fmtDateTime, initial, avatarColor, AVATAR_TEXT, 独自一人 } from "@/lib/utils";
+import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { RowLink, FollowStatusTag, DecisionStatusTag, FOLLOW_TYPE_ICON } from "@/components/ui";
 import { useBusiness } from "@/lib/business-client";
 import { statusLabel, 外贸订单, 外贸精简, 签约叫 } from "@/lib/business-config";
@@ -98,7 +99,7 @@ import { deleteContract, 删签约前清点, assignSalesOwner, 撤销改负责�
 import type { RecordProps, FollowUpRow, ContactRow } from "./types";
 import TriStateBar from "./TriStateBar";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
-import { 提醒未计入, 未计入标 } from "@/components/NotCountedTag";
+import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
@@ -121,7 +122,7 @@ import { 详情展示名, 抬头里的号码型名 } from "@/lib/pool-phone-mask
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
 import { useFormDraft } from "@/components/FormDraft";
-import InvalidProofList from "@/components/InvalidProofList";
+import InvalidProofList from "@/components/InvalidProofList"; import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
  * 记录页（v0.4）：三栏。
@@ -202,6 +203,7 @@ export default function RecordView({
   followUpsHasMore = false,
   被遮沟通 = null,
   users,
+  暂停话们, 待退回异议人,
   channels,
   aiEnabled,
   上次背调,
@@ -216,6 +218,7 @@ export default function RecordView({
   自动分配方向,
   指定定向,
   自动指定候选,
+  自动暂停可指定,
   原负责人领不回 = false,
   恢复无效,
   驳回申请,
@@ -497,7 +500,7 @@ export default function RecordView({
     return list.sort((a, b2) => dayjs(b2.at).valueOf() - dayjs(a.at).valueOf());
   }, [history.rows, contracts, filter, 摆法.沟通汇总]);
 
-  const openTasks = tasks.filter((t) => !t.done);
+  const openTasks = tasks.filter((t) => !t.done && !t.他人); // 别人名下的待办不算「我的」，摆在「同事」那组写上负责人名字（同旁边的计划）
   /** 企业版待办卡多摆的两样（P14 第 2 条）：没完成的跟进计划、进行中项目的下一步（10-29 起有一句「做什么」+ 可空的时间；老数据只有时间） */
   const 计划行 = 去项目跟进 ? 待办计划 : [];
   const 下一步行 = 去项目跟进 ? (跟进去处 ?? []).filter((p) => !p.结束 && (p.下一步 || p.下一步文字)) : [];
@@ -531,9 +534,10 @@ export default function RecordView({
   }
   const 已完成 = (t: { id: string; done: boolean }) => 勾选态[t.id] ?? t.done;
   // 服务端按「未完成在前、再按截止」排，刚勾完的那条会跳到末尾；这里只按截止排，它就还在原处
-  const 待办行 = tasks
+  const 排好的待办 = tasks
     .filter((t) => !已完成(t) || 留着.includes(t.id))
     .sort((a, b2) => (a.dueAt ?? "").localeCompare(b2.dueAt ?? ""));
+  const [待办行, 同事待办行] = [排好的待办.filter((t) => !t.他人), 排好的待办.filter((t) => t.他人)];
   /** 留几秒。和提示条一样长：提示收了，这一条也收 */
   const 留秒 = 5;
 
@@ -892,6 +896,7 @@ export default function RecordView({
   const 转让框自动 = useMemo(() => 自动分配 ? {
     默认方向: 自动分配方向 ?? null,
     可指定: 自动指定候选,
+    暂停可指定: 自动暂停可指定,
     做: async (原因: string | null, 方向?: "内贸" | "外贸"): Promise<转让结果> => {
       const r = await 自动分配(customer.id, 原因, 方向);
       router.refresh();
@@ -899,9 +904,9 @@ export default function RecordView({
       return { ok: true, 话: `已自动分配给 ${r.接手人}${r.为什么 ? `（${r.为什么}）` : ""}` };
     },
     取预览: () => 转走项目预览of([customer.id], ""),
-  } : undefined, [自动分配, 自动分配方向, 自动指定候选, customer.id, router]);
+  } : undefined, [自动分配, 自动分配方向, 自动指定候选, 自动暂停可指定, customer.id, router]);
   /** 转给谁：在职成员里去掉现任 */
-  const 转让候选全 = 成员选项(users).filter((o) => o.value !== customer.salesOwnerId);
+  const 转让候选全 = 成员选项(带暂停(users, 手工退回放灰(暂停话们, 待退回异议人, [customer.id]))).filter((o) => o.value !== customer.salesOwnerId);
   // 1212A-70c：只列同线的人（服务端算好的可选名单取交集）；筛完没人 = 框照样能开，里面写原因
   const 转让可选 = 转让同线?.可选 ? new Set(转让同线.可选) : null;
   const 转让候选 = 转让可选 ? 转让候选全.filter((o) => 转让可选.has(o.value)) : 转让候选全;
@@ -979,7 +984,7 @@ export default function RecordView({
     // 记上了：领取了 / 不算有效沟通（客户三态 C12，照常保存不拦）写在速记框下面一行，不弹顶部提示
     const 领了 = "领取了" in res && res.领取了 ? "已领取并记下跟进，这位现在归你跟进" : "";
     const 短 = 短沟通话of(res);
-    提醒未计入(res);
+    提醒未计入(res, undefined, text);
     // 顺带把名下项目按必填推了一格：一起说（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
     set速记话(领了 || 短 || 推 ? { 话: [领了, 短, 推].filter(Boolean).join("；") } : null);
@@ -1197,7 +1202,7 @@ export default function RecordView({
   );
   const 我的计划 = 计入待办数的计划(计划行);
   const 同事计划 = 计划行.filter((p) => !我的计划.includes(p));
-  const 同事组数 = 同事计划.length + 同事待办数;
+  const 同事组数 = 同事计划.length + 同事待办数 + tasks.filter((t) => !t.done && t.他人).length;
   /* 1213A：卡标题的数 = 我的待办 + 同事计划（两组头各自带数，标题 0 而下面有行的矛盾去掉）；没有同事的就等于我的待办数、照旧 */
   const 标题待办数 = 待办数 + 同事组数;
   const 组头 = (名: string, 数: number, 开: boolean, 切: () => void, id: string) => (
@@ -1207,42 +1212,16 @@ export default function RecordView({
       <span className="cd-tgrp-k">{数}</span>
     </button>
   );
-  const 待办身 = (
-    <>
-      {同事组数 > 0 && 组头("我的待办", 待办数, 我的组开, () => set我的组开(!我的组开), "cd-tgrp-mine")}
-      <div id="cd-tgrp-mine" className="cd-tgrp-b" hidden={同事组数 > 0 && !我的组开}>
-      {待办行.length === 0 && 我的计划.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>{同事组数 > 0 ? "我名下还没有待办" : "还没有待办"}</Typography.Text>}
-      {我的计划.map(计划一行)}
-      {下一步行.map((p) => (
-        <div key={`next-${p.id}`} className="rec-task">
-          <span className="rec-task-k">项目</span>
-          <Link className="rec-task-t" href={p.主 ? 客户页项目地址(customer.id, p.id, "#project-follow") : 别家项目地址(p.id)} title={`项目「${p.名}」的下一步计划${p.下一步文字 ? `：${p.下一步文字}` : ""}`}>
-            {p.下一步文字 ? `${p.名} · ${p.下一步文字}` : p.名}
-            <LinkPending />
-          </Link>
-          {(p.下一步 || (p.能改下一步 && 存下一步)) && (
-            p.能改下一步 && 存下一步
-              ? <下一步时刻 projectId={p.id} 墙钟={p.下一步墙钟 ?? null} 能改 存={存下一步} className="rec-task-due" />
-              : <span className="rec-task-due" title={fmtDateTime(p.下一步)} style={{ color: 已过期(p.下一步) ? "var(--danger)" : undefined }}>
-                  {截止说法(p.下一步)}
-                </span>
-          )}
-        </div>
-      ))}
-      {/* 收起只淡出、不收高度：减弱动态时不许有位移，淡出在两种设置下都一样 */}
-      <AnimatePresence initial={false}>
-        {待办行.map((t) => (
+  const 待办一行 = (t: (typeof tasks)[number]) => (
           <motion.div
-            key={t.id}
-            data-focus={`task:${t.id}`}
-            className={`rec-task${已完成(t) ? " is-done" : ""}${t.可操作 === false ? " is-others" : ""}`}
-            data-others={t.可操作 === false ? "1" : undefined}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 时长.base, ease: 曲线.ease }}
+            key={t.id} data-focus={`task:${t.id}`}
+            className={`rec-task${已完成(t) ? " is-done" : ""}${t.他人 || t.可操作 === false ? " is-others" : ""}`}
+            data-others={t.他人 || t.可操作 === false ? "1" : undefined}
+            exit={{ opacity: 0 }} transition={{ duration: 时长.base, ease: 曲线.ease }}
           >
             <Checkbox checked={已完成(t)} disabled={只读 || t.可操作 === false} onChange={(e) => void 勾待办(t, e.target.checked)} aria-label={`完成 ${t.title}`} />
             <span className="rec-task-t">{t.title}</span>
-            {t.可操作 === false && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
+            {(t.他人 || t.可操作 === false) && t.标签 && <span className="rec-task-who" title={t.标签}>{t.标签}</span>}
             {t.接手自 && <Tag className="rec-task-carry" title={`从 ${t.接手自} 接手带来`}>从 {t.接手自} 接手带来</Tag>}
             {/* 「逾期 2 天」而不是「2 天前」（审查 D1）：欠着没做的事，不是发生过的事 */}
             <span className="rec-task-due" title={t.dueAt ? fmtDateTime(t.dueAt) : undefined} style={{ color: !已完成(t) && 已过期(t.dueAt) ? "var(--danger)" : undefined }}>
@@ -1268,14 +1247,38 @@ export default function RecordView({
             )}
             {待办错[t.id] && <div role="alert" className="cd-task-err">{待办错[t.id]}</div>}
           </motion.div>
-        ))}
-      </AnimatePresence>
+  );
+  const 待办身 = (
+    <>
+      {同事组数 > 0 && 组头("我的待办", 待办数, 我的组开, () => set我的组开(!我的组开), "cd-tgrp-mine")}
+      <div id="cd-tgrp-mine" className="cd-tgrp-b" hidden={同事组数 > 0 && !我的组开}>
+      {待办行.length === 0 && 我的计划.length === 0 && 下一步行.length === 0 && <Typography.Text type="secondary" style={{ fontSize: 13 }}>{同事组数 > 0 ? "我名下还没有待办" : "还没有待办"}</Typography.Text>}
+      {我的计划.map(计划一行)}
+      {下一步行.map((p) => (
+        <div key={`next-${p.id}`} className="rec-task">
+          <span className="rec-task-k">项目</span>
+          <Link className="rec-task-t" href={p.主 ? 客户页项目地址(customer.id, p.id, "#project-follow") : 别家项目地址(p.id)} title={`项目「${p.名}」的下一步计划${p.下一步文字 ? `：${p.下一步文字}` : ""}`}>
+            {p.下一步文字 ? `${p.名} · ${p.下一步文字}` : p.名}
+            <LinkPending />
+          </Link>
+          {(p.下一步 || (p.能改下一步 && 存下一步)) && (
+            p.能改下一步 && 存下一步
+              ? <下一步时刻 projectId={p.id} 墙钟={p.下一步墙钟 ?? null} 能改 存={存下一步} className="rec-task-due" />
+              : <span className="rec-task-due" title={fmtDateTime(p.下一步)} style={{ color: 已过期(p.下一步) ? "var(--danger)" : undefined }}>
+                  {截止说法(p.下一步)}
+                </span>
+          )}
+        </div>
+      ))}
+      {/* 收起只淡出、不收高度：减弱动态时不许有位移，淡出在两种设置下都一样 */}
+      <AnimatePresence initial={false}>{待办行.map(待办一行)}</AnimatePresence>
       </div>
       {同事组数 > 0 && (
         <>
           {组头("同事计划", 同事组数, 同事组开, () => set同事组开(!同事组开), "cd-tgrp-col")}
           <div id="cd-tgrp-col" className="cd-tgrp-b" hidden={!同事组开}>
             {同事计划.map(计划一行)}
+            <AnimatePresence initial={false}>{同事待办行.map(待办一行)}</AnimatePresence>
             {同事待办数 > 0 && <Typography.Text type="secondary" className="rec-task-colleague" data-testid="colleague-plan-count">同事项目上还有 {同事待办数} 条待办</Typography.Text>}
           </div>
         </>
@@ -2019,7 +2022,7 @@ export default function RecordView({
       {/* 1180 以下 AI 收进抽屉。面板本身一个字都不用改——它的状态挂在
           进程内任务表上（lib/ai-jobs），不在组件 state 里，关掉再开还在那儿 */}
       {aiEnabled && (!!项目区 || !量到 || AI在抽屉里) && (
-        <Drawer placement="right" styles={{ wrapper: { width: 380 } }} open={AI抽屉开着} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
+        <Drawer placement="right" styles={{ wrapper: { width: 380 } }} open={AI抽屉开着} afterOpenChange={(o) => { if (o) 记一次使用("cust-ai-drawer"); }} onClose={() => setAI抽屉开着(false)} title={`AI · ${叫这位}`}>
           <AiPanel customerId={customer.id} customerName={看的.name} 显示名={叫这位} 档案={背调档案} fingerprint={fingerprint} signed={customer.followStatus === "已签约" && !外贸 && !企业} hasRecords={followUps.length > 0} on记跟进={点跟进} 简报叫={企业 ? "智能总结" : "简报"} 不背调={!摆法.背调} 背调另放={摆法.背调卡} 上次背调={上次背调} />
         </Drawer>
       )}
@@ -2124,6 +2127,7 @@ export default function RecordView({
         开转让={能转让 && !转让灰 ? () => { setCustOpen(false); 开客户转让(); } : undefined}
         editing={customer}
         users={users}
+        暂停话们={暂停话们}
         channels={channels}
         企业版={企业}
         客户状态选项={客户状态选项}
@@ -2385,7 +2389,7 @@ function FollowItem({ f, showOwner, index, onEdit, onDelete, 可改 = true, 可�
         <div className="rec-tl-meta">
           {f.ownerName && <span>{f.ownerName}</span>}
           {f.已修改 && <span title="这条沟通提交后改过，改了什么见操作日志">已修改</span>}
-          {f.未计入 && <未计入标 原因={f.未计入} />}
+          <沟通判定标 未计入={f.未计入} AI算有效={f.AI算有效} />
           {本人能改 && !视图中 && f.本人可改到 && <Typography.Link onClick={onEdit} data-testid="follow-own-edit">修改（{dayjs(f.本人可改到).format("HH:mm")} 前可改）</Typography.Link>}
           {f.duration ? <span>时长 {duration(f.duration)}</span> : null}
           {(f.contactName || f.contactId) && <span>{空显(f.contactName)}{f.contactPosition ? `（${f.contactPosition}）` : ""}</span>}

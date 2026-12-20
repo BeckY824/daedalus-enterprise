@@ -56,6 +56,7 @@ import { 带走并记下在事务里, 还带过来的活, 还项目, type 带走
 import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, 公海前负责人 } from "../owner-log-db";
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
+import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
@@ -63,6 +64,7 @@ import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
@@ -76,7 +78,9 @@ import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
+import { 导入业务拒绝 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 结果 = "新建" | "更新" | "跳过" | "冲突";
@@ -126,6 +130,8 @@ export type 写入结果 = {
 class 让位 extends Error {}
 
 export type 现场 = {
+  /** 1215A-06：这一段写之前读到的「此刻不接收的负责人」；新建行落到他们名下 = 这一行写不进（记进失败明细），以写的这一刻为准 */
+  不接收?: ReadonlyMap<string, 导入不接收种>;
   批次Id: string;
   源: 来源;
   m: 映射;
@@ -421,6 +427,7 @@ export async function 建(tx: Tx, e: 实体, v: 值表, 现在: string, 项目?:
       },
       select: { id: true },
     });
+    await 记主客户挂靠(tx, c.id, String(v.customerId)); // 主客户挂靠行（T-0445）
     await 记联系人号(tx, String(v.customerId), c.id, v);
     return c.id;
   }
@@ -839,6 +846,11 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
 
 async function 写一条(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const ref = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.外部ID) });
+  if (!ref && !w.并入 && 现.不接收 && w.实体 !== "contact" && w.实体 !== "followup") {
+    // 1215A-06 归档导入接「接收关」：新增的客户 / 线索 / 项目落到此刻不接收的人名下 = 写不进（试跑后、写之前才暂停的也拦在这里）
+    const 种 = 现.不接收.get(String((w.实体 === "customer" ? w.值.salesOwnerId : w.值.ownerId) ?? ""));
+    if (种) throw new 写不进(`${导入落暂停话(种)}，这一条没写；请改对负责人后再导`);
+  }
   if (w.并入) {
     const 主 = await tx.entExternalRef.findUnique({ where: 引用键(现.源, w.实体, w.并入), select: { targetId: true } });
     if (!主) throw new 写不进(`要并进的「${w.并入}」没写进去`);
@@ -1214,8 +1226,21 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
     金额没写 = true;
   }
+  // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
+  if (w.实体 === "opportunity" && (await 跳过合同格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
+  // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新
+  if (现.不接收 && (w.实体 === "customer" || w.实体 === "lead" || w.实体 === "opportunity")) {
+    const 键 = w.实体 === "customer" ? "salesOwnerId" : "ownerId";
+    const 种 = 键 in 改动 && 串(改动[键] ?? null) !== 串(现值[键] ?? null) ? 现.不接收.get(String(改动[键] ?? "")) : undefined;
+    if (种) {
+      delete 改动[键];
+      delete before[键];
+      if (键 in 上次) 新上次[键] = 上次[键]; else delete 新上次[键];
+      await 记没写的格(tx, 现.批次Id, w, `负责人没改：${导入落暂停话(种)}，这一行的负责人仍是原来的`); 金额没写 = true; // 1215A-06d：负责人没写进去的行不记完整指纹（同金额没写），那人恢复后同一份表再导能写进去
+    }
+  }
   // 转让异议待裁定的客户 / 项目不换负责人：整行跳过（对照行不更新，裁定后再导一次照常比对），原因进「没写进去的」明细
   const 拦 = await 负责人被异议拦(tx, w.实体, ref.targetId, 改动, 现值);
   if (拦) {
@@ -1267,12 +1292,12 @@ export async function 开现场(批次Id: string, 源: 来源, m: 映射, 用户
 
 /** 正式导入前定这批的业务线（企业版必选）：只能定还没开始写的批次 */
 export async function 定这批业务线(批次Id: string, 业务线: string): Promise<void> {
-  if (!是项目线(业务线)) throw new Error("业务线只能选内贸、外贸或暂不分配");
+  if (!是项目线(业务线)) throw new 导入业务拒绝("业务线只能选内贸、外贸或暂不分配");
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { status: true, mapping: true } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status !== "preview") return;
   const m = 解<映射 | null>(批.mapping, null);
-  if (!m) throw new Error("这一批没有字段映射，请重新试跑");
+  if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
   await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { mapping: J({ ...m, 业务线 }) } });
 }
 
@@ -1283,18 +1308,19 @@ export async function 定这批业务线(批次Id: string, 业务线: string): P
 export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<写入结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status === "preview" && 批.kind !== "sync") {
     const 先看 = 解<映射 | null>(批.mapping, null);
-    if (先看?.项目 && !是项目线(先看.业务线)) throw new Error("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");
+    if (先看?.项目 && !是项目线(先看.业务线)) throw new 导入业务拒绝("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");
   }
   if (批.status === "preview") await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "preview" }, data: { status: "applying" } });
   else if (批.status !== "applying") return 结果(批次Id);
 
   const 计划 = 解<待写[]>(批.plan, []);
   const m = 解<映射 | null>(批.mapping, null);
-  if (!m) throw new Error("这一批没有字段映射，请重新试跑");
+  if (!m) throw new 导入业务拒绝("这一批没有字段映射，请重新试跑");
   const 现 = await 开现场(批次Id, 批.source as 来源, m, 用户);
+  现.不接收 = await 不接收的负责人们(计划.slice(批.cursor).map((w) => (w.实体 === "customer" ? String(w.值.salesOwnerId ?? "") : w.实体 === "contact" || w.实体 === "followup" ? null : String(w.值.ownerId ?? ""))));
   const 失败们 = 解<失败明细[]>(批.note, []);
   await 落主渠道来源(计划.slice(批.cursor), 用户);
 

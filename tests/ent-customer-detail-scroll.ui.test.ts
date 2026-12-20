@@ -193,6 +193,8 @@ it("1280px（2 栏）：资料栏自己滚、不跟第 2 列走；第 2 列跟�
 it("800px 退成一栏：整页不滚，整格一起滚、页头不动；390 手机宽还是整页滚", async () => {
   const { page, errors } = await open(800);
   try {
+    // UI-16：768–1120 左栏收成 64，800 宽正文不再窄于 630（单栏的容器门槛）；这条测的是单栏态的滚动，用样式把左栏撑回 192 还原当时的正文宽
+    await page.addStyleTag({ content: ".shell { --rail-w: 192px; }" });
     const 起 = await 量(page);
     expect(起.栏).toBe(1);
     expect(起.页滚).toBeLessThanOrEqual(0);

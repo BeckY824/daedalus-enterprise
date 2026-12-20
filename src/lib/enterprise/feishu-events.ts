@@ -6,8 +6,8 @@
  *   支持 AES-256-CBC（key = sha256(encryptKey)，前 16 字节为 IV）解密 {"encrypt":"..."} 载荷；
  *   配了 verificationToken 时常量时间比对 header.token / token
  * - url_verification：原样返回 { challenge }，不写库
- * - 普通事件：按 event_id（v1 兜底 uuid）写入 InboundCommunicationIngest，只落库不处理；
- *   重复 event_id 由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
+ * - 普通事件：收消息按消息号、其余按 event_id（v1 兜底 uuid）写入 InboundCommunicationIngest，只落库不处理；
+ *   重复的由落入站消息（查重 + externalMessageId 唯一索引兜底）幂等消化；token 去敏不落库
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { decryptSecret, getSetting } from "@/lib/settings";
@@ -15,11 +15,14 @@ import { 新功能开着, 能力表 } from "@/lib/capability";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { multiTenant } from "@/lib/tenant/context";
 import { 连接键 } from "@/lib/enterprise-import/adapter";
+import { 读机器人配置 } from "./feishu-bot";
 import { 落入站消息 } from "./inbound-ingest";
 
 export type 飞书事件凭据 = {
   encryptKey: string | null;
   verificationToken: string | null;
+  /** 配了乙（收消息机器人）时才有：事件 header.app_id 必须等于它；没配乙 = null，不校验（和以前一样） */
+  appId?: string | null;
 };
 
 export class 飞书验签错 extends Error {}
@@ -70,6 +73,13 @@ function 读凭据项(库值: unknown): string | null {
  * encryptKey 与 verificationToken 两项都未配置时返回 null（调用方回 503）。
  */
 export async function 读飞书事件凭据(): Promise<飞书事件凭据 | null> {
+  // 配了乙（ENT_FEISHU_BOT_*）：验签解密只认乙的 key / token；配得不全 = 当没配（503），绝不落回甲的库里配置
+  const 乙 = 读机器人配置();
+  if (乙.状态 === "不全") return null;
+  if (乙.状态 === "齐") {
+    const { appId, encryptKey, verificationToken } = 乙.凭据;
+    return { encryptKey, verificationToken, appId };
+  }
   // 读原始配置（不走 读连接配置：它把解不开的密文字段直接删掉，分不出「没配」和「解不开」）
   const c = (await getSetting<Record<string, unknown>>(连接键("feishu"))) ?? {};
   const encryptKey = 读凭据项(c.encryptKey ?? c.encrypt_key);
@@ -178,6 +188,14 @@ function 扫富文本媒体(块: unknown, messageId: string | null, 出: 飞书�
   }
 }
 
+/** 收消息事件按消息号去重：飞书会用新的 event_id 重投同一条消息，只认 event_id 就会落两行、写出两条跟进。别的事件没有消息号，照旧认 event_id */
+function 消息号of(事件: Record<string, unknown>, 头: Record<string, unknown> | null): string | null {
+  if (头?.event_type !== "im.message.receive_v1") return null;
+  const ev = 是对象(事件.event) ? 事件.event : null;
+  const msg = ev && 是对象(ev.message) ? ev.message : null;
+  return msg && 有值(msg.message_id) ? msg.message_id.trim() : null;
+}
+
 function 提取附件引用(事件: Record<string, unknown>): string | null {
   const ev = 是对象(事件.event) ? 事件.event : null;
   const msg = ev && 是对象(ev.message) ? ev.message : null;
@@ -236,7 +254,7 @@ const 未配凭据响应: 飞书事件响应 = {
   status: 503,
   body: {
     error:
-      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken）",
+      "未配置飞书事件验签凭据（库里的飞书连接 encryptKey / verificationToken；或收消息机器人的配置不全）",
   },
 };
 
@@ -257,6 +275,89 @@ export async function 预检飞书事件(): Promise<{ 响应: 飞书事件响应
   }
   if (!凭据) return { 响应: 未配凭据响应 };
   return { 凭据 };
+}
+
+type 拒绝步骤 =
+  | "未配加密钥却来了加密体"
+  | "未配加密钥且非链接校验"
+  | "旧版签名未配校验码"
+  | "旧版签名未配加密钥"
+  | "签名头不全"
+  | "签名长度不识别"
+  | "签名不符"
+  | "时间戳解析失败"
+  | "时间戳过期"
+  | "没带签名头"
+  | "解密失败"
+  | "解出不是对象"
+  | "旧版签名但不是卡片点击"
+  | "未验签的非链接校验事件"
+  | "应用号不符"
+  | "校验码不符";
+
+type 拒绝形状 = {
+  有时间戳头: boolean;
+  有随机串头: boolean;
+  有签名头: boolean;
+  时间戳形态: string;
+  签名长度: number;
+  有加密体: boolean;
+  解开: boolean | null;
+  事件类型: string | null;
+  应用号: "未配" | "未比" | "事件里没有" | "对不上" | "对得上";
+};
+
+/** 只描述形状（纯数字几位 / 文本 / 没有），不记值 */
+function 时间戳形态(ts: string): string {
+  if (!ts) return "无";
+  if (/^[0-9]+$/.test(ts)) return `纯数字${ts.length}位`;
+  return 解析时间戳秒(ts) === null ? "文本解析不出" : "文本可解析";
+}
+
+/** 秒 / 毫秒纯数字、带日期的文本都认；解析不出回 null。算签名永远用头里的原文，这里只用来防重放 */
+function 解析时间戳秒(ts: string): number | null {
+  if (/^[0-9]+$/.test(ts)) {
+    const n = Number(ts);
+    if (!Number.isFinite(n)) return null;
+    return ts.length >= 12 ? Math.floor(n / 1000) : n;
+  }
+  // Go 的 time.String() 形态「2006-01-02 15:04:05.999 +0800 CST m=+1.2」：去掉 m=+… 尾巴和时区缩写，只认数字时区
+  const 干净 = ts.trim().replace(/\s+m=[+-]?[0-9.]+$/, "").replace(/\s+[A-Za-z]{2,5}$/, "");
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})(?:\.(\d+))?\s*(Z|[+-]\d{2}:?\d{2})$/.exec(干净);
+  if (!m) return null;
+  const 偏 = m[8] === "Z" ? 0 : (m[8][0] === "-" ? -1 : 1) * (Number(m[8].slice(1, 3)) * 60 + Number(m[8].slice(-2)));
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])) - 偏 * 60000;
+  return Number.isNaN(ms) ? null : Math.floor(ms / 1000);
+}
+
+function 事件类型名(事件: Record<string, unknown>): string | null {
+  const 头 = 是对象(事件.header) ? 事件.header : null;
+  if (头 && 有值(头.event_type)) return 头.event_type.trim().slice(0, 64);
+  if (有值(事件.type)) return 事件.type.trim().slice(0, 64);
+  return null;
+}
+
+function 记拒绝(步骤: 拒绝步骤, 形: 拒绝形状) {
+  // 只记步骤名和形状，不记任何值、不记 body
+  console.error(`[feishu-events] 拒绝 步骤=${步骤} 形状=${JSON.stringify(形)}`);
+}
+
+/** 旧版卡片点击 body（平的，没有 header）转成新版 card.action.trigger 的形状；不是卡片点击回 null */
+function 旧版卡片转新版(体: Record<string, unknown>, 稳定号: string): Record<string, unknown> | null {
+  if (体.header !== undefined || !是对象(体.action)) return null;
+  // body.token 是更新卡片用的凭证，不是校验码，不带进去比；旧版没有 event_id：用签名 + 原文哈希稳定生成（同一次点击重投号不变）
+  const 头: Record<string, unknown> = { event_type: "card.action.trigger", event_id: 稳定号 };
+  const 操作人: Record<string, unknown> = {};
+  if (有值(体.open_id)) 操作人.open_id = 体.open_id;
+  if (有值(体.user_id)) 操作人.user_id = 体.user_id;
+  const 上下文: Record<string, unknown> = {};
+  if (有值(体.open_message_id)) 上下文.open_message_id = 体.open_message_id;
+  if (有值(体.open_chat_id)) 上下文.open_chat_id = 体.open_chat_id;
+  return {
+    schema: "2.0",
+    header: 头,
+    event: { operator: 操作人, token: 体.token, action: 体.action, context: 上下文 },
+  };
 }
 
 export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
@@ -280,53 +381,108 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   const nonce = req.headers.get("x-lark-request-nonce")?.trim() ?? "";
   const sig = req.headers.get("x-lark-signature")?.trim() ?? "";
   const 带了签名头 = Boolean(ts || nonce || sig);
-
-  // 没配 encryptKey：只放行明文 url_verification，其余一律 401（encryptKey 必配）
-  if (!凭据.encryptKey && (有加密体 || 外层.type !== "url_verification")) {
+  const 形状: 拒绝形状 = {
+    有时间戳头: Boolean(ts),
+    有随机串头: Boolean(nonce),
+    有签名头: Boolean(sig),
+    时间戳形态: 时间戳形态(ts),
+    签名长度: sig.length,
+    有加密体,
+    解开: null,
+    事件类型: null,
+    应用号: 凭据.appId ? "未比" : "未配",
+  };
+  const 拒 = (步骤: 拒绝步骤): 飞书事件响应 => {
+    记拒绝(步骤, 形状);
     return 失败;
+  };
+  const 旧版签名 = sig.length === 40 && /^[0-9a-fA-F]{40}$/.test(sig);
+
+  // 没配 encryptKey：只放行明文 url_verification，其余一律 401（encryptKey 必配）；旧版卡片点击（sha1 + 校验码）例外，下面单独验
+  if (!凭据.encryptKey && !旧版签名 && (有加密体 || 外层.type !== "url_verification")) {
+    return 拒(有加密体 ? "未配加密钥却来了加密体" : "未配加密钥且非链接校验");
   }
 
   let 已验签 = false;
-  if (凭据.encryptKey && 带了签名头) {
-    const 秒 = Number(ts);
-    if (
-      !ts ||
-      !nonce ||
-      !/^[0-9a-fA-F]{64}$/.test(sig) ||
-      !安全相等(sig.toLowerCase(), 算飞书事件签名(ts, nonce, 凭据.encryptKey, req.rawBody)) ||
-      !Number.isFinite(秒) ||
-      Math.abs(Math.floor(Date.now() / 1000) - 秒) > 防重放窗口秒
-    ) {
-      return 失败;
-    }
+  let 走旧版 = false;
+  if (旧版签名) {
+    // 旧版 card.action.trigger_v1：sha1(timestamp + nonce + verification_token + 原始 body)；只许用于卡片点击，绝不用于收消息
+    if (!凭据.verificationToken) return 拒("旧版签名未配校验码");
+    if (!凭据.encryptKey) return 拒("旧版签名未配加密钥");
+    if (!ts || !nonce) return 拒("签名头不全");
+    const 算 = createHash("sha1").update(`${ts}${nonce}${凭据.verificationToken}${req.rawBody}`, "utf8").digest("hex");
+    if (!安全相等(sig.toLowerCase(), 算)) return 拒("签名不符");
+    const 秒 = 解析时间戳秒(ts);
+    if (秒 === null) return 拒("时间戳解析失败");
+    if (Math.abs(Math.floor(Date.now() / 1000) - 秒) > 防重放窗口秒) return 拒("时间戳过期");
+    已验签 = true;
+    走旧版 = true;
+  } else if (凭据.encryptKey && 带了签名头) {
+    if (!ts || !nonce || !sig) return 拒("签名头不全");
+    if (!/^[0-9a-fA-F]{64}$/.test(sig)) return 拒("签名长度不识别");
+    if (!安全相等(sig.toLowerCase(), 算飞书事件签名(ts, nonce, 凭据.encryptKey, req.rawBody))) return 拒("签名不符");
+    const 秒 = 解析时间戳秒(ts);
+    if (秒 === null) return 拒("时间戳解析失败");
+    if (Math.abs(Math.floor(Date.now() / 1000) - 秒) > 防重放窗口秒) return 拒("时间戳过期");
     已验签 = true;
   } else if (凭据.encryptKey && !有加密体) {
-    return 失败;
+    return 拒("没带签名头");
   }
 
   let 事件: Record<string, unknown> = 外层;
   if (有加密体) {
     let 解出: unknown;
     try {
-      解出 = JSON.parse(解密飞书事件(外层.encrypt as string, 凭据.encryptKey!));
+      if (!凭据.encryptKey) return 拒("未配加密钥却来了加密体");
+      解出 = JSON.parse(解密飞书事件(外层.encrypt as string, 凭据.encryptKey));
     } catch {
-      return 失败;
+      形状.解开 = false;
+      return 拒("解密失败");
     }
-    if (!是对象(解出)) return 失败;
+    if (!是对象(解出)) {
+      形状.解开 = false;
+      return 拒("解出不是对象");
+    }
+    形状.解开 = true;
     事件 = 解出;
+  }
+  形状.事件类型 = 事件类型名(事件);
+
+  if (走旧版) {
+    // 旧版只认卡片点击：平的 body、没有 header、有 action；转成和新版一样的形状再往下走
+    const 转 = 旧版卡片转新版(事件, `legacy-${createHash("sha1").update(`${sig.toLowerCase()}\n${req.rawBody}`, "utf8").digest("hex")}`);
+    if (!转) return 拒("旧版签名但不是卡片点击");
+    事件 = 转;
+    形状.事件类型 = "card.action.trigger";
   }
 
   // 未验签只能是 url_verification（回 challenge、不写库）；进落库分支前必须已验签
   if (凭据.encryptKey && !已验签 && 事件.type !== "url_verification") {
-    return 失败;
+    return 拒("未验签的非链接校验事件");
   }
 
-  if (凭据.verificationToken) {
+  // 旧版点击已按 sha1(时间戳 + 随机串 + 校验码 + 原文) 验过，body.token 是更新卡片的凭证，不再比
+  if (凭据.verificationToken && !走旧版) {
     const 头 = 是对象(事件.header) ? 事件.header : null;
     const 传的Token = 头 && 有值(头.token) ? 头.token.trim() : 有值(事件.token) ? 事件.token.trim() : "";
     if (!传的Token || !安全相等(传的Token, 凭据.verificationToken)) {
+      记拒绝("校验码不符", 形状);
       return { status: 401, body: { error: "飞书 Verification Token 校验失败" } };
     }
+  }
+
+  // 配了乙：事件必须是乙这个应用发来的（header.app_id 对不上 / 没带 = 拒；v1 的 url_verification 没有 header，放过）
+  if (凭据.appId && 事件.type !== "url_verification" && !走旧版) {
+    const 头A = 是对象(事件.header) ? 事件.header : null;
+    if (!头A || !有值(头A.app_id)) {
+      形状.应用号 = "事件里没有";
+      return 拒("应用号不符");
+    }
+    if (!安全相等(头A.app_id.trim(), 凭据.appId)) {
+      形状.应用号 = "对不上";
+      return 拒("应用号不符");
+    }
+    形状.应用号 = "对得上";
   }
 
   if (事件.type === "url_verification") {
@@ -337,6 +493,19 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   }
 
   const 头 = 是对象(事件.header) ? 事件.header : null;
+  // 卡片点击回调（card.action.trigger）：3 秒内回 toast（HTTP 200），后台处理完再更新卡片；原消息事件行为不变
+  if (头 && 头.event_type === "card.action.trigger") {
+    try {
+      const { 处理卡片回调 } = await import("./feishu-card-action");
+      const { 挂后台推 } = await import("./notify");
+      const r = await 处理卡片回调(事件);
+      if (r.后台) 挂后台推(r.后台);
+      return { status: 200, body: r.响应 };
+    } catch (e) {
+      console.error(`[feishu-events] 卡片回调出错 ${e instanceof Error ? e.message : ""}`);
+      return { status: 200, body: { toast: { type: "error", content: "处理出错，请稍后再点" } } };
+    }
+  }
   const eventId = 头 && 有值(头.event_id) ? 头.event_id.trim() : 有值(事件.uuid) ? 事件.uuid.trim() : "";
   if (!eventId) {
     return { status: 400, body: { error: "缺少 event_id" } };
@@ -345,7 +514,8 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
   try {
     const 结果 = await 落入站消息({
       channel: "feishu",
-      externalMessageId: eventId,
+      externalMessageId: 消息号of(事件, 头) ?? eventId,
+      旧外部号: eventId,
       senderExternalId: 提取发送人(事件),
       rawContent: 去敏事件原文(事件),
       attachmentRef: 提取附件引用(事件),

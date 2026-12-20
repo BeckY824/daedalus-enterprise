@@ -271,11 +271,13 @@ export async function 删被撤的换负责人记录(
   customerId: string | string[], from: string, to: string,
   /** 谁撤的（三态 T7 撤销留痕记他）；不传记原转让人 */
   撤销人?: string,
-): Promise<void> {
+): Promise<Map<string, Date>> {
+  // 回：被删的那条记录各自的时刻（客户 id → at）。撤销后收回通知只认不早于这次转让的通知（notice-recall.ts），别的调用方不用管
+  const 时刻 = new Map<string, Date>();
   // 上千位一起撤：按客户分段（每位只看自己最近那条，段与段互不相干）
   if (Array.isArray(customerId) && customerId.length > 400) {
-    for (const 段 of 分片(customerId, 400)) await 删被撤的换负责人记录(tx, 段, from, to, 撤销人);
-    return;
+    for (const 段 of 分片(customerId, 400)) for (const [k, v] of await 删被撤的换负责人记录(tx, 段, from, to, 撤销人)) 时刻.set(k, v);
+    return 时刻;
   }
   // 一批客户（同一个 from → to）一次查、一次删：每位只删自己最近那条
   const 们 = await tx.customerOwnerLog.findMany({
@@ -291,6 +293,8 @@ export async function 删被撤的换负责人记录(
   if (最近.size) await tx.customerOwnerLog.deleteMany({ where: { id: { in: [...最近.values()].map((r) => r.id) } } });
   // 撤销 = 负责人还回 from：挂靠审批人也跟着还（P-挂靠-02）
   await 挂靠审批跟着换(tx, [...最近.keys()].map((c) => ({ customerId: c, to: from })));
+  for (const [k, r] of 最近) 时刻.set(k, r.at);
+  return 时刻;
 }
 
 /**

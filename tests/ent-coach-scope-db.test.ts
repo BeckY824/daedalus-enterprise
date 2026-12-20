@@ -208,6 +208,38 @@ describe("设置动作：只有系统管理员能改，改了写审计并立刻�
   });
 });
 
+describe("设名单：新加的人要有销售角色（T-0450）", () => {
+  it("没有销售角色的人新加被拒并写明；销售管理、销售可加；原来就在的可留；部门项不受限", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    expect(await 设教练范围名单(人.纯教练, [人.老板])).toEqual({ ok: false, error: "只能选有销售角色的人，这位没有销售角色" });
+    expect(await 设教练范围名单(人.纯教练, [人.兼销管, 人.甲])).toEqual({ ok: true });
+    await 设名单({ 纯教练: ["老板"] });
+    expect(await 设教练范围名单(人.纯教练, [人.老板, 人.甲])).toEqual({ ok: true });
+    expect(await 设教练范围名单(人.纯教练, [人.甲])).toEqual({ ok: true });
+  });
+  it("已停用的人：停用前有销售角色可新加，没有的拒绝", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toMatchObject({ ok: false });
+    expect(await 设教练范围名单(人.纯教练, [人.停用])).toEqual({ ok: true });
+  });
+  it("已停用又没有成员行或角色是空的：可以新加（152）", async () => {
+    当("老板");
+    await 存(教练范围开关key, true);
+    await raw.user.update({ where: { id: 人.乙 }, data: { active: false } });
+    await raw.entMember.update({ where: { userId: 人.乙 }, data: { bizRole: "" } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
+    await raw.entMember.delete({ where: { userId: 人.乙 } });
+    忘掉企业版范围();
+    expect(await 设教练范围名单(人.纯教练, [人.乙])).toEqual({ ok: true });
+  });
+});
+
 describe("待办 / 计划 / 卡点：教练那部分不单独放开（E-1220 审后修）", () => {
   beforeEach(async () => { await 存(教练范围开关key, true); await 设名单({ 纯教练: ["甲"] }); });
   const 建事项 = async () => {
@@ -385,6 +417,26 @@ describe("点进范围外的出提示、真不存在仍 404（判定函数）", 
   });
 });
 
+describe("T-0550：非教练的请求不读已结项转手", () => {
+  it("开关开、名单非空：老板 / 乙 / 甲读客户和项目，已结项转手那句（带 closedAt 条件的 project.findMany）一次都不跑；教练自己的请求才读", async () => {
+    await 存(教练范围开关key, true);
+    await 设名单({ 纯教练: ["甲"] });
+    const p = await raw.project.create({ data: { name: "甲结束后转丙", customerId: 甲客户id, ownerId: 人.丙, creatorId: 人.甲, phase: "订单", node: "交付", closedAt: new Date(1000) } });
+    await raw.projectNodeLog.create({ data: { projectId: p.id, userId: 人.老板, at: new Date(2000), kind: "transfer", fromOwnerId: 人.甲, toOwnerId: 人.丙, toPhase: "订单", toNode: "交付" } });
+    忘掉企业版范围();
+    const spy = vi.spyOn(raw.project, "findMany");
+    const 读转手次数 = () => spy.mock.calls.filter(([a]) => !!(a as { where?: { closedAt?: unknown } } | undefined)?.where?.closedAt).length;
+    for (const r of ["老板", "乙", "甲"] as const) {
+      await 看客户(r);
+      await 看项目(r);
+    }
+    expect(读转手次数()).toBe(0);
+    await 看项目("纯教练");
+    expect(读转手次数()).toBeGreaterThan(0);
+    spy.mockRestore();
+  });
+});
+
 describe("系统管理员不受影响", () => {
   it("开着开关、给别人设了名单，系统管理员仍看全部", async () => {
     await 存(教练范围开关key, true);
@@ -427,6 +479,22 @@ describe("第三段：入口逐个核（E-1220，纯教练设名单 = 甲）", (
     expect(去掉汇总标({ f: "await-assign" })).not.toHaveProperty("f");
     await 存(教练范围开关key, false);
     expect("汇总名单中" in (await 看("纯教练", 在跟))).toBe(false);
+  });
+
+  it("232：首页「还没填签约日期」点开（f=no-sign-date）算汇总名单：纯教练 / 兼销管的教练 / 总管理，N = 点开的条数，教练挂汇总标签", async () => {
+    const { 读项目列表 } = await import("@/lib/project/list");
+    const { 数未填签约日期 } = await import("@/lib/project/home-cards-db");
+    const { 汇总点开的名单 } = await import("@/lib/enterprise/stats-start-pure");
+    expect(汇总点开的名单({ f: "no-sign-date" })).toBe(true);
+    for (const [属, 客户id, 名] of [["甲", 甲客户id, "甲老订单"], ["丙", 丙客户id, "丙老订单"]] as const)
+      await raw.project.create({ data: { name: 名, customerId: 客户id, ownerId: 人[属], creatorId: 人[属], phase: "订单", node: "生产备货" } });
+    for (const r of ["纯教练", "兼销管", "老板"] as const) {
+      const n = await 以谁的身份(人[r], () => 数未填签约日期(当(r)));
+      const 单 = await 以谁的身份(人[r], () => 读项目列表(当(r) as never, { f: "no-sign-date" } as never));
+      expect([r, n, 单.总数]).toEqual([r, 单.总数, 单.总数]);
+      expect(n).toBeGreaterThan(0);
+      expect("汇总名单中" in 单).toBe(r !== "老板");
+    }
   });
 
   it("全局搜索：客户、项目、联系人都只剩名单里的人 + 公海", async () => {

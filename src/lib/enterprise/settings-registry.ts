@@ -46,6 +46,11 @@ export const 只个人可见段: readonly string[] = ["profile", "password", "ke
  * 锚 dict.<种类> 落在 EntDictSeg 里那一类的字典卡上，打开设置页带 #dict.<种类> 就切到那一类（seg/EntDictSeg.tsx 听地址栏和跳转事件）
  */
 // 只按标点和空白切，不按「的 / 时 / 是 / 和」这类单字切（切了会让每个字典都搜到一堆无关词）
+/**
+ * 整栏（页签）的搜索别名：只参与「整栏命中」，不在左栏显示（T-0322 ②）。
+ * 场景包页的三个包名、一键套用、开关全览，授权页的「试验田」，没有对应的具体设置项，靠这里搜到整栏
+ */
+export const 栏别名: Record<string, string> = { scene: "轻量 协同 强管控 开关全览 一键 套用 场景包", license: "试验田 授权 席位 有效期" };
 export const 说明关键词 = (说明: string): string[] => 说明.split(/[，。、；：（）()\s]/).map((x) => x.trim()).filter((x) => x.length >= 2);
 export const 字典设置项们: readonly 设置项[] = 字典种类们.map((k) => {
   const 定义 = 字典定义[k];
@@ -138,9 +143,11 @@ const 原表: readonly 设置项[] = [
   {"id":"business.skill_score_parties","段":"business","名":"能力打分参与方","别名":["上级评","自评","比例"],"说明":"上级评、自评各一个开关（马上生效），两边都开时可配上级占比（从下个月起生效）；只有直属上级能打分","类型":"开关","锚":"business.skill_score_parties","企业版专属":true,"需能力":["skill-score"]},
   {"id":"business.act.skillscorecard1","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分公司默认权重）","类型":"按钮","锚":"business.act.skillscorecard1","需能力":["skill-score"]},
   {"id":"business.act.skillscorecard2","段":"business","名":"改回公司默认","别名":[],"说明":"「改回公司默认」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard2","需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard3","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分按人单独一套）","类型":"按钮","锚":"business.act.skillscorecard3","需能力":["skill-score"]},
+  {"id":"business.act.skillscorecard4","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮（能力打分参与方）","类型":"按钮","锚":"business.act.skillscorecard4","需能力":["skill-score"]},
   {"id":"org.rule.switch","段":"org","名":"组织规则开关","别名":["规则"],"说明":"每条组织规则一个开关","类型":"开关","锚":"org.rule.switch"},
   {"id":"org.rule.no_quota","段":"org","名":"不设配额","别名":["配额","不限额"],"说明":"线索分配下不设配额","类型":"开关","锚":"org.rule.no_quota"},
-  {"id":"org.switch.market_judge","段":"org","名":"市场建线索当场判合格 / 不合格","别名":["市场判定","MQL","合格","不合格","当场判","潜客培育","合格率"],"说明":"市场成员新建线索时当场判合格或不合格","类型":"开关","锚":"org.switch.market_judge","企业版专属":true},
+  {"id":"org.switch.market_judge","段":"org","名":"市场建线索按去向记合格 / 不合格（MQL）","别名":["市场判定","MQL","合格","不合格","当场判","潜客培育","合格率"],"说明":"市场成员新建线索时，选分配或暂不分配 / 终止，系统按去向记合格 / 不合格","类型":"开关","锚":"org.switch.market_judge","企业版专属":true},
   {"id":"org.switch.scan_detect","段":"org","名":"扫库检测","别名":["扫库","撞号","查重","刷库","通知上级"],"说明":"记查询次数，撞号率高时通知直属上级","类型":"开关","锚":"org.switch.scan_detect","企业版专属":true},
   {"id":"org.switch.repeat_sleep","段":"org","名":"重复咨询遇沉睡客户自动分配","别名":["重复咨询","同号","沉睡","自动分配","换负责人"],"说明":"同号再次录入撞到沉睡客户时自动分给别的销售","类型":"开关","锚":"org.switch.repeat_sleep","企业版专属":true},
   {"id":"org.switch.pending_claim","段":"org","名":"待认领提醒","别名":["待认领","14 天","28 天","堆积","没人领"],"说明":"待认领满 14 天提醒负责人，满 28 天抄给直属上级","类型":"开关","锚":"org.switch.pending_claim","企业版专属":true},
@@ -155,6 +162,12 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.script_library","段":"org","名":"话术库","别名":["话术","话术库","场景","首次联系","价格异议","催回复","复购","教练"],"说明":"左栏话术库入口和页面，默认关","类型":"开关","锚":"org.switch.script_library","企业版专属":true},
   {"id":"org.switch.recording_star","段":"org","名":"录音加精","别名":["录音","加精","提名","话术","话术库","确认人"],"说明":"沟通录音提名加精、确认后进话术库；话术库也开着才生效，默认关","类型":"开关","锚":"org.switch.recording_star","企业版专属":true},
   {"id":"org.switch.finance_mgmt","段":"org","名":"财务管理","别名":["财务","结算","结算金额","结算底价","确认","已开票金额","开票"],"说明":"订单阶段由财务填结算金额并确认，确认后各处金额按它算，默认关","类型":"开关","锚":"org.switch.finance_mgmt","企业版专属":true},
+  {"id":"org.switch.multi_contract","段":"org","名":"多合同","别名":["合同","多份合同","补充协议","主合同","合同合计"],"说明":"一个项目可以录多份合同（主合同加补充协议），合同金额按生效合同合计，随财务管理，默认关","类型":"开关","锚":"org.switch.multi_contract","企业版专属":true},
+  {"id":"org.switch.invoice_ocr","段":"org","名":"发票自动识别","别名":["发票","识别","自动填","上传发票","发票识别"],"说明":"新增发票时可上传图片或 PDF，由本机识别后填进空着的格子，财务核对后自己保存，随财务管理，默认关","类型":"开关","锚":"org.switch.invoice_ocr","企业版专属":true},
+  {"id":"org.switch.payment_fx","段":"org","名":"回款汇率","别名":["回款","汇率","外币","美元","折人民币","中间价","赢单日汇率"],"说明":"外币回款按款到当天官方中间价取汇率、折合人民币，随财务管理，默认关","类型":"开关","锚":"org.switch.payment_fx","企业版专属":true},
+  {"id":"org.switch.attach_usage","段":"org","名":"附件占比","别名":["附件","占比","体积","存储","空间"],"说明":"设置里多一个附件占比页签，只有系统管理员看得到，默认关","类型":"开关","锚":"org.switch.attach_usage","企业版专属":true},
+  {"id":"org.switch.onboarding_guide","段":"org","名":"新人场景引导","别名":["引导","新人","新成员","场景引导","视频"],"说明":"新成员按场景看到引导卡，可跳过，默认关","类型":"开关","锚":"org.switch.onboarding_guide","企业版专属":true},
+  {"id":"org.switch.dedup_trace_card","段":"org","名":"查重留痕卡","别名":["查重","留痕","重复","客户详情"],"说明":"客户详情多一张只读的查重留痕卡，默认关","类型":"开关","锚":"org.switch.dedup_trace_card","企业版专属":true},
   {"id":"org.history_from","段":"org","名":"历史数据起算日期","别名":["起算","超时自动转","历史"],"说明":"超时自动转从哪天算","类型":"字段","锚":"org.history_from"},
   {"id":"org.line_dept","段":"org","名":"各条线参与自动分配的部门","别名":["条线","分配部门","自动分配"],"说明":"每条线参与分配的部门","类型":"下拉","锚":"org.line_dept"},
   {"id":"org.sync.switch","段":"org","名":"通讯录同步开关","别名":["飞书同步","钉钉同步","同步"],"说明":"开关通讯录同步","类型":"开关","锚":"org.sync.switch","企业版专属":true},
@@ -164,6 +177,8 @@ const 原表: readonly 设置项[] = [
   {"id":"org.feishu_push","段":"org","名":"飞书推送","别名":["推送","通知"],"说明":"飞书消息推送开关","类型":"开关","锚":"org.feishu_push","企业版专属":true},
   {"id":"org.sync.role_map","段":"org","名":"职务对到的角色","别名":["职务","角色映射"],"说明":"通讯录职务对应业务角色","类型":"下拉","锚":"org.sync.role_map","企业版专属":true},
   {"id":"org.field_perm","段":"org","名":"字段权限","别名":["教练字段","销售教练","谁看哪些字段"],"说明":"每个角色对字段的权限","类型":"下拉","锚":"org.field_perm"},
+  {"id":"org.list_cols","段":"org","名":"列表默认显示列","别名":["默认列","列表列","显示哪几列","列设置","默认显示"],"说明":"各列表按角色默认显示哪几列","类型":"选项","锚":"org.list_cols","企业版专属":true},
+  {"id":"org.list_cols.clear","段":"org","名":"清掉这一套","别名":[],"说明":"「清掉这一套」按钮（列表默认显示列）","类型":"按钮","锚":"org.list_cols.clear","企业版专属":true},
   {"id":"org.settings_who","段":"org","名":"后台设置谁能改","别名":["谁能改","设置权限"],"说明":"哪些角色能改后台设置","类型":"选项","锚":"org.settings_who"},
   {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name","企业版专属":true},
   {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"org.dept.parent","企业版专属":true},
@@ -273,6 +288,7 @@ const 原表: readonly 设置项[] = [
   {"id":"audit.cust.input","段":"audit","名":"操作日志 客户编号","别名":["按客户查","客户编号","批量操作","批次号"],"说明":"输入客户编号，查碰过这位客户的所有操作（含批量）","类型":"字段","锚":"audit.cust.input","企业版专属":true},
   {"id":"audit.cust.btn","段":"audit","名":"操作日志 查这位客户","别名":["按客户查","客户编号"],"说明":"按客户编号查操作记录","类型":"按钮","锚":"audit.cust.btn","企业版专属":true},
   {"id":"audit.cust.table","段":"audit","名":"操作日志 客户的操作记录","别名":["按客户查","批次号","批量操作"],"说明":"这位客户的操作记录（时间、操作人、动作、批次号）","类型":"表格","锚":"audit.cust.table","企业版专属":true},
+  {"id":"audit.fee.more","段":"audit","名":"操作日志 加载更早的","别名":["费用字段改动","更早","翻页"],"说明":"费用字段改动翻到页数上限后，继续往前加载更早的记录","类型":"按钮","锚":"audit.fee.more","企业版专属":true},
   {"id":"blocks.table","段":"blocks","名":"必填拦截记录","别名":["拦截","被拦","必填"],"说明":"被缺必填拦下的记录","类型":"表格","锚":"blocks.table"},
   {"id":"perm.list","段":"perm","名":"我能做什么","别名":["权限","能做和不能做"],"说明":"按身份列出能做的事","类型":"段","锚":"seg.perm"},
   {"id":"rules.list","段":"rules","名":"全公司规则","别名":["公海","回收天数","持有上限","进程时限","字段权限","市场部门"],"说明":"只能看的公司规则","类型":"段","锚":"seg.rules"},
@@ -322,9 +338,10 @@ const 原表: readonly 设置项[] = [
   {"id":"org.act.feishuconnectcard2","段":"org","名":"保存对照","别名":[],"说明":"「保存对照」按钮","类型":"按钮","锚":"org.act.feishuconnectcard2","企业版专属":true},
   {"id":"org.act.historyfromrow1","段":"org","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"org.act.historyfromrow1"},
   {"id":"org.act.historyfromrow2","段":"org","名":"改成不启用","别名":[],"说明":"「改成不启用」按钮","类型":"按钮","锚":"org.act.historyfromrow2"},
-  {"id":"org.stats_start","段":"org","名":"数据核算起始时间","别名":["统计","起算","起算日","统计起算日","数据页","留存"],"说明":"启用后所有统计一律从这个时间算起","类型":"字段","锚":"org.stats_start"},
+  {"id":"org.stats_start","段":"org","名":"数据核算起始时间","别名":["统计","数据统计","起算","起算日","统计起算日","数据页","留存"],"说明":"启用后所有统计一律从这个时间算起","类型":"字段","锚":"org.stats_start"},
   {"id":"org.act.statsstartrow1","段":"org","名":"保存","别名":[],"说明":"「保存」按钮","类型":"按钮","锚":"org.act.statsstartrow1"},
   {"id":"org.act.statsstartrow2","段":"org","名":"改成不启用","别名":[],"说明":"「改成不启用」按钮","类型":"按钮","锚":"org.act.statsstartrow2"},
+  {"id":"org.act.statsstartrow3","段":"org","名":"试算","别名":[],"说明":"「试算」按钮","类型":"按钮","锚":"org.act.statsstartrow3"},
   {"id":"business.act.holidaycard1","段":"business","名":"加入","别名":[],"说明":"「加入」按钮","类型":"按钮","锚":"business.act.holidaycard1","也在段":["rules"],"企业版专属":true},
   {"id":"business.act.holidaycard2","段":"business","名":"删除","别名":[],"说明":"「删除」按钮","类型":"按钮","锚":"business.act.holidaycard2","也在段":["rules"],"企业版专属":true},
   {"id":"business.act.holidaycard3","段":"business","名":"放弃修改","别名":[],"说明":"「放弃修改」按钮","类型":"按钮","锚":"business.act.holidaycard3","也在段":["rules"],"企业版专属":true},
@@ -385,7 +402,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library",
-  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",

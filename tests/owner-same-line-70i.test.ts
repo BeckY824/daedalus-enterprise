@@ -77,7 +77,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.线索分配.key, true);
   await setSetting(不设配额key, true);
-  await setSetting(自动分配不参与key, { [系统.id]: "禁止", [内乙.id]: "禁止" });
+  await setSetting(自动分配不参与key, { [系统.id]: "禁止" });
   await setSetting("enterprise.assign_use", { "dict-assign-0": ["marketing_mgr", "sales_mgr", "sales", "channel_ops", "project_ops"] });
   await setSetting("business", { projectMode: true });
   invalidateSettingsCache();

@@ -14,10 +14,12 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
+import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
 import { 号键SQL } from "@/lib/phone-dedupe";
+import { 按市管仅, 池内SQL, 池外SQL } from "@/lib/search-pool-sql";
 import { 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 主联系人号码选, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
@@ -26,6 +28,7 @@ import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
 
 /** 一张表里的命中 */
 export type 别处命中 = {
@@ -55,7 +58,8 @@ export function 像号码(q: string): string | null {
  * 裸 SQL 只取 id，行照旧经 prisma 限定层取，可见范围不放宽；每张最多先取 200 个候选。
  * 联系人连号码子表（ContactMethod 的手机号 / WhatsApp / 座机）一起比：老 Contact.phone 只存一个号，多出来的号只在子表里
  */
-async function 号码命中的id(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
+const 号码命中的id = (片段: string) => 按市管仅(() => 号码命中的id本体(片段)); // 隔级才看得到的客户（市管建仅）按公海整号算：包内不得切身份
+async function 号码命中的id本体(片段: string): Promise<{ 联系人: string[]; 散的: string[]; 渠道: string[] }> {
   const p = 包含模式(片段);
   const 键们 = 整号键们(片段);
   const 取 = async (sql: string, ...v: string[]) => (await prisma.$queryRawUnsafe<{ id: string }[]>(sql, ...v)).map((r) => r.id);
@@ -65,11 +69,11 @@ async function 号码命中的id(片段: string): Promise<{ 联系人: string[];
       // 电话格走 Contact_phoneKey2_idx 的 rowid 子查询；子表走 ContactMethod_kind_valueKey2_idx（子表号码联系人SQL）。
       // 公海客户名下只认整号（防片段试探打码号）；不在公海的照旧包含
       `SELECT id FROM (
-        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ${池外SQL('t."customerId"')} AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} GLOB ?)
         UNION
         ${子表号码联系人SQL("池外")}
         ${键们.length ? `UNION
-        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND EXISTS (SELECT 1 FROM "CustomerPool" pp WHERE pp."customerId" = t."customerId") AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} IN (${键们.map(() => "?").join(", ")}))
+        SELECT t.id AS id FROM "Contact" t WHERE t."deletedAt" IS NULL AND ${池内SQL('t."customerId"')} AND t.rowid IN (SELECT x.rowid FROM "Contact" x WHERE ${号键SQL('x."phone"')} IN (${键们.map(() => "?").join(", ")}))
         UNION
         ${子表号码联系人SQL("池内", 键们.length)}` : ""}
       ) WHERE id IS NOT NULL LIMIT 200`,
@@ -91,6 +95,8 @@ export type 怎么找 = {
   开头?: boolean;
   /** 问的人（号码藏不藏按他算；不走 cookie 的入口必须传） */
   我?: string;
+  /** 按客户版号码出口（T-0527）：联系人号码按所属客户走，隔级才看得到的客户一律藏；不给 = 按 号 */
+  按客户?: (customerId: string | null | undefined) => <T extends string | null>(p: T) => T;
 };
 
 /**
@@ -138,11 +144,11 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     }),
     // 同事只按名字找：成员不给电话，按号码找到同事等于把私人号码对上了人
     片段
-      ? Promise.resolve([] as { name: string; title: string | null; role: string; active: boolean }[])
+      ? Promise.resolve([] as { id: string; name: string; title: string | null; role: string; active: boolean }[])
       : prisma.user.findMany({
-          where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号 },
+          where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(法.我 ? await 教练用户where(法.我) : {}) }, // 设了名单的教练只找得到名单里的同事（T-0528）
           take: 每表最多,
-          select: { name: true, title: true, role: true, active: true },
+          select: { id: true, name: true, title: true, role: true, active: true },
         }),
   ]);
 
@@ -167,7 +173,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       条数: 联系人可给.length + 散的.length,
       记录: [
         // 带上所属客户的 id：人问的多半是「这个人是哪家的、谁在跟」，拿它直接 get_customer（批次 20a 跨联系人查）
-        ...联系人可给.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
+        ...联系人可给.map((c) => ({ 姓名: c.name, 电话: 公海脱敏(法.按客户?.(c.customerId) ?? 号, !!c.customer?.pool)(c.phone), 职位: c.position ?? null, 微信: !!c.customer?.pool && c.wechat ? 公海打码文字(c.wechat) : c.wechat ?? null, 属于: c.customer ? 公海名打码(客户显名(c.customer), !!c.customer.pool) : null, 客户id: c.customerId })),
         ...散的.map((c) => ({
           姓名: c.name, 电话: 号(c.phone), 职位: c.position ?? null, 微信: c.wechat ?? null,
           属于: c.fromCustomerName ? `未归属（原来在${c.fromCustomerName}下面）` : "未归属",
@@ -182,12 +188,15 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       记录: 线索.map((l) => ({ 线索: l.name, 联系人: l.contact ?? null, 电话: 号(l.phone), 状态: l.status })),
       怎么查: `list_leads（keyword="${q}"）`,
     });
+  const 成员org = 成员.length ? await 权限组织() : null; // 不是企业版 = null
+  const 范围话 = 法.我 && 成员org ? 名册范围话(成员org, 法.我) : null;
   if (成员.length)
     out.push({
       表: "团队成员",
       条数: 成员.length,
+      ...(范围话 ? { 范围: 范围话 } : {}),
       // 成员不给电话：那是同事的私人号码，不是客户资料
-      记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, 角色: u.role, 状态: u.active ? "在职" : "已停用" })),
+      记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })),
       怎么查: `list_users（keyword="${q}"）`,
     });
   return out;
@@ -207,8 +216,8 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
  */
 /** 叫：存储值 → 这家的叫法（外贸「已签约」显示成「已下单」，2026-10-06 G.3 实测模型照抄了原值） */
 /** 我：问的人。给了就每位客户标归属（我负责的 / 同事或下属负责的 / 公海，P-看-03） */
-export async function 找人(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string): Promise<别处命中[]> {
-  return (await 找人详(名, 号, 叫, 我)).命中;
+export async function 找人(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string, 按客户?: 怎么找["按客户"]): Promise<别处命中[]> {
+  return (await 找人详(名, 号, 叫, 我, 按客户)).命中;
 }
 
 export type 找人结果 = {
@@ -281,7 +290,7 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
     out.push({
       表: "客户",
       条数: 客户.length + 带出记录.length,
-      记录: [...客户.map((c) => 别线.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
+      记录: [...客户.map((c) => 别线.has(c.id) ? { id: c.id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" } : ({ id: c.id, 姓名: 公海名打码(客户显名(c), !!c.pool), [企业版() ? "主联系人电话" : "电话"]: 公海脱敏(法.按客户?.(c.id) ?? 号, !!c.pool)(客户电话(c)), 学校或公司: c.school, 年级或职位: c.grade, 跟进状态: 叫(c.followStatus),
         // 公海里的只写「公海」，不露原负责人（公海页签同样不列）
         负责人: c.pool ? "公海" : 负责人显示名(c.salesOwner.name),
         ...(我 ? { 归属: c.pool ? "公海" : c.salesOwnerId === 我 ? "我负责的" : "同事或下属负责的" } : {}) })), ...带出记录],
@@ -297,18 +306,18 @@ async function 一轮(词: string, 号: (p: string | null) => string | null, 叫
  *   - 给的是名字：原样包含比；一条都没有再按 名字变体 退一步（标 模糊）
  * 都走限定层，看不到的照样看不到
  */
-export async function 找人详(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string): Promise<找人结果> {
+export async function 找人详(名: string, 号: (p: string | null) => string | null, 叫: (v: string) => string = (v) => v, 我?: string, 按客户?: 怎么找["按客户"]): Promise<找人结果> {
   const q = 名.trim();
   if (!q) return { 命中: [] };
   const 号码 = 像号码(q);
   if (号码) {
     if (await 号码藏着(我)) return { 命中: [], 号码, 号码藏着: true };
-    return { 命中: await 一轮(q, 号, 叫, { 号码, 我 }), 号码 };
+    return { 命中: await 一轮(q, 号, 叫, { 号码, 我, 按客户 }), 号码 };
   }
-  const 原样 = await 一轮(q, 号, 叫, { 我 });
+  const 原样 = await 一轮(q, 号, 叫, { 我, 按客户 });
   if (原样.length) return { 命中: 原样 };
   for (const v of 名字变体(q)) {
-    const 命中 = await 一轮(v.词, 号, 叫, { 我, 开头: v.开头 });
+    const 命中 = await 一轮(v.词, 号, 叫, { 我, 按客户, 开头: v.开头 });
     if (命中.length) return { 命中, 模糊: { 用的词: v.词, 开头: v.开头 } };
   }
   return { 命中: [] };

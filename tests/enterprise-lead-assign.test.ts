@@ -454,6 +454,15 @@ describe("挑的理由", () => {
     expect(挑的理由(候, new Set(["b", "c"]), false, "a")).toBe("本月已分 / 配额比例最低（2/2）；这条不算数，不占配额");
     expect(挑的理由(候, new Set(), true, "a")).toBe("");
   });
+  it("有人夜间 / 休息日接过：名称改「本月白天已分」，数是剔除后的（夜里收 5 条仍显示 0）", () => {
+    const 夜 = [
+      { userId: "a", 已分: 5, 非日常: 5, 配额: 9, 进池: 时(1) },
+      { userId: "b", 已分: 1, 配额: 9, 进池: 时(2) },
+    ];
+    expect(挑的理由(夜, new Set(), true, "a")).toBe("本月白天已分 / 配额比例最低（0/9）");
+    expect(挑的理由(夜, new Set(), true, "a", true)).toBe("本月白天已分最少（0 条）；不设配额，不限额");
+    expect(挑的理由(夜, new Set(["a"]), true, "b")).toBe("本月已分 / 配额比例最低（1/9）"); // 夜里接过的人不在可挑里：可挑的人都没有非日常，文案保持原样
+  });
 });
 
 describe("规则关着", () => {
@@ -1161,6 +1170,22 @@ describe("新线索按项目业务线分、并发不覆盖（11-01 QA #4 / #5、
     // 没交看到的负责人（老页面）：照常分
     expect(await 分配线索({ projectId: P, toUserId: 两边 })).toEqual({ ok: true });
     expect((await 项目(P)).ownerId).toBe(两边);
+  });
+
+  it("1214A 界面看到的是待分配、现在已被分好（接手人没变也算）：回「已被分配」写清现在在谁名下，不覆盖；没带这个标的照旧", async () => {
+    await prisma.entMember.update({ where: { userId: 两边 }, data: { line: "内贸" } });
+    const 现在 = new Date(0); // 只用来标「待分配」，不参与判断
+    const P = await 建项目("先分好", { bizLine: "内贸", ownerId: 内贸 });
+    // 库里已不是待分配（awaitAssignAt 空）、负责人 = 内贸；界面还以为是待分配、负责人也是内贸
+    const 名 = (await prisma.user.findUniqueOrThrow({ where: { id: 内贸 }, select: { name: true } })).name;
+    expect(await 分配线索({ projectId: P, toUserId: 两边, 原负责人: 内贸, 原待分配: true })).toMatchObject({ ok: false, 已被分配: true, error: expect.stringContaining(名) });
+    expect((await 项目(P)).ownerId).toBe(内贸);
+    // 真的还是待分配：照分
+    await prisma.project.update({ where: { id: P }, data: { awaitAssignAt: 现在 } });
+    expect(await 分配线索({ projectId: P, toUserId: 两边, 原负责人: 内贸, 原待分配: true })).toEqual({ ok: true });
+    expect((await 项目(P)).ownerId).toBe(两边);
+    // 不带这个标（改派、老页面）：不受影响
+    expect(await 分配线索({ projectId: P, toUserId: 内贸, 原负责人: 两边 })).toEqual({ ok: true });
   });
 
   it("QA #5 自动分配按项目业务线挑人：内贸项目只给内贸线的人，外贸项目只给外贸线的人", async () => {

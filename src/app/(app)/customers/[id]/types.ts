@@ -43,6 +43,8 @@ export type FollowUpRow = {
   已修改?: boolean;
   /** 企业版有效沟通二期（P-沟通-16）：这条不算有效沟通（二期三条和一期几条都算，上线以后写入的），列表上标「未计入」、悬停说原因 */
   未计入?: 无效沟通原因;
+  /** AI 复核后改判有效的（T-0532）：列表上挂「AI 复核」小标，悬浮写「AI 复核：算有效」 */
+  AI算有效?: boolean;
   /**
    * 企业版客户页「沟通记录」汇总时：这条沟通上的截图、录音（F-047）。只给挂在我看得到的项目上的沟通（同 api/attachments/access.ts 认沟通），
    * 没附件的不带这个字段；汇总里只看、看大图、下载，传和删回项目详情
@@ -161,9 +163,11 @@ export type RecordProps = {
    * 市场成员指定分配暂不分配的客户也先定方向（P-转-26，11-18）：每个方向能挑的人 + 默认方向。给了转让框「指定」那边也摆方向格、
    * 下拉只列这个方向能接的人；不给 = 照原来（服务端 assignSalesOwner 另核）
    */
-  指定定向?: { 候选表: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/enterprise/customer-region").分配方向 };
+  指定定向?: { 候选表: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 暂停候选表?: import("@/lib/enterprise/assign-direction-pick-core").指定候选表; 默认方向: import("@/lib/enterprise/customer-region").分配方向 };
   /** 转让框摆了「指定 / 自动」时，选指定的接手人只列这些人（参与状态正常，审核 11-18 追加，assign-eta 可指定的人）；没给 = 不筛 */
   自动指定候选?: string[];
+  /** 除了被管理员暂停其余都合格的人：转让框里只许灰着露这些（T-0384 审后改） */
+  自动暂停可指定?: string[];
   /** 企业版：在公海里、我是原负责人——领取按钮灰着，悬停说「原负责人不能领回」（lib/enterprise/pool-rules.ts） */
   原负责人领不回?: boolean;
   /**
@@ -295,6 +299,10 @@ export type RecordProps = {
   /** 同事在他们项目上排的、我看不到的待办计划条数（P-看-12、P-界面-62：只给个数，不给标题、负责人、链接） */
   同事待办数?: number;
   users: 可选成员[];
+  /** 被管理员暂停接收的人 → 原因：转让弹窗下拉里置灰写原因（服务端另拦）；不是企业版 / 没人暂停 = 空 */
+  暂停话们?: Record<string, string>;
+  /** 系统管理员手工退回：对象 id → 这个对象「待手工退回」的手拨暂停异议人们；转让下拉放开他（服务端 1215A-06c 放行）。别人 / 异议已结 / 回收满 = 没有 */
+  待退回异议人?: Record<string, string[]>;
   channels: { id: string; name: string }[];
   /** 服务端是否配置了 AI。没配时 AI 面板整体不渲染 */
   aiEnabled: boolean;

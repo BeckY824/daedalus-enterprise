@@ -1,5 +1,4 @@
 "use client";
-
 import { useState, type ReactNode } from "react";
 import { Button, Checkbox, Empty, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
@@ -689,6 +688,7 @@ export function 确认({
         />
       )}
 
+      {看.新建被拦 && <CheckBar kind="err" 项={[{ key: "新建被拦", 标题: `有 ${看.新建被拦.行} 行是新增，因你的接收关着或被暂停，不会建`, 详情: <span>{看.新建被拦.话}。补空 / 跳过的行照常处理。</span> }]} />}
       {/* 黄色核对项（回收站、疑似重名）同时命中时聚合成 1 条摘要 */}
       <CheckBar 项={[回收站项({ 几行: 回收, 行号们: 看.回收站行号, 粘贴, b }), 疑似重名项({ 像: 看.疑似重名, 粘贴, b })].filter((x): x is 核对项 => !!x)} />
       <撞已有清单 撞={看.撞已有} 共={看.跳过 - 回收} 粘贴={粘贴} b={b} />

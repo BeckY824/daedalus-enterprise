@@ -25,6 +25,7 @@ import { 外贸键 } from "../customer-extra";
 import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
+import { 导入业务拒绝 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
 import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
@@ -47,6 +48,7 @@ import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-
 import { 并入了哪 } from "../enterprise/soft-delete";
 import { 项目单 } from "../enterprise/project-merge-guard";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 建回挂靠 } from "../enterprise/contact-main-link";
 
 type Tx = Prisma.TransactionClient;
 type 引用行 = Prisma.EntExternalRefGetPayload<object>;
@@ -272,10 +274,7 @@ async function 建回(tx: Tx, e: 实体, data: Record<string, unknown>, 批?: �
   else if (e === "contact") {
     const { customerLinks, ...主 } = data as { customerLinks?: { customerId: string; note?: string | null }[] } & Record<string, unknown>;
     await tx.contact.create({ data: 主 as Prisma.ContactUncheckedCreateInput });
-    // 挂靠行：挂的客户还在才建回（老快照没拍这一项 = 不建）
-    for (const l of customerLinks ?? []) {
-      if (await tx.customer.findUnique({ where: { id: l.customerId }, select: { id: true } })) await tx.contactCustomer.create({ data: { contactId: String(主.id), customerId: l.customerId, note: l.note ?? null } });
-    }
+    await 建回挂靠(tx, String(主.id), customerLinks ?? [], 主.customerId ? String(主.customerId) : null); // 挂的客户还在才建回；主客户那行总补上
     await 记联系人号(tx, String(主.customerId), String(主.id), 主);
   } else if (e === "opportunity" && data.__项目) await 建回项目(tx, data);
   else if (e === "opportunity") {
@@ -569,11 +568,11 @@ export async function 别的在写(source: string, 批次Id: string): Promise<bo
 export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<撤回结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status === "done") {
-    if (await 别的在写(批.source, 批次Id)) throw new Error("同一来源还有一批正在写入或撤回，等它完了再撤");
+    if (await 别的在写(批.source, 批次Id)) throw new 导入业务拒绝("同一来源还有一批正在写入或撤回，等它完了再撤");
     await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "done" }, data: { status: "reverting", revertNote: J(空账("撤回")) } });
-  } else if (批.status === "preview" || 批.status === "applying") throw new Error("这一批还没导完，不能撤回");
+  } else if (批.status === "preview" || 批.status === "applying") throw new 导入业务拒绝("这一批还没导完，不能撤回");
   else if (批.status !== "reverting") return 结果(批次Id);
   const 源 = 批.source as 来源;
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
@@ -667,12 +666,12 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
 export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<撤回结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new Error("找不到这一批");
+  if (!批) throw new 导入业务拒绝("找不到这一批");
   if (批.status === "reverted") {
-    if (await 别的在写(批.source, 批次Id)) throw new Error("同一来源还有一批正在写入或撤回，等它完了再恢复");
+    if (await 别的在写(批.source, 批次Id)) throw new 导入业务拒绝("同一来源还有一批正在写入或撤回，等它完了再恢复");
     await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "reverted" }, data: { status: "restoring", revertNote: J(空账("恢复")) } });
   } else if (批.status === "done" && 解<账 | null>(批.revertNote, null)?.动作 === "恢复") return 结果(批次Id); // 已经恢复完了（两边同时点）
-  else if (批.status !== "restoring") throw new Error("这一批没有撤回，不用恢复");
+  else if (批.status !== "restoring") throw new 导入业务拒绝("这一批没有撤回，不用恢复");
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
   const 状态开 = await 客户状态自动();
   // 无主客户出公海补潜客培育（M-公海-14）：开关事务外读

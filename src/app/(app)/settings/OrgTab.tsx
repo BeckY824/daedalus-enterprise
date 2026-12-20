@@ -15,9 +15,13 @@ import FeatureSwitchesCard from "./seg/FeatureSwitches";
 import LeadAssignSeg from "./seg/LeadAssignSeg";
 import OrgSyncSeg from "./seg/OrgSyncSeg";
 import FieldPermCard from "./seg/FieldPerm";
+import ListColsCard from "./seg/ListCols";
+import type { 列表默认列配置 } from "@/lib/enterprise/list-cols-table";
 import EditPermCard from "./seg/EditPerm";
 import TrashHelpersCard from "./seg/TrashHelpers";
 import InvoiceMarkersCard from "./seg/InvoiceMarkers";
+import FeeAlgoCard from "@/components/FeeAlgoCard";
+import type { 费用设置数据 } from "@/lib/project/fee-settings";
 import OrphanReviewerCard from "./seg/OrphanReviewer";
 import { useOrgShared } from "./seg/org-shared";
 
@@ -38,6 +42,8 @@ export type 组织架构 = {
   字段权限: 字段配置;
   /** 字段权限表这个人能不能改：null = 能改，否则是「只有……能改」那句（按「后台设置谁能改」） */
   字段权限挡: string | null;
+  /** 各列表给各角色设的默认显示列（1214A）；没设过 = {}。能不能改看 能改（系统管理员） */
+  列表默认列?: 列表默认列配置;
   /** 「后台设置谁能改」表，只有存过的项；没存的项 = 默认建议 */
   改权限: 改权限配置;
   /** 「线索分配」那一屏：规则关着、或者这个人什么都看不到 = null */
@@ -55,7 +61,7 @@ export type 组织架构 = {
   /** 销售教练「带哪些人」名单（6.3，coach-scope.ts）：{教练 id: 被设的人 id[]}；不能改的人 / 不是企业版没有 */
   教练范围名单?: Record<string, string[]>;
   /** 已停用的账号（教练名单里可以选，要看谁就把谁设进来；E-1220）。不能改的人 / 不是企业版没有 */
-  教练范围停用们?: { id: string; name: string }[];
+  教练范围停用们?: { id: string; name: string; /** 停用前存着的业务角色（空 = 没存角色；能不能进新选项由 能加进教练名单 判，T-0450 / 152） */ 角色们?: string[] }[];
   /** 粘贴直写：库里开着但授权没含（实际不起作用，功能开关卡显示关并标「授权未含」；同 main 原开关总览） */
   直写授权未含?: boolean;
   /** 「超时未跟进自动转」旁的「历史数据起算日期」和生效时刻（E-572） */
@@ -80,6 +86,8 @@ export type 组织架构 = {
   可标已开票停用?: { id: string; name: string }[];
   /** 「财务管理」开着（金额第一刀·界面）：这张名单卡改叫「财务名单」并写清他们还能填结算金额、确认；关着一个字不动 */
   财务管理开?: boolean;
+  /** 「可开票金额」卡的数据（1217A-196）：「财务管理」开着才有；关着不传，这张卡不摆 */
+  费用设置?: 费用设置数据;
 };
 
 export default function OrgTab({ value }: { value: 组织架构 }) {
@@ -100,9 +108,11 @@ export default function OrgTab({ value }: { value: 组织架构 }) {
       <LeadAssignSeg ctx={ctx} />
       <OrgSyncSeg ctx={ctx} />
       <FieldPermCard ctx={ctx} />
+      <ListColsCard ctx={ctx} />
       <EditPermCard ctx={ctx} />
       <TrashHelpersCard ctx={ctx} />
       <InvoiceMarkersCard ctx={ctx} />
+      {value.费用设置 && <FeeAlgoCard 数据={value.费用设置} 能改={ctx.能改} />}
       <OrphanReviewerCard ctx={ctx} />
     </div>
   );

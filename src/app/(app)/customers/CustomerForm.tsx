@@ -1,18 +1,18 @@
 "use client";
 
 import DatePicker from "@/components/BusinessDatePicker";
-
 import { isCalendarDate } from "@/lib/schedule-date";
-import { isFormValidationError, requiredText, 电话格验, 跳到第一处 } from "@/lib/form-validation";
+import { isFormValidationError, requiredText, 电话格验, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
-import SaveButton from "@/components/SaveButton";
+import ReceiveOffNotice from "@/components/ReceiveOffNotice"; import SaveButton from "@/components/SaveButton";
 import { Alert, AutoComplete, Button, Col, Divider, Form, Input, Modal, Segmented, Row, Select, Space, Spin, Tag, Typography } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import { FOLLOW_STATUSES, DECISION_STATUSES } from "@/lib/constants";
-import { dayjs, 成员选项, 独自一人, 可选成员 } from "@/lib/utils";
+import { dayjs, 成员选项, 带暂停, 独自一人, 可选成员 } from "@/lib/utils";
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import AttachEntry from "@/app/(app)/projects/new/AttachEntry";
 import type { 撞号露出 } from "@/lib/enterprise/dupe-ledger";
@@ -111,12 +111,14 @@ export type CustomerRow = {
 };
 
 /** 渠道候选：企业版选渠道要按「主渠道 → 子渠道」两级点，多带属性、主渠道名、启用（lib/options.ts 的 可选渠道） */
-type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean };
+type Option = { id: string; name: string; attr?: string | null; platform?: string | null; active?: boolean; 常用序?: number };
 
 type FormProps = {
   open: boolean;
   editing: CustomerRow | null;
   users: 可选成员[];
+  /** 被管理员暂停接收的人 → 原因：新建时负责人下拉里置灰写原因（T-0384；服务端另拦）；编辑时负责人格只读，不用 */
+  暂停话们?: Record<string, string>;
   /** 外部渠道（如老师、中介） */
   channels: Option[];
   onClose: (saved: boolean) => void;
@@ -180,6 +182,24 @@ function useReferrerCandidates(要: boolean, 现有: Option | null) {
  * 外层只负责挂载时机：用 key 让每次打开都重新挂载内层，
  * 表单初值与推荐人类型随之自然重置，不必在 effect 里同步 state。
  */
+/**
+ * 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前）；对不上的写在按钮上方一行。
+ * 只定写在哪，不改原因的话。外贸邮箱 / 微信 / 阿里 ID 的撞号带「申请挂靠」条，仍留在框顶。
+ */
+const 客户字段对照: 字段对照 = [
+  [/渠道触点|客户来源（/, ["touchpoint"]],
+  [/渠道负责人/, ["channelOwnerId"]],
+  [/渠道/, ["channelId"]],
+  [/业务线/, ["bizLine"]],
+  [/简称/, ["shortName"]],
+  [/号码|电话|手机|座机/, ["phone"]],
+  [/销售负责人/, ["salesOwnerId"]],
+  [/日期/, ["expectedSignAt"]],
+  [/地址/, ["addrDetail"]],
+  [/官网/, ["extra", "website"]],
+  [/请填写姓名|客户全称|客户名称|姓名/, ["name"]],
+];
+
 export default function CustomerForm(props: FormProps) {
   if (!props.open) return null;
   return <CustomerFormInner key={props.editing?.id ?? "new"} {...props} />;
@@ -189,6 +209,7 @@ function CustomerFormInner({
   open,
   editing,
   users,
+  暂停话们,
   channels,
   onClose,
   开转让,
@@ -259,7 +280,7 @@ function CustomerFormInner({
   const 锁给自己 = !editing && 负责人只能自己 && 我 ? 我 : null;
   const 负责人选项 = 锁给自己
     ? 成员选项(users).filter((o) => o.value === 锁给自己.id).concat(users.some((u) => u.id === 锁给自己.id) ? [] : [{ value: 锁给自己.id, label: 锁给自己.name }])
-    : 成员选项(users);
+    : 成员选项(editing ? users : 带暂停(users, 暂停话们 && Object.fromEntries(Object.entries(暂停话们).filter(([id]) => id !== 我?.id))));
   if (editing && !users.some((u) => u.id === editing.salesOwnerId)) {
     负责人选项.push({ value: editing.salesOwnerId, label: `${editing.salesOwnerName}（已不再担任负责人）` });
   }
@@ -281,7 +302,7 @@ function CustomerFormInner({
    * 企业版客户来源按两级选（P-渠道-01 附.5：先选主渠道再选子渠道，同建档向导）。
    * 原来挂着的渠道已停用、或是「历史渠道」组的（候选里没有）：照样带上，锁着只显示
    */
-  const 企业渠道们: 可选渠道[] = channelOptions.map((c) => ({ id: c.id, name: c.name, attr: c.attr ?? null, platform: c.platform ?? null, active: c.active ?? true }));
+  const 企业渠道们: 可选渠道[] = channelOptions.map((c) => ({ id: c.id, name: c.name, attr: c.attr ?? null, platform: c.platform ?? null, active: c.active ?? true, 常用序: c.常用序 }));
   if (editing?.channelId && !channelOptions.some((c) => c.id === editing.channelId)) {
     企业渠道们.push({ id: editing.channelId, name: editing.channelName ?? editing.referrerName ?? "原渠道", attr: null, platform: null, active: false });
   }
@@ -324,6 +345,8 @@ function CustomerFormInner({
    * 对勾放完（SaveButton 的 成了）才关框。
    */
   const 存上了 = useRef(false);
+  // 服务端拒绝：对得上哪一格就写在那格下面、对不上写在按钮上方一行，保存键的字不变（1215A-25）
+  const 拒 = useFormReject(form, 客户字段对照);
   const [撞挂靠, set撞挂靠] = useState<撞号露出 | null>(null);
   const [成话, set成话] = useState<{ 话: string; 错?: boolean } | null>(null);
   const 挂靠条 = useScrollErr<HTMLDivElement>(撞挂靠?.撞号id ?? 撞挂靠);
@@ -341,6 +364,7 @@ function CustomerFormInner({
   const [还差, set还差] = useState(0);
   const 没过的们 = (e: unknown): { name: (string | number)[] }[] => (isFormValidationError(e) ? (e as { errorFields: { name: (string | number)[] }[] }).errorFields : []);
   async function onOk(): Promise<{ ok: boolean; error?: string }> {
+    拒.清();
     // 校验没过 antd 自己把错标在格子下面；键上再说一句，底栏小签说还差几项，滚 + 聚焦到第一处
     const v = await form.validateFields().catch((e) => {
       const 们 = 没过的们(e);
@@ -445,10 +469,13 @@ function CustomerFormInner({
         // 并发冲突要留在原地把话说清楚，用一闪而过的 toast 说不明白
         if (res.conflict) {
           setConflict(res.conflict);
-          return { ok: false, error: "这位刚被别人改过，看框顶上" };
+          const 话 = "这位刚被别人改过，看框顶上";
+          拒.落(话);
+          return { ok: false, error: 话 };
         }
         // 外贸模板按邮箱 / 微信 / 阿里 ID 撞上同事客户：错误下面摆「申请挂靠」（F-060）
         set撞挂靠("撞号" in res && res.撞号 && "撞" in res.撞号 ? res.撞号.撞 : null);
+        拒.落(res.error);
         return { ok: false, error: res.error };
       }
       set撞挂靠(null);
@@ -463,7 +490,9 @@ function CustomerFormInner({
       存上了.current = true;
       return { ok: true };
     } catch (出错) {
-      return { ok: false, error: 动作出错话(出错, "保存失败，请刷新确认结果后重试") };
+      const 话 = 动作出错话(出错, "保存失败，请刷新确认结果后重试");
+      拒.落(话);
+      return { ok: false, error: 话 };
     } finally {
       setSaving(false);
     }
@@ -477,9 +506,10 @@ function CustomerFormInner({
       title={editing ? `编辑${b.customer}` : `新建${b.customer}`}
       onCancel={关或收尾}
       footer={[
+        拒.总错行,
         ...(还差 > 0 ? [<span key="差" className="cr-miss" role="status">还差 {还差} 项</span>] : []),
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={onOk} 已保存={editing ? "已保存" : "已创建"} 没保存="没存上" 成了={() => { if (存上了.current) { 存上了.current = false; onClose(true); } }}>保存</SaveButton>,
+        <SaveButton key="存" 做={onOk} 已保存={editing ? "已保存" : "已创建"} 没保存="没存上" 原因在别处={(因) => 是没填好话(因) || 拒.原因在别处(因)} 成了={() => { if (存上了.current) { 存上了.current = false; onClose(true); } }}>保存</SaveButton>,
       ]}
       width={760}
       destroyOnHidden
@@ -491,7 +521,7 @@ function CustomerFormInner({
         form={form}
         layout="vertical"
         style={{ marginTop: 8 }}
-        onValuesChange={守.改了}
+        onValuesChange={(changed) => { 守.改了(); 拒.清(); if ("phone" in changed) setDup(null); }}
         onFieldsChange={() => { if (还差 > 0) set还差(form.getFieldsError().filter((f) => f.errors.length > 0).length); }}
         initialValues={
           editing
@@ -701,6 +731,7 @@ function CustomerFormInner({
               </Form.Item>
             </Col>
           )}
+          {!editing && <Col span={24}><Form.Item noStyle shouldUpdate>{() => <ReceiveOffNotice 负责人={form.getFieldValue("salesOwnerId")} 空即自己 />}</Form.Item></Col>}
         </Row>
 
         {/*

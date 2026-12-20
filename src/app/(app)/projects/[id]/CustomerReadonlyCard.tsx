@@ -5,6 +5,7 @@ import { CustomerLink } from "@/components/ui";
 import type { 客户只读卡, 只读卡联系人 } from "@/lib/enterprise/customer-readonly-card";
 import { 打开客户只读卡Action } from "./readonly-card-actions";
 import { 有值, 空显 } from "@/lib/empty-value";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 const 灰字 = { color: "var(--text-muted)" } as const;
 
@@ -54,6 +55,7 @@ export function CustomerReadonlyCard({ projectId, name, company }: { projectId: 
   const [卡, set卡] = useState<客户只读卡 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const 打开 = async () => {
+    记一次使用("proj-customer-card");
     set开着(true);
     set卡(null);
     set错(null);

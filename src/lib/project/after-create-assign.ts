@@ -13,6 +13,7 @@ import { 待分配停线索验证 } from "./first-node-db";
 import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 默认分配方式, 是销售角色, 算市场, type 项目线 } from "@/lib/enterprise/assign-line";
+import { 角色们算市场成员 } from "@/lib/enterprise/org-core";
 import { 向导自动分配 } from "@/app/(app)/leads/assign-actions";
 import { 标定时分配 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
@@ -20,7 +21,8 @@ import { prisma } from "@/lib/prisma";
 import { 按区域分配, 区域未填提示, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 本人线of } from "@/lib/enterprise/assign-direction-db";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
-import { 新建指定候选表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
+import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
+import { 新建指定候选表, 指定方向暂停灰显表, type 指定候选表 } from "@/lib/enterprise/assign-direction-pick";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
 
@@ -41,16 +43,31 @@ function 刷新(projectId: string) {
 }
 
 /**
+ * F-083（P-转-32）：市场成员选「指定分配」、负责人留着默认的自己 = 暂不分配（和系统代建给自己 self-assign-mode.ts 同一口径，客户转让框才摆自动分配）。
+ * 市场判定（E-951）开着时它也就按暂不分配推出「不合格·潜客培育」、不再拦（12-18）；选了指定时间照拦（暂不分配不用定时）。
+ * 兼销售 / 销售管理的按销售算（P-转-20）、不是市场成员的，都照旧记指定分配。新建客户弹窗、建档向导、客户页新建项目共用 定分配方式 这一处
+ */
+async function 市场成员选了自己(me: 我): Promise<boolean> {
+  const org = await 读组织();
+  const 角色们 = org.成员.get(me.id)?.角色们 ?? [];
+  if (角色们.some((r) => r === "sales" || r === "sales_mgr")) return false;
+  return 算市场(角色们, (await 读市场成员们(org)).has(me.id));
+}
+
+/**
  * 这次用哪种分配方式：传了就用传的；没传（老草稿、老调用）照负责人推：选了别人 / 没选 = 指定分配（没选照旧拦「请选项目负责人」），
  * 建给自己 = 个人自持，用不了个人自持的 = 暂不分配。推出来的也要过「谁能用」。
  * 界面上的默认值（市场 → 自动，销售 → 个人自持，其他 → 暂不分配；市场 = 市场管理 + 渠运 + 按部门认的市场成员，X-93）在 assign-line.ts 默认分配方式，由页面先填好
  */
-export async function 定分配方式(me: 我, 项目: { 分配方式?: number | null; ownerId?: string | null } | undefined): Promise<定好的分配 | { error: string }> {
+export async function 定分配方式(me: 我, 项目: { 分配方式?: number | null; ownerId?: string | null; 定时分配?: unknown } | undefined): Promise<定好的分配 | { error: string }> {
   const 能用 = await 我能用的分配方式(me);
   const 传 = 项目?.分配方式;
   if (传 !== undefined && 传 !== null && !是分配方式序号(传)) return { error: "没有这种分配方式，刷新后再选" };
   const 有 = (i: 分配方式序号) => 能用.some((x) => x.i === i);
-  const i: 分配方式序号 = 是分配方式序号(传) ? 传 : 项目?.ownerId !== me.id ? 0 : 有(4) ? 4 : 有(3) ? 3 : 0;
+  const 自指定 = 传 === 0 && !!项目?.ownerId && 项目.ownerId === me.id && 有(3) && (await 市场成员选了自己(me));
+  // 暂不分配不用定时：选了「指定时间」会被悄悄丢掉，不如当场说清
+  if (自指定 && 项目?.定时分配 !== undefined && 项目.定时分配 !== null && !(typeof 项目.定时分配 === "string" && !项目.定时分配.trim())) return { error: "暂不分配不用定时：去掉「指定时间」，或把负责人改成一位销售" };
+  const i: 分配方式序号 = 自指定 ? 3 : 是分配方式序号(传) ? 传 : 项目?.ownerId !== me.id ? 0 : 有(4) ? 4 : 有(3) ? 3 : 0;
   const 中 = 能用.find((x) => x.i === i);
   if (中) return 中;
   return { error: (await 挡分配方式(me, i)) ?? "这种分配方式已停用，换一种" };
@@ -133,14 +150,18 @@ export function 认新建定时(分配: 定好的分配, 值: unknown, 接手人
 export async function 新建分配方式数据(me: 我): Promise<{ 分配方式们: 定好的分配[]; 默认分配方式: number | null; 是销售: boolean; 没角色: boolean; 按区域: boolean;
   /** 算市场（市场管理、渠运、按部门 / 逐人认的市场成员，X-93）：新建客户没开项目时摆「项目分配方式」（11-18，new-cust-assign.ts） */
   是市场: boolean;
-  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true；界面据此多摆「这条合不合格」，false 时界面和原来一样 */
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true；界面据此在分配方式里多摆「终止」，false 时界面和原来一样 */
   市场判定: boolean;
   /** 本人事业部（11-18 分配方向第三步：区域、电话都判不出时的默认）；不是按区域分配的人不算，给 null */
   本人线: 线 | null;
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，assign-eta.ts 可指定的人；和服务端 指定问题 同一口径） */
   可指定: string[];
+  /** 除了被管理员暂停其余都合格的人：下拉灰着露出、写原因，只许这些（T-0384 审后改） */
+  暂停可指定: string[];
   /** 市场成员（不兼管理）指定分配按方向筛负责人下拉（P-转-26，11-20）：每条线能挑的人；别人 = null（不按方向筛）。服务端 新建指定方向挡 同一张表 */
-  指定候选表: 指定候选表 | null }> {
+  指定候选表: 指定候选表 | null,
+  /** 暂停灰显表：同上条件、同一套线判断，只留暂停可指定的人；下拉灰着露暂停同事用 */
+  暂停候选表: 指定候选表 | null }> {
   const [能用, org] = await Promise.all([我能用的分配方式(me), 读组织()]);
   const 角色们 = org.成员.get(me.id)?.角色们 ?? [];
   // 「市场」含按部门认的市场成员（X-93）
@@ -149,5 +170,6 @@ export async function 新建分配方式数据(me: 我): Promise<{ 分配方式�
   // 没角色：向导一进来就提示、不让往下填，免得填完五步才被服务端拦（D3-6）
   // 按区域：市场成员（按岗位：市场管理、渠道运营，X-141 ②）选自动分配时业务线不用选，按客户区域定（P-转-26）
   const 按区域 = 按区域分配(角色们);
-  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 算市场(角色们, 部门市场) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 指定候选表: await 新建指定候选表(me, org) };
+  const 表 = await 新建指定候选表(me, org);
+  return { 分配方式们: 能用, 默认分配方式: 默认 ?? null, 是销售: 是销售角色(角色们, 部门市场), 是市场: 算市场(角色们, 部门市场), 市场判定: 角色们算市场成员(角色们) && (await 市场判定开着()), 没角色: 没设业务角色(org, me.id), 按区域, 本人线: 按区域 ? await 本人线of(org, me.id) : null, 可指定: await 可指定的人(org), 暂停可指定: await 暂停可指定的人(org), 指定候选表: 表, 暂停候选表: 表 ? await 指定方向暂停灰显表(org) : null };
 }

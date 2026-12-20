@@ -6,7 +6,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { Tooltip } from "antd";
 import { 金额, 金额缩写 } from "@/lib/currency";
-import { 即将逾期天数 } from "@/lib/project/home-cards";
+import { 即将逾期天数, 项目页回收筛 } from "@/lib/project/home-cards";
 import EmptyState from "@/components/EmptyState";
 import CountUp from "@/components/CountUp";
 import CustomerWorldMap from "./CustomerWorldMap";
@@ -35,16 +35,17 @@ function ReviewSummaryRow({ 数, 本位币, 不算 = "商机丢单 / 线索流�
   // 金额窄格缩写「¥ 1.68 亿」，全值进悬停 / 点按（D39，原来「¥167,599,5…」被截）
   const 钱 = (n: number) => 金额缩写(n, 本位币);
   const 全 = (n: number) => 金额(n, 本位币);
+  const 折 = 数.回款折算 === true;
   const 外 = 数.外币项目 ? `；另有 ${数.外币项目} 个项目是外币，没算进来` : "";
   const 格们: 格[] = [
     { k: "在跟项目", 值: String(数.在跟), 数: 数.在跟, 注: `进行中、不在公海的${数.待认领 ? `；另有 ${数.待认领} 个待认领没算在内` : ""}`, 去: 带统计起算("/projects?open=1&stat=2", 起算) },
     { k: "逾期任务", 值: String(数.逾期任务), 数: 数.逾期任务, 注: "任务 + 跟进计划，过了时间没办", 去: "/overview?tab=todo&f=overdue", 急: 数.逾期任务 > 0 },
     { k: "未解决卡点", 值: String(数.未解决卡点), 数: 数.未解决卡点, 注: "待接受、处理中的", 去: "/overview?tab=block", 急: 数.未解决卡点 > 0 },
-    { k: "已回款", 值: 钱(数.已回款), 数: 数.已回款, 写法: 钱, 注: `项目上记的回款，只合 ${本位币}${外}`, 全: 全(数.已回款) },
+    { k: "已回款", 值: 钱(数.已回款), 数: 数.已回款, 写法: 钱, 注: 折 ? `项目上记的回款，外币按各笔款到日汇率折成 ${本位币}${数.无率笔数 ? `；另有 ${数.无率笔数} 笔没有汇率，未计入折算` : ""}` : `项目上记的回款，只合 ${本位币}${外}`, 全: 全(数.已回款) },
     { k: "待回款", 值: 钱(数.待回款), 数: 数.待回款, 写法: 钱, 注: `合同金额减已回款，${本位币} 合同，${不算}的不算${外}`, 全: 全(数.待回款) },
     数.将回公海 === null
-      ? { k: `${即将逾期天数} 天内回公海`, 值: "—", 注: "组织规则里没开超时回收" }
-      : { k: `${即将逾期天数} 天内回公海`, 值: String(数.将回公海), 数: 数.将回公海, 注: "按节点天数没跟进就收回", 去: "/projects?f=due-soon", 急: 数.将回公海 > 0 },
+      ? { k: 项目页回收筛.名, 值: "—", 注: "组织规则里没开超时回收" }
+      : { k: 项目页回收筛.名, 值: String(数.将回公海), 数: 数.将回公海, 注: "按项目数 · 按节点天数没跟进就收回", 去: "/projects?f=due-soon", 急: 数.将回公海 > 0 },
   ];
   return <KPI排 格们={格们} 名="复盘概况" />;
 }
@@ -162,7 +163,7 @@ export function 客户分布排({ 分布, 不跟批次 = false }: { 分布: 客�
       <section className="btodo-list" aria-label="客户分布·按国家">
         <div className="btodo-head">
           <b className="section-title">客户分布 · 按国家</b>
-          <span className="muted rkpi-cap">共 {分布.总数} 个客户，不含公海{不跟批次 && `，${不跟批次话}`}</span>
+          <span className="muted rkpi-cap">共 {分布.总数} 个客户，按负责人算，不含公海和回收站{不跟批次 && `，${不跟批次话}`}</span>
         </div>
         {分布.总数 === 0 ? 空 : <CountryMapAndRank 分布={分布} />}
       </section>

@@ -19,8 +19,10 @@ const plugin: Plugin = { name: "d4-boundaries", setup(b) {
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=f,存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}};`);
+  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=async(...a)=>{(window.__记回款||=[]).push(a);return window.__记回款回??{ok:true}},删回款=async(...a)=>{(window.__删回款||=[]).push(a);return window.__删回款回??{ok:true}}; export const 手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async(...a)=>{(window.__开卡||=[]).push(a);return window.__卡结果??{ok:false,error:'打不开'}};"));
+  stub(/contract-actions$/, 补全动作桩("src/app/(app)/projects/[id]/contract-actions.ts", ""));
+  stub(/proof-actions$/, 补全动作桩("src/app/(app)/projects/[id]/proof-actions.ts", ""));
   stub(/giveup-actions$/, 补全动作桩("src/app/(app)/projects/[id]/giveup-actions.ts", ""));
   stub(/^\.\/blocker-actions$/, `const f=${空跑};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/ai$/, `export const parseFollowUpDraft=async()=>({ok:false,error:"未启用"});`);
@@ -117,6 +119,27 @@ it("线索验证框里判「有效」还差的是缺项小块", async () => {
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
+
+const 验证行 = (补: Record<string, unknown>) => ({ 判定: null, 待: null, 无效原因: null, 复核结果: null, 最终结果: null, 终验: null, 初判即终判: false, 叫法: null, 我能: "初判", 痕: [], ...补 });
+it("潜客培育没在等复核：不出「等你判定 / 打开线索验证」和项目卡「去处理」；线索验证那一行仍在；等复核、收到复核结果照常出（F-079 审后）", async () => {
+  const 没等 = await 开({ phase: "线索", node: "潜客培育", 线索验证: 验证行({ 潜客: true, 终止送复核: "市场复核" }) });
+  try {
+    expect(await 没等.page.getByTestId("lead-verify-nudge").count()).toBe(0);
+    expect(await 没等.page.getByTestId("lead-verify-row").count()).toBe(1);
+    expect(await 没等.page.getByTestId("lead-verify-row").innerText()).not.toContain("去处理");
+    expect(没等.errors).toEqual([]);
+  } finally { await 没等.page.close(); }
+  const 复核结果 = await 开({ phase: "线索", node: "潜客培育", 线索验证: 验证行({ 潜客: true, 待: "销售终验", 叫法: "等销售终验", 我能: "销售终验" }) });
+  try {
+    expect(await 复核结果.page.getByTestId("lead-verify-nudge").count()).toBe(1);
+    expect(await 复核结果.page.getByTestId("lead-verify-row").innerText()).toContain("去处理");
+  } finally { await 复核结果.page.close(); }
+  const 验证里 = await 开({ phase: "线索", node: "线索验证", 线索验证: 验证行({}) });
+  try {
+    expect(await 验证里.page.getByTestId("lead-verify-nudge").count()).toBe(1);
+    expect(await 验证里.page.getByTestId("lead-verify-row").innerText()).toContain("去处理");
+  } finally { await 验证里.page.close(); }
+});
 
 it("缺项小块、「新建沟通」框「保存」一直能点、⋮ 有分隔线、卡点框「保存」", async () => {
   const { page, errors } = await 开({ ...缺两项, ...一条沟通 });

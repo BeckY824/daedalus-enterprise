@@ -24,6 +24,12 @@ import type { 项去向 } from "@/lib/project/profile-receipts";
 import type { 撤销指引 } from "@/lib/project/profile-undo-hint";
 import ProjectInlineField from "./ProjectInlineField";
 import { 记回款, 删回款 } from "../payment-actions";
+import { PayFxLine, PayFxSum } from "./PaymentFx";
+import { PayProof, PayRevokeOnly } from "./PayProof";
+import { 回款凭证按钮, type 凭证卡数据, type 回款凭证数据 } from "@/lib/project/proof-card";
+import { 可选类型 } from "@/lib/project/attach-kind-rules";
+import { ProjectAttachUpload } from "./ProjectAttachUpload";
+import { AttachKindChange } from "./AttachKindChange";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 /** 项目画像（企业版 P11）：各项字典（10-31 起十二项，见 项目画像项）（所在地、级别在编辑项目框里改）。选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示不出来） */
@@ -192,7 +198,8 @@ const 附件格们: [项目附件格, string, string?][] = [
  * 看得到项目就能看、能改项目才能传和删（接口 api/attachments/access.ts 认项目）；
  * 最后一格「沟通附件」把各条沟通上的截图、录音收过来，每组写明来自哪条沟通（去看 = 跳到那条），这里只看、下载，传和删回那条沟通上
  */
-export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通们, 去看 }: {
+export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通们, 去看, 凭证, 回款们 }: {
+  /** 凭证开着才有（财务管理 + 凭证开关）；回款们 = 这个项目的回款，选「回款凭证」时挑是哪一笔（T-0498） */ 凭证?: 凭证卡数据 | null; 回款们?: 回款[];
   projectId: string; 起始个数: Omit<Record<项目附件格, number>, "验收报告"> & { 验收报告?: number }; 只读: boolean; 沟通们: 沟通附件组[]; 去看?: (followUpId: string) => void;
 }) {
   // 传完、删完刷新项目：节点必填（合同、方案、验收报告）和页上别处跟着变；这一格的列表自己已经更新了（AttachmentsPanel）
@@ -203,15 +210,26 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
     () => Object.fromEntries(附件格们.map(([k]) => [k, (n: number) => set个数((x) => (x[k] === n ? x : { ...x, [k]: n }))])) as Record<项目附件格, (n: number) => void>,
     [],
   );
+  // 「上传附件」选类型（T-0498）：一块一个，传完各格重读（版本号换了就重挂）；回款凭证 / 发票两类按那边服务端算好的旗
+  const [版本, set版本] = useState(0);
+  const 可传回款们 = (回款们 ?? []).filter((x) => 凭证 && 回款凭证按钮(凭证.回款.各笔[x.id], 凭证.回款).传凭证).map((x) => ({ id: x.id, 字: `${dayjs(x.paidAt).format("YYYY-MM-DD")} · ${金额(x.amount, x.currency)}` }));
+  // 只读的人（财务名单里的）只多「回款凭证」「发票」两类，没有合同 / 方案 / 验收 / 其它，也没有「改类型」；服务端权限不变
+  const 类型们 = 可选类型({ 凭证开: !!凭证, 能传回款凭证: !!凭证?.回款.能传, 能录发票: !!凭证?.发票卡.能写 }, 只读);
+  // 传完 / 改完类型：只让各格重读列表（信号变了才读），不整格重挂，正在传的进度不丢
+  const 换格 = () => { set版本((v) => v + 1); router.refresh(); };
+  const [推话, set推话] = useState<string | null>(null);
+  const 改完 = (推到?: string[]) => { set推话(推到?.length ? `必填齐了，自动推进到 ${推到.join(" → ")}` : null); 换格(); };
   const 沟通个数 = 沟通们.reduce((n, g) => n + g.附件.length, 0);
   const 合计 = 个数.合同 + 个数.方案 + 个数.验收报告 + 个数.其它 + 沟通个数;
   // 设计语言 D5 · M11-b：「上传」挪到各格小标题右边、「单个最多 20 MB」整卡写一次、每格能拖进来
   return (
     <Card title={计数题("项目附件", 合计)} className="proj-att-card" data-testid="project-attachments">
+      {类型们.length > 0 && <ProjectAttachUpload projectId={projectId} 类型们={类型们} 回款们={可传回款们} 完成={换格} />}
+      {推话 && <div role="status" className="akind-said" data-testid="attach-kind-change-said">{推话}</div>}
       {!只读 && <div className="att-card-hint" data-testid="att-card-hint">单个最多 {读大小(附件上限字节)}；能拖进各格，也可以直接粘贴截图</div>}
       {附件格们.map(([k, 名, 提示]) => (
         <section key={k} className="proj-att-sec" aria-label={名} data-paste-scope="" data-att-cell={k}>
-          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} />
+          <AttachmentsPanel 归属={{ projectId }} 分类={k} 只读={只读} on个数={记个数[k]} 紧凑 on变了={() => router.refresh()} 小标题={`${名}（${个数[k]}）`} 提示={提示} 刷新信号={版本} 行尾={只读 ? undefined : (a) => <AttachKindChange id={a.id} 当前={k} projectId={projectId} 完成={改完} />} />
         </section>
       ))}
       <section className="proj-att-sec" aria-label="沟通附件">
@@ -240,9 +258,11 @@ export function ProjectAttachmentsCard({ projectId, 起始个数, 只读, 沟通
  * 「回款」卡（2026-10-31，迁移 100）：一笔一行（时间、币种、金额），上面写当前回款（按币种加，不换汇）。
  * 只加、删：记错了删掉重记。能改 = 能改这个项目；字段权限「商机金额」锁了的，服务端拦并回一句人话
  */
-export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同 }: { projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null }) {
+export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默认币, 合同, 汇率能改, 凭证, 撤销入口 }: { projectId: string; 回款们: 回款[]; 能改: boolean; 默认?: string; 合同?: 应收依据 | null; 汇率能改?: boolean; 凭证?: 回款凭证数据; 撤销入口?: string[] }) {
   const 卡名 = useCardName();
   const router = useRouter();
+  // 删 / 记只认这一个：能改项目的人，或服务端按「财务名单 + 凭证开着」算好的 能管回款；不放宽 能改（汇率、提示等别处仍只看 能改）
+  const 管回款 = 能改 || !!凭证?.能管回款;
   const [问后果, 后果框] = useConsequence();
   const [日, set日] = useState<string | null>(dayjs().format("YYYY-MM-DD"));
   const [币, set币] = useState(默认币 ?? 默认币种);
@@ -295,14 +315,18 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
     <Card title={计数题(卡名("回款"), 回款们.length)}>
       {/* 卡片改进：「当前回款」和项目资料同一套字段行（标签 68 列、值离卡左 92） */}
       <div className="proj-info-row pd-pay-sum"><span className="proj-info-k">当前回款</span>{合计字}</div>
+      <PayFxSum 们={回款们} />
       {回款们.map((x) => (
         <div key={x.id} style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", padding: "4px 0", borderTop: "1px solid var(--line-soft)" }}>
           <span style={{ color: "var(--text-muted)" }}>{dayjs(x.paidAt).format("YYYY-MM-DD")}</span>
           <span style={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>{金额(x.amount, x.currency)}</span>
-          {能改 && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
+          {管回款 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).删回款) && <Button type="link" size="small" danger onClick={() => void 问删(x)}>删除</Button>}
+          <PayFxLine x={x} 能改={!!汇率能改 && (!凭证 || 回款凭证按钮(凭证.各笔[x.id], 凭证).改汇率)} />
+          {凭证 && <PayProof paymentId={x.id} projectId={projectId} 凭证={凭证} 金额字={金额(x.amount, x.currency)} />}
+          {!凭证 && 撤销入口?.includes(x.id) && <PayRevokeOnly paymentId={x.id} 金额字={金额(x.amount, x.currency)} />}
         </div>
       ))}
-      {能改 && (
+      {管回款 && (
         <Space wrap style={{ marginTop: 8 }}>
           <DatePicker aria-label="回款时间" allowClear={false} value={日 ? dayjs(日, "YYYY-MM-DD") : null} onChange={(v) => set日(v ? v.format("YYYY-MM-DD") : null)} />
           <Select aria-label="回款币种" showSearch style={{ width: 130 }} value={币} options={币种选项()} onChange={(v: string) => set币(v)} />

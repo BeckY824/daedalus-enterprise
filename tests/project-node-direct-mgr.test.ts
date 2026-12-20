@@ -17,7 +17,7 @@ vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 改节点, 往前推不给, 能改节点, 直属才推, 只有负责人改进程 } from "@/lib/project/db";
+import { 改节点, 上级只推, 往前推不给, 能改节点, 直属才推, 只有负责人改进程 } from "@/lib/project/db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -77,6 +77,45 @@ describe("企业版推节点只给负责人本人", () => {
     expect(await 改节点(组长, p.id, 往前)).toMatchObject({ ok: true });
     expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).node).toBe("线索验证");
     expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: p.id } })).userId).toBe(组长.id);
+  });
+
+  it("直属上级是只读角色（纯教练 / 只读管理员）：仅上级推下也推不动、什么都不写（只读者在任何开关下不能推进）", async () => {
+    for (const bizRole of ["coach", "admin"] as const) {
+      const 只读 = await 建(`ro-${bizRole}`, "MANAGER");
+      await prisma.entMember.create({ data: { userId: 只读.id, bizRole } });
+      const 员 = await 建(`rep-${bizRole}`, "SALES");
+      await prisma.entMember.create({ data: { userId: 员.id, managerId: 只读.id } });
+      const p = await 项目(员.id);
+      await 记有效沟通(p.id);
+      const org = await 读组织();
+      const r = await 改节点(只读, p.id, 往前);
+      expect(r, bizRole).toMatchObject({ ok: false });
+      expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).node, bizRole).toBe("潜客培育");
+      expect(await prisma.projectNodeLog.count({ where: { projectId: p.id } }), bizRole).toBe(0);
+      expect(上级只推(只读, { ownerId: 员.id }, org, { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 推进权限: "仅上级推" as const } }), bizRole).toBe(false);
+    }
+  });
+
+  it("直属上级兼教练 / 兼管理员（coach + sales_mgr、admin + sales_mgr）：不算只读，上级只推仍为 true", async () => {
+    for (const 兼 of ["coach", "admin"] as const) {
+      const 上 = await 建(`dual-${兼}`, "MANAGER");
+      await prisma.entMember.create({ data: { userId: 上.id, bizRole: `${兼},sales_mgr` } });
+      const 员 = await 建(`dual-rep-${兼}`, "SALES");
+      await prisma.entMember.create({ data: { userId: 员.id, managerId: 上.id } });
+      const org = await 读组织();
+      expect(上级只推(上, { ownerId: 员.id }, org, { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 推进权限: "仅上级推" as const } }), 兼).toBe(true);
+    }
+  });
+
+  it("直属上级是只读角色：负责人本人被拦的提示改成「要由总管理来推」；上级不是只读仍是「直属上级来推」", async () => {
+    for (const bizRole of ["coach", "admin"] as const) {
+      const 只读 = await 建(`tip-${bizRole}`, "MANAGER");
+      await prisma.entMember.create({ data: { userId: 只读.id, bizRole } });
+      const 员 = await 建(`tip-rep-${bizRole}`, "SALES");
+      await prisma.entMember.create({ data: { userId: 员.id, managerId: 只读.id } });
+      expect(往前推不给(员, 员.id, await 读组织()), bizRole).toBe("往前推进程要由总管理来推");
+    }
+    expect(往前推不给(销售, 销售.id, await 读组织())).toBe("往前推进程要由你的直属上级来推");
   });
 
   it("往后退、点结局照旧：本人也能", async () => {

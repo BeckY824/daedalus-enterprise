@@ -8,7 +8,10 @@
  *   - 勾 / 取消：走 勾已开票（lib/project/invoiced.ts，全部订单=true 越过读范围），身份、30 天、操作日志（谁、何时、哪张订单、勾 / 取消）都在那里
  *   - 订单号：库里项目没有单独的订单号列，用项目名；列头写「项目 / 订单」（Even E-599 三.1）
  */
+import { 改写合同列 } from "./contracts-db";
+import { 改写已开票列 } from "./proof-db";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进开票名单, 取消已开票不给, 能标已开票, type 谁 } from "@/lib/enterprise/permissions";
@@ -22,8 +25,14 @@ import { 已开票撤回天数 } from "./invoiced-words";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
 import { 结算开着 } from "./settle-switch";
 import { 开票百分比 } from "./settle-view";
+import { 开票按金额开着, 已开票了, 原勾没填金额, 开票状态of, 开票三态们, 开票条件, 费用口径of, type 开票三态 } from "./invoiced-state";
+import type { 费用扣口径 } from "./invoice-amount";
+import { 读算法包, 带自定义费用, type 算法包 } from "./fee-algo";
+import { 实际扣口径, 算式文字 } from "./fee-formula";
+import { 我看得到的费用字段集 } from "./fee-values";
 
-export const 开票状态们 = ["", "yes", "no"] as const;
+/** yes / no 是去勾选之前的两档（去勾选开着时 yes = 已开票金额 > 0、no = 未开）；后四档按已开票金额算，只在去勾选开着时认 */
+export const 开票状态们 = ["", "yes", "no", ...开票三态们] as const;
 export type 开票状态 = (typeof 开票状态们)[number];
 
 export type 开票行 = {
@@ -36,6 +45,12 @@ export type 开票行 = {
   可开票金额: number | null;
   /** 财务手改过（界面标「已手改」） */
   已手改: boolean;
+  /** 可开票算法里有 N 项自定义费用币种和合同币种不同、没减（0 不出现这个键；界面标「有 N 项币种不同没减」） */
+  费用币种不同?: number;
+  /** 开票列表悬停里自定义费用的明细（1217A-196）：在算法里减的字段、这个人看得到的、这个项目填了金额的；减了 = false 是币种和合同币种不同、没减。没有算法包（关着 / 没存过设置）不带这个键 */
+  自定义费用?: { 名称: string; 金额: number; 币种: string; 减了: boolean }[];
+  /** 手改过的行：按现在的算法算出来的公式值（悬停写「按公式算 …」），和 可开票金额 同一个出口算的 */
+  按公式算?: number | null;
   /** 明细（悬停）：合同金额、居间费、其他费用，空 = null */
   合同金额: number | null;
   居间费: number | null;
@@ -43,6 +58,10 @@ export type 开票行 = {
   /** 和合同金额同币种（合同金额没币种落项目币种） */
   币种: string;
   已开票: boolean;
+  /** 去勾选开着才有：未开 / 部分 / 已开满 / 币种不同（按已开票金额算） */
+  开票态?: 开票三态;
+  /** 去勾选开着才有：旧勾选为真、但没填已开票金额（界面标「原来勾过已开票，没填金额」，不静默丢） */
+  原勾没填金额?: true;
   /** 能不能点「取消已开票标记」：null = 能，字 = 不能的原因（服务端按身份和 30 天算好，界面灰着只是提示） */
   取消不给: string | null;
   /**
@@ -53,7 +72,7 @@ export type 开票行 = {
 };
 
 export type 开票页 =
-  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列?: true }
+  | { ok: true; 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 有开票金额列?: true; 去勾选?: true; 费用显?: 费用扣口径; /** 可开票金额的算式（「财务管理」开着才有；设置里的算法写成人话，看不到的在减字段只写项数） */ 算式?: string }
   | { ok: false; status: 403; error: string };
 
 /**
@@ -89,7 +108,9 @@ export async function 读开票页(
   if (!企业版()) return { ok: false, status: 403, error: 没权限话 };
   const org = await 权限组织();
   if (!能进开票名单(me.id, org)) return { ok: false, status: 403, error: 没权限话 };
-  const 状态 = q.状态 === "yes" || q.状态 === "no" ? q.状态 : "";
+  const 按 = 开票按金额开着();
+  const 状态 = q.状态 === "yes" || q.状态 === "no" ? q.状态 : 按 && (开票三态们 as readonly string[]).includes(String(q.状态)) ? (q.状态 as 开票三态) : "";
+  const 扣 = 费用口径of();
   const 每页 = 每页们.includes(Number(q.pageSize)) ? Number(q.pageSize) : 20;
   const 页 = 读页码(q.page, 1);
   const 段 = 创建时间段(q.from, q.to);
@@ -99,26 +120,58 @@ export async function 读开票页(
   const 词条件 = 词 && 项目名
     ? { AND: [{ OR: [{ name: { contains: 词 }, ...排除id们(项目名.排除) }, ...并入id们(项目名.并入), { customer: await 客户名或整号(词) }] }] }
     : {};
+  // 去勾选开着：yes / no / 四态都按已开票合计算（有有效发票按发票、没有按手填金额；金额大于 0 才算开过，口径全在 开票条件）；
+  // 部分 / 已开满 / 币种不同要拿可开票金额比，库里不好算：先按「已开」条件缩小（整批取出、不 take），内存里分档后再分页，总数和页数同一批算出来
+  const 金额与: Prisma.ProjectWhereInput[] = !按 ? [] : 状态 === "no" || 状态 === "none"
+    ? [开票条件.没开()]
+    : 状态 ? [开票条件.已开()] : [];
   const where = {
     ...已成交条件,
     ...词条件,
-    ...(状态 ? { invoiced: 状态 === "yes" } : {}),
+    ...(!按 && 状态 ? { invoiced: 状态 === "yes" } : {}),
     ...(段 ? { createdAt: 段 } : {}),
+    ...(金额与.length ? { AND: [...("AND" in 词条件 ? (词条件.AND as Prisma.ProjectWhereInput[]) : []), ...金额与] } : {}),
   };
+  const 全 = 按 && 状态 !== "" && 状态 !== "yes" && 状态 !== "no" && 状态 !== "none";
+  const 查 = where;
   const 开 = 结算开着();
-  const [总数, 取] = await 看全部(() => Promise.all([
-    prisma.project.count({ where }),
-    prisma.project.findMany({
-      where,
-      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      skip: (页 - 1) * 每页,
-      take: 每页,
-      // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
-      select: { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
-    }),
-  ]));
+  const 选 = { id: true, name: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true, invoiced: true, invoicedAt: true, invoicedAmount: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
+  let 总数: number;
+  let 包: 算法包 | undefined;
+  let 取原: (Awaited<ReturnType<typeof prisma.project.findMany<{ select: typeof 选 }>>>[number] & { 已开币种?: string | null })[];
+  if (全) {
+    // 合同金额、已开票金额先换成合计（多合同 / 发票）再分档；不换会拿项目上手填那一格去比
+    const 一批 = await 改写已开票列(await 改写合同列(await 看全部(() => prisma.project.findMany({ where: 查, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: 选 }))));
+    包 = await 读算法包(一批.map((p) => p.id));
+    const 对上 = 一批.filter((p) => 开票状态of(p.invoicedAmount, 可开票金额(带自定义费用(p, 包), 扣, 包?.算法).值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) === 状态);
+    总数 = 对上.length;
+    取原 = 对上.slice((页 - 1) * 每页, 页 * 每页);
+  } else {
+    [总数, 取原] = await 看全部(() => Promise.all([
+      prisma.project.count({ where: 查 }),
+      prisma.project.findMany({
+        where: 查,
+        orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+        skip: (页 - 1) * 每页,
+        take: 每页,
+        // 只取这几样：不整行取出来再在界面藏（沟通、提成、联系人、负责人一概不取）
+        select: 选,
+      }),
+    ]));
+  }
+  if (!全) 包 = await 读算法包(取原.map((p) => p.id));
+  // 多合同开着时合同金额取合计（关着原样返回、不查库）；读合同金额清单第 3 项
+  // 有有效发票的项目，已开票金额取发票合计（发票录金额 + 凭证开着才生效，关着同一个引用原样返回、不查库）；金额第二刀 B1
+  const 取 = 全 ? 取原 : await 改写已开票列(await 改写合同列(取原));
+  // 1217A-196：居间费 / 其他费用到底减不减、自定义费用哪些看得到，全按算法设置和「我」算一次，列表每行和悬停同一口径
+  const 实 = 实际扣口径(扣, 包?.算法);
+  const 可见 = 包 ? await 我看得到的费用字段集(me) : new Set<string>();
+  const 在减 = (包?.字段们 ?? []).filter((f) => 可见.has(f.id));
   const 行 = 取.map((p): 开票行 => {
-    const 可开 = 可开票金额(p);
+    const 可开 = 可开票金额(带自定义费用(p, 包), 扣, 包?.算法);
+    const 合币 = 可开票币种(p);
+    const 自 = 包 ? 在减.flatMap((f) => { const v = 包.值of(p.id)?.find((x) => x.字段Id === f.id); return v && v.金额 != null ? [{ 名称: f.name, 金额: v.金额, 币种: v.币种, 减了: v.币种 === 合币 }] : []; }) : [];
+    const 已开 = 已开票了(p, 按);
     return {
       id: p.id,
       客户Id: p.customer.pool ? null : p.customer.id,
@@ -126,14 +179,19 @@ export async function 读开票页(
       订单号: 公海名打码(p.name, !!p.customer.pool),
       可开票金额: 可开.值,
       已手改: 可开.手改,
+      ...(包 ? { 自定义费用: 自 } : {}),
+      ...(可开.手改 ? { 按公式算: 可开票金额({ ...带自定义费用(p, 包), invoiceAmountOverride: null }, 扣, 包?.算法).值 } : {}),
+      ...(可开.币种不同 ? { 费用币种不同: 可开.币种不同 } : {}),
       合同金额: p.contractAmount,
-      居间费: p.brokerFee,
-      其他费用: p.otherFee,
+      居间费: 实.居间费 ? p.brokerFee : null,
+      其他费用: 实.其他费用 ? p.otherFee : null,
       币种: 可开票币种(p),
-      已开票: p.invoiced,
-      取消不给: p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
-      ...(开 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 可开.值, 可开票币种(p), 可开票币种(p)) } } : {}),
+      已开票: 已开,
+      ...(按 ? { 开票态: 开票状态of(p.invoicedAmount, 可开.值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) } : {}),
+      ...(原勾没填金额(p, 按) ? { 原勾没填金额: true as const } : {}),
+      取消不给: !按 && p.invoiced ? 取消已开票不给(me, org, p.invoicedAt, 现在, 已开票撤回天数) : null,
+      ...(开 || 按 ? { 开票: { 已开票金额: p.invoicedAmount ?? null, 已开票币种: p.已开币种 ?? 可开票币种(p), 开票比: 开票百分比(p.invoicedAmount, 可开.值, p.已开币种 ?? 可开票币种(p), 可开票币种(p)) } } : {}),
     };
   });
-  return { ok: true, 行, 总数, 页, 每页, 能勾: 能标已开票(me, org), ...(开 ? { 有开票金额列: true as const } : {}) };
+  return { ok: true, 行, 总数, 页, 每页, 能勾: !按 && 能标已开票(me, org), ...(开 || 按 ? { 有开票金额列: true as const } : {}), ...(按 ? { 去勾选: true as const } : {}), ...(按 || 包 ? { 费用显: 实 } : {}), ...(开 ? { 算式: 算式文字(包?.算法, 扣, 在减.map((f) => f.name), (包?.字段们.length ?? 0) - 在减.length) } : {}) };
 }

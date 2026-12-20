@@ -14,7 +14,7 @@ import { 新功能开着, 能力表, 现状放行新增, 二阶段前已有 } fr
 import { 结算开着 } from "@/lib/project/settle-switch";
 import {
   订单展示金额, 订单展示金额含来源, 合计金额, 订单金额列, 订单金额列of, 合计金额列, 合计金额列of,
-  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核,
+  订单取合同条件, 订单不取合同条件, 订单取结算条件, 订单取合同条件of, 订单不取合同条件of, 展示外币条件, 按展示金额分组, 按展示金额分组含待核, 展示币种SQL, 展示金额SQL,
   type 带金额的项目,
 } from "@/lib/project/order-amount";
 import { 历史成交无合同来源, 历史成交无合同的 } from "@/lib/project/system-created";
@@ -180,6 +180,17 @@ describe("守卫矩阵 · SQL 孪生与纯函数逐格对拍（读库）", () =>
     }
   });
 
+  it("金额排序的 SQL 取法（展示币种SQL / 展示金额SQL，order-amount.ts 里）：每格取出的币种和金额 = 订单展示金额（开 / 关各一遍）", async () => {
+    for (const 开 of [true, false]) {
+      for (const g of 全格) {
+        const 行 = await prisma.$queryRawUnsafe<{ c: string; a: number }[]>(`SELECT ${展示币种SQL(开)} AS c, ${展示金额SQL(开)} AS a FROM "Project" p WHERE p.id = ?`, g.id);
+        const 想 = 期望(g, 开);
+        expect(行, `${g.名} 开=${开}`).toHaveLength(1);
+        expect({ 币种: 行[0].c, 数: Number(行[0].a) }, `${g.名} 开=${开}`).toEqual({ 币种: 想.币种, 数: 想.数 });
+      }
+    }
+  });
+
   it("三支互斥：开着时每个项目恰好落在 结算 / 合同 / 预计 三条件之一；关着只有后两支", async () => {
     for (const 开 of [true, false]) {
       const 结 = 开 ? await prisma.project.findMany({ where: 订单取结算条件, select: { id: true } }) : [];
@@ -243,10 +254,21 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/app/(app)/projects/actions.ts": "C：写入口（预计成交金额订单阶段只读的服务端拦），不是展示",
     "src/app/(app)/projects/[id]/load.ts": "D：详情页「合同与财务」那组（结算 / 状态 / 已开票金额行），D 单加行",
     "src/app/(app)/projects/[id]/ProjectDetail.tsx": "D：同上，界面单",
+    "src/app/(app)/projects/[id]/ProjectAmountCard.tsx": "1217A-179：合同金额格 / 回款% 分母从 ProjectDetail 原行搬来，取的还是详情页已按 order-amount 算好的值，界面单",
     "src/app/(app)/projects/[id]/ProjectTeam.tsx": "D：编辑项目弹窗，订单阶段预计成交金额置灰，界面单",
-    "src/app/(app)/invoicing/InvoicingView.tsx": "D：财务页加列，界面单",
+    "src/lib/project/fee-algo.ts": "1217A-187：可开票算法的取数，合同金额只是交给唯一出口 可开票金额() 的入参类型，不展示、不合计",
+    "src/lib/project/fee-card.ts": "1217A-196：总览卡费用卡，把这一行的合同金额等原样交给唯一出口 可开票金额() 算币种不同项数，不展示、不合计",
     "src/lib/project/invoice-list.ts": "D：财务页取数，加结算 / 已开票金额 / 开票%",
+    "src/lib/project/contracts.ts": "多合同纯计算（金额第二刀 A 单）：读 contractAmount 只是「项目上那一格」的退路类型，合计在这里算，不是展示金额分支",
+    "src/lib/project/contracts-sql.ts": "多合同 SQL 孪生（金额第二刀 G 单）：取带合同行的项目时 select 项目上那一格做合计的退路 / 展示金额的列，合计本身走 contracts.ts 合计合同 + order-amount 订单展示金额含来源",
+    "src/lib/project/proof-db.ts": "发票、回款凭证、财务确认（金额第二刀 B1 单）：读的是发票表的金额（amount: true）和项目上手填的已开票金额，不读合同金额做展示 / 合计",
+    "src/lib/agent/query-contract-note.ts": "首页 AI 按合同金额筛选 / 排序时的说明文字（金额第二刀 H 单）：只判断查询规格里有没有这个字段名，不读金额",
+    "src/lib/project/contract-card-db.ts": "合同卡取数（金额第二刀 H 单）：合同条目自己的取数，项目上那一格只做「还没有合同」时的提示，不是订单展示金额",
+    "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
+    "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project/fee-impact.ts": "不改：改算法前算影响个数，按合同金额走同一个 可开票金额()（开票口径，不是展示金额）",
+    "src/lib/project/invoice-closed.ts": "不改：财务管理关着时可开票金额由服务端按旧算式给，开票口径（1217A-211）",
     "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
     "src/lib/project/invoiced.ts": "不改：勾已开票的写入口，开票口径（C 单只在合并拦截处加条件）",
     "src/lib/agent/query.ts": "不改（B 单审后更正）：这里只是通用查询的列字典（登记原始列「商机金额」「合同金额」，不取数、不求和）；开着「财务管理」时每行的订单金额 / 订单币种 / 金额来源和合计，都在 tools.ts 的 query_records 里按统一取法算（只读创建人的行不给），合计另走 query_metric；所以字典本身不接",
@@ -294,15 +316,16 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
   const 全 = [...扫(path.join(ROOT, "src")), ...扫(path.join(ROOT, "scripts"))].map((f) => ({ 相对: path.relative(ROOT, f), 文: fs.readFileSync(f, "utf8") }));
   const 已接仍直读: Record<string, { 处: number; 因: string }> = {
     "src/app/(app)/customers/[id]/project-zone.ts": { 处: 2, 因: "客户页项目列表 select（结算三列随开关一起带上，展示走唯一函数）；清看不到项目的金额里置空合同金额（遮钱，不取数）" },
-    "src/app/(app)/overview/project-stats.ts": { 处: 9, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
+    "src/app/(app)/overview/project-stats.ts": { 处: 10, 因: "类型 / 内存分组的 _sum.amount 结构（已是展示金额）、后售行 select（随开关带结算三列）、遮金额分组的组类型（E-1266，遮的那批记 0），取数都经唯一函数与 SQL 孪生" },
     "src/lib/enterprise/channel-stats-db.ts": { 处: 2, 因: "取渠道底 select（随开关带结算三列，合计走 合计金额）；渠道投入表 amount 不是项目金额" },
-    "src/lib/agent/tools.ts": { 处: 9, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
+    "src/lib/agent/tools.ts": { 处: 11, 因: "签约记录 / 回款表 amount 不是项目金额（6 处）；创建人遮钱列名单；list_projects select 随开关带结算三列；创建人只读遮钱（含结算三列）" },
     "src/lib/project/commission-db.ts": { 处: 3, 因: "固定实际提成的 select 与参数类型、固定实际提成函数的项目参数类型（67C 第三轮带币种）：固定时的成交金额口径归 C 单（加「已确认」门），读卡已走 订单展示金额含来源" },
     "src/lib/project/settle-history.ts": { 处: 8, 因: "67E 历史迁移脚本：按 amount / 合同金额分档写结算列（只读旧列、不做展示），只在迁移时跑一次，不是各处金额的取数入口" },
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },
     "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },
-    "src/lib/review/metrics.ts": { 处: 4, 因: "回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
+    "src/lib/project/payment-pct.ts": { 处: 1, 因: "总览卡回款%（12-16 审后）：把页面已有的合同金额 / 结算三列原样交给 订单展示金额含来源 取分母（口径同它），不自己取数" },
+    "src/lib/review/metrics.ts": { 处: 4, 因: "（1214A amtFix 多一处：外币回款先冲同币种合同，要判项目有没有这个币种的合同）回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
   };
   const 直读行数 = (文: string) => 文.split("\n").filter((l) => 命中.test(l) && !/^\s*(\/\/|\*|\/\*)/.test(l)).length;
   const 引唯一函数 = (文: string) => /from ["'](?:@\/lib\/project|\.)\/order-amount["']/.test(文);

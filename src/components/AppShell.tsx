@@ -61,6 +61,7 @@ import NavProgress, { LinkPending, PageFade } from "@/components/NavProgress";
 import { NavGoProvider, useNavGo } from "@/lib/nav-pending";
 import { 槽位, 名单详情页 } from "@/components/SlotSkeleton";
 import NoticeBell from "@/components/NoticeBell";
+import CoachRecStashSweep from "@/components/CoachRecStashSweep";
 import { 晚到, useLate, type 或晚到 } from "@/components/LateCount";
 import { 企业版根目录, 企业版亮项, 企业版页名, type 根目录图 } from "@/lib/enterprise/nav";
 import { 切换视图Provider } from "@/components/ViewAsContext";
@@ -570,7 +571,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             }
       }
       aria-label={n.挂要跟 && 要跟说法 ? `${n.label}，${要跟说法}` : n.label}
-      className={`rail-item${亮项 === n.key ? " on" : ""}`}
+      className={`rail-item${亮项 === n.key ? " on" : ""}`} data-rail-tip={n.label}
     >
       {/* 选中那块底色是**同一块**在两项之间滑过去的（layoutId），不是这边灭那边亮。
           切页时眼睛跟着它走，不用重新找自己在哪一项上。
@@ -748,11 +749,12 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     // 底色走 --page-bg：外观选白底时地面跟着变白（antd 的 bodyBg 是 JS 里写死的色值，读不到外观）
     return (
       <切换视图Provider value={!!正在视图}><NavGoProvider>
-      <Layout className={[显示浮标 && "has-ai-fab", 有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
+      <Layout className={[有底栏 && "has-bottom-nav"].filter(Boolean).join(" ") || undefined} style={{ minHeight: "100vh", background: "var(--page-bg)" }}>
         {视图条}
         {挑人框}
+        {企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}{/* 录音暂存开机清理：每次打开页面最多一次；切换视图时不跑（user 可能是被看的人） */}
         {/* 底线和底色在 globals.css .m-top（设计语言 D-1：顶栏白底 + 一根 --line） */}
-        <Header className="m-top" style={{ display: "flex", alignItems: "center", gap: 10, padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
+        <Header className="m-top" style={{ display: "flex", alignItems: "center", padding: "0 12px", position: "sticky", top: 0, zIndex: 10, height: 48 }}>
           <Dropdown
             trigger={["click"]}
             /* 手机没有悬停（PR-B 11-25）：菜单一打开就把要去的那几页一页一页整页取回来，只取电脑空闲预热那份名单里、菜单上真有的项
@@ -778,10 +780,10 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           >
             <Button type="text" icon={<MenuOutlined />} aria-label="打开导航菜单" />
           </Dropdown>
-          <Link href="/dashboard" aria-label={产品名} style={{ display: "inline-flex" }}>
-            <Logo size={20} />
-          </Link>
+          <Link href="/dashboard" aria-label={产品名} className="m-top-logo"><Logo size={20} /></Link>
           <span style={{ flex: 1 }} />
+          {/* 手机上 AI 入口不悬浮：缩成顶栏里搜索左边那颗彩球（1216 总控定）；哪些页出、dock 开着时不出，判断同原来的浮标 */}
+          {显示浮标 && <AiFab 顶栏 onClick={() => set手机开在(底下那页)} />}
           {/* 设计语言 H-B · D28：手机顶栏一颗搜索，开的是和电脑左栏搜索框同一张跳转单（CommandBar，搜得到的范围不变） */}
           <Button type="text" icon={<SearchOutlined />} aria-label="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} />
           {/* 手机上也要能说一句：用得别扭的时刻多半就发生在手机上（在路上翻学员的时候） */}
@@ -814,7 +816,6 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
           <AiDock userName={user.name} userId={user.id} models={ai.models} 开着={手机开着} set开着={(开) => set手机开在(开 ? 底下那页 : null)} 企业版={企业版} 成员名={成员名} 手机 />
         )}
         {有底栏 && <MobileBottomNav 路径={底下那页} 左栏键={nav.map((n) => n.key)} 客户叫法={b.customer} 要跟数={要跟数} 逾期={!!要跟到了 && 要跟到了.逾期 > 0} 要跟说法={要跟说法} 去={(h) => 跳.push(h)} />}
-        {显示浮标 && <AiFab onClick={() => set手机开在(底下那页)} />}
         {/* 设计语言 D2 · M2-c（K8）：客户详情页头那颗「显示客户名单」在手机上开底部抽屉——名单得挂上才开得出来。
             挂客户详情和项目详情两处（槽位在手机上是一只关着的抽屉，不占地方）；项目详情页头那颗「显示项目列表」同理，
             原来没挂，390 下点了只把抽屉开关置成开、名单不在，什么都不出（小修 11-25）。别的页的中栏手机上照旧不挂。
@@ -848,7 +849,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             产品名改由标签页标题（「客户 · Daedalus CRM」，见下面 当前页名）和图标、登录页来认。
           */}
           {带名("search", "搜索", (
-            <button type="button" className="rail-search" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
+            <button type="button" className="rail-search" data-rail-tip="搜索" onClick={() => window.dispatchEvent(new Event("cmdbar:open"))} aria-label={页内占着CmdK ? "搜索" : `搜索（${modifier}K）`}>
               <SearchOutlined />
               <span>搜索</span>
               {/* 首页的 ⌘K 是「回问答框」、记录页是「换一位」：那两处不写，免得标签和按下去的对不上（lib/roster.ts） */}
@@ -878,7 +879,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
               <div key={栏.路} className="rail-fav" aria-label={栏.标}>
                 <div className="rail-fav-h">{栏.名}</div>
                 {栏.项.map((c: { id: string; name: string; 去?: string }) => 带名(c.id, c.name, (
-                  <Link href={c.去 ?? `${栏.路}/${c.id}`} {...悬停取(c.去 ?? `${栏.路}/${c.id}`)} className={`rail-fav-i${收藏亮(c, 栏.路) ? " on" : ""}`} aria-label={c.name}>
+                  <Link href={c.去 ?? `${栏.路}/${c.id}`} {...悬停取(c.去 ?? `${栏.路}/${c.id}`)} className={`rail-fav-i${收藏亮(c, 栏.路) ? " on" : ""}`} aria-label={c.name} data-rail-tip={c.name}>
                     <span className="rail-fav-av" style={{ background: avatarColor(c.name), color: AVATAR_TEXT }}>
                       {initial(c.name)}
                     </span>
@@ -909,7 +910,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
             <Link
               href="/settings"
               {...悬停取("/settings")}
-              aria-label="设置"
+              aria-label="设置" data-rail-tip="设置"
               aria-current={设置亮 ? "page" : undefined}
               className={`rail-item rail-settings${设置亮 ? " on" : ""}`}
             >
@@ -928,7 +929,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                 而且右边那个小箭头说的就是「点我」——两者得是一回事 */}
             <Dropdown placement="topLeft" trigger={["click"]} menu={userMenu}>
               {带名("me", user.name, (
-                <button type="button" className="rail-user" aria-label={`${user.name}，账号菜单`}>
+                <button type="button" className="rail-user" data-rail-tip={user.name} aria-label={`${user.name}，账号菜单`}>
                   <UserAvatar name={user.name} size={24} fontSize={12} />
                   {/* 名字长了就省略号收尾，不再把整行吃掉；右边那个小箭头是「这儿能点开」的唯一信号——
                       在它之前，这一行和一条静态的署名长得一模一样 */}
@@ -951,9 +952,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
       {/* 跳转等待条：新页慢于 150ms 才出，顶上 2px（lib/nav-pending.ts） */}
       <NavProgress />
       {/* 我们回了你的反馈、还没看：左下角一条轻提示（一次一条，可关） */}
-      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}
-
-
+      {反馈去向 !== "none" && <FeedbackReplyToast 去向={反馈去向} />}{企业版 && !正在视图 && <CoachRecStashSweep 账号={user.id} />}
       {/* 中栏：槽位自己带 <aside class="pane">，没有中栏的路由返回 null；整页打开时槽位里的 Suspense 按中栏画骨架（SlotSkeleton） */}
       <槽位 名="pane" 有AI={Boolean(ai)}>{pane}</槽位>
 

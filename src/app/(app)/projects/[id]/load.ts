@@ -2,8 +2,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
-import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
 import { 只读客户 } from "@/lib/team-scope";
@@ -27,7 +26,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
-import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";
@@ -43,7 +42,8 @@ import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
-import { 结算格of } from "@/lib/project/settle-card";
+import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
+import { 读算法包 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
@@ -59,17 +59,20 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
+import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
-import { dayjs } from "@/lib/utils";
+import { dayjs, 带暂停 } from "@/lib/utils";
+import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
+import { 手工退回放灰 } from "@/lib/enterprise/designate-options";
 import { 项目的卡点, 能发卡点, 读卡点默认, 可选原因们, 卡点给界面, 沟通编号们 } from "@/lib/project/blocker";
 // 附件接口认权限的同一份（不是路由文件，只是放在接口旁边）：项目页给不给入口、能不能传删和接口一个口径
 import { 联系人附件入口, 项目附件入口 } from "@/app/api/attachments/access";
 import { 列回款 } from "@/lib/project/payment-db";
+import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 项目画像项, 其他项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读产品需求 } from "@/lib/project/profile-rules";
 import { 项目关联们 } from "@/lib/project/relate";
@@ -87,7 +90,13 @@ import { 客户在谁名下 } from "@/lib/enterprise/reply-overdue";
 import { 放弃资格 } from "@/lib/enterprise/lead-giveup";
 import type { 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
-import { 已开票格of, 已开票不能合并 } from "@/lib/project/invoiced";
+import { 已开票格of, 已开票不能合并, 已开票了, 开票按金额开着, 费用口径of } from "@/lib/project/invoiced";
+import { 改写合同列, 套合同合计 } from "@/lib/project/contracts-db";
+import { 改写已开票列 } from "@/lib/project/proof-db";
+import { 合同卡数据of } from "@/lib/project/contract-card-db";
+import { 多合同开着 } from "@/lib/project/contracts-switch";
+import { 凭证开着 } from "@/lib/project/proof-switch";
+import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
 import { 能切金额待核 } from "@/lib/project/amount-pending";
 
 /**
@@ -110,7 +119,6 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
   const r = await 放弃资格(me, projectId);
   return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
-
 
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
@@ -300,6 +308,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 必填差要按真实金额算（金额遮只遮显示，不能因为清零就当成「金额没填」报必填缺）：清钱之前留一份
   const 必填用行 = 金额遮 && !创建只读 ? { ...p } : p;
   if (钱遮) Object.assign(p, 清空项目钱);
+  // 合同金额（读合同金额清单第 1 项）：多合同开着时取合计，要在上一行清钱之后取（创建人只读 / 金额遮时读到的是清空后的合同金额，不然合同金额会漏）；关着同一个引用原样返回、不查库，数字和改前一分不差
+  const 合同后 = 钱遮 ? { contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency } : (await 改写合同列([{ id: p.id, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, currency: p.currency }]))[0]; // 钱遮 = 钱已清空，不去合同表取（多合同开着时合同表的数不能漏给遮着的人）
   // 客户那一格点了去哪（E①）：看得到客户 = 客户详情；只负责项目的人和实线上级 = 只读卡；只露名字的（比如虚线上级）= 文字，不链到一个报「没有找到」的页。
   // 创建人只读视图（E-846）也走只读卡的范围（客户资料、联系人姓名和职务，不给负责人 / 级别 / 状态）；公海项目 / 公海客户不开。露 的含义不变，只读卡不改限定层
   const 客户入口 = !企业版() || (!创建只读 && 看得到客户.has(p.customerId)) ? "详情" as const
@@ -316,6 +326,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     不取留痕 ? 留痕概况(p.id) : null,
   ]);
   // 1212A-70b 4：改负责人的候选只留和这个项目同线的人（服务端下发就滤；现负责人留着，不然下拉里显示成一串 id）；线说不清 / 暂不分配 = 不滤
+  // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人不灰；自己也灰（转给自己照样查暂停，project/db.ts，T-0384 审后改）
+  // 系统管理员手工退回给这个项目「待手工退回」的异议人：手拨暂停的放开（服务端 1215A-06c 放行）；回收满、异议已结、非系统管理员照灰
+  const 暂停话们 = org ? (手工退回放灰(await 暂停置灰话们除(p.ownerId), await 手工退回放行们(me.id, { projectIds: [p.id] }), [p.id]) ?? {}) : {};
   const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
@@ -323,11 +336,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     : await prisma.lead.findUnique({ where: { id: p.sourceLeadId }, select: { name: true, convertedAt: true } }).then((l) => ({ name: l?.name ?? null, convertedAt: l?.convertedAt ? dayjs(l.convertedAt).format("YYYY-MM-DD") : null }));
   const 公海 = !!p.pooledAt;
   const 企业 = 企业版();
-  const 能领 = !企业 || 能新建和领取(me, org);
+  // 领取跟服务端 领公海项目准备 同一把尺：能新建和领取 且 能领公海（渠道运营、市场管理、教练不摆、不灰）
+  const 能领 = !企业 || (能新建和领取(me, org) && 能领公海(me, org));
   // 沟通记录跟着项目走（11-03 C6-2）：企业版不在公海的项目，看得到项目（负责人、组员、管理者，上面 能看项目 挡过）就看得到上面谁记的沟通，
-  // 包括前负责人记的、客户不归自己线的；客户本身、联系人照旧按 露。公海里照旧领了再看。附件照旧按 露（附件接口按客户认）
-  // 别线公海客户的项目（开关开着）：挂在项目上的跟进正文也不给，与 读项目历史 / 认沟通 的拒绝对齐（E-881）
-  const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户;
+  // 包括前负责人记的、客户不归自己线的；客户本身、联系人照旧按 露。公海里照旧领了再看。附件照旧按 露（附件接口按客户认） 别线公海客户的项目（开关开着）：挂在项目上的跟进正文也不给，与 读项目历史 / 认沟通 的拒绝对齐（E-881） 隔级遮的项目：别人记的沟通不给，自己记的照给（E-585，和客户页一致）；复盘卡 / 战前速览入口仍按 露沟通（不送模型）
+  const 隔级遮 = 企业 && 隔级才看得到(me, { ...p, 已加入 }, org); const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt, 隔级遮 }) && !别线客户;
+  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : [];
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? await 项目回避人含老数据(prisma, p) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
@@ -338,7 +352,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 最近一次放回（页头「Y 放回的」、提示条「是你放回去的」）：认上面不限条数的放回留痕；p.logs 只取最近 200 条，进出公海多了会掉出去。
   // 不是企业版（放回过 = 空）照旧从 p.logs 找
   const 最近放回: { userId: string; reason: string | null } | undefined = 公海 ? 放回过[0] ?? p.logs.find((l) => l.kind === "pool-release") : undefined;
-  const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...(露沟通 ? p.followUps.map((f) => f.followUp.ownerId) : [])]);
+  const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...可见沟通.map((f) => f.followUp.ownerId)]);
   // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
   for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x);
   const 人 = await prisma.user.findMany({ where: { id: { in: [...人id] } }, select: { id: true, name: true } });
@@ -407,7 +421,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 企业版：线索验证往后推要先有有效沟通 = 线索验证节点配的其他必填项都齐（没配看需求状态，11-05；经理和缺必填一样不拦；和 lib/project/db.ts 有效沟通差of 同一个算法）
   const 有效沟通差 = 企业 && !创建只读 && p.phase === "线索" && !p.result ? 有效沟通还差(await 必填数据()).map(必填叫法) : [];
   // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（lib/project/commission-db.ts 能看提成）；不是企业版不查
-  const 提成 = 企业 && !钱遮 ? await 读项目提成(me, p, p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
+  const 提成 = 企业 && !钱遮 ? await 读项目提成(me, 套合同合计(p, 合同后), p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
   // 头部「没填底价」标记（E-560）：能打开项目的人都给，不跟提成卡的可见范围走
   const 底价提示 = 企业 && !钱遮 ? await 读底价提示(me, p, org, prisma) : null;
   // 企业版教练主题（11-17，lib/enterprise/coach-topic-db.ts）：看得到的才给；没有、也发不了就不给这一块
@@ -416,7 +430,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
 
   // 企业版卡点（lib/project/blocker.ts）：沟通编号、卡点列表、发卡点的默认值和阻碍原因下拉；别的版本一样不查
   const [编号, 卡点们, 能发, 卡点默认, 卡点原因们] = 企业
-    ? await Promise.all([沟通编号们(露沟通 ? p.followUps.map((f) => f.followUp.id) : []), 项目的卡点(me, p.id), 能发卡点(me, p.id), 读卡点默认(), 可选原因们()])
+    ? await Promise.all([沟通编号们(可见沟通.map((f) => f.followUp.id)), 项目的卡点(me, p.id), 能发卡点(me, p.id), 读卡点默认(), 可选原因们()])
     : [new Map<string, { code: string; nextAt: Date | null }>(), [], false, null, []];
   const 卡点: 项目卡点 | null = 企业 && 卡点默认 ? { 们: 卡点们.map(卡点给界面), 能发: 能发 && 露, 默认: 卡点默认, 原因们: 卡点原因们 } : null;
   // 企业版联系人附件（2026-10-28）：项目卡联系人那一行下面给「附件」，和客户页同一个弹窗；不是企业版、公海里没领的不查
@@ -442,7 +456,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 只读来源字段（迁移 163，客户 E-218）：原始客户编号 + 第几次；没有编辑入口，改项目的动作都不写这两列
     ...(是重复咨询(p) && !创建只读 && p.repeatOfCustomerId ? { 重复咨询来自: await 重复咨询原始客户(p) } : {}),
     // 合并客户第一批（11-25）：从另一位客户挪过来的（合并客户 / 项目换客户）写「从 NO.xxxxx「B」并入」；原客户名字只给看得到它的人
-    // 后售培育（P-界面-63）：停在潜客培育、客户名下有交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
+    // 后售培育（P-界面-63）：停在潜客培育、客户名下有订单阶段在途或交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
     ...(企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {}),
     // 历史沟通待补（E-577）：导入标了「历史待补」的才查库，现算（客户名下有了有效沟通就自动没了）
     ...(企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {}),
@@ -473,10 +487,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
-    成交钱: { dealDemand: p.dealDemand, contractAmount: p.contractAmount, contractCurrency: p.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee },
+    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, p, 叫, !!提成, prisma) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
@@ -517,7 +531,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };
-  const 项目附件 = 企业 && 露资料 ? await 项目附件入口(p.id) : null;
+  const 项目附件 = 企业 && 露资料 && !隔级遮 ? await 项目附件入口(p.id) : null;
   // 企业版沟通记录的截图、录音（F-跟进-07）：和沟通记录同一个口径（露客户才给）；传 = 记这条的本人或能改沟通的，删 = 能改沟通的（api/attachments/access.ts 认沟通）
   // 记在本项目客户名下的，或记在别的客户名下、那位客户我也看得到的才给（11-24 审查后改）：关联客户带进来的那几条，
   // 附件接口 认沟通 用带限定的 followUp 查（FollowUp 跟客户走，lib/team-scope.ts），看不到那位客户就拒——
@@ -526,12 +540,18 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 别的客户们 = 企业 && 露 ? [...new Set(p.followUps.map((f) => f.followUp.customerId).filter((c): c is string => !!c && c !== p.customerId))] : [];
   const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
   const 给附件 = (c: string | null) => 企业 && 露 && !别线客户 && !!c && (c === p.customerId || 看得到别的.has(c));
-  const 带附件的 = new Set(p.followUps.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
+  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
   const 沟通附件 = 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
   const 回款们 = 企业 && !钱遮 ? await 列回款(p.id) : null;
+  // 合同卡（金额第二刀 H）：「多合同」+「财务管理」开着、有权看合同金额才取（关着不查）；传的是库里这一刻的行，钱遮 / 创建人只读都不给
+  const 合同卡 = 企业 && !钱遮 && 多合同开着() ? await 合同卡数据of(me, org, { ...p, 已加入 }) : null;
+  // 发票卡 + 回款凭证 / 确认（金额第二刀 B2）：「凭证」开着、有权看合同金额才取（关着不查）；能写 / 能传 / 能确认的旗在 凭证卡数据of 里按三处口径算好
+  const 凭证卡 = 企业 && !钱遮 && 凭证开着() ? await 凭证卡数据of(me, org, { ...套合同合计(p, 合同后), 已加入 }, 能改 && !p.pooledAt) : null;
+  // 凭证关着时系统管理员撤销已确认回款的最小入口（见 撤销确认入口of）；别的人、别的开关组合不查库
+  const 撤销入口 = 企业 && !钱遮 && 回款们 ? await 撤销确认入口of(me, org, { ...p, 已加入 }) : null;
   // 企业版关联客户 / 联系人（P17）：同画像，公海里同事客户的项目没领之前不给
   const 关联 = 企业 && 露资料 ? await 项目关联们(me, p.id) : null;
   // 库里存着旧节点名 / 旧结局的（企业版 10-31 改名）按这套的新名给界面；节点变更历史（logs）照原样
@@ -544,10 +564,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 本人改候选 = 企业 && (能记沟通 || 能记售后回访) ? p.followUps.map((f) => f.followUp).filter((f) => 本人限时可改of(me, f, 现在) && 要挂项目的类型(f.type) && (能记沟通 || f.afterSale)) : [];
   // 「已修改」和最近一条写没写过下一步合一句留痕（最近一条是候选、我能管时才问）
   const 问下一步 = !!最近一条 && 能改 && 本人改候选.some((f) => f.id === 最近一条) ? 最近一条 : null;
-  const 留痕 = 企业 && 露沟通 && p.followUps.length ? await 沟通留痕们(p.followUps.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
+  const 留痕 = 企业 && 可见沟通.length ? await 沟通留痕们(可见沟通.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
   const 改过的 = 留痕.改过的;
   // 有效沟通二期（P-沟通-16）：判成无效的标「未计入」
-  const 未计入 = 企业 && 露沟通 && p.followUps.length ? await 未计入原因们(p.followUps.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
+  const 标 = 企业 && 可见沟通.length ? await 沟通标记们(可见沟通.map((f) => ({ id: f.followUp.id, content: f.followUp.content }))) : null;
   const 系统的 = 本人改候选.length ? await 系统记的沟通们(本人改候选) : new Set<string>();
   const 本人候选 = new Set(本人改候选.filter((f) => !系统的.has(f.id)).map((f) => f.id));
   const 最近写过下一步 = !!问下一步 && 本人候选.has(问下一步) && 留痕.写过下一步;
@@ -572,7 +592,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
-    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
+    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
     原因选项: { 回收: 回收原因们, 无效: 无效原因们 },
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),
@@ -620,7 +640,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
     // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
-    ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, p, 叫(p.invoicedById)) } : {}),
+    ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, (await 改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && 开票按金额开着() ? { 费用显: 费用口径of() } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F）
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
     ...(企业 && !钱遮 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({
@@ -632,7 +652,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       transfer: l.kind === "node" ? null : { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" },
       ...(l.kind === "pool-release" ? { 放回方式: 认放回(l.reason) } : {}),
     })),
-    followUps: (露沟通 ? p.followUps : [])
+    followUps: 可见沟通
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);
         // 记录人本人 30 分钟内能改（11-19）：还能往这个项目记沟通才给；原本就能改的（可改沟通）界面上照旧不看这个
@@ -645,7 +665,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
           ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
-          ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
+          ...(标 ? 标记字段(标, f.followUp.id) : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
         };
       })
@@ -665,6 +685,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(关联 ? { 关联 } : {}),
     ...(项目附件 ? { 项目附件 } : {}),
     ...(回款们 ? { 回款们 } : {}),
+    // 金额第二刀 C：「财务管理」开着，财务名单和系统管理员（公海里的先领取）在回款卡上能手填 / 补汇率；关着不带这个字段
+    ...(回款们 && 回款汇率开着() && !p.pooledAt && (是系统管理员(me, org) || 能填结算(me, org)) ? { 回款汇率能改: true } : {}),
+    ...(合同卡 ? { 合同卡 } : {}),
+    ...(凭证卡 ? { 凭证卡 } : {}),
+    ...(撤销入口 ? { 撤销确认入口: 撤销入口 } : {}),
     删前清点: { 留痕: 留痕数, 组员: p.members.length, 沟通: p.followUps.length },
   };
   // 复盘卡 / 战前速览入口（1213A）：这里只按数据算（企业版、创建人只读、露客户 / 露沟通、项目结没结束）；功能开关和「切换视图」由 ai-card-slot.tsx 在页面层再叠上
@@ -672,7 +697,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const AI卡入口 = 算AI卡入口({ 企业, 复盘开: true, 速览开: true, 创建只读, 速览可看: 看得到客户.has(p.customerId) && 露资料, 露沟通, 已结束: !!p.result, 切换视图中: false });
   return {
     种: "有", customerId: p.customerId, 露, 客户入口,
-    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 候选同线, 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
+    props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 带暂停(候选同线, 暂停话们), 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }
 
@@ -695,14 +720,14 @@ async function 已并入of(me: SessionUser, projectId: string): Promise<项目�
 /** 「并进另一个项目」那一项：null = 不摆；灰 = 摆着灰、悬停写原因（候选同 能并进的项目：同客户、同负责人、在推的；灰着列的候选也算有，框里写原因） */
 async function 并进菜单(
   me: SessionUser, org: Awaited<ReturnType<typeof 权限组织>>,
-  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean; customer?: { pool?: unknown } },
+  p: { id: string; customerId: string; ownerId: string | null; phase: string; result: string | null; pooledAt: Date | null; awaitAssignAt: Date | null; contractStatus: string | null; name: string; invoiced: boolean; invoicedAmount?: number | null; customer?: { pool?: unknown } },
 ): Promise<{ 灰?: string } | null> {
   if (!org || 只读角色(me, org) || 只看的人(org, me.id) || p.pooledAt || p.awaitAssignAt) return null;
   if (!是系统管理员(me, org) && p.ownerId !== me.id) return null;
   if (p.result) return { 灰: `项目已经结束（${p.result}），不能再并` };
   if (!能并的阶段.并掉.includes(p.phase)) return { 灰: `在${p.phase}阶段，只有${能并的阶段.并掉.join("、")}阶段的项目能并进另一个项目` };
   if (签了合同(p)) return { 灰: 已签合同的项目不能合并 };
-  if (p.invoiced) return { 灰: 已开票不能合并(公海名打码(p.name, !!p.customer?.pool)) };
+  if (已开票了((await 改写已开票列([p]))[0], 开票按金额开着())) return { 灰: 已开票不能合并(公海名打码(p.name, !!p.customer?.pool)) };
   return (await 有并进的候选(prisma, { id: p.id, customerId: p.customerId, ownerId: p.ownerId ?? "" })) ? {} : { 灰: "这位客户名下没有同一位负责人在推的别的项目" };
 }
 

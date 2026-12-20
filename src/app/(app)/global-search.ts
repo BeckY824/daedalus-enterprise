@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
-import { 号码脱敏器, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 读市场身份, 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
+import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
@@ -13,6 +13,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
@@ -34,6 +35,26 @@ export type 全局搜索结果 = { 客户: 搜到的一条[]; 项目: 搜到的�
 const 空: 全局搜索结果 = { 客户: [], 项目: [], 联系人: [] };
 /** 每组最多几条：跳转单里摆得下，要看全的点进各自列表页去搜 */
 const 每组上限 = 6;
+/** 项目组一批取几条、最多翻到第几条：判不过的（停用链外、市场只看进度等）多时继续往后取，不让它们把后面能看的挤掉 */
+const 项目批量 = 24;
+const 项目取数上限 = 480;
+
+/**
+ * 项目组：按详情同一判定（能看项目，项目列表点进去用的那个）分批取、分批滤，凑满 每组上限 或没有更多 / 到上限为止。
+ * 数据层读得到但详情不让进的（市场只看进度的、链外等）滤掉，点进去不会是 404；判不过的再多也不会把后面能看的挤掉
+ */
+async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项目条件: Prisma.ProjectWhereInput[], 市场: Awaited<ReturnType<typeof 读市场身份>>, org: Awaited<ReturnType<typeof 权限组织>>) {
+  const select = { id: true, name: true, node: true, customer: { select: 显名列 }, ...权限项目选 } satisfies Prisma.ProjectSelect;
+  const 出: Prisma.ProjectGetPayload<{ select: typeof select }>[] = [];
+  for (let 跳 = 0; 跳 < 项目取数上限 && 出.length < 每组上限; 跳 += 项目批量) {
+    const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: 跳, take: 项目批量, select });
+    // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
+    const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
+    for (const p of 批) if (出.length < 每组上限 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
+    if (批.length < 项目批量) break;
+  }
+  return 出;
+}
 
 export async function 全局搜索(关键词: string): Promise<全局搜索结果> {
   const me = await requireUser();
@@ -42,27 +63,20 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   if (!词 || 词.length < 2) return 空;
   // 设置那一组：身份判定同设置页（设置范围of）；全局搜索只在企业版项目模式开着时挂，项目模式按开着算
   const 设置 = 全局设置命中(词, 设置范围of(me, await 权限组织(), true), true, 生效能力of(), 结算开着());
-  const [客户条件, 藏号, 号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 号码脱敏器(me.id), 读市场身份(me.id)]);
+  const [客户条件, 藏号, 市场] = await Promise.all([客户关键词条件(词, true, me.id), 号码藏着(me.id), 读市场身份(me.id)]);
   // 项目、联系人两组也按拆开的词比，每个词都要中（2F，同客户那一组 客户关键词条件）
   const 词们 = 拆搜索词(词);
   // 客户那一半全称、简称都比（11-19 客户名称选填：没全称的客户按简称也搜得到他的项目，同 relate-actions）
   const 项目条件 = await Promise.all(词们.map((w) => 项目关键词条件(w)));
   const 联系人条件 = await Promise.all(词们.map(async (w) => ({ OR: [{ name: { contains: w } }, ...(await 联系人号码微信条件(w, !藏号))] })));
 
-  const [客户们, 项目们, 联系人们] = await Promise.all([
+  const [客户们, 联系人们] = await Promise.all([
     prisma.customer.findMany({
       where: 客户条件,
       orderBy: [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
       take: 每组上限,
       // 企业版客户没有电话（E-260）：附注不带号，号码按联系人那一组搜、那一组带
       select: { ...显名列, school: true },
-    }),
-    prisma.project.findMany({
-      where: { AND: 项目条件 },
-      orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
-      // 市场角色多取几条：已分给圈外的人的那几条下面要去掉（点进去是 404）
-      take: 市场 ? 每组上限 * 4 : 每组上限,
-      select: { id: true, name: true, phase: true, node: true, customer: { select: 显名列 } },
     }),
     prisma.contact.findMany({
       where: { AND: 联系人条件 },
@@ -75,13 +89,12 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 合并客户（E-277）：搜中已并入别家的 B（名字、编号），给留下的 A，附注写「已并入」；A 本来就在结果里的不重复
   const 并入的 = 客户们.length < 每组上限 && Object.keys(客户条件).length ? await 搜到并入的(客户条件, new Set(客户们.map((c) => c.id))) : [];
 
-  // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
-  const 市场挡 = 市场 ? await 市场进不了详情的(me.id, 项目们.map((p) => p.id)) : new Set<string>();
-  const 能开项目 = 项目们.filter((p) => !市场挡.has(p.id)).slice(0, 每组上限);
+  const 能开项目 = await 取能开项目(me, 项目条件, 市场, await 权限组织());
   // 进得了客户详情的直接去客户页那个项目页签（第 2 批审查 #3），拿不准的照旧 /projects/<id> 由项目页判
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
   // 搜索比对仍用原值。显示时：联系人号码、以及整串是号码的客户名 / 项目名，按在不在公海打码
+  const 号 = await 号码脱敏器按客户(联系人们.map((c) => c.customerId), me.id); // 只因市场下级建过项目才看得到的客户，联系人号码一律藏（T-0527）
   const 公海客户 = await 在公海的客户们([
     ...联系人们.map((c) => c.customerId),
     ...客户们.map((c) => c.id),
@@ -112,7 +125,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       去: 链.get(p.id) ?? `/projects/${p.id}`,
     })),
     // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号, 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号(c.customerId), 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
     设置,
   };
 }

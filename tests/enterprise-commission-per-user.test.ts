@@ -26,6 +26,7 @@ import { 改节点 } from "@/lib/project/db";
 import { 规整按人提成比例, 按人提成比例问题, 取提成比例, 默认提成比例, 算提成 } from "@/lib/project/commission";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
+import { 带签约 } from "./sign-date-fixture";
 
 const 键 = "entCommissionRatesByUser";
 let 甲: string; // 老板
@@ -60,7 +61,7 @@ const 赢单 = async () => {
   const 原 = mocks.user;
   当(乙, "SALES");
   try {
-    return await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" });
+    return await 改节点(mocks.user, 项目id, { phase: "订单", node: "生产备货" }, undefined, 带签约);
   } finally {
     mocks.user = 原;
   }

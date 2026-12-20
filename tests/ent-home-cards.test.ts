@@ -32,6 +32,7 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { dayjs } from "@/lib/utils";
 import { setSetting } from "@/lib/settings";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
+import { 订单落段, 项目订单落段 } from "@/lib/project/sign-date";
 
 const 开超时 = { ...默认组织规则, 超时回收: { 开: true, 起算日: null, 节点天数: {} } };
 /** 首页摆的四张 */
@@ -42,8 +43,8 @@ const 数首页卡 = (id: string, 今?: Date, 摆的?: readonly 首页卡键[]) 
 
 describe("口径（纯函数）", () => {
   it("卡的键、名字固定，乱传 f 当没筛", () => {
-    expect([...首页卡键们]).toEqual(["month-new", "key", "no-follow", "due-soon", "month-won"]);
-    expect(首页卡键们.map((k) => 首页卡口径[k].名)).toEqual(["本月新增", "重点项目", "暂未跟进", "3 天内回公海", "本月赢单"]);
+    expect([...首页卡键们]).toEqual(["month-new", "key", "no-follow", "due-soon", "month-won", "no-sign-date"]);
+    expect(首页卡键们.map((k) => 首页卡口径[k].名)).toEqual(["本月新增", "重点项目", "暂未跟进", "3 天内回公海", "本月赢单", "还没填签约日期的订单"]);
     // 口径写在卡下面：本月新增连已结束的也算，写明
     expect(首页卡口径["month-new"].说明).toContain("含已结束");
     expect(认首页卡("key")).toBe("key");
@@ -59,15 +60,17 @@ describe("口径（纯函数）", () => {
   it("首页摆的卡：本月新增、重点项目、暂未跟进、即将逾期；每张点进项目页对应的筛选", () => {
     expect([...首页摆的卡]).toEqual(老四张);
     expect(首页摆的卡.map((k) => 首页卡色[k])).toEqual([undefined, undefined, "soon", "soon"]);
-    expect(首页摆的卡.map(首页卡链接)).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/projects?f=due-soon"]);
+    expect(首页摆的卡.map(首页卡链接)).toEqual(["/projects?f=month-new", "/projects?f=key", "/projects?f=no-follow", "/customers?scope=visible&recycleWithin=3"]);
     expect(首页卡链接("month-won")).toBe("/projects?f=month-won");
   });
 
   it("本月赢单：本月有一条商机 → 订单的节点留痕", () => {
     const 今 = new Date("2026-10-15T04:00:00Z");
-    expect(首页卡条件("month-won", 默认组织规则, 字典of(true), 今)).toEqual({
-      logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", at: { gte: new Date("2026-09-30T16:00:00.000Z"), lt: new Date("2026-10-31T16:00:00.000Z") } } },
-    });
+    const 段 = { gte: 本月起止(今).起, lt: 本月起止(今).止 }; // 起止由注入的「今」算出，不写死日期
+    const 条 = 首页卡条件("month-won", 默认组织规则, 字典of(true), 今);
+    expect(条).toEqual(项目订单落段(段)); // 193：留痕那一支 + 老订单（没留痕、填了签约日期）那一支，同一个出口
+    expect(条.OR).toHaveLength(2);
+    expect(条.OR?.[0]).toEqual({ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } });
   });
 
   it("本月按北京时间的自然月算：UTC 10-31 17:00 已经是北京 11 月", () => {
@@ -158,7 +161,8 @@ describe("取数和项目页筛选", () => {
 
   it("老板看全员：卡上的数和点进去的行对得上", async () => {
     const 数 = await 数首页卡(老板, new Date(), 老四张);
-    expect(数).toEqual({ "month-new": 4, key: 3, "no-follow": 2, "due-soon": 0 });
+    // 3 天内回公海按客户数（1215A-16）：客户回收（三态）没开 = 没有这个数（首页写「—」），不再跟项目超时回收走
+    expect(数).toEqual({ "month-new": 4, key: 3, "no-follow": 2 });
     expect(await 列("month-new")).toEqual(["业务员的", "普通公海", "普通成交", "重点新"]);
     expect(await 列("key")).toEqual(["业务员的", "重点新", "重点跟过"]);
     expect(await 列("no-follow")).toEqual(["业务员的", "重点新"]);
@@ -173,7 +177,7 @@ describe("取数和项目页筛选", () => {
     for (const 开 of [false, true]) {
       await setSetting("enterprise.rule.org_scope", 开);
       const 数 = await 以谁的身份(业务员, () => 数首页卡(业务员, new Date(), 老四张));
-      expect(数).toEqual({ "month-new": 1, key: 1, "no-follow": 1, "due-soon": 0 });
+      expect(数).toEqual({ "month-new": 1, key: 1, "no-follow": 1 });
       expect(await 以谁的身份(业务员, () => 列("month-new"))).toEqual(["业务员的"]);
       expect(await 以谁的身份(业务员, () => 列("key"))).toEqual(["业务员的"]);
       expect((await 以谁的身份(老板, () => 数首页卡(老板)))["key"]).toBe(3);
@@ -190,7 +194,7 @@ describe("取数和项目页筛选", () => {
     await prisma.project.create({ data: { name: "经理的普通", customerId: 经理客户.id, ownerId: 经理, creatorId: 经理, level: "B" } });
     mocks.user = { ...mocks.user, id: 经理, name: "经理", role: "SALES" };
     const 数 = await 数首页卡(经理, new Date(), 老四张);
-    expect(数).toEqual({ "month-new": 3, key: 2, "no-follow": 3, "due-soon": 0 });
+    expect(数).toEqual({ "month-new": 3, key: 2, "no-follow": 3 });
     expect(await 列("month-new")).toEqual(["业务员的", "经理的", "经理的普通"]);
     expect(await 列("key")).toEqual(["业务员的", "经理的"]);
     // 不点卡的项目页不按这一圈筛（照旧由数据那层管；公海项目不在默认列表，11-02）
@@ -204,8 +208,8 @@ describe("取数和项目页筛选", () => {
     await prisma.project.update({ where: { id: 项["业务员的"] }, data: { createdAt: new Date(), nextStepAt: dayjs().add(1, "day").toDate() } });
     // 「重点跟过」上月建的会被先收走，挪到今天，留一个回收日还远的
     await prisma.project.update({ where: { id: 项["重点跟过"] }, data: { createdAt: new Date() } });
-    const 数 = await 数首页卡(老板, new Date(), 老四张);
-    expect(数["due-soon"]).toBe(1);
+    // 首页卡改按客户数（1215A-16）：这里的卡数不再看项目超时回收；项目页 f=due-soon 仍是项目口径
+    expect((await 数首页卡(老板, new Date(), 老四张))["due-soon"]).toBeUndefined();
     expect(await 列("due-soon")).toEqual(["重点新"]);
   });
 
@@ -214,9 +218,7 @@ describe("取数和项目页筛选", () => {
     await prisma.project.update({ where: { id: 项["重点新"] }, data: { createdAt: dayjs().subtract(5, "day").toDate() } });
     await prisma.project.update({ where: { id: 项["业务员的"] }, data: { createdAt: dayjs().subtract(6, "day").toDate() } });
     await prisma.project.update({ where: { id: 项["重点跟过"] }, data: { createdAt: new Date() } });
-    expect((await 数首页卡(老板, new Date(), 老四张))["due-soon"]).toBe(2);
     await prisma.entLeadVerify.create({ data: { projectId: 项["业务员的"], verdict: "初验无效", pending: "市场复核" } });
-    expect((await 数首页卡(老板, new Date(), 老四张))["due-soon"]).toBe(1);
     expect(await 列("due-soon")).toEqual(["重点新"]);
   });
 
@@ -230,7 +232,8 @@ describe("取数和项目页筛选", () => {
     await 留痕(项["重点跟过"], 老板, "商机", "订单", 上月); // 上月的不算
     await 留痕(项["普通成交"], 老板, "线索", "商机", 本月); // 只进了商机，不算
     await 留痕(项["业务员的"], 业务员, "商机", "订单", 本月);
-    expect(Object.keys(await 数首页卡(老板)).sort()).toEqual([...老四张].sort());
+    // 3 天内回公海改按客户数（1215A-16）：客户回收（三态）没开时没有这一张的数，所以默认只回另外三个键
+    expect(Object.keys(await 数首页卡(老板)).sort()).toEqual(老四张.filter((k) => k !== "due-soon").sort());
     const 数 = await 数首页卡(老板, new Date(), ["month-won"]);
     expect(数["month-won"]).toBe(2);
     expect(await 列("month-won")).toEqual(["业务员的", "重点新"]);
@@ -252,8 +255,8 @@ describe("取数和项目页筛选", () => {
     await 待办(老板, null); // 没排时间，不算
     await 计划(业务员, 今天.subtract(1, "day").toDate()); // 别人的
     await 待办(老板, 今天.add(9, "hour").toDate()); // 今天（任务也算）
-    expect(await 数提醒(老板)).toEqual({ 逾期: 2, 今天: 2 });
-    expect(await 数提醒(业务员)).toEqual({ 逾期: 1, 今天: 0 });
+    expect(await 数提醒(老板)).toMatchObject({ 逾期: 2, 今天: 2 });
+    expect(await 数提醒(业务员)).toMatchObject({ 逾期: 1, 今天: 0 });
     for (const 我 of [老板, 业务员]) {
       const 提醒 = await 数提醒(我);
       const 计数 = (await 复盘待办of(我, {})).计数;

@@ -14,6 +14,7 @@ import { 离职段 } from "./handover-db";
 import { 这条记了补位 } from "./invalid-makeup";
 import { 读组织, 负责人和上级, 在职负责人或上级, 市场复核人们, 初判代判者, 市场复核要读的, 是系统管理员of, 管理员类别们of, 拆角色 } from "./org";
 import { 企业版 } from "./switch";
+import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 公海入口 } from "./nav";
 import { 能改后台设置, 只读角色, 是销售角色 } from "./permissions";
 import { 无效交给, 实际待, type 待哪步 } from "@/lib/project/lead-verify";
@@ -232,7 +233,7 @@ export async function 市场改分通知(谁点的: 人, 条们: readonly 改分
         title,
         body: 们.length === 1 ? `从 ${句们[0].原名} 改到 ${句们[0].新名}` : 名单(句们.map((x) => `${x.啥}「${x.名}」从 ${x.原名} 改到 ${x.新名}`)),
         link: 页,
-        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${分钟()}`,
+        key: `market-reassign:${们.map((c) => c.projectId ?? c.leadId ?? c.customerId).sort().join(",").slice(0, 400)}:${收}:${[...new Set(们.map((c) => c.新))].sort().join(",").slice(0, 200)}:${分钟()}`,
       }, 们.length);
     }
   });
@@ -777,6 +778,49 @@ export async function 分给你通知(谁点的: 人, toUserId: string, customer
 }
 
 /**
+ * 撤销转让 / 撤销公海分配后，把这一次动作发给接手人的「分给你」通知里**还没读**的收回（删掉）；已读的不动。
+ * 只认这一次发的那条：去重键 `<种>:<这批客户 id 排序>:<接手人>:<分钟>`，前缀（种 + 这批 id + 接手人）对上才收，
+ * 同一位客户别的通知（别的批、别的动作）键不同，不碰；还限在撤销时限内发的（现在 可注入）。飞书已推出去的收不回，不管。
+ * 从不抛：撤销主流程不能因为收通知失败而报错；客户已不在接手人名下 / 被删都不影响（只按键找通知，不查客户）
+ */
+export async function 收回分给你通知(接手人: string, customerIds: readonly string[], 种: "owner-assign" | "pool-assign:customer" | "pool-assign:project" = "owner-assign", 现在: Date = new Date()): Promise<number> {
+  const ids = [...new Set(customerIds)];
+  if (!接手人 || !ids.length) return 0;
+  let 收回 = 0;
+  // 稳：非企业版直接返回、库错只记日志不抛（撤销主流程不能因为收通知失败而报错）
+  await 稳("撤销后收回分给你通知", async () => {
+    // 同一批客户时限内可能给过同一个人两次：只收最近发的那一条，它已读就不动
+    const 近 = await prisma.entNotice.findFirst({
+      where: {
+        userId: 接手人, kind: "分配",
+        createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) },
+        dedupeKey: { startsWith: `${种}:${[...ids].sort().join(",").slice(0, 400)}:${接手人}:` },
+      },
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (近) 收回 = (await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } })).count;
+  });
+  return 收回;
+}
+
+/**
+ * 撤销自动分配后收回接手人那条未读的「自动分配给你」通知（键 `assign:auto:<项目 id>:<分钟>`，不含接手人，靠 userId 限定）：
+ * 只取撤销时限内最近发的一条，已读不删；从不抛。别的项目、别的种类的通知不动；飞书已推出去的收不回
+ */
+export async function 收回自动分配通知(接手人: string, projectId: string, 现在: Date = new Date()): Promise<number> {
+  if (!接手人 || !projectId) return 0;
+  let 收回 = 0;
+  await 稳("撤销自动分配后收回通知", async () => {
+    const 近 = await prisma.entNotice.findFirst({
+      where: { userId: 接手人, kind: "自动分配", createdAt: { gte: new Date(现在.getTime() - 撤销时限毫秒) }, dedupeKey: { startsWith: `assign:auto:${projectId}:` } },
+      orderBy: { createdAt: "desc" }, select: { id: true },
+    });
+    if (近) 收回 = (await prisma.entNotice.deleteMany({ where: { id: 近.id, readAt: null } })).count;
+  });
+  return 收回;
+}
+
+/**
  * 客户页给已有客户新建项目、指定别人负责：客户不跟着转，接手人多半打不开客户详情，所以链项目详情；
  * 接手人本来就是这位客户的负责人，才链客户详情。自己留着不发
  */
@@ -998,6 +1042,7 @@ export async function 改负责人通知(me: 人, 换了: readonly { customerId:
         title: `${me.name} 把你名下的 ${ids.length} 位客户${客户名} 改给了 ${新名}`,
         ...(异议们.length ? { body: `有不同意见，${异议期天数} 天内可以提异议（点开这条，写明理由，由上一级裁定）。` } : {}),
         link: 异议们.length ? 异议链接(异议们) : "/customers",
+        key: `owner-change:${[...ids].sort().join(",").slice(0, 400)}:${旧}:${新}:${分钟()}`,
       }, ids.length);
     }
   });

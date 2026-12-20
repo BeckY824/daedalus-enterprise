@@ -1,10 +1,15 @@
 /* ---------- 跳转等待（跳转优化 PR-A，11-24；lib/nav-pending.ts、components/NavProgress.tsx） ----------
    换客户、列表进详情时旧内容留到新内容就绪，中间靠这两样告诉人「点到了、在开」：
-   1. 顶上一根 2px 的条：挂上后晚 --nav-wait-delay（150ms）才淡出来，快的跳转看不见；一段亮条来回扫（环境动画，infinite）。
+   1. 顶上一根 2px 的条：挂上后晚 --nav-wait-delay（60ms）才淡出来，快的跳转看不见；一段亮条来回扫（环境动画，infinite）。
       浮在一切之上（提示层 1070 之上），不挡点击
    2. 点的那一行立刻高亮：链接里的 .nav-pend（useLinkStatus）/ 表格行的 .row-going（useNavGo 的 pending） */
 .nav-prog { position: fixed; top: 0; left: 0; right: 0; height: 2px; z-index: 1100; pointer-events: none; overflow: hidden; background: var(--brand-line); animation: app-loading-in var(--t) var(--ease) var(--nav-wait-delay) both; }
 .nav-prog::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: var(--brand); animation: nav-prog-sweep 1.2s var(--ease-morph) infinite; }
+/* 等久了旧正文轻微变淡（1214A）：条挂着满 --nav-fade-delay（250ms）后 .page-fade 淡到 --nav-fade-to；快的跳转条一撤就回 1、不动。
+   不加骨架、不动版面，只碰透明度；减弱动态下不做 */
+.page-fade { transition: opacity var(--t-leave) var(--ease); }
+:root:has(.nav-prog) .page-fade { opacity: var(--nav-fade-to); transition: opacity var(--t) var(--ease) var(--nav-fade-delay); }
+@media (prefers-reduced-motion: reduce) { :root:has(.nav-prog) .page-fade { opacity: 1; transition: none; } }
 @keyframes nav-prog-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 /* 减弱动态：不扫，整条同色，只淡入（全局那条 transform: none 也会把它钉住，这里直接撤掉动画、铺满） */
 @media (prefers-reduced-motion: reduce) { .nav-prog::before { animation: none; width: 100%; } }
@@ -43,6 +48,26 @@
 .ls-release-gap { margin-bottom: 12px; }
 .ls-release-ops { margin-bottom: 8px; }
 .ls-release-warn { margin-top: 8px; color: var(--warning-text); }
+.ls-release-sub { display: none; }
+/* 两张表的列宽（T-0444）：列上不写行内宽度，宽屏（≥768）固定列宽 + 省略号，窄屏（≤767）自适应并藏次要列，页面不横滚 */
+@media (min-width: 768px) {
+  .ls-release-main thead th:nth-child(2) { width: 110px; }
+  .ls-release-main thead th:nth-child(3) { width: 70px; }
+  .ls-release-main thead th:nth-child(4) { width: 220px; }
+  .ls-release-main thead th:nth-child(5) { width: 140px; }
+  .ls-release-main thead th:nth-child(6), .ls-release-main thead th:nth-child(7) { width: 150px; }
+  .ls-release-log thead th:nth-child(1) { width: 110px; }
+  .ls-release-log thead th:nth-child(2) { width: 140px; }
+  .ls-release-log thead th:nth-child(n+3) { width: 90px; }
+}
+/* 窄屏：审批表藏 类型 / 退回原因 / 申请时间（原因和时间在名称格第二行），退回记录表藏 其中客户 / 其中项目 */
+@media (max-width: 767px) {
+  .ls-release-main thead th:nth-child(2) { width: 72px; }
+  .ls-release-main thead th:nth-child(7) { width: 132px; }
+  .ls-release-main :is(th, td):is(:nth-child(3), :nth-child(5), :nth-child(6)),
+  .ls-release-log :is(th, td):is(:nth-child(4), :nth-child(5)) { display: none; }
+  .ls-release-main .ls-release-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--dt-aux, 12px); }
+}
 /* 补画像建议卡（D2）：浮在右下，层级在设置浮层和弹框之下，底边抬到 AI 浮标之上，手机跟着避开反馈提示条，12 项全出时卡内滚动 */
 .profile-suggest-float { position: fixed; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: calc(var(--z-sheet) - 10); width: min(300px, calc(100vw - 32px)); max-height: calc(100dvh - 160px - env(safe-area-inset-bottom) - env(safe-area-inset-top)); overflow-y: auto; box-shadow: var(--shadow-pop); background: var(--panel); outline: none; }
 .profile-suggest-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 12px; background: var(--panel); color: var(--text-muted); font-size: var(--fs-min); }
@@ -165,3 +190,65 @@
 .guide-card-video { width: 100%; max-width: 100%; }
 /* 补画像建议卡（.profile-suggest-float，有卡才渲染）和引导卡同在右下：补画像在页上时藏起引导卡 */
 body:has(.profile-suggest-float) .guide-card { display: none; }
+/* 新线索表「下一步时间」格（17-2/24）：按钮自带内边距 15px + 透明边框 1px，字比表头和纯文字行右偏 16px。
+   直接把左右内边距和边框归零（字贴左缘，不用负边距）；点击区由 ::after 向左右各撑 16px 补回，和原来的按钮一样大。只管表格格内，详情页等别处不动 */
+/* 手机宽 / 触屏：.row-act 给了 min-width 44，按钮里只有一个「—」时字被 antd 按钮（display:flex、justify-content:center，3703 真页面量过）摆到 44 宽的正中，比表头右偏约 16px——靠 flex-start 贴左缘（1215A-20）；点击区不变（按钮仍 ≥ 44，::after 照撑） */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn { padding-inline: 0; border-inline-width: 0; overflow: visible; justify-content: flex-start; text-align: start; }
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn::after { content: ""; position: absolute; inset: 0 -16px; }
+/* 省略号改由按钮里那层字做：按钮自己要露出 ::after（它带着 nst-text 的 overflow:hidden 会把撑出去的点击区裁掉） */
+:root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- 手机外壳点击区 ≥ 44（UI-18，1216A） ----------
+   范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、首页 KPI 卡口径钮（.home-kpi-info .sc-info）、铃铛抽屉的关闭钮（.notice-drawer .ant-drawer-close）；
+   别页的 .cli-tool / .sc-info（共 12 处 InfoTip、20 多处工具钮）/ 别的抽屉关闭钮没逐页量过会不会抢邻居，不撑，保持原盒子。
+   只对粗指针（手指）生效，不放大图标、不撑高行：盒子保持原样，用伪元素把热区向四周撑到 44（盒子已够大的方向不动，同 16-pool.css 那几条）。
+   顶栏几颗钮之间 gap 原来 10，各向两边撑 6 会压到邻居，这里把顶栏 gap 调成 12（差 2px，肉眼看不出），撑出去的热区刚好相接不重叠。顶栏 logo 链接不撑（20 宽，两边都是别的钮，撑了必压）。 */
+@media (pointer: coarse) and (max-width: 767px) {
+  :root:root .m-top { gap: 12px; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i) { position: relative; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i)::after {
+    content: ""; position: absolute;
+    inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
+    inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));
+  }
+}
+
+/* ---------- 手机 AI 入口进顶栏（1216 总控定，取代悬浮球 + 让路）----------
+   <768：球不再悬浮，缩成 22px 放在顶栏搜索左边（同一个彩球：转的一层 + 高光），热区靠上面那条 ::after 撑到 44。
+   球右边多留 6px，让它的热区（各向外 11）和搜索钮的热区（各向外 6）在 12 的 gap 里刚好相接、不重叠。
+   窄到 380 以下放不下时先收 logo（顶栏左边的 logo 链接，菜单钮还在），不换行、不横滚。桌面（≥768）不动。 */
+@media (max-width: 767px) {
+  :root:root .ai-fab.ai-fab-top { position: relative; right: auto; bottom: auto; width: 22px; height: 22px; flex: none; margin-inline-end: 6px; }
+  :root:root .ai-fab-top .ai-fab-halo { inset: -2px; filter: blur(4px); }
+  :root:root .ai-fab-top :is(.ai-fab-swirl, .ai-fab-core) { inset: 0; }
+  :root:root .ai-fab-top .ai-fab-dot { right: -1px; top: -1px; width: 7px; height: 7px; }
+}
+@media (max-width: 380px) {
+  :root:root .m-top .m-top-logo { display: none; }
+}
+
+/* ---------- 手机点击区收口（1216 总控 51 号第 2、3 条）---------- */
+@media (pointer: coarse) and (max-width: 767px) {
+  /* 首页输入框：文字区盒子本身 ≥ 44 高（textarea 不能靠伪元素扩）。四边内距一致：左右 12、下 12、上边由文字区自己的 11 内距撑；
+     带按钮条的（column）文字区与按钮条留 8（按钮热区向上撑的 8 不压文字区），按钮（28，热区 44）离卡片下沿 12，不贴边；总高 0+44+8+28+12=92（改前 12+22+8+28+10=80） */
+  :root:root .cli-input { padding: 0 12px; align-items: center; }
+  :root:root .cli-input.cli-input-rich { padding: 0 12px 12px; gap: 8px; align-items: stretch; }
+  /* 输入框下那排小钮（+ / 工具）：.cli-bar2-l 为了截长内容有 overflow:hidden，会把 ::after 撑出去的 44 热区裁掉——手指落在盒子外就点不到。
+     四周各垫 8 内距、再用 -8 外距抵回去（版面不动），热区正好落在内距里；相邻两颗工具钮间隔 8 → 16，各撑 8 刚好相接、不抢（按 elementFromPoint 量，tests/ent-phone-hit-44.ui.test.ts） */
+  :root:root .cli-bar2-l { padding: 8px; margin: -8px; }
+  :root:root .cli-bar2-l > .cli-tool + .cli-tool { margin-inline-start: 8px; }
+  :root:root .cli-input textarea { min-height: 44px; box-sizing: border-box; padding-block: 11px; }
+  /* 首页快捷问题：热区向上下各撑 6，行距从 8 调成 12，撑出去的刚好相接、不重叠 */
+  :root:root:root:root :is(.cli-welcome-q, .cli-next) { gap: 12px; }
+  /* KPI 卡右下的口径小钮：往卡里挪一点，44 的热区整块落在卡里（卡本身整张可点，口径钮叠在上面，不算与卡片抢热区） */
+  :root:root:root .home-kpi-info { right: 15px; bottom: 15px; }
+}
+/* 手机铃铛：提醒正文一行省略（原来两行），点「展开全文」看全文；不折行、不出屏（一行装不下的那截被省略号收掉，不换行） */
+@media (max-width: 767px) {
+  :root:root .notice-body:not(.full) { -webkit-line-clamp: 1; }
+}
+@media (pointer: coarse) and (max-width: 767px) {
+  /* 「展开全文」：高度与改前一样（条目下边距挪给它，整条不比改前高）；盒子本身 36 高、不用伪元素向上叠，和上下相邻条的热区相接不重叠。够不到 44 的这颗就是它（写进交回） */
+  :root:root .notice-list > li:has(.notice-more) .notice-item { padding-bottom: 0; }
+  :root:root .notice-more { margin: 0; min-height: 36px; padding-top: 0; padding-bottom: 0; display: flex; align-items: center; text-align: left; }
+}

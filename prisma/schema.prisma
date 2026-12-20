@@ -684,6 +684,14 @@ model Attachment {
   /// 谁传的。不建外键，同 AuditLog
   userId        String?
   createdAt     DateTime @default(now())
+  /// 回款凭证：挂在哪笔回款上（金额第二刀 A 单，迁移 20261215020400）。不建外键：回款删了凭证这列不清，由写入口一起处理；传的时候同时写 projectId，项目级的清理 / 合并按 projectId 走
+  paymentId     String?
+  /// 发票附件：挂在哪张发票上，同上不建外键
+  invoiceId     String?
+  /// 凭证被财务退回（金额第二刀 E-1300②，迁移 20261215022100～022300）：退回时刻 / 谁退的 / 原因。退回的行留着作痕迹，不算有效凭证；上传人重传是新建一行
+  returnedAt    DateTime?
+  returnedById  String?
+  returnReason  String?
 
   @@index([opportunityId])
   @@index([orderId])
@@ -691,6 +699,8 @@ model Attachment {
   @@index([contactId])
   @@index([projectId])
   @@index([followUpId])
+  @@index([paymentId])
+  @@index([invoiceId])
 }
 
 model FollowUp {
@@ -738,6 +748,8 @@ model FollowUp {
   firstValid  EntFollowUpFirstValid?
   /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
   judgeNote   EntFollowJudgeNote?
+  /// T-0532 凑字 / 敷衍的 AI 语义复核结论（迁移 20261217020000）。见 EntFollowAiJudge
+  aiJudge     EntFollowAiJudge?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -869,6 +881,7 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@index([userId])
+  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000）：schema 写不出部分索引，这里不列
 }
 
 /// 系统设置（键值）。AI 接入、业务术语等在界面里改的配置都放这里，
@@ -1100,6 +1113,8 @@ model Project {
   trackingNo           String?
   /// 预计成交日期（企业版）：这个项目预计哪天签。老数据从客户的 expectedSignAt 搬过来，只搬客户名下只有一个进行中项目的，见 lib/project/expected-deal.ts
   expectedDealAt       DateTime?
+  /// 签约日期（企业版，188）：北京日、存当天 00:00 北京时刻，可空。业绩 / 业绩榜 / 数据页签约 / 首页赢单 / 渠道成交额「这一单算哪天」= 它，没填退回第一次进订单那天（lib/project/sign-date.ts 唯一出口）；推进到订单时必填
+  signDate             DateTime?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
   /// 客户来源（Customer.channelId）记第一次的渠道、不再改；每个项目各记各的。新建项目时默认带客户来源、建档时可另选；建好有值就锁（不能换、不能清空），空着的可补一次（P-删-03）。
   /// 渠道统计按它算；老项目没填的退回去用客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
@@ -1218,6 +1233,12 @@ model Project {
   contactLinks  ProjectContact[]
   /// 企业版回款（2026-10-31，迁移 100）：一笔一行，按币种加起来是「当前回款」。见 EntProjectPayment
   entPayments   EntProjectPayment[]
+  /// 多份合同（金额第二刀 A 单）：项目随删随级联；开关关着时不读，见 lib/project/contracts-db.ts
+  entContracts  EntProjectContract[]
+  fxRows        EntProjectFx[]
+  /// 发票（金额第二刀 A 单）
+  entInvoices   EntProjectInvoice[]
+  feeValues     EntProjectFeeValue[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -1652,7 +1673,7 @@ model EntMember {
   bizRole         String   @default("sales")
   /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
   line            String?
-  /// 直属上级（显式指定）。空着 = 同部门、再往上级部门找销售管理（lib/enterprise/org.ts 的 直属上级of）
+  /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转
   dottedManagerId String?
@@ -1691,9 +1712,13 @@ model EntLeadAssign {
   counted    Boolean  @default(true)
   /// YYYY-MM（业务钟：企业版北京时间），按月清零就是只数本月这一格
   month      String
+  /// 分配那一刻的时段：日常 / 夜间 / 休息日（lib/enterprise/assign-slot.ts，分配时记下、不事后按日历推）。
+  /// 非日常的条数占额度、不占轮次：排序时日常不数它们。迁移前的老行默认日常
+  slot       String   @default("日常")
   createdAt  DateTime @default(now())
 
   @@index([toUserId, month])
+  @@index([toUserId, counted, slot, createdAt])
   @@index([fromUserId])
   @@index([leadId])
   @@index([projectId])
@@ -1915,8 +1940,147 @@ model EntProjectPayment {
   /// 谁记的
   userId    String?
   createdAt DateTime @default(now())
+  /// 汇率：1 单位外币折多少人民币（金额第二刀 A 单，迁移 20261215020200）。空 = 还没取 / 人民币不用折
+  fxRate    Float?
+  /// 实际取到汇率的那一天（YYYY-MM-DD 北京日；款到日是周末假日时往前回退，和款到日不同）
+  fxRateDay String?
+  /// 汇率来源：接口名，或 manual（人工改）
+  fxSource  String?
+  /// 汇率是不是人工改过的
+  fxManual  Boolean  @default(false)
+  /// 人工改汇率的原因（改了必填）
+  fxManualReason String?
+  /// 财务确认人（凭证 / 汇率）。不建外键
+  confirmedById String?
+  confirmedAt   DateTime?
+  /// 没凭证确认时选的：cash 现金（没有凭证）/ later 凭证后补（确认后仍可传凭证）。空 = 确认时已有凭证或还没确认（金额第二刀 E-1300④，迁移 20261215022000）
+  noProofKind   String?
 
   @@index([projectId])
+}
+
+/// 多份合同（金额第二刀 A 单，迁移 20261215020000）：一个项目多份，主合同 + 补充协议（金额可正可负）。
+/// 「多合同」开关关着时整张表不读不写，合同金额仍取 Project.contractAmount。
+model EntProjectContract {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  /// 合同号，可空
+  contractNo  String?
+  /// 主合同 | 补充协议
+  kind        String   @default("主合同")
+  /// 金额：主合同 > 0；补充协议可正可负（增减额），不为 0
+  amount      Float
+  currency    String
+  /// 生效 | 作废（作废不计入合计）
+  status      String   @default("生效")
+  /// 谁建的。不建外键
+  createdById String?
+  createdAt   DateTime @default(now())
+  voidedAt    DateTime?
+  voidedById  String?
+
+  @@index([projectId, status])
+}
+
+/// 发票（金额第二刀 A 单，迁移 20261215020100）：挂项目；金额可空（录不录金额还在等业务方，两种答案都装得下）；附件走 Attachment.invoiceId
+model EntProjectInvoice {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount        Float?
+  currency      String
+  /// 开票日
+  invoiceDate   DateTime?
+  /// 财务确认人、确认时刻。不建外键
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdById   String?
+  createdAt     DateTime  @default(now())
+  /// 软作废（金额第二刀 M）：行和附件留着，不计入已开票合计；作废原因必填。不做恢复
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+  /// 发票号码（规整后：全角转半角、去空白、大写；迁移 20261215021000 起）。必填由代码管，老行为空。重复拦截靠两个部分唯一索引（只管没作废的行，Prisma 写不出来，见迁移 021400）
+  invoiceNo     String?
+  /// 同一个号码跨订单录时：第一次录时声明的「这张票含几个订单」、整张票金额；后面的订单行抄第一张的值，没声明 = 空
+  orderCount    Int?
+  invoiceTotal  Float?
+  /// 这个号码在有效发票里的「首张」标记：值 1 = 首张，其余为空；首张作废时把最早的下一张提上来
+  noHead        Int?
+
+  @@index([projectId])
+  @@index([invoiceNo])
+}
+
+/// 赢单日汇率（1217A-191，Even E-1157 / E-1149 / E-1146）：项目进订单那天按币种取一次，一个项目一个币种一行；合同金额、结算金额折人民币用它。回款汇率是另一套（按款到日），两套不混。
+/// rate 空 = 没取到 / 没录（汇率没录，不进合计）；source = auto 自动取 | manual 财务录；confirmedAt 有值 = 财务已确认并锁定（改走撤销结算确认，系统管理员）。随「回款汇率」开关，关着不读不写。
+model EntProjectFx {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency      String
+  /// 1 单位外币折多少人民币
+  rate          Float?
+  /// 进订单那天（北京日 YYYY-MM-DD，请求日）
+  day           String
+  /// 实际取到的那天（周末假日往前回退时和 day 不同）
+  rateDay       String?
+  source        String    @default("auto")
+  /// 手录 / 覆盖自动取到的值时必填的原因；只确认自动取到的不填
+  manualReason  String?
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([projectId, currency])
+}
+
+/// 自定义费用字段定义（可开票算法，1217A-187，迁移 20261216010000）：名称、顺序、启停、谁能填 / 谁能看。只增表，停用不删（历史值照旧能看）
+model EntCustomFeeField {
+  id        String   @id @default(cuid())
+  name      String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  /// 谁能填：业务角色 key 的 JSON 数组，必选至少一个（服务端拒空）
+  fillRoles String
+  /// 谁能看：null = 同项目金额可见范围；有值 = 业务角色 key 的 JSON 数组（仍要先能看到这个项目的金额）
+  viewRoles String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  values    EntProjectFeeValue[]
+}
+
+/// 每个项目每个自定义字段一格的值（金额、币种，默认人民币）；没有行 = 没填 = 按 0
+model EntProjectFeeValue {
+  id        String            @id @default(cuid())
+  fieldId   String
+  field     EntCustomFeeField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Float?
+  currency  String            @default("CNY")
+  updatedById String?
+  updatedAt DateTime          @updatedAt
+
+  @@unique([fieldId, projectId])
+  @@index([projectId])
+}
+
+/// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口
+model EntFxRate {
+  id        String   @id @default(cuid())
+  currency  String
+  /// 请求的那一天（YYYY-MM-DD 北京日）
+  day       String
+  rate      Float
+  /// 实际取到的那一天（周末假日往前回退时和 day 不同）
+  rateDay   String
+  source    String
+  createdAt DateTime @default(now())
+
+  @@unique([currency, day])
 }
 
 model EntCommissionSplit {
@@ -2226,6 +2390,10 @@ model EntProjectCold {
   coldDay   String
   /// 提醒到第几级：0 = 只标了冷，1 = 已抄直属上级，2 = 已给负责人三选一，3 = 已推条线总管理
   level     Int      @default(0)
+  /// 冷项目三选一选了「继续跟」的次数（迁移 20261214030000，1213A-cold180，E-908 / E-989）：每次顺延 30 天、最多 3 次；按「冷一轮」计（coldDay 对不上当前这轮冷日 = 从 0 起）
+  deferCount Int     @default(0)
+  /// 下一次三选一卡出现的「没动静天数」（同一迁移，1213A-cold180）：= 选「继续跟」那天的没动静天数 + 30，从选的那天起推满 30 天；空 = 没选过。同一轮冷（coldDay 对得上）才认
+  deferNext Int?
   updatedAt DateTime @updatedAt
 }
 
@@ -2295,6 +2463,19 @@ model EntFollowJudgeNote {
   text       String
   reason     String?
   version    String
+  at         DateTime @default(now())
+}
+
+/// T-0532 凑字 / 敷衍判定的 AI 语义复核结论（迁移 20261217020000）：规则判「凑字 / 敷衍短句 / 整词重复」的沟通，保存后交 AI 复核一次，结论存这里，各处现算都认它、不再现调 AI。
+/// status：认真（AI 判是认真的业务记录 → 按有效）/ 不认真（维持规则判的无效）/ 未复核（AI 不通、超时、返回格式不对 → 按有效，note 记「AI 未复核，按有效」）。
+/// hash = 复核时正文的指纹：正文改了指纹对不上，这行就不再算数，按规则重判、必要时重新复核。只能把无效改有效，规则判有效的从不送 AI。沟通删了随沟通级联
+model EntFollowAiJudge {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  status     String
+  hash       String
+  model      String?
+  note       String?
   at         DateTime @default(now())
 }
 
@@ -2401,6 +2582,8 @@ model EntCoachRecording {
   topicId        String?
   /// 草稿到期前提醒过没有（PR6）
   remindedAt     DateTime?
+  /// 当前这次录音的幂等号（1213A 第六轮：客户端每次开录生成；start / resume 写入，片、finish、drop 带它，对不上服务端拒；空 = 老客户端）
+  recToken       String?
   startedAt      DateTime  @default(now())
   endedAt        DateTime?
   /// 放弃 / 删除的时刻（文件当场删）
@@ -3063,4 +3246,17 @@ model EntShareConfirm {
   @@index([customerId])
   /// 删沟通时外键（置空）要按它扫这张表
   @@index([followUpId])
+}
+
+/// 功能使用计数（2026-12-15，迁移 20261215010000，1215A-15）：一行 = 同一人同一功能同一北京日，n = 当天次数；只记数不记内容。
+/// 只数操作日志和访问日志数不到的功能（登记表 lib/enterprise/use-count-registry.ts，没登记的不收）。保留 180 天，夜里清理（use-count.ts 钟上清使用计数）。
+/// 不给员工看、不做排名；用 scripts/sql/use-count-*.sql 只读查。userId 不建外键
+model EntUseCount {
+  userId  String
+  feature String
+  day     String
+  n       Int    @default(0)
+
+  @@id([userId, feature, day])
+  @@index([day, feature])
 }

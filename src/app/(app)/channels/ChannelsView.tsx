@@ -4,7 +4,7 @@ import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 
 import { useMe, 默认负责人 } from "@/lib/me-client";
 import { useMemo, useRef, useState, type CSSProperties } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Space, Tag, Modal, Form, Input, Select, Tooltip, Row as 行, Col, Dropdown, Segmented, type MenuProps } from "antd";
 import { PlusOutlined, SearchOutlined, MoreOutlined } from "@ant-design/icons";
 import type { Dayjs } from "dayjs";
@@ -23,17 +23,17 @@ import { useBusiness } from "@/lib/business-client";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import Link from "next/link";
-import { RosterNote } from "./RosterNote";
-import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
+import { RosterNote } from "./RosterNote"; import { 起算开Provider, 链起算of } from "./since-ctx";
+import { 拼全称, 拆来源, 全称上限, 显示产出比分布, 产出比分布, 数字链接, 名单段, 到达口径键, 不点开键, 有效线索显示, 市场合格率, SQL有效率, 已流失话, 已流失公式, type 渠道统计, type 转化 } from "@/lib/enterprise/channel-stats";
 import { 转化率字 } from "../overview/funnel";
 import OptionInput from "@/components/OptionInput";
 import { 子渠道名, 子渠道提示, 主渠道名上限, 按主渠道汇总, 只有主渠道的, 渠道启用, 是历史渠道, type 主渠道行, type 主渠道汇总 } from "@/lib/enterprise/channel-main-core";
 import MainChannels, { MainChannelEdit, 主渠道编辑初值, type 主渠道编辑中 } from "./MainChannels";
 import ChannelDrawer from "./ChannelDrawer";
-import ChannelDash from "./ChannelDash";
+import ChannelDash, { 百分 } from "./ChannelDash";
 import SaveButton from "@/components/SaveButton";
 import InlineConfirm from "@/components/InlineConfirm";
-import { 筛渠道, 看板时段, 自定义, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
+import { 筛渠道, 看板时段, 自定义, 档自地址, type 档, type 看板底数, type 看板公海 } from "@/lib/enterprise/channel-dash";
 import { 读日期段, type 日期段 } from "@/lib/custom-date-range";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import FilterSelect from "@/components/FilterSelect";
@@ -91,6 +91,8 @@ const 统计 = (r: 有统计) => r.统计 ?? 空统计;
 const 无统计 = (r: 有统计 & { 历史?: boolean; 历史专用?: boolean }) => !r.统计 || Boolean(r.历史) || Boolean(r.历史专用);
 /** 没有数据（「—」）：走 --empty-fg（globals.css .chan-empty，C-新5：「—」= 没有数据、「0」= 有数据但为 0） */
 const 无 = <span className="muted chan-empty">—</span>;
+/** 列表里的个数一律千分位（T-0249，同看板 ChannelDash 的 数()）；0 另走「—」柔灰 */
+const 千分 = (n: number) => n.toLocaleString("zh-CN");
 /** 眼下算不算启用：渠道启用（channel-main-core.ts）一个口径，列表、筛选、详情、来源下拉、服务端都调它 */
 const 启用着 = (r: Row) => 渠道启用(r);
 /** 渠道名那一列最宽多少（再长省略、悬停看全称）：这一列钉在左边，1024 宽也得给后面的数留地方 */
@@ -168,7 +170,7 @@ export default function ChannelsView({
   公海 = null,
   主渠道们 = [],
   策略选项 = [],
-  两层: 开两层 = false,
+  两层: 开两层 = false, 起算开 = false,
 }: {
   rows: Row[];
   users: 可选成员[];
@@ -190,7 +192,7 @@ export default function ChannelsView({
   /** 主渠道清单（企业版渠道两层，11-08）；是不是两层看下面的「两层」，不看这里空不空 */
   主渠道们?: 主渠道行[];
   /** 企业版渠道两层（11-08）：开着时主渠道一个都还没有，也照样走「主渠道 + 子渠道」表单，不退回老的单个名字 */
-  两层?: boolean;
+  两层?: boolean; /** 渠道页的数按数据核算起始时间截了：链出去的名单带 ss=1（T-0422） */ 起算开?: boolean;
   /** 字典里启用着的运营策略（设置 → 字典 → 运营策略），没有默认项 */
   策略选项?: string[];
 }) {
@@ -211,7 +213,8 @@ export default function ChannelsView({
     列表统计跟看板时间段（员工反馈第 2 批 2D）：档放这里、看板和列表共用一个，看板上切，列表、抽屉、按主渠道合计跟着换。
     默认同看板：地址栏带着自定义就是自定义，不然「全部」（= 原来的列表）。没有看板（不是企业版）就一直是全部
   */
-  const [期, set期] = useState<档>(看板段 ? 自定义 : "全部");
+  const 地址参数 = useSearchParams();
+  const [期, set期] = useState<档>(() => (看板段 ? 自定义 : 档自地址(地址参数.get("view"))));
   const 有期 = Boolean(看板底数) && 期 !== "全部";
   /** 停用了的主渠道：下面的子渠道一起算停用（主停用） */
   const 停用的主 = useMemo(() => new Set(主渠道们.filter((m) => !m.active).map((m) => m.id)), [主渠道们]);
@@ -391,22 +394,22 @@ export default function ChannelsView({
       // 有效线索（客户 11-18 第 10 题 A）：这批一条都没判过写「—」；判过了照实写，0 也写 0
       if (键 === "有效线索") {
         const 有效 = 有效线索显示(统计(r));
-        return 有效 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <span className="chan-num">{有效}</span>;
+        return 有效 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <span className="chan-num">{千分(有效)}</span>;
       }
       if (n <= 0) return 无;
       // 子渠道行带名单的（企业版）：数字点了去项目列表看这几条（11-11）；主渠道合计行没有名单，照旧只是个数
       const 名单 = 统计(r).名单;
       const id = (r as { id?: string }).id;
-      if (!名单 || !id) return <span className="chan-num">{n}</span>;
+      if (!名单 || !id) return <span className="chan-num">{千分(n)}</span>;
       // 有效线索按线索验证的判定数（同看板），项目列表筛不出来：只给数
-      if (不点开键.includes(键)) return <span className="chan-num">{n}</span>;
+      if (不点开键.includes(键)) return <span className="chan-num">{千分(n)}</span>;
       // 选了时间段的商机、订单按到达时间数（同看板）：项目列表不按到达时间筛，点开看全部时间的，不出差额说明（对不上是口径不同，不是少了）
       if (有期 && 到达口径键.includes(键)) {
         const 阶 = 键 === "关联商机" ? "商机" : "订单";
-        return <Tooltip title={`这段时间到${阶}的 ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={数字链接(id, 键, 名单[键])} className="chan-num">{n}</Link></Tooltip>;
+        return <Tooltip title={`这段时间到${阶}的${起算开 ? "（起始时间之后的）" : ""} ${n} 个（同看板）；点开是这个渠道全部时间的${阶}，项目列表不按到达时间筛`}><Link href={链起算of(起算开)(数字链接(id, 键, 名单[键]))} className="chan-num">{千分(n)}</Link></Tooltip>;
       }
       // 差额说明放进悬停提示，两段各自能点（项目列表 / 公海页渠道名单）；全在公海的数字直接去公海页
-      const 链 = <Link href={数字链接(id, 键, 名单[键], 时段)} className="chan-num">{n}</Link>;
+      const 链 = <Link href={链起算of(起算开)(数字链接(id, 键, 名单[键], 时段))} className="chan-num">{千分(n)}</Link>;
       return 名单段(n, 名单[键])
         ? <Tooltip title={<RosterNote 总数={n} 名单={名单[键]} channelId={id} 键={键} 时段={时段} />}>{链}</Tooltip>
         : <Tooltip title={`在项目列表里看这 ${n} 条`}>{链}</Tooltip>;
@@ -419,6 +422,37 @@ export default function ChannelsView({
       if (无统计(r)) return 无;
       const z = 统计(r)[键];
       return z.比例 === null ? 无 : <Tooltip title={`${z.分母} 个里 ${z.分子} 个`}><span className="chan-num">{转化率字(z.比例)}</span></Tooltip>;
+    },
+  });
+  /**
+   * MQL 合格率（市场判定，E-951 / T-0098）：开关开着才有这一列（关着列和列名都和原来一模一样）。
+   * = 判合格 ÷ 判过（未判不进分母），一条没判「—」；和看板同一个算法函数（channel-stats.ts 市场合格率），主渠道行 = 子渠道按条数合起来再算，不平均比率。
+   * 和「SQL 有效率（销售验证）」各算各的、不折算；起算后才有，之前不回溯
+   */
+  const 判开 = 看板底数?.市场判定开 === true;
+  const 收列查询 = "(min-width: 1200px) and (max-width: 1599px)";
+  const 市场列 = <T extends 有统计,>(说明: string): 列<T> => ({
+    title: <Tooltip title={说明}><span className="nowrap">MQL 合格率</span></Tooltip>, 列名: "MQL 合格率", key: "市场合格率", width: 110, 最小宽: 102, align: "right",
+    sorter: (a, b2) => (市场合格率(统计(a)) ?? -1) - (市场合格率(统计(b2)) ?? -1),
+    render: (_: unknown, r: T) => {
+      if (无统计(r)) return 无;
+      const s = 统计(r);
+      const 率 = 市场合格率(s);
+      return 率 === null ? <Tooltip title="还没有市场判过的线索（开关打开前的线索不判、不回溯）">{无}</Tooltip> : <Tooltip title={`${s.市场判过 ?? 0} 条里 ${s.市场判合格 ?? 0} 条判合格`}><span className="chan-num">{百分(率)}</span></Tooltip>;
+    },
+  });
+  /**
+   * SQL 有效率（销售验证，T-0098）：开关开着才有，和 MQL 合格率相邻并列；= 判有效 ÷ 已判定，用看板「有效率」同一个除法（review/metrics.ts SQL有效率）。
+   * 一条没判「—」；主渠道行 = 子渠道的有效线索、已判定分别加起来再算，不平均比率
+   */
+  const SQL列 = <T extends 有统计,>(说明: string): 列<T> => ({
+    title: <Tooltip title={说明}><span className="nowrap">SQL 有效率</span></Tooltip>, 列名: "SQL 有效率", key: "SQL有效率", width: 110, 最小宽: 102, align: "right",
+    sorter: (a, b2) => (SQL有效率(统计(a)) ?? -1) - (SQL有效率(统计(b2)) ?? -1),
+    render: (_: unknown, r: T) => {
+      if (无统计(r)) return 无;
+      const s = 统计(r);
+      const 率 = SQL有效率(s);
+      return 率 === null ? <Tooltip title="这批线索销售还没在线索验证里判过">{无}</Tooltip> : <Tooltip title={`${s.已判定} 条里 ${s.有效线索} 条判有效`}><span className="chan-num">{百分(率)}</span></Tooltip>;
     },
   });
   const 本位 = (x: { 币种: string; 合计: number }[]) => x.find((y) => y.币种 === b.currency)?.合计 ?? 0;
@@ -482,6 +516,9 @@ export default function ChannelsView({
   /** 有效线索：同看板「有效线索」（审核 11-18 统计 P1-3） */
   const 有效说明 = "线索验证里销售判了「有效」的，和上面看板的「有效线索」同一个数；判无效、还没判的不算，这批一条都没判过显示「—」";
 
+  const 市场说明 = "MQL 合格率（市场判定）：市场判定判「合格」的线索 ÷ 市场判过的线索（未判的不算）；和「SQL 有效率」各算各的、不折算；开关打开后才起算，之前的不回溯";
+  const 销售说明 = "SQL 有效率（销售验证）：线索验证里判「有效」的线索 ÷ 判过有效或无效的线索（没判的不算）；和「MQL 合格率」各算各的、不折算";
+
   /** 渠道名一列的宽：按最长的名字估（名字宽），最窄 180、最宽 名字最宽 */
   const 名列宽 = Math.min(名字最宽, Math.max(180, ...全部行.map((r) => 名字宽(r.name))));
   /** 属性列：有停用的要并排放「属性 + 已停用」两个标签 */
@@ -522,7 +559,7 @@ export default function ChannelsView({
         渠道名一列、渠道属性一列（11-01 用户：「把名字和公域引流这个分开显示……然后所有列都要一行显示」）：
         名字一行不折，列宽按最长的名字估（名字宽）；再长也只到 名字最宽，超出的省略、悬停看全称。停用的在属性那列后面跟「已停用」
       */
-      title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 156, 常驻: true,
+      title: "渠道", key: "name", dataIndex: "name", width: 名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => {
         const 按钮 = <button type="button" className={`link-plain link-strong chan-name${r.历史专用 ? " chan-shrink" : ""}`} title={v} onClick={() => 看详情(r.id)}>{v}</button>;
         return r.历史专用 ? (
@@ -534,7 +571,7 @@ export default function ChannelsView({
       },
     },
     {
-      title: "渠道属性", key: "attr", dataIndex: "attr", width: 属性列宽, 最小宽: 属性列宽 > 100 ? 120 : 84,
+      title: "渠道属性", key: "attr", dataIndex: "attr", width: 属性列宽, 最小宽: (属性列宽 > 100 ? 120 : 84) - (判开 ? 12 : 0),
       render: (v: string, r) => (v || !启用着(r) ? (
         <span className="chan-tags">
           {v && <Tag>{v}</Tag>}
@@ -545,6 +582,7 @@ export default function ChannelsView({
     },
     数列<Row>("关联线索", 线索说明),
     { ...数列<Row>("有效线索", 有效说明), 默认: false },
+    ...(判开 ? [市场列<Row>(市场说明), SQL列<Row>(销售说明)] : []),
     数列<Row>("关联商机", 商机说明),
     数列<Row>("关联订单", "眼下在订单阶段的项目"),
     { ...转化列<Row>("线索转商机", "线索→商机", "从线索起步的项目里，后来到过商机（含已进订单）的占几成；退回去的也算到过。导入时直接落在商机、订单的不算在里面"), 默认: false },
@@ -552,9 +590,9 @@ export default function ChannelsView({
     // 1366 宽放得下（规则 G）：关联项目、创建日期、累计运营天数默认收进「列」里，要看再勾
     { ...数列<Row>("关联项目", "这个渠道带来的全部项目，各阶段都算"), 默认: false },
     钱列<Row>("累计成交", "订单阶段、不是异常状态的项目金额；按币种分开写，不换汇"),
-    钱列<Row>("当前投入", "在渠道详情里录的投入合计"),
+    { ...钱列<Row>("当前投入", "在渠道详情里录的投入合计"), 默认态按宽收: true },
     {
-      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, 最小宽: 92, align: "right",
+      title: <Tooltip title="累计成交 ÷ 当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, 最小宽: 92, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r: Row) => {
         if (无统计(r)) return 无;
@@ -662,7 +700,7 @@ export default function ChannelsView({
   const 主名列宽 = Math.min(名字最宽, Math.max(180, ...主行们.map((r) => 名字宽(r.name) + (r.历史 || !r.active ? 84 : 0))));
   const 主列表: 列<主渠道汇总>[] = [
     {
-      title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 常驻: true,
+      title: "主渠道", key: "name", dataIndex: "name", width: 主名列宽, 最小宽: 判开 ? 140 : 156, 常驻: true,
       render: (v: string, r) => (
         // 名字可缩、标签不缩：超长主渠道名省略，「历史渠道」「已停用」不被挤出格子（1024 宽量过）
         <span className="chan-tags" style={{ display: "flex", alignItems: "center", flexWrap: "nowrap", minWidth: 0, maxWidth: "100%" }}>
@@ -682,21 +720,22 @@ export default function ChannelsView({
     },
     // 主渠道自己的渠道属性（= 获客方式）、负责人（迁移 118）：和按子渠道那张表同名同位——属性紧跟名字、负责人靠后
     {
-      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, ellipsis: true,
+      title: <Tooltip title="主渠道自己的渠道属性，即获客方式；下面的子渠道没单独填时沿用"><span className="nowrap">渠道属性</span></Tooltip>, 列名: "渠道属性", key: "属性", dataIndex: "属性", width: 96, 最小宽: 84, ellipsis: true,
       render: (v: string | null) => (v ? <Tag className="chan-attr" title={v}>{v}</Tag> : 无),
     },
-    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{v}</span> },
+    { title: "子渠道数", key: "子渠道数", dataIndex: "子渠道数", width: 96, 最小宽: 84, align: "right", sorter: (a, b2) => a.子渠道数 - b2.子渠道数, render: (v: number) => <span className="chan-num">{千分(v)}</span> },
     数列<主渠道汇总>("关联线索", `${线索说明}；这个主渠道下各子渠道加起来`),
     { ...数列<主渠道汇总>("有效线索", `${有效说明}；这个主渠道下各子渠道加起来`), 默认: false },
+    ...(判开 ? [市场列<主渠道汇总>(`${市场说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`), SQL列<主渠道汇总>(`${销售说明}；这个主渠道下各子渠道的条数加起来再算，不是把比例平均`)] : []),
     数列<主渠道汇总>("关联商机", 商机说明),
     数列<主渠道汇总>("关联订单", "眼下在订单阶段的项目"),
     { ...转化列<主渠道汇总>("线索转商机", "线索→商机", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
     { ...转化列<主渠道汇总>("商机转订单", "商机→订单", "各子渠道的分子、分母分别加起来再算，不是把比例平均"), 默认: false },
     { ...数列<主渠道汇总>("关联项目", "这个主渠道下各子渠道带来的全部项目"), 默认: false },
     钱列<主渠道汇总>("累计成交", "各子渠道加起来；按币种分开写，不换汇"),
-    钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"),
+    { ...钱列<主渠道汇总>("当前投入", "各子渠道录的投入加起来"), 默认态按宽收: true },
     {
-      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", width: 100, align: "right",
+      title: <Tooltip title="合起来的累计成交 ÷ 合起来的当前投入"><span className="nowrap">投入产出比</span></Tooltip>, 列名: "投入产出比", key: "产出比", 默认态按宽收: true, width: 100, align: "right",
       sorter: (a, b2) => (统计(a).产出比 ?? -1) - (统计(b2).产出比 ?? -1),
       render: (_: unknown, r) => {
         if (无统计(r)) return 无;
@@ -705,7 +744,7 @@ export default function ChannelsView({
       },
     },
     ...(不问归属 ? [] : [{
-      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120,
+      title: <Tooltip title="主渠道自己的负责人；换人不影响下面的子渠道和已有客户"><span className="nowrap">负责人</span></Tooltip>, 列名: "负责人", key: "负责人", dataIndex: "负责人", width: 120, 最小宽: 104,
       render: (_: unknown, r: 主渠道汇总) => (r.负责人id ? <UserCell name={r.负责人 ?? "已不在的成员"} size={24} /> : 无),
     } as 列<主渠道汇总>]),
     // 行尾「编辑」：改这个主渠道的名字、负责人、渠道属性（能管渠道的人才有；还没补挂主渠道的老渠道那几行没有）
@@ -788,7 +827,7 @@ export default function ChannelsView({
   );
 
   return (
-    <>
+    <起算开Provider 开={起算开}><>
       <PageHead
         title="渠道"
         /*
@@ -821,6 +860,9 @@ export default function ChannelsView({
           页="channels-main"
           // 横滚停在最左时表头不被钉住的操作列压成半截（C-新6），多出来的宽给「渠道属性」
           补宽列="属性"
+          // 开关开着多了两列：1200–1599 宽默认态把「当前投入」「投入产出比」收起（页面级 CSS chan-mid-hide），放得下；关着不传 = 和原来一样
+          默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
+          缩列查询={判开 ? "(min-width: 1200px)" : undefined}
           // 进详情再回来、刷新：第几页、横滚还原（29R 推广）
           回来还原
           空库={全部行.length === 0 && 主渠道们.length === 0}
@@ -837,6 +879,7 @@ export default function ChannelsView({
         页="channels"
         // 横滚停在最左时「关联订单」这类表头不被钉住的操作列和渐隐压成半截（C-新6），多出来的宽给「渠道属性」
         补宽列="attr"
+        默认态按宽收={判开 ? { 类: "chan-mid-hide", 查询: 收列查询 } : undefined}
         // UI-04（2-一-2d）：1200 以上框放不下各列时，写了 最小宽 的列一起收窄到刚好放下，负责人不被推到钉住的操作列底下
         缩列查询="(min-width: 1200px)"
         // 进详情再回来、刷新：第几页、勾选、横滚还原（29R 推广）
@@ -1019,6 +1062,6 @@ export default function ChannelsView({
           </Form>
         </Modal>
       )}
-    </>
+    </></起算开Provider>
   );
 }

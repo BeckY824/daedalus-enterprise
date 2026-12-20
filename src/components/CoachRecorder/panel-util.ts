@@ -1,0 +1,43 @@
+import { 丢段怎么办 } from "./uploader";
+// 录音面板（HoldToTalkPanel.tsx）里不依赖组件状态的小工具，拆出来是为了那个文件不超行数基线。
+export type 录法式 = "按住" | "点按";
+const 式键 = "crec-rec-mode";
+export function 读式(): 录法式 {
+  try {
+    return localStorage.getItem(式键) === "点按" ? "点按" : "按住";
+  } catch {
+    return "按住";
+  }
+}
+export function 记式(x: 录法式) {
+  try {
+    localStorage.setItem(式键, x);
+  } catch {
+    /* 记不住就下次再选 */
+  }
+}
+
+export const 读秒 = (毫秒: number) => {
+  const 秒 = Math.max(0, Math.floor(毫秒 / 1000));
+  return 秒 >= 3600 ? `${Math.floor(秒 / 3600)}:${String(Math.floor((秒 % 3600) / 60)).padStart(2, "0")}:${String(秒 % 60).padStart(2, "0")}` : `${Math.floor(秒 / 60)}:${String(秒 % 60).padStart(2, "0")}`;
+};
+export async function 调(url: string, 体?: unknown, 超时?: number): Promise<{ ok: boolean; 状态: number; 体: Record<string, unknown> }> {
+  const 停 = 超时 ? new AbortController() : null;
+  const 计时 = 停 ? setTimeout(() => 停.abort(), 超时) : undefined;
+  try {
+    const r = await fetch(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "content-type": "application/json" }, body: JSON.stringify(体 ?? {}), ...(停 ? { signal: 停.signal } : {}) });
+    return { ok: r.ok, 状态: r.status, 体: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  } finally {
+    clearTimeout(计时);
+  }
+}
+
+/** drop / finish 最多等这么久：超时按失败处理（面板锁住，不当成「已取消」） */
+export const 收尾超时毫秒 = 20_000;
+/** 这一次录音的幂等号：开录时生成，start / resume / 每片 / finish / drop 都带着，服务端凭它认「是不是同一次」 */
+export const 新令牌 = (): string => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`);
+/** 出错要收掉这一段：服务端已收到片就「保存已传的」（finish），一片没收到才 drop（F-071：飞书录出错 / 开录抛错不再连带删已传的片） */
+export async function 丢或存(id: string, 已传片: number, 令牌: string) {
+  return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`, { 令牌 }, 收尾超时毫秒).catch(() => null);
+}
+export const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);

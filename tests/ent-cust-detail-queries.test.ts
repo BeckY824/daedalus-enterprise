@@ -64,6 +64,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 都等齐 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 兜底毫秒 } from "@/lib/capability-store";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
@@ -94,10 +95,15 @@ import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from 
 // 12-04 集成 int/20261204：⑥ E-772 公海名打码，客户页读项目参与（relate.ts 客户参与的项目）、项目卡点视图（blocker.ts 成视图）各多一句「在公海的客户们」（CustomerPool where customerId in），另多一句 Customer where id in（紧邻其后，随 ⑥ 的打码查询一起出现），实测 111 → 114，上限 = 实测 +0 → 114（并成嵌套 select 在 Prisma 里也是多一句，省不掉）
 // 12-08 E-1016 客户页项目区逐行列同事项目（客户负责人本人）：最近推进（ProjectNodeLog 取最大时刻）两处各 +1、同事项目行两句、负责人名多一句，一次打开固定 +3、不随项目数涨（对 ent/main 的查询明细逐句比过）：114 → 117，上限 = 实测 +0
 // 1213A-70（负责人只能是同一条线的人）：转让框要知道这位客户是哪条线，owner-same-line-pick 一次读客户（标签、负责人、是否在公海、放进公海前的负责人），固定 +3、不随项目数涨：117 → 120，上限 = 实测 +0
-const 客户详情查询上限 = 120;
+// T-0532 审后修 8：沟通汇总一页（customer-follow-feed）+ 项目区项目详情（load.ts）各读一句「AI 复核后改有效」的标记（EntFollowAiJudge 按编号），一页多一句（沟通正文用页面已读到的核指纹，不连表），120 → 122，上限 = 实测 +0；不随沟通条数 / 项目数涨
+const 客户详情查询上限 = 122;
 /** 三态开着、钟上沉睡 / 待回收的客户：比关着多查的上限（收三态客户 一套，客户行连钟、换负责人记录、占位词复用页面的）。
  * 11-12 第一轮实测多 26 条；第二轮同一请求去重后多 11 条（关 92 / 活跃 95 / 沉睡 103）；最近沟通日改一句 SQL（沟通生效日）后多 8 条（沉睡 100），上限 = 实测 +2；12-09 E-1021 起算往后挪小表（按客户 id 分段查一句，固定 +1、不随项目数涨）：实测 11，上限 = 实测 +0 */
-const 三态沉睡多查上限 = 11;
+// T-0503 飞书纪要：判有效沟通要看聊天原文，附件和飞书入站行每次都读（原来没启用首条门槛就不查附件），活跃 +2（3 → 5）、沉睡 +3（11 → 14），固定数、不随项目数涨；
+// 正式库只读实量这句一次约 0.01 毫秒（入站表 12 行）。上限 = 实测 +0
+// T-0532 AI 复核结论：读沟通附件们 多一句按编号读 EntFollowAiJudge（凑字 / 敷衍的复核结论，走主键），活跃 +1（5 → 6）、沉睡 +2（14 → 16，页面里读两次附件）。上限 = 实测 +0
+const 三态活跃多查上限 = 6;
+const 三态沉睡多查上限 = 16;
 
 /** 节点推进开、项目区当前页签停在配了必填的线索节点（要算必填差、有效沟通差，必填里带已签收）：11-19 实测 109 条。
  * 改前 124 条：读必填数据 读两遍（每遍客户、联系人、联系方式、沟通、附件数、回款、分配、线索验证约 13 句）、已签收物流状态 每遍直查一句。
@@ -116,7 +122,8 @@ const 三态沉睡多查上限 = 11;
 // 12-04 集成 int/20261204：同客户详情那 +3（⑥ 公海名打码等），126 → 129，上限 = 实测 +0
 // 12-08 同上 E-1016 +3，129 → 132，上限 = 实测 +0
 // 1213A-70 同上（看客户是哪条线）+3，132 → 135，上限 = 实测 +0
-const 节点推进线索上限 = 135;
+// T-0532 审后修 8：同上（项目区那一句、沟通汇总那一句）+2，135 → 137，上限 = 实测 +0
+const 节点推进线索上限 = 137;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string): Promise<人> => {
@@ -127,6 +134,8 @@ const 造人 = async (key: string, bizRole: string): Promise<人> => {
 };
 
 let 甲: 人, 客户: string;
+/** 钟固定在这一刻：范围缓存（10 秒）、设置缓存（兜底 3 秒）按 Date.now() 判到期，量的过程中真实时间走过边界会多 / 少一次重读（时多时少 +11 条的真因），所以 量 全程只拨 Date、固定在这一刻，要验到期就明着往后拨 */
+let 基准 = 0;
 beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
@@ -142,25 +151,46 @@ beforeEach(async () => {
   }
   await prisma.task.create({ data: { title: "回个电话", customerId: 客户, ownerId: 甲.id } });
   忘掉企业版范围();
+  基准 = Date.now();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
 
-/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍；这样量两次取少的 */
-async function 量(): Promise<string[]> {
-  mocks.user = { ...甲 };
-  const 开 = () => 以谁的身份(甲.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
-  const 一遍 = async (): Promise<string[]> => {
+/** 打开一次客户详情：先热一遍（设置缓存、组织缓存这类跨请求的照生产一样是热的），再清掉请求内缓存量第二遍。
+ * `过时钟毫秒`：热完到量之间把 Date 拨过这么久（只拨 Date，不拨定时器），验「缓存到期也不多一句」（12-14：能力开关缓存每 3 秒另发一句 LIKE，原来靠量两遍取少的躲过去） */
+async function 量(谁: 人 = 甲, 过时钟毫秒 = 0): Promise<string[]> {
+  mocks.user = { ...谁 };
+  const 开 = () => 以谁的身份(谁.id, () => CustomerPage({ params: Promise.resolve({ id: 客户 }), searchParams: Promise.resolve({}) } as never));
+  // 热两遍：清过的库第一次打开会顺手建默认字典、写记号（Setting 变了，设置缓存按库指纹作废），只热一遍量到的就成了「第一次打开」
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(基准);
+  try {
     await 开();
+    记.缓存.clear();
+    await 开();
+    if (过时钟毫秒) vi.setSystemTime(基准 + 过时钟毫秒);
     记.缓存.clear(); 记.句 = []; 记.开 = true; await 都等齐(记.们, 记.句); 记.句 = [];
     try { await 开(); await 都等齐(记.们, 记.句); } finally { 记.开 = false; }
-    return 记.句;
-  };
-  // 跨请求缓存带有效期：机器忙时热完到量之间正好过期，会多读一两句。量两遍取少的那遍，真多了一句两遍都会多，上限不放宽
-  const [甲遍, 乙遍] = [await 一遍(), await 一遍()];
-  return 乙遍.length < 甲遍.length ? 乙遍 : 甲遍;
+  } finally { vi.useRealTimers(); }
+  return 记.句;
 }
 
 describe("客户详情一次打开的查询条数", () => {
+  it("缓存到期（拨过 兜底毫秒）也不多发查询：热 / 冷条数一样，销售、销售管理、系统管理员各一遍", async () => {
+    const 经理 = await 造人("jl", "sales_mgr");
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 经理.id } });
+    const 管 = await 造人("adm", "admin");
+    忘掉企业版范围(); invalidateSettingsCache();
+    // 各角色一次打开的条数（12-14 实测，上限 = 实测 +0）：销售 120、销售管理 118（117 + 录音断网续传找「我没传完的录音」1 句）、系统管理员 107
+    const 上限: Record<string, number> = { jia: 客户详情查询上限, jl: 120, adm: 109 };
+    for (const 谁 of [甲, 经理, 管]) {
+      await 量(谁);
+      const 热 = await 量(谁);
+      const 冷 = await 量(谁, 兜底毫秒 + 1000);
+      const 齐 = (l: string[]) => l.map((q) => q.replace(/\s+/g, " ")).sort();
+      expect(热.length, 谁.name).toBeLessThanOrEqual(上限[谁.name]);
+      expect(齐(冷), 谁.name).toEqual(齐(热));
+    }
+  });
+
   it("按组织看的销售、有 3 个项目的客户：一共不超过上限条", async () => {
     const 句 = await 量();
     const 表 = new Map<string, number>();
@@ -180,7 +210,7 @@ describe("客户详情一次打开的查询条数", () => {
     客户三态（P-界面-19）：关着一条都不多（先量关着的基数，同上面那条）；开着时活跃的客户只多 客户钟、状态留痕、冷项目一句 SQL、起算往后挪小表（E-1021）四条，
     不随项目数涨；钟上沉睡 / 待回收的才收齐事实现算（收三态客户 一套固定条数，也不随项目数涨），另给一个上限
   */
-  it("三态关着不多查；开着、活跃的客户多 ≤ 4 条；沉睡的客户另有上限，都不随项目数涨", async () => {
+  it("三态关着不多查；开着、活跃的客户多 ≤ 5 条；沉睡的客户另有上限，都不随项目数涨", async () => {
     // 每种情形量两遍取第二遍：第一遍会顺手建默认字典、存归零这类一次性的写
     const 量稳 = async () => { await 量(); return 量(); };
     const 关着句 = await 量稳();
@@ -197,7 +227,7 @@ describe("客户详情一次打开的查询条数", () => {
     await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "活跃", enteredDay: "2026-11-01" } });
     invalidateSettingsCache();
     const 活跃 = (await 量稳()).length;
-    expect(活跃 - 关着).toBeLessThanOrEqual(4);
+    expect(活跃 - 关着).toBeLessThanOrEqual(三态活跃多查上限);
     await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡", enteredDay: "2026-11-01" } });
     const 沉睡 = (await 量稳()).length;
     expect(沉睡 - 关着).toBeLessThanOrEqual(三态沉睡多查上限);
@@ -225,7 +255,8 @@ describe("客户详情一次打开的查询条数", () => {
     expect(句.filter((q) => /^SELECT COUNT\(\*\).*FROM `EntProjectPayment`/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(1);
     // 已签收物流状态 直查那句（只 select id、name、active）：渲染路径不该有
     expect(句.filter((q) => /^SELECT `EntDictItem`\.`id`, `EntDictItem`\.`name`, `EntDictItem`\.`active` FROM `EntDictItem` WHERE `EntDictItem`\.`kind` = \?/.test(q.replace(/\s+/g, " ").replace(/`main`\./g, ""))).length).toBe(0);
-    expect(句.length).toBeLessThanOrEqual(节点推进线索上限);
+    // 超了把这一遍的明细带进报错（偶发多 1 条时，靠它看是哪一句多出来，不必再猜）
+    expect(句.length, 句.length > 节点推进线索上限 ? `共 ${句.length} 条：\n${句.map((q, i) => `${i} ${q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 200)}`).join("\n")}` : undefined).toBeLessThanOrEqual(节点推进线索上限);
   });
 
   it("字典合读（预读页面字典）和逐类现读 企业字典 一个结果：新库第一次（要建默认）、建好以后（走合读）都一样", async () => {

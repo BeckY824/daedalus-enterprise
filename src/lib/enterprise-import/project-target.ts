@@ -8,6 +8,8 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
+import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
@@ -26,6 +28,7 @@ import { 项目变了 } from "../enterprise/assign-write";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
+import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip";
 
 type Tx = Prisma.TransactionClient;
 
@@ -191,6 +194,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if ("amount" in 改动 && (await 订单金额锁住(tx, id))) {
     改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "amount")) as 值表;
   }
+  // 兜底（调用方先判 合同格要跳过 好写说明）：多合同开着、项目已有合同行，合同金额 / 币种不写；别的格照写
+  if (await 合同格要跳过(tx, id, 改动, {})) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(合同格键们 as readonly string[]).includes(k))) as 值表;
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
   // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
@@ -302,12 +307,16 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
       settleAmount: true,
       invoicedAmount: true,
       exceptionCategoryId: true,
-      _count: { select: { followUps: true, members: true } },
+      _count: { select: { followUps: true, members: true, entInvoices: true, entContracts: true, entPayments: { where: { confirmedAt: { not: null } } } } },
     },
   });
   if (!p) return null;
   if (p._count.followUps) return "项目下面有这一批以外的跟进";
   if (p._count.members) return "项目拉了成员";
+  // 金额第二刀 B1：发票、财务确认过的回款（含凭证）挂在项目上，删项目会一起抹掉；不看开关，录过就是录过。没确认过的回款照旧（撤回导入带走）
+  if (p._count.entContracts) return "项目下录过合同";
+  if (p._count.entInvoices) return "项目下录过发票";
+  if (p._count.entPayments) return "项目下有财务确认过的回款";
   if (await tx.entLeadAssign.findFirst({ where: { projectId: id }, select: { id: true } })) return "项目分配过";
   // 这一批没负责人直接进的公海（11-02）、之后没人动过，不算被接着用：只有那一条进公海留痕，没人领过、转过
   if (p.pooledAt && !(await 导入进的公海没动过(tx, id, p.ownerId))) return "项目在公海里";
@@ -316,7 +325,9 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     !!p.contactId && !!(await tx.entImportRow.findFirst({ where: { batchId: 批次Id, entity: "contact", targetId: p.contactId, kind: "create" }, select: { id: true } }));
   if ((p.contactId && !自己的联系人) || p.nextStepAt || p.nextStepText || p.exceptionCategoryId) return "导入之后又补过项目（联系人、下一步、异常类别）";
   if (p.balanceSettled || p.acceptancePassed) return "项目勾过尾款结清或验收通过";
-  if (p.invoiced) return "项目勾过已开票";
+  // 去勾选开着：读已开票金额 > 0（金额第二刀 D）；关着读旧勾选
+  const 按金额 = 开票按金额开着();
+  if (已开票了((await 改写已开票列([{ ...p, id }]))[0], 按金额)) return 按金额 ? "项目已有已开票金额" : "项目勾过已开票";
   // 财务填过的钱不能被撤回导入带走（金额第一刀）：删项目会把填过的结算（含待确认的）、已开票金额、固定的提成一起抹掉。不看开关：填过就是填过
   if (填过结算(p)) return 导入撤回填过结算话;
   return null;

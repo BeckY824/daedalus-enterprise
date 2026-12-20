@@ -17,7 +17,7 @@ import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
@@ -41,7 +41,7 @@ export type 画像回执项 = { 键: string; 名: string; 旧文: string; 新文
 export type 项目卡落库 =
   /** 推进：这张卡写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
   /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」）、项目沟通卡的卡点没发出去那句，卡上落印下面一行 */
-  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string }
+  | { ok: true; message: string; 撤销?: 项目卡撤销; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true; /** 服务端回话里的真实结果（已送市场复核 / 已判无效，这条线索结束）：卡上「已写入」那行取它，不取预告 */ 结果话?: string }
   | { ok: false; error: string };
 
 const 话 = (r: unknown, 兜底 = "没写成"): string =>
@@ -62,7 +62,8 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
 
   const done = await 分派(p, me, 选项);
   if (!done.ok) return done;
-  const summary = `确认 AI 建议：${描述项目卡(p)}`;
+  // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
+  const summary = `确认 AI 建议：${描述项目卡(p, done.成了话, true)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
   let 留痕成 = true;
   try {
@@ -74,10 +75,10 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   const 撤销 = 留痕成 ? done.撤销 : undefined;
   // 画像项：分派始终算出；原来只有可撤时才给卡片（卡上「退回」按钮凭它出），粘贴直写第二步要照实拼回执，带了来源就给
   const 给画像项 = done.画像项 && (撤销 || 选项?.来源);
-  return { ok: true, message: summary.replace("确认 AI 建议：", "已") + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}) };
+  return { ok: true, message: (done.成了话 ? summary.replace("确认 AI 建议：", "") : summary.replace("确认 AI 建议：", "已")) + (done.补话 ?? ""), ...(撤销 ? { 撤销 } : {}), ...(给画像项 ? { 画像项: done.画像项 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.提示 ? { 提示: done.提示 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}), ...(done.成了话 || p.kind === "project_node" ? { 结果话: summary.replace("确认 AI 建议：", "") } : {}) };
 }
 
-type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string } | { ok: false; error: string };
+type 分派结果 = { ok: true; 补话?: string; 撤销?: 项目卡撤销; 成了话?: string; /** 并进 ai_apply 留痕的 detail（补画像：旧值在这里，撤回凭它认） */ 留痕?: Record<string, unknown>; 画像项?: 画像回执项[]; 项目?: string; 推进?: string; 提示?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string };
 
 async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分派结果> {
   switch (p.kind) {
@@ -96,12 +97,13 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         categoryId = 类.id;
       }
       const 附 = { categoryId, 备注: p.原因 || null };
-      const 结 = 认.终止 ? await 终止项目进程(p.targetId, 附) : await 改项目节点(p.targetId, 认.到, 附, null, "首页AI");
+      const 结 = 认.终止 ? await 终止项目进程(p.targetId, 附) : await 改项目节点(p.targetId, 认.到, 附, null, "首页AI", p.签约日期 || undefined);
       if (!结.ok) return { ok: false, error: 话(结) };
       if ("变了" in 结 && 结.变了 === false) return { ok: false, error: "项目已经在这一步了，没有改动" };
       const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
-      return { ok: true, 项目: p.targetId, 补话: 推, ...(推进 ? { 推进 } : {}) };
+      const 成了话 = "成了话" in 结 && typeof 结.成了话 === "string" && 结.成了话 ? 结.成了话 : null;
+      return { ok: true, 项目: p.targetId, 补话: 推, ...(推进 ? { 推进 } : {}), ...(成了话 ? { 成了话 } : {}) };
     }
     case "project_followup": {
       const 项 = await prisma.project.findUnique({ where: { id: p.targetId }, select: { id: true, phase: true } });
@@ -127,7 +129,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 短话 = 短沟通话of(结)?.replace(/^已保存。/u, "");
       // 卡点没发出去那句卡上也说（原来只进 message，卡上看不见）：和短沟通那句同一行提示（落印下面 prop-done-hint）
       const 卡上提示 = [没发话, 短话].filter(Boolean).join("；");
-      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}) };
+      return { ok: true, 项目: p.targetId, 补话: 卡 + 没发 + (推进 ? `；${推进}` : "") + (短话 ? `；${短话}` : ""), ...(推进 ? { 推进: `${推进}（这张卡不能撤销，要退回去到项目页改进程）` } : {}), ...(卡上提示 ? { 提示: 卡上提示 } : {}), ...(未计入of(结) ? { 未计入: 未计入of(结) as string } : {}), ...("AI复核中" in 结 && 结.AI复核中 ? { AI复核中: true as const } : {}) };
     }
     case "blocker_resolve": {
       const 卡点 = await prisma.entBlocker.findUnique({ where: { id: p.targetId }, select: { projectId: true } });
@@ -177,7 +179,17 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
         const 错 = 话(结);
         return { ok: false, error: 错 === 无效要附件话 ? "这个无效原因要附件佐证：请到页面（项目详情 → 线索验证 → 判无效）上传客户终止凭证，或先补一条带附件的沟通" : 错 };
       }
-      return { ok: true, 项目: p.targetId };
+      // 初判判无效：回读写完的状态，回话写清是「已送复核」还是「已结束」（不沿用出卡时的预告）
+      let 补话: string | undefined;
+      if (p.步 === "初判" && p.判 === "无效") {
+        const 后 = await 看全部(() => Promise.all([
+          prisma.entLeadVerify.findUnique({ where: { projectId: p.targetId }, select: { pending: true } }),
+          prisma.project.findUnique({ where: { id: p.targetId }, select: { result: true } }),
+        ]));
+        const 待 = 后[0]?.pending;
+        补话 = 待 ? `；已送${待 === "总管理终判" ? "管理员最终确认" : 待}` : 后[1]?.result === "线索流失" ? "；已结束，这条线索结束" : undefined;
+      }
+      return { ok: true, 项目: p.targetId, ...(补话 ? { 补话 } : {}) };
     }
     case "contact_update": {
       const 人 = await prisma.contact.findFirst({

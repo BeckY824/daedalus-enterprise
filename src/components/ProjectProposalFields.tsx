@@ -76,6 +76,12 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               />
             </F>
           )}
+          {draft.要签约日期 && (
+            <F label="签约日期">
+              <DatePicker size="small" format="YYYY-MM-DD" aria-label="签约日期" placeholder="必填，不能是未来" disabledDate={(x) => x.isAfter(dayjs(), "day")} value={日(draft.签约日期 ?? "")} onChange={(d) => 设({ 签约日期: d ? d.format("YYYY-MM-DD") : "" })} />
+              {!draft.签约日期 && <span className="prop-f-warn" data-testid="prop-sign-date-miss">推进到订单要先填签约日期，填了才能确认</span>}
+            </F>
+          )}
           {!!draft.到?.result && (
             <F label="原因" block>
               <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 4 }} value={draft.原因} onChange={(e) => 设({ 原因: e.target.value })} />

@@ -46,7 +46,7 @@ describe("2-一-2d 底表", () => {
   it("按子渠道表：负责人 / 数字列写了最小宽，DataList 开缩列查询（1200 以上放不下就一起收窄，负责人不被推到钉住列底下）", () => {
     expect(视图).toMatch(/key: "channelOwnerName",[^\n]*最小宽: 104/);
     expect(视图).toContain('缩列查询="(min-width: 1200px)"');
-    expect(视图).toMatch(/title: "渠道", key: "name",[^\n]*最小宽: 156/);
+    expect(视图).toMatch(/title: "渠道", key: "name",[^\n]*最小宽: 判开 \? 140 : 156/);
   });
   it("页底避让 AI 浮球已有：正文底留 --ai-room，渠道页不在例外里", () => {
     const 坞 = 读("src/app/styles/11-ai-dock.css");
@@ -57,7 +57,8 @@ describe("2-一-2d 底表", () => {
 
 describe("分段名原生 title → antd Tooltip + scheme-c 白名单", () => {
   it("环形图例的分段名用 Tooltip，不再带原生 title", () => {
-    expect(面).toContain("<Tooltip title={s.名}><span className=\"chan-dash-ell\">{s.名}</span></Tooltip>");
+    expect(面).toContain("<SegName 名={s.名} />");
+    expect(面).toContain("<Tooltip title={截 ? 名 : null}>");
     expect(面).not.toContain("title={s.名}>{s.名}");
   });
   it("白名单里 ChannelDash.tsx 的数 = 现在的实数（收紧到底，不留空额）", () => {

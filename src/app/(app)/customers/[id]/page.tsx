@@ -1,4 +1,4 @@
-import "./detail-1210.css";
+import "./detail-1210.css"; import "../merge-soft.css";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 负责人显示名 } from "@/lib/pool";
@@ -20,12 +20,13 @@ import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
-import { 历史变更摘要, 客户页可看项目 } from "./history-data";
+import { 历史变更摘要, 客户页可看项目, 费用字段们of } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
 import DupeTrailCard from "./DupeTrailCard";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
 import { AI卡钮of } from "../../projects/[id]/ai-card-slot";
+import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -34,11 +35,12 @@ import { 项目详情字典们 } from "../../projects/[id]/load";
 import SameNumberBanner from "../../projects/[id]/SameNumberBanner";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
 import { 负责人候选 } from "@/lib/owners";
+import { 暂停置灰话们, 暂停可指定的人, 只留候选的暂停话, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
 import { 同线可选人 } from "@/lib/enterprise/owner-same-line-pick";
 import { 可选渠道 } from "@/lib/options";
 import { llmEnabled } from "@/lib/llm";
 import { 读最近背调 } from "@/lib/research/latest";
-import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, 联系方式脱敏, 在公海的客户们, 藏全部号 } from "@/lib/enterprise/phone-mask"; import { 仅市管建项目看得到的 } from "@/lib/enterprise/market-built-scope";
 import { 带币种, 签约金额, 签约币种, 签约合计 } from "@/lib/money-db";
 import { 客户来源线索 } from "@/lib/customer-lead-origin";
 import { 取档案 } from "@/lib/customer-extra-db";
@@ -70,7 +72,7 @@ import { 最近一条kind } from "@/lib/owner-log";
 import { 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 import { 驳回恢复申请 } from "@/app/(app)/notice-actions";
-import { 要按方向指定, 指定方向候选表 } from "@/lib/enterprise/assign-direction-pick";
+import { 要按方向指定, 指定方向候选表, 指定方向暂停灰显表 } from "@/lib/enterprise/assign-direction-pick";
 import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
 import { 附件个数, 联系人分类附件数 } from "@/lib/attachments";
@@ -85,7 +87,7 @@ import { 客户页沟通两样 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户显名, 抬头节点们, 只留看得见的项目名 } from "@/lib/enterprise/customer-title";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 显示用客户状态 } from "@/lib/enterprise/cust-status-auto-db";
-import { 读客户三态, 读冷项目 } from "@/lib/enterprise/tri-state-detail";
+import { 读客户三态, 读冷项目, 客户页要标冷 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
@@ -158,7 +160,8 @@ export default async function CustomerDetailPage({
     // 数据同正常分支（读项目区 已带 已并入 / 跨并待确认，只含我自己负责的项目），不多放客户信息
     if (受限.项目区.当前) {
       const 并 = 受限.项目区.当前.p.已并入 ?? null;
-      受限.项目区.已并入口 = <MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />;
+      const 冷卡 = await 冷三选一卡口(me, 受限.项目区.当前.p.id, 受限.项目区.当前.p.原因选项);
+      受限.项目区.已并入口 = <><MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />{冷卡}</>;
       受限.项目区.AI卡钮 = await AI卡钮of(受限.项目区.当前.AI卡入口, 受限.项目区.当前.p);
     }
     return <RestrictedCustomerDetail key={id} 数据={受限} />;
@@ -206,12 +209,12 @@ export default async function CustomerDetailPage({
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
   const [
-    号藏, users, channels, 挂来的, 另挂, 只项目几样,
+    号藏原, users, channels, 挂来的, 另挂, 只项目几样,
     sourceLead, aiEnabled, 已收藏, 换负责人记录, 旺旺们, 项目们, 占位, 参与项目们, 只读, 客户状态选项,
     联系人分类附件, 关联们, 号码种类, 分配方式选项, 客户类型选项, 规则, 联系人附件数,
     可改沟通, 可删沟通, 客户状态字典, 职务选项, 客户属性选项, 字典释义, 项目区,
     三态, 抬头节点, 沟通方式们, 发起主体们, 上次背调, 历史摘要, 疑似重复,
-    归属人们, 组织, 凭证们,
+    归属人们, 组织, 凭证们, 市管仅,
   ] = await Promise.all([
     // 演示区是公开的，同一份数据所有访客共用：号码一律打码。自己部署的实例不受影响——销售要照着这个号打电话。
     号码脱敏器(),
@@ -275,7 +278,7 @@ export default async function CustomerDetailPage({
     三态开
       ? Promise.all([读客户三态(me, customer), 项目区P]).then(async ([t, z]) => ({
           条: t?.条 ?? null,
-          冷: t?.活跃 && z ? await 读冷项目(z.页签们.map((x) => x.id)) : ({} as Record<string, number>),
+          冷: 客户页要标冷(t, customer.entClock?.state) && z ? await 读冷项目(z.页签们.map((x) => x.id)) : ({} as Record<string, number>),
         }))
       : null,
     // 页头抬头（11-17 客户抬头 PR-5，出口 2）：简称、全称、类型都空才要当前节点，一句（含公海项目、不按看的人算，U9）；别的不查。
@@ -289,9 +292,9 @@ export default async function CustomerDetailPage({
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
     企 ? 项目区P.then(async (z) => {
       // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
-      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, ids); }
+      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, [...await 能看钱的页签ids(me, ids)], await 费用字段们of(me)); }
       const 看 = await 客户页可看项目(me, customer.id);
-      return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id));
+      return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id), await 费用字段们of(me));
     }) : null,
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来
@@ -311,10 +314,10 @@ export default async function CustomerDetailPage({
           })
       : Promise.resolve({} as Record<string, { name: string; bizRole: string | null }>),
     企 ? 权限组织() : Promise.resolve(null),
-    凭证们P,
+    凭证们P, 企 ? 仅市管建项目看得到的(defaultClient, [customer.id]) : Promise.resolve(new Set<string>()),
   ]);
-  // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
-  const 在公海 = !!customer.pool;
+  const 在公海 = !!customer.pool; // 公海里的客户：联系方式在服务端打码，领回或分到自己名下才看全（E-628 三，lib/pool-phone-mask.ts）。管理角色也一样
+  const 号藏 = 市管仅.size ? 藏全部号 : 号藏原; // 只因市场下级建过项目才看得到的客户：号码一律藏，不管角色电话权限（T-0527）
   const 号 = 公海脱敏(号藏, 在公海);
   const 文字 = 公海脱敏文字(在公海);
   // 挂来的联系人（主客户是别家）：主客户在公海里，号码按公海打码，不因挂在这位名下就露出来
@@ -324,7 +327,9 @@ export default async function CustomerDetailPage({
   // 当前项目顶上「已并入 → 留下的项目」（第二批 2a）：当前有项目就摆一只（没并入时画空，撤回后结果写在原处）；点留下的项目切到它的页签
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
-    项目区.已并入口 = <MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />;
+    // 冷项目三选一卡（1213A-cold180）：开关关着 = null、不查库；到点才出，负责人能点、上级只读
+    const 冷卡 = await 冷三选一卡口(me, 项目区.当前.p.id, 项目区.当前.p.原因选项);
+    项目区.已并入口 = <><MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />{冷卡}</>;
     项目区.AI卡钮 = await AI卡钮of(项目区.当前.AI卡入口, 项目区.当前.p);
   }
   const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
@@ -394,7 +399,7 @@ export default async function CustomerDetailPage({
     ? await 要按方向指定(me, (await 权限组织())!, { id: customer.id, salesOwnerId: customer.salesOwnerId, bizLine: customer.bizLine, pool: null })
     : null;
   const 指定定向 = 定向项目
-    ? { 候选表: await 指定方向候选表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
+    ? { 候选表: await 指定方向候选表(await 读组织()), 暂停候选表: await 指定方向暂停灰显表(await 读组织()), 默认方向: await 客户默认分配方向(await 读组织(), customer.id, me.id, 定向项目) }
     : undefined;
   // 1212A-70c：转让框候选只列同线的人（服务端算好下发）
   const 转让同线 = 企 && !customer.pool ? await 同线可选人({ 客户: [customer.id] }) : undefined;
@@ -432,6 +437,7 @@ export default async function CustomerDetailPage({
       查重留痕={留痕卡 ? <DupeTrailCard 数据={留痕卡} /> : null}
       sourceLead={sourceLead}
       users={users}
+      暂停话们={企 ? 只留候选的暂停话(await 暂停置灰话们(), users) : undefined} 待退回异议人={企 ? await 手工退回放行们(me.id, { customerIds: [customer.id] }) : undefined}
       转让同线={转让同线}
       channels={channels}
       aiEnabled={aiEnabled}
@@ -457,6 +463,7 @@ export default async function CustomerDetailPage({
       // 分配方向的默认值（11-18）：客户区域 → 那条暂不分配项目的所在地 → 客户的号 → 我的事业部；框里可以改
       // 兼条线总管理 / 销售管理的不限（市场分配限指定，接手人按普通转让 P-转-01）
       自动指定候选={能自动分 && 市场分配限指定(await 读组织(), me.id) ? await 可指定的人(await 读组织()) : undefined}
+      自动暂停可指定={能自动分 && 市场分配限指定(await 读组织(), me.id) ? await 暂停可指定的人(await 读组织()) : undefined}
       自动分配方向={能自动分 ? await 客户默认分配方向(await 读组织(), customer.id, me.id, await 暂不分配项目of({ id: customer.id, salesOwnerId: customer.salesOwnerId!, bizLine: customer.bizLine })) : undefined}
       原负责人领不回={!!customer.pool && 拦原负责人() && (await 我放出去的公海客户([{ id: customer.id, 在公海: true, salesOwnerId: customer.salesOwnerId }], me.id)).length > 0}
       换负责人记录={换负责人记录}
@@ -593,7 +600,7 @@ export default async function CustomerDetailPage({
         done: t.done,
         ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}),
         // E-1005：客户负责人看得到同事名下的待办，只能看；不是客户负责人 / 系统管理员 / 本人名下的照旧
-        ...(企 && !待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 他人: true, 可操作: false, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}),
+        ...(企 ? { ...(t.ownerId !== me.id ? { 他人: true, 标签: (归属人们[t.ownerId]?.name ?? "同事") + "的待办" } : {}), ...(!待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false } : {}) } : {}),
         ...(企 && 在公海 && 待办可操作(t.ownerId, me.id, 我是系统管理员, 只动自己的) ? { 可操作: false, 标签: 公海事项锁话 } : {}),
       }))}
       plan={

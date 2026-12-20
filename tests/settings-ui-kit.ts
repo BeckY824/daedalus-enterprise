@@ -38,8 +38,9 @@ export async function 打包(entry: string): Promise<string> {
 }
 
 /** 开一页：挂好 globals.css 和设置页的样式、打好的包，调 window.__render(props) */
-export async function 开页(browser: Browser, bundle: string, props: unknown, width = 1366, query = ""): Promise<{ page: Page; errors: string[] }> {
+export async function 开页(browser: Browser, bundle: string, props: unknown, width = 1366, query = "", 先做?: (page: Page) => Promise<void>): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 860 } });
+  if (先做) await 先做(page); // 页面打开前要做的（比如 addInitScript 预置本地存储）
   page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -47,6 +48,7 @@ export async function 开页(browser: Browser, bundle: string, props: unknown, w
   await page.goto(`http://settings.test/settings${query}`);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings.css") });
+  await page.addStyleTag({ path: path.resolve("src/app/(app)/settings/settings-1214.css") }); // 页面里由 settings/page.tsx 引，这里照加
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), props);
   return { page, errors };

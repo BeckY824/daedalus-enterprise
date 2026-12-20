@@ -69,6 +69,9 @@ const 可写: Record<string, string[]> = {
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
   EntCommission: ["basePrice"],
   EntCommissionSplit: ["userId", "percent"],
+  // 自定义费用字段（1217A-187）：设置页 lib/project/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 lib/project/fee-values.ts 存项目费用值
+  EntCustomFeeField: ["name", "sortOrder", "enabled", "fillRoles", "viewRoles"],
+  EntProjectFeeValue: ["amount", "currency"],
   // 企业版线索有效性验证（2026-10-29，P12）：projects/actions.ts 的 线索初判 / 市场复核 / 销售终验 / 总管理终判 收的说明和无效原因
   EntLeadVerify: ["invalidReason", "verifyNote", "reviewNote", "disputeNote", "finalNote"],
   // 企业版项目回款（2026-10-31，迁移 100）：projects/payment-actions.ts 的 记回款（只加、删，不改）
@@ -132,6 +135,8 @@ const 可写: Record<string, string[]> = {
     // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/project/db.ts 改项目）
     "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
+    // 企业版签约日期（迁移 20261217010000，188 / 193）：详情就地改（存签约日期 → lib/project/sign-date-db.ts）、推进到订单的弹窗里一起填（改节点 选项.签约日期，lib/project/db.ts）
+    "signDate",
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
     // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
     "brokerFee", "otherFee",
@@ -189,6 +194,7 @@ const 派生: Record<string, Record<string, string>> = {
     byUserId: "点分配的那个人，当前登录账号",
     counted: "算不算进当月配额，按线索种类和设置算出来",
     month: "分配那一刻的年月，按业务钟算（企业版北京时间），每月清零靠它",
+    slot: "分配那一刻属于日常 / 夜间 / 休息日，按公司日历和免打扰设定现算后记下（assign-slot.ts），不让人填",
     projectId: "分的是哪个项目（企业版新线索=项目的线索阶段），从被分的那条项目上来",
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },
@@ -209,6 +215,9 @@ const 派生: Record<string, Record<string, string>> = {
     fixedRateBase: "赢单时设置里的底价比例",
     fixedRatePremium: "赢单时设置里的溢价比例",
     fixedTotal: "赢单时按上面几项算出来的实际提成",
+  },
+  EntProjectFeeValue: {
+    fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",
   },
   EntCommissionSplit: {
     projectId: "哪个项目；分配按项目整份存",
@@ -572,6 +581,9 @@ const 派生: Record<string, Record<string, string>> = {
     contactId: "挂在哪位联系人上（企业版传的时候定；线索转客户、并进老客户时补上）",
     projectId: "挂在哪个项目上（企业版项目详情页「附件」传的时候定，P11 迁移 086）",
     followUpId: "挂在哪条沟通记录上（企业版沟通弹窗传截图、录音时定，迁移 103），沟通删了这列也不清",
+    paymentId: "回款凭证挂在哪笔回款上（金额第二刀 A 单加列，B 单的上传入口写）；回款删了这列不清",
+    invoiceId: "发票附件挂在哪张发票上（同上）",
+    returnedAt: "凭证被财务退回的时刻，退回时系统写（金额第二刀 E-1300②）", returnedById: "退回的人，当前登录账号", returnReason: "退回原因，退回时必填",
     name: "原文件名，传的时候定（去掉路径和 Windows 不认的字符）",
     mime: "文件类型，传的时候定。决定能不能在页面里显示，不给改",
     size: "文件字节数，存文件时量出来",
@@ -673,7 +685,25 @@ const 派生: Record<string, Record<string, string>> = {
     fromUserId: "交出去的人，系统写", toUserId: "接过来的人，系统写", note: "返回看板的理由、解决结果等，跟着那一步写；只增不改",
   },
   EntFollowUpMeta: { followUpId: "哪条沟通，记的时候定", projectId: "挂在哪个项目，记的时候定", code: "FUL + 日期 + 当天流水，记的时候系统生成" },
-  EntProjectPayment: { projectId: "记在哪个项目的回款卡上，记的时候定", userId: "记这笔的人，当前登录账号" },
+  EntProjectPayment: {
+    projectId: "记在哪个项目的回款卡上，记的时候定", userId: "记这笔的人，当前登录账号",
+    fxRate: "汇率，按款到日取（lib/fx）或财务人工改，系统写（金额第二刀 A 单加列，B / C 单接入口）", fxRateDay: "实际取到汇率的那一天，系统写", fxSource: "汇率来源，系统写",
+    fxManual: "汇率是不是人工改过，改的时候系统写", fxManualReason: "人工改汇率的原因，改的时候必填",
+    confirmedById: "财务确认人，确认时当前登录账号", confirmedAt: "财务确认那一刻，系统写",
+    noProofKind: "没凭证确认时财务选的（现金 / 凭证后补），确认时写，撤销确认时清（金额第二刀 E-1300④）",
+  },
+  EntProjectContract: {
+    projectId: "挂哪个项目，建的时候定", contractNo: "合同号，建的时候填（可空）", kind: "主合同 / 补充协议，建的时候选", amount: "金额，补充协议可正可负，建的时候填",
+    currency: "币种，建的时候选", status: "生效 / 作废，作废时系统改", createdById: "谁建的，当前登录账号", voidedAt: "作废那一刻，系统写", voidedById: "谁作废的，当前登录账号",
+  },
+  EntProjectInvoice: {
+    projectId: "挂哪个项目，建的时候定", amount: "发票金额，可空（录不录金额待业务方定）", currency: "币种，建的时候选", invoiceDate: "开票日，建的时候填",
+    confirmedById: "财务确认人，确认时当前登录账号", confirmedAt: "财务确认那一刻，系统写", createdById: "谁建的，当前登录账号",
+    voidedAt: "作废那一刻，系统写（软作废，行和附件留着）", voidedById: "谁作废的，当前登录账号", voidReason: "作废原因，作废时必填",
+    invoiceNo: "发票号码，录 / 改发票时必填（规整后存）", orderCount: "这张票含几个订单，第一次录这个号码时声明，后面的订单抄首张", invoiceTotal: "整张票金额，同上声明、同上抄", noHead: "这个号码的首张标记，系统写（首张作废时系统提下一张）",
+  },
+  EntProjectFx: { projectId: "挂哪个项目，进订单时系统定", currency: "币种，进订单时按合同 / 结算币种系统写", rate: "汇率，自动取到或财务录", day: "进订单那天，系统写", rateDay: "实际取到的那天，系统写", source: "来源 auto / manual，系统写", manualReason: "手录 / 覆盖时填的原因，录汇率或填结算时写", confirmedById: "财务确认人，录汇率时当前登录账号", confirmedAt: "财务确认那一刻，系统写（撤销结算确认时清）" },
+  EntFxRate: { currency: "币种，取汇率时系统写", day: "请求的那一天，系统写", rate: "汇率，系统写", rateDay: "实际取到的那一天，系统写", source: "来源，系统写" },
   CustomerOwnerLog: {
     customerId: "哪位客户，换负责人时系统写", userId: "谁换的，系统写", at: "换的那一刻，系统写",
     fromOwnerId: "换之前的负责人（历史负责人），系统写", toOwnerId: "换之后的负责人，系统写",
@@ -727,6 +757,10 @@ const 派生: Record<string, Record<string, string>> = {
     day: "触发的那天，后续阶段凌晨扫系统写（第 1 阶段只建表）", userId: "被查的人，系统写", queries: "当天查询次数，系统数", hits: "当天撞上次数，系统数",
     notifiedTo: "通知发给谁，发通知时系统写", noticeAt: "发出的时刻，系统写",
   },
+  // 企业版功能使用计数（2026-12-15，1215A-15）：lib/enterprise/use-count.ts 系统写，没有哪一列是用户直接填的
+  EntUseCount: {
+    userId: "用的人，当前登录账号（服务端认，不收客户端传的）", feature: "功能名，必须在登记表 use-count-registry.ts 里", day: "北京自然日，系统算", n: "当天用了几次，系统累加",
+  },
   // 企业版客户终止凭证（2026-12-01，迁移 200，E-637）：上传接口和无效门槛系统写，没有哪一列是用户在表单里直接填的
   EntInvalidProof: {
     customerId: "凭证属于哪位客户，上传时系统取", projectId: "项目入口上传时的项目，系统取", attachmentId: "凭证文件的附件编号，上传时系统建",
@@ -760,13 +794,16 @@ const 派生: Record<string, Record<string, string>> = {
     termNote: "市场判定不合格 + 终止时的终止原因，建项目那一刻系统写",
   },
   EntProjectCold: {
-    projectId: "哪个项目，标冷时系统建", coldDay: "从哪天冷的，系统算", level: "提醒到第几级，发提醒时系统写",
+    projectId: "哪个项目，标冷时系统建", coldDay: "从哪天冷的，系统算", level: "提醒到第几级，发提醒时系统写", deferCount: "三选一选「继续跟」的次数，负责人选时系统写（迁移 20261214030000）", deferNext: "下一次三选一卡出现的没动静天数，负责人选「继续跟」时系统写（迁移 20261214030000）",
   },
   EntFollowUpFirstValid: {
     followUpId: "哪条沟通，存的时候无效、后来改成有效时系统建（迁移 132）", at: "改成有效的那一刻，系统写、之后不改",
   },
   EntFollowJudgeNote: {
     followUpId: "哪条沟通，保存时系统建（迁移 20261204110000）", ok: "算不算首条有效沟通，系统判", text: "沟通框下面那一行的字，系统写", reason: "不算时的一句原因，系统写", version: "按哪版门槛判的，系统写", at: "判出的那一刻，系统写",
+  },
+  EntFollowAiJudge: {
+    followUpId: "哪条沟通，规则判凑字 / 敷衍后系统复核时建（迁移 20261217020000）", status: "AI 复核结论：认真 / 不认真 / 未复核，系统写", hash: "复核时正文的指纹，系统写", model: "用的模型，系统写", note: "未复核时记「AI 未复核，按有效」，系统写", at: "复核的那一刻，系统写",
   },
   EntFollowUpInvalid: {
     followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",
@@ -1056,7 +1093,7 @@ const 已知缺口: Record<string, Record<string, string>> = {
     transcript: "PR4 腾讯云转写回来的全文，系统写", segments: "PR4 腾讯云转写回来的分段，系统写", speakers: "PR4 腾讯云转写认出的说话人数，系统写",
     engine: "PR4 提交转写时系统写用的哪个引擎", asrTaskId: "PR4 提交转写时系统写腾讯云任务号", asrSubmittedAt: "PR4 提交转写时系统写提交时刻",
     draftTitle: "PR5 AI 整理出的主题、确认框里改过的也存这里", draftBody: "PR5 AI 整理出的要点、确认框里改过的也存这里", error: "PR4 / PR5 转写或整理失败时系统写给人看的原因",
-    topicId: "PR5 确认发出时系统写对应的主题", remindedAt: "PR6 草稿到期前一天提醒时系统写", audioPurgedAt: "PR6 录音 180 天到期删音频时系统写",
+    topicId: "PR5 确认发出时系统写对应的主题", remindedAt: "PR6 草稿到期前一天提醒时系统写", audioPurgedAt: "PR6 录音 180 天到期删音频时系统写", recToken: "1213A 第六轮：开录 / 接着录时客户端生成的幂等号，系统写，不让人填",
   },
   EntMember: {
     userId: "设置里的组织架构页在下一个 PR 才有写入口", deptId: "设置里的组织架构页在下一个 PR 才有写入口", bizRole: "设置里的组织架构页在下一个 PR 才有写入口",

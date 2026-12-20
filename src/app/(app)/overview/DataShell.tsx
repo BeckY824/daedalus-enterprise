@@ -169,7 +169,7 @@ export default function DataShell({
 
   return (
     <>
-      <PageHead title={项目 ? "复盘" : "数据"} subtitle={项目 ? "项目现状与复盘" : `业务现状与${签约叫(b)}复盘`} />
+      <PageHead 条线范围={项目} title={项目 ? "复盘" : "数据"} subtitle={项目 ? "项目现状与复盘" : `业务现状与${签约叫(b)}复盘`} />
       {页签 ? (
         <>
           <Tabs

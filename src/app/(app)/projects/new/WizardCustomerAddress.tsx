@@ -6,6 +6,7 @@
  * 写法照新建客户页（CustomerForm 地址那几格）：国家能选能填、空着或是中国摆省、国外只摆城市；存的时候走 saveCustomer 企业资料 → 规整地址，
  * 分配方向（客户区域 → 项目所在地 → 电话 → 本人事业部）先看这几格。单独成一个文件，不碰 CustomerForm
  */
+import { 置顶 } from "@/lib/enterprise/recent-pick";
 import { AutoComplete, Input } from "antd";
 import { 地址国家选项, 地址国家过滤, 国内摆法 } from "@/components/AddressInput";
 import { 国内叫法, 地址叫法, 地址每格上限, type 客户地址 } from "@/lib/enterprise/customer-v2";
@@ -20,7 +21,7 @@ export function 向导客户地址值(a: Partial<向导客户地址> | null | un
   return { addrCountry: 国, addrProvince: 国内摆法(国) ? 省 : null, addrCity: 市 };
 }
 
-export default function WizardCustomerAddress({ value, onChange }: { value: Partial<向导客户地址> | undefined; onChange: (v: 向导客户地址) => void }) {
+export default function WizardCustomerAddress({ value, onChange, 常用国家 }: { value: Partial<向导客户地址> | undefined; onChange: (v: 向导客户地址) => void; /** 本人最近用过的前 3 个国家，置顶（不预填，T-0280） */ 常用国家?: string[] }) {
   const 现 = { addrCountry: value?.addrCountry ?? null, addrProvince: value?.addrProvince ?? null, addrCity: value?.addrCity ?? null };
   const 国内 = 国内摆法(现.addrCountry);
   const 改 = (k: keyof 向导客户地址, v: string | undefined) => onChange({ ...现, [k]: v ? v : null });
@@ -34,7 +35,7 @@ export default function WizardCustomerAddress({ value, onChange }: { value: Part
           allowClear
           placeholder={国内叫法}
           value={现.addrCountry ?? undefined}
-          options={地址国家选项}
+          options={置顶(地址国家选项, 常用国家, "最近用过")}
           filterOption={(输入, o) => 地址国家过滤(输入, o as { value?: unknown } | undefined)}
           onChange={(v?: string) => 改("addrCountry", v)}
         />

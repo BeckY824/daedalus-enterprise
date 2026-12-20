@@ -129,6 +129,20 @@ describe("批量：500 位只发几句，不逐位查库", () => {
     expect((await prisma.$transaction((tx) => 重算客户分配(tx, [丙]))).map((x) => x.新)).toEqual(["自动分配"]);
   });
 
+  it("1213A-small9：现值已是「公海捞取」但没标记的，系统写公海捞取顺手补标记（不回原值）；已有别的标记不盖；写过的再来一次什么都不动", async () => {
+    const 读锁 = async (id: string) => (await prisma.customer.findUniqueOrThrow({ where: { id }, select: { assignLock: true } })).assignLock;
+    const 甲 = await 客户("公海捞取"); // 老数据：值对、没标记
+    expect(await 读锁(甲)).toBeNull();
+    expect(await prisma.$transaction((tx) => 写公海捞取(tx, 甲))).toBeUndefined(); // 没改分配方式，没有「原值」可还
+    expect(await 现值(甲)).toBe("公海捞取");
+    expect(await 读锁(甲)).toBe("公海捞取");
+    const 乙 = await 客户("公海捞取", 人工锁定);
+    await prisma.$transaction((tx) => 写公海捞取(tx, 乙));
+    expect(await 读锁(乙)).toBe(人工锁定);
+    await prisma.$transaction((tx) => 写公海捞取(tx, 甲));
+    expect(await 读锁(甲)).toBe("公海捞取");
+  });
+
   it("导入一趟里碰过的客户先登记、一趟写完统一重算一次（中途不算）", async () => {
     const 甲 = await 客户(null); const 乙 = await 客户(null);
     await prisma.$transaction(async (tx) => {
@@ -244,7 +258,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
 
   it("改项目分配方式的几处都接了（分配线索 / 公海领旧项目 / 撤销自动分配 / 落新客户分配）", () => {
     expect(读("leads/assign-actions.ts")).toMatch(/改方式\) await 项目变了\(/);
-    expect(读("customers/pool-actions.ts")).toMatch(/assignMode: a\.way \} \}\);\s*\n\s*await 项目变了\(/);
+    expect(读("customers/pool-actions.ts")).toMatch(/改项目分配方式\(tx, a\.me, id, a\.way, "领取"\);[^\n]*\n\s*await 项目变了\(/);
     expect(读("enterprise/auto-assign-undo.ts")).toMatch(/还了\.count\) await 项目变了\(/);
     expect(读("project/new-cust-assign.ts")).toMatch(/await 项目变了\(tx, \[x\.customerId\]\)/);
   });
@@ -262,7 +276,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
 
   it("不改的入口还是原样：销售自己建档记个人自持（E-1230 六.4）、公海捞取照写、页面人工改照锁", () => {
     expect(读("customers/actions.ts")).toMatch(/if \(记自持\) await 补客户分配\(tx, created\.id, 客户分配序号\.个人自持\)/);
-    expect(读("customers/pool-actions.ts")).toMatch(/await 写公海捞取\(tx, id\)/);
+    expect(读("customers/pool-actions.ts")).toMatch(/await 写公海捞取\(tx, id, \{/);
     expect(读("customers/actions.ts")).toMatch(/人工改分配方式的锁\(/);
   });
 
@@ -273,7 +287,7 @@ describe("守门：入口都调了 项目变了 / 重算客户分配", () => {
       "app/(app)/customers/actions.ts", "app/(app)/customers/query.ts", "app/(app)/projects/new/ProjectWizard.tsx", "lib/agent/query.ts", "lib/concurrency.ts",
       "lib/enterprise-import/apply.ts", "lib/enterprise-import/clean.ts", "lib/enterprise-import/mapping.ts", "lib/enterprise-import/revert.ts", "lib/enterprise-import/types.ts",
       "lib/enterprise/assign-derive.ts", "lib/enterprise/assign-lock.ts", "lib/enterprise/assign-write.ts", "lib/enterprise/customer-assign-way.ts", "lib/enterprise/customer-merge.ts",
-      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts",
+      "lib/enterprise/dict-kinds.ts", "lib/enterprise/dict.ts", "lib/enterprise/list-cols-table.ts", "lib/project/db.ts", "lib/project/new-cust-assign.ts", "lib/project/required-fill.ts", "lib/project/required.ts",
       "lib/team-scope.ts", // 兼教练建项目那笔事务放行「按项目重算」这一格，只认字段名、不读值
     ]);
   });

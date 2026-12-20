@@ -145,6 +145,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
             }}
             options={候选.map((c) => ({ value: c.id, label: c.附注 ? `${c.name}（${c.附注}）` : c.name }))}
             aria-label="挑一位要关联的客户"
+            classNames={{ popup: { root: "rec-link-pop" } }}
           />
           <Input size="small" value={说明} maxLength={关联说明上限} placeholder="一句话说明关系（选填），如 同一集团" onChange={(e) => set说明(e.target.value)} aria-label="关系说明" />
           <Space size={6}>

@@ -9,10 +9,11 @@
 import type { Prisma } from "@/generated/prisma";
 import { getSetting } from "@/lib/settings";
 import { 不进统计, 仅记录用的, 历史分析的, 并条件 } from "@/lib/project/system-created";
+import { 企业版 as 版本开着 } from "./switch";
 import { 待认领条件 } from "@/lib/project/pending-claim";
-import { 统计起算key, 起算时刻, 起算条件 } from "./stats-start-pure";
+import { 统计起算key, 起算时刻, 起算条件, 投入起算条件 } from "./stats-start-pure";
 
-export { 统计起算key, 统计起算参数, 带统计起算, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
+export { 投入起算条件, 统计起算key, 统计起算参数, 带统计起算, 起算时刻, 起算在今天之后, 起算条件 } from "./stats-start-pure";
 
 /** 现在设的起算日（北京日期）；没设 / 存的不对 = null（不启用） */
 export async function 读统计起算日(): Promise<string | null> {
@@ -20,8 +21,31 @@ export async function 读统计起算日(): Promise<string | null> {
   return typeof v === "string" && 起算时刻(v) ? v : null;
 }
 
+/** 起算日这一套只在企业版有（设置页试算等入口先判它） */
+export const 起算功能开着 = (): boolean => 版本开着();
+
+export async function 投入起算条件读(): Promise<{ date: { gte: Date } } | undefined> {
+  // 起算日只在企业版生效；不是企业版不截
+  return 版本开着() ? 投入起算条件(await 读统计起算日()) : undefined;
+}
+
+/** 同一个起算条件，给客户表用（客户按建档日 createdAt 截，228）；没设 / 不是企业版 = undefined */
+export async function 统计起算客户条件(): Promise<Prisma.CustomerWhereInput | undefined> {
+  return (await 统计起算条件()) as Prisma.CustomerWhereInput | undefined;
+}
+
+/**
+ * 沟通数的起算条件，全系统一份（264-3）：挂了项目的沟通按项目建档日，没挂项目的按客户建档日。
+ * 「沟通」「有效沟通」页签、首页 AI 沟通数、个人回顾、有效沟通一档（含超时转走）都用它；没设 = undefined
+ */
+export async function 统计起算沟通条件(): Promise<Prisma.FollowUpWhereInput | undefined> {
+  const [项目, 客户] = await Promise.all([统计起算条件(), 统计起算客户条件()]);
+  if (!项目 || !客户) return undefined;
+  return { OR: [{ projectNode: { is: { project: 项目 } } }, { projectNode: { is: null }, customer: 客户 }] };
+}
+
 export async function 统计起算条件(): Promise<Prisma.ProjectWhereInput | undefined> {
-  return 起算条件(await 读统计起算日());
+  return 版本开着() ? 起算条件(await 读统计起算日()) : undefined;
 }
 
 /**

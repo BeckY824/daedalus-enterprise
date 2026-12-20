@@ -5,11 +5,16 @@
  */
 import { 全进程上下文 } from "@/lib/process-als";
 
-const 上下文 = 全进程上下文<true>("统计按未收窄范围算");
+const 上下文 = 全进程上下文<boolean>("统计按未收窄范围算");
 
 /** 这一段里的查询按「没设名单」的范围算（只放开教练名单这一道，别的限定不动） */
 export function 统计按未收窄范围算<T>(fn: () => Promise<T>): Promise<T> {
   return 上下文.run(true, async () => await fn());
+}
+
+/** 在 统计按未收窄范围算 里临时回到「按名单收窄」算：首页「3 天内回公海」卡数的是客户，点进去的客户列表按名单收窄，卡要和列表条数一致（1215A-16，总控口径） */
+export function 按名单收窄算<T>(fn: () => Promise<T>): Promise<T> {
+  return 上下文.run(false, async () => await fn());
 }
 
 /** 现在是不是在 统计按未收窄范围算 里 */

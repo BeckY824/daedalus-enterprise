@@ -57,6 +57,12 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   script_library: 值(undefined, undefined, undefined), // 话术库：新功能，不入包
   recording_star: 值(undefined, undefined, undefined), // 录音加精：新功能，不入包
   finance_mgmt: 值(undefined, undefined, undefined), // 财务管理：新功能，客户亲手开，不入包
+  multi_contract: 值(undefined, undefined, undefined), // 多合同：新功能，随财务管理，客户亲手开，不入包
+  invoice_ocr: 值(undefined, undefined, undefined), // 发票自动识别：新功能，随财务管理，客户亲手开，不入包
+  payment_fx: 值(undefined, undefined, undefined), // 回款汇率：新功能，随财务管理，客户亲手开，不入包
+  attach_usage: 值(undefined, undefined, undefined), // 附件占比：新功能，系统管理员只读统计，不入包
+  onboarding_guide: 值(undefined, undefined, undefined), // 场景引导：新功能，客户亲手开，不入包
+  dedup_trace_card: 值(undefined, undefined, undefined), // 查重留痕卡：新功能，客户亲手开，不入包
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 

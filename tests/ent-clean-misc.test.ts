@@ -63,7 +63,7 @@ describe("B1 渠道页（2026-10-29 渠道改版后）", () => {
     const s = await 读("src/app/(app)/channels/page.tsx");
     expect(s).not.toContain("buildReferralRadar");
     expect(s).not.toContain("radar");
-    expect(s).toContain('import { 读渠道分期统计, 取渠道底 } from "@/lib/enterprise/channel-stats-db";');
+    expect(s).toContain('import { 读渠道分期统计, 取渠道底, 读客户数们 } from "@/lib/enterprise/channel-stats-db";');
     // 11-18 提速：项目、投入、名单落点只读一趟（取渠道底），列表统计和看板共用
     expect(s).toContain("const 底 = 取渠道底(渠道ids, me);");
     expect(s).toContain("读渠道分期统计(统计渠道们, new Date(), 区间, me, 底)");

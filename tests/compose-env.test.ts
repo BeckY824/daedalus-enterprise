@@ -21,6 +21,8 @@ const 不用进容器: Record<string, string> = {
   ENT_LICENSE_PATH: "企业版 systemd 部署用，不走 compose；不配走默认位置",
   // 导入每趟写多久（2026-10-21 上万条导入）：只给测试调短用，不配就是 2 秒
   IMPORT_SEGMENT_MS: "测试调短每趟时长用，不配走默认 2 秒",
+  // 发票 PDF 解析线程的路径（lib/invoice-ocr/pdf.ts）：只给用例 / 排查指到别处
+  INVOICE_PDF_WORKER: "用例 / 排查用，不配走默认 ocr-server/pdf-worker.mjs",
   // 桌面端壳（desktop/main.js）起本地服务时传的，托管版没有这回事
   DESKTOP_LOCAL: "桌面端壳传",
   CRM_DATA_DIR: "桌面端壳传",
@@ -53,6 +55,10 @@ const 不用进容器: Record<string, string> = {
   CRM_NAV_PREWARM: "左栏空闲预热的范围：不设就是全部预热（现状），单核服务器上才需要收窄；不走容器（lib/nav-prewarm.ts）",
   NEXT_PHASE: "Next 构建时自己设的阶段标记，只用来认出构建期预渲染（那时 antd 样式照旧内联），不是部署要配的变量（components/AntdRegistry.tsx）",
   CRM_ANTD_CSS_DIR: "antd 样式外链的落盘目录，不设就用系统临时目录；私有部署的服务用了私有临时目录（重启即清）时才需要另指一个留得住的位置（lib/antd-css-disk.ts）",
+  ENT_FEISHU_BOT_APP_ID: "企业版收微信聊天的飞书机器人（乙应用）的App ID：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
+  ENT_FEISHU_BOT_APP_SECRET: "企业版收微信聊天的飞书机器人（乙应用）的App Secret：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
+  ENT_FEISHU_BOT_ENCRYPT_KEY: "企业版收微信聊天的飞书机器人（乙应用）的Encrypt Key：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
+  ENT_FEISHU_BOT_VERIFICATION_TOKEN: "企业版收微信聊天的飞书机器人（乙应用）的Verification Token：企业版 c2 用 run.sh 起进程、不走 compose，由部署手册写在服务器的环境文件里（feishu-bot.ts）；部署包不映射，凭据不进 compose",
   ENT_FEISHU_RATE: "飞书推送每个进程每秒上限，默认 4（lib/enterprise/feishu-queue.ts）；企业版 c2 用 run.sh 起进程、不走 compose，平时不用设，只在要临时调限速时手动 export",
   CRM_ENT_VIEW_AS: "切换视图（以某人的视角查看）的关闭开关：企业版默认有这个功能，只有设成 0 才关；平时不用设，企业版部署包故意不映射（lib/enterprise/view-as.ts）",
   NEXT_RUNTIME: "Next 自己设的（nodejs / edge），不是我们配的",

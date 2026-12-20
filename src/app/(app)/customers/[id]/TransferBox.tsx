@@ -13,6 +13,7 @@ import { 指定选项 } from "@/lib/enterprise/designate-options";
 import { useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
+import { hasVisibleText } from "@/lib/form-validation";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -49,7 +50,7 @@ export default function TransferBox({
   /** 1212A-70c：同线筛完没有可选的人时写的原因（「没有外贸线的可选同事」） */
   无候选话?: string | null;
   /** 市场成员转暂不分配的客户（P-转-26）：指定分配也按方向挑人。候选表 = 每个方向能接的人（已叠参与正常），默认方向同自动那份 */
-  定向?: { 候选表: 指定候选表; 默认方向: 分配方向 };
+  定向?: { 候选表: 指定候选表; 暂停候选表?: 指定候选表; 默认方向: 分配方向 };
   /** 1212A-70ui：这位客户自己标的业务线（内贸 / 外贸；没标 = null）。手选方向和它相反的那条线不能选，写明原因（服务端同样拒） */
   标签线?: 线 | null;
   要申请: boolean;
@@ -65,6 +66,7 @@ export default function TransferBox({
     默认方向?: 分配方向 | null;
     /** 选「指定分配」时接手人下拉只列这些人（参与状态正常，审核 11-18 追加；服务端 市场分配指定挡 同口径）；没给 = 不筛 */
     可指定?: string[];
+    暂停可指定?: string[];
   };
   onClose: () => void;
 }) {
@@ -94,12 +96,12 @@ export default function TransferBox({
   }
   const 自动中 = !!自动 && 法 === "自动";
   /** 市场分配（摆了「指定 / 自动」）选指定：只列能被指定的；普通转让照旧 */
-  const 列的人 = 自动 ? 指定选项(候选, 自动.可指定, null, 谁) : 候选;
+  const 列的人 = 自动 ? 指定选项(候选, 自动.可指定, null, 谁, 自动.暂停可指定) : 候选;
   /** 指定分配也定方向（P-转-26）：这次按哪条线挑人；判不出 = null（两条线都列） */
   const 定向中 = !自动中 && !!定向;
   const 限 = 方向限制({ 内贸: 标签线 === "内贸" ? 1 : 0, 外贸: 标签线 === "外贸" ? 1 : 0 });
   const 指定线 = 定向中 ? 限.唯一线 ?? 向 ?? 定向!.默认方向.线 : null;
-  const 可挑 = 定向中 ? new Set(按方向挑(定向!.候选表, 指定线)) : null;
+  const 可挑 = 定向中 ? new Set([...按方向挑(定向!.候选表, 指定线), ...(定向!.暂停候选表 ? 按方向挑(定向!.暂停候选表, 指定线) : [])]) : null;
   const 列的候选 = 可挑 ? 列的人.filter((o) => 可挑.has(o.value)) : 列的人;
 
   useEffect(() => {
@@ -116,14 +118,14 @@ export default function TransferBox({
     return () => { 作废 = true; };
   }, [open, 自动中, 自动预览, 自动]);
 
-  const 原因齐 = !选 || 选 !== 其他项 || !!写.trim();
+  const 原因齐 = !选 || 选 !== 其他项 || hasVisibleText(写);
   // 预览取失败：不知道是不是上级直转，原因框照样摆出来先要填（负责人本人转时服务端不看这句），不等服务端回「请写原因」
   const 没取到 = !!预览 && 预览.谁 === 谁 && !!预览.没取到;
   const 要说明 = !自动中 && !!谁 && !!预览 && 预览.谁 === 谁 && (!!预览.原?.要说明 || 没取到);
   const 说明预览: 转走项目预览 | null | undefined = 没取到 ? { 项目数: 0, 项目: [], 要说明: true } : 预览?.原;
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
-  const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || !!说明.trim());
+  const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
@@ -193,7 +195,6 @@ export default function TransferBox({
               <div className="cd-transfer-v" data-testid="transfer-no-candidate"><span className="cd-transfer-mut">{无候选话}</span></div>
             ) : (
             <Select
-              autoFocus
               showSearch
               optionFilterProp="label"
               placeholder="选接手人"

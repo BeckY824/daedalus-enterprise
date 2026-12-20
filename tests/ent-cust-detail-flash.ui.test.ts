@@ -1,7 +1,7 @@
 /**
  * PR8 新建弹窗落到客户页（?project=<新项目>）：那颗项目卡亮 2 秒（PR7b 做）。
  *   进页面时地址带的那个亮，别的不亮；2 秒后自己收；只有一个项目时那张卡也亮
- *   只动透明度（叠一层 ::after），减弱动态下也照样只是淡入淡出，不缩放不位移
+ *   1214A：只留类名、不再画光圈（切换条上没有蓝框）
  * 12-07 二轮：项目切换条（圆角胶囊，没有「更多」下拉）：项目多了横向滚动，点哪颗 replace 到 ?project=<点的那个>、不滚动；只有一个项目也是一颗胶囊
  */
 import { 读全局样式 } from "./css-read";
@@ -50,8 +50,10 @@ it("?project=p2：那颗亮、别的不亮，2 秒后收", async () => {
     expect(await page.locator(".cd-pj-flash").count()).toBe(1);
     expect(await page.locator('[role=tab][href*="p2"]').getAttribute("class")).toContain("cd-pj-flash");
     expect(await page.locator('[role=tab][href*="p1"]').getAttribute("class")).not.toContain("cd-pj-flash");
-    // 光圈在 ::after 上、亮着时不透明
-    await expect.poll(() => page.locator(".cd-pj-flash").evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+    // 1214A：落地不再画光圈 / 蓝框：没有 ::after，也没有 outline / 影
+    const 样 = await page.locator(".cd-pj-flash").evaluate((el) => { const c = getComputedStyle(el), a = getComputedStyle(el, "::after"); return { 后: a.content, 轮廓: c.outlineStyle, 影: c.boxShadow }; });
+    expect(样.后).toBe("none");
+    expect(样.轮廓).toBe("none");
     await page.waitForTimeout(2200);
     expect(await page.locator(".cd-pj-flash").count()).toBe(0);
     expect(errors).toEqual([]);
@@ -63,19 +65,6 @@ it("只有一个项目：那张卡也亮；地址不带 project 不亮", async (
   try { expect(await 一.page.locator(".cd-pj-pill.cd-pj-flash").count()).toBe(1); } finally { await 一.page.close(); }
   const 二 = await 开("", { 个数: 2, 当前: "p1" });
   try { expect(await 二.page.locator(".cd-pj-flash").count()).toBe(0); } finally { await 二.page.close(); }
-});
-
-it("减弱动态：只淡（过渡、动画都只碰透明度，不缩放不位移）", async () => {
-  const { page, errors } = await 开("?project=p2", { 个数: 2, 当前: "p2" }, "reduce");
-  try {
-    const 样 = await page.locator(".cd-pj-flash").evaluate((el) => {
-      const s = getComputedStyle(el, "::after");
-      return { 过渡: s.transitionProperty, 变形: s.transform };
-    });
-    expect(样.过渡).toBe("opacity");
-    expect(样.变形).toBe("none");
-    expect(errors).toEqual([]);
-  } finally { await page.close(); }
 });
 
 it("页内落地（客户页「新增项目」建好换到 ?project=新项目&landed=1，原型 cr.submit）：组件不重挂也亮那颗；切页签（不带 landed）不亮", async () => {

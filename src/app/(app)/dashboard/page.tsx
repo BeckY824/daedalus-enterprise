@@ -7,7 +7,8 @@ import { 公海超时收回 } from "@/lib/project/db";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 唯一负责人, 负责人候选 } from "@/lib/owners";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
-import { dayjs, 成员选项 } from "@/lib/utils";
+import { dayjs, 成员选项, 带暂停 } from "@/lib/utils";
+import { 暂停置灰话们除 } from "@/lib/enterprise/leave-manual-assign";
 import { getBusiness } from "@/lib/business";
 import { statusLabel, 外贸订单 } from "@/lib/business-config";
 import { loadWatchlistPage } from "@/lib/sentinel-data";
@@ -17,6 +18,7 @@ import { 读对话 } from "./threads";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒 } from "@/lib/reminders-db";
+import { 今天要跟句 } from "@/lib/follow-sentence";
 import { multiTenant } from "@/lib/tenant/context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 自定产品名 } from "@/lib/enterprise/brand";
@@ -53,7 +55,7 @@ const 去导入 = async (user: { id: string; role: string }) => 企业版() && !
 const 业务员示例: Suggestion[] = [
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
   { label: "帮我记一条：…", question: "帮我记一条：", kind: "fill" },
-  { label: "哪些项目 3 天内回公海", question: "我手上哪些项目 3 天内回公海", kind: "fill" },
+  { label: "我的客户 3 天内回公海", question: "我有几个客户 3 天内回公海", kind: "fill" },
 ];
 /** 渠道运营：看渠道和自己分出去的线索，不出现「回公海」（那是销售的事）；文案里不放任何真实号码、名字 */
 const 渠运示例: Suggestion[] = [
@@ -64,7 +66,7 @@ const 渠运示例: Suggestion[] = [
 const 管理员示例: Suggestion[] = [
   { label: "这个月各渠道新增多少", question: "这个月各渠道新增多少", kind: "fill" },
   { label: "今天该跟谁", question: "今天该跟谁", kind: "fill" },
-  { label: "哪些项目 3 天内回公海", question: "哪些项目 3 天内回公海", kind: "fill" },
+  { label: "团队哪些客户 3 天内回公海", question: "团队哪些客户 3 天内回公海", kind: "fill" },
 ];
 /** 首页「有 N 条新线索」：企业版只用项目数线索阶段的项目（和 /leads 同一张表），其余照旧数 Lead 表 */
 const 数线索 = (只用项目: boolean) => (只用项目 ? 数新线索() : prisma.lead.count());
@@ -155,9 +157,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       企 ? 新建分配方式数据(user) : null,
     ]);
     const 不能新建话 = 被新建限角色拦(user, await 权限组织()) ? 角色不能新建话 : null;
+    // 卡上负责人下拉把暂停接收的人置灰写原因（T-0384；自己不灰）
+    const 暂停话们 = 企 ? await 暂停置灰话们除(user.id) : {};
     const 新线索企业格 = 候选 && 分配
       ? {
-          成员: 候选.some((u) => u.id === user.id) ? 成员选项(候选) : [...成员选项(候选), { value: user.id, label: user.name }],
+          成员: 候选.some((u) => u.id === user.id) ? 成员选项(带暂停(候选, 暂停话们)) : [...成员选项(带暂停(候选, 暂停话们)), { value: user.id, label: user.name }],
           分配方式们: 分配.分配方式们,
           默认分配方式: 分配.默认分配方式,
           是销售: 分配.是销售,
@@ -165,8 +169,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
           本人线: 分配.本人线,
           // 指定给自己 = 记在自己名下（服务端不查参与状态），也列
           可指定: [...分配.可指定, user.id],
-          // 市场判定（E-951）：开关开着的市场成员才有，卡上多摆「这条合不合格」
-          ...(分配.市场判定 ? { 市场判定: true } : {}),
+          暂停可指定: 分配.暂停可指定,
+          // 市场判定（E-951）：开关开着的市场成员才有，卡上分配方式多摆「终止」（不再摆合不合格，Even 12-18）；带上我的 id 好折算「指定给自己」
+          ...(分配.市场判定 ? { 市场判定: true, 我id: user.id } : {}),
           // 新建客户限角色开着、角色不够：新线索卡不让确认（1212A-71）
           ...(不能新建话 ? { 不能新建: 不能新建话 } : {}),
         }
@@ -228,14 +233,12 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   const 就我一个人 = (await 唯一负责人()) !== null;
   const parts: string[] = [];
-  const 今天要跟 = 要跟.逾期 + 要跟.今天;
   const 没做完 = myPlans + 没做完的待办;
   parts.push(
-    今天要跟 > 0
-      ? `今天要跟 ${今天要跟} 条${要跟.逾期 ? `（${要跟.逾期} 条已逾期）` : ""}`
-      : 没做完 > 0
+    今天要跟句(要跟) ??
+      (没做完 > 0
         ? `有 ${没做完} 条没做完的计划和待办`
-        : "今天没有要跟的",
+        : "今天没有要跟的"),
   );
   if (mine.total > 0) parts.push(`${mine.total} 位${b.customer}正在被遗忘`);
   if (myLast?.customer) parts.push(`上次跟的是${公海名打码(客户显名(myLast.customer), !!myLast.customer.pool)}`);

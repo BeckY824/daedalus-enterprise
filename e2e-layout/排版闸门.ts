@@ -97,7 +97,7 @@ export async function 关掉弹窗(page: Page, 等 = 0) {
 }
 
 /** 新库第一次进主界面会在页面出来之后自己弹「已更新到 …」：等一下，弹了就关（点过一次服务端记住，后面不再弹） */
-async function 去(page: Page, 址: string, 摆: 摆法, 存?: Record<string, string>, 饼?: Record<string, string>) {
+export async function 去(page: Page, 址: string, 摆: 摆法, 存?: Record<string, string>, 饼?: Record<string, string>) {
   if (饼) await page.context().addCookies(Object.entries(饼).map(([name, value]) => ({ name, value, url: new URL(page.url()).origin })));
   if (存) {
     await page.evaluate((kv) => {

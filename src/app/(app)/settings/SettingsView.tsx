@@ -1,5 +1,6 @@
 "use client";
 
+import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
 import { 同名带邮箱 } from "@/lib/utils";
 
@@ -47,7 +48,7 @@ import type { BusinessConfig } from "@/lib/business-config";
 import type { AiUsage } from "@/lib/ai-usage";
 import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
-import { 搜设置, 只个人可见段, 设置项们, 注册表按id, type 搜到项 } from "@/lib/enterprise/settings-registry";
+import { 搜设置, 只个人可见段, 设置项们, 注册表按id, 栏别名, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
 import AttachUsageTab from "./AttachUsageTab";
 import type { 查附件占比 } from "./attach-usage-actions";
@@ -164,7 +165,7 @@ export default function SettingsView({
   合并台账 = null,
   附件占比 = null,
   只个人 = false,
-  销管看日志 = false,
+  销管看日志 = false, 日志更早 = null,
   拦截记录 = null,
   客户回收 = null,
   线索配额 = null,
@@ -227,7 +228,7 @@ export default function SettingsView({
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
   /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
-  销管看日志?: boolean;
+  销管看日志?: boolean; 日志更早?: { at: string; id: string } | null; // 日志更早：费用字段改动还有更早的，最老一条已显示的 at / id（AuditFeeMore 往前取）
   拦截记录?: 拦截记录行[] | null;
   /** 企业版项目模式多一栏「客户回收」（客户三态的开关、天数、占位词，C16）；null = 不摆 */
   客户回收?: 客户回收设置 | null;
@@ -296,7 +297,7 @@ export default function SettingsView({
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
     ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []),
-    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
+    { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 更早={日志更早} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡
     ...(企业版 && isAdmin && !只读 && 场景包 ? [{ key: "scene", label: "场景包", children: (
@@ -338,7 +339,7 @@ export default function SettingsView({
    * 命中具体某张卡（词）就在段挂好后找到那张卡、滚到、亮 1.5 秒；命中整栏、回车时段标题亮一下。
    */
   function 跳到(key: string, o: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean } = {}) {
-    if (!段们.includes(key)) return;
+    if (!段们.includes(key)) return; if (o.平滑) 记一次使用("settings-nav");
     set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
     set选组(段组(key));
     set高亮(key);
@@ -517,7 +518,7 @@ export default function SettingsView({
       if (栏 && 栏 !== 写明的栏) { 我写的栏.current = 写明的栏; return; }
     }
     const 点 = 落点(写明的栏, 段们, 身份 === "系统管理员");
-    const 落 = 点?.段 ?? null;
+    const 落 = 点?.段 ?? (点?.只开关 ? 注册表按id.get("org.switch.market_judge")?.段 ?? null : null); // 旧链接 ?tab=switches 无段：落到功能开关卡所在段
     我写的栏.current = 写明的栏;
     // 旧链接 ?tab=switches：开关总览已并入搜索框「只看开关」，打开筛选
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -535,8 +536,8 @@ export default function SettingsView({
     // URL 变了要切组、滚到对应段并挂载它：这是在把外部（地址栏）状态同步进页面，必须在 effect 里
     // 只写了组 key：切到那一组，停在页顶
     if (点 && !点.段) set选组(点.组);
-    // 旧链接 ?tab=switches：落到成员与部门后定位到「功能开关」卡（第一个开关），不停在段顶
-    if (落) 跳到(落, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
+    // 旧链接 ?tab=switches：落点只给了组、没给段，落到成员与部门的 org 段并定位到「功能开关」卡（第一个开关），不停在页顶（T-0162）
+    const 滚到 = 落 ?? (点?.只开关 && 段们.includes("org") ? "org" : null); if (滚到) 跳到(滚到, 点?.只开关 ? { 锚: "org.switch.market_judge", 闪: true } : {});
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [写明的栏]);
 
@@ -562,7 +563,7 @@ export default function SettingsView({
   const 搜着 = !!词 || 只开关;
   const 项命中 = 搜着 ? 搜设置(词, new Set(段们), { 企业版, 只读, 只开关, 财务管理开, 生效能力: 生效能力 ? new Set(生效能力) : undefined }).sort((a, b) => 段们.indexOf(a.段) - 段们.indexOf(b.段)) : [];
   /** 整栏命中（页签名、说明）：没有具体项时也给一条 */
-  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}`.toLowerCase().includes(词)) : [];
+  const 栏命中 = 词 && !只开关 ? 目录.filter((x) => `${x.label}${x.说明}${x.key}${栏别名[x.key] ?? ""}`.toLowerCase().includes(词)) : [];
   const 搜到的 = 搜着 ? 目录.filter((x) => 栏命中.includes(x) || 项命中.some((h) => h.段 === x.key)) : 目录;
   const 子名 = (k: string) => { const h = 项命中.find((y) => y.段 === k); return h ? (h.命中 === "别名" ? h.项.别名.find((a) => a.toLowerCase().includes(词)) ?? h.项.名 : h.项.名) : ""; };
   const 栏名 = (k: string) => 目录.find((x) => x.key === k)?.label ?? k;
@@ -602,11 +603,11 @@ export default function SettingsView({
               // 回车直达第一个结果：命中具体那一项滚到那张卡、卡亮一下；命中整栏回到正文顶、正文亮一下
               if (e.key === "Enter" && 搜着) { if (项命中[0]) 搜着去项(项命中[0]); else if (栏命中[0]) 搜着去(栏命中[0], true); }
             }}
-            placeholder="搜一项设置，比如「公海」「分配」"
+            placeholder="搜索设置项…"
             aria-label="搜索设置"
           />
           {/* 筛选：只留开关类的项（各栏里能拨的开关）；没写词时列出全部开关，点结果直达那张卡 */}
-          <button type="button" className={`set-nav-i set-nav-chip${只开关 ? " on" : ""}`} aria-pressed={只开关} data-testid="set-only-switch" onClick={() => set只开关((v) => !v)}>只看开关</button>
+          <label className="set-only-row"><span>只看开关</span><button type="button" role="switch" className="set-mini-sw" aria-checked={只开关} aria-label="只看开关" data-testid="set-only-switch" onClick={() => set只开关((v) => !v)} /></label>
           {搜着 && 项命中.length === 0 && 栏命中.length === 0 && <div className="set-nav-empty">暂无此设置</div>}
           {项命中.slice(0, 60).map((h) => (
             <button key={h.项.id} type="button" className="set-nav-i set-nav-item" data-set-hit={h.项.id} onClick={() => 搜着去项(h)}>
@@ -621,7 +622,7 @@ export default function SettingsView({
                 <button
                   type="button"
                   id={`set-grp-${组key}`}
-                  className={`set-nav-i set-nav-grp${组key === 当前组 ? " on" : ""}`}
+                  className="set-nav-i set-nav-grp"
                   aria-current={组key === 当前组 ? "true" : undefined}
                   onClick={() => { const 首 = 组内段(组key)[0]; if (首 && 去(首.key)) window.scrollTo?.({ top: 0 }); }}
                 >

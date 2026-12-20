@@ -30,12 +30,18 @@ import { accessibleWorkspacesFor } from "@/lib/tenant/workspace-access";
 import { llmEnabled, listModelOptions } from "@/lib/llm";
 import { 读AI计次, 不计次 } from "@/lib/ai-meter";
 import { AiMeterProvider } from "@/components/AiCost";
+import { ReceiveOffProvider } from "@/components/ReceiveOffNotice";
+import { 自建会被拦, 自建提前话 } from "@/lib/enterprise/receive-create-ui";
 import { 记下分机留存起 } from "@/lib/phone-dedupe";
 import { ShortcutProvider } from "@/components/Shortcut";
 import { 背调有入口 } from "@/lib/research/channel";
 import { 能首页背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 条线的线 } from "@/lib/enterprise/line-viewer";
+import { 条线范围Provider } from "@/lib/line-scope-client";
+import { 列表默认列Provider } from "@/lib/list-cols-client";
+import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -53,6 +59,7 @@ import { 读引导事实, 读引导状态 } from "@/lib/enterprise/guide";
 import { 引导身份of } from "@/lib/enterprise/guide-who";
 import { 遥测开着 } from "@/lib/telemetry/store";
 import { 本次构建号 } from "@/lib/build-id";
+import { PageOpenCount } from "@/components/UseCount";
 
 export default async function AppLayout({
   children,
@@ -187,12 +194,22 @@ export default async function AppLayout({
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
   const 企项目 = 企业版() && business.projectMode === true;
+  // 页头只读徽章「当前范围：某业务线」（T-0275）：业务角色是条线总管理、又挂了业务线的人才有；用上面本来就读的组织，不加查询
+  const 条线名 = await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null));
+  // 管理员设的列表默认显示列（1214A）：走设置缓存，没人设过 = {}（不读组织、不加查询）；读不出来按没设（列表照旧）
+  const 列表默认列 = await 我的列表默认列(user.id).catch((e: unknown) => {
+    unstable_rethrow(e);
+    return {} as Record<string, string[]>;
+  });
   return (
     <ShortcutProvider mac={/Macintosh|Mac OS|iPhone|iPad/.test(ua)}>
     <BusinessProvider value={business} timeZone={businessTimeZone()}>
       {/* 反馈：托管版和桌面端有我们这个云可发，自部署的开源版没有，按钮改去 GitHub issues；企业版不放反馈键 */}
       <AiMeterProvider 初值={AI计次}>
+      <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id} 话={await 自建提前话(user.id)}>
       <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
+      <条线范围Provider value={条线名}>
+      <列表默认列Provider value={列表默认列}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -230,6 +247,8 @@ export default async function AppLayout({
       >
         {children}
       </AppShell>
+      </列表默认列Provider>
+      </条线范围Provider>
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
       <TruncTip />
@@ -241,9 +260,12 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}
+      {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
       </ResearchEntryProvider>
+      </ReceiveOffProvider>
       </AiMeterProvider>
     </BusinessProvider>
     </ShortcutProvider>

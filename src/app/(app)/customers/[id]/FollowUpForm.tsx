@@ -7,7 +7,8 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { 是逾期 } from "@/lib/overdue";
 import { 滚法 } from "@/lib/reduced-motion";
-import { requiredText } from "@/lib/form-validation";
+import { requiredText, 没填好话, 是没填好话, 跳到第一处 } from "@/lib/form-validation";
+import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -45,6 +46,8 @@ import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } from "@/lib/enterprise/same-number-mark";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
+import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
+import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
@@ -140,6 +143,19 @@ type Extras = {
  * 跟进表单。两处用：记录页（给了 customerId 和他的联系人、商机）和跟进页页头的「记录跟进」
  * （都不给，第一格挑人，挑中后联系人、商机、到期计划从 CustomerPick 取回来）。只有一份。
  */
+/** 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前）；对不上的写在按钮上方一行，原因的话不改 */
+const 沟通字段对照: 字段对照 = [
+  [/下一步时间/, ["下一步时间"]],
+  [/下一步/, ["下一步"]],
+  [/发生时间/, ["occurredAt"]],
+  [/标题/, ["title"]],
+  [/联系人/, ["contactId"]],
+  [/商机/, ["opportunityId"]],
+  [/发起主体/, ["initiator"]],
+  [/项目/, ["projectId"]],
+  [/沟通内容|太短|内容/, ["content"]],
+];
+
 export default function FollowUpForm({
   open,
   onClose,
@@ -238,6 +254,8 @@ export default function FollowUpForm({
   const projectId = Form.useWatch("projectId", form) as string | undefined;
   const 沟通时刻 = Form.useWatch("occurredAt", form) as ReturnType<typeof dayjs> | undefined;
   const 下一步时刻 = Form.useWatch("下一步时间", form) as ReturnType<typeof dayjs> | null | undefined;
+  /** 顺便排下次跟进（T-0283）：只在没有项目的客户模式摆；项目模式的「下一步 + 下一步时间」就是项目下一步（T-0563），不重复摆 */
+  const 顺排选值 = Form.useWatch("顺排选", form) as 顺排选 | undefined;
   /*
     选了关联项目（10-30 P0-3）：和项目详情「记一条沟通」走同一条路（记项目沟通Action）——
     要写下一步，阶段记在项目现在的阶段上（11-05 起不再问客户明确回复了吗）。能不能走这条路问服务端（项目沟通须知，只读）：
@@ -267,7 +285,9 @@ export default function FollowUpForm({
   const 收错 = useRef<(() => void) | null>(null);
   /** 上一次没保存上的原因：本人限时改被拒的那几句（过了 30 分钟、客户进了公海、挂的项目记不了沟通）改哪格都改不好，改格不收（11-26 审查） */
   const 上次没成 = useRef<string | null>(null);
-  const 改了收错 = () => { if (!改格不收(上次没成.current)) 收错.current?.(); };
+  /** 服务端拒绝（太短、版本、联系人不属于这位客户……）：对得上哪一格写在那格下面，对不上写在按钮上方一行，保存键的字不变（1215A-25） */
+  const 拒 = useFormReject(form, 沟通字段对照);
+  const 改了收错 = () => { if (!改格不收(上次没成.current)) { 收错.current?.(); 拒.清(); } };
   /**
    * 被拒之后这条再也改不成了（同项目页 EditFollowModal，11-26 审查）：过了 30 分钟（框里换成「已经超过…已清掉」、草稿清掉、之后不再存）、
    * 客户进了公海、挂的项目记不了沟通——保存灰掉、原因留在框里，不然点了只会再被拒一次
@@ -588,6 +608,7 @@ export default function FollowUpForm({
     if (不能改) return { ok: false, error: 不能改 };
     set存着(true);
     上次没成.current = null;
+    拒.清();
     try {
       const r = await onOk();
       if (!r.ok) {
@@ -604,13 +625,14 @@ export default function FollowUpForm({
           // 原因只写在表单下方（下面 csq-err），保存键上不再浮同一句（SaveButton 原因在别处）
           return { ok: false, error: 锁 };
         }
+        拒.落(r.error);
       }
       return r;
     } catch (error) {
-      if (!error || typeof error !== "object" || !("errorFields" in error)) return { ok: false, error: 动作出错话(error, "保存失败，请刷新确认结果后重试") };
+      if (!error || typeof error !== "object" || !("errorFields" in error)) { const 话 = 动作出错话(error, "保存失败，请刷新确认结果后重试"); 拒.落(话); return { ok: false, error: 话 }; }
       // 收起来的「更多」里有格子没过（比如发生时间）：展开让人看到
       if (收起 && (error as { errorFields: { name: (string | number)[] }[] }).errorFields.some((e) => !主区格.has(String(e.name[0])))) set更多开(true);
-      return { ok: false, error: "有几项没填好，看标红的" };
+      跳到第一处(form)(error); return { ok: false, error: 没填好话 }; // 红字在格下、焦点落第一处错格，按钮回原样（T-0273）
     } finally {
       set存着(false);
     }
@@ -624,6 +646,11 @@ export default function FollowUpForm({
     // 沟通必须挂项目（11-17）：没项目先不发，服务端也拦；框不关、写好的内容留着
     if (没项目 && 要挂项目的类型(v.type)) return { ok: false, error: 没项目说法 };
     if (项目模式 && 须知 && v.projectId) return 售后模式 ? 记售后回访(v, 谁, 要收口) : 记到项目(v, 谁, 要收口);
+    // 顺便排下次跟进：选了就和这条沟通同一个事务落计划（附带.plan），没填好先在保存键上说，框不关
+    const 顺排 = !record?.id && !只读 && !projects && 要挂项目的类型(v.type)
+      ? 顺排附带({ 选: v.顺排选, 自定义日: v.顺排日 ? v.顺排日.format("YYYY-MM-DD") : null, 主题: v.顺排主题, 方式: 有WhatsApp ? "WhatsApp" : "电话沟通" }, new Date())
+      : ({ ok: true, plan: null } as const);
+    if (!顺排.ok) return { ok: false, error: 顺排.error };
     const res = await saveFollowUp({
       id: record?.id,
       版本: record?.id ? record.updatedAt : null,
@@ -647,7 +674,8 @@ export default function FollowUpForm({
       ...(!record?.id && 附件们.length ? { 附件摘要: 附件of(附件们) } : {}),
       ...(!record?.id ? { 附带: {
         tasks: 只读 ? [] : extras?.tasks.filter((t) => t.checked).map(({ title, dueAt }) => ({ title, dueAt })) ?? [],
-        plan: !只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null,
+        // 手排的「下次跟进」优先于 AI 拆出来的那一条（附带只有一个计划位）
+        plan: 顺排.plan ?? (!只读 && extras?.plan?.checked ? { subject: extras.plan.subject, plannedAt: extras.plan.plannedAt, method: extras.plan.method } : null),
         完成计划: 只读 ? undefined : 要收口?.id,
       } } : {}),
     });
@@ -663,7 +691,7 @@ export default function FollowUpForm({
     const 话们: { 话: string; 错?: boolean }[] = [];
     // 客户三态（C12）：新记的这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(res);
-    提醒未计入(res);
+    提醒未计入(res, undefined, v.content);
     if (短) 话们.push({ 话: 短 });
     // 客户上记的沟通顺带把名下项目按必填推了一格（saveFollowUp → 客户存了推项目）：说推了哪个、推到哪（不悄悄推，11-20）
     const 推 = 自动推进话of(res);
@@ -733,7 +761,7 @@ export default function FollowUpForm({
     resetAi();
     守.存好了();
     const 短 = 短沟通话of(res);
-    提醒未计入(res);
+    提醒未计入(res, undefined, v.content);
     if (短) 话们.push({ 话: 短 });
     if ("下次计划id" in res && res.下次计划id && 下次) 话们.push({ 话: `下次回访排在 ${下次.format("M 月 D 日")}` });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(res.id); 完成了计划(要收口, true); };
@@ -802,7 +830,7 @@ export default function FollowUpForm({
     if (推话) 话们.push({ 话: 推话 });
     // 客户三态（C12）：这条不算有效沟通，另给一句轻提示（照常保存，不拦）
     const 短 = 短沟通话of(r);
-    提醒未计入(r);
+    提醒未计入(r, undefined, v.content);
     if (短) 话们.push({ 话: 短 });
     if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
     else {
@@ -939,8 +967,9 @@ export default function FollowUpForm({
       footer={停下看 ? [
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
+        拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 因 === 锁话.current}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
       width={640}
       destroyOnHidden
@@ -988,7 +1017,7 @@ export default function FollowUpForm({
               </Col>
             )}
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1149,7 +1178,7 @@ export default function FollowUpForm({
               </Form.Item>
             </Col>
             <Col span={24}>
-              <Form.Item name="content" label="沟通内容" rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
+              <Form.Item name="content" className="draft-tag-item" label={<>沟通内容{守.标}</>} rules={内容可空 ? [] : [requiredText("请填写沟通内容")]} extra={内容提示}>
                 <Input.TextArea rows={4} placeholder="记录沟通要点、客户反馈、下一步动作…" />
               </Form.Item>
             </Col>
@@ -1215,6 +1244,9 @@ export default function FollowUpForm({
                 </Form.Item>
               </Col>
             )}
+            {!record?.id && !只读 && !projects && 要挂项目的类型(type) && (
+              <Col span={24}><顺排下次跟进 form={form} 选={顺排选值} 改了={() => { 改了收错(); 记改(); }} /></Col>
+            )}
           </Row>
         )}
       </Form>
@@ -1248,12 +1280,7 @@ export default function FollowUpForm({
               </Checkbox>
             ))}
             {extras.plan && (
-              <Checkbox
-                checked={extras.plan.checked}
-                onChange={(e) => setExtras({ ...extras, plan: { ...extras.plan!, checked: e.target.checked } })}
-              >
-                同时创建下次跟进计划：{extras.plan.subject} · {fmtDateTime(extras.plan.plannedAt)} · {extras.plan.method}
-              </Checkbox>
+              <AI计划行 plan={extras.plan} 手排了={顺排选值 != null} onChange={(v) => setExtras({ ...extras, plan: { ...extras.plan!, checked: v } })} />
             )}
             {suggestions.length > 0 && (
               <Typography.Text type="secondary" style={{ fontSize: 12 }}>

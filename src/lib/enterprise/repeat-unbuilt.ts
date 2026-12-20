@@ -18,6 +18,7 @@
  * 不补建：原因必填，标「已关闭」，通知市场同事。客户中途进了公海：进公海那一刻自动关（unbuilt-record.ts 待补建进公海关）；点的时候才发现在公海也就地关。
  * 并发：两个人同时点同一条，事务里重读这一条、还是「待补建」才往下写（SQLite 写事务独占，后进来的读到已处理），只成一次，后到的回「已被处理」。
  */
+import { 当前时段 } from "./assign-slot";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
@@ -339,6 +340,8 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
     const 月 = 候?.月 ?? 月份();
     const 跳过 = new Set(候?.底.不参与 ?? []);
     let 底 = 候?.底 ?? null;
+    // 分配这一刻的时段（assign-slot.ts）：自动分配用挑人那份底子的，指定分配（没有底子）按此刻；事务外读好
+    const 外时段 = await 当前时段();
     let 重挑 = 0;
     let 撞号 = 0;
     let 结果: { id: string; 名: string; 补发: boolean } | null = null;
@@ -377,7 +380,7 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
           if (法 === "自动分配") await 换人定线(tx, { 项目: [id] }, { 操作人: me.id, 接手人, 自动: true, 方向: 线 }, { org, 设: 线设! });
           else await 写流转线(tx, 线!, { 项目: [id] });
           const 记 = await tx.entLeadAssign.create({
-            data: { projectId: id, toUserId: 接手人, fromUserId: 交的人, byUserId: me.id, line: 线, kind: "营销", counted: 算数 && !补位id, month: 月, way },
+            data: { projectId: id, toUserId: 接手人, fromUserId: 交的人, byUserId: me.id, line: 线, kind: "营销", counted: 算数 && !补位id, month: 月, way, slot: 底?.时段 ?? 外时段 },
             select: { id: true },
           });
           if (补位id && !(await 用掉补位(tx, 补位id, 记.id, id))) throw new 查重领取换人(false);

@@ -1,4 +1,7 @@
-import { 复盘在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import type { Prisma } from "@/generated/prisma";
+import { 复盘在跟口径, 统计起算条件, 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+import { 换合同合计 } from "./contracts-db";
+import { 多合同开着 } from "./contracts-switch";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { prisma } from "@/lib/prisma";
 import { 未分类原因名 } from "@/lib/project/blocker-rules";
@@ -21,6 +24,7 @@ import { 待认领条件 } from "./pending-claim";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 回款汇率开着 } from "./payment-fx-switch";
 type 谁 = { id: string; role: string };
 import {
   负责人条件, 回收条们, 按负责人数, 按节点数, 排卡点分布, 排客户分布, 算回款, 预警最多, 缺沟通最多,
@@ -53,7 +57,8 @@ async function 将回公海of内(范围: 范围, 今: Date = new Date(), 我?: �
   if (!粗) return { 提醒: 回收条们(规则, 字典, new Map()), 预警: [] };
   const 人 = 负责人条件(范围);
   // 没填业务线的按负责人的线算天数（同首页卡、项目列表；审核 11-18 统计 P2-1）
-  const [查到, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
+  const 起算 = await 统计起算条件();
+  const [查到, 成员] = await Promise.all([prisma.project.findMany({ where: { AND: [粗, ...(人 ? [人] : []), ...(起算 ? [起算] : [])] }, select: 算超时要的 }).then((x) => 补回收起点留痕(x, prisma, 今)), 超时成员线(规则)]);
   const 们 = 查到
     .map((p) => ({ p, 日: 项目回收日(规则, p, 成员) }))
     .filter((x): x is { p: typeof x.p; 日: string } => !!x.日 && 即将逾期(x.日, 今))
@@ -72,7 +77,8 @@ async function 缺沟通of内(范围: 范围, 我?: 谁): Promise<缺沟通> {
   const 人 = 负责人条件(范围);
   // 只认现负责人记的沟通（同首页卡，home-cards.ts 现负责人没记过沟通）：这一圈负责人；不限 = 在推项目的全部负责人
   const 负责人们 = await 暂未跟进负责人们(范围 === undefined ? undefined : typeof 范围 === "string" ? [范围] : 范围);
-  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(企业版()), new Date(), 负责人们), ...(人 ? [人] : [])] };
+  const 起算 = await 统计起算条件();
+  const where = { AND: [首页卡条件("no-follow", 规则, 字典of(企业版()), new Date(), 负责人们), ...(人 ? [人] : []), ...(起算 ? [起算] : [])] };
   const [总数, 们] = await Promise.all([
     prisma.project.count({ where }),
     prisma.project.findMany({
@@ -101,7 +107,9 @@ const 直达 = <T extends { id: string }>(我: 谁 | undefined, 行们: T[]): Pr
 export async function 卡点分布of(me: 谁): Promise<卡点分布> {
   const 范围 = await 卡点看板范围(me);
   if (!范围) return { 总数: 0, 按主体: [], 按状态: [] };
-  const where = { AND: [范围, { status: { not: "已解决" } }] };
+  const 起算 = await 统计起算条件();
+  // 卡点挂在项目上：按项目建档日截（228）；没设 = 条件不变
+  const where = { AND: [范围, { status: { not: "已解决" } }, ...(起算 ? [{ project: 起算 }] : [])] };
   return 看全部(async () => {
     const [原因数, 未分类数, 状态们] = await Promise.all([
       prisma.entBlockerReasonLink.groupBy({ by: ["reasonId"], where: { blocker: where }, _count: { _all: true } }),
@@ -120,9 +128,12 @@ export async function 卡点分布of(me: 谁): Promise<卡点分布> {
 
 /** 客户分布：这一圈负责的客户（按客户负责人；不含公海，回收站的由软删统一滤掉），按国家、按业务线各一次 groupBy */
 export async function 客户分布of(范围: 范围): Promise<客户分布> {
-  const where = {
+  const 起算 = await 统计起算客户条件();
+  const where: Prisma.CustomerWhereInput = {
     pool: { is: null },
     ...(范围 === undefined ? {} : { salesOwnerId: typeof 范围 === "string" ? 范围 : { in: [...范围] } }),
+    // 客户按建档日截（228）；没设 = 不加这一项
+    ...(起算 ?? {}),
   };
   const [国家们, 线们] = await Promise.all([
     prisma.customer.groupBy({ by: ["addrCountry"], where, _count: { _all: true } }),
@@ -144,8 +155,10 @@ export async function 复盘概况of(
   const 人 = 负责人条件(范围);
   // 统计起算日（T-0220）：建档在起算日前的不进在跟 / 待认领 / 回款；没设 = 不加条件
   const 起算 = await 统计起算条件();
+  // 金额第二刀 C：「财务管理」开着，回款按各笔款到日汇率折本位币（只在本位币是 CNY 时）；关着一字不差
+  const 折算 = 回款汇率开着() && 本位币 === "CNY";
   const 圈 = (w: object) => ({ AND: [w, ...(人 ? [人] : []), ...(起算 ? [起算] : [])] });
-  const [在跟, 待认领, 计数, 分布, 钱们, 回公海, 规则] = await Promise.all([
+  const [在跟, 待认领, 计数, 分布, 钱们原, 回公海, 规则] = await Promise.all([
     // 在跟：仅记录用的（X-147，还停在潜客培育）不算在推、不数；历史分析回填的照旧算（这一格从来就数它们，口径不跟着改）
     // 待认领（pending-claim.ts，E-564）不算在跟，下一行单列
     prisma.project.count({ where: 圈(复盘在跟口径().在跟) }),
@@ -153,16 +166,18 @@ export async function 复盘概况of(
     复盘待办计数(范围, now),
     卡点分布of(me),
     prisma.project.findMany({
-      where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }] }),
-      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true } } },
+      where: 圈({ pooledAt: null, OR: [{ contractAmount: { gt: 0 } }, { entPayments: { some: {} } }, ...(多合同开着() ? [{ entContracts: { some: { status: "生效" } } }] : [])] }),
+      select: { id: true, contractAmount: true, contractCurrency: true, currency: true, result: true, entPayments: { select: { currency: true, amount: true, ...(折算 ? { fxRate: true } : {}) } } },
     }),
     将回公海of(范围, now.toDate(), me),
     生效组织规则(),
   ]);
   // E-1266：市场管理 / 渠道运营看的人：公海里的（本查询已排除）、下级建别人负责的项目，合同和回款不计入已回款 / 待回款
   const 名单 = await 新增金额遮名单(me);
+  // 多合同开着时合同金额取合计（关着原样返回、不查库）；读合同金额清单第 5 项
+  const 钱们 = await 换合同合计(钱们原);
   const 遮们 = 名单.size ? await 展开金额遮(名单, 钱们.map((r) => r.id)) : null;
-  const 回款 = 算回款(遮们 ? 钱们.filter((r) => !遮们.has(r.id)) : 钱们, 本位币);
+  const 回款 = 算回款(遮们 ? 钱们.filter((r) => !遮们.has(r.id)) : 钱们, 本位币, 折算);
   return {
     概况: {
       在跟,
@@ -172,6 +187,7 @@ export async function 复盘概况of(
       已回款: 回款.已回款,
       待回款: 回款.待回款,
       外币项目: 回款.外币项目,
+      ...(折算 ? { 回款折算: true as const, 无率笔数: 回款.无率笔数 ?? 0 } : {}),
       将回公海: 规则.超时回收.开 ? 回公海.提醒.总数 : null,
     },
     预警: 回公海.预警,
@@ -197,7 +213,12 @@ async function 超时未跟项目of内(范围: 范围): Promise<超时未跟行[
   const ids = 候选.map((x) => x.ownerId);
   // 批量判（公共查询只跑一次，不再逐人并发各发一轮）
   const [叫, 各人] = await Promise.all([叫们(ids), 我超时未跟进们(ids)]);
-  return ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+  const 行们 = ids.flatMap((id) => [...(各人.get(id) ?? [])].map((r) => ({ id: r.id, 名: r.name, 负责人id: id, 负责人: 叫.get(id) ?? "—", 回复时间: r.replyEndAt ?? r.replyStartAt, 按分配: r.按分配, 分配于: r.分配于 })));
+  // 统计起算日（E-1372）：按项目建档日过滤最后的结果行，列上的数 = 点开的行数；没设 = 原样
+  const 起算 = await 统计起算条件();
+  if (!起算 || !行们.length) return 行们;
+  const 留 = new Set((await 分段查(行们.map((r) => r.id), (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 起算] }, select: { id: true } }))).map((x) => x.id));
+  return 行们.filter((r) => 留.has(r.id));
 }
 
 /**

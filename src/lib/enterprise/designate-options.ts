@@ -18,14 +18,29 @@ export function 方向可指定(可指定: readonly string[] | null | undefined,
   return (可指定 ?? [...向]).filter((id) => 向.has(id));
 }
 
-export function 指定选项(全部: readonly 选项[], 可指定: readonly string[] | null | undefined, 我id?: string | null, 现值?: string | null): 选项[] {
+export function 指定选项(全部: readonly 选项[], 可指定: readonly string[] | null | undefined, 我id?: string | null, 现值?: string | null, 暂停可指定?: readonly string[] | null): 选项[] {
   if (!可指定) return [...全部];
   const 能 = new Set(可指定);
   if (我id) 能.add(我id);
-  const 出: 选项[] = 全部.filter((o) => 能.has(o.value));
-  if (现值 && !能.has(现值)) {
+  // 被管理员暂停接收的人（成员选项 已把他置灰、原因写在名字后面）不进「可指定」名单，但要照列、灰着写原因，不能让他凭空消失（T-0384）
+  // 灰着露的只限「除了暂停其余都合格」（服务端给的 暂停可指定，调用方已按方向 / 线过滤）：别的角色、别的线的暂停同事不露
+  const 灰 = new Set(暂停可指定 ?? []);
+  const 出: 选项[] = 全部.filter((o) => 能.has(o.value) || (o.disabled && 灰.has(o.value)));
+  if (现值 && !出.some((o) => o.value === 现值)) {
     const 原 = 全部.find((o) => o.value === 现值);
     if (原) 出.push({ value: 原.value, label: `${原.label}（不能被指定）`, disabled: true });
   }
   return 出;
+}
+
+/**
+ * 手工退回放开暂停灰（1215A-06c）：勾 / 打开的这些对象，每一个都在「待手工退回」给同一位异议人（手拨暂停）时，才把这位从暂停话里去掉；
+ * 有一个对不上（别的异议人、异议已结、不是待退回的）= 照灰。待退回 = 服务端给的 对象 id → 异议人们（只含系统管理员操作、手拨暂停的）
+ */
+export function 手工退回放灰(话们: Record<string, string> | undefined, 待退回: Record<string, readonly string[]> | undefined, 对象们: readonly string[]): Record<string, string> | undefined {
+  if (!话们 || !待退回 || !对象们.length) return 话们;
+  let 共 = new Set(待退回[对象们[0]] ?? []);
+  for (const id of 对象们.slice(1)) { const 有 = new Set(待退回[id] ?? []); 共 = new Set([...共].filter((x) => 有.has(x))); }
+  if (!共.size) return 话们;
+  return Object.fromEntries(Object.entries(话们).filter(([id]) => !共.has(id)));
 }

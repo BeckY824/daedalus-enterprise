@@ -34,7 +34,9 @@ it("/drop 只出现在取消 / 太短、补段被拒、（丢或存 里 drop 分
   expect(各).not.toContain("别处");
   expect(各).toEqual(expect.arrayContaining(["取消太短", "补段被拒"]));
   // 飞书录出错、开录抛错：调用点都带队列已传片数走 丢或存
-  expect(源).toMatch(/await 丢或存\(id, x\.队列\.状态\(\)\.已传片\)/);
-  expect(源).toMatch(/await 丢或存\(id, 队列\.状态\(\)\.已传片\)/);
-  expect(源).toContain("丢段怎么办(已传片)");
+  // 守：两处调用点仍然带「队列已传片数」走 丢或存（已传的不丢）；第三个参数是这一次录音的幂等号，让服务端认得是同一次
+  expect(源).toMatch(/await 丢或存\(id, x\.队列\.状态\(\)\.已传片, x\.令牌\)/);
+  expect(源).toMatch(/await 丢或存\(id, 队列\.状态\(\)\.已传片, 令牌\)/);
+  // 丢或存 本体已搬到 panel-util.ts：那里仍按已传片数决定 finish / drop
+  expect(readFileSync("src/components/CoachRecorder/panel-util.ts", "utf8")).toMatch(/async function 丢或存[\s\S]{0,200}丢段怎么办\(已传片\)/);
 });

@@ -58,7 +58,7 @@ describe("E-1026 设置搜索覆盖企业选项字典的每一类", () => {
     expect(项目栏).not.toContain("<EntDictCard");
     // 读数不再挂在项目模式开关（项目设置底）下：只看能不能进设置
     const 体 = fs.readFileSync(path.join(根, "SettingsBody.tsx"), "utf8");
-    expect(体).toContain("const 企业选项 = !只个人 ? await 全部企业字典() : null;");
+    expect(体).toContain("const 企业选项读 = !只个人 ? 全部企业字典() : null;");
     expect(体).not.toContain("项目设置底 && (await 全部企业字典())");
     // 谁能改仍是「后台设置谁能改」字典那一行（挡("字典")），没另起判定
     expect(体).toContain('挡: 挡("字典")');

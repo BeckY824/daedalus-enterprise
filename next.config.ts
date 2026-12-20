@@ -9,7 +9,7 @@ import path from "node:path";
  * 放在这里而不是 package.json 的 build：next dev / next build 有好几处直接调（e2e、桌面打包、Dockerfile），
  * 哪一处起服务都先补上；已经有了就不动（认 manifest.json 和服务器识别的 ocr-server/worker.mjs：2026-10-20 起才有，老副本里的旧产物会重打一遍）
  */
-if (!["public/ocr/v1/manifest.json", "ocr-server/worker.mjs"].every((f) => existsSync(path.join(process.cwd(), f)))) {
+if (!["public/ocr/v1/manifest.json", "ocr-server/worker.mjs", "ocr-server/pdf-worker.mjs"].every((f) => existsSync(path.join(process.cwd(), f)))) {
   execFileSync(process.execPath, [path.join(process.cwd(), "scripts/build-ocr.mjs")], { stdio: "inherit" });
 }
 
@@ -124,6 +124,11 @@ export const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: 安全头 },
+      /*
+        公海页先出行（T-0476 第二步）：正式环境的 nginx 没设 proxy_buffering（默认开），先出的行可能被攒着晚发（推断；本机同款 nginx 没复现整段攒住）。
+        这个头 nginx 默认认：只对带它的响应关缓冲，不用改 nginx、不用 reload。只给 /pool，别的路径不变（上面的安全头照旧一并带上）
+        */
+      { source: "/pool", headers: [{ key: "X-Accel-Buffering", value: "no" }] },
       /*
         [O2] 站点图标长缓存。Next 给 app/ 下的 favicon.ico、icon.svg、apple-icon.png 回的是 `public, max-age=0, must-revalidate`
         （node_modules/next/dist/build/webpack/loaders/next-metadata-route-loader.js 的 CACHE_HEADERS.REVALIDATE），

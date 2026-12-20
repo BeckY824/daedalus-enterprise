@@ -1,5 +1,6 @@
 "use client";
 
+import ReceiveOffNotice, { 向导提前拦负责人 } from "@/components/ReceiveOffNotice";
 import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -7,7 +8,7 @@ import { useRouter } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
-import { Alert, AutoComplete, Button, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
+import { Alert, App, AutoComplete, Button, Input, InputNumber, Modal, Select, Space, Switch, Tag } from "antd";
 import { CheckOutlined, MinusCircleOutlined, PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -20,6 +21,7 @@ import { 跟进类型们 } from "@/lib/constants";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { 对得上的方式 } from "@/lib/follow-method";
 import { 币种选项, 默认币种 } from "@/lib/currency";
+import { 置顶, type 常用项 } from "@/lib/enterprise/recent-pick";
 import { 金额格式 } from "@/lib/money-input";
 import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/utils";
 import { 外贸精简 } from "@/lib/business-config";
@@ -40,6 +42,7 @@ import SalesClaimKey from "../../customers/SalesClaimKey";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
+import { 并入企业查号, 并入联系人电话, 并进当前稿 } from "./wizard-merge-phone";
 import { 向导能选类型, 带进联系人, 号码类型叫法, 查重提示, 二次新建放行, type 联系人三格 } from "@/lib/enterprise/contact-format";
 import { 每人最多号码, 内置号码种类, 号码上限, 联系人姓名问题 } from "@/lib/enterprise/customer-v2";
 import { 线索号码种类 } from "@/lib/agent/proposals";
@@ -64,28 +67,28 @@ import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 没业务角色不能新建话 } from "@/lib/enterprise/permissions";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 格里该聚焦的, hasVisibleText } from "@/lib/form-validation";
+import { 找字段, type 字段对照 } from "@/lib/form-reject";
 import { 滚法 } from "@/lib/reduced-motion";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import { 回复晚于回收, 北京墙钟转时刻, 认定时分配, 分配晚于回复 } from "@/lib/project/time-fields";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
 import { 判定格们 } from "@/components/MarketJudgeFields";
-import { 判定交, 判定还差, 判后分配方式, 判后可选分配, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
+import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
+import { 判定交, 判定还差, 判显值, 市场分配选项, 选分配后, type 判定稿 } from "@/lib/enterprise/market-judge-ui";
 import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments";
-import { 附件of } from "@/lib/follow-attach-kind";
+import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
-
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
-
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
 type 多的号 = { kind?: string; value: string };
 /** 第一行号码类型 → 多加一行默认的 kind（跟第一行同类） */
 const 第一行的kind = (t?: string) => 内置号码种类.find((x) => x.验 && x.验 === t)?.kind;
-type 稿 = {
+export type 稿 = {
   /** 第一步那个号码。企业版下是选的那种号码（手机号 / 邮箱 / 微信 / 阿里国际站ID，类型值还是「旺旺ID」），不一定是电话 */
   phone: string;
   /** 企业版第一步选的号码类型（lib/enterprise/contact-format.ts）；开关关着没有这格 */
@@ -106,7 +109,7 @@ type 稿 = {
    * 方向 = 按区域的市场成员选自动分配时人改的内贸 / 外贸（没改 = 不交，服务端按默认算）。和带项目时的 项目.分配方式 分开记；老草稿里没有
    */
   只建分配?: { 方式?: number; 方向?: 线 | null };
-  /** 市场判定（E-951）：开关开着、市场成员才摆「这条合不合格」，判定跟分配方式一起交；老草稿里没有 */
+  /** 市场判定（E-951）：开关开着的市场成员选了终止才有：去向=终止 + 终止原因（合格 / 不合格由服务端按分配方式推出，Even 12-18）；老草稿里没有 */
   市场判定?: 判定稿;
   /** 渠道 / 触点：企业版新建线索至少选一个（P-渠道-08，老草稿里没有）；介绍人：触点 = 客户介绍时挂的已有客户（P-渠道-09） */
   客户: { name: string; school: string; remark: string; 渠道?: string; 触点?: string; 介绍人?: string;
@@ -130,11 +133,10 @@ type 稿 = {
   /** 节点：企业版首条沟通必选（跟进节点 = 项目落在线索阶段哪一步，最多到线索验证）；下一步 = 下一步计划（文字，企业版；开了超时回收时必填，11-05）；团队版没有 */
   跟进: { type: string; method?: string | null; content: string; occurredAt: string; 下一步时间?: string | null; 节点?: string; 下一步?: string | null };
 };
-
 /** 企业版新建线索（10-26）：负责人、渠道必选；只留联系方式、首次沟通记录、跟进节点、下一步这几格预设 */
 /** 分配方式们：这个人能用、还启用着的分配方式（10-27 A7：五种都生效，只有「指定分配」要选负责人） */
 /** 默认分配方式：按业务角色（11-01 会议 §1 / §3：市场 → 自动分配，销售 → 个人自持，其他 → 暂不分配）；是销售：选自动分配要再确认（A9） */
-export type 企业建档 = { 渠道们: 可选渠道[]; 节点们: readonly string[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式?: number | null; 是销售?: boolean; 没角色?: boolean;
+export type 企业建档 = { 常用?: 常用项; 渠道们: 可选渠道[]; 节点们: readonly string[]; 分配方式们: { i: number; 名: string }[]; 默认分配方式?: number | null; 是销售?: boolean; 没角色?: boolean;
   /** 市场成员（按岗位：市场管理、渠道运营）：选自动分配时业务线换成「分配方向」，默认按客户区域 → 电话 → 本人事业部（P-转-26，11-18） */
   按区域?: boolean;
   /** 本人事业部（分配方向的第三步默认，after-create-assign 新建分配方式数据） */
@@ -143,19 +145,20 @@ export type 企业建档 = { 渠道们: 可选渠道[]; 节点们: readonly stri
   客户只给自己?: boolean;
   /** 市场成员（市场管理、渠运、按部门 / 逐人认的，X-93）：没开项目时摆「项目分配方式」（11-18，new-cust-assign.ts） */
   是市场?: boolean;
-  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，界面多摆「这条合不合格」；别的人 / 开关关着没有这格，界面和原来一样（after-create-assign 新建分配方式数据） */
+  /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，分配方式那一格多摆「终止」；别的人 / 开关关着没有这格，界面和原来一样（after-create-assign 新建分配方式数据） */
   市场判定?: boolean;
   /** 指定分配的负责人下拉只列这些人（审核 11-18 追加，after-create-assign 新建分配方式数据 → assign-eta 可指定的人）；没给 = 不筛 */
   可指定?: string[];
+  /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
+  暂停可指定?: string[];
   /** 市场成员指定分配按方向筛（P-转-26，11-20）：业务线选了内贸 / 外贸，负责人下拉再只留这个方向能挑的人；没给 = 不按方向筛 */
-  指定候选表?: 指定候选表 | null;
+  指定候选表?: 指定候选表 | null; 暂停候选表?: 指定候选表 | null;
   /** 新建项目的回收日预估（wizard-data.ts 回收预估）：起点日 + 各进程天数（内贸 / 外贸）；超时回收关着 = null */
   回收预估?: { 起点日: string; 内贸: Record<string, number>; 外贸: Record<string, number> } | null } | null;
 /** 向导要的服务端数据（wizard-data.ts 建档向导数据）：页面和弹窗共用 */
 export type 建档数据 = { users: 可选成员[]; 要下一步: boolean; 企业: 企业建档 };
 /** 弹窗里摆向导（U-新建-01，10-31 会议）：不摆页头，「存草稿离开」改成关弹窗，建好了先关再跳 */
 type 弹窗模式 = { 关: () => void } | null;
-
 /**
  * 客户页「新增项目」（原型 cr.old，11-15 起和「新增项目」同一张表）：客户已经定了是这一位——客户段收成一行、不能换，
  * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目（landed 亮一下）
@@ -198,7 +201,7 @@ function 取当前号们(d: { 号码类型?: string | null; phone: string; 联�
   return [d.号码类型 === "手机号" || !d.号码类型 ? d.phone : null, d.联系人.phone, ...(d.更多号码 ?? []).filter((x) => x.kind === "phone").map((x) => x.value)].filter((x): x is string => typeof x === "string" && !!x.trim());
 }
 
-function 空稿(ownerId: string, currency: string, 首类型: string): 稿 {
+export function 空稿(ownerId: string, currency: string, 首类型: string): 稿 {
   return {
     phone: "",
     联系人: { name: "", position: "", phone: "", email: "", wechat: "" },
@@ -213,25 +216,41 @@ const 查过键 = (d: 稿, 企: boolean) => (企 ? `${d.号码类型 ?? ""}|${d.
 
 /** 一张表上的格子（P-界面-36）：校验出错时按它就地标红、滚过去 */
 type 格 = "号码类型" | "号码" | "更多号码" | "联系人" | "客户名" | "来源" | "业务线" | "项目分配" | "市场判定" | "项目名" | "分配方式" | "负责人" | "分配时间" | "内容" | "节点" | "下一步时间" | "下一步计划";
+/** 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前） */
+const 向导字段对照: 字段对照 = [
+  [/号码|电话|手机|座机/, ["号码"]],
+  [/业务线/, ["业务线"]],
+  [/项目名称|项目名/, ["项目名"]],
+  [/渠道|触点|来源/, ["来源"]],
+  [/联系人姓名/, ["联系人"]],
+  [/客户名称|客户全称|名称/, ["客户名"]],
+];
 type 差项 = { 格: 格; 话: string };
 
 /**
  * 整张表还差什么（一个弹窗填完，P-界面-36）；空 = 能建。按钮不变灰，点了才把这些就地标红（原型 cr.validate）。
  * 没开项目：只看客户和首条沟通；企业版客户业务线必填（M-必填-13），开了项目跟项目的业务线走
  */
-function 还差们(d: 稿, 带项目: boolean, 要下一步: boolean, 企业: 企业建档 = null, 老 = false, 号待查 = false, 不判 = false): 差项[] {
+export function 还差们(d: 稿, 带项目: boolean, 要下一步: boolean, 企业: 企业建档 = null, 老 = false, 号待查 = false, 不判 = false, 我id?: string): 差项[] {
   const 差: 差项[] = [];
   const 记 = (格: 格, 话: string) => void 差.push({ 格, 话 });
-  // 挑了老客户（原型 cr.old）：客户那几格不用填，只看项目和首条沟通
+  let 判差话: string | null = null, 判差落下一步 = false;
+  // 挑了老客户：客户那几格不用填，只看项目和首条沟通
   if (!老) 客户还差(d, 企业, 记, 号待查);
   if (企业 && !d.项目.业务线 && !区域定线中(d, 带项目, 企业)) 记("业务线", 带项目 ? 业务线必填 : 客户业务线必填);
   if (!老 && 摆只建分配(带项目, 企业) && d.只建分配?.方式 === undefined) 记("项目分配", "请选项目分配方式");
-  // 市场判定（E-951）：开关开着的市场成员，带项目看项目分配方式、只建客户看项目分配方式那一格；仅记录用的不是真线索，不判
+  // 市场判定（E-951，Even 12-18）：只看去向，指定给自己按暂不分配核下一步（同服务端）；仅记录用的不判
   if (企业?.市场判定 && !不判 && (带项目 || 摆只建分配(带项目, 企业))) {
-    const 话 = 判定还差(d.市场判定, { 分配方式: 带项目 ? d.项目.分配方式 : d.只建分配?.方式, 下一步已填: !!d.跟进.下一步?.trim() });
-    if (话) 记("市场判定", 话);
+    const 方式 = 带项目 ? d.项目.分配方式 : d.只建分配?.方式;
+    const 自指 = 方式 === 0 && !!我id && (带项目 ? d.项目.ownerId : d.客户负责人) === 我id && 企业.分配方式们.some((x) => x.i === 3), 折 = 自指 ? 3 : 方式;
+    判差话 = 判定还差(d.市场判定, { 分配方式: 折, 下一步已填: !!d.跟进.下一步?.trim(), 指定给自己: 自指 });
+    判差落下一步 = d.市场判定?.去向 !== "终止" && 折 === 3;
   }
-  项目沟通还差(d, 带项目, 要下一步, 企业, 记);
+  项目沟通还差(d, 带项目, 要下一步 && !(!!企业?.市场判定 && !不判 && (带项目 || 摆只建分配(带项目, 企业)) && d.市场判定?.去向 === "终止"), 企业, 记); // T-0551 终止免下一步（同服务端）
+  if (判差话) { // 终止才有「市场判定」格；暂不分配 / 指定给自己没写下一步记到「下一步计划」格；没选分配方式不另记
+    if (d.市场判定?.去向 === "终止") 记("市场判定", 判差话);
+    else if (判差落下一步) { const 已有 = 差.find((x) => x.格 === "下一步计划"); if (已有) 已有.话 = 判差话; else 记("下一步计划", 判差话); }
+  }
   return 差;
 }
 
@@ -442,14 +461,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 记录用可选 = 企业版 && 锁客户 && 预选?.仅记录用 === true;
   const [仅记录用勾, set仅记录用勾] = useState(true);
   const 记录用中 = 记录用可选 && 仅记录用勾;
-  /** 市场判定（E-951）：开关开着的市场成员、带项目或摆了项目分配方式（只建客户）时，才多摆「这条合不合格」；仅记录用的不是真线索不判。别的人 / 开关关着 = false，界面不变 */
+  /** 市场判定（E-951）：开关开着的市场成员、带项目或摆了项目分配方式（只建客户）时，分配方式那一格才多摆「终止」（不再摆合不合格）；仅记录用的不是真线索不判。别的人 / 开关关着 = false，界面不变 */
   const 市场判定要交 = !!企业?.市场判定 && !记录用中 && (带项目 || 摆只建分配(带项目, 企业));
   /** 下一步（时间 + 计划）必填：开了超时回收要填；勾着仅记录用、它不回收时不强制（X-147 待定 6，服务端 给客户建项目 同一条） */
-  const 下一步必填 = 要下一步 && !(记录用中 && 预选?.仅记录用也回收 !== true);
+  const 下一步必填 = 要下一步 && !(记录用中 && 预选?.仅记录用也回收 !== true) && !(市场判定要交 && d.市场判定?.去向 === "终止");
   const 联系人们 = 锁客户 ? 预选?.联系人们 ?? [] : [];
   const [联系人Id, set联系人Id] = useState<string | undefined>(() => (联系人们.find((c) => c.isPrimary) ?? 联系人们[0])?.id);
   // P-转-07：这次走 X-18、客户名下有同事的项目，会一起转走的先列出来（同分配弹窗、原客户页「新增项目」）
   const 问一起转 = useCarryConfirm();
+  const { modal: 弹框 } = App.useApp();
   const [交中, set交中] = useState(false);
   const [建好了, set建好了] = useState(false);
   // 设计语言 E1（D14）：提交键统一叫「保存」（建好 → 保存、建好并分出去 → 保存并分出去、已建好 → 已保存）
@@ -460,6 +480,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 服务端回错（跨线被拦、查重、超上限…）出现时滚到看得见：手机上它在弹窗最底下，落在可视区外，用户点保存后看不到任何反应（1213A fix70b R2）。
   // nearest：已经看得见就不动（桌面不跳）；role=alert 在元素上，读屏自己会读
   const 交错条 = useScrollErr(交错);
+  // 服务端拒绝对得上哪一格：红字写在那格下面（同点保存缺项的红字）、滚过去聚焦，不再只写在底栏上面；对不上的仍写底栏上面一行（1215A-25）。改任何一格就收
+  const [格拒, set格拒] = useState<{ 格: 格; 话: string } | null>(null);
   // 保存时按邮箱 / 微信 / 阿里 ID 撞上同事客户（外贸模板）：错误下面摆同一个「申请挂靠」（F-060）
   const [交错挂靠, set交错挂靠] = useState<撞号露出 | null>(null);
   /**
@@ -521,6 +543,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     撤未提交(全名);
   };
 
+  // 最新的稿（查号等了服务端回来后要按它拼，不能用发起时的旧稿）
+  const dRef = useRef(d);
+  useEffect(() => { dRef.current = d; });
+
   const 改 = <K extends keyof 稿>(k: K, v: Partial<稿[K]> | 稿[K]) => {
     setD((o) => {
       const n = { ...o, [k]: typeof v === "object" && v !== null ? { ...(o[k] as object), ...v } : v } as 稿;
@@ -529,12 +555,13 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       return n;
     });
     set已存(true);
+    set格拒(null);
+    // 改了任何一格，上一次被拒的那句当场收（底栏上面那行同样；撞号的「申请挂靠」条一起）
+    set交错(""); set交错挂靠(null);
   };
 
   /** 查号码：能建 = 返回最新的稿（企业版首次录入会把号码带进联系人那一格）；撞了 / 格式不对 / 没查成 = null */
   const 查号 = async (稿面: 稿 = d): Promise<稿 | null> => {
-    // 回写草稿用原稿合并（d 带预填的业务线，预填值不进草稿）
-    const 回写 = (n: 稿): 稿 => (稿面.项目 === d.项目 ? { ...n, 项目: 原稿.项目 } : n);
     const 号 = 稿面.phone.trim();
     if (!号 || (企业版 && !稿面.号码类型)) return null;
     set查中(true);
@@ -546,20 +573,15 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         set领成话("");
         set已查(查过键(稿面, true));
         if (!(r.ok && r.状态 === "首次录入")) return null;
-        // 查过的号码顺手填进联系人那一格：空着的、或者还是上次查重带进去的（人没改过）换成这次的
-        const t = 带进联系人(稿面.联系人, 稿面.带过, 稿面.号码类型 ?? "", r.值);
-        const n = { ...稿面, 联系人: { ...稿面.联系人, ...t.改 }, 带过: t.带过 };
-        setD(回写(n));
-        存草稿(全名, { 稿: 回写(n) });
-        return n;
+        // 查号码等了一阵服务端，人可能已改了别的格：按当前稿并进去（见 wizard-merge-phone.ts）
+        return 并进当前稿(setD, dRef, (o) => 并入企业查号(o, 号, 稿面.号码类型, r.值), (现) => 现.phone.trim() === 号 && 现.号码类型 === 稿面.号码类型, (新) => 存草稿(全名, { 稿: 新 }));
       }
       const hit = await checkDuplicate(号);
       set撞(hit);
       set已查(号);
       if (hit) return null;
-      const n = 稿面.联系人.phone ? 稿面 : { ...稿面, 联系人: { ...稿面.联系人, phone: 号 } };
-      if (n !== 稿面) { setD(回写(n)); 存草稿(全名, { 稿: 回写(n) }); }
-      return n;
+      // 同上：只补联系人电话，并进当前稿；号码已经改了就丢
+      return 并进当前稿(setD, dRef, (o) => 并入联系人电话(o, 号), (现) => 现.phone.trim() === 号, (新) => 存草稿(全名, { 稿: 新 }));
     } catch (出错) {
       set查错(动作出错话(出错, "查重没查成，请稍后再试"));
       return null;
@@ -598,7 +620,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 名对上 = !!名查 && 名查.名 === d.客户.name.trim() && 名查.号键 === 取当前号们(d).join("|");
   const 名放行 = !!名查?.撞 && "撞" in 名查.撞 && 已放行(名查.撞.撞.撞号id, 名查.撞.撞.重复咨询已选, 名查.撞.撞.二次新建已批准);
   const 名拦 = 企业版 && 名对上 && !!名查?.撞 && !名放行;
-  const 差们 = 还差们(d, 带项目, 下一步必填, 企业, !!老客户, !号查过, 记录用中);
+  const 差们 = 还差们(d, 带项目, 下一步必填, 企业, !!老客户, !号查过, 记录用中, 我?.id);
   // 客户名一边打一边搜老客户（停 300ms 再问，晚回来的旧结果丢掉）
   const 搜词 = 能挑老客户 && !老客户 ? d.客户.name.trim() : "";
   useEffect(() => {
@@ -647,7 +669,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 只认打开那一下
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const 错 = (g: 格) => (显错 ? 差们.find((x) => x.格 === g)?.话 : undefined);
+  const 错 = (g: 格) => (显错 ? 差们.find((x) => x.格 === g)?.话 : undefined) ?? (格拒?.格 === g ? 格拒.话 : undefined);
   const 红 = (g: 格) => (错(g) ? ("error" as const) : undefined);
   // 销售选自动分配：分出去后就看不到这个项目了（A9）。就地黄条说后果、按钮写明「并分出去」，不再叠一层确认框（原型 cr.auto）
   const 自动分出去 = 带项目 && !!企业?.是销售 && d.项目.分配方式 === 1;
@@ -664,18 +686,31 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     window.setTimeout(聚, 0); // 兜底：重绘没赶在微任务前时再落一次（已在位则不动）
   };
 
+  /** 服务端拒绝落到格：对得上摆着的那一格就写在格下面并滚过去；对不上写底栏上面一行（话一字不改） */
+  const 落交错 = (原因: string) => {
+    const 名 = 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
+    if (!名) return void set交错(原因);
+    set交错("");
+    set格拒({ 格: 名[0] as 格, 话: 原因 });
+    滚到(名[0] as 格);
+  };
+
   // 手动「查重」：号码、客户名都查一遍
   const 手动查重 = () => {
     void 查号();
     if (企业版 && d.客户.name.trim()) void 查名();
   };
 
+  const 确认终止 = () => new Promise<boolean>((done) => 弹框.confirm({ title: "确认终止这条线索？", content: 终止确认话, okText: "确认终止", cancelText: "再想想", onOk: () => done(true), onCancel: () => done(false) }));
+
   // 点「建好」：按钮不变灰；缺的格就地标红、滚到第一格。号码、客户名没查过的先查（离开输入框就查了，这里兜底）
   const 点建好 = async () => {
     if (交中 || 建好了) return;
     set显错(true);
+    set格拒(null);
     if (企业?.没角色) return;
     if (差们.length) return 滚到(差们[0].格);
+    if (市场判定要交 && d.市场判定?.去向 === "终止" && !(await 确认终止())) return;
     if (老客户) return void 给老客户建(老客户);
     let 稿面: 稿 | null = d;
     if (!号查过) 稿面 = await 查号(d);
@@ -710,13 +745,13 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         },
         跟进: { ...d.跟进, ...(记录用中 ? { 节点: 仅记录用节点 } : {}), method: 对得上的方式(d.跟进.type, d.跟进.method) },
         ...(记录用中 ? { 仅记录用: true } : {}),
-        ...(附件们.length ? { 要传附件: true } : {}),
+        ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
       });
-      if (!r.ok) return void set交错(r.error);
+      if (!r.ok) return void 落交错(r.error);
       丢稿();
       set建好了(true);
       const 看不到 = !!r.看不到客户了;
-      const 附件话 = await 传首条附件(r);
+      const 附件话 = await 传首条附件(r); 提醒未计入(r, undefined, d.跟进.content); // 首条沟通不算有效沟通：弹同一个弹窗（审后修 4）
       const 话 = [看不到 ? r.提示 ?? `${b.customer}已转出` : r.提示, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
@@ -793,9 +828,9 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           },
           跟进,
           向导页: true,
-          ...(附件们.length ? { 要传附件: true } : {}),
+          ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
         })
-        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true } : {}) });
+        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
         丢稿();
@@ -815,15 +850,14 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         return;
       }
       if (!r.ok) {
-        set交错(r.error);
-        set交错挂靠(名撞 && "撞" in 名撞 ? 名撞.撞 : null);
+        if (名撞 && "撞" in 名撞) { set交错(r.error); set交错挂靠(名撞.撞); } else 落交错(r.error);
         return;
       }
       丢稿();
       set建好了(true);
       const 转走 = "转走" in r && !!r.转走;
       // 首条沟通的截图 / 附件：带项目的挂在新项目的首条沟通上；只建客户的首条沟通挂在潜客培育项目上，同样凭票传（企业版才摆挑选）
-      const 附件话 = await 传首条附件(r);
+      const 附件话 = await 传首条附件(r); 提醒未计入(r, undefined, 跟进.content);
       const 话 = ["提示" in r ? r.提示 : null, 附件话].filter(Boolean).join("；") || null;
       await 读完再走(话, 转走 && !附件话, () => {
         弹窗?.关();
@@ -894,7 +928,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 市场成员选自动分配（P-转-26，11-18）：业务线换成可改的「分配方向」，默认按 客户区域 → 项目所在地 → 电话 → 本人事业部；
   // 老客户的区域、电话由服务端算好（新项目分配数据），新客户按这一屏填的号现算；人改过就按改的
   const 老的 = 老客户 && 老客户区域?.id === 老客户.id ? 老客户区域 : null;
-  // 后售培育（P-界面-63）：挑的老客户名下有交付结清的，「当前进程」的潜客培育那一项写后售培育；value 照旧潜客培育（存的不变）
+  // 后售培育（P-界面-63）：挑的老客户名下有订单阶段在途或交付结清的，「当前进程」的潜客培育那一项写后售培育；value 照旧潜客培育（存的不变）
   const 后售中 = !!老的?.后售;
   /** 项目渠道的默认：老客户 = 这位客户的来源渠道（服务端取），新客户 = 这一屏选的渠道 */
   const 客户渠道 = 老客户 ? (老的?.渠道 ?? null) : (d.客户.渠道 || null);
@@ -915,23 +949,14 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   */
   const 只建摆 = 摆只建分配(带项目, 企业);
   const 只建方式 = 只建摆 ? d.只建分配?.方式 : undefined;
+  const 提前拦负责人 = 向导提前拦负责人({ 企业: !!企业, 带项目, 要选负责人: !!企业 && 要选负责人(d, 企业), 分配方式: d.项目.分配方式, 项目负责人: d.项目.ownerId, 只建方式, 客户负责人: d.客户负责人, 我: 我?.id }); // 接收关着时的提前提示
   const 只建说明 = 只建方式 === 0 ? `${b.customer}和潜客培育项目一起给下面选的负责人`
-    : 只建方式 === 1 ? (企业?.按区域 ? 区域分配说明 : 分配说明[1]) : 只建方式 !== undefined ? 分配说明[只建方式] : "自动建的潜客培育项目怎么分";
-  // 市场判定（E-951）：判完分配方式跟着定（不合格 = 暂不分配、锁住；合格 = 只剩指定 / 自动），判定的几格摆在分配方式前面
-  const 判结论 = d.市场判定?.结论;
-  const 判改 = (n: 判定稿) => {
-    改("市场判定", n);
-    const 现 = 带项目 ? d.项目.分配方式 : d.只建分配?.方式;
-    const 后 = 判后分配方式(n.结论, 现);
-    if (后 === 现) return;
-    if (带项目) 改("项目", { 分配方式: 后 });
-    else 改("只建分配", { 方式: 后 });
-  };
-  const 判分配们 = <T extends { i: number }>(们: T[]) => (市场判定要交 ? 判后可选分配(判结论, 们) : 们);
-  /** 判过之后当前分配方式不在可选里（比如默认是暂不分配、还没判）= 不显示，免得下拉里冒出一个数字 */
-  const 判显值 = (v: number | undefined, 们: { i: number }[]) => (市场判定要交 && !判分配们(们).some((x) => x.i === v) ? undefined : v);
+    : 只建方式 === 1 ? (企业?.按区域 ? 区域分配说明 : 分配说明[1]) : 只建方式 !== undefined ? (市场判定要交 && d.市场判定?.去向 === "终止" ? undefined : 分配说明[只建方式]) : "自动建的潜客培育项目怎么分";
+  // 市场判定（E-951，Even 12-18）：不再摆「合不合格」，分配方式下拉多一项「终止」；选了终止才多出「终止原因」一格（分配方式后面）
+  const 判改 = (n: 判定稿) => 改("市场判定", n);
+  const 选市场分配 = (v: number | "终止") => { const r = 选分配后(v, d.市场判定); 改("市场判定", r.稿); if (带项目) 改("项目", { 分配方式: r.分配方式 }); else 改("只建分配", { 方式: r.分配方式 }); };
   const 判定格节点 = 市场判定要交 ? 判定格们(d.市场判定, 判改, { 状态: 错("市场判定") ? "error" : undefined }).map((c) => (
-    <Fragment key={c.key}>{一格(c.key === "结论" ? "市场判定" : null, c.label, c.el, c.必填, false, c.注)}</Fragment>
+    <Fragment key={c.key}>{一格("市场判定", c.label, c.el, c.必填, false, c.注)}</Fragment>
   )) : null;
   const 只建分配格 = 只建摆 && 一格("项目分配", "项目分配方式", (
     <Select
@@ -939,11 +964,10 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       aria-label="项目分配方式"
       data-testid="cust-assign-mode"
       status={红("项目分配")}
-      value={判显值(只建方式, 只建分配们(企业))}
-      disabled={市场判定要交 && 判结论 === "不合格"}
+      value={市场判定要交 ? 判显值(d.市场判定, 只建方式) : 只建方式}
       placeholder="选分配方式"
-      options={判分配们(只建分配们(企业)).map((x) => ({ value: x.i, label: x.名 }))}
-      onChange={(v: number) => 改("只建分配", { 方式: v })}
+      options={市场判定要交 ? 市场分配选项(只建分配们(企业)) : 只建分配们(企业).map((x) => ({ value: x.i, label: x.名 }))}
+      onChange={(v: number | "终止") => (市场判定要交 ? 选市场分配(v) : 改("只建分配", { 方式: v as number }))}
     />
   ), true, false, 只建说明);
   // 业务线预填说明（只建客户页，F-063）：预填值和来源见上面 只建方向默认
@@ -968,7 +992,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       status={红("业务线")}
       value={d.项目.业务线 || undefined}
       placeholder="内贸 / 外贸 / 暂不分配"
-      options={线下拉选项(线锁, 老客户 ? d.项目.业务线 : null)}
+      options={置顶(线下拉选项(线锁, 老客户 ? d.项目.业务线 : null), 企业?.常用?.业务线)}
       onChange={(v) => 改("项目", { 业务线: v ?? null, 业务线手选: true })}
     />
   ), true, false, 带项目
@@ -1156,12 +1180,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             />
           ), true, false, 企业版 ? <>
             {企业版 && <span className="cr-hint" data-testid="name-unit-hint">{客户名写单位话}</span>}
-            {企业版 && 名对上 && !名查?.撞
+            {企业版 && 名对上 && !名查?.撞 && !错("客户名")
             // 灰字（PR-7 摘来）：没填 → 列表上怎么显示；像人名 → 提醒写单位名称，都不拦（P-抬头-13 / 16）
             ? 全称像人名(d.客户.name)
               ? <span className="fullname-hint" data-testid="fullname-hint" title={`没有同名${b.customer}；${像人名提示}`}><span className="cr-ok">没有同名{b.customer}</span>；{像人名提示}</span>
               : <span className="cr-ok">没有同名{b.customer}</span>
-            : 企业版 && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
+            : 企业版 && !错("客户名") && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
           </> : undefined, true)}
           {名拦 && 名查 && 名查.撞 && (
             <Alert
@@ -1207,19 +1231,20 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
             <ReferrerPicker value={d.客户.介绍人} 叫法={b.customer} onChange={(v) => 改("客户", { 介绍人: v })} />
           ))}
           {/* 客户地址三格（审核 11-18 P1-2，照新建客户页）：国家地区、省、市 */}
-          {企业 && <WizardCustomerAddress value={d.客户.地址} onChange={(v) => 改("客户", { 地址: v })} />}
+          {企业 && <WizardCustomerAddress 常用国家={企业.常用?.国家} value={d.客户.地址} onChange={(v) => 改("客户", { 地址: v })} />}
           {!带项目 && 业务线格}
-          {!带项目 && 判定格节点}
           {只建分配格}
+          {!带项目 && 判定格节点}
           {/* 客户负责人默认自己、可改（P-界面-33）；企业版普通销售只能是自己，不摆。市场成员摆了项目分配方式的：只在指定分配时选（选的就是客户负责人） */}
           {(只建摆 ? 只建方式 === 0 : !带项目 && !企业?.客户只给自己 && !独自一人(users, d.客户负责人)) && 一格(null, `${b.customer}负责人`, (
-            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
+            <Select aria-label={`${b.customer}负责人`} className="cr-full" value={d.客户负责人 || 我?.id} options={只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
           ), 只建摆, false, 只建摆 ? `${b.customer}和自动建的潜客培育项目一起给他` : undefined)}
           {!企业 && 一格(null, b.fields.school, <Input aria-label={b.fields.school} value={d.客户.school} onChange={(e) => 改("客户", { school: e.target.value })} />)}
           {!企业 && 一格(null, "备注", <Input.TextArea aria-label={`${b.customer}备注`} rows={2} value={d.客户.remark} onChange={(e) => 改("客户", { remark: e.target.value })} />, false, true)}
         </div>}
       </section>
 
+      <ReceiveOffNotice 负责人={提前拦负责人} />
       <section className="cr-sec" aria-label="项目">
         <div className="cr-sec-head">
           <b>项目</b>
@@ -1244,21 +1269,22 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
                 onChange={(v) => 改("项目", { 渠道: v === 客户渠道 ? null : v })}
               />
             ), false, false, d.项目.渠道 && d.项目.渠道 !== 客户渠道 ? "和客户的渠道不同：渠道统计里这个项目算在这里" : 客户渠道 ? "默认跟客户的渠道" : 老客户 ? "客户没有来源渠道：项目来源可以空着" : "客户只选了渠道触点：项目来源可以空着")}
-            {带项目 && 判定格节点}
             {企业 && 企业.分配方式们.length > 0 && 一格("分配方式", "分配方式", (
               <Select
                 className="cr-full"
                 aria-label="分配方式"
                 status={红("分配方式")}
-                value={判显值(d.项目.分配方式, 企业.分配方式们)}
-                disabled={市场判定要交 && 判结论 === "不合格"}
+                value={市场判定要交 ? 判显值(d.市场判定, d.项目.分配方式) : d.项目.分配方式}
                 placeholder="选分配方式"
-                options={判分配们(企业.分配方式们).map((x) => ({ value: x.i, label: x.名, ...(老的?.只自己 && x.i !== 3 && x.i !== 4 ? { disabled: true } : {}) }))}
-                onChange={(v) => 改("项目", { 分配方式: v })}
+                options={市场判定要交
+                  ? 市场分配选项(企业.分配方式们).map((o) => ({ ...o, ...(老的?.只自己 && o.value !== 3 && o.value !== 4 && o.value !== "终止" ? { disabled: true } : {}) }))
+                  : 企业.分配方式们.map((x) => ({ value: x.i, label: x.名, ...(老的?.只自己 && x.i !== 3 && x.i !== 4 ? { disabled: true } : {}) }))}
+                onChange={(v: number | "终止") => (市场判定要交 ? 选市场分配(v) : 改("项目", { 分配方式: v as number }))}
               />
-            ), true, false, 老的?.只自己 ? `${老的.只自己}：只剩「个人自持」「暂不分配」` : d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 分配说明[d.项目.分配方式] || undefined) : undefined)}
+            ), true, false, 老的?.只自己 ? `${老的.只自己}：只剩「个人自持」「暂不分配」` : d.项目.分配方式 !== undefined && !自动分出去 ? (区域定线中(d, 带项目, 企业) ? 区域分配说明 : 市场判定要交 && d.市场判定?.去向 === "终止" ? undefined : 分配说明[d.项目.分配方式] || undefined) : undefined)}
+            {带项目 && 判定格节点}
             {(企业 ? 要选负责人(d, 企业) : !独自一人(users, d.项目.ownerId)) && 一格("负责人", "项目负责人", (
-              <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
+              <Select className="cr-full" aria-label="项目负责人" status={红("负责人")} value={d.项目.ownerId || undefined} placeholder="选项目负责人" options={企业 && d.项目.分配方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业.可指定, 企业.指定候选表, d.项目.业务线), 我?.id, d.项目.ownerId, 方向可指定(企业.暂停可指定, 企业.暂停候选表, d.项目.业务线)) : 负责人选项} onChange={(v) => 改("项目", { ownerId: v })} showSearch optionFilterProp="label" />
             ), !!企业)}
             {/* 指定分配时间（11-17 PR3）：指定分配、自动分配才有；选了指定时间 = 到点前留在新线索待分配，到点后台分 */}
             {企业 && (d.项目.分配方式 === 0 || d.项目.分配方式 === 1) && 一格("分配时间", "分配时间", (
@@ -1465,7 +1491,9 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
                 领了={领成了}
               />
             )}
-            {在公海 && !我退的 && !市场领 && !销售领 && (() => {
+            {/* 不能领公海的角色（服务端 领取 同一把尺）：不摆「去领取」，说找谁（1214A） */}
+            {在公海 && !我退的 && !市场领 && !销售领 && 查.不能领 && <span className="muted" data-testid="claim-ask-others">{查重提示.请找领取}</span>}
+            {在公海 && !我退的 && !市场领 && !销售领 && !查.不能领 && (() => {
               const 公海去 = 公海查重链接(撞);
               return (
                 <>

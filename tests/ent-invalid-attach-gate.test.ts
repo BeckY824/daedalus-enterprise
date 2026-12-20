@@ -145,7 +145,7 @@ describe("公海标无效", () => {
 
 describe("项目页入口：改项目节点、终止项目进程、线索初判", () => {
   const 项目 = async (c: string) =>
-    (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 老板.id, node: "线索验证" } })).id;
+    (await prisma.project.create({ data: { name: "一号项目", customerId: c, ownerId: 乙.id, creatorId: 乙.id, node: "线索验证" } })).id; // 销售自建：终止 = 判无效，初判即终判当场结束（F-079 / E-1290，Even 12-14）
 
   it("改项目节点、终止项目进程：没附件拒；别的原因不被这道门拦", async () => {
     const c = await 客户();

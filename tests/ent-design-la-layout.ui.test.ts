@@ -114,7 +114,8 @@ async function 开(w: number, 参: Record<string, unknown> = {}): Promise<{ page
 }
 
 /** 页头右上那组按钮从左到右的字；离职交接只认「离职交接」三个字 */
-const 页头钮序 = (page: Page) => page.locator(".page-head-a button").evaluateAll((bs) => bs.map((b) => (b.textContent ?? "").replace(/\s+/g, "").replace(/\d+$/, "").replace(/^离职交接.*/, "离职交接")));
+// 「跟进计划」旁的 ⓘ（1215A-24）是说明、不是操作按钮，不进钮序
+const 页头钮序 = (page: Page) => page.locator(".page-head-a button:not(.sc-info)").evaluateAll((bs) => bs.map((b) => (b.textContent ?? "").replace(/\s+/g, "").replace(/\d+$/, "").replace(/^离职交接.*/, "离职交接")));
 const 点得中 = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.map((el) => {
   const r = el.getBoundingClientRect(); const 中 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { 字: (el.textContent ?? "").trim() || el.outerHTML.slice(0, 160), 中: !!中 && el.contains(中), 在屏: r.left >= 0 && r.right <= document.documentElement.clientWidth + 1 };
@@ -144,7 +145,7 @@ for (const w of [1024, 1280, 1366, 390]) {
     const { page, errors } = await 开(w);
     try {
       expect(await 页头钮序(page)).toEqual(["导入", "导出", "跟进计划", "离职交接", "新建"]); // UI-08 2-二-1a：跟进计划 0 条也常显（手机宽由 CSS 收起）
-      for (const x of await 点得中(page, w < 768 ? ".page-head-a button:not(.cust-head-follow)" : ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
+      for (const x of await 点得中(page, w < 768 ? ".page-head-a button:not(.cust-head-follow):not(.sc-info)" : ".page-head-a button")) expect(x, `${w} 宽 ${x.字}`).toEqual({ 字: x.字, 中: true, 在屏: true });
       expect(await 页横滚(page)).toBe(false);
       // D35：导入、导出两颗图标不一样
       const 图标 = await page.locator(".page-head-a button .anticon").evaluateAll((xs) => xs.slice(0, 2).map((x) => x.getAttribute("aria-label")));

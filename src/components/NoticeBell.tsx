@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { 数据失效事件, 来了新通知, 该我问, type 铃铛位 } from "@/lib/page-fresh";
 import { useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
@@ -18,6 +18,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
 import { 晚到, type 或晚到 } from "@/components/LateCount";
 import SegTabs from "@/components/SegTabs";
+import { 记一次使用 } from "@/lib/use-count-client";
 
 /**
  * 企业版站内通知的铃铛（11-01）：左栏顶上搜索框右边 / 手机顶栏。红数 = 我没读的通知；
@@ -91,6 +92,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   /** 铃铛那颗钮（判这一份是不是屏上看得见的那份：两份壳里只让看得见的轮询） */
   const 钮Ref = useRef<HTMLElement>(null);
   const [开着, set开着] = useState(false);
+  /** 左栏收成图标时（22-rail-narrow.css 那一档），铃铛下面紧跟着别的图标，提示改出在右边，同其余图标；出在下面会盖住下一项 */
+  const [提示靠右, set提示靠右] = useState(false);
   const [挂过, set挂过] = useState(false);
   /** 第几次打开：列表按它换 key，每次打开条目都依次落位一遍（原型 g.notice「改后」） */
   const [开次, set开次] = useState(0);
@@ -100,6 +103,9 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   const [只看未读, set只看未读] = useState(false);
   const [点过, set点过] = useState<ReadonlySet<string>>(() => new Set());
   const [展开的, set展开的] = useState<ReadonlySet<string>>(() => new Set());
+  /** 真被截断的条（量 scrollHeight / scrollWidth，不按字数）：只有这些给「展开全文」；展开着的条一直留着「收起」 */
+  const [列表根, set列表根] = useState<HTMLUListElement | null>(null);
+  const [截断的, set截断的] = useState<ReadonlySet<string>>(() => new Set());
   const 切展开 = (id: string) =>
     set展开的((原) => {
       const 新 = new Set(原);
@@ -167,6 +173,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
 
   const 打开 = () => {
     set挂过(true);
+    记一次使用("bell-open");
     set开着(true);
     set开次((n) => n + 1);
     set点过(new Set());
@@ -248,6 +255,31 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   };
 
   const 显示行 = (行们 ?? []).filter((r) => !只看未读 || !r.read || 点过.has(r.id));
+  // 量一遍列表里没展开的正文：被截断（高或宽放不下）、或摘要已经砍过字（超 120 字）才算要展开；
+  // 列表出现、条目变、宽度变（ResizeObserver）、字体加载完都重量，绘制前量完，不闪
+  useLayoutEffect(() => {
+    if (!列表根) return;
+    const 量 = () => {
+      const 新 = new Set<string>();
+      for (const e of 列表根.querySelectorAll<HTMLElement>(".notice-body[data-nid]:not(.full)")) {
+        if (e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 || e.dataset.cut === "1") 新.add(e.dataset.nid!);
+      }
+      set截断的((原) => {
+        // 展开着的条正文换成了 full、量不到：沿用原来的结论
+        for (const id of 展开的) if (原.has(id)) 新.add(id);
+        return 原.size === 新.size && [...新].every((x) => 原.has(x)) ? 原 : 新;
+      });
+    };
+    量();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(量);
+    ro?.observe(列表根);
+    let 还在 = true;
+    document.fonts?.ready.then(() => 还在 && 量()).catch(() => {});
+    return () => {
+      还在 = false;
+      ro?.disconnect();
+    };
+  }, [列表根, 显示行, 展开的]);
 
   /** 铃铛这颗钮（带角上红数）。初始数没到时同一颗钮、不带数，到了只多出角上那个红数，不挪位置 */
   const 钮 = (未读: number) => {
@@ -255,7 +287,8 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     return !手机 ? (
         /* 设计语言 H-B · H-新11：悬停出一句提示（「通知，N 条未读」），不再只有一块灰底；
            红点（6px，不写数）收进铃铛这颗钮的右上角（globals.css .notice-bell-badge），未读条数放进抽屉标题「通知 · 未读 N」（12-07 首页定稿，原来角上的「99+」会被裁掉） */
-        <Tooltip title={说法} placement="bottom" mouseEnterDelay={0.3}>
+        <Tooltip title={说法} placement={提示靠右 ? "right" : "bottom"} mouseEnterDelay={0.3}
+          onOpenChange={(开) => { if (开) set提示靠右(window.matchMedia("(min-width: 768px) and (max-width: 1120px)").matches); }}>
           <Badge dot={未读 > 0} className="notice-bell-badge">
             <Button ref={钮Ref as never} type="text" className="notice-bell" icon={<BellOutlined />} aria-label={说法} onClick={打开} />
           </Badge>
@@ -292,7 +325,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
             ) : 显示行.length === 0 ? (
               <p className="notice-empty muted">{只看未读 ? "没有未读通知" : "还没有通知"}</p>
             ) : (
-              <ul key={开次} className="notice-list" aria-label="通知列表">
+              <ul key={开次} ref={set列表根} className="notice-list" aria-label="通知列表">
                 {/* 打开时条目从右边一点点依次落位（前 6 条错开，再往后同时到，不让人等）；减弱动态只淡入不位移 */}
                 <AnimatePresence initial={!少}>
                   {显示行.map((r, i) => (
@@ -315,7 +348,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                             <span className="notice-meta">{多久以前(r.createdAt)}</span>
                             <span className="notice-dot" aria-hidden="true" />
                           </span>
-                          {r.body && (展开的.has(r.id) ? <span className="notice-body full">{r.body.trim()}</span> : <span className="notice-body">{通知摘要(r.body)}</span>)}
+                          {r.body && (展开的.has(r.id) ? <span className="notice-body full">{r.body.trim()}</span> : <span className="notice-body" data-nid={r.id} data-cut={r.body.replace(/\s+/g, " ").trim().length > 120 ? "1" : "0"}>{通知摘要(r.body)}</span>)}
                         </span>
                       </button>
                       {r.放弃项目 && 放成[r.放弃项目] ? (
@@ -340,7 +373,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           {静音败.has(r.静音项目) ? <div className="notice-giveup-done" role="alert" data-testid="notice-mute-failed">没设置成功，请稍后再试</div> : null}
                         </div>
                       ) : null}
-                      {通知要展开(r.body) && (
+                      {(展开的.has(r.id) || 截断的.has(r.id)) && (
                         <button type="button" className="notice-more" aria-expanded={展开的.has(r.id)} onClick={() => 切展开(r.id)}>
                           {展开的.has(r.id) ? "收起" : "展开全文"}
                         </button>

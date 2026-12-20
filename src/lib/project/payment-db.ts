@@ -13,10 +13,23 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 生效组织规则 } from "./org-rules-store";
 import { 能管项目, 按必填推进, 带推进 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 结算开着 } from "./settle-switch";
+import { 回款汇率开着 } from "./payment-fx-switch";
+import { 回款汇率列of, 到账日变了重取, 日字 } from "./payment-fx-db";
+import { 回款汇率可改 } from "./payment-fx";
+import { 回款已确认, 已确认锁住话 } from "./proof-rules";
+import { 财务能管回款 } from "./proof-db";
+import { 凭证开着 } from "./proof-switch";
+import { 凭证写 } from "../team-scope";
 
 type 谁 = { id: string; role: string };
 
-export type 回款 = { id: string; paidAt: string; currency: string; amount: number; userId: string | null; createdAt: string };
+export type 回款 = {
+  id: string; paidAt: string; currency: string; amount: number; userId: string | null; createdAt: string;
+  /** 以下只在「财务管理」开着时才有（金额第二刀 C 单）；关着整组不出现 */
+  fxRate?: number | null; fxRateDay?: string | null; fxSource?: string | null; fxManual?: boolean; fxManualReason?: string | null;
+  confirmedById?: string | null; confirmedAt?: string | null;
+};
 export type 回款提交 = { paidAt: string; currency: string; amount: number };
 
 /** 一笔最多记到这么大（防手滑多打几个 0 以外，也防 Float 失真） */
@@ -41,7 +54,13 @@ export function 当前回款(们: { currency: string; amount: number }[]): 币�
 
 export async function 列回款(projectId: string): Promise<回款[]> {
   const 们 = await prisma.entProjectPayment.findMany({ where: { projectId }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }] });
-  return 们.map((r) => ({ id: r.id, paidAt: r.paidAt.toISOString(), currency: r.currency, amount: r.amount, userId: r.userId, createdAt: r.createdAt.toISOString() }));
+  const 开 = 结算开着();
+  const 汇率开 = 回款汇率开着();
+  return 们.map((r) => ({
+    id: r.id, paidAt: r.paidAt.toISOString(), currency: r.currency, amount: r.amount, userId: r.userId, createdAt: r.createdAt.toISOString(),
+    ...(汇率开 ? { fxRate: r.fxRate, fxRateDay: r.fxRateDay, fxSource: r.fxSource, fxManual: r.fxManual, fxManualReason: r.fxManualReason } : {}),
+    ...(开 ? { confirmedById: r.confirmedById, confirmedAt: r.confirmedAt?.toISOString() ?? null } : {}),
+  }));
 }
 
 const 不在 = { ok: false as const, error: "这个项目已经不在了，刷新看看" };
@@ -49,7 +68,13 @@ const 管不了 = (p: { pooledAt: Date | null }) => ({ ok: false as const, error
 
 type 写结果 =
   | { ok: false; error: string }
-  | { ok: true; name: string; customerId: string; 笔: { paidAt: Date; currency: string; amount: number }; 自动推到?: string[] };
+  | { ok: true; name: string; customerId: string; 笔: { paidAt: Date; currency: string; amount: number }; 自动推到?: string[]; 汇率待补?: boolean };
+
+/** 取汇率用的「款到日」：优先用提交上来的 YYYY-MM-DD 原串，否则按业务时区把存的那天格式化 */
+function 输入日(x: unknown, paidAt: Date): string {
+  const v = (x as { paidAt?: unknown } | null)?.paidAt;
+  return typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : 日字(paidAt);
+}
 
 /** 记一笔回款 */
 export async function 记回款(me: 谁, projectId: string, x: unknown): Promise<写结果 & { id?: string }> {
@@ -57,34 +82,47 @@ export async function 记回款(me: 谁, projectId: string, x: unknown): Promise
   const 好 = 规整回款(x);
   if ("error" in 好) return { ok: false, error: 好.error };
   const 挡 = 改不了的话(await 字段权限of(me.id), ["商机金额"]);
-  if (挡) return { ok: false, error: 挡 };
+  // 凭证没开：和以前一字不差，字段权限不让改就直接拒（财务名单那条路只在凭证开着时才有）
+  if (挡 && !凭证开着()) return { ok: false, error: 挡 };
   const 规则 = await 生效组织规则();
   const 状态开 = await 客户状态自动();
-  return 查完再写(async (tx) => {
+  // 外币：款到日取汇率，在事务外取（失败 / 超时不挡保存，那笔存成「汇率待补」）；关着财务管理 / 人民币：一句不多查
+  const 汇率 = await 回款汇率列of(好.currency, 输入日(x, 好.paidAt));
+  // 凭证写：财务名单里的人（只读管理员）经 财务能管回款 记回款时，只放回款 / 发票 / 附件三张表；能管项目的人走原来的路，不受影响
+  return 凭证写(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p || p.deletedAt) return 不在;
-    if (!能管项目(me, p, org)) return 管不了(p);
-    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id } });
-    const 推进 = await 按必填推进(tx, 规则, me, p.id);
+    const 负责 = 能管项目(me, p, org);
+    if (!负责 && !(await 财务能管回款(tx, me, org, p.id))) return 挡 ? { ok: false as const, error: 挡 } : 管不了(p);
+    if (负责 && 挡) return { ok: false as const, error: 挡 };
+    const r = await tx.entProjectPayment.create({ data: { projectId: p.id, ...好, userId: me.id, ...汇率.列 } });
+    // 财务名单的人只记回款这一行，不替负责人推进节点
+    const 推进 = 负责 ? await 按必填推进(tx, 规则, me, p.id) : [];
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
-    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...带推进(推进) };
-  });
+    return { ok: true as const, id: r.id, name: p.name, customerId: p.customerId, 笔: 好, ...带推进(推进), ...(汇率.待补 ? { 汇率待补: true } : {}) };
+  }));
 }
 
 /** 删一笔回款（记错了删掉重记）。删了不往回退节点 */
 export async function 删回款(me: 谁, paymentId: string): Promise<写结果 & { projectId?: string }> {
   const org = await 权限组织();
   const 挡 = 改不了的话(await 字段权限of(me.id), ["商机金额"]);
-  if (挡) return { ok: false, error: 挡 };
-  return 查完再写(async (tx) => {
+  // 凭证没开：和以前一字不差，字段权限不让改就直接拒（财务名单那条路只在凭证开着时才有）
+  if (挡 && !凭证开着()) return { ok: false, error: 挡 };
+  return 凭证写(() => 查完再写(async (tx) => {
     const r = await tx.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") }, include: { project: true } });
     if (!r) return { ok: false as const, error: "这笔回款已经不在了，刷新看看" };
     const p = r.project;
     if (p.deletedAt) return 不在;
-    if (!能管项目(me, p, org)) return 管不了(p);
-    await tx.entProjectPayment.delete({ where: { id: r.id } });
+    const 负责 = 能管项目(me, p, org);
+    if (!负责 && !(await 财务能管回款(tx, me, org, p.id))) return 挡 ? { ok: false as const, error: 挡 } : 管不了(p);
+    if (负责 && 挡) return { ok: false as const, error: 挡 };
+    // 财务确认过的回款锁住（金额第二刀 B1）：先请系统管理员撤销确认。不看开关——确认过就是确认过；没确认过的行这一列是空，不影响老行为
+    if (回款已确认(r)) return { ok: false as const, error: 已确认锁住话 };
+    // 条件删：只有「还没确认」的行会被删；同时来一个确认和一个删，以库里先到的为准（后到的删不掉）
+    if ((await tx.entProjectPayment.deleteMany({ where: { id: r.id, confirmedAt: null } })).count !== 1) return { ok: false as const, error: 已确认锁住话 };
     return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: r.paidAt, currency: r.currency, amount: r.amount } };
-  });
+  }));
 }
 
 /** 传了一个合同附件、项目方案或验收报告（10-31；验收报告 11-08）：项目配了节点必填就按必填推一次。返回推到的节点（没推 = 空） */
@@ -98,5 +136,35 @@ export async function 合同附件后推进(me: 谁, projectId: string): Promise
     const 推进 = await 按必填推进(tx, 规则, me, p.id);
     if (推进.length) await 跟着项目重算(tx, 状态开, [p.customerId]);
     return 推进;
+  });
+}
+
+/**
+ * 改一笔回款的到账日（金额第二刀 C 单；A 单起回款「只加删不改」，这是唯一允许改的一格，只给「财务管理」开着时用，关着拒）：
+ * 非人民币、没手填过的按新日期重取汇率（取数在事务外，取不到存成「汇率待补」）；手填过的保留手填；已确认的拒改。权限同记回款。
+ * 目前没有界面入口（B 单确认流程接上时再决定放哪），服务端先备好。
+ */
+export async function 改回款到账日(me: 谁, paymentId: string, 新日: unknown, deps?: Parameters<typeof 到账日变了重取>[2]): Promise<写结果 & { projectId?: string; 汇率待补?: boolean }> {
+  if (!回款汇率开着()) return { ok: false, error: "回款汇率没开，回款到账日不能改" };
+  const 好 = 规整回款({ paidAt: 新日, currency: "CNY", amount: 1 });
+  if ("error" in 好) return { ok: false, error: 好.error };
+  const org = await 权限组织();
+  const 挡 = 改不了的话(await 字段权限of(me.id), ["商机金额"]);
+  if (挡) return { ok: false, error: 挡 };
+  const 先 = await prisma.entProjectPayment.findUnique({ where: { id: String(paymentId ?? "") } });
+  if (!先) return { ok: false, error: "这笔回款已经不在了，刷新看看" };
+  const 锁 = 回款汇率可改({ ...先, confirmedAt: 先.confirmedAt });
+  if (!锁.ok && 先.currency !== "CNY") return { ok: false, error: 锁.error };
+  const 汇率 = await 到账日变了重取(先, 日字(好.paidAt), deps);
+  return 查完再写(async (tx) => {
+    const r = await tx.entProjectPayment.findUnique({ where: { id: 先.id }, include: { project: true } });
+    if (!r) return { ok: false as const, error: "这笔回款已经不在了，刷新看看" };
+    const p = r.project;
+    if (p.deletedAt) return 不在;
+    if (!能管项目(me, p, org)) return 管不了(p);
+    const 再 = 回款汇率可改(r);
+    if (!再.ok && r.currency !== "CNY") return { ok: false as const, error: 再.error };
+    await tx.entProjectPayment.update({ where: { id: r.id }, data: { paidAt: 好.paidAt, ...汇率.列 } });
+    return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: 好.paidAt, currency: r.currency, amount: r.amount }, 汇率待补: 汇率.待补 };
   });
 }

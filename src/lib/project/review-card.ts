@@ -21,6 +21,7 @@ import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/cr
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
+import { 隔级才看得到 } from "@/lib/enterprise/cross-level-view";
 import { 创建人只读看带豁免, 露沟通判, 原负责人回避, 回避豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露客户, 看得到的客户 } from "@/lib/project/db";
@@ -266,7 +267,10 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     if (创建只读) return 无权;
     const 露 = !创建只读 && 露客户(我, 项目, await 看得到的客户([项目.customerId]));
     // 公海里别人的客户：项目看得到、客户内容不给（同项目详情）；沟通跟着项目走，露沟通判 与详情页同一个条件
-    if (!露沟通判({ 露, 创建只读, 企业, 在公海: !!项目.pooledAt })) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
+    // E-1292 / E-1293：隔级（非直属下级）建的项目只看项目本身，沟通正文不给，复盘卡也不出（与详情页同一判定 cross-level-view.ts）
+    const 隔级遮 = 隔级才看得到(我, 带已加入(项目), await 权限组织());
+    if (隔级遮) return { ok: false, error: "这个项目的沟通记录你没有查看权限，不能复盘" };
+    if (!露沟通判({ 露, 创建只读, 企业, 在公海: !!项目.pooledAt, 隔级遮 })) return { ok: false, error: "这个项目的客户内容你暂时看不到（公海里的项目先领取再复盘）" };
 
     const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
     // E-1266：金额遮（公海里的 / 下级建别人负责的，市场管理、渠道运营）：复盘材料里的金额同创建人只读一样不给

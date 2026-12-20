@@ -17,7 +17,7 @@ import { 加天 } from "@/lib/enterprise/tri-state";
 import { 继续持有, 暂缓回收动作, 让同事结束项目动作 } from "@/lib/enterprise/tri-state-hold";
 import { 读三态条, 读客户三态, 读冷项目, 留痕说法, 短沟通提示, 冷项目看沟通条数, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 无效沟通原因of, 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 首条起键, 无效沟通原因of, 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 默认组织规则, 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -95,11 +95,12 @@ describe("C10 状态条", () => {
     expect(本人.按钮们).toMatchObject([{ 动作: "继续持有", 字: "我还在跟", 要理由: false, 主: true }]);
     expect(本人.按钮们[0].说明).toBe("「我还在跟」和「写理由继续持有」共用一个额度：每次顺延 30 天、钟不归零；沉睡待定、即将回收两轮各限一次；累计最多 3 次、合计 90 天；已用 0 次");
     expect(本人.旁注).toContain("右上角「更多操作」转让或退回公海");
-    expect(await 条("甲", 95)).toMatchObject({ 按钮们: [], 旁注: "沉睡待定满 30 天（第 120 天）起你也能代选「我还在跟」" });
+    expect(await 条("甲", 95)).toMatchObject({ 按钮们: [], 旁注: "直属上级只在即将回收第一天（第 180 天）能代选「我还在跟」，要同时填一条有效沟通记录" });
     expect(await 条("丙", 95)).toMatchObject({ 按钮们: [], 旁注: "沉睡待定阶段由负责人和直属上级处理" });
     expect(await 条("总内", 95)).toMatchObject({ 按钮们: [] });
+    // 沉睡期（含第 120 天以后）上级一律不给代选（E-726：只在即将回收第一天）
     await 三态夜扫(早(121));
-    expect(await 按钮("甲", 121)).toEqual(["我还在跟"]);
+    expect(await 按钮("甲", 121)).toEqual([]);
   });
 
   it("沉睡：本轮点过了不再给按钮，说一句为什么；额度用完换成「额度已用完」那句", async () => {
@@ -124,7 +125,11 @@ describe("C10 状态条", () => {
     expect(总.状态).toBe("待回收");
     expect(总.文字).toMatch(/^\d+ 天后自动进公海 · 已提醒 0\/3 次$/);
     expect(总.按钮们).toMatchObject([{ 动作: "继续持有", 字: "写理由继续持有", 要理由: true }]);
-    for (const k of ["乙", "甲", "系"] as const) expect(await 条(k, 185)).toMatchObject({ 按钮们: [{ 动作: "继续持有", 字: "写理由继续持有", 要理由: true }] });
+    for (const k of ["乙", "系"] as const) expect(await 条(k, 185)).toMatchObject({ 按钮们: [{ 动作: "继续持有", 字: "写理由继续持有", 要理由: true }] });
+    // 直属上级：第 185 天（即将回收第 6 天）不给；只有第 180 天给「代选」且要沟通记录（E-726）
+    expect(await 条("甲", 185)).toMatchObject({ 按钮们: [] });
+    await 三态夜扫(早(180));
+    expect(await 条("甲", 180)).toMatchObject({ 按钮们: [{ 动作: "继续持有", 字: "代选「我还在跟」", 要理由: false, 要沟通: true }] });
     expect(await 条("乙", 185)).toMatchObject({ 旁注: "已推给条线总管理裁决" });
     expect(await 按钮("总外", 185)).toEqual([]);
     expect(await 按钮("丙", 185)).toEqual([]);
@@ -163,7 +168,7 @@ describe("C10 逐身份：按钮和服务端判定一致", () => {
     await 三态夜扫(早(185));
     const 给 = (await 条(k, 185))!.按钮们.some((b) => b.动作 === "继续持有");
     expect((await 继续持有(人[k], 客户, "还在谈合同", 白天(185))).ok).toBe(给);
-    expect(给).toBe(k !== "总外" && k !== "丙");
+    expect(给).toBe(k !== "总外" && k !== "丙" && k !== "甲"); // 直属上级只在第 180 天（即将回收第一天）能代选
   });
 
   /*
@@ -341,6 +346,12 @@ describe("C13 状态留痕 / C12 短沟通", () => {
     await expect(短沟通提示({ bad: 1 } as unknown as string)).resolves.toBeNull();
     const 又短 = await 记("OK");
     expect(await 短沟通提示(又短)).toBe("太短");
+    // 审后修 2：保存请求带了录音 / 通话记录摘要（附件还没上传）= 算有效，不再弹「不算有效」；单张截图仍不算
+    await setSetting(首条起键, new Date(0).toISOString());
+    expect(await 短沟通提示(又短, { 录音通话: true })).toBeNull();
+    expect(await 短沟通提示(又短, { 图片: true })).toBe("太短");
+    await prisma.setting.deleteMany({ where: { key: 首条起键 } });
+    invalidateSettingsCache();
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 } });
     expect(await 短沟通提示(短)).toBeNull();
   });

@@ -13,11 +13,11 @@
  * 停用的渠道不列出来——除非它正是现在选着的那个（编辑一条老记录时不能把它的渠道弄丢）。
  * 「历史渠道」组的渠道由服务端清单（channel-options.ts）挡在外面，同样只带现在选着的那个。
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Cascader } from "antd";
 import { 子渠道名, 渠道显示名, 主渠道显示名 } from "@/lib/enterprise/channel-main-core";
 
-export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean };
+export type 可选渠道 = { id: string; name: string; attr: string | null; platform: string | null; active: boolean; /** 本人最近用过的前 3（1 起），只新建客户 / 新建项目时带 */ 常用序?: number };
 
 type 节点 = { value: string; label: string; 全称?: string; children?: 节点[]; disabled?: boolean };
 
@@ -108,6 +108,11 @@ export function 选中的渠道(v: unknown): string | null {
   return 末.startsWith(前缀.属性) || 末.startsWith(前缀.名称) ? null : 末;
 }
 
+/** 弹层顶上摆的常用渠道：带了常用序、在用的，按序取前 3；停用的不摆（点不得） */
+export function 常用的渠道(channels: 可选渠道[]): 可选渠道[] {
+  return channels.filter((c) => c.常用序 && c.active).sort((a, b) => a.常用序! - b.常用序!).slice(0, 3);
+}
+
 export default function ChannelPicker({
   channels,
   value,
@@ -131,6 +136,8 @@ export default function ChannelPicker({
 }) {
   const 树 = useMemo(() => (层级 === "两级" ? 两级渠道树 : 渠道树)(channels, value), [channels, value, 层级]);
   const 当前 = useMemo(() => 路径(树, value), [树, value]);
+  const 常用们 = useMemo(() => 常用的渠道(channels), [channels]);
+  const [开, set开] = useState(false);
   if (!有渠道可选(channels, value)) {
     return <div aria-label={ariaLabel} style={{ color: "var(--text-muted)", fontSize: 13, lineHeight: "32px", ...style }}>{没渠道提示}</div>;
   }
@@ -146,6 +153,22 @@ export default function ChannelPicker({
       expandTrigger="hover"
       notFoundContent="没有对得上的渠道"
       onChange={(v) => onChange?.(选中的渠道(v))}
+      // 点开先显本人最近用过的前 3（T-0252 / T-0280）：没有常用就是原样
+      {...(常用们.length ? {
+        open: 开,
+        onOpenChange: set开,
+        popupRender: (menu: React.ReactElement) => (
+          <div>
+            <div className="chan-recent" role="group" aria-label="常用渠道">
+              <span className="chan-recent-t">常用</span>
+              {常用们.map((c) => (
+                <button key={c.id} type="button" className="chan-recent-i" onMouseDown={(e) => e.preventDefault()} onClick={() => { onChange?.(c.id); set开(false); }}>{渠道显示名(c.name)}</button>
+              ))}
+            </div>
+            {menu}
+          </div>
+        ),
+      } : {})}
       // 每列收窄、长名字一行省略、悬停看全（globals.css .chan-picker-pop；格子上也有 title）
       classNames={{ popup: { root: "chan-picker-pop" } }}
       // 框里只写全称：三级都写出来太长，全称里本来就带着渠道名称和来源

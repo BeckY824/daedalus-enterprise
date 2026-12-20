@@ -1,7 +1,5 @@
 "use server";
-
 import { parseSignDate } from "@/lib/schedule-date";
-
 import { 外贸导入字段 } from "@/lib/import/fields";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
 import { 按阿里找, 按微信找, 按邮箱找, 同阿里条件, 同微信条件, 同邮箱条件, 邮箱认人表 } from "@/lib/email-dedupe";
@@ -40,7 +38,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { getBusiness } from "@/lib/business";
 import { resolveAttribution } from "@/lib/attribution";
 import { recordAudit } from "@/lib/audit";
-import { 唯一负责人 } from "@/lib/owners";
+import { 唯一负责人 } from "@/lib/owners"; import { 导入新建被拦话 } from "@/lib/enterprise/receive-create"; import { 预览新建被拦 } from "@/lib/enterprise/receive-create-ui";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 摊开, 并重复行, 添行, type 排布 } from "@/lib/import/plan";
 import { 认人表, 分机留存起, 同号条件, 这一批同号的 } from "@/lib/phone-dedupe";
@@ -55,7 +53,9 @@ import { hasVisibleText } from "@/lib/form-validation";
 import { 全公司查号, 记号码 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
+import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
@@ -94,6 +94,7 @@ export type 预览 = {
   只跳过?: true;
   撞已有?: 撞已有[];
   撞号名?: number;
+  新建被拦?: { 行: number; 话: string }; // T-0222 余项：导入人接收关着时，要新建的行数和话（都落在自己名下，不会建）；补空 / 跳过照走
   /**
    * 企业版（M-导入-29，同 #207 归档导入的「疑似重名」）：同一份表里要新建的行，名字很像（公司名键：再去括号、标点、「有限公司」这类尾巴）、
    * 号不同——只提醒，照写两条。像行号 = 前面那一行；最多列 20 条
@@ -434,6 +435,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
         return h ? [h] : 方案.数据.some((r) => (r[列] ?? "").trim()) ? [`第 ${列 + 1} 列`] : [];
       }),
       ...(查重 ? { 只跳过: true as const, 撞已有: 撞了, 撞号名: 撞号名几行, 疑似重名 } : {}),
+      ...(await 预览新建被拦(me.id, await 唯一负责人(), 新建)),
     },
   };
 }
@@ -443,7 +445,7 @@ export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: 
 
 type 排好的行 = Awaited<ReturnType<typeof 排好>>["行"];
 /** 查重：企业版的查重索引（M-导入-29），不是企业版 null */
-type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null };
+type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null; 新建被拦?: string | null };
 type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[] };
 
 async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof requireUser>>) {
@@ -461,7 +463,7 @@ async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof req
       if (落.ok && 落.id) 渠道.set(名, 落.id);
     }
   }
-  return { salesOwnerId, 渠道, 操作人: me.id };
+  return { salesOwnerId, 渠道, 操作人: me.id, 新建被拦: salesOwnerId === me.id ? await 导入新建被拦话(me.id) : null };
 }
 
 /**
@@ -569,7 +571,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       continue;
     }
 
-    const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
+    if (现场.新建被拦) { 进不了++; continue; } /* T-0222 余项：关了接收的导入人，新建行（都在自己名下）挡进「进不了」；补空 / 跳过不受影响 */ const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
     const attribution = await resolveAttribution({ channelId, referrerCustomerId: null });
     try {
       /*
@@ -624,6 +626,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
               select: { id: true, updatedAt: true },
             })
           : null;
+        if (联系人) await 记主客户挂靠(tx, 联系人.id, c.id); // 主客户挂靠行（T-0445）
         if (联系人 && 号?.ok && 号.键) await 记号码(tx, { 刚建的: c.id }, 联系人.id, { 类型: 号.类型, 值: 号.值, 键: 号.键 });
         await tx.importRow.create({ data: { batchId: 现场.batchId, customerId: c.id, kind: "create", writtenAt: c.updatedAt, ...(联系人 ? { before: JSON.stringify({ [导入联系人键]: 联系人.id, [导入联系人写后键]: 联系人.updatedAt.toISOString() }) } : {}) } });
         return c;
@@ -958,6 +961,11 @@ async function 撤这一批(
         }
         if (被改过) {
           没动.push({ name: 叫这位(c), 原因: "导入之后又改过他的档案" });
+          continue;
+        }
+        // 名下项目有已确认的回款（删客户连带删项目）：不删、留下并写明（金额第二刀；关着开关查不到行 = 照旧）
+        if ((await 有已确认回款的客户(prisma as never, [c.id])).size) {
+          没动.push({ name: 叫这位(c), 原因: 有已确认回款话 });
           continue;
         }
         // 这一批末尾一起删；查完到删之间被手工删了也算撤到了（deleteMany 不抛）

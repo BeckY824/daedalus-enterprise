@@ -24,7 +24,7 @@ import { 现在的公海回避 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 市场成员key } from "@/lib/enterprise/market";
 import { 无负责人占位邮箱, 自动理由 } from "@/lib/pool";
-import { 读公海页, 公海取上限, 候选上限 } from "@/lib/enterprise/unified-pool-db";
+import { 读公海页, 读公海页先出行, 公海取上限, 候选上限 } from "@/lib/enterprise/unified-pool-db";
 import { 内存读公海页, 设内存上限 } from "./helpers/unified-pool-mem";
 import { 系统操作人, 快捷们, type 公海筛选 } from "@/lib/enterprise/unified-pool";
 import { 旧读公海页 } from "./helpers/unified-pool-old";
@@ -319,6 +319,73 @@ describe("统一公海：和改前的写法对拍", () => {
       }
     }
   }, 120_000);
+});
+
+/**
+ * 1214A-06 先出行：放得满的页先返回行、数后到；放不满（末页、越界、要补别线行）等数齐。无论哪条路，行和数都和 读公海页 逐字段一样；
+ * 数没到之前行里没有任何数字字段（不会先露 0）
+ */
+describe("统一公海：先出行 和 读公海页 逐页一样", () => {
+  const 先 = async (u: 人, sp: 公海筛选, page: number, pageSize: number) => {
+    当(u);
+    const r = await 以谁的身份(u.id, () => 读公海页先出行(u, sp, page, pageSize));
+    if (!("先出" in r)) return { 先出: false, 值: 去隐藏数(r) };
+    expect(Object.keys(r).sort()).toEqual(["先出", "当前页", "有分线", "有历史隐藏", "行", "计数"].sort());
+    const 数 = await r.计数;
+    expect(数).not.toBeNull();
+    const { 行, 当前页 } = r;
+    return { 先出: true, 值: 去隐藏数({ 行, 当前页, 截断: false, 库里有: true, ...数! } as never) };
+  };
+  it("每种身份 × 几种筛选 × 每一页（含越界）：值和 读公海页 一样；整页满的走先出", async () => {
+    let 先出次 = 0, 等齐次 = 0;
+    const 组合: 公海筛选[] = [{}, { 属性: "线索池" }, { 快捷: "超时回收", 排序: "follow" }, { keyword: "alpha" }, { 来源: 来源.甲, 排序: "created" }];
+    for (const 名 of ["总管理", "全看管理员", "按线管理员", "销售管理", "销售", "同事", "市场管理", "没设角色"] as const) {
+      for (const sp of 组合) {
+        const 一 = await 新(组[名], sp, 1, 7);
+        const 页数 = Math.max(1, Math.ceil(一.总数 / 7));
+        for (let page = 1; page <= 页数 + 1; page++) {
+          const 应 = await 新(组[名], sp, page, 7);
+          const 得 = await 先(组[名], sp, page, 7);
+          if (得.先出) {
+            先出次++;
+            // 先出的页：行 + 页码 + 各数 全一样（读公海页 多带的 截断 / 库里有 在这里是固定值）
+            expect(得.值, `${名} ${JSON.stringify(sp)} 第 ${page} 页`).toEqual(应);
+          } else {
+            等齐次++;
+            expect(得.值, `${名} ${JSON.stringify(sp)} 第 ${page} 页（等数齐）`).toEqual(应);
+          }
+        }
+      }
+    }
+    expect(先出次).toBeGreaterThan(20);
+    expect(等齐次).toBeGreaterThan(8);
+  }, 180_000);
+  it("放不满的页：第一次取到的那一段夹页后起点没变就复用，不再查第二遍；起点变了（越界页夹回末页）才重取，行仍和 读公海页 一样（1214A-06 可改 3）", async () => {
+    const 总 = (await 新(组.总管理, {}, 1, 7)).总数;
+    const 大小 = [7, 6, 5, 4, 3].find((n) => 总 % n !== 0)!; // 末页不满一页才不走先出
+    const 页数 = Math.ceil(总 / 大小);
+    const 取段次数 = async (page: number) => {
+      const 探 = vi.spyOn(prisma, "$queryRawUnsafe");
+      try {
+        当(组.总管理);
+        const r = await 以谁的身份(组.总管理.id, () => 读公海页先出行(组.总管理, {}, page, 大小));
+        expect("先出" in r).toBe(false);
+        return { 次: 探.mock.calls.filter(([sql]) => /^SELECT c\.id AS id, [\s\S]* LIMIT \? OFFSET \?$/.test(String(sql))).length, 行: 去隐藏数(r as never) };
+      } finally { 探.mockRestore(); }
+    };
+    const 末 = await 取段次数(页数);
+    expect(末.次, "末页：只取一次").toBe(1);
+    expect(末.行).toEqual(await 新(组.总管理, {}, 页数, 大小));
+    const 过 = await 取段次数(页数 + 3);
+    expect(过.次, "越界页：起点变了，要重取一次").toBe(2);
+    expect(过.行).toEqual(await 新(组.总管理, {}, 页数 + 3, 大小));
+  }, 60_000);
+  it("末页和越界页不走先出（要夹页、补别线行，必须等数）", async () => {
+    const 一 = await 新(组.总管理, {}, 1, 7);
+    const 页数 = Math.ceil(一.总数 / 7);
+    expect((await 先(组.总管理, {}, 1, 7)).先出).toBe(true);
+    expect((await 先(组.总管理, {}, 页数 + 3, 7)).先出).toBe(false);
+  }, 60_000);
 });
 
 /**

@@ -86,7 +86,7 @@ describe("请求计数 / 滚动（浏览器环境，用最小桩）", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("POST 没回完算忙，回完放掉；GET 和 /api/version 不算", async () => {
+  it("POST 没回完算忙，回完放掉；GET、/api/version、/api/use-count 不算", async () => {
     const 待: ((v: unknown) => void)[] = [];
     const 底 = vi.fn(() => new Promise((r) => { 待.push(r); }));
     (window as unknown as { fetch: unknown }).fetch = Object.assign(底, { bind: () => 底 });
@@ -94,6 +94,7 @@ describe("请求计数 / 滚动（浏览器环境，用最小桩）", () => {
     m.装请求计数();
     const w = window as unknown as { fetch: (i: string, init?: { method?: string }) => Promise<unknown> };
     void w.fetch("/api/version", { method: "POST" });
+    void w.fetch("/api/use-count", { method: "POST" }); // 使用计数是旁路上报，不能让它拖住静默换版
     void w.fetch("/customers", { method: "GET" });
     expect(m.忙数()).toBe(0);
     const p = w.fetch("/api/ai/stream", { method: "POST" });

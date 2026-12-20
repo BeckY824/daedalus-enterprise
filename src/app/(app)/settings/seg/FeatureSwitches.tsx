@@ -9,6 +9,7 @@ import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
 import { 角色名 } from "@/lib/sync/dept-policy";
+import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
 import type { OrgCtx } from "./org-shared";
 
@@ -36,6 +37,12 @@ const 项们: readonly 项[] = [
   { 键: "recording_star", 锚: "org.switch.recording_star", 渲: (p) => <Switch data-set-id="org.switch.recording_star" {...p} />, testid: "feat-switch-recording-star", 动作: (v) => 设粘贴开关("recording_star", v) },
   { 键: "script_library", 锚: "org.switch.script_library", 渲: (p) => <Switch data-set-id="org.switch.script_library" {...p} />, testid: "feat-switch-script-library", 动作: (v) => 设粘贴开关("script_library", v) },
   { 键: "finance_mgmt", 锚: "org.switch.finance_mgmt", 渲: (p) => <Switch data-set-id="org.switch.finance_mgmt" {...p} />, testid: "feat-switch-finance-mgmt", 动作: (v) => 设粘贴开关("finance_mgmt", v) },
+  { 键: "multi_contract", 锚: "org.switch.multi_contract", 渲: (p) => <Switch data-set-id="org.switch.multi_contract" {...p} />, testid: "feat-switch-multi-contract", 动作: (v) => 设粘贴开关("multi_contract", v) },
+  { 键: "invoice_ocr", 锚: "org.switch.invoice_ocr", 渲: (p) => <Switch data-set-id="org.switch.invoice_ocr" {...p} />, testid: "feat-switch-invoice-ocr", 动作: (v) => 设粘贴开关("invoice_ocr", v) },
+  { 键: "payment_fx", 锚: "org.switch.payment_fx", 渲: (p) => <Switch data-set-id="org.switch.payment_fx" {...p} />, testid: "feat-switch-payment-fx", 动作: (v) => 设粘贴开关("payment_fx", v) },
+  { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
+  { 键: "onboarding_guide", 锚: "org.switch.onboarding_guide", 渲: (p) => <Switch data-set-id="org.switch.onboarding_guide" {...p} />, testid: "feat-switch-onboarding-guide", 动作: (v) => 设粘贴开关("onboarding_guide", v) },
+  { 键: "dedup_trace_card", 锚: "org.switch.dedup_trace_card", 渲: (p) => <Switch data-set-id="org.switch.dedup_trace_card" {...p} />, testid: "feat-switch-dedup-trace-card", 动作: (v) => 设粘贴开关("dedup_trace_card", v) },
 ];
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
@@ -61,7 +68,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
     try {
       // 打开「教练只看被设的人」前：列出勾了教练、还没设人的人（没有就不多一条）
       const 没设的 = p.键 === "coach_scope" && v
-        ? value.成员.filter((m) => m.bizRole.split(",").includes("coach") && !m.bizRole.split(",").some((r) => r === "director" || r === "admin") && !(value.教练范围名单?.[m.id]?.length)).map((m) => m.name)
+        ? value.成员.filter((m) => m.bizRole.split(",").includes("coach") && !m.bizRole.split(",").some((r) => r === "director" || r === "admin") && 名单展开后人数(value.教练范围名单?.[m.id] ?? [], m.id, value.成员, value.部门) === 0).map((m) => m.name)
         : [];
       // 同开关总览：只多一个入口的（扫库检测）和「关不问」的关掉一步完成；其余先说后果
       if (s.小 || (!v && s.关不问) || (p.键 === "coach_scope" && v && !没设的.length)) {
@@ -146,6 +153,20 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
   if (!存的) return null;
   const 教练们 = value.成员.filter((m) => m.bizRole.split(",").includes("coach") && !m.bizRole.split(",").some((r) => r === "director" || r === "admin"));
   const 名 = (id: string) => value.成员.find((m) => m.id === id)?.name;
+  // T-0450：下拉只列在职且有销售 / 销售管理角色的人、底下有这类人的部门；教练自己不列；已经在名单里的其他人、停用的、已删的照旧显示（可去掉）
+  const 是销售 = (m: { bizRole: string }) => 有销售角色们(m.bizRole.split(","));
+  const 有销售的部门 = new Set<string>();
+  for (const m of value.成员) if (m.deptId && 是销售(m)) for (let d: string | null | undefined = m.deptId, n = 0; d && !有销售的部门.has(d) && n < 50; n++) { 有销售的部门.add(d); d = value.部门.find((x) => x.id === d)?.parentId; }
+  const 选项们 = (coachId: string, ids: string[]) => {
+    const 停 = value.教练范围停用们 ?? [];
+    return [
+      ...value.部门.filter((d) => 有销售的部门.has(d.id) || ids.includes(`dept:${d.id}`)).map((d) => ({ value: `dept:${d.id}`, label: `部门：${d.name}（含下级）` })),
+      ...value.成员.filter((m) => m.id !== coachId && (是销售(m) || ids.includes(m.id))).map((m) => ({ value: m.id, label: m.name })),
+      ...停.filter((u) => u.id !== coachId && (能加进教练名单(false, u.角色们) || ids.includes(u.id))).map((u) => ({ value: u.id, label: `${u.name}（已停用${(u.角色们 ?? []).length ? "" : "，没存角色"}）` })),
+      ...ids.filter((id) => !id.startsWith("dept:") && !名(id) && !停.some((u) => u.id === id)).map((id) => ({ value: id, label: "已停用成员" })),
+      ...ids.filter((id) => id.startsWith("dept:") && !value.部门.some((d) => `dept:${d.id}` === id)).map((id) => ({ value: id, label: "已删除的部门" })),
+    ];
+  };
   const 存 = async (coachId: string, ids: string[]) => {
     set改了((x) => ({ ...x, [coachId]: ids }));
     set忙(coachId);
@@ -178,7 +199,7 @@ function CoachScopeList({ ctx, 开着 }: { ctx: OrgCtx; 开着: boolean }) {
               data-set-id="org.coach_scope.list" aria-label={`${c.name}带的人`}
               mode="multiple" allowClear showSearch optionFilterProp="label" placeholder="选他带的人或部门（不选 = 看不到任何人的）"
               value={ids} disabled={!能改 || 忙 === c.id} popupMatchSelectWidth={false}
-              options={[...value.部门.map((d) => ({ value: `dept:${d.id}`, label: `部门：${d.name}（含下级）` })), ...value.成员.filter((m) => m.id !== c.id).map((m) => ({ value: m.id, label: m.name })), ...(value.教练范围停用们 ?? []).filter((u) => u.id !== c.id).map((u) => ({ value: u.id, label: `${u.name}（已停用）` })), ...ids.filter((id) => !id.startsWith("dept:") && !名(id) && !(value.教练范围停用们 ?? []).some((u) => u.id === id)).map((id) => ({ value: id, label: "已停用成员" })), ...ids.filter((id) => id.startsWith("dept:") && !value.部门.some((d) => `dept:${d.id}` === id)).map((id) => ({ value: id, label: "已删除的部门" }))]}
+              options={选项们(c.id, ids)}
               onChange={(v: string[]) => void 存(c.id, v)}
               data-testid={`coach-scope-select-${c.id}`}
             />
