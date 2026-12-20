@@ -24,6 +24,8 @@ const CapOverMark = dynamic(() => import("./CapOverMark").catch(() => ({ default
 import type { 超上限的人 } from "@/lib/enterprise/cap-over-mark";
 import AssignEtaLine from "./AssignEtaLine";
 import RecyclePauseLine from "./RecyclePauseLine";
+import ReceiveStatusLine from "./ReceiveStatusLine";
+import type { 接收状态 as 接收状态型 } from "@/lib/enterprise/receive-calendar";
 import type { 回收暂停提示 } from "@/lib/enterprise/recycle-cap";
 import type { 轮到 } from "@/lib/enterprise/assign-eta";
 import type { 待回复客户数 } from "@/lib/enterprise/reply-notice";
@@ -54,7 +56,7 @@ export type 首页信号 = {
   逾期: number; 高意向: number; 本月签约: { 币种: string; 合计: number }[]; 高意向标签: string;
 };
 
-export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
+export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, context, models, 空库, 信号, 模式 = "宽", 上下文提示, 上下文范围, scope = 首页屏, 标题前缀, 自己服务器 = false, 去导入 = false, 企业版 = false, 能新建 = true, 待分配 = null, 待回复主题 = null, 待回复客户 = null, 轮到 = null, 待复核, 放弃条, 超上限们, 回收暂停 = null, 接收状态 = null, 渠道名们, 要下一步 = false, 新线索企业: 企业格, 产品名, 指标卡 }: {
   /** 地址上 ?c= 指的那条对话，服务端读好传进来。null = 一屏新对话 */
   会话: { id: string; title: string; messages: 历史消息[] } | null;
   userName: string;
@@ -112,6 +114,8 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
   超上限们?: readonly 超上限的人[];
   /** 首页顶部提示「本月被系统收回 N 次，已暂停…」（E-926）：只给被暂停本人；null 不画 */
   回收暂停?: 回收暂停提示 | null;
+  /** 首页接收状态小框（T-0423）：按人停表总开关开着才有；别的 = null 不画 */
+  接收状态?: 接收状态型 | null;
   /** 首页才给：企业版只用项目时启用中的渠道名。给了就摆「名片」键，新建线索卡的来源从这里选 */
   渠道名们?: string[];
   /** 企业版开了超时回收：新线索卡的下一步时间必填 */
@@ -191,6 +195,7 @@ export default function HomeChat({ 空屏快捷, 会话, userName, suggestions, 
       {待复核}
       {!一张纸 && <RecyclePauseLine 提示={回收暂停} />}
       <AssignEtaLine 轮到={轮到} />
+      {!一张纸 && <ReceiveStatusLine 状态={接收状态} />}
       {超上限们?.length ? <CapOverMark 们={超上限们} /> : null}
     </>
   );

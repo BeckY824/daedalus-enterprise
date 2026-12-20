@@ -37,6 +37,10 @@ async function 清空() {
   await prisma.entSnapshot.deleteMany();
   // 站内通知（11-01）：userId 不挂外键，单独清
   await prisma.entNotice.deleteMany();
+  // 按人停表（T-0423）：请假 / 点亮点灭 / 接收设置版本都不挂外键，单独清（漏了会让别的文件「整库一字不差」对拍多出版本行）
+  await prisma.entReceiveLeave.deleteMany();
+  await prisma.entReceiveDay.deleteMany();
+  await prisma.entReceiveVersion.deleteMany();
   await prisma.entDupeHit.deleteMany();
   // 话术库（6.3）：不建外键，单独清
   await prisma.entRecordingStar.deleteMany();
