@@ -7,6 +7,7 @@ import SaveButton from "@/components/SaveButton";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 按人提成比例问题, type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
+import { 结算底价名 } from "@/lib/project/settle-names";
 
 /**
  * 提成比例 · 按人设置（10-28 用户「以销售个人为单位」）：给某个销售单独定底价、溢价比例，比业务线那一套优先；
@@ -74,7 +75,7 @@ export default function PerUserRatesCard({
                   <span className="pu-inline">
                     结算口径
                     <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改 || 隐底价}
-                      value={隐底价 ? "结算金额" : v.口径} onChange={(x) => 改口径(u.id, x)} options={[{ value: "底价", label: "按结算底价" }, { value: "结算金额", label: "按结算金额" }]} />
+                      value={隐底价 ? "结算金额" : v.口径} onChange={(x) => 改口径(u.id, x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
                   </span>
                 )}
                 {!按金额(u.id) && <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
