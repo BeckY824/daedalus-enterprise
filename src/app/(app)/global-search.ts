@@ -30,9 +30,9 @@ import { 结算开着 } from "@/lib/project/settle-switch";
  */
 
 export type 搜到的一条 = { id: string; name: string; 附注: string | null; 去: string };
-export type 全局搜索结果 = { 客户: 搜到的一条[]; 项目: 搜到的一条[]; 联系人: 搜到的一条[]; /** 设置里的项（E-1026）：只出这个身份进得去的栏，复用设置页注册表；老调用方没有这一组 */ 设置?: 设置命中[] };
+export type 全局搜索结果 = { 客户: 搜到的一条[]; 项目: 搜到的一条[]; 联系人: 搜到的一条[]; /** 每组结果是否超过展示上限（T-0491「看全部」只在超了才出；范围同展示，权限不放宽）；老调用方没有这一项 */ 超?: { 客户: boolean; 项目: boolean; 联系人: boolean }; /** 设置里的项（E-1026）：只出这个身份进得去的栏，复用设置页注册表；老调用方没有这一组 */ 设置?: 设置命中[] };
 
-const 空: 全局搜索结果 = { 客户: [], 项目: [], 联系人: [] };
+const 空: 全局搜索结果 = { 客户: [], 项目: [], 联系人: [], 超: { 客户: false, 项目: false, 联系人: false } };
 /** 每组最多几条：跳转单里摆得下，要看全的点进各自列表页去搜 */
 const 每组上限 = 6;
 /** 项目组一批取几条、最多翻到第几条：判不过的（停用链外、市场只看进度等）多时继续往后取，不让它们把后面能看的挤掉 */
@@ -46,11 +46,11 @@ const 项目取数上限 = 480;
 async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项目条件: Prisma.ProjectWhereInput[], 市场: Awaited<ReturnType<typeof 读市场身份>>, org: Awaited<ReturnType<typeof 权限组织>>) {
   const select = { id: true, name: true, node: true, customer: { select: 显名列 }, ...权限项目选 } satisfies Prisma.ProjectSelect;
   const 出: Prisma.ProjectGetPayload<{ select: typeof select }>[] = [];
-  for (let 跳 = 0; 跳 < 项目取数上限 && 出.length < 每组上限; 跳 += 项目批量) {
+  for (let 跳 = 0; 跳 < 项目取数上限 && 出.length < 每组上限 + 1; 跳 += 项目批量) {
     const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: 跳, take: 项目批量, select });
     // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
     const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
-    for (const p of 批) if (出.length < 每组上限 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
+    for (const p of 批) if (出.length < 每组上限 + 1 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
     if (批.length < 项目批量) break;
   }
   return 出;
@@ -74,14 +74,14 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     prisma.customer.findMany({
       where: 客户条件,
       orderBy: [{ lastFollowAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
-      take: 每组上限,
+      take: 每组上限 + 1,
       // 企业版客户没有电话（E-260）：附注不带号，号码按联系人那一组搜、那一组带
       select: { ...显名列, school: true },
     }),
     prisma.contact.findMany({
       where: { AND: 联系人条件 },
       orderBy: [{ isPrimary: "desc" }, { updatedAt: "desc" }, { id: "desc" }],
-      take: 每组上限,
+      take: 每组上限 + 1,
       select: { id: true, name: true, position: true, phone: true, customerId: true, customer: { select: 显名列 } },
     }),
   ]);
@@ -108,24 +108,29 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     公海客户,
   );
   const 客名 = (c: Parameters<typeof 客户显名>[0], id: string) => 公海名打码(客户显名(c), 公海客户.has(id));
+  // 每组多取了一条来判「超上限」（T-0491「看全部」）：先按原样拼出该组全部可见条，再切到展示上限；超 = 切之前还多出来的
+  const 客户全 = [
+    ...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 别线客户.has(c.id) ? null : 拼(c.school), 去: `/customers/${c.id}` })),
+    ...并入的,
+    // 联系人命中的别线客户：联系人不出，只把客户名放进客户那一组（去详情页按现有规则只读）
+    ...[...new Map(联系人们.filter((c) => 别线客户.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
+      .filter(([id]) => !客户们.some((x) => x.id === id))
+      .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
+  ];
+  const 项目全 = 能开项目.map((p) => ({
+    id: p.id,
+    name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
+    附注: p.customer && 别线客户.has(p.customer.id) ? 客名(p.customer, p.customer.id) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
+    去: 链.get(p.id) ?? `/projects/${p.id}`,
+  }));
+  // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
+  const 联系人全 = 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号(c.customerId), 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` }));
   return {
     // 全称选填（11-19）：名字空着的客户给显名（简称 → 全称 → 客户编号），结果里不出空白行
-    客户: [
-      ...客户们.map((c) => ({ id: c.id, name: 客名(c, c.id), 附注: 别线客户.has(c.id) ? null : 拼(c.school), 去: `/customers/${c.id}` })),
-      ...并入的,
-      // 联系人命中的别线客户：联系人不出，只把客户名放进客户那一组（去详情页按现有规则只读）
-      ...[...new Map(联系人们.filter((c) => 别线客户.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
-        .filter(([id]) => !客户们.some((x) => x.id === id))
-        .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
-    ].slice(0, 每组上限),
-    项目: 能开项目.map((p) => ({
-      id: p.id,
-      name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
-      附注: p.customer && 别线客户.has(p.customer.id) ? 客名(p.customer, p.customer.id) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
-      去: 链.get(p.id) ?? `/projects/${p.id}`,
-    })),
-    // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打
-    联系人: 联系人们.filter((c) => !别线客户.has(c.customerId)).map((c) => ({ id: c.id, name: c.name, 附注: 拼(c.customer ? 客名(c.customer, c.customerId) : null, c.position, 公海脱敏(号(c.customerId), 公海客户.has(c.customerId))(c.phone)), 去: `/customers/${c.customerId}` })),
+    客户: 客户全.slice(0, 每组上限),
+    项目: 项目全.slice(0, 每组上限),
+    联系人: 联系人全.slice(0, 每组上限),
+    超: { 客户: 客户全.length > 每组上限, 项目: 项目全.length > 每组上限, 联系人: 联系人全.length > 每组上限 },
     设置,
   };
 }

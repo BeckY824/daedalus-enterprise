@@ -17,6 +17,7 @@ import type { 全局搜索结果, 搜到的一条 } from "@/app/(app)/global-sea
 import { usePathname } from "next/navigation";
 import { 读最近客户, 记最近客户, 详情页客户id } from "@/lib/recent-customers";
 import { 记一次使用 } from "@/lib/use-count-client";
+import { 看全部去处, 记过项目页看法, type 看全部组名 } from "@/lib/global-search-all";
 
 /**
  * ⌘K。
@@ -150,12 +151,12 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
 
   /** 页面在前，搜到的客户 / 项目 / 联系人接在后面；上下键在这一整串里走 */
   const 行们 = useMemo(() => {
-    const 页 = 命中.map((p) => ({ key: `页:${p.去}`, 名: p.名, 说明: p.说明, 去: p.去, 组: "" }));
-    if (!词 && 最近.length) return [...页, ...最近.map((x) => ({ key: `最近:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: `最近访问的${b.customer}` }))];
+    const 页 = 命中.map((p) => ({ key: `页:${p.去}`, 名: p.名, 说明: p.说明, 去: p.去, 组: "", 键: undefined as 看全部组名 | undefined }));
+    if (!词 && 最近.length) return [...页, ...最近.map((x) => ({ key: `最近:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: `最近访问的${b.customer}`, 键: undefined }))];
     if (!要搜 || !数据) return 页;
-    const 组 = (名: string, xs: 全局搜索结果["客户"]) => xs.map((x) => ({ key: `${名}:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: 名 }));
+    const 组 = (名: string, xs: 全局搜索结果["客户"], 键?: 看全部组名) => xs.map((x) => ({ key: `${名}:${x.id}`, 名: x.name, 说明: x.附注 ?? "", 去: x.去, 组: 名, 键 }));
     // 「设置」一组（E-1026）：服务端按身份只给进得去的栏；点了去设置页那一项（#<设置项 id>）
-    return [...页, ...组(b.customer, 数据.客户), ...组("项目", 数据.项目), ...组("联系人", 数据.联系人), ...组("设置", 数据.设置 ?? [])];
+    return [...页, ...组(b.customer, 数据.客户, "客户"), ...组("项目", 数据.项目, "项目"), ...组("联系人", 数据.联系人, "联系人"), ...组("设置", 数据.设置 ?? [])];
   }, [命中, 数据, 要搜, b.customer, 词, 最近]);
 
   const 当问题 = 词.length >= 2 && 行们.length === 0 && !搜着;
@@ -231,6 +232,12 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
     setOpen(false);
   }
 
+  /** 组标题行右侧「看全部」：带着搜索词去该组的列表，浮层关掉 */
+  function 看全部(组: 看全部组名) {
+    去页.push(看全部去处(组, 词, 记过项目页看法(window.localStorage)));
+    setOpen(false);
+  }
+
   return (
     <Modal open={open} onCancel={() => setOpen(false)} footer={null} closable={false} width={520} rootClassName="cmdk-root" styles={{ body: { padding: 0 } }}>
       <div className="cmdk">
@@ -288,7 +295,13 @@ export default function CommandBar({ 有AI, 企业版项目 = false, 全局搜�
                   animate={{ opacity: 1 }}
                   transition={默认过渡}
                 >
-                  {p.组 && p.组 !== 行们[i - 1]?.组 && <div className="cmdk-sec">{p.组}</div>}
+                  {p.组 && p.组 !== 行们[i - 1]?.组 && (
+                    <div className="cmdk-sec cmdk-sec-h">
+                      <span>{p.组}</span>
+                      {/* 「看全部」（T-0491）：该组结果超过展示上限才出；带着搜索词进对应列表，进列表后范围、遮罩照列表自己的规则 */}
+                      {p.键 && 数据?.超?.[p.键] && <button type="button" className="cmdk-sec-all" onClick={() => 看全部(p.键!)}>看全部</button>}
+                    </div>
+                  )}
                   <button type="button" className={`cmdk-row${i === idx ? " cmdk-row-on" : ""}${p.组 ? " cmdk-hit" : ""}`} title={p.组 ? p.名 : undefined} onClick={() => 走(i)} onMouseEnter={() => setIdx(i)}>
                     {i === idx && <motion.span layoutId="cmdk-on" className="cmdk-on-bg" aria-hidden transition={跟随过渡} />}
                     <b>{p.名}</b>
