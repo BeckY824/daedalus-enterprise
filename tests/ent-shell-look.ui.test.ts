@@ -365,19 +365,19 @@ describe("数字、空状态、骨架", () => {
     const { page } = await 开(件包);
     try {
       const 数 = page.getByTestId("num");
-      expect(await 数.textContent()).toBe("1200");
+      expect(await 数.textContent()).toBe("1,200");
       await page.evaluate(() => (window as unknown as { __set: (n: number) => void }).__set(1300));
       const 半路: string[] = [];
       for (let i = 0; i < 6; i++) { 半路.push((await 数.textContent())!); await page.waitForTimeout(25); }
-      expect(半路.some((t) => Number(t) > 1200 && Number(t) < 1300), 半路.join(",")).toBe(true);
-      await expect.poll(() => 数.textContent()).toBe("1300");
+      expect(半路.some((t) => Number(String(t).replace(/,/g, "")) > 1200 && Number(String(t).replace(/,/g, "")) < 1300), 半路.join(",")).toBe(true);
+      await expect.poll(() => 数.textContent()).toBe("1,300");
       expect(await 数.evaluate((el) => getComputedStyle(el).fontVariantNumeric)).toBeDefined();
     } finally { await page.context().close(); }
     const 少 = await 开(件包, { 少动: true });
     try {
       await 少.page.getByTestId("num").waitFor();
       await 少.page.evaluate(() => (window as unknown as { __set: (n: number) => void }).__set(1300));
-      expect(await 少.page.getByTestId("num").textContent()).toBe("1300");
+      expect(await 少.page.getByTestId("num").textContent()).toBe("1,300");
     } finally { await 少.page.context().close(); }
   });
 
