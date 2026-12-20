@@ -6,6 +6,7 @@
 import { 全部下级, 管理员类别们of, type 组织 } from "./org-core";
 import { 业务线放行, 市场管理看的下级 } from "./permissions";
 import { 条线范围of } from "./line-viewer";
+import { 前任们of } from "./post-handover-core";
 
 const 缓存 = new WeakMap<组织, Map<string, ReadonlySet<string>>>();
 
@@ -36,21 +37,40 @@ export function 条线并市管(org: 组织, 我: string, 是市场管理: boole
   return 线 || 市管.length ? { 人们: [...new Set([...(线?.人们 ?? []), ...市管])] } : null;
 }
 
+const 前任缓存 = new WeakMap<组织, Map<string, ReadonlySet<string>>>();
+
+/**
+ * 「停用前上级算我」的那几个人：我自己 + 我接任过的原岗位人（含多级接任链，A→B→C，C 也算 A；T-0565② / E-1456，登记见 EntPostHandover）。
+ * 只往「前任」方向放，不往上级放：接任者的上级不因此多看，同级、原岗位人的别的下属都不沾。组织对象一次请求内不变，同一人只算一遍
+ */
+export function 算我的上级们(org: 组织, 我: string): ReadonlySet<string> {
+  if (!org.接任来源) return new Set([我]);
+  let 按人 = 前任缓存.get(org);
+  if (!按人) { 按人 = new Map(); 前任缓存.set(org, 按人); }
+  const 有的 = 按人.get(我);
+  if (有的) return 有的;
+  const 出 = new Set<string>([我, ...前任们of(org.接任来源, 我)]);
+  按人.set(我, 出);
+  return 出;
+}
+
 /**
  * 停用（离职）下级建的客户 / 项目，停用前直属上级（市场管理）只读可见（T-0565 ①，F-086，Even E-1432 同意）。
  * 市场管理本来就看得到直属下级建的（P-看-04），下级停用后他不在 org.成员 里，这一圈就丢了；这里补回：
- * 停用者手填的直属上级（org.离职上级，= EntMember.managerId）就是我、我是市场管理。只认直属一级，不逐级。
+ * 停用者手填的直属上级（org.离职上级，= EntMember.managerId）就是我或我接任过的人（算我的上级们）、我是市场管理。只认直属一级，不逐级；接任者的上级不沾。
  * 数据层（visibility.ts 算原 按条件并进 市场相关客户 / 看得到的项目，客户列表、号码搜、全局搜、详情、首页、AI、导出都走那一份）和
  * 详情判定（permissions.ts 能看项目原路径）共用这一个函数，不各页另判。交接走的那部分另判（见 离职交接走了）
  */
 export function 停用直属下属们(org: 组织, 我: string): string[] {
   if (!org.离职上级?.size || !管理员类别们of(org, 我).has("市场管理")) return [];
-  return [...org.离职上级].filter(([, 上]) => 上 === 我).map(([停用]) => 停用);
+  const 们 = 算我的上级们(org, 我);
+  return [...org.离职上级].filter(([, 上]) => 们.has(上)).map(([停用]) => 停用);
 }
 
 /** 这位停用者的直属上级是不是我（且我是市场管理） */
 export function 是停用直属上级(org: 组织, 我: string, 停用者: string | null | undefined): boolean {
-  return !!停用者 && org.离职上级?.get(停用者) === 我 && 管理员类别们of(org, 我).has("市场管理");
+  const 上 = 停用者 ? org.离职上级?.get(停用者) : undefined;
+  return !!上 && 算我的上级们(org, 我).has(上) && 管理员类别们of(org, 我).has("市场管理");
 }
 
 /**

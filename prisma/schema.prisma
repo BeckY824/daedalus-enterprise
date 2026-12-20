@@ -1689,6 +1689,24 @@ model EntMember {
   @@index([dottedManagerId])
 }
 
+/// 企业版岗位接任（T-0565②，E-1456）：原岗位人的位置由接任者顶上。系统里没有「岗位」，只有 EntMember.managerId，
+/// 停用者的 managerId 冻结为停用前上级；接任后，接任者按只读看到「停用前上级是原岗位人」的停用成员建的客户 / 项目（lib/enterprise/offboard-scope.ts）。
+/// 同一原岗位人可被多次接任（全部都算）；接任可成链（A→B→C，C 也看 A 的）；不许自己接自己、不许成环（写入时查）。
+/// 不建外键：同 EntMember
+model EntPostHandover {
+  id         String   @id @default(cuid())
+  /// 原岗位人（可在职也可已停用）
+  fromUserId String
+  /// 接任者（在职）
+  toUserId   String
+  /// 谁做的接任登记（能改组织架构的总管理）
+  operatorId String
+  createdAt  DateTime @default(now())
+
+  @@index([toUserId])
+  @@index([fromUserId])
+}
+
 /// 企业版线索分配（2026-10-24）：每分一次记一行。按月计数、每月清零靠 month；销售自己拓的线索没有这一行，不算数。
 /// fromUserId = 分之前的负责人（通常是市场人员）：分出去以后他仍能在「我分出去的线索」里看转化情况。
 /// 不建外键：同 EntMember。线索删了这几行留着当记录，「我分出去的线索」读的时候跳过

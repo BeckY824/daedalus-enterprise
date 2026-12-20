@@ -282,10 +282,11 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
-  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
+  const [users, members, depts, 接任们, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
     db.user.findMany({ select: { id: true, role: true, active: true } }),
     db.entMember.findMany(),
     db.entDept.findMany({ select: { id: true, name: true, parentId: true, sort: true } }),
+    db.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true } }),
     db.setting.findUnique({ where: { key: 市场部门key }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 市场成员key }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 回收站副手键 }, select: { value: true } }),
@@ -295,7 +296,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
-  const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  const org = 填组织设置(建组织(users, members, depts, 接任们), 副手?.value, 只看?.value, 标记?.value ?? null);
   填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有名单非空的收窄教练才读，只读他名单相关的、带缓存（T-0550）
   if (教练范围人们(org, id)?.size) org.已结项转手 = await 取已结项转手(db, [...教练范围人们(org, id)!]);
