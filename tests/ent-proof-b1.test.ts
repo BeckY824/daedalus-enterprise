@@ -35,7 +35,7 @@ import { 记回款, 删回款 } from "@/lib/project/payment-db";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import {
   规整发票, 已开票合计of, 能传凭证口径, 确认后能改发票, 回款已确认, 手填话, 超可开票, 凭证谁能传, 发票录金额, 确认后财务能改已开票,
-  凭证关着话, 已确认锁住话, 撤销要原因话, 结算确认后不能改发票话,
+  凭证关着话, 已确认锁住话, 撤销要原因话, 结算确认后不能改发票话, 本项目同号话,
 } from "@/lib/project/proof-rules";
 import {
   口径, 列发票, 建发票, 改发票, 作废发票, 改写已开票列, 已开票合计们of, 传凭证附件, 删凭证附件, 列凭证附件, 认凭证挂件,
@@ -237,6 +237,16 @@ describe("三、发票", () => {
     expect(await 以(销售, () => 改发票({ ...销售 }, a.id, { ...票, amount: 1 }))).toMatchObject({ ok: false });
     expect(await 以(财务, () => 改发票({ ...财务 }, "不存在", 票))).toMatchObject({ ok: false });
     expect(await 以(财务, () => 作废发票({ ...财务 }, "不存在", "开错了"))).toMatchObject({ ok: false });
+  });
+  it("T-0458 老式票：代码 + 号码连着填，空格 / 全角 / 小写不同写法按整串规整后查重（同项目同号被拦）", async () => {
+    expect(规整发票({ amount: 5, currency: "CNY", invoiceDate: 某日, invoiceNo: " 044001900111 0012\u30003456 " }, "CNY", true)).toMatchObject({ invoiceNo: "044001900111" + "00123456" });
+    expect(规整发票({ amount: 5, currency: "CNY", invoiceDate: 某日, invoiceNo: "０４４００１９００１１１００１２３４５６" }, "CNY", true)).toMatchObject({ invoiceNo: "04400190011100123456" });
+    const a = await 以(财务, () => 建发票({ ...财务 }, 项目id, { amount: 1, currency: "CNY", invoiceDate: 某日, invoiceNo: "044001900111 00123456" }));
+    expect(a.ok).toBe(true);
+    const b = await 以(财务, () => 建发票({ ...财务 }, 项目id, { amount: 1, currency: "CNY", invoiceDate: 某日, invoiceNo: "０４４００１９００１１１　００１２３４５６" }));
+    expect(b).toMatchObject({ ok: false });
+    expect((b as { error: string }).error).toContain(本项目同号话);
+    expect((await prisma.entProjectInvoice.findMany())[0].invoiceNo).toBe("04400190011100123456");
   });
   it("① B（不录金额）：金额一律存空，已开票金额仍是手填数", async () => {
     口径.发票录金额 = false;

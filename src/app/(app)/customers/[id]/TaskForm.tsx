@@ -115,7 +115,7 @@ export default function TaskForm({
     >
       {守.提示}
       <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={守.改了}>
-        <Form.Item name="title" label="待办内容" rules={[requiredText("请填写待办内容")]}>
+        <Form.Item name="title" className="draft-tag-item" label={<>待办内容{守.标}</>} rules={[requiredText("请填写待办内容")]}>
           <Input placeholder="如：跟进预算审批进度" />
         </Form.Item>
         <Form.Item name="hasTime" valuePropName="checked"><Checkbox>指定钟点并到点提醒</Checkbox></Form.Item>

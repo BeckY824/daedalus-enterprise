@@ -14,7 +14,7 @@
  *
  * 只查有人名、且人会问「他电话多少」的四张表。商机、合同不查——那不是人。
  */
-import { 教练用户where } from "./coach-people";
+import { 教练用户where, 业务角色名们, 名册范围话 } from "./coach-people";
 import { prisma } from "../prisma";
 import { 负责人显示名, 无负责人占位邮箱, 非历史创建人账号 } from "@/lib/pool";
 import { 包含模式, 号码片段, 号码藏着, 整号键们, 客户关键词条件, 客户号码条件, 线索关键词条件, 子表号码联系人SQL } from "@/lib/search-keyword";
@@ -28,6 +28,7 @@ import { 公海打码文字 } from "@/lib/pool-phone-mask";
 import { 别线公海只给名, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 权限组织 } from "@/lib/enterprise/org";
 
 /** 一张表里的命中 */
 export type 别处命中 = {
@@ -143,11 +144,11 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
     }),
     // 同事只按名字找：成员不给电话，按号码找到同事等于把私人号码对上了人
     片段
-      ? Promise.resolve([] as { name: string; title: string | null; role: string; active: boolean }[])
+      ? Promise.resolve([] as { id: string; name: string; title: string | null; role: string; active: boolean }[])
       : prisma.user.findMany({
           where: { name: 名条件, email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(法.我 ? await 教练用户where(法.我) : {}) }, // 设了名单的教练只找得到名单里的同事（T-0528）
           take: 每表最多,
-          select: { name: true, title: true, role: true, active: true },
+          select: { id: true, name: true, title: true, role: true, active: true },
         }),
   ]);
 
@@ -187,12 +188,15 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
       记录: 线索.map((l) => ({ 线索: l.name, 联系人: l.contact ?? null, 电话: 号(l.phone), 状态: l.status })),
       怎么查: `list_leads（keyword="${q}"）`,
     });
+  const 成员org = 成员.length ? await 权限组织() : null; // 不是企业版 = null
+  const 范围话 = 法.我 && 成员org ? 名册范围话(成员org, 法.我) : null;
   if (成员.length)
     out.push({
       表: "团队成员",
       条数: 成员.length,
+      ...(范围话 ? { 范围: 范围话 } : {}),
       // 成员不给电话：那是同事的私人号码，不是客户资料
-      记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, 角色: u.role, 状态: u.active ? "在职" : "已停用" })),
+      记录: 成员.map((u) => ({ 姓名: u.name, 职务: u.title ?? null, ...(成员org ? { 业务角色: 业务角色名们(成员org, u.id) } : { 角色: u.role }), 状态: u.active ? "在职" : "已停用" })),
       怎么查: `list_users（keyword="${q}"）`,
     });
   return out;
