@@ -24,7 +24,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 补底价键, 固定实际提成, 固定行算式合计 } from "./commission-db";
+import { 补底价键, 固定实际提成, 固定行算式合计, 事务里负责人的口径 } from "./commission-db";
+import { 隐底价开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
 import { 已开票跟发票走话 } from "./proof-rules";
@@ -36,7 +37,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 隐底价不能写底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -140,11 +141,14 @@ function 规整填看到的(x: unknown): 填看到的 | null | undefined {
   return { 结算金额: a, 币种: b, 底价: c, 底价币种: d, 已开票金额: e };
 }
 
-/** 库里现在的五样和页面看到的是不是一样（金额按两位小数比、币种忽略大小写；底价币种没记 = 项目币种，只在有底价时比） */
-function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null): boolean {
+/**
+ * 库里现在的五样和页面看到的是不是一样（金额按两位小数比、币种忽略大小写；底价币种没记 = 项目币种，只在有底价时比）。
+ * 隐藏结算底价开着（T-0497）：结算卡不给底价（页面看到的底价永远是 null），底价两样不核，以库值为准
+ */
+function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null, 隐 = 隐底价开着()): boolean {
   return 钱同(p.settleAmount, 看.结算金额) && ((p.settleCurrency ?? null) === null ? 看.币种 == null || 看.币种 === "" : 币同(p.settleCurrency, 看.币种))
-    && 钱同(p.invoicedAmount, 看.已开票金额) && 钱同(c?.basePrice, 看.底价)
-    && (c?.basePrice == null || !看.底价币种 || 币同(c.basePriceCurrency || p.currency, 看.底价币种));
+    && 钱同(p.invoicedAmount, 看.已开票金额)
+    && (隐 || (钱同(c?.basePrice, 看.底价) && (c?.basePrice == null || !看.底价币种 || 币同(c.basePriceCurrency || p.currency, 看.底价币种))));
 }
 
 /** 填的入参整体校验：返回规整后的值或一句话 */
@@ -218,6 +222,8 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   const 验 = 校验填入(填);
   if (!验.ok) return 验;
   const 值0 = 验.值;
+  // 隐藏结算底价开着：全员按结算金额口径，底价这一格不再写（含 null 清空）；页面本来就不摆底价框，这里是服务端兜底
+  if (隐底价开着() && 值0.底价 !== undefined) return 拒(隐底价不能写底价话);
   const 看 = 规整填看到的((填 as { 看到的?: unknown }).看到的);
   if (看 === null) return 拒(填数对不上话);
   // 外币结算：先在事务外自动取汇率（开关没开 / 人民币 / 已有率 = 不取）
@@ -345,6 +351,8 @@ async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): P
   if (p.result === 异常结局) return 没固定原因.异常;
   if (p.commissionOfflineSettledAt) return 没固定原因.线下结清;
   if (p.commissionOfflinePendingAt) return 没固定原因.待判定;
+  // 结算金额口径（隐底价开着 / 负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
+  if ((await 事务里负责人的口径(tx, p.ownerId)).口径 === "结算金额") return 没固定原因.待配比例;
   if (c?.basePrice == null) return 没固定原因.没底价;
   if ((c.basePriceCurrency || p.currency) !== (p.settleCurrency || p.currency)) return 没固定原因.币种对不上;
   return undefined;
@@ -368,8 +376,9 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     const p = 找.p;
     const 信息 = { name: p.name, customerId: p.customerId };
     const 底 = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
-    const 底价对得上 = (底?.basePrice == null ? null : 两位(底.basePrice)) === 看.底价
-      && (看.底价 == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种));
+    // 隐藏结算底价开着（T-0497）：结算卡不给底价、页面按 null 提交，底价不核（以库值为准）
+    const 底价对得上 = 隐底价开着() || ((底?.basePrice == null ? null : 两位(底.basePrice)) === 看.底价
+      && (看.底价 == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种)));
     const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种 && 底价对得上;
     if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
@@ -416,7 +425,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     // 确认时刻为空的已确认行（早期手工造的）：页面按 0 传，库里也空才算对得上；历史迁移脚本现在写了确认时刻（settle-history.ts），和普通确认一样按时刻比
     const 库里确认时刻 = p.settleConfirmedAt ? p.settleConfirmedAt.getTime() : 0;
     if (typeof 看到的确认时刻 !== "number" || 看到的确认时刻 !== 库里确认时刻) return 拒(撤销确认对不上话);
-    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true } });
+    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);
     const 改 = await tx.project.updateMany({
@@ -429,7 +438,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       // 被「更正实际提成」改过的：清掉之前留一条只有系统管理员看得到的记录（操作日志页，不进客户历史变更），写明退回的原金额和按算式本来的金额
       const 算式 = c ? 固定行算式合计(c) : null;
       // 固定的提成是按固定时的底价币种记的（没记 = 项目币种）；确认时成交币种可能已换成结算币种，原金额的币种不能取项目币种
-      const 固定币种 = c?.basePriceCurrency || p.currency;
+      const 固定币种 = (c?.fixedMode === "结算金额" ? c.fixedCurrency : c?.basePriceCurrency) || p.currency;
       if (c?.fixedTotal != null && 算式 != null && 两位(算式) !== 两位(c.fixedTotal)) {
         await tx.auditLog.create({
           data: {
@@ -441,7 +450,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       }
       await tx.entCommission.updateMany({
         where: { projectId: p.id, fixedAt: { not: null } },
-        data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
+        data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null, fixedMode: null, fixedRateAmount: null, fixedCurrency: null },
       });
     }
     await tx.auditLog.create({

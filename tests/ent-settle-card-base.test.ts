@@ -6,6 +6,9 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/project/settle-switch", () => ({ 结算开着: () => true }));
+// 隐藏结算底价开着没有（T-0497）：默认关，用例里按需拨开
+const 隐 = vi.hoisted(() => ({ 开: false }));
+vi.mock("@/lib/project/settle-pick-switch", () => ({ 隐底价开着: () => 隐.开 }));
 vi.mock("@/lib/enterprise/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => true }));
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f(), 结算写: (f: () => unknown) => f() }));
 
@@ -27,6 +30,20 @@ describe("结算格of 的底价字段名", () => {
     // 底价原币种为空 = 项目币种（行里项目币种 CNY）
     expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true });
     expect((await 结算格of({} as never, null, { ...行, currency: "USD" }, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: null })))?.底价?.币种).toBe("USD");
+  });
+});
+
+describe("结算格of 隐藏结算底价（T-0497）", () => {
+  it("隐底价开着：库里有底价也给 null（这一格对谁都不给、不读底价）；关着照给（对照）", async () => {
+    let 读过 = 0;
+    const 库 = { entCommission: { findUnique: async () => { 读过++; return { basePrice: 800000, basePriceCurrency: "USD", fixedAt: null }; } } } as never;
+    隐.开 = true;
+    try {
+      const 格 = await 结算格of({} as never, null, 行, () => null, false, 库);
+      expect(格?.底价, "隐底价开着：不给底价").toBeNull();
+      expect(读过, "也不去读库里的底价").toBe(0);
+    } finally { 隐.开 = false; }
+    expect((await 结算格of({} as never, null, 行, () => null, false, 库))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
   });
 });
 

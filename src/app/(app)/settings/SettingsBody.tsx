@@ -67,6 +67,7 @@ import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
+import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
@@ -256,6 +257,7 @@ export default async function SettingsBody() {
     const 名 = 同名带邮箱(在内);
     return {
       比例,
+      开关: 结算口径开关(),
       人们: 在内
         .filter((u) => Object.hasOwn(比例, u.id) || o.成员.get(u.id)!.角色们.some((r) => r === "sales_mgr" || r === "sales"))
         .map((u) => ({ id: u.id, name: 名.get(u.id)!, 范围: 提成范围of(o.成员.get(u.id)!.line) })),

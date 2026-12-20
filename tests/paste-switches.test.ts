@@ -66,7 +66,7 @@ describe("设置页显示四开关和默认值", () => {
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "attach-usage", "onboarding-guide", "dedup-trace-card", "receive-calendar"]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "settle-pick", "settle-base-off", "attach-usage", "onboarding-guide", "dedup-trace-card", "receive-calendar"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });
@@ -221,7 +221,7 @@ describe("界面规矩", () => {
 });
 
 describe("三个原先没有入口的开关（1216A-UI）：附件占比、场景引导、查重留痕卡", () => {
-  const 三 = [["attach_usage", "attach-usage"], ["onboarding_guide", "onboarding-guide"], ["dedup_trace_card", "dedup-trace-card"]] as const;
+  const 三 = [["attach_usage", "attach-usage"], ["onboarding_guide", "onboarding-guide"], ["dedup_trace_card", "dedup-trace-card", "receive-calendar"]] as const;
   it("库里没设 = 关；键和业务代码里读的常量一致", async () => {
     expect(粘贴开关们.filter((x) => 三.some(([k]) => k === x.k)).map((x) => [x.k, x.键, x.默认])).toEqual(三.map(([k, 键]) => [k, 键, false]));
     expect(附件占比键).toBe("attach-usage");

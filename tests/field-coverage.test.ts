@@ -219,6 +219,9 @@ const 派生: Record<string, Record<string, string>> = {
     fixedRateBase: "赢单时设置里的底价比例",
     fixedRatePremium: "赢单时设置里的溢价比例",
     fixedTotal: "赢单时按上面几项算出来的实际提成",
+    fixedMode: "赢单（固定提成）时负责人按哪个结算口径（空 = 结算底价；结算金额 = 成交金额 × 比例），固定那一刻系统写，之后不变（T-0497）",
+    fixedRateAmount: "结算金额口径固定时设置里负责人的结算金额比例，固定那一刻系统写，之后不变",
+    fixedCurrency: "结算金额口径固定时的成交币种，固定那一刻系统写，之后不变",
   },
   EntProjectFeeValue: {
     fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",

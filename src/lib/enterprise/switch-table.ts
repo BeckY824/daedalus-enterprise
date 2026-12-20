@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -277,6 +277,17 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后立即生效（要财务管理也开着）：一、新记的外币回款会按款到当天的官方中间价取汇率并存下来，回款卡多一行汇率和折合人民币（只有看得到金额的人看得到），财务名单里的人和系统管理员能手填、重取（手填要写原因）；二、进订单后外币合同和结算币种要有赢单日汇率，财务填外币结算时没有汇率会被拦下，要自动取到或手录；三、复盘和数据页的已回款、待回款外币部分折成人民币；四、取汇率要服务器能访问外汇交易中心的公开接口，访问不了时汇率显示「待补」，不会悄悄按 1:1 折算。已有的回款不会自动补汇率。",
     影响: "全员（看，限看得到金额的人）；财务名单里的人、系统管理员（手填、重取、录赢单日汇率）", when: "立即，只管打开之后新记、新进订单的", 默认: false, 关不问: true,
     off: "关掉以后不再取、不再存汇率，回款卡没有汇率行和折合人民币，外币结算不再要汇率，复盘和数据页不折算；已存的汇率数据留着，再打开就恢复" },
+  // 每人选结算口径（T-0497，E-1149 b）：库里是能力开关键 enterprise.cap.settle-pick，没设 = 关；「财务管理」也开着才生效
+  { k: "settle_pick", g: "flow", parent: "finance_mgmt", 名: "每人选结算口径", alias: "结算口径 底价 结算金额 提成 按人 每人 settle-pick",
+    what: `开着（且财务管理也开着）：设置里「提成比例 · 按人设置」每个人多一个「结算口径」——按${结算底价名}（现行：底价比例 + 溢价比例）或按结算金额（整单一个结算金额比例）；没选过的人按${结算底价名}，等于现状；关着：所有人按${结算底价名}，一字不差回到改前，已存的口径和比例留着不动。`,
+    开后果: `打开后立即生效（要财务管理也开着）：一、设置里按人设置多出「结算口径」和「结算金额比例」两格，只有总管理能改，没选过的人仍按${结算底价名}；二、选了「结算金额」的人，他负责的项目之后赢单（或财务确认结算）时按「成交金额 × 他的结算金额比例」固定提成，不再需要填${结算底价名}，也不再提醒补底价；没配比例的显示「待配比例」，不算提成、不固定；三、提成卡标明口径；四、已经固定的提成一分钱不动，还没固定的按新口径预估，改口径只影响之后固定的项目。`,
+    影响: "总管理（设口径）；选了结算金额的销售及其项目的看提成的人", when: "立即，只管打开之后还没固定的项目", 默认: false, 关不问: true,
+    off: `关掉以后所有人回到按${结算底价名}，提成卡不再显示口径；已固定的提成不动，库里存的口径和结算金额比例留着，再打开就恢复` },
+  { k: "settle_base_off", g: "flow", parent: "settle_pick", 名: "隐藏结算底价", alias: "销售底价 隐藏底价 结算底价 不显示底价 settle-base-off",
+    what: `即 Even 说的「销售底价」开关拨到「关」。开着（且「每人选结算口径」也开着）：全员按结算金额口径结算，提成卡、结算卡、首页 AI 查提成表都不显示${结算底价名}，按人设置里的口径置灰；关着 = 销售底价「打开」= 现状。`,
+    开后果: `打开后立即生效（要「每人选结算口径」也开着）：一、所有人按「成交金额 × 结算金额比例」算提成，没配比例的显示「待配比例」、不固定；二、提成卡、结算卡不再显示${结算底价名}，首页 AI 查提成表不再给底价和定格底价；三、已经固定的提成不动，还没固定的按新口径预估。${结算底价名}已经填过的数不会被清掉。`,
+    影响: "全员（看）；总管理（需给每人配结算金额比例）", when: "立即，只管打开之后还没固定的项目", 默认: false, 关不问: true,
+    off: `关掉以后回到每人自选口径，${结算底价名}重新显示；已存的数据都在` },
   // 三个原先没有界面入口的开关（1216A-UI）：库里是能力开关键 enterprise.cap.<键>，没设 = 关，显式 true 才开
   { k: "attach_usage", g: "see", 名: "附件占比", alias: "附件 占比 体积 存储 空间 attach-usage",
     what: "开着：设置里多一个「附件占比」页签，只有系统管理员看得到，按部门、文件类型、人汇总附件占了多少；关着：页签不出现、也读不到数据。",
