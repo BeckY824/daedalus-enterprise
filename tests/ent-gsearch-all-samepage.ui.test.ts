@@ -34,7 +34,7 @@ beforeAll(async () => {
     import Projects from '@/app/(app)/projects/ProjectsView';
     import {BusinessProvider} from '@/lib/business-client';
     import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    const row=(id,node)=>({id,name:'项目'+id,customerId:'c'+id,customerName:'客户'+id,ownerId:'u0',ownerName:'王0',phase:'线索',node,result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1000,currency:'CNY',updatedAt:new Date().toISOString()});
+    const row=(id,node)=>({id,name:'项目'+id,customerId:'c'+id,customerName:'客户'+id,ownerId:'u0',ownerName:'王0',phase:'线索',node,result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1000,currency:'CNY',updatedAt:new Date(0).toISOString()});
     const 列=(ids)=>[
       {列:'潜客培育',名:'潜客培育',色:'线索',阶段:'线索',空态:'还没有',数:ids.length,合计:[],行:ids.map((i)=>row(i,'潜客培育'))},
       {列:'线索验证',名:'线索验证',色:'线索',阶段:'线索',空态:'还没有在线索验证的项目',数:0,合计:[],行:[]},
