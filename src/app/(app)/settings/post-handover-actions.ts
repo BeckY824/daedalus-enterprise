@@ -12,7 +12,6 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织于, 上级设置问题, 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
@@ -24,9 +23,9 @@ type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };
 const 事务选项 = { maxWait: 15_000, timeout: 20_000 };
 
 export async function 岗位接任(fromUserId: string, toUserId: string, 改挂下属: boolean): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有总管理能改组织架构" };
   const me = await requireUser();
-  if (!能改后台设置(me, await 权限组织())) return { ok: false, error: "只有总管理能改组织架构" };
+  const 组 = await 权限组织(); // 不是企业版 = null
+  if (!组 || !能改后台设置(me, 组)) return { ok: false, error: "只有总管理能改组织架构" };
   const from = String(fromUserId ?? "");
   const to = String(toUserId ?? "");
   try {

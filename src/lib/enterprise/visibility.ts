@@ -40,6 +40,7 @@ import { 取已结项转手, 忘掉已结项转手缓存 } from "./coach-scope-c
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 写集合of, 条线并市管, 停用直属下属们 } from "./offboard-scope";
+import { 要读接任表 } from "./post-handover-core";
 import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -282,11 +283,10 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   if (!id) return 只看公海;
   const 规则开着 = await 开着(db, 规则.按组织看客户.key);
 
-  const [users, members, depts, 接任们, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
+  const [users, members, depts, 设的市场部门, 设的市场人, 副手, 只看, 标记, 教练设置们] = await Promise.all([
     db.user.findMany({ select: { id: true, role: true, active: true } }),
     db.entMember.findMany(),
     db.entDept.findMany({ select: { id: true, name: true, parentId: true, sort: true } }),
-    db.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true } }),
     db.setting.findUnique({ where: { key: 市场部门key }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 市场成员key }, select: { value: true } }),
     db.setting.findUnique({ where: { key: 回收站副手键 }, select: { value: true } }),
@@ -296,6 +296,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
+  const 接任们 = 要读接任表(users, members) ? await db.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true } }) : [];
   const org = 填组织设置(建组织(users, members, depts, 接任们), 副手?.value, 只看?.value, 标记?.value ?? null);
   填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有名单非空的收窄教练才读，只读他名单相关的、带缓存（T-0550）

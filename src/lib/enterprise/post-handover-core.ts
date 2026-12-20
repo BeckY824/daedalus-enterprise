@@ -5,6 +5,11 @@
 export type 接任行 = { fromUserId: string; toUserId: string };
 export type 接任表 = ReadonlyMap<string, ReadonlySet<string>>;
 
+/** 要不要去读接任表：没有停用的人、或没有市场管理角色，接任不起任何作用（可见只给市场管理看停用下属），不多发这一条查询 */
+export function 要读接任表(users: readonly { active: boolean }[], members: readonly { bizRole: string | null }[]): boolean {
+  return users.some((u) => !u.active) && members.some((m) => (m.bizRole ?? "").includes("marketing_mgr"));
+}
+
 /** 把库里的接任行排成「接任者 → 直接前任们」；自己接自己的行（不该有）丢掉 */
 export function 建接任表(行们: readonly 接任行[] | undefined): 接任表 | undefined {
   if (!行们?.length) return undefined;
