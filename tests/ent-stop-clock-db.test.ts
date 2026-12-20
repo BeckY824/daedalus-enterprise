@@ -5,6 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写能力开关 } from "@/lib/capability-store";
+import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天 } from "@/lib/enterprise/cn-workday";
 import { 存本人接收, 读本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 本人接收key } from "@/lib/enterprise/receive-self";
@@ -35,7 +37,7 @@ async function 建人(名: string) {
   return (await prisma.user.create({ data: { email: `${名}-${Math.random().toString(36).slice(2)}@x.test`, name: 名, password: "x", role: "SALES" } })).id;
 }
 let 原企业版: string | undefined;
-beforeEach(async () => { await resetDb(); 原企业版 = process.env.CRM_ENTERPRISE; process.env.CRM_ENTERPRISE = "1"; });
+beforeEach(async () => { await resetDb(); 原企业版 = process.env.CRM_ENTERPRISE; process.env.CRM_ENTERPRISE = "1"; await 写能力开关("receive-calendar", true); invalidateSettingsCache(); /* 这些用例测的是付费档细判断：先开付费开关（分档见 ent-stop-clock-tier-db） */ });
 afterEach(() => { if (原企业版 === undefined) delete process.env.CRM_ENTERPRISE; else process.env.CRM_ENTERPRISE = 原企业版; });
 
 describe("现有设置不丢、读同一份", () => {
@@ -87,10 +89,11 @@ describe("请假与按天点亮", () => {
   });
   it("点亮 / 点灭 / 清除", async () => {
     const a = await 建人("甲");
-    await 设日例外(a, 日A, false);
-    await 设日例外(a, 日A, true);
-    expect((await 读停表上下文(a)).日例外).toEqual({ [日A]: true });
-    await 设日例外(a, 日A, null);
+    const 休 = 北京日(await 找日(true)); // 点亮 / 点灭只许休息日；日A 是今天往后第 3 天，碰上工作日就被拒（原来写死偏移，是个随日期红的隐患）
+    await 设日例外(a, 休, false);
+    await 设日例外(a, 休, true);
+    expect((await 读停表上下文(a)).日例外).toEqual({ [休]: true });
+    await 设日例外(a, 休, null);
     expect((await 读停表上下文(a)).日例外).toEqual({});
   });
 });

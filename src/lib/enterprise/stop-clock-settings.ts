@@ -24,6 +24,7 @@ import { 管理员暂停种of } from "./receive-pause";
 import { 规则, 按值判规则 } from "./rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
 import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
+import { 接收日历开着, 标准版分配上下文, 标准版计时上下文 } from "./receive-tier";
 import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点 } from "./reply-overdue";
 import { 走表毫秒, 到点可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
@@ -167,7 +168,8 @@ export async function 设日例外(userId: string, 日: string, receive: boolean
  * 和计时侧用同一份设置、同一个 这天接收。null = 接收；否则是原因（请假中 / 这天设了不接收 / 周末假日 / 关了）
  */
 export async function 停表不接收原因(userId: string, 现在: Date): Promise<不接收原因 | null> {
-  const c = await 读停表上下文(userId);
+  const 全 = await 读停表上下文(userId);
+  const c = 接收日历开着() ? 全 : 标准版分配上下文(全); // 标准版（付费开关没开）只看「接收」
   const 日 = 北京日(现在);
   if (!c.设置.接收) return "关了";
   if (!c.设置.请假 && c.请假.some((x) => x.起 <= 日 && 日 <= x.止)) return "请假中";
@@ -190,7 +192,11 @@ export async function 停表不接收名单(现在: Date): Promise<string[]> {
   const 请假 = await 读请假(ids);
   const 例 = new Map(例外行.map((r) => [r.userId, r.receive]));
   const 历 = 真日历();
-  return ids.filter((id) => !这天接收(日, { 设置: 认停表设置(表[id]), 请假: 请假.get(id) ?? [], 日例外: 例.has(id) ? { [日]: 例.get(id)! } : {}, 日历: 历 }));
+  const 付费 = 接收日历开着();
+  return ids.filter((id) => {
+    const 全: 停表上下文 = { 设置: 认停表设置(表[id]), 请假: 请假.get(id) ?? [], 日例外: 例.has(id) ? { [日]: 例.get(id)! } : {}, 日历: 历 };
+    return !这天接收(日, 付费 ? 全 : 标准版分配上下文(全));
+  });
 }
 
 /** 事务里：暂停状态和最后一版不同就追加一行（没有版本先补改前那行）；返回追加了没有 */
@@ -267,7 +273,8 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
     const 末 = 们[们.length - 1]!;
     们.push({ 从: Math.max(现在.getTime(), 末.从), 上下文: { ...末.上下文, 设置: { ...末.上下文.设置, 接收: false } } });
   }
-  return 选.夜里照常 ? 们.map((v) => ({ ...v, 上下文: { ...v.上下文, 夜里照常: true } })) : 们;
+  const 档 = 接收日历开着() ? 们 : 们.map((v) => ({ ...v, 上下文: 标准版计时上下文(v.上下文) })); // 标准版：旧口径，只留「接收」（暂停追加的那份接收 = 关也保留）
+  return 选.夜里照常 ? 档.map((v) => ({ ...v, 上下文: { ...v.上下文, 夜里照常: true } })) : 档;
 }
 
 /**

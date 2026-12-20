@@ -13,6 +13,10 @@ import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } fr
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
+import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
+import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
@@ -397,9 +401,11 @@ export default async function SettingsBody() {
   const 接收设置 = 企业版() && !(await 不能当负责人(me.id))
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
+  const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
   return (
     <SettingsView
       接收设置={接收设置}
+      接收档={接收档}
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}

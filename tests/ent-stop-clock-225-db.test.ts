@@ -5,6 +5,8 @@
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写能力开关 } from "@/lib/capability-store";
+import { invalidateSettingsCache } from "@/lib/settings";
 import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 北京日, 是工作日, 刷新公司自定日, 设公司自定日, 设免打扰, 下一天, 前一天 } from "@/lib/enterprise/cn-workday";
 import { 存本人接收, 读本人接收表, 本人不接收名单, 本人不接收问题, 周末开于key, 不接收话 } from "@/lib/enterprise/receive-self";
@@ -38,7 +40,7 @@ async function 建人(名: string) {
 }
 const 版本数 = (userId: string) => prisma.entReceiveVersion.count({ where: { userId } });
 let 原企业版: string | undefined;
-beforeEach(async () => { await resetDb(); 设公司自定日([]); 设免打扰({ 起: 22, 止: 8.5 }, undefined); 原企业版 = process.env.CRM_ENTERPRISE; process.env.CRM_ENTERPRISE = "1"; });
+beforeEach(async () => { await resetDb(); 设公司自定日([]); 设免打扰({ 起: 22, 止: 8.5 }, undefined); 原企业版 = process.env.CRM_ENTERPRISE; process.env.CRM_ENTERPRISE = "1"; await 写能力开关("receive-calendar", true); invalidateSettingsCache(); /* 这些用例测的是付费档细判断：先开付费开关（分档见 ent-stop-clock-tier-db） */ });
 afterEach(() => { 设公司自定日([]); if (原企业版 === undefined) delete process.env.CRM_ENTERPRISE; else process.env.CRM_ENTERPRISE = 原企业版; });
 
 describe("1 开关开着：只走新判断，人员 = 接收表 ∪ 请假表 ∪ 当天例外表", () => {
