@@ -33,7 +33,7 @@ export default function PerUserRatesCard({
   );
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 每人选没开：只交底价、溢价（和从前一样），库里存的口径、结算金额比例不被带 null 冲掉
-  const 提交 = (x: 草稿单设): 按人提成提交 => Object.fromEntries(Object.entries(x).map(([id, v]) => [id, 选口径 ? v : { 底价比例: v.底价比例, 溢价比例: v.溢价比例 }]));
+  const 提交 = (x: 按人提成提交): 按人提成提交 => Object.fromEntries(Object.entries(x).map(([id, v]) => [id, 选口径 ? v : { 底价比例: v.底价比例, 溢价比例: v.溢价比例 }]));
   const 问题 = 按人提成比例问题(改了的, (id) => 名.get(id) ?? "有一个人");
   const 有改动 = Object.keys(改了的).length > 0;
   useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0);
