@@ -16,6 +16,7 @@ let 种: 种子;
 let db: PrismaClient;
 const 后缀 = Date.now().toString(36);
 const 客户前缀 = `回列表客户${后缀}`;
+const 项目列表前缀 = `回列表项目表${后缀}`;
 const 公海前缀 = `回列表公海${后缀}`;
 const 长名 = `${客户前缀}华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部国际业务中心`;
 let 长名客户 = "";
@@ -32,6 +33,9 @@ test.beforeAll(async () => {
     // 前三位带项目：看板上有卡
     if (i <= 3) await db.project.create({ data: { name: `回列表项目${后缀}-${i}`, customerId: c.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   }
+  // T-0645：项目列表（列表视图）翻到第 2 页要有 21+ 个项目：挂在长名客户下，名字带前缀
+  const 甲 = await db.customer.findFirstOrThrow({ where: { name: { startsWith: 客户前缀 } } });
+  for (let i = 1; i <= 45; i++) await db.project.create({ data: { name: `${项目列表前缀}-${String(i).padStart(2, "0")}`, customerId: 甲.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   长名客户 = (await db.customer.create({ data: { name: 长名, phone: "", contacts: 主联系人(号(99, 5)), salesOwnerId: 销售甲.id } })).id;
   for (let i = 1; i <= 25; i++) {
     const c = await db.customer.create({ data: { name: `${公海前缀}-${String(i).padStart(2, "0")}`, phone: "", contacts: 主联系人(号(100 + i, 7)), salesOwnerId: 销售甲.id } });
@@ -214,3 +218,27 @@ for (const 宽 of [1024, 1280, 1366]) {
     await page.screenshot({ path: `test-results/list-return-${宽}.png` });
   });
 }
+
+test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项目详情 → 回来地址、页码、滚动位置都在（T-0645）", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem("projects-view", JSON.stringify("列表")));
+  await 登录(page, "老板");
+  const 原地址 = `/projects?${new URLSearchParams({ pageSize: "20", keyword: 项目列表前缀, page: "2" })}`;
+  await page.goto(原地址);
+  await expect(page.getByRole("main").getByRole("link", { name: new RegExp(项目列表前缀) }).first()).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await page.waitForTimeout(400); // 记滚动是隔 150ms 写一次
+  const y = await 滚到(page);
+  expect(y, "项目列表第 2 页要能往下滚").toBeGreaterThan(200);
+  const 名 = await page.evaluate(([前缀]) => {
+    const 行 = [...document.querySelectorAll<HTMLAnchorElement>('main a[href^="/projects/"]')].filter((a) => (a.textContent ?? "").startsWith(前缀));
+    const 看得见 = 行.filter((a) => { const r = a.getBoundingClientRect(); return r.top > 160 && r.bottom < window.innerHeight - 80 && r.width > 0; });
+    return (看得见[0] ?? null)?.textContent ?? null;
+  }, [项目列表前缀]);
+  expect(名, "滚下去之后屏幕里要有一个项目名").toBeTruthy();
+  await page.getByRole("main").getByRole("link", { name: 名!, exact: true }).first().click();
+  await page.waitForURL(/\/projects\/[^/?]+$/);
+  await 回列表(page).click();
+  await page.waitForURL((u) => u.pathname + u.search === 原地址);
+  await expect.poll(() => 滚到(page), { timeout: 8000 }).toBeGreaterThan(y - 30);
+});
