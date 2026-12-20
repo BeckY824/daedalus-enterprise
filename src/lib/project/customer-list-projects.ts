@@ -13,6 +13,7 @@ import { 客户id集合, 包含模式, type 另比一词 } from "@/lib/search-ke
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "@/lib/pool-phone-mask";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /** 页签、列表「当前节点」上写的节点：有结局写结局，异常写「异常 · 节点」（同客户详情项目区页签） */
 export const 节点字 = (p: { node: string; result: string | null }) => (p.result === "异常状态" ? `异常 · ${p.node}` : p.result ?? p.node);
@@ -29,7 +30,7 @@ export type 客户项目概况 = { 项目数: number; 当前节点: string | nul
 export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereInput) {
   const org = await 权限组织();
   const 行 = await prisma.project.findMany({
-    where: { AND: [where, { pooledAt: null }] },
+    where: { AND: [where, 项目不在公海] },
     orderBy: { updatedAt: "desc" },
     // 能看项目 要的列同一份（权限项目列，含待分配本线放开那几格，P-转-42）；组员只带我自己那一条
     select: {
@@ -37,7 +38,7 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
       members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
-  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt: null，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
+  // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt 为空，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
   const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
   return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: 痕.get(r.id) ?? [] }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
@@ -113,7 +114,7 @@ const 阶段客户 = cache(async (id: string, role: string, phase: string, node:
   // 关联条件在库里一句筛完、不读进内存，也不点名（关联条件不过限定层，只靠它自己这几条：不在公海、没删、阶段 / 进程）
   const org = await 权限组织();
   if (org && !只看的人(org, id) && !没设业务角色(org, id) && 能看全部(me, org)) {
-    return { projects: { some: { AND: [...阶进.where, { pooledAt: null, deletedAt: null }] } } };
+    return { projects: { some: { AND: [...阶进.where, { ...项目不在公海, deletedAt: null }] } } };
   }
   const 们 = await 我能看的项目们(me, { AND: 阶进.where });
   const ids = [...new Set(们.map((p) => p.customerId))];
@@ -189,7 +190,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
       for (const l of await prisma.$queryRawUnsafe<{ projectId: string; fromOwnerId: string | null }[]>(`SELECT l."projectId", l."fromOwnerId" FROM "ProjectNodeLog" l WHERE l.kind = 'transfer' AND l.reason LIKE '离职交接%' AND l."projectId" IN (SELECT value FROM json_each(?))`, JSON.stringify(候选.map((p) => p.id)))) if (l.fromOwnerId) 交接.set(l.projectId, [...(交接.get(l.projectId) ?? []), l.fromOwnerId]);
     }
     const 能看 = 候选.filter((p) => {
-      // 候选 SQL 已限 pooledAt IS NULL、q 也固定 pooledAt: null：没有公海项目，回避下靠创建人豁免恒假，不用传第 4 参数（E-850 同单核过）
+      // 候选 SQL 已限 pooledAt IS NULL、q 也固定 pooledAt 为空：没有公海项目，回避下靠创建人豁免恒假，不用传第 4 参数（E-850 同单核过）
       const q = {
         ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
         已加入: 加入了.has(p.id) ? [me.id] : [], 离职交接自: 交接.get(p.id) ?? [],
@@ -199,7 +200,7 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     if (!能看.length) return null;
     // 再经限定层核一遍（同 我能看的项目们）：只核内存里筛剩下的那几个。
     // 500 个一批（32C）：受限身份的范围层带否定条件，Prisma 拆不了过 999 个参数的 IN，宽词（如搜「1」）一句带全会报 P2029、整页打不开（同 carry-over-db 带走公海项目）
-    const 核过 = await 分段查(能看.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: null }, select: { customerId: true } }));
+    const 核过 = await 分段查(能看.map((p) => p.id), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海 }, select: { customerId: true } }));
     return 核过.length ? 名单(核过.map((p) => p.customerId)) : null;
   };
 }

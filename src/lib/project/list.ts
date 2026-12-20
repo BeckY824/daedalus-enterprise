@@ -65,6 +65,7 @@ import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
 const 带原因的叫法: ReadonlySet<验证结果叫法> = new Set<验证结果叫法>(["初验无效", "终验无效", "无效线索"]);
@@ -208,7 +209,7 @@ export const 名单最多批 = 4;
  */
 export function 数新线索() {
   // 待认领（pending-claim.ts，E-564）不进角标：它们本来就没人真接手，进了角标 4 千多个会把首页数撑大。/leads 列表照样列出它们（同 ProjectsView），每行带灰色「待认领」小标，数差就是带这个小标的行
-  return prisma.project.count({ where: { phase: "线索", result: null, pooledAt: null, NOT: 待认领条件() } });
+  return prisma.project.count({ where: { phase: "线索", result: null, ...项目不在公海, NOT: 待认领条件() } });
 }
 
 /** 项目列表每页几条：同客户列表（customers/page.tsx），10–100，默认 20 */
@@ -268,7 +269,7 @@ function 排序of(排: 项目排序): Prisma.ProjectOrderByWithRelationInput[] {
  */
 export async function 露客户条件(me: { id: string }): Promise<Prisma.ProjectWhereInput | null> {
   const 范围 = await 客户读条件(defaultClient);
-  return 范围 ? { OR: [{ customer: 范围 as Prisma.CustomerWhereInput }, { pooledAt: null, ownerId: me.id }] } : null;
+  return 范围 ? { OR: [{ customer: 范围 as Prisma.CustomerWhereInput }, { ...项目不在公海, ownerId: me.id }] } : null;
 }
 
 /**
@@ -340,7 +341,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   const 仅项目 = 客户 && sp.仅项目客户 && typeof sp.仅项目客户 === "object" ? sp.仅项目客户 : null;
   const 仅项目项目 = 仅项目 ? [...(await 仅项目客户们(me)).values()].flat() : [];
   const 按客户 = (c: Prisma.CustomerWhereInput): Prisma.ProjectWhereInput => (仅项目项目.length && 仅项目
-    ? { OR: [看得到的({ customer: c }), { id: { in: 仅项目项目 }, ownerId: me.id, pooledAt: null, customer: 仅项目 }] }
+    ? { OR: [看得到的({ customer: c }), { id: { in: 仅项目项目 }, ownerId: me.id, ...项目不在公海, customer: 仅项目 }] }
     : 看得到的({ customer: c }));
   // 企业版「收回次数」：从留痕里数；按次数筛只在企业版的项目公海里生效
   const 收回筛 = 企 && sp.pool === "1" ? 收回次数筛(sp.recycled) : "";
@@ -392,7 +393,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...(typeof sp.ownerId === "string" && sp.ownerId ? { ownerId: sp.ownerId } : {}),
     // 企业版公海只有一处（/pool）：默认列表不列公海项目，不然同一个项目两边都有；团队版公海项目照旧混在列表里，页上有「在公海」标。
     // 点首页卡进来的不加：哪些算由卡的条件定（「本月新增」不管在不在推，含公海），和卡上的数对得上
-    ...(sp.pool === "1" ? { pooledAt: { not: null } } : 企 && !卡 ? (放回读 ? { OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] } : { pooledAt: null }) : {}),
+    ...(sp.pool === "1" ? { ...项目在公海 } : 企 && !卡 ? (放回读 ? { OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] } : { ...项目不在公海 }) : {}),
     ...(并且.length || 回避条件 ? { AND: [...并且, ...(回避条件 ? [回避条件] : [])] } : {}),
   };
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
@@ -758,7 +759,7 @@ export async function 仅创建人ids(me: { id: string }, _where?: Prisma.Projec
   // E-1266：市场管理 / 渠道运营看到的公海项目、市场管理看下级建的别人负责的项目，金额也不给、合计不算（amount-mask.ts，同一个名单一起返回）
   const 新增 = await 新增金额遮名单(me);
   const 候选 = await prisma.project.findMany({
-    where: { creatorId: me.id, ownerId: { not: me.id }, OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] }, // 公海里本人放回的（E-857）也在内；不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
+    where: { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] }, // 公海里本人放回的（E-857）也在内；不带列表筛选（宽词名单会很长）：多出来的 id 在 in / NOT 里无害
     select: { id: true, poolPrevOwnerId: true, ...权限项目选, members: { select: { userId: true, inviteStatus: true } } },
   });
   if (!候选.length) return 新增;
@@ -774,7 +775,7 @@ export function 仅创建人条件(me: { id: string }, 仅: ReadonlySet<string>)
   // 名单里的记号（公海全遮、每位下级一条）逐条进库条件，不列 id、不设上限（E-1266）；其余 id 照旧
   const ids = [...仅].filter((x) => !x.startsWith("*"));
   const 新增条 = 新增金额遮条件(仅);
-  const 其余: Prisma.ProjectWhereInput = ids.length <= 900 ? { id: { in: ids } } : { creatorId: me.id, ownerId: { not: me.id }, OR: [{ pooledAt: null }, 本人放回的公海项目(me.id)] };
+  const 其余: Prisma.ProjectWhereInput = ids.length <= 900 ? { id: { in: ids } } : { creatorId: me.id, ownerId: { not: me.id }, OR: [{ ...项目不在公海 }, 本人放回的公海项目(me.id)] };
   return 新增条 ? { OR: [新增条, 其余] } : 其余;
 }
 
@@ -1170,7 +1171,7 @@ export async function 列表里的项目(me: { id: string; role?: string }, 候�
  */
 export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput): Promise<Prisma.ProjectWhereInput> {
   const 露 = await 露客户条件(me);
-  return { AND: [候选, { pooledAt: { not: null } }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : [])] };
+  return { AND: [候选, { ...项目在公海 }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : [])] };
 }
 
 /** 公海页按项目一条一行时的筛选（地址栏 projChannel / phase / createdFrom / createdTo / batch / open）；空的那项不筛 */
@@ -1239,7 +1240,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   // 市场视角：名单和项目页同一圈，但「只看进度」的那些点不进详情，名单里就不列（market-view.ts）
   const 市场 = 企业版() ? await 读市场身份(me.id) : null;
   // 公海项目不进名单（企业版公海只在 /pool，和项目页默认列表一样）；历史负责人回避的都在公海里，也就不用另外排
-  const where = 市场 ? { AND: [{ pooledAt: null }, 市场项目条件(me.id, 市场.圈), { OR: [{ ownerId: { in: 市场.圈 } }, { members: { some: { userId: me.id, inviteStatus: "JOINED" } } }] }] } : { pooledAt: null };
+  const where = 市场 ? { AND: [{ ...项目不在公海 }, 市场项目条件(me.id, 市场.圈), { OR: [{ ownerId: { in: 市场.圈 } }, { members: { some: { userId: me.id, inviteStatus: "JOINED" } } }] }] } : { ...项目不在公海 };
   const 取一批 = (批: number) => prisma.project.findMany({
     where,
     // 分批往后取要排得稳：同一时刻改过的按 id 再排一道，批和批之间不重不漏

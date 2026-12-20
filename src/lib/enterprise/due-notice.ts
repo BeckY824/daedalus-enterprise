@@ -33,6 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { dayjs } from "@/lib/utils";
 import { calendarDay } from "@/lib/schedule-date";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
@@ -89,7 +90,7 @@ async function 跟进计划行({ 首日, 末日, 零点, 次日 }: 日范围) {
   // 别人的项目他不一定打得开；客户也不是他的（市场分出去后活还归他 P-转-10、项目已结束）客户页多半 404，去计划页，那里能勾完成
   // 分段查：每段各自有序，合起来再按「最近动过」排一遍，保证每位取到的是最近那个
   const 项目们 = (await 分段查([...new Set(行们.map((p) => p.customerId))], (段) => prisma.project.findMany({
-    where: { customerId: { in: 段 }, result: null, pooledAt: null },
+    where: { customerId: { in: 段 }, result: null, ...项目不在公海 },
     select: { id: true, customerId: true, ownerId: true, updatedAt: true },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const 他的项目 = new Map<string, string>();
@@ -143,7 +144,7 @@ async function 逾期跟进计划们(范围: 日范围): Promise<逾期条[]> {
 
 async function 项目下一步行({ 零点, 次日 }: 日范围) {
   const 行们 = await prisma.project.findMany({
-    where: { result: null, pooledAt: null, customer: { pool: null }, nextStepAt: { gte: 零点, lt: 次日 } },
+    where: { result: null, ...项目不在公海, customer: { pool: null }, nextStepAt: { gte: 零点, lt: 次日 } },
     select: { id: true, name: true, ownerId: true, nextStepText: true, nextStepAt: true },
   });
   return 行们.map((p) => ({ ...p, 日: calendarDay(p.nextStepAt!), 时: 下一步墙钟(p.nextStepAt)! }));
