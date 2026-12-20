@@ -15,6 +15,7 @@ describe("企业版跳转()", () => {
     for (const p of ["/signup", "/terms", "/privacy"]) expect(企业版跳转(p), p).toBe("/login");
   });
 
+  // P-界面-14
   it("手机伴侣、反馈回首页", () => {
     for (const p of ["/m", "/m/", "/m/sw.js", "/feedback"]) expect(企业版跳转(p), p).toBe("/dashboard");
   });

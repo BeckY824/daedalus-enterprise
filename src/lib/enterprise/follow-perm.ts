@@ -26,6 +26,7 @@ import { 全进程上下文 } from "@/lib/process-als";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 同号标题 } from "./same-number-collab";
 import type { Prisma } from "@/generated/prisma";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 export const 不能改沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）能改";
 export const 不能删沟通话 = "沟通记录只有管理（销售管理、市场管理、总管理）或系统管理员能删";
@@ -339,7 +340,7 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
   if (是系统管理员(me, org)) return null;
   const c = await 看全部(() => defaultClient.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c || c.pool) return null;
-  const 项目负责人 = c.salesOwnerId !== me.id && !!(await 看全部(() => defaultClient.project.findFirst({ where: { customerId, ownerId: me.id, pooledAt: null }, select: { id: true } })));
+  const 项目负责人 = c.salesOwnerId !== me.id && !!(await 看全部(() => defaultClient.project.findFirst({ where: { customerId, ownerId: me.id, ...项目不在公海 }, select: { id: true } })));
   return 是同事名下的({ 我id: me.id, 事项负责人id: ownerId, 客户负责人id: c.salesOwnerId, 客户在公海: false, 我是系统管理员: false, 我是项目负责人: 项目负责人 }) ? 只能动自己的话 : null;
 }
 
@@ -353,7 +354,7 @@ async function 同事名下事项挡于(me: 谁, 取: () => Promise<{ customerId
 export async function 名下事项够不着(me: 谁): Promise<{ 进不了: string[]; 改不了: string[]; 我负责项目的客户: string[] }> {
   if (!企业版()) return { 进不了: [], 改不了: [], 我负责项目的客户: [] };
   // E-1011：我名下有没进公海的项目的客户（页面判「只是项目负责人也只能动自己名下的」的 我是项目负责人，同 同事名下事项挡 服务端）；不限定的人也要给
-  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
+  const 我负责项目的客户 = (await defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海 }, distinct: ["customerId"], select: { customerId: true } })).map((x) => x.customerId);
   if (!(await 限定的我(defaultClient))) return { 进不了: [], 改不了: [], 我负责项目的客户 };
   const [计划们, 待办们] = await Promise.all([
     prisma.followPlan.findMany({ distinct: ["customerId"], select: { customerId: true } }),
@@ -365,7 +366,7 @@ export async function 名下事项够不着(me: 谁): Promise<{ 进不了: strin
   const org = await 权限组织();
   // 同 客户事项挡：项目负责人要有销售一类角色、项目不在公海、已结束的也算
   const 我的项目 = 事项的客户.length && 负责人能改of(me, [me.id], org)
-    ? await 分段查(事项的客户, (段) => defaultClient.project.findMany({ where: { ownerId: me.id, pooledAt: null, customerId: { in: 段 } }, distinct: ["customerId"], select: { customerId: true } }))
+    ? await 分段查(事项的客户, (段) => defaultClient.project.findMany({ where: { ownerId: me.id, ...项目不在公海, customerId: { in: 段 } }, distinct: ["customerId"], select: { customerId: true } }))
     : [];
   const 能改 = new Set(我的项目.map((x) => x.customerId));
   /*

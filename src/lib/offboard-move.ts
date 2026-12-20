@@ -15,6 +15,7 @@ import { 换负责人 } from "@/lib/project/owner-write";
 import type { 同事待分配条 } from "@/lib/enterprise/notice-sources";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /**
  * 离职交接真动数据的两半（原来写在 settings/actions.ts deactivateUser 的事务里，2026-10-26 抽出来）：
@@ -64,9 +65,9 @@ export async function 离职转给接手人(
   const 其余 = 分.项目.filter((p) => !同事项目.has(p));
   // 转项目 的 where 里带 ownerId not 新，拆不了批，所以在这里按 500 一段调（每个项目各记各的转让痕，分段和一次调结果一样）
   const 转了: string[] = [];
-  for (const 段 of 分片(其余)) 转了.push(...(await 转项目(tx, { id: { in: 段 }, pooledAt: null }, 接手人, 操作人, false, 离职交接痕)));
+  for (const 段 of 分片(其余)) 转了.push(...(await 转项目(tx, { id: { in: 段 }, ...项目不在公海 }, 接手人, 操作人, false, 离职交接痕)));
   const 转了同事: string[] = [];
-  for (const 段 of 分片(同事的)) 转了同事.push(...(await 转项目(tx, { id: { in: 段 }, pooledAt: null }, 接手人, 操作人, true, 离职交接痕)));
+  for (const 段 of 分片(同事的)) 转了同事.push(...(await 转项目(tx, { id: { in: 段 }, ...项目不在公海 }, 接手人, 操作人, true, 离职交接痕)));
   // 清待分配：同事待分配的；离职的人自己占着待分配、这次转过去的也清（P-转-20、X-84），转过去就是接手人的、算他持有
   const 清的 = [...同事的.filter((p) => 待分配.has(p)), ...转了];
   for (const 段 of 分片(清的)) await tx.project.updateMany({ where: { id: { in: 段 }, awaitAssignAt: { not: null } }, data: { awaitAssignAt: null } });
@@ -121,8 +122,8 @@ export async function 离职带走一批客户(
       const 只本线 = async (w: Prisma.ProjectWhereInput): Promise<string[]> => (await tx.project.findMany({ where: w, select: { id: true } })).map((p) => p.id).filter((x) => !别线ids.has(x));
       if (判 && 别线ids.size) 留别线 += (await tx.project.count({ where: { AND: [{ customerId: { in: 段 } }, 判, 留别线项目条件([从])] } }));
       // 同事负责、正在待分配的：先查（他自己的转完也归接手人，不能混进来）
-      const 待分配 = (await tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } })).filter((p) => !别线ids.has(p.id));
-      for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, pooledAt: null, ownerId: 从 }))) await 转项目(tx, { id: { in: 片 }, pooledAt: null, ownerId: 从 }, 到, 操作人, true, 离职交接痕);
+      const 待分配 = (await tx.project.findMany({ where: { customerId: { in: 段 }, ...项目不在公海, awaitAssignAt: { not: null }, ownerId: { notIn: [从, ""] } }, select: { id: true, ownerId: true, customerId: true } })).filter((p) => !别线ids.has(p.id));
+      for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, ...项目不在公海, ownerId: 从 }))) await 转项目(tx, { id: { in: 片 }, ...项目不在公海, ownerId: 从 }, 到, 操作人, true, 离职交接痕);
       if (待分配.length) {
         for (const 片 of 分片(待分配.map((p) => p.id))) {
           await 转项目(tx, { id: { in: 片 } }, 到, 操作人, true, 离职交接痕);
@@ -130,7 +131,7 @@ export async function 离职带走一批客户(
         }
         同事待分配.push(...待分配.filter((p) => p.ownerId !== 到).map((p): 同事待分配条 => ({ id: p.id, 原: p.ownerId, customerId: p.customerId })));
       }
-      for (const 停段 of 分片(停用)) for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停段 } }))) await 转项目(tx, { id: { in: 片 }, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停段 } }, 到, 操作人, true, 离职交接痕);
+      for (const 停段 of 分片(停用)) for (const 片 of 分片(await 只本线({ customerId: { in: 段 }, ...项目不在公海, result: null, awaitAssignAt: null, ownerId: { in: 停段 } }))) await 转项目(tx, { id: { in: 片 }, ...项目不在公海, result: null, awaitAssignAt: null, ownerId: { in: 停段 } }, 到, 操作人, true, 离职交接痕);
     }
     await 记换负责人(tx, 段.map((customerId) => ({ customerId, from: 从, to: 到 })), 操作人, "deactivate");
   }

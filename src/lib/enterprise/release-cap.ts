@@ -20,6 +20,7 @@ import { 条线范围of } from "./line-viewer";
 import { notify } from "./notify";
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
 export const 每日上限设置键 = "ent.releaseCapPerDay";
@@ -210,7 +211,7 @@ export async function 待审批的项目ids(db: 客户项目库 | 项目库, use
     const 出 = new Set<string>();
     const 项目行 = 行.filter((r) => r.kind === "project");
     if (项目行.length) {
-      const 负责 = new Map((await db.project.findMany({ where: { id: { in: 项目行.map((r) => r.targetId) }, pooledAt: null }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId]));
+      const 负责 = new Map((await db.project.findMany({ where: { id: { in: 项目行.map((r) => r.targetId) }, ...项目不在公海 }, select: { id: true, ownerId: true } })).map((p) => [p.id, p.ownerId]));
       for (const r of 项目行) if (负责.get(r.targetId) === r.userId) 出.add(r.targetId);
     }
     const 客户行 = 行.filter((r) => r.kind === "customer");
@@ -220,7 +221,7 @@ export async function 待审批的项目ids(db: 客户项目库 | 项目库, use
       if (有效.length) {
         const 人 = new Map<string, Set<string>>();
         for (const r of 有效) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(r.userId));
-        for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, pooledAt: null }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
+        for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
       }
     }
     return [...出];
@@ -239,7 +240,7 @@ export async function 待审批的客户ids(db: 客户项目库 | Pick<Prisma.Tr
   const 项目行 = 行.filter((r) => r.kind === "project");
   if (项目行.length && "project" in db) {
     const 申请 = new Map(项目行.map((r) => [r.targetId, r.userId]));
-    for (const p of await 在看全部(() => (db as 项目库).project.findMany({ where: { id: { in: [...申请.keys()] }, pooledAt: null }, select: { id: true, customerId: true, ownerId: true } }))) {
+    for (const p of await 在看全部(() => (db as 项目库).project.findMany({ where: { id: { in: [...申请.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } }))) {
       if (申请.get(p.id) === p.ownerId) 出.add(p.customerId);
     }
   }
@@ -292,7 +293,7 @@ export async function 近期重计的项目ids(db: 项目库, 从: Date): Promis
     if (客户行.length) {
       const 人 = new Map<string, Set<string>>();
       for (const r of 客户行) 人.set(r.targetId, (人.get(r.targetId) ?? new Set()).add(r.userId));
-      for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, pooledAt: null }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
+      for (const p of await db.project.findMany({ where: { customerId: { in: [...人.keys()] }, ...项目不在公海 }, select: { id: true, customerId: true, ownerId: true } })) if (人.get(p.customerId)?.has(p.ownerId)) 出.add(p.id);
     }
     return [...出];
   });
