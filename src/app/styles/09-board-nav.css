@@ -174,8 +174,8 @@
 .cmdk-sec { padding: var(--s2) var(--s3) var(--s1); font-size: var(--fs-min); color: var(--text-faint); }
 /* 组标题行右侧「看全部」（T-0491）：标题在左、次要链接在右；只有该组超过展示上限才出 */
 .cmdk-sec-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
-.cmdk-sec-all { padding: 0 var(--s1); border: 0; background: none; color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
-.cmdk-sec-all:hover { text-decoration: underline; }
+.cmdk-sec-all { padding: 0 var(--s1); border: 0; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-min); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+.cmdk-sec-all:hover { color: var(--brand); text-decoration: underline; }
 .cmdk-sec-all:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 /* ⌘K 搜不到（11-03 C10-2）：输入已在 lib/cmdk.ts 截断，这里只兜一手不撑出横滚 */
 .cmdk-sec.cmdk-none { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
