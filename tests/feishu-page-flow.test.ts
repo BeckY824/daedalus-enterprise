@@ -16,6 +16,9 @@ vi.mock("@/lib/capability-store", async (原) => ({ ...(await 原<object>()), �
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书入站能力开着: () => true, 飞书直写开着: () => 开关.get("feishu-inbound") === true }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 二期起键, 首条起键 } from "@/lib/enterprise/tri-state-quota";
+import { 未计入话of } from "@/lib/enterprise/feishu-short-raw";
 import { 页上挑客户写入, 页上处理入站 } from "@/lib/enterprise/feishu-page-flow";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 初始态, 存态, 读卡片态, type 附项, type 发卡依赖 } from "@/lib/enterprise/feishu-card-flow";
@@ -61,15 +64,16 @@ const 写卡 = (计: { n: number }) => async (c: Proposal) => {
   return { ok: true as const, message: "已记", 撤销: { kind: "add_followup" as const, customerId: (c as { customerId: string }).customerId, id: await 跟进id() } };
 };
 let 最近跟进 = "";
+let 当前纪要 = "AI 要点：聊了报价";
 const 新跟进内容 = async (c: Proposal) => {
-  const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: "AI 要点：聊了报价" } });
+  const f = await prisma.followUp.create({ data: { customerId: (c as { customerId: string }).customerId, ownerId: 我.id, type: "OTHER", title: "微信", content: 当前纪要 } });
   最近跟进 = f.id;
 };
 const 跟进id = async () => 最近跟进;
 
 const 草稿卡 = (customerId: string) => ({ id: "c1", kind: "add_followup", customerId, customerName: "x", type: "WECHAT", title: "", content: "AI 要点：聊了报价", occurredAt: "", reason: "r" }) as unknown as Proposal;
 
-async function 造行(模式: "选人" | "写前确认", 勾?: string[]) {
+async function 造行(模式: "选人" | "写前确认", 勾?: string[], 原文 = "聊天") {
   const c = await prisma.customer.create({ data: { name: `QA-客户${++seq}`, phone: "", salesOwnerId: 我.id } });
   const 行 = await prisma.inboundCommunicationIngest.create({
     data: {
@@ -78,7 +82,7 @@ async function 造行(模式: "选人" | "写前确认", 勾?: string[]) {
       senderExternalId: 号我,
       rawContent: "{}",
       status: "draft",
-      draftJson: JSON.stringify({ 文: "聊天", 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位" }),
+      draftJson: JSON.stringify({ 文: 原文, 卡: 草稿卡(c.id), 候选: [], 原因: "请挑一位", 总结: "总结文" }),
     },
   });
   暂存附件们(行.id, 附们.map((a) => ({ 类: a.类, 名: a.名, 字节: PNG })), 根);
@@ -93,6 +97,7 @@ beforeEach(async () => {
   开关.set("feishu-inbound", true);
   卡们更新.length = 0;
   存了.length = 0;
+  当前纪要 = "AI 要点：聊了报价";
   fs.rmSync(根, { recursive: true, force: true });
   fs.mkdirSync(根, { recursive: true });
   const u = await prisma.user.create({ data: { email: "me", name: "becky", title: "销售", role: "SALES", password: "x", feishuOpenId: 号我 } });
@@ -115,7 +120,8 @@ describe("页上挑客户写入", () => {
     const 计 = { n: 0 };
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() });
     expect(r.ok).toBe(true);
-    expect(存了.sort()).toEqual(["方案.pdf", "演示.mp4", "现场.png"].sort());
+    // E-1374：默认再挂一个「聊天原文.txt」（不算进卡上的附件个数）
+    expect(存了.sort()).toEqual(["方案.pdf", "演示.mp4", "现场.png", "聊天原文.txt"].sort());
     const 行 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } });
     expect(行.status).toBe("confirmed");
     const 态 = 读卡片态(行.draftJson)!;
@@ -140,7 +146,7 @@ describe("页上挑客户写入", () => {
     const { id, 客户 } = await 造行("写前确认", ["img-0", "file-2"]);
     const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
     expect(r.ok).toBe(true);
-    expect(存了.sort()).toEqual(["方案.pdf", "现场.png"].sort());
+    expect(存了.sort()).toEqual(["方案.pdf", "现场.png", "聊天原文.txt"].sort());
   });
 
   it("单个附件挂失败：跟进照写成，卡上写明没存哪个", async () => {
@@ -249,7 +255,7 @@ describe("页上同时操作只生效一次", () => {
     const 二 = await Promise.all([1, 2].map(() => 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡(计), 卡: 依赖() })));
     expect(二.filter((x) => x.ok).length).toBe(1);
     expect(计.n).toBe(1);
-    expect(存了.length).toBe(3);
+    expect(存了.length).toBe(4); // 3 个附件 + 聊天原文.txt
     expect(await prisma.followUp.count()).toBe(1);
   });
 
@@ -265,5 +271,107 @@ describe("页上同时操作只生效一次", () => {
       expect([行.status, 计.n, 存了.length]).toEqual(["discarded", 0, 0]);
       expect(读暂存清单(id, 根)).toEqual([]);
     }
+  });
+});
+
+describe("266 页上挑客户写入：按聊天原文判有效，走真实写入路径", () => {
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  beforeEach(async () => { await setSetting(二期起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";
+  it("原文只有凑字寒暄 + 纪要长：返回「未计入」，页面收到后调 提醒未计入 弹窗", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：啊啊啊啊啊啊啊啊");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect((r as { 未计入?: string }).未计入).toBeTruthy();
+    const { 提醒未计入 } = await import("@/components/NotCountedTag");
+    expect(提醒未计入(r)).toBe(true);
+  });
+  it("原文长 + 纪要短：不返回「未计入」，页面不弹", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, 长原文);
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect((r as { 未计入?: string }).未计入).toBeUndefined();
+    const { 提醒未计入 } = await import("@/components/NotCountedTag");
+    expect(提醒未计入(r)).toBe(false);
+  });
+});
+
+describe("271-5 聊天原文太短也弹", () => {
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  const 长原文 = "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来";
+  beforeEach(async () => { await setSetting(首条起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  it("「客户：在吗」+ 长纪要、设了启用时刻：弹，写「聊天原文不足 10 个字」，跟进已存", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+    expect(await prisma.followUp.count()).toBe(1);
+    expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
+  });
+  it("聊天里只有没读出字的图片 + 长纪要：也弹，写「聊天原文不足 10 个字」，跟进已存", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "19:03 甲：[图片]\n19:04 乙：[图片] 图片没读出文字");
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect(r.ok).toBe(true);
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+    expect(await prisma.followUp.count()).toBe(1);
+    expect((await 未计入话of(最近跟进)).未计入话).toBe("这条已保存，但不算有效沟通（聊天原文不足 10 个字），不会重置超时计时");
+  });
+  it("三态关着、AI 来源（真有来源行）：照样弹", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：在吗");
+    const 写 = async (c: Proposal) => { const r = await 写卡({ n: 0 })(c); await prisma.followUpSource.create({ data: { followUpId: 最近跟进, text: "客户：在吗" } }); return r; };
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写, 卡: 依赖() });
+    expect(await prisma.followUpSource.count({ where: { followUpId: 最近跟进 } })).toBe(1);
+    expect(r).toMatchObject({ 未计入: "太短", 原文不足: 10 });
+  });
+  it("网页表单记「在吗」（没有聊天原文）：照旧走轻提示判断，不被聊天原文判断插手", async () => {
+    const { 短沟通提示 } = await import("@/lib/enterprise/tri-state-detail");
+    const { 未计入判, 原文不足字数 } = await import("@/lib/enterprise/feishu-short-raw");
+    const { 客户 } = await 造行("选人");
+    const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 我.id, type: "OTHER", title: "微信", content: "在吗" } });
+    expect(await 原文不足字数(f.id)).toBeNull();
+    const 因 = await 短沟通提示(f.id);
+    // 期望写死（277-4）：网页表单没有聊天原文，这条「在吗」在这套设置下轻提示不判无效，所以两边都是 null；不再用同一套函数算期望
+    expect(因).toBeNull();
+    expect(await 未计入判(f.id)).toBeNull();
+  });
+  it("长原文 + 短纪要：不弹", async () => {
+    当前纪要 = "报价";
+    const { id, 客户 } = await 造行("选人", undefined, 长原文);
+    const r = await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    expect((r as { 未计入?: string }).未计入).toBeUndefined();
+    expect((r as { 原文不足?: number }).原文不足).toBeUndefined();
+  });
+  it("页面：有 原文不足 时弹窗条写 原因话，对话框优先用它", async () => {
+    const { 记未计入条, 看未计入, 知道了 } = await import("@/lib/not-counted-dialog");
+    记未计入条({ 原因: "太短", 原因话: "聊天原文不足 10 个字" });
+    expect(看未计入().at(-1)?.原因话).toBe("聊天原文不足 10 个字");
+    知道了();
+  });
+});
+
+describe("1220A T-0513 277-1：页上挑客户写成后，飞书卡补「不算有效沟通」一句", () => {
+  beforeEach(async () => { await setSetting(二期起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  const 句 = "这条已保存，但不算有效沟通（同一个字反复凑字数），不会重置超时计时";
+  it("原文只有凑字寒暄 + 纪要长：卡片态带那一句、重画的卡上也有", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：啊啊啊啊啊啊啊啊");
+    await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson);
+    expect(态?.模式).toBe("已写入");
+    expect(态?.未计入话).toBe(句);
+    expect(JSON.stringify(卡们更新.at(-1))).toContain("不算有效沟通");
+  });
+  it("原文长：不带那一句", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来");
+    await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson);
+    expect(态?.未计入话).toBeUndefined();
   });
 });

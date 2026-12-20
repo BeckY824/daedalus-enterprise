@@ -5,7 +5,7 @@ import { 换成本人话 } from "@/lib/enterprise/owner-same-line-core";
 import { scheduleValue } from "@/lib/schedule-date";
 
 import { 读现值 } from "@/lib/agent/current-values";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器, 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 认回打码号 } from "@/lib/phone";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 可选渠道条件, 主渠道入口们 } from "@/lib/enterprise/channel-main";
@@ -15,12 +15,13 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { recordAudit } from "@/lib/audit";
 import { 记有用 } from "@/lib/ai-feedback";
-import { buildProposal, missingFields, summarizeApplied, 可改字段表, 线索号码行, 线索卡地址, type Proposal, type 一处改动 } from "@/lib/agent/proposals";
+import { buildProposal, missingFields, summarizeApplied, 可改字段表, 线索号码行, 线索卡地址, type Proposal, type 一处改动 } from "@/lib/agent/proposals"; import { 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { statusLabel, type BusinessConfig } from "@/lib/business-config";
 import { patchCustomer, saveCustomer, saveContract } from "../customers/actions";
 import { saveFollowUp, savePlan, deleteFollowUp } from "../customers/[id]/actions";
+import { 落计划卡 } from "@/lib/agent/plan-to-project";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
-import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
+import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
 import { saveLead } from "../leads/actions";
 import { 建档向导 } from "../projects/actions";
 import { 给客户建项目, type 给客户建项目输入 } from "../customers/[id]/project-actions";
@@ -85,19 +86,19 @@ export type 首条附件票 = { followUpId: string; 票: string };
  * 不新建客户，卡上的项目和首条沟通走 给客户建项目 挂到这位客户上（限定层、同事只读、公海先领取、只读角色都在那里判）；
  * 卡上的联系人和号码不带过去（要加到这位客户的联系人里，去客户页加）
  */
-export type 确认选项 = { 首条附件?: boolean; 记到客户?: string; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" };
+export type 确认选项 = { 首条附件?: boolean; /** 同一批（合并确认 / 飞书记待办）里前面已写进项目下一步的客户：这张 add_plan 同客户的退回写客户计划，不覆盖（只会降级、不放宽权限） */ 同批已占客户?: string[]; 记到客户?: string; /** 浏览器自报的标记，只进审计记录、不当权限依据；第二步（自动填入）在服务端另判直写开关 / 写前确认 / 切换视图（paste-autofill.ts） */ 来源?: "粘贴直写" };
 /**
  * 同事号：市场成员撞上同事名下的客户（重复咨询第一步 · 出口 C），卡上给「在 X 名下新建线索」（customers/repeat-inquiry-actions.ts）；
  * 交销售 = 负责人接不了指定分配，键写「新建线索交销售」（按区域自动分给销售、客户不动）
  * 在推个数：市场成员撞上本机客户时这位客户在推的项目个数（含 0，只给个数），卡上错误下面写一行（ai-lead-dedupe.ts）
- * 后售：带了在推个数的（同一道可见条件）、撞上的本机客户名下有交付结清的项目（11-25，P-界面-63），卡上「当前进程」的潜客培育那一项写后售培育；存的照旧潜客培育（ai-lead-dedupe.ts）
+ * 后售：带了在推个数的（同一道可见条件）、撞上的本机客户名下有订单阶段在途或交付结清的项目（11-25，P-界面-63），卡上「当前进程」的潜客培育那一项写后售培育；存的照旧潜客培育（ai-lead-dedupe.ts）
  */
 export type 同事号 = { 类型: string; 值: string; 负责人名: string; 交销售?: true };
 /** 我名下客户：新线索卡的客户名撞上自己名下的客户（建档向导回的 撞号.我名下），卡上给「记到这位客户上」（确认选项.记到客户） */
 export type 我名下客户 = { id: string; 名: string };
 /** 提示：这条沟通不算有效沟通的那句（E-259，已去掉「已保存。」），卡上落印下面一行；推进那句另走 推进，这里不带 */
 /** 推进：写进去时顺带按必填把项目推了一格，推到哪（卡上落印下面那一行，不悄悄推，11-20） */
-export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; 首条附件票?: 首条附件票; 推进?: string; 提示?: string; /** 服务端回话里的真实结果（项目卡：已送市场复核 / 已判无效…），卡上「已写入」那行取它 */ 结果话?: string;
+export type ApplyResult = { ok: true; message: string; 撤销?: 撤销凭据; /** 补画像：这次写入的每一项（回执里逐项退回用） */ 画像项?: { 键: string; 名: string; 旧文: string; 新文: string }[]; 附件去处?: 附件去处; 项目?: string; /** add_plan 写到项目时，项目那一句（飞书合并提示取它，不截 message） */ 项目话?: string; /** add_plan：同批里同客户已有一张写进项目下一步，这张退回写了客户跟进计划 */ 退回?: true; 首条附件票?: 首条附件票; 推进?: string; 提示?: string; /** 不算有效沟通的原因（弹窗用，T-0460） */ 未计入?: string; /** 这条真排了 AI 复核（弹窗说「AI 正在复核」） */ AI复核中?: true; /** 服务端回话里的真实结果（项目卡：已送市场复核 / 已判无效…），卡上「已写入」那行取它 */ 结果话?: string;
   /** 卡上「查看」去的项目：项目 id → 项目页会跳去的最终地址（只放跳客户页的，跳转优化 PR-A；ProposalCard 查看去处 用） */
   直达?: Record<string, string>;
   /** 粘贴直写第二步自动补进项目画像的（E-1084）：每项旧文 → 新文；可撤 = 操作记录里能逐项退回（带推进的退不了） */
@@ -292,16 +293,16 @@ export async function applyProposal(input: Proposal, 选项?: 确认选项): Pro
   const me = await requireUser();
   /*
     同一张卡确认第二次：不再做一遍（第二轮 AI）。原来只靠前端按钮变灰，网慢时连点、或者刷新后又点一次，
-    记跟进卡就记成两条。按「谁 + 卡的内容」认，10 分钟内同样的一张算同一张。
+    记跟进卡就记成两条。按「谁 + 卡的内容」认（飞书消息写入的再带消息编号），10 分钟内同样的一张算同一张。
     **一进来就占位**（两次几乎同时到时，后到的那次也看得见），没做成就把位让出来
   */
-  const 卡键 = `${me.id}:${JSON.stringify({ ...input, 现值: undefined })}`;
+  const 卡键 = (await import("@/lib/enterprise/feishu-card-key")).卡键of(me.id, input); // 从飞书消息写入的带上消息编号（1217e）
   const 上次 = 确认过的卡.get(卡键);
   if (上次 && Date.now() - 上次 < 卡记多久) return { ok: false, error: "这张卡刚刚已经确认过了，没有再做一次" };
   记下确认过(卡键);
   let r: ApplyResult | undefined;
   try {
-    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined);
+    r = await 做这张卡(input, me, 选项?.首条附件 === true, typeof 选项?.记到客户 === "string" && 选项.记到客户 && 选项.记到客户.length <= 256 ? 选项.记到客户 : undefined, 选项?.来源 === "粘贴直写" ? "粘贴直写" : undefined, Array.isArray(选项?.同批已占客户) ? 选项.同批已占客户.filter((x) => typeof x === "string") : []);
     // 粘贴直写第二步（E-1084）：跟进真写成了才跑；自己吞错，不影响已经写成的跟进
     if (r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup") r = await 带自动填入(r, me, r.撤销.id).catch(() => r as ApplyResult); // 补画像出任何错都不让已经写成的跟进显示失败
     // 算不出来不挡：写已经成了，「查看」照旧去项目页
@@ -331,7 +332,7 @@ async function 查看直达(me: { id: string; role: string }, p: Proposal, 建�
  * 建之前按全部联系方式查重（10-27 会议，ai-lead-dedupe.ts）：电话加备注里认得出的邮箱 / 微信 / 阿里国际站ID，撞了不建、提醒原负责人。
  * 不撞：创建人 = 录入人；负责人按分配方式（指定 → 那位销售，客户跟着走；自动 → 建在我名下再按业务线分；暂不分配 / 个人自持 → 自己）
  */
-async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 }> {
+async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, 要传附件 = false, 记到客户?: string): Promise<{ ok: true; 未计入?: string; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 }> {
   const meId = me.id;
   const { 号们: 备注号们, 剩 } = 认出备注里的号码(p.remark || "");
   /*
@@ -440,7 +441,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
     const 走了 = "转走" in r && r.转走 === true;
     const 提示 = "提示" in r && typeof r.提示 === "string" ? r.提示 : undefined;
     const 票 = "附件票" in r && r.附件票 ? r.附件票 : null;
-    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}), ...(票 ? { 首条附件票: 票 } : {}) };
+    return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), ...(提示 ? { 提示 } : {}), ...(r.contactId ? { 附件去处: { contactId: r.contactId } } : {}), ...(票 ? { 首条附件票: 票 } : {}), ...("未计入" in r && typeof r.未计入 === "string" ? { 未计入: r.未计入 } : {}), ...("AI复核中" in r && r.AI复核中 ? { AI复核中: true as const } : {}) };
   }
   // 开了超时回收：首条跟进要填下一步时间（卡上「下一步」那格）
   if (r.error === 要下一步时间) return { ok: false, error: "开了超时回收，新线索要填「下一步」时间" };
@@ -461,7 +462,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
 async function 记到已有客户(
   p: Extract<Proposal, { kind: "add_lead" }>, me: { id: string; name: string }, customerId: string,
   卡: { 项目负责人: string; 业务线: string; 渠道id: string | null; 进项目: ReturnType<typeof 线索卡地址>["项目"]; 跟进: 给客户建项目输入["跟进"]; 要传附件: boolean },
-): Promise<{ ok: true; 项目?: string; 提示?: string; 首条附件票?: 首条附件票 } | { ok: false; error: string; 我名下客户?: 我名下客户 }> {
+): Promise<{ ok: true; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 我名下客户?: 我名下客户 }> {
   const 客 = await prisma.customer.findFirst({ where: { id: customerId }, select: { name: true, salesOwnerId: true } });
   const 卡名键 = 名键(p.name ?? "");
   // 看不到的（限定层查不到）照 给客户建项目 那句说，不露是谁
@@ -493,7 +494,7 @@ async function 记到已有客户(
   if (!r.ok) return { ok: false, error: r.error === 要下一步时间 ? "开了超时回收，新线索要填「下一步」时间" : r.error };
   const 走了 = !!r.转走 || !!r.看不到客户了;
   const 提示 = ["记到了已有客户上，没新建客户；卡上的联系人和号码没带过去，要加请到客户页", r.提示].filter(Boolean).join("；");
-  return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), 提示, ...(r.附件票 ? { 首条附件票: r.附件票 } : {}) };
+  return { ok: true, ...(走了 ? {} : { 项目: r.projectId }), 提示, ...(r.附件票 ? { 首条附件票: r.附件票 } : {}), ...(r.未计入 ? { 未计入: r.未计入 } : {}), ...(r.AI复核中 ? { AI复核中: true as const } : {}) };
 }
 
 /** 粘贴直写第二步（lib/agent/paste-autofill.ts）：把自动补的话接在回执后面；没补 / 失败 = 原样返回 */
@@ -511,7 +512,7 @@ async function 带自动填入(r: Extract<ApplyResult, { ok: true }>, me: Awaite
 
 const 卡上来源 = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 60) : "");
 
-async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写"): Promise<ApplyResult> {
+async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requireUser>>, 要传附件 = false, 记到客户?: string, 来源?: "粘贴直写", 同批已占客户: string[] = []): Promise<ApplyResult> {
   const b = await getBusiness();
   // 全页面 AI 的项目类卡（推进节点、卡点、回款、验证、联系人、删客户）：在 lib/agent/apply-project.ts，同样只转给页面上的 server action
   if (是项目卡(input?.kind)) {
@@ -547,7 +548,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
 
   // 前端禁用按钮不算防线：必填项没填齐就不写
   const 建档格 = 只用项目 && p.kind === "add_lead"
-    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开, ...(企业版() ? { 企业: await (async () => { const 数 = await 新建分配方式数据(me); return { 有分配方式: 数.分配方式们.length > 0, 节点们: 企业版字典.节点们.线索, 按区域: 数.按区域 }; })() } : {}) }
+    ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 && !(await 终止免下一步(me, p.市场判定)), ...(企业版() ? { 企业: await (async () => { const 数 = await 新建分配方式数据(me); return { 有分配方式: 数.分配方式们.length > 0, 节点们: 企业版字典.节点们.线索, 按区域: 数.按区域 }; })() } : {}) }
     : 只用项目 ? { 只用项目, 要下一步: (await 生效组织规则()).超时回收.开 } : undefined;
   const miss = missingFields(p, b, 建档格);
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
@@ -561,7 +562,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if ((p.kind === "update_customer" || p.kind === "set_status") && input.现值) {
     const 此刻原样 = await 读现值(c.id);
     // 卡上的现值电话是打过码的（共享试用区），比对时这边也按同样的打码比
-    const 号 = await 号码脱敏器();
+    const 号 = (await 号码脱敏器按客户([c.id]))(c.id); // 同出卡时按客户的口径
     const 此刻: Record<string, string> | null = 此刻原样 ? { ...此刻原样, phone: 号(此刻原样.phone) } : null;
     const 要改 = p.kind === "set_status" ? [p.field] : p.changes.map((x) => x.field);
     const 动过 = 要改.filter((f) => f in input.现值! && 此刻 && 此刻[f] !== input.现值![f]);
@@ -593,7 +594,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   if (只用项目 && p.kind === "add_contract") return { ok: false, error: "这里成交记在项目上：请到项目页把它推到成交" };
 
   /** 提示 进 message（推话 + 短话）；短话 单独给卡上落印那一行（推话卡上走 推进） */
-  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 };
+  let done: { ok: true; 附件去处?: 附件去处; 项目?: string; 提示?: string; 首条附件票?: 首条附件票; 推进?: string; 短话?: string; 未计入?: string; AI复核中?: true } | { ok: false; error: string; 回收站号?: { 类型: string; 值: string }; 公海号?: { 类型: string; 值: string }; 公海销售号?: { 类型: string; 值: string; 客户id: string }; 无效号?: { 类型: string; 值: string }; 同事号?: 同事号; 在推个数?: number; 后售?: true; 我名下客户?: 我名下客户; 挂靠?: 撞号露出 };
   let 撤销: 撤销凭据 | undefined;
   if (只用项目 && p.kind === "add_lead") {
     done = await 建成项目(p, me, 要传附件, 记到客户);
@@ -635,11 +636,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     // 这条不算有效沟通（超时未跟进计时中的线索 E-259 / 客户三态 C12）：卡上落印那句一起说（「已保存」那半句卡上已经有了）
     const 短话 = r.ok ? 短沟通话of(r)?.replace(/^已保存。/u, "") : null;
     const 提示 = [推话, 短话].filter(Boolean).join("；");
-    done = r.ok ? { ok: true, ...(提示 ? { 提示 } : {}), ...(推话 ? { 推进: `${推话}（撤销这条沟通不会把进程退回去）` } : {}), ...(短话 ? { 短话 } : {}) } : { ok: false, error: r.error };
+    done = r.ok ? { ok: true, ...(提示 ? { 提示 } : {}), ...(推话 ? { 推进: `${推话}（撤销这条沟通不会把进程退回去）` } : {}), ...(短话 ? { 短话 } : {}), ...(未计入of(r) ? { 未计入: 未计入of(r) as string } : {}), ...(r.AI复核中 ? { AI复核中: true as const } : {}) } : { ok: false, error: r.error };
     if (r.ok) 撤销 = { kind: "add_followup", customerId: p.customerId, id: r.id };
   } else if (p.kind === "add_plan") {
-    const r = await savePlan({ customerId: p.customerId, subject: p.subject, plannedAt: p.plannedAt, method: p.method });
-    done = r.ok ? { ok: true } : { ok: false, error: "计划没能保存" };
+    done = await 落计划卡(me, p, 只用项目, () => savePlan({ customerId: p.customerId, subject: p.subject, plannedAt: p.plannedAt, method: p.method }), new Date(), 同批已占客户); // 项目模式有进行中项目写项目下一步，否则照旧写客户计划（T-0563）
   } else if (p.kind === "add_lead") {
     const r = await saveLead({ name: p.name, contact: p.contact || null, phone: p.phone || null, source: p.source, status: p.status, remark: p.remark || null });
     done = !r.ok ? { ok: false, error: r.error } : { ok: true, ...(企业版() && r.id ? { 附件去处: { leadId: r.id } } : {}) };
@@ -653,7 +653,7 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   // 记跟进卡：把建出来的那条跟进 id 记进留痕，撤销时凭它认「这条是 AI 卡建的」（凭据是前端带回来的，多进程下内存里那张表也认不全）
   await recordAudit({ user: me, action: "ai_apply", entity: "Ai", entityId: p.kind, summary, detail: { 对象: c.name || p.customerName, 理由: p.reason, 卡: p.id, ...(来源 ? { 来源 } : {}), ...(撤销?.kind === "add_followup" ? { 跟进: 撤销.id } : {}) } });
   const 话 = summary.replace("确认 AI 建议：", "已") + (done.提示 ? `；${done.提示}` : "");
-  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}) };
+  return { ok: true, message: 话, 撤销, ...(done.附件去处 ? { 附件去处: done.附件去处 } : {}), ...(done.项目 ? { 项目: done.项目 } : {}), ...(done.项目 && p.kind === "add_plan" && done.提示 ? { 项目话: done.提示 } : {}), ...("退回" in done && done.退回 ? { 退回: true as const } : {}), ...(done.首条附件票 ? { 首条附件票: done.首条附件票 } : {}), ...(done.推进 ? { 推进: done.推进 } : {}), ...(done.短话 ? { 提示: done.短话 } : {}), ...(done.未计入 ? { 未计入: done.未计入 } : {}), ...(done.AI复核中 ? { AI复核中: true as const } : {}) };
 }
 
 /**

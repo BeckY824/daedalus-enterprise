@@ -22,6 +22,7 @@ import { 标项目提成已线下结清, 判项目提成待判定 } from "@/app/
 import { 线下结清文案, 只有系统管理员能标话 } from "@/lib/project/commission-offline";
 import { 执行项目合并, 撤回项目合并 } from "@/lib/enterprise/project-merge";
 import * as 通知件 from "@/lib/enterprise/notify";
+import { 带签约 } from "./sign-date-fixture";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 乙: 人, 丙: 人, 经理: 人;
@@ -76,7 +77,7 @@ describe("标了不固定提成", () => {
     const id = (await prisma.project.create({ data: { name: "编造商机", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "首款支付", amount: 120000 } })).id;
     await prisma.entCommission.create({ data: { projectId: id, basePrice: 100000, updatedById: 乙.id } });
     await 以(管, () => 标项目提成已线下结清(id, true));
-    expect(await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "生产备货" }))).toMatchObject({ ok: true });
+    expect(await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "生产备货" }, undefined, 带签约))).toMatchObject({ ok: true });
     expect(await 提成(id)).toMatchObject({ basePrice: 100000, fixedAt: null });
   });
 
@@ -358,7 +359,7 @@ describe("待判定（E-566 第三态）", () => {
   it("待判定的项目进订单（赢单）也不固定", async () => {
     const id = (await prisma.project.create({ data: { name: "编造商机", customerId: 客户id, ownerId: 乙.id, creatorId: 乙.id, phase: "商机", node: "首款支付", amount: 120000, commissionOfflinePendingAt: new Date() } })).id;
     await prisma.entCommission.create({ data: { projectId: id, basePrice: 100000, updatedById: 乙.id } });
-    expect(await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "生产备货" }))).toMatchObject({ ok: true });
+    expect(await 以(乙, () => 改节点(乙, id, { phase: "订单", node: "生产备货" }, undefined, 带签约))).toMatchObject({ ok: true });
     expect(await 提成(id)).toMatchObject({ basePrice: 100000, fixedAt: null });
   });
 });

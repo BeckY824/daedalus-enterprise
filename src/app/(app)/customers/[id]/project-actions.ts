@@ -15,7 +15,7 @@
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
-import { 交付结清客户们 } from "@/lib/project/after-sale";
+import { 后售客户们 } from "@/lib/project/after-sale";
 import { 仅记录用来源, 仅记录用节点 } from "@/lib/project/system-created";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -64,13 +64,16 @@ import { 区域线of, 按区域分配of, 默认分配方向, 认分配方向, �
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
+import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
+import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
+import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 要待确认, 记待确认, 申请收尾 } from "@/lib/enterprise/share-confirm";
 import { 规整指定回复 } from "@/lib/project/time-fields";
 import { 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
-import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
+import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 
 export type 给客户建项目输入 = {
@@ -81,6 +84,7 @@ export type 给客户建项目输入 = {
   联系人Id?: string | null;
   /** 弹窗里给首条沟通挑了截图 / 附件（11-18）：交了 true 才回附件票，同 建档向导 */
   要传附件?: boolean;
+  /** 首条沟通挑的附件类型（附件建好后才传）：不算有效沟通的判断要带上 */ 附件摘要?: 沟通附件;
   /**
    * 仅记录用（X-147）：记沟通没项目时点「新建项目 / 去建项目」进来、勾着「仅记录用」建的。组织规则 阶段.仅记录用 开着才认（关着当没交，照旧建普通项目）；
    * 认了就记 source = 仅记录用来源，进程只能是潜客培育（交了别的进程拦下说清楚，不悄悄改）
@@ -88,7 +92,7 @@ export type 给客户建项目输入 = {
   仅记录用?: boolean;
 };
 
-type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string } } | { ok: false; error: string };
+type 结果 = { ok: true; projectId: string; 提示?: string; 待确认?: boolean; 转走?: boolean; 看不到客户了?: boolean; 附件票?: { followUpId: string; 票: string }; 未计入?: string; AI复核中?: true } | { ok: false; error: string };
 
 /** 跟进节点（和 规整向导 企业版那段同一套口径；11-05 去掉明确回复） */
 function 认节点和回复(f: 向导跟进): { 节点: string } | { error: string } {
@@ -104,7 +108,7 @@ export type 新项目分配数据 = Awaited<ReturnType<typeof 新建分配方式
   客户电话线: 线 | null;
   /** 客户的来源渠道：新项目的项目来源默认带它，建时可另选（P-删-03，审核 11-18 P1-1） */
   客户渠道: string | null;
-  /** 后售培育（P-界面-63）：这位客户名下有交付结清的项目（after-sale.ts 交付结清客户们，看全部）。向导里「潜客培育」那一项显示成后售培育，存的照旧潜客培育 */
+  /** 后售培育（P-界面-63，T-0570 放宽）：这位客户名下有订单阶段在途或交付结清的项目（after-sale.ts 后售客户们，看全部）。向导里「潜客培育」那一项显示成后售培育，存的照旧潜客培育 */
   客户有交付结清?: boolean;
   /** 兼教练在同事的客户下建项目：有值 = 只能自己负责，表单把指定 / 自动 / 公海置灰并写这句原因；其余 undefined */
   只能自己负责?: string };
@@ -122,7 +126,7 @@ export async function 新项目分配数据(customerId: string): Promise<新项�
       客户区域线: 区域线, 客户有地址: !!(客户.addrCountry || 客户.addrProvince || 客户.addrCity || 客户.addrDistrict),
       客户电话线: 电话定线(await 客户号们(String(customerId)), { 国家: 客户.addrCountry }),
       客户渠道: 客户.channelId ?? null,
-      客户有交付结清: (await 交付结清客户们([String(customerId)])).has(String(customerId)),
+      客户有交付结清: (await 后售客户们([String(customerId)])).has(String(customerId)),
       ...((await 同事的客户(defaultClient, String(customerId))) && (await 教练可建项目(defaultClient, String(customerId))) ? { 只能自己负责: 教练建只自己话 } : {}),
     };
   } catch {
@@ -259,11 +263,11 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     const 记录用 = 输入.仅记录用 === true && 规则.阶段.仅记录用 === true;
     if (记录用 && 落.节点 !== 仅记录用节点) return { ok: false, error: `「仅记录用」的项目停在「${仅记录用节点}」，要建在别的进程请取消勾选「仅记录用」` };
     // 首条沟通的下一步（时间 + 计划）：开了超时回收要填；仅记录用的不回收时不强制（X-147 待定 6，timeout.ts 记沟通要下一步时间）
-    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null });
+    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null }) && !(!记录用 && await 终止免下一步(me, 输入.项目.市场判定));
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
-    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要当场判；仅记录用的不是真线索（不进统计），不判
-    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText });
+    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）；仅记录用的不是真线索（不进统计），不判
+    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText, 指定给自己: 输入.项目.分配方式 === 0 && 分配?.i === 3 });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });
@@ -391,7 +395,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,
       summary: `客户页新建项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}${记录用 ? "，仅记录用" : ""}），连同首条沟通`,
-      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(记录用 ? { 数据来源: "仅记录用" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
+      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(记录用 ? { 数据来源: "仅记录用" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
     });
     // 转走了：这位客户我可能已经看不到了，放开范围，不然推进被拦、静默跳过（同 建档向导）
     if (留下) await 看全部(() => 客户存了推项目(me, customerId, { 新建的: projectId }));
@@ -420,7 +424,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 建项目成功立刻提示「请在 X 前记录一条有效沟通」（E-577）：自建的链按首条 30 / 60 / 90；指定给别人 / 自动分配走了的不写
     const 起话 = 企业版() && !去向.转走 ? await 起链话([projectId]) : null;
     const 提示们 = 起话 ? { 提示: [去向.提示, 起话].filter(Boolean).join("；") } : {};
-    return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}) };
+    return { ok: true, projectId, ...去向, ...提示们, ...(还看得到 ? {} : { 看不到客户了: true }), ...(附件票 ? { 附件票 } : {}), ...(await 首条未计入(followUpId, 规整附件摘要(输入.附件摘要))) };
   } catch (e) {
     return 不在了(e);
   }

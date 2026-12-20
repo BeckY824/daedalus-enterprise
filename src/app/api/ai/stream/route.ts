@@ -18,7 +18,7 @@ import { missingFields } from "@/lib/agent/proposals";
 import { 收名片卡们, 名片要查, 名片提示词 } from "@/lib/card-scan/agent-prompt";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { AI流错误码 } from "@/lib/ai-stream-codes";
-import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
+import { 号码脱敏器按客户全集 } from "@/lib/enterprise/phone-mask";
 import { 判直写, 像粘贴的聊天, 没认出话, 直写功能键 } from "@/lib/agent/direct-write";
 import { 新功能开着 } from "@/lib/capability";
 import { 计量调用, 计量回执, 取预估点数 } from "@/lib/enterprise/credit-meter";
@@ -177,7 +177,7 @@ export async function POST(req: Request) {
                 粘了一大段聊天却没出卡 / 没认出时补一句固定的「没有写入」，不让人以为写进去了
               */
               const 原话 = question.trim().slice(0, 问题上限);
-              const 直 = 名片 || body.入口 !== "首页AI框" || r.写不了 || !新功能开着(直写功能键) ? null : await 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: await 号码脱敏器(), 名片: false });
+              const 直 = 名片 || body.入口 !== "首页AI框" || r.写不了 || !新功能开着(直写功能键) ? null : await 号码脱敏器按客户全集().then((按) => 判直写({ 原话, 卡们: r.proposals, 我: user.id, 号: 按(null), 按客户: 按, 名片: false }));
               // 一张卡都没出时（含写前确认开着），且看得出是想记跟进（话里说要记 / 回答提到卡片或说写了）时补；单纯粘一段聊天问问题不补
               const 想记跟进 = /(记|写|录|存|登记|保存|添加).{0,6}(跟进|沟通|记录)|跟进.{0,4}(记|写|录|存)/.test(原话) || /卡片|建议卡|已(经)?.{0,6}(记|写|保存|录)/.test(r.text);
               const 补话 = 直 && !直.直写 && 像粘贴的聊天(原话) && 想记跟进 && r.proposals.length === 0 ? `\n\n${没认出话}` : "";

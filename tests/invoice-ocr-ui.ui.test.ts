@@ -24,7 +24,7 @@ const plugin: Plugin = { name: "proof-b2", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/(^|\/)proof-actions$/, `const rec=(n,d)=>async(...a)=>{(window.__calls||=[]).push([n,...a]);return (window.__回&&window.__回[n])||d};
     export const 退回凭证Action=rec('退回',{ok:true}),建发票Action=rec('建',{ok:true,id:'n1'}),改发票Action=rec('改',{ok:true}),作废发票Action=rec('作废',{ok:true}),确认回款Action=rec('确认',{ok:true,变了:true}),撤销回款确认Action=rec('撤销',{ok:true}),删凭证Action=rec('删凭证',{ok:true}),列凭证Action=rec('列',{ok:true,能传:true,附件们:[{id:'f1',name:'回单.pdf',mime:'application/pdf',size:10,删得了:true},{id:'f2',name:'别人传的.png',mime:'image/png',size:10,删得了:false}]});`);
-  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f,手填回款汇率=f,重取回款汇率=f;`);
+  stub(/^\.\.\/payment-actions$/, `const f=${空跑};export const 记回款=f,删回款=f,手填回款汇率=f,重取回款汇率=f,录赢单日汇率=f,重取赢单日汇率=f;`);
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", ""));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -33,6 +33,8 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {ProjectInvoiceCard} from '@/app/(app)/projects/[id]/ProjectInvoiceCard';
     import {ProjectPaymentsCard} from '@/app/(app)/projects/[id]/ProjectExtras';
+    import {排进发票录入} from '@/app/(app)/projects/[id]/invoice-handoff';
+    window.__排=排进发票录入;
     const root=createRoot(document.getElementById('root'));
     window.__render=(kind,props)=>root.render(<ConfigProvider locale={zhCN}><App>{kind==='inv'?<ProjectInvoiceCard {...props}/>:<ProjectPaymentsCard {...props}/>}</App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -289,6 +291,18 @@ it("2 接口回 413：说太大没法识别、文件留着照传；415 照旧去
   await pw(page.getByTestId("invoice-ocr-file")).toBeVisible();
   await 选(page, "发票乙.png");
   await pw(page.getByTestId("invoice-ocr-file")).toHaveCount(0);
+  await page.close();
+});
+
+it("197-1 从「上传附件」带来的 GIF：识别回 415 也留着文件、说「文件会照常存」；还有待录的有「都不录了」", async () => {
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回({ ok: false }, 415)]);
+  await page.evaluate(() => { const g = (n: string) => new File([new Uint8Array([71, 73, 70, 56, 57, 97])], n, { type: "image/gif" }); (window as unknown as { __排: (id: string, f: File[]) => void }).__排("p1", [g("甲.gif"), g("乙.gif")]); });
+  await pw(page.getByTestId("invoice-ocr-fail")).toHaveText("这张读不出来，请手动填；文件会照常存");
+  await pw(page.getByTestId("invoice-ocr-file")).toContainText("甲.gif");
+  await pw(page.getByTestId("invoice-queue-left")).toContainText("还有 1 张待录");
+  await page.getByTestId("invoice-queue-clear").click();
+  await pw(page.getByTestId("invoice-queue-left")).toHaveCount(0);
   await page.close();
 });
 
@@ -694,4 +708,50 @@ it("1215复核-4 附件上传中显示「附件上传中」；没传上的有「
   await pw(page.getByTestId("invoice-attach-pending")).toHaveCount(0);
   expect(次).toBe(1);
   await page.close();
+});
+
+it("T-0458 发票号码格下面有一句提示（老式票代码 + 号码连着填）：只有一格、不另设「发票代码」格；390 / 1280 都在视口内、单行不横滚", async () => {
+  for (const w of [1280, 390]) {
+    const { page } = await open(w, "inv", 数据());
+    await 开表(page);
+    const 提示 = page.getByTestId("invoice-no-hint");
+    await pw(提示).toHaveText("老式票：发票代码 + 号码连着填");
+    expect(await page.getByLabel("发票代码").count()).toBe(0);
+    const b = (await 提示.boundingBox())!;
+    expect(b.x >= 0 && b.x + b.width <= w, `宽 ${w}：提示框 x=${b.x} 宽=${b.width} 应在 0..${w} 内`).toBe(true);
+    expect(await 提示.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
+    expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
+    if (process.env.INVNO_SHOT) await page.screenshot({ path: `${process.env.INVNO_SHOT}/invno-${w}.png` });
+    await page.context().close();
+  }
+});
+
+it("T-0458 审后：人民币票只填了纯 8 位号码 → 多一行软提示「老式票请连发票代码一起填」（不拦保存、单行省略）；20 位 / 连代码填的 / 非人民币不显示；与「系统认的，请核对」叠着 390 / 1280 不溢出", async () => {
+  for (const w of [1280, 390]) {
+    const { page } = await open(w, "inv", 数据());
+    await 接口(page, [回(认({ 发票号码: "12345678", 币种: "CNY", 金额: 10, 开票日期: 日(3) }))]);
+    await 开表(page);
+    const 软 = page.getByTestId("invoice-no-soft");
+    await pw(软).toHaveCount(0);
+    await 选(page, "票甲.png");
+    await pw(page.getByTestId("invoice-ocr-msg")).toBeVisible();
+    await pw(软).toHaveText("老式票请连发票代码一起填");
+    expect(await 软.evaluate((e) => getComputedStyle(e).whiteSpace), `宽 ${w}`).toBe("nowrap");
+    await pw(page.getByTestId("invoice-no-hint")).toHaveCount(0);
+    const 软高 = await 软.evaluate((e) => { const r = e.getBoundingClientRect(); return { h: r.height, lh: parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.5 }; });
+    expect(软高.h, `宽 ${w}：软提示只一行`).toBeLessThanOrEqual(软高.lh + 2);
+    const 框们 = await page.locator(".pi-fld-no").first().evaluate((el) => {
+      const f = el.getBoundingClientRect();
+      return [...el.querySelectorAll(".pi-ocr-tag")].map((t) => { const r = t.getBoundingClientRect(); return { 左: r.left, 右: r.right, 容左: f.left, 容右: f.right }; });
+    });
+    expect(框们.length, `宽 ${w}：系统认的 + 软提示（软提示替换静态提示）`).toBeGreaterThanOrEqual(2);
+    for (const k of 框们) expect(k.左 >= k.容左 - 0.5 && k.右 <= k.容右 + 0.5 && k.右 <= w, `宽 ${w}：提示不溢出 ${JSON.stringify(k)}`).toBe(true);
+    expect(await 无横滚(page), `宽 ${w} 不应横滚`).toBe(true);
+    const 输入 = page.getByLabel("发票号码");
+    await 输入.fill("04400190011100123456");
+    await pw(软).toHaveCount(0);
+    await 输入.fill("12345678");
+    await pw(软).toHaveCount(1);
+    await page.close();
+  }
 });

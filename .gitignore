@@ -113,3 +113,4 @@ license.json
 
 # 测试库旁的附件（测试跑出来的，不进仓库）
 /prisma/attachments/
+/prisma/feishu-stage/

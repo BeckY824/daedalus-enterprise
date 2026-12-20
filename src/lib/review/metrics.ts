@@ -261,9 +261,9 @@ export function 商机时间(p: { phase: string; createdAt: Date; 节点们?: { 
 }
 
 /** 头一回进订单。同 channel-dash.ts 订单时间 */
-export function 订单时间(p: { phase: string; createdAt: Date; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
-  return 早((p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? (p.phase === "订单" ? p.createdAt : null);
-}
+export function 订单时间(p: { phase: string; createdAt: Date; signDate?: Date | null; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
+  const 进过 = (p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at); // 232：没进过订单（商机阶段先填了日期）不算；188：填了签约日期就是它
+  return !进过.length && p.phase !== "订单" ? null : p.signDate ?? 早(进过) ?? p.createdAt; }
 
 type 分期统计 = Record<周期, Record<string, 渠道统计>> & { 自定义?: Record<string, 渠道统计> };
 
@@ -290,7 +290,7 @@ export function 渠道分期数(
     const 到 = new Map<string, { 商机: 统计用项目[]; 订单: 统计用项目[] }>();
     for (const p of 项目们) {
       if (!p.channelId || !表[p.channelId] || !p.createdAt) continue;
-      const 板 = { phase: p.phase, createdAt: p.createdAt, 节点们: p.节点们 ?? [] };
+      const 板 = { phase: p.phase, createdAt: p.createdAt, signDate: p.signDate ?? null, 节点们: p.节点们 ?? [] };
       const 格 = 到.get(p.channelId) ?? 到.set(p.channelId, { 商机: [], 订单: [] }).get(p.channelId)!;
       if (在(商机时间(板))) 格.商机.push(p);
       if (在(订单时间(板))) 格.订单.push(p);
@@ -716,7 +716,7 @@ export function 问数据签约(
 
 /**
  * 不按项目的数据页（ReportsView）签约额：已经按选定币种滤过、签约日不晚于现在的合同，金额相加。
- * 同 overview/data.ts 加载复盘 的 total。个人 / 团队只是合同归在谁头上，加法一样。
+ * 同 overview/data.ts 加载复盘 的 total；amount 必须是 money-db 签约金额() 映射值，不传 Contract.amount 裸值。个人 / 团队只是合同归在谁头上，加法一样。
  */
 export function 合同签约额(笔们: readonly { amount: number }[]): { 笔数: number; 金额: number } {
   return { 笔数: 笔们.length, 金额: 笔们.reduce((s, c) => s + c.amount, 0) };

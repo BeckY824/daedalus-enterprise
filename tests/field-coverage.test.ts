@@ -69,6 +69,9 @@ const 可写: Record<string, string[]> = {
   // 企业版提成（2026-10-26）：projects/commission-actions.ts 的 存项目底价 / 存提成分配
   EntCommission: ["basePrice"],
   EntCommissionSplit: ["userId", "percent"],
+  // 自定义费用字段（1217A-187）：设置页 lib/project/fee-fields-admin.ts 的 加 / 改 / 停启 / 排序 费用字段；项目上的值 lib/project/fee-values.ts 存项目费用值
+  EntCustomFeeField: ["name", "sortOrder", "enabled", "fillRoles", "viewRoles"],
+  EntProjectFeeValue: ["amount", "currency"],
   // 企业版线索有效性验证（2026-10-29，P12）：projects/actions.ts 的 线索初判 / 市场复核 / 销售终验 / 总管理终判 收的说明和无效原因
   EntLeadVerify: ["invalidReason", "verifyNote", "reviewNote", "disputeNote", "finalNote"],
   // 企业版项目回款（2026-10-31，迁移 100）：projects/payment-actions.ts 的 记回款（只加、删，不改）
@@ -132,6 +135,8 @@ const 可写: Record<string, string[]> = {
     // 企业版项目标签（迁移 153，F-项目-14）：和级别各自一列，编辑项目框、详情就地改、完成节点框（编辑项目 → lib/project/db.ts 改项目）
     "projTag",
     // 企业版成交需求、合同金额 + 币种、定金金额 + 币种（迁移 097）：编辑项目框（编辑项目 → lib/project/db.ts 改项目），导入（enterprise-import/project-target.ts 建项目 / 改项目）
+    // 企业版签约日期（迁移 20261217010000，188 / 193）：详情就地改（存签约日期 → lib/project/sign-date-db.ts）、推进到订单的弹窗里一起填（改节点 选项.签约日期，lib/project/db.ts）
+    "signDate",
     "dealDemand", "contractAmount", "contractCurrency", "depositAmount", "depositCurrency",
     // 企业版居间费、其他费用（迁移 203，E-628）：编辑项目框、详情就地改（编辑项目 → lib/project/db.ts 改项目，和合同金额同一路径）
     "brokerFee", "otherFee",
@@ -193,6 +198,7 @@ const 派生: Record<string, Record<string, string>> = {
     byUserId: "点分配的那个人，当前登录账号",
     counted: "算不算进当月配额，按线索种类和设置算出来",
     month: "分配那一刻的年月，按业务钟算（企业版北京时间），每月清零靠它",
+    slot: "分配那一刻属于日常 / 夜间 / 休息日，按公司日历和免打扰设定现算后记下（assign-slot.ts），不让人填",
     projectId: "分的是哪个项目（企业版新线索=项目的线索阶段），从被分的那条项目上来",
   },
   EntLeadQuota: { setById: "最后改配额的人，当前登录账号" },
@@ -213,6 +219,9 @@ const 派生: Record<string, Record<string, string>> = {
     fixedRateBase: "赢单时设置里的底价比例",
     fixedRatePremium: "赢单时设置里的溢价比例",
     fixedTotal: "赢单时按上面几项算出来的实际提成",
+  },
+  EntProjectFeeValue: {
+    fieldId: "哪个费用字段，第一次填这一格时定，不改", projectId: "哪个项目，第一次填这一格时定，不改", updatedById: "最后改的人，当前登录账号",
   },
   EntCommissionSplit: {
     projectId: "哪个项目；分配按项目整份存",
@@ -697,6 +706,7 @@ const 派生: Record<string, Record<string, string>> = {
     voidedAt: "作废那一刻，系统写（软作废，行和附件留着）", voidedById: "谁作废的，当前登录账号", voidReason: "作废原因，作废时必填",
     invoiceNo: "发票号码，录 / 改发票时必填（规整后存）", orderCount: "这张票含几个订单，第一次录这个号码时声明，后面的订单抄首张", invoiceTotal: "整张票金额，同上声明、同上抄", noHead: "这个号码的首张标记，系统写（首张作废时系统提下一张）",
   },
+  EntProjectFx: { projectId: "挂哪个项目，进订单时系统定", currency: "币种，进订单时按合同 / 结算币种系统写", rate: "汇率，自动取到或财务录", day: "进订单那天，系统写", rateDay: "实际取到的那天，系统写", source: "来源 auto / manual，系统写", manualReason: "手录 / 覆盖时填的原因，录汇率或填结算时写", confirmedById: "财务确认人，录汇率时当前登录账号", confirmedAt: "财务确认那一刻，系统写（撤销结算确认时清）" },
   EntFxRate: { currency: "币种，取汇率时系统写", day: "请求的那一天，系统写", rate: "汇率，系统写", rateDay: "实际取到的那一天，系统写", source: "来源，系统写" },
   CustomerOwnerLog: {
     customerId: "哪位客户，换负责人时系统写", userId: "谁换的，系统写", at: "换的那一刻，系统写",
@@ -795,6 +805,9 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntFollowJudgeNote: {
     followUpId: "哪条沟通，保存时系统建（迁移 20261204110000）", ok: "算不算首条有效沟通，系统判", text: "沟通框下面那一行的字，系统写", reason: "不算时的一句原因，系统写", version: "按哪版门槛判的，系统写", at: "判出的那一刻，系统写",
+  },
+  EntFollowAiJudge: {
+    followUpId: "哪条沟通，规则判凑字 / 敷衍后系统复核时建（迁移 20261217020000）", status: "AI 复核结论：认真 / 不认真 / 未复核，系统写", hash: "复核时正文的指纹，系统写", model: "用的模型，系统写", note: "未复核时记「AI 未复核，按有效」，系统写", at: "复核的那一刻，系统写",
   },
   EntFollowUpInvalid: {
     followUpId: "哪条沟通，保存时判不算有效沟通系统建（迁移 198）", reason: "不算有效沟通的原因，系统写", at: "判出的那一刻，系统写",

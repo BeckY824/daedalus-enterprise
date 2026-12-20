@@ -50,12 +50,12 @@ describe("数提醒 和 算提醒(取提醒项) 一个口径", () => {
     }
     const 全拉 = 算提醒(await 取提醒项(我), 现在);
     const 数的 = await 数提醒(我, 现在);
-    expect(数的).toEqual({ 逾期: 全拉.逾期, 今天: 全拉.今天 });
+    expect(数的).toMatchObject({ 逾期: 全拉.逾期, 今天: 全拉.今天 });
     // 钉一下绝对值，免得两边一起错还对得上
-    expect(数的).toEqual({ 逾期: 7, 今天: 9 }); // 计划 4 + 待办 3；计划 5 + 待办 4
+    expect(数的).toMatchObject({ 逾期: 7, 今天: 9 }); // 计划 4 + 待办 3；计划 5 + 待办 4
   });
 
   it("名下什么都没有：两个 0", async () => {
-    expect(await 数提醒(我, 现在)).toEqual({ 逾期: 0, 今天: 0 });
+    expect(await 数提醒(我, 现在)).toMatchObject({ 逾期: 0, 今天: 0, 项目: 0 });
   });
 });

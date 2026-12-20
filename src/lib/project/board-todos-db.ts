@@ -14,6 +14,18 @@ import {
   type 复盘待办, type 复盘待办行, type 复盘看板, type 看板列, type 待办卡,
 } from "./board-todos";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
+import { 统计起算客户条件 } from "@/lib/enterprise/stats-start";
+
+/**
+ * 复盘页「待办」页签四处（概况「逾期任务」、按负责人表、点开的名单 / 看板、四张卡）共用的轻列表：
+ * 设了数据核算起始时间（E-1372）按待办 / 计划所属客户的建档日截，数 = 点开名单；没设 = 和以前同一份（走共用缓存，逐字不变）。
+ * 待办列表本身（计划页、首页待办）不走这里、不截
+ */
+async function 复盘轻列表() {
+  const 起算 = await 统计起算客户条件();
+  const 共用 = (await 限定的我(defaultClient)) || 起算 ? undefined : 缓存着;
+  return 未完成轻列表(prisma, 共用, 起算 ? { customer: 起算 } : undefined);
+}
 
 /**
  * 复盘页「待办」页签取数（P15）。查询全走带限定的 prisma：业务员看不到别人客户上的事项，和「数据」页签同一层限定；
@@ -28,23 +40,20 @@ import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"
  */
 export const 复盘待办计数 = (...a: Parameters<typeof 复盘待办计数内>): ReturnType<typeof 复盘待办计数内> => 统计按未收窄范围算(() => 复盘待办计数内(...a));
 async function 复盘待办计数内(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs()): Promise<复盘待办["计数"]> {
-  const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  return 挑一页(await 未完成轻列表(prisma, 共用), { 只看, now }).计数;
+  return 挑一页(await 复盘轻列表(), { 只看, now }).计数;
 }
 
 /** 每个人逾期几条（数据页签按负责人表）：同一份轻列表、同一层限定，口径同 复盘待办计数 的 overdue；转成普通对象好给客户端组件 */
 export const 复盘逾期按人of = (...a: Parameters<typeof 复盘逾期按人of内>): ReturnType<typeof 复盘逾期按人of内> => 统计按未收窄范围算(() => 复盘逾期按人of内(...a));
 async function 复盘逾期按人of内(只看?: string | readonly string[], now: ReturnType<typeof dayjs> = dayjs()): Promise<Record<string, number>> {
-  const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  return Object.fromEntries(逾期按人(await 未完成轻列表(prisma, 共用), { 只看, now }));
+  return Object.fromEntries(逾期按人(await 复盘轻列表(), { 只看, now }));
 }
 
 async function 复盘待办of内(
   只看?: string | readonly string[],
   q: { 卡?: 待办卡; 页?: number; now?: ReturnType<typeof dayjs>; 每页?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘待办> {
-  const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  const 全部 = await 未完成轻列表(prisma, 共用);
+  const 全部 = await 复盘轻列表();
   const { 计数, 总数, 页, 要 } = 挑一页(全部, { 只看, 卡: q.卡, 页: q.页, now: q.now ?? dayjs(), 每页: q.每页 ?? 复盘待办每页 });
   return { 计数, 总数, 页, 行: await 补详情(要, q.我id, q.我) };
 }
@@ -54,8 +63,7 @@ async function 复盘看板of内(
   只看?: string | readonly string[],
   q: { now?: ReturnType<typeof dayjs>; 每列?: number; 我id?: string; 我?: 谁 } = {},
 ): Promise<复盘看板> {
-  const 共用 = (await 限定的我(defaultClient)) ? undefined : 缓存着;
-  const 全部 = await 未完成轻列表(prisma, 共用);
+  const 全部 = await 复盘轻列表();
   const { 计数, 列 } = 挑看板(全部, { 只看, now: q.now ?? dayjs(), 每列: q.每列 ?? 看板每列 });
   const 行们 = await 补详情(看板列们.flatMap((k) => 列[k].要), q.我id, q.我);
   const 按键 = new Map(行们.map((r) => [r.key, r]));

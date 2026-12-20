@@ -201,6 +201,25 @@ describe("必改 6、建议 a：不是这位 / 选人写入失败后卡上有搜
     expect(卡).toContain("https://crm.example.test");
     expect(卡).toContain("AI 要点：聊了报价的要点");
   });
+  it("不是这位后：按钮带「聊天那天新建·」时理由句还在", async () => {
+    const { 行, 消息号 } = await 草稿();
+    const 乙 = await prisma.customer.create({ data: { name: "示例乙", phone: "", salesOwnerId: (await prisma.user.findFirstOrThrow()).id } });
+    const 现 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...现, 候选: [客户, 乙.id], 建档候选: [乙.id] }) } });
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    const 后 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    expect(后.候选).toEqual([乙.id]);
+    const 卡 = JSON.stringify(更新们.at(-1)?.卡);
+    expect(卡).toContain("聊天那天新建·");
+    expect(卡).toContain("带「聊天那天新建」的是");
+  });
+  it("272-6 不是这位：算候选这会儿别处写进草稿的总结不被整份盖掉", async () => {
+    const { 行, 消息号 } = await 草稿();
+    await 存态(行.id, { ...(await 读态(行.id)), 条: [{ 谁: "王小明", 时间: "", 类: "文字", 文: "在吗" }] as never });
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => { const 现 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!); await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...现, 总结: "别处刚写的总结" }) } }); return []; } }));
+    const 后 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    expect(后.总结).toBe("别处刚写的总结");
+  });
   it("选人时写入失败：回到选人卡，仍有搜索链接", async () => {
     vi.stubEnv("ENT_PUBLIC_URL", "https://crm.example.test");
     const { 行, 消息号 } = await 草稿();
@@ -231,6 +250,26 @@ describe("建议 c：待办逐条记已写，部分失败后只补没写的", ()
     const 态2 = await 读态(行.id);
     expect(态2.已记待办).toBe(true);
     expect(JSON.stringify(更新们.at(-1)?.卡)).not.toContain('"act":"todo"');
+  });
+});
+
+describe("T-0563 必改1：补写时同批已占客户从已写的卡里恢复", () => {
+  it("两张 add_plan，第二张第一次失败；补写时第二张拿到已占客户（退回写客户计划，不覆盖项目）", async () => {
+    const 卡们 = [{ id: "t", kind: "add_plan", customerId: "", customerName: "x" }, { id: "t", kind: "add_plan", customerId: "", customerName: "x" }] as unknown as Proposal[];
+    const { 消息号 } = await 已写入行({ 待办卡: 卡们 });
+    const 占们: (string[] | undefined)[] = [];
+    let 次 = 0;
+    const 写 = async (_我: unknown, _卡: unknown, _凭: unknown, 选项?: { 同批已占客户?: string[] }) => {
+      次++;
+      占们.push(选项?.同批已占客户);
+      if (次 === 1) return { ok: true as const, message: "已写入；写到了项目「甲」的下一步", 项目: "pj1", 项目话: "写到了项目「甲」的下一步" };
+      if (次 === 2) return { ok: false as const, error: "写不了" };
+      return { ok: true as const, message: "ok", 退回: true as const };
+    };
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    await 跑(点(消息号, "todo"), 依赖({ 写卡: 写 as never }));
+    expect(占们[1]).toEqual([客户]); // 第一次点内：第一张写进项目后第二张就带上已占
+    expect(占们[2]).toEqual([客户]); // 补写：第一张已写，保守当作已占
   });
 });
 
@@ -305,5 +344,47 @@ describe("没存清单：写前确认卡和选客户卡点之前就能看到，�
     const 项 = 项们of({ ...态, 模式: "写前确认" });
     expect(项.map((x) => x.文).join("")).not.toContain("丢了");
     expect(JSON.stringify(画卡({ ...态, 模式: "写前确认" }))).not.toContain('"name":"img-1"');
+  });
+});
+
+describe("1220A T-0513 277-2 / 277-4：不是这位的重试按新草稿重算 AI 要点；撞满 4 次不盖别人的", () => {
+  const 草稿 = async (要点: string) => {
+    const 行 = await prisma.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: `e${++seq}`, senderExternalId: 号我, rawContent: "{}", status: "draft", customerId: 客户, draftJson: JSON.stringify({ 文: "原文", 卡: 提案(要点), 候选: [客户], 原因: "x" }) } });
+    const 态 = 初始态({ 模式: "写前确认", 客户名: "星河", 要点, 附: [], 待办卡: [] });
+    const 消息号 = `om_${行.id}`;
+    await 存态(行.id, { ...态, 条: [{ 谁: "王小明", 时间: "", 类: "文字", 文: "在吗" }] as never, 消息号 });
+    return { 行, 消息号 };
+  };
+  const 改草稿 = async (id: string, 改: Record<string, unknown>) => {
+    const 现 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ ...现, ...改 }) } });
+  };
+  it("算候选这会儿别处把草稿里的 AI 卡换成新要点：重试后选人卡的 AI 要点是新的，不是读到的旧的", async () => {
+    const { 行, 消息号 } = await 草稿("旧要点");
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => { await 改草稿(行.id, { 卡: 提案("新要点") }); return []; } }));
+    const 态 = await 读态(行.id);
+    expect(态.模式).toBe("选人");
+    expect(态.AI要点, "期望新要点（重试按新草稿重算）").toBe("新要点");
+  });
+  it("连着 4 次都撞上别处在改草稿：不写、回「页面上正在处理」，别处写的东西留着，卡不变", async () => {
+    const { 行, 消息号 } = await 草稿("要点甲");
+    const 目标 = prisma.inboundCommunicationIngest;
+    const 原 = 目标.updateMany.bind(目标);
+    let 撞 = 0;
+    const 监 = vi.spyOn(目标, "updateMany").mockImplementation(((args: { where?: { draftJson?: unknown }; data?: { draftJson?: unknown } }) => {
+      if (args?.where?.draftJson !== undefined && typeof args?.data?.draftJson === "string" && args.data.draftJson.includes("\"候选全\"") && 撞 < 4) {
+        撞++;
+        return 改草稿(行.id, { 总结: `别处第 ${撞} 次写的` }).then(() => 原(args as never));
+      }
+      return 原(args as never);
+    }) as never);
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    监.mockRestore();
+    expect(撞).toBe(4);
+    expect(JSON.stringify(更新们), "撞满后卡上要提示页面在处理").toContain("页面上正在处理");
+    const 草 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!) as { 总结?: string; 否认?: string[] };
+    expect(草.总结).toBe("别处第 4 次写的");
+    expect(草.否认).toBeUndefined();
+    expect((await 读态(行.id)).模式).toBe("写前确认");
   });
 });

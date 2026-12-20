@@ -31,7 +31,7 @@ import { 读上一版 } from "@/lib/project/org-rules-revert";
 import { 试算必填Action, 预览回退Action, 回退上一版Action } from "./revert-trial-actions";
 import { 导出必填拦截Action } from "./required-block-actions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
-import { 读操作日志, 读必填拦截记录 } from "@/lib/enterprise/log-read";
+import { 读操作日志页, 读必填拦截记录 } from "@/lib/enterprise/log-read";
 import { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import { 读库能力开关, 载入能力开关 } from "@/lib/capability-store";
@@ -46,6 +46,7 @@ import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 读组织, 直属上级of, 虚线上级of, 权限组织, 名单原文ids, 可标已开票键 } from "@/lib/enterprise/org";
 import { 拆角色, 是系统管理员of } from "@/lib/enterprise/org-core";
 import { 能进设置, 是总管理, 能进开票名单, 打开后不能新建的人们 } from "@/lib/enterprise/permissions";
@@ -178,7 +179,7 @@ export default async function SettingsBody() {
   */
   const 日志范围 = 企业版() ? 日志范围of(me, 权限org, 可进) : { 全部: true as const };
   const 销管看日志 = 企业版() && 只个人 && !!日志范围;
-  const logs读 = 读操作日志(日志范围, me.id);
+  const logs读 = 读操作日志页(日志范围, me);
   const 拦截记录读 = 销管看日志 ? 读必填拦截记录(日志范围) : null;
 
   // 项目模式（团队版 1a）开着才多一栏：组员角色字典、异常类别字典
@@ -224,7 +225,7 @@ export default async function SettingsBody() {
   // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
   const 企业选项读 = !只个人 ? 全部企业字典() : null;
   // 第二批（1214A-03）：上面几样都是过了权限判断才发的，互相不依赖，一起等；飞书登录凭据只在企业版读
-  const [logs, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
+  const [{ 行们: logs, 更早: 日志更早 }, 拦截记录, 项目设置底, 导出日志, 企业选项, 飞书开着] = await Promise.all([
     logs读, 拦截记录读, 项目设置底读, 导出日志读, 企业选项读,
     企业版() ? 飞书登录凭据().then((c) => c !== null || users.some((u) => !!u.feishuOpenId)) : false,
   ]);
@@ -285,6 +286,7 @@ export default async function SettingsBody() {
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
+  const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -334,6 +336,7 @@ export default async function SettingsBody() {
           // 下拉只列系统管理员和财务（职位或部门）的人（E-373 ②，同服务端 设可标已开票）
           可标已开票候选: [...(org?.成员.keys() ?? [])].filter((id) => 能进开票名单(id, org)),
           财务管理开: 结算开着(),
+          费用设置: 费用设置值,
         };
       })()
     : null;
@@ -435,6 +438,7 @@ export default async function SettingsBody() {
       机器={机器}
       logs={logs.map(成日志行)}
       销管看日志={销管看日志}
+      日志更早={日志更早}
       拦截记录={拦截记录}
       导出记录={导出日志 && 导出日志.map(成日志行)}
       /* 合并台账（12-02）：只给系统管理员（是总管理 = 是系统管理员），动作里再判一遍；勾了「不管设置」的跟着「可进」走 */

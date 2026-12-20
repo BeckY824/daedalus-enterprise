@@ -10,6 +10,7 @@
  *   还没填（必填项是空的）                    → 照样出卡片，由 missingFields 拦住确认按钮
  * 校验放在纯函数里，生成时和落库时各跑一遍——卡片上的值人能改，改完的同样不可信。
  */
+import { 解析相对日期 } from "./plan-relative-date";
 import { 解析下一步时间, 补默认钟点 } from "@/lib/project/next-step-time";
 import { FOLLOW_TYPES, FOLLOW_TYPE_MAP, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES, GRADES } from "../constants";
 import { DEFAULT_BUSINESS, statusLabel, 签约叫, type BusinessConfig } from "../business-config";
@@ -114,7 +115,7 @@ export type Proposal =
    * method：企业版沟通方式（11-18：AI 没给类型时按个人习惯带上，和类型对得上才留）
    */
   | (Base & { kind: "add_followup"; type: string; title: string; content: string; occurredAt: string; projectId?: string; method?: string })
-  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string })
+  | (Base & { kind: "add_plan"; subject: string; plannedAt: string; method: string; /** 企业版项目模式：卡上选的项目（写到它的下一步，T-0563）；不给 = 服务端按默认落点 */ projectId?: string })
   | (Base & { kind: "add_lead"; name: string; contact: string; phone: string; source: string; status: string; remark: string;
       /** 下一步时间（企业版建成项目用，开了超时回收必填，YYYY-MM-DD HH:mm，没说钟点 08:30）；别的版本不看（10-27） */ nextAt?: string;
       /** 联系方式几行（类型 + 号码，企业版，11-17 员工反馈「只能填电话」）；没有 = 老卡，按 phone / 微信 / 邮箱 / WhatsApp 几格算（线索号码行） */
@@ -229,7 +230,7 @@ export function 是号码当名字(名: string, 号们: readonly 线索联系方
  */
 export type 区域去处 = "客户" | "联系人" | "项目";
 export const 区域去处叫法: Record<区域去处, string> = { 客户: "客户所在区域", 联系人: "联系人所在区域", 项目: "项目所在地" };
-export type 线索建档格 = { /** 市场判定（E-951）：卡上市场成员当场判的结论，原样交给建档向导（服务端按开关和市场成员认，不是大模型生成） */ 市场判定?: unknown; 分配方式?: number; ownerId?: string; 业务线?: string; 节点?: string; 下一步?: string; 区域去处?: 区域去处[];
+export type 线索建档格 = { /** 市场判定（E-951）：卡上市场成员选的去向（终止 + 原因），原样交给建档向导（服务端按开关和市场成员认，不是大模型生成） */ 市场判定?: unknown; 分配方式?: number; ownerId?: string; 业务线?: string; 节点?: string; 下一步?: string; 区域去处?: 区域去处[];
   /** 原话里说的「分给谁」（模型原样给的名字，1E）：卡上按负责人候选认出唯一一位才预选指定分配 + 那一位（assign-line.ts 认分给），落库只认 分配方式 / ownerId */
   分给?: string;
   /** 指定回复时间（11-17，选填）：卡上人选的两格，北京墙钟「YYYY-MM-DD HH:mm」（lib/project/time-fields.ts） */
@@ -302,12 +303,12 @@ function 收线索建档格(args: Record<string, unknown>): 线索建档格 {
   const 定时 = str(args.定时分配, 20);
   if (北京墙钟转时刻(定时)) 出.定时分配 = 定时;
   if (args.分配方向 === "内贸" || args.分配方向 === "外贸") 出.分配方向 = args.分配方向;
-  // 市场判定（E-951）：卡上市场成员当场判的（合格 / 不合格 + 去向 + 终止原因），只收这三个字符串；认不认、对不对由服务端 认市场判定 说了算
+  // 市场判定（E-951）：卡上市场成员选的终止（去向 + 原因；老卡草稿里的结论照收但服务端不认），只收这三个字符串；认不认、对不对由服务端 认市场判定 说了算
   const 判 = args.市场判定;
   if (判 && typeof 判 === "object") {
     const o = 判 as Record<string, unknown>;
     const 结论 = str(o.结论, 10), 去向 = str(o.去向, 10), 原因 = str(o.原因, 200);
-    if (结论) 出.市场判定 = { 结论, ...(去向 ? { 去向 } : {}), ...(原因 ? { 原因 } : {}) };
+    if (结论 || 去向) 出.市场判定 = { ...(结论 ? { 结论 } : {}), ...(去向 ? { 去向 } : {}), ...(原因 ? { 原因 } : {}) };
   }
   return 出;
 }
@@ -374,6 +375,7 @@ export function buildProposal(
   customer: { id: string; name: string },
   args: Record<string, unknown>,
   b: Pick<BusinessConfig, "sources" | "fields" | "grades"> & { currency?: string },
+  现在: Date = new Date(),
 ): ProposalResult {
   const base = { id, customerId: customer.id, customerName: customer.name, reason: str(args.reason, 120) };
   if (!base.reason) return { ok: false, error: "reason 必填：用一句话说明为什么建议这么做" };
@@ -409,12 +411,12 @@ export function buildProposal(
   }
 
   if (kind === "add_plan") {
-    const when = parseWhen(args.plannedAt, true);
+    const when = parseWhen(解析相对日期(str(args.plannedAt, 40), 现在) ?? args.plannedAt, true); // 今天 / 周三 / 下周三 按北京日界解析（D15，现在可注入）
     if (!when.ok) return { ok: false, error: "plannedAt 解析不了，用 YYYY-MM-DD HH:mm" };
     // 方式能选也能填（2026-10-02 用户定）：认得出就用规范的写法，认不出也照收（人在卡上自己填的、模型说的「抖音私信」）
     const m = pickEnum(args.method, FOLLOW_METHODS, "");
     const method = m.ok ? m.value : str(args.method, 20);
-    return { ok: true, proposal: { ...base, kind, subject: str(args.subject, 100), plannedAt: when.at, method } };
+    return { ok: true, proposal: { ...base, kind, subject: str(args.subject, 100), plannedAt: when.at, method, ...(typeof args.projectId === "string" && args.projectId ? { projectId: args.projectId.slice(0, 64) } : {}) } };
   }
 
   if (kind === "update_customer") {

@@ -69,7 +69,7 @@ describe("页面", () => {
     expect(body).toContain("const 项目设置底读 = business.projectMode && !只个人");
     expect(body).toMatch(/const 组织架构: 组织架构 \| null = org && 开关 && 字段权限 && 改权限 && !只个人/);
     // 操作日志按范围取（E-490 B，log-scope.ts）：系统管理员全部、销售管理自己 + 下属、别人空；不再先全取再按只个人清空
-    expect(body).toContain("const logs读 = 读操作日志(日志范围, me.id);");
+    expect(body).toContain("const logs读 = 读操作日志页(日志范围, me);");
     expect(body).toContain("logs={logs.map(成日志行)}");
     expect(body).toContain("users={(只个人 ? [] : users)");
     expect(body).toContain("只个人={只个人}");

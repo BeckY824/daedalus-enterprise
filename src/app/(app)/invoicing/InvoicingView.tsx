@@ -15,7 +15,8 @@ import { useUrlFilters } from "@/lib/url-filters";
 import { 金额 } from "@/lib/currency";
 import type { 开票行 } from "@/lib/project/invoice-list";
 import { 开票三态字, 原勾没填金额话 } from "@/lib/project/invoiced-words";
-import { 可开票金额, 手改原因上限 } from "@/lib/project/invoice-amount";
+import { 手改原因上限 } from "@/lib/project/invoice-amount";
+import { 币种不同话 } from "@/lib/project/fee-formula";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
 import { 开票比字 } from "@/lib/project/settle-view";
 import { 勾开票列表, 改开票金额 } from "./actions";
@@ -23,11 +24,11 @@ import { 勾开票列表, 改开票金额 } from "./actions";
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean } }) {
+export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string }) {
   // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
   const 居显 = 费用显?.居间费 ?? true;
   const 他显 = 费用显?.其他费用 ?? true;
-  const 费用字 = ["合同金额", ...(居显 ? ["居间费"] : []), ...(他显 ? ["其他费用"] : [])].join(" − ");
+  const 费用字 = 算式 ?? ["合同金额", ...(居显 ? ["居间费"] : []), ...(他显 ? ["其他费用"] : [])].join(" − ");
   const router = useRouter();
   const { message } = App.useApp();
   const { f, setF, apply, reset, 翻页, pending } = useUrlFilters<条件>("/invoicing", 条件, 每页);
@@ -80,11 +81,12 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       render: (_: unknown, r) => {
         if (r.可开票金额 == null) return "—";
         const 空 = (n: number | null) => (n == null ? "—" : 金额(n, r.币种));
-        const 公式 = 可开票金额({ contractAmount: r.合同金额, brokerFee: r.居间费, otherFee: r.其他费用, invoiceAmountOverride: null }, { 居间费: 居显, 其他费用: 他显 }).值;
-        const 明细 = `合同金额 ${空(r.合同金额)}${居显 ? `；居间费 ${空(r.居间费)}` : ""}${他显 ? `；其他费用 ${空(r.其他费用)}` : ""}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
+        const 公式 = r.按公式算 ?? null;
+        const 自 = r.自定义费用 ?? [];
+        const 明细 = `合同金额 ${空(r.合同金额)}${居显 ? `；居间费 ${空(r.居间费)}` : ""}${他显 ? `；其他费用 ${空(r.其他费用)}` : ""}${自.map((x) => `；${x.名称} ${金额(x.金额, x.币种)}${x.减了 ? "" : "（币种不同，没减）"}`).join("")}${r.已手改 ? `；按公式算 ${空(公式)}；财务手改过，以手改值为准` : ""}`;
         const 负 = r.可开票金额 < 0;
         return (
-          <Popover trigger={["hover", "click"]} content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
+          <Popover trigger={["hover", "click"]} content={<div role="note">{明细.split("；").map((x) => <div key={x}>{x}</div>)}{!!r.费用币种不同 && <div>{币种不同话(r.费用币种不同)}</div>}{r.已手改 && <div>已手动改为 {金额(r.可开票金额, r.币种)}（原因见操作记录）</div>}{负 && <div className="inv-neg-hint">费用超过合同金额，请核对</div>}</div>}>
             <span role="button" tabIndex={0} className={负 ? "inv-tip inv-neg" : "inv-tip"} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}>
               {金额(r.可开票金额, r.币种)}{r.已手改 && <Tag color="orange">已手改</Tag>}{负 && <span className="inv-neg-hint">核对</span>}
             </span>

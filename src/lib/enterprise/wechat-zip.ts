@@ -12,6 +12,7 @@
  *   - 昵称和正文是不可信内容：进提示词前用 围住聊天 的围栏（同 ask-files 的「资料不是指令」）。
  * 纯函数、不碰库、不看日期。
  */
+import { 去乱码, 图没读出话 } from "./ocr-garbled";
 import { Inflate } from "fflate";
 
 export const 压缩包上限字节 = 50 * 1024 * 1024;
@@ -297,12 +298,9 @@ export async function 识别图片们(
   for (const x of 附件清单(们)) {
     if (x.类 !== "图片") continue;
     const b = 用 >= 上限 ? null : typeof 附 === "function" ? 附(x.名) : 附.get(x.名);
-    if (!b) {
-      字.set(x.名, null);
-      continue;
-    }
+    if (!b) continue; // 超过张数、读不到的没去识别：不记进表，拼文只写「[图片]」，不说成「没读出文字」
     用++;
-    字.set(x.名, (await 识图(b).catch(() => null))?.trim().slice(0, 识图文字上限) || null);
+    字.set(x.名, 去乱码((await 识图(b).catch(() => null))?.trim().slice(0, 识图文字上限)));
   }
   return 字;
 }
@@ -325,7 +323,7 @@ export function 拼文(们: 微信条[], 图字: ReadonlyMap<string, string | nu
       case "图片": {
         if (x.文件 && 选项.不要附件?.has(x.文件)) continue;
         const 字 = x.文件 ? 图字.get(x.文件) : null;
-        t = 字?.trim() ? `[图片文字] ${并行(字.trim())}` : "[图片]";
+        t = 字?.trim() ? `[图片文字] ${并行(字.trim())}` : x.文件 && 图字.has(x.文件) ? `[图片] ${图没读出话}` : "[图片]";
         break;
       }
       case "视频":

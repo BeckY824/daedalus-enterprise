@@ -8,7 +8,7 @@ import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟�
 import { 售后回访主题, 下次回访日期不对话, 下次回访早于今天话 } from "./follow-needs-project-text";
 import { 客户事项挡 } from "@/lib/enterprise/follow-perm";
 import { parseScheduleDate, calendarDay, type ScheduleDate } from "@/lib/schedule-date";
-import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check";
+import { 项目退回前查联系方式, 退回号码种类表 } from "@/lib/enterprise/return-contact-check"; import { 进订单补取 } from "./order-fx-db";
 import { Prisma, type Project } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 分片, 分段查 } from "../sql-chunk";
@@ -37,7 +37,7 @@ import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
-import { beijingDay } from "@/lib/business-clock";
+import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -173,12 +173,12 @@ export function 往前推不给(me: 谁, ownerId: string, org: 组织 | null, �
   if (!org || (负责人可推 && me.id === ownerId)) return null;
   const 上级 = 直属上级of(org, ownerId);
   if (!上级 || me.id === 上级 || 是总管理(me, org)) return null;
-  return me.id === ownerId ? "往前推进程要由你的直属上级来推" : 负责人可推 ? "只有负责人能往前推进程" : "只有负责人的直属上级能往前推进程";
+  return me.id === ownerId ? (只读角色({ id: 上级 }, org) ? "往前推进程要由总管理来推" : "往前推进程要由你的直属上级来推") : 负责人可推 ? "只有负责人能往前推进程" : "只有负责人的直属上级能往前推进程";
 }
 
-/** 企业版「仅上级推」：没在公海、我是负责人的直属上级 → 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
+/** 企业版「仅上级推」：没在公海、我是负责人的直属上级（只读角色：纯教练、只读管理员不算，不顺延）→ 这一步能往前推（只往前推，改节点里另拦往后退、点结局） */
 export function 上级只推(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 推的组织: 组织 | null, 规则: 组织规则): boolean {
-  return 企业版() && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id);
+  return 企业版() && !!推的组织 && !负责人可推(规则) && !p.pooledAt && 直属上级of(推的组织, p.ownerId) === me.id && !只看的人(推的组织, me.id) && !只读角色(me, 推的组织);
 }
 
 /**
@@ -372,7 +372,7 @@ export async function 改节点(
     /** 回 原（改之前在哪、下一步是什么）：项目页撤销条要（改项目节点 带上），别的调用方不要 */
     回原?: boolean;
     /** 被缺必填拦下时记哪个入口（lib/project/required-block.ts）；不给记「其他」 */
-    入口?: 拦截入口;
+    入口?: 拦截入口; 签约日期?: string | null; /* 推进到订单时在弹窗里填的签约日期（193） */
     /**
      * 系统代推（线索验证时限到期替负责人落定，P-线索-05）：调用方传 系统 身份进来，这里只跳过「能改节点 / 仅上级推 / 字段权限（阶段只读）」四道谁能推的闸，
      * 必填、推进关、被并拦照旧；缺必填被拦时不写必填拦截记录（不是负责人自己点的）；节点变更的操作人记 系统。不传 = 和原来一样
@@ -399,9 +399,9 @@ export async function 改节点(
   const 代 = !!选项?.系统代推;
   const 市场终 = !!选项?.市场判定终止;
   // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
-  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null;
+  let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null; let 刚进订单 = false;
   const 结 = await 查完再写(async (tx) => {
-    待判定提醒 = null;
+    待判定提醒 = null; 刚进订单 = false;
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
@@ -423,7 +423,7 @@ export async function 改节点(
     // 企业版线索验证（P12）在等复核 / 等销售处理：别从这里绕过去（lead-verify.ts 带 验证放行 进来）
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
     if (等着) return { ok: false as const, error: 等着 };
-    const 字典 = 字典of(企业版(), 企业版() ? 规则.阶段.出口叫法 : null);
+    const 是企业版 = 企业版(), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧客户端交上来的旧名（企业版 验收交付、成功交付）按新名存；库里存着旧名的项目也先对到新名再比变没变（企业版 10-31 改名）
     到 = 本套位置({ ...到, result: 到.result || null }, 字典);
     const result = 到.result || null;
@@ -490,8 +490,8 @@ export async function 改节点(
         return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
       }
     }
-    let 类别: string | null = null;
-    let 备注: string | null = null;
+    /* 188 / 193：进订单要签约日期 */ const 签约 = 进订单签约(是企业版 && !代 && 往前 && 到.phase === "订单" && 现.phase !== "订单", p.signDate, 选项?.签约日期, new Date()); if ("error" in 签约) return { ok: false as const, error: 签约.error };
+    let 类别: string | null = null, 备注: string | null = null;
     if (result === "异常状态") {
       类别 = String(异常?.categoryId);
       // 已经在用的类别停用了也能留着（只改备注）；换成的得是在用的
@@ -517,7 +517,7 @@ export async function 改节点(
     // 只认往回退、且是能改节点的人自己撤（11-20 复审）：「仅上级推」时直属上级代推只许往前推，带 期望在 + 任意下一步往前推
     // 会把下属项目的下一步写成上级传的；往前推、上级代推带来的一律不认，照旧清掉
     let 撤了 = 0; // 撤了几条自动培育计划（撤销条据此提示「计划不随撤销恢复」）
-    const 清下一步 = 企业版() && (到.phase !== 现.phase || 到.node !== 现.node);
+    const 清下一步 = 企业版() && (到.phase !== 现.phase || 到.node !== 现.node); 刚进订单 = 到.phase === "订单" && 现.phase !== "订单"; // 刚进订单那一次才补取汇率
     const 往回 = !result && !现.result && 节点序号(到, 字典) < 节点序号(p, 字典);
     const 恢 = 选项?.期望在 && 往回 && !上级代推 && 选项.恢复下一步 && typeof 选项.恢复下一步 === "object" ? 选项.恢复下一步 : null;
     const 恢时 = 恢 && typeof 恢.时间 === "string" && 恢.时间 ? new Date(恢.时间) : null;
@@ -533,7 +533,7 @@ export async function 改节点(
       另写: {
         exceptionCategoryId: 类别, exceptionReason: 备注,
         closedAt: result ? (现.result === result ? p.closedAt : new Date()) : null,
-        ...(清下一步 ? 换下一步 : {}),
+        ...(清下一步 ? 换下一步 : {}), ...(签约.值 ? { signDate: 签约.值 } : {}),
       },
       留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 || 选项?.留痕备注 ? 拼备注(原因, 清下一步 ? 原下一步备注(p) : null, 选项?.留痕备注) : 原因 },
       // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
@@ -548,7 +548,7 @@ export async function 改节点(
   });
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
   if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
-  return 结;
+  if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
 /**

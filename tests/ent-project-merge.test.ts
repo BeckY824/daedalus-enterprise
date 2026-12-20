@@ -893,9 +893,11 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
     const 不挪 = [
       "ProjectNodeLog.projectId", "EntLeadVerify.projectId", "EntLeadVerifyLog.projectId", "EntLeadAssign.projectId", "EntLeadGiveUp.projectId",
       "EntLeadMakeup.projectId", "EntLeadMakeup.usedProjectId", "EntReplyOverdue.projectId", "EntRequiredBlock.projectId", "EntProjectCold.projectId",
-      "EntProjectPayment.projectId", "EntProjectContract.projectId", "EntProjectInvoice.projectId", "EntCommission.projectId", "EntCommissionSplit.projectId", "FollowPlan.afterSaleProjectId", "AiConversation.projectId",
+      "EntProjectPayment.projectId", "EntProjectContract.projectId", "EntProjectInvoice.projectId", "EntProjectFeeValue.projectId", "EntCommission.projectId", "EntCommissionSplit.projectId", "FollowPlan.afterSaleProjectId", "AiConversation.projectId",
       // 转让异议（12-22）：合并不挪；被并的项目上有没裁定的异议时合并被拦（objection-guard.ts），已裁定的留着当历史
       "EntTransferObjection.projectId",
+      // 赢单日汇率（1217A-191）：一个项目一个币种一行，只管这个项目自己的合同、结算怎么折；合并不挪（留下的用自己那天的汇率，缺行读时补建），并掉的软删后行还在，撤回就接着用
+      "EntProjectFx.projectId",
       // 跨负责人项目合并申请（迁移 20261203210100-ent-project-merge-request）：两头都是申请自己的记录，合并不挪；有待确认申请的项目别的合并被拦（project-merge.ts 拦的原因）
       "EntProjectMergeRequest.fromProjectId", "EntProjectMergeRequest.intoProjectId",
       // 沟通无感录入入站采集表（5.3，迁移 20261205160000）：入站原账，projectId 不建外键、照留原值；合并不挪（后续确认写沟通记录时才落到项目）

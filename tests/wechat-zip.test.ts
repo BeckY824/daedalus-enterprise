@@ -53,7 +53,7 @@ describe("微信压缩包解析", () => {
     const 字 = await 识别图片们(条, 附, async () => { 次数++; 并发++; 最大并发 = Math.max(最大并发, 并发); await Promise.resolve(); 并发--; return "字"; });
     expect(次数).toBe(10);
     expect(最大并发).toBe(1);
-    expect(字.get("p11.jpg")).toBeNull();
+    expect(字.get("p11.jpg")).toBeUndefined(); // 没去识别：不记进表（原来记 null，拼文会说成「没读出文字」）
   });
   it("没有 聊天记录.txt 的不是微信包", () => {
     const r = 解微信压缩包(zipSync({ "a.txt": strToU8("x") }));

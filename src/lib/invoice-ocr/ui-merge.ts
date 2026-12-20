@@ -94,6 +94,9 @@ export function 不一致话(认出: Partial<{ 号: string; 数: number; 币: st
   return 出;
 }
 
+/** 从「上传附件」带来的发票读不出（格式 / 内容不收）：文件不清，照常存 */
+export const 附件读不出话 = "这张读不出来，请手动填；文件会照常存";
+
 /** 接口失败的话：都只提示，不挡手填 */
 export function 失败话(状态: number | "断网" | "超时"): string {
   if (状态 === 403) return "你没有识别发票的权限，请手动填写";

@@ -97,7 +97,8 @@ async function 对拍() {
     await 以谁的身份(谁, async () => {
       expect({ 谁, 客户: await 客户总数() }).toEqual({ 谁, 客户: await db.customer.count() });
       const 全拉 = 算提醒(await 取提醒项(谁), 现在);
-      expect({ 谁, 提醒: await 数提醒(谁, 现在) }).toEqual({ 谁, 提醒: { 逾期: 全拉.逾期, 今天: 全拉.今天 } });
+      const { 项目: _项目, ...提醒 } = await 数提醒(谁, 现在); // 项目下一步（T-0560）另算，这里只对拍计划和待办
+      expect({ 谁, 提醒 }).toEqual({ 谁, 提醒: { 逾期: 全拉.逾期, 今天: 全拉.今天 } });
     });
 }
 

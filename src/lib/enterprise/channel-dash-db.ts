@@ -4,6 +4,7 @@
  * 所以看板和列表数的是同一批项目。
  */
 import { prisma } from "@/lib/prisma";
+import { 统计起算条件 } from "./stats-start";
 import { 项目算哪个渠道 } from "./channel-stats";
 import { 渠道项目条件, 取渠道底, type 渠道底 } from "./channel-stats-db";
 import { 算看板底数, 算公海底数, type 看板底数, type 看板区间, type 看板入池, type 公海底数, type 入池方式 } from "./channel-dash";
@@ -38,6 +39,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
       // 节点日志 取渠道底 已按时间排好：起步取头一条建项目的（同列表）
       起步: p.logs.find((l) => l.fromPhase === null)?.toPhase ?? "线索",
       节点们: p.logs.map((l) => ({ toPhase: l.toPhase, at: l.at })),
+      signDate: p.signDate ?? null,
       ...(落点 ? { 名单: 落点.列表里.has(p.id) ? ("列表" as const) : 落点.公海里.has(p.id) ? ("公海" as const) : null } : {}),
     })),
     投入们,
@@ -57,7 +59,7 @@ export async function 读看板底数(渠道ids: string[], 今: Date = new Date(
  */
 export async function 读公海底数(渠道ids: string[], 圈: readonly string[], 今: Date = new Date(), 区间?: 看板区间 | null): Promise<公海底数> {
   if (渠道ids.length === 0 || 圈.length === 0) return 算公海底数([], [], [], 今, 区间);
-  const 谁建的 = { creatorId: { in: [...圈] }, ...渠道项目条件(渠道ids) };
+  const 谁建的 = { creatorId: { in: [...圈] }, ...渠道项目条件(渠道ids, await 统计起算条件()) };
   const 渠道列 = { channelId: true, creatorId: true, customer: { select: { channelId: true } } } as const;
   const [线索们, 留痕们, 删了的, 验证们] = await 看全部(() => Promise.all([
     看已删(() => prisma.project.findMany({ where: 谁建的, select: { ...渠道列, createdAt: true } })),

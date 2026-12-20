@@ -2,8 +2,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 历史待补的ids } from "@/lib/project/import-history-db";
-import { 未计入原因们 } from "@/lib/enterprise/meaningless-dup";
-import type { 无效沟通原因 } from "@/lib/enterprise/tri-state-quota";
+import { 沟通标记们, 标记字段 } from "@/lib/enterprise/follow-marks";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 能往项目记沟通, 能记售后回访 as 能记售后回访of } from "@/lib/project/follow-needs-project";
 import { 只读客户 } from "@/lib/team-scope";
@@ -43,7 +42,8 @@ import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
-import { 结算格of } from "@/lib/project/settle-card";
+import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
+import { 读算法包 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
@@ -119,7 +119,6 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
   const r = await 放弃资格(me, projectId);
   return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
-
 
 /**
  * 项目详情的取数（原 page.tsx 的整段，11-12 客户详情合并第 2 批抽出来）：项目详情页和客户详情的项目区共用，权限、露不露、各卡的数据一个算法。
@@ -354,8 +353,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 不是企业版（放回过 = 空）照旧从 p.logs 找
   const 最近放回: { userId: string; reason: string | null } | undefined = 公海 ? 放回过[0] ?? p.logs.find((l) => l.kind === "pool-release") : undefined;
   const 人id = new Set<string>([...历史负责人, ...(上一任 ? [上一任] : []), ...(最近放回 ? [最近放回.userId] : []), p.ownerId, p.creatorId, ...(p.scheduledAssignTo ? [p.scheduledAssignTo] : []), ...p.members.map((m) => m.userId), ...p.logs.flatMap((l) => [l.userId, l.fromOwnerId, l.toOwnerId].filter((x): x is string => !!x)), ...可见沟通.map((f) => f.followUp.ownerId)]);
-  // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
-  for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x);
+  for (const x of [p.balanceSettledById, p.acceptancePassedById, p.invoicedById, p.settleConfirmedById]) if (x) 人id.add(x); // 结算确认人（金额第一刀·界面）：不取名就显示成「已不在的成员」
+  if (!钱遮 && 回款汇率开着()) for (const f of await prisma.entProjectFx.findMany({ where: { projectId: p.id, confirmedById: { not: null } }, select: { confirmedById: true } })) if (f.confirmedById) 人id.add(f.confirmedById); // 赢单日汇率行的确认人也要取名（常是不在项目里的系统管理员 / 财务，1220A）；看不到金额的角色不查
   const 人 = await prisma.user.findMany({ where: { id: { in: [...人id] } }, select: { id: true, name: true } });
   const 名 = new Map(人.map((u) => [u.id, u.name]));
   // 超时回收记在「系统」名下（timeout.ts 系统，QA #16），不是真成员
@@ -457,7 +456,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 只读来源字段（迁移 163，客户 E-218）：原始客户编号 + 第几次；没有编辑入口，改项目的动作都不写这两列
     ...(是重复咨询(p) && !创建只读 && p.repeatOfCustomerId ? { 重复咨询来自: await 重复咨询原始客户(p) } : {}),
     // 合并客户第一批（11-25）：从另一位客户挪过来的（合并客户 / 项目换客户）写「从 NO.xxxxx「B」并入」；原客户名字只给看得到它的人
-    // 后售培育（P-界面-63）：停在潜客培育、客户名下有交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
+    // 后售培育（P-界面-63）：停在潜客培育、客户名下有订单阶段在途或交付结清的，进程条第一格和「现在在」写后售培育；存的仍是潜客培育。不停在潜客培育的不查库
     ...(企业 && (await 后售项目们([p])).has(p.id) ? { 后售: true as const } : {}),
     // 历史沟通待补（E-577）：导入标了「历史待补」的才查库，现算（客户名下有了有效沟通就自动没了）
     ...(企业 && !占位 && p.importTodo === "历史待补" && (await 历史待补的ids([p])).has(p.id) ? { 历史待补: true as const } : {}),
@@ -488,10 +487,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
-    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee },
+    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me)) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
       ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
@@ -568,7 +567,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 留痕 = 企业 && 可见沟通.length ? await 沟通留痕们(可见沟通.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
   const 改过的 = 留痕.改过的;
   // 有效沟通二期（P-沟通-16）：判成无效的标「未计入」
-  const 未计入 = 企业 && 可见沟通.length ? await 未计入原因们(可见沟通.map((f) => f.followUp.id)) : new Map<string, 无效沟通原因>();
+  const 标 = 企业 && 可见沟通.length ? await 沟通标记们(可见沟通.map((f) => ({ id: f.followUp.id, content: f.followUp.content }))) : null;
   const 系统的 = 本人改候选.length ? await 系统记的沟通们(本人改候选) : new Set<string>();
   const 本人候选 = new Set(本人改候选.filter((f) => !系统的.has(f.id)).map((f) => f.id));
   const 最近写过下一步 = !!问下一步 && 本人候选.has(问下一步) && 留痕.写过下一步;
@@ -666,7 +665,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
           ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
-          ...(未计入.has(f.followUp.id) ? { 未计入: 未计入.get(f.followUp.id) } : {}),
+          ...(标 ? 标记字段(标, f.followUp.id) : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
         };
       })

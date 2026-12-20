@@ -108,27 +108,27 @@ describe("SQL 判线与详情页那套逐位一致（别线公海客户们 对�
 });
 
 describe("别线行只给名字、排在本线后、按名字固定顺序", () => {
-  it("内贸销售：本线行字段照旧，别线行只有编号 / 名字，没有进程 / 时间 / 原因 / 电话", async () => {
+  it("内贸销售：全部页签默认排序、没筛选，也不出别线行；本线行字段照旧，计数只算本线（1218 急修）", async () => {
     await 设开关(true);
     await 造一批();
     const d = await 页(内贸销售);
-    const 别 = d.行.filter((r) => r.别线);
     const 本 = d.行.filter((r) => !r.别线);
-    expect(别.length).toBeGreaterThan(0);
+    expect(d.行.filter((r) => r.别线)).toHaveLength(0);
     expect(本.length).toBeGreaterThan(0);
-    // 别线都排在本线后面
-    expect(d.行.map((r) => !!r.别线)).toEqual([...本.map(() => false), ...别.map(() => true)]);
-    for (const r of 别) {
-      expect(r.客户名).toBeTruthy();
-      expect(r).toMatchObject({ 进程: null, 进程明细: null, 最后跟进: null, 入池时间: "", 创建时间: "", 入池原因: "—", 快捷: null, 项目名: null, 原负责人是我: false });
-      expect(r.有电话).toBeUndefined();
-      expect(r.号码不全).toBeUndefined();
-      expect(r.导入未沟通).toBeUndefined();
-    }
-    // 名字固定顺序
-    const 名们 = 别.map((r) => r.客户名!);
-    expect(名们).toEqual([...名们].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)));
-    expect(d).toMatchObject({ 本线数: 本.length, 别线数: 别.length, 总数: 本.length + 别.length });
+    expect(d).toMatchObject({ 本线数: 本.length, 别线数: 0, 总数: 本.length });
+  });
+
+  it("守卫：开关开 + 限线用户，全部页签默认排序、按别线客户名搜，都 0 行别线", async () => {
+    await 设开关(true);
+    await 公海客户({ 名: "乙本线客户", 标签: "内贸", 跟进: true });
+    await 公海客户({ 名: "乙别线客户", 标签: "外贸" });
+    const 默认 = await 页(内贸销售, {}, 1, 100);
+    expect(默认.行.some((r) => r.别线 || r.客户名 === "乙别线客户")).toBe(false);
+    const 搜别 = await 页(内贸销售, { keyword: "乙别线" });
+    expect(搜别.行.map((r) => r.客户名)).not.toContain("乙别线客户");
+    expect(搜别.总数).toBe(0);
+    const 搜 = await 页(内贸销售, { keyword: "乙" });
+    expect(搜.行.map((r) => [r.客户名, !!r.别线])).toEqual([["乙本线客户", false]]);
   });
 
   it("自己是组员的别线标签客户照显（本线段），不是别线", async () => {
@@ -153,19 +153,19 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     expect(new Set(拼).size).toBe(拼.length);
   });
 
-  it("用了字段筛选 / 快捷 / 字段排序：别线整个不出；只按名字搜：别线照出名字", async () => {
+  it("用了字段筛选 / 快捷 / 字段排序、只按名字搜：别线都不出", async () => {
     await 设开关(true);
     await 公海客户({ 名: "甲本线客户", 标签: "内贸", 跟进: true });
     await 公海客户({ 名: "甲别线客户", 标签: "外贸" });
     const 无 = await 页(内贸销售);
-    expect(无.行.some((r) => r.别线)).toBe(true);
+    expect(无.行.some((r) => r.别线)).toBe(false);
     for (const sp of [{ 属性: "线索池" }, { 快捷: "超时回收" }, { 排序: "follow" }, { 排序: "created-asc" }, { 跟进档: "7" }, { 号码不全: "1" }]) {
       const d = await 页(内贸销售, sp);
       expect(d.行.some((r) => r.别线), JSON.stringify(sp)).toBe(false);
       expect(d.别线数).toBe(0);
     }
     const 搜 = await 页(内贸销售, { keyword: "甲" });
-    expect(搜.行.map((r) => [r.客户名, !!r.别线])).toEqual([["甲本线客户", false], ["甲别线客户", true]]);
+    expect(搜.行.map((r) => [r.客户名, !!r.别线])).toEqual([["甲本线客户", false]]);
   });
 
   it("按项目名搜不能让别线客户靠项目名露面", async () => {
@@ -173,9 +173,38 @@ describe("别线行只给名字、排在本线后、按名字固定顺序", () =
     const c = await 公海客户({ 标签: "外贸" });
     const 占位 = await 无负责人占位Id(prisma);
     await prisma.project.create({ data: { name: "独特项目名QZX", customerId: c.id, ownerId: "", creatorId: 占位 } });
-    expect((await 页(内贸销售, { keyword: "QZX" })).行).toHaveLength(0);
+    const 内贸QZX = await 页(内贸销售, { keyword: "QZX" }); expect(内贸QZX.行.map((r) => r.客户名)).not.toContain(c.name); expect(内贸QZX.总数).toBe(0);
     // 系统管理员（不限线）照旧搜得到
-    expect((await 页(系统管理员, { keyword: "QZX" })).行).toHaveLength(1);
+    expect((await 页(系统管理员, { keyword: "QZX" })).行.map((r) => r.客户名)).toContain(c.name);
+  });
+});
+
+describe("限线用户本线没有、公海里只剩别线：空态说清是本业务线（别线有）", () => {
+  it("只有别线客户：库里有 假、别线有 真；本线一有行就都不带别线有", async () => {
+    await 设开关(true);
+    await 公海客户({ 名: "仅别线客户", 标签: "外贸" });
+    const d = await 页(内贸销售);
+    expect(d.行.map((r) => r.客户名)).not.toContain("仅别线客户");
+    expect(d).toMatchObject({ 库里有: false, 别线有: true, 本线数: 0 });
+    // 不限线的人看到整个公海，没有这一格
+    expect(await 页(系统管理员)).not.toHaveProperty("别线有");
+    await 公海客户({ 名: "本线客户", 标签: "内贸" });
+    expect(await 页(内贸销售)).toMatchObject({ 库里有: true, 别线有: false });
+  });
+
+  it("只有别线项目行：同样别线有 真，项目名不露", async () => {
+    await 设开关(true);
+    const 占位 = await 无负责人占位Id(prisma);
+    const c = await prisma.customer.create({ data: { name: "项目客户甲", phone: "13700000001", salesOwnerId: 占位 } });
+    await prisma.project.create({ data: { name: "别线项目甲", customerId: c.id, ownerId: "", creatorId: 占位, bizLine: "外贸", pooledAt: new Date(1_700_000_000_000) } });
+    const d = await 页(内贸销售);
+    expect(d.行.map((r) => r.项目名)).not.toContain("别线项目甲");
+    expect(d).toMatchObject({ 库里有: false, 别线有: true });
+  });
+
+  it("整个公海都空：别线有 假（照旧写公海里还没有）", async () => {
+    await 设开关(true);
+    expect(await 页(内贸销售)).toMatchObject({ 库里有: false, 别线有: false });
   });
 });
 
@@ -214,8 +243,8 @@ describe("别线段走库里分页、走索引", () => {
   });
 });
 
-describe("别线段口径固定：不随「显示历史导入」变（1212A-64b）", () => {
-  it("拨前拨后别线名单、别线计数都相同；本线段照旧会变（开关只管本线）", async () => {
+describe("别线行不出：拨「显示历史导入」前后都不露别线（1212A-64b → 1218 急修）", () => {
+  it("拨前拨后都没有别线行、别线计数 0；本线段照旧会变（开关只管本线）", async () => {
     await 设开关(true);
     const 占位 = await 无负责人占位Id(prisma);
     // 一位别线历史导入（项目带标记、入池不晚于标记、客户没有更晚的跟进 = 被隐藏），一位别线普通，一位本线历史导入
@@ -231,10 +260,11 @@ describe("别线段口径固定：不随「显示历史导入」变（1212A-64b�
     const 默认 = await 页(内贸销售, {}, 1, 100);
     const 开 = await 页(内贸销售, { 显示历史导入: "1" }, 1, 100);
     const 别名 = (d: typeof 默认) => d.行.filter((r) => r.别线).map((r) => r.客户名);
-    expect(别名(默认)).toEqual(["普通别线客户"]);
-    expect(别名(开)).toEqual(别名(默认));
-    expect(开.别线数).toBe(默认.别线数);
-    expect(默认.别线数).toBe(1);
+    expect(别名(默认)).toEqual([]);
+    expect(别名(开)).toEqual([]);
+    expect(开.行.some((r) => r.客户名 === "历史别线客户" || r.客户名 === "普通别线客户")).toBe(false);
+    expect(开.别线数).toBe(0);
+    expect(默认.别线数).toBe(0);
     // 本线段：显示历史导入后多出历史本线客户
     expect(默认.行.some((r) => r.客户名 === "历史本线客户")).toBe(false);
     expect(开.行.some((r) => r.客户名 === "历史本线客户")).toBe(true);
@@ -299,7 +329,9 @@ describe("公海按业务线开着：先出行（1214A-06）和 读公海页 逐
     for (const 名 of ["甲", "乙", "丙", "丁"]) await 别线项目(名, "外贸");
     for (const u of [内贸销售, 内贸销管]) {
       const 全 = await 页(u, {}, 1, 100);
-      expect(全.别线数, "造数要真有别线行").toBeGreaterThan(2);
+      expect(全.别线数, "别线行不出，计数只算本线").toBe(0);
+      expect(全.总数, "造数要有本线行").toBeGreaterThan(2);
+      expect(全.行.some((r) => r.别线)).toBe(false);
       const 页数 = Math.ceil(全.总数 / 3);
       let 先出次 = 0;
       const 拼: string[] = [];
@@ -339,9 +371,11 @@ describe("开关开着：各角色行数逐个对拍，先出行和 读公海页
     for (const u of [内贸销售, 外贸销售, 内贸销管, 外贸条线, 渠运, 系统管理员, 没线销售]) {
       const 期望别线 = await 以(u, () => 别线公海客户们(u, 全));
       const d = await 页(u, {}, 1, 100);
-      expect(d.总数, `${u.name} 总数`).toBe(全.length);
+      // 别线行整行不出：总数 = 公海全部 − 别线集（别线集是 SQL / 逐位判线对拍过的那份）
+      expect(d.总数, `${u.name} 总数`).toBe(全.length - 期望别线.size);
       const 别 = d.行.filter((r) => r.别线);
-      expect(new Set(别.map((r) => r.customerId)), `${u.name} 别线集`).toEqual(期望别线);
+      expect(别, `${u.name} 别线行不出`).toHaveLength(0);
+      expect(d.行.some((r) => r.customerId && 期望别线.has(r.customerId)), `${u.name} 别线集不露面`).toBe(false);
       if (不限线.has(u.id)) expect(别, `${u.name} 不限线`).toHaveLength(0);
       for (const r of 别) expect(r, `${u.name} 别线行遮法`).toMatchObject({ 进程: null, 进程明细: null, 最后跟进: null, 入池时间: "", 创建时间: "", 入池原因: "—", 项目名: null });
       // 别线行都排在本线之后

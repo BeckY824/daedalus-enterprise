@@ -211,7 +211,7 @@ export type 认客户结果 =
   | { 状态: "要确认"; 客户id: string; 卡id: string }
   | { 状态: "没认出"; 原因: "关" | "不是一张跟进卡" | "卡指向不同客户或有别种卡" | "客户看不到" | "原话里没依据" };
 
-export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: string; 号: (p: string | null) => string | null; 入口: 入口; 切换视图?: boolean; 名片?: boolean }): Promise<认客户结果> {
+export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: string; 号: (p: string | null) => string | null; 按客户?: (customerId: string | null | undefined) => <T extends string | null>(p: T) => T; 入口: 入口; 切换视图?: boolean; 名片?: boolean }): Promise<认客户结果> {
   if (!新功能开着(直写功能键)) return { 状态: "没认出", 原因: "关" };
   if (入.切换视图 || 入.名片) return { 状态: "没认出", 原因: "关" };
   // 恰好一张跟进卡；其余只许是同一位客户的待办卡（add_plan），别种卡（改档案、改状态、别的客户的卡…）一出现就不直写。两张以上跟进卡照旧不直写
@@ -230,7 +230,7 @@ export async function 认客户(入: { 原话: string; 卡们: Proposal[]; 我: 
   for (const { 词, 弱 } of 依据) {
     // 弱依据（二字名、称呼）只作陪衬：不单独查，也不能单独认人；它本身就是这位客户的联系人，指向同一客户
     if (弱) continue;
-    const r = await 找人详(词, 入.号, undefined, 入.我);
+    const r = await 找人详(词, 入.号, undefined, 入.我, 入.按客户);
     // 谁也算同名：客户表命中 + 联系人表命中里带的客户id（找人详 只给限定层看得见的）+ 按规整键查全的重名 / 包含 + 这一位自己
     // （词本来就取自这一位的名字，库里空白写法不同时 找人详 可能找不到它，不能因此当零命中）
     const 命中联系人客户 = (r.命中.find((h) => h.表 === "联系人")?.记录 ?? []).map((x) => (x.客户id ? String(x.客户id) : "")).filter(Boolean);

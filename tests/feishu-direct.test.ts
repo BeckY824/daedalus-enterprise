@@ -410,14 +410,14 @@ describe("发送人身份与出错落点", () => {
     expect(后.status).not.toBe("failed");
   });
 
-  it("draftJson 里的文字截到 20000 字", async () => {
-    const 长 = "星".repeat(30000);
+  it("draftJson 里的文字截到 200000 字（271-3，原 20000）", async () => {
+    const 长 = "星".repeat(250000);
     const 行 = await 落(事件("text", { text: 长 }));
     await 处理入站消息(行.id, { 出卡: async () => ({ 卡们: [] }) });
     const 后 = await prisma.inboundCommunicationIngest.findUniqueOrThrow({
       where: { id: 行.id },
     });
-    expect(JSON.parse(后.draftJson ?? "{}").文).toHaveLength(20000);
+    expect(JSON.parse(后.draftJson ?? "{}").文).toHaveLength(200_000);
   });
 });
 
@@ -592,12 +592,12 @@ describe("转文字", () => {
     expect(识).not.toHaveBeenCalled();
   });
 
-  it("取资源带上限：图 10MB、文件 1MB", async () => {
+  it("取资源带上限：单发图 20MB（超 10MB 不识图只留原件）、文件 1MB", async () => {
     const 限们: unknown[] = [];
     const i: 飞书接口 = { 取消息: async () => [], 取资源: async (_m, _k, 类, 限) => (限们.push([类, 限?.最大]), new Uint8Array([97])) };
     await 事件取文字(事件("image", { image_key: "k" }), 环(i, async () => "字"));
     await 事件取文字(事件("file", { file_key: "f", file_name: "a.txt" }), 环(i));
-    expect(限们).toEqual([["image", 10 * 1024 * 1024], ["file", 1024 * 1024]]);
+    expect(限们).toEqual([["image", 20 * 1024 * 1024], ["file", 1024 * 1024]]);
   });
 
   it("txt 是 GBK 乱码 → 落「编码不支持」；UTF-8 在多字节处被截断不算乱码", async () => {

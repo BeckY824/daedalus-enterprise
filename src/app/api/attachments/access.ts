@@ -1,5 +1,6 @@
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
+import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
@@ -184,7 +185,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行；挂在回收站项目 / 项目公海里的也不给（同负责人那边 认项目 404）
     if (!要改) {
       const 本人的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id, projectNode: { is: { project: { is: { deletedAt: null, pooledAt: null } } } } }, select: { customerId: true, projectNode: { select: { projectId: true } } } }));
-      if (本人的?.projectNode && (await 仅创建人看得到的(defaultClient, [本人的.customerId])).size) return { 叫法: "这条沟通记录" };
+      if (本人的?.projectNode && (await 仅创建或市管(defaultClient, [本人的.customerId])).size) return { 叫法: "这条沟通记录" };
       const 全看 = await 市场创建全看沟通附件(我, followUpId);
       if (全看) return 全看;
     }

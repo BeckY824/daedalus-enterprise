@@ -42,6 +42,11 @@ export function DraftHint({ 附件 = 0, on清空, 紧凑 = false }: { 附件?: n
   );
 }
 
+/** 输入框右上的轻标「已暂存草稿」（T-0277）：草稿正存在这台电脑上时摆，提交成功 / 清空 / 放弃后消失。样式 .draft-tag 在 02-base-auth.css */
+export function DraftTag() {
+  return <span className="draft-tag" role="status">已暂存草稿</span>;
+}
+
 export type 草稿选项<T extends Record<string, unknown>> = {
   /** 哪张表 + 哪条记录（`项目沟通:<项目id>`、`编辑项目:<id>`）；null = 不存（比如带着别的来源打开的） */
   键: string | null;
@@ -65,6 +70,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
   const 起 = useRef<T | null>(null);
   const 停 = useRef(false);
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);
+  const [暂存了, set暂存了] = useState(false);
   // 带回 / 算填过 是每次渲染新给的函数：放进 ref，免得 effect 跟着它们重跑
   const 手 = useRef({ 带回, 算填过 });
   const 现值 = useRef(值);
@@ -88,6 +94,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     } else 起.current = null;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- 草稿在 localStorage 里，只有到了浏览器、打开那一刻才读得到
     set带回了(新);
+    set暂存了(!!新);
   }, [开, 全名]);
 
   // 值变了：存改过的那几格，或者删掉（转不成串的（不该有）就不跟）
@@ -109,8 +116,8 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     }
     const 改过 = 改过的格(起.current, 现值.current) as Partial<T>;
     const 填过 = 手.current.算填过 ? 手.current.算填过(改过, 现值.current) : 有字(改过);
-    if (Object.keys(改过).length && 填过) 存草稿(全名, 改过, { 附件: 附件数 });
-    else 清草稿(全名);
+    if (Object.keys(改过).length && 填过) { 存草稿(全名, 改过, { 附件: 附件数 }); set暂存了(true); }
+    else { 清草稿(全名); set暂存了(false); }
   }, [串, 附件数, 开, 全名]);
 
   // 发版静默换版（lib/swap-guard.ts）：这里不登记「未提交」——恢复回来的旧草稿没人碰也算未提交会让页面永远不换版。
@@ -130,6 +137,7 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     停.current = true;
     if (全名) 清草稿(全名);
     set带回了(null);
+    set暂存了(false);
   }, [全名]);
   /** 人明说不要了（取消、Esc）：和 存好了 一样删掉，只是说法不同 */
   const 丢掉 = 存好了;
@@ -137,8 +145,11 @@ export function useFormDraft<T extends Record<string, unknown>>({ 键, 开 = tru
     if (全名) 清草稿(全名);
     if (起.current) 手.current.带回(起.current);
     set带回了(null);
+    set暂存了(false);
   }, [全名]);
 
   const 提示: ReactNode = 带回了 ? <DraftHint 附件={带回了.附件} on清空={清空} 紧凑={紧凑} /> : null;
-  return { 提示, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 丢掉, 清空 };
+  /** 输入框右上的轻标：摆在输入框那一格的标签行右端（.draft-tag-item） */
+  const 标: ReactNode = 暂存了 ? <DraftTag /> : null;
+  return { 提示, 标, 暂存了, 带回了: !!带回了, 附件: 带回了?.附件 ?? 0, 存好了, 丢掉, 清空 };
 }

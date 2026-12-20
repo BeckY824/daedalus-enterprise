@@ -22,6 +22,7 @@ import { 看全部, 开票写 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { 已成交条件 } from "./invoice-list";
 import { 可开票币种, 可开票金额 } from "./invoice-amount";
+import { 读算法包, 带自定义费用 } from "./fee-algo";
 import { 开票按金额开着, 已开票了, 原勾没填金额, 原勾没填金额话, 费用口径of } from "./invoiced-state";
 import { 金额 } from "@/lib/currency";
 import { 结算动作们, 是结算动作, 结算历史文, type 结算可见 } from "./settle-words";
@@ -89,7 +90,8 @@ export async function 勾已开票(me: 谁 & { name: string }, projectId: string
       const 原勾的人 = !勾 && p.invoicedById ? 名们.get(p.invoicedById) ?? "已不在的成员" : null;
       // E-373 ③：写清谁勾的（userId / userName）、这个项目负责人是谁（摘要 + 明细 负责人）
       // E-628：勾上那一刻的可开票金额写进日志（公式或手改值，当时的合同金额、居间费、其他费用一并留底）
-      const 开 = 可开票金额(p, 费用口径of());
+      const 包 = await 读算法包([p.id], tx);
+      const 开 = 可开票金额(带自定义费用(p, 包), 费用口径of(), 包?.算法);
       const 开币 = 可开票币种(p);
       const 开字 = 开.值 === null ? "—" : 金额(开.值, 开币);
       const 括 = [`负责人 ${负责人}`, ...(勾 ? [`可开票金额 ${开字}${开.手改 ? "（已手改）" : ""}`] : []), ...(原勾的人 && p.invoicedAt ? [`原来 ${原勾的人} ${时刻字(p.invoicedAt)} 勾的`] : [])].join("；");

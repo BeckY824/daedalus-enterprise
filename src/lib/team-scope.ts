@@ -199,7 +199,7 @@ async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model === "EntProjectContract" && 合同写这段.getStore()) return;
-  if ((model === "EntProjectPayment" || model === "EntFxRate") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
+  if ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
   if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
   if (model && 主题表.has(model) && 主题写这段.getStore()) return;
   if (model && 加精表.has(model) && 加精写这段.getStore()) return;
@@ -262,7 +262,7 @@ export type 限定 = {
   /** 条线总管理的「创建人在本线」（P-看-18），见 条线建的读 */
   条线建的?: 条线建的读;
   /** 创建人只读（E-602），见 创建人客户读 */
-  创建人客户?: 创建人客户读;
+  创建人客户?: 创建人客户读; /** 只因「市场下级（含隔级）建过项目」才看得到的客户（visibility.ts 算原；T-0527）：号码一律藏、沟通只给本人记的 */ 市管建仅?: ReadonlySet<string>;
   /** 创建人读自己建的项目（E-846 / E-857）：只有市场成员有；非市场成员创建人转出后看不到 */
   创建人读?: boolean;
   公海回避?: 公海回避;
@@ -511,7 +511,7 @@ export async function 只读身份中(db: PrismaClient): Promise<boolean> {
   return !!(await 只读的话(db));
 }
 
-async function 现在的限定(db: PrismaClient): Promise<限定> {
+export async function 现在的限定(db: PrismaClient): Promise<限定> {
   if (不限.getStore()) return 不限定;
   if (process.env.DESKTOP_LOCAL !== "1") {
     if (!企业版()) return 不限定;

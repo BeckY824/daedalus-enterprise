@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import SaveButton from "@/components/SaveButton";
 import { 金额 } from "@/lib/currency";
 import type { 回款 } from "@/lib/project/payment-db";
+import { 取不到话 } from "@/lib/project/order-fx";
 import { 折人民币, 折算口径话, 没率话, 汇率待补, 汇率已锁, 汇率说明, 原因上限 } from "@/lib/project/payment-fx";
 import { 手填回款汇率, 重取回款汇率 } from "../payment-actions";
 
@@ -39,7 +40,7 @@ export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
   async function 重取() {
     const r = await 重取回款汇率(x.id);
     if (!r.ok) return r;
-    if (!r.取到) return { ok: false, error: "这个日期的汇率还没公布，晚点再取，或者手填" };
+    if (!r.取到) return { ok: false, error: 取不到话("没取到原因" in r ? r.没取到原因 : undefined, "手填") };
     router.refresh();
   }
   return (

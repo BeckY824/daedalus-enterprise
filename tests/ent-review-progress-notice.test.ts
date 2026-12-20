@@ -22,7 +22,8 @@ import { 记项目沟通 } from "@/lib/project/db";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
+import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
 import { 北京今天零点 } from "@/lib/research/ent-limits";
 import { dayjs } from "@/lib/utils";
@@ -199,6 +200,21 @@ describe("不提醒的情形", () => {
     await 点评(教练, 加(-天));
     await raw.$transaction((tx) => 改项目节点(tx, { projectId: 项目, 从: { phase: "商机", node: "痛点挖掘", result: null }, 到: { phase: "商机", node: "痛点挖掘", result: "丢单" }, 操作人: { id: 甲 }, 另写: {}, 留痕: { userId: 甲, at: 基 } }));
     expect(await 提醒们(教练)).toHaveLength(0);
+  });
+});
+
+describe("教练名单收窄 + 已结束又转过手的项目（T-0550：读组织于 照旧带已结项转手）", () => {
+  it("教练名单只有结束时的负责人甲：项目结束后转给乙，写跟进后点评人照旧收到「点评后有进展」", async () => {
+    const 乙 = await 建人("yi");
+    await raw.entMember.create({ data: { userId: 乙, bizRole: "sales" } });
+    await raw.project.update({ where: { id: 项目 }, data: { ownerId: 乙, closedAt: 加(-10 * 天) } });
+    await raw.projectNodeLog.create({ data: { projectId: 项目, userId: 乙, at: 加(-5 * 天), kind: "transfer", fromOwnerId: 甲, toOwnerId: 乙, toPhase: "商机", toNode: "痛点挖掘" } });
+    await raw.setting.createMany({ data: [{ key: 教练范围开关key, value: "true" }, { key: 教练范围名单key, value: JSON.stringify({ [教练]: [甲] }) }] });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    await 点评(教练, 加(-天));
+    await raw.$transaction((tx) => 点评后有进展(tx, { projectId: 项目, 谁: 乙, 事件: { 种: "跟进" }, 现在: 基 }));
+    expect((await 提醒们(教练)).map((n) => n.body)).toEqual(["新增 1 条跟进"]);
   });
 });
 

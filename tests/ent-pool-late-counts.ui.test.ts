@@ -34,7 +34,7 @@ beforeAll(async () => {
     window.__render=(键,有历史隐藏,hist)=>{
       let 好;
       const 计数=new Promise((res)=>{好=res;});
-      const 数据=(o)=>({总数:1234,分项:{客户:1234,项目:0},快捷数:Object.fromEntries(快捷们.map(k=>[k,7])),属性数:{全部:12652,线索池:10000,商机池:2000,订单池:600,客户池:52},隐藏历史数:5,本线数:1200,别线数:34,...(o||{})});
+      const 数据=(o)=>({总数:1234,分项:{客户:1234,项目:0},快捷数:Object.fromEntries(快捷们.map(k=>[k,7])),属性数:{全部:12652,线索池:10000,商机池:2000,订单池:600,客户池:52},隐藏历史数:5,本线数:1234,别线数:0,...(o||{})});
       window.__到=(o)=>好(数据(o));
       window.__败=()=>好(null);
       window.__根=window.__根||createRoot(document.getElementById('root'));
@@ -74,12 +74,10 @@ it("数没到：行先在、数的位置是空格不是 0；到了填上；各�
     expect(await page.locator("body").innerText()).not.toContain("没取到");
     const 前池 = await 池们(page);
     const 前总 = await page.locator(".ant-pagination-total-text").evaluate(e => { const r = e.getBoundingClientRect(); return [r.left, r.width, e.closest(".ant-pagination")!.getBoundingClientRect().height]; });
-    const 前汇总 = await page.locator('[data-testid="pool-line-split"]').evaluate(e => e.getBoundingClientRect().width);
     await 到(page);
     await page.locator(".pool-head-n", { hasText: "12,652" }).waitFor();
     expect(await page.locator(".pool-n-wait").count()).toBe(0);
     expect(await 文字(page, ".pool-pools")).toContain("线索池 10,000");
-    expect(await page.locator('[data-testid="pool-line-split"]').innerText()).toContain("1,200");
     // 前后宽度差不超过 1 像素（占位和到了的数同一个最小宽，数字等宽）：每个池、分页的「共 N 位」、本线别线那行
     const 后池 = await 池们(page);
     expect(后池.length).toBe(前池.length);
@@ -88,7 +86,6 @@ it("数没到：行先在、数的位置是空格不是 0；到了填上；各�
     expect(Math.abs(后总[0] - 前总[0])).toBeLessThanOrEqual(1);
     expect(Math.abs(后总[1] - 前总[1]), "分页「共 N 位」宽").toBeLessThanOrEqual(1);
     expect(Math.abs(后总[2] - 前总[2]), "分页条高（固定一行）").toBeLessThanOrEqual(1);
-    expect(Math.abs((await page.locator('[data-testid="pool-line-split"]').evaluate(e => e.getBoundingClientRect().width)) - 前汇总)).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -101,7 +98,7 @@ it("数没到：分页条只摆当前页和前后箭头，下一页能点；到�
     expect(await 可见页码()).toEqual(["1"]);
     expect(await page.locator(".ant-pagination-next").getAttribute("aria-disabled")).not.toBe("true");
     expect(await page.locator(".ant-pagination-prev").getAttribute("aria-disabled")).toBe("true");
-    expect(await 文字(page, ".ant-pagination-total-text")).toMatch(/^共\s*行，其中\s*行是别的业务线、只显示名称$/); // 本页是按业务线（别线数先留位置）：数没到时页脚两处数格都占位，数到了不挪位（1214A）
+    expect(await 文字(page, ".ant-pagination-total-text")).toMatch(/^共\s*位客户$/); // 数没到：页脚数格占位，数到了不挪位（1214A；1218 别线行不出，没有「其中…别线」半句）
     await 到(page);
     await page.locator(".ant-pagination-total-text", { hasText: "1,234" }).waitFor();
     expect((await 可见页码()).length).toBeGreaterThan(3);
@@ -131,7 +128,7 @@ it("换池 / 换入池方式（总键变、池键没变）：四个池的数留�
     await page.locator(".pool-head-n", { hasText: "12,652" }).waitFor();
     // 换池：总键变、池键没变、新的数还没到
     await 重画(page, { 池: "p1", 总: "t2" });
-    await page.locator(".pool-line-split .pool-n-wait").first().waitFor();
+    await page.locator(".ant-pagination .pool-pg-wait").first().waitFor();
     expect(await 文字(page, ".pool-pools")).toContain("线索池 10,000");
     expect(await 文字(page, ".pool-head-n")).toContain("12,652");
     expect(await page.locator(".pool-pools .pool-seg .pool-n-wait").count(), "四个池的数不空").toBe(0);
@@ -139,10 +136,10 @@ it("换池 / 换入池方式（总键变、池键没变）：四个池的数留�
     expect(await page.locator(".ant-pagination:has(.pool-pg-wait)").count()).toBe(1);
     // 换排序 / 保存后刷新（两把键都没变、新的数还没到）：什么都不空
     await 到(page);
-    await page.locator(".pool-line-split .pool-n-wait").first().waitFor({ state: "detached" });
+    await page.locator(".ant-pagination .pool-pg-wait").first().waitFor({ state: "detached" });
     await 重画(page, { 池: "p1", 总: "t2" });
     expect(await page.locator(".pool-n-wait").count()).toBe(0);
-    expect(await 文字(page, ".pool-line-split")).toContain("1,200");
+    expect(await 文字(page, ".ant-pagination-total-text")).toContain("1,234");
     // 换关键词（池键变）：池子上的数也回到空格
     await 重画(page, { 池: "p2", 总: "t3" });
     await page.locator(".pool-pools .pool-n-wait").first().waitFor();

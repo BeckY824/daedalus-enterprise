@@ -24,9 +24,12 @@ const 读 = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "ut
 
 describe("P2-3 项目资料「合同与财务」按空和必填折叠", () => {
   it("折叠由纯函数决定，页面按它切换展开", () => {
+    // 1217A-179：「合同与财务」那组的行搬进 ProjectAmountCard.tsx（总览卡开着 / 关着共用），折叠判断仍由详情页算好传进去
     const s = 读("src/app/(app)/projects/[id]/ProjectDetail.tsx");
     expect(s).toMatch(/折叠合同与财务\(\{/);
-    expect(s).toMatch(/\{!p\.钱不给 && \(!折钱 \|\| 钱展开\) && \(<>/);
-    expect(s).toMatch(/data-testid="proj-money-fold"/);
+    const 卡 = 读("src/app/(app)/projects/[id]/ProjectAmountCard.tsx");
+    expect(卡).toMatch(/\{\(!折钱 \|\| 钱展开\) && \(<>/);
+    expect(卡).toMatch(/if \(!p\.企业版 \|\| !钱 \|\| p\.钱不给\) return null;/);
+    expect(卡).toMatch(/data-testid="proj-money-fold"/);
   });
 });

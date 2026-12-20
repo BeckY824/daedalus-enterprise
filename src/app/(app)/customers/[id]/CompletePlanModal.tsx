@@ -18,7 +18,7 @@ import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSe
 import { 对得上的方式 } from "@/lib/follow-method";
 import { useBusiness } from "@/lib/business-client";
 import { 外贸精简 } from "@/lib/business-config";
-import { hasVisibleText } from "@/lib/form-validation";
+import { hasVisibleText, 没填好话, 是没填好话 } from "@/lib/form-validation";
 import { saveFollowUp, 撤销记一笔, 沟通可选项目, 读同客户上一条 } from "./actions";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
@@ -230,7 +230,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
       set试过(true);
       const 第一处 = 错们.find(([, 话]) => 话)![0];
       window.setTimeout(() => document.querySelector<HTMLElement>(`.done-plan [data-fk="${第一处}"] :is(textarea, input:not([type=hidden]))`)?.focus(), 0);
-      return { ok: false, error: "有几项没填好，看标红的" };
+      return { ok: false, error: 没填好话 };
     }
     if (要选项目 && !项目) return { ok: false, error: "请选一个关联项目" };
     if (!可存) return { ok: false, error: "先写一句这次聊了什么" };
@@ -257,7 +257,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
       // 客户三态（C12）：这条不算有效沟通时给一句轻提示（照常保存，不拦）
       // 顺带把名下项目按必填推了一格：和短沟通那句一起说（不悄悄推，11-20）
       const 短 = [短沟通话of(r), 自动推进话of(r)].filter(Boolean).join("；") || undefined;
-      提醒未计入(r);
+      提醒未计入(r, undefined, 内容);
       if (短) set短话(短);
       守.存好了();
       set已存(true);
@@ -291,7 +291,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
             </Button>
           )}
           <span ref={保存键}>
-            <SaveButton 做={保存} disabled={项目们 === undefined} 已保存="已完成" 成了={交出去}>
+            <SaveButton 做={保存} disabled={项目们 === undefined} 已保存="已完成" 原因在别处={是没填好话} 成了={交出去}>
               {只完成 ? "完成计划" : "保存并完成"}
             </SaveButton>
           </span>

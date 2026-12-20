@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
  */
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
+import { 带号码出口 } from "./tool-context";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名, 原因名列多少 } from "./project-tools";
@@ -87,7 +88,7 @@ export function 换成项目(c: { name: string; args: Record<string, unknown> })
 export function 页面说法换成项目(s: string): string {
   return s.replace(/list_leads/g, "list_projects（phase=线索）");
 }
-import { SCHEMAS } from "./schemas";
+import { SCHEMAS } from "./schemas"; import { 操作步骤表 } from "./howto";
 import { 查询表 } from "./query";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
 import { 认意图, type 命中结果, type 页面范围 } from "./intents";
@@ -96,7 +97,6 @@ import type { Emit } from "../ai-steps";
 import type { BriefRecord } from "../ai-draft";
 import type { BusinessConfig } from "../business-config";
 import { dayjs, 现在带周几 } from "../utils";
-import { 号码脱敏器 } from "../enterprise/phone-mask";
 import { 权限组织 } from "../enterprise/org";
 import { AI范围注, 补范围注, 本轮范围注 } from "../enterprise/coach-scope";
 import { 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "../enterprise/permissions";
@@ -467,7 +467,7 @@ ${proposalVocab(b)}
 ${工作方式}
 规则：
 ${写不了 ? 只读规则(写不了) : 出卡规则}
-${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所有数字、清单都只是这个范围的；凡是回答客户 / 项目的数量、金额、清单（含汇总问句），都在回答里注明「仅限你负责范围内」，不要说成全公司的数。\n` : ""}- **问到某个人（他是谁、他的电话、他的联系方式）：用 find_person，名字原样传。** 它把客户、渠道、联系人、线索、同事五张表一起找——人不知道也不该关心这个人在系统里被登记成了哪一种。**不要自己截短名字**（「李老师」就传「李老师」）。他的名字出现在「当前所在页面」名单里时，用那一页指定的工具更快，但 find_person 永远是安全的那条路
+${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所有数字、清单都只是这个范围的；凡是回答客户 / 项目的数量、金额、清单（含汇总问句），都在回答里注明「仅限你负责范围内」，不要说成全公司的数。\n` : ""}${只用项目 ? 操作步骤表 + "\n" : ""}- **问到某个人（他是谁、他的电话、他的联系方式）：用 find_person，名字原样传。** 它把客户、渠道、联系人、线索、同事五张表一起找——人不知道也不该关心这个人在系统里被登记成了哪一种。**不要自己截短名字**（「李老师」就传「李老师」）。他的名字出现在「当前所在页面」名单里时，用那一页指定的工具更快，但 find_person 永远是安全的那条路
 - **只给了一个号码，或问某个号码 / 某个人 / 某家公司在不在系统里、归谁在跟（查重、查归属）：也用 find_person，原样传**（空格、横杠、+86 不用去，给一段也行）。它会比联系人和联系人的其他号码，找不到时自己退一步模糊找；回话写着怎么找到的，模糊找到的要列出来让用户认
 - 确定是客户、还要看他的跟进时间线时，用 find_person 给的 id 调 get_customer；同名多位时不要猜，直接 final 并在回答里说清楚有哪几位
 - 按条件筛一批客户（某个学校 / 状态 / 我负责的）才用 search_customers——那是「找一批」，不是「找一个人」
@@ -552,7 +552,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = { userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 号: await 号码脱敏器(), 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 };
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();

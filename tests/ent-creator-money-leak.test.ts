@@ -63,7 +63,7 @@ let 渠运: 人, 市管: 人, 甲: 人, 乙: 人, 销售管理: 人, 总管: 人
 let K1: string, K2: string, K3: string;
 let P1: string, P2: string, P3: string, P4: string, P5: string;
 let 虚线上级: 人, 条线总管理: 人, 只读管理员: 人, 丁: 人;
-let K4: string, K5: string, P6: string, P7: string, P8: string;
+let K6: string, P9: string, K4: string, K5: string, P6: string, P7: string, P8: string;
 /** 固定时钟：开票那一刻比转让晚，用来证明「最近」不是开票那刻（相对注入基准，不写日历日期） */
 const 基准 = new Date(1_750_000_000_000); // 固定毫秒数，不写日历日期
 
@@ -124,6 +124,14 @@ beforeAll(async () => {
   P7 = await 项("渠运建丁负责", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
   P8 = await 项("公海里的项目", K5, 丁.id, 渠运.id, 钱.预计, 钱.合同);
   await prisma.project.update({ where: { id: P8 }, data: { pooledAt: 基准, poolPrevOwnerId: 丁.id } });
+  // 总管建的客户、丁的项目放回公海：渠运不是创建人，走「不是市场创建全看」那支，公海项目金额遮
+  K6 = await 客("总管建的公海客户", 丁.id, 总管.id);
+  await prisma.customer.update({ where: { id: K6 }, data: { bizLine: "内贸" } });
+  await prisma.customerPool.create({ data: { customerId: K6 } });
+  P9 = await 项("公海里别人建的", K6, 丁.id, 总管.id, 钱.预计, 钱.合同);
+  await prisma.project.update({ where: { id: P9 }, data: { pooledAt: 基准, poolPrevOwnerId: 丁.id } });
+  await prisma.projectNodeLog.create({ data: { projectId: P9, userId: 总管.id, kind: "transfer", fromOwnerId: 丁.id, toOwnerId: 丁.id, toPhase: "订单", toNode: "生产备货", reason: "放回", at: 基准 } });
+  await 开票痕(P9, 丁.id, 钱.开票, 基准);
   忘掉企业版范围();
 });
 afterAll(async () => { vi.unstubAllEnvs(); invalidateSettingsCache(); await prisma.$disconnect(); });
@@ -276,6 +284,16 @@ describe("入口小方框（历史变更摘要）：开票那一支只数钱可�
     const 摘要 = await 入口摘要(谁(), K4);
     expect(摘要.项目).toBe(3);
     expect(摘要.最近).toBe(new Date(基准.getTime() + 120 * 60_000).toISOString());
+  });
+});
+
+describe("入口小方框：金额遮的公海项目也不数开票类记录", () => {
+  it("渠道运营看别人建的客户里金额遮的公海项目：入口数 = 弹窗各节相加（不含开票类）", async () => {
+    const 摘要 = await 入口摘要(渠运, K6);
+    const 们 = await 以(渠运, () => 读项目历史们(K6, P9));
+    if (!们.ok) throw new Error("读项目历史们");
+    expect(摘要.项目).toBe(们.项目们.reduce((a, p) => a + p.条数, 0));
+    expect(摘要.项目).toBe(1);
   });
 });
 

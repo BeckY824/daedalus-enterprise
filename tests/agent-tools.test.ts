@@ -464,9 +464,9 @@ describe("get_my_plans：计划和待办是两张表，得一起给", () => {
 describe("list_users：团队名单", () => {
   it("一个客户都还没有的人也要列出来——和当初「没带来客户的渠道」是同一个坑", async () => {
     await prisma.user.create({ data: { email: "xin", name: "新来的", title: "销售", role: "SALES", password: "x" } });
-    const d = (await 用("list_users").run({}, ctx())).data as { 姓名: string; 负责客户: number }[];
+    const d = (await 用("list_users").run({}, ctx())).data as { 姓名: string; 你看得到的负责客户数: number }[];
     expect(d.map((u) => u.姓名).sort()).toEqual(["新来的", "甲"].sort());
-    expect(d.find((u) => u.姓名 === "新来的")!.负责客户).toBe(0);
+    expect(d.find((u) => u.姓名 === "新来的")!.你看得到的负责客户数).toBe(0);
   });
 
   it("带出岗位、角色、手上多少客户、负责几个渠道", async () => {
@@ -474,8 +474,16 @@ describe("list_users：团队名单", () => {
       data: { name: "张三", phone: "13800000024", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 我.id },
     });
     await prisma.channel.create({ data: { name: "小红", channelOwnerId: 我.id } });
-    const [甲] = (await 用("list_users").run({}, ctx())).data as { 姓名: string; 岗位: string; 角色: string; 负责客户: number; 负责渠道: number }[];
-    expect(甲).toMatchObject({ 姓名: "甲", 岗位: "销售", 角色: "销售", 负责客户: 1, 负责渠道: 1 });
+    const [甲] = (await 用("list_users").run({}, ctx())).data as { 姓名: string; 岗位: string; 角色: string; 你看得到的负责客户数: number; 负责渠道: number }[];
+    expect(甲).toMatchObject({ 姓名: "甲", 岗位: "销售", 角色: "销售", 你看得到的负责客户数: 1, 负责渠道: 1 });
+  });
+
+  it("看得全的人：0 就是真 0，照旧给 0，不加「看不到」说明", async () => {
+    await prisma.user.create({ data: { email: "xin2", name: "没客户的", title: "销售", role: "SALES", password: "x" } });
+    const d = (await 用("list_users").run({}, ctx())).data as Record<string, unknown>[];
+    const 行 = d.find((u) => u.姓名 === "没客户的")!;
+    expect(行.你看得到的负责客户数).toBe(0);
+    expect(行.客户数说明).toBeUndefined();
   });
 
   it("默认不列已停用的，要看得显式要", async () => {
@@ -484,7 +492,7 @@ describe("list_users：团队名单", () => {
     const 全部 = (await 用("list_users").run({ includeInactive: true }, ctx())).data as { 状态: string }[];
     expect(默认.length).toBe(1);
     expect(全部.length).toBe(2);
-    expect(全部.find((u) => u.状态 === "已停用")).toBeTruthy();
+    expect(全部.find((u) => u.状态.startsWith("已停用"))).toBeTruthy();
   });
 });
 

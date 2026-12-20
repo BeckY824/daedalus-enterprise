@@ -9,8 +9,9 @@
  * 写前必须整库备份（拷 crm.db 连同 -wal / -shm，或 sqlite3 .backup）；回滚 = 还原这份备份，或按 AuditLog 的 detail「旧」整行回写（批次前缀可筛出本批）。
  * **只写副本 / 测试库**：正式库写入另走流程（先报 Even 再写）。
  * 用法（代码副本根目录）：
- *   npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --dry-run --basis E-1111 --操作人 <userId>      （--dry 同义）空跑：出 旧值 × 新值 计数表 + 意外值，一行不写
- *   CONFIRM=yes npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --write --expect <总条数> --basis E-1111 --操作人 <userId>
+ *   npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --dry-run --basis E-1111 --操作人 <userId> --ids-out <清单.json>  （--dry 同义）空跑：出 旧值 × 新值 计数表 + 意外值，并把将改的客户 ID 落成清单，一行不写
+ *   CONFIRM=yes npx tsx scripts/ent-t0304-customer-assignway.ts <crm.db> --write --expect <总条数> --ids-from <空跑的清单.json> --basis E-1111 --操作人 <userId>
+ * --ids-from（T-0581）：写时必带，事务里把真正改到的客户 ID 集合和空跑清单逐个比对，多一个少一个都整批回滚、报出差异的 ID（只比条数会漏「一进一出」）。
  * --expect：写时必带，照抄空跑的「写入时带：--expect N」；事务里重算的数不一致整批不写、退出码 1。分段写（每段 ≤500 个客户）、整批一个事务。
  * 可以重复跑：转完的值已是五值，再跑 0 条。输出只写计数，不写客户名、号码。
  * 服务器上（没有 tsx）：本机先打成 cjs 再 scp：
@@ -19,6 +20,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { randomBytes } from "node:crypto";
 import * as 前缀件 from "./ent-batch-audit-prefix";
+import * as 差分件 from "./ent-batch-dry-diff";
 import { 旧分配方式转五值, 出公海归您叫法 } from "../src/lib/enterprise/dict-kinds";
 
 const 脚本 = "ent-t0304-customer-assignway.ts";
@@ -27,10 +29,10 @@ const 五值 = ["指定分配", "自动分配", "公海捞取", "暂不分配", 
 const 段大小 = 500;
 const 非自持 = "非自持";
 
-前缀件.核参数(process.argv.slice(2), ["--dry-run", "--dry", "--write"], ["--basis", "--操作人", "--expect"]);
+前缀件.核参数(process.argv.slice(2), ["--dry-run", "--dry", "--write"], ["--basis", "--操作人", "--expect", "--ids-out", "--ids-from"]);
 const argv = process.argv.slice(2);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
-const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--basis", "--操作人", "--expect"].includes(argv[i - 1])));
+const 库路径 = argv.find((a, i) => !a.startsWith("--") && !(i > 0 && ["--basis", "--操作人", "--expect", "--ids-out", "--ids-from"].includes(argv[i - 1])));
 const 写 = argv.includes("--write");
 const 空跑 = argv.includes("--dry-run") || argv.includes("--dry");
 if (!库路径 || 写 === 空跑) {
@@ -42,6 +44,8 @@ const 期望参 = 取("--expect");
 if (期望参 != null && !/^\d+$/.test(期望参)) { console.error("--expect 要写成总条数（空跑汇总里照抄）"); process.exit(2); }
 if (写 && 期望参 == null) { console.error("写库要带 --expect <总条数>（先空跑，照抄汇总）"); process.exit(2); }
 const 依据号 = 前缀件.取依据(argv);
+const 清单出 = 写 ? undefined : 差分件.取清单路径(argv, "--ids-out");
+const 清单入 = 写 ? 差分件.取清单路径(argv, "--ids-from") : undefined;
 const 操作人id = 前缀件.取操作人(argv);
 
 const 打开 = DatabaseSync as unknown as new (路径: string, 选项: { readOnly: boolean }) => DatabaseSync;
@@ -95,7 +99,8 @@ function 算计划(): 计划 {
   return p;
 }
 
-function 写入(p: 计划) {
+function 写入(p: 计划): string[] {
+  const 写到: string[] = [];
   const 写日志 = db.prepare('INSERT INTO "AuditLog" (id, at, userId, userName, action, entity, entityId, summary, detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
   const 改 = db.prepare(`UPDATE "Customer" SET "assignWay" = ? WHERE id = ? AND "assignWay" = ?`);
   let 序 = 0;
@@ -103,11 +108,13 @@ function 写入(p: 计划) {
     for (const x of p.改.slice(i, i + 段大小)) {
       const r = 改.run(x.新, x.id, x.旧) as { changes: number | bigint };
       if (Number(r.changes) !== 1) throw new Error(`Customer ${x.id} 改不到`);
+      写到.push(x.id);
       写日志.run(`c${现在.toString(36)}${(序++).toString(36).padStart(6, "0")}${randomBytes(8).toString("hex")}`, 现在, OP!.id, OP!.name, "update", "Customer", x.id,
         前缀件.加前缀(批次, 依据号, `[${件名}] 分配方式 ${x.旧} → ${x.新}`),
         JSON.stringify(前缀件.加键({ 脚本, 批次, 表: "Customer", 依据: 依据号, 操作: "update", 因: x.因, 旧: { assignWay: x.旧 }, 新: { assignWay: x.新 } }, 批次, 依据号, { Customer: x.id })));
     }
   }
+  return 写到;
 }
 
 const 说 = (s: string) => console.log(s);
@@ -115,13 +122,16 @@ const 说 = (s: string) => console.log(s);
 let P: 计划;
 if (!写) {
   P = 算计划();
+  const 清单 = 差分件.写ID清单(清单出!, { 脚本, 批次, 依据: 依据号, 生成于: 现在 }, P.改.map((x) => x.id));
+  说(`将改的客户 ID 清单（${清单.条数} 条）已写到 ${清单出}；真写时带 --ids-from 它`);
 } else {
   db.exec("BEGIN IMMEDIATE");
   try {
     P = 算计划();
     const 期望 = 期望参!;
     if (String(P.改.length) !== 期望) throw new Error(`--expect ${期望} 和算出来的 ${P.改.length} 不一致（空跑之后库又变了？）整批不写`);
-    写入(P);
+    const 写到 = 写入(P);
+    差分件.核对清单或抛(清单入!, 脚本, 写到);
     const 日志 = 前缀件.核本批(db, 批次, 依据号, 现在);
     if (日志.错 !== 0) throw new Error(`本批日志前缀 / 键不对 ${日志.错} 条`);
     db.exec("COMMIT");
@@ -137,6 +147,6 @@ for (const [k, n] of [...表].sort()) 说(`${k}\t${n}`);
 for (const [v, n] of [...P!.意外].sort()) 说(`意外值（不动）\t${v}\t${n}`);
 const 意外合 = [...P!.意外.values()].reduce((a, b) => a + b, 0);
 说(`汇总：改 ${P!.改.length} 条；空值不动 ${P!.空}；已是五值不动 ${P!.已五值}；意外值不动 ${意外合}（${P!.意外.size} 种）`);
-if (!写) 说(`写入时带：--expect ${P!.改.length}`);
+if (!写) 说(`写入时带：--expect ${P!.改.length} --ids-from ${清单出}`);
 说(写 ? `已写，批次 ${批次}；AuditLog 的 detail「旧」记着改前值，要恢复照它回写` : "空跑结束，一行没写");
 db.close();

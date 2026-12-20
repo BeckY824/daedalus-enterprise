@@ -12,12 +12,13 @@
  */
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
-import { 未计入原因们 } from "./meaningless-dup";
+import { 沟通标记们, 标记字段 } from "./follow-marks";
 import { 沟通附件们 } from "@/lib/attachments";
 import { 附件带删权 } from "./follow-attach-del";
 import { prisma, defaultClient } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
-import { 看全部, 客户读条件, 项目读条件, 仅创建人看得到的 } from "@/lib/team-scope";
+import { 看全部, 客户读条件, 项目读条件, 现在的限定 } from "@/lib/team-scope";
+import { 仅创建或市管 as 仅创建或市管库 } from "./market-built-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
 import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
@@ -250,6 +251,13 @@ export async function 客户页可见项目ids(me: { id: string; role?: string }
 }
 
 /** 客户列表「最近跟进」那一句最多给多少字（列里一行省略，悬停看全文） */
+/** 只给本人记的那批：创建人只读的 + 只因市场下级建过项目才看得到的（T-0527）；不挂项目的老沟通也一样不露 */
+const 仅创建或市管 = (ids: readonly string[]) => 仅创建或市管库(defaultClient, ids);
+/** 这个请求里「只给本人记的」客户全集（创建人只读 ∪ 只因市场下级建过项目才看得到）：跨客户那一道按它挡 */
+const 仅本人记的全集 = async () => {
+  const x = await 现在的限定(defaultClient);
+  return new Set<string>([...(x.创建人客户?.仅 ?? []), ...(x.市管建仅 ?? [])]);
+};
 export const 一句字数 = 300;
 
 /**
@@ -281,7 +289,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const 今 = Date.now();
   const 全 = await 看全部(() => prisma.followUp.findMany(取法));
   // 只因创建人身份看得到的客户（E-602 / E-613）：最近那一句是别人记的就不给（只留 lastFollowAt 时间），本人记的给，同市场那条（P-看-20）
-  const 仅创建 = await 仅创建人看得到的(defaultClient, [...new Set(全.map((f) => f.customerId))]);
+  const 仅创建 = await 仅创建或市管(全.map((f) => f.customerId));
   const 最近 = new Map<string, (typeof 全)[number]>();
   // 同号再次录入的系统留痕不续最近跟进（same-number-mark.ts），句子也跳过它，和 lastFollowAt 对得上；读回来再滤，不改句子（计划钉在 perf-85k-indexes）
   for (const f of 全) if (f.occurredAt.getTime() <= 今 && !是同号留痕(f.title) && !最近.has(f.customerId)) 最近.set(f.customerId, f);
@@ -354,6 +362,11 @@ export async function 客户跟进可见条件(me: { id: string; role?: string }
   if (!(await 企业版只用项目())) return null;
   const 市场全看 = await 是市场创建全看客户(me.id, customerId);
   const 非导入ids = 市场全看 ? await 客户非导入跟进ids(customerId) : [];
+  // 只给本人记的客户（创建人只读 E-602、只因市场下级建过项目才看得到 T-0527）：同 汇总一页，只剩本人记的，市场创建全看的非导入那段照 OR 上去
+  if ((await 仅创建或市管([customerId])).size > 0) {
+    const 本人: Prisma.FollowUpWhereInput = { ownerId: me.id };
+    return 非导入ids.length ? { OR: [非导入条件(非导入ids), 本人] } : 本人;
+  }
   const [项目们, 删了的] = await Promise.all([
     汇总的项目(me, customerId, 可见),
     看全部(() => 看已删(() => prisma.project.findMany({ where: { customerId, deletedAt: { not: null } }, select: { id: true }, take: 项目上限 }))),
@@ -389,7 +402,8 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
   // 总管理、系统管理员：项目读、客户读都没限定、没有要回避的 → 不加任何过滤（调用方按 null = 不滤处理）
   // 市场成员看已分给销售的沟通（P-看-20）：已分出去的项目上的不给，AI 跨客户搜沟通同一道
   const 被遮 = await 被遮沟通条件宽(me.id);
-  if (!项目读 && !客户读 && !回避 && !被遮) return null;
+  const 仅 = await 仅本人记的全集();
+  if (!项目读 && !客户读 && !回避 && !被遮 && !仅.size) return null;
   const 看得到的项目: Prisma.ProjectWhereInput = { AND: [
     ...(项目读 ? [项目读 as Prisma.ProjectWhereInput] : []),
     { OR: [{ customer: { AND: [...(客户读 ? [客户读 as Prisma.CustomerWhereInput] : []), { deletedAt: null }] } }, { pooledAt: null, ownerId: me.id }] },
@@ -402,7 +416,11 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
     // 本人售后回访也过公海回避（C-01，同单客户版：项目进公海、我是原负责人时整段不给）
     { ownerId: me.id, afterSale: true, projectNode: 回避 ? { project: 回避 } : { isNot: null } },
   ] };
-  const 基线 = 被遮 ? { AND: [可见, { NOT: 被遮 }] } : 可见;
+  // 只给本人记的客户：这些客户名下只剩本人记的（不挂项目的老沟通、别人挂在项目上的都不给）；集合按 400 一片切
+  const 仅段们: Prisma.FollowUpWhereInput[] = [];
+  for (const 段 of 分片([...仅], 400)) 仅段们.push({ customerId: { in: 段 } });
+  const 只本人: Prisma.FollowUpWhereInput | null = 仅.size ? { OR: [{ ownerId: me.id }, { NOT: { OR: 仅段们 } }] } : null;
+  const 基线 = { AND: [可见, ...(被遮 ? [{ NOT: 被遮 }] : []), ...(只本人 ? [只本人] : [])] };
   const 创建人们 = await 市场可全看创建人们(me.id);
   if (!创建人们) return 基线;
   const 非导入ids = await 创建人们客户非导入跟进ids([...创建人们]);
@@ -417,7 +435,7 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
-  const 仅创建 = (await 仅创建人看得到的(defaultClient, [customerId])).size > 0;
+  const 仅创建 = (await 仅创建或市管([customerId])).size > 0;
   const 市场全看 = 我 ? await 是市场创建全看客户(我.id, customerId) : false;
   if (仅创建 && !我) return { rows: [], hasMore: false };
   const 非导入ids = 市场全看 ? await 客户非导入跟进ids(customerId) : [];
@@ -515,11 +533,11 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
   const 现在 = new Date();
   const 限时候选 = 本人售后 ? 页.filter((f) => 是本人售后(f) && 要挂项目的类型(f.type) && 本人限时可改of(本人售后.me, f, 现在)) : [];
   const 删权组织 = 挂项目的.length ? await 权限组织() : null;
-  const [改过的, 附件表, 系统的, 未计入] = await Promise.all([
+  const [改过的, 附件表, 系统的, 标] = await Promise.all([
     改过的沟通们(页.map((f) => f.id)),
     挂项目的.length ? 沟通附件们(prisma, 挂项目的) : Promise.resolve(new Map<string, 附件[]>()),
     限时候选.length ? 系统记的沟通们(限时候选) : Promise.resolve(new Set<string>()),
-    未计入原因们(页.map((f) => f.id)),
+    沟通标记们(页),
   ]);
   const 可改到 = new Map(限时候选.filter((f) => !系统的.has(f.id)).map((f) => [f.id, 本人可改到(f.createdAt).toISOString()]));
   return {
@@ -532,7 +550,7 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
       const 本人 = 是本人售后(f);
       return {
         ...行, opportunity: f.customerId === customerId ? 行.opportunity : null, 项目: pid ? { id: pid, 名: 项目们.get(pid) ?? 本人们.get(pid) ?? "" } : null,
-        ...(改过的.has(f.id) ? { 已修改: true } : {}), ...(未计入.has(f.id) ? { 未计入: 未计入.get(f.id) } : {}), ...(附?.length ? { 附件: 附 } : {}),
+        ...(改过的.has(f.id) ? { 已修改: true } : {}), ...标记字段(标, f.id), ...(附?.length ? { 附件: 附 } : {}),
         ...(本人 ? { 本人售后: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
       };
     }),

@@ -1,5 +1,6 @@
 "use client";
 
+import { 批开始, 批结束 } from "@/lib/not-counted-dialog";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "antd";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
@@ -38,6 +39,7 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   const b = useBusiness();
   /** 上一次「确认」里没写进去的项数：清单头下面就地说一句 */
   const [没写, set没写] = useState(0);
+  const [跳过, set跳过] = useState(0);
   const { 曲线, 时长 } = useMotionTheme();
   const 字段表 = 可改字段表(b);
   const 记号 = useCallback((p: Proposal) => `${记号前缀}:${p.id}`, [记号前缀]);
@@ -68,7 +70,8 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
   /* 同一位客户的卡一起换（T-0411）：换人状态收成一份（lib/swap-state），这里只发事件、读状态 */
   const 库 = useSwapStore(useMemo(() => proposals.map((p) => ({ id: p.id, kind: p.kind, customerId: p.customerId, 写: 建议结果(记号(p)) ?? undefined })), [proposals, 记号]));
   const { 状态: 换状态 } = 库;
-  const 批 = useMemo(() => ({ 交句柄, 同换: 库 }), [交句柄, 库]);
+  const 已占客户 = useRef(new Set<string>());
+  const 批 = useMemo(() => ({ 交句柄, 同换: 库, 已占客户 }), [交句柄, 库]);
   const 收况 = useCallback((id: string, 况: 卡况) => {
     set况们((m) => ({ ...m, [id]: 况 }));
     报Ref.current?.(id, 况);
@@ -88,15 +91,19 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
     if (!能确认) return;
     const 这批 = 选中.slice();
     set忙("写入");
+    批开始(); // 这批里不算有效的沟通攒着，写完一起弹一次（T-0460）
     /** 按 提交() 的返回值认失败的那几张：渲染时的状态这会儿还没更新，靠不住 */
     const 败: string[] = [];
+    const 跳: string[] = []; // 人在卡上取消了（如终止确认点「再想想」）：不算没写进去
     try {
       // 逐张、按顺序：每张走它自己的 applyProposal，服务端每张各判一次权限
       for (const p of 这批) {
         const h = 句柄们.current.get(p.id);
         let 成 = false;
         try {
-          成 = !!h && (await h.提交());
+          const 果 = h ? await h.提交() : false;
+          if (果 === "跳过") { 跳.push(p.id); continue; }
+          成 = !!果;
         } catch {
           成 = false; // 卡片自己已经接住并写了原因；这里兜底，后面的卡照样往下走
         }
@@ -104,11 +111,13 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       }
     } finally {
       set忙(null);
+      批结束();
     }
     // 没勾的不动：留着待确认，人可以接着勾、接着确认；只有点「全部忽略」才算忽略
-    set展开(new Set(败));
+    set展开(new Set([...败, ...跳]));
     // 没写进去的几项：清单头下面就地写一句，原因各写在卡上（原型 g.notice：不弹顶部提示）
     set没写(败.length);
+    set跳过(跳.length);
   }
 
   async function 撤销() {
@@ -177,6 +186,11 @@ export default function ProposalBatch({ proposals, 记号前缀, 报, 对话截�
       {没写 > 0 && 有待 && (
         <div className="prop-err" role="alert">
           {没写} 项没写进去，原因写在卡上
+        </div>
+      )}
+      {跳过 > 0 && 有待 && (
+        <div className="prop-err" role="status">
+          {跳过} 项已跳过（取消了终止，没写）
         </div>
       )}
       {proposals.map((p, i) => {

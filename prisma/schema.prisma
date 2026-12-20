@@ -286,6 +286,9 @@ model Customer {
   @@index([referrerCustomerId, deletedAt, createdAt])
   /// 记录页窄名单不限定的人「最近 50 位」（迁移 143）：裸 SQL 顺它倒着走、凑够 50 位就停。不能 deletedAt 打头（会把搜索、id IN、按负责人筛带歪，见迁移 138 的注）
   @@index([lastFollowAt, createdAt, id])
+  /// 疑似重复名键缓存的指纹 max(updatedAt) 和增量 updatedAt >= ?（迁移 20261220100000，1220A T-0453）：没有它每次进客户详情都整表扫一遍（正式库副本 8.6 万客户 指纹 18 → 12 ms、增量 6 → 0 ms），记跟进 / 改客户后增量那句又扫一遍。
+  /// 不建 (deletedAt, name)：带统计表的正式库会优先挑它，拖慢别的 deletedAt IS NULL 查询（见 tests/ent-1220a-tailfast-plan.test.ts）
+  @@index([updatedAt])
 }
 
 /// 签约记录。同一学员可多次签约（续费、补课），便于按月/季/年复盘
@@ -748,6 +751,8 @@ model FollowUp {
   firstValid  EntFollowUpFirstValid?
   /// E-843 / E-848 保存时固化的「算不算首条有效沟通」状态条（迁移 20261204110000）。见 EntFollowJudgeNote
   judgeNote   EntFollowJudgeNote?
+  /// T-0532 凑字 / 敷衍的 AI 语义复核结论（迁移 20261217020000）。见 EntFollowAiJudge
+  aiJudge     EntFollowAiJudge?
   /// 企业版有效沟通二期：24 小时内和自己上一条一字不差的标记（迁移 197）。见 EntFollowUpDup
   dup         EntFollowUpDup?
   /// 企业版有效沟通二期：这条沟通不算有效沟通的标记（迁移 198，统计分列用）。见 EntFollowUpInvalid
@@ -1111,6 +1116,8 @@ model Project {
   trackingNo           String?
   /// 预计成交日期（企业版）：这个项目预计哪天签。老数据从客户的 expectedSignAt 搬过来，只搬客户名下只有一个进行中项目的，见 lib/project/expected-deal.ts
   expectedDealAt       DateTime?
+  /// 签约日期（企业版，188）：北京日、存当天 00:00 北京时刻，可空。业绩 / 业绩榜 / 数据页签约 / 首页赢单 / 渠道成交额「这一单算哪天」= 它，没填退回第一次进订单那天（lib/project/sign-date.ts 唯一出口）；推进到订单时必填
+  signDate             DateTime?
   /// 项目来源（企业版，迁移 077）：这个项目是哪个渠道带来的，存渠道 id，界面写渠道全称。
   /// 客户来源（Customer.channelId）记第一次的渠道、不再改；每个项目各记各的。新建项目时默认带客户来源、建档时可另选；建好有值就锁（不能换、不能清空），空着的可补一次（P-删-03）。
   /// 渠道统计按它算；老项目没填的退回去用客户来源（lib/enterprise/channel-stats.ts 项目算哪个渠道）
@@ -1231,8 +1238,10 @@ model Project {
   entPayments   EntProjectPayment[]
   /// 多份合同（金额第二刀 A 单）：项目随删随级联；开关关着时不读，见 lib/project/contracts-db.ts
   entContracts  EntProjectContract[]
+  fxRows        EntProjectFx[]
   /// 发票（金额第二刀 A 单）
   entInvoices   EntProjectInvoice[]
+  feeValues     EntProjectFeeValue[]
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
@@ -1667,7 +1676,7 @@ model EntMember {
   bizRole         String   @default("sales")
   /// 业务线：内贸 / 外贸；null = 两边都做（线索分配用）
   line            String?
-  /// 直属上级（显式指定）。空着 = 同部门、再往上级部门找销售管理（lib/enterprise/org.ts 的 直属上级of）
+  /// 直属上级（显式指定）。空着 = 没有直属上级（直属上级of 不按部门往上找，下级部门里没填上级的人不算谁的下属）
   managerId       String?
   /// 虚线上级：只能看，不能改、不能转
   dottedManagerId String?
@@ -1706,9 +1715,13 @@ model EntLeadAssign {
   counted    Boolean  @default(true)
   /// YYYY-MM（业务钟：企业版北京时间），按月清零就是只数本月这一格
   month      String
+  /// 分配那一刻的时段：日常 / 夜间 / 休息日（lib/enterprise/assign-slot.ts，分配时记下、不事后按日历推）。
+  /// 非日常的条数占额度、不占轮次：排序时日常不数它们。迁移前的老行默认日常
+  slot       String   @default("日常")
   createdAt  DateTime @default(now())
 
   @@index([toUserId, month])
+  @@index([toUserId, counted, slot, createdAt])
   @@index([fromUserId])
   @@index([leadId])
   @@index([projectId])
@@ -2001,6 +2014,61 @@ model EntProjectInvoice {
 
   @@index([projectId])
   @@index([invoiceNo])
+}
+
+/// 赢单日汇率（1217A-191，Even E-1157 / E-1149 / E-1146）：项目进订单那天按币种取一次，一个项目一个币种一行；合同金额、结算金额折人民币用它。回款汇率是另一套（按款到日），两套不混。
+/// rate 空 = 没取到 / 没录（汇率没录，不进合计）；source = auto 自动取 | manual 财务录；confirmedAt 有值 = 财务已确认并锁定（改走撤销结算确认，系统管理员）。随「回款汇率」开关，关着不读不写。
+model EntProjectFx {
+  id            String    @id @default(cuid())
+  projectId     String
+  project       Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  currency      String
+  /// 1 单位外币折多少人民币
+  rate          Float?
+  /// 进订单那天（北京日 YYYY-MM-DD，请求日）
+  day           String
+  /// 实际取到的那天（周末假日往前回退时和 day 不同）
+  rateDay       String?
+  source        String    @default("auto")
+  /// 手录 / 覆盖自动取到的值时必填的原因；只确认自动取到的不填
+  manualReason  String?
+  confirmedById String?
+  confirmedAt   DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@unique([projectId, currency])
+}
+
+/// 自定义费用字段定义（可开票算法，1217A-187，迁移 20261216010000）：名称、顺序、启停、谁能填 / 谁能看。只增表，停用不删（历史值照旧能看）
+model EntCustomFeeField {
+  id        String   @id @default(cuid())
+  name      String
+  sortOrder Int      @default(0)
+  enabled   Boolean  @default(true)
+  /// 谁能填：业务角色 key 的 JSON 数组，必选至少一个（服务端拒空）
+  fillRoles String
+  /// 谁能看：null = 同项目金额可见范围；有值 = 业务角色 key 的 JSON 数组（仍要先能看到这个项目的金额）
+  viewRoles String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  values    EntProjectFeeValue[]
+}
+
+/// 每个项目每个自定义字段一格的值（金额、币种，默认人民币）；没有行 = 没填 = 按 0
+model EntProjectFeeValue {
+  id        String            @id @default(cuid())
+  fieldId   String
+  field     EntCustomFeeField @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  amount    Float?
+  currency  String            @default("CNY")
+  updatedById String?
+  updatedAt DateTime          @updatedAt
+
+  @@unique([fieldId, projectId])
+  @@index([projectId])
 }
 
 /// 汇率缓存（金额第二刀 A 单，迁移 20261215020300）：只存过去日子的成功取数，只增不改。币种 + 请求日唯一；对应 lib/fx 的 FxCache 接口
@@ -2398,6 +2466,19 @@ model EntFollowJudgeNote {
   text       String
   reason     String?
   version    String
+  at         DateTime @default(now())
+}
+
+/// T-0532 凑字 / 敷衍判定的 AI 语义复核结论（迁移 20261217020000）：规则判「凑字 / 敷衍短句 / 整词重复」的沟通，保存后交 AI 复核一次，结论存这里，各处现算都认它、不再现调 AI。
+/// status：认真（AI 判是认真的业务记录 → 按有效）/ 不认真（维持规则判的无效）/ 未复核（AI 不通、超时、返回格式不对 → 按有效，note 记「AI 未复核，按有效」）。
+/// hash = 复核时正文的指纹：正文改了指纹对不上，这行就不再算数，按规则重判、必要时重新复核。只能把无效改有效，规则判有效的从不送 AI。沟通删了随沟通级联
+model EntFollowAiJudge {
+  followUpId String   @id
+  followUp   FollowUp @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  status     String
+  hash       String
+  model      String?
+  note       String?
   at         DateTime @default(now())
 }
 
@@ -3030,6 +3111,8 @@ model InboundCommunicationIngest {
   @@index([senderExternalId, receivedAt])
   @@index([customerId])
   @@index([projectId])
+  /// 按跟进 id 找入站行（撤销 / 追溯 / 页上写后重算）：飞书全员开放前补（#755 查询条数用例留的尾巴）
+  @@index([followUpId])
 }
 
 /// 话术库的场景字典（6.3 组织内教练·话术库，迁移 20261211120000）：默认四项（首次联系、价格异议、催回复、复购）首次读取时补进；

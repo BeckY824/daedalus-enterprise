@@ -1,0 +1,6 @@
+好的，我先找一下这位客户。
+<｜DSML｜function_calls>
+<｜DSML｜invoke name="find_person">
+<｜DSML｜parameter name="name" string="true">王测试</｜DSML｜parameter>
+</｜DSML｜invoke>
+</｜DSML｜function_calls>

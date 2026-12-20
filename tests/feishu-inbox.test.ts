@@ -21,6 +21,11 @@ const 临时 = vi.hoisted(() => {
   return { dir };
 });
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
+const 占前 = vi.hoisted(() => ({ 钩: null as null | (() => Promise<void>) }));
+vi.mock("@/lib/enterprise/feishu-write-mark", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/feishu-write-mark")>();
+  return { ...m, 占位: async (id: string) => { await 占前.钩?.(); return m.占位(id); } };
+});
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => 登录.user, requireUser: async () => 登录.user }));
 vi.mock("@/lib/prisma", async () => {
@@ -369,6 +374,18 @@ describe("源码守卫", () => {
   });
 });
 
+describe("272-6 挑客户写入：占位后重读草稿再组正文", () => {
+  it("读草稿到占位之间草稿的总结变了：写进跟进的是新总结", async () => {
+    开关(true);
+    const id = (await raw.inboundCommunicationIngest.create({ data: { channel: "feishu", externalMessageId: "e_272_6", senderExternalId: 号A, rawContent: 事件("x"), status: "draft", draftJson: JSON.stringify({ 文: "客户：报个价\n我：好的", 卡: null, 候选: [], 原因: "", 总结: "旧的总结" }) } })).id;
+    占前.钩 = async () => { 占前.钩 = null; await raw.inboundCommunicationIngest.update({ where: { id }, data: { draftJson: JSON.stringify({ 文: "客户：报个价\n我：好的", 卡: null, 候选: [], 原因: "", 总结: "谈了什么：新的总结" }) } }); };
+    let 卡内容 = "";
+    await 作为(销售A, () => 挑客户写入({ id: 销售A }, id, 客户A, async (c) => { 卡内容 = String((c as { content?: string }).content ?? ""); return { ok: false, error: "stop" } as never; }));
+    expect(卡内容).toContain("新的总结");
+    expect(卡内容).not.toContain("旧的总结");
+  });
+});
+
 describe("读不出也能挑客户（没读出文字的草稿）", () => {
   const 造草稿 = async (e: string, 带附件: boolean) => {
     const 态 = 带附件 ? { 卡片态: 初始态({ 模式: "选人", 客户名: "", 要点: "", 附: [{ 序号: 0, 类: "图片", 名: "现场.jpg", 识出: null, 大小: 10 }] }) } : {};
@@ -384,7 +401,7 @@ describe("读不出也能挑客户（没读出文字的草稿）", () => {
     let 卡内容 = "";
     const r = await 作为(销售A, () => 挑客户写入({ id: 销售A }, id, 客户A, async (c) => { 卡内容 = String((c as { content?: string }).content ?? ""); return { ok: false, error: "stop" } as never; }));
     expect(r.ok).toBe(false);
-    expect(卡内容).toContain("聊天没有读出来，原文件见附件");
+    expect(卡内容).toContain("没读出文字，原件见附件");
   });
   it("一样附件都没有：不给挑、不给写，提示重新转发", async () => {
     开关(true);

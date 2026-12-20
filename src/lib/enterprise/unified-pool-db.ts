@@ -18,7 +18,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 现在的公海回避, 项目读条件 } from "@/lib/team-scope";
 import { 包含模式, 客户名索引式 } from "@/lib/search-keyword";
-import { 别线数SQL, 取别线一段SQL, type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
+import { type 别线切分, 取一段SQL, 拆排序, 合并前于, 键毫秒, 按快捷分组数SQL, 按快捷分组数含隐SQL, 非线索分组数SQL, 排掉分组数SQL, 有词对上SQL, 合分组, 减分组, 要隐藏历史, type 客户行筛 } from "./unified-pool-sql";
 import { 跟进范围算 } from "./pool-follow-filter";
 import { 缓存分组数, 计数存活毫秒 } from "./pool-count-cache";
 import { 公海数依赖, 现数分组, 现数分组带隐, type 分组行 } from "./pool-kw-count";
@@ -467,21 +467,6 @@ export async function 别线切分of(me: { id: string; role?: string }): Promise
   return { 线, 外贸们: [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id), 我: 沾到 ? me.id : null };
 }
 
-/** 别线行出去的样子：只留编号、名字（项目行再留项目名），别的格占位同一个值；页面按 别线 不摆领取 / 分配 / 勾选 */
-export function 别线行(r: 公海行): 公海行 {
-  return {
-    id: r.id, 种: r.种, customerId: r.customerId, projectId: r.projectId,
-    客户名: r.客户名,
-    ...(r.客户简称 !== undefined ? { 客户简称: r.客户简称 } : {}),
-    ...(r.客户编号 !== undefined ? { 客户编号: r.客户编号 } : {}),
-    项目名: r.种 === "项目" ? r.项目名 : null,
-    进程: null, 进程明细: null, 属性: "线索池", 最后跟进: null, 入池时间: "", 创建时间: "", 类: "主动退回", 累计: 0, 入池原因: "—", 快捷: null, 原负责人是我: false, 别线: true,
-  };
-}
-
-/** 别线行按名字固定顺序（同名按行 id），不随用户选的排序变 */
-const 按名排 = (a: 公海行, b: 公海行) => ((a.客户名 ?? a.项目名 ?? "") < (b.客户名 ?? b.项目名 ?? "") ? -1 : (a.客户名 ?? a.项目名 ?? "") > (b.客户名 ?? b.项目名 ?? "") ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-
 /**
  * 内存里这批公海行（项目行、渠道名单的行，量小）哪些是别线：客户行认 别线公海客户们（已含自己负责 / 组员照显），项目行认 公海别线的 再减自己是组员的。
  * 返回行 id 的集合
@@ -508,10 +493,6 @@ async function 别线行ids(me: { id: string; role?: string }, 行: readonly 公
   }
   return 出;
 }
-
-/** 这次查询用了字段筛选 / 快捷 / 按字段排序：别线行整个不出（只按名字搜、没筛没排才照出名字，不能用别的字段反推）。号码不全、小标是服务端先清掉再判的 */
-const 用了字段 = (sp: 公海筛选, 跟进: unknown, 名单: boolean) =>
-  名单 || !!(规整公海属性(sp.属性) || 是快捷(sp.快捷) || sp.来源 || sp.号码不全 === "1" || sp.导入未沟通 === "1" || 跟进 || 规整排序(sp.排序) !== 默认排序);
 
 /**
  * 页面用：取骨架 → 筛排 → 切这一页 → 补这一页。
@@ -566,7 +547,7 @@ async function 读公海页内(me: 身, sp0: 公海筛选, page: number, pageSiz
   const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 行.length : 筛排(全部行, { ...sp, 号码不全: "1" }, { 按项目: true }).行.length;
   // 总数里几位客户、几个项目（审核 11-18 统计 P2-2：页脚写清单位）
   const 分项 = { 客户: 行.filter((r) => r.种 === "客户").length, 项目: 行.filter((r) => r.种 !== "客户").length };
-  return { 行: 这页.map(公海展示行), 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断: 骨.截断, 库里有: 骨.行.length > 0, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数: 行.length, 别线数: 0 } : {}) };
+  return { 行: 这页.map(公海展示行), 总数: 行.length, 分项, 当前页, 快捷数, 属性数, 截断: 骨.截断, 库里有: 全部行.length > 0, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数: 行.length, 别线数: 0 } : {}) };
 }
 
 /**
@@ -737,11 +718,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(切 ? { 别线: { ...切, 模式: "本线" as const } } : {}), ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
   const 属性 = 规整公海属性(sp.属性);
   const 快捷 = 是快捷(sp.快捷) ? sp.快捷 : null;
-  // 别线段（只按名字搜才有，用了字段筛选 / 快捷 / 字段排序整段不出）：别线客户在库里数、按名字分页；别线项目行在内存里按名字排
-  const 带别线 = !!切 && !用了字段(sp, 跟进, false);
-  // 别线段口径固定 = 默认显示的那份名单（隐藏历史导入）：不随「显示历史导入」（hist=1）变，免得拨开关前后对比能反推哪几位是历史导入（1212A-64b）
-  const 别筛: 客户行筛 = { ...筛, 显示历史导入: undefined, 词: 筛.词?.map((w) => ({ ...w, 项目对上: [] })) };
-  const 别项目行 = 带别线 ? 筛排(骨.行.filter((r) => 别项目ids.has(r.id)), { keyword: sp.keyword }).行.sort(按名排) : [];
+  // 1218 急修：Even 定公海按业务线看，开关开着限线用户在公海页任何页签 / 筛选都不出别线行、计数只算本线（全局搜索 / 首页 AI / 详情只读不动）
   // 数一数（慢的那一段）：各组数、别线客户数。先出行（1214A-06）时和取这一页的行并行跑，数晚到、不挡行
   const 数一数 = async () => {
     // 默认隐藏生效（没开开关，带不带关键词都一样，E-829）：各组数和「不含已隐藏的 N 位」一趟出；有关键词的整句现数两份（默认、开关打开）
@@ -749,12 +726,9 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const 没人对上 = 词 && await 整号词没人对上(筛);
     const 带隐 = 没人对上 ? { 默认: [] as 分组行[], 隐藏数: 0 } : 要隐藏历史(筛) ? await (词 ? 现数分组带隐(筛) : 拆开数分组带隐(筛)) : null;
     const 组 = (带隐 ? 带隐.默认 : 没人对上 ? [] : await (词 ? 现数分组(筛) : 拆开数分组(筛))).map((r) => ({ 属性: r.属性 as 公海属性, 快捷: (r.快捷 as 快捷 | null) ?? null, 不全: Number(r.不全 ?? 0) === 1, n: Number(r.n) }));
-    const 别客户数 = 带别线
-      ? Number((await 缓存分组数(别线数SQL(别筛).sql, 别线数SQL(别筛).值, () => prisma.$queryRawUnsafe<{ n: number | bigint }[]>(别线数SQL(别筛).sql, ...别线数SQL(别筛).值), 计数存活毫秒, 公海数依赖))[0]?.n ?? 0)
-      : 0;
-    return { 带隐, 组, 别客户数 };
+    return { 带隐, 组 };
   };
-  const 算数 = ({ 带隐, 组, 别客户数 }: Awaited<ReturnType<typeof 数一数>>) => {
+  const 算数 = ({ 带隐, 组 }: Awaited<ReturnType<typeof 数一数>>) => {
     // 数：属性数在关键词 / 来源 / 号码不全之后；快捷数再在属性之后；总数再在快捷之后（同 筛排）
     const 属性数 = { ...项目筛.属性数 };
     for (const g of 组) {
@@ -766,12 +740,12 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     for (const g of 按属性) if (g.快捷) 快捷数[g.快捷] += g.n;
     const 客户总数 = 按属性.filter((g) => !快捷 || g.快捷 === 快捷).reduce((a, g) => a + g.n, 0);
     const 本线数 = 客户总数 + 项目筛.行.length;
-    const 总数 = 本线数 + 别客户数 + 别项目行.length;
+    const 总数 = 本线数;
     const 号码不全数 = !选.数号码不全 ? undefined : sp.号码不全 === "1" ? 总数
       : 按属性.filter((g) => g.不全 && (!快捷 || g.快捷 === 快捷)).reduce((a, g) => a + g.n, 0) + 项目不全数;
     // 不含已隐藏的 N 位：只在隐藏生效时（没开开关）有，同一套筛选下比开关打开少的那几位，和各组数一趟出（拆开数分组带隐）
     const 隐藏历史数 = 带隐 ? 带隐.隐藏数 : 0;
-    return { 组, 别客户数, 客户总数, 本线数, 总数, 属性数, 快捷数, 号码不全数, 隐藏历史数, 分项: { 客户: 客户总数 + 别客户数, 项目: 项目筛.行.length + 别项目行.length } };
+    return { 组, 客户总数, 本线数, 总数, 属性数, 快捷数, 号码不全数, 隐藏历史数, 分项: { 客户: 客户总数, 项目: 项目筛.行.length } };
   };
   const 排序 = 规整排序(sp.排序);
   const 取段 = (跳过: number, 取几: number) => {
@@ -801,14 +775,7 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     });
     return 落位.sort((a, b) => a.位 - b.位);
   };
-  const 拼页 = async (落位: { 位: number; 客户?: string; 项目?: 公海行 }[], 起: number, 止: number, 本线数: number, 别客户数: number) => {
-  // 别线段：接在本线之后；客户（库里按名字分页）在前、项目行（内存按名字）在后
-  const 别客户起 = Math.max(0, 起 - 本线数), 别客户止 = Math.min(止 - 本线数, 别客户数);
-  const 别客户页 = 别客户止 > 别客户起
-    ? await (async () => { const q = 取别线一段SQL(别筛, 别客户起, 别客户止 - 别客户起); return prisma.$queryRawUnsafe<{ id: string; name: string; shortName: string | null; customerNo: number | null }[]>(q.sql, ...q.值); })()
-    : [];
-  const 别项目起 = Math.max(0, 起 - 本线数 - 别客户数), 别项目止 = Math.max(0, 止 - 本线数 - 别客户数);
-  const 别项目页 = 别项目行.slice(别项目起, 别项目止);
+  const 拼页 = async (落位: { 位: number; 客户?: string; 项目?: 公海行 }[], 起: number, 止: number) => {
   // 这一页的客户行资料：同一个带限定的客户端；两句之间被领走的（没有进公海那一行了）跳过，同骨架。
   // 一页大过 一批id数（测试、一次要全部的）按批取：范围层给回避的人带着否定条件，Prisma 拆不了过 999 个参数的 IN
   const 页客户ids = 落位.flatMap((x) => (x.客户 ? [x.客户] : []));
@@ -837,13 +804,8 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     const pool = 池of.get(x.客户!);
     return c && pool ? [{ ...拼客户行(me, c, pool, [], 骨.字典, 骨这页.没项目客户.has(c.id), 定属性.get(c.id) ?? [], 拦, new Set()), ...(带标.has(c.id) ? { 导入未沟通: true } : {}) }] : [];
   });
-  const 这页 = await 补这一页(me, 骨这页, [...页行, ...别项目页]);
-  const 别客户行 = 别客户页.map((c): 公海行 => 别线行({
-    id: `c:${c.id}`, 种: "客户", customerId: c.id, projectId: null, 客户名: 客户显名(c),
-    ...(c.shortName ? { 客户简称: c.shortName } : {}), ...(c.customerNo ? { 客户编号: c.customerNo } : {}),
-    项目名: null, 进程: null, 进程明细: null, 属性: "线索池", 最后跟进: null, 入池时间: "", 创建时间: "", 类: "主动退回", 累计: 0, 入池原因: "—", 快捷: null, 原负责人是我: false,
-  }));
-  return [...这页.slice(0, 页行.length), ...别客户行, ...这页.slice(页行.length).map(别线行)];
+  const 这页 = await 补这一页(me, 骨这页, 页行);
+  return 这页;
   };
   // 先出行没走成（放不满）时第一次取到的那一段：夹页后起点没变就直接用，不再查第二遍（可改 3）
   let 首取: { 起: number; 跳过: number; 段: { id: string; k: unknown }[] } | null = null;
@@ -854,16 +816,15 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
     首取 = { 起, 跳过, 段: 首段 };
     const 落位 = 摆位(首段, 起, 止, 跳过);
     if (落位.length >= pageSize) {
-      // 本线数传「止」：别线客户段和别线项目段都切成空（先出的页整页都是本线行，别线行排在本线最后，不能在首页露出来，1214A-06 审稿必改 1）
-      const 页上 = await 拼页(落位, 起, 止, 止, 0);
-      return { 先出: true as const, 行: 页上.map(公海展示行), 当前页: 页码, 有分线: !!切, 有历史隐藏, 计数: 数P.then(({ 总数, 分项, 快捷数, 属性数, 隐藏历史数, 号码不全数, 本线数, 别客户数 }) => ({ 总数, 分项, 快捷数, 属性数, 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数, 别线数: 别客户数 + 别项目行.length } : {}) })).catch((e) => {
+      const 页上 = await 拼页(落位, 起, 止);
+      return { 先出: true as const, 行: 页上.map(公海展示行), 当前页: 页码, 有分线: !!切, 有历史隐藏, 计数: 数P.then(({ 总数, 分项, 快捷数, 属性数, 隐藏历史数, 号码不全数, 本线数 }) => ({ 总数, 分项, 快捷数, 属性数, 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数, 别线数: 0 } : {}) })).catch((e) => {
         // 数取失败：页面写「没取到」；服务端记一行（只记错误类型和代码，不带 SQL 和参数）
         console.error("[公海先出行] 数取失败", e instanceof Error ? e.name : typeof e, (e as { code?: unknown })?.code ?? "");
         return null;
       }) };
     }
   }
-  const { 组, 别客户数, 客户总数, 本线数, 总数, 属性数, 快捷数, 号码不全数, 隐藏历史数, 分项 } = await 数P;
+  const { 组, 客户总数, 本线数, 总数, 属性数, 快捷数, 号码不全数, 隐藏历史数, 分项 } = await 数P;
   const 页数 = Math.max(1, Math.ceil(总数 / pageSize));
   const 当前页 = Math.min(Math.max(1, page), 页数);
   const 起 = (当前页 - 1) * pageSize;
@@ -871,10 +832,13 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   // 客户行这一段：合起来的第 起 位之前最多有 项目行数 个项目行，所以客户行从第 起−项目行数 位取到第 止 位就够
   const 跳过 = Math.max(0, 起 - 项目筛.行.length);
   const 段 = 客户总数 > 跳过 ? (首取 && 首取.起 === 起 && 首取.跳过 === 跳过 ? 首取.段 : await 取段(跳过, 止 - 跳过)) : [];
-  const 页上 = await 拼页(摆位(段, 起, 止, 跳过), 起, 止, 本线数, 别客户数);
-  // 库里有：不看筛选，公海里有没有这个人看得到的行（默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
-  const 库里有 = 骨.行.length > 0 || 别客户数 > 0 || (!词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进 ? 组.length > 0 || (隐藏历史数 > 0) : await 有公海客户(排掉));
-  return { 行: 页上.map(公海展示行), 总数, 分项, 当前页, 快捷数, 属性数, 截断: false, 库里有, 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数, 别线数: 别客户数 + 别项目行.length } : {}) };
+  const 页上 = await 拼页(摆位(段, 起, 止, 跳过), 起, 止);
+  // 库里有 = 本线有：不看筛选，公海里有没有这个人看得到的行（限线用户不数别线行；默认隐藏时 组 少了被隐藏的，空了要另查一次，别误报「公海里还没有」）
+  const 没筛 = !词 && !sp.来源 && sp.号码不全 !== "1" && sp.导入未沟通 !== "1" && !跟进;
+  const 库里有 = 本线项目行.length > 0 || (没筛 ? 组.length > 0 || 隐藏历史数 > 0 : await 有公海客户(排掉));
+  // 限线用户本线一行都没有、公海里只剩别线的：页面写「本业务线公海里没有」，不写成整个公海空了
+  const 别线有 = !!切 && !库里有 && (骨.行.length > 0 || await 有公海客户(排掉));
+  return { 行: 页上.map(公海展示行), 总数, 分项, 当前页, 快捷数, 属性数, 截断: false, 库里有, ...(切 ? { 别线有 } : {}), 隐藏历史数, ...(号码不全数 === undefined ? {} : { 号码不全数 }), ...(切 ? { 本线数, 别线数: 0 } : {}) };
 }
 
 /** 公海里有没有这个人看得到的客户（不看筛选） */

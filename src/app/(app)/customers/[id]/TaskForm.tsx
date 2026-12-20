@@ -2,7 +2,7 @@
 
 import DatePicker from "@/components/BusinessDatePicker";
 
-import { requiredText } from "@/lib/form-validation";
+import { requiredText, 没填好话, 是没填好话 } from "@/lib/form-validation";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -74,7 +74,7 @@ export default function TaskForm({
       if (名) window.setTimeout(() => form.focusField(名), 0);
       return null;
     });
-    if (!v) { set存着(false); return { ok: false, error: "有几项没填好，看标红的" }; }
+    if (!v) { set存着(false); return { ok: false, error: 没填好话 }; }
     try {
       const r = await saveTask({
         id: record?.id,
@@ -109,13 +109,13 @@ export default function TaskForm({
       footer={[
         <Button key="取消" onClick={关或收尾}>取消</Button>,
         // 设计语言 D4 · M8-a（D14）：新建、修改提交键都叫「保存」（原新建叫「创建」）；一直能点，没填好在格子下报红（antd Form 校验）
-        <SaveButton key="存" 做={提交} 已保存="已保存" 没保存="没存上" 成了={() => { if (存上了.current) 收尾(); }}>保存</SaveButton>,
+        <SaveButton key="存" 做={提交} 已保存="已保存" 没保存="没存上" 原因在别处={是没填好话} 成了={() => { if (存上了.current) 收尾(); }}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >
       {守.提示}
       <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={守.改了}>
-        <Form.Item name="title" label="待办内容" rules={[requiredText("请填写待办内容")]}>
+        <Form.Item name="title" className="draft-tag-item" label={<>待办内容{守.标}</>} rules={[requiredText("请填写待办内容")]}>
           <Input placeholder="如：跟进预算审批进度" />
         </Form.Item>
         <Form.Item name="hasTime" valuePropName="checked"><Checkbox>指定钟点并到点提醒</Checkbox></Form.Item>

@@ -20,4 +20,4 @@ export const 默认天数 = 企业版字典.默认超时天数;
  * 阶段标题后面说一句（节点那格只有 96px，写在格里会被省略号吃掉），管理员找得到后售培育的配置在哪
  */
 export const 含后售注样: CSSProperties = { fontWeight: 400, marginInlineStart: 8 };
-export const 含后售注 = <span className="muted" style={含后售注样} title="客户名下已有交付结清的项目时，潜客培育显示成后售培育，配置同这一格">· 潜客培育含后售培育</span>;
+export const 含后售注 = <span className="muted" style={含后售注样} title="客户名下已有订单阶段或交付结清的项目时，潜客培育显示成后售培育，配置同这一格">· 潜客培育含后售培育</span>;

@@ -7,6 +7,9 @@
  *               1000 位公海客户 / 100 个渠道 / 2 万条操作日志），只用系统管理员（看得最多的角色）的票据、30 人同时打这四页，
  *               各页 p95 记进 result.json 的 pages4，和 四页线 比。现在 四页拦 = false：只报不拦（超线写进报告，不影响红绿）；
  *               CI 量稳了再把 四页拦 改成 true、四页线 改成量到的值加余量
+ *   --switches <快照文件>   （T-0607）快照 = `python3 …/c2q.py switches > 快照.txt`（只读 c2）。把快照里值为 true / false 的开关
+ *       各量两遍：「现值」（按 c2 现值写进本机压测库）和「全关」（同批键全 false），每遍重启服务（设置有进程内缓存），输出两组 p50 / p95 对照。
+ *       只写 <输出目录>/crm.db，不碰 c2 / 3703 / 3708。--dry：只解析快照、打印两组将写的值，不建库不构建
  *   GATE=1 …   任何一页 p95 ≥ --limit（默认 200 ms）或有请求出错就以 1 退出
  *   --first-js  再量登录 / 首页 / 客户列表的首屏 JS（HTML 里全部 script 逐个 gzip -6 求和，10-28 P4 的量法），
  *               超 first-js-baseline.json 的上限、或比里面的基线涨 > 10% 也算红。CI 速度闸门用（10-29，测试规划 S12）
@@ -33,6 +36,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
+import { 解析快照, 两组, 写入开关 } from "./switches-snapshot.mjs";
 import zlib from "node:zlib";
 
 const 仓库 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -40,6 +44,12 @@ const require = createRequire(path.join(仓库, "package.json"));
 const { SignJWT } = require("jose");
 
 const 参数 = Object.fromEntries(process.argv.slice(2).reduce((a, v, i, arr) => (v.startsWith("--") ? [...a, [v.slice(2), arr[i + 1]?.startsWith("--") || arr[i + 1] === undefined ? "1" : arr[i + 1]]] : a), []));
+const 开关快照 = 参数.switches ? 解析快照(fs.readFileSync(参数.switches, "utf8")) : null;
+if (参数.dry) {
+  if (!开关快照) throw new Error("--dry 要配 --switches <快照文件>");
+  for (const g of 两组(开关快照)) console.log(`${g.名}：${Object.keys(g.值).length} 个开关，开 ${Object.values(g.值).filter(Boolean).length}，关 ${Object.values(g.值).filter((v) => !v).length}`);
+  process.exit(0);
+}
 if (!参数.out) throw new Error("要 --out <输出目录>");
 const 输出 = path.resolve(参数.out);
 const SCALE = Number(参数.scale ?? 10);
@@ -104,19 +114,27 @@ if (!参数["skip-build"]) {
   跑("npx", ["next", "build"]);
   结果.buildSec = 计();
 }
-const 服务 = spawn("npx", ["next", "start", "--port", String(端口)], { cwd: 仓库, env: 环境, stdio: ["ignore", "pipe", "pipe"], detached: true });
-const 服务日志 = fs.createWriteStream(path.join(输出, "server.log"));
-服务.stdout.pipe(服务日志);
-服务.stderr.pipe(服务日志);
-const 收尾 = () => { try { process.kill(-服务.pid, "SIGTERM"); } catch { /* 已经退了 */ } };
+let 服务 = null;
+const 起服务 = async () => {
+  服务 = spawn("npx", ["next", "start", "--port", String(端口)], { cwd: 仓库, env: 环境, stdio: ["ignore", "pipe", "pipe"], detached: true });
+  const 服务日志 = fs.createWriteStream(path.join(输出, "server.log"), { flags: "a" });
+  服务.stdout.pipe(服务日志);
+  服务.stderr.pipe(服务日志);
+  for (let i = 0; ; i++) {
+    if (i > 120) throw new Error("服务 60 秒没起来，看 server.log");
+    try { if ((await fetch(`${站}/login`)).ok) break; } catch { /* 还没起来 */ }
+    await 等(500);
+  }
+};
+const 停服务 = async () => {
+  if (!服务) return;
+  try { process.kill(-服务.pid, "SIGTERM"); } catch { /* 已经退了 */ }
+  for (let i = 0; i < 40; i++) { try { await fetch(`${站}/login`); await 等(250); } catch { break; } }
+  服务 = null;
+};
+const 收尾 = () => { try { if (服务) process.kill(-服务.pid, "SIGTERM"); } catch { /* 已经退了 */ } };
 process.on("exit", 收尾);
 process.on("SIGINT", () => process.exit(130));
-
-for (let i = 0; ; i++) {
-  if (i > 120) throw new Error("服务 60 秒没起来，看 server.log");
-  try { if ((await fetch(`${站}/login`)).ok) break; } catch { /* 还没起来 */ }
-  await 等(500);
-}
 
 /* ---------- 3. 会话票据 ---------- */
 const 钥 = new TextEncoder().encode(密钥);
@@ -165,134 +183,152 @@ async function 开(u, 页, 法) {
 const 分位 = (xs, q) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return +s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)].toFixed(1); };
 const 汇总 = (样本) => ({ n: 样本.length, errors: 样本.filter((x) => !x.ok).length, p50: 分位(样本.map((x) => x.ms), 0.5), p95: 分位(样本.map((x) => x.ms), 0.95), p99: 分位(样本.map((x) => x.ms), 0.99), kb: 分位(样本.map((x) => x.kb ?? 0), 0.5) });
 
-/* 每人先把每页开一次：确认票据被认、页面都是 200，顺带把服务端热起来 */
-const 坏 = [];
-for (const u of 名单) for (const 页 of 页面) for (const 法 of 方式) {
-  const r = await 开(u, 页, 法);
-  if (!r.ok) 坏.push(`${u.id} ${页.名} ${法} → ${r.status}`);
-}
-if (坏.length) { console.error("热身有页面没打开：\n" + 坏.slice(0, 20).join("\n")); process.exit(1); }
-
-/* ---------- 首屏 JS（--first-js） ---------- */
-if (参数["first-js"]) {
-  const 表 = JSON.parse(fs.readFileSync(path.join(仓库, "scripts/perf/first-js-baseline.json"), "utf8"));
-  const 老板 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
-  结果.firstJs = {};
-  for (const [名, { path: p, login, baseKB, maxKB }] of Object.entries(表.pages)) {
-    const r = await fetch(`${站}${p}`, { headers: login ? { cookie: 老板.cookie } : {}, redirect: "manual" });
-    const html = await r.text();
-    const 脚本 = [...new Set([...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
-    let 字节 = 0;
-    for (const s of 脚本) 字节 += zlib.gzipSync(Buffer.from(await (await fetch(new URL(s, 站))).arrayBuffer()), { level: 6 }).length;
-    const kb = +(字节 / 1024).toFixed(1);
-    const 线 = Math.min(maxKB, +(baseKB * 1.1).toFixed(1));
-    结果.firstJs[名] = { kb, scripts: 脚本.length, baseKB, maxKB, limitKB: 线, pass: r.status === 200 && 脚本.length > 0 && kb <= 线 };
+async function 量一轮() {
+  const 结果 = {};
+  /* 每人先把每页开一次：确认票据被认、页面都是 200，顺带把服务端热起来 */
+  const 坏 = [];
+  for (const u of 名单) for (const 页 of 页面) for (const 法 of 方式) {
+    const r = await 开(u, 页, 法);
+    if (!r.ok) 坏.push(`${u.id} ${页.名} ${法} → ${r.status}`);
   }
-}
+  if (坏.length) { console.error("热身有页面没打开：\n" + 坏.slice(0, 20).join("\n")); throw new Error("热身有页面没打开"); }
 
-/* ---------- 4. 单人基线 ---------- */
-const 销售 = 名单.find((u) => u.role === "SALES");
-结果.single = {};
-for (const 页 of 页面) for (const 法 of 方式) {
-  const 样本 = [];
-  for (let i = 0; i < 15; i++) { const r = await 开(销售, 页, 法); if (i >= 3) 样本.push(r); }
-  结果.single[`${页.名} ${法}`] = 汇总(样本);
-}
-
-/* ---------- 5. 30 人同时用 ---------- */
-const 内存 = [];
-const 量内存 = () => {
-  try {
-    const 表 = execFileSync("ps", ["-A", "-o", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
-    const 子孙 = new Set([服务.pid]);
-    for (let 变 = true; 变;) { 变 = false; for (const [pid, ppid] of 表) if (子孙.has(ppid) && !子孙.has(pid)) { 子孙.add(pid); 变 = true; } }
-    内存.push(表.filter(([pid]) => 子孙.has(pid)).reduce((s, [, , rss]) => s + rss, 0) / 1024);
-  } catch { /* 量不到就算了 */ }
-};
-const 内存表 = setInterval(量内存, 5000);
-const 各轮 = [];
-for (let 轮 = 0; 轮 < 轮数; 轮++) {
-  const 这轮 = [];
-  const 截止 = Date.now() + 时长;
-  await Promise.all(名单.map(async (u) => {
-    await 等(Math.random() * 2000);
-    while (Date.now() < 截止) {
-      const 页 = 页面[Math.floor(Math.random() * 页面.length)];
-      const 法 = 方式[Math.floor(Math.random() * 2)];
-      这轮.push({ ...(await 开(u, 页, 法)), 页: 页.名, 法, role: u.role });
-      await 等(1000 + Math.random() * 2000);
+  /* ---------- 首屏 JS（--first-js） ---------- */
+  if (参数["first-js"]) {
+    const 表 = JSON.parse(fs.readFileSync(path.join(仓库, "scripts/perf/first-js-baseline.json"), "utf8"));
+    const 老板 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+    结果.firstJs = {};
+    for (const [名, { path: p, login, baseKB, maxKB }] of Object.entries(表.pages)) {
+      const r = await fetch(`${站}${p}`, { headers: login ? { cookie: 老板.cookie } : {}, redirect: "manual" });
+      const html = await r.text();
+      const 脚本 = [...new Set([...html.matchAll(/<script[^>]*\ssrc="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&")))];
+      let 字节 = 0;
+      for (const s of 脚本) 字节 += zlib.gzipSync(Buffer.from(await (await fetch(new URL(s, 站))).arrayBuffer()), { level: 6 }).length;
+      const kb = +(字节 / 1024).toFixed(1);
+      const 线 = Math.min(maxKB, +(baseKB * 1.1).toFixed(1));
+      结果.firstJs[名] = { kb, scripts: 脚本.length, baseKB, maxKB, limitKB: 线, pass: r.status === 200 && 脚本.length > 0 && kb <= 线 };
     }
-  }));
-  各轮.push(这轮);
-}
-clearInterval(内存表);
-量内存();
-// 四页的数据在原来那几页量完（含内存）之后才补：先补会把原来会拦的那几条线一起带慢。同一份库只补一次；放在 org-seed 之后补（CI B 片先 --prepare-only、org-seed，再带 --pages4 --reuse-db 进来），所以 --prepare-only 时不补
-if (参数.pages4 && !参数["prepare-only"] && !种子.pages4) {
-  const 计 = 秒表();
-  跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
-  结果.pages4SeedSec = 计();
-  种子 = JSON.parse(fs.readFileSync(种子文件, "utf8"));
-  结果.seed = 种子;
-}
-// 四页热身：只报不拦，打不开的不退出，下面压测时会记进 errors
-if (参数.pages4) {
-  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
-  for (const 页 of 页面4) for (const 法 of 方式) {
-    const r = await 开(管, 页, 法);
-    if (!r.ok) console.error(`四页热身没打开：${页.名} ${法} → ${r.status}`);
   }
-}
-// 四页：30 人同时用，票据都是系统管理员的，只在这四页里随机挑；每轮 --duration 秒、连压 --rounds 轮，取各轮中位
-const 各轮4 = [];
-if (参数.pages4) {
-  const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+
+  /* ---------- 4. 单人基线 ---------- */
+  const 销售 = 名单.find((u) => u.role === "SALES");
+  结果.single = {};
+  for (const 页 of 页面) for (const 法 of 方式) {
+    const 样本 = [];
+    for (let i = 0; i < 15; i++) { const r = await 开(销售, 页, 法); if (i >= 3) 样本.push(r); }
+    结果.single[`${页.名} ${法}`] = 汇总(样本);
+  }
+
+  /* ---------- 5. 30 人同时用 ---------- */
+  const 内存 = [];
+  const 量内存 = () => {
+    try {
+      const 表 = execFileSync("ps", ["-A", "-o", "pid=,ppid=,rss="], { encoding: "utf8" }).trim().split("\n").map((l) => l.trim().split(/\s+/).map(Number));
+      const 子孙 = new Set([服务.pid]);
+      for (let 变 = true; 变;) { 变 = false; for (const [pid, ppid] of 表) if (子孙.has(ppid) && !子孙.has(pid)) { 子孙.add(pid); 变 = true; } }
+      内存.push(表.filter(([pid]) => 子孙.has(pid)).reduce((s, [, , rss]) => s + rss, 0) / 1024);
+    } catch { /* 量不到就算了 */ }
+  };
+  const 内存表 = setInterval(量内存, 5000);
+  const 各轮 = [];
   for (let 轮 = 0; 轮 < 轮数; 轮++) {
     const 这轮 = [];
     const 截止 = Date.now() + 时长;
-    await Promise.all(名单.map(async () => {
+    await Promise.all(名单.map(async (u) => {
       await 等(Math.random() * 2000);
       while (Date.now() < 截止) {
-        const 页 = 页面4[Math.floor(Math.random() * 页面4.length)];
+        const 页 = 页面[Math.floor(Math.random() * 页面.length)];
         const 法 = 方式[Math.floor(Math.random() * 2)];
-        这轮.push({ ...(await 开(管, 页, 法)), 页: 页.名, 法 });
+        这轮.push({ ...(await 开(u, 页, 法)), 页: 页.名, 法, role: u.role });
         await 等(1000 + Math.random() * 2000);
       }
     }));
-    各轮4.push(这轮);
+    各轮.push(这轮);
   }
-}
-const 样本 = 各轮.flat();
+  clearInterval(内存表);
+  量内存();
+  // 四页的数据在原来那几页量完（含内存）之后才补：先补会把原来会拦的那几条线一起带慢。同一份库只补一次；放在 org-seed 之后补（CI B 片先 --prepare-only、org-seed，再带 --pages4 --reuse-db 进来），所以 --prepare-only 时不补
+  if (参数.pages4 && !参数["prepare-only"] && !种子.pages4) {
+    const 计 = 秒表();
+    跑("npx", ["tsx", "scripts/perf/enterprise-pages4-seed.ts"], { ...环境, NODE_ENV: "development", SCALE: String(SCALE), OUT: 名单文件 });
+    结果.pages4SeedSec = 计();
+    种子 = JSON.parse(fs.readFileSync(种子文件, "utf8"));
+    结果.seed = 种子;
+  }
+  // 四页热身：只报不拦，打不开的不退出，下面压测时会记进 errors
+  if (参数.pages4) {
+    const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+    for (const 页 of 页面4) for (const 法 of 方式) {
+      const r = await 开(管, 页, 法);
+      if (!r.ok) console.error(`四页热身没打开：${页.名} ${法} → ${r.status}`);
+    }
+  }
+  // 四页：30 人同时用，票据都是系统管理员的，只在这四页里随机挑；每轮 --duration 秒、连压 --rounds 轮，取各轮中位
+  const 各轮4 = [];
+  if (参数.pages4) {
+    const 管 = 名单.find((u) => u.role === "ADMIN") ?? 名单[0];
+    for (let 轮 = 0; 轮 < 轮数; 轮++) {
+      const 这轮 = [];
+      const 截止 = Date.now() + 时长;
+      await Promise.all(名单.map(async () => {
+        await 等(Math.random() * 2000);
+        while (Date.now() < 截止) {
+          const 页 = 页面4[Math.floor(Math.random() * 页面4.length)];
+          const 法 = 方式[Math.floor(Math.random() * 2)];
+          这轮.push({ ...(await 开(管, 页, 法)), 页: 页.名, 法 });
+          await 等(1000 + Math.random() * 2000);
+        }
+      }));
+      各轮4.push(这轮);
+    }
+  }
+  const 样本 = 各轮.flat();
 
-// 次数、出错照全部轮加总；p50 / p95 / p99 取各轮的中位数（1 轮时就是那一轮），rounds 记各轮 p95
-const 中位 = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); return s.length ? s[(s.length - 1) >> 1] : null; };
-const 多轮汇总 = (挑) => {
-  const 各 = 各轮.map((r) => 汇总(r.filter(挑)));
-  return { ...汇总(样本.filter(挑)), p50: 中位(各.map((v) => v.p50)), p95: 中位(各.map((v) => v.p95)), p99: 中位(各.map((v) => v.p99)), rounds: 各.map((v) => v.p95) };
-};
-结果.rounds = 轮数;
-结果.load = { all: 多轮汇总(() => true), pages: {}, byRole: {} };
-for (const 页 of 页面) for (const 法 of 方式) 结果.load.pages[`${页.名} ${法}`] = 多轮汇总((x) => x.页 === 页.名 && x.法 === 法);
-for (const role of ["ADMIN", "MANAGER", "SALES"]) 结果.load.byRole[role] = 多轮汇总((x) => x.role === role);
-if (参数.pages4) {
-  const 样本4 = 各轮4.flat();
-  const 汇4 = (挑) => {
-    const 各 = 各轮4.map((r) => 汇总(r.filter(挑)));
-    return { ...汇总(样本4.filter(挑)), p50: 中位(各.map((v) => v.p50)), p95: 中位(各.map((v) => v.p95)), p99: 中位(各.map((v) => v.p99)), rounds: 各.map((v) => v.p95) };
+  // 次数、出错照全部轮加总；p50 / p95 / p99 取各轮的中位数（1 轮时就是那一轮），rounds 记各轮 p95
+  const 中位 = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); return s.length ? s[(s.length - 1) >> 1] : null; };
+  const 多轮汇总 = (挑) => {
+    const 各 = 各轮.map((r) => 汇总(r.filter(挑)));
+    return { ...汇总(样本.filter(挑)), p50: 中位(各.map((v) => v.p50)), p95: 中位(各.map((v) => v.p95)), p99: 中位(各.map((v) => v.p99)), rounds: 各.map((v) => v.p95) };
   };
-  结果.pages4 = { 拦: 四页拦, 线: 四页线, role: "ADMIN", seed: 种子.pages4Counts, pages: {}, byPage: {} };
-  for (const 页 of 页面4) {
-    for (const 法 of 方式) 结果.pages4.pages[`${页.名} ${法}`] = 汇4((x) => x.页 === 页.名 && x.法 === 法);
-    // 一页取 HTML、RSC 里较大的 p95 和线比（保守）
-    const p95 = Math.max(...方式.map((法) => 结果.pages4.pages[`${页.名} ${法}`].p95 ?? 0));
-    结果.pages4.byPage[页.名] = { p95, limit: 四页线[页.名], over: p95 >= 四页线[页.名] };
+  结果.rounds = 轮数;
+  结果.load = { all: 多轮汇总(() => true), pages: {}, byRole: {} };
+  for (const 页 of 页面) for (const 法 of 方式) 结果.load.pages[`${页.名} ${法}`] = 多轮汇总((x) => x.页 === 页.名 && x.法 === 法);
+  for (const role of ["ADMIN", "MANAGER", "SALES"]) 结果.load.byRole[role] = 多轮汇总((x) => x.role === role);
+  if (参数.pages4) {
+    const 样本4 = 各轮4.flat();
+    const 汇4 = (挑) => {
+      const 各 = 各轮4.map((r) => 汇总(r.filter(挑)));
+      return { ...汇总(样本4.filter(挑)), p50: 中位(各.map((v) => v.p50)), p95: 中位(各.map((v) => v.p95)), p99: 中位(各.map((v) => v.p99)), rounds: 各.map((v) => v.p95) };
+    };
+    结果.pages4 = { 拦: 四页拦, 线: 四页线, role: "ADMIN", seed: 种子.pages4Counts, pages: {}, byPage: {} };
+    for (const 页 of 页面4) {
+      for (const 法 of 方式) 结果.pages4.pages[`${页.名} ${法}`] = 汇4((x) => x.页 === 页.名 && x.法 === 法);
+      // 一页取 HTML、RSC 里较大的 p95 和线比（保守）
+      const p95 = Math.max(...方式.map((法) => 结果.pages4.pages[`${页.名} ${法}`].p95 ?? 0));
+      结果.pages4.byPage[页.名] = { p95, limit: 四页线[页.名], over: p95 >= 四页线[页.名] };
+    }
+    结果.pages4.errors = 样本4.filter((x) => !x.ok).length;
+    结果.pages4.errorsSample = 样本4.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} → ${x.status}`);
   }
-  结果.pages4.errors = 样本4.filter((x) => !x.ok).length;
-  结果.pages4.errorsSample = 样本4.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} → ${x.status}`);
+  结果.load.rps = +(样本.length / (时长 / 1000) / 轮数).toFixed(1);
+  结果.serverRssMB = { max: 内存.length ? Math.round(Math.max(...内存)) : null, last: 内存.length ? Math.round(内存.at(-1)) : null };
+  结果.errorsSample = 样本.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} ${x.role} → ${x.status}`);
+
+
+  return 结果;
 }
-结果.load.rps = +(样本.length / (时长 / 1000) / 轮数).toFixed(1);
-结果.serverRssMB = { max: 内存.length ? Math.round(Math.max(...内存)) : null, last: 内存.length ? Math.round(内存.at(-1)) : null };
-结果.errorsSample = 样本.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} ${x.role} → ${x.status}`);
+
+const 组 = 开关快照 ? 两组(开关快照) : [{ 名: null, 值: null }];
+const 各组 = [];
+for (const g of 组) {
+  if (g.值) { await 停服务(); await 写入开关(库, g.值); console.log(`开关组「${g.名}」已写入 ${Object.keys(g.值).length} 个键，重启服务`); }
+  if (!服务) await 起服务();
+  const r = await 量一轮();
+  各组.push({ 名: g.名, ...r });
+}
+Object.assign(结果, 各组[0]);
+结果.seed = 种子;
+if (开关快照) 结果.switches = 各组.map((g) => ({ 名: g.名, single: g.single, load: g.load, serverRssMB: g.serverRssMB }));
 
 const 超 = Object.entries(结果.load.pages).filter(([, v]) => v.p95 != null && v.p95 >= 门槛).map(([k, v]) => `${k} p95 ${v.p95} ms`);
 const 包超 = Object.entries(结果.firstJs ?? {}).filter(([, v]) => !v.pass).map(([k, v]) => `${k} 首屏 JS ${v.kb} KB（线 ${v.limitKB}）`);
@@ -352,7 +388,15 @@ const md = [
   ...Object.entries(结果.single).map(([k, v]) => 行(k, v)),
   "",
 ].join("\n");
-fs.writeFileSync(path.join(输出, "result.md"), md);
+let 对照 = "";
+if (开关快照) {
+  const [甲, 乙] = 各组;
+  对照 = ["", `## 开关态对照（T-0607：${甲.名} ${Object.values(两组(开关快照)[0].值).filter(Boolean).length} 开 / ${乙.名} 全 false，共 ${Object.keys(开关快照).length} 个开关；ms）`, "", `| 页面 | ${甲.名} p50 | ${甲.名} p95 | ${乙.名} p50 | ${乙.名} p95 | p95 差（${甲.名}-${乙.名}） |`, "|---|---|---|---|---|---|",
+    ...Object.keys(甲.load.pages).map((k) => { const a = 甲.load.pages[k], b = 乙.load.pages[k]; return `| ${k} | ${a.p50} | ${a.p95} | ${b.p50} | ${b.p95} | ${a.p95 != null && b.p95 != null ? +(a.p95 - b.p95).toFixed(1) : "-"} |`; }),
+    `| 合计 | ${甲.load.all.p50} | ${甲.load.all.p95} | ${乙.load.all.p50} | ${乙.load.all.p95} | ${+(甲.load.all.p95 - 乙.load.all.p95).toFixed(1)} |`, ""].join("\n");
+}
+fs.writeFileSync(path.join(输出, "result.md"), md + 对照);
+if (对照) console.log(对照);
 console.log(md);
 if (process.env.GATE === "1" && !结果.pass) process.exit(1);
 process.exit(0);

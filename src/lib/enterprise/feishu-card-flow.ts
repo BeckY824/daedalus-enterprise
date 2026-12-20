@@ -13,13 +13,15 @@ import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件上限字节, 每条最多, 读大小 } from "@/lib/attachment-rules";
-import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
+import { 没总结话 } from "./feishu-summary";
+import { 读暂存清单, 读暂存字节, 清暂存, 清过期暂存, 挂附件们, 挂聊天原文, 原文附件名, 真挂依赖, 挂后收尾, 撤附件, 暂存根, type 挂依赖 } from "./feishu-attach";
 import { 卡_已写入, 卡_写前确认, 卡_选客户, 卡_结果, 勾选项们, 勾选附件上限, 其余键, 键of, 读键, 读表单勾选, type 勾选项, type 卡片 } from "./feishu-card";
 import { 条数统计, type 微信条 } from "./wechat-zip";
 import type { 微信解出 } from "./feishu-extract";
 import { 发飞书卡, 更新飞书卡, 完整链接 } from "./feishu-push";
 import { 回执待挑页路径 } from "./feishu-receipt-text";
 import type { 项目判 } from "./feishu-project-pick";
+import { 显示原因 } from "./feishu-raw-note";
 
 export type 附项 = { 序号: number; 类: "图片" | "视频" | "文件"; 名: string; 识出: string | null; 附件id?: string | null; /** 暂存大小（字节） */ 大小?: number };
 export type 卡片态 = {
@@ -38,6 +40,10 @@ export type 卡片态 = {
   待办卡: Proposal[];
   已记待办?: boolean;
   没存: { 名: string; 原因: string }[];
+  /** 挂附件那一步整个抛错时，本次要挂几个（可能挂了一部分，卡上请人核对） */
+  没挂数?: number;
+  /** 聊天原文.txt 已存成附件（不算进附件个数，卡上另写一句） */
+  原文已存?: boolean;
   语音?: { 段数: number; 总秒: number };
   终?: "撤销" | "不是这位" | "忽略" | "已变动";
   /** 「其余 N 个附件」含哪些附件（键）：第一次画卡时定下，之后删附件不往前顶；老态没有就按当前顺序算 */
@@ -57,8 +63,12 @@ export type 卡片态 = {
   项目?: 项目判;
   /** 选客户卡换过几次候选的记号（点「不是这位」的时刻）：按钮带它，对不上 = 旧卡。第一张卡没有 */
   选版?: number;
+  /** 写前确认卡：为什么认出这位（记住的昵称：上次「某昵称」选的是这位）；换客户即作废 */
+  记忆话?: string;
   /** 已写入卡：记到了哪个项目 */
   记到项目?: string;
+  /** 已写入卡：这条已存但不算有效沟通时写的那一句（飞书没有弹窗，T-0460），没有 = 算有效 */
+  未计入话?: string;
 };
 
 export type 发卡依赖 = {
@@ -66,6 +76,8 @@ export type 发卡依赖 = {
   更新卡?: (消息号: string, 卡: 卡片) => Promise<void>;
   现在?: () => number;
   暂存根?: string;
+  /** 补取旧原件用的飞书接口（测试注入） */
+  接口?: import("./feishu-extract").飞书接口;
   挂依赖?: (我: SessionUser) => Promise<挂依赖>;
   撤附件?: typeof 撤附件;
 };
@@ -176,13 +188,16 @@ export function 项们of(态: 卡片态): 勾选项[] {
 export const 剩待办卡 = (态: 卡片态): { 序: number; 卡: Proposal }[] =>
   态.已记待办 ? [] : 态.待办卡.map((卡, 序) => ({ 序, 卡 })).filter((x) => !(态.已写待办 ?? []).includes(String(x.序)));
 
+/** 选人卡底下「收到：…」：文字、图 / 文件各数各的（只有附件没有文字时不写「0 条聊天文字」） */
+export const 收到话 = (态: 卡片态): string => `收到：${[态.文字条数 > 0 ? `${态.文字条数} 条聊天文字` : "", 态.附.length ? `${态.附.length} 个附件` : ""].filter(Boolean).join("、") || "0 条聊天文字"}`;
+
 export function 画卡(态: 卡片态, 候选名们: string[] = [], 搜索链接: string | null = null): 卡片 {
   if (态.终 === "已变动") return 卡_结果({ 标题: "已变动", 色: "orange", 正文: "这条记录已经变动（被改过、已撤销或超过可撤的时间），请到系统里改。" });
   if (态.终) return 卡_结果({ 标题: 态.终 === "撤销" ? "已撤销这条跟进" : 态.终 === "忽略" ? "已忽略这条消息" : "好的，没有写入", 色: "grey", 正文: 态.终 === "撤销" ? `「${态.客户名}」的这条跟进已撤销。` : "没有写入。要记请到系统里操作。" });
   const 待办话 = 态.待办卡.length ? `（另拟了 ${态.待办卡.length} 张待办卡，不会自动写入）` : "";
-  if (态.模式 === "选人") return 卡_选客户({ 原因: 态.要点 + 待办话, 候选名们, 搜索链接, 收到: `收到：${态.文字条数} 条聊天文字${态.附.length ? `、${态.附.length} 个附件` : ""}`, 语音: 态.语音, 重名: 候选名们.length > 1, 版: 态.选版, AI要点: 态.AI要点, 没存: 态.没存 });
-  if (态.模式 === "写前确认") return 卡_写前确认({ 客户名: 态.客户名, 项目: 态.项目, 项目链接: 搜索链接, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存 });
-  return 卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存 });
+  if (态.模式 === "选人") return 卡_选客户({ 原因: 显示原因(态.要点, 态.附.length > 0) + 待办话, 候选名们, 搜索链接, 收到: 收到话(态), 语音: 态.语音, 重名: 候选名们.length > 1, 版: 态.选版, AI要点: 态.AI要点, 没存: 态.没存, 可再总结: !!态.AI要点?.startsWith(没总结话) });
+  if (态.模式 === "写前确认") return 卡_写前确认({ 版: 态.选版, 客户名: 态.客户名, 记忆话: 态.记忆话, 项目: 态.项目, 项目链接: 搜索链接, 要点: 态.要点 + 待办话, 项们: 项们of(态), 语音: 态.语音, 没存: 态.没存, 可再总结: 态.要点.startsWith(没总结话) });
+  return 卡_已写入({ 客户名: 态.客户名, 记到项目: 态.记到项目 ?? (态.项目?.种 === "单个" ? 态.项目.项目名 : undefined), 未计入话: 态.未计入话, 要点: 态.要点, 项们: 项们of(态), 语音: 态.语音, 有待办卡: 剩待办卡(态).length > 0, 没存: 态.没存, 没挂数: 态.没挂数, 原文已存: 态.原文已存, 可再总结: 态.要点.startsWith(没总结话) });
 }
 
 /* ───────────────────────── 暂存附件、建初始态 ───────────────────────── */
@@ -203,9 +218,9 @@ export function 先挑掉存不了的附件(附: 附项[], 没存: { 名: string
   return { 附: 收, 没存: 新没存 };
 }
 
-export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string; 项目?: 项目判 }): 卡片态 {
+export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; 要点: string; 微?: 微信解出; 附: 附项[]; 没存?: { 名: string; 原因: string }[]; 文字条数?: number; 待办卡?: Proposal[]; 写入内容?: string; AI要点?: string; 项目?: 项目判; 记忆话?: string }): 卡片态 {
   const 统 = x.微 ? 条数统计(x.微.条) : null;
-  const 挑 = 先挑掉存不了的附件(x.附, x.微?.没存 ?? []);
+  const 挑 = 先挑掉存不了的附件(x.附, [...(x.微?.没存 ?? []), ...(x.没存 ?? [])]);
   const 态: 卡片态 = {
     模式: x.模式,
     消息号: null,
@@ -214,7 +229,8 @@ export function 初始态(x: { 模式: 卡片态["模式"]; 客户名: string; �
     ...(x.写入内容 !== undefined ? { 写入内容: x.写入内容 } : {}),
     ...(x.AI要点 ? { AI要点: x.AI要点.slice(0, 600) } : {}),
     ...(x.项目 ? { 项目: x.项目 } : {}),
-    文字条数: 统 ? 统.文字 + 统.链接 : 1,
+    ...(x.记忆话 ? { 记忆话: x.记忆话 } : {}),
+    文字条数: x.文字条数 ?? (统 ? 统.文字 + 统.链接 : 1),
     附: 挑.附,
     勾: [],
     条: x.微 ? x.微.条 : null,
@@ -259,24 +275,65 @@ export const 搜索页链接 = (): string | null => 完整链接(回执待挑页
 
 /* ───────────────────────── 写成后：挂附件、收尾 ───────────────────────── */
 
+/** 上线前收到的单发图 / 文件（卡片态里没有附件）：写入后按消息 id 再取一次原件；取不到就在卡上写明「原图没有留下」 */
+export async function 补取旧原件(入站id: string, 态: 卡片态, 根: string, 依赖: 发卡依赖): Promise<卡片态> {
+  if (态.附.length || 态.没存.length || 读暂存清单(入站id, 根).length) return 态;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { rawContent: true } });
+  if (!行) return 态;
+  const { 补取单发原件, 真飞书接口 } = await import("./feishu-extract");
+  const r = await 补取单发原件(行.rawContent, { 接口: 依赖.接口 ?? 真飞书接口(), 识图: async () => null, 谁: async () => "", 暂存: { 入站id, 根 } });
+  if (!r) return 态;
+  return { ...态, 附: r.附.map((a) => ({ ...a })), 没存: [...态.没存, ...r.没存] };
+}
+
 /** 写成跟进后挂勾选的附件（单个失败跳过，写进 没存）；挂完清暂存。必须在 代某人跑(发送人) 里调。返回新的态（模式 = 已写入） */
 export async function 挂附件并转已写入(入站id: string, 我: SessionUser, 态: 卡片态, 跟进id: string, 要挂键: ReadonlySet<string> | null, 依赖: 发卡依赖 = {}): Promise<卡片态> {
   const 根 = 依赖.暂存根 ?? 暂存根();
-  const 要挂 = 态.附.filter((a) => 要挂键 === null || 要挂键.has(键of(a.类, a.序号)));
+  // 上线前收到的单发图 / 文件：卡片态里没有附件，先按消息 id 补取再算「要挂」（取不到的进 没存，不假装有）
+  态 = await 补取旧原件(入站id, 态, 根, 依赖).catch(() => 态);
+  // 已经挂上的（有附件 id）不再挂：重复投递 / 连点不挂两份
+  const 要挂 = 态.附.filter((a) => !a.附件id && (要挂键 === null || 要挂键.has(键of(a.类, a.序号))));
   let 存了 = new Map<number, string>();
   const 没存 = [...态.没存];
+  let 原文已存 = 态.原文已存 ?? false;
   if (要挂.length) {
     const r = await 挂附件们(跟进id, 要挂.map((a) => a.序号), 入站id, await (依赖.挂依赖 ?? 真挂依赖)(我), 根, 依赖.现在);
     存了 = new Map(r.存了.map((x) => [x.序号, x.附件id]));
     for (const m of r.没存) 没存.push({ 名: 态.附.find((a) => a.序号 === m.序号)?.名 ?? m.名, 原因: m.原因 });
     if (r.存了.length) await 挂后收尾(跟进id);
   }
+  // 聊天原文.txt 默认必挂（不受勾选影响）；挂不上写进卡片，原文仍留在入站行
+  try {
+    const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+    const 原文 = (() => { try { return String((JSON.parse(行?.draftJson ?? "null") as { 文?: unknown } | null)?.文 ?? ""); } catch { return ""; } })();
+    const 跟进 = 原文 ? await prisma.followUp.findUnique({ where: { id: 跟进id }, select: { content: true } }) : null;
+    const 已有同名 = 原文 ? (await prisma.attachment.count({ where: { followUpId: 跟进id, name: 原文附件名 } })) > 0 : false;
+    const r = await 挂聊天原文({ followUpId: 跟进id, 原文, 正文: 跟进?.content ?? "", 已挂名们: 态.附.filter((a) => !!a.附件id || 存了.has(a.序号)).map((a) => a.名), 已有同名 }, await (依赖.挂依赖 ?? 真挂依赖)(我));
+    if (r.结果 === "没挂") 没存.push({ 名: 原文附件名, 原因: `${r.原因}（原文还留在飞书消息页，可到那里查看）` });
+    else if (r.结果 === "挂了") { 原文已存 = true; await 挂后收尾(跟进id); }
+    else if (已有同名) 原文已存 = true;
+  } catch (e) {
+    没存.push({ 名: 原文附件名, 原因: "没挂上（原文还留在飞书消息页）" });
+    console.warn(`[feishu-card-flow] 挂聊天原文出错 ${e instanceof Error ? e.message : ""}`);
+  }
   // 没勾的不挂（也就不留）：暂存清掉；已挂的记 id
-  清暂存(入站id, 根);
-  const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? null }));
-  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存 });
+  // 附件已挂好，清暂存出错只记日志（夜扫会再清），不能算成附件没挂上
+  try { 清暂存(入站id, 根); } catch (e) { console.warn(`[feishu-card-flow] 清暂存出错 ${e instanceof Error ? e.message : ""}`); }
+  const 附 = 态.附.filter((a) => 存了.has(a.序号) || 要挂.every((b) => b.序号 !== a.序号)).map((a) => ({ ...a, 附件id: 存了.get(a.序号) ?? a.附件id ?? null }));
+  const 新: 卡片态 = 定其余({ ...态, 模式: "已写入", 附: 附.filter((a) => a.附件id), 没存, ...(原文已存 ? { 原文已存 } : {}) });
   新.勾 = 项们of(新).map((i) => i.键);
   return 新;
+}
+
+/** 挂附件并转已写入，整步抛错也不丢：跟进已写成，绿卡写明「N 个附件可能没挂全」（N = 本次要挂的个数） */
+export async function 挂附件或记失败(入站id: string, 我: SessionUser, 态: 卡片态, 跟进id: string, 要挂键: ReadonlySet<string> | null, 依赖: 发卡依赖 = {}): Promise<卡片态> {
+  try {
+    return await 挂附件并转已写入(入站id, 我, 态, 跟进id, 要挂键, 依赖);
+  } catch (e) {
+    console.warn(`[feishu-card-flow] 挂附件整步出错 ${e instanceof Error ? e.message : ""}`);
+    const 数 = 态.附.filter((a) => 要挂键 === null || 要挂键.has(键of(a.类, a.序号))).length;
+    return { ...态, 模式: "已写入", 附: [], ...(数 ? { 没挂数: 数 } : {}) };
+  }
 }
 
 /* ───────────────────────── 没候选时按昵称补候选 ───────────────────────── */
@@ -294,8 +351,9 @@ export async function 昵称候选(条: 微信条[] | null, 发送人昵称们: 
   return 出.slice(0, 5);
 }
 async function 真搜(名: string, 我: string): Promise<string[]> {
-  const [{ 找人详 }, { 号码脱敏器 }] = await Promise.all([import("@/lib/agent/find-name"), import("./phone-mask")]).then(async ([a]) => [a, await import("@/lib/enterprise/phone-mask")] as const);
-  const r = await 找人详(名, await 号码脱敏器(我), (v) => v, 我);
+  const [{ 找人详 }, { 号码脱敏器按客户全集 }] = await Promise.all([import("@/lib/agent/find-name"), import("./phone-mask")]);
+  const 按 = await 号码脱敏器按客户全集(我);
+  const r = await 找人详(名, 按(null), (v) => v, 我, 按);
   const ids = r.命中.filter((h) => h.表 === "客户").flatMap((h) => h.记录.map((x) => String(x.id ?? ""))).filter(Boolean);
   // 再过一遍带范围的 prisma：看不见的不当候选
   const 见 = await 分段查(ids, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true } }));
@@ -317,3 +375,14 @@ export async function 每天清飞书暂存(现在: Date, 根?: string): Promise
 }
 
 export { 读暂存清单, 读暂存字节, 读键, 读表单勾选 };
+
+/** 页上挑客户写入前：旧单发图 / 文件（草稿里没有附件）先补取原件并记进草稿卡片态，这样「没读出文字、只有原件」的也能写。已有附件 / 不是单发 = 什么都不动 */
+export async function 先补取旧原件(入站id: string, 依赖: 发卡依赖 = {}): Promise<void> {
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
+  if (!行) return;
+  const 旧 = 读卡片态(行.draftJson);
+  const 起 = 旧 ?? 初始态({ 模式: "选人", 客户名: "", 要点: "", 附: [], 文字条数: 0 });
+  const 新 = await 补取旧原件(入站id, 起, 依赖.暂存根 ?? 暂存根(), 依赖);
+  if (新 === 起) return;
+  await 存态(入站id, 旧 ? 新 : { ...新, 消息号: null });
+}

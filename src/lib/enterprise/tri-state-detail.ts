@@ -33,7 +33,7 @@ export const 客户页要标冷 = (t: { 活跃: boolean; 条: { 状态: string }
   !!t && (t.活跃 || (冷项目新口径开着() && t.条?.状态 !== "驻场暂缓" && (冷项目认的客户钟 as readonly string[]).includes(钟状态 ?? "")));
 import { 分段查, 导入完成日们, 起算偏移们, 有效历史标记, 收三态客户, 三态开着, 读占位词, 读沟通附件们, 按行造词表, 判定词表键们, 待交接理由, type 三态客户 } from "./tri-state-db";
 import { 继续持有身份, 暂缓回收不给, 能代选了, 代选起始, type 在计时 } from "./tri-state-hold";
-import { 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
+import { 并附件, 无效沟通原因of, 二期无效原因, 有内容的沟通, 沟通生效时刻, 沟通生效时刻SQL, 生效时刻余量, type 判定词表, type 沟通附件, 暂缓回收, 让同事结束项目, 历史不算话, type 无效沟通原因 } from "./tri-state-quota";
 import { 能裁决三态, 能继续持有三态, 能代选三态, 是市场角色, 是销售角色, type 谁 } from "./permissions";
 import { 找条线总管理 } from "./tri-state-people";
 import { 三态显示名, 换成新叫法, 暂缓回收按钮名 } from "./tri-state-label";
@@ -41,6 +41,8 @@ import { 读组织, 是系统管理员of, type 组织 } from "./org";
 import { 去掉合并挪来的 } from "./merge-moved-logs";
 import { 读驻场暂缓, 客户在暂缓, 某人现在暂缓中, 客户的暂缓段们 } from "./tri-state-onsite";
 import { 不是同号留痕SQL } from "./same-number-mark";
+import { AI复核中带 } from "./ai-judge-run";
+export { AI复核中带 }; // 保存返回值并 AI复核中 用（调用方不用多开一行 import）
 
 /** 状态条上的一颗按钮：动作对应 customers/tri-state-actions.ts（客户转让走客户页头那个框） */
 export type 三态条按钮 = {
@@ -398,7 +400,7 @@ function 上级链(org: 组织, userId: string): Set<string> {
  * 保存成功后这条算不算有效沟通（C12）：按库里存下的内容判。三态关着、客户不计三态（没钟 / 已进公海 / 负责人是市场成员）、
  * AI 起草的（有速记原文）回 null；判的过程出任何错也回 null（沟通已经存了，不能让提示把保存说成失败）
  */
-export async function 短沟通提示(followUpId: string | null | undefined): Promise<无效沟通原因 | null> {
+export async function 短沟通提示(followUpId: string | null | undefined, 附件摘要?: 沟通附件): Promise<无效沟通原因 | null> {
   try {
     if (!followUpId) return null;
     const 开 = await 三态开着();
@@ -407,11 +409,14 @@ export async function 短沟通提示(followUpId: string | null | undefined): Pr
       select: { content: true, createdAt: true, source: { select: { followUpId: true } }, dup: { select: { followUpId: true } }, ...(开 ? { customer: { select: { salesOwnerId: true, entClock: { select: { state: true } } } } } : {}) },
     }));
     if (!f) return null;
-    const 原因 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt });
+    const 词 = await 读占位词();
+    // 附件：库里已挂的 + 保存请求带的摘要（和超时短沟通提示、计时同一口径）
+    const 附件 = 并附件((await 读沟通附件们([followUpId], 词)).get(followUpId), 附件摘要);
+    const 原因 = 无效沟通原因of(f.content, { 占位词: 词, AI生成: !!f.source, 重复上一条: !!f.dup, 写入: f.createdAt, 附件 });
     // 二期三条（P-沟通-16）：醒目提示不看三态开关（沟通照样标「未计入」、统计分列），AI 起草的只认 ③
     if (原因 && 二期无效原因.includes(原因)) return 原因;
     if (!开 || f.source) return null;
-    const 一期 = 无效沟通原因of(f.content, { 占位词: await 读占位词(), 写入: f.createdAt });
+    const 一期 = 无效沟通原因of(f.content, { 占位词: 词, 写入: f.createdAt, 附件 });
     if (!一期) return null;
     const 客 = (f as unknown as { customer?: { salesOwnerId: string; entClock: { state: string } | null } | null }).customer;
     const 钟 = 客?.entClock;
@@ -423,6 +428,15 @@ export async function 短沟通提示(followUpId: string | null | undefined): Pr
   } catch {
     return null;
   }
+}
+
+/**
+ * 建档带出的首条沟通（建档向导 / 只建客户 / 给已有客户建项目 / AI 建线索卡）建成后的「不算有效」原因，随建档结果回去，客户端弹同一个弹窗（审后修 4）。
+ * 附件摘要 = 请求里挑的附件类型（附件建好后才传）；判不出 / 算有效 / 没有这条 = 空对象
+ */
+export async function 首条未计入(followUpId: string | null | undefined, 附件摘要?: 沟通附件): Promise<{ 未计入?: 无效沟通原因; AI复核中?: true }> {
+  const 因 = await 短沟通提示(followUpId, 附件摘要).catch(() => null);
+  return 因 && 二期无效原因.includes(因) ? { 未计入: 因, ...(await AI复核中带(followUpId)) } : {};
 }
 
 /** E-906：项目 id → 0–9 天的稳定偏移（FNV-1a，同一 id 永远同一个数；不写库） */

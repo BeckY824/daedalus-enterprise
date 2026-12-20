@@ -72,6 +72,7 @@ type Props = {
   有分线?: boolean;
   截断: boolean;
   库里有: boolean;
+  别线有?: boolean; // 限线用户本线没有行、公海里只剩别线的：空态写「本业务线公海里没有」
   /** 默认隐藏了几位历史导入的客户（E-679）：只有公海页平常的样子（客户行在库里分页那条路）才给，没给 = 渠道名单，不摆开关；开了「显示历史导入」时是 0（带关键词也照藏，E-829） */
   隐藏历史数?: number;
   /**
@@ -236,7 +237,7 @@ function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没
   );
 }
 
-export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
+export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
   // 池组：四个池的数、被隐藏数；总组：总数、入池方式的数、号码不全、本线 / 别线（两组各自等 / 到 / 败，键没变的留旧数）
   const 总等 = 晚.总.态 === "等", 总败 = 晚.总.态 === "败";
@@ -288,8 +289,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   // 渠道名单：说清现在只看哪个渠道、哪个阶段的公海项目（一条一行，条数 = 渠道页的「另 M 条在公海」），能关掉
   const 名单渠道 = filters.projChannel?.includes(",") ? `${filters.projChannel.split(",").length} 个渠道` : filters.projChannel ? (渠道筛选项.find((o) => o.value === filters.projChannel)?.label ?? "这个渠道") : "";
   const 名单标 = filters.projChannel ? (
-    <Tag className="batch-filter-tag" closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
-      <span className="batch-filter-t">只看：渠道名单 {名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}</span>
+    <Tag className="batch-filter-tag" closable title="从渠道页点进来的：这个渠道（项目没填来源的跟客户来源）在公海里的项目，一个一行" onClose={(e) => { e.preventDefault(); 改名单({ projChannel: "", phase: "", ss: "" }); }} closeIcon={<CloseOutlined aria-label="清掉渠道名单筛选" />}>
+      <span className="batch-filter-t">只看：渠道名单 {名单渠道}{filters.phase ? ` · ${filters.phase}` : ""}{filters.ss ? "（核算起始时间之后）" : ""}</span>
     </Tag>
   ) : undefined;
   // 导入批次（数据页「公海里还有 N 个」点进来）：说清只看 / 排掉了哪一批，能关掉；样子同项目列表那一枚
@@ -1174,7 +1175,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         行={行}
         空库={!库里有 && !在筛}
         // G7 / D21 空态句
-        空态={{ title: "公海里还没有客户和项目", hint: "超时没跟进、被退回的客户和项目会出现在这里", demo: false }}
+        空态={别线有 ? { title: "本业务线公海里没有", hint: "别的业务线的不在这里显示", demo: false } : { title: "公海里还没有客户和项目", hint: "超时没跟进、被退回的客户和项目会出现在这里", demo: false }}
         没对上={filters.keyword && f.hist !== "1" && (隐藏历史数 ?? 0) > 0
           ? <div className="list-none" data-testid="pool-hist-empty">
               {没对上话.split("，")[0]}；{不含已隐藏句(隐藏历史数, 数)}，勾「显示历史导入」可看{" "}
@@ -1184,7 +1185,6 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         筛选={筛选}
         汇总={结果 || 截断 || 回收站只读 || 分线 ? (
           <>
-            {分线 && <div className="muted pool-line-split" data-testid="pool-line-split">本线 {数格("总", 本线数)} 位，另有别线 {数格("总", 别线数)} 位只显示名称</div>}
             {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
             {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
@@ -1249,7 +1249,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         行类={(r) => [r.类 === "无效" ? "row-off" : "", 走的[r.id] ? "pool-row-leave" : "", 回来的.includes(r.id) ? "pool-row-back" : ""].filter(Boolean).join(" ") || undefined}
         // 数没到 / 取失败：总数当「多一条」，下一页能点（原来 = 当前页 × 每页，下一页是灰的，取失败时用户卡在这一页，1214A-06 可改 1）；
         // 页码只摆当前页和前后箭头（pool-page.css 靠 pool-pg-wait 收），「共 N 位」留好位置，数到了不跳（审稿「逐条回答」5）
-        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : 分线 ? <>共 {数格("总", undefined)} 行<span className="pool-pg-other">，其中 {数格("总", undefined)} 行是别的业务线、只显示名称</span></> : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数, 分线 ? 别线数 ?? 0 : 0)}</> } : {}) }}
+        分页={{ 当前页, 每页: pageSize, 总数: 总等 || 总败 ? 当前页 * pageSize + 1 : 总数, 翻页, ...(总等 || 总败 ? { 单位: () => <span className="pool-pg-wait">{总败 ? 数格("总", undefined) : <>共 {数格("总", undefined)} 位客户</>}</span> } : 分项 ? { 单位: () => <>{分页总数文案(总数, 分项, 数, !!计数)}</> } : {}) }}
       />
       {后果框}
       <PoolAssignPicker

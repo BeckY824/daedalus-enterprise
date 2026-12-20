@@ -2,7 +2,7 @@
 
 import DatePicker from "@/components/BusinessDatePicker";
 
-import { requiredText, isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
+import { requiredText, isFormValidationError, 跳到第一处, 没填好话, 是没填好话 } from "@/lib/form-validation";
 
 import OptionInput from "@/components/OptionInput";
 import { useEffect, useRef, useState } from "react";
@@ -132,7 +132,7 @@ export default function PlanForm({
     try {
       return await onOk();
     } catch (error) {
-      if (isFormValidationError(error)) return { ok: false, error: "有几项没填好，看标红的" };
+      if (isFormValidationError(error)) return { ok: false, error: 没填好话 };
       // 老版本动作说刷新、断网说网络（25C）；别的照原来那句，原文进日志
       return { ok: false, error: 给人看的错(error, "保存失败，请刷新确认结果后重试", "计划") };
     } finally {
@@ -182,7 +182,7 @@ export default function PlanForm({
       title={record ? "编辑跟进计划" : 挑人 ? "新建跟进计划" : "制定跟进计划"}
       footer={[
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={保存} 成了={收尾}>保存</SaveButton>,
+        <SaveButton key="存" 做={保存} 原因在别处={是没填好话} 成了={收尾}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >

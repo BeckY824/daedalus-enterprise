@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
-import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined, ProjectOutlined } from "@ant-design/icons";
+import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
@@ -20,9 +20,10 @@ import TaskForm from "../../customers/[id]/TaskForm";
 import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
-import { 下一步时刻, type 存下一步时间 } from "@/components/NextStepTimeButton";
+import { type 存下一步时间 } from "@/components/NextStepTimeButton";
 import { 滚法 } from "@/lib/reduced-motion";
 import { showUndo } from "@/components/UndoBar";
+import PlansProjectGroup from "./PlansProjectGroup";
 
 
 /** 无空格的长客户名（AlRashidTrading…FreeZoneAuthority）曾把后面两个标签挤出这一行、压住「逾期 N 天」，1024 宽整页横滚（10-19 排版闸门）：名字可断行 */
@@ -119,7 +120,7 @@ type 事项 = {
 };
 
 /** 企业版：项目上填的下一步时间（page.tsx 只读取来），和计划按同一套时间分组。能改时点时刻直接改，否则纯文字 */
-export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
+export type 项目下一步 = { key: string; id: string; 项目名: string; 下一步: string | null; 时间: string; /** F-062：下一步有效时刻（ISO；老 00:00 = 当天 08:30），显示用；分组仍按 时间（日） */ 有效时刻?: string; /** 北京墙钟，选择器初值 */ 墙钟?: string | null; /** 服务端算好的能不能改这一格 */ 能改下一步?: boolean; ownerId: string; ownerName: string; /** 市场视角进不了这个项目详情：只写名字，不给链接 */ 进不了?: boolean; /** 客户在公海：「我的」范围不摆，团队 / 全部范围摆但已打码 */ 在公海?: boolean; /** 点项目名去哪：进得了客户详情的是客户页项目页签，别的 /projects/<id> */ 地址?: string };
 
 /** 分组只要这三样：分批时页面手里只有「全部」的这三样，详情只有要摆出来的那些（lib/plans-page.ts） */
 type 轻事项 = { key: string; 时间: string | null; ownerId: string };
@@ -149,7 +150,7 @@ const 待办成事项 = (t: Task): 事项 => ({
 export default function PlansView({
   plans,
   tasks,
-  项目下一步 = [],
+  项目下一步 = [], 项目下一步总数,
   done,
   meId,
   我是系统管理员 = false,
@@ -174,6 +175,7 @@ export default function PlansView({
   plans: Plan[];
   tasks: Task[];
   项目下一步?: 项目下一步[];
+  项目下一步总数?: number; // 超出服务端每段上限时的总数（T-0615），没超出不给
   done: 已完成[];
   meId: string;
   /** 系统管理员不受「同事名下的只能看」限制（colleague-item.ts） */
@@ -334,7 +336,7 @@ export default function PlansView({
    * 每条重算一遍今天零点，几千条时服务端渲染这一页要多花上百毫秒）
    */
   const 组 = useMemo(() => 分组(我的), [我的]);
-  const 项目组 = useMemo(() => 分组(项目下一步.filter((x) => (scope === "我的" ? x.ownerId === meId : true))), [项目下一步, scope, meId]);
+  const 项目组 = useMemo(() => 分组(项目下一步.filter((x) => (scope === "我的" ? x.ownerId === meId && !x.在公海 : true))), [项目下一步, scope, meId]);
 
   /** 每组摆出来的：前 N 条（分批时），加上这一页新建过的；没详情的先占一行「正在取」 */
   const 摆 = useMemo(() => {
@@ -459,6 +461,7 @@ export default function PlansView({
         </>
       )}
 
+      {项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
       {空了 ? (
         <div className="card-soft">
           <EmptyState
@@ -591,7 +594,7 @@ function 组块({
   /** 摆出来的那些（不分批时就是这一组全部） */
   行: (事项 | 待取)[];
   /** 企业版：项目上填的下一步时间落在这一组的，摆在计划后面。能改且传入存法时这一格是按钮，否则纯文字 */
-  项目: 项目下一步[];
+  项目: 项目下一步[]; // 一组先摆前几行（T-0615：管理员全部范围可上千行），点「再看」加一批
   存下一步?: 存下一步时间;
   /** 这一组一共多少条计划和待办（不含 项目）：组头上的数是两样加起来 */
   共: number;
@@ -618,7 +621,7 @@ function 组块({
     <section className={`plan-g${危险 ? " plan-g-warn" : ""}${共 + 项目.length === 0 ? " plan-g-none" : ""}`}>
       <div className="plan-g-h">
         <b>{名}</b>
-        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」、左栏红点同口径（各组合计 = N）；项目下一步是项目上填的下一步时间，另算，为 0 不写。
+        {/* F-056：两类分开数。「计划和待办」= 页头「跟进计划 N」；左栏红点 = 计划和待办 + 「我的」范围的项目下一步（逾期 + 今天），项目下一步是项目上填的下一步时间，另列，为 0 不写。
             一行放不下截断，悬停看全文（全站一行 + 省略号） */}
         {共 + 项目.length > 0 && <span className="plan-g-c" title={`${名}${共 > 0 ? ` · 计划和待办 ${共}` : ""}${项目.length > 0 ? ` · 项目下一步 ${项目.length}` : ""}`}>
           {共 > 0 && <><span className="plan-g-d">·</span>计划和待办 <span className="plan-g-n">{共}</span></>}
@@ -693,22 +696,7 @@ function 组块({
           );
         })
       )}
-      {项目.map((x) => (
-        <div key={x.key} className="plan-row">
-          <ProjectOutlined aria-hidden style={{ width: 24, display: "inline-flex", justifyContent: "center", color: "var(--text-muted)" }} />
-          <span className="plan-row-m">
-            <span className="plan-row-t">{x.下一步 || "下一步"}</span>
-            <span className="plan-row-s">
-              {x.进不了 ? <span style={客户名样式}>{x.项目名}</span> : <RowLink href={x.地址 ?? `/projects/${x.id}`} style={客户名样式}>{x.项目名}</RowLink>}
-              <Tag style={{ margin: 0 }}>来自项目</Tag>
-            </span>
-          </span>
-          {!只有我 && scope === "全部成员" && <UserCell name={x.ownerName} size={22} />}
-          {x.能改下一步 && 存下一步
-            ? <下一步时刻 projectId={x.id} 墙钟={x.墙钟 ?? null} 能改 存={存下一步} className="plan-row-d" />
-            : <span className="plan-row-d" title={x.有效时刻 ? fmtDateTime(x.有效时刻) : undefined}>{截止说法(x.有效时刻 ?? x.时间)}</span>}
-        </div>
-      ))}
+      {项目.length > 0 && <PlansProjectGroup key={scope} 项目={项目} 看全部={scope === "全部成员"} 只有我={只有我} 存下一步={存下一步} />}
       {还有 > 0 && (
         <Button block type="text" size="small" className="pipe-more" loading={翻着} onClick={再看}>
           {还有 > 每批 ? `再看 ${每批} 条` : `再看剩下 ${还有} 条`}

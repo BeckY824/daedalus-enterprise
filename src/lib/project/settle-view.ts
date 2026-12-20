@@ -3,6 +3,9 @@
  * 读库的在 settle-card.ts。
  */
 
+import type { 赢单汇率块 } from "./order-fx";
+import type { 费用卡 } from "./fee-card";
+
 export type 结算格状态 = "待确认" | "已确认" | null;
 
 /** 结算卡的数据（服务端按我的身份算好；关着「财务管理」整块不传，界面不摆） */
@@ -29,6 +32,10 @@ export type 结算格 = {
   /** 填 / 确认（财务名单 + 系统管理员）；撤销确认（只有系统管理员） */
   能填: boolean;
   能撤销: boolean;
+  /** 赢单日汇率（1217A-191）：回款汇率开着且有外币行才有；看不到金额的人整个结算格都不给，所以这里也没有 */
+  赢单汇率?: 赢单汇率块;
+  /** 自定义费用字段 + 可开票算式 + 币种不同没减的项数（1217A-196，fee-card.ts）：调用方没传 费用卡取 = 没有这个键 */
+  费用卡?: 费用卡;
 };
 
 /**
@@ -53,7 +60,9 @@ export { 开票比分母 } from "./invoice-amount";
 export const 开票比字 = (n: number | null | undefined): string => (n == null ? "—" : `${n.toLocaleString("en-US", { maximumFractionDigits: 1 })}%`);
 
 /** 填结算框里的前端校验：按 C 单的话术先挡一道（服务端 填结算 再判），返回一句话，没问题 = null */
-export function 填结算前端问题(填: { 金额: number | null; 币种: string | null }): string | null {
+export const 算式没看懂话 = "算式没看懂，请检查（例：100*0.9+50）";
+export function 填结算前端问题(填: { 金额: number | null; 币种: string | null; 认不出?: boolean }): string | null {
+  if (填.认不出) return 算式没看懂话;
   if (填.金额 == null || !Number.isFinite(填.金额)) return "请填结算金额";
   if (填.金额 <= 0) return "结算金额要大于 0";
   if (!填.币种) return "请选结算币种";
