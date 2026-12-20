@@ -17,7 +17,7 @@ import { 结算开着 } from "./settle-switch";
 import { 多合同开着 } from "./contracts-switch";
 import { 换合同合计 } from "./contracts-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { SQL_每段, 分片 } from "@/lib/sql-chunk";
+import { SQL_每段, 分片, 分段查 } from "@/lib/sql-chunk";
 import { 生效组织规则 } from "./org-rules-store";
 import { dayjs } from "@/lib/utils";
 import { 已立项天数 } from "./project-fields";
@@ -445,7 +445,8 @@ export async function 待分配看得到的(人们: readonly string[], projectId
     const ids = await 照限定(() => 以谁的身份(u.id, async () => {
       const c = await 列表条件(u, { f: 待分配筛 }, "线索");
       if (!c.待分配) return [];
-      return (await prisma.project.findMany({ where: { AND: [c.where, { id: { in: [...projectIds] } }] }, select: { id: true } })).map((r) => r.id);
+      // 列表条件里带 not：顶层 id in 过千（一次批量自动分配 / 导入的待分配线索）会 P2029，按 500 一段查（T-0432）
+      return (await 分段查([...projectIds], (段) => prisma.project.findMany({ where: { AND: [c.where, { id: { in: 段 } }] }, select: { id: true } }))).map((r) => r.id);
     }));
     if (ids.length) 出.set(u.id, ids);
   }

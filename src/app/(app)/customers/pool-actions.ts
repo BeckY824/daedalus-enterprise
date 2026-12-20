@@ -392,7 +392,8 @@ async function 撤回连带项目(tx: Prisma.TransactionClient, 客户们: strin
   const ids = 项目们.filter((x): x is string => typeof x === "string");
   if (!ids.length || !客户们.length) return;
   await 看全部(async () => {
-    const 们 = await tx.project.findMany({ where: { id: { in: ids }, customerId: { in: 客户们 }, pooledAt: { not: null } }, select: { id: true, customerId: true, name: true, pooledAt: true } });
+    // id in + customerId in + pooledAt not null 同一句：任一边过千就 P2029（Prisma 遇否定不拆批），项目、客户各按 500 一段（T-0432）
+    const 们 = await 分段查(ids, (项段) => 分段查(客户们, (客段) => tx.project.findMany({ where: { id: { in: 项段 }, customerId: { in: 客段 }, pooledAt: { not: null } }, select: { id: true, customerId: true, name: true, pooledAt: true } })));
     const 还了 = new Set<string>();
     for (const p of 们) {
       const 痕 = await tx.projectNodeLog.findFirst({ where: { projectId: p.id }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { id: true, kind: true, userId: true, fromOwnerId: true, at: true } });
