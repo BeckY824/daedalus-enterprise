@@ -166,7 +166,10 @@ describe("存取值：谁能填 / 谁能看，直接调服务端也拦", () => {
     await 存值(销售, 公开, 7); await 存值(管理, 私, 11);
     const 销 = await 以(销售, () => 读项目费用(销售, 项目));
     expect(销.ok && 销.字段们.map((f) => f.名称)).toEqual(["保险费"]);
-    expect(JSON.stringify(销)).not.toContain("11");
+    // 不用 toContain("11")：随机字段 Id（如 cmxw1511s0…）里会恰好含「11」而误红；只断言看不到的字段名与金额值不出现
+    const 销串 = JSON.stringify(销);
+    expect(销串).not.toContain("物流费用");
+    expect(销串).not.toContain('"金额":11');
     const 管 = await 以(管理, () => 读项目费用(管理, 项目));
     expect(管.ok && 管.字段们.map((f) => [f.名称, f.金额, f.能填])).toEqual([["保险费", 7, true], ["物流费用", 11, true]]);
     expect((await 以(销售, () => 读费用日志(销售, 项目))).map((a) => a.文)).toEqual([expect.stringContaining("保险费")]);
