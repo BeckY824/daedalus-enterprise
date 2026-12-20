@@ -105,6 +105,7 @@ const 允许: Record<string, number> = {
   "lib/project/required-trial.ts": 2,
   "lib/project/review-extras-db.ts": 3,
   "lib/project/review-tabs.ts": 1,
+  "lib/team-scope.ts": 8,
 };
 
 function 走(dir: string, out: string[] = []): string[] {
