@@ -26,7 +26,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 算AI卡入口 } from "@/lib/ai-card-entry";
 import { 清空项目钱, 项目金额遮 } from "@/lib/project/amount-mask";
-import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 是系统管理员, 能填结算, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看项目, 能转让项目, 能管公海, 能领公海, 转让为什么不给, 能删除, 能新建和领取, 权限项目选, 离职交接自of, 是系统管理员, 能填结算, 只读角色, 只看的人, type 权限项目 } from "@/lib/enterprise/permissions";
 import { 项目来历 } from "@/lib/enterprise/customer-merge";
 import { 合并异议of } from "@/lib/enterprise/objection";
 import { 线索流失细分 } from "@/lib/enterprise/lost-split";
@@ -59,7 +59,7 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目 } from "@/lib/enterprise/market-view-db";
+import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目, 读离职交接自 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
@@ -186,7 +186,7 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
   const 市场 = await 市场去向(me, p, 已加入);
   if (市场) return 市场;
   const 组织 = await 权限组织();
-  if (!能看项目(me, { ...p, 已加入 }, 组织)) return { 种: "无" };
+  if (!能看项目(me, { ...p, 已加入, 离职交接自: 离职交接自of(p.logs) }, 组织)) return { 种: "无" };
   // 只靠创建人才进得来的（E-846）：留在项目页读只读视图，不跳客户页（客户页会摆客户名下别的项目、负责人）
   // 公海里本人放回的（E-857）：回避下靠创建人豁免才看得到的也算，同样留在项目页读只读视图
   const 放回人 = p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
@@ -286,7 +286,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 市场 = await 市场去向(me, p, 已加入);
   if (市场) return 市场;
   // 数据层（lib/team-scope.ts 看得到的项目）在「按组织看客户」开着时已经筛过；关着也按业务角色再挡一遍
-  if (企业版() && !能看项目(me, { ...p, 已加入 }, org)) return { 种: "无" };
+  if (企业版() && !能看项目(me, { ...p, 已加入, 离职交接自: await 读离职交接自(org, me.id, p) }, org)) return { 种: "无" };
   // 项目创建人只读视图（E-846）：只靠「自己建的」才进得来；不能改、不能转，看不到底价 / 金额 / 提成 / 客户名下别的项目 / 客户负责人和级别
   // 公海里本人放回的（E-857）：按公海可见范围他本来被回避挡着、靠创建人豁免才看得到的，同样走只读视图（金额、合同金额、可开票金额、必填差都不露）
   const 放回人0 = 企业版() && p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;

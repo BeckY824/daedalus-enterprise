@@ -43,7 +43,10 @@ import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/
 import { 读组织 } from "@/lib/enterprise/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
-import { 读市场并入项目 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
+import { 写能力开关 } from "@/lib/capability-store";
+import { 读项目费用, 存项目费用值, 只能看话 } from "@/lib/project/fee-values";
 
 const 市管 = "t565_sg";
 const 别组市管 = "t565_sg2";
@@ -52,6 +55,8 @@ const 渠运在 = "t565_qy2"; // 市管的直属下级，没停用（对照）
 const 同级销售 = "t565_xs";
 const 销售A = "t565_xsa";
 const 销售C = "t565_xsc";
+const 总监 = "t565_zj"; // 市管的上级（也是市场管理）：隔级，不该看到停用者建的
+const 批量数 = 2100; // 超过原来名单上限 2000 条
 
 const 号甲 = "13911110001";
 const 号乙 = "13911110002";
@@ -64,6 +69,9 @@ let 客乙: string; // 渠运建、名下，离职交接给销售C 之后
 let 客丙: string; // 渠运在 建（没停用，对照）
 let P甲: string;
 let P乙: string;
+let P丁: string; // 渠运自己建、自己负责、没交接的项目（费用写被拒用）
+let 客丁: string; // 渠运建、已进公海（不出）
+let 费用字段: string;
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -78,13 +86,14 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
 
-  for (const id of [市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C]) {
+  for (const id of [总监, 市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C]) {
     await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 渠运 } });
   }
   const 市场部 = (await raw.entDept.create({ data: { name: "市场部" } })).id;
   await raw.entMember.createMany({
     data: [
-      { userId: 市管, bizRole: "marketing_mgr", deptId: 市场部 },
+      { userId: 总监, bizRole: "marketing_mgr", deptId: 市场部 },
+      { userId: 市管, bizRole: "marketing_mgr", deptId: 市场部, managerId: 总监 },
       { userId: 别组市管, bizRole: "marketing_mgr", deptId: 市场部 },
       { userId: 渠运, bizRole: "channel_ops", deptId: 市场部, managerId: 市管 },
       { userId: 渠运在, bizRole: "channel_ops", deptId: 市场部, managerId: 市管 },
@@ -102,6 +111,14 @@ beforeAll(async () => {
   P乙 = (await raw.project.create({ data: { name: "P-乙", customerId: 客乙, ownerId: 销售C, creatorId: 渠运, phase: "商机", node: "需求确认" } })).id;
   await raw.project.create({ data: { name: "P-丙", customerId: 客丙, ownerId: 销售A, creatorId: 渠运在, phase: "商机", node: "需求确认" } });
   // 客甲是渠运在职时分给销售A（市场分配，不是离职交接）；客乙是渠运停用后经离职交接给销售C
+  客丁 = await 建客("客户丁", "13911110004", 销售A, 渠运);
+  await raw.customerPool.create({ data: { customerId: 客丁 } });
+  P丁 = (await raw.project.create({ data: { name: "P-丁", customerId: 客甲, ownerId: 渠运, creatorId: 渠运, phase: "商机", node: "需求确认" } })).id;
+  // 超过上限条数：渠运建的客户 2100 条（不在公海、没交接），原来名单截 2000 条、c2 上大半看不到
+  const 批 = Array.from({ length: 批量数 }, (_, i) => `t565_b${i}`);
+  await raw.customer.createMany({ data: 批.map((id, i) => ({ id, name: `批量客户${String(i).padStart(4, "0")}`, phone: "", salesOwnerId: 销售A })) });
+  await raw.customerCreator.createMany({ data: 批.map((id) => ({ customerId: id, userId: 渠运 })) });
+  await raw.contact.createMany({ data: 批.map((id, i) => ({ id: `${id}_c`, name: `批量联系人${i}`, phone: `1392${String(i).padStart(7, "0")}`, isPrimary: true, customerId: id })) });
   await raw.customerOwnerLog.create({ data: { customerId: 客甲, userId: 渠运, kind: "market-assign", fromOwnerId: 渠运, toOwnerId: 销售A } });
   await raw.customerOwnerLog.create({ data: { customerId: 客乙, userId: 市管, kind: "deactivate", fromOwnerId: 渠运, toOwnerId: 销售C } });
   await raw.projectNodeLog.create({ data: { projectId: P甲, userId: 渠运, kind: "transfer", fromOwnerId: 渠运, toOwnerId: 销售A, toPhase: "商机", toNode: "需求确认", reason: "市场分配给销售" } });
@@ -120,19 +137,19 @@ afterAll(async () => {
   fs.rmSync(临时.dir, { recursive: true, force: true });
 });
 
-const 看客户名 = (id: string) => 作为(id, async () => (await prisma.customer.findMany({ select: { name: true }, orderBy: { name: "asc" } })).map((c) => c.name));
+const 看客户名 = (id: string) => 作为(id, async () => (await prisma.customer.findMany({ where: { id: { not: { startsWith: "t565_b" } } }, select: { name: true }, orderBy: { name: "asc" } })).map((c) => c.name)); // 批量那 2100 条另一条用例看
 const 看项目名 = (id: string) => 作为(id, async () => (await prisma.project.findMany({ select: { name: true }, orderBy: { name: "asc" } })).map((c) => c.name));
 const 搜号 = (id: string, 号: string) => 作为(id, async () => (await prisma.customer.findMany({ where: { contacts: { some: { phone: { contains: 号 } } } }, select: { name: true } })).map((c) => c.name));
 
 describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场管理）只读可见、号码可搜", () => {
   it("上级看得到：客户列表、号码搜、全局搜（客户 + 号码）、项目列表；交接走的和别人的不在", async () => {
-    expect(await 看客户名(市管)).toEqual(["客户丙", "客户甲"]);
+    expect(await 看客户名(市管)).toEqual(["客户丁", "客户丙", "客户甲"]); // 客户丁 在公海（人人看得到）
     expect(await 搜号(市管, 号甲)).toEqual(["客户甲"]);
     expect(await 搜号(市管, 号乙)).toEqual([]);
     const 搜 = await 作为(市管, () => 全局搜索(号甲));
     expect(搜.客户.map((x) => x.name)).toContain("客户甲");
     expect((await 作为(市管, () => 全局搜索(号乙))).客户.map((x) => x.name)).not.toContain("客户乙");
-    expect(await 看项目名(市管)).toEqual(["P-丙", "P-甲"]);
+    expect(await 看项目名(市管)).toEqual(["P-丁", "P-丙", "P-甲"]);
   });
 
   it("项目详情：按编号读，未交接的读得到、交接走的读不到；判定函数同口径（带交接痕时）", async () => {
@@ -148,11 +165,13 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(能看项目({ id: 同级销售 }, await 行(P甲), org)).toBe(false);
   });
 
-  it("项目页（市场视角那份并入名单）：未交接的在、交接走的不在；别组市管空", async () => {
-    const 名单 = await 作为(市管, () => 读市场并入项目(市管));
-    expect(名单).toContain(P甲);
-    expect(名单).not.toContain(P乙);
-    expect(await 作为(别组市管, () => 读市场并入项目(别组市管))).not.toContain(P甲);
+  it("项目页（市场项目条件的停用下级）：上级有停用直属下级编号、别组 / 隔级的没有；项目列表里未交接的在、交接走的不在", async () => {
+    expect(await 作为(市管, () => 读市场停用建(市管))).toEqual([渠运]);
+    expect(await 作为(别组市管, () => 读市场停用建(别组市管))).toEqual([]);
+    expect(await 作为(总监, () => 读市场停用建(总监))).toEqual([]);
+    const 名 = await 看项目名(市管);
+    expect(名).toContain("P-甲");
+    expect(名).not.toContain("P-乙");
   });
 
   it("只读：上级改不了客户、编辑不了项目", async () => {
@@ -178,5 +197,53 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
 
   it("对照：在职下级建的照旧看得到（行为不变）", async () => {
     expect(await 搜号(市管, 号丙)).toEqual(["客户丙"]);
+  });
+
+  it("没带离职交接痕的项目行不放行（以前没带默认放行）：带痕才判；交接走的不放行", async () => {
+    const org = await 读组织();
+    const 行 = await raw.project.findUniqueOrThrow({ where: { id: P甲 }, select: 权限项目选 });
+    const { logs: _去, ...无痕行 } = 行;
+    expect(能看项目({ id: 市管 }, { ...(带已加入(行) as never as Parameters<typeof 能看项目>[1]) }, org)).toBe(true);
+    expect(能看项目({ id: 市管 }, { ...(无痕行 as never as Parameters<typeof 能看项目>[1]), 已加入: [] }, org)).toBe(false);
+    const 乙行 = await raw.project.findUniqueOrThrow({ where: { id: P乙 }, select: 权限项目选 });
+    expect(带已加入(乙行).离职交接自).toEqual([渠运]); // 权限项目选 自己带离职交接痕
+    expect(能看项目({ id: 市管 }, 带已加入(乙行) as never, org)).toBe(false);
+  });
+
+  it("隔级上级看不到：直属上级的上级（也是市场管理）看不到停用下级建的客户、号码、项目", async () => {
+    expect(await 搜号(总监, 号甲)).toEqual([]);
+    expect((await 看客户名(总监)).includes("客户甲")).toBe(false);
+    expect(await 作为(总监, () => prisma.customer.count({ where: { id: { startsWith: "t565_b" } } }))).toBe(0);
+    expect((await 看项目名(总监)).includes("P-甲")).toBe(false);
+    const org = await 读组织();
+    const 行 = await raw.project.findUniqueOrThrow({ where: { id: P甲 }, select: 权限项目选 });
+    expect(能看项目({ id: 总监 }, 带已加入(行) as never, org)).toBe(false);
+  });
+
+  it("公海里的不出：条件里不含已进公海的、交接走的客户（公海客户本来人人看得到，这里钉条件本身）", async () => {
+    const 中 = new Set((await raw.customer.findMany({ where: { OR: 停用建客户条件([渠运]) as never }, select: { id: true } })).map((c) => c.id));
+    expect(中.has(客丁)).toBe(false);
+    expect(中.has(客乙)).toBe(false);
+    expect(中.has(客甲)).toBe(true);
+    expect(中.size).toBe(批量数 + 1);
+  });
+
+  it("超过原名单上限（2000）条：停用下级建了 2100 条客户，直属上级全都看得到、号码都搜得到", async () => {
+    const 数 = await 作为(市管, () => prisma.customer.count({ where: { id: { startsWith: "t565_b" } } }));
+    expect(数).toBe(批量数);
+    expect(await 搜号(市管, `1392${String(批量数 - 1).padStart(7, "0")}`)).toEqual([`批量客户${批量数 - 1}`]);
+    expect(await 搜号(市管, `1392${String(0).padStart(7, "0")}`)).toEqual(["批量客户0000"]);
+    expect(await 作为(同级销售, () => prisma.customer.count({ where: { id: { startsWith: "t565_b" } } }))).toBe(0);
+  });
+
+  it("费用值：停用下级自己建、自己负责、未交接的项目，直属上级（市场管理）只读——存值被拒、读出来「能填」为否", async () => {
+    await 写能力开关("finance-mgmt", true);
+    invalidateSettingsCache();
+    费用字段 ??= (await raw.entCustomFeeField.create({ data: { name: "物流费用", sortOrder: 1, fillRoles: JSON.stringify(["marketing_mgr", "sales"]) } })).id;
+    const 读 = await 作为(市管, () => 读项目费用({ id: 市管 }, P丁));
+    expect(读.ok).toBe(true);
+    if (读.ok) { expect(读.字段们.length).toBeGreaterThan(0); expect(读.字段们.every((f) => f.能填 === false)).toBe(true); }
+    expect(await 作为(市管, () => 存项目费用值({ id: 市管, name: "市管" }, P丁, 费用字段, 5))).toEqual({ ok: false, error: 只能看话 });
+    expect(await raw.entProjectFeeValue.count({ where: { projectId: P丁 } })).toBe(0);
   });
 });

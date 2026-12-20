@@ -40,7 +40,7 @@ export function 条线并市管(org: 组织, 我: string, 是市场管理: boole
  * 停用（离职）下级建的客户 / 项目，停用前直属上级（市场管理）只读可见（T-0565 ①，F-086，Even E-1432 同意）。
  * 市场管理本来就看得到直属下级建的（P-看-04），下级停用后他不在 org.成员 里，这一圈就丢了；这里补回：
  * 停用者手填的直属上级（org.离职上级，= EntMember.managerId）就是我、我是市场管理。只认直属一级，不逐级。
- * 数据层（visibility.ts 算原 并进 市场并入 / 市场并入项目，客户列表、号码搜、全局搜、详情、首页、AI、导出都走那一份）和
+ * 数据层（visibility.ts 算原 按条件并进 市场相关客户 / 看得到的项目，客户列表、号码搜、全局搜、详情、首页、AI、导出都走那一份）和
  * 详情判定（permissions.ts 能看项目原路径）共用这一个函数，不各页另判。交接走的那部分另判（见 离职交接走了）
  */
 export function 停用直属下属们(org: 组织, 我: string): string[] {
@@ -56,8 +56,8 @@ export function 是停用直属上级(org: 组织, 我: string, 停用者: strin
 /**
  * 项目是不是已经由离职交接从这位停用者名下转走了：转让痕（ProjectNodeLog kind = transfer）里有一行「从他转出、原因是离职交接」。
  * 交接走了就按新负责人走，旧上级不再因为「下级建的」看到（T-0565 ②）；转让痕的读法同 carry-over-db 还项目。
- * 没带转让痕 = 当没交接过（偏看得到）；列表、按编号读的真挡在数据层（visibility.ts 停用下级建的）
+ * 没带转让痕（undefined）= 不放行（调用方要用 权限项目选 + 带已加入 取）；列表、按编号读的另挡在数据层（offboard-creator.ts 条件）
  */
 export function 离职交接走了(创建人: string | null | undefined, 交接转出自: readonly string[] | undefined): boolean {
-  return !!创建人 && !!交接转出自?.includes(创建人);
+  return !创建人 || !交接转出自 || 交接转出自.includes(创建人);
 }

@@ -1508,6 +1508,8 @@ model CustomerOwnerLog {
   @@index([customerId])
   /// 12-09 客户列表按转入时间排序：每位客户取 toOwnerId = 当前负责人的最大 at（迁移 20261209120000）
   @@index([customerId, toOwnerId, at])
+  /// T-0565：停用下级建的客户按「没有从他转出的离职交接（kind = deactivate, fromOwnerId = 他）」筛（迁移 20261220110000）
+  @@index([kind, fromOwnerId])
 }
 
 // ───────────────────────── 企业版数据接入（2026-10-24） ─────────────────────────

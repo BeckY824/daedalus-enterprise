@@ -14,8 +14,7 @@ import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
 import { 初判代判者, 能市场复核, 市场复核要读的, 是市场成员of, 管理员类别们of, 实线下属, type 组织 } from "./org-core";
 import { 并入留下项目 } from "./visibility";
-import { 停用下级建的 } from "./offboard-creator";
-import { 停用直属下属们 } from "./offboard-scope";
+import { 停用直属下属们, 是停用直属上级 } from "./offboard-scope";
 import { 市场视角of, 市场圈, 市场挡详情, 部门市场无市场角色, type 市场视角 } from "./market-view";
 import { 无效交给 } from "@/lib/project/lead-verify";
 
@@ -33,9 +32,20 @@ export const 读市场身份 = cache(async (我: string): Promise<市场身份 |
 /** 圈里的人建的项目被合并走后留下的那几个项目（市场项目条件 的 并入，E-575 同类）；不是市场视角 = 空。同一请求内算一次 */
 export const 读市场并入项目 = cache(async (我: string): Promise<string[]> => {
   const 身份 = await 读市场身份(我);
-  // 停用下级建的、没交接走的项目也并进来（T-0565 ①，同 visibility.ts 算原）
-  return 身份 ? 看全部(async () => [...new Set([...(await 并入留下项目(prisma, 身份.圈)), ...(await 停用下级建的(defaultClient, 停用直属下属们(身份.org, 我))).项目])]) : [];
+  return 身份 ? 看全部(() => 并入留下项目(prisma, 身份.圈)) : [];
 });
+
+/** 停用（离职）直属下级编号（T-0565，仅市场管理；纯内存、随 读市场身份 同请求内算一次）：并进 市场项目条件，项目页看得到他们建的、没交接走的项目 */
+export const 读市场停用建 = cache(async (我: string): Promise<string[]> => {
+  const 身份 = await 读市场身份(我);
+  return 身份 ? 停用直属下属们(身份.org, 我) : [];
+});
+
+/** 项目详情用（include 里的 logs 带的是最近几条，不一定含离职交接痕）：只有「我是创建人（停用者）的直属上级」才要看交接痕，才查库；别的人回空数组（能看项目 那条路径不看它） */
+export async function 读离职交接自(org: 组织 | null, 我: string, p: { id: string; creatorId: string | null }): Promise<string[]> {
+  if (!org || !是停用直属上级(org, 我, p.creatorId)) return [];
+  return (await 看全部(() => defaultClient.projectNodeLog.findMany({ where: { projectId: p.id, kind: "transfer", reason: { startsWith: "离职交接" } }, select: { fromOwnerId: true } }))).flatMap((l) => (l.fromOwnerId ? [l.fromOwnerId] : []));
+}
 
 /** 我自己建的项目被合并走后留下的那几个项目（按部门认的市场成员没有市场身份，读市场并入项目 给空，这里直接按本人算）。同一请求内算一次 */
 export const 读本人并入项目 = cache(async (我: string): Promise<string[]> => 看全部(() => 并入留下项目(prisma, [我])));
