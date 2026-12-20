@@ -4,7 +4,6 @@
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma, defaultClient } from "../prisma";
-import { 企业版 } from "../enterprise/switch";
 import { 签约金额看不到话 } from "./records-reply";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
@@ -129,7 +128,7 @@ export function 只列一部分<R extends { label: string }>(rows: R[], 按月: 
  * 模型就说成「他 0 元」。这里数出有几位（不点名），告诉模型是「您看不到」。只加说明，可见范围仍是库里那一层（带范围的 prisma 对比不限定的 defaultClient）。
  */
 export async function 看不到业绩的人(spec: QuerySpec, 指定名?: string): Promise<Record<string, unknown>> {
-  if (!企业版() || 指定名 || spec.ownerIds) return {};
+  if (指定名 || spec.ownerIds) return {};
   if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return {};
   if (spec.groupBy && spec.groupBy !== "sales") return {};
   const 条 = { where: { phase: "订单", pooledAt: null }, select: { ownerId: true }, distinct: ["ownerId" as const] };
