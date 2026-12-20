@@ -3,7 +3,7 @@
  * 1) 新读法和原来的整批嵌套读（下面 旧读 原样抄）在名单相关项目上条目一致（多出来的中间经手人条目不影响判断），教练结项修正 / 教练名单内项目 结果一致；
  * 2) 缓存：窗内不碰库、窗外只查轻指纹、留痕新增 / 项目重开后重读且结果更新、名单空不读；条数有上限。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 process.env.CRM_CROSS_REQ_CACHE = "0";
 import fs from "node:fs";
 import path from "node:path";
@@ -195,5 +195,73 @@ describe("缓存：按留痕 / 结束状态的轻指纹失效，不按全库写�
     await 取已结项转手(raw, [`x${转手缓存上限 + 2}`], () => 1); // 最新的还在
     expect(重读).toHaveBeenCalledTimes(转手缓存上限 + 4);
     重读.mockRestore();
+  });
+});
+
+describe("T-0556 在途共用：缓存未命中时并发读者共用一份指纹判断 + 重读", () => {
+  afterEach(() => { vi.restoreAllMocks(); });
+  const 库 = () => "库指纹-不变";
+  /** 包一层 db：轻指纹的 count 被拦住，由测试放行；模拟指纹 / 重读在途 */
+  const 拦指纹 = () => {
+    let 放: () => void = () => {};
+    const 闸 = new Promise<void>((r) => { 放 = r; });
+    const 库们 = { project: raw.project, projectNodeLog: { count: (a: never) => 闸.then(() => raw.projectNodeLog.count(a)), aggregate: (a: never) => raw.projectNodeLog.aggregate(a), findMany: (a: never) => raw.projectNodeLog.findMany(a) } } as unknown as Parameters<typeof 取已结项转手>[0];
+    return { db: 库们, 放 };
+  };
+  it("5 个读者并发冷读：指纹只算 1 份（count 1 次）、整批重读只 1 次，拿到同一份表", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany");
+    const 查指纹 = vi.spyOn(raw.projectNodeLog, "count");
+    const 表们 = await Promise.all([1, 2, 3, 4, 5].map(() => 取已结项转手(raw, ["u1", "u3"], () => 1_000_000, 库)));
+    expect(查指纹, `指纹 count 期望 1 次，实际 ${查指纹.mock.calls.length}`).toHaveBeenCalledTimes(1);
+    expect(重读, `整批重读 findMany 期望 1 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(1);
+    for (const t of 表们) expect(t).toBe(表们[0]);
+    重读.mockRestore();
+    查指纹.mockRestore();
+  });
+  it("在途中 忘掉已结项转手缓存：下一次读不复用旧在途结果，另起一份重读", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany");
+    const { db, 放 } = 拦指纹();
+    const 旧 = 取已结项转手(db, ["u1", "u3"], () => 2_000_000, 库);
+    忘掉已结项转手缓存();
+    const 新 = 取已结项转手(db, ["u1", "u3"], () => 2_000_000, 库);
+    放();
+    const [旧表, 新表] = await Promise.all([旧, 新]);
+    expect(新表).not.toBe(旧表);
+    expect(重读, `期望旧、新各读 1 次共 2 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(2);
+    重读.mockRestore();
+  });
+  it("在途失败：并发读者都收到失败，缓存里不留失败的 Promise，下一次能重试", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany").mockRejectedValueOnce(new Error("读挂了") as never);
+    const 结果 = await Promise.allSettled([1, 2, 3].map(() => 取已结项转手(raw, ["u1", "u3"], () => 3_000_000, 库)));
+    expect(结果.map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"]);
+    expect(重读).toHaveBeenCalledTimes(1);
+    const 好 = await 取已结项转手(raw, ["u1", "u3"], () => 3_000_001, 库);
+    expect(好.size, "重试应读到数据").toBeGreaterThan(0);
+    expect(重读).toHaveBeenCalledTimes(2);
+    重读.mockRestore();
+  });
+  it("不同 key（[u1] 与 [u3]）同时冷读：两份表互不串，各等于单独读的结果", async () => {
+    const [a, b] = await Promise.all([取已结项转手(raw, ["u1"], () => 4_000_000, 库), 取已结项转手(raw, ["u3"], () => 4_000_000, 库)]);
+    expect(a).not.toBe(b);
+    expect([...a]).toEqual([...(await 读已结项转手(raw, ["u1"]))]);
+    expect([...b]).toEqual([...(await 读已结项转手(raw, ["u3"]))]);
+  });
+  it("库指纹注入 null 时并发读：每个读者拿到的表与单独读一次一致", async () => {
+    const 空 = () => null;
+    const 期望 = [...(await 读已结项转手(raw, ["u1", "u3"]))];
+    const 表们 = await Promise.all([1, 2, 3, 4].map(() => 取已结项转手(raw, ["u1", "u3"], () => 5_000_000, 空)));
+    for (const t of 表们) expect([...t]).toEqual(期望);
+  });
+  it("不同 db（事务客户端 vs 全局）：在途不互相共用，各读各的", async () => {
+    const 重读 = vi.spyOn(raw.project, "findMany");
+    const A = 拦指纹();
+    const B = 拦指纹();
+    const 甲 = 取已结项转手(A.db, ["u1", "u3"], () => 6_000_000, 库);
+    const 乙 = 取已结项转手(B.db, ["u1", "u3"], () => 6_000_000, 库);
+    A.放();
+    B.放();
+    const [甲表, 乙表] = await Promise.all([甲, 乙]);
+    expect(乙表).not.toBe(甲表);
+    expect(重读, `不同 db 应各读 1 次共 2 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(2);
   });
 });

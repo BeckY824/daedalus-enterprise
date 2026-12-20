@@ -556,8 +556,8 @@ const 提成落点 = "project-commission-fold";
 /**
  * 弹框里一格的标签（D4 · M7-b / M9-a）：* 在前、说明挪到格子下面（fm-help）
  */
-function 格标签({ 名, 必填 }: { 名: string; 必填?: boolean }) {
-  return <div className="fm-label">{必填 && <span className="fm-req" aria-hidden>*</span>}{名}</div>;
+function 格标签({ 名, 必填, 标 }: { 名: string; 必填?: boolean; 标?: React.ReactNode }) {
+  return <div className={标 ? "fm-label draft-tag-item" : "fm-label"}>{必填 && <span className="fm-req" aria-hidden>*</span>}{名}{标}</div>;
 }
 /** 必填键 → 右栏就地改那一格的名字（ProjectInlineField 名），一样的不列 */
 const 右栏格名: Record<string, string> = { 项目级别: "级别", 主联系人: "联系人", 合同已生效: "合同状态", 已备货: "备货状态", 已签收: "物流状态", 预计成交日期: "预计成交", 项目所在地: "区域" };
@@ -3220,7 +3220,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
           </div>
         )}
         <div data-fk="沟通内容">
-          <格标签 名="沟通内容" 必填={!附件们.length} />
+          <格标签 名="沟通内容" 必填={!附件们.length} 标={稿.标} />
           <Input.TextArea aria-label="沟通内容" rows={4} status={格错("沟通内容") ? "error" : undefined} value={content} onChange={(e) => setContent(e.target.value)} placeholder="这次聊了什么" />
           {错行("沟通内容")}
           {/* 无意义沟通（F-052）：边写边说一行，判为无意义的服务端不存 */}

@@ -84,9 +84,9 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
-import { 读组织 } from "../enterprise/org";
+import { 读组织, 权限组织 } from "../enterprise/org";
 import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
-import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮 } from "./coach-people";
+import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -236,7 +236,7 @@ export function query_records参数(只用项目: boolean): string {
     '"条件": [{"字段": "字段名", "运算": "包含/等于/不等于/属于/大于/小于/不早于/不晚于/最近天数/为空/非空", "值": "值；属于给数组；最近天数给天数；为空和非空不填"}], ' +
     '"关联": {"路径": "如 ' + (只用项目 ? "项目.客户" : "客户.来源渠道") + '", "条件": [同上]}（可空，只能跨一张表）, ' +
     '"排序": {"字段": "字段名", "降序": true}（可空）, "取": 20, ' +
-    '"只计数": false（问「有多少」时给 true），"分组": "字段名"（可空，按它分组数个数，不能按日期）, "hist": true（只对「公海」表：连历史导入默认隐藏的客户一起数，可空）}'
+    '"只计数": false（问「有多少」时给 true），"分组": "字段名"（可空，按它分组数个数，不能按日期）, "hist": true（只对「公海」表：连历史导入默认隐藏的客户一起数，可空）, "含停用": true（只对「组织成员」/「同事」表：默认只数在职的人，问停用 / 离职的人才给 true，可空）}'
   );
 }
 
@@ -552,11 +552,11 @@ export const TOOLS: Tool[] = [
       // 后售培育（P-界面-63）：这几个项目一次判，节点按显示名报
       const 后售们 = 项目行.length ? await 后售项目们(项目行.map((p) => ({ ...p, customerId: c.id }))) : new Set<string>();
       // 改名后（10-31）库里旧节点名按新名报（本套位置，旧名换新名）
-      const 项目 = 项目行.slice(0, 项目最多).map((p) => 本套位置(p, 字典of(企业版()))).map((p) => ({
+      const 本套字典 = 字典of(企业版()); const 项目 = 项目行.slice(0, 项目最多).map((p) => 本套位置(p, 本套字典)).map((p) => ({
         id: p.id,
         名称: 公海名打码(p.name, !!c.pool),
         阶段: p.phase,
-        节点: 显示节点名(p.node, 后售们.has(p.id), 字典of(企业版())),
+        节点: 显示节点名(p.node, 后售们.has(p.id), 本套字典),
         结局: p.result ?? "进行中",
         下一步: p.nextStepText ? 文C(p.nextStepText) : null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
         负责人: p.pooledAt ? "在公海" : (项目负责人.get(p.ownerId) ?? "已不在的成员"),
@@ -876,7 +876,7 @@ export const TOOLS: Tool[] = [
 问「有哪些新线索」用 phase=线索，「手上的商机」用 phase=商机，「在交付的订单」用 phase=订单。\
 默认只列进行中的（没结局）；问「流失的 / 丢的 / 交付完的 / 异常的」用 result（${结局们.join(" / ")}，或「全部」）。\
 「多久没动的」用 idleDays，「公海里的」用 pooled（不给就不含公海里的）。按最近改过排，给总数和各阶段个数；每个项目带「归属」，回答按归属分开说。`,
-    args: `{"phase": "${阶段们.join("/")}，可空", "node": "当前进程名，可空（客户名下已有交付结清项目、停在潜客培育的叫「后售培育」，问复购 / 老客户再起的线索用 node=后售培育；node=潜客培育 不含后售培育）", "result": "${结局们.join("/")}/全部，可空，默认只看进行中", "ownerName": "负责人姓名，可空", "keyword": "项目名或客户名里的关键词，可空", "idleDays": 至少几天没动，可空, "pooled": 只看公海里的，可空}`,
+    args: `{"phase": "${阶段们.join("/")}，可空", "node": "当前进程名，可空（客户名下已有订单阶段在途（不含异常状态）或交付结清的项目、停在潜客培育的叫「后售培育」，问复购 / 老客户再起的线索用 node=后售培育；node=潜客培育 不含后售培育）", "result": "${结局们.join("/")}/全部，可空，默认只看进行中", "ownerName": "负责人姓名，可空", "keyword": "项目名或客户名里的关键词，可空", "idleDays": 至少几天没动，可空, "pooled": 只看公海里的，可空}`,
     async run(args, ctx) {
       const phase = 是阶段(args.phase) ? args.phase : null;
       const node = str(args.node, 20);
@@ -1086,7 +1086,7 @@ export const TOOLS: Tool[] = [
       刚入职、这个月还没开单的一个都不出现，和「有哪些渠道」当初那个坑一模一样。
     */
     name: "list_users",
-    description: "列这个工作区里的人：姓名、岗位、角色、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「我们有几个销售」「谁是渠道负责人」用它。",
+    get description() { return list_users说明(企业版()); },
     args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const kw = str(args.keyword, 20);
@@ -1101,13 +1101,15 @@ export const TOOLS: Tool[] = [
       });
       // 看得全（不受限定）的人，0 就是真 0；受限的人 0 只代表「你看不到」，不给 0，模型就说不出「名下没有客户」
       const 看得全 = (await 限定的我(defaultClient)) === null;
+      const 权限org = await 权限组织(); // 不是企业版 = null
       return {
-        summary: rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员",
+        summary: (rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员") + (名册范围话(权限org, ctx.userId) ? `（${名册范围话(权限org, ctx.userId)}）` : ""),
         data: rows.map((u) => ({
           id: u.id,
           姓名: u.name,
           岗位: u.title,
-          角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售",
+          // 企业版不给账号权限档（管理员 / 主管 / 销售不是业务角色，T-0617）：给业务角色中文名；别的版本照旧
+          ...(权限org ? { 业务角色: 业务角色名们(权限org, u.id) } : { 角色: u.role === "ADMIN" ? "管理员" : u.role === "MANAGER" ? "主管" : "销售" }),
           ...(看得全 || u._count.salesCustomers > 0
             ? { 你看得到的负责客户数: u._count.salesCustomers }
             : { 你看得到的负责客户数: null, 客户数说明: "这位同事的客户不在你能看的范围，不代表没有" }),
@@ -1227,7 +1229,7 @@ export const TOOLS: Tool[] = [
           data: { error: e instanceof Error ? e.message : "查询规格不合法", 怎么改: "照 error 里列的可用项只改错的那一处，再调一次 query_records；别换个写法重新猜，也别据此回答「查不到」" },
         };
       }
-      const 教练 = await 教练查询收窄(ctx.userId, 规格); const 原规格 = 规格; 规格 = 教练.规格; // 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
+      const 教练 = await 教练查询收窄(ctx.userId, 规格, args.含停用 === true); const 原规格 = 规格; 规格 = 教练.规格; // 部门含下级、业务角色整词匹配对所有角色；设了名单的销售教练另外限名单（T-0528 / T-0530，coach-people.ts）
       // 电话藏着的人不能按号码筛、排、分组（Y27）：号码打了码，按「电话包含 1234」一筛还是能试出是谁
       if (用到电话(规格, ctx.b) && (await 号码藏着(ctx.userId)))
         return { summary: "电话对你不可见", data: { error: "你的字段权限里电话是隐藏的，不能按电话筛选、排序或分组。换别的字段查。" } };
@@ -1277,9 +1279,10 @@ export const TOOLS: Tool[] = [
       for (const [名们, 目标, 排历史] of [[人名.普通, 映射.人, true], [人名.创建人, 映射.创建人!, false]] as const) {
         const 排 = 排历史 ? 非历史创建人账号 : {};
         for (const n of 名们) {
-          let 们 = await prisma.user.findMany({ where: { name: n, ...排 }, select: { id: true } });
-          if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n }, ...排 }, select: { id: true } });
-          if (!们.length) return { summary: `没有叫${n}的同事`, data: { error: `没有叫「${n}」的同事。换个写法，或先用 query_records 查「同事」表看全名。` } };
+          const 人员表 = 规格.表 === "同事" || 规格.表 === "组织成员"; const 限 = 教练.可见 && 人员表 ? { AND: [人员收窄where("同事", 教练.可见)!] } : {}; // 范围只管成员名册（同事 / 组织成员表）；业务表人名换 id 不分范围。收窄中的人只在能看的同事里找（范围外的人不能靠「找得到 / 找不到」试出来）
+          let 们 = await prisma.user.findMany({ where: { name: n, ...排, ...限 }, select: { id: true } });
+          if (!们.length) 们 = await prisma.user.findMany({ where: { name: { contains: n }, ...排, ...限 }, select: { id: true } });
+          if (!们.length) return 查无此同事(n, !!教练.可见 && 人员表);
           目标.set(n, 们.map((u) => u.id));
         }
       }
@@ -1400,12 +1403,13 @@ export const TOOLS: Tool[] = [
       // 丢单 / 流失（E-822）：项目表按「结局」、节点记录表按「新结局」分组照旧带；筛结局时只有筛值与 线索流失 / 丢单（含旧名）有交集才带；
       // 只筛结束时间、不带结局条件的不带。答案末尾带「已排除历史导入 N 个项目」（同数据页那一句，N 是写入时固定的一批）
       const 排除话 = 企业版() && 提丢单流失(规格) ? 已排除历史导入字(await 数已排除历史导入()) : null;
-      const 补一句 = (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
+      const 补一句 = (教练.范围 ? `；（${教练.范围}）` : "") + (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
         + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
         + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 额外可见 = {
+        ...(教练.范围 ? { 范围: 教练.范围 } : {}),
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(没登记 ?? {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),

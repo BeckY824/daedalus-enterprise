@@ -423,10 +423,13 @@ export type 表名 = keyof typeof 表们;
 /** 每个请求独立生成显示字段，不修改跨租户共享的静态白名单。只读查询允许历史自由文本职位。 */
 export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; 名: string; 主键?: string; 字段: Record<string, 字段> } {
   const original = 表们[表];
+  // T-0617：企业版「同事」表不给「系统角色」列（账号权限档 ADMIN / MANAGER / SALES 不是业务角色，模型拿它数「销售有几个人」会答成 41）；人数、角色一律走「组织成员」表的业务角色
+  const 企 = 企业版();
+  if (表 === "同事" && 企) { const { 角色: _系统角色, ...除角色 } = 表们.同事.字段; return { ...表们.同事, 字段: 除角色 }; }
   if (表 !== "客户") return 表 === "项目" ? { ...original, 字段: 项目字段按开票开关(original.字段) } : original;
   // 企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户表不开「电话」，号码都在联系人表上（认字段 另给一句指路）
   const { 电话: _电话, ...除电话 } = 表们.客户.字段;
-  const 开的: Record<string, 字段> = 企业版() ? 除电话 : 表们.客户.字段;
+  const 开的: Record<string, 字段> = 企 ? 除电话 : 表们.客户.字段;
   if (!b) return { ...original, 字段: 开的 };
   const fields = b.fields ?? DEFAULT_BUSINESS.fields;
   return { ...original, 名: b.customer, 字段: {
@@ -560,8 +563,11 @@ export function 认字段(表: 表名, v: unknown, b?: BusinessConfig): 字段 {
   const 组 = 字段同义组.find((g) => g.some((w) => w.toLowerCase() === s.toLowerCase()));
   const 同义 = 组 ? 对得上(组) : null;
   if (同义) return 同义;
-  if (表 === "客户" && 企业版() && 组?.includes("电话"))
+  const 企 = 企业版();
+  if (表 === "客户" && 企 && 组?.includes("电话"))
     throw 错(`企业版${表定义.名}没有电话，号码都记在联系人上：改查「联系人」表的「电话」，要${表定义.名}就带上关联「联系人.客户」`);
+  if (表 === "同事" && 企 && /角色|权限|role/i.test(s))
+    throw 错("企业版「同事」表没有角色这一列（账号的 ADMIN / MANAGER / SALES 是系统权限档，不是业务角色）：数「销售有几个人」「销售管理有谁」改查「组织成员」表，用「业务角色」");
   // 写多了或写少了几个字（「跟进状态值」「预计签约」）：包含关系正好对上一个才认
   const 近 = s.length >= 2 ? 全部.filter(([k, f]) => f.名.includes(s) || k.includes(s) || (k.length >= 2 && s.includes(k))) : [];
   const 近字段 = [...new Set(近.map(([, f]) => f))];

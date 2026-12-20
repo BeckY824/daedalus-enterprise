@@ -817,7 +817,7 @@ async function 拼项目行(
     看得到的客户(rows.map((r) => r.customerId)),
     企 ? 数收回次数(rows.map((r) => r.id), prisma) : Promise.resolve(null),
     c.待复核 ? Promise.resolve(c.待复核) : 企 ? 待我复核的(me) : Promise.resolve([]),
-    // 后售培育（P-界面-63）：这一页一次判完（后售项目们，一句查交付结清），不逐行查
+    // 后售培育（P-界面-63）：这一页一次判完（后售项目们，一句查订单阶段在途或交付结清），不逐行查
     企 ? 后售项目们(rows) : Promise.resolve(new Set<string>()),
     // 待认领小标（E-564 + E-577）：只有补建批次、或导入标了待认领的行才查库，一页最多 100 行
     企 ? 待认领的ids(rows) : Promise.resolve(new Set<string>()),
