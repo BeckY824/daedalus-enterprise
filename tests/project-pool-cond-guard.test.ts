@@ -26,7 +26,7 @@ const 允许: Record<string, number> = {
   "lib/agent/prebrief.ts": 1,
   "lib/agent/tools.ts": 2,
   "lib/carry-over-batch.ts": 2,
-  "lib/carry-over-db.ts": 24,
+  "lib/carry-over-db.ts": 1,
   "lib/enterprise-import/project-target.ts": 1,
   "lib/enterprise/auto-assign-undo.ts": 1,
   "lib/enterprise/await-assign-core.ts": 1,
@@ -80,7 +80,6 @@ const 允许: Record<string, number> = {
   "lib/enterprise/unified-pool-db.ts": 2,
   "lib/enterprise/visibility.ts": 1,
   "lib/offboard-db.ts": 3,
-  "lib/offboard-move.ts": 7,
   "lib/project/active.ts": 1,
   "lib/project/amount-mask.ts": 2,
   "lib/project/blocker.ts": 4,
@@ -97,7 +96,6 @@ const 允许: Record<string, number> = {
   "lib/project/lead-verify-guard.ts": 2,
   "lib/project/lead-verify-timeout.ts": 1,
   "lib/project/lead-verify.ts": 1,
-  "lib/project/list.ts": 11,
   "lib/project/next-step-time.ts": 1,
   "lib/project/nurture-hide-move.ts": 1,
   "lib/project/nurture.ts": 2,
@@ -107,7 +105,6 @@ const 允许: Record<string, number> = {
   "lib/project/required-trial.ts": 2,
   "lib/project/review-extras-db.ts": 3,
   "lib/project/review-tabs.ts": 1,
-  "lib/team-scope.ts": 8,
 };
 
 function 走(dir: string, out: string[] = []): string[] {
