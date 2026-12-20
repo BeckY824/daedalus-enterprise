@@ -40,6 +40,8 @@ const 项们: readonly 项[] = [
   { 键: "multi_contract", 锚: "org.switch.multi_contract", 渲: (p) => <Switch data-set-id="org.switch.multi_contract" {...p} />, testid: "feat-switch-multi-contract", 动作: (v) => 设粘贴开关("multi_contract", v) },
   { 键: "invoice_ocr", 锚: "org.switch.invoice_ocr", 渲: (p) => <Switch data-set-id="org.switch.invoice_ocr" {...p} />, testid: "feat-switch-invoice-ocr", 动作: (v) => 设粘贴开关("invoice_ocr", v) },
   { 键: "payment_fx", 锚: "org.switch.payment_fx", 渲: (p) => <Switch data-set-id="org.switch.payment_fx" {...p} />, testid: "feat-switch-payment-fx", 动作: (v) => 设粘贴开关("payment_fx", v) },
+  { 键: "settle_pick", 锚: "org.switch.settle_pick", 渲: (p) => <Switch data-set-id="org.switch.settle_pick" {...p} />, testid: "feat-switch-settle-pick", 动作: (v) => 设粘贴开关("settle_pick", v) },
+  { 键: "settle_base_off", 锚: "org.switch.settle_base_off", 渲: (p) => <Switch data-set-id="org.switch.settle_base_off" {...p} />, testid: "feat-switch-settle-base-off", 动作: (v) => 设粘贴开关("settle_base_off", v) },
   { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
   { 键: "onboarding_guide", 锚: "org.switch.onboarding_guide", 渲: (p) => <Switch data-set-id="org.switch.onboarding_guide" {...p} />, testid: "feat-switch-onboarding-guide", 动作: (v) => 设粘贴开关("onboarding_guide", v) },
   { 键: "dedup_trace_card", 锚: "org.switch.dedup_trace_card", 渲: (p) => <Switch data-set-id="org.switch.dedup_trace_card" {...p} />, testid: "feat-switch-dedup-trace-card", 动作: (v) => 设粘贴开关("dedup_trace_card", v) },

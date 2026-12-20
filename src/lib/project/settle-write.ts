@@ -416,7 +416,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     // 确认时刻为空的已确认行（早期手工造的）：页面按 0 传，库里也空才算对得上；历史迁移脚本现在写了确认时刻（settle-history.ts），和普通确认一样按时刻比
     const 库里确认时刻 = p.settleConfirmedAt ? p.settleConfirmedAt.getTime() : 0;
     if (typeof 看到的确认时刻 !== "number" || 看到的确认时刻 !== 库里确认时刻) return 拒(撤销确认对不上话);
-    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true } });
+    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);
     const 改 = await tx.project.updateMany({
@@ -429,7 +429,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       // 被「更正实际提成」改过的：清掉之前留一条只有系统管理员看得到的记录（操作日志页，不进客户历史变更），写明退回的原金额和按算式本来的金额
       const 算式 = c ? 固定行算式合计(c) : null;
       // 固定的提成是按固定时的底价币种记的（没记 = 项目币种）；确认时成交币种可能已换成结算币种，原金额的币种不能取项目币种
-      const 固定币种 = c?.basePriceCurrency || p.currency;
+      const 固定币种 = (c?.fixedMode === "结算金额" ? c.fixedCurrency : c?.basePriceCurrency) || p.currency;
       if (c?.fixedTotal != null && 算式 != null && 两位(算式) !== 两位(c.fixedTotal)) {
         await tx.auditLog.create({
           data: {
@@ -441,7 +441,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       }
       await tx.entCommission.updateMany({
         where: { projectId: p.id, fixedAt: { not: null } },
-        data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null },
+        data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null, fixedMode: null, fixedRateAmount: null, fixedCurrency: null },
       });
     }
     await tx.auditLog.create({

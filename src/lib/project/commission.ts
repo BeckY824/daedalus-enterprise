@@ -76,7 +76,13 @@ export function 三套提成比例问题(v: unknown): string | null {
  * 只设了一项的，另一项跟业务线那一套。离职（不在组织里）的人的条目留在库里，读的时候不算
  */
 export const 按人提成比例键 = "entCommissionRatesByUser";
-export type 单设比例 = Partial<提成比例>;
+/**
+ * 每人选结算口径（T-0497，E-1149 b）：除了底价比例、溢价比例，每人还可存「口径」和「结算金额比例」。
+ * 口径只有两种：底价（默认 = 现状，没存 = 底价）、结算金额（整单一个比例：成交金额 × 结算金额比例）。「底价」不存，存的只有「结算金额」
+ */
+export const 结算口径们 = ["底价", "结算金额"] as const;
+export type 结算口径 = (typeof 结算口径们)[number];
+export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额"; 结算金额比例?: number };
 export type 按人提成比例 = Record<string, 单设比例>;
 
 /** 和三套一样的规整规矩：坏的那项不要（跟业务线走），一项都没剩的人整条不要；给了 在职 就把不在职的人去掉 */
@@ -88,21 +94,23 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
     if (在职 && !在职(uid)) continue;
     const o = x as Record<string, unknown>;
     const 一人: 单设比例 = {};
-    for (const k of ["底价比例", "溢价比例"] as const) if (!百分数问题(o[k], k)) 一人[k] = o[k] as number;
-    if (一人.底价比例 != null || 一人.溢价比例 != null) 出[uid] = 一人;
+    for (const k of ["底价比例", "溢价比例", "结算金额比例"] as const) if (!百分数问题(o[k], k)) 一人[k] = o[k] as number;
+    if (o.口径 === "结算金额") 一人.口径 = "结算金额";
+    if (一人.底价比例 != null || 一人.溢价比例 != null || 一人.结算金额比例 != null || 一人.口径) 出[uid] = 一人;
   }
   return 出;
 }
 
 /** 管理员交上来的按人设置：每人两项，null = 跟业务线；不是 null 的要是 0–100、最多两位小数 */
-export type 按人提成提交 = Record<string, { 底价比例: number | null; 溢价比例: number | null }>;
+export type 按人提成提交 = Record<string, { 底价比例: number | null; 溢价比例: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
 
 export function 按人提成比例问题(v: unknown, 叫: (userId: string) => string = () => "有一个人"): string | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return "按人设置的格式不对，刷新再试";
   for (const [uid, x] of Object.entries(v as Record<string, unknown>)) {
     if (!uid || !x || typeof x !== "object" || Array.isArray(x)) return "按人设置的格式不对，刷新再试";
     const o = x as Record<string, unknown>;
-    for (const [k, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"]] as const) {
+    if (o.口径 != null && !结算口径们.includes(o.口径 as 结算口径)) return `${叫(uid)}：结算口径只能选「底价」或「结算金额」`;
+    for (const [k, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"], ["结算金额比例", "结算金额提成比例"]] as const) {
       if (o[k] == null) continue;
       const 错 = 百分数问题(o[k], 叫法);
       if (错) return `${叫(uid)}：${错}`;
@@ -121,6 +129,36 @@ export function 取提成比例(
   const 底 = 人?.底价比例, 溢 = 人?.溢价比例;
   const 比例 = { 底价比例: 底 ?? 线.底价比例, 溢价比例: 溢 ?? 线.溢价比例 };
   return { 比例, 范围, 单设: 底 != null && 溢 != null ? "全部" : 底 != null || 溢 != null ? "部分" : null };
+}
+
+/** 两个开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
+export type 口径开关 = { 每人选: boolean; 隐底价: boolean };
+
+/**
+ * 某个负责人此刻按哪个口径结算（T-0497）。顺序：
+ *   - 「每人选结算口径」没开 = 底价（现状，不管库里存了什么）
+ *   - 开着、「销售底价」关（隐底价）= 全员结算金额（总闸，口径置灰；比例取他自己存的结算金额比例，没存 null）
+ *   - 开着、隐底价没开 = 他自己选的，没选过 = 底价
+ * 隐底价是「每人选」的子项：父没开时子不生效（和多合同、汇率同一规矩）
+ */
+export function 取结算口径(按人: 按人提成比例, userId: string, 开关: 口径开关): { 口径: 结算口径; 结算金额比例: number | null; 缘由: "没开" | "总闸" | "按人" | "默认" } {
+  if (!开关.每人选) return { 口径: "底价", 结算金额比例: null, 缘由: "没开" };
+  const 人 = Object.hasOwn(按人, userId) ? 按人[userId] : undefined;
+  const 比例 = 人?.结算金额比例 ?? null;
+  if (开关.隐底价) return { 口径: "结算金额", 结算金额比例: 比例, 缘由: "总闸" };
+  return 人?.口径 === "结算金额" ? { 口径: "结算金额", 结算金额比例: 比例, 缘由: "按人" } : { 口径: "底价", 结算金额比例: null, 缘由: "默认" };
+}
+
+/** 已固定的按结算金额口径的提成（比例 null = 老的底价行在隐藏结算底价时只给合计） */
+export type 结算金额实际 = { 成交金额: number; 结算金额比例: number | null; 合计: number; 固定于: string; 按算式?: number };
+
+export type 结算金额算式 = { 成交金额: number; 结算金额比例: number; 合计: number };
+
+/** 结算金额口径：整单 成交金额 × 结算金额比例。没配比例、成交金额没填（≤ 0）都不出数 */
+export function 算结算金额提成(成交金额: number | null | undefined, 比例: number | null | undefined): 结算金额算式 | null {
+  if (比例 == null || !Number.isFinite(比例)) return null;
+  if (成交金额 == null || !Number.isFinite(成交金额) || 成交金额 <= 0) return null;
+  return { 成交金额, 结算金额比例: 比例, 合计: 两位((成交金额 * 比例) / 100) };
 }
 
 export function 提成比例问题(v: { 底价比例?: unknown; 溢价比例?: unknown } | null | undefined): string | null {
@@ -240,6 +278,15 @@ export type 提成卡 = {
   组员: { userId: string; name: string }[];
   /** 存着的分配（编辑框的初值） */
   分配: 分配;
-  /** 已在订单阶段、底价还没填（M-提成-01：醒目提醒，不拦） */
+  /** 已在订单阶段、底价还没填（M-提成-01：醒目提醒，不拦）；按结算金额口径结算的人、隐藏结算底价开着时不标 */
   待补底价?: boolean;
+  /** 负责人此刻的结算口径（T-0497）：每人选结算口径没开 = 底价 */
+  口径: 结算口径;
+  /** 结算金额口径的比例；null = 待配比例（不出数、不固定） */
+  结算金额比例: number | null;
+  /** 结算金额口径的预估 / 实际；底价口径都是 null */
+  结算金额预估: 结算金额算式 | null;
+  结算金额实际: 结算金额实际 | null;
+  /** 隐藏结算底价开着：卡上不给结算底价、不能填底价（销售底价「关」） */
+  隐底价?: true;
 };
