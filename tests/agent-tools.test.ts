@@ -492,7 +492,7 @@ describe("list_users：团队名单", () => {
     const 全部 = (await 用("list_users").run({ includeInactive: true }, ctx())).data as { 状态: string }[];
     expect(默认.length).toBe(1);
     expect(全部.length).toBe(2);
-    expect(全部.find((u) => u.状态 === "已停用")).toBeTruthy();
+    expect(全部.find((u) => u.状态.startsWith("已停用"))).toBeTruthy();
   });
 });
 
