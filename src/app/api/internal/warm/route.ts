@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { 装载预热模块 } from "@/lib/warm-modules";
 import { 是本机预热请求, 预热占位, 预热收尾 } from "@/lib/warm-guard";
 
 export const dynamic = "force-dynamic";
@@ -27,6 +28,8 @@ export async function POST(request: Request) {
     await 跑("customers-count", () => prisma.customer.count());
     await 跑("customer-detail", () => prisma.customer.findFirst({ orderBy: { createdAt: "desc" } }));
     await 跑("projects-list", () => prisma.project.findMany({ take: 20, orderBy: { createdAt: "desc" }, select: { id: true, createdAt: true } }));
+    const 模块 = await 装载预热模块();
+    for (const [k, v] of Object.entries(模块)) 各步[`module:${k}`] = v;
   } finally {
     预热收尾();
   }

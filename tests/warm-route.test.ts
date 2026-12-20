@@ -12,10 +12,20 @@ describe("预热守门", () => {
     expect(是本机预热请求(本机(), "3001")).toBe(true);
     expect(是本机预热请求(new Headers({ host: "localhost:3001", "x-crm-warm": "1" }), "3001")).toBe(true);
   });
-  it("带任何转发头都拒（经 nginx 来的一定有）", () => {
-    for (const h of ["x-forwarded-for", "x-forwarded-host", "x-forwarded-proto", "x-real-ip", "forwarded"]) {
-      expect(是本机预热请求(本机({ [h]: "1.2.3.4" }), "3001")).toBe(false);
-    }
+  it("Next 补头后的本机请求（x-forwarded-* 指向本机）放行", () => {
+    const h = 本机({ "x-forwarded-for": "127.0.0.1", "x-forwarded-host": "127.0.0.1:3001", "x-forwarded-port": "3001", "x-forwarded-proto": "http" });
+    expect(是本机预热请求(h, "3001")).toBe(true);
+    expect(是本机预热请求(本机({ "x-forwarded-for": "::ffff:127.0.0.1", "x-forwarded-host": "127.0.0.1:3001" }), "3001")).toBe(true);
+  });
+  it("经 nginx 来的（Host 是域名 / XFF 外网 / 转发 host 对不上 / 链式 XFF / x-real-ip）都拒", () => {
+    expect(是本机预热请求(new Headers({ host: "crm.example.com", "x-forwarded-for": "9.9.9.9", "x-forwarded-host": "crm.example.com", "x-crm-warm": "1" }), "3001")).toBe(false);
+    // 客户端伪造 Host 为本机，nginx 的 $host 不带端口，转发 host 对不上
+    expect(是本机预热请求(本机({ "x-forwarded-for": "9.9.9.9", "x-forwarded-host": "127.0.0.1" }), "3001")).toBe(false);
+    expect(是本机预热请求(本机({ "x-forwarded-for": "127.0.0.1", "x-forwarded-host": "127.0.0.1" }), "3001")).toBe(false);
+    expect(是本机预热请求(本机({ "x-forwarded-for": "127.0.0.1, 9.9.9.9" }), "3001")).toBe(false);
+    expect(是本机预热请求(本机({ "x-forwarded-for": "9.9.9.9" }), "3001")).toBe(false);
+    expect(是本机预热请求(本机({ "x-real-ip": "127.0.0.1" }), "3001")).toBe(false);
+    expect(是本机预热请求(本机({ forwarded: "for=1.2.3.4" }), "3001")).toBe(false);
   });
   it("Host 是对外地址、端口不对、没标记头、PORT 没设都拒", () => {
     expect(是本机预热请求(new Headers({ host: "crm.example.com", "x-crm-warm": "1" }), "3001")).toBe(false);
@@ -46,5 +56,15 @@ describe("预热路由", () => {
     const res = await POST(new Request("http://crm.example.com/api/internal/warm", { method: "POST", headers: { host: "crm.example.com", "x-forwarded-for": "9.9.9.9", "x-crm-warm": "1" } }));
     expect(res.status).toBe(404);
     expect(await res.text()).toBe("");
+  });
+});
+
+describe("预热装载登录后页面共用模块（不建账号、不查业务数据）", () => {
+  it("装载后这些模块都在已装载清单里，且逐个回耗时", async () => {
+    const { 装载预热模块, 已装载模块, 预热模块 } = await import("@/lib/warm-modules");
+    const r = await 装载预热模块();
+    expect(Object.keys(r).sort()).toEqual(预热模块.map(([n]) => n).sort());
+    expect(已装载模块()).toEqual(Object.entries(r).filter(([, v]) => v.ok).map(([k]) => k).sort());
+    expect(已装载模块()).toEqual(expect.arrayContaining(["auth", "business", "currency"]));
   });
 });
