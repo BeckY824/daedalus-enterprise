@@ -49,7 +49,7 @@ beforeEach(async () => {
   忘掉企业版范围();
   mocks.user = { id: 总管, name: "dir", email: "dir@x", role: "ADMIN", title: "", avatar: null };
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 
 describe("待分配看得到的：候选项目过千", () => {
   it("1200 条待分配线索：总管理数得到全部，和只有 5 条时同口径；不报错", async () => {
@@ -71,7 +71,10 @@ describe("待分配看得到的：候选项目过千", () => {
 
 describe("撤销公海：连带项目过千", () => {
   it("放进公海 1200 位、各带 1 个进项目公海的项目：撤销全部还回原负责人，不报错", async () => {
-    const at = new Date();
+    // 撤销时限按 Date.now() 判：固定时钟，放进公海后 1 分钟
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(固定现在.getTime() + 60_000));
+    const at = 固定现在;
     await prisma.customer.createMany({ data: Array.from({ length: N }, (_, i) => ({ id: 号("c", i), name: `客${i}`, phone: "", salesOwnerId: 总管 })) });
     await prisma.project.createMany({
       data: Array.from({ length: N }, (_, i) => ({
