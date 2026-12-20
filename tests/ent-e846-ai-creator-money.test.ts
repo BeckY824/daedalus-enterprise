@@ -66,9 +66,9 @@ describe("query_records：创建人只读的项目不给钱和合同状态", () 
     const 转 = d.结果!.find((x) => x["项目名称"] === "转出的项目")!;
     const 自 = d.结果!.find((x) => x["项目名称"] === "自己的项目")!;
     expect(转).toBeTruthy();
-    for (const k of ["商机金额", "合同金额", "合同状态"]) expect(转[k]).toBeNull();
-    expect(转["是否已开票"]).toBeNull(); // E-1122：已开票同钱一样不给创建人
-    expect(转["勾已开票的时间"]).toBeNull();
+    for (const k of ["商机金额", "合同金额", "合同状态"]) expect(String(转[k])).toMatch(/看不到/); // T-0632：标记不是 null
+    expect(String(转["是否已开票"])).toMatch(/看不到/); // E-1122：已开票同钱一样不给创建人
+    expect(String(转["勾已开票的时间"])).toMatch(/看不到/);
     expect(自["合同金额"]).toBe(300);
     expect(自["合同状态"]).toBe("已生效");
     expect(JSON.stringify(d.订单金额合计)).not.toContain("5300");

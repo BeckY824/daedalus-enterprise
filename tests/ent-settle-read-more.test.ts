@@ -156,7 +156,8 @@ describe("首页 AI 通用查询（query_records 项目表）：开着每行带�
     const rows = (出.data as unknown as 行们).结果;
     const 只读 = 找(rows, "补充|只读");
     expect(只读, "创建人应能看到自己建的这一行").toBeTruthy();
-    for (const k of ["订单金额", "订单币种", "金额来源"]) expect(只读![k], k).toBeUndefined();
+    expect(String(只读!["订单金额"])).toMatch(/看不到/); // T-0632 第 2 轮：被遮行订单金额是「看不到」标记
+    for (const k of ["订单币种", "金额来源"]) expect(只读![k], k).toBeUndefined();
     // 市场管理能合法看到另三个项目的钱（订单金额合计里有它们），所以只钉「只读」那一单的三个尾号一个都不许出现
     expect(JSON.stringify(出.data)).not.toMatch(/7774|4444|3334/);
   });
