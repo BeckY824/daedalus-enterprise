@@ -209,8 +209,9 @@ const 读北京时刻 = (s: string): number | null => {
   return Number.isNaN(t) ? null : t;
 };
 /** 这段聊天的开始时刻：有加好友的话取那一条，否则取第一条读得出时刻的；都没有 null */
-export function 聊天开始时刻(条: Pick<微信条, "时间" | "文">[] | null | undefined): number | null {
-  const 带时刻 = (条 ?? []).map((t) => ({ 时: 读北京时刻(t.时间), 文: t.文 ?? "" })).filter((x): x is { 时: number; 文: string } => x.时 !== null);
+export function 聊天开始时刻(条: Pick<微信条, "谁" | "时间" | "文">[] | null | undefined): number | null {
+  // 没有昵称的（单条转发）时间是收到那一刻、不是聊天发生的时刻，不用
+  const 带时刻 = (条 ?? []).filter((t) => (t.谁 ?? "").trim() !== "").map((t) => ({ 时: 读北京时刻(t.时间), 文: t.文 ?? "" })).filter((x): x is { 时: number; 文: string } => x.时 !== null);
   if (!带时刻.length) return null;
   return (带时刻.find((x) => 加好友话.test(x.文)) ?? 带时刻[0]).时;
 }
@@ -218,7 +219,7 @@ export function 聊天开始时刻(条: Pick<微信条, "时间" | "文">[] | nu
  * 聊天开始前后 24 小时（含两端）内、本人名下（没删、不在公海）新建的客户：离聊天开始最近的在前，最多 5 位。
  * 只来自本人名下，别人的、公海的不出；聊天读不出时刻返回空。只当候选，不据此直写。
  */
-export async function 建档邻近的本人客户(我id: string, 条: Pick<微信条, "时间" | "文">[] | null | undefined): Promise<string[]> {
+export async function 建档邻近的本人客户(我id: string, 条: Pick<微信条, "谁" | "时间" | "文">[] | null | undefined): Promise<string[]> {
   const 起 = 聊天开始时刻(条);
   if (起 === null) return [];
   const 们 = await prisma.customer.findMany({
