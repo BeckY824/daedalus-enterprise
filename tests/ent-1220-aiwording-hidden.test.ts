@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
@@ -50,13 +51,14 @@ describe("query_metric 标出看不到业绩的人", () => {
   it("按销售分组：标「另有 1 位同事的业绩您看不到」，说明不是 0，也不点名", async () => {
     const r = await 查(我, { groupBy: "sales" });
     const d = r.data as Record<string, unknown>;
-    expect(说(d.看不到业绩的人)).toMatch(/另有 1 位/);
+    expect(说(d.看不到业绩的人)).toMatch(/有同事名下的业绩您没有权限看/);
+    expect(说(d.看不到业绩的人)).not.toMatch(/\d+ ?位|另有/);
     expect(说(d.看不到业绩的人)).toMatch(/不是 ?0|不要.*0/);
     expect(说(d)).not.toContain("other");
     expect(r.summary).toMatch(/看不到/);
   });
   it("合计（不分组）也标", async () => {
-    expect(说((await 查(我, {})).data)).toMatch(/另有 1 位/);
+    expect(说((await 查(我, {})).data)).toMatch(/没有权限看/);
   });
   it("带负责人参数时不加这一段（那条路另有「负责人说明」）", async () => {
     const d = (await 查(我, { 负责人: "other" })).data as Record<string, unknown>;
@@ -64,5 +66,16 @@ describe("query_metric 标出看不到业绩的人", () => {
   });
   it("按月分组不加（不分人）", async () => {
     expect(((await 查(我, { groupBy: "month" })).data as Record<string, unknown>).看不到业绩的人).toBeUndefined();
+  });
+  it("别人的订单进了回收站（deletedAt 有值）：销售查按销售分组不出提示", async () => {
+    const 单 = await prisma.project.findFirstOrThrow({ where: { name: "别的单" }, select: { id: true } });
+    await 看已删(() => prisma.project.update({ where: { id: 单.id }, data: { deletedAt: new Date(0) } }));
+    try {
+      expect(((await 查(我, { groupBy: "sales" })).data as Record<string, unknown>).看不到业绩的人).toBeUndefined();
+    } finally { await 看已删(() => prisma.project.update({ where: { id: 单.id }, data: { deletedAt: null } })); }
+  });
+  it("系统管理员本来全看得到：不出提示", async () => {
+    const 管 = await 造人("adm", "admin");
+    expect(((await 查(管, { groupBy: "sales" })).data as Record<string, unknown>).看不到业绩的人).toBeUndefined();
   });
 });
