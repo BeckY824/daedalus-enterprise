@@ -21,7 +21,7 @@ import { 先补取旧原件, 画卡, 存态, 存态持锁, 抢忙详, 更新卡,
 import { 飞书直写开着 } from "./feishu-events";
 import { 卡片刚记的能撤, 卡片撤销过时话 } from "./follow-perm";
 import { 清暂存, 暂存根 } from "./feishu-attach";
-import { 未计入判, 没读出未计入话, 现状算有效 } from "./feishu-short-raw";
+import { 未计入判, 没读出未计入话, 现状算有效, 重算未计入话 } from "./feishu-short-raw";
 import { 短沟通话, 超时短沟通话, type 无效沟通原因 } from "./tri-state-quota";
 
 export type 页依赖 = { 写卡?: (卡: Proposal) => Promise<ApplyResult>; 卡?: 发卡依赖 };
@@ -91,7 +91,9 @@ async function 挑后收尾(me: SessionUser, id: string, 卡依赖: 发卡依赖
   };
   // 选人：没有勾选这一步，附件全挂；写前确认：只挂卡上当前勾着的
   const 要挂 = 态.模式 === "写前确认" ? 展开勾(态, new Set(态.勾)) : null;
-  const 新 = 去忙(await 挂附件或记失败(id, me, 起, 行.followUpId, 要挂, 卡依赖));
+  // 挂完附件后按库里现状补「不算有效沟通」那一句（飞书没有弹窗；网页端另有弹窗）
+  const 挂后 = 去忙(await 挂附件或记失败(id, me, 起, 行.followUpId, 要挂, 卡依赖));
+  const 新 = await 重算未计入话(挂后, 行.followUpId).catch(() => 挂后);
   await 存态(id, 新);
   await 更新卡(新, 画卡(新), 卡依赖);
 }

@@ -65,6 +65,7 @@ export type 草稿 = {
   原因: string;
   /** 排第一的「上次选的」客户 id（按钮加标；只是显示） */
   上次选的?: string;
+  建档候选?: string[]; // 聊天开始前后 24 小时内本人新建的候选 id（按钮加「聊天那天新建·」，只显示、不直写）
   总结?: string; // 收到就出的聊天总结（231A）；没有 = 没配 AI
 };
 
@@ -93,7 +94,7 @@ export type 依赖 = {
   认人?: 认人依赖;
 };
 
-import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name";
+import { 候选按钮文们 } from "./customer-candidate-label"; import { 直写预写原因, 二字名点到的本人客户, 合并候选, 没列出话, 标上次选的, 建档邻近的本人客户, 标建档, 建档理由话 } from "./feishu-pick-hints"; import { 认记住的客户, 记忆确认卡候选全 } from "./feishu-remember"; import { 按回复认客户 } from "./feishu-reply-name";
 
 export { 读成员 };
 
@@ -499,11 +500,10 @@ export async function 处理入站消息(
             候选 = [...new Set([...候选, ...((await 文中点名的本人客户(我.id, 点名文).catch(() => null))?.keys() ?? [])])];
           }
         }
-        const 点文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text;
-        const 二字 = 判.状态 === "唯一" ? null : await 二字名点到的本人客户(我.id, 点文).catch(() => null);
+        const 点文 = 闸来源.种 === "文本" ? 闸来源.扫文 ?? 闸来源.原文 : 取.text, 二字 = 判.状态 === "唯一" ? null : await 二字名点到的本人客户(我.id, 点文).catch(() => null);
         const 长名 = 二字?.size && 判.状态 !== "没认出" ? await 文中点名的本人客户(我.id, 点文).catch(() => null) : null;
-        const 并 = 合并候选(记.上次, 候选, [...(二字?.keys() ?? []), ...(长名?.keys() ?? [])]);
-        if (记.上次.length || 二字?.size) 候选 = 并.列;
+        const 建档 = 判.状态 === "唯一" ? [] : await 建档邻近的本人客户(我.id, 取.微信?.条 ?? null).catch(() => [] as string[]), 并 = 合并候选(记.上次, 候选, [...(二字?.keys() ?? []), ...(长名?.keys() ?? [])], 建档);
+        if (记.上次.length || 二字?.size || 建档.length) 候选 = 并.列;
         const 原因 =
           定.种 === "候选" && 定.多人 && 定.候选.length === 0
             ? "聊天里的人太多（超过 5 个昵称），系统没法替你判断是哪位，请自己搜索挑一位"
@@ -512,12 +512,12 @@ export async function 处理入站消息(
             : 判.状态 === "多候选"
               ? "认出多位可能的客户，请挑一位"
               : "没能认出是哪位客户，请挑一位";
-        const 原因末 = 原因 + (候选 === 并.列 ? 没列出话(并.没列出) : "");
-        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因: 原因末, ...(总文 ? { 总结: 总文 } : {}), ...(并.上次选的 && 候选.includes(并.上次选的) ? { 上次选的: 并.上次选的 } : {}) } });
+        const 原因末 = 原因 + (候选 === 并.列 ? 没列出话(并.没列出) : "") + (并.建档列.length ? `（${建档理由话}）` : "");
+        await 收尾(id, "draft", { draft: { 文: 取.text, 卡, 候选, 原因: 原因末, ...(总文 ? { 总结: 总文 } : {}), ...(并.上次选的 && 候选.includes(并.上次选的) ? { 上次选的: 并.上次选的 } : {}), ...(并.建档列.length ? { 建档候选: 并.建档列 } : {}) } });
         let 发了 = false;
         if (!依赖.卡?.不发卡) {
           try {
-            const 名们 = 标上次选的(await 候选按钮文们(候选.slice(0, 5), 我), 候选, 并.上次选的);
+            const 名们 = 标建档(标上次选的(await 候选按钮文们(候选.slice(0, 5), 我), 候选, 并.上次选的), 候选, 并.建档列);
             const 待办 = 出.卡们.filter((c) => c.kind === "add_plan") as Proposal[];
             const 态 = 初始态({ 模式: "选人", 客户名: "", 要点: 原因末, 微: 取.微信, 附, 没存: 单发没存, 待办卡: 待办, AI要点: 总文 ?? String((卡 as { content?: string } | null)?.content ?? "").trim() });
             发了 = await 发卡并记(id, 行.senderExternalId, 态, 画卡(态, 名们, 搜索页链接()), 依赖.卡);

@@ -1076,3 +1076,28 @@ describe("T-0440 二审探针", () => {
     expect((await 读(行.id)).status).not.toBe("draft");
   });
 });
+
+describe("1220A T-0513 277-3：转选项目也用条件更新，别处刚写进草稿的东西不被整份盖掉", () => {
+  it("选了客户转选项目的这会儿别处写进草稿的总结，转完还在；客户记上、卡改写前确认", async () => {
+    await 建项目("项目甲");
+    await 建项目("项目乙");
+    const { 行, 消息号 } = await 选人行();
+    const 真 = 选模块.判项目;
+    let 注入 = false;
+    vi.spyOn(选模块, "判项目").mockImplementation(async (...a: Parameters<typeof 真>) => {
+      if (!注入) {
+        注入 = true;
+        const 现 = JSON.parse((await 读(行.id)).draftJson!) as Record<string, unknown>;
+        await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...现, 总结: "别处刚写的总结" }) } });
+      }
+      return 真(...a);
+    });
+    await 跑(点(消息号, "pick", 0));
+    const 后 = await 读(行.id);
+    const 草 = JSON.parse(后.draftJson!) as { 总结?: string; 原因: string };
+    expect(草.总结, "转选项目不能盖掉别处刚写的总结").toBe("别处刚写的总结");
+    expect(后.customerId).toBe(客户);
+    expect(草.原因).toBe("已认出客户，等你选项目");
+    expect(读卡片态(后.draftJson)?.模式).toBe("写前确认");
+  });
+});

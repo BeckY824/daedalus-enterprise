@@ -330,13 +330,14 @@ describe("271-5 聊天原文太短也弹", () => {
   });
   it("网页表单记「在吗」（没有聊天原文）：照旧走轻提示判断，不被聊天原文判断插手", async () => {
     const { 短沟通提示 } = await import("@/lib/enterprise/tri-state-detail");
-    const { 二期无效原因 } = await import("@/lib/enterprise/tri-state-quota");
     const { 未计入判, 原文不足字数 } = await import("@/lib/enterprise/feishu-short-raw");
     const { 客户 } = await 造行("选人");
     const f = await prisma.followUp.create({ data: { customerId: 客户.id, ownerId: 我.id, type: "OTHER", title: "微信", content: "在吗" } });
     expect(await 原文不足字数(f.id)).toBeNull();
     const 因 = await 短沟通提示(f.id);
-    expect(await 未计入判(f.id)).toEqual(因 && 二期无效原因.includes(因) ? { 未计入: 因 } : null);
+    // 期望写死（277-4）：网页表单没有聊天原文，这条「在吗」在这套设置下轻提示不判无效，所以两边都是 null；不再用同一套函数算期望
+    expect(因).toBeNull();
+    expect(await 未计入判(f.id)).toBeNull();
   });
   it("长原文 + 短纪要：不弹", async () => {
     当前纪要 = "报价";
@@ -350,5 +351,27 @@ describe("271-5 聊天原文太短也弹", () => {
     记未计入条({ 原因: "太短", 原因话: "聊天原文不足 10 个字" });
     expect(看未计入().at(-1)?.原因话).toBe("聊天原文不足 10 个字");
     知道了();
+  });
+});
+
+describe("1220A T-0513 277-1：页上挑客户写成后，飞书卡补「不算有效沟通」一句", () => {
+  beforeEach(async () => { await setSetting(二期起键, new Date(0).toISOString()); invalidateSettingsCache(); });
+  const 长纪要 = "谈了什么：客户问候，销售回应并确认有什么可以帮忙。\n下一步：等客户说明需求，销售整理方案后再约时间。";
+  const 句 = "这条已保存，但不算有效沟通（同一个字反复凑字数），不会重置超时计时";
+  it("原文只有凑字寒暄 + 纪要长：卡片态带那一句、重画的卡上也有", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：啊啊啊啊啊啊啊啊");
+    await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson);
+    expect(态?.模式).toBe("已写入");
+    expect(态?.未计入话).toBe(句);
+    expect(JSON.stringify(卡们更新.at(-1))).toContain("不算有效沟通");
+  });
+  it("原文长：不带那一句", async () => {
+    当前纪要 = 长纪要;
+    const { id, 客户 } = await 造行("选人", undefined, "客户：想要三台设备，预算十万以内\n我：好的，我下周三带方案过来");
+    await 页上挑客户写入(我, id, 客户.id, { 写卡: 写卡({ n: 0 }), 卡: 依赖() });
+    const 态 = 读卡片态((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id } })).draftJson);
+    expect(态?.未计入话).toBeUndefined();
   });
 });
