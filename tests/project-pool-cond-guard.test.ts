@@ -62,8 +62,7 @@ const 允许: Record<string, number> = {
   "lib/enterprise/project-merge.ts": 1,
   "lib/enterprise/project-only-customers.ts": 2,
   "lib/enterprise/project-only-list-rows.ts": 1,
-  "lib/enterprise/release-cap.ts": 4,
-  "lib/enterprise/repeat-inquiry-v1-run.ts": 1,
+    "lib/enterprise/repeat-inquiry-v1-run.ts": 1,
   "lib/enterprise/repeat-inquiry.ts": 1,
   "lib/enterprise/repeat-sleep.ts": 1,
   "lib/enterprise/reply-notice.ts": 2,
@@ -84,7 +83,7 @@ const 允许: Record<string, number> = {
   "lib/project/amount-mask.ts": 2,
   "lib/project/blocker.ts": 4,
   "lib/project/commission-db.ts": 1,
-  "lib/project/customer-list-projects.ts": 6,
+  "lib/project/customer-list-projects.ts": 1,
   "lib/project/db.ts": 7,
   "lib/project/first-node-db.ts": 1,
   "lib/project/follow-needs-project.ts": 1,
@@ -105,8 +104,7 @@ const 允许: Record<string, number> = {
   "lib/project/required-trial.ts": 2,
   "lib/project/review-extras-db.ts": 3,
   "lib/project/review-tabs.ts": 1,
-  "lib/team-scope.ts": 8,
-};
+  };
 
 function 走(dir: string, out: string[] = []): string[] {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

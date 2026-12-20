@@ -73,7 +73,7 @@
   "src/lib/review/metrics.ts": 859,
   "src/lib/search-keyword.ts": 688,
   "src/lib/sync/client.ts": 1424,
-  "src/lib/team-scope.ts": 1128,
+  "src/lib/team-scope.ts": 1129,
   "src/lib/tenant/credits.ts": 639,
   "src/lib/tenant/sync-scoped.ts": 601
 }

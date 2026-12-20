@@ -46,6 +46,7 @@ import { 市场相关客户 } from "./enterprise/market";
 import { 视图写拦, 会写库的SQL, 原文SQL } from "./enterprise/view-as";
 import { 记一次写库 } from "./enterprise/pool-count-cache";
 import { 为空或不是我 } from "./enterprise/pool-prev-owner-where";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 
 const 不限 = 全进程上下文<true>("看全部");
 
@@ -584,7 +585,7 @@ export function 组员只看自己条件of(限: 限定): Record<string, unknown>
   const { 我, 读, 互看, 市场, 按线, 公海回避, 组员客户, 市场全看, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, 创建人读, 教练名单, 教练结项 } = 限;
   if (!我 || 组员客户 === undefined || !本人) return null; // 组员客户 只在企业版范围里才有，不另判企业版
   const 非组员 = 限定条件("Task", 读 ?? 我, !读 && 互看, 市场, 按线, 公海回避, undefined, 市场全看, false, undefined, 本人, 条线建的, 市场并入, 市场并入项目, 创建人客户, !!创建人读, 教练名单, 教练结项);
-  return { OR: [{ ownerId: 本人 }, ...(非组员 ? [非组员] : []), { customer: { projects: { some: { ownerId: 本人, pooledAt: null, deletedAt: null } } } }] };
+  return { OR: [{ ownerId: 本人 }, ...(非组员 ? [非组员] : []), { customer: { projects: { some: { ownerId: 本人, ...项目不在公海, deletedAt: null } } } }] };
 }
 
 /** 这个请求在计划页上要多加的「组员只看自己」那一句（见 组员只看自己条件of）；null = 不加 */
@@ -799,7 +800,7 @@ function 回避项目条件原(避: 公海回避): Record<string, unknown> {
   if (避.项目 === null) {
     return {
       AND: [
-        { OR: [{ pooledAt: null }, 为空或不是我(避.本人), ...(避.冷却起点 ? [{ pooledAt: { lt: 避.冷却起点 } }] : [])] },
+        { OR: [项目不在公海, 为空或不是我(避.本人), ...(避.冷却起点 ? [{ pooledAt: { lt: 避.冷却起点 } }] : [])] },
         { customer: { OR: [{ pool: { is: null } }, { deletedAt: { not: null } }, 为空或不是我(避.本人), ...(避.冷却起点 ? [{ pool: { is: { at: { lt: 避.冷却起点 } } } }] : [])] } },
       ],
     };
@@ -838,7 +839,7 @@ export function 只回避条件(model: string, 避: 公海回避, 不在公海 =
 
 function 看得到的项目(我: string | { in: string[] }, 客户: Record<string, unknown>, 市场?: readonly string[], 按线?: 按线读, 避项?: Record<string, unknown> | null, 市场全看?: readonly string[], 待分配放开?: Record<string, unknown>, 组员人: string | { in: string[] } = 我, 条线建的?: 条线建的读, 并入项目?: readonly string[], 读创建人 = false, 教练?: { 名单: readonly string[]; 加: readonly string[]; 减: readonly string[] }) {
   // 自己建的（E-846，不分角色）只在读里有：写（改、删）不带，创建人只读
-  if (按线) return { OR: [{ pooledAt: { not: null } }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
+  if (按线) return { OR: [项目在公海, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }, 按线.项目, ...(读创建人 ? [{ creatorId: 组员人 }] : [])] };
   if (企业版()) {
     // 11-01 只认业务角色（lib/enterprise/permissions.ts 能看项目）：企业版项目不再跟客户走——
     // 负责人是自己（或实线 / 虚线下属，范围已按业务线筛过）、在公海、自己点了同意进的组（只认本人，11-24 ②：下属进组的同 详情不露）；市场成员看自己负责的、
@@ -847,12 +848,12 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     // 自己建的（不分角色，E-846，同详情 能看项目；只认本人，不跟下属链走，和组员同一个 组员人）：只读，进公海后也在
     // 教练名单那部分（E-1220）：名单里的人现在负责的算，已结束的项目按结束时的负责人认（加 = 结束时在名单、现在转走了；减 = 现在在名单、结束时不在）
     const 教练段 = 教练项段(教练);
-    const 或: Record<string, unknown>[] = [{ ownerId: 我 },  ...教练段, ...(读创建人 ? [{ creatorId: 组员人 }] : []), { pooledAt: { not: null } }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
+    const 或: Record<string, unknown>[] = [{ ownerId: 我 },  ...教练段, ...(读创建人 ? [{ creatorId: 组员人 }] : []), 项目在公海, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }];
     // 本人是创建人只给市场成员（E-857 / E-861）：不是市场成员（读创建人 假）时「建的」这一支把本人剔掉（只看某人带的 市场 = 本人 + 那个人，本人自建不算）
     const 市场建 = 市场?.filter((x) => 读创建人 || typeof 组员人 !== "string" || x !== 组员人);
-    if (市场?.length) 或.push({ ownerId: { in: [...市场] } }, { creatorId: { in: [...(市场建 ?? [])] }, pooledAt: null, ownerId: { not: "" } });
+    if (市场?.length) 或.push({ ownerId: { in: [...市场] } }, { creatorId: { in: [...(市场建 ?? [])] }, ...项目不在公海, ownerId: { not: "" } });
     // 市场成员建的项目被合并走后留下的那个（E-575 同类，P-看-05 跟着合并走）：视同自己建的、已有负责人，不在公海；只读，撤回合并即消失
-    if (市场?.length && 并入项目?.length) 或.push({ id: { in: [...并入项目] }, pooledAt: null });
+    if (市场?.length && 并入项目?.length) 或.push({ id: { in: [...并入项目] }, ...项目不在公海 });
     // 市场管理（11-05 客户定）：本人 + 直属下级建的，不管在公海、已转给销售还是判了无效
     if (市场全看?.length) 或.push({ creatorId: { in: [...市场全看] } });
     // 待分配对本线管理放开（P-转-42）：只在读里有（写走 限定条件 不带这一项）
@@ -862,7 +863,7 @@ function 看得到的项目(我: string | { in: string[] }, 客户: Record<strin
     // 原负责人回避（11-03）：挡在整段外面，他自己是组员、下属负责的也不例外——不在公海了才从名单里出来
     return 避项 ? { AND: [{ OR: 或 }, 避项] } : { OR: 或 };
   }
-  return { OR: [{ ownerId: 我 }, { customer: 客户 }, { pooledAt: { not: null } }] };
+  return { OR: [{ ownerId: 我 }, { customer: 客户 }, 项目在公海] };
 }
 
 /** 教练名单那部分在项目上的条件（看得到的项目、看得到的卡点共用）：名单里的人现在负责的 − 减 + 加（已结束的按结束时的负责人认） */
@@ -880,7 +881,7 @@ function 教练项段(教练?: { 名单: readonly string[]; 加: readonly string
 
 function 看得到的卡点(我: string | { in: string[] }, 客户: Record<string, unknown>, 按线?: 按线读, 避项?: Record<string, unknown> | null, 组员人: string | { in: string[] } = 我, 教练?: { 名单: readonly string[]; 加: readonly string[]; 减: readonly string[] }) {
   const 项目 = 按线
-    ? { OR: [{ AND: [{ pooledAt: null }, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
+    ? { OR: [{ AND: [项目不在公海, 按线.项目] }, { members: { some: { userId: 按线.本人, inviteStatus: "JOINED" } } }] }
     : { OR: [{ ownerId: 我 }, ...教练项段(教练), { customer: 客户 }, { members: { some: { userId: 组员人, inviteStatus: "JOINED" } } }] };
   // 11-01 起没有处理人，认领人一人一行（claims）；角色「可看全部」、直属上级在 lib/project/blocker.ts 里另算（那边绕开这层）
   const 卡点 = { OR: [{ claims: { some: { userId: 我 } } }, { creatorId: 我 }, { project: 项目 }] };
