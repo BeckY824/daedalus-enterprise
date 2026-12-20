@@ -29,6 +29,7 @@ import { SQL_每段, 分段查, 分片 } from "@/lib/sql-chunk";
 import { 公海项目带线条件, 读带线 } from "@/lib/enterprise/pool-carry-line";
 import { 项目属线条件 } from "@/lib/enterprise/line-viewer";
 import { 建留下判 } from "@/lib/project/carry-stay";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 /**
  * 客户换了销售负责人，原负责人在他身上**没做完的活**跟着走（2026-10-02 排查 B3）：
  * 没完成的计划、待办，进行中的商机。原来不跟：客户转给李四以后，到点提醒、早报还发给张三，李四收不到。
@@ -45,7 +46,7 @@ export async function 带走没做完的(换: { customerId: string; 旧: string 
  * 企业版传 旧：这一条只管他自己负责的（旧 可传多个：公海里挂占位账号的客户，项目可能还挂占位账号，也一起带）；转客户时公海里的另走 带走公海项目，同事负责的（待分配的、在推的）见 带走一位（P-转-07）
  */
 export function 跟着客户转的项目(customerId: string, 旧?: string | string[]): Prisma.ProjectWhereInput {
-  return 企业版() && 旧 !== undefined ? { customerId, pooledAt: null, ownerId: Array.isArray(旧) ? { in: 旧 } : 旧 } : { customerId, pooledAt: null };
+  return 企业版() && 旧 !== undefined ? { customerId, ...项目不在公海, ownerId: Array.isArray(旧) ? { in: 旧 } : 旧 } : { customerId, ...项目不在公海 };
 }
 
 /**
@@ -54,7 +55,7 @@ export function 跟着客户转的项目(customerId: string, 旧?: string | stri
  * 已有结局的同事项目是历史（签约、流失算在同事头上），不动
  */
 export function 同事在推的项目(customerId: string, 主人: string, 新: string): Prisma.ProjectWhereInput {
-  return { customerId, pooledAt: null, awaitAssignAt: null, result: null, ownerId: { notIn: [主人, 新, ""] } };
+  return { customerId, ...项目不在公海, awaitAssignAt: null, result: null, ownerId: { notIn: [主人, 新, ""] } };
 }
 
 /**
@@ -112,8 +113,8 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         const 主人 = 各主.get(c.id)!;
         主.set(c.id, 主人);
         占.set(c.id, c.salesOwnerId);
-        条件.push(带线 ? { AND: [{ customerId: c.id, pooledAt: { not: null } }, 公海项目带线条件(带线)] } : { customerId: c.id, pooledAt: { not: null } }, { customerId: c.id, pooledAt: null, ownerId: 主人 === c.salesOwnerId ? 主人 : { in: [主人, c.salesOwnerId] } }); // 和 带走一位 同口径：公海前负责人是真人时，挂占位名下的也会带走
-        if (!c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null } });
+        条件.push(带线 ? { AND: [{ customerId: c.id, ...项目在公海 }, 公海项目带线条件(带线)] } : { customerId: c.id, ...项目在公海 }, { customerId: c.id, ...项目不在公海, ownerId: 主人 === c.salesOwnerId ? 主人 : { in: [主人, c.salesOwnerId] } }); // 和 带走一位 同口径：公海前负责人是真人时，挂占位名下的也会带走
+        if (!c.pool) 条件.push({ customerId: c.id, ...项目不在公海, awaitAssignAt: { not: null } });
         if (含同事在推) { const 同 = 同事在推的项目(c.id, 主人, 新); 同事条件.push(主人 === c.salesOwnerId ? 同 : { AND: [同, { ownerId: { not: c.salesOwnerId } }] }); } // 占位名下的已算进上面，不重数
       }
       // 新 是空串 = 接手人还没挑（批量自动分配）；线索公海里的 ownerId 也是空串，不能拿它排除
@@ -128,7 +129,7 @@ export async function 数转走的项目(ids: string[], 新: string, 除了: str
         留别线 += await prisma.project.count({ where: { AND: [本段客户们, 别线, { OR: 段.map((c) => ({ customerId: c.id, ...留别线项目条件([主.get(c.id)!, c.salesOwnerId]) })) }] } });
       }
       if (带线) {
-        const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, pooledAt: { not: null } })) }, ...没选中] };
+        const 公海们: Prisma.ProjectWhereInput = { AND: [{ OR: 段.map((c) => ({ customerId: c.id, ...项目在公海 })) }, ...没选中] };
         const [全, 本线] = await Promise.all([prisma.project.count({ where: 公海们 }), prisma.project.count({ where: { AND: [公海们, 公海项目带线条件(带线)] } })]);
         留公海 += 全 - 本线;
       }
@@ -199,14 +200,14 @@ export async function 数进手的持有项目(
     // 公海按业务线开着：公海项目只数接手人这条线的（真带走的才算持有）；关着 = null 不筛
     const 带线 = 算.公海 ? await 读带线(db as unknown as Parameters<typeof 读带线>[0], 新) : null; // 调用方传的 db 类型窄，运行时是完整客户端 / 事务
     for (const c of 们) {
-      if (算.公海) 条件.push(带线 ? { AND: [{ customerId: c.id, pooledAt: { not: null } }, 公海项目带线条件(带线)] } : { customerId: c.id, pooledAt: { not: null } });
+      if (算.公海) 条件.push(带线 ? { AND: [{ customerId: c.id, ...项目在公海 }, 公海项目带线条件(带线)] } : { customerId: c.id, ...项目在公海 });
       if (c.salesOwnerId === 新 || !(算.自己的 || 算.同事待分配 || 算.同事在推 || 停用.length)) continue;
       const 主人 = await 公海前负责人(db, c.id, c.salesOwnerId);
-      if (算.自己的 && 主人 !== 新) 条件.push({ customerId: c.id, pooledAt: null, ownerId: 主人 });
-      if (算.同事待分配 && !c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [主人, ""] } });
+      if (算.自己的 && 主人 !== 新) 条件.push({ customerId: c.id, ...项目不在公海, ownerId: 主人 });
+      if (算.同事待分配 && !c.pool) 条件.push({ customerId: c.id, ...项目不在公海, awaitAssignAt: { not: null }, ownerId: { notIn: [主人, ""] } });
       if (算.同事在推 && !c.pool) 条件.push(同事在推的项目(c.id, 主人, 新));
       const 别的停用 = 停用.filter((u) => u !== 主人);
-      if (别的停用.length && !c.pool) 条件.push({ customerId: c.id, pooledAt: null, awaitAssignAt: null, ownerId: { in: 别的停用 } });
+      if (别的停用.length && !c.pool) 条件.push({ customerId: c.id, ...项目不在公海, awaitAssignAt: null, ownerId: { in: 别的停用 } });
     }
     if (!条件.length) return 0;
     // 「除了」达到一段就不放进 SQL（id notIn 会 P2029，A-4）：取回 id 在内存里求差，数一样
@@ -230,7 +231,7 @@ export async function 分配带走的同事项目(客户们: { id: string; sales
   const 有 = new Set<string>();
   for (const 段 of 分片(客户们, Math.floor(SQL_每段 / 5))) {
     const 行们 = await prisma.project.findMany({
-      where: { OR: 段.map((c) => ({ customerId: c.id, pooledAt: null, result: null, ownerId: { notIn: ["", c.salesOwnerId, ...(接手人 ? [接手人] : [])] } })) },
+      where: { OR: 段.map((c) => ({ customerId: c.id, ...项目不在公海, result: null, ownerId: { notIn: ["", c.salesOwnerId, ...(接手人 ? [接手人] : [])] } })) },
       select: { id: true, customerId: true },
     });
     for (const p of 行们) if (!选了.has(p.id)) 有.add(p.customerId);
@@ -263,7 +264,7 @@ export async function 还项目(tx: Prisma.TransactionClient, ids: string[] | un
   // id 和客户 IN 同时过千会超 999 个参数：按 id 分段取行，客户在内存里对
   const 们: { id: string; customerId: string; phase: string; node: string; result: string | null }[] = [];
   for (const 段 of 分片(ids, 400)) {
-    const 这段 = await tx.project.findMany({ where: { id: { in: 段 }, ownerId: 现, pooledAt: null }, select: { id: true, customerId: true, phase: true, node: true, result: true } });
+    const 这段 = await tx.project.findMany({ where: { id: { in: 段 }, ownerId: 现, ...项目不在公海 }, select: { id: true, customerId: true, phase: true, node: true, result: true } });
     们.push(...这段.filter((p) => 客户.has(p.customerId)));
   }
   if (!们.length) return;
@@ -310,8 +311,8 @@ export async function 带过来对不上(tx: Prisma.TransactionClient, 带过来
   const 差 = await Promise.all([
     数(带过来.计划, (ids) => tx.followPlan.findMany({ where: { id: { in: ids }, ownerId: 新, done: false }, select: 选 })),
     数(带过来.待办, (ids) => tx.task.findMany({ where: { id: { in: ids }, ownerId: 新, done: false }, select: 选 })),
-    数([...(带过来.项目 ?? []), ...(带过来.公海项目 ?? [])], (ids) => tx.project.findMany({ where: { id: { in: ids }, ownerId: 新, pooledAt: null }, select: 选 })),
-    数(带过来.清待分配?.map((x) => x.id), (ids) => tx.project.findMany({ where: { id: { in: ids }, ownerId: 新, pooledAt: null, result: null, awaitAssignAt: null }, select: 选 })),
+    数([...(带过来.项目 ?? []), ...(带过来.公海项目 ?? [])], (ids) => tx.project.findMany({ where: { id: { in: ids }, ownerId: 新, ...项目不在公海 }, select: 选 })),
+    数(带过来.清待分配?.map((x) => x.id), (ids) => tx.project.findMany({ where: { id: { in: ids }, ownerId: 新, ...项目不在公海, result: null, awaitAssignAt: null }, select: 选 })),
     数(带过来.补方式, (ids) => tx.project.findMany({ where: { id: { in: ids }, ownerId: 新, assignMode: 客户层分配方式 }, select: 选 })),
   ]);
   return 差.reduce((a, b) => a + b, 0);
@@ -492,7 +493,7 @@ export async function 重建带走的(tx: Prisma.TransactionClient, customerId: 
   const 计划 = 名 ? (await tx.followPlan.findMany({ where: { customerId, ownerId: 接手方, done: false, carriedFrom: 名, updatedAt: { gte: 起 } }, select: { id: true } })).map((x) => x.id) : [];
   const 待办 = 名 ? (await tx.task.findMany({ where: { customerId, ownerId: 接手方, done: false, carriedFrom: 名, updatedAt: { gte: 起 } }, select: { id: true } })).map((x) => x.id) : [];
   const 止 = new Date(转让时刻.getTime() + 重建窗毫秒);
-  const 候选 = await tx.project.findMany({ where: { customerId, ownerId: 接手方, pooledAt: null }, select: { id: true } });
+  const 候选 = await tx.project.findMany({ where: { customerId, ownerId: 接手方, ...项目不在公海 }, select: { id: true } });
   const 项目: string[] = [];
   for (const 段 of 分片(候选.map((p) => p.id), 400)) {
     const 痕们 = await tx.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "transfer", toOwnerId: 接手方, userId: 发起人 }, select: { projectId: true, at: true, id: true }, orderBy: [{ at: "desc" }, { id: "desc" }] });
@@ -553,7 +554,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   // 公海项目另见 带走公海项目（只带接手人本线的）
   const 不带别线 = (w: Prisma.ProjectWhereInput): Prisma.ProjectWhereInput => (别线.都.size ? { AND: [w, ...[...别线.都].map((id) => ({ id: { not: id } }))] } : w);
   const 待分配 = 带项目 && 企 && (kind === "assign" || kind === "deactivate")
-    ? await tx.project.findMany({ where: 不带别线({ customerId, pooledAt: null, awaitAssignAt: { not: null }, ownerId: { notIn: [实际旧, 旧, ""] } }), select: { id: true, awaitAssignAt: true, ownerId: true } })
+    ? await tx.project.findMany({ where: 不带别线({ customerId, ...项目不在公海, awaitAssignAt: { not: null }, ownerId: { notIn: [实际旧, 旧, ""] } }), select: { id: true, awaitAssignAt: true, ownerId: true } })
     : [];
   // 同事在推的（转客户才带）：先查出各自负责人，事务提交后通知（P-转-19）
   // 12-22 起默认不带：只有市场首次分给销售（全带，照旧）和转让框里上级逐项勾了「随客户转」的那几个（id 列表）才带
@@ -562,7 +563,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   // 原负责人自己占着、正在待分配的（P-转-20、X-68 / X-84）：转项目 之前查（转完负责人就是 新 了），跟着下面一起转，转了的清待分配；
   // 不发同事通知（是他自己的），撤销按 清待分配 还。有结局的不碰（撤销核对和 还待分配状态 只认没结局的）
   const 自己待分配 = 带项目 && 企 && (kind === "assign" || kind === "deactivate") && 实际旧 && 实际旧 !== 新
-    ? await tx.project.findMany({ where: 不带别线({ customerId, pooledAt: null, result: null, awaitAssignAt: { not: null }, ownerId: { in: [实际旧, 旧] } }), select: { id: true, awaitAssignAt: true } })
+    ? await tx.project.findMany({ where: 不带别线({ customerId, ...项目不在公海, result: null, awaitAssignAt: { not: null }, ownerId: { in: [实际旧, 旧] } }), select: { id: true, awaitAssignAt: true } })
     : [];
   // 带项目=false：没开项目模式的离职交接只交客户，不改项目（11-03 B7-2）
   const 项目 = 带项目 ? await 转项目(tx, 不带别线(跟着客户转的项目(customerId, [...new Set([实际旧, 旧])])), 新, 操作人, true, 项目痕) : [];
@@ -575,7 +576,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
   if (待分配.length) await tx.project.updateMany({ where: { id: { in: 待分配.map((p) => p.id) } }, data: { awaitAssignAt: null } });
   const 停用 = 带项目 && 企 && kind === "deactivate" ? await 停用的同事(tx, [实际旧, 新]) : [];
   const 停用同事 = 停用.length
-    ? await 转项目(tx, 不带别线({ customerId, pooledAt: null, result: null, awaitAssignAt: null, ownerId: { in: 停用 } }), 新, 操作人, true, 项目痕)
+    ? await 转项目(tx, 不带别线({ customerId, ...项目不在公海, result: null, awaitAssignAt: null, ownerId: { in: 停用 } }), 新, 操作人, true, 项目痕)
     : [];
   await 记换负责人(tx, [{ customerId, from: 旧, to: 新 }], 操作人, 选项.记录种类 ?? kind, 选项.留痕);
   return {
@@ -596,7 +597,7 @@ export async function 带走一位(tx: Prisma.TransactionClient, customerId: str
 export async function 带走公海项目(tx: Prisma.TransactionClient, customerIds: string[], 新: string, 操作人: string, 带待办?: boolean, 痕说明: string | null = null, 冷却设置传入?: 冷却设置, 现在: Date = new Date(), 留数?: { 留公海: number; 必按线?: boolean }, 归属?: Map<string, string>): Promise<string[]> {
   // 只认现在真归 新 的客户：领的事务和这里之间又被人改给了别人的不带
   // 带否定条件 Prisma 不会自己拆批，一次分过 999 位客户报 P2029（11-03 B2-3）：500 位一批查
-  let 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, pooledAt: { not: null }, customer: { salesOwnerId: 新 } },
+  let 全部们 = await 分段查(customerIds, (段) => tx.project.findMany({ where: { customerId: { in: 段 }, ...项目在公海, customer: { salesOwnerId: 新 } },
     select: { id: true, ownerId: true, phase: true, node: true, result: true, customerId: true, name: true, pooledAt: true },
   }));
   // 公海按业务线开着（P-公海-21 / P-公海-28）：只带接手人这条线的公海项目，别线的留在公海由对应线单独领；关着 / 接手人没设线 = 读带线 回 null，不筛
@@ -661,5 +662,5 @@ export async function 别线判(db: Pick<Prisma.TransactionClient, "entMember">,
   if (!我 || (我.line !== "内贸" && 我.line !== "外贸")) return null;
   const 另 = 我.line === "内贸" ? "外贸" : "内贸";
   const 外 = await db.entMember.findMany({ where: { line: "外贸" }, select: { userId: true } });
-  return { AND: [{ pooledAt: null, deletedAt: null }, 项目属线条件(另, 外.map((x) => x.userId)) as Prisma.ProjectWhereInput] };
+  return { AND: [{ ...项目不在公海, deletedAt: null }, 项目属线条件(另, 外.map((x) => x.userId)) as Prisma.ProjectWhereInput] };
 }
