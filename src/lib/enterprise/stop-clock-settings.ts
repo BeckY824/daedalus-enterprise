@@ -24,9 +24,9 @@ import { 管理员暂停种of } from "./receive-pause";
 import { 规则, 按值判规则 } from "./rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
 import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
-import { 接收日历开着, 标准版分配上下文, 标准版计时上下文 } from "./receive-tier";
-import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点 } from "./reply-overdue";
-import { 走表毫秒, 到点可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
+import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
+import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
+import { 走表毫秒, 到点可执行, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
 export const 停表起key = "enterprise.stop_clock.since";
@@ -53,6 +53,7 @@ export async function 设停表开关(开: boolean, 现在: Date): Promise<void>
     await put(停表开关key, JSON.stringify(开));
   });
   invalidateSettingsCache();
+  if (开) await 记档位(现在); // 打开那一刻把付费档位的记录对齐到现状，之后的切换从这里往后记
 }
 /** 接管时刻 S：开着时没记到（不该发生）= null，调用方按「还没接管」处理，不当成现在 */
 export async function 读停表起(): Promise<Date | null> {
@@ -265,7 +266,7 @@ export async function 扫管理员暂停(现在: Date = 接收现在()): Promise
  * 管理员「暂停」= 关，停表（E-1144 第 6 条以管理员为准）：此刻被暂停的，从 现在 起追加一份接收 = 关；本人关了「接收新线索」本来就是 设置.接收 = false（E-1141 第 1 条）。
  * 选.夜里照常：约定了回复时间、被指定的那位夜里照常计时（E-978、E-1240 三稿）。
  */
-export async function 读停表版本(userId: string, 现在: Date, 选: { 夜里照常?: boolean } = {}): Promise<版本[]> {
+export async function 读停表版本(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean } = {}): Promise<版本[]> {
   await 刷新公司自定日();
   const 存的 = await 读版本们(userId, 真日历());
   const 们: 版本[] = 存的.length ? 存的 : [{ 从: -Infinity, 上下文: await 读停表上下文(userId) }];
@@ -273,7 +274,8 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
     const 末 = 们[们.length - 1]!;
     们.push({ 从: Math.max(现在.getTime(), 末.从), 上下文: { ...末.上下文, 设置: { ...末.上下文.设置, 接收: false } } });
   }
-  const 档 = 接收日历开着() ? 们 : 们.map((v) => ({ ...v, 上下文: 标准版计时上下文(v.上下文) })); // 标准版：旧口径，只留「接收」（暂停追加的那份接收 = 关也保留）
+  // 付费开关切换不回溯：每一段按「那一刻」的档位收窄（标准版 = 旧口径，只留「接收」，暂停追加的那份接收 = 关也保留；切换前已走的按当时档位保留）
+  const 档 = 按档分段(们, 选.只读 ? await 读档位们() : await 记档位(现在), 接收日历开着()); // 只读（盘点）不记档位，记没记到的差一个扫描间隔
   return 选.夜里照常 ? 档.map((v) => ({ ...v, 上下文: { ...v.上下文, 夜里照常: true } })) : 档;
 }
 
@@ -298,3 +300,55 @@ export function 下一步时刻(开: boolean, 前: Date, 分钟: number, c: 停�
   return 到点可执行(前, 分钟 * 60_000, c);
 }
 export { 走表毫秒 };
+
+
+/**
+ * 接管时刻（超时转扫描用）：总开关开着且起点有效 = S；关着 / 没记到 = null（调用方整条走旧算法，逐字节照旧）。
+ * 开着时顺手把付费档位的变化记下来（切换不回溯，见 receive-tier.ts 记档位）。
+ */
+export async function 读停表接管(现在: Date, 只读 = false): Promise<Date | null> {
+  if (!(await 停表开着())) return null;
+  const 起 = await 读停表起();
+  if (起 && !只读) await 记档位(现在);
+  return 起;
+}
+
+/** 一条超时链此刻的状态（链上现在的持有人是被等的那一位）：按分配 = 首条 30/60/90；否则约了回复时间 1 小时 + 30 分钟 */
+export type 钟态 = { 按分配: boolean; since: Date; overdueAt: Date | null; overdue2At: Date | null; 夜里照常: boolean };
+export type 停表一步 = {
+  /** 此刻该做的一步；null = 不到点 / 停表中 / 此刻不接收 */
+  步: "提醒" | "再提醒" | "转" | null;
+  /** 此刻做了这一步以后，预计收回（转走）的时刻——提醒正文用；停表走不满 = null */
+  转时: Date | null;
+  /** 这一步到点的时刻（不看此刻能不能执行）；走不满 = null */
+  到点: Date | null;
+  /** 从这一步到点往后，到收回（转走）的预计时刻（首页倒计时用）；走不满 = null */
+  收回: Date | null;
+};
+/**
+ * 关 = 停表在超时转扫描里生效：这一步的「前一步时刻」不早于总开关打开时刻 S，就按引擎走（按版本分段累计走表，停了接着算）；
+ * 早于 S 的那一步照旧算法走完（返回 null，调用方用原来的 首条该做 / 该做），下一步起走引擎。
+ * 引擎里没有「晨提醒 / 再提醒（为转出重新计时）」：夜里该收回的不再重新计时，停表累计后到点就收回。
+ * 被等的人 = userId（链上现持有人）；上级关了不停表（E-1141）；管理员暂停以管理员为准（读停表版本）。
+ * 执行前再问一次 此刻可执行：到点时刻落在不接收的时刻（含扫描晚了、此刻刚好夜里）就先不做。
+ */
+export async function 停表该做(userId: string, s: 钟态, 现在: Date, 起: Date | null, 只读 = false): Promise<停表一步 | null> {
+  if (!起) return null;
+  const [前, 步, 分钟] = !s.overdueAt
+    ? [s.since, "提醒" as const, s.按分配 ? 首条步分钟 : 超时提醒分钟]
+    : s.按分配
+      ? (!s.overdue2At ? [s.overdueAt, "再提醒" as const, 首条步分钟] : [s.overdue2At, "转" as const, 首条步分钟])
+      : [s.overdueAt, "转" as const, 超时转出分钟];
+  if (前.getTime() < 起.getTime()) return null;
+  const vs = await 读停表版本(userId, 现在, { 夜里照常: s.夜里照常, 只读 });
+  const 到点 = 到点可执行(前, 分钟 * 60_000, vs);
+  // 只读（盘点）= 下一遍扫到会做什么：不看此刻能不能执行（夜里盘点也看得到明早要做的）
+  const 该 = !!到点 && 现在.getTime() >= 到点.getTime() && (只读 || 此刻可执行(现在, vs));
+  // 这一步做了以后到收回还要走几步：首条链 提醒 → 再提醒 → 转，约了回复时间 提醒 → 转
+  const 后续 = s.按分配 ? (步 === "提醒" ? [首条步分钟, 首条步分钟] : 步 === "再提醒" ? [首条步分钟] : []) : (步 === "提醒" ? [超时转出分钟] : []);
+  let 转时: Date | null = 现在;
+  for (const m of 后续) 转时 = 转时 ? 到点可执行(转时, m * 60_000, vs) : null;
+  let 收回: Date | null = 到点;
+  for (const m of 后续) 收回 = 收回 ? 到点可执行(收回, m * 60_000, vs) : null;
+  return { 步: 该 ? 步 : null, 转时, 到点, 收回 };
+}

@@ -92,7 +92,10 @@ async function 粘贴开关现值() {
   const 值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
   const 直写授权未含 = 值.paste_direct_write && !新功能开着(直写功能键);
   值.paste_direct_write = 新功能开着(直写功能键);
-  return { 值, 直写授权未含 };
+  // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
+  const 接收日历授权未含 = 值.receive_calendar && !接收日历开着();
+  值.receive_calendar = 接收日历开着();
+  return { 值, 直写授权未含, 接收日历授权未含 };
 }
 
 export default async function SettingsBody() {
@@ -327,6 +330,7 @@ export default async function SettingsBody() {
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
           教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 角色们: [...(org.离职角色?.get(u.id) ?? [])] })) : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
+          接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,
