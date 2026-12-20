@@ -5,7 +5,7 @@
  *   ③ 第 43 天客户同日进公海：用真实链路（夜扫 + 三态提醒）走一遍，不出三选一
  *   ④ 客户合并挪来的暂缓记录：项目起点不被 B 家的暂缓顺延拨后
  *   ⑤ 开关开着：设置页「冷项目四个数」只读、校验不管；关着照旧
- * 时间：基 = 固定 epoch 毫秒常量推出的某个北京 08:10，之后一律「基 + 天数」；不写日历日期。
+ * 时间：基 = 固定 epoch 毫秒常量推出的某个北京 08:40，之后一律「基 + 天数」；不写日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { readFileSync } from "node:fs";
@@ -36,7 +36,7 @@ import { 驻场暂缓键 } from "@/lib/enterprise/tri-state-onsite";
 const 天 = 86_400_000;
 const 固定毫秒 = 1_760_000_000_000;
 const 北京零点 = Math.floor((固定毫秒 + 8 * 3600_000) / 天) * 天 - 8 * 3600_000;
-const 基 = 北京零点 + 8 * 3600_000 + 10 * 60_000;
+const 基 = 北京零点 + 8 * 3600_000 + 40 * 60_000;
 const 过 = (n: number) => new Date(基 + n * 天);
 const 档 = 冷项目新天数;
 
