@@ -201,6 +201,18 @@ describe("必改 6、建议 a：不是这位 / 选人写入失败后卡上有搜
     expect(卡).toContain("https://crm.example.test");
     expect(卡).toContain("AI 要点：聊了报价的要点");
   });
+  it("不是这位后：按钮带「聊天那天新建·」时理由句还在", async () => {
+    const { 行, 消息号 } = await 草稿();
+    const 乙 = await prisma.customer.create({ data: { name: "示例乙", phone: "", salesOwnerId: (await prisma.user.findFirstOrThrow()).id } });
+    const 现 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...现, 候选: [客户, 乙.id], 建档候选: [乙.id] }) } });
+    await 跑(点(消息号, "notthis"), 依赖({ 搜昵称: async () => [] }));
+    const 后 = JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!);
+    expect(后.候选).toEqual([乙.id]);
+    const 卡 = JSON.stringify(更新们.at(-1)?.卡);
+    expect(卡).toContain("聊天那天新建·");
+    expect(卡).toContain("带「聊天那天新建」的是");
+  });
   it("272-6 不是这位：算候选这会儿别处写进草稿的总结不被整份盖掉", async () => {
     const { 行, 消息号 } = await 草稿();
     await 存态(行.id, { ...(await 读态(行.id)), 条: [{ 谁: "王小明", 时间: "", 类: "文字", 文: "在吗" }] as never });

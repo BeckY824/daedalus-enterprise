@@ -22,7 +22,7 @@ import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import type { 写入凭据 } from "./feishu-who";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
-import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候选 } from "./feishu-pick-hints";
+import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候选, 建档理由话 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
@@ -412,7 +412,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 出现过 = Array.isArray(旧.候选全) ? (旧.候选全 as unknown[]).filter((c): c is string => typeof c === "string") : [];
       const 候选全 = [...new Set([...出现过, ...原候选, ...昵称们, ...(行.customerId ? [行.customerId] : [])])];
       const 候 = 候选全.filter((c) => c !== 行.customerId);
-      const 原因 = "没认出是哪位客户，请选一位";
+      // 候选里还有「聊天那天新建」的，理由句保留（按钮仍带「聊天那天新建·」）
+      const 原因 = "没认出是哪位客户，请选一位" + (读建档候选(行.draftJson).some((c) => 候.includes(c)) ? `（${建档理由话}）` : "");
       // AI 要点按每一轮读到的草稿重算（别处刚换了卡，重试要用新的，不用最先读到的旧的）
       const 按草稿出新态 = (草稿文: string | null): 卡片态 => {
         const AI要点 = String((读草稿(草稿文)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();

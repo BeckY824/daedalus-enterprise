@@ -222,12 +222,11 @@ export function 聊天开始时刻(条: Pick<微信条, "谁" | "时间" | "文"
 export async function 建档邻近的本人客户(我id: string, 条: Pick<微信条, "谁" | "时间" | "文">[] | null | undefined): Promise<string[]> {
   const 起 = 聊天开始时刻(条);
   if (起 === null) return [];
-  const 们 = await prisma.customer.findMany({
-    where: { salesOwnerId: 我id, deletedAt: null, createdAt: { gte: new Date(起 - 建档窗口毫秒), lte: new Date(起 + 建档窗口毫秒) } },
-    select: { id: true, createdAt: true },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    take: 200,
-  });
+  // 前后各取离聊天开始最近的 200 条（走 salesOwnerId+deletedAt+createdAt 组合索引），再合并按远近排；窗口内再多也不会把近的截掉
+  const 查 = (createdAt: { gte: Date; lte: Date }, 序: "asc" | "desc") =>
+    prisma.customer.findMany({ where: { salesOwnerId: 我id, deletedAt: null, createdAt }, select: { id: true, createdAt: true }, orderBy: [{ createdAt: 序 }, { id: "asc" }], take: 200 });
+  const [前, 后] = await Promise.all([查({ gte: new Date(起 - 建档窗口毫秒), lte: new Date(起) }, "desc"), 查({ gte: new Date(起 + 1), lte: new Date(起 + 建档窗口毫秒) }, "asc")]);
+  const 们 = [...前, ...后];
   if (!们.length) return [];
   const 海 = await 在公海的客户们(们.map((c) => c.id));
   return 们
@@ -253,12 +252,16 @@ export function 读建档候选(draftJson: string | null): string[] {
 
 /* ───────────── 合并候选 / 按钮字 ───────────── */
 
+const 建档占位上限 = 3;
 export const 上次选的标 = "上次选的·";
 /** 上次选过的（几位都在最前、最近一次排第一）、其次建档邻近的、其余照原顺序、去重，只留前 5；超出的个数另给（文案「还有 N 位没列出」） */
 export function 合并候选(上次: string[], 原有: string[], 二字名: string[], 建档: string[] = []): { 列: string[]; 没列出: number; 上次选的: string | null; 建档列: string[] } {
-  const 全 = [...new Set([...上次, ...建档, ...原有, ...二字名])];
+  const 其他 = [...new Set([...原有, ...二字名])].filter((i) => !建档.includes(i));
+  // 原有候选不空时，聊天那天新建最多占 3 位，不把名字对上的等挤出前 5；原有为空时可占满
+  const 建档用 = 建档.slice(0, 其他.length ? 建档占位上限 : 候选最多);
+  const 全 = [...new Set([...上次, ...建档用, ...原有, ...二字名])];
   const 列 = 全.slice(0, 候选最多);
-  return { 列, 没列出: Math.max(0, 全.length - 候选最多), 上次选的: 上次[0] ?? null, 建档列: 建档.filter((i) => 列.includes(i)) };
+  return { 列, 没列出: Math.max(0, new Set([...全, ...建档]).size - 候选最多), 上次选的: 上次[0] ?? null, 建档列: 建档用.filter((i) => 列.includes(i)) };
 }
 export const 没列出话 = (n: number): string => (n > 0 ? `（还有 ${n} 位没列出）` : "");
 /** 给「上次选的」那位的按钮字加标（按 id 对位置） */

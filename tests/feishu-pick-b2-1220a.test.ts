@@ -105,6 +105,13 @@ describe("231B B2：聊天开始前后 24 小时内本人新建的客户进候�
     // 09:05 起算：离得最近的 5 位是 06:00 ～ 02:00 之后的 …… 即 i = 6、5、4、3、2（06:00、05:00、04:00、03:00、02:00）
     expect([...(草?.候选 ?? [])].sort()).toEqual([2, 3, 4, 5, 6].map((i) => 们[i].id).sort());
   });
+  it("窗口内本人新建超 200 位：最近的一位在聊天之后也必须进候选（不被按时间升序截掉）", async () => {
+    const 起 = 北京("2000-03-05 09:05").getTime();
+    await prisma.customer.createMany({ data: Array.from({ length: 250 }, (_, i) => ({ name: `批${i}`, phone: "", salesOwnerId: 我, createdAt: new Date(起 - (2 + 249 - i) * 60_000) })) });
+    const 后 = await prisma.customer.create({ data: { name: "聊天后最近", phone: "", salesOwnerId: 我, createdAt: new Date(起 + 60_000) } });
+    const { 草 } = await 跑();
+    expect(草?.候选).toContain(后.id);
+  });
   it("排在二字名等其他候选前面", async () => {
     const 老 = await 建客户("苏衍", "1999-01-01 08:00");
     const 新 = await 建客户("示例新", "2000-03-05 08:00");
@@ -146,6 +153,14 @@ describe("231B B2：理由标与合并顺序", () => {
     const r = 合并候选(["u"], ["o1", "b1"], ["t1"], ["b1", "b2"]);
     expect(r.列).toEqual(["u", "b1", "b2", "o1", "t1"]);
     expect(合并候选([], [], [], ["a", "b", "c", "d", "e", "f"])).toMatchObject({ 列: ["a", "b", "c", "d", "e"], 没列出: 1 });
+  });
+  it("合并候选：原有候选不空时，聊天那天新建最多占 3 位，原有的不被全挤出前 5", () => {
+    const r = 合并候选([], ["o1", "o2"], [], ["b1", "b2", "b3", "b4", "b5"]);
+    expect(r.列).toEqual(["b1", "b2", "b3", "o1", "o2"]);
+    expect(r.建档列).toEqual(["b1", "b2", "b3"]);
+    expect(r.没列出).toBe(2);
+    // 上次选的占位后，新建仍最多 3 位
+    expect(合并候选(["u"], ["o1", "o2"], [], ["b1", "b2", "b3", "b4"]).列).toEqual(["u", "b1", "b2", "b3", "o1"]);
   });
 });
 
