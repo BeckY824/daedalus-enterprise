@@ -13,7 +13,7 @@ import { Button, Card, Input, InputNumber, Modal, Popconfirm, Space, Tag } from 
 import { 金额 } from "@/lib/currency";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 原底价名 } from "@/lib/project/settle-names";
-import { 两位, 低于底价, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
+import { 两位, 低于底价, 固定行说明, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "../commission-actions";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "../actions";
 import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project/commission-offline-words";
@@ -113,11 +113,11 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         {实际金额
           ? <span>{钱(实际金额.合计)} <span style={淡}>{实际金额.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(实际金额.按算式)}）`
-              : 实际金额.结算金额比例 != null ? `（赢单时按结算金额 × ${实际金额.结算金额比例}% 固定）` : "（赢单时已固定）"}</span></span>
+              : `（${固定行说明(t)}）`}</span></span>
           : t.实际
           ? <span>{钱(t.实际.合计)} <span style={淡}>{t.实际.按算式 != null
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
-              : `（赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定）`}</span></span>
+              : `（${固定行说明(t)}）`}</span></span>
           : 金额口径
             ? <span style={淡}>{t.结算金额比例 == null ? "待配比例，配好后才固定" : 结算开 ? "由财务确认结算后固定" : "赢单（进到订单阶段）时固定"}</span>
           : t.提示

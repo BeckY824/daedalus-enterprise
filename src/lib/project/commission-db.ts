@@ -27,7 +27,7 @@ import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订�
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 订单底价由财务话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作 } from "./settle-words";
+import { 订单底价由财务话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成,
@@ -125,7 +125,7 @@ async function 事务里负责人的比例(tx: Prisma.TransactionClient, ownerId
 }
 
 /** 事务里取某个负责人此刻的结算口径（T-0497）：两个开关 + 他按人存的口径（在职才算）。每人选没开 = 底价，不读库 */
-async function 事务里负责人的口径(tx: Pick<Prisma.TransactionClient, "setting" | "user">, ownerId: string): Promise<{ 口径: 结算口径; 结算金额比例: number | null }> {
+export async function 事务里负责人的口径(tx: Pick<Prisma.TransactionClient, "setting" | "user">, ownerId: string): Promise<{ 口径: 结算口径; 结算金额比例: number | null }> {
   const 开关 = 结算口径开关();
   if (!开关.每人选) return { 口径: "底价", 结算金额比例: null };
   const [存的, 账号] = await Promise.all([事务里读(tx, 按人提成比例键), tx.user.findUnique({ where: { id: ownerId }, select: { active: true } })]);
@@ -233,6 +233,8 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  */
 export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
   if (!企业版()) return 没开企业版;
+  // 隐藏结算底价开着（T-0497）：全员按结算金额口径，不再写底价（页面不摆底价框；这里是服务端兜底，订单阶段、商机阶段都一样）
+  if (隐底价开着()) return { ok: false as const, error: 隐底价不能写底价话 };
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();
   // 「财务管理」开着：订单阶段的项目底价改由财务（和系统管理员）写（金额第一刀 E-1250、拆单 2.3）；写在 结算写 里包一层，业务角色是只读管理员的财务也写得进 Project / EntCommission
@@ -664,7 +666,8 @@ export async function 读项目提成(
   const 每人 = (不计 ? [] : 分到每人(实际 ? 实际.合计 : 结算金额实际 ? 结算金额实际.合计 : 金额口径 ? 结算金额预估?.合计 ?? null : 预估?.合计 ?? null, p.ownerId, 分, 在组)).map((x) => ({ ...x, name: 叫(x.userId) }));
   return {
     // 「财务管理」开着：已固定的提成币种 = 当时固定用的底价币种（没记的老数据 = 项目币种），不跟着现在的成交币种走（确认结算后成交币种可能换成结算币种）；关着一律旧算法（跟成交币种）
-    成交币种: 成交.币种, 币种: 结算金额实际 && 开 && c?.fixedMode === "结算金额" ? c.fixedCurrency || p.currency : 实际 && 开 ? c?.basePriceCurrency || p.currency : 成交.币种, 成交金额: 成交.数, ...(开 ? { 成交来源: 成交钱.来源 } : {}), 项目底价: 隐 ? null : c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
+    成交币种: 成交.币种, // 隐底价开着时按底价固定过的行（fixedMode 空）也是按固定时的底价币种固定的，不跟现在的成交币种走
+    币种: 结算金额实际 && 开 ? (c?.fixedMode === "结算金额" ? c.fixedCurrency || p.currency : c?.basePriceCurrency || p.currency) : 实际 && 开 ? c?.basePriceCurrency || p.currency : 成交.币种, 成交金额: 成交.数, ...(开 ? { 成交来源: 成交钱.来源 } : {}), 项目底价: 隐 ? null : c?.basePrice ?? null, 比例, 范围, 单设, 预估, 实际, 每人,
     口径: 口.口径, 结算金额比例: 口.结算金额比例, 结算金额预估, 结算金额实际,
     ...(隐 ? { 隐底价: true as const } : {}),
     线下结清: 线下结清 ? { 时刻: p.commissionOfflineSettledAt!.toISOString() } : null,

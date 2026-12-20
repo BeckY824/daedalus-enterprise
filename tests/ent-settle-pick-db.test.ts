@@ -16,7 +16,7 @@ vi.mock("@/lib/business", async (原) => {
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 读项目提成, 固定实际提成, 提醒补底价 } from "@/lib/project/commission-db";
+import { 读项目提成, 固定实际提成, 提醒补底价, 读底价提示 } from "@/lib/project/commission-db";
 import { 读组织 } from "@/lib/enterprise/org";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
@@ -153,6 +153,36 @@ describe("提成卡 / 提醒", () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000 } });
     const c = await 卡();
     expect(c).toMatchObject({ 项目底价: null, 能填底价: false, 隐底价: true, 口径: "结算金额" });
+  });
+  it("隐底价开着：已按底价固定过的行（换口径前）只给合计，不带固定的底价、底价比例；币种仍按固定时的底价币种", async () => {
+    await 开关(true, true);
+    await prisma.entCommission.create({
+      data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "USD", fixedAt: new Date(0), fixedDeal: 200000, fixedBase: 100000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 32000 },
+    });
+    const c = await 卡();
+    expect(c?.实际, "底价口径的实际行（带底价和底价比例）不得带出").toBeNull();
+    expect(c?.项目底价).toBeNull();
+    expect(c?.结算金额实际, "只给合计").toMatchObject({ 成交金额: 200000, 结算金额比例: null, 合计: 32000 });
+    expect(c?.币种, "提成是按 USD 底价币种固定的，不跟现在的成交币种 CNY").toBe("USD");
+  });
+  it("隐底价关着：同一行照旧给实际（底价、比例都在），币种也是固定时的底价币种（对照）", async () => {
+    await 开关(true, false);
+    await prisma.entCommission.create({
+      data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "USD", fixedAt: new Date(0), fixedDeal: 200000, fixedBase: 100000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 32000 },
+    });
+    const c = await 卡();
+    expect(c?.实际).toMatchObject({ 项目底价: 100000, 合计: 32000, 比例: { 底价比例: 2, 溢价比例: 30 } });
+    expect(c?.币种).toBe("USD");
+  });
+  it("头部「没填底价」提示：隐底价开着不标；关着（订单、没底价）照标（对照）", async () => {
+    const 取 = async () => {
+      const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
+      return 读底价提示({ id: 甲, role: "ADMIN" }, p, await 读组织(), prisma);
+    };
+    await 开关(true, true);
+    expect(await 取()).toBeNull();
+    await 开关(true, false);
+    expect(await 取()).not.toBeNull();
   });
   it("结算金额口径的人进订单：不发「补底价」提醒；底价口径照发给财务名单", async () => {
     await 开关(true, false);
