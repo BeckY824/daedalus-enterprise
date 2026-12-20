@@ -149,12 +149,12 @@ describe("四、合并申请快照：隐底价开着不带底价数", () => {
     const [A, B] = await Promise.all([客户id, c2.id].map((id) => prisma.customer.findUniqueOrThrow({ where: { id } })));
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 300 } });
     await 开关(false);
-    expect((await 读快照(prisma, A, B)).项目[项目id].提成).toBe("底价 300，未固定");
+    expect((await 读快照(prisma, A as never, B as never)).项目[项目id].提成).toBe("底价 300，未固定");
     await 开关(true);
-    const 快 = await 读快照(prisma, A, B);
+    const 快 = await 读快照(prisma, A as never, B as never);
     expect(快.项目[项目id].提成).toBe("未固定");
     expect(快.项目[项目id].提成, "提成一栏不出现底价数").not.toContain("300");
     await prisma.entCommission.update({ where: { projectId: 项目id }, data: { fixedAt: 时(1), fixedTotal: 5500 } });
-    expect((await 读快照(prisma, A, B)).项目[项目id].提成).toBe("已固定 5500");
+    expect((await 读快照(prisma, A as never, B as never)).项目[项目id].提成).toBe("已固定 5500");
   });
 });
