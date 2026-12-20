@@ -3,11 +3,13 @@
  * 从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
-import { prisma } from "../prisma";
+import { prisma, defaultClient } from "../prisma";
+import { 签约金额看不到话 } from "./records-reply";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
+import { 未删条件 } from "../enterprise/soft-delete-core";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
@@ -68,7 +70,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 别线笔数 = 列.filter((x) => 别线.has(x.customerId)).length;
   return {
     口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
-    ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "按这个负责人没查到你看得到的订单：他名下这段时间没有进订单的单，或这些单你没有权限看；不要说成他没有业绩" } : {}) } : {}),
+    ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "看不到（权限）：按这个负责人没查到你看得到的订单，他名下这段时间没有进订单的单，或这些单你没有权限看；回答第一句说「看不到」，不要先报 0 元 / 0 单，也不是金额为 0；不要说成他没有业绩；他若已离职（账号停用）历史单仍可查，照说「已离职」，不要说查不到" } : {}) } : {}),
     总笔数: 组成.总笔数,
     项目上没填签约日期的笔数: 组成.没填签约日期 ?? 0,
     没填签约日期的说明: 组成.没填签约日期 ? `其中 ${组成.没填签约日期} 单暂按进订单那天算（还没填签约日期）；要补上请对应的负责人在项目详情里填「签约日期」` : "进了订单的这些单都填了签约日期",
@@ -77,6 +79,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
     ...(起算话 ? { 起算说明: 起算话.replace(/^；/, "") } : {}),
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
+    ...(金额 && 组成.金额被遮笔数 ? { 金额看不到的说明: 签约金额看不到话(组成.金额被遮笔数) } : {}),
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
     ...(想看
       ? {
@@ -119,4 +122,20 @@ export function 只列一部分<R extends { label: string }>(rows: R[], 按月: 
       ? `只列了最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；不要拿这部分下「全部」的结论`
       : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
+}
+
+/**
+ * 不带「负责人」、按销售分组或合计的签约指标：有同事名下有订单、但这个人的订单不在他的可见范围里时，那位同事不会出现在行里，
+ * 模型就说成「他 0 元」。这里数出有几位（不点名），告诉模型是「您看不到」。只加说明，可见范围仍是库里那一层（带范围的 prisma 对比不限定的 defaultClient）。
+ */
+export async function 看不到业绩的人(spec: QuerySpec, 指定名?: string): Promise<Record<string, unknown>> {
+  if (指定名 || spec.ownerIds) return {};
+  if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return {};
+  if (spec.groupBy && spec.groupBy !== "sales") return {};
+  // 两边同一口径：未删（含共享确认借的软删）、订单阶段、不在公海；「全部」不走带范围客户端，所以未删条件在这里显式并上
+  const 条 = { where: { phase: "订单", pooledAt: null, ...未删条件("Project") }, select: { ownerId: true }, distinct: ["ownerId" as const] };
+  const [全, 看] = await Promise.all([defaultClient.project.findMany(条), prisma.project.findMany(条)]);
+  const 见 = new Set(看.map((p) => p.ownerId));
+  if (!全.some((p) => !见.has(p.ownerId))) return {};
+  return { 看不到业绩的人: "有同事名下的业绩您没有权限看，没算在上面的行和合计里（不限时间段）；用户问到某位不在行里的同事时，第一句说「看不到（权限）」，不要说他 0 元 / 0 单，也不要说他没有业绩；不要自己编人数" };
 }
