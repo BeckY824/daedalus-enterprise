@@ -190,7 +190,7 @@ describe("E-615 三态客户级待回收钟排除待审批客户", () => {
 describe("E-615 三态开着：待审批客户不进公海、不发待回收提醒；驳回后钟从驳回那天重起", () => {
   const 起 = "2026-11-01";
   const 第 = (n: number) => new Date(`${加天(起, n)}T00:10:00+08:00`);
-  const 八点 = (n: number) => new Date(`${加天(起, n)}T08:10:00+08:00`);
+  const 八点 = (n: number) => new Date(`${加天(起, n)}T08:40:00+08:00`);
   const 钟 = (id: string) => prisma.entCustomerClock.findUnique({ where: { customerId: id } });
   const 在公海 = async (id: string) => !!(await prisma.customerPool.findUnique({ where: { customerId: id } }));
   const 建 = (name: string) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 甲, createdAt: new Date("2026-10-01T10:00:00+08:00") } }).then((c) => c.id);

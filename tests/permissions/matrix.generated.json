@@ -304,7 +304,7 @@
       "src/lib/enterprise/settings-scope.ts": "aef0a43ecf283e37",
       "src/lib/enterprise/skill-score-rules.ts": "eb7a527d73cc7d3f",
       "src/lib/enterprise/skill-score-who.ts": "6d22c525a58bd030",
-      "src/lib/enterprise/switch-table.ts": "70b17d676edce1eb",
+      "src/lib/enterprise/switch-table.ts": "435b10be23724d53",
       "src/lib/enterprise/tri-state-hold.ts": "bd56f41b00edd30a",
       "src/lib/enterprise/tri-state-onsite.ts": "db17cbff722e6b74",
       "src/lib/enterprise/use-count.ts": "4a5941d8e0bb4132",

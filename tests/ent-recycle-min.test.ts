@@ -70,7 +70,7 @@ describe("纯函数推演：每天发提醒（小 N 也能进公海）", () => {
 
 describe("夜扫 + 提醒整条", () => {
   const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
-  const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+  const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
   let 乙: string, 总: string, 客户: string;
   const 待回收通知 = async () => (await prisma.entNotice.findMany({ where: { userId: 总, dedupeKey: { startsWith: "tri-daily:" }, title: { contains: "即将回收" } } })).length;
   const 在公海 = async () => !!(await prisma.customerPool.findUnique({ where: { customerId: 客户 } }));

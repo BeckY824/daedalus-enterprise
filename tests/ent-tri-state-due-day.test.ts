@@ -27,7 +27,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 const 起 = "2026-11-01";
 const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
-const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
 let 规则: 组织规则;
 const 默认开 = (): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true } });
@@ -179,7 +179,7 @@ describe("设置 →「客户回收」打开三态的提示照实写", () => {
   });
   it("提醒时点和 三态提醒时刻 一致（改了时点这里会红）", () => {
     const 点 = `${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}`;
-    expect(点).toBe("08:00");
+    expect(点).toBe("08:30");
     expect(源).toContain(`每天 ${点}（北京时间）起`);
     expect(源).toContain(`过了 ${点} 才打开的当天就发第一遍`);
   });
