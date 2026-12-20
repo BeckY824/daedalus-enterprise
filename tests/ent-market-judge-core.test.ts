@@ -7,6 +7,7 @@ const H = 3_600_000;
 const 之后 = new Date(T0 + H);
 const 之前 = new Date(T0 - H);
 
+// P-渠道-25
 describe("认市场判定（合格 / 不合格按去向推出，Even 12-18）", () => {
   it("开关关着：不认、不拦，行为同现在", () => {
     expect(认市场判定(false, null, { 分配方式: 3, 下一步已填: false })).toEqual({ ok: true, 判: null });

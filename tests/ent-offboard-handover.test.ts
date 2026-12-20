@@ -249,6 +249,7 @@ describe("离职交接看板", () => {
     expect(await 归谁(d.c.id)).toBe(离职);
   });
 
+  // P-转-61
   it("一键全部交给：客户、项目、待办、线索、渠道一起走，交完看板上没有他", async () => {
     const d = await 摆数据();
     await deactivateUser(离职, "");
