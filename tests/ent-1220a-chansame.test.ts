@@ -19,6 +19,8 @@ const ctx = () => ({ userId: 老板, userName: "老板", b: DEFAULT_BUSINESS, re
 
 beforeEach(async () => {
   await resetDb();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(20_000 * 86_400_000); // 固定时钟，不用真实今天
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await setSetting("business", { projectMode: true } as never);
@@ -35,7 +37,7 @@ beforeEach(async () => {
   await 单("甲二", 渠道甲, 800, "CNY", 2);
   await 单("乙一", 渠道乙, 99.5, "USD", 3);
 });
-afterEach(() => vi.unstubAllEnvs());
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 const 取 = async () => {

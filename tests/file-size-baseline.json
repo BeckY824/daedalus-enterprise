@@ -38,7 +38,7 @@
   "src/lib/agent/proposals.ts": 658,
   "src/lib/agent/query.ts": 1075,
   "src/lib/agent/run.ts": 1046,
-  "src/lib/agent/tools.ts": 1774,
+  "src/lib/agent/tools.ts": 1787,
   "src/lib/card-scan/parse.ts": 665,
   "src/lib/carry-over-db.ts": 665,
   "src/lib/desktop/cloud.ts": 733,
