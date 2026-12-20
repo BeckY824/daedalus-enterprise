@@ -135,11 +135,15 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(await 看项目名(市管)).toEqual(["P-丙", "P-甲"]);
   });
 
-  it("项目详情判定：未交接看得到、交接走的看不到；在职下级的不变", async () => {
+  it("项目详情：按编号读，未交接的读得到、交接走的读不到；判定函数同口径（带交接痕时）", async () => {
+    expect(await 作为(市管, async () => (await prisma.project.findUnique({ where: { id: P甲 }, select: { id: true } }))?.id)).toBe(P甲);
+    expect(await 作为(市管, async () => (await prisma.project.findUnique({ where: { id: P乙 }, select: { id: true } }))?.id)).toBeUndefined();
+    expect(await 作为(别组市管, async () => (await prisma.project.findUnique({ where: { id: P甲 }, select: { id: true } }))?.id)).toBeUndefined();
+    expect(await 作为(同级销售, async () => (await prisma.project.findUnique({ where: { id: P甲 }, select: { id: true } }))?.id)).toBeUndefined();
     const org = await 读组织();
-    const 行 = async (id: string) => 带已加入((await raw.project.findUniqueOrThrow({ where: { id }, select: 权限项目选 })) as never) as never;
+    const 行 = async (id: string) => 带已加入((await raw.project.findUniqueOrThrow({ where: { id }, select: 权限项目选 })) as never) as never as Parameters<typeof 能看项目>[1];
     expect(能看项目({ id: 市管 }, await 行(P甲), org)).toBe(true);
-    expect(能看项目({ id: 市管 }, await 行(P乙), org)).toBe(false);
+    expect(能看项目({ id: 市管 }, { ...(await 行(P乙)), 离职交接自: [渠运] }, org)).toBe(false);
     expect(能看项目({ id: 别组市管 }, await 行(P甲), org)).toBe(false);
     expect(能看项目({ id: 同级销售 }, await 行(P甲), org)).toBe(false);
   });

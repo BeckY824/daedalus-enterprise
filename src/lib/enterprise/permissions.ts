@@ -47,7 +47,7 @@ export type 谁 = { id: string; role?: string | null };
 export type 权限项目 = { /** 教练范围按「结束时的负责人」认已结项目要它（coach-scope.ts 教练名单内项目）；没带 = 按现在的负责人 */ id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
   /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
   phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null;
-  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId，带已加入 从 权限项目选 的 logs 取）；停用下级建的项目交接走了就不再放行（T-0565 ②） */
+  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId）；调用方有就带：停用下级建的项目交接走了就不再放行（T-0565 ②）。没带 = 详情判定偏看得到，真正的挡在数据层（visibility.ts 停用下级建的：交接走的不进并入名单，按编号读项目读不到） */
   离职交接自?: readonly string[] };
 
 /**
@@ -60,9 +60,9 @@ export const 权限项目列 = {
   phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true,
 } as const;
 /** 权限项目列 + 点了同意的组员（交给 能看项目 前用 带已加入 转成 已加入） */
-export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, logs: { where: { kind: "transfer", reason: { startsWith: "离职交接" } }, select: { fromOwnerId: true } } } as const;
+export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } as const;
 /** 按 权限项目选 查回来的行 → 交给 能看项目 的 权限项目（members → 已加入） */
-export const 带已加入 = <T extends { members: readonly { userId: string }[]; logs?: readonly { fromOwnerId: string | null }[] }>(r: T): T & { 已加入: string[]; 离职交接自: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: (r.logs ?? []).flatMap((l) => (l.fromOwnerId ? [l.fromOwnerId] : [])) });
+export const 带已加入 = <T extends { members: readonly { userId: string }[] }>(r: T): T & { 已加入: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId) });
 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];

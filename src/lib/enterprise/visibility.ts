@@ -27,7 +27,7 @@ import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
@@ -582,9 +582,8 @@ export async function 停用下级建的(db: PrismaClient, 人们: readonly stri
       select: { id: true, customerId: true },
     });
     for (const r of 建的项目) 项目.add(r.id);
-    const 项目客户 = [...new Set(建的项目.map((r) => r.customerId))];
-    for (let i = 0; i < 项目客户.length; i += 500) {
-      const 行 = await db.customer.findMany({ where: { id: { in: 项目客户.slice(i, i + 500) }, deletedAt: null, ...没交接 }, select: { id: true } });
+    for (const 段 of 分片([...new Set(建的项目.map((r) => r.customerId))], 500)) {
+      const 行 = await db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, ...没交接 }, select: { id: true } });
       for (const r of 行) 客户.add(r.id);
     }
   }

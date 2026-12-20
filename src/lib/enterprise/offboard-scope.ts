@@ -56,7 +56,7 @@ export function 是停用直属上级(org: 组织, 我: string, 停用者: strin
 /**
  * 项目是不是已经由离职交接从这位停用者名下转走了：转让痕（ProjectNodeLog kind = transfer）里有一行「从他转出、原因是离职交接」。
  * 交接走了就按新负责人走，旧上级不再因为「下级建的」看到（T-0565 ②）；转让痕的读法同 carry-over-db 还项目。
- * 没带转让痕（调用方没用 权限项目选）= 没交接过，偏看得到，调用方都用 权限项目选 + 带已加入
+ * 没带转让痕 = 当没交接过（偏看得到）；列表、按编号读的真挡在数据层（visibility.ts 停用下级建的）
  */
 export function 离职交接走了(创建人: string | null | undefined, 交接转出自: readonly string[] | undefined): boolean {
   return !!创建人 && !!交接转出自?.includes(创建人);
