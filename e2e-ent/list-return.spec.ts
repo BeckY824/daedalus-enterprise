@@ -33,8 +33,8 @@ test.beforeAll(async () => {
     // 前三位带项目：看板上有卡
     if (i <= 3) await db.project.create({ data: { name: `回列表项目${后缀}-${i}`, customerId: c.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   }
-  // T-0645：项目列表（列表视图）翻到第 2 页要有 21+ 个项目：挂在长名客户下，名字带前缀
-  const 甲 = await db.customer.findFirstOrThrow({ where: { name: { startsWith: 客户前缀 } } });
+  // T-0645：项目列表（列表视图）翻到第 2 页要有 21+ 个项目：挂在专用客户下（名字不带客户前缀，不进「项目看板」那条用例按客户前缀筛出的看板，不改那条的卡）
+  const 甲 = await db.customer.create({ data: { name: `${项目列表前缀}客户`, phone: "", contacts: 主联系人(号(98, 5)), salesOwnerId: 销售甲.id } });
   for (let i = 1; i <= 45; i++) await db.project.create({ data: { name: `${项目列表前缀}-${String(i).padStart(2, "0")}`, customerId: 甲.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   长名客户 = (await db.customer.create({ data: { name: 长名, phone: "", contacts: 主联系人(号(99, 5)), salesOwnerId: 销售甲.id } })).id;
   for (let i = 1; i <= 25; i++) {
@@ -47,7 +47,7 @@ test.beforeAll(async () => {
 // 45 位客户同理会把「销售甲的客户」挤出老板 / 经理的客户列表第 1 页。项目、入池记录随客户级联删掉
 test.afterAll(async () => {
   if (db) {
-    await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }] } });
+    await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }, { name: { startsWith: 项目列表前缀 } }] } });
     await db.$disconnect();
   }
 });
