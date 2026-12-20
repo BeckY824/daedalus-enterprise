@@ -26,6 +26,7 @@ import { 钱 } from "@/lib/enterprise/project-merge";
 const 固定 = new Date(1_700_000_000_000);
 const 算 = (模式: "合同金额" | "算法", ids: string[] = [], 居 = true, 他 = true): 可开票算法 => ({ 模式, 居间费: 居, 其他费用: 他, 字段Ids: new Set(ids) });
 
+// M-金额-03
 describe("纯函数：可开票金额 + 算法", () => {
   const 底 = { contractAmount: 1000, brokerFee: 100, otherFee: 30, invoiceAmountOverride: null, contractCurrency: "CNY", currency: "CNY" };
   it("不传算法 = 改前；默认算法（算法、两项都勾、无字段）数一分不变", () => {
@@ -190,6 +191,7 @@ describe("停用再启用 / 开关关着", () => {
     await 以(管理, () => 停启费用字段(管理, id, true, 固定));
     expect((await 行("编造订单甲")).可开票金额).toBe(820);
   });
+  // M-金额-05
   it("财务管理关着：设置、存值被拒，取值空，算法包不出，可开票金额和没这功能时一样", async () => {
     const id = await 加();
     await 以(管理, () => 存算法设置(管理, { 模式: "合同金额", 勾的字段: [id] }, 固定));
