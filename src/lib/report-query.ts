@@ -102,7 +102,7 @@ export function sanitizeQuerySpec(raw: unknown, b?: BusinessConfig): QuerySpec {
   return { metric, groupBy, from, to };
 }
 
-export type ResultRow = { label: string; value: number; note?: string; /** 金额类指标：这一行是哪种币 */ currency?: string };
+export type ResultRow = { /** 分组键（渠道 id|币种等），内部配对用 */ key?: string; label: string; value: number; note?: string; /** 金额类指标：这一行是哪种币 */ currency?: string };
 
 /**
  * 计数/求和类聚合。key 用实体 id 而不是显示名——成员和学员姓名允许重复，
@@ -116,7 +116,7 @@ export function sumRows(
   for (const it of items) {
     const cur = map.get(it.key);
     if (cur) cur.value += it.value;
-    else map.set(it.key, { label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) });
+    else map.set(it.key, { key: it.key, label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) });
   }
   const rows = [...map.values()];
   // 按月看的是走势，必须按时间排；其余按数值倒序，第一行就是答案

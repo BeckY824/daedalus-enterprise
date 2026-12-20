@@ -821,9 +821,9 @@ export const TOOLS: Tool[] = [
       const 项目签约 = (await 企业版只用项目())
         ? await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, ctx.b, undefined, await 仅创建人ids({ id: ctx.userId }))
         : null;
-      const 渠道签约额 = (名: string, 合同表: ReturnType<typeof 渠道汇总>[string]) => {
+      const 渠道签约额 = (id: string, 合同表: ReturnType<typeof 渠道汇总>[string]) => {
         if (!项目签约) return 合同表.chainMoney.length ? 合计文字(合同表.chainMoney) : 0;
-        const 币们 = 项目签约.filter((r) => r.label === 名 || r.label.startsWith(`${名}（`)).map((r) => ({ 币种: r.currency ?? "CNY", 合计: Math.round(r.value * 100) / 100 }));
+        const 币们 = 项目签约.filter((r) => (r.key ?? "").split("|")[0] === id).map((r) => ({ 币种: r.currency ?? "CNY", 合计: Math.round(r.value * 100) / 100 }));
         return 币们.length ? 合计文字(币们) : 0;
       };
       return {
@@ -837,7 +837,7 @@ export const TOOLS: Tool[] = [
           直接带来: 汇总[c.id].directCustomers,
           连转介绍一共: 汇总[c.id].chainCustomers,
           // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
-          这条链的签约额: 渠道签约额(c.name, 汇总[c.id]),
+          这条链的签约额: 渠道签约额(c.id, 汇总[c.id]),
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,

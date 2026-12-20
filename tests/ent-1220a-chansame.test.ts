@@ -68,3 +68,31 @@ for (const 开 of [false, true]) {
     });
   });
 }
+
+describe("T-0642 审后：按渠道 id 配、遮金额", () => {
+  const 列 = async (u: string) => (await TOOL_MAP.get("list_channels")!.run({}, { ...ctx(), userId: u })).data as { 名称: string; 这条链的签约额: unknown }[];
+  const 建单 = async (名: string, 渠道: string, 金额: number, 创建: string, 负责: string, 序: number) => {
+    const c = await prisma.customer.create({ data: { name: `客户${名}`, phone: `1380000${String(序).padStart(4, "0")}`, salesOwnerId: 负责, channelId: 渠道 } });
+    const p = await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 负责, creatorId: 创建, channelId: 渠道, phase: "订单", node: "x", amount: 金额, currency: "CNY", signDate: new Date(Date.now() - 86_400_000) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 创建, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "x", at: new Date(Date.now() - 3600_000) } });
+  };
+  it("渠道名互为前缀 / 带（旧）：金额不串", async () => {
+    const 旧 = (await prisma.channel.create({ data: { name: "渠道甲（旧）", channelOwnerId: 老板 } })).id;
+    await 建单("旧一", 旧, 7777, 老板, 老板, 21);
+    const r = await 列(老板);
+    const 串 = (n: string) => String(r.find((c) => c.名称 === n)!.这条链的签约额);
+    expect(串("渠道甲（旧）")).toContain("7,777");
+    expect(串("渠道甲")).not.toContain("7,777");
+    expect(串("渠道甲")).toContain("1,234.56");
+  });
+  it("非管理员只因自己创建才看得到的项目：金额不进签约额", async () => {
+    const 员 = (await prisma.user.create({ data: { email: "m1", name: "员", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 员, bizRole: "channel_ops" } });
+    const 渠道 = (await prisma.channel.create({ data: { name: "渠道丁", channelOwnerId: 老板 } })).id;
+    await 建单("丁一", 渠道, 5555, 员, 老板, 31);
+    const r = await 列(员);
+    const 丁 = r.find((c) => c.名称 === "渠道丁");
+    expect(丁).toBeTruthy();
+    expect(String(丁!.这条链的签约额)).not.toContain("5,555");
+  });
+});
