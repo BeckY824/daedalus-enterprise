@@ -96,3 +96,45 @@ describe("T-0642 审后：按渠道 id 配、遮金额", () => {
     expect(String(丁!.这条链的签约额)).not.toContain("5,555");
   });
 });
+
+describe("T-0642 实操补：渠道多于 50 个、签约在旧渠道里", () => {
+  const 建单 = async (名: string, 渠道: string, 金额: number, 序: number) => {
+    const c = await prisma.customer.create({ data: { name: `客户${名}`, phone: `1370000${String(序).padStart(4, "0")}`, salesOwnerId: 老板, channelId: 渠道 } });
+    const p = await prisma.project.create({ data: { name: 名, customerId: c.id, ownerId: 老板, creatorId: 老板, channelId: 渠道, phase: "订单", node: "x", amount: 金额, currency: "CNY", signDate: new Date(Date.now() - 86_400_000) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 老板, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "x", at: new Date(Date.now() - 3600_000) } });
+  };
+  beforeEach(async () => {
+    const 旧 = (await prisma.channel.create({ data: { name: "渠道旧签", channelOwnerId: 老板, createdAt: new Date(1_000) } })).id;
+    await 建单("旧签一", 旧, 9999, 41);
+    await prisma.channel.createMany({ data: Array.from({ length: 55 }, (_, i) => ({ name: `新渠道${i}`, channelOwnerId: 老板, createdAt: new Date(Date.now() - 1000 * (i + 1)) })) });
+  });
+  const 列 = async (args: Record<string, unknown>, u = 老板) => TOOL_MAP.get("list_channels")!.run(args, { ...ctx(), userId: u });
+
+  it("按签约额排：签约最多的旧渠道排第一，不被「最近建档 50 个」截掉；带有签约渠道总数", async () => {
+    const r = await 列({ sortBy: "签约额" });
+    const 行 = r.data as { 名称: string; 这条链的签约额: unknown }[];
+    expect(行[0].名称).toBe("渠道旧签");
+    expect(String(行[0].这条链的签约额)).toContain("9,999");
+    expect(行.length).toBeLessThanOrEqual(50);
+    expect(r.summary).toContain("有签约的渠道共 3 个");
+    expect(r.summary).toContain("共 59 个");
+  });
+  it("没传排序、渠道超过 50：不装作列全了，说清共多少、有签约几个", async () => {
+    const r = await 列({});
+    expect(r.summary).toContain("共 59 个");
+    expect(r.summary).toContain("有签约的渠道共 3 个");
+    expect(r.summary).toContain("sortBy");
+  });
+  it("非管理员（渠道运营）：list_channels 按签约排 与 query_metric 各渠道签约金额 逐渠道一致", async () => {
+    const 员 = (await prisma.user.create({ data: { email: "m2", name: "员二", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 员, bizRole: "sales_mgr" } });
+    const r = await 列({ sortBy: "签约额" }, 员);
+    const 指标 = (await TOOL_MAP.get("query_metric")!.run({ metric: "contract_amount", groupBy: "channel" }, { ...ctx(), userId: 员 })).data as { rows: { label: string; value: number }[] };
+    const 行 = r.data as { 名称: string; 这条链的签约额: unknown }[];
+    for (const m of 指标.rows) {
+      const 名 = m.label.replace(/（.*）$/, "");
+      expect(String(行.find((c) => c.名称 === 名)?.这条链的签约额)).toContain(数(m.value));
+    }
+    expect(r.summary).toContain(`有签约的渠道共 ${new Set(指标.rows.map((m) => m.label.replace(/（.*）$/, ""))).size} 个`);
+  });
+});
