@@ -98,7 +98,7 @@ describe("231B B2：聊天开始前后 24 小时内本人新建的客户进候�
     for (const x of [别, 海, 删]) expect(草?.候选 ?? []).not.toContain(x.id);
   });
   it("窗口里多于 5 位：只列离聊天开始最近的 5 位", async () => {
-    const 们 = [];
+    const 们: { id: string }[] = [];
     for (let i = 0; i < 7; i++) 们.push(await 建客户(`示例${i}`, `2000-03-05 0${i}:00`));
     const { 草 } = await 跑();
     expect(草?.候选.length).toBe(5);
