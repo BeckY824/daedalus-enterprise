@@ -44,7 +44,7 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
   return (
     <>
       {提示条}
-      <Button data-set-id="member.post_handover" style={{ marginBottom: 14, marginLeft: 8 }} onClick={() => set开(true)}>岗位接任</Button>
+      <Button data-set-id="member.post_handover" className="post-handover-btn" onClick={() => set开(true)}>岗位接任</Button>
       <Modal open={开} title="岗位接任" destroyOnHidden okText="确认接任" cancelText="取消" onCancel={关} onOk={() => void 做()}
         okButtonProps={{ disabled: !原 || !接, loading: 存着 }} cancelButtonProps={{ disabled: 存着 }} maskClosable={false}>
         <div className="member-drawer-form" data-testid="post-handover-form">

@@ -43,6 +43,8 @@ const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
   EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings"],
+  // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
+  EntPostHandover: ["fromUserId", "toUserId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],
@@ -189,6 +191,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
+  EntPostHandover: { operatorId: "做岗位接任登记的人，当前登录账号" },
   EntLeadAssign: {
     fromUserId: "分之前线索在谁名下，分配时从线索上抄过来",
     byUserId: "点分配的那个人，当前登录账号",
