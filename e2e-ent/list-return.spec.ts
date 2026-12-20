@@ -225,18 +225,21 @@ test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项�
   await 登录(page, "老板");
   const 原地址 = `/projects?${new URLSearchParams({ pageSize: "20", keyword: 项目列表前缀, page: "2" })}`;
   await page.goto(原地址);
-  await expect(page.getByRole("main").getByRole("link", { name: new RegExp(项目列表前缀) }).first()).toBeVisible();
+  // 首屏先按默认的看板画（看法存在本机、水合后才读到「列表」），看板卡片也是 role=link；
+  // 列表视图的行是 <tr>、点行走 onClick（行里没有 <a>）：只认表格行，并等看板卡片走掉，才算列表视图画好
+  const 表格行 = page.locator("main tr.ant-table-row").filter({ hasText: 项目列表前缀 });
+  await expect(表格行.first()).toBeVisible();
+  await expect(page.locator("main .pipe-card")).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 420));
   await page.waitForTimeout(400); // 记滚动是隔 150ms 写一次
   const y = await 滚到(page);
   expect(y, "项目列表第 2 页要能往下滚").toBeGreaterThan(200);
-  const 名 = await page.evaluate(([前缀]) => {
-    const 行 = [...document.querySelectorAll<HTMLAnchorElement>('main a[href^="/projects/"]')].filter((a) => (a.textContent ?? "").startsWith(前缀));
-    const 看得见 = 行.filter((a) => { const r = a.getBoundingClientRect(); return r.top > 160 && r.bottom < window.innerHeight - 80 && r.width > 0; });
-    return (看得见[0] ?? null)?.textContent ?? null;
-  }, [项目列表前缀]);
-  expect(名, "滚下去之后屏幕里要有一个项目名").toBeTruthy();
-  await page.getByRole("main").getByRole("link", { name: 名!, exact: true }).first().click();
+  const 键 = await page.evaluate(() => {
+    const 看得见 = [...document.querySelectorAll<HTMLElement>("main tr.ant-table-row")].filter((tr) => { const r = tr.getBoundingClientRect(); return r.top > 160 && r.bottom < window.innerHeight - 80 && r.width > 0; });
+    return 看得见[0]?.getAttribute("data-row-key") ?? null;
+  });
+  expect(键, "滚下去之后屏幕里要有一行项目").toBeTruthy();
+  await page.locator(`main tr.ant-table-row[data-row-key="${键}"] .fulltext`).first().click();
   await page.waitForURL(/\/projects\/[^/?]+$/);
   await 回列表(page).click();
   await page.waitForURL((u) => u.pathname + u.search === 原地址);
