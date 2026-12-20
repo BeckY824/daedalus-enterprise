@@ -167,7 +167,7 @@ describe("一致性：同一批造数，看板列头 = 列表合计 = 数据页 
     expect(订单组合计(d)).toEqual({});
     const ai = await 跑("list_projects", { result: "全部", phase: "订单" }, 人们.市场);
     expect(舍((ai.data as { 订单金额合计?: Record<string, number> }).订单金额合计 ?? {})).toEqual({});
-    for (const x of (ai.data as { 项目: Record<string, unknown>[] }).项目.filter((y) => y.阶段 === "订单")) { expect(x.订单金额).toBe(0); expect(x.金额来源).toBeUndefined(); }
+    for (const x of (ai.data as { 项目: Record<string, unknown>[] }).项目.filter((y) => y.阶段 === "订单")) { expect(x.订单金额).toMatch(/看不到/); expect(x.金额来源).toBeUndefined(); }
     const q = await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null }, 人们.市场);
     // 造数的结算 / 合同金额都带序号尾号（50000+序、1000+序），合计是它们的和：不能拿单个整数去找。
     // 做法：取回 value 全部数字，创建人的一个钱数都不许有（全 0 或空）；同一查询管理员的有钱，证明这个断言抓得到
