@@ -1,6 +1,6 @@
 "use client";
 
-import { requiredText, isFormValidationError, 没填好话, 是没填好话 } from "@/lib/form-validation";
+import { requiredText, isFormValidationError, 跳到第一处, 没填好话, 是没填好话 } from "@/lib/form-validation";
 import CustomerSearchSelect from "@/components/CustomerSearchSelect";
 
 import { useEffect, useRef, useState } from "react";
@@ -228,11 +228,12 @@ export default function ContactForm({
       const 号们 = ((form.getFieldValue("号码们") ?? []) as { value?: string }[]).map((x) => x?.value);
       if (联系人姓名问题(true, form.getFieldValue("name"), 号们)) {
         set两格红(true);
-        await form.validateFields().catch(() => {});
+        await form.validateFields().catch(跳到第一处(form));
         return { ok: false, error: 没填好话 };
       }
     }
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(跳到第一处(form));
+    if (!v) return { ok: false, error: 没填好话 };
     // 记录页给的 customerId 说了算；列表页上它在表单里
     const 归属 = customerId ?? (v.customerId as string);
     if (未归属 && record) {

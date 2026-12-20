@@ -999,6 +999,8 @@ export default function ProjectsView({
                     {这列卡.map((r, 序) => {
                       const 异常 = r.result === "异常状态";
                       const 小字 = 卡片小字(r, 字典, 拆出的流失of(c.列));
+                      // 读屏金额：遮着读「金额不可见」；没有金额可读（0 且没待核）整段不写，不读「¥ 0」（和卡片上不画金额同一把尺）
+                      const 读屏金额 = r.创建人只读 || r.金额遮 ? "，金额不可见" : 订单展示金额(r).数 > 0 || r.amountPending ? `，${金额(订单展示金额(r).数, 订单展示金额(r).币种)}` : "";
                       const 刚来 = 刚到.has(r.id);
                       const 档 = 刚来 ? 新第++ : 序;
                       // 只看进度（市场角色、已分给圈外的人）：卡片照摆、点不进详情（P-看-06）
@@ -1019,7 +1021,7 @@ export default function ProjectsView({
                           tabIndex={能进 ? 0 : undefined}
                           role={能进 ? "link" : undefined}
                           title={异常 && 异常说明(r) ? `异常：${异常说明(r)}` : `${r.customerName ?? 领了再看(r)} · ${小字}${能进 ? "" : " · 已分给他人，只看进度"}`}
-                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}，${r.创建人只读 || r.金额遮 ? "金额不可见" : 金额(订单展示金额(r).数, 订单展示金额(r).币种)}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
+                          aria-label={`${企业版 ? `${r.customerName ?? 领了再看(r)}，${r.name}` : `${r.name}，${r.customerName ?? 领了再看(r)}`}，${小字}${读屏金额}${r.pooled ? "，在公海" : ""}${r.即将回收 ? `，${回公海文案(r.即将回收).短文字}` : ""}${能进 ? "" : "，已分给他人，只看进度"}`}
                           onClick={() => { if (!卡拖?.刚拖过()) 去(); }}
                           onMouseEnter={能进 ? () => 预取.进(项目地址(r)) : undefined}
                           onMouseLeave={能进 ? 预取.出 : undefined}
