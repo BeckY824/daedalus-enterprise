@@ -202,6 +202,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-dept', 'delete', 'EntDept'),
   ('audit-member', 'update', 'EntMember'),
   ('audit-member', 'update', 'EntPostHandover'),
+  ('audit-member', 'delete', 'EntPostHandover'),
   ('audit-member', 'update', 'EntOrgSync'),
   ('audit-member', 'sync', 'EntOrgSync'),
   ('audit-member', 'update', 'EntConn'),
