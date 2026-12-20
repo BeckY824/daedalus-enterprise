@@ -8,11 +8,12 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完, notify } from "@/lib/enterprise/notify";
 import { 钟上扫库检测, 前一天, 达标 } from "@/lib/enterprise/scan-notice";
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
+import { 加天 } from "@/lib/enterprise/tri-state";
 
 const 天 = "2026-11-26"; // 被查的那天
 const 次日 = "2026-11-27";
 const 时 = (d: string, hm: string) => new Date(`${d}T${hm}:00+08:00`);
-const 后一天 = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const 后一天 = (d: string) => 加天(d, 1);
 
 const 人: Record<string, string> = {};
 async function 建人(k: string, bizRole: string, managerId?: string | null, active = true) {
