@@ -159,7 +159,7 @@ beforeAll(async () => {
   客兼乙 = await 建客("客户兼乙", "13911110022", 销售C, 同级销售);
   const 下一步 = new Date(Date.now() + 3 * 86400000);
   const 建兼 = async (name: string, customerId: string, ownerId: string, result: string | null) =>
-    (await raw.project.create({ data: { name, customerId, ownerId, creatorId: 渠运乙, phase: result ? "订单" : "商机", node: "需求确认", result, signDate: new Date("2026-01-05T00:00:00+08:00"), nextStepAt: result ? null : 下一步, nextStepText: result ? null : "约下周回访" } })).id;
+    (await raw.project.create({ data: { name, customerId, ownerId, creatorId: 渠运乙, phase: result ? "订单" : "商机", node: "需求确认", result, signDate: new Date(0), nextStepAt: result ? null : 下一步, nextStepText: result ? null : "约下周回访" } })).id;
   P兼甲 = await 建兼("P-兼甲", 客兼甲, 销售A, null);
   P兼乙 = await 建兼("P-兼乙", 客兼乙, 销售C, null);
   P兼交甲 = await 建兼("P-兼交甲", 客兼甲, 销售A, "成功交付");
