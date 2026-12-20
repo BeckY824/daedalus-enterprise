@@ -247,8 +247,12 @@ export default function ProjectsView({
   const [存的看法, set看法] = useLocalPref<"列表" | "看板">("projects-view", "看板");
   // 带着要指出的那一行来：先按列表看（不改存下的看法），自己切回看板就听他的
   // 全局搜索「看全部」（T-0491）：用户没记过看法时带 vw=list 来，这一次先按列表看，同样不改存下的看法
-  const 搜索来列表 = useSearchParams()?.get("vw") === "list";
+  const sp = useSearchParams();
+  const 搜索来列表 = sp?.get("vw") === "list";
   const [临时列表, set临时列表] = useState(!!高亮 || 搜索来列表);
+  // 人已在项目页点「看全部」是同路由换查询参数、不重挂：地址变成 vw=list 时也要临时转列表（不改存的看法）
+  const 搜索来串 = 搜索来列表 ? sp?.toString() ?? "" : "";
+  useEffect(() => { if (搜索来串) set临时列表(true); }, [搜索来串]);
   const 看法 = 新线索 || 临时列表 ? "列表" : 客户页 ? "看板" : 存的看法;
   // 看板 ⇄ 列表（原型 pr.view「改后」）：同一批项目从卡片的位置移到行的位置（反过来一样），对不上的淡入（./view-morph.ts，同 ov.view）。
   // 点切换时量下每张卡 / 每一行的位置，新样子画出来那一帧（useLayoutEffect）从旧位置滑过去；
