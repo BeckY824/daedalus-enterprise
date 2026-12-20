@@ -1,5 +1,6 @@
 "use server";
 
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -50,7 +51,8 @@ async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项�
     const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: 跳, take: 项目批量, select });
     // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
     const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
-    for (const p of 批) if (出.length < 每组上限 + 1 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
+    const 痕 = await 读离职交接批(org, me.id, 批); // 停用下级建的、离职交接走了的不进（T-0643：按组织看客户关着时只靠这里挡）
+    for (const p of 批) if (出.length < 每组上限 + 1 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带交接痕(带已加入(p), 痕), org))) 出.push(p); // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
     if (批.length < 项目批量) break;
   }
   return 出;

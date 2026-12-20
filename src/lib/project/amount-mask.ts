@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { 有, 市场管理看的下级 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 停用可看集 } from "@/lib/enterprise/offboard-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 
@@ -35,7 +36,7 @@ export function 金额遮角色(org: 组织 | null, 我: string): { 市场管理
  */
 export function 遮金额的下级们(org: 组织, 我: string): Set<string> {
   const 出 = new Set(市场管理看的下级(org, 我));
-  for (const [人, 上] of org.离职上级 ?? []) if (上 === 我) 出.add(人);
+  for (const 人 of 停用可看集(org, 我)) 出.add(人); // 含我接任快照里的停用下属（T-0565②）：我看得到的，金额同样遮
   return 出;
 }
 

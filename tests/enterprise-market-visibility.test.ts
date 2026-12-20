@@ -222,8 +222,8 @@ describe("默认市场部门（名字带「市场」）", () => {
     await expect(作为(小场, () => db.customer.update({ where: { id: pb.customerId }, data: { major: "x" } }))).rejects.toThrow();
   });
 
-  it("市场管理：所有市场成员相关的都看得到（停用的人不算；E-858 起品宣是渠道运营也算），只能看", async () => {
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "H小场建过项目"]);
+  it("市场管理：所有市场成员相关的都看得到（停用的人本人不算，他建的没交接走的直属上级只读可见 T-0565；E-858 起品宣是渠道运营也算），只能看", async () => {
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "F走了的人建的", "H小场建过项目"]); // F：停用直属下级建的、没交接走，直属上级只读可见（T-0565 F-086）
     // 市场成员建的、负责的项目都看得到，只能看（客户 B 不因负责项目而看得到；H 因市场下级建过项目看得到，只读，12-17 E-1293 选 A）
     expect(await 项目名单(市场经理)).toEqual(["PA小市建的", "PB小场负责的", "PH小场建的"]);
     const a = await 客户("A小市建的");
@@ -235,7 +235,7 @@ describe("默认市场部门（名字带「市场」）", () => {
     await raw.entMember.update({ where: { userId: 小市 }, data: { managerId: null } });
     忘掉企业版范围();
     try {
-      expect(await 名单(市场经理)).toEqual(["D品宣建的", "H小场建过项目"]); // 品宣（渠道运营，E-858 起算市场成员）仍是直属下级
+      expect(await 名单(市场经理)).toEqual(["D品宣建的", "F走了的人建的", "H小场建过项目"]); // F 同上； 品宣（渠道运营，E-858 起算市场成员）仍是直属下级
       expect(await 项目名单(市场经理)).toEqual(["PB小场负责的", "PH小场建的"]);
     } finally {
       await raw.entMember.update({ where: { userId: 小市 }, data: { managerId: 市场经理 } });
@@ -273,7 +273,7 @@ describe("手动设的市场部门（E-858 起不再起作用，市场成员只�
     expect(await 名单(小市)).toEqual(["A小市建的", "E小市负责的"]);
     expect(await 名单(小场)).toEqual([]); // 11-04：只负责 / 建过项目、客户不是自己的，客户不再看得到
     // 设了部门也没用：市场圈里小市、品宣都算，名单与没设一样
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "H小场建过项目"]);
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "F走了的人建的", "H小场建过项目"]); // F：停用直属下级建的、没交接走，直属上级只读可见（T-0565 F-086）
   });
 
   it("设成下级部门：只算这一组（连它的下级）", async () => {
@@ -292,12 +292,12 @@ describe("逐人设的市场成员（11-01）", () => {
     expect(await 作为(品宣, () => 只读客户(raw, d))).toBe("全");
     await expect(作为(品宣, () => db.customer.update({ where: { id: d.id }, data: { major: "x" } }))).rejects.toThrow(/市场成员/);
     expect(await 名单(小市)).toEqual(["A小市建的", "E小市负责的"]);
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "H小场建过项目"]);
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "F走了的人建的", "H小场建过项目"]); // F：停用直属下级建的、没交接走，直属上级只读可见（T-0565 F-086）
   });
 
   it("设的人（含停用的）不再起作用：名单只按业务角色", async () => {
     await 存设置(市场成员key, [走了]);
-    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "H小场建过项目"]);
+    expect(await 名单(市场经理)).toEqual(["A小市建的", "D品宣建的", "E小市负责的", "F走了的人建的", "H小场建过项目"]); // F：停用直属下级建的、没交接走，直属上级只读可见（T-0565 F-086）
   });
 });
 

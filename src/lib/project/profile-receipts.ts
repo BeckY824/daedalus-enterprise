@@ -4,6 +4,7 @@
  * 只恢复最近 3 条：再老的回执从操作记录 / 项目画像那块进（同一个撤回函数）；回执只是入口之一，不堆满屏。
  * 项目态按库里此刻的值和 ai_undo 留痕判：退过的 = 已退，没经撤回被改回旧值 = 回原值，写入后被人改成别的 = 改过，其余仍可退。
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
@@ -104,7 +105,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
   const org = await 权限组织();
   const 能管 = !!看 && 能管项目(看, 项目, org);
   // 看者打不开这个项目（没权限 / 放回公海后原负责人看不到）：不下发改过的人和现值
-  const 能看 = 能管 || (!!看 && 能看项目(看, 带已加入(项目), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
+  const 能看 = 能管 || (!!看 && 能看项目(看, await 带交接痕于(org, 看.id, 带已加入(项目)), org) && !(await 原负责人挡着(prisma, 看, { id: projectId, pooledAt: 项目.pooledAt })));
   // 操作日志对非管理员只给自己的行（限定层 AuditLog = userId 本人）：别人确认 / 退回的补画像不包 看全部 就读不到（E-541「这个项目所有 AI 补的都在这里」）。
   // 只在 调用方传了看者且他能看这个项目 时放开；查询条件始终限定 entityId=project_profile + detail 含这个项目号（不扩到别的项目）。
   // 看者传了但看不到这个项目：只留他自己确认的行（本人的回执 / 撤销态照旧），别人的不给 = 第三人取到空
@@ -270,7 +271,7 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const 在公海 = !!项.pooledAt;
   const 能管 = 能管项目(me, 项, org);
   // 看的人打不开这个项目：现负责人名照写（P-界面-74 ①），改它的人和现值不写（口径同记录里的指引）
-  const 能看 = 能管 || (能看项目(me, 带已加入(项), org) && !(await 原负责人挡着(prisma, me, { id: projectId, pooledAt: 项.pooledAt })));
+  const 能看 = 能管 || (能看项目(me, await 带交接痕于(org, me.id, 带已加入(项)), org) && !(await 原负责人挡着(prisma, me, { id: projectId, pooledAt: 项.pooledAt })));
   const 自己负责 = !在公海 && 项.ownerId === me.id;
   const 负责人名 = !在公海 && 项.ownerId && !自己负责 ? (await prisma.user.findUnique({ where: { id: 项.ownerId }, select: { name: true } }))?.name ?? null : null;
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;

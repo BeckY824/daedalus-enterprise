@@ -18,6 +18,7 @@
  * 不补建：原因必填，标「已关闭」，通知市场同事。客户中途进了公海：进公海那一刻自动关（unbuilt-record.ts 待补建进公海关）；点的时候才发现在公海也就地关。
  * 并发：两个人同时点同一条，事务里重读这一条、还是「待补建」才往下写（SQLite 写事务独占，后进来的读到已处理），只成一次，后到的回「已被处理」。
  */
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { 当前时段 } from "./assign-slot";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -109,7 +110,8 @@ async function 进得了的线索(me: Pick<SessionUser, "id"> & { role?: string 
     看全部(() => prisma.project.findMany({ where: { id: { in: ids }, deletedAt: null }, select: { id: true, ...权限项目选 } })),
     市场进不了详情的(me.id, ids),
   ]);
-  const 能进 = 行.filter((r) => !市场挡.has(r.id) && 能看项目(me, 带已加入(r), org)).map((r) => r.id);
+  const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
+  const 能进 = 行.filter((r) => !市场挡.has(r.id) && 能看项目(me, 带交接痕(带已加入(r), 痕), org)).map((r) => r.id);
   if (!能进.length) return new Map();
   const 地址 = await 项目链接们(me, 能进);
   return new Map(能进.map((id) => [id, 地址.get(id) ?? `/projects/${encodeURIComponent(id)}`]));
