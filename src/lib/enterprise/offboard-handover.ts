@@ -39,6 +39,7 @@ import { 筛中, type 交接筛选 } from "@/lib/enterprise/handover-filter";
 import { 筛了 as 筛选了, 线合, type 线筛选 } from "@/lib/enterprise/handover-line-filter";
 import { 沉默天数, 读交接最近有效沟通 } from "@/lib/enterprise/handover-silence";
 import { 汇总待交接, type 待交接口径 } from "@/lib/enterprise/handover-count";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /**
  * 离职交接看板（11-03 B7-2）：办离职时名下客户、项目原地不动（负责人仍是他，C4-4），
@@ -213,7 +214,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
         prisma.customer.findMany({ where: 他的客户, select: { ...显名列, salesOwnerId: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, extra: { select: { level: true } } }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
         带项目
           ? prisma.project.findMany({
-              where: { ownerId: 人, pooledAt: null, result: null, OR: 挂在别人客户上(批) },
+              where: { ownerId: 人, ...项目不在公海, result: null, OR: 挂在别人客户上(批) },
               select: { id: true, name: true, ownerId: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
               orderBy: { name: "asc" },
             })
@@ -228,7 +229,7 @@ export async function 读离职交接(me: 谁, 现在: Date = new Date()): Promi
       // 客户不多就点名（走客户 id 的索引），多了按「他的客户」框，不拼过长的名单
       const 客户上的项目 = 带项目 && 客户们.length
         ? await prisma.project.findMany({
-            where: { pooledAt: null, ...(客户们.length <= 一批客户 ? { customerId: { in: 客户们.map((c) => c.id) } } : { customer: 他的客户 }) },
+            where: { ...项目不在公海, ...(客户们.length <= 一批客户 ? { customerId: { in: 客户们.map((c) => c.id) } } : { customer: 他的客户 }) },
             select: { customerId: true, ownerId: true, awaitAssignAt: true, result: true },
           })
         : [];
@@ -310,7 +311,7 @@ export async function 待交接概况(me: 谁): Promise<待交接口径 & { 有�
       const 人 = { in: 批 };
       const [客户, 项目, 线索, 渠道, 主渠道] = await Promise.all([
         prisma.customer.groupBy({ by: ["salesOwnerId"], where: { salesOwnerId: 人, pool: { is: null } }, _count: { _all: true } }),
-        带项目 ? prisma.project.groupBy({ by: ["ownerId"], where: { ownerId: 人, pooledAt: null, result: null, OR: 挂在别人客户上(批) } }) : [],
+        带项目 ? prisma.project.groupBy({ by: ["ownerId"], where: { ownerId: 人, ...项目不在公海, result: null, OR: 挂在别人客户上(批) } }) : [],
         prisma.lead.groupBy({ by: ["ownerId"], where: { ownerId: 人 } }),
         prisma.channel.groupBy({ by: ["channelOwnerId"], where: { channelOwnerId: 人 } }),
         prisma.entChannelMain.groupBy({ by: ["ownerId"], where: { ownerId: 人 } }),
@@ -590,7 +591,7 @@ async function 发起交一位客户写(me: 谁, fromId: string, customerId: str
 export async function 发起交一个项目(me: 谁, fromId: string, projectId: string, toId: string, reason?: string): Promise<发起结果> {
   if (!(await 项目模式())) return { ok: false, error: "这个项目已不在 TA 名下，刷新看看" };
   return 看全部(() => 查完再写(async (tx) => {
-    const p = await tx.project.findFirst({ where: { id: projectId, ownerId: fromId, pooledAt: null, result: null }, select: { id: true } });
+    const p = await tx.project.findFirst({ where: { id: projectId, ownerId: fromId, ...项目不在公海, result: null }, select: { id: true } });
     if (!p) return { ok: false as const, error: "这个项目已不在 TA 名下，刷新看看" };
     const 话 = await 撞了(tx, fromId, { 范围: "项目", id: projectId });
     if (话) return { ok: false as const, error: 话 };
@@ -745,7 +746,7 @@ export async function 确认离职交接(me: { id: string; role: string }, h: { 
       // 没开项目模式了：项目不动，按转不了跳过
       // 转项目 的 where 带 ownerId not 新、拆不了批：按 500 一段调（SQLite 参数上限 999）
       const 转了: string[] = [];
-      if (带项目) for (const 段 of 分片(要)) 转了.push(...(await 转项目(tx, { id: { in: 段 }, ownerId: from, pooledAt: null, result: null }, to, 操作人, true, 离职交接痕)));
+      if (带项目) for (const 段 of 分片(要)) 转了.push(...(await 转项目(tx, { id: { in: 段 }, ownerId: from, ...项目不在公海, result: null }, to, 操作人, true, 离职交接痕)));
       // 他自己占着待分配的，交过去清待分配（P-转-20、X-84）
       for (const 段 of 分片(转了)) await tx.project.updateMany({ where: { id: { in: 段 }, awaitAssignAt: { not: null } }, data: { awaitAssignAt: null } });
       await 整批核上限(tx, 起, "交接", 确认超上限尾);
