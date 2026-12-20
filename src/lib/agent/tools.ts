@@ -58,7 +58,7 @@ import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
-import { 放得下的回答, 数没登记签订日期, 订单金额合计, 合计说明按列出, 空则异常说明, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明 } from "./records-reply";
+import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
@@ -956,7 +956,7 @@ export const TOOLS: Tool[] = [
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
         : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态", 开);
-      const 看不到数 = 列.filter((p) => 仅创.has(p.id) && p.phase === "订单").length;
+      const 看不到数 = !仅创.size ? 0 : 词 ? 列.filter((p) => 仅创.has(p.id) && p.phase === "订单").length : await 数被遮订单(计数where, 仅创建人条件(me, 仅创), 开); // 和合计同口径：不带关键词按全量数、带关键词按列出的数
       if (看不到数) 合计们.订单金额合计说明 = `${合计们.订单金额合计说明}；${金额看不到合计说明(看不到数)}`;
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
@@ -1515,7 +1515,7 @@ export const TOOLS: Tool[] = [
           // 这样逐行相加 = 末尾的 订单金额合计（合计那句的 where：订单阶段、不含异常、不含无合同、不含历史分析 / 历史导入隐藏）
           // 只读创建人（仅创）的行也不给订单金额、币种、来源（和金额列一起置空，不是 0）
           const 项 = r as Parameters<typeof 订单展示金额含来源>[0] & { result?: string | null; source?: string | null; historyHideAt?: Date | null };
-          if (!遮们.has(String(r.id)) && 项.phase === "订单") {
+          if (遮们.has(String(r.id))) { if (项.phase === "订单") r["订单金额"] = 金额看不到标记; } else if (项.phase === "订单") {
             if (项.result === "异常状态") {
               r["金额说明"] = "异常状态：不计业绩、不计提成；汇总订单金额请用「订单金额合计」（已扣掉），不要自己加；改回进程后才算";
             } else if (是历史分析(项) || 项.historyHideAt) {
@@ -1582,7 +1582,7 @@ export const TOOLS: Tool[] = [
       const 项目合计 = 规格.表 === "项目"
         ? await 订单金额合计(并条件(仅创.size ? { AND: [数的where as Prisma.ProjectWhereInput, { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] } : (数的where as Prisma.ProjectWhereInput), 不进统计), 条件只限异常(规格, ctx.b), 结算开着())
         : null;
-      return 放得下的回答({ 话, 总数, 取到: rows.length, 结果, 补一句, 前置: { ...额外可见, ...(别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), ...(项目合计 ?? {}), ...(规格.表 === "项目" && 遮们.size && rows.some((r) => 遮们.has(String(r.id))) ? { 金额说明: 金额看不到合计说明(rows.filter((r) => 遮们.has(String(r.id))).length) } : {}) } });
+      return 放得下的回答({ 话, 总数, 取到: rows.length, 结果, 补一句, 前置: { ...额外可见, ...(别线们.size ? { 另有不回的: "别业务线公海客户名下的记录不在结果里" } : {}), ...(项目合计 ?? {}), ...(规格.表 === "项目" && 仅创.size ? await 被遮前置(并条件(数的where as Prisma.ProjectWhereInput, 不进统计), 仅创建人条件({ id: ctx.userId }, 仅创), 结算开着()) : {}) } }); // 被遮订单数按全量数、和订单金额合计同口径
     },
   },
   proposeTool(

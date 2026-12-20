@@ -7,7 +7,7 @@
 import { prisma } from "../prisma";
 import { 备注签订日期 } from "../report-query";
 import { 多合同开着 } from "@/lib/project/contracts-switch";
-import { 按展示金额分组 } from "@/lib/project/order-amount";
+import { 按展示金额分组, 无合同单条件of } from "@/lib/project/order-amount";
 import type { 条件, 查询规格 } from "./query";
 
 /** run.ts 三处把工具结果交给模型前都按这个字数切 */
@@ -79,6 +79,17 @@ export const 没登记尾句 = (n: number | undefined) => (n && n > 0 ? `另外�
 export const 金额看不到标记 = "（权限：您看不到这一项）";
 export const 金额看不到工具说明 = `金额被遮的项目（只因您是创建人、公海里的、下级建别人负责的等）：金额一栏回「${金额看不到标记}」，意思是**您没有权限看**，不是 0、也不是没填；回答照说「这一项您看不到」，不得说成 0 或没填，也不要猜数。`;
 export const 金额看不到合计说明 = (n: number) => `有 ${n} 个项目的金额您看不到，不计入上面的合计；回答合计时要说明「另有 ${n} 项看不到、没算进去」`;
+
+/** 「看不到」的项数：和订单金额合计同口径的全量数（只数会进合计的订单：订单阶段、非异常、非无合同老单），不是列出 / 取到的那几行 */
+export async function 数被遮订单(计数where: Record<string, unknown>, 遮条件: Record<string, unknown>, 开: boolean): Promise<number> {
+  return prisma.project.count({ where: { AND: [计数where, 遮条件, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }, { NOT: 无合同单条件of(开) }] } as never });
+}
+
+/** query_records 的前置说明：被遮订单数按全量数（同合计的 where），有才写「金额说明」 */
+export async function 被遮前置(计数where: Record<string, unknown>, 遮条件: Record<string, unknown>, 开: boolean): Promise<Record<string, unknown>> {
+  const n = await 数被遮订单(计数where, 遮条件, 开);
+  return n ? { 金额说明: 金额看不到合计说明(n) } : {};
+}
 
 // ---- 订单金额合计（从 tools.ts 搬来，行数基线）----
 export const 合计说明全量 = "服务端按全部符合条件的订单算的（订单阶段、不含异常状态、不含无合同的历史成交，按币种分开）；汇总订单金额请直接用它，别用列出的行自己加";
