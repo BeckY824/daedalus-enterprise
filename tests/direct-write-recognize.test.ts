@@ -69,6 +69,7 @@ describe("多卡：恰好一张跟进卡，其余同一位客户的待办卡不�
   });
 });
 
+// P-沟通-19（按客户名 / 联系人名自动认出客户）
 describe("名字带空格 / 大小写 / 词边界", () => {
   it("联系人「Vishal Marlecha」：原话大小写、空格个数不同也认，依据词是库里的原名", async () => {
     const c = await 建客户("某某公司", { name: "Vishal Marlecha" });

@@ -110,6 +110,7 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); 开票列表财务.delete(财务.id); vi.unstubAllEnvs(); vi.unstubAllGlobals(); invalidateSettingsCache(); 清能力缓存(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
+// M-金额-08
 describe("1 回款汇率自己的开关", () => {
   it("财务管理开、回款汇率没开：不取、不存、列回款没有汇率字段、复盘不折算；开了才取", async () => {
     await 开关们({ 财务管理: true });
@@ -155,6 +156,7 @@ describe("2 3 4 页面真调用的函数读合同合计", () => {
     expect(props(详).提成?.成交金额).toBe(1500);
     expect(props(详).成交钱?.contractAmount).toBe(1500);
   });
+  // M-金额-07
   it("多合同关着：结算卡、提成卡仍取项目那一格（和线上一样）", async () => {
     await 开关们({ 财务管理: true });
     const { id } = await 造项目({ contractAmount: 1000 });

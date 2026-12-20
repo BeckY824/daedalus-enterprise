@@ -68,6 +68,7 @@ beforeEach(async () => {
 });
 afterAll(async () => void (await prisma.$disconnect()));
 
+// M-金额-11
 describe("纯函数", () => {
   it("起算时刻：北京 00:00；坏格式、不存在的日期 = null；起算条件空 = undefined", () => {
     expect(起算时刻(起算日)).toEqual(当天);
