@@ -15,12 +15,13 @@
  * 带回不再用底部撤销条：框里一行「已带回上次没提交的内容 · 清空」（守.提示，各弹窗摆在表单顶上）。
  */
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { App, Button, Space } from "antd";
+import { App } from "antd";
 import type { FormInstance } from "antd";
 import { useMe } from "@/lib/me-client";
 import { DraftHint, DraftTag } from "@/components/FormDraft";
 import { 刷新前事件 } from "@/lib/stale-deploy";
 import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
+import { 问放弃 } from "@/lib/discard-ask";
 import { 草稿全名, 读一份, 存草稿, 清草稿, 有内容, 改过的格 } from "@/lib/form-draft";
 
 /** 存取挪到 lib/form-draft.ts（11-17 全站一份）；老地方照样能引 */
@@ -188,45 +189,22 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
       return;
     }
     问着.current = true;
-    const 框 = modal.confirm({
-      title: "放弃填的内容？",
-      content: 全名 ? "还没保存。留着草稿的话，下次在这台电脑上打开同一个弹窗能接着填。" : "改的还没保存。",
-      // 焦点落在「继续填」（就是 OK 那颗）：顺手按回车不会把填的扔掉
-      okText: "继续填",
-      focusable: { autoFocusButton: "ok" },
-      // 盖在所有录入弹窗上面（就地建渠道那个小框是 1100）
-      zIndex: 1200,
-      afterClose: () => {
+    问放弃({
+      modal,
+      留草稿: !!全名,
+      放弃: () => {
+        if (全名) 清草稿(全名);
+        改过.current = false;
+        set暂存了(false);
+        关();
+      },
+      留着: () => {
+        存();
+        关();
+      },
+      结束: () => {
         问着.current = false;
       },
-      footer: (_, { OkBtn }) => (
-        <Space style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-          <Button
-            danger
-            onClick={() => {
-              if (全名) 清草稿(全名);
-              改过.current = false;
-              set暂存了(false);
-              框.destroy();
-              关();
-            }}
-          >
-            放弃
-          </Button>
-          {全名 && (
-            <Button
-              onClick={() => {
-                存();
-                框.destroy();
-                关();
-              }}
-            >
-              留着草稿，先关掉
-            </Button>
-          )}
-          <OkBtn />
-        </Space>
-      ),
     });
   }, [忙, 填过, 全名, 关, modal, 存]);
 

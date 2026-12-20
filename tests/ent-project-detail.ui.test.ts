@@ -319,6 +319,8 @@ it("企业版 P6：项目卡有已立项、项目来源（跟客户来源时注�
     expect(await page.getByRole("textbox", { name: "沟通内容" }).inputValue()).toBe("手填的内容");
     await 切.getByText("AI 录入").click();
     await page.getByRole("button", { name: /取\s*消/ }).click();
+    // T-0628：填过东西点取消先问，这里选「放弃」
+    await page.getByRole("button", { name: /^放\s*弃$/ }).click();
     await page.getByRole("textbox", { name: "沟通原话" }).waitFor({ state: "detached" });
     // 再开：记得上次选的是 AI
     expect(await page.evaluate(() => localStorage.getItem("daedalus.follow.mode"))).toBe("AI");
