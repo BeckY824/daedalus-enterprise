@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRememberedLists } from "@/components/BackToList";
-import { 列表种of, 左栏列表种, 是详情页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入 } from "@/lib/list-return";
+import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入 } from "@/lib/list-return";
 
 /** 当前地址（路径 + 查询串），和 记地址 存的同一个写法 */
 function useHereHref() {
@@ -26,8 +26,8 @@ function 地址栏() {
   return q ? `${location.pathname}?${q}` : location.pathname;
 }
 
-/** 列表的行（表格行或手机卡片）已经画出来了：滚回等数据的时钟从这时起算（T-0645） */
-const 列表行出来了 = () => !!document.querySelector("tr.ant-table-row, [data-row-key]");
+/** 列表的行（表格行、手机卡片、看板卡片）已经画出来了：滚回等数据的时钟从这时起算（T-0645；看板视图没有表格行，认 .pipe-card） */
+const 列表行出来了 = () => 列表行已出现(document);
 
 export function ListMemory() {
   const { pathname, href } = useHereHref();
