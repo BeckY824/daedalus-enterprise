@@ -6,6 +6,11 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+const 读版本次数 = vi.hoisted(() => ({ n: 0 }));
+vi.mock("@/lib/enterprise/stop-clock-version", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/stop-clock-version")>();
+  return { ...m, 读版本们: (...a: Parameters<typeof m.读版本们>) => { 读版本次数.n++; return m.读版本们(...a); } };
+});
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "boss", role: "ADMIN", title: "", avatar: null } }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => 登录.user }));
 
@@ -15,9 +20,11 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 超时转扫一遍, 超时转生效key, 盘点超时链, 超时时限们, 首条步后 } from "@/lib/enterprise/reply-overdue";
+import { 超时转扫一遍, 超时转生效key, 盘点超时链, 超时时限们, 首条步后, 我超时未跟进的 } from "@/lib/enterprise/reply-overdue";
 import { 本人接收key } from "@/lib/enterprise/receive-self";
-import { 设停表开关, 存停表设置 } from "@/lib/enterprise/stop-clock-settings";
+import { 设停表开关, 存停表设置, 读停表版本, 同步管理员暂停 } from "@/lib/enterprise/stop-clock-settings";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 手拨后追加版本 } from "@/lib/enterprise/stop-clock-settings";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 设接收时钟, 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -220,5 +227,125 @@ describe("T-0423 续：关 = 停表接进超时转扫描", () => {
     const 周一 = await 盘点超时链(时(3, "08:50"));
     expect(周一.find((r) => r.ownerId === 甲.id)?.下一步).toBe("提醒");
     void 首条步后;
+  });
+});
+
+describe("T-0423 审后修复①：停表中的人首页倒计时显示「停表中」，不显示旧口径时刻", () => {
+  it("超时时限们：总开关开、本人关了接收 → 截止 = null（停表中）；总开关关 = 旧时刻（逐字节照旧）", async () => {
+    const id = await 分来线索(甲, 时(-1, "10:00"));
+    await 存停表设置(甲.id, { 接收: false }, 时(-1, "10:10"));
+    const 时限 = async () => (await 超时时限们([{ id, 接手于: 时(-1, "10:00") }], 时(-1, "11:00"))).get(id);
+    expect(await 时限()).toEqual({ 种: "超时", 截止: 时(-1, "10:30") }); // 关着：旧口径
+    await 设停表开关(true, S());
+    expect(await 时限()).toEqual({ 种: "超时", 截止: null }); // 开着、这位停表中：不给时刻
+    await 存停表设置(甲.id, { 接收: true }, 时(-1, "12:00"));
+    expect((await 超时时限们([{ id, 接手于: 时(-1, "10:00") }], 时(-1, "12:05"))).get(id)?.截止).toEqual(时(-1, "12:20")); // 恢复接收：剩 20 分钟
+  });
+
+  it("我超时未跟进的：提醒已发、转走倒计时中本人关了接收 → 停表中 = true、转走于 = null；总开关关 = 旧转走时刻、没有停表中", async () => {
+    await 设停表开关(true, S());
+    const id = await 分来线索(甲, 时(-1, "10:00"));
+    expect(await 超时转扫一遍(时(-1, "10:30"))).toMatchObject({ 提醒: 1 });
+    await 存停表设置(甲.id, { 接收: false }, 时(-1, "10:40"));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(时(-1, "11:00"));
+      const 条 = (await 我超时未跟进的(甲.id)).find((x) => x.id === id)!;
+      expect(条.停表中).toBe(true);
+      expect(条.转走于).toBeNull();
+      await 设停表开关(false, 时(-1, "11:00"));
+      const 旧 = (await 我超时未跟进的(甲.id)).find((x) => x.id === id)!;
+      expect(旧.停表中).toBeUndefined();
+      expect(旧.转走于).not.toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("T-0423 审后修复②：超时转扫一遍开头兜底扫管理员暂停", () => {
+  it("手拨暂停后关掉「线索分配」规则：下一遍扫描把暂停翻回，钟恢复接着走（剩 20 分钟 = 11:20 提醒）", async () => {
+    await 设停表开关(true, S());
+    await 分来线索(甲, 时(-1, "10:00"));
+    const 表 = (甲暂停: boolean) => ({ [老板.id]: "禁止", [甲上级.id]: "禁止", [丙.id]: "禁止", ...(甲暂停 ? { [甲.id]: "暂停" } : {}) });
+    await setSetting(自动分配不参与key, 表(true));
+    invalidateSettingsCache();
+    expect(await 超时转扫一遍(时(-1, "10:10"))).toMatchObject({ 提醒: 0 }); // 暂停那一刻起停表（扫描里兜底追加版本）
+    expect(await 超时转扫一遍(时(-1, "10:50"))).toMatchObject({ 提醒: 0 });
+    await setSetting(规则.线索分配.key, false); // 规则关掉：没有任何「拨动暂停」的动作，只能靠兜底扫描
+    invalidateSettingsCache();
+    expect(await 超时转扫一遍(时(-1, "11:00"))).toMatchObject({ 提醒: 0 });
+    const 末 = (await 读停表版本(甲.id, 时(-1, "11:01"), { 只读: true })).at(-1)!;
+    expect(末.上下文.设置.接收).toBe(true);
+    expect(await 超时转扫一遍(时(-1, "11:19"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(时(-1, "11:20"))).toMatchObject({ 提醒: 1 });
+  });
+});
+
+describe("T-0423 审后修复③④⑤⑥⑦", () => {
+  it("③ S 落在 分来 与 第一次提醒 之间：提醒正文的转走时刻按引擎算（周一 09:15），不是旧算法的 09:00；后面的步也按引擎走", async () => {
+    await 分来线索(甲, 时(0, "21:15"));
+    await 设停表开关(true, 时(0, "21:40"));
+    expect(await 超时转扫一遍(时(0, "21:45"))).toMatchObject({ 提醒: 1 }); // 前一步（分来）早于 S：旧算法 21:45
+    await 等通知推完();
+    const 话 = (await prisma.entNotice.findMany({ where: { userId: 甲.id } })).map((n) => n.body ?? "").join("\n");
+    expect(话).toContain("09:15 前");
+    expect(话).not.toContain("09:00 前");
+    expect(await 超时转扫一遍(时(3, "08:44"))).toMatchObject({ 提醒: 0 });
+    expect(await 超时转扫一遍(时(3, "08:45"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(时(3, "09:14"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "09:15"))).toMatchObject({ 转出: 1 });
+  });
+
+  it("④ S 之后照旧发 E-978 5B 晨提醒：21:50 的再提醒 + 30 分钟落夜里，周一 08:30 先晨提醒、09:00 才转（不是 08:50 直接转）", async () => {
+    await 设停表开关(true, S());
+    const id = await 分来线索(甲, 时(0, "20:50"));
+    expect(await 超时转扫一遍(时(0, "21:20"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(时(0, "21:50"))).toMatchObject({ 提醒: 1 });
+    for (const t of [时(0, "22:30"), 时(1, "12:00"), 时(2, "12:00"), 时(3, "08:29")]) expect(await 超时转扫一遍(t), String(t)).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "08:30"))).toMatchObject({ 提醒: 1, 转出: 0 }); // 晨提醒
+    expect((await 链(id))!.overdue2At?.getTime()).toBe(时(3, "08:30").getTime());
+    expect(await 超时转扫一遍(时(3, "08:59"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "09:00"))).toMatchObject({ 转出: 1 });
+    expect((await 项目(id)).ownerId).toBe(乙.id);
+  });
+
+  it("④ 停表中的人不发晨提醒：周一早上关着接收，08:30 什么都不发，重新接收那一刻才发晨提醒（还是不直接转）", async () => {
+    await 设停表开关(true, S());
+    const id = await 分来线索(甲, 时(0, "20:50"));
+    await 超时转扫一遍(时(0, "21:20"));
+    await 超时转扫一遍(时(0, "21:50"));
+    await 存停表设置(甲.id, { 接收: false }, 时(1, "10:00"));
+    expect(await 超时转扫一遍(时(3, "08:30"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    await 存停表设置(甲.id, { 接收: true }, 时(3, "09:30"));
+    expect(await 超时转扫一遍(时(3, "09:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect((await 项目(id)).ownerId).toBe(甲.id);
+  });
+
+  it("⑤ 一遍扫描里同一个人的停表版本只读一次（3 条链 = 1 次，不是 3 次）", async () => {
+    await 设停表开关(true, S());
+    await 存停表设置(甲.id, { 夜间: true }, 时(-5, "09:00"));
+    for (const m of ["10:00", "10:01", "10:02"]) await 分来线索(甲, 时(-1, m));
+    读版本次数.n = 0;
+    expect(await 超时转扫一遍(时(-1, "10:40"))).toMatchObject({ 提醒: 3 });
+    const 按人读 = 读版本次数.n;
+    expect(按人读).toBe(1);
+  });
+
+  it("⑥ 总开关关着：手拨暂停 / 回收的追加版本一行都不写；开着照写", async () => {
+    await setSetting(自动分配不参与key, { [甲.id]: "暂停" });
+    invalidateSettingsCache();
+    expect(await 同步管理员暂停([甲.id], 时(-1, "10:00"))).toBe(0);
+    expect(await 查完再写((tx) => 手拨后追加版本(tx, 甲.id, "暂停", 时(-1, "10:00")))).toBe(false);
+    expect(await prisma.entReceiveVersion.count({ where: { userId: 甲.id } })).toBe(0);
+    await 设停表开关(true, S());
+    expect(await 同步管理员暂停([甲.id], 时(-1, "10:00"))).toBe(1);
+  });
+
+  it("⑦ 开过再关（S 已记、开关关）：和从没开过一样逐字节照旧——周五 21:50 分来，周一 08:30 就提醒（不是停表累计的 08:50）", async () => {
+    await 设停表开关(true, S());
+    await 设停表开关(false, 时(-5, "09:00"));
+    const id = await 分来线索(甲, 时(0, "21:50"));
+    for (const t of [时(0, "22:20"), 时(1, "12:00"), 时(2, "12:00"), 时(3, "08:29")]) expect(await 超时转扫一遍(t), String(t)).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "08:30"))).toMatchObject({ 提醒: 1 });
+    expect((await 链(id))!.overdueAt?.getTime()).toBe(时(3, "08:30").getTime());
   });
 });

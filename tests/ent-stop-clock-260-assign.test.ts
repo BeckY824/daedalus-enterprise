@@ -13,6 +13,7 @@ import { setSetting } from "@/lib/settings";
 import { resetDb } from "./reset";
 import { 设自动分配参与 } from "@/app/(app)/leads/assign-actions";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 
 const 暂停格们 = async (userId: string) =>
   (await prisma.entReceiveVersion.findMany({ where: { userId }, orderBy: [{ effectiveAt: "asc" }, { createdAt: "asc" }, { id: "asc" }] })).map((r) => JSON.parse(r.snapshot).暂停 === true);
@@ -25,6 +26,7 @@ describe("设自动分配参与 真实动作", () => {
     销售 = (await prisma.user.create({ data: { email: "s1", name: "销售甲", title: "", role: "SALES", password: "x" } })).id;
     await prisma.entMember.createMany({ data: [{ userId: 老板, bizRole: "director" }, { userId: 销售, bizRole: "sales", line: "内贸" }] });
     await setSetting(规则.线索分配.key, true);
+    await setSetting(停表开关key, true); // 审后⑥：总开关关着不写版本行，这里要看追加版本，先开着
     mocks.user = { ...mocks.user, id: 老板, name: "老板" };
   });
   it("暂停再允许：版本行最后一格 = 暂停 true，再 = false", async () => {

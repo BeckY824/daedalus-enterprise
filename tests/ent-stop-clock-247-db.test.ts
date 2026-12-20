@@ -13,7 +13,7 @@ import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings"
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules-table";
 import { 存回收上限, 记回收, 解除回收暂停, 回收事件key, 回收解除key } from "@/lib/enterprise/recycle-cap";
-import { 存停表设置, 加请假, 设停表开关, 读停表起, 读停表版本, 下一步时刻, 读停表上下文, 真日历, 手拨后追加版本, 扫管理员暂停, 认停表设置 } from "@/lib/enterprise/stop-clock-settings";
+import { 存停表设置, 加请假, 设停表开关, 读停表起, 读停表版本, 下一步时刻, 读停表上下文, 真日历, 手拨后追加版本, 扫管理员暂停, 认停表设置, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 import { 到点可执行, 走表毫秒分段, 这天接收, 默认停表设置 } from "@/lib/enterprise/stop-clock-engine";
 
 const 日 = 24 * 3600 * 1000;
@@ -68,6 +68,7 @@ describe("1 首次改设置不倒改历史（没有版本的人）", () => {
 });
 
 describe("2 管理员暂停那段也停表", () => {
+  beforeEach(async () => { await setSetting(停表开关key, true); invalidateSettingsCache(); }); // 审后⑥：总开关关着不写版本行，这组要看追加版本，先开着
   const 手拨 = async (a: string, 态: "暂停" | "允许", t: Date) => {
     await prisma.$transaction(async (tx) => {
       const v = JSON.stringify(态 === "允许" ? {} : { [a]: 态 });

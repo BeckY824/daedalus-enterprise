@@ -13,6 +13,7 @@
  * 每次改设置同一事务追加一行「接收设置版本」（stop-clock-version.ts），钟按时刻分段取版本（读停表版本）。
  * 权限：只许本人改自己的（E-1141 第 3 条），系统管理员也不能改别人的。
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -26,7 +27,7 @@ import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收
 import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
 import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
-import { 走表毫秒, 到点可执行, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
+import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
 
 export const 停表开关key = "enterprise.stop_clock.on";
 export const 停表起key = "enterprise.stop_clock.since";
@@ -202,6 +203,9 @@ export async function 停表不接收名单(现在: Date): Promise<string[]> {
 
 /** 事务里：暂停状态和最后一版不同就追加一行（没有版本先补改前那行）；返回追加了没有 */
 export async function 按暂停追加(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 现在: Date, 暂停: boolean): Promise<boolean> {
+  // 总开关关着一行版本都不写（审后⑥）：手拨、回收这些入口在事务里调到这里，关着时不多写、也不会因为版本行出错把参与状态那一笔回滚
+  const 开行 = await tx.setting.findUnique({ where: { key: 停表开关key } });
+  if (!(开行?.value === "true" || 开行?.value === "\"true\"")) return false;
   const 前 = await 取快照(tx, userId);
   if ((前.暂停 === true) === 暂停) return false;
   await 追加版本(tx, userId, 现在, 前, 暂停);
@@ -267,6 +271,18 @@ export async function 扫管理员暂停(现在: Date = 接收现在()): Promise
  * 选.夜里照常：约定了回复时间、被指定的那位夜里照常计时（E-978、E-1240 三稿）。
  */
 export async function 读停表版本(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean } = {}): Promise<版本[]> {
+  // 一次扫描里同一个人只读一次（审后⑤）：每条链都进来，30 人几百条链时按人缓存，不逐条查版本表；缓存只在 带版本缓存 包着的这一遍里有效
+  const 仓 = 版本缓存.getStore();
+  if (!仓) return 读停表版本不缓存(userId, 现在, 选);
+  const k = `${userId}|${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
+  let 取 = 仓.get(k);
+  if (!取) { 取 = 读停表版本不缓存(userId, 现在, 选); 仓.set(k, 取); }
+  return 取;
+}
+const 版本缓存 = new AsyncLocalStorage<Map<string, Promise<版本[]>>>();
+/** 超时转扫一遍用：fn 里的 读停表版本 同一个人只查一次（缓存随这一遍结束丢掉） */
+export const 带版本缓存 = <T>(fn: () => Promise<T>): Promise<T> => 版本缓存.run(new Map(), fn);
+async function 读停表版本不缓存(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }): Promise<版本[]> {
   await 刷新公司自定日();
   const 存的 = await 读版本们(userId, 真日历());
   const 们: 版本[] = 存的.length ? 存的 : [{ 从: -Infinity, 上下文: await 读停表上下文(userId) }];
@@ -317,7 +333,7 @@ export async function 读停表接管(现在: Date, 只读 = false): Promise<Dat
 export type 钟态 = { 按分配: boolean; since: Date; overdueAt: Date | null; overdue2At: Date | null; 夜里照常: boolean };
 export type 停表一步 = {
   /** 此刻该做的一步；null = 不到点 / 停表中 / 此刻不接收 */
-  步: "提醒" | "再提醒" | "转" | null;
+  步: "提醒" | "再提醒" | "晨提醒" | "转" | null;
   /** 此刻做了这一步以后，预计收回（转走）的时刻——提醒正文用；停表走不满 = null */
   转时: Date | null;
   /** 这一步到点的时刻（不看此刻能不能执行）；走不满 = null */
@@ -328,27 +344,62 @@ export type 停表一步 = {
 /**
  * 关 = 停表在超时转扫描里生效：这一步的「前一步时刻」不早于总开关打开时刻 S，就按引擎走（按版本分段累计走表，停了接着算）；
  * 早于 S 的那一步照旧算法走完（返回 null，调用方用原来的 首条该做 / 该做），下一步起走引擎。
- * 引擎里没有「晨提醒 / 再提醒（为转出重新计时）」：夜里该收回的不再重新计时，停表累计后到点就收回。
+ * 引擎里没有「再提醒（为转出重新计时）」：约了回复时间的链夜里该收回的不再重新计时，停表累计后到点就收回；首条链的 E-978 5B 晨提醒照旧发（见 晨提醒到点）。
  * 被等的人 = userId（链上现持有人）；上级关了不停表（E-1141）；管理员暂停以管理员为准（读停表版本）。
  * 执行前再问一次 此刻可执行：到点时刻落在不接收的时刻（含扫描晚了、此刻刚好夜里）就先不做。
  */
+/** 这一步做完以后到收回还要走几步（分钟）：首条链 提醒 → 再提醒 → 转，约了回复时间 提醒 → 转 */
+const 后续of = (步: "提醒" | "再提醒" | "晨提醒" | "转", 按分配: boolean): number[] =>
+  按分配 ? (步 === "提醒" ? [首条步分钟, 首条步分钟] : 步 === "再提醒" || 步 === "晨提醒" ? [首条步分钟] : []) : (步 === "提醒" ? [超时转出分钟] : []);
+/**
+ * E-978 5B 晨提醒（停表不取消 Even 已定的晨提醒，T-0423 审后④）：首条链第二次提醒（前）+ 30 分钟落在不执行时段、又被停表顺到后面的，
+ * 先在次日第一个能执行的时刻（08:30）发一次「晨提醒」，再 30 分钟才收回；返回晨提醒的到点时刻，没有 = null。
+ * 停表中的人此刻不接收 = 晨提醒也不发（到点顺到他下一个接收时刻，且执行前还要过 此刻可执行）。到点没被停表推迟（人本来就接收这个时刻）的，直接按原时刻转，不发。
+ */
+function 晨提醒到点(前: Date, vs: readonly 版本[]): Date | null {
+  const raw = new Date(前.getTime() + 首条步分钟 * 60_000);
+  if (!不执行钟(raw, false)) return null;
+  const d = 到点可执行(前, 首条步分钟 * 60_000, vs);
+  if (!d || d.getTime() <= raw.getTime()) return null;
+  const x = 顺延钟(raw, false);
+  if (此刻可执行(x, vs)) return x;
+  const 下 = 到点分段(x, 1, vs); // 往后第一个接收的毫秒走完那一刻 = 接收时刻 + 1ms
+  return 下 ? new Date(下.getTime() - 1) : null;
+}
+/** 从 起点 起依次走完 后续 各步的到点时刻；首条链最后一步（转）前先过晨提醒；走不满 = null */
+function 折转时(起点: Date | null, 后续: readonly number[], 按分配: boolean, vs: readonly 版本[]): Date | null {
+  let t = 起点;
+  后续.forEach((m, i) => {
+    if (!t) return;
+    const 晨 = 按分配 && i === 后续.length - 1 ? 晨提醒到点(t, vs) : null;
+    t = 晨 ? 到点可执行(晨, m * 60_000, vs) : 到点可执行(t, m * 60_000, vs);
+  });
+  return t;
+}
+/**
+ * 一步在 现在 做完以后、引擎算的转走（收回）时刻（提醒正文的「X 点前」用）：用于上一步照旧算法走完、下一步起已走引擎的那一条（总开关打开时刻 S 落在两步之间，T-0423 审后③）。
+ * 走不满 / 这一步后面没有转走 = null（调用方用旧算法的时刻）。
+ */
+export async function 停表转时(userId: string, 步: "提醒" | "再提醒" | "晨提醒", 按分配: boolean, 夜里照常: boolean, 现在: Date): Promise<Date | null> {
+  const 后续 = 后续of(步, 按分配);
+  if (!后续.length) return null;
+  const vs = await 读停表版本(userId, 现在, { 夜里照常, 只读: true });
+  return 折转时(现在, 后续, 按分配, vs);
+}
 export async function 停表该做(userId: string, s: 钟态, 现在: Date, 起: Date | null, 只读 = false): Promise<停表一步 | null> {
   if (!起) return null;
-  const [前, 步, 分钟] = !s.overdueAt
+  const [前, 步0, 分钟] = !s.overdueAt
     ? [s.since, "提醒" as const, s.按分配 ? 首条步分钟 : 超时提醒分钟]
     : s.按分配
       ? (!s.overdue2At ? [s.overdueAt, "再提醒" as const, 首条步分钟] : [s.overdue2At, "转" as const, 首条步分钟])
       : [s.overdueAt, "转" as const, 超时转出分钟];
   if (前.getTime() < 起.getTime()) return null;
   const vs = await 读停表版本(userId, 现在, { 夜里照常: s.夜里照常, 只读 });
-  const 到点 = 到点可执行(前, 分钟 * 60_000, vs);
+  const 晨 = 步0 === "转" && s.按分配 ? 晨提醒到点(前, vs) : null;
+  const 步 = 晨 ? ("晨提醒" as const) : 步0;
+  const 到点 = 晨 ?? 到点可执行(前, 分钟 * 60_000, vs);
   // 只读（盘点）= 下一遍扫到会做什么：不看此刻能不能执行（夜里盘点也看得到明早要做的）
   const 该 = !!到点 && 现在.getTime() >= 到点.getTime() && (只读 || 此刻可执行(现在, vs));
-  // 这一步做了以后到收回还要走几步：首条链 提醒 → 再提醒 → 转，约了回复时间 提醒 → 转
-  const 后续 = s.按分配 ? (步 === "提醒" ? [首条步分钟, 首条步分钟] : 步 === "再提醒" ? [首条步分钟] : []) : (步 === "提醒" ? [超时转出分钟] : []);
-  let 转时: Date | null = 现在;
-  for (const m of 后续) 转时 = 转时 ? 到点可执行(转时, m * 60_000, vs) : null;
-  let 收回: Date | null = 到点;
-  for (const m of 后续) 收回 = 收回 ? 到点可执行(收回, m * 60_000, vs) : null;
-  return { 步: 该 ? 步 : null, 转时, 到点, 收回 };
+  const 后续 = 后续of(步, s.按分配);
+  return { 步: 该 ? 步 : null, 转时: 折转时(现在, 后续, s.按分配, vs), 到点, 收回: 折转时(到点, 后续, s.按分配, vs) };
 }

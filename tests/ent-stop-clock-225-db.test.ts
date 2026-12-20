@@ -105,15 +105,16 @@ describe("4 接收设置版本：每次改设置同一事务追加一行，引�
     const a = await 建人("甲");
     const 休 = await 找日(true);
     const T = (k: number) => new Date(今天零点() + k * 3600_000);
+    const 过1 = 北京日(new Date(T(0).getTime() - 30 * 86400_000)), 过2 = 北京日(new Date(T(0).getTime() - 29 * 86400_000)); // 注入时钟往前推的两天（不写死日历日期）
     await 存停表设置(a, { 夜间: true }, T(1));
-    await 加请假(a, "2000-01-01", "2000-01-02", T(2));
+    await 加请假(a, 过1, 过2, T(2));
     const 行 = await prisma.entReceiveLeave.findFirstOrThrow({ where: { userId: a } });
-    await 改请假(a, 行.id, "2000-01-01", "2000-01-01", T(3));
+    await 改请假(a, 行.id, 过1, 过1, T(3));
     await 设日例外(a, 北京日(休), true, T(4));
     await 存本人接收(a, { 接收: false }, T(5));
     await 删请假(a, 行.id, T(6));
     expect(await 版本数(a)).toBe(7); // 247：这个人原来没有版本，第一次改设置先补一行改前的，所以 6 次改动 = 7 行
-    await 改请假(a, "不存在", "2000-01-01", "2000-01-01", T(7));
+    await 改请假(a, "不存在", 过1, 过1, T(7));
     await 删请假(a, "不存在", T(8));
     expect(await 版本数(a)).toBe(7);
     const 末 = JSON.parse((await prisma.entReceiveVersion.findFirstOrThrow({ where: { userId: a }, orderBy: { effectiveAt: "desc" } })).snapshot);

@@ -75,6 +75,7 @@ describe("1 下一步时刻 关着：提醒 / 转走 / 收回 三步各与线上
 });
 
 describe("2 同步管理员暂停：状态在写事务里用 tx 读", () => {
+  beforeEach(async () => { await setSetting(停表开关key, true); invalidateSettingsCache(); }); // 审后⑥：总开关关着不写版本行，这组要看追加版本，先开着
   it("读完状态、进事务前插一次解除 → 最后一版 = 未暂停", async () => {
     const a = await 建人("甲"); const d = 北京日(await 找日(false));
     await setSetting(规则["线索分配"].key, true);
@@ -134,6 +135,7 @@ describe("4 设停表开关：已开且起点有效才返回，起点缺失 / �
 });
 
 describe("6 回收三入口（撤回收、存回收上限、解除）真实动作追加暂停版本", () => {
+  beforeEach(async () => { await setSetting(停表开关key, true); invalidateSettingsCache(); }); // 审后⑥：总开关关着不写版本行，这组要看追加版本，先开着
   it("撤回收：记满（暂停）→ 撤回（未暂停）", async () => {
     const a = await 建人("甲"); const d = 北京日(await 找日(false));
     await 存回收上限({ 超时: 1, 沉睡: null, 能自领公海: false }, 时(d, "09:00"));
