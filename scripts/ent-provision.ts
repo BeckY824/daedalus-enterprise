@@ -14,6 +14,8 @@
  *   1. 组织：Setting enterprise.orgName = 公司代号（有它就是「已开通」）；企业版模式靠实例环境 CRM_ENTERPRISE=1（run.sh / systemd 里已有），这里不写
  *   2. 总管理账号：User(role ADMIN, 称谓「总管理员」) + EntMember(bizRole director)。口令存 bcrypt。仓库目前没有「首次登录强制改密」机制，没有就不造：开通后请本人登录马上改密
  *   3. 能力开关：按场景包「轻量」（scene-packs 的 包能力值.轻量）逐项写 enterprise.cap.<key>：新客户默认关七项（E-771 五项 + E-1018 两项），恒开和底线恒开
+ *      授权含 scene-pack 等「增强但不入轻量包」的能力（二阶段新功能）时，另按授权 `启用功能` 明列的写 true（授权没有的不写；已有的不覆盖，客户手动关过的不被补开通重新打开）。
+ *      授权含 "*" / 试验田时只写 scene-pack（入口），不替没签字的新功能开。否则新客户默认关的七项没有入口可开
  *   4. 基础字典：调字典自己的 企业字典(kind, tx) 逐类补默认项（仓库里字典就是这么第一次读时补的），在同一笔事务里，不重写一份。节点模板没有库表，是代码里的常量，不用补
  *   5. 授权文件：见上
  * 幂等：Setting enterprise.orgName 已有 = 已开通，一行不动。库里已有数据（客户、成员、除装机初始 admin 之外的账号）拒绝，除非 --force-empty-check-skip。
@@ -91,10 +93,14 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
   // 授权文件：先验；复制排在写库之前（组织名是最后一笔，复制失败时库里没有「已开通」记号，重跑能补完）
   let 授权来源: string | null = null;
   let 授权目标: string | null = null;
+  let 授权启用: string[] = [];
+  let 授权试验田 = false;
   if (o.授权路径) {
     const 验 = 读授权({ 路径: o.授权路径, ...(o.公钥 ? { 公钥: o.公钥 } : {}) });
     if (验.状态 === "缺失") return { 码: 1, 话: [`找不到授权文件：${o.授权路径}（检查 --license 的路径；不想带授权文件就去掉 --license），不开通、不复制`] };
     if (验.状态 !== "有效") return { 码: 1, 话: [`授权文件验签没过（${验.状态}：${验.原因}），不开通、不复制`] };
+    授权启用 = 验.授权.启用功能;
+    授权试验田 = 验.授权.试验田 === true;
     授权目标 = 授权文件路径();
     if (!授权目标) return { 码: 1, 话: ["找不到授权文件该放的位置：设 DATABASE_URL（file:）或 CRM_DATA_DIR 或 ENT_LICENSE_PATH"] };
     授权来源 = o.授权路径;
@@ -131,7 +137,7 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
 
   const bcrypt = (await import("bcryptjs")).default;
   const 口令哈希 = await bcrypt.hash(o.口令, 10);
-  const { 包能力值 } = await import("@/lib/scene-packs");
+  const { 包能力值, 授权要写的能力 } = await import("@/lib/scene-packs");
   const { 能力键前缀 } = await import("@/lib/capability-store");
 
   const { 企业字典, 字典种类们 } = await import("@/lib/enterprise/dict");
@@ -141,6 +147,12 @@ export async function 开通(o: 开通选项): Promise<开通结果> {
     for (const [key, 值] of Object.entries(包能力值.轻量)) {
       const 库键 = 能力键前缀 + key;
       await tx.setting.upsert({ where: { key: 库键 }, update: {}, create: { key: 库键, value: JSON.stringify(值) } }); // 已有的不覆盖
+    }
+    // 授权含、但不在场景包「轻量」里的增强能力（scene-pack 入口、二阶段新功能）：授权有就写 true，授权没有的不写。
+    // 已有的不覆盖：补开通（--force-empty-check-skip）时，客户或我们手动关掉的不该被重新打开。
+    for (const key of 授权要写的能力(授权启用, 授权试验田)) {
+      const 库键 = 能力键前缀 + key;
+      await tx.setting.upsert({ where: { key: 库键 }, update: {}, create: { key: 库键, value: "true" } });
     }
     // 基础字典：字典自己的第一次读逻辑，同一笔事务
     for (const k of 字典种类们) await 企业字典(k, tx);

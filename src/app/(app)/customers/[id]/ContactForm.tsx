@@ -228,7 +228,9 @@ export default function ContactForm({
       const 号们 = ((form.getFieldValue("号码们") ?? []) as { value?: string }[]).map((x) => x?.value);
       if (联系人姓名问题(true, form.getFieldValue("name"), 号们)) {
         set两格红(true);
+        // 姓名格没挂规则（企业版选填），validateFields 不抛 errorFields，跳到第一处 跳不到；这里自己把焦点放到姓名格
         await form.validateFields().catch(跳到第一处(form));
+        window.setTimeout(() => form.focusField(["name"]), 0);
         return { ok: false, error: 没填好话 };
       }
     }

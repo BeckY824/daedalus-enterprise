@@ -153,6 +153,7 @@ body:has(.view-as-bar) .update-bar { top: 40px; }
 .draft-hint-clear { flex: none; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; text-decoration: underline; cursor: pointer; }
 .draft-hint-clear:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 输入框右上的轻标「已暂存草稿」（T-0277）：摆在输入框那一格的标签行右端，不占行、不挡输入；一行省略号，窄屏不撑出视口 */
+.discard-ask-foot { display: flex; justify-content: flex-end; margin-top: 16px; }
 .draft-tag-item { position: relative; }
 .draft-tag { position: absolute; top: 0; right: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-min); line-height: 22px; pointer-events: none; }
 .draft-tag::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%; background: var(--brand); vertical-align: 1px; }
