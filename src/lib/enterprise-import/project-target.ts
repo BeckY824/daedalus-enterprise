@@ -29,6 +29,7 @@ import { 提醒补底价, 分到人补底价提醒 } from "../project/commission
 import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
 import { 合同格键们, 合同格要跳过 } from "./contract-cell-skip";
+import { 合同id前缀 } from "../project/contract-seed";
 
 type Tx = Prisma.TransactionClient;
 
@@ -296,6 +297,9 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
     where: { id },
     select: {
       contactId: true,
+      contractAmount: true,
+      contractCurrency: true,
+      currency: true,
       ownerId: true,
       pooledAt: true,
       nextStepAt: true,
@@ -314,7 +318,14 @@ export async function 项目挂件(tx: Tx, id: string, 批次Id: string): Promis
   if (p._count.followUps) return "项目下面有这一批以外的跟进";
   if (p._count.members) return "项目拉了成员";
   // 金额第二刀 B1：发票、财务确认过的回款（含凭证）挂在项目上，删项目会一起抹掉；不看开关，录过就是录过。没确认过的回款照旧（撤回导入带走）
-  if (p._count.entContracts) return "项目下录过合同";
+  // 带入脚本（T-0399）写的「cseed-」+项目 id 那一行、没被动过（主合同、生效、合同号空、金额币种等于项目上那一格）只是项目上那一格的副本，不算录过：不然带入后导入批次就撤不掉
+  if (p._count.entContracts) {
+    const 其他 = await tx.entProjectContract.count({ where: { projectId: id, id: { not: `${合同id前缀}${id}` } } });
+    const 带入行 = await tx.entProjectContract.findUnique({ where: { id: `${合同id前缀}${id}` }, select: { projectId: true, kind: true, status: true, contractNo: true, amount: true, currency: true } });
+    const 原样 = !!带入行 && 带入行.projectId === id && 带入行.kind === "主合同" && 带入行.status === "生效" && 带入行.contractNo === null
+      && 带入行.amount === p.contractAmount && 带入行.currency === (p.contractCurrency || p.currency);
+    if (其他 || !原样) return "项目下录过合同";
+  }
   if (p._count.entInvoices) return "项目下录过发票";
   if (p._count.entPayments) return "项目下有财务确认过的回款";
   if (await tx.entLeadAssign.findFirst({ where: { projectId: id }, select: { id: true } })) return "项目分配过";
