@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
-import { beijingDay, beijingWallIso } from "@/lib/business-clock";
+import { beijingDay } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 历史不算话, type 历史不算 } from "./tri-state-quota";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
@@ -45,9 +45,10 @@ import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
+import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-time";
 
-/** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：全站只在这里定，E-1475 起 08:30（原 08:00） */
-export const 三态提醒时刻 = { 时: 8, 分: 30 } as const;
+/** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：= 早间提醒时刻（morning-notice-time.ts，E-1475 起 08:30，原 08:00；扫库、异议、待认领同一个值） */
+export const 三态提醒时刻 = 早间提醒时刻;
 /**
  * 即将回收提醒最晚北京几点前要发出（E-726，客户 12-02：写死第 42 天 08:30 前）：定时任务每分钟看一眼钟，08:30 起第一个 tick 就发，
  * 与这个时刻同一分钟（E-1475 由 08:00 挪到 08:30，不再留余量）；改 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
@@ -58,8 +59,7 @@ export const 三态提醒水位键 = "entTriNoticeDay";
 
 /** 北京时间过了 08:30（三态提醒时刻）没，08:30 整点算过 */
 export function 过了三态提醒时刻(现在: Date): boolean {
-  const 钟点 = beijingWallIso(现在).slice(11, 16);
-  return 钟点 >= `${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}`;
+  return 过了早间提醒时刻(现在);
 }
 
 export { 找条线总管理, 找直属上级 } from "./tri-state-people";

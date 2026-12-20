@@ -1,5 +1,5 @@
 /**
- * ④ 扫库检测 第 2 阶段（E-383 / E-386）：凌晨扫 + 早 8 点通知，假时钟调 钟上扫库检测。
+ * ④ 扫库检测 第 2 阶段（E-383 / E-386）：凌晨扫 + 早 8:30 通知（T-0672：原 08:00），假时钟调 钟上扫库检测。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { resetDb } from "./reset";
@@ -72,14 +72,16 @@ describe("④ 扫库检测 · 时刻", () => {
     expect((await 触发()).map((x) => `${x.day}:${x.userId}`)).toEqual([`${天}:${人["乙"]}`]);
   });
 
-  it("08:00 前不发、之后发；重复跑钟不重发", async () => {
+  it("08:30 前不发、之后发；重复跑钟不重发", async () => {
     await 造查询(人["乙"], 天, 62, 41);
     await 钟上扫库检测(时(次日, "00:10"));
     await 钟上扫库检测(时(次日, "07:59"));
+    await 钟上扫库检测(时(次日, "08:00"));
+    await 钟上扫库检测(时(次日, "08:29"));
     expect(await 通知(人["上级"])).toHaveLength(0);
-    const 明细 = await 钟上扫库检测(时(次日, "08:00"));
+    const 明细 = await 钟上扫库检测(时(次日, "08:30"));
     expect(明细?.发?.条).toBe(1);
-    await 钟上扫库检测(时(次日, "08:30"));
+    await 钟上扫库检测(时(次日, "08:40"));
     await 钟上扫库检测(时(次日, "09:30"));
     expect(await 通知(人["上级"])).toHaveLength(1);
     const t = (await 触发())[0];
@@ -104,7 +106,7 @@ describe("④ 扫库检测 · 时刻", () => {
     expect((await 钟上扫库检测(时(次日, "03:51")))?.扫?.达标).toBe(1);
   });
 
-  it("服务停过 08:00 后才开机：先补扫昨天再发", async () => {
+  it("服务停过 08:30 后才开机：先补扫昨天再发", async () => {
     await 造查询(人["乙"], 天, 60, 60);
     await 钟上扫库检测(时(次日, "10:00"));
     expect(await 通知(人["上级"])).toHaveLength(1);
@@ -117,7 +119,7 @@ describe("④ 扫库检测 · 收件人与内容", () => {
     await 建人("丁", "sales", 人["老上级"]); // 填的上级已停用（不在组织成员里）
     await prisma.entMember.update({ where: { userId: 人["丁"] }, data: { managerId: 人["老上级"] } }).catch(() => undefined);
     for (const k of ["乙", "丙", "丁"]) await 造查询(人[k], 天, 50, 50);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["上级"])).toHaveLength(1);
     expect(await 通知(人["管理员"])).toHaveLength(2); // 丙、丁
     expect((await 通知(人["上级"]))[0].title).toBe("扫库检测：乙 11-26 查询 50 次，撞上 50 次，撞号率 100%");
@@ -126,7 +128,7 @@ describe("④ 扫库检测 · 收件人与内容", () => {
   it("正文只有人名、日期、次数、撞号率，不带号码和客户名", async () => {
     await prisma.customer.create({ data: { name: "编的客户乙", phone: "13800138000", salesOwnerId: 人["丙"] } });
     await 造查询(人["乙"], 天, 62, 41);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     const n = (await 通知(人["上级"]))[0];
     expect(n.title).toBe("扫库检测：乙 11-26 查询 62 次，撞上 41 次，撞号率 66%");
     expect(`${n.title}${n.body}`).not.toMatch(/\d{11}|编的客户/);
@@ -136,7 +138,7 @@ describe("④ 扫库检测 · 收件人与内容", () => {
     await 造查询(人["乙"], 天, 50, 50);
     await 造查询(人["丙"], 天, 50, 50);
     await prisma.user.updateMany({ where: { id: { in: [人["乙"], 人["丙"]] } }, data: { active: false } });
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["上级"])).toHaveLength(1);
     expect((await 通知(人["上级"]))[0].title).toContain("乙");
     expect(await 通知(人["管理员"])).toHaveLength(1);
@@ -148,8 +150,8 @@ describe("④ 扫库检测 · 每天一条、开关", () => {
   it("连着两天触发各一条，同人同日只一条", async () => {
     await 造查询(人["乙"], 天, 50, 50);
     await 造查询(人["乙"], 次日, 70, 50);
-    await 钟上扫库检测(时(次日, "08:10"));
-    await 钟上扫库检测(时("2026-11-28", "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
+    await 钟上扫库检测(时("2026-11-28", "08:40"));
     await 钟上扫库检测(时("2026-11-28", "08:40"));
     const ns = await 通知(人["上级"]);
     expect(ns).toHaveLength(2);
@@ -161,14 +163,14 @@ describe("④ 扫库检测 · 每天一条、开关", () => {
     await 钟上扫库检测(时(次日, "00:10")); // 先扫进表
     expect(await 触发()).toHaveLength(1);
     await setSetting(扫库检测开关key, false);
-    expect(await 钟上扫库检测(时(次日, "08:10"))).toBeNull();
+    expect(await 钟上扫库检测(时(次日, "08:40"))).toBeNull();
     expect(await 通知(人["上级"])).toHaveLength(0);
     await prisma.entScanTrigger.deleteMany();
     await setSetting("entScan4ScanDay", "");
     expect(await 钟上扫库检测(时(次日, "00:20"))).toBeNull();
     expect(await 触发()).toHaveLength(0);
     await setSetting(扫库检测开关key, true);
-    await 钟上扫库检测(时(次日, "08:20"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["上级"])).toHaveLength(1);
   });
 
@@ -183,7 +185,7 @@ describe("④ 扫库检测 · 收件人边界与补发", () => {
     await 建人("戊", "sales");
     await prisma.entMember.update({ where: { userId: 人["戊"] }, data: { managerId: 人["戊"] } });
     await 造查询(人["戊"], 天, 50, 50);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["戊"])).toHaveLength(0);
     expect(await 通知(人["管理员"])).toHaveLength(1);
   });
@@ -192,7 +194,7 @@ describe("④ 扫库检测 · 收件人边界与补发", () => {
     await prisma.entMember.delete({ where: { userId: 人["管理员"] } });
     await 造查询(人["丙"], 天, 50, 50);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0].join(" ")).toContain(人["丙"]);
     expect(warn.mock.calls[0].join(" ")).toContain(天);
@@ -208,7 +210,7 @@ describe("④ 扫库检测 · 收件人边界与补发", () => {
     await notify([人["上级"]], { kind: "扫库检测", title: "x", body: "x", link: null, key: `扫库检测:${天}:${人["乙"]}` });
     await 等通知推完();
     expect(await 通知(人["上级"])).toHaveLength(1);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["上级"])).toHaveLength(1);
     expect((await prisma.entScanTrigger.findUnique({ where: { id: t.id } }))!.noticeAt).not.toBeNull();
   });
@@ -216,7 +218,7 @@ describe("④ 扫库检测 · 收件人边界与补发", () => {
   it("查询人本人是系统管理员且没上级 → 不发给自己，发其他系统管理员", async () => {
     await 建人("管理员2", "director");
     await 造查询(人["管理员"], 天, 50, 50);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(await 通知(人["管理员"])).toHaveLength(0);
     expect(await 通知(人["管理员2"])).toHaveLength(1);
   });
@@ -224,7 +226,7 @@ describe("④ 扫库检测 · 收件人边界与补发", () => {
   it("只有一位系统管理员且就是查询人本人 → 不发、warn", async () => {
     await 造查询(人["管理员"], 天, 50, 50);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    await 钟上扫库检测(时(次日, "08:10"));
+    await 钟上扫库检测(时(次日, "08:40"));
     expect(warn).toHaveBeenCalledTimes(1);
     expect(await prisma.entNotice.count({ where: { kind: "扫库检测" } })).toBe(0);
   });
