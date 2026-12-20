@@ -44,7 +44,7 @@ const 建订单 = async (负责人: string, 结算: number | null = 200000) =>
   (await prisma.project.create({
     data: {
       name: "订单项目", customerId: (await prisma.customer.findFirstOrThrow()).id, ownerId: 负责人, creatorId: 负责人, phase: "订单", node: "生产备货", amount: 0,
-      ...(结算 == null ? {} : { settleAmount: 结算, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: new Date(Date.now() - 3_600_000) }),
+      ...(结算 == null ? {} : { settleAmount: 结算, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: new Date(0) }),
     },
   })).id;
 
