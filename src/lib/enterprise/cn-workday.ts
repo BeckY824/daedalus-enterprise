@@ -228,6 +228,13 @@ export function 是工作日(日: string): boolean {
   return 周 !== 0 && 周 !== 6;
 }
 
+/** 是不是「放假日」：国家放假区间或公司自定放假（调休上班、公司补班不算）。放假区间里的周六日算节假日、不算周末（E-1144 第 7 条） */
+export function 是放假日(日: string): boolean {
+  if (公司放假.has(日)) return true;
+  if (公司补班.has(日)) return false;
+  return 展开.get(+日.slice(0, 4))?.放假.has(日) ?? false;
+}
+
 /** 这一天的下一天（YYYY-MM-DD） */
 export const 下一天 = (日: string): string => 日串(日数(日) + 天);
 /** 这一天的前一天（YYYY-MM-DD） */

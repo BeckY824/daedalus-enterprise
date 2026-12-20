@@ -188,6 +188,10 @@ const 派生: Record<string, Record<string, string>> = {
     usage: "这次搜了几次、读了几页等用量摘要，系统记",
   },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
+  // 按人停表（T-0423 前半）：服务端读写函数在 lib/enterprise/stop-clock-settings.ts，界面和 server action 是后半，补上后挪进「可写」
+  EntReceiveLeave: { userId: "请假的人：本人改自己的，服务端函数按操作人定，不让人填", startDay: "请假开始日（北京日），后半界面的日期选择写入；现只有服务端函数", endDay: "请假结束日（北京日），同上" },
+  EntReceiveDay: { userId: "点亮 / 点灭的人，按操作人定", day: "点亮 / 点灭的那一天（北京日），后半界面的日历点选写入；现只有服务端函数", receive: "点亮 = true、点灭 = false，同上" },
+  EntReceiveVersion: { userId: "哪个人的设置版本，服务端按操作人定", effectiveAt: "这份设置从哪一刻起生效，服务端取改设置那一刻", snapshot: "那一刻的开关 + 请假 + 按天例外快照，服务端算，不让人填" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
   EntLeadAssign: {
     fromUserId: "分之前线索在谁名下，分配时从线索上抄过来",

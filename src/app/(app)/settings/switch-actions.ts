@@ -35,6 +35,7 @@ import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/c
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
+import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
@@ -72,6 +73,7 @@ export type 开关现状 = {
   /** 字段权限表有没有改过一格（没改过 = 开着也不限） */
   /** 直写库里开着、但授权层没含这项（实际不起作用） */
   粘贴直写授权未含: boolean;
+  接收日历授权未含: boolean;
   字段权限表改过: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
@@ -122,6 +124,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     ...Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 能力库值)])),
     // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
     paste_direct_write: 新功能开着(直写功能键),
+    receive_calendar: 接收日历开着(), // 同直写：按授权实际生效显示
     market_judge: 市场判,
     pool_by_line: 公海线,
     create_roles: 新建限角色,
@@ -153,6 +156,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     节点推进: { 范围: 组织规则.节点推进.范围 === "新建" ? "新建" : "全部", 必填进程数: Object.keys(组织规则.节点推进.必填).length },
     超时回收: { 内贸进程数: Object.keys(组织规则.超时回收.节点天数).length, 外贸进程数: Object.keys(组织规则.超时回收.外贸节点天数 ?? {}).length, 起算日: 组织规则.超时回收.起算日 },
     粘贴直写授权未含: 粘贴开关值of("paste_direct_write", 能力库值) && !新功能开着(直写功能键),
+    接收日历授权未含: 粘贴开关值of("receive_calendar", 能力库值) && !接收日历开着(),
     字段权限表改过: Object.values(字段表).some((行) => Object.keys(行 ?? {}).length > 0),
     飞书: { 推送凭据齐了: !!推送?.配了应用, 通讯录凭据齐了: !!飞书源?.凭据.齐了, 通讯录间隔分钟: 飞书源?.间隔分钟 ?? 60 },
     录音: {

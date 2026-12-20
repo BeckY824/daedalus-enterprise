@@ -3,12 +3,15 @@
 import { useState } from "react";
 import { Switch } from "antd";
 import { 改我的接收设置 } from "./actions";
+import ReceiveCalendar from "./ReceiveCalendar";
 
 /**
  * 接收设置·本人开关（E-1141 / T-0222，放在设置里、不放首页）：只有能接收线索的人有这一块。
  * 改一个存一个（开关即存）；存不上就拨回去并写原因。管理员暂停（回收次数满）时本人开着也不接收，这里写明，本人改不了。
  */
-export default function ReceiveBlock({ 初值 }: { 初值: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } }) {
+/** 档：按人停表总开关开着才有；付费 = 接收日历等付费项（receive-calendar）开着。没有 档 = 总开关没开，界面和原来一样 */
+export type 接收档 = { 付费: boolean; 今天: string };
+export default function ReceiveBlock({ 初值, 档 = null }: { 初值: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean }; 档?: 接收档 | null }) {
   const [值, set值] = useState({ 接收: 初值.接收, 周末假日接收: 初值.周末假日接收 });
   const [忙, set忙] = useState(false);
   const [错, set错] = useState<string | null>(null);
@@ -36,10 +39,11 @@ export default function ReceiveBlock({ 初值 }: { 初值: { 接收: boolean; �
         <span>接收新线索</span>
         <Switch data-set-id="profile.receive" data-testid="receive-main" checked={值.接收} disabled={忙} onChange={(v) => 拨({ 接收: v })} aria-label="接收新线索" />
       </div>
-      <div className={值.接收 ? "receive-row" : "receive-row receive-row-off"}>
+      {档?.付费 && 值.接收 && <ReceiveCalendar 今天={档.今天} />}
+      {!档 && <div className={值.接收 ? "receive-row" : "receive-row receive-row-off"}>
         <span>周末、节假日也接收</span>
         <Switch className={值.接收 ? undefined : "receive-weekend-sw-off"} data-set-id="profile.receive_weekend" data-testid="receive-weekend" checked={值.周末假日接收} disabled={忙 || !值.接收} onChange={(v) => 拨({ 周末假日接收: v })} aria-label="周末、节假日也接收" />
-      </div>
+      </div>}
       {错 && <div role="alert" data-testid="receive-error" className="receive-error">{错}</div>}
     </div>
   );
