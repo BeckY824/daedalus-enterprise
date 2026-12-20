@@ -23,6 +23,7 @@ import type { PrismaClient, Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { beijingDay, beijingWallIso } from "@/lib/business-clock";
 import { 在推项目条件 } from "@/lib/project/active";
+import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 企业版 } from "./switch";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
@@ -250,6 +251,7 @@ export async function 读快照(db: Tx | 库, A: 客户行, B: 客户行): Promi
     : [[], []];
   const 客户: 快照["客户"] = {};
   for (const c of [A, B]) 客户[c.id] = { 名: 名(c), 负责人: c.salesOwnerId ?? "", 无效: !!c.poolInvalidAt, 状态: c.custStatus ?? null };
+  const 隐 = 隐底价开着();
   const 项目: 快照["项目"] = {};
   for (const p of 项目们) {
     const 笔 = 回款们.filter((x) => x.projectId === p.id);
@@ -260,7 +262,8 @@ export async function 读快照(db: Tx | 库, A: 客户行, B: 客户行): Promi
       客户: p.customerId, 名: p.name, 负责人: p.ownerId ?? "", 阶段: p.phase, 节点: p.node, 结局: p.result ?? null,
       回款: 笔.length ? `${笔.length} 笔 ${[...合计].map(([币, n]) => `${币} ${钱(n)}`).join(" + ")}` : "无",
       回款键: 笔.map((x) => `${x.id}:${x.currency}:${钱(x.amount)}:${x.paidAt.toISOString()}`).join("|"),
-      提成: !提 ? "无" : 提.fixedAt ? `已固定 ${钱(提.fixedTotal ?? 0)}` : 提.basePrice !== null ? `底价 ${钱(提.basePrice)}，未固定` : "未固定",
+      // 隐藏结算底价开着（T-0497）：底价不给人看，申请里的提成一栏也不带底价数（只写未固定）
+      提成: !提 ? "无" : 提.fixedAt ? `已固定 ${钱(提.fixedTotal ?? 0)}` : 提.basePrice !== null && !隐 ? `底价 ${钱(提.basePrice)}，未固定` : "未固定",
       提成键: 提 ? `${提.basePrice ?? ""}:${提.fixedAt?.toISOString() ?? ""}:${提.fixedTotal ?? ""}` : "",
       无效: 判无效(p.entLeadVerify),
     };

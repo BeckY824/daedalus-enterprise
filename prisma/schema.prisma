@@ -1922,6 +1922,12 @@ model EntCommission {
   fixedRateBase    Float?
   fixedRatePremium Float?
   fixedTotal       Float?
+  /// 固定时按哪个口径（T-0497，每人选结算口径）：null = 结算底价（现状，老数据都是 null）；"结算金额" = 成交金额 × fixedRateAmount，不用底价
+  fixedMode        String?
+  /// 结算金额口径固定时的结算金额比例（百分数，5 = 5%）；底价口径 null
+  fixedRateAmount  Float?
+  /// 结算金额口径固定时的成交币种（底价口径看 basePriceCurrency）；底价口径 null
+  fixedCurrency    String?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }
