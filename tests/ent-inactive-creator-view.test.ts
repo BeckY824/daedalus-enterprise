@@ -71,6 +71,8 @@ const 销售C = "t565_xsc";
 const 总监 = "t565_zj"; // 市管的上级（也是市场管理）：隔级，不该看到停用者建的
 const 市管兼 = "t565_sgj"; // 市场管理 + 销售管理（兼，不是市场视角）：停用直属下级建的项目走「能看项目」放行，补痕的各入口在他身上才测得出
 const 渠运乙 = "t565_qy3"; // 市管兼的直属下级，后来停用
+const 纯销管 = "t565_psm"; // 销售管理（不兼市场管理）
+const 销售乙 = "t565_xsy"; // 纯销管的直属下级，后来停用
 const 批量数 = 2100; // 超过原来名单上限 2000 条
 
 const 号甲 = "13911110001";
@@ -95,6 +97,9 @@ let P兼交甲: string; // 同 P兼甲，已交付（售后计划链接用）
 let P兼交乙: string; // 同 P兼乙，已交付
 let 客兼甲: string; // 同级销售建、销售A 负责的客户（市管兼看不到客户，只能靠项目）
 let 客兼乙: string;
+let 客兼丙: string; // 渠运乙建、销售A 负责、没交接（市管兼看得到）
+let 客兼丁: string; // 渠运乙建、已离职交接给销售C（看不到）
+let 客销甲: string; // 销售乙（纯销管的停用下属）建、销售A 负责：纯销管看不到
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -109,8 +114,8 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
 
-  for (const id of [总监, 市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C, 市管兼, 渠运乙]) {
-    await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 渠运 && id !== 渠运乙 } });
+  for (const id of [总监, 市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C, 市管兼, 渠运乙, 纯销管, 销售乙]) {
+    await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 渠运 && id !== 渠运乙 && id !== 销售乙 } });
   }
   const 市场部 = (await raw.entDept.create({ data: { name: "市场部" } })).id;
   await raw.entMember.createMany({
@@ -122,6 +127,8 @@ beforeAll(async () => {
       { userId: 渠运在, bizRole: "channel_ops", deptId: 市场部, managerId: 市管 },
       { userId: 市管兼, bizRole: "marketing_mgr,sales_mgr", deptId: 市场部 },
       { userId: 渠运乙, bizRole: "channel_ops", deptId: 市场部, managerId: 市管兼 },
+      { userId: 纯销管, bizRole: "sales_mgr", deptId: 市场部 },
+      { userId: 销售乙, bizRole: "sales", deptId: 市场部, managerId: 纯销管 },
       { userId: 同级销售, bizRole: "sales" },
       { userId: 销售A, bizRole: "sales" },
       { userId: 销售C, bizRole: "sales" },
@@ -166,6 +173,11 @@ beforeAll(async () => {
   P兼交乙 = await 建兼("P-兼交乙", 客兼乙, 销售C, "成功交付");
   for (const [id, to] of [[P兼乙, 销售C], [P兼交乙, 销售C]] as const) await raw.projectNodeLog.create({ data: { projectId: id, userId: 市管兼, kind: "transfer", fromOwnerId: 渠运乙, toOwnerId: to, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
   for (const id of [P兼甲, P兼乙]) await raw.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 销售A, userName: 销售A, summary: "补画像", detail: JSON.stringify({ 画像: { 号: crypto.randomUUID(), 项目: id, 写入: [{ 键: 项目画像项[0].键, 旧: ["旧"], 新: ["新"] }] } }) } });
+  客兼丙 = await 建客("客户兼丙", "13911110023", 销售A, 渠运乙);
+  客兼丁 = await 建客("客户兼丁", "13911110024", 销售C, 渠运乙);
+  await raw.customerOwnerLog.create({ data: { customerId: 客兼丁, userId: 市管兼, kind: "deactivate", fromOwnerId: 渠运乙, toOwnerId: 销售C } });
+  客销甲 = await 建客("客户销甲", "13911110025", 销售A, 销售乙);
+  await raw.project.create({ data: { name: "P-销甲", customerId: 客销甲, ownerId: 销售A, creatorId: 销售乙, phase: "商机", node: "需求确认" } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -398,5 +410,26 @@ describe("T-0565 审后可改 a：补交接痕的各入口，交接走的不放�
     expect(能看项目({ id: 销售A }, 行, org)).toBe(true); // 负责人本人，不带痕也放行
     const 丙 = 带已加入(await raw.project.findFirstOrThrow({ where: { name: "P-丙" }, select: 权限项目选 })) as never as Parameters<typeof 能看项目>[1];
     expect(能看项目({ id: 市管 }, 丙, org)).toBe(true); // 在职直属下级建的，不带痕也放行
+  });
+});
+
+describe("T-0565 续：兼销售管理的市场管理，数据层（客户列表 / 项目列表 / 全局搜）取两种身份并集，看得到停用直属下级建的未交接客户 / 项目，只读", () => {
+  const 兼名 = (names: string[]) => names.filter((n) => /兼/.test(n));
+  it("兼销管的市管：客户列表、项目列表、号码搜、全局搜看得到未交接的；交接走的看不到", async () => {
+    expect(兼名(await 看客户名(市管兼))).toEqual(["客户兼丙", "客户兼甲"]);
+    expect(兼名(await 看项目名(市管兼))).toEqual(["P-兼交甲", "P-兼甲"]);
+    expect(await 搜号(市管兼, "13911110023")).toEqual(["客户兼丙"]);
+    expect(await 搜号(市管兼, "13911110024")).toEqual([]);
+    expect(await 搜号(市管兼, "13911110022")).toEqual([]);
+    expect((await 作为(市管兼, () => 全局搜索("13911110023"))).客户.map((x) => x.name)).toContain("客户兼丙");
+    expect((await 作为(市管兼, () => 全局搜索("13911110024"))).客户.map((x) => x.name)).not.toContain("客户兼丁");
+  });
+  it("只读：兼销管的市管改不了这些客户", async () => {
+    expect((await 作为(市管兼, () => patchCustomer(客兼丙, "major", "新"))).ok).toBe(false);
+  });
+  it("纯销售管理（不兼市场管理）看不到停用下属建的、别人负责的客户 / 项目", async () => {
+    expect(await 搜号(纯销管, "13911110025")).toEqual([]);
+    expect((await 看客户名(纯销管)).includes("客户销甲")).toBe(false);
+    expect((await 看项目名(纯销管)).includes("P-销甲")).toBe(false);
   });
 });
