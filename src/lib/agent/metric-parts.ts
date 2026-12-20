@@ -9,6 +9,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
+import { 项目不在公海 } from "../project/pool-cond";
 import { 未删条件 } from "../enterprise/soft-delete-core";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
@@ -133,7 +134,7 @@ export async function 看不到业绩的人(spec: QuerySpec, 指定名?: string)
   if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return {};
   if (spec.groupBy && spec.groupBy !== "sales") return {};
   // 两边同一口径：未删（含共享确认借的软删）、订单阶段、不在公海；「全部」不走带范围客户端，所以未删条件在这里显式并上
-  const 条 = { where: { phase: "订单", pooledAt: null, ...未删条件("Project") }, select: { ownerId: true }, distinct: ["ownerId" as const] };
+  const 条 = { where: { phase: "订单", ...项目不在公海, ...未删条件("Project") }, select: { ownerId: true }, distinct: ["ownerId" as const] };
   const [全, 看] = await Promise.all([defaultClient.project.findMany(条), prisma.project.findMany(条)]);
   const 见 = new Set(看.map((p) => p.ownerId));
   if (!全.some((p) => !见.has(p.ownerId))) return {};
