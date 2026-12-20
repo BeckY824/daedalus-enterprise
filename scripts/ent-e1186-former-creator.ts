@@ -29,8 +29,8 @@
  * 撤销退出码（E-1194 审后）：有写后被改跳过的、留着的账号、批号不连续、回滚文件条数少于写入总数（summary.json，写一批更新一次）任一件 → 退出码 1，写明还剩几条；整表摘要不一致只提示。
  *
  * 用法（代码副本根目录）：
- *   npx tsx scripts/ent-e1186-former-creator.ts <crm.db> --basis E-1184 --操作人 <userId> [--dry-run] [--名单 <csv>] [--明细 <csv>]
- *   CONFIRM=yes npx tsx scripts/ent-e1186-former-creator.ts <crm.db> --write --expect-accounts N --expect-attach M --backup-dir <目录> --回滚目录 <目录> --basis E-1184 --操作人 <userId>
+ *   npx tsx scripts/ent-e1186-former-creator.ts <crm.db> --basis E-1184 --操作人 <userId> [--dry-run] --ids-out <清单.json> [--名单 <csv>] [--明细 <csv>]
+ *   CONFIRM=yes npx tsx scripts/ent-e1186-former-creator.ts <crm.db> --write --expect-accounts N --expect-attach M --backup-dir <目录> --回滚目录 <目录> --ids-from <空跑的清单.json> --basis E-1184 --操作人 <userId>
  *   CONFIRM=yes npx tsx scripts/ent-e1186-former-creator.ts <crm.db> --undo <批次号> --回滚目录 <目录> --basis E-1184 --操作人 <userId> [--只看]
  * 服务器上（没有 tsx）：npx esbuild scripts/ent-e1186-former-creator.ts --bundle --platform=node --format=cjs --target=node22 --outfile=<目录>/e1186.cjs
  * 测试时钟：E1186_NOW=<毫秒>。
@@ -40,11 +40,12 @@ import { createHash, randomBytes } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, writeFileSync, writeSync } from "node:fs";
 import path from "node:path";
 import * as 前缀件 from "./ent-batch-audit-prefix";
+import * as 差分件 from "./ent-batch-dry-diff";
 
 const 脚本 = "ent-e1186-former-creator.ts";
 const 件名 = "E-1186 离职创建人停用账号回挂";
 const 开关 = ["--dry-run", "--write", "--只看"];
-const 带值 = ["--basis", "--操作人", "--expect-accounts", "--expect-attach", "--backup-dir", "--回滚目录", "--批大小", "--undo", "--名单", "--明细", "--裁决", "--核准名单", "--续写"];
+const 带值 = ["--basis", "--操作人", "--expect-accounts", "--expect-attach", "--backup-dir", "--回滚目录", "--批大小", "--undo", "--名单", "--明细", "--裁决", "--核准名单", "--续写", "--ids-out", "--ids-from"];
 前缀件.核参数(process.argv.slice(2), 开关, 带值);
 const argv = process.argv.slice(2);
 const 取 = (k: string) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : undefined; };
@@ -84,6 +85,10 @@ for (const 项 of (取("--裁决") ?? "").split(",").filter(Boolean)) {
 }
 const 依据号 = 前缀件.取依据(argv);
 const 操作人id = 前缀件.取操作人(argv);
+// T-0581：空跑落「将回挂的客户 ID」清单；真写（非续写）带 --ids-from 比对，不一致一行不写（续写只剩一部分，不比）
+const 清单出 = !写 && !撤销批 ? 差分件.取清单路径(argv, "--ids-out") : undefined;
+const 清单入 = 写 && !续写批 ? 差分件.取清单路径(argv, "--ids-from") : undefined;
+if (续写批 && argv.includes("--ids-from")) console.log("续写不比清单：--ids-from 已忽略（续写只剩一部分，和整份空跑清单对不上；续写的数靠 --expect-* 与已写数核）");
 
 const 打开 = DatabaseSync as unknown as new (路径: string, 选项: { readOnly: boolean }) => DatabaseSync;
 const db = new 打开(库路径, { readOnly: !(写 || (撤销批 && !只看)) });
@@ -347,6 +352,10 @@ function 算计划(): 计划 {
 说(`# ${件名} · ${写 ? "写" : "空跑（只读）"} · 北京 ${北京(现在)} · 操作人 ${OP!.name}（执行：${前缀件.执行}）· 依据 ${依据号}${写 ? ` · 批次 ${批次}` : ""}`);
 if (!管理员) 说("提示：库里没有邮箱 admin 的共用管理员账号，乙类（68 口径）按 0 算");
 let P = 算计划();
+if (清单出) {
+  const 清单 = 差分件.写ID清单(清单出, { 脚本: "ent-e1186-former-creator.ts", 批次, 依据: 依据号, 生成于: 现在 }, P.回挂.map((x) => x.客户));
+  说(`将回挂的客户 ID 清单（${清单.条数} 条）已写到 ${清单出}；真写时带 --ids-from 它`);
+}
 const 数 = (类: "甲" | "乙") => P.回挂.filter((x) => x.类 === 类).length;
 
 let 末尾退出码 = 0;
@@ -392,6 +401,9 @@ if (写) {
   const 总账号 = 已有新建账号 + P.新账号.size, 总挂 = 已挂前 + P.回挂.length;
   if (String(总账号) !== 取("--expect-accounts") || String(总挂) !== 取("--expect-attach")) {
     停(`--expect（新建账号 ${取("--expect-accounts")} / 回挂 ${取("--expect-attach")}）和算出来的（新建账号 ${总账号}${续写批 ? `，其中已建 ${已有新建账号}` : ""} / 回挂 ${总挂}${续写批 ? `，其中已挂 ${已挂前}` : ""}）不一致（空跑之后库又变了？）一行不写。${续写批 ? "" : "要是上次写到一半被中断：用上次打印的批次号加 --续写 <批次号>；上次提示「建账号那一笔没提交、什么都没写」的才是不带 --续写 重跑"}`);
+  }
+  if (清单入) {
+    try { 差分件.核对清单或抛(清单入, "ent-e1186-former-creator.ts", P.回挂.map((x) => x.客户)); } catch (e) { 停(`${(e as Error).message}。一行不写`); }
   }
   if (P.同名真人.length > 0) 停(`有 ${P.同名真人.length} 条创建人姓名对上库里已有的真人账号，要先定口径，一行不写`);
   // 核都过了，才动文件：作废的回滚文件改名留着（不删），排查时还能看

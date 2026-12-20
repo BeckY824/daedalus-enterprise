@@ -13,8 +13,8 @@
  *     回滚：npx tsx scripts/ent-e1157-owner-fix.ts --rollback <回滚文件> --basis E-1157 --操作人 <userId> --apply
  *
  * 用法（代码副本根目录，CRM_ENTERPRISE=1，DATABASE_URL 指向要处理的库）：
- *   npx tsx scripts/ent-e1157-owner-fix.ts <确认表.xlsx|csv> [<第二份>…] --basis E-1157 --操作人 <userId> [--dry-run]     默认空跑，只出计数与校验，一行不写
- *   CONFIRM=yes npx tsx scripts/ent-e1157-owner-fix.ts <确认表…> --basis E-1157 --操作人 <userId> --apply [--订单终止记=丢单|异常状态] [--订单退公海=允许] [--回滚文件目录 <目录>]
+ *   npx tsx scripts/ent-e1157-owner-fix.ts <确认表.xlsx|csv> [<第二份>…] --basis E-1157 --操作人 <userId> --ids-out <清单.json> [--dry-run]     默认空跑，只出计数与校验，一行不写
+ *   CONFIRM=yes npx tsx scripts/ent-e1157-owner-fix.ts <确认表…> --basis E-1157 --操作人 <userId> --ids-from <空跑的清单.json> --apply [--订单终止记=丢单|异常状态] [--订单退公海=允许] [--回滚文件目录 <目录>]
  * 订单阶段默认拒绝（业务负责人可能改口径：订单阶段只给 ②，或 ④ 记异常状态而非丢单）：
  *   ④ 无效结束 订单阶段：不给 --订单终止记 就是校验错「订单阶段此去向待业务负责人确认」；给了按所选写结局（原因固定「无效结束」）；
  *   ③ 退回公海 订单阶段：不给 --订单退公海=允许 同样校验错；给了也只放客户名下不止这一个项目的（客户只有这一个订单项目时整位客户会进客户公海，校验报错）。
@@ -31,9 +31,10 @@ import { 读xlsx } from "@/lib/import/xlsx";
 import { 读csv, 读确认行, 校验, 执行, 回滚, 拍计划, 订单终止记法们, type 确认行, type 校验错, type 订单终止记法 } from "@/lib/enterprise/owner-fix-e1157";
 import type { 表快照, 改动 } from "@/lib/enterprise/owner-fix-snap";
 import * as 前缀件 from "./ent-batch-audit-prefix";
+import * as 差分件 from "./ent-batch-dry-diff";
 
 const 开关 = ["--dry-run", "--apply", "--强制回滚"];
-const 带值 = ["--basis", "--操作人", "--回滚文件目录", "--rollback", "--订单终止记", "--订单退公海", "--异常类别"];
+const 带值 = ["--basis", "--操作人", "--回滚文件目录", "--rollback", "--订单终止记", "--订单退公海", "--异常类别", "--ids-out", "--ids-from"];
 // --k=v 拆成 --k v
 const argv = process.argv.slice(2).flatMap((a) => (a.startsWith("--") && a.includes("=") ? [a.slice(0, a.indexOf("=")), a.slice(a.indexOf("=") + 1)] : [a]));
 
@@ -57,6 +58,9 @@ async function main() {
   const 异常类别 = 取("--异常类别") ?? null;
   if (终止记 === "异常状态" && !异常类别) { console.error("--订单终止记=异常状态 要同时给 --异常类别=<类别 id>"); process.exit(2); }
   if (!回滚文件 && !文件们.length) { console.error("用法：<确认表…> --basis E-1157 --操作人 <userId> [--apply]"); process.exit(2); }
+  // T-0581：空跑落「将处理的项目 ID」清单（--ids-out），--apply 带 --ids-from 比对；回滚不用
+  const 清单出 = !回滚文件 && !写 ? 差分件.取清单路径(argv, "--ids-out") : undefined;
+  const 清单入 = !回滚文件 && 写 ? 差分件.取清单路径(argv, "--ids-from") : undefined;
   const u = await prisma.user.findUnique({ where: { id: 操作人id }, select: { id: true, name: true, role: true } });
   if (!u) { console.error(`找不到操作人「${操作人id}」（--操作人 要填账号的 userId）`); process.exit(2); }
   const 批次 = `e1157-${new Date().toISOString().replace(/\D/g, "").slice(0, 14)}-${randomBytes(3).toString("hex")}`;
@@ -88,8 +92,13 @@ async function main() {
   for (const [k, n] of [...数].sort()) console.log(`${k}\t${n}`);
   console.log(`涉及客户 ${new Set(v.计划.map((x) => x.客户)).size} 位；其中客户在别的销售名下、只改项目不改客户 ${v.只改项目的客户.length} 位；订单阶段 ③④ ${v.计划.filter((x) => x.阶段 === "订单" && (x.去向 === "退回公海" || x.去向 === "无效结束")).length} 条（默认拒绝，要 --订单退公海=允许 / --订单终止记）`);
   for (const e of 错.slice(0, 200)) console.log(`错\t行${e.行号 ?? "—"}\t${e.项}\t${e.话}`);
+  if (清单出) {
+    const 清单 = 差分件.写ID清单(清单出, { 脚本: "ent-e1157-owner-fix.ts", 批次, 依据, 生成于: Date.now() }, v.计划.map((x) => x.项目));
+    console.log(`将处理的项目 ID 清单（${清单.条数} 条）已写到 ${清单出}；--apply 时带 --ids-from 它`);
+  }
   if (!写) { console.log(错.length ? "空跑结束：有校验错，修好再来（一行没写）" : "空跑结束，一行没写"); process.exitCode = 错.length ? 1 : 0; return; }
   if (错.length) { console.log("停：校验有错，整批不写"); process.exit(1); }
+  try { 差分件.核对清单或抛(清单入!, "ent-e1157-owner-fix.ts", v.计划.map((x) => x.项目)); } catch (e) { console.log(`停：${(e as Error).message}。一行没写`); process.exit(1); }
   // 写前快照先落盘，再整批原子写入；事务提交前补进「增 / 删 / 改了哪些行」
   const 目录 = 取("--回滚文件目录") ?? ".";
   mkdirSync(目录, { recursive: true });

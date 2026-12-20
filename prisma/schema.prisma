@@ -286,6 +286,9 @@ model Customer {
   @@index([referrerCustomerId, deletedAt, createdAt])
   /// 记录页窄名单不限定的人「最近 50 位」（迁移 143）：裸 SQL 顺它倒着走、凑够 50 位就停。不能 deletedAt 打头（会把搜索、id IN、按负责人筛带歪，见迁移 138 的注）
   @@index([lastFollowAt, createdAt, id])
+  /// 疑似重复名键缓存的指纹 max(updatedAt) 和增量 updatedAt >= ?（迁移 20261220100000，1220A T-0453）：没有它每次进客户详情都整表扫一遍（正式库副本 8.6 万客户 指纹 18 → 12 ms、增量 6 → 0 ms），记跟进 / 改客户后增量那句又扫一遍。
+  /// 不建 (deletedAt, name)：带统计表的正式库会优先挑它，拖慢别的 deletedAt IS NULL 查询（见 tests/ent-1220a-tailfast-plan.test.ts）
+  @@index([updatedAt])
 }
 
 /// 签约记录。同一学员可多次签约（续费、补课），便于按月/季/年复盘
