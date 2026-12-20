@@ -21,7 +21,7 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 可标已开票键, 读组织于 } from "@/lib/enterprise/org";
+import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 北京日, 北京日期, 北京时刻 } from "./helpers/beijing-date";
@@ -33,7 +33,7 @@ const add = (day: string, n: number): string => 北京日(new Date(北京时刻(
 let FRI = 北京日期(-6);
 while (new Date(北京时刻(FRI).getTime() + 8 * 3600000).getUTCDay() !== 5) FRI = add(FRI, -1);
 const 此刻 = (): Date => 北京时刻(`${FRI} 12:00`);
-let 销售: 人, 销管: 人, 财务: 人, 管: 人, 外人: 人;
+let 销售: 人, 财务: 人, 管: 人;
 let 项目id = "";
 const 造人 = async (key: string, name: string, role: string, bizRole: string | null): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
@@ -53,8 +53,6 @@ beforeEach(async () => {
   vi.setSystemTime(此刻());
   管 = await 造人("dir", "测试管", "ADMIN", "director");
   销售 = await 造人("s1", "测试销售甲", "SALES", "sales");
-  外人 = await 造人("s2", "测试销售乙", "SALES", "sales");
-  销管 = await 造人("sm", "测试销管", "MANAGER", "sales_mgr");
   财务 = await 造人("fin", "测试财务甲", "SALES", "admin");
   开票列表财务.add(财务.id);
   await setSetting("business", { projectMode: true });
