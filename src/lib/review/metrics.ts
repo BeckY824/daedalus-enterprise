@@ -716,7 +716,7 @@ export function 问数据签约(
 
 /**
  * 不按项目的数据页（ReportsView）签约额：已经按选定币种滤过、签约日不晚于现在的合同，金额相加。
- * 同 overview/data.ts 加载复盘 的 total。个人 / 团队只是合同归在谁头上，加法一样。
+ * 同 overview/data.ts 加载复盘 的 total；amount 必须是 money-db 签约金额() 映射值，不传 Contract.amount 裸值。个人 / 团队只是合同归在谁头上，加法一样。
  */
 export function 合同签约额(笔们: readonly { amount: number }[]): { 笔数: number; 金额: number } {
   return { 笔数: 笔们.length, 金额: 笔们.reduce((s, c) => s + c.amount, 0) };

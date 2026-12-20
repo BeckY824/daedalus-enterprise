@@ -1,6 +1,6 @@
 import { prisma } from "./prisma";
 import { 合并合计, type 币种合计 } from "./currency";
-import { 签约合计 } from "./money-db";
+import { 签约合计, 签约金额 } from "./money-db";
 
 /**
  * 推荐归属计算。
@@ -143,7 +143,7 @@ export function 渠道汇总(
     const 桶 = c.channelId ? out[c.channelId] : undefined;
     if (!桶) continue;
     桶.chainCustomers += 1;
-    桶.chainAmount += c.contracts.reduce((s, ct) => s + ct.amount, 0);
+    桶.chainAmount += c.contracts.reduce((s, ct) => s + 签约金额(ct), 0);
     // 显示用按币种分开（2026-10-03，不换汇）；chainAmount 那个数只剩排序和「有没有」用
     桶.chainMoney = 合并合计(桶.chainMoney, 签约合计(c.contracts));
     if (!c.referrerCustomerId) 桶.directCustomers += 1;

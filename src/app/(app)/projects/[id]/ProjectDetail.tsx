@@ -11,7 +11,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { CommentOutlined, DownOutlined, EditOutlined, MoreOutlined, RightOutlined, SearchOutlined, ThunderboltOutlined } from "@ant-design/icons";
-import { Alert, Button, Card, Checkbox, Dropdown, Input, Menu, Modal, Popover, Progress, Segmented, Select, Space, Tag, Timeline, Tooltip, type MenuProps, type PopoverProps } from "antd";
+import { Alert, App, Button, Card, Checkbox, Dropdown, Input, Menu, Modal, Popover, Progress, Segmented, Select, Space, Tag, Timeline, Tooltip, type MenuProps, type PopoverProps } from "antd";
 import { 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import DatePicker from "@/components/BusinessDatePicker";
@@ -124,6 +124,7 @@ import { 词们, 对得上, 沟通字段, 卡点字段, 沟通来源, 能隐藏�
 import type { 回款 } from "@/lib/project/payment-db";
 import ProjectRelate from "./ProjectRelate";
 import { useFormDraft, 草稿范围 } from "@/components/FormDraft";
+import { 问放弃 } from "@/lib/discard-ask";
 import { 有字 } from "@/lib/form-draft";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
@@ -3031,6 +3032,15 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       if (typeof v.原话 === "string") set原话(v.原话);
     },
   });
+  const { modal } = App.useApp();
+  const 没填 = !content.trim() && !下一步文字.trim() && !原话.trim() && (卡点类型 === "暂无卡点" || !卡点原因.length) && !附件们.length;
+  const 问着 = useRef(false);
+  const 要关 = () => {
+    if (问着.current) return;
+    if (没填) { 稿.丢掉(); 关(); return; }
+    问着.current = true;
+    问放弃({ modal, 留草稿: true, 放弃: () => { 稿.丢掉(); 关(); }, 留着: 关, 结束: () => { 问着.current = false; } });
+  };
   useAnyEditClears([type, method, 选的发起, occurredAt, content, 下一步文字, 下一步时间, 下次回访, 卡点类型, 卡点影响, 卡点原因, 附件们.length], () => set交错((e) => (改格不收(e) ? e : null)));
   /*
     设计语言 D4 · M7-b（D03）：「保存」一直能点；点了还缺的在各自格子下面报红、焦点跳到第一处（原来「记下」灰着、原因是右下一行小灰字）。
@@ -3137,9 +3147,9 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
         </div>
       )}
       // 写了字就别让点到框外把草稿关掉（10-29 实点：点日历时手一偏，整段没了）
-      mask={{ closable: !content.trim() && !下一步文字.trim() && !原话.trim() && (卡点类型 === "暂无卡点" || !卡点原因.length) && !附件们.length }}
-      // 点了取消 / Esc / X：人明说不要了，草稿一起删
-      onCancel={() => { 稿.丢掉(); 关(); }}
+      mask={{ closable: 没填 }}
+      // T-0628：点取消 / Esc / X：写过东西先问一句（放弃 / 留着草稿，先关掉 / 继续填，和客户页记沟通、新建待办同一问）；没写内容直接关
+      onCancel={要关}
       onOk={() => void 交()}
     >
       {稿.提示}
