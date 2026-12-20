@@ -34,7 +34,7 @@ export async function 读组织于(db: 库): Promise<组织> {
   const users = await db.user.findMany({ select: { id: true, role: true, active: true, title: true } });
   const members = await db.entMember.findMany();
   const depts = await db.entDept.findMany({ select: { id: true, name: true, parentId: true, sort: true } });
-  const 接任们 = 要读接任表(users, members) ? (await db.entPostHandover?.findMany({ select: { fromUserId: true, toUserId: true } })) ?? [] : [];
+  const 接任们 = 要读接任表(users, members) ? (await db.entPostHandover?.findMany({ select: { fromUserId: true, toUserId: true, snapshot: true } })) ?? [] : [];
   const 设 = async (key: string) => (await db.setting.findUnique({ where: { key }, select: { value: true } }))?.value ?? null;
   const org = 填组织设置(建组织(users, members, depts, 接任们), await 设(回收站副手键), await 设(只看某人键), await 设(系统管理员标记键), await 设(无主线索复核人键), await 设(可标已开票键));
   org.线索分配开着 = 开关值开着(await 设(规则.线索分配.key));
@@ -55,7 +55,7 @@ async function 现读组织(): Promise<组织> {
     prisma.setting.findMany({ where: { key: { in: [回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 规则.线索分配.key, 新建限角色开关key, 教练范围开关key, 教练范围名单key] } }, select: { key: true, value: true } }),
   ]);
   const 设 = (key: string) => 设们.find((x) => x.key === key)?.value ?? null;
-  const 接任们 = 要读接任表(users, members) ? await prisma.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true } }) : [];
+  const 接任们 = 要读接任表(users, members) ? await prisma.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true, snapshot: true } }) : [];
   const org = 填组织设置(建组织(users, members, depts, 接任们), 设(回收站副手键), 设(只看某人键), 设(系统管理员标记键), 设(无主线索复核人键), 设(可标已开票键));
   // 「线索分配」开关：能看项目 的待分配本线放开按它判（同 visibility.ts 数据层，P-转-42）
   org.线索分配开着 = 开关值开着(设(规则.线索分配.key));

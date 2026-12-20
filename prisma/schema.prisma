@@ -1701,6 +1701,8 @@ model EntPostHandover {
   toUserId   String
   /// 谁做的接任登记（能改组织架构的总管理）
   operatorId String
+  /// 登记当时原岗位人「已停用的直属下属」userId 的 JSON 数组（审后修复 R2）：接任者只认这份名单里的人，登记之后才停用的不算
+  snapshot   String   @default("[]")
   createdAt  DateTime @default(now())
 
   @@index([toUserId])

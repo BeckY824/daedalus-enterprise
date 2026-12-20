@@ -191,7 +191,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntDept: { sort: "新建时排在同一级最后，系统算" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
-  EntPostHandover: { operatorId: "做岗位接任登记的人，当前登录账号" },
+  EntPostHandover: { operatorId: "做岗位接任登记的人，当前登录账号", snapshot: "登记当时由系统取原岗位人已停用的直属下属存下，不手填、不改（要变就撤销重登记）" },
   EntLeadAssign: {
     fromUserId: "分之前线索在谁名下，分配时从线索上抄过来",
     byUserId: "点分配的那个人，当前登录账号",

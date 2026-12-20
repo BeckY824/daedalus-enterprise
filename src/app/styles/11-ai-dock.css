@@ -304,6 +304,12 @@
 .member-batch { position: sticky; bottom: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; margin-top: var(--s3); padding: var(--s2) var(--s3); border: 1px solid var(--border); border-radius: var(--r-card); background: var(--panel); }
 .member-batch-sel { min-width: 120px; }
 .post-handover-btn { margin: 0 0 14px 8px; }
+.post-handover-warn { margin: 0; color: var(--warning-text); }
+.post-handover-list { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 10px; }
+.post-handover-list-title { font-weight: 600; margin-bottom: 6px; }
+.post-handover-row { display: flex; align-items: center; gap: 8px; padding: 4px 0; }
+.post-handover-who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.post-handover-meta { font-size: var(--fs-min); white-space: nowrap; }
 .member-drawer-body { display: flex; flex-direction: column; gap: var(--s3); }
 .member-drawer-form { display: flex; flex-direction: column; gap: var(--s3); }
 .member-drawer-form label { display: flex; flex-direction: column; gap: 4px; }
