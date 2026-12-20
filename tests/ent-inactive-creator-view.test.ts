@@ -46,6 +46,9 @@ import { 全局搜索 } from "@/app/(app)/global-search";
 import { 读市场停用建, 读离职交接自 } from "@/lib/enterprise/market-view-db";
 import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";
+import { 点得开的项目 } from "@/lib/favorites";
+import { 读名单项目 } from "@/lib/project/list";
+import { 字典of } from "@/lib/project/stage-dict";
 import { 读项目费用, 存项目费用值, 只能看话 } from "@/lib/project/fee-values";
 
 const 市管 = "t565_sg";
@@ -71,6 +74,8 @@ let P甲: string;
 let P乙: string;
 let P丁: string; // 渠运自己建、自己负责、没交接的项目（费用写被拒用）
 let 客丁: string; // 渠运建、已进公海（不出）
+let 客戊: string; // 别人建的客户，渠运在上面建了项目，项目已离职交接走（交接后旧上级不再因此看到客户）
+let 客己: string; // 别人建的客户，渠运在上面建了项目，没交接（对照：看得到）
 let 费用字段: string;
 
 beforeAll(async () => {
@@ -114,6 +119,12 @@ beforeAll(async () => {
   客丁 = await 建客("客户丁", "13911110004", 销售A, 渠运);
   await raw.customerPool.create({ data: { customerId: 客丁 } });
   P丁 = (await raw.project.create({ data: { name: "P-丁", customerId: 客甲, ownerId: 渠运, creatorId: 渠运, phase: "商机", node: "需求确认" } })).id;
+  // 别人建的客户 + 渠运建的项目：交接走的（客戊）不命中、没交接的（客己）命中（T-0565 审后：projects.some 要带交接痕）
+  客戊 = await 建客("客户戊", "13911110005", 销售C, 同级销售);
+  客己 = await 建客("客户己", "13911110006", 销售A, 同级销售);
+  const P戊 = (await raw.project.create({ data: { name: "P-戊", customerId: 客戊, ownerId: 销售C, creatorId: 渠运, phase: "商机", node: "需求确认" } })).id;
+  await raw.project.create({ data: { name: "P-己", customerId: 客己, ownerId: 销售A, creatorId: 渠运, phase: "商机", node: "需求确认" } });
+  await raw.projectNodeLog.create({ data: { projectId: P戊, userId: 市管, kind: "transfer", fromOwnerId: 渠运, toOwnerId: 销售C, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
   // 超过上限条数：渠运建的客户 2100 条（不在公海、没交接），原来名单截 2000 条、c2 上大半看不到
   const 批 = Array.from({ length: 批量数 }, (_, i) => `t565_b${i}`);
   await raw.customer.createMany({ data: 批.map((id, i) => ({ id, name: `批量客户${String(i).padStart(4, "0")}`, phone: "", salesOwnerId: 销售A })) });
@@ -143,13 +154,13 @@ const 搜号 = (id: string, 号: string) => 作为(id, async () => (await prisma
 
 describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场管理）只读可见、号码可搜", () => {
   it("上级看得到：客户列表、号码搜、全局搜（客户 + 号码）、项目列表；交接走的和别人的不在", async () => {
-    expect(await 看客户名(市管)).toEqual(["客户丁", "客户丙", "客户甲"]); // 客户丁 在公海（人人看得到）
+    expect(await 看客户名(市管)).toEqual(["客户丁", "客户丙", "客户己", "客户甲"]); // 客户丁 在公海（人人看得到）
     expect(await 搜号(市管, 号甲)).toEqual(["客户甲"]);
     expect(await 搜号(市管, 号乙)).toEqual([]);
     const 搜 = await 作为(市管, () => 全局搜索(号甲));
     expect(搜.客户.map((x) => x.name)).toContain("客户甲");
     expect((await 作为(市管, () => 全局搜索(号乙))).客户.map((x) => x.name)).not.toContain("客户乙");
-    expect(await 看项目名(市管)).toEqual(["P-丁", "P-丙", "P-甲"]);
+    expect(await 看项目名(市管)).toEqual(["P-丁", "P-丙", "P-己", "P-甲"]);
   });
 
   it("项目详情：按编号读，未交接的读得到、交接走的读不到；判定函数同口径（带交接痕时）", async () => {
@@ -195,6 +206,14 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(await 搜号(销售C, 号乙)).toEqual(["客户乙"]); // 新负责人照常
   });
 
+  it("停用者建的项目挂在别人建的客户上：项目离职交接走后，客户（含号码搜）旧上级看不到；没交接的照旧看得到", async () => {
+    expect(await 搜号(市管, "13911110005")).toEqual([]);
+    expect((await 看客户名(市管)).includes("客户戊")).toBe(false);
+    expect((await 作为(市管, () => 全局搜索("13911110005"))).客户.map((x) => x.name)).not.toContain("客户戊");
+    expect(await 搜号(市管, "13911110006")).toEqual(["客户己"]);
+    expect(await 搜号(销售C, "13911110005")).toEqual(["客户戊"]); // 新负责人照常
+  });
+
   it("对照：在职下级建的照旧看得到（行为不变）", async () => {
     expect(await 搜号(市管, 号丙)).toEqual(["客户丙"]);
   });
@@ -223,7 +242,9 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(中.has(客丁)).toBe(false);
     expect(中.has(客乙)).toBe(false);
     expect(中.has(客甲)).toBe(true);
-    expect(中.size).toBe(批量数 + 1);
+    expect(中.has(客己)).toBe(true); // 项目挂在别人建的客户上、没交接：命中
+    expect(中.has(客戊)).toBe(false); // 项目挂在别人建的客户上、已离职交接走：不命中
+    expect(中.size).toBe(批量数 + 2);
   });
 
   it("超过原名单上限（2000）条：停用下级建了 2100 条客户，直属上级全都看得到、号码都搜得到", async () => {
@@ -243,5 +264,32 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     if (读.ok) { expect(读.字段们.length).toBeGreaterThan(0); expect(读.字段们.every((f) => f.能填 === false)).toBe(true); }
     expect(await 作为(市管, () => 存项目费用值({ id: 市管, name: "市管" }, P丁, 费用字段, 5))).toEqual({ ok: false, error: 只能看话 });
     expect(await raw.entProjectFeeValue.count({ where: { projectId: P丁 } })).toBe(0);
+  });
+});
+
+describe("T-0643「按组织看客户」关着：项目列表 / 搜索只靠 能看项目 放行，离职交接走的不再对旧上级露出", () => {
+  const 关着 = async () => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: "false" } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  const 开着 = async () => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: "true" } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  it("全局搜索（项目组）：交接走的 P-乙 搜不到，没交接的 P-甲 搜得到", async () => {
+    await 关着();
+    try {
+      expect((await 作为(市管, () => 全局搜索("P-乙"))).项目.map((x) => x.name)).not.toContain("P-乙");
+      expect((await 作为(市管, () => 全局搜索("P-甲"))).项目.map((x) => x.name)).toContain("P-甲");
+    } finally { await 开着(); }
+  });
+  it("左栏收藏（点得开的项目）：交接走的 P-乙 点不开（旧上级是市场视角，只看进度的本来就被市场挡，这条是双保险）", async () => {
+    await 关着();
+    try {
+      const 乙 = (await raw.project.findFirstOrThrow({ where: { name: "P-乙" }, select: { id: true } })).id;
+      expect((await 作为(市管, () => 点得开的项目({ id: 市管 }, [P甲, 乙]))).map((x) => x.name)).not.toContain("P-乙");
+    } finally { await 开着(); }
+  });
+  it("项目名单（读名单项目）：市场管理的名单限在「负责人在圈内」的项目，旧上级本来就进不了这条（证据，不是漏洞）；交接走的照样不在", async () => {
+    await 关着();
+    try {
+      const 名 = (await 作为(市管, () => 读名单项目({ id: 市管 }, 字典of(true)))).rows.map((r) => r.name);
+      expect(名).not.toContain("P-乙");
+      expect(名).not.toContain("P-戊");
+    } finally { await 开着(); }
   });
 });

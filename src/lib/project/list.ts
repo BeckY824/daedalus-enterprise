@@ -1,3 +1,4 @@
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
@@ -1262,7 +1263,8 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   let 后面还有 = false;
   for (let 批 = 0; 批 < 名单最多批 && 进得去.length < 项目上限; 批++) {
     const 这批 = await 取一批(批);
-    进得去.push(...(org ? 这批.filter((r) => 能看项目(me, 带已加入(r), org)) : 这批));
+    const 痕 = await 读离职交接批(org, me.id, 这批); // 离职交接走了的不进名单（T-0643：按组织看客户关着时数据层不筛，只靠这里挡）
+    进得去.push(...(org ? 这批.filter((r) => 能看项目(me, 带交接痕(带已加入(r), 痕), org)) : 这批));
     后面还有 = 这批.length >= 项目上限;
     if (!后面还有) break;
   }

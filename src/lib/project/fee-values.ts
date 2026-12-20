@@ -6,6 +6,7 @@
  * 看 = 先看得到这个项目的金额（能看项目 + 不被金额遮 + 不是创建人只读，同项目页那把尺），再过字段自己的谁能看（没设 = 到此为止）；
  * 填 = 字段启用 + 我有可填角色 + 我看得到这个项目的金额。全部随「财务管理」：关着 = 回空 / 拒绝
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -32,7 +33,7 @@ const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限�
 async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
   if (!r) return null;
-  const p = 带已加入(r);
+  const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额
   if (!能看项目(me, p, org)) return null;
   if (await 创建人只读看带豁免(prisma, me, { ...p, id: projectId }, org)) return null;
   if (项目金额遮(me, org, p)) return null;

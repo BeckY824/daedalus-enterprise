@@ -1,3 +1,4 @@
+import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
@@ -37,7 +38,8 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
     },
   });
   // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt: null，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
-  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
+  const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
+  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: 痕.get(r.id) ?? [] }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
 /**
