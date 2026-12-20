@@ -216,10 +216,18 @@ describe("ent-provision", () => {
       expect(await 读("finance-mgmt")).toBeUndefined();
     });
 
-    it("授权含新功能（如 script-library）：显式列了才写 true", async () => {
-      await 开通({ ...基, 授权路径: 签到文件("lic-nf.json", ["scene-pack", "script-library"]), 公钥: 测试公钥 });
-      expect(await 读("script-library")).toBe("true");
-      expect(await 读("coach-desk")).toBeUndefined();
+    it("授权含新功能（如 coach-desk）：显式列了才写 true", async () => {
+      await 开通({ ...基, 授权路径: 签到文件("lic-nf.json", ["scene-pack", "coach-desk"]), 公钥: 测试公钥 });
+      expect(await 读("coach-desk")).toBe("true");
+      expect(await 读("skill-score")).toBeUndefined();
+    });
+
+    it("授权明列财务管理 / 发票识别 / 多合同 / 话术库 / 录音加精：开通也不写（M-金额-09、M-版本-17，要人确认后在设置里手动开）", async () => {
+      const r = await 开通({ ...基, 授权路径: 签到文件("lic-money.json", ["scene-pack", "finance-mgmt", "invoice-ocr", "multi-contract", "script-library", "recording-star", "coach-desk"]), 公钥: 测试公钥 });
+      expect(r.码).toBe(0);
+      expect(await 读("scene-pack")).toBe("true");
+      expect(await 读("coach-desk")).toBe("true"); // 对照：同批其他明列的照写
+      for (const k of ["finance-mgmt", "invoice-ocr", "multi-contract", "script-library", "recording-star"]) expect(await 读(k)).not.toBe("true");
     });
 
     it("授权不含 scene-pack、或没给授权：不写 scene-pack", async () => {
@@ -237,6 +245,21 @@ describe("ent-provision", () => {
       expect(await 读("scene-pack")).toBe("true");
       expect(await 读("script-library")).toBeUndefined();
       expect(await 读("finance-mgmt")).toBeUndefined();
+    });
+
+    it("试验田授权（启用功能不含 *）：只写 scene-pack，其余明列外的都不写，金额类也不写", async () => {
+      await 开通({ ...基, 授权路径: 签到文件("lic-lab.json", ["customer-pool"], true), 公钥: 测试公钥 });
+      expect(await 读("scene-pack")).toBe("true");
+      expect(await 读("coach-desk")).toBeUndefined();
+      expect(await 读("finance-mgmt")).toBeUndefined();
+    });
+
+    it("库里已有 coach-desk = false、授权又明列它（补开通）：仍 false，且同批没有的照写（写入函数不覆盖）", async () => {
+      await prisma.setting.create({ data: { key: "enterprise.cap.coach-desk", value: "false" } });
+      const r = await 开通({ ...基, 授权路径: 签到文件("lic-keep2.json", ["scene-pack", "coach-desk"]), 公钥: 测试公钥, 跳过空库检查: true });
+      expect(r.码).toBe(0);
+      expect(await 读("coach-desk")).toBe("false");
+      expect(await 读("scene-pack")).toBe("true");
     });
 
     it("库里已有 scene-pack = false（补开通场景）：不覆盖", async () => {
