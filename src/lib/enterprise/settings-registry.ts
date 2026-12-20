@@ -249,6 +249,8 @@ const 原表: readonly 设置项[] = [
   {"id":"project.commission.find","段":"project","名":"提成按人找销售","别名":["按名字找","提成","按人"],"说明":"按名字找销售","类型":"字段","锚":"project.commission.find"},
   {"id":"project.commission.person_floor","段":"project","名":"提成（按人）底价","别名":["个人提成"],"说明":"按人设底价提成","类型":"字段","锚":"project.commission.person_floor"},
   {"id":"project.commission.person_premium","段":"project","名":"提成（按人）溢价","别名":["个人提成"],"说明":"按人设溢价提成","类型":"字段","锚":"project.commission.person_premium"},
+  {"id":"project.commission.person_basis","段":"project","名":"提成（按人）结算口径","别名":["结算口径","按结算底价","按结算金额"],"说明":"每人选按结算底价还是按结算金额结算提成（要「每人选结算口径」开关开着）","类型":"字段","锚":"project.commission.person_basis"},
+  {"id":"project.commission.person_amount","段":"project","名":"提成（按人）结算金额比例","别名":["结算金额比例","整单比例"],"说明":"选了按结算金额的人，成交金额乘这个比例","类型":"字段","锚":"project.commission.person_amount"},
   {"id":"project.multi_pool","段":"project","名":"多项目客户的公海走法","别名":["多项目","公海走法"],"说明":"多项目客户怎么进公海","类型":"卡片","锚":"project.multi_pool"},
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},
   {"id":"project.stage.talk","段":"project","名":"前两个进程要沟通","别名":["沟通","必须沟通"],"说明":"前两个进程是否要沟通","类型":"开关","锚":"project.stage.talk"},

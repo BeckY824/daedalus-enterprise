@@ -71,9 +71,9 @@ export default function PerUserRatesCard({
                   {u.name}
                 </span>
                 {选口径 && (
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                  <span className="pu-inline">
                     结算口径
-                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} style={{ width: 120 }} disabled={!能改 || 隐底价}
+                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改 || 隐底价}
                       value={隐底价 ? "结算金额" : v.口径} onChange={(x) => 改口径(u.id, x)} options={[{ value: "底价", label: "按结算底价" }, { value: "结算金额", label: "按结算金额" }]} />
                   </span>
                 )}
@@ -92,10 +92,10 @@ export default function PerUserRatesCard({
                   />
                 </span>}
                 {选口径 && 按金额(u.id) && (
-                  <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
+                  <span className="pu-inline">
                     结算金额比例
                     <InputNumber<number> data-set-id="project.commission.person_amount"
-                      aria-label={`${u.name} 结算金额提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改}
+                      aria-label={`${u.name} 结算金额提成比例`} min={0} max={100} precision={2} suffix="%" className="pu-w120" disabled={!能改}
                       placeholder="待配比例" value={v.结算金额比例} onChange={(x) => 改(u.id, "结算金额比例", x ?? null)}
                     />
                   </span>
