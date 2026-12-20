@@ -836,7 +836,7 @@ async function 拼项目行(
   if (企 && 下一步组织) {
     for (const r of rows) {
       if (r.creatorId !== me.id || r.ownerId === me.id) continue;
-      if (创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [], logs: undefined }), 下一步组织, r.pooledAt ? await 回避下靠创建人豁免(me as never, r, 上一任放回人(r as { poolPrevOwnerId?: string | null; ownerId?: string | null })) : false)) 仅创行.add(r.id);
+      if (创建人只读看(me as never, 带已加入({ ...r, members: r.members ?? [] }), 下一步组织, r.pooledAt ? await 回避下靠创建人豁免(me as never, r, 上一任放回人(r as { poolPrevOwnerId?: string | null; ownerId?: string | null })) : false)) 仅创行.add(r.id);
     }
   }
   // E-1266：公海里的项目（市场管理、渠道运营）、下级建的别人负责的项目（市场管理）：金额遮，项目照常点得进（不同于创建人只读）

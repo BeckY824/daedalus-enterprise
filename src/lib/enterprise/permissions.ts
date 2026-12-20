@@ -47,7 +47,7 @@ export type 谁 = { id: string; role?: string | null };
 export type 权限项目 = { /** 教练范围按「结束时的负责人」认已结项目要它（coach-scope.ts 教练名单内项目）；没带 = 按现在的负责人 */ id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
   /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
   phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null;
-  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId，权限项目选 的 logs → 带已加入 转出）：停用下级建的项目交接走了就不放行（T-0565 ②）。没带（undefined）= 不放行，数据层（offboard-creator.ts 条件）另挡 */
+  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId）：停用下级建的项目交接走了就不放行（T-0565 ②）。只有「我是停用创建人的直属上级」才需要，详情页 / 费用判定用 market-view-db 读离职交接自 懒取（不进 权限项目选：每个取项目的句子多一次转让痕查询，客户详情条数上限挡着）；没带 = 偏看得到，真正的挡在数据层（offboard-creator.ts 条件，交接走的不在条件里） */
   离职交接自?: readonly string[] };
 
 /**
@@ -60,15 +60,9 @@ export const 权限项目列 = {
   phase: true, result: true, awaitAssignAt: true, scheduledAssignAt: true, deletedAt: true,
 } as const;
 /** 权限项目列 + 点了同意的组员（交给 能看项目 前用 带已加入 转成 已加入） */
-export const 权限项目选 = {
-  ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } },
-  /** 离职交接的转让痕（只带原因是离职交接的那几行的转出人）：停用下级建的项目交接走了就不再放行（T-0565 ②）；要带自己的 logs 的调用方（sign-date-actions）自己并这一支 */
-  logs: { where: { kind: "transfer", reason: { startsWith: "离职交接" } }, select: { fromOwnerId: true } },
-} as const;
-/** 按 权限项目选 查回来的行 → 交给 能看项目 的 权限项目（members → 已加入，logs → 离职交接自；行里没有 logs = 没带痕，停用下级建的那条不放行） */
-export const 带已加入 = <T extends { members: readonly { userId: string }[]; logs?: readonly { fromOwnerId?: string | null }[] }>(r: T): T & { 已加入: string[]; 离职交接自?: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: 离职交接自of(r.logs) });
-/** 转让痕 → 转出人们；没带痕（undefined）原样回 undefined */
-export const 离职交接自of = (logs?: readonly { fromOwnerId?: string | null }[]): string[] | undefined => logs?.flatMap((l) => (l.fromOwnerId ? [l.fromOwnerId] : []));
+export const 权限项目选 = { ...权限项目列, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } as const;
+/** 按 权限项目选 查回来的行 → 交给 能看项目 的 权限项目（members → 已加入） */
+export const 带已加入 = <T extends { members: readonly { userId: string }[] }>(r: T): T & { 已加入: string[] } => ({ ...r, 已加入: r.members.map((m) => m.userId) });
 
 /** 负责人规则能编辑的角色：销售、销管、渠运，项目组员被指定为负责人时也能（V3.5.1） */
 const 可编辑角色: readonly 业务角色[] = ["sales", "sales_mgr", "channel_ops", "project_ops"];

@@ -55,7 +55,7 @@
   "src/lib/enterprise/notice-sources.ts": 1159,
   "src/lib/enterprise/offboard-handover.ts": 774,
   "src/lib/enterprise/org-sync.ts": 621,
-  "src/lib/enterprise/permissions.ts": 747,
+  "src/lib/enterprise/permissions.ts": 741,
   "src/lib/enterprise/phone-region-data/runs.ts": 2224,
   "src/lib/enterprise/project-merge.ts": 949,
   "src/lib/enterprise/reply-overdue.ts": 1891,

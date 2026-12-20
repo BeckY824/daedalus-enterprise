@@ -22,7 +22,7 @@ import {
   发起身份of, 能发主题, 不能发主题话, 能看主题, 能回主题, 能关主题, 能删主题, 冻结了, 回复后状态, 主题输入问题, 回复输入问题,
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, type 主题项目, type 发起身份, type 主题状态,
 } from "./coach-topic";
-import { 能看项目, 权限项目选, 离职交接自of, type 谁 } from "./permissions";
+import { 能看项目, 权限项目选, type 谁 } from "./permissions";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./coach-rec-db";
 import { 删主题的录音文件 } from "./coach-rec-read";
@@ -34,12 +34,12 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 /** 判主题要的项目字段（不过限定、不滤回收站：冻结要看 deletedAt） */
 const 项目选 = { id: true, name: true, node: true, ...权限项目选, customer: { select: { pool: { select: { customerId: true } } } } } as const;
 type 项目行 = {
-  id: string; name: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; bizLine: string | null; deletedAt: Date | null; result: string | null; node: string; members: { userId: string }[]; logs?: { fromOwnerId: string | null }[];
+  id: string; name: string; ownerId: string; creatorId: string | null; pooledAt: Date | null; bizLine: string | null; deletedAt: Date | null; result: string | null; node: string; members: { userId: string }[];
   phase: string; awaitAssignAt: Date | null; scheduledAssignAt: Date | null;
   customer?: { pool: { customerId: string } | null } | null;
 };
 const 项目名出口 = (p: 项目行) => 公海名打码(p.name, !!p.pooledAt || !!p.customer?.pool);
-const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已加入: p.members.map((m) => m.userId), 离职交接自: 离职交接自of(p.logs) });
+const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
 async function 读项目(projectId: string): Promise<项目行 | null> {
   if (typeof projectId !== "string" || !projectId) return null;

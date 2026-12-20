@@ -43,7 +43,7 @@ import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/
 import { 读组织 } from "@/lib/enterprise/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
-import { 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建, 读离职交接自 } from "@/lib/enterprise/market-view-db";
 import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 读项目费用, 存项目费用值, 只能看话 } from "@/lib/project/fee-values";
@@ -199,15 +199,13 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(await 搜号(市管, 号丙)).toEqual(["客户丙"]);
   });
 
-  it("没带离职交接痕的项目行不放行（以前没带默认放行）：带痕才判；交接走的不放行", async () => {
+  it("离职交接痕：详情页懒取（只有停用创建人的直属上级才查），带了交接走的不放行；别人不查、回空", async () => {
     const org = await 读组织();
-    const 行 = await raw.project.findUniqueOrThrow({ where: { id: P甲 }, select: 权限项目选 });
-    const { logs: _去, ...无痕行 } = 行;
-    expect(能看项目({ id: 市管 }, { ...(带已加入(行) as never as Parameters<typeof 能看项目>[1]) }, org)).toBe(true);
-    expect(能看项目({ id: 市管 }, { ...(无痕行 as never as Parameters<typeof 能看项目>[1]), 已加入: [] }, org)).toBe(false);
-    const 乙行 = await raw.project.findUniqueOrThrow({ where: { id: P乙 }, select: 权限项目选 });
-    expect(带已加入(乙行).离职交接自).toEqual([渠运]); // 权限项目选 自己带离职交接痕
-    expect(能看项目({ id: 市管 }, 带已加入(乙行) as never, org)).toBe(false);
+    expect(await 读离职交接自(org, 市管, { id: P乙, creatorId: 渠运 })).toEqual([渠运]);
+    expect(await 读离职交接自(org, 市管, { id: P甲, creatorId: 渠运 })).toEqual([]); // 市场分配给销售，不是离职交接
+    expect(await 读离职交接自(org, 别组市管, { id: P乙, creatorId: 渠运 })).toEqual([]); // 不是他的下级，不查
+    const 乙行 = 带已加入(await raw.project.findUniqueOrThrow({ where: { id: P乙 }, select: 权限项目选 })) as never as Parameters<typeof 能看项目>[1];
+    expect(能看项目({ id: 市管 }, { ...乙行, 离职交接自: await 读离职交接自(org, 市管, { id: P乙, creatorId: 渠运 }) }, org)).toBe(false);
   });
 
   it("隔级上级看不到：直属上级的上级（也是市场管理）看不到停用下级建的客户、号码、项目", async () => {

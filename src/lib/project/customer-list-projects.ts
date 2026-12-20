@@ -2,7 +2,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
 import { 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
-import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, 权限项目选, 带已加入, type 谁 } from "@/lib/enterprise/permissions";
+import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 本套位置, 节点序号 } from "./nodes";
 import { 企业版字典, 字典of, 显示节点名 } from "./stage-dict";
@@ -33,11 +33,11 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
     // 能看项目 要的列同一份（权限项目列，含待分配本线放开那几格，P-转-42）；组员只带我自己那一条
     select: {
       id: true, customerId: true, node: true, updatedAt: true, ...权限项目列,
-      members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } }, logs: 权限项目选.logs,
+      members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } },
     },
   });
   // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt: null，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
-  return 行.filter((r) => { const q = 带已加入(r); return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
+  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
 /**
