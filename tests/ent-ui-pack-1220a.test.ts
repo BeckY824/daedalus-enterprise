@@ -46,6 +46,15 @@ describe("T-0471 阶段页签条自动滚", () => {
 });
 
 describe("T-0472 徽章颜色、千分位", () => {
+  it("级别章：S 不用红（墨色实心），A 不用红（蓝），红只留给危险", () => {
+    const css = 读("src/app/styles/05-record.css");
+    const 行 = (k: string) => css.split("\n").find((l) => l.startsWith(`.cust-level-${k} `)) ?? "";
+    expect(行("S")).not.toContain("--danger");
+    expect(行("A")).not.toContain("--danger");
+    expect(行("S")).toContain("--ink");
+    expect(行("B")).not.toContain("--warning");
+    expect(行("B")).not.toContain("--danger");
+  });
   it("数字滚动默认格式带千分位", () => {
     expect(读("src/components/CountUp.tsx")).toContain('(Math.round(n) || 0).toLocaleString("en-US")');
   });
