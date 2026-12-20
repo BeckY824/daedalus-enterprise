@@ -11,6 +11,8 @@
  *   不带但单独列出（待定，默认不带）：商机阶段、线索阶段里有合同金额的（口径没覆盖，等 Even 定）、金额非两位小数、币种不认得、其他阶段。
  *   已删项目不带，只报条数。订单的结局（异常 / 已完成等）不分，一律带：历史单也要在合同卡里有第一行。
  * 来源与操作人：合同 id = 「cseed-」+ 项目 id（一眼认出来源、重复写会撞主键）；createdById = 操作人；每个项目一条 contract-seed 留痕（正文带批次 / 依据前缀，detail 带合同 id、金额、币种、已备份标志）。
+ * 顺序（必做）：先在设置页开「财务管理」与「多合同」，紧接着带入。开关关着时项目上的合同金额还能改、不同步合同行，带入的行会过期、开关一开数字就变；
+ *   所以 --apply 写之前从库读 enterprise.cap.multi-contract 与 finance-mgmt，两个都 true 才写，否则停（一行不写）。只数（--dry）不受限。
  * 写入：按批（默认 200 个项目一批）各一个事务，每批写完同事务里回读；任一批失败只回滚这一批，已提交的批留着（输出写清写了几批，撤回清单覆盖整个计划，没写到的在撤回时算「合同不在」）。
  *   写前先把整个计划落成撤回清单（权限 600、不覆盖）。幂等：范围条件要求没有合同行，写过的重跑 = 0 条（期望数写 0）。
  * 撤回：只删「合同还在、生效、金额币种和写入时一样、合同号空、项目上只有这一份合同行」的；被改过 / 作废了 / 项目后来又录了别的合同的跳过并分类列出。每个项目一条 contract-seed-revert 留痕。
@@ -26,6 +28,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查, 分段写, 分片 } from "@/lib/sql-chunk";
 import { 是币种 } from "@/lib/currency";
+import { 读库能力开关 } from "@/lib/capability-store";
 import { 合计合同, 两位, type 合同行 } from "./contracts";
 import { 合计金额, 订单展示金额含来源, type 带金额的项目 } from "./order-amount";
 
@@ -253,6 +256,8 @@ export async function 跑带入(o: 带入选项): Promise<带入结果> {
   if (缺.length) return 停(缺);
   const 人话 = await 核操作人(prisma, o.操作!.id);
   if (人话) return 停([人话]);
+  const 开 = await 读库能力开关();
+  if (开.get("multi-contract") !== true || 开.get("finance-mgmt") !== true) return 停(["多合同或财务管理还没开，什么都没写：先开多合同与财务管理，紧接着带入"]);
   if (o.期望 !== 数.带入数) return 停([`期望数对不上，什么都没写：期望 ${o.期望}，实际 ${数.带入数}`]);
   if (!模拟对比.every((c) => c.过)) return 停(["前后一致性模拟不过（带入后展示金额会变），什么都没写；先查差异项目"]);
   const 批大小 = o.批大小 ?? 默认批大小;
@@ -305,18 +310,24 @@ export async function 跑带入(o: 带入选项): Promise<带入结果> {
 
 // ---------------------------------------------------------------- 撤回
 
-export type 撤回跳过原因 = "合同不在" | "合同被改过" | "项目另有别的合同行";
+export type 撤回跳过原因 = "合同不在" | "合同被改过" | "项目另有别的合同行" | "清单与来源对不上";
 export type 撤回计划 = { 撤: 清单文件["行"]; 跳过: { id: string; 原因: 撤回跳过原因 }[] };
 
-export async function 算撤回(db: Pick<Prisma.TransactionClient, "entProjectContract">, 清单: 清单文件): Promise<撤回计划> {
+export async function 算撤回(db: Pick<Prisma.TransactionClient, "entProjectContract" | "auditLog">, 清单: 清单文件): Promise<撤回计划> {
   const 合同们 = await 分段查(清单.行.map((r) => r.合同id), (段) => db.entProjectContract.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, contractNo: true, kind: true, amount: true, currency: true, status: true } }));
   const 合同表 = new Map(合同们.map((c) => [c.id, c]));
   const 项目们 = [...new Set(清单.行.map((r) => r.项目id))];
   const 各项目行数 = new Map<string, number>();
   for (const c of await 分段查(项目们, (段) => db.entProjectContract.findMany({ where: { projectId: { in: 段 } }, select: { projectId: true } }))) 各项目行数.set(c.projectId, (各项目行数.get(c.projectId) ?? 0) + 1);
+  // 来源标记：带入时每个项目留的 contract-seed 留痕（entityId = 项目 id，detail 里有合同 id）；合同 id 还必须正好是「cseed-」+ 项目 id，别的一律不删（不动真主合同）
+  const 痕合同 = new Set<string>();
+  for (const a of await 分段查(项目们, (段) => db.auditLog.findMany({ where: { action: 带入动作, entityId: { in: 段 } }, select: { entityId: true, detail: true } }))) {
+    try { const 合 = (JSON.parse(a.detail ?? "{}") as { 合同?: unknown }).合同; if (typeof 合 === "string") 痕合同.add(`${a.entityId}|${合}`); } catch { /* 坏留痕当没有 */ }
+  }
   const 撤: 清单文件["行"] = [];
   const 跳过: 撤回计划["跳过"] = [];
   for (const r of 清单.行) {
+    if (r.合同id !== 合同id(r.项目id) || !痕合同.has(`${r.项目id}|${r.合同id}`)) { 跳过.push({ id: r.项目id, 原因: "清单与来源对不上" }); continue; }
     const c = 合同表.get(r.合同id);
     if (!c) { 跳过.push({ id: r.项目id, 原因: "合同不在" }); continue; }
     if (c.projectId !== r.项目id || c.status !== "生效" || c.kind !== "主合同" || c.amount !== r.金额 || c.currency !== r.币种 || c.contractNo !== null) { 跳过.push({ id: r.项目id, 原因: "合同被改过" }); continue; }
@@ -330,7 +341,8 @@ export type 撤回选项 = { 现在: Date; 清单路径: string; 期望清单数
 export type 撤回结果 =
   | { 状态: "只数"; 清单数: number; 可撤: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] }
   | { 状态: "停"; 原因: string[] }
-  | { 状态: "已撤"; 清单数: number; 撤了: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] };
+  | { 状态: "已撤"; 清单数: number; 撤了: number; 跳过: Record<string, number>; 跳过ids: { id: string; 原因: 撤回跳过原因 }[] }
+  | { 状态: "部分"; 清单数: number; 撤了: number; 已撤批数: number; 总批数: number; 失败原因: string };
 
 export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
   let 清单: 清单文件;
@@ -351,8 +363,10 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
   const 写法 = o.写法 ?? 默认写法(o.批次, o.依据);
   const 批大小 = o.批大小 ?? 清单.批大小 ?? 默认批大小;
   const 计划 = await 算撤回(prisma, 清单);
-  let 撤了 = 0;
-  for (const 批 of 分片(计划.撤, 批大小)) {
+  let 撤了 = 0, 已撤批数 = 0;
+  const 撤批们 = 分片(计划.撤, 批大小);
+  for (const 批 of 撤批们) {
+    try {
     await prisma.$transaction(async (tx) => {
       // 事务里再算一遍这批（算完到写之间没人能插进来）：和外面算的不一样就回滚
       const 再 = await 算撤回(tx, { ...清单, 行: 批 });
@@ -370,6 +384,10 @@ export async function 跑撤回(o: 撤回选项): Promise<撤回结果> {
       if (剩 !== 0) throw new Error(`撤回后回读还剩 ${剩} 条，这一批回滚`);
     }, 事务选项);
     撤了 += 批.length;
+    已撤批数 += 1;
+    } catch (e) {
+      return { 状态: "部分", 清单数, 撤了, 已撤批数, 总批数: 撤批们.length, 失败原因: e instanceof Error ? e.message : String(e) };
+    }
   }
   return { 状态: "已撤", 清单数, 撤了, 跳过: 汇跳(计划.跳过), 跳过ids: 计划.跳过 };
 }

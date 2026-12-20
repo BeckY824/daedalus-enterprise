@@ -17,7 +17,8 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 清能力缓存 } from "@/lib/capability-store";
+import { 清能力缓存, 写能力开关 } from "@/lib/capability-store";
+import { 项目挂件 } from "@/lib/enterprise-import/project-target";
 import { 带入动作, 撤回动作, 合同id前缀, 系统操作人, 跑带入, 跑撤回, 前后对比, 读范围, 分类, type 带入选项 } from "@/lib/project/contract-seed";
 
 const 基 = 1_950_000_000_000; // 固定的一个毫秒时刻（只当「基准」用，不代表哪一天）
@@ -66,6 +67,9 @@ beforeEach(async () => {
   await 项("x-已有", { contractAmount: 5000, contractCurrency: "CNY" });
   await prisma.entProjectContract.create({ data: { projectId: ids["x-已有"], kind: "主合同", amount: 7000, currency: "CNY", createdById: 销售id } });
   invalidateSettingsCache();
+  // 带入前要先开财务管理与多合同（写之前读库核）；个别用例自己再关
+  await 写能力开关("finance-mgmt", true);
+  await 写能力开关("multi-contract", true);
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); if (目录) rmSync(目录, { recursive: true, force: true }); });
 
@@ -287,6 +291,64 @@ describe("四、撤回", () => {
     expect(Object.fromEntries(r.跳过ids.map((s) => [s.id, s.原因]))).toEqual({ [ids.o1]: "合同被改过", [ids.o2]: "合同被改过", [ids.o3]: "项目另有别的合同行" });
     expect(await prisma.entProjectContract.count({ where: { id: `${合同id前缀}${ids.o4}` } })).toBe(0);
     expect(await prisma.entProjectContract.count({ where: { id: `${合同id前缀}${ids.o1}` } })).toBe(1);
+  });
+});
+
+describe("六、审后修复 2（开关顺序、撤回只认带入的行、撤回部分、导入撤回）", () => {
+  it("开关没都开：--apply 停、一行不写、不落清单（没开多合同 / 没开财务管理 / 都没开各一遍）；只数不受限", async () => {
+    for (const [财, 多] of [[true, false], [false, true], [false, false]] as const) {
+      await 写能力开关("finance-mgmt", 财); await 写能力开关("multi-contract", 多);
+      const 前 = await 全库快照();
+      const r = await 写批();
+      expect(r.状态).toBe("停");
+      expect(r.状态 === "停" && r.原因.join("")).toContain("先开多合同与财务管理");
+      expect(existsSync(清单路径())).toBe(false);
+      expect(await 全库快照()).toBe(前);
+      expect((await 跑带入({ 现在: 写入时刻 })).状态).toBe("只数");
+    }
+  });
+
+  it("撤回逐条核：清单里的合同 id 不是「cseed-」+项目 id（或没有带入留痕）就跳过并报，真合同不删", async () => {
+    await 写批();
+    await prisma.entProjectContract.create({ data: { id: "real-1", projectId: ids.o1, kind: "主合同", amount: 120000, currency: "CNY", createdById: 销售id } });
+    const 清 = JSON.parse(readFileSync(清单路径(), "utf8"));
+    清.行.find((x: { 项目id: string }) => x.项目id === ids.o1).合同id = "real-1";
+    (await import("node:fs")).writeFileSync(清单路径(), JSON.stringify(清));
+    const r = await 撤批();
+    expect(r.状态 === "已撤" && r.撤了).toBe(3);
+    expect(r.状态 === "已撤" && r.跳过).toEqual({ 清单与来源对不上: 1 });
+    expect(await prisma.entProjectContract.count({ where: { id: "real-1" } })).toBe(1);
+    // 没有带入留痕的 cseed- 行也不撤
+    await prisma.auditLog.deleteMany({ where: { action: 带入动作, entityId: ids.o1 } });
+    const 数 = await 撤批({ apply: false });
+    expect(数.状态 === "只数" && 数.跳过).toMatchObject({ 清单与来源对不上: 1 });
+  });
+
+  it("撤回某批失败：返回「部分」（已撤几批 / 共几批）、只回滚失败那批；同一份清单再跑续撤完", async () => {
+    await 写批();
+    const 序 = JSON.parse(readFileSync(清单路径(), "utf8")).行.map((x: { 项目id: string }) => x.项目id);
+    const 坏 = 序[3];
+    const r = await 撤批({ 批大小: 2, 写法: { 加前缀: (s) => s, 加详情: (d, id) => { if (id === 坏) throw new Error("编造的撤回失败"); return d; } } });
+    expect(r.状态).toBe("部分");
+    if (r.状态 !== "部分") return;
+    expect([r.撤了, r.已撤批数, r.总批数]).toEqual([2, 1, 2]);
+    expect(r.失败原因).toContain("编造的撤回失败");
+    expect(await prisma.entProjectContract.count({ where: { id: { startsWith: 合同id前缀 } } })).toBe(2);
+    const r2 = await 撤批({ 批大小: 2 });
+    expect(r2.状态 === "已撤" && r2.撤了).toBe(2);
+    expect(r2.状态 === "已撤" && r2.跳过).toEqual({ 合同不在: 2 });
+    expect(await prisma.entProjectContract.count({ where: { id: { startsWith: 合同id前缀 } } })).toBe(0);
+  });
+
+  it("导入批次撤回：只带入的、没被动过的合同行不挡；改过 / 另有真合同的照旧挡（「项目下录过合同」）", async () => {
+    await 写批();
+    const 话 = (id: string) => prisma.$transaction((tx) => 项目挂件(tx, id, "批次不存在"));
+    expect(await 话(ids.o1)).not.toBe("项目下录过合同");
+    await prisma.entProjectContract.update({ where: { id: `${合同id前缀}${ids.o2}` }, data: { amount: 1 } });
+    expect(await 话(ids.o2)).toBe("项目下录过合同");
+    await prisma.entProjectContract.create({ data: { projectId: ids.o3, kind: "补充协议", amount: 500, currency: "CNY", createdById: 销售id } });
+    expect(await 话(ids.o3)).toBe("项目下录过合同");
+    expect(await 话(ids["x-已有"])).toBe("项目下录过合同");
   });
 });
 

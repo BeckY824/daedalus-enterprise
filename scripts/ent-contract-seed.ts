@@ -4,6 +4,7 @@
  *
  * 用法：库只由环境变量 DATABASE_URL 指定（不接受库路径参数，带了就拒）；CRM_ENTERPRISE=1 和 DATABASE_URL 缺一个就停。开头第一行打印连到的库文件真实路径，先核再往下。
  *   只数：   node ent-contract-seed.cjs [--dry] [--操作人 <userId>]  （开发副本里等价于 npx tsx scripts/ent-contract-seed.ts；输出带入数、待定清单、前 5 条摘要、前后一致性模拟）
+ *   顺序：先开「财务管理」与「多合同」两个开关，紧接着带入；--apply 写前从库读这两个开关，没都开就停、一行不写（关着时项目上的合同金额还能改，带入行会过期）。
  *   写入：   CONFIRM=yes node ent-contract-seed.cjs --apply --basis E-1288 --已备份 <备份文件名或编号> --清单 <撤回清单路径> --expect <带入数> [--操作人 <userId，不写 = system>] [--批大小 200]
  *            先报再写、写前整库备份是前提：没给 --已备份 就不写；期望数和实际对不上、前后一致性模拟不过就停，什么都不写。清单文件权限 600、已存在不覆盖。
  *            按批各一个事务（默认 200 个项目一批）；一批失败只回滚这一批，输出写清写了几批、退出码 1。重跑：已带过的不在范围里，重跑 = 0（--expect 0）。
@@ -87,6 +88,13 @@ async function main() {
   if (清单) {
     const r = await 跑撤回({ 现在, 清单路径: 清单, apply: 写, 批次, 依据, 操作, 已备份: 取("--已备份"), 批大小: 数字("--批大小"), 期望清单数: 数字("--expect"), 写法 });
     if (r.状态 === "停") { console.log(`停：${r.原因.join("；")}`); process.exitCode = 1; return; }
+    if (r.状态 === "部分") {
+      console.log(`# 带入合同撤回 · 撤到一半停了 · 批次 ${批次}`);
+      console.log(`已撤 ${r.撤了} 条（${r.已撤批数} / ${r.总批数} 批已提交）；这一批失败已整批回滚：${r.失败原因}`);
+      console.log("续撤：查明原因后，用同一份清单、同样的参数再跑一遍撤回（已撤的算「合同不在」，--expect 仍是清单行数）");
+      process.exitCode = 1;
+      return;
+    }
     console.log(`# 带入合同撤回 · ${写 ? `写 · 批次 ${批次}` : "只数（一行没写）"}`);
     const 跳总 = Object.values(r.跳过).reduce((a, b) => a + b, 0);
     console.log(r.状态 === "已撤" ? `已撤 ${r.撤了} 条` : `可撤 ${r.可撤} 条`);
