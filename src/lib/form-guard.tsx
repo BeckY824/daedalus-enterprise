@@ -18,7 +18,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { App, Button, Space } from "antd";
 import type { FormInstance } from "antd";
 import { useMe } from "@/lib/me-client";
-import { DraftHint } from "@/components/FormDraft";
+import { DraftHint, DraftTag } from "@/components/FormDraft";
 import { 刷新前事件 } from "@/lib/stale-deploy";
 import { 撤未提交, 登记未提交 } from "@/lib/swap-guard";
 import { 草稿全名, 读一份, 存草稿, 清草稿, 有内容, 改过的格 } from "@/lib/form-draft";
@@ -68,6 +68,8 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
   const 起始 = useRef<Record<string, unknown> | null>(null);
   const 起始额外 = useRef<Record<string, unknown> | null>(null);
   const [带回了, set带回了] = useState<{ 附件: number } | null>(null);
+  /** 草稿此刻正存在本机上（输入框右上「已暂存草稿」轻标，T-0277） */
+  const [暂存了, set暂存了] = useState(false);
   const 外 = useRef({ 额外, 附件数, on带回 });
   useLayoutEffect(() => {
     外.current = { 额外, 附件数, on带回 };
@@ -83,7 +85,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     const v = 取值();
     const 外头 = 外.current.额外?.取();
     const 外头改了 = 外头 && 起始额外.current ? 改过的格(起始额外.current, 外头) : 外头;
-    if (有内容(v) || 有内容(外头改了)) 存草稿(全名, v, { 附件: 外.current.附件数?.() ?? 0, 额外: 外头 });
+    if (有内容(v) || 有内容(外头改了)) { 存草稿(全名, v, { 附件: 外.current.附件数?.() ?? 0, 额外: 外头 }); set暂存了(true); }
   }, [全名, 取值]);
 
   // 草稿在打开那一刻就读好：等动画走完再读的话，人手快、动画没走完就开始填，读到的是自己刚填的这几个字
@@ -125,6 +127,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     撤未提交(登记号);
     if (全名) 清草稿(全名);
     set带回了(null);
+    set暂存了(false);
   }, [全名, 登记号]);
 
   /** 「清空」：带回的那几格放回打开时的样子、草稿扔掉 */
@@ -140,6 +143,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     改过.current = false;
     if (全名) 清草稿(全名);
     set带回了(null);
+    set暂存了(false);
   }, [form, 全名, 不存键]);
 
   const 开好了 = useCallback(
@@ -148,7 +152,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
       const 稿 = 待恢复.current;
       待恢复.current = null;
       // 关上了：那一行收起，下次打开从头算
-      if (!开了) set带回了(null);
+      if (!开了) { set带回了(null); set暂存了(false); }
       if (开了) {
         if (form) {
           const v = { ...(form.getFieldsValue(true) as Record<string, unknown>) };
@@ -167,6 +171,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
         改过.current = true;
         // 不弹顶部提示、不用撤销条：框里一行「已带回上次没提交的内容 · 清空」（守.提示）
         set带回了({ 附件: 稿.附件 });
+        set暂存了(true);
       }
       afterOpenChange?.(开了);
     },
@@ -178,6 +183,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     const 填了 = 改过.current || Boolean(填过?.());
     if (!填了) {
       if (全名) 清草稿(全名);
+      set暂存了(false);
       关();
       return;
     }
@@ -200,6 +206,7 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
             onClick={() => {
               if (全名) 清草稿(全名);
               改过.current = false;
+              set暂存了(false);
               框.destroy();
               关();
             }}
@@ -234,6 +241,9 @@ export function useFormGuard({ open, 关, form, 草稿键, 编辑 = false, 填�
     要关,
     /** 带回了草稿时框里那一行（摆在表单顶上）；没带回是 null */
     提示,
+    /** 输入框右上的轻标「已暂存草稿」（没暂存是 null）：摆在输入框那一格的标签里，Form.Item 加 className="draft-tag-item" */
+    标: (暂存了 ? <DraftTag /> : null) as ReactNode,
+    暂存了,
     清空,
   };
 }

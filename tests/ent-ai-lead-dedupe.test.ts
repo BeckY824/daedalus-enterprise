@@ -139,6 +139,17 @@ describe("撞了：不建、提醒原负责人", () => {
     expect(await applyProposal(卡({ phone: "13700001234" }) as never)).not.toHaveProperty("后售");
   });
 
+  it("T-0570 市场成员撞上的客户名下只有订单阶段在途的项目：也带 后售；订单撤成异常状态不带", async () => {
+    const 老客户 = await 甲先建({ phone: "13700001234" });
+    const 市场 = await 造人("mkt", "小渠");
+    await prisma.entMember.create({ data: { userId: 市场.id, bizRole: "channel_ops" } });
+    当(市场);
+    await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { phase: "订单", node: "生产备货", result: null } });
+    expect(await applyProposal(卡({ phone: "13700001234" }) as never), "订单在途，期望 后售: true").toMatchObject({ ok: false, 后售: true });
+    await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { result: "异常状态" } });
+    expect(await applyProposal(卡({ phone: "13700001234" }) as never)).not.toHaveProperty("后售");
+  });
+
   it("非市场成员（销售）撞上有交付结清项目的同事客户：不带 后售（同 在推个数 一道，不间接露同事客户有过交付结清），卡上照旧潜客培育", async () => {
     const 老客户 = await 甲先建({ phone: "13700001234" });
     await prisma.project.updateMany({ where: { customerId: 老客户.id }, data: { phase: "交付", node: "交付结清", result: "交付结清", closedAt: new Date() } });

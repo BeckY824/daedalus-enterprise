@@ -171,6 +171,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       只计数: 真假("只要条数时给 true"),
       分组: 串("按此字段分组计数，不能按日期"),
       hist: 真假("只对「公海」表：true 连历史导入默认隐藏的客户一起查；默认不含，回答里写明「不含已隐藏的 N 位」"),
+      含停用: 真假("只对「组织成员」/「同事」表：默认 false 只数在职；问停用 / 离职的人才给 true"),
     },
     required: ["表"],
     additionalProperties: false,

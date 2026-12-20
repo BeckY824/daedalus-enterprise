@@ -100,7 +100,7 @@ describe("项目列表", () => {
   });
 
   it("交付结清撤回（不再是交付结清）：立刻回到潜客培育，两边跟着换", async () => {
-    await prisma.project.update({ where: { id: 甲交付 }, data: { result: null, closedAt: null } });
+    await prisma.project.update({ where: { id: 甲交付 }, data: { result: null, closedAt: null, phase: "商机", node: "成交推进" } });
     expect(await 名们({ node: "后售培育" })).toEqual([]);
     expect(await 名们({ node: "潜客培育" })).toEqual(["乙培育", "甲培育"].sort());
     expect((await 列表()).行.some((x) => x.后售)).toBe(false);
@@ -180,6 +180,14 @@ describe("新建项目向导", () => {
     mocks.user = { ...老板 };
     expect((await 新项目分配数据(甲))?.客户有交付结清).toBe(true);
     expect((await 新项目分配数据(乙))?.客户有交付结清).toBe(false);
+  });
+
+  it("T-0570 向导：乙名下只有订单阶段在途的项目 → 也带 true（后售放宽到订单阶段）；撤成异常状态回 false", async () => {
+    mocks.user = { ...老板 };
+    const 单 = await 建("乙订单", 乙, { phase: "订单", node: "生产备货" });
+    expect((await 新项目分配数据(乙))?.客户有交付结清, "乙有在途订单，期望 true").toBe(true);
+    await prisma.project.update({ where: { id: 单 }, data: { result: "异常状态" } });
+    expect((await 新项目分配数据(乙))?.客户有交付结清, "乙订单已异常状态，期望 false").toBe(false);
   });
 });
 
