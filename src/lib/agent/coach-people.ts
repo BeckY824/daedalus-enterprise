@@ -153,8 +153,13 @@ export function 业务角色名们(org: 组织 | null | undefined, id: string): 
 export function list_users说明(企: boolean): string {
   return "列这个工作区里的人：姓名、岗位、" + (企 ? "业务角色" : "角色") + "、手上你看得到的客户数、负责几个渠道（客户数只算你看得到的，0 不等于名下没有客户，不要说成「名下没有客户」）。问「团队里有哪些人」「谁是渠道负责人」用它；"
     + (企 ? "数「销售 / 销售管理有几个人」改用 query_records 的「组织成员」表按业务角色计数（默认只数在职；问停用 / 离职的人加 含停用: true），不要数这里的行数；" : "")
-    + "最多 50 行。";
+    + "按姓名问（给 keyword）连已停用的人也会列出：状态写「已停用（已离职…）」= 这位同事已离职，不是查不到，他名下的历史记录仍可查，照说「已离职、历史仍可查」；最多 50 行。";
 }
+
+/** 成员状态字：停用 = 已离职（账号停用，历史仍在），别让模型说成「查不到」 */
+export const 成员状态字 = (active: boolean): string => (active ? "在职" : "已停用（已离职，其名下历史记录仍可查，不是查不到）");
+/** list_users 摘要里补一句已离职的人数；没有返回空串 */
+export const 离职摘要话 = (rows: { active: boolean }[]): string => { const n = rows.filter((u) => !u.active).length; return n ? `（其中 ${n} 人已离职，历史仍可查）` : ""; };
 
 /** 人名换 id 查不到：收窄中的人说「你能看的同事里没有」（范围外的人不能靠找不找得到试出来） */
 export function 查无此同事(名: string, 收窄: boolean): { summary: string; data: { error: string } } {

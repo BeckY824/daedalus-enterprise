@@ -148,6 +148,7 @@ export async function 找同名客户(name: string): Promise<{ id: string; name:
   await requireUser();
   const 词 = (name ?? "").trim().replace(/\s+(gmbh|ltd|limited|inc|llc|co\.?|corp\.?|s\.?a\.?|b\.?v\.?|ag|plc)\.?$/i, "").slice(0, 60);
   if (词.length < 2) return [];
+  // Customer.updatedAt 索引（迁移 20261220100000）会影响本句：常见字（命中多）顺索引倒着走更快，生僻字（命中少、要走完索引）正式库副本实测 7 → 22 ms，可接受
   return prisma.customer.findMany({ where: { name: { contains: 词 } }, select: { id: true, name: true }, take: 5, orderBy: { updatedAt: "desc" } });
 }
 

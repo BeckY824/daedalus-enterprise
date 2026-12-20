@@ -22,8 +22,11 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
   const [问后果, 后果框] = useConsequence();
   const 页面 = JSON.stringify(数据.设置);
   const [改过, set改过] = useState<{ 基于: string; 值: 草稿 } | null>(null);
-  const 现: 草稿 = 改过 && 改过.基于 === 页面 ? 改过.值 : 数据.设置;
-  const 变了 = JSON.stringify({ ...现, 勾的字段: [...现.勾的字段].sort() }) !== JSON.stringify({ ...数据.设置, 勾的字段: [...数据.设置.勾的字段].sort() });
+  // 刚存成功的那份：页面传下来的设置要等 router.refresh() 取回（约 2.5 秒），这段时间以它为准，算式和「改没改」才不退回旧值；页面设置对象一换（refresh 回来的新对象，哪怕内容和打开时一样）它就作废
+  const [刚存, set刚存] = useState<{ 基于: 草稿; 值: 草稿 } | null>(null);
+  const 已存: 草稿 = 刚存 && 刚存.基于 === 数据.设置 ? 刚存.值 : 数据.设置;
+  const 现: 草稿 = 改过 && 改过.基于 === 页面 ? 改过.值 : 已存;
+  const 变了 = JSON.stringify({ ...现, 勾的字段: [...现.勾的字段].sort() }) !== JSON.stringify({ ...已存, 勾的字段: [...已存.勾的字段].sort() });
   const 改 = (补: Partial<草稿>) => set改过({ 基于: 页面, 值: { ...现, ...补 } });
   const [框, set框] = useState<弹窗 | null>(null);
   const [忙, set忙] = useState(false);
@@ -52,7 +55,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
           ...(影.币种不同 > 0 ? [{ 标: "另有", 级: "常" as const, 话: `${影.币种不同} 个项目的自定义费用币种和合同币种不同，不会减、也不按 1:1 混算` }] : []),
         ],
         是: "保存", 危: false,
-        做: async () => { const r = await 存算法设置Action({ ...现 }); if (做完(r, "已保存，各页按新算式算")) set改过(null); return r; },
+        做: async () => { const r = await 存算法设置Action({ ...现 }); if (做完(r, "已保存，各页按新算式算")) { set刚存({ 基于: 数据.设置, 值: { ...现 } }); set改过(null); } return r; },
       });
     } finally { set忙(false); }
   };
@@ -74,7 +77,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
       return;
     }
     // 再启用：设置里还勾着它（按算法算）= 启用后又减上这一项，和停用一样先问影响数（238 甲 4）；没勾 = 对可开票金额没影响，直接启用
-    if (数据.设置.模式 === "算法" && 数据.设置.勾的字段.includes(f.id)) {
+    if (已存.模式 === "算法" && 已存.勾的字段.includes(f.id)) {
       const 影响 = await 停用影响Action(f.id);
       if (!影响.ok) { message.error(影响.error); return; }
       await 问后果({

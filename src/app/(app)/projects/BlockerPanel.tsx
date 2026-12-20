@@ -16,7 +16,7 @@ import { 发布卡点Action, 认领卡点Action, 完成卡点Action, 删卡点Ac
 import { useFormDraft } from "@/components/FormDraft";
 import { 有字 } from "@/lib/form-draft";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 没填好话, 是没填好话 } from "@/lib/form-validation";
+import { 没填好话, 没填好话数, 是没填好话 } from "@/lib/form-validation";
 
 export type { 卡点卡 };
 
@@ -130,7 +130,7 @@ export function PublishBlockerModal({ followUpId, 默认, 原因们, 沟通们, 
     if (差) {
       set试过(true);
       window.setTimeout(() => document.querySelector<HTMLElement>(".blocker-modal [data-fk=\"阻碍原因\"] input")?.focus(), 0);
-      return { ok: false as const, error: 没填好话 };
+      return { ok: false as const, error: 没填好话数(1) };
     }
     return 跑(() => 发布卡点Action(挂在, { type, impact, reasons, resourceRequest }));
   };
@@ -363,7 +363,7 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
       set试过(true);
       const 第一处 = 缺方案 ? "解决方案" : "解决结果";
       window.setTimeout(() => document.querySelector<HTMLElement>(`.bk-done-modal textarea[aria-label="${第一处}"]`)?.focus(), 0);
-      return { ok: false, error: "有一项没填好，看标红的" };
+      return { ok: false, error: 没填好话数((缺方案 ? 1 : 0) + (缺结果 ? 1 : 0)) };
     }
     return 跑(() => 完成卡点Action(b.id, { note, ...(最后 ? { solution, result } : {}) }));
   };
@@ -376,7 +376,7 @@ function CompleteBlockerModal({ b, 跑, 忙, 关 }: { b: 卡点卡; 跑: (f: () 
       onCancel={关}
       footer={<Space>
         <Button onClick={关} disabled={忙}>取消</Button>
-        <SaveButton 已保存="已记上" 没保存="没记上" 做={交} 成了={关}>{叫}</SaveButton>
+        <SaveButton 已保存="已记上" 没保存="没记上" 做={交} 原因在别处={是没填好话} 成了={关}>{叫}</SaveButton>
       </Space>}
     >
       <div className="bk-done-form">

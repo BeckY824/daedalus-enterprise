@@ -59,6 +59,7 @@ describe("9 键置开后", () => {
   beforeEach(async () => {
     for (const k of 九键) await 写能力开关(k, true);
   });
+  // P-全局-18
   it("9 个门在现状模式下都开（注册落点对得上：能力表里的 4 个在现状放行名单里，未登记的 5 个不被当新增关死）", () => {
     for (const k of 九键) expect(新功能开着(k), k).toBe(true);
     expect(复盘卡已开通()).toBe(true);

@@ -2,7 +2,7 @@
 
 import DatePicker from "@/components/BusinessDatePicker";
 
-import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
+import { isFormValidationError, 跳到第一处, 没填好话, 是没填好话 } from "@/lib/form-validation";
 
 import { cloneElement, useEffect, useRef, useState, type ReactElement, type MouseEventHandler } from "react";
 import { Modal, Form, InputNumber, Input, Checkbox, Space, Button } from "antd";
@@ -220,7 +220,7 @@ function Inner({
       存上了.current = true;
       return { ok: true };
     } catch (error) {
-      if (isFormValidationError(error)) return { ok: false, error: "有几项没填好，看标红的" };
+      if (isFormValidationError(error)) return { ok: false, error: 没填好话 };
       return { ok: false, error: "保存失败，请刷新确认结果后重试" };
     } finally {
       setSaving(false);
@@ -235,7 +235,7 @@ function Inner({
       onCancel={关或收尾}
       footer={[
         <Button key="取消" onClick={关或收尾}>取消</Button>,
-        <SaveButton key="存" 做={提交} 已保存={editing ? "已保存" : 订单 ? "订单已建好" : "签约已记录"} 没保存="没存上" 成了={() => { if (存上了.current) onClose(true); }}>保存</SaveButton>,
+        <SaveButton key="存" 做={提交} 已保存={editing ? "已保存" : 订单 ? "订单已建好" : "签约已记录"} 没保存="没存上" 原因在别处={是没填好话} 成了={() => { if (存上了.current) onClose(true); }}>保存</SaveButton>,
       ]}
       destroyOnHidden
     >

@@ -10,7 +10,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useRememberedLists } from "@/components/BackToList";
-import { 列表种of, 左栏列表种, 是详情页, 读滚动, 记地址, 记滚动, 记后退, 记进入 } from "@/lib/list-return";
+import { 列表种of, 左栏列表种, 是详情页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入 } from "@/lib/list-return";
 
 /** 当前地址（路径 + 查询串），和 记地址 存的同一个写法 */
 function useHereHref() {
@@ -19,46 +19,11 @@ function useHereHref() {
   return { pathname, href: q ? `${pathname}?${q}` : pathname };
 }
 
-const 现在滚到 = () => window.scrollY || document.scrollingElement?.scrollTop || 0;
 
 /** 地址栏现在的地址，按 useHereHref 的写法规整（空格 %20 / + 这类写法差别不算换了地址） */
 function 地址栏() {
   const q = new URLSearchParams(location.search).toString();
   return q ? `${location.pathname}?${q}` : location.pathname;
-}
-
-/**
- * 滚回 y：列表的数据可能还在路上（loading 骨架先出来），页面不够高就等，最多 3 秒；
- * 人自己动了（滚轮、触摸、按键、按下鼠标）立刻停，不跟人抢
- */
-function 滚回(y: number, 完了: () => void): () => void {
-  let 停 = false;
-  let 够到了 = 0;
-  const 开始 = performance.now();
-  const 人动了 = () => (停 = true);
-  const 事件 = ["wheel", "touchstart", "keydown", "mousedown"] as const;
-  for (const e of 事件) window.addEventListener(e, 人动了, { passive: true, capture: true });
-  const 收 = () => {
-    for (const e of 事件) window.removeEventListener(e, 人动了, { capture: true });
-    完了();
-  };
-  let 帧 = 0;
-  const 一步 = () => {
-    if (停 || performance.now() - 开始 > 3000) return 收();
-    const 最多 = (document.scrollingElement?.scrollHeight ?? 0) - window.innerHeight;
-    if (最多 >= y - 1) {
-      window.scrollTo(0, y);
-      // 到了再看两帧：Next 换页、表格撑开时可能又被顶回去
-      if (Math.abs(现在滚到() - y) <= 2 && ++够到了 >= 3) return 收();
-    }
-    帧 = requestAnimationFrame(一步);
-  };
-  帧 = requestAnimationFrame(一步);
-  return () => {
-    停 = true;
-    cancelAnimationFrame(帧);
-    收();
-  };
 }
 
 export function ListMemory() {

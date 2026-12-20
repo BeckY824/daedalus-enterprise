@@ -69,7 +69,9 @@ beforeEach(() => {
   writeFileSync(名单, "﻿姓名,待回挂客户数\n赵一,3\n钱二,2\n");
 });
 
+let 空序 = 0;
 const 跑 = (参: string[], 写 = false) => {
+  if (参.includes("--dry-run") && !参.includes("--ids-out")) 参 = [...参, "--ids-out", path.join(目录, `dry-ids-${空序++}.json`)];
   const r = spawnSync(process.execPath, ["--no-warnings", 脚本, ...参], {
     encoding: "utf8", env: { ...process.env, CONFIRM: 写 ? "yes" : "", E1186_NOW: 时钟 }, timeout: 60_000,
   });
@@ -79,8 +81,50 @@ const 必带 = ["--basis", "E-1194", "--操作人", 操作人];
 const 摘 = (f: string) => createHash("sha1").update(readFileSync(f)).digest("hex");
 const 查 = <T,>(sql: string) => { const db = new DatabaseSync(库); try { return db.prepare(sql).all() as T[]; } finally { db.close(); } };
 const 数 = (sql: string) => Number((查<{ n: number }>(sql)[0] ?? { n: -1 }).n);
-const 写参 = (总号: number, 总挂: number, 额外: string[] = []) => [库, "--write", "--expect-accounts", String(总号), "--expect-attach", String(总挂), "--核准名单", 名单, "--backup-dir", 备份, "--回滚目录", 回滚, ...必带, ...额外];
+let 清序 = 0;
+/** T-0581：写参自带一份刚空跑出的 ID 清单（续写不需要） */
+const 写参 = (总号: number, 总挂: number, 额外: string[] = []) => {
+  let 清单: string[] = [];
+  if (!额外.includes("--续写")) {
+    const f = path.join(目录, `ids-${清序++}.json`);
+    const d = 跑([库, "--dry-run", "--核准名单", 名单, ...必带, ...额外.filter((x) => x !== "--ids-from"), "--ids-out", f]);
+    expect(d.code, d.out).toBe(0);
+    清单 = ["--ids-from", f];
+  }
+  return [库, "--write", "--expect-accounts", String(总号), "--expect-attach", String(总挂), "--核准名单", 名单, "--backup-dir", 备份, "--回滚目录", 回滚, ...必带, ...清单, ...额外];
+};
 const 批次 = (out: string) => out.match(/批次 (e1186-\d{14}-[0-9a-f]{6})/)?.[1] as string;
+
+describe("T-0581：空跑 ID 清单与真写差分", () => {
+  it("空跑缺 --ids-out、真写缺 --ids-from → 退出码 2、库不变", () => {
+    const 前 = 摘(库);
+    const a = spawnSync(process.execPath, ["--no-warnings", 脚本, 库, "--dry-run", ...必带], { encoding: "utf8", env: { ...process.env, E1186_NOW: 时钟 } });
+    expect(a.status, `${a.stdout}${a.stderr}`).toBe(2);
+    expect(a.stderr).toContain("--ids-out");
+    const 参 = 写参(2, 4).filter((x, i, arr) => x !== "--ids-from" && arr[i - 1] !== "--ids-from");
+    const b = 跑(参, true);
+    expect(b.code, b.out).toBe(2);
+    expect(b.out).toContain("--ids-from");
+    expect(摘(库)).toBe(前);
+  });
+  it("清单 = 将回挂的客户 ID；清单被改（多一个 / 少一个）→ 一行不写并报差异 ID", () => {
+    const f = path.join(目录, "清单-e1186.json");
+    const d = 跑([库, "--dry-run", "--核准名单", 名单, ...必带, "--ids-out", f]);
+    expect(d.code, d.out).toBe(0);
+    const j = JSON.parse(readFileSync(f, "utf8"));
+    expect(j.条数, JSON.stringify(j.ids)).toBe(4);
+    const 改 = path.join(目录, "清单-改.json");
+    writeFileSync(改, JSON.stringify({ ...j, ids: [...j.ids.slice(1), "c-不存在"] }));
+    const 前 = 摘(库);
+    const 参 = 写参(2, 4).map((x, i, arr) => (arr[i - 1] === "--ids-from" ? 改 : x));
+    const r = 跑(参, true);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("整单回滚");
+    expect(r.out).toContain("真写多出 1 条");
+    expect(r.out).toContain("真写少了 1 条：c-不存在");
+    expect(摘(库)).toBe(前);
+  });
+});
 
 describe("空跑", () => {
   it("只读：库文件摘要前后一致；汇总数对（三个账号、挂 5、留空 1、冲突 1）", () => {

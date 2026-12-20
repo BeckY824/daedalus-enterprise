@@ -10,7 +10,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { build } from "esbuild";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -52,10 +52,14 @@ beforeEach(() => {
   db.close();
 });
 
+let 序 = 0;
 const 跑 = (参: string[], 写 = false) => {
+  if (参.includes("--dry-run") && !参.includes("--ids-out")) 参 = [...参, "--ids-out", path.join(目录, `ids-${序++}.json`)];
   const r = spawnSync(process.execPath, ["--no-warnings", 包, ...参], { encoding: "utf8", env: { ...process.env, CONFIRM: 写 ? "yes" : "" }, timeout: 60_000 });
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
+/** 先空跑落一份清单，返回真写要带的参数（T-0581） */
+const 带清单 = () => { const f = path.join(目录, `ids-${序++}.json`); const r = 跑([库, "--dry-run", ...必带, "--ids-out", f]); expect(r.code, r.out).toBe(0); return ["--ids-from", f]; };
 const 读 = <T,>(sql: string) => { const db = new DatabaseSync(库); try { return db.prepare(sql).all() as T[]; } finally { db.close(); } };
 const 样子 = () => JSON.stringify(["Customer", "Project", "AuditLog"].map((t) => 读(`SELECT * FROM "${t}" ORDER BY rowid`)));
 const 值们 = () => Object.fromEntries(读<{ id: string; assignWay: string | null }>("SELECT id, assignWay FROM Customer").map((r) => [r.id, r.assignWay]));
@@ -76,6 +80,47 @@ describe("命令行守门：退出码 2、什么都不写", () => {
     expect(跑([库, "--dry-run", "--操作人", "u-op"]).code).toBe(2);
     expect(跑([库, "--dry-run", "--basis", "E-1111"]).code).toBe(2);
     expect(跑([库, "--write", "--expect", "9", ...必带]).code).toBe(2);
+  });
+});
+
+describe("T-0581：空跑落 ID 清单、真写差分", () => {
+  it("空跑不带 --ids-out、写不带 --ids-from → 退出码 2、库不变", () => {
+    const 前 = 样子();
+    expect(跑([库, "--dry-run", ...必带]).code).toBe(0); // 辅助函数自动补 --ids-out
+    const 无 = spawnSync(process.execPath, ["--no-warnings", 包, 库, "--dry-run", ...必带], { encoding: "utf8" });
+    expect(无.status, `${无.stdout}${无.stderr}`).toBe(2);
+    expect(`${无.stderr}`).toContain("--ids-out");
+    const 写无 = 跑([库, "--write", "--expect", "9", ...必带], true);
+    expect(写无.code, 写无.out).toBe(2);
+    expect(写无.out).toContain("--ids-from");
+    expect(样子()).toBe(前);
+  });
+  it("空跑清单 = 将改的 9 个客户 ID（排序）", () => {
+    const f = path.join(目录, "清单-9.json");
+    expect(跑([库, "--dry-run", ...必带, "--ids-out", f]).code).toBe(0);
+    const j = JSON.parse(readFileSync(f, "utf8"));
+    expect(j.条数, JSON.stringify(j.ids)).toBe(9);
+    expect(j.ids).toEqual(["c1", "c12", "c2", "c3", "c4", "c5", "c6", "c7", "c8"]);
+  });
+  it("空跑后又多一个自持客户（条数 9→10 且 --expect 对上新数也不行）：清单少一个 → 整批回滚并报差异 ID", () => {
+    const 参 = 带清单();
+    const db = new DatabaseSync(库); db.exec("INSERT INTO Customer VALUES ('c-new','自持',99)"); db.close();
+    const 前 = 样子();
+    const r = 跑([库, "--write", "--expect", "10", ...必带, ...参], true);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("整单回滚");
+    expect(r.out).toContain("真写多出 1 条：c-new");
+    expect(样子()).toBe(前);
+  });
+  it("一进一出（条数不变、ID 变了）：--expect 拦不住，清单拦得住", () => {
+    const 参 = 带清单();
+    const db = new DatabaseSync(库); db.exec("UPDATE Customer SET assignWay = '个人自持' WHERE id = 'c1'; INSERT INTO Customer VALUES ('c-new','自持',99)"); db.close();
+    const 前 = 样子();
+    const r = 跑([库, "--write", "--expect", "9", ...必带, ...参], true);
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain("真写多出 1 条：c-new");
+    expect(r.out).toContain("真写少了 1 条：c1");
+    expect(样子()).toBe(前);
   });
 });
 
@@ -101,14 +146,14 @@ describe("空跑 / 写 / 再跑", () => {
 
   it("--expect 不一致：整批不写、退出码 1", () => {
     const 前 = 样子();
-    const r = 跑([库, "--write", "--expect", "10", ...必带], true);
+    const r = 跑([库, "--write", "--expect", "10", ...必带, ...带清单()], true);
     expect(r.code, r.out).toBe(1);
     expect(r.out).toContain("已回滚，库不变");
     expect(样子()).toBe(前);
   });
 
   it("写：每行映射；空 / 五值 / 意外值不动；updatedAt 不动；每行一条日志记旧；重跑 0 条", () => {
-    const 写 = 跑([库, "--write", "--expect", "9", ...必带], true);
+    const 写 = 跑([库, "--write", "--expect", "9", ...必带, ...带清单()], true);
     expect(写.code, 写.out).toBe(0);
     expect(值们()).toEqual({
       c1: "个人自持", c2: "公海捞取", c3: "自动分配", c4: "指定分配", c5: "指定分配", c6: "指定分配", c7: "指定分配", c8: "暂不分配",
@@ -121,7 +166,7 @@ describe("空跑 / 写 / 再跑", () => {
     expect(JSON.parse(日志.find((l) => l.entityId === "c3")!.detail).旧).toEqual({ assignWay: "非自持" });
     const 再 = 跑([库, "--dry-run", ...必带]);
     expect(再.out).toContain("汇总：改 0 条；空值不动 2；已是五值不动 10；意外值不动 1（1 种）");
-    expect(跑([库, "--write", "--expect", "0", ...必带], true).code).toBe(0);
+    expect(跑([库, "--write", "--expect", "0", ...必带, ...带清单()], true).code).toBe(0);
     expect(读("SELECT id FROM AuditLog")).toHaveLength(9);
   });
 
@@ -132,7 +177,7 @@ describe("空跑 / 写 / 再跑", () => {
     for (let i = 0; i < 1200; i++) s.run(`bulk${i}`);
     db.exec("COMMIT");
     db.close();
-    const r = 跑([库, "--write", "--expect", "1209", ...必带], true);
+    const r = 跑([库, "--write", "--expect", "1209", ...必带, ...带清单()], true);
     expect(r.code, r.out).toBe(0);
     expect(读("SELECT id FROM Customer WHERE assignWay = '自持'")).toHaveLength(0);
     expect(读("SELECT id FROM AuditLog")).toHaveLength(1209);
