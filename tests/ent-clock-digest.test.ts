@@ -35,6 +35,7 @@ import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 月份 } from "@/lib/enterprise/lead-assign";
 
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
+const 京外 = 京;
 
 /**
  * 基准周三（不写死年月日，注入时钟）：从北京「今天」往后找第一个周三，要求它前 3 天到后 7 天里每一天 是工作日 都等于「周一到周五」（窗口里没有法定假日、调休）；
@@ -213,6 +214,8 @@ describe("② 交接预告 / 作废", () => {
 });
 
 describe("③ 扫库检测", () => {
+  // T-0672：扫库通知 08:30 起发（原 08:00）。下面各用例写「08:00」的发通知钟点，这里统一顺延到 08:30 整点（可发）；其余钟点照旧
+  const 京 = (s: string) => 京外(s.replace(/ 08:00$/, " 08:30"));
   async function 造查询(userId: string, day: string, n: number, hit: number) {
     await prisma.entScanQuery.createMany({ data: Array.from({ length: n }, (_, i) => ({ userId, day, keyType: "号码", keyHash: `${userId}-${day}-${i}`, hit: i < hit })) });
   }
@@ -220,7 +223,7 @@ describe("③ 扫库检测", () => {
     await 造查询(人["甲"], "2026-11-20", 62, 41);
     await 造查询(人["乙"], "2026-11-20", 70, 50);
     await 钟上扫库检测(京("2026-11-21 00:10"));
-    await 钟上扫库检测(京("2026-11-21 08:30"));
+    await 钟上扫库检测(京("2026-11-21 08:00"));
     await 等通知推完();
     expect(await 行们(人["上级"], "扫库检测")).toHaveLength(2);
     const 发 = 发出的();
@@ -238,7 +241,7 @@ describe("③ 扫库检测", () => {
   it("N=1 原文", async () => {
     await 造查询(人["甲"], "2026-11-20", 62, 41);
     await 钟上扫库检测(京("2026-11-21 00:10"));
-    await 钟上扫库检测(京("2026-11-21 08:30"));
+    await 钟上扫库检测(京("2026-11-21 08:00"));
     await 等通知推完();
     const 发 = 发出的();
     expect(发).toHaveLength(1);
@@ -248,7 +251,7 @@ describe("③ 扫库检测", () => {
     await 造查询(人["甲"], "2026-11-18", 62, 41);
     await 造查询(人["甲"], "2026-11-19", 62, 41);
     await prisma.entScanTrigger.createMany({ data: [{ day: "2026-11-18", userId: 人["甲"], queries: 62, hits: 41 }, { day: "2026-11-19", userId: 人["甲"], queries: 62, hits: 41 }] });
-    await 钟上扫库检测(京("2026-11-20 08:30"));
+    await 钟上扫库检测(京("2026-11-20 08:00"));
     await 等通知推完();
     expect(await 行们(人["上级"], "扫库检测")).toHaveLength(2);
     expect(发出的()).toHaveLength(1);

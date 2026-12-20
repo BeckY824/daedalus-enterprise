@@ -12,6 +12,7 @@ import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
 const 天 = "2026-11-26"; // 被查的那天
 const 次日 = "2026-11-27";
 const 时 = (d: string, hm: string) => new Date(`${d}T${hm}:00+08:00`);
+const 后一天 = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
 
 const 人: Record<string, string> = {};
 async function 建人(k: string, bizRole: string, managerId?: string | null, active = true) {
@@ -151,8 +152,8 @@ describe("④ 扫库检测 · 每天一条、开关", () => {
     await 造查询(人["乙"], 天, 50, 50);
     await 造查询(人["乙"], 次日, 70, 50);
     await 钟上扫库检测(时(次日, "08:40"));
-    await 钟上扫库检测(时("2026-11-28", "08:40"));
-    await 钟上扫库检测(时("2026-11-28", "08:40"));
+    await 钟上扫库检测(时(后一天(次日), "08:40"));
+    await 钟上扫库检测(时(后一天(次日), "08:40"));
     const ns = await 通知(人["上级"]);
     expect(ns).toHaveLength(2);
     expect(ns.map((x) => x.title)).toEqual([expect.stringContaining("11-26"), expect.stringContaining("11-27")]);
