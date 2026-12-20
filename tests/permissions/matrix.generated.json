@@ -276,7 +276,7 @@
       "src/lib/enterprise/pending-claim-remind-core.ts": "81f24c0368f0a4b5",
       "src/lib/enterprise/pending-claim-remind.ts": "1a0a7c42fb07806c",
       "src/lib/enterprise/permissions-delete.ts": "213f3cf5060f7102",
-      "src/lib/enterprise/permissions.ts": "57edb6a46a259af9",
+      "src/lib/enterprise/permissions.ts": "5095333ca3a1caf7",
       "src/lib/enterprise/phone-mask.ts": "9d0b6847811ffe19",
       "src/lib/enterprise/plan-owner-view.ts": "f697323d70cf552e",
       "src/lib/enterprise/plan-project-guard.ts": "cfe6eb8990bbdb26",

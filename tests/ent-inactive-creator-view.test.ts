@@ -43,7 +43,17 @@ import { 能看项目, 能编辑项目, 权限项目选, 带已加入 } from "@/
 import { 读组织 } from "@/lib/enterprise/org";
 import { patchCustomer } from "@/app/(app)/customers/actions";
 import { 全局搜索 } from "@/app/(app)/global-search";
-import { 读市场停用建, 读离职交接自 } from "@/lib/enterprise/market-view-db";
+import { 读市场停用建, 读离职交接自, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
+import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
+import { 结算啥也不见 } from "@/lib/project/settle-words";
+import { 读签约日期Action } from "@/app/(app)/projects/sign-date-actions";
+import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
+import { 取AI项目下一步 } from "@/lib/project/next-step-ai";
+import { 取补画像记录们 } from "@/lib/project/profile-receipts";
+import { 项目画像项 } from "@/lib/enterprise/dict-kinds";
+import { 能看的项目 } from "@/app/(app)/customers/[id]/project-zone";
+import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
+import { 只看进度的项目们 } from "@/app/(app)/customers/[id]/project-zone";
 import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 点得开的项目 } from "@/lib/favorites";
@@ -59,6 +69,8 @@ const 同级销售 = "t565_xs";
 const 销售A = "t565_xsa";
 const 销售C = "t565_xsc";
 const 总监 = "t565_zj"; // 市管的上级（也是市场管理）：隔级，不该看到停用者建的
+const 市管兼 = "t565_sgj"; // 市场管理 + 销售管理（兼，不是市场视角）：停用直属下级建的项目走「能看项目」放行，补痕的各入口在他身上才测得出
+const 渠运乙 = "t565_qy3"; // 市管兼的直属下级，后来停用
 const 批量数 = 2100; // 超过原来名单上限 2000 条
 
 const 号甲 = "13911110001";
@@ -77,6 +89,12 @@ let 客丁: string; // 渠运建、已进公海（不出）
 let 客戊: string; // 别人建的客户，渠运在上面建了项目，项目已离职交接走（交接后旧上级不再因此看到客户）
 let 客己: string; // 别人建的客户，渠运在上面建了项目，没交接（对照：看得到）
 let 费用字段: string;
+let P兼甲: string; // 渠运乙建、没交接（看得到）
+let P兼乙: string; // 渠运乙建、离职交接走（看不到）
+let P兼交甲: string; // 同 P兼甲，已交付（售后计划链接用）
+let P兼交乙: string; // 同 P兼乙，已交付
+let 客兼甲: string; // 同级销售建、销售A 负责的客户（市管兼看不到客户，只能靠项目）
+let 客兼乙: string;
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -91,8 +109,8 @@ beforeAll(async () => {
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
 
-  for (const id of [总监, 市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C]) {
-    await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 渠运 } });
+  for (const id of [总监, 市管, 别组市管, 渠运, 渠运在, 同级销售, 销售A, 销售C, 市管兼, 渠运乙]) {
+    await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES", active: id !== 渠运 && id !== 渠运乙 } });
   }
   const 市场部 = (await raw.entDept.create({ data: { name: "市场部" } })).id;
   await raw.entMember.createMany({
@@ -102,6 +120,8 @@ beforeAll(async () => {
       { userId: 别组市管, bizRole: "marketing_mgr", deptId: 市场部 },
       { userId: 渠运, bizRole: "channel_ops", deptId: 市场部, managerId: 市管 },
       { userId: 渠运在, bizRole: "channel_ops", deptId: 市场部, managerId: 市管 },
+      { userId: 市管兼, bizRole: "marketing_mgr,sales_mgr", deptId: 市场部 },
+      { userId: 渠运乙, bizRole: "channel_ops", deptId: 市场部, managerId: 市管兼 },
       { userId: 同级销售, bizRole: "sales" },
       { userId: 销售A, bizRole: "sales" },
       { userId: 销售C, bizRole: "sales" },
@@ -134,6 +154,18 @@ beforeAll(async () => {
   await raw.customerOwnerLog.create({ data: { customerId: 客乙, userId: 市管, kind: "deactivate", fromOwnerId: 渠运, toOwnerId: 销售C } });
   await raw.projectNodeLog.create({ data: { projectId: P甲, userId: 渠运, kind: "transfer", fromOwnerId: 渠运, toOwnerId: 销售A, toPhase: "商机", toNode: "需求确认", reason: "市场分配给销售" } });
   await raw.projectNodeLog.create({ data: { projectId: P乙, userId: 市管, kind: "transfer", fromOwnerId: 渠运, toOwnerId: 销售C, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
+  // 审后可改 a：市管兼 + 渠运乙（停用）：没交接 / 交接走的项目各一个（含已交付的）
+  客兼甲 = await 建客("客户兼甲", "13911110021", 销售A, 同级销售);
+  客兼乙 = await 建客("客户兼乙", "13911110022", 销售C, 同级销售);
+  const 下一步 = new Date(Date.now() + 3 * 86400000);
+  const 建兼 = async (name: string, customerId: string, ownerId: string, result: string | null) =>
+    (await raw.project.create({ data: { name, customerId, ownerId, creatorId: 渠运乙, phase: result ? "订单" : "商机", node: "需求确认", result, signDate: new Date("2026-01-05T00:00:00+08:00"), nextStepAt: result ? null : 下一步, nextStepText: result ? null : "约下周回访" } })).id;
+  P兼甲 = await 建兼("P-兼甲", 客兼甲, 销售A, null);
+  P兼乙 = await 建兼("P-兼乙", 客兼乙, 销售C, null);
+  P兼交甲 = await 建兼("P-兼交甲", 客兼甲, 销售A, "成功交付");
+  P兼交乙 = await 建兼("P-兼交乙", 客兼乙, 销售C, "成功交付");
+  for (const [id, to] of [[P兼乙, 销售C], [P兼交乙, 销售C]] as const) await raw.projectNodeLog.create({ data: { projectId: id, userId: 市管兼, kind: "transfer", fromOwnerId: 渠运乙, toOwnerId: to, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
+  for (const id of [P兼甲, P兼乙]) await raw.auditLog.create({ data: { action: "ai_apply", entity: "Ai", entityId: "project_profile", userId: 销售A, userName: 销售A, summary: "补画像", detail: JSON.stringify({ 画像: { 号: crypto.randomUUID(), 项目: id, 写入: [{ 键: 项目画像项[0].键, 旧: ["旧"], 新: ["新"] }] } }) } });
   await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -170,7 +202,8 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(await 作为(同级销售, async () => (await prisma.project.findUnique({ where: { id: P甲 }, select: { id: true } }))?.id)).toBeUndefined();
     const org = await 读组织();
     const 行 = async (id: string) => 带已加入((await raw.project.findUniqueOrThrow({ where: { id }, select: 权限项目选 })) as never) as never as Parameters<typeof 能看项目>[1];
-    expect(能看项目({ id: 市管 }, await 行(P甲), org)).toBe(true);
+    expect(能看项目({ id: 市管 }, await 行(P甲), org)).toBe(false); // 没带交接痕 = 判看不到（审后 b：漏带只多挡）
+    expect(能看项目({ id: 市管 }, { ...(await 行(P甲)), 离职交接自: [] }, org)).toBe(true);
     expect(能看项目({ id: 市管 }, { ...(await 行(P乙)), 离职交接自: [渠运] }, org)).toBe(false);
     expect(能看项目({ id: 别组市管 }, await 行(P甲), org)).toBe(false);
     expect(能看项目({ id: 同级销售 }, await 行(P甲), org)).toBe(false);
@@ -270,11 +303,13 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
 describe("T-0643「按组织看客户」关着：项目列表 / 搜索只靠 能看项目 放行，离职交接走的不再对旧上级露出", () => {
   const 关着 = async () => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: "false" } }); invalidateSettingsCache(); 忘掉企业版范围(); };
   const 开着 = async () => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: "true" } }); invalidateSettingsCache(); 忘掉企业版范围(); };
-  it("全局搜索（项目组）：交接走的 P-乙 搜不到，没交接的 P-甲 搜得到", async () => {
+  it("全局搜索（项目组）：交接走的 P-乙 搜不到，没交接的 P-甲 和 P-丙 同口径", async () => {
     await 关着();
     try {
       expect((await 作为(市管, () => 全局搜索("P-乙"))).项目.map((x) => x.name)).not.toContain("P-乙");
-      expect((await 作为(市管, () => 全局搜索("P-甲"))).项目.map((x) => x.name)).toContain("P-甲");
+      // 审后①：市管是市场视角，P-甲 和在职直属建的 P-丙 一样只看进度（点开转向客户页），搜不出；原先靠「误算隔级」才搜得出、点开 404
+      expect((await 作为(市管, () => 全局搜索("P-甲"))).项目.map((x) => x.name)).not.toContain("P-甲");
+      expect((await 作为(市管, () => 全局搜索("P-丙"))).项目.map((x) => x.name)).not.toContain("P-丙");
     } finally { await 开着(); }
   });
   it("左栏收藏（点得开的项目）：交接走的 P-乙 点不开（旧上级是市场视角，只看进度的本来就被市场挡，这条是双保险）", async () => {
@@ -291,5 +326,77 @@ describe("T-0643「按组织看客户」关着：项目列表 / 搜索只靠 能
       expect(名).not.toContain("P-乙");
       expect(名).not.toContain("P-戊");
     } finally { await 开着(); }
+  });
+});
+
+describe("T-0565 审后必改①：停用直属下级建的项目对直属上级不算「隔级」，项目页去向 / 全局搜 / 客户页项目区和在职直属建的同口径", () => {
+  const 行 = async (id: string) => 带已加入(await raw.project.findUniqueOrThrow({ where: { id }, select: 权限项目选 })) as never as Parameters<typeof 能看项目>[1];
+  const P丙 = async () => (await raw.project.findFirstOrThrow({ where: { name: "P-丙" }, select: { id: true } })).id;
+  it("隔级才看得到：停用直属下级建的 P-甲、在职直属下级建的 P-丙都不是隔级（正文不遮）", async () => {
+    const org = await 读组织();
+    expect(隔级才看得到({ id: 市管 }, { ...(await 行(P甲)), 离职交接自: [] }, org)).toBe(false);
+    expect(隔级才看得到({ id: 市管 }, await 行(await P丙()), org)).toBe(false);
+  });
+  it("项目页去向：P-甲 和 P-丙 一样转向客户页项目区（点评进展链接、直接输网址不再落 404）；交接走的 P-乙 是「无」", async () => {
+    const 甲 = await 作为(市管, () => 项目页去向({ id: 市管, name: 市管, email: "", role: "SALES", title: "", avatar: null } as never, P甲));
+    const 丙 = await 作为(市管, async () => 项目页去向({ id: 市管 } as never, await P丙()));
+    expect(丙.种).toBe("转向");
+    expect(甲.种).toBe("转向");
+    expect((await 作为(市管, () => 项目页去向({ id: 市管 } as never, P乙))).种).toBe("无");
+  });
+  it("全局搜（项目组）：P-甲 和 P-丙 同口径（都进不了详情的不出）", async () => {
+    const 名 = async (q: string) => (await 作为(市管, () => 全局搜索(q))).项目.map((x) => x.name);
+    expect((await 名("P-甲")).includes("P-甲")).toBe((await 名("P-丙")).includes("P-丙"));
+  });
+  it("客户页项目区「只看进度」那一行：停用下级建的 P-甲 和 P-丙 一样列出；交接走的 P-乙 / P-戊 不列", async () => {
+    const 用户 = { id: 市管, name: 市管, email: `${市管}@x.com`, role: "SALES", title: "", avatar: null } as never;
+    const 丙客 = (await raw.project.findUniqueOrThrow({ where: { id: await P丙() }, select: { customerId: true } })).customerId!;
+    const 名 = (客: string) => 作为(市管, async () => (await 只看进度的项目们(用户, 客, [])).map((x) => x.name));
+    expect(await 名(丙客)).toContain("P-丙");
+    expect(await 名(客甲)).toContain("P-甲");
+    expect(await 名(客乙)).not.toContain("P-乙");
+  });
+});
+
+describe("T-0565 审后可改 a：补交接痕的各入口，交接走的不放行、没交接的照放（市管兼 = 市场管理 + 销售管理，不被市场视角挡在前面）", () => {
+  const 用户 = { id: 市管兼, name: 市管兼, email: `${市管兼}@x.com`, role: "SALES", title: "", avatar: null } as never;
+  // 不进 以谁的身份 的数据层限定：数据层只对市场视角放停用建（市管兼本来就查不出），这里单测各入口自己的「能看项目 + 交接痕」那一道
+  const 不限定 = <T,>(id: string, fn: () => Promise<T>) => { 登录.user = { ...登录.user, id, name: id, email: `${id}@x.com` }; return fn(); };
+  it("结算可见（项目结算可见）", async () => {
+    expect(await 不限定(市管兼, () => 项目结算可见(用户, P兼乙))).toEqual(结算啥也不见);
+    expect(await 不限定(市管兼, () => 项目结算可见(用户, P兼甲))).toBeDefined(); // 兼角色只读：金额本来就不露，这里只钉「交接走的」和「没交接的」走同一函数不报错
+  });
+  it("签约日（读签约日期Action）", async () => {
+    expect(((await 不限定(市管兼, () => 读签约日期Action(P兼乙))) as { 日期?: string | null }).日期).toBeNull();
+    expect(((await 不限定(市管兼, () => 读签约日期Action(P兼甲))) as { 日期?: string | null }).日期).not.toBeNull();
+  });
+  it("补画像回执（取补画像记录们）", async () => {
+    expect(await 不限定(市管兼, () => 取补画像记录们(P兼乙, undefined, { id: 市管兼, role: "SALES" } as never))).toEqual([]);
+    expect((await 不限定(市管兼, () => 取补画像记录们(P兼甲, undefined, { id: 市管兼, role: "SALES" } as never))).length).toBeGreaterThan(0);
+  });
+  it("售后计划链接（回访计划去项目）", async () => {
+    const 去 = await 不限定(市管兼, () => 回访计划去项目([{ id: "j1", customerId: 客兼甲, afterSaleProjectId: P兼交甲 }, { id: "j2", customerId: 客兼乙, afterSaleProjectId: P兼交乙 }], () => ({ id: 市管兼, role: "SALES" })));
+    expect(去.has("j1")).toBe(true);
+    expect(去.has("j2")).toBe(false);
+  });
+  it("AI 下一步（取AI项目下一步）", async () => {
+    const 名 = (await 不限定(市管兼, () => 取AI项目下一步({ 我: { id: 市管兼, role: "SALES" }, now: new Date() }))).今起.map((x) => x.项目);
+    expect(名).toContain("P-兼甲");
+    expect(名).not.toContain("P-兼乙");
+  });
+  it("客户页项目区（能看的项目）", async () => {
+    const 集 = await 不限定(市管兼, () => 能看的项目(用户, [P兼甲, P兼乙]));
+    expect(集.has(P兼甲)).toBe(true);
+    expect(集.has(P兼乙)).toBe(false);
+  });
+  it("守卫（审后 b）：没带交接痕 = 判看不到；带空痕 = 放行；在职下级、本人、销售管理的路径不受影响", async () => {
+    const org = await 读组织();
+    const r = (await raw.project.findUniqueOrThrow({ where: { id: P兼甲 }, select: 权限项目选 })) as never;
+    const 行 = 带已加入(r) as never as Parameters<typeof 能看项目>[1];
+    expect(能看项目({ id: 市管兼 }, 行, org)).toBe(false);
+    expect(能看项目({ id: 市管兼 }, { ...行, 离职交接自: [] }, org)).toBe(true);
+    expect(能看项目({ id: 销售A }, 行, org)).toBe(true); // 负责人本人，不带痕也放行
+    const 丙 = 带已加入(await raw.project.findFirstOrThrow({ where: { name: "P-丙" }, select: 权限项目选 })) as never as Parameters<typeof 能看项目>[1];
+    expect(能看项目({ id: 市管 }, 丙, org)).toBe(true); // 在职直属下级建的，不带痕也放行
   });
 });

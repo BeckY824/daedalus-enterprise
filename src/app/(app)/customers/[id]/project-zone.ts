@@ -1,4 +1,5 @@
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +11,7 @@ import { 创建人只读看带豁免, 我回避的公海项目, 回避豁免 } f
 import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 读市场并入项目, 读本人并入项目, 等我复核的, 读市场停用建 } from "@/lib/enterprise/market-view-db";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 取转走回执 } from "@/lib/project/profile-receipts";
@@ -162,7 +163,9 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
   if (!行.length) return [];
   if (身份) {
     const 并入 = new Set(await 读市场并入项目(me.id));
-    const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id));
+    const 停用建 = new Set(await 读市场停用建(me.id));
+    const 痕 = 停用建.size ? await 读离职交接批(身份.org, me.id, 行.filter((p) => 停用建.has(p.creatorId))) : new Map<string, string[]>(); // 停用直属下级建的、没离职交接走的也算（T-0565 审后①，同 projects/[id]/load.ts 市场去向）
+    const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id) || (停用建.has(p.creatorId) && !离职交接走了(p.creatorId, 痕.get(p.id))));
     if (!候选.length) return [];
     const 复核 = await 等我复核的(me.id, 身份.org, 候选.map((p) => p.id));
     return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId, 已加入: p.已加入 }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name }));

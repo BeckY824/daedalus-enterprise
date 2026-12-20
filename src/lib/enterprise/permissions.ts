@@ -47,7 +47,7 @@ export type 谁 = { id: string; role?: string | null };
 export type 权限项目 = { /** 教练范围按「结束时的负责人」认已结项目要它（coach-scope.ts 教练名单内项目）；没带 = 按现在的负责人 */ id?: string; ownerId: string; creatorId?: string | null; pooledAt?: Date | null; bizLine?: string | null; 已加入?: readonly string[];
   /** 待分配本线放开（P-转-42）要的几格；没带 = 不按这条放开 */
   phase?: string | null; result?: string | null; awaitAssignAt?: Date | null; scheduledAssignAt?: Date | null; deletedAt?: Date | null;
-  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId）：停用下级建的项目交接走了就不放行（T-0565 ②）。只有「我是停用创建人的直属上级」才需要，详情页 / 费用判定用 market-view-db 读离职交接自 懒取（不进 权限项目选：每个取项目的句子多一次转让痕查询，客户详情条数上限挡着）；没带 = 偏看得到，真正的挡在数据层（offboard-creator.ts 条件，交接走的不在条件里） */
+  /** 离职交接从谁名下转走过这个项目（转让痕 fromOwnerId）：停用下级建的项目交接走了就不放行（T-0565 ②）。只有「我是停用创建人的直属上级」才需要，详情页 / 费用判定用 market-view-db 读离职交接自 懒取（不进 权限项目选：每个取项目的句子多一次转让痕查询，客户详情条数上限挡着）；没带 = 判看不到（漏带只会多挡、不会多放；见 能看项目原路径 停用直属上级那一行），列表 / 按编号读另有数据层的挡（offboard-creator.ts 条件，交接走的不在条件里） */
   离职交接自?: readonly string[] };
 
 /**
@@ -316,7 +316,9 @@ export function 能看项目原路径(me: 谁, p: 权限项目, org: 组织 | nu
   // 市场管理：下级（逐级、含虚线，E-1226 第二步；原来只直属一级）建的项目（线索）不管什么状态都看得到（11-05 客户定；列表同 team-scope 的 市场全看）
   if (p.creatorId && 有(org, me.id, ["marketing_mgr"]) && (仅直属 ? 实线下属(org, me.id, 1) : 市场管理看的下级(org, me.id)).has(p.creatorId)) return true; // 仅直属 = 隔级判定（cross-level-view.ts）用
   // 停用下级建的项目：停用前直属上级（市场管理）只读可见，交接走了就不看（T-0565 ①②，F-086；数据层同 visibility.ts 并进 市场并入项目）
-  if (!仅直属 && 是停用直属上级(org, me.id, p.creatorId) && !离职交接走了(p.creatorId, p.离职交接自)) return true;
+  // 没带交接痕（离职交接自 === undefined）= 判看不到（审后必改 b：漏带只会多挡、不会多放；放行必须由调用方带痕 [] 或带痕未命中）。
+  // 不分「仅直属」：直属一级本来就是这条的范围，停用直属下级建的不算隔级（审后必改 ①），隔级判定两遍同值
+  if (是停用直属上级(org, me.id, p.creatorId) && p.离职交接自 !== undefined && !离职交接走了(p.creatorId, p.离职交接自)) return true;
   // 还在待分配的新线索对本线销售管理、条线总管理放开看（P-转-42，用户 11-21 定）：只看和分配，改、推进、删、转让照旧按负责人判（能编辑项目 等不放）。
   // 「线索分配」开关关着不放（org.线索分配开着，和 visibility.ts 数据层同一个 Setting、同一个认法）：「按组织看客户」关着时数据层不限定，详情只靠这里挡
   if (本线放开看得到(org, me.id, p)) return true;

@@ -59,7 +59,8 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
-import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目, 读离职交接自 } from "@/lib/enterprise/market-view-db";
+import { 隔级才看得到, 市场进不了详情, 读市场身份, 读市场并入项目, 读本人并入项目, 读离职交接自, 读市场停用建 } from "@/lib/enterprise/market-view-db";
+import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
@@ -163,9 +164,12 @@ async function 市场去向(me: SessionUser, p: 权限项目 & { id: string; nam
     }
     return null;
   }
-  const 圈 = (await 读市场身份(me.id))?.圈 ?? [];
+  const 身份 = await 读市场身份(me.id);
+  const 圈 = 身份?.圈 ?? [];
+  // 停用直属下级建的、没离职交接走的（T-0565 审后①）：和在职直属建的同口径（只看进度、点开转向客户页），不能落到「无」= 点开 404
+  const 停用建的 = (await 读市场停用建(me.id)).includes(p.creatorId) && !离职交接走了(p.creatorId, await 读离职交接自(身份?.org ?? null, me.id, p));
   // P-界面-11：落点从项目页换到客户页（X-107：市场角色左栏只有「客户」，客户页就是他们原来的项目页），同样搜项目名、高亮那一行
-  if (p.ownerId && (圈.includes(p.creatorId) || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: 市场转向地址(p) };
+  if (p.ownerId && (圈.includes(p.creatorId) || 停用建的 || (await 读市场并入项目(me.id)).includes(p.id))) return { 种: "转向", 到: 市场转向地址(p) };
   return { 种: "无" };
 }
 
