@@ -22,7 +22,7 @@ import { 默认写卡, 默认出卡, 读草稿 } from "./feishu-direct";
 import type { 写入凭据 } from "./feishu-who";
 import { 回执客户名 } from "./feishu-receipt-names";
 import { 候选按钮文们 } from "./customer-candidate-label";
-import { 标上次选的, 读上次选的, 读否认们 } from "./feishu-pick-hints";
+import { 标上次选的, 读上次选的, 读否认们, 标建档, 读建档候选 } from "./feishu-pick-hints";
 import { 挑客户写入 } from "./feishu-inbox";
 import { 重算未计入话 } from "./feishu-short-raw";
 import { 再总结一次, 总结落态 } from "./feishu-resummary";
@@ -303,7 +303,7 @@ async function 候选名们(入站id: string, 态: 卡片态, 我: SessionUser):
   if (态.模式 !== "选人") return [];
   const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { draftJson: true } });
   const 候选 = (读草稿(行?.draftJson ?? null)?.候选 ?? []).slice(0, 5);
-  return 候选按钮文们(候选, 我).then((文们) => 标上次选的(文们, 候选, 读上次选的(行?.draftJson ?? null))).catch(() => []);
+  return 候选按钮文们(候选, 我).then((文们) => 标建档(标上次选的(文们, 候选, 读上次选的(行?.draftJson ?? null)), 候选, 读建档候选(行?.draftJson ?? null))).catch(() => []);
 }
 
 async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUser, 计: 计划, 现在: number, 依赖: 回调依赖): Promise<结果> {
@@ -413,11 +413,15 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
       const 候选全 = [...new Set([...出现过, ...原候选, ...昵称们, ...(行.customerId ? [行.customerId] : [])])];
       const 候 = 候选全.filter((c) => c !== 行.customerId);
       const 原因 = "没认出是哪位客户，请选一位";
-      const AI要点 = String((读草稿(行.draftJson)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
-      const 新态: 卡片态 = { ...去项目(态), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
+      // AI 要点按每一轮读到的草稿重算（别处刚换了卡，重试要用新的，不用最先读到的旧的）
+      const 按草稿出新态 = (草稿文: string | null): 卡片态 => {
+        const AI要点 = String((读草稿(草稿文)?.卡 as { content?: string } | null | undefined)?.content ?? "").trim();
+        return { ...去项目(态), 模式: "选人", 选版: 现在, 要点: 原因, ...(AI要点 ? { AI要点: AI要点.slice(0, 600) } : {}) };
+      };
       // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉）
-      let 底 = 行.draftJson, 换 = 0;
+      let 底 = 行.draftJson, 换 = 0, 新态 = 按草稿出新态(底);
       for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
+        新态 = 按草稿出新态(底);
         换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { draftJson: JSON.stringify({ ...(JSON.parse(底) as object), 候选: 候, 候选全, 原因, 卡片态: 新态, ...(行.customerId ? { 否认: [...new Set([...读否认们(底), 行.customerId])] } : {}) }) } })).count;
         if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
       }
@@ -572,8 +576,13 @@ async function 转选项目(入站id: string, 态: 卡片态, 客户id: string, 
   const 客户名 = await 回执客户名(客户id).catch(() => "该客户");
   const 新: 卡片态 = { ...去项目(态), 模式: "写前确认", 客户名, 要点: 要点 || 态.AI要点 || 态.要点, 项目: 判 };
   新.勾 = 项们of({ ...新, 勾: undefined as never }).map((i) => i.键).concat(新.去文字 ? [] : ["text"]);
-  const 旧 = JSON.parse(draftJson ?? "{}") as Record<string, unknown>;
-  const 换 = await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft" }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } });
-  if (换.count === 0) return { 败: 页面在写话 };
+  // 条件更新（草稿还是读到的那份才写；变了重读重合，别处刚写进去的总结等不被整份盖掉；同「不是这位」，最多 4 轮）
+  let 底: string | null = draftJson, 换 = 0;
+  for (let k = 0; k < 4 && 换 === 0 && 底; k++) {
+    const 旧 = JSON.parse(底) as Record<string, unknown>;
+    换 = (await prisma.inboundCommunicationIngest.updateMany({ where: { id: 入站id, status: "draft", draftJson: 底 }, data: { customerId: 客户id, draftJson: JSON.stringify({ ...旧, 候选: Array.isArray(旧.候选) && (旧.候选 as unknown[]).includes(客户id) ? 旧.候选 : [客户id], 原因: "已认出客户，等你选项目", 卡片态: { ...新, 忙: 态.忙, 忙主: 态.忙主 } }) } })).count;
+    if (换 === 0) 底 = (await prisma.inboundCommunicationIngest.findFirst({ where: { id: 入站id, status: "draft" }, select: { draftJson: true } }))?.draftJson ?? null;
+  }
+  if (换 === 0) return { 败: 页面在写话 };
   return { 态: 新 };
 }
