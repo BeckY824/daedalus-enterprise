@@ -250,7 +250,7 @@ describe("交接挂起兜底：系统管理员合成", () => {
   it("08:00 那一遍（同一轮里 钟上三态提醒 + 钟上交接挂起兜底）：补跑夜扫的「已回公海」+ 每日汇总 + 交接挂起兜底，同一位系统管理员飞书只 1 条", async () => {
     const 日 = (n: number) => 加天("2026-11-01", n);
     const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
-    const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+    const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
     await setSetting("business", { projectMode: true });
     await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: "2026-11-01" }, 三态: { ...默认三态规则, 开: true } });
     await prisma.customer.create({ data: { name: "老客户", phone: "13800000001", salesOwnerId: 系, createdAt: new Date("2026-10-01T10:00:00+08:00") } });

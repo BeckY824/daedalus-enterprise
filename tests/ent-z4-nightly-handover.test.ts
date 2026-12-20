@@ -48,9 +48,9 @@ describe("Z4 钟上一遍带上交接挂起兜底", () => {
       data: { kind: "离职", way: "客户", fromUserId: 离职, toUserId: 接手, byUserId: 系统, status: "待确认", customerIds: JSON.stringify([c.id]), createdAt: new Date(Date.now() - 40 * 86_400_000) },
     });
 
-    // 只假 Date：停在北京今天 08:10（兜底自己按北京 08:00 判），真定时器照常
+    // 只假 Date：停在北京今天 08:40（兜底自己按三态提醒时刻 08:30 判），真定时器照常
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(new Date(`${beijingDay(new Date())}T08:10:00+08:00`));
+    vi.setSystemTime(new Date(`${beijingDay(new Date())}T08:40:00+08:00`));
     const 前 = await prisma.entNotice.count({ where: { userId: 系统, dedupeKey: { startsWith: "tri-handover-stuck:" } } });
     expect(前).toBe(0);
 

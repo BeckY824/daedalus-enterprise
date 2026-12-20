@@ -45,7 +45,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 const 起 = "2026-11-01";
 const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
-const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
 const 白天 = (n: number) => new Date(`${日(n)}T10:00:00+08:00`);
 const 开三态 = (改: Partial<三态规则> = {}): 组织规则 => ({ ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 起 }, 三态: { ...默认三态规则, 开: true, ...改 } });
 async function 过(n: number) {

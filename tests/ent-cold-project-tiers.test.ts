@@ -1,6 +1,6 @@
 /**
  * 冷项目分档提醒（M-公海-22 第 120 天抄直属上级、第 210 天推条线总管理；M-公海-26 并进每日汇总；M-公海-41 含端点）。
- * 时间：基 = 固定 epoch 毫秒常量推出的某个北京 08:10，vi.setSystemTime 钉住系统时钟，之后一律「基 + 天数」传给钟上那一遍；不写日历日期，期望值从基推算。
+ * 时间：基 = 固定 epoch 毫秒常量推出的某个北京 08:40，vi.setSystemTime 钉住系统时钟，之后一律「基 + 天数」传给钟上那一遍；不写日历日期，期望值从基推算。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -23,14 +23,14 @@ const 天 = 86_400_000;
 const 固定毫秒 = 1_760_000_000_000;
 /** 固定常量所在北京日的 08:10 */
 const 北京零点 = Math.floor((固定毫秒 + 8 * 3600_000) / 天) * 天 - 8 * 3600_000;
-const 基 = 北京零点 + 8 * 3600_000 + 10 * 60_000;
+const 基 = 北京零点 + 8 * 3600_000 + 40 * 60_000;
 const 过 = (n: number) => new Date(基 + n * 天);
 
 const 人 = {} as Record<"乙" | "甲" | "总内" | "系", string>;
 let 客户: string, 项目: string;
 const 当天汇总 = (u: string, n: number) => prisma.entNotice.findMany({ where: { userId: u, dedupeKey: `tri-daily:${beijingDay(过(n))}` } });
 const 冷行 = async (u: string, n: number) => (await 当天汇总(u, n)).map((x) => x.body).join("\n").split("\n").filter((l) => l.includes("冷项目"));
-/** 过到第 n 天：客户前一天有一条挂客户（不挂项目）的沟通保持活跃，00:05 夜扫、08:10 钟上汇总 */
+/** 过到第 n 天：客户前一天有一条挂客户（不挂项目）的沟通保持活跃，00:05 夜扫、08:40 钟上汇总 */
 async function 跑(n: number, 隔 = 400) {
   // 隔 = 距上次扫成那天隔了几天（水位）。默认隔很久 = 当天凡到档的都提；测节奏时显式传 1（每天都扫）或 2（漏一天）
   await setSetting("entTriNoticeDay", beijingDay(过(n - 隔)));
@@ -349,7 +349,7 @@ describe("冷项目分档提醒", () => {
   });
 
   describe("上线在途 / 并发（T-0060）", () => {
-    /** 每个客户前一天有一条挂客户的沟通保持活跃，再 00:05 夜扫、08:10 钟上汇总 */
+    /** 每个客户前一天有一条挂客户的沟通保持活跃，再 00:05 夜扫、08:40 钟上汇总 */
     async function 跑全(n: number, 客户们: string[], 隔: number) {
       await setSetting("entTriNoticeDay", beijingDay(过(n - 隔)));
       for (const c of 客户们) await prisma.followUp.create({ data: { customerId: c, ownerId: 人.乙, type: "PHONE", title: "", content: "客户沟通", status: "已完成", occurredAt: 过(n - 1), createdAt: 过(n - 1) } });

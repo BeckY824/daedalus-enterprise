@@ -185,7 +185,7 @@ describe("提醒、详情、留痕带原因", () => {
     const 沉睡日 = 5 + 开三态.三态.内贸.沉睡;
     await 三态夜扫(时(10, "00:10")); // 先建钟（活跃）
     await 三态夜扫(时(沉睡日, "00:10"));
-    await 钟上三态提醒(时(沉睡日, "08:10"));
+    await 钟上三态提醒(时(沉睡日, "08:40"));
     const 痕 = await prisma.entCustomerStateLog.findMany({ where: { customerId: 客户, toState: "沉睡" } });
     expect(痕).toHaveLength(1);
     expect(痕[0].reason).toContain(历史留痕标记);
@@ -200,7 +200,7 @@ describe("提醒、详情、留痕带原因", () => {
     const 沉睡日 = 5 + 开三态.三态.内贸.沉睡;
     await 三态夜扫(时(10, "00:10")); // 先建钟（活跃）
     await 三态夜扫(时(沉睡日, "00:10"));
-    await 钟上三态提醒(时(沉睡日, "08:10"));
+    await 钟上三态提醒(时(沉睡日, "08:40"));
     const 痕 = await prisma.entCustomerStateLog.findMany({ where: { customerId: 客户, toState: "沉睡" } });
     expect(痕[0].reason).not.toContain(历史留痕标记);
     expect((await prisma.entNotice.findMany({ where: { userId: 乙 }, select: { body: true } })).map((n) => n.body).join("\n")).not.toContain("达不到有效沟通记录的标准");

@@ -62,7 +62,7 @@ describe("三态通知里叫没全称的客户（复审 11-19 第 1 条）", () 
   it("每日待回收提醒：汇总里叫「客户 NO.00012」，不出「」", async () => {
     // 00:05 那遍改状态，08:00 那遍发提醒（同 ent-tri-state-notice.test.ts）
     await 三态夜扫(new Date(`${加天(起, 180)}T00:10:00+08:00`));
-    await 钟上三态提醒(new Date(`${加天(起, 180)}T08:10:00+08:00`));
+    await 钟上三态提醒(new Date(`${加天(起, 180)}T08:40:00+08:00`));
     const 记 = await 标题们(人.乙.id);
     expect(记).toContain("客户 NO.00012");
     expect(记).not.toContain("「」");
