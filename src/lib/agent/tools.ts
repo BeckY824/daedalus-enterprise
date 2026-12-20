@@ -58,7 +58,7 @@ import { 现值选取, 现值表 } from "./current-values";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 取AI项目下一步, 项目下一步合起来 } from "../project/next-step-ai";
 import { prisma, defaultClient } from "../prisma";
-import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明 } from "./records-reply";
+import { 放得下的回答, 数没登记签订日期, 订单金额合计, 数被遮订单, 被遮前置, 合计说明按列出, 空则异常说明, 金额看不到标记, 金额看不到工具说明, 金额看不到合计说明, 签约金额看不到话 } from "./records-reply";
 export { 工具结果字数上限 } from "./records-reply";
 import { dayjs } from "../utils";
 import { FOLLOW_TYPE_MAP } from "../constants";
@@ -86,7 +86,7 @@ import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
 import { 读组织, 权限组织 } from "../enterprise/org";
 import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
-import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事 } from "./coach-people";
+import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
 import { FOLLOW_TYPES, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LEAD_STATUSES } from "../constants";
 import { 项目写工具 } from "./project-tools";
@@ -599,7 +599,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: "query_metric",
-    description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按项目的「签约日期」算，还没填的暂按点进订单那天；回答照结果里的「口径」「项目上没填签约日期的笔数」说，没填的要说清有几单、请负责人补填。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
+    description: `查业务数字，只查已发生的事、不做预测。签约金额 / 单数（企业版）按项目的「签约日期」算，还没填的暂按点进订单那天；回答照结果里的「口径」「项目上没填签约日期的笔数」说，没填的要说清有几单、请负责人补填。问别组 / 别人的业绩，结果里没有这个人或带「负责人说明」时是「您看不到（权限）」：回答第一句就说「看不到」，不要先报「0 元 / 0 单」。各 metric 能用的 groupBy：${Object.entries(VALID_GROUPS).map(([m, g]) => `${m}: ${g.join("|") || "无"}`).join("; ")}。`,
     args: '{"metric": "...", "groupBy": "..." 或 null, "from": null, "to": null, "listParts": true（可空；签约金额 / 单数追问「怎么来的」「是哪几笔」时给 true，列出组成这个数的那几笔）, "负责人": "某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）"}',
     async run(args, ctx) {
       let spec;
@@ -623,7 +623,7 @@ export const TOOLS: Tool[] = [
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {};
       return {
-        summary: `${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
+        summary: `${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
         data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列 },
       };
     },
@@ -715,7 +715,7 @@ export const TOOLS: Tool[] = [
           ...(无效笔数 ? { 无效跟进笔数: 无效笔数 } : {}),
           ...(跟进笔数 > 跟进.length || 签约数 > 签约明细.length || 新建数 > 新建.length ? { 说明: "下面的明细只列了最近的一部分，数字以上面为准" } : {}),
           ...(暂按 ? { 项目上没填签约日期的笔数: 暂按, 没填签约日期的说明: `其中 ${暂按} 单暂按进订单那天算（还没填签约日期）；要补上请在项目详情里填「签约日期」` } : {}),
-          ...(不计 ? { 进了订单但金额不计的笔数: 不计, 不计原因: "结局是异常状态" } : {}),
+          ...(不计 ? { 进了订单但金额不计的笔数: 不计, 不计原因: "结局是异常状态" } : {}), ...(项目签约?.金额被遮数 ? { 金额看不到的说明: 签约金额看不到话(项目签约.金额被遮数) } : {}),
           完成的计划: 完成的计划,
           跟过的人: [...按人.values()],
           签约: 签约明细,
@@ -956,7 +956,7 @@ export const TOOLS: Tool[] = [
             return { 订单金额合计: 合, 订单金额合计说明: 空则异常说明(合, r === "异常状态", 合计说明按列出) };
           })()
         : await 订单金额合计(仅创.size ? 并条件(计数where, { NOT: 仅创建人条件(me, 仅创) }) : 计数where, r === "异常状态", 开);
-      const 看不到数 = !仅创.size ? 0 : 词 ? 列.filter((p) => 仅创.has(p.id) && p.phase === "订单").length : await 数被遮订单(计数where, 仅创建人条件(me, 仅创), 开); // 和合计同口径：不带关键词按全量数、带关键词按列出的数
+      const 看不到数 = !仅创.size ? 0 : 词 ? 计入.filter((p) => 仅创.has(p.id) && p.phase === "订单" && p.result !== "异常状态").length : await 数被遮订单(计数where, 仅创建人条件(me, 仅创), 开); // 和合计同口径：不带关键词按全量数、带关键词按计入的订单（非异常）数
       if (看不到数) 合计们.订单金额合计说明 = `${合计们.订单金额合计说明}；${金额看不到合计说明(看不到数)}`;
       const 数 = 词 ? 计入.length : total;
       const 个数 = (ph: string) => (词 ? 计入.filter((p) => p.phase === ph).length : (各阶段.find((g) => g.phase === ph)?._count._all ?? 0));
@@ -1090,11 +1090,11 @@ export const TOOLS: Tool[] = [
     */
     name: "list_users",
     get description() { return list_users说明(企业版()); },
-    args: '{"keyword": "姓名里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
+    args: '{"keyword": "姓名里的关键词，可空（给了就连离职的人一起查）", "includeInactive": true|false 可空，默认不列停用的}',
     async run(args, ctx) {
       const kw = str(args.keyword, 20);
       const rows = await prisma.user.findMany({
-        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(await 教练用户where(ctx.userId)), ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true ? {} : { active: true }) },
+        where: { email: { not: 无负责人占位邮箱 }, ...非历史创建人账号, ...(await 教练用户where(ctx.userId)), ...(kw ? { name: { contains: kw } } : {}), ...(args.includeInactive === true || kw ? {} : { active: true }) },
         orderBy: { createdAt: "asc" },
         take: 50,
         select: {
@@ -1106,7 +1106,7 @@ export const TOOLS: Tool[] = [
       const 看得全 = (await 限定的我(defaultClient)) === null;
       const 权限org = await 权限组织(); // 不是企业版 = null
       return {
-        summary: (rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}` : "没有匹配的成员") + (名册范围话(权限org, ctx.userId) ? `（${名册范围话(权限org, ctx.userId)}）` : ""),
+        summary: (rows.length ? `${rows.length} 人：${rows.slice(0, 6).map((u) => u.name).join("、")}${rows.length > 6 ? "…" : ""}${离职摘要话(rows)}` : "没有匹配的成员") + (名册范围话(权限org, ctx.userId) ? `（${名册范围话(权限org, ctx.userId)}）` : ""),
         data: rows.map((u) => ({
           id: u.id,
           姓名: u.name,
@@ -1117,7 +1117,7 @@ export const TOOLS: Tool[] = [
             ? { 你看得到的负责客户数: u._count.salesCustomers }
             : { 你看得到的负责客户数: null, 客户数说明: "这位同事的客户不在你能看的范围，不代表没有" }),
           负责渠道: u._count.channels,
-          状态: u.active ? "在职" : "已停用",
+          状态: 成员状态字(u.active),
         })),
       };
     },

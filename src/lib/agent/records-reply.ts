@@ -80,6 +80,9 @@ export const 金额看不到标记 = "（权限：您看不到这一项）";
 export const 金额看不到工具说明 = `金额被遮的项目（只因您是创建人、公海里的、下级建别人负责的等）：金额一栏回「${金额看不到标记}」，意思是**您没有权限看**，不是 0、也不是没填；回答照说「这一项您看不到」，不得说成 0 或没填，也不要猜数。`;
 export const 金额看不到合计说明 = (n: number) => `有 ${n} 个项目的金额您看不到，不计入上面的合计；回答合计时要说明「另有 ${n} 项看不到、没算进去」`;
 
+/** 签约金额旁的「看不到」说明（query_metric、my_recap 同一句） */
+export const 签约金额看不到话 = (n: number) => `另有 ${n} 项您看不到，没算进来：这 ${n} 个订单的金额您没有权限看，不在上面的签约金额里；回答签约金额时要原样说明，不得说成金额为 0`;
+
 /** 「看不到」的项数：和订单金额合计同口径的全量数（只数会进合计的订单：订单阶段、非异常、非无合同老单），不是列出 / 取到的那几行 */
 export async function 数被遮订单(计数where: Record<string, unknown>, 遮条件: Record<string, unknown>, 开: boolean): Promise<number> {
   return prisma.project.count({ where: { AND: [计数where, 遮条件, { phase: "订单" }, { OR: [{ result: null }, { result: { not: "异常状态" } }] }, { NOT: 无合同单条件of(开) }] } as never });
