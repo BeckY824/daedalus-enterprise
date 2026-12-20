@@ -19,10 +19,14 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { runAgent } from "@/lib/agent/run";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 
-afterAll(async () => { vi.unstubAllEnvs(); await prisma.$disconnect(); });
+/** 固定时钟（只换 Date）：「这个月」按它算，不依赖真实今天 */
+const 固定现在 = new Date("2000-01-15T12:00:00+08:00");
+afterAll(async () => { vi.useRealTimers(); vi.unstubAllEnvs(); await prisma.$disconnect(); });
 
 describe.skipIf(!有真接口)("T-0624 首页 AI 说法 真接口", () => {
   it("别组销售业绩看不到 / 离职同事：各问 2 遍", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(固定现在);
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await resetDb(); invalidateSettingsCache();
     const mk = async (k: string, biz: string, mgr?: string, active = true) => {
@@ -38,7 +42,7 @@ describe.skipIf(!有真接口)("T-0624 首页 AI 说法 真接口", () => {
     await setSetting("business", { projectMode: true });
     await setSetting(规则.按组织看客户.key, true);
     const 客 = await prisma.customer.create({ data: { name: "云帆科技", phone: "13900000001", salesOwnerId: 别组.id } });
-    await prisma.project.create({ data: { name: "云帆一期", customerId: 客.id, ownerId: 别组.id, creatorId: 别组.id, phase: "订单", node: "生产备货", amount: 88000, currency: "CNY", signDate: new Date() } as never });
+    await prisma.project.create({ data: { name: "云帆一期", customerId: 客.id, ownerId: 别组.id, creatorId: 别组.id, phase: "订单", node: "生产备货", amount: 88000, currency: "CNY", signDate: 固定现在 } as never });
     mocks.user = { ...mocks.user, id: 我.id, name: 我.name, role: "SALES" };
     忘掉企业版范围();
     const b = { ...DEFAULT_BUSINESS, projectMode: true };
