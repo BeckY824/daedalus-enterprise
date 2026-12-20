@@ -7,6 +7,7 @@ const 造 = (拒: string | null = null, 抛 = false) => {
   return { 依赖, 存们 };
 };
 const 基 = { followUpId: "f1", 原文: "客户：多少钱\n我：9.8 万", 正文: "谈了什么：报价", 已挂名们: [] as string[], 已有同名: false };
+// P-沟通-21
 describe("聊天原文.txt 附件", () => {
   it("有总结：存成「聊天原文.txt」UTF-8", async () => {
     const { 依赖, 存们 } = 造();

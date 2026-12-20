@@ -146,6 +146,7 @@ describe("关着：照旧", () => {
       expect((c as { ok?: boolean }).ok, `${u.name} ${JSON.stringify(c)}`).toBe(true);
     }
   });
+  // P-转-66
   it("关着时只读、没设角色、销售管理的 被新建限角色拦 全是 否，能新建 = 能新建和领取（界面按钮和原来逐格一样）", async () => {
     const org = await 以(系统管理员, () => 权限组织());
     for (const u of [只读, 没角色, 销管]) {

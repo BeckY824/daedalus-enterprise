@@ -38,6 +38,7 @@ import {
   卡点状态们, 卡点类型们, 影响等级们, 卡点只读, 能管卡点, 未分类原因id, 未分类原因名, 卡点显示名, 排原因行,
   type 卡点默认, type 发布输入, type 卡点角色开关, type 卡点状态, type 原因状态,
 } from "./blocker-rules";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 type 谁 = { id: string; role: string };
 type 结果 = { ok: true } | { ok: false; error: string };
@@ -327,9 +328,9 @@ async function 自己的条件(我: string, org: 组织 | null): Promise<Prisma.
   const 看得到: Prisma.EntBlockerWhereInput = {
     OR: [
       { creatorId: 我 },
-      { project: { pooledAt: null, ownerId: 我 } },
-      ...(下属们.length ? [{ project: { pooledAt: null, ownerId: { in: 下属们 } } }] : []),
-      ...(线 ? [{ project: { pooledAt: null, ...按线项目(线) } as Prisma.ProjectWhereInput }] : []),
+      { project: { ...项目不在公海, ownerId: 我 } },
+      ...(下属们.length ? [{ project: { ...项目不在公海, ownerId: { in: 下属们 } } }] : []),
+      ...(线 ? [{ project: { ...项目不在公海, ...按线项目(线) } as Prisma.ProjectWhereInput }] : []),
       { project: { members: { some: { userId: 我, inviteStatus: "JOINED" } } } },
       { claims: { some: { userId: 我 } } },
     ],
@@ -546,7 +547,7 @@ export async function 交接卡点(tx: Prisma.TransactionClient, 走的人: stri
   if (!企业版() || !走的人) return 0;
   return 看全部(async () => {
     let 数 = 0;
-    const 有交接人 = { project: { pooledAt: null } } satisfies Prisma.EntBlockerWhereInput;
+    const 有交接人 = { project: { ...项目不在公海 } } satisfies Prisma.EntBlockerWhereInput;
     if (接手人 && 接手人 !== 走的人) 数 += await 挪认领(tx, 有交接人, 走的人, 接手人, 操作人, "handover", 离职交接理由, new Set(进公海项目));
     // 剩下的（没交接人）：直属上级接；上级也停用了不算
     const org = await 组织of();

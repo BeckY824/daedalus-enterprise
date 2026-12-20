@@ -153,6 +153,7 @@ describe("改了能落库", () => {
   });
 });
 
+// P-沟通-19
 describe("飞书消息直写（总入口，feishu-inbound）", () => {
   const 开页 = async () => { await 载入能力开关(); try { await FeishuInboxPage(); return "打开"; } catch (e) { return (e as Error).message === "NEXT_NOT_FOUND" ? "没有找到" : "出错"; } };
   it("总览出现该行、默认关；库里没设 /feishu-inbox 没有找到", async () => {
