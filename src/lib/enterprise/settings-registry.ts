@@ -87,7 +87,7 @@ const 原表: readonly 设置项[] = [
   {"id":"profile.title","段":"profile","名":"职位","别名":["岗位"],"说明":"职位由系统管理员改","类型":"字段","锚":"seg.profile"},
   {"id":"profile.receive","段":"profile","名":"接收新线索","别名":["接收设置","暂停接收","不接收","本人开关"],"说明":"关了不再分给你，也不能自己去公海领","类型":"开关","锚":"profile.receive","企业版专属":true},
   {"id":"profile.receive_weekend","段":"profile","名":"周末、节假日也接收","别名":["接收设置","周末","节假日","休息日"],"说明":"默认接收；关了周末、节假日不分给你","类型":"开关","锚":"profile.receive_weekend","企业版专属":true},
-  {"id":"profile.receive_night","段":"profile","名":"夜间也接收","别名":["接收设置","夜间","免打扰","接收日历"],"说明":"付费档：开 = 夜间也接收、照常计时；关 = 夜间停表（起止以管理员免打扰设置为准）","类型":"开关","锚":"profile.receive_night","企业版专属":true},
+  {"id":"profile.receive_night","段":"profile","名":"夜间也接收","别名":["接收设置","夜间接收","接收日历"],"说明":"付费档：开 = 夜间也接收、照常计时；关 = 夜间停表（起止以管理员那边的夜间设置为准）","类型":"开关","锚":"profile.receive_night","企业版专属":true},
   {"id":"profile.receive_cal_weekend","段":"profile","名":"周末也接收（日历）","别名":["接收设置","周末","接收日历"],"说明":"付费档：关 = 周末不接收、停表；日历里可点亮 / 点灭某一天","类型":"开关","锚":"profile.receive_cal_weekend","企业版专属":true},
   {"id":"profile.receive_holiday","段":"profile","名":"节假日也接收","别名":["接收设置","节假日","接收日历"],"说明":"付费档：关 = 法定节假日不接收、停表","类型":"开关","锚":"profile.receive_holiday","企业版专属":true},
   {"id":"profile.receive_leave_on","段":"profile","名":"请假期间也接收","别名":["接收设置","请假"],"说明":"付费档：默认关；请假的日子不分配新线索、停表","类型":"开关","锚":"profile.receive_leave_on","企业版专属":true},
