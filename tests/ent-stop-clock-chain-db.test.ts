@@ -22,6 +22,7 @@ import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 超时转扫一遍, 超时转生效key, 盘点超时链, 超时时限们, 首条步后, 我超时未跟进的 } from "@/lib/enterprise/reply-overdue";
 import { 本人接收key } from "@/lib/enterprise/receive-self";
+import { 回收上限key } from "@/lib/enterprise/recycle-cap";
 import { 设停表开关, 存停表设置, 读停表版本, 同步管理员暂停 } from "@/lib/enterprise/stop-clock-settings";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 手拨后追加版本 } from "@/lib/enterprise/stop-clock-settings";
@@ -338,6 +339,48 @@ describe("T-0423 审后修复③④⑤⑥⑦", () => {
     expect(await prisma.entReceiveVersion.count({ where: { userId: 甲.id } })).toBe(0);
     await 设停表开关(true, S());
     expect(await 同步管理员暂停([甲.id], 时(-1, "10:00"))).toBe(1);
+  });
+
+  it("审后2⑤ 同一遍两条到点、第 1 条转走触发回收上限暂停 → 第 2 条留在甲手上（缓存不吃旧版本）", async () => {
+    await 设停表开关(true, S());
+    await setSetting(回收上限key, { 超时: 1, 沉睡: null, 能自领公海: false, 启用于: 时(-5, "00:00").toISOString() });
+    invalidateSettingsCache();
+    const a = await 分来线索(甲, 时(0, "10:00"));
+    const b = await 分来线索(甲, 时(0, "10:01"));
+    expect(await 超时转扫一遍(时(0, "10:31"))).toMatchObject({ 提醒: 2 });
+    expect(await 超时转扫一遍(时(0, "11:02"))).toMatchObject({ 提醒: 2 }); // 再提醒
+    const r = await 超时转扫一遍(时(0, "11:32"));
+    expect(r).toMatchObject({ 转出: 1 });
+    const 主人们 = [(await 项目(a)).ownerId, (await 项目(b)).ownerId];
+    expect(主人们.filter((x) => x === 甲.id)).toHaveLength(1);
+    expect(await prisma.entReceiveVersion.count({ where: { userId: 甲.id } })).toBeGreaterThan(0);
+  });
+
+  it("审后2④ 周末接收的人（付费档）：周五 21:50 再提醒 → 周六第一个接收时刻 08:30 晨提醒、09:00 才转（不拖到周一）", async () => {
+    await 付费(true);
+    await 设停表开关(true, S());
+    const id = await 分来线索(甲, 时(0, "20:50"));
+    expect(await 超时转扫一遍(时(0, "21:20"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(时(0, "21:50"))).toMatchObject({ 提醒: 1 });
+    expect(await 超时转扫一遍(时(1, "08:29"))).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(时(1, "08:30"))).toMatchObject({ 提醒: 1, 转出: 0 }); // 晨提醒
+    expect((await 链(id))!.overdue2At?.getTime()).toBe(时(1, "08:30").getTime());
+    expect(await 超时转扫一遍(时(1, "08:59"))).toMatchObject({ 转出: 0 });
+    expect(await 超时转扫一遍(时(1, "09:00"))).toMatchObject({ 转出: 1 });
+    expect((await 项目(id)).ownerId).toBe(乙.id);
+  });
+
+  it("审后2④ 付费档但本人周末假日都不接收：照旧周一 08:30 晨提醒、09:00 转", async () => {
+    await 付费(true);
+    await 存停表设置(甲.id, { 周末: false, 节假日: false }, 时(-5, "09:00"));
+    await 设停表开关(true, S());
+    const id = await 分来线索(甲, 时(0, "20:50"));
+    await 超时转扫一遍(时(0, "21:20"));
+    await 超时转扫一遍(时(0, "21:50"));
+    for (const t of [时(1, "08:30"), 时(1, "12:00"), 时(2, "12:00"), 时(3, "08:29")]) expect(await 超时转扫一遍(t), String(t)).toMatchObject({ 提醒: 0, 转出: 0 });
+    expect(await 超时转扫一遍(时(3, "08:30"))).toMatchObject({ 提醒: 1, 转出: 0 });
+    expect((await 链(id))!.overdue2At?.getTime()).toBe(时(3, "08:30").getTime());
+    expect(await 超时转扫一遍(时(3, "09:00"))).toMatchObject({ 转出: 1 });
   });
 
   it("⑦ 开过再关（S 已记、开关关）：和从没开过一样逐字节照旧——周五 21:50 分来，周一 08:30 就提醒（不是停表累计的 08:50）", async () => {

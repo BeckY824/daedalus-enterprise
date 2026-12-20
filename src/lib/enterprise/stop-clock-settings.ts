@@ -13,7 +13,6 @@
  * 每次改设置同一事务追加一行「接收设置版本」（stop-clock-version.ts），钟按时刻分段取版本（读停表版本）。
  * 权限：只许本人改自己的（E-1141 第 3 条），系统管理员也不能改别人的。
  */
-import { AsyncLocalStorage } from "node:async_hooks";
 import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -24,7 +23,7 @@ import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
 import { 规则, 按值判规则 } from "./rules";
 import { 已暂停, 回收上限key, 回收事件key, 回收解除key, 认回收上限, 认回收事件, 认回收解除 } from "./recycle-cap";
-import { 认停表设置, 追加版本, 取快照, 读版本们 } from "./stop-clock-version";
+import { 认停表设置, 追加版本, 取快照, 读版本们, 版本缓存, 失效版本缓存 } from "./stop-clock-version";
 import { 接收日历开着, 标准版分配上下文, 记档位, 读档位们, 按档分段 } from "./receive-tier";
 import { 不执行钟, 顺延钟, 首条提醒到期, 首条步后, 收回落点, 首条步分钟, 超时提醒分钟, 超时转出分钟 } from "./reply-overdue";
 import { 走表毫秒, 到点可执行, 到点分段, 此刻可执行, 这天接收, type 版本, type 日历, type 日类型, type 日例外, type 请假段, type 停表上下文, type 停表设置 } from "./stop-clock-engine";
@@ -119,16 +118,19 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
     return 合;
   });
   invalidateSettingsCache();
+  失效版本缓存(userId);
   return 出;
 }
 /** 事务里改请假 / 例外并追加一份版本（改没改到东西不追加） */
 async function 改并记版本(userId: string, 现在: Date, 改: (tx: Parameters<Parameters<typeof 查完再写>[0]>[0]) => Promise<boolean>): Promise<boolean> {
-  return 查完再写(async (tx) => {
-    const 前 = await 取快照(tx, userId);
-    const 动了 = await 改(tx);
-    if (动了) await 追加版本(tx, userId, 现在, 前);
-    return 动了;
-  });
+  try {
+    return await 查完再写(async (tx) => {
+      const 前 = await 取快照(tx, userId);
+      const 动了 = await 改(tx);
+      if (动了) await 追加版本(tx, userId, 现在, 前);
+      return 动了;
+    });
+  } finally { 失效版本缓存(userId); }
 }
 /** 加一段请假（起 ≤ 止，北京日）；返回错误话，null = 成功 */
 export async function 加请假(userId: string, 起: string, 止: string, 现在: Date = 接收现在()): Promise<string | null> {
@@ -243,7 +245,10 @@ export async function 手拨后追加版本(tx: Tx, userId: string, 新状态: s
  */
 export async function 同步管理员暂停(userIds: readonly string[], 现在: Date = 接收现在()): Promise<number> {
   let 数 = 0;
-  for (const userId of new Set(userIds)) if (await 查完再写((tx) => 按事务暂停追加(tx, userId, 现在))) 数++;
+  for (const userId of new Set(userIds)) {
+    失效版本缓存(userId); // 回收满 / 解除这些写在调用前已经变了，管理员暂停种of 随之变：不管追加没追加都丢这个人的缓存
+    try { if (await 查完再写((tx) => 按事务暂停追加(tx, userId, 现在))) 数++; } finally { 失效版本缓存(userId); }
+  }
   return 数;
 }
 /** 兜底扫描：总开关关着直接返回 0、一行不写；先一次读出暂停名单和每人最后一版，只对暂停状态和最后一版不同的人开事务 */
@@ -274,13 +279,14 @@ export async function 读停表版本(userId: string, 现在: Date, 选: { 夜�
   // 一次扫描里同一个人只读一次（审后⑤）：每条链都进来，30 人几百条链时按人缓存，不逐条查版本表；缓存只在 带版本缓存 包着的这一遍里有效
   const 仓 = 版本缓存.getStore();
   if (!仓) return 读停表版本不缓存(userId, 现在, 选);
-  const k = `${userId}|${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
-  let 取 = 仓.get(k);
-  if (!取) { 取 = 读停表版本不缓存(userId, 现在, 选); 仓.set(k, 取); }
+  const k = `${现在.getTime()}|${!!选.夜里照常}|${!!选.只读}`;
+  let 人 = 仓.get(userId);
+  if (!人) { 人 = new Map(); 仓.set(userId, 人); }
+  let 取 = 人.get(k);
+  if (!取) { 取 = 读停表版本不缓存(userId, 现在, 选); 人.set(k, 取); }
   return 取;
 }
-const 版本缓存 = new AsyncLocalStorage<Map<string, Promise<版本[]>>>();
-/** 超时转扫一遍用：fn 里的 读停表版本 同一个人只查一次（缓存随这一遍结束丢掉） */
+/** 超时转扫一遍用：fn 里的 读停表版本 同一个人只查一次（缓存随这一遍结束丢掉；写版本的地方会 失效版本缓存，见 stop-clock-version.ts） */
 export const 带版本缓存 = <T>(fn: () => Promise<T>): Promise<T> => 版本缓存.run(new Map(), fn);
 async function 读停表版本不缓存(userId: string, 现在: Date, 选: { 夜里照常?: boolean; 只读?: boolean }): Promise<版本[]> {
   await 刷新公司自定日();
@@ -353,7 +359,7 @@ const 后续of = (步: "提醒" | "再提醒" | "晨提醒" | "转", 按分配: 
   按分配 ? (步 === "提醒" ? [首条步分钟, 首条步分钟] : 步 === "再提醒" || 步 === "晨提醒" ? [首条步分钟] : []) : (步 === "提醒" ? [超时转出分钟] : []);
 /**
  * E-978 5B 晨提醒（停表不取消 Even 已定的晨提醒，T-0423 审后④）：首条链第二次提醒（前）+ 30 分钟落在不执行时段、又被停表顺到后面的，
- * 先在次日第一个能执行的时刻（08:30）发一次「晨提醒」，再 30 分钟才收回；返回晨提醒的到点时刻，没有 = null。
+ * 先在此人下一个接收时刻（按他的版本：工作日是次日 08:30，周末接收的人是周六 08:30，不接收的是下个工作日 08:30）发一次「晨提醒」，再 30 分钟才收回；返回晨提醒的到点时刻，没有 = null。
  * 停表中的人此刻不接收 = 晨提醒也不发（到点顺到他下一个接收时刻，且执行前还要过 此刻可执行）。到点没被停表推迟（人本来就接收这个时刻）的，直接按原时刻转，不发。
  */
 function 晨提醒到点(前: Date, vs: readonly 版本[]): Date | null {
@@ -361,9 +367,8 @@ function 晨提醒到点(前: Date, vs: readonly 版本[]): Date | null {
   if (!不执行钟(raw, false)) return null;
   const d = 到点可执行(前, 首条步分钟 * 60_000, vs);
   if (!d || d.getTime() <= raw.getTime()) return null;
-  const x = 顺延钟(raw, false);
-  if (此刻可执行(x, vs)) return x;
-  const 下 = 到点分段(x, 1, vs); // 往后第一个接收的毫秒走完那一刻 = 接收时刻 + 1ms
+  // 顺到此人下一个接收时刻（按版本：周末接收的人周五夜里 → 周六 08:30，不接收的 → 周一 08:30；审后2④）：往后第一个接收的毫秒走完那一刻 = 接收时刻 + 1ms
+  const 下 = 到点分段(raw, 1, vs);
   return 下 ? new Date(下.getTime() - 1) : null;
 }
 /** 从 起点 起依次走完 后续 各步的到点时刻；首条链最后一步（转）前先过晨提醒；走不满 = null */

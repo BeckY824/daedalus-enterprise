@@ -29,6 +29,12 @@ describe("设自动分配参与 真实动作", () => {
     await setSetting(停表开关key, true); // 审后⑥：总开关关着不写版本行，这里要看追加版本，先开着
     mocks.user = { ...mocks.user, id: 老板, name: "老板" };
   });
+  it("审后2 总开关关着：设自动分配参与（暂停 / 允许）一行版本都不写", async () => {
+    await setSetting(停表开关key, false);
+    expect(await 设自动分配参与(销售, "暂停")).toEqual({ ok: true });
+    expect(await 设自动分配参与(销售, "允许")).toEqual({ ok: true });
+    expect(await prisma.entReceiveVersion.count({ where: { userId: 销售 } })).toBe(0);
+  });
   it("暂停再允许：版本行最后一格 = 暂停 true，再 = false", async () => {
     expect(await 设自动分配参与(销售, "暂停")).toEqual({ ok: true });
     expect((await 暂停格们(销售)).at(-1)).toBe(true);

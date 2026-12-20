@@ -4,6 +4,7 @@
  * 引擎按时刻分段取版本（stop-clock-engine.ts 走表毫秒分段 / 到点分段），所以改设置不回头改已走的，反复拨开关也不会让钟重新计时。
  * 本文件不 import stop-clock-settings.ts（它 import 本文件）；receive-self.ts 动态引本文件（它先被本文件 import）。
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 认一人, 本人接收key } from "./receive-self";
@@ -58,6 +59,14 @@ export async function 取快照(tx: Prisma.TransactionClient, userId: string): P
 }
 
 /**
+ * 按人版本缓存（超时转扫一遍用，T-0423 审后⑤；审后2⑤ 统一失效规则）：键 = 人 → 读法 → 结果。只在 带版本缓存 包着的这一遍里有效。
+ * 统一规则：同一遍里任何改变这个人停表状态的写入（追加版本——含改设置、请假、按天例外、暂停 / 恢复；同步管理员暂停——含回收满 / 解除 / 撤回收），
+ * 写之前和写完都调 失效版本缓存(userId)，这个人的缓存全丢，下一次读重新查库。读的地方不用管。
+ */
+export const 版本缓存 = new AsyncLocalStorage<Map<string, Map<string, Promise<版本[]>>>>();
+export function 失效版本缓存(userId: string): void { 版本缓存.getStore()?.delete(userId); }
+
+/**
  * 在改设置的那个事务里、写完设置之后调：给这个人追加一份版本。
  *   改前 = 写之前 取快照 的结果：这个人没有版本、或最后一版和改前不一样，先补一行改前的（不然第一次改设置会把历史也按新设置重算）；
  *   改后和改前一样（没改到东西，含暂停格）= 什么都不追加；
@@ -65,6 +74,10 @@ export async function 取快照(tx: Prisma.TransactionClient, userId: string): P
  *   暂停 = 管理员暂停那一格；不传 = 沿用改前。
  */
 export async function 追加版本(tx: Prisma.TransactionClient, userId: string, 现在: Date, 改前?: 快照, 暂停?: boolean): Promise<void> {
+  失效版本缓存(userId); // 不管最后追加没追加（早返回也丢）：缓存只是省查询，丢了最多多查一次
+  try { await 追加版本写(tx, userId, 现在, 改前, 暂停); } finally { 失效版本缓存(userId); }
+}
+async function 追加版本写(tx: Prisma.TransactionClient, userId: string, 现在: Date, 改前?: 快照, 暂停?: boolean): Promise<void> {
   const 后 = { ...(await 取快照(tx, userId)) };
   if (暂停 !== undefined) 后.暂停 = 暂停;
   else if (改前) 后.暂停 = 改前.暂停 === true;
