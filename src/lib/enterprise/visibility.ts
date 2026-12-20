@@ -27,7 +27,7 @@ import { jwtVerify } from "jose";
 import type { PrismaClient } from "@/generated/prisma";
 import { readSecret } from "@/lib/secret";
 import { 看得到, type 限定, type 公海回避, type 条线建的读, type 创建人客户读 } from "@/lib/team-scope";
-import { 分段查, 分片 } from "@/lib/sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 创建人算市场成员 } from "./creator-market";
 import { 回收站副手键, 只看某人键, 系统管理员标记键, 填组织设置, 建组织, 全部下级, 实线隔级下属, 管理员类别们of, type 组织 } from "./org-core";
 import { 按线范围of, 按线项目, 按线客户, 条线范围of, 本线建的项目条件, 本线建的客户条件, type 按线范围 } from "./line-viewer";
@@ -40,6 +40,7 @@ import { 取已结项转手, 忘掉已结项转手缓存 } from "./coach-scope-c
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
 import { 写集合of, 条线并市管, 停用直属下属们 } from "./offboard-scope";
+import { 停用下级建的 } from "./offboard-creator";
 import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -562,37 +563,6 @@ async function 并入留下(db: PrismaClient, 人们: readonly string[], kind: s
   const 尾 = 全.filter((x) => !并掉.has(x)).sort();
   if (尾.length > 并入名单警戒) console.warn(`[范围] 合并后创建人可见的${kind}名单 ${尾.length} 个（警戒 ${并入名单警戒}），${尾.length > 并入名单硬上限 ? `超过 ${并入名单硬上限}、只带前面这些` : "名单照带"}`);
   return 尾.slice(0, 并入名单硬上限);
-}
-
-/**
- * 停用（离职）下级建的、还没被离职交接转走的客户 / 项目编号（T-0565 ①②，F-086）：
- * 客户 = 创建人是他、不在回收站、没有「从他转出的离职交接」换负责人记录（CustomerOwnerLog kind = deactivate），再加他建的项目挂着的客户（同样没被交接走）；
- * 项目 = 创建人是他、不在回收站、没有「从他转出、原因是离职交接」的转让痕。公海 / 回收站读时另判（同 并入留下）。db 是底层 defaultClient；按编号排序、过上限截断并告警
- */
-export async function 停用下级建的(db: PrismaClient, 人们: readonly string[]): Promise<{ 客户: string[]; 项目: string[] }> {
-  if (!人们.length) return { 客户: [], 项目: [] };
-  const 客户 = new Set<string>();
-  const 项目 = new Set<string>();
-  for (const 他 of 人们) {
-    const 没交接 = { ownerLogs: { none: { kind: "deactivate", fromOwnerId: 他 } } };
-    const 建的客户 = await db.customerCreator.findMany({ where: { userId: 他, customer: { deletedAt: null, ...没交接 } }, select: { customerId: true } });
-    for (const r of 建的客户) 客户.add(r.customerId);
-    const 建的项目 = await db.project.findMany({
-      where: { creatorId: 他, deletedAt: null, logs: { none: { kind: "transfer", fromOwnerId: 他, reason: { startsWith: "离职交接" } } } },
-      select: { id: true, customerId: true },
-    });
-    for (const r of 建的项目) 项目.add(r.id);
-    for (const 段 of 分片([...new Set(建的项目.map((r) => r.customerId))], 500)) {
-      const 行 = await db.customer.findMany({ where: { id: { in: 段 }, deletedAt: null, ...没交接 }, select: { id: true } });
-      for (const r of 行) 客户.add(r.id);
-    }
-  }
-  const 出 = (s: Set<string>) => {
-    const 全 = [...s].sort();
-    if (全.length > 并入名单警戒) console.warn(`[范围] 停用下级建的名单 ${全.length} 个（警戒 ${并入名单警戒}），${全.length > 并入名单硬上限 ? `超过 ${并入名单硬上限}、只带前面这些` : "名单照带"}`);
-    return 全.slice(0, 并入名单硬上限);
-  };
-  return { 客户: 出(客户), 项目: 出(项目) };
 }
 
 /** 市场成员创建的客户被销售合并走后留下的那家客户编号（限定.市场并入，并进 市场相关客户） */
