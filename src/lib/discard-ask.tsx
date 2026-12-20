@@ -27,7 +27,7 @@ export function 问放弃({ modal, 留草稿, 放弃, 留着, 结束 }: {
     zIndex: 1200,
     afterClose: () => 结束?.(),
     footer: (_, { OkBtn }) => (
-      <Space style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+      <Space className="discard-ask-foot">
         <Button danger onClick={() => { 放弃(); 框.destroy(); }}>放弃</Button>
         {留草稿 && <Button onClick={() => { 留着(); 框.destroy(); }}>留着草稿，先关掉</Button>}
         <OkBtn />

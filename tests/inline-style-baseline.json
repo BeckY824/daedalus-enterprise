@@ -119,6 +119,5 @@
   "components/StatePage.tsx": 1,
   "components/UserAvatar.tsx": 1,
   "components/research/ResearchCard.tsx": 1,
-  "components/ui.tsx": 12,
-  "lib/form-guard.tsx": 1
+  "components/ui.tsx": 12
 }
