@@ -235,3 +235,14 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
   const 指纹 = 指纹of(JSON.stringify([包, ...指纹料.sort((x, y) => (x[0] < y[0] ? -1 : 1))]));
   return { 关掉, 打开, 不动: { 已一致, 不入包, 授权未含 }, 要注意, 提示们, 指纹, 需二次确认 };
 }
+
+/**
+ * 新客户开通时要按授权额外写 `enterprise.cap.<key> = true` 的能力（纯函数，开通脚本用）：
+ * 增强层、不在场景包「轻量」里（scene-pack 入口、二阶段新功能默认关那批），且授权 `启用功能` 里明列了的。
+ * 授权含 "*" 或试验田时只写 scene-pack（入口，不开它七项默认关功能依旧开不了）；不替没签字的新功能开。
+ */
+export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
+  const 已写 = new Set<string>(Object.keys(包能力值.轻量));
+  const 通配 = 试验田 || 启用功能.includes("*");
+  return Object.values(能力表).filter((k) => 能力层级(k) === "增强" && !已写.has(k) && (启用功能.includes(k) || (通配 && k === "scene-pack")));
+}

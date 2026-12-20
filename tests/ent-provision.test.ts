@@ -198,4 +198,52 @@ describe("ent-provision", () => {
     expect(fs.readFileSync(process.env.ENT_LICENSE_PATH!, "utf8")).toBe("别的文件");
     expect(await prisma.user.count()).toBe(0);
   });
+
+  describe("授权含的「增强但不入包」能力：按授权写开关（scene-pack 等）", () => {
+    const 签到文件 = (名: string, 启用功能: string[], 试验田?: boolean) => {
+      const 源 = path.join(临时.root, 名);
+      fs.writeFileSync(源, 签发授权({ ...授权内容, 启用功能, ...(试验田 ? { 试验田: true } : {}) }, 测试私钥));
+      return 源;
+    };
+    const 读 = async (k: string) => (await prisma.setting.findUnique({ where: { key: `enterprise.cap.${k}` } }))?.value;
+
+    it("授权含 scene-pack、prebrief：写 enterprise.cap.scene-pack = true，授权没有的不写", async () => {
+      const r = await 开通({ ...基, 授权路径: 签到文件("lic-sp.json", ["scene-pack", "prebrief", "review-card"]), 公钥: 测试公钥 });
+      expect(r.码).toBe(0);
+      expect(await 读("scene-pack")).toBe("true");
+      expect(await 读("prebrief")).toBe("false"); // 新客户默认关七项照旧，由场景包入口开回
+      expect(await 读("script-library")).toBeUndefined(); // 授权没列，不写
+      expect(await 读("finance-mgmt")).toBeUndefined();
+    });
+
+    it("授权含新功能（如 script-library）：显式列了才写 true", async () => {
+      await 开通({ ...基, 授权路径: 签到文件("lic-nf.json", ["scene-pack", "script-library"]), 公钥: 测试公钥 });
+      expect(await 读("script-library")).toBe("true");
+      expect(await 读("coach-desk")).toBeUndefined();
+    });
+
+    it("授权不含 scene-pack、或没给授权：不写 scene-pack", async () => {
+      await 开通({ ...基, 授权路径: 签到文件("lic-no.json", ["prebrief"]), 公钥: 测试公钥 });
+      expect(await 读("scene-pack")).toBeUndefined();
+      await prisma.setting.deleteMany();
+      await prisma.entMember.deleteMany();
+      await prisma.user.deleteMany();
+      await 开通(基);
+      expect(await 读("scene-pack")).toBeUndefined();
+    });
+
+    it("授权 * 或试验田：只写 scene-pack（入口），不替没签字的新功能开", async () => {
+      await 开通({ ...基, 授权路径: 签到文件("lic-star.json", ["*"]), 公钥: 测试公钥 });
+      expect(await 读("scene-pack")).toBe("true");
+      expect(await 读("script-library")).toBeUndefined();
+      expect(await 读("finance-mgmt")).toBeUndefined();
+    });
+
+    it("库里已有 scene-pack = false（补开通场景）：不覆盖", async () => {
+      await prisma.setting.create({ data: { key: "enterprise.cap.scene-pack", value: "false" } });
+      const r = await 开通({ ...基, 授权路径: 签到文件("lic-keep.json", ["scene-pack"]), 公钥: 测试公钥, 跳过空库检查: true });
+      expect(r.码).toBe(0);
+      expect(await 读("scene-pack")).toBe("false");
+    });
+  });
 });
