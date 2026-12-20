@@ -145,7 +145,7 @@ export const 缓存计数 = { 整表: 0, 增量: 0 };
 /** 测试 / 导入脚本整库换数据后手动清（正常写入靠指纹自动失效） */
 export function 忘掉疑似重复缓存() { 缓存们 = new WeakMap(); }
 
-/** 指纹一句：在用且名字够长的客户数（走 Customer_deletedAt_name_idx 覆盖索引）、客户 max(updatedAt)（Customer_updatedAt_idx）、公海行数 / 最大 at。每次读底都要跑一遍 */
+/** 指纹一句：在用且名字够长的客户数（没有专用索引：加 (deletedAt, name) 会在带统计表的正式库上被优先挑中、拖慢别的查询，T-0453）、客户 max(updatedAt)（Customer_updatedAt_idx）、公海行数 / 最大 at。每次读底都要跑一遍 */
 export const 指纹SQL = `SELECT (SELECT count(*) FROM "Customer" WHERE "deletedAt" IS NULL AND length(trim("name")) >= 2) AS n, (SELECT max("updatedAt") FROM "Customer") AS u, (SELECT count(*) FROM "CustomerPool") AS pn, (SELECT max("at") FROM "CustomerPool") AS pa`;
 async function 读指纹(db: 库): Promise<指纹们> {
   const [r] = await db.$queryRawUnsafe<{ n: unknown; u: unknown; pn: unknown; pa: unknown }[]>(指纹SQL);
