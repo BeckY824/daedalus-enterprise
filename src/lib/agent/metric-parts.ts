@@ -3,7 +3,8 @@
  * 从 tools.ts 拆出来：tools.ts 在文件行数基线里只减不增。
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
-import { prisma } from "../prisma";
+import { prisma, defaultClient } from "../prisma";
+import { 企业版 } from "../enterprise/switch";
 import { 签约金额看不到话 } from "./records-reply";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
@@ -121,4 +122,20 @@ export function 只列一部分<R extends { label: string }>(rows: R[], 按月: 
       ? `只列了最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；不要拿这部分下「全部」的结论`
       : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
+}
+
+/**
+ * 不带「负责人」、按销售分组或合计的签约指标：有同事名下有订单、但这个人的订单不在他的可见范围里时，那位同事不会出现在行里，
+ * 模型就说成「他 0 元」。这里数出有几位（不点名），告诉模型是「您看不到」。只加说明，可见范围仍是库里那一层（带范围的 prisma 对比不限定的 defaultClient）。
+ */
+export async function 看不到业绩的人(spec: QuerySpec, 指定名?: string): Promise<Record<string, unknown>> {
+  if (!企业版() || 指定名 || spec.ownerIds) return {};
+  if (spec.metric !== "contract_amount" && spec.metric !== "contract_count") return {};
+  if (spec.groupBy && spec.groupBy !== "sales") return {};
+  const 条 = { where: { phase: "订单", pooledAt: null }, select: { ownerId: true }, distinct: ["ownerId" as const] };
+  const [全, 看] = await Promise.all([defaultClient.project.findMany(条), prisma.project.findMany(条)]);
+  const 见 = new Set(看.map((p) => p.ownerId));
+  const 个数 = 全.filter((p) => !见.has(p.ownerId)).length;
+  if (!个数) return {};
+  return { 看不到业绩的人: `另有 ${个数} 位同事名下有订单，他们的业绩您没有权限看，不在上面的行和合计里；用户问到某位不在行里的同事时，第一句说「看不到（权限）」，不要说他 0 元 / 0 单，也不要说他没有业绩` };
 }
