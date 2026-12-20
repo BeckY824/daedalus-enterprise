@@ -56,3 +56,4 @@ tests/no-motion-setup-guard.test.ts
 tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
 tests/ent-phone-mask-by-customer-guard.test.ts
+tests/project-pool-cond-guard.test.ts

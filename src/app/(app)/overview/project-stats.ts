@@ -1,5 +1,6 @@
 import { 待认领条件, 数据页按人排待认领 } from "@/lib/project/pending-claim";
 import { prisma } from "@/lib/prisma";
+import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 成员选项 } from "@/lib/utils";
 import { 一段合计, 线索瀑布, 现状转商机数 } from "@/lib/review/metrics";
 import { 阶段们, 字典of, 本套位置, 结局们of, 是交付, type 阶段, type 阶段字典 } from "@/lib/project/nodes";
@@ -281,8 +282,8 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     return [...出.values()];
   };
   const 数结了 = (where: Prisma.ProjectWhereInput) => prisma.project.groupBy({ by: ["phase", "node", "result"], where, _count: { _all: true } });
-  const 不在公海条件 = 并条件(范围, { pooledAt: null });
-  const 在公海条件 = 并条件(范围, { pooledAt: { not: null } });
+  const 不在公海条件 = 并条件(范围, 项目不在公海);
+  const 在公海条件 = 并条件(范围, 项目在公海);
   // 线索瀑布：有结局的一组（流失怎么拆见 流失去向们）
   const 结了条件 = 并条件(范围, { result: { not: null } });
   const 领走的历史条件 = 并条件(谁的, 批, 起算, 口径.领走的历史);
@@ -505,7 +506,7 @@ async function 项目一段内(from: Date, to: Date, 粒: 粒度, 本位币: str
   const 段 = { gte: from, lte: to };
   // 同 项目现在：按人看时公海里的不算在谁头上（线索瀑布除外，它要数退回公海的）
   const 负责 = 只看 === undefined ? {} : await 这些人的(只看);
-  const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), pooledAt: null };
+  const 谁 = 只看 === undefined ? {} : { ownerId: 负责人是(只看), ...项目不在公海 };
   const 新条件 = 并条件({ createdAt: 段, ...负责, ...不算补建 }, 批, 起算);
   const [新全, 变, 结原, 后售的, 流失] = await Promise.all([
     prisma.project.findMany({
