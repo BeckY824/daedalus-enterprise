@@ -119,8 +119,8 @@ type 裸行 = { id: string; name: string | null; bizLine: string | null; salesOw
 const 转行 = (r: 裸行): 成员行 => ({ id: r.id, name: r.name ?? "", bizLine: r.bizLine, salesOwnerId: r.salesOwnerId, 在公海: !!Number(r.inPool), 建档: 毫秒(r.createdAt) });
 // 按 id 取的几家（标、撤、合并放行）不带 NOT INDEXED：走主键，别顺表扫（12-15 C 审查建议 9）；整表读才用 整表SQL
 const 选列SQL = `SELECT c.id, c."name", c."bizLine", c."salesOwnerId", c."createdAt", EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS inPool FROM "Customer" c`;
-// 增量取行：带 deletedAt（软删的要从缓存移出）；updatedAt 没索引，扫一遍但只回改过的几行
-const 增量SQL = `SELECT c.id, c."name", c."bizLine", c."salesOwnerId", c."createdAt", c."deletedAt", length(trim(c."name")) >= 2 AS ok, EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS inPool FROM "Customer" c WHERE c."updatedAt" >= ?`;
+// 增量取行：带 deletedAt（软删的要从缓存移出）；走 Customer_updatedAt_idx（迁移 20261220100000），只回改过的几行
+export const 增量SQL = `SELECT c.id, c."name", c."bizLine", c."salesOwnerId", c."createdAt", c."deletedAt", length(trim(c."name")) >= 2 AS ok, EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS inPool FROM "Customer" c WHERE c."updatedAt" >= ?`;
 const 整表SQL = `SELECT c.id, c."name", c."bizLine", c."salesOwnerId", c."createdAt", EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS inPool FROM "Customer" c NOT INDEXED WHERE c."deletedAt" IS NULL AND length(trim(c."name")) >= 2`;
 
 /**
@@ -145,10 +145,10 @@ export const 缓存计数 = { 整表: 0, 增量: 0 };
 /** 测试 / 导入脚本整库换数据后手动清（正常写入靠指纹自动失效） */
 export function 忘掉疑似重复缓存() { 缓存们 = new WeakMap(); }
 
+/** 指纹一句：在用且名字够长的客户数（走 Customer_deletedAt_name_idx 覆盖索引）、客户 max(updatedAt)（Customer_updatedAt_idx）、公海行数 / 最大 at。每次读底都要跑一遍 */
+export const 指纹SQL = `SELECT (SELECT count(*) FROM "Customer" WHERE "deletedAt" IS NULL AND length(trim("name")) >= 2) AS n, (SELECT max("updatedAt") FROM "Customer") AS u, (SELECT count(*) FROM "CustomerPool") AS pn, (SELECT max("at") FROM "CustomerPool") AS pa`;
 async function 读指纹(db: 库): Promise<指纹们> {
-  const [r] = await db.$queryRawUnsafe<{ n: unknown; u: unknown; pn: unknown; pa: unknown }[]>(
-    `SELECT (SELECT count(*) FROM "Customer" WHERE "deletedAt" IS NULL AND length(trim("name")) >= 2) AS n, (SELECT max("updatedAt") FROM "Customer") AS u, (SELECT count(*) FROM "CustomerPool") AS pn, (SELECT max("at") FROM "CustomerPool") AS pa`,
-  );
+  const [r] = await db.$queryRawUnsafe<{ n: unknown; u: unknown; pn: unknown; pa: unknown }[]>(指纹SQL);
   const 串 = (v: unknown) => String(v instanceof Date ? v.getTime() : v);
   const 池串 = [r?.pn, r?.pa].map(串).join("|");
   return { 串: `${串(r?.n)}|${串(r?.u)}|${池串}`, n: Number(r?.n ?? 0), u: r?.u instanceof Date ? r.u.getTime() : r?.u, 池串 };
