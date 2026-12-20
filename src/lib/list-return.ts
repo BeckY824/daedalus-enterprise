@@ -352,6 +352,9 @@ export const 滚回最多等毫秒 = 15000;
   行迟迟不出来也有总上限，不无限等
 */
 export const 滚回总上限毫秒 = 30000;
+/** 列表的行已画出来：表格行、手机卡片、看板卡片（看板视图没有表格行，认 .pipe-card，否则时钟一直不起算） */
+export const 列表行选择器 = "tr.ant-table-row, [data-row-key], .pipe-card";
+export const 列表行已出现 = (doc: { querySelector(s: string): unknown }): boolean => !!doc.querySelector(列表行选择器);
 export function 滚回(y: number, 完了: () => void, now: () => number = () => performance.now(), 就绪: () => boolean = () => true): () => void {
   let 停 = false;
   let 够到了 = 0;
