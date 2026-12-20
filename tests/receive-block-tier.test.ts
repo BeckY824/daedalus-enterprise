@@ -2,6 +2,10 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { 北京日期 } from "./helpers/beijing-date";
+
+const 今天 = 北京日期(0);
+const 月话 = `${今天.slice(0, 4)} 年 ${+今天.slice(5, 7)} 月`;
 
 vi.mock("@/app/(app)/settings/actions", () => ({ 改我的接收设置: vi.fn(async () => ({ ok: true })) }));
 vi.mock("@/app/(app)/settings/receive-actions", () => ({
@@ -20,19 +24,19 @@ describe("接收设置分档", () => {
     expect(h).not.toContain("receive-calendar");
   });
   it("总开关开 + 标准版：只有「接收新线索」，没有周末假日开关、没有日历", async () => {
-    const h = await 渲染({ 付费: false, 今天: "2026-01-15" });
+    const h = await 渲染({ 付费: false, 今天 });
     expect(h).toContain('data-testid="receive-main"');
     expect(h).not.toContain('data-testid="receive-weekend"');
     expect(h).not.toContain("receive-calendar");
   });
   it("总开关开 + 付费：有日历和设置键，没有老的周末假日开关", async () => {
-    const h = await 渲染({ 付费: true, 今天: "2026-01-15" });
+    const h = await 渲染({ 付费: true, 今天 });
     expect(h).toContain('data-testid="receive-calendar"');
     expect(h).toContain('data-testid="receive-cal-gear"');
-    expect(h).toContain("2026 年 1 月");
+    expect(h).toContain(月话);
     expect(h).not.toContain('data-testid="receive-weekend"');
   });
   it("付费但本人关了接收：不画日历（关着就是整体停表）", async () => {
-    expect(await 渲染({ 付费: true, 今天: "2026-01-15" }, false)).not.toContain("receive-calendar");
+    expect(await 渲染({ 付费: true, 今天 }, false)).not.toContain("receive-calendar");
   });
 });

@@ -38,7 +38,6 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
     return 跑(() => 设我的日例外(d.日, 目标 === 默认 ? null : 目标));
   };
   const 偏 = 历 ? (历.天们[0]!.周 + 6) % 7 : 0;
-  const 开关们: Array<[keyof 月历["设置"] & ("夜间" | "周末" | "节假日" | "请假"), string]> = [["夜间", "夜间也接收"], ["周末", "周末也接收"], ["节假日", "节假日也接收"], ["请假", "请假期间也接收"]];
   return (
     <div className="receive-cal" data-testid="receive-calendar">
       <div className="receive-cal-head">
@@ -49,18 +48,28 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
       </div>
       {展开 && 历 && (
         <div className="receive-cal-set" data-testid="receive-cal-set">
-          {开关们.map(([k, 名]) => (
-            <div className="receive-row" key={k}>
-              <span>{名}</span>
-              <Switch data-testid={`receive-sw-${k}`} checked={历.设置[k]} disabled={忙} aria-label={名} onChange={(v) => 跑(() => 改我的接收时段({ [k]: v }))} />
-            </div>
-          ))}
+          <div className="receive-row">
+            <span>夜间也接收</span>
+            <Switch data-set-id="profile.receive_night" data-testid="receive-sw-夜间" checked={历.设置.夜间} disabled={忙} aria-label="夜间也接收" onChange={(v) => 跑(() => 改我的接收时段({ 夜间: v }))} />
+          </div>
+          <div className="receive-row">
+            <span>周末也接收</span>
+            <Switch data-set-id="profile.receive_cal_weekend" data-testid="receive-sw-周末" checked={历.设置.周末} disabled={忙} aria-label="周末也接收" onChange={(v) => 跑(() => 改我的接收时段({ 周末: v }))} />
+          </div>
+          <div className="receive-row">
+            <span>节假日也接收</span>
+            <Switch data-set-id="profile.receive_holiday" data-testid="receive-sw-节假日" checked={历.设置.节假日} disabled={忙} aria-label="节假日也接收" onChange={(v) => 跑(() => 改我的接收时段({ 节假日: v }))} />
+          </div>
+          <div className="receive-row">
+            <span>请假期间也接收</span>
+            <Switch data-set-id="profile.receive_leave_on" data-testid="receive-sw-请假" checked={历.设置.请假} disabled={忙} aria-label="请假期间也接收" onChange={(v) => 跑(() => 改我的接收时段({ 请假: v }))} />
+          </div>
           <div className="muted receive-note" data-testid="receive-cal-night">{历.夜里 ? `夜间 ${历.夜里}（管理员在组织规则里设置，这里只读）` : "夜间免打扰没开，夜里照常接收"}</div>
           <div className="receive-leave">
             <span>请假</span>
-            <input type="date" value={起} aria-label="请假开始日期" data-testid="receive-leave-from" onChange={(e) => set起(e.target.value)} />
+            <input type="date" data-set-id="profile.receive_leave_from" value={起} aria-label="请假开始日期" data-testid="receive-leave-from" onChange={(e) => set起(e.target.value)} />
             <span>至</span>
-            <input type="date" value={止} aria-label="请假结束日期" data-testid="receive-leave-to" onChange={(e) => set止(e.target.value)} />
+            <input type="date" data-set-id="profile.receive_leave_to" value={止} aria-label="请假结束日期" data-testid="receive-leave-to" onChange={(e) => set止(e.target.value)} />
             <button type="button" disabled={忙 || !起 || !止} data-testid="receive-leave-add" onClick={() => 跑(async () => { const r = await 加我的请假(起, 止); if (r.ok) { set起(""); set止(""); } return r; })}>加</button>
           </div>
           {历.请假段们.map((x) => (

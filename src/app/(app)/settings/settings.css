@@ -263,10 +263,10 @@
 .receive-cal { margin-top: 12px; }
 .receive-cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .receive-cal-month { font-weight: 600; flex: 1; text-align: center; }
-.receive-cal-nav, .receive-cal-gear { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 6px; padding: 2px 10px; cursor: pointer; }
+.receive-cal-nav, .receive-cal-gear { border: 1px solid var(--line); background: transparent; color: inherit; border-radius: 8px; padding: 2px 10px; cursor: pointer; }
 .receive-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
 .receive-cal-wd { text-align: center; font-size: var(--fs-note); color: var(--text-muted); }
-.receive-cal-day { aspect-ratio: 1; border: 1px solid var(--brand-line); background: var(--brand-bg); color: var(--brand-deep); border-radius: 6px; cursor: pointer; }
+.receive-cal-day { aspect-ratio: 1; border: 1px solid var(--brand-line); background: var(--brand-bg); color: var(--brand-deep); border-radius: 8px; cursor: pointer; }
 .receive-cal-day[data-on="0"] { background: transparent; border-color: var(--line); color: var(--text-muted); }
 .receive-cal-day[data-today="1"] { font-weight: 700; }
 .receive-cal-day:disabled { cursor: default; }

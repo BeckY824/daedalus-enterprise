@@ -118,7 +118,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // 首页一行「名下 N 人超持有上限」（客户 11-29）：能管公海的管理角色才有，只读查询，读不出来不挡首页
   const 回收暂停 = await 我的回收暂停(user.id).catch((e) => { console.error("[回收次数] 首页提示没读出来", e); return null; });
   // 首页接收状态小框（T-0423）：按人停表总开关开着、且能接收线索的人才有；回收满暂停另有红点那一行，不重复画
-  const 接收状态 = 企业版() && !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
+  const 接收状态 = !回收暂停 && !(await 不能当负责人(user.id)) ? await 我的接收状态(user.id, new Date()).catch((e) => { console.error("[接收状态] 首页没读出来", e); return null; }) : null;
   const 超上限们 = 企业版() ? await 名下超上限的人(user).catch((e) => { console.error("[超上限标记] 首页没读出来", e); return []; }) : [];
   // 企业版项目：首页是对话 + 右侧四张指标卡（10-29 首页改版），其余数据在「复盘」页
   const 只用项目 = await 企业版只用项目();

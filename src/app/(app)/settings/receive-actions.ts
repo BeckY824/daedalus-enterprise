@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 不能当负责人 } from "@/lib/owners";
 import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
@@ -21,7 +20,6 @@ type 结果<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 async function 门(): Promise<{ me: Awaited<ReturnType<typeof requireUser>> } | { error: string }> {
   const me = await requireUser();
   if (await 正在切换视图()) return { error: new 视图只读错误().message };
-  if (!企业版()) return { error: "这个版本没有接收设置" };
   if (!能改停表(me.id, me.id)) return { error: "只能改自己的接收设置" };
   if (await 不能当负责人(me.id)) return { error: "你的身份不接收新的线索，没有这一项设置" };
   return { me };
