@@ -73,7 +73,7 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
   return { key: "__all__", label: "全部" };
 }
 
-export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 带键?: boolean): Promise<ResultRow[]> {
+export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 带键?: boolean, 项目挡?: Prisma.ProjectWhereInput): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 数据核算起始时间（228，E-1372）：设了以后问数 / 报表一样按它截（项目、客户都按建档日）；没设 = 不加任何条件、逐字不变。
   // 客户、签约、沟通走「客户建档日」（客户表也有 createdAt，同一个条件对象），项目那条路在 企业版按项目 里按项目建档日截
@@ -84,7 +84,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 起算, 带键);
+    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 项目挡 ? (起算 ? { AND: [起算, 项目挡] } : 项目挡) : 起算, 带键); // 项目挡：T-0718 按组织看客户关着时交接走的项目（问数传入），和起算条件一起并进每条项目查询
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {

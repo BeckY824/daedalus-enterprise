@@ -6,7 +6,7 @@
  *  - 渠运名下的客户经离职交接给了销售C 之后：市管不再因此看到（项目同）；
  *  - 渠运没停用的对照：本来就看得到（不变）。
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -57,7 +57,11 @@ import { 只看进度的项目们 } from "@/app/(app)/customers/[id]/project-zon
 import { 停用建客户条件 } from "@/lib/enterprise/offboard-creator";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 点得开的项目 } from "@/lib/favorites";
-import { 读名单项目 } from "@/lib/project/list";
+import { 读名单项目, 项目页关键词落地条件 } from "@/lib/project/list";
+import { TOOLS } from "@/lib/agent/tools";
+import { 离职交接不放行条件 } from "@/lib/enterprise/offboard-hidden";
+import { 分片 } from "@/lib/sql-chunk";
+import { DEFAULT_BUSINESS } from "@/lib/business";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 读项目费用, 存项目费用值, 只能看话 } from "@/lib/project/fee-values";
 
@@ -371,6 +375,143 @@ describe("T-0643「按组织看客户」关着：项目列表 / 搜索只靠 能
       expect(名).not.toContain("P-乙");
       expect(名).not.toContain("P-戊");
     } finally { await 开着(); }
+  });
+});
+
+describe("T-0718「按组织看客户」关着：项目页关键词列表 / 筛选、AI 问数（含 MCP 同一批工具）与全局搜索、详情同一判定，离职交接走的不再对旧上级露出", () => {
+  const 设 = async (v: boolean) => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: String(v) } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  const 列表名 = (id: string, 词: string) => 作为(id, async () => (await prisma.project.findMany({ where: await 项目页关键词落地条件({ id, role: "SALES" }, 词), select: { name: true }, orderBy: { name: "asc" } })).map((p) => p.name));
+  const 问数名 = async (id: string, 词: string) => {
+    const r = await 作为(id, () => TOOLS.find((x) => x.name === "list_projects")!.run({ keyword: 词 }, { userId: id, userName: id, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] as never[] }));
+    return JSON.stringify(r.data ?? r);
+  };
+  it("关着：旧上级（兼销管的市管）项目页关键词列表没有交接走的 P-兼乙 / P-兼交乙，没交接的照旧在；全局搜索同一结果", async () => {
+    await 设(false);
+    try {
+      const 名 = await 列表名(市管兼, "P-兼");
+      expect(名).toEqual(expect.arrayContaining(["P-兼交甲", "P-兼甲"]));
+      expect(名).not.toContain("P-兼乙");
+      expect(名).not.toContain("P-兼交乙");
+      expect((await 作为(市管兼, () => 全局搜索("P-兼乙"))).项目.map((x) => x.name)).toEqual([]); // 列表和搜索一致
+      const 问 = await 问数名(市管兼, "P-兼");
+      expect(问).toContain("P-兼甲");
+      expect(问).not.toContain("P-兼乙");
+      expect(问).not.toContain("P-兼交乙");
+    } finally { await 设(true); }
+  });
+  it("关着：接手人（现负责人）照常列得出；接手人就是旧上级本人（能看项目另有路径）也照常列", async () => {
+    await 设(false);
+    try {
+      expect(await 列表名(销售C, "P-兼乙")).toEqual(["P-兼乙"]);
+      const id = "t718_self";
+      await raw.project.create({ data: { id, name: "P-自接", customerId: 客兼乙, ownerId: 市管兼, creatorId: 渠运乙, phase: "商机", node: "需求确认" } });
+      await raw.projectNodeLog.create({ data: { projectId: id, userId: 市管兼, kind: "transfer", fromOwnerId: 渠运乙, toOwnerId: 市管兼, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
+      try {
+        expect(await 列表名(市管兼, "P-自接")).toEqual(["P-自接"]);
+        expect((await 作为(市管兼, () => 全局搜索("P-自接"))).项目.map((x) => x.name)).toEqual(["P-自接"]); // 搜索同判
+      } finally {
+        await raw.projectNodeLog.deleteMany({ where: { projectId: id } });
+        await raw.project.delete({ where: { id } });
+      }
+    } finally { await 设(true); }
+  });
+  it("开着（c2 现状）：不加这一条，列表结果与改前一致（交接走的由数据层本来就挡）", async () => {
+    const 名 = await 列表名(市管兼, "P-兼");
+    expect(名).not.toContain("P-兼乙");
+    expect(名).not.toContain("P-兼交乙");
+    expect(名).toEqual(expect.arrayContaining(["P-兼交甲", "P-兼甲"]));
+  });
+});
+
+describe("T-0718 审后：交接挡的 SQL 参数数不随项目数增长（超 999 不报 P2029）；AI 问数的 query_records 项目表 / query_metric 同口径", () => {
+  const 设 = async (v: boolean) => { await raw.setting.update({ where: { key: 规则.按组织看客户.key }, data: { value: String(v) } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+  const 列表名 = (id: string, 词: string) => 作为(id, async () => (await prisma.project.findMany({ where: await 项目页关键词落地条件({ id, role: "SALES" }, 词), select: { name: true }, orderBy: { name: "asc" } })).map((p) => p.name));
+  const ctx = (id: string) => ({ userId: id, userName: id, b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [] as never[] });
+  const 工具 = (name: string, id: string, args: Record<string, unknown>) => 作为(id, () => TOOLS.find((x) => x.name === name)!.run(args, ctx(id)));
+  /** 造 数 个渠运乙（停用）建、交接给 接手 的项目，名 前缀+序号（每 100 个一批写，守 createMany 的参数上限） */
+  const 造 = async (前缀: string, 数: number, 接手: string) => {
+    const ids = Array.from({ length: 数 }, (_, i) => `t718_${前缀}${i}`);
+    for (const 段 of 分片(ids, 100)) {
+      await raw.project.createMany({ data: 段.map((id) => ({ id, name: `P-${id.slice(5)}`, customerId: 客兼乙, ownerId: 接手, creatorId: 渠运乙, phase: "商机", node: "需求确认" })) });
+      await raw.projectNodeLog.createMany({ data: 段.map((id) => ({ projectId: id, userId: 市管兼, kind: "transfer", fromOwnerId: 渠运乙, toOwnerId: 接手, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" })) });
+    }
+    return ids;
+  };
+  const 清 = async () => {
+    await raw.projectNodeLog.deleteMany({ where: { projectId: { startsWith: "t718_" } } });
+    await raw.project.deleteMany({ where: { id: { startsWith: "t718_" } } });
+  };
+  const 下属 = "t718_sub";
+  beforeAll(async () => {
+    await raw.user.create({ data: { id: 下属, email: `${下属}@x.com`, name: 下属, password: "x", role: "SALES", active: true } });
+    const 部 = (await raw.entMember.findFirstOrThrow({ where: { userId: 市管兼 }, select: { deptId: true } })).deptId;
+    await raw.entMember.create({ data: { userId: 下属, bizRole: "sales", deptId: 部, managerId: 市管兼 } });
+    忘掉企业版范围();
+  });
+  afterAll(async () => { await 清(); await raw.entMember.deleteMany({ where: { userId: 下属 } }); await raw.user.delete({ where: { id: 下属 } }); 忘掉企业版范围(); });
+  beforeEach(async () => { await 清(); await 设(false); });
+  afterEach(async () => { await 设(true); await 清(); });
+
+  it("交接走的项目 1100 个（远超 999）：列表、list_projects 都不报错、一个不露；接手人是旧上级本人的照常列（放行名单短 → 按放行名单写）", async () => {
+    const 走 = await 造("批走", 1100, 销售C);
+    const 自 = await 造("批自", 3, 市管兼);
+    expect(走.length).toBe(1100);
+    expect(await 列表名(市管兼, "P-批")).toEqual(自.map((id) => `P-${id.slice(5)}`).sort());
+    const 问 = JSON.stringify((await 工具("list_projects", 市管兼, { keyword: "P-批" })).data);
+    expect(问).toContain("P-批自0");
+    expect(问).not.toContain("P-批走");
+  });
+  it("参数个数不随项目数增长：交接走 1100 个，并进 where 的那条里数组元素总数没超一个小常数（SQLite 一句 999 参数的上限，F-057 同路径）", async () => {
+    await 造("批走", 1100, 销售C);
+    await 造("批自", 3, 市管兼);
+    const 数参 = (x: unknown): number => Array.isArray(x) ? x.reduce<number>((n, v) => n + 数参(v), 0) : x && typeof x === "object" ? Object.values(x).reduce<number>((n, v) => n + 数参(v), 0) : typeof x === "string" ? 1 : 0;
+    const 条件 = await 作为(市管兼, () => 离职交接不放行条件({ id: 市管兼 }));
+    expect(条件).not.toBeNull();
+    expect(数参(条件)).toBeLessThan(50);
+  });
+  it("交接走的和放行的都超上限（各 350）：不报错、一个交接走的也不露；放行的这时一并先挡（宁可少列、不漏挡，列表上限策略）", async () => {
+    await 造("批走", 350, 销售C);
+    await 造("批自", 350, 市管兼);
+    expect(await 列表名(市管兼, "P-批")).toEqual([]);
+  });
+  it("边界：交接走的刚好 300 个（按挡的名单写）和 301 个（改按放行名单写），结果一样：走的不露、放行的在", async () => {
+    for (const 数 of [300, 301]) {
+      await 清();
+      await 造("批走", 数, 销售C);
+      await 造("批自", 2, 市管兼);
+      expect(await 列表名(市管兼, "P-批"), `走 ${数}`).toEqual(["P-批自0", "P-批自1"]);
+    }
+  });
+  it("接手人是旧上级的另一个（在职）直属下属：照常列出，不当成交接走的挡掉", async () => {
+    await 造("批下", 2, 下属);
+    expect(await 列表名(市管兼, "P-批下")).toEqual(["P-批下0", "P-批下1"]);
+  });
+  it("query_records 项目表：关着时同项目页，交接走的项目不列、总数也不数；接手人是自己的照常；开着不变", async () => {
+    await 造("批走", 1100, 销售C);
+    await 造("批自", 2, 市管兼);
+    const 查 = (id: string) => 工具("query_records", id, { 表: "项目", 条件: [{ 字段: "名称", 运算: "包含", 值: "P-批" }] });
+    const r = await 查(市管兼);
+    const 文 = JSON.stringify(r.data);
+    expect(文).toContain("P-批自0");
+    expect(文).not.toContain("P-批走");
+    expect((r.data as { 总数: number }).总数).toBe(2);
+    await 设(true);
+    expect(JSON.stringify((await 查(市管兼)).data)).not.toContain("P-批走"); // 开着：数据层本来就挡，挡的是同一批
+  });
+  it("query_metric 签约单数：关着时不把交接走的算进旧上级看到的数（P-兼交乙 是交接走的已交付订单）；接手人是自己的照算；开着同数", async () => {
+    const 数 = async () => JSON.stringify(((await 工具("query_metric", 市管兼, { metric: "contract_count", groupBy: null, from: null, to: null })).data as { rows: unknown }).rows);
+    const 关着 = await 数();
+    await 设(true);
+    const 开着 = await 数();
+    expect(关着).toBe(开着);
+  });
+  it("开着（c2 现状）：交接挡不查库（project.findMany 一次都没调）", async () => {
+    await 设(true);
+    const 谱 = vi.spyOn(raw.project, "findMany");
+    try {
+      expect(await 作为(市管兼, () => 离职交接不放行条件({ id: 市管兼 }))).toBeNull();
+      expect(谱.mock.calls.filter(([a]) => JSON.stringify(a ?? {}).includes("logs"))).toEqual([]); // 找交接走项目的那一查（带 logs 条件）一次都没发；别处读组织的查不算
+    } finally { 谱.mockRestore(); }
   });
 });
 
