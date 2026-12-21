@@ -23,14 +23,22 @@ import { PrefetchKind } from "next/dist/client/components/router-reducer/router-
  * - 手指按下去先等 触摸等（90ms），这期间手指挪了、页面滚了、触摸被取消就不取（滑动列表不算「要点了」，审查 11-25）；
  * - 一批预热可以整批撤掉（手机菜单关了、点了菜单项、外壳卸载）。
  * router.prefetch 即发即走（Next 16.4 返回 undefined，取消不了、也不知道什么时候回来，见 next/dist/client/components/prefetch.js），
- * 所以「同时最多一个」只能用最小间隔来近似：c2 详情 RSC p50 不到 200ms，间隔 300ms 时大多数上一个已经回来了。
+ * 所以「同一时刻最多一个整页预取在途」只能用最小间隔来近似。
+ *
+ * 12-21 T-0686：原先假定「c2 详情 RSC p50 不到 200ms，间隔 300ms 时上一个已经回来了」，c2 实测详情整页 p50 约 400ms、p95 约 2.6 秒，
+ * 假定不成立：同一会话一秒内连发 2–6 个不同客户的详情（c2 上午 314 组），全压在同一个粘性进程上排队，拖出详情 / 列表 / 公海的长尾。
+ * 现在：意图预取两次之间至少隔 800ms（排队中的旧意图被最新一个顶掉，扫过去的中间几个一个都不发）；
+ * 发出去那一下抛错 / 没有 prefetch 就不算「占了位」，下一个不用等；
+ * 人真按下去了（pointerdown）就把还排着没发的意图撤掉——真点击自己会去取那一页，不让预取排在它前面。已经发出去的收不回来。
  */
 export const 整页 = PrefetchKind.FULL;
 
 /** 悬停多久算「要点了」：鼠标从表格上扫过去，每行只停十几毫秒；从左栏一项滑到下一项也就几十毫秒（PR-B 70→120） */
 export const 停住 = 120;
-/** 两次意图预取之间至少隔多久；隔不够的先等着，等的时候又来一个就顶掉它 */
-export const 意图间隔 = 300;
+/** 两次意图预取之间至少隔多久；隔不够的先等着，等的时候又来一个就顶掉它（T-0686：300→800，c2 详情整页 p50 约 400ms，要留够上一个回来的时间） */
+export const 意图间隔 = 800;
+/** 手机菜单打开那一批每页之间隔多久：人马上要点，仍按原来的 300ms（一次菜单最多几页，不是悬停那样一路扫过去的连发） */
+export const 菜单间隔 = 300;
 /** 预热队列每页之间隔多久；有意图预取刚发出去，预热也先让开这么久 */
 export const 预热间隔 = 600;
 /** 同一个地址取过、这么久之内又要取就不发（还没失效时 Next 自己也不会再去服务器，这里省掉白占的一个间隔） */
@@ -52,12 +60,14 @@ type 路由 = ReturnType<typeof useRouter>;
  * 失效 = Next 把这次取回来的清掉时叫一次（保存后清整个预取缓存、router.refresh，见 segment-cache/cache.js 的 onInvalidate）。
  * 只给要靠它重热的那一批挂（审查 11-25）：Next 16.4.6 的 attachInvalidationListener 挂着的时候连当时整棵页面树一起留着，悬停、触摸不挂
  */
-export function 整页预取(router: 路由, href: string, 失效?: () => void) {
-  if (typeof router.prefetch !== "function") return;
+export function 整页预取(router: 路由, href: string, 失效?: () => void): boolean {
+  if (typeof router.prefetch !== "function") return false;
   try {
     router.prefetch(href, { kind: 整页, ...(失效 ? { onInvalidate: 失效 } : {}) });
+    return true;
   } catch {
-    // 同上：不碍事
+    // 同上：不碍事；回 false = 没发出去，闸不算它占了位
+    return false;
   }
 }
 
@@ -80,6 +90,14 @@ let 听着按下 = false;
  * 意图预取不让：手指按到菜单项、列表行时要取的就是它
  */
 function 让开() {
+  // 真点击：还排着没发的意图撤掉（点下去自己会取那一页；触摸的意图是按下之后才来的，不受影响）
+  if (待意图) {
+    待意图 = null;
+    if (!预热队.length) {
+      clearTimeout(钟);
+      钟 = undefined;
+    }
+  }
   // 队里没东西就没什么可让的（打开手机菜单那一下按的就是菜单键，紧接着才排队，不该把第一页往后推）
   if (!预热队.length) return;
   上次发 = Math.max(上次发, Date.now());
@@ -133,12 +151,14 @@ function 不用取(href: string, 现在: number) {
   return t !== undefined && 现在 - t < 刚取过窗;
 }
 
-function 发(router: 路由, href: string, 现在: number, 失效?: () => void) {
+/** 回 true = 真发出去了（没发出去的不占位：不记刚取过、不顺延下一个） */
+function 发(router: 路由, href: string, 现在: number, 失效?: () => void): boolean {
   // 顺手扫掉过了窗口的旧记录：一直开着的标签页悬停过几百行，表不能只涨不落
   for (const [k, t] of 刚取过) if (现在 - t >= 刚取过窗) 刚取过.delete(k);
+  if (!整页预取(router, href, 失效)) return false;
   刚取过.set(href, 现在);
-  整页预取(router, href, 失效);
   上次发 = 现在;
+  return true;
 }
 
 function 定钟(毫秒: number) {
@@ -155,8 +175,7 @@ function 泵() {
     const { router, href } = 待意图;
     待意图 = null;
     if (!不用取(href, 现在)) {
-      发(router, href, 现在);
-      上次意图 = 现在;
+      if (发(router, href, 现在)) 上次意图 = 现在;
     }
   }
   if (预热队.length === 0) return;
@@ -186,10 +205,18 @@ function 泵() {
   if (预热队.length) 定钟(预热队[0].间隔);
 }
 
+function 听按下() {
+  if (!听着按下 && typeof document !== "undefined") {
+    听着按下 = true;
+    document.addEventListener("pointerdown", 让开, { capture: true, passive: true });
+  }
+}
+
 /** 意图预取：人停在一个链接上 / 手指按下去了。闸里只留最后一个 */
 export function 意图预取(router: 路由, href: string) {
   if (!href || 省流量()) return;
   if (不用取(href, Date.now())) return;
+  听按下();
   待意图 = { router, href };
   clearTimeout(钟);
   泵();
@@ -210,10 +237,7 @@ export type 预热选项 = {
  */
 export function 排预热(router: 路由, hrefs: string[], 选项: 预热选项 = {}): () => void {
   if (省流量()) return () => {};
-  if (!听着按下 && typeof document !== "undefined") {
-    听着按下 = true;
-    document.addEventListener("pointerdown", 让开, { capture: true, passive: true });
-  }
+  听按下();
   const 批 = ++批号;
   for (const 键 of hrefs) {
     if (!键 || 预热队.some((x) => x.键 === 键)) continue;
