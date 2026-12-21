@@ -889,7 +889,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       }
       // T-0704 同名并发：两个窗口同时建同名客户，上面那次查重两边都看不到对方；事务里（SQLite 写事务一个接一个）再比一次同名，后进来的这一个看得到先建好的，不建。
       // 不加唯一索引：老库里同名组本来就有（51 组内外贸同名等，等整理），唯一索引会让迁移失败；只比不写，台账留给事务外再查那一次
-      if (企业版() && (await 同名客户们(tx, input.name, input.school)).length) return { 同名撞: true } as const;
+      if ((await 同名客户们(tx, input.name, input.school)).length) return { 同名撞: true } as const;
       // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
       if (记自持) await 补客户分配(tx, created.id, 客户分配序号.个人自持);

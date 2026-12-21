@@ -36,7 +36,7 @@ const 造人 = async (id: string, bizRole: string, line: string | null) => {
 };
 const 以 = (id: string) => { mocks.user = { id, name: id, role: "SALES", email: `${id}@x.test` }; };
 const 造客户 = (data: { name: string; owner: string; bizLine?: string | null; phone?: string }) =>
-  prisma.customer.create({ data: { name: data.name, phone: "", salesOwnerId: data.owner, bizLine: data.bizLine ?? null, contacts: { create: { name: "", phone: data.phone ?? "13900139000", isPrimary: true } } } });
+  prisma.customer.create({ data: { name: data.name, phone: "", salesOwnerId: data.owner, bizLine: data.bizLine ?? null, contacts: { create: { name: "", phone: data.phone ?? "13800000074", isPrimary: true } } } });
 const 进公海 = async (id: string) => { await prisma.customerPool.create({ data: { customerId: id, reason: "手动" } }); };
 const 设线开关 = async (on: boolean) => { await setSetting(公海按线开关key, on); invalidateSettingsCache(); };
 const 存 = (name: string, phone: string, who: string) => saveCustomer({ name, phone: "", followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: who, 企业号码: { 类型: "手机号", 值: phone }, 企业资料: { bizLine: "内贸" } } as never);
@@ -53,8 +53,11 @@ beforeEach(async () => {
   await 造人("wm1", "sales", "外贸");
   await 造人("mk1", "marketing_mgr", "内贸");
   以("ns1");
+  // 固定注入时钟（不用真实今天）：批准时刻等都按它算
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(Date.UTC(2099, 0, 15, 4, 0, 0)));
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("T-0704 ① 同事名下同名：「不是同一个客户」那条路关了", () => {
@@ -69,9 +72,9 @@ describe("T-0704 ① 同事名下同名：「不是同一个客户」那条路�
     expect(再查 && "撞" in 再查).toBe(true);
   });
   it("批准过的二次新建（同号）也不放行同名", async () => {
-    await 造客户({ name: 名, owner: "ns2", phone: "13800138000" });
-    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13800138000", userId: "ns1", prevAt: new Date(), approverId: "ns2", status: "已批准", decidedAt: new Date(), decidedById: "ns2" } });
-    expect(await 客户名查重("ns1", null, 名, null, undefined, ["13800138000"])).not.toBeNull();
+    await 造客户({ name: 名, owner: "ns2", phone: "13800000073" });
+    await prisma.entRepeatCreateGate.create({ data: { numberValue: "13800000073", userId: "ns1", prevAt: new Date(), approverId: "ns2", status: "已批准", decidedAt: new Date(), decidedById: "ns2" } });
+    expect(await 客户名查重("ns1", null, 名, null, undefined, ["13800000073"])).not.toBeNull();
   });
   it("确认卡接口：按客户名撞上的，选「不是」被拒、不记放行", async () => {
     await 造客户({ name: 名, owner: "ns2" });
@@ -83,7 +86,7 @@ describe("T-0704 ① 同事名下同名：「不是同一个客户」那条路�
   });
   it("saveCustomer：同事名下同名，新建被拦，库里还是一位", async () => {
     await 造客户({ name: 名, owner: "ns2" });
-    const r = await 存(名, "13700137000", "ns1");
+    const r = await 存(名, "13800000070", "ns1");
     expect(r.ok).toBe(false);
     expect(!r.ok && r.撞号).toBeTruthy();
     expect(await prisma.customer.count({ where: { name: 名 } })).toBe(1);
@@ -98,7 +101,7 @@ describe("T-0704 ② 公海里已有同名", () => {
     const r = await 客户名查重("ns1", null, 名);
     expect(r).toMatchObject({ 公海同名: { 种: "可领", 客户id: c.id } });
     expect(名撞说法(r!)).toMatch(/公海.*领取/);
-    const 存r = await 存(名, "13700137000", "ns1");
+    const 存r = await 存(名, "13800000070", "ns1");
     expect(存r.ok).toBe(false);
     expect(!存r.ok && 存r.撞号).toMatchObject({ 公海同名: { 种: "可领" } });
     expect(await prisma.customer.count({ where: { name: 名 } })).toBe(1);
@@ -122,7 +125,7 @@ describe("T-0704 ② 公海里已有同名", () => {
     expect(名撞说法(r!)).toBe("别线公海已有这个客户，不能新建：请找那条线的人领回再协同");
     expect(JSON.stringify(r)).not.toContain(c.id);
     expect(JSON.stringify(r)).not.toContain(名);
-    const 存r = await 存(名, "13700137000", "ns1");
+    const 存r = await 存(名, "13800000070", "ns1");
     expect(存r.ok).toBe(false);
     expect(!存r.ok && 存r.撞号).toMatchObject({ 公海同名: { 种: "别线" } });
     expect(!存r.ok && 存r.error).not.toContain(名);
@@ -155,7 +158,7 @@ describe("T-0704 ② 公海里已有同名", () => {
 
 describe("T-0704 ③ 并发：两人同时建同名，只有一位建成", () => {
   it("两个窗口同时存同名（号码不同）：一个成、一个被拦，库里同名只有一位", async () => {
-    const [a, b] = await Promise.all([存(名, "13700137001", "ns1"), 存(名, "13700137002", "ns1")]);
+    const [a, b] = await Promise.all([存(名, "13800000071", "ns1"), 存(名, "13800000072", "ns1")]);
     expect([a.ok, b.ok].filter(Boolean).length).toBe(1);
     const 被拦 = [a, b].find((x) => !x.ok);
     expect(被拦 && !被拦.ok && 被拦.撞号).toBeTruthy();
