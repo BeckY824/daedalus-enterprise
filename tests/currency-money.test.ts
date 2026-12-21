@@ -107,7 +107,7 @@ describe("数据页回看：只算一种币，给切换", () => {
   // 固定注入时钟（只假 Date，取月中，不受月边界 / 真实当前月影响）；「本月」按这个钟推
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(Date.UTC(2031, 5, 15, 4));
+    vi.setSystemTime(Date.UTC(2000, 5, 15, 4));
   });
   afterEach(() => {
     vi.useRealTimers();
