@@ -155,3 +155,45 @@ describe("T-0642 审后：直连路径端到端（问句 → 意图参数 → �
     expect(JSON.stringify(行)).toContain("99,999");
   });
 });
+
+describe("T-0642 边界：渠道总数 51 / 50 / 0（list_channels 原 take:50 漏渠道的原问法「各渠道签约」）", () => {
+  // beforeEach 已有 3 个渠道（甲 / 乙 / 丙）；补到总数 n，其中最旧的「渠道旧签」有签约，其余补的渠道无签约
+  const 补到 = async (n: number) => {
+    const 旧 = (await prisma.channel.create({ data: { name: "渠道旧签", channelOwnerId: 老板, createdAt: new Date(1_000) } })).id;
+    const c = await prisma.customer.create({ data: { name: "客户旧签一", phone: "13500000001", salesOwnerId: 老板, channelId: 旧 } });
+    const p = await prisma.project.create({ data: { name: "旧签一", customerId: c.id, ownerId: 老板, creatorId: 老板, channelId: 旧, phase: "订单", node: "x", amount: 88888, currency: "CNY", signDate: new Date(Date.now() - 86_400_000) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 老板, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "x", at: new Date(Date.now() - 3600_000) } });
+    await prisma.channel.createMany({ data: Array.from({ length: n - 4 }, (_, i) => ({ name: `补渠道${i}`, channelOwnerId: 老板, createdAt: new Date(Date.now() - 1000 * (i + 1)) })) });
+    expect(await prisma.channel.count()).toBe(n);
+  };
+  const 问 = async () => {
+    const 命中 = 认意图("哪个渠道签约最多？");
+    expect(命中?.调用[0].name, "「哪个渠道签约最多？」应直连 list_channels").toBe("list_channels");
+    return TOOL_MAP.get("list_channels")!.run(命中!.调用[0].args, ctx());
+  };
+  const 名们 = (r: { data: unknown }) => (r.data as { 名称: string }[]).map((x) => x.名称);
+
+  it("51 个：不漏最旧的有签约渠道，且声明共 51 个", async () => {
+    await 补到(51);
+    const r = await 问();
+    expect(名们(r), `实际 ${名们(r).length} 行，summary=${r.summary}`).toContain("渠道旧签");
+    expect(名们(r).length).toBe(50);
+    expect(r.summary).toContain("共 51 个");
+    expect(r.summary).toContain("有签约的渠道共 3 个");
+  });
+  it("刚好 50 个：全列出，不出现「共 N 个」截断提示", async () => {
+    await 补到(50);
+    const r = await 问();
+    expect(名们(r).length).toBe(50);
+    expect(名们(r)).toContain("渠道旧签");
+    expect(r.summary).not.toContain("共 50 个");
+    expect(r.summary).toContain("有签约的渠道共 3 个");
+  });
+  it("0 个渠道：空列表、有签约 0 个，不报错", async () => {
+    await prisma.project.deleteMany(); await prisma.customer.deleteMany(); await prisma.channel.deleteMany();
+    const r = await 问();
+    expect(名们(r)).toEqual([]);
+    expect(r.summary).toContain("0 个渠道");
+    expect(r.summary).toContain("有签约的渠道共 0 个");
+  });
+});
