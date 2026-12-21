@@ -2,6 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 能往项目记沟通, 核售后回访, 沟通项目在公海话, 沟通项目已结束话, 沟通不是组员话, 售后只在交付结清话 } from "./follow-needs-project";
@@ -2151,7 +2152,7 @@ export async function 申请入组(me: 谁, projectId: string): Promise<(结果 
   const r = await 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ...权限项目选 } });
     // P-教练-28：申请人得看得到这个项目（同项目详情那套 能看项目，含「只看某人」收窄）；看不到的与不存在同一句，不露存在
-    if (!p || p.deletedAt || !能看项目(me, 带已加入(p), org)) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+    if (!p || p.deletedAt || !能看项目(me, await 带交接痕于(org, me.id, 带已加入(p), tx), org)) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.result) return { ok: false as const, error: await 入组结束话(tx, p.id, "这个项目已结束，不能申请入组", "不能申请入组；需要的话请在并入后的项目上申请") };
     if (p.pooledAt) return { ok: false as const, error: "这个项目在公海里，没有负责人，领走以后才能申请入组" };
     if (p.ownerId === me.id) return { ok: false as const, error: "你就是这个项目的负责人" };

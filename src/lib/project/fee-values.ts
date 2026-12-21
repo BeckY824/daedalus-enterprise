@@ -6,6 +6,7 @@
  * 看 = 先看得到这个项目的金额（能看项目 + 不被金额遮 + 不是创建人只读，同项目页那把尺），再过字段自己的谁能看（没设 = 到此为止）；
  * 填 = 字段启用 + 我有可填角色 + 我看得到这个项目的金额。全部随「财务管理」：关着 = 回空 / 拒绝
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -13,7 +14,7 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能看项目, 带已加入, 权限项目选, 有业务角色, 是系统管理员, 能填结算, type 谁, type 权限项目 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 创建人只读看带豁免 } from "./pool-owner";
-import { 停用下属的项目原上级可看 } from "@/lib/enterprise/offboard-scope";
+import { 停用下属的项目原上级可看, 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 项目金额遮 } from "./amount-mask";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 认币种, 默认币种, 金额 } from "@/lib/currency";
@@ -26,13 +27,13 @@ export const 不能填话 = "你没有填这个费用字段的权限";
 const 金额上限 = 1e12;
 
 export const 只能看话 = "这个项目只能看，不能改";
-/** 只因「停用下属的项目原上级可看」才看得到的项目：去掉负责人这一条路径后看不到（同 隔级才看得到 的判法） */
-const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && 停用下属的项目原上级可看(org, me.id, p.ownerId) && !能看项目(me, { ...p, ownerId: "" }, org);
+/** 只因停用下属才看得到的项目（负责人是停用下属 / 创建人是停用直属下属，T-0565）：同时去掉这两条路径后看不到（同 隔级才看得到 的判法） */
+const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && (停用下属的项目原上级可看(org, me.id, p.ownerId) || 是停用直属上级(org, me.id, p.creatorId)) && !能看项目(me, { ...p, ownerId: "", creatorId: 是停用直属上级(org, me.id, p.creatorId) ? null : p.creatorId }, org);
 
 export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
   if (!r) return null;
-  const p = 带已加入(r);
+  const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额
   if (!能看项目(me, p, org)) return null;
   if (await 创建人只读看带豁免(prisma, me, { ...p, id: projectId }, org)) return null;
   if (项目金额遮(me, org, p)) return null;

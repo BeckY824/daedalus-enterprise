@@ -23,6 +23,7 @@ import {
   发起通知谁, 回复通知谁, 关闭通知谁, 主题标题上限, 主题内容上限, type 主题项目, type 发起身份, type 主题状态,
 } from "./coach-topic";
 import { 能看项目, 权限项目选, type 谁 } from "./permissions";
+import { 读离职交接自, 读离职交接批 } from "./offboard-trace";
 import { 打码还原, 还原超长话, 有对不上的码, 内容变了话, 版本变了, 通知文字打码 } from "./notice-mask";
 import { 录音点评开着, 录音可用, 我的录音草稿, 没开放话, type 录音给界面 } from "./coach-rec-db";
 import { 删主题的录音文件 } from "./coach-rec-read";
@@ -145,7 +146,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
   const p = await 读项目(projectId);
   if (!p) return null;
   const org = await 读组织();
-  const 判 = 判项目(p);
+  const 判 = { ...判项目(p), 离职交接自: await 读离职交接自(org, me.id, p) }; // 停用下级建的、离职交接走了的：旧上级不再看（T-0643）
   if (!能看项目(me, 判, org)) return null;
   const 行们 = await defaultClient.entCoachTopic.findMany({
     where: { projectId: p.id, deletedAt: null },
@@ -188,7 +189,7 @@ export async function 读一条主题(me: 谁, topicId: string): Promise<主题�
   const p = await 读项目(t.projectId);
   if (!p) return null;
   const org = await 读组织();
-  const 判 = 判项目(p);
+  const 判 = { ...判项目(p), 离职交接自: await 读离职交接自(org, me.id, p) };
   if (!能看主题(me, t, 判, org)) return null;
   return (await 给界面(me, [t], p, 判, org)).们[0] ?? null;
 }
@@ -211,7 +212,10 @@ export async function 过能看项目的收件人(收件人: readonly string[], 
   if (!ids.length) return [];
   const 们 = await 分段查(ids, (段) => defaultClient.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } }));
   const 判 = 判项目(p);
-  return 们.filter((u) => 能看项目(u, 判, org)).map((u) => u.id);
+  // 停用下级建的项目离职交接走后，旧上级不再收（T-0643）：逐个带转让痕判；在途（已发出的通知）不追删，交接和发通知同时发生以先提交的为准
+  const 出: string[] = [];
+  for (const u of 们) if (能看项目(u, { ...判, 离职交接自: await 读离职交接自(org, u.id, p) }, org)) 出.push(u.id);
+  return 出;
 }
 
 const 主题没了 = { ok: false as const, error: "这个主题已经不在了，刷新看看" };
@@ -406,7 +410,8 @@ export async function 复盘主题of(
     select: { id: true, node: true, title: true, status: true, authorId: true, authorRole: true, createdAt: true, deletedAt: true, project: { select: 项目选 }, _count: { select: { replies: true } } },
   });
   const org = await 读组织();
-  const 看得到 = 行们.filter((t) => 能看主题(me, t, 判项目(t.project as 项目行), org));
+  const 交接痕 = await 读离职交接批(org, me.id, 行们.map((t) => t.project as 项目行));
+  const 看得到 = 行们.filter((t) => 能看主题(me, t, { ...判项目(t.project as 项目行), 离职交接自: 交接痕.get((t.project as 项目行).id) ?? [] }, org));
   const 总数 = 看得到.length;
   const 页 = 夹页(q.页 ?? 1, 总数, 每页);
   const 这页 = 看得到.slice((页 - 1) * 每页, 页 * 每页);
