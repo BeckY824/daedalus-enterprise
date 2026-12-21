@@ -119,11 +119,13 @@ export async function 改提成比例(input: 三套提成比例) {
   } catch (e) { return 不在了(e); }
 }
 
-const 单设话 = (x: 单设比例 | null, k: "底价比例" | "溢价比例") => (x?.[k] == null ? "跟业务线" : `${x[k]}%`);
-const 口径话 = (x: 单设比例 | null) => x?.口径 ?? "底价";
-const 金额比例话 = (x: 单设比例 | null) => (x?.结算金额比例 == null ? "待配" : `${x.结算金额比例}%`);
+/** 按人比例的操作记录只写真变的那几项（T-0745） */
+const 单设项 = [["底价比例", "底价", "跟业务线"], ["溢价比例", "溢价", "跟业务线"], ["口径", "结算口径", "底价"], ["结算金额比例", "结算金额比例", "待配"]] as const;
+const 变了的项 = (x: { 前: 单设比例 | null; 后: 单设比例 | null }) => 单设项.filter(([k]) => x.前?.[k] !== x.后?.[k]);
+const 单设话 = (x: 单设比例 | null, [k, , 空话]: (typeof 单设项)[number]) => (x?.[k] == null ? 空话 : k === "口径" ? x[k] : `${x[k]}%`);
+const 只取 = (x: 单设比例 | null, 项: ReturnType<typeof 变了的项>) => Object.fromEntries(项.map(([k]) => [k, x?.[k] ?? null]));
 
-/** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人，null = 跟业务线；每改一个人在操作记录里写前后 */
+/** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人、改了的那几项，没交的项不动，null = 跟业务线；每改一个人在操作记录里写变了的项的前后 */
 export async function 改按人提成比例(input: 按人提成提交) {
   try {
     const me = await requireUser();
@@ -134,8 +136,8 @@ export async function 改按人提成比例(input: 按人提成提交) {
       const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRatesByUser",
-        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} 底价 ${单设话(x.前, "底价比例")} → ${单设话(x.后, "底价比例")}，溢价 ${单设话(x.前, "溢价比例")} → ${单设话(x.后, "溢价比例")}${口径话(x.前) !== 口径话(x.后) || (x.前?.结算金额比例 ?? null) !== (x.后?.结算金额比例 ?? null) ? `，结算口径 ${口径话(x.前)} → ${口径话(x.后)}，结算金额比例 ${金额比例话(x.前)} → ${金额比例话(x.后)}` : ""}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
-        detail: { 改了: r.改了, ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
+        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} ${变了的项(x).map((项) => `${项[1]} ${单设话(x.前, 项)} → ${单设话(x.后, 项)}`).join("，")}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
+        detail: { 改了: r.改了.map((x) => ({ userId: x.userId, 前: 只取(x.前, 变了的项(x)), 后: 只取(x.后, 变了的项(x)) })), ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
       });
       revalidatePath("/settings");
       revalidatePath("/projects", "layout");

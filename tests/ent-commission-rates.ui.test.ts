@@ -37,17 +37,19 @@ beforeAll(async () => {
     const 比例={内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}};
     const 长名='欧阳超级无敌长名字销售同学（华东大区第三组）zhangsan.very.long.email@example.com';
     const 按人提成={人们:[{id:'u1',name:'张三',范围:'内贸'},{id:'u2',name:长名,范围:'外贸'},{id:'u3',name:'李四',范围:'不限'}],比例:{u1:{底价比例:5}}};
-    window.__render=({能改,宽,按人,财务开})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:比例,能改提成比例:能改,按人提成:按人?按人提成:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
+    // T-0745：配着「每人选结算口径」的那一态；换比例 = 别人存过之后页面刷新拿到的新值
+    const 选口径={人们:按人提成.人们,比例:{u1:{底价比例:5},u3:{口径:'结算金额',结算金额比例:4}},开关:{每人选:true,隐底价:false}};
+    window.__render=({能改,宽,按人,财务开,选,换比例})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:比例,能改提成比例:能改,按人提成:按人?{...(选?选口径:按人提成),...(换比例?{比例:换比例}:{})}:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false, 财务开 = false) {
+async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false, 财务开 = false, 选 = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://rates.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://rates.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 能改, 宽, 按人, 财务开 });
+  await page.evaluate(x => (window as unknown as { __render: (x: unknown) => void }).__render(x), { 能改, 宽, 按人, 财务开, 选 });
   const 卡 = page.locator(".ant-card").filter({ hasText: "提成比例" }).filter({ hasText: "不限" }).filter({ hasNotText: "按人设置" });
   await 卡.waitFor();
   const 按人卡 = page.locator(".ant-card").filter({ hasText: "提成比例 · 按人设置" });
@@ -157,7 +159,7 @@ it("按人设置：只交改了的人；清空交 null（跟业务线）", async
     await 存.click();
     await page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({
-      u1: { 底价比例: null, 溢价比例: null }, u3: { 底价比例: null, 溢价比例: 35 },
+      u1: { 底价比例: null }, u3: { 溢价比例: 35 }, // T-0745：没碰过的那一项不交（不是交 null）
     });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -205,4 +207,85 @@ it("提成比例说明的底价叫法跟「财务管理」开关：关着「项�
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+// T-0745：填错的字原样留在框里、旁边红字说原因、保存灰掉；不替人改数，也不当成清空
+const 坏输入 = [["-5", "要在 0% 到 100% 之间"], ["101", "要在 0% 到 100% 之间"], ["五", "要填一个数"], ["12.345", "最多两位小数"]] as const;
+const 三处 = [["业务线三套", "内贸 底价提成比例"], ["按人底价", "张三 底价提成比例"], ["按人结算金额比例", "李四 结算金额提成比例"]] as const;
+it.each(三处.flatMap(([处, 标]) => 坏输入.map(([字, 话]) => [处, 标, 字, 话] as const)))("%s（%s）填 %s：失焦后原样留着、红字「%s」、保存灰", async (处, 标, 字, 话) => {
+  const { page, errors, 卡, 按人卡 } = await open(true, 1366, "none", true, false, true);
+  try {
+    const 在 = 处 === "业务线三套" ? 卡 : 按人卡;
+    const 格 = 在.getByLabel(标);
+    await 格.fill(字); await 格.blur();
+    expect(await 格.inputValue(), "框里的字").toBe(字);
+    expect(await 格.getAttribute("aria-invalid")).toBe("true");
+    expect(await 在.locator(".pu-err").first().innerText()).toBe(话);
+    expect(await 在.getByRole("button", { name: /保\s*存/ }).isDisabled(), "保存要灰").toBe(true);
+    // 改对了：红字消失、能存
+    await 格.fill("12.34"); await 格.blur();
+    expect(await 格.inputValue()).toBe("12.34");
+    expect(await 在.locator(".pu-err").count()).toBe(0);
+    expect(await 在.getByRole("button", { name: /保\s*存/ }).isDisabled()).toBe(false);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("边界：0、100、两位小数收；填错后底下红字写是谁；撤销改动回到原值", async () => {
+  const { page, 按人卡 } = await open(true, 1366, "none", true);
+  try {
+    const 格 = 按人卡.getByLabel("张三 底价提成比例"), 存 = 按人卡.getByRole("button", { name: /保\s*存/ });
+    for (const [字, 显] of [["0", "0.00"], ["100", "100.00"], ["0.01", "0.01"], ["7.5%", "7.50"]]) {
+      await 格.fill(字); await 格.blur();
+      expect(await 格.inputValue()).toBe(显);
+      expect(await 存.isDisabled(), `${字} 能存`).toBe(false);
+    }
+    await 格.fill("100.01"); await 格.blur();
+    expect(await 存.isDisabled()).toBe(true);
+    expect(await 按人卡.innerText()).toContain("张三：底价提成比例要在 0% 到 100% 之间");
+    await 按人卡.getByRole("button", { name: /撤销改动/ }).click();
+    expect(await 格.inputValue()).toBe("5.00");
+    expect(await 按人卡.locator(".pu-err").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
+it("每人选开着：只改底价只交底价；只改口径只交口径；只改结算金额比例只交它", async () => {
+  const { page, 按人卡 } = await open(true, 1366, "none", true, false, true);
+  const 交的 = async () => {
+    await page.evaluate(() => { Reflect.deleteProperty(window, "__按人"); });
+    await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    return page.evaluate(() => Reflect.get(window, "__按人"));
+  };
+  try {
+    const 底 = 按人卡.getByLabel("张三 底价提成比例");
+    await 底.fill("3"); await 底.blur();
+    expect(await 交的()).toEqual({ u1: { 底价比例: 3 } });
+  } finally { await page.close(); }
+  const 二 = await open(true, 1366, "none", true, false, true);
+  try {
+    const 金 = 二.按人卡.getByLabel("李四 结算金额提成比例");
+    await 金.fill("6"); await 金.blur();
+    await 二.按人卡.getByLabel("张三 结算口径").click({ force: true });
+    await 二.page.locator(".ant-select-item-option", { hasText: "按结算金额" }).click();
+    await 二.按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await 二.page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await 二.page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 口径: "结算金额" }, u3: { 结算金额比例: 6 } });
+  } finally { await 二.page.close(); }
+});
+
+it("存完页面拿到新值：别人刚改的溢价照新值显示，不当成我的改动（再存一次也不会把它冲掉）", async () => {
+  const { page, 按人卡 } = await open(true, 1366, "none", true);
+  try {
+    const 底 = 按人卡.getByLabel("张三 底价提成比例");
+    await 底.fill("3"); await 底.blur();
+    await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    await page.evaluate(() => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 换比例: { u1: { 底价比例: 3, 溢价比例: 20 } } }));
+    await expect.poll(() => 按人卡.getByLabel("张三 溢价提成比例").inputValue()).toBe("20.00");
+    expect(await 按人卡.getByRole("button", { name: /撤销改动/ }).count(), "没有剩下的改动").toBe(0);
+    // 之后别人又改了我存过的那一项：也跟着新值走
+    await page.evaluate(() => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 换比例: { u1: { 底价比例: 8, 溢价比例: 20 } } }));
+    await expect.poll(() => 底.inputValue()).toBe("8.00");
+  } finally { await page.close(); }
 });
