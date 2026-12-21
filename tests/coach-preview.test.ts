@@ -2,7 +2,7 @@
  * 组织内教练预览（6.3，E-1107 第 10 题选 A）：只有样子。
  *   1. 开关：CRM_COACH_PREVIEW=1 且企业版开着才开；默认关
  *   2. 页面源码：只读示例数据，不碰库、不碰服务端动作、不进 AI
- *   3. 示例数据：五项能力 5 个占位维度、权重加起来 100；不放电话号码
+ *   3. 示例数据：五项能力 5 个维度（名称 E-1197 已定，权重占位）、权重加起来 100；不放电话号码
  *   4. 视图：四块页签齐、示例标注在、点页签切块
  */
 import { describe, it, expect, afterEach } from "vitest";
@@ -11,6 +11,7 @@ import path from "node:path";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { 教练预览开着, 教练块们, 能力维度们, 能力权重, 示例下属们, 示例录音们, 示例话术们 } from "@/lib/enterprise/coach-preview";
+import { 默认公司权重 } from "@/lib/enterprise/skill-score-rules";
 import CoachPreviewView from "@/app/(app)/coach-preview/CoachPreviewView";
 
 const 旧 = { e: process.env.CRM_ENTERPRISE, p: process.env.CRM_COACH_PREVIEW };
@@ -60,6 +61,12 @@ describe("示例数据", () => {
     expect(能力维度们).toHaveLength(5);
     expect(能力权重 * 能力维度们.length).toBe(100);
     for (const u of 示例下属们) expect(u.分).toHaveLength(5);
+  });
+  it("五项能力名称照 Even 定的（E-1197），权重占位 = 默认公司权重，矩阵页签不再写「等业务定」", () => {
+    expect([...能力维度们]).toEqual(["认知力", "专业力", "关系力", "谈判力", "执行力"]);
+    expect(能力权重).toBe(默认公司权重().cognition);
+    expect(读("src/app/(app)/coach-preview/CoachPreviewView.tsx")).not.toContain("等业务定");
+    expect(读("src/app/(app)/coach-preview/CoachPreviewView.tsx")).toContain("后台可配");
   });
   it("没有手机号形状的数字串", () => {
     const 全 = JSON.stringify([示例下属们, 示例录音们, 示例话术们]);
