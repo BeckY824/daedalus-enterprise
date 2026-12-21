@@ -99,5 +99,7 @@ describe("文案同步", () => {
     expect(设置页).toContain("过了 08:30 才打开的当天就发第一遍");
     expect(设置页).not.toContain("08:00");
     expect(读("src/lib/enterprise/switch-table.ts")).toContain("每天 08:30 给负责人和上级发提醒");
+    expect(读("src/lib/enterprise/switch-table.ts"), "T-0673：待认领提醒说明写 08:30").toContain("每天 08:30（北京时间）起的汇总提醒里");
+    expect(读("src/lib/enterprise/objection-judge.ts"), "T-0673：特殊裁定月通知用早间提醒时刻").toContain("过了早间提醒时刻(现在)");
   });
 });
