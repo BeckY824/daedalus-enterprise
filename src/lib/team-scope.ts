@@ -141,6 +141,14 @@ const 结算写这段 = 全进程上下文<true>("结算写");
 export function 结算写<T>(fn: () => Promise<T>): Promise<T> {
   return 结算写这段.run(true, async () => await fn());
 }
+const 比例写这段 = 全进程上下文<true>("比例写");
+/**
+ * 这一段里写 Setting（提成比例那一格）：财务（业务角色是只读管理员）配每人提成比例（T-0697，E-1486 第 4 点 B）。
+ * 身份已在 lib/project/commission-db.ts 改按人提成比例 里按 能配每人提成比例 判过；只放 Setting 一张表，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
+ */
+export function 比例写<T>(fn: () => Promise<T>): Promise<T> {
+  return 比例写这段.run(true, async () => await fn());
+}
 const 合同写这段 = 全进程上下文<true>("合同写");
 /**
  * 这一段里写 EntProjectContract（金额第二刀 A 单）：财务名单里的人（业务角色是只读管理员）录 / 作废多份合同。
@@ -199,6 +207,7 @@ async function 只读拦(db: PrismaClient, model?: string): Promise<void> {
   if (恢复写这段.getStore()) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
+  if (model === "Setting" && 比例写这段.getStore()) return;
   if (model === "EntProjectContract" && 合同写这段.getStore()) return;
   if ((model === "EntProjectPayment" || model === "EntFxRate" || model === "EntProjectFx") && 回款汇率写这段.getStore()) return; // EntFxRate：取到的汇率进缓存，财务（只读的管理员）点「重取」也要能写
   if (model && 凭证表.has(model) && 凭证写这段.getStore()) return;
