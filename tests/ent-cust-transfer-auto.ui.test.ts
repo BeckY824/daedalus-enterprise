@@ -280,3 +280,19 @@ it("分配模式的指定分配：下拉只列可指定的人；普通转让照�
     }
   }
 });
+
+it("记沟通框「关联项目」按服务端给的记序排（最近在跟的在前），不因此默认选中", async () => {
+  const { page, errors } = await 开();
+  try {
+    await page.evaluate((去处) => (window as unknown as { __render: (x: object) => void }).__render({ 去处 }), [{ ...项("p1", "项目一"), 记序: 1 }, { ...项("p2", "项目二"), 记序: 0 }]);
+    await page.getByRole("button", { name: /新建沟通/ }).first().click();
+    const 框 = page.getByRole("dialog").last();
+    const 下拉 = 框.getByRole("combobox", { name: /关联项目/ });
+    await 下拉.waitFor();
+    expect(await 框.getByText("有几个在推项目，选一个").count()).toBe(1);
+    await 下拉.click();
+    await page.locator(".ant-select-item-option").first().waitFor();
+    expect(await page.locator(".ant-select-item-option").allInnerTexts()).toEqual(["项目二", "项目一"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

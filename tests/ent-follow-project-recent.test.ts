@@ -15,6 +15,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 可记沟通项目们, 最近在跟们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 
@@ -131,5 +132,16 @@ describe("包 1：候选项目最近在跟排第一", () => {
     expect(出.get(ids[0])).toBe(前(2).getTime());
     expect((await 最近在跟们([], 现在, 计数库)).size).toBe(0);
     expect(次数).toBe(1); // 没有候选不查
+  });
+
+  it("客户页记沟通框的下拉来源（跟进去处们）：能记的在推项目带「记序」= 最近在跟的名次；记不了的不参与排、不带", async () => {
+    await 项目("刚改过没沟通的", 1);
+    const 在跟 = await 项目("最近在跟的", 50);
+    await 记(在跟.id, 前(0.5));
+    const 别人 = await 项目("同事的", 2, { ownerId: 同事, creatorId: 同事 });
+    await 记(别人.id, 前(0.1));
+    const 去处 = await 跟进去处们({ id: 我, role: "SALES" }, 客户, async (ids) => new Set(ids));
+    const 序 = Object.fromEntries(去处.map((p) => [p.名, p.记序]));
+    expect(序).toEqual({ 最近在跟的: 0, 刚改过没沟通的: 1, 同事的: undefined });
   });
 });

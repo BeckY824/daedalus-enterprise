@@ -732,6 +732,43 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     expect(卡!.候选!.map((c) => c.id)).toEqual([一.id, 二.id, 三.id]); // 旧排法（项目更新时间）兄弟顺序是 三、二
   });
 
+  /** 以刚建的客户时间为基准往前推，不单独取真实今天 */
+  async function 一客多项(名: string, 号: string) {
+    const 客行 = await prisma.customer.create({ data: { name: 名, phone: 号, salesOwnerId: 乙.id } });
+    const 前 = (n: number) => new Date(客行.createdAt.getTime() - n * 86_400_000);
+    const 建 = async (项名: string, 更新前天: number, 跟过前天?: number, result?: string) => {
+      const p = await prisma.project.create({ data: { name: 项名, customerId: 客行.id, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育", updatedAt: 前(更新前天), ...(result ? { result } : {}) } });
+      if (跟过前天 !== undefined) {
+        const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: `聊了${项名}`, customerId: 客行.id, ownerId: 乙.id, occurredAt: 前(跟过前天) } });
+        await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: "潜客培育" } });
+      }
+      return p.id;
+    };
+    return 建;
+  }
+
+  it("按客户名找到几个项目：截断之前按最近在跟排，超过上限时最近在跟的不被项目更新时间挤掉（T-0668）", async () => {
+    const 建 = await 一客多项("深湾", "13900000059");
+    for (let i = 1; i <= 11; i++) await 建(`深湾${i}号`, i);
+    const 在跟 = await 建("深湾老项目", 300, 0.5); // 项目更新最早，半天前刚跟过
+    const { 卡 } = await 出("propose_project_followup", { project: "深湾", ...沟通参 }, 乙, "给深湾记一下");
+    expect(卡!.候选).toHaveLength(10);
+    expect(卡!.候选![0].id).toBe(在跟);
+    expect(卡!.候选![1].名).toBe("深湾1号");
+  });
+
+  it("兄弟项目和按客户名找到的几个：在推的排在交付结清的前面再截（T-0668）；模型挑中的仍排第一", async () => {
+    const 建 = await 一客多项("长汀", "13900000069");
+    const 挑 = await 建("长汀一期", 40);
+    for (let i = 1; i <= 9; i++) await 建(`长汀结清${i}`, 50 + i, i, "交付结清");
+    const 推 = await 建("长汀二期", 30); // 没跟过，比每个结清的都旧
+    for (const [指, 首] of [[{ projectId: 挑 }, [挑, 推]], [{ project: "长汀" }, [推, 挑]]] as const) {
+      const { 卡 } = await 出("propose_project_followup", { ...指, ...沟通参 }, 乙, "给长汀记一下");
+      expect(卡!.候选).toHaveLength(10);
+      expect(卡!.候选!.slice(0, 2).map((c) => c.id)).toEqual(首);
+    }
+  });
+
   it("候选只列在推项目：已交付结清（更近改过）不排在前面；加卡点卡不列它，记沟通卡把它列成售后回访（11-25）", async () => {
     const 客 = (await prisma.customer.create({ data: { name: "远山", phone: "13900000019", salesOwnerId: 乙.id } })).id;
     const 推1 = (await prisma.project.create({ data: { name: "远山一期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } })).id;

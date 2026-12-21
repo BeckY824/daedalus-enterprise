@@ -42,8 +42,8 @@ const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0,
 /** 一次最多给人挑几个 */
 const 候选上限 = 10;
 
-const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
-type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
+const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
+type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; updatedAt: Date; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
 const 显项目名 = (p: 项目行) => 公海名打码(p.name, !!p.customer.pool);
 const 显客户 = (c: 项目行["customer"]) => 公海名打码(客户显名(c), !!c.pool);
 
@@ -53,7 +53,7 @@ type 找到 = { ok: true; 行: 项目行[]; 露: (p: 项目行) => boolean } | {
  * 按 projectId 或名字（项目名、客户名）找项目：先精确、再包含；只在当前账号看得到的范围里。
  * 按客户名找到、但这位客户此刻看不到的（公海里同事的）剔掉，免得拿名字试出来
  */
-async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false): Promise<找到> {
+async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false, 取 = 候选上限 + 1): Promise<找到> {
   const id = str(a.projectId, 40);
   const 名 = str(a.project, 60);
   if (!id && !名) return { ok: false, 话: "要说是哪个项目：给 project（项目名或客户名）或 projectId" };
@@ -62,7 +62,7 @@ async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Pri
   const 露 = (p: 项目行) => 露客户(me, p, 可见);
   // 按客户名找到、但这位客户此刻看不到的剔掉（看不到的客户名不能拿来试）
   const 查 = async (w: Prisma.ProjectWhereInput, 带限: boolean): Promise<项目行[]> => {
-    const 们 = await prisma.project.findMany({ where: 带限 && 限 ? { AND: [w, 限] } : w, select: 项目列, take: 候选上限 + 1, orderBy: { updatedAt: "desc" } });
+    const 们 = await prisma.project.findMany({ where: 带限 && 限 ? { AND: [w, 限] } : w, select: 项目列, take: 带限 ? 取 : 候选上限 + 1, orderBy: { updatedAt: "desc" } });
     可见 = new Set([...可见, ...(await 看得到的客户(们.map((p) => p.customerId)))]);
     return 们.filter((p) => !名 || p.name.includes(名) || 露(p));
   };
@@ -478,6 +478,15 @@ export const 项目写工具: Tool[] = [
 ];
 
 /**
+ * 让人挑的候选（T-0668，先筛过权限再进来、截断之前排）：在推的整组排在交付结清的前面，组内最近在跟的在前（按最近在跟排，同 可记沟通项目们）
+ */
+async function 排候选<T extends { id: string; updatedAt: Date; result: string | null }>(们: T[]): Promise<T[]> {
+  if (们.length < 2) return 们;
+  const 排好 = 按最近在跟排(们, await 最近在跟们(们.map((p) => p.id), new Date()));
+  return [...排好.filter((p) => !p.result), ...排好.filter((p) => p.result)];
+}
+
+/**
  * 记沟通 / 加卡点 两个工具共用：下一步时间要不要必填照 项目沟通须知 同一个判断。
  * 组员记（11-19 客户答复）：确认人不是能管这个项目的人（负责人 / 系统管理员），卡上不摆、不要求下一步，落库也不写项目的下一步。
  * 组员记 每个候选都明写 true / false：人在候选里换一个时，补 合进卡里会盖掉上一个的
@@ -493,7 +502,8 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   */
   const 带售后 = !要卡点 && 企业版();
   const 候选条件: Prisma.ProjectWhereInput = 带售后 ? { OR: [在推项目条件, { result: { in: 同名们("交付结清") } }] } : 在推项目条件;
-  const 找 = await 找项目(ctx, a, 候选条件, 要卡点);
+  // 多取一些：排序、筛权限都在截断之前，最近改过的几个不能把最近在跟的挤出去
+  const 找 = await 找项目(ctx, a, 候选条件, 要卡点, 候选上限 * 5);
   if (!找.ok) return { summary: 找.话, data: { error: 找.话 } };
   const { 规则 } = await 字典();
   const [我, org] = await Promise.all([prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }), 权限组织()]);
@@ -518,7 +528,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   const 售后可记 = (p: { ownerId: string; result: string | null; customerId: string }, 组员状态: string | null | undefined) =>
     !!我 && 带售后 && 是交付(p.result) && 能记售后回访(我, { ...p, ...(售后客们.get(p.customerId) ?? { 客户负责人: null, 客户在公海: true }) }, org, 组员状态);
   const 能记 = (p: 项目行) => !!我 && (是交付(p.result) ? 售后可记(p, 组员态.get(p.id)) : 能往项目记沟通(我, p, org, 组员态.get(p.id)));
-  let 行们 = 找.行.filter(能记).slice(0, 候选上限);
+  let 行们 = (await 排候选(找.行.filter(能记))).slice(0, 候选上限);
   if (!行们.length) {
     const 话 = 找.行.length > 1 ? `找到的这几个项目（${找.行.map((p) => 显项目名(p)).join("、")}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
     return { summary: 话, data: { error: 话 } };
@@ -549,15 +559,13 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     // 先筛能记 / 能加卡点的再截：最近改过的几个要是都不行，别把后面行的挤掉（一位客户的项目不会很多，多取一些）
     const 们 = await prisma.project.findMany({
       where: { customerId: p.customerId, id: { not: p.id }, ...候选条件 },
-      select: { ...项目列, updatedAt: true, members: { where: { userId: ctx.userId }, select: { inviteStatus: true } } },
+      select: { ...项目列, members: { where: { userId: ctx.userId }, select: { inviteStatus: true } } },
       take: 候选上限 * 5, orderBy: { updatedAt: "desc" },
     });
     if (带售后) await 取售后客([p.customerId]);
     const 能的 = 们.filter((x) => !!我 && (是交付(x.result) ? 售后可记(x, x.members[0]?.inviteStatus) : 能往项目记沟通(我, x, org, x.members[0]?.inviteStatus)) && (!要卡点 || 能发(x)));
-    // T-0668：让人挑的候选也「最近在跟」排前（同客户页下拉 / X³ 卡 可记沟通项目们 的顺序），截断前排，免得最近在跟的被挤掉
-    const 排好 = 能的.length > 1 ? 按最近在跟排(能的, await 最近在跟们(能的.map((x) => x.id), new Date())) : 能的;
-    const 同客户 = 排好
-      .map(({ members: _m, updatedAt: _u, ...x }): 项目行 => x)
+    const 同客户 = (await 排候选(能的))
+      .map(({ members: _m, ...x }): 项目行 => x)
       .slice(0, 候选上限 - 1);
     if (同客户.length && !本轮点名(p, [p, ...同客户], ctx.问题)) {
       行们 = [p, ...同客户].slice(0, 候选上限);
