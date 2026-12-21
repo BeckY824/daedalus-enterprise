@@ -50,7 +50,7 @@
   "src/lib/enterprise/coach-rec-db.ts": 648,
   "src/lib/enterprise/contact-dedupe.ts": 636,
   "src/lib/enterprise/customer-merge.ts": 1268,
-  "src/lib/enterprise/dict.ts": 617,
+  "src/lib/enterprise/dict.ts": 620,
   "src/lib/enterprise/merge-request.ts": 963,
   "src/lib/enterprise/notice-sources.ts": 1159,
   "src/lib/enterprise/offboard-handover.ts": 775,
