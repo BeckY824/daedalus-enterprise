@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -86,6 +86,8 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
     },
   });
   if (!c) return null;
+  // 别线公海客户：只给 id 与名字（P-公海-21，E-881），跟进、计划、联系人、商机都不出
+  if (await 别线公海只读(me, c.id)) return { id: c.id, name: 公海名打码(客户显名(c), true), 上次跟进: null, 未完成计划: null, 未完成计划数: 0, contacts: [], opportunities: [], 有WhatsApp: false };
   const f = c.followUps[0];
   const 公 = (await 在公海的客户们([c.id])).has(c.id);
   // E-1011：「同时完成计划」默认只取我能动的（我自己名下的；同事名下的只能看，不能顺手完成）；口径同 同事名下事项挡，系统管理员、非企业版不拦

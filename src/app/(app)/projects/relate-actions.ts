@@ -12,6 +12,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/enterprise/customer-title";
 import { 客户名或整号 } from "@/lib/search-keyword";
@@ -114,7 +115,7 @@ export type 可挑联系人 = { id: string; 名: string; 附注: string | null }
  * 项目牵着的那几家的人排前面。只回看得到的（限定层：联系人跟主客户走），号码不出（只给职位当附注）
  */
 export async function 搜项目联系人(projectId: string, 关键词: string): Promise<可挑联系人[]> {
-  await requireUser();
+  const me = await requireUser();
   if (!企业版() || typeof projectId !== "string" || typeof 关键词 !== "string") return [];
   const p = await prisma.project.findFirst({ where: { id: projectId }, select: { customerId: true, contactId: true } });
   if (!p) return [];
@@ -128,8 +129,11 @@ export async function 搜项目联系人(projectId: string, 关键词: string): 
     take: 40,
     select: { id: true, name: true, gender: true, position: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
   });
+  // 别线公海客户名下的联系人不出（P-公海-21，E-881）
+  const 公海 = new Set(rows.filter((c) => c.customer.pool).map((c) => c.customerId));
+  const 别线 = await 别线公海客户们(me, [...公海], 公海);
   return rows
-    .filter((c) => !已有.has(c.id))
+    .filter((c) => !已有.has(c.id) && !别线.has(c.customerId))
     .sort((a, b) => Number(牵着.has(b.customerId)) - Number(牵着.has(a.customerId)))
     .slice(0, 20)
     .map((c) => ({ id: c.id, 名: 引用联系人(c, !!c.customer.pool), 附注: [c.name, c.position].filter(Boolean).join(" · ") || null }));

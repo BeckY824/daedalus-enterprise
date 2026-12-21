@@ -12,7 +12,6 @@ import { getBusiness } from "@/lib/business";
 import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI客户输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
-import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -68,7 +67,7 @@ async function 起草邀请(input: {
   const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
   const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
 
-  // 推荐人在公海：名字整串是号码的按公海码打（E-628）；渠道名跟着推荐人一起过
+  // 推荐人在公海：名字整串是号码的按公海码打（E-628）
   const 推荐人在公海 = customer.referrerCustomer ? (await 在公海的客户们([customer.referrerCustomer.id])).has(customer.referrerCustomer.id) : false;
   const origin = customer.referrerCustomer ? 公海名打码(customer.referrerCustomer.name, 推荐人在公海) : customer.channel?.name ?? null;
   const timeline = customer.followUps.length
