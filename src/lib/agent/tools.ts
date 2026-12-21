@@ -84,6 +84,7 @@ import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
 import { 扩同义词 } from "./synonyms";
 import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限, 关联们, 用到的名字, 用到的人名分用, 用到后售培育, 用到的联系人整号, 联系人整号键, 用到的公海名字, 公海名字键, 认字段, 节点记录类型叫法, type 名映射, type 查询规格, type 表名 } from "./query";
+import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
 import { 能看提成 } from "../project/commission-db";
@@ -540,9 +541,10 @@ export const TOOLS: Tool[] = [
         （lib/team-scope.ts 的 看得到的项目）说了算；最近动过的 10 个，再多的用 list_projects 按客户名查
       */
       const 只用项目 = 企业版() && b.projectMode === true;
+      const 交接挡 = 只用项目 ? await 离职交接不放行条件({ id: ctx.userId }) : null; // T-0718：按组织看客户关着时，交接走的项目对旧上级不列（同 list_projects）
       const 项目行 = 只用项目
         ? await prisma.project.findMany({
-            where: { customerId: c.id },
+            where: { customerId: c.id, ...(交接挡 ? { AND: [交接挡] } : {}) },
             orderBy: { updatedAt: "desc" },
             take: 项目最多 + 1,
             select: { id: true, name: true, phase: true, node: true, result: true, nextStepAt: true, nextStepText: true, ownerId: true, pooledAt: true, source: true },
@@ -925,6 +927,12 @@ export const TOOLS: Tool[] = [
       if (词条件) {
         const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
         where.AND = [...已有, 词条件];
+      }
+      // T-0718：「按组织看客户」关着时，离职交接走的项目对旧上级同项目页剔掉（lib/enterprise/offboard-hidden.ts，同 能看项目 判定）；开着 = null
+      const 交接挡 = 企业版() ? await 离职交接不放行条件({ id: ctx.userId }) : null;
+      if (交接挡) {
+        const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
+        where.AND = [...已有, 交接挡];
       }
       /*
         历史沟通分析回填的项目（system-created.ts「所有统计都不算」，25E）：总数、各阶段个数不算它；
