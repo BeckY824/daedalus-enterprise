@@ -409,7 +409,7 @@ describe("已分出的项目 / 客户负责人只能是销售（T-0226，待核�
 });
 
 describe("T-0710：分配方式不变量（违规级，c2 现状都是 0）", () => {
-  const t = 毫秒("2026-11-02T00:00:00Z");
+  const t = 毫秒("2000-01-02T00:00:00Z");
   const 插 = (db: DatabaseSync, id: string, 列: Record<string, string | number | null> = {}) => {
     const 名们 = ["id", "name", "phone", "salesOwnerId", "createdAt", "updatedAt", ...Object.keys(列)];
     db.prepare(`INSERT INTO "Customer" (${名们.map((x) => `"${x}"`).join(", ")}) VALUES (${名们.map(() => "?").join(", ")})`).run(id, id, "", "u1", t, t, ...Object.values(列));

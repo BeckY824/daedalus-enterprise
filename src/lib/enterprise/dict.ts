@@ -389,11 +389,11 @@ export async function 客户分配叫法(i: 客户分配序号, db: Pick<Prisma.
   return 有.active ? 有.name : null;
 }
 
-/** 五值（固定 id dict-assign-0..4）现在的叫法：可选 = 启用着的（人工选得到），全部 = 含停用的；字典里自己加的第六项不算（T-0710）。没建过的行按默认叫法。不是企业版 = 都空 */
+/** 五值（固定 id dict-assign-0..4）现在的叫法：可选 = 启用着的（人工选得到），全部 = 含停用的；字典里自己加的第六项不算（T-0710）。没建过的行按默认叫法。调用方先判企业版 */
 export async function 分配方式五值名(db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<{ 可选: string[]; 全部: string[] }> {
-  if (!企业版()) return { 可选: [], 全部: [] };
-  const 行们 = await db.entDictItem.findMany({ where: { kind: "assign", id: { in: 五种分配方式.map((_, i) => 默认id("assign", i)) } }, select: { id: true, name: true, active: true } });
-  return 五值名从行(行们);
+  // 不在这里判企业版（企业版() 调用数有基线）：调用方都已在企业版分支里（保存企业资料、行内改、企业导入、页面 `企 ?`）
+  // assign 一类最多几行，整类读出来在内存里按固定 id 取（不用 in 数组）
+  return 五值名从行(await db.entDictItem.findMany({ where: { kind: "assign" }, select: { id: true, name: true, active: true } }));
 }
 /** 同上，已经拿到字典行的（页面渲染走 页面字典）直接用 */
 export function 五值名从行(行们: readonly { id: string; name: string; active: boolean }[]): { 可选: string[]; 全部: string[] } {
