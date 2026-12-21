@@ -45,7 +45,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 在事务里分公海项目们, type 分项目上下文, type 分项目们结果, type 整包撤销 } from "@/lib/enterprise/pool-assign-projects";
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 公海按线拦, 公海领取按线拦, 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 项目回避人, 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
@@ -66,8 +66,7 @@ import { 写公海捞取, 还公海捞取前的客户分配, type 出公海原�
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 全公司查号, 首条撞的 } from "@/lib/enterprise/contact-dedupe";
-import { 同名客户们 } from "@/lib/enterprise/dupe-ledger";
-import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 名字钥匙, 查重领取找公海客户 } from "@/lib/enterprise/dedupe-claim-find";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
@@ -81,7 +80,7 @@ import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕, 存原状态, 读原状态, 写回出公海前状态, 写回进公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import {
-  能查重领取, 不是市场成员查重领取话, 没撞上公海话, 名没撞上公海话, 查重领取作废, 查重领取换人, 公海客户的原负责人, 客户创建人, 要回避, 最近的公海项目, 最近的在推项目,
+  能查重领取, 不是市场成员查重领取话, 没撞上公海话, 查重领取作废, 查重领取换人, 公海客户的原负责人, 客户创建人, 要回避, 最近的公海项目, 最近的在推项目,
   查重领取候选们, 查重领取理由, 候选挑不到为什么, 挑不到话, 查重领取记沟通, 查重领取口径, 撞上的联系人, 查重领取建线索项目, 认对接人, 落对接人, 发起人领不回, type 认好的对接人, type 录的对接人,
 } from "@/lib/enterprise/dedupe-claim";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
@@ -1048,36 +1047,6 @@ export type 框里的联系人 = { id: string; name: string; position: string | 
  * 查重领取框数据 / 查重领取复制上一条 共用的「校验 + 挑客户」（E-843：状态条停顿后问一次，不整套重跑框数据）：
  * 企业版项目模式、市场成员、号码验过、首条撞的在公海、原负责人领得回、自动分配用得了、没在移交中、没标无效；挑出来的那位客户随结果给
  */
-/** 钥匙是客户名 / 公司名（T-0704：同名客户撞上公海，E-1513 第 4 条）；别的类型是号码 */
-const 名字钥匙 = (类型: string) => 类型 === "客户名" || 类型 === "公司名";
-
-/**
- * 查重领取找「撞上的那位公海客户」，号码钥匙、名字钥匙两种共用：
- *   号码：验号码 + 全公司查号 的首条撞的；
- *   名字（客户名 / 公司名）：服务端用 同名客户们 复查——界面给的客户id 必须在命中里、还在客户公海里、且不是别线的
- *   （公海按业务线开着时别线一律不让领，守 E-1513 第 4 条和 E-881；话和没撞上一样，不露名字和 id）。
- * 复查过了取出和号码钥匙同样字段的那一行，后面的流程（创建人是市场成员本人、只能自动分配、原负责人回避、必须写沟通）原样走
- */
-async function 查重领取找公海客户(类型: string, 值: string, 客户id: string | null | undefined, me: { id: string; role?: string | null }) {
-  if (名字钥匙(类型)) {
-    if (typeof 值 !== "string" || !客户id) return { ok: false as const, error: 名没撞上公海话 };
-    const 命中 = await 同名客户们(prisma, 类型 === "客户名" ? 值 : null, 类型 === "公司名" ? 值 : null);
-    if (!命中.some((c) => c.id === 客户id && c.inPool)) return { ok: false as const, error: 名没撞上公海话 };
-    if (await 公海按线开着()) {
-      const org = await 权限组织();
-      if ((await 公海别线的(prisma, { id: me.id, role: me.role ?? undefined }, org, { 客户: [客户id] })).客户.length) return { ok: false as const, error: 名没撞上公海话 };
-    }
-    const 挑 = await 首条撞的(prisma, [客户id]);
-    if (!挑?.pool) return { ok: false as const, error: 名没撞上公海话 };
-    return { ok: true as const, 挑, 号: null, 钥匙: 类型 };
-  }
-  const 号 = 验号码(类型, 值);
-  if (!号.ok) return { ok: false as const, error: 号.提示 };
-  const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
-  if (!挑?.pool || (客户id && 客户id !== 挑.id)) return { ok: false as const, error: 没撞上公海话 };
-  return { ok: true as const, 挑, 号, 钥匙: 号.类型 };
-}
-
 async function 查重领取校验挑客户(类型: string, 值: string, me: Awaited<ReturnType<typeof requireUser>>, 客户id?: string | null) {
   if (!企业版() || (await getBusiness()).projectMode !== true) return { ok: false as const, error: "查重领取只在企业版项目模式里有" };
   if (!能查重领取(await 权限组织(), me.id)) return { ok: false as const, error: 不是市场成员查重领取话 };

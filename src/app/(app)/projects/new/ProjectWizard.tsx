@@ -39,6 +39,7 @@ import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
 import SalesClaimKey from "../../customers/SalesClaimKey";
+import 公海同名入口 from "./PoolSameNameEntry";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
@@ -451,8 +452,6 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   // 企业版客户名查重（P-挂靠-01）：离开客户名那格就查；撞了就地摆出负责人和申请挂靠，改了名字再查
   const [名查, set名查] = useState<{ 名: string; 号键: string; 撞: 名撞结论 | null; 提示: string } | null>(null);
   const [名查中, set名查中] = useState(false);
-  /** 同名客户在公海、领成了（销售「领取」/ 市场「按规则分配」）：名字那条拦截换成这句 */
-  const [名领成话, set名领成话] = useState("");
   // 老客户新增项目（原型 cr.old）：弹窗里客户名直接搜到老客户，挑中后客户段收成一行，下面接着填项目和沟通（企业版，走 给客户建项目）
   const 能挑老客户 = 企业版 && !!弹窗;
   const [老客户, set老客户] = useState<可挑客户 | null>(能挑老客户 ? 老起手 : null);
@@ -600,7 +599,6 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     // 名称选填（11-19）：没填就没有名字可查，算没撞（号码那一半照查）
     if (!名) return true;
     set名查中(true);
-    set名领成话("");
     set查错("");
     try {
       const r = await 向导查客户名(名, undefined, 当前号们);
@@ -650,7 +648,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   const 挑中 = (c: 可挑客户) => {
     set老客户(c);
     set带项目(true);
-    set名查(null); set名领成话("");
+    set名查(null);
     带客户业务线(c);
   };
   const 挑老 = (id: string) => {
@@ -892,7 +890,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     set撞(null);
     set企查(null);
     set领成话("");
-    set名查(null); set名领成话("");
+    set名查(null);
     set显错(false);
     set已存(false);
     set接着填(false);
@@ -1190,15 +1188,14 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               : <span className="cr-ok">没有同名{b.customer}</span>
             : 企业版 && !错("客户名") && 全称提示(d.客户.name, true) ? <span className="fullname-hint" data-testid="fullname-hint" title={全称提示(d.客户.name, true) ?? undefined}>{全称提示(d.客户.name, true)}</span> : null}
           </> : undefined, true)}
-          {名拦 && 名查 && 名查.撞 && 名领成话 && <Alert type="success" showIcon className="cr-wide cr-wrap" title={<span role="status" data-testid="wizard-name-claim-done">{名领成话}</span>} />}
-          {名拦 && 名查 && 名查.撞 && !名领成话 && (
+          {名拦 && 名查 && 名查.撞 && (
             <Alert
               data-testid="wizard-name-dupe"
               type="error"
               showIcon
               className="cr-wide cr-wrap"
               title={名查.提示}
-              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : "公海同名" in 名查.撞 ? <公海同名入口 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} 领了={set名领成话} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
+              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : "公海同名" in 名查.撞 ? <公海同名入口 key={名查.名} 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
             />
           )}
           {一格("联系人", "联系人姓名", <Input aria-label="联系人姓名" status={红("联系人")} value={d.联系人.name} onChange={(e) => 改("联系人", { name: e.target.value })} />, !企业)}
@@ -1436,22 +1433,6 @@ function 去符号(s: string): string {
  * 企业版查重撞了（P0-7）：把撞到的那条摆出来，并给出口，而不是只说「已存在」。
  * 看不到的客户不给名字（撞号结论 按 看得到 收），写「领取后可见」；在公海的给「去领取」，在同事名下的给「联系负责人」
  */
-/**
- * 同名客户在公海里的入口（T-0704、E-1513 第 4 条，E-850 第三条）：
- *   可领（销售、销售管理等能领公海的）= 「领取」键，同号码线销售那张卡；
- *   查重领取（渠道运营、市场管理这类不能领公海的）= 「按规则分配」键，同号码线市场成员那张卡：建线索项目、创建人是他本人、客户按规则自动分给销售、必须写沟通；
- *   别的（别线 / 无主 / 不能领）只有上面那句话，不摆键、不露别线客户
- */
-function 公海同名入口({ 结论, 名, 公司, 渠道, 触点, 附件们, 领了 }: {
-  结论: { 种: string; 客户id: string | null; 按: "客户名" | "公司名" }; 名: string; 公司: string; 渠道: string | null; 触点: string | null; 附件们: File[]; 领了: (话: string) => void;
-}) {
-  if (!结论.客户id) return null;
-  if (结论.种 === "可领") return <div className="cr-gap"><SalesClaimKey 客户id={结论.客户id} 领了={领了} /></div>;
-  if (结论.种 !== "查重领取") return null;
-  const 值 = 结论.按 === "公司名" && 公司 ? 公司 : 名;
-  return <div className="cr-gap"><DedupeClaimKey 类型={结论.按 === "公司名" && 公司 ? "公司名" : "客户名"} 值={值} 客户id={结论.客户id} 渠道={{ id: 渠道 }} 触点={触点} 带来的附件={附件们} 领了={领了} /></div>;
-}
-
 export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复了, 渠道, 触点, 领成了, 附件们, 协同, 取录入材料, 不是了 }: {
   不是了?: (撞号id: string) => void;
   取录入材料?: () => { 渠道?: string | null; 联系人?: string | null; 原文?: string | null };
