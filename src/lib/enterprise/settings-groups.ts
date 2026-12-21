@@ -30,6 +30,7 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   quota: { 组: "lead", 新段: "线索分配" },
   assign: { 组: "lead", 新段: "线索分配" },
   project: { 组: "project", 新段: "阶段与推进" },
+  rates: { 组: "project", 新段: "提成比例" },
   recycle: { 组: "project", 新段: "公海与回收" },
   business: { 组: "biz", 新段: "业务基础" },
   ai: { 组: "biz", 新段: "AI 与录音点评" },

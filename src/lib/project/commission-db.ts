@@ -15,6 +15,7 @@ import { 金额 as 金额格式 } from "@/lib/currency";
 import type { Prisma } from "@/generated/prisma";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 同名们 } from "./stage-dict";
+import { 项目不在公海 } from "./pool-cond";
 import { 查完再写 } from "../check-then-write";
 import { 分段查 } from "../sql-chunk";
 import { getSetting, invalidateSettingsCache } from "../settings";
@@ -22,12 +23,12 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 是交付 } from "./nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算, 开票列表财务, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
-import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 订单底价由财务话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作 } from "./settle-words";
+import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
+import { 订单底价由财务话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 补固定动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成,
@@ -43,6 +44,15 @@ const 项目不在: 错 = { ok: false, error: "这个项目已经不在了，刷
 /** 改提成比例（A / B）：总管理（11-01 起只认业务角色，账号管理员不算） */
 export function 能改提成比例(me: 谁, org: 组织 | null): boolean {
   return 是总管理(me, org);
+}
+
+/**
+ * 配「每人」的提成比例（底价 / 溢价 / 结算金额比例 / 结算口径）：总管理，加两位财务（T-0697，Even E-1486 第 4 点选 B、E-1487 照办：财务能看能改每人全部比例）。
+ * 只放「比例」这一项：业务线三套（能改提成比例）、提成金额、分配（能改提成）、更正（能更正提成）、看提成卡（能看提成）对财务都照旧关着。
+ * 财务 = 开票列表财务（按人写死）且 能进开票名单（在职、没设只看某人、销售教练不算）；万一同时是系统管理员，本来就是总管理
+ */
+export function 能配每人提成比例(me: 谁, org: 组织 | null): boolean {
+  return 能改提成比例(me, org) || (开票列表财务.has(me.id) && 能进开票名单(me.id, org));
 }
 
 /** 更正已固定的实际提成：只有业务角色是总管理（director）的人；管理员（admin）、销售管理都不行（10-27 定）。
@@ -165,10 +175,10 @@ const 单设一样 = (a: 单设比例 | undefined, b: 单设比例 | undefined) 
  * 没交的人原样留着（离职的人的条目也留着，读的时候不算）。要单设的人得在组织里（在职）；去掉谁都行。
  * 返回改了的人的前后，操作记录在 action 里记
  */
-export async function 改按人提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[] }> {
+export async function 改按人提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[]; 补固定: 补固定条[] }> {
   if (!企业版()) return 没开企业版;
   const org = await 读组织();
-  if (!能改提成比例(me, org)) return { ok: false, error: "只有总管理能改提成比例" };
+  if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成比例" };
   const 问题 = 按人提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
   const 交 = input as Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
@@ -186,7 +196,9 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
     // 没交（undefined）≠ 清空（null）：每人选结算口径没开时设置页只交底价、溢价，库里已存的口径、结算金额比例要原样留着
     未交[uid] = { 口径: x.口径 === undefined, 结算金额比例: x.结算金额比例 === undefined };
   }
-  const r = await 查完再写(async (tx) => {
+  // 财务（业务角色是只读管理员）配比例：写 Setting 要 比例写，补固定写 EntCommission 要 结算写，补固定查项目要 看全部（不然只补到她看得见的）；
+  // 总管理配时同一套包法，补到的项目范围一致
+  const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx) => {
     // 库里的原样读（不按在职筛），没交的人包括离职的都留着
     const 存的 = 规整按人提成比例(await 事务里读(tx, 按人提成比例键));
     for (const [uid, 后] of Object.entries(新)) {
@@ -200,7 +212,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
     const 改了 = Object.entries(新)
       .filter(([uid, 后]) => !单设一样(存的[uid], 后 ?? undefined))
       .map(([userId, 后]) => ({ userId, 前: 存的[userId] ?? null, 后 }));
-    if (!改了.length) return { ok: true as const, 变了: false, 改了 };
+    if (!改了.length) return { ok: true as const, 变了: false, 改了, 补固定: [] as 补固定条[] };
     const 后全 = { ...存的 };
     for (const x of 改了) {
       if (x.后) 后全[x.userId] = x.后;
@@ -208,10 +220,55 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
     }
     const value = JSON.stringify(后全);
     await tx.setting.upsert({ where: { key: 按人提成比例键 }, update: { value }, create: { key: 按人提成比例键, value } });
-    return { ok: true as const, 变了: true, 改了 };
-  });
+    // T-0689：同一事务里补固定（读的是上面刚写的比例）；不论谁配都走这里，设置页只是入口之一
+    const 补固定 = await 配好比例补固定(tx, me, 改了, 存的, 后全);
+    return { ok: true as const, 变了: true, 改了, 补固定 };
+  }))));
   if (r.变了) invalidateSettingsCache();
   return r;
+}
+
+export type 补固定条 = { userId: string; projectId: string; 合计: number };
+
+/**
+ * 配比例时把他名下「待配比例」的订单项目补固定（T-0689，Even E-1481 第 2 点 A、E-1486 照办）。在 改按人提成比例 的写事务里调：
+ *   - 触发 = 这个人的口径按此刻开关是「结算金额」、结算金额比例从没配（或口径原来不是结算金额）变成配好了；5 → 6 改比例、清空、只改底价 / 溢价都不触发
+ *   - 补谁 = 他名下、订单阶段、没删、不在公海、还没固定的项目；逐个走 固定实际提成（和赢单、确认结算同一道门：财务没确认、异常、线下结清 / 待判定、成交金额没填的照旧不固定）
+ *   - 已固定的（含手工固定、被总管理更正过的）固定实际提成 一开头就返回，一分不动；两人先后 / 同时配：写事务串行，后到的看到已固定、不重复固定，设置里留后写的比例
+ *   - 每固定一个项目留一条操作记录（action = 补固定动作，同事务，要么都有要么都没有）
+ */
+async function 配好比例补固定(
+  tx: Prisma.TransactionClient, me: 谁,
+  改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[],
+  前全: 按人提成比例, 后全: 按人提成比例,
+): Promise<补固定条[]> {
+  const 开关 = 结算口径开关();
+  if (!开关.每人选) return [];
+  const 出: 补固定条[] = [];
+  for (const { userId } of 改了) {
+    const 前 = 取结算口径(前全, userId, 开关), 后 = 取结算口径(后全, userId, 开关);
+    const 前就绪 = 前.口径 === "结算金额" && 前.结算金额比例 != null;
+    if (前就绪 || 后.口径 !== "结算金额" || 后.结算金额比例 == null) continue;
+    const 待 = await tx.project.findMany({
+      where: { ownerId: userId, phase: "订单", deletedAt: null, ...项目不在公海, OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }] },
+      select: { id: true, name: true },
+      orderBy: { id: "asc" },
+    });
+    for (const p of 待) {
+      if (!(await 固定实际提成(tx, p.id))) continue;
+      const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedTotal: true, fixedRateAmount: true, fixedCurrency: true } });
+      if (!c?.fixedAt || c.fixedTotal == null) continue;
+      await tx.auditLog.create({
+        data: {
+          userId: me.id, userName: me.name ?? "", action: 补固定动作, entity: "Project", entityId: p.id, at: c.fixedAt,
+          summary: `配好结算金额比例，项目「${p.name}」待配比例的提成已按它固定：${c.fixedTotal}${c.fixedCurrency ? ` ${c.fixedCurrency}` : ""}`,
+          detail: JSON.stringify({ 负责人: userId, 结算金额比例: c.fixedRateAmount, 成交金额: c.fixedDeal, 合计: c.fixedTotal, 币种: c.fixedCurrency, 配比例的人: me.id }),
+        },
+      });
+      出.push({ userId, projectId: p.id, 合计: c.fixedTotal });
+    }
+  }
+  return 出;
 }
 
 const 项目字段基 = { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, result: true, ...订单金额列 } as const;
