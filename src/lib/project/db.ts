@@ -404,8 +404,7 @@ export async function 改节点(
   let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null; let 刚进订单 = false;
   const 结 = await 查完再写(async (tx) => {
     待判定提醒 = null; 刚进订单 = false;
-    // 分段计时（T-0722）：单步 >= 500ms 才记一行（步名、毫秒、projectId），不改顺序、不改结果
-    const 步 = <T,>(名: string, 做: () => Promise<T>): Promise<T> => 计步(名, String(projectId ?? ""), 做);
+    const 步 = <T,>(名: string, 做: () => Promise<T>): Promise<T> => 计步(名, String(projectId ?? ""), 做); // 分段计时（T-0722）：单步 >= 500ms 才记一行，不改顺序、不改结果
     const p = await 步("读项目", () => tx.project.findUnique({ where: { id: String(projectId ?? "") } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
