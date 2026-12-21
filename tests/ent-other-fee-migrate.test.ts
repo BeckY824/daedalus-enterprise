@@ -4,13 +4,19 @@
  *       撤回（原样 / 值被改过的跳过 / 设置被改过的不动）、重跑 = 0 条、名单文件 600 且不覆盖。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { mkdtempSync, statSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, statSync, rmSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+// 事务里「按新设置重算」靠 读算法包：包一层，让用例能在第二次取（写完之后）时把算法换成别的，模拟「迁移把可开票金额改了」
+const 钩 = vi.hoisted(() => ({ 后次改: false, 次数: 0 }));
+vi.mock("@/lib/project/fee-algo", async (原) => {
+  const m = await 原<typeof import("@/lib/project/fee-algo")>();
+  return { ...m, 读算法包: async (...a: Parameters<typeof m.读算法包>) => { const r = await m.读算法包(...a); 钩.次数 += 1; return 钩.后次改 && 钩.次数 >= 2 && r ? { ...r, 算法: { ...r.算法, 其他费用: true } } : r; } };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -20,8 +26,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 读开票页 } from "@/lib/project/invoice-list";
-import { 数其他费用, 迁其他费用, 撤回其他费用迁移 } from "@/lib/project/other-fee-migrate";
-import { 读已存算法设置, 其他费用已迁出 } from "@/lib/project/fee-algo";
+import { 数其他费用, 迁其他费用, 撤回其他费用迁移, 默认可填角色 } from "@/lib/project/other-fee-migrate";
+import { 读已存算法设置, 其他费用已迁出, 刷新其他费用迁出镜像, 可填角色键们 } from "@/lib/project/fee-algo";
+import { 读费用设置 } from "@/lib/project/fee-settings";
+import { 查询表 } from "@/lib/agent/query";
+import { 设其他费用已迁出镜像 } from "@/lib/project/fee-other-mirror";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 存算法设置, 加费用字段 } from "@/lib/project/fee-fields-admin";
 
 const 固定 = new Date(1_700_000_000_000);
@@ -61,7 +72,7 @@ beforeEach(async () => {
   await 开("finance-mgmt", true);
   忘掉企业版范围();
 });
-afterEach(async () => { 开票列表财务.clear(); await 写能力开关("finance-mgmt", undefined); await 写能力开关("invoice-by-amount", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); rmSync(目录, { recursive: true, force: true }); });
+afterEach(async () => { 钩.后次改 = false; 钩.次数 = 0; 设其他费用已迁出镜像(false); 开票列表财务.clear(); await 写能力开关("finance-mgmt", undefined); await 写能力开关("invoice-by-amount", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); rmSync(目录, { recursive: true, force: true }); });
 
 describe("空跑：只数不写", () => {
   it("数出非 0 的项目数、币种按合同币种；0 和空不算；不建字段不写设置", async () => {
@@ -143,13 +154,98 @@ describe("写入", () => {
     expect((await 开票行("编造订单甲")).可开票金额).toBe(1000);
   });
 
-  it("开票按金额开着：迁前其他费用不扣，迁后字段扣——空跑要把「会变的项目数」报出来，期望数对不上不写", async () => {
+  it("开票按金额开着（E-1147）：只写「其他费用: false」、不勾新字段；空跑报会变 0；迁后每个项目可开票金额和迁前一样；新字段和值照写", async () => {
     await 开("invoice-by-amount", true);
     const 数 = await 数其他费用();
-    expect(数.可开票会变项目数).toBe(2);
-    const 错 = await 迁其他费用(参数({ apply: true, 期望项目数: 2, 期望可开票会变: 0, 名单路径: path.join(目录, "改前.json") }));
-    expect(错.状态).toBe("停");
+    expect(数.可开票会变项目数).toBe(0);
+    expect(数.勾新字段).toBe(false);
+    const 前 = [(await 开票行("编造订单甲")).可开票金额, (await 开票行("编造订单乙")).可开票金额];
+    const r = await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: path.join(目录, "改前.json") }));
+    expect(r.状态).toBe("已写");
+    const 字段 = await prisma.entCustomFeeField.findMany();
+    expect(字段).toHaveLength(1);
+    expect(await prisma.entProjectFeeValue.count()).toBe(2);
+    expect(await 读已存算法设置()).toEqual({ 模式: "算法", 居间费: true, 其他费用: false, 勾的字段: [] });
+    invalidateSettingsCache();
+    expect([(await 开票行("编造订单甲")).可开票金额, (await 开票行("编造订单乙")).可开票金额]).toEqual(前);
+    expect(前).toEqual([900, 1000]); // 其他费用本来就不扣；居间费跟财务管理
+  });
+
+  it("事务里按新设置用真算法重算，可开票金额变了的项目 > 0：整批回滚（字段、值、设置、标记、名单文件都没留下）", async () => {
+    钩.次数 = 0; 钩.后次改 = true; // 写完后的那次取算法，其他费用被改成扣 → 甲（有居间费和其他费用）金额会变
+    const 名单 = path.join(目录, "改前.json");
+    const r = await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: 名单 }));
+    expect(r.状态).toBe("停");
+    if (r.状态 === "停") expect(r.原因.join("；")).toContain("可开票金额会变");
     expect(await prisma.entCustomFeeField.count()).toBe(0);
+    expect(await prisma.entProjectFeeValue.count()).toBe(0);
+    expect(await 读已存算法设置()).toBeNull();
+    expect(await prisma.setting.count({ where: { key: "feeOtherMigrated" } })).toBe(0);
+    expect(existsSync(名单)).toBe(false);
+  });
+});
+
+describe("可填角色默认值（口径②）", () => {
+  it("字段权限规则关着：全部可填角色；开着：「商机金额」级别为「改」的角色，去管理员和销售教练；不给 --fill-roles 写入就用这份", async () => {
+    expect(await 默认可填角色()).toEqual([...可填角色键们]);
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 商机金额: { sales: "看", channel_ops: "看" } });
+    invalidateSettingsCache();
+    const 角色们 = await 默认可填角色();
+    expect(角色们).toContain("sales_mgr");
+    expect(角色们).toContain("director");
+    for (const 不该有 of ["sales", "channel_ops", "admin", "coach"]) expect(角色们).not.toContain(不该有);
+    const r = await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: path.join(目录, "改前.json"), 可填角色: undefined }));
+    expect(r.状态).toBe("已写");
+    expect(JSON.parse((await prisma.entCustomFeeField.findFirstOrThrow()).fillRoles)).toEqual(角色们);
+  });
+});
+
+describe("已迁过再跑：只补值，不动算法设置（口径③）", () => {
+  it("迁后有人把设置改成别的、又冒出一个有其他费用的项目：重跑补这一个的值，设置原样不动；撤回这一批也不动设置和标记", async () => {
+    const 名单 = path.join(目录, "改前.json");
+    expect((await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: 名单 }))).状态).toBe("已写");
+    await 以谁的身份(管理.id, () => 存算法设置(管理, { 模式: "合同金额", 勾的字段: [] }, 固定)); // 合同金额模式：不扣任何费用，补值不会改可开票金额
+    const 设后 = await 读已存算法设置();
+    const c = await prisma.customer.findFirstOrThrow();
+    const 新 = (await prisma.project.create({ data: { name: "编造订单戊", customerId: c.id, ownerId: 管理.id, creatorId: 管理.id, amount: 10, phase: "订单", node: "合同签订", currency: "CNY", contractCurrency: "CNY", contractAmount: 500, otherFee: 7 } })).id;
+    const 数 = await 数其他费用();
+    expect(数.项目数).toBe(1);
+    expect(数.只补值).toBe(true);
+    const 二 = path.join(目录, "二.json");
+    expect((await 迁其他费用(参数({ apply: true, 期望项目数: 1, 名单路径: 二 }))).状态).toBe("已写");
+    expect(await 读已存算法设置()).toEqual(设后);
+    expect(await prisma.entProjectFeeValue.count({ where: { projectId: 新 } })).toBe(1);
+    const 撤 = await 撤回其他费用迁移({ 名单路径: 二, 期望行数: 1, apply: true, 现在: 固定, 操作人: { id: 管理.id, name: 管理.name } });
+    expect(撤.状态).toBe("已撤");
+    expect(await 读已存算法设置()).toEqual(设后);
+    invalidateSettingsCache();
+    expect(await 其他费用已迁出()).toBe(true);
+  });
+});
+
+describe("已迁出只看标记（口径④）", () => {
+  it("设置里手动取消「其他费用」勾、没迁过：不算迁出，设置页卡照旧摆这个勾；迁后设置页卡不摆", async () => {
+    await 以谁的身份(管理.id, () => 存算法设置(管理, { 模式: "算法", 居间费: true, 其他费用: false, 勾的字段: [] }, 固定));
+    invalidateSettingsCache();
+    expect(await 其他费用已迁出()).toBe(false);
+    expect((await 读费用设置())!.其他费用已迁出).toBe(false);
+    await prisma.setting.deleteMany({ where: { key: "feeAlgo" } });
+    invalidateSettingsCache();
+    await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: path.join(目录, "改前.json") }));
+    expect((await 读费用设置())!.其他费用已迁出).toBe(true);
+  });
+
+  it("AI 查询的项目表：没迁 = 有「其他费用」列；迁后（刷新镜像）= 没有，和页面同数；撤回后又有", async () => {
+    await 刷新其他费用迁出镜像();
+    expect(Object.keys(查询表("项目").字段)).toContain("其他费用");
+    const 名单 = path.join(目录, "改前.json");
+    await 迁其他费用(参数({ apply: true, 期望项目数: 2, 名单路径: 名单 }));
+    await 刷新其他费用迁出镜像();
+    expect(Object.keys(查询表("项目").字段)).not.toContain("其他费用");
+    await 撤回其他费用迁移({ 名单路径: 名单, 期望行数: 2, apply: true, 现在: 固定, 操作人: { id: 管理.id, name: 管理.name } });
+    await 刷新其他费用迁出镜像();
+    expect(Object.keys(查询表("项目").字段)).toContain("其他费用");
   });
 });
 

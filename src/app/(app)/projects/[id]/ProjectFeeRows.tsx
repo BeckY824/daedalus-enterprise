@@ -31,7 +31,7 @@ export function FeeRows({ c }: { c: 金额格上下文 }) {
             值={{ id: 联.当前?.id ?? null }}
             能改={联.能填}
             回车存
-            显示={(v) => (v.id ? <span className="proj-one">{联.候选.find((x) => x.id === v.id)?.name ?? 联.当前?.name ?? 空值符}</span> : <span className="proj-one proj-fee-empty" data-empty="居间费承接联系人">{空值符}</span>)}
+            显示={(v) => (v.id ? <span className="proj-one">{联.候选.find((x) => x.id === v.id)?.name ?? 联.当前?.name ?? 空值符}</span> : 联.当前有 ? <span className="proj-one" data-testid="proj-broker-contact-set">已设置</span> : <span className="proj-one proj-fee-empty" data-empty="居间费承接联系人">{空值符}</span>)}
             存={async (v) => {
               const r = await 存承接联系人Action(p.id, v.id);
               if (!r.ok) return r.error ?? "没存上，请稍后再试";

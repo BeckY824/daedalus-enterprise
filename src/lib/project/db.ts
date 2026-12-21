@@ -70,6 +70,7 @@ import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项�
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
+import { 其他费用已迁出 } from "./fee-algo";
 import { 项目级别和地址改成, 项目成交钱改成, 读产品需求, type 项目级别和地址, type 项目成交钱 } from "./profile-rules";
 import { 读状态选项 } from "@/lib/enterprise/status-dict-read";
 import { 状态可存 } from "@/lib/enterprise/status-dict";
@@ -815,7 +816,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     const 位置 = 企业版() ? 项目级别和地址改成(patch, p) : null;
     if (位置 && !位置.ok) return { ok: false as const, error: 位置.error };
-    const 钱 = 企业版() ? 项目成交钱改成(patch, p) : null;
+    const 钱 = 企业版() ? 项目成交钱改成(patch, p, { 其他费用已迁出: patch.otherFee !== undefined && (await 其他费用已迁出(tx)) }) : null; // 其他费用迁成自定义字段后这一列不再收新值（T-0499）；只在这次真带了这一列时才查，事务里用 tx 读标记
     if (钱 && !钱.ok) return { ok: false as const, error: 钱.error };
     const 新字段 = 企业版() ? 项目新字段改成(patch, p, patch.contractStatus === undefined ? undefined : 状态可存(await 读状态选项("contractStatus", tx), p.contractStatus)) : null;
     if (新字段 && !新字段.ok) return { ok: false as const, error: 新字段.error };

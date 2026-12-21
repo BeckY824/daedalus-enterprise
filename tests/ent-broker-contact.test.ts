@@ -7,13 +7,21 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+// 露资料 = 露客户 且 不是别线公海客户：用例里直接把「别线公海」拨成真，看服务端那道门槛（同项目详情页 load.ts 的 露资料）
+const 线 = vi.hoisted(() => ({ 别线: false }));
+vi.mock("@/lib/enterprise/pool-line-view", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/pool-line-view")>();
+  return { ...m, 别线公海只读: async (...a: Parameters<typeof m.别线公海只读>) => 线.别线 || m.别线公海只读(...a) };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 读承接联系人, 存承接联系人 } from "@/lib/project/broker-contact";
+import { 读承接联系人, 存承接联系人, 不露资料话 } from "@/lib/project/broker-contact";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 字段权限key } from "@/lib/enterprise/field-perm";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 固定 = new Date(1_700_000_000_000);
@@ -44,7 +52,7 @@ beforeEach(async () => {
   await 开(true);
   忘掉企业版范围();
 });
-afterEach(async () => { await 写能力开关("finance-mgmt", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(async () => { 线.别线 = false; await 写能力开关("finance-mgmt", undefined); vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
 const 读 = (谁: 人) => 以(谁, () => 读承接联系人(谁, 项目));
 const 存 = (谁: 人, id: unknown) => 以(谁, () => 存承接联系人(谁, 项目, id, 固定));
@@ -98,3 +106,42 @@ describe("承接联系人", () => {
     expect((await 存(负责人, 123)).ok).toBe(false);
   });
 });
+
+describe("露资料门槛（同项目详情页的 露资料）", () => {
+  it("客户资料不露给他（别线公海）：当前联系人只回「有没有」、不给姓名，候选不查不给，不能填；服务端存也拒，库里的值不动", async () => {
+    expect((await 存(负责人, 客户联系人)).ok).toBe(true);
+    线.别线 = true;
+    const r = await 读(负责人);
+    expect(r).toEqual({ ok: true, 值: { 显示: true, 当前: null, 当前有: true, 候选: [], 能填: false } });
+    expect(JSON.stringify(r)).not.toContain("联系人乙");
+    expect(await 存(负责人, 主联系人)).toEqual({ ok: false, error: 不露资料话 });
+    expect(await 存(负责人, null)).toEqual({ ok: false, error: 不露资料话 });
+    expect((await prisma.project.findUnique({ where: { id: 项目 } }))!.brokerContactId).toBe(客户联系人);
+    线.别线 = false;
+    const 回 = await 读(负责人);
+    expect(回.ok && 回.值.显示 && 回.值.当前?.name).toBe("联系人乙");
+  });
+
+  it("露资料但字段权限「商机金额」只能看（只读）：看得到当前联系人姓名，候选不给（不泄露客户下别的联系人），存拒", async () => {
+    await 存(负责人, 客户联系人);
+    await setSetting(规则.字段权限.key, true);
+    await setSetting(字段权限key, { 商机金额: { sales: "看" } });
+    invalidateSettingsCache();
+    const r = await 读(负责人);
+    if (!r.ok || !r.值.显示) throw new Error("应该显示");
+    expect(r.值.能填).toBe(false);
+    expect(r.值.候选).toEqual([]);
+    expect(r.值.当前?.name).toBe("联系人乙");
+    expect((await 存(负责人, 主联系人)).ok).toBe(false);
+  });
+
+  it("别的销售（看不到这个项目的金额）：读、存都拒，什么都不给；能管的系统管理员照旧有候选", async () => {
+    const 读别 = await 读(别人);
+    expect(读别).toEqual({ ok: false, error: expect.any(String) });
+    expect(JSON.stringify(读别)).not.toContain("联系人");
+    expect((await 存(别人, 客户联系人)).ok).toBe(false);
+    const 管 = await 读(管理);
+    expect(管.ok && 管.值.显示 && 管.值.候选.length).toBe(2);
+  });
+});
+

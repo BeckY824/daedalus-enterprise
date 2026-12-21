@@ -11,6 +11,7 @@ import { getSetting } from "@/lib/settings";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "./settle-switch";
+import { 设其他费用已迁出镜像 } from "./fee-other-mirror";
 import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 开票比分母, type 可开票算法, type 费用扣口径 } from "./invoice-amount";
 
@@ -94,12 +95,29 @@ export async function 开票分母含算法(db: 费用库, p: { id: string; cont
   return 开票比分母(带自定义费用(p, 包), 扣, 包?.算法);
 }
 
+/** 迁移标记（Setting）：值是 JSON { 批次, 字段Id, 时刻 }；迁移脚本写、撤回删。「已迁出」只认它，不看算法设置里「其他费用」那个勾（设置里手动取消勾 ≠ 迁过） */
+export const 其他费用迁出标记键 = "feeOtherMigrated";
+const 标记有效 = (v: unknown): boolean => !!v && typeof v === "object" && typeof (v as Record<string, unknown>).字段Id === "string";
+
 /**
- * 「其他费用」标准字段已迁成同名自定义字段（T-0499）：财务管理开着、算法设置存过且取消了系统字段「其他费用」。
- * 项目详情和设置页据此不再摆这个标准字段（值留在 Project.otherFee 列、已迁进自定义字段，不再参与算法）。走设置缓存，不多查库
+ * 「其他费用」标准字段已迁成同名自定义字段（T-0499）：财务管理开着、且库里有迁移标记 feeOtherMigrated（迁移脚本写、撤回删）。
+ * 项目详情、设置页、AI 查询据此不再摆这个标准字段（值留在 Project.otherFee 列、已迁进自定义字段，不再参与算法）；服务端也不再收这一列的新值。
+ * 不看算法设置里「其他费用」那一勾：开票按金额开着时迁移只取消这一勾、不勾新字段，且设置里手动取消勾的不算迁过。
+ * 不传 db = 走设置缓存，不多查库；事务里传 tx（企业版库只开一条连接，事务里走外面的 prisma 会排在事务后面干等）
  */
-export async function 其他费用已迁出(): Promise<boolean> {
+export async function 其他费用已迁出(db?: Pick<Prisma.TransactionClient, "setting">): Promise<boolean> {
   if (!结算开着()) return false;
-  const v = await getSetting<unknown>(算法设置键);
-  return !!v && typeof v === "object" && (v as Record<string, unknown>).其他费用 === false;
+  if (db) {
+    const 行 = await db.setting.findUnique({ where: { key: 其他费用迁出标记键 } });
+    if (!行) return false;
+    try { return 标记有效(JSON.parse(行.value)); } catch { return false; }
+  }
+  return 标记有效(await getSetting<unknown>(其他费用迁出标记键));
+}
+
+/** AI 查询每次执行前调一次：把库里的迁移标记同步进 fee-other-mirror.ts，之后的同步字段表（项目字段按开票开关）据此去掉「其他费用」列，与页面同数 */
+export async function 刷新其他费用迁出镜像(): Promise<boolean> {
+  const v = await 其他费用已迁出();
+  设其他费用已迁出镜像(v);
+  return v;
 }

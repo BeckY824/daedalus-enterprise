@@ -1250,6 +1250,7 @@ model Project {
 
   @@unique([repeatOfCustomerId, repeatSeq])
   @@index([customerId])
+  @@index([brokerContactId])
   @@index([ownerId])
   @@index([creatorId])
   @@index([sourceLeadId])
