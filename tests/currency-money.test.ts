@@ -5,7 +5,7 @@
  *   - 查重：同日同额要**同币种**才算可能重复
  *   - 合计：数据页回看只算一种币、给切换；AI 问数据按币种分行；建议卡带币种
  */
-import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "我", email: "me@local", role: "ADMIN", title: "管理员", avatar: null },
@@ -25,7 +25,7 @@ import { 合并合计, 币种符号 } from "@/lib/currency";
 import { 金额格式 } from "@/lib/money-input";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
-import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { businessDayjs } from "@/lib/business-clock";
 
 let 我: string;
@@ -104,6 +104,14 @@ describe("签约存币种和精确金额", () => {
 });
 
 describe("数据页回看：只算一种币，给切换", () => {
+  // 固定注入时钟（只假 Date，取月中，不受月边界 / 真实当前月影响）；「本月」按这个钟推
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2031, 5, 15, 4));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
   async function 两种币() {
     const c = await 造客户(我);
     const 今天 = new Date();
@@ -113,7 +121,7 @@ describe("数据页回看：只算一种币，给切换", () => {
   }
   const 本月 = () => {
     // 按业务钟的「今天」取月初、下月初：数字毫秒构造，不走 new Date(年, 月, 日)
-    const 月初 = 北京日期(0).slice(0, 7) + "-01";
+    const 月初 = businessDayjs(new Date()).format("YYYY-MM") + "-01"; // 取注入钟的「今天」（带参数）
     return [北京时刻(月初), 北京时刻(businessDayjs(月初).add(1, "month").format("YYYY-MM-DD"))] as const;
   };
 
