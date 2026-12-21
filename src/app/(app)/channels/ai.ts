@@ -15,6 +15,8 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
@@ -36,6 +38,8 @@ async function 起草邀请(input: {
 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const user = await requireUser();
   const b = await getBusiness();
+  // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进话术；被拒的这一问不扣 AI 次数，所以放在扣次数之前（同客户页简报，P-公海-21）
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 
@@ -60,21 +64,24 @@ async function 起草邀请(input: {
     },
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
+  // 公海里的客户（看得到的）：沟通正文、备注里写的号码 / 微信号也打公海码再喂模型（同客户页简报）
+  const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
+  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
 
   // 推荐人在公海：名字整串是号码的按公海码打（E-628）；渠道名跟着推荐人一起过
   const 推荐人在公海 = customer.referrerCustomer ? (await 在公海的客户们([customer.referrerCustomer.id])).has(customer.referrerCustomer.id) : false;
   const origin = customer.referrerCustomer ? 公海名打码(customer.referrerCustomer.name, 推荐人在公海) : customer.channel?.name ?? null;
   const timeline = customer.followUps.length
     ? customer.followUps
-        .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${f.content.slice(0, 200)}`)
+        .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${打(f.content).slice(0, 200)}`)
         .join("\n")
     : "（无跟进记录）";
 
   const prompt = `你替销售「${user.name}」起草一条发给已签约${b.customer}的消息（会从微信、WhatsApp 或邮件发出），礼貌地请对方帮忙介绍身边有同样需要的人。落款或自称一律用「${user.name}」，不要编别的名字或机构名。
 
-${b.customer}：${全称或显名(customer)}${customer.grade ? `（${customer.grade}）` : ""}，已签约
+${b.customer}：${公海名打码(全称或显名(customer), 公)}${customer.grade ? `（${customer.grade}）` : ""}，已签约
 ${origin ? `TA 自己当初也是「${origin}」介绍来的，可以自然地借这一点开口` : "TA 是自己找来的，没有推荐人"}
-备注：${(customer.remark || "无").slice(0, 100)}
+备注：${(打(customer.remark) || "无").slice(0, 100)}
 最近的跟进记录（新→旧）：
 ${timeline}
 
