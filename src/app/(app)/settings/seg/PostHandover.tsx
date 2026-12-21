@@ -45,33 +45,39 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
     })();
     return () => { 作废 = true; };
   }, [开, 组织.能改]);
+  const 读名单 = useCallback(async (人: string, 作废?: () => boolean) => {
+    try {
+      const r = await 读接任快照预览(人);
+      if (!作废?.()) set读到(r.ok ? { 原: 人, 人们: r.人们 } : { 原: 人, 错: r.error });
+    } catch (出错) {
+      if (!作废?.()) set读到({ 原: 人, 错: 动作出错话(出错, "名单没读出来，请重选原岗位人") });
+    }
+  }, []);
   useEffect(() => {
     if (!开 || !原) return;
     let 作废 = false;
-    void (async () => {
-      try {
-        const r = await 读接任快照预览(原);
-        if (!作废) set读到(r.ok ? { 原, 人们: r.人们 } : { 原, 错: r.error });
-      } catch (出错) {
-        if (!作废) set读到({ 原, 错: 动作出错话(出错, "名单没读出来，请重选原岗位人") });
-      }
-    })();
+    void 读名单(原, () => 作废);
     return () => { 作废 = true; };
-  }, [开, 原]);
+  }, [开, 原, 读名单]);
   const 名单 = 读到 && 读到.原 === 原 ? 读到.人们 ?? null : null;
   const 名单错 = 读到 && 读到.原 === 原 ? 读到.错 ?? null : null;
   if (!组织.能改) return null;
   // 不是市场管理、或设了「只看某人」（不算任何一类管理员，org-core 管理员类别们of）：登记后都不产生可见变化
   const 接不是市管 = !!接 && (!(组织.成员.find((m) => m.id === 接)?.bizRole ?? "").includes("marketing_mgr") || !!组织.只看某人?.[接]);
 
-  const 关 = () => { set开(false); set原(null); set接(null); set挂(false); set错(null); set撤错(null); };
+  const 关 = () => { set开(false); set原(null); set接(null); set挂(false); set错(null); set撤错(null); set读到(null); };
   const 做 = async () => {
     if (!原 || !接 || !名单 || 存着) return;
     set存着(true);
     set错(null);
     try {
       const r = await 岗位接任(原, 接, 挂, 名单.map((x) => x.id));
-      if (!r.ok) { set错(r.error); return; }
+      if (!r.ok) {
+        set错(r.error);
+        // 名单不一致被拒：重读名单，让总管理核对新名单后再确认（否则一直带旧名单被拒）
+        if (r.error.includes("已停用的人有变化")) { set读到(null); await 读名单(原); set错("名单有变化，已更新，请核对后再确认"); }
+        return;
+      }
       刷新("岗位接任");
       就地.success(r.提示 ?? "已登记岗位接任");
       void 读列表();

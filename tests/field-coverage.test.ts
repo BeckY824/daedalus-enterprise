@@ -44,7 +44,7 @@ const 可写: Record<string, string[]> = {
   EntDept: ["name", "parentId"],
   EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings"],
   // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
-  EntPostHandover: ["fromUserId", "toUserId"],
+  EntPostHandover: ["fromUserId", "toUserId", "operatorId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],

@@ -106,3 +106,45 @@ it("撤销失败：报错条写「没撤销上」，不出现「没登记上」"
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);
+
+it("确认被服务端拒（名单有变化）：重读名单显示新名单，再确认带新编号", async () => {
+  const { page, errors } = await 开页(browser, 包, 属性(), 1366, "", (p) => p.addInitScript(() => {
+    let 读次 = 0, 接次 = 0;
+    (window as unknown as 窗).__act = (n: string) => {
+      if (n === "读接任快照预览") return { ok: true, 人们: ++读次 === 1 ? [{ id: "s1", name: "渠运一" }] : [{ id: "s1", name: "渠运一" }, { id: "s2", name: "渠运二" }] };
+      if (n === "岗位接任") return ++接次 === 1 ? { ok: false, error: "原岗位人名下已停用的人有变化，请重新选一下原岗位人再确认名单" } : { ok: true };
+      return n === "读岗位接任们" ? { ok: true, 行们: [] } : { ok: true };
+    };
+  }));
+  try {
+    await 开弹窗选原岗位(page);
+    await 选接任者(page, "新岗");
+    await page.getByTestId("post-handover-roster").waitFor();
+    await page.getByRole("button", { name: /确认接任/ }).click();
+    await page.waitForFunction(() => document.querySelector('[data-testid="post-handover-roster"]')?.textContent?.includes("渠运二"));
+    expect(await page.getByTestId("post-handover-err").innerText()).toContain("名单有变化，已更新，请核对后再确认");
+    await page.getByRole("button", { name: /确认接任/ }).click();
+    await page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).filter(([n]) => n === "岗位接任").length >= 2);
+    const 调 = (await 调用们(page)).filter(([n]) => n === "岗位接任").map(([, a]) => a);
+    expect(调[1]).toEqual(["a", "b", false, ["s1", "s2"]]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("关窗重开选同一原岗位人：新名单读到前不亮旧名单、确认按钮灰", async () => {
+  const { page } = await 开页(browser, 包, 属性(), 1366, "", (p) => p.addInitScript(() => {
+    let 读次 = 0;
+    (window as unknown as 窗).__act = (n: string) => n === "读接任快照预览" ? (++读次 === 1 ? { ok: true, 人们: [{ id: "s1", name: "渠运一" }] } : new Promise(() => {})) : n === "读岗位接任们" ? { ok: true, 行们: [] } : { ok: true };
+  }));
+  try {
+    await 开弹窗选原岗位(page);
+    await 选接任者(page, "新岗");
+    await page.getByTestId("post-handover-roster").waitFor();
+    await page.getByRole("button", { name: /取\s*消/ }).click();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await 开弹窗选原岗位(page);
+    await 选接任者(page, "新岗");
+    expect(await page.getByTestId("post-handover-roster").count()).toBe(0);
+    expect(await page.getByRole("button", { name: /确认接任/ }).isDisabled()).toBe(true);
+  } finally { await page.close(); }
+}, 60_000);
