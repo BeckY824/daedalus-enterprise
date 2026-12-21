@@ -43,7 +43,7 @@ import AiFab from "./AiFab";
 import { 浮标显示 } from "@/lib/enterprise/ai-fab";
 import dynamic from "next/dynamic";
 import { usePageUnderOverlay } from "@/lib/page-under-overlay";
-import { 排预热, 常用在前, 意图间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
+import { 排预热, 常用在前, 菜单间隔, 开预热器, 省流量, useHoverPrefetch } from "@/lib/prefetch-full";
 import { 按设置筛, type 预热设置 } from "@/lib/nav-prewarm";
 import type { ModelOption } from "@/lib/llm";
 import FeedbackButton from "./FeedbackButton";
@@ -762,7 +762,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项 */
             onOpenChange={(开) => {
               菜单批.current();
-              菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 意图间隔, 解析: (k) => 左栏地址此刻.current(k) }) : () => {};
+              菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k) }) : () => {};
             }}
             menu={{
               /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉。onTouchStart 原样挂到那一行的 li 上 */
