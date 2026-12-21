@@ -620,7 +620,8 @@ export const TOOLS: Tool[] = [
       if (页面条件 && (spec.metric === "leads_count" || spec.metric === "lead_conversion")) return { summary: "当前范围是客户", data: { error: "客户页筛选不能用于线索统计。请移除页面上下文后查询线索。" } };
       // E-846：签约金额不把「只因创建人看得到」的项目算进去
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
-      const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成);
+      const 交接挡 = await 离职交接不放行条件({ id: ctx.userId }); // T-0718：按组织看客户关着时，交接走的项目不算进旧上级看到的线索 / 签约数（同项目页；开着 = null，不变）
+      const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, undefined, 交接挡 ?? undefined);
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
       const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
@@ -1350,6 +1351,9 @@ export const TOOLS: Tool[] = [
       if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] };
       // 客户表带页面筛选（公海页签会带进公海客户）、项目表：只并进计数 / 分组 / 合计用的 where，取行照旧（别线的只给名 / 项目名 + 客户名）
       const 仅数别线 = (规格.表 === "客户" && !!页面条件) || 规格.表 === "项目" ? await 非别线公海客户条件(ctx.userId) : null;
+      // T-0718：项目表同项目页，「按组织看客户」关着时交接走的项目对旧上级不列、不数（总数 / 分组 / 取行 / 没登记另数共用这个 where）；开着 / 没有停用直属下属 = null
+      const 交接挡 = 规格.表 === "项目" ? await 离职交接不放行条件({ id: ctx.userId }) : null;
+      if (交接挡) where = { AND: [where, 交接挡] };
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
         E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
@@ -1426,7 +1430,7 @@ export const TOOLS: Tool[] = [
       const 数的where = 仅数别线 ? { AND: [数的where0, 规格.表 === "项目" ? { customer: { is: 仅数别线 } } : 仅数别线] } : 数的where0;
       const 总数 = await 表.count({ where: 数的where });
       // 按备注签订日期筛项目：另数按其余条件没登记签订日期的订单（同主查询的页面范围、别线公海）
-      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), ...(钱排除 ? [钱排除] : [])] }));
+      const 没登记 = await 数没登记签订日期(规格, async (r) => ({ AND: [编译(await 状态条件换值(r), ctx.b, 映射).where, ...(页面条件 ? [{ customer: { is: 页面条件 } }] : []), ...(仅数别线 ? [{ customer: { is: 仅数别线 } }] : []), ...(钱排除 ? [钱排除] : []), ...(交接挡 ? [交接挡] : [])] }));
       const 无效沟通数 = 数有效 ? await 表.count({ where: { AND: [where, 只算无效, ...(数起算 ? [数起算] : [])] } }) : 0;
       /*
         联系人页还列着「未归属」的人（从客户上移出的，UnassignedContact，0.46.14），这张表里没有他们。

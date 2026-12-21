@@ -9,32 +9,51 @@
 import type { Prisma } from "@/generated/prisma";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分片, 分段查 } from "@/lib/sql-chunk";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 规则开着 } from "./rules";
 import { 权限组织 } from "./org";
 import { 停用直属下属们 } from "./offboard-scope";
 import { 读离职交接批, 带交接痕 } from "./offboard-trace";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
 
-/** 交接走、旧上级按 能看项目 不放行的项目编号（关着、且我有停用直属下属时才查；一般个位到几十个） */
-export async function 离职交接不放行的项目们(me: { id: string }): Promise<string[]> {
+const 交接过 = { kind: "transfer", reason: { startsWith: "离职交接" } } as const;
+
+/** 并进 where 的名单最多放多少个 id：SQLite 一句 999 个参数，留足余量给同一句里别的条件（关键词、阶段、各自的分片） */
+export const 名单上限 = 300;
+
+/**
+ * 我（停用直属下属的上级）名下「交接走」的候选（停用创建人建、有离职交接痕、没删）里，按 能看项目 放行与不放行的两份编号。
+ * 关着、且我有停用直属下属、且候选非空才查；一般个位到几十个。其余情况 = null
+ */
+async function 候选分两份(me: { id: string }): Promise<{ 停用: string[]; 不放行: string[]; 放行: string[] } | null> {
   const org = await 权限组织();
-  if (!org) return [];
+  if (!org) return null;
   const 停用 = 停用直属下属们(org, me.id);
-  if (!停用.length) return [];
-  if (await 规则开着("按组织看客户")) return [];
-  const 交接过 = { kind: "transfer", reason: { startsWith: "离职交接" } };
+  if (!停用.length) return null;
+  if (await 规则开着("按组织看客户")) return null;
   const 行们 = await 看全部(() => 分段查(停用, (段) => defaultClient.project.findMany({ where: { creatorId: { in: 段 }, deletedAt: null, logs: { some: 交接过 } }, select: { id: true, ...权限项目选 } })));
-  if (!行们.length) return [];
+  if (!行们.length) return null;
   const 痕 = await 读离职交接批(org, me.id, 行们);
-  return 行们.filter((r) => !能看项目({ id: me.id }, 带交接痕(带已加入(r), 痕), org)).map((r) => r.id);
+  const 不放行: string[] = [], 放行: string[] = [];
+  for (const r of 行们) (能看项目({ id: me.id }, 带交接痕(带已加入(r), 痕), org) ? 放行 : 不放行).push(r.id);
+  return { 停用, 不放行, 放行 };
 }
 
-/** 并进列表 where 的那一条（没有要挡的 = null）。名单长了分片，每片一个 notIn，守 SQL 参数上限 */
+/**
+ * 并进列表 / 问数 where 的那一条（没有要挡的 = null，调用方不加条件、不多一查）。参数个数不随项目数增长（SQLite 一句 999 的上限，F-057 同路径）：
+ *   挡的名单（不放行）和放行的名单取短的一份写，各自不超过 名单上限（300）——
+ *   ① 不放行 ≤ 上限且不比放行长：`id notIn 不放行`；
+ *   ② 否则放行 ≤ 上限：`NOT { 创建人在停用直属下属、有离职交接痕 } 或 id in 放行`（候选整体挡、放行的捞回来；参数 = 停用人数 + 放行个数）；
+ *   ③ 两份都超上限（各超 300 个交接走的项目，不是正常数据）：只写 `NOT { 候选 }`，候选里放行的那些也一并先挡。
+ *      取舍：宁可少列几个（放行的那批在详情页、全局搜索里仍点得开）、也不漏挡交接走的；不静默——名单这么长说明数据不对劲，留一行 warn 方便查。
+ * 停用直属下属人数本身超 999 时 ② ③ 的 `creatorId in` 会 P2029，响着报错、不会悄悄漏挡（一个人手下几百个停用直属，现实里没有）
+ */
 export async function 离职交接不放行条件(me: { id: string }): Promise<Prisma.ProjectWhereInput | null> {
-  const ids = await 离职交接不放行的项目们(me);
-  if (!ids.length) return null;
-  const 条件: Prisma.ProjectWhereInput[] = [];
-  for (const 段 of 分片(ids, 400)) 条件.push({ id: { notIn: 段 } });
-  return { AND: 条件 };
+  const 两份 = await 候选分两份(me);
+  if (!两份 || !两份.不放行.length) return null;
+  const { 停用, 不放行, 放行 } = 两份;
+  if (不放行.length <= 名单上限 && (不放行.length <= 放行.length || 放行.length > 名单上限)) return { id: { notIn: 不放行 } };
+  const 候选: Prisma.ProjectWhereInput = { creatorId: { in: 停用 }, logs: { some: 交接过 } };
+  if (放行.length > 名单上限) console.warn(`离职交接挡：交接走 ${不放行.length} 个、放行 ${放行.length} 个，都超 ${名单上限}，按「候选整体先挡」写（放行的也不列）`);
+  return 放行.length && 放行.length <= 名单上限 ? { OR: [{ NOT: 候选 }, { id: { in: 放行 } }] } : { NOT: 候选 };
 }
