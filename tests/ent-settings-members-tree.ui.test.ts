@@ -17,7 +17,7 @@ beforeAll(async () => {
       const 们=[行('boss','老板',['director']),行('u1','销售甲',['sales']),行('u2','销售乙',['sales']),行('u3','销售丙',['sales']),行('u4','走了的丁',['sales'],false)];
       const 组织={部门:[{id:'d1',name:'内贸',parentId:null,sort:0},{id:'d2',name:'外贸',parentId:null,sort:1},{id:'d3',name:'外贸一组',parentId:'d2',sort:0}],
         成员:[人('boss','老板','d1','director'),人('u1','销售甲','d1','sales','boss'),人('u2','销售乙','d3','sales'),人('u3','销售丙',null,'sales')],
-        能改:true,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
+        只看某人:{u1:'u4'},只看某人停用:[{id:'u4',name:'走了的丁'}],能改:true,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
         <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
       </div></App></ConfigProvider>);
@@ -66,6 +66,22 @@ describe("成员抽屉", () => {
       await page.locator('[data-set-id="member.drawer.save"]').click();
       await page.getByTestId("member-drawer").waitFor({ state: "detached" });
       expect(await 设成员调用(page)).toEqual([["设成员", ["u1", { deptId: "d3" }]]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("T-0676 只看某人的目标已停用：下拉显示「名字（已停用）」不显示编号；不改它保存不调 设只看某人", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("td").nth(2).click();
+      await page.getByTestId("member-drawer").waitFor();
+      const 值 = await page.locator('[data-set-id="org.member.only_see"]').first().innerText();
+      expect(值, "只看某人这一格显示的文字").toContain("走了的丁（已停用）");
+      expect(值).not.toContain("u4");
+      await 选项(page, "org.member.dept", "外贸一组");
+      await page.locator('[data-set-id="member.drawer.save"]').click();
+      await page.getByTestId("member-drawer").waitFor({ state: "detached" });
+      expect((await 调用们(page)).filter(([n]) => n === "设只看某人")).toEqual([]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
