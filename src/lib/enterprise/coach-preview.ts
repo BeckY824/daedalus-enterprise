@@ -1,4 +1,5 @@
 import { 企业版 } from "./switch";
+import { 能力们, 默认公司权重 } from "./skill-score-rules";
 
 /**
  * 组织内教练预览（二阶段 6.3，E-1107 第 10 题 Even 选 A：先出可点预览，看过再定做哪块）。
@@ -18,9 +19,9 @@ export const 教练块们: { 键: 教练块键; 名: string; 说明: string }[] 
   { 键: "matrix", 名: "五项能力矩阵", 说明: "团队 × 五项能力一张表，按月看趋势" },
 ];
 
-/** 五项能力的维度和权重 Even 还没给（E-779 先按各 20% 跑）：这里只放占位名，别当成定稿 */
-export const 能力维度们 = ["能力一", "能力二", "能力三", "能力四", "能力五"] as const;
-export const 能力权重 = 20;
+/** 五项能力名称照 Even E-1197 定的，和真矩阵（skill-score-rules.ts）同一份；权重先各 20% 占位、后台可配（真矩阵在设置页配），预览里只展示 */
+export const 能力维度们: readonly string[] = 能力们.map((x) => x.名);
+export const 能力权重: number = 默认公司权重().cognition;
 
 export type 示例下属 = { 名: string; 在推项目: number; 本周教练: number; 卡点: string; 分: number[] };
 export const 示例下属们: 示例下属[] = [
