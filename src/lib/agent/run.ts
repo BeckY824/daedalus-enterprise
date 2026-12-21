@@ -604,27 +604,15 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       records.push(...result.records);
       ctx.recordOffset += result.records.length;
     }
-    /*
-      记小卡 / 提到的人只是附带的，出错不许把整轮拖垮（T-0695：别业务线公海客户 get_customer 只回名字、没有 profile，
-      原来 d.profile.match 抛 TypeError，这一步不在上面工具的 try 里，整轮「没答上来」，查重后的建议卡也出不来）
-    */
+    // 记小卡只是附带的，出错只记类型、不许拖垮整轮（T-0695：别线公海客户 get_customer 只回名字没 profile，原来 d.profile.match 抛错，整轮「没答上来」、建议卡出不来）
     try {
       if (tool.name === "get_customer" && result.data && typeof result.data === "object" && "id" in result.data) {
-        const d = result.data as { id: string; name: string; profile?: unknown };
-        // 只给客户名的（别线公海，tools.ts get_customer）：没档案，不出小卡、也不当「提到的人」给动作
-        if (typeof d.profile === "string") {
-          const m = d.profile.match(/跟进状态「([^」]+)」/);
-          // 负责人在 profile 那句话里（tools.ts get_customer）；上次跟进 = 跟进记录按时间倒序的第一条，带年的完整日期（#441 审查 3），小卡按今年与否再定写法
-          const 负责人 = d.profile.match(/负责人 ([^；]+)/)?.[1]?.trim();
-          const 上次 = result.上次跟进;
-          customers.set(d.id, { id: d.id, name: d.name, followStatus: m?.[1] ?? "", ...(负责人 ? { owner: 负责人 } : {}), ...(上次 ? { lastFollowAt: 上次 } : {}) });
-        }
-      } else {
-        // 搜索 / 盯盘 / 计划里出现过的人先记着，回答里提到了才给动作
-        for (const r of listCustomers(result.data)) mentioned.set(r.id, r);
-      }
+        const d = result.data as { id: string; name: string; profile?: unknown }, p = typeof d.profile === "string" ? d.profile : null; // 只给名字的：没档案，不出小卡、不当提到的人
+        // 负责人在 profile 那句话里（tools.ts get_customer）；上次跟进 = 跟进记录按时间倒序的第一条，带年的完整日期（#441 审查 3），小卡按今年与否再定写法
+        const m = p?.match(/跟进状态「([^」]+)」/), 负责人 = p?.match(/负责人 ([^；]+)/)?.[1]?.trim(), 上次 = result.上次跟进;
+        if (p !== null) customers.set(d.id, { id: d.id, name: d.name, followStatus: m?.[1] ?? "", ...(负责人 ? { owner: 负责人 } : {}), ...(上次 ? { lastFollowAt: 上次 } : {}) });
+      } else for (const r of listCustomers(result.data)) mentioned.set(r.id, r); // 搜索 / 盯盘 / 计划里出现过的人先记着，回答里提到了才给动作
     } catch (e) {
-      // 只记工具名和错误类型，不记内容
       console.warn(`[agent] 记小卡出错（${tool.name}）：${e instanceof Error ? e.name : "未知"}`);
     }
     ev.emit?.({ id: stepId, label: `${tool.name}(${argText.slice(0, 40)})`, status: "done", detail: result.summary, thought: thought || undefined });
