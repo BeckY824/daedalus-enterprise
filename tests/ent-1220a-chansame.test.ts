@@ -113,7 +113,7 @@ describe("T-0642 实操补：渠道多于 50 个、签约在旧渠道里", () =>
 
   it("按签约额排：签约最多的旧渠道排第一，不被「最近建档 50 个」截掉；带有签约渠道总数", async () => {
     const r = await 列({ sortBy: "签约额" });
-    const 行 = r.data as { 名称: string; 这条链的签约额: unknown }[];
+    const 行 = (r.data as { 名称: string; 这条链的签约额: unknown; 合计行?: boolean }[]).filter((x) => !x.合计行); // 合计行（T-0703）不算渠道个数
     expect(行[0].名称).toBe("渠道旧签");
     expect(String(行[0].这条链的签约额)).toContain("9,999");
     expect(行.length).toBeLessThanOrEqual(50);
@@ -171,7 +171,7 @@ describe("T-0642 边界：渠道总数 51 / 50 / 0（list_channels 原 take:50 �
     expect(命中?.调用[0].name, "「哪个渠道签约最多？」应直连 list_channels").toBe("list_channels");
     return TOOL_MAP.get("list_channels")!.run(命中!.调用[0].args, ctx());
   };
-  const 名们 = (r: { data: unknown }) => (r.data as { 名称: string }[]).map((x) => x.名称);
+  const 名们 = (r: { data: unknown }) => (r.data as { 名称: string; 合计行?: boolean }[]).filter((x) => !x.合计行).map((x) => x.名称); // 合计行（T-0703）不算渠道个数
 
   it("51 个：不漏最旧的有签约渠道，且声明共 51 个", async () => {
     await 补到(51);

@@ -57,6 +57,8 @@ export type 项目设置 = {
   财务管理开?: boolean;
   /** 老板、总管理员能改提成比例 */
   能改提成比例: boolean;
+  /** 能配每人的比例（总管理 + 两位财务；T-0697）：按人那张卡用这个，业务线三套仍用上一项 */
+  能配每人提成比例?: boolean;
   /**
    * 导出必填拦截记录的动作（server action，SettingsBody 传进来）：只给能导入导出的人（企业版只给系统管理员），没给 = 不摆导出。
    * 走 props 不在这里 import：这个组件不直接引服务端文件，设置页各 UI 用例打包时不用再一个个替换
@@ -156,7 +158,7 @@ export default function ProjectSettingsTab({ value, 成员 }: { value: 项目设
       {value.卡点开关 && <BlockerRolesCard 开关={value.卡点开关} 挡={卡点挡} {...卡("卡点开关")} />}
       {value.卡点原因 && <BlockerReasonsCard 们={value.卡点原因} 挡={卡点挡} {...卡("卡点原因")} />}
       {value.提成比例 && <RatesCard 比例={value.提成比例} 能改={value.能改提成比例} 底价叫={底价名(!!value.财务管理开)} {...卡("提成")} />}
-      {value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能改提成比例} {...卡("提成")} />}
+      {value.提成比例 && value.按人提成 && <PerUserRatesCard 三套={value.提成比例} {...value.按人提成} 能改={value.能配每人提成比例 ?? value.能改提成比例} {...卡("提成")} />}
       {提示条}
     </div>
   );

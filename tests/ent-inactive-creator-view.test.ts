@@ -259,6 +259,39 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
     expect(await 搜号(销售C, "13911110005")).toEqual(["客户戊"]); // 新负责人照常
   });
 
+  it("全局搜索项目组（T-0491 并 T-0565 / T-0643）：接任人搜得到离职交接的项目（带交接痕判），旧上级搜不到；没交接的照旧；「看全部」的超按同一判定数", async () => {
+    // 按组织看客户关着：数据层不再替这一组挡离职交接走的，只靠 滤能开 里的交接痕（T-0643）
+    const 设开 = async (v: boolean) => { await raw.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: String(v) }, create: { key: 规则.按组织看客户.key, value: String(v) } }); invalidateSettingsCache(); 忘掉企业版范围(); };
+    await 设开(false);
+    try {
+      const 项目名们 = async (id: string, q: string) => (await 作为(id, () => 全局搜索(q))).项目.map((x) => x.name);
+      expect(await 项目名们(销售C, "P-兼乙")).toEqual(["P-兼乙"]); // 接任人（现负责人）：看得到
+      expect(await 项目名们(市管兼, "P-兼乙")).toEqual([]); // 停用下级建的、交接走了：旧上级不再因此看到
+      expect(await 项目名们(市管兼, "P-兼甲")).toEqual(["P-兼甲"]); // 没交接：旧上级（销售管理那条线）照旧看得到
+      expect(await 项目名们(市管, "P-乙")).toEqual([]); // 市场管理：交接走的本来就不在
+      // 超过每组上限的交接批：展示与「超」同一判定（旧上级 0 条不出「看全部」，接任人 7 条出）
+      const 批 = Array.from({ length: 7 }, (_, i) => `t491_h${i}`);
+      for (const id of 批) {
+        await raw.project.create({ data: { id, name: `交接批${id}`, customerId: 客兼乙, ownerId: 销售C, creatorId: 渠运乙, phase: "商机", node: "需求确认" } });
+        await raw.projectNodeLog.create({ data: { projectId: id, userId: 市管兼, kind: "transfer", fromOwnerId: 渠运乙, toOwnerId: 销售C, toPhase: "商机", toNode: "需求确认", reason: "离职交接：原负责人 → 接手人" } });
+      }
+      try {
+        const 旧上级 = await 作为(市管兼, () => 全局搜索("交接批t491"));
+        expect(旧上级.项目).toEqual([]);
+        expect(旧上级.超?.项目).toBe(false);
+        const 接任 = await 作为(销售C, () => 全局搜索("交接批t491"));
+        expect(接任.项目.length).toBe(6);
+        expect(接任.超?.项目).toBe(true);
+      } finally {
+        await raw.projectNodeLog.deleteMany({ where: { projectId: { in: 批 } } });
+        await raw.project.deleteMany({ where: { id: { in: 批 } } });
+      }
+
+    } finally {
+      await 设开(true);
+    }
+  });
+
   it("对照：在职下级建的照旧看得到（行为不变）", async () => {
     expect(await 搜号(市管, 号丙)).toEqual(["客户丙"]);
   });
