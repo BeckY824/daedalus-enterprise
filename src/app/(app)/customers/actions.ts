@@ -94,7 +94,7 @@ import { 公海话按角色 } from "@/lib/enterprise/pool-say";
 import { 企业号码查重, 全公司查号, 撞号结论 } from "@/lib/enterprise/contact-dedupe";
 import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-number";
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
-import { 入口建档向导, 号码撞上, 客户名查重, 名撞放行, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
+import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
 import { 认得, 已判负责人, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
@@ -587,13 +587,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
 
   /*
     企业版新建按客户名（和公司）查重（2026-11-10，P-挂靠-01 / X-48）：和号码同一套，撞上有人在跟的客户拦下、露出负责人、记撞号台账；
-    撞的是自己名下的只说「你名下已有」；公海、没负责人的不提示。第一期不做强录。编辑不查（改名不算新建）
+    撞的是自己名下的只说「你名下已有」；公海、没负责人的同名 T-0704 起也拦（见下面 客户名查重）。第一期不做强录。编辑不查（改名不算新建）
   */
-  // E-850：确认卡点过「不是同一客户」（24 小时内、撞的每位都点过）的，名字撞也放行；30 天二次新建挡上面已按号码照判
-  if (企业版() && !改前 && !(await 名撞放行(me.id, input.name, input.school, 提交号们))) {
-    const 名撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口, 提交号们);
-    if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
-  }
+  // T-0704（E-1513）：同名一律不能新建（在谁名下、公海、别线都拦；「不是同一个客户」放行路已关）。所有新建入口都经这一处；建档事务里再复查一次（并发）
+  const 名撞 = 企业版() && !改前 ? await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口) : null;
+  if (名撞) return { ok: false, error: 名撞说法(名撞, b.customer), 撞号: 名撞 };
 
   // 推荐链不能成环。只挡「推荐人是自己」不够：A→B→A 两步就能绕过去
   if (input.id && input.referrerCustomerId) {
@@ -886,8 +884,9 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
         const ids = await 全公司查号(tx, 事务里查的号.类型, 事务里查的号.值, 事务里查的号.键);
         if (ids.length && !(await 撞的都点过否(tx, me.id, ids, 事务里查的号.值))) return { 企撞: ids, 企撞号: 事务里查的号.值, 企撞类型: 事务里查的号.类型 } as const;
       }
-      // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
-      const created = await tx.customer.create({ data: await 带客户编号(tx, data) });
+      // T-0704 同名并发：事务里（SQLite 写事务一个接一个）再比一次，后进来的看得到先建好的就不建；不加唯一索引（老库同名组还在，加了迁移会失败）
+      if ((await 同名客户们(tx, input.name, input.school)).length) return { 同名撞: true } as const;
+      const created = await tx.customer.create({ data: await 带客户编号(tx, data) }); // 客户编号（11-17 PR-1）：同一个事务里取号，建不成号跟着回滚
       if (记自持) await 补客户分配(tx, created.id, 客户分配序号.个人自持);
       // 企业版选了邮箱 / 微信类型的号不再写进客户档案（E-260：客户本身没有号码，记到主联系人）
       await 写外贸档案(tx, created.id, 档案.data, false);
@@ -916,6 +915,10 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       throw e;
     });
     if ("超" in 建了) return { ok: false, error: 建了.超 };
+    if ("同名撞" in 建了 && 建了.同名撞) {
+      const 后撞 = await 客户名查重(me.id, await 读的我(defaultClient), input.name, input.school, 入口);
+      return 后撞 ? { ok: false, error: 名撞说法(后撞, b.customer), 撞号: 后撞 } : { ok: false, error: `同名${b.customer}刚被别人建好，请刷新后再看` };
+    }
     if ("企撞" in 建了 && 建了.企撞) return { ok: false, error: await 公海话按角色((await 撞号结论(prisma, 建了.企撞, me.id, await 读的我(defaultClient), 建了.企撞号)).提示, me, { 类型: 建了.企撞类型, 值: 建了.企撞号 ?? "" }) };
     if ("撞号" in 建了 && 建了.撞号) {
       const 说 = await 撞号说法详(phone ? `手机号 ${phone}` : `邮箱 ${交的邮箱}`, 建了.撞号, await 读的我(defaultClient), b.customer, me.id, phone ? { 类型: "手机号", 值: phone } : { 类型: "邮箱", 值: 交的邮箱 }, 入口);

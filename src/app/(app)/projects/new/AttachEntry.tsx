@@ -49,6 +49,8 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
     );
   }
   if (!露出.撞号id) return null;
+  // T-0704（E-1513）：按客户名 / 公司名撞上的，「不是同一个客户」那条路关了——只剩「是，重复咨询」（找负责人协同 / 走重复客户处理）
+  const 名撞 = 露出.键类型 === "客户名" || 露出.键类型 === "公司名";
   const 交 = async (是: boolean) => {
     if (!是 && !理由.trim()) return void set话({ 错: true, 字: "选「不是」要写清「不是同一客户」的理由" });
     const 材料 = 是 ? 取材料?.() : undefined;
@@ -78,7 +80,7 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       <Space size={8} wrap>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
         <Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button>
-        <Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button>
+        {!名撞 && <Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button>}
       </Space>
       {选否 && !已选 && (
         <Space size={8} wrap>
