@@ -60,9 +60,12 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   multi_contract: 值(undefined, undefined, undefined), // 多合同：新功能，随财务管理，客户亲手开，不入包
   invoice_ocr: 值(undefined, undefined, undefined), // 发票自动识别：新功能，随财务管理，客户亲手开，不入包
   payment_fx: 值(undefined, undefined, undefined), // 回款汇率：新功能，随财务管理，客户亲手开，不入包
+  settle_pick: 值(undefined, undefined, undefined), // 每人选结算口径：新功能，随财务管理，客户亲手开，不入包
+  settle_base_off: 值(undefined, undefined, undefined), // 隐藏结算底价：新功能，随每人选结算口径，客户亲手开，不入包
   attach_usage: 值(undefined, undefined, undefined), // 附件占比：新功能，系统管理员只读统计，不入包
   onboarding_guide: 值(undefined, undefined, undefined), // 场景引导：新功能，客户亲手开，不入包
   dedup_trace_card: 值(undefined, undefined, undefined), // 查重留痕卡：新功能，客户亲手开，不入包
+  receive_calendar: 值(undefined, undefined, undefined), // 接收日历（付费）：新功能，上线由总控写开关，不入包
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 

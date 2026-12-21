@@ -20,7 +20,7 @@ import { beijingDay, businessValueOf } from "@/lib/business-clock";
 
 let 系统: string, 离职: string, 接手: string;
 const 今天 = beijingDay(new Date());
-const 八点 = new Date(businessValueOf(今天) + 8 * 3_600_000 + 10 * 60_000);
+const 八点 = new Date(businessValueOf(今天) + 8 * 3_600_000 + 40 * 60_000);
 const 早 = (天: number) => new Date(Date.now() - 天 * 86_400_000);
 const 规则 = (三态开: boolean): 组织规则 => ({ ...默认组织规则, 三态: { ...默认三态规则, 开: 三态开 } });
 const 兜底们 = () => prisma.entNotice.findMany({ where: { userId: 系统, dedupeKey: { startsWith: "tri-handover-stuck:" } } });

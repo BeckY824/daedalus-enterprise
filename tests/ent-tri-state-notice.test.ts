@@ -24,7 +24,7 @@ import { 等通知推完 } from "@/lib/enterprise/notify";
 const 起 = "2026-11-01"; // 周日
 const 日 = (n: number) => 加天(起, n);
 const 早 = (n: number) => new Date(`${日(n)}T00:10:00+08:00`);
-const 八点 = (n: number) => new Date(`${日(n)}T08:10:00+08:00`);
+const 八点 = (n: number) => new Date(`${日(n)}T08:40:00+08:00`);
 /** 过一天：00:05 那遍改状态，08:00 那遍发提醒 */
 async function 过(n: number) {
   await 三态夜扫(早(n));
@@ -61,9 +61,9 @@ afterEach(async () => {
 });
 
 describe("什么时候发", () => {
-  it("北京 07:59 不发、08:00 起发", () => {
-    expect(过了三态提醒时刻(new Date(`${日(90)}T07:59:00+08:00`))).toBe(false);
-    expect(过了三态提醒时刻(new Date(`${日(90)}T08:00:00+08:00`))).toBe(true);
+  it("北京 08:29 不发、08:30 起发", () => {
+    expect(过了三态提醒时刻(new Date(`${日(90)}T08:29:00+08:00`))).toBe(false);
+    expect(过了三态提醒时刻(new Date(`${日(90)}T08:30:00+08:00`))).toBe(true);
   });
 
   it("三态关着不发；同一天跑两遍只发一条", async () => {

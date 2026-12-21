@@ -15,8 +15,11 @@ export * from "./rules-table";
 
 /** 规则现在生不生效（服务端用；钩子里别调，钩子里直接读 Setting 行） */
 export async function 规则开着(名: 规则名): Promise<boolean> {
-  if (!企业版()) return false;
   const { getSetting } = await import("@/lib/settings");
-  const v = await getSetting<boolean>(规则[名].key);
+  return 按值判规则(名, await getSetting<boolean>(规则[名].key));
+}
+/** 已经读到开关原值（null = 没存过）时的同一句判断（事务里用 tx 读的调用方用它，不走缓存和外面的连接）；企业版 同样先判 */
+export function 按值判规则(名: 规则名, v: boolean | null): boolean {
+  if (!企业版()) return false;
   return v === null ? 默认开的规则.includes(名) : v === true;
 }

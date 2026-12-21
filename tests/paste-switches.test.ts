@@ -66,7 +66,7 @@ describe("设置页显示四开关和默认值", () => {
     expect(开关of.paste_confirm_first.parent).toBeUndefined();
   });
   it("键和业务代码里读的常量一致", () => {
-    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "attach-usage", "onboarding-guide", "dedup-trace-card"]);
+    expect(粘贴开关们.map((x) => x.键)).toEqual([直写功能键, 写前确认键, 自动填入键, 自动推进键, "feishu-inbound", "script-library", "recording-star", "finance-mgmt", "multi-contract", "invoice-ocr", "payment-fx", "settle-pick", "settle-base-off", "attach-usage", "onboarding-guide", "dedup-trace-card", "receive-calendar"]);
   });
   it("库里什么都没设：直写关、确认关、自动填入开、自动推进开（和业务读法一致）", async () => {
     expect(await 值()).toMatchObject({ paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true });
@@ -92,6 +92,23 @@ describe("设置页显示四开关和默认值", () => {
     if (!后.ok) throw new Error(后.error);
     expect(后.值.paste_direct_write).toBe(true);
     expect(后.粘贴直写授权未含).toBe(false);
+  });
+  it("接收日历（付费）：没设 = 关；库里开着但授权未含 = 显示关并带「授权未含」，授权含了才显示开；拨钮能拨、关得回", async () => {
+    expect(await 值()).toMatchObject({ receive_calendar: false });
+    expect(await 设粘贴开关("receive_calendar", true)).toEqual({ ok: true });
+    还原授权 = 授权含(["别的功能"]);
+    const 现 = await 开关现状();
+    if (!现.ok) throw new Error(现.error);
+    expect(现.值.receive_calendar).toBe(false);
+    expect(现.接收日历授权未含).toBe(true);
+    还原授权();
+    还原授权 = 授权含(["receive-calendar"]);
+    const 后 = await 开关现状();
+    if (!后.ok) throw new Error(后.error);
+    expect(后.值.receive_calendar).toBe(true);
+    expect(后.接收日历授权未含).toBe(false);
+    expect(await 设粘贴开关("receive_calendar", false)).toEqual({ ok: true });
+    expect((await 值()).receive_calendar).toBe(false);
   });
   it("直写：库里没开时不带「授权未含」标记", async () => {
     还原授权 = 授权含(["别的功能"]);
@@ -204,7 +221,7 @@ describe("界面规矩", () => {
 });
 
 describe("三个原先没有入口的开关（1216A-UI）：附件占比、场景引导、查重留痕卡", () => {
-  const 三 = [["attach_usage", "attach-usage"], ["onboarding_guide", "onboarding-guide"], ["dedup_trace_card", "dedup-trace-card"]] as const;
+  const 三 = [["attach_usage", "attach-usage"], ["onboarding_guide", "onboarding-guide"], ["dedup_trace_card", "dedup-trace-card", "receive-calendar"]] as const;
   it("库里没设 = 关；键和业务代码里读的常量一致", async () => {
     expect(粘贴开关们.filter((x) => 三.some(([k]) => k === x.k)).map((x) => [x.k, x.键, x.默认])).toEqual(三.map(([k, 键]) => [k, 键, false]));
     expect(附件占比键).toBe("attach-usage");

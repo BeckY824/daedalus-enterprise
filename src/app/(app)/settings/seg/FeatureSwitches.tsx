@@ -40,9 +40,12 @@ const 项们: readonly 项[] = [
   { 键: "multi_contract", 锚: "org.switch.multi_contract", 渲: (p) => <Switch data-set-id="org.switch.multi_contract" {...p} />, testid: "feat-switch-multi-contract", 动作: (v) => 设粘贴开关("multi_contract", v) },
   { 键: "invoice_ocr", 锚: "org.switch.invoice_ocr", 渲: (p) => <Switch data-set-id="org.switch.invoice_ocr" {...p} />, testid: "feat-switch-invoice-ocr", 动作: (v) => 设粘贴开关("invoice_ocr", v) },
   { 键: "payment_fx", 锚: "org.switch.payment_fx", 渲: (p) => <Switch data-set-id="org.switch.payment_fx" {...p} />, testid: "feat-switch-payment-fx", 动作: (v) => 设粘贴开关("payment_fx", v) },
+  { 键: "settle_pick", 锚: "org.switch.settle_pick", 渲: (p) => <Switch data-set-id="org.switch.settle_pick" {...p} />, testid: "feat-switch-settle-pick", 动作: (v) => 设粘贴开关("settle_pick", v) },
+  { 键: "settle_base_off", 锚: "org.switch.settle_base_off", 渲: (p) => <Switch data-set-id="org.switch.settle_base_off" {...p} />, testid: "feat-switch-settle-base-off", 动作: (v) => 设粘贴开关("settle_base_off", v) },
   { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
   { 键: "onboarding_guide", 锚: "org.switch.onboarding_guide", 渲: (p) => <Switch data-set-id="org.switch.onboarding_guide" {...p} />, testid: "feat-switch-onboarding-guide", 动作: (v) => 设粘贴开关("onboarding_guide", v) },
   { 键: "dedup_trace_card", 锚: "org.switch.dedup_trace_card", 渲: (p) => <Switch data-set-id="org.switch.dedup_trace_card" {...p} />, testid: "feat-switch-dedup-trace-card", 动作: (v) => 设粘贴开关("dedup_trace_card", v) },
+  { 键: "receive_calendar", 锚: "org.switch.receive_calendar", 渲: (p) => <Switch data-set-id="org.switch.receive_calendar" {...p} />, testid: "feat-switch-receive-calendar", 动作: (v) => 设粘贴开关("receive_calendar", v) },
 ];
 
 export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
@@ -96,7 +99,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
           // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）
           const 父关了 = !!s.parent && (s.parent === "lead_assign" ? !value.规则开着.线索分配 : !开着(s.parent));
           const 父名 = s.parent === "lead_assign" || !s.parent ? 规则.线索分配.名 : 开关of[s.parent].名;
-          const 授权未含 = p.键 === "paste_direct_write" && !!value.直写授权未含;
+          const 授权未含 = (p.键 === "paste_direct_write" && !!value.直写授权未含) || (p.键 === "receive_calendar" && !!value.接收日历授权未含);
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
@@ -109,7 +112,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
               {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
-              {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid="feat-switch-paste-license-note">授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
+              {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : "feat-switch-paste-license-note"}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
           );
         })}

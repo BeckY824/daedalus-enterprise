@@ -10,6 +10,7 @@
 import { beijingDay } from "@/lib/business-clock";
 import { 找直属上级, 本人在职 } from "./tri-state-people";
 import type { 组织 } from "./org-core";
+import { 早间提醒时刻 } from "./morning-notice-time";
 
 export const 待认领提醒开关key = "enterprise.pending_claim_remind.on";
 export const 待认领提醒起点key = "enterprise.pending_claim_remind.since";
@@ -19,7 +20,7 @@ export const 待认领提醒水位key = "enterprise.pending_claim_remind.day";
 export const 提醒天数 = 14;
 export const 上抛天数 = 28;
 export const 再提间隔 = 7;
-export const 提醒时刻 = { 时: 8, 分: 0 } as const;
+export const 提醒时刻 = 早间提醒时刻; // 08:30（T-0672，原 08:00）
 
 /** 项目页筛选「待认领」的地址栏参数：pc=1 只看待认领，pc=14 只看待认领超 14 天 */
 export const 待认领筛参数 = "pc";
