@@ -120,6 +120,8 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   关: () => void; 成了: (提示: string) => void; 领成未关: (提示: string) => void; 上锁: (锁: boolean) => void;
 }) {
   const b = useBusiness();
+  /** 名字钥匙（客户名 / 公司名）：服务端认客户id、在同名命中里复查；号码钥匙服务端自己查号 */
+  const 名钥匙 = 类型 === "客户名" || 类型 === "公司名";
   const 能选类型 = 跟进类型们(外贸精简(b)).filter((t) => t.value !== "TASK" && t.value !== "REMIND");
   const 判定 = useFollowJudge();
   const [f, setF] = useState<查重领取沟通>({ type: 能选类型[0]?.value ?? "PHONE", content: "", occurredAt: dayjs().format(时间格式) });
@@ -135,14 +137,14 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   const [渠道, set渠道] = useState<string | null>(null);
   const [带, set带] = useState<string>(新的人);
   // E-843：状态条与固化逐字一致——框数据取到后（号码撞上公海客户、我能领）输入停下问一次服务端，只回布尔
-  const 复制 = useSameCustomerCopy((_k, 内容) => 查重领取复制上一条(类型, 值, 内容), `${类型}:${值}`, f.content, !!框?.ok);
+  const 复制 = useSameCustomerCopy((_k, 内容) => 查重领取复制上一条(类型, 值, 内容, 名钥匙 ? 客户id : null), `${类型}:${值}`, f.content, !!框?.ok);
   const [名字, set名字] = useState("");
   const [职务, set职务] = useState("");
   const 带渠道id = 带渠道?.id ?? null;
   const 带渠道名 = 带渠道?.名 ?? null;
   useEffect(() => {
     let 在 = true;
-    查重领取框数据(类型, 值)
+    查重领取框数据(类型, 值, 名钥匙 ? 客户id : null)
       .then((r) => {
         if (!在) return;
         set框(r);
@@ -154,7 +156,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       })
       .catch((e) => 在 && set框({ ok: false, error: 动作出错话(e, "没打开，请稍后再试") }));
     return () => { 在 = false; };
-  }, [类型, 值, 带渠道id, 带渠道名]);
+  }, [类型, 值, 名钥匙, 客户id, 带渠道id, 带渠道名]);
   const 新建 = !!框?.ok && 框.新建线索项目;
   const 们 = 框?.ok ? 框.联系人们 : [];
   const 选新的人 = 带 === 新的人;

@@ -26,8 +26,14 @@ import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
-import { 已批准二次新建的客户, 点过不是的客户, 撞的都点过否 } from "./repeat-inquiry-v1";
 import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+import { 点过不是的客户 } from "./repeat-inquiry-v1";
+import { 公海按线开着 } from "./pool-by-line-switch";
+import { 公海别线的 } from "./pool-line-guard";
+import { 权限组织 } from "./org";
+import { 能领公海 } from "./permissions";
+import { 名查重可领 } from "./dedupe-claim";
+import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
@@ -368,94 +374,101 @@ export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验�
 }
 
 /** 我名下.按：按全称撞上还是按公司撞上（11-19 复审：说法按它选「同名 / 同公司」，客户名照用全称或显名） */
-export type 名撞结论 = { 我名下: { 客户名: string; 客户id: string; 按: "客户名" | "公司名" } } | { 撞: 撞号露出 };
+/**
+ * T-0704（E-1513 第 3、4 条）：同名一律不能新建，「不是同一个客户」那条路已关。第三种 公海同名 = 撞上的是公海里（或没有负责人）的客户：
+ *   可领 = 同线 / 自有线、我能领公海：摆「领取」键去公海领取；查重领取 = 同线、角色不能领公海但能走自动分配那张卡（渠运、市场管理）：摆「按规则分配」键，
+ *   按 E-850 第三条建线索项目（创建人是他本人、客户按规则自动分给销售）；不能领 = 同线、角色既不能领公海也走不了自动分配（或客户标了无效 / 原负责人领不回）：提示找人领取；
+ *   别线 = 公海按业务线开着、撞上的是别线公海客户：只说「别线公海已有这个客户」，不带客户名和编号（E-881 只给名字，这里连名字也不回，用户自己打的就是它）；
+ *   无主 = 不在公海也没有负责人的同名客户，只能请管理员处理。
+ */
+export type 公海同名种 = "可领" | "查重领取" | "不能领" | "别线" | "无主";
+export type 名撞结论 = { 我名下: { 客户名: string; 客户id: string; 按: "客户名" | "公司名" } } | { 撞: 撞号露出 } | { 公海同名: { 种: 公海同名种; 客户名: string | null; 客户id: string | null; 按: "客户名" | "公司名" } };
 
 /** 名键太短（一个字）的不比：撞得太多、多半不是同一位 */
 const 够长 = (k: string) => k.length >= 2;
 
-type 名查重行 = { id: string; name: string; shortName: string | null; customerNo: number | null; school: string | null; salesOwnerId: string };
+/** inPool = 客户在客户公海里；salesOwnerId 可能是 null（没有负责人）或占位负责人 */
+type 名查重行 = { id: string; name: string; shortName: string | null; customerNo: number | null; school: string | null; salesOwnerId: string | null; inPool: boolean };
+type 名库 = Pick<typeof prisma, "$queryRawUnsafe" | "customer">;
 
 /**
- * 客户名查重要比的客户：全公司在用、不在公海的，按建档先后（同一刻按 id）。原来整批 1.9 万位经 Prisma 取回来在内存里比名键（单人 70 ms，11-14）；
- * 现在先在库里用 名键必含字 筛（名键对上的原名一定含这几个字，见 search-keyword.ts），只取回几位，再在内存里照旧比名键——结果一样，顺序一样。
- * 名键（或公司名键）够长却挑不出这种字（全是字母数字的名字）时照旧整批取
+ * 同名要比的客户：全公司在用的（含公海、没负责人的；回收站的不算），按建档先后（同一刻按 id）。T-0704 起公海也算：同名一律不能新建。
+ * 原来整批 1.9 万位经 Prisma 取回来在内存里比名键（单人 70 ms，11-14）；现在先在库里用 名键必含字 筛（名键对上的原名一定含这几个字，见 search-keyword.ts），
+ * 只取回几位，再在内存里照旧比名键——结果一样，顺序一样。名键（或公司名键）够长却挑不出这种字（全是字母数字的名字）时照旧整批取。
+ * db 可传事务（建档那一步在事务里复查同名用，只读，不写台账）
  */
-async function 名查重候选(名k: string, 公k: string): Promise<名查重行[]> {
+async function 名查重候选(db: 名库, 名k: string, 公k: string): Promise<名查重行[]> {
   const 名字 = 够长(名k) ? 名键必含字(名k) : [];
   const 公字 = 够长(公k) ? 名键必含字(公k) : [];
   if ((够长(名k) && !名字.length) || (够长(公k) && !公字.length)) {
-    return 看全部(() => prisma.customer.findMany({
-      where: { pool: { is: null } },
-      select: { id: true, name: true, shortName: true, customerNo: true, school: true, salesOwnerId: true },
+    const 全 = await 看全部(() => db.customer.findMany({
+      select: { id: true, name: true, shortName: true, customerNo: true, school: true, salesOwnerId: true, pool: { select: { customerId: true } } },
       orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     }));
+    return 全.map(({ pool, ...c }) => ({ ...c, inPool: !!pool }));
   }
   const 或: string[] = [];
   if (名字.length) 或.push(`(${名字.map(() => `instr(c."name", ?) > 0`).join(" AND ")})`);
   if (公字.length) 或.push(`(${公字.map(() => `instr(c."school", ?) > 0`).join(" AND ")})`);
   // NOT INDEXED：顺表扫一遍（7 ms）；没统计信息的 SQLite 会挑 deletedAt / createdAt 索引逐行回表（26 ms）。命中的几位再排序
-  // 裸 SQL 不过软删扩展，自己带 deletedAt IS NULL（同 看全部 + 扩展的口径：没删、不在公海）
+  // 裸 SQL 不过软删扩展，自己带 deletedAt IS NULL（同 看全部 + 扩展的口径：没删）；公海那一行用 EXISTS 带出来
   // 简称、客户编号一起取（11-19 客户名称选填）：提示里叫 全称或显名，对方没全称时兜得到；编号裸 SQL 可能回 BigInt，转成数
-  const 行 = await prisma.$queryRawUnsafe<(Omit<名查重行, "customerNo"> & { customerNo: number | bigint | null })[]>(
-    `SELECT c.id, c."name", c."shortName", c."customerNo", c."school", c."salesOwnerId" FROM "Customer" c NOT INDEXED WHERE (${或.join(" OR ")}) AND c."deletedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) ORDER BY c."createdAt" ASC, c.id ASC`,
+  const 行 = await db.$queryRawUnsafe<(Omit<名查重行, "customerNo" | "inPool"> & { customerNo: number | bigint | null; inPool: number | bigint | boolean })[]>(
+    `SELECT c.id, c."name", c."shortName", c."customerNo", c."school", c."salesOwnerId", EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id) AS "inPool" FROM "Customer" c NOT INDEXED WHERE (${或.join(" OR ")}) AND c."deletedAt" IS NULL ORDER BY c."createdAt" ASC, c.id ASC`,
     ...名字, ...公字,
   );
-  return 行.map((r) => ({ ...r, customerNo: r.customerNo == null ? null : Number(r.customerNo) }));
-}
-
-/** P-挂靠-06：本次提交的号码里有已批准二次新建的，对应的客户（名字撞上这几位放行）；号们 不传 / 为空 = 空集 */
-async function 批过的客户(我: string, 号们?: readonly (string | null | undefined)[]): Promise<Set<string>> {
-  if (!号们?.length) return new Set();
-  return 已批准二次新建的客户(prisma, 我, 号们);
+  return 行.map((r) => ({ ...r, customerNo: r.customerNo == null ? null : Number(r.customerNo), inPool: Number(r.inPool) === 1 || r.inPool === true }));
 }
 
 /**
- * 新建客户按客户名（和填了的公司）查重：全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉）。
- * 公海、没负责人的不算；撞了好几位认建档最早的，先认我名下的
+ * 「同名」的唯一判法（T-0704：所有新建客户入口共用这一处，建档那一步的事务里复查也用它）：名键（全角转半角、去空白、不分大小写，同导入查重）对上全称，
+ * 或对上填了的公司（school 列）；一个字的名键不比（撞得太多）。不碰台账、不看谁能看谁，只读；db 可传事务。排除 排除id（编辑 / 事务里不排除自己时不传）
  */
-export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string, 号们?: readonly (string | null | undefined)[]): Promise<名撞结论 | null> {
-  if (!企业版()) return null;
+export async function 同名客户们(db: 名库, 名: string | null | undefined, 公司?: string | null, 排除id?: string): Promise<(名查重行 & { 按: "客户名" | "公司名" })[]> {
+  if (!企业版()) return [];
   const 名k = 名键(名 ?? "");
   const 公k = 名键(公司 ?? "");
-  if (!够长(名k) && !够长(公k)) return null;
-  const 们 = await 名查重候选(名k, 公k);
+  if (!够长(名k) && !够长(公k)) return [];
+  const 们 = await 名查重候选(db, 名k, 公k);
   const 撞名 = (c: { name: string }) => 够长(名k) && 名键(c.name) === 名k;
   const 撞公司 = (c: { school: string | null }) => 够长(公k) && !!c.school && 名键(c.school) === 公k;
-  // P-挂靠-06：本人已批准的二次新建对应的那位客户（批准是对这个号码、这位客户的许可）名字撞上不再拦；撞上别人名下另一位同名的照旧
-  const 批过 = await 批过的客户(我, 号们);
-  const 命中 = 们.filter((c) => (撞名(c) || 撞公司(c)) && !批过.has(c.id));
-  if (!命中.length) return null;
-  const 我的 = 命中.find((c) => c.salesOwnerId === 我);
-  if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 撞名(我的) ? "客户名" : "公司名" } };
-  // 本人 24 小时内点过「不是」且名键对得上的跳过，往下给下一位出卡（E-850 审查必改）
-  const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
-  const 点过 = await 点过不是的客户(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
-  for (const c of 命中) {
-    if (点过.has(c.id)) continue;
-    const 按名 = 撞名(c);
-    const 露 = await 撞上客户(我, 读的我, 按名 ? "客户名" : "公司名", 按名 ? 名.trim() : (公司 ?? "").trim(), c.id, "拦截", 入口);
-    if (露) return { 撞: 露 };
-  }
-  return null;
+  return 们.filter((c) => c.id !== 排除id && (撞名(c) || 撞公司(c))).map((c) => ({ ...c, 按: 撞名(c) ? ("客户名" as const) : ("公司名" as const) }));
 }
 
 /**
- * 客户名撞了之后「点过不是」放行（E-850）：同 撞的都点过否（本人、24 小时内、撞到的每位都点过「不是」+ 理由），
- * 点「不是」时记的名字（名键，全角半角、空白、大小写不计）要和这次交的客户名 / 公司名对得上。
- * 撞到我自己名下的、没撞上任何人的 = false（照旧走 客户名查重）；会出卡的里面有一位没点过 = false；撞到同组 / 公海 / 本人名下的 = false（点过别人的不是绕不过，E-850 必改 6）；只有无负责人 / 占位负责人的免点
+ * 新建客户按客户名（和填了的公司）查重（E-1513：同名一律不能新建；原来的「不是同一个客户 + 理由 + 二次新建审批」这条路关掉了）。
+ * 全公司在用的客户都比（看全部；回收站里的软删扩展已经滤掉），命中就回结论、不放行：
+ *   我名下的 > 同事名下的（露出负责人，找负责人协同或走重复咨询）> 公海里的（同线 / 自有线：能领公海的提示去领，不能领的指路；别线：只说别线公海已有）> 没有负责人的。
+ *   撞了好几位认建档最早的，先认我名下的。「号们」形参留着只为老调用不改：批准过的二次新建不再放行同名。
  */
-export async function 名撞放行(我: string, 名: string, 公司?: string | null, 号们?: readonly (string | null | undefined)[]): Promise<boolean> {
-  if (!企业版()) return false;
-  const 名k = 名键(名 ?? "");
-  const 公k = 名键(公司 ?? "");
-  if (!够长(名k) && !够长(公k)) return false;
-  const 候选 = (await 名查重候选(名k, 公k)).filter((c) => (够长(名k) && 名键(c.name) === 名k) || (够长(公k) && !!c.school && 名键(c.school) === 公k));
-  // 先过滤候选、候选非空再查批准；只认本次提交的号码（号们 不传 = 不放行）
-  const 批过 = 候选.length ? await 批过的客户(我, 号们) : new Set<string>();
-  const 命中 = 候选.filter((c) => !批过.has(c.id));
-  if (!命中.length || 命中.some((c) => c.salesOwnerId === 我)) return false;
-  const 键们 = new Set([够长(名k) ? 名k : "", 够长(公k) ? 公k : ""].filter(Boolean));
-  return 撞的都点过否(prisma, 我, 命中.map((c) => c.id), (键值) => 键们.has(名键(键值)));
+export async function 客户名查重(我: string, 读的我: 谁 | null, 名: string, 公司?: string | null, 入口?: string, _号们?: readonly (string | null | undefined)[]): Promise<名撞结论 | null> {
+  if (!企业版()) return null;
+  const 命中 = await 同名客户们(prisma, 名, 公司);
+  if (!命中.length) return null;
+  const 我的 = 命中.find((c) => !c.inPool && c.salesOwnerId === 我);
+  if (我的) return { 我名下: { 客户名: 全称或显名(我的), 客户id: 我的.id, 按: 我的.按 } };
+  // 同事名下：露出负责人（撞上客户 不认公海 / 没负责人 / 占位负责人，那几种落到下面）
+  const 在用 = 命中.filter((c) => !c.inPool);
+  for (const c of 在用) {
+    const 露 = await 撞上客户(我, 读的我, c.按, c.按 === "客户名" ? 名.trim() : (公司 ?? "").trim(), c.id, "拦截", 入口);
+    if (露) return { 撞: 露 };
+  }
+  const 池 = 命中.filter((c) => c.inPool);
+  if (池.length) {
+    const org = await 权限组织();
+    const 人 = (await prisma.user.findUnique({ where: { id: 我 }, select: { id: true, role: true } })) ?? { id: 我 };
+    // 「公海按业务线」开着才分本线 / 别线（同 公海领取按线拦：关着谁都领得了）；判不出线的放行（P-公海-24）
+    const 别 = new Set((await 公海按线开着()) ? (await 公海别线的(prisma, 人, org, { 客户: 池.map((c) => c.id) })).客户.map((c) => c.id) : []);
+    const 本线 = 池.find((c) => !别.has(c.id));
+    if (本线) {
+      const 能领 = 能领公海(人, org);
+      const 种: 公海同名种 = 能领 ? "可领" : (await 名查重可领(我, 本线.id)) ? "查重领取" : "不能领";
+      return { 公海同名: { 种, 客户名: 号码型名打码(全称或显名(本线)), 客户id: 本线.id, 按: 本线.按 } };
+    }
+    return { 公海同名: { 种: "别线", 客户名: null, 客户id: null, 按: 池[0].按 } };
+  }
+  // 不在公海、也没有可露出的负责人：照样不能新建
+  return { 公海同名: { 种: "无主", 客户名: null, 客户id: null, 按: 在用[0]?.按 ?? "客户名" } };
 }
 
 /** 名字撞了拦下的那句话（保存被拦、向导面板共用）。有确认卡 = 界面会摆撞号确认卡；首页 AI 卡记到已有客户没有这张卡，传 false，不指向不存在的卡（E-850 同单） */
@@ -465,12 +478,22 @@ export function 名撞说法(r: 名撞结论, 客户叫法 = "客户", 有确认
     const 名 = r.我名下.客户名 ? `「${r.我名下.客户名}」` : "";
     return r.我名下.按 === "公司名" ? `你名下已有同公司的${客户叫法}${名}，请勿重复录入` : `你名下已有同名${客户叫法}${名}，请勿重复录入`;
   }
+  if ("公海同名" in r) {
+    const { 种, 客户名, 按 } = r.公海同名;
+    const 同 = 按 === "公司名" ? "同公司" : "同名";
+    const 名 = 客户名 ? `「${客户名}」` : "";
+    if (种 === "别线") return `别线公海已有这个${客户叫法}，不能新建：请找那条线的人领回再协同`;
+    if (种 === "可领") return `公海里已有${同}的${客户叫法}${名}，不能新建：请到公海领取它，再在它名下建项目`;
+    if (种 === "查重领取") return `公海里已有${同}的${客户叫法}${名}，不能新建：你的角色不能直接领取公海里的${客户叫法}，在新建线索页点「按规则分配」，可在这位${客户叫法}下新建线索项目并写一条沟通，系统按规则自动分给销售`;
+    if (种 === "不能领") return `公海里已有${同}的${客户叫法}${名}，不能新建：你的角色不能领取公海里的${客户叫法}，请找销售或销售管理领取后协同`;
+    return `已有${同}的${客户叫法}，暂时没有负责人，不能新建：请找系统管理员处理`;
+  }
   const { 撞 } = r;
   const 谁的 = 撞.客户名 ? `${客户叫法}「${撞.客户名}」` : `同事名下的${客户叫法}`;
   const 按 = 撞.键类型 === "公司名" ? "公司名重复" : `${客户叫法}名重复`;
   if (撞.同组) return `${按}：${谁的}你已在项目「${撞.同组.项目}」组里（同组协作），不用重建`;
   const 找 = 撞.负责人.离职找 ? `，负责人已离职，请联系 ${撞.负责人.离职找}` : "";
-  return `${按}：${谁的}已由 ${负责人一行(撞.负责人)} 负责，本次录入已拦截${找}；${有确认卡 ? "请在确认卡里选这次是不是重复咨询" : "请找负责人"}`;
+  return `${按}：${谁的}已由 ${负责人一行(撞.负责人)} 负责，同名不能新建${找}；${有确认卡 ? "请找负责人协同，或在确认卡里选「是，重复咨询」走重复客户处理" : "请找负责人协同"}`;
 }
 
 export type 挂靠结果 = { ok: true; 提示: string } | { ok: false; error: string };
