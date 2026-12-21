@@ -10,7 +10,7 @@ import {
 
 /**
  * 组织内教练预览（6.3）。四块各一页签；所有状态只在本页内存里，刷新即回原样；「我的选择」只复制成文字，不存。
- * 示例数据 + 占位维度名：不连真数据，Even 看过再定做哪块
+ * 示例数据（五项能力名称已定、权重占位）：不连真数据，Even 看过再定做哪块
  */
 type 选择 = "做" | "先不做" | "改";
 const 分档 = (n: number) => (n >= 80 ? "hi" : n >= 65 ? "mid" : "lo");
@@ -98,7 +98,7 @@ function LibTab() {
 function MatrixTab() {
   return (
     <div>
-      <p className="cp-meta">五项能力的名称和权重还在等业务定，下面先占位（各 {能力权重}%）</p>
+      <p className="cp-meta">五项能力的名称已定；权重先各 {能力权重}% 占位，后台可配（示例分数，不连真数据）</p>
       <div className="cp-scroll">
         <table className="cp-matrix">
           <thead>
