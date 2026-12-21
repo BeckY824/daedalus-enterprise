@@ -9,7 +9,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { defaultClient } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 规则开着 } from "./rules";
 import { 权限组织 } from "./org";
 import { 停用直属下属们 } from "./offboard-scope";
@@ -52,8 +52,18 @@ export async function 离职交接不放行条件(me: { id: string }): Promise<P
   const 两份 = await 候选分两份(me);
   if (!两份 || !两份.不放行.length) return null;
   const { 停用, 不放行, 放行 } = 两份;
-  if (不放行.length <= 名单上限 && (不放行.length <= 放行.length || 放行.length > 名单上限)) return { id: { notIn: 不放行 } };
-  const 候选: Prisma.ProjectWhereInput = { creatorId: { in: 停用 }, logs: { some: 交接过 } };
+  // 下面三处按 分片(…, 名单上限) 写：①② 的名单都已守在上限内，各只有一片（停用人数过上限才多片，参数数 = 停用人数）；三处同一个写法也守着 sql-chunk-guard
+  if (不放行.length <= 名单上限 && (不放行.length <= 放行.length || 放行.length > 名单上限)) {
+    const 并: Prisma.ProjectWhereInput[] = [];
+    for (const 段 of 分片(不放行, 名单上限)) 并.push({ id: { notIn: 段 } });
+    return { AND: 并 };
+  }
+  const 在停用: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(停用, 名单上限)) 在停用.push({ creatorId: { in: 段 } });
+  const 候选: Prisma.ProjectWhereInput = { AND: [{ OR: 在停用 }, { logs: { some: 交接过 } }] };
   if (放行.length > 名单上限) console.warn(`离职交接挡：交接走 ${不放行.length} 个、放行 ${放行.length} 个，都超 ${名单上限}，按「候选整体先挡」写（放行的也不列）`);
-  return 放行.length && 放行.length <= 名单上限 ? { OR: [{ NOT: 候选 }, { id: { in: 放行 } }] } : { NOT: 候选 };
+  if (!放行.length || 放行.length > 名单上限) return { NOT: 候选 };
+  const 放回: Prisma.ProjectWhereInput[] = [];
+  for (const 段 of 分片(放行, 名单上限)) 放回.push({ id: { in: 段 } });
+  return { OR: [{ NOT: 候选 }, ...放回] };
 }
