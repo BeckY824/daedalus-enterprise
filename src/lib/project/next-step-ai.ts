@@ -5,6 +5,7 @@
  * 看得到哪些项目：走带限定的 prisma（团队范围 / 软删由它补），再按战前速览同一套挡（市场进不了详情的 ∪ 被遮项目们 ∪ 能看项目不过的 ∪ 创建人只读看带豁免）；公海客户的项目名与下一步文字一律先过公海打码；非企业版一律空。
  * 读量：每段 findMany 最多「上限」行（默认 10）+ 两个 count，再一次可见性查询；不读全表。
  */
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 北京今天零点 } from "@/lib/roster-week";
@@ -49,8 +50,9 @@ export async function 取AI项目下一步(a: { 我: { id: string; role?: string
     const 组织 = await 权限组织();
     const 权限行ids = new Set(权限行们.map((r) => r.id));
     for (const id of ids) if (!权限行ids.has(id)) 进不了.add(id);
+    const 痕 = await 读离职交接批(组织, a.我.id, 权限行们); // T-0643
     for (const r of 权限行们) {
-      const 行 = 带已加入(r);
+      const 行 = 带交接痕(带已加入(r), 痕);
       if (!能看项目(a.我, 行, 组织) || (await 创建人只读看带豁免(prisma, a.我, 行, 组织))) 进不了.add(r.id);
     }
   }

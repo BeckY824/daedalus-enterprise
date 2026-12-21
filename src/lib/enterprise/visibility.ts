@@ -39,7 +39,8 @@ import { 教练范围开关key, 教练范围名单key, 填教练范围, 教练�
 import { 取已结项转手, 忘掉已结项转手缓存 } from "./coach-scope-closed";
 import { 市场管理看的下级, 兼看全部, 兼读全部, 教练看全部, 是兼教练, 是兼管理员, 能看全部, 只读角色, 只读话of, 只看的人, 只看某人话, 没设业务角色 } from "./permissions";
 import { 客户单, 项目单, 单已合并 } from "./merge-kinds";
-import { 写集合of, 条线并市管 } from "./offboard-scope";
+import { 写集合of, 条线并市管, 停用直属下属们 } from "./offboard-scope";
+import { 要读接任表 } from "./post-handover-core";
 import { 市管建仅带 } from "./market-built-scope";
 import { 读纪元, 加纪元 } from "./scope-epoch";
 import { 本线放开的线, 本线放开条件 } from "./await-assign-open";
@@ -295,7 +296,8 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   ]);
   const 我 = users.find((u) => u.id === id);
   if (!我 || !我.active) return 只看公海;
-  const org = 填组织设置(建组织(users, members, depts), 副手?.value, 只看?.value, 标记?.value ?? null);
+  const 接任们 = 要读接任表(users, members) ? await db.entPostHandover.findMany({ select: { fromUserId: true, toUserId: true, snapshot: true } }) : [];
+  const org = 填组织设置(建组织(users, members, depts, 接任们), 副手?.value, 只看?.value, 标记?.value ?? null);
   填教练范围(org, !旗.统计不收窄 && 开关值开着(教练设置们.find((x) => x.key === 教练范围开关key)?.value), 教练设置们.find((x) => x.key === 教练范围名单key)?.value);
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有名单非空的收窄教练才读，只读他名单相关的、带缓存（T-0550）
   if (教练范围人们(org, id)?.size) org.已结项转手 = await 取已结项转手(db, [...教练范围人们(org, id)!]);
@@ -365,6 +367,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 放开线 = 分配开着 ? 本线放开的线(org, id) : undefined;
   const 带待分配放开 = 放开线 !== undefined ? { 待分配放开: 本线放开条件(org, 放开线) as Record<string, unknown> } : {};
   const 市场 = 市场的人(org, id, 类别.has("市场管理"), 设的市场部门?.value, 设的市场人?.value);
+  const 停用建 = 停用直属下属们(org, id); // T-0565：停用直属下级编号（函数里已限市场管理）
   // 市场管理（11-05 客户定；E-1226 第二步起下级逐级含虚线，市场管理看的下级）：本人 + 下级建的项目（线索）不管什么状态都看得到，只读；下级不论是不是市场成员
   const 带市场全看 = 类别.has("市场管理") ? { 市场全看: [...(旗.创建人读 ? [id] : []), ...市场管理看的下级(org, id)] } : {};
   // 项目组员（V3.5.1）：加入的项目挂的客户级联看得到、只能看（不改；11-17 起沟通能记在自己已进组的在推项目上，见 lib/project/follow-needs-project.ts）。自己（含实线下属）负责的、公海的不降；
@@ -409,7 +412,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
     if (名单.length) 带创建 = { 创建人客户: { 名单: 名单.length > 创建人名单上限 ? null : 名单, 本人: id, 仅: new Set(名单.filter((c) => !自己负责.has(c) && !组员只读.has(c) && !线建只读.has(c))) } };
   }
-  if (!兼线 && !范围.读 && !市场.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
+  if (!兼线 && !范围.读 && !市场.length && !停用建.length && !组员只读.size && !线建只读.size && !创建只读.size) return { 我: 写, 本人: id, 互看: false, 别人的: new Set(), ...线索, ...带市场全看, ...带回避, ...带组员, ...带待分配放开, ...带条线 };
 
   // 只能看的那些客户的编号：新建前、改客户前按这份判（钩子里不能现查）
   const 别人的 = new Set<string>([...组员只读, ...线建只读, ...创建只读]);
@@ -437,11 +440,13 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     }
   }
   const [并入, 并入项目] = 市场.length ? await Promise.all([并入留下客户(db, 市场), 并入留下项目(db, 市场)]) : [[], []];
-  if (市场.length) {
+  // 停用下级建的（T-0565 ①）按条件并进 市场相关客户 / 看得到的项目（不是名单，无条数上限）：视同自己建的、不在公海，只读；交接走的条件里就排掉（②）
+  // 兼销售管理的市管 市场 可能为空（不是市场视角）：停用建按市场管理身份算，不看 市场，取两种身份的并集
+  if (市场.length || 停用建.length) {
     // 市场成员相关的客户（11-04 改：负责的 + 建的且不在公海）：看得到、只能看。原来就能动的不降——自己（含实线下属）负责的、公海的，
     // 以及自己负责的项目挂着的客户（在项目下记沟通）都不算只读；只是进了组的照上面组员那条，只读（V3.5.1）
     const 那些 = await db.customer.findMany({
-      where: 市场相关客户(市场, 并入),
+      where: 市场相关客户(市场, 并入, 停用建),
       select: {
         id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } },
         projects: { where: { deletedAt: null }, select: { ownerId: true } },
@@ -463,7 +468,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 只有创建 = 创建只读.size > 0 && !读 && !市场.length && !组员只读.size && !线建只读.size;
   const 话 = 兼线 ? 管理员同事只读话 : 兼看全部({ id }, org) ? (是兼管理员({ id }, org) ? 管理员同事只读话 : 教练同事只读话) : 只有创建 ? 创建人只读话 : 创建只读.size ? 创建人或同事只读话 : 原话;
   return {
-    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索, ...(await 市管建仅带(db, org, id, 类别.has("市场管理"), 线建只读, [组员只读, 创建只读], 市场, 并入)),
+    我: 范围.写, 本人: id, 互看: false, 别人的, 全拦: true, 话, ...线索, ...(await 市管建仅带(db, org, id, 类别.has("市场管理"), 线建只读, [组员只读, 创建只读], 市场, 并入, 停用建)),
     ...(教练看全部({ id }, org) ? { 教练: true, ...(组员编号.length && 是兼教练({ id }, org) ? { 教练已入组客户: new Set(组员编号) } : {}) } : {}),
     ...(虚线客户.size ? { 虚线客户 } : {}),
     ...(读 ? { 读 } : {}),
@@ -471,6 +476,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
     ...(市场.length ? { 市场 } : {}),
     ...(并入.length ? { 市场并入: 并入 } : {}),
     ...(并入项目.length ? { 市场并入项目: 并入项目 } : {}),
+    ...(停用建.length ? { 停用建 } : {}),
     ...带市场全看,
     ...带回避,
     ...带组员,

@@ -6,6 +6,7 @@
  */
 import { 业务角色 as 角色顺序, 部门最多层数, 是兼管理员们, type 业务角色, type 业务线 } from "@/lib/sync/dept-policy";
 import type { 组织部门 } from "./org-tree";
+import { 建接任表, 建快照表, type 接任行 } from "./post-handover-core";
 
 export type 组织成员 = {
   userId: string;
@@ -37,6 +38,10 @@ export type 组织 = {
   系统管理员标记?: ReadonlySet<string>;
   /** 停用（离职）的人手填的直属上级：成员里不收停用的人，市场复核要找「离职创建人的直属市场管理」（客户 11-05）时查这里。建组织 填 */
   离职上级?: ReadonlyMap<string, string>;
+  /** 岗位接任（T-0565②，E-1456）：接任者 → 他直接接任过的原岗位人们；接任者按只读看「停用前上级是原岗位人」的停用成员建的客户 / 项目（offboard-scope.ts）。没登记过 = undefined。建组织 填 */
+  接任来源?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** 岗位接任的快照（审后修复 R2）：接任者 → 登记当时原岗位人已停用的直属下属们（他登记的各条的并集）；可见只认这里的人。建组织 填 */
+  接任快照?: ReadonlyMap<string, ReadonlySet<string>>;
   /** 停用（离职）的人停用前的业务角色们（EntMember 行里存着的）：转满提醒要认「离职的建线索人是不是销售」，不再逐条查库。建组织 填 */
   离职角色?: ReadonlyMap<string, readonly 业务角色[]>;
   /** 停用（离职）的人：通知找人时认得出「负责人停用了」，停用前上级也不在职就推系统管理员（M-公海-49）。建组织 填 */
@@ -188,6 +193,7 @@ export function 建组织(
   users: readonly { id: string; role: string; active: boolean; title?: string | null }[],
   members: readonly { userId: string; deptId: string | null; bizRole: string; line: string | null; managerId: string | null; dottedManagerId: string | null; noSettings?: boolean | null }[],
   depts: readonly 组织部门[],
+  接任们?: readonly 接任行[],
 ): 组织 {
   const 行 = new Map(members.map((m) => [m.userId, m]));
   const 部门 = new Map(depts.map((d) => [d.id, d]));
@@ -220,7 +226,9 @@ export function 建组织(
       职位: (u.title ?? "").trim(),
     });
   }
-  return { 成员, 部门, 离职上级, 离职角色, 停用的 };
+  const 接任来源 = 建接任表(接任们);
+  const 接任快照 = 建快照表(接任们);
+  return { 成员, 部门, 离职上级, 离职角色, 停用的, ...(接任来源 ? { 接任来源 } : {}), ...(接任快照 ? { 接任快照 } : {}) };
 }
 
 /**

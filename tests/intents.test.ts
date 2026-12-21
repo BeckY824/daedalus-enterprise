@@ -12,6 +12,23 @@ import { describe, it, expect } from "vitest";
 import { 认意图, 意图表 } from "@/lib/agent/intents";
 import { 扩同义词 } from "@/lib/agent/synonyms";
 
+describe("渠道清单：按问句带 sortBy（T-0642 审后）", () => {
+  const 参 = (q: string) => 认意图(q)?.调用[0].args;
+  it("签约 / 成交 / 金额 → 签约额", () => {
+    expect(参("哪个渠道签约最多？")).toEqual({ sortBy: "签约额" });
+    expect(参("哪个渠道成交最多？")).toEqual({ sortBy: "签约额" });
+    expect(参("渠道签约金额排名")).toEqual({ sortBy: "签约额" });
+  });
+  it("客户 / 带来 → 客户数", () => {
+    expect(参("哪个渠道带来的客户最多？")).toEqual({ sortBy: "客户数" });
+    expect(参("哪个渠道带来最多？")).toEqual({ sortBy: "客户数" });
+  });
+  it("都不含 → 空参数", () => {
+    expect(参("列一下渠道")).toEqual({});
+    expect(参("我目前的渠道有哪些？")).toEqual({});
+  });
+});
+
 describe("该命中的", () => {
   const 样本: [string, string, string][] = [
     ["我目前的渠道有哪些？", "渠道清单", "list_channels"],

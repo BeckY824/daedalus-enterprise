@@ -160,6 +160,8 @@ export const 不同步表 = [
   "EntAiHit",
   // 企业版按人停表（T-0423）：接收设置版本、请假、按天例外都在企业版这一台服务器上，不走团队同步
   "EntReceiveLeave", "EntReceiveDay", "EntReceiveVersion",
+  // 企业版岗位接任（T-0565②，E-1456）：原岗位人 → 接任者的登记与快照，只在企业版这一台服务器上，不走团队同步
+  "EntPostHandover",
 ] as const;
 
 /**
@@ -261,6 +263,9 @@ export const 指向人的列: [string, string][] = [
   ["EntReceiveLeave", "userId"],
   ["EntReceiveDay", "userId"],
   ["EntReceiveVersion", "userId"],
+  // 企业版岗位接任（T-0565②）：原岗位人、接任者，不建外键
+  ["EntPostHandover", "fromUserId"],
+  ["EntPostHandover", "toUserId"],
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],
   ["EntCoachReply", "userId"],
