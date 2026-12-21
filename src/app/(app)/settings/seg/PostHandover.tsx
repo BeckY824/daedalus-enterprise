@@ -56,9 +56,16 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
   useEffect(() => {
     if (!开 || !原) return;
     let 作废 = false;
-    void 读名单(原, () => 作废);
+    void (async () => {
+      try {
+        const r = await 读接任快照预览(原);
+        if (!作废) set读到(r.ok ? { 原, 人们: r.人们 } : { 原, 错: r.error });
+      } catch (出错) {
+        if (!作废) set读到({ 原, 错: 动作出错话(出错, "名单没读出来，请重选原岗位人") });
+      }
+    })();
     return () => { 作废 = true; };
-  }, [开, 原, 读名单]);
+  }, [开, 原]);
   const 名单 = 读到 && 读到.原 === 原 ? 读到.人们 ?? null : null;
   const 名单错 = 读到 && 读到.原 === 原 ? 读到.错 ?? null : null;
   if (!组织.能改) return null;
