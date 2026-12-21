@@ -13,7 +13,8 @@
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
 import { 企业版 } from "./switch";
-import { 是客户分配项 } from "./dict";
+import { 分配方式五值名, 是客户分配项 } from "./dict";
+import { 五种分配方式, 是五值 } from "./assign-five";
 import { 还补的客户分配 } from "./customer-assign-way";
 import { 看全部 } from "@/lib/team-scope";
 import { 推导客户分配, 读并推导, 读锁定名表, 原名锁定名表, type 推导变动 } from "./assign-derive";
@@ -42,7 +43,12 @@ export async function 重算客户分配(db: 库, 客户ids: readonly string[]):
 }
 
 async function 算并写(db: 库, 客户ids: readonly string[]): Promise<推导变动[]> {
-  const { 变 } = await 读并推导(db, 客户ids);
+  const { 变: 推出 } = await 读并推导(db, 客户ids);
+  if (!推出.length) return [];
+  // T-0710 落值闸：项目上带的不是五值（旧值 / 字典里自己加的）不往客户上推，留着不动、等人处理（不写库）
+  // 默认叫法全是五值时不多读字典（批量路径的句数有用例卡着）；出现非默认叫法（改过名 / 旧值 / 第六项）才读一句字典核
+  const 全: readonly string[] = 推出.some((c) => !是五值(c.新)) ? (await 分配方式五值名(db)).全部 : 五种分配方式;
+  const 变 = 推出.filter((c) => 是五值(c.新, 全));
   if (!变.length) return [];
   const 组 = new Map<string, { 旧: string | null; 新: string; ids: string[] }>();
   for (const c of 变) {
@@ -129,7 +135,7 @@ export async function 合并后客户分配(db: 库, A: { id: string; assignWay:
   // 锁定名按字典现名 + 原名认；A 的现值是空 / 原名 / 已有标记时不用多读字典
   const 要查名 = !空串(A.assignWay) && 空串(A.assignLock ?? null);
   const r = 推导客户分配({ id: A.id, assignWay: A.assignWay, assignLock: A.assignLock }, 项目们, 要查名 ? await 读锁定名表(db) : 原名锁定名表);
-  if (r.动作 === "改") return r.新;
+  if (r.动作 === "改") return 是五值(r.新) || 是五值(r.新, (await 分配方式五值名(db)).全部) ? r.新 : undefined; // T-0710：项目上不是五值的不推给客户
   if (r.动作 === "项目全空") return 空串(A.assignWay) ? undefined : null;
   return undefined;
 }

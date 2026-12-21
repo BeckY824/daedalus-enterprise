@@ -84,7 +84,9 @@ import { 算市场转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场建给销售, 新客户项目进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
-import { 选的原因, 可选项, 客户分配序号 } from "@/lib/enterprise/dict";
+import { 选的原因, 可选项, 客户分配序号, 分配方式五值名 } from "@/lib/enterprise/dict";
+import { 核分配方式落值 } from "@/lib/enterprise/assign-five";
+import { 旧分配方式转五值 } from "@/lib/enterprise/dict-kinds";
 import { 建档记自持, 补客户分配 } from "@/lib/enterprise/customer-assign-way";
 import { 人工改分配方式的锁, 带锁 } from "@/lib/enterprise/assign-lock";
 import { 验号码, 验客户电话 } from "@/lib/enterprise/contact-format";
@@ -344,7 +346,13 @@ async function 规整企业资料(
     if (!详.ok) return { ok: false, error: 详.error };
     企资料.addrDetail = 详.值;
   }
-  for (const [格, 字典, 叫法] of [["assignWay", "assign", "分配方式"], ["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
+  // T-0710：分配方式只认五种（assign-five.ts 核分配方式落值）；库里是旧值、原样带回 = 不写，不挡其他格
+  if (交.assignWay !== undefined) {
+    const 落 = 核分配方式落值(交.assignWay, 改前?.assignWay, { ...(await 分配方式五值名()), 旧映射: 旧分配方式转五值 });
+    if (落.动作 === "拒") return { ok: false, error: 落.错 };
+    if (落.动作 === "写") 企资料.assignWay = 落.值;
+  }
+  for (const [格, 字典, 叫法] of [["customerType", "custType", "客户类型"], ["customerAttr", "custAttr", "客户属性"]] as const) {
     const 交的 = 交[格];
     if (交的 === undefined) continue;
     const v = (交的 ?? "").trim() || null;
@@ -2528,9 +2536,12 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   } else if (key === "assignWay") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { assignWay: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
-    if (v && v !== 原.assignWay && !(await 可选项("assign")).includes(v)) return { ok: false, error: `分配方式「${v}」不在可选范围内，请刷新后重选` };
-    data.assignWay = v || null;
-    Object.assign(data, 人工改分配方式的锁(原.assignWay, v)); // 1213A-B3：人工改 = 锁定，同一条 update 写
+    const 落 = 核分配方式落值(v, 原.assignWay, { ...(await 分配方式五值名()), 旧映射: 旧分配方式转五值 }); // T-0710：只认五种；库里是旧值、原样带回 = 不写
+    if (落.动作 === "拒") return { ok: false, error: 落.错 };
+    if (落.动作 === "写") {
+      data.assignWay = 落.值;
+      Object.assign(data, 人工改分配方式的锁(原.assignWay, 落.值)); // 1213A-B3：人工改 = 锁定，同一条 update 写
+    }
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
