@@ -82,6 +82,7 @@ export function 能查重领取(org: 组织 | null, userId: string): boolean {
 
 export const 不是市场成员查重领取话 = "查重撞公海按规则分配只给市场成员（渠道运营、市场管理）和总管理；你可以去公海页领取";
 export const 没撞上公海话 = "这个号码现在没撞上公海里的客户（可能刚被别人领走），按最新的查重结果来";
+export const 名没撞上公海话 = "这个客户名现在没撞上公海里的客户（可能刚被别人领走），按最新的查重结果来";
 
 /** 事务里发现对不上（被人先领走、项目刚被动过）：抛出来整笔回滚，调用方接住说人话 */
 export class 查重领取作废 extends Error {}
@@ -143,6 +144,19 @@ async function 查重撞公海客户(meId: string, 号: 验好的号, 要: 查�
  */
 export async function 查重可领(meId: string, 号: 验好的号): Promise<boolean> {
   return !!(await 查重撞公海客户(meId, 号, "自动分配"));
+}
+
+/**
+ * 同名客户撞上公海（T-0704、E-1513 第 4 条）：不能领公海的市场成员（渠运、市场管理）和总管理也走「按系统规则自动分配」那张卡，
+ * 钥匙是客户名 / 公司名（E-850 第三条：市场成员录入、创建人是他本人）。只给界面摆不摆键，领的时候 pool-actions 查重领取 用 同名客户们 再复查一遍。
+ * 条件同 查重撞公海客户：项目模式、自动分配卡的角色、客户还在公海且没标无效、原负责人回避只豁免创建人
+ */
+export async function 名查重可领(meId: string, 客户id: string): Promise<boolean> {
+  if ((await getBusiness()).projectMode !== true) return false;
+  if (查重领取角色(await 权限组织(), meId) !== "自动分配") return false;
+  const 挑 = await 首条撞的(prisma, [客户id]);
+  if (!挑?.pool || 挑.poolInvalidAt) return false;
+  return !(await 发起人领不回(prisma, 挑, meId));
 }
 
 /** 销售、销售管理撞公海：回公海客户 id（卡上「领取该线索」调公海 领取 用），不能领回 null；服务端 领取 动手时再判一遍 */

@@ -24,7 +24,7 @@
   "src/app/(app)/projects/[id]/ProjectDetail.tsx": 3394,
   "src/app/(app)/projects/[id]/load.ts": 779,
   "src/app/(app)/projects/actions.ts": 1848,
-  "src/app/(app)/projects/new/ProjectWizard.tsx": 1520,
+  "src/app/(app)/projects/new/ProjectWizard.tsx": 1521,
   "src/app/(app)/settings/EnterpriseImportReport.tsx": 664,
   "src/app/(app)/settings/EnterpriseImportTab.tsx": 722,
   "src/app/(app)/settings/MembersTab.tsx": 895,
