@@ -25,10 +25,10 @@ export async function 市管才看得到的客户(db: PrismaClient, org: 组织,
  * visibility.ts 算限定用：只有市场管理、且有线建只读客户才算，其余给空。其他路径 = 组员、创建人那几路；市场成员相关的客户（E-745）在这里按 线建只读 里的现查，
  * 不让 visibility.ts 再为它留集合（该文件有行数基线）。返回可直接展开进限定
  */
-export async function 市管建仅带(db: PrismaClient, org: 组织, 我: string, 是市管: boolean, 线建只读: ReadonlySet<string>, 其他路径: readonly ReadonlySet<string>[], 市场: readonly string[], 并入: readonly string[]): Promise<{ 市管建仅?: Set<string> }> {
+export async function 市管建仅带(db: PrismaClient, org: 组织, 我: string, 是市管: boolean, 线建只读: ReadonlySet<string>, 其他路径: readonly ReadonlySet<string>[], 市场: readonly string[], 并入: readonly string[], 停用建: readonly string[] = []): Promise<{ 市管建仅?: Set<string> }> {
   if (!线建只读.size || !是市管) return {};
   const 市场客户 = new Set<string>();
-  if (市场.length) for (const r of await 分段查([...线建只读], (段) => db.customer.findMany({ where: { AND: [{ id: { in: 段 } }, 市场相关客户(市场, 并入)] }, select: { id: true } }))) 市场客户.add(r.id);
+  if (市场.length || 停用建.length) for (const r of await 分段查([...线建只读], (段) => db.customer.findMany({ where: { AND: [{ id: { in: 段 } }, 市场相关客户(市场, 并入, 停用建)] }, select: { id: true } }))) 市场客户.add(r.id);
   const 仅 = await 市管才看得到的客户(db, org, 我, 线建只读, new Set([...其他路径.flatMap((x) => [...x]), ...市场客户]));
   return 仅.size ? { 市管建仅: 仅 } : {};
 }

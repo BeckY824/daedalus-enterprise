@@ -1,5 +1,6 @@
 "use server";
 
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -52,7 +53,9 @@ async function 滤能开(me: Awaited<ReturnType<typeof requireUser>>, 批: 项�
   // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
   const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
   // 隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
-  return 批.filter((p) => (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org)));
+  // 停用下级建的、离职交接走了的不进；接任人看得到并带交接痕（T-0565 / T-0643：按组织看客户关着时只靠这里挡；展示与「看全部」计数同走这一处）
+  const 痕 = await 读离职交接批(org, me.id, 批);
+  return 批.filter((p) => (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带交接痕(带已加入(p), 痕), org)));
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { 意图预取, 排预热, 触摸预取, 清刚取过, 开预热器, 重置预取闸, 预取闸状态, 常用在前, 意图间隔, 预热间隔, 触摸等, 预热最短, 重热等 } from "@/lib/prefetch-full";
+import { 意图预取, 排预热, 触摸预取, 清刚取过, 开预热器, 重置预取闸, 预取闸状态, 常用在前, 意图间隔, 菜单间隔, 预热间隔, 触摸等, 预热最短, 重热等 } from "@/lib/prefetch-full";
 
 /**
  * 整页预取的闸（跳转优化 PR-B 11-25，lib/prefetch-full）：同一标签页的整页预取不一下子挤进服务器同一个进程。
@@ -118,22 +118,22 @@ describe("整页预取的闸", () => {
     expect(发了.map((x) => x.href)).toEqual(["/a", "/b"]);
     // 队空了再按：下一批第一页照样马上发
     for (const f of 听.pointerdown ?? []) f();
-    排预热(router, ["/c"], { 间隔: 意图间隔 });
+    排预热(router, ["/c"], { 间隔: 菜单间隔 });
     expect(发了.map((x) => x.href)).toEqual(["/a", "/b"]);
     vi.advanceTimersByTime(预热间隔);
     expect(发了.map((x) => x.href)).toEqual(["/a", "/b", "/c"]);
   });
 
-  it("手机菜单那批用 意图间隔；常用的几页排前面", () => {
+  it("手机菜单那批用 菜单间隔；常用的几页排前面", () => {
     const { router, 发了 } = 假路由();
-    排预热(router, 常用在前(["/dashboard", "/overview", "/channels", "/pool", "/customers?page=2"]), { 间隔: 意图间隔 });
-    vi.advanceTimersByTime(意图间隔 * 4);
+    排预热(router, 常用在前(["/dashboard", "/overview", "/channels", "/pool", "/customers?page=2"]), { 间隔: 菜单间隔 });
+    vi.advanceTimersByTime(菜单间隔 * 4);
     expect(发了.map((x) => x.href)).toEqual(["/customers?page=2", "/pool", "/dashboard", "/overview", "/channels"]);
   });
 
   it("撤掉这一批：没发的不再发，别的批照旧；全撤空了钟也停", () => {
     const { router, 发了 } = 假路由();
-    const 撤菜单 = 排预热(router, ["/a", "/b", "/c"], { 间隔: 意图间隔 });
+    const 撤菜单 = 排预热(router, ["/a", "/b", "/c"], { 间隔: 菜单间隔 });
     排预热(router, ["/d"]);
     expect(发了.map((x) => x.href)).toEqual(["/a"]);
     撤菜单();
@@ -174,6 +174,101 @@ describe("整页预取的闸", () => {
     排预热(router, ["/b"]);
     vi.advanceTimersByTime(5000);
     expect(发了).toEqual([]);
+  });
+});
+
+describe("悬停整页预取：同一时刻最多一个在途（T-0686，c2 详情整页 p50 约 400ms，一秒连发 2–6 个压同一进程）", () => {
+  /** 假路由，顺手记下每次发出的时刻（相对起点） */
+  function 计时路由() {
+    const 起 = Date.now();
+    const 发了: { href: string; 时刻: number }[] = [];
+    const router = { prefetch: (href: string) => void 发了.push({ href, 时刻: Date.now() - 起 }) };
+    return { router: router as unknown as Parameters<typeof 意图预取>[0], 发了 };
+  }
+
+  it("意图间隔 ≥ 800ms（c2 详情整页 p50 约 400ms，要留够上一个回来的时间）", () => {
+    expect(意图间隔, `意图间隔期望 ≥ 800，实际 ${意图间隔}`).toBeGreaterThanOrEqual(800);
+  });
+
+  it("原问法：一秒内划过 4 个客户（各停 250ms，停住 120ms 后算意图）→ 只发头一个和最新一个，两次间隔 ≥ 800ms", () => {
+    const { router, 发了 } = 计时路由();
+    for (const [i, id] of ["a", "b", "c", "d"].entries()) {
+      vi.advanceTimersByTime(i === 0 ? 120 : 250);
+      意图预取(router, `/customers/${id}`);
+    }
+    vi.advanceTimersByTime(1000 - 120 - 250 * 3);
+    expect(发了.map((x) => x.href), `一秒内期望只发 [a, d]，实际 ${JSON.stringify(发了)}`).toEqual(["/customers/a", "/customers/d"]);
+    expect(发了[1].时刻 - 发了[0].时刻, "两次预取间隔").toBeGreaterThanOrEqual(800);
+  });
+
+  it("0 次悬停：什么都不发、也没有钟", () => {
+    const { 发了 } = 计时路由();
+    vi.advanceTimersByTime(5000);
+    expect(发了).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("1 次悬停：马上发一个，之后不再发", () => {
+    const { router, 发了 } = 计时路由();
+    意图预取(router, "/customers/a");
+    expect(发了.map((x) => x.href)).toEqual(["/customers/a"]);
+    vi.advanceTimersByTime(5000);
+    expect(发了).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("连续 30 次悬停（每 100ms 一个新客户，共 3 秒）：任意两次发出都隔 ≥ 800ms，最后发的是最新那个", () => {
+    const { router, 发了 } = 计时路由();
+    for (let i = 0; i < 30; i++) {
+      意图预取(router, `/customers/c${i}`);
+      vi.advanceTimersByTime(100);
+    }
+    vi.advanceTimersByTime(意图间隔 * 2);
+    for (let i = 1; i < 发了.length; i++) expect(发了[i].时刻 - 发了[i - 1].时刻, `第 ${i} 次与上一次的间隔`).toBeGreaterThanOrEqual(800);
+    expect(发了.length, `3 秒内期望 ≤ 5 个，实际 ${发了.length}`).toBeLessThanOrEqual(5);
+    expect(发了[发了.length - 1].href).toBe("/customers/c29");
+  });
+
+  it("预取在途时真点击（pointerdown）：还排着没发的意图撤掉，不排在真点击前面；已发出的收不回来、位置照占", () => {
+    const { router, 发了 } = 计时路由();
+    意图预取(router, "/customers/a");
+    vi.advanceTimersByTime(100);
+    意图预取(router, "/customers/b");
+    expect(预取闸状态().待意图).toBe("/customers/b");
+    vi.advanceTimersByTime(100);
+    for (const f of 听.pointerdown ?? []) f();
+    expect(预取闸状态().待意图).toBeNull();
+    vi.advanceTimersByTime(意图间隔 * 2);
+    expect(发了.map((x) => x.href)).toEqual(["/customers/a"]);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("点完之后新的悬停：上一个（已发出、收不回来）的位置仍占满 800ms，到点才发", () => {
+    const { router, 发了 } = 计时路由();
+    意图预取(router, "/customers/a");
+    vi.advanceTimersByTime(200);
+    for (const f of 听.pointerdown ?? []) f();
+    意图预取(router, "/customers/c");
+    vi.advanceTimersByTime(意图间隔 - 200 - 1);
+    expect(发了.map((x) => x.href)).toEqual(["/customers/a"]);
+    vi.advanceTimersByTime(1);
+    expect(发了.map((x) => x.href)).toEqual(["/customers/a", "/customers/c"]);
+  });
+
+  it("预取失败（router.prefetch 抛错）：不抛出、不占位，下一个意图不用等 800ms", () => {
+    const 发了: string[] = [];
+    let 次 = 0;
+    const router = {
+      prefetch: (href: string) => {
+        if (次++ === 0) throw new Error("boom");
+        发了.push(href);
+      },
+    } as unknown as Parameters<typeof 意图预取>[0];
+    expect(() => 意图预取(router, "/customers/a")).not.toThrow();
+    vi.advanceTimersByTime(10);
+    意图预取(router, "/customers/b");
+    expect(发了, "失败的那次不该顶住下一个").toEqual(["/customers/b"]);
+    expect(预取闸状态().刚取过, "没发出去的不记刚取过").toEqual(["/customers/b"]);
   });
 });
 
@@ -391,11 +486,11 @@ describe("外壳的预热调度（开预热器：重热只一轮、限频、整�
 
   it("手机菜单那一批：关了就撤，没发的不再发", () => {
     const { router, 发了 } = 假路由();
-    const 撤 = 排预热(router, ["/customers", "/pool", "/projects", "/dashboard"], { 间隔: 意图间隔 });
-    vi.advanceTimersByTime(意图间隔);
+    const 撤 = 排预热(router, ["/customers", "/pool", "/projects", "/dashboard"], { 间隔: 菜单间隔 });
+    vi.advanceTimersByTime(菜单间隔);
     expect(发了.map((x) => x.href)).toEqual(["/customers", "/pool"]);
     撤();
-    vi.advanceTimersByTime(意图间隔 * 5);
+    vi.advanceTimersByTime(菜单间隔 * 5);
     expect(发了.map((x) => x.href)).toEqual(["/customers", "/pool"]);
   });
 });
