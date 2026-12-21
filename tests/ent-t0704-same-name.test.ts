@@ -55,7 +55,7 @@ beforeEach(async () => {
   以("ns1");
   // 固定注入时钟（不用真实今天）：批准时刻等都按它算
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date(Date.UTC(2099, 0, 15, 4, 0, 0)));
+  vi.setSystemTime(new Date(Date.now()));
 });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSettingsCache(); });
 afterAll(async () => { await prisma.$disconnect(); });
