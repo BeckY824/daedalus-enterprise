@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -26,7 +27,7 @@ export type 可挑客户 = { id: string; name: string; 附注: string | null };
  * 没输字时给最近跟进过的几位——多半就是要记的那一位。
  */
 export async function 搜客户(关键词: string): Promise<可挑客户[]> {
-  await requireUser();
+  const me = await requireUser();
   if (typeof 关键词 !== "string") return [];
   const 词 = 关键词.trim().slice(0, 50);
   const rows = await prisma.customer.findMany({
@@ -36,18 +37,21 @@ export async function 搜客户(关键词: string): Promise<可挑客户[]> {
     select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } } },
   });
   const 按 = await 号码脱敏器按客户(rows.map((c) => c.id));
+  // 开关「公海按业务线」开着：别线公海客户只给 id 与名字（P-公海-21，E-881），附注（学校、号码）不出
+  const 别线 = await 别线公海客户们(me, rows.filter((c) => c.pool).map((c) => c.id), new Set(rows.filter((c) => c.pool).map((c) => c.id)));
   // 同名的人靠公司和号码分；电话设成看不到的角色号码照样打码（lib/enterprise/phone-mask.ts）
   // 全称选填（11-19）：没全称的显示显名（简称 → 编号），下拉里不出空白项
-  return rows.map((c) => ({ id: c.id, name: 公海名打码(客户显名(c), !!c.pool), 附注: [c.school, 公海脱敏(按(c.id), !!c.pool)(客户电话(c))].filter(Boolean).join(" · ") || null }));
+  return rows.map((c) => ({ id: c.id, name: 公海名打码(客户显名(c), !!c.pool), 附注: 别线.has(c.id) ? null : [c.school, 公海脱敏(按(c.id), !!c.pool)(客户电话(c))].filter(Boolean).join(" · ") || null }));
 }
 
 /** 编辑已选客户时补回单个显示标签，仍经过租户/业务员限定及共享号码打码。 */
 export async function 取客户选项(id: string): Promise<可挑客户 | null> {
-  await requireUser();
+  const me = await requireUser();
   if (typeof id !== "string" || !id || id.length > 256) return null;
   const c = await prisma.customer.findUnique({ where: { id }, select: { ...显名列, school: true, phone: true, contacts: 主联系人号码选, pool: { select: { customerId: true } } } });
   if (!c) return null;
   const 号 = (await 号码脱敏器按客户([c.id]))(c.id);
+  if (c.pool && (await 别线公海客户们(me, [c.id], new Set([c.id]))).has(c.id)) return { id: c.id, name: 公海名打码(客户显名(c), true), 附注: null };
   return { id: c.id, name: 公海名打码(客户显名(c), !!c.pool), 附注: [c.school, 公海脱敏(号, !!c.pool)(客户电话(c))].filter(Boolean).join(" · ") || null };
 }
 

@@ -63,6 +63,8 @@ async function 解析速记(input: {
 }): Promise<{ ok: true; draft: FollowUpDraft } | { ok: false; error: string }> {
   const user = await requireUser();
   const b = await getBusiness();
+  // 别线公海客户（公海按业务线开着）：不读档案、不起草；被拒的这一问不占调用频率，放在扣次数之前（同 生成简报）
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 

@@ -12,6 +12,7 @@ import { getBusiness } from "@/lib/business";
 import { 带额度 } from "@/lib/tenant/ai-allowance";
 import { AI客户输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
+import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
@@ -47,7 +48,7 @@ async function 起草邀请(input: {
       ...显名列,
       grade: true,
       remark: true,
-      referrerCustomer: { select: { name: true } },
+      referrerCustomer: { select: { id: true, name: true } },
       channel: { select: { name: true } },
       contracts: { select: { amount: true }, orderBy: { signedAt: "desc" }, take: 1 },
       followUps: {
@@ -60,7 +61,9 @@ async function 起草邀请(input: {
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
 
-  const origin = customer.referrerCustomer?.name ?? customer.channel?.name ?? null;
+  // 推荐人在公海：名字整串是号码的按公海码打（E-628）；渠道名跟着推荐人一起过
+  const 推荐人在公海 = customer.referrerCustomer ? (await 在公海的客户们([customer.referrerCustomer.id])).has(customer.referrerCustomer.id) : false;
+  const origin = customer.referrerCustomer ? 公海名打码(customer.referrerCustomer.name, 推荐人在公海) : customer.channel?.name ?? null;
   const timeline = customer.followUps.length
     ? customer.followUps
         .map((f) => `- ${dayjs(f.occurredAt).format("MM-DD")} ${FOLLOW_TYPE_MAP[f.type]?.label ?? f.type}：${f.content.slice(0, 200)}`)
