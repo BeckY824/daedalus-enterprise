@@ -158,6 +158,8 @@ export const 不同步表 = [
   "EntCreditAccount", "EntCreditGrant", "EntCreditHold", "EntCreditSettle", "EntCreditRefund", "EntCreditCode",
   // 二阶段 8.3 AI 落库频控放行流水（迁移 20261208100000-ent-ai-hit）：服务端本机流水，不走团队同步
   "EntAiHit",
+  // 企业版按人停表（T-0423）：接收设置版本、请假、按天例外都在企业版这一台服务器上，不走团队同步
+  "EntReceiveLeave", "EntReceiveDay", "EntReceiveVersion",
 ] as const;
 
 /**
@@ -255,6 +257,10 @@ export const 指向人的列: [string, string][] = [
   // 企业版功能使用计数（2026-12-15）：用的人，不建外键
   ["EntUseCount", "userId"],
   // 企业版教练主题（2026-11-17，迁移 144）：发起人、关的人、回复人，不建外键
+  // 企业版按人停表（T-0423）：请假 / 按天例外 / 设置版本的本人，不建外键
+  ["EntReceiveLeave", "userId"],
+  ["EntReceiveDay", "userId"],
+  ["EntReceiveVersion", "userId"],
   ["EntCoachTopic", "authorId"],
   ["EntCoachTopic", "closedById"],
   ["EntCoachReply", "userId"],

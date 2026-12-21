@@ -1313,7 +1313,7 @@ export async function 设自动分配参与(userId: string, 状态: 参与状态
       // 存着的跟要写的一样就不动；老格式（数组）下一次改就换成新格式，但人的状态没变不留痕
       const value = JSON.stringify(新);
       if (行 ? 行.value === value : 新状态 === "允许") return false;
-      await tx.setting.upsert({ where: { key: 自动分配不参与key }, update: { value }, create: { key: 自动分配不参与key, value } });
+      await tx.setting.upsert({ where: { key: 自动分配不参与key }, update: { value }, create: { key: 自动分配不参与key, value } }); await (await import("@/lib/enterprise/stop-clock-settings")).手拨后追加版本(tx, userId, 新状态); // 247：管理员暂停那段也要停表，同一事务追加版本
       // 从暂停 / 禁止回到正常：记下这一刻（11-18 第 3 题 B），排序按那一刻同池最少的本月已分起算（lead-assign 起算补）
       if (新状态 === "允许" && 参与状态of(现在, userId) !== "允许") {
         const 起行 = await tx.setting.findUnique({ where: { key: 起算时刻key } });
