@@ -168,6 +168,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-settle', 'settle-revoke', 'Project'),
   ('audit-settle', 'settle-revoke-commission', 'Project'),
   ('audit-settle', 'clear-commission', 'Project'),
+  ('audit-settle', 'commission-autofix', 'Project'),
   ('audit-settle-migrate', 'settle-migrate', 'Project'),
   ('audit-settle-migrate', 'settle-migrate-revert', 'Project'),
   ('audit-contract-seed', 'contract-seed', 'Project'),
