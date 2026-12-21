@@ -28,6 +28,7 @@ import { 不是同号留痕 } from "./same-number-mark";
 import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
+import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
 import { 通知里的客户名 } from "./notice-mask";
 
 export type 三态动作结果 = { ok: true; 剩次数?: number; 剩天数?: number; 通知了?: number } | { ok: false; error: string };
@@ -134,12 +135,16 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     const 天数 = 上级 ? 0 : 规则.三态.继续持有.每次天数;
     const 说 = 话 || (上级 ? "我还在跟（已记一条有效沟通）" : "我还在跟");
     let 沟通Id: string | null = null;
+    let 沟通挂: Awaited<ReturnType<typeof 系统写沟通挂哪个项目>> | null = null;
     if (上级) {
+      // T-0668：沟通都挂项目——没有人在场选，走系统写入模式：1 个在推挂它、几个挂最近在跟的、0 个按例外记在客户上
+      沟通挂 = await 系统写沟通挂哪个项目(customerId, 现在, tx);
       const 新沟通 = await tx.followUp.create({
         data: { type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: "上级代选「我还在跟」", content: 沟通话, status: "已完成", occurredAt: 现在, createdAt: 现在, customerId, ownerId: me.id },
         select: { id: true },
       });
       沟通Id = 新沟通.id;
+      if (沟通挂.projectId) await tx.followUpProject.create({ data: { followUpId: 沟通Id, projectId: 沟通挂.projectId, node: 沟通挂.node! } });
       await 记重复标记(tx, 沟通Id);
       // 最近跟进照普通记沟通取最新一条（不算同号留痕、不晚于现在）
       const 最新 = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: 现在 }, deletedAt: null, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
@@ -156,13 +161,13 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     if (新r.计时) await 写钟(tx, 新, 新r, 今天, 现在, (上级 ? "上级代选记了一条有效沟通，重新计时" : `继续持有顺延 ${天数} 天，三个节点一起往后挪`));
     if (!上级) await tx.entCustomerClock.update({ where: { customerId }, data: { holdUntil: 加天(今天, 天数), holdReason: 说 } });
     const 额 = 新r.计时 ? 新r.继续持有 : r.继续持有;
-    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 上级, 负责人: c.salesOwnerId, 名: 通知里的客户名(c), 留痕Id: 留.id, 说, 沟通Id };
+    return { ok: true as const, 剩次数: 额.剩次数, 剩天数: 额.剩天数, 代选, 上级, 负责人: c.salesOwnerId, 名: 通知里的客户名(c), 留痕Id: 留.id, 说, 沟通Id, 沟通挂 };
   }));
   if (!结果.ok) {
     if ("重复" in 结果) await recordAudit({ user: me, action: "update", entity: "Customer", entityId: customerId, summary: `上级代选「我还在跟」被拒：和客户上一条沟通一字不差（重复上一条）` });
     return { ok: false, error: 结果.error };
   }
-  if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id } });
+  if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id, 挂项目: 结果.沟通挂?.projectId ?? null, 在推项目数: 结果.沟通挂?.在推数 ?? 0, ...((结果.沟通挂?.在推数 ?? 0) > 1 ? { 说明: "客户有多个在推项目，挂了最近在跟的那个" } : {}) } });
   if (结果.代选) {
     await notify([结果.负责人], {
       kind: "三态", title: 结果.上级 ? `「${结果.名}」上级 ${me.name} 记了一条有效沟通，计时从今天重新算` : `「${结果.名}」由 ${me.name} 代选了继续持有`, body: 结果.上级 ? "沟通已记在这位客户的跟进里" : `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,

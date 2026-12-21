@@ -20,6 +20,8 @@ import type { 组织 } from "../enterprise/org-core";
 import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "../enterprise/permissions";
 import { 是交付 } from "./stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";
+import { 不是同号留痕 } from "../enterprise/same-number-mark";
+import { 本套名, 字典of } from "./nodes";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
@@ -80,30 +82,84 @@ export async function 售后客户(customerId: string, tx?: Prisma.TransactionCl
 /** 阶段：在推项目才带（飞书卡上给人区分几个项目用，如「商机 · 报价」） */
 export type 可记项目 = { id: string; name: string; 阶段?: string; 建?: number };
 
+/** 排最近在跟只读沟通，客户端或事务里的都行（事务里调要传 tx，同 售后客户） */
+type 读沟通的库 = Pick<Prisma.TransactionClient, "followUp">;
+
 /**
- * 这位客户名下的项目：一共几个、在推几个、我能记沟通的在推项目（最近动过的在前）；
- * 售后 = 我能记售后回访的交付结清项目（客户在公海时为空），另列一组，自动挂不从这里挑
+ * 每个项目「最近在跟」的时间（毫秒）：该项目上最近一条沟通的发生时间。
+ * 不算沟通的：待办 / 提醒、已删、同号再次录入的系统留痕、发生时间在「现在」之后的（还没发生）；项目上没有这样的沟通就不在结果里（排序时退回项目更新时间）
  */
-export async function 可记沟通项目们(me: 谁, customerId: string): Promise<{ 总数: number; 在推数: number; 占位数: number; 可记: 可记项目[]; 售后: 可记项目[] }> {
+export async function 最近在跟们(项目ids: string[], 现在: Date, db: 读沟通的库 = prisma): Promise<Map<string, number>> {
+  const 出 = new Map<string, number>();
+  await Promise.all(项目ids.map(async (projectId) => {
+    const f = await 看全部(() => db.followUp.findFirst({
+      where: { deletedAt: null, type: { notIn: ["TASK", "REMIND"] }, occurredAt: { lte: 现在 }, projectNode: { projectId }, ...不是同号留痕 },
+      orderBy: { occurredAt: "desc" },
+      select: { occurredAt: true },
+    }));
+    if (f) 出.set(projectId, f.occurredAt.getTime());
+  }));
+  return 出;
+}
+
+/**
+ * 候选项目「最近在跟」排第一（T-0668 包 1）：键 = 最近一条沟通的发生时间，项目上没有沟通的用项目更新时间；
+ * 键相同再按项目更新时间、最后按 id，顺序稳定。客户页下拉、X³ 记沟通卡、飞书卡按钮、飞书待挑页都读 可记沟通项目们，改这一处全站一起变
+ */
+export function 按最近在跟排<T extends { id: string; updatedAt: Date }>(项目们: T[], 最近: Map<string, number>): T[] {
+  const 键 = (p: T) => 最近.get(p.id) ?? p.updatedAt.getTime();
+  return [...项目们].sort((a, b) => 键(b) - 键(a) || b.updatedAt.getTime() - a.updatedAt.getTime() || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * 这位客户名下的项目：一共几个、在推几个、我能记沟通的在推项目（最近在跟的在前，见 按最近在跟排）；
+ * 售后 = 我能记售后回访的交付结清项目（客户在公海时为空），另列一组，自动挂不从这里挑。
+ * 现在：注入的时钟（测试用），只影响「最近在跟」不算将来才发生的沟通
+ */
+export async function 可记沟通项目们(me: 谁, customerId: string, 现在: Date = new Date()): Promise<{ 总数: number; 在推数: number; 占位数: number; 可记: 可记项目[]; 售后: 可记项目[] }> {
   const org = await 权限组织();
   // 组员不一定看得到这位客户（P-看-08 连带只读）：项目按客户 id 取全，能不能记下面逐个判
   const 们 = await 看全部(() => prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
     take: 200,
-    select: { id: true, name: true, createdAt: true, phase: true, node: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
+    select: { id: true, name: true, createdAt: true, updatedAt: true, phase: true, node: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   }));
   const 在推 = 们.filter((p) => !p.result && !p.pooledAt);
   const 交付 = 企业版() ? 们.filter((p) => 是交付(p.result)) : [];
   const 客 = 交付.length ? await 售后客户(customerId) : null;
+  const 能记 = 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus));
+  // 只有一个时不用排，也就不用查沟通
+  const 排好 = 能记.length > 1 ? 按最近在跟排(能记, await 最近在跟们(能记.map((p) => p.id), 现在)) : 能记;
   return {
     总数: 们.length,
     在推数: 在推.length,
     // 在推项目里我占着待分配的几个：只用来把「都不能记」的提示说准（不影响权限判断）
     占位数: 企业版() ? 在推.filter((p) => 占着待分配(me, p)).length : 0,
-    可记: 在推.filter((p) => 能往项目记沟通(me, p, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
+    可记: 排好.map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
     售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name })) : [],
   };
+}
+
+/**
+ * 系统写入的沟通挂哪个项目（T-0668 包 3，E-1473 第五节第 3 点「系统写入模式」）：没有人在场选项目的写入（上级代选「我还在跟」、重复咨询留痕）用它，
+ * 和 定沟通挂哪个项目 同一个「在推」口径（没结局、不在公海、没删，另加不在待分配）和同一个「最近在跟」排序，只是不核「谁能记」——写的是系统留痕，不是这个人在记。
+ *   1 个 → 挂它；几个 → 挂最近在跟的那个，在推数 > 1 由调用方写进留痕说明；0 个 → projectId = null，调用方按例外记在客户上
+ * 事务里调要传 tx（外面的 prisma 在 CRM_READ_POOL=0 时排在主连接上，主连接被这笔事务占着就卡死）
+ */
+export async function 系统写沟通挂哪个项目(
+  customerId: string, 现在: Date = new Date(), tx?: Prisma.TransactionClient,
+): Promise<{ projectId: string | null; node: string | null; 在推数: number }> {
+  const db: Pick<Prisma.TransactionClient, "project" | "followUp"> = tx ?? prisma;
+  const 们 = await 看全部(() => db.project.findMany({
+    where: { customerId, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+    select: { id: true, node: true, updatedAt: true },
+  }));
+  if (!们.length) return { projectId: null, node: null, 在推数: 0 };
+  const 排好 = 们.length > 1 ? 按最近在跟排(们, await 最近在跟们(们.map((p) => p.id), 现在, db)) : 们;
+  return { projectId: 排好[0].id, node: 本套名(排好[0].node, 字典of(企业版())), 在推数: 们.length };
 }
 
 /**
