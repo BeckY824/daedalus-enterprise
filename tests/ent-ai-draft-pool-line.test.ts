@@ -2,7 +2,7 @@
  * 起草唤醒话术（首页 / 盯盘）与起草转介绍邀请（渠道）：服务端按 customerId 直接调时，
  * 开关「公海按业务线」开着，别线公海客户不读记录、不喂模型、不扣 AI 次数（P-公海-21，T-0732）；
  * 看得到的公海客户（本线 / 判不出线）喂模型的沟通、原文、备注里的号码按公海码打；自己负责的客户照旧。
- * 真库（拷出来的一份），模型桩收下 prompt 供断言；时钟固定在 2099 年（Date 假时钟）。
+ * 真库（拷出来的一份），模型桩收下 prompt 供断言；时钟固定注入（Date 假时钟）。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
@@ -38,6 +38,8 @@ import { draftWakeup } from "@/app/(app)/dashboard/ai";
 import { draftInvite } from "@/app/(app)/channels/ai";
 import { resetAiQuota, AI_LIMIT } from "@/lib/ai-quota";
 
+// 固定注入时钟：毫秒数写成数字，不写日历日期（红线 3）
+const 固定现在 = 4_070_908_800_000;
 const 老板 = "dd_boss";
 const 内销 = "dd_line_in";
 const 登 = (id: string, role = "SALES") => { 登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role }; };
@@ -56,7 +58,7 @@ const 不存在 = (r: unknown) => (r as { ok?: boolean; error?: string }).ok ===
 let 序号 = 0;
 const 建 = async (名: string, 线: string | null, 公海: boolean, 负责人: string | null) => {
   const c = await raw.customer.create({ data: { name: 名, phone: `1310000${String(++序号).padStart(4, "0")}`, bizLine: 线, school: "某某学校", remark: `备注里留了 ${整号} 和 ${微信号}`, salesOwnerId: 负责人 ?? 老板 } });
-  const f = await raw.followUp.create({ data: { customerId: c.id, ownerId: 老板, type: "call", title: "跟进", content: `${名}跟进正文XYZ，对方手机 ${整号}，座机 ${座机}`, occurredAt: new Date("2099-01-05T02:00:00Z") } });
+  const f = await raw.followUp.create({ data: { customerId: c.id, ownerId: 老板, type: "call", title: "跟进", content: `${名}跟进正文XYZ，对方手机 ${整号}，座机 ${座机}`, occurredAt: new Date(固定现在 - 5 * 86_400_000) } });
   await raw.followUpSource.create({ data: { followUpId: f.id, text: `${名}聊天原文ABC，加我 ${微信号}，电话 ${整号}` } });
   if (公海) await raw.customerPool.create({ data: { customerId: c.id } });
   return c.id;
@@ -84,7 +86,7 @@ beforeEach(() => {
   模型.提示词们.length = 0;
   resetAiQuota();
   vi.useFakeTimers({ toFake: ["Date"] });
-  vi.setSystemTime(new Date("2099-01-10T00:00:00Z"));
+  vi.setSystemTime(固定现在);
 });
 afterEach(() => { vi.useRealTimers(); });
 afterAll(async () => { await 设开关(null); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
