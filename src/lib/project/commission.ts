@@ -101,8 +101,8 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
   return 出;
 }
 
-/** 管理员交上来的按人设置：每人两项，null = 跟业务线；不是 null 的要是 0–100、最多两位小数 */
-export type 按人提成提交 = Record<string, { 底价比例: number | null; 溢价比例: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
+/** 交上来的按人设置：只带改过的那几项（没带 = 不动库里的），null = 清空、跟业务线；不是 null 的要是 0–100、最多两位小数 */
+export type 按人提成提交 = Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
 
 export function 按人提成比例问题(v: unknown, 叫: (userId: string) => string = () => "有一个人"): string | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return "按人设置的格式不对，刷新再试";

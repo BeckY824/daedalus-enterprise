@@ -33,7 +33,7 @@ import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成,
   type 结算口径, type 结算金额实际,
-  type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 单设比例,
+  type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例,
 } from "./commission";
 
 type 谁 = { id: string; role: string; name?: string };
@@ -171,7 +171,8 @@ const 单设一样 = (a: 单设比例 | undefined, b: 单设比例 | undefined) 
   && (a?.口径 ?? null) === (b?.口径 ?? null) && (a?.结算金额比例 ?? null) === (b?.结算金额比例 ?? null);
 
 /**
- * 按人单设 A / B（10-28）：交上来的是改了的那几个人（userId → 两项，null = 跟业务线；两项都 null = 去掉单设）。
+ * 按人单设 A / B（10-28）：交上来的是改了的那几个人、改了的那几项（T-0745）：
+ * 没交（undefined）= 库里现值不动，null = 清空（跟业务线 / 待配），一项都不剩 = 去掉单设。合并在写事务里做，两人先后改同一人的不同项都留着，同一项后存生效。
  * 没交的人原样留着（离职的人的条目也留着，读的时候不算）。要单设的人得在组织里（在职）；去掉谁都行。
  * 返回改了的人的前后，操作记录在 action 里记
  */
@@ -181,37 +182,30 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成比例" };
   const 问题 = 按人提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
-  const 交 = input as Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
-  const 新: Record<string, 单设比例 | null> = {};
-  const 未交: Record<string, { 口径: boolean; 结算金额比例: boolean }> = {};
+  const 交 = (input ?? {}) as 按人提成提交;
   for (const [uid, x] of Object.entries(交)) {
-    const 一人: 单设比例 = {};
-    if (x.底价比例 != null) 一人.底价比例 = 两位(x.底价比例);
-    if (x.溢价比例 != null) 一人.溢价比例 = 两位(x.溢价比例);
-    if (x.结算金额比例 != null) 一人.结算金额比例 = 两位(x.结算金额比例);
-    if (x.口径 === "结算金额") 一人.口径 = "结算金额"; // 选「底价」= 默认，不存
-    const 有 = 一人.底价比例 != null || 一人.溢价比例 != null || 一人.结算金额比例 != null || !!一人.口径;
+    const 有 = x.底价比例 != null || x.溢价比例 != null || x.结算金额比例 != null || x.口径 === "结算金额";
     if (有 && !org.成员.has(uid)) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
-    新[uid] = 有 ? 一人 : null;
-    // 没交（undefined）≠ 清空（null）：每人选结算口径没开时设置页只交底价、溢价，库里已存的口径、结算金额比例要原样留着
-    未交[uid] = { 口径: x.口径 === undefined, 结算金额比例: x.结算金额比例 === undefined };
   }
   // 财务（业务角色是只读管理员）配比例：写 Setting 要 比例写，补固定写 EntCommission 要 结算写，补固定查项目要 看全部（不然只补到她看得见的）；
   // 总管理配时同一套包法，补到的项目范围一致
   const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx) => {
     // 库里的原样读（不按在职筛），没交的人包括离职的都留着
     const 存的 = 规整按人提成比例(await 事务里读(tx, 按人提成比例键));
-    for (const [uid, 后] of Object.entries(新)) {
-      const 旧 = 存的[uid];
-      if (!旧 || !未交[uid]) continue;
-      const 合: 单设比例 = { ...(后 ?? {}) };
-      if (未交[uid].口径 && 旧.口径) 合.口径 = 旧.口径;
-      if (未交[uid].结算金额比例 && 旧.结算金额比例 != null) 合.结算金额比例 = 旧.结算金额比例;
-      新[uid] = 合.底价比例 != null || 合.溢价比例 != null || 合.结算金额比例 != null || 合.口径 ? 合 : null;
-    }
-    const 改了 = Object.entries(新)
-      .filter(([uid, 后]) => !单设一样(存的[uid], 后 ?? undefined))
-      .map(([userId, 后]) => ({ userId, 前: 存的[userId] ?? null, 后 }));
+    const 合并 = (旧: 单设比例 | undefined, x: 按人提成提交[string]): 单设比例 | null => {
+      const 合: 单设比例 = { ...旧 };
+      for (const k of ["底价比例", "溢价比例", "结算金额比例"] as const) {
+        const v = x[k];
+        if (v === null) delete 合[k];
+        else if (v !== undefined) 合[k] = 两位(v);
+      }
+      if (x.口径 === "结算金额") 合.口径 = "结算金额";
+      else if (x.口径 !== undefined) delete 合.口径; // 选「底价」= 默认，不存
+      return Object.keys(合).length ? 合 : null;
+    };
+    const 改了 = Object.entries(交)
+      .map(([userId, x]) => ({ userId, 前: 存的[userId] ?? null, 后: 合并(存的[userId], x) }))
+      .filter((x) => !单设一样(x.前 ?? undefined, x.后 ?? undefined));
     if (!改了.length) return { ok: true as const, 变了: false, 改了, 补固定: [] as 补固定条[] };
     const 后全 = { ...存的 };
     for (const x of 改了) {

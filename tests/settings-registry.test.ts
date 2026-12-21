@@ -50,7 +50,7 @@ describe("设置项注册表 守门", () => {
   });
 
   it("② 每个控件（Switch / Select / InputNumber / Input / Upload / 原生 input、select / 表格 / 有 onClick 的按钮 …）都带 data-set-id，且 id 在注册表", () => {
-    const RE = /<(BizRoleSelect|FilterSelect|BusinessDatePicker|Switch|Select|InputNumber|Input\.Password|Input\.Search|Input\.TextArea|Input|Radio\.Group|Checkbox\.Group|Checkbox|Segmented|Table|DatePicker\.RangePicker|DatePicker|Upload\.Dragger|Upload|input|select|textarea|Button)\b/g;
+    const RE = /<(RateInput|BizRoleSelect|FilterSelect|BusinessDatePicker|Switch|Select|InputNumber|Input\.Password|Input\.Search|Input\.TextArea|Input|Radio\.Group|Checkbox\.Group|Checkbox|Segmented|Table|DatePicker\.RangePicker|DatePicker|Upload\.Dragger|Upload|input|select|textarea|Button)\b/g;
     const 无标: string[] = [];
     const 未登记 = new Set<string>();
     const 已登记 = new Set(设置项们.map((x) => x.id));
