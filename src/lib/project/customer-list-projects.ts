@@ -1,6 +1,8 @@
+import { 读离职交接批 } from "@/lib/enterprise/offboard-trace";
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { cache } from "react";
+import { 是停用直属上级 } from "@/lib/enterprise/offboard-scope";
 import { 创建人只读看, 能看项目, 能看全部, 只看的人, 没设业务角色, 权限项目列, type 谁 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 本套位置, 节点序号 } from "./nodes";
@@ -37,7 +39,8 @@ export async function 我能看的项目们(me: 谁, where: Prisma.ProjectWhereI
     },
   });
   // 只靠创建人才看得到的（E-846 只读视图）不进客户列表的项目数、节点。上面 where 已限 pooledAt 为空，不在公海的不存在「回避下靠创建人豁免」（E-857 只管公海），不用传第 4 参数
-  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId) }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
+  const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
+  return 行.filter((r) => { const q = { ...r, 已加入: r.members.map((m) => m.userId), 离职交接自: 痕.get(r.id) ?? [] }; return 能看项目(me, q, org) && !创建人只读看(me, q, org); });
 }
 
 /**
@@ -181,11 +184,16 @@ export function 项目名另比(取我: () => Promise<谁 | null>): 另比一词
     const 加入了 = new Set((await prisma.$queryRawUnsafe<{ projectId: string }[]>(
       `SELECT m."projectId" FROM "ProjectMember" m WHERE m."userId" = ? AND m."inviteStatus" = 'JOINED'`, me.id,
     )).map((m) => m.projectId));
+    // 停用下级建的项目要看离职交接痕（T-0565 ②）：只有候选里真有「我是停用创建人的直属上级」的才查
+    const 交接 = new Map<string, string[]>();
+    if (org && 候选.some((p) => 是停用直属上级(org, me.id, p.creatorId))) {
+      for (const l of await prisma.$queryRawUnsafe<{ projectId: string; fromOwnerId: string | null }[]>(`SELECT l."projectId", l."fromOwnerId" FROM "ProjectNodeLog" l WHERE l.kind = 'transfer' AND l.reason LIKE '离职交接%' AND l."projectId" IN (SELECT value FROM json_each(?))`, JSON.stringify(候选.map((p) => p.id)))) if (l.fromOwnerId) 交接.set(l.projectId, [...(交接.get(l.projectId) ?? []), l.fromOwnerId]);
+    }
     const 能看 = 候选.filter((p) => {
       // 候选 SQL 已限 pooledAt IS NULL、q 也固定 pooledAt 为空：没有公海项目，回避下靠创建人豁免恒假，不用传第 4 参数（E-850 同单核过）
       const q = {
         ...p, pooledAt: null, awaitAssignAt: 成时刻(p.awaitAssignAt), scheduledAssignAt: 成时刻(p.scheduledAssignAt), deletedAt: 成时刻(p.deletedAt),
-        已加入: 加入了.has(p.id) ? [me.id] : [],
+        已加入: 加入了.has(p.id) ? [me.id] : [], 离职交接自: 交接.get(p.id) ?? [],
       };
       return 能看项目(me, q, org) && !创建人只读看(me, q, org); // 只靠创建人的（E-846 只读视图）不进客户搜索
     });

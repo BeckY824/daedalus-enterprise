@@ -11,6 +11,7 @@
  *     上级看到的和下属同一张卡。不给客户负责人、级别、状态，也不给联系人和客户的编号，拿着卡接不到别的接口。
  *   - 不改限定层：客户列表、全局搜索、导出、批量拉取、AI 查询、待办范围都不因此多一条。卡内容只从这里点开时取。
  */
+import { 读离职交接自 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
@@ -64,7 +65,7 @@ export async function 只读卡放行(
   if (!企业版() || !org || p.pooledAt || p.客户在公海) return false;
   // 创建人（E-846）看自己建的项目：客户部分照只读卡的范围（客户资料、联系人姓名和职务，不给负责人、级别、状态）
   if (p.ownerId !== me.id && 直属上级of(org, p.ownerId) !== me.id && !(p.creatorId && p.creatorId === me.id)) return false;
-  if (!能看项目(me, p, org)) return false;
+  if (!能看项目(me, p.离职交接自 ? p : { ...p, 离职交接自: await 读离职交接自(org, me.id, { id: p.id, creatorId: p.creatorId ?? null }) }, org)) return false;
   return !(await 市场进不了详情(me.id, p.id, { ownerId: p.ownerId, pooledAt: p.pooledAt ?? null, creatorId: p.creatorId, 已加入: p.已加入 }));
 }
 

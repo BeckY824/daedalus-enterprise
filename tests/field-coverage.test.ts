@@ -43,6 +43,8 @@ const 可写: Record<string, string[]> = {
   // 企业版组织架构（2026-10-24）：设置 → 组织架构（settings/org-actions.ts）
   EntDept: ["name", "parentId"],
   EntMember: ["deptId", "bizRole", "line", "managerId", "dottedManagerId", "noSettings"],
+  // 岗位接任（T-0565②）：设置 → 组织架构「岗位接任」（settings/post-handover-actions.ts）
+  EntPostHandover: ["fromUserId", "toUserId", "operatorId"],
   // 企业版线索分配（2026-10-24）：leads/assign-actions.ts 的 分配线索 / 设配额
   EntLeadAssign: ["leadId", "toUserId", "line", "kind"],
   EntLeadQuota: ["userId", "quota"],
@@ -193,6 +195,7 @@ const 派生: Record<string, Record<string, string>> = {
   EntReceiveDay: { userId: "点亮 / 点灭的人，按操作人定", day: "点亮 / 点灭的那一天（北京日），后半界面的日历点选写入；现只有服务端函数", receive: "点亮 = true、点灭 = false，同上" },
   EntReceiveVersion: { userId: "哪个人的设置版本，服务端按操作人定", effectiveAt: "这份设置从哪一刻起生效，服务端取改设置那一刻", snapshot: "那一刻的开关 + 请假 + 按天例外快照，服务端算，不让人填" },
   EntMember: { userId: "哪个账号，一人一行；设成员时按账号定，不改" },
+  EntPostHandover: { operatorId: "做岗位接任登记的人，当前登录账号", snapshot: "登记当时由系统取原岗位人已停用的直属下属存下，不手填、不改（要变就撤销重登记）" },
   EntLeadAssign: {
     fromUserId: "分之前线索在谁名下，分配时从线索上抄过来",
     byUserId: "点分配的那个人，当前登录账号",

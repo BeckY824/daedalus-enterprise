@@ -8,6 +8,7 @@
  * 导出、全局搜索、页签计数、批量、/contacts、AI 查询照旧走限定层，自然不带这类客户。
  * 绕开限定层读的地方一律写明 select 白名单。
  */
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { cache } from "react";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -44,10 +45,11 @@ const 按人算 = cache(async (meId: string, role: string): Promise<Map<string, 
   ]);
   const me: 谁 = { id: meId, role };
   const 表 = new Map<string, string[]>();
+  const 痕 = await 读离职交接批(org, meId, 候选); // T-0643
   for (const p of 候选) {
     if (看得到.has(p.customerId) || 市场挡.has(p.id)) continue;
     // 候选已限 pooledAt: null（上面 where）：公海里的才有「回避下靠创建人豁免」，这里恒假，不用传第 4 参数（E-850 同单核过）
-    if (!能看项目(me, 带已加入(p), org) || 创建人只读看(me, 带已加入(p), org)) continue; // 只靠创建人的（E-846）不算「仅项目」：客户不露
+    if (!能看项目(me, 带交接痕(带已加入(p), 痕), org) || 创建人只读看(me, 带交接痕(带已加入(p), 痕), org)) continue; // 只靠创建人的（E-846）不算「仅项目」：客户不露
     表.set(p.customerId, [...(表.get(p.customerId) ?? []), p.id]);
   }
   return 表;

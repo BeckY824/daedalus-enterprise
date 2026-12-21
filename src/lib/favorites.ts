@@ -1,3 +1,4 @@
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { getSetting } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -48,7 +49,8 @@ export async function 点得开的项目(me: 谁, ids: string[]): Promise<收藏
   const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
   // 市场角色：已分给圈外的人的那条点开也是 404（详情页 市场进不了详情），左栏同样不留（11-04 P-看-06）
   const 市场挡 = 企业版() ? await 市场进不了详情的(me.id, rows.map((p) => p.id)) : new Set<string>();
-  const 能开 = rows.filter((p) => !回避.has(p.id) && !市场挡.has(p.id) && (!企业版() || 能看项目(me, 带已加入(p), org)));
+  const 痕 = await 读离职交接批(org, me.id, rows); // T-0643：离职交接走的不留在左栏
+  const 能开 = rows.filter((p) => !回避.has(p.id) && !市场挡.has(p.id) && (!企业版() || 能看项目(me, 带交接痕(带已加入(p), 痕), org)));
   const 按id = new Map(能开.map((p): [string, 收藏项] => [p.id, { id: p.id, name: 公海名打码(p.name, !!p.customer.pool) }]));
   return ids.map((id) => 按id.get(id)).filter((x): x is 收藏项 => Boolean(x));
 }

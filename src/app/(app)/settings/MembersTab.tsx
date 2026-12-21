@@ -24,6 +24,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import InlineConfirm from "@/components/InlineConfirm";
 import FilterSelect from "@/components/FilterSelect";
 import MemberTree from "./seg/MemberTree";
+import PostHandoverButton from "./seg/PostHandover";
 import type { 组织架构 } from "./OrgTab";
 import { useListKeep } from "@/lib/list-keep";
 
@@ -654,6 +655,7 @@ export default function MembersTab({
           新增成员
         </Button>
       )}
+      {组织 && <PostHandoverButton users={users} 组织={组织} />}
       {能批量 && !组织 && 可见勾.length > 0 && (
         <Button data-set-id="member.deactivate_bulk" danger icon={<StopOutlined />} style={{ marginBottom: 14, marginLeft: isAdmin ? 8 : 0 }} loading={清点中 === "批量"} onClick={() => void onBatchDeactivate()}>
           批量停用（{可见勾.length}）

@@ -7,6 +7,7 @@
  *   只是售后计划不再挂到别的在推项目上（回访计划不认项目 那一组）。
  * 只回项目（id、名字、级别）；地址各处自己拼（铃铛 /projects/<id> 让项目页自己判跳哪；页面上走 项目链接们 直达客户页项目页签）
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -42,7 +43,7 @@ export async function 回访计划去项目<T extends 回访计划>(计划们: r
     const p = 按id.get(计划.afterSaleProjectId!);
     const 人 = 看的人(计划);
     if (!p || !人 || p.deletedAt || !是交付(p.result) || p.customerId !== 计划.customerId) continue;
-    if (!能看项目(人, 带已加入(p), org)) continue;
+    if (!能看项目(人, await 带交接痕于(org, 人.id, 带已加入(p)), org)) continue;
     if ((await 市场挡(人.id)).has(p.id)) continue;
     结果.set(计划.id, { id: p.id, name: p.name, level: p.level || null });
   }

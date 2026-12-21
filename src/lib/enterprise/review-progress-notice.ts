@@ -9,6 +9,8 @@
  *   改客户资料、改项目名 / 金额这类写入不经过这里。导入的历史沟通、同号再次录入的系统留痕不算进展，不调。
  * - 点评人 = 这个项目上点评主题（EntCoachTopic，没被系统管理员软删）的发起人。「30 天内」= 他对该项目最近一次点评的时间起算 30 天，
  *   事件发生那一刻拿「现在」比（现在由调用方传，测试注入；不另设定时任务）。
+ * - 停用下级建的项目离职交接走后，旧上级（停用者的直属上级）不再收（收件人判定带转让痕，T-0643）。在途：已落库的提醒不追删（已发出就是已发出）；
+ *   交接和推进两人同时操作以先提交的为准（SQLite 写事务串行，这里在同一事务里读转让痕）：推进先提交 = 已发；交接先提交 = 不发。
  * - 推进的人自己是点评人：不提醒自己。看不到这个项目的点评人（权限变了、停用）：不提醒（能看项目，同点评读取那条）。
  * - 一天一条：键 = review-progress:项目:北京日，同一点评人同一项目同一北京自然日只留一行，后来的事件改这一行的摘要、
  *   重新标未读、把时间顶到最新（铃铛靠最新时间知道有新的）。摘要「推进到「X」；新增 N 条跟进」，合并时从旧摘要里读回 N（合成摘要）。
@@ -24,6 +26,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织于 } from "./org";
 import { 能看项目, 权限项目选, 带已加入 } from "./permissions";
+import { 读离职交接自 } from "./offboard-trace";
 import { 北京日 } from "./cn-workday";
 import { 通知文字打码 } from "./notice-mask";
 import { 公海名打码 } from "./phone-mask";
@@ -87,7 +90,8 @@ export async function 点评后有进展(tx: Prisma.TransactionClient, 入: 进�
     let 数 = 0;
     for (const u of 人们) {
       // 看不到这个项目了（权限变了）：不提醒
-      if (!能看项目(u, 判, org)) continue;
+      // 停用下级建的项目：旧上级（直属）只在没离职交接走时才看得到，带上转让痕再判（T-0643；同详情页 / 数据层口径，在同一事务里读）
+      if (!能看项目(u, { ...判, 离职交接自: await 读离职交接自(org, u.id, 项目, tx) }, org)) continue;
       // 不再提醒：静音之后他没再点评过才算静音
       const 静 = await tx.entNotice.findUnique({ where: { userId_dedupeKey: { userId: u.id, dedupeKey: 静音键(项目.id) } }, select: { createdAt: true } });
       if (静 && 最近.get(u.id)! <= 静.createdAt) continue;
