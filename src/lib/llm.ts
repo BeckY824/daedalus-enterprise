@@ -145,6 +145,11 @@ export function 重置模型探测() {
   思考模型.clear();
 }
 
+/** 这个错是不是「模型回答被 max_tokens 截断」（finish_reason=length）：调用方可换更大的预算再来一次 */
+export function 是被截断(e: unknown): boolean {
+  return !!e && typeof e === "object" && (e as { 被截断?: boolean }).被截断 === true;
+}
+
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 /**
@@ -372,7 +377,8 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
    * 方向完全错，线上排查会绕很久。调用方接住之后重试，那时预算已经加上去了。
    */
   if (choice?.finish_reason === "length") {
-    throw new Error(`AI 回答被长度限制截断（模型 ${model}）。请缩短本次内容，或分成几批处理`);
+    // 话不再叫人「缩短内容」（T-0693：录音转写没法缩，教练看到只能干瞪眼）；被截断 的标记给调用方认，好换更大预算再来一次
+    throw Object.assign(new Error(`AI 这次回答没写完就被截断了（模型 ${model}），请再试一次`), { 被截断: true });
   }
   return content;
 }

@@ -275,6 +275,20 @@ describe.skipIf(!有ffmpeg)("重试整理、按转写重新整理", () => {
   });
 });
 
+describe.skipIf(!有ffmpeg)("T-0693：被长度限制截断的在途整理失败行，重试整理能整理成", () => {
+  beforeEach(() => 开关(true));
+  it("老的「请缩短本次内容」整理失败行 → 重试整理 → 整理中（转写还在）→ 整理一轮 → 待确认、error 清空、草稿有", async () => {
+    const id = await 放一条({ status: "整理失败", error: "AI 没整理成（AI 回答被长度限制截断（模型 deepseek-v4.1-flash）。请缩短本次内容，或分成几批处理），可以点「重试整理」，或者打开确认框自己写主题和要点发出" });
+    当("教练");
+    expect((await 读(await 重试(请(`/api/coach-rec/${id}/retry`), 参(id)))).status).toBe(200);
+    expect(await 行(id)).toMatchObject({ status: "整理中", transcript: 号码转写, error: null });
+    const f = 假整理();
+    expect(await 整理一轮({ 整理: f })).toBe(1);
+    expect(f).toHaveBeenCalledWith(号码转写, 2, false);
+    expect(await 行(id)).toMatchObject({ status: "待确认", draftTitle: "报价单下周二前发出", error: null });
+  });
+});
+
 describe("稍后再发、发出", () => {
   beforeEach(() => 开关(true));
   it("稍后再发存草稿（空也行、超长 400）；发出 = 主题（节点、通知负责人）+ 录音已发出 + topicId；再发 409", async () => {

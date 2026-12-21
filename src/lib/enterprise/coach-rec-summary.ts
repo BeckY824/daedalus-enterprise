@@ -13,6 +13,9 @@ import { 主题标题上限, 主题内容上限 } from "./coach-topic";
 export const 最少可总结字数 = 50;
 /** 交给模型的转写最多这么多字（2 小时约 3.5 万字；再长的截前面这些，确认框里照样给全文） */
 export const 交模型字数上限 = 40_000;
+/** AI 整理一次给的输出预算（关思考后正文约 300–600 token）；被截断再换更大的重试一次（T-0693） */
+export const 首次预算 = 3_000;
+export const 重试预算 = 8_000;
 export const 没听清话 = "没听清录音里说了什么，请自己写主题和要点";
 
 export const 段名 = { 好: "做得好的", 改: "要改进的", 下一步: "下一步建议", 回应: "对方的回应 / 达成的共识" } as const;
@@ -93,10 +96,23 @@ export function 认整理结果(j: unknown, 四段: boolean): 整理结果 {
 export async function AI整理(转写: string, 说话人数: number | null, 切段了: boolean): Promise<整理结果 & { 调了: boolean }> {
   if (正文字数(转写) < 最少可总结字数) return { 可总结: false, 调了: false };
   const 四段 = 要第四段(说话人数, 切段了);
-  const { chatJSON, JSON格式不对 } = await import("@/lib/llm");
+  const { chatJSON, JSON格式不对, 是被截断 } = await import("@/lib/llm");
   let j: unknown;
+  /*
+    T-0693（12-21）：关思考 + 预算给足。输出其实只有主题 + 三段要点（约 300–600 token），但 deepseek-v4.1-flash 默认先思考，
+    思维链和正文共用 max_tokens：c2 上 6 分 51 秒（转写约 3500 字、输入约 2800 token）那条，2000 被吃光、降级重试加到 4500 又被吃光，
+    两次都 finish_reason=length，员工看到「请缩短内容」。关掉思考后同样输入实测输出约 300 token；预算 3000 留足 10 倍。
+    万一还被截断（网关不认关思考、模型啰嗦）：换 8000 再来一次，再不行才报错。
+  */
+  const 调 = (maxTokens: number) => chatJSON(整理提示词(转写, 四段), { feature: "other", timeoutMs: 120_000, maxTokens, temperature: 0.2, thinking: false });
   try {
-    j = await chatJSON(整理提示词(转写, 四段), { feature: "other", timeoutMs: 120_000, maxTokens: 2_000, temperature: 0.2 });
+    try {
+      j = await 调(首次预算);
+    } catch (e) {
+      if (!是被截断(e)) throw e;
+      console.warn(`[录音整理] 回答被 ${首次预算} token 截断，换 ${重试预算} 再来一次`);
+      j = await 调(重试预算);
+    }
   } catch (e) {
     // 模型回了、但不是 JSON：算调过（记用量），话照「格式不对」给人看
     if (e instanceof Error && e.message === JSON格式不对) throw new 回的不对错();
