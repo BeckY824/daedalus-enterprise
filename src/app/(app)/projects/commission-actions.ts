@@ -134,8 +134,8 @@ export async function 改按人提成比例(input: 按人提成提交) {
       const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRatesByUser",
-        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} 底价 ${单设话(x.前, "底价比例")} → ${单设话(x.后, "底价比例")}，溢价 ${单设话(x.前, "溢价比例")} → ${单设话(x.后, "溢价比例")}${口径话(x.前) !== 口径话(x.后) || (x.前?.结算金额比例 ?? null) !== (x.后?.结算金额比例 ?? null) ? `，结算口径 ${口径话(x.前)} → ${口径话(x.后)}，结算金额比例 ${金额比例话(x.前)} → ${金额比例话(x.后)}` : ""}`).join("；")}`,
-        detail: { 改了: r.改了 },
+        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} 底价 ${单设话(x.前, "底价比例")} → ${单设话(x.后, "底价比例")}，溢价 ${单设话(x.前, "溢价比例")} → ${单设话(x.后, "溢价比例")}${口径话(x.前) !== 口径话(x.后) || (x.前?.结算金额比例 ?? null) !== (x.后?.结算金额比例 ?? null) ? `，结算口径 ${口径话(x.前)} → ${口径话(x.后)}，结算金额比例 ${金额比例话(x.前)} → ${金额比例话(x.后)}` : ""}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
+        detail: { 改了: r.改了, ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
       });
       revalidatePath("/settings");
       revalidatePath("/projects", "layout");
