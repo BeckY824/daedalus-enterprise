@@ -1017,8 +1017,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
-/** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
 export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）
+
+/** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
 function listCustomers(data: unknown): 提到的客户[] {
   const rows: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { customers?: unknown }).customers) ? (data as { customers: unknown[] }).customers : [];
   const out: 提到的客户[] = [];

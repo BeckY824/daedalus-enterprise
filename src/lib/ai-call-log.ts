@@ -8,7 +8,7 @@
  *
  * 结果标记（T-0651）：每行还带 结果（成功 / 截断 / 超时 / 上游5xx / 429 / 上游4xx / 连不上 / 中断 / 本地出错）、finish_reason、耗时ms；
  * 失败的调用（没拿到回包）也记一行，token 记 0。runAgent 整轮抛错再补一行「本地出错」（整轮: true，带错误类型，不带栈和内容），
- * 统计「调用数」时整轮行不算调用。老行没有 结果，按成功算。人点停（AbortError）不算失败，不记。
+ * 统计「调用数」时整轮行不算调用。老行没有 结果，按成功算。人点停（AbortError）不算失败：没写出字不记，已写出字的记「人停」（汇总不算失败）。
  *
  * 实数还是估：回包 usage 里有 prompt / completion token 就是实数；没有（流式没要 usage、中转站不回）就按字符估（1 token ≈ 2 字符，
  * 同点数计量的兜底口径）并标「估」。不开计量授权，也不为了拿 usage 去改请求体。
@@ -40,7 +40,13 @@ const 起点表 = new WeakMap<object, number>();
 const 模型表 = new WeakMap<object, string>();
 const 结束原因表 = new WeakMap<object, string>();
 const 流状态表 = new WeakMap<object, { finishReason?: string }>();
-const 结局表 = new WeakMap<object, "超时" | "中断">();
+const 结局表 = new WeakMap<object, "超时" | "中断" | "人停">();
+/** 调用层已经记过这次失败的错误对象（llm.ts 改抛成不带 status 的「连不上 / 中断」时标上），整轮失败也记 认它，不再补一行 */
+const 已记表 = new WeakSet<object>();
+export function 标已记<E>(e: E): E {
+  try { if (e && typeof e === "object") 已记表.add(e); } catch { /* 标不上只是可能多记一行整轮 */ }
+  return e;
+}
 export function 记输入字符(res: object, 字符数: number, 起ms?: number, 模型?: string): void {
   try {
     输入字符表.set(res, 字符数);
@@ -51,7 +57,7 @@ export function 记输入字符(res: object, 字符数: number, 起ms?: number, 
   }
 }
 
-export type 结果 = "成功" | "截断" | "超时" | "上游5xx" | "429" | "上游4xx" | "连不上" | "中断" | "本地出错";
+export type 结果 = "成功" | "截断" | "超时" | "上游5xx" | "429" | "上游4xx" | "连不上" | "中断" | "人停" | "本地出错";
 
 export type 调用记录 = {
   功能: string;
@@ -114,7 +120,7 @@ export function 记流中断(res: object, e: unknown, 已写字符: number, 功�
     const 停 = e instanceof Error && e.name === "AbortError";
     const 超 = e instanceof Error && e.name === "TimeoutError";
     const 截 = 流状态表.get(res)?.finishReason === "length";
-    结局表.set(res, 超 ? "超时" : "中断");
+    结局表.set(res, 超 ? "超时" : 停 ? "人停" : "中断"); // 人点停不是失败：单记「人停」，汇总不算失败
     if (截 && !超) 结束原因表.set(res, "length");
     if (停 && 已写字符 === 0) return;
     if (!超 && 已写字符 > 0) return; // llm.ts 原来的那行会记
@@ -128,9 +134,9 @@ export function 记流中断(res: object, e: unknown, 已写字符: number, 功�
  * @param 结束原因 回包里的 finish_reason（length = 截断）；不传就取挂在 res 上的（读回JSON / 流状态挂的）
  */
 export function 记调用(res: object | undefined, usage: unknown, 输出字符: number, 模型: string, 功能兜底?: string, 输入字符覆盖?: number, 结束原因?: string | null): void {
-  模型 = (res && 模型表.get(res)) || 模型;
-  结束原因 = 结束原因 ?? (res ? 结束原因表.get(res) ?? 流状态表.get(res)?.finishReason : undefined);
   try {
+    模型 = (res && 模型表.get(res)) || 模型;
+    结束原因 = 结束原因 ?? (res ? 结束原因表.get(res) ?? 流状态表.get(res)?.finishReason : undefined);
     if (process.env.MULTI_TENANT === "1") return; // 托管版的账在网关那边（tenant/ai-cost），这里不记
     const ctx = 存.getStore();
     const 输入字符 = 输入字符覆盖 ?? (res ? 输入字符表.get(res) ?? 0 : 0);
@@ -179,7 +185,7 @@ export function 整轮失败也记<F extends (input: any, ...rest: any[]) => Pro
       return await fn(input, ...rest);
     } catch (e) {
       try {
-        const 已记 = e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || (e as { 超时?: unknown }).超时 === true || typeof (e as { status?: unknown }).status === "number");
+        const 已记 = e instanceof Error && (e.name === "AbortError" || e.name === "TimeoutError" || (e as { 超时?: unknown }).超时 === true || 已记表.has(e) || typeof (e as { status?: unknown }).status === "number");
         const 停了 = (rest[0] as { signal?: AbortSignal } | undefined)?.signal?.aborted === true;
         if (!已记 && !停了 && process.env.MULTI_TENANT !== "1") {
           const ctx = 存.getStore();

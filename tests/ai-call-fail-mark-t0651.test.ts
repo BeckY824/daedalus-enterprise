@@ -8,7 +8,7 @@
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 等记完, 在用量里, 记输入字符, 记调用, 记调用失败 } from "@/lib/ai-call-log";
+import { 等记完, 在用量里, 记输入字符, 记调用, 记调用失败, 整轮失败也记 } from "@/lib/ai-call-log";
 import { chatMessagesJSON, chatTextStream, chatTools } from "@/lib/llm";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 汇总调用明细, 汇总结果, 打印结果 } from "@/lib/ai-call-report-core";
@@ -152,6 +152,43 @@ describe("runAgent 整轮本地抛错（T-0695）补一行 本地出错", () => 
     expect(们[0]).toMatchObject({ userId: u.id, entityId: "agent", d: { 结果: "本地出错", 错误类型: "TypeError", 整轮: true, 输入: 0, 输出: 0 } });
     const 文 = JSON.stringify(们[0].d);
     expect(文).not.toMatch(/王五|projectMode|at /); // 没有 message、没有栈、没有问题原文
+  });
+
+  it("整轮因网络错（fetch 一律抛 TypeError，llm.ts 改抛无 status 的「连不上」）：调用层已记「连不上」，不再补整轮行", async () => {
+    装(() => { throw new TypeError("fetch failed"); });
+    const { runAgent } = await import("@/lib/agent/run");
+    const u = await prisma.user.create({ data: { id: "qa-0651d", email: "qa0651d@example.invalid", name: "QD", password: "unused", role: "SALES" } });
+    await expect(runAgent({ question: "查一下", user: { id: u.id, name: "QD" }, b: DEFAULT_BUSINESS })).rejects.toThrow(/连不上/);
+    const 们 = await 明细们();
+    expect(们.filter((r) => r.d.整轮)).toHaveLength(0);
+    expect(们.filter((r) => r.d.结果 === "连不上").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("流读断（非超时、没人停）：抛「回答写到一半断了」，调用层已记「中断」，整轮不再补", async () => {
+    装(() => new Response(new ReadableStream({
+      start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "写到" }, finish_reason: null }] })}\n\n`)); },
+      pull() { throw new TypeError("terminated"); },
+    }), { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const 包 = 整轮失败也记(async (_入: unknown) => chatTextStream([{ role: "user", content: "x" }], { feature: "ask" }, () => {}), "agent");
+    await expect(包({ user: { id: "system", name: "系统" } })).rejects.toThrow(/断了/);
+    const 们 = await 明细们();
+    expect(们.filter((r) => r.d.整轮)).toHaveLength(0);
+    expect(们.filter((r) => r.d.结果 === "中断").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("人点停且已写出字：该行结果不是「中断」（人停不算失败），汇总里也不进失败", async () => {
+    装(() => new Response(new ReadableStream({
+      start(c) {
+        c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "第一段" }, finish_reason: null }] })}\n\n`));
+        c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "第二段" }, finish_reason: null }] })}\n\n`));
+      },
+      pull() { throw new DOMException("aborted", "AbortError"); },
+    }), { status: 200, headers: { "content-type": "text/event-stream" } }));
+    await expect(chatTextStream([{ role: "user", content: "x" }], { feature: "ask" }, () => {})).rejects.toMatchObject({ name: "AbortError" });
+    const 们 = await 明细们();
+    expect(们).toHaveLength(1);
+    expect(们[0].d.结果).not.toBe("中断");
+    expect(们[0].d.结果).toBe("人停");
   });
 
   it("整轮因人点停（signal 已中止）抛错：不补记", async () => {

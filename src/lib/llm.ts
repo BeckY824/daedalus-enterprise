@@ -17,9 +17,8 @@ import { 记托管版一次 } from "./tenant/ai-cost";
 import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
-import { 记调用失败, 记结束原因, 记流状态, 记流中断 } from "./ai-call-log";
+import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记 } from "./ai-call-log";
 import type { AI功能 } from "./ai-features";
-import { 记调用, 记输入字符 } from "./ai-call-log";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
@@ -265,7 +264,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     // 超时、人点了停：原样抛，调用方按 name 认（TimeoutError / AbortError）
     if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
     // 断网时 fetch 抛的是一句英文「fetch failed」，原来直接摆到界面上（2026-10-02 排查 AI B1）
-    throw new Error("连不上 AI 服务，检查一下网络再试");
+    throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
   }
   /*
     502 / 503 / 504：中转站或网关临时出错，原样重发一次（第二轮 AI）。原来 agent 碰到它会退回 JSON 协议「碰巧」救回来，
@@ -277,8 +276,9 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     try {
       res = await 发(还剩());
     } catch (e) {
+      记调用失败(e, 模型, opts.feature, 起);
       if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-      throw new Error("连不上 AI 服务，检查一下网络再试");
+      throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
     }
   }
   // 中转站不认 stream_options：记下并去掉参数重发一次（回包没 usage 的情况由 记模型用量 按字符兜底）
@@ -291,8 +291,9 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
       try {
         res = await 发(还剩());
       } catch (e) {
+        记调用失败(e, 模型, opts.feature, 起);
         if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-        throw new Error("连不上 AI 服务，检查一下网络再试");
+        throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
       }
     }
   }
@@ -519,7 +520,7 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
       记调用(res, undefined, state.text.length, opts.model ?? cfg.model, opts.feature);
     }
     if (e instanceof Error && e.name === "AbortError") throw e;
-    throw new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试");
+    throw 标已记(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
   } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
 
 }
