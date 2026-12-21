@@ -267,6 +267,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project/other-fee-migrate.ts": "不改：迁移空跑只为算迁后可开票金额会不会变，读合同金额按开票口径，不做展示或合计（T-0499）",
     "src/lib/project/fee-impact.ts": "不改：改算法前算影响个数，按合同金额走同一个 可开票金额()（开票口径，不是展示金额）",
     "src/lib/project/invoice-closed.ts": "不改：财务管理关着时可开票金额由服务端按旧算式给，开票口径（1217A-211）",
     "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
