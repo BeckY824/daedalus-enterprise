@@ -20,9 +20,7 @@ import type { 组织 } from "../enterprise/org-core";
 import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只看的人, 只看某人话, type 谁 } from "../enterprise/permissions";
 import { 是交付 } from "./stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";
-import { 不是同号留痕 } from "../enterprise/same-number-mark";
-import { 本套名, 字典of } from "./nodes";
-import { 在推项目条件 } from "./active";
+import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
@@ -84,22 +82,26 @@ export async function 售后客户(customerId: string, tx?: Prisma.TransactionCl
 export type 可记项目 = { id: string; name: string; 阶段?: string; 建?: number };
 
 /** 排最近在跟只读沟通，客户端或事务里的都行（事务里调要传 tx，同 售后客户） */
-type 读沟通的库 = Pick<Prisma.TransactionClient, "followUp">;
+type 读沟通的库 = Pick<Prisma.TransactionClient, "$queryRawUnsafe">;
 
 /**
- * 每个项目「最近在跟」的时间（毫秒）：该项目上最近一条沟通的发生时间。
+ * 每个项目「最近在跟」的时间（毫秒）：该项目上最近一条沟通的发生时间。一句 SQL 按项目取 MAX（候选再多也只查一次）。
  * 不算沟通的：待办 / 提醒、已删、同号再次录入的系统留痕、发生时间在「现在」之后的（还没发生）；项目上没有这样的沟通就不在结果里（排序时退回项目更新时间）
  */
 export async function 最近在跟们(项目ids: string[], 现在: Date, db: 读沟通的库 = prisma): Promise<Map<string, number>> {
   const 出 = new Map<string, number>();
-  await Promise.all(项目ids.map(async (projectId) => {
-    const f = await 看全部(() => db.followUp.findFirst({
-      where: { deletedAt: null, type: { notIn: ["TASK", "REMIND"] }, occurredAt: { lte: 现在 }, projectNode: { projectId }, ...不是同号留痕 },
-      orderBy: { occurredAt: "desc" },
-      select: { occurredAt: true },
-    }));
-    if (f) 出.set(projectId, f.occurredAt.getTime());
-  }));
+  if (!项目ids.length) return 出;
+  const 行们 = await 看全部(() => db.$queryRawUnsafe<{ pid: string; at: unknown }[]>(
+    `SELECT fp."projectId" AS pid, MAX(f."occurredAt") AS at FROM "FollowUpProject" fp JOIN "FollowUp" f ON f.id = fp."followUpId"
+      WHERE fp."projectId" IN (${项目ids.map(() => "?").join(", ")}) AND f."deletedAt" IS NULL AND f."type" NOT IN ('TASK', 'REMIND') AND f."occurredAt" <= ? AND ${不是同号留痕SQL("f")}
+      GROUP BY fp."projectId"`,
+    ...项目ids, 现在.getTime(),
+  ));
+  for (const r of 行们) {
+    // SQLite 里时间存成毫秒整数（极少数老行是字符串），两种都认
+    const t = typeof r.at === "number" || typeof r.at === "bigint" ? Number(r.at) : Date.parse(String(r.at));
+    if (!Number.isNaN(t)) 出.set(r.pid, t);
+  }
   return 出;
 }
 
