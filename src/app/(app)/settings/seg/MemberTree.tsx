@@ -209,6 +209,8 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
   // 登记未保存：设置页离开提示（单 2）认这个键
   useDirtyMark("seg-member-drawer", 几项);
   const 别人 = 组织.成员.filter((x) => x.id !== 行.id).map((x) => ({ value: x.id, label: x.name }));
+  // 只看某人的目标已停用（T-0676）：设置照留，选项里补一项「（已停用）」，不显示成编号；新选只给在职的（服务端 设只看某人 同样拦）
+  const 只看选项 = [...别人, ...(组织.只看某人停用 ?? []).filter((u) => u.id === 草.onlySee).map((u) => ({ value: u.id, label: `${u.name}（已停用）` }))];
   const 禁 = !能动 || 存着;
 
   const 收尾 = async (): Promise<string | null> => {
@@ -293,7 +295,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
             <Select data-set-id="org.member.dotted" aria-label={`${行.name} 的虚线上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.dottedManagerId} onChange={(v) => set草({ ...草, dottedManagerId: v ?? null })} options={别人} />
           </label>
           <label>只看某人（只看他建的、负责的；设了的人不能当别人的直属上级）
-            <Select data-set-id="org.member.only_see" aria-label={`${行.name} 只看某人`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没设" value={草.onlySee} onChange={(v) => set草({ ...草, onlySee: v ?? null })} options={别人} />
+            <Select data-set-id="org.member.only_see" aria-label={`${行.name} 只看某人`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没设" value={草.onlySee} onChange={(v) => set草({ ...草, onlySee: v ?? null })} options={只看选项} />
           </label>
         </div>
       )}
