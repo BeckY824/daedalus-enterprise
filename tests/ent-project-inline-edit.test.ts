@@ -95,7 +95,7 @@ describe("编辑项目：只交一格", () => {
     await prisma.project.update({ where: { id: 项目 }, data: { contractAmount: 1000, otherFee: 20 } });
     expect((await 编辑项目(项目, 钱格改动("其他费用", { 数: 25, 币: "USD" }))).ok).toBe(true);
     await 写能力开关("finance-mgmt", true);
-    await setSetting("feeOtherMigrated", { 批次: "编造批次", 字段Id: "feeother_x", 时刻: "2026-01-01T00:00:00.000Z" });
+    await setSetting("feeOtherMigrated", { 批次: "编造批次", 字段Id: "feeother_x", 时刻: "2000-01-01T00:00:00.000Z" });
     invalidateSettingsCache();
     try {
       expect(await 编辑项目(项目, 钱格改动("其他费用", { 数: 30, 币: "USD" }))).toEqual({ ok: false, error: 其他费用已迁出话 });
