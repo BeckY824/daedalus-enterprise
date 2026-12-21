@@ -84,6 +84,7 @@ const 项新位置: ReadonlyArray<[string, { 组: string; 新段: string }]> = [
   ["org.switch.attach_usage", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.onboarding_guide", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.dedup_trace_card", { 组: "people", 新段: "成员与部门" }],
+  ["org.switch.stop_clock", { 组: "people", 新段: "成员与部门" }],
   ["org.switch.receive_calendar", { 组: "people", 新段: "成员与部门" }],
   ["org.sync", { 组: "people", 新段: "飞书通讯录与推送" }],
   ["org.feishu_push", { 组: "people", 新段: "飞书通讯录与推送" }],

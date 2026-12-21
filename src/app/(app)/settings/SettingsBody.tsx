@@ -289,7 +289,7 @@ export default async function SettingsBody() {
     org ? 读统计起算日() : undefined,
   ]);
   const 功能开关 = org && 可改 && 粘贴现
-    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, ...粘贴现.值 }
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, stop_clock: await 停表开着(), ...粘贴现.值 }
     : null;
   const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
