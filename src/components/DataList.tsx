@@ -44,7 +44,11 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 /** 手机宽卡片里一格从哪来：写列键（用那一列的 render）或直接给函数；列键找不到的格不画，函数返回空的画「—」 */
 type 卡格<T> = string | ((r: T) => ReactNode);
 /** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
-export type 手机卡<T> = { 名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T> };
+export type 手机卡<T> = {
+  名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T>;
+  /** 给了（且表格有 批量）：手机宽能按「选择」进入勾选，底部条摆这里给的按钮。勾选、跨页全选和电脑宽是同一份；清空 = 清掉并退出勾选。不给 = 手机上看不到任何批量入口 */
+  批量?: (选中: string[], 清空: () => void, 选中行: T[]) => ReactNode;
+};
 export type 列<T> = ColumnType<T> & {
   /** 列设置里显示的名字。不写时从 title 里取文字（JSX 取 children），取不到退回 key（见 lib/col-label） */
   列名?: string;
@@ -112,7 +116,7 @@ type Props<T> = {
   /** 点行不去别的页、在这儿做点事（比如打开编辑框）。行链接给了空串的行也走它 */
   行点击?: (r: T) => void;
   横向?: number;
-  /** 给了：手机宽（< 768）不画横滚表格，改画一行一张的轻卡片（表格只藏不卸，分页条、空态照旧）。勾选、批量在手机卡片上不摆 */
+  /** 给了：手机宽（< 768）不画横滚表格，改画一行一张的轻卡片（表格只藏不卸，分页条、空态照旧）。勾选、批量只在写了 手机卡.批量 时摆 */
   手机卡?: 手机卡<T>;
   /**
    * 横滚停在最左时，表头字别被右边钉住的操作列和它左边的渐隐压成半截（设计语言 C-A2 · C-新6）：给了列键，
@@ -565,6 +569,15 @@ export default function DataList<T extends { id: string }>({
   const 卡行 = 手机 && 手机卡 && !加载中 && 行.length > 0
     ? (分页 === false || 分页 ? 行 : 行.slice((本地页.当前 - 1) * 本地页.每页, 本地页.当前 * 本地页.每页))
     : null;
+  /* 手机卡片的勾选：平时不摆（点卡进详情），按「选择」才进；带着勾选进来的（回来还原、横屏转竖屏）直接是勾选态 */
+  const [卡选, set卡选] = useState(false);
+  const 能卡选 = 手机 && !!手机卡?.批量 && !!批量 && 替表格 === undefined;
+  const 卡选中 = 能卡选 && (卡选 || 选中.length > 0);
+  const 卡可勾 = (卡行 ?? []).filter((r) => !不可勾?.(r)).map((r) => r.id);
+  const 卡全勾 = 卡可勾.length > 0 && 卡可勾.every((id) => 选中.includes(id));
+  const 切卡 = (id: string) => { set卡选(true); set选中(选中.includes(id) ? 选中.filter((x) => x !== id) : [...选中, id]); };
+  const 切本页 = () => { set卡选(true); set选中(卡全勾 ? 选中.filter((id) => !卡可勾.includes(id)) : [...选中, ...卡可勾.filter((id) => !选中.includes(id))]); };
+  const 退卡选 = () => { set选中([]); set卡选(false); };
   /** 补宽列多给的宽（见 补宽列）；量的时候要减掉它才是「不补时」的位置。没给补宽列、手机宽时不算 */
   const [量得补宽, set补宽] = useState(0);
   const 补宽 = 补宽列 && !手机 ? 量得补宽 : 0;
@@ -732,7 +745,7 @@ export default function DataList<T extends { id: string }>({
 
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
-      {批量 && !浮起操作条 && 选中.length > 0 && (
+      {批量 && !浮起操作条 && !能卡选 && 选中.length > 0 && (
         <div className="list-sel">
           <b>已选 {选中.length} 条</b>
           {批量(选中, () => set选中([]), 选中行)}
@@ -762,28 +775,34 @@ export default function DataList<T extends { id: string }>({
       )}
 
       {/* 手机宽（轻卡片、表头隐藏）的排序入口：和表头同一组列、同一份 sort 参数、同一个三态循环（lib/sort-cycle）；电脑宽不出现 */}
-      {手机 && 手机卡 && 排序 && 可排的列.length > 0 && 行.length > 0 && (() => {
+      {手机 && 手机卡 && 行.length > 0 && (能卡选 || (排序 && 可排的列.length > 0)) && (() => {
         const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
         const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
         const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
         return (
           <div className="dl-sort-bar">
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: 可排的列.map((c) => ({
-                  key: 列键(c),
-                  label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
-                })),
-                selectedKeys: 亮 ? [列键(亮)] : [],
-                onClick: ({ key }) => {
-                  const c = 可排的列.find((x) => 列键(x) === key);
-                  if (c) 排序(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
-                },
-              }}
-            >
-              <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
-            </Dropdown>
+            {卡选中 && <Button size="small" className="dl-pick-all" disabled={!卡可勾.length} onClick={切本页}>{卡全勾 ? "取消全选" : "全选本页"}</Button>}
+            {排序 && 可排的列.length > 0 && (
+              <Dropdown
+                trigger={["click"]}
+                menu={{
+                  items: 可排的列.map((c) => ({
+                    key: 列键(c),
+                    label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
+                  })),
+                  selectedKeys: 亮 ? [列键(亮)] : [],
+                  onClick: ({ key }) => {
+                    const c = 可排的列.find((x) => 列键(x) === key);
+                    if (c) 排序!(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+                  },
+                }}
+              >
+                <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+              </Dropdown>
+            )}
+            {能卡选 && (
+              <Button size="small" autoInsertSpace={false} onClick={() => (卡选中 ? 退卡选() : set卡选(true))}>{卡选中 ? "取消" : "选择"}</Button>
+            )}
           </div>
         );
       })()}
@@ -805,6 +824,38 @@ export default function DataList<T extends { id: string }>({
             const 链 = 行链接?.(r);
             const 能点 = !(链 === "" && !行点击) && !!(行链接 || 行点击);
             const 展开格 = 展开?.expandedRowKeys?.includes(r.id) ? 展开.expandedRowRender?.(r, 0, 0, true) : null;
+            const 勾中 = 卡选中 && 选中.includes(r.id);
+            const 禁 = 卡选中 && !!不可勾?.(r);
+            const 内容 = (
+              <>
+                <div className="dl-card-top">
+                  <span className="dl-card-name">{值(手机卡.名)}</span>
+                  {手机卡.节点 !== undefined && <span className="dl-card-node">{格(手机卡.节点, 0) ?? null}</span>}
+                  {!卡选中 && 手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
+                </div>
+                <div className="dl-card-meta">
+                  {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
+                  {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
+                </div>
+                {展开格 && <div className="dl-card-sub">{展开格}</div>}
+              </>
+            );
+            /* 勾选态：整张卡就是一个勾选框，里面的链接、按钮一律不可点（inert），点哪儿都是勾 / 取消 */
+            if (卡选中) return (
+              <li key={r.id} data-row-key={r.id} className={["dl-card", 禁 ? "" : "dl-card-click", 勾中 ? "dl-card-on" : ""].filter(Boolean).join(" ")}
+                role="checkbox" aria-checked={勾中} aria-disabled={禁 || undefined} aria-label={行名(r) ? `选中 ${行名(r)}` : "选中这一行"} tabIndex={禁 ? -1 : 0}
+                onClick={() => { if (!禁) 切卡(r.id); }}
+                onKeyDown={(e) => {
+                  if (禁 || (e.key !== " " && e.key !== "Enter")) return;
+                  e.preventDefault();
+                  切卡(r.id);
+                }}>
+                <div className="dl-card-pick" inert>
+                  <Checkbox checked={勾中} disabled={禁} />
+                  <div className="dl-card-body">{内容}</div>
+                </div>
+              </li>
+            );
             return (
               <li key={r.id} data-row-key={r.id} className={["dl-card", 能点 ? "dl-card-click" : "", 新来的.includes(r.id) || 亮?.includes(r.id) ? "row-fresh" : ""].filter(Boolean).join(" ")}
                 role={能点 ? "link" : undefined} tabIndex={能点 ? 0 : undefined}
@@ -817,16 +868,7 @@ export default function DataList<T extends { id: string }>({
                   if (!e.currentTarget.contains(e.target as Node)) return;
                   if (链) { set去的行(r.id); 去页.push(链); } else 行点击?.(r);
                 } : undefined}>
-                <div className="dl-card-top">
-                  <span className="dl-card-name">{值(手机卡.名)}</span>
-                  {手机卡.节点 !== undefined && <span className="dl-card-node">{格(手机卡.节点, 0) ?? null}</span>}
-                  {手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
-                </div>
-                <div className="dl-card-meta">
-                  {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
-                  {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
-                </div>
-                {展开格 && <div className="dl-card-sub">{展开格}</div>}
+                {内容}
               </li>
             );
           })}
@@ -916,11 +958,11 @@ export default function DataList<T extends { id: string }>({
                 }
         }
       />
-      {批量 && 浮起操作条 && 选中.length > 0 && (
-        <div className="list-sel list-sel-float" role="toolbar" aria-label="批量操作">
+      {批量 && (浮起操作条 || 能卡选) && 选中.length > 0 && (
+        <div className={能卡选 ? "list-sel list-sel-float list-sel-cards" : "list-sel list-sel-float"} role="toolbar" aria-label="批量操作">
           {/* 数字换了就换 key：重放一下跳动（.list-sel-n） */}
           <b><span key={选中.length} className="list-sel-n">{选中.length}</span> 位已选</b>
-          {批量(选中, () => set选中([]), 选中行)}
+          {能卡选 ? 手机卡!.批量!(选中, 退卡选, 选中行) : 批量(选中, () => set选中([]), 选中行)}
           <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={() => set选中([])}>
             ×
           </button>

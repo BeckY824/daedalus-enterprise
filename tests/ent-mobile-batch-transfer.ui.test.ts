@@ -1,0 +1,196 @@
+/**
+ * T-0736（E-1412-03）：手机宽（≤767）客户列表能进入勾选、选多位、批量转让、取消。
+ * 走的是电脑端同一个批量转让框、同一个服务端动作、同一套「能不能转」判定；不能批量的人手机上看不到任何入口。
+ */
+import { 补全动作桩 } from "./helpers/action-stubs";
+import { 读全局样式 } from "./css-read";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+
+let browser: Browser, 列表包: string;
+const 桩: Plugin = { name: "mobile-batch", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
+  stub(/projects\/new\/AttachEntry$/, "export default function A(){return null}");
+  const 空跑 = "async()=>({ok:true})";
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(u){window.__push=u},replace(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
+  stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
+  stub(/^\.\/ImportDrawer$/, "export default function D(){return null}");
+  stub(/follow-ups\/plans\/PlansDrawer$/, "export default function P(){return null}");
+  stub(/^\.\/export-client$/, "export const 完整导出=async()=>({ok:true});");
+  stub(/^\.\/pool-actions$/, `const f=${空跑};export const 放进公海=async(ids,因)=>{(window.__调??=[]).push(['放',ids,因]);return{ok:true,updated:ids.length,unchanged:0}},领取=f,分配公海=f,撤销公海=f,退回原因选项=async()=>['联系不上','预算不足','其他'];`);
+  stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
+  stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
+  stub(/^\.\/form-data-action$/, 补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取客户页表单料=async()=>({channels:[],建档:null});", "async()=>null"));
+  stub(/projects\/new\/ProjectWizard$/, "export function 建档弹窗(){return null}");
+  stub(/projects\/NewProjectFlow$/, "export default function F(){return null}");
+  stub(/^\.\.\/channels\/actions$/, `export const saveChannel=${空跑};`);
+  stub(/^\.\/handover-actions$/, `
+    const 记=(k)=>async(id)=>{(window.__调??=[]).push([k,id]);return window.__交接回??{ok:true,客户:3}};
+    export const 确认交接=记('确认'),拒收交接=记('拒收'),撤回交接=记('撤回'),改接手人=记('改');`);
+  stub(/^(\.\/|\.\.\/)actions$/, `const f=${空跑};
+    const 名='某某超长贸易进出口有限公司'.repeat(6);
+    export const saveCustomer=f,checkDuplicate=async()=>null,推荐人候选=async()=>[],patchCustomer=f,bulkFollowStatus=f,撤销改负责人=f,saveChannel=f,供应商候选=async()=>[];
+    export const assignSalesOwner=async(ids,to,因)=>{(window.__调??=[]).push(['转',ids,to,因]);return window.__转回??{ok:true,updated:ids.length,unchanged:0,原值:ids.map(id=>({id,值:'me'}))}};
+    export const 取全部客户ids=async(条件)=>{(window.__调??=[]).push(['全',条件]);return window.__全回??{ok:true,ids:[],只读:0}};
+    export const deleteCustomers=async(ids)=>{(window.__调??=[]).push(['删',ids]);return window.__删回??{ok:true,deleted:ids.length}};
+    export const 删除前清点=async()=>({跟进:6,计划和待办:0,签约:0,签约金额:[],联系人:2,线索:0,进回收站:true,项目:1});
+    export const 客户删除预检=async()=>({ok:true});
+    export const 转走项目预览of=async(ids,to)=>({项目数:1,项目:[{name:'VR 乐园二期'+名,客户:名,负责人:null}],...(window.__要确认===undefined?{}:{要确认:typeof window.__要确认==='function'?window.__要确认(to):window.__要确认})});`);
+  b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+
+
+const 打包 = async (contents: string) => (await build({ stdin: { contents, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [桩], logLevel: "silent" })).outputFiles[0].text;
+beforeAll(async () => {
+  列表包 = await 打包(`
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
+    import CustomersView from '@/app/(app)/customers/CustomersView';
+    const root=createRoot(document.getElementById('root'));
+    const users=[{id:'me',name:'小王',email:'s1',role:'SALES',active:true},{id:'u2',name:'小张',email:'s2',role:'SALES',active:true}];
+    const 行=(id,名)=>({id,name:名,phone:'1380000000'+id.slice(1),school:null,grade:null,major:null,followStatus:'待跟进',decisionStatus:'了解中',salesOwnerId:'me',salesOwnerName:'小王',createdAt:'2026-10-01T00:00:00.000Z',updatedAt:'2026-10-01T00:00:00.000Z',lastFollowAt:null,signedAmount:0,referrerCustomerId:null,referrerName:null,channelId:null,channelName:null,expectedSignAt:null,remark:null});
+    const 长='某某超长贸易进出口有限公司'.repeat(6);
+    const 页行=[[行('c1',长),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
+    // 参：{页:1|2, 总:60, 词:筛选关键词}
+    window.__render=(参)=>root.render(<div className='has-bottom-nav'><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
+    </我Provider></BusinessProvider></App></ConfigProvider></div>);
+  `);
+  browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+type 参 = { 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[] };
+async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}) {
+  const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
+  const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
+  await page.route("http://mobile-batch.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root' style='padding:0 12px'></div>" }));
+  await page.goto("http://mobile-batch.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
+  await page.evaluate(([参, 设]) => { for (const [k, v] of Object.entries(设)) Reflect.set(window, k, v); (window as unknown as { __render: (x: unknown) => void }).__render(参); }, [参, 设] as const);
+  await page.locator(width < 768 ? ".dl-card" : "tr.ant-table-row").first().waitFor();
+  return { page, errors };
+}
+const 重画 = (page: Page, 参: 参) => page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render(x), 参);
+const 调 = (page: Page) => page.evaluate(() => (window as unknown as { __调?: unknown[][] }).__调 ?? []);
+const 去过 = (page: Page) => page.evaluate(() => (window as unknown as { __push?: string }).__push ?? null);
+const 卡 = (page: Page, id: string) => page.locator(`.dl-card[data-row-key="${id}"]`);
+// 按屏幕坐标点（和手指一样）：勾选态里卡内容不接点击，落点归整张卡
+const 点处 = async (page: Page, id: string, 哪: string) => {
+  const b = (await 卡(page, id).locator(哪).boundingBox())!;
+  await page.mouse.click(b.x + 4, b.y + b.height / 2);
+};
+const 点卡 = (page: Page, id: string) => 点处(page, id, ".dl-card-meta");
+const 进勾选 = (page: Page) => page.getByRole("button", { name: "选择", exact: true }).click();
+const 批量条 = (page: Page) => page.locator(".list-sel");
+const 不横溢 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
+  && [...document.querySelectorAll(".dl-card, .dl-sort-bar, .list-sel, .list-xsel")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+
+it("390：进入勾选、点卡即选、看到已选几位、转让给同事交的就是选中的那几位；完了回到点卡进详情", async () => {
+  const { page, errors } = await 开(390);
+  try {
+    expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+    await 进勾选(page);
+    expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(3);
+    // 长名字那张：点名字也是勾选，不进详情
+    await 点处(page, "c1", ".dl-card-name");
+    await 点卡(page, "c2");
+    expect(await 去过(page)).toBeNull();
+    expect(await 卡(page, "c1").getAttribute("aria-checked")).toBe("true");
+    expect(await 批量条(page).innerText()).toContain("2 位已选");
+    expect(await 不横溢(page)).toBe(true);
+    // 手机上只摆「转让给同事」
+    for (const 钮 of [/删除/, /退回公海/, /放回公海/]) expect(await 批量条(page).getByRole("button", { name: 钮 }).count()).toBe(0);
+    await 批量条(page).getByRole("button", { name: /转让给同事$/ }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.getByRole("combobox", { name: "转给谁" }).click();
+    await page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "小张" }).click();
+    await 框.getByRole("button", { name: "转给小张" }).click();
+    await expect.poll(async () => (await 调(page)).find((x) => x[0] === "转")?.slice(1, 3)).toEqual([["c1", "c2"], "u2"]);
+    await expect.poll(() => page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+    expect(await 批量条(page).count()).toBe(0);
+    await 框.waitFor({ state: "hidden" }); // 框收起的动画里遮罩还挡着点击
+    await 点卡(page, "c3");
+    expect(await 去过(page)).toBe("/customers/c3");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：取消退出并清空；键盘空格能勾；条抬到底栏上面、右边让出悬浮球", async () => {
+  const { page, errors } = await 开(390);
+  try {
+    await 进勾选(page);
+    await 卡(page, "c2").focus();
+    await page.keyboard.press("Space");
+    expect(await 批量条(page).innerText()).toContain("1 位已选");
+    const 位 = await 批量条(page).evaluate((el) => {
+      const s = getComputedStyle(el);
+      return { bottom: parseFloat(s.bottom), right: el.getBoundingClientRect().right, 宽: window.innerWidth };
+    });
+    // 底栏高 56（18-nav-mobile.css 的 --bnav-h），条要贴在它上面
+    expect(位.bottom, JSON.stringify(位)).toBeGreaterThanOrEqual(56);
+    expect(位.right, JSON.stringify(位)).toBeLessThanOrEqual(位.宽 - 56);
+    await page.getByRole("button", { name: "取消", exact: true }).click();
+    expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+    expect(await 批量条(page).count()).toBe(0);
+    await 进勾选(page);
+    expect(await 卡(page, "c2").getAttribute("aria-checked")).toBe("false");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：全选本页后能选全部（跨页）；翻页保留、换筛选清空，同电脑端", async () => {
+  const 全ids = Array.from({ length: 60 }, (_, i) => "x" + i);
+  const { page, errors } = await 开(390, { 总: 60 }, { __全回: { ok: true, ids: 全ids, 只读: 0 } });
+  try {
+    await 进勾选(page);
+    await page.getByRole("button", { name: "全选本页" }).click();
+    expect(await 批量条(page).innerText()).toContain("3 位已选");
+    await page.getByTestId("cross-page-select").getByRole("button", { name: "选择全部 60 位（按当前筛选）" }).click();
+    await expect.poll(() => 批量条(page).innerText()).toContain("60 位已选");
+    expect(await 不横溢(page)).toBe(true);
+    await 重画(page, { 页: 2, 总: 60 });
+    await 卡(page, "c4").waitFor();
+    expect(await 批量条(page).innerText()).toContain("60 位已选");
+    await 重画(page, { 页: 1, 总: 60, 词: "乙" });
+    await expect.poll(() => 批量条(page).count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：只读行勾不了、全选本页不算它", async () => {
+  const { page, errors } = await 开(390, { 总: 3, 只读: ["c2"] });
+  try {
+    await 进勾选(page);
+    expect(await 卡(page, "c2").getAttribute("aria-disabled")).toBe("true");
+    await 点卡(page, "c2");
+    expect(await 批量条(page).count()).toBe(0);
+    await page.getByRole("button", { name: "全选本页" }).click();
+    expect(await 批量条(page).innerText()).toContain("2 位已选");
+    expect(await 去过(page)).toBeNull();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：不能批量转让的人看不到任何入口，点卡照旧进详情", async () => {
+  const { page, errors } = await 开(390, { 能转: false });
+  try {
+    expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
+    expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+    await 点卡(page, "c2");
+    expect(await 去过(page)).toBe("/customers/c2");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("1280：不出手机那排「选择」钮，表格勾选和批量条照旧", async () => {
+  const { page, errors } = await 开(1280);
+  try {
+    expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
+    await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').check();
+    expect(await 批量条(page).innerText()).toContain("1 位已选");
+    expect(await 批量条(page).getByRole("button", { name: /退回公海/ }).count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
