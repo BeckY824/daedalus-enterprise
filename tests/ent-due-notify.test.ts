@@ -72,7 +72,8 @@ const 卡点 = async (projectId: string, 补: Record<string, unknown> = {}) =>
       dueDays: 3, dueAt: 京(`${距基准(0)} 14:00`), creatorId: 丙, ...补,
     },
   });
-const 通知们 = () => prisma.entNotice.findMany({ orderBy: [{ userId: "asc" }, { dedupeKey: "asc" }] });
+// T-0667：站内铃铛合成 1 行后，每条提醒落成「记号行」（键 dueitem:…，飞书照旧按它们推）；这里量的是记号行，合并行另在 tests/ent-due-merged-row.test.ts
+const 通知们 = () => prisma.entNotice.findMany({ where: { dedupeKey: { not: { startsWith: "due-merged:" } } }, orderBy: [{ userId: "asc" }, { dedupeKey: "asc" }] });
 const 钥匙们 = async () => (await 通知们()).map((n) => n.dedupeKey);
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -114,7 +115,8 @@ describe("条数多时分段查（SQLite 一句最多 999 个变量）", () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => {});
     expect(await 到期提醒扫一遍(今早)).toBe(N);
     expect(err).not.toHaveBeenCalled();
-    expect(await prisma.entNotice.count()).toBe(N);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "dueitem:" } } })).toBe(N); // 记号行；另有 1 行铃铛合并行
+    expect(await prisma.entNotice.count()).toBe(N + 1);
     expect(await 到期提醒扫一遍(今早)).toBe(0);
   }, 120_000);
 });
@@ -128,7 +130,7 @@ describe("今天到期才提醒", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(2);
     const rows = await 通知们();
     expect(rows.map((n) => n.userId)).toEqual([甲, 甲]);
-    const 那条 = (id: string) => rows.find((n) => n.dedupeKey === `due:plan:${id}:${距基准(0)}`)!;
+    const 那条 = (id: string) => rows.find((n) => n.dedupeKey === `dueitem:due:plan:${id}:${距基准(0)}`)!;
     expect(那条(a.id)).toMatchObject({ kind: "跟进到期", link: `/projects/${他的.id}`, title: "跟进计划今天到期：带项目" });
     expect(那条(b.id)).toMatchObject({ kind: "跟进到期", link: `/customers/${客户}` });
     expect(那条(b.id).body).toContain(`到期日 ${距基准(0)}`);
@@ -162,13 +164,13 @@ describe("今天到期才提醒", () => {
     await 计划({ plannedOn: null, plannedAt: 京(`${距基准(1)} 08:00`) });
     const 昨天的 = await 计划({ plannedOn: null, plannedAt: 京(`${距基准(-1)} 08:00`) });
     await 到期提醒扫一遍(今早);
-    expect((await 钥匙们()).sort()).toEqual([`due:plan:${a.id}:${距基准(0)}`, `overdue:plan:${昨天的.id}:${距基准(-1)}`].sort());
+    expect((await 钥匙们()).sort()).toEqual([`dueitem:due:plan:${a.id}:${距基准(0)}`, `dueitem:overdue:plan:${昨天的.id}:${距基准(-1)}`].sort());
   });
 
   it("项目下一步：给项目负责人，指向项目", async () => {
     const p = await 项目({ ownerId: 乙, nextStepAt: 京(`${距基准(0)} 16:00`), nextStepText: "发方案" });
     await 到期提醒扫一遍(京(`${距基准(0)} 16:00`)); // F-062：到了下一步的时刻才发
-    expect(await 通知们()).toMatchObject([{ userId: 乙, kind: "跟进到期", link: `/projects/${p.id}`, dedupeKey: `due:next:${p.id}:${距基准(0)}` }]);
+    expect(await 通知们()).toMatchObject([{ userId: 乙, kind: "跟进到期", link: `/projects/${p.id}`, dedupeKey: `dueitem:due:next:${p.id}:${距基准(0)}` }]);
     expect((await 通知们())[0].body).toContain("发方案");
   });
 
@@ -194,7 +196,7 @@ describe("今天到期才提醒", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(3);
     const 钥匙 = await 钥匙们();
     expect(钥匙).toHaveLength(3);
-    expect(钥匙.every((k) => k!.startsWith("overdue:") && k!.endsWith(`:${距基准(-1)}`))).toBe(true);
+    expect(钥匙.every((k) => k!.startsWith("dueitem:overdue:") && k!.endsWith(`:${距基准(-1)}`))).toBe(true);
   });
 
   it("头一次扫（没有水位）：停没停过无从知道，只发今天的到期和昨天的逾期，更早的不补", async () => {
@@ -202,7 +204,7 @@ describe("今天到期才提醒", () => {
     const 更早 = await 计划({ plannedOn: 距基准(-1), plannedAt: 京(`${距基准(-1)} 10:00`) });
     const 明天的 = await 计划({ plannedOn: 距基准(1), plannedAt: 京(`${距基准(1)} 10:00`) });
     await 到期提醒扫一遍(京(`${距基准(1)} 10:00`));
-    expect((await 钥匙们()).sort()).toEqual([`due:plan:${明天的.id}:${距基准(1)}`, `overdue:plan:${a.id}:${距基准(0)}`].sort());
+    expect((await 钥匙们()).sort()).toEqual([`dueitem:due:plan:${明天的.id}:${距基准(1)}`, `dueitem:overdue:plan:${a.id}:${距基准(0)}`].sort());
     expect((await 钥匙们()).some((k) => k!.includes(更早.id))).toBe(false);
   });
 });
@@ -230,21 +232,21 @@ describe("服务停过：开机从上次扫到的那天补到现在", () => {
     const rows = await 通知们();
     expect([...new Set(rows.map((n) => n.dedupeKey))].sort()).toEqual(
       [
-        `overdue:plan:${二.id}:${距基准(0)}`,
-        `overdue:plan:${三.id}:${距基准(1)}`,
-        `overdue:plan:${四.id}:${距基准(2)}`,
-        `overdue:next:${三下一步.id}:${距基准(1)}`,
-        `due:plan:${五.id}:${距基准(3)}`,
+        `dueitem:overdue:plan:${二.id}:${距基准(0)}`,
+        `dueitem:overdue:plan:${三.id}:${距基准(1)}`,
+        `dueitem:overdue:plan:${四.id}:${距基准(2)}`,
+        `dueitem:overdue:next:${三下一步.id}:${距基准(1)}`,
+        `dueitem:due:plan:${五.id}:${距基准(3)}`,
       ].sort(),
     );
     expect(rows.some((n) => n.dedupeKey!.includes(停机时做完的.id))).toBe(false);
     // 文案不说错日子：补的那几条不说「今天到期」，到期日写它自己的那天
     const 那条 = (key: string) => rows.find((n) => n.dedupeKey === key && n.userId === 甲)!;
-    expect(那条(`overdue:plan:${三.id}:${距基准(1)}`)).toMatchObject({ kind: "跟进逾期", title: `跟进计划已逾期：回访${距基准(1)}` });
-    expect(那条(`overdue:plan:${三.id}:${距基准(1)}`).body).toContain(`到期日 ${距基准(1)}`);
-    expect(那条(`overdue:plan:${四.id}:${距基准(2)}`).body).toContain(`到期日 ${距基准(2)}`);
-    expect(那条(`overdue:next:${三下一步.id}:${距基准(1)}`).body).toContain(`到期日 ${距基准(1)}`);
-    expect(rows.filter((n) => n.title.includes("今天到期")).map((n) => n.dedupeKey)).toEqual([`due:plan:${五.id}:${距基准(3)}`]);
+    expect(那条(`dueitem:overdue:plan:${三.id}:${距基准(1)}`)).toMatchObject({ kind: "跟进逾期", title: `跟进计划已逾期：回访${距基准(1)}` });
+    expect(那条(`dueitem:overdue:plan:${三.id}:${距基准(1)}`).body).toContain(`到期日 ${距基准(1)}`);
+    expect(那条(`dueitem:overdue:plan:${四.id}:${距基准(2)}`).body).toContain(`到期日 ${距基准(2)}`);
+    expect(那条(`dueitem:overdue:next:${三下一步.id}:${距基准(1)}`).body).toContain(`到期日 ${距基准(1)}`);
+    expect(rows.filter((n) => n.title.includes("今天到期")).map((n) => n.dedupeKey)).toEqual([`dueitem:due:plan:${五.id}:${距基准(3)}`]);
     // 逾期照旧带上级，到期只发本人
     expect(rows.filter((n) => n.userId === 乙)).toHaveLength(4);
 
@@ -260,7 +262,7 @@ describe("服务停过：开机从上次扫到的那天补到现在", () => {
     const 八天前 = await 某天计划(距基准(-5));
     const 七天前 = await 某天计划(距基准(-4));
     await 到期提醒扫一遍(京(`${距基准(3)} 10:00`));
-    expect(await 钥匙们()).toEqual([`overdue:plan:${七天前.id}:${距基准(-4)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:overdue:plan:${七天前.id}:${距基准(-4)}`]);
     expect(八天前.id).toBeTruthy();
   });
 
@@ -270,7 +272,7 @@ describe("服务停过：开机从上次扫到的那天补到现在", () => {
     const 昨 = await 某天计划(距基准(2));
     await prisma.entNotice.deleteMany();
     await 到期提醒扫一遍(京(`${距基准(3)} 10:00`));
-    expect(await 钥匙们()).toEqual([`overdue:plan:${昨.id}:${距基准(2)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:overdue:plan:${昨.id}:${距基准(2)}`]);
   });
 
   it("补的那一遍有来源没扫成：水位不往前挪，下一遍接着补", async () => {
@@ -281,7 +283,7 @@ describe("服务停过：开机从上次扫到的那天补到现在", () => {
     expect(await 到期提醒扫一遍(京(`${距基准(3)} 10:00`))).toBe(0);
     坏.mockRestore();
     expect(await 到期提醒扫一遍(京(`${距基准(3)} 10:05`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`overdue:plan:${三.id}:${距基准(1)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:overdue:plan:${三.id}:${距基准(1)}`]);
   });
 
   it("切换视图期间跳过的那一遍不算扫过：水位不动", async () => {
@@ -291,7 +293,7 @@ describe("服务停过：开机从上次扫到的那天补到现在", () => {
     await 到期提醒扫一遍(京(`${距基准(3)} 10:00`));
     临时.视图中 = false;
     expect(await 到期提醒扫一遍(京(`${距基准(4)} 10:00`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`overdue:plan:${三.id}:${距基准(1)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:overdue:plan:${三.id}:${距基准(1)}`]);
   });
 });
 
@@ -309,7 +311,7 @@ describe("昨天逾期：负责人 + 直属上级", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(2);
     expect(await 收件人()).toEqual([甲, 乙].sort());
     for (const n of await 通知们()) {
-      expect(n).toMatchObject({ kind: "跟进逾期", title: "跟进计划已逾期：回访", dedupeKey: `overdue:plan:${a.id}:${距基准(-1)}`, link: `/customers/${客户}` });
+      expect(n).toMatchObject({ kind: "跟进逾期", title: "跟进计划已逾期：回访", dedupeKey: `dueitem:overdue:plan:${a.id}:${距基准(-1)}`, link: `/customers/${客户}` });
       expect(n.body).toContain(`到期日 ${距基准(-1)}`);
       expect(n.body).toContain("负责人：jia");
     }
@@ -321,7 +323,7 @@ describe("昨天逾期：负责人 + 直属上级", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(2);
     expect(await 收件人()).toEqual([甲, 乙].sort());
     for (const n of await 通知们()) {
-      expect(n).toMatchObject({ kind: "跟进逾期", title: `项目下一步已逾期：${p.name}`, dedupeKey: `overdue:next:${p.id}:${距基准(-1)}`, link: `/projects/${p.id}` });
+      expect(n).toMatchObject({ kind: "跟进逾期", title: `项目下一步已逾期：${p.name}`, dedupeKey: `dueitem:overdue:next:${p.id}:${距基准(-1)}`, link: `/projects/${p.id}` });
       expect(n.body).toContain("发方案");
       expect(n.body).toContain("负责人：jia");
     }
@@ -342,7 +344,7 @@ describe("昨天逾期：负责人 + 直属上级", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(4);
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 15:00`))).toBe(0);
     expect(await 到期提醒扫一遍(京(`${距基准(1)} 10:00`))).toBe(0);
-    expect(await prisma.entNotice.count()).toBe(4);
+    expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "dueitem:" } } })).toBe(4);
   });
 
   it("前天及更早的不报", async () => {
@@ -421,7 +423,7 @@ describe("昨天逾期：负责人 + 直属上级", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(1);
     await prisma.project.update({ where: { id: p.id }, data: { nextStepAt: 京(`${距基准(2)} 10:00`) } });
     expect(await 到期提醒扫一遍(京(`${距基准(3)} 10:00`))).toBe(1);
-    expect((await 钥匙们()).sort()).toEqual([`overdue:next:${p.id}:${距基准(-1)}`, `overdue:next:${p.id}:${距基准(2)}`].sort());
+    expect((await 钥匙们()).sort()).toEqual([`dueitem:overdue:next:${p.id}:${距基准(-1)}`, `dueitem:overdue:next:${p.id}:${距基准(2)}`].sort());
   });
 });
 
@@ -503,7 +505,7 @@ describe("只提醒一次", () => {
     await prisma.followPlan.update({ where: { id: a.id }, data: { plannedOn: 距基准(2), plannedAt: 京(`${距基准(2)} 10:00`) } });
     expect(await 到期提醒扫一遍(京(`${距基准(1)} 10:00`))).toBe(0);
     expect(await 到期提醒扫一遍(京(`${距基准(2)} 10:00`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`due:plan:${a.id}:${距基准(0)}`, `due:plan:${a.id}:${距基准(2)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:plan:${a.id}:${距基准(0)}`, `dueitem:due:plan:${a.id}:${距基准(2)}`]);
     // 又改回 11-04 当天的别的钟点：还是这一天，不重发
     await prisma.followPlan.update({ where: { id: a.id }, data: { plannedAt: 京(`${距基准(2)} 18:00`) } });
     expect(await 到期提醒扫一遍(京(`${距基准(2)} 11:00`))).toBe(0);
@@ -513,7 +515,7 @@ describe("只提醒一次", () => {
     await 到期提醒扫一遍(今早);
     const a = await 计划();
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 15:00`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`due:plan:${a.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:plan:${a.id}:${距基准(0)}`]);
   });
 });
 
@@ -534,7 +536,7 @@ describe("提醒时点与北京跨日", () => {
     expect(await 到期提醒扫一遍(new Date(`${距基准(0)}T00:59:00Z`))).toBe(0);
     // 北京 11-02 09:00 = UTC 01:00
     expect(await 到期提醒扫一遍(new Date(`${距基准(0)}T01:00:00Z`))).toBe(2);
-    expect((await 钥匙们()).sort()).toEqual([`due:plan:${a.id}:${距基准(0)}`, `overdue:plan:${昨天的.id}:${距基准(-1)}`].sort());
+    expect((await 钥匙们()).sort()).toEqual([`dueitem:due:plan:${a.id}:${距基准(0)}`, `dueitem:overdue:plan:${昨天的.id}:${距基准(-1)}`].sort());
   });
 
   it("北京 23:59:59 算当天、次日 00:00 算明天（下一步按瞬间存的）", async () => {
@@ -543,14 +545,14 @@ describe("提醒时点与北京跨日", () => {
     const 零点那个 = await 项目({ nextStepAt: new Date(`${距基准(-1)}T16:00:00Z`) }); // 北京 11-02 00:00
     const 昨天的 = await 项目({ nextStepAt: new Date(`${距基准(-1)}T15:59:59Z`) }); // 北京 11-01 23:59:59，算昨天
     await 到期提醒扫一遍(new Date(`${距基准(0)}T15:59:59Z`)); // 北京 23:59:59：F-062 起项目下一步到时刻才发，当天最晚那个也到了
-    expect((await 钥匙们()).sort()).toEqual([`due:next:${零点那个.id}:${距基准(0)}`, `due:next:${当天.id}:${距基准(0)}`, `overdue:next:${昨天的.id}:${距基准(-1)}`].sort());
+    expect((await 钥匙们()).sort()).toEqual([`dueitem:due:next:${零点那个.id}:${距基准(0)}`, `dueitem:due:next:${当天.id}:${距基准(0)}`, `dueitem:overdue:next:${昨天的.id}:${距基准(-1)}`].sort());
   });
 
   it("UTC 同一天、北京已跨日（UTC 11-02 16:30 = 北京 11-03 00:30）：还没到 3 号的时点不发；到点后 2 号的不再发到期，只发逾期", async () => {
     const a = await 计划({ plannedOn: 距基准(0) });
     expect(await 到期提醒扫一遍(new Date(`${距基准(0)}T16:30:00Z`))).toBe(0);
     expect(await 到期提醒扫一遍(new Date(`${距基准(1)}T01:00:00Z`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`overdue:plan:${a.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:overdue:plan:${a.id}:${距基准(0)}`]);
   });
 });
 
@@ -589,7 +591,7 @@ describe("钟与出错", () => {
     expect(await 到期提醒扫一遍(今早)).toBe(1);
     expect(查).toHaveBeenCalled();
     expect(错).toHaveBeenCalled();
-    expect(await 钥匙们()).toEqual([`due:next:${p.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:next:${p.id}:${距基准(0)}`]);
   });
 });
 
@@ -817,7 +819,7 @@ describe("F-062：项目下一步按有效时刻发（默认北京 08:30，可�
     const p = await 项目({ nextStepAt: 京(`${距基准(0)} 00:00`) });
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 08:29`))).toBe(0);
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 08:30`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`due:next:${p.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:next:${p.id}:${距基准(0)}`]);
   });
 
   it("设了 15:00：14:59 不发、15:00 发；同日改成别的钟点不重发", async () => {
@@ -826,7 +828,7 @@ describe("F-062：项目下一步按有效时刻发（默认北京 08:30，可�
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 15:00`))).toBe(1);
     await prisma.project.update({ where: { id: p.id }, data: { nextStepAt: 京(`${距基准(0)} 17:00`) } });
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 17:05`))).toBe(0);
-    expect(await 钥匙们()).toEqual([`due:next:${p.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:next:${p.id}:${距基准(0)}`]);
   });
 
   it("08:30–09:00 只发项目下一步；计划和昨天逾期那档等 09:00", async () => {
@@ -834,8 +836,8 @@ describe("F-062：项目下一步按有效时刻发（默认北京 08:30，可�
     const 昨 = await 项目({ nextStepAt: 京(`${距基准(-1)} 10:00`) });
     const 今 = await 项目({ nextStepAt: 京(`${距基准(0)} 08:30`) });
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 08:45`))).toBe(1);
-    expect(await 钥匙们()).toEqual([`due:next:${今.id}:${距基准(0)}`]);
+    expect(await 钥匙们()).toEqual([`dueitem:due:next:${今.id}:${距基准(0)}`]);
     expect(await 到期提醒扫一遍(京(`${距基准(0)} 09:00`))).toBe(2); // 计划到期 + 昨天逾期
-    expect((await 钥匙们()).some((k) => k === `overdue:next:${昨.id}:${距基准(-1)}`)).toBe(true);
+    expect((await 钥匙们()).some((k) => k === `dueitem:overdue:next:${昨.id}:${距基准(-1)}`)).toBe(true);
   });
 });

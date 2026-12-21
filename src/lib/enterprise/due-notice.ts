@@ -26,6 +26,14 @@
  * 飞书合成（E-496，客户 P-全局-14）：站内逐条照旧；飞书
  * 同一人同一轮只 1 条：本人的到期 + 逾期一段，作为直属上级收的下属逾期一段，两段都有就写在同一条里；只有 1 条的照旧发原文。照 E-489 的做法：notify 传 不推飞书 + 新记ids，扫完交 推汇总。
  *
+ * 铃铛合成（T-0667，P-全局-22，Even E-1477 第 4 件选 A）：站内铃铛同一人同一天的跟进到期、逾期（含项目下一步）合成 1 行，不再每条一行：
+ *   - 每条提醒照旧「只一次」，但落成记号行（键 dueitem:原键，建时已读、createdAt = 这一遍的时刻，铃铛列表 / 未读数 / 最新时间都排除；飞书照旧按它们逐条或合成 1 条）；
+ *   - 铃铛看的是按人按天的合并行（键 due-merged:北京日，唯一键 userId + 键 = 两次扫描并发、08:30 先建 / 09:00 补进都落同一行，upsert 谁先建谁是那一行，后来的改它）：
+ *     标题「今天有 a 条跟进到期、b 条已逾期」，下面列最早到期的 5 个客户、超出写「等 N 条」；直属上级收到的下属逾期另起一段；点开进 /follow-ups/plans；
+ *   - 合并行每一遍按当天全部记号行重算（不靠上一遍的内存）：有比合并行更新的记号行 = 有新条并入，改内容、重标未读、createdAt 顶到最新那条的时刻；没有新条只在文字不同时改文字。
+ *     并发两遍各自写，后写覆盖先写，下一遍（5 分钟）按记号行重算自愈；在途 = 上线当天已发的旧行（原键 due: / overdue:）不重发、不删、不并入，之后新增的并入新行。
+ *   - 逾期补发（停机）的条也进当天那 1 行，到期日写它自己的那天。
+ *
  * 只提醒一次靠 EntNotice 的 (userId, dedupeKey) 唯一键，存在库里，重启不重发；key 带记录 id 和到期日，改了到期日再到期、再逾期可以再提醒。
  * 发之前先查一遍已记的，别让每一遍扫都去撞唯一键。任何一步出错只记日志，从不往外抛。
  */
@@ -39,6 +47,8 @@ import { getSetting, setSetting } from "@/lib/settings";
 import { 在一轮里, type 汇总种 } from "./digest-round";
 import { 通知文字打码 } from "./notice-mask";
 import { 分段查 } from "./tri-state-db";
+import { 到期记号键前缀 } from "./notify";
+import { randomUUID } from "node:crypto";
 import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
@@ -265,6 +275,94 @@ export function 到期汇总文(本人: readonly 汇总条[], 下属: readonly �
   return { 标题: 标题们.join("，"), 正文: [...段们.map((x) => x.join("\n")), "点开站内通知逐条处理（下属的可看到是谁的）。"].join("\n\n") };
 }
 
+/**
+ * 铃铛合并行的标题和正文（纯函数，测试直接比）。本人一段、下属逾期另起一段，不混。
+ * 标题：「今天有 a 条跟进到期、b 条已逾期」（只到期 / 只逾期各自写法同飞书）；有下属逾期再接「；下属 M 条已逾期」，只有下属逾期时写「你的下属有 M 条跟进已逾期」
+ */
+export function 铃铛合并文(本人: readonly 汇总条[], 下属: readonly 汇总条[] = []): { 标题: string; 正文: string } {
+  const 段们: string[] = [];
+  let 标题 = "";
+  if (本人.length) {
+    const 到 = 本人.filter((x) => x.到期).length;
+    const 逾 = 本人.length - 到;
+    标题 = 到 && 逾 ? `今天有 ${到} 条跟进到期、${逾} 条已逾期` : 到 ? `今天有 ${到} 条跟进到期` : `你有 ${逾} 条跟进已逾期、还没完成`;
+    段们.push(列段(本人).join("\n"));
+  }
+  if (下属.length) {
+    const M = 下属.length;
+    const 人数 = new Set(下属.map((x) => x.属主)).size;
+    标题 = 本人.length ? `${标题}；下属 ${M} 条已逾期` : `你的下属有 ${M} 条跟进已逾期`;
+    段们.push([`你的下属有 ${M} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列段(下属)].join("\n"));
+  }
+  return { 标题, 正文: 段们.join("\n\n") };
+}
+
+export const 合并行键前缀 = "due-merged:";
+const 记号键式 = /^dueitem:(due|overdue):(plan|next):(.+):(\d{4}-\d{2}-\d{2})$/;
+const 记号键 = (k: string) => `${到期记号键前缀}${k}`;
+
+/**
+ * 把今天的记号行按人合成 1 行铃铛通知（upsert 唯一键 userId + due-merged:北京日）。每一遍都按记号行全量重算；
+ * 条目的客户名 / 归属从库里按 id 读回（计划、项目被删的那条不列）
+ */
+async function 合并铃铛行(今天: 日范围): Promise<void> {
+  const 记号们 = await prisma.entNotice.findMany({
+    where: { dedupeKey: { startsWith: 到期记号键前缀 }, createdAt: { gte: 今天.零点, lt: 今天.次日 } },
+    select: { userId: true, dedupeKey: true, createdAt: true },
+  });
+  if (!记号们.length) return;
+  const 解 = 记号们.flatMap((r) => {
+    const m = 记号键式.exec(r.dedupeKey);
+    return m ? [{ 人: r.userId, 到期: m[1] === "due", 型: m[2], id: m[3], 日: m[4], 时刻: r.createdAt, 键: r.dedupeKey }] : [];
+  });
+  const [计划们, 项目们] = await 看全部(async () => Promise.all([
+    分段查([...new Set(解.filter((x) => x.型 === "plan").map((x) => x.id))], (段) => prisma.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, customer: { select: 显名列 } } })),
+    分段查([...new Set(解.filter((x) => x.型 === "next").map((x) => x.id))], (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, ownerId: true } })),
+  ]));
+  const 计划表 = new Map(计划们.map((p) => [p.id, p]));
+  const 项目表 = new Map(项目们.map((p) => [p.id, p]));
+  const 按人 = new Map<string, { 条们: (汇总条 & { 本人: boolean })[]; 最新: Date }>();
+  for (const x of 解) {
+    const 源 = x.型 === "plan" ? 计划表.get(x.id) : 项目表.get(x.id);
+    if (!源) continue;
+    const 名 = x.型 === "plan" ? 全称或显名((源 as typeof 计划们[number]).customer) : (源 as typeof 项目们[number]).name;
+    const g = 按人.get(x.人) ?? { 条们: [], 最新: x.时刻 };
+    g.条们.push({ rowId: x.键, 名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人 });
+    if (x.时刻 > g.最新) g.最新 = x.时刻;
+    按人.set(x.人, g);
+  }
+  if (!按人.size) return;
+  const 键 = `${合并行键前缀}${今天.首日}`;
+  const 已有 = new Map((await 分段查([...按人.keys()], (段) => prisma.entNotice.findMany({ where: { userId: { in: 段 }, dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true } }))).map((r) => [r.userId, r]));
+  for (const [人, g] of 按人) {
+    const 文 = 铃铛合并文(g.条们.filter((x) => x.本人), g.条们.filter((x) => !x.本人));
+    const title = 通知文字打码(文.标题).slice(0, 200);
+    const body = 通知文字打码(文.正文).slice(0, 2000);
+    const kind = g.条们.some((x) => x.本人 && x.到期) ? "跟进到期" : "跟进逾期";
+    try {
+      const 旧 = 已有.get(人);
+      if (!旧) {
+        const id = randomUUID();
+        // 唯一键 upsert：并发时别的扫描先建了就回它的行，落到下面「改」的路径；不撞唯一约束
+        const r = await prisma.entNotice.upsert({
+          where: { userId_dedupeKey: { userId: 人, dedupeKey: 键 } },
+          create: { id, userId: 人, kind, title, body, link: "/follow-ups/plans", dedupeKey: 键, createdAt: g.最新, feishuStatus: "没推", feishuError: "站内合并行不推（飞书走汇总）" },
+          update: {},
+          select: { id: true, createdAt: true },
+        });
+        if (r.id === id) continue;
+        await prisma.entNotice.update({ where: { id: r.id }, data: { kind, title, body, ...(g.最新 > r.createdAt ? { readAt: null, createdAt: g.最新 } : {}) } });
+      } else if (g.最新 > 旧.createdAt) {
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body, readAt: null, createdAt: g.最新 } });
+      } else if (旧.title !== title || 旧.body !== body) {
+        await prisma.entNotice.update({ where: { id: 旧.id }, data: { kind, title, body } });
+      }
+    } catch (e) {
+      console.warn("[到期提醒] 铃铛合并行没写上，下一遍重算：", e instanceof Error ? e.message : e);
+    }
+  }
+}
+
 /** E-496：到期 / 逾期提醒进 tick 那一轮（同一人别的钟上提醒一起合成 1 条）；只这一类时正文照旧 本人 + 下属 两段。附 = 到期日、是否到期、属主、这一行是他本人的还是下属的 */
 const 到期提醒种: 汇总种 = {
   种: "到期逾期", 类名: "跟进到期 / 逾期", kind: "跟进逾期", 称: "跟进提醒",
@@ -309,7 +407,7 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
 
   if (条们.length) {
     const 涉及 = [...new Set(条们.flatMap((t) => t.人们))];
-    const 键们 = [...new Set(条们.map((t) => t.key))];
+    const 键们 = [...new Set(条们.flatMap((t) => [t.key, 记号键(t.key)]))];
     const [在职们, 记过们] = await Promise.all([
       // 分段查：涉及的人、去重键随条数增长，整串 in 过 SQLite 参数上限（999）
       分段查(涉及, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } })),
@@ -321,15 +419,23 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     // E-496：站内照旧逐条记；飞书进这一遍所在的一轮（钟上 = tick 那一轮，同一人这一分钟只 1 条）；单独调用没有外层一轮 = 这里自开一轮，扫完同一人合成 1 条
     await 在一轮里(async (轮) => {
       for (const t of 条们) {
-        const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`));
+        // 旧键 = 合成上线前已发的行（不重发）；记号键 = 合成后已记的
+        const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`) && !记过.has(`${u}\n${记号键(t.key)}`));
         for (const u of 没记过) {
-          const 数 = await 轮.记([u], 到期提醒种, t.名, { kind: t.kind, title: t.title, body: t.body, link: t.link, key: t.key }, 1,
+          const 数 = await 轮.记([u], 到期提醒种, t.名, { kind: t.kind, title: t.title, body: t.body, link: t.link, key: 记号键(t.key), 记号时刻: 现在 }, 1,
             { 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u, 属本人: !(t.属主 && t.属主 !== u) });
           if (!数) continue;
           明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;
         }
       }
     });
+  }
+  // 铃铛合成 1 行：按今天全部记号行重算（站内每人每天 1 行）；这一步出错这一遍不算扫成，下一遍按记号行重算补上
+  try {
+    await 合并铃铛行(今天);
+  } catch (e) {
+    有没扫成的 = true;
+    console.error("[到期提醒] 铃铛合并行没扫成，下一遍再试", e);
   }
   // 扫成了才挪水位：一天只写一次
   if (过九点 && !有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);

@@ -167,7 +167,8 @@ async function 仿真(): Promise<{ 文: string; 行们: { 日: number; 用户: s
       await 等通知推完();
     }
     if (d === 三态开始日 - 1) await 设规则(true); // 当天最后一个点之后切：次日 00:10 第一遍就是三态开着
-    const 新 = (await prisma.entNotice.findMany()).filter((n) => !见过.has(n.id));
+    // T-0667：到期 / 逾期的记号行（dueitem:）不进铃铛，仿真只看铃铛上有的（合并行照常在内）
+    const 新 = (await prisma.entNotice.findMany({ where: { NOT: { dedupeKey: { startsWith: "dueitem:" } } } })).filter((n) => !见过.has(n.id));
     for (const n of 新) 见过.add(n.id);
     const 按人 = new Map<string, typeof 新>();
     for (const n of 新) (按人.get(n.userId) ?? 按人.set(n.userId, []).get(n.userId)!).push(n);

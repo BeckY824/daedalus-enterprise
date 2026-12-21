@@ -79,7 +79,7 @@ describe("回访计划去项目（三处共用的判断）", () => {
 });
 
 describe("到期提醒（铃铛链接）", () => {
-  const 链接 = async (planId: string) => (await prisma.entNotice.findFirstOrThrow({ where: { dedupeKey: { startsWith: `due:plan:${planId}:` } } })).link;
+  const 链接 = async (planId: string) => (await prisma.entNotice.findFirstOrThrow({ where: { dedupeKey: { startsWith: `dueitem:due:plan:${planId}:` } } })).link;
 
   it("客户另有一个我的在推项目：售后计划仍去交付结清项目（原来被带到在推的）；普通计划照旧去在推的", async () => {
     const c = await 客户(甲.id);
