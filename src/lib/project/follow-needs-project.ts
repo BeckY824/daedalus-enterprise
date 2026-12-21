@@ -22,6 +22,7 @@ import { 是交付 } from "./stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";
 import { 不是同号留痕 } from "../enterprise/same-number-mark";
 import { 本套名, 字典of } from "./nodes";
+import { 在推项目条件 } from "./active";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
@@ -145,21 +146,22 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
  * 系统写入的沟通挂哪个项目（T-0668 包 3，E-1473 第五节第 3 点「系统写入模式」）：没有人在场选项目的写入（上级代选「我还在跟」、重复咨询留痕）用它，
  * 和 定沟通挂哪个项目 同一个「在推」口径（没结局、不在公海、没删，另加不在待分配）和同一个「最近在跟」排序，只是不核「谁能记」——写的是系统留痕，不是这个人在记。
  *   1 个 → 挂它；几个 → 挂最近在跟的那个，在推数 > 1 由调用方写进留痕说明；0 个 → projectId = null，调用方按例外记在客户上
- * 事务里调要传 tx（外面的 prisma 在 CRM_READ_POOL=0 时排在主连接上，主连接被这笔事务占着就卡死）
+ * 事务里调要传 tx（外面的 prisma 在 CRM_READ_POOL=0 时排在主连接上，主连接被这笔事务占着就卡死）。
+ * 调用方（上级代选、重复咨询）都只在企业版里跑，节点名按企业版字典写
  */
 export async function 系统写沟通挂哪个项目(
   customerId: string, 现在: Date = new Date(), tx?: Prisma.TransactionClient,
 ): Promise<{ projectId: string | null; node: string | null; 在推数: number }> {
   const db: Pick<Prisma.TransactionClient, "project" | "followUp"> = tx ?? prisma;
   const 们 = await 看全部(() => db.project.findMany({
-    where: { customerId, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null },
+    where: { customerId, ...在推项目条件, awaitAssignAt: null, deletedAt: null },
     orderBy: { updatedAt: "desc" },
     take: 200,
     select: { id: true, node: true, updatedAt: true },
   }));
   if (!们.length) return { projectId: null, node: null, 在推数: 0 };
   const 排好 = 们.length > 1 ? 按最近在跟排(们, await 最近在跟们(们.map((p) => p.id), 现在, db)) : 们;
-  return { projectId: 排好[0].id, node: 本套名(排好[0].node, 字典of(企业版())), 在推数: 们.length };
+  return { projectId: 排好[0].id, node: 本套名(排好[0].node, 字典of(true)), 在推数: 们.length };
 }
 
 /**
