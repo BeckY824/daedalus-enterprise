@@ -24,6 +24,7 @@ import { 方式对类型, 补的方式 } from "@/lib/follow-method";
 import { 默认已签收, 默认运输中 } from "@/lib/project/proj-fields";
 import { 是状态类 } from "./status-dict";
 import { 状态类改项, 加项挡 } from "./status-dict-write";
+import { 是锁死字典, 锁死加项话, 锁死停用话 } from "./dict-lock";
 
 export * from "./dict-kinds";
 export * from "./assign-use";
@@ -512,6 +513,7 @@ export async function 加字典项(me: { id: string; role: string }, kind: unkno
   const 挡住 = await 挡(me, kind);
   if (挡住) return { ok: false, error: 挡住 };
   const k = kind as 字典种类;
+  if (是锁死字典(k)) return { ok: false, error: 锁死加项话(字典定义[k].名) }; // T-0725：分配方式固定五项，不许新增（含「同名重新启用」那条路）
   const n = 规整名(name);
   if (typeof n !== "string") return { ok: false, ...n };
   if (k === "recycle" && 是保留回收原因(n)) return { ok: false, error: 保留回收原因话 };
@@ -544,6 +546,7 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
   const 挡住 = await 挡(me, r?.kind ?? 字典种类们[0]);
   if (挡住) return { ok: false, error: 挡住 };
   if (!r) return { ok: false, error: "这个选项已经不在了，刷新看看" };
+  if (是锁死字典(r.kind) && patch.active === false) return { ok: false, error: 锁死停用话(字典定义[r.kind as 字典种类].名) }; // T-0725：分配方式不许停用（改名、启用照常）
   const data: { name?: string; active?: boolean } = {};
   if (patch.name !== undefined) {
     const n = 规整名(patch.name);
