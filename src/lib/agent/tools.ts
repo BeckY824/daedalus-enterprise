@@ -35,7 +35,9 @@ import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
-import { 合计文字 } from "../currency"; import { 指标合计, 渠道合计行 } from "./answer-totals";
+import { 合计文字 } from "../currency";
+import { 指标合计, 渠道合计行 } from "./answer-totals";
+import { 签约额换成订单成交 } from "./channel-order-money";
 import { 客户来源线索 } from "../customer-lead-origin";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
@@ -790,21 +792,22 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       const 号 = 脱敏(ctx);
       const q = str(args.keyword, 20);
-      const rows = await prisma.channel.findMany({
+      const rows0 = await prisma.channel.findMany({
         where: {
           ...(q ? { name: { contains: q } } : {}),
           // 停用按 渠道启用（P-渠道-13）：主渠道停了的子渠道也算停用，和渠道页一个口径
           ...(args.includeInactive === true ? {} : 启用渠道条件),
         },
         orderBy: { createdAt: "desc" },
-        take: 50,
+        take: 51, // 多取 1 个：取到第 51 个才算「多于 50 个」，再切回 50
         select: {
-          id: true, name: true, phone: true, active: true, remark: true, main: { select: { active: true, category: true } },
+          id: true, name: true, phone: true, active: true, remark: true, createdAt: true, endDate: true, main: { select: { active: true, category: true } },
           channelOwner: { select: { name: true } },
           // 这个关系名叫 directCustomers，其实是 channelId 命中的整条链（转介绍来的也继承链顶渠道）
           directCustomers: { select: { referrerCustomerId: true, contracts: { select: { amount: true, ...带币种.签约 } } } },
         },
       });
+      const 多于50 = rows0.length > 50, rows = rows0.slice(0, 50);
       /*
         「直接带来」和渠道页同一个口径（lib/attribution.ts 渠道汇总）：没有上游学员的才算直接。
         原来把整条链都算成「直接带来」：渠道直接带来 5 人、转介绍 7 人，AI 答 12（2026-10-01 排查 C4）。
@@ -813,8 +816,9 @@ export const TOOLS: Tool[] = [
         rows.map((c) => c.id),
         rows.flatMap((c) => c.directCustomers.map((cu) => ({ channelId: c.id, referrerCustomerId: cu.referrerCustomerId, contracts: cu.contracts }))),
       );
+      await 签约额换成订单成交(汇总, /* 项目模式取渠道页的累计成交，见该文件头 */ rows.filter((c) => !渠道不进分组统计(c)), ctx.userId);
       return {
-        summary: `${rows.length} 个渠道`,
+        summary: `${rows.length} 个渠道${多于50 ? "（还有更多，只列了前 50 个）" : ""}`,
         data: [...rows.map((c) => 渠道不进分组统计(c)
           // 历史渠道（E-1186）：只承载历史客户，不给客户数 / 签约额、不参与排名
           ? { 名称: c.name, 渠道负责人: c.channelOwner?.name ?? "未指定", 备注: "历史专用：不统计客户数和签约额，不参与渠道排名", 电话: 号(c.phone ?? null), 状态: 渠道启用(c) ? "在用" : "已停用", 历史专用: true }
@@ -828,7 +832,7 @@ export const TOOLS: Tool[] = [
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
-        }), ...[渠道合计行(rows.filter((c) => !渠道不进分组统计(c)).map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 汇总[c.id].chainMoney })), rows.length >= 50 ? 50 : null)].filter((x) => x !== null)],
+        }), ...[渠道合计行(rows.filter((c) => !渠道不进分组统计(c)).map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 汇总[c.id].chainMoney })), 多于50 ? { 前: 50, 历史: rows.filter((c) => 渠道不进分组统计(c)).length } : null)].filter((x) => x !== null)],
       };
     },
   },

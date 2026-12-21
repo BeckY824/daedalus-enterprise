@@ -1,4 +1,5 @@
-import { randomUUID } from "node:crypto"; import { 合计照抄规则 } from "./answer-totals";
+import { randomUUID } from "node:crypto";
+import { 合计照抄规则 } from "./answer-totals";
 /**
  * agent 循环（ReAct）。
  *
