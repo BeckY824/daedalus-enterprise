@@ -44,14 +44,14 @@ import { 北京日 } from "./helpers/beijing-date";
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
 /**
- * 基准日（不写死年月日）：北京「今天往前 7 天」那一天当「今天」（原用例的 11-02），其余日期按它前后推几天；
+ * 基准日：固定远期，其余日期按它前后推几天；
  * 距基准(n) = 基准日 + n 天的 YYYY-MM-DD，用例里的「昨天 / 前天 / 8 天前」都按偏移算。
  */
-const 基准零点 = Math.floor((Date.now() + 8 * 3600e3) / 86400e3) * 86400e3 - 7 * 86400e3;
+const 基准零点 = Date.UTC(2099, 5, 15) - 8 * 3600e3; // 固定远期钟（不写真实今天）：北京 2099-06-15 00:00
 const 距基准 = (n: number) => 北京日(new Date(基准零点 + n * 86400e3));
 const 今早 = 京(`${距基准(0)} 10:00`);
 
-let 甲: string, 乙: string, 丙: string, 客户: string, 序 = 0;
+let 甲: string, 乙: string, 客户: string, 序 = 0;
 const 人 = async (email: string, feishuOpenId: string | null = null, active = true) =>
   (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x", feishuOpenId, active } })).id;
 const 新客户 = async (补: { salesOwnerId?: string } = {}) =>
@@ -65,8 +65,6 @@ const 计划 = (补: { plannedAt?: Date; plannedOn?: string | null; ownerId?: st
   });
 const 项目 = (补: Record<string, unknown> = {}) =>
   prisma.project.create({ data: { name: `项目${++序}`, customerId: 客户, ownerId: 甲, creatorId: 甲, ...补 } });
-const 通知们 = () => prisma.entNotice.findMany({ orderBy: [{ userId: "asc" }, { dedupeKey: "asc" }] });
-const 钥匙们 = async () => (await 通知们()).map((n) => n.dedupeKey);
 
 let fetchMock: ReturnType<typeof vi.fn>;
 
@@ -81,7 +79,6 @@ beforeEach(async () => {
   vi.stubGlobal("fetch", fetchMock);
   甲 = await 人("jia", "ou_jia");
   乙 = await 人("yi");
-  丙 = await 人("bing");
   客户 = await 新客户();
 });
 afterEach(async () => {
