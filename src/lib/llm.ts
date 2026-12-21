@@ -22,6 +22,7 @@ import { 记调用, 记输入字符 } from "./ai-call-log";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
+import { 备用模型名, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
 
@@ -176,7 +177,27 @@ export type 工具声明 = { type: "function"; function: { name: string; descrip
 */
 export const 首字等待毫秒 = { 流式: 20_000, 短输出: 15_000, 中输出: 45_000 };
 
+/**
+ * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
+ * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
+ */
 async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[]): Promise<Response> {
+  try {
+    return await chatRaw主(cfg, messages, opts, useJsonFormat, stream, tools);
+  } catch (e) {
+    const 备 = 备用模型名();
+    const 因 = 备 ? 换备用的原因(e, opts) : null;
+    if (!备 || !因 || 备 === (opts.model ?? cfg.model)) throw e;
+    console.warn(`[llm] 换备用模型 ${备}：${因}`);
+    try {
+      return await chatRaw主(cfg, messages, { ...opts, model: 备, 不重发: true }, useJsonFormat, stream, tools);
+    } catch (e2) {
+      throw e2 instanceof Error && e2.name === "AbortError" ? e2 : e;
+    }
+  }
+}
+
+async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[]): Promise<Response> {
   await 视图外部拦(); // 切换视图（只读预览）不调模型：入口各自拦了，这里是所有对话请求的出口，兜底
   // 超长输入截断（P2-L1j）：只有计量模式（有计量上下文）才截；没有上下文这一行什么都不做，请求体一字不差
   if (当前计量()) messages = 截断超长输入(messages, tools?.length ? JSON.stringify(tools).length : 0);
