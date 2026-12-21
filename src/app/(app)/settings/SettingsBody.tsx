@@ -281,7 +281,7 @@ export default async function SettingsBody() {
   };
   // 财务（只读管理员，进不了项目模式栏）：单给一栏「提成比例」，只放按人那张卡（T-0697）；业务线三套、金额、分配、更正不下发
   const 财务提成比例 = 企业版() && org && 只个人 && business.projectMode && 能配每人提成比例(me, org)
-    ? { 三套: await 读提成比例(), ...(await 按人提成数据(org)) }
+    ? await 按人提成数据(org)
     : null;
   // 这四样互不依赖，一起取（各自的条件不变）
   const [起算时刻, 历史起算, 粘贴现, 统计起算] = await Promise.all([

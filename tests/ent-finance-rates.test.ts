@@ -25,6 +25,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 比例写 } from "@/lib/team-scope";
 import { 改按人提成比例, 改提成比例, 存提成分配, 更正实际提成 as 更正动作 } from "@/app/(app)/projects/commission-actions";
 import { 能配每人提成比例, 能改提成比例, 能改提成, 能更正提成, 能看提成, 读项目提成 } from "@/lib/project/commission-db";
 
@@ -118,7 +119,30 @@ describe("一、谁能配每人比例（口径：只放比例，别的照旧）"
 
   it("写口子很窄：比例写只放 Setting——财务在 改按人 之外直接写 Setting / 项目照样被只读拦住", async () => {
     await expect(以(财务, () => prisma.setting.upsert({ where: { key: 键 }, update: { value: "{}" }, create: { key: 键, value: "{}" } }))).rejects.toThrow();
+    await expect(以(财务, () => 比例写(() => prisma.project.create({ data: { name: "越权2", customerId: 他客户, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "生产备货", amount: 0 } })))).rejects.toThrow();
     await expect(以(财务, () => prisma.project.create({ data: { name: "越权", customerId: 他客户, ownerId: 乙.id, creatorId: 乙.id, phase: "订单", node: "生产备货", amount: 0 } }))).rejects.toThrow();
+  });
+});
+
+describe("一b、比例写按键放行：只放每人提成比例那一个键", () => {
+  it("同一个比例写上下文里：写每人提成比例的键放行；写业务线三套、别的 Setting 键、批量按条件写、upsert 的 create 带别的键，全部被拒、一字不写", async () => {
+    await 以(财务, () => 比例写(() => prisma.setting.upsert({ where: { key: 键 }, update: { value: "{}" }, create: { key: 键, value: "{}" } })));
+    expect((await prisma.setting.findUniqueOrThrow({ where: { key: 键 } })).value).toBe("{}");
+    const 别的键 = ["entCommissionRates", "entSomethingElse"];
+    for (const k of 别的键) {
+      await expect(以(财务, () => 比例写(() => prisma.setting.upsert({ where: { key: k }, update: { value: "x" }, create: { key: k, value: "x" } }))), `upsert ${k}`).rejects.toThrow();
+      await expect(以(财务, () => 比例写(() => prisma.setting.create({ data: { key: k, value: "x" } }))), `create ${k}`).rejects.toThrow();
+    }
+    await expect(以(财务, () => 比例写(() => prisma.setting.upsert({ where: { key: 键 }, update: { value: "x" }, create: { key: "entSomethingElse", value: "x" } }))), "where 是比例键、create 夹带别的键").rejects.toThrow();
+    await expect(以(财务, () => 比例写(() => prisma.setting.updateMany({ where: { key: { startsWith: "ent" } }, data: { value: "x" } }))), "按条件批量写").rejects.toThrow();
+    await expect(以(财务, () => 比例写(() => prisma.setting.deleteMany({}))), "没带键的批量删").rejects.toThrow();
+    expect(await prisma.setting.findUnique({ where: { key: "entCommissionRates" } })).toBeNull();
+    expect(await prisma.setting.findUnique({ where: { key: "entSomethingElse" } })).toBeNull();
+    expect((await prisma.setting.findUniqueOrThrow({ where: { key: 键 } })).value).toBe("{}");
+  });
+
+  it("拒绝文案：没有权限改提成比例", async () => {
+    expect(await 配(销售, 乙, 5)).toEqual({ ok: false, error: "没有权限改提成比例" });
   });
 });
 
@@ -176,10 +200,12 @@ describe("二、财务配比例（入口：设置页 → 改按人提成比例�
 });
 
 describe("三、入口全表守卫（设置页只给财务那一张卡、不下发金额）", () => {
-  it("SettingsBody：财务栏只在 只个人 + 能配每人提成比例 时给，内容只有三套比例 + 按人数据；SettingsView 把它放进 rates 栏并在只个人可见段里", async () => {
+  it("SettingsBody：财务栏只在 只个人 + 能配每人提成比例 时给，内容只有按人数据（不带业务线三套）；SettingsView 把它放进 rates 栏并在只个人可见段里", async () => {
     const body = await readFile("src/app/(app)/settings/SettingsBody.tsx", "utf8");
     expect(body).toMatch(/财务提成比例 = 企业版\(\) && org && 只个人 && business\.projectMode && 能配每人提成比例\(me, org\)/);
-    expect(body, "财务栏只带 三套 + 按人提成数据，不带持有 / 金额 / 分配").toMatch(/\{ 三套: await 读提成比例\(\), \.\.\.\(await 按人提成数据\(org\)\) \}/);
+    const 财务块 = body.slice(body.indexOf("const 财务提成比例 ="), body.indexOf("// 这四样互不依赖"));
+    expect(财务块, "财务栏只带按人提成数据（不带业务线三套灰字占位、持有 / 金额 / 分配）").toMatch(/\? await 按人提成数据\(org\)\s*: null/);
+    expect(财务块).not.toContain("读提成比例");
     const reg = await readFile("src/lib/enterprise/settings-registry.ts", "utf8");
     expect(reg).toMatch(/只个人可见段[^\n]*"rates"/);
     const view = await readFile("src/app/(app)/settings/SettingsView.tsx", "utf8");

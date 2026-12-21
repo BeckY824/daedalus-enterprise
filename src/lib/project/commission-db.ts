@@ -178,7 +178,7 @@ const 单设一样 = (a: 单设比例 | undefined, b: 单设比例 | undefined) 
 export async function 改按人提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 改了: { userId: string; 前: 单设比例 | null; 后: 单设比例 | null }[]; 补固定: 补固定条[] }> {
   if (!企业版()) return 没开企业版;
   const org = await 读组织();
-  if (!能配每人提成比例(me, org)) return { ok: false, error: "只有总管理能改提成比例" };
+  if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成比例" };
   const 问题 = 按人提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
   const 交 = input as Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;

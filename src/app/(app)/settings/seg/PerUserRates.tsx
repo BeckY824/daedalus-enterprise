@@ -20,7 +20,7 @@ const 搜索门槛 = 8;
 export default function PerUserRatesCard({
   三套, 人们, 比例, 开关, 能改, 忙, 存,
 }: {
-  三套: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
+  三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
   能改: boolean; 忙: boolean; 存: 存法;
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
@@ -50,7 +50,7 @@ export default function PerUserRatesCard({
       extra={!能改 ? <span style={{ color: "var(--text-muted)" }}>只有总管理和财务能改</span> : 单设数 > 0 && <span style={{ color: "var(--text-muted)" }}>已单设 {单设数} 人</span>}
     >
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
-        给某个销售单独定比例，比上面按业务线的那一套优先；留空的那项跟他业务线的比例走（框里灰字就是现在用的）。离职的人自动不算。改了以后，他还没赢单的项目按新比例预估；已经赢单的实际提成不变。
+        给某个销售单独定比例，{三套 ? "比上面按业务线的那一套优先；留空的那项跟他业务线的比例走（框里灰字就是现在用的）。" : "优先于业务线的比例；留空的那项跟他业务线的比例走。"}离职的人自动不算。改了以后，他还没赢单的项目按新比例预估；已经赢单的实际提成不变。
       </div>
       {人们.length > 搜索门槛 && (
         <Input data-set-id="project.commission.find" allowClear placeholder="按名字找" aria-label="按名字找销售" style={{ maxWidth: 240, marginBottom: 12 }} value={找} onChange={(e) => set找(e.target.value)} />
@@ -61,7 +61,7 @@ export default function PerUserRatesCard({
         <div style={{ display: "flex", flexDirection: "column", gap: 12, marginBottom: 12 }}>
           {显示.length === 0 && <div style={{ color: "var(--text-muted)" }}>没找到叫「{找.trim()}」的人</div>}
           {显示.map((u) => {
-            const 线 = 三套[u.范围];
+            const 线 = 三套?.[u.范围]; // 没给三套（财务栏）：不显示业务线的比例数字
             const v = 值(u.id);
             return (
               <div key={u.id} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
@@ -82,14 +82,14 @@ export default function PerUserRatesCard({
                   底价比例
                   <InputNumber<number> data-set-id="project.commission.person_floor"
                     aria-label={`${u.name} 底价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改}
-                    placeholder={String(线.底价比例)} value={v.底价比例} onChange={(x) => 改(u.id, "底价比例", x ?? null)}
+                    placeholder={线 ? String(线.底价比例) : "跟业务线"} value={v.底价比例} onChange={(x) => 改(u.id, "底价比例", x ?? null)}
                   />
                 </span>}
                 {!按金额(u.id) && <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>
                   溢价比例
                   <InputNumber<number> data-set-id="project.commission.person_premium"
                     aria-label={`${u.name} 溢价提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }} disabled={!能改}
-                    placeholder={String(线.溢价比例)} value={v.溢价比例} onChange={(x) => 改(u.id, "溢价比例", x ?? null)}
+                    placeholder={线 ? String(线.溢价比例) : "跟业务线"} value={v.溢价比例} onChange={(x) => 改(u.id, "溢价比例", x ?? null)}
                   />
                 </span>}
                 {选口径 && 按金额(u.id) && (
