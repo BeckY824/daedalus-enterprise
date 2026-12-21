@@ -486,6 +486,9 @@ async function 排候选<T extends { id: string; updatedAt: Date; result: string
   return [...排好.filter((p) => !p.result), ...排好.filter((p) => p.result)];
 }
 
+/** 回话里点项目名最多列 候选上限 个，超出写「等 N 个」 */
+const 列几个名 = (们: 项目行[]) => 们.slice(0, 候选上限).map((p) => 显项目名(p)).join("、") + (们.length > 候选上限 ? ` 等 ${们.length} 个` : "");
+
 /**
  * 记沟通 / 加卡点 两个工具共用：下一步时间要不要必填照 项目沟通须知 同一个判断。
  * 组员记（11-19 客户答复）：确认人不是能管这个项目的人（负责人 / 系统管理员），卡上不摆、不要求下一步，落库也不写项目的下一步。
@@ -528,9 +531,10 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   const 售后可记 = (p: { ownerId: string; result: string | null; customerId: string }, 组员状态: string | null | undefined) =>
     !!我 && 带售后 && 是交付(p.result) && 能记售后回访(我, { ...p, ...(售后客们.get(p.customerId) ?? { 客户负责人: null, 客户在公海: true }) }, org, 组员状态);
   const 能记 = (p: 项目行) => !!我 && (是交付(p.result) ? 售后可记(p, 组员态.get(p.id)) : 能往项目记沟通(我, p, org, 组员态.get(p.id)));
-  let 行们 = (await 排候选(找.行.filter(能记))).slice(0, 候选上限);
+  // 加卡点还要再筛 能发：先筛完再截，不然最近在跟、但我只是组员的几个会把我负责的挤掉（T-0711）
+  let 行们 = await 排候选(找.行.filter(能记));
   if (!行们.length) {
-    const 话 = 找.行.length > 1 ? `找到的这几个项目（${找.行.map((p) => 显项目名(p)).join("、")}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
+    const 话 = 找.行.length > 1 ? `找到的这几个项目（${列几个名(找.行)}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
     return { summary: 话, data: { error: 话 } };
   }
   let 剔话 = "";
@@ -544,8 +548,9 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
       const 话 = 找.行.length > 1 ? "找到的这几个项目你都不能新建卡点，只能记沟通（propose_project_followup）" : "你不能在这个项目上新建卡点，只能记沟通（propose_project_followup）";
       return { summary: 话, data: { error: 话 } };
     }
-    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${剔掉.map((p) => 显项目名(p)).join("、")}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
+    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${列几个名(剔掉)}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
   }
+  行们 = 行们.slice(0, 候选上限);
   /*
     按名字（或模型自己查来的 id）只对上一个项目，但这位客户名下还有别的、这个人也能记 / 能加卡点的在推项目：
     模型多半是先查了客户、自己挑了一个（11-19 实操：客户名和其中一个项目名一样，「给 X 那个项目加卡点」它直接挑了「X（2）」）。

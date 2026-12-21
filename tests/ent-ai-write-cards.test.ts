@@ -757,6 +757,40 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     expect(卡!.候选![1].名).toBe("深湾1号");
   });
 
+  it("加卡点：先筛能不能发再截 10 个，自己负责的不被更近在跟、但只是组员的项目挤掉；去掉的名字最多列 10 个（T-0711）", async () => {
+    const 建 = await 一客多项("北岭", "13900000079");
+    for (let i = 1; i <= 11; i++) {
+      const id = await 建(`北岭${i}号`, i, i);
+      await prisma.projectMember.create({ data: { projectId: id, userId: 丙.id, inviteStatus: "JOINED" } });
+    }
+    const 自己 = await 建("北岭老项目", 300);
+    // 更新时间要一起写回去，不然改负责人会把它刷成最新、排到第一，挤不掉
+    const { updatedAt } = await prisma.project.findUniqueOrThrow({ where: { id: 自己 }, select: { updatedAt: true } });
+    await prisma.project.update({ where: { id: 自己 }, data: { ownerId: 丙.id, updatedAt } });
+    const { r, 卡 } = await 出("propose_blocker_add", { project: "北岭", 卡点类型: "中度卡点", 阻碍原因: ["其他"], ...沟通参 }, 丙, "给北岭加个卡点");
+    expect(卡?.候选?.map((c) => c.id), JSON.stringify(r.data)).toEqual([自己]);
+    const note = (r.data as { note: string }).note;
+    expect(note).toContain("另有 11 个项目你不能新建卡点");
+    expect(note).toContain("北岭10号 等 11 个。");
+    expect(note).not.toContain("北岭11号");
+  });
+
+  it("找到的都记不了：名字最多列 10 个，超出写「等 N 个」；刚好 10 个全列、不写「等」（T-0711）", async () => {
+    const 经 = await 造人("jing2", "经理", "SALES");
+    await prisma.entMember.create({ data: { userId: 经.id, bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 经.id } });
+    const 建 = await 一客多项("南屿", "13900000089");
+    const 话 = async () => ((await 出("propose_project_followup", { project: "南屿", ...沟通参 }, 经)).r.data as { error: string }).error;
+    for (let i = 1; i <= 10; i++) await 建(`南屿${i}号`, i);
+    const 十 = await 话();
+    expect(十.match(/南屿\d+号/g)).toHaveLength(10);
+    expect(十).not.toContain(" 等 ");
+    await 建("南屿11号", 11);
+    const 十一 = await 话();
+    expect(十一.match(/南屿\d+号/g)).toHaveLength(10);
+    expect(十一).toContain(" 等 11 个）都记不了");
+  });
+
   it("兄弟项目和按客户名找到的几个：在推的排在交付结清的前面再截（T-0668）；模型挑中的仍排第一", async () => {
     const 建 = await 一客多项("长汀", "13900000069");
     const 挑 = await 建("长汀一期", 40);

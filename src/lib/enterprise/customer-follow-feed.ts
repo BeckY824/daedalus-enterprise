@@ -246,7 +246,11 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
   // 第三样：这位客户页上我看得到的项目 id（含本人售后那段），客户页滤同事项目上的待办计划用（P-看-12、P-界面-62），不另查库
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), await 带记序(排去处(me, 菜单, org, 售后, 跳过), 菜单), 可见项目];
+  const [汇总, 去处们] = await Promise.all([
+    汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
+    带记序(排去处(me, 菜单, org, 售后, 跳过), 菜单),
+  ]);
+  return [汇总, 去处们, 可见项目];
 }
 
 /**
