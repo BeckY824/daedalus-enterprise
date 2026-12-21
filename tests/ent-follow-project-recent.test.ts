@@ -1,7 +1,9 @@
 /**
- * T-0668 包 1（E-1473 第五节、E-1478）：候选项目「最近在跟」排第一（该项目上最近一条沟通的发生时间；没有沟通的按项目更新时间）。
+ * T-0668 包 1 + 包 3（E-1473 第五节、E-1478）：候选项目「最近在跟」排第一（该项目上最近一条沟通的发生时间；没有沟通的按项目更新时间）。
  *   沟通不算：待办 / 提醒、已删、同号留痕、发生时间在注入的「现在」之后的。X³ / 飞书 / 客户页下拉共用 可记沟通项目们 这一个顺序。
  *   查沟通只用一句按项目取 MAX 的查询（候选再多也是 1 次，旧写法每个项目查 1 次）。
+ *   包 3：系统写入（没人在场选）走 系统写沟通挂哪个项目：1 个挂它；几个挂最近在跟的并说明有几个；0 个回 null（按例外记在客户上）；
+ *     可传「优先负责人」只在他名下挑、挑不到记客户上（不挂同事的项目）。三处缺口：上级代选「我还在跟」、重复咨询活跃支（没传项目时）、重复咨询沉睡支记材料（没分出去时）。
  * 时间全是按注入的固定「现在」往前挪出来的，不写死日历日期（红线 3）。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -14,9 +16,12 @@ vi.mock("@/lib/enterprise/switch", () => ({ 企业版: () => true }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache } from "@/lib/settings";
-import { 可记沟通项目们, 最近在跟们, 定沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 可记沟通项目们, 最近在跟们, 定沟通挂哪个项目, 系统写沟通挂哪个项目, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 本套名, 字典of } from "@/lib/project/nodes";
 import { 同号标题 } from "@/lib/enterprise/same-number-mark";
-import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 活跃支重复咨询 } from "@/lib/enterprise/repeat-inquiry-v1";
+import { 记沉睡材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 
 const 天 = 86_400_000;
 let 现在: Date, 我: string, 同事: string, 客户: string;
@@ -131,5 +136,74 @@ describe("包 1：候选项目最近在跟排第一", () => {
     expect(出.get(ids[0])).toBe(前(2).getTime());
     expect((await 最近在跟们([], 现在, 计数库)).size).toBe(0);
     expect(次数).toBe(1); // 没有候选不查
+  });
+});
+
+describe("包 3：系统写入模式 系统写沟通挂哪个项目", () => {
+  it("0 个在推项目：回 null（沟通按例外记在客户上）；结束 / 公海 / 待分配 / 已删的不算", async () => {
+    await 项目("结束", 1, { result: "丢单" });
+    await 项目("公海", 1, { pooledAt: 前(1) });
+    await 项目("待分配", 1, { awaitAssignAt: 前(1) });
+    await 项目("已删", 1, { deletedAt: 前(1) });
+    expect(await 系统写沟通挂哪个项目(客户, 现在)).toMatchObject({ projectId: null, 在推数: 0 });
+  });
+
+  it("1 个：挂它，节点带上；几个：挂最近在跟的、回在推数；不管调的人能不能记（系统写没有人在场）", async () => {
+    const 甲 = await 项目("甲", 5, { ownerId: 同事, creatorId: 同事, node: "明确需求" });
+    expect(await 系统写沟通挂哪个项目(客户, 现在)).toMatchObject({ projectId: 甲.id, 在推数: 1, node: 本套名("明确需求", 字典of(true)) });
+    const 乙 = await 项目("乙", 40);
+    await 记(乙.id, 前(1));
+    expect(await 系统写沟通挂哪个项目(客户, 现在)).toMatchObject({ projectId: 乙.id, 在推数: 2 });
+  });
+  it("优先负责人：只在负责人名下的在推项目里挑，挑不到回 null（不退到同事的项目）；传 null（客户没有负责人）一律回 null；不传不限", async () => {
+    const 我的 = await 项目("我的", 40);
+    const 同事的 = await 项目("同事的", 5, { ownerId: 同事, creatorId: 同事 });
+    await 记(同事的.id, 前(1));
+    expect(await 系统写沟通挂哪个项目(客户, 现在)).toMatchObject({ projectId: 同事的.id, 在推数: 2 });
+    expect(await 系统写沟通挂哪个项目(客户, 现在, undefined, 我)).toMatchObject({ projectId: 我的.id, 在推数: 1, name: "我的" });
+    await prisma.project.update({ where: { id: 我的.id }, data: { result: "丢单" } });
+    expect(await 系统写沟通挂哪个项目(客户, 现在, undefined, 我)).toMatchObject({ projectId: null, 在推数: 0 });
+    expect(await 系统写沟通挂哪个项目(客户, 现在, undefined, null)).toMatchObject({ projectId: null, 在推数: 0 });
+  });
+});
+
+describe("包 3：三处缺口都走同一个判定", () => {
+  it("重复咨询活跃支没传项目：客户名下有在推项目就挂最近在跟的那个（不建待办）；没有才记在客户上", async () => {
+    const 负责人 = (await prisma.user.create({ data: { email: "o1", name: "负责人", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 负责人, bizRole: "sales" } });
+    const 旧 = await 项目("旧", 30, { ownerId: 负责人, creatorId: 负责人 });
+    const 新 = await 项目("新", 60, { ownerId: 负责人, creatorId: 负责人 });
+    await 记(新.id, 前(1));
+    const r = await 以谁的身份(我, () => 活跃支重复咨询({ 我: { id: 我, name: "小王" }, customerId: 客户, projectId: null, ownerId: 负责人, 现在 }));
+    expect(r.触发).toBe(true);
+    if (!r.触发) return;
+    expect(r.todoId).toBeNull();
+    const 链 = await prisma.followUpProject.findUnique({ where: { followUpId: r.followUpId } });
+    expect(链?.projectId).toBe(新.id);
+    expect(链?.projectId).not.toBe(旧.id);
+    expect(await prisma.entRepeatTodo.count()).toBe(0);
+    // 全结束 → 记在客户上
+    await prisma.project.updateMany({ where: { customerId: 客户 }, data: { result: "丢单" } });
+    const r2 = await 以谁的身份(我, () => 活跃支重复咨询({ 我: { id: 我, name: "小王" }, customerId: 客户, projectId: null, ownerId: 负责人, 现在: new Date(现在.getTime() + 3600_000) }));
+    if (!r2.触发) throw new Error("应触发");
+    expect(await prisma.followUpProject.count({ where: { followUpId: r2.followUpId } })).toBe(0);
+  });
+});
+
+describe("包 3：重复咨询沉睡支记材料（没分出去时）", () => {
+  it("客户名下还有在推项目就挂最近在跟的；一个都没有才记在客户上、不挂", async () => {
+    const 甲 = await 项目("甲", 20);
+    const 乙 = await 项目("乙", 50);
+    await 记(乙.id, 前(1));
+    const 果 = await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", { 渠道: "编的渠道" }, 现在));
+    expect(果).toEqual({ 挂项目: "乙" }); // 文案要说挂到了哪个项目
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } } });
+    expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(乙.id);
+    expect(甲.id).not.toBe(乙.id);
+    await prisma.project.updateMany({ where: { customerId: 客户 }, data: { pooledAt: 前(1) } });
+    expect(await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", {}, new Date(现在.getTime() + 60_000)))).toEqual({ 挂项目: null });
+    const 全 = await prisma.followUp.findMany({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } }, orderBy: { createdAt: "asc" } });
+    expect(全).toHaveLength(2);
+    expect(await prisma.followUpProject.count({ where: { followUpId: 全[1].id } })).toBe(0);
   });
 });
