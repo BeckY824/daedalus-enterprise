@@ -8,6 +8,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { TOOLS } from "@/lib/agent/tools";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { 合计照抄规则, 指标合计 } from "@/lib/agent/answer-totals";
 
 type 消息 = { role: string; content: string };
@@ -45,7 +46,7 @@ async function 造渠道(n: number) {
         data: { name: `客${i}-${k}`, phone: `139${String(i).padStart(3, "0")}${String(k).padStart(5, "0")}`, followStatus: "待跟进", decisionStatus: "了解中", salesOwnerId: 我.id, channelId: ch.id, ...(k === i && i > 0 ? { referrerCustomerId: 上游 } : {}) },
       });
       上游 = c.id;
-      await prisma.contract.create({ data: { customerId: c.id, amount: (i + 1) * 1000, signedAt: new Date() } });
+      await prisma.contract.create({ data: { customerId: c.id, amount: (i + 1) * 1000, signedAt: 北京时刻(`${北京日期(-1)} 10:00`) } });
     }
   }
 }
