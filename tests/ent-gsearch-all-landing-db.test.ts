@@ -75,7 +75,8 @@ beforeAll(async () => {
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   for (const id of [销售A, 销售B, 上级, 市管]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: "SALES" } });
   await raw.user.create({ data: { id: 老板, email: `${老板}@x.com`, name: 老板, password: "x", role: "ADMIN" } });
-  await raw.entMember.createMany({ data: [{ userId: 销售A, managerId: 上级 }, { userId: 销售B }, { userId: 老板, bizRole: "director" }, { userId: 上级, bizRole: "sales_mgr" }, { userId: 市管, bizRole: "marketing_mgr" }] });
+  await raw.user.create({ data: { id: 市员, email: `${市员}@x.com`, name: 市员, password: "x", role: "SALES" } });
+  await raw.entMember.createMany({ data: [{ userId: 市员, managerId: 市管, bizRole: "channel_ops" }, { userId: 销售A, managerId: 上级 }, { userId: 销售B }, { userId: 老板, bizRole: "director" }, { userId: 上级, bizRole: "sales_mgr" }, { userId: 市管, bizRole: "marketing_mgr" }] });
   // 对拍造数（关键词 QG对拍）：A 自己负责 3；B 负责 4（其中 2 条 A 是项目组员、2 条 A 是创建人只读）；市管自己负责 7
   for (let i = 0; i < 3; i++) await 一条(`QG对拍-A${i}`, 销售A, 销售A);
   const 组员 = [await 一条("QG对拍-B0", 销售B, 销售B), await 一条("QG对拍-B1", 销售B, 销售B)];
@@ -87,6 +88,8 @@ beforeAll(async () => {
   for (let i = 0; i < 7; i++) await 一条(`QG对拍-M${i}`, 市管, 市管);
   // 只有客户简称命中的 7 条（全称、项目名都不含关键词）
   for (let i = 0; i < 7; i++) await 一条(`无关全称${i}`, 销售B, 销售B, "QH简称词");
+  // 市场成员命中的全是只看进度项目：市员建、分给销售 B（市管读得到但进不了详情）5 条（落地 < 7）
+  for (let i = 0; i < 5; i++) await 一条(`QJ只看进度-${i}`, 销售B, 市员);
   // 公海 300 条在前（updatedAt 更晚），非公海 8 条在后
   for (let i = 0; i < 8; i++) await 一条(`QI池前-${i}`, 销售B, 销售B);
   for (let i = 0; i < 300; i++) await 一条(`QI池前-池${i}`, 销售B, 销售B, undefined, true);
@@ -153,5 +156,17 @@ describe("计数不被公海拖垮", () => {
     const 批数 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /\b24\b/.test(x.p)).length;
     expect(r.超?.项目).toBe(true);
     expect(批数, `按 24 条一批的项目查询 ${批数} 次`).toBeLessThanOrEqual(2);
+  });
+});
+
+describe("计数先数到 7 再分批（市场成员只看进度项目）", () => {
+  it("落地条数 < 7：计数一路只 1 句 count，不再取一遍项目（24 条一批的项目查询只剩展示那 1 批）", async () => {
+    const r = await 搜(市管, "QJ只看进度");
+    查询.记.length = 0;
+    const r2 = await 搜(市管, "QJ只看进度");
+    const 批 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /\b24\b/.test(x.p));
+    expect(r.项目.length).toBe(0);
+    expect(r2.超?.项目).toBe(false);
+    expect(批.length, `24 条一批的项目查询 ${批.length} 次`).toBe(1);
   });
 });

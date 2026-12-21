@@ -71,6 +71,9 @@ async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项�
     if (批.length < 项目批量) break;
   }
   let 落地数 = 0;
+  // 先最多数到 每组上限 + 1 条（1 句 count）：不到就一定不超，不翻批、不查能不能开；够了再分批去掉进不了详情的
+  const 粗 = await prisma.project.count({ where: { AND: [落地条件] }, take: 每组上限 + 1 });
+  if (粗 <= 每组上限) return { 展示: 出.slice(0, 每组上限), 落地数: 粗 };
   for (let 跳 = 0; 跳 < 项目取数上限 && 落地数 <= 每组上限; 跳 += 项目批量) {
     const 批 = await prisma.project.findMany({ where: { AND: [落地条件] }, orderBy, skip: 跳, take: 项目批量, select });
     落地数 += (await 滤能开(me, 批, 市场, org)).length;
