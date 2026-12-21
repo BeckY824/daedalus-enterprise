@@ -178,20 +178,24 @@ describe("runAgent 整轮本地抛错（T-0695）补一行 本地出错", () => 
 
 describe("实际用的模型以挂在 res 上的为准（T-0705 备用模型换过模型时）", () => {
   it("记输入字符带了模型：记调用传的主模型名被覆盖", async () => {
+    const 钟 = 1_000_000_000_000;
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(钟);
     const res = new Response("{}");
-    记输入字符(res, 10, Date.now() - 50, "m-fallback");
+    记输入字符(res, 10, 钟 - 50, "m-fallback");
     记调用(res, undefined, 4, "m-primary", "parse", undefined, "stop");
-    记调用失败({ status: 503 }, "m-primary", "parse", Date.now());
+    记调用失败({ status: 503 }, "m-primary", "parse", 钟);
+    vi.useRealTimers();
     const 们 = await 明细们();
     expect(们).toHaveLength(2);
     expect(们.find((r) => r.d.结果 === "成功")?.d).toMatchObject({ 模型: "m-fallback", finish_reason: "stop" });
-    expect(Number(们.find((r) => r.d.结果 === "成功")?.d.耗时ms)).toBeGreaterThanOrEqual(50);
+    expect(Number(们.find((r) => r.d.结果 === "成功")?.d.耗时ms)).toBe(50);
     expect(们.find((r) => r.d.结果 === "上游5xx")?.d.模型).toBe("m-primary"); // 失败记的是那次发出去的模型（chatRaw 里按当次 opts.model 取）
   });
 });
 
 describe("汇总：结果分布，整轮行不算调用", () => {
-  const t = Date.parse("2026-01-02T03:00:00Z");
+  const t = 1_000_000_000_000; // 固定毫秒数，不依赖钟
   const 行 = (功能: string, d: object) => ({ at: t, 功能, detail: JSON.stringify({ 模型: "m", 输入: 1, 输出: 1, 估: false, ...d }) });
   it("老行（没有 结果）按成功；整轮行单列且不进次数", () => {
     const 们 = [行("a", {}), 行("a", { 结果: "截断" }), 行("a", { 结果: "超时", 输入: 0, 输出: 0 }), 行("agent", { 整轮: true, 结果: "本地出错", 输入: 0, 输出: 0 })];
