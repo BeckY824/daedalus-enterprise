@@ -1,5 +1,6 @@
 /**
- * P-挂靠-06：已批准的二次新建，客户名查重按 A——撞上的就是这个号码对应的那位客户放行，撞上别人名下另一位同名的仍拦；未批准 / 驳回 / 过期不变。数据全是编造的；时钟用 vi.setSystemTime 注入。
+ * P-挂靠-06（T-0704 / E-1513 改口径）：原来已批准的二次新建、客户名查重放行「这个号码对应的那位客户」同名；E-1513 第 3 条把「不是同一个客户」这条路关了，
+ * 同名一律不能新建——批准过的二次新建（号码那一半照旧）也不再放行同名。本文件原来的「放行」断言按新口径翻成「仍拦」，数据全是编造的；时钟用 vi.setSystemTime 注入。
  */
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 
@@ -19,7 +20,7 @@ import { prisma } from "@/lib/prisma";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
-import { 客户名查重, 名撞放行, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 向导查客户名 } from "@/app/(app)/customers/number-actions";
@@ -58,66 +59,51 @@ const 同名别人 = async () => {
   return prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: u.id, createdAt: new Date(Date.now() - 300 * 864e5), contacts: { create: { name: "", phone: "13900139000", isPrimary: true } } } });
 };
 
-describe("P-挂靠-06 批准后名字查重", () => {
+describe("P-挂靠-06 批准后名字查重（E-1513 改口径：同名不再放行）", () => {
   it("未批准：撞上这位照旧拦（行为不变）", async () => {
     const r = await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码]);
     expect(r && "撞" in r).toBe(true);
-    expect(await 名撞放行(录入人, "编的客户甲", null, [号码])).toBe(false);
   });
-  it("批准后：名字撞上的就是这个号码的那位客户 -> 放行", async () => {
+  it("批准后：名字撞上的就是这个号码的那位客户 -> 仍拦（原来放行，E-1513 关了这条路）", async () => {
     await 批("已批准", new Date());
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toBeNull();
+    const r = await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码]);
+    expect(r && "撞" in r ? r.撞.客户id : null).toBe(客户id);
   });
-  it("批准后：这位是本人名下（自己上次新建的）-> 也放行，不再「名下已有」", async () => {
+  it("批准后：这位是本人名下（自己上次新建的）-> 仍是「名下已有」", async () => {
     await prisma.customer.update({ where: { id: 客户id }, data: { salesOwnerId: 录入人 } });
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toMatchObject({ 我名下: expect.anything() });
     await 批("已批准", new Date());
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toBeNull();
+    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toMatchObject({ 我名下: expect.anything() });
   });
-  it("批准后：别人名下另一位同名客户（不是这个号码的）仍拦确认", async () => {
+  it("批准后：别人名下另一位同名客户（不是这个号码的）也拦，且先露出建档最早的那位", async () => {
     await 批("已批准", new Date());
     const 别 = await 同名别人();
     const r = await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码]);
-    expect(r && "撞" in r && r.撞.客户id).toBe(别.id);
-    expect(await 名撞放行(录入人, "编的客户甲", null, [号码])).toBe(false);
+    expect(别.id).not.toBe(客户id); // 别人名下这位建档晚（300 天前），原来那位 400 天前，先露出最早的
+    expect(r && "撞" in r ? r.撞.客户id : null).toBe(客户id);
   });
-  it("批准是本人的：别人（同事）的批准不让我放行", async () => {
+  it("驳回 / 待审批 / 别人的批准：照拦", async () => {
     await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: "own1", prevAt: new Date(), status: "已批准", decidedAt: new Date() } });
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).not.toBeNull();
-  });
-  it("驳回 / 待审批：不放行", async () => {
     await 批("已拒绝", new Date());
     await 批("待审批", null);
     expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).not.toBeNull();
   });
-  it("批准超过 30 天（过期）：不放行；期内放行", async () => {
+  it("批准期内、超过 30 天（过期）：都拦", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       const 批时 = new Date(Date.now());
       vi.setSystemTime(批时);
       await 批("已批准", 批时);
       vi.setSystemTime(new Date(批时.getTime() + 29 * 864e5));
-      expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).toBeNull();
+      expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).not.toBeNull();
       vi.setSystemTime(new Date(批时.getTime() + 31 * 864e5));
       expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码])).not.toBeNull();
     } finally { vi.useRealTimers(); }
   });
-  it("换号码同名：批准的号码不在本次提交里 -> 拦（名字查重和名撞放行都不放行）", async () => {
+  it("换号码 / 不带号码同名：拦；号码写法不同（加空格 / +86）的同号同名也拦", async () => {
     await 批("已批准", new Date());
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, ["13700137000"])).not.toBeNull();
-    expect(await 客户名查重(录入人, null, "编的客户甲")).not.toBeNull();
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, [])).not.toBeNull();
-  });
-  it("同号同名：号码写法不同（加空格 / +86）也认 -> 放行", async () => {
-    await 批("已批准", new Date());
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, ["138 0013 8000"])).toBeNull();
-    expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, ["+86 13800138000"])).toBeNull();
-  });
-  it("同号但撞别人名下同名：仍拦（带号码也一样）", async () => {
-    await 批("已批准", new Date());
-    const 别 = await 同名别人();
-    const r = await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码]);
-    expect(r && "撞" in r && r.撞.客户id).toBe(别.id);
+    for (const 号们 of [["13700137000"], undefined, [], ["138 0013 8000"], ["+86 13800138000"]]) {
+      expect(await 客户名查重(录入人, null, "编的客户甲", null, undefined, 号们)).not.toBeNull();
+    }
   });
 });
 
@@ -128,17 +114,17 @@ const 向导输入 = (名: string, 联系人电话: string, 客户电话 = ""): 
   跟进: { type: "PHONE", content: "电话聊了需求", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), 节点: "潜客培育", 明确回复: false },
 } as 建档向导输入);
 
-describe("P-挂靠-06 向导：号码填在联系人行", () => {
+describe("P-挂靠-06 向导：号码填在联系人行（同名一律拦，名字那步和保存结论一致）", () => {
   // 固定注入时钟：定在启动时刻，occurredAt 和批准时刻都按它算
   beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date(Date.now())); });
   afterEach(() => { vi.useRealTimers(); });
-  it("联系人电话是批准的号码、客户名同名 -> 名字那步和保存都放行", async () => {
+  it("联系人电话是批准的号码、客户名同名 -> 名字那步和保存都拦（原来放行）", async () => {
     await 批("已批准", new Date());
     const 查 = await 向导查客户名("编的客户甲", undefined, [号码]);
-    expect(查).toMatchObject({ ok: true, 撞: null });
+    expect(查).toMatchObject({ ok: true, 撞: expect.anything() });
     const r = await 建档向导(向导输入("编的客户甲", 号码));
-    expect(r).toMatchObject({ ok: true });
-    expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(2);
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
   });
   it("联系人电话换了别的号、客户名同名 -> 名字那步和保存都拦，结论一致", async () => {
     await 批("已批准", new Date());
@@ -146,7 +132,7 @@ describe("P-挂靠-06 向导：号码填在联系人行", () => {
     expect(查).toMatchObject({ ok: true, 撞: expect.anything() });
     const r = await 建档向导(向导输入("编的客户甲", "13700137000"));
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toMatch(/名重复|名下已有/);
+    expect(!r.ok && r.error).toMatch(/名重复|名下已有|同名/);
     expect(await prisma.customer.count({ where: { name: "编的客户甲" } })).toBe(1);
   });
 });
