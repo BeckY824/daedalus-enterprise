@@ -269,7 +269,7 @@
       "src/lib/enterprise/objection-guard.ts": "b4b2924b67f929c5",
       "src/lib/enterprise/offboard-handover.ts": "b387ac7a0fab00bf",
       "src/lib/enterprise/offboard-scope.ts": "d278f70045dd4145",
-      "src/lib/enterprise/org-core.ts": "a331062fd3980a28",
+      "src/lib/enterprise/org-core.ts": "7b94cdd265be7831",
       "src/lib/enterprise/org-sync.ts": "aa61194e543fe780",
       "src/lib/enterprise/org.ts": "d8f188de24442b6a",
       "src/lib/enterprise/owner-fix-e1157.ts": "4d585cc6dee52820",
