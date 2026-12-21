@@ -28,8 +28,7 @@ import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterp
 
 import { 裁定异议 } from "@/app/(app)/objections/actions";
 import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
-import { 北京时刻, 北京日期 } from "./helpers/beijing-date";
-import { businessDayjs } from "@/lib/business-clock";
+import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; role: string; name: string };
 let 老板: 人, 副管: 人, 线总管: 人, 组长: 人, 销售: 人, 接手: 人, 同事: 人, 同事二: 人;
@@ -796,7 +795,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
     }
     const 管理员收到 = (id: string) => prisma.entNotice.findMany({ where: { userId: id, kind: "异议", link: { startsWith: "/objections?tab=special" } } });
 
-    it("上月有记录：1 日 08:00 后发给全部系统管理员，链到上月台账；文案带条数", async () => {
+    it("上月有记录：1 日 08:30 后发给全部系统管理员，链到上月台账；文案带条数", async () => {
       await 上月有一条();
       // 把副管恢复成系统管理员，验证「全部」系统管理员都收
       await prisma.user.update({ where: { id: 副管.id }, data: { role: "ADMIN" } });
@@ -811,7 +810,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       }
     });
 
-    it("上月 0 条不发；1 日 08:00 前也不发", async () => {
+    it("上月 0 条不发；1 日 08:30 前也不发", async () => {
       await 钟上特殊裁定月通知(北京("2026-12-01T09:00:00"));
       expect(await 管理员收到(老板.id)).toHaveLength(0);
       await setSetting("entObjSpecialMonthNotice", "");
@@ -820,9 +819,9 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       expect(await 管理员收到(老板.id)).toHaveLength(0);
     });
 
-    // T-0673：日期全由真实「本月」推出，不写死日历（注入时钟 = 本月 1 日的各钟点）；上月那条按上月落在台账里
-    const 本月 = 北京日期(0).slice(0, 7);
-    const 上月 = businessDayjs(`${本月}-01`).subtract(1, "month").format("YYYY-MM");
+    // T-0673：固定月份 + 注入时钟（不读真实今天）：本月取 1 月，顺带覆盖跨年「上月 = 去年 12 月」；上月那条按上月落在台账里
+    const 本月 = "2027-01";
+    const 上月 = "2026-12";
     const 一日 = (hm: string) => 北京(`${本月}-01T${hm}`);
     const 二日 = (hm: string) => 北京(`${本月}-02T${hm}`);
     async function 上月有一条真 () {
@@ -843,7 +842,7 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       expect(await 管理员收到(老板.id), "两次触发合计期望 1 条").toHaveLength(1);
     });
 
-    it("T-0673 在途：改动前 1 日 08:00 已发过（水位 = 本月）→ 08:30 不重发；没发过的 08:30 才发；错过 1 日的 2 日 08:00 照常补发", async () => {
+    it("T-0673 在途：改动前 1 日 08:00 已发过（水位 = 本月）→ 08:30 不重发；没发过的 08:30 才发；错过 1 日的 2 日也卡 08:30（08:00 不发、08:30 补发）", async () => {
       await 上月有一条真();
       await setSetting("entObjSpecialMonthNotice", 本月); // 上线前 08:00 已发：水位 = 本月
       await 钟上特殊裁定月通知(一日("08:30:00"));
@@ -856,7 +855,9 @@ describe("特殊裁定台账（E-436）：留痕文案、结果细分、条数�
       await setSetting("entObjSpecialMonthNotice", 上月);
       await prisma.entNotice.deleteMany({ where: { userId: 老板.id, link: { startsWith: "/objections?tab=special" } } });
       await 钟上特殊裁定月通知(二日("08:00:00"));
-      expect(await 管理员收到(老板.id), "2 日 08:00 期望补发 1 条").toHaveLength(1);
+      expect(await 管理员收到(老板.id), "2 日 08:00 期望不发（每天都卡 08:30，夜间免打扰）").toHaveLength(0);
+      await 钟上特殊裁定月通知(二日("08:30:00"));
+      expect(await 管理员收到(老板.id), "2 日 08:30 期望补发 1 条").toHaveLength(1);
     });
 
     it("1 日没跑成：2 日水位不是本月就补发", async () => {
