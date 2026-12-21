@@ -6,6 +6,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: async () => {} }));
+// 记账处：只看「记调用」收到的模型名（明细里写的是哪个模型）
+const 记账 = vi.hoisted(() => ({ 模型: [] as string[] }));
+vi.mock("@/lib/ai-call-log", () => ({
+  记输入字符: () => {},
+  记调用: (_res: unknown, _usage: unknown, _字符: number, 模型: string) => { 记账.模型.push(模型); },
+}));
 
 const 原始fetch = globalThis.fetch;
 const 主 = "main-model";
@@ -34,6 +40,7 @@ beforeEach(() => {
   process.env.LLM_MODEL = 主;
   process.env.LLM_FALLBACK_MODEL = 备;
   vi.spyOn(console, "warn").mockImplementation(() => {});
+  记账.模型.length = 0;
 });
 afterEach(() => {
   globalThis.fetch = 原始fetch;
@@ -133,5 +140,78 @@ describe("备用模型 LLM_FALLBACK_MODEL", () => {
     const 备的 = 请求.filter((b) => b.model === 备);
     expect(备的.length).toBe(1);
     expect(备的[0].thinking).toEqual({ type: "disabled" });
+  });
+
+  it("T-0705 审修：换备用后思考预算和明细都记在备用头上，主模型不被多加 2500", async () => {
+    const 思考回包 = { choices: [{ message: { content: '{"ok":true}' }, finish_reason: "stop" }], usage: { completion_tokens_details: { reasoning_tokens: 80 } } };
+    let 主限流 = true;
+    打桩((m) => (m === 主 ? (主限流 ? 回应({ error: { message: "rate limit" } }, 429) : 回应(正常)) : 回应(思考回包)));
+    const { chatJSON } = await import("@/lib/llm");
+    // 1) 主 429 → 备用回包带思维链
+    expect(await chatJSON("x", { maxTokens: 1000 })).toEqual({ ok: true });
+    expect(记账.模型).toEqual([备]);
+    // 2) 主恢复：预算就是传入的 1000，不该被加 2500（思考的是备用，不是主）
+    主限流 = false;
+    await chatJSON("x", { maxTokens: 1000 });
+    expect(请求.at(-1)?.model).toBe(主);
+    expect(请求.at(-1)?.max_tokens).toBe(1000);
+    expect(记账.模型.at(-1)).toBe(主);
+    // 3) 主再限流 → 备用请求带 +2500（它自己记过会思考）
+    主限流 = true;
+    await chatJSON("x", { maxTokens: 1000 });
+    expect(请求.at(-1)?.model).toBe(备);
+    expect(请求.at(-1)?.max_tokens).toBe(3500);
+  });
+
+  it("T-0705 审修：chatTools / chatTextStream 换备用后用量明细写备用模型名", async () => {
+    打桩((m) => (m === 主 ? 回应({ error: { message: "rate limit" } }, 429) : 回应({ choices: [{ message: { content: "好的" }, finish_reason: "stop" }] })));
+    const { chatTools, chatTextStream } = await import("@/lib/llm");
+    await chatTools([{ role: "user", content: "x" }], [{ type: "function", function: { name: "t", description: "d", parameters: {} } }], {});
+    expect(记账.模型).toEqual([备]);
+    await chatTextStream([{ role: "user", content: "x" }], {}, () => {});
+    expect(记账.模型).toEqual([备, 备]);
+  });
+});
+
+describe("T-0705 审修：总等待不翻倍", () => {
+  /** 一个只认 signal 的 fetch：模型 → 多久后回（null = 一直不回，等超时） */
+  function 慢桩(延: (模型: string) => number | null | "429") {
+    请求 = [];
+    globalThis.fetch = (async (_u: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      请求.push(body);
+      const d = 延(String(body.model));
+      const sig = init.signal as AbortSignal;
+      return new Promise<Response>((ok, bad) => {
+        const 断 = () => bad(sig.reason);
+        if (sig.aborted) return 断();
+        sig.addEventListener("abort", 断, { once: true });
+        if (d === null) return;
+        const ms = d === "429" ? 400 : d;
+        setTimeout(() => { sig.removeEventListener("abort", 断); ok(d === "429" ? 回应({ error: { message: "rate limit" } }, 429) : 回应(正常)); }, ms);
+      });
+    }) as typeof fetch;
+  }
+
+  it("主模型一直超时：整次在约一份总超时内结束（备用拿的是「还剩」，不是整份）", async () => {
+    const { 首字等待毫秒, 重发时限 } = await import("@/lib/llm");
+    首字等待毫秒.短输出 = 300;
+    重发时限.保底 = 20;
+    慢桩((m) => (m === 主 ? null : 250));
+    const t0 = Date.now();
+    expect(await 问({ timeoutMs: 1000, maxTokens: 1500 })).toEqual({ ok: true });
+    const 用时 = Date.now() - t0;
+    expect(请求.at(-1)?.model).toBe(备);
+    expect(用时).toBeLessThan(1100); // 原来 主 1000（用满）+ 备 250 ≈ 1250
+  });
+
+  it("主 429 慢回：备用只拿剩下的时间，备用也不回就在总超时附近结束", async () => {
+    const { 重发时限 } = await import("@/lib/llm");
+    重发时限.保底 = 20;
+    慢桩((m) => (m === 主 ? "429" : null));
+    const t0 = Date.now();
+    await expect(问({ timeoutMs: 1000, maxTokens: 1500 })).rejects.toThrow();
+    const 用时 = Date.now() - t0;
+    expect(用时).toBeLessThan(1150); // 原来 400 + 1000 = 1400
   });
 });
