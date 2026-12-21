@@ -200,6 +200,17 @@ describe("整理一轮", () => {
     expect(await raw.auditLog.count({ where: { action: "ai_use", entityId: "coachSum" } })).toBe(1);
   });
 
+  it("T-0693：两次都被截断 → 员工看到的话不重复「请再试一次」、不露模型名", async () => {
+    const id = await 放一条();
+    await 整理一轮({ 整理: 假整理({ 抛: Object.assign(new Error("AI 这次回答没写完就被截断了（模型 deepseek-v4.1-flash），请再试一次"), { 被截断: true }) }) });
+    const x = await 行(id);
+    expect(x.status).toBe("整理失败");
+    expect(x.error).not.toContain("请再试一次");
+    expect(x.error).not.toContain("deepseek");
+    expect(x.error).not.toContain("模型");
+    expect(x.error).toContain("AI 没整理成（AI 这次回答没写完就被截断了）");
+  });
+
   it("模型出错 → 整理失败（转写留着、写白话、通知）", async () => {
     const id = await 放一条();
     await 整理一轮({ 整理: 假整理({ 抛: new Error("AI 响应超时，请稍后重试") }) });

@@ -104,7 +104,7 @@ export async function AI整理(转写: string, 说话人数: number | null, 切�
     两次都 finish_reason=length，员工看到「请缩短内容」。关掉思考后同样输入实测输出约 300 token；预算 3000 留足 10 倍。
     万一还被截断（网关不认关思考、模型啰嗦）：换 8000 再来一次，再不行才报错。
   */
-  const 调 = (maxTokens: number) => chatJSON(整理提示词(转写, 四段), { feature: "other", timeoutMs: 120_000, maxTokens, temperature: 0.2, thinking: false });
+  const 调 = (maxTokens: number) => chatJSON(整理提示词(转写, 四段), { feature: "other", timeoutMs: maxTokens > 首次预算 ? 180_000 : 120_000, maxTokens, temperature: 0.2, thinking: false });
   try {
     try {
       j = await 调(首次预算);

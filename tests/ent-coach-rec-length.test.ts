@@ -54,7 +54,7 @@ describe("录音整理：长度限制（T-0693）", () => {
     const 最后 = 请求们[请求们.length - 1];
     expect(最后.max_tokens, `最后一次期望 ${重试预算}，实际 ${最后.max_tokens}`).toBe(重试预算);
     expect(最后.thinking).toEqual({ type: "disabled" });
-    // chatJSON 自己降级重试一次（去掉思考 / json 格式）+ 我们换大预算：共 3 次请求
+    // chatJSON 自己降级重试一次（只去掉 json 格式，thinking:false 仍带着）+ 我们换大预算：共 3 次请求
     expect(请求们.map((x) => x.max_tokens)).toEqual([3_000, 3_000, 8_000]);
   });
 
