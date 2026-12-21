@@ -18,7 +18,7 @@ vi.mock("@/generated/prisma", async (原) => {
     }
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
-      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
       // 量的时候每个客户端都要等日志齐（tests/query-log.ts 都等齐）；断开的不再算
       记.们.add(this as never);
     }
@@ -43,7 +43,7 @@ vi.mock("@/lib/business", async (原) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 都等齐 } from "./query-log";
+import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
