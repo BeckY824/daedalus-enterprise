@@ -31,6 +31,7 @@ import ProfileTab from "./ProfileTab";
 import KeymapTab from "./KeymapTab";
 import AppearanceTab from "./AppearanceTab";
 import ProjectSettingsTab, { type 项目设置 } from "./ProjectSettingsTab";
+import FinanceRatesTab, { type 财务提成比例 } from "./FinanceRatesTab";
 import EntDictSection, { type 企业选项块 } from "./EntDictSection";
 import OrgTab, { type 组织架构 } from "./OrgTab";
 import RecycleTab, { type 客户回收设置 } from "./RecycleTab";
@@ -75,6 +76,7 @@ const 说明表: Record<string, string> = {
   blocks: "缺必填被拦下的记录，只看不导出",
   trash: "删了的 30 天内能恢复",
   project: "项目组员角色、成员的上级",
+  rates: "每人的底价比例、溢价比例、结算金额比例和结算口径",
   org: "部门、角色、直属和虚线上级",
   recycle: "沉睡待定、即将回收、自动进公海的天数和占位词",
   quota: "给下属设每月分几条线索",
@@ -153,6 +155,7 @@ export default function SettingsView({
   接收设置 = null,
   接收档 = null,
   项目设置 = null,
+  财务提成比例 = null,
   企业选项块 = null,
   企业版 = false,
   财务管理开 = false,
@@ -203,6 +206,8 @@ export default function SettingsView({
   企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
   项目设置?: 项目设置 | null;
+  /** 财务（进不了「项目模式」）的提成比例栏：只有按人那一张卡（T-0697）；没给 = 不摆 */
+  财务提成比例?: 财务提成比例 | null;
   /**
    * 企业版（私有部署的网页版）：快捷键、AI 接入两栏里不提桌面端、我们的云端和隐私政策；
    * 停用成员多了离职交接（放进公海、先清点）
@@ -288,6 +293,7 @@ export default function SettingsView({
     ...(isAdmin ? [{ key: "business", label: "业务配置", children: <><ConfigProvider componentDisabled={只读}><BusinessSettingsTab value={business} 多人={users.filter((u) => u.active).length > 1} 企业版={企业版} />{企业版 && <RecordingStarCard />}{企业版 && <CoachDeskCard />}{企业版 && <SkillScoreCard />}</ConfigProvider>{企业选项块 && <EntDictSection value={企业选项块} />}</> }] : []),
     ...(组织架构 ? [{ key: "org", label: "组织架构", children: <OrgTab value={组织架构} /> }] : []),
     ...(项目设置 ? [{ key: "project", label: "项目模式", children: <ProjectSettingsTab value={项目设置} 成员={持有成员} /> }] : []),
+    ...(财务提成比例 ? [{ key: "rates", label: "提成比例", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线)} /> }] : []),
     ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard 去业务配置改 /></> }] : []),
     ...(线索配额 ? [{ key: "quota", label: "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),

@@ -11,7 +11,7 @@ import { 谁能配比例, 待配比例话, 只有谁能改话 } from "@/lib/proj
 const 底价实际 = { 成交金额: 200000, 项目底价: 100000, 项目溢价: 100000, 底价提成: 2000, 溢价提成: 30000, 合计: 32000, 比例: { 底价比例: 2, 溢价比例: 30 }, 固定于: "x" };
 
 describe("T-0675 一、谁能配比例一处定", () => {
-  it("现 main：只有总管理能配", () => expect(谁能配比例).toBe("总管理"));
+  it("按人比例：总管理或财务能配（T-0697）", () => expect(谁能配比例).toBe("总管理或财务"));
   it("待配比例话 / 只有谁能改话 都跟着常量走", () => {
     expect(待配比例话).toContain(`由${谁能配比例}在「设置 → 提成比例 · 按人设置」里配`);
     expect(只有谁能改话).toBe(`只有${谁能配比例}能改`);
@@ -26,7 +26,7 @@ describe("T-0675 一、谁能配比例一处定", () => {
     expect(设置).not.toContain("只有总管理能改");
     const 比例页 = readFileSync("src/app/(app)/settings/seg/Rates.tsx", "utf8");
     const 库 = readFileSync("src/lib/project/commission-db.ts", "utf8");
-    expect(比例页).toContain("只有谁能改话");
+    expect(比例页).toContain("只有总管理能改话");
     expect(比例页).not.toContain(">只有总管理能改<");
     expect(库).not.toContain('"只有总管理能改提成比例"');
     expect(开关).toContain("只有${谁能配比例}能改");

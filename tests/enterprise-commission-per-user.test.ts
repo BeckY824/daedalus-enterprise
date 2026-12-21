@@ -244,7 +244,7 @@ describe("改按人设置", () => {
     for (const bizRole of ["sales", "sales_mgr", "marketing_mgr"]) {
       await prisma.entMember.upsert({ where: { userId: 丙 }, update: { bizRole }, create: { userId: 丙, bizRole } });
       当(丙, "SALES");
-      expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: "只有总管理能改提成比例" });
+      expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: "没有权限改提成比例" });
     }
     expect(await 存的()).toBeNull();
     expect(await 记录()).toEqual([]);

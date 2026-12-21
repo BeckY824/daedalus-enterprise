@@ -66,7 +66,7 @@ import { 读月上限们 } from "@/lib/enterprise/credit-cap";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
-import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
+import { 读提成比例, 读按人提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
 import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -279,6 +279,10 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
+  // 财务（只读管理员，进不了项目模式栏）：单给一栏「提成比例」，只放按人那张卡（T-0697）；业务线三套、金额、分配、更正不下发
+  const 财务提成比例 = org && 只个人 && business.projectMode && 能配每人提成比例(me, org)
+    ? await 按人提成数据(org)
+    : null;
   // 这四样互不依赖，一起取（各自的条件不变）
   const [起算时刻, 历史起算, 粘贴现, 统计起算] = await Promise.all([
     企业版() && org && !只个人 ? 读起算时刻() : undefined,
@@ -412,7 +416,8 @@ export default async function SettingsBody() {
     <SettingsView
       接收设置={接收设置}
       接收档={接收档}
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      财务提成比例={财务提成比例}
+      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}
       组织架构={组织架构}
