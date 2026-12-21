@@ -338,7 +338,12 @@ export default async function SettingsBody() {
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
-          只看某人停用: users.filter((u) => !u.active && [...(org.只看某人?.values() ?? [])].includes(u.id)).map((u) => ({ id: u.id, name: u.name })),
+          // 停用目标的名字同样走同名带邮箱（和在职的一起数，两人同名时分得清）
+          只看某人停用: (() => {
+            const 停 = users.filter((u) => !u.active && [...(org.只看某人?.values() ?? [])].includes(u.id));
+            const 名 = 同名带邮箱([...users.filter((u) => org.成员.has(u.id)), ...停]);
+            return 停.map((u) => ({ id: u.id, name: 名.get(u.id)! }));
+          })(),
           回收站副手: [...(org.回收站副手 ?? [])],
           无主线索复核人: org.无主线索复核人 ?? null,
           // 名单原文（含已停用的）：停用的人照留一项、标「已停用，请去掉」，不显示成编号、也不被保存悄悄剔掉

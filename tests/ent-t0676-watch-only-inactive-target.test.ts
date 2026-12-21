@@ -60,8 +60,13 @@ describe("规整只看某人：目标停用照留（边界两侧）", () => {
     expect([...规整只看某人(JSON.stringify({ w: "t" }), 组(["t"]))], "目标 t 已停用，期望留着 w→t").toEqual([["w", "t"]]);
     expect([...规整只看某人(JSON.stringify({ w: "t" }), 组([]))]).toEqual([["w", "t"]]);
   });
-  it("仍丢：本人停用、本人 = 目标、库里根本没这个人、坏 JSON", () => {
-    expect(规整只看某人(JSON.stringify({ x: "t" }), 组(["x"])).size, "本人 x 停用").toBe(0);
+  it("本人停用也留（目标在职）；本人、目标都停用也留", () => {
+    expect([...规整只看某人(JSON.stringify({ x: "t" }), 组(["x"]))], "本人 x 停用").toEqual([["x", "t"]]);
+    expect([...规整只看某人(JSON.stringify({ x: "t" }), 组(["x", "t"]))]).toEqual([["x", "t"]]);
+  });
+  it("仍丢：本人 = 目标（含停用）、库里根本没这个人、坏 JSON", () => {
+    expect(规整只看某人(JSON.stringify({ x: "x" }), 组(["x"])).size, "本人=目标").toBe(0);
+    expect(规整只看某人(JSON.stringify({ 不存在的人: "t" }), 组([])).size, "本人库里没有").toBe(0);
     expect(规整只看某人(JSON.stringify({ w: "w" }), 组([])).size).toBe(0);
     expect(规整只看某人(JSON.stringify({ w: "不存在的人" }), 组([])).size).toBe(0);
     expect(规整只看某人("{坏", 组([])).size).toBe(0);
@@ -83,6 +88,35 @@ describe("读：目标停用后只看某人照旧生效（列表 / 详情只读�
     expect(await 列表看得到("只看人", 别人的.id), "别人的不露").toBe(false);
     const p = await prisma.project.findUniqueOrThrow({ where: { id: 目标负责.id }, include: { members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } } });
     expect(能看项目({ id: 人们["只看人"], role: "SALES" } as never, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入: [] }, org), "详情").toBe(true);
+  });
+});
+
+describe("本人停用再启用：映射不丢，启用后仍只看目标、只读", () => {
+  it("本人停用后给别人设只看某人保存：只看人→目标 仍在；启用后仍只看目标、别人的不露", async () => {
+    await 停用("只看人");
+    expect(await 设只看某人(人们["只看人二"], 人们["目标二"])).toEqual({ ok: true });
+    expect(await 存的表(), "本人停用后保存，映射不该丢").toEqual({ [人们["只看人"]]: 人们["目标"], [人们["只看人二"]]: 人们["目标二"] });
+    const 目标负责 = await 建("目标负责的", "乙", "目标");
+    const 别人的 = await 建("别人的", "乙", "乙");
+    await prisma.user.update({ where: { id: 人们["只看人"] }, data: { active: true } });
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const org = (await 权限组织())!;
+    expect(只看的人(org, 人们["只看人"])).toBe(人们["目标"]);
+    expect(await 列表看得到("只看人", 目标负责.id)).toBe(true);
+    expect(await 列表看得到("只看人", 别人的.id)).toBe(false);
+  });
+});
+
+describe("客户列表：目标建的、不在公海的客户看得到，别人的看不到", () => {
+  it("目标停用后同样", async () => {
+    const 目标建 = await prisma.customer.create({ data: { name: "目标建的客户", phone: "13800000004", salesOwnerId: 人们["乙"] } });
+    await prisma.customerCreator.create({ data: { customerId: 目标建.id, userId: 人们["目标"] } });
+    const 乙建 = await prisma.customer.create({ data: { name: "乙建的客户", phone: "13800000005", salesOwnerId: 人们["乙"] } });
+    await prisma.customerCreator.create({ data: { customerId: 乙建.id, userId: 人们["乙"] } });
+    await 停用("目标");
+    const 看 = (id: string) => 以谁的身份(人们["只看人"], async () => !!(await prisma.customer.findFirst({ where: { id }, select: { id: true } })));
+    expect(await 看(目标建.id), "目标建的").toBe(true);
+    expect(await 看(乙建.id), "别人的不露").toBe(false);
   });
 });
 
