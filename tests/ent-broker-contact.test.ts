@@ -22,6 +22,8 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 读承接联系人, 存承接联系人, 不露资料话 } from "@/lib/project/broker-contact";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
+import { 合成一对, 拆开一对 } from "@/lib/enterprise/contact-merge";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 固定 = new Date(1_700_000_000_000);
@@ -104,6 +106,55 @@ describe("承接联系人", () => {
     await prisma.contact.delete({ where: { id: 客户联系人 } });
     expect((await prisma.project.findUnique({ where: { id: 项目 } }))!.brokerContactId).toBeNull();
     expect((await 存(负责人, 123)).ok).toBe(false);
+  });
+});
+
+describe("联系人软删 / 合成（审修 1）", () => {
+  const 一位 = async (id: string) => { const c = (await prisma.contact.findUnique({ where: { id } }))!; return { id: c.id, name: c.name, customerId: c.customerId, isPrimary: c.isPrimary, deletedAt: c.deletedAt }; };
+  const 当前 = async () => (await prisma.project.findUnique({ where: { id: 项目 } }))!.brokerContactId;
+
+  it("已软删的联系人不在候选里、存也拒；已设的当前值显示「已删除」不露原名", async () => {
+    await 存(负责人, 客户联系人);
+    await prisma.contact.update({ where: { id: 客户联系人 }, data: { deletedAt: 固定 } });
+    const r = await 读(负责人);
+    if (!r.ok || !r.值.显示) throw new Error("应该显示");
+    expect(r.值.候选.map((c) => c.id)).toEqual([主联系人]);
+    expect(r.值.当前).toEqual({ id: 客户联系人, name: "已删除" });
+    expect(r.值.当前有).toBe(true);
+    expect(JSON.stringify(r)).not.toContain("联系人乙");
+    // 已软删的当前值仍可清空 / 改成别人；清空后再选他：拒
+    expect((await 存(负责人, null)).ok).toBe(true);
+    expect(await 存(负责人, 客户联系人)).toEqual({ ok: false, error: "这位联系人不在这个项目的客户 / 项目联系人里" });
+    expect(await 当前()).toBeNull();
+  });
+
+  it("项目关联 / 主联系人已软删的也不进候选", async () => {
+    await prisma.projectContact.create({ data: { projectId: 项目, contactId: 关联联系人 } });
+    await prisma.contact.update({ where: { id: 关联联系人 }, data: { deletedAt: 固定 } });
+    await prisma.contact.update({ where: { id: 主联系人 }, data: { deletedAt: 固定 } });
+    const r = await 读(负责人);
+    if (!r.ok || !r.值.显示) throw new Error("应该显示");
+    expect(r.值.候选.map((c) => c.id)).toEqual([客户联系人]);
+    expect((await 存(负责人, 关联联系人)).ok).toBe(false);
+  });
+
+  it("合成：承接联系人从「并」跟到「留」；撤回合成改回「并」；合成后又改成别人的不动", async () => {
+    await 存(负责人, 客户联系人);
+    const 留 = await 一位(主联系人), 并 = await 一位(客户联系人);
+    const 明 = await prisma.$transaction((tx) => 合成一对(tx, 留, 并, 固定));
+    expect(明.改指["project.brokerContactId"]).toEqual([项目]);
+    expect(await 当前()).toBe(主联系人);
+    const r = await 读(负责人);
+    expect(r.ok && r.值.显示 && r.值.当前?.name).toBe("联系人甲");
+    expect(await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, JSON.stringify(明), 主联系人, 客户联系人)))).toEqual([]);
+    expect(await 当前()).toBe(客户联系人);
+    // 合成后被改成别人：撤回不动它，记进没还原
+    await prisma.$transaction((tx) => 合成一对(tx, 留, 并, 固定)).then(async (明2) => {
+      await prisma.project.update({ where: { id: 项目 }, data: { brokerContactId: null } });
+      const 没 = await 看已删(() => prisma.$transaction((tx) => 拆开一对(tx, JSON.stringify(明2), 主联系人, 客户联系人)));
+      expect(没.map((x) => x.类)).toContain("项目居间费承接联系人");
+      expect(await 当前()).toBeNull();
+    });
   });
 });
 

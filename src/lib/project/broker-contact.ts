@@ -5,6 +5,7 @@
  * 候选 = 项目主联系人 + 项目关联联系人 + 主客户的联系人；只能选候选里的人。填 = 同「居间费」那一格：能管项目的人 + 字段权限「商机金额」可改 + 项目不是只读，
  * 再加一道「露资料」（同项目详情 load.ts 的 露资料：露客户 且 不是别线公海客户）——客户资料不露给他，联系人姓名也不露：
  *   候选只在「能填 且 露资料」时查、返回；不露资料时当前联系人只回「有没有」（当前有），不给姓名，也不能存（服务端同一道门槛）。
+ * 已软删（进回收站 / 被合成掉）的联系人：不进候选、存不了；已设成他的，当前显示「已删除」（不露原名，可改成别人或清空）。合成联系人时承接联系人跟到留下那位
  * 联系人之后不在候选里了（如移出项目）：当前值照旧显示、可改成别人或清空，不自动清。每次改一条操作日志（改前 → 改后）
  */
 import { prisma } from "@/lib/prisma";
@@ -22,6 +23,7 @@ import { 看得到金额, 没看到话, 只能看话 } from "./fee-values";
 export const 承接联系人动作 = "broker-contact";
 export const 不在候选话 = "这位联系人不在这个项目的客户 / 项目联系人里";
 export const 没权限话 = "只有能管这个项目的人才能改居间费承接联系人";
+export const 已删除名 = "已删除";
 export const 关着话 = "财务管理还没开，不能设置居间费承接联系人";
 export type 联系人项 = { id: string; name: string };
 export const 不露资料话 = "这个项目的客户资料你看不到，不能设置居间费承接联系人";
@@ -32,10 +34,10 @@ async function 候选(projectId: string, db = prisma): Promise<联系人项[]> {
   const p = await db.project.findUnique({ where: { id: projectId }, select: { customerId: true, contactId: true, contactLinks: { select: { contactId: true } } } });
   if (!p) return [];
   const ids = new Set<string>([...(p.contactId ? [p.contactId] : []), ...p.contactLinks.map((x) => x.contactId)]);
-  const 主客户的 = await db.contact.findMany({ where: { customerId: p.customerId }, select: { id: true } });
+  const 主客户的 = await db.contact.findMany({ where: { customerId: p.customerId, deletedAt: null }, select: { id: true } });
   for (const c of 主客户的) ids.add(c.id);
   if (!ids.size) return [];
-  return (await 分段查([...ids], (段) => db.contact.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).sort((a, b) => a.name.localeCompare(b.name, "zh") || a.id.localeCompare(b.id));
+  return (await 分段查([...ids], (段) => db.contact.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, name: true } }))).sort((a, b) => a.name.localeCompare(b.name, "zh") || a.id.localeCompare(b.id));
 }
 
 async function 能填吗(me: 谁, org: Awaited<ReturnType<typeof 权限组织>>, 项: { ownerId: string; 只能看: boolean }, pooledAt: Date | null): Promise<boolean> {
@@ -58,8 +60,10 @@ export async function 读承接联系人(me: 谁, projectId: string): Promise<{ 
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { customerId: true, ownerId: true, pooledAt: true, brokerContactId: true, brokerContact: { select: { id: true, name: true } } } });
   if (!p) return { ok: false, error: 没看到话 };
   const 露 = await 露资料吗(me, p);
+  // 关联带不出已软删的联系人（全局软删过滤）：设着但读不到 = 他进了回收站，显示「已删除」，不露原名
+  const 当前联系人 = p.brokerContact ?? (p.brokerContactId ? { id: p.brokerContactId, name: 已删除名 } : null);
   const 能 = 露 && (await 能填吗(me, org, 项, p.pooledAt));
-  return { ok: true, 值: { 显示: true, 当前: 露 ? p.brokerContact ?? null : null, 当前有: p.brokerContactId != null, 候选: 能 ? await 候选(projectId) : [], 能填: 能 } };
+  return { ok: true, 值: { 显示: true, 当前: 露 ? 当前联系人 : null, 当前有: p.brokerContactId != null, 候选: 能 ? await 候选(projectId) : [], 能填: 能 } };
 }
 
 export async function 存承接联系人(me: 谁 & { name: string }, projectId: string, 联系人id: unknown, 现在: Date = new Date()): Promise<{ ok: true; 变了: boolean } | { ok: false; error: string }> {
@@ -87,7 +91,7 @@ export async function 存承接联系人(me: 谁 & { name: string }, projectId: 
       新名 = 在.name;
     }
     await tx.project.update({ where: { id: projectId }, data: { brokerContactId: 新id } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 承接联系人动作, entity: "Project", entityId: projectId, at: 现在, summary: `项目「${p.name}」居间费承接联系人：${p.brokerContact?.name ?? "—"} → ${新名 ?? "—"}`, detail: JSON.stringify({ 改前: p.brokerContactId, 改后: 新id, 负责人: 项.ownerId }) } });
+    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 承接联系人动作, entity: "Project", entityId: projectId, at: 现在, summary: `项目「${p.name}」居间费承接联系人：${p.brokerContact?.name ?? (p.brokerContactId ? 已删除名 : "—")} → ${新名 ?? "—"}`, detail: JSON.stringify({ 改前: p.brokerContactId, 改后: 新id, 负责人: 项.ownerId }) } });
     return { ok: true as const, 变了: true };
   });
 }
