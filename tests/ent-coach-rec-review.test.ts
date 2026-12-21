@@ -200,6 +200,17 @@ describe("整理一轮", () => {
     expect(await raw.auditLog.count({ where: { action: "ai_use", entityId: "coachSum" } })).toBe(1);
   });
 
+  it("T-0693：两次都被截断 → 员工看到的话不重复「请再试一次」、不露模型名", async () => {
+    const id = await 放一条();
+    await 整理一轮({ 整理: 假整理({ 抛: Object.assign(new Error("AI 这次回答没写完就被截断了（模型 deepseek-v4.1-flash），请再试一次"), { 被截断: true }) }) });
+    const x = await 行(id);
+    expect(x.status).toBe("整理失败");
+    expect(x.error).not.toContain("请再试一次");
+    expect(x.error).not.toContain("deepseek");
+    expect(x.error).not.toContain("模型");
+    expect(x.error).toContain("AI 没整理成（AI 这次回答没写完就被截断了）");
+  });
+
   it("模型出错 → 整理失败（转写留着、写白话、通知）", async () => {
     const id = await 放一条();
     await 整理一轮({ 整理: 假整理({ 抛: new Error("AI 响应超时，请稍后重试") }) });
@@ -272,6 +283,20 @@ describe.skipIf(!有ffmpeg)("重试整理、按转写重新整理", () => {
     const d = await 放一条({ status: "待确认" });
     当("老板");
     expect((await 读(await 重试(请(`/api/coach-rec/${d}/retry`), 参(d)))).status).toBe(404);
+  });
+});
+
+describe.skipIf(!有ffmpeg)("T-0693：被长度限制截断的在途整理失败行，重试整理能整理成", () => {
+  beforeEach(() => 开关(true));
+  it("老的「请缩短本次内容」整理失败行 → 重试整理 → 整理中（转写还在）→ 整理一轮 → 待确认、error 清空、草稿有", async () => {
+    const id = await 放一条({ status: "整理失败", error: "AI 没整理成（AI 回答被长度限制截断（模型 deepseek-v4.1-flash）。请缩短本次内容，或分成几批处理），可以点「重试整理」，或者打开确认框自己写主题和要点发出" });
+    当("教练");
+    expect((await 读(await 重试(请(`/api/coach-rec/${id}/retry`), 参(id)))).status).toBe(200);
+    expect(await 行(id)).toMatchObject({ status: "整理中", transcript: 号码转写, error: null });
+    const f = 假整理();
+    expect(await 整理一轮({ 整理: f })).toBe(1);
+    expect(f).toHaveBeenCalledWith(号码转写, 2, false);
+    expect(await 行(id)).toMatchObject({ status: "待确认", draftTitle: "报价单下周二前发出", error: null });
   });
 });
 
