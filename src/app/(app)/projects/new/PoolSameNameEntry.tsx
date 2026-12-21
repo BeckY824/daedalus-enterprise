@@ -9,7 +9,7 @@ import { useState } from "react";
 import SalesClaimKey from "../../customers/SalesClaimKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
 
-export default function 公海同名入口({ 结论, 名, 公司, 渠道, 触点, 附件们 }: {
+export default function PoolSameNameEntry({ 结论, 名, 公司, 渠道, 触点, 附件们 }: {
   结论: { 种: string; 客户id: string | null; 按: "客户名" | "公司名" }; 名: string; 公司: string; 渠道: string | null; 触点: string | null; 附件们: File[];
 }) {
   const [领成话, set领成话] = useState("");

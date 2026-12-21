@@ -39,7 +39,7 @@ import AttachEntry, { 负责人说法, 我名下入口 } from "./AttachEntry";
 import RescueKey from "../../customers/RescueKey";
 import DedupeClaimKey from "../../customers/DedupeClaimKey";
 import SalesClaimKey from "../../customers/SalesClaimKey";
-import 公海同名入口 from "./PoolSameNameEntry";
+import PoolSameNameEntry from "./PoolSameNameEntry";
 import RestoreInvalidKey from "../../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../../customers/RepeatInquiryKey";
@@ -1195,7 +1195,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
               showIcon
               className="cr-wide cr-wrap"
               title={名查.提示}
-              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : "公海同名" in 名查.撞 ? <公海同名入口 key={名查.名} 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
+              description={"我名下" in 名查.撞 ? <div className="cr-gap"><我名下入口 客户id={名查.撞.我名下.客户id} 记到={能挑老客户 ? 记到我名下.bind(null, 名查.撞.我名下) : undefined} /></div> : "公海同名" in 名查.撞 ? <PoolSameNameEntry key={名查.名} 结论={名查.撞.公海同名} 名={名查.名} 公司={d.客户.school.trim()} 渠道={d.客户.渠道 || null} 触点={d.客户.触点 || null} 附件们={附件们} /> : <AttachEntry key={名查.撞.撞.撞号id ?? 名查.名} 露出={名查.撞.撞} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
             />
           )}
           {一格("联系人", "联系人姓名", <Input aria-label="联系人姓名" status={红("联系人")} value={d.联系人.name} onChange={(e) => 改("联系人", { name: e.target.value })} />, !企业)}
