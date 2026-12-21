@@ -22,6 +22,7 @@ import { 记调用, 记输入字符 } from "./ai-call-log";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
+import { 备用模型名, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
 
@@ -175,15 +176,49 @@ export type 工具声明 = { type: "function"; function: { name: string; descrip
   卡住的约五分之一，正常的 3 秒左右。等 25 秒才重发，每问第一步常常白等 25 秒
 */
 export const 首字等待毫秒 = { 流式: 20_000, 短输出: 15_000, 中输出: 45_000 };
+/** 重发 / 换备用时「至少给多久」（见 chatRaw主 的 还剩）。导出给测试改小 */
+export const 重发时限 = { 保底: 15_000 };
 
+/** 按 Response 记「这次实际发给了哪个模型」：换了备用，用量 / 思考能力 / 明细都要记在备用头上（并发互不串） */
+const 实际模型表 = new WeakMap<object, string>();
+function 实际模型(res: object, 默认: string): string {
+  return 实际模型表.get(res) ?? 默认;
+}
+
+/** 一次 chatRaw 里主 / 备两趟共用的计时与换备用状态（总超时只算一份，从 起 起算） */
+type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?: unknown };
+
+/**
+ * 所有对话请求的出口。主模型超时 / 5xx 重发仍失败 / 429，且设了 LLM_FALLBACK_MODEL 时，换备用模型只发一次（llm-fallback.ts）；
+ * 备用也失败就抛主模型那次的原错误（话术不变），人点停则照抛。不设变量时这里什么都不多做。
+ * 总等待不翻倍：主、备共用一份总超时。超时路径里主模型最后一趟重发直接改发备用（用「还剩」）；429 / 5xx 换备用也只拿「还剩」。
+ */
 async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[]): Promise<Response> {
+  const 备 = 备用模型名();
+  const 状态: 换备状态 = { 起: Date.now(), 备: 备 && !opts.不重发 && 备 !== (opts.model ?? cfg.model) ? 备 : null, 已换: false };
+  try {
+    return await chatRaw主(cfg, messages, opts, useJsonFormat, stream, tools, 状态);
+  } catch (e) {
+    // 超时路径已在 chatRaw主 里把最后一趟改发了备用：备用也没成，抛主模型那次的原错误，人点停照抛
+    if (状态.已换) throw e instanceof Error && e.name === "AbortError" ? e : (状态.主错 ?? e);
+    const 因 = 备 ? 换备用的原因(e, opts) : null;
+    if (!备 || !因 || 备 === (opts.model ?? cfg.model)) throw e;
+    console.warn(`[llm] 换备用模型 ${备}：${因}`);
+    try {
+      return await chatRaw主(cfg, messages, { ...opts, model: 备, 不重发: true }, useJsonFormat, stream, tools, { 起: 状态.起, 备: null, 已换: true });
+    } catch (e2) {
+      throw e2 instanceof Error && e2.name === "AbortError" ? e2 : e;
+    }
+  }
+}
+
+async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, useJsonFormat: boolean, stream: boolean, tools?: 工具声明[], 状态: 换备状态 = { 起: Date.now(), 备: null, 已换: false }): Promise<Response> {
   await 视图外部拦(); // 切换视图（只读预览）不调模型：入口各自拦了，这里是所有对话请求的出口，兜底
   // 超长输入截断（P2-L1j）：只有计量模式（有计量上下文）才截；没有上下文这一行什么都不做，请求体一字不差
   if (当前计量()) messages = 截断超长输入(messages, tools?.length ? JSON.stringify(tools).length : 0);
   const 云端网关 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl);
   if (云端网关 && 已知AI用完(cfg, opts.requestId)) throw Object.assign(new Error("AI 次数用完了，可在设置刷新余额或填自己的模型 API Key"), { status: 402 });
-  const 模型 = opts.model ?? cfg.model;
-  const 键 = 上游键(cfg, 模型);
+  let 模型 = opts.model ?? cfg.model;
   /*
     直连 OpenAI 官方接口（设置里选了「OpenAI（GPT）」）：它的 gpt-5 系列不认 max_tokens（要 max_completion_tokens，
     同样是「思考 + 正文」共用，所以一开始就加思考预算，不等 usage 里看见 reasoning_tokens 再补）、
@@ -191,20 +226,26 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     只认官方这一个地址：中转站上同名的 gpt-5.5 照旧走老路，那边认 max_tokens
   */
   const 官方 = /^https:\/\/api\.openai\.com\/v1\/?$/i.test(cfg.baseUrl.trim());
-  const 预算 = (opts.maxTokens ?? DEFAULT_MAX_TOKENS) + (官方 || 思考模型.has(键) ? 思考预算 : 0);
-  const body: Record<string, unknown> = 官方
-    ? { model: 模型, messages, max_completion_tokens: 预算 }
-    : { model: 模型, messages, temperature: opts.temperature ?? 0.3, max_tokens: 预算 };
-  if (tools?.length) {
-    body.tools = tools;
-    body.tool_choice = "auto";
-  }
-  // 带着 tools 时不能再要 json_object：两个一起发，多数网关会二选一地忽略掉其中一个
-  if (useJsonFormat && !tools?.length) body.response_format = { type: "json_object" };
-  if (opts.thinking === false && !官方 && !不认thinking.has(键)) body.thinking = { type: "disabled" };
-  if (stream) body.stream = true;
-  // 流式要 usage 才能按实耗结算：只有计量模式（有授权文件）才带，没授权时请求体和以前一字不差
-  if (stream && 当前计量() && !不认用量.has(键)) body.stream_options = { include_usage: true };
+  // 请求体按模型造：超时路径换备用时要整份重造（思考预算、不认 thinking、不认用量都按「上游 + 模型」各记各的）
+  const 造体 = (m: string): { 键: string; body: Record<string, unknown> } => {
+    const k = 上游键(cfg, m);
+    const 预算 = (opts.maxTokens ?? DEFAULT_MAX_TOKENS) + (官方 || 思考模型.has(k) ? 思考预算 : 0);
+    const b: Record<string, unknown> = 官方
+      ? { model: m, messages, max_completion_tokens: 预算 }
+      : { model: m, messages, temperature: opts.temperature ?? 0.3, max_tokens: 预算 };
+    if (tools?.length) {
+      b.tools = tools;
+      b.tool_choice = "auto";
+    }
+    // 带着 tools 时不能再要 json_object：两个一起发，多数网关会二选一地忽略掉其中一个
+    if (useJsonFormat && !tools?.length) b.response_format = { type: "json_object" };
+    if (opts.thinking === false && !官方 && !不认thinking.has(k)) b.thinking = { type: "disabled" };
+    if (stream) b.stream = true;
+    // 流式要 usage 才能按实耗结算：只有计量模式（有授权文件）才带，没授权时请求体和以前一字不差
+    if (stream && 当前计量() && !不认用量.has(k)) b.stream_options = { include_usage: true };
+    return { 键: k, body: b };
+  };
+  let { 键, body } = 造体(模型);
   /*
     两个只有我们自己的网关会看的头。对别家上游（DeepSeek 直连、第三方中转）是多余字段，
     HTTP 的规矩是不认识的头忽略掉，所以无条件带上比「判断是不是我们的网关」更稳——
@@ -235,9 +276,9 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
       signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(等)]) : AbortSignal.timeout(等),
     });
   let res: Response;
-  const 起 = Date.now();
+  const 起 = 状态.起;
   /** 重发给多久：总共还剩多少就给多少，至少 15 秒（原来写成 总超时 − 首轮，502 秒回时长输出的重发只剩 15 秒，第四轮 B1） */
-  const 还剩 = () => Math.max(15_000, 总超时 - (Date.now() - 起));
+  const 还剩 = () => Math.max(重发时限.保底, 总超时 - (Date.now() - 起));
   /*
     5xx 重发只在一次都没重发过时做（第三轮 B5：原来超时重发和 5xx 重发叠起来）。
     超时重发（2026-10-06 G.3）：中转站约五分之一的请求会卡住，只重发一次的话连卡两次（约 4%）就是「超时没回音」，
@@ -255,8 +296,17 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
       } catch (e) {
         const 人停的 = opts.signal?.aborted;
         if (!(e instanceof Error && e.name === "TimeoutError") || 人停的 || 首轮 >= 总超时 || 第 === 最多 || Date.now() - 起 >= 总超时) throw e;
-        console.warn(`[llm] ${Math.round(首轮 / 1000)} 秒没等到回音，重发一次（第 ${第 + 1} 次）`);
         重发过 = true;
+        if (状态.备 && 第 + 1 === 最多 && 模型 !== 状态.备) {
+          // 主模型已经把它的时间用在前面几趟了：最后一趟不再赌主模型，直接改发备用，只用「还剩」
+          console.warn(`[llm] 换备用模型 ${状态.备}：超时`);
+          状态.主错 = e;
+          状态.已换 = true;
+          模型 = 状态.备;
+          ({ 键, body } = 造体(模型));
+        } else {
+          console.warn(`[llm] ${Math.round(首轮 / 1000)} 秒没等到回音，重发一次（第 ${第 + 1} 次）`);
+        }
       }
     }
   } catch (e) {
@@ -326,6 +376,7 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
   if (当前计量()) 记请求字符(res, 请求字符);
   // AI 调用明细（1214A-09）：只记下请求字符数，回包读完由调用方调 记调用（有 usage 记实数，没有按字符估）
   记输入字符(res, 请求字符);
+  实际模型表.set(res, 模型);
   return res;
 }
 
@@ -352,7 +403,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
   }>(res);
-  const model = opts.model ?? cfg.model;
+  const model = 实际模型(res, opts.model ?? cfg.model); // 换了备用就是备用：思考能力、用量、明细都记它头上
   const 键 = 上游键(cfg, model);
 
   // 这个上游的这个模型会思考：记下来，之后给它的预算都加上思考那一笔
@@ -450,10 +501,11 @@ export async function chatTools(
   const data = await 读回JSON<{
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
   }>(res);
-  await 记托管版一次(data, opts.model ?? cfg.model, opts.feature);
+  const 模型 = 实际模型(res, opts.model ?? cfg.model);
+  await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;
-  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), opts.model ?? cfg.model);
-  记调用(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), opts.model ?? cfg.model, opts.feature);
+  记模型用量(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (当前计量() && m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型);
+  记调用(res, (data as { usage?: unknown }).usage, (m?.content ?? "").length + (m?.tool_calls ? JSON.stringify(m.tool_calls).length : 0), 模型, opts.feature);
   const toolCalls = m?.tool_calls ?? [];
   const text = (m?.content ?? "").trim();
   /*
@@ -479,13 +531,14 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   const cfg = await getLlmConfig();
   if (!cfg) throw new Error(AI未启用说法());
   const res = await chatRaw(cfg, messages, opts, false, true);
+  const 模型 = 实际模型(res, opts.model ?? cfg.model);
   const ctype = res.headers.get("content-type") ?? "";
   if (!ctype.includes("text/event-stream") || !res.body) {
     const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     if (text) onToken(text);
-    记模型用量(res, data?.usage, text.length, opts.model ?? cfg.model);
-    记调用(res, data?.usage, text.length, opts.model ?? cfg.model, opts.feature);
+    记模型用量(res, data?.usage, text.length, 模型);
+    记调用(res, data?.usage, text.length, 模型, opts.feature);
     return text;
   }
   const reader = res.body.getReader();
@@ -499,16 +552,16 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     }
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
-    记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, opts.model ?? cfg.model);
-    记调用(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, opts.model ?? cfg.model, opts.feature);
+    记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型);
+    记调用(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型, opts.feature);
     return state.text.trim();
   } catch (e) {
     // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
     if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
     // 已经收到的字也是花了钱的：断开前按已写出的字符记一笔用量（计量时外层按累计结算，不退回）
     if (state.text) {
-      记模型用量(res, undefined, state.text.length, opts.model ?? cfg.model);
-      记调用(res, undefined, state.text.length, opts.model ?? cfg.model, opts.feature);
+      记模型用量(res, undefined, state.text.length, 模型);
+      记调用(res, undefined, state.text.length, 模型, opts.feature);
     }
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试");
