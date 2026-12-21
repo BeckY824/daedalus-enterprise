@@ -94,6 +94,9 @@ async function 查号码内核(类型: string, 值: string, 记: boolean, 入口
   return { ok: true, 状态: 结论.状态, 提示, 值: 号.值, 撞: 结论.撞, 归属地: 号码归属地(号.类型, 号.值)?.文字 ?? null, ...(结论.状态 === "公海待捞" && 结论.已标无效 ? { 已标无效: true as const, ...(可恢复 ? { 可恢复: true as const } : {}) } : {}), ...(结论.状态 === "公海待捞" && 结论.原负责人是我 && !市场可领 && !销售可领 ? { 原负责人是我: true as const } : {}), ...(协同 ? { 可协同: true as const, 协同 } : {}), ...(挂靠 ? { 挂靠 } : {}), ...(市场可领 ? { 市场可领: true as const } : {}), ...(销售可领 ? { 销售可领 } : {}), ...(不能领 ? { 不能领: true as const } : {}), ...(出口C ? { 出口C } : {}), ...(在推个数 != null ? { 在推个数 } : {}) };
 }
 
+const 是名字键 = (键类型: string) => 键类型 === "客户名" || 键类型 === "公司名";
+const 同名不能选不是话 = "同名客户不能新建，没有「不是同一个客户」这一项：请找负责人协同，或选「是，重复咨询」走重复客户处理";
+
 export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名撞结论; 提示: string } | { ok: false; error: string };
 
 /**
@@ -151,6 +154,11 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     // 来源由服务端认：台账那一行的 entry（向导查号码 写），第 5 个参数留着只为兼容旧调用、不作数
     // 关着 dedup-trace（试验田）：卡上是无台账凭据，不查不写台账；服务端验凭据、重判，其余分支和开着时一样
     if (是无台账凭据(撞号id)) return await 确认无台账(me, 撞号id, 是, 理由, 材料);
+    // T-0704（E-1513）：按客户名 / 公司名撞上的，「不是同一个客户」这条路关了（同名一律不能新建）；接口也拦，不只藏按钮
+    if (!是) {
+      const 名行 = await prisma.entDupeHit.findFirst({ where: { id: String(撞号id ?? ""), userId: me.id }, select: { keyType: true } });
+      if (名行 && 是名字键(名行.keyType)) return { ok: false, error: 同名不能选不是话 };
+    }
     const 台账 = 是 ? await prisma.entDupeHit.findFirst({ where: { id: String(撞号id ?? ""), userId: me.id }, select: { entry: true } }) : null;
     if (是 && 台账?.entry === 入口建档向导) {
       const 缺 = 录入材料缺的(规整材料(材料));
@@ -176,6 +184,7 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
   const p = 验无台账凭据(凭据, me.id, 现在);
   if (!p) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
   const 写理由 = (理由 ?? "").trim();
+  if (!是 && 是名字键(p.kt)) return { ok: false, error: 同名不能选不是话 };
   if (!是 && !写理由) return { ok: false, error: "选「不是重复咨询」要写清「不是同一客户」的理由" };
   if (!(await 分类撞客户(prisma, me.id, [p.c])).需点.length) return { ok: false, error: "这位客户现在不用确认（已在公海、在你名下或你已在他的项目组里），请重新查重" };
   if (是 && p.e === 入口建档向导) {
