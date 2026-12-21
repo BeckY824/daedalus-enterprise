@@ -42,7 +42,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
   vi.stubEnv("CRM_ENTERPRISE", "1");
-  现在 = new Date();
+  现在 = new Date(Date.UTC(2090, 5, 1)); // 注入的固定时钟（远期），不用真实今天
   我 = (await prisma.user.create({ data: { email: "s1", name: "小王", title: "", role: "SALES", password: "x" } })).id;
   同事 = (await prisma.user.create({ data: { email: "s2", name: "小李", title: "", role: "SALES", password: "x" } })).id;
   await prisma.entMember.createMany({ data: [{ userId: 我, bizRole: "sales" }, { userId: 同事, bizRole: "sales" }] });
