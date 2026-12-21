@@ -89,7 +89,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
   get_my_plans: { type: "object", properties: {}, additionalProperties: false },
   list_channels: {
     type: "object",
-    properties: { keyword: 串(), includeInactive: 真假("连停用的一起列") },
+    properties: { keyword: 串(), includeInactive: 真假("连停用的一起列"), sortBy: { type: "string", enum: ["签约额", "客户数"], description: "问哪个渠道签约 / 客户最多必传：全部渠道排好再取前 50" } },
     additionalProperties: false,
   },
   list_leads: {

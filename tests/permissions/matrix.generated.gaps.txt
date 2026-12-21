@@ -1,4 +1,4 @@
-覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 26 个，库函数 / 动作辅助文件 137 个
+覆盖缺口（有权限判断、但不在矩阵里的文件）：页面 / 布局 26 个，库函数 / 动作辅助文件 138 个
   页面 / 布局：
     src/app/(app)/channels/page.tsx
     src/app/(app)/coach-desk/page.tsx
@@ -98,6 +98,7 @@
     src/lib/enterprise/plan-owner-view.ts
     src/lib/enterprise/policy-table.ts
     src/lib/enterprise/pool-say.ts
+    src/lib/enterprise/post-handover-core.ts
     src/lib/enterprise/receive-self.ts
     src/lib/enterprise/recording-star.ts
     src/lib/enterprise/repeat-inquiry-v1-board.ts
