@@ -929,7 +929,7 @@ export const TOOLS: Tool[] = [
         where.AND = [...已有, 词条件];
       }
       // T-0718：「按组织看客户」关着时，离职交接走的项目对旧上级同项目页剔掉（lib/enterprise/offboard-hidden.ts，同 能看项目 判定）；开着 = null
-      const 交接挡 = 企业版() ? await 离职交接不放行条件({ id: ctx.userId }) : null;
+      const 交接挡 = await 离职交接不放行条件({ id: ctx.userId });
       if (交接挡) {
         const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
         where.AND = [...已有, 交接挡];

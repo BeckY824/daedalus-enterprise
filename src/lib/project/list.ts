@@ -390,7 +390,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 企业版 C-01：公海里我是历史负责人的项目我看不到（总管理 / 管理员不算，lib/project/pool-owner.ts 回避豁免）
   const 回避条件 = (await 回避豁免(me)) ? null : await 不回避条件(prisma, me.id); // F-057：名单长了退回按关联写的条件，参数数有界
   // T-0718：「按组织看客户」关着时数据层不限定，离职交接走的项目对旧上级按 能看项目（同详情、全局搜索）剔掉；开着 / 没有停用直属下属 = null、不查库
-  const 交接挡 = 企 ? await 离职交接不放行条件(me) : null;
+  const 交接挡 = await 离职交接不放行条件(me);
   const where: Prisma.ProjectWhereInput = {
     ...(只看阶段 ? { phase: 只看阶段 } : {}),
     ...(typeof sp.ownerId === "string" && sp.ownerId ? { ownerId: sp.ownerId } : {}),
