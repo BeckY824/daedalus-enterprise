@@ -102,3 +102,26 @@ describe("必改 2（T-0704 E-1513 改口径）：名撞不再有「点不是」
     expect(r.ok).toBe(false);
   });
 });
+
+describe("必改 3：号码线同结构", () => {
+  it("同号撞两位同事客户：依次两张卡，都点不是后 撞的都点过否 通过、不再出卡", async () => {
+    await 另一位同事("own3", "小丁", { name: "编的客户丁", phone: 号码 });
+    const 验 = 验号码("手机号", 号码);
+    if (!验.ok) throw new Error("号码不合格");
+    const 号 = { 类型: "手机号" as const, 值: 验.值, 键: 验.键 };
+    const 一 = await 号码撞上(录入人, null, 号);
+    await 点不是(一!.撞号id!);
+    const 结论二 = await 企业号码查重(prisma, 号, 录入人, null);
+    expect(结论二.状态).toBe("重复");
+    const 二 = await 号码撞上(录入人, null, 号);
+    expect(二!.撞号id).not.toBe(一!.撞号id);
+    expect(二!.客户id).not.toBe(一!.客户id);
+    await 点不是(二!.撞号id!);
+    expect((await 企业号码查重(prisma, 号, 录入人, null)).状态).toBe("首次录入");
+    const { 撞的都点过否 } = await import("@/lib/enterprise/repeat-inquiry-v1");
+    const { 全公司查号 } = await import("@/lib/enterprise/contact-dedupe");
+    expect(await 撞的都点过否(prisma, 录入人, await 全公司查号(prisma, 号.类型, 号.值, 号.键), 号.值)).toBe(true);
+    expect(await 建档向导(输入("编的客户戊"))).toMatchObject({ ok: true });
+    await 等通知推完();
+  });
+});

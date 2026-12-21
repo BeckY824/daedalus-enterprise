@@ -101,7 +101,7 @@ export type 查客户名结果 = { ok: true; 撞: null } | { ok: true; 撞: 名�
 
 /**
  * 建档向导填完客户名那一步的查重（P-挂靠-01，和号码同一套）：名字（和公司）撞上有人在跟的客户，露出负责人 + 申请挂靠，记台账；
- * 撞的是我名下的只说「你名下已有」。公海、没负责人的不提示。保存时 saveCustomer 再按同一套挡一次
+ * 撞的是我名下的只说「你名下已有」。T-0704 起公海、没负责人的同名也拦（公海同名：能领的摆领取、不能领公海的市场成员摆「按规则分配」，别线只说一句）。保存时 saveCustomer 再按同一套挡一次
  */
 export async function 查客户名(名: string, 公司?: string | null, 号们?: readonly string[]): Promise<查客户名结果> {
   return 查客户名内核(名, 公司, undefined, 号们);

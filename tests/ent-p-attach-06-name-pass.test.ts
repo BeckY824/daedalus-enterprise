@@ -78,7 +78,8 @@ describe("P-挂靠-06 批准后名字查重（E-1513 改口径：同名不再放
     await 批("已批准", new Date());
     const 别 = await 同名别人();
     const r = await 客户名查重(录入人, null, "编的客户甲", null, undefined, [号码]);
-    expect(r && "撞" in r ? [客户id, 别.id].includes(r.撞.客户id!) : false).toBe(true);
+    expect(别.id).not.toBe(客户id); // 别人名下这位建档晚（300 天前），原来那位 400 天前，先露出最早的
+    expect(r && "撞" in r ? r.撞.客户id : null).toBe(客户id);
   });
   it("驳回 / 待审批 / 别人的批准：照拦", async () => {
     await prisma.entRepeatCreateGate.create({ data: { numberValue: 号码, userId: "own1", prevAt: new Date(), status: "已批准", decidedAt: new Date() } });

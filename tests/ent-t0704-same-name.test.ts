@@ -106,14 +106,14 @@ describe("T-0704 ② 公海里已有同名", () => {
     expect(!存r.ok && 存r.撞号).toMatchObject({ 公海同名: { 种: "可领" } });
     expect(await prisma.customer.count({ where: { name: 名 } })).toBe(1);
   });
-  it("同线公海、我不能领公海（市场管理）：拦，指路找销售领取 / 重复咨询", async () => {
+  it("同线公海、我不能领公海但能走自动分配（市场管理）：拦，结论是「查重领取」、指向「按规则分配」（E-1514 第 4 条：照 E-850 第三条建项目）", async () => {
     const 占位 = await 无负责人占位Id(prisma);
     const c = await 造客户({ name: 名, owner: 占位, bizLine: "内贸" });
     await 进公海(c.id);
     以("mk1");
     const r = await 客户名查重("mk1", null, 名);
-    expect(r).toMatchObject({ 公海同名: { 种: "不能领" } });
-    expect(名撞说法(r!)).toMatch(/重复咨询/);
+    expect(r).toMatchObject({ 公海同名: { 种: "查重领取", 客户id: c.id } });
+    expect(名撞说法(r!)).toContain("按规则分配");
   });
   it("别线公海（公海按业务线开着）：只说别线公海已有这个客户，不带名字、id、编号", async () => {
     const 占位 = await 无负责人占位Id(prisma);
