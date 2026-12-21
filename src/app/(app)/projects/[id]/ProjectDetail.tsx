@@ -150,7 +150,7 @@ export type 项目详情 = {
   /** 线索转出来的项目：来源线索的名字（null = 那条线索已删除）和转化日；不是线索转的、或公海里还没领时是 null */
   来源线索: { name: string | null; convertedAt: string | null } | null;
   /** 企业版字典下拉（10-27）：放回公海选「回收原因」、线索流失选「无效原因」；不是企业版两个都是空的，界面照旧 */
-  原因选项: { 回收: string[]; 无效: string[] };
+  原因选项: { 回收: string[]; 无效: string[]; 丢单?: string[] };
   /** 企业版线索验证框里培育计划、无效原因的字数上限（M-节点-03，组织规则）：null = 不设；没给 = 不设 */
   字数上限?: { 培育计划: number | null; 无效原因: number | null };
   /** 企业版线索阶段：线索有效性验证（P12）的判定、待哪步、时间线 */
@@ -1245,7 +1245,10 @@ export default function ProjectDetail({
 
   // 线索流失（企业版、字典里有启用的无效原因）：选一个或写一句，至少一样；合成「无效原因：X」+ 补充说明记进节点变更
   const 选无效原因 = 没成框?.result === "线索流失" && p.原因选项.无效.length > 0;
-  const 没成备注 = 选无效原因 && 无效原因 ? [`${无效原因前缀}${无效原因}`, 原因.trim()].filter(Boolean).join("\n") : 原因.trim();
+  // T-0466：商机丢单，字典「丢单原因」有项就能点选；选的和补充说明一起写进原来的备注（老的纯文字照旧显示）
+  const 丢单选项 = (没成框?.result === "丢单" && p.原因选项.丢单) || [];
+  const 点选 = 选无效原因 ? { 叫: "无效原因", 前缀: 无效原因前缀, 选项: p.原因选项.无效 } : 丢单选项.length ? { 叫: "丢单原因", 前缀: "丢单原因：", 选项: 丢单选项 } : null;
+  const 没成备注 = 点选 && 无效原因 ? [`${点选.前缀}${无效原因}`, 原因.trim()].filter(Boolean).join("\n") : 原因.trim();
 
   /** 后果框里点「删除」：没删成把原因交回框里（框不关）；删成了离开这页，项目不在列表里就是回执 */
   const 删 = async () => {
@@ -2449,11 +2452,11 @@ export default function ProjectDetail({
           if (ok) set没成框(null);
         }}
       >
-        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{选无效原因 ? `选一个无效原因，或写一句为什么没成（至少一样），会记在${变更记在}里；以后捡回来把进程改回去就行。` : `写一句为什么没成，会记在${变更记在}里；以后捡回来把进程改回去就行。`}</div>
-        {选无效原因 && (
-          <DictSelect style={{ width: "100%", marginBottom: 8 }} placeholder="无效原因" aria-label="无效原因" value={无效原因} onChange={set无效原因} options={p.原因选项.无效} />
+        <div style={{ marginBottom: 8, color: "var(--text-muted)" }}>{点选 ? `选一个${点选.叫}，或写一句为什么没成（至少一样），会记在${变更记在}里；以后捡回来把进程改回去就行。` : `写一句为什么没成，会记在${变更记在}里；以后捡回来把进程改回去就行。`}</div>
+        {点选 && (
+          <div className="pd-lost-reason"><DictSelect placeholder={点选.叫} aria-label={点选.叫} value={无效原因} onChange={set无效原因} options={点选.选项} /></div>
         )}
-        <Input.TextArea rows={4} maxLength={原因上限 - (无效原因 ? 无效原因.length + 无效原因前缀.length + 1 : 0)} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder={选无效原因 ? "补充说明" : "原因（必填）"} aria-label="原因" />
+        <Input.TextArea rows={4} maxLength={原因上限 - (点选 && 无效原因 ? 无效原因.length + 点选.前缀.length + 1 : 0)} showCount value={原因} onChange={(e) => set原因(e.target.value)} placeholder={点选 ? "补充说明" : "原因（必填）"} aria-label="原因" />
         {!!没成框 && <框里原因 话={框错} />}
       </Modal>
 

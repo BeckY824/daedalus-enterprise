@@ -190,3 +190,4 @@
 .btodo-rc-p { text-align: right; font-size: var(--fs-note); font-variant-numeric: tabular-nums; color: var(--text-muted); }
 @container (max-width: 480px) { .btodo-rc-row.has-pct { grid-template-columns: minmax(0, 1fr) 3em 4.5em; } .btodo-rc-row.has-pct .btodo-rc-bar { grid-column: 1 / -1; grid-row: 2; } }
 
+.pd-lost-reason { width: 100%; margin-bottom: var(--s2); }
