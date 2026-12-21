@@ -12,7 +12,7 @@ export type 渠道币额 = { 币种: string; 合计: number };
 
 /** 渠道 id → 各币种签约额（两位小数、按币种分开不换汇）。没有签约的渠道不在表里 */
 export async function 项目渠道签约表(b: BusinessConfig, userId: string): Promise<Map<string, 渠道币额[]>> {
-  const rows = await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, b, undefined, await 仅创建人ids({ id: userId }));
+  const rows = await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, b, undefined, await 仅创建人ids({ id: userId }), undefined, true);
   const 表 = new Map<string, 渠道币额[]>();
   for (const r of rows) {
     const id = (r.key ?? "").split("|")[0];

@@ -110,13 +110,13 @@ export type ResultRow = { /** 分组键（渠道 id|币种等），内部配对�
  */
 export function sumRows(
   items: { key: string; label: string; value: number; currency?: string }[],
-  opts: { byMonth?: boolean } = {},
+  opts: { byMonth?: boolean; /** 内部配对用：行里带分组键；默认不带，免得多出的字段漏进问数 / 报表输出 */ withKey?: boolean } = {},
 ): ResultRow[] {
   const map = new Map<string, ResultRow>();
   for (const it of items) {
     const cur = map.get(it.key);
     if (cur) cur.value += it.value;
-    else map.set(it.key, { key: it.key, label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) });
+    else map.set(it.key, { ...(opts.withKey ? { key: it.key } : {}), label: it.label, value: it.value, ...(it.currency ? { currency: it.currency } : {}) });
   }
   const rows = [...map.values()];
   // 按月看的是走势，必须按时间排；其余按数值倒序，第一行就是答案
