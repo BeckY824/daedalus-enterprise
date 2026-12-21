@@ -6,6 +6,9 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户关键词条件, 搜索词, 拆搜索词, 号码藏着, 联系人号码微信条件, 项目关键词条件 } from "@/lib/search-keyword";
 import { 号码脱敏器按客户, 公海脱敏, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 读市场身份, 市场进不了详情的, 隔级才看得到 } from "@/lib/enterprise/market-view-db";
+import { 项目页关键词落地条件 } from "@/lib/project/list";
+import { 客户范围条件 } from "./customers/query";
+import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
@@ -13,7 +16,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 能看项目, 有管理范围, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 设置范围of } from "@/lib/enterprise/settings-scope";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 全局设置命中, type 设置命中 } from "@/lib/enterprise/settings-global-search";
@@ -35,7 +38,7 @@ export type 全局搜索结果 = { 客户: 搜到的一条[]; 项目: 搜到的�
 const 空: 全局搜索结果 = { 客户: [], 项目: [], 联系人: [], 超: { 客户: false, 项目: false, 联系人: false } };
 /**
  * 「看全部」落地的列表不含公海：客户页默认页签不含公海客户（pool 为空），项目页默认列表不含公海项目（pooledAt 为空）；联系人页含公海客户名下的联系人。
- * 所以客户、项目两组的「超」只数非公海命中（> 每组上限 才出「看全部」），计数和落地列表一致；组内展示照旧含公海的（打码规则不变）。
+ * 所以客户、项目两组的「超」按落地列表的口径数（非公海、客户页默认范围、项目页同一份关键词条件，> 每组上限 才出「看全部」），计数和落地列表一致；组内展示照旧含公海的（打码规则不变）。
  */
 /** 每组最多几条：跳转单里摆得下，要看全的点进各自列表页去搜 */
 const 每组上限 = 6;
@@ -43,24 +46,37 @@ const 每组上限 = 6;
 const 项目批量 = 24;
 const 项目取数上限 = 480;
 
+type 项目选 = Prisma.ProjectGetPayload<{ select: { id: true; name: true; node: true; customer: { select: typeof 显名列 } } & typeof 权限项目选 }>;
+/** 一批项目里点得进详情的（市场只看进度的、链外等滤掉，点进去不会是 404） */
+async function 滤能开(me: Awaited<ReturnType<typeof requireUser>>, 批: 项目选[], 市场: Awaited<ReturnType<typeof 读市场身份>>, org: Awaited<ReturnType<typeof 权限组织>>) {
+  // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
+  const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
+  // 隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
+  return 批.filter((p) => (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org)));
+}
+
 /**
- * 项目组：按详情同一判定（能看项目，项目列表点进去用的那个）分批取、分批滤，凑满 每组上限 或没有更多 / 到上限为止。
- * 数据层读得到但详情不让进的（市场只看进度的、链外等）滤掉，点进去不会是 404；判不过的再多也不会把后面能看的挤掉。
- * 返回：展示 = 前 每组上限 条（含公海项目）；非公海数 = 能开且不在项目公海的条数，数到 每组上限 + 1 为止（「看全部」只在它 > 每组上限 时出）。
- * 公海项目把前面几批占满时继续往后取，直到数够 每组上限 + 1 条非公海的或没有更多 / 到取数上限
+ * 项目组：按详情同一判定（能看项目，项目列表点进去用的那个）分批取、分批滤。
+ * 展示 = 能开的前 每组上限 条（含公海项目），凑满就停，不为了数「超」多翻。
+ * 超 = 「看全部」落地的项目页（lib/project/list.ts 列表条件，关键词、公海、回避同一份）里点得进的条数 > 每组上限：
+ * 另跑一个只取落地列表那一份的分批循环（落地列表本就不含公海项目，公海再多也不占批），数到 每组上限 + 1 条就停，最多翻到取数上限
  */
-async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项目条件: Prisma.ProjectWhereInput[], 市场: Awaited<ReturnType<typeof 读市场身份>>, org: Awaited<ReturnType<typeof 权限组织>>) {
+async function 取能开项目(me: Awaited<ReturnType<typeof requireUser>>, 项目条件: Prisma.ProjectWhereInput[], 落地条件: Prisma.ProjectWhereInput, 市场: Awaited<ReturnType<typeof 读市场身份>>, org: Awaited<ReturnType<typeof 权限组织>>) {
   const select = { id: true, name: true, node: true, customer: { select: 显名列 }, ...权限项目选 } satisfies Prisma.ProjectSelect;
-  const 出: Prisma.ProjectGetPayload<{ select: typeof select }>[] = [];
-  let 非公海数 = 0;
-  for (let 跳 = 0; 跳 < 项目取数上限 && 非公海数 < 每组上限 + 1; 跳 += 项目批量) {
-    const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy: [{ updatedAt: "desc" }, { id: "desc" }], skip: 跳, take: 项目批量, select });
-    // 市场角色（11-04 P-看-06）：只看进度的那条不进搜索结果（详情页本来也挡）
-    const 市场挡 = 市场 && 批.length ? await 市场进不了详情的(me.id, 批.map((p) => p.id)) : new Set<string>();
-    for (const p of 批) if (非公海数 < 每组上限 + 1 && (!市场挡.has(p.id) || (org && 隔级才看得到(me, 带已加入(p), org))) && (!org || 能看项目(me, 带已加入(p), org))) { 出.push(p); if (!p.pooledAt) 非公海数++; } // 市场只看进度的不进；隔级下级建的例外（P-看-04：搜得到，详情转只读客户页，正文遮）
+  const orderBy: Prisma.ProjectOrderByWithRelationInput[] = [{ updatedAt: "desc" }, { id: "desc" }];
+  const 出: 项目选[] = [];
+  for (let 跳 = 0; 跳 < 项目取数上限 && 出.length < 每组上限; 跳 += 项目批量) {
+    const 批 = await prisma.project.findMany({ where: { AND: 项目条件 }, orderBy, skip: 跳, take: 项目批量, select });
+    出.push(...(await 滤能开(me, 批, 市场, org)));
     if (批.length < 项目批量) break;
   }
-  return { 展示: 出.slice(0, 每组上限), 非公海数 };
+  let 落地数 = 0;
+  for (let 跳 = 0; 跳 < 项目取数上限 && 落地数 <= 每组上限; 跳 += 项目批量) {
+    const 批 = await prisma.project.findMany({ where: { AND: [落地条件] }, orderBy, skip: 跳, take: 项目批量, select });
+    落地数 += (await 滤能开(me, 批, 市场, org)).length;
+    if (批.length < 项目批量) break;
+  }
+  return { 展示: 出.slice(0, 每组上限), 落地数 };
 }
 
 export async function 全局搜索(关键词: string): Promise<全局搜索结果> {
@@ -96,7 +112,8 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 合并客户（E-277）：搜中已并入别家的 B（名字、编号），给留下的 A，附注写「已并入」；A 本来就在结果里的不重复
   const 并入的 = 客户们.length < 每组上限 && Object.keys(客户条件).length ? await 搜到并入的(客户条件, new Set(客户们.map((c) => c.id))) : [];
 
-  const { 展示: 能开项目, 非公海数: 非公海项目数 } = await 取能开项目(me, 项目条件, 市场, await 权限组织());
+  const org = await 权限组织();
+  const { 展示: 能开项目, 落地数: 落地项目数 } = await 取能开项目(me, 项目条件, await 项目页关键词落地条件(me, 词), 市场, org);
   // 进得了客户详情的直接去客户页那个项目页签（第 2 批审查 #3），拿不准的照旧 /projects/<id> 由项目页判
   const 链 = await 项目链接们(me, 能开项目.map((p) => p.id));
   const 拼 = (...xs: (string | null | undefined)[]) => xs.filter(Boolean).join(" · ") || null;
@@ -124,8 +141,10 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
       .filter(([id]) => !客户们.some((x) => x.id === id))
       .map(([id, c]) => ({ id, name: 客名(c, id), 附注: null, 去: `/customers/${id}` })),
   ];
-  // 客户组「看全部」只看非公海命中（落地的客户页不含公海客户）：主命中不足 每组上限 + 1 条时非公海更不会超，不多查
-  const 客户非公海超 = 客户们.length > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
+  // 客户组「看全部」落地的客户页：不含公海客户，且按客户页给这个人的默认范围收窄（销售默认「我负责的」，不含组员客户、创建人只读客户；有管理范围的默认「我可见的」不收窄，customers/page.tsx）；
+  // 计数照这个口径，不然销售的「超」比落地列表多。主命中不足 每组上限 + 1 条时落地更不会超，不多查
+  const 客户范围 = org ? await 客户范围条件(默认客户范围(有管理范围(me, org)), me.id) : null;
+  const 客户非公海超 = 客户们.length > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }, ...(客户范围 ? [客户范围] : [])] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
   const 项目全 = 能开项目.map((p) => ({
     id: p.id,
     name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
@@ -139,7 +158,7 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
     客户: 客户全.slice(0, 每组上限),
     项目: 项目全.slice(0, 每组上限),
     联系人: 联系人全.slice(0, 每组上限),
-    超: { 客户: 客户非公海超, 项目: 非公海项目数 > 每组上限, 联系人: 联系人全.length > 每组上限 },
+    超: { 客户: 客户非公海超, 项目: 落地项目数 > 每组上限, 联系人: 联系人全.length > 每组上限 },
     设置,
   };
 }

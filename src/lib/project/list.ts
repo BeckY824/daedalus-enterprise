@@ -398,6 +398,14 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
 }
 
 /**
+ * 全局搜索「看全部」落到项目页（/projects?keyword=）时，列表实际用的 where（T-0491）：直接取 列表条件 的那一份，
+ * 关键词比法（项目名、客户全称且客户要露、客户编号）、公海、回避、E-857 放回读都和列表同一处，全局搜索数「超」不另写一份
+ */
+export async function 项目页关键词落地条件(me: Parameters<typeof 列表条件>[0], 词: string): Promise<Prisma.ProjectWhereInput> {
+  return (await 列表条件(me, { keyword: 词 })).where;
+}
+
+/**
  * 关键词里像客户编号的词 → 那位客户的 id（按编号精确比，客户编号唯一；回收站里的客户也认，重复咨询线索还挂着他）。
  * 只拿来比 Project.repeatOfCustomerId，不回客户的任何字段。判法用更严的 看成客户编号严（带 NO. 或够 5 位纯数字）：「2024」不触发
  */
