@@ -49,6 +49,7 @@ import { 补潜客培育 } from "@/lib/project/nurture";
 import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 带待办勾 } from "@/lib/project/carry-tasks";
@@ -1793,6 +1794,7 @@ export async function 读项目客户上一条(projectId: string, 内容: string
 export async function 读客户上一条(customerId: string, 内容: string): Promise<{ ok: true; 复制: boolean } | { ok: false; error: string }> {
   const me = await requireUser();
   try {
+    if (await 别线公海只读(me, customerId)) return { ok: false, error: "这位客户不存在或当前账号无权查看，请刷新确认" };
     return await 读客户复制上一条(me, customerId, 内容);
   } catch (e) { return 不在了(e); }
 }

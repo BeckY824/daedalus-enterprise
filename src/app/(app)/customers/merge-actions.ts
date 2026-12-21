@@ -26,7 +26,7 @@ import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 客户编号文字 } from "@/lib/customer-no";
 import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,
@@ -182,6 +182,8 @@ export async function 预览合并(留下id: string, 并掉id: string): Promise<
   const me = await 我();
   if (!是id(留下id) || !是id(并掉id)) return 坏参数;
   if (!(await 都看得到([留下id, 并掉id]))) return 看不到;
+  // 别线公海客户只给名（P-公海-21）：预览带两家资料，任一家是就不给
+  if ((await 别线公海客户们(me, [留下id, 并掉id])).size) return 看不到;
   return { ok: true, 预览: await 合并预览(prisma, 留下id, 并掉id, me) };
 }
 

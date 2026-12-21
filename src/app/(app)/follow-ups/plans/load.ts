@@ -1,6 +1,7 @@
 import { scheduleValue, calendarDay } from "@/lib/schedule-date";
 import { prisma, defaultClient } from "@/lib/prisma";
-import { 限定的我, 组员只看自己条件 } from "@/lib/team-scope";
+import { 限定的我 } from "@/lib/team-scope";
+import { 计划页收窄 } from "./plan-scope";
 import { 缓存着 } from "@/lib/home-cache";
 import { 带过来的客户 } from "@/lib/options";
 import { 取计划页 } from "@/lib/plans-page";
@@ -33,7 +34,7 @@ export type 计划页参数 = { customer?: string; new?: string; scope?: string;
 export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUser>>, sp: 计划页参数): Promise<计划页属性> {
   const 每组 = 读每组(sp.n);
   // E-1218：项目组员（不是客户负责人 / 项目负责人）在计划页只放自己名下的；别人建的他到客户页只读看
-  const 组员收窄 = await 组员只看自己条件(defaultClient);
+  const 组员收窄 = await 计划页收窄(me);
   const 收窄 = 组员收窄 ? { AND: [组员收窄] } : {};
 
   // Fetch team and personal windows separately: a busy team must not push my history out.

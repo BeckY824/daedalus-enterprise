@@ -12,7 +12,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 引用联系人 } from "@/lib/project/relate-names";
 import { 显名列 } from "@/lib/enterprise/customer-title";
 import { 客户名或整号 } from "@/lib/search-keyword";
@@ -123,17 +123,19 @@ export async function 搜项目联系人(projectId: string, 关键词: string): 
   const 已有 = new Set([p.contactId, ...(await 看全部(() => prisma.projectContact.findMany({ where: { projectId }, select: { contactId: true } }))).map((x) => x.contactId)].filter(Boolean));
   const 词 = 关键词.trim().slice(0, 50);
   const 客户 = 词 ? await 客户名或整号(词) : null;
+  // 别线公海客户名下的联系人不出（P-公海-21，E-881）：并进 where，免得前 40 条被它们占满
+  const 非别 = await 非别线公海客户条件(me);
   const rows = await prisma.contact.findMany({
-    where: 词 ? { OR: [{ name: { contains: 词 } }, ...(客户 ? [{ customer: 客户 }] : [])] } : { customerId: { in: [...牵着] } },
+    where: {
+      ...(词 ? { OR: [{ name: { contains: 词 } }, ...(客户 ? [{ customer: 客户 }] : [])] } : { customerId: { in: [...牵着] } }),
+      ...(非别 ? { AND: [{ customer: { is: 非别 } }] } : {}),
+    },
     orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
     take: 40,
     select: { id: true, name: true, gender: true, position: true, customerId: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } },
   });
-  // 别线公海客户名下的联系人不出（P-公海-21，E-881）
-  const 公海 = new Set(rows.filter((c) => c.customer.pool).map((c) => c.customerId));
-  const 别线 = await 别线公海客户们(me, [...公海], 公海);
   return rows
-    .filter((c) => !已有.has(c.id) && !别线.has(c.customerId))
+    .filter((c) => !已有.has(c.id))
     .sort((a, b) => Number(牵着.has(b.customerId)) - Number(牵着.has(a.customerId)))
     .slice(0, 20)
     .map((c) => ({ id: c.id, 名: 引用联系人(c, !!c.customer.pool), 附注: [c.name, c.position].filter(Boolean).join(" · ") || null }));
