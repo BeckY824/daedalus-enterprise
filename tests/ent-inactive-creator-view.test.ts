@@ -278,10 +278,10 @@ describe("T-0565 ① 停用下级建的客户 / 项目：直属上级（市场�
       try {
         const 旧上级 = await 作为(市管兼, () => 全局搜索("交接批t491"));
         expect(旧上级.项目).toEqual([]);
-        expect(旧上级.超.项目).toBe(false);
+        expect(旧上级.超?.项目).toBe(false);
         const 接任 = await 作为(销售C, () => 全局搜索("交接批t491"));
         expect(接任.项目.length).toBe(6);
-        expect(接任.超.项目).toBe(true);
+        expect(接任.超?.项目).toBe(true);
       } finally {
         await raw.projectNodeLog.deleteMany({ where: { projectId: { in: 批 } } });
         await raw.project.deleteMany({ where: { id: { in: 批 } } });
