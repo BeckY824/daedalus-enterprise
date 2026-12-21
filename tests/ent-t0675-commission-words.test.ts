@@ -24,6 +24,11 @@ describe("T-0675 一、谁能配比例一处定", () => {
     expect(卡).not.toContain("由总管理在「设置");
     expect(设置).toContain("只有谁能改话");
     expect(设置).not.toContain("只有总管理能改");
+    const 比例页 = readFileSync("src/app/(app)/settings/seg/Rates.tsx", "utf8");
+    const 库 = readFileSync("src/lib/project/commission-db.ts", "utf8");
+    expect(比例页).toContain("只有谁能改话");
+    expect(比例页).not.toContain(">只有总管理能改<");
+    expect(库).not.toContain('"只有总管理能改提成比例"');
     expect(开关).toContain("只有${谁能配比例}能改");
   });
 });
