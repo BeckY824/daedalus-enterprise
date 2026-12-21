@@ -167,6 +167,25 @@ describe("继续持有", () => {
     expect(审.detail).toContain("最近在跟");
   });
 
+  it("T-0668 上级代选：两人各有在推项目——只挂客户负责人自己的项目（同事的项目哪怕更近在跟也不挂）；负责人名下一个都没有就记在客户上，不退到同事的项目", async () => {
+    const 沟通话 = "电话里确认了客户下月的采购计划";
+    const 项目 = (名: string, 属: string, 更新: Date) => prisma.project.create({ data: { name: 名, customerId: 客户, ownerId: 属, creatorId: 属, phase: "商机", node: "明确需求", createdAt: 第(-31), updatedAt: 更新 } });
+    const 我的 = await 项目("负责人的项目", 人.乙.id, 第(-30));
+    const 同事的 = await 项目("同事的项目", 人.丙.id, 第(-25));
+    const 近沟通 = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "同事刚聊过", customerId: 客户, ownerId: 人.丙.id, occurredAt: 第(-5), createdAt: 第(-5) } });
+    await prisma.followUpProject.create({ data: { followUpId: 近沟通.id, projectId: 同事的.id, node: "明确需求" } });
+    await 三态夜扫(第(180));
+    expect(await 继续持有(人.甲, 客户, null, 第(180), 沟通话)).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 沟通话 } });
+    expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(我的.id);
+    // 负责人的项目结束后：名下没有在推项目，同事的还在推 → 不退到同事的项目
+    await prisma.project.update({ where: { id: 我的.id }, data: { result: "丢单" } });
+    await 三态夜扫(第(400));
+    expect(await 继续持有(人.甲, 客户, null, 第(400), "第二次电话确认了新的需求清单")).toMatchObject({ ok: true });
+    const g = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: "第二次电话确认了新的需求清单" } });
+    expect(await prisma.followUpProject.count({ where: { followUpId: g.id } })).toBe(0);
+  });
+
   it("直属上级代选：沟通记录是占位词 / 无效时不让提交，用完全一样的内容本人也不会因此归零", async () => {
     await 三态夜扫(第(180));
     expect(await 继续持有(人.甲, 客户, "还在跟", 第(180), "已联系")).toMatchObject({ ok: false });

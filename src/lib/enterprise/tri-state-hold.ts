@@ -137,8 +137,9 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     let 沟通Id: string | null = null;
     let 沟通挂: Awaited<ReturnType<typeof 系统写沟通挂哪个项目>> | null = null;
     if (上级) {
-      // T-0668：沟通都挂项目——没有人在场选，走系统写入模式：1 个在推挂它、几个挂最近在跟的、0 个按例外记在客户上
-      沟通挂 = await 系统写沟通挂哪个项目(customerId, 现在, tx);
+      // T-0668：沟通都挂项目——没有人在场选，走系统写入模式：只在「客户负责人自己负责」的在推项目里挑（1 个挂它、几个挂最近在跟的），
+      // 挑不到就按例外记在客户上，不挂同事负责的项目（挂上去会清掉同事那条「待回复客户」提醒）
+      沟通挂 = await 系统写沟通挂哪个项目(customerId, 现在, tx, c.salesOwnerId ?? null);
       const 新沟通 = await tx.followUp.create({
         data: { type: 方式.type, ...(方式.method !== undefined ? { method: 方式.method } : {}), ...(发起.initiator !== undefined ? { initiator: 发起.initiator } : {}), title: "上级代选「我还在跟」", content: 沟通话, status: "已完成", occurredAt: 现在, createdAt: 现在, customerId, ownerId: me.id },
         select: { id: true },
