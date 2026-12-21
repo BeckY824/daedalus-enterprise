@@ -15,6 +15,7 @@
  *   - 提成：EntCommission 按项目存、固定后不带负责人，所以已计提的不动、未计提的随项目负责人走，这里不用另写。
  * 整个退回在一个事务里，任何一步对不上整笔回滚（不会退一半）。
  */
+import { 过了早间提醒时刻 } from "./morning-notice-time";
 import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查, 分段写 } from "@/lib/sql-chunk";
@@ -308,14 +309,15 @@ export function 本人裁定标注(是发起人: boolean, 是接手人: boolean,
 }
 
 /**
- * 每月 1 日 08:00 起（北京；错过了 2 日以后水位不是本月就补发）给全部在职系统管理员发一条站内通知：上月有几条特殊裁定，链到台账上月。上月 0 条不发；
- * 通知去重键按月（同一人同一月只记一行），再加设置水位，钟每分钟来也不重复查库。早 8 点后才发（别半夜推飞书）
+ * 每月 1 日 08:30 起（北京，早间提醒时刻，T-0673；原 08:00；错过了 2 日以后水位不是本月就补发）给全部在职系统管理员发一条站内通知：上月有几条特殊裁定，链到台账上月。上月 0 条不发；
+ * 通知去重键按月（同一人同一月只记一行），再加设置水位，钟每分钟来也不重复查库。早间提醒时刻后才发（客户夜间免打扰到 08:30）。
+ * 在途：改动上线前 1 日 08:00 已发的（水位 = 本月）08:30 不重发；没发的 08:30 发、只发一次
  */
 export const 特殊裁定月通知水位键 = "entObjSpecialMonthNotice";
 export async function 钟上特殊裁定月通知(现在: Date = new Date()): Promise<number> {
   if (!企业版()) return 0;
   const 墙 = beijingWallIso(现在);
-  if (墙.slice(8, 10) === "01" && 墙.slice(11, 16) < "08:00") return 0;
+  if (墙.slice(8, 10) === "01" && !过了早间提醒时刻(现在)) return 0;
   const 本月 = 墙.slice(0, 7);
   if ((await getSetting<string>(特殊裁定月通知水位键)) === 本月) return 0;
   const [y, mo] = 本月.split("-").map(Number);
