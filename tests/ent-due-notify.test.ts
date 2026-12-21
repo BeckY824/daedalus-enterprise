@@ -811,6 +811,8 @@ describe("飞书按人合成（E-496）：站内逐条，飞书同一人同一�
     expect(正文).toContain("等 7 条");
     expect(正文).not.toContain("13812345678");
     expect(正文.match(/^\d+\. /gm)).toHaveLength(5);
+    expect(正文).toContain("点开进跟进计划页处理");
+    expect(正文).not.toContain("站内通知逐条");
   });
 });
 

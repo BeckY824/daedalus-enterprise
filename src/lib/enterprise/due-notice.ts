@@ -231,7 +231,7 @@ function 逾期首日(今: ReturnType<typeof dayjs>, 水位: string | null): Ret
 /** 汇总里最多列几个（最早到期的；同一客户只列一次） */
 export const 汇总列几个 = 5;
 const 汇总名字数 = 30;
-type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string };
+type 汇总条 = { rowId: string; 名: string; 日: string; 到期: boolean; 属主: string; /** 下属段才带：负责人名（铃铛合并行用；飞书汇总没读到名字时不写） */ 属主名?: string };
 
 function 短名(s: string): string {
   const 字 = Array.from(通知文字打码(s.replace(/\s+/gu, " ").trim()));
@@ -249,7 +249,7 @@ function 列段(条们: readonly 汇总条[]): string[] {
   const 们 = [...早.entries()].sort((a, b) => (a[1].日 < b[1].日 ? -1 : a[1].日 > b[1].日 ? 1 : a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).slice(0, 汇总列几个);
   return [
     `最早到期的 ${们.length} 个：`,
-    ...们.map(([名, x], i) => `${i + 1}. ${名}（到期日 ${x.日}）`),
+    ...们.map(([名, x], i) => `${i + 1}. ${名}（${x.属主名 ? `${短名(x.属主名)}，` : ""}到期日 ${x.日}）`),
     ...(早.size > 们.length ? [`等 ${条们.length} 条`] : []),
   ];
 }
@@ -272,7 +272,7 @@ export function 到期汇总文(本人: readonly 汇总条[], 下属: readonly �
     段们.push([`你的下属有 ${M} 条跟进已逾期、到现在还没完成（涉及 ${人数} 位）。`, ...列段(下属)]);
     标题们.push(本人.length ? `下属 ${M} 条已逾期` : `下属 ${M} 条跟进已逾期`);
   }
-  return { 标题: 标题们.join("，"), 正文: [...段们.map((x) => x.join("\n")), "点开站内通知逐条处理（下属的可看到是谁的）。"].join("\n\n") };
+  return { 标题: 标题们.join("，"), 正文: [...段们.map((x) => x.join("\n")), "点开进跟进计划页处理。"].join("\n\n") };
 }
 
 /**
@@ -321,19 +321,28 @@ async function 合并铃铛行(今天: 日范围): Promise<void> {
   ]));
   const 计划表 = new Map(计划们.map((p) => [p.id, p]));
   const 项目表 = new Map(项目们.map((p) => [p.id, p]));
+  // 下属段要写负责人名：只读不是本人的那批属主
+  const 属主们 = new Set<string>();
+  for (const x of 解) {
+    const 源 = x.型 === "plan" ? 计划表.get(x.id) : 项目表.get(x.id);
+    if (源 && 源.ownerId !== x.人) 属主们.add(源.ownerId);
+  }
+  const 属主名表 = new Map((await 分段查([...属主们], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 按人 = new Map<string, { 条们: (汇总条 & { 本人: boolean })[]; 最新: Date }>();
   for (const x of 解) {
     const 源 = x.型 === "plan" ? 计划表.get(x.id) : 项目表.get(x.id);
     if (!源) continue;
     const 名 = x.型 === "plan" ? 全称或显名((源 as typeof 计划们[number]).customer) : (源 as typeof 项目们[number]).name;
     const g = 按人.get(x.人) ?? { 条们: [], 最新: x.时刻 };
-    g.条们.push({ rowId: x.键, 名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人 });
+    g.条们.push({ rowId: x.键, 名, 日: x.日, 到期: x.到期, 属主: 源.ownerId, 本人: 源.ownerId === x.人, ...(源.ownerId !== x.人 ? { 属主名: 属主名表.get(源.ownerId) ?? "" } : {}) });
     if (x.时刻 > g.最新) g.最新 = x.时刻;
     按人.set(x.人, g);
   }
-  if (!按人.size) return;
   const 键 = `${合并行键前缀}${今天.首日}`;
-  const 已有 = new Map((await 分段查([...按人.keys()], (段) => prisma.entNotice.findMany({ where: { userId: { in: 段 }, dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true } }))).map((r) => [r.userId, r]));
+  // 今天已有的合并行（每人至多 1 行，行数 ≤ 人数）：有剩余条目的重算；条目都没了（计划撤回 / 删除）的标已读，不留一行列着已经没有的计划
+  const 已有 = new Map((await prisma.entNotice.findMany({ where: { dedupeKey: 键 }, select: { id: true, userId: true, title: true, body: true, createdAt: true, readAt: true } })).map((r) => [r.userId, r]));
+  const 空了的 = [...已有.values()].filter((r) => !按人.has(r.userId) && !r.readAt).map((r) => r.id);
+  if (空了的.length) await prisma.entNotice.updateMany({ where: { id: { in: 空了的 } }, data: { readAt: new Date() } });
   for (const [人, g] of 按人) {
     const 文 = 铃铛合并文(g.条们.filter((x) => x.本人), g.条们.filter((x) => !x.本人));
     const title = 通知文字打码(文.标题).slice(0, 200);
@@ -373,7 +382,7 @@ const 到期提醒种: 汇总种 = {
   },
 };
 
-async function 扫(现在: Date): Promise<到期提醒明细> {
+async function 扫(现在: Date): Promise<{ 明细: 到期提醒明细; 合并败了: boolean }> {
   const 今 = dayjs(现在).startOf("day");
   const 今天 = 几天(今);
   const 水位 = await getSetting<string>(到期提醒水位键);
@@ -431,15 +440,19 @@ async function 扫(现在: Date): Promise<到期提醒明细> {
     });
   }
   // 铃铛合成 1 行：按今天全部记号行重算（站内每人每天 1 行）；这一步出错这一遍不算扫成，下一遍按记号行重算补上
+  let 合并败了 = false;
   try {
     await 合并铃铛行(今天);
   } catch (e) {
     有没扫成的 = true;
+    合并败了 = true;
     console.error("[到期提醒] 铃铛合并行没扫成，下一遍再试", e);
+    if (!夜扫刚出错("到期提醒")) 记夜扫结果("到期提醒", { e }, 0); // 同上面各来源：一遍只记一条
+    await 扫描没扫成告警("到期提醒", e); // 同一原因逐次拉长间隔；外层不再对这一遍调「扫成了」（见 合并败了），连败不会被清零重发
   }
   // 扫成了才挪水位：一天只写一次
   if (过九点 && !有没扫成的 && 水位 !== 今天.首日) await setSetting(到期提醒水位键, 今天.首日);
-  return 明细;
+  return { 明细, 合并败了 };
 }
 
 /** 扫一遍今天到期和逾期的（平时只有昨天的，停过机从水位补起），返回各发了几条。从不抛 */
@@ -447,8 +460,8 @@ export async function 到期提醒扫一遍明细(现在: Date = new Date()): Pr
   if (!企业版() || !过了项目起扫时刻(现在)) return 空明细();
   try {
     if (await 视图中跳过()) return 空明细();
-    const 明细 = await 扫(现在);
-    扫描扫成了("到期提醒");
+    const { 明细, 合并败了 } = await 扫(现在);
+    if (!合并败了) 扫描扫成了("到期提醒");
     return 明细;
   } catch (e) {
     console.error("[到期提醒] 这一遍没扫成，下一遍再试", e);

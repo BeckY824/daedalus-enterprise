@@ -40,6 +40,8 @@ import { 等通知推完, 我的通知, 未读通知数, 标通知已读, 全部
 import { 清飞书推送令牌 } from "@/lib/enterprise/feishu-push";
 import { 停夜扫 } from "@/lib/project/nightly";
 import { 北京日 } from "./helpers/beijing-date";
+import { 撤培育计划们, 培育计划来源 } from "@/lib/project/nurture-plan";
+import { 清扫描告警记录 } from "@/lib/upstream-alert";
 
 /** 北京时间的一个瞬间 */
 const 京 = (s: string) => new Date(`${s.replace(" ", "T")}:00+08:00`);
@@ -74,6 +76,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   清飞书推送令牌();
   忘掉到期提醒节流();
+  清扫描告警记录();
   临时.视图中 = false;
   fetchMock = vi.fn();
   vi.stubGlobal("fetch", fetchMock);
@@ -218,5 +221,54 @@ describe("同一人同一天合成 1 行", () => {
     await 全部通知已读(甲);
     expect(await 未读通知数(甲)).toBe(0);
     expect(await 我的通知(甲)).toMatchObject([{ read: true }]);
+  });
+});
+
+describe("审修 1（T-0667）：下属段写负责人、没有剩余条目的合并行标已读、合并步出错告警", () => {
+  it("c：上级那行的下属段每行带负责人名；自己那段不带", async () => {
+    await 上级是(乙);
+    await 昨天计划({ subject: "下属逾期" });
+    await 计划({ ownerId: 乙, customerId: await 新客户({ salesOwnerId: 乙 }), subject: "上级自己到期" });
+    await 到期提醒扫一遍(今早);
+    const 段们 = (await 我的通知(乙))[0].body.split("\n\n");
+    expect(段们[1]).toMatch(/^1\. 客户\d+（jia，到期日 /m);
+    expect(段们[0]).toMatch(/^1\. 客户\d+（到期日 /m);
+  });
+
+  it("a：当天的条目都没了（计划被删）：合并行标已读、未读数归零；还有剩余条目的人不受影响", async () => {
+    const 删的 = await 计划({ subject: "会被删" });
+    await 计划({ ownerId: 乙, customerId: await 新客户({ salesOwnerId: 乙 }), subject: "乙还在" });
+    await 到期提醒扫一遍(今早);
+    expect(await 未读通知数(甲)).toBe(1);
+    await prisma.followPlan.delete({ where: { id: 删的.id } });
+    忘掉到期提醒节流();
+    await 到期提醒扫一遍(今早);
+    expect(await 未读通知数(甲)).toBe(0);
+    expect(await 未读通知数(乙)).toBe(1);
+  });
+
+  it("a：撤培育计划标已读的前缀认 dueitem:（合成后的记号键）", async () => {
+    const 项 = await 项目();
+    const 计 = await prisma.followPlan.create({ data: { subject: "培育", plannedAt: 今早, plannedOn: 距基准(0), customerId: 客户, ownerId: 甲, projectId: 项.id, autoBy: 培育计划来源 } });
+    await prisma.entNotice.create({ data: { userId: 甲, kind: "跟进到期", title: "t", dedupeKey: `dueitem:due:plan:${计.id}:${距基准(0)}` } });
+    await 撤培育计划们(prisma, { id: 甲 }, [项.id]);
+    expect((await prisma.entNotice.findFirst({ where: { dedupeKey: { startsWith: "dueitem:" } } }))?.readAt).not.toBeNull();
+  });
+
+  it("e：合并步查库抛错：这一遍不抛、不挪水位，并打一条 [告警][扫描没扫成]；同一原因连败只告警一次", async () => {
+    const 日志 = vi.spyOn(console, "error").mockImplementation(() => {});
+    await 计划();
+    const 原 = prisma.entNotice.findMany.bind(prisma.entNotice) as (a: unknown) => unknown;
+    const 错 = Object.assign(new Error("Query parameter limit exceeded"), { code: "P2029" });
+    vi.spyOn(prisma.entNotice, "findMany").mockImplementation(((a: { where?: { dedupeKey?: { startsWith?: string } } }) =>
+      a?.where?.dedupeKey?.startsWith === "dueitem:" ? Promise.reject(错) : 原(a)) as never);
+    await expect(到期提醒扫一遍(今早)).resolves.toBeTypeOf("number");
+    const 告警 = () => 日志.mock.calls.filter((c) => String(c[0]).includes("[告警][扫描没扫成]"));
+    expect(告警()).toHaveLength(1);
+    expect(String(告警()[0][0])).toContain("到期提醒");
+    expect(await prisma.setting.findUnique({ where: { key: "entDueNoticeScannedDay" } })).toBeNull();
+    忘掉到期提醒节流();
+    await 到期提醒扫一遍(今早);
+    expect(告警()).toHaveLength(1);
   });
 });
