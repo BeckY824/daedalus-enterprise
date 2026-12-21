@@ -14,12 +14,17 @@ test.describe.configure({ mode: "serial", retries: 0 });
 
 let 种: 种子;
 let db: PrismaClient;
-const 后缀 = Date.now().toString(36);
+// T-0645：造数用固定名（不随时钟 / 随机变）；开跑前先按前缀清一遍，上次中途挂掉留下的不会撞
+const 后缀 = "t0645";
 const 客户前缀 = `回列表客户${后缀}`;
 const 项目列表前缀 = `回列表项目表${后缀}`;
 const 公海前缀 = `回列表公海${后缀}`;
 const 长名 = `${客户前缀}华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部国际业务中心`;
 let 长名客户 = "";
+
+async function 清前缀() {
+  await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }, { name: { startsWith: 项目列表前缀 } }] } });
+}
 
 test.beforeAll(async () => {
   种 = 读种子();
@@ -27,7 +32,8 @@ test.beforeAll(async () => {
   const 销售甲 = await db.user.findFirstOrThrow({ where: { email: 账号.销售1 } });
   // 企业版客户没有电话（E-260）：号记在主要联系人上，客户电话那格空串（同 global-setup.ts）
   const 主联系人 = (phone: string) => ({ create: { name: "", phone, isPrimary: true } });
-  const 号 = (i: number, 段: number) => `13${段}${String((Date.now() + i) % 100000000).padStart(8, "0")}`.slice(0, 11);
+  const 号 = (i: number, 段: number) => `13${段}${String(645000 + i).padStart(8, "0")}`;
+  await 清前缀();
   for (let i = 1; i <= 45; i++) {
     const c = await db.customer.create({ data: { name: `${客户前缀}-${String(i).padStart(2, "0")}`, phone: "", contacts: 主联系人(号(i, 5)), salesOwnerId: 销售甲.id } });
     // 前三位带项目：看板上有卡
@@ -47,7 +53,7 @@ test.beforeAll(async () => {
 // 45 位客户同理会把「销售甲的客户」挤出老板 / 经理的客户列表第 1 页。项目、入池记录随客户级联删掉
 test.afterAll(async () => {
   if (db) {
-    await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }, { name: { startsWith: 项目列表前缀 } }] } });
+    await 清前缀();
     await db.$disconnect();
   }
 });
@@ -240,7 +246,9 @@ test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项�
   });
   expect(键, "滚下去之后屏幕里要有一行项目").toBeTruthy();
   await page.locator(`main tr.ant-table-row[data-row-key="${键}"] .fulltext`).first().click();
-  await page.waitForURL(/\/projects\/[^/?]+$/);
+  // 企业版老板点项目行直接落到客户详情的项目区（/customers/<客户>?project=<项目>，CI trace 里 navigated to 的就是这个），
+  // 不是 /projects/<id>——上两次红都是在这里等一个永远不来的地址、90 秒超时；这里认「离开列表、进了详情」
+  await page.waitForURL((u) => /^\/(projects|customers)\/[^/]+$/.test(u.pathname));
   await 回列表(page).click();
   await page.waitForURL((u) => u.pathname + u.search === 原地址);
   await expect.poll(() => 滚到(page), { timeout: 8000 }).toBeGreaterThan(y - 30);
