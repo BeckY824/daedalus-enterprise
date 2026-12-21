@@ -33,7 +33,7 @@ import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "../project/active";
-import { 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
+import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
@@ -549,13 +549,15 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
     // 先筛能记 / 能加卡点的再截：最近改过的几个要是都不行，别把后面行的挤掉（一位客户的项目不会很多，多取一些）
     const 们 = await prisma.project.findMany({
       where: { customerId: p.customerId, id: { not: p.id }, ...候选条件 },
-      select: { ...项目列, members: { where: { userId: ctx.userId }, select: { inviteStatus: true } } },
+      select: { ...项目列, updatedAt: true, members: { where: { userId: ctx.userId }, select: { inviteStatus: true } } },
       take: 候选上限 * 5, orderBy: { updatedAt: "desc" },
     });
     if (带售后) await 取售后客([p.customerId]);
-    const 同客户 = 们
-      .filter((x) => !!我 && (是交付(x.result) ? 售后可记(x, x.members[0]?.inviteStatus) : 能往项目记沟通(我, x, org, x.members[0]?.inviteStatus)) && (!要卡点 || 能发(x)))
-      .map(({ members: _m, ...x }): 项目行 => x)
+    const 能的 = 们.filter((x) => !!我 && (是交付(x.result) ? 售后可记(x, x.members[0]?.inviteStatus) : 能往项目记沟通(我, x, org, x.members[0]?.inviteStatus)) && (!要卡点 || 能发(x)));
+    // T-0668：让人挑的候选也「最近在跟」排前（同客户页下拉 / X³ 卡 可记沟通项目们 的顺序），截断前排，免得最近在跟的被挤掉
+    const 排好 = 能的.length > 1 ? 按最近在跟排(能的, await 最近在跟们(能的.map((x) => x.id), new Date())) : 能的;
+    const 同客户 = 排好
+      .map(({ members: _m, updatedAt: _u, ...x }): 项目行 => x)
       .slice(0, 候选上限 - 1);
     if (同客户.length && !本轮点名(p, [p, ...同客户], ctx.问题)) {
       行们 = [p, ...同客户].slice(0, 候选上限);

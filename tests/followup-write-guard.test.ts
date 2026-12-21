@@ -1,6 +1,6 @@
 /**
  * 守门（11-18 复盘第 5 类「多个入口写同一件事，守门只装了一部分」）：企业版沟通必须挂项目（11-17 客户定）。
- * src 里凡是新建沟通（FollowUp create / createMany / upsert）的地方，都得在下面清单里说清走哪条路：
+ * src 里凡是新建沟通（FollowUp create / createMany / createManyAndReturn / upsert）的地方，都得在下面清单里说清走哪条路：
  *   - 过守门：所在函数里调 定沟通挂哪个项目 / 能往项目记沟通（lib/project/follow-needs-project.ts）；
  *   - 同事务建项目：同一个函数里建项目（或补潜客培育）再把这条沟通挂上去；
  *   - 找不到项目改挂潜客培育：导入、导入撤回后恢复，挂不上就不写（lib/project/nurture.ts 沟通挂潜客培育）；
@@ -13,7 +13,7 @@ import fs from "node:fs";
 import { 源文件们, 找写处, type 写处 } from "./helpers/source-scan";
 
 const 文件们 = 源文件们();
-const 写处们 = 找写处(文件们, /\.followUp\.(create|createMany|upsert)\(/g);
+const 写处们 = 找写处(文件们, /\.followUp\.(create|createMany|createManyAndReturn|upsert)\(/g);
 
 type 类 = "过守门" | "同事务建项目" | "找不到项目改挂潜客培育" | "系统豁免";
 /** 文件 + 所在顶层函数 → 走哪条路；须含 = 所在函数里必须看得到的写法（守门真的在用，不是只写了个名字） */
