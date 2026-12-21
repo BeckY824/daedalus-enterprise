@@ -397,13 +397,8 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   return { where, 词, 企, 规则, 今, 卡, 阶进, 市场, 创建人, 来源, 来源们, 级别筛, 标签筛, 来源筛, 号码, 收回筛, 批, 待分配筛中, 待分配 };
 }
 
-/**
- * 全局搜索「看全部」落到项目页（/projects?keyword=）时，列表实际用的 where（T-0491）：直接取 列表条件 的那一份，
- * 关键词比法（项目名、客户全称且客户要露、客户编号）、公海、回避、E-857 放回读都和列表同一处，全局搜索数「超」不另写一份
- */
-export async function 项目页关键词落地条件(me: Parameters<typeof 列表条件>[0], 词: string): Promise<Prisma.ProjectWhereInput> {
-  return (await 列表条件(me, { keyword: 词 })).where;
-}
+/** 全局搜索「看全部」落到项目页时列表实际用的 where（T-0491）：直接取 列表条件 那一份，全局搜索数「超」不另写关键词比法 */
+export const 项目页关键词落地条件 = async (me: Parameters<typeof 列表条件>[0], 词: string) => (await 列表条件(me, { keyword: 词 })).where;
 
 /**
  * 关键词里像客户编号的词 → 那位客户的 id（按编号精确比，客户编号唯一；回收站里的客户也认，重复咨询线索还挂着他）。
