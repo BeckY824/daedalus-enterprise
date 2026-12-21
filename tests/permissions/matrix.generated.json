@@ -332,7 +332,7 @@
       "src/lib/project/fee-fields-admin.ts": "5572a061a0d903cb",
       "src/lib/project/fee-settings.ts": "7a4dce9976218d46",
       "src/lib/project/fee-values.ts": "e3ed06e6b2ef3c22",
-      "src/lib/project/follow-needs-project.ts": "59fad95515e04811",
+      "src/lib/project/follow-needs-project.ts": "829a40b2f3ed859a",
       "src/lib/project/home-cards-db.ts": "dfbe8d536914da60",
       "src/lib/project/import-history-db.ts": "6438d3429ab1a829",
       "src/lib/project/import-history.ts": "fadacc9e95d16879",
