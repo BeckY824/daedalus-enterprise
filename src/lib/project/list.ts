@@ -1,3 +1,4 @@
+import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 搜索词, 拆搜索词, 全半角写法, 客户号码条件, 号码藏着 } from "@/lib/search-keyword";
@@ -32,7 +33,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
-import { 读市场身份, 读市场并入项目, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
+import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
 import { 市场项目条件, 本人放回的公海项目, 只看进度, 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 历史负责人们, 不回避条件, 回避豁免, 回避下靠创建人豁免, 上一任放回人, 原负责人回避 } from "./pool-owner";
@@ -299,6 +300,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
   // 企业版市场视角（11-04 P-界面-05）：市场成员 = 自己负责的 ∪ 自己建的已分出去的；市场管理 = 本人 + 实线下属，可按创建人筛；公海的都不列
   const 市场 = 企 ? await 读市场身份(me.id) : null;
   const 并入项目 = 市场 ? await 读市场并入项目(me.id) : [];
+  const 停用建 = 市场 ? await 读市场停用建(me.id) : []; // 停用直属下级建的（T-0565）
   // E-857：市场成员创建人自己放回公海的项目，只读可见（创建人豁免），项目列表也要列（和统一公海页同一批）；原负责人回避没开 = 公海谁都看得到，仍只在公海页
   const 放回读 = 企 && 原负责人回避() && 创建人算市场成员(await 权限组织(), me.id);
   const 创建人 = 市场?.视角 === "市场管理" && typeof sp.creator === "string" && 市场.圈.includes(sp.creator) ? sp.creator : "";
@@ -374,7 +376,7 @@ async function 列表条件(me: { id: string; role: string } & Parameters<typeof
     ...阶进.where,
     // 按客户的字段筛：客户不露的不列（和按客户名搜同一条，不然拿筛选试得出同事公海客户挂着哪些项目）
     ...(客户 ? [按客户(客户)] : []),
-    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读)] : []),
+    ...(市场 ? [市场项目条件(me.id, 市场.圈, 创建人, 并入项目, !!放回读, 停用建)] : []),
     // 公海里同事客户的项目：不露客户名；按客户名搜也不该搜出它（否则等于拿名字试出来）。搜索词的 OR 放进 AND 里，不和别的 OR 打架
     // 关键词拆词（23D，同客户列表 2F：拆搜索词）：全角空格、多个空格归一，按空格、括号、逗号、顿号拆开，每个词都要中，
     // 各词可以一个中项目名、一个中客户名；像号码、客户编号、网址的整串不拆。全半角写法：库里存全角字母、人也敲全角的照旧中
@@ -1262,7 +1264,8 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   let 后面还有 = false;
   for (let 批 = 0; 批 < 名单最多批 && 进得去.length < 项目上限; 批++) {
     const 这批 = await 取一批(批);
-    进得去.push(...(org ? 这批.filter((r) => 能看项目(me, 带已加入(r), org)) : 这批));
+    const 痕 = await 读离职交接批(org, me.id, 这批); // 离职交接走了的不进名单（T-0643：按组织看客户关着时数据层不筛，只靠这里挡）
+    进得去.push(...(org ? 这批.filter((r) => 能看项目(me, 带交接痕(带已加入(r), 痕), org)) : 这批));
     后面还有 = 这批.length >= 项目上限;
     if (!后面还有) break;
   }

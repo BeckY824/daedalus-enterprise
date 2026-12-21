@@ -25,6 +25,9 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import { 点评后有进展, 点评进展种类, 合成摘要, 静音点评进展, 静音键, 静音项目of, 进展键 } from "@/lib/enterprise/review-progress-notice";
 import { 我的通知 } from "@/lib/enterprise/notify";
+import { 过能看项目的收件人 } from "@/lib/enterprise/coach-topic-db";
+import { 读组织 } from "@/lib/enterprise/org";
+import { 权限项目选 } from "@/lib/enterprise/permissions";
 import { 北京今天零点 } from "@/lib/research/ent-limits";
 import { dayjs } from "@/lib/utils";
 
@@ -245,6 +248,45 @@ describe("各触发入口", () => {
     const r = await saveFollowUp({ customerId: 客户, type: "PHONE", content: "电话里聊了报价细节，客户要内部讨论", status: "已完成", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), projectId: 项目 } as never);
     expect(r).not.toHaveProperty("error");
     expect((await raw.entNotice.findMany({ where: { userId: 教练, kind: 点评进展种类 } })).map((n) => n.body)).toEqual(["新增 1 条跟进"]);
+  });
+});
+
+describe("T-0643 停用下级建的项目离职交接走后：旧上级不再收进展提醒（收件人判定带交接痕）", () => {
+  let 市管: string, 离职人: string, 项: string;
+  beforeEach(async () => {
+    市管 = await 建人("t643_sg");
+    离职人 = await 建人("t643_qy", { active: false });
+    await raw.entMember.createMany({ data: [{ userId: 市管, bizRole: "marketing_mgr" }, { userId: 离职人, bizRole: "channel_ops", managerId: 市管 }] });
+    项 = (await raw.project.create({ data: { name: `T643项目${++序}`, customerId: 客户, ownerId: 甲, creatorId: 离职人, phase: "商机", node: "痛点挖掘" } })).id;
+    await 点评(市管, 加(-天), 项);
+    invalidateSettingsCache(); 忘掉企业版范围();
+  });
+  const 交接走 = () => raw.projectNodeLog.create({ data: { projectId: 项, userId: 市管, kind: "transfer", fromOwnerId: 离职人, toOwnerId: 甲, toPhase: "商机", toNode: "痛点挖掘", reason: "离职交接：原负责人 → 接手人" } });
+  const 取项 = async () => (await raw.project.findUniqueOrThrow({ where: { id: 项 }, select: { name: true, node: true, ...权限项目选 } })) as never;
+
+  it("对照（没交接）：旧上级（停用者的直属上级）照常收提醒、照常过收件人", async () => {
+    await 推(基, 甲, "方案敲定", 项);
+    expect(await 提醒们(市管, 项)).toHaveLength(1);
+    expect(await 过能看项目的收件人([市管], await 取项(), await 读组织())).toEqual([市管]);
+  });
+  it("离职交接走了：不发进展提醒（含项目名、摘要的那条不落库）", async () => {
+    await 交接走();
+    await 推(基, 甲, "方案敲定", 项);
+    expect(await 提醒们(市管, 项)).toHaveLength(0);
+  });
+  it("离职交接走了：主题通知的收件人过滤也不放行；新负责人（甲）不受影响", async () => {
+    await 交接走();
+    expect(await 过能看项目的收件人([市管, 甲], await 取项(), await 读组织())).toEqual([甲]);
+  });
+  it("在途：交接前已落库、还没读的提醒不追删（已发出的就是已发出）；交接后同一天再有进展，那一行不再被顶新", async () => {
+    await 推(基, 甲, "方案敲定", 项);
+    const 前 = await 提醒们(市管, 项);
+    expect(前).toHaveLength(1);
+    await 交接走();
+    await 推(加(3_600_000), 甲, "方案敲定", 项);
+    const 后 = await 提醒们(市管, 项);
+    expect(后).toHaveLength(1);
+    expect(后[0].createdAt.getTime()).toBe(前[0].createdAt.getTime());
   });
 });
 

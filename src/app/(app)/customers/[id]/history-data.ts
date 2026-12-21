@@ -11,6 +11,7 @@
  * 说明、批量说明、理由里像手机 / 座机的串按 notice-mask.ts 的认法替换。
  * 查询数固定（每页每个来源一句，人名一句；状态留痕筛掉「没变不记」后不够一页才往前接着取），按 (时刻, id) 游标翻页，每页 30 条，大客户上千条也不一次取完
  */
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
 import { 看全部 } from "@/lib/team-scope";
@@ -490,7 +491,7 @@ export async function 项目结算可见(me: SessionUser, projectId: string): Pr
     权限组织(),
   ]);
   if (!row) return 结算啥也不见;
-  const p = 带已加入(row);
+  const p = await 带交接痕于(org, me.id, 带已加入(row)); // T-0643
   if (!能看项目(me, p, org) || (await 创建人只读看带豁免(prisma, me, p, org))) return 结算啥也不见;
   // E-1266 遮金额（市场管理 / 渠道运营看公海里的、下级建别人负责的项目）：结算钱数、底价一个不给（并车补：两支各自改，git 不会报）
   if (项目金额遮(me, org, { ownerId: row.ownerId, creatorId: row.creatorId, pooledAt: row.pooledAt, 已加入: p.已加入 })) return 结算啥也不见;
