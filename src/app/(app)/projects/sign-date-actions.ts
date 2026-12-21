@@ -1,4 +1,5 @@
 "use server";
+import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -26,9 +27,10 @@ export async function 改签约日期Action(projectId: string, 日期: string | 
 export async function 读签约日期Action(projectId: string) {
   try {
     const me = await requireUser();
-    const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ...权限项目选, signDate: true, logs: { where: { kind: "node", fromPhase: "商机", toPhase: "订单" }, select: { id: true }, take: 1 } } });
+    const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ...权限项目选, signDate: true, logs: { where: { kind: "node", fromPhase: "商机", toPhase: "订单" }, select: { id: true }, take: 1 } } });
     // 274-3：服务端判可见，看不到的项目读不到日期（同项目详情 能看项目）
-    if (p && !能看项目(me, 带已加入(p), await 权限组织())) return { ok: true as const, 日期: null, 有进订单记录: false };
+    const org = await 权限组织();
+    if (p && !能看项目(me, await 带交接痕于(org, me.id, 带已加入(p)), org)) return { ok: true as const, 日期: null, 有进订单记录: false };
     return { ok: true as const, 日期: 签约日显示(p?.signDate), 有进订单记录: !!p?.logs.length };
   } catch (e) { return 不在了(e); }
 }
