@@ -171,7 +171,9 @@ type 全取 = { 客户的项目: boolean; 客户可见: boolean;
   /** 带「导入后未沟通即放回」小标（E-604 三）：只有能看小标的人才取（读公海页 选.看小标）；不取就一行都不带 */
   小标?: boolean;
   /** 渠道名单（11-11）：只取挂着这些公海项目的客户 / 这些公海项目（名单的条件，见 读公海页），名单之外的公海行一行不取 */
-  只要?: Prisma.ProjectWhereInput };
+  只要?: Prisma.ProjectWhereInput;
+  /** 两种自动回收跑完（会写库：掉进公海、超时收回）之后立刻调一次，让不依赖骨架后半截的查询和它同时起（T-0687）；回收没跑完就起的话，读到的公海还是回收前的 */
+  回收后?: () => void };
 
 const 客户要的 = { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, lastFollowAt: true, createdAt: true, poolInvalidAt: true, poolReturns: true, channelId: true } satisfies Prisma.CustomerSelect;
 type 客户片 = Prisma.CustomerGetPayload<{ select: typeof 客户要的 }>;
@@ -297,6 +299,7 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
     自动掉公海(me).catch((e) => console.error("[自动掉公海] 扫的时候出错，这次先不掉", e)),
     公海超时收回(me).catch((e) => console.error("[超时回收] 扫的时候出错，这次先不收", e)),
   ]);
+  全取.回收后?.();
   const [查到客户, 池们, 项目们, 规则] = await Promise.all([
     // 带限定的客户端：公海里的客户人人看得到（限定层说了算，这里不另写）
     全取.不取客户 ? [] : prisma.customer.findMany({
@@ -659,6 +662,9 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
   const 有非线索 = 筛.商机.length > 0 || 筛.订单.length > 0;
   const 非默认 = 非线索分组数SQL(筛), 非全 = 非线索分组数SQL(全筛);
   const 取 = <T>(q: { sql: string; 值: unknown[] }) => 缓存分组数(q.sql, q.值, () => prisma.$queryRawUnsafe<T[]>(q.sql, ...q.值), 计数存活毫秒, 公海数依赖);
+  // T-0687：回避的人那两条排掉和上面三条互不依赖（只是后面才用），同时起；条数、SQL 都不变
+  const 掉P = 筛.排掉.length ? Promise.all([取<分组行>(排掉分组数SQL(筛)), 取<分组行>(排掉分组数SQL(全筛))]) : null;
+  掉P?.catch(() => undefined);
   const [大行, 非默认行, 非全行] = await Promise.all([
     取<{ 快捷: string | null; 不全: number | bigint | null; 隐: number | bigint | null; n: number | bigint }>(大),
     有非线索 ? 取<分组行>(非默认) : [],
@@ -674,7 +680,7 @@ export async function 拆开数分组带隐(筛: 客户行筛): Promise<{ 默认
   let 默认 = 合分组(默认大, 非默认行 as 分组行[]);
   let 全 = 合分组(全大, 非全行 as 分组行[]);
   if (筛.排掉.length) {
-    const [掉默认, 掉全] = await Promise.all([取<分组行>(排掉分组数SQL(筛)), 取<分组行>(排掉分组数SQL(全筛))]);
+    const [掉默认, 掉全] = await 掉P!;
     默认 = 减分组(默认, 掉默认);
     全 = 减分组(全, 掉全);
   }
@@ -693,26 +699,31 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   // 关键词拆成词（23D，同 筛排 的 公海词们）：每个词都要中，各词可中在客户名、简称、编号、项目名不同的格
   const 词们 = 公海词们(sp.keyword);
   const 词 = 词们.length > 0;
-  // 项目行（和骨架同一套取法，只是不取客户行；自动回收也在这里先跑）
-  const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true, 小标: !!选.看小标 });
-  // 公海按业务线（1212A-64）：开着且限线才有；项目行先分出别线的（内存里，量小），客户行的别线在库里切
-  const 切 = await 别线切分of(me);
-  const 别项目ids = 切 ? await 别线行ids(me, 骨.行) : new Set<string>();
-  const 本线项目行 = 切 ? 骨.行.filter((r) => !别项目ids.has(r.id)) : 骨.行;
-  const 项目筛 = 筛排(本线项目行, sp);
-  const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   // 客户行的属性：名下全部项目（不过范围层），只有有项目的那几位可能不是线索池
   const 框客户 = { customer: { pool: { isNot: null } } } satisfies Prisma.ProjectWhereInput;
-  const 项目读 = 词 ? await 项目读条件(defaultClient) : null;
-  const [名单, 排掉, 有历史隐藏, 项目名对上] = await Promise.all([
+  // T-0687：骨架后半截（取项目行）和下面这几样互不依赖，同时起（改前串行：骨架 → 别线切分 → 名单 / 排掉 / 历史隐藏 / 项目名对上）；
+  // 但两种自动回收会写库（掉进公海），名单、排掉、别线切分都要读回收之后的公海，所以等回收跑完才起（骨架里 回收后 回调），不改读到的数
+  const 起候选 = () => Promise.all([
+    // 公海按业务线（1212A-64）：开着且限线才有；项目行先分出别线的（内存里，量小），客户行的别线在库里切
+    别线切分of(me),
     // 商机 / 订单两池的名单在库里聚合（公海客户属性名单）；这一页客户行的属性、有没有项目，切出这一页后只为这一页查
     公海客户属性名单(),
     回避掉的公海客户(),
     sp.显示历史导入 === "1" ? Promise.resolve(false) : 库里有历史隐藏标记(),
     // 关键词还比项目名：各人看得到的项目、按创建先后用「、」连起来（同 客户项目格 的 项目名）；每个词各一份对上的客户
     // 各人看得到的项目不同：键带本人 id；依赖公海那几张表 + 组织 / 设置（可见范围的来源），写过作废、3 秒存活
-    词 ? 缓存分组数("项目名对上", [me.id, 项目读, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"]) : [],
-  ]);
+    词 ? 项目读条件(defaultClient).then((项目读) => 缓存分组数("项目名对上", [me.id, 项目读, 词们.map((w) => w.词)], () => 各词项目名对上(词们, 框客户), undefined, [...公海数依赖, "EntMember", "EntDept", "Setting", "User"])) : [],
+  ] as const);
+  let 候选P: ReturnType<typeof 起候选> | undefined;
+  const 起候选一次 = () => { 候选P ??= 起候选(); 候选P.catch(() => undefined); };
+  // 项目行（和骨架同一套取法，只是不取客户行；自动回收也在这里先跑）
+  const 骨 = await 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true, 小标: !!选.看小标, 回收后: 起候选一次 });
+  起候选一次();
+  const [切, 名单, 排掉, 有历史隐藏, 项目名对上] = await 候选P!;
+  const 别项目ids = 切 ? await 别线行ids(me, 骨.行) : new Set<string>();
+  const 本线项目行 = 切 ? 骨.行.filter((r) => !别项目ids.has(r.id)) : 骨.行;
+  const 项目筛 = 筛排(本线项目行, sp);
+  const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
   const { 商机, 订单 } = 名单;
   const 跟进 = 跟进范围算(sp);
   const 筛: 客户行筛 = { 商机, 订单, 排掉, ...(切 ? { 别线: { ...切, 模式: "本线" as const } } : {}), ...(词 ? { 词: await Promise.all(词们.map(async (w, i) => ({ 名: 包含模式(w.词, true), 项目对上: 项目名对上[i], 索引式: await 客户名索引式(w.词), 编号: w.号, 整号: 名字数字串(w.词) || null }))) } : {}), ...(sp.来源 ? { 来源: sp.来源 } : {}), ...(sp.号码不全 === "1" ? { 号码不全: true } : {}), ...(sp.导入未沟通 === "1" ? { 导入未沟通: true } : {}), ...(sp.显示历史导入 === "1" || !有历史隐藏 ? { 显示历史导入: true } : {}), ...(跟进 ? { 跟进 } : {}) };
