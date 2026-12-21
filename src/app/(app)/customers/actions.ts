@@ -2538,10 +2538,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     const 落 = 核分配方式落值(v, 原.assignWay, { ...(await 分配方式五值名()), 旧映射: 旧分配方式转五值 }); // T-0710：只认五种；库里是旧值、原样带回 = 不写
     if (落.动作 === "拒") return { ok: false, error: 落.错 };
-    if (落.动作 === "写") {
-      data.assignWay = 落.值;
-      Object.assign(data, 人工改分配方式的锁(原.assignWay, 落.值)); // 1213A-B3：人工改 = 锁定，同一条 update 写
-    }
+    if (落.动作 === "不动") return { ok: true, 值: 原.assignWay }; // 同上面「名 === 原.name」：不动就直接返回，不走 update、不留空痕、不推项目
+    data.assignWay = 落.值;
+    Object.assign(data, 人工改分配方式的锁(原.assignWay, 落.值)); // 1213A-B3：人工改 = 锁定，同一条 update 写
   } else if (key === "customerType") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { customerType: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };

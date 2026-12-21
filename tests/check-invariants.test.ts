@@ -464,4 +464,18 @@ describe("T-0710：分配方式不变量（违规级，c2 现状都是 0）", ()
     expect(r, "违反数 / 前几").toMatchObject({ 级别: "违规", 违反数: 2 });
     expect([...r.前几].sort()).toEqual(["bad", "emptyV"]);
   });
+
+  it("客户分配与项目不一致：公海捞取 / 个人自持改名后存新名的客户不误报", () => {
+    const r = 跑一条("客户分配与项目不一致", (db) => {
+      db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('dict-assign-2', 'assign', '新公海名')`).run();
+      db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('dict-assign-4', 'assign', '新自持名')`).run();
+      插(db, "np", { assignWay: "新公海名" });
+      插项(db, "pn1", "np", "指定分配", 1);
+      插(db, "ns", { assignWay: "新自持名" });
+      插项(db, "pn2", "ns", "指定分配", 1);
+      插(db, "bad", { assignWay: "指定分配" });
+      插项(db, "pn3", "bad", "自动分配", 1);
+    }, "t0710-c");
+    expect([...r.前几]).toEqual(["bad"]);
+  });
 });
