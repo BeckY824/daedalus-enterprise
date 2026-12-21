@@ -198,9 +198,9 @@ describe("T-0705 审修：总等待不翻倍", () => {
     首字等待毫秒.短输出 = 300;
     重发时限.保底 = 20;
     慢桩((m) => (m === 主 ? null : 250));
-    const t0 = Date.now();
+    const t0 = performance.now();
     expect(await 问({ timeoutMs: 1000, maxTokens: 1500 })).toEqual({ ok: true });
-    const 用时 = Date.now() - t0;
+    const 用时 = performance.now() - t0;
     expect(请求.at(-1)?.model).toBe(备);
     expect(用时).toBeLessThan(1100); // 原来 主 1000（用满）+ 备 250 ≈ 1250
   });
@@ -209,9 +209,9 @@ describe("T-0705 审修：总等待不翻倍", () => {
     const { 重发时限 } = await import("@/lib/llm");
     重发时限.保底 = 20;
     慢桩((m) => (m === 主 ? "429" : null));
-    const t0 = Date.now();
+    const t0 = performance.now();
     await expect(问({ timeoutMs: 1000, maxTokens: 1500 })).rejects.toThrow();
-    const 用时 = Date.now() - t0;
+    const 用时 = performance.now() - t0;
     expect(用时).toBeLessThan(1150); // 原来 400 + 1000 = 1400
   });
 });
