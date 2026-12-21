@@ -22,7 +22,6 @@ const authMock = vi.hoisted(() => ({ user: { id: "", name: "老板", email: "bos
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => authMock.user }));
 vi.mock("@/lib/enterprise/feishu-push", () => ({ 推通知们: async () => {} }));
-vi.mock("@/app/(app)/channels/ChannelsView", () => ({ default: () => null }));
 
 vi.mock("@/lib/llm", () => ({
   buildSystemPrompt: () => "系统提示",
@@ -194,54 +193,66 @@ describe("提示词写着合计照抄、指标名不改（静态 + 原问法）"
   });
 });
 
-describe("项目模式：list_channels 的签约额与渠道页累计成交同源（T-0703 审修）", () => {
+describe("项目模式：list_channels 的签约额与 query_metric 同数（T-0703 审修，口径 T-0642）", () => {
   let 老板 = "";
+  const 项目模式 = { ...DEFAULT_BUSINESS, projectMode: true };
+  type 指标行 = { label: string; value: number; currency?: string };
+  const 指标 = async (userId: string) => (await 用("query_metric").run({ metric: "contract_amount", groupBy: "channel" }, { userId, userName: "x", b: 项目模式, recordOffset: 0, proposals: [] })).data as { rows: 指标行[]; 合计?: string };
+  const 单 = async (渠道: string, 名: string, 金额: number, 序: number, 币种 = "CNY") => {
+    const 客 = await prisma.customer.create({ data: { name: `客${名}`, phone: `1390000${序}000`, salesOwnerId: 老板, channelId: 渠道 } });
+    const p = await prisma.project.create({ data: { name: `订单${名}`, customerId: 客.id, ownerId: 老板, creatorId: 老板, channelId: 渠道, phase: "订单", node: "交付验收", amount: 金额, currency: 币种, signDate: new Date(Date.now() - 86_400_000) } });
+    await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 老板, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "交付验收", at: new Date(Date.now() - 3600_000) } });
+    return 客.id;
+  };
   beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(20_000 * 86_400_000); // 固定时钟，不用真实今天
     invalidateSettingsCache();
     vi.stubEnv("CRM_ENTERPRISE", "1");
     await setSetting("business", { projectMode: true } as never);
     老板 = (await prisma.user.create({ data: { email: "boss", name: "老板", title: "", role: "ADMIN", password: "x" } })).id;
     authMock.user = { ...authMock.user, id: 老板 };
   });
-  afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
-  it("订单阶段项目的金额进「这条链的签约额」和合计行，等于渠道页的累计成交；老合同表里的钱不再算", async () => {
-    const 渠道们: string[] = [];
-    for (const [名, 额] of [["甲", 3000], ["乙", 4500]] as const) {
-      const ch = await prisma.channel.create({ data: { name: `渠道${名}`, channelOwnerId: 老板 } });
-      渠道们.push(ch.id);
-      const 客 = await prisma.customer.create({ data: { name: `客${名}`, phone: `1390000${名 === "甲" ? "1" : "2"}000`, salesOwnerId: 老板, channelId: ch.id } });
-      await prisma.project.create({ data: { name: `订单${名}`, customerId: 客.id, ownerId: 老板, creatorId: 老板, channelId: ch.id, phase: "订单", node: "交付验收", amount: 额, currency: "CNY" } });
-      // 老合同表里另有一笔（项目模式下老入口已关，这笔不该再被当成签约额）
-      await prisma.contract.create({ data: { customerId: 客.id, amount: 999, signedAt: 北京时刻(`${北京日期(-1)} 10:00`) } });
-    }
-    const Page = (await import("@/app/(app)/channels/page")).default;
-    const props = (await Page({ searchParams: Promise.resolve({}) } as never)).props as { rows: { id: string; name: string; 统计?: { 累计成交: { 币种: string; 合计: number }[] } }[] };
-    const 页上 = (id: string) => props.rows.find((r) => r.id === id)!.统计!.累计成交;
-    expect(页上(渠道们[0])).toEqual([{ 币种: "CNY", 合计: 3000 }]);
+  it("各渠道签约额和合计行 = query_metric contract_amount 按渠道（含外币）；老合同表里的钱不算", async () => {
+    const 甲 = (await prisma.channel.create({ data: { name: "渠道甲", channelOwnerId: 老板 } })).id;
+    const 乙 = (await prisma.channel.create({ data: { name: "渠道乙", channelOwnerId: 老板 } })).id;
+    const 客甲 = await 单(甲, "甲", 3000, 1);
+    await 单(甲, "甲二", 100.5, 2, "USD");
+    await 单(乙, "乙", 4500, 3);
+    // 直接建在订单阶段、没有「商机进订单」记录的项目：渠道页的累计成交会算，query_metric 签约金额不算；AI 两处报的数必须同一个（都不算）
+    const 丁 = (await prisma.channel.create({ data: { name: "渠道丁", channelOwnerId: 老板 } })).id;
+    const 客丁 = await prisma.customer.create({ data: { name: "客丁", phone: "13900005000", salesOwnerId: 老板, channelId: 丁 } });
+    await prisma.project.create({ data: { name: "订单丁", customerId: 客丁.id, ownerId: 老板, creatorId: 老板, channelId: 丁, phase: "订单", node: "交付验收", amount: 6000, currency: "CNY" } });
+    // 老合同表里另有一笔（项目模式下老入口已关，这笔不该再被当成签约额）
+    await prisma.contract.create({ data: { customerId: 客甲, amount: 999, signedAt: 北京时刻(`${北京日期(-1)} 10:00`) } });
 
-    const 项目模式 = { ...DEFAULT_BUSINESS, projectMode: true };
+    const 指 = await 指标(老板);
+    expect(指.rows.length).toBeGreaterThanOrEqual(3);
     const data = (await 用("list_channels").run({}, { userId: 老板, userName: "老板", b: 项目模式, recordOffset: 0, proposals: [] })).data as 行[];
-    const 行甲 = data.find((r) => r.名称 === "渠道甲")!;
-    const 行乙 = data.find((r) => r.名称 === "渠道乙")!;
-    expect(行甲.这条链的签约额).toBe(合计文字(页上(渠道们[0])));
-    expect(行乙.这条链的签约额).toBe(合计文字(页上(渠道们[1])));
-    expect(String(行甲.这条链的签约额)).not.toContain("999");
+    for (const 名 of ["渠道甲", "渠道乙"]) {
+      const 格 = String(data.find((r) => r.名称 === 名)!.这条链的签约额);
+      const 对 = 指.rows.filter((r) => r.label.replace(/（.*）$/, "") === 名);
+      expect(对.length).toBeGreaterThan(0);
+      for (const r of 对) expect(格, `${名} 应含 query_metric 的 ${r.currency ?? "CNY"} ${r.value}`).toContain(合计文字([{ 币种: r.currency ?? "CNY", 合计: r.value }]));
+      expect(格).not.toContain("999");
+    }
+    expect(String(data.find((r) => r.名称 === "渠道丁")!.这条链的签约额)).toBe("0");
+    expect(指.rows.some((r) => r.label.includes("渠道丁") && r.value > 0)).toBe(false);
     const 合计 = data.find((r) => r.合计行)!;
-    expect(合计.这条链的签约额).toBe(合计文字([{ 币种: "CNY", 合计: 7500 }]));
+    expect(合计.这条链的签约额).toBe(指.合计);
   });
 
-  it("销售登录看：渠道页的累计成交是多少，list_channels 就是多少（同一个取数函数、带看的人）", async () => {
+  it("销售登录看：list_channels 每个渠道的签约额，等于他自己问 query_metric 得到的数", async () => {
     const 员工 = (await prisma.user.create({ data: { email: "yuan", name: "员工", title: "销售", role: "SALES", password: "x" } })).id;
-    const ch = await prisma.channel.create({ data: { name: "渠道丙", channelOwnerId: 老板 } });
-    const 客 = await prisma.customer.create({ data: { name: "客丙", phone: "13900003000", salesOwnerId: 老板, channelId: ch.id } });
-    await prisma.project.create({ data: { name: "老板的订单", customerId: 客.id, ownerId: 老板, creatorId: 老板, channelId: ch.id, phase: "订单", node: "交付验收", amount: 8000, currency: "CNY" } });
+    const 丙 = (await prisma.channel.create({ data: { name: "渠道丙", channelOwnerId: 老板 } })).id;
+    await 单(丙, "丙", 8000, 4);
     authMock.user = { ...authMock.user, id: 员工, role: "SALES" };
-    const Page = (await import("@/app/(app)/channels/page")).default;
-    const props = (await Page({ searchParams: Promise.resolve({}) } as never)).props as { rows: { id: string; 统计?: { 累计成交: { 币种: string; 合计: number }[] } }[] };
-    const 页上 = props.rows.find((r) => r.id === ch.id)!.统计!.累计成交;
-    const data = (await 用("list_channels").run({}, { userId: 员工, userName: "员工", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] })).data as 行[];
+    const 指 = await 指标(员工);
+    const data = (await 用("list_channels").run({}, { userId: 员工, userName: "员工", b: 项目模式, recordOffset: 0, proposals: [] })).data as 行[];
     const 行 = data.find((r) => r.名称 === "渠道丙")!;
-    expect(行.这条链的签约额).toBe(页上.length ? 合计文字(页上) : 0);
+    const 对 = 指.rows.filter((r) => r.label.replace(/（.*）$/, "") === "渠道丙");
+    expect(行.这条链的签约额).toBe(对.length ? 合计文字(对.map((r) => ({ 币种: r.currency ?? "CNY", 合计: r.value }))) : 0);
   });
 });

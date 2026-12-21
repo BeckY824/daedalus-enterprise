@@ -34,10 +34,11 @@ import { 联系人包含并入ids } from "../search-keyword-contact";
 import { 签约归属人 } from "../contract-owner";
 import { 是逾期, 数逾期跟进 } from "../overdue";
 import { 渠道汇总 } from "../attribution";
+import { 企业版只用项目 } from "../enterprise/project-only";
+import { 项目渠道签约表, 币额文字, 币额排序数 } from "./channel-signed";
 import { 带币种, 签约币种, 签约金额, 签约合计 } from "../money-db";
 import { 合计文字 } from "../currency";
 import { 指标合计, 渠道合计行 } from "./answer-totals";
-import { 签约额换成订单成交 } from "./channel-order-money";
 import { 客户来源线索 } from "../customer-lead-origin";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
@@ -788,18 +789,21 @@ export const TOOLS: Tool[] = [
   {
     name: "list_channels",
     description: "列渠道（客户从哪儿来：合作方、中介、转介绍人），每个渠道的负责人、直接带来多少客户、连转介绍一共多少、签约额、停用与否。问「有哪些渠道」「哪个渠道带来的客户最多」用它。历史专用渠道（只承载历史客户）不给数、不参与排名。",
-    args: '{"keyword": "名字里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的}',
+    args: '{"keyword": "名字里的关键词，可空", "includeInactive": true|false 可空，默认不列停用的, "sortBy": "签约额"|"客户数" 可空；问「哪个渠道签约最多 / 带来客户最多」必须传，在全部渠道里排好再取前 50，不传只给最近建档的 50 个"}',
     async run(args, ctx) {
       const 号 = 脱敏(ctx);
       const q = str(args.keyword, 20);
-      const rows0 = await prisma.channel.findMany({
-        where: {
-          ...(q ? { name: { contains: q } } : {}),
-          // 停用按 渠道启用（P-渠道-13）：主渠道停了的子渠道也算停用，和渠道页一个口径
-          ...(args.includeInactive === true ? {} : 启用渠道条件),
-        },
+      const 排序 = args.sortBy === "签约额" || args.sortBy === "客户数" ? args.sortBy : null;
+      const where = {
+        ...(q ? { name: { contains: q } } : {}),
+        // 停用按 渠道启用（P-渠道-13）：主渠道停了的子渠道也算停用，和渠道页一个口径
+        ...(args.includeInactive === true ? {} : 启用渠道条件),
+      };
+      // 要按签约 / 客户数排：先取全部再在服务端算完排序、最后截 50（不能先按建档时间截 50 个再算，T-0642 实操漏了 8 个有签约的渠道）
+      const rows = await prisma.channel.findMany({
+        where,
         orderBy: { createdAt: "desc" },
-        take: 51, // 多取 1 个：取到第 51 个才算「多于 50 个」，再切回 50
+        ...(排序 ? {} : { take: 50 }),
         select: {
           id: true, name: true, phone: true, active: true, remark: true, createdAt: true, endDate: true, main: { select: { active: true, category: true } },
           channelOwner: { select: { name: true } },
@@ -807,7 +811,6 @@ export const TOOLS: Tool[] = [
           directCustomers: { select: { referrerCustomerId: true, contracts: { select: { amount: true, ...带币种.签约 } } } },
         },
       });
-      const 多于50 = rows0.length > 50, rows = rows0.slice(0, 50);
       /*
         「直接带来」和渠道页同一个口径（lib/attribution.ts 渠道汇总）：没有上游学员的才算直接。
         原来把整条链都算成「直接带来」：渠道直接带来 5 人、转介绍 7 人，AI 答 12（2026-10-01 排查 C4）。
@@ -816,9 +819,25 @@ export const TOOLS: Tool[] = [
         rows.map((c) => c.id),
         rows.flatMap((c) => c.directCustomers.map((cu) => ({ channelId: c.id, referrerCustomerId: cu.referrerCustomerId, contracts: cu.contracts }))),
       );
-      await 签约额换成订单成交(汇总, /* 项目模式取渠道页的累计成交，见该文件头 */ rows.filter((c) => !渠道不进分组统计(c)), ctx.userId);
+      /*
+        T-0642：企业版只用项目时合同表是空的（c2 实测各渠道都是 0），签约额和 query_metric 同一个取数函数（channel-signed.ts → runQuery 按项目签约口径、按渠道分组）；
+        两位小数、按币种分开、遮金额 / 异常状态 / 起算日都跟 query_metric 一样。别的版本照旧按合同表。
+      */
+      const 项目签约 = (await 企业版只用项目()) ? await 项目渠道签约表(ctx.b, ctx.userId) : null;
+      const 渠道签约额 = (id: string) => (项目签约 ? 币额文字(项目签约.get(id)) : 汇总[id].chainMoney.length ? 合计文字(汇总[id].chainMoney) : 0);
+      const 签约排序数 = (id: string) => (项目签约 ? 币额排序数(项目签约.get(id)) : 汇总[id].chainAmount);
+      const 总数 = 排序 ? rows.length : await prisma.channel.count({ where });
+      const 有签约数 = 排序 ? (项目签约 ? rows.filter((c) => 项目签约.has(c.id)).length : rows.filter((c) => 汇总[c.id].chainMoney.length).length) : 项目签约 ? (await prisma.channel.findMany({ where, select: { id: true } })).filter((c) => 项目签约.has(c.id)).length : null;
+      if (排序) {
+        const 值 = (c: (typeof rows)[number]) => (渠道不进分组统计(c) ? -1 : 排序 === "签约额" ? 签约排序数(c.id) : 汇总[c.id].chainCustomers);
+        rows.sort((a, b) => 值(b) - 值(a));
+        rows.splice(50);
+      }
+      // 合计行：签约额同上面各行（项目模式吃项目签约表，和 query_metric contract_amount 同数）；说明里的 N 是实际合进去的个数
+      const 参与们 = rows.filter((c) => !渠道不进分组统计(c));
+      const 合计行们 = [渠道合计行(参与们.map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 项目签约 ? 项目签约.get(c.id) ?? [] : 汇总[c.id].chainMoney })), 总数 > rows.length ? { 前: rows.length, 历史: rows.length - 参与们.length } : null)].filter((x) => x !== null);
       return {
-        summary: `${rows.length} 个渠道${多于50 ? "（还有更多，只列了前 50 个）" : ""}`,
+        summary: `${rows.length} 个渠道${总数 > rows.length ? `（共 ${总数} 个，${排序 ? `按${排序}排的前 ${rows.length} 个` : "这里只列最近建档的 50 个；问「哪个渠道签约 / 客户最多」必须传 sortBy=签约额 或 客户数，不然会漏"}）` : ""}${有签约数 === null ? "" : `；有签约的渠道共 ${有签约数} 个`}`,
         data: [...rows.map((c) => 渠道不进分组统计(c)
           // 历史渠道（E-1186）：只承载历史客户，不给客户数 / 签约额、不参与排名
           ? { 名称: c.name, 渠道负责人: c.channelOwner?.name ?? "未指定", 备注: "历史专用：不统计客户数和签约额，不参与渠道排名", 电话: 号(c.phone ?? null), 状态: 渠道启用(c) ? "在用" : "已停用", 历史专用: true }
@@ -828,11 +847,11 @@ export const TOOLS: Tool[] = [
           直接带来: 汇总[c.id].directCustomers,
           连转介绍一共: 汇总[c.id].chainCustomers,
           // 按币种写（不换汇）：「US$ 3,200 · ¥ 19,800」
-          这条链的签约额: 汇总[c.id].chainMoney.length ? 合计文字(汇总[c.id].chainMoney) : 0,
+          这条链的签约额: 渠道签约额(c.id),
           电话: 号(c.phone ?? null),
           状态: 渠道启用(c) ? "在用" : "已停用",
           备注: c.remark ?? null,
-        }), ...[渠道合计行(rows.filter((c) => !渠道不进分组统计(c)).map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 汇总[c.id].chainMoney })), 多于50 ? { 前: 50, 历史: rows.filter((c) => 渠道不进分组统计(c)).length } : null)].filter((x) => x !== null)],
+        }), ...合计行们],
       };
     },
   },

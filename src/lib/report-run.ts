@@ -73,7 +73,7 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
   return { key: "__all__", label: "全部" };
 }
 
-export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成): Promise<ResultRow[]> {
+export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 带键?: boolean): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 数据核算起始时间（228，E-1372）：设了以后问数 / 报表一样按它截（项目、客户都按建档日）；没设 = 不加任何条件、逐字不变。
   // 客户、签约、沟通走「客户建档日」（客户表也有 createdAt，同一个条件对象），项目那条路在 企业版按项目 里按项目建档日截
@@ -84,7 +84,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
 
   // 企业版只用项目：老的线索表、合同表没有数据（10-26「线索、商机、订单都是项目的阶段」），线索、签约改按项目数（审核 11-18 统计 P1-2）
   if ((spec.metric === "leads_count" || spec.metric === "lead_conversion" || spec.metric === "contract_amount" || spec.metric === "contract_count") && (await 企业版只用项目())) {
-    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 起算);
+    return 企业版按项目(spec, 原客户筛, 金额不算的项目, 组成, 起算, 带键);
   }
 
   if (spec.metric === "leads_count" || spec.metric === "lead_conversion") {
@@ -193,7 +193,7 @@ export function 每项目取第一次<T>(行们: readonly T[], idOf: (x: T) => s
  * 按销售 = 项目现在的负责人（同数据页按人）；在公海的记「未填/未分配」。按渠道 / 线索来源 = 项目来源，没填的退回客户来源（渠道统计同一条）。
  * customerWhere（客户页带过来的筛选）按项目的客户筛
  */
-async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 项目起算?: Prisma.ProjectWhereInput): Promise<ResultRow[]> {
+async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 项目起算?: Prisma.ProjectWhereInput, 带键?: boolean): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 金额第一刀（1212A-67B，E-1250 Q4）：业绩报表 / 首页 AI 的签约金额开着「财务管理」才换成看板同一取法（结算 → 合同 → 预计）；期间（进订单那天）口径不改，关着一字不变
   const 开 = 结算开着();
@@ -285,6 +285,6 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       const 币 = 钱.币种;
       return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 钱.数, currency: 币 };
     }),
-    { byMonth },
+    { byMonth, withKey: 带键 },
   );
 }
