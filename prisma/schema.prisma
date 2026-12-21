@@ -364,6 +364,8 @@ model Contact {
   followUps FollowUp[]
   /// 作为主联系人的项目（2026-10-23 项目模式 1a）
   projects  Project[]
+  /// 作为居间费承接联系人的项目（T-0499）
+  brokerProjects Project[] @relation("ProjectBrokerContact")
   /// 企业版联系方式子表里挂在这位身上的号（migrations/054）
   contactMethods ContactMethod[]
   /// 企业版：这位联系人挂着的全部客户（主客户那一行也在，迁移 090）。见 ContactCustomer
@@ -1012,6 +1014,9 @@ model Project {
   /// 主联系人，可空；联系人删了置空
   contactId            String?
   contact              Contact?                  @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  /// 居间费承接联系人（T-0499，E-1133 / E-1146 / E-1147 二期）：只在「财务管理」开着时显示和可改（关着隐藏、数据保留）；候选 = 这个项目的主联系人、项目关联联系人、主客户的联系人（lib/project/broker-contact.ts）。联系人删了置空；可空
+  brokerContactId      String?
+  brokerContact        Contact?                  @relation("ProjectBrokerContact", fields: [brokerContactId], references: [id], onDelete: SetNull)
   /// 项目负责人（路由字段）。建档的人在向导里选，默认自己
   ownerId              String
   /// 实际建档的人，建好不改

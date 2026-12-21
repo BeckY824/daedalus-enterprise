@@ -29,7 +29,7 @@ export const 只能看话 = "这个项目只能看，不能改";
 /** 只因「停用下属的项目原上级可看」才看得到的项目：去掉负责人这一条路径后看不到（同 隔级才看得到 的判法） */
 const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && 停用下属的项目原上级可看(org, me.id, p.ownerId) && !能看项目(me, { ...p, ownerId: "" }, org);
 
-async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
+export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
   if (!r) return null;
   const p = 带已加入(r);

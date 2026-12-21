@@ -152,7 +152,7 @@ export async function 迁其他费用(o: 迁移选项): Promise<迁移结果> {
       await tx.setting.upsert({ where: { key: 标记键 }, update: { value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) }, create: { key: 标记键, value: JSON.stringify({ 批次, 字段Id, 时刻: o.现在.toISOString() }) } });
       await tx.auditLog.create({ data: { userId: o.操作人.id, userName: o.操作人.name, action: 迁移动作, entity: "Setting", entityId: 算法设置键, at: o.现在, summary: `[批次 ${批次}] 可开票算法：取消系统字段「其他费用」，勾上自定义费用字段「${迁出字段名}」（迁入 ${数.项目数} 个项目）`, detail: JSON.stringify({ 批次, 改前: 旧原文, 改后: 新原文, 项目数: 数.项目数 }) } });
       // 回读：值条数、金额逐个对
-      const 值 = await tx.entProjectFeeValue.findMany({ where: { fieldId: 字段Id, projectId: { in: 数.项目们.map((p) => p.id) } } });
+      const 值 = await tx.entProjectFeeValue.findMany({ where: { fieldId: 字段Id } });
       const 不符 = 数.项目们.filter((p) => { const v = 值.find((x) => x.projectId === p.id); return !v || v.amount !== p.金额 || v.currency !== p.币种; }).map((p) => p.id);
       if (不符.length) throw new Error(`回读不符：${不符.join("、")}`);
     }, 事务选项);

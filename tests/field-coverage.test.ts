@@ -625,6 +625,7 @@ const 派生: Record<string, Record<string, string>> = {
     acceptancePassedAt: "勾验收通过的那一刻，系统打上",
     invoiced: "已开票（12-15 第三批，迁移 176）：项目详情「项目资料」那一格勾 / 取消，只走 lib/project/invoiced.ts 勾已开票（系统管理员 + 可标已开票名单；取消限系统管理员、30 天内），不进编辑项目、导入、批量",
     amountPending: "金额待核（12-02，迁移 202，E-658 二）：项目详情金额旁「标为待核 / 取消待核」，只走 lib/project/amount-pending.ts 切换（系统管理员，写操作日志改前改后）；仍计入各合计、列头注「含待核 N 单」，不进编辑项目、导入、批量",
+    brokerContactId: "居间费承接联系人（T-0499）：只走 lib/project/broker-contact.ts 的 存承接联系人（项目详情总览卡「居间费承接联系人」，财务管理开着才有；留操作日志），不进编辑项目、导入、批量、首页 AI",
     invoiceAmountOverride: "财务手改的可开票金额（E-628，迁移 203）：只走 lib/project/invoice-adjust.ts 改可开票金额（必填原因、留操作日志），不进编辑项目、导入、批量",
     invoicedById: "勾已开票的那个人，系统打上；取消时清空",
     settleAmount: "结算金额（1212A-67A，金额第一刀）：订单阶段由财务另填，写入口在 C 单（lib/project/结算写入.ts，开着「财务管理」才许写）；A 单只建列，现在没有任何界面或脚本能写；不进编辑项目、导入、批量",
