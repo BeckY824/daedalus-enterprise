@@ -1,8 +1,8 @@
 /**
- * T-0497 审后修复第 1 轮：「隐藏结算底价」开着时的写入口、没固定原因、合并申请快照。
- *   一、结算卡对页面给的底价是 null（隐底价开着），所以确认结算 / 填结算不能再拿底价核对页面和库（库里已有底价也要通过）
- *   二、隐底价开着时，填结算 / 存项目底价 服务端拒写底价
- *   三、结算金额口径没固定的原因报「待配比例」，不报「没底价」
+ * T-0497 审后修复第 1 轮 + T-0696（E-1508 / E-1513）：「隐藏结算底价」开着时的写入口、没固定原因、合并申请快照。
+ *   一、隐底价只对销售藏：财务 / 总管理的结算卡照给底价，确认结算 / 填结算照核底价
+ *   二、存项目底价：销售（销管同销售）被拒，按底价提成的负责人本人订单阶段也能填；财务 / 总管理照写
+ *   三、没固定的原因看负责人自己的口径（隐底价不再强制结算金额口径）
  *   四、合并申请快照里隐底价开着不带底价数
  * 测试数据都是编的；时间一律用注入的固定时钟（基 + 分钟），不依赖今天的日期。
  */
@@ -22,7 +22,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 填结算, 确认结算 } from "@/lib/project/settle-write";
 import { 存项目底价 } from "@/lib/project/commission-db";
-import { 没固定原因, 隐底价不能写底价话, 填数对不上话, 确认数对不上话 } from "@/lib/project/settle-words";
+import { 没固定原因, 隐底价不能写底价话, 订单底价由财务话, 填数对不上话, 确认数对不上话 } from "@/lib/project/settle-words";
 import { 读快照 } from "@/lib/enterprise/merge-request";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -72,63 +72,68 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
 
-describe("一、隐底价开着：库里已有底价，确认 / 填结算不拿底价核对", () => {
-  it("确认结算：页面按结算卡给的底价 null 提交，库里底价 100000：通过并按结算金额口径固定；隐底价关着同样的提交仍然拒（对照）", async () => {
+describe("一、隐底价开着：财务 / 总管理照看底价，确认 / 填结算照核底价（只对销售藏，T-0696）", () => {
+  it("确认结算：隐底价开着、库里底价 100000，页面按 null 提交 = 对不上，拒（和关着一样）；页面带对的底价才过", async () => {
     await 开关(true);
     await 设比例({ [销售.id]: { 结算金额比例: 5 } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
-    expect((await 填()).ok, "先填结算（页面没带底价）").toBe(true);
-    const r = await 页面确认(null);
-    expect(r, "隐底价开着：底价以库为准，不核页面").toMatchObject({ ok: true, 固定了提成: true });
-    expect(await 读提成()).toMatchObject({ fixedMode: "结算金额", fixedTotal: 5500, basePrice: 100000 });
-  });
-  it("确认结算：隐底价关着，页面底价 null、库里 100000 = 对不上，拒（旧行为一字不动）", async () => {
-    await 开关(false);
-    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
-    expect((await 填()).ok).toBe(true);
+    expect((await 填()).ok, "先填结算").toBe(true);
     expect(await 页面确认(null)).toEqual({ ok: false, error: 确认数对不上话 });
     expect((await 读项目()).settleStatus).toBe("待确认");
+    expect(await 页面确认(100000, 3)).toMatchObject({ ok: true, 固定了提成: true });
   });
-  it("填结算：带「看到的」底价 null、库里 100000，隐底价开着通过；关着拒（对照）", async () => {
+  it("填结算：隐底价开着，带「看到的」底价 null、库里 100000 = 对不上，拒（和关着一样）", async () => {
     const 看 = { 结算金额: null, 币种: null, 底价: null, 底价币种: null, 已开票金额: null };
     await 开关(true);
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
-    expect((await 填({ 看到的: 看 })).ok, "隐底价开着").toBe(true);
-    expect((await 读项目()).settleAmount).toBe(110000);
-    await prisma.project.update({ where: { id: 项目id }, data: { settleAmount: null, settleCurrency: null, settleStatus: null } });
-    await 开关(false);
-    expect(await 填({ 看到的: 看 }, 5)).toEqual({ ok: false, error: 填数对不上话 });
+    expect(await 填({ 看到的: 看 })).toEqual({ ok: false, error: 填数对不上话 });
   });
 });
 
-describe("二、隐底价开着：服务端拒写底价", () => {
-  it("填结算：带底价（含 null 清空）都拒，库里底价、结算金额一格不动；关着带底价照常写（对照）", async () => {
+describe("二、隐底价开着：写底价只拦销售，按底价提成的负责人本人能填（本人填、财务不代填，E-1513 2）", () => {
+  it("填结算（财务 / 总管理）：隐底价开着带底价照常写", async () => {
     await 开关(true);
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
-    expect(await 填({ 底价: 50000 })).toEqual({ ok: false, error: 隐底价不能写底价话 });
-    expect(await 填({ 底价: null }, 2)).toEqual({ ok: false, error: 隐底价不能写底价话 });
-    expect((await 读提成())?.basePrice).toBe(100000);
-    expect(await 读项目()).toMatchObject({ settleAmount: null, settleStatus: null });
-    await 开关(false);
-    expect((await 填({ 底价: 50000 }, 3)).ok).toBe(true);
+    expect((await 填({ 底价: 50000 })).ok).toBe(true);
     expect((await 读提成())?.basePrice).toBe(50000);
   });
-  it("存项目底价（补结算底价入口）：隐底价开着拒、库不动；关着照常（对照）", async () => {
+  it("存项目底价：负责人选了结算金额口径（底价对他藏）：他自己写被拒、库不动；总管理 / 财务照写", async () => {
     await 开关(true);
+    await 设比例({ [销售.id]: { 口径: "结算金额", 结算金额比例: 5 } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
-    expect(await 以(管, () => 存项目底价(管, 项目id, 50000, 时(1)))).toEqual({ ok: false, error: 隐底价不能写底价话 });
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 50000, 时(1)))).toEqual({ ok: false, error: 隐底价不能写底价话 });
     expect((await 读提成())?.basePrice).toBe(100000);
-    await 开关(false);
     expect(await 以(管, () => 存项目底价(管, 项目id, 50000, 时(2)))).toMatchObject({ ok: true, 变了: true });
+  });
+  it("存项目底价：负责人按底价提成（没选过 = 底价）：订单阶段他本人能填；隐底价关着同样的订单阶段仍拒（订单底价由财务，对照）", async () => {
+    await 开关(true);
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 50000, 时(1)))).toMatchObject({ ok: true, 变了: true });
+    expect((await 读提成())?.basePrice).toBe(50000);
+    await 开关(false);
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 60000, 时(2)))).toEqual({ ok: false, error: 订单底价由财务话 });
+  });
+  it("存项目底价：同样底价口径的项目，别的销售（销管同销售）不能写", async () => {
+    await 开关(true);
+    const 乙 = await 造人("s2", "测试销售乙", "SALES", "sales");
+    const 销管 = await 造人("sm", "测试销管", "MANAGER", "sales_mgr");
+    // 看不到这个项目的（视野外）直接是「项目不在」；服务端兜底的话术由上一条（负责人选了结算金额）钉住
+    expect((await 以(乙, () => 存项目底价(乙, 项目id, 1, 时(1)))).ok).toBe(false);
+    expect((await 以(销管, () => 存项目底价(销管, 项目id, 1, 时(2)))).ok).toBe(false);
+    expect(await 读提成()).toBeNull();
   });
 });
 
-describe("三、结算金额口径没固定：原因报「待配比例」", () => {
-  it("隐底价开着、没配比例、没底价：确认后没固定，原因 = 待配比例（不是没底价）", async () => {
+describe("三、没固定的原因：看负责人自己的口径，隐底价不再强制", () => {
+  it("隐底价开着、负责人没选过口径（= 底价）、没底价：报没底价，不再是待配比例（不强制结算金额口径）", async () => {
     await 开关(true);
     expect((await 填()).ok).toBe(true);
-    const r = await 页面确认(null);
-    expect(r).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.待配比例 });
+    expect(await 页面确认(null)).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.没底价 });
+  });
+  it("隐底价开着、负责人自己选了结算金额口径但没配比例：报待配比例", async () => {
+    await 开关(true);
+    await 设比例({ [销售.id]: { 口径: "结算金额" } });
+    expect((await 填()).ok).toBe(true);
+    expect(await 页面确认(null)).toMatchObject({ ok: true, 固定了提成: false, 没固定原因: 没固定原因.待配比例 });
   });
   it("每人选开着（隐底价关）、负责人选了结算金额口径但没配比例：同样报待配比例", async () => {
     await 开关(false);

@@ -23,7 +23,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 是交付 } from "./nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是销售角色, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
@@ -31,7 +31,7 @@ import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 订单底价由财务话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 补固定动作 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
-  按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成,
+  按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯,
   type 结算口径, type 结算金额实际,
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 单设比例,
 } from "./commission";
@@ -133,6 +133,25 @@ export async function 事务里负责人的口径(tx: Pick<Prisma.TransactionCli
   const 按人 = 规整按人提成比例(存的, (uid) => uid === ownerId && !!账号?.active);
   const r = 取结算口径(按人, ownerId, 开关);
   return { 口径: r.口径, 结算金额比例: r.结算金额比例 };
+}
+
+/** 这位看的人算不算「销售」（销售、销售管理；财务名单里的人、系统管理员不算）：T-0696 隐藏结算底价只藏给他们 */
+export function 是销售类看的人(me: 谁, org: 组织 | null): boolean {
+  return !!org && 是销售角色(org, me.id) && !能填结算(me, org) && !是系统管理员(me, org);
+}
+
+/**
+ * 底价对这位看的人藏不藏（T-0696）：隐藏结算底价没开 = 不藏；开着，只藏给销售（销管同销售）；按底价提成的负责人本人不藏（他本人能看能填）。
+ * 口径取负责人此刻的口径（每人选没开 = 底价）。财务、系统管理员不藏
+ */
+export async function 底价对我隐藏(me: 谁, ownerId: string, org: 组织 | null, db: Pick<Prisma.TransactionClient, "setting" | "user">): Promise<boolean> {
+  if (!隐底价开着() || !是销售类看的人(me, org)) return false;
+  return 底价对我隐藏纯(true, { 销售类: true, 是负责人: me.id === ownerId }, (await 事务里负责人的口径(db, ownerId)).口径);
+}
+
+/** 按底价提成的负责人本人填自己那格底价（E-1513 2：本人填、财务不代填；隐藏结算底价开着才这样，订单阶段也是本人） */
+export function 本人填底价(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, org: 组织 | null, 负责人口径: 结算口径): boolean {
+  return 隐底价开着() && 负责人口径 === "底价" && 能填底价(me, p, org);
 }
 
 const 一样 = (a: 提成比例, b: 提成比例) => a.底价比例 === b.底价比例 && a.溢价比例 === b.溢价比例;
@@ -279,8 +298,6 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
  */
 export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
   if (!企业版()) return 没开企业版;
-  // 隐藏结算底价开着（T-0497）：全员按结算金额口径，不再写底价（页面不摆底价框；这里是服务端兜底，订单阶段、商机阶段都一样）
-  if (隐底价开着()) return { ok: false as const, error: 隐底价不能写底价话 };
   // 组织在事务外读好（事务里再用全局连接读，单连接时会等到事务超时）
   const org = await 读组织();
   // 「财务管理」开着：订单阶段的项目底价改由财务（和系统管理员）写（金额第一刀 E-1250、拆单 2.3）；写在 结算写 里包一层，业务角色是只读管理员的财务也写得进 Project / EntCommission
@@ -289,9 +306,12 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
   return 包(() => 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") }, select: 项目字段of() });
     if (!p) return 项目不在;
+    // 隐藏结算底价开着（T-0696）：对销售（含销管）隐藏，页面不摆底价框，这里是服务端兜底；按底价提成的负责人本人除外（订单阶段也是本人填）
+    if (await 底价对我隐藏(me, p.ownerId, org, tx)) return { ok: false as const, error: 隐底价不能写底价话 };
+    const 本人 = 本人填底价(me, p, org, (await 事务里负责人的口径(tx, p.ownerId)).口径);
     const 订单底价归财务 = 结算开着() && p.phase === "订单";
     if (订单底价归财务) {
-      if (!能填结算(me, org)) return { ok: false as const, error: 订单底价由财务话 };
+      if (!能填结算(me, org) && !本人) return { ok: false as const, error: 订单底价由财务话 };
     } else if (!能填底价(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "项目底价由项目负责人填" };
     const 名 = 底价名(结算开着(), p.phase === "订单");
     // 开着且订单阶段：0 也拒（同填结算：0 算没填还是真的 0 没定口径）；关着不变（0 照旧能填）
@@ -646,12 +666,14 @@ export async function 读底价提示(
 ): Promise<{ 能填: boolean } | null> {
   // 异常状态不计提成（E-789）：头部不标「没填底价」
   if (!企业版() || p.phase !== "订单" || p.result === 异常结局) return null;
-  // 隐藏结算底价开着 / 按结算金额口径结算的人不用底价（T-0497）：头部不标
-  if (隐底价开着() || (结算口径开关().每人选 && (await 事务里负责人的口径(db, p.ownerId)).口径 === "结算金额")) return null;
+  // 按结算金额口径结算的人不用底价（T-0497）：头部不标；隐藏结算底价开着时对销售（含销管）隐藏，也不标（T-0696，底价口径的负责人本人除外）
+  const 口径 = (await 事务里负责人的口径(db, p.ownerId)).口径;
+  if (结算口径开关().每人选 && 口径 === "结算金额") return null;
+  if (await 底价对我隐藏(me, p.ownerId, org, db)) return null;
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, fixedAt: true } });
   if (c?.basePrice != null || c?.fixedAt) return null;
   // 「财务管理」开着：订单阶段的底价由财务（和系统管理员）填，头部那一下只给他们点
-  return { 能填: 结算开着() ? 能填结算(me, org) : 能填底价(me, p, org) };
+  return { 能填: 结算开着() ? 能填结算(me, org) || 本人填底价(me, p, org, 口径) : 能填底价(me, p, org) };
 }
 
 /** 项目详情的提成卡：不是企业版、看不了 → null。叫 = id → 名字（页面上已经查过人） */
@@ -678,10 +700,11 @@ export async function 读项目提成(
     org ? 读按人提成比例(org) : ({} as 按人提成比例),
   ]);
   const { 比例, 范围, 单设 } = 取提成比例(三套, 按人, p.ownerId, org?.成员.get(p.ownerId)?.line);
-  // 结算口径（T-0497）：每人选没开 = 底价（一字不差）；隐底价开着 = 全员结算金额，卡上不给结算底价
+  // 结算口径（T-0497）：每人选没开 = 底价（一字不差）；开着 = 负责人自己选的（隐藏结算底价不改口径，T-0696）
   const 口 = 取结算口径(按人, p.ownerId, 结算口径开关());
   const 金额口径 = 口.口径 === "结算金额";
-  const 隐 = 隐底价开着();
+  // 隐藏结算底价开着：只对销售（含销管）藏，按底价提成的负责人本人除外（T-0696）；财务、系统管理员照给
+  const 隐 = 隐底价开着() && 底价对我隐藏纯(true, { 销售类: 是销售类看的人(me, org), 是负责人: me.id === p.ownerId }, 口.口径);
   const 线下结清 = !!p.commissionOfflineSettledAt;
   // 标了线下结清：不算预估、不显示实际，也不分到每人（不在系统计提）
   // 异常状态（E-789）：同线下结清，不算预估、不显示实际、不分到每人
@@ -726,7 +749,8 @@ export async function 读项目提成(
     ...(!不计 && !金额口径 && !隐 && p.phase === "订单" && c?.basePrice == null ? { 待补底价: true } : {}),
     能改: 能改提成(me, p, org),
     // 「财务管理」开着的订单阶段，底价由财务（和系统管理员）在结算里写，负责人不再有可编辑的底价框
-    能填底价: 隐 ? false : 结算开着() && p.phase === "订单" ? 能填结算(me, org) : 能填底价(me, p, org),
+    // 隐藏结算底价开着、负责人按底价提成：本人填（财务不代填，E-1513 2），订单阶段也是
+    能填底价: 隐 ? false : 本人填底价(me, p, org, 口.口径) ? true : 结算开着() && p.phase === "订单" ? 能填结算(me, org) : 能填底价(me, p, org),
     能更正: (!!实际 || !!结算金额实际) && 能更正提成(me, org),
     组员: [...在组].filter((uid) => uid !== p.ownerId).map((uid) => ({ userId: uid, name: 叫(uid) })),
     分配: Object.fromEntries(分.filter((s) => 在组.has(s.userId)).map((s) => [s.userId, s.percent])),

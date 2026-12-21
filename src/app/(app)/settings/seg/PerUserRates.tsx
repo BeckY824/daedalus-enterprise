@@ -24,7 +24,6 @@ export default function PerUserRatesCard({
   能改: boolean; 忙: boolean; 存: 存法;
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
-  const 隐底价 = !!开关?.隐底价; // 销售底价「关」：全员按结算金额，口径置灰，不摆底价 / 溢价
   const 原 = (id: string) => ({ 底价比例: 比例[id]?.底价比例 ?? null, 溢价比例: 比例[id]?.溢价比例 ?? null, 口径: (比例[id]?.口径 ?? "底价") as 结算口径, 结算金额比例: 比例[id]?.结算金额比例 ?? null });
   const [草稿, set草稿] = useState<草稿单设>(() => Object.fromEntries(人们.map((u) => [u.id, 原(u.id)])));
   const [找, set找] = useState("");
@@ -43,7 +42,7 @@ export default function PerUserRatesCard({
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;
-  const 按金额 = (id: string) => 隐底价 || 值(id).口径 === "结算金额";
+  const 按金额 = (id: string) => 值(id).口径 === "结算金额"; // 隐藏结算底价只管销售看不到，不强制口径（T-0696，E-1508 03），每人仍可选
   return (
     <Card
       title="提成比例 · 按人设置"
@@ -74,8 +73,8 @@ export default function PerUserRatesCard({
                 {选口径 && (
                   <span className="pu-inline">
                     结算口径
-                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改 || 隐底价}
-                      value={隐底价 ? "结算金额" : v.口径} onChange={(x) => 改口径(u.id, x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
+                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改}
+                      value={v.口径} onChange={(x) => 改口径(u.id, x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
                   </span>
                 )}
                 {!按金额(u.id) && <span style={{ display: "inline-flex", gap: 8, alignItems: "center" }}>

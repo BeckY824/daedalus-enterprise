@@ -36,9 +36,9 @@ const 设按人 = async (v: Record<string, unknown>) => {
 };
 const 固 = () => prisma.$transaction((tx) => 固定实际提成(tx, 项目id));
 const 行 = () => prisma.entCommission.findUnique({ where: { projectId: 项目id } });
-const 卡 = async () => {
+const 卡 = async (我: { id: string; role: string } = { id: 甲, role: "ADMIN" }) => {
   const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-  return 读项目提成({ id: 甲, role: "ADMIN" }, p, [乙], await 读组织(), () => "名", prisma);
+  return 读项目提成(我, p, [乙], await 读组织(), () => "名", prisma);
 };
 const 建订单 = async (负责人: string, 结算: number | null = 200000) =>
   (await prisma.project.create({
@@ -92,12 +92,17 @@ describe("固定：按口径", () => {
     expect(await 固()).toBe(false);
     expect(JSON.parse((await prisma.setting.findUniqueOrThrow({ where: { key: 键 } })).value)[乙]).toMatchObject({ 口径: "结算金额", 结算金额比例: 5 });
   });
-  it("隐底价开着：没选过口径的乙也按结算金额（用他存的比例），底价填过也不用", async () => {
+  it("隐底价开着不强制口径（T-0696）：没选过口径的乙仍按底价（底价 100000 → 2000 + 30000）；乙自己选了结算金额的才按结算金额", async () => {
     await 开关(true, true);
     await 设按人({ [乙]: { 结算金额比例: 4 } });
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000 } });
     expect(await 固()).toBe(true);
-    expect(await 行()).toMatchObject({ fixedMode: "结算金额", fixedTotal: 8000 });
+    expect(await 行()).toMatchObject({ fixedMode: null, fixedTotal: 32000 });
+    await prisma.entCommission.delete({ where: { projectId: 项目id } });
+    const 另 = await 建订单(乙);
+    await 设按人({ [乙]: { 口径: "结算金额", 结算金额比例: 4 } });
+    await prisma.$transaction((tx) => 固定实际提成(tx, 另));
+    expect(await prisma.entCommission.findUnique({ where: { projectId: 另 } })).toMatchObject({ fixedMode: "结算金额", fixedTotal: 8000 });
   });
   it("隐底价开着但每人选没开（父关）：不生效，按底价", async () => {
     await 写能力开关("finance-mgmt", true);
@@ -148,22 +153,29 @@ describe("提成卡 / 提醒", () => {
     expect(c).toMatchObject({ 口径: "底价", 待补底价: true });
     expect(c?.结算金额预估).toBeNull();
   });
-  it("隐底价开着：卡上不给结算底价（项目底价 null、能填底价 false、隐底价 true）", async () => {
+  it("隐底价开着（T-0696 只对销售藏）：选了结算金额口径的乙看自己的卡不给结算底价（项目底价 null、能填底价 false、隐底价 true）；总管理照给；按底价提成的乙本人能看能填", async () => {
     await 开关(true, true);
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000 } });
-    const c = await 卡();
-    expect(c).toMatchObject({ 项目底价: null, 能填底价: false, 隐底价: true, 口径: "结算金额" });
+    await 设按人({ [乙]: { 口径: "结算金额", 结算金额比例: 5 } });
+    expect(await 卡({ id: 乙, role: "SALES" })).toMatchObject({ 项目底价: null, 能填底价: false, 隐底价: true, 口径: "结算金额" });
+    expect(await 卡(), "总管理不藏").toMatchObject({ 项目底价: 100000, 口径: "结算金额" });
+    expect((await 卡())?.隐底价).toBeUndefined();
+    await 设按人({});
+    expect(await 卡({ id: 乙, role: "SALES" }), "按底价的乙本人").toMatchObject({ 项目底价: 100000, 能填底价: true, 口径: "底价" });
+    expect((await 卡({ id: 乙, role: "SALES" }))?.隐底价).toBeUndefined();
   });
-  it("隐底价开着：已按底价固定过的行（换口径前）只给合计，不带固定的底价、底价比例；币种仍按固定时的底价币种", async () => {
+  it("隐底价开着：销售（乙已选结算金额口径）看已按底价固定过的行（换口径前）只给合计，不带固定的底价、底价比例；币种仍按固定时的底价币种；总管理照给实际", async () => {
     await 开关(true, true);
+    await 设按人({ [乙]: { 口径: "结算金额" } });
     await prisma.entCommission.create({
       data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "USD", fixedAt: new Date(0), fixedDeal: 200000, fixedBase: 100000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 32000 },
     });
-    const c = await 卡();
+    const c = await 卡({ id: 乙, role: "SALES" });
     expect(c?.实际, "底价口径的实际行（带底价和底价比例）不得带出").toBeNull();
     expect(c?.项目底价).toBeNull();
     expect(c?.结算金额实际, "只给合计").toMatchObject({ 成交金额: 200000, 结算金额比例: null, 合计: 32000 });
     expect(c?.币种, "提成是按 USD 底价币种固定的，不跟现在的成交币种 CNY").toBe("USD");
+    expect((await 卡())?.实际, "总管理照给").toMatchObject({ 项目底价: 100000, 合计: 32000 });
   });
   it("隐底价关着：同一行照旧给实际（底价、比例都在），币种也是固定时的底价币种（对照）", async () => {
     await 开关(true, false);
@@ -174,15 +186,20 @@ describe("提成卡 / 提醒", () => {
     expect(c?.实际).toMatchObject({ 项目底价: 100000, 合计: 32000, 比例: { 底价比例: 2, 溢价比例: 30 } });
     expect(c?.币种).toBe("USD");
   });
-  it("头部「没填底价」提示：隐底价开着不标；关着（订单、没底价）照标（对照）", async () => {
-    const 取 = async () => {
+  it("头部「没填底价」提示：隐底价开着，销售（丙）看乙的项目不标、总管理照标、按底价的乙本人照标；乙选了结算金额口径谁看都不标；关着照标（对照）", async () => {
+    const 取 = async (我: string, role = "SALES") => {
       const p = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-      return 读底价提示({ id: 甲, role: "ADMIN" }, p, await 读组织(), prisma);
+      return 读底价提示({ id: 我, role }, p, await 读组织(), prisma);
     };
     await 开关(true, true);
-    expect(await 取()).toBeNull();
+    expect(await 取(丙), "销售看别人的").toBeNull();
+    expect(await 取(甲, "ADMIN"), "总管理").not.toBeNull();
+    expect(await 取(乙), "按底价的负责人本人").not.toBeNull();
+    await 设按人({ [乙]: { 口径: "结算金额", 结算金额比例: 5 } });
+    expect(await 取(甲, "ADMIN"), "乙按结算金额，谁都不标").toBeNull();
+    await 设按人({});
     await 开关(true, false);
-    expect(await 取()).not.toBeNull();
+    expect(await 取(丙), "关着照标").not.toBeNull();
   });
   it("结算金额口径的人进订单：不发「补底价」提醒；底价口径照发给财务名单", async () => {
     await 开关(true, false);

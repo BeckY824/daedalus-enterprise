@@ -10,7 +10,6 @@ import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 结算开着 } from "./settle-switch";
 import { 读结算底价 } from "./settle-write";
-import { 隐底价开着 } from "./settle-pick-switch";
 import { 开票百分比, type 结算格 } from "./settle-view";
 import { 读赢单汇率 } from "./order-fx-db";
 import { 开票比分母, type 可开票底子 } from "./invoice-amount";
@@ -37,6 +36,8 @@ export async function 结算格of(
   包?: 算法包,
   /** 自定义费用卡（fee-card.ts 费用卡取(me)）：不传 = 不带；传了在这里按这一行和算法包算好挂上 */
   费用卡取?: (行: 结算源行, 包?: 算法包) => Promise<费用卡>,
+  /** 隐藏结算底价开着、且这位看的人是销售（销管同销售；底价口径的负责人本人除外）：底价这一格不给（= 提成卡 隐底价，T-0696）；不传 = 不藏 */
+  底价隐?: boolean,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
   if (!结算开着()) return undefined;
@@ -46,8 +47,8 @@ export async function 结算格of(
   const 可开票币种 = p.contractCurrency || p.currency;
   const 已开票币种 = p.已开币种 || 可开票币种;
   // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
-  // 隐藏结算底价开着（销售底价关，T-0497）：这一格对谁都不给（null = 这个人不看）
-  const 读 = 订单 && (能填 || 看得到提成卡) && !隐底价开着() ? await 读结算底价(db, p.id) : null;
+  // 隐藏结算底价开着（T-0696）：只对销售（含销管）不给，按底价提成的负责人本人除外；财务、总管理照给（null = 这个人不看）
+  const 读 = 订单 && (能填 || 看得到提成卡) && !底价隐 ? await 读结算底价(db, p.id) : null;
   // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
   const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
   const 异常 = p.result === 异常结局;
