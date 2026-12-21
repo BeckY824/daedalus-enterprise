@@ -14,11 +14,17 @@ test.describe.configure({ mode: "serial", retries: 0 });
 
 let 种: 种子;
 let db: PrismaClient;
-const 后缀 = Date.now().toString(36);
+// T-0645：造数用固定名（不随时钟 / 随机变）；开跑前先按前缀清一遍，上次中途挂掉留下的不会撞
+const 后缀 = "t0645";
 const 客户前缀 = `回列表客户${后缀}`;
+const 项目列表前缀 = `回列表项目表${后缀}`;
 const 公海前缀 = `回列表公海${后缀}`;
 const 长名 = `${客户前缀}华东超长名字展览展示器材制造与进出口贸易集团股份有限公司上海分公司第二事业部国际业务中心`;
 let 长名客户 = "";
+
+async function 清前缀() {
+  await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }, { name: { startsWith: 项目列表前缀 } }] } });
+}
 
 test.beforeAll(async () => {
   种 = 读种子();
@@ -26,12 +32,16 @@ test.beforeAll(async () => {
   const 销售甲 = await db.user.findFirstOrThrow({ where: { email: 账号.销售1 } });
   // 企业版客户没有电话（E-260）：号记在主要联系人上，客户电话那格空串（同 global-setup.ts）
   const 主联系人 = (phone: string) => ({ create: { name: "", phone, isPrimary: true } });
-  const 号 = (i: number, 段: number) => `13${段}${String((Date.now() + i) % 100000000).padStart(8, "0")}`.slice(0, 11);
+  const 号 = (i: number, 段: number) => `13${段}${String(645000 + i).padStart(8, "0")}`;
+  await 清前缀();
   for (let i = 1; i <= 45; i++) {
     const c = await db.customer.create({ data: { name: `${客户前缀}-${String(i).padStart(2, "0")}`, phone: "", contacts: 主联系人(号(i, 5)), salesOwnerId: 销售甲.id } });
     // 前三位带项目：看板上有卡
     if (i <= 3) await db.project.create({ data: { name: `回列表项目${后缀}-${i}`, customerId: c.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   }
+  // T-0645：项目列表（列表视图）翻到第 2 页要有 21+ 个项目：挂在专用客户下（名字不带客户前缀，不进「项目看板」那条用例按客户前缀筛出的看板，不改那条的卡）
+  const 甲 = await db.customer.create({ data: { name: `${项目列表前缀}客户`, phone: "", contacts: 主联系人(号(98, 5)), salesOwnerId: 销售甲.id } });
+  for (let i = 1; i <= 45; i++) await db.project.create({ data: { name: `${项目列表前缀}-${String(i).padStart(2, "0")}`, customerId: 甲.id, ownerId: 销售甲.id, creatorId: 销售甲.id, bizLine: "内贸" } });
   长名客户 = (await db.customer.create({ data: { name: 长名, phone: "", contacts: 主联系人(号(99, 5)), salesOwnerId: 销售甲.id } })).id;
   for (let i = 1; i <= 25; i++) {
     const c = await db.customer.create({ data: { name: `${公海前缀}-${String(i).padStart(2, "0")}`, phone: "", contacts: 主联系人(号(100 + i, 7)), salesOwnerId: 销售甲.id } });
@@ -43,7 +53,7 @@ test.beforeAll(async () => {
 // 45 位客户同理会把「销售甲的客户」挤出老板 / 经理的客户列表第 1 页。项目、入池记录随客户级联删掉
 test.afterAll(async () => {
   if (db) {
-    await db.customer.deleteMany({ where: { OR: [{ name: { startsWith: 客户前缀 } }, { name: { startsWith: 公海前缀 } }] } });
+    await 清前缀();
     await db.$disconnect();
   }
 });
@@ -214,3 +224,32 @@ for (const 宽 of [1024, 1280, 1366]) {
     await page.screenshot({ path: `test-results/list-return-${宽}.png` });
   });
 }
+
+test("项目列表（列表视图）：筛选 + 第 2 页，滚下去点进项目详情 → 回来地址、页码、滚动位置都在（T-0645）", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.addInitScript(() => localStorage.setItem("projects-view", JSON.stringify("列表")));
+  await 登录(page, "老板");
+  const 原地址 = `/projects?${new URLSearchParams({ pageSize: "20", keyword: 项目列表前缀, page: "2" })}`;
+  await page.goto(原地址);
+  // 首屏先按默认的看板画（看法存在本机、水合后才读到「列表」），看板卡片也是 role=link；
+  // 列表视图的行是 <tr>、点行走 onClick（行里没有 <a>）：只认表格行，并等看板卡片走掉，才算列表视图画好
+  const 表格行 = page.locator("main tr.ant-table-row").filter({ hasText: 项目列表前缀 });
+  await expect(表格行.first()).toBeVisible();
+  await expect(page.locator("main .pipe-card")).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 420));
+  await page.waitForTimeout(400); // 记滚动是隔 150ms 写一次
+  const y = await 滚到(page);
+  expect(y, "项目列表第 2 页要能往下滚").toBeGreaterThan(200);
+  const 键 = await page.evaluate(() => {
+    const 看得见 = [...document.querySelectorAll<HTMLElement>("main tr.ant-table-row")].filter((tr) => { const r = tr.getBoundingClientRect(); return r.top > 160 && r.bottom < window.innerHeight - 80 && r.width > 0; });
+    return 看得见[0]?.getAttribute("data-row-key") ?? null;
+  });
+  expect(键, "滚下去之后屏幕里要有一行项目").toBeTruthy();
+  await page.locator(`main tr.ant-table-row[data-row-key="${键}"] .fulltext`).first().click();
+  // 企业版老板点项目行直接落到客户详情的项目区（/customers/<客户>?project=<项目>，CI trace 里 navigated to 的就是这个），
+  // 不是 /projects/<id>——上两次红都是在这里等一个永远不来的地址、90 秒超时；这里认「离开列表、进了详情」
+  await page.waitForURL((u) => /^\/(projects|customers)\/[^/]+$/.test(u.pathname));
+  await 回列表(page).click();
+  await page.waitForURL((u) => u.pathname + u.search === 原地址);
+  await expect.poll(() => 滚到(page), { timeout: 8000 }).toBeGreaterThan(y - 30);
+});

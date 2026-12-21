@@ -20,6 +20,11 @@ const 命中 =
   /Date\.UTC\(\s*\d{4}|new Date\(\s*["'`]\d{4}|new Date\(\s*\d{4}\s*,|Date\.parse\(\s*["'`]\d{4}|setSystemTime\(\s*(new Date\(\s*)?["'`]?\d{4}/;
 /** 远期 2099：日期构造括号里出现 2099，或 2099-月 / 2099/月 / 2099年 这类日期写法（字符串、对象字段、变量都算）；金额 2099 不误报；注入时钟的文件里也算违规。 */
 const 远期 = /(?:new Date|Date\.UTC|Date\.parse|setSystemTime)\([^)]*\b2099\b|\b2099(?:-[01]?\d|\/[01]?\d|年)/;
+/**
+ * 按真实当前时间推月份（红线 3：测试用固定注入时钟，跨月边界会飘）：北京日期(…).slice(0, 7)、businessDayjs().format("YYYY-MM") 等。
+ * 窄模式，不进基线、一律红；businessDayjs(某输入) 带参数的不算（期望值按输入推算）。
+ */
+const 真实月 = /北京日期\([^)]*\)\s*\.slice\(\s*0\s*,\s*7\s*\)|businessDayjs\(\s*\)(?:\.\w+\([^)]*\))*\.format\(\s*["'`]YYYY-MM["'`]\s*\)/;
 /** 去掉注释行（注释里写 vi.setSystemTime( 不算注入） */
 const 注释行 = /^\s*(\/\/|\*|\/\*)/;
 /**
@@ -36,6 +41,9 @@ export function 有注入(全文: string, e2e: boolean): boolean {
   }
   return false;
 }
+export function 真实当前月(行: string): boolean {
+  return 真实月.test(行);
+}
 export function 违规行(行: string, 已注入: boolean): boolean {
   return 远期.test(行) || (!已注入 && 命中.test(行));
 }
@@ -46,6 +54,22 @@ function 全部文件(dir: string, 出: string[] = []): string[] {
     const p = join(dir, n);
     if (statSync(p).isDirectory()) 全部文件(p, 出);
     else if (/\.(ts|tsx|mjs)$/.test(n)) 出.push(p);
+  }
+  return 出;
+}
+
+function 扫真实月(): string[] {
+  const 出: string[] = [];
+  for (const d of 目录) {
+    const 根 = join(process.cwd(), d);
+    if (!existsSync(根)) continue;
+    for (const f of 全部文件(根)) {
+      const rel = relative(process.cwd(), f);
+      if (白名单.has(rel)) continue;
+      readFileSync(f, "utf8").split("\n").forEach((行, i) => {
+        if (真实当前月(行) && !注释行.test(行)) 出.push(`${rel}:${i + 1}`);
+      });
+    }
   }
   return 出;
 }
@@ -67,6 +91,16 @@ function 扫(): string[] {
   }
   return 出;
 }
+
+describe("tests/ 不按真实当前时间推月份（零基线）", () => {
+  it("没有命中", () => {
+    expect(扫真实月(), "按真实当前时间推月份会跨月飘：改成注入时钟（vi.useFakeTimers({ toFake: ['Date'] }) + setSystemTime）").toEqual([]);
+  });
+  it("守卫认得出：命中样例红、合规写法绿", () => {
+    for (const 例 of ['北京日期(0).slice(0, 7) + "-01"', "const m = 北京日期(-1).slice(0,7);", 'businessDayjs().format("YYYY-MM")', "businessDayjs().startOf('month').format('YYYY-MM')"]) expect(真实当前月(例), 例).toBe(true);
+    for (const 例 of ['businessDayjs(月初).add(1, "month").format("YYYY-MM-DD")', 'businessDayjs(输入).format("YYYY-MM")', "北京日期(0).slice(0, 10)", "x.slice(0, 7)"]) expect(真实当前月(例), 例).toBe(false);
+  });
+});
 
 describe("tests/ 与 e2e*/ 不新增写死日历日期", () => {
   it("命中行数与基线一致（不超过；低于则要调小基线）", () => {
