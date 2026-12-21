@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, Modal, Popconfirm, Select } from "antd";
 import { SchemeBar } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
-import { 岗位接任, 读岗位接任们, 撤销岗位接任, type 接任登记 } from "../post-handover-actions";
+import { 岗位接任, 读岗位接任们, 读接任快照预览, 撤销岗位接任, type 接任登记 } from "../post-handover-actions";
 import { dayjs } from "@/lib/utils";
 import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
@@ -22,6 +22,9 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
   const [接, set接] = useState<string | null>(null);
   const [挂, set挂] = useState(false);
   const [错, set错] = useState<string | null>(null);
+  const [撤错, set撤错] = useState<string | null>(null);
+  /** 选了原岗位人后读到的「将进快照的人」（按是哪位原岗位人记，换人就作废；确认接任时原样带给服务端） */
+  const [读到, set读到] = useState<{ 原: string; 人们?: { id: string; name: string }[]; 错?: string } | null>(null);
   const [存着, set存着] = useState(false);
   const [已登记, set已登记] = useState<接任登记[]>([]);
   const [撤着, set撤着] = useState<string | null>(null);
@@ -31,17 +34,43 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
       if (r.ok) set已登记(r.行们);
     } catch { /* 读不到列表不挡登记 */ }
   }, []);
-  useEffect(() => { if (开 && 组织.能改) void 读列表(); }, [开, 组织.能改, 读列表]);
+  useEffect(() => {
+    if (!开 || !组织.能改) return;
+    let 作废 = false;
+    void (async () => {
+      try {
+        const r = await 读岗位接任们();
+        if (!作废 && r.ok) set已登记(r.行们);
+      } catch { /* 读不到列表不挡登记 */ }
+    })();
+    return () => { 作废 = true; };
+  }, [开, 组织.能改]);
+  useEffect(() => {
+    if (!开 || !原) return;
+    let 作废 = false;
+    void (async () => {
+      try {
+        const r = await 读接任快照预览(原);
+        if (!作废) set读到(r.ok ? { 原, 人们: r.人们 } : { 原, 错: r.error });
+      } catch (出错) {
+        if (!作废) set读到({ 原, 错: 动作出错话(出错, "名单没读出来，请重选原岗位人") });
+      }
+    })();
+    return () => { 作废 = true; };
+  }, [开, 原]);
+  const 名单 = 读到 && 读到.原 === 原 ? 读到.人们 ?? null : null;
+  const 名单错 = 读到 && 读到.原 === 原 ? 读到.错 ?? null : null;
   if (!组织.能改) return null;
-  const 接不是市管 = !!接 && !(组织.成员.find((m) => m.id === 接)?.bizRole ?? "").includes("marketing_mgr");
+  // 不是市场管理、或设了「只看某人」（不算任何一类管理员，org-core 管理员类别们of）：登记后都不产生可见变化
+  const 接不是市管 = !!接 && (!(组织.成员.find((m) => m.id === 接)?.bizRole ?? "").includes("marketing_mgr") || !!组织.只看某人?.[接]);
 
-  const 关 = () => { set开(false); set原(null); set接(null); set挂(false); set错(null); };
+  const 关 = () => { set开(false); set原(null); set接(null); set挂(false); set错(null); set撤错(null); };
   const 做 = async () => {
-    if (!原 || !接 || 存着) return;
+    if (!原 || !接 || !名单 || 存着) return;
     set存着(true);
     set错(null);
     try {
-      const r = await 岗位接任(原, 接, 挂);
+      const r = await 岗位接任(原, 接, 挂, 名单.map((x) => x.id));
       if (!r.ok) { set错(r.error); return; }
       刷新("岗位接任");
       就地.success(r.提示 ?? "已登记岗位接任");
@@ -58,13 +87,13 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
     set撤着(id);
     try {
       const r = await 撤销岗位接任(id);
-      if (!r.ok) { set错(r.error); return; }
-      set错(null);
+      if (!r.ok) { set撤错(r.error); return; }
+      set撤错(null);
       刷新("岗位接任");
       就地.success("已撤销，接任者看不到了");
       await 读列表();
     } catch (出错) {
-      set错(动作出错话(出错, "没撤销上，请稍后再试"));
+      set撤错(动作出错话(出错, "没撤销上，请稍后再试"));
     } finally {
       set撤着(null);
     }
@@ -75,10 +104,11 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
       {提示条}
       <Button data-set-id="member.post_handover" className="post-handover-btn" onClick={() => set开(true)}>岗位接任</Button>
       <Modal open={开} title="岗位接任" destroyOnHidden okText="确认接任" cancelText="取消" onCancel={关} onOk={() => void 做()}
-        okButtonProps={{ disabled: !原 || !接, loading: 存着 }} cancelButtonProps={{ disabled: 存着 }} maskClosable={false}>
+        okButtonProps={{ disabled: !原 || !接 || !名单, loading: 存着 }} cancelButtonProps={{ disabled: 存着 }} maskClosable={false}>
         <div className="member-drawer-form" data-testid="post-handover-form">
           <p className="muted">接任者只读查看原岗位人名下、登记时已停用的成员建的客户和项目。</p>
           {错 && <SchemeBar kind="err" label="没登记上" role="alert" testid="post-handover-err">{错}</SchemeBar>}
+          {撤错 && <SchemeBar kind="err" label="没撤销上" role="alert" testid="post-handover-revoke-err">{撤错}</SchemeBar>}
           <label>原岗位人
             <Select data-set-id="member.post_handover.from" aria-label="原岗位人" showSearch optionFilterProp="label" placeholder="选择" value={原} onChange={(v) => set原(v)}
               options={users.map((u) => ({ value: u.id, label: u.active ? u.name : `${u.name}（已停用）` }))} />
@@ -87,7 +117,15 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
             <Select data-set-id="member.post_handover.to" aria-label="接任者" showSearch optionFilterProp="label" placeholder="选择" value={接} onChange={(v) => set接(v)}
               options={组织.成员.filter((m) => m.id !== 原).map((m) => ({ value: m.id, label: m.name }))} />
           </label>
-          {接不是市管 && <p className="muted post-handover-warn" data-testid="post-handover-not-mm">对方不是市场管理，登记后暂不产生可见变化。</p>}
+          {原 && 名单错 && <SchemeBar kind="err" label="没读出名单" role="alert" testid="post-handover-roster-err">{名单错}</SchemeBar>}
+          {原 && 名单 && (
+            <p className="muted post-handover-roster" data-testid="post-handover-roster">
+              {名单.length
+                ? `登记后接任者只读看这 ${名单.length} 位已停用成员建的：${名单.map((x) => x.name).join("、")}。之后才停用的人不在内。`
+                : "原岗位人名下现在没有已停用的直属下属，登记后暂时没有可看的；之后才停用的人不在内。"}
+            </p>
+          )}
+          {接不是市管 && <p className="muted post-handover-warn" data-testid="post-handover-not-mm">对方不是市场管理（或设了只看某人），登记后暂不产生可见变化。</p>}
           <Checkbox data-set-id="member.post_handover.move" checked={挂} onChange={(e) => set挂(e.target.checked)}>
             把原岗位人的在职下属一并改挂接任者
           </Checkbox>

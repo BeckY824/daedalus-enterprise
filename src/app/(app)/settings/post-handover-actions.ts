@@ -25,7 +25,12 @@ export type 接任登记 = { id: string; 原: string; 原名: string; 接: strin
 
 const 事务选项 = { maxWait: 15_000, timeout: 20_000 };
 
-export async function 岗位接任(fromUserId: string, toUserId: string, 改挂下属: boolean): Promise<结果> {
+/** 登记此刻会进快照的人：原岗位人「此刻已停用的直属下属」（org.离职上级 = 停用者 → 停用前直属上级），编号排序 */
+function 快照of(org: Awaited<ReturnType<typeof 读组织于>>, from: string): string[] {
+  return [...org.离职上级 ?? []].filter(([, 上]) => 上 === from).map(([停用]) => 停用).sort();
+}
+
+export async function 岗位接任(fromUserId: string, toUserId: string, 改挂下属: boolean, 确认名单?: string[]): Promise<结果> {
   const me = await requireUser();
   const 组 = await 权限组织(); // 不是企业版 = null
   if (!组 || !能改后台设置(me, 组)) return { ok: false, error: "只有总管理能改组织架构" };
@@ -52,7 +57,11 @@ export async function 岗位接任(fromUserId: string, toUserId: string, 改挂�
         if (话) return { ok: false as const, error: `「${名们.get(id) ?? id}」改挂不了：${话}` };
       }
       // 快照：登记此刻原岗位人已停用的直属下属（org.离职上级 = 停用者 → 停用前直属上级）
-      const 快照 = [...org.离职上级 ?? []].filter(([, 上]) => 上 === from).map(([停用]) => 停用).sort();
+      const 快照 = 快照of(org, from);
+      // 总管理在弹窗里确认的名单（T-0674）：和登记这一刻要存的不一致（点开后又有人停用 / 启用）就不写，让他重新看一遍
+      if (确认名单 && !已有行 && JSON.stringify([...new Set(确认名单.map(String))].sort()) !== JSON.stringify(快照)) {
+        return { ok: false as const, error: "原岗位人名下已停用的人有变化，请重新选一下原岗位人再确认名单" };
+      }
       let 行ID: string | null = 已有行?.id ?? null;
       if (!已有行) 行ID = (await tx.entPostHandover.create({ data: { fromUserId: from, toUserId: to, operatorId: me.id, snapshot: JSON.stringify(快照) }, select: { id: true } })).id;
       if (要挂.length) await 分段写(要挂, (段) => tx.entMember.updateMany({ where: { userId: { in: 段 } }, data: { managerId: to } }));
@@ -77,6 +86,19 @@ export async function 岗位接任(fromUserId: string, toUserId: string, 改挂�
   } catch (e) {
     return 不在了(e);
   }
+}
+
+/** 登记前预览（T-0674）：选了原岗位人后，列出此刻会进快照的人（已停用的直属下属）让总管理确认；快照取登记那一刻，之后才停用的人不在内。只总管理 */
+export async function 读接任快照预览(fromUserId: string): Promise<{ ok: true; 人们: { id: string; name: string }[] } | { ok: false; error: string }> {
+  const me = await requireUser();
+  const 组 = await 权限组织();
+  if (!组 || !能改后台设置(me, 组)) return { ok: false, error: "只有总管理能改组织架构" };
+  const from = String(fromUserId ?? "");
+  if (!from) return { ok: false, error: "要选原岗位人" };
+  const org = await 读组织于(prisma);
+  const ids = 快照of(org, from);
+  const 名们 = new Map((await 分段查(ids, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  return { ok: true, 人们: ids.map((id) => ({ id, name: 名们.get(id) ?? "已删除的人" })).sort((a, b) => a.name.localeCompare(b.name, "zh-Hans-CN") || a.id.localeCompare(b.id)) };
 }
 
 /** 已登记的岗位接任（弹窗里的列表）：谁 → 谁、时间、操作人；只总管理 */
