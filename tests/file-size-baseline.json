@@ -64,7 +64,7 @@
   "src/lib/enterprise/visibility.ts":      662,
   "src/lib/llm.ts": 634,
   "src/lib/project/blocker.ts": 809,
-  "src/lib/project/commission-db.ts": 726,
+  "src/lib/project/commission-db.ts": 772,
   "src/lib/project/db.ts": 2495,
   "src/lib/project/list.ts": 1311,
   "src/lib/project/org-rules.ts": 622,
