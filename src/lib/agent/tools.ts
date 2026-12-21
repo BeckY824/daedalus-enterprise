@@ -630,7 +630,7 @@ export const TOOLS: Tool[] = [
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {}; const 看不到 = await 看不到业绩的人(spec, 指定.负责人名);
       return {
         summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
-        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, rows.length, shown.length), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列, ...看不到 },
+        data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, rows.length, shown.length, spec.groupBy === "month"), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列, ...看不到 },
       };
     },
   },
@@ -838,7 +838,7 @@ export const TOOLS: Tool[] = [
       }
       // 合计行：签约额同上面各行（项目模式吃项目签约表，和 query_metric contract_amount 同数）；说明里的 N 是实际合进去的个数
       const 参与们 = rows.filter((c) => !渠道不进分组统计(c));
-      const 合计行们 = [渠道合计行(参与们.map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 项目签约 ? 项目签约.get(c.id) ?? [] : 汇总[c.id].chainMoney })), 总数 > rows.length ? { 前: rows.length, 历史: rows.length - 参与们.length } : null)].filter((x) => x !== null);
+      const 合计行们 = [渠道合计行(参与们.map((c) => ({ 直接带来: 汇总[c.id].directCustomers, 连转介绍一共: 汇总[c.id].chainCustomers, 币种合计: 项目签约 ? 项目签约.get(c.id) ?? [] : 汇总[c.id].chainMoney })), 总数 > rows.length ? { 前: rows.length, 共: 总数, 历史: rows.length - 参与们.length } : null)].filter((x) => x !== null);
       return {
         summary: `${rows.length} 个渠道${总数 > rows.length ? `（共 ${总数} 个，${排序 ? `按${排序}排的前 ${rows.length} 个` : "这里只列最近建档的 50 个；问「哪个渠道签约 / 客户最多」必须传 sortBy=签约额 或 客户数，不然会漏"}）` : ""}${有签约数 === null ? "" : `；有签约的渠道共 ${有签约数} 个`}`,
         data: [...rows.map((c) => 渠道不进分组统计(c)
