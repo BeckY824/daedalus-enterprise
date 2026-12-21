@@ -202,7 +202,7 @@ describe("二、财务配比例（入口：设置页 → 改按人提成比例�
 describe("三、入口全表守卫（设置页只给财务那一张卡、不下发金额）", () => {
   it("SettingsBody：财务栏只在 只个人 + 能配每人提成比例 时给，内容只有按人数据（不带业务线三套）；SettingsView 把它放进 rates 栏并在只个人可见段里", async () => {
     const body = await readFile("src/app/(app)/settings/SettingsBody.tsx", "utf8");
-    expect(body).toMatch(/财务提成比例 = 企业版\(\) && org && 只个人 && business\.projectMode && 能配每人提成比例\(me, org\)/);
+    expect(body).toMatch(/财务提成比例 = org && 只个人 && business\.projectMode && 能配每人提成比例\(me, org\)/);
     const 财务块 = body.slice(body.indexOf("const 财务提成比例 ="), body.indexOf("// 这四样互不依赖"));
     expect(财务块, "财务栏只带按人提成数据（不带业务线三套灰字占位、持有 / 金额 / 分配）").toMatch(/\? await 按人提成数据\(org\)\s*: null/);
     expect(财务块).not.toContain("读提成比例");
