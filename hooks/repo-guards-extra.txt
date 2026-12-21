@@ -1,0 +1,3 @@
+# 只给本机 repo-guards.sh 固定带上（不进推送前钩子 / CI 相关单测的静态守门清单）：全局清单 / 计数类的界面用例，
+# 新加一项设置 / 开关就会红，但依赖图能选中它们，放静态守门会改变 tests/ci-related-tests 的例子。
+tests/ent-settings-identity.ui.test.ts

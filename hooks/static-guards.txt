@@ -1,5 +1,8 @@
 # 不连库、不 import 业务代码、扫全库的守门用例：推送前钩子功能分支档固定跑，CI 的 PR 相关单测模式也固定带上（scripts/ci/related-tests.mjs）。
 # 新加这类用例记得补进来；文件改名了钩子会直接报错
+# 末尾「全局清单 / 计数类」（读 schema / 开关表 / 设置注册表 / 同步清单的总数或逐项对照，新加一张表 / 一个开关 / 一项设置就会红）：1221 起也放这里，
+# 它们会 import 业务代码、部分连测试库，依赖图选不中新增项；本机 repo-guards.sh 与推送前钩子、CI 相关单测一并固定跑。单个超过 1 分钟的不放（如 ent-settings-search-every-item.ui 三个宽度约 17 分钟）；
+# 界面用例（.ui.）是 ci-related-tests 的依赖图例子，不放这里，放 hooks/repo-guards-extra.txt（只本机 repo-guards.sh 读）
 tests/audit-labels.test.ts
 tests/ci-workflow-shards.test.ts
 tests/click-buttons.test.ts
@@ -57,3 +60,10 @@ tests/no-real-names.test.ts
 tests/no-real-today-in-tests.test.ts
 tests/ent-phone-mask-by-customer-guard.test.ts
 tests/project-pool-cond-guard.test.ts
+tests/sync-tables.test.ts
+tests/ent-switch-actions.test.ts
+tests/ent-switch-table.test.ts
+tests/scene-packs.test.ts
+tests/settings-search-coverage.test.ts
+tests/ent-settings-global-search.test.ts
+tests/personal-export.test.ts
