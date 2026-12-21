@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import type { 历史消息 } from "@/lib/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
+import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
@@ -105,6 +106,51 @@ export async function 列对话(筛?: { scope?: string; 条数?: number }): Prom
   })));
 }
 
+type 存的客户卡 = { id?: unknown; [k: string]: unknown };
+type 存的引用 = { n?: unknown; id?: unknown; [k: string]: unknown };
+
+/**
+ * 翻历史时，引用卡按「现在看不看得到」重算（T-0730，红队 r2 P1-8）：refs 存的是回答那一刻的快照
+ * （涉及的客户：名字 / 负责人 / 状态 / 上次跟进；引用的沟通：摘录），客户转走、回公海（原负责人回避）、
+ * 离职交接之后原样回给浏览器就是越权。现在看不到的那张卡留着位置（不删历史、[n] 不变成死号），
+ * 只剩 id 和「无权限」，界面写「已无权限查看」；看得到的照旧。
+ * 客户走限定层 prisma（含公海回避、按组织看），沟通再叠 跨客户跟进可见条件（同首页 AI 搜沟通那把尺）。
+ * 回答正文不在这里遮（口径没覆盖，T-0730 交回「请定」）。
+ */
+async function 引用按现在可见(各条: unknown[], me: { id: string; role?: string }): Promise<unknown[]> {
+  const 客户ids = new Set<string>();
+  const 沟通ids = new Set<string>();
+  for (const r of 各条) {
+    if (!r || typeof r !== "object") continue;
+    const { customers, records } = r as { customers?: unknown; records?: unknown };
+    if (Array.isArray(customers)) for (const c of customers as 存的客户卡[]) if (typeof c?.id === "string") 客户ids.add(c.id);
+    if (Array.isArray(records)) for (const x of records as 存的引用[]) if (typeof x?.id === "string") 沟通ids.add(x.id);
+  }
+  if (!客户ids.size && !沟通ids.size) return 各条;
+  const 看得到客户 = new Set(
+    客户ids.size ? (await prisma.customer.findMany({ where: { id: { in: [...客户ids] }, deletedAt: null }, select: { id: true } })).map((c) => c.id) : [],
+  );
+  let 看得到沟通 = new Set<string>();
+  if (沟通ids.size) {
+    const 可见 = await 跨客户跟进可见条件(me);
+    const rows = await prisma.followUp.findMany({ where: { AND: [{ id: { in: [...沟通ids] } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true } });
+    看得到沟通 = new Set(rows.map((x) => x.id));
+  }
+  return 各条.map((r) => {
+    if (!r || typeof r !== "object") return r;
+    const o = r as { customers?: unknown; records?: unknown };
+    return {
+      ...o,
+      ...(Array.isArray(o.customers)
+        ? { customers: (o.customers as 存的客户卡[]).map((c) => (typeof c?.id === "string" && 看得到客户.has(c.id) ? c : { id: typeof c?.id === "string" ? c.id : "", name: "", followStatus: "", 无权限: true })) }
+        : {}),
+      ...(Array.isArray(o.records)
+        ? { records: (o.records as 存的引用[]).map((x) => (typeof x?.id === "string" && 看得到沟通.has(x.id) ? x : { n: x?.n, id: typeof x?.id === "string" ? x.id : "", date: "", label: "", excerpt: "", 无权限: true })) }
+        : {}),
+    };
+  });
+}
+
 export async function 读对话(id: string): Promise<{ id: string; title: string; messages: 历史消息[] } | null> {
   const me = await requireUser();
   if (await 正在切换视图()) return null;
@@ -118,17 +164,18 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   });
   if (!c) return null;
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
+  const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
   return {
     id: c.id,
     title: 标题行.title,
-    messages: c.messages.map((m) => ({
+    messages: c.messages.map((m, i) => ({
       id: m.id,
       role: m.role === "user" ? "user" : "assistant",
       text: m.text,
       model: m.model,
       ms: m.ms,
       steps: 解析(m.steps),
-      refs: 解析(m.refs),
+      refs: 引用们[i],
       createdAt: m.createdAt.toISOString(),
     })),
   };
