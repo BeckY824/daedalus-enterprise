@@ -21,7 +21,7 @@ import { 全公司查号 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 撞的都点过否, 查重键行 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 签无台账凭据, 注入否记忆存取, 验无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
-import { 名撞放行 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重 } from "@/lib/enterprise/dupe-ledger";
 import { 查号码, 查客户名, 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 
@@ -115,16 +115,14 @@ describe("关着 dedup-trace：照常出卡、不写台账", () => {
     expect(await prisma.entDupeHit.count()).toBe(0);
   });
 
-  it("客户名撞：选「否」后 名撞放行 认", async () => {
+  it("客户名撞：选「否」被拒（T-0704 E-1513：同名一律不能新建，「不是同一个客户」这条路关了），名字照拦", async () => {
     const x = await 现场();
     还原 = 关着();
     const 名 = await 作为(x.乙, () => 查客户名("编的客户甲"));
     if (!名.ok || !名.撞 || !("撞" in 名.撞)) throw new Error("没出卡");
     const 名卡id = 名.撞.撞.撞号id!;
-    expect(await 作为(x.乙, () => 名撞放行(x.乙.id, "编的客户甲"))).toBe(false);
-    expect(await 作为(x.乙, () => 确认重复咨询(名卡id, false, "同名不同家"))).toMatchObject({ ok: true });
-    expect(await 作为(x.乙, () => 名撞放行(x.乙.id, "编的 客户甲"))).toBe(true);
-    expect(await 作为(x.乙, () => 名撞放行(x.乙.id, "别的客户乙"))).toBe(false);
+    expect(await 作为(x.乙, () => 确认重复咨询(名卡id, false, "同名不同家"))).toMatchObject({ ok: false });
+    expect(await 作为(x.乙, () => 客户名查重(x.乙.id, null, "编的 客户甲"))).not.toBeNull();
   });
 
   it("凭据不信前端：改过、别人的、过期的、客户已进公海 都拒", async () => {

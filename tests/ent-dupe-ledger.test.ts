@@ -92,15 +92,14 @@ describe("客户名查重", () => {
     expect(r && "撞" in r && r.撞.客户名).toBeNull();
   });
 
-  it("公海客户、没撞的、一个字的不提示", async () => {
+  it("公海客户同名：不能新建（T-0704，原来不提示）；没撞的、一个字的不提示", async () => {
     const x = await 现场();
     await prisma.customer.update({ where: { id: x.客户.id }, data: { pool: { create: {} } } });
-    expect((await 作为(x.乙, () => 查客户名("编的客户甲")))).toEqual({ ok: true, 撞: null });
+    expect(await 作为(x.乙, () => 查客户名("编的客户甲"))).toMatchObject({ ok: true, 撞: { 公海同名: expect.anything() } });
     expect((await 作为(x.乙, () => 查客户名("另一位")))).toEqual({ ok: true, 撞: null });
     expect((await 作为(x.乙, () => 查客户名("甲")))).toEqual({ ok: true, 撞: null });
     expect(await prisma.entDupeHit.count()).toBe(0);
   });
-
   it("撞的是自己名下的：只说你名下已有，不记台账、不给申请挂靠", async () => {
     const x = await 现场();
     const r = await 作为(x.负责人, () => 查客户名("编的客户甲"));
@@ -180,12 +179,12 @@ describe("saveCustomer 名撞点「不是」后服务端放行（E-850）", () =
   }
   const 点不是 = (hitId: string) => prisma.entDupeHit.update({ where: { id: hitId }, data: { repeatChoice: "填理由新建", repeatReason: "不是同一客户，编的理由" } });
 
-  it("名撞 -> 本人点不是 + 理由 -> saveCustomer 放行建出来", async () => {
+  it("名撞 -> 本人点不是 + 理由（台账写了放行）-> saveCustomer 仍拦（T-0704 E-1513：原来放行建出来）", async () => {
     const x = await 现场();
     await 点不是(await 撞后点不是(x));
     const r = await 作为(x.乙, () => saveCustomer(新客户("编的客户甲", x.乙.id) as never));
-    expect(r).toMatchObject({ ok: true });
-    expect(await prisma.customer.count()).toBe(2);
+    expect(r.ok).toBe(false);
+    expect(await prisma.customer.count()).toBe(1);
   });
 
   it("没点不是 -> 照拦", async () => {

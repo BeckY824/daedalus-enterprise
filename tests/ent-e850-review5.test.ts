@@ -21,7 +21,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
-import { 客户名查重, 号码撞上, 名撞放行 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 号码撞上 } from "@/lib/enterprise/dupe-ledger";
 import { 企业号码查重 } from "@/lib/enterprise/contact-dedupe";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
@@ -83,29 +83,23 @@ describe("必改 1：已批准二次新建在向导第一步放行", () => {
   });
 });
 
-describe("必改 2：名撞出卡循环跳过点过不是的、不出卡的不要求", () => {
-  it("同名里混占位负责人客户：对真同事客户点不是后 名撞放行 = true", async () => {
+describe("必改 2（T-0704 E-1513 改口径）：名撞不再有「点不是」放行，每位同名客户都拦", () => {
+  it("同名里混占位负责人客户：真同事客户照拦（点不是的接口拒，名字照撞）", async () => {
     await 另一位同事("ph1", "占位", { placeholder: true });
     const 撞 = await 客户名查重(录入人, null, "编的客户甲");
     expect(撞).toMatchObject({ 撞: { 键类型: "客户名" } });
-    await 点不是((撞 as { 撞: { 撞号id: string } }).撞.撞号id);
-    expect(await 名撞放行(录入人, "编的客户甲")).toBe(true);
-    expect(await 客户名查重(录入人, null, "编的客户甲")).toBeNull();
+    expect(await 确认重复咨询((撞 as { 撞: { 撞号id: string } }).撞.撞号id, false, "不是同一家，只是同名")).toMatchObject({ ok: false });
+    expect(await 客户名查重(录入人, null, "编的客户甲")).not.toBeNull();
   });
 
-  it("两位同事各一个同名客户：依次出两张不同的卡，都点不是后能保存", async () => {
+  it("两位同事各一个同名客户：都拦，保存不放行", async () => {
     await 另一位同事("own2", "小丙");
     const 一 = await 客户名查重(录入人, null, "编的客户甲");
-    const 卡一 = (一 as { 撞: { 撞号id: string; 负责人: { 姓名: string } } }).撞;
-    await 点不是(卡一.撞号id);
-    expect(await 名撞放行(录入人, "编的客户甲")).toBe(false);
-    const 二 = await 客户名查重(录入人, null, "编的客户甲");
-    const 卡二 = (二 as { 撞: { 撞号id: string; 负责人: { 姓名: string } } }).撞;
-    expect(卡二.撞号id).not.toBe(卡一.撞号id);
-    expect(卡二.负责人.姓名).not.toBe(卡一.负责人.姓名);
-    await 点不是(卡二.撞号id);
-    expect(await 客户名查重(录入人, null, "编的客户甲")).toBeNull();
-    expect(await 名撞放行(录入人, "编的客户甲")).toBe(true);
+    const 卡一 = (一 as { 撞: { 撞号id: string } }).撞;
+    expect(await 确认重复咨询(卡一.撞号id, false, "不是同一家，只是同名")).toMatchObject({ ok: false });
+    expect(await 客户名查重(录入人, null, "编的客户甲")).not.toBeNull();
+    const r = await 建档向导(输入("编的客户甲"));
+    expect(r.ok).toBe(false);
   });
 });
 
