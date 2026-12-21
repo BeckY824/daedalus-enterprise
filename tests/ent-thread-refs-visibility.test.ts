@@ -25,12 +25,16 @@ let 甲 = "", 乙 = "";
 let 留着 = "", 转走 = "", 公海 = "";
 let 留着跟进 = "", 转走跟进 = "", 公海跟进 = "";
 let 会话 = "";
+/** 固定注入的时钟（红线 3：不读真实今天）：远期一刻，回避 90 天冷却、沟通发生时刻都按它算 */
+const 现在 = new Date(4102444800000);
 
 const 造人 = async (email: string, role = "SALES") => (await prisma.user.create({ data: { email, name: email, title: "", role, password: "x" } })).id;
 const 记 = async (customerId: string, ownerId: string, content: string) =>
-  (await prisma.followUp.create({ data: { customerId, ownerId, type: "PHONE", title: "", content, occurredAt: new Date() } })).id;
+  (await prisma.followUp.create({ data: { customerId, ownerId, type: "PHONE", title: "", content, occurredAt: 现在 } })).id;
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(现在);
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -48,7 +52,7 @@ beforeEach(async () => {
   转走 = (await prisma.customer.create({ data: { name: "已转给乙的客户", phone: "", salesOwnerId: 乙, bizLine: "内贸" } })).id;
   // 甲放回公海、还在回避期内（回避只认 poolPrevOwnerId 列 + 进公海时刻）
   公海 = (await prisma.customer.create({ data: { name: "甲放回公海的客户", phone: "", salesOwnerId: 占位, bizLine: "内贸", poolPrevOwnerId: 甲 } })).id;
-  await prisma.customerPool.create({ data: { customerId: 公海, userId: 占位, reason: "手动", at: new Date() } });
+  await prisma.customerPool.create({ data: { customerId: 公海, userId: 占位, reason: "手动", at: 现在 } });
   留着跟进 = await 记(留着, 甲, "留着那家的摘录");
   转走跟进 = await 记(转走, 甲, "转走那家的报价机密");
   公海跟进 = await 记(公海, 甲, "公海那家的预算机密");
@@ -69,7 +73,7 @@ beforeEach(async () => {
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "user", text: "三家怎么样" } });
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "assistant", text: "三家都谈过价[1][2][3]", refs: JSON.stringify(refs) } });
 });
-afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 type 卡 = { id: string; name?: string; owner?: string; lastFollowAt?: string; followStatus?: string; 无权限?: boolean };

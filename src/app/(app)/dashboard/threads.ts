@@ -6,6 +6,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import type { 历史消息 } from "@/lib/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 分段查 } from "@/lib/sql-chunk";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
@@ -128,12 +129,12 @@ async function 引用按现在可见(各条: unknown[], me: { id: string; role?:
   }
   if (!客户ids.size && !沟通ids.size) return 各条;
   const 看得到客户 = new Set(
-    客户ids.size ? (await prisma.customer.findMany({ where: { id: { in: [...客户ids] }, deletedAt: null }, select: { id: true } })).map((c) => c.id) : [],
+    (await 分段查([...客户ids], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((c) => c.id),
   );
   let 看得到沟通 = new Set<string>();
   if (沟通ids.size) {
     const 可见 = await 跨客户跟进可见条件(me);
-    const rows = await prisma.followUp.findMany({ where: { AND: [{ id: { in: [...沟通ids] } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true } });
+    const rows = await 分段查([...沟通ids], (段) => prisma.followUp.findMany({ where: { AND: [{ id: { in: 段 } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true } }));
     看得到沟通 = new Set(rows.map((x) => x.id));
   }
   return 各条.map((r) => {
