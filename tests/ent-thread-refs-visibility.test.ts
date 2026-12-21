@@ -12,6 +12,12 @@ import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vites
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "甲", email: "jia", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+// 「公海按业务线」的别线判定：测里指定哪几位算别线公海（null = 走真判定）；别线判定本身另有用例（ent-ai-pool-line 等）
+const 别 = vi.hoisted(() => ({ ids: null as Set<string> | null }));
+vi.mock("@/lib/enterprise/pool-line-view", async (orig) => {
+  const m = await orig<typeof import("@/lib/enterprise/pool-line-view")>();
+  return { ...m, 别线公海客户们: async (...a: Parameters<typeof m.别线公海客户们>) => (别.ids ? new Set(a[1].filter((id) => 别.ids!.has(id))) : m.别线公海客户们(...a)) };
+});
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -73,7 +79,7 @@ beforeEach(async () => {
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "user", text: "三家怎么样" } });
   await prisma.aiMessage.create({ data: { conversationId: 会话, role: "assistant", text: "三家都谈过价[1][2][3]", refs: JSON.stringify(refs) } });
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { 别.ids = null; vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 type 卡 = { id: string; name?: string; owner?: string; lastFollowAt?: string; followStatus?: string; 无权限?: boolean };
@@ -119,5 +125,100 @@ describe("X³ 历史对话：引用卡按现在的可见范围重算", () => {
     const { refs } = await 读();
     expect(refs.customers[1]).toMatchObject({ id: 转走, name: "已转给乙的客户" });
     expect(refs.records[1].excerpt).toBe("转走那家的报价机密");
+  });
+});
+
+describe("X³ 历史对话：公海的两道规矩（审修 1）", () => {
+  const 机密 = "13912345678";
+  /** 造一位在公海里、我能看到的客户（没有回避我）+ 一条沟通，另开一条对话引用它 */
+  const 造公海引用 = async (名: string, 正文: string) => {
+    const 占位 = await 无负责人占位Id(prisma);
+    const 客 = (await prisma.customer.create({ data: { name: 名, phone: "", salesOwnerId: 占位, bizLine: "外贸" } })).id;
+    await prisma.customerPool.create({ data: { customerId: 客, userId: 占位, reason: "手动", at: 现在 } });
+    const 跟 = await 记(客, 乙, 正文);
+    const c = await prisma.aiConversation.create({ data: { title: "问公海", ownerId: 甲 } });
+    const refs = {
+      records: [{ n: 1, id: 跟, date: "01-02", label: "电话", excerpt: 正文 }],
+      customers: [{ id: 客, name: 名, followStatus: "INTERESTED", owner: "乙乙", lastFollowAt: "01-02" }],
+    };
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "user", text: "问" } });
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "assistant", text: "答[1]", refs: JSON.stringify(refs) } });
+    return { 客, 跟, 会话: c.id };
+  };
+  const 读这条 = async (会话: string, 谁 = 甲) => {
+    const c = await 以谁的身份(谁, () => 读对话(会话));
+    return c!.messages[1].refs as { customers: 卡[]; records: 引[] };
+  };
+
+  it("开关开、别线公海客户：客户卡只剩 id 和名字，沟通卡记「无权限」，正文号码一个不回", async () => {
+    const { 客, 跟, 会话: 会 } = await 造公海引用("别线公海公司", `别线报价机密 ${机密}`);
+    别.ids = new Set([客]);
+    const refs = await 读这条(会);
+    expect(refs.customers[0]).toEqual({ id: 客, name: "别线公海公司" });
+    expect(refs.records[0]).toEqual({ n: 1, id: 跟, date: "", label: "", excerpt: "", 无权限: true });
+    const 全 = JSON.stringify(refs);
+    expect(全).not.toContain("机密");
+    expect(全).not.toContain(机密);
+    expect(全).not.toContain("乙乙");
+  });
+
+  it("真判定（不打桩）：开关开、我是内贸线，外贸线的公海客户只给名、无摘录", async () => {
+    await setSetting("enterprise.pool_by_line.on", true);
+    await prisma.entMember.update({ where: { userId: 甲 }, data: { line: "内贸" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const { 客, 会话: 会 } = await 造公海引用("外贸线公海公司", `外贸报价机密 ${机密}`);
+    const refs = await 读这条(会);
+    expect(refs.customers[0]).toEqual({ id: 客, name: "外贸线公海公司" });
+    expect(refs.records[0].无权限).toBe(true);
+    expect(JSON.stringify(refs)).not.toContain("机密");
+  });
+
+  it("别线公海客户的名字本身是号码：名字过公海名打码", async () => {
+    const { 客, 会话: 会 } = await 造公海引用(机密, "别线正文");
+    别.ids = new Set([客]);
+    const refs = await 读这条(会);
+    expect(refs.customers[0].id).toBe(客);
+    expect(JSON.stringify(refs)).not.toContain(机密);
+  });
+
+  it("看得到但在公海里的客户（不是别线）：摘录、名字里的号码打码，负责人、上次跟进清掉", async () => {
+    const { 客, 跟, 会话: 会 } = await 造公海引用(机密, `预算 ${机密} 报价`);
+    const refs = await 读这条(会);
+    expect(refs.customers[0].id).toBe(客);
+    expect(refs.customers[0].无权限).toBeUndefined();
+    expect(refs.customers[0]).not.toHaveProperty("owner");
+    expect(refs.customers[0]).not.toHaveProperty("lastFollowAt");
+    expect(refs.records[0].id).toBe(跟);
+    expect(refs.records[0].无权限).toBeUndefined();
+    expect(refs.records[0].excerpt).toContain("预算");
+    expect(JSON.stringify(refs)).not.toContain(机密);
+  });
+
+  it("不在公海的客户：名字、负责人、上次跟进、摘录原样（不误遮）", async () => {
+    const { refs } = await 读();
+    expect(refs.customers[0]).toMatchObject({ id: 留着, name: "还归甲的客户", owner: "jia", lastFollowAt: "01-02" });
+    expect(refs.records[0].excerpt).toBe("留着那家的摘录");
+  });
+
+  it("销售管理翻自己问过的下属客户：引用照常，不被当成公海或别线遮掉", async () => {
+    const 丙 = await 造人("bing");
+    await prisma.entMember.create({ data: { userId: 丙, bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 乙 }, data: { managerId: 丙 } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const 客 = (await prisma.customer.create({ data: { name: "下属乙的客户", phone: "", salesOwnerId: 乙, bizLine: "内贸" } })).id;
+    const 跟 = await 记(客, 乙, "下属那家的摘录");
+    const c = await prisma.aiConversation.create({ data: { title: "问下属", ownerId: 丙 } });
+    const refs = {
+      records: [{ n: 1, id: 跟, date: "01-02", label: "电话", excerpt: "下属那家的摘录" }],
+      customers: [{ id: 客, name: "下属乙的客户", followStatus: "INTERESTED", owner: "乙", lastFollowAt: "01-02" }],
+    };
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "user", text: "问" } });
+    await prisma.aiMessage.create({ data: { conversationId: c.id, role: "assistant", text: "答[1]", refs: JSON.stringify(refs) } });
+    mocks.user = { ...mocks.user, id: 丙, role: "SALES" };
+    const 出 = await 读这条(c.id, 丙);
+    expect(出.customers[0]).toEqual(refs.customers[0]);
+    expect(出.records[0]).toEqual(refs.records[0]);
   });
 });

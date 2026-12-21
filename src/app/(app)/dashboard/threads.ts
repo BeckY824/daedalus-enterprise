@@ -7,6 +7,8 @@ import type { 历史消息 } from "@/lib/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
@@ -116,7 +118,10 @@ type 存的引用 = { n?: unknown; id?: unknown; [k: string]: unknown };
  * 离职交接之后原样回给浏览器就是越权。现在看不到的那张卡留着位置（不删历史、[n] 不变成死号），
  * 只剩 id 和「无权限」，界面写「已无权限查看」；看得到的照旧。
  * 客户走限定层 prisma（含公海回避、按组织看），沟通再叠 跨客户跟进可见条件（同首页 AI 搜沟通那把尺）。
- * 回答正文不在这里遮（口径没覆盖，T-0730 交回「请定」）。
+ * 再叠两道公海的规矩（审修 1，同 get_customer / customer-follow-feed 汇总段）：
+ * - 「公海按业务线」开着、别线公海客户（P-公海-21）：客户卡只留 id 和名字（名字过 公海名打码），挂在它名下的沟通卡一律「无权限」；
+ * - 看得到但在公海里的客户（回避期过了、管理层、系统管理员）：名字过 公海名打码、摘录过 公海文字打码，负责人 / 上次跟进清掉。
+ * 公海判断、别线判断各一次批量查，不按条查。回答正文不在这里遮（口径没覆盖，T-0730 交回「请定」）。
  */
 async function 引用按现在可见(各条: unknown[], me: { id: string; role?: string }): Promise<unknown[]> {
   const 客户ids = new Set<string>();
@@ -131,22 +136,40 @@ async function 引用按现在可见(各条: unknown[], me: { id: string; role?:
   const 看得到客户 = new Set(
     (await 分段查([...客户ids], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true } }))).map((c) => c.id),
   );
-  let 看得到沟通 = new Set<string>();
+  // 看得到的沟通 → 它挂在哪位客户名下（公海 / 别线要按客户判）
+  const 沟通属于 = new Map<string, string>();
   if (沟通ids.size) {
     const 可见 = await 跨客户跟进可见条件(me);
-    const rows = await 分段查([...沟通ids], (段) => prisma.followUp.findMany({ where: { AND: [{ id: { in: 段 } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true } }));
-    看得到沟通 = new Set(rows.map((x) => x.id));
+    const rows = await 分段查([...沟通ids], (段) => prisma.followUp.findMany({ where: { AND: [{ id: { in: 段 } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true, customerId: true } }));
+    for (const x of rows) 沟通属于.set(x.id, x.customerId);
   }
+  const 涉及客户 = [...new Set([...看得到客户, ...沟通属于.values()])];
+  const 公海客户 = await 在公海的客户们(涉及客户);
+  const 别线 = await 别线公海客户们(me, 涉及客户, 公海客户);
   return 各条.map((r) => {
     if (!r || typeof r !== "object") return r;
     const o = r as { customers?: unknown; records?: unknown };
     return {
       ...o,
       ...(Array.isArray(o.customers)
-        ? { customers: (o.customers as 存的客户卡[]).map((c) => (typeof c?.id === "string" && 看得到客户.has(c.id) ? c : { id: typeof c?.id === "string" ? c.id : "", name: "", followStatus: "", 无权限: true })) }
+        ? {
+            customers: (o.customers as 存的客户卡[]).map((c) => {
+              if (typeof c?.id !== "string" || !看得到客户.has(c.id)) return { id: typeof c?.id === "string" ? c.id : "", name: "", followStatus: "", 无权限: true };
+              if (别线.has(c.id)) return { id: c.id, name: 公海名打码(typeof c.name === "string" ? c.name : "", true) };
+              if (!公海客户.has(c.id)) return c;
+              const { owner: _o, lastFollowAt: _l, ...其余 } = c;
+              return { ...其余, name: 公海名打码(typeof c.name === "string" ? c.name : "", true) };
+            }),
+          }
         : {}),
       ...(Array.isArray(o.records)
-        ? { records: (o.records as 存的引用[]).map((x) => (typeof x?.id === "string" && 看得到沟通.has(x.id) ? x : { n: x?.n, id: typeof x?.id === "string" ? x.id : "", date: "", label: "", excerpt: "", 无权限: true })) }
+        ? {
+            records: (o.records as 存的引用[]).map((x) => {
+              const 客户 = typeof x?.id === "string" ? 沟通属于.get(x.id) : undefined;
+              if (typeof x?.id !== "string" || !客户 || 别线.has(客户)) return { n: x?.n, id: typeof x?.id === "string" ? x.id : "", date: "", label: "", excerpt: "", 无权限: true };
+              return 公海客户.has(客户) && typeof x.excerpt === "string" ? { ...x, excerpt: 公海文字打码(x.excerpt, true) } : x;
+            }),
+          }
         : {}),
     };
   });
