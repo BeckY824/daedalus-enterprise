@@ -7,6 +7,7 @@
  * 字段增删改和值的存取在 fee-fields-admin.ts / fee-values.ts
  */
 import { prisma } from "@/lib/prisma";
+import { getSetting } from "@/lib/settings";
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 结算开着 } from "./settle-switch";
@@ -91,4 +92,14 @@ export const 带自定义费用 = <T extends { id: string }>(p: T, 包?: 算法�
 export async function 开票分母含算法(db: 费用库, p: { id: string; contractAmount: number | null; brokerFee: number | null; otherFee: number | null; invoiceAmountOverride: number | null; contractCurrency?: string | null; currency?: string }, 扣?: 费用扣口径): Promise<number | null> {
   const 包 = await 读算法包([p.id], db);
   return 开票比分母(带自定义费用(p, 包), 扣, 包?.算法);
+}
+
+/**
+ * 「其他费用」标准字段已迁成同名自定义字段（T-0499）：财务管理开着、算法设置存过且取消了系统字段「其他费用」。
+ * 项目详情和设置页据此不再摆这个标准字段（值留在 Project.otherFee 列、已迁进自定义字段，不再参与算法）。走设置缓存，不多查库
+ */
+export async function 其他费用已迁出(): Promise<boolean> {
+  if (!结算开着()) return false;
+  const v = await getSetting<unknown>(算法设置键);
+  return !!v && typeof v === "object" && (v as Record<string, unknown>).其他费用 === false;
 }
