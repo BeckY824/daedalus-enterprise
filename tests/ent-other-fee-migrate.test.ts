@@ -31,6 +31,7 @@ import { 读已存算法设置, 其他费用已迁出, 刷新其他费用迁出�
 import { 读费用设置 } from "@/lib/project/fee-settings";
 import { 查询表 } from "@/lib/agent/query";
 import { 设其他费用已迁出镜像 } from "@/lib/project/fee-other-mirror";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 存算法设置, 加费用字段 } from "@/lib/project/fee-fields-admin";
@@ -182,6 +183,28 @@ describe("写入", () => {
     expect(await 读已存算法设置()).toBeNull();
     expect(await prisma.setting.count({ where: { key: "feeOtherMigrated" } })).toBe(0);
     expect(existsSync(名单)).toBe(false);
+  });
+});
+
+describe("回收站里的项目（企业版全局软删过滤要绕开）", () => {
+  it("已软删、其他费用非 0 的项目：只数计入「其中已软删」、写入迁入新字段、撤回还原", async () => {
+    const c = await prisma.customer.findFirstOrThrow();
+    const 删 = (await prisma.project.create({ data: { name: "编造订单己", customerId: c.id, ownerId: 管理.id, creatorId: 管理.id, amount: 10, phase: "订单", node: "合同签订", currency: "CNY", contractCurrency: "CNY", contractAmount: 800, otherFee: 9 } })).id;
+    await prisma.project.update({ where: { id: 删 }, data: { deletedAt: 固定 } });
+    const 数 = await 数其他费用();
+    expect(数.项目数).toBe(3);
+    expect(数.已删项目数).toBe(1);
+    expect(数.项目们.map((p) => p.id)).toContain(删);
+    const 名单 = path.join(目录, "删.json");
+    const r = await 迁其他费用(参数({ apply: true, 期望项目数: 3, 名单路径: 名单 }));
+    expect(r.状态).toBe("已写");
+    const 值 = await 看已删(() => prisma.entProjectFeeValue.findMany({ where: { projectId: 删 } }));
+    expect(值.map((v) => v.amount)).toEqual([9]);
+    expect((await 数其他费用()).项目数).toBe(0);
+    const 撤 = await 撤回其他费用迁移({ 名单路径: 名单, 期望行数: 3, apply: true, 现在: 固定, 操作人: { id: 管理.id, name: 管理.name } });
+    expect(撤.状态).toBe("已撤");
+    expect(await 看已删(() => prisma.entProjectFeeValue.count())).toBe(0);
+    expect(await 看已删(() => prisma.project.findUnique({ where: { id: 删 } }))).toMatchObject({ otherFee: 9 });
   });
 });
 

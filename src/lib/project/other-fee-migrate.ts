@@ -28,6 +28,7 @@ import { 业务角色 } from "@/lib/sync/dept-policy";
 import { 字段权限key, 字段级别of, 规整字段配置 } from "@/lib/enterprise/field-perm-table";
 import { getSetting } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 
 export const 迁出字段名 = "其他费用";
 export const 标记键 = 其他费用迁出标记键;
@@ -74,7 +75,9 @@ export async function 默认可填角色(): Promise<string[]> {
 const 勾新字段吗 = () => 费用口径of().其他费用;
 const 新设置of = (旧: 算法设置, 字段Id: string): 算法设置 => ({ ...旧, 其他费用: false, 勾的字段: 勾新字段吗() ? [...new Set([...旧.勾的字段, 字段Id])] : 旧.勾的字段 });
 
-export async function 数其他费用(db: 库 | typeof prisma = prisma): Promise<数结果> {
+/** 回收站里的项目也数、也迁、也撤（头注「已软删的一并迁、值不丢」）：企业版全局软删过滤会滤掉它们，所以三处都包在 看已删() 里（先例 customer-follow-feed.ts） */
+export const 数其他费用 = (db: 库 | typeof prisma = prisma): Promise<数结果> => 看已删(() => 数其他费用内(db));
+async function 数其他费用内(db: 库 | typeof prisma): Promise<数结果> {
   const 标 = await 读标记(db);
   const 行们 = await db.project.findMany({
     where: { AND: [{ otherFee: { not: null } }, { otherFee: { not: 0 } }] },
@@ -136,7 +139,8 @@ function 落名单(路径: string, 内容: 名单文件) {
   chmodSync(路径, 0o600);
 }
 
-export async function 迁其他费用(o: 迁移选项): Promise<迁移结果> {
+export const 迁其他费用 = (o: 迁移选项): Promise<迁移结果> => 看已删(() => 迁其他费用内(o));
+async function 迁其他费用内(o: 迁移选项): Promise<迁移结果> {
   const 数 = await 数其他费用();
   if (!o.apply) return { 状态: "只数", 数 };
   const 原因: string[] = [];
@@ -211,7 +215,8 @@ export type 撤回结果 =
   | { 状态: "停"; 原因: string[] }
   | { 状态: "已撤"; 撤了: number; 跳过: { 值被改过: string[]; 已无值: string[] }; 设置已变没动: boolean; 字段已删: boolean };
 
-export async function 撤回其他费用迁移(o: 撤回选项): Promise<撤回结果> {
+export const 撤回其他费用迁移 = (o: 撤回选项): Promise<撤回结果> => 看已删(() => 撤回其他费用迁移内(o));
+async function 撤回其他费用迁移内(o: 撤回选项): Promise<撤回结果> {
   if (!existsSync(o.名单路径)) return { 状态: "停", 原因: ["名单文件不存在"] };
   let 单: 名单文件;
   try { 单 = JSON.parse(readFileSync(o.名单路径, "utf8")) as 名单文件; } catch { return { 状态: "停", 原因: ["名单文件读不懂"] }; }

@@ -113,17 +113,20 @@ describe("联系人软删 / 合成（审修 1）", () => {
   const 一位 = async (id: string) => { const c = (await prisma.contact.findUnique({ where: { id } }))!; return { id: c.id, name: c.name, customerId: c.customerId, isPrimary: c.isPrimary, deletedAt: c.deletedAt }; };
   const 当前 = async () => (await prisma.project.findUnique({ where: { id: 项目 } }))!.brokerContactId;
 
-  it("已软删的联系人不在候选里、存也拒；已设的当前值显示「已删除」不露原名", async () => {
+  it("已软删的联系人不在候选里、存也拒；已设的当前值显示「（已删除）」不露原名", async () => {
     await 存(负责人, 客户联系人);
     await prisma.contact.update({ where: { id: 客户联系人 }, data: { deletedAt: 固定 } });
     const r = await 读(负责人);
     if (!r.ok || !r.值.显示) throw new Error("应该显示");
     expect(r.值.候选.map((c) => c.id)).toEqual([主联系人]);
-    expect(r.值.当前).toEqual({ id: 客户联系人, name: "已删除" });
+    expect(r.值.当前).toEqual({ id: 客户联系人, name: "（已删除）" });
     expect(r.值.当前有).toBe(true);
     expect(JSON.stringify(r)).not.toContain("联系人乙");
     // 已软删的当前值仍可清空 / 改成别人；清空后再选他：拒
     expect((await 存(负责人, null)).ok).toBe(true);
+    const 清空日志 = (await prisma.auditLog.findMany({ where: { action: "broker-contact", entityId: 项目 }, orderBy: { at: "asc" } })).at(-1)!;
+    expect(清空日志.summary).toContain("（已删除） → —");
+    expect(清空日志.summary).not.toContain("联系人乙");
     expect(await 存(负责人, 客户联系人)).toEqual({ ok: false, error: "这位联系人不在这个项目的客户 / 项目联系人里" });
     expect(await 当前()).toBeNull();
   });
