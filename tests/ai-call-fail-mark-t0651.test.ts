@@ -189,6 +189,22 @@ describe("runAgent 整轮本地抛错（T-0695）补一行 本地出错", () => 
     expect(们).toHaveLength(1);
     expect(们[0].d.结果).not.toBe("中断");
     expect(们[0].d.结果).toBe("人停");
+    // 汇总结果里这行不进任何失败格：没有 中断 / 整轮本地出错 / 截断 等
+    const 库行 = await raw.auditLog.findMany({ where: { action: "ai_call" } });
+    const 汇 = 汇总结果(库行.map((r) => ({ at: r.at, 功能: r.entityId ?? "", detail: r.detail })), 0, Number.MAX_SAFE_INTEGER);
+    const 果们 = Object.values(汇).flatMap((g) => Object.keys(g));
+    expect(果们).toEqual(["人停"]);
+    expect(果们).not.toContain("中断");
+    expect(果们).not.toContain("整轮本地出错");
+  });
+
+  it("JSON 协议调用被截断（降级重试又截断）：调用层已记「截断」，整轮不再补「本地出错」", async () => {
+    装(() => 回应({ choices: [{ message: { content: '{"半截' }, finish_reason: "length" }], usage: { prompt_tokens: 100, completion_tokens: 3000 } }));
+    const 包 = 整轮失败也记(async (_入: unknown) => chatMessagesJSON([{ role: "user", content: "x" }], { feature: "ask" }), "agent");
+    await expect(包({ user: { id: "system", name: "系统" } })).rejects.toMatchObject({ 被截断: true });
+    const 们 = await 明细们();
+    expect(们.filter((r) => r.d.整轮)).toHaveLength(0);
+    expect(们.filter((r) => r.d.结果 === "截断").length).toBeGreaterThanOrEqual(1);
   });
 
   it("整轮因人点停（signal 已中止）抛错：不补记", async () => {

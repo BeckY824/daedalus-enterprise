@@ -384,7 +384,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
    */
   if (choice?.finish_reason === "length") {
     // 话不再叫人「缩短内容」（T-0693：录音转写没法缩，教练看到只能干瞪眼）；被截断 的标记给调用方认，好换更大预算再来一次
-    throw Object.assign(new Error(`AI 这次回答没写完就被截断了（模型 ${model}），请再试一次`), { 被截断: true });
+    throw 标已记(Object.assign(new Error(`AI 这次回答没写完就被截断了（模型 ${model}），请再试一次`), { 被截断: true })); // 上面 记调用 已记过「截断」，整轮别再补一行
   }
   return content;
 }
