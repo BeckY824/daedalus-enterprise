@@ -1,13 +1,13 @@
 /**
  * 客户三态 · 提醒（三态落地计划 P5；M-公海-17、M-公海-24、M-公海-26、M-公海-27、M-公海-28、M-公海-33、M-公海-36）。
  *
- *   - 什么时候：状态在 00:05 那一遍改（tri-state-db.ts），提醒北京时间 08:00 起发，一天一遍（Setting 水位 三态提醒水位键）；
+ *   - 什么时候：状态在 00:05 那一遍改（tri-state-db.ts），提醒北京时间 08:30 起发（E-1475，原 08:00；夜间免打扰 08:30 才结束），一天一遍（Setting 水位 三态提醒水位键）；
  *     这一遍只读钟、不按白天改过的规则对钟（用夜扫那份规则），当天夜扫没跑过的先补跑一遍。
  *     停机几天：开机那天只发当天这一条汇总，不逐天补（M-公海-26）；漏发的「进入沉睡」「待回收第 N 次」由 算三态() 今天补发
  *   - 发什么：一个人一天只收一条汇总（站内铃铛，notify() 后台自动推飞书；没绑飞书的只有站内，推失败不重试，feishu-push.ts）。
  *     唯一例外：自动进公海当天「已回公海」站内按收件人合成（已回公海通知，夜扫收完调）；
  *     飞书合成（E-496，P-全局-14）：同一人同一轮只发一条飞书，站内逐条照旧，只 1 条的照旧发原文。同一轮 = 同一次 钟上三态提醒() 调用
- *     （08:00 那一遍的每日汇总、交接挂起兜底、停机补跑时的「已回公海」入口统一攒、最后发一次，正文分段）；00:05 夜扫自己收的「已回公海」是另一次调用，自成一轮（钟上整个 tick 在 nightly.ts 开了一轮时并进去）
+ *     （08:30 那一遍的每日汇总、交接挂起兜底、停机补跑时的「已回公海」入口统一攒、最后发一次，正文分段）；00:05 夜扫自己收的「已回公海」是另一次调用，自成一轮（钟上整个 tick 在 nightly.ts 开了一轮时并进去）
  *   - 发给谁（算三态() 给的级别 → 人）：
  *       本人 = 客户负责人；停用了改发他停用前的直属上级（T12，再没有按直属上级那一级往上兜）
  *       直属上级 = 负责人的实线直属上级；没有 / 停用了往上一级（条线总管理），再没有发系统管理员（X-37）
@@ -22,7 +22,7 @@ import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
-import { beijingDay, beijingWallIso } from "@/lib/business-clock";
+import { beijingDay } from "@/lib/business-clock";
 import { 算三态, 解除后几天收, type 提醒级, type 今天提醒 } from "./tri-state";
 import { 历史不算话, type 历史不算 } from "./tri-state-quota";
 import { 通知里的客户名, 通知文字打码 } from "./notice-mask";
@@ -45,20 +45,21 @@ import { 原负责人冷却天数 } from "./pool-cooldown";
 import { 隔几天 } from "./pending-claim-remind-core";
 import { 冷项目分档, 按人写客户名, 冷项目行文字, 冷项目行排序, 新口径冷行们, 三选一行文字, 选择结果文字, type 冷项目收件, type 冷项目行 } from "./cold-project-remind";
 import { getBusiness } from "@/lib/business";
+import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-time";
 
-export const 三态提醒时刻 = { 时: 8, 分: 0 } as const;
+/** 每日汇总（含冷项目行、交接挂起兜底）发出的北京时刻：= 早间提醒时刻（morning-notice-time.ts，E-1475 起 08:30，原 08:00；扫库、异议、待认领同一个值） */
+export const 三态提醒时刻 = 早间提醒时刻;
 /**
- * 即将回收提醒最晚北京几点前要发出（E-726，客户 12-02：写死第 42 天 08:30 前）：定时任务每分钟看一眼钟，08:00 起第一个 tick 就发，
- * 比这个时刻早 30 分钟；改 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
+ * 即将回收提醒最晚北京几点前要发出（E-726，客户 12-02：写死第 42 天 08:30 前）：定时任务每分钟看一眼钟，08:30 起第一个 tick 就发，
+ * 与这个时刻同一分钟（E-1475 由 08:00 挪到 08:30，不再留余量）；改 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
  */
 export const 三态提醒最晚时刻 = { 时: 8, 分: 30 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
 export const 三态提醒水位键 = "entTriNoticeDay";
 
-/** 北京时间过了 08:00 没 */
+/** 北京时间过了 08:30（三态提醒时刻）没，08:30 整点算过 */
 export function 过了三态提醒时刻(现在: Date): boolean {
-  const 钟点 = beijingWallIso(现在).slice(11, 16);
-  return 钟点 >= `${String(三态提醒时刻.时).padStart(2, "0")}:${String(三态提醒时刻.分).padStart(2, "0")}`;
+  return 过了早间提醒时刻(现在);
 }
 
 export { 找条线总管理, 找直属上级 } from "./tri-state-people";
@@ -129,7 +130,7 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
 export type 三态提醒明细 = { 客户: number; 人: number };
 
 /**
- * 钟上那一遍（nightly.ts 调）：北京 08:00 起、今天还没发过才发。三态没开 / 不是企业版 = null。
+ * 钟上那一遍（nightly.ts 调）：北京 08:30 起、今天还没发过才发。三态没开 / 不是企业版 = null。
  * 先按最新事实把钟对一遍（00:05 以后有人记了沟通的，不再提醒），再按 算三态() 的提醒发
  */
 export async function 钟上三态提醒(现在: Date = new Date()): Promise<三态提醒明细 | null> {
@@ -157,7 +158,7 @@ export const 交接兜底水位键 = "entHandoverStuckDay";
 
 /**
  * 交接挂起兜底的每日一遍（nightly.ts 调，和 钟上三态提醒 并列；P-转-25 ①：超 15 个工作日或 30 天推系统管理员裁决，不依赖三态开关）：
- * 北京 08:00 起、今天还没跑过才跑；企业版、项目模式开着就跑（三态关着也跑）。每笔只推一次靠 notify 的 key 和 交接挂起兜底 里的「推过」去重，
+ * 北京 08:30 起、今天还没跑过才跑；企业版、项目模式开着就跑（三态关着也跑）。每笔只推一次靠 notify 的 key 和 交接挂起兜底 里的「推过」去重，
  * 三态开着时三态那一遍不再调它，所以不会发两遍。返回推了几条，没到点 / 跑过了 / 没开 = null
  */
 export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {

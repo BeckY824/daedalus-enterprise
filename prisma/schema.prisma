@@ -3271,3 +3271,37 @@ model EntUseCount {
   @@id([userId, feature, day])
   @@index([day, feature])
 }
+
+/// 按人停表（T-0423，Even E-1141 / E-1144）：请假起止日期（按天，北京日 YYYY-MM-DD，含两端）。本人改自己的，系统管理员能改别人的。
+/// 不建外键：同 EntMember。夜间 / 周末 / 节假日 / 请假四个开关存在 Setting enterprise.receive_self 那份本人接收表里（和分配侧读同一份）
+model EntReceiveLeave {
+  id        String   @id @default(cuid())
+  userId    String
+  startDay  String
+  endDay    String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// 按人停表（付费点 2）：接收时间日历里单独点亮 / 点灭的某一天。receive = true 点亮（那天照常接收），false 点灭（那天不接收）
+model EntReceiveDay {
+  userId    String
+  day       String
+  receive   Boolean
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, day])
+}
+
+/// 按人停表（T-0423，225）：接收设置版本。一行 = 这个人从 effectiveAt 起用的那份设置（四个开关 + 总的接收开关 + 请假段 + 按天例外，JSON 快照）；
+/// 每次改设置在同一事务里追加一行，只追加不改；钟按时刻分段取版本，改设置不回头改已走的，反复拨开关也不重新计时。不建外键：同 EntReceiveLeave
+model EntReceiveVersion {
+  id          String   @id @default(cuid())
+  userId      String
+  effectiveAt DateTime
+  snapshot    String
+  createdAt   DateTime @default(now())
+
+  @@index([userId, effectiveAt])
+}

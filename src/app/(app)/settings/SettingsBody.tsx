@@ -13,6 +13,10 @@ import { 读卡点默认, 读卡点角色开关, 原因字典, 卡点权限 } fr
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 冷项目新口径开着, 冷项目新口径说明 } from "@/lib/enterprise/cold-days";
 import { 读本人接收 } from "@/lib/enterprise/receive-self";
+import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
+import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 接收现在 } from "@/lib/enterprise/receive-clock";
+import { 北京日 } from "@/lib/enterprise/cn-workday";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
@@ -89,7 +93,10 @@ async function 粘贴开关现值() {
   const 值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
   const 直写授权未含 = 值.paste_direct_write && !新功能开着(直写功能键);
   值.paste_direct_write = 新功能开着(直写功能键);
-  return { 值, 直写授权未含 };
+  // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
+  const 接收日历授权未含 = 值.receive_calendar && !接收日历开着();
+  值.receive_calendar = 接收日历开着();
+  return { 值, 直写授权未含, 接收日历授权未含 };
 }
 
 export default async function SettingsBody() {
@@ -325,6 +332,7 @@ export default async function SettingsBody() {
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
           教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 角色们: [...(org.离职角色?.get(u.id) ?? [])] })) : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
+          接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,
@@ -399,9 +407,11 @@ export default async function SettingsBody() {
   const 接收设置 = 企业版() && !(await 不能当负责人(me.id))
     ? { ...(await 读本人接收(me.id)), 管理员暂停: !!(await 我的回收暂停(me.id)) }
     : null;
+  const 接收档 = 接收设置 && (await 停表开着()) ? { 付费: 接收日历开着(), 今天: 北京日(接收现在()) } : null;
   return (
     <SettingsView
       接收设置={接收设置}
+      接收档={接收档}
       项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}

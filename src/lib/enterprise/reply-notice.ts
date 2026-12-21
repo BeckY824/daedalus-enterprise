@@ -252,7 +252,7 @@ export async function 待回复客户of(userId: string, 现在: Date = new Date(
     const 段of = (p: 两格) => ({ 时: 时of(p), 始: 瞬间(p.replyStartAt), 终: 瞬间(p.replyEndAt) });
     const 超 = 超时们[0];
     // 截止话（文字）+ 截止于（ISO，首页按它每分钟算「还有 N 小时 M 分」）：只给会转走且还没到点的
-    const 截止of = (x: { 转走于: Date | null }) => (x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通`, 截止于: x.转走于.toISOString() } : {});
+    const 截止of = (x: { 转走于: Date | null; 停表中?: true }) => (x.停表中 ? { 截止话: "停表中，暂不计时" } : x.转走于 && x.转走于.getTime() > 现在.getTime() ? { 截止话: `请在 ${截止钟点话(x.转走于, 现在)} 前记录一条有效沟通`, 截止于: x.转走于.toISOString() } : {});
     const 起前早 = [...起前].sort((a, b) => a.止.getTime() - b.止.getTime())[0];
     // 起链前那条（刚建档 / 刚领取，30 分钟还没过）：分配于 = 起算那一刻不知道，写「待首步跟进」；始 = null，首页只显示剩余时间
     const 起前最早 = 起前早 && { projectId: 起前早.id, name: 起前早.name, 时: 空值符, 始: null, 终: null, 分配话: "待首步跟进", 截止话: `请在 ${截止钟点话(起前早.止, 现在)} 前记录一条有效沟通`, 截止于: 起前早.止.toISOString() };

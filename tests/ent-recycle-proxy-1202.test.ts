@@ -1,6 +1,6 @@
 /**
  * E-726（客户 12-02）：客户回收三格 21 / 42 / 1（沉睡第 21 天、即将回收第 42 天、第 43 天 00:05 进公海）。
- *   ① 即将回收提醒在第 42 天北京 08:30 前发出（08:00 起第一个 tick）、只发一次，收件 = 条线总管理 + 负责人 + 直属上级
+ *   ① 即将回收提醒在第 42 天北京 08:30 前发出（E-1475 起 08:30 第一个 tick，和 08:30 同一分钟）、只发一次，收件 = 条线总管理 + 负责人 + 直属上级
  *   ② 上级代选「我还在跟」只在第 42 天开放，必须同时填有效沟通记录；不做「点一下就归零」；员工本人现行为不变
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -61,16 +61,16 @@ afterEach(() => {
 });
 
 describe("① 即将回收提醒第 42 天 08:30 前发出、只发一次", () => {
-  it("提醒时刻写死在 08:30 之前", () => {
+  it("提醒时刻不晚于 08:30", () => {
     expect(三态提醒时刻.时 * 60 + 三态提醒时刻.分).toBeLessThanOrEqual(三态提醒最晚时刻.时 * 60 + 三态提醒最晚时刻.分);
     expect(三态提醒最晚时刻).toEqual({ 时: 8, 分: 30 });
   });
 
-  it("第 42 天 00:05 夜扫进即将回收；07:59 不发，08:00 第一个 tick 就发给条线总管理、负责人、直属上级；08:29 再跑和整天重跑都不重发", async () => {
+  it("第 42 天 00:05 夜扫进即将回收；08:29 不发，08:30 第一个 tick 就发给条线总管理、负责人、直属上级；08:31 再跑和整天重跑都不重发", async () => {
     await 三态夜扫(钟点(42, "00:05"));
-    expect(await 钟上三态提醒(钟点(42, "07:59"))).toBeNull();
+    expect(await 钟上三态提醒(钟点(42, "08:29"))).toBeNull();
     expect(await 收到(人.总内.id)).toHaveLength(0);
-    expect(await 钟上三态提醒(钟点(42, "08:00"))).toMatchObject({ 客户: 1 });
+    expect(await 钟上三态提醒(钟点(42, "08:30"))).toMatchObject({ 客户: 1 });
     for (const k of ["总内", "乙", "甲"] as const) {
       const n = await 收到(人[k].id);
       expect(n).toHaveLength(1);
@@ -78,14 +78,14 @@ describe("① 即将回收提醒第 42 天 08:30 前发出、只发一次", () =
       expect(n[0].createdAt.getTime()).toBeGreaterThan(0);
     }
     expect(await 收到(人.丙.id)).toHaveLength(0);
-    expect(await 钟上三态提醒(钟点(42, "08:29"))).toBeNull();
+    expect(await 钟上三态提醒(钟点(42, "08:31"))).toBeNull();
     await 钟上三态提醒(钟点(42, "20:00"));
     for (const k of ["总内", "乙", "甲"] as const) expect(await 收到(人[k].id)).toHaveLength(1);
   });
 
   it("第 43 天 00:05 进公海（21 / 42 / 1）", async () => {
     await 三态夜扫(钟点(42, "00:05"));
-    await 钟上三态提醒(钟点(42, "08:00"));
+    await 钟上三态提醒(钟点(42, "08:30"));
     await 三态夜扫(钟点(43, "00:05"));
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 }, select: { pool: true } })).pool).not.toBeNull();
   });
@@ -174,14 +174,14 @@ describe("③ 审查补强（E-726 第 2 单）", () => {
     await 三态夜扫(钟点(0, "00:05"));
     await 三态夜扫(钟点(44, "00:05"));
     expect(await 继续持有(人.甲, 客户, null, 钟点(44, "07:00"), 沟通)).toMatchObject({ ok: false }); // 提醒还没发
-    expect(await 钟上三态提醒(钟点(44, "08:00"))).toMatchObject({ 客户: 1 });
+    expect(await 钟上三态提醒(钟点(44, "08:30"))).toMatchObject({ 客户: 1 });
     expect(await 继续持有(人.甲, 客户, null, 钟点(44, "10:00"), 沟通)).toMatchObject({ ok: true });
   });
 
   it("建议 5：补发那天没代选，第二天关窗（只开第一次提醒发出的那一天）", async () => {
     await 三态夜扫(钟点(0, "00:05"));
     await 三态夜扫(钟点(44, "00:05"));
-    await 钟上三态提醒(钟点(44, "08:00"));
+    await 钟上三态提醒(钟点(44, "08:30"));
     await 三态夜扫(钟点(45, "00:05"));
     expect(await 继续持有(人.甲, 客户, null, 钟点(45, "10:00"), 沟通)).toMatchObject({ ok: false });
     expect(await 痕()).toBe(0);

@@ -45,6 +45,8 @@ export const 能力表 = {
   发票识别: "invoice-ocr", // 1216 发票自动识别：新增发票时上传图片 / PDF 自动填（新增，用 新功能开着()：没设 = 关；还要财务管理开着才生效，见 lib/project/invoice-ocr-switch.ts）
   多合同: "multi-contract", // 金额第二刀 A 单：一个项目多份合同（主合同 + 补充协议），随「财务管理」（新增，用 新功能开着()，没设 = 关；还要财务管理开着才生效，见 lib/project/contracts-switch.ts）
 
+  接收日历: "receive-calendar", // T-0423 接收设置付费档（E-1414 / E-1416 选 A）：接收日历、单日点亮、请假起止、夜间 / 周末 / 节假日三个时段开关；标准版只留「接收新线索」一个开关（新增，用 新功能开着()：没设 = 关；拓普付费功能都上，上线时写开关）
+
   战前速览: "prebrief", // agent/prebrief.ts、agent/prebrief-actions.ts（新增，授权含它才开；增强层，可关）
   个人资产导出: "personal-export", // enterprise/personal-export.ts（新增，同上；无页面入口）
   主管工作台: "coach-desk", // 二阶段 6.3 主管工作台（lib/enterprise/coach-desk-config.ts；新增，默认关，用 新功能开着()：没设 = 关；设置页开关写这一键）
@@ -89,7 +91,7 @@ export const 新客户默认关: readonly 能力key[] = Object.freeze([
 ] as 能力key[]);
 
 /** 二阶段新功能（用 新功能开着() 判断、没签字不开）：轻量预设也写 false，开通新客户时不会被预设成开。和 E-771 那五项分开列，不动原件 */
-export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.主管工作台, 能力表.能力打分, 能力表.话术库, 能力表.录音加精, 能力表.财务管理, 能力表.多合同, 能力表.发票识别] as 能力key[]);
+export const 新功能默认关: readonly 能力key[] = Object.freeze([能力表.查重留痕卡, 能力表.场景引导, 能力表.个人资产导出, 能力表.主管工作台, 能力表.能力打分, 能力表.话术库, 能力表.录音加精, 能力表.财务管理, 能力表.多合同, 能力表.发票识别, 能力表.接收日历] as 能力key[]);
 
 /**
  * 「轻量预设」：新客户开通时写进开关的默认值（开通脚本用；c2 没有授权文件、处在「现状能力」，不读它）。
@@ -121,4 +123,5 @@ export const 现状放行新增: readonly 能力key[] = Object.freeze([
   能力表.财务管理,
   能力表.多合同,
   能力表.发票识别,
+  能力表.接收日历,
 ] as 能力key[]);

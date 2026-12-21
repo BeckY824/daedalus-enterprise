@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -95,8 +95,8 @@ export const 开关表: readonly 开关定义[] = [
     影响: "参与自动分配的销售", when: "下一条分配起", 默认: true,
     off: "关掉以后照旧按配额分，没填配额的人不参与自动分配" },
   { k: "scan_detect", g: "lead", 名: "扫库检测", alias: "扫库 撞号 查重 查号码 查客户名 刷库 监控 通知上级",
-    what: "开着：记录「+」查重和新建向导查号码 / 查客户名的次数；同一人当天查询 ≥50 次且撞号率 ≥60%，第二天早 8 点通知其直属上级（没有直属上级时发系统管理员）。只记次数和指纹，不存号码、客户名原值，记录留 90 天。",
-    影响: "用「+」查重、新建向导查号码 / 查客户名的人（其直属上级收通知）", when: "之后的新查询起记；凌晨扫昨天的、早 8 点发", 默认: true, 小: true,
+    what: "开着：记录「+」查重和新建向导查号码 / 查客户名的次数；同一人当天查询 ≥50 次且撞号率 ≥60%，第二天早 8:30 通知其直属上级（没有直属上级时发系统管理员）。只记次数和指纹，不存号码、客户名原值，记录留 90 天。",
+    影响: "用「+」查重、新建向导查号码 / 查客户名的人（其直属上级收通知）", when: "之后的新查询起记；凌晨扫昨天的、早 8:30 发", 默认: true, 小: true,
     off: "关掉以后不再记查询、不再扫、不再发通知；已记的记录满 90 天照清" },
   { k: "reply_overdue", g: "lead", 名: "超时未跟进自动转", tab: "org", 找: "组织规则", 位: "组织架构 → 组织规则", alias: "超时 自动转 30 分钟 60 分钟 90 分钟 自建 自领 提醒 回复时间",
     // 客户 11-23：不说「本线下一位」
@@ -125,7 +125,7 @@ export const 开关表: readonly 开关定义[] = [
   { k: "pending_claim_remind", g: "pool", 名: "待认领提醒", alias: "待认领 提醒 14 天 28 天 堆积 没人领 渠运 市场管理",
     what: "开着：项目待认领（没人真接手）满 14 天，负责人在每天的汇总提醒里多一行「你有 X 个待认领超过 14 天」，点进去是项目页「待认领」筛选；之后每满 7 天再提一次，满 28 天仍没动同样抄给直属上级。渠道运营名下的发给市场管理；销售管理名下的提醒本人「请跟进或分下去」。只提醒，不改归属、不进公海、不算持有。",
     开后果: "打开后系统记下打开这一刻：现有的待认领一个不动，从这一刻起算天数（满 14 天才开始提醒）；打开之后新变成待认领的，从建档那天起算。只发提醒，不改任何项目。",
-    影响: "有待认领项目的负责人、他们的直属上级、市场管理", when: "打开后从打开时刻起算；每天北京 08:00 起发", 默认: false, 关不问: true,
+    影响: "有待认领项目的负责人、他们的直属上级、市场管理", when: "打开后从打开时刻起算；每天北京 08:30 起发", 默认: false, 关不问: true,
     off: "关掉后不再提醒，项目页「待认领超 14 天」筛选收起；「待认领」筛选照旧。已发的通知留着。再打开会重新记打开时刻、重新起算" },
   { k: "market_judge", g: "lead", 名: "市场建线索按去向记合格 / 不合格（MQL）", alias: "市场判定 MQL 合格 不合格 当场判 潜客培育 终止 合格率 市场成员",
     what: "开着：市场成员新建线索时不用判合格 / 不合格，只选去向，系统按去向记：指定 / 自动分配 = 合格（交给销售）；暂不分配 = 不合格·潜客培育（先自己跟，下一步必填）；终止 = 不合格·线索流失（原因必填）。渠道列表多两列「MQL 合格率」「SQL 有效率」；渠道看板原「有效率」改叫「SQL 有效率（销售验证）」。只有纯市场成员（市场管理、渠道运营）要判，兼销售或销售管理的不用判；非市场成员建线索不受影响；导入、批量转让、重复咨询、查重领取不用判。",
@@ -182,7 +182,7 @@ export const 开关表: readonly 开关定义[] = [
     影响: "「仅记录用」的项目", when: "超时回收开着时，下一次扫的时候", 默认: false, parent: "node_timeout",
     off: "关掉以后「仅记录用」项目不再超时回收" },
   { k: "tri_state", g: "pool", 名: "客户回收（沉睡 → 即将回收 → 进公海）", tab: "recycle", 找: "客户回收", 位: "客户回收", alias: "三态 沉睡 即将回收 公海 回收",
-    what: "开着：很久没有有效沟通的客户进沉睡待定、即将回收，满期自动进客户公海；每天 08:00 给负责人和上级发提醒。",
+    what: "开着：很久没有有效沟通的客户进沉睡待定、即将回收，满期自动进客户公海；每天 08:30 给负责人和上级发提醒。",
     影响: "全员的客户（市场成员名下的不计时）", when: "打开当下就计时，几分钟内建好状态，当天就发提醒", 默认: false,
     危: "打开当下就给全部客户计时，几分钟内建好沉睡 / 即将回收状态，当天就发提醒",
     off: "关掉后不再按客户计时，不再发沉睡、即将回收的提醒，到期的客户也不会自动进公海" },
@@ -304,6 +304,12 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，客户详情多一张只读卡片，只看不改，不影响查重本身。",
     影响: "能打开客户详情的人（只读）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后客户详情不再有这张卡；留痕记录本身留着，再打开就都在" },
+  // 接收日历（T-0423，E-1414 / E-1416 选 A，付费档）：库里是能力开关键 enterprise.cap.receive-calendar，没设 = 关，显式 true 才开；要授权文件含这项才真生效
+  { k: "receive_calendar", g: "lead", 名: "接收日历（付费）", alias: "接收 日历 请假 点亮 夜间 周末 节假日 付费 停表 receive-calendar",
+    what: "开着：每个人在「设置 → 接收设置」里多出接收日历、单日点亮 / 点灭、请假起止日期，以及夜间 / 周末 / 节假日三个时段开关，分线索、提醒、转人、作废按他自己的设置停表；关着：只有「接收新线索」一个开关，夜里、休息日一律顺延。",
+    开后果: "打开后，每个人在接收设置里多出日历、请假和三个时段开关；已在走的提醒钟从打开那一刻往后按新设置算，打开前已走的分钟保留，不回头重算；每个人存过的设置原样生效。要「按人停表」总开关也开着才起作用。",
+    影响: "全员（各自的接收设置）；在途的提醒、转人钟（从切换那一刻往后）", when: "立即，只管打开之后", 默认: false, 关不问: true,
+    off: "关掉以后接收设置回到只有「接收新线索」一个开关，夜里、休息日一律顺延；已存的日历、请假、时段设置留着，再打开就恢复；已走的分钟按当时的档位保留" },
 ];
 
 export const 开关of = Object.fromEntries(开关表.map((s) => [s.k, s])) as Record<开关键, 开关定义>;

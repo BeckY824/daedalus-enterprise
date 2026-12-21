@@ -1,12 +1,12 @@
 /**
- * E-436 二 / E-444 ⑦：转让异议的两类提醒（客户 11-28 E-444 第 7 条）。都挂在每分钟的钟上（lib/project/nightly.ts），北京 08:00 后才发、一天最多算一遍；
+ * E-436 二 / E-444 ⑦：转让异议的两类提醒（客户 11-28 E-444 第 7 条）。都挂在每分钟的钟上（lib/project/nightly.ts），北京 08:30 后才发（T-0672，原 08:00；只是发出时刻，工作日数按北京日算，不受影响）、一天最多算一遍；
  * 多进程只在拿到 jobs 锁的那个进程里跑（钟本身就只在那个进程里起，instrumentation.ts）。只提醒，不改任何异议的结果。
  * 工作日 = 扣法定节假日、认调休上班（cn-workday.ts，和超时自动转同一张表）。
  *
- *  1. 待裁定满 5 个整工作日没人裁（到点 = 提异议日之后第 5K+1 个工作日 08:00，K = 第几次）：提醒当前裁定人（按组织重算，停用的自然不在）+ 全部在职系统管理员；之后每再满 5 个整工作日提醒一次，直到裁定
+ *  1. 待裁定满 5 个整工作日没人裁（到点 = 提异议日之后第 5K+1 个工作日（北京日，通知 08:30 起发），K = 第几次）：提醒当前裁定人（按组织重算，停用的自然不在）+ 全部在职系统管理员；之后每再满 5 个整工作日提醒一次，直到裁定
  *     （裁定 / 撤销后状态不再是「待裁定」，自然不再发）。标题带「第 N 次提醒」。起算 = 提异议那天（北京日）之后第 1 个工作日算第 1 天。
  *     去重键 objection-remind:<id>:<N>，同一条同一次只记一行；钟停了几天再起，只补当下该发的那一次（不一口气补发 1..N）。
- *  2. 待手工退回到点没处理：提醒全部在职系统管理员。起算 = 裁定那天之后。口径（我方回执）：每条到点（裁定日之后满 3 个整工作日，即第 4 个工作日 08:00）时提醒一次，
+ *  2. 待手工退回到点没处理：提醒全部在职系统管理员。起算 = 裁定那天之后。口径（我方回执）：每条到点（裁定日之后满 3 个整工作日，即第 4 个工作日）时提醒一次，
  *     同一天到点的几条合成一条发，一天最多一条（key objection-manual-return:YYYY-MM-DD）。
  *     客户可能改成「没处理就每天提醒」：「每条只提醒一次」只是 手工退回要提醒 这一处判断，改成每天提醒只动它（见该函数注释）。
  */
@@ -14,7 +14,7 @@ import type { EntTransferObjection } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, setSetting } from "@/lib/settings";
-import { beijingWallIso } from "@/lib/business-clock";
+import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 企业版 } from "./switch";
 import { notify } from "./notify";
 import { 读组织 } from "./org";
@@ -51,7 +51,7 @@ export function 第几个工作日(起日: string, n: number): string {
 export const 待裁第几次 = (提于: Date, 今天: string): number => Math.floor(Math.max(0, 工作日数含节假日(北京日(提于), 今天) - 1) / 待裁提醒工作日);
 
 /**
- * 这条待手工退回今天要不要提醒（唯一的一处判断）。现在 = 「每条只提醒一次」：到点那天（裁定日之后第 4 个工作日 08:00，即满 3 个整工作日）起、
+ * 这条待手工退回今天要不要提醒（唯一的一处判断）。现在 = 「每条只提醒一次」：到点那天（裁定日之后第 4 个工作日，即满 3 个整工作日）起、
  * 还没提醒过（到点日在水位之后）。客户改成「没处理就每天提醒」时，把这一行改成 `工作日数含节假日(裁定日, 今天) > 手工退回提醒工作日` 即可，不用动别处。
  */
 export function 手工退回要提醒(裁定于: Date, 今天: string, 水位: string | null): boolean {
@@ -60,7 +60,7 @@ export function 手工退回要提醒(裁定于: Date, 今天: string, 水位: s
 }
 
 const 话of = (r: EntTransferObjection) => `${对象叫(r.kind)}「${r.targetName}」`;
-const 北京八点后 = (现在: Date) => beijingWallIso(现在).slice(11, 16) >= "08:00";
+const 北京过了早间时刻 = 过了早间提醒时刻; // 08:30（T-0672，原 08:00），和每日汇总同一个值
 
 async function 在职系统管理员们(): Promise<string[]> {
   const org = await 读组织();
@@ -69,7 +69,7 @@ async function 在职系统管理员们(): Promise<string[]> {
 
 /** 一：待裁定满 5 个工作日 */
 export async function 钟上待裁提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !北京八点后(现在)) return 0;
+  if (!企业版() || !北京过了早间时刻(现在)) return 0;
   const 今天 = 北京日(现在);
   if ((await getSetting<string>(待裁提醒水位键)) === 今天) return 0;
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待裁定 }, orderBy: [{ submittedAt: "asc" }, { id: "asc" }], take: 500 });
@@ -100,7 +100,7 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
 
 /** 二：待手工退回到点没处理，合成一条发给全部在职系统管理员 */
 export async function 钟上手工退回提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !北京八点后(现在)) return 0;
+  if (!企业版() || !北京过了早间时刻(现在)) return 0;
   const 今天 = 北京日(现在);
   const 水位 = (await getSetting<string>(手工退回提醒水位键)) || null;
   if (水位 === 今天) return 0;
