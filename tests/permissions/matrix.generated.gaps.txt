@@ -131,6 +131,7 @@
     src/lib/project/blocker.ts
     src/lib/project/board-member.ts
     src/lib/project/commission-db.ts
+    src/lib/project/commission-formula-db.ts
     src/lib/project/commission-offline.ts
     src/lib/project/commission.ts
     src/lib/project/customer-list-projects.ts

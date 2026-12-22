@@ -42,7 +42,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 项目「已开票」勾选（12-15 第三批，lib/project/invoiced.ts 已开票动作们）
   invoice: "标已开票", "invoice-undo": "取消已开票标记", "invoice-amount": "改可开票金额", "invoice-create": "录发票", "invoice-update": "改发票", "recon-money": "照核对表改合同金额 / 居间费", "recon-payment": "照核对表改回款", "recon-import": "导入核对表", "recon-undo": "撤回核对表导入", "invoice-void": "作废发票", "fee-field-value": "改费用字段金额",
   // 财务管理·结算（金额第一刀，lib/project/settle-words.ts 结算动作们）
-  "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "commission-autofix": "配比例补固定提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
+  "settle-fill": "填结算", "settle-confirm": "确认结算", "settle-revoke": "撤销结算确认", "settle-exit": "退出订单退回结算确认", "settle-invoiced": "改已开票金额", "settle-base": `补${结算底价名}`, "settle-revoke-commission": "撤销结算退回已更正提成", "commission-formula": "改提成公式", "commission-autofix": "配比例补固定提成", "settle-migrate": "结算-历史迁移", "settle-migrate-revert": "结算-历史迁移撤回",
   // 项目「提成已线下结清」标记（E-564，lib/project/commission-offline.ts）
   "commission-offline": "标提成已线下结清", "commission-offline-undo": "撤销提成已线下结清",
   "share-confirm-ask": "申请项目待确认", "share-confirm-approve": "同意项目成立", "share-confirm-reject": "拒绝项目", "share-confirm-expire": "项目确认超时作废",
@@ -91,7 +91,7 @@ const ACTION_COLOR: Record<string, string> = {
   pool: "default", claim: "cyan", "pool-way": "cyan", merge: "geekblue", restore: "green", purge: "error", export: "magenta",
   "merge-undo": "default", "project-move-customer": "geekblue", "project-move-customer-undo": "default",
   invoice: "gold", "invoice-undo": "default", "invoice-amount": "orange", "fee-field-value": "orange",
-  "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-base": "gold", "settle-revoke-commission": "warning", "commission-autofix": "gold", "settle-migrate": "default", "settle-migrate-revert": "warning",
+  "settle-fill": "gold", "settle-confirm": "green", "settle-revoke": "warning", "settle-exit": "default", "settle-invoiced": "gold", "settle-base": "gold", "settle-revoke-commission": "warning", "commission-formula": "gold", "commission-autofix": "gold", "settle-migrate": "default", "settle-migrate-revert": "warning",
   "share-confirm-ask": "gold", "share-confirm-approve": "green", "share-confirm-reject": "error", "share-confirm-expire": "default",
   "commission-offline": "gold", "commission-offline-undo": "default", "commission-pending-offline": "gold", "commission-pending-system": "green",
   "amount-pending": "gold", "amount-pending-off": "default",

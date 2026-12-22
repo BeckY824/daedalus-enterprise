@@ -6,7 +6,7 @@ import { 企业版 } from "../enterprise/switch";
 import { 读组织 } from "../enterprise/org";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
-import { 能看提成, 底价对我隐藏们 } from "../project/commission-db";
+import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "../project/commission-db";
 import { 没固定的原因 } from "../project/settle-write";
 import { 没固定原因 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
@@ -84,14 +84,15 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   if (!们.length) return null;
   const 开 = 结算开着();
   const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
-  const 藏 = await 底价对我隐藏们(我 ?? { id: userId, role: "" }, 们.map((p) => p.ownerId), await 读组织(), defaultClient);
+  const 问的人 = 我 ?? { id: userId, role: "" }, org = await 读组织();
+  const 藏 = await 底价对我隐藏们(问的人, 们.map((p) => p.ownerId), org, defaultClient), 藏公式 = !一律看得到底价(问的人, org); // 公式卡在哪一项会带出费用项名字，只跟财务、系统管理员说（T-0699）
   const 原因of = async (p: (typeof 们)[number]): Promise<string> => {
     const 不计 = 不计提原因(p);
     if (不计) return 不计;
     if (p.phase !== "订单") return 没固定原因.没进订单;
     if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return 没固定原因.没确认;
     // 旧的底价 0 当没填：没固定的原因 判不出来时按没底价说
-    return (await 没固定的原因(defaultClient, p, 藏.get(p.ownerId) ?? true)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
+    return (await 没固定的原因(defaultClient, p, 藏.get(p.ownerId) ?? true, 藏公式)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
   };
   const 行: { 项目: string; 原因: string }[] = [];
   for (let i = 0; i < 们.length; i += 一批)

@@ -315,6 +315,21 @@ describe("提成、底价", () => {
   };
   const 固定了的 = async () => (await prisma.entCommission.findMany({ where: { fixedAt: { not: null } }, orderBy: { projectId: "asc" } })).map((c) => c.projectId);
 
+  it("按公式提成：同一张表里先补合同金额、居间费再确认，预演按写完的数判，会固定的和真固定的逐单对得上（T-0699）", async () => {
+    const 公式 = { 版本: 1, 行: [{ 项们: [{ 项: "合同金额", 号: "+" }, { 项: "居间费", 号: "-" }], 比例: 10 }], 下限: null, 上限: null };
+    for (const [key, v] of [["entCommissionRatesByUser", { [销售.id]: { 口径: "公式" } }], ["entCommissionFormulaByUser", { [销售.id]: 公式 }]] as const) await prisma.setting.create({ data: { key, value: JSON.stringify(v) } });
+    const { 写能力开关 } = await import("@/lib/capability-store");
+    await 写能力开关("settle-pick", true);
+    invalidateSettingsCache();
+    const 结 = { 结算金额: 800, 结算币种: "CNY", 结算确认状态: "已确认" };
+    const 表 = await 表of({ 主表: { "o-yi": { 合同金额: 900, 合同币种: "CNY", 居间费: 100, ...结 }, "o-bing": { 合同币种: "USD", ...结 }, "o-jia": { 结算确认状态: "已确认" } }, 合同: { "k-1": { 合同金额: 1200 } } });
+    const 预 = await 比(表, 财务, true);
+    expect([[...预.会固定].sort(), Object.values(预.不固定)]).toEqual([["o-jia", "o-yi"], [1]]);
+    expect(好(await 接着写(好(await 开(表, { 带确认: true })).批次Id!))).toMatchObject({ 没写: [], 固定了: 2, 预演会固定: 2, 没固定: [] });
+    const 定 = async (projectId: string) => (await prisma.entCommission.findUnique({ where: { projectId } }))?.fixedTotal ?? null;
+    expect([await 定("o-yi"), await 定("o-jia"), await 定("o-bing")]).toEqual([80, 99, null]);
+    await 写能力开关("settle-pick", undefined);
+  });
   it("溢价分档、外币、汇率写入时才取：预演列进会固定并标「取到汇率后会固定」，取到了就逐单对得上", async () => {
     const 表 = await 外币一单人民币一单();
     const 预 = await 比(表, 财务, true);
