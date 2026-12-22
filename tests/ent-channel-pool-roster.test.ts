@@ -174,6 +174,47 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     }
   });
 
+  it("公海按业务线开着：限线的人 M 不数别线，等于公海页总数；没设线、系统管理员、开关关着不变", async () => {
+    const 渠 = async (name: string) => (await prisma.channel.create({ data: { name, platform: "抖音", channelOwnerId: 老板.id } })).id;
+    const [客户公海, 项目公海] = [await 渠("抖音|丙号"), await 渠("抖音|丁号")];
+    const 建管 = async (email: string, line: string | null): Promise<人> => {
+      const id = (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: id, bizRole: "sales_mgr", line } });
+      return { id, name: email, role: "SALES" };
+    };
+    const 内管 = await 建管("nei", "内贸"), 无线管 = await 建管("wu", null);
+    let 号 = 0;
+    const 建 = async (name: string, channelId: string, 客户线: string, 客户进公海: boolean, 项目线: string | null) => {
+      const c = (await prisma.customer.create({ data: { name: `${name}客户`, phone: `1370000000${++号}`, salesOwnerId: 销售乙.id, bizLine: 客户线, channelId } })).id;
+      if (客户进公海) await prisma.customerPool.create({ data: { customerId: c } });
+      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: new Date(), channelId, bizLine: 项目线 } })).id;
+    };
+    // 客户在公海：按客户的线判（项目自己选了来源也一样）
+    await 建("本线", 客户公海, "内贸", true, null);
+    await 建("别线", 客户公海, "外贸", true, null);
+    // 客户不在公海：按项目判（客户的线故意写反），说不清线的、自己是已同意组员的照数；邀请还没同意的不算
+    await 建("项目本线", 项目公海, "外贸", false, "内贸");
+    await 建("项目别线", 项目公海, "内贸", false, "外贸");
+    await 建("项目说不清", 项目公海, "外贸", false, null);
+    for (const [名, inviteStatus] of [["项目别线组员", "JOINED"], ["项目别线待同意", "PENDING"]]) await prisma.projectMember.create({ data: { projectId: await 建(名, 项目公海, "外贸", false, "外贸"), userId: 内管.id, inviteStatus } });
+    const 数 = async (谁: 人, ch: string) => {
+      设(谁);
+      const M = (await 以谁的身份(谁.id, () => 读渠道统计([{ id: ch, createdAt: 北京时刻("2026-01-01 08:00"), endDate: null }], new Date(), 谁)))[ch].名单!.关联项目.公海;
+      return { M, 页: (await 公海页(谁, 公海名单链接(ch, "关联项目"))).总数 };
+    };
+    const 开关 = async (on: boolean) => { await setSetting("enterprise.pool_by_line.on", on); invalidateSettingsCache(); 忘掉企业版范围(); };
+    await 开关(true);
+    expect.soft(await 数(内管, 客户公海)).toEqual({ M: 1, 页: 1 });
+    expect.soft(await 数(内管, 项目公海)).toEqual({ M: 3, 页: 3 });
+    for (const 谁 of [无线管, 老板]) {
+      expect(await 数(谁, 客户公海), 谁.name).toEqual({ M: 2, 页: 2 });
+      expect(await 数(谁, 项目公海), 谁.name).toEqual({ M: 5, 页: 5 });
+    }
+    await 开关(false);
+    expect(await 数(内管, 客户公海)).toEqual({ M: 2, 页: 2 });
+    expect(await 数(内管, 项目公海)).toEqual({ M: 5, 页: 5 });
+  });
+
   it("名单段、公海名单链接", () => {
     expect(公海名单链接("c1", "关联线索")).toBe("/pool?projChannel=c1&phase=%E7%BA%BF%E7%B4%A2&open=1");
     expect(公海名单链接("c1", "关联项目")).toBe("/pool?projChannel=c1");

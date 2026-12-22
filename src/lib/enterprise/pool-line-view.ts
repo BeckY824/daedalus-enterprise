@@ -7,7 +7,7 @@ import type { Prisma } from "@/generated/prisma";
 import { prisma } from "../prisma";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
-import { 客户属线条件, 客户说不清线 } from "./line-viewer";
+import { 客户属线条件, 客户说不清线, 项目属线条件, 项目说不清线 } from "./line-viewer";
 import { 权限组织 } from "./org";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 谁 } from "./permissions";
@@ -65,6 +65,28 @@ export async function 非别线公海客户条件(me: 谁 | string): Promise<Pri
       客户说不清线 as Prisma.CustomerWhereInput,
       { salesOwnerId: 人.id },
       组员的客户(人.id) as Prisma.CustomerWhereInput,
+    ],
+  };
+}
+
+/**
+ * 「非别线公海项目」的 Prisma 条件（项目 where，项目已在公海）：公海页渠道名单和渠道页「另 M 条在公海」共用（list.ts 公海名单条件）。
+ * 客户在公海的按客户判（同 非别线公海客户条件）；客户不在公海的按项目判：本线、说不清线、或本人是已同意的组员（同公海页项目行，unified-pool-db.ts 别线行ids）。
+ * null = 不加条件（开关关着、不限线的人）
+ */
+export async function 非别线公海项目条件(me: 谁): Promise<Prisma.ProjectWhereInput | null> {
+  const 非别 = await 非别线公海客户条件(me);
+  const org = 非别 && (await 权限组织());
+  const 线 = org && 公海操作限线(me, org);
+  if (!非别 || !org || !线) return null;
+  const 外贸们 = [...org.成员].filter(([, m]) => m.line === "外贸").map(([id]) => id);
+  return {
+    OR: [
+      { customer: { is: { AND: [{ pool: { isNot: null } }, 非别] } } },
+      {
+        customer: { is: { pool: { is: null } } },
+        OR: [项目属线条件(线, 外贸们) as Prisma.ProjectWhereInput, 项目说不清线 as Prisma.ProjectWhereInput, { members: { some: { userId: me.id, inviteStatus: "JOINED" } } }],
+      },
     ],
   };
 }

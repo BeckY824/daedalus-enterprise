@@ -14,7 +14,7 @@ const 临时 = vi.hoisted(() => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crm-poolleak-"));
   fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db"), path.join(dir, "A.db"));
   if (fs.existsSync(path.resolve(__dirname, "../prisma/test.db-wal"))) fs.copyFileSync(path.resolve(__dirname, "../prisma/test.db-wal"), path.join(dir, "A.db-wal"));
-  return { dir };
+  return { dir, 开: false, 句: [] as string[] };
 });
 const 登录 = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -22,7 +22,8 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
-  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
+  const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1`, log: [{ emit: "event", level: "query" }] });
+  (raw as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (临时.开) 临时.句.push(e.query); });
   return { prisma: 加上限定(raw), defaultClient: raw };
 });
 
@@ -37,6 +38,8 @@ import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
 import { dayjs } from "@/lib/utils";
 import { 清首页缓存 } from "@/lib/home-cache";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { TOOL_MAP } from "@/lib/agent/tools";
+import { getBusiness } from "@/lib/business";
 
 const 老板 = "pl_boss", 线老板 = "pl_boss_line", 内管 = "pl_in_mgr", 无线管 = "pl_mgr", 下属 = "pl_sub", 组员管 = "pl_member_mgr";
 const 照旧的人 = [老板, 线老板, 无线管, 组员管];
@@ -171,6 +174,48 @@ describe("AI 盯盘 team", () => {
     for (const id of [老板, 线老板, 无线管]) expect(await 盯(id), id).toContain("别线-下属计划");
     await 设开关(false);
     expect(await 盯(内管)).toContain("别线-下属计划");
+  });
+});
+
+describe("AI 盯盘 team：说明和总数", () => {
+  const 问 = (id: string, scope: "team" | "mine") => 以(id, async () => (await TOOL_MAP.get("get_watchlist")!.run({ scope }, { userId: id, b: await getBusiness() } as never)).data as { 总数: number; 显示: number; 说明?: string; items: { reason: string }[] });
+  const 话 = "同事在别业务线公海客户上的计划不在内";
+  it("开：限线的人问 team，总数不含别线那条计划，说明写清；问自己的、照旧的人、开关关着不带这句", async () => {
+    const 开着 = await 问(内管, "team");
+    expect(开着.说明).toContain(话);
+    expect((await 问(内管, "mine")).说明).toBeUndefined();
+    for (const id of [老板, 线老板, 无线管]) expect((await 问(id, "team")).说明, id).toBeUndefined();
+    // 那位别线客户久没跟进：计划不在内，但作为沉睡客户仍占一行、只给客户名，总数含它
+    expect([开着.总数, 开着.显示]).toEqual([2, 2]);
+    expect(开着.items.map((x) => x.reason)).toContain("别业务线的公海客户，只给客户名");
+    // 刚跟进过、不算沉睡时，只剩那条计划：开着总数不含它，关着含
+    await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: new Date() } });
+    try {
+      const 开 = await 问(内管, "team");
+      expect([开.总数, 开.显示]).toEqual([1, 1]);
+      await 设开关(false);
+      const 关 = await 问(内管, "team");
+      expect([关.总数, 关.显示]).toEqual([2, 2]);
+      expect(关.说明).toBeUndefined();
+    } finally { await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: 早 } }); }
+  });
+});
+
+describe("已知在公海的不再问一遍", () => {
+  // 开关开着比关着多出来的公海表查询：判线那一句自带的 1 句；再多就是又问了一遍「在不在公海」
+  const 公海句 = async (读: () => Promise<unknown>) => {
+    await 读(); // 先热一遍组织、设置缓存
+    临时.句.length = 0; 临时.开 = true;
+    try { await 读(); } finally { 临时.开 = false; }
+    return 临时.句.filter((q) => /FROM `?"?(main`?"?\.`?"?)?CustomerPool/.test(q)).length;
+  };
+  it.each([
+    ["项目列表", () => 以(内管, (me) => 读项目列表(me, {}))],
+    ["项目中栏", () => 以(内管, (me) => 读名单项目(me, 字典of(true)))],
+  ] as const)("%s：开关开着只多判线自带的 1 句", async (_名, 读) => {
+    const 开着 = await 公海句(读);
+    await 设开关(false);
+    expect(开着 - (await 公海句(读))).toBe(1);
   });
 });
 

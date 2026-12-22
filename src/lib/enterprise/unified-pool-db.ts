@@ -533,11 +533,9 @@ async function 读公海页内(me: 身, sp0: 公海筛选, page: number, pageSiz
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
   if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);
   const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件, 小标: !!选.看小标 });
-  const 全部行0 = await 按名单展开(骨, 名单条件);
-  // 公海按业务线（1212A-64）：渠道名单本身就是筛选，别线行整个不出；本线数照旧、别线数写 0
+  // 公海按业务线（1212A-64）：渠道名单本身就是筛选，别线行整个不出（公海名单条件 里已排掉，和渠道页 M 同一句）；本线数照旧、别线数写 0
+  const 全部行 = await 按名单展开(骨, 名单条件);
   const 切 = await 别线切分of(me);
-  const 别ids = 切 ? await 别线行ids(me, 全部行0) : new Set<string>();
-  const 全部行 = 切 ? 全部行0.filter((r) => !别ids.has(r.id)) : 全部行0;
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: true });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));

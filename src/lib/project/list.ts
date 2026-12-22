@@ -63,7 +63,7 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目�
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
@@ -820,7 +820,8 @@ async function 拼项目行(
   // 公海里的项目负责人一栏写原负责人（企业版库里已清空，从留痕取）
   const 原负责人 = await 历史负责人们(prisma, rows.filter((r) => r.pooledAt).map((r) => r.id));
   const 负责人of = (p: 行带include) => (p.pooledAt ? 原负责人.get(p.id) ?? p.ownerId : p.ownerId);
-  const [人, 可见, 收回, 待复核, 后售们, 待认领们, 历史待补们, 跳过, 下一步组织] = await Promise.all([
+  const 公海客户ids = rows.filter((p) => p.customer.pool).map((p) => p.customerId);
+  const [人, 可见, 收回, 待复核, 后售们, 待认领们, 历史待补们, 跳过, 下一步组织, 别线] = await Promise.all([
     // 定时分配的接手人（PR3）一并取名字
     prisma.user.findMany({ where: { id: { in: [...new Set([...rows.map(负责人of), ...rows.flatMap((r) => (r.scheduledAssignTo ? [r.scheduledAssignTo] : []))])] } }, select: { id: true, name: true } }),
     看得到的客户(rows.map((r) => r.customerId)),
@@ -836,6 +837,7 @@ async function 拼项目行(
     c.跳过 !== undefined ? Promise.resolve(c.跳过) : (企 ? 视图中跳过() : Promise.resolve(false)),
     // 组织这一页取一次（列表条件里回避豁免已经读过，这里是同一份缓存），行内同步算。不按行查库
     企 ? 权限组织() : Promise.resolve(null),
+    别线公海客户们(me, 公海客户ids, new Set(公海客户ids)), // 别线公海客户（公海按业务线开着）：来源不退回客户的渠道；这一页一次判完，在不在公海行里已带着
   ]);
   const 名字 = new Map(人.map((u) => [u.id, u.name]));
   // 4.1：备货状态存的是值，列表里显示字典里现在的名字（改过名才有差别）。只在企业版、有行带备货状态时才读字典，平时不加查询
@@ -870,8 +872,6 @@ async function 拼项目行(
   };
   // 公海里同事客户的项目：不露客户名（按客户名搜、按号码筛、按客户来源算渠道的「客户要露」已在 where 里，列表条件）
   const 露 = (p: 行带include) => 露客户(me, p, 可见);
-  // 别线公海客户（公海按业务线开着）：来源不退回客户的渠道；这一页一次判完
-  const 别线 = await 别线公海客户们(me, rows.filter((p) => p.customer.pool).map((p) => p.customerId));
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
   return rows.map((p) => ({
@@ -1175,11 +1175,11 @@ export async function 列表里的项目(me: { id: string; role?: string }, 候�
 /**
  * 渠道页「另 M 条在公海」（11-11）：一批候选项目里，在公海、并且会出现在公海页「渠道名单」里的那些（P-看-03 公海只在公海页出现，不放进项目列表）。
  * 和项目列表按渠道筛同一条归属规则：项目自己选了来源的照算；没选、跟客户来源算的，客户要露（露客户条件；公海里的项目只认客户看不看得到）。
- * 可见范围（含原负责人回避）由限定层管，这里不另放宽。公海页渠道名单（unified-pool-db.ts 读公海页 的 名单）用同一句，条数对得上
+ * 公海按业务线开着、限线的人：别线的不算（非别线公海项目条件）。可见范围（含原负责人回避）由限定层管，这里不另放宽。公海页渠道名单（unified-pool-db.ts 读公海页 的 名单）用同一句，条数对得上
  */
 export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput): Promise<Prisma.ProjectWhereInput> {
-  const 露 = await 露客户条件(me);
-  return { AND: [候选, { ...项目在公海 }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : [])] };
+  const [露, 非别] = await Promise.all([露客户条件(me), 非别线公海项目条件(me)]);
+  return { AND: [候选, { ...项目在公海 }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : []), ...(非别 ? [非别] : [])] };
 }
 
 /** 公海页按项目一条一行时的筛选（地址栏 projChannel / phase / createdFrom / createdTo / batch / open）；空的那项不筛 */
@@ -1280,7 +1280,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
-  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 别线 = await 别线公海客户们(me, 列.filter((r) => r.customer.pool).map((r) => r.customerId)); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
+  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 公海客户ids = 列.filter((r) => r.customer.pool).map((r) => r.customerId), 别线 = await 别线公海客户们(me, 公海客户ids, new Set(公海客户ids)); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
