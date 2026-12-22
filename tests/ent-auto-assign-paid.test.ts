@@ -80,7 +80,7 @@ let 还原授权 = () => {};
 const 授权 = (启用功能: string[]): 授权状态 => ({ 状态: "有效", 授权: { 客户: "编的", 启用功能 } } as unknown as 授权状态);
 
 // 固定时钟：工作日北京 10:00，只替换 Date，定时器照走
-const 现在 = new Date("2026-12-16T10:00:00+08:00");
+const 现在 = new Date(1_700_013_600_000);
 beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 现在 }); });
 afterEach(() => { vi.useRealTimers(); });
 
