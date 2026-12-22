@@ -248,14 +248,14 @@ describe("按人设置的写", () => {
 });
 
 describe("首页 AI 问数：提成表字段", () => {
-  it("隐底价关着：有底价、定格底价；开着：底价、定格底价、两个底价算的比例都不给，提成总额、定格口径还在", async () => {
+  it("隐底价关着：有底价、定格底价；开着：底价、定格底价和三个比例都不给，提成总额、定格口径还在", async () => {
     const { 查询表 } = await import("@/lib/agent/query");
     await 开关(true, false);
     expect(Object.keys(查询表("提成").字段)).toEqual(expect.arrayContaining(["底价", "定格底价", "基础提成比例", "溢价提成比例", "提成总额", "定格口径", "结算金额提成比例"]));
     await 开关(true, true);
     const 开着 = Object.keys(查询表("提成").字段);
-    for (const k of ["底价", "定格底价", "基础提成比例", "溢价提成比例"]) expect(开着, `隐底价开着不该有「${k}」`).not.toContain(k);
-    expect(开着).toEqual(expect.arrayContaining(["提成总额", "定格口径", "结算金额提成比例"]));
+    for (const k of ["底价", "定格底价", "基础提成比例", "溢价提成比例", "结算金额提成比例"]) expect(开着, `隐底价开着不该有「${k}」`).not.toContain(k);
+    expect(开着).toEqual(expect.arrayContaining(["提成总额", "定格口径"]));
     await 开关(false, true); // 父关：隐底价不生效
     expect(Object.keys(查询表("提成").字段)).toContain("底价");
   });
