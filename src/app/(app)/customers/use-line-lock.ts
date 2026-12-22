@@ -9,7 +9,8 @@ type 线 = "内贸" | "外贸";
 type 锁 = { 线: 线; 市场: boolean } | null;
 let 缓存: Promise<锁> | null = null;
 
-function useRawLineLock(要: boolean): 锁 {
+/** 原样的锁（含是不是市场成员） */
+export function useRawLineLock(要: boolean): 锁 {
   const [锁, set锁] = useState<锁>(null);
   useEffect(() => {
     if (!要) return;

@@ -4,6 +4,7 @@
  * 我自己照列（指定给自己 = 记在自己名下，服务端不查参与状态）。现在选着、但不能指定的那位留在下拉里、灰掉，免得格子里露出内部编号
  */
 import { 按方向挑, type 指定候选表 } from "./assign-direction-pick-core";
+import { 是业务线 } from "./assign-line";
 
 export type 选项 = { value: string; label: string; disabled?: boolean };
 
@@ -17,6 +18,18 @@ export function 方向可指定(可指定: readonly string[] | null | undefined,
   const 向 = new Set(按方向挑(表, 业务线));
   return (可指定 ?? [...向]).filter((id) => 向.has(id));
 }
+
+/**
+ * 新建时选负责人只列所选业务线的人（T-0605，E-1412 第 08 条）：和服务端 新建跨线问题 同一把尺（线成员 = 接手线成员 算好下发）。
+ * 业务线没选 / 暂不分配、名单没取到 = 不筛（服务端照拦）；我自己：不受线管或同线才列（自己可 由 use-same-line-owner 按线锁算）
+ */
+export function 本方向能选(线成员: 指定候选表 | null | undefined, 业务线: string | null | undefined, 我: { id?: string | null; 自己可: boolean }): (id: string) => boolean {
+  if (!线成员 || !是业务线(业务线)) return () => true;
+  const 本线 = new Set(线成员[业务线]);
+  return (id) => (id === 我.id ? 我.自己可 : 本线.has(id));
+}
+/** 选了人再改业务线、人对不上被清空时的提示 */
+export const 清空负责人话 = (线: string) => `原来的负责人不是${线}的，已清空，请重新选`;
 
 export function 指定选项(全部: readonly 选项[], 可指定: readonly string[] | null | undefined, 我id?: string | null, 现值?: string | null, 暂停可指定?: readonly string[] | null): 选项[] {
   if (!可指定) return [...全部];
