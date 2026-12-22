@@ -291,6 +291,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/tenant/credits.ts": "误中：AI 点数充值表的 _sum amount，不是项目金额",
     "src/lib/tenant/admin-credits.ts": "误中：同上",
     "scripts/ent-history-deal-fill-report.cjs": "不改：历史成交无合同补合同金额的只读报告，只认合同金额",
+    "scripts/ent-money-switches-core.ts": "不改：开四个金额开关的脚本（T-0485），amount 是回款表的，只用来数外币回款有几笔没确认汇率，不展示、不合计项目金额",
     "scripts/ent-settle-diff.cjs": "不改：差额脚本，故意同时算「改前（预计成交金额）」和「改后（结算 → 合同 → 预计）」两套，对比用（B 单，只读）",
     // 守卫补扫单独的 amount: true 后新命中的（12-12 审查 A 单）：都不是项目金额
     "src/app/(app)/customers/actions.ts": "误中：签约记录 / 商机（客户层）的 amount，不是项目金额",

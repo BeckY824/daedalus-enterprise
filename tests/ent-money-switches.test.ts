@@ -300,16 +300,17 @@ describe("撤回", () => {
 });
 
 describe("探汇率与现状", () => {
+  const 固定现在 = new Date(Date.UTC(2024, 0, 10, 4));
   const 回 = (日: string) => (async () => new Response(JSON.stringify({ head: { rep_code: "200" }, data: { searchlist: ["USD/CNY"] }, records: [{ date: 日, values: ["7.1"] }] }))) as unknown as typeof fetch;
   it("取到：只回成功和耗时，不写汇率缓存表", async () => {
-    const 日 = 前一天(new Date());
+    const 日 = 前一天(固定现在);
     const r = await 探汇率("USD", 日, { fetchImpl: 回(日) });
     expect(r.成).toBe(true);
     expect(Object.keys(r).sort()).toEqual(["成", "毫秒"].sort());
     expect(await prisma.entFxRate.count()).toBe(0);
   });
   it("取不到：说原因，不抛", async () => {
-    const r = await 探汇率("USD", 前一天(new Date()), { fetchImpl: (async () => { throw new Error("编造断网"); }) as unknown as typeof fetch });
+    const r = await 探汇率("USD", 前一天(固定现在), { fetchImpl: (async () => { throw new Error("编造断网"); }) as unknown as typeof fetch });
     expect(r).toMatchObject({ 成: false, 原因: "network" });
   });
   it("前一天按北京日算", () => {
