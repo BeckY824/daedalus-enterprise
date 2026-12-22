@@ -61,8 +61,8 @@ export const 快照白话 = (s: 公式快照): string => 念(s.行, s.下限, s.
 /** 一行怎么算出来的：「结算金额 100,000 − 结算底价 70,000 = 30,000，× 30%」 */
 export function 快照行话(x: 快照行, 钱: (n: number) => string): string {
   const 们 = x.项们.map((y, i) => `${i === 0 ? "" : y.号 === "+" ? " + " : " − "}${y.名} ${钱(y.值)}${y.没填 ? "（没填，按 0）" : ""}`).join("");
-  if (x.项们.length === 1) return `${们} × ${x.比例}%`;
   const 不够 = x.项们.reduce((a, y) => (y.号 === "+" ? a + y.值 : a - y.值), 0) < -0.004;
+  if (x.项们.length === 1 && !不够) return `${们} × ${x.比例}%`;
   return `${们}${不够 ? "，不够减，按 0" : ` = ${钱(x.基数)}`}，× ${x.比例}%`;
 }
 /** 上下限起了作用、用到汇率时各补一句；都没有 = 空 */
@@ -83,7 +83,7 @@ export function 试算公式(f: 公式, 填: Readonly<Partial<Record<公式项id
   const 要 = 试算要填(f), 值 = (项: 公式项id) => 填[项] ?? null;
   const 认不出 = 要.filter((x) => Number.isNaN(值(x)));
   if (认不出.length) return { ok: false, 话: `${认不出.map((x) => 公式项名(x, 费用们)).join("、")}的数认不出，重新填` };
-  const 缺 = 要.filter((x) => !可空(x) && !((值(x) ?? 0) > 0));
+  const 缺 = 要.filter((x) => !可空(x) && (x === "可开票金额" ? 值(x) == null : !((值(x) ?? 0) > 0))); // 可开票金额 0 是有效值（同真算）
   if (缺.length) return { ok: false, 话: `还缺${缺.map((x) => 公式项名(x, 费用们)).join("、")}，填上才算得出来` };
   const 钱 = (项: 公式项id) => ({ 值: 值(项), 币种: 默认币种 });
   const r = 算公式({ 版本: 1, ...f }, {

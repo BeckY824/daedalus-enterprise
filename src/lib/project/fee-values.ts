@@ -46,7 +46,7 @@ const 能填字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.enab
  * 看 = 谁能看允许 / 没设 / 能填的人（能填的人必能看，238 甲 3：谁能看只选销售管理时系统管理员、财务名单仍填得了）；
  * 停用字段的历史值再给系统管理员和财务名单照看（停用后没人能填，但历史值他们要对账）
  */
-const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles) || 能填字段(me, org, f) || (!f.enabled && (是系统管理员(me, org) || 能填结算(me, org)));
+export const 能看字段 = (me: 谁, org: 组织 | null, f: 费用字段行) => f.viewRoles == null || 有角色(me, org, f.viewRoles) || 能填字段(me, org, f) || (!f.enabled && (是系统管理员(me, org) || 能填结算(me, org)));
 
 export type 项目费用格 = { 字段Id: string; 名称: string; 启用: boolean; 金额: number | null; 币种: string; 能填: boolean };
 
