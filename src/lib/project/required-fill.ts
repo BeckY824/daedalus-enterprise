@@ -24,6 +24,8 @@ export type 窗外去处 = "沟通" | "附件" | "回款" | "线索验证" | "�
 
 type 窗里 =
   | { 控件: "钱"; 格: 钱格; 权限: 字段权限名 }
+  /** 底价：权限不看字段权限表，看 必填.底价.能填（只有项目负责人）；0 算填了 */
+  | { 控件: "底价" }
   | { 控件: "名称" | "联系人" | "渠道" | "地址" | "级别" | "标签" | "单号" }
   /** 须 = 要选到那一项才算（备货 = 已备货、物流 = 已签收，客户 11-19 定稿）；不带 = 选了任一项就算 */
   | { 控件: "备货" | "物流"; 须?: true }
@@ -60,6 +62,7 @@ export const 填法表: Record<必填项, 填法> = {
   金额: { 控件: "钱", 格: "金额", 权限: "商机金额" },
   合同金额: { 控件: "钱", 格: "合同金额", 权限: "商机金额" },
   定金金额: { 控件: "钱", 格: "定金金额", 权限: "商机金额" },
+  底价: { 控件: "底价" },
   预计成交日期: { 控件: "日期", 权限: "预计签约" },
   需求描述: { 控件: "需求描述", 权限: "商机金额" },
   痛点标注: { 控件: "痛点", 权限: "痛点标注" },
@@ -143,6 +146,8 @@ export type 窗里环境 = {
   能就地改: boolean;
   改不了话: string;
   只能看字段?: readonly string[];
+  /** 还差底价时：这个人能不能填、不能的话找谁（load.ts 底价谁填）；没给 = 填不了 */
+  底价?: { 能填: boolean; 话: string };
   /** 渠道们有几个；undefined = 这个人拿不到 */
   渠道数?: number;
   有所在地: boolean;
@@ -167,6 +172,8 @@ export function 归类(项: string, 环: 窗里环境): 行归类 {
   if (!是必填项(项)) return { 类: "去", 去: null, 原因: "这一项这里填不了，请找管理员看一下" };
   const 法 = 填法表[项];
   if (法.控件 === "窗外") return { 类: "去", 去: 法.去, 原因: 法.原因 };
+  // 底价先看：填不了的话要说清找谁，不用笼统的「只有项目负责人能改」
+  if (法.控件 === "底价") return 环.底价?.能填 ? { 类: "填", 法 } : { 类: "去", 去: null, 原因: 环.底价?.话 ?? "底价由项目负责人填" };
   if (!环.能就地改) return { 类: "去", 去: null, 原因: 环.改不了话 };
   if ("权限" in 法 && 环.只能看字段?.includes(法.权限)) return { 类: "去", 去: null, 原因: "你的字段权限不能改这一项，请找管理员" };
   if (法.控件 === "渠道" && !环.渠道数) return { 类: "去", 去: null, 原因: "还没有能选的渠道，请管理员先在设置里加" };
@@ -215,6 +222,8 @@ export function 初始草稿(项: 必填项, p: 补齐项目): 草稿值 {
       const 币 = 法.格 === "金额" ? p.currency : 法.格 === "合同金额" ? 钱?.contractCurrency : 钱?.depositCurrency;
       return { 数: 数 && 数 > 0 ? 数 : null, 币: 币 || p.currency || 默认币种 };
     }
+    // 差底价才摆这一格，本来就是空的
+    case "底价": return { 数: null, 币: p.currency || 默认币种 };
     case "名称": case "需求描述": case "痛点": case "级别": case "标签": case "物流": case "单号": case "画像单选": return 去占位(现在的字(项, p));
     case "备货": return p.备货物流?.备货状态 ?? null;
     case "日期": return p.expectedDealAt ?? null;
@@ -238,7 +247,7 @@ export function 初始草稿(项: 必填项, p: 补齐项目): 草稿值 {
 export function 草稿是空的(项: 必填项, 值: 草稿值 | undefined): boolean {
   const 法 = 填法表[项];
   switch (法.控件) {
-    case "钱": return (值 as 钱格值 | null)?.数 == null;
+    case "钱": case "底价": return (值 as 钱格值 | null)?.数 == null;
     case "地址": {
       const a = 值 as 地址草稿 | null;
       return !a || ![a.addrCountry, a.addrProvince, a.addrCity, a.addrDistrict].some(有字);
@@ -261,6 +270,12 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
       if (typeof v?.数 === "number" && Number.isNaN(v.数)) return "金额认不出，请重填";
       if (v?.数 == null || !(v.数 > 0)) return "要大于 0";
       return v.币 ? null : "请选币种";
+    }
+    // 0 算填了，空才是没填（和 base-price-required.ts 读底价格 一个口径）
+    case "底价": {
+      const 数 = (值 as 钱格值 | null | undefined)?.数;
+      if (typeof 数 === "number" && Number.isNaN(数)) return "金额认不出，请重填";
+      return 数 == null ? "还没填" : 数 < 0 ? "不能是负数" : null;
     }
     case "物流": {
       if (!有字(值)) return "还没填";
@@ -294,13 +309,15 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
 export type 一项改动 =
   | { 存: "项目"; 改动: 编辑项目改动 }
   | { 存: "画像"; 改动: 画像改动 }
-  | { 存: "交付"; 项: 交付项 };
+  | { 存: "交付"; 项: 交付项 }
+  | { 存: "底价"; 数: number };
 
 /** 草稿 → 交给哪个 action 的哪几列。只交这一项（改项目 没传的不动） */
 export function 这项的改动(项: 必填项, 值: 草稿值 | undefined): 一项改动 | null {
   const 法 = 填法表[项];
   switch (法.控件) {
     case "窗外": return null;
+    case "底价": return { 存: "底价", 数: (值 as 钱格值).数! };
     case "钱": return { 存: "项目", 改动: 钱格改动(法.格, 值 as 钱格值) };
     case "名称": return { 存: "项目", 改动: { name: 字(值).trim() } };
     case "需求描述": return { 存: "项目", 改动: { dealDemand: 文字格改动(字(值)) } };

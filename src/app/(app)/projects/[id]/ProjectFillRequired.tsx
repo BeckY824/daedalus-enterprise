@@ -23,7 +23,7 @@ import {
   归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 存完怎么走, 按目录排, 要带出单号,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
-import { 编辑项目, 改项目画像Action, 勾项目交付 } from "../actions";
+import { 编辑项目, 改项目画像Action, 勾项目交付, 补填项目底价 } from "../actions";
 import type { 项目详情 } from "./ProjectDetail";
 import type { 联系人 } from "./ProjectTeam";
 import { useFormDraft } from "@/components/FormDraft";
@@ -42,6 +42,14 @@ export function 定位到模块(id: string) {
     if (壳.classList.contains("is-closed")) 壳.querySelector<HTMLButtonElement>(":scope > .proj-fold-btn")?.click();
     壳.scrollIntoView({ block: "start", behavior: "smooth" });
   }, 60);
+}
+
+/** 去提成卡的底价格：展开、滚过去、聚焦（头部「没填底价」标记和缺项小块「底价」共用）。这页没有提成卡 → false */
+export function 去提成卡填底价(落点: string, 叫: string): boolean {
+  if (!document.getElementById(落点)) return false;
+  定位到模块(落点);
+  window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${落点} input[aria-label="${叫}"]`)?.focus({ preventScroll: true }), 400);
+  return true;
 }
 
 /** 附件类必填落在「项目附件」的哪一格（F-042）：值 = 格上的 data-att-cell（ProjectExtras.tsx 附件格们） */
@@ -126,6 +134,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     能就地改,
     改不了话,
     只能看字段: p.只能看字段,
+    底价: p.必填?.底价,
     渠道数: p.渠道们?.length,
     有所在地: !!p.所在地,
     有画像: !!p.画像,
@@ -186,6 +195,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     on完成();
   }, [刷新中, 缺, 能推进, 完成不了, on完成]);
 
+  /** 底价跟着项目币种：同一框里也在填预计成交金额的，跟着那一格选的币种 */
+  const 底价币 = (缺.includes("金额") && !已存.includes("金额") ? (值("金额") as 钱格值 | undefined)?.币 : null) || p.currency;
+
   const 走 = async (想: 想怎么走) => {
     if (锁.current) return;
     if (!态.待存.length) return;
@@ -193,10 +205,17 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     set存着(true);
     set话(null);
     const 这批 = 态.待存;
+    let 金额没存上 = false;
     const 果 = await 依次保存(这批, async (k) => {
       const 改动 = 这项的改动(k, 值(k));
       if (!改动) return { ok: false, error: "这一项这里填不了" };
-      if (改动.存 === "项目") return 编辑项目(p.id, 改动.改动);
+      if (改动.存 === "项目") {
+        const r = await 编辑项目(p.id, 改动.改动);
+        if (k === "金额") 金额没存上 = !r.ok;
+        return r;
+      }
+      // 底价按项目币种记：同一框里换了币种的金额没存上，底价先不存，免得记成旧币种（目录里金额排在底价前）
+      if (改动.存 === "底价") return 金额没存上 && 底价币 !== p.currency ? { ok: false, error: "预计成交金额没存上，底价先没存；改好金额再一起保存" } : 补填项目底价(p.id, 改动.数);
       if (改动.存 === "画像") return 改项目画像Action(p.id, 改动.改动);
       return 勾项目交付(p.id, 改动.项, true);
     });
@@ -241,6 +260,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
           </Space.Compact>
         );
       }
+      case "底价":
+        return <AmountInput aria-label={名} style={满宽} min={0} max={1e12} precision={2} currency={底价币} placeholder={`按 ${底价币} 填`} value={(v as 钱格值).数} onChange={(数) => 改(k, { 数, 币: 底价币 })} />;
       case "名称":
         return <Input aria-label={名} maxLength={项目名上限} value={字} onChange={(e) => 改(k, e.target.value)} />;
       case "需求描述":

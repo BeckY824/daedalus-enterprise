@@ -88,6 +88,7 @@ import { 项目有未裁定异议, 改回异议人记已退回, 手工退回放�
 import { 换负责人待办, 待办痕, 手动转让痕 } from "./carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 分到人补底价提醒 } from "@/lib/project/commission-db";
+import { 要读底价, 读底价格, 底价没填话 } from "./base-price-required";
 import { 结算开着 } from "./settle-switch";
 import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
@@ -491,7 +492,8 @@ export async function 改节点(
         await 记拦("节点必填", 差.map(必填叫法));
         // 差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变）
         const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
-        return { ok: false as const, error: `「${现.node}」还差必填：${差.map(必填叫法).join("、")}${因 ? `；${因}` : ""}；补齐再推` };
+        const 底因 = 差.includes("底价") ? await 底价没填话(tx, me, p, org) : null;
+        return { ok: false as const, error: `「${现.node}」还差必填：${[差.map(必填叫法).join("、"), 因, 底因].filter(Boolean).join("；")}；补齐再推` };
       }
     }
     // 推进必填里的财务项（T-0573，E-1435）：离开首款到账要首款回款财务确认过；点交付结清要结算已确认、已开票、回款收齐。
@@ -2359,6 +2361,7 @@ export async function 读必填数据(tx: Prisma.TransactionClient, p: 必填项
     沟通们: 沟通.map((x) => ({ node: x.node, initiator: x.followUp.initiator, content: x.followUp.content, method: x.followUp.method })),
     合同附件数, 回款笔数,
     痛点标注: p.painPoints, 合同状态: p.contractStatus, 项目方案数, 验收报告数,
+    ...(要读底价(规则, p.node) ? { 底价: await 读底价格(tx, p.id) } : {}),
     需求类型们: 读产品需求(p.productNeeds),
     分配方式: 分配?.way ?? null,
     线索验证: 验证 ?? null,

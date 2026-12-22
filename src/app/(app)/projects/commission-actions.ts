@@ -16,6 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
+import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
 import type { 分配, 三套提成比例, 按人提成提交, 单设比例 } from "@/lib/project/commission";
 
@@ -52,7 +53,10 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
       });
       刷新项目(projectId, r.customerId);
     }
-    return r.ok ? { ok: true as const, 变了: r.变了, 固定了: !!r.固定了 } : r;
+    if (!r.ok) return r;
+    // 节点必填配了「底价」：填上就齐了的照别的必填一样推一格（T-0610）
+    const 自动推到 = r.变了 && r.后 != null ? await 填底价后推进(me, projectId) : [];
+    return { ok: true as const, 变了: r.变了, 固定了: !!r.固定了, ...(自动推到.length ? { 自动推到 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 

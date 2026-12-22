@@ -4107,6 +4107,35 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("商机阶段没填底价（财务管理开着，结算.订单 = 假）：标记不写「由财务填」，点了落到提成卡的底价格；完成节点框打不开时点「底价」小块也去那里", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 提成 = { 币种: "CNY", 成交金额: 1000, 项目底价: null, 比例: { 底价比例: 2, 溢价比例: 30 }, 范围: "外贸", 预估: null, 实际: null, 每人: [], 能改: true, 能填底价: true, 能更正: false, 组员: [], 分配: {} };
+      const 商机 = { phase: "商机", node: "成交推进", result: null, 结算: { ...结算基, 订单: false }, 提成 };
+      const 焦点 = () => page.evaluate(() => { const a = document.activeElement; return a?.tagName === "INPUT" && a.closest("#project-commission-fold") ? a.getAttribute("aria-label") : null; });
+      await 摆(page, { ...商机, 底价提示: { 能填: true } });
+      const 钮 = page.getByRole("button", { name: "没填底价" });
+      await 钮.waitFor();
+      await 钮.hover();
+      await page.locator(".ant-tooltip").getByText("还没填底价").waitFor();
+      expect(await page.locator(".ant-tooltip").innerText()).not.toMatch(/财务|这个订单/);
+      await 钮.click();
+      await expect.poll(焦点).toMatch(/底价/);
+      // 仅上级推：负责人开不了完成节点框，点缺项小块「底价」去提成卡，不说「在右栏项目资料里填」
+      const 缺 = (底价: object) => ({ ...商机, 能改节点: false, 底价提示: null, 必填: { 配了: ["底价"], 还差: ["底价"], 底价 } });
+      await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+      await 摆(page, 缺({ 能填: true, 话: "在提成卡填" }));
+      const 块 = page.locator(".proj-miss-chip", { hasText: "底价" });
+      await 块.click();
+      await expect.poll(焦点).toMatch(/底价/);
+      await 摆(page, 缺({ 能填: false, 话: "底价由项目负责人「乙」填，请先找 TA 填好" }));
+      await 块.click();
+      await page.getByText("底价由项目负责人「乙」填，请先找 TA 填好").first().waitFor();
+      expect(await page.getByText("在右栏项目资料里填").count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it("开票%：分母空显示「—」、超过 100% 照实；长数字和外币一行不撑破页面（1280 / 1440 / 390）", async () => {
     for (const 宽 of [1280, 1440, 390]) {
       const { page, errors } = await 打开页(宽);

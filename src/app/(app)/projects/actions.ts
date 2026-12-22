@@ -93,6 +93,7 @@ import type { 回收预演底子 } from "@/lib/enterprise/recycle-text";
 import { 读团队 } from "@/lib/sync/client";
 import { 要写原因, 本套位置, 节点序号, 下一步, type 位置 } from "@/lib/project/nodes";
 import { 记必填拦截, 认入口 } from "@/lib/project/required-block";
+import { 存项目底价 } from "./commission-actions";
 import { 企业版推进关, 缺本节点沟通 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 判MQL, MQL合格去, MQL不合格去 } from "@/lib/project/mql";
@@ -723,6 +724,9 @@ export async function 看板补必填料(projectId: string): Promise<
     return { ok: false, error: "没读到这个项目，进项目里补" };
   }
 }
+
+/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610） */
+export async function 补填项目底价(projectId: string, 底价: number | null) { return 存项目底价(projectId, 底价); }
 
 export async function 看板推进预检(projectId: string, 到: 位置): Promise<{ ok: true; 还差: string[] } | { ok: false; error: string }> {
   try {
