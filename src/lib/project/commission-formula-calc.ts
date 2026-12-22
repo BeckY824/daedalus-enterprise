@@ -79,7 +79,7 @@ export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 
   const 开 = 可开票金额({ ...带自定义费用(p, 包), contractAmount: 合同.数, contractCurrency: 主币 }, 费用口径of(), 包?.算法);
   const 引 = f && new Set(公式引用(f).费用Ids);
   const 费项 = !引 || 引.size ? (await 读公式费用项们(db)).filter((v) => (!引 || 引.has(v.id)) && v.enabled && !v.不可选) : [];
-  const 费值 = new Map((费项.length ? await db.entProjectFeeValue.findMany({ where: { projectId: p.id, fieldId: { in: 费项.map((v) => v.id) } }, select: { fieldId: true, amount: true, currency: true } }) : []).map((v) => [v.fieldId, v]));
+  const 费值 = new Map((费项.length ? await db.entProjectFeeValue.findMany({ where: { projectId: p.id }, select: { fieldId: true, amount: true, currency: true } }) : []).map((v) => [v.fieldId, v]));
   const 要汇率 = x.成交.币种 !== 默认币种 && (!f || f.下限 != null || f.上限 != null);
   const 率 = 要汇率 && 回款汇率开着() && x.phase === "订单" ? (await db.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: x.成交.币种 } }, select: { rate: true } }))?.rate ?? null : null;
   return {
