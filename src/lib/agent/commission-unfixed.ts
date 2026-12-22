@@ -74,8 +74,7 @@ export async function 没算出来的提成(看得到提成: string[], where: Re
     点了项目 ? { OR: [{ phase: "订单" }, { result: null }] } : { phase: "订单" },
     { OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }, { commissionOfflineSettledAt: { not: null } }, { commissionOfflinePendingAt: { not: null } }, { result: "异常状态" }] },
   ];
-  const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({
-    where: { AND: [{ id: { in: 段 } }, ...范围] },
+  const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, ...范围] },
     select: { id: true, name: true, phase: true, result: true, ownerId: true, pooledAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, entCommission: { select: { basePrice: true } } },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;

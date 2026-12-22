@@ -39,6 +39,8 @@ const 走 = async (材料: { 渠道: string; 原文: string } = { 渠道: "编�
 const 那条 = () => prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } }, include: { projectNode: true } });
 
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2000-03-15T03:00:00Z")); // 固定时钟：北京周三上午，工作时间内
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
@@ -49,7 +51,7 @@ beforeEach(async () => {
   录入人 = await 造人("m", "小丙", "sales");
   客户 = (await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 负责人.id } })).id;
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); 清飞书推送令牌(); invalidateSettingsCache(); 忘掉企业版范围(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); 清飞书推送令牌(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
 describe("重复咨询：客户名下只剩录入人自己的在推项目", () => {
   const 负责人看得到 = (id: string) => 以谁的身份(负责人.id, async () => prisma.followUp.count({ where: { AND: [{ id }, (await 跨客户跟进可见条件({ id: 负责人.id, role: "SALES" })) ?? {}] } }));

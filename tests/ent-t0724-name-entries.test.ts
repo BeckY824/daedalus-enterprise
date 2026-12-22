@@ -69,7 +69,7 @@ const 底 = (名: string, 补: Record<string, unknown> = {}) => ({
   企业资料: { bizLine: "内贸", ...((补.企业资料 as object | undefined) ?? {}) },
 });
 const 弹窗建 = (名: string, 补: Record<string, unknown> = {}) => saveCustomer(底(名, 补) as never) as Promise<果>;
-const 跟进 = { type: "PHONE", content: "电话聊了需求，约好下周看样", occurredAt: "2026-10-20 10:00", 节点: "潜客培育" };
+const 跟进 = { type: "PHONE", content: "电话聊了需求，约好下周看样", occurredAt: "2000-10-20 10:00", 节点: "潜客培育" };
 const 向导建 = (名: string, 联系人 = "", 确认单位名?: string) => 建档向导({
   客户: { ...底(名), 确认单位名 }, 联系人: { name: 联系人, phone: 末号() },
   项目: { name: `示例项目${号}`, amount: 0, currency: "CNY", ownerId: 我, 业务线: "内贸", channelId: null }, 跟进,

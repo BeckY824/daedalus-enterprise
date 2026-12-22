@@ -15,6 +15,7 @@ import { 记转让, 将回收提醒跟着换人, 勾掉将回收提醒 } from "@
 import { 换负责人待办, 待办痕, 接上待办痕 } from "@/lib/project/carry-tasks";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 验证中不能改派 } from "@/lib/project/lead-verify-guard";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
@@ -54,7 +55,7 @@ export async function 豁免退回待分配(
     const 验证中 = await 验证中不能改派(tx, p.id);
     if (验证中) return 验证中;
     const 改 = await tx.project.updateMany({
-      where: { id: p.id, ownerId: me.id, phase: "线索", result: null, pooledAt: null, awaitAssignAt: null },
+      where: { id: p.id, ownerId: me.id, phase: "线索", result: null, ...项目不在公海, awaitAssignAt: null },
       data: { ...换负责人(回给), awaitAssignAt: 现在 },
     });
     if (改.count !== 1) return 不在手上了;

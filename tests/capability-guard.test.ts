@@ -22,7 +22,10 @@ const 根 = path.resolve(__dirname, "..");
 // 12-18 T-0558：roster-data.ts 本周要跟数据() 1 处（F-085「本周要跟」接口，语义是「企业版才有的接口」、无对应能力 key；与 weekEnabled 同条件，基线 1100 → 1101）。
 // 12-18 T-0560 联动-A：reminders-db.ts 照数() 1 处（红数补算项目下一步，仅企业版有项目下一步；与同文件 一句数 里已有的 企业版() 同条件，语义不是能力开关、无对应能力 key），基线 1101 → 1102。
 // 12-19 T-0561 联动-B：project/next-step-ai.ts 取AI项目下一步 1 处（AI 工具 / 智能总结补项目下一步，仅企业版有项目下一步；语义是「企业版才有的数据」、无对应能力 key，与日程页 / 红数同条件），基线 1102 → 1103。
-const 基线 = 1103;
+// 12-22 第 2 次上线（T-0696 / 0724 / 0737 / 0756 / 0759 / 0171 合在一起）+9，语义都是「企业版才有的规则或页面」、无对应能力 key：
+//  - customers/actions.ts 净 +3（客户名称只能填单位名：新建、改名、企业自填名）；customers/query.ts +2（按列筛选的企业版口径）；customers/[id]/page.tsx +1（别线公海客户的只读页）；
+//  - settings/exempt-actions.ts、enterprise/market-transfer.ts 各 +1（豁免次数、录入后转负责人只在企业版有）；agent/commission-unfixed.ts +2 与 agent/tools.ts −1（提成说明从 tools.ts 搬出）。基线 1103 → 1112。
+const 基线 = 1112;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {
