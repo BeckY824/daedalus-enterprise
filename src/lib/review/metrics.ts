@@ -498,18 +498,18 @@ export function 新建项目数(项目们: readonly (Parameters<typeof 不算新
 }
 
 /** ownerId = 项目「现在」的负责人（页面用 project.ownerId），不是留痕当时的操作人（userId）；调用方别传成 userId */
-export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string; 现结局?: string | null };
+export type 留痕 = { projectId: string; fromPhase: string; toPhase: string; at: Date; ownerId: string; 现结局?: string | null; /** 项目现在在哪个阶段（T-0219）：划出订单的不再算转订单；不给 = 调用方已按 订单落段 筛过 */ 现阶段?: string };
 
 /**
  * 一段时间里的转商机 / 转订单：节点留痕从线索进商机、从商机进订单，一个项目一次。
  * 同 project-stats.ts 项目一段 423-432。留痕本身要先按页面 SQL 筛过（不含历史分析留痕人、不含历史分析项目；只看某人时不含公海）。
  */
-export function 留痕转化数(留痕们: readonly Pick<留痕, "projectId" | "fromPhase" | "toPhase">[]): { 转商机: number; 转订单: number } {
+export function 留痕转化数(留痕们: readonly Pick<留痕, "projectId" | "fromPhase" | "toPhase" | "现阶段">[]): { 转商机: number; 转订单: number } {
   const 数过 = new Set<string>();
   for (const l of 留痕们) {
     if (l.fromPhase !== "线索" && l.fromPhase !== "商机") continue;
     if (l.fromPhase === "线索" && l.toPhase !== "商机") continue;
-    if (l.fromPhase === "商机" && l.toPhase !== "订单") continue;
+    if (l.fromPhase === "商机" && (l.toPhase !== "订单" || (l.现阶段 ?? "订单") !== "订单")) continue;
     数过.add(`${l.fromPhase === "线索" ? "转商机" : "转订单"}:${l.projectId}`);
   }
   let 转商机 = 0, 转订单 = 0;
@@ -644,7 +644,7 @@ export function 一段合计(新全: readonly 一段项目[], 留痕们: readonl
   for (const l of 留痕们) {
     if (l.fromPhase !== "线索" && l.fromPhase !== "商机") continue;
     const 是商机 = l.fromPhase === "线索" && l.toPhase === "商机";
-    const 是订单 = l.fromPhase === "商机" && l.toPhase === "订单";
+    const 是订单 = l.fromPhase === "商机" && l.toPhase === "订单" && (l.现阶段 ?? "订单") === "订单";
     if (!是商机 && !是订单) continue;
     const k = 是商机 ? "转商机" : "转订单";
     if (数过.has(`${k}:${l.projectId}`)) continue;

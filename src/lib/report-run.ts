@@ -21,7 +21,7 @@ import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/sys
 import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { beijingDay } from "@/lib/business-clock";
-import { 订单落段, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
+import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
 import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 } from "./enterprise/stats-start";
 
 /** 签约单数 / 金额的组成明细（E-1302/E-1303）：企业版按项目取数时顺手填，给「这个数怎么来的」用 */
@@ -236,7 +236,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 落段 = dateWhere("at", spec).at;
   const 留痕们 = (await prisma.projectNodeLog.findMany({
     where: {
-      kind: "node", fromPhase: "商机", toPhase: "订单", ...(落段 ? { AND: [订单落段(落段)] } : {}),
+      kind: "node", fromPhase: "商机", toPhase: "订单", AND: [落段 ? 订单落段(落段) : 还在订单],
       userId: 留痕不算历史分析.userId,
       project: 并条件(留痕不算历史分析.project, 客户筛, 项目起算),
     },

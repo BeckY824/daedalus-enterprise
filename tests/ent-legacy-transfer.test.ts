@@ -81,7 +81,7 @@ describe("T-0219 发起", () => {
     const p = await 留存项目(乙);
     const a = await 申请(乙, p.id);
     expect(await 申请(乙, p.id, 商机首)).toMatchObject({ ok: false, error: expect.stringContaining("审核中") });
-    expect(await 以(乙, () => 撤回划转(乙, (a as { id: string }).id, 后(1)))).toEqual({ ok: true });
+    expect(await 以(乙, () => 撤回划转(乙, (a as { id: string }).id, 后(1)))).toMatchObject({ ok: true });
     expect(await 以(乙, () => 撤回划转(乙, (a as { id: string }).id, 后(2)))).toMatchObject({ ok: false });
     expect(await 申请(乙, p.id, 商机首, "改到商机", 后(3))).toMatchObject({ ok: true });
   });

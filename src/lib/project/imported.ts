@@ -13,6 +13,9 @@ import { 历史分析来源, 历史成交无合同来源 } from "./system-create
 export const 导入项目来源们 = [历史分析来源, 历史成交无合同来源] as const;
 
 /** 项目详情页对导入的历史订单显示的灰字说明 */
+/** 历史留存划转写进节点变更的理由以它开头（T-0219）：legacy-transfer.ts 写、imported-db.ts 认，两边共用 */
+export const 留存划转前缀 = "历史留存划转：";
+
 export const 导入项目灰字 = "导入的历史订单，不用补节点必填";
 
 /** 只看项目行本身带的导入标记（导入 source），不碰表；不含 importBatch、importedAt */

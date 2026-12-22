@@ -7,12 +7,18 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "../sql-chunk";
-import { 是导入来源标记 } from "./imported";
+import { 是导入来源标记, 留存划转前缀 } from "./imported";
 
 export type 导入查库 = Pick<Prisma.TransactionClient, "entExternalRef" | "entImportRow" | "projectNodeLog">;
 export type 导入判项目 = { id: string; source?: string | null };
 
-const 推进订单留痕条件 = { toPhase: "订单", fromPhase: { not: null }, NOT: { fromPhase: "订单" } } satisfies Prisma.ProjectNodeLogWhereInput;
+/**
+ * 历史留存划转（T-0219）到订单不算「在系统里推进过」：不然导入项目划完，之后每步都要补必填。
+ * 划转那条不带结局、理由以固定前缀开头。平常推进不带结局时，用户写的字（原下一步）前面总有「原下一步：」，冒充不了；带结局的理由是用户写的，所以有结局的一律照旧算推进。
+ * 理由为空的老留痕照旧算（NOT startsWith 遇空值会漏，单列一支）。
+ */
+const 不是划转留痕 = { OR: [{ reason: null }, { toResult: { not: null } }, { NOT: { reason: { startsWith: 留存划转前缀 } } }] } satisfies Prisma.ProjectNodeLogWhereInput;
+const 推进订单留痕条件 = { toPhase: "订单", fromPhase: { not: null }, NOT: { fromPhase: "订单" }, ...不是划转留痕 } satisfies Prisma.ProjectNodeLogWhereInput;
 
 /** 建项目那条留痕直接落在订单 = 补录的历史订单 */
 const 建在订单条件 = { kind: "node", fromPhase: null, toPhase: "订单" } satisfies Prisma.ProjectNodeLogWhereInput;
