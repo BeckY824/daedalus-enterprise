@@ -46,6 +46,7 @@ import { 市场相关客户 } from "./enterprise/market";
 import { 停用建项目条件 } from "./enterprise/offboard-creator";
 import { 视图写拦, 会写库的SQL, 原文SQL } from "./enterprise/view-as";
 import { 记一次写库 } from "./enterprise/pool-count-cache";
+import { 核对账放行 } from "./project/recon-scope";
 import { 为空或不是我 } from "./enterprise/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 按人提成比例键 } from "@/lib/project/commission";
@@ -169,8 +170,7 @@ export function 回款汇率写<T>(fn: () => Promise<T>): Promise<T> {
   return 回款汇率写这段.run(true, async () => await fn());
 }
 const 凭证写这段 = 全进程上下文<true>("凭证写");
-/** 凭证写能写的三张表：发票、回款（只改确认那几列）、附件（回款凭证 / 发票附件） */
-const 凭证表 = new Set(["EntProjectInvoice", "EntProjectPayment", "Attachment"]);
+const 凭证表 = new Set(["EntProjectInvoice", "EntProjectPayment", "Attachment"]); // 发票、回款、附件（回款凭证 / 发票附件）
 /**
  * 这一段里写发票、回款确认、凭证附件（金额第二刀 B1 单）：财务名单里的人（业务角色是只读管理员）录 / 改 / 作废发票、确认回款、传凭证。
  * 身份已在 lib/project/proof-db.ts 里按 能写发票 / 能传回款凭证 / 能确认回款 判过；只放 凭证表 那三张，包在里面写别的表照样拦；切换视图照样拦（视图拦 在前、不看这里）
@@ -212,7 +212,7 @@ function 是按人提成比例的写(args: unknown): boolean {
 }
 async function 只读拦(db: PrismaClient, model?: string, args?: unknown): Promise<void> {
   if (系统写这段.getStore() || (model && 只读也能写.has(model))) return;
-  if (恢复写这段.getStore()) return;
+  if (恢复写这段.getStore() || 核对账放行(model)) return;
   if (model === "Project" && 开票写这段.getStore()) return;
   if ((model === "Project" || model === "EntCommission") && 结算写这段.getStore()) return;
   if (model === "Setting" && 比例写这段.getStore() && 是按人提成比例的写(args)) return;

@@ -13,6 +13,7 @@ import { 金额 } from "@/lib/currency";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 权限组织 } from "@/lib/enterprise/org";
+import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
@@ -49,19 +50,15 @@ const 别币字 = (们: readonly { 币种: string; 数: number }[]): string | nu
 const 让一下 = () => new Promise<void>((r) => setImmediate(r));
 
 type 行 = Record<string, 格值>;
+export type 核对行们 = { 主表: 行[]; 回款: 行[]; 发票: 行[]; 合同: 行[] };
 
-export async function 导出核对表(me: 谁 & { name: string }, 现在: Date = new Date()): Promise<核对表结果> {
-  if (!(await 能用开票列表(me))) return { ok: false, error: 没权限话 };
-  if (!结算开着()) return { ok: false, error: 财务管理关着话 };
-  const 拒 = await 视图外部拒();
-  if (拒) return 拒;
-  const org = await 权限组织();
+/**
+ * 这些订单在核对表四页里的行（按 ids 的顺序）：导出和导回比对共用这一份取数，不另写第二套。不判身份、不看切换视图，调用方先判。
+ * ids 里不在「已成交条件」里的，由调用方先滤掉。
+ */
+export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly string[], 现在: Date): Promise<核对行们> {
   const 看底价 = 看得到底价(me, org);
-  const 多合同 = 多合同开着(), 凭证 = 凭证开着(), 汇率 = 回款汇率开着();
-
-  const ids = (await 看全部(() => prisma.project.findMany({ where: 已成交条件, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 核对表上限 + 1, select: { id: true } }))).map((p) => p.id);
-  if (ids.length > 核对表上限) return { ok: false, error: `订单超过 ${核对表上限.toLocaleString("en-US")} 笔，一次导不完，请联系系统管理员` };
-
+  const 多合同 = 多合同开着(), 凭证 = 凭证开着();
   const 主: 行[] = [], 回: 行[] = [], 票: 行[] = [], 合: 行[] = [];
   for (const 段 of 分片(ids)) {
     await 看全部(async () => {
@@ -90,7 +87,8 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
         const 计 = 合同计.get(r.id), 开 = 发票计.get(r.id), 开币 = r.开票?.已开票币种 ?? null;
         主.push({
           ...名.get(r.id)!,
-          合同金额: 分(r.合同金额), 合同币种: r.合同金额 == null && p.brokerFee == null && r.可开票金额 == null ? null : r.币种, 其他币种合同金额: 计?.来源 === "合同表" ? 别币字(别币种们(计)) : null,
+          合同金额: 分(r.合同金额), 合同币种: r.币种, // 金额全空也写：导回时靠它比有没有改过
+          其他币种合同金额: 计?.来源 === "合同表" ? 别币字(别币种们(计)) : null,
           居间费: 分(p.brokerFee), 可开票金额: 分(r.可开票金额),
           结算金额: 分(p.settleAmount), 结算币种: p.settleAmount == null ? null : p.settleCurrency || p.currency,
           ...(看底价 ? { [结算底价名]: 分(显示底价(底)), [底价币种头]: !底 || 显示底价(底) == null ? null : 底.basePriceCurrency || p.currency } : {}),
@@ -109,6 +107,22 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
     });
     await 让一下();
   }
+  return { 主表: 主, 回款: 回, 发票: 票, 合同: 合 };
+}
+
+export async function 导出核对表(me: 谁 & { name: string }, 现在: Date = new Date()): Promise<核对表结果> {
+  if (!(await 能用开票列表(me))) return { ok: false, error: 没权限话 };
+  if (!结算开着()) return { ok: false, error: 财务管理关着话 };
+  const 拒 = await 视图外部拒();
+  if (拒) return 拒;
+  const org = await 权限组织();
+  const 看底价 = 看得到底价(me, org);
+  const 多合同 = 多合同开着(), 凭证 = 凭证开着(), 汇率 = 回款汇率开着();
+
+  const ids = (await 看全部(() => prisma.project.findMany({ where: 已成交条件, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 核对表上限 + 1, select: { id: true } }))).map((p) => p.id);
+  if (ids.length > 核对表上限) return { ok: false, error: `订单超过 ${核对表上限.toLocaleString("en-US")} 笔，一次导不完，请联系系统管理员` };
+
+  const { 主表: 主, 回款: 回, 发票: 票, 合同: 合 } = await 取核对行们(me, org, ids, 现在);
 
   const 刻 = beijingWallIso(现在);
   const 说明: string[][] = [
@@ -117,6 +131,10 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
     ["范围", "已成交的订单，和「开票」页同一批：进行中和交付结清的都在，公海里的、已删除的、丢单和异常状态的不在"],
     ["条数", `订单 ${主.length}、回款 ${回.length}、发票 ${票.length}、合同 ${合.length}`],
     ["怎么填", "只填黄底的格。白底是系统现在的数，对的就空着，不对的在旁边「改成」里写正确的数。白底的格和最后几列编号请不要改"],
+    ["不改和清空", "「改成」空着 = 不改，不会清空。想把一格清空，写在备注里，由财务在页面上清"],
+    ["财务确认", "三种写法：有凭证的选「已确认」；现金收的、没有凭证，选「已确认（现金，没有凭证）」；凭证以后补，选「已确认（凭证后补）」"],
+    ["作废", "发票、合同要作废，在「状态（改成）」选「作废」，原因写在同一行的备注里，不写原因不作废；作废的那一行别的格不要再改"],
+    ["币种怎么写", "写代码，比如 CNY、USD；下拉里没有的币种也可以写代码"],
     ["空和 0", "白底空着 = 系统里没填；0 = 系统里填的就是 0"],
     ["币种", `不同币种不相加。居间费、可开票金额按合同币种（合同金额空着时，合同币种写的是项目币种）${看底价 ? `；${结算底价名}的「改成」按结算币种填` : ""}`],
     ["日期", "写成 年-月-日，按北京时间"],
