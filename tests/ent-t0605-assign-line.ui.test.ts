@@ -129,10 +129,8 @@ it("建档向导 · 刚打开、号码还没填：业务线预填成内贸，客
   try {
     await 选(page, 标("项目分配方式"), "指定分配");
     await 标("客户负责人")(page).waitFor();
-    await page.waitForTimeout(200); // 名单晚到，等它到
-    const 名 = await 列(page, 标("客户负责人"));
-    expect(名).toContain("内贸甲");
-    expect(名).not.toContain("外贸乙");
+    await expect.poll(() => 列(page, 标("客户负责人"))).toEqual(expect.arrayContaining(["内贸甲"]));
+    expect(await 列(page, 标("客户负责人"))).not.toContain("外贸乙");
   } finally { await page.close(); }
 });
 it("建档向导 · 按号码预填成外贸、选了外贸负责人：回头改号码，没输完整时不清；补成大陆号、线真变了才清", async () => {
