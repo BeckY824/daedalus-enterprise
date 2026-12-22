@@ -1678,9 +1678,9 @@ export default function CustomersView({
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
         }
-        // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
-        跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
-        批量={(selected, 清空, 选中行) => {
+        // 跨页全选只客户页开、且能批量转让才给（页外的只能转让，不能转就没事可做，T-0813）（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
+        跨页选={摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
+        批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 能删 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
           const 含页外 = selected.length > 选中行.length;

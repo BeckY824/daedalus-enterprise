@@ -24,7 +24,7 @@ export function 拼现状值(r: Extract<Awaited<ReturnType<typeof 开关现状>>
   const 能: Partial<Record<能力key, boolean>> = {};
   for (const k of 键们) 能[k] = 能力有效(k, 库值.get(k)); // 同源：新增 key 要显式 true，现有 key 没设 = 开
   return {
-    开关: r.值, 能力: 能, 授权未含: [...键们, 能力表.豁免].filter((k) => !授权允许(k)), 全员: r.全员,
+    开关: { ...r.值, no_quota: r.不设配额存 }, 能力: 能, 授权未含: [...键们, 能力表.豁免].filter((k) => !授权允许(k)), 全员: r.全员,
     节点范围: r.节点推进.范围, 字段权限表改过: r.字段权限表改过, 必填进程数: r.节点推进.必填进程数,
   };
 }

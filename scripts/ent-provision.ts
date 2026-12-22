@@ -55,7 +55,7 @@ export type 开通结果 = {
 
 export const 口令最短 = 10;
 export const 组织键 = "enterprise.orgName";
-/** 新客户默认开（E-1486：以后新开通的客户默认开）。不登记能力表，所以不走场景包 / 授权那两条写入 */
+/** 新客户默认开（E-1486：以后新开通的客户默认开）。两项都登记在能力表（T-0810），但不入场景包、也在 scene-packs「开通不写的能力」里，所以由这里写；按授权模式还要授权文件含它们才生效 */
 export const 新客户默认开 = [每人选口径键, 隐底价键] as const;
 
 async function 摘要of(): Promise<NonNullable<开通结果["摘要"]>> {

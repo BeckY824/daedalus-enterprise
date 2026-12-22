@@ -280,3 +280,30 @@ describe("开回被关掉的功能模块", () => {
     expect(t).toContain("只能撤最近一次应用");
   });
 });
+
+/** T-0813 审后：每人限额关着时「不设配额」一律当开着，场景包要按库里存的算 */
+describe("每人限额关着：「不设配额」按库里存的值算", () => {
+  const 写 = async (k: string, v: unknown) => { await prisma.setting.upsert({ where: { key: k }, update: { value: JSON.stringify(v) }, create: { key: k, value: JSON.stringify(v) } }); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
+  const 存的 = async () => (await prisma.setting.findUnique({ where: { key: "enterprise.lead_assign.no_quota" } }))?.value;
+  beforeEach(async () => { 还原.push(授权(true)); await 写(能力键前缀 + "lead-quota", false); await 写("enterprise.lead_assign.no_quota", false); });
+
+  it("存的是「按配额」：套「协同」列出这一项，并真写成不设配额；撤回写回", async () => {
+    const p = await 预("协同");
+    expect(p.打开).toContainEqual(expect.objectContaining({ 键: "no_quota", 从: false, 到: true }));
+    expect(await 应用场景包("协同", p.指纹, "协同")).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([true, "true"]);
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
+  });
+  it("存的是「按配额」：套「强管控」再撤回，存的值一直是 false", async () => {
+    const p = await 预("强管控");
+    expect(p.关掉.map((x) => x.键)).not.toContain("no_quota");
+    expect(await 应用场景包("强管控", p.指纹, "强管控")).toMatchObject({ ok: true });
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
+  });
+});

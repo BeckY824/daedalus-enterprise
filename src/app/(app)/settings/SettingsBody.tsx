@@ -51,6 +51,7 @@ import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
+import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读费用设置 } from "@/lib/project/fee-settings";
@@ -460,6 +461,7 @@ export default async function SettingsBody() {
       授权信息={org && (可看 || 范围.身份 === "只读管理员") ? 整理授权信息(带缓存读授权(), users.filter((u) => u.active).length) : null}
       线索配额={线索配额}
       仅回收暂停栏={仅回收暂停栏}
+      没限额={!每人限额能用()}
       线索分配栏={线索分配栏}
       /* 勾了「不管设置」的总管理进不了设置（C1）：导入、回收站这几栏也跟着「可进」走，不只看本人能不能导入（D2-1） */
       企业版导入={企业版() && 可进 && 能导入}

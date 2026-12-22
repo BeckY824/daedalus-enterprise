@@ -77,7 +77,11 @@ export async function 不参与名单(现在?: Date): Promise<string[]> {
 }
 /** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额；没开通每人每月限额（付费，T-0813）= 一律不设上限，存的值不动 */
 export async function 不设配额开着(): Promise<boolean> {
-  return !每人限额能用() || (await getSetting<boolean>(不设配额key)) !== false;
+  return !每人限额能用() || (await 不设配额存的());
+}
+/** 库里存的那个选择，不看限额开没开通：场景包比对、撤回用（T-0813 审后；按上面那个读，关着时恒为 true，撤回会把存的 false 写成 true） */
+export async function 不设配额存的(): Promise<boolean> {
+  return (await getSetting<boolean>(不设配额key)) !== false;
 }
 
 /**

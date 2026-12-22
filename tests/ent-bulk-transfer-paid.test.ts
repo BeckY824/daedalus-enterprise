@@ -28,6 +28,7 @@ import { assignSalesOwner, 撤销改负责人 } from "@/app/(app)/customers/acti
 import { deactivateUser } from "@/app/(app)/settings/actions";
 import LeadAssignCard from "@/app/(app)/settings/LeadAssignCard";
 import { 批量客户自动分配, 分配线索, 自动分配线索, 设配额, 设不设配额, 读不设配额, 本月分配情况, 分配候选人 } from "@/app/(app)/leads/assign-actions";
+import { 我能做什么 } from "@/lib/enterprise/settings-scope-data";
 import { 交接全部 } from "./helpers/offboard-auto-confirm";
 
 type 人 = { id: string; name: string };
@@ -180,5 +181,9 @@ describe("每人每月限额", () => {
     expect(关).not.toMatch(/配额|满额|限额/);
     expect(关).toContain("本月已分");
     expect(关).toContain("参与自动分配");
+  });
+  it("关着：「我能做什么」不提设配额；打开着照旧", () => {
+    expect(我能做什么(["sales_mgr"], "成员", false).some((x) => x.事.includes("配额"))).toBe(true);
+    expect(我能做什么(["sales_mgr"], "成员", false, true).some((x) => x.事.includes("配额"))).toBe(false);
   });
 });
