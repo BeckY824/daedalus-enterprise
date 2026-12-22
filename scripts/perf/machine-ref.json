@@ -1,0 +1,6 @@
+{
+  "说明": "速度闸门机器系数的快机基准（T-0726，算法见 scripts/perf/gate-line.mjs 头注）。probeRefMs = 纯 CPU 探针在 CI 快机上的耗时；singleRefMs = 快机上单人基线各项 p50 的中位数（12-21 CI 抽到快机的 12 轮，p25 约 37）。任何一个为 0 = 没校准，只记录不放宽。基准按 CI Summary 里「机器系数」那一行的积累值调；调基准必须在同一个 PR 写清样本",
+  "probeRefMs": 0,
+  "singleRefMs": 37,
+  "maxFactor": 1.5
+}
