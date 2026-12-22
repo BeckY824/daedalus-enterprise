@@ -55,14 +55,14 @@ beforeAll(async () => {
     const 页行=[[行('c1',长),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
     // 参：{页:1|2, 总:60, 词:筛选关键词}
     window.__render=(参)=>root.render(<div className='has-bottom-nav'><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} 放不了ids={参.放不了??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
     </我Provider></BusinessProvider></App></ConfigProvider></div>);
   `);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[] };
+type 参 = { 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[]; 放不了?: string[] };
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -87,7 +87,7 @@ const 批量条 = (page: Page) => page.locator(".list-sel");
 const 不横溢 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
   && [...document.querySelectorAll(".dl-card, .dl-sort-bar, .list-sel, .list-xsel")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
 
-it("390：进入勾选、点卡即选、看到已选几位、转让给同事交的就是选中的那几位；完了回到点卡进详情", async () => {
+it("P-界面-79 390：进入勾选、点卡即选、看到已选几位、转让给同事交的就是选中的那几位；完了回到点卡进详情", async () => {
   const { page, errors } = await 开(390);
   try {
     expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
@@ -191,6 +191,90 @@ it("1280：不出手机那排「选择」钮，表格勾选和批量条照旧", 
     await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').check();
     expect(await 批量条(page).innerText()).toContain("1 位已选");
     expect(await 批量条(page).getByRole("button", { name: /退回公海/ }).count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("P-界面-79 390：勾了不能由自己转的，「转让给同事」灰着，为什么直接写在条里（手机没有悬停）", async () => {
+  const { page, errors } = await 开(390, { 放不了: ["c2"] });
+  try {
+    await 进勾选(page);
+    await 点卡(page, "c2");
+    expect(await 批量条(page).getByRole("button", { name: /转让给同事$/ }).isDisabled()).toBe(true);
+    expect(await 批量条(page).innerText()).toContain("不能由你转让");
+    expect(await 批量条(page).getByText(/不能由你转让/).isVisible()).toBe(true);
+    expect(await 不横溢(page)).toBe(true);
+    await 点卡(page, "c2"); await 点卡(page, "c3");
+    expect(await 批量条(page).innerText()).not.toContain("不能由你转让");
+    expect(await 批量条(page).getByRole("button", { name: /转让给同事$/ }).isEnabled()).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("390：条上的 × 和「取消」一样，清空并退出勾选；「选择」「全选本页」「×」手指热区 ≥ 44、不被裁", async () => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  page.setDefaultTimeout(5000);
+  try {
+    await page.route("http://mobile-batch.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><style>body{margin:0}</style><div id='root' style='padding:0 12px'></div>" }));
+    await page.goto("http://mobile-batch.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
+    await 重画(page, {});
+    await page.locator(".dl-card").first().waitFor();
+    // 盒子中心上下左右各 21px 都落在自己身上
+    const 够 = (选: string) => page.locator(选).evaluate((el) => {
+      const b = el.getBoundingClientRect(), x = (b.left + b.right) / 2, y = (b.top + b.bottom) / 2;
+      return [[0, -21], [0, 21], [-21, 0], [21, 0]].filter(([dx, dy]) => { const 点 = document.elementFromPoint(x + dx, y + dy); return !(点 && el.contains(点)); });
+    });
+    expect(await 够(".dl-sort-bar > .ant-btn:last-child")).toEqual([]);
+    await 进勾选(page);
+    expect(await 够(".dl-pick-all")).toEqual([]);
+    expect(await 够(".dl-sort-bar > .ant-btn:last-child")).toEqual([]);
+    await 点卡(page, "c2");
+    await page.waitForTimeout(400);
+    expect(await 够(".list-sel-float-x")).toEqual([]);
+    await 批量条(page).getByRole("button", { name: "取消选择" }).click();
+    expect(await 批量条(page).count()).toBe(0);
+    expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+    expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(1);
+  } finally { await page.context().close(); }
+});
+
+it("390：没给手机批量的卡片页，带着勾选缩到手机宽也不露电脑批量条（退回公海、删除）；拉宽了还在", async () => {
+  const { page, errors } = await 开(1280, { 能转: false });
+  try {
+    await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').check();
+    expect(await 批量条(page).count()).toBe(1);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator(".dl-card").first().waitFor();
+    expect(await 批量条(page).count()).toBe(0);
+    expect(await page.getByTestId("cross-page-select").count()).toBe(0);
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await expect.poll(() => 批量条(page).count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// 「选择全部」的请求还在路上，人已经换了筛选 / 取消了：旧名单回来不能再勾上（会转错人）
+for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消"] as const) it(`${宽}：「选择全部」请求途中${怎么}，旧名单回来不勾上`, async () => {
+  const { page, errors } = await 开(宽, { 总: 60 });
+  try {
+    await page.evaluate(() => { const w = window as unknown as Record<string, unknown>; w.__全回 = new Promise((r) => { w.__放 = () => r({ ok: true, ids: Array.from({ length: 60 }, (_, i) => "x" + i), 只读: 0 }); }); });
+    if (宽 < 768) { await 进勾选(page); await page.getByRole("button", { name: "全选本页" }).click(); }
+    else await page.getByRole("checkbox", { name: "全选本页" }).first().check();
+    await page.getByTestId("cross-page-select").getByRole("button", { name: /选择全部 60 位/ }).click();
+    await expect.poll(async () => (await 调(page)).filter((x) => x[0] === "全").length).toBe(1);
+    if (怎么 === "换词") await 重画(page, { 页: 1, 总: 60, 词: "乙" });
+    else if (宽 < 768) await page.getByRole("button", { name: "取消", exact: true }).click();
+    else await 批量条(page).getByRole("button", { name: "取消选择" }).click();
+    await expect.poll(() => 批量条(page).count()).toBe(0);
+    await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
+    await page.waitForTimeout(200);
+    expect(await 批量条(page).count()).toBe(0);
+    expect(await page.getByTestId("cross-page-select").count()).toBe(0);
+    // 作废之后还能重新选全部，不会卡在「正在取全部名单…」
+    if (宽 < 768) { if (怎么 === "取消") await 进勾选(page); await page.getByRole("button", { name: "全选本页" }).click(); }
+    else await page.getByRole("checkbox", { name: "全选本页" }).first().check();
+    await page.getByTestId("cross-page-select").getByRole("button", { name: /选择全部 60 位/ }).click();
+    await expect.poll(() => 批量条(page).innerText()).toContain("60 位已选");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -182,6 +182,8 @@
 .dl-pick-all { margin-right: auto; }
 .dl-card-pick { display: flex; align-items: center; gap: var(--s3); min-width: 0; pointer-events: none; }
 .dl-card-body { flex: 1 1 0; min-width: 0; }
+/* 按钮灰着的原因另起一行写全，× 留在第一行 */
+.list-sel-cards .list-sel-note { order: 1; flex: 1 0 100%; }
 .dl-card-on { border-color: var(--brand-line); background: var(--brand-bg); }
 /* ── 复盘数据页（UI-1208f D4）── */
 /* 口径胶囊：已排除历史导入 + 外币未换汇合成一颗，整句放 Tooltip */

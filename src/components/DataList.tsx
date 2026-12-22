@@ -249,7 +249,14 @@ export default function DataList<T extends { id: string }>({
   const 筛键 = 跨页选?.筛键;
   const [上筛键, set上筛键] = useState(筛键);
   const [跨, set跨] = useState(false);
-  const [取中, set取中] = useState(false);
+  /*
+    「选择全部」在路上的那一次：点的那一刻的筛选和勾选。等名单时筛选变了、勾选动了（取消、清空、翻页）或又在取数，这一次就作废，
+    旧名单回来不勾上，不然转的是人没打算选的那批。ref 给异步回来时比对用
+  */
+  const [在途, set在途] = useState<{ 筛键?: string; 选中: string[] } | null>(null);
+  const 在途ref = useRef(在途);
+  useLayoutEffect(() => { 在途ref.current = 在途; }, [在途]);
+  const 取中 = 在途 !== null;
   const [跨错, set跨错] = useState("");
   const [跨剔, set跨剔] = useState(0);
   const [跨无权, set跨无权] = useState(0);
@@ -276,15 +283,18 @@ export default function DataList<T extends { id: string }>({
       if (留 !== 选中) set选中(留);
     }
   }
+  if (在途 && (在途.筛键 !== 筛键 || 在途.选中 !== 选中 || 加载中)) set在途(null);
   const 可勾行ids = useMemo(() => (不可勾 ? 行.filter((r) => !不可勾(r)) : 行).map((r) => r.id), [行, 不可勾]);
   const 本页全勾 = 可勾行ids.length > 0 && 选中.length === 可勾行ids.length && 可勾行ids.every((id) => 选中.includes(id));
   const 摆跨页条 = !!跨页选 && !!批量 && 替表格 === undefined && (跨 || (!取中 && 本页全勾 && 跨页选.总数 > 行.length) || !!跨错);
   async function 选全部() {
     if (!跨页选 || 取中) return;
-    set取中(true);
+    const 本次 = { 筛键, 选中 };
+    set在途(在途ref.current = 本次);
     set跨错("");
     try {
       const r = await 跨页选.取全部();
+      if (在途ref.current !== 本次) return;
       if (!r.ok) { set跨错(r.error); return; }
       if (!r.ids.length) { set跨错("按当前筛选没有可选的客户"); return; }
       set选中(r.ids);
@@ -293,9 +303,9 @@ export default function DataList<T extends { id: string }>({
       set跨数(r.ids.length);
       set跨(true);
     } catch {
-      set跨错("没取到全部名单，刷新再试");
+      if (在途ref.current === 本次) set跨错("没取到全部名单，刷新再试");
     } finally {
-      set取中(false);
+      set在途((x) => (x === 本次 ? null : x));
     }
   }
   const 选中行 = useMemo(() => {
@@ -554,6 +564,8 @@ export default function DataList<T extends { id: string }>({
   /* 手机卡片的勾选：平时不摆（点卡进详情），按「选择」才进；带着勾选进来的（回来还原、横屏转竖屏）直接是勾选态 */
   const [卡选, set卡选] = useState(false);
   const 能卡选 = 手机 && !!手机卡?.批量 && !!批量 && 替表格 === undefined;
+  /** 出卡片又没给手机批量的页：手机宽不露电脑那条批量（带着勾选缩窄、还原回来时会冒出来），勾选留着，拉宽了照旧 */
+  const 藏批量 = 手机 && !!手机卡 && !手机卡.批量;
   const 卡选中 = 能卡选 && (卡选 || 选中.length > 0);
   const 卡可勾 = (卡行 ?? []).filter((r) => !不可勾?.(r)).map((r) => r.id);
   const 卡全勾 = 卡可勾.length > 0 && 卡可勾.every((id) => 选中.includes(id));
@@ -727,7 +739,7 @@ export default function DataList<T extends { id: string }>({
 
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
-      {批量 && !浮起操作条 && !能卡选 && 选中.length > 0 && (
+      {批量 && !浮起操作条 && !能卡选 && !藏批量 && 选中.length > 0 && (
         <div className="list-sel">
           <b>已选 {选中.length} 条</b>
           {批量(选中, () => set选中([]), 选中行)}
@@ -737,7 +749,7 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
-      {摆跨页条 && 跨页选 && (
+      {摆跨页条 && 跨页选 && !藏批量 && (
         <div className="list-xsel" role="status" data-testid="cross-page-select">
           {跨 ? (
             <>
@@ -877,12 +889,12 @@ export default function DataList<T extends { id: string }>({
                 }
         }
       />
-      {批量 && (浮起操作条 || 能卡选) && 选中.length > 0 && (
+      {批量 && !藏批量 && (浮起操作条 || 能卡选) && 选中.length > 0 && (
         <div className={能卡选 ? "list-sel list-sel-float list-sel-cards" : "list-sel list-sel-float"} role="toolbar" aria-label="批量操作">
           {/* 数字换了就换 key：重放一下跳动（.list-sel-n） */}
           <b><span key={选中.length} className="list-sel-n">{选中.length}</span> 位已选</b>
           {能卡选 ? 手机卡!.批量!(选中, 退卡选, 选中行) : 批量(选中, () => set选中([]), 选中行)}
-          <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={() => set选中([])}>
+          <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={能卡选 ? 退卡选 : () => set选中([])}>
             ×
           </button>
         </div>

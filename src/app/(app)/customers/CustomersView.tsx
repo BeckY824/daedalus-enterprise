@@ -1453,13 +1453,13 @@ export default function CustomersView({
 
   // 批量转让（企业版）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦）。钮是电脑批量条和手机卡片批量条共用的；按钮文字写全（P-界面-43），选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
   const 摆批量转让 = !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
-  const 批量转让钮 = (selected: string[], 清空: () => void, 选中行: CustomerRow[]) => {
-    // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）
+  const 批量转让钮 = (selected: string[], 清空: () => void, 选中行: CustomerRow[], 写出 = false) => {
+    // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）。写出：手机没有悬停，原因直接写在条里（P-界面-79）
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
     const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
       : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
-    return <span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
-      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></span>;
+    return <><span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
+      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></span>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
   };
 
   return (
@@ -1584,7 +1584,7 @@ export default function CustomersView({
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
         手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
-          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick />{批量转让钮(selected, 清空, 选中行)}</> : undefined }}
+          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
