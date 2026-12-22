@@ -139,3 +139,28 @@ describe("写：设置页给别人设只看某人，不能把「目标已停用�
     expect(在.只看某人?.get(人们["只看人"])).toBe(人们["目标"]);
   });
 });
+
+describe("T-0720 本人已停用：只放取消，新设、改设仍要在职", () => {
+  it("取消成功、只删他自己那条，别人的（含目标已停用的）照留", async () => {
+    await setSetting(只看某人键, { [人们["只看人"]]: 人们["目标"], [人们["只看人二"]]: 人们["目标二"] });
+    await 停用("只看人");
+    await 停用("目标二");
+    expect(await 设只看某人(人们["只看人"], null)).toEqual({ ok: true });
+    expect(await 存的表()).toEqual({ [人们["只看人二"]]: 人们["目标二"] });
+  });
+  it("改设成别人、没设过的停用人新设或取消都拒，映射不动", async () => {
+    await 停用("只看人");
+    await 停用("只看人二");
+    const 拒 = { ok: false, error: "这个人不在职" };
+    expect(await 设只看某人(人们["只看人"], 人们["目标二"]), "改设").toEqual(拒);
+    expect(await 设只看某人(人们["只看人二"], 人们["目标二"]), "新设").toEqual(拒);
+    expect(await 设只看某人(人们["只看人二"], null), "没设过、没东西可取消").toEqual(拒);
+    expect(await 存的表()).toEqual({ [人们["只看人"]]: 人们["目标"] });
+  });
+  it("不是系统管理员的取消不了", async () => {
+    await 停用("只看人");
+    当前.me = { id: 人们["乙"], role: "SALES", name: "乙", email: "乙" };
+    expect((await 设只看某人(人们["只看人"], null)).ok).toBe(false);
+    expect(await 存的表()).toEqual({ [人们["只看人"]]: 人们["目标"] });
+  });
+});

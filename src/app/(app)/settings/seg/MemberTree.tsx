@@ -240,7 +240,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
   行: Row; 组织人?: 组织成员; ctx: OrgCtx; 组织: 组织架构; 能动: boolean; 关: () => void; 登记放弃: (f: (() => void) | null) => void;
   旗们: (r: Row) => ReactNode; 编辑账号?: (r: Row) => void; 能停: boolean; 停用: (r: Row) => void; 恢复: (r: Row) => void; 清点中: string | null; 恢复中: string | null;
 }) {
-  const { 是老板, 问后果, 就地, 刷新, 部门选项, 名 } = ctx;
+  const { 能改, 是老板, 问后果, 就地, 刷新, 部门选项, 名 } = ctx;
   const 原 = {
     deptId: 组织人?.deptId ?? null,
     roles: 组织人 ? 拆角色(组织人.bizRole) : [],
@@ -267,6 +267,15 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
   // 只看某人的目标已停用（T-0676）：设置照留，选项里补一项「（已停用）」，不显示成编号；新选只给在职的（服务端 设只看某人 同样拦）
   const 只看选项 = [...别人, ...(组织.只看某人停用 ?? []).filter((u) => u.id === 草.onlySee).map((u) => ({ value: u.id, label: `${u.name}（已停用）` }))];
   const 禁 = !能动 || 存着;
+  // 本人已停用、原来设着只看某人（T-0720）：只能取消这一条（服务端 设只看某人 同样只放取消），下拉里只有原来那个人、不能换别人
+  const 只能取消只看 = !行.active && !组织人 && 能改 && !!原.onlySee;
+  const 原只看选项 = [...别人, ...(组织.只看某人停用 ?? []).map((u) => ({ value: u.id, label: `${u.name}（已停用）` }))].filter((x) => x.value === 原.onlySee);
+  const 能存 = 能动 || 只能取消只看;
+  const 只看格 = (
+    <label>只看某人（只看他建的、负责的；设了的人不能当别人的直属上级）
+      <Select data-set-id="org.member.only_see" aria-label={`${行.name} 只看某人`} disabled={只能取消只看 ? 存着 : 禁} allowClear showSearch optionFilterProp="label" placeholder="没设" value={草.onlySee} onChange={(v) => set草({ ...草, onlySee: v ?? null })} options={只能取消只看 ? 原只看选项 : 只看选项} />
+    </label>
+  );
 
   const 收尾 = async (): Promise<string | null> => {
     if (变了.onlySee) {
@@ -327,7 +336,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
 
   return (
     <div className="member-drawer-body" data-testid="member-drawer">
-      {!能动 && <p className="muted">{组织人 ? "你不能改他的部门、角色和上级（总管理、管理员只有账号管理员能动）。" : "已停用的成员不在组织架构里，先恢复再改。"}</p>}
+      {!能动 && <p className="muted">{组织人 ? "你不能改他的部门、角色和上级（总管理、管理员只有账号管理员能动）。" : 只能取消只看 ? "已停用的成员不在组织架构里，先恢复再改；「只看某人」可以直接取消。" : "已停用的成员不在组织架构里，先恢复再改。"}</p>}
       {错 && <SchemeBar kind="err" label="没存上" role="alert" testid="member-drawer-err">{错}</SchemeBar>}
       {组织人 && (
         <div className="member-drawer-form">
@@ -349,14 +358,13 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
           <label>虚线上级（只能看他的客户）
             <Select data-set-id="org.member.dotted" aria-label={`${行.name} 的虚线上级`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没有" value={草.dottedManagerId} onChange={(v) => set草({ ...草, dottedManagerId: v ?? null })} options={别人} />
           </label>
-          <label>只看某人（只看他建的、负责的；设了的人不能当别人的直属上级）
-            <Select data-set-id="org.member.only_see" aria-label={`${行.name} 只看某人`} disabled={禁} allowClear showSearch optionFilterProp="label" placeholder="没设" value={草.onlySee} onChange={(v) => set草({ ...草, onlySee: v ?? null })} options={只看选项} />
-          </label>
+          {只看格}
         </div>
       )}
+      {只能取消只看 && <div className="member-drawer-form">{只看格}</div>}
       <div className="member-drawer-flags">{旗们(行)}</div>
       <div className="member-drawer-foot">
-        <Button data-set-id="member.drawer.save" type="primary" disabled={!能动 || !几项} loading={存着} onClick={() => void 存()}>保存{几项 ? `（${几项} 项）` : ""}</Button>
+        <Button data-set-id="member.drawer.save" type="primary" disabled={!能存 || !几项} loading={存着} onClick={() => void 存()}>保存{几项 ? `（${几项} 项）` : ""}</Button>
         <Button data-set-id="member.drawer.cancel" onClick={放弃}>关闭</Button>
         {编辑账号 && <Button data-set-id="members.act.memberstab2" onClick={() => 编辑账号(行)}>账号设置</Button>}
         {能停 && 行.active && <Button data-set-id="members.act.memberstab3" danger loading={清点中 === 行.id} onClick={() => 停用(行)}>{编辑账号 ? "停用" : "办离职"}</Button>}
