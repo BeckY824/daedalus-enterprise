@@ -79,7 +79,8 @@ export default function PerUserRatesCard({
   const [看影响, set看影响] = useState<{ 谁: string; 没固定: number; 已固定: number } | null>(null); // 点保存那一刻记下来：存成之后草稿清了，框里的字不跟着变空
   /** 这次改动里改前或改后有分档的人：保存前看一眼影响，溢价带上看到的那一份 */
   const 分档人 = Object.keys(改了的).filter((id) => (改了的[id].溢价比例 !== undefined || 改了的[id].溢价分档 !== undefined) && (改了的[id].溢价分档 || 比例[id]?.溢价分档 || 比例[id]?.溢价分档坏));
-  const 要交的 = (): 按人提成提交 => Object.fromEntries(Object.entries(改了的).map(([id, x]) => {
+  const 要交的 = (): 按人提成提交 => Object.fromEntries(Object.entries(改了的).map(([id, 原]) => {
+    const x = 原.口径 !== undefined && 比例[id]?.口径 === "公式" ? { ...原, 看到的口径: "公式" as const } : 原; // 页面上看到他用公式、又换走：带上，服务端才放
     if (!分档人.includes(id)) return [id, x];
     // 二选一：交档位表就不带溢价比例；改回一个比例，留空也要交（= 跟业务线）
     const { 溢价比例, 溢价分档, ...别的 } = x;

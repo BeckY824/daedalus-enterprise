@@ -130,14 +130,18 @@ export const 提成公式键 = "entCommissionFormulaByUser";
 export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额" | "公式"; 结算金额比例?: number; 溢价分档?: 溢价档[]; 溢价分档坏?: true };
 export type 按人提成比例 = Record<string, 单设比例>;
 
-/** 和三套一样的规整规矩：坏的那项不要（跟业务线走），一项都没剩的人整条不要；给了 在职 就把不在职的人去掉 */
+/** 和三套一样的规整规矩：坏的那项不要（跟业务线走），一项都没剩的人整条不要；给了 在职 就把不在职的人去掉（只有「公式」口径留着） */
 export function 规整按人提成比例(v: unknown, 在职?: (userId: string) => boolean): 按人提成比例 {
   const 出: 按人提成比例 = {};
   if (!v || typeof v !== "object" || Array.isArray(v)) return 出;
   for (const [uid, x] of Object.entries(v as Record<string, unknown>)) {
     if (!uid || !x || typeof x !== "object" || Array.isArray(x)) continue;
-    if (在职 && !在职(uid)) continue;
     const o = x as Record<string, unknown>;
+    if (在职 && !在职(uid)) {
+      // 停用后订单可能还在他名下：选了公式的留住口径，不然会退回「底价」按两段算法固定（T-0699）；比例照旧不算
+      if (o.口径 === "公式") 出[uid] = { 口径: "公式" };
+      continue;
+    }
     const 一人: 单设比例 = {};
     for (const k of ["底价比例", "溢价比例", "结算金额比例"] as const) if (!百分数问题(o[k], k)) 一人[k] = o[k] as number;
     if (o.溢价分档 != null) {
@@ -163,7 +167,11 @@ export type 按人提成提交 = Record<string, {
   溢价分档?: 溢价档[] | null;
   /** 动手改溢价时页面上看到的那一份：改前或改后有一边是分档就要核对，对不上整次拒绝 */
   看到的?: 看到的溢价;
+  /** 改口径时页面上看到的口径：库里是「公式」时必须带「公式」，否则整次拒绝（T-0699） */
+  看到的口径?: 结算口径;
 }>;
+/** 旧页面（不知道他已经换成公式）交来的口径会不会把公式冲掉 */
+export const 会冲掉公式 = (x: 按人提成提交[string], 库: 单设比例 | null | undefined): boolean => x.口径 !== undefined && 库?.口径 === "公式" && x.看到的口径 !== "公式";
 export type 看到的溢价 = { 溢价比例: number | null; 溢价分档: 溢价档[] | "坏" | null };
 export const 看到的溢价of = (x: 单设比例 | null | undefined): 看到的溢价 => ({ 溢价比例: x?.溢价比例 ?? null, 溢价分档: x?.溢价分档坏 ? "坏" : x?.溢价分档 ?? null });
 export function 看到的溢价对得上(看: unknown, 库: 单设比例 | null | undefined): boolean {

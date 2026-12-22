@@ -34,7 +34,7 @@ import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
-  看到的溢价对得上, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
+  看到的溢价对得上, 会冲掉公式, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "./commission";
 
@@ -279,11 +279,11 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
       .filter((x) => !单设一样(x.前 ?? undefined, x.后 ?? undefined));
     for (const { userId, 前, 后 } of 改了) {
       const x = 交[userId];
-      if (x.溢价比例 === undefined && x.溢价分档 === undefined) continue;
-      if (!前?.溢价分档 && !前?.溢价分档坏 && !后?.溢价分档) continue; // 两边都是单一比例：照旧按项合并，后存生效（T-0745）
-      if (看到的溢价对得上(x.看到的, 前)) continue;
+      const 冲 = 会冲掉公式(x, 前); // 不拦的话会当场按结算金额补固定（T-0699）
+      if (!冲 && ((x.溢价比例 === undefined && x.溢价分档 === undefined) || (!前?.溢价分档 && !前?.溢价分档坏 && !后?.溢价分档))) continue; // 两边都是单一比例：照旧按项合并，后存生效（T-0745）
+      if (!冲 && 看到的溢价对得上(x.看到的, 前)) continue;
       const 名 = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "有一个人";
-      return { ok: false as const, error: `${名}的溢价比例刚被别人改过，没存；请刷新页面再改` };
+      return { ok: false as const, error: `${名}的${冲 ? "结算口径" : "溢价比例"}刚被别人改过，没存；请刷新页面再改` };
     }
     if (!改了.length) return { ok: true as const, 变了: false, 改了, 补固定: [] as 补固定条[] };
     const 后全 = { ...存的 };

@@ -10,12 +10,15 @@
  */
 import { 默认币种 } from "@/lib/currency";
 import { 两位, 百分数问题, 有效底价, 摊尾差 } from "./commission";
+import { 结算底价名 } from "./settle-names";
 import { 没固定原因 } from "./settle-words";
 import { 谁能配比例 } from "./commission-rate-words";
 
 /** 系统字段那几项；「其他费用」不进公式（E-1146-4） */
-export const 公式系统项们 = ["结算金额", "结算底价", "合同金额", "可开票金额", "居间费"] as const;
+export const 公式系统项们 = ["结算金额", "底价", "合同金额", "可开票金额", "居间费"] as const;
 export type 公式系统项 = (typeof 公式系统项们)[number];
+/** 给人看的名字：底价叫法跟 settle-names.ts 走，存的 id 不跟着改 */
+export const 系统项名 = (项: 公式系统项): string => (项 === "底价" ? 结算底价名 : 项);
 /** 自定义费用项：「费用:<EntCustomFeeField.id>」 */
 export type 公式项id = 公式系统项 | `费用:${string}`;
 export type 公式项 = { 项: 公式项id; 号: "+" | "-" };
@@ -62,7 +65,7 @@ export function 公式问题(v: unknown, 费用们?: readonly 公式费用项[])
       if (x.号 !== "+" && x.号 !== "-") return 格式不对;
       if (j === 0 && x.号 !== "+") return `${第}第一项只能是加`;
       const 费 = 项的费用Id(x.项), 字段 = 费 == null ? undefined : 费用们?.find((f) => f.id === 费);
-      if (见过.has(x.项)) return `${第}「${费 == null ? x.项 : 字段?.name ?? "同一个费用项"}」选了两次`;
+      if (见过.has(x.项)) return `${第}「${费 == null ? 系统项名(x.项 as 公式系统项) : 字段?.name ?? "同一个费用项"}」选了两次`;
       见过.add(x.项);
       if (费 == null || !费用们) continue;
       if (!字段) return `${第}有一个费用项已经删掉了，换一个项再保存`;
@@ -111,7 +114,7 @@ export function 规整按人公式(v: unknown, 在职?: (userId: string) => bool
 /** 这个公式引用了哪些项、用不用底价（用底价的视同按底价提成：本人填、本人看得到） */
 export function 公式引用(f: Pick<公式, "行">): { 项们: 公式项id[]; 费用Ids: string[]; 用底价: boolean } {
   const 项们 = [...new Set(f.行.flatMap((x) => x.项们.map((y) => y.项)))];
-  return { 项们, 费用Ids: 项们.flatMap((x) => 项的费用Id(x) ?? []), 用底价: 项们.includes("结算底价") };
+  return { 项们, 费用Ids: 项们.flatMap((x) => 项的费用Id(x) ?? []), 用底价: 项们.includes("底价") };
 }
 
 /** 值 null = 没填 */
@@ -122,7 +125,7 @@ export type 公式取值 = {
   币种: string;
   结算金额: number | null;
   /** 币种 = 填底价时记下的，没记 = 项目币种 */
-  结算底价: 钱值;
+  底价: 钱值;
   合同金额: 钱值;
   /** 可开票金额() 的结果；币种不同 = 有几项费用因币种不同没减 */
   可开票金额: 钱值 & { 币种不同?: number };
@@ -174,16 +177,16 @@ export function 算公式(f: 存的公式, v: 公式取值): 公式结果 {
     const 费 = 项的费用Id(项), 字段 = 费 == null ? undefined : v.费用.get(费);
     if (费 != null && !字段) return 不出("费用项不可用", `公式里有费用项已停用或删掉，请${谁能配比例}在设置里重新配公式`);
     const 格: 钱值 & { 币种不同?: number } = 字段 ?? (项 === "结算金额" ? { 值: v.结算金额, 币种: v.币种 } : v[项 as Exclude<公式系统项, "结算金额">]);
-    const 名 = 字段?.名 ?? 项;
+    const 名 = 字段?.名 ?? 系统项名(项 as 公式系统项);
     let 值 = 是数(格.值) ? 格.值 : null;
-    if (项 === "结算底价") 值 = 有效底价(值);
+    if (项 === "底价") 值 = 有效底价(值);
     if (值 == null) {
-      if (项 === "结算底价") return 不出("没底价", 没固定原因.没底价);
+      if (项 === "底价") return 不出("没底价", 没固定原因.没底价);
       if (项 === "合同金额" || 项 === "可开票金额") return 不出("没合同金额", "合同金额没填");
       取到.set(项, { 项, 名, 值: 0, 币种: v.币种, 没填: true });
       continue;
     }
-    if (格.币种 !== v.币种) return 不出("币种不同", 项 === "结算底价" ? 没固定原因.币种对不上 : `「${名}」是 ${格.币种 ?? "没记币种"}，结算是 ${v.币种}，没混着算`);
+    if (格.币种 !== v.币种) return 不出("币种不同", 项 === "底价" ? 没固定原因.币种对不上 : `「${名}」是 ${格.币种 ?? "没记币种"}，结算是 ${v.币种}，没混着算`);
     if (格.币种不同) return 不出("币种不同", `「${名}」里有 ${格.币种不同} 项费用的币种和合同不同，没混着算`);
     取到.set(项, { 项, 名, 值, 币种: v.币种 });
   }

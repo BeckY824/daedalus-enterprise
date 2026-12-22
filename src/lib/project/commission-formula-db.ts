@@ -5,7 +5,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "../check-then-write";
 import { invalidateSettingsCache } from "../settings";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 看全部, 比例写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "./commission";
@@ -53,9 +52,9 @@ export type 公式改动 = { userId: string; 前: { 口径: 结算口径; 公式
  * 已固定的提成不动；配好后给没固定的补固定不在这里（T-0699 U2）
  */
 export async function 存提成公式(me: 谁, input: unknown, 现在: Date = new Date()): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[] }> {
-  if (!企业版()) return { ok: false, error: "提成是企业版的功能" };
   const org = await 读组织();
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成公式" };
+  // 不是企业版时这一项恒关（新功能开着 先判版本），一律在这里拒
   if (!每人选口径开着()) return { ok: false, error: "「每人选结算口径」没开，先打开再配公式" };
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "公式的格式不对，刷新再试" };
   const 交 = Object.entries(input as Record<string, Partial<公式提交[string]> | null>);

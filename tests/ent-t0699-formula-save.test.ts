@@ -46,7 +46,7 @@ const 写 = async (key: string, v: unknown) => {
   invalidateSettingsCache();
 };
 const 痕 = () => prisma.auditLog.findMany({ where: { action: 提成公式动作 }, orderBy: { at: "asc" } });
-const 式 = (比例 = 2): 公式 => ({ 行: [{ 项们: [{ 项: "结算底价", 号: "+" }], 比例 }], 下限: null, 上限: null });
+const 式 = (比例 = 2): 公式 => ({ 行: [{ 项们: [{ 项: "底价", 号: "+" }], 比例 }], 下限: null, 上限: null });
 const 新 = { 版本: null, 口径: "底价" as const };
 const 卡 = async (u: 人) => (await 以(u, async () => 读项目提成(u, await prisma.project.findUniqueOrThrow({ where: { id: pid } }), [], await 权限组织(), () => "某人", prisma)))!;
 
@@ -93,7 +93,7 @@ describe("保存", () => {
   it("一字没改 = 没变：不升版本、不留痕；换走口径再存同一个公式只改口径", async () => {
     await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }));
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: { 版本: 1, 口径: "公式" } } }))).toEqual({ ok: true, 变了: false });
-    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "底价" } }))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "底价", 看到的口径: "公式" } }))).toMatchObject({ ok: true });
     expect((await 库(公式键))[甲.id].版本, "换走口径公式还留着").toBe(1);
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: { 版本: 1, 口径: "底价" } } }))).toMatchObject({ ok: true, 变了: true });
     expect([(await 库(公式键))[甲.id].版本, (await 库(比例键))[甲.id].口径, (await 痕()).length]).toEqual([1, "公式", 2]);
@@ -103,7 +103,7 @@ describe("保存", () => {
     const 前 = [await 库(公式键), await 库(比例键)];
     const 话 = "测试甲的公式刚被别人改过，没存；请刷新页面再改";
     expect(await 以(财务, () => 存提成公式({ [乙.id]: { 公式: 式(), 看到的: 新 }, [甲.id]: { 公式: 式(9), 看到的: 新 } }))).toEqual({ ok: false, error: 话 });
-    await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "结算金额", 结算金额比例: 5 } }));
+    await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "结算金额", 结算金额比例: 5, 看到的口径: "公式" } }));
     expect(await 以(财务, () => 存提成公式({ [甲.id]: { 公式: 式(9), 看到的: { 版本: 1, 口径: "公式" } } }))).toEqual({ ok: false, error: 话 });
     expect(await 以(财务, () => 存提成公式({ [甲.id]: { 公式: 式(9) } } as never))).toMatchObject({ ok: false });
     expect(await 库(公式键)).toEqual(前[0]);
@@ -136,6 +136,20 @@ describe("保存", () => {
     await 写能力开关("settle-pick", undefined);
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }))).toMatchObject({ ok: false });
     expect([await 库(公式键), await 库(比例键), (await 痕()).length]).toEqual([null, null, 0]);
+  });
+  it("旧页面改按人比例不能冲掉公式：没带看到的口径 = 拒，不写、不补固定；带着看到「公式」才换得走；不碰口径的照存", async () => {
+    await prisma.project.update({ where: { id: pid }, data: { settleStatus: "已确认", settleConfirmedAt: 时(0) } });
+    await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }));
+    const 前 = await 库(比例键), 换 = { 口径: "结算金额" as const, 结算金额比例: 5 };
+    for (const x of [换, { ...换, 看到的口径: "底价" as const }, { 口径: "底价" as const }])
+      expect(await 以(管, () => 改按人提成比例({ [乙.id]: { 底价比例: 1 }, [甲.id]: x }))).toEqual({ ok: false, error: "测试甲的结算口径刚被别人改过，没存；请刷新页面再改" });
+    expect(await 库(比例键)).toEqual(前);
+    const 固定于 = async () => (await prisma.entCommission.findUniqueOrThrow({ where: { projectId: pid } })).fixedAt;
+    expect(await 固定于()).toBeNull();
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 底价比例: 3 } }))).toMatchObject({ ok: true, 变了: true });
+    expect((await 库(比例键))[甲.id].口径).toBe("公式");
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { ...换, 看到的口径: "公式" } }))).toMatchObject({ ok: true, 变了: true });
+    expect(await 固定于()).not.toBeNull();
   });
   it("按人比例那个动作不收「公式」（没有公式的口径不许落库）", async () => {
     expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "公式" } }))).toMatchObject({ ok: false });
@@ -175,10 +189,23 @@ describe("公式还没接上固定（U2 之前）：不出数、不固定，绝�
     expect(await 以(甲, async () => 读底价提示(甲, p, await 权限组织(), prisma))).toBeNull();
     expect(await 提醒补底价(prisma, pid)).toBe(0);
   });
-  it("公式缺了、坏了：同样不固定，不退回两段算法", async () => {
+  it.each([["缺了", null], ["坏了", { 版本: 1, 行: "坏" }]])("公式%s：同样不固定，不退回两段算法", async (_名, 存的) => {
     await 写(比例键, { [甲.id]: { 口径: "公式" } });
+    if (存的) await 写(公式键, { [甲.id]: 存的 });
     expect(await 确认(1)).toMatchObject({ ok: true, 固定了提成: false });
     expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: pid } })).fixedAt).toBeNull();
+  });
+  it("选公式的人停用、订单还在他名下：确认结算照样不固定，提成卡不出两段预估；「每人选」关着仍按两段", async () => {
+    await 写(比例键, { [甲.id]: { 口径: "公式", 底价比例: 2, 溢价比例: 30 } });
+    await 写(公式键, { [甲.id]: { 版本: 1, ...式() } });
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    忘掉企业版范围();
+    expect(await 确认(1)).toMatchObject({ ok: true, 固定了提成: false });
+    expect(await prisma.entCommission.findUniqueOrThrow({ where: { projectId: pid } })).toMatchObject({ fixedAt: null, fixedTotal: null, fixedMode: null });
+    expect(await 没固定的原因(prisma, await prisma.project.findUniqueOrThrow({ where: { id: pid } }))).toBe(没固定原因.公式没算);
+    expect(await 卡(管)).toMatchObject({ 口径: "公式", 预估: null });
+    await 写能力开关("settle-pick", undefined);
+    expect(await 卡(管)).toMatchObject({ 口径: "底价", 预估: { 合计: 10400 } });
   });
   it("「每人选」没开：库里存了公式也和从前一样按两段固定 1,400 + 9,000 = 10,400", async () => {
     await 写(比例键, { [甲.id]: { 口径: "公式" } });
