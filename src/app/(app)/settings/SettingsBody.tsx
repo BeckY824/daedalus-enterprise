@@ -72,6 +72,7 @@ import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
 import { 提成项目数 } from "@/lib/project/commission-tiers-db";
+import { 读公式设置 } from "@/lib/project/commission-formula-settings";
 import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 提成范围of } from "@/lib/project/commission";
@@ -266,11 +267,13 @@ export default async function SettingsBody() {
    */
   const 按人提成数据 = async (o: NonNullable<typeof org>) => {
     const [比例, 项目数] = await Promise.all([读按人提成比例(o), 提成项目数()]);
-    const 在内 = users.filter((u) => o.成员.has(u.id));
+    const 在内 = users.filter((u) => o.成员.has(u.id)), 开关 = 结算口径开关();
+    const 公式 = 开关.每人选 && 能配每人提成比例(me, o) ? await 读公式设置(在内, o) : undefined; // 公式只下发给能配的人（T-0699）
     const 名 = 同名带邮箱(在内);
     return {
       比例,
-      开关: 结算口径开关(),
+      开关,
+      公式,
       项目数,
       人们: 在内
         .filter((u) => Object.hasOwn(比例, u.id) || o.成员.get(u.id)!.角色们.some((r) => r === "sales_mgr" || r === "sales"))
