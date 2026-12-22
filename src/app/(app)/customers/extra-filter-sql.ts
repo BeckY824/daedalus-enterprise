@@ -48,7 +48,7 @@ const 非首位有电话 = (种类们: string) => `SELECT k."customerId" AS id F
 const 怪号 = (种类们: string) => `SELECT k."customerId" AS id FROM "ContactMethod" m NOT INDEXED CROSS JOIN "Contact" k ON k.id = m."contactId" WHERE m.kind IN (${种类们}) AND ${有字却没填("m.value")} AND ${联系人没删}`;
 
 /** 近似条件（Prisma；列上可能是 NULL 的都先写 IS NOT NULL，「无」取反时不被三值逻辑吞掉）：没删的联系人名下有一行这类号 / 档案有值 */
-const 方式近似 = (种类们: string[]): Prisma.CustomerWhereInput => ({ contacts: { some: { deletedAt: null, contactMethods: { some: { kind: { in: 种类们 }, value: { not: "" } } } } } });
+const 方式近似 = (种类: "email" | "wechat"): Prisma.CustomerWhereInput => ({ contacts: { some: { deletedAt: null, contactMethods: { some: { kind: 种类, value: { not: "" } } } } } });
 const 档案近似 = (字段: "email" | "wechat" | "website"): Prisma.CustomerWhereInput => ({ extra: { is: { AND: [{ [字段]: { not: null } }, { [字段]: { not: "" } }] } } });
 
 /** 国内的叫法（同 customer-v2 是国内：别名表 + 繁体 / 全称 / 英文全称，空白折成一个、不分大小写） */
@@ -74,7 +74,7 @@ function 取做法(项: 查库的项): { 近似: Prisma.CustomerWhereInput; 取�
     case "email":
     case "wechat": {
       const 种 = `'${项}'`;
-      const 近似: Prisma.CustomerWhereInput = { OR: [方式近似([项]), 档案近似(项)] };
+      const 近似: Prisma.CustomerWhereInput = { OR: [方式近似(项), 档案近似(项)] };
       const v = `COALESCE(${第一个方式(种)}, (SELECT e."${项}" FROM "CustomerExtra" e WHERE e."customerId" = t.id))`;
       return { 近似, 取例外: 核候选([非首位有号(种), 怪号(种), `SELECT "customerId" AS id FROM "CustomerExtra" WHERE ${有字却没填(`"${项}"`)}`], v) };
     }
@@ -90,7 +90,7 @@ function 取做法(项: 查库的项): { 近似: Prisma.CustomerWhereInput; 取�
         (await prisma.$queryRawUnsafe<{ id: string; website: string }[]>(`SELECT "customerId" AS id, website FROM "CustomerExtra" WHERE website <> ''`)).filter((r) => !官网网址(r.website)).map((r) => r.id) };
     case "address": {
       // 省、市、区任一有字 = 有；只有国家：国内别名列上不显示（算无），别的国家列上显示国家（算有）
-      const 近似: Prisma.CustomerWhereInput = { OR: [...三格们.map((x) => ({ AND: [{ [x]: { not: null } }, { [x]: { not: "" } }] })), { AND: [{ addrCountry: { not: null } }, { addrCountry: { not: "" } }, { addrCountry: { notIn: 国内们 } }] }] };
+      const 近似: Prisma.CustomerWhereInput = { OR: [...三格们.map((x) => ({ AND: [{ [x]: { not: null } }, { [x]: { not: "" } }] })), { AND: [{ addrCountry: { not: null } }, { addrCountry: { not: "" } }, ...国内们.map((x) => ({ addrCountry: { not: x } }))] }] };
       const 近 = `(${三格们.map((x) => `(c."${x}" IS NOT NULL AND c."${x}" <> '')`).join(" OR ")} OR (c."addrCountry" IS NOT NULL AND c."addrCountry" <> '' AND c."addrCountry" NOT IN (${国内们.map(() => "?").join(", ")})))`;
       const 三格有字 = 三格们.map((x) => 非空白(`c."${x}"`)).join(" OR ");
       const 只国家 = `(${非空白('c."addrCountry"')} AND ${国家折.replace(/addrCountry/g, 'c."addrCountry"')} NOT IN (${国内们.map(() => "?").join(", ")}))`;
@@ -105,5 +105,7 @@ export async function 取编号条件(项: 查库的项, 有: boolean): Promise<
   const 例外 = await 取例外();
   // 名单每 500 个一段：在「无」里走肯定条件，在「有」里写成几段 notIn，不把长名单整个套进否定里（同 lib/sql-chunk.ts 的先例）
   if (!有) return 例外.length ? { OR: [{ NOT: 近似 }, 客户id集合(例外)] } : { NOT: 近似 };
-  return { AND: [近似, ...分片(例外).map((段) => ({ id: { notIn: 段 } }))] };
+  const 且: Prisma.CustomerWhereInput[] = [近似];
+  for (const 段 of 分片(例外)) 且.push({ id: { notIn: 段 } });
+  return { AND: 且 };
 }
