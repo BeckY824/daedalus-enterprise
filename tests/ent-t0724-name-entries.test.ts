@@ -283,7 +283,7 @@ describe("不判的入口：老名是称呼的照样走得通", () => {
     expect(await 执行合并(prisma, 留.id, 并.id, { id: 老板, name: "老板", role: "ADMIN" } as never)).toMatchObject({ ok: true });
     expect((await 库(留.id)).name).toBe("巩测总");
     当(老板, "ADMIN");
-    const 转 = await assignSalesOwner([留.id], 同事, "工作量调整");
+    const 转 = await assignSalesOwner([留.id], 同事, null, undefined, { 说明: "示例说明" });
     expect(转, JSON.stringify(转)).toMatchObject({ ok: true });
     const 公 = await 老客户("欧阳测女士", { salesOwnerId: 同事 });
     await prisma.customerPool.create({ data: { customerId: 公.id, reason: "手动" } });
