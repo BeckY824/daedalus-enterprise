@@ -8,7 +8,7 @@
  * 「按天」按北京时间（UTC+8）切日。「估」= 回包没带 usage、按字符估的那几次。
  */
 import { DatabaseSync } from "node:sqlite";
-import { 汇总调用明细, 打印汇总, type 明细行 } from "../src/lib/ai-call-report-core";
+import { 汇总调用明细, 打印汇总, 汇总结果, 打印结果, type 明细行 } from "../src/lib/ai-call-report-core";
 
 const [库, 起, 止] = process.argv.slice(2);
 if (!库 || !起 || !止 || Number.isNaN(Date.parse(起)) || Number.isNaN(Date.parse(止))) {
@@ -20,3 +20,4 @@ const db = new 只读打开(库, { readOnly: true });
 const 行们 = db.prepare("SELECT at, entityId, detail FROM AuditLog WHERE action = 'ai_call'").all() as { at: unknown; entityId: unknown; detail: unknown }[];
 const 明细: 明细行[] = 行们.map((r) => ({ at: r.at as number | string, 功能: String(r.entityId ?? ""), detail: typeof r.detail === "string" ? r.detail : null }));
 console.log(打印汇总(汇总调用明细(明细, Date.parse(起), Date.parse(止))));
+console.log(打印结果(汇总结果(明细, Date.parse(起), Date.parse(止))));
