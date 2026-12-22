@@ -98,7 +98,7 @@ it("市场成员 + 暂不分配：默认指定分配（和原来一样选人）�
     expect(await 框.getByRole("combobox", { name: "转给谁" }).count()).toBe(1);
     expect(await 框.getByRole("button", { name: /^转\s*让$/ }).isDisabled()).toBe(true);
     // T-0456：灰着说缺什么
-    expect(await 框.getByRole("button", { name: /^转\s*让$/ }).locator("xpath=..").getAttribute("aria-label")).toBe("先选接手人");
+    expect(await 框.getByRole("button", { name: /^转\s*让$/ }).locator("xpath=..").getAttribute("aria-description")).toBe("先选接手人");
 
     await 方式.getByRole("radio", { name: "自动分配" }).click();
     expect(await 框.getByRole("combobox", { name: "转给谁" }).count()).toBe(0);
@@ -168,7 +168,7 @@ it("1024 / 1280 / 1366 + 超长客户名：两种方式下框都不撑出、标�
           return {
             题溢: 题.scrollWidth > 题.clientWidth + 1, 体溢: 体.scrollWidth > 体.clientWidth + 1,
             组出框: 组.getBoundingClientRect().right > 盒框.right, 说溢: !!说 && 说.scrollWidth > 说.clientWidth + 1,
-            盒右: 盒框.right, 点得到: 钮 === 顶 || 钮.contains(顶),
+            盒右: 盒框.right, 点得到: 钮 === 顶 || 钮.contains(顶) || (钮.disabled && 顶 === 钮.closest(".why-off")), // T-0456：灰按钮不接鼠标，落到它自己的说明外壳
           };
         }, 法 === "自动分配" ? "自动分配" : "转让");
         expect(量, `宽 ${w} ${法}`).toEqual({ 题溢: false, 体溢: false, 组出框: false, 说溢: false, 盒右: 量.盒右, 点得到: true });

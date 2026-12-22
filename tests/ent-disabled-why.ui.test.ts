@@ -75,7 +75,7 @@ it("悬停、键盘 Tab 都弹说明，浮层是浅色；移开 / 失焦收起",
     await expect.poll(() => 浮层(page, "先选一位").count()).toBe(0);
     await page.locator("#前").focus();
     await page.keyboard.press("Tab");
-    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))).toBe("先选一位，才能点");
+    expect(await page.evaluate(() => document.activeElement?.getAttribute("aria-description"))).toBe("先选一位，才能点");
     await 浮层(page, "先选一位，才能点").waitFor();
     await page.keyboard.press("Tab");
     await expect.poll(() => 浮层(page, "先选一位").count()).toBe(0);

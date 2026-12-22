@@ -70,7 +70,7 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
         ref={壳}
         className={className ? `why-off ${className}` : "why-off"}
         data-testid={testid}
-        {...(灰 ? { "data-off": "", role: "group", "aria-label": why, tabIndex: 0 } : {})}
+        {...(灰 ? { "data-off": "", role: "group", "aria-label": "为什么点不了", "aria-description": why, tabIndex: 0 } : {})}
         onPointerDown={(e) => { 触.current = e.pointerType === "touch"; }}
         onBlur={() => { 触.current = false; }}
         onClick={灰 ? (e) => { e.stopPropagation(); set开(true); on点灰?.(); } : undefined}
