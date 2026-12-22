@@ -7,7 +7,7 @@
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 出总结, 带我方, 没总结话, type 总结依赖 } from "./feishu-summary";
-import { 取本人判, 是本人的 } from "./feishu-inbox";
+import { 取本人判, 是本人的, 沟通现客户们 } from "./feishu-inbox";
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖, type 卡片态 } from "./feishu-card-flow";
 
@@ -65,7 +65,8 @@ export async function 再总结一次(me: SessionUser, 入站id: string, 依赖:
 export async function 页上再总结(me: SessionUser, 入站id: string): Promise<再总结结果> {
   const r = await 再总结一次(me, 入站id);
   if (!r.ok) return r;
-  const 客户id = (await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { customerId: true } }))?.customerId;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { customerId: true, followUpId: true } });
+  const 客户id = (await 沟通现客户们([行?.followUpId ?? null])).get(行?.followUpId ?? "") ?? 行?.customerId;
   return { ...r, 总结: 公海文字打码(r.总结, !!客户id && (await 在公海的客户们([客户id])).has(客户id)) };
 }
 

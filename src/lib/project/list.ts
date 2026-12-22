@@ -54,7 +54,7 @@ import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
@@ -1289,9 +1289,9 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
-        lastNote: f?.content?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
+        lastNote: 公海文字打码(f?.content, !!r.customer.pool)?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
         nextAt: r.nextStepAt && !r.result && !r.pooledAt ? dayjs(r.nextStepAt).format("YYYY-MM-DD") : null,
-        nextText: !r.result && !r.pooledAt ? r.nextStepText : null,
+        nextText: !r.result && !r.pooledAt ? 公海文字打码(r.nextStepText, !!r.customer.pool) : null,
       };
     }),
   };

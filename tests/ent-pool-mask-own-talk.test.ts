@@ -132,6 +132,48 @@ describe("飞书收件页同一行的昵称、附件文件名", () => {
   });
 });
 
+describe("飞书收件页：认号码要在去空格、截断之前", () => {
+  const 改行 = async (data: { 谁?: string; 附?: string; 文?: string; 种?: string }) => {
+    const 行 = await prisma.inboundCommunicationIngest.findFirstOrThrow();
+    const 草 = JSON.parse(行.draftJson!);
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: {
+      draftJson: JSON.stringify({ ...草, 卡片态: { 模式: "已写入", 条: data.谁 ? [{ 谁: data.谁, 时: "", 文: "在" }] : [], 附: data.附 ? [{ 名: data.附 }] : [] } }),
+      ...(data.文 !== undefined || data.种 ? { rawContent: JSON.stringify({ event: { message: { message_type: data.种 ?? "text", content: JSON.stringify({ text: data.文 }) } } }) } : {}),
+    } });
+  };
+  it.each([["英文名在前", `Tom ${号}`, `Tom${码}`], ["号码在前英文在后", `${号} Tom`, `${码}Tom`]])("昵称 %s：客户在公海打码", async (_名, 谁, 要) => {
+    await 造(协助, "客户在", 短文);
+    await 改行({ 谁 });
+    expect((await 收件(协助))[0].昵称).toBe(要);
+  });
+  it.each([["换行", "138\n0000\n1234"], ["制表符", "138\t0000\t1234"]])("摘要：号码中间夹%s也打码", async (_名, 夹) => {
+    await 造(协助, "客户在", 短文);
+    await 改行({ 文: `改打 ${夹} 找采购` });
+    const { 摘要 } = (await 收件(协助))[0];
+    expect(摘要).toContain("138****1234");
+    expect(摘要).not.toContain("0000");
+  });
+  it.each([["客户在", `报价 ${码} 终版.pdf`], ["都不在", `报价 ${号} 终版.pdf`]] as const)("只有文件的消息，摘要换成附件名：%s公海", async (在, 要) => {
+    await 造(协助, 在, 短文);
+    await 改行({ 种: "file", 附: `报价 ${号} 终版.pdf` });
+    expect((await 收件(协助))[0].摘要).toBe(要);
+  });
+  it("沟通换到了别的客户（合并、项目换客户）：按沟通现在的客户判", async () => {
+    await 造(协助, "都不在", 短文);
+    const 新 = await prisma.customer.create({ data: { name: "编造新客户", phone: "13900000023", salesOwnerId: 原负责 } });
+    await prisma.customerPool.create({ data: { customerId: 新.id, userId: 原负责, at: 刚才 } });
+    await prisma.followUp.updateMany({ data: { customerId: 新.id } });
+    expect((await 收件(协助))[0].摘要).toBe(`改打 ${码} 找采购`);
+    const 行 = await prisma.inboundCommunicationIngest.findFirstOrThrow();
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ 文: 短文, 总结: 没总结话 }) } });
+    桩.我 = 协助;
+    桩.总结 = 短文;
+    忘掉企业版范围();
+    const r = await 以谁的身份(协助, () => 再总结飞书入站(行.id));
+    expect(JSON.stringify(r)).not.toContain(号);
+  });
+});
+
 describe("飞书「再总结一次」带回页面的总结", () => {
   // 待挑行已经点过客户（几个项目待选）、客户后来进了公海：没写成跟进，不走「能不能改这条沟通」，按钮点得成
   const 点 = async (在: 哪里) => {

@@ -5,7 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话 } from "@/lib/enterprise/release-cap";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -1647,13 +1647,13 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     let 新下一步: { 文字: string | null; 时间: Date | null } | null = null;
     let 资格: { 写过: boolean; 能管: boolean } | null = null;
     if (带下一步) {
-      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true } }));
-      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true, customerId: true, nextStepText: true } }));
+      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" }; const 换 = typeof input.下一步 === "string" ? await 公海码换回(input.下一步, p.nextStepText, p.customerId) : input.下一步 ?? ""; if (换 === null) return { ok: false as const, error: 打码不能存话 };
       const 规则 = await 生效组织规则();
       // 改沟通时只看阶段（结局不看，照原样）；仅记录用的不回收时不强制（X-147 待定 6）
       const 要下一步 = 记沟通要下一步时间(规则, { ...p, result: null });
       // 和记的时候同一套校验（项目详情「记一条」：下一步做什么必填，线索 / 商机阶段开了超时回收时间也必填）
-      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: input.下一步 ?? null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
+      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: 换 || null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
       if ("error" in 好) return { ok: false as const, error: 好.error };
       新下一步 = { 文字: 好.nextStepText, 时间: 好.nextStepAt };
       // 组织表、操作日志在事务外读好（事务里用全局连接读，单连接时会等到事务超时）
