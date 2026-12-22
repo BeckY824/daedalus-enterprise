@@ -1,6 +1,6 @@
 /**
  * T-0699 U3 界面：设置页拼公式、试算、保存；提成卡按公式显示。人、费用、数都是编的。
- *   选「按公式」→ 拼 → 白话跟着变 → 填数试算 → 才能保存；交上去带看到的版本和口径；这张卡自己的「保存」不带公式
+ *   选「按公式」→ 拼 → 白话跟着变 → 拿他的项目试算 → 才能保存；交上去带看到的版本和口径；这张卡自己的「保存」不带公式
  *   哪一行不对写在那一行下面、保存灰着说原因；算不出写缺什么，不摆 0
  *   没给公式数据（不能配的人）：没有拼的入口，也不摆任何算式
  *   提成卡：算式 + 各行金额；藏底价的人只有合计
@@ -17,7 +17,7 @@ const 桩: Plugin = { name: "t0699u3", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){}});export const usePathname=()=>'/x';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/commission-formula-actions$/, "export const 存提成公式=async x=>{(window.__公式??=[]).push(x);return window.__回??{ok:true,变了:true}};");
+  stub(/commission-formula-actions$/, "export const 存提成公式=async x=>{(window.__公式??=[]).push(x);return window.__回??{ok:true,变了:true,补固定:1}};export const 读公式试算=async(id,f)=>{(window.__试过??=[]).push([id,f]);return window.__试回??window.__默认试()};");
   stub(/commission-actions$/, "const f=async()=>({ok:true});export const 改按人提成比例=async x=>{(window.__按人??=[]).push(x);return{ok:true,变了:true}};export const 存项目底价=f,存提成分配=f,更正实际提成=f;");
   stub(/(^|\/)\.\.\/actions$/, "const f=async()=>({ok:true});export const 标项目提成已线下结清=f,判项目提成待判定=f;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
@@ -34,6 +34,10 @@ beforeAll(async () => {
     const 人们=[{id:'u1',name:'甲同学',范围:'内贸'},{id:'u2',name:'乙同学',范围:'外贸'}];
     const 费用们=[{id:'f1',name:'打样费'+'很长的名字'.repeat(6),enabled:true},{id:'f2',name:'旧费用',enabled:false}];
     const 存着={版本:3,...底价溢价公式(2,30)};
+    // 试算读回来的项目：和 U2 的真返回一个形状（费用是 Map）；真接起来的在 ent-t0699-formula-joint.ui.test.ts
+    const 造项=(改={})=>({id:'p1',名:'编造订单一',阶段:'订单',缺:[],取值:{币种:'CNY',结算金额:100000,底价:{值:70000,币种:'CNY'},合同金额:{值:100000,币种:'CNY'},可开票金额:{值:95000,币种:'CNY'},居间费:{值:null,币种:'CNY'},费用:new Map([['f1',{名:费用们[0].name,值:null,币种:null}]]),汇率:null,...改}});
+    window.__默认试=()=>({ok:true,没列出:0,项目们:[造项()],会固定:{当场:true,条数:2,合计:[{币种:'CNY',数:8900}],没数到:0}});
+    window.__设试=(们,会固定={当场:true,条数:0,合计:[],没数到:0},没列出=0)=>{window.__试回={ok:true,没列出,会固定,项目们:们.map((x,i)=>({...造项(x.取值),id:'p'+(i+1),名:x.名,阶段:x.阶段??'订单'}))}};
     window.__设=({比例={},按人={},给=true,能改=true}={})=>壳(<Card 三套={{内贸:{底价比例:2,溢价比例:30},外贸:{底价比例:3,溢价比例:40},不限:{底价比例:2,溢价比例:30}}} 人们={人们} 比例={比例} 开关={{每人选:true,隐底价:false}}
       公式={给?{按人:按人==='存着'?{u1:{公式:存着,版本:3}}:按人,费用们,看不到:{u1:['f1']}}:undefined} 能改={能改} 忙={false} 存={async f=>f()}/>);
     window.__卡=(改={},式改={})=>{
@@ -68,6 +72,7 @@ const 选 = async (page: Page, 框: string, 项: string) => {
 const 填 = async (page: Page, 框: string, v: string) => { const x = page.getByLabel(框, { exact: true }); await x.fill(v); await x.blur(); };
 const 取 = (page: Page, k: string) => page.evaluate((x) => Reflect.get(window, x) ?? null, k);
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+const 试 = async (page: Page) => { await page.getByRole("button", { name: "甲同学 试算" }).click(); await page.locator(".pu-calc-tot").first().waitFor(); };
 const 存键 = (page: Page) => page.getByRole("button", { name: "保存公式" });
 
 it("从没配过：拼 → 白话 → 试算 → 确认保存；交的是公式和看到的（没存过、底价口径）", () => 用(async (page) => {
@@ -82,14 +87,21 @@ it("从没配过：拼 → 白话 → 试算 → 确认保存；交的是公式�
   await 选(page, "甲同学 第 1 行 第 2 项", "打样费");
   expect(await page.getByTestId("formula-words").innerText()).toMatch(/^提成 = （结算金额减打样费.*）的 5%$/);
   expect(await 块.innerText()).toMatch(/甲同学看不到费用项「打样费/);
-  expect(await page.getByTestId("formula-trial").innerText()).toContain("还缺结算金额");
   expect(await 存键(page).isDisabled(), "没试算不能存").toBe(true);
-  await 填(page, "甲同学 试算结算金额", "10000");
-  const 试 = await page.getByTestId("formula-trial").innerText();
-  expect(试).toContain("（没填，按 0）");
-  expect(试).toContain("= 500");
+  expect(await page.getByLabel("甲同学 试算结算金额").count(), "还没试算，不摆手填").toBe(0);
+  await 试(page);
+  const 果 = await page.getByTestId("formula-trial").innerText();
+  expect(果).toMatch(/结算金额\s*100,000 CNY/);
+  expect(果).toContain("没填，按 0 算");
+  expect(果).toContain("各行相加 5,000");
+  expect(果).toContain("= 5,000 CNY");
+  expect(await page.getByLabel("甲同学 试算结算金额").count(), "有能算的项目，不让手填").toBe(0);
   await 存键(page).click();
-  await page.locator(".ant-modal").getByText("以后按这个公式算").waitFor();
+  const 框 = page.locator(".ant-modal");
+  await 框.getByText("以后按这个公式算").waitFor();
+  expect(await 框.innerText()).toContain("试算：编造订单一");
+  expect(await page.getByTestId("formula-will-fix").innerText()).toMatch(/^保存后立刻固定 2 笔，合计 ¥\s?8,900；固定后不随公式改动。$/);
+  expect(await 框.innerText()).toContain("已经固定的提成不变");
   await page.getByRole("button", { name: "确认保存" }).click();
   await page.waitForFunction(() => Reflect.get(window, "__公式"));
   expect(await 取(page, "__公式")).toEqual([{ u1: { 公式: { 行: [{ 项们: [{ 项: "结算金额", 号: "+" }, { 项: "费用:f1", 号: "-" }], 比例: 5 }], 下限: null, 上限: null }, 看到的: { 版本: null, 口径: "底价" } } }]);
@@ -100,10 +112,13 @@ it("已经按公式的：改了才能存，带版本 3；别人先改过，原�
   const 底 = { 比例: { u1: { 口径: "公式" } }, 按人: "存着" };
   await 画图(page, "__设", [底]);
   expect(await page.getByTestId("formula-words").innerText()).toBe("提成 = 结算底价的 2%，加上（结算金额减结算底价）的 30%");
-  await 填(page, "甲同学 试算结算金额", "100000"); await 填(page, "甲同学 试算结算底价", "70000");
-  expect(await page.getByTestId("formula-trial").innerText()).toContain("= 10,400");
+  await 试(page);
+  expect(await page.getByTestId("formula-trial").innerText()).toContain("= 10,400 CNY");
   expect(await 存键(page).isDisabled(), "没改过").toBe(true);
   await 填(page, "甲同学 最高提成", "5000");
+  expect(await page.getByTestId("formula-trial").innerText()).toContain("公式改过了，上次的结果不算数");
+  expect(await 存键(page).isDisabled(), "改过没重新试算").toBe(true);
+  await 试(page);
   expect(await page.getByTestId("formula-trial").innerText()).toContain("按最高提成 5,000 元算");
   await page.evaluate(() => Reflect.set(window, "__回", { ok: false, error: "甲同学的公式刚被别人改过，没存；请刷新页面再改" }));
   await 存键(page).click();
@@ -115,6 +130,67 @@ it("已经按公式的：改了才能存，带版本 3；别人先改过，原�
   // 库里换成了刚拼的这份：草稿收掉
   await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" } }, 按人: { u1: { 版本: 4, 公式: { 版本: 4, 行: [{ 项们: [{ 项: "底价", 号: "+" }], 比例: 2 }, { 项们: [{ 项: "结算金额", 号: "+" }, { 项: "底价", 号: "-" }], 比例: 30 }], 下限: null, 上限: 5000 } } } }]);
   await page.getByRole("button", { name: "撤销改动" }).waitFor({ state: "detached" });
+}, "__设"));
+
+it("试算：默认挑算得出的项目；换到缺底价的说缺什么、不能存；0 笔、好几种币种、没数全都写明；存完说当场固定了几笔", () => 用(async (page) => {
+  const 口 = { 比例: { u1: { 口径: "公式" } }, 按人: "存着" };
+  await 画图(page, "__设", [口]);
+  await 画图(page, "__设试", [[{ 名: "编造缺底价", 取值: { 底价: { 值: null, 币种: "CNY" } } }, { 名: "编造外币", 取值: { 币种: "USD" } }, { 名: "编造好的" }], { 当场: true, 条数: 3, 合计: [{ 币种: "CNY", 数: 8900 }, { 币种: "USD", 数: 1000 }], 没数到: 4 }, 7]);
+  await 填(page, "甲同学 第 1 行比例", "3");
+  await 试(page);
+  const 块 = page.getByTestId("formula-trial");
+  expect(await 块.innerText()).toContain("还有 7 个没列");
+  expect(await 块.innerText()).toContain("= 11,100 CNY");
+  expect(await 存键(page).isEnabled()).toBe(true);
+  await 选(page, "甲同学 试算用的项目", "编造缺底价");
+  expect(await 块.innerText()).toMatch(/算不出来：底价还没填/);
+  expect(await page.getByTestId("formula-trial-items").innerText()).toMatch(/结算底价\s*没填/);
+  expect(await 存键(page).isDisabled()).toBe(true);
+  await 选(page, "甲同学 试算用的项目", "编造外币");
+  expect(await 块.innerText()).toMatch(/算不出来：.*币种/);
+  expect(await page.getByTestId("formula-trial-items").innerText()).toMatch(/结算金额\s*100,000 USD\s*结算底价\s*70,000 CNY/);
+  await 选(page, "甲同学 试算用的项目", "编造好的");
+  await 存键(page).click();
+  expect(await page.getByTestId("formula-will-fix").innerText()).toMatch(/立刻固定 3 笔，合计 ¥\s?8,900、.*1,000；.*另有 4 个待固定的项目没数进来/);
+  await page.locator(".ant-modal").getByRole("button", { name: /取\s*消/ }).click();
+  for (const [会, 话] of [[{ 当场: true, 条数: 0, 合计: [], 没数到: 0 }, "现在没有能当场固定的项目"], [{ 当场: false, 条数: 0, 合计: [], 没数到: 0 }, "本来就按公式提成"]] as const) {
+    await page.locator(".ant-modal").waitFor({ state: "hidden" });
+    await 画图(page, "__设试", [[{ 名: "编造好的" }], 会]);
+    await page.getByRole("button", { name: "甲同学 试算" }).click();
+    await page.waitForFunction(() => !document.querySelector(".ant-btn-loading"));
+    await 存键(page).click();
+    expect(await page.getByTestId("formula-will-fix").innerText()).toContain(`立刻固定 0 笔：`);
+    expect(await page.getByTestId("formula-will-fix").innerText()).toContain(话);
+    await page.locator(".ant-modal").getByRole("button", { name: /取\s*消/ }).click();
+  }
+  await page.locator(".ant-modal").waitFor({ state: "hidden" });
+  await 存键(page).click();
+  await page.getByRole("button", { name: "确认保存" }).click();
+  await page.waitForFunction(() => Reflect.get(window, "__公式"));
+  await 画图(page, "__设", [{ ...口, 按人: { u1: { 版本: 4, 公式: { 版本: 4, 行: [{ 项们: [{ 项: "底价", 号: "+" }], 比例: 3 }, { 项们: [{ 项: "结算金额", 号: "+" }, { 项: "底价", 号: "-" }], 比例: 30 }], 下限: null, 上限: null } } } }]);
+  await page.getByText("已保存，当场固定了 1 笔").waitFor();
+}, "__设"));
+
+it("一个能算的项目都没有才让手填；试算被拒把原因说出来，不能存", () => 用(async (page) => {
+  await 选(page, "甲同学 结算口径", "按公式");
+  await page.getByRole("button", { name: "套用「底价 + 溢价」" }).click();
+  const 点试 = () => page.getByRole("button", { name: "甲同学 试算" }).click();
+  await page.evaluate(() => Reflect.set(window, "__试回", { ok: false, error: "没有权限改提成公式" }));
+  await 点试();
+  await page.getByTestId("formula-trial").getByText("没有权限改提成公式").waitFor();
+  expect(await 存键(page).isDisabled()).toBe(true);
+  await 画图(page, "__设试", [[{ 名: "编造缺底价", 取值: { 底价: { 值: null, 币种: "CNY" } } }]]);
+  await 点试();
+  await page.getByText("他名下的项目现在都算不出来").waitFor();
+  await 画图(page, "__设试", [[]]);
+  await 点试();
+  await page.getByText("他名下没有在推的项目").waitFor();
+  expect(await page.getByTestId("formula-trial-hand").innerText()).toContain("还缺结算金额、结算底价");
+  expect(await 存键(page).isDisabled()).toBe(true);
+  await 填(page, "甲同学 试算结算金额", "100000"); await 填(page, "甲同学 试算结算底价", "70000");
+  expect(await page.getByTestId("formula-trial-hand").innerText()).toContain("= 10,400 CNY");
+  await 存键(page).click();
+  await page.locator(".ant-modal").getByText("试算（手填的数）").waitFor();
 }, "__设"));
 
 it("哪一行不对写在哪一行；同一项不能选两次；停用的费用项点名；撤销回到原来的口径", () => 用(async (page) => {
@@ -146,7 +222,7 @@ it("别人的比例一起改：这张卡的保存只交比例；从公式换走�
   await page.waitForTimeout(1600); // 「已保存」放完
   await page.getByRole("button", { name: /^保\s*存$/ }).click();
   await page.waitForFunction(() => (Reflect.get(window, "__按人") as unknown[]).length > 1);
-  expect((await 取(page, "__按人") as unknown[])[1]).toMatchObject({ u1: { 口径: "结算金额", 看到的口径: "公式" } });
+  expect((await 取(page, "__按人") as unknown[])[1]).toMatchObject({ u1: { 口径: "结算金额", 看到的口径: "公式", 看到的公式版本: 3 } });
 }, "__设"));
 
 it("改了口径没存、页面刷新时别人已把他配成公式：保存不带看到的口径（服务端会拒）；放弃后重新选的才带", () => 用(async (page) => {
@@ -164,18 +240,19 @@ it("改了口径没存、页面刷新时别人已把他配成公式：保存不�
   await 填(page, "甲同学 结算金额提成比例", "6");
   await 保存.click();
   await page.waitForFunction(() => (Reflect.get(window, "__按人") as unknown[]).length > 1);
-  expect((await 取(page, "__按人") as unknown[])[1]).toEqual({ u1: { 口径: "结算金额", 结算金额比例: 6, 看到的口径: "公式" } });
+  expect((await 取(page, "__按人") as unknown[])[1]).toEqual({ u1: { 口径: "结算金额", 结算金额比例: 6, 看到的口径: "公式", 看到的公式版本: 3 } });
 }, "__设"));
 
 it("选了「按公式」没存、页面刷新时别人已改了口径：存公式带的是动手时的版本和口径", () => 用(async (page) => {
   await 选(page, "甲同学 结算口径", "按公式");
   await 画图(page, "__设", [{ 比例: { u1: { 口径: "结算金额", 结算金额比例: 4 } }, 按人: "存着" }]);
   const 存 = async () => { await 存键(page).click(); await page.getByRole("button", { name: "确认保存" }).click(); };
-  await 填(page, "甲同学 试算结算金额", "100000"); await 填(page, "甲同学 试算结算底价", "70000");
+  await 试(page);
   await 存();
   await page.waitForFunction(() => Reflect.get(window, "__公式"));
   await page.locator(".ant-modal").waitFor({ state: "hidden" });
   await 填(page, "甲同学 第 1 行比例", "9");
+  await 试(page);
   await 存();
   await page.waitForFunction(() => (Reflect.get(window, "__公式") as unknown[]).length > 1);
   expect((await 取(page, "__公式") as { u1: { 看到的: unknown } }[]).map((x) => x.u1.看到的)).toEqual([{ 版本: null, 口径: "底价" }, { 版本: null, 口径: "底价" }]);
@@ -215,7 +292,7 @@ it.each([390, 1024, 1280, 1366])("%ipx：拼装器（长费用名）和提成卡
   await page.getByRole("button", { name: "套用「底价 + 溢价」" }).click();
   await page.getByRole("button", { name: "甲同学 第 2 行加一项" }).click();
   await 选(page, "甲同学 第 2 行 第 3 项", "打样费");
-  await 填(page, "甲同学 试算结算金额", "100000"); await 填(page, "甲同学 试算结算底价", "70000");
+  await 试(page);
   expect(await 不横滚(page)).toBe(true);
   if (process.env.T0699_SHOT) await page.screenshot({ path: `${process.env.T0699_SHOT}/U3-设置-${w}.png`, fullPage: true });
   await 画图(page, "__卡", [{}, "固定"]);

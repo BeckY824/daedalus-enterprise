@@ -167,6 +167,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             ? <span style={淡}>重填底价后固定</span>
           : !隐底价 && t.分档没数?.后
             ? <span style={淡}>{t.分档没数.后}</span>
+          : t.公式?.后
+            ? <span style={淡}>{t.公式.后}</span>
             : t.待补底价
               ? <span style={淡}>—</span>
               : !结算开

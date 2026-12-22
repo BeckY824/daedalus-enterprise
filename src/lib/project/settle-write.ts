@@ -35,7 +35,7 @@ import { 解锁赢单汇率, 结算汇率预取, 结算汇率门, 确认汇率�
 import type { FxDeps } from "@/lib/fx";
 import { 结算状态值 } from "./order-amount";
 import { 核对算式 } from "@/lib/money-formula";
-import {
+import { 公式补齐了话,
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
@@ -360,7 +360,7 @@ export async function 没固定的原因(tx: Prisma.TransactionClient, p: Pick<�
   const { 口径, 公式 = null } = await 事务里负责人的口径(tx, p.ownerId);
   if (口径 === "公式") {
     const 因 = await 公式卡在哪(tx, p.id, 公式);
-    return 因 && 藏公式 && 因 !== 没固定原因.公式没算 ? 没固定原因.说不准 : 因;
+    return 因 && 藏公式 && 因 !== 没固定原因.公式没算 && 因 !== 公式补齐了话 ? 没固定原因.说不准 : 因;
   }
   if (口径 === "结算金额") return 没固定原因.待配比例;
   if (!c || 有效底价(c.basePrice) == null) return 没固定原因.没底价;

@@ -30,13 +30,13 @@ import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
 import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "./settle-words";
 import { 补固定名下, type 补固定条 } from "./commission-autofix";
-import { 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改 } from "./commission-formula-calc";
-import { 公式引用, type 存的公式 } from "./commission-formula";
+import { 格of, 读对象, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改 } from "./commission-formula-calc";
+import { 公式引用, 看到的版本of, type 存的公式 } from "./commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
-  看到的溢价对得上, 会冲掉公式, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
+  看到的溢价对得上, 会冲掉公式, 提成公式键, 档一样, type 结算口径, type 结算金额实际, type 有效比例, type 提成算式,
   type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "./commission";
 
@@ -259,7 +259,7 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
   const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx) => {
     // 库里的原样读（不按在职筛），没交的人包括离职的都留着
     const 库里 = await 事务里读(tx, 按人提成比例键);
-    const 存的 = 规整按人提成比例(库里);
+    const 存的 = 规整按人提成比例(库里), 公式们 = await 读对象(tx, 提成公式键);
     const 合并 = (旧: 单设比例 | undefined, x: 按人提成提交[string]): 单设比例 | null => {
       const 合: 单设比例 = { ...旧 };
       for (const k of ["底价比例", "溢价比例", "结算金额比例"] as const) {
@@ -286,11 +286,11 @@ export async function 改按人提成比例(me: 谁, input: unknown): Promise<�
       .filter((x) => !单设一样(x.前 ?? undefined, x.后 ?? undefined));
     for (const { userId, 前, 后 } of 改了) {
       const x = 交[userId];
-      const 冲 = 会冲掉公式(x, 前); // 不拦的话会当场按结算金额补固定（T-0699）
+      const 冲 = 会冲掉公式(x, 前, 看到的版本of(格of(公式们, userId))); // 不拦的话会当场按结算金额补固定（T-0699）
       if (!冲 && ((x.溢价比例 === undefined && x.溢价分档 === undefined) || (!前?.溢价分档 && !前?.溢价分档坏 && !后?.溢价分档))) continue; // 两边都是单一比例：照旧按项合并，后存生效（T-0745）
       if (!冲 && 看到的溢价对得上(x.看到的, 前)) continue;
       const 名 = (await tx.user.findUnique({ where: { id: userId }, select: { name: true } }))?.name ?? "有一个人";
-      return { ok: false as const, error: `${名}的${冲 ? "结算口径" : "溢价比例"}刚被别人改过，没存；请刷新页面再改` };
+      return { ok: false as const, error: `${名}的${冲 ?? "溢价比例"}刚被别人改过，没存；请刷新页面再改` };
     }
     if (!改了.length) return { ok: true as const, 变了: false, 改了, 补固定: [] as 补固定条[] };
     const 后全 = { ...存的 };
@@ -809,7 +809,7 @@ export async function 读项目提成(
   const 预估 = 能预估 ? 算提成(成交.数, 有效底价(c?.basePrice), 比例, 档汇率) : null;
   const 要重填话 = !不计 && 用底价 && !隐 && 要重填 ? (记币 ? `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在按 ${记币} 记，请按 ${记币} 重填` : `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在成交币种是 ${成交.币种}，请按 ${成交.币种} 重填`) : null;
   // 公式口径的算式、预估、固定行、算不出的原因；看不全的人只有合计。不计提成的一样都不给
-  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 要重填话, 固定行: c });
+  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 要重填话, 已确认: 开 && p.settleStatus === 结算状态值.已确认, 固定行: c });
   // 溢价分档算不出来（T-0698）：说清卡在哪；藏底价的人不给（分没分档也不说）
   const 分档没数 = !能预估 || 隐 || 有效底价(c?.basePrice) == null ? null
     : 比例.分档坏 ? { 话: 分档坏话, 后: 分档坏后话 }

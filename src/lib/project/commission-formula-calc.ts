@@ -18,7 +18,7 @@ import { 费用口径of } from "./invoiced-state";
 import { 订单展示金额, 订单金额列of } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 公式要重确认话, 没固定原因 } from "./settle-words";
+import { 公式没固定找谁话, 公式补上就固定话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
 import { 谁能配比例 } from "./commission-rate-words";
 
 type 设置库 = Pick<Prisma.TransactionClient, "setting">;
@@ -72,11 +72,13 @@ export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 
   const { 合同行, ...改 } = x.改 ?? {};
   const p = { ...库里, ...改 };
   const 合同 = 合同行 ? 合计合同(合同行, p) : (await 合同金额们of([p], db as never)).get(p.id)!;
+  // 录过合同、现在一份生效的都没有：合计是 0，但那不是「金额 0」，按没填算
+  const 合同数 = 合同.来源 === "合同表" && !合同.生效份数 ? null : 合同.数;
   // 库里没记合同币种 = 项目币种；合同里有别的币种 = 只有一部分，把币种写全，算的时候按「币种不同」拒
   const 主币 = 合同.币种 || p.contractCurrency || p.currency, 别 = 别币种们(合同).map((c) => c.币种);
   const 合同币种 = 别.length ? [主币, ...别].join("、") : 主币;
   const 包 = await 读算法包([p.id], db);
-  const 开 = 可开票金额({ ...带自定义费用(p, 包), contractAmount: 合同.数, contractCurrency: 主币 }, 费用口径of(), 包?.算法);
+  const 开 = 可开票金额({ ...带自定义费用(p, 包), contractAmount: 合同数, contractCurrency: 主币 }, 费用口径of(), 包?.算法);
   const 引 = f && new Set(公式引用(f).费用Ids);
   const 费项 = !引 || 引.size ? (await 读公式费用项们(db)).filter((v) => (!引 || 引.has(v.id)) && v.enabled && !v.不可选) : [];
   const 费值 = new Map((费项.length ? await db.entProjectFeeValue.findMany({ where: { projectId: p.id }, select: { fieldId: true, amount: true, currency: true } }) : []).map((v) => [v.fieldId, v]));
@@ -85,7 +87,7 @@ export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 
   return {
     币种: x.成交.币种, 结算金额: x.成交.数,
     底价: { 值: x.底价行?.basePrice ?? null, 币种: x.底价行?.basePriceCurrency || p.currency },
-    合同金额: { 值: 合同.数, 币种: 合同币种 },
+    合同金额: { 值: 合同数, 币种: 合同币种 },
     可开票金额: { 值: 开.值, 币种: 开.手改 ? 主币 : 合同币种, ...(开.币种不同 ? { 币种不同: 开.币种不同 } : {}) },
     居间费: { 值: p.brokerFee, 币种: 主币 },
     费用: new Map(费项.map((v): [string, 钱值 & { 名: string }] => [v.id, { 名: v.name, 值: 费值.get(v.id)?.amount ?? null, 币种: 费值.get(v.id)?.currency ?? null }])),
@@ -99,18 +101,18 @@ export async function 按公式算(db: 公式库, f: 存的公式 | "坏" | null
   return 算公式(f, await 看全部(() => 取公式取值(db, f, x)));
 }
 
-/** 没固定时说的话：底价、汇率补上，公式重新配好会自动固定；合同金额、币种这类补上不会自动再来一次，说清要重新确认 */
+/** 没固定时说的话：缺的补上（底价、汇率、合同、费用、可开票金额，或公式重新配好）都会自动固定；只有没结算金额要撤销重来。原话没说会自动的补一句 */
 export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>): string {
-  const 自动 = r.码 !== "没合同金额" && r.码 !== "没结算金额" && (r.码 !== "币种不同" || r.话 === 没固定原因.币种对不上);
-  return 自动 ? r.话 : `${r.话}；${公式要重确认话}`;
+  if (r.码 === "没结算金额") return `${r.话}；${公式要重确认话}`;
+  return r.码 === "没合同金额" || r.码 === "费用项不可用" || (r.码 === "币种不同" && r.话 !== 没固定原因.币种对不上) ? `${r.话}；${公式补上就固定话}` : r.话;
 }
 
-/** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = undefined */
+/** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补 */
 export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null): Promise<string | undefined> {
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
   const 算 = p && await 按公式算(db, 公式, { id: projectId, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission });
-  return 算 && !算.ok ? 公式没固定话(算) : undefined;
+  return 算 ? (算.ok ? 公式补齐了话 : 公式没固定话(算)) : undefined;
 }
 
 // ---------------------------------------------------------------- 提成卡
@@ -122,7 +124,7 @@ export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: s
  *   - 用底价：底价没对他藏就给（看不到某个费用项的负责人本人也要填底价，不给就摆不出那一格）
  */
 export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目 & {
-  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null;
+  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null; /** 结算已确认 */ 已确认: boolean;
   固定行: { fixedAt: Date | null; fixedDeal: number | null; fixedTotal: number | null; fixedMode: string | null; fixedFormula: string | null } | null | undefined;
 }): Promise<提成卡["公式"]> {
   const c = x.固定行?.fixedAt && x.固定行.fixedTotal != null && x.固定行.fixedMode === "公式" ? x.固定行 : null;
@@ -139,6 +141,7 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   if (公式 && !x.隐 && 公式引用(公式).用底价) 出.用底价 = true;
   const r = await 按公式算(db, x.公式, x);
   出.预估 = r.ok ? { 合计: r.快照.合计, ...(看得全(公式) ? { 快照: r.快照 } : {}) } : null;
+  if (!c && x.已确认) 出.后 = x.隐 ? 公式没固定找谁话 : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
   if (!r.ok && !c && !x.隐) {
     // 费用项的名字、币种只给看得到的人
     const 不带名 = r.码 === "公式没配好" || r.码 === "没底价" || r.码 === "没结算金额" || r.码 === "没合同金额";

@@ -315,6 +315,7 @@
 .pu-f-op { width: 64px; }
 .pu-f-item { gap: 4px; }
 .pu-f-any { min-width: 0; overflow-wrap: anywhere; }
+.pu-f-proj { width: 240px; max-width: 100%; }
 .pu-f-act { margin-top: 8px; }
 .pu-prob { color: var(--text-muted); margin-bottom: 8px; }
 .pu-prob.is-err { color: var(--danger-text); }

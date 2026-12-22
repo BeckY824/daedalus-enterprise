@@ -286,7 +286,7 @@ const 原表: readonly 设置项[] = [
   {"id":"project.commission.person_formula_tpl","段":"project","也在段":["rates"],"名":"公式模板","别名":["底价加溢价","清空重拼"],"说明":"套用「底价 + 溢价」，或清空重拼","类型":"按钮","锚":"project.commission.person_formula_tpl"},
   {"id":"project.commission.person_formula_copy","段":"project","也在段":["rates"],"名":"复制某人的公式","别名":["抄公式"],"说明":"把另一个人的公式抄过来改，之后互不影响","类型":"字段","锚":"project.commission.person_formula_copy"},
   {"id":"project.commission.person_formula_limit","段":"project","也在段":["rates"],"名":"最低提成、最高提成","别名":["保底","封顶"],"说明":"公式算出来的提成最低、最高多少","类型":"字段","锚":"project.commission.person_formula_limit"},
-  {"id":"project.commission.person_formula_trial","段":"project","也在段":["rates"],"名":"公式试算","别名":["试算","算例"],"说明":"填几个数看公式算出多少提成","类型":"字段","锚":"project.commission.person_formula_trial"},
+  {"id":"project.commission.person_formula_trial","段":"project","也在段":["rates"],"名":"公式试算","别名":["试算","算例"],"说明":"拿他名下的项目看公式算出多少提成，看过才能保存","类型":"字段","锚":"project.commission.person_formula_trial"},
   {"id":"project.commission.person_formula_save","段":"project","也在段":["rates"],"名":"保存提成公式","别名":["自定义公式"],"说明":"试算出结果后保存这个人的提成公式","类型":"按钮","锚":"project.commission.person_formula_save"},
   {"id":"project.multi_pool","段":"project","名":"多项目客户的公海走法","别名":["多项目","公海走法"],"说明":"多项目客户怎么进公海","类型":"卡片","锚":"project.multi_pool"},
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},

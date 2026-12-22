@@ -12,14 +12,15 @@ export const 待固定的项目 = (db: Pick<Prisma.TransactionClient, "project">
   orderBy: { id: "asc" },
 });
 
-/** 每固定一个项目留一条操作记录（action = 补固定动作，同事务）；已固定的 固定 一开头就返回，一分不动 */
+/** 另 = 只补其中几单。每固定一个项目留一条操作记录（action = 补固定动作，同事务）；已固定的 固定 一开头就返回，一分不动 */
 export async function 补固定名下(
   tx: Prisma.TransactionClient, me: { id: string; name?: string }, userId: string,
   固定: (tx: Prisma.TransactionClient, projectId: string) => Promise<boolean>,
   说: (项目名: string, 钱: string, 固定比例: number | null) => { summary: string; detail: Record<string, unknown> },
+  另?: Prisma.ProjectWhereInput,
 ): Promise<补固定条[]> {
   const 出: 补固定条[] = [];
-  for (const p of await 待固定的项目(tx, userId)) {
+  for (const p of await 待固定的项目(tx, userId, 另)) {
     if (!(await 固定(tx, p.id))) continue;
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedTotal: true, fixedRateAmount: true, fixedCurrency: true } });
     if (!c?.fixedAt || c.fixedTotal == null) continue;
@@ -27,7 +28,7 @@ export async function 补固定名下(
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name ?? "", action: 补固定动作, entity: "Project", entityId: p.id, at: c.fixedAt, summary,
-        detail: JSON.stringify({ 负责人: userId, ...detail, 成交金额: c.fixedDeal, 合计: c.fixedTotal, 币种: c.fixedCurrency, 配比例的人: me.id }),
+        detail: JSON.stringify({ 负责人: userId, ...detail, 成交金额: c.fixedDeal, 合计: c.fixedTotal, 币种: c.fixedCurrency, ...("触发" in detail ? { 改动的人: me.id } : { 配比例的人: me.id }) }),
       },
     });
     出.push({ userId, projectId: p.id, 合计: c.fixedTotal });

@@ -25,7 +25,7 @@ import { 读项目提成, 读底价提示, 提醒补底价 } from "@/lib/project
 import { 读底价格 } from "@/lib/project/base-price-required";
 import { 存提成公式 as 存公式库 } from "@/lib/project/commission-formula-db";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 存提成公式 } from "@/app/(app)/projects/commission-formula-actions";
+import { 存提成公式, 读公式试算 } from "@/app/(app)/projects/commission-formula-actions";
 import type { 公式 } from "@/lib/project/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -93,7 +93,7 @@ describe("保存", () => {
   it("一字没改 = 没变：不升版本、不留痕；换走口径再存同一个公式只改口径", async () => {
     await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }));
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: { 版本: 1, 口径: "公式" } } }))).toEqual({ ok: true, 变了: false, 补固定: 0 });
-    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "底价", 看到的口径: "公式" } }))).toMatchObject({ ok: true });
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "底价", 看到的口径: "公式", 看到的公式版本: 1 } }))).toMatchObject({ ok: true });
     expect((await 库(公式键))[甲.id].版本, "换走口径公式还留着").toBe(1);
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: { 版本: 1, 口径: "底价" } } }))).toMatchObject({ ok: true, 变了: true });
     expect([(await 库(公式键))[甲.id].版本, (await 库(比例键))[甲.id].口径, (await 痕()).length]).toEqual([1, "公式", 2]);
@@ -103,7 +103,7 @@ describe("保存", () => {
     const 前 = [await 库(公式键), await 库(比例键)];
     const 话 = "测试甲的公式刚被别人改过，没存；请刷新页面再改";
     expect(await 以(财务, () => 存提成公式({ [乙.id]: { 公式: 式(), 看到的: 新 }, [甲.id]: { 公式: 式(9), 看到的: 新 } }))).toEqual({ ok: false, error: 话 });
-    await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "结算金额", 结算金额比例: 5, 看到的口径: "公式" } }));
+    await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "结算金额", 结算金额比例: 5, 看到的口径: "公式", 看到的公式版本: 1 } }));
     expect(await 以(财务, () => 存提成公式({ [甲.id]: { 公式: 式(9), 看到的: { 版本: 1, 口径: "公式" } } }))).toEqual({ ok: false, error: 话 });
     expect(await 以(财务, () => 存提成公式({ [甲.id]: { 公式: 式(9) } } as never))).toMatchObject({ ok: false });
     expect(await 库(公式键)).toEqual(前[0]);
@@ -148,8 +148,31 @@ describe("保存", () => {
     expect(await 固定于()).toBeNull();
     expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 底价比例: 3 } }))).toMatchObject({ ok: true, 变了: true });
     expect((await 库(比例键))[甲.id].口径).toBe("公式");
-    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { ...换, 看到的口径: "公式" } }))).toMatchObject({ ok: true, 变了: true });
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { ...换, 看到的口径: "公式", 看到的公式版本: 1 } }))).toMatchObject({ ok: true, 变了: true });
     expect(await 固定于()).not.toBeNull();
+  });
+  it("从公式换走也核版本：别人刚把公式改成第 2 版，拿着第 1 版（或没带版本的旧页面）换走被拒，不写、不补固定；带第 2 版才行", async () => {
+    await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }));
+    await 以(财务, () => 存提成公式({ [甲.id]: { 公式: 式(9), 看到的: { 版本: 1, 口径: "公式" } } }));
+    await prisma.project.update({ where: { id: pid }, data: { settleStatus: "已确认", settleConfirmedAt: 时(0) } });
+    const 前 = await 库(比例键), 换 = { 口径: "结算金额" as const, 结算金额比例: 5, 看到的口径: "公式" as const };
+    for (const x of [换, { ...换, 看到的公式版本: 1 }, { ...换, 看到的公式版本: null }, { ...换, 口径: "底价" as const, 看到的公式版本: 1 }])
+      expect(await 以(管, () => 改按人提成比例({ [甲.id]: x }))).toEqual({ ok: false, error: "测试甲的公式刚被别人改过，没存；请刷新页面再改" });
+    expect(await 库(比例键)).toEqual(前);
+    expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: pid } })).fixedAt).toBeNull();
+    expect(await 以(管, () => 改按人提成比例({ [甲.id]: { ...换, 看到的公式版本: 2 } }))).toMatchObject({ ok: true, 变了: true });
+    expect((await prisma.entCommission.findUniqueOrThrow({ where: { projectId: pid } }))).toMatchObject({ fixedMode: "结算金额", fixedTotal: 5000 });
+  });
+  it("销售本人、组员、销售管理、不在财务名单的只读管理员：试算和换走口径直接调动作都被拒，不带回一个数", async () => {
+    await prisma.projectMember.create({ data: { projectId: pid, userId: 乙.id, inviteStatus: "JOINED" } });
+    await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }));
+    const 前 = [await 库(公式键), await 库(比例键)];
+    for (const u of [甲, 乙, 销管, 只读管]) {
+      for (const f of [undefined, 式(3)]) expect(await 以(u, () => 读公式试算(甲.id, f)), u.name).toEqual({ ok: false, error: "没有权限改提成公式" });
+      expect(await 以(u, () => 改按人提成比例({ [甲.id]: { 口径: "底价", 看到的口径: "公式", 看到的公式版本: 1 } })), u.name).toEqual({ ok: false, error: "没有权限改提成比例" });
+    }
+    expect([await 库(公式键), await 库(比例键)]).toEqual(前);
+    for (const u of [管, 财务]) expect(await 以(u, () => 读公式试算(甲.id, 式(3))), u.name).toMatchObject({ ok: true, 项目们: [{ id: pid }], 会固定: { 当场: false } });
   });
   it("按人比例那个动作不收「公式」（没有公式的口径不许落库）", async () => {
     expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "公式" } }))).toMatchObject({ ok: false });

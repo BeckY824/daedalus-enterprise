@@ -6,41 +6,30 @@ import AmountInput from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import RateInput from "./RateInput";
-import type { 做的结果 } from "@/lib/confirm-result";
+import { useFormulaTrial, 会固定话, 算式表, 试算块, type 试算结果, type 读试算 } from "./PerUserFormulaTrial";
+import type { 存结果 } from "./project-shared";
 import { 结算底价名 } from "@/lib/project/settle-names";
-import { 公式引用, 公式系统项们, 公式行上限, 公式项上限, 规整公式, 费用项id, 项的费用Id, type 公式, type 公式快照, type 公式费用项, type 公式项id } from "@/lib/project/commission-formula";
-import { 公式白话, 公式转草稿, 公式项名, 底价溢价公式, 快照行话, 快照限额话, 空公式, 空行, 草稿问题, 试算公式, 试算要填, type 公式草稿, type 行草稿, type 项草稿 } from "@/lib/project/commission-formula-words";
-
-const 钱 = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
-
-/** 一行行算式和合计：试算、保存确认框共用 */
-function 算式表({ 快照 }: { 快照: 公式快照 }) {
-  return (
-    <>
-      {快照.行.map((x, i) => <div key={i} className="pu-calc-ln"><span>第 {i + 1} 行</span><span className="pu-f-any">{快照行话(x, 钱)}</span><span>= {钱(x.提成)}</span></div>)}
-      {快照限额话(快照, 钱).map((x) => <div key={x} className="pu-calc-ln">{x}</div>)}
-      <div className="pu-calc-ln pu-calc-tot"><span>提成</span><span>= {钱(快照.合计)}</span></div>
-    </>
-  );
-}
+import { 公式引用, 公式系统项们, 公式行上限, 公式项上限, 规整公式, 费用项id, type 公式, type 公式费用项, type 公式项id } from "@/lib/project/commission-formula";
+import { 公式白话, 公式转草稿, 公式项名, 底价溢价公式, 空公式, 空行, 草稿问题, type 公式草稿, type 行草稿, type 项草稿 } from "@/lib/project/commission-formula-words";
 
 /**
- * 按人的提成公式（T-0699）：一行 =（项 加减 项 …）× 比例，几行相加，可设最低、最高提成；全用下拉和数字框拼，下面念一句白话、填几个数当场试算。
- * 哪一行不对写在那一行下面；没试算出结果不能存。和不分公式的那些格分开存：公式和「按公式」这个口径要同一笔写
+ * 按人的提成公式（T-0699）：一行 =（项 加减 项 …）× 比例，几行相加，可设最低、最高提成；全用下拉和数字框拼，下面念一句白话。
+ * 哪一行不对写在那一行下面；存之前要拿他的真实项目试算过（PerUserFormulaTrial.tsx），公式再改就要重新试算。和不分公式的那些格分开存：公式和「按公式」这个口径要同一笔写
  */
-export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不到, 可抄, 模板比例, 改过, 撤销, 忙, 存 }: {
+export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不到, 可抄, 模板比例, 改过, 撤销, 忙, 读, 存 }: {
   名: string; 式: 公式草稿; 改: (f: 公式草稿) => void;
   /** 库里那份认不出来 */ 坏: boolean;
   费用们: readonly 公式费用项[]; /** 他自己看不到的费用项 id */ 看不到: readonly string[];
   可抄: readonly { id: string; name: string; 公式: 公式 }[]; 模板比例: { 底价: number | null; 溢价: number | null };
-  改过: boolean; 撤销: () => void; 忙: boolean; 存: (f: 公式) => 做的结果 | Promise<做的结果>;
+  改过: boolean; 撤销: () => void; 忙: boolean; 读: 读试算;
+  /** 补固定 = 存的那一下当场固定了几笔 */ 存: (f: 公式) => Promise<存结果 & { 补固定?: number }>;
 }) {
   const [碰过, set碰过] = useState(false); // 离开过一格：没填好的话从灰变红
-  const [填, set填] = useState<Partial<Record<公式项id, number | null>>>({});
-  const [确认, set确认] = useState<{ 式: 公式; 快照: 公式快照 } | null>(null); // 点保存那一刻记下来：存成之后页面刷新，框里不跟着变
+  const [确认, set确认] = useState<{ 式: 公式; 果: 试算结果 } | null>(null); // 点保存那一刻记下来：存成之后页面刷新，框里不跟着变
+  const [存了, set存了] = useState<number | null>(null); // 刚存成的那一次固定了几笔；再改就收掉
   const 问题 = 草稿问题(式, 费用们);
   const 好 = 问题.首 ? null : 规整公式(式);
-  const 试 = 好 && 试算公式(好, 填, 费用们);
+  const 试 = useFormulaTrial(好, 费用们, 读);
   const 改行 = (i: number, v: Partial<行草稿>) => 改({ ...式, 行: 式.行.map((x, k) => (k === i ? { ...x, ...v } : x)) });
   const 改项 = (i: number, j: number, v: Partial<项草稿>) => 改行(i, { 项们: 式.行[i].项们.map((x, k) => (k === j ? { ...x, ...v } : x)) });
   const 换整张 = (f: 公式草稿) => { set碰过(false); 改(f); };
@@ -54,7 +43,13 @@ export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不�
   };
   const 引 = 好 ? 公式引用(好) : null;
   const 他看不到 = (引?.费用Ids ?? []).filter((x) => 看不到.includes(x)).map((x) => 公式项名(费用项id(x), 费用们));
-  const 不能存 = 问题.首 ?? (!改过 ? "公式没改过，改了才能保存" : !试?.ok ? "先在试算里填几个数，算出结果再保存" : null);
+  const 不能存 = 问题.首 ?? (!改过 ? "公式没改过，改了才能保存" : 试.没好);
+  const 存下 = async () => {
+    if (!确认) return;
+    const r = await 存(确认.式);
+    if (r.ok) set存了(r.补固定 ?? 0);
+    return r;
+  };
   return (
     <div className="pu-tiers" onBlur={() => set碰过(true)} data-testid="commission-formula" role="group" aria-label={`${名} 提成公式`}>
       {坏 && <div className="pu-tier pu-err">存着的公式认不出来，提成先不算，请重新配</div>}
@@ -104,33 +99,21 @@ export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不�
       {好 && <div className="pu-f-any" data-testid="formula-words" aria-live="polite">{公式白话(好, 费用们)}</div>}
       {好 && <div className="pu-muted">每行括号里不够减时按 0 算。{引?.用底价 && `结算金额低于${结算底价名}时，算法和「按${结算底价名}」不同；要那种折算请选「按${结算底价名}」。`}</div>}
       {他看不到.length > 0 && <div className="pu-muted">{名}看不到费用项「{他看不到.join("、")}」，提成卡上只给他合计。</div>}
-      <div className="pu-calc" data-testid="formula-trial">
-        {!好 ? <div className="pu-muted">拼好公式后在这里填几个数试算</div> : (
-          <>
-            <div className="pu-tier">
-              <span className="pu-tier-k">试算</span>
-              {试算要填(好).map((x) => (
-                <span key={x} className="pu-inline"><span className="pu-f-any">{公式项名(x, 费用们)}</span>
-                  <AmountInput data-set-id="project.commission.person_formula_trial" aria-label={`${名} 试算${公式项名(x, 费用们)}`} className="pu-w150" min={0} precision={2} currency="CNY" placeholder={x === "居间费" || 项的费用Id(x) != null ? "不填按 0" : "填一个数"} value={填[x] ?? null} onChange={(v) => set填((o) => ({ ...o, [x]: v }))} />
-                </span>
-              ))}
-            </div>
-            <div aria-live="polite">{试?.ok ? <算式表 快照={试.快照} /> : <div className="pu-muted">{试?.话}</div>}</div>
-          </>
-        )}
-      </div>
+      <试算块 名={名} 好={好} 费用们={费用们} 态={试} />
       <Space wrap className="pu-f-act">
-        <WhyOff why={忙 ? null : 不能存} placement="topLeft"><Button data-set-id="project.commission.person_formula_save" type="primary" disabled={忙 || !!不能存} onClick={() => { if (好 && 试?.ok) set确认({ 式: 好, 快照: 试.快照 }); }}>保存公式</Button></WhyOff>
+        <WhyOff why={忙 ? null : 不能存} placement="topLeft"><Button data-set-id="project.commission.person_formula_save" type="primary" disabled={忙 || !!不能存} onClick={() => { if (好 && 试.结果) set确认({ 式: 好, 果: 试.结果 }); }}>保存公式</Button></WhyOff>
         {改过 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => { set碰过(false); 撤销(); }}>撤销改动</Button>}
+        {!改过 && 存了 != null && <span className="pu-muted" role="status">已保存，当场固定了 {存了} 笔</span>}
       </Space>
       <Modal
         open={!!确认} title={`保存${名}的提成公式`} onCancel={() => set确认(null)}
-        footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set确认(null)}>取消</Button><SaveButton disabled={忙} 做={() => (确认 ? 存(确认.式) : undefined)} 成了={() => set确认(null)}>确认保存</SaveButton></Space>}
+        footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set确认(null)}>取消</Button><SaveButton disabled={忙} 做={存下} 成了={() => set确认(null)}>确认保存</SaveButton></Space>}
       >
         {确认 && <>
           <div className="pu-f-any">{公式白话(确认.式, 费用们)}</div>
-          <div className="pu-calc"><算式表 快照={确认.快照} /></div>
-          <div className="pu-muted">他名下还没固定的项目以后按这个公式算；已经固定的提成不变，固定后也不随公式改动。</div>
+          <div className="pu-calc"><div className="pu-muted">{确认.果.项目 == null ? "试算（手填的数）" : `试算：${确认.果.项目}`}</div><算式表 快照={确认.果.快照} /></div>
+          <div className="pu-tier" data-testid="formula-will-fix">{会固定话(确认.果.会固定)}</div>
+          <div className="pu-muted">已经固定的提成不变；其余还没固定的项目以后按这个公式算。</div>
         </>}
       </Modal>
     </div>

@@ -7,7 +7,7 @@ import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { WhyOff } from "@/components/SchemeC";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 存提成公式 } from "@/app/(app)/projects/commission-formula-actions";
+import { 存提成公式, 读公式试算 } from "@/app/(app)/projects/commission-formula-actions";
 import { 档一样, 看到的溢价of, type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径, type 溢价档, type 看到的溢价 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
 import RateInput from "./RateInput";
@@ -114,7 +114,7 @@ export default function PerUserRatesCard({
   /** 这次改动里改前或改后有分档的人：保存前看一眼影响，溢价带上看到的那一份 */
   const 分档人 = Object.keys(改了的).filter((id) => (改了的[id].溢价比例 !== undefined || 改了的[id].溢价分档 !== undefined) && (改了的[id].溢价分档 || 比例[id]?.溢价分档 || 比例[id]?.溢价分档坏));
   const 要交的 = (): 按人提成提交 => Object.fromEntries(Object.entries(改了的).map(([id, 原]) => {
-    const x = 原.口径 !== undefined && 草稿[id].看口径?.口径 === "公式" ? { ...原, 看到的口径: "公式" as const } : 原; // 动手时看到他用公式、又换走：带上，服务端才放
+    const x = 原.口径 !== undefined && 草稿[id].看口径?.口径 === "公式" ? { ...原, 看到的口径: "公式" as const, 看到的公式版本: 草稿[id].看口径!.版本 } : 原; // 动手时看到他用公式、又换走：带上口径和版本，服务端对得上才放
     if (!分档人.includes(id)) return [id, x];
     // 二选一：交档位表就不带溢价比例；改回一个比例，留空也要交（= 跟业务线）
     const { 溢价比例, 溢价分档, ...别的 } = x;
@@ -198,7 +198,7 @@ export default function PerUserRatesCard({
                 return <PerUserFormula 名={u.name} 式={公式稿[u.id]?.式 ?? (库 && 库 !== "坏" ? 公式转草稿(库) : 空公式())} 改={(f) => 改公式(u.id, f)} 坏={库 === "坏"} 费用们={公式.费用们} 看不到={公式.看不到[u.id] ?? []}
                   可抄={人们.flatMap((x) => { const f = 公式.按人[x.id]?.公式; return x.id !== u.id && f && f !== "坏" ? [{ id: x.id, name: x.name, 公式: f }] : []; })}
                   模板比例={{ 底价: 比例[u.id]?.底价比例 ?? 线?.底价比例 ?? null, 溢价: 比例[u.id]?.溢价比例 ?? 线?.溢价比例 ?? null }}
-                  改过={公式改过(u.id)} 撤销={() => 撤公式(u.id)} 忙={忙} 存={(f) => 存公式(u.id, f)} />;
+                  改过={公式改过(u.id)} 撤销={() => 撤公式(u.id)} 忙={忙} 读={(f) => 读公式试算(u.id, f)} 存={(f) => 存公式(u.id, f)} />;
               })()}
               </div>
             );
