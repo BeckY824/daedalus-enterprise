@@ -109,24 +109,52 @@ const 英文号码 = /(?<![A-Za-z])Invoice[ \t]*(?:No\.?|Number|#)[ \t]*[:：]?[
 const 像日期 = /^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}$/;
 
 /** 文里所有认得的发票号码（按出现顺序：先中文标签、再英文标签）。分不清的那一处不算，不影响别处 */
-function 认号们(文: string, 只中文 = false): string[] {
-  const 出: string[] = [];
+const 认号们 = (文: string, 只中文 = false): string[] => 认号处(文, 只中文).map((x) => x.值);
+/** 同 认号们，带上标签在文里的位置 */
+function 认号处(文: string, 只中文 = false): { 值: string; 位: number }[] {
+  const 出: { 值: string; 位: number }[] = [];
   for (const m of 文.matchAll(new RegExp(字段规则.发票号码[0].source, "g"))) {
     const 值 = m[1];
     if (值.length !== 20 && 值.length !== 8) continue;
     const 后 = 文.slice(m.index + m[0].length);
     // 后面还跟数字 / 字母 / 连字符 / 隔空格的数 / 下一行开头的数：像是被拆开的长号，不取
     if (/^(?:[A-Za-z]|[ \t]*[-‐‑–—−][ \t]*\d|[ \t]+\d|[ \t]*\n[ \t]*\d)/.test(后)) continue;
-    出.push(值);
+    出.push({ 值, 位: m.index });
   }
   if (只中文) return 出;
   for (const m of 文.matchAll(英文号码)) {
     if (像日期.test(m[1])) continue;
-    出.push(m[1]);
+    出.push({ 值: m[1], 位: m.index });
   }
   return 出;
 }
-const 号码 = (文: string): string | null => 认号们(文)[0] ?? null;
+
+/**
+ * 要取的这个号前面，还有没有别的「发票号码」标签、它的值不是这个号（位数不对、缺了、认成字母、是另一个号）。
+ * 有就说明取到的可能是另一张票的号（左右两票：左票只认出 19 位，右票的号在后面），整格留空（T-0396）。标签前面有没有汉字都算（标题碎字会排到标签前面）。
+ * 不算可疑的：
+ *   - 值就是这个号：连写、被空格拆成几段、在标签下一行，都算同一个；看到它就不再往后看（后面备注里的不影响）
+ *   - 「红冲蓝字数电发票号码」这类紧贴着写明是别的票的
+ *   - 中英文并排的标签（发票号码 Invoice No: …）；没有冒号、后面接着汉字的句子（请核对发票号码后…）
+ */
+function 前面有可疑号(文: string, 号: string, 止: number): boolean {
+  for (const m of 文.matchAll(/发\s*票\s*号(?:\s*码)?[ \t]*([:：]?)[ \t]*/g)) {
+    if (m.index >= 止) return false;
+    const 后 = 文.slice(m.index + m[0].length);
+    if (/^(?:\n[ \t]*)?(\d+(?:[ \t]+\d+)*)/.exec(后)?.[1].replace(/[ \t]/g, "") === 号) return false;
+    if (别的票字样.test(/[一-鿿]*$/.exec(文.slice(0, m.index))![0])) continue;
+    if (/^[/(]?[ \t]*Invoice/i.test(后)) continue;
+    if (m[1] || /^(?:$|\n|[\dA-Za-z]|发\s*票\s*号)/.test(后)) return true;
+  }
+  return false;
+}
+
+/** 发票号码：先按行认，没有再按框的位置认；认出来的号前面有可疑的标签就留空（两条路都查，留空后不会被另一条捡回来） */
+function 号码(文: string, 块们?: 文字块[]): string | null {
+  const 首 = 认号处(文)[0];
+  const 值 = 首?.值 ?? (块们?.length ? 位置认号(块们) : null);
+  return 值 === null || 前面有可疑号(文, 值, 首?.位 ?? Infinity) ? null : 值;
+}
 
 /**
  * 号码左边（同一排的框拼起来看）有这些字样：说的是别的票（红冲、对应的原票…），不取。
@@ -415,7 +443,7 @@ export function 认字段(行们: string[], 块们?: 文字块[]): 发票字段 
   if (!文.trim()) return 出;
   出.发票代码 = 首中(文, 字段规则.发票代码);
   // T-0458（E-1430 选 A）：只有一格「发票号码」；老式票（认到 10 / 12 位代码 + 8 位号码）把代码和号码连着填进这一格，数电票（20 位）不动
-  const 号 = 号码(文) ?? (块们?.length ? 位置认号(块们) : null);
+  const 号 = 号码(文, 块们);
   // 只拼中文标签认出的 8 位号码（英文 Invoice No 认出的不拼）
   出.发票号码 = 号 !== null && 出.发票代码 !== null && /^\d{8}$/.test(号) && 认号们(文, true)[0] === 号 ? 出.发票代码 + 号 : 号;
   const 金 = 金额(文);
