@@ -1643,7 +1643,7 @@ async function 项目上的沟通(projectId: string, followUpId: string, 本人?
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };
   const 只读档 = await 只读客户(defaultClient, c);
   // 改（给了 本人）：自己 30 分钟内记的这条，客户对我只读（项目组员）也先放过去，saveFollowUp 里 本人限时改挡 再核（11-19）
-  if (只读档 === "全" && !(本人 && 企业版() && 本人限时可改of(本人, f))) return { ok: false as const, error: 本人 && 企业版() && (await 本人过时了(本人, f)) ? 本人改沟通过时话 : await 只读话(defaultClient) };
+  const 我记 = 本人 && 企业版() ? 本人 : null; if (只读档 === "全" && !(我记 && 本人限时可改of(我记, f))) return { ok: false as const, error: 我记 && (await 本人过时了(我记, f)) ? 本人改沟通过时话 : await 只读话(defaultClient) };
   if (只读档 === "加跟进") return { ok: false as const, error: "这是同事的客户：只能新加沟通，改、删已有的请找负责人" };
   return { ok: true as const, f };
 }

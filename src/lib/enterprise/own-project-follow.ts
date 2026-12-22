@@ -75,9 +75,9 @@ export async function 签出卡负责(userId: string, ids: readonly unknown[], �
 const 出卡签 = (userId: string, 类: "项目卡" | "客户卡", id: string) => `${id}.${签名(userId, 类, id)}`;
 /** 几个编号里，出卡时签过「我负责」的头一个 */
 const 签过的 = (me: 我, 类: "项目卡" | "客户卡", ids: readonly unknown[], 出卡负责: unknown): string | undefined => {
-  if (!企业版() || me.视图由 || !Array.isArray(出卡负责)) return undefined;
+  if (me.视图由 || !Array.isArray(出卡负责)) return undefined; // 只有企业版会签（签出卡负责），别处没有这一格
   const 签们 = 出卡负责.filter((x): x is string => typeof x === "string");
-  return ids.find((x): x is string => typeof x === "string" && !!x && 签们.some((s) => 签对(s, 出卡签(me.id, 类, x))));
+  return ids.find((x): x is string => { if (typeof x !== "string" || !x) return false; const 该 = 出卡签(me.id, 类, x); return 签们.some((s) => 签对(s, 该)); });
 };
 
 /** 项目类卡没写成、而且这个项目我现在看不到了：出卡时我负责、项目还在的，说清是转走了（不写给了谁）；别的回 null 照原话 */
