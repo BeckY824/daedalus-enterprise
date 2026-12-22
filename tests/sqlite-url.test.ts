@@ -42,10 +42,17 @@ describe("单连接", () => {
     );
   });
 
-  it("唯一的例外是企业版只读通道：多开的连接只做查询，套着守门，且只在 读通道开着() 时才建", () => {
+  it("例外只有企业版只读通道：多开的连接只做查询（套着守门，或先设成只读并核实），且只在 读通道开着() 时才建", () => {
     // 2026-10-24 总控批：只读通道开 4 个连接。写入、事务仍只走上面那个单连接的客户端（tests/read-pool.test.ts 钉着）
     const src = fs.readFileSync(path.resolve(__dirname, "../src/lib/read-pool.ts"), "utf8");
-    expect(src.match(/new PrismaClient\(/g)).toHaveLength(1);
+    // 第二处是固定统计 SQL 专用的（T-0741）：1 条连接、先设 query_only 并读回确认才跑、跑完就关、通道关着不建
+    expect(src.match(/new PrismaClient\(/g)).toHaveLength(2);
+    const 固定 = src.slice(src.indexOf("export async function 只读跑固定SQL"), src.indexOf("export async function 关读通道"));
+    expect(固定.match(/new PrismaClient\(/g)).toHaveLength(1);
+    expect(固定).toMatch(/if \(!读通道开着\(\)\) return null;\s*\n\s*const db = new PrismaClient\(\{ datasourceUrl: 读连接串\(process\.env\.DATABASE_URL!\)\.replace\(\/connection_limit=\\d\+\/, "connection_limit=1"\)/);
+    const 位 = ['"PRAGMA query_only = ON"', '"PRAGMA query_only"', "!== 1) throw", "db.$queryRawUnsafe<T>(sql", "db.$disconnect()"].map((x) => 固定.indexOf(x));
+    expect(位.every((x) => x > 0)).toBe(true);
+    expect(位).toEqual([...位].sort((x, y) => x - y));
     expect(src).toMatch(/datasourceUrl:\s*读连接串\(process\.env\.DATABASE_URL!\)/);
     expect(src).toMatch(/门:\s*守门\(加上限定\(原\)\)/);
     expect(src).toMatch(/if \(!读通道开着\(\)\) return null;\s*\n\s*if \(!g\.__读通道\) \{\s*\n\s*const 原 = new PrismaClient\(/);

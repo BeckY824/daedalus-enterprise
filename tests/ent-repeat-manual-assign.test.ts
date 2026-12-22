@@ -645,6 +645,19 @@ describe("负责人接不了：活跃 / 沉睡 × 暂停 / 停用 / 到上限 ×
     expect(await 首通()).toEqual([上级.id]);
   });
 
+  it("先在卡上点「请上级指定」、又从 AI 卡交同一客户：还是一条待补建，两段话都在，AI 卡再点不重复接（第 5 次实操乙 1.4）", async () => {
+    const c = await 活跃客户();
+    当(市场);
+    expect(await 交(c, "手填一句：要两台")).toMatchObject({ ok: true, 没建: true });
+    await 以谁的身份(市场.id, () => AI(c));
+    await 以谁的身份(市场.id, () => AI(c));
+    const 条 = (await prisma.entDupeHit.findMany({ where: { customerId: c.id } })).flatMap((x) => 读未建线索(x.unbuilt));
+    expect(条).toHaveLength(1);
+    expect(条[0].自动转).toBeUndefined();
+    expect(条[0].沟通.内容.startsWith("手填一句：要两台")).toBe(true);
+    expect(条[0].沟通.内容.split(原文)).toHaveLength(2);
+  });
+
   it("同一条同时交两次（两个标签页）：只留一条", async () => {
     const c = await 活跃客户();
     await Promise.all([交(c), 交(c)]);

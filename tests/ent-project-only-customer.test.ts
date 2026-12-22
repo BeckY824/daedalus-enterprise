@@ -94,6 +94,8 @@ const 挡键样值 = (x: { phone: string; custStatus: string; 负责人: string 
   idleDays: "1",
   // 更多筛选（xf）：认的键才算筛，给一个这位客户对得上的「没有介绍人」
   xf: "hasreferrer:0",
+  // 进程可多选以后（T-0795）只留认得的值，x 当没筛：给一个认得的
+  node: "线索推进",
 });
 const 挡键们 = () => (Object.entries(仅项目筛选口径) as [string, string][]).filter(([, v]) => v === "挡").map(([k]) => k);
 

@@ -183,8 +183,9 @@ describe("本月成交（按项目）", () => {
 
 describe("列表按客户状态筛", () => {
   it("企业版认；开关关着当没带", async () => {
-    expect(await 客户筛选条件({ custStatus: "意向" })).toMatchObject({ custStatus: "意向" });
+    // 状态可多选以后（T-0795）条件放在 AND 里；关着时整份条件里都不该有它（只看最外层会看漏）
+    expect((await 客户筛选条件({ custStatus: "意向" })).AND).toContainEqual({ custStatus: "意向" });
     vi.unstubAllEnvs();
-    expect(await 客户筛选条件({ custStatus: "意向" })).not.toHaveProperty("custStatus");
+    expect(JSON.stringify(await 客户筛选条件({ custStatus: "意向" }))).not.toContain("custStatus");
   });
 });
