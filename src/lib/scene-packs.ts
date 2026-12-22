@@ -260,7 +260,7 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
  * - settle-pick / settle-base-off / payment-fx（随财务管理）、attach-usage、home-paste-direct-write：T-0810 补登记，不按授权写 true；其中 settle-pick / settle-base-off 空库开通时由 ent-provision.ts「新客户默认开」另写（E-1486），其余三项由人手动开
  * 其余同类（P-全局-18 只管现状白名单放行，不是「手动开」）无明文，不在此列。
  */
-export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.隐藏结算底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写] as 能力key[]);
+export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.藏底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写] as 能力key[]);
 
 export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
   const 已写 = new Set<string>(Object.keys(包能力值.轻量));
