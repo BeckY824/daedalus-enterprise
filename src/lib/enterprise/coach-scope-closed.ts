@@ -11,10 +11,11 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 库指纹 } from "@/lib/home-cache";
+import { 看已删 } from "./soft-delete-core";
 
 /** 结束后换手的两种留痕：转让、放回公海（pool-release，带原负责人；放回公海后再被领走的也按结束时的人认，A5） */
 export type 已结项转手表 = Map<string, { 现: string; 结束时: string }>;
-type 库 = Pick<PrismaClient, "project" | "projectNodeLog">;
+type 库 = Pick<PrismaClient, "project" | "projectNodeLog" | "$queryRawUnsafe">;
 
 /** 读一遍（不缓存）：只含「现在的负责人或结束时的负责人在 人们 里」的项目；这些项目的条目和全量读完全一样，其余的不影响名单内的判断 */
 export async function 读已结项转手(db: 库, 人们: readonly string[]): Promise<已结项转手表> {
@@ -35,17 +36,23 @@ export async function 读已结项转手(db: 库, 人们: readonly string[]): Pr
   return 出;
 }
 
-/** 轻指纹：留痕条数 + 最近留痕时刻 + 已结束项目数 + 已结束项目最近更新；任何一样变了（新转让、结束、重开、转手改了负责人）就重读 */
-async function 现指纹(db: 库): Promise<string> {
-  const [留痕数, 末留痕, 结束] = await Promise.all([
-    db.projectNodeLog.count({ where: { kind: { in: ["transfer", "pool-release"] } } }),
-    db.projectNodeLog.aggregate({ where: { kind: { in: ["transfer", "pool-release"] } }, _max: { at: true } }),
-    db.project.aggregate({ where: { closedAt: { not: null } }, _count: { _all: true }, _max: { updatedAt: true } }),
+/**
+ * 轻指纹：留痕条数 + 最近留痕时刻 + 已结束项目数 + 已结束项目最近更新；任何一样变了（新转让、结束、重开、转手改了负责人）就重读。
+ * T-0747（12-22）：名单一开，任何提交后的下一次读组织都要付这一遍（全员付），原来三句、正式库副本约 0.1 秒。现在两句，改这里先看：
+ * - 已结束项目那句只扫覆盖索引（迁移 20261221110000），所以只碰索引里有的三列：多取一个 id 就要整表扫，索引白加。
+ *   写成裸 SQL 是为了 +"deletedAt"：不带加号时没有 stat4 的库会改走 Project_deletedAt_idx 逐行回表（索引列序为什么不迁就它，见迁移文件）；
+ * - 留痕条数和最近时刻合成一句，走现有的 kind 索引（别给它加 (kind, at)，原因见迁移文件）；
+ * - 留痕包 看已删：不然软删那层给每条留痕连一次项目表（7 万次）。数到已删项目的留痕只会多失效、不会漏：项目删 / 恢复由第二句认（裸 SQL 不过软删那层，带不带「没删」由 只看未删 传，读组织、算范围两条路各按自己的口径）
+ */
+async function 现指纹(db: 库, 只看未删: boolean): Promise<string> {
+  const [留痕, [结束]] = await Promise.all([
+    看已删(() => db.projectNodeLog.aggregate({ where: { kind: { in: ["transfer", "pool-release"] } }, _count: { at: true }, _max: { at: true } })),
+    db.$queryRawUnsafe<{ n: unknown; u: unknown }[]>(`SELECT COUNT(*) AS n, MAX("updatedAt") AS u FROM "Project" WHERE "closedAt" IS NOT NULL${只看未删 ? ' AND +"deletedAt" IS NULL' : ""}`),
   ]);
-  return `${留痕数}|${末留痕._max.at?.getTime() ?? 0}|${结束._count._all}|${结束._max.updatedAt?.getTime() ?? 0}`;
+  return `${留痕._count.at}|${留痕._max.at?.getTime() ?? 0}|${String(结束.n)}|${String(结束.u ?? 0)}`;
 }
 
-/** 在途：指纹判断 + 重读还没落地；期间同库指纹的并发读者共用这一条的 表（不各自再算指纹 3 句、再整批重读） */
+/** 在途：指纹判断 + 重读还没落地；期间同库指纹的并发读者共用这一条的 表（不各自再算指纹 2 句、再整批重读） */
 type 条 = { 指纹: string | null; 库: string | null; 查于: number; 表: Promise<已结项转手表>; 在途: boolean; db: 库 };
 const 全局 = globalThis as unknown as { __已结项转手缓存?: Map<string, 条> };
 /** 缓存最多几份名单（每位收窄中的教练一份）：满了丢最老的 */
@@ -60,12 +67,14 @@ export function 忘掉已结项转手缓存(): void {
 
 /**
  * 带缓存的读：同一名单、指纹没变就给上次那一份（同一份对象，调用方别改）。
- * 现时钟可注入（测试用固定时钟）；读失败不记
+ * 现时钟可注入（测试用固定时钟）；读失败不记。
+ * 只看未删 = 传进来的 db 过不过软删那层：读组织用带限定的客户端（过，回收站里的不算），算范围用裸的（不过）。要和 db 一致；
+ * 它也进缓存键：不然回收站里有已结束项目时两条路指纹不同、互相顶掉，来回重读，还会互拿对方那份
  */
-export async function 取已结项转手(db: 库, 人们: readonly string[], 现时钟: () => number = Date.now, 取库指纹: () => string | null = 库指纹): Promise<已结项转手表> {
+export async function 取已结项转手(db: 库, 人们: readonly string[], 现时钟: () => number = Date.now, 取库指纹: () => string | null = 库指纹, 只看未删 = false): Promise<已结项转手表> {
   if (!人们.length) return new Map();
   const 缓存 = (全局.__已结项转手缓存 ??= new Map());
-  const key = [...new Set(人们)].sort().join(",");
+  const key = `${只看未删 ? "未删" : "全部"}|${[...new Set(人们)].sort().join(",")}`;
   const 旧条 = 缓存.get(key);
   // 在途的只给同一个 db 发起的读者共用（事务客户端读到的未提交数据不外传、全局在途也不灌进事务）；落定的表照旧共用
   const 有 = 旧条 && 旧条.在途 && 旧条.db !== db ? undefined : 旧条;
@@ -76,7 +85,7 @@ export async function 取已结项转手(db: 库, 人们: readonly string[], 现
   // 条目同步放进缓存（在 await 之前）：覆盖指纹判断和重读，并发读者拿同一个 Promise。忘掉缓存后这条不再被找到，下一次读另起一条
   const 条: 条 = { 指纹: null, 库, 查于: 现, 表: undefined as unknown as Promise<已结项转手表>, 在途: true, db };
   条.表 = (async () => {
-    const 指纹 = await 现指纹(db);
+    const 指纹 = await 现指纹(db, 只看未删);
     条.指纹 = 指纹;
     if (有 && 有.指纹 === 指纹) {
       try {
