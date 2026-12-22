@@ -6,7 +6,10 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 原负责人回避, 回避豁免, 我回避的公海项目 } from "@/lib/project/pool-owner";
+import { 创建人算市场成员 } from "./creator-market";
+import { 权限组织 } from "./org";
+import { 冷却起点 } from "./pool-cooldown";
 import { 冷却收起的沟通, 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
 import type { 谁 } from "./permissions";
 import { 公海按线开着 } from "./pool-by-line-switch";
@@ -53,8 +56,19 @@ export async function 项目给看档(me: 谁, 项目ids: readonly string[]): Pr
   const ids = [...new Set(项目ids)];
   if (!ids.length) return new Map();
   const [回避, 只名] = await Promise.all([
-    回避豁免(me).then(async (免) => new Set(免 ? [] : await 我回避的公海项目(prisma, me.id))),
+    回避豁免(me).then(async (免) => new Set(免 ? [] : [...(await 我回避的公海项目(prisma, me.id)), ...(await 回避客户的项目(me.id, ids))])),
     别线公海项目只给名(me.id, ids),
   ]);
   return new Map(ids.map((id) => [id, 回避.has(id) ? "回避" : 只名.has(id) ? "只给名" : "照现状"]));
+}
+
+/** 客户是他放走的、还在公海、未满 90 天：客户名下的项目不管进没进公海都算回避（同 visibility.ts 公海回避of）；市场成员自己建的照现成豁免 */
+async function 回避客户的项目(meId: string, ids: string[]): Promise<string[]> {
+  if (!原负责人回避()) return [];
+  const 免自建 = 创建人算市场成员(await 权限组织(), meId);
+  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({
+    where: { id: { in: 段 }, ...(免自建 ? { creatorId: { not: meId } } : {}), customer: { is: { poolPrevOwnerId: meId, pool: { is: { at: { gte: 冷却起点() } } } } } },
+    select: { id: true },
+  })));
+  return 行.map((p) => p.id);
 }

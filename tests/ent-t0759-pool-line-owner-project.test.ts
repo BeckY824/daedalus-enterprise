@@ -51,6 +51,7 @@ import { 我写的沟通 } from "@/lib/enterprise/pool-line-own-talk";
 import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 全局搜索 } from "@/app/(app)/global-search";
+import { 复盘沟通of } from "@/lib/project/review-tabs-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
@@ -58,7 +59,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
-const 老板 = "t0759_boss", 内管 = "t0759_mgr_in", 内销 = "t0759_in", 旁人 = "t0759_in2", 组员 = "t0759_member", 外管 = "t0759_mgr_out", 外销 = "t0759_out";
+const 老板 = "t0759_boss", 内管 = "t0759_mgr_in", 内销 = "t0759_in", 旁人 = "t0759_in2", 组员 = "t0759_member", 大管 = "t0759_mgr_top", 外管 = "t0759_mgr_out", 外销 = "t0759_out";
 const 登 = (id: string) => { 登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role: id === 老板 ? "ADMIN" : "SALES" }; };
 const 以 = <T,>(id: string, f: () => Promise<T>) => { 登(id); return 以谁的身份(id, f); };
 const 我 = () => 登录.user as never;
@@ -78,10 +79,10 @@ beforeAll(async () => {
   for (const t of ["ContactCustomer", "ContactMethod", "Attachment", "ProjectNodeLog", "ProjectMember", "Project", "AiConversation", "AiProject", "Setting", "AuditLog", "ImportBatch", "Task", "FollowPlan", "FollowUpSource", "FollowUp", "ContractOwner", "Contract", "Opportunity", "Contact", "UnassignedContact", "Lead", "CustomerPool", "CustomerClaim", "EntMember", "EntDept"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe('UPDATE "Customer" SET referrerCustomerId = NULL, attributionCustomerId = NULL');
   for (const t of ["Customer", "Channel", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
-  for (const id of [老板, 内管, 内销, 旁人, 组员, 外管, 外销]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: id === 老板 ? "ADMIN" : "SALES" } });
+  for (const id of [老板, 大管, 内管, 内销, 旁人, 组员, 外管, 外销]) await raw.user.create({ data: { id, email: `${id}@x.com`, name: id, password: "x", role: id === 老板 ? "ADMIN" : "SALES" } });
   await raw.entMember.createMany({ data: [
     { userId: 老板, bizRole: "director" },
-    { userId: 内管, bizRole: "sales_mgr", line: "内贸" }, { userId: 外管, bizRole: "sales_mgr", line: "外贸" },
+    { userId: 大管, bizRole: "sales_mgr", line: "内贸" }, { userId: 内管, bizRole: "sales_mgr", line: "内贸", managerId: 大管 }, { userId: 外管, bizRole: "sales_mgr", line: "外贸" },
     { userId: 内销, bizRole: "sales", line: "内贸", managerId: 内管 }, { userId: 旁人, bizRole: "sales", line: "内贸" },
     { userId: 组员, bizRole: "sales", line: "内贸" }, { userId: 外销, bizRole: "sales", line: "外贸", managerId: 外管 },
   ] });
@@ -167,6 +168,14 @@ describe("一、别线公海客户名下、不在公海的项目", () => {
     expect(r.props.联系人们).toEqual([]);
     expect(JSON.stringify(r)).not.toMatch(漏);
     expect(JSON.stringify(await 以(id, () => 看板补必填料(项.别)))).not.toMatch(漏);
+  });
+  it("隔级上级：三路停在项目页，下属和直属上级写的都收起，只有条数", async () => {
+    const r = await 三路(大管, 项.别, 客别);
+    expect([r.列表.停, r.直链.停, r.客户页.停]).toEqual(["项目页", "项目页", "项目页"]);
+    const x = await 以(大管, () => 读项目详情(我(), 项.别));
+    if (x.种 !== "有") throw new Error("该看得到");
+    expect(x.props.p).toMatchObject({ followUps: [], 沟通收起: { 条数: 2 } });
+    expect(JSON.stringify(x)).not.toMatch(/沟通正文XYZ|上级写的MMM/);
   });
   it("客户页不带 ?project=、带的不是这位客户的项目、带的是公海里的项目：照旧只读页", async () => {
     expect(await 走(内销, `/customers/${客别}`)).toEqual({ 跳: [], 停: "客户只读页" });
@@ -276,6 +285,7 @@ describe("二、沟通按记录人给", () => {
       await 设(89);
       expect((await 走(内销, `/projects/${项.别}`)).停).toBe("404");
       expect((await 以(内销, () => 看全部(() => 沟通给看档(我(), 行, 此刻)))).get(沟通)?.档).toBe("收起·回避");
+      expect((await 以(内销, () => 项目给看档(我(), [项.别]))).get(项.别)).toBe("回避");
       expect((await 走(内管, `/projects/${项.别}`)).停).toBe("项目页");
       await 设(90);
       expect((await 走(内销, `/projects/${项.别}`)).停).toBe("项目页");
@@ -320,6 +330,11 @@ describe("二之二、客户是自己的、项目自己在别线公海", () => {
     expect(x.rows.find((f) => f.id === 我记)?.content).toBe("我记的RRR 135****2222");
     expect(x.rows.find((f) => f.id === 他记)?.content).toBe("别业务线的公海客户，内容不显示");
     expect(JSON.stringify(x)).not.toContain("同事记的SSS");
+  });
+  it("复盘「沟通」：项目在别线公海也判，自己写的打码、同事写的收起，条数不变", async () => {
+    const x = await 以(内销, () => 看全部(() => 复盘沟通of(undefined, { 段: "custom", 区间: { from: dayjs(此刻).format("YYYY-MM-DD"), to: dayjs(此刻).format("YYYY-MM-DD") }, now: dayjs(此刻), 我: 我() } as never)));
+    const 在 = x.行.filter((f) => f.projectId === 池);
+    expect(在.map((f) => f.内容).sort()).toEqual(["别业务线的公海客户，内容不显示", "我记的RRR 135****2222"].sort());
   });
   it("开关关着：阶段、同事写的照给", async () => {
     await 设开关(false);
