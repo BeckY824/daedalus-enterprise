@@ -37,23 +37,23 @@ export default function FeatureUsageTab({ 查 }: { 查: typeof 查功能使用 }
 
   const 行们 = (数据?.行们 ?? []).filter((x) => !状态 || x.状态 === 状态);
   const 列 = [
-    { title: "功能", dataIndex: "名", key: "名", width: 170, fixed: "left" as const, render: (v: string) => <span className="ml-cell" title={v}>{v}</span> },
-    { title: "状态", dataIndex: "状态", key: "状态", width: 100, render: (v: 使用状态) => <SchemeChip kind={色[v]}>{v}</SchemeChip> },
+    { title: "功能", dataIndex: "名", key: "名", width: 140, fixed: "left" as const, render: (v: string) => <span className="ml-cell" title={v}>{v}</span> },
+    { title: "状态", dataIndex: "状态", key: "状态", width: 92, render: (v: 使用状态) => <SchemeChip kind={色[v]}>{v}</SchemeChip> },
     ...(数据?.周们 ?? []).map((周, i) => ({
-      title: i === 0 ? "本周" : `${周.slice(5)} 起`, key: 周, width: 120, align: "right" as const,
+      title: i === 0 ? "本周" : `${周.slice(5)} 起`, key: 周, width: 112, align: "right" as const,
       render: (_: unknown, r: 功能使用行) => <span className={r.周[i].次 || r.周[i].人 ? "fu-num" : "fu-num fu-zero"}>{r.周[i].人} 人 · {r.周[i].次} 次</span>,
     })),
   ];
   return (
     <div data-testid="feature-usage">
-      <p className="set-id-who">每周从周一算，按北京时间。数字最多晚 10 分钟；只统计到功能，不显示是谁用的。</p>
+      <p className="fu-note">每周从周一算，按北京时间。数字最多晚 10 分钟；只统计到功能，不显示是谁用的。</p>
       <div className="ml-bar">
         <Select data-set-id="feature-usage.weeks" aria-label="看几周" className="ml-type" value={周数} options={周选项} onChange={(n: number) => { set周数(n); 重拉(n); }} />
         <Select data-set-id="feature-usage.status" aria-label="按状态筛" className="ml-type" value={状态} options={状态选项} onChange={(v: string) => set状态(v)} />
         {数据 && !错 && <span className="ml-count" role="status">共 {行们.length} 个功能</span>}
       </div>
       {错 ? <SchemeBar kind="warn" label="读取失败" role="alert" actions={<SchemeAct onClick={() => 重拉(周数)} disabled={读着}>重试</SchemeAct>}>{错}</SchemeBar>
-        : <Table<功能使用行> data-set-id="feature-usage.table" size="small" rowKey="名" loading={读着} columns={列} dataSource={行们} scroll={{ x: "max-content" }}
+        : <Table<功能使用行> data-set-id="feature-usage.table" size="small" rowKey="名" loading={读着} columns={列} dataSource={行们} tableLayout="fixed" scroll={{ x: 232 + 112 * (数据?.周们.length ?? 0) }}
           pagination={{ pageSize: 50, hideOnSinglePage: true, showSizeChanger: false }} locale={{ emptyText: 数据 ? "这几周没有符合的功能" : " " }} />}
     </div>
   );

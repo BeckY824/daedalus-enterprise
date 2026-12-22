@@ -75,7 +75,7 @@ async function 造数() {
 describe("谁能看", () => {
   it("系统管理员能看；销售、销售管理、只读管理员、条线总管理、勾了「不管设置」的都不能，动作和数据层都拒", async () => {
     const 可 = await 人("boss", "director");
-    const 不可 = [await 人("s1", "sales"), await 人("m1", "manager"), await 人("a1", "admin"), await 人("d2", "director", { line: "domestic" }), await 人("d3", "director", { noSettings: true })];
+    const 不可 = [await 人("s1", "sales"), await 人("m1", "manager"), await 人("a1", "admin"), await 人("d2", "director", { line: "内贸" }), await 人("d3", "director", { noSettings: true })];
     expect(await 能看功能使用(可)).toBe(true);
     mocks.user = 可;
     expect((await 查功能使用(4)).ok).toBe(true);

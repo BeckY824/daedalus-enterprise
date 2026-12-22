@@ -7,12 +7,7 @@
 -- AI 用量（ai_use）按 entityId（功能名，见 lib/ai-usage.ts 的 AI_FEATURES）拆成一功能一行：audit-ai_use-<功能>；功能名不在表里的并进 audit-ai_use-other。
 -- 归 other（没映射、真归不了类；用例对账这一行）：
 -- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project
--- 设置里的「功能使用情况」页（lib/enterprise/use-count-report.ts）运行时读的就是这个文件，只换下面 cfg 那一行的两个值（几周、现在几点），别处一个字不改；改那一行要同步改那边的 参数行。
-WITH cfg("weeks_max", "now_at") AS (SELECT 26, 'now'),
-win("since") AS (
-  SELECT date("now_at", '+8 hours', 'weekday 0', '-6 days', '-' || (("weeks_max" - 1) * 7) || ' days') FROM cfg
-),
-reg("feature", "switch") AS (VALUES
+WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),
   ('review-open', 'review-card'),
@@ -60,6 +55,11 @@ reg("feature", "switch") AS (VALUES
   ('channel-drawer', NULL),
   ('proj-customer-card', NULL),
   ('whats-new-all', NULL)
+),
+-- 设置里的「功能使用情况」页（lib/enterprise/use-count-report.ts）运行时读的就是这个文件，只换下面 cfg 那一行的两个值（几周、现在几点），别处一个字不改；改那一行要同步改那边的 参数行。
+cfg("weeks_max", "now_at") AS (SELECT 26, 'now'),
+win("since") AS (
+  SELECT date("now_at", '+8 hours', 'weekday 0', '-6 days', '-' || (("weeks_max" - 1) * 7) || ' days') FROM cfg
 ),
 amap("feature", "action", "entity") AS (VALUES
   ('audit-create-customer', 'create', 'Customer'),
