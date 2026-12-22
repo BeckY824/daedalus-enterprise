@@ -205,7 +205,7 @@ describe("T-0556 在途共用：缓存未命中时并发读者共用一份指纹
   const 拦指纹 = () => {
     let 放: () => void = () => {};
     const 闸 = new Promise<void>((r) => { 放 = r; });
-    const 库们 = { project: raw.project, projectNodeLog: { aggregate: (a: never) => 闸.then(() => raw.projectNodeLog.aggregate(a)), findMany: (a: never) => raw.projectNodeLog.findMany(a) } } as unknown as Parameters<typeof 取已结项转手>[0];
+    const 库们 = { project: raw.project, projectNodeLog: { aggregate: (a: never) => 闸.then(() => raw.projectNodeLog.aggregate(a)), findMany: (a: never) => raw.projectNodeLog.findMany(a) }, $queryRawUnsafe: (q: string) => raw.$queryRawUnsafe(q) } as unknown as Parameters<typeof 取已结项转手>[0];
     return { db: 库们, 放 };
   };
   it("5 个读者并发冷读：指纹只算 1 份（留痕那句 1 次）、整批重读只 1 次，拿到同一份表", async () => {
