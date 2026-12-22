@@ -3,6 +3,7 @@
  * 这里只认「这个项目是我负责的、没进公海、没删，客户还在」，能不能记、能不能改由那两份判；不给客户名、联系方式，也不放开客户资料。
  * 认不上一律回 null（调用方照旧说不在了），免得拿编号试出来有这位客户。
  */
+import { 分段查 } from "@/lib/sql-chunk";
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
@@ -66,8 +67,8 @@ export async function 签出卡负责(userId: string, ids: readonly unknown[], �
   if (!企业版()) return {};
   const 留 = (们: readonly unknown[]) => [...new Set(们.filter((x): x is string => typeof x === "string" && !!x))];
   const 项 = 留(ids), 客 = 留(客户ids);
-  const 我的项 = 项.length ? await prisma.project.findMany({ where: { id: { in: 项 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } }) : [];
-  const 我的客 = 客.length ? await prisma.customer.findMany({ where: { id: { in: 客 }, salesOwnerId: userId, pool: null, deletedAt: null }, select: { id: true } }) : [];
+  const 我的项 = await 分段查(项, (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } }));
+  const 我的客 = await 分段查(客, (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: userId, pool: null, deletedAt: null }, select: { id: true } }));
   const 签 = [...我的项.map((p) => 出卡签(userId, "项目卡", p.id)), ...我的客.map((c) => 出卡签(userId, "客户卡", c.id))];
   return 签.length ? { 出卡负责: 签 } : {};
 }
