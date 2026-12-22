@@ -9,7 +9,7 @@ type 线 = "内贸" | "外贸";
 type 锁 = { 线: 线; 市场: boolean } | null;
 let 缓存: Promise<锁> | null = null;
 
-function use原锁(要: boolean): 锁 {
+function useRawLineLock(要: boolean): 锁 {
   const [锁, set锁] = useState<锁>(null);
   useEffect(() => {
     if (!要) return;
@@ -23,7 +23,7 @@ function use原锁(要: boolean): 锁 {
 
 /** 改业务线用：受线管的人一律锁在自己的线 */
 export function useLineLock(要 = true): 线 | null {
-  return use原锁(要)?.线 ?? null;
+  return useRawLineLock(要)?.线 ?? null;
 }
 
 /**
@@ -31,7 +31,7 @@ export function useLineLock(要 = true): 线 | null {
  * 选了会留在自己名下的（暂不分配等）才锁。指定给自己不在这里拦（负责人下拉跟着业务线筛，先锁就选不到那条线的人），服务端拒。
  */
 export function useCreateLineLock(要 = true): (分配方式: number | null | undefined) => { 锁: 线 | null; 话: string | null; 市场: boolean } {
-  const x = use原锁(要);
+  const x = useRawLineLock(要);
   return (方式) => {
     if (!x) return { 锁: null, 话: null, 市场: false };
     if (!x.市场) return { 锁: x.线, 话: 线锁说明(x.线), 市场: false };
