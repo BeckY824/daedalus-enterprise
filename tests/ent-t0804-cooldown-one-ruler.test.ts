@@ -30,6 +30,9 @@ import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 认父记录 } from "@/app/api/attachments/access";
 import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
+import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
+import { 读最近背调 } from "@/lib/research/latest";
 
 const 现在 = new Date(1_700_013_600_000);
 const 时 = 3600_000, 天 = 24 * 时;
@@ -45,8 +48,8 @@ async function 造客户(负责人: string, 创建人: string) {
 }
 const 造项目 = async (客户: string, 负责人: string, creatorId: string) =>
   (await prisma.project.create({ data: { name: `编造项目${++序}`, customerId: 客户, ownerId: 负责人, creatorId, phase: "线索", node: "潜客培育" } })).id;
-const 记 = async (谁: string, 客户: string, 项目: string | null, 文: string) =>
-  (await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 文, customerId: 客户, ownerId: 谁, createdAt: 前(3 * 天), occurredAt: 前(时 - ++序 * 1000), ...(项目 ? { projectNode: { create: { projectId: 项目, node: "潜客培育" } } } : {}) } })).id;
+const 记 = async (谁: string, 客户: string, 项目: string | null, 文: string, 写于 = 前(3 * 天)) =>
+  (await prisma.followUp.create({ data: { type: "PHONE", title: "", content: 文, customerId: 客户, ownerId: 谁, createdAt: 写于, occurredAt: 前(时 - ++序 * 1000), ...(项目 ? { projectNode: { create: { projectId: 项目, node: "潜客培育" } } } : {}) } })).id;
 async function 客户放回(客户: string, 谁: string) {
   await prisma.customerOwnerLog.create({ data: { customerId: 客户, userId: 谁, fromOwnerId: 谁, kind: "pool-release", at: 前(2 * 天), reason: "回收原因：编造" } });
   await prisma.customerPool.create({ data: { customerId: 客户, userId: 谁, at: 前(2 * 天) } });
@@ -99,7 +102,8 @@ describe("甲：市场成员自己建的客户", () => {
     expect.soft(await 复盘(渠运)).toEqual(["客户上写", "项目上写"].sort());
     expect.soft(await 页签(渠运)).not.toContain(收起); // 列不列得出照可见范围（没改），列出来的不收
     expect.soft(JSON.stringify((await 工具(渠运, "my_recap", { days: 7 })).data)).not.toContain(收起);
-    expect.soft(await 客户页(渠运, c)).not.toContain(收起);
+    const 页 = await 客户页(渠运, c);
+    expect.soft(页).toContain("客户上写"); expect.soft(页).not.toContain(收起); // 先认页面真有内容，空页不算过
   });
   it("客户还在公海：照旧收", async () => {
     await 摆();
@@ -134,7 +138,8 @@ describe("乙：只放回项目、客户归别人", () => {
   });
   it("渠运建的：照给", async () => {
     const { c } = await 摆(渠运);
-    expect(await 客户页(渠运, c)).not.toContain(收起);
+    const 页 = await 客户页(渠运, c);
+    expect(页).toContain("客户上写"); expect(页).not.toContain(收起);
     expect(await 复盘(渠运)).toEqual(["客户上写", "项目上写"].sort());
   });
   it("过了 90 天：正文和项目行都给", async () => {
@@ -200,5 +205,106 @@ describe("销售管理放回、下属领走：只收他自己写的，下属写�
   it("收起后的那句话存不回去，不盖掉原文", async () => {
     const r = await 沟通公海码换回({ content: 收起 }, { content: "上级密文", title: "", participants: null, customerId: "x" });
     expect(r.ok).toBe(false);
+  });
+});
+
+/** 客户归上级，他放回的项目被下属领走：客户页、项目页他都进得去 */
+async function 摆只放项目() {
+  const c = await 造客户(上级, 丙), p = await 造项目(c, 上级, 丙);
+  const 旧 = await 记(上级, c, p, "上级密文"), 别人的 = await 记(接, c, p, "下属写");
+  await 项目放回再归(p, 上级, 接);
+  return { c, p, 旧, 别人的 };
+}
+const 改 = (谁: string, id: string, c: string, 文: string) => 以(谁, () => saveFollowUp({ id, customerId: c, type: "PHONE", title: "", content: 文, status: "已完成", occurredAt: 前(时).toISOString() } as never));
+const 库里 = (id: string) => prisma.followUp.findUniqueOrThrow({ where: { id }, select: { content: true, updatedAt: true } });
+
+describe("收起的沟通改不了，原文不会被盖", () => {
+  it("提示句后加字、整段重写都拒，一行不写；项目页那条不给「修改」", async () => {
+    const { c, p, 旧 } = await 摆只放项目();
+    const 前样 = await 库里(旧), 日志 = await prisma.auditLog.count();
+    for (const 文 of [`${收起}，补几个字`, "整段删掉重新写的一段话"]) expect.soft((await 改(上级, 旧, c, 文)).ok).toBe(false);
+    expect.soft(await 库里(旧)).toEqual(前样);
+    expect.soft(await prisma.auditLog.count()).toBe(日志);
+    const 页 = await 以(上级, () => 读项目详情(人(上级) as never, p));
+    if (页.种 !== "有") throw new Error("项目页打不开");
+    expect.soft(页.props.p.可改沟通).toBe(true);
+    expect.soft(页.props.p.followUps.map((f) => [f.content, !!f.正文收起]).sort()).toEqual([[收起, true], ["下属写", false]].sort());
+  });
+  it("下属写的照改；满 90 天、又领回来的，自己那条也照改", async () => {
+    const { c, p, 旧, 别人的 } = await 摆只放项目();
+    expect.soft(await 改(上级, 别人的, c, "下属写的，上级补充了客户的预算")).toMatchObject({ ok: true });
+    await prisma.project.update({ where: { id: p }, data: { ownerId: 上级 } });
+    expect.soft(await 改(上级, 旧, c, "领回来以后补充了客户的预算")).toMatchObject({ ok: true });
+    await prisma.project.update({ where: { id: p }, data: { ownerId: 接 } });
+    vi.setSystemTime(new Date(现在.getTime() + 90 * 天));
+    expect.soft(await 改(上级, 旧, c, "满了回避期又补充了客户的预算")).toMatchObject({ ok: true });
+  });
+});
+
+describe("只收放回那一刻之前写的", () => {
+  /** 原放回客户和项目、接领走，再把原邀进项目组；原在放回后又写了一条 */
+  async function 摆() {
+    const c = await 造客户(原, 丙), p = await 造项目(c, 原, 丙);
+    const 旧 = await 记(原, c, p, "放回前写");
+    await 客户放回(c, 原); await 客户归(c, 接); await 项目放回再归(p, 原, 接);
+    await prisma.projectMember.create({ data: { projectId: p, userId: 原, inviteStatus: "JOINED" } });
+    return { c, p, 旧, 新: await 记(原, c, p, "进组后写", 前(天)) };
+  }
+  const 判 = async (c: string, ids: string[]) => [...(await 以(原, () => 冷却收起的沟通(人(原), ids.map((id) => ({ id, ownerId: 原, customerId: c })))))].sort();
+  it("放回后进组新写的给正文、附件看得到也传得上；放回前写的照收", async () => {
+    const { c, p, 旧, 新 } = await 摆();
+    expect.soft(await 判(c, [旧, 新])).toEqual([旧]);
+    const 页 = await 以(原, () => 读项目详情(人(原) as never, p));
+    expect.soft(页.种 === "有" && 页.props.p.followUps.map((f) => f.content).sort()).toEqual([收起, "进组后写"].sort());
+    for (const 传 of [false, true]) {
+      expect.soft(await 以(原, () => 认父记录({ followUpId: 新 } as never, 传))).not.toHaveProperty("错");
+      expect.soft(await 以(原, () => 认父记录({ followUpId: 旧 } as never, 传))).toEqual({ 错: 收起, 状态: 404 });
+    }
+  });
+  it("放回过几次按最近一次；同一时刻写的算放回前；查不到写入时刻的照收", async () => {
+    const { c, p, 旧, 新 } = await 摆();
+    const 又放回 = 前(12 * 时);
+    await prisma.projectNodeLog.create({ data: { projectId: p, userId: 原, fromOwnerId: 原, kind: "pool-release", at: 又放回, toPhase: "线索", toNode: "潜客培育" } });
+    const 同刻 = await 记(原, c, p, "同一刻写", 又放回), 更新 = await 记(原, c, p, "再后来写", 前(时));
+    expect(await 判(c, [旧, 新, 同刻, 更新, "没有这条"])).toEqual([旧, 新, 同刻, "没有这条"].sort());
+  });
+});
+
+describe("X³ 查表：沟通的标题、内容不给受回避的人分组", () => {
+  const 分 = (谁: string, 列: string) => 工具(谁, "query_records", { 表: "跟进记录", 分组: 列 });
+  it("按内容、标题分组不出正文；按类型分组照给；系统管理员照给", async () => {
+    const { 旧 } = await 摆只放项目();
+    await prisma.followUp.update({ where: { id: 旧 }, data: { title: "密题" } });
+    for (const 列 of ["内容", "标题", "content", "title"]) {
+      const r = await 分(上级, 列);
+      expect.soft(JSON.stringify(r)).not.toMatch(/上级密文|密题/);
+      expect.soft(r.data).toHaveProperty("error");
+    }
+    expect.soft(JSON.stringify((await 分(上级, "类型")).data)).toContain("条数");
+    expect.soft(JSON.stringify((await 分(管理员, "内容")).data)).toContain("上级密文");
+  });
+  it("按内容筛、排：只出收起的那句，不出原文", async () => {
+    await 摆只放项目();
+    const r = await 工具(上级, "query_records", { 表: "跟进记录", 条件: [{ 字段: "内容", 运算: "包含", 值: "密文" }], 排序: { 字段: "内容", 方向: "升序" }, 取: 10 });
+    expect.soft(JSON.stringify(r.data)).toContain(收起);
+    expect.soft(JSON.stringify(r.data)).not.toContain("上级密文");
+  });
+});
+
+describe("另两个入口接上了同一把尺", () => {
+  it("上次背调：自己在回避项目上写的收正文；别人看照给", async () => {
+    const { c, 旧 } = await 摆只放项目();
+    await prisma.followUp.update({ where: { id: 旧 }, data: { type: "OTHER", title: "背调｜编造公司" } });
+    const 读 = (谁: string) => 以(谁, () => 读最近背调(人(谁), c));
+    expect.soft(await 读(上级)).toMatchObject({ id: 旧, title: "", content: 收起 });
+    expect.soft(await 读(管理员)).toMatchObject({ title: "背调｜编造公司", content: "上级密文" });
+  });
+  it("受限客户详情：记在自己放回、还在公海的客户名下的收，别的照给", async () => {
+    // 这一页只列他负责的项目，那上面的本来不收；老数据里沟通可能记在另一位客户名下（T-0803），那位是他放回的就要收
+    const c = await 造客户(丙, 丙), 手上的 = await 造项目(c, 原, 丙), 别家 = await 造客户(原, 丙);
+    await 记(原, 别家, 手上的, "放回前写"); await 记(原, c, 手上的, "手上写");
+    await 客户放回(别家, 原);
+    const 详 = await 以(原, () => 读受限客户详情(人(原) as never, c, null));
+    expect(详?.沟通.map((f) => f.content).sort()).toEqual([收起, "手上写"].sort());
   });
 });

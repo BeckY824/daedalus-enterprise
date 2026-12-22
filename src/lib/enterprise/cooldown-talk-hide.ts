@@ -11,7 +11,7 @@ import { 原负责人回避, 回避豁免 } from "@/lib/project/pool-owner";
 import { 创建人算市场成员 } from "./creator-market";
 import { 权限组织 } from "./org";
 import type { 谁 } from "./permissions";
-import { 回避期中的, 客户收回事件们, 有收回痕SQL, 项目层回避, 项目收回事件们, 读冷却设置 } from "./return-cooldown-db";
+import { 回避期起点, 客户收回事件们, 有收回痕SQL, 项目层回避, 项目收回事件们, 读冷却设置 } from "./return-cooldown-db";
 
 export const 冷却内容不显示 = "客户或项目已放回公海或被收回，90 天内不显示内容";
 
@@ -49,7 +49,8 @@ export const 要判回避 = async (我: 谁 | undefined): Promise<boolean> => !!
  * 这一页沟通里，看的人要收起正文的那几条（沟通 id）：
  * - 他放回的客户 / 项目还在公海：那位客户 / 那个项目上的全部行，不管谁写的；
  *   别人领走后又放回公海的也照收：他自己的 90 天没满，经别人的手洗不掉（P-公海-04）；
- * - 已被别人领走，或超时转给了下一位：只收他自己写的（他可能是接手人的上级，下属写的照给）。
+ * - 已被别人领走，或超时转给了下一位：只收他自己写的（他可能是接手人的上级，下属写的照给），而且只收放回那一刻及以前写的：
+ *   之后又被邀进项目组新写的照给、照传附件。放回时刻 = 收回留痕的 at，放回过几次取最近一次；写入时刻 = FollowUp.createdAt（不是可以自己填的发生时间），查不到的照收。
  * 他现在又是负责人的不收。市场成员自己建的：项目那一层不收（同 team-scope.ts 创建人豁免）；客户那一层只在客户已不在公海时不收，还在公海照收（T-0804，E-585 / E-855 / E-857）。
  * 底 = 调用处已经读好的，不给就自己读
  */
@@ -61,8 +62,9 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
   const 客户ids = [...new Set(行们.flatMap((f) => (f.customerId ? [f.customerId] : [])))];
   const 项目ids = [...new Set(行们.flatMap((f) => 挂.get(f.id)?.项目 ?? []))];
   const [设置, 客户事件, 项目事件] = await Promise.all([读冷却设置(), 客户收回事件们(prisma, 客户ids), 项目收回事件们(prisma, 项目ids)]);
-  const 冷客户 = 回避期中的(客户事件, 我.id, 设置, 现在), 冷项目 = 回避期中的(项目事件, 我.id, 设置, 现在);
-  if (!冷客户.length && !冷项目.length) return 收;
+  const 客起 = 回避期起点(客户事件, 我.id, 设置, 现在), 项起 = 回避期起点(项目事件, 我.id, 设置, 现在);
+  const 冷客户 = [...客起.keys()];
+  if (!客起.size && !项起.size) return 收;
   // 他本来就可能看不到这些客户、项目，读现状不能被可见范围挡住。项目读这一页全部的：冷客户上的行也要看项目现在是不是他负责
   const [客户们, 项目们, org] = await Promise.all([
     看全部(() => 分段查(冷客户, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } }, creator: { select: { userId: true } } } }))),
@@ -73,13 +75,18 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
   type 收法 = "全部" | "自己写的";
   const 客户收 = new Map<string, 收法>(客户们.flatMap((c): [string, 收法][] => (c.pool ? [[c.id, "全部"]] : c.salesOwnerId === 我.id || (市场成员 && c.creator?.userId === 我.id) ? [] : [[c.id, "自己写的"]])));
   const 我负责的项目 = new Set(项目们.filter((p) => !p.pooledAt && p.ownerId === 我.id).map((p) => p.id));
-  const 避 = 项目层回避(项目们, new Set(冷项目), 我.id, 市场成员);
+  const 避 = 项目层回避(项目们, new Set(项起.keys()), 我.id, 市场成员);
   const 项目收 = new Map<string, 收法>(项目们.flatMap((p): [string, 收法][] => (避.has(p.id) ? [[p.id, p.pooledAt ? "全部" : "自己写的"]] : [])));
+  const 比时刻 = new Map<string, number>(); // 自己写的 → 收到哪一刻为止（客户、项目两层都收的取晚的）
   for (const f of 行们) {
     const 项 = 挂.get(f.id)?.项目;
     const 客法 = f.customerId ? 客户收.get(f.customerId) : undefined;
-    const 法们 = [项 ? 项目收.get(项) : undefined, 客法 === "自己写的" && 项 && 我负责的项目.has(项) ? undefined : 客法];
-    if (法们.includes("全部") || (法们.includes("自己写的") && f.ownerId === 我.id)) 收.add(f.id);
+    const 项法 = 项 ? 项目收.get(项) : undefined, 客法2 = 客法 === "自己写的" && 项 && 我负责的项目.has(项) ? undefined : 客法;
+    if (项法 === "全部" || 客法2 === "全部") 收.add(f.id);
+    else if (f.ownerId === 我.id && (项法 || 客法2)) 比时刻.set(f.id, Math.max(项法 ? 项起.get(项!)! : 0, 客法2 ? 客起.get(f.customerId!)! : 0));
   }
+  if (!比时刻.size) return 收;
+  const 写于 = new Map((await 看全部(() => 分段查([...比时刻.keys()], (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true } })))).map((f) => [f.id, f.createdAt.getTime()]));
+  for (const [id, 到] of 比时刻) if ((写于.get(id) ?? 0) <= 到) 收.add(id);
   return 收;
 }

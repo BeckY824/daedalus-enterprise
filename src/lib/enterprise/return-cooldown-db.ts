@@ -83,7 +83,15 @@ export const 有收回痕SQL = (客户: string, 项目: string): string =>
  * 复盘、X³ 收正文（cooldown-talk-hide.ts）和创建人可见名单（回避期中的创建客户）共用
  */
 export function 回避期中的(事件们: ReadonlyMap<string, readonly 收回事件[]>, 人: string, 设置: 冷却设置, 现在: Date): string[] {
-  return [...事件们].filter(([, 们]) => 们.some((e) => e.人 === 人 && !e.已撤销 && (e.方式 !== "超时转走" || 设置.超时转走也记) && 还在冷却(e.at, 现在))).map(([id]) => id);
+  return [...回避期起点(事件们, 人, 设置, 现在).keys()];
+}
+/** 同上，另带最近一次从他手里收回的时刻（留痕 CustomerOwnerLog.at / ProjectNodeLog.at）：沟通只收这一刻以前写的（T-0804） */
+export function 回避期起点(事件们: ReadonlyMap<string, readonly 收回事件[]>, 人: string, 设置: 冷却设置, 现在: Date): Map<string, number> {
+  const 出 = new Map<string, number>();
+  for (const [id, 们] of 事件们) for (const e of 们) {
+    if (e.人 === 人 && !e.已撤销 && (e.方式 !== "超时转走" || 设置.超时转走也记) && 还在冷却(e.at, 现在)) 出.set(id, Math.max(出.get(id) ?? 0, e.at.getTime()));
+  }
+  return 出;
 }
 
 /**

@@ -668,7 +668,7 @@ describe("二之六、客户是自己的、项目在公海：历史变更、最�
   });
   it("90 天内放回、已被下属领走，没有别线项目：列表、名单不给自己写的那句（T-0804，同复盘、客户页），同一页有别线的也不连累；开关开关都一样", async () => {
     const 回 = (await raw.customer.create({ data: { name: "探-放回又领走", bizLine: "内贸", phone: "", salesOwnerId: 内销, lastFollowAt: 此刻 } })).id;
-    await raw.followUp.create({ data: { customerId: 回, ownerId: 内管, type: "PHONE", title: "跟进", content: "放回前写的 13911114444", occurredAt: 晚(4) } });
+    await raw.followUp.create({ data: { customerId: 回, ownerId: 内管, type: "PHONE", title: "跟进", content: "放回前写的 13911114444", occurredAt: 晚(4), createdAt: 晚(4) } });
     await raw.customerOwnerLog.create({ data: { customerId: 回, fromOwnerId: 内管, toOwnerId: null, userId: 内管, kind: "pool-release", at: 晚(5) } as never });
     忘掉企业版范围();
     const 看 = async () => {
