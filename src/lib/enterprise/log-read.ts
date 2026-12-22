@@ -2,6 +2,9 @@
 import { prisma } from "@/lib/prisma";
 import type { 日志范围 } from "./log-scope";
 import { 费用值动作, 读可见费用日志页带扫到 } from "@/lib/project/fee-values";
+import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
+import { 权限组织 } from "./org";
 import type { 谁 } from "./permissions";
 
 export const 日志取数上限 = 200;
@@ -14,7 +17,10 @@ export async function 读操作日志(范围: 日志范围, 我?: 谁 | string) 
 /** 同上，另回「费用字段改动还有更早的」：有 = 最老一条已显示的费用改动的 at / id（界面「加载更早的」按它往前取，见 audit-fee-more-actions.ts） */
 export async function 读操作日志页(范围: 日志范围, 我?: 谁 | string) {
   if (!范围) return { 行们: [], 更早: null };
-  return 读基(范围, 我);
+  const 页 = await 读基(范围, 我);
+  // 隐藏结算底价开着：不该看底价的人，日志里的底价数字换成「已隐藏」（T-0696）。没传看的人 = 从严，当谁都不是
+  if (!隐底价开着()) return 页;
+  return { ...页, 行们: await 遮日志底价(typeof 我 === "object" ? 我 : { id: 我 ?? "", role: "" }, await 权限组织(), 页.行们) };
 }
 
 async function 读基(范围: NonNullable<日志范围>, 我?: 谁 | string): Promise<{ 行们: Awaited<ReturnType<typeof prisma.auditLog.findMany>>; 更早: { at: string; id: string } | null }> {

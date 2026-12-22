@@ -68,6 +68,7 @@ import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
 import { 读提成比例, 读按人提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
 import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
+import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读占位词 } from "@/lib/enterprise/tri-state-db";
@@ -228,7 +229,7 @@ export default async function SettingsBody() {
     : null;
 
   // 导出记录（11-03）：只给系统管理员；单独取，不让「最近 200 条」操作日志把导出挤没了
-  const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }) : null;
+  const 导出日志读 = 可进 ? prisma.auditLog.findMany({ where: { action: "export" }, orderBy: { at: "desc" }, take: 200 }).then((行) => 遮日志底价(me, 权限org, 行)) : null;
   // 企业版才多一栏「组织架构」：部门树、每个人的部门 / 角色 / 业务线 / 上级。老板和总管理员能改（字段权限、谁能改按「后台设置谁能改」）
   // E-1026：企业选项卡归「业务配置」栏，不再依赖项目模式开关，单独读（能进设置的人；不是企业版 全部企业字典 返回 null）
   const 企业选项读 = !只个人 ? 全部企业字典() : null;
