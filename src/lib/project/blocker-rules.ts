@@ -11,6 +11,7 @@
  * 管理员的默认（默认类型 / 影响）存 Setting 的 entBlockerDefaults；角色开关存 entBlockerRoles
  */
 import { dayjs } from "../utils";
+import { 文字里有号码 } from "../pool-phone-mask";
 import { 业务角色 as 业务角色们, 是只读角色们, type 业务角色 } from "../sync/dept-policy";
 
 export const 卡点类型们 = ["暂无卡点", "轻度卡点", "中度卡点", "重要卡点"] as const;
@@ -98,6 +99,9 @@ const 保留比对们 = new Set(保留原因名们.map(比对名));
 /** 是不是保留字（「没 填」「未分类(老数据)」也算）。只在要新建名字时判；字典里已有的同名老行不受影响 */
 export const 是保留原因名 = (n: string): boolean => 保留比对们.has(比对名(n));
 export const 保留原因名报错 = `「${没填原因名}」「${未分类原因名}」是统计里的固定名字，换一个原因名`;
+export const 原因带号码报错 = "原因是大家共用的，号码请写在描述里";
+/** 要新进字典的原因名行不行（新建、改名、发布时新加、AI 出卡同一处判）：保留字、带电话号码的不行（T-0802）。字典里已有的不受影响。行 = null */
+export const 新原因名报错 = (n: string): string | null => (是保留原因名(n) ? 保留原因名报错 : 文字里有号码(n) ? 原因带号码报错 : null);
 const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === 没填原因名 ? 1 : 0);
 export function 排原因行<T extends { 名: string; 数: number }>(行们: readonly T[]): T[] {
   return [...行们].sort((a, b) => (垫底序(a.名) || 垫底序(b.名) ? 垫底序(a.名) - 垫底序(b.名) : b.数 - a.数 || a.名.localeCompare(b.名, "zh")));
