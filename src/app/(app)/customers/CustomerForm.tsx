@@ -322,8 +322,8 @@ function CustomerFormInner({
   // 1212A-70：业务线下拉里别线置灰（销售、销售管理、条线总管理）；地址看着是另一条线时提醒、不拦（7）
   const 改线锁 = useLineLock(企业);
   const 填的负责人 = Form.useWatch("salesOwnerId", form) as string | undefined;
-  // 这张表没有分配方式，按指定（0）：市场成员能选另一条线，选了负责人就只列那条线的、自己被清掉（T-0605）；会留在自己名下的服务端照拒
-  const 新建锁 = useCreateLineLock(企业)(0);
+  // 这张表没有分配方式，按指定（0）：市场成员能选另一条线，选了负责人就只列那条线的、自己被清掉（T-0605）；会留在自己名下的服务端照拒。负责人只能是自己的，另一条线置灰
+  const 新建锁 = useCreateLineLock(企业)(锁给自己 ? 3 : 0);
   const 线锁 = editing ? 改线锁 : 新建锁.锁;
   const 地址省 = Form.useWatch("addrProvince", form) as string | undefined;
   const 地址市 = Form.useWatch("addrCity", form) as string | undefined;

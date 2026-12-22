@@ -16,6 +16,7 @@ const plugin: Plugin = { name: "t0605-assign-line", setup(b) {
   stub(/^next\/link$/, "export default function L({href,children,prefetch,...p}){return <a href={href} {...p}>{children}</a>}");
   stub(/^next\/dynamic$/, "export default ()=>()=>null;");
   stub(/form-data-action$/, `${补全动作桩("src/app/(app)/customers/form-data-action.ts", "export const 取我的线锁=async()=>window.__锁??null;export const 取业务线成员=async()=>({内贸:['me','n1'],外贸:['w1']});", "async()=>null")}`);
+  stub(/customers\/number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=async(_,号)=>({ok:true,状态:'首次录入',提示:'首次录入',值:号});", "async()=>null"));
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "", "async()=>null"));
   stub(/dashboard\/apply$/, 补全动作桩("src/app/(app)/dashboard/apply.ts"));
   stub(/card-scan\/originals$/, "export const 取走名片原图=()=>[],记下刚建的=()=>{},忘掉刚建的=()=>{};");
@@ -33,10 +34,10 @@ beforeAll(async () => {
     import ProposalCard,{新线索来源,新线索企业} from '@/components/ProposalCard';
     const users=[{id:'me',name:'录入人',email:'a'},{id:'n1',name:'内贸甲',email:'b'},{id:'w1',name:'外贸乙',email:'c'}];
     const 分配方式们=[{i:0,名:'指定分配'},{i:1,名:'自动分配'},{i:3,名:'暂不分配'}],可指定=['n1','w1'],指定候选表=window.__市场?{内贸:['n1'],外贸:['w1']}:null;
-    const 数据={users,要下一步:false,企业:{渠道们:[],节点们:['潜客培育','线索验证'],分配方式们,默认分配方式:0,是销售:false,是市场:!!window.__市场,按区域:!!window.__市场,本人线:null,可指定,指定候选表}};
+    const 数据={users,要下一步:false,企业:{渠道们:[],节点们:['潜客培育','线索验证'],分配方式们,默认分配方式:0,是销售:false,是市场:!!window.__市场,按区域:!!window.__市场,本人线:window.__本人线??null,可指定,指定候选表}};
     const 企={成员:users.map(u=>({value:u.id,label:u.name})),分配方式们,默认分配方式:0,是销售:false,可指定:[...可指定,'me'],指定候选表,我id:'me'};
     const 看=window.__看==='向导'?<建档弹窗 open 标题='新建' 项目={window.__项目??'锁开'} 数据={数据} onClose={()=>{}}/>
-      :window.__看==='表单'?<CustomerForm open editing={null} users={users} channels={[]} 企业版 onClose={()=>{}}/>
+      :window.__看==='表单'?<CustomerForm open editing={null} users={users} channels={[]} 企业版 负责人只能自己={!!window.__只能自己} onClose={()=>{}}/>
       :<新线索来源.Provider value={['展会']}><新线索企业.Provider value={企}><ProposalCard proposal={{id:'p1',kind:'add_lead',customerId:'',customerName:'',reason:'x',name:'编造公司',contact:'周经理',phone:'13812000000',source:'展会',status:'待跟进',remark:''}}/></新线索企业.Provider></新线索来源.Provider>;
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'me',name:'录入人'}}>{看}</我Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env.CRM_ENTERPRISE": '"1"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
@@ -120,5 +121,51 @@ it("客户表单 · 销售负责人：市场成员负责人还是自己时也能
     await 选(page, 线, "外贸");
     await expect.poll(() => page.getByTestId("customer-owner-cleared").innerText()).toContain("已清空");
     await expect.poll(() => 列(page, 人)).toEqual(["外贸乙"]);
+  } finally { await page.close(); }
+});
+
+it("建档向导 · 按号码预填成外贸、选了外贸负责人：回头改号码，没输完整时不清；补成大陆号、线真变了才清", async () => {
+  const page = await 开({ __看: "向导", __项目: "关", ...市场锁, __市场: true, __本人线: "内贸" });
+  const 号 = page.getByRole("dialog").getByLabel("号码", { exact: true }), 人 = 标("客户负责人")(page).locator("xpath=ancestor::*[contains(@class,'ant-select')][1]");
+  const 停 = () => page.waitForTimeout(200); // 清空在 effect 里，断言「没清」前先让它跑完
+  try {
+    await 选(page, 标("项目分配方式"), "指定分配");
+    await 号.fill("+14155550132");
+    await 号.blur(); // 离开就查重，先让它查完再点下拉，不然页面一跳点空
+    await 停();
+    // 查重过了会把号码带进联系人电话，那时线靠它撑着不变；这里清掉，只剩这一个号
+    await page.getByRole("dialog").getByLabel("联系人电话", { exact: true }).fill("");
+    await 停();
+    await 选(page, 标("客户负责人"), "外贸乙");
+    for (const 半截 of ["+1415555", ""]) {
+      await 号.fill(半截);
+      await 停();
+      expect(await 人.innerText(), `号码改成「${半截}」`).toBe("外贸乙");
+      expect(await page.getByTestId("wizard-owner-cleared").count()).toBe(0);
+    }
+    await 号.fill("+14155550133");
+    await 停();
+    expect(await 人.innerText()).toBe("外贸乙");
+    await 号.fill("13812000000");
+    await expect.poll(() => page.getByTestId("wizard-owner-cleared").innerText()).toContain("不是内贸的，已清空");
+  } finally { await page.close(); }
+});
+it("清空后没重选就把线改回来：提示跟着消失", async () => {
+  const page = await 开({ __看: "向导", ...市场锁, __市场: true });
+  try {
+    await 选(page, 标("项目负责人"), "内贸甲");
+    await 选(page, 标("业务线"), "外贸");
+    await page.getByTestId("wizard-owner-cleared").waitFor();
+    await 选(page, 标("业务线"), "内贸");
+    await expect.poll(() => page.getByTestId("wizard-owner-cleared").count()).toBe(0);
+  } finally { await page.close(); }
+});
+it("客户表单 · 只能记在自己名下的人：另一条线置灰，不让选了再被服务端拒", async () => {
+  const page = await 开({ __看: "表单", ...市场锁, __市场: true, __只能自己: true });
+  try {
+    await page.getByTestId("customer-bizline").click();
+    const 外 = page.locator(".ant-select-dropdown:visible .ant-select-item-option").filter({ hasText: "外贸" });
+    await 外.waitFor();
+    expect(await 外.getAttribute("class")).toContain("ant-select-item-option-disabled");
   } finally { await page.close(); }
 });

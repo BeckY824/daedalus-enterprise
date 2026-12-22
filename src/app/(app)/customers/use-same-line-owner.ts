@@ -9,7 +9,7 @@ import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-cor
 import { 取业务线成员 } from "./form-data-action";
 import { useRawLineLock } from "./use-line-lock";
 
-export function useSameLineOwner({ 要, 线, 负责人, 我id, 候选表, 自己放行 = false, 清空 }: {
+export function useSameLineOwner({ 要, 线: 传线, 负责人, 我id, 候选表, 自己放行 = false, 线没定 = false, 清空 }: {
   /** 这一格正摆着、可以改；false = 不取、不筛、不清 */
   要: boolean;
   线: string | null | undefined;
@@ -19,8 +19,13 @@ export function useSameLineOwner({ 要, 线, 负责人, 我id, 候选表, 自己
   候选表?: 指定候选表 | null;
   /** 存量跨线客户名下，负责人本人照常建同线项目：不因线锁清掉自己（市场成员不适用，同服务端 新建别线问题） */
   自己放行?: boolean;
+  /** 线是按号码预填的、号码还没输完整：先按上一条定下来的线筛，不清已选的人；号码认得出了再按新线判 */
+  线没定?: boolean;
   清空: () => void;
-}): { 能选: (id: string) => boolean; 话: string | null } {
+}): { 能选: (id: string) => boolean; 话: string | null; /** 这会儿按哪条线筛 */ 线: string | null | undefined } {
+  const [定线, set定线] = useState(传线);
+  if (!线没定 && 定线 !== 传线) set定线(传线);
+  const 线 = 线没定 ? 定线 : 传线;
   const [线成员, set线成员] = useState<指定候选表 | null>(null);
   const [清过, set清过] = useState<string | null>(null);
   const 锁 = useRawLineLock(要);
@@ -40,5 +45,6 @@ export function useSameLineOwner({ 要, 线, 负责人, 我id, 候选表, 自己
     // 清空 每次画都是新函数；只在「不合」出现时清一次
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [不合, 线]);
-  return { 能选, 话: 要 && !负责人 && 清过 ? 清空负责人话(清过) : null };
+  // 线又改到别处（含改回来、暂不分配）：那句「不是这条线的」对不上了，不显示
+  return { 能选, 线, 话: 要 && !负责人 && 清过 && 清过 === 线 ? 清空负责人话(清过) : null };
 }

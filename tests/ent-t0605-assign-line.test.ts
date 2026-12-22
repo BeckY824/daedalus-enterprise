@@ -51,4 +51,10 @@ describe("取业务线成员", () => {
       }
     });
   });
+  it("停用的人不在名单里", async () => {
+    await prisma.user.update({ where: { id: ids.外销 }, data: { active: false } });
+    忘掉企业版范围();
+    mocks.user = { ...mocks.user, id: ids.内渠, name: "内渠" };
+    expect((await 以谁的身份(ids.内渠, () => 取业务线成员()))!.外贸).toEqual([ids.外销管]);
+  });
 });

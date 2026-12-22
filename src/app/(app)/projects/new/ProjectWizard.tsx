@@ -903,6 +903,8 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
   });
   const 客户同线 = useSameLineOwner({
     要: !!企业 && 摆客户负责人(d, 带项目, 企业), 线: d.项目.业务线, 负责人: d.客户负责人 ?? 我?.id, 我id: 我?.id, 候选表: 企业?.指定候选表,
+    // 线是预填的、退回本人事业部是因为号码空着 / 还没输完整：先不算改线，不清已选的人
+    线没定: 只建预填中 && !(只建方向默认.来源 === "区域" || 只建方向默认.来源 === "电话") && ((原稿.号码类型 || "手机号") === "手机号" || 取当前号们(原稿).length > 0),
     清空: () => 改("客户负责人", ""),
   });
   const 线提示 = 企业 && 带项目 ? 所在地提示(建议业务线(d.项目.所在地), d.项目.业务线) : null;
@@ -1246,7 +1248,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           {!带项目 && 判定格节点}
           {/* 客户负责人默认自己、可改（P-界面-33）；企业版普通销售只能是自己，不摆。市场成员摆了项目分配方式的：只在指定分配时选（选的就是客户负责人） */}
           {摆客户负责人(d, 带项目, 企业) && (只建摆 || !独自一人(users, d.客户负责人)) && 一格("客户负责人", `${b.customer}负责人`, (
-            <Select aria-label={`${b.customer}负责人`} className="cr-full" status={红("客户负责人")} value={d.客户负责人 === "" ? undefined : d.客户负责人 ?? 我?.id} placeholder={`选${b.customer}负责人`} options={(只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, d.项目.业务线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.暂停候选表, d.项目.业务线)) : 负责人选项).filter((o) => 客户同线.能选(o.value))} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
+            <Select aria-label={`${b.customer}负责人`} className="cr-full" status={红("客户负责人")} value={d.客户负责人 === "" ? undefined : d.客户负责人 ?? 我?.id} placeholder={`选${b.customer}负责人`} options={(只建摆 && 只建方式 === 0 ? 指定选项(负责人选项, 方向可指定(企业?.可指定, 企业?.指定候选表, 客户同线.线), 我?.id, d.客户负责人, 方向可指定(企业?.暂停可指定, 企业?.暂停候选表, 客户同线.线)) : 负责人选项).filter((o) => 客户同线.能选(o.value))} onChange={(v) => 改("客户负责人", v)} showSearch optionFilterProp="label" />
           ), 只建摆, false, 客户同线.话 ? <span className="cr-warn" data-testid="wizard-owner-cleared">{客户同线.话}</span> : 只建摆 ? `${b.customer}和自动建的潜客培育项目一起给他` : undefined)}
           {!企业 && 一格(null, b.fields.school, <Input aria-label={b.fields.school} value={d.客户.school} onChange={(e) => 改("客户", { school: e.target.value })} />)}
           {!企业 && 一格(null, "备注", <Input.TextArea aria-label={`${b.customer}备注`} rows={2} value={d.客户.remark} onChange={(e) => 改("客户", { remark: e.target.value })} />, false, true)}
