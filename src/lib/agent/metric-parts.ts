@@ -11,7 +11,7 @@ import { 客户显名, 显名列 } from "../enterprise/customer-title";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 项目不在公海 } from "../project/pool-cond";
 import { 未删条件 } from "../enterprise/soft-delete-core";
-import { 别线公海只给名 } from "../enterprise/pool-line-view";
+import { 别线公海只给名, 别线公海项目只给名 } from "../enterprise/pool-line-view";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
 import { 数未填签约日期 } from "../project/home-cards-db";
@@ -68,7 +68,10 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
   // 别业务线的公海客户（开关「公海按业务线」开着）：只给项目名和客户名（同 query_records 项目表那一处判定）
   const 别线 = 想看 && 谁 ? await 别线公海只给名(谁.我, 客户们.filter((c) => c.pool).map((c) => c.id)) : new Set<string>();
-  const 别线笔数 = 列.filter((x) => 别线.has(x.customerId)).length;
+  // 项目自己在别线公海的也只给名（T-0803）
+  const 只名项 = 想看 && 谁 ? await 别线公海项目只给名(谁.我, 列.filter((x) => x.pooledAt).map((x) => x.projectId)) : new Set<string>();
+  const 是别线 = (x: { customerId: string; projectId: string }) => 别线.has(x.customerId) || 只名项.has(x.projectId);
+  const 别线笔数 = 列.filter(是别线).length;
   return {
     口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
     ...(谁?.负责人名 ? { 负责人: 谁.负责人名, ...(组成.总笔数 === 0 && 组成.不计金额笔数 === 0 ? { 负责人说明: "看不到（权限）：按这个负责人没查到你看得到的订单，他名下这段时间没有进订单的单，或这些单你没有权限看；回答第一句说「看不到」，不要先报 0 元 / 0 单，也不是金额为 0；不要说成他没有业绩；他若已离职（账号停用）历史单仍可查，照说「已离职」，不要说查不到" } : {}) } : {}),
@@ -90,7 +93,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
             const 在公海 = !!客?.pool;
             const 项目 = 露 ? 公海名打码(x.项目名, 在公海) : "（项目对你不可见）";
             const 客名 = 露 && 客 ? 公海名打码(客户显名(客), 在公海) : "（客户对你不可见）";
-            if (露 && 别线.has(x.customerId)) return { 项目, 客户: 客名, 说明: "别业务线的公海客户：只给名字，不给负责人、金额和日期" };
+            if (露 && 是别线(x)) return { 项目, 客户: 客名, 说明: "别业务线的公海客户：只给名字，不给负责人、金额和日期" };
             return {
               项目,
               客户: 客名,

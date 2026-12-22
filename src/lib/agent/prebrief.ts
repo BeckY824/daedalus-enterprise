@@ -47,7 +47,8 @@ import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/cr
 import type { 授权状态 } from "@/lib/license";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
@@ -266,6 +267,8 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   const cid = 项目本体?.customerId ?? 客户id;
   // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进速览；同客户页 ai.ts，放在取数和花钱之前
   if (await 别线公海只读(会话人, cid)) return { ok: false, error: 拒话 };
+  // 项目自己在别线公海（T-0803）：同样只给名
+  if (项目本体?.pooledAt && (await 别线公海项目只给名(我.id, [项目本体.id])).size) return { ok: false, error: 拒话 };
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
   // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
@@ -288,11 +291,12 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
         where: { AND: [...(可见跟进 ? [可见跟进] : []), ...(仅创建 ? [{ ownerId: 我.id } as Prisma.FollowUpWhereInput] : []), ...(项目线 ? [{ OR: 项目线 } as Prisma.FollowUpWhereInput] : [])] },
         orderBy: { occurredAt: "desc" },
         take: 跟进条数,
-        select: { id: true, projectNode: { select: { projectId: true } }, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
+        select: { id: true, ownerId: true, projectNode: { select: { projectId: true } }, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
       },
     },
   });
   if (!customer) return { ok: false, error: 拒话 };
+  customer.followUps = await AI可读沟通(会话人, customer.followUps, cid);
 
   const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
   // 送模型的文字一律过「净」：抹联系方式、公海打码，金额被遮的人再抹钱数（沟通、备注、下一步、待办标题、痛点、下次计划主题、项目名同一覆盖面）

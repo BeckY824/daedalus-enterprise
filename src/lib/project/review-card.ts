@@ -30,7 +30,9 @@ import { 订单展示金额含来源, 订单金额列of, type 带金额的项目
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
+import type { 谁 } from "@/lib/enterprise/permissions";
 import { 抹金额 } from "@/lib/ai-card-money";
 
 export type 复盘卡 = { 结论: string; 关键节点: string[]; 卡点: string[]; 下次可以怎么做: string[]; 依据记录ids: string[] };
@@ -161,19 +163,22 @@ function 展示金额项(p: { amount: number; phase: string; currency?: string }
   return { 金额: 钱.数, 金额币种: 钱.币种, 金额来源: 钱.来源 };
 }
 
-export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带金额的项目>): Promise<复盘材料> {
+export async function 读复盘材料(projectId: string, 已知值: string[], p: { name: string; phase: string; node: string; result: string | null; amount: number; 创建只读?: boolean; nextStepText: string | null; createdAt: Date } & Partial<带金额的项目>, 看的人?: 谁): Promise<复盘材料> {
   // 金额被遮的人（创建人只读 / 公海里的、下级建别人负责的，市场管理、渠道运营）：沟通原文里的钱数先抹掉再送模型；没被遮的不变
   const 洗 = (s: string) => (p.创建只读 ? 抹金额(脱敏(s, 已知值)) : 脱敏(s, 已知值));
-  const [最近日志, 沟通挂行, 最近卡点] = await 看全部(() => Promise.all([
+  const [最近日志, 全挂行, 最近卡点] = await 看全部(() => Promise.all([
     prisma.projectNodeLog.findMany({ where: { projectId }, orderBy: { at: "desc" }, take: 60, select: { id: true, at: true, kind: true, fromNode: true, toNode: true, toResult: true, reason: true, fromOwnerId: true, toOwnerId: true } }),
     prisma.followUpProject.findMany({
       where: { projectId, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
       take: 沟通取条数,
-      select: { node: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true } } },
+      select: { node: true, followUp: { select: { id: true, ownerId: true, customerId: true, occurredAt: true, type: true, method: true, content: true } } },
     }),
     prisma.entBlocker.findMany({ where: { projectId }, orderBy: { createdAt: "desc" }, take: 20, select: { id: true, type: true, impact: true, description: true, status: true, solution: true, result: true } }),
   ]));
+  // 沟通记在别线公海客户名下的老数据（T-0803）：别人写的不进材料，自己写的打码
+  const 可读 = new Map((看的人 ? await AI可读沟通(看的人, 全挂行.map((x) => x.followUp), "") : 全挂行.map((x) => x.followUp)).map((f) => [f.id, f]));
+  const 沟通挂行 = 全挂行.flatMap((x) => (可读.has(x.followUp.id) ? [{ ...x, followUp: 可读.get(x.followUp.id)! }] : []));
   // 长项目保留最近的：取最近 N 条再倒回时间顺序
   const logs = [...最近日志].reverse();
   const 卡点们 = [...最近卡点].reverse();
@@ -260,6 +265,7 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     }
     // 别线公海客户（公海按业务线开着）：项目页只给客户名、不给记录；复盘材料也不读，同客户页 ai.ts，放在取数和花钱之前
     if (await 别线公海只读(会话人, 项目.customerId)) return 无权;
+    if (项目.pooledAt && (await 别线公海项目只给名(我.id, [项目.id])).size) return 无权; // 项目自己在别线公海：同样只给名（T-0803）
     // 创建人只读（E-846 / E-857）：与详情页 load.ts 同判法；为真时不给金额、客户内容也不开，沟通是否露与详情页同一个条件（露沟通判）
     const 企业 = true; // 复盘卡只在企业版开通（复盘卡已开通 = 新功能开着，要企业版），不另查企业版开关（守门基线只许调小）
     const 创建只读 = 企业 && (await 创建人只读看带豁免(prisma, 会话人, 带已加入(项目), await 权限组织()));
@@ -275,7 +281,7 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     const 已知值 = await 取已知联系方式(项目.id, 项目.customerId, 项目.contactId);
     // E-1266：金额遮（公海里的 / 下级建别人负责的，市场管理、渠道运营）：复盘材料里的金额同创建人只读一样不给
     const 金额遮 = 企业 && 项目金额遮(我, await 权限组织(), { ownerId: 项目.ownerId, creatorId: 项目.creatorId, pooledAt: 项目.pooledAt, 已加入: 带已加入(项目).已加入 });
-    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 });
+    const 材料 = await 读复盘材料(项目.id, 已知值, { ...项目, 创建只读: 创建只读 || 金额遮 }, 会话人);
     if (!材料.记录们.length) return { ok: false, error: 资料不够话.复盘 };
     // AI 没配置：在占次数之前拒（不扣每日次数、不留在途占位）；连不上网络 / 模型报错是配了之后的失败，请求已发出，照扣一次
     if (!(await llmEnabled())) return { ok: false, error: AI没配置话 };
