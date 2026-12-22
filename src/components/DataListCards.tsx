@@ -11,7 +11,7 @@ import type { 列 as 列定义 } from "./DataList";
 
 // 手机宽（< 768）DataList 的轻卡片（P3-4）和卡片上的勾选（T-0736）。勾选状态、批量条都在 DataList 里，这里只管画和点
 
-/** 手机宽卡片里一格从哪来：写列键（用那一列的 render）或直接给函数；列键找不到的格不画，函数返回空的画「—」 */
+/** 手机宽卡片里一格从哪来：写列键（用那一列的 render，没写 render 就显示 dataIndex 的原值）或直接给函数；列键找不到的格不画，函数返回空的画「—」 */
 export type 卡格<T> = string | ((r: T) => ReactNode);
 /** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
 export type 手机卡<T> = {
@@ -25,6 +25,13 @@ export type 手机卡<T> = {
 };
 
 export const 列键 = <T,>(c: 列定义<T>) => String(c.key ?? c.dataIndex);
+
+/** 按列的 dataIndex 取这一行的原值，同 antd 表格：数组是一层层往里取的路径，不是拼成一个键 */
+function 取原值(r: object, 键: 列定义<object>["dataIndex"]): unknown {
+  if (键 === undefined || 键 === null) return undefined;
+  const 路: readonly unknown[] = Array.isArray(键) ? 键 : [键];
+  return 路.reduce<unknown>((o, k) => (o === null || o === undefined ? undefined : (o as Record<string, unknown>)[String(k)]), r);
+}
 
 /**
  * 一行叫什么名字。列表页的行各有各的形状，但「这条记录叫什么」总在这几个字段里的一个。
@@ -96,9 +103,11 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
           if (g === undefined) return undefined;
           if (typeof g === "function") return g(r);
           const c = 列.find((x) => 列键(x) === g);
-          if (!c?.render) return undefined;
-          const dk = Array.isArray(c.dataIndex) ? c.dataIndex.join(".") : c.dataIndex;
-          const v = c.render(dk === undefined ? undefined : (r as Record<string, unknown>)[String(dk)], r, i);
+          if (!c) return undefined;
+          const 原值 = 取原值(r, c.dataIndex);
+          // 没写 render = 显示原值，同电脑表格（antd）；原值是对象时 antd 画空，这里当空值写「—」
+          if (!c.render) return 原值 !== null && typeof 原值 === "object" && !Array.isArray(原值) && !isValidElement(原值) ? undefined : (原值 as ReactNode);
+          const v = c.render(原值, r, i);
           // antd 的 render 可返回 { children, props }（合并格）：卡片只要里面的内容
           return v !== null && typeof v === "object" && !isValidElement(v) && "children" in v ? (v as { children: ReactNode }).children : (v as ReactNode);
         };
