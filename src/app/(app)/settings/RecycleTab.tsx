@@ -22,6 +22,8 @@ import { showUndo } from "@/components/UndoBar";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 export type 客户回收设置 = {
   三态: 三态规则;
@@ -200,9 +202,9 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
           <div className={`tri-save${改了 ? " tri-dirty" : ""}`}>
             {改了 && <span className="tri-dirty-t">改了 {改了几项} 项，还没保存</span>}
             {改了 && <Button data-set-id="recycle.act.recycletab1" disabled={忙} onClick={() => { set天({ 内贸: { ...三态.内贸 }, 外贸: { ...三态.外贸 } }); set错(""); }}>放弃</Button>}
-            <Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
+            <WhyOff why={!改了 && !刚存 && 没改话}><Button data-set-id="recycle.act.recycletab2" type="primary" disabled={(忙 || !改了) && !刚存} onClick={() => void 存天数()} className={刚存 ? "tri-saved" : undefined}>
               {刚存 ? "✓ 已保存" : "保存"}
-            </Button>
+            </Button></WhyOff>
             {错 && <span className="tri-err" role="alert">{错}</span>}
           </div>
         )}
@@ -293,7 +295,7 @@ function WordsCard({ 词们, 名 = "占位词表", 加标签 = "加一个占位�
       </div>
       <Space.Compact className="tri-word-add">
         <Input data-set-id="recycle.label" aria-label={加标签} placeholder="加一个词" maxLength={20} value={新} onChange={(e) => set新(e.target.value)} onPressEnter={加} disabled={忙} />
-        <Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button>
+        <WhyOff why={!新.trim() && "先写要加的词"}><Button data-set-id="recycle.act.recycletab3" onClick={加} disabled={忙 || !新.trim()}>添加</Button></WhyOff>
       </Space.Compact>
       {提示 && <div className="tri-err" role="status">{提示}</div>}
       <div className="tri-set-note-top">
@@ -358,7 +360,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
           value={选} onChange={set选} disabled={忙} options={数据.候选.filter((u) => !占用们.has(u.id)).map((u) => ({ value: u.id, label: u.name }))}
         />
         <Input data-set-id="recycle.onsite_date" type="date" aria-label="驻场暂缓开始日期" className="tri-onsite-date" value={起日} onChange={(e) => set起日(e.target.value)} disabled={忙} />
-        <Button data-set-id="recycle.act.recycletab5" type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button>
+        <WhyOff why={!选 ? "先选一位负责人" : !起日 && "先选开始日期"}><Button data-set-id="recycle.act.recycletab5" type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button></WhyOff>
       </div>
       {错 && <div className="tri-err" role="alert">{错}</div>}
     </Card>

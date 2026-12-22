@@ -9,6 +9,7 @@ import { type 组织部门 } from "@/lib/enterprise/org-tree";
 import { 改名兜底提醒 } from "@/lib/enterprise/assign-line";
 import { 建部门, 改部门, 删部门 } from "../org-actions";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
 
 /** 成员表左边的部门树：点部门筛右表（含下级），带人数；增、改、删部门还在这里（原「部门」卡并进来） */
 export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分数 }: {
@@ -67,7 +68,7 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
                     <Select data-set-id="org.dept.parent" size="small" className="team-dept-parent" aria-label="上级部门" value={编.上级 ?? "__顶"}
                       options={[{ value: "__顶", label: "（一级部门，没有上级）" }, ...可挪到(d)]} onChange={(v: string) => set编({ ...编, 上级: v === "__顶" ? null : v })} />
                   )}
-                  <Button data-set-id="org.act.orgtab5" size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button>
+                  <WhyOff why={!编.名.trim() && "先写部门名字"}><Button data-set-id="org.act.orgtab5" size="small" type="primary" disabled={!编.名.trim() || 忙("部门")} loading={忙("部门")} onClick={() => void 存编()}>{编.改 ? (已提醒 ? "仍然保存" : "保存") : "建"}</Button></WhyOff>
                   <Button data-set-id="org.act.orgtab5" size="small" onClick={() => { set已提醒(false); set编(null); }}>取消</Button>
                   {已提醒 && 编.改 && 改名兜底提醒(d.name, 编.名.trim()) && <p className="team-dept-warn" role="alert" data-testid="dept-rename-warn">{改名兜底提醒(d.name, 编.名.trim())}</p>}
                 </div>
@@ -81,7 +82,7 @@ export default function DeptTree({ ctx, 选中, 选, 人数, 全部数, 未分�
             <Space.Compact className="member-tree-new">
               <Input data-set-id="org.dept.new" value={新名} onChange={(e) => set新名(e.target.value)} placeholder="新的一级部门，如：外贸部" maxLength={40} aria-label="新的一级部门"
                 onPressEnter={() => 新名.trim() && void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))} />
-              <Button data-set-id="org.act.orgtab6" disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button>
+              <WhyOff why={!新名.trim() && "先写部门名字"}><Button data-set-id="org.act.orgtab6" disabled={!新名.trim() || 忙("部门")} onClick={() => void 跑("部门", () => 建部门(新名, null)).then((ok) => ok && set新名(""))}>建部门</Button></WhyOff>
             </Space.Compact>
           )}
         </div>

@@ -6,6 +6,9 @@ import { hasVisibleText } from "@/lib/form-validation";
 
 export const AI用完话 = "AI 次数已用完，可刷新余额或在设置填自己的模型 Key";
 export const 金额重填话 = "金额认不出，请重填";
+/** 设置类页面：「保存」「放弃修改」要改过才能点 */
+export const 没改话 = "还没改动，改了才能保存";
+export const 没改放弃话 = "还没改动，没有要放弃的";
 /** 和服务端拒绝同一句（projects/handover/actions.ts、offboard-handover.ts） */
 export const 选接手人话 = "先选接手人";
 

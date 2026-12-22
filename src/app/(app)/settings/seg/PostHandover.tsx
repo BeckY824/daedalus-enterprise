@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Button, Checkbox, Modal, Popconfirm, Select } from "antd";
-import { SchemeBar } from "@/components/SchemeC";
+import { SchemeBar, 说明脚 } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 岗位接任, 读岗位接任们, 读接任快照预览, 撤销岗位接任, type 接任登记 } from "../post-handover-actions";
 import { dayjs } from "@/lib/utils";
@@ -117,7 +117,7 @@ export default function PostHandoverButton({ users, 组织 }: { users: Row[]; �
       {提示条}
       <Button data-set-id="member.post_handover" className="post-handover-btn" onClick={() => set开(true)}>岗位接任</Button>
       <Modal open={开} title="岗位接任" destroyOnHidden okText="确认接任" cancelText="取消" onCancel={关} onOk={() => void 做()}
-        okButtonProps={{ disabled: !原 || !接 || !名单, loading: 存着 }} cancelButtonProps={{ disabled: 存着 }} maskClosable={false}>
+        footer={说明脚(!原 ? "先选原岗位人" : !接 ? "先选接任者" : !名单 && 名单错 && "名单没读出来，读到了才能确认")} okButtonProps={{ disabled: !原 || !接 || !名单, loading: 存着 }} cancelButtonProps={{ disabled: 存着 }} maskClosable={false}>
         <div className="member-drawer-form" data-testid="post-handover-form">
           <p className="muted">接任者只读查看原岗位人名下、登记时已停用的成员建的客户和项目。</p>
           {错 && <SchemeBar kind="err" label="没登记上" role="alert" testid="post-handover-err">{错}</SchemeBar>}

@@ -10,6 +10,7 @@ import { ArrowUpOutlined, LoadingOutlined, SnippetsOutlined, GlobalOutlined, Mai
 import Shortcut from "@/components/Shortcut";
 import AskFiles, { type 附件 } from "@/components/AskFiles";
 import { AiRemaining } from "@/components/AiCost";
+import { WhyOff } from "@/components/SchemeC";
 import ResearchModeLine from "@/components/research/ResearchModeLine";
 import { 邮件摘要 } from "@/components/research/MailPaste";
 import type { 背调价目 } from "@/lib/research/actions";
@@ -200,7 +201,7 @@ export function QueueChip({ 排队, on取消 }: { 排队: Turn[]; on取消: (id:
 }
 
 /** 等价目：背调价目还没取回来，按了先排队（钮转圈），回来再发；已排队：真按过发送、排上队了（读屏才说「取回后自动发」） */
-export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已排队 = false }: { 在跑: boolean; onStop: () => void; canSend: boolean; on发: (排队: boolean) => void; 等价目?: boolean; 已排队?: boolean }) {
+export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已排队 = false, 灰因 }: { 在跑: boolean; onStop: () => void; canSend: boolean; /** 发送键为什么灰（在跑时不看） */ 灰因?: string | null | false; on发: (排队: boolean) => void; 等价目?: boolean; 已排队?: boolean }) {
   if (在跑)
     return (
       <Tooltip title="打断（Esc）">
@@ -210,7 +211,7 @@ export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已
       </Tooltip>
     );
   return (
-    <Dropdown
+    <WhyOff why={!canSend && 灰因} placement="topRight"><Dropdown
       trigger={["hover"]}
       placement="topRight"
       menu={{
@@ -224,7 +225,7 @@ export function SendKey({ 在跑, onStop, canSend, on发, 等价目 = false, 已
       <button type="button" className={等价目 ? "cli-send cli-send-wait" : "cli-send"} onClick={() => on发(false)} disabled={!canSend} aria-label={等价目 ? (已排队 ? "发送（背调价目取回中，取回后自动发）" : "发送（背调价目取回中）") : "发送"} {...(等价目 ? { "aria-busy": true } : {})}>
         {等价目 ? <LoadingOutlined spin /> : <ArrowUpOutlined />}
       </button>
-    </Dropdown>
+    </Dropdown></WhyOff>
   );
 }
 

@@ -31,6 +31,7 @@ import { 错的话 } from "@/lib/card-scan/download";
 import { 走网页登录, 服务器预热 } from "@/lib/card-scan/cloud";
 import { 记下名片原图, 名片最多张, 刚建的, 这几张图, type 刚建的人 } from "@/lib/card-scan/originals";
 import type { Proposal } from "@/lib/agent/proposals";
+import { WhyOff } from "@/components/SchemeC";
 
 /** 一次选的几张图里认出的一个人：一张名片（可带背面）或一张微信资料页截图，加上挂在他名下的照片 */
 type 一个人 = { 类: "名片"; 法: 名片填法; 图们: File[] } | { 类: "微信"; 资料: 微信资料; 图们: File[] };
@@ -177,7 +178,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
 
   return (
     <span className="home-scan">
-      {!藏键 && <button
+      {!藏键 && <WhyOff why={视图中 && 视图外部话} placement="topLeft"><button
         type="button"
         className={`cli-tool${宽 ? " cli-tool-t" : ""}`}
         onClick={() => 选.current?.click()}
@@ -189,7 +190,7 @@ export default function CardScanKey({ 宽, 在跑, 渠道名们, on出卡, on存
       >
         {认着 ? <LoadingOutlined /> : 拍照 ? <CameraOutlined /> : <IdcardOutlined />}
         {宽 && <span>{拍照 ? "附件" : "名片"}</span>}
-      </button>}
+      </button></WhyOff>}
       <input
         ref={选}
         type="file"

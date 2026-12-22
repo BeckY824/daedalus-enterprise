@@ -13,6 +13,8 @@ import { 角色名 } from "@/lib/sync/dept-policy";
 import { 跳到项事件, 字典锚种类 } from "@/lib/settings-jump";
 import { 卡忙, 存法, 字典项 } from "./project-shared";
 import DictCard from "./DictCard";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /** 企业版选项字典：上面切换是哪一类，下面就是那一类的字典卡。只给选项，哪里都不强制必填 */
 /** 显示顺序（E-1026）：客户类型、客户属性排最前，其余照 字典种类们；只管下拉里的排列，不动种类本身的顺序 */
@@ -90,7 +92,7 @@ function AssignUseCard({ 项们, 配置, 挡, 忙, 存 }: {
       ))}
       {!挡 && (
         <Space>
-          <SaveButton disabled={忙 || !改了} 做={() => 存(() => 存分配谁能用(勾))}>保存</SaveButton>
+          <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={() => 存(() => 存分配谁能用(勾))}>保存</SaveButton></WhyOff>
           {改了 && <Button data-set-id="project.act.projectsettingstab1" disabled={忙} onClick={() => set勾(起())}>还原</Button>}
         </Space>
       )}

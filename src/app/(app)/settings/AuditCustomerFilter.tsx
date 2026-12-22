@@ -5,6 +5,7 @@ import { Input, Button, Table, Tag, Typography } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 按客户编号读操作日志 } from "./audit-customer-actions";
 import type { 客户日志行 } from "@/lib/enterprise/audit-customer-view";
+import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 操作日志里的「客户编号」筛选（1213A-B3 审后修）：输入客户编号，列出碰过这位客户的所有操作，含一次几百位的批量操作
@@ -42,7 +43,7 @@ export default function AuditCustomerFilter({ 动作叫法 }: { 动作叫法: (a
           allowClear
           onClear={清}
         />
-        <Button data-set-id="audit.cust.btn" type="primary" loading={忙} onClick={查} disabled={!值.trim()}>查这位客户</Button>
+        <WhyOff why={!值.trim() && "先填客户编号"}><Button data-set-id="audit.cust.btn" type="primary" loading={忙} onClick={查} disabled={!值.trim()}>查这位客户</Button></WhyOff>
       </div>
       {错 && <div role="status" className="audit-cust-msg"><Typography.Text type="secondary">{错}</Typography.Text></div>}
       {结果 && (

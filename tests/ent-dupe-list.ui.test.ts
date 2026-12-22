@@ -195,7 +195,7 @@ it("只读身份：两颗按钮置灰、悬停写原因；已标页签的「撤�
       for (const id of ["dupe-merge", "dupe-not-same"]) {
         const 钮 = page.getByTestId(id).first();
         expect(await 钮.isDisabled(), `${名} ${id}`).toBe(true);
-        expect(await 钮.locator("xpath=..").getAttribute("title"), `${名} ${id}`).toBe(原因);
+        expect(await 钮.locator("xpath=..").getAttribute("aria-description"), `${名} ${id}`).toBe(原因);
       }
       await page.getByTestId("dupe-merge").first().click({ force: true }).catch(() => {});
       expect(await page.locator(".mrg-modal .ant-modal-container").count()).toBe(0);
@@ -207,7 +207,7 @@ it("只读身份：两颗按钮置灰、悬停写原因；已标页签的「撤�
   try {
     await page.getByTestId("dupe-marked").first().waitFor();
     expect(await page.getByTestId("dupe-undo-mark").isDisabled()).toBe(true);
-    expect(await page.getByTestId("dupe-undo-mark").locator("xpath=..").getAttribute("title")).toBe("你的身份是只读，不能改");
+    expect(await page.getByTestId("dupe-undo-mark").locator("xpath=..").getAttribute("aria-description")).toBe("你的身份是只读，不能改");
   } finally { await page.close(); }
 }, 60_000);
 

@@ -15,6 +15,8 @@ import type { 组织部门 } from "@/lib/enterprise/org-tree";
 import { 读线部门设置, 设线部门, type 线部门设置 } from "../leads/assign-actions";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 const 销售 = (bizRole: string) => 拆角色(bizRole).some((r) => r === "sales" || r === "sales_mgr");
 
@@ -117,8 +119,8 @@ export default function LineDeptCard({
       </div>
       {设置.能改 && (
         <Space wrap style={{ marginTop: 12 }}>
-          <SaveButton disabled={!改了 || 忙} data-testid="org-line-depts-save" 做={() => 存(选)}>保存</SaveButton>
-          <Button data-set-id="org.act.linedeptcard1" disabled={!改了 || 忙} onClick={() => set草稿(null)}>放弃修改</Button>
+          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙} data-testid="org-line-depts-save" 做={() => 存(选)}>保存</SaveButton></WhyOff>
+          <WhyOff why={!改了 && 没改放弃话}><Button data-set-id="org.act.linedeptcard1" disabled={!改了 || 忙} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
         </Space>
       )}
     </Card>

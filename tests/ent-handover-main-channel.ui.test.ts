@@ -59,7 +59,7 @@ for (const width of [1024, 1280, 1366]) {
         const 钮 = [...卡.querySelectorAll("button")].find((x) => x.textContent?.replace(/\s/g, "") === "全部交给")!;
         const r = 钮.getBoundingClientRect();
         const 文 = [...卡.querySelectorAll(".ant-typography")].find((x) => x.textContent?.startsWith("另有"))!.getBoundingClientRect();
-        return { 钮在内: r.left >= k.left && r.right <= k.right, 文在内: 文.left >= k.left && 文.right <= k.right + 0.5, 点中: 钮.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+        return { 钮在内: r.left >= k.left && r.right <= k.right, 文在内: 文.left >= k.left && 文.right <= k.right + 0.5, 点中: (钮.closest(".why-off[data-off]") ?? 钮).contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
       }));
       expect(量).toEqual([{ 钮在内: true, 文在内: true, 点中: true }, { 钮在内: true, 文在内: true, 点中: true }]);
       // 只剩主渠道的人：选接手人 → 全部交给 → 确认框写「2 个主渠道」→ 确定后调 交接全部

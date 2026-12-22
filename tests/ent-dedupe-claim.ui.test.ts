@@ -119,7 +119,7 @@ it("市场可领：摆「按规则分配」不摆「去领取」；内容空着�
     await 表.getByLabel("沟通内容").fill("客户来电咨询报价");
     // 渠道不默认带客户来源：没选还交不了，键上说缺什么
     expect(await 交.isDisabled()).toBe(true);
-    expect(await 交.getAttribute("title")).toBe("请选这次的渠道");
+    expect(await 交.locator("xpath=..").getAttribute("aria-description")).toBe("请选这次的渠道");
     await 选渠道(page);
     expect(await 交.isDisabled()).toBe(false);
     // 草稿键不带号码
@@ -185,7 +185,7 @@ it("对接人换人：选李工就挂李工（不填名字）；选「新的人�
     expect(await 表.getByLabel("对接人名字").inputValue()).toBe("");
     expect(await 表.getByTestId("dedupe-claim-contact-hint").innerText()).toContain("新建一位联系人");
     expect(await 交.isDisabled()).toBe(true);
-    expect(await 交.getAttribute("title")).toBe("请填写新对接人的名字");
+    expect(await 交.locator("xpath=..").getAttribute("aria-description")).toBe("请填写新对接人的名字");
     await 表.getByLabel("对接人名字").fill("赵总");
     await 交.click();
     await page.getByRole("status").filter({ hasText: "已领取" }).first().waitFor();
@@ -219,7 +219,7 @@ it("AI 卡带进来的渠道名认得出就当默认（仍可改）；向导选�
     const 表 = page.getByTestId("dedupe-claim-form");
     await 表.getByLabel("沟通内容").fill("客户来电");
     const 交 = 表.getByRole("button", { name: "领取并自动分配" });
-    await expect.poll(() => 交.getAttribute("title")).toBe("「自动分配」已停用，查重领取只能自动分配；请找系统管理员");
+    await expect.poll(() => 交.locator("xpath=..").getAttribute("aria-description")).toBe("「自动分配」已停用，查重领取只能自动分配；请找系统管理员");
     expect(await 交.isDisabled()).toBe(true);
   } finally { await page.close(); }
 });
@@ -338,7 +338,7 @@ it("自动分配关着（T-0811）：键、框、提交都是「领取并指定�
       await 选渠道(page);
       await 表.getByLabel("沟通内容").fill("客户来电咨询报价");
       const 交 = 表.getByRole("button", { name: "领取并指定分配" });
-      expect([await 交.isDisabled(), await 交.getAttribute("title")]).toEqual([true, "请选分给哪位销售"]);
+      expect([await 交.isDisabled(), await 交.locator("xpath=..").getAttribute("aria-description")]).toEqual([true, "请选分给哪位销售"]);
       expect(await 表.innerText()).not.toContain("自动分配");
       await 表.getByRole("combobox", { name: "分给谁" }).click();
       await page.locator(".ant-select-item-option-disabled").filter({ hasText: "销售乙某（暂停接收）" }).waitFor();
@@ -494,7 +494,7 @@ it("出口 C（重复咨询第一步）：撞上同事名下的客户、服务�
     const 交 = 表.getByRole("button", { name: "新建线索" });
     expect(await 交.isDisabled()).toBe(true);
     await 表.getByLabel("沟通内容").fill("老客户来电问新一期报价");
-    expect(await 交.getAttribute("title")).toBe("请选这次的渠道");
+    expect(await 交.locator("xpath=..").getAttribute("aria-description")).toBe("请选这次的渠道");
     await 选渠道(page);
     expect(await 交.isDisabled()).toBe(false);
     await 交.click();

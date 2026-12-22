@@ -12,6 +12,8 @@ import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 读公司自定日, 存公司自定日, type 公司自定日现状 } from "./holiday-actions";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 const 周几 = ["日", "一", "二", "三", "四", "五", "六"];
 const 星期 = (d: string) => `周${周几[new Date(`${d}T00:00:00Z`).getUTCDay()]}`;
@@ -90,7 +92,7 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
             options={[{ value: "放假", label: "放假" }, { value: "补班", label: "补班" }]}
           />
           <Input data-set-id="business.holiday_note" aria-label="说明" placeholder="说明（可不写）" maxLength={40} value={说明} onChange={(e) => set说明(e.target.value)} className="set-days-note" />
-          <Button data-set-id="business.act.holidaycard1" disabled={!日} onClick={加} data-testid="company-days-add">加入</Button>
+          <WhyOff why={!日 && "先选日期"}><Button data-set-id="business.act.holidaycard1" disabled={!日} onClick={加} data-testid="company-days-add">加入</Button></WhyOff>
         </Space>
       )}
       {列.length === 0 ? (
@@ -109,8 +111,8 @@ export default function HolidayCard({ 去业务配置改 = false }: { 去业务�
       )}
       {现状.能改 && (
         <Space wrap className="set-days-save">
-          <SaveButton disabled={!改了} data-testid="company-days-save" 做={存}>保存</SaveButton>
-          <Button data-set-id="business.act.holidaycard3" disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button>
+          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了} data-testid="company-days-save" 做={存}>保存</SaveButton></WhyOff>
+          <WhyOff why={!改了 && 没改放弃话}><Button data-set-id="business.act.holidaycard3" disabled={!改了} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
         </Space>
       )}
       {现状.最近.length > 0 && (

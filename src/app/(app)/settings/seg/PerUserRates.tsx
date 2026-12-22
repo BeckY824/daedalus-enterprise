@@ -12,6 +12,8 @@ import RateInput from "./RateInput";
 import PerUserTiers, { 档草稿问题, type 档草稿 } from "./PerUserTiers";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import { 结算底价名 } from "@/lib/project/settle-names";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 提成比例 · 按人设置（10-28 用户「以销售个人为单位」）：给某个销售单独定底价、溢价比例，比业务线那一套优先；
@@ -166,14 +168,14 @@ export default function PerUserRatesCard({
       {能改 && 人们.length > 0 && (
         <Space wrap>
           {分档人.length
-            ? <Button data-set-id="project.act.projectsettingstab14" type="primary" disabled={忙 || !!问题} onClick={() => set看影响({ 谁: 分档人.map((id) => 名.get(id)).join("、"), ...影响 })}>保存</Button>
-            : <SaveButton disabled={忙 || !有改动 || !!问题} 做={存一次}>保存</SaveButton>}
+            ? <WhyOff why={问题}><Button data-set-id="project.act.projectsettingstab14" type="primary" disabled={忙 || !!问题} onClick={() => set看影响({ 谁: 分档人.map((id) => 名.get(id)).join("、"), ...影响 })}>保存</Button></WhyOff>
+            : <WhyOff why={!有改动 ? 没改话 : 问题}><SaveButton disabled={忙 || !有改动 || !!问题} 做={存一次}>保存</SaveButton></WhyOff>}
           {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
         </Space>
       )}
       <Modal
         open={!!看影响} title="保存前看一眼影响" onCancel={() => set看影响(null)}
-        footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set看影响(null)}>取消</Button><SaveButton disabled={忙 || !!问题} 做={存一次} 成了={() => set看影响(null)}>确认保存</SaveButton></Space>}
+        footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set看影响(null)}>取消</Button><WhyOff why={问题} placement="topRight"><SaveButton disabled={忙 || !!问题} 做={存一次} 成了={() => set看影响(null)}>确认保存</SaveButton></WhyOff></Space>}
       >
         <div className="pu-tier"><Tag color="orange">预估会变</Tag>{看影响?.谁} 名下还没固定的项目{项目数 ? `（${看影响?.没固定 ?? 0} 个）` : ""}</div>
         <div className="pu-tier"><Tag color="green">不变</Tag>已经固定的提成{项目数 ? `（${看影响?.已固定 ?? 0} 个）` : ""}</div>
