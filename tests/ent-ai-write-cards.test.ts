@@ -57,6 +57,7 @@ import { 记回款 as 库记回款 } from "@/lib/project/payment-db";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
 import { 字典of } from "@/lib/project/nodes";
+import { 可选项 } from "@/lib/enterprise/dict";
 import { 本轮点名 } from "@/lib/agent/project-tools";
 import { 北京日期 } from "./helpers/beijing-date";
 
@@ -212,8 +213,11 @@ describe("推进节点 / 定结局", () => {
   it("真模型把键「目标」写成 target：照样出卡到下一个进程，确认前库里不动，确认后才推", async () => {
     const [现, 下] = 字典of(true).节点们.线索;
     expect(现).toBe("潜客培育");
-    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", target: "下一步", reason: "人说往前推" });
+    const { r, 卡 } = await 出("propose_project_node", { project: "云帆一期", target: "下一步", reason: "人说往前推" });
     expect(卡).toMatchObject({ kind: "project_node", targetId: 项目id, 到: { phase: "线索", node: 下 } });
+    // 模型只看得到 data：填了什么、还缺什么得写明，不然它会编「把要去的进程、下一步时间补上」
+    expect(r.data).toMatchObject({ missing: [] });
+    expect((r.data as { note: string }).note).toContain(`卡上已填好：把项目「云帆一期」推到 线索·${下}。还缺：无。`);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).toMatchObject({ phase: "线索", node: 现, result: null });
     expect(项目动作.改项目节点).not.toHaveBeenCalled();
     expect(await 确认(卡!, 乙)).toMatchObject({ ok: true });
@@ -237,6 +241,31 @@ describe("推进节点 / 定结局", () => {
     const 空 = await 出("propose_project_node", { project: "云帆一期", reason: "往前推" });
     expect(空.卡).toBeUndefined();
     expect((空.r.data as { error: string }).error).toContain("目标 必填");
+  });
+});
+
+describe("真模型把中文参数键写成英文（lib/agent/arg-keys.ts）：和写中文键出同一张卡", () => {
+  const 明天 = 北京日期(1), 昨天 = 北京日期(-1);
+  const 沟通 = { project: "云帆一期", type: "电话沟通", content: "客户说接口对接不上", reason: "人说的" };
+  it.each([
+    ["推节点 target / signDate", "propose_project_node", { project: "云帆一期", reason: "签了" }, { 目标: "商机赢单", 签约日期: 昨天 }, { target: "商机赢单", signDate: 昨天 }, "商机"],
+    ["记沟通 nextStep / nextStepTime", "propose_project_followup", 沟通, { 下一步: "寄样品", 下一步时间: 明天 }, { nextStep: "寄样品", nextStepTime: 明天 }, "线索"],
+    ["记沟通 nextAt", "propose_project_followup", 沟通, { 下一步: "寄样品", 下一步时间: 明天 }, { 下一步: "寄样品", nextAt: 明天 }, "线索"],
+    ["加卡点 cardType / impactLevel / blockers / nextAt", "propose_blocker_add", 沟通, { 卡点类型: "重要卡点", 影响等级: "可能丢单", 阻碍原因: ["技术方案不匹配"], 下一步: "发文档", 下一步时间: 明天 }, { cardType: "重要卡点", impactLevel: "可能丢单", blockers: ["技术方案不匹配"], nextStep: "发文档", nextAt: 明天 }, "线索"],
+    ["加卡点 blockerType / blockReasons / nextStepTime", "propose_blocker_add", 沟通, { 卡点类型: "重要卡点", 阻碍原因: ["技术方案不匹配"], 下一步: "发文档", 下一步时间: 明天 }, { blockerType: "重要卡点", blockReasons: ["技术方案不匹配"], nextStep: "发文档", nextStepTime: 明天 }, "线索"],
+    ["线索验证 judge / invalidReason / explanation", "propose_lead_verify", { project: "云帆一期", reason: "没预算" }, { 判: "无效", 无效原因: "", 说明: "今年没预算" }, { judge: "无效", invalidReason: "", explanation: "今年没预算" }, "验证"],
+  ] as [string, string, Record<string, unknown>, Record<string, unknown>, Record<string, unknown>, string][])("%s", async (_名, 工具, 共, 中, 英, 在) => {
+    const 典 = 字典of(true).节点们;
+    await prisma.project.update({ where: { id: 项目id }, data: 在 === "商机" ? { phase: "商机", node: 典.商机.at(-1)! } : { phase: "线索", node: 在 === "验证" ? "线索验证" : "潜客培育" } });
+    if (工具 === "propose_lead_verify") { const [因] = await 可选项("invalid"); 中 = { ...中, 无效原因: 因 }; 英 = { ...英, invalidReason: 因 }; }
+    const 中卡 = await 出(工具, { ...共, ...中 });
+    const 英卡 = await 出(工具, { ...共, ...英 });
+    expect(中卡.卡, JSON.stringify(中卡.r)).toBeDefined();
+    expect(missingFields(中卡.卡!)).toEqual([]);
+    expect(中卡.卡).toMatchObject(工具 === "propose_project_node" ? { 签约日期: 昨天 } : 中.判 ? { 判: "无效", 说明: "今年没预算" } : { 下一步: 中.下一步 });
+    expect(英卡.卡).toEqual(中卡.卡);
+    expect((英卡.r.data as { note: string }).note).toContain("还缺：无。");
+    expect(await prisma.followUp.count()).toBe(0);
   });
 });
 
@@ -449,7 +478,10 @@ describe("沟通：组员记不改项目下一步（11-19 客户答复）", () =
   it("组员出的卡不要求下一步、标着组员记；确认后沟通记上，项目下一步不动；负责人的卡照旧要下一步", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { nextStepText: "乙定的下一步" } });
     await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
-    const 组员卡 = (await 出("propose_project_followup", { projectId: 项目id, content: "丙打了电话", 下一步: "丙想改", reason: "人说的" }, 丙)).卡;
+    const { r: 组员回, 卡: 组员卡 } = await 出("propose_project_followup", { projectId: 项目id, content: "丙打了电话", 下一步: "丙想改", reason: "人说的" }, 丙);
+    // 卡上不摆下一步：不能告诉模型「已填好」
+    expect((组员回.data as { note: string }).note).toContain("这张卡不收下一步");
+    expect((组员回.data as { note: string }).note).not.toContain("丙想改");
     expect(组员卡).toMatchObject({ kind: "project_followup", 组员记: true });
     expect(missingFields({ ...组员卡!, 下一步: "" } as Proposal)).toEqual([]);
     expect(await 确认({ ...组员卡!, 下一步: "" } as Proposal, 丙)).toMatchObject({ ok: true });

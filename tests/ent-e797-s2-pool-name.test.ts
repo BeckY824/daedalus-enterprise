@@ -121,13 +121,13 @@ describe("导入旧备注标「导入时原备注」", () => {
 });
 
 describe("T-0304：字典不再有 custAssign 一类，读 assign 字典不碰客户上的值", () => {
-  it("读分配方式字典不改客户上的旧值（旧值由数据迁移脚本统一换）；旧三值部署后迁移前仍是合法原值", async () => {
+  it("读分配方式字典不改客户上的旧值（旧值由数据迁移脚本统一换）；旧值只读不转、也不再算「客户分配项」（T-0710）", async () => {
     const a = await 客户(甲.id, "公海领取"), b = await 客户(甲.id, "自持");
     await 企业字典("assign");
     expect(await 分配of(a)).toBe("公海领取");
     expect(await 分配of(b)).toBe("自持");
-    expect(await 是客户分配项("公海领取")).toBe(true);
-    expect(await 是客户分配项("自持")).toBe(true);
+    expect(await 是客户分配项("公海领取")).toBe(false); // T-0710：旧三值不再放行（过渡期结束，c2 旧值 0 条）
+    expect(await 是客户分配项("自持")).toBe(false);
     expect(await 是客户分配项("乱写")).toBe(false);
   });
 });

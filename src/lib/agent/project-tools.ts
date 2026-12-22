@@ -9,6 +9,7 @@
  */
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
 import type { Tool, ToolContext, ToolResult } from "./tools";
+import { 认英文键 } from "./arg-keys";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
 import { 记沟通要下一步时间 } from "../project/timeout";
@@ -21,9 +22,9 @@ import { 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
-import { buildProposal, describeProposal, missingFields } from "./proposals";
+import { buildProposal, describeProposal } from "./proposals";
 import { 认签约日期 } from "@/lib/project/sign-date";
-import { 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡Kind, type 验证步 } from "./project-proposals";
+import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
@@ -129,7 +130,7 @@ function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; nam
   记.add(键);
   出过.set(ctx.proposals, 记);
   ctx.proposals.push(现值 ? { ...r.proposal, 现值 } : r.proposal);
-  const miss = missingFields(r.proposal, ctx.b);
+  const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*
     回话和卡上对得上（11-19 实操：回话里说了一个卡上候选没有的项目）：模型看到的候选就是卡上的那一份，原样放进返回，
@@ -143,7 +144,7 @@ function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; nam
     summary: `建议：${describeProposal(r.proposal, ctx.b.customer, undefined, ctx.b)}${miss.length ? `（还差 ${miss.join("、")}）` : ""}`,
     data: {
       ok: true, missing: miss,
-      note: `${候.length > 1 ? "找到不止一个，卡上列了几个让人自己挑，不要替人选，也不要再调同一个工具。" : 候.length ? "卡上列了它让人自己点选，不要替人选，也不要再调同一个工具。" : `这张卡只指向「${str(args.targetName) || "这一个"}」，卡上换不了，不要说「加错了在卡片上换一下」；不对请人在对话里说是哪一个。`}${miss.length ? "建议卡已给出，留空的人会在卡片上补。" : "建议卡已给出，等人确认。"}不要再调同一个工具，回答里说清楚：确认后才会写入。${只提话}${补话}`,
+      note: `${候.length > 1 ? "找到不止一个，卡上列了几个让人自己挑，不要替人选，也不要再调同一个工具。" : 候.length ? "卡上列了它让人自己点选，不要替人选，也不要再调同一个工具。" : `这张卡只指向「${str(args.targetName) || "这一个"}」，卡上换不了，不要说「加错了在卡片上换一下」；不对请人在对话里说是哪一个。`}${miss.length ? "建议卡已给出，留空的人会在卡片上补。" : "建议卡已给出，等人确认。"}${实情话}不要再调同一个工具，回答里说清楚：确认后才会写入。${只提话}${补话}`,
       ...(挑 ? { 挑: 挑, 候选清单 } : {}),
     },
   };
@@ -205,14 +206,14 @@ const 卡点类型说 = 卡点类型们.filter((t) => t !== "暂无卡点").join
 /** 系统提示、工具返回里最多列几个阻碍原因名（字典一般十几个；列太多占提示长度） */
 export const 原因名列多少 = 40;
 
-export const 项目写工具: Tool[] = [
+export const 项目写工具: Tool[] = ([
   {
     name: "propose_project_node",
     description: `建议把一个项目推到某个进程、或定结局（线索流失 / 丢单 / 成功交付 / 异常状态）、或终止进程。只出建议卡，人确认后才改。\
 目标可以说进程名、出口（如「转商机」「丢单」）、「下一步」或「终止」。线索流失、丢单要写原因；异常状态要给异常类别（不知道就空着，卡上让人选）。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，知道就给，可空", "目标": "进程名 / 出口 / 结局 / 下一步 / 终止", "原因": "流失、丢单原因或异常备注，可空", "异常类别": "定异常状态时的类别，可空", "签约日期": "推进到订单时，人在话里明说了「签约 / 签的 / 签合同」是哪一天才填：写成 YYYY-MM-DD，「昨天、上周五」这类说法按系统提示里的日期对照换成具体日期；交期、到货、预计成交、付款这类别的日期不是签约日期；没说、日期写得不对（如 13 月）、是未来的日子都空着，不要猜、不要凑一个", "reason": "一句话理由"}`,
     async run(a, ctx) {
-      const 目标 = str(a.目标, 20) || str(a.target, 20); // 真模型常把键写成 target，中文键空着才看（同 query.ts 的键别名）
+      const 目标 = str(a.目标, 20);
       if (!目标) return { summary: "没说推到哪", data: { error: "目标 必填：进程名、出口、结局、「下一步」或「终止」" } };
       const 找 = await 找项目(ctx, a);
       if (!找.ok) return { summary: 找.话, data: { error: 找.话 } };
@@ -431,8 +432,7 @@ export const 项目写工具: Tool[] = [
         人们 = 人们.filter((p) => !别线.has(p.customerId));
         if (!人们.length) return { summary: "是别业务线公海客户的联系人，只能看到客户名", data: { error: "是别业务线公海客户的联系人，只能看到客户名" } };
       }
-      const 改 = Array.isArray(a.改) ? (a.改.length ? a.改 : a.changes) : a.改 || a.changes; // 真模型有时把键写成 changes，中文键空着才看
-      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改, reason: a.reason || "-" }, ctx.b);
+      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];
       const 现值of = (p: (typeof 人们)[number]) => Object.fromEntries(改的.map((f) => [f, String(p[f] ?? "")]));
@@ -440,10 +440,10 @@ export const 项目写工具: Tool[] = [
       const 前 = 人们.slice(0, 候选上限);
       if (前.length === 1) {
         const p = 前[0];
-        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
+        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改: a.改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
       }
       return 出卡(ctx, "contact_update", { id: "", name: "" }, {
-        改, reason: a.reason, targetId: "", targetName: "",
+        改: a.改, reason: a.reason, targetId: "", targetName: "",
         候选: 前.map((p): 候选 => ({ id: p.id, 名: p.name, 说明: `${客名(p)}${p.position ? ` · ${p.position}` : ""}`, 补: { customerId: p.customerId, customerName: 客名(p), 现值: 现值of(p) } })),
       });
     },
@@ -475,7 +475,7 @@ export const 项目写工具: Tool[] = [
       });
     },
   },
-];
+] as Tool[]).map(认英文键);
 
 /**
  * 让人挑的候选（T-0668，先筛过权限再进来、截断之前排）：在推的整组排在交付结清的前面，组内最近在跟的在前（按最近在跟排，同 可记沟通项目们）

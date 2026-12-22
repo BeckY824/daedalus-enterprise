@@ -63,12 +63,10 @@ const 规则名of: Partial<Record<开关键, 规则名>> = {
 const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规则改动>> = {
   node_advance: (v) => ({ 节点推进: { 开: v === true } }),
   first_two: (v) => ({ 阶段: { 前两节点要沟通: v === true } }),
-  record_only: (v) => ({ 阶段: { 仅记录用: v === true } }),
   hide_nurture: (v) => ({ 阶段: { 隐藏潜客培育: v === true } }),
   push_perm: (v) => ({ 阶段: { 推进权限: v as NonNullable<NonNullable<规则改动["阶段"]>["推进权限"]> } }),
   hold_cap: (v) => ({ 公海: { 持有上限开: v === true } }),
   node_timeout: (v) => ({ 超时回收: { 开: v === true } }),
-  record_only_recall: (v) => ({ 超时回收: { 仅记录用也回收: v === true } }),
   tri_state: (v) => ({ 三态: { 开: v === true } }),
 };
 
@@ -217,6 +215,11 @@ async function 算撤回(快: 撤回快照): Promise<{ ok: true; 预览: 撤回�
   const 不动: 撤回预览["不动"] = [];
   const 料: [string, boolean | string][] = [];
   for (const x of 快.项) {
+    // 旧快照里可能有后来取消的开关（T-0760「仅记录用」两项）：开关表里没有了，不动
+    if (!x.键.startsWith("cap:") && x.键 !== "node_range" && !开关of[x.键 as 开关键]) {
+      不动.push({ 名: x.名, 原因: "这个选项已经取消" });
+      continue;
+    }
     const 现在 = 现值of(现.值, x.键);
     料.push([x.键, 现在]);
     if (现在 === x.到 && 现在 !== x.从) 还原.push({ 键: x.键, 名: x.名, 现: 现在, 回到: x.从, 级: x.键 === "org_scope" ? "红" : 高危等级(x.键) });

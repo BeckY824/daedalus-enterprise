@@ -67,3 +67,6 @@ tests/scene-packs.test.ts
 tests/settings-search-coverage.test.ts
 tests/ent-settings-global-search.test.ts
 tests/personal-export.test.ts
+tests/file-size-cap.test.ts
+tests/ent-settle-ui-names.test.ts
+tests/ent-settle-base.test.ts

@@ -244,7 +244,6 @@ const 原表: readonly 设置项[] = [
   {"id":"project.limit.person","段":"project","名":"持有上限（按人）","别名":["个人上限","单独上限"],"说明":"给某人单独设上限","类型":"字段","锚":"project.limit.person"},
   {"id":"project.timeout.switch","段":"project","名":"超时回收","别名":["进程时限","超时","回收"],"说明":"开关超时回收","类型":"开关","锚":"project.timeout.switch"},
   {"id":"project.timeout.start","段":"project","名":"超时计时起算日","别名":["起算","计时"],"说明":"从哪天开始算超时","类型":"选项","锚":"project.timeout.start"},
-  {"id":"project.timeout.record_only","段":"project","名":"仅记录用项目也超时回收","别名":["仅记录用"],"说明":"仅记录项目是否超时回收","类型":"开关","锚":"project.timeout.record_only"},
   {"id":"project.timeout.days","段":"project","名":"超时天数","别名":["天数","进程时限"],"说明":"各进程超时天数","类型":"字段","锚":"project.timeout.days"},
   {"id":"project.timeout.warn","段":"project","名":"超时预警天数","别名":["预警","提前提醒"],"说明":"超时前几天提醒","类型":"字段","锚":"project.timeout.warn"},
   {"id":"project.advance.switch","段":"project","名":"节点推进","别名":["进程推进","推进","节点"],"说明":"开关节点推进","类型":"开关","锚":"project.advance.switch"},
@@ -268,7 +267,6 @@ const 原表: readonly 设置项[] = [
   {"id":"project.multi_pool","段":"project","名":"多项目客户的公海走法","别名":["多项目","公海走法"],"说明":"多项目客户怎么进公海","类型":"卡片","锚":"project.multi_pool"},
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},
   {"id":"project.stage.talk","段":"project","名":"前两个进程要沟通","别名":["沟通","必须沟通"],"说明":"前两个进程是否要沟通","类型":"开关","锚":"project.stage.talk"},
-  {"id":"project.stage.record_only","段":"project","名":"仅记录用项目","别名":["仅记录"],"说明":"是否有仅记录用项目","类型":"开关","锚":"project.stage.record_only"},
   {"id":"project.stage.hide_nurture","段":"project","名":"隐藏潜客培育","别名":["潜客培育","线索验证","暂不分配","待认领"],"说明":"潜客培育并入线索验证、不单列","类型":"开关","锚":"project.stage.hide_nurture"},
   {"id":"license.info","段":"license","名":"授权信息","别名":["授权","席位","有效期","版本","功能","试验田"],"说明":"看授权类型、席位、有效期和启用的功能","类型":"卡片","锚":"license.info"},
   {"id":"project.stage.days","段":"project","名":"补全期天数","别名":["补全期"],"说明":"补全期多少天","类型":"字段","锚":"project.stage.days"},
@@ -421,8 +419,8 @@ const 开关对应项: Partial<Record<string, string>> = {
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library",
   recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", stop_clock: "org.switch.stop_clock",
-  node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
-  push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
+  node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",
+  push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",
 };
 const 规则项ids = new Set(规则名们.map((名) => `org.rule.${规则锚后缀(名)}`));

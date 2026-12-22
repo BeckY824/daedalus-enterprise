@@ -340,25 +340,47 @@ export function buildProjectProposal(
 /** 这一步要不要填签约日期：从别的阶段推进到订单（不含定结局）、项目上还没有。和 lib/project/db.ts 改节点里的签约关同一个条件（企业版才有项目这套） */
 export const 要填签约日期 = (从阶段: string | undefined, 到: 位置 | null | undefined, 已有: Date | null | undefined): boolean => !!到 && !到.result && 到.phase === "订单" && !!从阶段 && 从阶段 !== "订单" && !已有;
 
+export type 看情况摆的格 = "签约日期" | "异常类别" | "原因" | "下一步" | "卡点" | "无效原因" | "培育计划";
+/** 卡上那些「看情况才摆」的格，这张卡摆哪几样。界面（ProjectProposalFields）、项目卡缺、回给模型的 卡上实情 都只认这一处 */
+export function 卡上摆(p: 项目卡): ReadonlySet<看情况摆的格> {
+  const 摆 = new Set<看情况摆的格>();
+  if (p.kind === "project_node") {
+    if (p.要签约日期) 摆.add("签约日期");
+    if (p.到?.result === "异常状态") 摆.add("异常类别");
+    if (p.到?.result) 摆.add("原因");
+  }
+  if (p.kind === "project_followup") {
+    // 组员记（11-19 客户答复）下一步归负责人；售后回访（11-25）没有下一步：都不摆
+    if (!p.组员记 && !p.售后回访) 摆.add("下一步");
+    if (p.要卡点) 摆.add("卡点");
+  }
+  if (p.kind === "lead_verify") {
+    if (p.步 === "初判" && p.判 === "无效") 摆.add("无效原因");
+    if (p.判 === "还需培育") 摆.add("培育计划");
+  }
+  return 摆;
+}
+
 /** 还差哪几样（空 = 能确认）。卡片拿它禁确认，落库那一步再兜一次 */
 export function 项目卡缺(p: 项目卡): string[] {
   const miss: string[] = [];
+  const 摆 = 卡上摆(p);
   if (!p.targetId) miss.push("选哪一个");
   if (p.kind === "project_node") {
     if (!p.目标 || !p.到) miss.push("去哪一步");
     if (p.到 && 要写原因(p.到.result) && !p.原因.trim()) miss.push("原因");
-    if (p.到?.result === "异常状态" && !p.异常类别) miss.push("异常类别");
+    if (摆.has("异常类别") && !p.异常类别) miss.push("异常类别");
     // 推进到订单没有签约日期：不填确认按不动（写明差「签约日期」，批量确认同样走这里）
-    if (p.要签约日期 && !p.签约日期) miss.push("签约日期");
+    if (摆.has("签约日期") && !p.签约日期) miss.push("签约日期");
   }
   if (p.kind === "project_followup") {
     // 只有空白 / 零宽字符的同空（同 记沟通卡 add_followup、框上「请填写沟通内容」的 hasVisibleText，11-26）
     if (!hasVisibleText(并进描述(p.content, p.卡点描述))) miss.push("沟通内容");
-    if (!p.组员记 && !p.售后回访 && !p.下一步.trim()) miss.push("下一步计划");
-    if (!p.组员记 && !p.售后回访 && p.要时间 && !p.下一步时间) miss.push("下一步时间");
-    if (p.要卡点 && (!p.卡点类型 || p.卡点类型 === "暂无卡点")) miss.push("卡点类型");
+    if (摆.has("下一步") && !p.下一步.trim()) miss.push("下一步计划");
+    if (摆.has("下一步") && p.要时间 && !p.下一步时间) miss.push("下一步时间");
+    if (摆.has("卡点") && (!p.卡点类型 || p.卡点类型 === "暂无卡点")) miss.push("卡点类型");
     // 11-19：选了卡点类型，阻碍原因必填（落库时 规整发布 再兜一次）；老对话里的卡没有这一格，同样要人补
-    if (p.要卡点 && !清原因们(p.阻碍原因 ?? []).length) miss.push("阻碍原因");
+    if (摆.has("卡点") && !清原因们(p.阻碍原因 ?? []).length) miss.push("阻碍原因");
   }
   // 方案 / 结果只有最后一个完成的人必填（11-01 定稿）；其余人点完成只留处理说明，可空
   if (p.kind === "blocker_resolve" && p.最后一个 !== false) {
@@ -372,8 +394,8 @@ export function 项目卡缺(p: 项目卡): string[] {
   if (p.kind === "lead_verify") {
     if (!p.步) miss.push("验证到哪一步");
     if (!p.判) miss.push("判定");
-    if (p.步 === "初判" && p.判 === "无效" && !p.无效原因) miss.push("无效原因");
-    if (p.判 === "还需培育") {
+    if (摆.has("无效原因") && !p.无效原因) miss.push("无效原因");
+    if (摆.has("培育计划")) {
       if (!p.下一步时间) miss.push("下一步时间");
       if (!p.计划内容) miss.push("计划内容");
     }
@@ -434,6 +456,40 @@ export function 描述项目卡(p: 项目卡, 成了话?: string, 已落库 = fa
     case "customer_delete": return `删除客户「${名(p)}」`;
     case "project_profile": return `AI 建议 · 本人确认：补项目「${名(p)}」的画像（${p.条们.filter((c) => c.勾).map((c) => c.名).join("、") || "…"}）`;
   }
+}
+
+/** 卡里带着值的格：[格名, 值, 归哪个看情况摆的格（没写 = 一直摆着）] */
+function 带值的格(p: 项目卡): [string, string, 看情况摆的格?][] {
+  const 格: [string, string, 看情况摆的格?][] = p.kind === "project_node" ? [["原因", p.原因, "原因"], ["异常类别", p.异常类别, "异常类别"], ["签约日期", p.签约日期 ?? "", "签约日期"]]
+    : p.kind === "project_followup" ? [["下一步计划", p.下一步, "下一步"], ["下一步时间", p.下一步时间, "下一步"], ["影响等级", p.影响等级, "卡点"], ["阻碍原因", (p.阻碍原因 ?? []).join("、"), "卡点"]]
+      : p.kind === "payment_add" ? [["回款时间", p.paidAt]]
+        : p.kind === "lead_verify" ? [["无效原因", p.无效原因, "无效原因"], ["下一步时间", p.下一步时间, "培育计划"], ["计划内容", p.计划内容, "培育计划"], ["说明", p.说明]]
+          : [];
+  return 格.filter(([, v]) => v);
+}
+
+/**
+ * 出完卡回给模型的实情：卡上已经填了什么、还缺什么（项目卡缺 同一份判断）、哪几样这张卡不收（卡上摆 同一份判断，界面也用它）。
+ * 模型原来只拿到「建议卡已给出」，会自己编「把要去的进程、下一步时间补上」。
+ * 有候选的：每个候选的 补 合进卡里再算，候选自带的（如落点）不算缺，只说要挑一个；有的收有的不收，写明选哪个不收
+ */
+export function 卡上实情(p: 项目卡): { 还缺: string[]; 话: string } {
+  const 候 = p.targetId ? [] : p.候选 ?? [];
+  const 卡们 = 候.length ? 候.map((c) => ({ ...p, ...(c.补 ?? {}), targetId: c.id, targetName: c.名 }) as 项目卡) : [p];
+  const 还缺 = [...(候.length ? ["选哪一个"] : []), ...new Set(卡们.flatMap(项目卡缺))];
+  const 填 = [p.kind === "lead_verify" && !p.判 ? `给线索「${名(p)}」做${p.步 || "验证"}` : 描述项目卡(p)];
+  const 不收 = new Map<string, Set<string>>();
+  for (const [格名, 值, 归] of 带值的格(p)) {
+    const 不摆 = 归 ? 卡们.filter((k) => !卡上摆(k).has(归)) : [];
+    if (!不摆.length) { 填.push(`${格名} ${值}`); continue; }
+    if (p.kind === "lead_verify" && !p.判) continue; // 判定还没选：选了才知道摆不摆，既不说已填好也不说不收
+    const 头 = 不摆.length === 卡们.length ? "" : `选${不摆.map((k) => `「${k.targetName}」`).join("、")}的话`;
+    不收.set(头, (不收.get(头) ?? new Set()).add(归 === "下一步" ? "下一步" : 格名));
+  }
+  const 不收话 = [...不收].map(([头, 格们]) => `${头}这张卡不收${[...格们].join("、")}（卡上没有这一格），回答里照实告诉员工，不要说已填好。`).join("");
+  // 卡只管自己的格：项目资料差不差必填，点确认时服务端才核；不写明的话模型会说「不用再补」，一确认就被拒
+  const 核必填话 = p.kind === "project_node" || p.kind === "lead_verify" ? "项目资料里这一步的必填填没填齐，这里没核：回答里要说「点确认时会核对必填，没填齐会列出来」，不要说「不用再补」「都齐了」。" : "";
+  return { 还缺, 话: `卡上已填好：${填.join("；")}。还缺：${还缺.join("、") || "无"}。${不收话}${还缺.length ? "回答里说还差什么只能说这几样。" : "回答里不要说卡上还要补什么。"}${核必填话}` };
 }
 
 /**

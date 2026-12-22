@@ -10,7 +10,9 @@
  *   --switches <快照文件>   （T-0607）快照 = `python3 …/c2q.py switches > 快照.txt`（只读 c2）。把快照里值为 true / false 的开关
  *       各量两遍：「现值」（按 c2 现值写进本机压测库）和「全关」（同批键全 false），每遍重启服务（设置有进程内缓存），输出两组 p50 / p95 对照。
  *       只写 <输出目录>/crm.db，不碰 c2 / 3703 / 3708。--dry：只解析快照、打印两组将写的值，不建库不构建
- *   GATE=1 …   任何一页 p95 ≥ --limit（默认 200 ms）或有请求出错就以 1 退出
+ *   GATE=1 …   任何一页 p95 ≥ 有效线（= --limit × 机器系数，默认线 200 ms）或有请求出错就以 1 退出。
+ *               机器系数（T-0726）：CI 机忽快忽慢，慢机把没变的代码判红；系数 = min(纯 CPU 探针 / 快机基准, 单人基线中位数 / 快机基准, 上限 1.5)，不小于 1，
+ *               基准在 scripts/perf/machine-ref.json，算法与「真回归仍红」的理由见 scripts/perf/gate-line.mjs 头注；基准没填 = 只记录探针、线不动
  *   --first-js  再量登录 / 首页 / 客户列表的首屏 JS（HTML 里全部 script 逐个 gzip -6 求和，10-28 P4 的量法），
  *               超 first-js-baseline.json 的上限、或比里面的基线涨 > 10% 也算红。CI 速度闸门用（10-29，测试规划 S12）
  *   --rounds 3  压测那步连压 3 轮（同一个服务、每轮 --duration 秒），每页取 3 轮 p95 的中位数再和 --limit 比；出错数照全部轮加总。
@@ -38,6 +40,7 @@ import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { 解析快照, 两组, 写入开关 } from "./switches-snapshot.mjs";
 import zlib from "node:zlib";
+import { 机器探针, 单人中位, 机器系数, 有效线, 超线清单 } from "./gate-line.mjs";
 
 const 仓库 = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(path.join(仓库, "package.json"));
@@ -160,6 +163,7 @@ const 页面4 = [
   { 名: "复盘沟通", 路径: () => "/overview?tab=talk" },
 ];
 const 方式 = ["HTML", "RSC"];
+const 机器基准 = JSON.parse(fs.readFileSync(path.join(仓库, "scripts/perf/machine-ref.json"), "utf8"));
 
 async function 开(u, 页, 法) {
   const p = 页.路径(u);
@@ -209,6 +213,9 @@ async function 量一轮() {
       结果.firstJs[名] = { kb, scripts: 脚本.length, baseKB, maxKB, limitKB: 线, pass: r.status === 200 && 脚本.length > 0 && kb <= 线 };
     }
   }
+
+  /* 机器探针（T-0726）：热身完、压测前量一次（服务已起、没有请求，只测这台机器当时的 CPU 速度；不跑任何业务代码） */
+  结果.probeMs = [机器探针()];
 
   /* ---------- 4. 单人基线 ---------- */
   const 销售 = 名单.find((u) => u.role === "SALES");
@@ -313,7 +320,7 @@ async function 量一轮() {
   结果.load.rps = +(样本.length / (时长 / 1000) / 轮数).toFixed(1);
   结果.serverRssMB = { max: 内存.length ? Math.round(Math.max(...内存)) : null, last: 内存.length ? Math.round(内存.at(-1)) : null };
   结果.errorsSample = 样本.filter((x) => !x.ok).slice(0, 10).map((x) => `${x.页} ${x.法} ${x.role} → ${x.status}`);
-
+  结果.probeMs.push(机器探针()); // 压完再量一次，两次取小（偏保守）
 
   return 结果;
 }
@@ -330,7 +337,11 @@ Object.assign(结果, 各组[0]);
 结果.seed = 种子;
 if (开关快照) 结果.switches = 各组.map((g) => ({ 名: g.名, single: g.single, load: g.load, serverRssMB: g.serverRssMB }));
 
-const 超 = Object.entries(结果.load.pages).filter(([, v]) => v.p95 != null && v.p95 >= 门槛).map(([k, v]) => `${k} p95 ${v.p95} ms`);
+结果.machine = 机器系数({ 探针: 结果.probeMs, 单人: 单人中位(结果.single), 基准: 机器基准 });
+const 有效门槛 = 有效线(门槛, 结果.machine.factor);
+结果.limitMs = 门槛;
+结果.effectiveLimitMs = 有效门槛;
+const 超 = 超线清单(结果.load.pages, 有效门槛);
 const 包超 = Object.entries(结果.firstJs ?? {}).filter(([, v]) => !v.pass).map(([k, v]) => `${k} 首屏 JS ${v.kb} KB（线 ${v.limitKB}）`);
 超.push(...包超);
 // 四页：只报不拦时，超线和出错只写进 over4 和报告，不进 超、不改 pass
@@ -350,7 +361,9 @@ const md = [
   "",
   `${结果.at}，${结果.platform}，Node ${结果.node}。数据：${种子.extra ? "原来那些 + 加的一组（逾期跟进计划，--extra）" : "原来那些（不带 --extra）"}${种子.plans ? `，跟进计划 ${种子.plans} 条` : ""}。库 ${结果.dbMB} MB；压测 ${时长 / 1000} 秒${轮数 > 1 ? ` × ${轮数} 轮` : ""}，${结果.load.rps} 次/秒；服务端内存峰值 ${结果.serverRssMB.max} MB。`,
   "",
-  `**裁判：各页 p95${轮数 > 1 ? `（${轮数} 轮取中位）` : ""} < ${门槛} ms 且没有出错 → ${结果.pass ? "绿" : "红"}**${超.length ? `（超了：${超.join("；")}）` : ""}${结果.load.all.errors ? `（出错 ${结果.load.all.errors} 次：${结果.errorsSample.join("；")}）` : ""}`,
+  `**裁判：各页 p95${轮数 > 1 ? `（${轮数} 轮取中位）` : ""} < ${有效门槛} ms 且没有出错 → ${结果.pass ? "绿" : "红"}**${超.length ? `（超了：${超.join("；")}）` : ""}${结果.load.all.errors ? `（出错 ${结果.load.all.errors} 次：${结果.errorsSample.join("；")}）` : ""}`,
+  "",
+  `机器系数：**${结果.machine.factor}**（线 ${门槛} → 有效线 ${有效门槛} ms）。探针 ${结果.machine.probeMs ?? "-"} ms（两次取小；快机基准 ${机器基准.probeRefMs || "未填"}）→ ${结果.machine.probeFactor}；单人基线中位 ${结果.machine.singleMs ?? "-"} ms（快机基准 ${机器基准.singleRefMs || "未填"}）→ ${结果.machine.singleFactor}；上限 ${结果.machine.maxFactor}。${结果.machine.note}`,
   "",
   `## 30 人同时用（ms，响应体读完为止${轮数 > 1 ? `；次数、出错是 ${轮数} 轮加总，p50 / p95 / p99 是各轮中位数` : ""}）`,
   "",

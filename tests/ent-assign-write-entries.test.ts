@@ -324,6 +324,58 @@ describe("导入", () => {
     expect(await 按名("领走客户")).toBe("公海捞取");
   });
 
+  describe("T-0710：撤回 / 恢复写回前归一成五值", () => {
+    const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人", "分配方式", "备注"];
+    const 行 = (方式: string, 备注: string) => 表("客户.xlsx", "customer", 头, [["C1", "归一客户", "13800000081", "张伟", 方式, 备注]]);
+    const 客 = () => raw.customer.findFirstOrThrow({ where: { name: "归一客户" } });
+    const 改导入记录 = async (批: string, 格: "before" | "written", 值: string) => {
+      const r = await raw.entImportRow.findFirstOrThrow({ where: { batchId: 批, entity: "customer" } });
+      await raw.entImportRow.update({ where: { id: r.id }, data: { [格]: JSON.stringify({ ...JSON.parse(r[格] as string), assignWay: 值 }) } });
+    };
+    it("改过的：导入前是旧值「自持」，撤回写成个人自持；恢复回导入后的值，再撤一次也撤得动", async () => {
+      await 导([行("指定分配", "旧备注")]);
+      const 批 = await 导([行("暂不分配", "新备注")]);
+      await 改导入记录(批, "before", "自持");
+      expect(await 撤回一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      expect(await 客()).toMatchObject({ assignWay: "个人自持", remark: "旧备注" });
+      expect(await 恢复一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      expect(await 客()).toMatchObject({ assignWay: "暂不分配", remark: "新备注" });
+      expect(await 撤回一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      expect((await 客()).assignWay).toBe("个人自持");
+    });
+    it("改过的：归不进五种的留现值、记进「留下」，同一行别的格照撤", async () => {
+      await 导([行("指定分配", "旧备注")]);
+      const 批 = await 导([行("暂不分配", "新备注")]);
+      await 改导入记录(批, "before", "乱写");
+      expect(await 撤回一批(批, 我)).toMatchObject({ 完了: true, 留下数: 1 });
+      expect(await 客()).toMatchObject({ assignWay: "暂不分配", remark: "旧备注" });
+    });
+    it("恢复：导入记录里是旧值也归一", async () => {
+      await 导([行("指定分配", "旧备注")]);
+      const 批 = await 导([行("暂不分配", "新备注")]);
+      expect(await 撤回一批(批, 我)).toMatchObject({ 留下数: 0 });
+      await 改导入记录(批, "written", "非自持");
+      expect(await 恢复一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      expect((await 客()).assignWay).toBe("指定分配");
+    });
+    it("建回客户：快照里的旧值归一后再建、之后还能再撤；归不进的留空并记进「留下」", async () => {
+      const 改快照 = async (批: string, 值: string) => {
+        const t = await raw.entTrash.findFirstOrThrow({ where: { batchId: 批, entity: "customer", restoredAt: null } });
+        await raw.entTrash.update({ where: { id: t.id }, data: { data: JSON.stringify({ ...JSON.parse(t.data), assignWay: 值 }) } });
+      };
+      const 批 = await 导([行("指定分配", "备注")]);
+      expect(await 撤回一批(批, 我)).toMatchObject({ 留下数: 0 });
+      await 改快照(批, "公海领取");
+      await 改导入记录(批, "written", "公海领取");
+      expect(await 恢复一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      expect((await 客()).assignWay).toBe("公海捞取");
+      expect(await 撤回一批(批, 我)).toMatchObject({ 完了: true, 留下数: 0 });
+      await 改快照(批, "乱写");
+      expect(await 恢复一批(批, 我)).toMatchObject({ 完了: true, 留下数: 1 });
+      expect((await 客()).assignWay).toBeNull();
+    });
+  });
+
   it("撤回只导项目的那一批：客户按剩下的项目重算；恢复回来再重算", async () => {
     const 头 = ["记录ID", "客户名称", "手机号码", "客户负责人"];
     await 导([表("客户.xlsx", "customer", 头, [["C1", "撤回客户甲", "13800000011", "张伟"]])]);

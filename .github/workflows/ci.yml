@@ -372,6 +372,9 @@ jobs:
   # 11-01 起每轮连压 3 次、各页取 3 次 p95 的中位数再比 300 ms：CI 机时快时慢，同一个提交重跑过一绿一红
   # 11-17：A、B 两轮原来串在一个 job 里共 11 分钟，拆成两片并行；B 片自己造库（--prepare-only）、org-seed 后再压。
   # 12-15：A、B 拆成独立 job（perf / perf-b），B 红了起 perf-b-retry 换新机器重测，E2E 聚合认这三个；job 名仍以「速度闸门」开头（merge-now.sh 按前缀认）
+  # 12-21（T-0726）：ubuntu-latest 忽快忽慢，同一份代码慢机上各页 p95 比快机高 1.4–1.8 倍，固定线 400 把没变的代码判红（第一台红 → 重测又抽到慢机 → 整条红，只能人工 rerun）。
+  #   enterprise-p95.mjs 现在按「机器系数」放宽线：系数 = min(纯 CPU 探针系数, 单人基线系数, 1.5)，不小于 1，基准在 scripts/perf/machine-ref.json；
+  #   业务代码变慢探针不动、系数就是 1，线不放宽，真回归照红。算法、回放数据与自测见 scripts/perf/gate-line.mjs 头注和 tests/perf-gate-line.test.ts。Summary 里「机器系数」那一行写着本轮用了多少
   perf:
     name: 速度闸门 A
     # 12-09：公开仓库的 ubuntu-latest 是 16GB，Node 默认堆约 4GB，next build / tsc 在 TypeScript 阶段 heap out of memory（#663 #669 #654 同时红）；Playwright webServer 的 next build 继承本 job 的环境变量
@@ -462,7 +465,8 @@ jobs:
           if [ $rc -ne 0 ]; then
             echo "red=true" >> "$GITHUB_OUTPUT"
             base=$(awk '/^## 单人基线/{f=1;next} f && /^\|/{n++; if(n==3){print;exit}}' /tmp/perf/result.md 2>/dev/null | cut -c1-120)
-            echo "::warning::速度闸门 B 第一台红（rc=${rc}），换新机器重测。第一台慢，单人基线首行：${base:-无}"
+            mach=$(grep -m1 '^机器系数' /tmp/perf/result.md 2>/dev/null | cut -c1-200)
+            echo "::warning::速度闸门 B 第一台红（rc=${rc}），换新机器重测。第一台慢，单人基线首行：${base:-无}；${mach:-机器系数行缺}"
             { echo "### B 第一台红（rc=${rc}）：第一台慢，单人基线首行 ${base:-无}"; echo "已起「速度闸门 B 重测」，新机器同一提交再压一整轮，以它的结论为准。下面是第一台的表。"; echo; } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "red=false" >> "$GITHUB_OUTPUT"
