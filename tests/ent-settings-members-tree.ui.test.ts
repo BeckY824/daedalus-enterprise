@@ -152,6 +152,64 @@ describe("批量条", () => {
   });
 });
 
+/** T-0427：批量开关接收设置。先预览再确认；长名字、多人时弹层不横滚 */
+describe("批量改接收设置", () => {
+  const 长名 = "名字特别特别长的销售同事甲乙丙丁戊己庚辛壬癸（外贸一组兼内贸二组临时支援）";
+  for (const w of [1280, 390]) {
+    it(`${w} 宽：选「关闭接收新线索」→ 先说后果（几个人、没人能接、跳过谁）→ 确定才写；页面、弹层不横滚`, async () => {
+      const { page, errors } = await 开(w);
+      try {
+        await page.evaluate((长名) => {
+          (window as unknown as { __act: (n: string) => unknown }).__act = (n) => n === "预览批量改接收"
+            ? { ok: true, 要改: ["销售甲", 长名], 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }], 没人接: ["内贸"], 仍暂停: [], 停表: false, 周末计时: false }
+            : n === "批量改接收" ? { ok: true, 改了: 2, 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }] } : { ok: true };
+        }, 长名);
+        await page.locator(".member-table thead input[type=checkbox]").check(); // 全选
+        await page.getByTestId("member-batch").waitFor();
+        await page.locator('[data-set-id="member.batch.receive"]').first().click();
+        const 首项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").first();
+        await 首项.waitFor();
+        const 层 = await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").boundingBox();
+        expect(层!.x, "下拉左边在视口内").toBeGreaterThanOrEqual(0);
+        expect(层!.x + 层!.width, "下拉右边在视口内").toBeLessThanOrEqual(w);
+        await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option", { hasText: "关闭「接收新线索」" }).click();
+        const 是 = page.getByRole("button", { name: "确定关闭" });
+        await 是.waitFor();
+        await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"), undefined, { timeout: 3000 }); // 下拉收起，不压在后果框上
+        const 名们 = (await 调用们(page)).map(([n]) => n);
+        expect(名们, "没点确定不写").not.toContain("批量改接收");
+        const t = await page.locator(".ant-modal").innerText();
+        for (const 句 of ["给 2 人关闭「接收新线索」", "关掉后内贸没有销售能接新线索", "新线索不再分给他们", "手上已有的不动", "不能新建自己名下的客户", 长名, "跳过", "老板（自己的请到"]) expect(t).toContain(句);
+        const 宽 = await page.evaluate(() => { const m = document.querySelector(".ant-modal") as HTMLElement; const r = m.getBoundingClientRect(); return { 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 框: m.scrollWidth - m.clientWidth, 左: r.left, 右: r.right }; });
+        expect(宽.页).toBeLessThanOrEqual(0);
+        expect(宽.框).toBeLessThanOrEqual(0);
+        expect(宽.左).toBeGreaterThanOrEqual(0);
+        expect(宽.右).toBeLessThanOrEqual(w);
+        if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/recv-batch-${w}.png`, animations: "disabled" });
+        await 是.click();
+        await page.locator('.set-note[data-tone="提醒"]').waitFor();
+        expect(await page.locator('.set-note[data-tone="提醒"]').innerText()).toMatch(/2 人；跳过 1 人：老板/);
+        const 写 = (await 调用们(page)).filter(([n]) => n === "批量改接收");
+        expect(写.length).toBe(1);
+        expect((写[0]![1] as unknown[]).slice(1)).toEqual(["接收", false]);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    });
+  }
+  it("预览说一个都不用改：就地说原因，不弹框、不写", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览批量改接收" ? { ok: true, 要改: [], 跳过: [{ name: "销售甲", 因: "本来就是开着的" }], 没人接: [], 仍暂停: [], 停表: false, 周末计时: false } : { ok: true }); });
+      await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("input[type=checkbox]").check();
+      await 选项(page, "member.batch.receive", "打开「周末、节假日也接收」");
+      await page.locator('.set-note[data-tone="提醒"]').waitFor();
+      expect(await page.locator('.set-note[data-tone="提醒"]').innerText()).toContain("销售甲（本来就是开着的）");
+      expect((await 调用们(page)).map(([n]) => n)).not.toContain("批量改接收");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+});
+
 describe("批量里改到自己", () => {
   it("服务端要确认的单独写「改自己的请在抽屉里改」，不混进没改成", async () => {
     const { page, errors } = await 开();

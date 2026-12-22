@@ -11,7 +11,7 @@
  * 计时侧 下一步时刻 回旧算法（reply-overdue.ts 的 不执行 / 顺延到可执行），分配侧不加新检查。
  * 开着时「能不能接收」只走本文件的新判断（停表不接收原因 / 停表不接收名单），替换旧判断、不叠加（225）。
  * 每次改设置同一事务追加一行「接收设置版本」（stop-clock-version.ts），钟按时刻分段取版本（读停表版本）。
- * 权限：只许本人改自己的（E-1141 第 3 条），系统管理员也不能改别人的。
+ * 权限：这里的都只许本人改自己的（E-1141 第 3 条）；系统管理员替人改只有批量开关一个口（receive-batch.ts，T-0427）。
  */
 import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -97,7 +97,7 @@ export async function 读停表上下文(userId: string): Promise<停表上下�
   return { 设置: 认停表设置(表[userId]), 请假: 请假.get(userId) ?? [], 日例外: 例外, 日历: 真日历() };
 }
 
-/** 权限：只许本人改自己的（E-1141 第 3 条）；系统管理员也不能改别人的 */
+/** 权限：只许本人改自己的（E-1141 第 3 条）；系统管理员的批量开关走 receive-batch.ts，不经这里 */
 export const 能改停表 = (操作人id: string, 目标id: string): boolean => 操作人id === 目标id;
 
 export type 停表改 = Partial<{ 接收: boolean; 夜间: boolean; 周末: boolean; 节假日: boolean; 请假: boolean }>;

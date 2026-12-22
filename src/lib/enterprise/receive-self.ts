@@ -73,29 +73,31 @@ export async function 记翻开(tx: Parameters<Parameters<typeof 查完再写>[0
   }
 }
 
-/** 本人存自己的两个开关（调用方保证 userId 就是登录人）。只动这一格，其余人的原样写回 */
+/** 事务里写一个人的开关：本人存（存本人接收）和系统管理员批量改（receive-batch.ts）共用，只动这一格、其余人原样写回；同一事务记翻开时刻、追加版本 */
+export async function 写一人接收(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 新: Partial<本人接收设置>, 现在: Date): Promise<本人接收设置> {
+  const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
+  let 表: Record<string, unknown> = {};
+  try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+  const 前 = await (await import("./stop-clock-version")).取快照(tx, userId); // 写之前先取改前快照（226 复审：首次改设置不倒改历史）
+  const 旧 = 认一人(表[userId]);
+  const 合: 本人接收设置 = {
+    接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
+    周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
+  };
+  // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
+  // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
+  const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
+  const { 批次: _批次, ...余 } = 认表(表[userId]); // 默认翻开那批的标记：一存就没了（ent-receive-default-on）
+  表[userId] = { ...余, ...合, ...同步 };
+  const value = JSON.stringify(表);
+  await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
+  await 记翻开(tx, userId, 旧, 合, 现在);
+  await (await import("./stop-clock-version")).追加版本(tx, userId, 现在, 前); // 225：同一事务追加一份接收设置版本
+  return 合;
+}
+/** 本人存自己的两个开关（调用方保证 userId 就是登录人） */
 export async function 存本人接收(userId: string, 新: Partial<本人接收设置>, 现在: Date = 接收现在()): Promise<本人接收设置> {
-  const 出 = await 查完再写(async (tx) => {
-    const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
-    let 表: Record<string, unknown> = {};
-    try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
-    const 前 = await (await import("./stop-clock-version")).取快照(tx, userId); // 写之前先取改前快照（226 复审：首次改设置不倒改历史）
-    const 旧 = 认一人(表[userId]);
-    const 合: 本人接收设置 = {
-      接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
-      周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
-    };
-    // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
-    // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
-    const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
-    const { 批次: _批次, ...余 } = 认表(表[userId]); // 默认翻开那批的标记：本人一存就没了（ent-receive-default-on）
-    表[userId] = { ...余, ...合, ...同步 };
-    const value = JSON.stringify(表);
-    await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
-    await 记翻开(tx, userId, 旧, 合, 现在);
-    await (await import("./stop-clock-version")).追加版本(tx, userId, 现在, 前); // 225：同一事务追加一份接收设置版本
-    return 合;
-  });
+  const 出 = await 查完再写((tx) => 写一人接收(tx, userId, 新, 现在));
   invalidateSettingsCache();
   return 出;
 }
