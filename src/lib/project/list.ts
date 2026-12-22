@@ -1175,10 +1175,10 @@ export async function 列表里的项目(me: { id: string; role?: string }, 候�
 /**
  * 渠道页「另 M 条在公海」（11-11）：一批候选项目里，在公海、并且会出现在公海页「渠道名单」里的那些（P-看-03 公海只在公海页出现，不放进项目列表）。
  * 和项目列表按渠道筛同一条归属规则：项目自己选了来源的照算；没选、跟客户来源算的，客户要露（露客户条件；公海里的项目只认客户看不看得到）。
- * 公海按业务线开着、限线的人：别线的不算（非别线公海项目条件）。可见范围（含原负责人回避）由限定层管，这里不另放宽。公海页渠道名单（unified-pool-db.ts 读公海页 的 名单）用同一句，条数对得上
+ * 公海按业务线开着、限线的人：别线的不算（非别线公海项目条件）。可见范围（含原负责人回避）由限定层管，这里不另放宽。公海页渠道名单（unified-pool-db.ts 读公海页 的 名单）用同一句，条数对得上。不按线：调用方自己在客户上加按线条件（公海名单客户条件）
  */
-export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput): Promise<Prisma.ProjectWhereInput> {
-  const [露, 非别] = await Promise.all([露客户条件(me), 非别线公海项目条件(me)]);
+export async function 公海名单条件(me: { id: string }, 候选: Prisma.ProjectWhereInput, 不按线 = false): Promise<Prisma.ProjectWhereInput> {
+  const [露, 非别] = await Promise.all([露客户条件(me), 不按线 ? null : 非别线公海项目条件(me)]);
   return { AND: [候选, { ...项目在公海 }, ...(露 ? [{ OR: [{ channelId: { not: null } }, 露] }] : []), ...(非别 ? [非别] : [])] };
 }
 

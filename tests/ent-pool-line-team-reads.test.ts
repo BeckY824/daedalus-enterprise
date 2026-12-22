@@ -183,6 +183,7 @@ describe("AI 盯盘 team：说明和总数", () => {
   it("开：限线的人问 team，总数不含别线那条计划，说明写清；问自己的、照旧的人、开关关着不带这句", async () => {
     const 开着 = await 问(内管, "team");
     expect(开着.说明).toContain(话);
+    expect(开着.说明).toContain("沉睡客户只给客户名");
     expect((await 问(内管, "mine")).说明).toBeUndefined();
     for (const id of [老板, 线老板, 无线管]) expect((await 问(id, "team")).说明, id).toBeUndefined();
     // 那位别线客户久没跟进：计划不在内，但作为沉睡客户仍占一行、只给客户名，总数含它

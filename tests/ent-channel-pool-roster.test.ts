@@ -25,8 +25,10 @@ import { 读渠道统计 } from "@/lib/enterprise/channel-stats-db";
 import { 总线索只计数, 总线索只计数话, 漏斗公海链接, 漏斗链接, 名单链接, 公海名单链接, 数字链接, 名单段, 名单键们, 不点开键, type 名单键 } from "@/lib/enterprise/channel-stats";
 import { 公海名单候选, 读项目列表 } from "@/lib/project/list";
 import { 读公海页 } from "@/lib/enterprise/unified-pool-db";
+import { 项目现在 } from "@/app/(app)/overview/project-stats";
 import { 读看板底数 } from "@/lib/enterprise/channel-dash-db";
 import { 算看板, 看板时段, 榜链接, 自定义, type 档 } from "@/lib/enterprise/channel-dash";
+import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 历史分析来源, 仅记录用来源, 补建批次 } from "@/lib/project/system-created";
 import { 设待认领起点 } from "@/lib/project/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
@@ -213,6 +215,47 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     await 开关(false);
     expect(await 数(内管, 客户公海)).toEqual({ M: 2, 页: 2 });
     expect(await 数(内管, 项目公海)).toEqual({ M: 5, 页: 5 });
+  });
+
+  it("公海按业务线开着：数据页「公海里还有 N 个」= 点进去 /pool?open=1 的总数；没设线、系统管理员、开关关着不变", async () => {
+    const 建人 = async (email: string, bizRole: string, line: string | null): Promise<人> => {
+      const id = (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: id, bizRole, line } });
+      return { id, name: email, role: "SALES" };
+    };
+    const 内管 = await 建人("nei", "sales_mgr", "内贸"), 外管 = await 建人("wai", "sales_mgr", "外贸"), 无线管 = await 建人("wu", "sales_mgr", null);
+    let 号 = 0;
+    const 建 = async (name: string, 客户线: string, 客户进公海: boolean, 项目线: string | null, 另: Record<string, unknown> = {}) => {
+      const c = (await prisma.customer.create({ data: { name: `${name}客户`, phone: `1370000100${++号}`, salesOwnerId: 销售乙.id, bizLine: 客户线, channelId: 全公海 } })).id;
+      if (客户进公海) await prisma.customerPool.create({ data: { customerId: c } });
+      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: new Date(), channelId: 全公海, bizLine: 项目线, ...另 } })).id;
+    };
+    const 开关 = async (on: boolean) => { await setSetting("enterprise.pool_by_line.on", on); invalidateSettingsCache(); 忘掉企业版范围(); };
+    const 数 = async (谁: 人) => {
+      设(谁);
+      return { N: (await 以谁的身份(谁.id, () => 统计按未收窄范围算(() => 项目现在("CNY", undefined, null, 谁)))).公海, 页: (await 公海页(谁, "/pool?open=1")).总数 };
+    };
+    await 开关(true);
+    const 底 = { 内: await 数(内管), 外: await 数(外管), 无: (await 数(无线管)).N, 板: (await 数(老板)).N };
+    await 建("本线", "内贸", true, null);
+    await 建("别线", "外贸", true, null);
+    await 建("别线已结束", "外贸", true, null, { result: "线索流失" });
+    await 建("项目本线", "外贸", false, "内贸");
+    await 建("项目别线", "内贸", false, "外贸");
+    await prisma.projectMember.create({ data: { projectId: await 建("项目别线组员", "外贸", false, "外贸"), userId: 内管.id, inviteStatus: "JOINED" } });
+    // 新加 5 个没结局的：内贸看 本线 / 项目本线 / 自己是组员的；外贸看 别线 / 项目别线 / 项目别线组员
+    const 内 = await 数(内管), 外 = await 数(外管);
+    expect.soft(内.页 - 底.内.页).toBe(3);
+    expect.soft(外.页 - 底.外.页).toBe(3);
+    expect.soft(内.N, "内贸 N = 落地页总数").toBe(内.页);
+    expect.soft(外.N, "外贸 N = 落地页总数").toBe(外.页);
+    const 开着 = { 无: (await 数(无线管)).N, 板: (await 数(老板)).N };
+    expect(开着).toEqual({ 无: 底.无 + 5, 板: 底.板 + 5 });
+    // 只看某人时公海照旧不数
+    expect((await 以谁的身份(内管.id, () => 项目现在("CNY", 销售乙.id, null, 内管))).公海).toBe(0);
+    await 开关(false);
+    expect({ 无: (await 数(无线管)).N, 板: (await 数(老板)).N }).toEqual(开着);
+    expect((await 数(内管)).N).toBe(开着.板);
   });
 
   it("名单段、公海名单链接", () => {
