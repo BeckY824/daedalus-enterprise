@@ -37,7 +37,7 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记已判负责人, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
@@ -79,7 +79,7 @@ import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 分给你通知, 项目分给你通知, 验证待办通知, 邀请通知, 入组申请通知, 入组申请结果通知, 转项目通知, 卡点发布通知, 项目被删通知, 项目放回公海通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
@@ -277,8 +277,10 @@ export async function 建档向导(输入: 建档向导输入) {
     }
     // 12-13 审后：自动分配、客户标签是「暂不分配」或没标、人没手选分配方向 = 项目线由地址自动定的，只判客户线（客户线是暂不分配 = 不拦），不拿自动定的线拦；明确选了线（客户标签、手选方向）照旧拦
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能新建别线的客户 / 项目（客户线、项目线都判；没选线时自动带的线也是判的这一个值）
+    // 市场成员这次会分出去的（自动分配、指定给别人、指定时间）放行，会留在自己名下的拒（E-1535）
+    const 分出去 = 会分出去({ 分配方式: 分配?.i, 负责人: 定时?.接手人 ?? 好.项目.ownerId, 我: me.id });
     {
-      const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户")) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目") : null);
+      const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户", { 分出去 })) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目", { 分出去 }) : null);
       if (别线) return { ok: false as const, error: 别线 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
@@ -378,6 +380,7 @@ export async function 建档向导(输入: 建档向导输入) {
       await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
       await 跟着项目重算(tx, 状态开, [customerId]);
     }));
+    if (分出去) 记会分出去(接着);
     记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
@@ -528,7 +531,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     if (渠道不行) return { ok: false as const, error: 渠道不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 渠道不行 };
   }
   // 1212A-70（E-1246-回）：只建客户也不能建别线的客户（客户业务线 = 这一页选的）
-  { const 别线 = await 新建别线问题(me.id, 客户.企业资料?.bizLine, "客户"); if (别线) return { ok: false as const, error: 别线 }; }
+  { const 别线 = await 新建别线问题(me.id, 客户.企业资料?.bizLine, "客户", { 分出去: 会分出去({ 分配方式: 客户.项目分配?.分配方式, 负责人: 客户.salesOwnerId, 我: me.id }) }); if (别线) return { ok: false as const, error: 别线 }; }
   // 绕过口：开关开着的市场成员（项目模式下）没选项目分配方式就交上来 = 没判，直接拒（同 saveCustomer 新建口）
   if (企 && (await 开着()) && !(客户.项目分配 && typeof 客户.项目分配 === "object")) {
     const 要判 = await 市场判定闸(me, undefined, { 分配方式: -1, 下一步已填: false });
