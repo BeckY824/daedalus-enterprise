@@ -169,7 +169,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
                     {b.状态 !== "撤回了" && (
                       <div className="recon-acts">
                         {未写 && <Button size="small" type="primary" disabled={忙 || b.在动} onClick={() => void 做(() => 写(b.id))}>接着写</Button>}
-                        {b.状态 === "写完了" && b.没写步 > 0 && <Button size="small" disabled={忙} onClick={() => void 做(() => 写(b.id))}>看没写成的</Button>}
+                        {b.状态 === "写完了" && <Button size="small" disabled={忙} onClick={() => void 做(() => 写(b.id))}>{b.没写步 > 0 ? "看没写成的" : "看结果"}</Button>}
                         <Button size="small" danger disabled={忙 || b.在动 || !!b.不能撤} onClick={() => { set撤谁(b.id); set原因(""); }}>{撤中 ? "接着撤" : "撤回"}</Button>
                         {b.不能撤 && <span className="recon-note">{b.不能撤}</span>}
                       </div>
@@ -186,7 +186,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
                 );
               })}
             </ul>
-            {还有更早 && <p className="recon-note">这里只列最近写完的。更早的要撤回，请找系统管理员。</p>}
+            {还有更早 && <p className="recon-note">这里只列最近写完的。更早的在页面上撤不了，要由系统管理员在服务器上撤。</p>}
           </>
         )}
         {步.在 === "预览" && <ReconPreview 看={步.看} />}

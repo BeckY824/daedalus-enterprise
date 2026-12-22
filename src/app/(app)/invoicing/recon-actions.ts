@@ -7,7 +7,7 @@ import { 写核对批次, 撤核对批次, type 写结果, type 撤结果 } from
 const 一段毫秒 = 8_000;
 const 没做完 = (e: unknown): { ok: false; error: string } => {
   console.error("开票页核对表分段写 / 撤出错", (e as { code?: string }).code ?? (e as Error).name);
-  return { ok: false, error: "中途停下了，已经做的都记着，请稍后点继续" };
+  return { ok: false, error: "中途停下了，已经做的都记着，请稍后点「接着写」或「接着撤」" };
 };
 
 export async function 写核对表一段(批次Id: string): Promise<写结果> {

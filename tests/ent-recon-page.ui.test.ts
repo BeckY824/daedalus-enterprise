@@ -120,9 +120,18 @@ it("还有更早写完的：列表底下说找系统管理员；没有不说", a
     const { page } = await 打开(1280, { 批次: [{ ...批, 状态: "写完了" }], 早 });
     await page.getByRole("button", { name: "导入核对表" }).click();
     await page.locator("[data-batch=b1]").waitFor();
-    expect(await page.getByText("更早的要撤回，请找系统管理员").count()).toBe(早 ? 1 : 0);
+    expect(await page.getByText("更早的在页面上撤不了，要由系统管理员在服务器上撤").count()).toBe(早 ? 1 : 0);
     await page.close();
   }
+});
+
+it("写完后断了再进来：没有没写成的步，也能点「看结果」看到还有格没写", async () => {
+  const { page } = await 打开(1280, { 批次: [{ ...批, 状态: "写完了", 走到: 4, 写成步: 4 }], 果: { 写: [写果(true)] } });
+  await page.getByRole("button", { name: "导入核对表" }).click();
+  await page.locator("[data-batch=b1]").getByRole("button", { name: "看结果" }).click();
+  await page.getByText("写完了：").waitFor();
+  expect(await page.getByTestId("recon-left").innerText()).toMatch(/没写/);
+  await page.close();
 });
 
 it("确认被拒：说原因、留在预览，不往下写", async () => {
@@ -148,7 +157,7 @@ it("写到一半停下：说明能接着写，不自己重试", async () => {
 it("撤回要写原因才能点；有确认的批次灰着并说原因", async () => {
   const { page, 调 } = await 打开(1280, { 批次: [{ ...批, 状态: "写完了" }, { ...批, id: "b2", 状态: "写完了", 不能撤: "只有系统管理员能撤回" }], 果: { 撤: [{ ok: true, 批次Id: "b1", 完了: true, 撤了步: 4, 留下: [] }] } });
   await page.getByRole("button", { name: "导入核对表" }).click();
-  expect(await page.locator("[data-batch=b2] button").isDisabled()).toBe(true);
+  expect(await page.locator("[data-batch=b2]").getByRole("button", { name: /^撤\s*回$/ }).isDisabled()).toBe(true);
   await page.locator("[data-batch=b1]").getByRole("button", { name: /^撤\s*回$/ }).click();
   const 键 = page.getByRole("button", { name: "确认撤回这一批" });
   expect(await 键.isDisabled()).toBe(true);
