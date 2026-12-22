@@ -439,7 +439,7 @@ describe("点了以后", () => {
     const 转不出 = await 放弃(乙, id, 京(基日 + " 10:20"));
     expect(转不出).toMatchObject({ ok: false, error: expect.stringContaining("这条转不出去") });
     // [实操 5] 只剩放弃过的人能接：不说「都暂停或禁止了」
-    expect(转不出).toMatchObject({ error: expect.stringContaining("本线其他人都不能接（放弃过的人不会再分回）") });
+    expect(转不出).toMatchObject({ error: expect.stringContaining("本线其他人都不能接（豁免过的人不会再分回）") });
     expect(转不出).not.toMatchObject({ error: expect.stringContaining("暂停或禁止") });
     expect((await 项目(id)).ownerId).toBe(乙.id);
     expect(await prisma.entLeadGiveUp.count({ where: { userId: 乙.id } })).toBe(0);
