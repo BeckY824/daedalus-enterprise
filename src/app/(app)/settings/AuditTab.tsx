@@ -32,7 +32,7 @@ const ACTION_LABEL: Record<string, string> = {
   // 教练主题（11-17）
   reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",
   // 主动放弃（豁免）（11-20，32H）
-  giveup: "主动放弃",
+  giveup: "豁免",
   // 超时自动转满 3 次后提醒直属上级的去重留痕（12-03）
   "overdue-cap-notified": "超时转满已提醒",
   // 出口 C 没建、待补建记录没写成（11-23，P-公海-15：整份记录在明细里，补建照它）

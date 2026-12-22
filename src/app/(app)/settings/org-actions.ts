@@ -15,6 +15,8 @@ import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 授权允许, 能力表 } from "@/lib/capability";
+import { 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 import { 规则, 规则开着, type 规则名 } from "@/lib/enterprise/rules";
 import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@/lib/enterprise/reply-overdue";
 import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
@@ -359,6 +361,7 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
   if (typeof on !== "boolean") return { ok: false, error: "开关只能开或关" };
   if (!Object.hasOwn(规则, 名)) return { ok: false, error: "没有这条规则" };
   const r = 规则[名];
+  if (on && 名 === "主动放弃" && !授权允许(能力表.豁免)) return { ok: false, error: 没这项话 };
   try {
     // 「超时未跟进自动转」从关拨到开：重新生效，只对打开以后新分配的计时，在计时的链全停（11-20 事故后用户定，别一打开就把以前分的一口气转走）
     const 重新起算 = 名 === "超时自动转" && on && !(await 规则开着(名));

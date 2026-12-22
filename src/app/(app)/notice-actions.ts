@@ -16,7 +16,7 @@ import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 全部通知已读, type 通知行 } from "@/lib/enterprise/notify";
 import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
-import { 我能放弃的, 放弃链接项目 } from "@/lib/enterprise/lead-giveup";
+import { 我能放弃的, 放弃链接项目, type 豁免次 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
 import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
@@ -32,8 +32,8 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
   // 带「放弃（豁免）」的（分到我的线索、超时提醒，11-21）：此刻还能放弃的才给按钮（发的时候能、现在不能了的不给）。
   // 一条都没带就不查；带了的一批判（lead-giveup.ts 我能放弃的，只查本人）
   const 能 = 行们.some((r) => 放弃链接项目(r.link))
-    ? new Set((await 我能放弃的(me, new Date(), 铃铛放弃最多)).map((x) => x.projectId))
-    : new Set<string>();
+    ? new Map((await 我能放弃的(me, new Date(), 铃铛放弃最多)).map((x) => [x.projectId, x.次] as const))
+    : new Map<string, 豁免次 | undefined>();
   // 去项目页的链接换成项目页会跳去的最终地址（跳转优化 PR-A：点了不经过重定向那段空白；?giveup=1 照样带着，同项目页那条跳转）。
   // 放弃项目 按原链接认，先认再换
   const 到 = await 改直达链接们(me, 行们.map((r) => r.link));
@@ -49,7 +49,7 @@ export async function 读我的通知(): Promise<{ 行们: 通知行[]; 未读: 
     行们: 行们.map((r, i) => {
       const id = 放弃链接项目(r.link);
       const 客 = 申请客户(r);
-      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id } : {}), ...(客 && 驳回们.has(客) ? { 驳回客户: 客 } : {}) };
+      return { ...r, link: 到[i], ...(id && 能.has(id) ? { 放弃项目: id, 豁免次: 能.get(id) } : {}), ...(客 && 驳回们.has(客) ? { 驳回客户: 客 } : {}) };
     }),
     未读,
   };

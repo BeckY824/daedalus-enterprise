@@ -1851,12 +1851,12 @@ model EntLeadMakeup {
 }
 
 /// 企业版主动放弃（豁免）（2026-11-20，迁移 160，32H，lib/enterprise/lead-giveup.ts）：销售对新分配、还没记有效沟通的线索点「放弃」，
-/// 立即按超时转同一套挑人转给本线下一位；每人每月（北京自然月）1 次，一次一行。(userId, month) 唯一 = 并发点两次只成一次
+/// 立即按超时转同一套挑人转给本线下一位；每人每月（北京自然月）几次由设置定（默认 1），一次一行。(userId, month) 唯一 = 并发占同一个号只成一次
 model EntLeadGiveUp {
   id        String   @id @default(cuid())
   /// 谁放弃的（放弃那一刻的负责人）
   userId    String
-  /// 北京自然月 YYYY-MM：每人每月 1 次靠它
+  /// 北京自然月 YYYY-MM；第 2 次起写「YYYY-MM#2」（每月几次可设，T-0737）。拼和认只在 lead-giveup-core.ts 豁免月键 / 这个月的豁免
   month     String
   /// 哪条线索（项目）
   projectId String

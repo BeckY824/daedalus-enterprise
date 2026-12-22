@@ -16,13 +16,13 @@ import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Alert, Button, Modal, Result } from "antd";
 import { useShellNavGo } from "@/lib/nav-pending";
-import { 每月放弃次数, 放弃参数, 不在手上话, 去放弃参数, 放弃落地of, 落地对得上, type 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
+import { 次数话, 豁免成了话, 放弃参数, 不在手上话, 去放弃参数, 放弃落地of, 落地对得上, type 放弃入口 } from "@/lib/enterprise/lead-giveup-core";
 import { 放弃说明Action } from "./giveup-actions";
 import GiveUpDialog from "./GiveUpDialog";
 
 /** 页面现拿的答复：页面是旧的、其实能放弃了 */
-const 刷新再点话 = "这条线索现在可以放弃：刷新页面后点「放弃（豁免）」";
-const 没问到话 = "没问到这条能不能放弃，刷新页面看看";
+const 刷新再点话 = "这条线索现在可以豁免：刷新页面后点「豁免」";
+const 没问到话 = "没问到这条能不能豁免，刷新页面看看";
 
 /**
  * 带 ?giveup=1 打开这一页时做什么（进页面那一下定，之后不变）；弹框 / 说明 / 去参数在 effect 里做。
@@ -60,7 +60,7 @@ function useGiveUpLanding(projectId: string, 入口: 放弃入口 | undefined): 
 function CantGiveUpModal({ 话, 关 }: { 话: string | null; 关: () => void }) {
   return (
     <Modal
-      open={!!话} title="这条线索现在不能放弃" onCancel={关} destroyOnHidden width={400}
+      open={!!话} title="这条线索现在不能豁免" onCancel={关} destroyOnHidden width={400}
       footer={<Button type="primary" onClick={关} data-testid="proj-giveup-cant-ok">知道了</Button>}
     >
       <p className="giveup-lead" data-testid="proj-giveup-cant">{话}</p>
@@ -74,7 +74,7 @@ export function GiveUpGone() {
   const 去页 = useShellNavGo();
   return (
     <Result
-      status="info" title="这条线索现在不能放弃" subTitle={不在手上话} data-testid="proj-giveup-gone"
+      status="info" title="这条线索现在不能豁免" subTitle={不在手上话} data-testid="proj-giveup-gone"
       extra={<Button type="primary" onClick={() => 去页.push(放弃后去)}>回项目列表</Button>}
     />
   );
@@ -124,19 +124,19 @@ function GiveUpBar({ projectId, 入口, 打开判无效, 落地 }: {
     <>
       <Alert
         type="info" showIcon className="giveup-bar" data-testid="proj-giveup"
-        title="这条是新分配给你的线索，实在跟不了可以放弃（豁免）"
+        title="这条是新分配给你的线索，实在跟不了可以豁免"
         description={(
           <div className="giveup-body">
-            <div>每人每月 {每月放弃次数} 次。放弃后立即转给本线内另一位同事（本月分得最少的先给），给你记 1 条待补（下一条自动分配先补给你）。线索无效请走判无效，不用放弃。</div>
+            <div>{次数话(入口.次)}。{入口.次?.退待分配 ? "豁免后这条退回待分配，由能分配的人重新分。" : "豁免后立即转给本线内另一位同事（本月分得最少的先给），给你记 1 条待补（下一条自动分配先补给你）。"}线索无效请走判无效，不用豁免。</div>
             {!入口.可 && 入口.为什么 && <div className="giveup-why" data-testid="proj-giveup-why">{入口.为什么}</div>}
-            <Button size="small" className="giveup-open" disabled={!入口.可} onClick={() => set开(true)} data-testid="proj-giveup-open">放弃（豁免）</Button>
+            <Button size="small" className="giveup-open" disabled={!入口.可} onClick={() => set开(true)} data-testid="proj-giveup-open">豁免</Button>
           </div>
         )}
       />
       <CantGiveUpModal 话={落地.说明} 关={落地.关说明} />
       <GiveUpDialog
-        projectId={projectId} 开={开} 关={() => set开(false)} 打开判无效={打开判无效}
-        成={(接手人) => { set开(false); set成(`已放弃，转给了 ${接手人}；已给你记 1 条待补`); }}
+        projectId={projectId} 开={开} 次={入口.次} 关={() => set开(false)} 打开判无效={打开判无效}
+        成={(接手人, r) => { set开(false); set成(`${豁免成了话(接手人, r.退待分配)}${r.退待分配 ? "" : "；已给你记 1 条待补"}`); }}
       />
     </>
   );

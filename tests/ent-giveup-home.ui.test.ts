@@ -2,7 +2,7 @@
  * 首页置顶「新分到你的线索，可以放弃（豁免）」（11-21，dashboard/GiveUpHomeTodo.tsx）：
  *   - 每条一行：线索名 + 离超时还剩多久 +「去跟进」「放弃（豁免）」，按钮 ≥ 40 高；没有的不画
  *   - 手机 390：放在首页最上面（驾驶舱对话框里、问候语前面），首屏看得到两颗按钮，不横滚；1366 两颗按钮和名字一行
- *   - 「放弃（豁免）」原地弹同一个放弃框（projects/[id]/GiveUpDialog），交了这一行消失、顶上说「已放弃「X」，转给 某某」；没成错误写在框里、这行还在
+ *   - 「放弃（豁免）」原地弹同一个放弃框（projects/[id]/GiveUpDialog），交了这一行消失、顶上说「「X」已豁免，转给了 某某」；没成错误写在框里、这行还在
  *   - 「去跟进」去项目页
  * 外面的结构照 HomeChat 驾驶舱那一支摆（同 ent-home-frame.ui.test.ts）
  */
@@ -102,12 +102,12 @@ for (const width of [1366, 390]) {
   });
 }
 
-it("390：「放弃（豁免）」原地弹放弃框（能完整操作、不横滚），交了这一行消失、顶上说转给谁，首页重拉一遍", async () => {
+it("390：「豁免」原地弹放弃框（能完整操作、不横滚），交了这一行消失、顶上说转给谁，首页重拉一遍", async () => {
   const { page, errors } = await 打开(两条, 390);
   try {
     await page.getByTestId("home-giveup-toggle").click();
     await page.getByTestId("home-giveup-open").nth(1).click();
-    const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+    const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
     await 框.waitFor();
     await 框.getByText("其他", { exact: true }).click();
     await 框.getByTestId("proj-giveup-note").fill("下午去医院");
@@ -115,9 +115,9 @@ it("390：「放弃（豁免）」原地弹放弃框（能完整操作、不横�
     expect(盒.x).toBeGreaterThanOrEqual(0);
     expect(盒.x + 盒.width).toBeLessThanOrEqual(390);
     expect(await 不溢出(page)).toBe(true);
-    await 框.getByRole("button", { name: "确认放弃" }).click();
+    await 框.getByRole("button", { name: "确认豁免" }).click();
     await page.getByTestId("home-giveup-done").waitFor();
-    expect(await page.getByTestId("home-giveup-done").innerText()).toContain("已放弃「华东二期」，转给 乙");
+    expect(await page.getByTestId("home-giveup-done").innerText()).toContain("「华东二期」已豁免，转给了 乙");
     expect(await page.getByTestId("home-giveup-row").count()).toBe(1);
     expect(await page.getByTestId("home-giveup-row").innerText()).toContain(长名);
     expect(await 窗<unknown[][]>(page, "__放弃")).toEqual([["p 2", "其他", "下午去医院"]]);
@@ -130,11 +130,11 @@ it("390：「放弃（豁免）」原地弹放弃框（能完整操作、不横�
 it("没成：错误写在框里、这一行还在；「去判无效」去项目页；「去跟进」去项目页", async () => {
   const { page } = await 打开(两条.slice(0, 1), 1366);
   try {
-    await page.evaluate(() => { (window as unknown as { __放弃回: unknown }).__放弃回 = { ok: false, error: "每人每月只能放弃 1 次，本月已经用过了，下月 1 日起可再用" }; });
+    await page.evaluate(() => { (window as unknown as { __放弃回: unknown }).__放弃回 = { ok: false, error: "每人每月最多豁免 1 次，本月已经用完了，下月 1 日起可再用" }; });
     await page.getByTestId("home-giveup-open").click();
-    const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+    const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
     await 框.getByText("外出", { exact: true }).click();
-    await 框.getByRole("button", { name: "确认放弃" }).click();
+    await 框.getByRole("button", { name: "确认豁免" }).click();
     await 框.getByTestId("proj-giveup-error").waitFor();
     expect(await page.getByTestId("home-giveup-row").count()).toBe(1);
     await 框.getByTestId("proj-giveup-to-invalid").click();
@@ -151,19 +151,19 @@ it("一条都没有：不画", async () => {
   } finally { await page.close(); }
 });
 
-it("[3703 实操 11-21] 放弃成了、首页重拉后列表变空（本月次数用完）：「已放弃「X」，转给 某某」还留着，不多出空行；点关才没", async () => {
+it("[3703 实操 11-21] 放弃成了、首页重拉后列表变空（本月次数用完）：「「X」已豁免，转给了 某某」还留着，不多出空行；点关才没", async () => {
   const { page, errors } = await 打开(两条.slice(1), 390);
   try {
     await page.getByTestId("home-giveup-open").click();
-    const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+    const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
     await 框.getByText("外出", { exact: true }).click();
-    await 框.getByRole("button", { name: "确认放弃" }).click();
+    await 框.getByRole("button", { name: "确认豁免" }).click();
     await page.getByTestId("home-giveup-done").waitFor();
     expect(await 窗<number>(page, "__刷")).toBe(1);
     // router.refresh 回来：本月用过了，能放弃的一条都没有（页面照样挂着组件，递空列表）
     await page.evaluate(() => (window as unknown as { __画: (o: unknown) => void }).__画([]));
     await page.waitForTimeout(600);
-    expect(await page.getByTestId("home-giveup-done").innerText()).toContain("已放弃「华东二期」，转给 乙");
+    expect(await page.getByTestId("home-giveup-done").innerText()).toContain("「华东二期」已豁免，转给了 乙");
     expect(await page.getByTestId("home-giveup-row").count()).toBe(0);
     expect(await 不溢出(page)).toBe(true);
     await page.getByTestId("home-giveup-done").locator(".ant-alert-close-icon").click();

@@ -53,7 +53,7 @@ import { 单项目客户跟着领, 领项目连带超上限, 客户整包出公�
 import { 写项目公海捞取 } from "@/lib/enterprise/pool-way";
 import { 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海找销管提示 } from "@/lib/enterprise/pool-rules";
 import { 钉住老签约 } from "@/lib/contract-owner";
-import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
+import { 原负责人在市场手里, 客户在市场手里, 算市场转客户, 客户是豁免带来的, 转客户给销售, 暂不分配叫法们, 重复咨询不转客户 } from "@/lib/enterprise/market-transfer";
 import { 算市场分给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 分配带走的同事项目, 数进手的持有项目 } from "@/lib/carry-over-db";
 import type { 转走项目预览 } from "@/lib/carry-over";
@@ -241,8 +241,10 @@ async function 分给(
     const 跨线 = await 项目分配跨线问题(input.toUserId, input.projectId, input.line, input.自动, prisma, org);
     if (跨线) return { ok: false, error: 换成本人话(跨线, input.toUserId === me.id) };
     if (!input.自动 && input.公海客户 === "整包") {
-      const 客id = (await 看全部(() => prisma.project.findUnique({ where: { id: input.projectId! }, select: { customerId: true } })))?.customerId;
-      const 客跨线 = 客id ? await 客户跨线问题(input.toUserId, [客id], prisma, org) : null;
+      const 看的 = await 看全部(() => prisma.project.findUnique({ where: { id: input.projectId! }, select: { id: true, customerId: true, ownerId: true, awaitAssignAt: true, pooledAt: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
+      // 客户是豁免退回带到占位人名下的（T-0737）：按这次分配的方向判，同 分项目给 事务里那道
+      const 占位 = !!看的 && (await 看全部(() => 客户是豁免带来的(prisma, 看的, 看的.customer)));
+      const 客跨线 = 看的 ? await 客户跨线问题(input.toUserId, [看的.customerId], prisma, org, undefined, 占位 ? input.line : undefined, 占位) : null;
       if (客跨线) return { ok: false, error: 换成本人话(客跨线, input.toUserId === me.id) };
     }
   }
@@ -339,7 +341,7 @@ type 定线法 = "不改" | { 方向: 线 | null };
 async function 分项目给(
   me: SessionUser, org: 组织, input: { projectId: string; toUserId: string; line: 线 | null; kind: 线索种类; way: string; 自动?: boolean; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean; 公海客户?: 公海客户分法; 沉睡收回?: { 算名额: boolean }; 备注?: string; 复核?: 复核挑人; 用补位?: 用补位; 定线?: 定线法; 月?: string; 时段: 分配时段 },
 ): Promise<分给结果> {
-  const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true } });
+  const p0 = await prisma.project.findFirst({ where: { id: input.projectId }, select: { id: true, name: true, customerId: true, awaitAssignAt: true } });
   if (!p0) return { ok: false, error: 项目不在 };
   // 线索公海里的：按公海页的判定（能管公海、本线、自己放的回避），指定分配、自动分配、定时 / 超时转都走这里
   // 重复咨询沉睡支（E-850）：系统收回公海后自动分，不是人在管公海，不过这道人的判定（原负责人回避由挑人时排除）
@@ -347,7 +349,7 @@ async function 分项目给(
   if (公海挡) return { ok: false, error: 公海挡 };
   // 客户负责人是市场、接手的是销售：这一下算转客户（见事务里那段），换负责人之前钉住老签约（事务外，它用全局连接）
   const 客户0 = await 看全部(() => prisma.customer.findUnique({ where: { id: p0.customerId }, select: { salesOwnerId: true } }));
-  if ((客户0 && 是市场角色(org, 客户0.salesOwnerId) && 是销售角色(org, input.toUserId)) || input.公海客户 === "整包") await 钉住老签约();
+  if ((客户0 && 是市场角色(org, 客户0.salesOwnerId) && 是销售角色(org, input.toUserId)) || p0.awaitAssignAt || input.公海客户 === "整包") await 钉住老签约();
   const counted = 计不计数(input.kind, await getSetting<boolean>(企划线索计数key));
   // 规则在进事务前读好：事务占着库的唯一连接，事务里再读设置会等到超时
   const 规则 = await 生效组织规则();
@@ -393,11 +395,14 @@ async function 分项目给(
     const 客户 = await tx.customer.findUnique({ where: { id: p.customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
     // 老客户重复咨询的线索（出口 C 交销售）：客户不动，不算市场转客户（market-transfer.ts 重复咨询不转客户）
     const 市场转客户 = !重复咨询不转客户(p) && 算市场转客户(org, 客户, input.toUserId);
+    // 豁免退回待分配时客户随线索到了占位人名下（T-0737，占位的可能是系统管理员、销售）：再分出去客户照市场转客户那样随项目走
+    const 豁免带来 = !市场转客户 && !整包 && 客户?.salesOwnerId !== input.toUserId && 是销售角色(org, input.toUserId) && (await 客户是豁免带来的(tx, p, 客户));
+    const 客户随走 = 市场转客户 || 豁免带来;
     // 1212A-70d：市场第一次分给销售会把客户一起转过去，客户的线也要和接手人同线（判线放在写入的同一事务里，不留「判完到写入」之间的空窗）
     // 1212A-70f：客户整包出公海（公海分配、重复咨询沉睡后自动分出去）换负责人也一样判；沉睡那条判不过 = 这条不分、客户留在公海，原因由调用方通知
-    if (市场转客户 || 整包) {
+    if (客户随走 || 整包) {
       // 1212A-70i：客户没标线又在市场手里的，按这次分配的方向（input.line：项目标的线，没有就按地区）判，不按市场负责人的线推
-      const 客跨线 = await 客户跨线问题(input.toUserId, [p.customerId], tx, org, undefined, input.line);
+      const 客跨线 = await 客户跨线问题(input.toUserId, [p.customerId], tx, org, undefined, input.line, 豁免带来);
       if (客跨线) return { ok: false, error: 换成本人话(客跨线, input.toUserId === me.id) };
     }
     // 项目自己的线也在事务里判（事务外 分给 那道只是提前报错）
@@ -409,7 +414,7 @@ async function 分项目给(
       // 市场转客户时客户上同事待分配的项目随客户一起进手（市场转一位），照接待分配一起数（M-公海-18）；
       // 在公海里的、开关开着时还连带客户名下别的公海项目（领项目连带超上限）；这里只分线索阶段没结局的，手上这个算 1 个——
       // 仅记录用的（X-147 待定 5，停在潜客培育）不占持有数，不 +1
-      const 另进 = 市场转客户 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
+      const 另进 = 客户随走 ? await 数进手的持有项目([p.customerId], input.toUserId, { 同事待分配: true, 除了: [p.id] }, tx) : 0;
       const 超 = p.pooledAt || 整包 ? await 领项目连带超上限(tx, 规则, input.toUserId, p, 另进, 整包) : await 超上限n(tx, 规则, input.toUserId, ((await 算一个持有含待认领(tx, p)) ? 1 : 0) + 另进);
       if (超) return { ok: false, 满: true, error: 超 };
     }
@@ -442,7 +447,7 @@ async function 分项目给(
     // 只改项目，客户负责人不动（P-转-03、M-公海-06；开关 领项目带走单项目客户 关着）
     if (整包) { await 客户整包出公海(tx, p.customerId, input.toUserId, me.id, 带待办, "pool-assign"); if (p.pooledAt) await 写项目公海捞取(tx, [p.id], me.id, "分配", { [p.id]: p.assignMode ?? null }); } // 1215A-07c/07d：被点的这个项目自己也在公海才记公海捞取（原值取分之前读到的，「暂不分配」上面可能已改掉）；还在同事名下的不写、不记历史
     else if (p.pooledAt) await 单项目客户跟着领(tx, p.customerId, input.toUserId, me.id, 带待办);
-    const 转 = !整包 && 市场转客户 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way) : undefined;
+    const 转 = !整包 && 客户随走 && 客户 ? await 转客户给销售(tx, p.customerId, 客户.salesOwnerId, input.toUserId, me.id, input.way, 市场转客户) : undefined;
     // 流转线（32G）：市场分配 / 管理指定写线（自动按方向、手动按操作人认），超时转不改。整包出公海的，客户名下跟着进手的项目一起写
     if (线设) {
       const 跟着的 = 整包 ? (await tx.project.findMany({ where: { customerId: p.customerId, ownerId: input.toUserId }, select: { id: true } })).map((x) => x.id) : [];
@@ -452,7 +457,7 @@ async function 分项目给(
       }, { org, 设: 线设 });
     }
     // 市场分给销售：这条停在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）；从公海里分出来的不推
-    if (!p.pooledAt && 算市场分给销售(org, { 分配人: me.id, 原, 接手人: input.toUserId, 创建人: p.creatorId, 市场转客户: !!转 })) await 市场分配进线索验证(tx, [p.id], input.toUserId, me.id);
+    if (!p.pooledAt && 算市场分给销售(org, { 分配人: me.id, 原, 接手人: input.toUserId, 创建人: p.creatorId, 市场转客户: 市场转客户 && !!转 })) await 市场分配进线索验证(tx, [p.id], input.toUserId, me.id);
     const 记 = await tx.entLeadAssign.create({
       data: { projectId: p.id, toUserId: input.toUserId, fromUserId: 原, byUserId: me.id, line: input.line, kind: input.kind, counted: 这条算数, month: 月, way: input.way, slot: input.时段 },
       select: { id: true },
@@ -581,10 +586,15 @@ export async function 分配带走的项目(projectIds: string[], 接手人?: st
     }
     return await 看全部(async () => {
       // 老客户重复咨询的线索分出去客户不动（重复咨询不转客户），不算进会一起转走的
-      const 行 = (await prisma.project.findMany({ where: { id: { in: 能分的 } }, select: { source: true, customer: { select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } } } }))
-        .filter((p) => !重复咨询不转客户(p));
-      const 客户们 = [...new Map(行.map((p) => [p.customer.id, p.customer])).values()]
-        .filter((c) => (接手人 === undefined ? 客户在市场手里(org, c) : 算市场转客户(org, c, 接手人)));
+      const 行 = (await prisma.project.findMany({ where: { id: { in: 能分的 } }, select: { id: true, source: true, customerId: true, ownerId: true, awaitAssignAt: true, pooledAt: true, customer: { select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } } } }));
+      const 会转: typeof 行 = [];
+      for (const p of 行) {
+        const c = p.customer;
+        const 市场转 = !重复咨询不转客户(p) && (接手人 === undefined ? 客户在市场手里(org, c) : 算市场转客户(org, c, 接手人));
+        // 豁免退回带来的客户也随项目走（同 分项目给）
+        if (市场转 || (c.salesOwnerId !== 接手人 && (接手人 === undefined || 是销售角色(org, 接手人)) && (await 客户是豁免带来的(prisma, p, c)))) 会转.push(p);
+      }
+      const 客户们 = [...new Map(会转.map((p) => [p.customer.id, p.customer])).values()];
       return 分配带走的同事项目(客户们, 接手人 ?? "", ids);
     });
   } catch {

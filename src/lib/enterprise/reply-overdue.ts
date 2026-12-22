@@ -1510,7 +1510,7 @@ export function 超时汇总文(条们: readonly { name: string; since: Date; �
       ...早们.map((x, i) => `${i + 1}. ${名(x.name)}${x.转 === "满" ? `（已转满 ${自动转上限} 次）` : (x.转 === "转" || x.转 === "再提醒") && x.次 && x.次 <= 自动转上限 ? `（第 ${x.次} 次）` : ""}`),
       ...(N > 早们.length ? [`等 ${N} 条`] : []),
       ...(尾.length ? [`${尾.join("；")}。`] : []),
-      "点开首页，在「待回复客户」待办里逐条处理（站内通知仍是逐条的，可在那里放弃（豁免））。",
+      "点开首页，在「待回复客户」待办里逐条处理（站内通知仍是逐条的，可在那里豁免）。",
     ].join("\n"),
   };
 }
@@ -1692,7 +1692,7 @@ async function 转出去(p: 链项目, 基: Date, 试过: string[], transfers: n
  * 跟着走时原负责人在这位客户上没做完的计划、待办一起给接手人，记一行换负责人（overdue-assign；重复咨询遇沉睡自动分配传 repeat-sleep-assign，算分配、不算转客户；重复咨询那种三态钟归零，超时转的不归零）。
  * 回去向和客户现在在谁名下
  */
-export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string, 换人种类: "overdue-assign" | "repeat-sleep-assign" = "overdue-assign"): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
+export async function 客户随线索(projectId: string, customerId: string, 原: string, 新: string, 换人种类: "overdue-assign" | "repeat-sleep-assign" = "overdue-assign", 可没线 = false): Promise<{ 去向: 客户去向; 在谁名下: string | null }> {
   const org = await 权限组织(); // 组织事务外读好传进事务里的判线（1212A-70f：事务里再读会占着唯一连接）
   return 看全部(() => 查完再写(async (tx) => {
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } });
@@ -1704,8 +1704,8 @@ export async function 客户随线索(projectId: string, customerId: string, 原
       : 0;
     const 去向 = 客户怎么办({ salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 原, 新, 别的);
     if (去向 !== "跟着走") return { 去向, 在谁名下: c.pool ? null : c.salesOwnerId };
-    // 1212A-70d：客户的线和接手人不同线 = 客户不跟着走（项目照转），不让客户悄悄落到别线负责人名下
-    if (await 客户跨线问题(新, [customerId], tx, org)) return { 去向: "不动" as const, 在谁名下: c.salesOwnerId };
+    // 1212A-70d：客户的线和接手人不同线 = 客户不跟着走（项目照转），不让客户悄悄落到别线负责人名下。可没线（豁免退回待分配）：接手人没设线的也跟着走
+    if (!(可没线 && !org?.成员.get(新)?.line) && await 客户跨线问题(新, [customerId], tx, org)) return { 去向: "不动" as const, 在谁名下: c.salesOwnerId };
     const 改 = await tx.customer.updateMany({ where: { id: customerId, salesOwnerId: 原 }, data: { salesOwnerId: 新 } });
     if (改.count !== 1) return { 去向: "不动" as const, 在谁名下: null };
     await 带走一位(tx, customerId, 原, 新, 系统.id, 换人种类, false);

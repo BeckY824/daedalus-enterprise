@@ -26,7 +26,8 @@ import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 新建限角色开着 } from "@/lib/enterprise/create-roles-switch";
 import { 教练范围开关key, 教练范围名单key, 解教练范围名单 } from "@/lib/enterprise/coach-scope";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
-import { 新功能开着, 能力, 能力表 } from "@/lib/capability";
+import { 新功能开着, 能力, 能力表, 授权允许 } from "@/lib/capability";
+import { 认豁免次数, 豁免次数key } from "@/lib/enterprise/lead-giveup-core";
 import { 生效能力of } from "@/lib/enterprise/settings-effective-caps";
 import { 飞书登录凭据 } from "@/lib/enterprise/feishu-login";
 import { 能管回收站 } from "@/lib/enterprise/soft-delete";
@@ -332,6 +333,7 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          豁免: { 可用: 授权允许(能力表.豁免), 次数: 认豁免次数(await getSetting<unknown>(豁免次数key)) },
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,
