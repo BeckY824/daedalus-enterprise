@@ -10,6 +10,7 @@
  *   要走环境变量时不要把口令写进命令行（会进 shell 历史），用：read -rs ENT_PROVISION_PASSWORD && export ENT_PROVISION_PASSWORD
  *   --license：先用「读授权」同一验签校验，通过才复制到数据目录的 license.json（写同目录临时文件 → chmod 600 → rename；复制排在写库之前，复制后不带公钥再验一遍，不是「有效」就删掉目标文件、退出 1）；不给就跳过（现状模式）。目标位置已有不同的授权文件时拒绝覆盖，内容相同放行
  *   --used-fingerprints：腾讯云 / 钉钉 / 飞书账号必须是新客户自己的（T-0230）。没填就留空、照常开通；填了就要带这份清单核对，和已有客户的相同、或没法核对就停（ent-provision-accounts.ts）
+ *     实例环境文件里填了、当前进程没导入的，开通和出清单都停（退出码 1），导入后再跑
  *   --force-empty-check-skip：库里已有数据时也往下走，但只补缺的、绝不覆盖已有的（同名账号、已有组织名都拒绝）
  *
  * 做什么：
@@ -238,7 +239,12 @@ async function main() {
     process.exit(2);
   }
   if (a["print-fingerprints"] === true) {
-    const { 行, 解不开 } = await 出指纹清单();
+    const { 行, 解不开, 停, 提示 } = await 出指纹清单();
+    if (停) {
+      console.error(停);
+      process.exit(1);
+    }
+    if (提示) console.error(提示);
     for (const l of 行) console.log(l);
     if (解不开.length) console.error(`解不开、没出指纹：${解不开.join("、")}（先导入实例环境文件，含 AUTH_SECRET）`);
     else if (!行.length) console.error("这个实例没填第三方账号（确认已导入实例环境文件）");
