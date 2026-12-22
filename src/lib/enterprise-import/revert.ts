@@ -418,6 +418,8 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity") {
       if (现值.customerId) 项目碰过.add(String(现值.customerId));
       if ("customerId" in 原 && 原.customerId) 项目碰过.add(String(原.customerId));
+      // 老批次改过项目的所属客户：沟通跟着项目回去（project-target.ts），两位的最近跟进都重算
+      if ("customerId" in 回) for (const c of [现值.customerId, 回.customerId]) if (c) 碰过.add(String(c));
       // 「改项目」把已有项目改进订单时记的「补底价」提醒：改回之后项目已不在订单阶段就一并删（仍在订单的留着）
       const 项 = await tx.project.findUnique({ where: { id: row.targetId }, select: { phase: true } });
       // 只删本批导入之后发出的：导入前就有的（项目当时不在订单、提醒还留着）不动
@@ -488,6 +490,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
         const 写的 = 解<值表>(row.written, {}).customerId;
         if (现值.customerId) 项目碰过.add(String(现值.customerId));
         if (写的) 项目碰过.add(String(写的));
+        if (键.includes("customerId")) for (const c of [现值.customerId, 写的]) if (c) 碰过.add(String(c));
       }
       恢复了 = true;
     }

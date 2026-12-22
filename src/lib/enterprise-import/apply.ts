@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -750,7 +750,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);
@@ -828,6 +828,8 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
     const 项 = oid ? await tx.project.findUnique({ where: { id: oid }, select: { customerId: true } }) : null;
     if (oid) {
       const o = 项 ?? (await tx.opportunity.findUnique({ where: { id: oid }, select: { customerId: true } }));
+      // T-0767：这条沟通已经挂在这个项目上的，客户跟项目走——导入不改项目的客户，也不把它从项目上摘到另一位客户名下
+      if (项 && 现值?.projectId === oid) v.customerId = 项.customerId;
       if (o?.customerId !== v.customerId) oid = null;
     }
     v.opportunityId = 项 ? null : oid;
@@ -1224,6 +1226,16 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     if ("amount" in 上次) 新上次.amount = 上次.amount;
     else delete 新上次.amount;
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
+    金额没写 = true;
+  }
+  // T-0767：已有项目的所属客户导入不改（兜底在 project-target.ts 改项目）；「上次已写」留旧值、指纹记标记，没到项目上换之前每次再导都说一遍
+  if (w.实体 === "opportunity" && ("customerId" in 改动 || "customerId" in 冲) && (await 是项目(tx, ref.targetId))) {
+    delete 改动.customerId;
+    delete before.customerId;
+    delete 冲.customerId;
+    if ("customerId" in 上次) 新上次.customerId = 上次.customerId;
+    else delete 新上次.customerId;
+    await 记没写的格(tx, 现.批次Id, w, 导入不换项目客户话);
     金额没写 = true;
   }
   // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
