@@ -4222,9 +4222,9 @@ describe("T-0755 财务项没齐时的提示", () => {
       expect(await 问.count()).toBe(0);
       expect(JSON.parse(await 窗变量(page, "__预检"))).toEqual([["p1", { phase: "订单", node: "生产备货" }, "完成节点"]]);
       // 页面是旧的、别的必填（底价）刚变缺：同样先说原因
-      await 设(page, "__预检回", { ok: true, 还差: ["底价"] });
+      await 设(page, "__预检回", { ok: true, 还差: ["底价"], 话: "「首款到账」还差必填：底价；编造的找谁填；补齐再推" });
       await 完成钮(page).click();
-      await page.locator(".pd-note").getByText("还差必填：底价").waitFor();
+      await page.locator(".pd-note").getByText("「首款到账」还差必填：底价；编造的找谁填；补齐再推", { exact: true }).waitFor();
       expect(await 问.count()).toBe(0);
       expect(await 窗变量(page, "__改节点")).toBe("[]");
       await 设(page, "__预检回", { ok: true, 还差: [] });
@@ -4235,12 +4235,41 @@ describe("T-0755 财务项没齐时的提示", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("点「完成节点」等预检时按钮转圈、不能再点；断网：说没推成、按钮恢复，再点能弹确认框", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, 首款);
+      await page.evaluate(() => { Reflect.set(window, "__预检回", new Promise((_, 拒) => Reflect.set(window, "__断", () => 拒(new Error("Failed to fetch"))))); });
+      const 问 = page.getByRole("dialog").filter({ hasText: "推过去就回不了上一阶段，确定？" });
+      await 完成钮(page).click();
+      await page.locator(".proj-stage-acts .proj-done-btn.ant-btn-loading").first().waitFor();
+      expect(await 完成钮(page).isDisabled()).toBe(true);
+      await page.evaluate(() => (Reflect.get(window, "__断") as () => void)());
+      await page.locator(".pd-note[role=alert]").waitFor();
+      await expect.poll(() => 完成钮(page).isEnabled()).toBe(true);
+      expect(await page.locator(".proj-done-btn.ant-btn-loading").count()).toBe(0);
+      expect(await 问.count()).toBe(0);
+      await 设(page, "__预检回", { ok: true, 还差: [] });
+      await 完成钮(page).click();
+      await 问.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it("尾款结算交付结清：「完成节点」补填框不说齐了；点「交付」卡的结清，预检没过不弹确认框，过了才弹", async () => {
     const { page, errors } = await open(true, 1280);
     try {
       await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: [] } });
       const 结清 = page.locator(".ant-card").filter({ hasText: "尾款" }).getByRole("button", { name: "交付结清", exact: true }).last();
       const 问 = page.getByRole("dialog").filter({ hasText: "改到「交付结清」？" });
+      // 两个勾都齐、财务项没齐：交付卡说还差的财务项，不说「可以点」；按钮照旧能点；财务处理完那句回来
+      const 卡 = page.locator(".ant-card").filter({ has: page.getByRole("checkbox", { name: "尾款结清" }) }).last();
+      await 卡.getByText("点交付结清还差财务项：已开票").waitFor();
+      expect(await 卡.innerText()).not.toContain("可以点交付结清");
+      expect(await 结清.isEnabled()).toBe(true);
+      await 盖(page, { ...尾款, 财务等待: null });
+      await 卡.getByText("可以点交付结清").waitFor();
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: [] } });
       await 设(page, "__预检回", { ok: false, error: "交付结清还差财务项：已开票" });
       await 结清.click();
       await page.locator(".pd-note").getByText("交付结清还差财务项：已开票").waitFor();

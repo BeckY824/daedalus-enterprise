@@ -9,7 +9,7 @@ import type { 组织 } from "@/lib/enterprise/org";
 import { 能填底价, 事务里负责人的口径 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
 import { 订单底价由财务话 } from "./settle-words";
-import { 节点必填, 节点推进管 } from "./required";
+import { 节点必填, 节点推进管, 必填叫法, 所属联系人缺联系方式, 缺联系方式前半, 缺联系方式后半, type 必填数据, type 必填项 } from "./required";
 import { 字典of, 节点序号 } from "./nodes";
 import type { 组织规则 } from "./org-rules";
 import { 有效线索节点 } from "./stage-gates";
@@ -46,6 +46,14 @@ export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人�
 export async function 底价没填话(tx: Pick<Prisma.TransactionClient, "user">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
   const 负责人 = p.ownerId ? await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
   return 底价谁填(me, p, org, 负责人?.name).话;
+}
+
+/** 缺节点必填被拦的那整句：改节点（真推）和 看板推进预检（弹确认框之前）共用，两处一字不差（T-0755） */
+export async function 缺必填话(tx: Pick<Prisma.TransactionClient, "user">, me: 谁, p: 项目, org: 组织 | null, 节点: string, 差: readonly 必填项[], 数据: 必填数据): Promise<string> {
+  // 差项里有所属联系人、且是挂着的联系人没联系方式：追加白话原因（别的差项、联系人没选时原话不变）
+  const 因 = 差.includes("主联系人") && 所属联系人缺联系方式(数据) ? `${缺联系方式前半}，${缺联系方式后半}` : null;
+  const 底因 = 差.includes("底价") ? await 底价没填话(tx, me, p, org) : null;
+  return `「${节点}」还差必填：${[差.map(必填叫法).join("、"), 因, 底因].filter(Boolean).join("；")}；补齐再推`;
 }
 
 /**

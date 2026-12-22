@@ -268,6 +268,33 @@ describe("T-0755：项目页点「完成节点」/ 交付结清，弹确认框�
   });
 });
 
+describe("T-0755 审后：预检和真推同样的先后、同样的话", () => {
+  it("线索阶段 / 刚退回上一格的项目点交付结清：先说进程问题，财务一条提醒都不收、不记拦截", async () => {
+    await 开(true);
+    const 齐 = { balanceSettled: true, acceptancePassed: true };
+    const 到 = { phase: "订单", node: "尾款结算", result: "交付结清" };
+    for (const p of [await 建项目({ phase: "线索", node: "线索验证", ...齐 }), await 建项目({ phase: "订单", node: "物流运输", ...齐 })]) {
+      const 预 = await 以(销售, () => 看板推进预检(p.id, 到, "改进程")) as { ok: boolean; error?: string };
+      expect(预.ok, p.node).toBe(false);
+      expect(预.error).not.toContain("财务项");
+      expect(预.error).toBe(((await 点结清(p.id)) as { error?: string }).error);
+    }
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "财务待办" } })).toBe(0);
+    expect(await prisma.entRequiredBlock.count()).toBe(0);
+  });
+  it("缺必填：项目页预检回的话和真推一字不差（带「底价找谁填」）；看板那次不带话", async () => {
+    await setSetting("orgRules", { ...推进规则, 节点推进: { ...推进规则.节点推进, 必填: { 首款到账: ["底价"] } } });
+    invalidateSettingsCache();
+    const p = await 首款项目(), 到 = { phase: "订单", node: "生产备货" };
+    const 预 = await 以(销售, () => 看板推进预检(p.id, 到, "完成节点")) as { 还差?: string[]; 话?: string };
+    expect(预.还差).toEqual(["底价"]);
+    expect(预.话).toMatch(/^「首款到账」还差必填：底价；.+；补齐再推$/);
+    expect(((await 推首款(p.id)) as { error?: string }).error).toBe(预.话);
+    expect(await 以(销售, () => 看板推进预检(p.id, 到))).toEqual({ ok: true, 还差: ["底价"] });
+  });
+});
+
 describe("三补二、审后修复（已开票口径、外币折人民币）", () => {
   const 外币回款 = (projectId: string, amount: number, fxRate: number | null) => prisma.entProjectPayment.create({ data: { projectId, paidAt: new Date(T0), currency: "USD", amount, userId: 销售.id, fxRate, confirmedAt: new Date(T0), confirmedById: 财务.id } as never });
   it("已开票：录过发票又全作废 = 未开，手填 > 0 也仍拦；从没录过发票才看手填", async () => {

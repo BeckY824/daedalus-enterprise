@@ -10,7 +10,7 @@ export async function 推前预检(projectId: string, 到: 位置, 入口: "完�
   做.忙(true);
   try {
     const r = await 看板推进预检(projectId, 到, 入口);
-    const 因 = !r.ok ? r.error : r.还差.length ? `还差必填：${r.还差.join("、")}；补齐再推` : null;
+    const 因 = !r.ok ? r.error : r.话;
     if (!因) return true;
     做.报(因);
     做.刷新();

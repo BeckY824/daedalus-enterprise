@@ -264,6 +264,29 @@ it("跨阶段、必填和财务项都缺：就地补齐必填后再预检一次�
   } finally { await page.close(); }
 }, 60_000);
 
+it("跨阶段补齐后再预检，又缺一项：补填框照旧写着从哪一列来（T-0755 审后）", async () => {
+  const { page, errors } = await 打开(1280, { 跨: true });
+  try {
+    await page.evaluate(() => {
+      const x = window as unknown as Record<string, unknown>;
+      let 次 = 0;
+      x.__预检 = () => { 次++; return { ok: true, 还差: ["金额"] }; };
+      const 存过 = () => ((x.__调 as unknown[][] | undefined) ?? []).some((c) => c[0] === "详编");
+      x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: 存过() && 次 < 2 ? [] : ["金额"] } } });
+      x.__次 = () => 次;
+    });
+    await 拖到(page, 1);
+    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
+    await 框.getByText("现在在 线索推进").waitFor();
+    await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
+    await 框.getByRole("button", { name: "保存并完成节点" }).click();
+    await expect.poll(() => page.evaluate(() => (Reflect.get(window, "__次") as () => number)())).toBe(2);
+    await 框.getByText("现在在 线索推进").waitFor();
+    expect(await 调了(page, "改")).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
 it("出口列（交付结清）不能放：弹回、说去项目里点，不预检不改", async () => {
   const { page, errors } = await 打开(1366);
   try {
