@@ -27,7 +27,7 @@ import { 设新建限角色 } from "@/app/(app)/settings/create-roles-actions";
 import { setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 角色不能新建话 } from "@/lib/enterprise/permissions";
-import { 新建别线话, 改成别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 
 afterAll(() => prisma.$disconnect());
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
@@ -119,9 +119,9 @@ describe("开关开着：71 先拦（角色），角色够了才轮到 70（线�
     const b = await 以(内销, () => saveCustomer(客户入参(内销, "销售暂不分配", "暂不分配") as never));
     expect((b as { ok?: boolean }).ok, JSON.stringify(b)).toBe(true);
   });
-  it("外贸线「渠道运营 + 市场管理」（渠道运营过 71）新建内贸客户：70 拦，句子是「你是外贸，不能新建内贸客户」；建外贸过", async () => {
+  it("外贸线「渠道运营 + 市场管理」（渠道运营过 71）新建内贸客户：记在自己名下 70 拦，句子是「不能留在自己名下」（E-1535）；建外贸过", async () => {
     await 开(true);
-    expect(错(await 以(外渠兼市场, () => saveCustomer(客户入参(外渠兼市场, "渠道甲", "内贸") as never)))).toBe(外贸拒内贸客户);
+    expect(错(await 以(外渠兼市场, () => saveCustomer(客户入参(外渠兼市场, "渠道甲", "内贸") as never)))).toBe(留自己名下话("内贸"));
     const ok = await 以(外渠兼市场, () => saveCustomer(客户入参(外渠兼市场, "渠道乙", "外贸") as never));
     expect((ok as { ok?: boolean }).ok, JSON.stringify(ok)).toBe(true);
   });
@@ -149,23 +149,21 @@ describe("内贸市场成员建「暂不分配」客户、地址在国外、选�
     expect(错(b) ?? "", JSON.stringify(b)).not.toContain("没开");
     expect(await prisma.project.count({ where: { name: "一期" } }), JSON.stringify(b)).toBe(1);
   });
-  it("明确选了别线的照旧拦：客户标外贸、或手选分配方向外贸，仍报「你是内贸，不能新建外贸…」", async () => {
+  it("明确选了别线、选自动分配的也放行（E-1535，原 E-1247 B 是拦）：客户标外贸、没选线按地址定到外贸、手选分配方向外贸，项目线都记外贸", async () => {
     await 开(false);
     await 开自动分配();
-    const 前 = await 行数();
-    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "标外贸", "外贸"))))).toBe(内贸拒外贸客户);
-    // 页面带项目时不交客户业务线（null）：没明确选「暂不分配」，按地址自动定到外贸的照样拦（E-1247 选 B）
-    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "没选线", null))))).toBe(内贸拒外贸客户);
-    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "手选外贸", "暂不分配", { 分配方向: "外贸" }))))).toBe(内贸拒外贸项目);
-    expect(await 行数()).toEqual(前);
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "标外贸", "外贸"))))).toBeUndefined();
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "没选线", null))))).toBeUndefined();
+    expect(错(await 以(内市场, () => 建档向导(向导自动(内市场, "手选外贸", "暂不分配", { 分配方向: "外贸" }))))).toBeUndefined();
+    expect(await prisma.project.count({ where: { name: "一期", bizLine: "外贸", creatorId: 内市场.id } })).toBe(3);
   });
 });
 
 describe("开关关着：只剩 70", () => {
-  it("销售管理 / 市场管理 / 条线总管理新建外贸客户：都说别线话（不说角色话）；系统管理员不管", async () => {
+  it("销售管理 / 市场管理 / 条线总管理新建外贸客户：都说线的话（不说角色话；市场管理记在自己名下说「不能留在自己名下」，E-1535）；系统管理员不管", async () => {
     await 开(false);
     for (const u of [内销管, 内市场, 内总]) {
-      expect(错(await 以(u, () => saveCustomer(客户入参(u, `关-${u.name}`, "外贸") as never))), u.name).toBe(内贸拒外贸客户);
+      expect(错(await 以(u, () => saveCustomer(客户入参(u, `关-${u.name}`, "外贸") as never))), u.name).toBe(u === 内市场 ? 留自己名下话("外贸") : 内贸拒外贸客户);
     }
     const 管 = await 以(系统管理员, () => saveCustomer(客户入参(系统管理员, "关-系统管理员", "外贸") as never));
     expect([内贸拒外贸客户, 外贸拒内贸客户, 角色不能新建话]).not.toContain(错(管) ?? "");

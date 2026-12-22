@@ -134,3 +134,16 @@ it("「主渠道」弹窗：只有一个渠道都没挂的主渠道有「删除�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("「主渠道」弹窗里点删除：问句和两个键都在操作格里，不被切（T-0780）", async () => {
+  const { page } = await open();
+  try {
+    await page.getByRole("button", { name: /主渠道/ }).first().click();
+    const 行 = page.locator(".ant-modal .ant-table-tbody tr.ant-table-row", { hasText: "空主渠道" });
+    await 行.getByRole("button", { name: /^删\s*除$/ }).click();
+    await expect.poll(() => 行.locator(".inlc-ask").evaluate((e) => getComputedStyle(e).opacity)).toBe("1");
+    const 出 = await 行.evaluate((tr) => { const 格 = tr.querySelector("td:last-child")!.getBoundingClientRect(); return [...tr.querySelectorAll(".inlc-q, .inlc-yes, .inlc-no")].map((e) => { const r = e.getBoundingClientRect(); return Math.round(Math.max(r.right - 格.right, 格.left - r.left)); }); });
+    expect(出).toHaveLength(3);
+    expect(Math.max(...出)).toBeLessThanOrEqual(0);
+  } finally { await page.close(); }
+});

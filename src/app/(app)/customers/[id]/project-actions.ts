@@ -45,7 +45,7 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 新项目所在地 } from "@/lib/project/profile-rules";
 import { 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
-import { 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户存了推项目 } from "@/lib/project/auto-advance";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -287,7 +287,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建
     if (org) {
       const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, bizLine: true } }));
-      const 别线 = await 新建别线问题(me.id, 业务线, "项目", { 客户线: 客?.salesOwnerId === me.id ? 客.bizLine : null });
+      const 别线 = await 新建别线问题(me.id, 业务线, "项目", { 客户线: 客?.salesOwnerId === me.id ? 客.bizLine : null, 分出去: 会分出去({ 分配方式: 分配?.i, 负责人: 定时?.接手人 ?? 项目.ownerId, 我: me.id }) }); // 市场成员分得出去的放行（E-1535）
       if (别线) return { ok: false, error: 别线 };
     }
     // 市场成员指定分配先定方向（P-转-26，11-20）：直接指定的负责人、「指定时间」到点的接手人都要在所选方向（业务线内贸 / 外贸）能挑的人里
