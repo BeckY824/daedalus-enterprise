@@ -12,6 +12,8 @@
  */
 import { 附件名公海码 } from "./pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
+import { 沟通给看档, 收起话 } from "./pool-line-scope";
+import { 别线公海项目只给名 } from "./pool-line-view";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
@@ -81,7 +83,9 @@ async function 看得到的项目们(me: { id: string; role?: string }, customer
   // 公海里我是历史负责人的项目：沟通入口、时间线都不出（C-01，lib/project/pool-owner.ts；总管理 / 管理员照出）
   const [看得到, 回避表] = await Promise.all([可见(ps.map((p) => p.customerId)), 回避豁免(me).then((免) => (免 ? ([] as string[]) : 我回避的公海项目(prisma, me.id)))]);
   const 回避 = new Set(回避表);
-  return ps.filter((p) => 露客户(me, p, 看得到) && !回避.has(p.id)).map((p) => ({ 行: p, 主: p.customerId === customerId, 只挂过: !直接.has(p.id) }));
+  // 项目自己在别线公海（T-0766，P-公海-21）：只给名，下一步的时间和文字都不往下发
+  const 只名 = await 别线公海项目只给名(me.id, ps.filter((p) => p.pooledAt).map((p) => p.id));
+  return ps.filter((p) => 露客户(me, p, 看得到) && !回避.has(p.id)).map((p) => ({ 行: 只名.has(p.id) ? { ...p, nextStepAt: null, nextStepText: null } : p, 主: p.customerId === customerId, 只挂过: !直接.has(p.id) }));
 }
 
 const 项目名表 = (们: { 行: 项目行 }[]) => new Map(们.map(({ 行 }) => [行.id, 行.name]));
@@ -351,7 +355,11 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const 结果: Record<string, string> = {};
   // 公海里的客户：这一句里写的号码打公海码（E-628 三 审查必改 1），先打码再截
   const 公海们 = 最近.size ? await 在公海的客户们([...最近.keys()]) : new Set<string>();
+  // 客户或项目在别线公海、90 天回避（T-0766）：同客户页沟通，别人写的不给这一句，自己写的给、打码
+  const 给看 = await 沟通给看档(me, [...最近.values()], undefined, 公海们);
   for (const [cid, f] of 最近) {
+    const 档 = 给看.get(f.id);
+    if (收起话(档)) continue;
     const 市场全看 = 全看客.has(cid) && !导入集.has(f.id);
     if (!市场全看) {
       if (被遮的.has(f.id)) continue;
@@ -361,7 +369,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
       const pid = 按项目滤 && !仅 ? f.projectNode?.projectId : undefined;
       if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
     }
-    const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid)).replace(/\s+/g, " ").trim().slice(0, 一句字数);
+    const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid) || !!档?.打码).replace(/\s+/g, " ").trim().slice(0, 一句字数);
     // 只带附件的沟通文字是空的：摘要显示「—」（K-03），不是整格消失
     结果[cid] = 句 || 空值符;
   }

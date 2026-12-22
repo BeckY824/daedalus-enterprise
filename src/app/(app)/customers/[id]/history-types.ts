@@ -17,7 +17,7 @@ export type 建档格 = { 时间: string; 行们: { 键: string; 值: string }[]
 export type 历史页 = { 行们: 历史行[]; 更早: 历史游标 | null };
 
 /** 项目块里一节的头：名字、阶段 · 节点、这一节一共几条 */
-export type 项目概要 = { id: string; 名: string; 阶段: string; 条数: number };
+export type 项目概要 = { id: string; 名: string; 阶段: string; 条数: number; /** 项目自己在别线公海：只给名字，没有明细 */ 只给名?: true };
 /** 入口小方框上的数（页面首屏一句 SQL）：我看得到的客户 / 项目变更条数、看得到的项目个数、最近一条的时刻 */
 /** 状态 = 三态开着（关着不数客户状态留痕、筛选里不摆「状态」） */
 export type 历史摘要 = { 客户: number; 项目: number; 项目数: number; 最近: string | null; 状态: boolean };

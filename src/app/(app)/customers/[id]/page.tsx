@@ -20,7 +20,7 @@ import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
-import { 历史变更摘要, 客户页可看项目, 费用字段们of } from "./history-data";
+import { 历史入口摘要, 客户页可看项目 } from "./history-data";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
 import DupeTrailCard from "./DupeTrailCard";
@@ -292,9 +292,9 @@ export default async function CustomerDetailPage({
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
     企 ? 项目区P.then(async (z) => {
       // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
-      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史变更摘要(customer.id, ids, [...await 能看钱的页签ids(me, ids)], await 费用字段们of(me)); }
+      if (!(await 是市场创建全看客户(me.id, customer.id))) { const ids = z?.页签们.map((t) => t.id) ?? []; return 历史入口摘要(me, customer.id, ids, [...await 能看钱的页签ids(me, ids)]); }
       const 看 = await 客户页可看项目(me, customer.id);
-      return 历史变更摘要(customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id), await 费用字段们of(me));
+      return 历史入口摘要(me, customer.id, 看.map((p) => p.id), 看.filter((p) => p.钱可见).map((p) => p.id));
     }) : null,
     // 顶上「还有 N 家同名」提示（12-15 C 审查建议 2）：原来 await 在 JSX 属性里排在大 Promise.all 后面串行；这里和上面各句并行，
     // 名键底数据走进程内短缓存（dupe-groups.ts 名键底数据，指纹一句 SQL），查询条数不多于原来

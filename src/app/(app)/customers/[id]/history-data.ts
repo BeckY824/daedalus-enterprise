@@ -54,6 +54,7 @@ import { 客户页项目列表, 能看的项目, 看不到的在推数, 客户�
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
+import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
@@ -393,6 +394,24 @@ export async function 客户历史页(me: SessionUser, c: 客户行, 筛: 历史
  * 历史变更按它去掉开票类记录（金额、可开票金额都在里面）
  */
 export async function 客户页可看项目(me: SessionUser, customerId: string) {
+  const 行 = await 可看项目行们(me, customerId);
+  // 项目自己在别线公海（T-0766，P-公海-21）：只留名字，阶段、结局、钱、变更明细都不给
+  const 只名 = await 别线公海项目只给名(me.id, 行.filter((p) => p.pooledAt).map((p) => p.id));
+  return 行.map((p) => (只名.has(p.id) ? { ...p, phase: "", node: "别业务线公海", result: null, 钱可见: false, 只给名: true } : { ...p, 只给名: false }));
+}
+
+/** 这批项目里能给变更明细的（去掉别线公海只给名的）：入口计数、同号录入、「为什么」、项目块同一把尺 */
+export async function 给明细的项目(me: SessionUser, ids: readonly string[]): Promise<string[]> {
+  const 只名 = await 别线公海项目只给名(me.id, ids);
+  return ids.filter((id) => !只名.has(id));
+}
+
+/** 客户页入口小方框的摘要：条数、最近时刻不算只给名的项目，个数照数（弹窗里名字还在） */
+export async function 历史入口摘要(me: SessionUser, customerId: string, ids: readonly string[], 钱ids: readonly string[]): Promise<历史摘要> {
+  return { ...(await 历史变更摘要(customerId, await 给明细的项目(me, ids), 钱ids, await 费用字段们of(me))), 项目数: ids.length };
+}
+
+async function 可看项目行们(me: SessionUser, customerId: string) {
   if (await 是市场创建全看客户(me.id, customerId)) {
     const 回避 = new Set((await 回避豁免(me)) ? [] : await 我回避的公海项目(prisma, me.id));
     const 行 = await 改写合同列(await 看全部(() => prisma.project.findMany({
@@ -418,7 +437,8 @@ export async function 客户页可看项目(me: SessionUser, customerId: string)
  */
 export async function 历史项目们(me: SessionUser, customerId: string, 号: 号码器, 选项?: { 客户负责人?: boolean; 今?: Date }): Promise<{ 项目们: 项目概要[]; 看不到: number; 同事项目行?: 同事项目行[]; 同事项目共?: number; /** 只读建档人那几个项目的 id：不给钱，展开历史时要去掉开票类记录（调用方用，不下发） */ 不给钱ids: string[] }> {
   const 可看 = await 客户页可看项目(me, customerId);
-  const ids = 可看.map((p) => p.id);
+  const 全ids = 可看.map((p) => p.id);
+  const ids = 可看.filter((p) => !p.只给名).map((p) => p.id);
   const 钱ids = 可看.filter((p) => p.钱可见).map((p) => p.id);
   // 费用字段改动（1218A T-0508 ②）：展开后列了的，节上的条数也数；只数钱可见的项目 × 我看得到的字段（同 项目历史页 的筛法）
   const 费用可看 = 钱ids.length ? [...(await 我看得到的费用字段集(me))] : [];
@@ -427,9 +447,9 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
     ids.length ? prisma.entLeadVerifyLog.groupBy({ by: ["projectId"], where: { projectId: { in: ids }, step: { not: 市场判定步 } }, _count: { _all: true } }) : [],
     ids.length ? prisma.entBlocker.findMany({ where: { projectId: { in: ids } }, select: { projectId: true, _count: { select: { logs: true } } } }) : [],
     ids.length ? prisma.auditLog.groupBy({ by: ["entityId"], where: { entity: "Project", entityId: { in: ids }, OR: [{ action: { in: [...开票和结算动作们] }, entityId: { in: 钱ids } }, { action: "update", detail: { contains: 放回留痕标识 } }, { action: 公海捞取历史动作 }, ...(费用可看.length ? [{ action: 费用值动作, entityId: { in: 钱ids }, OR: 费用可看.map((id) => ({ detail: { contains: `"字段Id":"${id}"` } })) }] : [])] }, _count: { _all: true } }) : [],
-    看不到的在推数(customerId, ids),
+    看不到的在推数(customerId, 全ids),
     // 后售培育（P-界面-63）：一次判完这几节（同客户详情项目页签 project-zone.ts；没有停在潜客培育的不查库）
-    后售项目们(可看.map((p) => ({ ...p, customerId }))),
+    后售项目们(可看.filter((p) => !p.只给名).map((p) => ({ ...p, customerId }))),
   ]));
   const 数 = new Map<string, number>();
   for (const r of 节点) 数.set(r.projectId, (数.get(r.projectId) ?? 0) + r._count._all);
@@ -437,10 +457,10 @@ export async function 历史项目们(me: SessionUser, customerId: string, 号: 
   for (const r of 卡点) 数.set(r.projectId, (数.get(r.projectId) ?? 0) + r._count.logs);
   for (const r of 开票) if (r.entityId) 数.set(r.entityId, (数.get(r.entityId) ?? 0) + r._count._all);
   // E-1016：客户负责人本人（调用方判过：客户不在公海、我是负责人）看到的同事项目一行行，替掉「还有 N 个同事在推的项目你看不到」那句；变更照旧不显示
-  const 同事 = 选项?.客户负责人 ? await 客户负责人看的同事项目(customerId, ids, 选项.今) : null;
+  const 同事 = 选项?.客户负责人 ? await 客户负责人看的同事项目(customerId, 全ids, 选项.今) : null;
   return {
     ...(同事?.行们.length ? { 同事项目行: 同事.行们.map((r) => ({ ...r, 名: 文字打码(r.名, 号) })), 同事项目共: 同事.共 } : {}),
-    项目们: 可看.map((p) => ({ id: p.id, 名: 文字打码(p.name, 号), 阶段: `${p.phase} · ${节点字({ ...p, node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典) })}`, 条数: 数.get(p.id) ?? 0 })),
+    项目们: 可看.map((p) => p.只给名 ? { id: p.id, 名: 文字打码(p.name, 号), 阶段: p.node, 条数: 0, 只给名: true as const } : ({ id: p.id, 名: 文字打码(p.name, 号), 阶段: `${p.phase} · ${节点字({ ...p, node: 显示节点名(p.node, 后售们.has(p.id), 企业版字典) })}`, 条数: 数.get(p.id) ?? 0 })),
     看不到: 共,
     不给钱ids: 可看.filter((p) => !p.钱可见).map((p) => p.id),
   };
