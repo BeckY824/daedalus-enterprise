@@ -24,7 +24,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 读组织, 读组织于, 直属上级of, 虚线上级of, 是系统管理员of, type 组织 } from "@/lib/enterprise/org";
 import { 可标已开票键 } from "@/lib/enterprise/org-core";
 import { 是交付 } from "./nodes";
-import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 是看不到提成的财务, 能填结算, 开票列表财务, 能进开票名单 } from "@/lib/enterprise/permissions";
+import { 只读按线, 管理员看全部, 只读角色, 是总管理, 是系统管理员, 是教练, 只看的人, 能看全部, 能编辑项目, 能填结算, 开票列表财务, 能进开票名单 } from "@/lib/enterprise/permissions";
 import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订单金额列of, 结算金额列, 结算状态值 } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
@@ -49,7 +49,7 @@ export function 能改提成比例(me: 谁, org: 组织 | null): boolean {
 
 /**
  * 配「每人」的提成比例（底价 / 溢价 / 结算金额比例 / 结算口径）：总管理，加两位财务（T-0697，Even E-1486 第 4 点选 B、E-1487 照办：财务能看能改每人全部比例）。
- * 只放「比例」这一项：业务线三套（能改提成比例）、提成金额、分配（能改提成）、更正（能更正提成）、看提成卡（能看提成）对财务都照旧关着。
+ * 只放「比例」这一项：业务线三套（能改提成比例）、提成金额、分配（能改提成）、更正（能更正提成）对财务照旧关着；看提成卡（能看提成）按 E-1513 财务可看。
  * 财务 = 开票列表财务（按人写死）且 能进开票名单（在职、没设只看某人、销售教练不算）；万一同时是系统管理员，本来就是总管理
  */
 export function 能配每人提成比例(me: 谁, org: 组织 | null): boolean {
@@ -95,11 +95,9 @@ export function 能改提成(me: 谁, p: { ownerId: string; pooledAt?: Date | nu
 /** 销售教练看不看得到提成（11-17 评估定：默认藏）。提成卡、AI 查提成表都走 能看提成，要放开只改这一处 */
 export const 销售教练能看提成 = false;
 
-/** 看提成卡：能改的人、已进组的组员、负责人的直属 / 虚线上级、总管理和管理员（看全部，管理员只读）。
+/** 看提成卡：能改的人、已进组的组员、负责人的直属 / 虚线上级、总管理和管理员（看全部，管理员只读，财务是只读管理员，T-0723 起同样看得到：E-1513 覆盖 E-593 / E-618 里「财务不看提成」那半）。
  *  11-01 起只认业务角色，账号是主管不再能看全部。销售教练按 销售教练能看提成（默认看不到） */
 export function 能看提成(me: 谁, p: { ownerId: string; pooledAt?: Date | null }, 在组: ReadonlySet<string>, org: 组织 | null): boolean {
-  // 两位财务看不到提成的金额、比例、分配（E-593 / E-618 / E-1254，不挂「财务管理」开关）：详情提成卡、首页 AI 提成表都走这里
-  if (是看不到提成的财务(me, org)) return false;
   if (!销售教练能看提成 && 是教练(me, org)) return false;
   if (能改提成(me, p, org) || me.id === p.ownerId || 在组.has(me.id) || 能看全部(me, org) || 只读按线(me, org) || 管理员看全部(me, org)) return true;
   return !!org && (直属上级of(org, p.ownerId) === me.id || 虚线上级of(org, p.ownerId) === me.id);
@@ -676,8 +674,6 @@ export async function 读项目提成(
   db: Pick<Prisma.TransactionClient, "entCommission" | "entCommissionSplit">,
 ): Promise<提成卡 | null> {
   if (!企业版()) return null;
-  // 两位财务一概没有提成卡（包括「待判定」那条例外），不挂「财务管理」开关
-  if (是看不到提成的财务(me, org)) return null;
   const 在组 = new Set(在组ids);
   const 待判定 = !!p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt;
   // 待判定的项目：销售管理（负责人所在线）要在提成卡上选，不在「能看提成」里的也让看
