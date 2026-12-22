@@ -11,10 +11,11 @@ import { useState } from "react";
 import { Button, Input, InputNumber } from "antd";
 import { useRouter } from "next/navigation";
 import SaveButton from "@/components/SaveButton";
+import { WhyOff } from "@/components/SchemeC";
 import { 金额 } from "@/lib/currency";
 import type { 回款 } from "@/lib/project/payment-db";
 import { 取不到话 } from "@/lib/project/order-fx";
-import { 折人民币, 折算口径话, 没率话, 汇率待补, 汇率已锁, 汇率说明, 原因上限 } from "@/lib/project/payment-fx";
+import { 折人民币, 折算口径话, 没率话, 汇率待补, 汇率已锁, 汇率说明, 原因上限, 规整手填 } from "@/lib/project/payment-fx";
 import { 手填回款汇率, 重取回款汇率 } from "../payment-actions";
 
 /** 服务端有没有把汇率字段给过来（财务管理开着才给） */
@@ -28,6 +29,9 @@ export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
   if (!有汇率字段(x) || x.currency === "CNY") return null;
   const 锁 = 汇率已锁(x);
   const 待补 = 汇率待补(x);
+  /** 保存键灰着的原因：和服务端拒绝同一句 */
+  const 填了 = 规整手填(率, 因);
+  const 汇率缺 = "error" in 填了 ? 填了.error : null;
   async function 存() {
     if (!率) return { ok: false, error: "先填汇率" };
     const r = await 手填回款汇率(x.id, 率, 因);
@@ -57,7 +61,7 @@ export function PayFxLine({ x, 能改 }: { x: 回款; 能改: boolean }) {
         <div className="pay-fx-form">
           <InputNumber aria-label="汇率（1 单位外币折多少人民币）" placeholder="1 单位外币折多少元" min={0.0001} max={1000} precision={6} controls={false} value={率} onChange={(v) => set率(typeof v === "number" ? v : null)} />
           <Input aria-label="手填汇率的原因" placeholder="原因（必填）" maxLength={原因上限} value={因} onChange={(e) => set因(e.target.value)} />
-          <SaveButton disabled={!率 || !因.trim()} 做={存} 已保存="已改汇率">保存汇率</SaveButton>
+          <WhyOff why={(!率 || !因.trim()) && 汇率缺}><SaveButton disabled={!率 || !因.trim()} 做={存} 已保存="已改汇率">保存汇率</SaveButton></WhyOff>
         </div>
       )}
     </div>

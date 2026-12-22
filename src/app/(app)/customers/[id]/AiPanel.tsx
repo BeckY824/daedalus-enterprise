@@ -13,6 +13,8 @@ import { AI流错误码 } from "@/lib/ai-stream-codes";
 import AiWait from "@/components/AiWait";
 import BriefBody from "./BriefBody";
 import AiCost, { useAiMeter, useAiOutOfCredits } from "@/components/AiCost";
+import { WhyOff } from "@/components/SchemeC";
+import { AI用完话 } from "@/lib/disabled-why";
 import { 起草, 草稿键, useCopyDraft, type 草稿类 } from "@/lib/draft-jobs";
 import { 起草语言们, 起草语气们, type 起草语言, type 起草语气 } from "@/lib/draft-style";
 import { useLocalPref } from "@/lib/local-pref";
@@ -196,9 +198,9 @@ export default function AiPanel({
       {/* 还没生成过：摆一颗按钮，不替人做决定。点了才花那一次额度 */}
       {hasRecords && !loading && !result && !调用错 && (
         <div className="rec-ai-idle">
-          <Button type="primary" size="small" icon={<ThunderboltOutlined />} onClick={regenerate} disabled={AI已用完}>
+          <WhyOff why={AI已用完 && AI用完话}><Button type="primary" size="small" icon={<ThunderboltOutlined />} onClick={regenerate} disabled={AI已用完}>
             生成{简报叫}
-          </Button>
+          </Button></WhyOff>
           <span>读完这位{b.customer}的全部跟进，给一段故事线和下一步建议。{计次 && "会用掉 1 次 AI 额度。"}</span>
         </div>
       )}
@@ -244,7 +246,7 @@ export default function AiPanel({
             }
           }}
           suffix={
-          <Button
+          <WhyOff placement="topRight" why={loading ? null : AI已用完 ? AI用完话 : !hasRecords ? "还没有跟进记录，先记一条才能问" : !q.trim() && "先写要问的，才能发"}><Button
               type="primary"
               size="small"
               className="rec-send"
@@ -255,7 +257,7 @@ export default function AiPanel({
                 setQ("");
               }}
               aria-label="问"
-            />
+            /></WhyOff>
           }
         />
         <div className="rec-chips">

@@ -9,6 +9,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type SelectProps } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import { CloseOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
@@ -676,7 +677,7 @@ export default function ProjectsView({
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
       ) : null) : r.pooled && !能分公海客户项目 ? null : r.虚线只读 ? (
         // 虚线上级只读（E-1226 二）：转让、改派、自动分配一律不给，按钮置灰写原因（服务端同样拦；新线索页和项目页筛线索都一样）
-        <Tooltip title={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></Tooltip>
+        <WhyOff why={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></WhyOff>
       ) : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
         // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
         <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
