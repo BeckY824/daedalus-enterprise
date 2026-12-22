@@ -4,6 +4,7 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
@@ -1626,11 +1627,16 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
  * 只认挂在这个项目上的沟通；同事的客户 / 虚线下属的客户（只读客户）改不了、删不了，和客户页不摆编辑删除一致。
  * 删 = 企业版软删，进「设置 → 回收站」，30 天内系统管理员、回收站副手能恢复
  */
-async function 项目上的沟通(projectId: string, followUpId: string, 本人?: { id: string }) {
+async function 项目上的沟通(projectId: string, followUpId: string, 本人?: { id: string; role: string }) {
   if (typeof projectId !== "string" || typeof followUpId !== "string" || !projectId || !followUpId) return { ok: false as const, error: "这条沟通的信息不完整，刷新看看" };
   const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId }, select: { projectId: true } });
   if (!挂 || 挂.projectId !== projectId) return { ok: false as const, error: "这条沟通不在这个项目上了，刷新看看" };
   const f = await prisma.followUp.findUnique({ where: { id: followUpId } });
+  // 只负责项目、看不到客户的人改自己 30 分钟内记的那条（T-0808）：限定层读不到，按「本人记、挂在自己负责的项目上」再认；saveFollowUp 里 本人限时改挡 再核
+  if (!f && 本人) {
+    const 我的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 本人.id, deletedAt: null } }));
+    if (我的 && 本人限时可改of(本人, 我的) && (await 自己负责的项目(本人, 我的.customerId, projectId))) return { ok: true as const, f: 我的 };
+  }
   if (!f) return { ok: false as const, error: "这条沟通已经不在了（可能在别处删了），刷新看看" };
   const c = await prisma.customer.findUnique({ where: { id: f.customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };

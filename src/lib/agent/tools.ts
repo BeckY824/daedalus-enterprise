@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 记沟通卡称呼 } from "@/lib/enterprise/own-project-follow";
 import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
@@ -1681,15 +1682,17 @@ function proposeTool(name: string, description: string, args: string, kind: Prop
         const found = id
           ? await prisma.customer.findUnique({ where: { id }, select: { ...现值选取, pool: { select: { customerId: true } } } })
           : null;
-        if (!found) return { summary: "没有这位", data: { error: "id 不对，先用 search_customers 拿到 id" } };
+        // 只负责项目、看不到客户的人（T-0808）：记沟通卡照出，卡上写自己的项目名，不带客户名
+        const 自己的 = !found && id && kind === "add_followup" && ctx.b.projectMode === true ? await 记沟通卡称呼(ctx.userId, id) : null;
+        if (!found && !自己的) return { summary: "没有这位", data: { error: "id 不对，先用 search_customers 拿到 id" } };
         // 公海客户改档案 / 改状态先不出卡：现值整份发到浏览器，名字原值会把号码型名字漏出去。确认时 只读客户 也会拦。
-        if (found.pool && (kind === "update_customer" || kind === "set_status")) {
+        if (found?.pool && (kind === "update_customer" || kind === "set_status")) {
           const 话 = 公海客户先领取说(公海名打码(客户显名(found), true), "改");
           return { summary: 话, data: { error: 话 } };
         }
         // 卡上「给「X」记一条」叫显名（11-19 全称选填：空着兜简称 / 客户编号）。公海里整串是号码的只改这一格展示。
-        c = { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) };
-        if (kind === "update_customer" || kind === "set_status") {
+        c = found ? { id: found.id, name: 公海名打码(客户显名(found), !!found.pool) } : { id, name: 自己的! };
+        if (found && (kind === "update_customer" || kind === "set_status")) {
           /*
             现值里的电话**也打码**（2026-10-02 排查 AI A3）。原来说「这是预填值、会原样写回」所以不打码——那句不成立：
             现值只给卡片显示和确认时的比对（apply.ts D4）用，写库用的是 changes；而它整份发到了浏览器，
