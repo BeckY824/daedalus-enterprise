@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
-import { 能力表 } from "@/lib/capability-data";
+import { 二阶段前已有, 全部key, 现状放行新增, 能力表 } from "@/lib/capability-data";
 import { 需能力键们 } from "@/lib/enterprise/settings-registry";
 
 const 不登记: Readonly<Record<string, string>> = {
@@ -121,6 +121,12 @@ describe("判断的能力键都登记了", () => {
   it("没有没登记的键；不该登记的要在「不登记」里写理由", () => expect(没登记(们)).toEqual([]));
   it("键认不出来的调用都在「动态参数」里写了理由", () => expect(解不出(们)).toEqual([]));
   it("设置注册表「需能力」的键都登记了", () => expect(需能力键们.filter((k) => !登记.has(k))).toEqual([]));
+  // 用常量写的键旧守卫认不出：登记了却漏放行，没有授权文件的客户写 true 也打不开
+  it("代码里判断的新增键都在「现状放行新增」里", () => {
+    const 放行 = new Set<string>([...二阶段前已有, ...现状放行新增]);
+    const 判断的 = new Set(们.map((h) => h.键));
+    expect(全部key.filter((k) => 判断的.has(k) && !放行.has(k))).toEqual([]);
+  });
   it("两张清单没有过期条目，「不登记」的确实没登记", () => {
     const 键们 = new Set(们.map((h) => h.键)), 动 = new Set(们.filter((h) => h.键 === null).map((h) => `${h.文件}:${h.参}`));
     expect(Object.keys(不登记).filter((k) => !键们.has(k) || 登记.has(k))).toEqual([]);
