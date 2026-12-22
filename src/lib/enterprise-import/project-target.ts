@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
@@ -27,6 +28,7 @@ import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 进过订单 } from "../enterprise/legacy-transfer";
 import { 签约日期开着 } from "../project/sign-date-on";
+import { 项目附属改客户 } from "../enterprise/project-attached";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
@@ -43,6 +45,11 @@ export const 无主入池理由 = `${回收原因前缀}导入时没有负责人
 
 /** 进「没写进去的」、撤回 / 恢复留下来的原因（T-0219） */
 export const 导入进订单缺签约话 = "这个项目以前进过订单、签约日期空着，导入不改它的阶段（不然业绩会算两次）；请到项目上划转（或推进）到订单并填签约日期";
+/** 原系统把已有项目换了客户：这一格不写，记进「没写进去的」（T-0767） */
+export const 导入不换项目客户话 = "所属客户没改：导入不改已有项目的所属客户，要换请打开这个项目用「换客户」；这一行其余的格照写";
+
+/** 新跟进表里写的客户和项目现在的客户不是一位：跟项目走，记进「没写进去的」（T-0767） */
+export const 导入跟进随项目话 = "所属客户没按表里写：这条跟进跟着项目，挂到了项目和项目现在的客户名下；要换客户请打开这个项目用「换客户」，跟进会一起过去";
 
 /** 比对格子 → 项目上的 phase / node / result */
 function 位置(v: 值表): { phase: 阶段; node: string; result: string | null } {
@@ -175,7 +182,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   await 项目变了(tx as Prisma.TransactionClient, [String(v.customerId)]); // 1213A-B4：批量导入走 收集后重算（apply.ts 一趟），这里只登记
   if (!负责人) await 无主项目进公海(tx, p.id, 记谁, 现在);
   // 直接建在订单阶段不经 改项目节点：这里补一条「没底价进订单」提醒（无主进公海的 提醒补底价 自己判掉）
-  if (位.phase === "订单") await 提醒补底价(tx, p.id);
+  if (位.phase === "订单") await 提醒补底价(tx, p.id, { 不发本人: true });
   return p.id;
 }
 
@@ -227,7 +234,7 @@ export async function 跳过进订单(
  * 撤回「改进订单」的导入后才不会剩一条没赢单却有实际提成的记录。
  * 撤回导入时作废的待补不复原（线索流失改回 → 撤回 → 结局回到线索流失，待补仍是作废）：与撤培育计划撤回不重建同一种刻意不对称。
  */
-export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false): Promise<void> {
+export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值表, 现在: string, 操作人?: string, 撤回导入 = false, 放行换客户 = 撤回导入): Promise<void> {
   // 「财务管理」开着：订单阶段的预计成交金额只读（金额第一刀 E-1250 回 2）。导入、冲突「采用原系统」、撤回、恢复四条路都经这一处：这一格不写，别的格照写。
   // 调用方要记「没写进去」的说明、不把它记成已写，先用 订单金额锁住 判（同一个条件）；这里是兜底，谁漏判也写不进
   if ("amount" in 改动 && (await 订单金额锁住(tx, id))) {
@@ -237,11 +244,20 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   if (await 合同格要跳过(tx, id, 改动, {})) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(合同格键们 as readonly string[]).includes(k))) as 值表;
   // 兜底（调用方先判 进订单缺签约 好写说明）：以前进过订单、签约日期空着的不改进订单；别的格照写
   if (await 进订单缺签约(tx, id, 改动)) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
+  // T-0767：导入不改已有项目的所属客户（要换到项目上用「换客户」，那边有交接、业务线、公海、合并几道拦）。撤回 / 恢复老批次是还原，放行。
+  // 调用方先判好写说明（apply.ts 对照、resolve.ts 定冲突），这里是兜底
+  if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
   // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
-  const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
+  const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, remark: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
   if (!原) throw new 写不进("项目不在了");
+  // 导出表里公海客户的备注是打码样子，再导回来：没动的换回原文，动过还带码的不写。撤回导入是还原库里存过的，不判
+  if (!撤回导入 && typeof 改动.remark === "string") {
+    const 换 = await 公海码换回(改动.remark, 原.remark, async () => !!(await tx.customerPool.findUnique({ where: { customerId: 原.customerId }, select: { customerId: true } })));
+    if (换 === null) throw new 写不进(打码不能存话);
+    改动 = { ...改动, remark: 换 };
+  }
   const 新 = 位置({ stage: 有("stage") ? 改动.stage : 现值.stage, status: 有("status") ? 改动.status : 现值.status });
   // 库里存着旧名（10-31 改名前的 明确需求、成功交付…）的先对到新名再比：同一个节点不算改，不白记一条节点变更
   const 原节点 = 本套名(原.node, 企业版字典);
@@ -283,6 +299,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
     ...(进 ? { pooledAt: new Date(现在) } : {}),
     ...(出 ? { pooledAt: null } : {}),
   } });
+  // 只有撤回 / 恢复老批次走得到：项目上挂着的跟着换，不落在另一位客户名下
+  if (有("customerId") && String(改动.customerId) !== 原.customerId) await 项目附属改客户(tx, id, 原.customerId, String(改动.customerId));
   if (节点变了) {
     // 收口：写节点 / 结局 → 提成（进订单固定）→ 撤培育计划（导入把项目从潜客培育改走、或在潜客培育上落线索流失；整批撤回导入时计划不会重建，硬删的）→ 线索流失改回作废补位 → 留痕
     // 操作日志记导入的人，没给记负责人；节点日志的 userId 记新负责人（没换就记原负责人 / 创建人）
@@ -294,6 +312,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       另写: {},
       留痕: { userId: 记谁 },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
+      补底价不发本人: true,
     });
   }
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };

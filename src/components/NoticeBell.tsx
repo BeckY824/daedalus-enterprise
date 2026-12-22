@@ -12,7 +12,7 @@ import { useSystemReducedMotion } from "@/lib/reduced-motion";
 import { 时长, 曲线, 间隔 } from "@/lib/motion";
 import { 读我的通知, 读通知动静, 标已读, 全部标已读, 驳回恢复申请, 不再提醒点评进展 } from "@/app/(app)/notice-actions";
 import type { 通知行 } from "@/lib/enterprise/notify";
-import { 去放弃参数, 放弃后要离开 } from "@/lib/enterprise/lead-giveup-core";
+import { 去放弃参数, 放弃后要离开, 豁免成了话, type 豁免次 } from "@/lib/enterprise/lead-giveup-core";
 import GiveUpDialog from "@/app/(app)/projects/[id]/GiveUpDialog";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 其他项, 默认驳回理由 } from "@/lib/enterprise/dict-kinds";
@@ -195,13 +195,13 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
   };
   /** 正在放弃的那条（原地弹框）；放弃成了的：项目 id → 接手人 */
   /** 去 = 这条通知的链接去掉 ?giveup=1（服务端已换成项目页会跳去的最终地址，notice-actions.ts 读我的通知） */
-  const [放的, set放的] = useState<{ 通知: string; 项目: string; 去: string | null } | null>(null);
+  const [放的, set放的] = useState<{ 通知: string; 项目: string; 去: string | null; 次?: 豁免次 } | null>(null);
   const [放成, set放成] = useState<Readonly<Record<string, string>>>({});
   /** 「放弃（豁免）」：标已读 + 原地弹放弃框 */
   const 点放弃 = (r: 通知行) => {
     if (!r.放弃项目) return;
     点({ ...r, link: null });
-    set放的({ 通知: r.id, 项目: r.放弃项目, 去: r.link ? 去放弃参数(r.link) : null });
+    set放的({ 通知: r.id, 项目: r.放弃项目, 去: r.link ? 去放弃参数(r.link) : null, 次: r.豁免次 });
   };
 
   /** 「驳回」（申请恢复无效客户，E-599 二）：弹后果框写理由（预填「该客户已核实为无效，不予恢复」可改，必填）；成了这条换成「已驳回」 */
@@ -352,10 +352,10 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                         </span>
                       </button>
                       {r.放弃项目 && 放成[r.放弃项目] ? (
-                        <div className="notice-giveup-done" role="status" data-testid="notice-giveup-done">已放弃，转给 {放成[r.放弃项目]}</div>
+                        <div className="notice-giveup-done" role="status" data-testid="notice-giveup-done">{放成[r.放弃项目]}</div>
                       ) : r.放弃项目 ? (
                         <div className="notice-giveup">
-                          <Button size="large" danger className="notice-giveup-btn" onClick={() => 点放弃(r)} data-testid="notice-giveup">放弃（豁免）</Button>
+                          <Button size="large" danger className="notice-giveup-btn" onClick={() => 点放弃(r)} data-testid="notice-giveup">豁免</Button>
                         </div>
                       ) : null}
                       {r.驳回客户 && 驳回成.has(r.驳回客户) ? (
@@ -390,11 +390,11 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
       {放的 && (
         <GiveUpDialog
           key={放的.通知}
-          projectId={放的.项目} 开 关={() => set放的(null)}
+          projectId={放的.项目} 开 次={放的.次} 关={() => set放的(null)}
           // 铃铛里没有「线索验证」框：关抽屉去项目页判
           打开判无效={() => { set开着(false); 去页.push(放的.去 ?? `/projects/${encodeURIComponent(放的.项目)}`); }}
           成={(接手人, 客户) => {
-            set放成((原) => ({ ...原, [放的.项目]: 接手人 }));
+            set放成((原) => ({ ...原, [放的.项目]: 豁免成了话(接手人, 客户.退待分配) }));
             set放的(null);
             // 正停在这条线索（项目页、客户详情这条项目）或这位客户上（跟着转走了，或没选项目、客户也没留给他）：刷新会 404（他已不是负责人，同 #388），
             // 去项目列表（抽屉里那句「已放弃，转给 X」留着）；别的页重拉一遍

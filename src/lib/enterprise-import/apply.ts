@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 订单金额锁住, 跳过进订单, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过进订单, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -57,6 +57,7 @@ import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, �
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
 import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
+import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
@@ -520,6 +521,8 @@ export type 改的批 = {
   撤回导入?: true;
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
   还原写?: true;
+  /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
+  分配留下?: string;
 };
 
 /**
@@ -703,6 +706,16 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
         delete 改动[k]; // 没写就别记进导入记录：记了的话撤回以为写过（整行撤不回），撤了再恢复还会把锁定的值盖掉
         continue;
       }
+      if (k === "assignWay") {
+        // T-0710：落库前归一成五值（撤回 / 恢复是整格原样写回，可能是旧值）；归不进的留现值、不记成写过。改动 里换成真写下的值，调用方据它记账
+        const 归 = await 归一分配落库(串(改动[k]), tx);
+        if (!归.ok) {
+          delete 改动[k];
+          if (批) 批.分配留下 = "原来的分配方式不在五种里，没写回，保留现在的值";
+          continue;
+        }
+        if (归.值 !== 串(改动[k])) 改动[k] = 归.值;
+      }
       data[k] = 串(改动[k]);
     }
     if (有("channelId")) Object.assign(data, await 渠道格(tx, 串(改动.channelId)));
@@ -750,7 +763,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);
@@ -824,10 +837,12 @@ export async function 落值(tx: Tx, 现: 现场, w: 待写, 上次: 值表 | nu
   if (w.实体 === "followup") {
     // 商机找不到不算错：清洗时已经提醒过，跟进照挂在客户下面
     let oid = w.父商机 ? await 认父(tx, 现.源, "opportunity", w.父商机) : null;
-    // 父商机建成了项目：跟进挂项目（商机那格留空）；项目和跟进不是同一位客户就不挂
+    // 父商机建成了项目：跟进挂项目（商机那格留空）；库里已有、没挂在这个项目上的跟进，和项目不是同一位客户就不挂
     const 项 = oid ? await tx.project.findUnique({ where: { id: oid }, select: { customerId: true } }) : null;
     if (oid) {
       const o = 项 ?? (await tx.opportunity.findUnique({ where: { id: oid }, select: { customerId: true } }));
+      // T-0767：新跟进、已经挂在这个项目上的，客户跟项目走——导入不改项目的客户，也不把跟进落到 / 摘到另一位客户名下（新跟进换了客户的写说明，说明跟进随项目）
+      if (项 && (!现值 || 现值.projectId === oid)) v.customerId = 项.customerId;
       if (o?.customerId !== v.customerId) oid = null;
     }
     v.opportunityId = 项 ? null : oid;
@@ -906,6 +921,12 @@ async function 联系人号码撞的客户(tx: Tx, phone: string): Promise<strin
   return (await tx.customer.findMany({ where: { id: { in: [...ids] } }, select: { id: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] })).map((c) => c.id);
 }
 
+/** 新跟进表里写的客户和项目现在的客户不是一位、跟项目走了的（落值）：记进「没写进去的」（T-0767） */
+export async function 说明跟进随项目(tx: Tx, 现: 现场, w: 待写, v: 值表): Promise<void> {
+  if (w.实体 !== "followup" || !v.projectId || !w.父客户) return;
+  if ((await 认父(tx, 现.源, "customer", w.父客户)) !== v.customerId) await 记没写的格(tx, 现.批次Id, w, 导入跟进随项目话);
+}
+
 async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   const v = await 落值(tx, 现, w, null, null);
   const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
@@ -920,6 +941,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
     data: { source: 现.源, entity: w.实体, externalId: w.外部ID, targetId: id, fingerprint: w.指纹, written: J(v), raw: J(w.原始), batchId: 现.批次Id },
   });
   await tx.entImportRow.create({ data: { batchId: 现.批次Id, entity: w.实体, externalId: w.外部ID, targetId: id, kind: "create", written: J(库里样(w.实体, v)) } });
+  await 说明跟进随项目(tx, 现, w, v);
   if (w.实体 === "customer") {
     await 无主客户进公海(tx, 现, id, v);
     await 号码待补(tx, 现.批次Id, id, v.phone, true, 创建人);
@@ -1224,6 +1246,16 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     if ("amount" in 上次) 新上次.amount = 上次.amount;
     else delete 新上次.amount;
     await 记没写的格(tx, 现.批次Id, w, 导入订单金额已锁话);
+    金额没写 = true;
+  }
+  // T-0767：已有项目的所属客户导入不改（兜底在 project-target.ts 改项目）；「上次已写」留旧值、指纹记标记，没到项目上换之前每次再导都说一遍
+  if (w.实体 === "opportunity" && ("customerId" in 改动 || "customerId" in 冲) && (await 是项目(tx, ref.targetId))) {
+    delete 改动.customerId;
+    delete before.customerId;
+    delete 冲.customerId;
+    if ("customerId" in 上次) 新上次.customerId = 上次.customerId;
+    else delete 新上次.customerId;
+    await 记没写的格(tx, 现.批次Id, w, 导入不换项目客户话);
     金额没写 = true;
   }
   // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）

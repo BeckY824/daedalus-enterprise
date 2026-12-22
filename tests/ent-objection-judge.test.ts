@@ -26,6 +26,7 @@ import { 提异议 as 提异议核, 我的异议 } from "@/lib/enterprise/object
 import { 裁定, 待我裁定, 全部待裁定, 待手工退回们, 评估退回, 标记已手工退回, 钟上特殊裁定月通知, 特殊裁定月通知水位键, 本人裁定标注, 特殊裁定台账 as 台账们 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 项目有未裁定异议 } from "@/lib/enterprise/objection-guard";
 
+import { 项目换客户 } from "@/lib/enterprise/project-move-customer";
 import { 裁定异议 } from "@/app/(app)/objections/actions";
 import { 裁定说明上限, 台账满了, 台账条数上限 } from "@/lib/enterprise/objection-core";
 import { 北京时刻 } from "./helpers/beijing-date";
@@ -518,6 +519,35 @@ describe("撤销改负责人带走异议行（审查 M2）", () => {
         expect(await 作废通知(销售.id)).toHaveLength(0);
       }
     }
+  });
+
+  it("只作废这一次转让的异议：同一个人之前转给同一位的那次，异议不动（T-0767）", async () => {
+    const a = await 客户(销售.id, { bizLine: "内贸" });
+    当(组长);
+    const r = await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回" });
+    const { id: _, ...行 } = (await 行们()).find((x) => x.kind === "客户")!;
+    const 早 = await prisma.entTransferObjection.create({ data: { ...行, ownerLogId: "早先那次转让" } });
+    expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id, r.ok ? r.带过来 : undefined)).toMatchObject({ ok: true, updated: 1 });
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 早.id } })).status).toBe("可提");
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: _ } })).status).toBe("已撤销");
+  });
+
+  it("随转的项目之后换到了别的客户，再撤这次转让：它的异议不作废，客户和没换走的项目的照作废（T-0775）", async () => {
+    const [a, 别家] = [await 客户(销售.id, { bizLine: "内贸" }), await 客户(接手.id, { bizLine: "内贸" })];
+    const [换走的, 没换的] = [await 项目(a.id, 同事.id), await 项目(a.id, 同事.id)];
+    当(组长);
+    const r = await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回", 随转: [换走的.id, 没换的.id] });
+    expect(await 项目换客户(prisma, 换走的.id, 别家.id, 老板)).toMatchObject({ ok: true });
+    当(组长);
+    // 页面上的撤销会把 带过来 一起传：随转的项目已不在这位客户名下，整批拒、什么都不改；不传才往下走
+    const 异议前 = (await 行们()).map((x) => [x.targetKey, x.status]);
+    expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id, r.ok ? r.带过来 : undefined)).toMatchObject({ ok: false, error: expect.stringContaining("有 1 条已经被改过") });
+    expect((await 行们()).map((x) => [x.targetKey, x.status])).toEqual(异议前);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: a.id } })).salesOwnerId).toBe(接手.id);
+    expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id)).toMatchObject({ ok: true, updated: 1 });
+    const 态 = Object.fromEntries((await 行们()).map((x) => [x.targetKey, x.status]));
+    expect(态).toEqual({ customer: "已撤销", [没换的.id]: "已撤销", [换走的.id]: "可提" });
+    expect((await 项目现(换走的.id)).ownerId).toBe(接手.id);
   });
 
   it("项目异议被撤销作废：通知标题写「转让已撤销」、正文按类别写「项目已回到…名下」，不写成客户", async () => {

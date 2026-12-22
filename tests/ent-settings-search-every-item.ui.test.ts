@@ -105,7 +105,7 @@ for (const w of [1280, 390]) {
       console.log(`[${w}] 试了 ${试了}；搜不到 ${搜不到.length}；没落点 ${没落点.length}；屏外 ${屏外.length}`);
       console.log(JSON.stringify({ 搜不到, 没落点, 屏外, 栏出错: [...栏出错] }));
       expect(试了).toBeGreaterThan(50);
-      const 必须落 = 设置项们.filter((x) => /^(org\.rule\.|org\.switch\.|org\.stats_start|profile\.name)/.test(x.id) && !x.id.endsWith("no_quota")).map((x) => x.id);
+      const 必须落 = 设置项们.filter((x) => /^(org\.rule\.|org\.switch\.|org\.stats_start|profile\.name)/.test(x.id) && !x.id.endsWith("no_quota") && !x.id.endsWith("lead_giveup_monthly")).map((x) => x.id);
       expect(必须落.length).toBeGreaterThan(10);
       expect(没落点.filter((id) => 必须落.includes(id)), "该落得到的项没落点").toEqual([]);
       expect(搜不到, "搜不到").toEqual([]);

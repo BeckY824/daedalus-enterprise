@@ -3882,6 +3882,32 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("底价是负责人本人填的（T-0696）：填结算框里这一格只读、照原币种显示，换币种写明请 TA 重填，只交结算金额和币种；已确认不摆补结算底价，写请 TA 重填；1280 和 390 都不出屏", async () => {
+    for (const 宽 of [1280, 390]) {
+      const { page, errors } = await 打开页(宽);
+      try {
+        const 本人填 = { ...结算基, 底价: { 值: 1000, 币种: "CNY", 已固定: false, 财务能写: false } };
+        await 摆(page, { 结算: 本人填 });
+        await page.getByTestId("proj-settle-fill").click();
+        const 框 = page.locator(".proj-settle-modal");
+        const 格 = 框.getByRole("spinbutton", { name: "结算底价" });
+        await 格.waitFor();
+        expect(await 格.isDisabled()).toBe(true);
+        expect(await 格.inputValue()).toBe("1,000");
+        expect(await 框.getByTestId("proj-settle-base-ro").innerText()).toBe("底价由负责人本人填，这里只能看");
+        await 框.getByRole("button", { name: /取\s*消/ }).click();
+        await 摆(page, { 结算: { ...本人填, 状态: "已确认", 底价: { ...本人填.底价, 币种: "USD" } } });
+        await page.getByTestId("proj-settle-base-owner").waitFor();
+        expect(await page.getByTestId("proj-settle-base-owner").innerText()).toBe("底价由负责人本人填，请 TA 按 CNY 重填");
+        expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+        const 框位 = (await page.getByTestId("proj-settle-base-owner").boundingBox())!;
+        expect(框位.x).toBeGreaterThanOrEqual(0);
+        expect(框位.x + 框位.width).toBeLessThanOrEqual(宽);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 90_000);
+
   it("确认框列出结算金额 + 币种、结算底价（没填写「没填，提成先不固定」）", async () => {
     const { page, errors } = await 打开页();
     try {
@@ -3928,19 +3954,77 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it("「没填底价」：开着时财务点了跳到结算块并打开对应框（待确认填结算、已确认补底价），悬停写由财务填；关着不变", async () => {
+  it("「没填底价」：开着时财务点了跳到结算块并打开对应框（待确认填结算、已确认补底价），悬停写本人填、没填时你可以补；关着不变", async () => {
     const { page, errors } = await 打开页();
     try {
       await 摆(page, { 结算: { ...结算基, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
       const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
       await 钮.hover();
-      await page.locator(".ant-tooltip").getByText("由财务填，确认结算后才固定提成").waitFor();
+      await page.locator(".ant-tooltip").getByText("由项目负责人本人填，没填时你可以补，确认结算后才固定提成").waitFor();
       await 钮.click();
       await page.locator(".proj-settle-modal").getByText("改结算", { exact: true }).waitFor();
       await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();
       await 摆(page, { 结算: { ...结算基, 状态: "已确认", 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
       await page.locator(".proj-head").getByRole("button", { name: "没填底价" }).click();
       await page.locator(".proj-settle-modal").getByText("补结算底价", { exact: true }).first().waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  /* T-0696：隐藏结算底价开着 */
+  const 隐卡 = { 币种: "CNY", 成交币种: "CNY", 成交金额: 120077, 项目底价: null, 比例: null, 范围: "不限", 单设: null, 预估: null, 预估合计: 16711.35, 隐底价: true, 实际: null, 口径: "底价", 结算金额比例: null, 结算金额预估: null, 结算金额实际: null, 线下结清: null, 待判定: null,
+    每人: [{ userId: "u1", name: "测试负责人", 比例: 100, 金额: 16711.35, 组长: true }], 能改: false, 能填底价: false, 能更正: false, 组员: [], 分配: {} };
+  const 没底价 = { ...结算基, 能填: false, 底价: null };
+  it("藏底价的人看提成卡：预估只写合计，不写底价、溢价、比例，也不说「填了底价才算得出来」；已固定没换过口径的不写「换口径前」", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 没底价, 提成: 隐卡 });
+      const 行 = page.locator(".pd-cm-row");
+      await expect.poll(async () => (await 行.allInnerTexts()).join("|")).toContain("16,711.35");
+      const 字 = async () => (await 行.allInnerTexts()).join("|");
+      expect(await 字()).not.toMatch(/底价|溢价|比例/);
+      await 摆(page, { 结算: 没底价, 提成: { ...隐卡, 预估合计: null, 每人: [] } });
+      await expect.poll(字).toContain("暂时算不出来");
+      expect(await 字()).not.toMatch(/底价|溢价/);
+      await 摆(page, { 结算: 没底价, 提成: { ...隐卡, 预估合计: null, 结算金额实际: { 成交金额: 120077, 结算金额比例: null, 合计: 16711.35, 固定于: "x" } } });
+      await expect.poll(字).toContain("赢单时固定，已固定的不变");
+      expect(await 字()).not.toMatch(/底价|溢价|换口径/);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("藏比例的人看按结算金额的提成卡：只写口径和合计，不写比例、不说待配", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 金额卡 = { ...隐卡, 预估合计: undefined, 口径: "结算金额", 比例隐: true, 结算金额预估: { 成交金额: 120077, 结算金额比例: null, 合计: 7648.9 } };
+      const 字 = async () => (await page.locator(".pd-cm-row").allInnerTexts()).join("|");
+      await 摆(page, { 结算: 没底价, 提成: 金额卡 });
+      await expect.poll(字).toContain("7,648.90");
+      expect(await 字()).toContain("按结算金额");
+      expect(await 字()).not.toMatch(/比例|%|null/);
+      await 摆(page, { 结算: 没底价, 提成: { ...金额卡, 结算金额实际: { 成交金额: 120077, 结算金额比例: null, 比例隐: true, 合计: 7648.9, 固定于: "x" } } });
+      await expect.poll(字).toContain("赢单时按结算金额固定");
+      expect(await 字()).not.toMatch(/比例|%|null|底价/);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("按底价提成的负责人本人（订单阶段）：头部标记点了去提成卡的结算底价格，悬停写本人填；存的时候带看到的和币种", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 看到的 = { 结算币种: "USD", 底价: null, 底价币种: null };
+      const { 隐底价: _隐, 预估合计: _合, ...明 } = 隐卡;
+      const 提成 = { ...明, 比例: { 底价比例: 2, 溢价比例: 30 }, 能填底价: true, 待补底价: true, 本人填: { 币: "USD", 看到的 } };
+      await 摆(page, { 结算: { ...没底价, 币种: "USD", 底价: { 值: null, 币种: null, 已固定: false } }, 提成, 底价提示: { 能填: true, 本人: true } });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      await 钮.hover();
+      await page.locator(".ant-tooltip").getByText("由你本人在提成卡里填").waitFor();
+      await 钮.click();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "结算底价");
+      const 行 = page.locator(".pd-cm-row").filter({ has: page.getByLabel("结算底价") });
+      await 行.getByLabel("结算底价").fill("5000");
+      await 行.getByRole("button", { name: /保\s*存/ }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __存底价?: unknown[] }).__存底价)).toEqual([["p1", 5000, 看到的, null, "USD"]]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
@@ -4283,6 +4367,48 @@ describe("T-0755 财务项没齐时的提示", () => {
       await 结清.click();
       await 问.waitFor();
       expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("T-0770 尾款结算点「完成节点」：缺财务项时框里只说还差什么、在等谁，不给「确认推进」；打开时问一次服务端（提醒财务），财务处理完按钮回来", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票", "回款收齐"], 等谁: ["测试财务甲"] } });
+      await 设(page, "__预检回", { ok: false, error: "交付结清还差财务项：已开票、回款收齐" });
+      await 完成钮(page).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+      await 窗.getByText("点交付结清还差财务项：已开票、回款收齐；在等财务名单里的测试财务甲").waitFor();
+      expect(await 窗.getByRole("button", { name: "确认推进" }).count()).toBe(0);
+      await expect.poll(async () => (JSON.parse(await 窗变量(page, "__预检")) as unknown[][]).map((x) => x[2])).toEqual(["完成节点"]);
+      await 盖(page, { ...尾款, 财务等待: null });
+      await 窗.getByRole("button", { name: "确认推进" }).waitFor();
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("T-0770 页面是旧的、财务其实处理完了：打开补填框时预检通过，自动刷新一次页面", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: ["测试财务甲"] } });
+      await 设(page, "__预检回", { ok: true, 还差: [] });
+      await page.evaluate(() => { const w = window as unknown as Record<string, unknown>; w.__刷新数 = 0; w.__刷新 = () => { (w.__刷新数 as number)++; }; });
+      await 完成钮(page).click();
+      await page.getByRole("dialog").filter({ hasText: "完成节点 · " }).waitFor();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(1);
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("T-0770 必填和财务项都缺：黄条两样都说，不等存完才知道推不了", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 必填: { 配了: ["金额"], 还差: ["金额"] }, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: ["测试财务甲"] } });
+      await 完成钮(page).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+      await 窗.getByText("还差这些必填，补齐了才能完成这个节点；另外点交付结清还差财务项：已开票；在等财务名单里的测试财务甲", { exact: true }).waitFor();
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);

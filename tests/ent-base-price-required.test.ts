@@ -1,6 +1,6 @@
 /**
  * T-0610 推进必填里的「底价」（Even E-1435「底价需要在方案环节就有」、E-1436 完成「方案敲定」时列进必填、由项目负责人填；E-1513 第 2 条本人填）：
- *   - 方案敲定配了「底价」：没填推不过去（项目页、看板、首页 AI 都走 改节点）；填 0 算填了，和没填分开
+ *   - 方案敲定配了「底价」：没填推不过去（项目页、看板、首页 AI 都走 改节点）；大于 0 才算填了（E-1540 第 4 条，库里旧的 0 当没填）
  *   - 按结算金额提成的人、已线下结清的项目不要底价；已经过了方案敲定的不回头拦
  *   - 没有底价填写权的人推：话里写明找谁填，任何一处不带底价的数
  *   - 填上底价后按必填自动推一格；没配「底价」的一切照旧
@@ -67,9 +67,11 @@ describe("方案敲定配了底价", () => {
     expect(await 看板推进预检(p.id, 成交)).toEqual({ ok: true, 还差: ["底价"] });
     expect(JSON.parse((await prisma.entRequiredBlock.findFirstOrThrow()).missing)).toEqual(["底价"]);
   });
-  it("0 算填了、清空算没填：0 能推，null 拦", async () => {
-    const a = await 项目(), b = await 项目({ name: "二号" });
-    await 填底价(a.id, 0);
+  it("0 和清空都算没填，拦；0.01 能推（E-1540 第 4 条：必须大于 0）", async () => {
+    const a = await 项目(), b = await 项目({ name: "二号" }), 零 = await 项目({ name: "三号" });
+    await 填底价(a.id, 0.01);
+    await 填底价(零.id, 0);
+    expect(await 改节点(乙, 零.id, 成交)).toMatchObject({ ok: false, error: expect.stringContaining("底价") });
     await 填底价(b.id, null);
     expect(await 改节点(乙, a.id, 成交)).toMatchObject({ ok: true });
     expect(await 改节点(乙, b.id, 成交)).toMatchObject({ ok: false });
@@ -178,11 +180,12 @@ describe("过了配底价的节点还没底价：项目页标记", () => {
     await 填底价(p.id, 73210);
     expect(await 标(乙, p.id)).toBeNull();
   });
-  it("填 0、线下结清、还停在方案敲定、已丢单：都没有标记", async () => {
+  it("线下结清、还停在方案敲定、已丢单：都没有标记；库里旧的 0 照没填标（E-1540 第 4 条）", async () => {
     const 零 = await 项目(成交), 清 = await 项目({ ...成交, name: "二号", commissionOfflineSettledAt: new Date(0) });
     const 还在 = await 项目({ name: "三号" }), 丢 = await 项目({ ...成交, name: "四号", result: "丢单", closedAt: new Date(0) });
     await 填底价(零.id, 0);
-    for (const x of [零, 清, 还在, 丢]) expect(await 标(乙, x.id), x.name).toBeNull();
+    for (const x of [清, 还在, 丢]) expect(await 标(乙, x.id), x.name).toBeNull();
+    expect(await 标(乙, 零.id)).toEqual({ 能填: true });
   });
   // T-0750：待判定还没选的不催；只是不标，必填照拦（线下结清才不要底价）
   it("提成待判定：没有标记；完成「方案敲定」照样拦底价", async () => {

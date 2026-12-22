@@ -1,3 +1,4 @@
+import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
   if (!(await 正在切换视图())) void 看全部(() => 清孤儿(defaultClient));
   const 分类 = 读分类(new URL(req.url).searchParams, 挂在);
   if ("错" in 分类) return NextResponse.json({ error: 分类.错 }, { status: 400 });
-  return NextResponse.json({ 附件: await 列附件(prisma, 挂在, undefined, 分类.值) }, { headers: 不存 });
+  return NextResponse.json({ 附件: 附件名公海码(await 列附件(prisma, 挂在, undefined, 分类.值, 父.只本人传的), !!父.只本人传的 || (await 附件客户在公海(挂在))) }, { headers: 不存 });
 }
 
 const 整数 = (s: string | null) => {

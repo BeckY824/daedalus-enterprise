@@ -7,7 +7,7 @@
  */
 
 /** 一块文字和它的位置（y 向下为正；OCR 的框、PDF 文字层的块都先转成这个） */
-export type 文字块 = { text: string; x: number; y: number; h: number };
+export type 文字块 = { text: string; x: number; y: number; h: number; /** 框宽；只有 OCR 的框给，PDF 文字层不给 */ w?: number };
 
 export type 发票字段 = {
   发票号码: string | null;
@@ -55,7 +55,7 @@ export function 框转块(项们: { poly?: unknown; text?: unknown }[]): 文字�
     if (!点们.length || 点们.some((p) => !Number.isFinite(p.x) || !Number.isFinite(p.y))) continue;
     const xs = 点们.map((p) => p.x);
     const ys = 点们.map((p) => p.y);
-    出.push({ text: it.text, x: Math.min(...xs), y: Math.min(...ys), h: Math.max(...ys) - Math.min(...ys) });
+    出.push({ text: it.text, x: Math.min(...xs), y: Math.min(...ys), h: Math.max(...ys) - Math.min(...ys), w: Math.max(...xs) - Math.min(...xs) });
   }
   return 出;
 }
@@ -109,24 +109,91 @@ const 英文号码 = /(?<![A-Za-z])Invoice[ \t]*(?:No\.?|Number|#)[ \t]*[:：]?[
 const 像日期 = /^\d{1,4}[-\/.]\d{1,2}[-\/.]\d{1,4}$/;
 
 /** 文里所有认得的发票号码（按出现顺序：先中文标签、再英文标签）。分不清的那一处不算，不影响别处 */
-function 认号们(文: string, 只中文 = false): string[] {
-  const 出: string[] = [];
+const 认号们 = (文: string, 只中文 = false): string[] => 认号处(文, 只中文).map((x) => x.值);
+/** 同 认号们，带上标签在文里的位置 */
+function 认号处(文: string, 只中文 = false): { 值: string; 位: number }[] {
+  const 出: { 值: string; 位: number }[] = [];
   for (const m of 文.matchAll(new RegExp(字段规则.发票号码[0].source, "g"))) {
     const 值 = m[1];
     if (值.length !== 20 && 值.length !== 8) continue;
     const 后 = 文.slice(m.index + m[0].length);
     // 后面还跟数字 / 字母 / 连字符 / 隔空格的数 / 下一行开头的数：像是被拆开的长号，不取
     if (/^(?:[A-Za-z]|[ \t]*[-‐‑–—−][ \t]*\d|[ \t]+\d|[ \t]*\n[ \t]*\d)/.test(后)) continue;
-    出.push(值);
+    出.push({ 值, 位: m.index });
   }
   if (只中文) return 出;
   for (const m of 文.matchAll(英文号码)) {
     if (像日期.test(m[1])) continue;
-    出.push(m[1]);
+    出.push({ 值: m[1], 位: m.index });
   }
   return 出;
 }
-const 号码 = (文: string): string | null => 认号们(文)[0] ?? null;
+
+/**
+ * 要取的这个号前面，还有没有别的「发票号码」标签、它的值不是这个号（位数不对、缺了、认成字母、是另一个号）。
+ * 有就说明取到的可能是另一张票的号（左右两票：左票只认出 19 位，右票的号在后面），整格留空（T-0396）。标签前面有没有汉字都算（标题碎字会排到标签前面）。
+ * 不算可疑的：
+ *   - 值就是这个号：连写、被空格拆成几段、在标签下一行，都算同一个；看到它就不再往后看（后面备注里的不影响）
+ *   - 「红冲蓝字数电发票号码」这类紧贴着写明是别的票的
+ *   - 中英文并排的标签（发票号码 Invoice No: …）；没有冒号、后面接着汉字的句子（请核对发票号码后…）
+ */
+function 前面有可疑号(文: string, 号: string, 止: number): boolean {
+  for (const m of 文.matchAll(/发\s*票\s*号(?:\s*码)?[ \t]*([:：]?)[ \t]*/g)) {
+    if (m.index >= 止) return false;
+    const 后 = 文.slice(m.index + m[0].length);
+    if (/^(?:\n[ \t]*)?(\d+(?:[ \t]+\d+)*)/.exec(后)?.[1].replace(/[ \t]/g, "") === 号) return false;
+    // 只看标签前 12 个字：对整段往回找，长 PDF 文字会反复回溯卡住服务
+    if (别的票字样.test(/[一-鿿]*$/.exec(文.slice(Math.max(0, m.index - 12), m.index))![0])) continue;
+    if (/^\s*[/(]?\s*Invoice/i.test(后)) continue;
+    if (m[1] || /^(?:$|\n|[^一-鿿\n]{0,3}[\dA-Za-z]|发\s*票\s*号)/.test(后)) return true;
+  }
+  return false;
+}
+
+/** 发票号码：先按行认，没有再按框的位置认；认出来的号前面有可疑的标签就留空（两条路都查，留空后不会被另一条捡回来） */
+function 号码(文: string, 块们?: 文字块[]): string | null {
+  const 首 = 认号处(文)[0];
+  const 值 = 首?.值 ?? (块们?.length ? 位置认号(块们) : null);
+  return 值 === null || 前面有可疑号(文, 值, 首?.位 ?? Infinity) ? null : 值;
+}
+
+/**
+ * 号码左边（同一排的框拼起来看）有这些字样：说的是别的票（红冲、对应的原票…），不取。
+ * 不收「数电」：它是正常票种名（标题就可能是「数电发票（普通发票）」），收了会把本票的号挡掉；「被红冲蓝字数电票号码」这类靠 被 / 红 / 蓝 已经挡住
+ */
+const 别的票字样 = /[原红蓝冲负被]|对应|正数|关联|作废|退货/;
+/** 购销方和明细表头的字样：本票的号码在票头，一定在这些的上面；备注栏在这些的下面 */
+const 票头以下 = /名\s*称\s*:|项\s*目\s*名\s*称|统一社会信用代码|纳税人识别号/;
+/**
+ * 数电票图片专用（T-0396 真票版式）：大标题被监制章压住会断成碎字，和右边的「发票号码：」排成一行，按行看标签前面有汉字，不取。
+ * 这里改看框的位置，宁可留空也不填可能错的号，全满足才取：
+ *   - 「价税合计」只有一处、在框的开头（两处 = 两张票，或备注里也写了）
+ *   - 它上面每个带「发票号」的框都合格，有一个不合格就整张留空（不改填剩下的那个）；合格的都是同一个号
+ *   - 合格 = 整框就是「发票号码：+ 20 位」；在购销方、明细表头的上面（「价税合计」没认出、界线落到备注时，靠这条挡住备注里的号）；
+ *     左边隔开 2 个字高以上、没有别的票的字样；右边和正下方没有接着的数字
+ */
+function 位置认号(块们: 文字块[]): string | null {
+  const 块 = 块们.map((b) => ({ 文: 归一(b.text).trim(), 左: b.x, 右: b.x + (b.w ?? NaN), 上: b.y, 下: b.y + b.h, 中: b.y + b.h / 2, 高: b.h }));
+  const 合计们 = 块.flatMap((b) => [...b.文.matchAll(/价\s*税\s*合\s*计/g)].map((m) => ({ 上: b.上, 开头: m.index === 0 })));
+  if (合计们.length !== 1 || !合计们[0].开头) return null;
+  const 界 = 合计们[0].上;
+  const 头下 = Math.min(...块.filter((b) => 票头以下.test(b.文)).map((b) => b.中));
+  if (!Number.isFinite(头下)) return null;
+  const 续 = /^[-‐‑–—−]?\s*[\dA-Za-z]/;
+  const 合格号 = (b: (typeof 块)[number]): string | null => {
+    const 号 = /^发\s*票\s*号\s*码\s*:\s*(\d{20})$/.exec(b.文)?.[1];
+    if (!号 || !Number.isFinite(b.右) || b.下 >= 界 || b.中 >= 头下) return null;
+    const 同排 = 块.filter((o) => o !== b && Math.abs(o.中 - b.中) < b.高 * 0.8);
+    const 左们 = 同排.filter((o) => o.左 < b.左).sort((m, n) => m.左 - n.左);
+    if (别的票字样.test(左们.map((o) => o.文).join("").replace(/\s/g, ""))) return null;
+    if (左们.some((o) => !(b.左 - o.右 >= b.高 * 2))) return null;
+    if (同排.some((o) => o.左 >= b.左 && 续.test(o.文))) return null;
+    if (块.some((o) => o.中 > b.中 && o.上 < b.下 + b.高 && o.左 < b.右 && o.右 > b.左 && o !== b && 续.test(o.文))) return null;
+    return 号;
+  };
+  const 号们 = new Set(块.filter((b) => b.上 < 界 && /发\s*票\s*号/.test(b.文)).map(合格号));
+  return 号们.size === 1 ? [...号们][0] : null;
+}
 
 /** 一个文件里是不是出现了两个不同的发票号码（多半是两张票拼在一个 PDF 里）；只按认得的号码判 */
 export function 像有两张票(行们: string[]): boolean {
@@ -377,7 +444,7 @@ export function 认字段(行们: string[], 块们?: 文字块[]): 发票字段 
   if (!文.trim()) return 出;
   出.发票代码 = 首中(文, 字段规则.发票代码);
   // T-0458（E-1430 选 A）：只有一格「发票号码」；老式票（认到 10 / 12 位代码 + 8 位号码）把代码和号码连着填进这一格，数电票（20 位）不动
-  const 号 = 号码(文);
+  const 号 = 号码(文, 块们);
   // 只拼中文标签认出的 8 位号码（英文 Invoice No 认出的不拼）
   出.发票号码 = 号 !== null && 出.发票代码 !== null && /^\d{8}$/.test(号) && 认号们(文, true)[0] === 号 ? 出.发票代码 + 号 : 号;
   const 金 = 金额(文);

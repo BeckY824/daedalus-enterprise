@@ -126,7 +126,7 @@ describe("拨开关、补勾角色后下一次调用就生效", () => {
     expect(被拒(await 入口们(销管, "开着时").saveCustomer())).toBe(true);
     expect(await prisma.customer.count()).toBe(前);
     await 开(false);
-    expect(((await 入口们(销管, "关掉后").saveCustomer()) as { ok?: boolean }).ok).toBe(true);
+    expect(((await 入口们(销管, "示例关掉后").saveCustomer()) as { ok?: boolean }).ok).toBe(true);
   });
   it("开着、被拒的销售管理，系统管理员给他补勾「销售」后下一次就能建", async () => {
     await 开(true);

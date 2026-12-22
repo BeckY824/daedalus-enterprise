@@ -4,6 +4,7 @@ import { requireUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户沟通汇总, 客户沟通汇总一条, 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
+import { 我写的沟通, 汇总按档收 } from "@/lib/enterprise/pool-line-own-talk";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { followHistoryInclude, followHistoryOrder, serializeFollowHistory } from "./follow-history-query";
@@ -16,14 +17,24 @@ const 游标对 = (before: FollowHistoryCursor | undefined) => before === undefi
   && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(before.occurredAt)
   && Number.isFinite(new Date(before.occurredAt).getTime()) && new Date(before.occurredAt).toISOString() === before.occurredAt);
 
+/** 别线公海客户：只回本人写的；一条本人写的都没有 = 照旧拒绝 */
+const 我写的一页of = async (me: { id: string; role?: string }, customerId: string, before?: FollowHistoryCursor) => {
+  const { rows, hasMore } = await 我写的沟通(me, { customerId }, before);
+  return rows.length || before ? { ok: true as const, rows, hasMore } : unavailable;
+};
+const 我写的一条of = async (me: { id: string; role?: string }, customerId: string, id: string) => {
+  const [row] = (await 我写的沟通(me, { customerId }, undefined, id)).rows;
+  return row ? { ok: true as const, row } : unavailable;
+};
+
 /** 使用不可变的排序边界，不依赖游标那条记录仍存在。所有查询继续经过租户/业务员限定。 */
 export async function loadFollowHistory(customerId: string, before?: FollowHistoryCursor) {
   const me = await requireUser();
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
-  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
-  if (await 别线公海只读(me, customerId)) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只回本人写的（T-0766），号码打码
+  if (await 别线公海只读(me, customerId)) return 我写的一页of(me, customerId, before);
   // 企业版：挂在我看不到的项目上的沟通不出（同客户页沟通记录，审核 11-18 权限 P1-5）
   const 可见 = await 客户跟进可见条件(me, customerId);
   const rows = await prisma.followUp.findMany({
@@ -34,7 +45,7 @@ export async function loadFollowHistory(customerId: string, before?: FollowHisto
     orderBy: followHistoryOrder, take: 51, include: followHistoryInclude,
   });
   const 公海 = (await 在公海的客户们([customerId])).has(customerId);
-  return { ok: true as const, rows: rows.slice(0, 50).map((r) => serializeFollowHistory(r, 公海)), hasMore: rows.length > 50 };
+  return { ok: true as const, rows: await 汇总按档收(me, rows.slice(0, 50).map((r) => serializeFollowHistory(r, 公海)), customerId), hasMore: rows.length > 50 };
 }
 
 /**
@@ -47,8 +58,8 @@ export async function loadCustomerFeed(customerId: string, before?: FollowHistor
   if (!validId(customerId)) return unavailable;
   if (!游标对(before)) return 游标坏了;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
-  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
-  if (await 别线公海只读(me, customerId)) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只回本人写的（T-0766），号码打码
+  if (await 别线公海只读(me, customerId)) return 我写的一页of(me, customerId, before);
   const r = await 客户沟通汇总(me, customerId, before);
   return { ok: true as const, ...r };
 }
@@ -58,12 +69,12 @@ export async function readFollowHistoryRow(customerId: string, id: string) {
   const me = await requireUser();
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
-  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
-  if (await 别线公海只读(me, customerId)) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只回本人写的（T-0766），号码打码
+  if (await 别线公海只读(me, customerId)) return 我写的一条of(me, customerId, id);
   const 可见 = await 客户跟进可见条件(me, customerId);
   const row = await prisma.followUp.findFirst({ where: { id, customerId, ...(可见 ? { AND: [可见] } : {}) }, include: followHistoryInclude });
   const 公海 = row ? (await 在公海的客户们([customerId])).has(customerId) : false;
-  return { ok: true as const, row: row ? serializeFollowHistory(row, 公海) : null };
+  return { ok: true as const, row: row ? (await 汇总按档收(me, [serializeFollowHistory(row, 公海)], customerId))[0] : null };
 }
 
 /**
@@ -75,7 +86,7 @@ export async function readCustomerFeedRow(customerId: string, id: string) {
   if (!企业版()) return unavailable;
   if (!validId(customerId) || !validId(id)) return unavailable;
   if (!await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } })) return unavailable;
-  // 别线公海客户（公海按业务线开着）：只给名，不给沟通内容
-  if (await 别线公海只读(me, customerId)) return unavailable;
+  // 别线公海客户（公海按业务线开着）：只回本人写的（T-0766），号码打码
+  if (await 别线公海只读(me, customerId)) return 我写的一条of(me, customerId, id);
   return { ok: true as const, row: await 客户沟通汇总一条(me, customerId, id) };
 }

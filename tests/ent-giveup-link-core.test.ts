@@ -40,14 +40,14 @@ describe("链接参数", () => {
 
 describe("飞书消息体", () => {
   const 段们 = (链接: string | null) => JSON.parse(消息体("ou_x", { 标题: "t", 正文: "b", 链接, uuid: "n1" }).content).zh_cn.content as { tag: string; text: string; href?: string }[][];
-  it("带 ?giveup=1：同一行「打开 CRM 查看」（不带参数）+「放弃（豁免）」（带参数）", () => {
+  it("带 ?giveup=1：同一行「打开 CRM 查看」（不带参数）+「豁免」（带参数）", () => {
     const 段 = 段们("https://crm.example.com/projects/p1?giveup=1");
     const 链 = 段.flat().filter((x) => x.tag === "a");
     expect(链).toEqual([
       { tag: "a", text: "打开 CRM 查看", href: "https://crm.example.com/projects/p1" },
       { tag: "a", text: 放弃链接字, href: "https://crm.example.com/projects/p1?giveup=1" },
     ]);
-    expect(放弃链接字).toBe("放弃（豁免）");
+    expect(放弃链接字).toBe("豁免");
   });
   it("不带：照旧只有「打开 CRM 查看」；没链接只有正文", () => {
     expect(段们("https://crm.example.com/projects/p1").flat().filter((x) => x.tag === "a")).toEqual([{ tag: "a", text: "打开 CRM 查看", href: "https://crm.example.com/projects/p1" }]);
@@ -61,7 +61,7 @@ describe("项目页带参数打开做什么", () => {
     expect(放弃落地of(false, true, 能)).toEqual({ 做: "无" });
     expect(放弃落地of(false, false, undefined)).toEqual({ 做: "无" });
     expect(放弃落地of(true, true, 能)).toEqual({ 做: "弹框" });
-    expect(放弃落地of(true, true, { 可: false, 本月已用: true, 为什么: 本月用过话 })).toEqual({ 做: "说明", 话: 本月用过话 });
+    expect(放弃落地of(true, true, { 可: false, 本月已用: true, 为什么: 本月用过话(2) })).toEqual({ 做: "说明", 话: 本月用过话(2) });
     expect(放弃落地of(true, true, undefined)).toEqual({ 做: "问服务器" });
     expect(放弃落地of(true, false, 能)).toEqual({ 做: "说明", 话: 不在手上话 });
   });
@@ -116,7 +116,7 @@ describe("铃铛按项目对能不能放弃、首页时限那句", () => {
     expect(放弃时限话("超时", 后(-1), 现在)).toBe("已到超时时间");
     expect(放弃时限话("转走", 后(25), 现在)).toBe("已超时，还剩 25 分钟 自动转走");
     expect(放弃时限话("转走", 后(0), 现在)).toBe("已超时，马上自动转走");
-    expect(放弃时限话("窗口", 后(3 * 24 * 60), 现在)).toBe("还剩 3 天 可放弃");
+    expect(放弃时限话("窗口", 后(3 * 24 * 60), 现在)).toBe("还剩 3 天 可豁免");
   });
 });
 

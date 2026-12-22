@@ -2,6 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -30,6 +31,8 @@ import { 企业版推进关, 记沟通阶段问题, 记沟通标记, 有效线�
 import { 记必填拦截, type 拦截入口, type 拦截种类 } from "./required-block";
 import { 等复核拦, 复核判死拦, 验证中不能改派, 进公海清验证 } from "./lead-verify-guard";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 能力, 能力表 } from "@/lib/capability";
 import { 同号标题问题, 不是同号留痕SQL } from "@/lib/enterprise/same-number-mark";
 import { 落到渠道 } from "@/lib/enterprise/channel-main";
@@ -755,6 +758,11 @@ export type 编辑项目改动 = Partial<向导项目> & { contactId?: string | 
   & Partial<{ [K in keyof 项目成交钱]: 项目成交钱[K] }> & Partial<项目新字段> & Partial<备货单号>;
 export async function 改项目(me: 谁, projectId: string, patch: 编辑项目改动): Promise<结果 & { 变了?: string[]; 自动推到?: string[] }> {
   if (!patch || typeof patch !== "object") return { ok: false, error: "要改什么？" };
+  // 客户在别线公海（T-0759）：项目页不下发联系人，编辑框 / 转让整份交回来的 contactId 是空的，照收就把原来挂的联系人清掉了——这一格当没传
+  if (patch.contactId !== undefined && (await 公海按线开着())) {
+    const 现 = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { customerId: true } });
+    if (现 && (await 别线公海只读(me, 现.customerId))) patch = { ...patch, contactId: undefined };
+  }
   // 项目来源补的是「只有主渠道」的占位：先看这人改不改得了这个项目，再落成子渠道名留空的那条渠道（channel-main.ts 落到渠道，在事务外）
   if (企业版() && 是主渠道入口(patch.channelId)) {
     const 现 = await prisma.project.findUnique({ where: { id: String(projectId ?? "") } });
@@ -808,6 +816,17 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
     // 只校验、只写这次传了的格子（11-02 就地改）：老项目名称、备注超长或带首尾空白，改别的格子不报错，也不被顺手规整掉
     const 传 = 传了的(patch);
+    // 客户在公海时页面上的备注是打码样子（转给、编辑弹窗会原样带回来）：没动的换回原文，动过还带码的拒，绝不落库
+    const 在公海 = async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } })));
+    for (const 格 of ["name", "remark", "painPoints", "dealDemand"] as const) {
+      const v = patch[格];
+      if (typeof v !== "string") continue;
+      const 换 = 格 === "name" && v.trim() === 公海名打码(p.name, true) ? p.name : await 公海码换回(v, p[格], 在公海);
+      if (换 === null) return { ok: false as const, error: 打码不能存话 };
+      if (换 === v) continue;
+      patch = { ...patch, [格]: 换 };
+      if (格 === "name" || 格 === "remark") 传[格] = 换;
+    }
     const 好 = 规整项目({ ...项目现值(p), name: "未传", remark: null, ...传 }, p.ownerId);
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };

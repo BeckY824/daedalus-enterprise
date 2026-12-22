@@ -77,7 +77,11 @@ export async function POST(req: Request) {
   const a = await 存附件(prisma, { 挂在: {} as never, name: 名, mime, 字节: 体, width: 整数(q.get("w")), height: 整数(q.get("h")), userId: 我.id, tag: "终止凭证" });
   let 凭证;
   try {
-    凭证 = await defaultClient.entInvalidProof.create({ data: { customerId, projectId, attachmentId: a.id, createdById: 我.id } });
+    // 收文件要一会儿，其间项目可能换了客户（或撤销了换客户）：落库时按项目这一刻的客户记，不落在换之前那位名下（T-0767）
+    凭证 = await defaultClient.$transaction(async (tx) => {
+      const 现 = projectId ? await tx.project.findUnique({ where: { id: projectId }, select: { customerId: true } }) : null;
+      return tx.entInvalidProof.create({ data: { customerId: 现?.customerId ?? customerId, projectId, attachmentId: a.id, createdById: 我.id } });
+    });
   } catch (e) {
     await 删附件(prisma, a.id);
     throw e;

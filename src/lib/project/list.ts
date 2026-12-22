@@ -55,7 +55,7 @@ import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
@@ -64,7 +64,7 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目�
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
@@ -869,8 +869,8 @@ async function 拼项目行(
     const 叫法 = v ? 验证结果叫法({ 判定: v.verdict, 待: 实际待(v.pending, 交给), 终验: v.salesAck }) : null;
     return {
       只看进度: 仅创行.has(p.id) ? false : 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
-      验证结果: 叫法 ? 验证摘要(叫法, v?.invalidReason ?? null) : p.phase === "线索" && !p.result ? "暂未验证" : null,
-      验证全文: 痕们.get(p.id) ?? null,
+      验证结果: 叫法 ? 公海文字打码(验证摘要(叫法, v?.invalidReason ?? null), !!p.customer.pool) : p.phase === "线索" && !p.result ? "暂未验证" : null,
+      验证全文: 公海文字打码(痕们.get(p.id) ?? null, !!p.customer.pool),
     };
   };
   // 公海里同事客户的项目：不露客户名（按客户名搜、按号码筛、按客户来源算渠道的「客户要露」已在 where 里，列表条件）
@@ -878,10 +878,10 @@ async function 拼项目行(
   // 只负责项目的人（仅项目，project-only-customers.ts）：客户看不到，但点得进受限客户详情，不标「进不了」
   const 仅项目 = 企 && rows.some((p) => !可见.has(p.customerId) && p.ownerId === me.id) ? new Set([...(await 仅项目客户们(me)).values()].flat()) : new Set<string>();
   return rows.map((p) => ({
-    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
+    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && ((!可见.has(p.customerId) && !仅项目.has(p.id)) || (!p.pooledAt && 别线.has(p.customerId))) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
-    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
+    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: 公海文字打码(p.exceptionReason, !!p.customer.pool),
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
@@ -1261,7 +1261,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     select: {
       id: true, name: true, node: true, customerId: true, nextStepAt: true, nextStepText: true, ...权限项目选,
       customer: { select: { name: true, shortName: true, customerNo: true, pool: { select: { customerId: true } } } },
-      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { id: true, type: true, method: true, content: true, occurredAt: true } } } },
+      followUps: { orderBy: { followUp: { occurredAt: "desc" } }, take: 1, select: { followUp: { select: { id: true, ownerId: true, type: true, method: true, content: true, occurredAt: true } } } },
     },
   });
   // 名单只列点得进详情的（11-24）：这里的「能看项目」只是兜底筛选——数据层组员条件已只认本人（11-24 ②，管理者不再带出下属进组的），
@@ -1283,13 +1283,13 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
   const 列 = 进得去.slice(0, 项目上限);
   // 后售培育（P-界面-63）：名单这一批一次判完（后售项目们），进程那格写后售培育
   const [可见, 后售们] = await Promise.all([看得到的客户(列.map((r) => r.customerId)), org ? 后售项目们(列) : Promise.resolve(new Set<string>())]);
-  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 公海客户ids = 列.filter((r) => r.customer.pool).map((r) => r.customerId), 别线 = await 别线公海客户们(me, 公海客户ids, new Set(公海客户ids)); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
+  const 最近ids = 列.flatMap((r) => (企业版() && r.followUps[0] ? [r.followUps[0].followUp.id] : [])); const 被遮 = 最近ids.length ? await 被遮的沟通们(me, 最近ids) : new Set<string>(); const 档 = await 沟通给看档(me, 最近ids.length ? 列.flatMap((r) => (r.followUps[0] ? [{ ...r.followUps[0].followUp, customerId: r.customerId }] : [])) : [], undefined, new Set(列.filter((r) => r.customer.pool).map((r) => r.customerId))); // 「最近一句」按项目详情同一判定遮（被遮的沟通们：隔级建的、市场视角进不了详情的项目上别人记的）：一批取完，不逐行查
   return {
     // 筛后超了上限被截掉，或封顶时后面还没取完：提示「这里只有最近改过的 N 个」（N = 筛后列出的条数）
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
-      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || 别线.has(r.customerId)), f = f0 && !遮 ? f0 : undefined;
+      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || (!!档.get(f0.id)?.别线 && 档.get(f0.id)?.档 !== "本人正文")), f = f0 && !遮 ? f0 : undefined;
       return {
         id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
         // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。
@@ -1297,9 +1297,9 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
-        lastNote: f?.content?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
+        lastNote: 公海文字打码(f?.content, !!r.customer.pool || (!!f && !!档.get(f.id)?.打码))?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
         nextAt: r.nextStepAt && !r.result && !r.pooledAt ? dayjs(r.nextStepAt).format("YYYY-MM-DD") : null,
-        nextText: !r.result && !r.pooledAt ? r.nextStepText : null,
+        nextText: !r.result && !r.pooledAt ? 公海文字打码(r.nextStepText, !!r.customer.pool) : null,
       };
     }),
   };

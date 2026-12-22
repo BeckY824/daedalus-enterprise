@@ -29,7 +29,7 @@ import { 包开关值, 包能力值 } from "@/lib/scene-packs";
 import { 应用场景包, 预览场景包, 预览撤回场景包, 撤回场景包, 开回功能模块 } from "@/app/(app)/settings/scene-pack-actions";
 import { 开关现状 } from "@/app/(app)/settings/switch-actions";
 import { 规则 } from "@/lib/enterprise/rules-table";
-import { 当前包key, 读当前包, 读现状值, 拼现状值, 读撤回快照 } from "@/app/(app)/settings/scene-pack-state";
+import { 当前包key, 读当前包, 读现状值, 拼现状值, 读撤回快照, 写撤回快照 } from "@/app/(app)/settings/scene-pack-state";
 import { 读库能力开关 } from "@/lib/capability-store";
 import { readFileSync } from "node:fs";
 
@@ -126,6 +126,18 @@ describe("撤回", () => {
     if (!u.ok || !u.有) throw new Error("应有撤回");
     expect(u.预览.还原.map((x) => x.键)).not.toContain("cap:coach-topic");
     expect(u.预览.不动.some((x) => x.名.includes("教练话题"))).toBe(true);
+  });
+
+  it("旧快照里有已经取消的开关（T-0760「仅记录用」两项）：不报错、不动它，别的照撤", async () => {
+    还原.push(授权(true));
+    await 应用轻量();
+    const 快 = (await 读撤回快照())!;
+    await 写撤回快照({ ...快, 项: [...快.项, { 键: "record_only", 名: "「仅记录用」项目", 从: false, 到: true }] });
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(u.预览.不动).toContainEqual({ 名: "「仅记录用」项目", 原因: "这个选项已经取消" });
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true });
+    expect(await 读撤回快照()).toBeNull();
   });
 
   it("销售不能预览 / 撤回", async () => {

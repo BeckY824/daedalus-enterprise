@@ -1,3 +1,4 @@
+import { 公海附件名, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import fs from "node:fs";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
@@ -8,7 +9,7 @@ import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
 import { 是附件编号, 是图片, 是音频, 读大小 } from "@/lib/attachment-rules";
 import { 解析范围 } from "@/app/ocr-files/[...path]/route";
 import { 认附件父记录, 认凭证附件 } from "../access";
-import { 认凭证挂件 } from "@/lib/project/proof-db";
+import { 认凭证挂件, 凭证所在 } from "@/lib/project/proof-db";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { 记无效标记 } from "@/lib/enterprise/meaningless-dup";
 import { 附件落库后重算停表 } from "@/lib/enterprise/reply-overdue";
@@ -33,7 +34,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
   const 父 = (await 认凭证挂件(a, 要改)) ?? (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
-  return { a, 叫法: 父.叫法, 删依据: 父.删依据 };
+  return { a, 叫法: 父.叫法, 删依据: 父.删依据, 只本人传的: "只本人传的" in 父 && !!父.只本人传的 };
 }
 
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
@@ -53,9 +54,11 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   if (文件 === "还在上传") return new Response("对方还在上传，稍后再看", { status: 409 });
   let 总: number;
   try { 总 = fs.statSync(附件文件(a.id)).size; } catch { return new Response("文件不在这台电脑上", { status: 404 }); }
+  // 存下来的文件名同页面上一把尺：客户在公海就打码。凭证附件挂在回款 / 发票上，那两格先认
+  const 名 = 公海附件名(a.name, r.只本人传的 || (await 附件客户在公海(await 凭证所在(a))));
   const 头 = new Headers({
     "Content-Type": 原样 ? a.mime : "application/octet-stream",
-    "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(a.name)}`,
+    "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(名)}`,
     "X-Content-Type-Options": "nosniff",
     "Content-Security-Policy": "sandbox",
     // 文件字节不变，但谁能看会变（市场成员看已分出去的项目上的沟通，P-看-20）：每次先回源核权限再用缓存，没变就 304（带 ETag），不再长缓存 immutable

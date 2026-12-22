@@ -10,6 +10,7 @@ import { AutoComplete, Input, Select } from "antd";
 import { EditOutlined } from "@ant-design/icons";
 import { dayjs } from "@/lib/utils";
 import { patchCustomer, type PatchableKey } from "../actions";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 带走说法 } from "@/lib/carry-over";
 import { useTransferConfirm } from "../useTransferConfirm";
 import Shortcut from "@/components/Shortcut";
@@ -140,7 +141,7 @@ export default function InlineField({
     }
     if (field !== "salesOwnerId") set待显({ 值: normalized, 基准: value });
     setSaving(true);
-    const res = await patchCustomer(customerId, field, normalized).catch((e) => ({ ok: false as const, error: 动作出错话(e, "没存上，请稍后再试") }));
+    const res = await 问单位名再存((确认) => (确认 ? patchCustomer(customerId, field, normalized, 确认) : patchCustomer(customerId, field, normalized))).catch((e) => ({ ok: false as const, error: 动作出错话(e, "没存上，请稍后再试") }));
     setSaving(false);
     if (!res.ok) {
       // 打的字还在草稿里：再点开这一格会带回来

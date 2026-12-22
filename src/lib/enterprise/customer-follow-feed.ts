@@ -10,6 +10,8 @@
  * 最后那一查用 看全部：关联项目的跟进挂在那个项目的主客户名下，限定层按客户滤会把我看得到的项目的记录也滤掉；
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
+import { 附件名公海码 } from "./pool-attach-name";
+import { 汇总按档收 } from "./pool-line-own-talk";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
@@ -121,7 +123,7 @@ export type 售后客户格 = { 客户负责人: string | null; 客户在公海:
 export async function 跟进去处们(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<跟进去处[]> {
   const [org, 跳过] = await Promise.all([权限组织(), 视图中跳过()]);
   const 们 = await 看得到的项目们(me, customerId, false, 可见);
-  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过), 们);
+  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过, await 下一步公海客户们(们)), 们);
 }
 
 /** 只在能记的在推项目（权限已判）里排名次，列表本身的先后不动；不到两个不用排，也就不查沟通 */
@@ -180,7 +182,10 @@ async function 本人售后项目(me: { id: string; role?: string }, customerId:
 const 本人售后条件 = (meId: string, 们: Map<string, string>): Prisma.FollowUpWhereInput[] =>
   们.size ? [{ ownerId: meId, afterSale: true, projectNode: { projectId: { in: [...们.keys()] } } }] : [];
 
-function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }, 跳过 = false): 跟进去处[] {
+/** 写了下一步的项目，它的客户在不在公海（待办栏的下一步文字打不打码）：关联进来的项目按它自己的客户判；一条都没写就不查 */
+const 下一步公海客户们 = (们: { 行: 项目行 }[]): Promise<Set<string>> => 在公海的客户们(们.flatMap(({ 行 }) => (行.nextStepText ? [行.customerId] : [])));
+
+function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }, 跳过 = false, 公海们: ReadonlySet<string> = new Set()): 跟进去处[] {
   const 谁 = { id: me.id, role: me.role ?? "" };
   const 行们 = 项目们.map(({ 行, 主 }) => ({
     id: 行.id,
@@ -193,7 +198,7 @@ function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目�
     下一步墙钟: 下一步墙钟(行.nextStepAt),
     // 一页一次「跳过」（调用方 await），行内同步算，不再查库
     能改下一步: !跳过 && 能改项目下一步时间(谁, 行, org),
-    下一步文字: 行.nextStepText,
+    下一步文字: 公海文字打码(行.nextStepText, 公海们.has(行.customerId)),
     能记: 能往项目记沟通(谁, 行, org, 行.members[0]?.inviteStatus),
     ...(售后.能记.has(行.id) ? { 能记售后: true as const } : {}),
   }));
@@ -248,7 +253,7 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
   const [汇总, 去处们] = await Promise.all([
     汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
-    带记序(排去处(me, 菜单, org, 售后, 跳过), 菜单),
+    下一步公海客户们(菜单).then((公海们) => 带记序(排去处(me, 菜单, org, 售后, 跳过, 公海们), 菜单)),
   ]);
   return [汇总, 去处们, 可见项目];
 }
@@ -444,11 +449,17 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
   return { OR: [非导入条件(非导入ids), 基线] };
 }
 
+/** 汇总一页内 + 别线公海项目那几条按记录人收（T-0759）：客户自己看得到、项目在别线公海时，别人写的不给正文 */
+const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
+  const r = await 汇总一页内(...a);
+  return { ...r, rows: await 汇总按档收(a[5], r.rows, a[0]) };
+};
+
 /**
  * 本人售后：本人记的售后回访那一段（本人售后项目）——收进这位客户那一句；这几条标 本人售后（客户页这条能传截图 / 录音、项目名不做链接，项目页我进不去），
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
-async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
+async function 汇总一页内(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
   const 仅创建 = (await 仅创建或市管([customerId])).size > 0;
@@ -561,7 +572,7 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f, 公海们.has(f.customerId));
       // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
-      const 附 = 带附件(f) ? 附件表.get(f.id)?.map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
+      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {

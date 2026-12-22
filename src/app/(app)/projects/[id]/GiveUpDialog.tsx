@@ -9,13 +9,15 @@ import { useState } from "react";
 import { hasVisibleText } from "@/lib/form-validation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { Alert, Button, Input, Modal, Radio, Space } from "antd";
-import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 每月放弃次数, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
+import { 放弃原因们, 其他原因, 放弃补充上限, 走判无效话, 次数话, type 豁免次, type 放弃后客户 } from "@/lib/enterprise/lead-giveup-core";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 放弃线索Action } from "./giveup-actions";
 
-export default function GiveUpDialog({ projectId, 开, 关, 成, 打开判无效, 判无效去 }: {
+export default function GiveUpDialog({ projectId, 开, 次, 关, 成, 打开判无效, 判无效去 }: {
   projectId: string;
   开: boolean;
+  /** 本月次数、豁免后去哪；没带（老页面）只说通用话 */
+  次?: 豁免次;
   关: () => void;
   /** 放弃成了：接手人名字；客户 = 这条的客户、客户去向（铃铛判当前页要不要离开） */
   成: (接手人: string, 客户: 放弃后客户) => void;
@@ -32,26 +34,26 @@ export default function GiveUpDialog({ projectId, 开, 关, 成, 打开判无效
   const [错, set错] = useState<string | null>(null);
   const 收 = () => { if (!忙) { 关(); set错(null); } };
   const 交 = async () => {
-    if (!原因) { set错("先选放弃原因"); return; }
+    if (!原因) { set错("先选豁免原因"); return; }
     set忙(true); set错(null);
     try {
       const r = await 放弃线索Action(projectId, 原因, 原因 === 其他原因 ? 补充 : "");
       if (!r.ok) { set错(r.error); return; }
-      成(r.接手人, { customerId: r.customerId, 客户去向: r.客户去向 });
+      成(r.接手人, { customerId: r.customerId, 客户去向: r.客户去向, ...(r.退待分配 ? { 退待分配: true } : {}) });
     } catch {
-      set错("网络没连上，这次没放弃，稍后再点");
+      set错("网络没连上，这次没豁免，稍后再点");
     } finally {
       set忙(false);
     }
   };
   return (
     <Modal
-      open={开} title="放弃这条线索（豁免）" okText="确认放弃" cancelText="再想想"
+      open={开} title="豁免这条线索" okText="确认豁免" cancelText="再想想"
       okButtonProps={{ danger: true, loading: 忙, disabled: !原因 || (原因 === 其他原因 && !hasVisibleText(补充)), ...{ "data-testid": "proj-giveup-ok" } }}
       onCancel={收} onOk={() => void 交()} destroyOnHidden
     >
-      <p className="giveup-lead">每人每月只能放弃 {每月放弃次数} 次。确认后这条线索立即转给本线内另一位同事（本月分得最少的先给，接手人照记一次分配），你原来这条照算、不退名额，另给你记 1 条待补。转不出去时不扣次数。</p>
-      <div className="giveup-label"><b>放弃原因</b>（必选）</div>
+      <p className="giveup-lead">{次数话(次)}。{次?.退待分配 ? "确认后这条线索退回待分配，由能分配的人重新分；你原来这条照算、不退名额。没退成时不扣次数。" : "确认后这条线索立即转给本线内另一位同事（本月分得最少的先给，接手人照记一次分配），你原来这条照算、不退名额，另给你记 1 条待补。转不出去时不扣次数。"}</p>
+      <div className="giveup-label"><b>豁免原因</b>（必选）</div>
       <Radio.Group value={原因} onChange={(e) => { set原因(e.target.value as string); set补充(""); set错(null); }} data-testid="proj-giveup-reason">
         <Space orientation="vertical">
           {放弃原因们.map((r) => <Radio key={r} value={r}>{r}</Radio>)}
@@ -59,7 +61,7 @@ export default function GiveUpDialog({ projectId, 开, 关, 成, 打开判无效
       </Radio.Group>
       {原因 === 其他原因 && (
         <Input.TextArea
-          className="giveup-note" rows={2} maxLength={放弃补充上限} showCount placeholder="写一句为什么放弃" aria-label="放弃补充说明"
+          className="giveup-note" rows={2} maxLength={放弃补充上限} showCount placeholder="写一句为什么豁免" aria-label="豁免补充说明"
           value={补充} onChange={(e) => { set补充(e.target.value); set错(null); }} data-testid="proj-giveup-note"
         />
       )}

@@ -5,7 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话 } from "@/lib/enterprise/release-cap";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -37,13 +37,13 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint"; import { 核客户名 } from "@/lib/enterprise/customer-name-rule";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 新项目起点 } from "@/lib/project/first-node-db";
@@ -77,7 +77,7 @@ import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
 import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
@@ -282,6 +282,8 @@ export async function 建档向导(输入: 建档向导输入) {
     {
       const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户", { 分出去 })) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目", { 分出去 }) : null);
       if (别线) return { ok: false as const, error: 别线 };
+      const 到点不行 = await 定时建前问题(定时, { salesOwnerId: me.id, bizLine: 认业务线(input.客户.企业资料?.bizLine), pool: null }, 好.企业?.业务线); // T-0784：到点一定分不出去的，建前就拒
+      if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
     if (企业版() && 定时?.接手人) {
@@ -384,7 +386,7 @@ export async function 建档向导(输入: 建档向导输入) {
     记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
-    记接着号们(接着, 向导号字们(input));
+    记接着号们(接着, 向导号字们(input)); 记接着联系人名们(接着, [好.联系人.name]);
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
       // 新客户的业务线跟项目走（客户那一步没另选时；交了个空的也算没选，M-必填-13）。
@@ -469,7 +471,9 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   if (新建挡) return { ok: false as const, error: 新建挡 };
   // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
   if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
-  return null;
+  // T-0724：名称三档也在最前面判（下面号码查重会写撞号台账、写协同），saveCustomer 落库再判一次
+  const 名 = 客户 as { name?: unknown; 确认单位名?: unknown };
+  return 企 ? 核客户名(String(名.name ?? ""), [(输入 as { 联系人?: { name?: string | null } | null }).联系人?.name], 名.确认单位名) : null;
 }
 
 /*
@@ -581,7 +585,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
   }));
   if (号码行?.有) 记联系人带号(接着);
-  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 }));
+  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 })); 记接着联系人名们(接着, [好.联系人.name]);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉
@@ -728,13 +732,13 @@ export async function 看板补必填料(projectId: string): Promise<
   }
 }
 
-/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒 */
-export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string) {
+/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒。看到的 = 订单阶段由负责人本人填时（隐藏结算底价开着）页面上的结算币种和底价，不带 = 按对不上拒 */
+export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string, 看到的?: Parameters<typeof 存项目底价>[2]) {
   if (typeof 按币种 !== "string" || !按币种) {
     await requireUser();
     return { ok: false as const, error: "页面旧了，不知道底价按哪种币填的，没存；刷新页面再填" };
   }
-  return 存项目底价(projectId, 底价, null, null, 按币种);
+  return 存项目底价(projectId, 底价, 看到的 ?? null, null, 按币种);
 }
 
 export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string } | { ok: false; error: string }> {
@@ -1668,13 +1672,13 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     let 新下一步: { 文字: string | null; 时间: Date | null } | null = null;
     let 资格: { 写过: boolean; 能管: boolean } | null = null;
     if (带下一步) {
-      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true } }));
-      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true, customerId: true, nextStepText: true } }));
+      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" }; const 换 = typeof input.下一步 === "string" ? await 公海码换回(input.下一步, p.nextStepText, p.customerId) : input.下一步 ?? ""; if (换 === null) return { ok: false as const, error: 打码不能存话 };
       const 规则 = await 生效组织规则();
       // 改沟通时只看阶段（结局不看，照原样）；仅记录用的不回收时不强制（X-147 待定 6）
       const 要下一步 = 记沟通要下一步时间(规则, { ...p, result: null });
       // 和记的时候同一套校验（项目详情「记一条」：下一步做什么必填，线索 / 商机阶段开了超时回收时间也必填）
-      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: input.下一步 ?? null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
+      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: 换 || null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
       if ("error" in 好) return { ok: false as const, error: 好.error };
       新下一步 = { 文字: 好.nextStepText, 时间: 好.nextStepAt };
       // 组织表、操作日志在事务外读好（事务里用全局连接读，单连接时会等到事务超时）

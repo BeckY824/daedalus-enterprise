@@ -120,7 +120,7 @@ export function 只列一部分<R extends { label: string }>(rows: R[], 按月: 
   return {
     shown,
     truncation: 按月
-      ? `只列了最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；不要拿这部分下「全部」的结论`
+      ? `只列了有数据的最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
       : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
 }

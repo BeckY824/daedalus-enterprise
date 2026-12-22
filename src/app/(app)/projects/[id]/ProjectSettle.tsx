@@ -15,7 +15,8 @@ import { 币种选项, 金额 } from "@/lib/currency";
 import { 空值符 } from "@/lib/empty-value";
 import { fmtDateTime } from "@/lib/utils";
 import { 底价名, 撤销确认后果话, 默认结算币种 } from "@/lib/project/settle-names";
-import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, type 结算格 } from "@/lib/project/settle-view";
+import { 有效底价 } from "@/lib/project/commission";
+import { 开票比字, 开票超可开票, 开票超可开票话, 填结算前端问题, 算式没看懂话, 底价币种不同, 底价预填, 底价重填话, 能补底价, 底价可写, 请本人重填话, type 结算格 } from "@/lib/project/settle-view";
 import { 算算式 } from "@/lib/money-formula";
 import { 已确认过话, 原因上限 } from "@/lib/project/settle-words";
 import { 已开票只读格 } from "./ProjectInvoiceCard";
@@ -77,8 +78,12 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const 金额有 = 金额值 === undefined ? 结算.金额 : 金额值;
   const 币 = 币值 ?? 结算.币种 ?? 默认结算币种;
   const 开票有 = 开票值 === undefined ? 结算.已开票金额 : 开票值;
-  const 底价有 = 底价值 === undefined ? 底价预填(结算.底价, 币) : 底价值;
-  const 重填话 = 底价值 === undefined ? 底价重填话(结算.底价, 币) : null;
+  // 负责人本人填过的底价（或提成已固定）：这一格只读，照原值、原币种显示
+  const 底价能写 = 底价可写(结算.底价);
+  const 本人填的 = 结算.底价?.财务能写 === false && !结算.底价.已固定;
+  const 底价框币 = 本人填的 ? 结算.底价?.币种 ?? 币 : 币;
+  const 底价有 = 本人填的 ? 结算.底价!.值 : 底价值 === undefined ? 底价预填(结算.底价, 币) : 底价值;
+  const 重填话 = 底价能写 && 底价值 === undefined ? 底价重填话(结算.底价, 币) : null;
   const 开填 = () => { set金额算式(null); set底价算式(null); set金额值(undefined); set币值(undefined); set开票值(undefined); set底价值(undefined); set填错(""); set汇率值(null); set汇率说(""); set要手录(false); set填开(true); };
   // 出错（被别人确认 / 撤销 / 补过底价、离开订单阶段、断网）：刷新一次拿最新数，框里已填的留着
   const 出错 = (话: string, 放: (s: string) => void) => { 放(话); router.refresh(); };
@@ -87,7 +92,6 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
     if (问) { set填错(问); return; }
     if (金额认不出(底价有)) { set填错(算式没看懂话); return; }
     if (金额认不出(开票有)) { set填错("已开票金额要填数字"); return; }
-    const 底价能写 = !!结算.底价 && !结算.底价.已固定;
     // 只交本人改过的格：没动的不传（不传 = 服务端不动）；本人清空才传 null
     // 看到的 = 页面此刻显示的五样（出错刷新后跟着最新的）：库里和它不一样 = 别人刚改过，服务端拒，框里已填的留着
     const 带金额算式 = 金额值 !== undefined ? 有效算式(金额算式, 金额有) : null;
@@ -197,7 +201,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
   const 确认话 = (
     <div data-testid="proj-settle-confirm-tip">
       <div>结算金额：{结算.金额 == null ? 空值符 : 金额(结算.金额, 结算.币种 ?? undefined)}（{结算.币种 ?? 空值符}）</div>
-      <div>{底价名(true)}：{结算.底价?.值 == null ? "没填，提成先不固定" : 金额(结算.底价.值, 结算.底价.币种 ?? undefined)}</div>
+      <div>{底价名(true)}：{有效底价(结算.底价?.值) == null ? "没填，提成先不固定" : 金额(结算.底价!.值!, 结算.底价!.币种 ?? undefined)}</div>
       {底价币种不同(结算.底价, 结算.币种) && <div data-testid="proj-settle-confirm-cur">底价币种不同，提成先不固定</div>}
       <div className="muted">确认后看板、数据页等各处金额按它算；底价已填的话提成当场固定，之后财务不能直接改，要改请系统管理员撤销确认。</div>
     </div>
@@ -223,6 +227,7 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
             </Popconfirm>
           )}
           {结算.能填 && 已确认 && !发票只读 && <Button size="small" disabled={!!忙} onClick={开票} data-testid="proj-settle-invoiced-edit">改已开票金额</Button>}
+          {结算.能填 && 已确认 && 请本人重填话(结算.底价, 结算.币种) && <span className="muted" data-testid="proj-settle-base-owner">{请本人重填话(结算.底价, 结算.币种)}</span>}
           {能补底价(结算) && <Button size="small" disabled={!!忙} onClick={开补} data-testid="proj-settle-addbase">{`补${底价名(true)}`}</Button>}
           {结算.能撤销 && 已确认 && <Button size="small" danger disabled={!!忙} onClick={() => { set原因(""); set撤错(""); set撤看过(结算.确认于); set撤开(true); }} data-testid="proj-settle-revoke">撤销确认</Button>}
         </div>
@@ -233,10 +238,11 @@ export default function ProjectSettle({ projectId, 结算, 打开请求, 发票�
           <label>结算币种<Select aria-label="结算币种" showSearch value={币} options={币种选项()} onChange={(v: string) => { set币值(v); set汇率值(null); set汇率说(""); set要手录(false); }} style={满宽} /></label>
           {发票只读 ? <p className="muted" data-testid="proj-settle-invoiced-ro">已开票金额取自发票合计，要改请到发票卡</p> : <label>已开票金额（{结算.已开票币种}，没有可不填）<AmountInput aria-label="已开票金额" min={0} max={1e12} precision={2} currency={结算.已开票币种} value={开票有} onChange={(v) => set开票值(v)} /></label>}
           {结算.底价 && (
-            <label>{底价名(true)}（{币}）
-              <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={币} disabled={结算.底价.已固定} value={底价有} onChange={(v) => set底价值(v)} 允许算式 on算式={记算式(set底价算式)} />
+            <label>{底价名(true)}（{底价框币}）
+              <AmountInput aria-label={底价名(true)} min={0} max={1e12} precision={2} currency={底价框币} disabled={!底价能写} value={底价有} onChange={(v) => set底价值(v)} 允许算式 on算式={记算式(set底价算式)} />
               {算式行(底价算式, 底价有, "proj-settle-formula-base")}
               {重填话 && <span className="muted" data-testid="proj-settle-rebase-tip">{重填话}</span>}
+              {本人填的 && <span className="muted" data-testid="proj-settle-base-ro">{请本人重填话(结算.底价, 币) ?? "底价由负责人本人填，这里只能看"}</span>}
               {结算.底价.已固定 && <span className="muted">提成已固定，底价不能再改；要改请系统管理员走「更正实际提成」</span>}
             </label>
           )}

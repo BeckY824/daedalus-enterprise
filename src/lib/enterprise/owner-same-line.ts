@@ -14,7 +14,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
-import { 分配方式叫法 } from "./dict";
+import { 分配方式认名 } from "./assign-five-db";
 import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -27,8 +27,9 @@ type Db = Prisma.TransactionClient | typeof prisma;
 /**
  * 方向线（1212A-70i，总控定）：客户没标线、又在市场成员手里（负责人只有市场角色、没有销售角色）的，客户的线按这次分配 / 建项目的方向判
  * （项目标的线，没有就按地区），不按市场负责人的线推；方向线是 null（说不清）= 不拦。不传 = 照旧按对象的线取法。
+ * 占位 = 负责人只是豁免退回的占位人（T-0737，客户是豁免带来的）：不看他是什么角色，没标线的一样按方向线判（没设线的管理员不当内贸）。
  */
-export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null): Promise<string | null> {
+export async function 客户跨线问题(userId: string, customerIds: readonly string[], db: Db = prisma, org?: 组织 | null, 新线?: string | null, 方向线?: 线名 | null, 占位 = false): Promise<string | null> {
   const o = org === undefined ? await 权限组织() : org;
   if (!o || !customerIds.length) return null;
   const 接 = 接手人的线(o, userId);
@@ -38,7 +39,7 @@ export async function 客户跨线问题(userId: string, customerIds: readonly s
   let 第一话: string | null = null, 第一名 = "", 不符 = 0;
   for (const c of 行们) {
     const 本标 = 新线 === undefined ? c.bizLine : 新线;
-    const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && 是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId);
+    const 按方向 = 方向线 !== undefined && !c.pool && 本标 !== "内贸" && 本标 !== "外贸" && 本标 !== "暂不分配" && (占位 || (是市场角色(o, c.salesOwnerId) && !是销售角色(o, c.salesOwnerId)));
     const 话 = 同线话(按方向 ? 方向线 : 对象的线({ bizLine: 本标, ownerId: c.salesOwnerId, 在公海: !!c.pool, 公海前负责人们: c.ownerLogs.map((l) => l.fromOwnerId) }, o), 接, "客户");
     if (!话) continue;
     if (第一话 === null) { 第一话 = 话; 第一名 = 公海名打码(客户显名(c), !!c.pool); }
@@ -141,7 +142,7 @@ export async function 项目线是推的(
   if (!p || (p.bizLine !== "内贸" && p.bizLine !== "外贸") || 客户线 === "内贸" || 客户线 === "外贸") return false;
   // 系统自动建的培育项目分配方式有两种：建给市场成员 = 暂不分配，建给别人（系统管理员 / 销售自建等）= 个人自持（self-assign-mode.ts）；后者 1213A 补认（原来只认暂不分配，
   // 系统管理员建「业务线暂不分配 + 国外」的客户，培育项目线落成内贸 / 个人自持，被当成人标的，转让框默认方向偏内贸）
-  if (!p.assignMode || !["暂不分配", "个人自持", await 分配方式叫法(3, db), await 分配方式叫法(4, db)].includes(p.assignMode)) return false;
+  if (!p.assignMode || !(await 分配方式认名([3, 4], db)).includes(p.assignMode)) return false;
   const 负责人线 = p.ownerId ? (await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } }))?.line : null;
   return p.bizLine === (负责人线 === "内贸" || 负责人线 === "外贸" ? 负责人线 : "内贸");
 }

@@ -435,3 +435,6 @@
 .pick-ctx { display: flex; flex-direction: column; font-size: var(--fs-note); color: var(--text-muted); }
 .pick-ctx-0 { color: var(--text-faint); }
 
+
+/* 更多筛选弹层：收着的项多了比屏幕高，限高（高度由 CustomFilters 点开时按按钮底量出来）、里面滚（1216A-82） */
+.cf-more-scroll { overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }

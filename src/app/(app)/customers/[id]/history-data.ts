@@ -21,7 +21,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 合并挪来的换人记录 } from "@/lib/enterprise/merge-moved-logs";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 能看项目, 权限项目选, 带已加入, 能填结算 } from "@/lib/enterprise/permissions";
-import { 能看提成 } from "@/lib/project/commission-db";
+import { 能看提成, 底价对我隐藏 } from "@/lib/project/commission-db";
 import { 结算啥也不见, type 结算可见 } from "@/lib/project/settle-words";
 import { 留痕说法, 能看理由 } from "@/lib/enterprise/tri-state-detail";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
@@ -498,7 +498,9 @@ export async function 项目结算可见(me: SessionUser, projectId: string): Pr
   // 进了公海、我是原负责人且还在回避期：项目详情对她整个挡掉（看不到），历史里的结算钱数也不给（只靠 能看项目 的公海放行不够）
   // 判法同项目详情页 load.ts：回避人用「含老数据」（poolPrevOwnerId 空、ownerId 还留着原负责人的公海项目也挡）
   if (row.pooledAt && 原负责人回避() && !(await 回避豁免(me)) && (await 项目回避人含老数据(prisma, { id: projectId, ownerId: row.ownerId })) === me.id) return 结算啥也不见;
-  return { 金额: true, 底价: 能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org) };
+  // 隐藏结算底价开着（T-0696）：底价钱数只给财务、系统管理员和按底价提成的负责人本人
+  const 底价 = (能填结算(me, org) || 能看提成(me, p, new Set(p.已加入), org)) && !(await 底价对我隐藏(me, row.ownerId, org, prisma));
+  return { 金额: true, 底价 };
 }
 
 /**

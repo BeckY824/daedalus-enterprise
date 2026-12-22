@@ -38,6 +38,7 @@ export async function 完整导出(条件: 客户条件, b: BusinessConfig, 进�
     检查取消();
     进度("正在核对导出范围…");
     const 起点 = await 等待(开始完整导出(条件));
+    if (起点.拒绝) throw new Error(起点.拒绝);
     const 指纹: { 类别: "客户" | "跟进"; 指纹: string }[] = [];
     const 数量 = { 客户: 0, 跟进: 0 };
     for (const 类别 of ["客户", "跟进"] as const) {

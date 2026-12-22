@@ -42,12 +42,12 @@ import { 附件带删权 } from "@/lib/enterprise/follow-attach-del";
 import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
-import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
+import { 事务里负责人的口径, 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
 import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
 import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
 import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
+import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
@@ -57,7 +57,7 @@ import { 本套位置 } from "@/lib/project/nodes";
 import { 读线索验证 } from "@/lib/project/lead-verify";
 import { 我能代判, 可能是代判人 } from "@/lib/project/lead-verify-creator";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask"; import { 验证公海打码 } from "@/lib/enterprise/pool-mask-restore"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 有效线索节点, 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 待分配占位 } from "@/lib/enterprise/await-assign";
 import { 换负责人 } from "@/lib/project/owner-write";
@@ -66,7 +66,7 @@ import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -120,7 +120,7 @@ async function 客户名下提示(p: { id: string; ownerId: string; customer: { 
 /** 「放弃（豁免）」入口（32H，lead-giveup.ts）：不给就不带这一格；给了带能不能点、为什么 */
 async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放弃?: 放弃入口 }> {
   const r = await 放弃资格(me, projectId);
-  return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
+  return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, 次: r.次, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
 
 /**
@@ -130,7 +130,9 @@ async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放
 export type 项目详情载入 =
   | { 种: "无" }
   | { 种: "转向"; 到: string }
-  | { 种: "有"; customerId: string; 露: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
+  /** 项目自己在别线公海（T-0759）：只给项目名、客户名和我写的沟通 */
+  | { 种: "只给名"; customerId: string; 项目名: string; 客户名: string; 沟通: 我写的一页 }
+  | { 种: "有"; customerId: string; 露: boolean; /** 客户是别线公海客户：客户资料只给名字，项目页不再跳客户页（T-0759） */ 别线客户: boolean; 客户入口: "详情" | "只读卡" | "文字"; props: 项目详情Props };
 
 /**
  * 沟通行的时限标签只写事实（10-30 规则 E：不用「步步为营」那类口号，blocker-rules.ts 时限提醒of 的文字不再上界面）：
@@ -204,7 +206,26 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
     // 市场成员创建人自己放回的：回避只拦领、不拦看（E-855 / E-857），仍留在项目页读只读视图
     if (me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(组织, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
   }
+  // 别线公海（P-公海-21、T-0759）：客户页那边只读或没有这个项目的内容，留在项目页（回避上面先判过）
+  if (await 停项目页(me, p)) return { 种: "留" };
   return { 种: "客户页", 到: 客户页项目地址(p.customerId, p.id) };
+}
+
+/**
+ * 客户页带着 ?project= 来（T-0759）：这个项目是这位客户的、项目页也留得住（同 项目页去向，不会再跳回来）= 项目页地址；别的 null。
+ * 只管两种：客户在别线公海、项目不在公海（项目照给）；客户不在公海、项目在别线公海（只给名）
+ */
+export async function 只给名项目去(me: SessionUser, customerId: string, projectId: string | null | undefined): Promise<string | null> {
+  if (typeof projectId !== "string" || !projectId || !(await 公海按线开着())) return null;
+  const p = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, pooledAt: true } });
+  if (!p || p.customerId !== customerId || !(await 停项目页(me, p))) return null;
+  return (await 项目页去向(me, projectId)).种 === "留" ? `/projects/${encodeURIComponent(projectId)}` : null;
+}
+
+/** 别线公海里该停在项目页、不去客户页的：项目不在公海而客户在别线公海；或项目自己在别线公海而客户不在（客户也在的照旧去客户只读页） */
+async function 停项目页(me: SessionUser, p: { id: string; customerId: string; pooledAt: Date | null }): Promise<boolean> {
+  if (!p.pooledAt) return 别线公海只读(me, p.customerId);
+  return (await 别线公海项目只给名(me.id, [p.id])).has(p.id) && !(await 别线公海只读(me, p.customerId));
 }
 
 /** 存字典项名的格（项目标签、物流状态）：现值 + 下拉选项（「其他」要另写一句，这里一改就存，不给选）；存着、后来停用的那项也摆上 */
@@ -247,6 +268,13 @@ export const 项目详情字典们: readonly 字典种类[] = ["recycle", "inval
 /** 节点变更（logs）最多取几条：页面上的历史只摆最近这些 */
 const 留痕取几条 = 200;
 
+/** 别线公海客户名下的项目上：本人写的几条、别人写的条数和最近一次时间 */
+async function 别线客户沟通<T extends { followUp: { id: string; ownerId: string; customerId: string; occurredAt: Date } }>(me: SessionUser, 们: T[]): Promise<{ 本人: T[]; 别人: { 条数: number; 最近: string } | null }> {
+  const 档 = await 沟通给看档(me, 们.map((f) => f.followUp));
+  const 本人 = 们.filter((f) => 档.get(f.followUp.id)?.档 === "本人正文"), 别 = 们.filter((f) => f.followUp.ownerId !== me.id); // 自己写的因回避收起的不算「别人写的」
+  return { 本人, 别人: 别.length ? { 条数: 别.length, 最近: new Date(Math.max(...别.map((f) => f.followUp.occurredAt.getTime()))).toISOString() } : null };
+}
+
 /** 项目详情（团队版项目模式 1a）：改节点、勾尾款 / 验收、节点变更和挂在项目上的沟通。开关关着时不存在 */
 /** 怎么进的公海：超时系统收的 / 办停用时放的（操作人是办的那位管理员，不是离职的人）/ 有人手动放回（QA 第 14 条）。客户详情「历史变更」也用 */
 export const 认放回 = (reason: string | null): 放回方式 => (reason === 超时理由 ? "超时" : reason === 停用项目进公海理由 ? "停用" : "手动");
@@ -258,9 +286,9 @@ export const 认放回 = (reason: string | null): 放回方式 => (reason === �
 async function 留痕概况(projectId: string): Promise<{ 条数: number; 回收起点留痕: Date | undefined }> {
   const 原因 = `COALESCE(l."reason", '')`;
   const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number; t: bigint | number | string | null }[]>(
-    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (instr(${原因}, ?) > 0 OR instr(${原因}, ?) > 0)) THEN l."at" END) AS t
+    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (${不算接手的字们.map(() => `instr(${原因}, ?) > 0`).join(" OR ")})) THEN l."at" END) AS t
      FROM "ProjectNodeLog" l WHERE l."projectId" = ?`,
-    系统.id, 超时自动转理由, 放弃转理由, projectId,
+    系统.id, ...不算接手的字们, projectId,
   );
   const t = r?.t == null ? undefined : typeof r.t === "string" && !/^\d+$/.test(r.t) ? new Date(r.t) : new Date(Number(r.t));
   return { 条数: Number(r?.n ?? 0), 回收起点留痕: t };
@@ -304,8 +332,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
-  // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；关着 = false
-  const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
+  // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；创建人只读（露 = false）同样要判，不然别人写的正文、联系人名会照给；关着 = false
+  const 别线客户 = (露 || 创建只读) && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
   // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
   const 金额遮 = 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
@@ -338,7 +366,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 候选同线 = org ? 候选.filter((u) => u.id === p.ownerId || 只留同线([u], org, 对象的线({ bizLine: p.bizLine, ownerId: p.ownerId, 在公海: !!p.pooledAt }, org)).length > 0) : 候选;
   const 类别名 = new Map(类别们.map((c) => [c.id, c.name]));
   // 10-26 验收 #13：线索转出来的项目记着是哪条线索来的。线索后来删了就只说「已删除」
-  const 来源线索 = !p.sourceLeadId || !露 ? null
+  const 来源线索 = !p.sourceLeadId || !露资料 ? null
     : await prisma.lead.findUnique({ where: { id: p.sourceLeadId }, select: { name: true, convertedAt: true } }).then((l) => ({ name: l?.name ?? null, convertedAt: l?.convertedAt ? dayjs(l.convertedAt).format("YYYY-MM-DD") : null }));
   const 公海 = !!p.pooledAt;
   const 企业 = 企业版();
@@ -348,12 +376,16 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 沟通记录跟着项目走（11-03 C6-2）：企业版不在公海的项目，看得到项目（负责人、组员、管理者，上面 能看项目 挡过）就看得到上面谁记的沟通，
   // 包括前负责人记的、客户不归自己线的；客户本身、联系人照旧按 露。公海里照旧领了再看。附件照旧按 露（附件接口按客户认） 别线公海客户的项目（开关开着）：挂在项目上的跟进正文也不给，与 读项目历史 / 认沟通 的拒绝对齐（E-881） 隔级遮的项目：别人记的沟通不给，自己记的照给（E-585，和客户页一致）；复盘卡 / 战前速览入口仍按 露沟通（不送模型）
   const 隔级遮 = 企业 && 隔级才看得到(me, { ...p, 已加入 }, org); const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt, 隔级遮 }) && !别线客户;
-  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : [];
+  // 客户在别线公海（T-0766）：本人写的给正文（打码），别人写的只给条数和最近一次时间；露沟通 仍是 false，AI 卡入口不开
+  const 别线给 = await 别线客户沟通(me, 别线客户 && 露沟通判({ 露, 创建只读, 企业, 在公海: 公海 }) ? p.followUps : []);
+  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : 别线给.本人;
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? await 项目回避人含老数据(prisma, p) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
   // 例外：市场成员创建人自己放回的，回避只拦领、不拦看（E-855 / E-857；创建人算市场成员 一处判）
   if (公海 && 原负责人回避() && me.id === 上一任 && !(p.creatorId === me.id && 创建人算市场成员(org, me.id)) && !(await 回避豁免(me))) return { 种: "无" };
+  // 项目自己在别线公海：阶段、金额、下一步都不给。放在回避后面；创建人只读那支照旧
+  if (公海 && !创建只读 && (await 别线公海项目只给名(me.id, [p.id])).has(p.id)) return { 种: "只给名", customerId: p.customerId, 项目名: 公海名打码(p.name, true), 客户名: 公海名打码(客户显名(p.customer), true), 沟通: await 我写的沟通(me, { projectId: p.id }) };
 
   const 历史负责人 = [...new Set(放回过.map((l) => l.fromOwnerId).filter((x): x is string => !!x))];
   // 最近一次放回（页头「Y 放回的」、提示条「是你放回去的」）：认上面不限条数的放回留痕；p.logs 只取最近 200 条，进出公海多了会掉出去。
@@ -391,7 +423,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 沟通的「…」菜单（改 / 删，10-29）：不在公海、客户看得到，且不是同事 / 虚线下属的客户（和客户页不摆编辑删除同一条，服务端 改项目沟通 / 删项目沟通 再挡一遍）。
   // M-权限-09（11-09 原口径）：管理（销售管理 / 市场管理 / 总管理）以下的人，负责人本人也算，不能改、不能删。
   // 改 = 身为负责人（项目或客户的）的管理，删 = 系统管理员或身为负责人的管理（V3.5.1），两样分开给，和服务端同一套（lib/enterprise/follow-perm.ts）
-  const 沟通能动 = 企业 && !公海 && 露 && !(await 只读客户(defaultClient, p.customer));
+  const 沟通能动 = 企业 && !公海 && 露资料 && !(await 只读客户(defaultClient, p.customer));
   const 可改沟通 = 沟通能动 && (能改沟通of(me, [p.ownerId], org) || (!!p.customerId && (await 页面能改沟通(me, p.customerId))));
   const 可删沟通 = 沟通能动 && (能删沟通of(me, [p.ownerId], org) || (!!p.customerId && (await 页面能删沟通(me, p.customerId))));
   // 企业版节点必填：这个节点配了必填才给；还差哪几样和 lib/project/db.ts 按必填推进 同一个算法
@@ -414,11 +446,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 存一下就推 = !!必填差 && !必填差.length && !负责人可推(规则) && 能改 && !!(await 自动推得到(prisma, 规则, me, p, 必填数据));
   // 交付结清只在尾款结算（客户 11-19 定稿）：和 db.ts 改节点 传给 改节点问题 的同一个判断；不受开关管就改成 企业
   const 交付只在尾款 = 企业 && 节点推进管(规则, p);
-  // 还差「所属联系人」而项目上其实选了、只是这位没有联系方式：把是哪一位带给页面，提示里说清原因
-  const 缺联系方式 = 露 && 必填差?.includes("主联系人") ? 所属联系人缺联系方式(await 必填数据()) : null;
+  // 还差「所属联系人」而项目上其实选了、只是这位没有联系方式：把是哪一位带给页面，提示里说清原因（别线公海客户不带，P-公海-21）
+  const 缺联系方式 = 露资料 && 必填差?.includes("主联系人") ? 所属联系人缺联系方式(await 必填数据()) : null;
   // 推进必填里的财务项（T-0573）：停在首款到账 / 尾款结算、财务确认开着时，页面说清还差哪项、在等谁；关着 = null、不查库
   const 财务等待 = 企业 && !公海 && !创建只读 ? await 页面财务等待(规则, org, p) : null;
-  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}), ...(缺联系方式 ? { 缺联系方式 } : {}), ...(必填差.includes("底价") ? { 底价: 底价谁填(me, p, org, 叫(p.ownerId)) } : {}) } : null;
+  const 必填 = 必填差 ? { 配了: 节点必填(规则, p.node), 还差: 必填差, ...(存一下就推 ? { 存一下就推 } : {}), ...(缺联系方式 ? { 缺联系方式 } : {}), ...(必填差.includes("底价") ? { 底价: 底价谁填(me, p, org, 叫(p.ownerId), (await 事务里负责人的口径(prisma, p.ownerId)).口径) } : {}) } : null;
   // 记沟通时预演回收日（10-30 P0-2，lib/enterprise/recycle-text.ts 预演回收日）：给起点日和这个进程的天数，浏览器按同一个算法算。
   // 配了必填的进程记完可能自动推到下一个进程（天数跟着换），算不准就不给，界面不显示那一句
   const 回收天数 = 企业 && 要下一步 && 回收日 && !必填 && !验证不收 ? 节点超时天数(规则, p.node, 字典, 回收线) : null;
@@ -485,7 +517,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 当前节点停了几天：从最近一次节点变更（超时自动转那行不算，同回收起点）按自然日数，没有变更就从建项目那天
     节点停留天数: 已立项天数(超时起点(p.createdAt, 概况 ? 概况.回收起点留痕 : p.logs.find((l) => !是超时自动转痕(l))?.at)),
     ...(能改 ? { 渠道们: await 可选渠道们(p.channelId) } : {}),
-    aiEnabled: (能记沟通 || 能记售后回访) && 露 ? await llmEnabled() : false,
+    aiEnabled: (能记沟通 || 能记售后回访) && 露资料 ? await llmEnabled() : false,
     // 项目级别、所在地（P11 定稿 -2 版，迁移 093）：级别是项目自己的，都给看；所在地跟客户资料一样，公海里同事客户的项目没领之前不给
     level: p.level,
     // 项目标签（迁移 153，F-项目-14）：和级别各一列、各自填，同样都给看。选项 = 字典里启用着的 + 这个项目存着、后来停用的那项（同项目画像）
@@ -496,13 +528,13 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     bizLine: p.bizLine,
     所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
-    成交钱: { dealDemand: p.dealDemand, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
+    成交钱: { dealDemand: 公海文字打码(p.dealDemand, !!p.customer.pool), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
     // 结算卡（金额第一刀·界面 1212A-67D）：「财务管理」关着 / 创建人只读视图 = 不传，页面和现在一样；底价只给看得到提成卡或能填结算的人
-    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me)) } : {}),
+    ...(!钱遮 ? { 结算: await 结算格of(me, org, (await 改写已开票列([套合同合计(p, 合同后)]))[0], 叫, !!提成, prisma, await 读算法包([p.id]), 费用卡取(me), !!提成?.隐底价) } : {}),
     // 合同状态库里空的给 null（界面写「—」）
     项目新字段: {
-      ...(权限?.("痛点标注") !== "藏" ? { painPoints: p.painPoints } : {}),
+      ...(权限?.("痛点标注") !== "藏" ? { painPoints: 公海文字打码(p.painPoints, !!p.customer.pool) } : {}),
       // 创建人只读视图（E-846）：合同状态不给（和金额、合同、定金一样不出；给了界面会写「—」，被读成没合同）
       ...(权限?.("合同状态") !== "藏" && !创建只读 ? await 合同状态格(p.contractStatus) : {}),
     },
@@ -510,12 +542,12 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     只能看字段: (["商机金额", "预计签约", "痛点标注", "合同状态"] as const).filter((名) => 权限?.(名) !== "改" && !(创建只读 && 名 === "合同状态")),
   };
   // 企业版线索验证（P12）：状态、时间线、我现在能做哪一步；不是企业版不查。11-01 起项目卡上一直摆「线索验证」结果，过了线索阶段也读
-  const 线索验证 = 企业 ? await 读线索验证(me, p) : null;
+  const 线索验证 = 企业 ? 验证公海打码(await 读线索验证(me, p), !!p.customer.pool) : null;
   // E-1006 创建人代判：我是当前指定的代判人、已到 90 分钟、这步还没判才给（资格和选项全由服务端 我能代判 算；被等的人本人 我能 有值，不查）。
   // 只有验证中（暂未验证 / 有待办步）才查，免得每个项目详情多几条查询
   const 线索验证代判 = 线索验证 && !线索验证.我能 && (线索验证.待 || 线索验证.叫法 === "暂未验证") && org && 可能是代判人(org, p.creatorId, me.id, p.createdAt) ? await 我能代判(me.id, p.id) : null;
-  // 无效记录上的客户终止凭证（E-637）：客户露给我看才给
-  const 无效凭证们 = 企业 && 露 ? await 列无效凭证({ projectId: p.id }) : [];
+  // 无效记录上的客户终止凭证（E-637）：客户资料给我看才给（别线公海客户的附件不给）
+  const 无效凭证们 = 企业 && 露资料 ? await 列无效凭证({ projectId: p.id }) : [];
   // 线索验证面板的「判定依据」照组织规则里「线索验证」节点配的必填写（员工反馈 #7；和 有效沟通差 同一份配置）
   const 线索验证必填 = 线索验证 ? 节点必填(规则, 有效线索节点) : [];
   // 企业版项目画像、项目附件（P11）：画像和附件是客户那边的资料，公海里同事客户的项目没领之前不给（同 联系人附件）。
@@ -547,10 +579,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 这里用同一把尺（看得到的客户：带限定的 customer 查），总管理这类看得到对方客户的照给，界面和接口一致。
   // 给不了的那几条不带 附件 这一格（不是给空的）：界面就不出附件框和「加截图 / 录音」入口（ProjectDetail 里 f.附件 && …），不然传了也被拒
   const 别的客户们 = 企业 && 露 ? [...new Set(p.followUps.map((f) => f.followUp.customerId).filter((c): c is string => !!c && c !== p.customerId))] : [];
-  const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
-  const 给附件 = (c: string | null) => 企业 && 露 && !别线客户 && !!c && (c === p.customerId || 看得到别的.has(c));
+  /* 沟通正文、节点备注、下一步、异常原因里的号码：客户在公海就打码（同客户页）；沟通按它自己记在哪位客户名下判 */ const 码 = <T extends string | null>(s: T): T => 公海文字打码(s, !!p.customer.pool), 别家公海 = await 在公海的客户们(可见沟通.map((f) => f.followUp.customerId).filter((c) => c !== p.customerId)); const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
+  const 给附件 = (c: string | null) => 企业 && 露 && !!c && (c === p.customerId || 看得到别的.has(c));
   const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
-  const 沟通附件 = 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
+  const 沟通附件: Map<string, 附件[]> = 别线客户 ? await 本人传的附件(me, [...带附件的]) : 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
@@ -570,7 +602,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 最近一条 = p.followUps.reduce<{ id: string; at: number } | null>((m, f) => (!m || f.followUp.createdAt.getTime() > m.at ? { id: f.followUp.id, at: f.followUp.createdAt.getTime() } : m), null)?.id ?? null;
   // 本人限时改的候选：我记的、30 分钟内、沟通类型（待办 / 提醒不算）；导入建的、系统留痕剔掉（一句）
   // 交付结清的项目：标了售后回访的那几条照样本人限时改（follow-perm.ts 同一道）
-  const 本人改候选 = 企业 && (能记沟通 || 能记售后回访) ? p.followUps.map((f) => f.followUp).filter((f) => 本人限时可改of(me, f, 现在) && 要挂项目的类型(f.type) && (能记沟通 || f.afterSale)) : [];
+  const 本人改候选 = 企业 && !别线客户 && (能记沟通 || 能记售后回访) ? p.followUps.map((f) => f.followUp).filter((f) => 本人限时可改of(me, f, 现在) && 要挂项目的类型(f.type) && (能记沟通 || f.afterSale)) : [];
   // 「已修改」和最近一条写没写过下一步合一句留痕（最近一条是候选、我能管时才问）
   const 问下一步 = !!最近一条 && 能改 && 本人改候选.some((f) => f.id === 最近一条) ? 最近一条 : null;
   const 留痕 = 企业 && 可见沟通.length ? await 沟通留痕们(可见沟通.map((f) => f.followUp.id), 问下一步) : { 改过的: new Set<string>(), 写过下一步: false };
@@ -592,23 +624,24 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } });
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
-    id: p.id, name: p.name, remark: p.remark, amount: 钱遮 ? 0 : p.amount, currency: p.currency,
+    id: p.id, name: 公海名打码(p.name, !!p.customer.pool), remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白
     customer: 露 ? { id: p.customer.id, name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: 别线客户 ? null : p.customer.school } : null, contact: 别线客户 ? null : 露 || 创建只读 ? p.contact : null,
+    ...(别线客户 ? { 客户资料不给: true as const, ...(别线给.别人 ? { 沟通收起: 别线给.别人 } : {}) } : {}),
     客户入口, 客户卡名: 客户入口 === "只读卡" ? { name: 公海名打码(客户显名(p.customer), !!p.customer.pool), school: p.customer.school } : null,
     // 在公海里 ownerName 给原负责人（界面写「原负责人 X」），企业版库里负责人已经清空，从留痕取；没这个人就是空串，界面写「暂无」
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
-    phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
-    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
+    phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: 码(p.exceptionReason), exceptionCategory: p.exceptionCategory?.name ?? null,
+    pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 附件名公海码(无效凭证们, !!p.customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
     原因选项: { 回收: 回收原因们, 无效: 无效原因们, 丢单: 丢单原因们 },
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
     nextStepAt: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
     // F-062：顶部「下一步」显示用，北京墙钟 YYYY-MM-DD HH:mm；老数据北京 00:00 = 只有日期，显示当天 08:30
-    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: p.nextStepText ?? null,
+    nextStepShow: 下一步墙钟(p.nextStepAt), nextStepText: 码(p.nextStepText ?? null),
     // 一页一次问切换视图，资格和改项目下一步时间是同一个函数。售后阶段不另加限制
     能改下一步时间: 企业 && !(await 视图中跳过()) && 能改项目下一步时间(me, p, org),
     回收日, 验证不收, 回收预演,
@@ -655,7 +688,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     logs: p.logs.map((l) => ({
       id: l.id, at: l.at.toISOString(), who: 叫(l.userId)!,
       from: l.fromNode ? { phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult } : null,
-      to: { phase: l.toPhase, node: l.toNode, result: l.toResult }, reason: l.reason,
+      to: { phase: l.toPhase, node: l.toNode, result: l.toResult }, reason: 码(l.reason),
       category: l.categoryId ? 类别名.get(l.categoryId) ?? "已不在的类别" : null,
       kind: l.kind === "transfer" || l.kind === "pool-release" || l.kind === "pool-claim" ? l.kind : "node",
       transfer: l.kind === "node" ? null : { from: 叫(l.fromOwnerId) ?? "没人", to: 叫(l.toOwnerId) ?? "没人" },
@@ -668,11 +701,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         const 本人可改 = 本人候选.has(f.followUp.id);
         const 跟着改下一步 = 本人可改 && 能改 && 下一步跟着改of(me, f.followUp, { ownerId: p.ownerId, 最近一条id: 最近一条, 能管: 能改, 写过下一步: 最近写过下一步 }, 现在);
         return {
-          id: f.followUp.id, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: f.followUp.content, occurredAt: f.followUp.occurredAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
+          id: f.followUp.id, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: 公海文字打码(f.followUp.content, f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)), occurredAt: f.followUp.occurredAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
-          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: (沟通附件.get(f.followUp.id) ?? []).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
+          ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: 附件名公海码(沟通附件.get(f.followUp.id) ?? [], f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),
-          ...(跟着改下一步 ? { 下一步: { 文字: p.nextStepText ?? "", 时间: 下一步墙钟(编?.nextAt) } } : {}),
+          ...(跟着改下一步 ? { 下一步: { 文字: 码(p.nextStepText ?? ""), 时间: 下一步墙钟(编?.nextAt) } } : {}),
           ...(改过的.has(f.followUp.id) ? { 已修改: true } : {}),
           ...(标 ? 标记字段(标, f.followUp.id) : {}),
           ...(f.followUp.afterSale ? { 售后回访: true } : {}),
@@ -705,7 +738,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // （开关读进程缓存、过期会多一句库查询，放在这里会让客户详情一次打开的查询条数多 1）
   const AI卡入口 = 算AI卡入口({ 企业, 复盘开: true, 速览开: true, 创建只读, 速览可看: 看得到客户.has(p.customerId) && 露资料, 露沟通, 已结束: !!p.result, 切换视图中: false });
   return {
-    种: "有", customerId: p.customerId, 露, 客户入口,
+    种: "有", customerId: p.customerId, 露, 别线客户, 客户入口,
     props: { 卡点, 教练主题, AI卡入口, p: 详情, 能改, 候选: 带暂停(候选同线, 暂停话们), 在职, 联系人们, 角色们: 角色们.map((r) => ({ id: r.id, name: r.name, active: r.active })), 类别们: 类别们.filter((c) => c.active).map((c) => ({ id: c.id, name: c.name })) },
   };
 }

@@ -5,7 +5,7 @@ import type { Prisma } from "@/generated/prisma";
 import { dayjs } from "@/lib/utils";
 import { 公海脱敏, 公海脱敏文字, 公海文字打码, 公海名打码, type 号码出口 } from "@/lib/enterprise/phone-mask";
 import { 带币种, 签约金额, 签约合计, 签约币种 } from "@/lib/money-db";
-import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 搜索词 } from "@/lib/search-keyword";
+import { 客户关键词条件, 客户关键词SQL, 客户id集合, 客户号码条件, 号码藏着, 搜索词 } from "@/lib/search-keyword";
 import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建的客户, 现在的创建人客户, 现在的组员客户, 现在的组员本人, 看全部 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
@@ -14,6 +14,10 @@ import { 未分级 } from "./query-shared";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 客户额外条目们 } from "./extra-filters";
+import { 取编号条件 } from "./extra-filter-sql";
+import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
+import { 分配方式字典全部名 } from "@/lib/enterprise/dict";
 import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
 import { 将回公海条件 } from "./recycle-within";
@@ -21,6 +25,7 @@ import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-sta
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 组员客户编号 } from "@/lib/enterprise/visibility";
@@ -69,6 +74,8 @@ export type 客户条件 = {
   /** 创建（入库）时间（11-11）：两个日历日 YYYY-MM-DD，两头都算，北京日界线（custom-date-range.ts 创建时间段）；只给一头就只限那头 */
   createdFrom?: string;
   createdTo?: string;
+  /** 「更多筛选」里按字段类型筛的那批（1214A-filt，extra-filters.ts）：一个参数装全部，看不到的字段这里当没写 */
+  xf?: string;
   /** 「手机号」筛选（11-11）：只比号码，口径见 lib/search-keyword.ts 客户号码SQL */
   phone?: string;
   /**
@@ -233,6 +240,34 @@ export async function 公海页签非别线条件(userId?: string): Promise<Pris
   return 非别线公海客户条件(userId ?? (await requireUser()));
 }
 
+/** 「更多筛选」这个人能用的条目：电话按他的权限给不给，要用到才读 */
+const 额外条目of = async (xf: string, userId?: string) =>
+  客户额外条目们({
+    企业版: 企业版(), 看得到电话: xf.includes("hasphone") && !(await 号码藏着(userId)), 取编号条件,
+    分配方式名们: xf.includes("assignway") ? await 分配方式字典全部名() : undefined,
+  });
+
+/** xf 里只留这个人认得的项。页面拿它回显；按筛选全选、导出时交来的和它对不上 = 有认不出的条件，拒绝（见 认得的条件） */
+export async function 认得的xf(xf: unknown, userId?: string): Promise<string> {
+  return typeof xf === "string" && xf ? 写额外筛选(解析额外筛选(xf, await 额外条目of(xf, userId))) : "";
+}
+
+/**
+ * 前端传回来的整份条件（跨页全选 actions.ts、导出 export-action.ts 共用）：只收登记过的键和字符串 / 数字 / 布尔。
+ * 有认不出的（没登记的键、对象数组、xf 里看不懂或看不到的项）回 null，调用方整个拒绝：
+ * 丢掉它照做，会比页面上多选、多导出人来（T-0171）
+ */
+export async function 认得的条件(条件: unknown, userId: string): Promise<客户条件 | null> {
+  const 干净: Record<string, string> = {};
+  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
+    if (v === undefined || v === null || v === "") continue;
+    if (!Object.hasOwn(登记的条件, k) || !["string", "number", "boolean"].includes(typeof v)) return null;
+    干净[k] = String(v);
+  }
+  if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, userId))) return null;
+  return 干净 as 客户条件;
+}
+
 export async function 客户筛选条件(
   sp: 客户条件,
   /** 关键词按谁的字段权限搜（电话藏着就不按号码匹配）；不给 = 当前登录的人。AI 助手经 MCP 调时没有 cookie，要传 */
@@ -266,15 +301,18 @@ export async function 客户筛选条件(
   const 三态 = sp.triState ? await 三态筛选条件(sp.triState) : null;
   const 久未跟进 = 久未跟进条件(sp.idleDays);
   const 将回公海 = await 将回公海条件(sp.recycleWithin, userId);
+  // 按字段类型筛（xf）：没带不读字段权限；带了按「这个人看得到的字段」换条件，看不到的当没写
+  const 企 = 企业版();
+  const 额外 = 企 && typeof sp.xf === "string" && sp.xf ? await 额外筛选条件(sp.xf, await 额外条目of(sp.xf, userId)) : [];
   const 国家 = 国家条件(sp.country);
   const 范围 = await 客户范围条件(sp.scope, userId);
   // 企业版国家走 addrCountry（上面 国家条件），外贸档案那一层只剩来源
   const 档案国家 = 国家 ? undefined : sp.country;
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
-  const 来源 = 企业版() ? 来源筛选条件(sp.channelId) : null;
+  const 来源 = 企 ? 来源筛选条件(sp.channelId) : null;
   // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
   const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
-  return {
+  const 条件: Prisma.CustomerWhereInput = {
     AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
@@ -300,6 +338,8 @@ export async function 客户筛选条件(
       ? { extra: { is: { ...(档案国家 ? { country: 档案国家 } : {}), ...(sp.source ? { source: sp.source } : {}) } } }
       : {}),
   };
+  // 额外条件排在最后：SQLite 按次序判，先用便宜的（页签、负责人）把行滤少，再逐行查联系人、档案
+  return 额外.length ? { AND: [条件, ...额外] } : 条件;
 }
 
 export const 客户行字段 = {
@@ -484,7 +524,7 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   if (sp.triState && 是三态筛选值(sp.triState) && (await 三态界面开着())) return null;
   // 「我参与的」要按项目组员挑客户，裸 SQL 不另写一份，走老路
   if (sp.scope === "joined" && 企业版()) return null;
-  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin) return null;
+  if (sp.phase || sp.node || sp.batch || sp.level || sp.dept || sp.createdWithin || sp.directOf || sp.country || sp.source || 创建时间段(sp.createdFrom, sp.createdTo) || 搜索词(sp.phone) || 久未跟进天数(sp.idleDays) || sp.recycleWithin || sp.xf) return null;
   // 项目名另比同老路（客户筛选条件）：只比我能看的项目
   const kw = await 客户关键词SQL(sp.keyword, false, undefined, 项目名另比(() => 按谁算项目()));
   if (!kw) return null;
