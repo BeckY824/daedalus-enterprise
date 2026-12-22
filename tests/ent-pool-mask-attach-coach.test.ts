@@ -27,6 +27,10 @@ import { 待回复主题of, 复盘主题of, 读一条主题, 读项目主题 } f
 import { 卡点看板, 可选原因们 } from "@/lib/project/blocker";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
+import { 公海附件名 } from "@/lib/enterprise/pool-attach-name";
+import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 列凭证附件 } from "@/lib/project/proof-db";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
 const 刚才 = new Date(现在.getTime() - 600_000);
@@ -57,6 +61,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   await resetDb();
   invalidateSettingsCache();
+  清能力缓存();
   await setSetting("business", { projectMode: true });
   invalidateSettingsCache();
   for (const [id, bizRole] of [[负责, "sales_mgr"], [管理员, "admin"], [原主, "sales"], [教练, "coach"]] as const) {
@@ -68,7 +73,7 @@ beforeEach(async () => {
   await 可选原因们();
   忘掉企业版范围();
 });
-afterEach(() => { for (const id of 存的.splice(0)) fs.rmSync(附件文件(id), { force: true }); vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { for (const id of 存的.splice(0)) fs.rmSync(附件文件(id), { force: true }); vi.useRealTimers(); vi.unstubAllEnvs(); 清能力缓存(); 忘掉企业版范围(); });
 afterAll(() => prisma.$disconnect());
 
 describe.each([["客户在公海", true, false, 码], ["都不在公海", false, false, 号]] as const)("附件名：%s", (_名, 客户在, 项目在, 要) => {
@@ -98,6 +103,21 @@ describe.each([["客户在公海", true, false, 码], ["都不在公海", false,
     }
     expect((await prisma.attachment.findUniqueOrThrow({ where: { id: x.沟.id } })).name).toBe(`通话_${号}.txt`);
   });
+  it("回款凭证、发票附件：列表和下载下来的文件名", async () => {
+    const { p } = await 造(客户在, 项目在);
+    for (const k of ["finance-mgmt", "invoice-by-amount", "finance-proof"] as const) await 写能力开关(k, true);
+    invalidateSettingsCache();
+    const 款 = await prisma.entProjectPayment.create({ data: { projectId: p.id, paidAt: 刚才, currency: "CNY", amount: 5, userId: 负责 } });
+    const 票 = await prisma.entProjectInvoice.create({ data: { projectId: p.id, amount: 5, currency: "CNY", invoiceDate: 刚才, createdById: 管理员 } });
+    for (const 挂 of [{ paymentId: 款.id }, { invoiceId: 票.id }]) {
+      const a = await 存附件(prisma, { 挂在: { projectId: p.id, ...挂 } as never, name: `凭证 ${号}.pdf`, mime: "application/pdf", 字节: new Uint8Array([65]), userId: 管理员 });
+      存的.push(a.id);
+      const r = await 用(管理员, () => 列凭证附件({ id: 管理员, role: "SALES" } as never, 挂));
+      expect.soft(r.ok && r.附件们.map((x) => x.name)).toEqual([`凭证 ${要}.pdf`]);
+      const 下 = await 用(管理员, () => 取(new Request(`http://t/api/attachments/${a.id}?download`), { params: Promise.resolve({ id: a.id }) }));
+      expect.soft(decodeURIComponent(下.headers.get("content-disposition") ?? "")).toContain(`''凭证 ${要}.pdf`);
+    }
+  });
 });
 
 describe.each([["客户在公海", true, false, 码文], ["都不在公海", false, false, 文], ["只有项目在公海", false, true, 文]] as const)("教练主题、卡点看板：%s", (_名, 客户在, 项目在, 要) => {
@@ -108,6 +128,14 @@ describe.each([["客户在公海", true, false, 码文], ["都不在公海", fal
     expect.soft((await 用(人, () => 读一条主题(我(人), t.id)))?.title).toBe(要);
     expect.soft((await 用(人, () => 复盘主题of(我(人), undefined, { 范围: "all" }))).行.map((x) => x.标题)).toEqual([要]);
   });
+  it("录音点评发出的主题：转写全文", async () => {
+    const { p, t } = await 造(客户在, 项目在);
+    await setSetting(录音点评开关键, true);
+    invalidateSettingsCache();
+    await prisma.entCoachRecording.create({ data: { projectId: p.id, authorId: 教练, sourceKind: "上传", status: "已发出", topicId: t.id, transcript: 文, durationMs: 22_000, format: "m4a" } });
+    const [一] = (await 用(管理员, () => 读项目主题(我(管理员), p.id)))!.们;
+    expect(一.录音?.转写).toBe(要);
+  });
   it("首页待回复主题的标题", async () => {
     await 造(客户在, 项目在);
     expect((await 用(负责, () => 待回复主题of(负责))).最早?.title).toBe(项目在 ? undefined : 要);
@@ -117,5 +145,17 @@ describe.each([["客户在公海", true, false, 码文], ["都不在公海", fal
     const d = await 用(管理员, () => 卡点看板(我(管理员)));
     const 卡 = Object.values(d.栏).flat();
     expect(卡.map((k) => [k.title, k.description, k.resourceRequest, k.流转[0].note])).toEqual([[要, 要, 要, 要]]);
+  });
+});
+
+describe("附件名的扩展名不跟着号码打掉", () => {
+  it.each([
+    [`${号}.3gp`, `${码}.3gp`], [`通话_${号}.7z`, `通话_${码}.7z`], [`138.0000.1234.m4a`, `${码}.m4a`],
+    [`${号}.tar.gz`, `${码}.tar.gz`], [`${号}.3gp.zip`, `${码}.3gp.zip`],
+    [号, 码], ["138.0000.1234", 码],
+    [`.${号}`, `.${码}`], [`.${号}.3gp`, `.${码}.3gp`], [".3gp", ".3gp"], ["报价.docx", "报价.docx"],
+  ])("%s → %s", (名, 要) => {
+    expect(公海附件名(名, true)).toBe(要);
+    expect(公海附件名(名, false)).toBe(名);
   });
 });

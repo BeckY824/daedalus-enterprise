@@ -1,7 +1,9 @@
 /**
  * 公海里的沟通在页面上是打码的样子（公海文字打码），改沟通框拿它当初值：交回来时绝不能把打码样子存进库（客户页、项目详情共用 saveFollowUp 这一处挡）。
  * 项目备注同理：就地改、转给、编辑弹窗都经 lib/project/db.ts 改项目 挡，导入改备注在 enterprise-import/project-target.ts 挡。
- * 没动过的换回库里原文；动过、打码段还在的整条拒——不猜哪个码对哪个号。不看此刻在不在公海：页面开着时客户被领走，交回来的还是打码样子。
+ * 没动过的换回库里原文；动过、打码段还在的整条拒——不猜哪个码对哪个号。这两条不看此刻在不在公海：页面开着时客户被领走，交回来的还是打码样子。
+ * 所以负责人在已领取的客户上把整号手改成同样的打码样子，也会换回原文或拒：交回来的字和旧页面一模一样，按此刻在不在公海分不清，宁可不丢号。
+ * 原文里已经没有那个号（别人刚改过、清空了）的打码段：客户在公海一律拒，不盖掉别人的字；不在公海的照存。
  */
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { prisma } from "@/lib/prisma";
@@ -32,14 +34,15 @@ function 像残码(交回: string, 原: string, 段们: string[]): boolean {
  * 在公海：客户 id（现查），或已经在事务里的调用方给的判法（事务占着唯一连接，不能再用全局连接查）
  */
 export async function 公海码换回(交回: string, 原: string | null | undefined, 在公海: string | (() => Promise<boolean>)): Promise<string | null> {
-  if (!原 || !交回.includes("*") || 齐(交回) === 齐(原)) return 交回;
-  const 码 = 公海文字打码(原, true);
-  if (码 === 原) return 交回;
-  if (齐(交回) === 齐(码)) return 原;
-  const 段们 = [...new Set(码.match(码段样) ?? [])].filter((k) => 几处(码, k) > 几处(原, k));
+  const 底 = 原 ?? "";
+  if (!交回.includes("*") || 齐(交回) === 齐(底)) return 交回;
+  const 码 = 公海文字打码(底, true);
+  if (码 !== 底 && 齐(交回) === 齐(码)) return 底;
+  const 段们 = [...new Set(码.match(码段样) ?? [])].filter((k) => 几处(码, k) > 几处(底, k));
   if (段们.some((k) => 交回.includes(k))) return null;
-  // 对不上原样的残码：客户还在公海就一样拒；不在公海的可能是人自己写的星号，照存
-  if (像残码(交回, 原, 段们) && (typeof 在公海 === "string" ? (await 在公海的客户们([在公海])).has(在公海) : await 在公海())) return null;
+  // 对不上现在原文的打码段（原文刚被别人改过、清空了，旧页面交回来的）和残码：客户还在公海就一样拒；不在公海的可能是人自己写的星号，照存
+  const 多出来的 = (交回.match(码段样) ?? []).some((k) => !底.includes(k));
+  if ((多出来的 || 像残码(交回, 底, 段们)) && (typeof 在公海 === "string" ? (await 在公海的客户们([在公海])).has(在公海) : await 在公海())) return null;
   return 交回;
 }
 

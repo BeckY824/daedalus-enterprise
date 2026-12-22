@@ -1008,7 +1008,7 @@ export const TOOLS: Tool[] = [
             ...(仅创.has(p.id) ? { [开 ? "订单金额" : "订单金额（合同优先）"]: 金额看不到标记 } : 开 ? { 订单金额: 钱of(p).数, 币种: 钱of(p).币种, 金额来源: 钱of(p).来源 } : { "订单金额（合同优先）": 钱of(p).数, 币种: 钱of(p).币种 }),
             负责人: p.pooledAt ? "在公海" : (名字.get(p.ownerId) ?? "已不在的成员"),
             归属: p.pooledAt ? 归属叫法.公海 : p.ownerId === ctx.userId ? 归属叫法.我 : 归属叫法.别人,
-            下一步: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
+            下一步: 公海文字打码(p.nextStepText ?? null, !!p.customer.pool), 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
             多久没动: `${dayjs().diff(p.updatedAt, "day")} 天`,
             ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
             ...(是仅记录用(p) ? { 数据来源: `${来源字(p.source)}（为记一条沟通建的，不算在推、不计入个数和统计）` } : {}),

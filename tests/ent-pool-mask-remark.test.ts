@@ -23,6 +23,10 @@ import { 改项目 as 导入改项目, 读项目 as 导入读项目 } from "@/li
 import { 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 角色字典, 异常类别字典 } from "@/lib/project/db";
+import { 写项目下一步, 读计划可选项目 } from "@/lib/agent/plan-to-project";
+import { TOOLS } from "@/lib/agent/tools";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
+import { 北京日 } from "./helpers/beijing-date";
 import { 可选原因们 } from "@/lib/project/blocker";
 
 const 现在 = new Date("2001-01-31T04:00:00.000Z");
@@ -93,6 +97,20 @@ describe("项目备注", () => {
     expect(await 改("只走邮件")).toMatchObject({ ok: true });
     expect(await 备注(p.id)).toBe("只走邮件");
   });
+  it.each([["别人改成没号码的字", "对方已换号，走邮件"], ["别人清空了", null]] as const)("旧页面交回打码样子，库里备注已被%s：转给、弹窗、导入都不盖掉", async (_名, 现) => {
+    const { p } = await 造(true);
+    const d = await 详情(负责, p.id);
+    await prisma.project.update({ where: { id: p.id }, data: { remark: 现 } });
+    expect(await 用(负责, () => 编辑项目(p.id, { name: "换个名", ownerId: d.ownerId, amount: 5, currency: d.currency, remark: d.remark ?? "", contactId: null }))).toEqual({ ok: false, error: 打码不能存话 });
+    await expect(prisma.$transaction(async (tx) => 导入改项目(tx as never, p.id, { remark: 码文 }, (await 导入读项目(tx as never, p.id))!, 现在.toISOString(), 负责, false))).rejects.toThrow("打码");
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).toMatchObject({ name: "编造项目", remark: 现 });
+  });
+  it("客户不在公海、原备注没号码：手写的打码样子照存", async () => {
+    const { p } = await 造(false);
+    await prisma.project.update({ where: { id: p.id }, data: { remark: "没号码" } });
+    expect(await 用(负责, () => 编辑项目(p.id, { remark: `只记得 ${码}` }))).toMatchObject({ ok: true });
+    expect(await 备注(p.id)).toBe(`只记得 ${码}`);
+  });
   it("导入改备注：没动的换回，动过带码的不写，撤回导入照还原", async () => {
     const { p } = await 造(true);
     const 导 = (remark: string, 撤回 = false) => prisma.$transaction(async (tx) => 导入改项目(tx as never, p.id, { remark }, (await 导入读项目(tx as never, p.id))!, 现在.toISOString(), 负责, 撤回));
@@ -122,6 +140,13 @@ describe("公海码换回", () => {
   it.each(["打 138***", "打 **1234", "打 13**12", "座机 010-**", "打 ****"])("改残了的打码段照样拒：%s", async (s) => {
     expect(await 换(s, 文)).toBeNull();
   });
+  it.each([["没号码的字", "走邮件"], ["空", ""], ["没填过", null]] as const)("原文现在是%s：在公海时打码段拒、强调的星号照存，不在公海都照存", async (_名, 原) => {
+    const 海 = (await 造(true)).c.id;
+    for (const s of [码文, "座机 010-****", "改打 **急**"]) {
+      expect.soft(await 公海码换回(s, 原, 海), s).toBe(s.includes("****") ? null : s);
+      expect.soft(await 公海码换回(s, 原, async () => false), s).toBe(s);
+    }
+  });
   it("拒存的话告诉人怎么办", () => expect(打码不能存话).toContain("把带星号的地方删掉或重写"));
 });
 
@@ -138,6 +163,18 @@ describe("改沟通的接线", () => {
     expect(后.nextStepText).toBe(文);
     expect(后.nextStepAt).not.toBeNull();
   });
+  it("下一步、标题、正文、参与人：原文已被别人改成没号码的，旧页面交回的打码样子拒", async () => {
+    const { p, c, f } = await 造(true);
+    await prisma.project.update({ where: { id: p.id }, data: { nextStepText: "发样品" } });
+    await prisma.followUp.update({ where: { id: f.id }, data: { title: "报价", participants: null } });
+    expect(await 用(负责, () => 改项目沟通(p.id, f.id, { ...底, 下一步: 码文, 下一步时间: "2001-02-02 10:00" } as never))).toEqual({ ok: false, error: 打码不能存话 });
+    for (const 格 of ["title", "content", "participants"]) {
+      const r = await 用(负责, () => saveFollowUp({ id: f.id, customerId: c.id, type: "PHONE", content: "聊了报价", title: "报价", participants: null, status: "已完成", occurredAt: 刚才.toISOString(), [格]: 码文 } as never));
+      expect.soft(r, 格).toEqual({ ok: false, error: 打码不能存话 });
+    }
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).nextStepText).toBe("发样品");
+    expect(await prisma.followUp.findUniqueOrThrow({ where: { id: f.id } })).toMatchObject({ title: "报价", content: "聊了报价", participants: null });
+  });
   it.each(["title", "participants"] as const)("%s：没动的换回原文，动过还带码的拒", async (格) => {
     const { c, f } = await 造(true);
     const 存 = (v: string) => 用(负责, () => saveFollowUp({ id: f.id, customerId: c.id, type: "PHONE", content: "聊了报价", title: 文, participants: 文, status: "已完成", occurredAt: 刚才.toISOString(), [格]: v } as never));
@@ -152,4 +189,26 @@ it.each([[true, 码文], [false, 文]] as const)("客户页待办栏的下一步
   const [, 去处] = await 用(负责, () => 客户页沟通两样(我(负责), c.id));
   expect(去处.map((x) => x.下一步文字)).toEqual([要]);
   expect((await 用(负责, () => 跟进去处们(我(负责), c.id))).map((x) => x.下一步文字)).toEqual([要]);
+});
+
+describe("AI 这边的项目下一步", () => {
+  const 某天 = (n: number) => 北京日(new Date(现在.getTime() + n * 86_400_000));
+  const 写 = (id: string, 字: string) => 用(负责, () => 写项目下一步({ id: 负责, name: "编造", role: "SALES" }, id, 字, 某天(2), 现在));
+  const 下一步 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).nextStepText;
+  it.each([[true, 码文], [false, 文]] as const)("AI 列项目、计划卡「会替换现在的下一步」：客户在公海 %s", async (客户在, 要) => {
+    const { c } = await 造(客户在);
+    const r = await 用(负责, () => TOOLS.find((t) => t.name === "list_projects")!.run({}, { userId: 负责, userName: "编造", b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never));
+    expect.soft((r.data as { 项目: { 下一步: string | null }[] }).项目.map((x) => x.下一步)).toEqual([要]);
+    expect.soft((await 用(负责, () => 读计划可选项目({ id: 负责, name: "编造", role: "SALES" }, c.id))).项目们.map((x) => x.原下一步文字)).toEqual([要]);
+  });
+  it("计划卡写下一步：没动的打码样子换回原文，动过还带码的拒，重写的照存", async () => {
+    const { p } = await 造(true);
+    expect(await 写(p.id, `${码文}，再约`)).toEqual({ ok: false, error: 打码不能存话 });
+    expect(await 下一步(p.id)).toBe(文);
+    expect(await 写(p.id, 码文)).toMatchObject({ ok: true });
+    expect(await 下一步(p.id)).toBe(文);
+    expect(await 写(p.id, "约见面")).toMatchObject({ ok: true });
+    expect(await 写(p.id, 码文)).toEqual({ ok: false, error: 打码不能存话 });
+    expect(await 下一步(p.id)).toBe("约见面");
+  });
 });
