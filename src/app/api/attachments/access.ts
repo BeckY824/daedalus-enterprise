@@ -3,6 +3,7 @@ import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
@@ -25,6 +26,8 @@ import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } f
 /** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */
 type 删的附件 = { userId: string | null; createdAt: Date };
 
+/** 只本人传的（用户 id）= 别线公海上我写的沟通：这条上的附件只给我自己传的 */
+type 认下 = { 叫法: string; 删依据?: string; 只本人传的?: string } | { 错: string; 状态: number };
 const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
 /** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
 async function 别线只读(客户: string, 我?: { id: string; role?: string | null } | null): Promise<boolean> {
@@ -57,7 +60,7 @@ export function 读归属(q: URLSearchParams): 归属 | null {
  * 删 = 上传人本人 30 分钟内、系统管理员（P-删-11，11-28 E-490 第 6 条；原来跟沟通一个口径、身为负责人的管理也能删，现在不行）。
  * 返回给日志用的一句「商机「xx」」，不行就回一句人话
  */
-export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附件?: 删的附件): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
+export async function 认父记录(挂在: 归属, 要改: boolean | "删", 附件?: 删的附件): Promise<认下> {
   let 客户: string | null;
   let 叫法: string;
   /** 挂的线索（挂的是联系人时 undefined）：没挂客户的线索按能不能改它判附件 */
@@ -175,7 +178,7 @@ async function 市场创建全看沟通附件(我: { id: string; role?: string |
  * 企业版组员（F-054 对齐，11-25）：已进组（JOINED）的组员能在在推项目上记沟通（能往项目记沟通），给自己记的那条传截图 / 录音也放行；
  * 别人记的、项目结束了、退了组的照旧不行；删不跟着放宽（M-权限-09）
  */
-async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
+async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<认下> {
   if (!企业版() || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放沟通记录附件", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
@@ -191,7 +194,9 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     }
     return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   }
-  if (await 别线只读(f.customerId, 我)) return { 错: 别线话, 状态: 404 };
+  // 客户或项目在别线公海（T-0766）：只放「看」，且记录人、上传人都是本人（上传人由取附件的两处按 只本人传的 滤）；传、删照旧不行
+  const 给看 = (await 沟通给看档(我, [f])).get(f.id);
+  if (给看?.别线) return !要改 && 给看.档 === "本人正文" ? { 叫法: "这条沟通记录", 只本人传的: 我.id } : { 错: 别线话, 状态: 404 };
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核
   const 本人售后 = 要改 !== "删" && f.afterSale && f.ownerId === 我.id;
   const 取挂 = () => prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true } });
@@ -268,7 +273,8 @@ export async function 认附件父记录(
   if (!候选.length) return { 错: "找不到这个附件", 状态: 404 };
   let 先错: { 错: string; 状态: number } | null = null;
   for (const 挂在 of 候选) {
-    const r = await 认父记录(挂在, 要改, a.createdAt ? { userId: a.userId ?? null, createdAt: a.createdAt } : undefined);
+    const r: 认下 = await 认父记录(挂在, 要改, a.createdAt ? { userId: a.userId ?? null, createdAt: a.createdAt } : undefined);
+    if (!("错" in r) && r.只本人传的 && r.只本人传的 !== a.userId) return { 错: 别线话, 状态: 404 };
     if (!("错" in r)) return r;
     先错 ??= r;
   }

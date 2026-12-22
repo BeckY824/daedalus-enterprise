@@ -140,6 +140,8 @@ export type 项目详情 = {
   customer: { id: string; name: string; school: string | null } | null;
   /** 主客户在公海里（有结局的项目 pooledAt 空，不跟客户进公海）：页头、确认框里的项目名按号码型打码。name 仍是原值，编辑和转给写回用它 */
   客户在公海?: boolean;
+  /** 客户是别业务线的公海客户（T-0759）：客户只给名字，联系人、沟通、附件都没下发，界面写明不显示，不写「待填」「还没有」 */
+  客户资料不给?: true; /** 别人写的沟通只给条数和最近一次时间（T-0766） */ 沟通收起?: { 条数: number; 最近: string };
   /** 客户那一格点了去哪（E①）：没给 = 详情；只读卡 = 只负责项目的人和实线上级；文字 = 只露名字、进不去（客户在公海、要回避） */
   客户入口?: "详情" | "只读卡" | "文字";
   /** 开只读卡时摆的客户名：实线上级的 customer 可能是 null（露客户），名字单给 */
@@ -1588,7 +1590,9 @@ export default function ProjectDetail({
       {/* 联系人名字、职位可能很长：在 1024 宽的项目卡里折行，不顶出卡片 */}
       {/* 11-04：企业版就地改联系人（下拉选本客户的联系人，可清空）；不是企业版照旧只读。
           可清空的就地下拉第一项都是「—」：误点了能选回没填（11-04 用户） */}
-      {p.企业版 && 能就地改 && p.customer ? (
+      {p.客户资料不给 ? (
+        <div {...资料行()}><span {...键}>联系人</span><span className="muted">别业务线的公海客户，不显示</span></div>
+      ) : p.企业版 && 能就地改 && p.customer ? (
         <div {...资料行()}>
           <span {...键}>联系人</span>
           <ProjectInlineField<string | null>
@@ -2045,7 +2049,8 @@ export default function ProjectDetail({
         <div id="project-follow-body" className={p.企业版 ? "proj-mod-body" : undefined}>
         {/* 教练主题（11-17）：没关的钉在最上面，不混进下面这一串沟通（看全部沟通那条时间线里也不混） */}
         <CoachTopics 数据={教练主题} projectId={p.id} />
-        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
+        {p.沟通收起 && <div className="muted" data-testid="talk-others-hidden">别人记的 {p.沟通收起.条数} 条，最近一次 {dayjs(p.沟通收起.最近).format("YYYY-MM-DD HH:mm")}。别业务线的公海客户，内容不显示</div>}
+        {p.followUps.length === 0 && !p.沟通收起 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 || p.客户资料不给 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
         {搜着 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>没有对得上「{搜.trim()}」的沟通</div>}
         {!搜着 && 隐藏中 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {列沟通.map((f) => (

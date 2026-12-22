@@ -12,7 +12,7 @@ import { 客户范围条件 } from "./customers/query";
 import { 默认客户范围 } from "@/lib/enterprise/customer-scope";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 并入去向们, 并入后去处 } from "@/lib/enterprise/customer-merge";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -151,10 +151,12 @@ export async function 全局搜索(关键词: string): Promise<全局搜索结�
   // 计数照这个口径，不然销售的「超」比落地列表多。主命中不足 每组上限 + 1 条时落地更不会超，不多查
   const 客户范围 = org ? await 客户范围条件(默认客户范围(有管理范围(me, org)), me.id) : null;
   const 客户非公海超 = 客户们.length > 每组上限 && (await prisma.customer.findMany({ where: { AND: [客户条件, { pool: { is: null } }, ...(客户范围 ? [客户范围] : [])] }, take: 每组上限 + 1, select: { id: true } })).length > 每组上限;
+  // 别线按项目判（T-0759）：自己在别线公海的只给客户名；客户在别线公海、项目不在公海的照给阶段
+  const 只名项目 = await 别线公海项目只给名(me.id, 能开项目.map((p) => p.id));
   const 项目全 = 能开项目.map((p) => ({
     id: p.id,
     name: 公海名打码(p.name, !!p.customer && 公海客户.has(p.customer.id)),
-    附注: p.customer && 别线客户.has(p.customer.id) ? 客名(p.customer, p.customer.id) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
+    附注: p.customer && 只名项目.has(p.id) ? 客名(p.customer, p.customer.id) : 拼(p.customer ? 客名(p.customer, p.customer.id) : null, p.phase, p.node),
     去: 链.get(p.id) ?? `/projects/${p.id}`,
   }));
   // 联系人没有自己的详情页，点了去所属客户。联系人自己的姓名不打

@@ -1,3 +1,4 @@
+import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
 import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
@@ -46,7 +47,10 @@ export async function 客户页项目列表(me: SessionUser, customerId: string)
     orderBy: { updatedAt: "desc" },
     select: { id: true, name: true, phase: true, node: true, result: true, pooledAt: true, amount: true, currency: true, contractAmount: true, contractCurrency: true, ...(结算开着() ? 结算金额列 : {}), updatedAt: true, createdAt: true, ownerId: true, awaitAssignAt: true, deletedAt: true },
   }));
-  return 回避.size ? 行.filter((p) => !回避.has(p.id)) : 行;
+  // 项目自己在别线公海（T-0759）：只留名字，阶段、金额不带给浏览器；点页签转到项目页的只读页
+  const 只名 = await 别线公海项目只给名(me.id, 行.filter((p) => p.pooledAt).map((p) => p.id));
+  const 出 = 行.map((p) => (只名.has(p.id) ? { ...清看不到项目的金额([p], new Set())![0], phase: "", node: "别业务线公海", result: null } : p));
+  return 回避.size ? 出.filter((p) => !回避.has(p.id)) : 出;
 }
 
 /** 结算相关的钱数列名（行里带着就一并清）：已开票金额、底价（两种写法） */
@@ -230,7 +234,7 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   for (const id of [...new Set(顺序)]) {
     const r = await 读项目详情(me, id, { 不取留痕: 选项?.不取留痕 });
     if (r.种 === "有" && r.customerId === customerId) { 当前 = r.props; break; }
-    读不了.add(id);
+    if (r.种 !== "只给名") 读不了.add(id);
   }
   const 页签们 = 可看.filter((p) => !读不了.has(p.id));
   let 锁数 = await 锁数P;
