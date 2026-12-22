@@ -31,7 +31,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
 import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
+import { 原负责人回避 } from "@/lib/project/pool-owner";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
+import { 还在冷却 } from "./pool-cooldown";
 import {
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
@@ -49,9 +51,9 @@ export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setti
   return 解析冷却设置(值);
 }
 
-/** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住 */
-export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
-  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+/** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住。只看人：只要从他手里收回的 */
+export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[], 只看人?: string): Promise<Map<string, 收回事件[]>> {
+  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: 只看人 ?? { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
   // 老数据补认导入入池：只查「reason 空的 pool-release」那几位客户的导入账本时刻
   const 待认 = [...new Set(原行们.filter((r) => r.kind === "pool-release" && !r.reason).map((r) => r.customerId))];
   const 导入写入时刻 = new Map<string, Date[]>();
@@ -66,6 +68,30 @@ export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "
     if (事.length) 出.set(r.customerId, [...(出.get(r.customerId) ?? []), ...事]);
   }
   return 出;
+}
+
+/**
+ * 某人此刻还在 90 天回避期里的那几个（客户 / 项目 id）：看不看得到都用这一把尺——留痕认人，天数按北京自然日（pool-cooldown.ts，不读「冷却天数」设置）。
+ * 复盘、X³ 收正文（cooldown-talk-hide.ts）和创建人可见名单（回避期中的创建客户）共用
+ */
+export function 回避期中的(事件们: ReadonlyMap<string, readonly 收回事件[]>, 人: string, 设置: 冷却设置, 现在: Date): string[] {
+  return [...事件们].filter(([, 们]) => 们.some((e) => e.人 === 人 && !e.已撤销 && (e.方式 !== "超时转走" || 设置.超时转走也记) && 还在冷却(e.at, 现在))).map(([id]) => id);
+}
+
+/**
+ * 他创建、现由别人负责的客户里，他自己还在回避期的那几位（P-公海-04「回避优先于创建人能看」，T-0796）：不进创建人只读名单。
+ * 转让给同事的没有收回留痕，不受影响。db 传底层 defaultClient：算可见范围时调，不能走带限定的 prisma（设置也从 db 直接读）
+ */
+export async function 回避期中的创建客户(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "setting">, 人: string, 客户ids: readonly string[], 现在: Date = new Date()): Promise<Set<string>> {
+  if (!客户ids.length || !原负责人回避()) return new Set();
+  const 事件们 = await 客户收回事件们(db, 客户ids, 人);
+  return new Set(事件们.size ? 回避期中的(事件们, 人, await 读冷却设置(db), 现在) : []);
+}
+
+/** 创建人名单（visibility.ts 创建人客户编号）分两份：名单 = 能看的，冷却 = 本人还在回避期、不给看的（名单过上限退回按关联写的条件时要去掉它们） */
+export async function 分出回避期(db: Parameters<typeof 回避期中的创建客户>[0], 人: string, 建的: string[]): Promise<{ 名单: string[]; 冷却: string[] }> {
+  const 冷 = await 回避期中的创建客户(db, 人, 建的);
+  return { 名单: 建的.filter((c) => !冷.has(c)), 冷却: [...冷] };
 }
 
 /** 一批项目各自的收回事件 */
