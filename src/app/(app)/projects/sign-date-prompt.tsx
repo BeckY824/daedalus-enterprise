@@ -16,7 +16,7 @@ const 是未来 = (d: dayjs.Dayjs) => 成串(d) > beijingDay(new Date());
  * 弹框里的日期框（T-0755）：面板点选、手敲（不用按回车）都算。
  * 框里显示什么日期，交出去的就是什么日期：手敲的没敲完、敲错、敲成未来的不收，离开时框清空，不拿之前那个日期顶上
  */
-function 签约日期框({ 定 }: { 定: (日: string | null) => void }) {
+function SignDateField({ 定 }: { 定: (日: string | null) => void }) {
   const [值, set值] = useState<dayjs.Dayjs | null>(null);
   const [第几个, set第几个] = useState(0);
   const 敲的 = useRef<string | null>(null); // 手敲了、还没收下的字
@@ -52,7 +52,7 @@ function 问签约日期(): Promise<string | null> {
       title: "推进到订单，先填签约日期",
       okText: "填好并推进", cancelText: "先不推",
       isSilent: () => true,
-      content: createElement(签约日期框, { 定: (日) => { 值 = 日; } }),
+      content: createElement(SignDateField, { 定: (日) => { 值 = 日; } }),
       onOk: () => { if (!值) { message.warning("先选签约日期"); return Promise.reject(new Error("先选签约日期")); } done(值); },
       onCancel: () => done(null),
     };
