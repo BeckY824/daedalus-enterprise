@@ -654,6 +654,15 @@ describe("联系人", () => {
     expect(await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).toMatchObject({ position: "采购总监", phone: "13700000001" });
   });
 
+  it("真模型把键「改」写成 changes：照样出卡，确认前库里不动；两个都给以 改 为准", async () => {
+    const 人 = await prisma.contact.create({ data: { name: "赵小测", customerId: 客户id, position: "采购" } });
+    const { 卡 } = await 出("propose_contact_update", { contact: "赵小测", changes: [{ field: "职位", value: "采购经理" }], reason: "人说的" });
+    expect(卡).toMatchObject({ kind: "contact_update", targetId: 人.id, 改: [{ field: "position", value: "采购经理" }] });
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).position).toBe("采购");
+    const 都给 = await 出("propose_contact_update", { contact: "赵小测", 改: [{ field: "职位", value: "总监" }], changes: [{ field: "职位", value: "采购经理" }], reason: "人说的" });
+    expect(都给.卡).toMatchObject({ 改: [{ field: "position", value: "总监" }] });
+  });
+
   it("销管确认改下属客户的联系人：看得到但不能改，saveContact 拒、一行不写（11-18 审核 P0-1）", async () => {
     const 经 = await 造人("jing", "经理", "SALES");
     await prisma.entMember.create({ data: { userId: 经.id, bizRole: "sales_mgr" } });
