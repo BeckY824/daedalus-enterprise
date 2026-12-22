@@ -13,7 +13,7 @@ import { 认英文键 } from "./arg-keys";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
 import { 记沟通要下一步时间 } from "../project/timeout";
-import { 权限组织 } from "../enterprise/org";
+import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
 import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
@@ -118,7 +118,7 @@ const 项目说明 = (p: 项目行, 露: (p: 项目行) => boolean) => `${露(p)
 /** 这一轮出过哪些卡（按 ctx.proposals 这个数组记，一轮一份）：同一个对象同一类只留一张 */
 const 出过 = new WeakMap<object, Set<string>>();
 
-function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; name: string }, args: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): ToolResult {
+async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; name: string }, args: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): Promise<ToolResult> {
   const 候 = (args.候选 as 候选[] | undefined) ?? [];
   const 键 = `${kind}:${args.要卡点 === true ? "卡点" : ""}:${str(args.targetId) || 候.map((c) => c.id).join(",")}`;
   const 记 = 出过.get(ctx.proposals) ?? new Set<string>();
@@ -128,7 +128,7 @@ function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; nam
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
   记.add(键);
   出过.set(ctx.proposals, 记);
-  ctx.proposals.push(现值 ? { ...r.proposal, 现值 } : r.proposal);
+  const 这张 = 现值 ? { ...r.proposal, 现值 } : r.proposal; ctx.proposals.push(这张); Object.assign(这张, await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])]));
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*

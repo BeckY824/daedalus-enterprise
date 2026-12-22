@@ -30,6 +30,11 @@ vi.mock("@/lib/business", async (原) => {
 vi.mock("@/lib/enterprise/tri-state-db", async (原) => ({ ...(await 原<object>()), 存沟通后重算三态: async (c: unknown) => { 重算.客户.push(c); },
   补记首次有效: async (db: { followUp: { findUnique: (x: unknown) => Promise<unknown> } }, id: string) => { 补记.读到.push(!!(await db.followUp.findUnique({ where: { id } }))); return false; } }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), getCurrentUser: async () => (登录.有 ? 登录.user : null), requireUser: async () => { if (!登录.有) throw new Error("REDIRECT:/login"); return 登录.user; } }));
+// 真的写拦认 cookie；这里没有请求，照登录人身上的 视图由 判（真票那条路在 ent-view-as.test.ts）
+vi.mock("@/lib/enterprise/view-as", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/view-as")>();
+  return { ...m, 视图写拦: async () => { if ((登录.user as { 视图由?: unknown }).视图由) throw new m.视图只读错误(); } };
+});
 vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
@@ -41,12 +46,14 @@ import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { applyProposal, undoProposal } from "@/app/(app)/dashboard/apply";
-import { 改项目沟通 } from "@/app/(app)/projects/actions";
+import { 改项目沟通, 删项目沟通 } from "@/app/(app)/projects/actions";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { POST as 传 } from "@/app/api/attachments/route";
 import { GET as 取 } from "@/app/api/attachments/[id]/route";
 import { TOOLS } from "@/lib/agent/tools";
 import { 挂后收尾 } from "@/lib/enterprise/feishu-attach";
+import { 本人改沟通过时话 } from "@/lib/enterprise/follow-edit-text";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件文件 } from "@/lib/attachments";
@@ -318,6 +325,66 @@ describe("记和改都拒", () => {
     expect(await 改项目沟通(项, 我记, { type: "PHONE", content: "视图里改的内容", occurredAt: 此刻.toISOString() })).toMatchObject({ ok: false });
     expect([await 条数(), await 正文(我记)]).toEqual([前, 原]);
   })));
+});
+
+describe("拒绝时说准原因（T-0821）", () => {
+  const 不在话 = "这条沟通已经不在了（可能在别处删了），刷新看看";
+  const 直改 = (谁: string, f: string) => 以(谁, () => saveFollowUp({ id: f, customerId: 客, type: "PHONE", content: `客户页改的内容 ${++序}`, status: "已完成", occurredAt: 此刻.toISOString() }));
+  it("过了 30 分钟：说 30 分钟内才能改；看不到的人、项目转走后的本人、真删了的仍是原来那句", async () => {
+    const 删的 = await 记(我, "要删的一条", 项, { deletedAt: 此刻 });
+    const 旁人改 = await 改(旁人, 项, 我记);
+    vi.setSystemTime(此刻.getTime() + 31 * 60_000);
+    try {
+      const 原 = await 正文(我记);
+      expect(await 改(我, 项, 我记)).toEqual({ ok: false, error: 本人改沟通过时话 });
+      expect(await 直改(我, 我记)).toEqual({ ok: false, error: 本人改沟通过时话 });
+      expect(await 改(组员, 项, 组员记)).toEqual({ ok: false, error: 本人改沟通过时话 });
+      expect(await 改(旁人, 项, 我记)).toEqual(旁人改);
+      expect(JSON.stringify(旁人改)).not.toMatch(/分钟|视图/);
+      expect(await 改(我, 项, 客主记)).toEqual({ ok: false, error: 不在话 });
+      expect((await 改(我, 项, 删的) as { error: string }).error).toContain("不在");
+      expect((await 直改(我, 删的) as { error: string }).error).toContain("不在了");
+      await 动项({ ownerId: 旁人 }, async () => { expect(JSON.stringify(await 改(我, 项, 我记))).not.toContain("分钟"); }, { ownerId: 我 });
+      expect(await 正文(我记)).toBe(原);
+    } finally { vi.setSystemTime(此刻); }
+  });
+  it("切换视图里改、删：都说只读视图不能改；有没有这条说的一样", async () => {
+    const 前 = await 条数(), 原 = await 正文(我记);
+    await 以(我, () => 视图(async () => {
+      for (const f of [我记, 客主记, "cnotexist0004"]) {
+        expect(await 改项目沟通(项, f, { type: "PHONE", content: "视图里改的内容", occurredAt: 此刻.toISOString() })).toEqual({ ok: false, error: 视图只读话 });
+        expect(await 删项目沟通(项, f)).toEqual({ ok: false, error: 视图只读话 });
+        expect(await saveFollowUp({ id: f, customerId: 客, type: "PHONE", content: "视图里改的内容", status: "已完成", occurredAt: 此刻.toISOString() })).toEqual({ ok: false, error: 视图只读话 });
+      }
+    }));
+    expect([await 条数(), await 正文(我记)]).toEqual([前, 原]);
+  });
+
+  const 出项目卡 = async (谁: string) => {
+    const proposals: Proposal[] = [];
+    const r = await 以(谁, () => TOOLS.find((t) => t.name === "propose_project_followup")!.run({ id: 项, project: "探-我的项目", type: "电话沟通", content: `聊了样品和交期 ${++序}`, reason: "刚通过话", 下一步: "三天后回访" }, { userId: 谁, userName: 谁, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals } as never));
+    expect(proposals, JSON.stringify(r)).toHaveLength(1);
+    return proposals[0] as Proposal & { 出卡负责?: string[]; 要卡点?: boolean };
+  };
+  const 确认 = (谁: string, c: object) => 以(谁, () => applyProposal(c as Proposal));
+  const 看不到话 = "这个项目已经不在了，或者你看不到它";
+  it("项目卡出卡后转给别人：说已转给别人、没有写入，不带新负责人；转走后又进公海、还看得到的照原来说在公海；删了照旧", async () => {
+    const c = await 出项目卡(我), 前 = await 条数();
+    for (const [data, 话] of [[{ ownerId: 旁人 }, "这个项目已经转给别人了，没有写入"], [{ ownerId: 旁人, pooledAt: 此刻 }, "这个项目在公海，请选一个在推的项目或新建项目"], [{ deletedAt: 此刻 }, 看不到话]] as const) {
+      await 动项(data, async () => { expect(await 确认(我, c)).toEqual({ ok: false, error: 话 }); }, { ownerId: 我, pooledAt: null, deletedAt: null });
+    }
+    expect(await 条数()).toBe(前);
+  });
+  it("没签的、签名改过的、借别人的、出卡时就不是负责人的：照旧那句，试不出项目在不在", async () => {
+    const c = await 出项目卡(我), 前 = await 条数();
+    expect(c.出卡负责).toHaveLength(1);
+    expect((await 出项目卡(组员)).出卡负责).toBeUndefined();
+    await 动项({ ownerId: 旁人 }, async () => {
+      for (const 出卡负责 of [undefined, [], "x", [null], [`${项}.x`], [c.出卡负责![0].replace(项, 别项)]]) expect(await 确认(我, { ...c, 出卡负责 })).toEqual({ ok: false, error: 看不到话 });
+      expect(JSON.stringify(await 确认(客主, c))).not.toContain("转给别人");
+    }, { ownerId: 我 });
+    expect(await 条数()).toBe(前);
+  });
 });
 
 describe("项目页的沟通附件", () => {

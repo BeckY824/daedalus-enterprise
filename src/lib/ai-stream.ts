@@ -98,7 +98,11 @@ export function runStream<T>(key: string, body: StreamBody, meta?: string, 标�
         controllers.delete(key);
         return { ok: false, error: e instanceof Error && e.name === "AbortError" ? "已取消" : "网络错误，请稍后重试", value: { steps } };
       }
-      if (!res.ok || !res.body) return { ok: false, error: `请求失败（${res.status}）` };
+      if (!res.ok || !res.body) {
+        // 切换视图期间 proxy 把提问挡成 403、带一句 { error }（视图只读，不能改）：照写，不写「请求失败（403）」（T-0821）
+        const 话 = res.status === 403 ? await res.json().then((j: { error?: unknown } | null) => j?.error, () => null) : null;
+        return { ok: false, error: typeof 话 === "string" && 话 ? 话 : `请求失败（${res.status}）` };
+      }
 
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
