@@ -20,7 +20,7 @@ import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
 import { 金额遮的项目ids } from "@/lib/project/amount-mask";
-import { 历史入口摘要, 客户页可看项目 } from "./history-data";
+import { 客户页可看项目 } from "./history-data"; import { 历史入口摘要 } from "./history-pool-line";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
 import DupeTrailCard from "./DupeTrailCard";

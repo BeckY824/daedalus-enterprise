@@ -52,7 +52,7 @@ import { 项目行地址 } from "@/lib/project/customer-detail-href";
 import { 客户页项目列表 } from "@/app/(app)/customers/[id]/project-zone";
 import { 全局搜索 } from "@/app/(app)/global-search";
 import { 读客户历史, 读项目历史, 读项目历史们 } from "@/app/(app)/customers/[id]/history-actions";
-import { 给明细的项目 } from "@/app/(app)/customers/[id]/history-data";
+import { 历史入口摘要, 给明细的项目 } from "@/app/(app)/customers/[id]/history-pool-line";
 import { 列表最近一句们, 客户页沟通两样, 跟进去处们 } from "@/lib/enterprise/customer-follow-feed";
 import { 客户名单数据 } from "@/app/(app)/@pane/roster-data";
 import { 复盘沟通of } from "@/lib/project/review-tabs-db";
@@ -516,6 +516,9 @@ describe("二之五、客户是自己的、项目在公海：历史变更、最�
     expect(r.页).toMatchObject({ 建档: null, 行们: [], 更早: null });
     expect(r.全).not.toMatch(细);
     expect(await 以(内销, () => 给明细的项目(我(), [池.外, 池.内]))).toEqual([池.内]);
+    // 入口小方框：条数不算它，个数照数
+    expect(await 以(内销, () => 历史入口摘要(我(), 客.外, [池.外], [池.外]))).toMatchObject({ 项目: 0, 项目数: 1 });
+    expect(await 以(老板, () => 历史入口摘要(我(), 客.外, [池.外], [池.外]))).toMatchObject({ 项目: 3, 项目数: 1 });
   });
   it("历史变更：本线公海项目、系统管理员、开关关着，明细一样不少", async () => {
     const 全有 = (x: string) => { for (const w of ["旁路原因", "旁路说明", "旁路卡点", "旁路同号"]) expect(x).toContain(w); };
