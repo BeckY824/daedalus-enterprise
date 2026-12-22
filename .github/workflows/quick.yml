@@ -67,7 +67,7 @@ jobs:
             if (!/^(true|false)$/.test(TSC)) bad("tsc 只能 true / false");
             const files = TESTS.split(/\s+/).filter(Boolean);
             for (const f of files)
-              if (!/^tests\/[\p{L}\p{N}_.\/-]+\.test\.tsx?$/u.test(f) || f.includes("..")) bad("测试文件名 " + JSON.stringify(f));
+              if (!/^tests\/[\p{L}\p{N}_.\/-]+\.test\.ts$/u.test(f) || f.includes("..")) bad("测试文件名 " + JSON.stringify(f));
             if (!files.length && TSC !== "true") bad("tests 为空又不跑 tsc，没有要跑的");
           '
       - uses: actions/checkout@v4
@@ -128,7 +128,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+      # 缓存只读：这里跑的是没合并的代码，这一轮又挂在 main 上，写进去会被 main 的 CI 用到。键和路径同 setup-node 的 cache: npm，由 ci.yml 写
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.npm
+          key: node-cache-Linux-x64-npm-${{ hashFiles('package-lock.json') }}
+          restore-keys: node-cache-Linux-x64-npm-
       - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - run: npx prisma generate
       - run: npx prisma generate --schema=prisma/control.prisma
@@ -169,14 +174,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+      # 缓存只读：这里跑的是没合并的代码，这一轮又挂在 main 上，写进去会被 main 的 CI 用到。键和路径同 setup-node 的 cache: npm，由 ci.yml 写
+      - uses: actions/cache/restore@v4
+        with:
+          path: /home/runner/.npm
+          key: node-cache-Linux-x64-npm-${{ hashFiles('package-lock.json') }}
+          restore-keys: node-cache-Linux-x64-npm-
       - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
       - run: npx prisma generate
       - run: npx prisma generate --schema=prisma/control.prisma
         env:
           CONTROL_DATABASE_URL: file:/tmp/control-ci.db
-      - name: 缓存 Playwright 浏览器
-        uses: actions/cache@v4
+      - name: 取 Playwright 浏览器缓存（只读，由 ci.yml 写）
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
