@@ -64,6 +64,7 @@ import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, typ
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
 import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
@@ -163,10 +164,13 @@ export default async function SettingsBody() {
           // 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读
           // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
           读回收暂停区(),
+          // 我的 AI 用量（T-0765，个人资料页）：人人都有，只取真实登录人自己的
+          // 读失败只坏这一块，不拖垮设置页
+          我的AI用量(me, new Date()).catch(() => "读不出" as const),
         ])
       : null,
   ]);
-  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = org结果 ?? [null, null, null, null, null, null, null, null, null];
+  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区, 我的用量] = org结果 ?? [null, null, null, null, null, null, null, null, null, null];
 
   const 业务角色of = 成员行
     ? ((存) => (u: { id: string }) => 存.get(u.id) ?? [])(new Map(成员行.map((m) => [m.userId, 拆角色(m.bizRole)])))
@@ -462,7 +466,8 @@ export default async function SettingsBody() {
       只个人={只个人}
       llm={llm}
       business={business}
-      aiUsage={aiUsage}
+      aiUsage={可看 ? aiUsage : [] /* 全公司合计只发给看得到「AI 接入」的人（同 isAdmin） */}
+      我的AI用量={我的用量}
       用量明细={用量明细}
       机器={机器}
       logs={logs.map(成日志行)}

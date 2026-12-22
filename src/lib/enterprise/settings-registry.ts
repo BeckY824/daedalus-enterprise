@@ -93,6 +93,7 @@ const 原表: readonly 设置项[] = [
   {"id":"profile.receive_leave_on","段":"profile","名":"请假期间也接收","别名":["接收设置","请假"],"说明":"付费档：默认关；请假的日子不派新线索、停表","类型":"开关","锚":"profile.receive_leave_on","企业版专属":true},
   {"id":"profile.receive_leave_from","段":"profile","名":"请假开始日期","别名":["接收设置","请假","起止日期"],"说明":"付费档：按天选请假起止","类型":"输入框","锚":"profile.receive_leave_from","企业版专属":true},
   {"id":"profile.receive_leave_to","段":"profile","名":"请假结束日期","别名":["接收设置","请假","起止日期"],"说明":"付费档：按天选请假起止","类型":"输入框","锚":"profile.receive_leave_to","企业版专属":true},
+  {"id":"profile.ai_usage","段":"profile","名":"我的 AI 用量","别名":["AI 次数","用了几次","AI 用量"],"说明":"自己本月用了几次 AI、最近 14 天每天几次","类型":"字段","锚":"profile.ai_usage","企业版专属":true},
   {"id":"profile.login","段":"profile","名":"登录名","别名":["账号","邮箱"],"说明":"建好后不能改","类型":"字段","锚":"profile.login"},
   {"id":"appearance.theme","段":"appearance","名":"明暗主题","别名":["深色","浅色","黑夜","暗色"],"说明":"切换深浅色","类型":"开关","锚":"appearance.theme"},
   {"id":"keymap.keys","段":"keymap","名":"快捷键","别名":["键位","热键"],"说明":"查看和试按快捷键","类型":"表格","锚":"seg.keymap"},
