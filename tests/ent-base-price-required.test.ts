@@ -17,7 +17,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 改节点 } from "@/lib/project/db";
-import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 看板推进预检, 补填项目底价 } from "@/app/(app)/projects/actions";
 import { 商机漏底价 } from "@/lib/project/base-price-required";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
@@ -232,5 +232,41 @@ describe("审后修复", () => {
     expect(底.话).toContain("系统管理员");
     expect(底.话).not.toContain("找 TA");
     expect(await 存项目底价(p.id, 88)).toMatchObject({ ok: false });
+  });
+});
+
+/* 补填框按「按 X 填」提示填的底价：X 和要记进库的币种不是一个，就不存（金额没存上、别人刚改了币种都由这一道挡住） */
+describe("补填框存底价：币种对不上就拒", () => {
+  const 底价行 = (id: string) => prisma.entCommission.findUnique({ where: { projectId: id }, select: { basePrice: true, basePriceCurrency: true } });
+  it("按 USD 填、项目是 CNY：拒并说清两个币种，库里不动、不推进", async () => {
+    const p = await 项目();
+    expect(await 补填项目底价(p.id, 5000, "USD")).toEqual({ ok: false, error: "底价是按 USD 填的，项目现在按 CNY 记，没存；请按 CNY 核对底价后再保存" });
+    expect(await 底价行(p.id)).toBeNull();
+    expect(await 在哪(p.id)).toBe("方案敲定");
+  });
+  it("币种一致：照存、照推；项目改成 USD 后按 USD 填记成 USD", async () => {
+    const p = await 项目(), q = await 项目({ name: "二号", currency: "USD" });
+    expect(await 补填项目底价(p.id, 5000, "CNY")).toMatchObject({ ok: true, 变了: true, 自动推到: ["成交推进"] });
+    expect(await 补填项目底价(q.id, 5000, "USD")).toMatchObject({ ok: true, 变了: true });
+    expect(await 底价行(p.id)).toEqual({ basePrice: 5000, basePriceCurrency: "CNY" });
+    expect(await 底价行(q.id)).toEqual({ basePrice: 5000, basePriceCurrency: "USD" });
+  });
+  it("没带币种（旧页面）：拒；提成卡那个入口不带币种照旧能存", async () => {
+    const p = await 项目();
+    expect(await 补填项目底价(p.id, 5000, undefined as never)).toMatchObject({ ok: false, error: expect.stringContaining("刷新") });
+    expect(await 底价行(p.id)).toBeNull();
+    expect(await 存项目底价(p.id, 5000)).toMatchObject({ ok: true, 变了: true });
+  });
+  it("订单阶段按合同币种核：填的是项目币种就拒，是合同币种才存", async () => {
+    const p = await 项目({ phase: "订单", node: "合同审批", contractAmount: 9000, contractCurrency: "USD" });
+    expect(await 补填项目底价(p.id, 5000, "CNY")).toMatchObject({ ok: false, error: expect.stringContaining("按 USD 记") });
+    expect(await 底价行(p.id)).toBeNull();
+    expect(await 补填项目底价(p.id, 5000, "USD")).toMatchObject({ ok: true, 变了: true });
+    expect(await 底价行(p.id)).toEqual({ basePrice: 5000, basePriceCurrency: "USD" });
+  });
+  it("14 位超大底价：拒", async () => {
+    const p = await 项目();
+    expect(await 补填项目底价(p.id, 99999999999999, "CNY")).toMatchObject({ ok: false, error: expect.stringContaining("太大了") });
+    expect(await 底价行(p.id)).toBeNull();
   });
 });

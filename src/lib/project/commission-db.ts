@@ -279,9 +279,10 @@ export function 底价币种对得上(c: { basePrice: number | null; basePriceCu
 
 /**
  * 填 / 改 / 清项目底价。已经赢单固定了的不让改（企业版进了订单不能退回商机，固定后就不变）；
- * 在订单阶段还没固定（赢单时底价没填）的，填上那一刻按当时的比例固定
+ * 在订单阶段还没固定（赢单时底价没填）的，填上那一刻按当时的比例固定。
+ * 按币种 = 填的人看到的「按 X 填」（只有补填框传）：和要记进库的币种不一样就拒；不传 = 不查
  */
-export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
+export async function 存项目底价(me: 谁, projectId: string, 底价: number | null, 现在: Date = new Date(), 看到的?: 补底价看到的 | null, 按币种?: string): Promise<错 | { ok: true; 变了: boolean; 前?: number | null; 后?: number | null; 固定了?: boolean; name?: string; customerId?: string; 订单底价?: boolean }> {
   if (!企业版()) return 没开企业版;
   // 隐藏结算底价开着（T-0497）：全员按结算金额口径，不再写底价（页面不摆底价框；这里是服务端兜底，订单阶段、商机阶段都一样）
   if (隐底价开着()) return { ok: false as const, error: 隐底价不能写底价话 };
@@ -310,6 +311,7 @@ export async function 存项目底价(me: 谁, projectId: string, 底价: number
     // 记下填的时候提成卡显示的成交币种（订单阶段 = 订单展示金额的币种，商机阶段 = 项目币种）；清掉底价就一起清
     // 「财务管理」开着的订单阶段：币种以结算币种为准（确认后成交金额就按它算，固定时底价币种要和它对上）；还没填结算币种才退回展示币种
     const 币 = 值 == null ? null : 订单底价归财务 && p.settleCurrency ? p.settleCurrency : 订单展示金额(p, 结算开着()).币种;
+    if (按币种 !== undefined && 币 !== null && 按币种 !== 币) return { ok: false as const, error: `底价是按 ${按币种} 填的，项目现在按 ${币} 记，没存；请按 ${币} 核对底价后再保存` };
     if (前 === 值 && (有?.basePriceCurrency ?? null) === 币) return { ok: true as const, 变了: false, 订单底价: 订单底价归财务 };
     await tx.entCommission.upsert({
       where: { projectId: p.id },

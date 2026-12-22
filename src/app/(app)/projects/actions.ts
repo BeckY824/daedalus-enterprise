@@ -725,8 +725,14 @@ export async function 看板补必填料(projectId: string): Promise<
   }
 }
 
-/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610） */
-export async function 补填项目底价(projectId: string, 底价: number | null) { return 存项目底价(projectId, 底价); }
+/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒 */
+export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string) {
+  if (typeof 按币种 !== "string" || !按币种) {
+    await requireUser();
+    return { ok: false as const, error: "页面旧了，不知道底价按哪种币填的，没存；刷新页面再填" };
+  }
+  return 存项目底价(projectId, 底价, null, null, 按币种);
+}
 
 export async function 看板推进预检(projectId: string, 到: 位置): Promise<{ ok: true; 还差: string[] } | { ok: false; error: string }> {
   try {

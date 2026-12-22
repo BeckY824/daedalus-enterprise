@@ -20,7 +20,7 @@ import { 成交需求上限 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 生效的合同状态, 已备货的备货状态 } from "@/lib/project/proj-fields";
 import type { 钱格值 } from "@/lib/project/inline-edit";
 import {
-  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 存完怎么走, 按目录排, 要带出单号,
+  归类, 客户格, 初始草稿, 草稿问题, 草稿是空的, 现值不算的话, 这项的改动, 算窗口状态, 依次保存, 底价现在的币, 底价跟着哪格, 存完怎么走, 按目录排, 要带出单号,
   type 地址草稿, 草稿值, 草稿们, 窗外去处, 窗里环境, 想怎么走, 填法,
 } from "@/lib/project/required-fill";
 import { 编辑项目, 改项目画像Action, 勾项目交付, 补填项目底价 } from "../actions";
@@ -195,8 +195,9 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     on完成();
   }, [刷新中, 缺, 能推进, 完成不了, on完成]);
 
-  /** 底价跟着项目币种：同一框里也在填预计成交金额的，跟着那一格选的币种 */
-  const 底价币 = (缺.includes("金额") && !已存.includes("金额") ? (值("金额") as 钱格值 | undefined)?.币 : null) || p.currency;
+  /** 底价按项目（订单阶段有合同的按合同）的币种记：同一框里也在填那格金额的，跟着那一格选的币种 */
+  const 底价跟 = 底价跟着哪格(缺.filter((k) => !已存.includes(k)), p);
+  const 底价币 = (底价跟 ? (值(底价跟) as 钱格值 | undefined)?.币 : null) || 底价现在的币(p);
 
   const 走 = async (想: 想怎么走) => {
     if (锁.current) return;
@@ -205,17 +206,20 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
     set存着(true);
     set话(null);
     const 这批 = 态.待存;
-    let 金额没存上 = false;
+    const 存上 = new Set<string>();
     const 果 = await 依次保存(这批, async (k) => {
       const 改动 = 这项的改动(k, 值(k));
       if (!改动) return { ok: false, error: "这一项这里填不了" };
       if (改动.存 === "项目") {
         const r = await 编辑项目(p.id, 改动.改动);
-        if (k === "金额") 金额没存上 = !r.ok;
+        if (r.ok) 存上.add(k);
         return r;
       }
-      // 底价按项目币种记：同一框里换了币种的金额没存上，底价先不存，免得记成旧币种（目录里金额排在底价前）
-      if (改动.存 === "底价") return 金额没存上 && 底价币 !== p.currency ? { ok: false, error: "预计成交金额没存上，底价先没存；改好金额再一起保存" } : 补填项目底价(p.id, 改动.数);
+      // 换了币种的那格金额这次没真的存上（存失败、认不出、留空都算）：底价先不存，免得记成旧币种（依次保存 把底价排在最后）
+      if (改动.存 === "底价") {
+        if (底价跟 && !存上.has(底价跟) && 底价币 !== 底价现在的币(p)) return { ok: false, error: `${必填叫法(底价跟)}没存上，底价先没存；改好金额再一起保存` };
+        return 补填项目底价(p.id, 改动.数, 底价币);
+      }
       if (改动.存 === "画像") return 改项目画像Action(p.id, 改动.改动);
       return 勾项目交付(p.id, 改动.项, true);
     });
