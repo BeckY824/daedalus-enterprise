@@ -15,6 +15,7 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
@@ -58,11 +59,13 @@ async function 起草邀请(input: {
         ...(可见跟进 ? { where: 可见跟进 } : {}),
         orderBy: { occurredAt: "desc" },
         take: 6,
-        select: { type: true, content: true, occurredAt: true },
+        select: { id: true, ownerId: true, type: true, content: true, occurredAt: true },
       },
     },
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
+  // 挂在别线公海项目上的（T-0803）：同事写的不进话术，自己写的打码
+  customer.followUps = await AI可读沟通(user, customer.followUps, input.customerId);
   // 公海里的客户（看得到的）：沟通正文、备注里写的号码 / 微信号也打公海码再喂模型（同客户页简报）
   const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
   const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);

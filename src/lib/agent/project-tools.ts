@@ -36,7 +36,7 @@ import { 在推项目条件 } from "../project/active";
 import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
-import { 别线公海只给名 } from "../enterprise/pool-line-view";
+import { 别线公海只给名, 非别线项目条件 } from "../enterprise/pool-line-view";
 import { 沟通不是组员话 } from "../project/follow-needs-project-text";
 const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
 /** 一次最多给人挑几个 */
@@ -61,8 +61,10 @@ async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Pri
   let 可见 = new Set<string>();
   const 露 = (p: 项目行) => 露客户(me, p, 可见);
   // 按客户名找到、但这位客户此刻看不到的剔掉（看不到的客户名不能拿来试）
+  // 别线公海项目只给名（T-0803）：阶段、节点、回款要进候选，整个不找；放进查询里，不占候选名额
+  const 非别线 = await 非别线项目条件(ctx.userId);
   const 查 = async (w: Prisma.ProjectWhereInput, 带限: boolean): Promise<项目行[]> => {
-    const 们 = await prisma.project.findMany({ where: 带限 && 限 ? { AND: [w, 限] } : w, select: 项目列, take: 带限 ? 取 : 候选上限 + 1, orderBy: { updatedAt: "desc" } });
+    const 们 = await prisma.project.findMany({ where: { AND: [w, ...(带限 && 限 ? [限] : []), ...(非别线 ? [非别线] : [])] }, select: 项目列, take: 带限 ? 取 : 候选上限 + 1, orderBy: { updatedAt: "desc" } });
     可见 = new Set([...可见, ...(await 看得到的客户(们.map((p) => p.customerId)))]);
     return 们.filter((p) => !名 || p.name.includes(名) || 露(p));
   };
@@ -275,8 +277,10 @@ export const 项目写工具: Tool[] = ([
         for (const p of 找.行) 项目们.set(p.id, p);
       }
       if (!项目ids && !词) return { summary: "没说是哪个卡点", data: { error: "给 project 或 blocker（卡点编号 / 描述关键词）" } };
+      const 非别线 = await 非别线项目条件(ctx.userId); // 只给关键词时不走 找项目：别线公海项目的卡点同样不给（T-0803）
       const 卡点们 = await prisma.entBlocker.findMany({
         where: {
+          ...(非别线 ? { project: { is: 非别线 } } : {}),
           status: { not: "已解决" },
           ...(项目ids ? { projectId: { in: 项目ids } } : {}),
           ...(词 ? { OR: [{ code: 词 }, { title: { contains: 词 } }, { description: { contains: 词 } }, { reasons: { some: { reason: { name: { contains: 词 } } } } }] } : {}),

@@ -5,6 +5,7 @@ import { 客户关键词条件 } from "@/lib/search-keyword";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
 import { 别线公海客户们, 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -78,7 +79,7 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
     where: { id },
     select: {
       ...显名列,
-      followUps: { ...(可见 ? { where: 可见 } : {}), orderBy: { occurredAt: "desc" }, take: 1, select: { occurredAt: true, type: true, method: true, title: true, content: true } },
+      followUps: { ...(可见 ? { where: 可见 } : {}), orderBy: { occurredAt: "desc" }, take: 1, select: { id: true, ownerId: true, occurredAt: true, type: true, method: true, title: true, content: true } },
       plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, ownerId: true, plannedAt: true, plannedOn: true, method: true } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } },
       opportunities: { orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
@@ -88,7 +89,7 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
   if (!c) return null;
   // 别线公海客户：只给 id 与名字（P-公海-21，E-881），跟进、计划、联系人、商机都不出
   if (await 别线公海只读(me, c.id)) return { id: c.id, name: 公海名打码(客户显名(c), true), 上次跟进: null, 未完成计划: null, 未完成计划数: 0, contacts: [], opportunities: [], 有WhatsApp: false };
-  const f = c.followUps[0];
+  const f = (await AI可读沟通(me, c.followUps, c.id))[0]; // 最近那条是同事写在别线公海项目上的：不给（T-0803，同客户页沟通）
   const 公 = (await 在公海的客户们([c.id])).has(c.id);
   // E-1011：「同时完成计划」默认只取我能动的（我自己名下的；同事名下的只能看，不能顺手完成）；口径同 同事名下事项挡，系统管理员、非企业版不拦
   const 挡过 = new Map<string, boolean>();

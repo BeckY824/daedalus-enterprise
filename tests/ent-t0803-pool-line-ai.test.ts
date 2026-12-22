@@ -45,6 +45,13 @@ import { 复盘待办of } from "@/lib/project/board-todos-db";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
 import { 读对话 } from "@/app/(app)/dashboard/threads";
 import { dayjs } from "@/lib/utils";
+import { draftWakeup } from "@/app/(app)/dashboard/ai";
+import { draftInvite } from "@/app/(app)/channels/ai";
+import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
+import CustomerPage from "@/app/(app)/customers/[id]/page";
+import { 到期提醒扫一遍 } from "@/lib/enterprise/due-notice";
+import { calendarDay } from "@/lib/schedule-date";
+import { resetAiQuota } from "@/lib/ai-quota";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
 const 老板 = "t0803_boss", 内管 = "t0803_mgr", 内销 = "t0803_in", 外销 = "t0803_out";
@@ -202,5 +209,133 @@ describe("四、待办、日历", () => {
     expect(JSON.stringify(他)).not.toMatch(别人的);
     expect((await 页(老板)).plans.map((p) => p.subject)).toEqual(["同事计划SSS"]);
     expect((await 关着(() => 页(内销))).plans.map((p) => p.subject)).toEqual(["同事计划SSS"]);
+  });
+});
+
+/** 审出的 8 处漏口。造数放在这一段里，不影响上面各段的条数 */
+describe("五、话术、近况、建议卡、客户页计划、钱和成员、逾期提醒、按主题查计划", () => {
+  const 送 = async (id: string, f: () => Promise<unknown>) => { 提示词.length = 0; resetAiQuota(); await 以(id, f); return 提示词.join("\n"); };
+  const 遮句 = "别业务线的公海客户，内容不显示";
+  let 在推: string;
+  const 昨 = new Date(此刻.getTime() - 86400e3);
+
+  beforeAll(async () => {
+    在推 = (await raw.project.create({ data: { name: "探-在推", customerId: 甲, ownerId: 内销, creatorId: 内销, phase: "订单", node: "合同签订", bizLine: "内贸" } })).id;
+    await raw.project.update({ where: { id: 池项 }, data: { phase: "订单", node: "节点名QQQ" } });
+    await raw.project.update({ where: { id: 本池 }, data: { phase: "订单" } });
+    // 池项的旧负责人改成内销名下的提成关系：直属上级（内管）、负责人都有「能看提成」，只剩别线这一层在拦
+    await raw.project.update({ where: { id: 池项 }, data: { ownerId: 内销 } });
+    await raw.project.update({ where: { id: 本池 }, data: { ownerId: 内销 } });
+    let 序 = 0;
+    for (const projectId of [池项, 本池, 在推]) {
+      const n = ++序;
+      await raw.entProjectPayment.create({ data: { projectId, paidAt: 此刻, currency: "CNY", amount: 70000 + n } });
+      await raw.entCommission.create({ data: { projectId, basePrice: 80000 + n } });
+      await raw.entCommissionSplit.create({ data: { projectId, userId: 外销, percent: 30 + n, setById: 老板 } });
+      await raw.projectMember.create({ data: { projectId, userId: 外销 } });
+    }
+    await raw.entBlocker.create({ data: { code: "T0803B", title: "x", projectId: 本池, customerId: 丙, phase: "商机", type: "其它", impact: "高", obstacle: "x", description: "卡点描述本线", dueDays: 3, dueAt: 此刻, creatorId: 外销 } });
+    const 排 = (ownerId: string, projectId: string | null, customerId: string, subject: string) => raw.followPlan.create({ data: { customerId, projectId, ownerId, subject, plannedAt: 昨, plannedOn: calendarDay(昨) } });
+    await 排(外销, 池项, 甲, "同事计划SSS"); // 甲的负责人是内销
+    await 排(内销, 池项, 甲, "我的计划MMM");
+    await 排(外销, 本池, 丙, "本线计划LLL");
+    忘掉企业版范围();
+  });
+
+  it("唤醒、转介绍话术：同事写的不进提示词，自己写的打码；本线的、系统管理员、开关关着照给", async () => {
+    for (const 起草 of [(customerId: string) => draftWakeup({ customerId, reason: "久未联系" }), (customerId: string) => draftInvite({ customerId })]) {
+      const 词 = await 送(内销, () => 起草(甲));
+      expect(词).not.toMatch(别人的); expect(词).toContain("我写的 139****2222");
+      expect(await 送(内销, () => 起草(丙))).toContain("同事在本线写的");
+      expect(await 送(老板, () => 起草(甲))).toContain("同事写的UUU");
+      expect(await 关着(() => 送(内销, () => 起草(甲)))).toContain("同事写的UUU");
+    }
+  });
+
+  it("挑客户带出的「上次跟进」：最近那条是同事写的不给，本线的、系统管理员、开关关着照给；自己写的给、打码", async () => {
+    const 上次 = async (id: string, c: string) => (await 以(id, () => 取客户近况(c)))?.上次跟进?.content ?? null;
+    expect(await 上次(内销, 甲)).toBeNull();
+    expect(await 上次(内销, 丙)).toBe("同事在本线写的");
+    expect(await 上次(老板, 甲)).toBe("同事写的UUU");
+    expect(await 关着(() => 上次(内销, 甲))).toBe("同事写的UUU");
+    await raw.followUp.update({ where: { id: 引条 }, data: { ownerId: 内销, content: "改成我写的 13911114444" } });
+    try { expect(await 上次(内销, 甲)).toBe("改成我写的 139****4444"); } finally { await raw.followUp.update({ where: { id: 引条 }, data: { ownerId: 外销, content: "同事写的UUU" } }); }
+  });
+
+  it("建议卡：别线公海项目的节点、回款、卡点都不进卡；本线的、自己在推的、系统管理员、开关关着照给", async () => {
+    const 卡 = (id: string, 名: string, args: Record<string, unknown>) => 以(id, async () => { const c = ctx(id); const r = await TOOL_MAP.get(名)!.run({ reason: "测试", ...args }, c); return JSON.stringify([r, c.proposals]); });
+    expect(await 卡(内销, "propose_payment_delete", { project: "探-池项" })).not.toContain("70001");
+    expect(await 卡(内销, "propose_payment_delete", { project: "探-本池" })).toContain("70002");
+    expect(await 卡(内销, "propose_payment_delete", { project: "探-在推" })).toContain("70003");
+    // 按客户名找到好几个：候选说明里带阶段·节点
+    const 加 = await 卡(内销, "propose_payment_add", { project: "探-甲", amount: 1 });
+    expect(加).toContain("探-在推"); expect(加).not.toContain("节点名QQQ");
+    for (const args of [{ blocker: "描述TTT" }, { project: "探-池项" }]) {
+      expect(await 卡(内销, "propose_blocker_resolve", args)).not.toMatch(/T0803\b/);
+      expect(await 卡(老板, "propose_blocker_resolve", args)).toMatch(/T0803\b/);
+    }
+    expect(await 卡(内销, "propose_blocker_resolve", { blocker: "描述本线" })).toContain("T0803B");
+    for (const r of [await 卡(老板, "propose_payment_delete", { project: "探-池项" }), await 关着(() => 卡(内销, "propose_payment_delete", { project: "探-池项" }))]) expect(r).toContain("70001");
+  });
+
+  it("客户页计划：同事挂在别线公海项目上的只遮主题、行还在；自己的、本线的、系统管理员、开关关着照给", async () => {
+    type 计 = { id: string; subject: string };
+    const 页 = async (id: string, c: string) => {
+      const x = (await 以(id, () => CustomerPage({ params: Promise.resolve({ id: c }), searchParams: Promise.resolve({}) } as never))) as unknown as { props: { plan: 计 | null; 待办计划: 计[] } };
+      return { 首: x.props.plan?.subject, 全: x.props.待办计划.map((p) => p.subject).sort() };
+    };
+    expect(await 页(内销, 甲)).toEqual({ 首: 遮句, 全: [遮句, 遮句, "我的计划MMM"].sort() });
+    expect((await 页(内销, 丙)).全).toEqual(["本线计划LLL"]);
+    const 全给 = { 首: "同事计划SSS", 全: ["同事计划SSS", "同事计划SSS", "我的计划MMM"].sort() };
+    expect(await 页(老板, 甲)).toEqual(全给);
+    expect(await 关着(() => 页(内销, 甲))).toEqual(全给);
+  });
+
+  it("query_records 回款、提成、提成分配、项目成员：别线公海项目的不给、不计数，「没算出来的提成」也不列；本线、在推、系统管理员、开关关着照给", async () => {
+    const 查 = (id: string, 表: string) => 工具(id, "query_records", { 表 });
+    for (const 表 of ["项目回款", "提成", "提成分配", "项目成员"]) {
+      const 他 = await 查(内销, 表);
+      expect(他, 表).not.toContain("探-池项"); expect(他, 表).toContain("探-本池"); expect(他, 表).toContain("探-在推");
+      expect((JSON.parse(他) as { data: { 总数: number } }).data.总数, 表).toBe(2);
+      expect(await 查(老板, 表), 表).toContain("探-池项");
+      expect(await 关着(() => 查(内销, 表)), 表).toContain("探-池项");
+    }
+    const 没算 = async (id: string) => JSON.stringify((JSON.parse(await 查(id, "提成")) as { data: Record<string, unknown> }).data.提成没算出来的项目);
+    expect(await 没算(内销)).not.toContain("探-池项"); expect(await 没算(内销)).toContain("探-本池");
+    expect(await 没算(老板)).toContain("探-池项");
+  });
+
+  it("query_records 跟进计划按主题分组、筛、排：同事挂在别线公海项目上的不在里面；自己的、本线的、系统管理员、开关关着照给", async () => {
+    const 查 = (id: string, x: object) => 工具(id, "query_records", { 表: "跟进计划", ...x });
+    const 组 = { 分组: "主题" }, 筛 = { 条件: [{ 字段: "主题", 比较: "包含", 值: "同事计划" }] }, 排 = { 排序: { 字段: "主题", 方向: "升" } };
+    for (const x of [组, 排]) { const r = await 查(内销, x); expect(r).not.toMatch(别人的); expect(r).toContain("我的计划MMM"); expect(r).toContain("本线计划LLL"); }
+    const 数 = async (id: string, x: object) => (JSON.parse(await 查(id, x)) as { data: { 总数: number } }).data.总数;
+    // 猜对、猜错都是 0，试不出来；不碰主题时行数照旧（行本来就看得到，只是主题遮着）
+    expect(await 数(内销, 筛)).toBe(0);
+    expect(await 数(内销, { 条件: [{ 字段: "主题", 比较: "包含", 值: "没这个词" }] })).toBe(0);
+    expect(await 数(内销, {})).toBe(4);
+    expect(await 查(老板, 组)).toContain("同事计划SSS"); expect(await 数(老板, 筛)).toBe(2);
+    expect(await 关着(() => 数(内销, 筛))).toBe(2);
+  });
+
+  it("逾期提醒：发给上级的按收件人遮主题，负责人本人、本线的、不限线的上级、开关关着照旧带主题", async () => {
+    const 扫 = async () => {
+      await raw.entNotice.deleteMany({}); await raw.setting.deleteMany({ where: { key: "entDueNoticeScannedDay" } }); invalidateSettingsCache();
+      await 到期提醒扫一遍(new Date(此刻.getTime() + 4 * 3600e3)); // 同一天、过了北京 09:00
+      return async (u: string) => (await raw.entNotice.findMany({ where: { userId: u, dedupeKey: { startsWith: "dueitem:overdue:plan:" } } })).map((n) => n.title).sort();
+    };
+    const 上级 = (managerId: string | null) => raw.entMember.update({ where: { userId: 外销 }, data: { managerId } });
+    try {
+      await 上级(内管); 忘掉企业版范围();
+      let 收 = await 扫();
+      expect(await 收(外销)).toEqual(["跟进计划已逾期：同事计划SSS", "跟进计划已逾期：本线计划LLL"].sort());
+      expect(await 收(内管)).toEqual(["跟进计划已逾期", "跟进计划已逾期", "跟进计划已逾期：本线计划LLL"].sort());
+      expect(JSON.stringify(await raw.entNotice.findMany({ where: { userId: 内管 } }))).not.toMatch(别人的);
+      收 = await 关着(扫);
+      expect(await 收(内管)).toContain("跟进计划已逾期：同事计划SSS");
+      await 上级(老板); 忘掉企业版范围();
+      收 = await 扫();
+      expect(await 收(老板)).toContain("跟进计划已逾期：同事计划SSS");
+    } finally { await 上级(null); 忘掉企业版范围(); }
   });
 });

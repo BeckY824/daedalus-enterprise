@@ -79,7 +79,7 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件, 别线公海项目只给名, 非别线项目条件, 非别线项目沟通条件 } from "../enterprise/pool-line-view"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { AI可读沟通, 别线计划们, 别线项目说明 } from "../enterprise/pool-line-ai";
+import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件, 别线公海项目只给名, 非别线项目条件, 非别线项目沟通条件 } from "../enterprise/pool-line-view"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划 } from "../enterprise/pool-line-ai";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -1354,13 +1354,13 @@ export const TOOLS: Tool[] = [
         const 非别线沟通 = await 非别线项目沟通条件(await 读我(ctx.userId)); // 挂在别线公海项目上的只留自己写的（T-0803）
         for (const x of [可见跟进, 非别线沟通]) if (x) where = { AND: [where, x] };
       }
-      // 别线公海项目的卡点、节点记录、线索验证不给（T-0803：项目只给名）
-      const 非别线项目 = ["项目", "卡点", "节点记录", "线索验证"].includes(规格.表) ? await 非别线项目条件(ctx.userId) : null;
+      // 别线公海项目的卡点、节点记录、线索验证、回款、提成、提成分配、成员不给（T-0803：项目只给名）
+      const 非别线项目 = ["项目", "卡点", "节点记录", "线索验证", "项目回款", "提成", "提成分配", "项目成员"].includes(规格.表) ? await 非别线项目条件(ctx.userId) : null;
       if (非别线项目 && 规格.表 !== "项目") where = { AND: [where, { project: { is: 非别线项目 } }] };
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进 / 计划 / 任务 / 商机 / 签约一并排除，分组、计数、总数、取行共用这个 where（P-公海-21）；关着 = null
       // 公海表（CustomerPool 一行一位公海客户）同样按客户收：别线的不进分组 / 计数 / 取行；线索表只收已转成客户的那些（customerId 空 = 还没建档，照旧）
       const 非别线 = ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约", "公海", "线索"].includes(规格.表) ? await 非别线公海客户条件(ctx.userId) : null;
-      if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] };
+      if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] }; if (规格.表 === "跟进计划" && [...规格.条件.map((c) => c.字段), 规格.排序?.字段, 规格.分组].some((f) => f && 认字段("跟进计划", f, ctx.b).列 === "subject")) where = await 排掉遮主题的计划(await 读我(ctx.userId), where); // 按主题分组、筛、排会带出或试出同事的主题（T-0803）
       // 客户表带页面筛选（公海页签会带进公海客户）、项目表：只并进计数 / 分组 / 合计用的 where，取行照旧（别线的只给名 / 项目名 + 客户名）
       const 仅数别线 = (规格.表 === "客户" && !!页面条件) || 规格.表 === "项目" ? await 非别线公海客户条件(ctx.userId) : null;
       // T-0718：项目表同项目页，「按组织看客户」关着时交接走的项目对旧上级不列、不数（总数 / 分组 / 取行 / 没登记另数共用这个 where）；开着 / 没有停用直属下属 = null
@@ -1388,7 +1388,7 @@ export const TOOLS: Tool[] = [
       let 没算出来: 没算出来说明 | null = null;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
         const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配");
-        没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, 仅创.size ? { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } : undefined);
+        没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, { AND: [...(仅创.size ? [{ NOT: 仅创建人条件({ id: ctx.userId }, 仅创) }] : []), ...(非别线项目 ? [非别线项目] : [])] });
         if (圈.ids) where = { AND: [where, { projectId: { in: 圈.ids } }] };
       }
       // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）

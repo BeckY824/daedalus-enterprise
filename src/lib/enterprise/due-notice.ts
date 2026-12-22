@@ -54,6 +54,7 @@ import { 扫描没扫成告警, 扫描扫成了 } from "@/lib/upstream-alert";
 import { 读组织, 负责人和上级, type 组织 } from "./org";
 import { 企业版 } from "./switch";
 import { 视图中跳过 } from "./view-as";
+import { 别线计划们 } from "./pool-line-ai";
 import { 客户引, 全称或显名, 显名列 } from "./customer-title";
 import { 回访计划去项目 } from "@/lib/project/after-sale-plan-link";
 import { 记夜扫结果, 记夜扫没跑, 夜扫刚出错 } from "@/lib/telemetry/job-error";
@@ -78,7 +79,7 @@ export function 过了项目起扫时刻(现在: Date): boolean {
 }
 
 /** 一条要发的提醒。日 = 它自己的到期日（补停机那几天的逾期时用来分「昨天的」和「补的」） */
-type 条 = { 人们: readonly string[]; kind: string; title: string; body: string; link: string; key: string; 日: string; 名: string; 属主?: string };
+type 条 = { 人们: readonly string[]; kind: string; title: string; body: string; link: string; key: string; 日: string; 名: string; 属主?: string; /** 逾期的跟进计划才带：计划 id 和遮掉主题后的标题（发给上级时按收件人判，T-0803） */ 计划?: { id: string; 遮后标题: string } };
 /** 哪几天：今天（到期）一天；逾期平时是昨天一天，停过机是从水位那天到昨天。首日、末日都含 */
 type 日范围 = { 首日: string; 末日: string; 零点: Date; 次日: Date };
 /** 逾期条：还要补上级和负责人名字，先记着负责人 */
@@ -146,6 +147,7 @@ async function 逾期跟进计划们(范围: 日范围): Promise<逾期条[]> {
     名: 全称或显名(p.customer),
     kind: "跟进逾期",
     title: `跟进计划已逾期：${p.subject}`,
+    计划: { id: p.id, 遮后标题: "跟进计划已逾期" },
     body: `客户${客户引(p.customer)}· ${p.method} · 到期日 ${p.日}`,
     link: p.link,
     key: `overdue:plan:${p.id}:${p.日}`,
@@ -210,6 +212,26 @@ async function 补上级(们: 逾期条[], 没读成?: () => void): Promise<条[
     const 名 = 底?.名.get(负责人);
     return { ...t, 属主: 负责人, 人们: 底 ? 负责人和上级(底.org, 负责人) : t.人们, body: 名 ? `${t.body} · 负责人：${名}` : t.body };
   });
+}
+
+/**
+ * 发给上级的逾期计划里，对这位收件人要遮主题的（同事挂在别线公海项目上的，T-0803）：回「收件人\n计划 id」。每位收件人判一次，不逐条查；
+ * 判不出来的这位全遮（只是少了主题，提醒照发）
+ */
+async function 要遮主题的(发们: readonly { 人: string; 角色: string; 计划id: string; 属主: string }[]): Promise<Set<string>> {
+  const 出 = new Set<string>();
+  for (const 人 of new Set(发们.map((x) => x.人))) {
+    const 他的 = 发们.filter((x) => x.人 === 人);
+    let 遮: Iterable<string>;
+    try {
+      遮 = await 别线计划们({ id: 人, role: 他的[0].角色 }, 他的.map((x) => ({ id: x.计划id, ownerId: x.属主 })));
+    } catch (e) {
+      console.error("[到期提醒] 判不出主题给不给看，这位的标题先不带主题", e);
+      遮 = 他的.map((x) => x.计划id);
+    }
+    for (const id of 遮) 出.add(`${人}\n${id}`);
+  }
+  return 出;
 }
 
 /** 这一遍新发了几条：到期（今天到期的）、逾期（昨天到期的）、补逾期（停机漏掉、更早到期的）；补自 = 这一遍从哪天补起（没补 = null） */
@@ -420,19 +442,21 @@ async function 扫(现在: Date): Promise<{ 明细: 到期提醒明细; 合并�
     const 键们 = [...new Set(条们.flatMap((t) => [t.key, 记号键(t.key)]))];
     const [在职们, 记过们] = await Promise.all([
       // 分段查：涉及的人、去重键随条数增长，整串 in 过 SQLite 参数上限（999）
-      分段查(涉及, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true } })),
+      分段查(涉及, (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, role: true } })),
       分段查(键们, (段) => prisma.entNotice.findMany({ where: { dedupeKey: { in: 段 } }, select: { userId: true, dedupeKey: true } })),
     ]);
-    const 在职 = new Set(在职们.map((u) => u.id));
+    const 在职 = new Map(在职们.map((u) => [u.id, u.role]));
     const 记过 = new Set(记过们.map((r) => `${r.userId}\n${r.dedupeKey}`));
+
+    // 旧键 = 合成上线前已发的行（不重发）；记号键 = 合成后已记的
+    const 没记过of = (t: 条) => t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`) && !记过.has(`${u}\n${记号键(t.key)}`));
+    const 遮主题 = await 要遮主题的(条们.flatMap((t) => (t.计划 && t.属主 ? 没记过of(t).filter((u) => u !== t.属主).map((u) => ({ 人: u, 角色: 在职.get(u)!, 计划id: t.计划!.id, 属主: t.属主! })) : [])));
 
     // E-496：站内照旧逐条记；飞书进这一遍所在的一轮（钟上 = tick 那一轮，同一人这一分钟只 1 条）；单独调用没有外层一轮 = 这里自开一轮，扫完同一人合成 1 条
     await 在一轮里(async (轮) => {
       for (const t of 条们) {
-        // 旧键 = 合成上线前已发的行（不重发）；记号键 = 合成后已记的
-        const 没记过 = t.人们.filter((u) => 在职.has(u) && !记过.has(`${u}\n${t.key}`) && !记过.has(`${u}\n${记号键(t.key)}`));
-        for (const u of 没记过) {
-          const 数 = await 轮.记([u], 到期提醒种, t.名, { kind: t.kind, title: t.title, body: t.body, link: t.link, key: 记号键(t.key), 记号时刻: 现在 }, 1,
+        for (const u of 没记过of(t)) {
+          const 数 = await 轮.记([u], 到期提醒种, t.名, { kind: t.kind, title: t.计划 && 遮主题.has(`${u}\n${t.计划.id}`) ? t.计划.遮后标题 : t.title, body: t.body, link: t.link, key: 记号键(t.key), 记号时刻: 现在 }, 1,
             { 日: t.日, 到期: t.kind === "跟进到期", 属主: t.属主 ?? u, 属本人: !(t.属主 && t.属主 !== u) });
           if (!数) continue;
           明细[t.kind === "跟进到期" ? "到期" : t.日 < 昨日 ? "补逾期" : "逾期"] += 数;

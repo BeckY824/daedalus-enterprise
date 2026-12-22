@@ -2,9 +2,10 @@
  * AI 材料和待办、日历里「挂在别线公海项目上的」沟通与计划（T-0803，P-公海-21 / E-881）：X³ 取数、智能总结、战前速览、复盘、待办、日历共用。
  * 判定不在这里：沟通走 pool-line-scope.ts 的 别线沟通给看，项目走 pool-line-view.ts 的 别线沟通项目们。
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { SQL_每段, 分段查 } from "@/lib/sql-chunk";
 import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 公海文字打码 } from "./phone-mask";
 import type { 谁 } from "./permissions";
@@ -38,4 +39,16 @@ export async function 别线计划们(me: 谁, 计划们: readonly { id: string;
   const 候选 = await 看全部(() => 分段查([...new Set(挂.map((p) => p.projectId!))], (段) => prisma.project.findMany({ where: { id: { in: 段 }, OR: [项目在公海, { customer: { is: { pool: { isNot: null } } } }] }, select: { id: true } })));
   const 别 = await 别线沟通项目们(me, 候选.map((p) => p.id));
   return new Set(挂.filter((p) => 别.has(p.projectId!)).map((p) => p.id));
+}
+
+/**
+ * 按主题分组、筛、排时用的 where（T-0803）：要遮主题的计划整条排掉，不然分组结果直接列出主题、换着词筛也能试出来。
+ * 要遮的太多（一句 SQL 放不下）就只留本人的
+ */
+export async function 排掉遮主题的计划(me: 谁, where: object): Promise<Prisma.FollowPlanWhereInput> {
+  if (!(await 非别线公海客户条件(me))) return where;
+  const 别人的 = await prisma.followPlan.findMany({ where: { AND: [where, { ownerId: { not: me.id }, projectId: { not: null } }] }, select: { id: true, ownerId: true } });
+  const 遮 = [...(await 别线计划们(me, 别人的))];
+  if (!遮.length) return where;
+  return { AND: [where, 遮.length > SQL_每段 ? { ownerId: me.id } : { id: { notIn: 遮 } }] };
 }
