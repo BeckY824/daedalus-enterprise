@@ -8,4 +8,4 @@ import { createContext, useContext } from "react";
  */
 const Ctx = createContext(false);
 export const 自动分配关Provider = Ctx.Provider;
-export const use自动分配关 = (): boolean => useContext(Ctx);
+export const useAutoAssignOff = (): boolean => useContext(Ctx);

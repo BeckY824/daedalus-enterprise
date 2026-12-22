@@ -24,7 +24,7 @@ import { 主渠道入口前缀, 渠道显示名 } from "@/lib/enterprise/channel
 import DatePicker from "@/components/BusinessDatePicker";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { useBusiness } from "@/lib/business-client";
-import { use自动分配关 } from "@/lib/auto-assign-client";
+import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 跟进类型们 } from "@/lib/constants";
 import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
@@ -100,7 +100,7 @@ const 卡上重选提示 = "，卡上指定的人要在框里重新选";
 
 export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领了?: (提示: string) => void }) {
   const [开, set开] = useState(false);
-  const 关着 = use自动分配关();
+  const 关着 = useAutoAssignOff();
   /** 框打开后以服务端给的为准（页面开着时开关可能刚被拨过） */
   const [框说指定, set框说指定] = useState<boolean | null>(null);
   const 指定 = 框说指定 ?? 关着;
