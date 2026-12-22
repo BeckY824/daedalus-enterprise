@@ -108,7 +108,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterEach(() => { vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("接不了：不由系统挑人，交直属上级", () => {
@@ -482,7 +482,14 @@ describe("负责人接不了：活跃 / 沉睡 × 暂停 / 停用 / 到上限 ×
   }
   const 状态们: [string, () => Promise<客>][] = [["活跃", 活跃客户], ["沉睡", () => 沉睡客户()]];
   const 因们: [string, () => Promise<unknown>][] = [
-    ["暂停", async () => {}],
+    ["管理员暂停", async () => {}],
+    ["自己关了接收", async () => { await 设(自动分配不参与key, { [总管.id]: "禁止" }); await 设(本人接收key, { [甲.id]: { 接收: false, 周末假日接收: true } }); }],
+    ["日历不接收", async () => {
+      await 设(自动分配不参与key, { [总管.id]: "禁止" });
+      const m = await import("@/lib/enterprise/stop-clock-settings");
+      vi.spyOn(m, "停表开着").mockResolvedValue(true);
+      vi.spyOn(m, "停表不接收原因").mockImplementation(async (id: string) => (id === 甲.id ? "请假中" : null));
+    }],
     ["停用", () => prisma.user.update({ where: { id: 甲.id }, data: { active: false } })],
     ["到上限", async () => {
       await 设(自动分配不参与key, { [总管.id]: "禁止" });

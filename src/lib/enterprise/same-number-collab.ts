@@ -40,7 +40,7 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
-import { 负责人接不了原因 } from "./repeat-inquiry";
+import { 该交上级的原因 } from "./repeat-inquiry";
 import { 入口走v1, 已批准二次新建可放行, 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 能力 } from "@/lib/capability";
 export { 我刚领取新建 };
@@ -228,8 +228,9 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (await 已批准二次新建可放行(prisma, 我.id, 目标.ids, 号.值)) {
     return { 走: false, 原因: "二次新建已批准" };
   }
-  const 可走v1 = !待分配 && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 入口走v1());
-  const 接不了 = 可走v1 && !!组织 && !!(await 负责人接不了原因(组织, 首条.salesOwnerId!));
+  // 待分配占着的照旧通知能分配的人；占着的人停用了 = 接不了
+  const 可走v1 = (!待分配 || !找.走) && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 入口走v1());
+  const 接不了 = 可走v1 && !!组织 && !!(await 该交上级的原因(组织, 首条.salesOwnerId!));
   if (可走v1 && (项目 || 接不了)) {
     const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
     // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（24 小时、同客户、同号）；开着时不走这句，行为不变

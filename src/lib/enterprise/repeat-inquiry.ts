@@ -44,7 +44,7 @@ import { 本人事业部 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 交接中的客户 } from "./handover-db";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
-import type { 线 } from "./lead-assign";
+import { 接手问题, type 线 } from "./lead-assign";
 import { 规则开着 } from "./rules";
 import { 在推 } from "./cust-status-auto";
 import { 仅记录用的 } from "@/lib/project/system-created";
@@ -151,6 +151,16 @@ export async function 负责人接不了原因(org: 组织, ownerId: string): Pr
   if (!(await 负责人能接(org, ownerId))) return { 类: "没人接", 为什么: 负责人接不了为什么 };
   const 起 = await 看全部(async () => 持有上限起点(prisma, await 生效组织规则(), ownerId));
   return 起 && 起.有 + 1 > 起.上限 ? { 类: "到上限", 为什么: 负责人到上限为什么 } : null;
+}
+
+/**
+ * 系统碰到老客户再来、要不要直接交直属上级（确认卡、没有确认卡的入口、沉睡换人同一处判）：离职 / 停用、被暂停（自己点的、管理员点的、日历不接收）、到持有上限才交（客户 E-1415、E-1416）。
+ * 在职、只是岗位不接线索的（客户挂在市场等名下）不算，照原规则推给在跟项目的人；出口 C 是录入人自己点的，照 负责人能接
+ */
+export async function 该交上级的原因(org: 组织, ownerId: string): ReturnType<typeof 负责人接不了原因> {
+  const u = await prisma.user.findUnique({ where: { id: ownerId }, select: { active: true } });
+  if (u?.active && (接手问题(org, ownerId, null) || 不能当负责人话(org, ownerId))) return null;
+  return 负责人接不了原因(org, ownerId);
 }
 
 /**

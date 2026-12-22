@@ -18,7 +18,7 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 挑要换的项目 } from "./repeat-sleep";
 import { 权限组织 } from "./org";
 import { 交接中的客户 } from "./handover-db";
-import { 负责人接不了原因 } from "./repeat-inquiry";
+import { 该交上级的原因 } from "./repeat-inquiry";
 import { 没人接收尾 } from "./repeat-no-taker";
 import { 验号码 } from "./contact-format";
 import { 撞上的联系人 } from "./dedupe-claim";
@@ -88,7 +88,7 @@ export async function 接不了转手动指定(我: { id: string; name: string }
   const org = await 权限组织();
   if (!org || !c?.salesOwnerId || c.salesOwnerId === 我.id || c.salesOwner?.email === 无负责人占位邮箱) return null;
   if ((await 交接中的客户([c.id])).size) return null;
-  const 因 = await 负责人接不了原因(org, c.salesOwnerId);
+  const 因 = await 该交上级的原因(org, c.salesOwnerId);
   if (!因) return null;
   const 负责人名 = c.salesOwner?.name ?? "负责人";
   const 内容 = [材料.原文?.trim() || "老客户再次咨询（录入时没有填沟通内容）", 材料.联系人 ? `联系人：${材料.联系人}` : null, `入口：${入口}`].filter(Boolean).join("\n");
