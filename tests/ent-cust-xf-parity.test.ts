@@ -8,6 +8,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "我", email: "me@local", role: "ADMIN", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+const 句 = vi.hoisted(() => [] as string[]);
+// 记下真发出去的裸句子（执行计划那条用）；别的照原样
+vi.mock("@/lib/prisma", async (原) => {
+  const m = await 原<typeof import("@/lib/prisma")>();
+  return { ...m, prisma: new Proxy(m.prisma, { get: (t, p) => (p === "$queryRawUnsafe" ? (sql: string, ...值: unknown[]) => { 句.push(sql); return t.$queryRawUnsafe(sql, ...值); } : Reflect.get(t, p)) }) };
+});
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
@@ -96,7 +102,7 @@ describe("按身份对拍", () => {
       const 全 = await 取行(谁, 底);
       expect(全.length, `${名} 要有样本`).toBeGreaterThanOrEqual(至少);
       if (谁 === 管) expect(全.some((r) => r.salesOwnerId === 停.id), "停用下级的客户要在里面").toBe(true);
-      if (谁 === 线人) expect(全.some((r) => (r as { 业务线?: string }).业务线 === "外贸")).toBe(false);
+      if (谁 === 线人) expect(全.some((r) => r.colBizLine === "外贸" && r.salesOwnerId !== 谁.id)).toBe(false);
       for (const [键, 取] of 项们) {
         if (谁 === 藏 && 键 === "hasphone") {
           for (const v of [1, 0]) expect(await 取编号(谁, { ...底, xf: `hasphone:${v}` }), "藏电话的人手写当没写").toEqual(全.map((r) => r.id));
@@ -123,8 +129,8 @@ describe("按身份对拍", () => {
         expect(得[0].length + 得[1].length, `${名} ${键} 有 + 无`).toBe(全.length);
       }
     }
-    // 别线公海客户：不限线的人看得到、限线的人看不到
-    const 外 = new Set((await raw.customer.findMany({ where: { bizLine: "外贸", pool: { isNot: null } }, select: { id: true } })).map((r) => r.id));
+    // 别线公海客户：不限线的人看得到、限线的人看不到（他自己负责过的照显，pool-line-view.ts 非别线公海客户条件）
+    const 外 = new Set((await raw.customer.findMany({ where: { bizLine: "外贸", pool: { isNot: null }, salesOwnerId: { not: 线人.id } }, select: { id: true } })).map((r) => r.id));
     expect((await 取编号(线人, { pool: "1", xf: "hasemail:0" })).filter((id) => 外.has(id))).toEqual([]);
     expect((await 取编号(总, { pool: "1", xf: "hasemail:0" })).filter((id) => 外.has(id)).length).toBeGreaterThan(0);
   }, 170_000);
@@ -160,7 +166,7 @@ describe("点名的边角", () => {
     const 市 = { id: (await raw.user.create({ data: { email: "mk", name: "mk", title: "", role: "SALES", password: "x" } })).id, role: "SALES" };
     await raw.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
     忘掉企业版范围();
-    for (const [n, amount] of [["签一五〇", 150], ["签九九", 99]] as const) await raw.contract.create({ data: { customerId: await 建(n, { salesOwnerId: 市.id, createdById: 市.id }), amount, signedAt: new Date(起点) } as never });
+    for (const [n, amount] of [["签一五〇", 150], ["签九九", 99]] as const) await raw.contract.create({ data: { customerId: await 建(n, { salesOwnerId: 市.id, creator: { create: { userId: 市.id } } }), amount, signedAt: new Date(起点) } as never });
     for (const 谁 of [总, 市]) {
       expect((await 名("", {}, 谁)).length).toBe(2);
       for (const xf of ["amount:100~200", "amount:~1", "amount:200~"]) expect(await 名(xf, {}, 谁), `${谁.role} ${xf}`).toEqual(["签一五〇", "签九九"].sort());
@@ -205,8 +211,6 @@ describe("例外很多时不报错", () => {
 
 describe("执行计划（派单稿第 14 条）", () => {
   it.each(["没有统计信息", "有统计信息"])("%s：查号码行走联系人索引，不走种类索引", async (情形) => {
-    const 句: string[] = [];
-    const 原 = prisma.$queryRawUnsafe.bind(prisma);
     await raw.customer.createMany({ data: Array.from({ length: 600 }, (_, i) => ({ id: `e${i}`, name: `客户${i}`, phone: "", salesOwnerId: 总.id })) });
     await raw.contact.createMany({ data: Array.from({ length: 1200 }, (_, i) => ({ id: `k${i}`, customerId: `e${i % 600}`, name: "联", isPrimary: i < 600 })) });
     await raw.contactMethod.createMany({ data: Array.from({ length: 1200 }, (_, i) => ({ customerId: `e${i % 600}`, contactId: `k${i}`, kind: i % 2 ? "email" : "phone", value: `v${i}`, numberKey: `n${i}` })) });
@@ -215,10 +219,9 @@ describe("执行计划（派单稿第 14 条）", () => {
       await raw.$executeRawUnsafe(`ANALYZE sqlite_schema`); // 让连接重读统计表
     };
     if (情形 === "有统计信息") await raw.$executeRawUnsafe(`ANALYZE`); else await 清统计();
-    const 盯 = vi.spyOn(prisma, "$queryRawUnsafe").mockImplementation(((sql: string, ...值: unknown[]) => { 句.push(sql); return 原(sql, ...值); }) as never);
+    句.length = 0;
     try {
       for (const 项 of ["email", "wechat", "phone"] as const) await 作为(总, () => 取编号条件(项, true));
-      盯.mockRestore();
       const 查 = 句.filter((s) => s.includes('"ContactMethod" m WHERE m."contactId"'));
       expect(查.length).toBeGreaterThanOrEqual(5); // 三项的候选 + 有候选的两项再核一遍
       for (const sql of 查) {
@@ -226,6 +229,6 @@ describe("执行计划（派单稿第 14 条）", () => {
         expect(计划, sql).toContain("SEARCH m USING INDEX ContactMethod_contactId_idx");
         expect(计划, sql).not.toContain("ContactMethod_kind_numberKey_idx");
       }
-    } finally { 盯.mockRestore(); await 清统计(); }
+    } finally { await 清统计(); }
   }, 60_000);
 });
