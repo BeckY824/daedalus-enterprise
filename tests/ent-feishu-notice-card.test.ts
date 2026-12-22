@@ -12,6 +12,8 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 设公司自定日, 公司自定日key, 是工作日, 下一天, 节假日表 } from "@/lib/enterprise/cn-workday";
+import { 北京时刻 } from "./helpers/beijing-date";
 import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
 import { calendarDay } from "@/lib/schedule-date";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -327,7 +329,7 @@ describe("点击", () => {
     const a = await 计划通知("boss", await 计划("boss")), 下 = await 计划("sales", -1);
     const 正文 = `客户「下属客户」· 电话沟通 · 到期日 ${日(-1)} · 负责人：名sales`;
     const b = await 计划通知("boss", 下, -1, { body: 正文 });
-    const 项 = await prisma.project.create({ data: { name: "项目乙", customerId: 下.customerId, ownerId: 人.sales, creatorId: 人.sales } });
+    const 项 = await prisma.project.create({ data: { name: "项目乙", customerId: 下.customerId, ownerId: 人.sales, creatorId: 人.sales, nextStepAt: new Date(T0 - 天) } });
     const c = await 通知("boss", `dueitem:overdue:next:${项.id}:${日(-1)}`);
     await 推汇总(人.boss, [a.id, b.id, c.id], { 标题: "3 条", 正文: "x", 链接: null });
     const 前 = JSON.stringify((await 点("done", a.id, [a.id], "ou_boss")).card);
@@ -353,6 +355,113 @@ describe("点击", () => {
   it("去重键只认跟进计划", () => {
     expect(解计划键(`overdue:plan:p1:${今}`)).toEqual({ 计划id: "p1", 日: 今 });
     for (const k of [`dueitem:due:next:p1:${今}`, `due-merged:${今}`, "assign:p1"]) expect(解计划键(k)).toBeNull();
+  });
+});
+
+describe("重画按现状写（两种下一步都看）", () => {
+  const 项目 = (补: Record<string, unknown> = {}) => 客("sales").then((customerId) => prisma.project.create({ data: { name: `项目${++序}`, customerId, ownerId: 人.sales, creatorId: 人.sales, nextStepAt: new Date(T0 - 天), ...补 } }));
+  const 项目通知 = (p: { id: string; name: string }, 型 = "已逾期", n = -1) => 通知("sales", `dueitem:${型 === "已逾期" ? "overdue" : "due"}:next:${p.id}:${日(n)}`, { title: `项目下一步${型}：${p.name}`, body: `旧的下一步 · 到期日 ${日(n)}` });
+  const 逾期计划 = async (主题: string) => {
+    const p = await 计划("sales", -1, { subject: 主题 });
+    return { p, a: await 计划通知("sales", p, -1, { title: `跟进计划已逾期：${主题}`, body: `客户「甲」· 电话沟通 · 到期日 ${日(-1)}` }) };
+  };
+  /** 发一条汇总（头一条是本人计划，点它的「完成」触发重画），中间按 改 动库 */
+  async function 重画(别的: { id: string }[], 改: () => Promise<unknown>) {
+    const a = await 计划通知("sales", await 计划("sales"));
+    await 推汇总(人.sales, [a.id, ...别的.map((x) => x.id)], { 标题: "汇总", 正文: "x", 链接: null });
+    await 改();
+    return JSON.stringify((await 点("done", a.id)).card);
+  }
+  it.each([
+    ["没动", {}, "项目下一步已逾期：NAME"],
+    ["改期", { nextStepAt: new Date(T0 + 5 * 天) }, `项目下一步：NAME（已改到 ${日(5)}）`],
+    ["清掉", { nextStepAt: null }, "项目下一步：NAME（下一步已清掉）"],
+    ["丢单", { result: "丢单" }, "项目下一步：NAME（项目已结束：商机丢单）"],
+    ["成交结清", { result: "成功交付" }, "项目下一步：NAME（项目已结束：交付结清）"],
+    ["异常", { result: "异常状态" }, "项目下一步：NAME（项目已标成异常）"],
+  ])("项目下一步 %s", async (哪种, data, 话) => {
+    const p = await 项目(), b = await 项目通知(p);
+    const 全 = await 重画([b], () => prisma.project.update({ where: { id: p.id }, data }));
+    expect(全).toContain(话.replace("NAME", p.name));
+    if (哪种 !== "没动") for (const 字 of ["已逾期", "旧的下一步", `到期日 ${日(-1)}`]) expect(全).not.toContain(字);
+    expect(全).not.toContain("其余");
+  });
+  it.each([
+    ["没动", "跟进计划已逾期：主题乙"], ["完成", "跟进计划：主题乙（已完成）"], ["改期", `跟进计划：主题乙（已改到 ${日(4)}）`], ["删掉", "跟进计划（这条计划已经不在了）"],
+  ])("跟进计划 %s", async (哪种, 话) => {
+    const { p, a } = await 逾期计划("主题乙"), where = { id: p.id };
+    const 全 = await 重画([a], async () => {
+      if (哪种 === "完成") await prisma.followPlan.update({ where, data: { done: true } });
+      if (哪种 === "改期") await prisma.followPlan.update({ where, data: { plannedOn: 日(4), plannedAt: new Date(T0 + 4 * 天) } });
+      if (哪种 === "删掉") await prisma.followPlan.delete({ where });
+    });
+    expect(全).toContain(话);
+    if (哪种 !== "没动") for (const 字 of ["已逾期", `到期日 ${日(-1)}`]) expect(全).not.toContain(字);
+  });
+  it("带按钮的行：完成后不再写「已逾期」", async () => {
+    const { a } = await 逾期计划("主题丙");
+    const 全 = JSON.stringify((await 点("done", a.id)).card);
+    expect(全).toContain("跟进计划：主题丙");
+    expect(全).not.toContain("已逾期");
+  });
+  it("过了北京零点再点：昨天写的「今天到期」改写成「已逾期」", async () => {
+    const p = await 项目({ nextStepAt: new Date(T0) }), b = await 项目通知(p, "今天到期", 0);
+    const 全 = await 重画([b], async () => vi.setSystemTime(北京时刻(日(1))));
+    expect(全).toContain(`项目下一步已逾期：${p.name}`);
+    expect(全).not.toContain("今天到期");
+  });
+});
+
+describe("顺延：北京零点、公司放假、调休上班", () => {
+  const 周几 = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+  const 下个周 = (n: number) => { let d = 今; while (周几(d) !== n) d = 下一天(d); return d; };
+  const 自定 = (...x: [string, "放假" | "补班"][]) => x.map(([d, 类型]) => ({ 日: d, 类型, 说明: "" }));
+  beforeEach(() => { vi.setSystemTime(T0 - 60_000); 设公司自定日([]); vi.setSystemTime(T0); }); // 进程里那份是一分钟前读的
+  afterEach(() => 设公司自定日([]));
+
+  it("库里刚录的公司放假，进程里还是旧的：下一工作日、下周一都顺过放假", async () => {
+    const 一 = 下个周(1), 二 = 下一天(一);
+    await setSetting(公司自定日key, 自定([日(1), "放假"], [一, "放假"]));
+    for (const [act, 到] of [["next", 日(2)], ["mon", 二]] as const) {
+      vi.setSystemTime(T0 - 60_000); 设公司自定日([]); vi.setSystemTime(T0);
+      const p = await 计划("sales"), a = await 计划通知("sales", p);
+      expect((await 点(act, a.id)).toast.content).toBe(`已顺延到 ${到}`);
+      expect((await 读(p.id)).plannedOn).toBe(到);
+    }
+  });
+  it("按钮写明下周一遇放假往后顺", async () => {
+    const a = await 计划通知("sales", await 计划("sales"));
+    await 推通知们([a.id]);
+    expect(发出()[0].content).toContain("顺延到下周一（放假则往后顺）");
+  });
+  it("周末补班算工作日；下周一不受它影响", () => {
+    const 五 = 下个周(5), 六 = 下一天(五), 现在 = 北京时刻(`${五} 10:00`);
+    设公司自定日(自定([六, "补班"]));
+    expect(顺延日("next", 现在)).toBe(六);
+    expect(顺延日("mon", 现在)).toBe(下个周(1));
+  });
+  it("国家放假、调休表：调休上班日接得住；下周一放假落到其后第一个工作日", () => {
+    for (const 表 of Object.values(节假日表)) {
+      for (const 班 of 表.上班) expect(顺延日("next", new Date(北京时刻(班).getTime() - 1))).toBe(班);
+      for (const [起, 止] of 表.放假) {
+        let 一 = 起;
+        while (一 < 止 && 周几(一) !== 1) 一 = 下一天(一);
+        if (周几(一) !== 1) continue;
+        const 到 = 顺延日("mon", new Date(北京时刻(一).getTime() - 1));
+        expect(到 > 止 && 是工作日(到)).toBe(true);
+        for (let d = 一; d < 到; d = 下一天(d)) expect(是工作日(d)).toBe(false);
+      }
+    }
+  });
+  it("跨北京零点：前一毫秒算前一天，整点算当天", async () => {
+    const 零 = 北京时刻(日(1)).getTime(), 一零 = 北京时刻(下个周(1)).getTime();
+    expect([顺延日("next", new Date(零 - 1)), 顺延日("next", new Date(零))]).toEqual([日(1), 日(2)]);
+    expect([顺延日("mon", new Date(一零 - 1)), 顺延日("mon", new Date(一零))]).toEqual([下个周(1), calendarDay(new Date(一零 + 7 * 天))]);
+    for (const [刻, 到] of [[零 - 1, 日(1)], [零, 日(2)]] as const) {
+      vi.setSystemTime(刻);
+      const a = await 计划通知("sales", await 计划("sales"));
+      expect((await 处理通知卡点击(点击("next", a.id), { 现在: () => 刻 })).toast.content).toBe(`已顺延到 ${到}`);
+    }
   });
 });
 

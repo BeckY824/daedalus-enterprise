@@ -13,7 +13,7 @@ import { calendarDay, calendarDaysBetween } from "@/lib/schedule-date";
 import { 版本冲突 } from "@/lib/edit-version";
 import { businessDayjs } from "@/lib/business-clock";
 import { 以谁的身份 } from "./visibility";
-import { 下一天 } from "./cn-workday";
+import { 下一天, 是工作日, 刷新公司自定日 } from "./cn-workday";
 import { 第几个工作日 } from "./objection-remind";
 import { 完整链接 } from "./feishu-push";
 import { 解计划键, 读计划们, 归他, 计划日, 提醒按钮对他开着, 重画通知卡, 按钮动作们, 不在了话, 不归你话, type 按钮动作, type 计划行 } from "./feishu-notice-card";
@@ -42,13 +42,13 @@ function 读点击(事件: Record<string, unknown>): { openId: string; act: 按�
   return { openId, act, n, ns: Array.isArray(值.ns) ? 值.ns.map(号).filter(Boolean) : [] };
 }
 
-/** 顺延到哪天（按点击那一刻的北京日）：下一个工作日（认法定节假日和调休）/ 下周一 */
+/** 顺延到哪天（按点击那一刻的北京日）：下一个工作日 / 下周一，下周一放假就往后顺到第一个工作日。认法定节假日、调休和公司自定日，调用前先 await 刷新公司自定日() */
 export function 顺延日(act: "next" | "mon", 现在: Date): string {
   const 今 = calendarDay(现在);
   if (act === "next") return 第几个工作日(今, 1);
   let d = 下一天(今);
   while (new Date(`${d}T00:00:00Z`).getUTCDay() !== 1) d = 下一天(d);
-  return d;
+  return 是工作日(d) ? d : 第几个工作日(d, 1);
 }
 
 /** 换日子、钟点和「有没有钟点」原样。老数据没记有没有钟点的：北京 00:00 当只有日期 */
@@ -78,6 +78,7 @@ async function 办(我: SessionUser, 键: { 计划id: string; 日: string }, act
     const r = await completePlan(p.id, act === "done");
     return r.ok ? 吐("success", act === "done" ? "已完成" : "已撤销，改回未完成") : 吐("warning", r.error);
   }
+  await 刷新公司自定日();
   const 新日 = 顺延日(act, 现在);
   const r = await savePlan({ id: p.id, customerId: p.customerId, subject: p.subject, method: p.method, 版本: p.updatedAt.toISOString(), ...换日(p, 新日) });
   if (r.ok) return 吐("success", `已顺延到 ${新日}`);
