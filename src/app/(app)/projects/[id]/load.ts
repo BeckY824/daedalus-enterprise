@@ -49,7 +49,7 @@ import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; im
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
-import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
+import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
 import { 露沟通判, 原负责人回避, 回避豁免, 回避下靠创建人豁免, 项目回避人含老数据 } from "@/lib/project/pool-owner";
 import { 字典of, 同名们, 是交付 } from "@/lib/project/stage-dict";
@@ -85,7 +85,7 @@ import type { 项目画像 } from "./ProjectExtras";
 import { 取项目补画像记录们 } from "@/lib/project/profile-receipts";
 import type { 项目详情, 项目卡点, 放回方式, 项目详情Props } from "./ProjectDetail";
 import { 去空, 有值 } from "@/lib/empty-value";
-import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
+import { 客户页项目地址, 带通知参数, type 通知参数 } from "@/lib/project/customer-detail-href";
 import { 页面看得到的客户 } from "@/lib/project/visible-customers";
 import { 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 能动定时 } from "@/lib/enterprise/scheduled-assign";
@@ -215,11 +215,11 @@ export async function 项目页去向(me: SessionUser, id: string): Promise<{ �
  * 客户页带着 ?project= 来（T-0759）：这个项目是这位客户的、项目页也留得住（同 项目页去向，不会再跳回来）= 项目页地址；别的 null。
  * 只管两种：客户在别线公海、项目不在公海（项目照给）；客户不在公海、项目在别线公海（只给名）
  */
-export async function 只给名项目去(me: SessionUser, customerId: string, projectId: string | null | undefined): Promise<string | null> {
+export async function 只给名项目去(me: SessionUser, customerId: string, projectId: string | null | undefined, 参: 通知参数 = {}): Promise<string | null> {
   if (typeof projectId !== "string" || !projectId || !(await 公海按线开着())) return null;
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { id: true, customerId: true, pooledAt: true } });
   if (!p || p.customerId !== customerId || !(await 停项目页(me, p))) return null;
-  return (await 项目页去向(me, projectId)).种 === "留" ? `/projects/${encodeURIComponent(projectId)}` : null;
+  return (await 项目页去向(me, projectId)).种 === "留" ? 带通知参数(`/projects/${encodeURIComponent(projectId)}`, 参) : null;
 }
 
 /** 别线公海里该停在项目页、不去客户页的：项目不在公海而客户在别线公海；或项目自己在别线公海而客户不在（客户也在的照旧去客户只读页） */
@@ -299,7 +299,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const p = await prisma.project.findUnique({
     where: { id },
     include: {
-      customer: { select: { id: true, name: true, shortName: true, customerNo: true, school: true, lastFollowAt: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, channelId: true, channel: { select: { name: true } } } },
+      customer: { select: { id: true, name: true, shortName: true, customerNo: true, school: true, lastFollowAt: true, salesOwnerId: true, channelOwnerId: true, poolInvalidAt: true, pool: { select: { customerId: true } }, channelId: true, channel: { select: { name: true } } } },
       channel: { select: { name: true } },
       contact: { select: { id: true, name: true, position: true } },
       exceptionCategory: { select: { name: true } },
@@ -326,9 +326,9 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 放回人0 = 企业版() && p.pooledAt ? await 项目回避人含老数据(prisma, p) : null;
   const 创建只读 = 企业版() && 创建人只读看(me, { ...p, 已加入 }, org, await 回避下靠创建人豁免(me, { pooledAt: p.pooledAt, creatorId: p.creatorId }, 放回人0));
   const 能改 = !创建只读 && 能管项目(me, p, org);
-  const 能转 = !创建只读 && 能转让项目(me, p, org);
+  const 有权转 = !创建只读 && 能转让项目(me, p, org), 客户拦 = 有权转 && !p.pooledAt ? 客户在公海项目不能转话(p.customer) : null, 能转 = 有权转 && !客户拦; // 客户拦：客户在公海，转给谁都被拒，灰着写服务端那句（T-0762）
   // 1213A：转让入口摆着的人（能管公海：销管、总管理）里转不了的（负责人是他的虚线下属 / 不在他管的线里）：按钮灰着、悬停说为什么，不等点了才报错（服务端 能转让项目 同一个判定照拦）
-  const 转让不给 = !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
+  const 转让不给 = 客户拦 ? 客户拦 : !创建只读 && !能转 && !p.pooledAt && !p.awaitAssignAt && !!org && 能管公海(me, org) ? 转让为什么不给(me, p.ownerId, org) : null;
   // 公海里同事客户的项目：只给项目本身，客户、联系人、沟通内容领了再看（lib/project/db.ts 露客户）
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);

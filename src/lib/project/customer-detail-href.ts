@@ -1,3 +1,5 @@
+import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+
 /**
  * 客户详情合并（11-12 第 2 批）：项目住在客户详情的项目区里，一个项目的地址 = 客户详情 + ?project=<项目 id>。
  * 看板、列表里点项目名直接生成这个地址；老的 /projects/<id> 链接由项目详情页跳过来兜底
@@ -35,4 +37,12 @@ export function 带录音确认参数(到: string, 号: string | null | undefine
   const [主, 井] = i < 0 ? [到, ""] : [到.slice(0, i), 到.slice(i)];
   if (主.split(/[?&]/).slice(1).some((x) => x.startsWith(`${录音确认参数}=`))) return 到;
   return `${主}${主.includes("?") ? "&" : "?"}${录音确认参数}=${号}${井}`;
+}
+
+/** 页面拿到的地址参数里，转页要跟着带的两样 */
+export type 通知参数 = { [k in typeof 放弃参数 | typeof 录音确认参数]?: string | string[] };
+/** 项目页、客户页互相转的时候：只带 giveup=1、录音通知的 crec=<编号>，别的照丢（企业版才有这两种通知） */
+export function 带通知参数(到: string, 参: 通知参数): string {
+  const 号 = 参[录音确认参数];
+  return 带录音确认参数(参[放弃参数] === "1" ? 带放弃参数(到) : 到, typeof 号 === "string" ? 号 : null);
 }

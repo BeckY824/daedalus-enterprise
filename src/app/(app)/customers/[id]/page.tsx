@@ -108,7 +108,7 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ focus?: string; project?: string; merged?: string }>;
+  searchParams: Promise<{ focus?: string; project?: string; merged?: string; giveup?: string; crec?: string }>;
 }) {
   // 企业版只用项目（P14）：时间线走下面的「沟通记录」，老时间线那 51 条不取。和登录态一起读（互不依赖）
   const [me, { id }, sp, 只项目] = await Promise.all([requireUser(), params, searchParams, 企业版只用项目()]);
@@ -168,7 +168,7 @@ export default async function CustomerDetailPage({
   // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
   const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
   // 公海按业务线开着：别线公海客户整页只读，只给客户名和我写的沟通；?project= 该停项目页的转过去（P-公海-21，T-0759）。放在其余取数之前
-  const 别线页 = 企业版() ? await 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp.project : undefined) : null;
+  const 别线页 = 企业版() ? await 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp : {}) : null;
   if (别线页) return 别线页;
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {

@@ -70,7 +70,7 @@ import { 记沟通编号 } from "./followup-meta";
 import { 下一步文字上限 } from "./project-fields";
 import { 改项目节点 } from "./node-write";
 import { 待判定结清提醒 } from "./commission-offline";
-import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 无效客户项目不能转提示, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
+import { 公海规则, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示, 客户在公海项目不能转话, 客户在公海不能改回话 } from "@/lib/enterprise/pool-rules";
 import { 单项目客户跟进公海, 单项目客户跟着领, 领项目连带超上限 } from "@/lib/enterprise/pool-link";
 import { 交接中的客户 } from "@/lib/enterprise/handover-db";
 import { 字段权限of, 改不了的话, 项目列字段 } from "@/lib/enterprise/field-perm";
@@ -914,8 +914,8 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
       // 标了无效的先拦、话说准（M-权限-03、X-42，同 领取项目 / 分配公海项目 的「c.pool && c.poolInvalidAt」）：
       // 不随 领项目带走单项目客户 开关放行，能管公海的人也不能经改项目把无效客户的项目分出去
       const 客 = 企业版() ? await 看全部(() => tx.customer.findUnique({ where: { id: p.customerId }, select: { poolInvalidAt: true, pool: { select: { customerId: true } } } })) : null;
-      if (客?.pool && 客.poolInvalidAt) return { ok: false as const, error: 无效客户项目不能转提示 };
-      if (拦客户公海里的项目(!!客?.pool)) return { ok: false as const, error: 客户在公海项目不单领提示 };
+      const 客户拦 = 客户在公海项目不能转话(客);
+      if (客户拦) return { ok: false as const, error: 客户拦 };
       // 公海里的项目改负责人 = 公海分配：销管、条线总管理只能分本业务线的（P-公海-07；能转让项目 按负责人判线，公海里负责人清空了判不出）
       if (p.pooledAt) {
         const 别线 = await 公海按线拦(tx, me, org, { 项目: [p.id] }, "分配");

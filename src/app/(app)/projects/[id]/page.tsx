@@ -12,8 +12,8 @@ import PoolLineReadonly from "../../customers/[id]/PoolLineReadonly";
 import MergeHost from "../../customers/[id]/MergeHost";
 import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情, 项目页去向 } from "./load";
-import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "@/lib/project/customer-detail-href";
-import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 客户页项目地址, 带通知参数 } from "@/lib/project/customer-detail-href";
+import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { GiveUpGone } from "./GiveUpBanner";
 import { AI卡钮of } from "./ai-card-slot";
 import { 冷三选一卡口 } from "../cold-choice-slot";
@@ -32,8 +32,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   // 从通知点「放弃（豁免）」来的（?giveup=1，11-21）：跳客户页时带过去；这条已经进不去了，说一句为什么，不落 404
   const 放弃来 = 企业版() && sp[放弃参数] === "1";
   // 跳客户页时跟着带过去的只有两样：giveup=1、录音通知的 crec=<编号>（客户页沟通卡认出来直接开确认框）；别的参数照丢
-  const 录音号 = typeof sp[录音确认参数] === "string" ? (sp[录音确认参数] as string) : undefined;
-  const 带上 = (到: string) => 带录音确认参数(放弃来 ? 带放弃参数(到) : 到, 录音号);
+  const 带上 = (到: string) => 带通知参数(到, sp);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
   if (去.种 === "无") {
