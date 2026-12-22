@@ -194,15 +194,17 @@ async function 搜到并入的(客户条件: Prisma.CustomerWhereInput, 已有: 
  * 号码型名字在公海里照样打码；顺序按浏览器给的（最近在前）。
  */
 export async function 最近客户(ids: string[]): Promise<搜到的一条[]> {
-  await requireUser();
+  const me = await requireUser();
   if (!企业版() || !Array.isArray(ids)) return [];
   const 取 = [...new Set(ids.slice(0, 50).filter((x): x is string => typeof x === "string" && x.length > 0 && x.length < 64))].slice(0, 20);
   if (!取.length) return [];
   const 行们 = await 分段查(取, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, school: true } }));
   const 公海 = await 在公海的客户们(行们.map((c) => c.id));
+  // 别线公海客户只给名，附注不出（同上面搜索结果，P-公海-21）
+  const 别线 = await 别线公海客户们(me, [...公海], 公海);
   const 表 = new Map(行们.map((c) => [c.id, c]));
   return 取.flatMap((id) => {
     const c = 表.get(id);
-    return c ? [{ id, name: 公海名打码(客户显名(c), 公海.has(id)), 附注: c.school || null, 去: `/customers/${id}` }] : [];
+    return c ? [{ id, name: 公海名打码(客户显名(c), 公海.has(id)), 附注: 别线.has(id) ? null : c.school || null, 去: `/customers/${id}` }] : [];
   }).slice(0, 5);
 }

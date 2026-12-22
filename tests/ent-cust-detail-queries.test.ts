@@ -21,7 +21,7 @@ vi.mock("@/generated/prisma", async (原) => {
     }
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
-      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
       // 量的时候每个客户端都要等日志齐（tests/query-log.ts 都等齐）；断开的不再算
       记.们.add(this as never);
     }
@@ -42,13 +42,15 @@ vi.mock("react", async (原) => {
 
 const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null },
+  /** 页面取登录人时顺带跑一下（验「多发一句会不会数进去」用），平时不设 */
+  顺带: undefined as undefined | (() => Promise<unknown>),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("next/navigation", () => ({
   notFound: () => { throw new Error("NOT_FOUND"); },
   redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); },
 }));
-vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => { await mocks.顺带?.(); return mocks.user; }, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
@@ -62,7 +64,7 @@ vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => nul
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
-import { 都等齐 } from "./query-log";
+import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 兜底毫秒 } from "@/lib/capability-store";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
@@ -204,6 +206,19 @@ describe("客户详情一次打开的查询条数", () => {
       writeFileSync(process.env.CUST_DETAIL_QUERY_DUMP, `共 ${句.length} 条\n\n${[...表.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}\t${k}`).join("\n")}\n\n顺序：\n${句.map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 160)).join("\n")}\n`);
     }
     expect(句.length).toBeLessThanOrEqual(客户详情查询上限);
+  });
+
+  it("连接池自己发的探测（整句 SELECT 1）不算条数；真的多查一句（哪怕也是 SELECT 1 开头）照样多一条", async () => {
+    await 量();
+    const 基 = (await 量()).length;
+    const 带上 = async (sql: string) => {
+      mocks.顺带 = () => prisma.$queryRawUnsafe(sql);
+      try { return (await 量()).length; } finally { mocks.顺带 = undefined; }
+    };
+    expect(await 带上("SELECT 1")).toBe(基);
+    expect(await 带上('SELECT 1 FROM "Customer" LIMIT 1')).toBe(基 + 1);
+    expect(await 带上('SELECT id FROM "Customer" LIMIT 1')).toBe(基 + 1);
+    expect(基).toBeLessThanOrEqual(客户详情查询上限);
   });
 
   /*
