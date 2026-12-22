@@ -34,8 +34,8 @@ export const 按扩展认 = (名: string): string => {
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
 
-/** 最近一次改金额：谁、从多少改到多少、原因（读操作记录，见 invoice-change.ts） */
-export type 改金额记 = { 人: string; 原因: string; 前: { amount: number | null; currency: string }; 后: { amount: number | null; currency: string } };
+/** 最近一次改金额：谁、从多少改到多少、原因（读操作记录，见 invoice-change.ts）；整张 = 那次也改了整张票金额，只给能写发票的人 */
+export type 改金额记 = { 人: string; 原因: string; 前: { amount: number | null; currency: string }; 后: { amount: number | null; currency: string }; 整张?: { 前: number | null; 后: number | null } };
 export type 发票卡条 = {
   id: string; amount: number | null; currency: string; invoiceDate: string | null; 登记人: string | null; 附件数: number;
   已作废: boolean; 作废人: string | null; 作废原因: string | null; 作废时刻: string | null;
@@ -87,6 +87,14 @@ export function 发票排序<T extends { id: string; invoiceDate: string | null;
 }
 
 export const 发票金额字 = (i: { amount: number | null; currency: string }): string => (i.amount == null ? "—" : 金额(i.amount, i.currency));
+/** 从多少改到多少：只写变了的；含多个订单的票分开写「本订单金额」「整张票金额」 */
+export function 改金额字(记: Pick<改金额记, "前" | "后" | "整张">, 多单: boolean): string {
+  const 本变 = 记.前.amount !== 记.后.amount || 记.前.currency !== 记.后.currency;
+  return [
+    ...(本变 || !记.整张 ? [`${多单 || 记.整张 ? "本订单金额 " : ""}${发票金额字(记.前)} → ${发票金额字(记.后)}`] : []),
+    ...(记.整张 ? [`整张票金额 ${发票金额字({ amount: 记.整张.前, currency: 记.前.currency })} → ${发票金额字({ amount: 记.整张.后, currency: 记.后.currency })}`] : []),
+  ].join("，");
+}
 export const 开票日字 = (iso: string | null): string => (iso ? iso.slice(0, 10) : "—");
 
 /** 合计分行（有效发票按币种加，最多两位小数；作废、没金额的不进） */

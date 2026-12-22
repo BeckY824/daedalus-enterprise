@@ -261,7 +261,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
 }
 
-/** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额或币种变了要带 amountReason（T-0751），prevAmount / prevCurrency = 打开表单时看到的旧金额 */
+/** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额、币种或整张票金额变了要带 amountReason（T-0751），prevAmount / prevCurrency / prevInvoiceTotal = 打开表单时看到的旧金额 */
 export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
@@ -300,10 +300,10 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
       if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
       号列 = 号;
     }
-    const 改额 = 判改金额(i, 好, x, 口径.发票录金额);
+    const 改额 = 判改金额(i, 好, 号列, x, 口径.发票录金额);
     if (改额.error !== undefined) return 拒(改额.error);
     await tx.entProjectInvoice.update({ where: { id: i.id }, data: { amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号列 } });
-    await 记日志(tx, me, "invoice-update", p, 改额.摘要 ?? "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null }, ...(改额.原因 ? { 原因: 改额.原因 } : {}) });
+    await 记日志(tx, me, "invoice-update", p, 改额.摘要 ?? "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null }, ...改额.留痕 });
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };

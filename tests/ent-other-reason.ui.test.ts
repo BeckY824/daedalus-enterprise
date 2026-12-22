@@ -189,3 +189,90 @@ it.each([1280, 390])("发票卡 %ipx：露最近一次改金额的原因、谁�
     await 截(page, `why-${w}.png`);
   } finally { await page.close(); }
 });
+
+it("改发票金额存成功就关表单；接着再改，带的是刚存的金额、不带上次的原因（T-0751 审后）", async () => {
+  const { page, errors } = await open(1280, "inv", { 数据: 发票卡() });
+  try {
+    await page.getByTestId("invoice-edit").first().click();
+    const 表 = page.getByTestId("invoice-form");
+    await 表.getByLabel("发票金额").fill("500");
+    await 表.getByRole("radio", { name: "金额录错了" }).click();
+    await 表.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 表.waitFor({ state: "detached" });
+    // 真页面这时由 router.refresh 带来新数据
+    expect(await page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
+    await page.evaluate((p) => (window as unknown as W).__render("inv", p), { 数据: { ...发票卡(), 发票们: [票("i1", { amount: 500 })] } });
+    await page.getByTestId("invoice-edit").first().click();
+    expect(await 表.getByRole("radiogroup").count()).toBe(0);
+    await 表.getByLabel("发票号码").fill("NEW-2");
+    await 表.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 表.waitFor({ state: "detached" });
+    const 改们 = (await 调用(page)).filter((c) => c[0] === "改");
+    expect(改们).toHaveLength(2);
+    expect(改们[1][2]).toMatchObject({ amount: 500, prevAmount: 500, invoiceNo: "NEW-2" });
+    expect(改们[1][2]).not.toHaveProperty("amountReason");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("改发票没存成：表单留着、填的还在；整张票金额被别人改过也会刷新（T-0751 审后）", async () => {
+  const { page } = await open(1280, "inv", { 数据: 发票卡() });
+  try {
+    const 话 = "这张发票的整张票金额刚被别人改过，没有保存；请点「取消」看最新金额，再重新改";
+    await page.evaluate((e) => { (window as unknown as W).__回 = { 改: { ok: false, error: e } }; }, 话);
+    await page.getByTestId("invoice-edit").first().click();
+    const 表 = page.getByTestId("invoice-form");
+    await 表.getByLabel("发票号码").fill("NEW-3");
+    await 表.getByRole("button", { name: /^保\s*存$/ }).click();
+    await 表.getByText(话).first().waitFor();
+    expect(await 表.getByLabel("发票号码").inputValue()).toBe("NEW-3");
+    expect(await page.evaluate(() => (window as unknown as { __刷新?: number }).__刷新)).toBe(1);
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("只改整张票金额 %ipx：同样出原因、写明是整张票金额；和本订单金额分得清；改回去收起；提交带旧的整张金额（T-0751 审后）", async (w) => {
+  const { page, errors } = await open(w, "inv", { 数据: { ...发票卡(), 发票们: [票("i1", { 含订单数: 3, 整张票金额: 3000 })] } });
+  try {
+    await page.getByTestId("invoice-edit").first().click();
+    const 表 = page.getByTestId("invoice-form");
+    const 存键 = 表.getByRole("button", { name: /^保\s*存$/ });
+    const 块 = (名: string) => 表.getByRole("radiogroup", { name: 名, exact: true });
+    expect(await 表.getByRole("radiogroup").count()).toBe(0);
+    await 表.getByLabel("整张票金额", { exact: true }).fill("3500");
+    await 块("改整张票金额的原因").waitFor();
+    expect(await 存键.isDisabled()).toBe(true);
+    expect(await page.getByTestId("invoice-missing").innerText()).toContain("改整张票金额的原因要选");
+    await 表.getByLabel("发票金额").fill("500");
+    await 块("改本订单金额和整张票金额的原因").waitFor();
+    await 表.getByLabel("整张票金额", { exact: true }).fill("3000");
+    await 块("改本订单金额的原因").waitFor();
+    await 表.getByLabel("发票金额").fill("400");
+    await 表.getByRole("radiogroup").waitFor({ state: "detached" });
+    expect(await 存键.isDisabled()).toBe(false);
+    await 表.getByLabel("整张票金额", { exact: true }).fill("3500");
+    await 块("改整张票金额的原因").getByRole("radio", { name: "和发票票面对不上" }).click();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await 截(page, `edit-total-${w}.png`);
+    await 存键.click();
+    await 表.waitFor({ state: "detached" });
+    expect((await 调用(page)).find((c) => c[0] === "改")![2]).toMatchObject({ amount: 400, prevAmount: 400, invoiceTotal: 3500, prevInvoiceTotal: 3000, amountReason: "和发票票面对不上" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("发票卡 %ipx：改的是整张票金额就写整张票金额，两样都改分开写，不横滚（T-0751 审后）", async (w) => {
+  const 记 = (前: number, 后: number, 整前: number, 整后: number) => ({ 人: "测试财务乙", 原因: 长话, 前: { amount: 前, currency: "CNY" }, 后: { amount: 后, currency: "CNY" }, 整张: { 前: 整前, 后: 整后 } });
+  const 多 = { 含订单数: 3, 整张票金额: 123456789.12 };
+  const { page } = await open(w, "inv", { 数据: { ...发票卡(), 发票们: [票("i1", { ...多, 改金额: 记(400, 400, 3000, 123456789.12) }), 票("i2", { ...多, 改金额: 记(300, 400, 3000, 123456789.12) })] } });
+  try {
+    const 行 = page.getByTestId("invoice-change-why");
+    await 行.first().waitFor();
+    const 字 = await 行.allInnerTexts();
+    const 只整 = 字.find((x) => !x.includes("本订单金额"))!, 都改 = 字.find((x) => x.includes("本订单金额"))!;
+    expect(只整).toMatch(/整张票金额.*3,000.*→.*123,456,789\.12/);
+    expect(只整).not.toContain("400");
+    expect(都改).toMatch(/本订单金额.*300.*→.*400.*整张票金额.*3,000.*→.*123,456,789\.12/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await 截(page, `why-total-${w}.png`);
+  } finally { await page.close(); }
+});
