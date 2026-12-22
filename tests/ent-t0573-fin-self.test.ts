@@ -13,6 +13,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -111,7 +112,7 @@ describe("T-0722 补：真入口、管理员、不该能的人、开关关着", 
   });
   it("走页面的两个 Action：财务给自己名下停在首款到账的项目记首款、再确认，都成功，节点不动", async () => {
     await 开推进(); await 归(财务);
-    const 记 = await 以(财务, () => 记回款(项目id, { paidAt: new Date(T0).toISOString().slice(0, 10), currency: "CNY", amount: 100 }));
+    const 记 = await 以(财务, () => 记回款(项目id, { paidAt: 北京日(new Date(T0)), currency: "CNY", amount: 100 }));
     expect(记, JSON.stringify(记)).toMatchObject({ ok: true });
     const 款 = (记 as { id: string }).id;
     const 确 = await 以(财务, () => 确认回款Action(款, "cash"));
