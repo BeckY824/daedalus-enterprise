@@ -45,10 +45,15 @@ const 页 = (r: 核对表结果, 名: string): 工作表 => 好(r).表们.find((
 const 开关们 = ["finance-mgmt", "multi-contract", "payment-fx", "invoice-by-amount", "finance-proof"];
 const 拨 = async (...开: string[]) => { for (const k of 开关们) await 写能力开关(k, 开.includes(k)); };
 
+/** 时钟固定在 北京(30, 9)；北京(日, 时) = 那个月的北京某日某时，日串 = 对应的 年-月-日 */
+const 北京 = (日: number, 时 = 0) => new Date(Date.UTC(2098, 3, 日, 时 - 8));
+const 日串 = (日: number) => new Date(Date.UTC(2098, 3, 日)).toISOString().slice(0, 10);
 const 原开票财务 = [...开票列表财务];
 let 管: 人, 销售: 人, 财务: 人, 甲: string, 乙: string, 客: string;
 const 造单 = async (name: string, data: Record<string, unknown> = {}) => (await prisma.project.create({ data: { name, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, amount: 10, phase: "订单", node: "合同签订", ...data } as never })).id;
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(北京(30, 9));
   await resetDb();
   invalidateSettingsCache();
   mocks.视图 = false;
@@ -65,20 +70,20 @@ beforeEach(async () => {
   乙 = await 造单("编造订单乙", { result: "交付结清", node: "尾款结算" });
   await prisma.entCommission.create({ data: { projectId: 甲, basePrice: 700 } });
   await prisma.entProjectPayment.createMany({ data: [
-    // 北京 4 月 1 日 0 点半 = UTC 前一天：日期必须是 04-01
-    { projectId: 甲, paidAt: new Date("2098-03-31T16:30:00Z"), currency: "CNY", amount: 100.1 },
-    { projectId: 甲, paidAt: new Date("2098-04-02T04:00:00Z"), currency: "CNY", amount: 200.2, confirmedAt: new Date("2098-04-03T04:00:00Z"), confirmedById: 财务.id },
-    { projectId: 甲, paidAt: new Date("2098-04-04T04:00:00Z"), currency: "USD", amount: 5000, fxRate: 7.1234 },
+    // 北京凌晨 1 点 = UTC 前一天：导出的日期必须是北京那一天
+    { projectId: 甲, paidAt: 北京(1, 1), currency: "CNY", amount: 100.1 },
+    { projectId: 甲, paidAt: 北京(2, 12), currency: "CNY", amount: 200.2, confirmedAt: 北京(3, 12), confirmedById: 财务.id },
+    { projectId: 甲, paidAt: 北京(4, 12), currency: "USD", amount: 5000, fxRate: 7.1234 },
   ] });
   await prisma.entProjectContract.createMany({ data: [
-    { projectId: 甲, contractNo: "=HT-1", kind: "主合同", amount: 1000, currency: "CNY", createdAt: new Date("2098-01-01T00:00:00Z") },
-    { projectId: 甲, contractNo: null, kind: "补充协议", amount: -200, currency: "CNY", createdAt: new Date("2098-01-02T00:00:00Z") },
-    { projectId: 甲, contractNo: "HT-3", kind: "补充协议", amount: 50, currency: "USD", createdAt: new Date("2098-01-03T00:00:00Z") },
-    { projectId: 甲, contractNo: "HT-4", kind: "主合同", amount: 9999, currency: "CNY", status: "作废", createdAt: new Date("2098-01-04T00:00:00Z") },
+    { projectId: 甲, contractNo: "=HT-1", kind: "主合同", amount: 1000, currency: "CNY", createdAt: 北京(1) },
+    { projectId: 甲, contractNo: null, kind: "补充协议", amount: -200, currency: "CNY", createdAt: 北京(2) },
+    { projectId: 甲, contractNo: "HT-3", kind: "补充协议", amount: 50, currency: "USD", createdAt: 北京(3) },
+    { projectId: 甲, contractNo: "HT-4", kind: "主合同", amount: 9999, currency: "CNY", status: "作废", createdAt: 北京(4) },
   ] });
   await prisma.entProjectInvoice.createMany({ data: [
-    { projectId: 甲, amount: 400, currency: "CNY", invoiceNo: "12345678901234567890", invoiceDate: new Date("2098-05-31T16:00:00Z"), createdAt: new Date("2098-05-01T00:00:00Z") },
-    { projectId: 甲, amount: 77, currency: "CNY", invoiceNo: "9", voidedAt: new Date("2098-06-02T00:00:00Z"), voidReason: "编造", createdAt: new Date("2098-05-02T00:00:00Z") },
+    { projectId: 甲, amount: 400, currency: "CNY", invoiceNo: "12345678901234567890", invoiceDate: 北京(20), createdAt: 北京(5) },
+    { projectId: 甲, amount: 77, currency: "CNY", invoiceNo: "9", voidedAt: 北京(21), voidReason: "编造", createdAt: 北京(6) },
   ] });
   await 造单("编造公海单", { pooledAt: new Date() });
   await 造单("编造已删单", { deletedAt: new Date() });
@@ -89,7 +94,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(async () => { await 拨(); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(async () => { await 拨(); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); vi.useRealTimers(); });
 
 describe("核对表导出 · 谁能导", () => {
   it("系统管理员、名单里的财务能导；其余角色一律拒，不带任何数，也不记日志", async () => {
@@ -133,10 +138,12 @@ describe("核对表导出 · 数", () => {
     expect(a["其他币种回款合计"]).toMatch(/^USD .*5,000$/);
     for (const k of ["合同金额", "合同币种", "居间费", "可开票金额", "结算金额", "结算底价", "回款合计", "已开票金额"]) expect(b[k], k).toBeNull();
     const 回 = 行们(页(r, "回款明细"));
-    expect(回.map((x) => [x.回款日期, x.回款金额, x.回款币种, x.汇率, x.财务确认])).toEqual([["2098-04-01", 100.1, "CNY", null, null], ["2098-04-02", 200.2, "CNY", null, null], ["2098-04-04", 5000, "USD", null, null]]);
+    expect(回.map((x) => [x.回款日期, x.回款金额, x.回款币种, x.汇率, x.财务确认])).toEqual([[日串(1), 100.1, "CNY", null, null], [日串(2), 200.2, "CNY", null, null], [日串(4), 5000, "USD", null, null]]);
     expect(回.every((x) => x[订单编号头] === 甲)).toBe(true);
     for (const n of ["发票明细", "合同明细"]) { expect(页(r, n).行).toEqual([]); expect(页(r, n).表头.length).toBeGreaterThan(5); }
     const 说 = JSON.stringify(页(r, "说明").行);
+    expect(好(r).文件名).toBe(`财务核对表-${日串(30).replace(/-/g, "")}-0900.xlsx`);
+    expect(说).toContain(`北京时间 ${日串(30)} 09:00`);
     for (const w of ["合同明细", "发票明细", "汇率"]) expect(说).toContain(`["${w}"`);
   });
 
@@ -153,7 +160,7 @@ describe("核对表导出 · 数", () => {
     const [款, 票, 合] = await 以(管, () => Promise.all([列回款(甲), 列发票(管, 甲), 列合同(管, 甲)]));
     if (!票.ok || !合.ok) throw new Error("应该放行");
     expect(行们(页(r, "回款明细")).map((x) => [x[编号头], x.回款金额, x.回款币种, x.汇率, x.财务确认])).toEqual(款.map((x) => [x.id, x.amount, x.currency, x.fxRate, x.confirmedAt ? "已确认" : "未确认"]));
-    expect(行们(页(r, "发票明细")).map((x) => [x[编号头], x.发票号码, x.开票日期, x.发票金额, x.状态])).toEqual([[票.发票们[0].id, "12345678901234567890", "2098-06-01", 400, "有效"], [票.发票们[1].id, "9", null, 77, "作废"]]);
+    expect(行们(页(r, "发票明细")).map((x) => [x[编号头], x.发票号码, x.开票日期, x.发票金额, x.状态])).toEqual([[票.发票们[0].id, "12345678901234567890", 日串(20), 400, "有效"], [票.发票们[1].id, "9", null, 77, "作废"]]);
     expect(行们(页(r, "合同明细")).map((x) => [x[编号头], x.合同号, x.合同类型, x.合同金额, x.合同币种, x.状态])).toEqual(合.合同们.map((x) => [x.id, x.contractNo, x.kind, x.amount, x.currency, x.status]));
     expect(合.合同们.length).toBe(4);
   });

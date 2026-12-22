@@ -24,7 +24,7 @@ import { 读算法包 } from "./fee-algo";
 import { 已成交条件, 开票行们of, 开票行选, 没权限话, 能用开票列表 } from "./invoice-list";
 import { 列回款们, 当前回款 } from "./payment-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 已开票合计们of, 发票转 } from "./proof-db";
+import { 已开票合计们of } from "./proof-db";
 import { 凭证开着 } from "./proof-switch";
 import { 隐底价开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
@@ -43,7 +43,6 @@ export async function 能导核对表(me: 谁): Promise<boolean> {
 /** 金额取到分，和页面显示的位数一致，去掉浮点尾巴 */
 const 分 = (n: number | null | undefined): number | null => (n == null || !Number.isFinite(n) ? null : Math.round(n * 100) / 100);
 const 别币字 = (们: readonly { 币种: string; 数: number }[]): string | null => 们.map((x) => `${x.币种} ${金额(x.数, x.币种)}`).join("；") || null;
-const 天 = (iso: string | null): string | null => (iso ? beijingDay(new Date(iso)) : null);
 const 让一下 = () => new Promise<void>((r) => setImmediate(r));
 
 type 行 = Record<string, 格值>;
@@ -63,10 +62,8 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
   const 主: 行[] = [], 回: 行[] = [], 票: 行[] = [], 合: 行[] = [];
   for (const 段 of 分片(ids)) {
     await 看全部(async () => {
-      const 源们 = await 分段查(段, (s) => 按主键取没删的(() => prisma.project.findMany({
-        where: { id: { in: s } },
-        select: { ...开票行选, deletedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true },
-      })), { 保序: (p) => p.id });
+      const 选 = { ...开票行选, deletedAt: true, settleAmount: true, settleCurrency: true, settleStatus: true } as const;
+      const 源们 = await 分段查(段, (s) => 按主键取没删的(() => prisma.project.findMany({ where: { id: { in: s } }, select: 选 })), { 保序: (p) => p.id });
       const 源 = new Map(源们.map((p) => [p.id, p]));
       const { 行: 开票行 } = await 开票行们of(me, org, 源们, await 读算法包(源们.map((p) => p.id)), 现在);
       const 有 = 开票行.map((r) => r.id);
@@ -100,14 +97,11 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
           [编号头]: r.id,
         });
         for (const x of 回款们.get(r.id) ?? []) 回.push({
-          ...名.get(r.id)!, 回款日期: 天(x.paidAt), 回款金额: 分(x.amount), 回款币种: x.currency,
+          ...名.get(r.id)!, 回款日期: beijingDay(new Date(x.paidAt)), 回款金额: 分(x.amount), 回款币种: x.currency,
           汇率: x.fxRate ?? null, 财务确认: 凭证 ? (x.confirmedAt ? "已确认" : "未确认") : null, [编号头]: x.id, [订单编号头]: r.id,
         });
       }
-      for (const 原 of 按单(发票行)) {
-        const x = 发票转(原, 0);
-        票.push({ ...名.get(原.projectId)!, 发票号码: x.invoiceNo, 开票日期: 天(x.invoiceDate), 发票金额: 分(x.amount), 发票币种: x.currency, 状态: x.已作废 ? "作废" : "有效", [编号头]: x.id, [订单编号头]: 原.projectId });
-      }
+      for (const x of 按单(发票行)) 票.push({ ...名.get(x.projectId)!, 发票号码: x.invoiceNo, 开票日期: x.invoiceDate && beijingDay(x.invoiceDate), 发票金额: 分(x.amount), 发票币种: x.currency, 状态: x.voidedAt ? "作废" : "有效", [编号头]: x.id, [订单编号头]: x.projectId });
       for (const x of 按单(合同行)) 合.push({ ...名.get(x.projectId)!, 合同号: x.contractNo, 合同类型: x.kind, 合同金额: 分(x.amount), 合同币种: x.currency, 状态: x.status, [编号头]: x.id, [订单编号头]: x.projectId });
     });
     await 让一下();
