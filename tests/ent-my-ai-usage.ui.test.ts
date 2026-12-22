@@ -53,3 +53,12 @@ it("一次没用过：只写「本月还没有用过 AI」；上月末用过：�
     expect(await page.getByTestId("my-ai-usage").count()).toBe(0);
   } finally { await page.close(); }
 });
+
+it("读失败：写「暂时读不出来，刷新试试」，不写 0、不写没用过", async () => {
+  const { page } = await 开页(browser, 包, { me, AI用量: "读不出" }, 390);
+  try {
+    const 字 = await page.getByTestId("my-ai-usage").innerText();
+    expect(字).toContain("暂时读不出来，刷新试试");
+    expect(字).not.toMatch(/0|还没有用过/);
+  } finally { await page.close(); }
+});

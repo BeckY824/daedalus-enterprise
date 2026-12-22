@@ -273,6 +273,9 @@ aif("feature") AS (VALUES
   ('audit-ai_use-shot'),
   ('audit-ai_use-asr'),
   ('audit-ai_use-coachSum'),
+  ('audit-ai_use-prebrief'),
+  ('audit-ai_use-reviewCard'),
+  ('audit-ai_use-why'),
   ('audit-ai_use-other')
 ),
 aud AS (

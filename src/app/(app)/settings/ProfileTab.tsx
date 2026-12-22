@@ -23,8 +23,8 @@ import { useDirtyMark } from "@/lib/settings-dirty";
  * 头像也没有上传：颜色由名字算出来（lib/utils 的 avatarColor），改名就换色，不用管理一堆图片文件。
  */
 export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, AI用量 = null }: {
-  /** 我的 AI 用量（T-0765）：null = 不是企业版，不摆 */
-  AI用量?: 我的用量 | null;
+  /** 我的 AI 用量（T-0765）：null = 不是企业版，不摆；"读不出" = 这次读失败 */
+  AI用量?: 我的用量 | "读不出" | null;
   接收档?: 接收档 | null;
   me: { name: string; title: string; email: string };
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;

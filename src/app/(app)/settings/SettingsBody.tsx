@@ -164,7 +164,8 @@ export default async function SettingsBody() {
           // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
           读回收暂停区(),
           // 我的 AI 用量（T-0765，个人资料页）：人人都有，只取真实登录人自己的
-          我的AI用量(me, new Date()),
+          // 读失败只坏这一块，不拖垮设置页
+          我的AI用量(me, new Date()).catch(() => "读不出" as const),
         ])
       : null,
   ]);
@@ -463,7 +464,7 @@ export default async function SettingsBody() {
       只个人={只个人}
       llm={llm}
       business={business}
-      aiUsage={aiUsage}
+      aiUsage={可看 ? aiUsage : [] /* 全公司合计只发给看得到「AI 接入」的人（同 isAdmin） */}
       我的AI用量={我的用量}
       用量明细={用量明细}
       机器={机器}

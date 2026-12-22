@@ -1,7 +1,7 @@
 "use server";
 
 /**
- * 历史变更弹窗「为什么？」（T-0205）：只读、不写库。
+ * 历史变更弹窗「为什么？」（T-0205）：只读、不写业务数据（AI 讲成了记一条用量日志，T-0765）。
  * 可见范围 = 历史变更弹窗同一道：客户过 看得到的客户，项目过 客户页可看项目（history-data.ts），看不到的不取。
  * 取出来的只有 id 和枚举（不取理由、备注、人名、客户名），按看的人角色裁剪 + 脱敏（why-qa-core.ts）后才交给模型；
  * 模型走仓库已有的中转站客户端，失败 / 超时退回模板句。
@@ -18,6 +18,7 @@ import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { chatTextStream } from "@/lib/llm";
 import { 在用量里 } from "@/lib/ai-call-log";
+import { recordAiUse } from "@/lib/ai-usage";
 import { 讲为什么, 讲的范围of, 裁剪脱敏, type 原始事件, type 问模型 } from "@/lib/enterprise/why-qa-core";
 import { 看得到的客户, 客户页可看项目, 状态记不记 } from "./history-data";
 
@@ -59,5 +60,7 @@ export async function 问为什么(customerId: string) {
   ];
   const 事件 = 裁剪脱敏(事件们, me.id, 范围, new Set(占位 ? [占位] : []));
   const 讲 = await 在用量里({ 功能: "ai-explain", 谁: me.id }, () => 讲为什么(事件, 范围, 走中转站, undefined, 事件们.length > 0 && 事件.length === 0));
+  // 只有模型真讲成了才记；退回模板句（没记录可讲、超时、失败）不记。摘要不带客户名和正文
+  if (讲.来源 === "AI") await recordAiUse(me, "why", "AI 历史问为什么", customerId);
   return { ok: true as const, 来源: 讲.来源, 文: 讲.文 };
 }

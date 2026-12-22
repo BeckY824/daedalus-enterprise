@@ -1,7 +1,14 @@
 import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
 
 /** 「我的 AI 用量」（T-0765）：只有自己的次数。数由服务端取好传进来，这里不请求 */
-export default function MyAiUsage({ 用量 }: { 用量: 我的用量 }) {
+export default function MyAiUsage({ 用量 }: { 用量: 我的用量 | "读不出" }) {
+  if (用量 === "读不出")
+    return (
+      <div className="receive-block" data-testid="my-ai-usage" data-set-id="profile.ai_usage">
+        <div className="receive-title">我的 AI 用量</div>
+        <div className="muted receive-note">暂时读不出来，刷新试试</div>
+      </div>
+    );
   const 近期用过 = 用量.每天.some((d) => d.次 > 0);
   return (
     <div className="receive-block" data-testid="my-ai-usage" data-set-id="profile.ai_usage">
