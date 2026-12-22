@@ -27,6 +27,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/contact-merge.ts",
   "src/lib/enterprise/customer-merge.ts",
   "src/lib/enterprise/due-notice.ts",
+  "src/lib/enterprise/feishu-notice-card.ts", // 只按已发出的提醒（跟进计划、项目下一步两种都在）重画卡片，不列计划、不判有没有下一步（T-0468）
   "src/lib/enterprise/follow-perm.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/objection-judge.ts",
