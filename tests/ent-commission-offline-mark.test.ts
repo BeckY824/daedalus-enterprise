@@ -84,7 +84,7 @@ const 写 = (ids: string[], 预计?: number, 另: string[] = [], env: Record<str
 };
 const 撤 = (哪份: string, 另: string[] = [], env: Record<string, string> = {}) => 跑(["--undo", 哪份, "--log", `${哪份}.undo`, "--backup-dir", 备份, ...另], { CONFIRM: "yes", ...env });
 const 改库 = (sql: string) => { const d = new DatabaseSync(库); d.exec(sql); d.close(); };
-const 审计 = () => { const d = 只读(库); const r = d.prepare("SELECT summary, detail FROM AuditLog ORDER BY rowid").all() as { summary: string; detail: string }[]; d.close(); return r.map((x) => ({ summary: x.summary, ...(JSON.parse(x.detail) as Record<string, string>) })); };
+const 审计 = (): ({ summary: string } & Record<string, unknown>)[] => { const d = 只读(库); const r = d.prepare("SELECT summary, detail FROM AuditLog ORDER BY rowid").all() as { summary: string; detail: string }[]; d.close(); return r.map((x) => ({ summary: x.summary, ...(JSON.parse(x.detail) as Record<string, string>) })); };
 
 describe("命令行守门", () => {
   it("缺模式 / 缺名单 / 写不带 CONFIRM / 不认识的参数 / 同时给两个模式：退出码 2，库不变", () => {
@@ -481,7 +481,7 @@ describe("撤销后报出要补固定的项目", () => {
     expect(u.stdout).toContain("以上脚本不补固定");
     // 只报不补
     const d = 只读(库);
-    expect(d.prepare("SELECT projectId, basePrice, fixedAt FROM EntCommission WHERE projectId IN ('s1','s3','t2') ORDER BY projectId").all().map((x) => ({ ...x })))
+    expect(d.prepare("SELECT projectId, basePrice, fixedAt FROM EntCommission WHERE projectId IN ('s1','s3','t2') ORDER BY projectId").all().map((x) => ({ ...(x as Record<string, unknown>) })))
       .toEqual([{ projectId: "s1", basePrice: 5, fixedAt: null }, { projectId: "t2", basePrice: null, fixedAt: null }]);
     d.close();
   });
