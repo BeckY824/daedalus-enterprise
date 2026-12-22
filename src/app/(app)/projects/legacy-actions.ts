@@ -4,7 +4,6 @@ import { requireUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -18,8 +17,7 @@ import { 发起划转, 撤回划转, 批准划转, 驳回划转, 通知审核人
 type 回 = { ok: true } | { ok: false; error: string };
 
 async function 字典() {
-  const 规则 = await 生效组织规则();
-  return 字典of(企业版(), 企业版() ? 规则.阶段.出口叫法 : null);
+  return 字典of(true, (await 生效组织规则()).阶段.出口叫法); // 不是企业版的在 legacy-transfer.ts 第一句就挡了
 }
 
 /** 签约日期（选填，年-月-日）：只在划到订单、项目上还没有时收 */

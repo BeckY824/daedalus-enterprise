@@ -323,8 +323,9 @@ describe("收口联动", () => {
     const 条 = () => raw.entNotice.count({ where: { userId: 管.id, kind: 点评进展种类 } });
     const a = await 建(); await 点评(a, 北京日(6, 10)); await 划(a, 订单一);
     expect(await 条()).toBe(0);
-    const b = await 建(); await 点评(b, new Date());
-    await 以(甲, () => 改节点(甲, b, 订单一, undefined, { 签约日期: 日串(6, 2) }));
+    const b = await 建(); await 点评(b, 北京日(6, 10));
+    vi.useFakeTimers({ toFake: ["Date"], now: 批时 }); // 改节点取当下时刻：只固定 Date
+    try { await 以(甲, () => 改节点(甲, b, 订单一, undefined, { 签约日期: 日串(6, 2) })); } finally { vi.useRealTimers(); }
     expect(await 条()).toBe(1);
   });
   it("9 / 10 清下一步、原文进留痕；必填全空跨阶段往回划都成功，留存标记不变", async () => {

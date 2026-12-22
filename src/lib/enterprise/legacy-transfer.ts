@@ -62,6 +62,9 @@ export const 话 = {
   钱定了: "这一单的提成 / 结算已经确认，不能划出订单，请找系统管理员",
 } as const;
 
+/** 只在企业版可用（不是企业版 org 也是空） */
+const 能用 = (org: 组织 | null): org is 组织 => !!org && 企业版();
+
 type 库 = Prisma.TransactionClient | typeof prisma;
 
 /** 现算：谁能审这条（申请人的审核人集合，系统管理员都能审；自己的不能审） */
@@ -145,7 +148,7 @@ const 撞待审 = (e: unknown): boolean => (e as { code?: string } | null)?.code
 export async function 发起划转(
   me: 谁 & { name?: string }, org: 组织 | null, projectId: string, 到: 位置, 理由原文: string, 字典: 阶段字典, 现在: Date, 签约日期?: unknown,
 ): Promise<申请结果> {
-  if (!企业版() || !org) return { ok: false, error: 话.没开 };
+  if (!能用(org)) return { ok: false, error: 话.没开 };
   const 理由 = (typeof 理由原文 === "string" ? 理由原文 : "").trim();
   if (!理由) return { ok: false, error: 话.没写理由 };
   if (理由.length > 理由上限) return { ok: false, error: `理由最多 ${理由上限} 个字` };
@@ -228,7 +231,7 @@ async function 清理失效申请内(字典: 阶段字典, 现在: Date, db: 库
 export type 审核结果 = { ok: true; 通知: string; 项目名: string; projectId: string; customerId: string; 从: string; 到: string; 打了提成标记: boolean; 清了提成标记: boolean } | { ok: false; error: string };
 
 async function 进审核门(me: 谁, org: 组织 | null, id: string, db: 库) {
-  if (!企业版() || !org) return { ok: false as const, error: 话.没开 };
+  if (!能用(org)) return { ok: false as const, error: 话.没开 };
   const 行 = await db.entLegacyTransfer.findUnique({ where: { id: String(id ?? "") } });
   if (!行) return { ok: false as const, error: "这条申请已经不在了，刷新看看" };
   if (行.status !== 状态.待) return { ok: false as const, error: 话.刚处理过 };
@@ -334,7 +337,7 @@ export async function 待我审的划转(me: 谁, org: 组织, 字典: 阶段字
 
 /** 项目页、客户页「划转阶段」那一格要的：不是留存项目 null（入口不出现）；能不能申请、不能的原因、当前待审核那条。调用方已判过这个人能看这个项目 */
 export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行, 字典: 阶段字典, 现在: Date) {
-  if (!企业版() || !org || !p.legacyAt) return null;
+  if (!能用(org) || !p.legacyAt) return null;
   const 行 = await prisma.entLegacyTransfer.findFirst({ where: { projectId: p.id, status: 状态.待 } });
   const 待 = 行 && !失效原因(行, p, 字典) ? 行 : null;
   // 到阶段按「还在原阶段」问：划出订单那条拦要看选到哪，另用 不能划出订单 给界面
