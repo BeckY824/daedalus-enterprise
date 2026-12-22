@@ -7,18 +7,18 @@ import { 默认币种 } from "@/lib/currency";
 import { 看全部 } from "@/lib/team-scope";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 提成公式键, type 提成卡, type 结算口径 } from "./commission";
-import { 公式引用, 算公式, 规整存的公式, 规整按人公式, 读公式快照, type 公式取值, type 公式结果, type 公式费用项, type 存的公式, type 按人公式, type 钱值 } from "./commission-formula";
+import { 公式引用, 项的费用Id, 算公式, 规整存的公式, 规整按人公式, 读公式快照, type 公式取值, type 公式结果, type 公式费用项, type 存的公式, type 按人公式, type 钱值 } from "./commission-formula";
 import { 公式白话 } from "./commission-formula-words";
 import { 合计合同, 别币种们, type 合同行 } from "./contracts";
 import { 合同金额们of } from "./contracts-db";
 import { 其他费用迁出标记键, 带自定义费用, 读算法包, 读费用字段们 } from "./fee-algo";
-import { 我看得到的费用字段ids } from "./fee-values";
+import { 全部费用看得到, 我看得到的费用字段ids } from "./fee-values";
 import { 可开票金额 } from "./invoice-amount";
 import { 费用口径of } from "./invoiced-state";
 import { 订单展示金额, 订单金额列of } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 公式没固定找谁话, 公式补上就固定话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
+import { 公式没固定找谁话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
 import { 谁能配比例 } from "./commission-rate-words";
 
 type 设置库 = Pick<Prisma.TransactionClient, "setting">;
@@ -112,11 +112,9 @@ export async function 按公式算(db: 公式库, f: 存的公式 | "坏" | null
   return { ...算公式(f, 取值), ...(缺费.length ? { 缺费 } : {}) };
 }
 
-/** 自动补固定等着填的费用。可见 = 看的人看得到的自定义费用项，看不到的不点名；不给 = 都能看 */
-export function 费用没填话(缺: readonly 缺费项[], 可见?: ReadonlySet<string>): string {
-  const 看得到 = 缺.filter((v) => !v.字段Id || !可见 || 可见.has(v.字段Id)).map((v) => v.名);
-  return `${[...看得到, ...(看得到.length < 缺.length ? [看得到.length ? "别的费用项" : "提成公式里有费用项"] : [])].join("、")}没填，填上才自动固定提成，没有就填 0`;
-}
+const 看得到的费用名 = (缺: readonly 缺费项[], 可见: ReadonlySet<string>): string[] => 缺.filter((v) => !v.字段Id || 可见.has(v.字段Id)).map((v) => v.名);
+/** 自动补固定等着填的费用。每一项都点名，只给看得到全部费用的人；别人走 看不全的人听到 */
+export const 费用没填话 = (缺: readonly 缺费项[]): string => `${缺.map((v) => v.名).join("、")}没填，填上才自动固定提成，没有就填 0`;
 
 /** 没固定时说的话：缺的补上（底价、汇率、合同、费用、可开票金额，或公式重新配好）都会自动固定；只有没结算金额要撤销重来。原话没说会自动的补一句 */
 export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>): string {
@@ -133,6 +131,22 @@ export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: s
   return 算 ? (算.ok ? (算.缺费 ? 费用没填话(算.缺费) : 公式补齐了话) : 公式没固定话(算)) : undefined;
 }
 
+/**
+ * 没藏底价、但不一定看得到全部费用的人（组员、负责人、销售管理，和有费用看不到的财务）听到的两句（T-0836）：
+ * 把他看不到的费用从公式里拿掉再算一遍，只照这一遍说——公式里有没有他看不到的、那项填没填、币种对不对，话都一字不差。
+ * 可开票金额里「有几项币种不同」会把看不到的数进去，这里也不提
+ */
+async function 看不全的人听到(db: 公式库, f: 存的公式, x: 要算的项目, r: 按公式算结果, 可: ReadonlySet<string>): Promise<{ 没数?: string; 后: string }> {
+  const 看式: 存的公式 = { ...f, 行: f.行.map((v) => ({ ...v, 项们: v.项们.filter((y) => { const 费 = 项的费用Id(y.项); return 费 == null || 可.has(费); }) })) };
+  const 值 = await 看全部(() => 取公式取值(db, 看式, x));
+  const 看 = 算公式(看式, { ...值, 可开票金额: { 值: 值.可开票金额.值, 币种: 值.可开票金额.币种 } });
+  const 名 = 看得到的费用名(r.缺费 ?? [], 可);
+  return {
+    ...(r.ok ? {} : { 没数: 看.ok ? 公式算不出找谁话 : 看.话 }),
+    后: !看.ok && 看.码 === "没结算金额" ? 公式要重确认话 : 名.length ? 藏底价费用没填话(名) : 看.ok ? 公式没固定找谁话 : 公式补齐还没固定话,
+  };
+}
+
 // ---------------------------------------------------------------- 提成卡
 
 /**
@@ -142,7 +156,7 @@ export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: s
  *   - 用底价：底价没对他藏就给（看不到某个费用项的负责人本人也要填底价，不给就摆不出那一格）
  */
 export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目 & {
-  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null; /** 结算已确认 */ 已确认: boolean;
+  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 财务名单、系统管理员（commission-db 的 一律看得到底价） */ 一律看: boolean; /** 看的人就是负责人 */ 本人: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null; /** 结算已确认 */ 已确认: boolean;
   固定行: { fixedAt: Date | null; fixedDeal: number | null; fixedTotal: number | null; fixedMode: string | null; fixedFormula: string | null } | null | undefined;
 }): Promise<提成卡["公式"]> {
   const c = x.固定行?.fixedAt && x.固定行.fixedTotal != null && x.固定行.fixedMode === "公式" ? x.固定行 : null;
@@ -151,7 +165,7 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   const 快照 = c ? 读公式快照(c.fixedFormula) : null, 公式 = x.公式口径 && x.公式 !== "坏" ? x.公式 : null;
   const 用费 = (f: 引的) => (f ? 公式引用(f).费用Ids : []);
   const r = x.公式口径 ? await 按公式算(db, x.公式, x) : null;
-  const 可 = !x.隐 && (用费(公式).length || 用费(快照).length || r?.缺费?.some((v) => v.字段Id)) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
+  const 可 = (!x.隐 || x.本人) && (用费(公式).length || 用费(快照).length || r?.缺费?.some((v) => v.字段Id)) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
   const 看得全 = (f: 引的) => !x.隐 && 用费(f).every((id) => 可.has(id));
   const 出: NonNullable<提成卡["公式"]> = {};
   if (c) 出.实际 = { 成交金额: c.fixedDeal ?? 0, 合计: c.fixedTotal!, 固定于: c.fixedAt!.toISOString(), ...(快照 && 快照.合计 !== c.fixedTotal ? { 按算式: 快照.合计 } : {}), ...(快照 && 看得全(快照) ? { 快照 } : {}) };
@@ -159,11 +173,15 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   if (公式 && 看得全(公式)) 出.算式 = 公式白话(公式, 用费(公式).length ? await 读公式费用项们(db) : []);
   if (公式 && !x.隐 && 公式引用(公式).用底价) 出.用底价 = true;
   出.预估 = r.ok ? { 合计: r.快照.合计, ...(看得全(公式) ? { 快照: r.快照 } : {}) } : null;
-  if (!c && x.已确认) 出.后 = x.隐 ? 公式没固定找谁话 : r.缺费 && (r.ok || r.码 !== "没结算金额") ? 费用没填话(r.缺费, 可) : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
+  const 等费用 = r.缺费 && (r.ok || r.码 !== "没结算金额") ? r.缺费 : null;
+  // 底价对他藏着：只有负责人本人听得到缺哪项费用（限他看得到的），别人只说找谁核对（T-0833）
+  // 看不到全部费用的人另说（T-0836）；公式没配好时没有哪一项可说，照旧
+  const 另说 = 公式 && !c && !x.隐 && !(x.一律看 && await 全部费用看得到(me)) ? await 看不全的人听到(db, 公式, x, r, 可) : null;
+  if (!c && x.已确认) 出.后 = 另说 ? 另说.后 : x.隐 ? (等费用 && x.本人 ? 藏底价费用没填话(看得到的费用名(等费用, 可)) : 公式没固定找谁话) : 等费用 ? 费用没填话(等费用) : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
   if (!r.ok && !c && !x.隐) {
     // 费用项的名字、币种只给看得到的人
     const 不带名 = r.码 === "公式没配好" || r.码 === "没底价" || r.码 === "没结算金额" || r.码 === "没合同金额";
-    出.没数 = x.要重填话 ?? (不带名 || 看得全(公式) ? r.话 : `提成公式里有费用项算不出来，请找${谁能配比例}核对`);
+    出.没数 = x.要重填话 ?? 另说?.没数 ?? (不带名 || 看得全(公式) ? r.话 : `提成公式里有费用项算不出来，请找${谁能配比例}核对`);
   }
   return 出;
 }

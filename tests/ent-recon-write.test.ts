@@ -4,7 +4,7 @@
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -315,7 +315,7 @@ describe("提成、底价", () => {
   };
   const 固定了的 = async () => (await prisma.entCommission.findMany({ where: { fixedAt: { not: null } }, orderBy: { projectId: "asc" } })).map((c) => c.projectId);
 
-  it("按公式提成：同一张表里先补合同金额、居间费再确认，预演按写完的数判，会固定的和真固定的逐单对得上（T-0699）", async () => {
+  it("按公式提成：同一张表里先补合同金额、居间费再确认，预演按写完的数判会固定哪几单；真要写就拒，不开批（T-0699、T-0836）", async () => {
     const 公式 = { 版本: 1, 行: [{ 项们: [{ 项: "合同金额", 号: "+" }, { 项: "居间费", 号: "-" }], 比例: 10 }], 下限: null, 上限: null };
     for (const [key, v] of [["entCommissionRatesByUser", { [销售.id]: { 口径: "公式" } }], ["entCommissionFormulaByUser", { [销售.id]: 公式 }]] as const) await prisma.setting.create({ data: { key, value: JSON.stringify(v) } });
     const { 写能力开关 } = await import("@/lib/capability-store");
@@ -325,10 +325,11 @@ describe("提成、底价", () => {
     const 表 = await 表of({ 主表: { "o-yi": { 合同金额: 900, 合同币种: "CNY", 居间费: 100, ...结 }, "o-bing": { 合同币种: "USD", ...结 }, "o-jia": { 结算确认状态: "已确认" } }, 合同: { "k-1": { 合同金额: 1200 } } });
     const 预 = await 比(表, 财务, true);
     expect([[...预.会固定].sort(), Object.values(预.不固定)]).toEqual([["o-jia", "o-yi"], [1]]);
-    expect(好(await 接着写(好(await 开(表, { 带确认: true })).批次Id!))).toMatchObject({ 没写: [], 固定了: 2, 预演会固定: 2, 没固定: [] });
-    const 定 = async (projectId: string) => (await prisma.entCommission.findUnique({ where: { projectId } }))?.fixedTotal ?? null;
-    expect([await 定("o-yi"), await 定("o-jia"), await 定("o-bing")]).toEqual([80, 99, null]);
+    // T-0836：开关开着，带确认的一律不开批（原来这里会照写，已确认的单会拿旧数固定）
+    const 开了 = await 开(表, { 带确认: true });
     await 写能力开关("settle-pick", undefined);
+    expect(开了).toMatchObject({ ok: false, error: expect.stringContaining("数会错") });
+    expect(await prisma.entImportBatch.count()).toBe(0);
   });
   it("按公式提成、已确认没固定的单补齐合同金额：预览写明不会自动固定；开关关着没有这句；脚本带 --with-confirm 时开关开着直接拒（T-0699）", async () => {
     for (const [key, v] of [["entCommissionRatesByUser", { [销售.id]: { 口径: "公式" } }], ["entCommissionFormulaByUser", { [销售.id]: { 版本: 1, 行: [{ 项们: [{ 项: "合同金额", 号: "+" }], 比例: 10 }], 下限: null, 上限: null } }]] as const) await prisma.setting.create({ data: { key, value: JSON.stringify(v) } });
@@ -665,5 +666,35 @@ describe("脚本", () => {
     const u = 跑("--undo", 批次, ...批);
     expect([u.status, (await 单("o-bing")).brokerFee]).toEqual([0, 20]);
     expect(跑("--undo", 批次, ...批).status).toBe(1);
+  }, 170_000);
+
+  it("--continue：批次带确认、「每人选结算口径」开着就拒，不备份、不写；关着照常接着写；不带确认的批次不拦（T-0833）", async () => {
+    const 夹 = mkdtempSync(path.join(tmpdir(), "recon-t0833-")), 根 = path.resolve(__dirname, "..");
+    const { 写能力开关 } = await import("@/lib/capability-store");
+    const { 接着写拒话 } = await import("@/lib/project/recon-formula-note");
+    const 确表 = await 表of({ 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" } } });
+    const 带 = 好(await 开(确表, { 带确认: true })).批次Id!;
+    await 写能力开关("settle-pick", true);
+    const 原 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 带 } });
+    // 上线前开的批次没记「带确认」：看步骤里有没有确认结算
+    const { 带确认: _记着, ...老 } = JSON.parse(原.report!);
+    await prisma.entImportBatch.update({ where: { id: 带 }, data: { report: JSON.stringify(老) } });
+    expect(await 接着写拒话(带)).toContain("不能接着写");
+    await prisma.entImportBatch.update({ where: { id: 带 }, data: { report: 原.report } });
+    vi.useRealTimers();
+    const 跑 = () => spawnSync(path.join(根, "node_modules/.bin/tsx"), ["scripts/ent-recon-import.ts", "--continue", 带, "--as", 管.id, "--approver", "甲", "--basis", "E-1425", "--backup-dir", 夹], { cwd: 根, encoding: "utf8", env: { ...process.env, CRM_ENTERPRISE: "1", CONFIRM: "yes" } });
+    const r = 跑();
+    expect([r.status, r.stderr]).toEqual([1, expect.stringContaining("不能接着写")]);
+    expect(readdirSync(夹)).toEqual([]);
+    expect(await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 带 } })).toEqual(原);
+    expect((await 单("o-jia")).settleStatus).not.toBe("已确认");
+    await 写能力开关("settle-pick", undefined);
+    expect(await 接着写拒话(带)).toBeNull();
+    expect(跑().status).toBe(0);
+    expect((await 单("o-jia")).settleStatus).toBe("已确认");
+    const 不带 = 好(await 开(await 表of({ 主表: { "o-bing": { 居间费: 25 } } }))).批次Id!;
+    await 写能力开关("settle-pick", true);
+    expect(await 接着写拒话(不带)).toBeNull();
+    await 写能力开关("settle-pick", undefined);
   }, 170_000);
 });

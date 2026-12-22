@@ -254,3 +254,43 @@ describe("谁能用、上传接口", () => {
     expect(await prisma.entImportBatch.count()).toBe(0);
   });
 });
+
+describe("带确认的批次，「每人选结算口径」开着不写（T-0836）", () => {
+  const 确认表 = () => 表of({ 主表: { "o-jia": { 结算确认状态: "已确认" } } });
+  const 开关 = async (开?: true) => { const { 写能力开关 } = await import("@/lib/capability-store"); await 写能力开关("settle-pick", 开); invalidateSettingsCache(); };
+  afterEach(() => 开关());
+  const 开一批 = async (字节: Uint8Array, 选 = {}) => 好(await 确(字节, await 预(字节, 财务, 选), 财务, 选)).批次Id!;
+  it("开关关着时开的（脚本开的同一种），开了开关在页面点「接着写」：拒，一格不写、批次不动，列表里灰掉并说怎么办；没记「带确认」的早先批次一样；关了照写", async () => {
+    const id = await 开一批(await 确认表(), { 带确认: true });
+    await 开关(true);
+    const 前 = await 业务(), 批 = () => prisma.entImportBatch.findUniqueOrThrow({ where: { id } }), 原 = await 批();
+    const r = await 是(财务, () => 写核对表一段(id));
+    expect(r).toMatchObject({ ok: false, 不能写: true, error: expect.stringMatching(/每人选结算口径.*不能接着写.*数会错.*撤回.*重新导入.*确认结算/) });
+    expect((r as { error: string }).error).not.toContain("--");
+    expect([await 业务(), await 批()]).toEqual([前, 原]);
+    expect((await 是(财务, () => 列核对批次(财务)))[0]).toMatchObject({ id, 不能写: (r as { error: string }).error, 不能撤: null });
+    const { 带确认: _记着, ...老 } = JSON.parse(原.report!);
+    await prisma.entImportBatch.update({ where: { id }, data: { report: JSON.stringify(老) } });
+    expect(await 是(财务, () => 写核对表一段(id))).toMatchObject({ ok: false, 不能写: true });
+    expect(await 是(销售, () => 写核对表一段(id)), "没权限的人只听到没权限").toEqual({ ok: false, error: 不能导入话 });
+    await 开关();
+    expect((await 是(财务, () => 列核对批次(财务)))[0].不能写).toBeNull();
+    expect(await 写完(id)).toMatchObject({ 完了: true, 固定了: 1 });
+    await 开关(true);
+    expect(await 写完(id), "写完的照样能看结果").toMatchObject({ 完了: true, 固定了: 1 });
+  });
+  it("开关开着新开带确认的：开批就拒，没有批次；不带确认的新开、接着写照常", async () => {
+    await 开关(true);
+    const 字节 = await 确认表(), p = await 预(字节, 财务, { 带确认: true });
+    expect(await 确(字节, p, 财务, { 带确认: true })).toMatchObject({ ok: false, error: expect.stringMatching(/每人选结算口径.*数会错.*确认结算/) });
+    expect(await prisma.entImportBatch.count()).toBe(0);
+    const id = await 开一批(await 表of(四格));
+    expect((await 是(财务, () => 列核对批次(财务)))[0].不能写).toBeNull();
+    expect(await 写完(id)).toMatchObject({ 完了: true, 写成步: 4 });
+  });
+  it("拒了以后撤得掉", async () => {
+    const id = await 开一批(await 确认表(), { 带确认: true });
+    await 开关(true);
+    expect(await 是(财务, () => 撤核对表一段(id, "重新导"))).toMatchObject({ ok: true, 完了: true });
+  });
+});
