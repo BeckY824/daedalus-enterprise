@@ -8,6 +8,8 @@ import SaveButton from "@/components/SaveButton";
 import { avatarColor, initial, AVATAR_TEXT } from "@/lib/utils";
 import { 改我的资料 } from "./actions";
 import ReceiveBlock, { type 接收档 } from "./ReceiveBlock";
+import MyAiUsage from "./MyAiUsage";
+import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
 import { useDirtyMark } from "@/lib/settings-dirty";
 
 /**
@@ -20,7 +22,9 @@ import { useDirtyMark } from "@/lib/settings-dirty";
  * **登录名不在这里改**，那是另一回事（它同时是控制面账号的标识，改一边不改另一边就登不进来）。
  * 头像也没有上传：颜色由名字算出来（lib/utils 的 avatarColor），改名就换色，不用管理一堆图片文件。
  */
-export default function ProfileTab({ me, 接收设置 = null, 接收档 = null }: {
+export default function ProfileTab({ me, 接收设置 = null, 接收档 = null, AI用量 = null }: {
+  /** 我的 AI 用量（T-0765）：null = 不是企业版，不摆 */
+  AI用量?: 我的用量 | null;
   接收档?: 接收档 | null;
   me: { name: string; title: string; email: string };
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
@@ -77,6 +81,7 @@ export default function ProfileTab({ me, 接收设置 = null, 接收档 = null }
         <SaveButton disabled={改了 ? false : undefined} 做={保存}>保存</SaveButton>
       </Form>
       {接收设置 && <ReceiveBlock 初值={接收设置} 档={接收档} />}
+      {AI用量 && <MyAiUsage 用量={AI用量} />}
     </div>
   );
 }

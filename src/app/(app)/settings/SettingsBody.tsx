@@ -64,6 +64,7 @@ import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, typ
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
 import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
@@ -112,7 +113,7 @@ export default async function SettingsBody() {
     1214A-03：下面这些取数互不依赖、也不依赖「谁能看什么」的判断（组织块、成员行等原来就是人人都取），一起发出去，不再一句等一句。
     凡要先过权限判断才取的（操作日志、导出记录、项目设置、企业选项、必填拦截记录），仍排在 范围 / 可进 / 日志范围 算出来之后（见下面第二批）。
   */
-  const [[llm, business, aiUsage, 机器], users, 无效数们, [项目数, 待认领们], 成员行, 权限org, org结果] = await Promise.all([
+  const [[llm, business, aiUsage, 机器], users, 无效数们, [项目数, 待认领们], 成员行, 权限org, org结果, 我的用量] = await Promise.all([
     Promise.all([describeLlmConfig(), getBusiness(), aiUsageThisMonth(), 我的机器()]),
     prisma.user.findMany({
       // 占位账号（lib/pool.ts）不是成员：不进团队成员表，也就不会被人点「启用」
@@ -164,6 +165,8 @@ export default async function SettingsBody() {
           读回收暂停区(),
         ])
       : null,
+    // 我的 AI 用量（T-0765，个人资料页）：人人都有，只取真实登录人自己的
+    企业版() ? 我的AI用量(me, new Date()) : null,
   ]);
   const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = org结果 ?? [null, null, null, null, null, null, null, null, null];
 
@@ -461,6 +464,7 @@ export default async function SettingsBody() {
       llm={llm}
       business={business}
       aiUsage={aiUsage}
+      我的AI用量={我的用量}
       用量明细={用量明细}
       机器={机器}
       logs={logs.map(成日志行)}
