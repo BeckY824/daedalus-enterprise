@@ -291,6 +291,7 @@
       "src/lib/enterprise/pool-customer-guard.ts": "ef8c467d73ed32f1",
       "src/lib/enterprise/pool-line-guard.ts": "c19065d74fde2e46",
       "src/lib/enterprise/pool-line-scope.ts": "f97fd9ff977a4637",
+      "src/lib/enterprise/pool-line-scope.ts": "7f452579b27ed756",
       "src/lib/enterprise/pool-rules.ts": "66401f01f26369b2",
       "src/lib/enterprise/pool-say.ts": "90c92ba9efbb9892",
       "src/lib/enterprise/post-handover-core.ts": "cabf28af4f3ae070",

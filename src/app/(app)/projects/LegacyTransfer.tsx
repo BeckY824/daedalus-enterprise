@@ -4,7 +4,6 @@
  * 历史留存项目划转的界面（T-0219）：项目页那一格（负责人申请 / 撤回，审核人批准 / 驳回，别人只看标记）和审核页的列表。
  * 谁能点、要不要签约日期都由服务端给（lib/enterprise/legacy-transfer.ts 读划转状态），这里不自己判；以他人视图时按钮灰。电脑和手机同一份
  */
-import "../customers/[id]/detail-1210.css";
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
