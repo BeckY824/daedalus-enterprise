@@ -24,12 +24,12 @@ export const 判沟通档 = (x: { 回避: boolean; 别线: boolean; 本人: bool
 /** 别线 = 客户或挂的项目在别线公海；打码 = 正文、附件名要打公海码（本人正文一律打；其余照调用处原来的判） */
 export type 沟通给看 = { 档: 沟通档; 别线: boolean; 打码: boolean };
 
-/** 这批沟通逐条给看到哪一档（一次批量查）。没有「看的人」= 全照现状 */
-export async function 沟通给看档(me: 谁 | undefined, 行们: readonly 沟通行[], 现在: Date = new Date()): Promise<Map<string, 沟通给看>> {
+/** 这批沟通逐条给看到哪一档（一次批量查）。没有「看的人」= 全照现状。公海内 = 这批里已知在公海的客户 id（给了就不再查一遍在不在公海） */
+export async function 沟通给看档(me: 谁 | undefined, 行们: readonly 沟通行[], 现在: Date = new Date(), 公海内?: ReadonlySet<string>): Promise<Map<string, 沟通给看>> {
   const 出 = new Map<string, 沟通给看>();
   if (!行们.length) return 出;
   const 回避 = await 冷却收起的沟通(me, 行们, 现在);
-  const 别线 = me && (await 公海按线开着()) ? await 别线的沟通(me, 行们) : new Set<string>();
+  const 别线 = me && (await 公海按线开着()) ? await 别线的沟通(me, 行们, 公海内) : new Set<string>();
   for (const f of 行们) {
     const 档 = 判沟通档({ 回避: 回避.has(f.id), 别线: 别线.has(f.id), 本人: !!me && f.ownerId === me.id });
     出.set(f.id, { 档, 别线: 别线.has(f.id), 打码: 档 === "本人正文" });
@@ -37,10 +37,10 @@ export async function 沟通给看档(me: 谁 | undefined, 行们: readonly 沟�
   return 出;
 }
 
-async function 别线的沟通(me: 谁, 行们: readonly 沟通行[]): Promise<Set<string>> {
+async function 别线的沟通(me: 谁, 行们: readonly 沟通行[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
   const 挂 = new Map((await 看全部(() => 分段查(行们.map((f) => f.id), (段) => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, projectId: true } })))).map((x) => [x.followUpId, x.projectId]));
   const [客, 项] = await Promise.all([
-    别线公海客户们(me, 行们.flatMap((f) => (f.customerId ? [f.customerId] : []))),
+    别线公海客户们(me, 行们.flatMap((f) => (f.customerId ? [f.customerId] : [])), 公海内),
     别线公海项目只给名(me.id, [...挂.values()]),
   ]);
   return new Set(行们.filter((f) => (!!f.customerId && 客.has(f.customerId)) || 项.has(挂.get(f.id) ?? "")).map((f) => f.id));
