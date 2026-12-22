@@ -3,6 +3,7 @@
  * tests/fixtures/recon/v1.xlsx 是用改前的代码（46d09e4185）按 helpers/recon-seed.ts 导出的旧版表，plain.xlsx 是改前写出来的两张普通表：不能用现在的代码重做。
  * 数据都是编的。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -191,7 +192,7 @@ describe("比对：逐格", () => {
   it("格式：千分位、全角、Excel 日期、美元认得；三位小数、「3万」、日月分不清、「无」、底价 0 不认，这一单整单不写，别的单照写", async () => {
     const 序列 = String(北京(6, 8).getTime() / 86_400_000 + 25_569);
     const 行 = await 好(填表(await 新版(), { 回款: { "p-1": { 回款金额: "１，２３４．５０", 回款日期: 序列, 回款币种: "美元" } } }));
-    expect(行.格们.map((g) => [g.字段, g.新])).toEqual([["回款日期", 北京(6, 8).toISOString().slice(0, 10)], ["回款金额", 1234.5], ["回款币种", "USD"]]);
+    expect(行.格们.map((g) => [g.字段, g.新])).toEqual([["回款日期", 北京日(北京(6, 8))], ["回款金额", 1234.5], ["回款币种", "USD"]]);
     for (const [列, 坏] of [["回款金额", "12.345"], ["回款金额", "3万"], ["回款金额", "¥300"], ["回款日期", "03/04/2026"], ["回款金额", "无"], ["回款币种", "金币"]] as const) {
       const r = await 好(填表(await 新版(), { 回款: { "p-1": { [列]: 坏 } }, 主表: { "o-jia": { 结算金额: 905 }, "o-bing": { 居间费: 25 } } }));
       expect(看(r).find((x) => x[0] === "o-jia"), 坏).toEqual(["o-jia", "结算金额", "不写", 整单不写话]);

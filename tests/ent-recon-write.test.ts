@@ -1,6 +1,7 @@
 /**
  * 核对表导入 · 写入、快照、撤回、批次锁（T-0576 第二段，lib/project/recon-steps.ts + recon-batch.ts），和两个补的写函数。数据都是编的，汇率从 deps 注入、不连网。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
@@ -324,7 +325,7 @@ describe("外币", () => {
     await 写({ 回款: { "p-3": { 回款币种: "USD" } } }, { 取汇率: 汇(6.9) });
     expect(await 款("p-3")).toMatchObject({ currency: "USD", fxRate: 6.9, fxManual: false });
     expect(await 各({ 回款币种: "GBP", 汇率: 9.1 })).toMatchObject({ currency: "GBP", fxRate: 9.1, fxManual: true });
-    expect(await 各({ 回款日期: 北京(6, 8).toISOString().slice(0, 10) })).toMatchObject({ fxRate: 9.1, fxManual: true });
+    expect(await 各({ 回款日期: 北京日(北京(6, 8)) })).toMatchObject({ fxRate: 9.1, fxManual: true });
     expect(await 各({ 回款币种: "CNY" })).toMatchObject({ currency: "CNY", fxRate: null, fxRateDay: null, fxSource: null, fxManual: false });
   });
 
@@ -342,7 +343,7 @@ describe("外币", () => {
     expect(预.格们.filter((g) => g.订单编号 === "o-jia").map((g) => [g.结果, g.因])).toEqual([["不写", 外币缺汇率话], ["不写", 外币缺汇率话]]);
     expect(计划摘要(预).join("\n")).toMatch(/外币结算缺汇率｜o-jia｜USD/);
     await prisma.projectNodeLog.create({ data: { projectId: "o-jia", kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "合同签订", at: 北京(3, 12), userId: 销售.id } as never });
-    expect((await 比(await 表of(改))).外币缺汇率[0].日).toBe(北京(3, 12).toISOString().slice(0, 10));
+    expect((await 比(await 表of(改))).外币缺汇率[0].日).toBe(北京日(北京(3, 12)));
     const r = await 写(改);
     expect([r.写成步, (await 单("o-jia")).settleCurrency, (await 款("p-1")).amount, (await 单("o-bing")).brokerFee]).toEqual([1, "CNY", 100.1, 25]);
     expect((await 写({ 主表: { "o-jia": { 结算币种: "USD" } } }, { 取汇率: 汇(7.1) })).没写).toEqual([]);

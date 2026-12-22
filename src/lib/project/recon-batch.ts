@@ -40,16 +40,17 @@ const 解 = <T,>(s: string | null, 空: T): T => (s ? (JSON.parse(s) as T) : 空
 const 列出 = (步们: 步[], 记: { i: number; 因: string; 字段?: string[] }[]): 没成[] => 记.map(({ i, 因, 字段 }) => ({ 页: 步们[i].页, 行号: 步们[i].行号, 行编号: 步们[i].行编号, 订单编号: 步们[i].单, 字段: 字段 ?? 步们[i].字段, 因 }));
 
 const 在动 = ["applying", "reverting"];
+const 在动的: Prisma.EntImportBatchWhereInput = { OR: 在动.map((status) => ({ status })) };
 const 还新 = (b: { finishedAt: Date | null; createdAt: Date }) => Date.now() - (b.finishedAt ?? b.createdAt).getTime() < 断了毫秒;
 /** 占住：别的批次最近有进度 = 拒；断了的那些把执行号抹掉（旧进程醒来就让出）。要在事务里、写自己那行之前调 */
 async function 占住(tx: Prisma.TransactionClient, 自己?: string): Promise<string | null> {
-  const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", status: { in: 在动 }, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
+  const 别的 = await tx.entImportBatch.findMany({ where: { kind: "recon", ...在动的, ...(自己 ? { id: { not: 自己 } } : {}) }, select: { id: true, userId: true, status: true, createdAt: true, finishedAt: true } });
   const 忙 = 别的.find(还新);
   if (忙) {
     const 谁 = 忙.userId ? (await tx.user.findUnique({ where: { id: 忙.userId }, select: { name: true } }))?.name : null;
     return `${谁 ?? "有人"}正在${忙.status === "applying" ? "写入" : "撤回"}一批核对表（批次 ${忙.id}），等它完了再来`;
   }
-  if (别的.length) await tx.entImportBatch.updateMany({ where: { kind: "recon", status: { in: 在动 }, id: { in: 别的.map((b) => b.id) } }, data: { mapping: null } });
+  for (const b of 别的) await tx.entImportBatch.updateMany({ where: { kind: "recon", ...在动的, id: b.id }, data: { mapping: null } });
   return null;
 }
 /** 往前走：执行号、状态、位置都对得上才算数，对不上 = 别处接走了，这一笔整个回滚 */
@@ -321,6 +322,6 @@ async function 整步不能撤(tx: Prisma.TransactionClient, s: 步, 照: 快照
   if (现.项.已确认 && !照.已确认) return 先撤确认话;
   // 号码：要还回去的那个号被别的有效发票用着，或现在这个号别的订单也录了 = 还了会撞号、会丢首张标记；只还金额、币种也查现在的号，还了几单合计会超过整张。回收站里的订单也算（同 查号）
   const 号们 = [...(照.组.includes("发票号码") ? [照.前.invoiceNo, 照.后.invoiceNo] : []), ...(照.组.includes("发票金额") || s.类 === "发票作废" ? [现.列.invoiceNo] : [])].filter((x): x is string => typeof x === "string");
-  if (号们.length && (await 看已删(() => tx.entProjectInvoice.count({ where: { invoiceNo: { in: 号们 }, voidedAt: null, id: { not: s.行编号 } } })))) return "这个发票号现在有别的有效发票在用";
+  if (号们.length && (await 看已删(() => tx.entProjectInvoice.count({ where: { OR: 号们.map((invoiceNo) => ({ invoiceNo })), voidedAt: null, id: { not: s.行编号 } } })))) return "这个发票号现在有别的有效发票在用";
   return null;
 }
