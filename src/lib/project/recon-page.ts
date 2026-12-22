@@ -10,7 +10,7 @@ import { beijingWallIso } from "@/lib/business-clock";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 导入拒, 格键, 比对核对表, 没写的, 读核对表, type 格结果 } from "./recon-import";
+import { 导入拒, 格键, 比对核对表, 没写的, 要说的缺汇率, 读核对表, type 格结果 } from "./recon-import";
 import { 开核对批次, 断了毫秒, 含确认不能撤话, type 开批选项 } from "./recon-batch";
 import { 数据页们, type 读到的表 } from "./recon-read";
 import { 编号头, 规整文字, 订单编号头, 页名, type 数据页 } from "./recon-sheet";
@@ -91,7 +91,7 @@ export async function 预览核对表(me: 谁, bytes: Uint8Array, { 带确认 = 
     整行不写: 计.整行不写.map((x) => ({ ...位(x), 因: x.因 })),
     备注们: 计.备注们.map((x) => ({ ...位(x), 文字: x.文字 })),
     会固定: 计.会固定.map(单), 提成已固定: 计.提成已固定.map(单),
-    外币缺汇率: 计.外币缺汇率.map((x) => ({ ...单(x.订单编号), 币种: x.币种, 自动: x.日 !== null })),
+    外币缺汇率: 要说的缺汇率(计).map((x) => ({ ...单(x.订单编号), 币种: x.币种, 自动: x.日 !== null })),
   };
 }
 

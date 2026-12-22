@@ -444,6 +444,7 @@ describe("提成、底价", () => {
     await prisma.entProjectContract.deleteMany({ where: { projectId: "o-jia" } });
     const o = 好(await 开(await 表of({ 主表: { "o-jia": { ...确, 居间费: 25 } } })));
     expect(o.计划.格们.map((g) => [g.字段, g.结果]).sort()).toEqual([["居间费", "要写"], ["结算确认状态", "暂缓"]].sort());
+    expect(计划摘要(o.计划).join("\n")).not.toContain("外币结算缺汇率"); // 不取，就不说会自动取
     expect(好(await 接着写(o.批次Id!)).没写).toEqual([]);
     expect((await 单("o-jia")).brokerFee).toBe(25);
     await 没动();
