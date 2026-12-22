@@ -10,6 +10,7 @@ import { Button, Tooltip } from "antd";
 import InlineConfirm from "@/components/InlineConfirm";
 import { 读挪动清单, 确认挪动潜客培育 } from "./nurture-hide-actions";
 import type { 挪动清单 } from "@/lib/project/nurture-hide-move";
+import { WhyOff } from "@/components/SchemeC";
 
 const 最多列 = 20;
 
@@ -60,7 +61,7 @@ export default function NurtureHidePanel() {
           return { ok: true as const };
         }}
       >
-        <Button size="small" disabled={空} data-testid="nurture-hide-confirm">确认挪动</Button>
+        <WhyOff why={空 && "没有要挪的项目"}><Button size="small" disabled={空} data-testid="nurture-hide-confirm">确认挪动</Button></WhyOff>
       </InlineConfirm>
       {话 && <p className="muted nurture-hide-msg" data-testid="nurture-hide-msg">{话}</p>}
     </div>

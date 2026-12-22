@@ -10,6 +10,7 @@ import type { 入站行 } from "@/lib/enterprise/feishu-inbox";
 import { 提醒未计入 } from "@/components/NotCountedTag";
 import { 记未计入条 } from "@/lib/not-counted-dialog";
 import { 处理飞书入站, 挑客户写入飞书入站, 搜飞书挑客户, 再总结飞书入站, 撤销飞书入站 } from "./actions";
+import { WhyOff } from "@/components/SchemeC";
 
 /** 一行一条：单元格一行省略号，悬停看全；空值「—」；窄屏横向滚动不撑破页面 */
 const 省略 = { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } as const;
@@ -167,10 +168,10 @@ export default function FeishuInboxView({ 行们 }: { 行们: 入站行[] }) {
                   <td><Tag>{入站状态名[r.状态 as 入站状态] ?? r.状态}</Tag></td>
                   <td>
                     {能撤(r) ? <><Button size="small" danger disabled={忙} onClick={() => 撤(r.id)}>撤销</Button>{" "}</> : null}
-                    {r.能挑 ? <Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button> : null}{" "}
+                    {r.能挑 ? <WhyOff why={!选[r.id] ? "先挑客户" : 项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id] && "先选项目"}><Button size="small" type="primary" disabled={忙 || !选[r.id] || (项目们[r.id]?.客户 === 选[r.id] && !选项目[r.id])} onClick={() => 写(r.id)}>写入</Button></WhyOff> : null}{" "}
                     {r.能再总结 ? <><Button size="small" disabled={忙} onClick={() => 再总结(r.id)}>再总结一次</Button>{" "}</> : null}
-                    <Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button>{" "}
-                    <Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button>
+                    <WhyOff why={r.状态 === "seen" ? "已经标过已看了" : r.状态 === "confirmed" && "已确认写入，不用再标"}><Button size="small" disabled={忙 || r.状态 === "seen" || r.状态 === "confirmed"} onClick={() => 点(r.id, "已看")}>标为已看</Button></WhyOff>{" "}
+                    <WhyOff why={r.状态 === "confirmed" && "已确认写入，不能忽略"}><Button size="small" disabled={忙 || r.状态 === "confirmed"} onClick={() => 点(r.id, "忽略")}>忽略</Button></WhyOff>
                   </td>
                 </tr>
               ))}

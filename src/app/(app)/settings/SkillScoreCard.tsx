@@ -10,11 +10,12 @@ import { Button, Card, InputNumber, Select, Switch } from "antd";
 import RateInput from "./seg/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import SaveButton from "@/components/SaveButton";
-import { InfoTip } from "@/components/SchemeC";
+import { InfoTip, WhyOff } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import type { 参与基准, 打分设置概况 } from "@/lib/enterprise/skill-score-db";
 import { 能力们, 权重合计, type 权重 } from "@/lib/enterprise/skill-score-rules";
 import { 读打分设置, 设打分开关, 设打分公司权重, 设打分个人权重, 设打分参与方 } from "./skill-score-actions";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 const 好 = (x: unknown): 打分设置概况 | null => {
   const o = x as 打分设置概况 | null;
@@ -144,9 +145,9 @@ export default function SkillScoreCard() {
           <WeightSet 草={公司值} 改={(k, v) => 改公司草({ ...公司值, [k]: v })} 禁={禁} 前缀="公司" />
           {概况.能改 && (
             <div className="cdc-save">
-              <SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
-                做={() => { const 交 = 公司版 ?? 概况.存档.版本; return 做(() => 设打分公司权重(公司值 as 权重, 交), (新) => { 清公司草(); 推(set人版, 交, 新); }); }}>保存</SaveButton>
-              <Button data-set-id="business.act.skillscorecard1" disabled={公司草 == null} onClick={放弃公司}>放弃修改</Button>
+              <WhyOff why={公司草 == null ? 没改话 : !合计话(公司值).合格 && 合计话(公司值).话}><SaveButton data-set-id="business.skill_score_weights" disabled={公司草 == null || !合计话(公司值).合格} data-testid="skill-score-save-company"
+                做={() => { const 交 = 公司版 ?? 概况.存档.版本; return 做(() => 设打分公司权重(公司值 as 权重, 交), (新) => { 清公司草(); 推(set人版, 交, 新); }); }}>保存</SaveButton></WhyOff>
+              <WhyOff why={公司草 == null && 没改放弃话}><Button data-set-id="business.act.skillscorecard1" disabled={公司草 == null} onClick={放弃公司}>放弃修改</Button></WhyOff>
             </div>
           )}
 
@@ -162,10 +163,10 @@ export default function SkillScoreCard() {
               <WeightSet 草={人值} 改={(k, v) => 改人草({ ...人值, [k]: v })} 禁={禁} 前缀="个人" />
               {概况.能改 && (
                 <div className="cdc-save">
-                  <SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
-                    做={() => { const 交 = 人版 ?? 概况.存档.版本; return 做(() => 设打分个人权重(人, 人值 as 权重, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }); }}>保存这个人的一套</SaveButton>
-                  <Button data-set-id="business.act.skillscorecard3" disabled={人草 == null} onClick={放弃人}>放弃修改</Button>
-                  <Button data-set-id="business.act.skillscorecard2" disabled={!目标.按人[人]} onClick={() => { const 交 = 概况.存档.版本; void 做(() => 设打分个人权重(人, null, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }).then((r) => !r.ok && set错(r.error ?? "没改成")); }}>改回公司默认</Button>
+                  <WhyOff why={人草 == null ? 没改话 : !合计话(人值).合格 && 合计话(人值).话}><SaveButton disabled={人草 == null || !合计话(人值).合格} data-testid="skill-score-save-person"
+                    做={() => { const 交 = 人版 ?? 概况.存档.版本; return 做(() => 设打分个人权重(人, 人值 as 权重, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }); }}>保存这个人的一套</SaveButton></WhyOff>
+                  <WhyOff why={人草 == null && 没改放弃话}><Button data-set-id="business.act.skillscorecard3" disabled={人草 == null} onClick={放弃人}>放弃修改</Button></WhyOff>
+                  <WhyOff why={!目标.按人[人] && "这个人用的就是公司默认"}><Button data-set-id="business.act.skillscorecard2" disabled={!目标.按人[人]} onClick={() => { const 交 = 概况.存档.版本; void 做(() => 设打分个人权重(人, null, 交), (新) => { 清人草(); 推(set公司版, 交, 新); }).then((r) => !r.ok && set错(r.error ?? "没改成")); }}>改回公司默认</Button></WhyOff>
                 </div>
               )}
             </>
@@ -191,9 +192,9 @@ export default function SkillScoreCard() {
           {!参值.上级评 && !参值.自评 && <div className="cdc-err" role="alert">上级评和自评至少开一个</div>}
           {概况.能改 && (
             <div className="cdc-save">
-              <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
-                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 交占比 }, 参基 ?? 概况.参与基准), 清参草)}>保存</SaveButton>
-              <Button data-set-id="business.act.skillscorecard4" disabled={参草 == null} onClick={放弃参}>放弃修改</Button>
+              <WhyOff why={参草 == null ? 没改话 : !参合格 && (两边 ? "上级占比没填对，改对才能保存" : "上级评和自评至少开一个")}><SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
+                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 交占比 }, 参基 ?? 概况.参与基准), 清参草)}>保存</SaveButton></WhyOff>
+              <WhyOff why={参草 == null && 没改放弃话}><Button data-set-id="business.act.skillscorecard4" disabled={参草 == null} onClick={放弃参}>放弃修改</Button></WhyOff>
             </div>
           )}
         </>

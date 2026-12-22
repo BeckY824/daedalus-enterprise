@@ -9,6 +9,8 @@ import { Card, Checkbox, Flex } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 读加精设置, 存加精设置 } from "@/app/(app)/script-library/star-actions";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 角色们 = ["销售管理", "总管理", "销售教练", "系统管理员"];
 
@@ -39,7 +41,7 @@ export default function RecordingStarCard() {
       <p className="muted">除只读管理员、财务外，看得到录音的人都能提名通话录音（销售教练也能）；提名后进话术库「待确认」，下面选中的人确认、写成话术才进话术库。</p>
       <Flex vertical gap={12}>
       <div><Checkbox.Group data-set-id="business.star_confirmers" aria-label="确认人" value={角} options={角色们} onChange={(v) => set角色(v as string[])} /></div>
-      <div><SaveButton disabled={!改了 || 角.length === 0} data-testid="star-settings-save" 做={存}>保存</SaveButton></div>
+      <div><WhyOff why={!改了 ? 没改话 : 角.length === 0 && "至少选一个角色"}><SaveButton disabled={!改了 || 角.length === 0} data-testid="star-settings-save" 做={存}>保存</SaveButton></WhyOff></div>
       </Flex>
     </Card>
   );

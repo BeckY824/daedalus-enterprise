@@ -12,6 +12,7 @@ import { dayjs } from "@/lib/utils";
 import { 撤回客户合并申请, 处理客户合并申请, type 合并申请一条 } from "../merge-actions";
 import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "../merge-request-words";
 import "../merge.css";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const 省略 = { ellipsis: true } as const;
@@ -148,7 +149,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   };
 
   /** 只读时按钮置灰，外面包一层 span 写原因（禁用的按钮自己收不到悬停） */
-  const 钮 = (b: ReactNode) => (不能写 ? <span className="mrq-ro" title={不能写}>{b}</span> : b);
+  const 钮 = (b: ReactNode) => (不能写 ? <WhyOff why={不能写} className="mrq-ro">{b}</WhyOff> : b);
   const 处理钮 = (r: 合并申请一条) => (
     <div className="mrq-ops">
       {钮(<Button size="small" type="primary" disabled={!!不能写 || (!!忙 && 忙 !== r.id)} onClick={() => 开("同意", r)} data-testid="merge-request-agree">同意</Button>)}
@@ -277,8 +278,8 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
             <span className="mrg-foot-sp" />
             <Button onClick={关} disabled={!!忙}>取消</Button>
             {开着?.种 === "拒绝"
-              ? <Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid="merge-request-reject-ok">确认拒绝</Button>
-              : <Button type="primary" loading={!!忙} disabled={需勾 && !问过} onClick={() => void 定()} data-testid="merge-request-agree-ok">确认同意</Button>}
+              ? <WhyOff why={超了 ? "原因太长，删短些" : 没写 && "先写拒绝原因"} placement="topRight"><Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid="merge-request-reject-ok">确认拒绝</Button></WhyOff>
+              : <WhyOff why={需勾 && !问过 && "先勾上「已问过负责人」"} placement="topRight"><Button type="primary" loading={!!忙} disabled={需勾 && !问过} onClick={() => void 定()} data-testid="merge-request-agree-ok">确认同意</Button></WhyOff>}
           </div>
         )}
       >

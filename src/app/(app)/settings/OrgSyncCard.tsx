@@ -12,6 +12,8 @@ import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 设置 → 组织架构 →「通讯录同步」（企业版 F1，10-26）：飞书 / 钉钉的部门、成员、直属上级、职务每小时（可改每半小时）拉一次，写进组织架构。
@@ -111,7 +113,7 @@ export default function OrgSyncCard() {
                 <Select data-set-id="org.sync.interval" size="small" style={{ width: 104 }} value={s.间隔分钟} options={间隔选项} disabled={!!忙} aria-label={`${s.名}同步频率`}
                   onChange={(v: 60 | 30) => void 跑(`gap-${s.源}`, () => 设通讯录间隔(s.源, v), `${s.名}通讯录改成${v === 30 ? "每半小时" : "每小时"}同步一次`)} />
                 {s.凭据.齐了 ? <Tag color="success">凭据已填</Tag> : <Tag color="warning">凭据没填</Tag>}
-                <Button data-set-id="org.sync.now" size="small" loading={忙 === `sync-${s.源}`} disabled={!!忙 || !s.凭据.齐了 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 同步(s)}>立即同步</Button>
+                <WhyOff why={视图中 ? 视图外部话 : !s.凭据.齐了 && `先在下面填好${s.名}的连接凭据`}><Button data-set-id="org.sync.now" size="small" loading={忙 === `sync-${s.源}`} disabled={!!忙 || !s.凭据.齐了 || 视图中} onClick={() => void 同步(s)}>立即同步</Button></WhyOff>
               </Space>
 
               {s.上次 && (
@@ -146,7 +148,7 @@ export default function OrgSyncCard() {
                   );
                 })}
                 <div>
-                  <Button data-set-id="org.act.orgsynccard1" disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button>
+                  <WhyOff why={!改过凭据 && 没改话}><Button data-set-id="org.act.orgsynccard1" disabled={!改过凭据 || !!忙} loading={忙 === `cred-${s.源}`} onClick={() => void 存凭据(s)}>保存凭据</Button></WhyOff>
                 </div>
               </div>
 

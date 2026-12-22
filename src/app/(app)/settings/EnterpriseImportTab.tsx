@@ -31,7 +31,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
-import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
+import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -382,9 +382,9 @@ function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: �
         <p className="ant-upload-text">点这里或把文件拖进来</p>
         <p className="ant-upload-hint">.xlsx / .csv，最多 10 个文件，合计 200 MB 以内</p>
       </Upload.Dragger>
-      <Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中} title={视图中 ? 视图外部话 : undefined} loading={传} onClick={() => void 试跑()}>
+      <WhyOff why={视图中 ? 视图外部话 : !文件们.length && "先选文件"}><Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中} loading={传} onClick={() => void 试跑()}>
         {传 ? "读文件、认列、清洗中…" : "试跑"}
-      </Button>
+      </Button></WhyOff>
       {提示条}
     </Space>
   );
@@ -460,12 +460,12 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
         description="原系统那边也改了同一条的，记在这里。选「采用原系统」会换成原系统的值（能整批撤回），选「保留我们」就不再提这几处。"
       />
       <Space wrap size={8}>
-        <Button data-set-id="enterprise.act.enterpriseimporttab9" disabled={!选.length || !!定} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
+        <WhyOff why={!选.length && "先勾选要定的冲突"}><Button data-set-id="enterprise.act.enterpriseimporttab9" disabled={!选.length || !!定} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
           采用原系统{选.length ? `（${选.length}）` : ""}
-        </Button>
-        <Button data-set-id="enterprise.act.enterpriseimporttab10" disabled={!选.length || !!定} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
+        </Button></WhyOff>
+        <WhyOff why={!选.length && "先勾选要定的冲突"}><Button data-set-id="enterprise.act.enterpriseimporttab10" disabled={!选.length || !!定} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
           保留我们{选.length ? `（${选.length}）` : ""}
-        </Button>
+        </Button></WhyOff>
       </Space>
       <Table data-set-id="enterprise.source"
         rowKey="id"
@@ -621,23 +621,21 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     <Typography.Text type="secondary" data-testid={`sync-switch-note-${源}`}>先做一次首次导入，才能开自动同步</Typography.Text>
                   ) : null}
                   <Space wrap size={8}>
-                    <Button data-set-id="enterprise.act.enterpriseimporttab11"
+                    <WhyOff why={视图中 && 视图外部话}><Button data-set-id="enterprise.act.enterpriseimporttab11"
                       size="small"
                       loading={!!拉着}
                       disabled={!!忙 || !!拉着 || 视图中}
-                      title={视图中 ? 视图外部话 : undefined}
                       onClick={async () => {
                         const r = await 做(`同步-${源}`, () => 立即同步(源));
                         if (r) 就地[r.结果 === "出错" ? "error" : r.结果 === "成功" ? "success" : "info"](r.话);
                       }}
                     >
                       立即同步
-                    </Button>
-                    <Button data-set-id="enterprise.act.enterpriseimporttab12"
+                    </Button></WhyOff>
+                    <WhyOff why={视图中 ? 视图外部话 : !接好了 && `${名}接口还没接：要客户在${名}后台开应用、给读取权限、填好连接配置后才能拉。先用${名}导出的 Excel 导入。`}><Button data-set-id="enterprise.act.enterpriseimporttab12"
                       size="small"
                       loading={忙 === `全量-${源}`}
                       disabled={!!忙 || !!拉着 || 视图中 || !接好了}
-                      title={视图中 ? 视图外部话 : !接好了 ? `${名}接口还没接：要客户在${名}后台开应用、给读取权限、填好连接配置后才能拉。先用${名}导出的 Excel 导入。` : undefined}
                       onClick={async () => {
                         const r = await 做(`全量-${源}`, () => 从接口拉全量(源));
                         if (!r) return;
@@ -646,7 +644,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                       }}
                     >
                       从{名}拉全量试跑
-                    </Button>
+                    </Button></WhyOff>
                   </Space>
                   {设置.上次 && (
                     <Typography.Text type="secondary">

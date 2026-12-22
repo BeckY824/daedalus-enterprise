@@ -11,6 +11,8 @@ import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收�
 import type { 参与状态 } from "@/lib/enterprise/lead-assign";
 import type { 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 参与选项: 参与状态[] = ["允许", "暂停", "禁止"];
 /** 和 assign-eta.ts 估算说明 同一句（那边连着库，这里不 import 值） */
@@ -140,7 +142,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
             <Switch data-set-id="quota.recycle_cap.self_claim" size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
               onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
             {回收上限.能改
-              ? <Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
+              ? <WhyOff why={!上限草稿 && 没改话}><Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button></WhyOff>
               : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
           </span>
         </div>

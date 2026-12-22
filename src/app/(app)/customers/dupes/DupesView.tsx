@@ -17,6 +17,7 @@ import { App, Button, Empty, Pagination, Segmented } from "antd";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
+import { WhyOff } from "@/components/SchemeC";
 import { useViewAs } from "@/components/ViewAsContext";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -115,7 +116,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
     router.refresh();
   }
 
-  const 钮 = (b: ReactNode) => (不能写 ? <span className="dp-ro" title={不能写}>{b}</span> : b);
+  const 钮 = (b: ReactNode) => (不能写 ? <WhyOff why={不能写} className="dp-ro">{b}</WhyOff> : b);
   const 名格 = (m: { id: string; 名: string }, 能点: boolean) =>
     能点 ? <Link href={`/customers/${m.id}`} className="dp-one dp-link" title={m.名}>{m.名}<LinkPending /></Link> : 一行(m.名);
 

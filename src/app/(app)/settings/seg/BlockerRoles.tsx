@@ -8,6 +8,8 @@ import { 角色名, 业务角色 as 业务角色们 } from "@/lib/sync/dept-poli
 import { 存卡点角色开关Action } from "@/app/(app)/projects/blocker-actions";
 import { type 卡点角色开关, type 卡点范围 } from "@/lib/project/blocker-rules";
 import { 存法 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 卡点按业务角色的两个开关（11-01 B6 / B7）：启用 / 停用；只看自己 / 可看全部。
@@ -52,7 +54,7 @@ export default function BlockerRolesCard({
       </div>
       {!挡 && (
         <Space style={{ marginTop: 12 }}>
-          <SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton>
+          <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff>
           {改了 && <Button data-set-id="project.act.projectsettingstab9" disabled={忙} onClick={() => set草稿(开关)}>撤销修改</Button>}
         </Space>
       )}

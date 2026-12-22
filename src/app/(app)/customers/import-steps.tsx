@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from "react";
 import { Button, Checkbox, Empty, Input, Popconfirm, Radio, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { DownOutlined, ThunderboltOutlined, UpOutlined } from "@ant-design/icons";
-import { SchemeAct, SchemeBar, type SchemeKind } from "@/components/SchemeC";
+import { SchemeAct, SchemeBar, type SchemeKind, WhyOff } from "@/components/SchemeC";
 import { 列数上限 } from "@/lib/import/parse";
 import { 字段表, 像表头, type 字段名 } from "@/lib/import/fields";
 import { 改动键 } from "@/lib/import/plan";
@@ -11,7 +11,7 @@ import { 样例行数 } from "@/lib/jev/columns";
 import type { 预览, 导入方案, 撞已有 } from "./import-actions";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import AiWait from "@/components/AiWait";
-import { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
+import { AiRemaining, useAiOutOfCredits } from "@/components/AiCost"; import { AI用完话 } from "@/lib/disabled-why";
 
 /**
  * 报第几行时怎么说（审查 D15）。行号按文件那条路算（1 是表头，第一条数据是 2，人照着去 Excel 里找）；
@@ -139,15 +139,15 @@ export function 页脚({
     <Space style={{ display: "flex", justifyContent: "flex-end" }}>
       <Button onClick={() => set步(步 - 1)} disabled={忙}>上一步</Button>
       {步 === 1 && (
-        <Button type="primary" onClick={去预览} loading={忙} disabled={认人列 < 0 || 原文未确认}>
+        <WhyOff why={认人列 < 0 ? `先指出${认人叫法}那一列` : 原文未确认 && "先核对原文，确认了才能下一步"} placement="topRight"><Button type="primary" onClick={去预览} loading={忙} disabled={认人列 < 0 || 原文未确认}>
           {认人列 < 0 ? `先指出${认人叫法}那一列` : "下一步"}
-        </Button>
+        </Button></WhyOff>
       )}
       {步 === 2 && <Button type="primary" onClick={() => set步(3)} disabled={忙}>下一步</Button>}
       {步 === 3 && (
-        <Button type="primary" onClick={落库} loading={忙} disabled={!看 || 看.新建 + (看.补空 ?? 0) === 0}>
+        <WhyOff why={!!看 && 看.新建 + (看.补空 ?? 0) === 0 && "没有能导入的行"} placement="topRight"><Button type="primary" onClick={落库} loading={忙} disabled={!看 || 看.新建 + (看.补空 ?? 0) === 0}>
           {断了 ? "再试一次" : "开始导入"}
-        </Button>
+        </Button></WhyOff>
       )}
     </Space>
   );
@@ -211,14 +211,14 @@ function PastePanel({
             </Typography.Text>
           )}
           {/* 跑着时不转圈：在做什么、过了几秒，左边那一行已经说了。按钮只负责「现在不能再点」 */}
-          <Button
+          <WhyOff why={忙 ? null : !aiEnabled ? "还没配好 AI，整理不了" : AI已用完 ? AI用完话 : !原文.trim() ? "先把内容粘进来" : 超了 && "字数超了，删短些再整理"} placement="topRight"><Button
             type="primary"
             icon={<ThunderboltOutlined />}
             disabled={忙 || !aiEnabled || !原文.trim() || 超了 || AI已用完}
             onClick={整理}
           >
             {AI已用完 ? "AI 次数已用完" : "整理成表格"}
-          </Button>
+          </Button></WhyOff>
         </div>
       </div>
 

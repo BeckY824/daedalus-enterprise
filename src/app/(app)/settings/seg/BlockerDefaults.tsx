@@ -7,6 +7,8 @@ import SaveButton from "@/components/SaveButton";
 import { 存卡点默认Action } from "@/app/(app)/projects/blocker-actions";
 import { 卡点类型们, 影响等级们, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { 存法 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 卡点默认值（企业版）：发布时默认选的类型和影响（类型、影响都单选，各四个固定值）。
@@ -39,7 +41,7 @@ export default function BlockerDefaultsCard({
         <Select data-set-id="project.block_impact" aria-label="默认影响" style={{ width: 160 }} disabled={!!挡} value={影响} onChange={set影响} options={影响等级们.map((t) => ({ value: t, label: t }))} />
       </div>
       {!挡 && (
-        <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={保存}>保存</SaveButton>
+        <WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={保存}>保存</SaveButton></WhyOff>
       )}
     </Card>
   );

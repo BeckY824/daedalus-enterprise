@@ -26,6 +26,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import type { 查重领取沟通 } from "./pool-actions";
 import { 认带进来的, 号哈希, type 带进来的渠道 } from "./DedupeClaimKey";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 const 满宽 = { width: "100%" } as const;
@@ -188,7 +189,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
       {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}
       <div className="dc-claim-foot">
         <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
-        <Button type="primary" disabled={!!差} title={差 || undefined} loading={交中} onClick={() => void 交()}>{框?.ok && 框.沉睡预告 ? "提交并重新分配" : 框?.ok && 框.没人接 ? "提交并通知" : "新建线索"}</Button>
+        <WhyOff why={差} placement="topRight"><Button type="primary" disabled={!!差} loading={交中} onClick={() => void 交()}>{框?.ok && 框.沉睡预告 ? "提交并重新分配" : 框?.ok && 框.没人接 ? "提交并通知" : "新建线索"}</Button></WhyOff>
       </div>
     </div>
   );

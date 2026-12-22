@@ -26,7 +26,7 @@ import FilterSelect from "@/components/FilterSelect";
 import MemberTree from "./seg/MemberTree";
 import PostHandoverButton from "./seg/PostHandover";
 import type { 组织架构 } from "./OrgTab";
-import { useListKeep } from "@/lib/list-keep";
+import { useListKeep } from "@/lib/list-keep"; import { WhyOff } from "@/components/SchemeC";
 
 /** 设置 · 团队成员：谁能进、谁是管理员。新增、编辑、停用（停用要先把名下的客户转交出去） */
 
@@ -586,13 +586,13 @@ export default function MembersTab({
               }}
             />
             {r.active ? (
-              <Button data-set-id="members.act.memberstab3"
+              <WhyOff why={r.id === me.id && "不能停用自己"}><Button data-set-id="members.act.memberstab3"
                 {...行钮("停用", <StopOutlined />)}
                 aria-label={`停用成员 ${r.name}`}
                 disabled={r.id === me.id}
                 loading={清点中 === r.id}
                 onClick={() => onDeactivate(r)}
-              />
+              /></WhyOff>
             ) : (
               <Button data-set-id="members.act.memberstab4"
                 {...行钮("恢复", <UndoOutlined />)}
