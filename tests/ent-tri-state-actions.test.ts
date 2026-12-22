@@ -137,6 +137,60 @@ describe("继续持有", () => {
     expect(JSON.stringify(await 痕())).not.toContain("代你记");
   });
 
+  it("T-0668 上级代选记的沟通也挂项目（系统写入模式）：1 个在推项目挂它；几个挂最近在跟的；没有在推项目才记在客户上；审计写明挂了哪个、有几个", async () => {
+    const 沟通话 = "电话里确认了客户下月的采购计划";
+    const 项目 = (name: string, 更新: Date, 补: Record<string, unknown> = {}) => prisma.project.create({ data: { name, customerId: 客户, ownerId: 人.乙.id, creatorId: 人.乙.id, phase: "商机", node: "明确需求", createdAt: 第(-31), updatedAt: 更新, ...补 } });
+    const 旧 = await 项目("旧项目", 第(-30));
+    await 项目("已结束", 第(-29), { result: "丢单" });
+    await 三态夜扫(第(180));
+    const 结 = await 继续持有(人.甲, 客户, null, 第(180), 沟通话);
+    expect(结, JSON.stringify(结)).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户 } });
+    expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(旧.id);
+    const 审 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "FollowUp", entityId: f.id } });
+    expect(审.detail).toContain(旧.id);
+  });
+
+  it("T-0668 上级代选：几个在推项目时挂最近在跟的那个（不是更新时间最晚的）", async () => {
+    const 沟通话 = "电话里确认了客户下月的采购计划";
+    const 项目 = (name: string, 更新: Date) => prisma.project.create({ data: { name, customerId: 客户, ownerId: 人.乙.id, creatorId: 人.乙.id, phase: "商机", node: "明确需求", createdAt: 第(-31), updatedAt: 更新 } });
+    const 在跟 = await 项目("在跟的", 第(-30));
+    const 刚改 = await 项目("刚改过没沟通", 第(-25));
+    const 老沟通 = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "之前聊过报价", customerId: 客户, ownerId: 人.乙.id, occurredAt: 第(-20), createdAt: 第(-20) } });
+    await prisma.followUpProject.create({ data: { followUpId: 老沟通.id, projectId: 在跟.id, node: "明确需求" } });
+    await 三态夜扫(第(180));
+    expect(await 继续持有(人.甲, 客户, null, 第(180), 沟通话)).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 沟通话 } });
+    expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(在跟.id);
+    expect(刚改.id).not.toBe(在跟.id);
+    const 审 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "FollowUp", entityId: f.id } });
+    expect(审.detail).toContain("最近在跟");
+  });
+
+  it("T-0668 上级代选：两人各有在推项目——只挂客户负责人自己的项目（同事的项目哪怕更近在跟也不挂）", async () => {
+    const 沟通话 = "电话里确认了客户下月的采购计划";
+    const 项目 = (名: string, 属: string, 更新: Date) => prisma.project.create({ data: { name: 名, customerId: 客户, ownerId: 属, creatorId: 属, phase: "商机", node: "明确需求", createdAt: 第(-31), updatedAt: 更新 } });
+    const 我的 = await 项目("负责人的项目", 人.乙.id, 第(-30));
+    const 同事的 = await 项目("同事的项目", 人.丙.id, 第(-25));
+    const 近沟通 = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "同事刚聊过", customerId: 客户, ownerId: 人.丙.id, occurredAt: 第(-5), createdAt: 第(-5) } });
+    await prisma.followUpProject.create({ data: { followUpId: 近沟通.id, projectId: 同事的.id, node: "明确需求" } });
+    await 三态夜扫(第(180));
+    expect(await 继续持有(人.甲, 客户, null, 第(180), 沟通话)).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: 沟通话 } });
+    expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(我的.id);
+  });
+
+  it("T-0668 上级代选：负责人名下没有在推项目、同事的还在推 → 记在客户上，不退到同事的项目", async () => {
+    const 项目 = (名: string, 属: string, 更新: Date, 补: Record<string, unknown> = {}) => prisma.project.create({ data: { name: 名, customerId: 客户, ownerId: 属, creatorId: 属, phase: "商机", node: "明确需求", createdAt: 第(-31), updatedAt: 更新, ...补 } });
+    await 项目("负责人的已结束", 人.乙.id, 第(-30), { result: "丢单" });
+    const 同事的 = await 项目("同事的项目", 人.丙.id, 第(-25));
+    await 三态夜扫(第(180));
+    expect(await 继续持有(人.甲, 客户, null, 第(180), "电话里确认了客户下月的采购计划")).toMatchObject({ ok: true });
+    const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: "电话里确认了客户下月的采购计划" } });
+    expect(await prisma.followUpProject.count({ where: { followUpId: f.id } })).toBe(0);
+    expect(同事的.id).toBeTruthy();
+  });
+
   it("直属上级代选：沟通记录是占位词 / 无效时不让提交，用完全一样的内容本人也不会因此归零", async () => {
     await 三态夜扫(第(180));
     expect(await 继续持有(人.甲, 客户, "还在跟", 第(180), "已联系")).toMatchObject({ ok: false });
