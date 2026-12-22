@@ -9,6 +9,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 渠道触点们 } from "@/lib/enterprise/touchpoint";
+import { 或起来, 读多选 } from "@/lib/multi-value";
 
 export const 来源未填 = "未填";
 export const 触点前缀 = "触点:";
@@ -31,28 +32,37 @@ export function 认来源筛选(v: string | null | undefined): 来源筛选 | nu
 /**
  * 市场角色在客户列表切「我分出去的」（项目页那套）时地址栏要去掉的：scope 照旧（P-界面-51）；
  * 「客户来源」筛的是「未填」或某个触点时 channelId 一并去掉——项目不带触点，项目页的「渠道」筛选只认渠道 id
+。
+ * 那边的筛选是单选的：客户列表上选了多个的（T-0795）带过去认不出，一并去掉，不留看不见的条件
  */
-export function 切我分出去的去掉(channelId: string | null | undefined): string[] {
+export function 切我分出去的去掉(channelId: string | null | undefined, 别的: { level?: string; node?: string } = {}): string[] {
+  const 多个 = (v: string | null | undefined) => 读多选(v).length > 1;
   const f = 认来源筛选(channelId);
-  return f && f.类 !== "渠道" ? ["scope", "channelId"] : ["scope"];
+  return ["scope", ...(f && (f.类 !== "渠道" || 多个(channelId)) ? ["channelId"] : []), ...(多个(别的.level) ? ["level"] : []), ...(多个(别的.node) ? ["node"] : [])];
 }
 
 /** 触点一格空：null 或空串都算（导入、老数据可能写成空串） */
 const 触点空: Prisma.CustomerWhereInput = { OR: [{ touchpoint: null }, { touchpoint: "" }] };
 
-/** Prisma 老路的条件；没筛 = null */
-export function 来源筛选条件(v: string | null | undefined): Prisma.CustomerWhereInput | null {
-  const f = 认来源筛选(v);
-  if (!f) return null;
+const 认几个 = (v: string | null | undefined) => 读多选(v).map(认来源筛选).filter((f) => f !== null);
+
+/** Prisma 老路的条件，选了几个就「或」起来；没筛 = null */
+export const 来源筛选条件 = (v: string | null | undefined): Prisma.CustomerWhereInput | null => 或起来(认几个(v).map(一个条件));
+
+function 一个条件(f: 来源筛选): Prisma.CustomerWhereInput {
   if (f.类 === "未填") return { AND: [{ channelId: null }, 触点空] };
   if (f.类 === "触点") return { touchpoint: f.触点 };
   return { channelId: f.id };
 }
 
-/** 关键词快路径的一段 SQL（别名 c = Customer），值按 ? 顺序绑定；没筛 = null */
+/** 关键词快路径的一段 SQL（别名 c = Customer），值按 ? 顺序绑定，选了几个就「或」起来；没筛 = null */
 export function 来源筛选SQL(v: string | null | undefined): { sql: string; values: unknown[] } | null {
-  const f = 认来源筛选(v);
-  if (!f) return null;
+  const 们 = 认几个(v).map(一个SQL);
+  if (们.length < 2) return 们[0] ?? null;
+  return { sql: 们.map((x) => `(${x.sql})`).join(" OR "), values: 们.flatMap((x) => x.values) };
+}
+
+function 一个SQL(f: 来源筛选): { sql: string; values: unknown[] } {
   if (f.类 === "未填") return { sql: `c."channelId" IS NULL AND (c."touchpoint" IS NULL OR c."touchpoint" = '')`, values: [] };
   if (f.类 === "触点") return { sql: 'c."touchpoint" = ?', values: [f.触点] };
   return { sql: 'c."channelId" = ?', values: [f.id] };

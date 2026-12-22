@@ -367,9 +367,10 @@ export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "ent
 
 /**
  * 确认结算（待确认 → 已确认）。财务可确认自己填的（填和确认可以是同一个人，两步都留痕）；
+ * 选项.自动取汇率（核对表导入传，T-0807）：外币没有赢单日汇率时，先在事务外按进订单那天取，同一事务里先落汇率、再确认、再固定；取不到 / 不知道哪天照拒，别人刚填的不盖。不传 = 没有就拒（页面）。
  * 底价已有 → 同一事务当场固定提成；没有底价 → 先不固定，补了底价当场固定。并发两次确认只成一笔：条件更新 + 写事务串行，后到的看到已确认回「没变」。
  */
-export async function 确认结算(me: 结算操作人, projectId: string, 看到的: 确认看到的, 现在: Date = new Date()): Promise<结算结果<确认结算成功>> {
+export async function 确认结算(me: 结算操作人, projectId: string, 看到的: 确认看到的, 现在: Date = new Date(), 选项: { 自动取汇率?: Partial<FxDeps> } = {}): Promise<结算结果<确认结算成功>> {
   const 头 = await 开头(me, "填");
   if (!头.ok) return 头;
   // 页面上看到的金额和币种：缺 / 格式不对按对不上算（防两个人同时在改、或页面是旧的：确认的一定是眼前这个数）
@@ -377,6 +378,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     && (看到的.底价 === null || (typeof 看到的.底价 === "number" && Number.isFinite(看到的.底价)))
     ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
+  const 预取 = 选项.自动取汇率 ? await 结算汇率预取(String(projectId ?? ""), 看.币种, 选项.自动取汇率) : null;
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
@@ -391,7 +393,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
     if (!对得上) return 拒(确认数对不上话);
-    const 汇率错 = await 确认汇率门(tx, p.id, p.settleCurrency);
+    const 汇率错 = (预取 && p.settleCurrency ? await 结算汇率门(tx, me, p, p.settleCurrency, 预取, undefined, 现在) : null) ?? (await 确认汇率门(tx, p.id, p.settleCurrency));
     if (汇率错) return 拒(汇率错);
     // 条件更新：写事务独占，到这里没人能插进来；改到 0 行（别处刚确认）按「没变」回、不重复固定、不重复记日志
     const 改 = await tx.project.updateMany({

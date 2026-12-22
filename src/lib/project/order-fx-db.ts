@@ -204,9 +204,10 @@ export async function 结算汇率门(tx: Prisma.TransactionClient, me: 写人, 
   if (!回款汇率开着() || 币种 === 默认币种) return null;
   const 有 = await tx.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: 币种 } } });
   if (有?.rate != null) return null;
-  const day = 有?.day || 取?.day || (await 赢单日(tx, p.id)) || "";
+  const 现日 = 有?.day || (await 赢单日(tx, p.id)), day = 现日 || 取?.day || "";
   const 手录了 = !!手录 && 手录.rate != null && 手录.rate !== "";
   if (取?.取到 && !手录了) {
+    if (现日 && 取.day !== 现日) return 没取到话; // 取的那几秒里订单退回又重进、换了日子：旧日子的率不落，重试会按新日子取
     const 列 = { rate: 取.取到.rate, rateDay: 取.取到.rateDay, source: "auto", manualReason: null, day };
     await 回款汇率写(() => (有 ? tx.entProjectFx.update({ where: { id: 有.id }, data: 列 }) : tx.entProjectFx.create({ data: { projectId: p.id, currency: 币种, ...列 } })));
     return null;

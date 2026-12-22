@@ -113,7 +113,8 @@ export async function POST(req: Request) {
 /** E-864：附件是保存沟通以后才传的，只带录音 / 通话记录 / 聊天记录文件的沟通要等附件落库才算有效，传上了重算这位客户的三态钟（列表状态不等夜扫）；出错吞掉，不能让上传说成失败 */
 async function 附件后重算三态钟(followUpId: string): Promise<void> {
   try {
-    const f = await prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } });
+    // 权限上面认过了，按 id 取全：只负责项目的人看不到客户，限定读会读空、漏算（T-0806）
+    const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } }));
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
     console.error("附件上传后重算三态失败", e);

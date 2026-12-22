@@ -29,6 +29,7 @@ import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/lib/project/recon-batch";
 import { 页面改过话 } from "@/lib/project/recon-steps";
 import { 核对写 } from "@/lib/project/recon-scope";
+import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/lib/project/recon-sheet";
 import { 填结算, 确认结算 } from "@/lib/project/settle-write";
 import { 没固定原因 } from "@/lib/project/settle-words";
@@ -353,6 +354,115 @@ describe("提成、底价", () => {
     expect([预.会固定, 预.不固定]).toEqual([[], { [`缺 USD 的${没固定原因.缺赢单汇率.slice(1)}`]: 1 }]);
     expect(好(await 接着写(好(await 开(表, { 带确认: true })).批次Id!))).toMatchObject({ 没写: [], 固定了: 0, 预演会固定: 0 });
     expect(await 提成("o-ding")).toMatchObject({ basePrice: 500, fixedAt: null, fixedTotal: null });
+  });
+
+  // T-0807：外币单只填「结算确认」、没动结算金额，和改了金额的同一规矩
+  const 确 = { 结算确认状态: "已确认" };
+  const 汇率行 = () => prisma.entProjectFx.findMany({ where: { projectId: "o-jia" } });
+  /** o-jia 已经填好美元结算、待确认，库里没有汇率；负责人配两档 = 没有汇率就固定不了提成 */
+  const 外币待确认 = async (知道哪天 = true) => {
+    await 设两档();
+    await prisma.project.update({ where: { id: "o-jia" }, data: { settleCurrency: "USD" } });
+    await prisma.entCommission.update({ where: { projectId: "o-jia" }, data: { basePriceCurrency: "USD" } });
+    if (知道哪天) await prisma.projectNodeLog.create({ data: { projectId: "o-jia", kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "合同签订", at: 北京(3, 12), userId: 销售.id } as never });
+  };
+  const 没动 = async () => expect([await 汇率行(), await 单("o-jia"), await 提成("o-jia")]).toMatchObject([[], { settleStatus: "待确认", settleConfirmedAt: null }, { fixedAt: null }]);
+
+  it("外币只填确认、知道赢单日：预演要写；写完汇率、确认、提成都在；撤回后汇率留着、解锁，和改了金额的一样", async () => {
+    await 外币待确认();
+    const 取汇率 = 汇(7.1), 结果: unknown[] = [];
+    for (const 改 of [确, { ...确, 结算金额: 905 }]) {
+      const 表 = await 表of({ 主表: { "o-jia": 改 } });
+      const 预 = await 比(表, 财务, true);
+      expect(预.格们.every((g) => g.结果 === "要写")).toBe(true);
+      expect([预.外币缺汇率, 预.取到汇率后会固定]).toEqual([[{ 订单编号: "o-jia", 币种: "USD", 日: 北京日(北京(3, 12)) }], ["o-jia"]]);
+      expect(计划摘要(预).join("\n")).toMatch(/外币结算缺汇率｜o-jia｜USD｜写之前按进订单那天自动取/);
+      const o = 好(await 开(表, { 带确认: true, 取汇率, 指纹: 预.指纹 }));
+      const r = 好(await 接着写(o.批次Id!, 财务, undefined, 取汇率));
+      expect(r).toMatchObject({ 没写: [], 固定了: 1, 预演会固定: 1, 没固定: [] });
+      const p = await 单("o-jia");
+      expect(p.settleStatus).toBe("已确认");
+      expect(await 汇率行()).toMatchObject([{ currency: "USD", rate: 7.1, day: 北京日(北京(3, 12)), source: "auto", confirmedById: 财务.id, confirmedAt: p.settleConfirmedAt }]);
+      expect(await 提成("o-jia")).toMatchObject({ fixedTierFxRate: 7.1, fixedAt: p.settleConfirmedAt });
+      expect(好(await 撤(r.批次Id)).留下).toEqual([]);
+      expect([await 单("o-jia"), await 提成("o-jia")]).toMatchObject([{ settleStatus: "待确认", settleAmount: 900.5 }, { fixedAt: null }]);
+      结果.push((await 汇率行()).map(({ rate, day, rateDay, source, confirmedAt, confirmedById }) => ({ rate, day, rateDay, source, confirmedAt, confirmedById })));
+      await prisma.entProjectFx.deleteMany();
+      过(1000);
+    }
+    expect(结果[0]).toEqual(结果[1]);
+    expect(结果[0]).toMatchObject([{ rate: 7.1, confirmedAt: null, confirmedById: null }]);
+  });
+
+  it("外币只填确认、不知道赢单日：拒，不取、不落汇率；同一单别的格照写", async () => {
+    await 外币待确认(false);
+    const 取汇率 = 汇(7.1), 表 = await 表of({ 主表: { "o-jia": { ...确, 可开票金额: 460 } } });
+    await prisma.entProjectInvoice.deleteMany({ where: { projectId: "o-jia" } });
+    const o = 好(await 开(表, { 带确认: true, 取汇率 }));
+    expect(o.计划.格们.find((g) => g.字段 === "结算确认状态")).toMatchObject({ 结果: "不写", 因: 外币缺汇率话 });
+    expect(o.计划.外币缺汇率).toEqual([{ 订单编号: "o-jia", 币种: "USD", 日: null }]);
+    expect(取汇率.fetchImpl).not.toHaveBeenCalled();
+    if (o.批次Id) 好(await 接着写(o.批次Id, 财务, undefined, 取汇率));
+    await 没动();
+  });
+
+  it("外币只填确认、接口取不到：开批时取不到整单不写；开批取到、写那步取不到也拒，汇率和确认都不落", async () => {
+    await 外币待确认();
+    const 表 = await 表of({ 主表: { "o-jia": 确 } });
+    const o = 好(await 开(表, { 带确认: true }));
+    expect([o.批次Id, o.计划.格们.map((g) => [g.结果, g.因]), o.计划.会固定, o.计划.不固定]).toEqual([null, [["不写", 外币缺汇率话]], [], { [没取到汇率不固定话]: 1 }]);
+    await 没动();
+    const 二 = 好(await 开(表, { 带确认: true, 取汇率: 汇(7.1) }));
+    expect(好(await 接着写(二.批次Id!))).toMatchObject({ 写成步: 0, 固定了: 0, 没固定: ["o-jia"], 没写: [{ 字段: ["结算确认状态"], 因: expect.stringMatching(/汇率未取到/) }] });
+    await 没动();
+  });
+
+  it("外币只填确认、记账那一下失败：汇率、确认、提成一起回滚", async () => {
+    await 外币待确认();
+    const 取汇率 = 汇(7.1), o = 好(await 开(await 表of({ 主表: { "o-jia": 确 } }), { 带确认: true, 取汇率 }));
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER 坏账 BEFORE INSERT ON EntImportRow BEGIN SELECT RAISE(ABORT, '坏'); END`);
+    try { expect(好(await 接着写(o.批次Id!, 财务, undefined, 取汇率)).没写.map((x) => x.因)).toEqual([expect.stringMatching(/出错/)]); } finally { await prisma.$executeRawUnsafe("DROP TRIGGER 坏账"); }
+    await 没动();
+  });
+
+  it.each(["开批之后", "正在取的那一下"])("外币只填确认、%s有人手填了汇率：照手填的确认和固定，不覆盖", async (何时) => {
+    await 外币待确认();
+    const 取汇率 = 汇(7.1), o = 好(await 开(await 表of({ 主表: { "o-jia": 确 } }), { 带确认: true, 取汇率 }));
+    const 手填 = () => 回款汇率写(async () => { await prisma.entProjectFx.create({ data: { projectId: "o-jia", currency: "USD", day: 北京日(北京(3, 12)), rate: 6.5, source: "manual", manualReason: "合同约定" } }); }); // 取的那一下在财务（只读管理员）的身份里，要放行才写得进
+    if (何时 === "开批之后") await 手填();
+    const 原取 = 取汇率.fetchImpl as unknown as (u: string) => Promise<Response>;
+    const 边取边填 = vi.fn(async (u: string) => { if (!(await 汇率行()).length) await 手填(); return 原取(u); });
+    const r = 好(await 接着写(o.批次Id!, 财务, undefined, { ...取汇率, fetchImpl: 边取边填 as never }));
+    expect(边取边填).toHaveBeenCalledTimes(何时 === "开批之后" ? 0 : 1);
+    expect(r).toMatchObject({ 没写: [], 固定了: 1 });
+    expect(await 汇率行()).toMatchObject([{ rate: 6.5, source: "manual", manualReason: "合同约定", confirmedById: 财务.id }]);
+    expect(await 提成("o-jia")).toMatchObject({ fixedTierFxRate: 6.5 });
+  });
+
+  it("外币只填确认、不带确认：确认暂缓，不为它取汇率，同一单别的格照写", async () => {
+    await 外币待确认();
+    await prisma.entProjectContract.deleteMany({ where: { projectId: "o-jia" } });
+    const o = 好(await 开(await 表of({ 主表: { "o-jia": { ...确, 居间费: 25 } } })));
+    expect(o.计划.格们.map((g) => [g.字段, g.结果]).sort()).toEqual([["居间费", "要写"], ["结算确认状态", "暂缓"]].sort());
+    expect(计划摘要(o.计划).join("\n")).not.toContain("外币结算缺汇率"); // 不取，就不说会自动取
+    expect(好(await 接着写(o.批次Id!)).没写).toEqual([]);
+    expect((await 单("o-jia")).brokerFee).toBe(25);
+    await 没动();
+  });
+
+  it("人民币、汇率开关关着、已有汇率：只填确认照旧确认，一次都不取", async () => {
+    await 外币待确认();
+    for (const 况 of ["人民币", "关着", "已有"]) {
+      await prisma.project.update({ where: { id: "o-jia" }, data: { settleCurrency: 况 === "人民币" ? "CNY" : "USD", settleStatus: "待确认", settleConfirmedAt: null } });
+      if (况 === "已有") await prisma.entProjectFx.create({ data: { projectId: "o-jia", currency: "USD", day: 北京日(北京(3, 12)), rate: 6.8 } });
+      await 拨(...开关们.filter((k) => 况 !== "关着" || k !== "payment-fx"));
+      const 取汇率 = 汇(7.1), 表 = await 表of({ 主表: { "o-jia": 确 } });
+      expect((await 比(表, 财务, true)).外币缺汇率).toEqual([]);
+      expect(好(await 接着写(好(await 开(表, { 带确认: true, 取汇率 })).批次Id!, 财务, undefined, 取汇率)).没写).toEqual([]);
+      expect((await 单("o-jia")).settleStatus).toBe("已确认");
+      expect(取汇率.fetchImpl).not.toHaveBeenCalled();
+      expect((await 汇率行()).map((x) => x.rate)).toEqual(况 === "已有" ? [6.8] : []);
+    }
   });
 
   it("线下已结清、待判定：带确认写了也不固定、标记不变，预演按原因数；没底价的也数", async () => {

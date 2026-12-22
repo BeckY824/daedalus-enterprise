@@ -56,6 +56,8 @@ export const nextConfig: NextConfig = {
   // Prisma 生成的客户端里有动态路径，Turbopack 会把整个项目追进 standalone（含 public/）；Dockerfile 另外再拷一遍 public，
   // 扫名片的 115 MB 识别文件就会在镜像里出现两份。public/ocr 不追，只走 COPY public 那一份；服务器识别的 ocr-server 也是 Dockerfile 单独拷
   outputFileTracingExcludes: { "*": ["public/ocr/**", "ocr-server/**"] },
+  // 设置「功能使用情况」运行时读这份 SQL（lib/enterprise/use-count-report.ts），带进 standalone
+  outputFileTracingIncludes: { "/settings": ["scripts/sql/use-count-all.sql"] },
   // 全项目没有一处用 next/image；关掉图片优化，/_next/image 那条路就不走了，运行时也就用不到 sharp
   images: { unoptimized: true },
 

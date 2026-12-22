@@ -26,7 +26,8 @@ const 根 = path.resolve(__dirname, "..");
 //  - customers/actions.ts 净 +3（客户名称只能填单位名：新建、改名、企业自填名）；customers/query.ts +2（按列筛选的企业版口径）；customers/[id]/page.tsx +1（别线公海客户的只读页）；
 //  - settings/exempt-actions.ts、enterprise/market-transfer.ts 各 +1（豁免次数、录入后转负责人只在企业版有）；agent/commission-unfixed.ts +2 与 agent/tools.ts −1（提成说明从 tools.ts 搬出）。基线 1103 → 1112。
 // 12-22 第 3 次上线 +2：enterprise/legacy-transfer.ts 能用()（留存划转只在企业版有，T-0219）、enterprise/pool-rules.ts（别线公海客户的转让拒绝话，T-0762），语义都是「企业版才有的规则」、无对应能力 key。基线 1112 → 1114。
-const 基线 = 1114;
+// 12-22 第 5 次上线 +5：enterprise/own-project-follow.ts（只负责项目、看不到客户的人记沟通 / 改沟通 / 出卡认项目，T-0808），语义都是「企业版才有的规则」、无对应能力 key。基线 1114 → 1119。
+const 基线 = 1119;
 const 定义文件 = new Set(["src/lib/enterprise/switch.ts", "src/lib/capability.ts"]);
 
 function 源文件(目录: string): string[] {

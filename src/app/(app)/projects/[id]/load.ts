@@ -101,6 +101,7 @@ import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
 import { 能切金额待核 } from "@/lib/project/amount-pending";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /**
  * 重复咨询「其他在推项目」那一格：看得到的那几个补上直达地址（补项目去，同 repeat-unbuilt.ts 待补建一栏），
@@ -581,8 +582,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 别的客户们 = 企业 && 露 ? [...new Set(p.followUps.map((f) => f.followUp.customerId).filter((c): c is string => !!c && c !== p.customerId))] : [];
   /* 沟通正文、节点备注、下一步、异常原因里的号码：客户在公海就打码（同客户页）；沟通按它自己记在哪位客户名下判 */ const 码 = <T extends string | null>(s: T): T => 公海文字打码(s, !!p.customer.pool), 别家公海 = await 在公海的客户们(可见沟通.map((f) => f.followUp.customerId).filter((c) => c !== p.customerId)); const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
   const 给附件 = (c: string | null) => 企业 && 露 && !!c && (c === p.customerId || 看得到别的.has(c));
-  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
+  // 只负责项目、看不到客户的人（T-0808）：附件接口只认自己记的那条上自己传的，别的点开 404，名字也不下发
+  const 只给自己的 = new Set(企业 && 露 && !别线客户 && !看得到客户.has(p.customerId) ? 可见沟通.filter((f) => f.followUp.customerId === p.customerId).map((f) => f.followUp.id) : []);
+  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId) && (!只给自己的.has(f.followUp.id) || f.followUp.ownerId === me.id)).map((f) => f.followUp.id));
   const 沟通附件: Map<string, 附件[]> = 别线客户 ? await 本人传的附件(me, [...带附件的]) : 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
+  for (const [id, 们] of 沟通附件) if (只给自己的.has(id)) 沟通附件.set(id, 们.filter((a) => a.传的人 === me.id));
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看
@@ -654,7 +658,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(企业 && !公海 && p.ownerId === me.id && p.phase === "线索" ? await 放弃入口of(me, p.id) : {}),
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
-      时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org),
+      时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org), ...(!p.scheduledAssignTo && !自动分配能用() ? { 没开通: true as const } : {}),
     } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...(财务等待 ? { 财务等待 } : {}), ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）

@@ -94,6 +94,8 @@ const 不算列表页 = [
   // 设置 → 附件占比（二阶段 5.2）：只读统计报表，三张小表（按部门 / 按文件类型 / 按人）是汇总数字，不是业务记录列表；
   // 没有筛选、批量、列设置、行操作，业务记录本身的列表页还是各自的 DataList
   "src/app/(app)/settings/AttachUsageTab.tsx",
+  // 设置 → 功能使用情况（T-0741）：只读统计报表，一个功能一行是汇总数字，不是业务记录；没有批量、列设置、行操作
+  "src/app/(app)/settings/FeatureUsageTab.tsx",
   // 企业版主渠道弹窗（11-08 渠道两层）：管的是主渠道字典（名字、可设子渠道、支持自拓、停用），一页放得下；
   // 只有搜索和改名停用，没有分页、批量、列设置，渠道本身的列表页还是 ChannelsView
   "src/app/(app)/channels/MainChannels.tsx",

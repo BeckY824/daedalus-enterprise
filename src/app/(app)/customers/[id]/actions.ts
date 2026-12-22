@@ -1,5 +1,6 @@
 "use server";
 
+import { 自己负责的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow";
 import { 记入站编号 } from "@/lib/enterprise/feishu-write-mark";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { hasVisibleText } from "@/lib/form-validation";
@@ -250,11 +251,12 @@ export async function saveFollowUp(input: FollowUpInput) {
     if (input.id && 企业版()) {
       // 组员记的沟通挂在别人名下的项目上，客户对他连带只读、限定层可能滤掉：限定层没给的，只再认「我记的」那一条（别人的照旧说不在了）
       const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, participants: true } as const;
-      const 原那条 = (await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 }))
-        ?? (await 看全部(() => prisma.followUp.findFirst({ where: { id: input.id!, ownerId: user.id }, select: 选 })));
+      const 限定给的 = await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 });
+      const 原那条 = 限定给的 ?? (await 看全部(() => prisma.followUp.findFirst({ where: { id: input.id!, ownerId: user.id }, select: 选 })));
       if (!原那条 || 原那条.customerId !== input.customerId) return { ok: false as const, error: "这条跟进已经不在了，刷新看看" };
       原标题 = 原那条.title;
-      if (!(await 能改这条沟通(user, { customerId: 原那条.customerId, id: input.id }))) {
+      // 限定层没给的（只负责项目、看不到客户）：身为负责人的管理也只按本人 30 分钟判（T-0808）
+      if (!限定给的 || !(await 能改这条沟通(user, { customerId: 原那条.customerId, id: input.id }))) {
         const 挡 = await 本人限时改挡(user, { id: input.id, ...原那条 });
         if (挡) return { ok: false as const, error: 挡 };
         本人限时 = true;
@@ -287,6 +289,12 @@ export async function saveFollowUp(input: FollowUpInput) {
     */
     const 目标 = await prisma.customer.findUnique({ where: { id: input.customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
     const 只读档 = 目标 ? await 只读客户(defaultClient, 目标) : false;
+    /*
+      只负责项目、看不到客户的人（T-0808）：新记一条挂到自己负责的项目上（能不能记下面 定沟通挂哪个项目 核），或改自己 30 分钟内记的那条（上面 本人限时改挡 核过）。
+      只写这一条沟通：不领公海、不建待办 / 计划；别的照旧当客户看不到
+    */
+    const 自己项目 = 目标 ? null : input.id ? (本人限时 ? await 自己项目上我记的(user, input.customerId, input.id) : null)
+      : 要挂项目的类型(input.type) && !免挂项目中() && !extra?.tasks?.length && !extra?.plan && !extra?.完成计划 ? await 自己负责的项目(user, input.customerId, input.projectId) : null;
     /*
       企业版只能看的客户（虚线下属的、市场成员相关的、只因进了项目组看得到的）：照旧不能改、不能建待办 / 计划。
       唯一例外（11-17 客户定「组员能记，限本项目的组员」）：新记一条沟通、挂到我已进组的在推项目上——下面 定沟通挂哪个项目 核
@@ -328,21 +336,23 @@ export async function saveFollowUp(input: FollowUpInput) {
       if (挡) return { ok: false as const, error: 挡 };
     }
     // 挂的联系人、商机要是这位客户名下的（审核 11-18 权限 P2-7）：别的客户的联系人挂不上来；企业版挂靠到这位客户的联系人也算
-    if (input.contactId && typeof input.contactId === "string") {
+    // 自己项目 改已有的：联系人、商机原样带回来（换了的由 限时改越界 拒），这个人看不到联系人，不在这里查
+    const 原样带回 = !!自己项目 && !!input.id;
+    if (!原样带回 && input.contactId && typeof input.contactId === "string") {
       const 联系人在 = await prisma.contact.count({ where: { id: input.contactId, OR: [{ customerId: input.customerId }, ...(企业版() ? [{ customerLinks: { some: { customerId: input.customerId } } }] : [])] } });
       if (!联系人在) return { ok: false as const, error: "选的联系人不是这位客户的，请重新选择" };
     }
-    if (input.opportunityId && typeof input.opportunityId === "string") {
+    if (!原样带回 && input.opportunityId && typeof input.opportunityId === "string") {
       const 商机在 = await prisma.opportunity.count({ where: { id: input.opportunityId, customerId: input.customerId } });
       if (!商机在) return { ok: false as const, error: "选的商机不是这位客户的，请重新选择" };
     }
     // 企业版沟通方式（10-31）：选的方式对出 type；改已有的、方式没变的不查停用
     const 读原 = () => prisma.followUp.findUnique({ where: { id: input.id! }, select: { method: true, initiator: true, type: true, projectNode: { select: { projectId: true } } } });
-    const 原 = input.id ? await (本人改只读的 ? 看全部(读原) : 读原()) : null;
+    const 原 = input.id ? await (本人改只读的 || 自己项目 ? 看全部(读原) : 读原()) : null;
     const 方式 = await 定沟通方式(input.method, input.type, 原?.method);
     if (!方式.ok) return 方式;
     // 组员来记只认沟通：选的方式对出来是待办 / 提醒的照旧只读
-    if (组员来记 && !要挂项目的类型(方式.type)) return { ok: false as const, error: await 只读话(defaultClient) };
+    if ((组员来记 || (自己项目 && !input.id)) && !要挂项目的类型(方式.type)) return { ok: false as const, error: await 只读话(defaultClient) };
     // 沟通必须挂项目（11-17）：没挂项目的待办 / 提醒改成沟通 = 绕过来记了一条不挂项目的沟通，不让改（老的客户沟通照旧能改）
     if (input.id && 企业版() && 原 && !要挂项目的类型(原.type) && 要挂项目的类型(方式.type) && !原.projectNode) return { ok: false as const, error: 待办改沟通话 };
     // 本人限时改只改内容：沟通不能改成待办 / 提醒（那会带出待办、离开项目的沟通统计），待办 / 提醒也不能改成沟通（同上一条）
@@ -372,7 +382,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       我得是负责人或已进组的组员；没给项目时能记的只有一个就挂它，几个要人选，没有就说先建项目（lib/project/follow-needs-project.ts）。
       背调存档（不挂项目也能存）不管。待办 / 提醒给了项目照样核那一个。拦下的整条不存
     */
-    const 在公海 = !input.id && !!(await prisma.customerPool.findUnique({ where: { customerId: input.customerId }, select: { customerId: true } }));
+    const 在公海 = !input.id && !自己项目 && !!(await prisma.customerPool.findUnique({ where: { customerId: input.customerId }, select: { customerId: true } }));
     // 没设业务角色的领不了（11-03）：记了就等于没领到却留了条沟通，直接说清楚，不记
     if (在公海 && 企业版() && 没设业务角色(await 权限组织(), user.id)) return { ok: false as const, error: 没业务角色不能领话 };
     // 角色不领公海的（市管、渠运、项目组员，V3.5.1）同样不记
@@ -391,7 +401,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     let 售后 = false;
     const 要售后 = !input.id && 企业版() && input.售后回访 === true && 要挂项目的类型(方式.type);
     // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
-    if (!input.id && 目标 && 企业版() && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
+    if (!input.id && (目标 || 自己项目) && 企业版() && !免挂项目中() && (给的项目 || 要挂项目的类型(方式.type))) {
       const 定 = await 定沟通挂哪个项目(user, input.customerId, 给的项目, 要售后);
       // 组员来记：没有我能记的在推项目 = 这位客户我只能看，照旧说只读（不叫他去建项目）；几个要选、选的不行照说。
       // 有我能记售后回访的交付结清项目（组员进了那个项目的组）照原话说，让他选
@@ -406,14 +416,14 @@ export async function saveFollowUp(input: FollowUpInput) {
     if (组员来记 && !挂到) return { ok: false as const, error: await 只读话(defaultClient) };
     if (无效要拦 && !挂到) return { ok: false as const, error: 无效客户不能记沟通话 };
     // 客户不在 / 看不到（目标 = null）不在这里说，交给事务里那句「不在了 / 没权限」
-    if (!input.id && 目标) {
+    if (!input.id && (目标 || 自己项目)) {
       const 挡 = await 无意义(input.content.trim());
       if (挡) return { ok: false as const, error: 挡, 无意义: true as const };
     }
     const 领取了 = 在公海 && !无效公海 && await 领取([input.customerId]).then((r) => r.ok && r.updated > 0);
     // 组员来记（上面已核过）：这位客户在限定层是「只能看」，新建沟通会被拦，这一笔按全部写——只写这条沟通、挂项目、客户最近跟进
     // 本人改只读的（上面核过）同理：只写这一条沟通（和它带的待办），按全部写
-    const 这一笔 = <T,>(f: () => Promise<T>) => (组员来记 || 本人改只读的 ? 看全部(f) : f());
+    const 这一笔 = <T,>(f: () => Promise<T>) => (组员来记 || 本人改只读的 || 自己项目 ? 看全部(f) : f());
     // 组织表在事务外读好：事务里再用全局连接去读，单连接时会等到事务超时
     const 挂时组织 = 挂到 ? await 权限组织() : null;
     // 改已有的：新内容判为无意义时那句（事务外先判好，事务里内容真改了才用；开关、词表不在事务里读）

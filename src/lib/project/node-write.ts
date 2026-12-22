@@ -16,6 +16,7 @@ import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 import { 读组织于 } from "@/lib/enterprise/org";
 import { 节点序号 } from "./nodes";
 import { 企业版字典 } from "./stage-dict";
+import { 计步 } from "./step-timing";
 import { 在潜客培育, 离开了潜客培育, 撤培育计划, type 撤用库 } from "./nurture-plan";
 
 type 落点 = { phase: string; node: string; result: string | null };
@@ -48,20 +49,22 @@ export type 改项目节点入参 = {
 /** 返回撤了几条自动培育计划 */
 export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项目节点入参): Promise<number> {
   const { projectId, 从, 到, 另写, 留痕 } = 入;
+  // 分段计时（T-0722）：单步 >= 500ms 才记一行，不改顺序、不改结果
+  const 步 = <T,>(名: string, 做: () => Promise<T>): Promise<T> => 计步(`改项目节点·${名}`, projectId, 做);
   // 运行时兜底（类型被 as 绕过时）：另写里带了禁列就报错，不悄悄盖掉「到」或绕开负责人写入口
   for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
-  await tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } });
+  await 步("写项目", () => tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } }));
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
-  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, { 不发本人: 入.补底价不发本人 });
+  await 步("提成", () => 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, { 不发本人: 入.补底价不发本人 }));
   // 赢单日汇率（1217A-191）：进订单这一刻登记各外币一行（不连网），事务提交后由 改节点 补取
-  if (!入.不登记汇率) await 登记赢单汇率(tx, projectId, 从, 到, 入.留痕?.at ?? new Date());
+  if (!入.不登记汇率) await 步("登记赢单汇率", () => 登记赢单汇率(tx, projectId, 从, 到, 入.留痕?.at ?? new Date()));
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
   // 在潜客培育上终止进程（落线索流失等结局，节点不动）也算：项目不会再培育了（E-396 客户口径）。撤销条 / 撤销不恢复计划
   let 撤了 = 0;
-  if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 撤培育计划(tx, 入.操作人, projectId);
+  if (企业版() && (离开了潜客培育(从.node, 到.node) || (!!到.result && 从.result !== 到.result && 在潜客培育(到.node)))) 撤了 = await 步("撤培育计划", () => 撤培育计划(tx, 入.操作人, projectId));
   // 判无效的线索被恢复（线索流失 → 回到进行中）：判无效时记的待补没用掉的作废（invalid-makeup.ts，11-20），已用掉的不回收
-  if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 作废补位(tx, projectId);
-  await tx.projectNodeLog.create({
+  if (企业版() && 从.result === "线索流失" && 到.result !== "线索流失") await 步("作废补位", () => 作废补位(tx, projectId));
+  await 步("写节点变更", () => tx.projectNodeLog.create({
     data: {
       projectId, userId: 留痕.userId, ...(留痕.at ? { at: 留痕.at } : {}),
       fromPhase: 从.phase, fromNode: 从.node, fromResult: 从.result,
@@ -69,10 +72,10 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
       ...(留痕.categoryId !== undefined ? { categoryId: 留痕.categoryId } : {}),
       ...(留痕.reason !== undefined ? { reason: 留痕.reason } : {}),
     },
-  });
-  if (入.状态重算) await 跟着项目重算(tx, 入.状态重算.开, 入.状态重算.客户ids);
+  }));
+  if (入.状态重算) { const 重算 = 入.状态重算; await 步("重算客户状态", () => 跟着项目重算(tx, 重算.开, 重算.客户ids)); }
   // F-072：节点往前推进才提醒这个项目 30 天内的点评人（总控定，E-1029「推进到下一个节点」）：往回退、只换结局不算；项目合并、导入改项目是系统批量改数据，也不算
-  if (!入.不提醒点评人 && (从.phase !== 到.phase || 从.node !== 到.node) && 节点序号(到, 企业版字典) > 节点序号(从, 企业版字典)) await 点评后有进展(tx, { projectId, 谁: 留痕.userId, 事件: { 种: "节点", 到: 到.node }, ...(留痕.at ? { 现在: 留痕.at } : {}) });
+  if (!入.不提醒点评人 && (从.phase !== 到.phase || 从.node !== 到.node) && 节点序号(到, 企业版字典) > 节点序号(从, 企业版字典)) await 步("点评后有进展", () => 点评后有进展(tx, { projectId, 谁: 留痕.userId, 事件: { 种: "节点", 到: 到.node }, ...(留痕.at ? { 现在: 留痕.at } : {}) }));
   return 撤了;
 }
 

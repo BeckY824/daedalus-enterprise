@@ -44,3 +44,8 @@ textarea[data-set-id="business.intro"] { resize: none; }
 @media (max-width: 767px) { .set-lcols-pick { flex-direction: column; } .set-lcols-pick > .ant-select { max-width: none; } .set-lcols-grid { grid-template-columns: minmax(0, 1fr); } }
 /* 回收站「有已确认的回款，不会自动清」：只在两小句之间折行 */
 .set-trash-nobr { white-space: nowrap; }
+
+/* 功能使用情况（T-0741）：人数次数一行，0 淡一点 */
+.fu-note { margin: 0 0 var(--s3); font-size: var(--fs-note); color: var(--text-muted); }
+.fu-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fu-zero { color: var(--text-muted); }

@@ -27,8 +27,14 @@ export const AI_FEATURES = {
   asr: "录音转写",
   // 2026-11-22 录音点评 PR5：转写好了 AI 整理主题和要点（自动的第一次、重新整理都记；不扣个人 AI 提问次数）
   coachSum: "录音点评整理",
+  // T-0765：这三处人点了、模型成功后各记一条（失败、没调模型的不记），都只企业版有
+  prebrief: "战前速览",
+  reviewCard: "AI 复盘",
+  why: "历史变更问「为什么？」",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
+/** 只企业版有、本月用过才列进设置页的 */
+const 用过才列: ReadonlySet<AiFeature> = new Set<AiFeature>(["asr", "coachSum", "prebrief", "reviewCard", "why"]);
 
 /** 企业版把「简报」叫「智能总结」（10-27 会议：「将简报功能名称改为智能总结」）；只在服务端读开关 */
 export function 简报名(): string {
@@ -42,7 +48,7 @@ export async function recordAiUse(user: Actor, feature: AiFeature, summary: stri
 /** 秒：只有录音转写有（本月转了多少秒，按每条明细里的 秒 加起来） */
 export type AiUsage = { feature: AiFeature; label: string; count: number; 秒?: number }[];
 
-/** 本月（自然月）各功能的调用次数，含 0 的项（录音转写、录音点评整理例外：0 次不列），按功能固定顺序 */
+/** 本月（自然月）各功能的调用次数，含 0 的项（用过才列 里的例外：0 次不列），按功能固定顺序 */
 export async function aiUsageThisMonth(now = new Date()): Promise<AiUsage> {
   const start = businessDayjs(now).startOf("month").toDate();
   const rows = await prisma.auditLog.groupBy({
@@ -64,7 +70,7 @@ export async function aiUsageThisMonth(now = new Date()): Promise<AiUsage> {
     }
   }
   return (Object.keys(AI_FEATURES) as AiFeature[])
-    // 录音转写：只企业版、本月转过才列（开关关着 / 没用过时设置页和现在一样，PR4 审查；同设置页对 invite 的做法）；录音点评整理（PR5）同样
-    .filter((f) => (f !== "asr" && f !== "coachSum") || (企业版() && (map.get(f) ?? 0) > 0))
+    // 录音转写：只企业版、本月转过才列（开关关着 / 没用过时设置页和现在一样，PR4 审查；同设置页对 invite 的做法）；录音点评整理（PR5）、会前简报、复盘卡、历史问为什么（T-0765）同样
+    .filter((f) => !用过才列.has(f) || (企业版() && (map.get(f) ?? 0) > 0))
     .map((f) => ({ feature: f, label: f === "brief" && 企业版() ? "智能总结" : AI_FEATURES[f], count: map.get(f) ?? 0, ...(f === "asr" ? { 秒: 转写秒 } : {}) }));
 }

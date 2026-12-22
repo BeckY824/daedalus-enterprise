@@ -20,14 +20,15 @@ import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
 import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/enterprise/market-view-db";
 
 /** 删附件时带上：上传人和入库时刻（沟通附件限时删用） */
 type 删的附件 = { userId: string | null; createdAt: Date };
 
-/** 只本人传的（用户 id）= 别线公海上我写的沟通：这条上的附件只给我自己传的 */
+/** 只本人传的（用户 id）= 别线公海上我写的沟通，或看不到客户、只负责项目时我写的沟通（T-0806）：这条上的附件只给我自己传的 */
 type 认下 = { 叫法: string; 删依据?: string; 只本人传的?: string } | { 错: string; 状态: number };
 const 别线话 = "这位客户不存在或当前账号无权查看，请刷新确认";
 /** 别线公海客户（公海按业务线开着，pool-line-view.ts）：附件和别的内容一样不给 */
@@ -196,7 +197,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
       const 全看 = await 市场创建全看沟通附件(我, followUpId);
       if (全看) return 全看;
     }
-    return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
+    return (await 认自己项目上的沟通(我, followUpId, 要改, 附件)) ?? { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   }
   // 客户或项目在别线公海（T-0766）：记录人、上传人都得是本人（上传人由取附件的两处按 只本人传的 滤）。
   // 看：放；传、删：只在自己负责、没进公海的项目上放（T-0759 乙，删仍照 P-删-11 本人 30 分钟内），别的照旧不行
@@ -270,6 +271,32 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     } else if (组员?.inviteStatus !== "JOINED") return { 错: "你已经不在这个项目组里了，传不了附件", 状态: 403 };
   }
   return 下;
+}
+
+/**
+ * 只负责项目、看不到客户的人（T-0806）：沟通表跟客户限定，自己刚记的这条读不到，所以按 id 取全再核。
+ * 只认：我记的、挂的项目我负责、没进公海、都没删，项目本身照 认项目 看得到（回避期、别线公海照旧挡）。
+ * 传 = 核沟通项目（和记沟通同一份：结束了、只读、没业务角色都不行；售后回访照售后那道）；看、删只认自己传的，删另照 P-删-11。
+ * 别的一律回 null（当不在），不说原因，免得试出来有这条
+ */
+async function 认自己项目上的沟通(我: { id: string; role: string }, followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<认下 | null> {
+  if (附件 && 附件.userId !== 我.id) return null;
+  const f = await 看全部(() => prisma.followUp.findFirst({
+    where: { id: followUpId, ownerId: 我.id, deletedAt: null, projectNode: { is: { project: { is: { ownerId: 我.id, ...项目不在公海, deletedAt: null } } } } },
+    select: { customerId: true, afterSale: true, projectNode: { select: { projectId: true } } },
+  }));
+  if (!f?.projectNode) return null;
+  const { projectId } = f.projectNode;
+  const 看 = await 认项目(projectId, false);
+  if ("错" in 看) return null;
+  const 下 = { 叫法: `${看.叫法}的沟通记录`, 只本人传的: 我.id };
+  if (!要改) return 下;
+  if (要改 === "删") {
+    const 权 = 沟通附件删权of(我, await 权限组织(), 附件 ?? { userId: null, createdAt: new Date(0) });
+    return 权.可删 ? { ...下, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
+  }
+  const 挡 = await 核沟通项目(我, f.customerId, projectId, f.afterSale);
+  return 挡 ? { 错: 挡, 状态: 403 } : 下;
 }
 
 /** 别线公海客户上我写的沟通，能不能传 / 删附件：挂的项目是我负责、没进公海、我还改得了 */

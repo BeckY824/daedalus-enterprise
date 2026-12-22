@@ -54,21 +54,20 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
-import { prisma, defaultClient } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 本月已分, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key, 本月已分 } from "@/lib/enterprise/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 查号码 } from "@/app/(app)/customers/number-actions";
 import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
 import type { 查重领取沟通 } from "@/app/(app)/customers/pool-actions";
-import { 不是市场成员出口C话, 出口C作废话, 负责人到上限话, 负责人到上限预告话, 负责人到上限为什么, 客户其他在推项目, 出口C已转话, 出口C已转过话, 出口C交销售已分话, 出口C项目名, 重复咨询原始客户, 出口C没人接话, 出口C没人接预告话, 规则关着为什么, 待补建没写成话, 待补建没写成交的人话 } from "@/lib/enterprise/repeat-inquiry";
+import { 不是市场成员出口C话, 出口C作废话, 负责人到上限话, 负责人到上限预告话, 负责人到上限为什么, 客户其他在推项目, 出口C已转话, 出口C已转过话, 出口C项目名, 重复咨询原始客户, 出口C没人接话, 出口C没人接预告话, 负责人接不了为什么, 待补建没写成话, 待补建没写成交的人话 } from "@/lib/enterprise/repeat-inquiry";
 import { 查重领取 } from "@/app/(app)/customers/pool-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
-import { 分配谁能用key, 分配方式id } from "@/lib/enterprise/assign-use";
 import { 读项目列表 } from "@/lib/project/list";
 import { 分配线索, 项目分配线, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { 公海项目市场转 } from "@/lib/enterprise/market-transfer";
@@ -81,6 +80,8 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 重复咨询来源, 仅记录用来源 } from "@/lib/project/system-created";
 import { 看成客户编号, 看成客户编号严 } from "@/lib/customer-no";
 import { 读未建线索, type 未建线索记录 } from "@/lib/enterprise/dupe-ledger";
+import { 未建键 } from "@/lib/enterprise/unbuilt-record";
+import { 补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import { 默认三态规则 } from "@/lib/project/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
 import { 读一位三态 } from "@/lib/enterprise/tri-state-hold";
@@ -330,19 +331,20 @@ describe("出口 C：在负责人名下新建线索", () => {
     await 没动(c.id);
   });
 
-  it("负责人到了持有上限（用户 11-23 照挑不到人处理）：框打开就说；交了一行项目不写，留待补建记录、通知这条线的销售管理 + 系统管理员；话里不带别人的持有数", async () => {
+  it("负责人到了持有上限（T-0577 交直属上级指定）：框打开就说；交了一行项目不写，留待补建记录、只通知负责人的直属上级；话里不带别人的持有数", async () => {
     const 内销管 = await 造人("smgr1", "内销管某", "sales_mgr", "内贸");
     const 外销管 = await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { managerId: 外销管.id } });
     const c = await 同事客户(外贸甲.id);
     await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [外贸甲.id]: 1 } } });
     invalidateSettingsCache();
     当(市场);
     await 查号码("手机号", c.号);
-    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 交销售: false, 没人接: 负责人到上限预告话(外贸甲.name, "销售管理") });
+    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 交销售: false, 没人接: 负责人到上限预告话(外贸甲.name, "直属上级") });
     // 填新的对接人：还没建（不建线索就不在客户下加人），名字、职务记在待补建里
     const r = await 出口C建线索("手机号", c.号, 沟通(), { 渠道: 新渠道, 对接人: { 名字: "李采购", 职务: "采购" } });
-    expect(r).toEqual({ ok: true, 没建: true, 提示: 负责人到上限话(外贸甲.name, "销售管理") });
-    expect(负责人到上限话(外贸甲.name, "销售管理")).not.toMatch(/\d/);
+    expect(r).toEqual({ ok: true, 没建: true, 提示: 负责人到上限话(外贸甲.name, "直属上级") });
+    expect(负责人到上限话(外贸甲.name, "直属上级")).not.toMatch(/\d/);
     await 没动(c.id);
     expect(await prisma.contact.count({ where: { customerId: c.id } })).toBe(1);
     // 台账：查号码那一行并成「没人接：负责人到上限」，同一行存待补建记录
@@ -354,24 +356,24 @@ describe("出口 C：在负责人名下新建线索", () => {
       对接人: { 新建: { 名字: "李采购", 职务: "采购" } }, 沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" },
       没建原因: 负责人到上限为什么, 线: "外贸", 客户负责人: { id: 外贸甲.id, 名: 外贸甲.name }, 交的人: { id: 市场.id, 名: 市场.name },
     });
-    expect(记.通知了.类别).toBe("销售管理");
-    expect(记.通知了.人.map((x) => x.id).sort()).toEqual([外销管.id, 总管.id].sort());
+    expect(记.通知了.类别).toBe("直属上级");
+    expect(记.通知了.人.map((x) => x.id).sort()).toEqual([外销管.id]);
     expect(JSON.stringify(记)).not.toContain(`老客户${序}`);
-    // 通知：外贸（负责人的线）的销售管理 + 系统管理员；内贸的销售管理、市场成员自己不收；不带客户名、号码、别人的持有数
+    // 通知：只有直属上级；同公司别的销售管理、系统管理员、市场成员自己不收；不带客户名、号码、沟通原文
     const 通 = await prisma.entNotice.findMany({ where: { kind: "待分配" } });
-    expect(通.map((x) => x.userId).sort()).toEqual([外销管.id, 总管.id].sort());
+    expect(通.map((x) => x.userId).sort()).toEqual([外销管.id]);
     expect(通.map((x) => x.userId)).not.toContain(内销管.id);
     for (const n of 通) {
       const 字 = `${n.title}\n${n.body}`;
       expect(字).toContain("持有上限");
       expect(字).toContain("小红书|笔记");
-      expect(字).toContain("老客户来电问新一期报价");
+      expect(字).not.toContain("老客户来电问新一期报价");
       expect(字).not.toContain(`老客户${序}`);
       expect(字).not.toContain(c.号);
     }
   });
 
-  it("负责人到持有上限、规则「线索分配」关着：只通知系统管理员（同 P-公海-15 前半）", async () => {
+  it("负责人到持有上限、没填直属上级：只通知系统管理员（规则「线索分配」关着也一样）", async () => {
     await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
     const c = await 同事客户(外贸甲.id);
     await setSetting(规则.线索分配.key, false);
@@ -562,150 +564,67 @@ describe("撞号面板：在推项目个数（只给市场成员，含 0）", ()
   });
 });
 
-describe("交销售：客户负责人接不了指定分配，新线索按区域自动分给销售、客户不动", () => {
+describe("客户负责人接不了指定分配：不由系统挑人，留待补建等直属上级指定（T-0577），客户不动", () => {
   const 交 = (c: { 号: string }, 负责人名: string, 补: object = {}) =>
     出口C建线索("手机号", c.号, 沟通(), { 渠道: 新渠道, 对接人: { 撞上的: true }, 负责人名, ...补 } as never);
+  const 没建 = { ok: true, 没建: true, 提示: 出口C没人接话(负责人接不了为什么, "系统管理员") };
 
-  it("负责人暂停参与分配：键写交销售；按客户号码定内贸、自动分给内贸销售（计入本月已分、进线索验证）；夹带的选人参数不认；客户和旧项目不动", async () => {
-    // 按组织看客户开着（正式库的样子）：市场成员看不到同事的客户，建在自己名下再自动分照样分得出去
+  it("负责人暂停（按组织看客户开着）、同线有能接的销售：框里先说清；夹带的选人参数不认；整笔不建、客户不动，市场成员看不到客户名", async () => {
     await setSetting(规则.按组织看客户.key, true);
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停" });
     invalidateSettingsCache();
     忘掉企业版范围();
     const c = await 同事客户(外贸甲.id);
-    const 客户前 = await prisma.customer.findUniqueOrThrow({ where: { id: c.id } });
     当(市场);
     expect(await 以谁的身份(市场.id, () => 查号码("手机号", c.号))).toMatchObject({ 状态: "重复", 出口C: { 负责人名: 外贸甲.name, 交销售: true } });
-    expect(await 以谁的身份(市场.id, () => 出口C框数据("手机号", c.号))).toMatchObject({ ok: true, 负责人名: 外贸甲.name, 交销售: true });
-    // 夹带外贸甲（客户负责人）当接手人：不认，照区域挑（手机号 139 → 内贸 → 乙）
-    const r = await 以谁的身份(市场.id, () => 交(c, 外贸甲.name, { ownerId: 外贸甲.id, 接手人: 外贸甲.id, toUserId: 外贸甲.id }));
-    expect(r).toEqual({ ok: true, 提示: 出口C交销售已分话(乙.name, 外贸甲.name), 负责人: 外贸甲.name });
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, id: { not: c.旧 } } });
-    expect(p).toMatchObject({
-      name: 出口C项目名(序, 1), ownerId: 乙.id, creatorId: 市场.id, channelId: 新渠道, source: 重复咨询来源, repeatOfCustomerId: c.id, repeatSeq: 1,
-      phase: "线索", node: "线索验证", awaitAssignAt: null, assignMode: "自动分配", flowLine: "内贸", contactId: c.王,
-    });
-    const 记 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } });
-    expect(记).toMatchObject({ toUserId: 乙.id, counted: true, way: "自动分配", line: "内贸" });
-    expect(await 本月已分(乙.id)).toBe(1);
-    expect(await 本月已分(外贸甲.id)).toBe(0);
-    // 沟通记在新线索上、记录人是市场成员
-    const 跟 = await prisma.followUp.findMany({ where: { customerId: c.id }, include: { projectNode: true } });
-    expect(跟.map((x) => [x.ownerId, x.projectNode?.projectId])).toEqual([[市场.id, p.id]]);
-    // 客户不动、旧项目不动
-    const 客户后 = await prisma.customer.findUniqueOrThrow({ where: { id: c.id } });
-    expect([客户后.salesOwnerId, 客户后.channelId]).toEqual([客户前.salesOwnerId, 客户前.channelId]);
-    expect(await prisma.project.findUniqueOrThrow({ where: { id: c.旧 } })).toMatchObject({ ownerId: 外贸甲.id, phase: "商机" });
-    // 接手的乙收到分配通知
-    expect(await prisma.entNotice.count({ where: { userId: 乙.id, kind: "自动分配", link: { startsWith: `/projects/${p.id}` } } })).toBe(1);
-    // P-公海-16：客户负责人（外贸甲）也收一条「重复咨询已交给乙」，链接只到客户页、不带线索；接手人那边不多收这一条
-    const 负责人通知 = await prisma.entNotice.findMany({ where: { userId: 外贸甲.id, kind: "分配" } });
-    expect(负责人通知).toHaveLength(1);
-    expect(负责人通知[0].body).toContain(乙.name);
-    expect(负责人通知[0].link).toBe(`/customers/${c.id}`);
-    expect(`${负责人通知[0].title}${负责人通知[0].body}${负责人通知[0].link}`).not.toContain(p.id);
-    expect(await prisma.entNotice.count({ where: { userId: 乙.id, kind: "分配" } })).toBe(0);
-  });
-
-  it("客户负责人是市场成员（市场管理名下）：交销售分给销售，客户仍在市场管理名下（不算市场转客户）", async () => {
-    const c = await 同事客户(市场管.id);
-    当(市场);
-    expect(await 查号码("手机号", c.号)).toMatchObject({ 出口C: { 负责人名: 市场管.name, 交销售: true } });
-    const r = await 交(c, 市场管.name);
-    expect(r).toEqual({ ok: true, 提示: 出口C交销售已分话(乙.name, 市场管.name), 负责人: 市场管.name });
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(市场管.id);
-    expect(await prisma.project.findUniqueOrThrow({ where: { id: c.旧 } })).toMatchObject({ ownerId: 市场管.id });
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, id: { not: c.旧 } } });
-    expect(p).toMatchObject({ ownerId: 乙.id, node: "线索验证" });
-    expect(await prisma.customerOwnerLog.count({ where: { customerId: c.id } })).toBe(0);
-  });
-
-  it("负责人账号停用（离职）：同样交销售", async () => {
-    const c = await 同事客户(外贸甲.id);
-    await prisma.user.update({ where: { id: 外贸甲.id }, data: { active: false } });
-    当(市场);
-    expect(await 查号码("手机号", c.号)).toMatchObject({ 出口C: { 交销售: true } });
-    expect(await 交(c, 外贸甲.name)).toMatchObject({ ok: true, 提示: 出口C交销售已分话(乙.name, 外贸甲.name) });
-    expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(外贸甲.id);
-    // 停用的客户负责人不发通知
-    expect(await prisma.entNotice.count({ where: { userId: 外贸甲.id } })).toBe(0);
-  });
-
-  it("挑不到人（这条线的销售都暂停了）：框打开就说，交了整笔不建（没有项目、没有分配记录、没有沟通）；市场成员名下什么都没有、看不到客户名", async () => {
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停", [乙.id]: "暂停" });
-    invalidateSettingsCache();
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    const 为什么 = "能接的销售都暂停或禁止了自动分配";
-    // 框照开、先说清（这条线没有销售管理：通知只发系统管理员）；交了整笔不建
-    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 交销售: true, 没人接: 出口C没人接预告话(为什么, "系统管理员") });
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "系统管理员") });
+    expect(await 以谁的身份(市场.id, () => 出口C框数据("手机号", c.号))).toMatchObject({ ok: true, 负责人名: 外贸甲.name, 交销售: true, 没人接: 出口C没人接预告话(负责人接不了为什么, "系统管理员") });
+    expect(await 以谁的身份(市场.id, () => 交(c, 外贸甲.name, { ownerId: 乙.id, 接手人: 乙.id, toUserId: 乙.id }))).toEqual(没建);
     await 没动(c.id);
-    expect(await prisma.project.count({ where: { ownerId: 市场.id } })).toBe(0);
-    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id } })).result).toBe(`没人接：${为什么}`);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(外贸甲.id);
+    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id } })).result).toBe(`没人接：${负责人接不了为什么}`);
+    expect(await prisma.project.count({ where: { ownerId: 市场.id } })).toBe(0);
     const me = { id: 市场.id, name: 市场.name, email: "mkt@x", role: "SALES", title: "" };
     const 列表 = JSON.stringify(await 以谁的身份(市场.id, () => 读项目列表(me as never, { pageSize: "100" })));
     expect(列表).not.toContain("老客户");
     expect(列表).not.toContain("重复咨询-NO.");
   });
 
-  it("挑不到人（这条线的销售都禁止分配）：同样整笔不建", async () => {
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "禁止", [乙.id]: "禁止" });
-    invalidateSettingsCache();
-    const c = await 同事客户(外贸甲.id);
+  it("负责人是市场管理（不是销售）、禁止分配、账号停用、规则「线索分配」关着且停用：同样整笔不建", async () => {
+    const 市 = await 同事客户(市场管.id);
     当(市场);
-    expect(await 查号码("手机号", c.号)).toMatchObject({ 出口C: { 负责人名: 外贸甲.name, 交销售: true } });
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话("能接的销售都暂停或禁止了自动分配", "系统管理员") });
-    await 没动(c.id);
-  });
-
-  it("负责人禁止分配：交销售，按区域分给别的销售", async () => {
+    expect(await 交(市, 市场管.name)).toEqual(没建);
+    await 没动(市.id);
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "禁止" });
     invalidateSettingsCache();
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 提示: 出口C交销售已分话(乙.name, 外贸甲.name), 负责人: 外贸甲.name });
-    expect(await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } })).toMatchObject({ ownerId: 乙.id, creatorId: 市场.id, awaitAssignAt: null, node: "线索验证" });
-  });
-
-  it("规则「线索分配」关着：没有自动分配，交销售整笔不建（框打开就说）；只通知系统管理员，这条线的销售管理不收", async () => {
+    const 禁 = await 同事客户(外贸甲.id);
+    expect(await 交(禁, 外贸甲.name)).toEqual(没建);
+    await 没动(禁.id);
+    await prisma.user.update({ where: { id: 外贸甲.id }, data: { active: false } });
+    const 停 = await 同事客户(外贸甲.id);
+    expect(await 交(停, 外贸甲.name)).toEqual(没建);
+    await 没动(停.id);
     await setSetting(规则.线索分配.key, false);
     invalidateSettingsCache();
-    const 销管 = await 造人("smgr", "销管某", "sales_mgr", "内贸");
-    const c = await 同事客户(外贸甲.id);
-    await prisma.user.update({ where: { id: 外贸甲.id }, data: { active: false } });
-    当(市场);
-    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 没人接: 出口C没人接预告话(规则关着为什么, "系统管理员") });
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(规则关着为什么, "系统管理员") });
-    await 没动(c.id);
-    expect(await prisma.project.count({ where: { ownerId: 市场.id } })).toBe(0);
-    const 通 = await prisma.entNotice.findMany({ where: { kind: "待分配" }, select: { userId: true, body: true } });
-    expect(通.map((x) => x.userId)).toEqual([总管.id]);
-    // 规则关着：建议打开规则或手动处理，不建议调配额 / 恢复参与分配（没有自动分配，调了也没用）
-    expect(通[0].body).toContain("请在组织规则里打开线索分配，或手动处理");
-    expect(通[0].body).not.toMatch(/调配额|恢复参与分配/);
-    expect(await prisma.entNotice.count({ where: { userId: 销管.id } })).toBe(0);
+    const 关 = await 同事客户(外贸甲.id);
+    expect(await 交(关, 外贸甲.name)).toEqual(没建);
+    await 没动(关.id);
+    expect(await prisma.entNotice.count({ where: { userId: 外贸甲.id } })).toBe(0);
   });
 
-  it("是系统分、不过「分配方式谁能用」：市场成员的角色用不了自动分配，交销售照样分出去", async () => {
-    await setSetting(分配谁能用key, { [分配方式id.自动]: ["sales_mgr"] });
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停" });
-    invalidateSettingsCache();
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    expect(await 交(c, 外贸甲.name)).toMatchObject({ ok: true, 提示: 出口C交销售已分话(乙.name, 外贸甲.name) });
-    expect(await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } })).toMatchObject({ ownerId: 乙.id, assignMode: "自动分配" });
-  });
-
-  it("交销售分出去以后：市场成员（按组织看客户开着）列表里没有客户名、详情不露客户和联系人、改不了负责人", async () => {
+  it("上级指定出去以后：市场成员（按组织看客户开着）列表里没有客户名、详情不露客户和联系人、改不了负责人", async () => {
     await setSetting(规则.按组织看客户.key, true);
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停" });
     invalidateSettingsCache();
     忘掉企业版范围();
     const c = await 同事客户(外贸甲.id);
     当(市场);
-    expect(await 以谁的身份(市场.id, () => 交(c, 外贸甲.name))).toMatchObject({ ok: true });
+    expect(await 以谁的身份(市场.id, () => 交(c, 外贸甲.name))).toEqual(没建);
+    当(总管);
+    const 行号 = (await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id, unbuilt: { not: null } } })).id;
+    expect(await 以谁的身份(总管.id, () => 补建待补建(未建键(行号, 0), 乙.id))).toMatchObject({ ok: true });
+    当(市场);
     const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
     expect(p.ownerId).toBe(乙.id);
     const me = { id: 市场.id, name: 市场.name, email: "mkt@x", role: "SALES", title: "" };
@@ -734,7 +653,7 @@ describe("交销售：客户负责人接不了指定分配，新线索按区域�
   });
 });
 
-describe("交销售之后的再分配：带标记的线索分给销售，客户仍不动", () => {
+describe("建好之后的再分配：带标记的线索分给销售，客户仍不动", () => {
   it("带标记的线索在新线索待分配（存量数据 / 之后被放回待分配的），总管理手动分给销售：客户还在市场管理名下；分配弹窗预看也不说客户会转走", async () => {
     const c = await 同事客户(市场管.id);
     const p = await prisma.project.create({ data: {
@@ -913,37 +832,29 @@ describe("命名加序与只读来源字段（E-218）", () => {
   });
 });
 
-describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务里满额顺延、判无效补发", () => {
+describe("负责人接不了：台账、待补建记录、通知", () => {
   const 交 = (c: { 号: string }, 负责人名: string, 这次 = 沟通()) => 出口C建线索("手机号", c.号, 这次, { 渠道: 新渠道, 对接人: { 撞上的: true }, 负责人名 });
-  /** 一条算数的分配记录（本月已分 +1） */
-  const 记一条 = (u: 人) => prisma.entLeadAssign.create({ data: { toUserId: u.id, fromUserId: 总管.id, byUserId: 总管.id, line: "内贸", kind: "营销", counted: true, month: 月份(), way: "自动分配" } });
-  const 设配额 = (u: 人, quota: number) => prisma.entLeadQuota.create({ data: { userId: u.id, quota, setById: 总管.id } });
 
   beforeEach(async () => {
-    // 客户负责人外贸甲暂停：走交销售；按号码定内贸（只有乙）
+    // 客户负责人外贸甲暂停：接不了；按号码定内贸
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停" });
-    await setSetting(不设配额key, false);
     invalidateSettingsCache();
   });
 
-  it("全部满额：整笔不建；台账这一行记「没人接：原因」；这条线（内贸）的销售管理 + 系统管理员收通知（编号、渠道、沟通摘要，不带客户名），外贸的销售管理不收", async () => {
+  it("台账这一行记「没人接：原因」、同一行存待补建记录；只有直属上级（内销管）收通知（编号、渠道，不带客户名、号码、沟通原文）", async () => {
     const 内销管 = await 造人("smgr1", "内销管某", "sales_mgr", "内贸");
-    const 外销管 = await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
-    // 销售管理也在自动分配池里：禁止掉，只看乙
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停", [内销管.id]: "禁止", [外销管.id]: "禁止" });
-    invalidateSettingsCache();
-    await 设配额(乙, 1);
-    await 记一条(乙);
+    await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { managerId: 内销管.id } });
     const c = await 同事客户(外贸甲.id);
     当(市场);
     // 先查号码（记一行「拦截」），框打开就说没人接
     await 查号码("手机号", c.号);
-    const 为什么 = "能接的销售本月都已满额";
-    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 交销售: true, 没人接: 出口C没人接预告话(为什么, "销售管理") });
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "销售管理") });
+    const 为什么 = 负责人接不了为什么;
+    expect(await 出口C框数据("手机号", c.号)).toMatchObject({ ok: true, 交销售: true, 没人接: 出口C没人接预告话(为什么, "直属上级") });
+    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "直属上级") });
     // 不建：没有新项目、没有新的分配记录、没有沟通
     expect(await prisma.project.count({ where: { customerId: c.id } })).toBe(1);
-    expect(await prisma.entLeadAssign.count()).toBe(1);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
     expect(await prisma.followUp.count({ where: { customerId: c.id } })).toBe(0);
     // 台账：查号码那一行并成「没人接：原因」
     const 账 = await prisma.entDupeHit.findMany({ where: { customerId: c.id } });
@@ -952,28 +863,27 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     const 记 = JSON.parse(账[0].unbuilt!) as 未建线索记录;
     expect(记).toMatchObject({
       状态: "待补建", 类: "没人接", 客户编号: 出口C项目名(序).replace("重复咨询-", ""), 渠道: { id: 新渠道, 名: "小红书|笔记" }, 对接人: { 撞上的联系人: c.王 },
-      沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "内贸",
+      沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "外贸", // 按原负责人的业务线，不按客户号码
+     
       客户负责人: { id: 外贸甲.id, 名: 外贸甲.name }, 交的人: { id: 市场.id, 名: 市场.name },
     });
     expect(businessValueOf(记.沟通.时间)).toBe(北京毫秒(沟通日, 10));
     expect(Date.now() - businessValueOf(记.交的时间)).toBeLessThan(60_000);
-    expect(记.通知了.类别).toBe("销售管理");
-    expect(记.通知了.人.map((x) => x.名).sort()).toEqual([内销管.name, 总管.name].sort());
+    expect(记.通知了.类别).toBe("直属上级");
+    expect(记.通知了.人.map((x) => x.名).sort()).toEqual([内销管.name]);
     expect(JSON.stringify(记)).not.toContain(`老客户${序}`);
     expect(JSON.stringify(记)).not.toContain(c.号);
-    // 通知：内贸销售管理 + 系统管理员（总管），外贸销售管理、市场成员自己不收
+    // 通知：只有直属上级；外贸销售管理、系统管理员、市场成员自己不收
     const 通 = await prisma.entNotice.findMany({ where: { kind: "待分配" }, orderBy: { userId: "asc" } });
-    expect(通.map((x) => x.userId).sort()).toEqual([内销管.id, 总管.id].sort());
+    expect(通.map((x) => x.userId).sort()).toEqual([内销管.id]);
     const 编号 = 出口C项目名(序).replace("重复咨询-", "");
     for (const n of 通) {
       const 字 = `${n.title}\n${n.body}`;
       expect(字).toContain(编号);
       expect(字).toContain("小红书|笔记");
-      expect(字).toContain("老客户来电问新一期报价");
-      expect(字).toContain(为什么);
+      expect(字).not.toContain("老客户来电问新一期报价");
       expect(字).not.toContain(`老客户${序}`);
       expect(字).not.toContain(c.号);
-      expect(字).toContain("请调配额、恢复参与分配");
     }
   });
 
@@ -982,7 +892,7 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     invalidateSettingsCache();
     const c = await 同事客户(外贸甲.id);
     当(市场);
-    const 话 = { ok: true, 没建: true, 提示: 出口C没人接话("能接的销售都暂停或禁止了自动分配", "系统管理员") };
+    const 话 = { ok: true, 没建: true, 提示: 出口C没人接话(负责人接不了为什么, "系统管理员") };
     const 格 = Math.floor(Date.now() / 600_000) * 600_000;
     const 钟 = vi.spyOn(Date, "now");
     try {
@@ -1010,7 +920,7 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     await 没动(c.id);
   });
 
-  it("待补建记录没写成（库出错）：不悄悄丢——通知不说「已留在撞号台账」、改说按通知手动建并带沟通全文，回话也说，操作日志留整份；下一次照发不并", async () => {
+  it("待补建记录没写成（库出错）：不悄悄丢——通知不说「已留在撞号台账」、改说找交的人要内容手动建（不带沟通原文），回话也说，操作日志留整份；下一次照发不并", async () => {
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停", [乙.id]: "暂停" });
     invalidateSettingsCache();
     const c = await 同事客户(外贸甲.id);
@@ -1022,19 +932,19 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     const 错 = vi.spyOn(console, "error").mockImplementation(() => {});
     const 长 = `老客户来电问新一期报价，${"要两台、含安装调试、开专票、".repeat(10)}月底前到货`;
     try {
-      const 为什么 = "能接的销售都暂停或禁止了自动分配";
+      const 为什么 = 负责人接不了为什么;
       expect(await 交(c, 外贸甲.name, 沟通({ content: 长 }))).toEqual({ ok: true, 没建: true, 提示: `${出口C没人接话(为什么, "系统管理员")}${待补建没写成交的人话(true)}` });
       // 服务端错误日志
       expect(错.mock.calls.some((x) => String(x[0]).includes("未建线索没记上"))).toBe(true);
       // 台账没有待补建（这一行的结果改动跟着一起回滚了，还是查号码时的「拦截」）
       const 账 = await prisma.entDupeHit.findMany({ where: { customerId: c.id } });
       expect(账.map((x) => [x.result, x.unbuilt])).toEqual([["拦截", null]]);
-      // 通知：不说已留在台账，说没写成、按通知手动建；沟通全文（不截 120 字）
+      // 通知：说没写成、找交的人要内容；不带沟通原文
       const 通 = await prisma.entNotice.findMany({ where: { kind: "待分配" } });
       expect(通.map((x) => x.userId)).toEqual([总管.id]);
-      expect(通[0].body).not.toContain("已留在撞号台账");
-      expect(通[0].body).toContain(待补建没写成话);
-      expect(通[0].body).toContain(长);
+      expect(通[0].link).toBeNull();
+      expect(通[0].body).toContain(待补建没写成话(市场.name));
+      expect(通[0].body).not.toContain("老客户来电问新一期报价");
       // 操作日志留整份待补建记录（补建时照它）
       const 日志 = await prisma.auditLog.findMany({ where: { action: "unbuilt_failed" } });
       expect(日志).toHaveLength(1);
@@ -1072,26 +982,7 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     expect(读未建线索("坏")).toEqual([]);
   });
 
-  it("线判不出（客户没区域、没电话，发起人没事业部）：两条线的销售管理 + 系统管理员都收", async () => {
-    const 内销管 = await 造人("smgr1", "内销管某", "sales_mgr", "内贸");
-    const 外销管 = await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停", [乙.id]: "暂停", [内销管.id]: "禁止", [外销管.id]: "禁止" });
-    invalidateSettingsCache();
-    // 只有邮箱的客户：按号码定不了线（查的是邮箱，客户和联系人的电话都空着）
-    序 += 1;
-    const 邮 = `buyer${序}@example.com`;
-    const c = await prisma.customer.create({ data: { name: `老客户${序}`, phone: "", salesOwnerId: 外贸甲.id, channelId: 老渠道, attributionChannelId: 老渠道, customerNo: 序 } });
-    await prisma.contact.create({ data: { name: "王经理", email: 邮, isPrimary: true, customerId: c.id } });
-    当(市场);
-    const 为什么 = "能接的销售都暂停或禁止了自动分配";
-    expect(await 出口C框数据("邮箱", 邮)).toMatchObject({ ok: true, 交销售: true, 没人接: 出口C没人接预告话(为什么, "销售管理") });
-    expect(await 出口C建线索("邮箱", 邮, 沟通(), { 渠道: 新渠道, 对接人: { 撞上的: true }, 负责人名: 外贸甲.name }))
-      .toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "销售管理") });
-    expect((await prisma.entNotice.findMany({ where: { kind: "待分配" } })).map((x) => x.userId).sort()).toEqual([内销管.id, 外销管.id, 总管.id].sort());
-    expect(await prisma.project.count({ where: { customerId: c.id } })).toBe(0);
-  });
-
-  it("收件人去掉发起人自己一个不剩（发起人兼任唯一的系统管理员、没有销售管理）：框里和交了都说「请找销售管理」，不发通知", async () => {
+  it("收件人去掉发起人自己一个不剩（发起人兼任唯一的系统管理员、没填直属上级）：框里和交了都说「请找系统管理员」，不发通知", async () => {
     // 总管设了业务线、没勾系统管理员 = 不算系统管理员；市场成员兼总管理（没设业务线）= 唯一的系统管理员
     await prisma.entMember.update({ where: { userId: 总管.id }, data: { line: "外贸" } });
     await prisma.entMember.update({ where: { userId: 市场.id }, data: { bizRole: "channel_ops,director" } });
@@ -1102,98 +993,17 @@ describe("交销售挑不到人：提醒能分配的人（P-转-38）；事务�
     expect([是系统管理员of(org, 市场.id), 是系统管理员of(org, 总管.id)]).toEqual([true, false]);
     const c = await 同事客户(外贸甲.id);
     当(市场);
-    const 为什么 = "能接的销售都暂停或禁止了自动分配";
+    const 为什么 = 负责人接不了为什么;
     const 框 = await 出口C框数据("手机号", c.号);
     expect(框).toMatchObject({ ok: true, 交销售: true, 没人接: 出口C没人接预告话(为什么, null) });
     const r = await 交(c, 外贸甲.name);
     expect(r).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, null) });
-    if (r.ok) expect(r.提示).toContain("请找销售管理");
+    if (r.ok) expect(r.提示).toContain("请找系统管理员");
     expect(r.ok && r.提示).not.toContain("已通知");
     expect(await prisma.entNotice.count({ where: { kind: "待分配" } })).toBe(0);
     await 没动(c.id);
   });
 
-  it("这条线没人（内贸没有销售）：不建，原因写这条线没人；只通知系统管理员", async () => {
-    await prisma.entMember.update({ where: { userId: 乙.id }, data: { line: "外贸" } });
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    const 为什么 = "内贸上没有能接的销售（或业务线对不上）";
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "系统管理员") });
-    await 没动(c.id);
-    expect((await prisma.entNotice.findMany({ where: { kind: "待分配" } })).map((x) => x.userId)).toEqual([总管.id]);
-    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id } })).result).toBe(`没人接：${为什么}`);
-  });
-
-  it("事务里挑中的人刚满额（事务外读的时候还没满）：顺延下一位", async () => {
-    const 丙 = await 造人("bing", "销售丙某", "sales", "内贸");
-    // 乙 0/1、丙 1/2：事务外挑乙（本月已分最少）
-    await 设配额(乙, 1);
-    await 设配额(丙, 2);
-    await 记一条(丙);
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    // 读完候选、进事务之前乙的配额被改成 0（同一刻别处调了配额）：事务里核出乙满了 → 顺延丙
-    // 打在底层连接上（prisma 是转发的代理，打在代理上会自己调自己）
-    const 原 = defaultClient.$transaction as (...x: unknown[]) => unknown;
-    let 第几笔 = 0;
-    const spy = vi.spyOn(defaultClient, "$transaction").mockImplementation((async function (this: unknown, ...a: unknown[]) {
-      if (typeof a[0] === "function" && ++第几笔 === 1) await defaultClient.entLeadQuota.update({ where: { userId: 乙.id }, data: { quota: 0 } });
-      return 原.apply(this, a);
-    }) as never);
-    try {
-      expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 提示: 出口C交销售已分话(丙.name, 外贸甲.name), 负责人: 外贸甲.name });
-    } finally {
-      spy.mockRestore();
-    }
-    // 第一笔事务核出乙满了回滚、第二笔给丙
-    expect(第几笔).toBe(2);
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
-    expect(p.ownerId).toBe(丙.id);
-    expect(await 本月已分(乙.id)).toBe(0);
-    expect(await 本月已分(丙.id)).toBe(2);
-    expect(await prisma.project.count({ where: { customerId: c.id } })).toBe(2);
-  });
-
-  it("事务里挑中的人刚满额、顺延下去没人可挑：回没建（不是失败），台账记「没人接」、通知系统管理员，一行项目 / 分配 / 沟通都不写", async () => {
-    // 内贸只有乙 0/1：事务外挑乙；进事务之前乙的配额被改成 0 → 事务里核出满了 → 跳过乙 → 没人了
-    await 设配额(乙, 1);
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    const 原 = defaultClient.$transaction as (...x: unknown[]) => unknown;
-    let 第几笔 = 0;
-    const spy = vi.spyOn(defaultClient, "$transaction").mockImplementation((async function (this: unknown, ...a: unknown[]) {
-      if (typeof a[0] === "function" && ++第几笔 === 1) await defaultClient.entLeadQuota.update({ where: { userId: 乙.id }, data: { quota: 0 } });
-      return 原.apply(this, a);
-    }) as never);
-    const 为什么 = "能接的销售本月都已满额";
-    try {
-      expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 没建: true, 提示: 出口C没人接话(为什么, "系统管理员") });
-    } finally {
-      spy.mockRestore();
-    }
-    // 出口 C 的事务只开了一笔（没重挑）；第 2 笔是收尾时撞号台账记「没人接」+ 待补建（同一次写入的小事务）
-    expect(第几笔).toBe(2);
-    await 没动(c.id);
-    expect((await prisma.entDupeHit.findFirstOrThrow({ where: { customerId: c.id } })).result).toBe(`没人接：${为什么}`);
-    expect((await prisma.entNotice.findMany({ where: { kind: "待分配" } })).map((x) => x.userId)).toEqual([总管.id]);
-  });
-
-  it("判无效补发：有内贸待补的丙先补（本来轮到乙）；分配记录不计数、补位记用在这条上；本月已分不涨", async () => {
-    const 丙 = await 造人("bing", "销售丙某", "sales", "内贸");
-    await setSetting(不设配额key, true);
-    invalidateSettingsCache();
-    await 记一条(丙);
-    await prisma.entLeadMakeup.create({ data: { userId: 丙.id, projectId: "坏线索", line: "内贸" } });
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    expect(await 交(c, 外贸甲.name)).toEqual({ ok: true, 提示: 出口C交销售已分话(丙.name, 外贸甲.name), 负责人: 外贸甲.name });
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
-    expect(p.ownerId).toBe(丙.id);
-    const 记 = await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } });
-    expect(记).toMatchObject({ toUserId: 丙.id, counted: false, way: "自动分配" });
-    expect(await prisma.entLeadMakeup.findFirstOrThrow()).toMatchObject({ usedAssignId: 记.id, usedProjectId: p.id });
-    expect(await 本月已分(丙.id)).toBe(1);
-  });
 });
 
 describe("项目列表按原始客户编号搜（检索读字段）：这一支短数字不当编号；搜不到看不到的同事线索", () => {

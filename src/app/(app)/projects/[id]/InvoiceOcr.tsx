@@ -27,9 +27,9 @@ type 带多单 = 草稿格 & { 多单?: boolean; 整张?: number | null };
 type 态 =
   | { 种: "空闲" }
   | { 种: "识别中" }
-  | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 没认出: boolean; 币没认出: boolean; 可重试: boolean }
+  | { 种: "完成"; 话: string; 购方: string | null; 提示: string | null; 金额提示: string | null; 没认出: boolean; 币没认出: boolean; 可重试: boolean }
   | { 种: "失败"; 话: string; 可重试: boolean };
-type 识别返回 = { ok?: boolean; 字段?: 发票字段; 提示?: string; 忙?: boolean };
+type 识别返回 = { ok?: boolean; 字段?: 发票字段; 提示?: string; 金额提示?: string; 忙?: boolean };
 
 /** 图片缩到长边 识别图长边（JPEG）：解不开 / 浏览器不支持返回 null */
 async function 缩图(f: File): Promise<Blob | null> {
@@ -153,7 +153,7 @@ export function useInvoiceOcr<T extends 带多单>({ 值, 改值, 默认币, 录
       if (新填.length) { 放({ ...草稿, ...(整填 ? { 整张: 认.数 } : {}) }); 系统填ref.current = new Set(新填); set系统填(新填); }
       const 认出格 = 摆.filter((k) => 认[k] != null);
       const 话 = j.忙 && j.提示 ? j.提示 : !认出格.length && j.提示 && j.提示 !== 通用没认出提示 ? j.提示 : 认出说明(认出格, 摆, 默认币);
-      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 没认出: !认出格.length, 币没认出: 认.币 == null && !动过.current.has("币"), 可重试: !!j.忙 });
+      set态({ 种: "完成", 话, 购方: 认出格.length && typeof 字段.购方名 === "string" && 字段.购方名.trim() ? 字段.购方名.trim() : null, 提示: 认出格.length && !j.忙 && j.提示 ? j.提示 : null, 金额提示: 录金额 && j.金额提示 ? j.金额提示 : null, 没认出: !认出格.length, 币没认出: 认.币 == null && !动过.current.has("币"), 可重试: !!j.忙 });
     } catch {
       if (我 !== 序.current) return;
       set态({ 种: "失败", 话: 失败话(超时 ? "超时" : "断网"), 可重试: true });
@@ -227,6 +227,7 @@ export function OcrBar({ 识别 }: { 识别: 识别 }) {
         <div role="status" className={`pi-ocr-msg${态.没认出 ? " is-miss" : ""}`} data-testid="invoice-ocr-msg">
           {态.话}
           {态.提示 && <div data-testid="invoice-ocr-note">{态.提示}</div>}
+          {态.金额提示 && <div data-testid="invoice-ocr-amount-note">{态.金额提示}</div>}
           {态.购方 && <div className="muted" data-testid="invoice-ocr-buyer">购方：{态.购方}（仅供核对，不会保存）</div>}
           {识别.不一致.map((x) => <div key={x} data-testid="invoice-ocr-diff">{x}</div>)}
           {整填 && <div data-testid="invoice-ocr-multi-note">这张票含多个订单：认出的金额放在「整张金额」，本单金额请您填</div>}

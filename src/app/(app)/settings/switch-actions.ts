@@ -47,6 +47,7 @@ import type { 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
 const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能进设置看开关" });
@@ -75,6 +76,7 @@ export type 开关现状 = {
   /** 直写库里开着、但授权层没含这项（实际不起作用） */
   粘贴直写授权未含: boolean;
   接收日历授权未含: boolean;
+  自动分配授权未含: boolean;
   字段权限表改过: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
@@ -126,6 +128,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
     paste_direct_write: 新功能开着(直写功能键),
     receive_calendar: 接收日历开着(), // 同直写：按授权实际生效显示
+    auto_assign: 自动分配能用(), // 同上（没设 = 开，T-0577）
     stop_clock: await 停表开着(), // 总开关（Setting enterprise.stop_clock.on），不是能力开关；没有授权层
     market_judge: 市场判,
     pool_by_line: 公海线,
@@ -157,6 +160,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     超时回收: { 内贸进程数: Object.keys(组织规则.超时回收.节点天数).length, 外贸进程数: Object.keys(组织规则.超时回收.外贸节点天数 ?? {}).length, 起算日: 组织规则.超时回收.起算日 },
     粘贴直写授权未含: 粘贴开关值of("paste_direct_write", 能力库值) && !新功能开着(直写功能键),
     接收日历授权未含: 粘贴开关值of("receive_calendar", 能力库值) && !接收日历开着(),
+    自动分配授权未含: 粘贴开关值of("auto_assign", 能力库值) && !自动分配能用(),
     字段权限表改过: Object.values(字段表).some((行) => Object.keys(行 ?? {}).length > 0),
     飞书: { 推送凭据齐了: !!推送?.配了应用, 通讯录凭据齐了: !!飞书源?.凭据.齐了, 通讯录间隔分钟: 飞书源?.间隔分钟 ?? 60 },
     录音: {
