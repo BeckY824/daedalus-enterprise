@@ -34,7 +34,7 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
-import { 记沟通卡的项目, 自己项目上我记的 } from "@/lib/enterprise/own-project-follow";
+import { 记沟通卡的项目, 自己项目上我记的, 撤不了的话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -533,8 +533,8 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   let c = { id: "", name: "" };
   if (input?.kind !== "add_lead" && input?.kind !== "update_channel") {
     const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: 显名列 });
-    // 只负责项目、看不到客户的人（T-0808）：记沟通卡挂到自己负责的项目上照样能确认，叫项目名、不带客户名；能不能写仍由 saveFollowUp 再核
-    const 自己的 = !found && input.kind === "add_followup" && b.projectMode === true ? await 记沟通卡的项目(me, String(input.customerId ?? ""), input.projectId) : null;
+    // 只负责项目、看不到客户的人（T-0808）：记沟通卡挂到自己负责的项目上照样能确认，叫项目名、不带客户名；出卡时签了项目的只认那一个；能不能写仍由 saveFollowUp 再核
+    const 自己的 = input.kind === "add_followup" && b.projectMode === true ? await 记沟通卡的项目(me, { ...input, customerId: String(input.customerId ?? "") }, !!found) : null;
     if (自己的 && "错" in 自己的) return { ok: false, error: 自己的.错 };
     if (自己的) input = { ...input, projectId: 自己的.projectId } as typeof input;
     const 对象id = found?.id ?? (自己的 ? input.customerId : "");
@@ -711,7 +711,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
   const 自己的 = !名行 && u?.kind === "add_followup" ? await 自己项目上我记的(me, String(u.customerId ?? ""), String(u.id ?? "")) : null;
   const 名 = 名行 ? { name: 全称或显名(名行) } : 自己的;
   const 取 = <T,>(f: () => Promise<T>) => (自己的 ? 看全部(f) : f());
-  if (!名) return { ok: false, error: "这条记录已被删除，没法撤销" };
+  if (!名) return { ok: false, error: (u?.kind === "add_followup" && (await 撤不了的话(me, String(u.customerId ?? ""), String(u.id ?? "")))) || "这条记录已被删除，没法撤销" };
 
   if (u.kind === "add_followup") {
     // 只删这位客户名下的那一条：凭据里的 id 对不上客户就不动

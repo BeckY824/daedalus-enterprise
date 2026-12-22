@@ -184,6 +184,88 @@ describe("X³ 记沟通", () => {
   });
 });
 
+describe("卡认出卡时的项目", () => {
+  const 出 = async (谁: string) => {
+    const proposals: Proposal[] = [];
+    await 以(谁, () => TOOLS.find((t) => t.name === "propose_followup")!.run({ id: 客, type: "电话沟通", content: `聊了样品和交期 ${++序}`, reason: "刚通过话" }, { userId: 谁, userName: 谁, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals } as never));
+    expect(proposals).toHaveLength(1);
+    return proposals[0] as Proposal & { projectId?: string; 出卡项目?: string };
+  };
+  const 确认 = (谁: string, c: object) => 以(谁, () => applyProposal(c as Proposal));
+  /** 出卡时只有「项」；之后「项」照 data 变，名下多出同客户的另一个项目，做完还原 */
+  const 变后 = async (谁: string, data: object, 做: (另: string) => Promise<void>) => {
+    const 另 = (await raw.project.create({ data: { name: "探-另一个项目", customerId: 客, ownerId: 谁, creatorId: 谁, phase: "商机", node: 节点, bizLine: "外贸" } })).id;
+    try { await 动项(data, () => 做(另), { ownerId: 我, pooledAt: null, deletedAt: null }); }
+    finally { await raw.project.update({ where: { id: 另 }, data: { deletedAt: 此刻 } }); 忘掉企业版范围(); }
+  };
+  const 没记 = async (r: unknown, 前: number) => {
+    expect(r).toMatchObject({ ok: false });
+    expect(await 条数()).toBe(前);
+    for (const x of ["探-", 旁人, "13000000101", "已被删除"]) expect(JSON.stringify(r)).not.toContain(x);
+  };
+  it("没变：确认记到那个项目", async () => {
+    const r = await 确认(我, await 出(我));
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true });
+    const id = (r as { 撤销: { id: string } }).撤销.id;
+    expect((await raw.followUpProject.findFirst({ where: { followUpId: id } }))!.projectId).toBe(项);
+  });
+  it("转走、进公海、删了：不写，不改记到另一个项目，说实话", async () => {
+    for (const [data, 话] of [[{ ownerId: 旁人 }, "不归你负责"], [{ pooledAt: 此刻 }, "不归你负责"], [{ deletedAt: 此刻 }, "不在了"]] as const) {
+      const c = await 出(我), 前 = await 条数();
+      await 变后(我, data, async () => {
+        const r = await 确认(我, c);
+        await 没记(r, 前);
+        expect((r as { error: string }).error).toContain(话);
+      });
+    }
+  });
+  it("编号被客户端改了（换成自己的另一个项目、改签名、借别人的签）：拒", async () => {
+    const c = await 出(我), 前 = await 条数();
+    await 变后(我, {}, async (另) => {
+      for (const x of [{ projectId: 另 }, { 出卡项目: c.出卡项目!.replace(项, 另) }, { 出卡项目: `${另}.x` }, { 出卡项目: { id: 另 } }, { 出卡项目: "" }]) await 没记(await 确认(我, { ...c, ...x }), 前);
+    });
+    await 没记(await 确认(旁人, c), 前);
+  });
+  it("旧卡没带编号：唯一的才写，几个要选，一个没有请他重新说", async () => {
+    const 旧 = (x: object = {}) => 卡({ projectId: undefined, ...x });
+    await 变后(我, {}, async () => { const 前 = await 条数(); await 没记(await 确认(我, 旧()), 前); });
+    await 变后(我, { ownerId: 旁人 }, async (另) => {
+      const r = await 确认(我, 旧());
+      expect(r).toMatchObject({ ok: true });
+      expect((await raw.followUpProject.findFirst({ where: { followUpId: (r as { 撤销: { id: string } }).撤销.id } }))!.projectId).toBe(另);
+    });
+    await 动项({ ownerId: 旁人 }, async () => {
+      const 前 = await 条数(), r = await 确认(我, 旧());
+      await 没记(r, 前);
+      expect((r as { error: string }).error).toContain("重新说一遍");
+    }, { ownerId: 我 });
+  });
+  it("看得到客户的负责人：出卡时唯一的项目转走了，也不改记到另一个；人在卡上选的照旧认", async () => {
+    const c = await 出(客主);
+    const 另 = (await raw.project.create({ data: { name: "探-客主另一个项目", customerId: 客, ownerId: 客主, creatorId: 客主, phase: "商机", node: 节点, bizLine: "内贸" } })).id;
+    const 挂到 = async (r: unknown) => { expect(r, JSON.stringify(r)).toMatchObject({ ok: true }); return (await raw.followUpProject.findFirst({ where: { followUpId: (r as { 撤销: { id: string } }).撤销.id } }))!.projectId; };
+    try {
+      await 改着(() => raw.project.update({ where: { id: 别项 }, data: { ownerId: 旁人 } }), async () => {
+        const 前 = await 条数();
+        await 没记(await 确认(客主, c), 前);
+        // 没签编号的旧卡照原来的唯一匹配走：正是上面要挡的改记
+        expect(await 挂到(await 确认(客主, { ...c, id: "旧卡", 出卡项目: undefined }))).toBe(另);
+        expect(await 挂到(await 确认(客主, { ...c, id: "选了", projectId: 另 }))).toBe(另);
+      }, () => raw.project.update({ where: { id: 别项 }, data: { ownerId: 客主 } }));
+    } finally { await raw.project.update({ where: { id: 另 }, data: { deletedAt: 此刻 } }); 忘掉企业版范围(); }
+  });
+  it("记完项目转走再撤销：说不归你负责，不说已删除，那条还在", async () => {
+    const u = (await 确认(我, await 出(我)) as { 撤销: { kind: "add_followup"; customerId: string; id: string } }).撤销;
+    await 动项({ ownerId: 旁人 }, async () => {
+      const 前 = await 条数(), r = await 以(我, () => undoProposal(u));
+      await 没记(r, 前);
+      expect((r as { error: string }).error).toContain("不归你负责");
+      expect((await raw.followUp.findUnique({ where: { id: u.id } }))!.deletedAt).toBeNull();
+      expect(JSON.stringify(await 以(旁人, () => undoProposal(u)))).not.toContain("不归你负责");
+    }, { ownerId: 我 });
+  });
+});
+
 describe("改自己 30 分钟内记的沟通", () => {
   it("改得了；正好 30 分钟还行，过了不行", async () => {
     const r = await 改(我, 项, 我记);
