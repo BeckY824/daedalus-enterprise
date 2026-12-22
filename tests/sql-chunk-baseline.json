@@ -100,7 +100,7 @@
   "lib/enterprise/primary-contact-number.ts": 1,
   "lib/enterprise/project-merge-guard.ts": 1,
   "lib/enterprise/project-merge.ts": 11,
-  "lib/enterprise/project-move-customer.ts": 11,
+  "lib/enterprise/project-move-customer.ts": 5,
   "lib/enterprise/project-only-list-rows.ts": 2,
   "lib/enterprise/release-cap.ts": 20,
   "lib/enterprise/repeat-unbuilt.ts": 4,

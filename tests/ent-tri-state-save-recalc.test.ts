@@ -669,8 +669,8 @@ describe("写沟通的调用点都接了存沟通后重算三态", () => {
     "lib/enterprise/dedupe-claim.ts#查重领取记沟通": ["app/(app)/customers/pool-actions.ts#查重领取"],
     // 合并客户（11-25）：沟通在事务里挪，事务提交后外层重算——撤回合并重算两家；项目换客户、撤销换客户重算原客户和目标客户
     "lib/enterprise/customer-merge.ts#带回新挂的": ["lib/enterprise/customer-merge.ts#撤回合并"],
-    "lib/enterprise/project-move-customer.ts#挪项目": ["lib/enterprise/project-move-customer.ts#项目换客户"],
-    "lib/enterprise/project-move-customer.ts#反着挪": ["lib/enterprise/project-move-customer.ts#撤销换客户"],
+    // T-0767：换客户、撤销换客户共用一处挪；撤回 / 恢复改过项目客户的老批次也调它（revert.ts），整批、夜扫补，同上面导入那几条
+    "lib/enterprise/project-attached.ts#项目附属改客户": ["lib/enterprise/project-move-customer.ts#项目换客户", "lib/enterprise/project-move-customer.ts#撤销换客户"],
   };
   const 写沟通 = /\.followUp\.(create|createMany|update|updateMany|upsert|delete|deleteMany)\b|(INSERT\s+INTO|UPDATE|DELETE\s+FROM)\s+"FollowUp"|FollowUp:\s*tx\.followUp/;
   const 声明 = /^(export\s+)?(default\s+)?(async\s+)?function\s*\*?\s*([^\s(<]+)|^(export\s+)?const\s+([^\s:=]+)\s*(:[^=]+)?=\s*(cache\()?(async\s*)?(\(|function|[A-Za-z_一-鿿]+\s*=>)/;

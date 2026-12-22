@@ -16,6 +16,7 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 现在 } from "./helpers/score-clock";
+import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -189,7 +190,7 @@ describe("导入不改已有项目的所属客户", () => {
   const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
   const 客户表 = () => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [["C1", "测试甲公司", "13800000001", "乙"], ["C2", "测试丙公司", "13800000002", "乙"]]);
   const 商机表 = (c: string, 名 = "服务器采购") => 表("商机.xlsx", "opportunity", ["商机ID", "客户ID", "商机名称", "商机阶段"], [["O1", c, 名, "解决方案"]]);
-  const 跟进表 = (c: string, 内容 = "聊了方案") => 表("跟进记录.xlsx", "followup", ["跟进ID", "客户ID", "商机ID", "跟进方式", "跟进内容", "跟进时间"], [["F1", c, "O1", "电话", 内容, "2025-06-01 10:00"]]);
+  const 跟进表 = (c: string, 内容 = "聊了方案") => 表("跟进记录.xlsx", "followup", ["跟进ID", "客户ID", "商机ID", "跟进方式", "跟进内容", "跟进时间"], [["F1", c, "O1", "电话", 内容, `${北京日(后(-86_400))} 10:00`]]);
   const 导 = async (表们: 读出的表[]) => {
     const { 批次Id } = await 试跑({ 来源: "excel", 用户Id: 老板.id, 表: 表们, 建议器: null });
     await 重新试跑(批次Id, { 默认负责人Id: 乙.id }, 老板.id);
