@@ -63,16 +63,17 @@ beforeEach(async () => {
   销售 = await 造人("sale", "sales", 销管.id);
   客户 = (await prisma.customer.create({ data: { name: "示例客户", phone: "13900000001", salesOwnerId: 销售.id, createdAt: 前 } })).id;
   const 赢 = new Date(今.getTime() - 86_400_000);
-  const 前重点 = await 建({ name: "前建重点", createdAt: 前, level: "S", phase: "商机", node: "明确需求" });
-  const 后重点 = await 建({ name: "后建重点", createdAt: 后, level: "A", phase: "商机", node: "明确需求" });
+  await 建({ name: "前建重点", createdAt: 前, level: "S", phase: "商机", node: "明确需求" });
+  await 建({ name: "后建重点", createdAt: 后, level: "A", phase: "商机", node: "明确需求" });
   await 建({ name: "前建线索", createdAt: 前 });
   await 建({ name: "后建线索", createdAt: 后 });
-  await 建({ name: "前建订单", createdAt: 前, phase: "订单", node: "签约" });
-  await 建({ name: "后建订单", createdAt: 后, phase: "订单", node: "签约" });
+  const 前订单 = await 建({ name: "前建订单", createdAt: 前, phase: "订单", node: "签约" });
+  const 后订单 = await 建({ name: "后建订单", createdAt: 后, phase: "订单", node: "签约" });
   await 建({ name: "后建订单二", createdAt: 当天, phase: "订单", node: "签约" });
   // 放回公海的订单：页面（数据页阶段）不数它，试算也不能数（249-C）
   await 建({ name: "公海订单", createdAt: 后, phase: "订单", node: "签约", pooledAt: 今 });
-  for (const p of [前重点, 后重点]) {
+  // 赢单留痕挂在真在订单的两单上（T-0219：只数现在还在订单的）
+  for (const p of [前订单, 后订单]) {
     await prisma.projectNodeLog.create({ data: { projectId: p.id, userId: 销售.id, at: 赢, kind: "node", fromPhase: "商机", fromNode: "明确需求", toPhase: "订单", toNode: "签约" } as never });
   }
 });

@@ -37,6 +37,7 @@ import { 首页卡条件 } from "@/lib/project/home-cards";
 import { 数没填签约两类 } from "@/lib/project/home-cards-db";
 import { runQuery } from "@/lib/report-run";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
+import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";
 import { 点评进展种类 } from "@/lib/enterprise/review-progress-notice";
 import { 发起划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
 import { 申请划转, 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
@@ -220,6 +221,11 @@ const 全 = await 以(管, async () => runQuery({ metric: "contract_count", grou
       expect(全[0]?.value ?? 0).toBe(0);
     }
   });
+  it("复盘口径层：给了现阶段、已不在订单的不算转订单；没给照旧", () => {
+    const l = { projectId: "a", fromPhase: "商机", toPhase: "订单", at: T0, ownerId: "x" };
+    expect(留痕转化数([{ ...l, 现阶段: "商机" }, { ...l, projectId: "b", 现阶段: "订单" }, { ...l, projectId: "c" }]).转订单).toBe(2);
+    expect(一段合计([], [{ ...l, 现阶段: "商机" }, { ...l, projectId: "b", 现阶段: "订单" }], [], "CNY", false).转订单).toBe(1);
+  });
   it("未来日期 / 格式不对拒；项目上已有的不改；不是划到订单的不收", async () => {
     const id = await 建();
     expect(await 申请(id, 订单一, 日串(6, 16))).toMatchObject({ ok: false, error: expect.stringContaining("未来") });
@@ -360,6 +366,6 @@ describe("拦截和并发", () => {
     const 们 = (fs.readdirSync(根, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("generated"));
     const 提到 = 们.filter((f) => fs.readFileSync(path.join(根, f), "utf8").includes("legacyAt")).map((f) => f.replaceAll("\\", "/"));
     expect(提到).toEqual(["lib/enterprise/legacy-transfer.ts"]);
-    expect(fs.readFileSync(path.join(根, 提到[0]), "utf8")).not.toMatch(/legacyAt\s*:/);
+    expect(fs.readFileSync(path.join(根, 提到[0]), "utf8")).not.toMatch(/legacyAt\s*:(?! Date \| null)/); // 只有类型标注，没有写入
   });
 });
