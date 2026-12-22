@@ -6,7 +6,9 @@
  * - 添加人收到组员邀请（INVITED，等对方同意）。系统发的，不走「只有负责人能邀请」，invitedById 留空 + 留痕写明因撞号发出
  * - 通知负责人（站内铃铛 + 现有飞书通道）；项目详情顶上一条醒目提醒（同号提醒们，SameNumberBanner）
  * - 给添加人一句明确反馈，看不到这位客户时只说负责人名字
- * 公海客户、负责人是占位账号、负责人停用：不走这里，入口照原来的查重走。只读管理员写不了，同样不走。
+ * 公海客户、负责人是占位账号：不走这里，入口照原来的查重走。
+ * 客户负责人接不了（停用、暂停、到持有上限；活跃沉睡、有没有在推项目都一样）：交他的直属上级手动指定，不记沟通、不邀请（T-0577）；回退开关 入口走v1 关着时没有这一步，停用的照原来的查重走。
+ *只读管理员写不了，同样不走。
  * 撞到待分配的线索（X-87，2026-11-10）：客户负责人只是占着待分配那一格的建的人、这家客户也没有别的真人在跟的项目 = 按没有负责人办：
  * 记录写进客户沟通，通知能分配的人（市场管理、销售管理、总管理员），不邀请、不通知建的人，反馈不把建的人说成负责人。
  *
@@ -38,6 +40,7 @@ import { 待分配占着, 能分配的人们 } from "./await-assign";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 重复咨询遇沉睡自动分配 } from "./repeat-sleep";
 import { 我刚领取新建 } from "./dedupe-claim";
+import { 负责人接不了原因 } from "./repeat-inquiry";
 import { 入口走v1, 已批准二次新建可放行, 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 能力 } from "@/lib/capability";
 export { 我刚领取新建 };
@@ -62,7 +65,7 @@ export type 邀请结果 = "发了" | "已在组里" | "等回复" | "申请中"
 
 export type 协同结果 =
   | { 走: false; 原因: string }
-  | { 走: true; 客户id: string; 项目id: string | null; 负责人名: string; 反馈: string; 已记过: boolean; 邀请: 邀请结果; followUpId: string; 自动分配?: { 原: string; 新: string } };
+  | { 走: true; 客户id: string; 项目id: string | null; 负责人名: string; 反馈: string; 已记过: boolean; 邀请: 邀请结果; followUpId: string; 自动分配?: { 原: string; 新: string }; /** 客户负责人接不了，已交他的直属上级手动指定：入口不再提醒负责人、不再给「请上级指定」 */ 手动指定?: true };
 
 type 人 = { id: string; name: string };
 type 库 = Prisma.TransactionClient | typeof prisma;
@@ -117,10 +120,11 @@ async function 找目标(号: 验好的号) {
     if (!首条.salesOwnerId) return { 走: false as const, 原因: "没有负责人" };
     const 负责人 = await prisma.user.findUnique({ where: { id: 首条.salesOwnerId }, select: { id: true, name: true, email: true, active: true } });
     if (!负责人 || 负责人.email === 无负责人占位邮箱) return { 走: false as const, 原因: "负责人是占位账号" };
-    if (!负责人.active) return { 走: false as const, 原因: "负责人已停用" };
     const 项目 = await 挑项目(prisma, 首条.id);
     // 没有真人在跟的项目、客户负责人只是占着待分配线索的建的人（X-87）：按没有负责人办
     const 待分配 = 项目 ? null : await 待分配占着(prisma, 首条.id, 首条.salesOwnerId);
+    // 停用的：记录、邀请都不走；目标带回去给「负责人接不了」那一步用
+    if (!负责人.active) return { 走: false as const, 原因: "负责人已停用", 停用: { 首条, 项目, 待分配, ids, 负责人名: 负责人.name || 负责人.email } };
     return { 走: true as const, 首条, 负责人名: 项目?.负责人名 ?? (负责人.name || 负责人.email), 项目, 待分配, ids };
   });
 }
@@ -212,8 +216,9 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   // 没设业务角色、设了「只看某人」的也不走（审核 11-18 权限 P2-10，P-沟通-04、P-看-09）：不记沟通、不发组员邀请，回原来的查重提示
   const 组织 = await 读组织();
   if (没设业务角色(组织, 我.id) || 只看的人(组织, 我.id)) return { 走: false, 原因: "没设业务角色或只看某人" };
-  const 目标 = await 找目标(号);
-  if (!目标.走) return { 走: false, 原因: 目标.原因 };
+  const 找 = await 找目标(号);
+  const 目标 = 找.走 ? 找 : 找.停用;
+  if (!目标) return { 走: false, 原因: 找.走 ? "" : 找.原因 };
   let { 首条, 负责人名, 项目 } = 目标;
   const { 待分配 } = 目标;
   if (await 我刚领取新建(我.id, 首条.id)) return { 走: false, 原因: "我刚查重领取新建" };
@@ -223,22 +228,29 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
   if (await 已批准二次新建可放行(prisma, 我.id, 目标.ids, 号.值)) {
     return { 走: false, 原因: "二次新建已批准" };
   }
-  if (项目 && !待分配 && 首条.salesOwnerId !== 我.id && 项目.ownerId !== 我.id && (await 入口走v1())) {
+  const 可走v1 = !待分配 && 首条.salesOwnerId !== 我.id && 项目?.ownerId !== 我.id && (await 入口走v1());
+  const 接不了 = 可走v1 && !!组织 && !!(await 负责人接不了原因(组织, 首条.salesOwnerId!));
+  if (可走v1 && (项目 || 接不了)) {
     const 否 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: "填理由新建", createdAt: { gte: new Date(Date.now() - 24 * 3600_000) } }, select: { id: true } });
     // 关着 dedup-trace（试验田）没有台账行：「不是」记在本人签名 cookie 里，同一条规则（24 小时、同客户、同号）；开着时不走这句，行为不变
     if (否 || (!能力("dedup-trace") && (await 点过不是的客户(prisma, 我.id, [首条.id], 号.值)).has(首条.id))) return { 走: false, 原因: "已填理由新建" };
-    if (!(await 十分钟内记过(首条.id, 我.id, 号.值))) {
-      const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
+    // 接不了：有没有在推项目都交直属上级手动指定；连点由收尾认「同一条咨询」，不看沟通记没记过
+    if (接不了 || !(await 十分钟内记过(首条.id, 我.id, 号.值))) {
+      const { 走重复咨询分支, 接不了转手动指定 } = await import("./repeat-inquiry-v1-run");
       const 来源 = await 这次来源(prisma, 录入);
+      const 材料 = { 渠道: 来源 || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } };
       const 行 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
-      const r = await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: 来源 || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } });
+      const 话 = 接不了 ? await 接不了转手动指定({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), 材料) : null;
+      // 话空 = 客户在转让交接中：有在推项目的照原来推；没有的、停用的往下照旧
+      const r = 话 ? { 已推: true, 提示: 话, 走了: "手动指定" } : 项目 && 找.走 ? await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), 材料) : { 已推: false, 提示: "", 走了: "" };
       // 没推出去（没有可推的人）：不回「走: true」，免得这条录入整条消失，往下走原来的同号记录路径
       if (r.已推) {
         if (行) await prisma.entDupeHit.updateMany({ where: { id: 行.id, repeatChoice: null }, data: { repeatChoice: "确认重复咨询" } });
-        return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: r.提示, 已记过: false, 邀请: "不用", followUpId: "" };
+        return { 走: true, 客户id: 首条.id, 项目id: 项目?.id ?? null, 负责人名, 反馈: r.提示, 已记过: false, 邀请: "不用", followUpId: "", ...(r.走了 === "手动指定" ? { 手动指定: true as const } : {}) };
       }
     }
   }
+  if (!找.走) return { 走: false, 原因: 找.原因 };
   // 重复咨询遇沉睡客户自动分配（E-706，开关默认关；关着 / 不合条件 / 挑不到人都没换 = 下面照旧并到现负责人）。
   // 10 分钟内同人同号再点（已记过）不再换，免得同一次录入换两回；换了以后留痕写在换人后的项目上、按新负责人通知
   let 自动分配: { 原: string; 新: string } | undefined;
@@ -251,9 +263,9 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       自动分配 = { 原: 换.原.名, 新: 换.新.名 };
     } else if (换.负责人接不了) {
       // 本来要换人、客户负责人接不了：不由系统挑人，交他的直属上级手动指定（T-0577，和走 v1 的入口同一个函数）
-      const { 沉睡转手动指定 } = await import("./repeat-inquiry-v1-run");
-      const 话 = await 沉睡转手动指定({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: (await 这次来源(prisma, 录入)) || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } });
-      if (话) return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: 话, 已记过: false, 邀请: "不用", followUpId: "" };
+      const { 接不了转手动指定 } = await import("./repeat-inquiry-v1-run");
+      const 话 = await 接不了转手动指定({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: (await 这次来源(prisma, 录入)) || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } });
+      if (话) return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: 话, 已记过: false, 邀请: "不用", followUpId: "", 手动指定: true };
     } else if (换.已触发) {
       // 已触发但没换成（被别人先换了 / 验证中）：现负责人可能刚被别人换掉，重读一次，通知、组员邀请发给现负责人
       const 再 = await 找目标(号);

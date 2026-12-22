@@ -1,11 +1,11 @@
 /**
  * 老客户再次咨询、客户负责人接不了 → 交他的直属上级手动指定（客户 E-1416 第 04 条，T-0577）。三条路共用这一个收尾：
- * 出口 C 负责人接不了 / 到持有上限（customers/repeat-inquiry-actions.ts）、沉睡支（repeat-inquiry-v1-run.ts 沉睡转手动指定）。
+ * 出口 C 负责人接不了 / 到持有上限（customers/repeat-inquiry-actions.ts）、确认卡和没有确认卡的入口（repeat-inquiry-v1-run.ts 接不了转手动指定）。
  * 只留「未建线索」待补建记录 + 发通知；从不写项目、分配、沟通，不收回公海、不挑人。处理在 repeat-unbuilt.ts，90 分钟再提醒在 repeat-unbuilt-clock.ts
  */
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
-import { 读的我 } from "@/lib/team-scope";
+import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { FOLLOW_TYPE_MAP } from "@/lib/constants";
@@ -13,12 +13,23 @@ import type { 规整好的沟通 } from "@/lib/project/wizard";
 import type { 组织 } from "./org-core";
 import type { 认好的对接人 } from "./dedupe-claim";
 import { 没建记台账, type 未建线索记录 } from "./dupe-ledger";
+import { 并进未建, 条件写未建, 待补建标 } from "./unbuilt-record";
 import { notify } from "./notify";
 import { 待补建栏链接 } from "./repeat-unbuilt";
 import { 待指定线, 待指定收件人, 负责人到上限话, 出口C没人接话, 待补建没写成话, 待补建没写成交的人话 } from "./repeat-inquiry";
 
 export const 待补建对接人 = (x: 认好的对接人): 未建线索记录["对接人"] =>
   "挂" in x ? { 撞上的联系人: x.挂 } : { 新建: { 名字: x.建.name, 职务: x.建.position } };
+
+/** 这次咨询已经留着一条未处理的（别的号码键、别的入口记的也算）：并进去，不多留、不再通知。没有，或刚被人处理了 = false，照常记 */
+async function 已留着(customerId: string, 记录: 未建线索记录): Promise<boolean> {
+  const 行们 = await 看全部(() => prisma.entDupeHit.findMany({ where: { userId: 记录.交的人.id, customerId, unbuilt: { contains: 待补建标 } }, select: { id: true, unbuilt: true } }));
+  for (const 行 of 行们) {
+    const 并 = 并进未建(行.unbuilt, 记录);
+    if (并 && (并 === 行.unbuilt || (await 条件写未建(prisma, 行.id, 行.unbuilt!, 并)))) return true;
+  }
+  return false;
+}
 
 /**
  * 整笔没建的收尾（E-1416 第 04 条，T-0577；原 P-转-38 / P-公海-15）：客户负责人接不了（类 没人接）或到持有上限（类 到上限）。
@@ -33,6 +44,8 @@ export async function 没人接收尾(
   org: 组织, me: { id: string; name: string }, 号: Pick<Parameters<typeof 没建记台账>[2], "值" | "键"> & { 类型: string }, 客户: { id: string; customerNo: number | null },
   没: { 为什么: string; 类: 未建线索记录["类"]; 负责人: string; 负责人名: string }, 渠道: 未建线索记录["渠道"], 好: 规整好的沟通, 对接人: 未建线索记录["对接人"],
   交的时间: Date = new Date(Date.now()),
+  /** 系统替录入人转来的才带：原话 = 他录的那段（好.content 后面拼了联系人、入口） */
+  自动转?: { 原话: string },
 ): Promise<{ ok: true; 没建: true; 提示: string }> {
   const 到上限 = 没.类 === "到上限";
   const { 人们, 通知 } = 待指定收件人(org, 没.负责人, me.id);
@@ -46,7 +59,10 @@ export async function 没人接收尾(
     没建原因: 没.为什么, 线, 客户负责人: { id: 没.负责人, 名: 没.负责人名 },
     通知了: { 类别: 通知, 人: 人们.map((id) => ({ id, 名: 收件人名.get(id) ?? id })) },
     交的人: { id: me.id, 名: me.name }, 交的时间: 交的时间.toISOString(),
+    逐条提醒: true, ...(自动转 ? { 自动转: true as const, 原话: 自动转.原话 } : {}),
   };
+  const 话 = 到上限 ? 负责人到上限话(没.负责人名, 通知) : 出口C没人接话(没.为什么, 通知);
+  if (await 已留着(客户.id, 记录)) return { ok: true, 没建: true, 提示: 话 };
   const 记上 = !!(await 没建记台账(me.id, await 读的我(defaultClient), 号 as Parameters<typeof 没建记台账>[2], 客户.id, 没.负责人, 记录));
   if (!记上) {
     // 没写成（dupe-ledger 已记服务端错误日志）：操作日志里留一份整的，补建时照它
@@ -68,6 +84,5 @@ export async function 没人接收尾(
     link: 记上 ? 待补建栏链接 : null,
   });
   // 不是失败：台账记了、通知发了（同一人 10 分钟内再交按 key 不再记，照样算通知到了）
-  const 话 = 到上限 ? 负责人到上限话(没.负责人名, 通知) : 出口C没人接话(没.为什么, 通知);
   return { ok: true, 没建: true, 提示: 记上 ? 话 : `${话}${待补建没写成交的人话(人们.length > 0)}` };
 }

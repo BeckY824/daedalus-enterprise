@@ -1,7 +1,7 @@
 /**
  * 重复咨询待补建 · 90 分钟再提醒（T-0577；客户 E-1422 选 B）：满 90 分钟还没指定 / 不补建，再提醒客户负责人的直属上级一次、并通知系统管理员
  *（系统管理员也可直接指定）；只提醒，不自动转人。挂钟计时，周末、节假日照常；夜里不发、留到早上 08:30 后第一遍（同共享确认 share-confirm.ts）。
- * 上线前就挂着的、早已超过 90 分钟的，第一遍一起提醒，也只一次（记录里的 提醒于）。已补建 / 已关闭、客户在公海或已不在的不提醒。
+ * 每条只提醒一次（记录里的 提醒于）。有这个提醒之前就挂着的存量（记录没有 逐条提醒 标记）：同一遍里同一位收件人合成一条，写明几条。已补建 / 已关闭、客户在公海或已不在的不提醒。
  */
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -17,6 +17,7 @@ import { 待指定上级 } from "./repeat-inquiry";
 import { 待补建栏链接 } from "./repeat-unbuilt";
 import { 未建条们, 改未建条, 未建键, 条件写未建, 待补建标 } from "./unbuilt-record";
 
+type 一条 = { kind: "重复咨询待补建"; key: string; title: string; body: string; link: string };
 export type 待补建提醒明细 = { 提醒: number; 夜里留到早上: number };
 
 /** 钟上每分钟一遍。自己不抛；现在从参数进来（测试注入固定时钟） */
@@ -32,6 +33,7 @@ export async function 钟上待补建提醒(现在: Date = new Date()): Promise<
     const 客户们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).map((c) => [c.id, c]));
     const org = await 读组织于(prisma);
     const 夜里 = 在夜里(现在);
+    const 存量 = new Map<string, 一条[]>();
     for (const 行 of 行们) {
       const c = 客户们.get(行.customerId);
       if (!c || c.pool) continue;
@@ -47,15 +49,30 @@ export async function 钟上待补建提醒(现在: Date = new Date()): Promise<
           明细.提醒++;
           const 上 = 待指定上级(org, c.salesOwnerId);
           const 编号 = 客户编号显示(c);
-          await notify([...new Set([...(上 ? [上] : []), ...系统管理员们(org)])], {
+          const 收 = [...new Set([...(上 ? [上] : []), ...系统管理员们(org)])];
+          const 条: 一条 = {
             kind: "重复咨询待补建", key: `repeat-unbuilt-remind:${未建键(行.id, 位)}`,
             title: `老客户重复咨询满 90 分钟还没指定销售：${编号}`,
             body: `${记录.交的人.名} 交的客户 ${编号} 那次咨询还没人跟进：客户负责人接不了，线索还没建。请${上 ? "直属上级或系统管理员" : "系统管理员"}在「重复咨询待补建」里选一位接手的销售，或写原因不补建。系统不会自动转人。`,
             link: 待补建栏链接,
-          });
+          };
+          if (记录.逐条提醒) await notify(收, 条);
+          else for (const id of 收) 存量.set(id, [...(存量.get(id) ?? []), 条]);
         } catch (e) {
           console.error("[待补建提醒] 一条没处理成", e);
         }
+      }
+    }
+    for (const [id, 条们] of 存量) {
+      try {
+        await notify([id], 条们.length === 1 ? 条们[0] : {
+          kind: "重复咨询待补建", key: `${条们[0].key}:汇总`,
+          title: `有 ${条们.length} 条老客户重复咨询满 90 分钟还没指定销售`,
+          body: `这 ${条们.length} 条的客户负责人接不了，线索还没建。请在「重复咨询待补建」里逐条选一位接手的销售，或写原因不补建。系统不会自动转人。`,
+          link: 待补建栏链接,
+        });
+      } catch (e) {
+        console.error("[待补建提醒] 汇总没发成", e);
       }
     }
   } catch (e) {

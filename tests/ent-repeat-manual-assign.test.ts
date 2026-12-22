@@ -33,6 +33,7 @@ import { 走重复咨询分支 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 入口走v1key } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
+import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
@@ -69,9 +70,9 @@ async function 老客户(owner = 甲.id): Promise<{ id: string; 号: string }> {
   await prisma.contact.create({ data: { name: "王经理", phone: 号, isPrimary: true, customerId: c.id } });
   return { id: c.id, 号 };
 }
-async function 交(c: { 号: string }) {
+async function 交(c: { 号: string }, 内容 = 原文) {
   当(市场);
-  return 出口C建线索("手机号", c.号, { type: "PHONE", content: 原文, occurredAt: 沟通时刻 }, { 渠道, 对接人: { 撞上的: true } });
+  return 出口C建线索("手机号", c.号, { type: "PHONE", content: 内容, occurredAt: 沟通时刻 }, { 渠道, 对接人: { 撞上的: true } });
 }
 async function 留一条(owner?: string) {
   const c = await 老客户(owner);
@@ -254,15 +255,33 @@ describe("满 90 分钟没指定再提醒", () => {
     expect(await 提醒们()).toHaveLength(0);
   });
 
-  it("存量：早已超时的（同一行两条也算）第一遍各提醒一次；客户换了负责人按现负责人的上级；两遍同时扫不重复", async () => {
+  it("早已超时的（同一行两条也算）第一遍各提醒一次；客户换了负责人按现负责人的上级；两遍同时扫不重复", async () => {
     const c = await 留一条();
-    expect(await 交(c)).toMatchObject({ ok: true, 没建: true });
+    expect(await 交(c, "又来电：改要两台")).toMatchObject({ ok: true, 没建: true });
     await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
     const 两遍 = await Promise.all([扫(在(周三十点, 5 * 天)), 扫(在(周三十点, 5 * 天))]);
     expect(两遍[0].提醒 + 两遍[1].提醒).toBe(2);
     const 通 = await 提醒们();
     expect(通.map((x) => x.userId).sort()).toEqual([别的管.id, 别的管.id, 总管.id, 总管.id].sort());
     expect(await 扫(在(周三十点, 6 * 天))).toMatchObject({ 提醒: 0 });
+  });
+
+  it("有这个提醒之前就挂着的存量：同一位收件人合成一条、写明几条，只一次；之后新交的照每条一次", async () => {
+    const 旧 = [await 留一条(), await 留一条(), await 留一条()];
+    for (const 行 of await prisma.entDupeHit.findMany({ where: { unbuilt: { not: null } } })) {
+      const { 逐条提醒: _去, ...老 } = 读未建线索(行.unbuilt)[0];
+      await prisma.entDupeHit.update({ where: { id: 行.id }, data: { unbuilt: JSON.stringify(老) } });
+    }
+    const 新 = [await 留一条(), await 留一条()];
+    expect(await 扫(在(周三十点, 5 * 天))).toMatchObject({ 提醒: 旧.length + 新.length });
+    const 通 = await 提醒们();
+    for (const u of [上级, 总管]) {
+      const 他的 = 通.filter((x) => x.userId === u.id);
+      expect(他的.filter((x) => x.title.startsWith(`有 ${旧.length} 条`)), u.name).toHaveLength(1);
+      expect(他的, u.name).toHaveLength(1 + 新.length);
+    }
+    expect(await 扫(在(周三十点, 6 * 天))).toMatchObject({ 提醒: 0 });
+    expect(await 提醒们()).toHaveLength(通.length);
   });
 });
 
@@ -451,5 +470,103 @@ describe("选人框按原负责人的业务线；暂停的人不管规则开没�
       expect(await 补建待补建(c.键, x.id)).toEqual({ ok: false, error: 手选的人接不了话 });
     }
     vi.restoreAllMocks();
+  });
+});
+
+describe("负责人接不了：活跃 / 沉睡 × 暂停 / 停用 / 到上限 × 有没有在推项目 × 各入口，一律交直属上级", () => {
+  type 客 = { id: string; 号: string; 项目: string };
+  async function 活跃客户(): Promise<客> {
+    const c = await 老客户();
+    const p = await prisma.project.create({ data: { name: "原项目", customerId: c.id, ownerId: 甲.id, creatorId: 甲.id, channelId: 渠道, phase: "线索", node: "潜客培育", bizLine: "内贸", flowLine: "内贸" } });
+    return { ...c, 项目: p.id };
+  }
+  const 状态们: [string, () => Promise<客>][] = [["活跃", 活跃客户], ["沉睡", () => 沉睡客户()]];
+  const 因们: [string, () => Promise<unknown>][] = [
+    ["暂停", async () => {}],
+    ["停用", () => prisma.user.update({ where: { id: 甲.id }, data: { active: false } })],
+    ["到上限", async () => {
+      await 设(自动分配不参与key, { [总管.id]: "禁止" });
+      const { getSetting } = await import("@/lib/settings");
+      const 现 = (await getSetting<typeof 默认组织规则>("orgRules")) ?? 默认组织规则;
+      await 设("orgRules", { ...现, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [甲.id]: 0 } } });
+    }],
+  ];
+  const 好 = (c: 客) => { const 号 = 验号码("手机号", c.号); if (!号.ok) throw new Error("号码样例没过格式"); return 号; };
+  const 录 = (入口: string) => async (c: 客) =>
+    expect(await 同号再次录入(市场, 好(c), { 入口, 渠道id: 渠道, 内容: 原文 })).toMatchObject({ 走: true, 手动指定: true, 反馈: expect.stringContaining("已通知直属上级") });
+  const AI = async (c: 客) => {
+    const r = await AI建档查重详([好(c)], 市场, { 入口: "AI建档", 渠道id: 渠道, 内容: 原文 });
+    expect(r?.话).toContain("已通知直属上级");
+    expect(r).not.toHaveProperty("同事");
+    expect(r).not.toHaveProperty("挂靠");
+  };
+  const 入口们: [string, (c: 客) => Promise<unknown>][] = [
+    ["确认卡", async (c) => {
+      const h = await prisma.entDupeHit.create({ data: { userId: 市场.id, keyType: "手机号", keyValue: c.号, customerId: c.id, ownerId: 甲.id } });
+      expect(await 确认重复咨询(h.id, true, undefined, 材料)).toMatchObject({ ok: true, 提示: expect.stringContaining("已通知直属上级") });
+    }],
+    ["新建线索", 录("新建线索")], ["手工建档", 录("手工建档")], ["首页 AI", AI],
+    ["请上级指定", async (c) => expect(await 交(c)).toMatchObject({ ok: true, 没建: true, 提示: expect.stringContaining("已通知直属上级") })],
+  ];
+  const 表 = 状态们.flatMap(([态, 造]) => 因们.flatMap(([因, 改]) => [true, false].map((有项目): [string, () => Promise<客>, () => Promise<unknown>, boolean] => [`${态} × ${因} × ${有项目 ? "有" : "没有"}在推项目`, 造, 改, 有项目])));
+
+  it.each(表)("%s", async (_名, 造, 改, 有项目) => {
+    for (const [入口, 走] of 入口们) {
+      const c = await 造();
+      if (!有项目) await prisma.project.update({ where: { id: c.项目 }, data: { result: "失败" } });
+      await 改();
+      忘掉企业版范围();
+      await prisma.entNotice.deleteMany();
+      当(市场);
+      await 以谁的身份(市场.id, () => 走(c));
+      await 没动过(c, 甲.id, 入口);
+      const 账 = await prisma.entDupeHit.findMany({ where: { customerId: c.id } });
+      expect(账.flatMap((x) => 读未建线索(x.unbuilt)), 入口).toHaveLength(1);
+      expect((await prisma.entNotice.findMany()).map((x) => x.userId), 入口).toEqual([上级.id]);
+      expect(await prisma.task.count({ where: { customerId: c.id } }), 入口).toBe(0);
+      expect(await prisma.entRepeatTodo.count({ where: { customerId: c.id } }), 入口).toBe(0);
+      expect(await prisma.followUp.count({ where: { customerId: c.id } }), 入口).toBe(0);
+    }
+  });
+
+  it("回退开关「入口走 v1」关着：整条新流程不启用，照旧写进现有项目、不留待补建", async () => {
+    await 设(入口走v1key, false);
+    const c = await 活跃客户();
+    当(市场);
+    const r = await 以谁的身份(市场.id, () => 同号再次录入(市场, 好(c), { 入口: "新建线索", 渠道id: 渠道, 内容: 原文 }));
+    expect(r).toMatchObject({ 走: true, 邀请: "发了" });
+    expect(await prisma.entDupeHit.count({ where: { unbuilt: { not: null } } })).toBe(0);
+  });
+
+  it("点过「不是同一客户」、负责人能接又没有在推项目：都不转手动指定", async () => {
+    const 否 = await 活跃客户();
+    await prisma.entDupeHit.create({ data: { userId: 市场.id, keyType: "手机号", keyValue: 否.号, customerId: 否.id, repeatChoice: "填理由新建", repeatReason: "编的" } });
+    当(市场);
+    const 走 = (c: 客) => 以谁的身份(市场.id, () => 同号再次录入(市场, 好(c), { 入口: "新建线索", 渠道id: 渠道, 内容: 原文 }));
+    expect(await 走(否)).toEqual({ 走: false, 原因: "已填理由新建" });
+    await 设(自动分配不参与key, { [总管.id]: "禁止" });
+    const 能 = await 活跃客户();
+    await prisma.project.update({ where: { id: 能.项目 }, data: { result: "失败" } });
+    expect(await 走(能)).toMatchObject({ 走: true, 项目id: null, 反馈: expect.stringContaining("写进客户沟通记录") });
+    expect(await prisma.entDupeHit.count({ where: { unbuilt: { not: null } } })).toBe(0);
+  });
+
+  it("AI 卡交过上级，旧页面上又点「请上级指定」、AI 卡再点一次：还是一条待补建，补填的内容并进去", async () => {
+    const c = await 活跃客户();
+    当(市场);
+    await 以谁的身份(市场.id, () => AI(c));
+    expect(await 交(c, "补一句：要两台")).toMatchObject({ ok: true, 没建: true });
+    expect(await 交(c, "补一句：要两台")).toMatchObject({ ok: true, 没建: true });
+    const 条 = (await prisma.entDupeHit.findMany({ where: { customerId: c.id } })).flatMap((x) => 读未建线索(x.unbuilt));
+    expect(条).toHaveLength(1);
+    expect(条[0].沟通.内容).toContain(原文);
+    expect(条[0].沟通.内容).toContain("补一句：要两台");
+    expect(await 首通()).toEqual([上级.id]);
+  });
+
+  it("同一条同时交两次（两个标签页）：只留一条", async () => {
+    const c = await 活跃客户();
+    await Promise.all([交(c), 交(c)]);
+    expect((await prisma.entDupeHit.findMany({ where: { customerId: c.id } })).flatMap((x) => 读未建线索(x.unbuilt))).toHaveLength(1);
   });
 });
