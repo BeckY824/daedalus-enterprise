@@ -11,7 +11,7 @@ import { 权限组织 } from "./org";
 import { 是系统管理员 } from "./permissions";
 import type { 组织 } from "./org-core";
 
-/** 不进 能力表（进了现状模式会被当「新增」直接关死）；新功能开着 收任意字符串，不在表里的键照读开关 */
+/** 已登记能力表（T-0810），按授权模式还要授权文件含它 */
 export const 附件占比键 = "attach-usage";
 export const 只有系统管理员能看附件占比 = "只有系统管理员能看附件占比";
 export const 附件占比没开 = "附件占比没有开启";

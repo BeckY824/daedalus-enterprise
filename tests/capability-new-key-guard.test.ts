@@ -6,7 +6,7 @@
  * 扫法：从 capability-data.ts 取 能力表（名 -> key），减去 二阶段前已有，得到新增类；再扫 src/ 下
  * `能力(` 的调用（排除 capability.ts / capability-data.ts 自身），参数是字符串字面量 key 或 `能力表.<名>`，命中新增类就红，报文件:行。
  * 反向一条：经 `新功能开着("<key>")` 读的 key 不许进 能力表——进表又不在 二阶段前已有 就是「新增」，现状模式（c2 无授权文件）`能力()` 对新增项直接 false，
- * 开关写 true 也永远打不开（12-08 8.3 ai-rate-limit、冷项目 cold-rhythm 撞到）。这类 key 写成模块内常量，不进 能力表。
+ * 开关写 true 也永远打不开（12-08 8.3 ai-rate-limit、冷项目 cold-rhythm 撞到）。例外：同时列进 现状放行新增 的（T-0818 起新键都这样登记，见 capability-registered-guard）。
  * 注释行不算。已有的违例列进下面的基线白名单（待迁），白名单里的项一旦消失也要红，逼着删条目。
  */
 import { describe, it, expect } from "vitest";

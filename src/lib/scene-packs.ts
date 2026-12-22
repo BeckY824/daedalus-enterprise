@@ -8,7 +8,7 @@
  * 包只改开 / 关，不改数值和表（天数、上限个数、必填清单、字段权限表）；undefined = 这个开关不入包、保持现值。
  */
 import { 开关表, 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, 轻量预设, 新功能默认关, type 能力key } from "@/lib/capability-data";
+import { 能力表, 能力层级, 轻量预设, 新功能默认关, 没界面的能力, type 能力key } from "@/lib/capability-data";
 
 export type 包名 = "轻量" | "协同" | "强管控";
 export const 包名们: readonly 包名[] = Object.freeze(["轻量", "协同", "强管控"] as 包名[]);
@@ -258,9 +258,10 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
  * - finance-mgmt / invoice-ocr / multi-contract：机制表 M-金额-09「财务管理随授权开通，默认关」（E-1135 第 8 条、E-1146 第 9 条认可；发票识别、多合同随它）
  * - script-library / recording-star：机制表 M-版本-17「录音加精开关默认关，何时开由我方定，与话术库同一天开，先在 3703 按角色实操」
  * - settle-pick / settle-base-off / payment-fx（随财务管理）、attach-usage、home-paste-direct-write：T-0810 补登记，不按授权写 true；其中 settle-pick / settle-base-off 空库开通时由 ent-provision.ts「新客户默认开」另写（E-1486），其余三项由人手动开
+ * - 没界面的能力（引导助手、手机底栏、冷项目新口径、开票按金额、财务确认）：T-0818 补登记，由我方确认后写库开
  * 其余同类（P-全局-18 只管现状白名单放行，不是「手动开」）无明文，不在此列。
  */
-export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.藏底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写] as 能力key[]);
+export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.藏底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, ...没界面的能力] as 能力key[]);
 
 export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
   const 已写 = new Set<string>(Object.keys(包能力值.轻量));

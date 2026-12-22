@@ -1,6 +1,6 @@
 /**
  * 手机底部导航（二阶段 10.3 小单 A）：≤767px 屏底一条四格——待办 / 客户 / 速记 / 工作台。
- * 开关 mobile-bottom-nav（新功能开着，默认关；故意不登进 capability-data.ts 的能力表）；关着或没有任何格时不画底栏。
+ * 开关 mobile-bottom-nav（新功能开着，默认关；已登记能力表，T-0818）；关着或没有任何格时不画底栏。
  * 纯函数，不碰界面：AppShell 小屏那支按它的结果画。
  *   - 工作台 = 首页 /dashboard
  *   - 待办 = 跟进计划 /follow-ups/plans
@@ -11,7 +11,7 @@
  * 选中态认路径：计划页算「待办」；客户、联系人、项目、新线索算「客户」；首页算「工作台」；别的页都不亮。
  */
 
-/** 开关的 key：字符串常量，不进能力表（进了表在 c2 现状模式下永远打不开，还会被场景包带开） */
+/** 开关的 key（已登记能力表，不入场景包） */
 export const 手机底栏开关 = "mobile-bottom-nav";
 
 export type 底栏格 = { key: "todo" | "customers" | "note" | "home"; label: string; href: string; 选中: boolean; 动作?: "挑客户速记"; 角标?: number };
