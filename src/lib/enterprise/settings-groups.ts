@@ -39,6 +39,7 @@ export const 段新位置: Record<string, { 组: string; 新段: string }> = {
   exports: { 组: "data", 新段: "导出记录" },
   merges: { 组: "data", 新段: "合并台账" },
   "attach-usage": { 组: "data", 新段: "附件占比" },
+  "feature-usage": { 组: "data", 新段: "功能使用情况" },
   trash: { 组: "data", 新段: "回收站" },
   audit: { 组: "data", 新段: "操作日志" },
   blocks: { 组: "data", 新段: "必填拦截记录" },

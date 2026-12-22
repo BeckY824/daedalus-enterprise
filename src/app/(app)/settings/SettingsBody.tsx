@@ -44,6 +44,8 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 查附件占比 } from "./attach-usage-actions";
 import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
+import { 查功能使用 } from "./feature-usage-actions";
+import { 能看功能使用 } from "@/lib/enterprise/use-count-report";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
@@ -484,6 +486,8 @@ export default async function SettingsBody() {
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
       附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
+      /* 功能使用情况（T-0741）：只给系统管理员；动作里再判一遍，数是打开那一段时才去查的 */
+      功能使用={(await 能看功能使用(me, 权限org)) ? { 查: 查功能使用 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,
