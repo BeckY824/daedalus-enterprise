@@ -668,16 +668,17 @@ describe("企业版卡点", () => {
     it("T-0802 原因名里有电话号码：新增、改名、记沟通预检、发布时新加都拒，字典一条不多；日期、短数字照常", async () => {
       const 新 = await 新增原因(总管, "场地没定");
       const 前 = await prisma.entBlockerReason.count();
-      const 拒 = "原因是大家共用的，号码请写在描述里";
-      for (const 名 of ["打13900001111找他", "139 0000 1111", "139-0000-1111", "１３９００００１１１１", "座机88881111", "0571-88881111", "+86 139.0000.1111", "139\u200b00001111"]) {
-        expect(await 新增原因(总管, 名), 名).toEqual({ ok: false, error: 拒 });
-        expect(await 改原因名(总管, 新.id!, 名), 名).toEqual({ ok: false, error: 拒 });
+      const 拒 = "原因是大家共用的，号码请写在沟通内容里";
+      const 设置拒 = "原因是大家共用的，不能写电话号码，请换一个原因名"; // 设置页没有沟通内容可写
+      for (const 名 of ["打13900001111找他", "139 0000 1111", "139-0000-1111", "１３９００００１１１１", "座机88881111", "0571-88881111", "+86 139.0000.1111", "139\u200b00001111", "139·0000·1111", "139–0000–1111", "139 — 0000 — 1111"]) {
+        expect(await 新增原因(总管, 名), 名).toEqual({ ok: false, error: 设置拒 });
+        expect(await 改原因名(总管, 新.id!, 名), 名).toEqual({ ok: false, error: 设置拒 });
         expect(await 发卡点预检(销售, 项目, [名]), 名).toBe(拒);
         expect(await 发布卡点(销售, await 沟通(), { ...卡, reasons: ["价格预算分歧", 名] }), 名).toEqual({ ok: false, error: 拒 });
       }
       expect(await prisma.entBlockerReason.count()).toBe(前);
       expect(await prisma.entBlocker.count()).toBe(0);
-      for (const 名 of ["预算超 500000", "2020-01-02 前交不了", "2020年1月2日前要货", "差 3 台 12 件"]) expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: true });
+      for (const 名 of ["预算超 500000", "2020-01-02 前交不了", "2020年1月2日前要货", "差 3 台 12 件", "账期 30—60 天", "2020–01–02 前验收"]) expect(await 新增原因(总管, 名), 名).toMatchObject({ ok: true });
     });
     it("T-0802 字典里已有的带号码的原因不动：照常选来发卡点、名字没变的保存不拦、能改成不带号码的", async () => {
       const 老 = await prisma.entBlockerReason.create({ data: { name: "找13900001111", sort: 90 } });

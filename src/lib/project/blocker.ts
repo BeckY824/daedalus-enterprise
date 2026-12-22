@@ -178,7 +178,7 @@ export async function 新增原因(me: 谁, name: unknown): Promise<结果 & { i
     const n = 规整原因名(name);
     if (!n) return { ok: false as const, error: "原因名要填，不超过 20 个字" };
     if (await tx.entBlockerReason.findUnique({ where: { name: n } })) return { ok: false as const, error: `已经有「${n}」了` };
-    if (新原因名报错(n)) return { ok: false as const, error: 新原因名报错(n)! };
+    if (新原因名报错(n, true)) return { ok: false as const, error: 新原因名报错(n, true)! };
     const 末 = await tx.entBlockerReason.findFirst({ orderBy: { sort: "desc" }, select: { sort: true } });
     const r = await tx.entBlockerReason.create({ data: { name: n, sort: (末?.sort ?? 0) + 1, createdById: me.id } });
     return { ok: true as const, id: r.id };
@@ -192,7 +192,7 @@ export async function 改原因名(me: 谁, id: string, name: unknown): Promise<
     const r = await tx.entBlockerReason.findUnique({ where: { id: String(id ?? "") } });
     if (!r) return { ok: false as const, error: "这个原因不在了，刷新看看" };
     // 只校验新名字：名字没变、或撞到字典里已有的（下面报已经有），不按保留字、号码拦
-    if (n !== r.name && 新原因名报错(n) && !(await tx.entBlockerReason.findUnique({ where: { name: n } }))) return { ok: false as const, error: 新原因名报错(n)! };
+    if (n !== r.name && 新原因名报错(n, true) && !(await tx.entBlockerReason.findUnique({ where: { name: n } }))) return { ok: false as const, error: 新原因名报错(n, true)! };
     const 撞 = await tx.entBlockerReason.findUnique({ where: { name: n } });
     if (撞 && 撞.id !== r.id) return { ok: false as const, error: `已经有「${n}」了，要并到一起用「合并」` };
     await tx.entBlockerReason.update({ where: { id: r.id }, data: { name: n } });
