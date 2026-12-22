@@ -28,6 +28,8 @@ const 只留改过 = (草稿: 草稿单设, 比例: 按人提成比例): 草稿�
   const 剩 = Object.entries(x).filter(([k, v]) => v !== 原[k as keyof 一人]);
   return 剩.length ? [[id, Object.fromEntries(剩) as Partial<一人>]] : [];
 }));
+/** 这个口径下摆不摆这一格；收起的格不校验、不提交（T-0749），切回来草稿还在 */
+const 摆着 = (k: string, 按金额: boolean) => k === "口径" || (k === "结算金额比例") === 按金额;
 const 搜索门槛 = 8;
 
 export default function PerUserRatesCard({
@@ -41,13 +43,19 @@ export default function PerUserRatesCard({
   const [草稿, set草稿] = useState<草稿单设>({});
   // 存完或别人存过，页面拿到新的比例：已经存进去的项从草稿里去掉，之后跟着库里走，不把旧值当成改动再交一遍
   const [上回, set上回] = useState(比例);
-  if (上回 !== 比例) { set上回(比例); set草稿(只留改过(草稿, 比例)); }
+  if (上回 !== 比例) {
+    set上回(比例);
+    // 口径已经存进去的人，收起那几格的旧草稿一起丢掉，免得以后切回来又冒出来
+    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 隐底价 || (选口径 && 比例[id]?.口径 === "结算金额"))))]);
+    set草稿(Object.fromEntries(剩.filter(([, x]) => Object.keys(x).length)));
+  }
   const [找, set找] = useState("");
   const 值 = (id: string): 一人 => ({ ...原值(比例, id), ...草稿[id] });
+  const 按金额 = (id: string) => 隐底价 || (选口径 && 值(id).口径 === "结算金额"); // 每人选关着就按底价算，存过的口径不作数
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 每人选没开：只交底价、溢价（和从前一样），库里存的口径、结算金额比例不动
   const 改了的 = Object.fromEntries(Object.entries(草稿).filter(([id]) => 名.has(id)).flatMap(([id, x]): [string, Partial<一人>][] => {
-    const 交: Partial<一人> = 选口径 ? x : Object.fromEntries(Object.entries(x).filter(([k]) => k === "底价比例" || k === "溢价比例"));
+    const 交: Partial<一人> = Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 按金额(id)) && (选口径 || k === "底价比例" || k === "溢价比例")));
     return Object.keys(交).length ? [[id, 交]] : [];
   }));
   const 问题 = Object.entries(改了的).flatMap(([id, x]) => (["底价比例", "溢价比例", "结算金额比例"] as const).map((k) => {
@@ -60,7 +68,6 @@ export default function PerUserRatesCard({
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;
-  const 按金额 = (id: string) => 隐底价 || 值(id).口径 === "结算金额";
   return (
     <Card
       title="提成比例 · 按人设置"

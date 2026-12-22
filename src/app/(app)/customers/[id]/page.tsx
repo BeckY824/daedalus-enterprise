@@ -1,4 +1,3 @@
-import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import "./detail-1210.css"; import "../merge-soft.css";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale";
@@ -10,7 +9,7 @@ import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";

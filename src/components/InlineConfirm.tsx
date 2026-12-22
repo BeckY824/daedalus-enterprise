@@ -146,12 +146,14 @@ export default function InlineConfirm({
             }}
           >
             <span className="inlc-q">{问}</span>
-            <button type="button" className="inlc-yes" disabled={忙} aria-busy={忙 || undefined} onClick={() => void 确认()}>
-              {是}
-            </button>
-            <button type="button" className="inlc-no" ref={取消键} onClick={取消}>
-              取消
-            </button>
+            <span className="inlc-keys">
+              <button type="button" className="inlc-yes" disabled={忙} aria-busy={忙 || undefined} onClick={() => void 确认()}>
+                {是}
+              </button>
+              <button type="button" className="inlc-no" ref={取消键} onClick={取消}>
+                取消
+              </button>
+            </span>
           </motion.span>
         ) : (
           <motion.span

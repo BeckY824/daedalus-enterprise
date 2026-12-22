@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
-import { 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
+import { 我可跨线分出, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 
@@ -23,9 +23,11 @@ export async function 取客户页表单料(): Promise<客户页表单料> {
 
 /**
  * 新建 / 改业务线的下拉要不要把别线置灰（1212A-70，E-1246-回）：受线管的人（销售、销售管理、条线总管理）返回他自己的线，其余 null。
+ * 市场 = 市场成员：新建时会分出去的能选另一条线，只有留在自己名下才置灰（E-1535）；改线照旧置灰。
  * 只读，谁都能取（只回自己的）；服务端各新建 / 改线入口仍然各自拦，这里只管界面别让人白选
  */
-export async function 取我的线锁(): Promise<"内贸" | "外贸" | null> {
+export async function 取我的线锁(): Promise<{ 线: "内贸" | "外贸"; 市场: boolean } | null> {
   const me = await requireUser();
-  return 我被限在的线(me.id);
+  const 线 = await 我被限在的线(me.id);
+  return 线 && { 线, 市场: await 我可跨线分出(me.id) };
 }

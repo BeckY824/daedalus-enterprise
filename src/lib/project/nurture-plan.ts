@@ -67,7 +67,7 @@ export async function 撤培育计划们(tx: 撤用库, me: { id: string }, proj
     // 已经发出去、还没读的到期 / 逾期提醒标已读（键前缀见 due-notice.ts）
     for (let i = 0; i < 撤的.length; i += 200) {
       await tx.entNotice.updateMany({
-        where: { readAt: null, OR: 撤的.slice(i, i + 200).flatMap((x) => [{ dedupeKey: { startsWith: `due:plan:${x.id}:` } }, { dedupeKey: { startsWith: `overdue:plan:${x.id}:` } }]) },
+        where: { readAt: null, OR: 撤的.slice(i, i + 200).flatMap((x) => [{ dedupeKey: { startsWith: `due:plan:${x.id}:` } }, { dedupeKey: { startsWith: `overdue:plan:${x.id}:` } }, { dedupeKey: { startsWith: `dueitem:due:plan:${x.id}:` } }, { dedupeKey: { startsWith: `dueitem:overdue:plan:${x.id}:` } }]) },
         data: { readAt: new Date() },
       });
     }

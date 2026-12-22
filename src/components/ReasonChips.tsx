@@ -16,6 +16,9 @@ export type 原因设定 = {
 
 /** 选好没有：选了一项，选的是「其他」还得写了字 */
 export const 原因选齐 = (原因: 原因设定, 选: string | null, 写: string): boolean => !!选 && (选 !== (原因.其他?.项 ?? 其他项) || hasVisibleText(写));
+/** 没选齐时提示哪儿没填：一项没选 = 「…要选」；选了「其他」没写字 = 要写明原因；选齐了 = null（T-0755） */
+export const 原因缺话 = (原因: 原因设定, 选: string | null, 写: string): string | null =>
+  原因选齐(原因, 选, 写) ? null : 选 ? `${(原因.叫 ?? "原因").replace(/的?原因$/, "")}选了「${选}」，要写明原因` : `${原因.叫 ?? "原因"}要选`;
 /** 提交给服务端的那一句 */
 export const 原因成句 = (原因: 原因设定, 选: string | null, 写: string): string | null | undefined =>
   原因.其他 ? (选 === 原因.其他.项 ? (hasVisibleText(写) ? `${原因.其他.前缀}${写.trim()}` : 选) : 选) : 合其他(选, 写);

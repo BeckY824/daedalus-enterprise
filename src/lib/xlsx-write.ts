@@ -7,16 +7,21 @@
  * 顺带解决两件 CSV 的老毛病：Excel 打开不再靠 BOM 认中文；号码、「=」开头的备注都是文本格，
  * 不会被当成数字吃掉开头的 + 和 0，也不会被当成公式执行（inlineStr 永远是文本，不用像 CSV 那样前面垫单引号）。
  *
- * 只做导出要的：文本格（inlineStr）、表头加粗、冻结首行、列宽。不做合并、数字格式、公式。
+ * 只做导出要的：文本格（inlineStr）、表头加粗、冻结首行、列宽；给了 列式 的表另有数字格和填写列底色。不做合并、公式。
  */
 import { strToU8, zipSync } from "fflate";
 
-export type 工作表 = { 名: string; 表头: readonly string[]; 行: readonly (readonly unknown[])[]; 列宽?: readonly number[] };
+export type 工作表 = { 名: string; 表头: readonly string[]; 行: readonly (readonly unknown[])[]; 列宽?: readonly number[];
+  /** 每列的格式（核对表导出，T-0575）。不给 = 全部文本格，和原来一字不差。金额 / 数字：是 number 的写成 Excel 数字格；填写：留给人填的列，浅黄底，文字列按文本存（20 位发票号不会被 Excel 改成科学计数） */
+  列式?: readonly 列格式[] };
+export type 列格式 = { 型: "文字" | "金额" | "数字"; 填写?: boolean };
 
-/** XML 里不许出现的控制字符（除了 \t \n \r）去掉，& < > " 转义 */
+/** XML 里不许出现的控制字符（除了 \t \n \r）去掉 */
+const 去控制 = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "");
+
+/** 去控制字符，& < > " 转义 */
 function 转义(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return 去控制(v == null ? "" : String(v)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** 第 n 列（从 0 起）的字母：0 → A，26 → AA */
@@ -42,6 +47,21 @@ function 格(v: unknown): string {
   return `${s.slice(0, 到)}…（太长，后面截掉了）`;
 }
 
+/** 一格文字真正落到文件里的样子（截断、去控制字符）。核对表的行校验按它算，和写表同一规则 */
+export const 落格字 = (v: unknown): string => 去控制(格(v));
+
+/**
+ * 带格式的一格。样式号见 styles.xml 的 cellXfs：1 表头、2 文字（带 quotePrefix：= + - @ 开头的字在 Excel 里双击再回车也不会变成公式）、
+ * 3 金额、4 填写列表头、5 填写列文字、6 填写列数字
+ */
+function 带式格(位: string, v: unknown, 式: 列格式, 头: boolean): string {
+  const 字 = (n: number) => `<c r="${位}" t="inlineStr" s="${n}"><is><t xml:space="preserve">${转义(格(v))}</t></is></c>`;
+  if (头) return 字(式.填写 ? 4 : 1);
+  if (typeof v === "number" && 式.型 !== "文字" && Number.isFinite(v)) return `<c r="${位}" s="${式.填写 ? 6 : 式.型 === "金额" ? 3 : 0}"><v>${v}</v></c>`;
+  if (v == null || v === "") return 式.填写 ? `<c r="${位}" s="${式.型 === "文字" ? 5 : 6}"/>` : "";
+  return 字(式.填写 ? 5 : 2);
+}
+
 function 表xml(t: 工作表): string {
   const 行们 = [t.表头, ...t.行];
   const 宽 = t.列宽 ?? t.表头.map((h) => Math.max(10, Math.min(40, String(h).length * 2 + 4)));
@@ -49,6 +69,8 @@ function 表xml(t: 工作表): string {
     .map((r, i) => {
       const cells = r
         .map((v, j) => {
+          const 式 = t.列式?.[j];
+          if (式) return 带式格(`${列字母(j)}${i + 1}`, v, 式, i === 0);
           const s = 格(v);
           if (!s) return "";
           // s="1"：表头那一行用加粗的样式（styles.xml 里第 2 个 cellXfs）
@@ -115,10 +137,15 @@ export function 写xlsx(表们: readonly 工作表[]): Uint8Array {
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
         '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
-        '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
+        '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF8DC"/><bgColor indexed="64"/></patternFill></fill></fills>' +
         '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
         '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-        '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>' +
+        '<cellXfs count="7"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1"/>' +
+        '<xf numFmtId="4" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+        '<xf numFmtId="49" fontId="0" fillId="2" borderId="0" xfId="0" applyNumberFormat="1" applyFill="1"/>' +
+        '<xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/></cellXfs>' +
         '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
         "</styleSheet>",
     ),

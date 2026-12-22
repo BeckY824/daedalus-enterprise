@@ -12,12 +12,23 @@ import { 拆角色, 合角色 } from "@/lib/enterprise/org-core";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import BizRoleSelect, { 总管级, 业务角色选项 } from "../BizRoleSelect";
 import { 设成员, 设只看某人, type 成员改动 } from "../org-actions";
+import { 预览批量改接收, 批量改接收 } from "../receive-actions";
 import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
 import DeptTree from "./DeptSeg";
 import { useOrgShared, type OrgCtx } from "./org-shared";
 
 type 组织成员 = 组织架构["成员"][number];
+
+/** 批量条「接收设置…」的四项（T-0427）：值 = 项|开关 */
+const 接收项们 = [
+  { value: "接收|开", label: "打开「接收新线索」" }, { value: "接收|关", label: "关闭「接收新线索」" },
+  { value: "周末假日接收|开", label: "打开「周末、节假日也接收」" }, { value: "周末假日接收|关", label: "关闭「周末、节假日也接收」" },
+];
+/** 跳过的人按原因并成一句：甲、乙（已停用）；丙（…） */
+const 跳过话 = (们: { name: string; 因: string }[]) => [...new Set(们.map((x) => x.因))].map((因) => `${们.filter((x) => x.因 === 因).map((x) => x.name).join("、")}（${因}）`).join("；");
+/** 名单长时限高、框里自己滚，确定键不被挤出屏幕 */
+const 名单框 = (话: string) => <div className="csq-names">{话}</div>;
 
 /** 成员与部门：左部门树（带人数，点部门筛右表）+ 一张成员表 + 右侧抽屉（部门、角色、上级一处改全）+ 勾选后的批量条。写入全走现有 设成员 / 设只看某人 */
 export default function MemberTree({
@@ -110,6 +121,48 @@ export default function MemberTree({
       },
     });
   };
+  /** 批量开关别人的接收设置（T-0427）：先问服务端改几个、跳过谁、关完还有没有人接，再弹后果框；确定后一个事务写完 */
+  const [查接收, set查接收] = useState(false);
+  const 批量接收 = async (值: string) => {
+    if (查接收) return; // 查的时候不把下拉置灰：置灰会让它收不起来，压在后果框上
+    const [项, 态] = 值.split("|") as ["接收" | "周末假日接收", "开" | "关"];
+    const 开 = 态 === "开", ids = 可见勾, 叫 = 接收项们.find((x) => x.value === 值)!.label;
+    set查接收(true);
+    try {
+      const r = await 预览批量改接收(ids, 项, 开);
+      if (!r.ok) return void 就地.error(r.error);
+      if (!r.要改.length) return void 就地.warning(`没有要改的：${跳过话(r.跳过)}`);
+      const 时段 = 项 === "接收" ? "" : "周末、节假日";
+      const 除外 = [r.仍停.length ? "「还停着」的除外" : "", r.休息日仍不分.length ? "「休息日仍不分」的只在工作日分" : ""].filter(Boolean);
+      void 问后果({
+        题: `给 ${r.要改.length} 人${叫}`,
+        危: !开,
+        后果: [
+          ...(r.没人接.length ? [{ 标: "注意", 级: "危" as const, 话: `关掉后${r.没人接.join("和")}没有销售能接新线索，新来的会留在待分配里；重复咨询挑不到人时不建单，只记台账` }] : []),
+          { 标: "范围", 话: 名单框(`${r.要改.length} 人：${r.要改.join("、")}`) },
+          { 标: "之后", 话: `${开 ? `${时段}新线索可以分给他们${除外.length ? `（下面${除外.join("，")}）` : ""}；之前留在待分配里的不会自动补分` : `${时段}新线索不再分给他们${项 === "接收" ? "，他们自己也不能去公海领、不能新建自己名下的客户" : ""}`}${r.停表 && r.日历 ? "；单独点亮、点灭的日子和请假照旧" : ""}` },
+          { 标: "不动", 话: `这次操作不收回手上已有的；${r.停表 ? "计时跟着各人的接收设置走，关着时停、打开后接着算" : `计时照走，超时仍会按规则转走${r.周末计时 ? "；周末、节假日白天计不计时跟着各人的接收设置走" : ""}`}` },
+          { 标: "本人", 话: "他们之后仍可以在自己的「个人资料 → 接收设置」里改" },
+          ...(r.仍停.length ? [{ 标: "还停着", 级: "警" as const, 话: <>打开后这 {r.仍停.length} 人仍分不到，要等下面的原因解除：{名单框(跳过话(r.仍停))}</> }] : []),
+          ...(r.休息日仍不分.length ? [{ 标: "休息日仍不分", 级: "警" as const, 话: 名单框(跳过话(r.休息日仍不分)) }] : []),
+          ...(r.会变一样.length ? [{ 标: "一并改", 级: "警" as const, 话: 名单框(`${r.会变一样.join("、")} 的周末和节假日原来设得不一样，会改成都${开 ? "开" : "关"}着`) }] : []),
+          ...(r.跳过.length ? [{ 标: "跳过", 话: 名单框(`${r.跳过.length} 人：${跳过话(r.跳过)}`) }] : []),
+        ],
+        是: 开 ? "确定打开" : "确定关闭",
+        做: async () => {
+          const 出 = await 批量改接收(ids, 项, 开);
+          if (!出.ok) return 出;
+          const 话 = `已${叫} ${出.改了} 人`;
+          if (出.跳过.length) 就地.warning(`${话}；跳过 ${出.跳过.length} 人：${跳过话(出.跳过)}`); else 就地.success(话);
+          set勾([]);
+          刷新("成员-批量");
+          return { ok: true };
+        },
+      });
+    } catch (出错) {
+      就地.error(动作出错话(出错, "没改成，请稍后再试"));
+    } finally { set查接收(false); }
+  };
   const 别人选项 = 组织.成员.map((m) => ({ value: m.id, label: m.name }));
 
   const 列: ColumnsType<Row> = [
@@ -163,6 +216,8 @@ export default function MemberTree({
                 <Select data-set-id="member.batch.boss" size="small" className="member-batch-sel" placeholder="改上级…" aria-label="批量改直属上级" value={null} showSearch optionFilterProp="label"
                   options={[{ value: "__无", label: "（清空直属上级）" }, ...别人选项]}
                   onChange={(v: string) => 批量改(`把 ${可见勾.length} 人的直属上级改为「${v === "__无" ? "没有" : 姓名.get(v) ?? ""}」`, (m) => (v === m.id ? "不能是自己" : { managerId: v === "__无" ? null : v }))} />
+                <Select data-set-id="member.batch.receive" size="small" className="member-batch-sel" placeholder="接收设置…" aria-label="批量改接收设置" value={null} loading={查接收}
+                  popupMatchSelectWidth={false} options={接收项们} onChange={(v: string) => void 批量接收(v)} />
               </>
             )}
             {能批量 && <Button data-set-id="member.deactivate_bulk" size="small" danger loading={清点中 === "批量"} onClick={() => 批量停用(可见勾, () => set勾([]))}>停用（{可见勾.filter((id) => users.some((u) => u.id === id && 能停(u))).length}）</Button>}

@@ -160,7 +160,7 @@
 .dl-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .dl-cards-on .ant-table { display: none; }
 /* 手机宽排序入口（卡片列表上方一行，右对齐、紧凑）；电脑宽组件不渲染 */
-.dl-sort-bar { display: flex; justify-content: flex-end; margin: 0 0 var(--s2); }
+.dl-sort-bar { display: flex; justify-content: flex-end; gap: var(--s2); min-width: 0; margin: 0 0 var(--s2); }
 .dl-sort-btn { max-width: 100%; }
 .dl-sort-item { display: flex; justify-content: space-between; gap: 16px; min-width: 120px; }
 .dl-card { min-width: 0; padding: var(--s3); background: var(--panel); border: 1px solid var(--line-soft); border-radius: var(--r-card); }
@@ -178,6 +178,18 @@
 .dl-card-owner { flex: 0 1 auto; }
 .dl-card-follow { flex: 1 1 0; }
 .dl-card-sub { margin-top: var(--s2); }
+.dl-card-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); min-width: 0; margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
+.dl-card-extra > i { flex: none; font-style: normal; }
+/* 带小字的一项：小字和值同一行，值太长自己省略，不掉到下一行 */
+.dl-card-extra:has(> i) { flex-wrap: nowrap; }
+.dl-card-extra > i + * { flex: 0 1 auto; min-width: 0; }
+/* 手机卡片勾选态（T-0736）：左边勾选框、右边原卡内容；内容不接点击，点哪儿都落在整张卡上 */
+.dl-pick-all { margin-right: auto; }
+.dl-card-pick { display: flex; align-items: center; gap: var(--s3); min-width: 0; pointer-events: none; }
+.dl-card-body { flex: 1 1 0; min-width: 0; }
+/* 按钮灰着的原因另起一行写全，× 留在第一行 */
+.list-sel-cards .list-sel-note { order: 1; flex: 1 0 100%; }
+.dl-card-on { border-color: var(--brand-line); background: var(--brand-bg); }
 /* ── 复盘数据页（UI-1208f D4）── */
 /* 口径胶囊：已排除历史导入 + 外币未换汇合成一颗，整句放 Tooltip */
 .rb-note-pill { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; margin: 0 0 var(--s3); padding: 2px var(--s3); border-radius: 999px; background: var(--line-soft); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }

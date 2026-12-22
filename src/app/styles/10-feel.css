@@ -183,8 +183,24 @@
 /* 就地确认（components/InlineConfirm.tsx）。形状参考 bencho.dev 的 Inline confirm（MIT）。
    展开后：一行后果 + 实心确认键 + 取消。后果那行：删除这类用危险色，中性的事用灰；
    确认键是这一行唯一的实心块。从右边长出来（它总在行尾），弹一点点 */
-.inlc { display: inline-flex; align-items: center; }
-.inlc-ask { display: inline-flex; align-items: center; gap: 6px; padding-left: 4px; white-space: nowrap; transform-origin: right center; }
+.inlc { display: inline-flex; align-items: center; max-width: 100%; }
+.inlc:has(> .inlc-ask) { min-width: 0; } /* 只在展开时可收缩：平时那颗键不许被长标题挤出卡片 */
+/* 放不下时问句先折行、两个键整组掉到下一行靠右，键不被卡片切掉（T-0780） */
+.inlc-ask { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 4px 6px; min-width: 0; max-width: 100%; padding-left: 4px; white-space: normal; transform-origin: right center; }
+.inlc-keys { display: inline-flex; flex: none; gap: 6px; }
+/* 不换行、不收缩的操作组：展开问句时整组可折行，最宽到卡宽 */
+:is(.sc-bar-act, .team-dept-row, .team-dept-acts, .pd-team-ops, .rec-contact-acts, .rec-task, .dict-row):has(.inlc-ask) { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+/* 待办标题照旧一行省略，不被问句挤到下一行；触屏的沟通记录里操作组不浮着，放不下就折行 */
+.rec-task:has(.inlc-ask) .rec-task-t { flex: 1 1 0; min-width: 6em; }
+/* 浮在小格上的（定位参照比问句窄）和公海表格里的：照旧一行，折行会挤成竖条 */
+:is(.rec-tl-acts, .ch-act-ask, .pool-act) :is(.inlc, .inlc-ask) { flex-wrap: nowrap; max-width: none; white-space: nowrap; }
+@media (hover: none) {
+  .rec-tl-head:has(.inlc-ask), .rec-tl-when:has(.inlc-ask) { flex-wrap: wrap; }
+  .rec-tl-when:has(.inlc-ask) { flex: 0 1 auto; max-width: 100%; }
+  .rec-tl-acts:has(.inlc-ask) { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+  .rec-tl-acts :is(.inlc, .inlc-ask) { flex-wrap: wrap; max-width: 100%; white-space: normal; }
+}
+.inlc-q:not(:empty) { min-width: 5em; }
 .inlc-q { font-size: var(--fs-min); color: var(--danger-text); }
 .inlc-ask[data-tone="neutral"] .inlc-q { color: var(--text-muted); }
 .inlc-yes, .inlc-no { font: inherit; font-size: var(--fs-min); line-height: 1; border: 1px solid transparent; background: none;
@@ -229,6 +245,9 @@
 .csq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .csq-row { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); line-height: 22px; color: var(--ink); min-width: 0; }
 .csq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* 人名名单：最多四行，多了自己滚；带名单的框整段也不超出屏幕，确定键总在首屏（T-0427） */
+.csq-names { max-height: 88px; overflow-y: auto; }
+.csq-list:has(.csq-names) { max-height: calc(100dvh - 280px); overflow-y: auto; }
 .csq-tag { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-tag);
   font-size: var(--fs-min); font-weight: 500; white-space: nowrap; background: var(--hover); color: var(--text-muted); }
 .csq-tag[data-level="危"] { background: var(--danger-bg); color: var(--danger-text); }
@@ -390,6 +409,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .ant-modal-wrap .ant-modal .ant-modal-body:has(.ant-form-item) + .ant-modal-footer { margin-top: 0; }
 /* 矮窗口（13 寸不全屏、或者拖矮了）：表单项间距从 24 收到 14，少滚几下 */
 @media (max-height: 820px) {
+  /* 填签约日期的小框靠上放：居中的话日期面板下半截（「今天」）出屏 */
+  .ant-modal-wrap.sign-date-wrap { align-items: flex-start; padding-top: var(--modal-gap); }
   .ant-modal-wrap .ant-modal .ant-form-item { margin-bottom: 14px; }
 }
 @keyframes crm-modal-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }

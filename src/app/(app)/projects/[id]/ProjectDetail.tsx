@@ -59,7 +59,7 @@ import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./d
 import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
-import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
+import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
@@ -99,7 +99,7 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点 } from "../sign-date-prompt"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -291,7 +291,7 @@ export type 项目详情 = {
   /** 交付结清只能在尾款结算点（客户 11-19 定稿；现在受节点推进开关管，load.ts 和 db.ts 改节点 同一个判断）；不传 = 不查 */
   交付只在尾款?: boolean;
   财务等待?: { 步: "首款到账" | "交付结清"; 缺: string[]; 等谁: string[] };
-  必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
+  必填: { 配了: string[]; 还差: string[]; /** 「仅上级推」下这个节点已经齐了、看的人存一下就会自动推一格（load.ts） */ 存一下就推?: boolean; /** 还差底价：看的人能不能当场填、不能的话找谁（不带底价的数，T-0610） */ 底价?: { 能填: boolean; 话: string }; /** 还差所属联系人、因为选的这位没有联系方式：是哪一位（name 可空 = 没留名字） */ 缺联系方式?: { id: string; name: string | null } } | null;
   /** 订单阶段且是导入来的项目：豁免节点必填（Even E-735 / E-737），界面给一行灰字说明 */
   导入订单豁免?: true;
   /** 企业版 D-37：负责人有直属上级、我又不是这位上级（也不是老板）时，往前推不给的那句话；null = 能推 */
@@ -707,7 +707,7 @@ export default function ProjectDetail({
   // 不弹顶部提示（原型 g.save / g.notice）：页面上做的事成没成写在正文底部的就地小条；弹框里的原因写在框里（跑 的 报错）
   const [就地, 回执条] = useDetailNote();
   const b = useBusiness();
-  const [忙, set忙] = useState(false);
+  const [忙, set忙] = useState(false); const [等预检, set等预检] = useState(false); // 等预检：「完成节点」转圈（T-0755）
   /** 后果框（PR5a）：判无效（dt.invalid）、删回款（dt.pay） */
   const [问后果, 后果框] = useConsequence();
   /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
@@ -1000,9 +1000,11 @@ export default function ProjectDetail({
   };
 
   /** 结束类（结局）的去处要二次确认（10-30 P2）；异常、要写原因的本来就有自己的框，成功交付没勾齐的 改到 会直接提示 */
-  const 结束确认 = (到: 位置) => {
+  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程") => 推前预检(p.id, 到, 入口, { 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 就地.error, 刷新: () => router.refresh() });
+  const 结束确认 = async (到: 位置) => {
     if (!到.result || 到.result === "异常状态" || (p.企业版 && 要写原因(到.result)) || (是交付(到.result) && 差.length)) return 改到(到);
-    // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回
+    // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回；交付结清的财务项没齐先说原因、不弹框（T-0755）
+    if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程"))) return;
     void 问后果({
       题: `改到「${结局叫法(到.result, 字典)}」？`,
       后果: [
@@ -1070,7 +1072,7 @@ export default function ProjectDetail({
    * 1. 完成节点框开得了、又是这个节点缺的 → 开框、落到那一格（M-节点-09 同一套填法）
    * 2. 线索验证那两项 → 线索验证框
    * 3. 窗外的（lib/project/required-fill.ts 填法表）：沟通 → 新建沟通框；附件 / 回款 → 滚到那张卡；客户资料 → 客户页那一格（客户页项目区就地展开、滚过去）
-   * 4. 窗里的 → 右栏那一格进编辑；画像的 → 画像卡
+   * 4. 窗里的 → 右栏那一格进编辑（底价 → 提成卡那一格，填不了的说找谁）；画像的 → 画像卡
    * 都落不了（没权限、卡不在这页）→ 资料卡底部就地小条写「在哪里填」，不会点了没反应
    */
   const 去填 = (键: string) => {
@@ -1095,6 +1097,7 @@ export default function ProjectDetail({
       window.setTimeout(() => 落(10), 60);
       return;
     }
+    if (键 === "底价") return void ((p.必填?.底价?.能填 && 去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单))) || 说在哪(p.必填?.底价?.话 ?? "在「提成」卡的项目底价里填"));
     if ((键 === "有效沟通" || 键 === "线索验证结果") && p.线索验证?.我能) { set验证开着(true); return; }
     const 法 = (填法表 as Record<string, (typeof 填法表)[keyof typeof 填法表] | undefined>)[键];
     if (法?.控件 === "窗外") {
@@ -1145,14 +1148,14 @@ export default function ProjectDetail({
     }
     说在哪(法?.控件 === "勾" ? "在右栏「交付」卡上勾" : "在右栏项目资料里填");
   };
-  const 完成 = () => {
+  const 完成 = async () => {
     if (!完成到) return;
     if (完成到.result) return 结束确认(完成到);
     // 跨阶段（线索→商机、商机→订单）企业版退不回去（nodes.ts 改节点问题），撤销必然被拦：不给撤销条，只写就地回执
     const 跨阶段 = 完成到.phase !== p.phase;
-    // [待客户定 A] 跨阶段先确认（后果框，同 结束确认 的分级：回不来的那条标红，确认键用主色——往前推不是危险的事）
+    // [待客户定 A] 跨阶段先确认（后果框，同 结束确认 的分级：回不来的那条标红，确认键用主色）；必填、财务项没齐先说原因、不弹框（T-0755）
     if (跨阶段 && p.企业版) {
-      const 到 = 完成到;
+      const 到 = 完成到; if (!(await 先预检(到, "完成节点"))) return;
       void 问后果({
         题: "推过去就回不了上一阶段，确定？",
         后果: [
@@ -1355,9 +1358,9 @@ export default function ProjectDetail({
                   }}
                   content={完成补填框}
                 >
-                  <Button className="proj-done-btn" disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
+                  <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
                 </Popover>
-              ) : <Button className="proj-done-btn" disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
+              ) : <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
               {菜单.length > 0 && (
                 <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{ items: 菜单, onClick: ({ key }) => { if (key === "stop") 开终止(); } }}>
                   <Button className="proj-done-btn split-caret" icon={连体箭头} aria-label="终止进程" />
@@ -1492,12 +1495,10 @@ export default function ProjectDetail({
           </div>
         </div>
       )}
-      {p.必填 && !p.result && !p.必填.还差.length && (
-        <div className="proj-miss is-ok">
-          <div className="proj-miss-t">{齐话}</div>
-        </div>
+      {p.必填 && !p.result && !p.必填.还差.length && !p.财务等待 && (
+        <div className="proj-miss is-ok"><div className="proj-miss-t">{齐话}</div></div>
       )}
-      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{p.财务等待.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：{p.财务等待.缺.join("、")}；{p.财务等待.等谁.length ? `在等财务名单里的${p.财务等待.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}</div></div>}
+      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{财务等待话(p.财务等待)}</div></div>}
       {p.导入订单豁免 && (
         <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
           {导入项目灰字}
@@ -1506,18 +1507,17 @@ export default function ProjectDetail({
     </Card>
   );
   /**
-   * 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定就常驻，不发通知；能打开项目的人都看得到（不看提成卡的可见范围）。
+   * 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定，或商机阶段过了配底价的节点还没填（E-1436）就常驻，不发通知；能打开项目的人都看得到（不看提成卡的可见范围）。
    * 摆在项目名旁边（嵌在客户页时在项目卡头的收藏星旁）：页头本来就有这块、一进页面就在视线里，状态条那行企业版多半是空的。
    * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
    */
   const 去填底价 = () => {
-    // 「财务管理」开着：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着照旧去提成卡的底价格
-    if (p.结算) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
-    定位到模块(提成落点);
-    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算, p.结算?.订单)}"]`)?.focus({ preventScroll: true }), 400);
+    // 「财务管理」开着的订单：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着、商机阶段去提成卡的底价格
+    if (p.结算?.订单) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
+    去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单));
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.结算 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.结算?.订单 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
         <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
       ) : (
@@ -1984,7 +1984,7 @@ export default function ProjectDetail({
       })}
       <div style={{ color: "var(--text-muted)", marginTop: 4 }}>
         {交付了 ? `已经${交付叫法}` : p.企业版
-          ? (交付不在尾款 ?? (差.length ? 交付还差话(差, 交付叫法, true) : `可以点${交付叫法}`))
+          ? (交付不在尾款 ?? (差.length ? 交付还差话(差, 交付叫法, true) : p.财务等待?.步 === "交付结清" ? 财务等待话(p.财务等待) : `可以点${交付叫法}`))
           : 差.length ? `两项都勾上才能点${交付叫法}（还差${差.join("、")}）` : `两项都勾上了，可以点${交付叫法}`}
       </div>
       {/* 售后回访（11-25，E-283）：交付结清了，能记的人在这张卡上直接点「记售后回访」（项目、标记都带好） */}

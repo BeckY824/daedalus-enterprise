@@ -16,7 +16,7 @@ const plugin: Plugin = { name: "invoicing-ui", setup(b) {
   stub(/^next\/link$/, "import React from 'react';export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去=[...(window.__去||[]),u]},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 勾开票列表=async(id,勾)=>{window.__点=[...(window.__点||[]),[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
+  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>{window.__导=(window.__导||0)+1;return window.__导错?{ok:false,error:window.__导错}:{ok:true,订单数:1450,文件名:'财务核对表-编造.xlsx',表们:[{名:'主表',表头:['客户'],行:[['编造客户']]}]}};export const 勾开票列表=async(id,勾)=>{window.__点=[...(window.__点||[]),[id,勾]];return {ok:true,变了:true}};export const 改开票金额=async(id,值,因)=>{window.__改=[...(window.__改||[]),[id,值,因]];return {ok:true,变了:true}};");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -29,13 +29,13 @@ beforeAll(async () => {
       {id:'c',客户:'编造客户丙',订单号:'编造项目丙',可开票金额:null,已手改:false,合同金额:null,居间费:50,其他费用:null,币种:'CNY',已开票:true,取消不给:'超过 30 天，请找系统管理员'},
     ];
     const 覆盖=window.__覆盖||{};
-    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
+    createRoot(document.getElementById('root')).render(<App><InvoicingView 行={覆盖.行||行} 总数={覆盖.总数??3} 页={1} 每页={20} 能勾={true} 有开票金额列={!!覆盖.有列} 能导核对表={!!覆盖.能导} 条件={覆盖.条件||{keyword:'',status:'',createdFrom:'',createdTo:''}}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean }): Promise<{ page: Page; errors: string[] }> {
+async function 打开(宽: number, 覆盖?: { 行?: unknown[]; 总数?: number; 条件?: Record<string, string>; 有列?: boolean; 能导?: boolean }): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://inv.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root' style='padding:0 16px'></div>" }));
@@ -233,3 +233,22 @@ for (const 宽 of [1280, 1440, 390]) {
     await page.close();
   });
 }
+
+it("导出核对表（T-0575）：没给能导就没有这个按钮；给了点一下下载一份并说清不按筛选；服务端拒了照实提示。1280 和 390 都不横滚", async () => {
+  const 无 = await 打开(1280);
+  expect(await 无.page.getByRole("button", { name: "导出核对表" }).count()).toBe(0);
+  await 无.page.close();
+  for (const 宽 of [1280, 390]) {
+    const { page, errors } = await 打开(宽, { 能导: true });
+    const 钮 = page.getByRole("button", { name: "导出核对表" });
+    const [下] = await Promise.all([page.waitForEvent("download"), 钮.click()]);
+    expect(下.suggestedFilename()).toBe("财务核对表-编造.xlsx");
+    await page.getByText("已导出全部 1,450 笔订单（不按页面上的筛选）").waitFor();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+    await page.evaluate(() => { (window as unknown as { __导错: string }).__导错 = "编造的拒绝话"; });
+    await 钮.click();
+    await page.getByText("编造的拒绝话").waitFor();
+    expect(errors).toEqual([]);
+    await page.close();
+  }
+});

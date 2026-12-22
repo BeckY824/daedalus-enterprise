@@ -232,7 +232,9 @@
 .att-pic > .att-del, .follow-att-pic > .att-del { position: absolute; top: 2px; right: 2px; z-index: 1; }
 .att-pic > .att-del .ant-btn, .follow-att-pic > .att-del .ant-btn { background: color-mix(in srgb, var(--panel) 85%, transparent); }
 .att-pic > .att-del:has(.inlc-ask), .follow-att-pic > .att-del:has(.inlc-ask) { left: 2px; right: 2px; background: var(--panel); border-radius: var(--r-ctl); box-shadow: 0 0 0 1px var(--line); }
-.att-pic .inlc-ask, .follow-att-pic .inlc-ask { flex-wrap: wrap; white-space: normal; row-gap: 4px; padding: 4px; }
+.att-pic .inlc-ask, .follow-att-pic .inlc-ask { justify-content: flex-start; padding: 4px; }
+:is(.att-pic, .follow-att-pic) .inlc-q { min-width: 0; }
+:is(.att-pic, .follow-att-pic) .inlc-keys { flex: 0 1 auto; flex-wrap: wrap; gap: 4px 6px; }
 .att-note { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 .att-note-err { color: var(--danger-text); }
 /* PR5b 列表：删掉 / 完成了的行先收起再刷新（不弹提示）；没做成的原因写在行上 */
@@ -355,6 +357,17 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .att-said { margin-top: 8px; font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 .att-said.is-err { color: var(--danger-text); }
 .att-files li > .att-del { flex: none; }
+/* 窄卡（T-0780）：文件名独占第一行，大小、类型、删除在第二行；问删除时问句和两个键整块再换一行靠右 */
+@container att-files (max-width: 560px) {
+  .att-files li:has(.inlc-ask) { flex-wrap: wrap; }
+  .att-files li > .att-del:has(.inlc-ask) { flex: 0 0 100%; display: flex; justify-content: flex-end; }
+}
+@container att-files (max-width: 480px) {
+  .att-files li:has(> .akind-chg) { flex-wrap: wrap; row-gap: 4px; }
+  .att-files li:has(> .akind-chg) > a { flex: 1 1 calc(100% - 22px); }
+  .att-files li:has(> .akind-chg) > .muted { margin-left: 22px; }
+  .att-files li:has(> .akind-chg) > .att-del { margin-left: auto; }
+}
 @media (prefers-reduced-motion: reduce) {
   .att-panel .ant-upload-drag, .att-ring-ok, .att-ring-fg { transition: none; }
   .att-panel .ant-upload-drag.ant-upload-drag-hover { transform: none; }
@@ -428,6 +441,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 整合：从行内样式搬出来的几条（行内样式只减不增） */
 .pd-split-edit-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .pd-split-edit-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pd-split-edit-in { flex: 0 0 120px; display: flex; flex-direction: column; }
 .cr-research-none { font-size: var(--fs-note); }
 /* 公海 / 项目 / 设置补齐（11-15 fill-c）：看板列底「再看」没取到的原因写在列底（原型 g.notice，不弹顶部提示） */
 .pipe-more-err { color: var(--danger-text); }

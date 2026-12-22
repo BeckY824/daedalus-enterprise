@@ -24,7 +24,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 认币种 } from "@/lib/currency";
-import { 项目成交钱改成, 成交需求上限, type 项目成交钱 } from "@/lib/project/profile-rules";
+import { 项目成交钱改成, 成交需求上限, 其他费用已迁出话, type 项目成交钱 } from "@/lib/project/profile-rules";
 import { 改项目 } from "@/lib/project/db";
 import { 项目列字段, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -114,6 +114,19 @@ describe("项目成交钱改成", () => {
     expect(项目成交钱改成({ contractAmount: 1, contractCurrency: "美元" }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("币种") });
     expect(项目成交钱改成({ dealDemand: "长".repeat(成交需求上限 + 1) }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("需求描述") });
     expect(项目成交钱改成({ dealDemand: 3 }, 空钱)).toMatchObject({ ok: false, error: expect.stringContaining("需求描述") });
+  });
+});
+
+describe("其他费用迁成自定义字段之后（T-0499）", () => {
+  it("这一列不再收改动：改了值拒并给明确提示；交回原值 / 没传算没动；居间费照改", () => {
+    const 有: 项目成交钱 = { ...空钱, brokerFee: 100, otherFee: 20 };
+    const 迁 = { 其他费用已迁出: true };
+    expect(项目成交钱改成({ otherFee: 30 }, 有, 迁)).toEqual({ ok: false, error: 其他费用已迁出话 });
+    expect(项目成交钱改成({ otherFee: null }, 有, 迁)).toEqual({ ok: false, error: 其他费用已迁出话 });
+    expect(项目成交钱改成({ otherFee: 20 }, 有, 迁)).toMatchObject({ ok: true, 值: { otherFee: 20 } });
+    expect(项目成交钱改成({ brokerFee: 5 }, 有, 迁)).toMatchObject({ ok: true, 值: { brokerFee: 5, otherFee: 20 } });
+    expect(项目成交钱改成({ otherFee: 30 }, 有)).toMatchObject({ ok: true, 值: { otherFee: 30 } }); // 没迁过照旧能改
+    expect(其他费用已迁出话).toContain("自定义费用字段");
   });
 });
 

@@ -7,9 +7,11 @@ import { 字典项, 结果 } from "./project-shared";
 
 /** 一张字典卡：列出每一项，能改的人（看卡片右上角）改名、停用 / 启用、加新的；只停用不删，用过的照样认 */
 export default function DictCard({
-  title, 叫法, 用的说法, 新的提示, 说明, 停用说明, 项们, 挡, 跑: 卡跑, 加, 改,
+  title, 叫法, 用的说法, 新的提示, 说明, 停用说明, 锁死, 项们, 挡, 跑: 卡跑, 加, 改,
 }: {
   title: string; 叫法: string; 用的说法: string; 新的提示: string; 说明: string; 停用说明: string;
+  /** 固定几项的字典（分配方式，T-0725）：不给「加上」、不给「停用」，只留改名；已停用的存量项仍给「启用」（服务端 dict-lock.ts 同样拦） */
+  锁死?: boolean;
   项们: 字典项[]; 挡: string | null;
   跑: (f: () => 结果, 成了?: string) => Promise<boolean>;
   加: (name: string) => 结果;
@@ -36,7 +38,7 @@ export default function DictCard({
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>{说明}</div>
       {项们.length === 0 && <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>还没有{叫法}</div>}
       {项们.map((r) => (
-        <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+        <div key={r.id} className="dict-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
           {改名中?.id === r.id ? (
             <Space.Compact style={{ flex: "1 1 auto", minWidth: 0 }}>
               <Input data-set-id="project.dict_rename"
@@ -59,7 +61,7 @@ export default function DictCard({
               {!挡 && (
                 <>
                   <Button data-set-id="project.act.projectsettingstab4" size="small" type="text" disabled={忙(r.id)} onClick={() => set改名中({ id: r.id, name: r.name })}>改名</Button>
-                  {r.系统用 ? null : r.active ? (
+                  {r.系统用 || (锁死 && r.active) ? null : r.active ? (
                     // 字典停用（原型 st.dict，P-界面-40 原地确认）：按钮自己变成问句，一行后果
                     <InlineConfirm 问={停用说明} 是="停用" 中性 做={async () => ({ ok: await 跑(r.id, () => 改(r.id, { active: false }), "已停用") })}>
                       <Button size="small" type="text" disabled={忙(r.id)}>停用</Button>
@@ -73,7 +75,7 @@ export default function DictCard({
           )}
         </div>
       ))}
-      {!挡 && (
+      {!挡 && !锁死 && (
         <div className="set-dict-add">
           <Input data-set-id="project.dict_new" placeholder={新的提示} aria-label={`新${叫法}名`} maxLength={20} value={新的} onChange={(e) => set新的(e.target.value)} onPressEnter={() => void 加上()} />
           <Button data-set-id="project.act.projectsettingstab6" disabled={忙("加") || !新的.trim()} onClick={() => void 加上()}>加上</Button>

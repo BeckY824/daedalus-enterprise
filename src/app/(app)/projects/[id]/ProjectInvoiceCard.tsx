@@ -13,7 +13,7 @@ import dayjs from "dayjs";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
 import { useConsequence } from "@/components/ConsequenceDialog";
-import ReasonChips, { 原因成句, 原因选齐 } from "@/components/ReasonChips";
+import ReasonChips, { 原因成句, 原因缺话 } from "@/components/ReasonChips";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 import { 币种选项, 金额 } from "@/lib/currency";
 import { 发票号码提示, 发票号码软提示, 发票号码要填话, 整张票金额要填话, 同号要核对话, 金额刚被改过话, 整张刚被改过话, 整张票变了, 改额叫法, 规整发票号码, type 已录项 } from "@/lib/project/proof-rules";
@@ -72,7 +72,7 @@ function InvoiceForm({ 值, 改: 改值, 做, 取消, 录金额, 存字, 识别�
   const 整变 = 录金额 && !!原额 && 整张票变了(规整发票号码(值.号) === (原额.号 ?? ""), 原额.整, 值.多单 ? 值.整张 : null);
   const 要原因 = 本变 || 整变;
   const 改额原因 = 改额原因of(改额叫法(本变, 整变, 值.多单 || 原额?.整 != null));
-  const 还差 = [...还差of(值, 录金额), ...(要原因 && !原因选齐(改额原因, 因选, 因写) ? [`${改额原因.叫}要选`] : [])];
+  const 还差 = [...还差of(值, 录金额), ...[要原因 && 原因缺话(改额原因, 因选, 因写)].filter((x): x is string => !!x)];
   const 缺 = 还差.length > 0;
   // 这个号码在别的订单已经录过、没超整张总额：服务端先回已录订单清单，财务核对后点「已核对，继续保存」带标记再存
   const [核对状态, set核对] = useState<{ 清单: 已录项[]; 指纹: string; 键: string } | null>(null);

@@ -45,6 +45,16 @@ export function 接着号们(fn: unknown): readonly string[] {
   return 认得(fn) ? (接着号表.get(fn) ?? []) : [];
 }
 
+const 会分出去的 = new WeakSet<接着建>();
+export function 记会分出去(fn: 接着建): 接着建 {
+  会分出去的.add(fn);
+  return fn;
+}
+/** 这位客户先落在建的人名下、建好就分出去（自动分配、指定给别人、指定时间）：市场成员录另一条线时 saveCustomer 按它放行（E-1535） */
+export function 记过会分出去(fn: unknown): boolean {
+  return 认得(fn) && 会分出去的.has(fn);
+}
+
 /**
  * 建档向导已按最终负责人判过「接收 = 关」（projects/actions.ts 建档向导：指定别人看那位的接收、留在自己名下看自己的接收，过渡建不判；暂不分配不算过渡建、判自己）：
  * 同一笔里客户那一步（saveCustomer，客户落在建的人名下）不再按「自建」重判，免得替别人建被误拦。

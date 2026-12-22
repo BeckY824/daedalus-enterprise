@@ -14,7 +14,7 @@ const plugin: Plugin = { name: "d2-audit-undo", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
   stub(/^next\/link$/, "import React from 'react';export default function Link({href,children,prefetch,...p}){return React.createElement('a',{href,...p},children)}");
-  stub(/projects\/actions$/, "export const 取补画像撤销态Action=async()=>window.__记录;export const 撤回补画像Action=async()=>({ok:true,退了:[],没退:[],全退:true});");
+  stub(/projects\/actions$/, "export const 取补画像撤销态Action=async()=>window.__记录;export const 撤回补画像Action=async()=>({ok:true,退了:[],没退:[],全退:true});export const 补填项目底价=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "js", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

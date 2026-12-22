@@ -29,8 +29,9 @@ export async function 系统自检取数(现在: number): Promise<自检结果> 
   if (!能进设置(me, org)) return { ok: false, status: 403, error: "只有系统管理员能看系统自检" };
   const 行们 = 遥测开着() ? await 读近期记录(遥测目录(), 现在) : null;
   const 起 = new Date(现在 - 看窗口天数 * 86_400_000);
+  // 铃铛合并行（due-merged:）不走飞书，每人每天 1 条会把「没推」顶高，不进这个数
   const [各态, 失败们] = await Promise.all([
-    prisma.entNotice.groupBy({ by: ["feishuStatus"], where: { createdAt: { gte: 起 } }, _count: { _all: true } }),
+    prisma.entNotice.groupBy({ by: ["feishuStatus"], where: { createdAt: { gte: 起 }, NOT: { dedupeKey: { startsWith: "due-merged:" } } }, _count: { _all: true } }),
     prisma.entNotice.findMany({ where: { createdAt: { gte: 起 }, feishuStatus: "失败" }, select: { feishuError: true }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
   return {

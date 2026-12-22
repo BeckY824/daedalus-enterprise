@@ -56,6 +56,7 @@ import * as 客户动作 from "@/app/(app)/customers/actions";
 import { 记回款 as 库记回款 } from "@/lib/project/payment-db";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 发卡点判断, 能发卡点 } from "@/lib/project/blocker";
+import { 字典of } from "@/lib/project/nodes";
 import { 本轮点名 } from "@/lib/agent/project-tools";
 import { 北京日期 } from "./helpers/beijing-date";
 
@@ -206,6 +207,36 @@ describe("推进节点 / 定结局", () => {
     const c = 卡!.候选![0];
     const 挑了 = { ...卡!, targetId: c.id, targetName: c.名, ...(c.补 ?? {}) } as 项目卡;
     expect(missingFields(挑了)).toEqual([]);
+  });
+
+  it("真模型把键「目标」写成 target：照样出卡到下一个进程，确认前库里不动，确认后才推", async () => {
+    const [现, 下] = 字典of(true).节点们.线索;
+    expect(现).toBe("潜客培育");
+    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", target: "下一步", reason: "人说往前推" });
+    expect(卡).toMatchObject({ kind: "project_node", targetId: 项目id, 到: { phase: "线索", node: 下 } });
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).toMatchObject({ phase: "线索", node: 现, result: null });
+    expect(项目动作.改项目节点).not.toHaveBeenCalled();
+    expect(await 确认(卡!, 乙)).toMatchObject({ ok: true });
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: 项目id } })).toMatchObject({ phase: "线索", node: 下 });
+  });
+
+  it("target 写「下一步」但推不动：最后一个进程、已有结局都不出卡，各回对应整句", async () => {
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "订单", node: 字典of(true).节点们.订单.at(-1)! } });
+    const 末 = await 出("propose_project_node", { project: "云帆一期", target: "下一步", reason: "往前推" });
+    expect(末.卡).toBeUndefined();
+    expect(末.r.data).toEqual({ error: "已经是最后一个进程了，只剩定结局" });
+    await prisma.project.update({ where: { id: 项目id }, data: { phase: "线索", node: "潜客培育", result: "线索流失" } });
+    const 完 = await 出("propose_project_node", { project: "云帆一期", target: "下一步", reason: "往前推" });
+    expect(完.卡).toBeUndefined();
+    expect(完.r.data).toEqual({ error: "这个项目已经有结局了，先恢复再推" });
+  });
+
+  it("目标 和 target 都给：以 目标 为准；两个都没有照旧报 目标 必填", async () => {
+    const { 卡 } = await 出("propose_project_node", { project: "云帆一期", 目标: "痛点挖掘", target: "下一步", reason: "往前推" });
+    expect(卡).toMatchObject({ 到: { phase: "商机", node: "痛点挖掘" } });
+    const 空 = await 出("propose_project_node", { project: "云帆一期", reason: "往前推" });
+    expect(空.卡).toBeUndefined();
+    expect((空.r.data as { error: string }).error).toContain("目标 必填");
   });
 });
 
@@ -621,6 +652,15 @@ describe("联系人", () => {
     expect(await 确认(卡!, 乙)).toMatchObject({ ok: true });
     expect(联系人动作.saveContact).toHaveBeenCalledWith(expect.objectContaining({ id: 人.id, position: "采购总监", phone: "13700000001" }));
     expect(await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).toMatchObject({ position: "采购总监", phone: "13700000001" });
+  });
+
+  it("真模型把键「改」写成 changes：照样出卡，确认前库里不动；两个都给以 改 为准", async () => {
+    const 人 = await prisma.contact.create({ data: { name: "赵小测", customerId: 客户id, position: "采购" } });
+    const { 卡 } = await 出("propose_contact_update", { contact: "赵小测", changes: [{ field: "职位", value: "采购经理" }], reason: "人说的" });
+    expect(卡).toMatchObject({ kind: "contact_update", targetId: 人.id, 改: [{ field: "position", value: "采购经理" }] });
+    expect((await prisma.contact.findUniqueOrThrow({ where: { id: 人.id } })).position).toBe("采购");
+    const 都给 = await 出("propose_contact_update", { contact: "赵小测", 改: [{ field: "职位", value: "总监" }], changes: [{ field: "职位", value: "采购经理" }], reason: "人说的" });
+    expect(都给.卡).toMatchObject({ 改: [{ field: "position", value: "总监" }] });
   });
 
   it("销管确认改下属客户的联系人：看得到但不能改，saveContact 拒、一行不写（11-18 审核 P0-1）", async () => {

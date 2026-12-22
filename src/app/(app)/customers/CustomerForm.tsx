@@ -32,7 +32,7 @@ import { 字段是公司, 字段是行业 } from "@/lib/lead-convert";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/enterprise/customer-v2";
 import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
-import { useLineLock } from "./use-line-lock";
+import { useCreateLineLock, useLineLock } from "./use-line-lock";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
@@ -316,7 +316,11 @@ function CustomerFormInner({
   /** 企业版地址：国家是中国（或空着）就问省 / 市 / 区县，国外只问城市 */
   const 地址国家 = Form.useWatch("addrCountry", form) as string | undefined;
   // 1212A-70：业务线下拉里别线置灰（销售、销售管理、条线总管理）；地址看着是另一条线时提醒、不拦（7）
-  const 线锁 = useLineLock(企业);
+  const 改线锁 = useLineLock(企业);
+  const 填的负责人 = Form.useWatch("salesOwnerId", form) as string | undefined;
+  // 这张表没有分配方式：负责人是自己 = 留在自己名下（3），是别人 = 指定（0）
+  const 新建锁 = useCreateLineLock(企业)(我 && (填的负责人 ?? 我.id) === 我.id ? 3 : 0);
+  const 线锁 = editing ? 改线锁 : 新建锁.锁;
   const 地址省 = Form.useWatch("addrProvince", form) as string | undefined;
   const 地址市 = Form.useWatch("addrCity", form) as string | undefined;
   const 地址区 = Form.useWatch("addrDistrict", form) as string | undefined;
@@ -690,7 +694,7 @@ function CustomerFormInner({
             {(() => {
               // 所在地提示：地址看着是另一条线时只提醒、不拦，和新建项目的业务线旁那句同一个函数（建议业务线 / 所在地提示）
               const 提示 = 所在地提示(建议业务线({ addrCountry: 地址国家, addrProvince: 地址省, addrCity: 地址市, addrDistrict: 地址区 }), 填的业务线);
-              const 锁话 = 线锁说明(线锁);
+              const 锁话 = editing ? 线锁说明(线锁) : 新建锁.话;
               return 提示 && !提示.同 && 填的业务线 ? <div data-testid="customer-bizline-hint" className="cr-warn">{提示.话}，请确认</div> : 锁话 ? <div data-testid="customer-bizline-lock" className="cr-hint">{锁话}</div> : null;
             })()}
           </Col>
@@ -789,7 +793,7 @@ function CustomerFormInner({
                 </Form.Item>
               </Col>
               <Col span={8}>
-                {/* 分配方式（定稿 P5 第 30 条）：选项在设置 → 字典「分配方式」，能改能加；原值停用了也照样显示 */}
+                {/* 分配方式（定稿 P5 第 30 条）：选项在设置 → 字典「分配方式」，能改名（五项固定，不能加、不能停用，T-0725）；原值停用了也照样显示 */}
                 <Form.Item label="分配方式" name="assignWay">
                   <Select allowClear placeholder="选填"
                     options={[...new Set([...分配方式选项, ...(editing?.assignWay ? [editing.assignWay] : [])])].map((s) => ({ value: s, label: s }))} />

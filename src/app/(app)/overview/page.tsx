@@ -177,7 +177,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     const d = await 有效沟通of(谁, { 周数, 组: sp.eg, org: await 读组织() });
     const 哪周 = 读哪一周(sp.ek, d.周们);
     const 状态 = 读状态(sp.es);
-    const 钻 = sp.eo ? { 数: await 有效沟通钻取of(谁, { 人: sp.eo, 周们: d.周们, 哪周, 状态, 页: 读页码(sp.p) }), 人: sp.eo, 哪周, 状态 } : null;
+    const 钻 = sp.eo ? { 数: await 有效沟通钻取of(谁, { 人: sp.eo, 周们: d.周们, 哪周, 状态, 页: 读页码(sp.p), 我: user }), 人: sp.eo, 哪周, 状态 } : null;
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">
         <起算小字 日={起算日} />
@@ -203,7 +203,7 @@ async function 项目数据({ view, user, sp }: { view: 视图; user: { id: stri
     // 自定义（t=custom）：tf= tt= 两头都算，缺 / 错 = 本月 1 号到今天
     const 区间 = 段 === "custom" ? 读日期段(sp.tf, sp.tt) : undefined;
     const 方式 = 读沟通方式(sp.m);
-    const [原, 缺] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p) }), 缺沟通of(范围, user)]);
+    const [原, 缺] = await Promise.all([复盘沟通of(谁, { 段, 区间, 方式, 页: 读页码(sp.p), 我: user }), 缺沟通of(范围, user)]);
     const d = { ...原, 行: await 补项目去(user, 原.行, (r) => r.projectId) };
     return (
       <DataShell view={view} 项目 选人={选人} 页签="talk">

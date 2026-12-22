@@ -208,6 +208,7 @@ const 原表: readonly 设置项[] = [
   {"id":"member.batch.dept","段":"members","名":"批量改部门","别名":["批量","改部门"],"说明":"勾选多人后一起改部门","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.role","段":"members","名":"批量加角色","别名":["批量","加角色"],"说明":"勾选多人后一起加业务角色","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.boss","段":"members","名":"批量改上级","别名":["批量","改上级"],"说明":"勾选多人后一起改直属上级","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
+  {"id":"member.batch.receive","段":"members","名":"批量改接收设置","别名":["批量","批量接收","一键全员打开","接收新线索","周末节假日也接收"],"说明":"勾选多人后一起开关接收新线索、周末节假日也接收","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.clear","段":"members","名":"取消选择","别名":[],"说明":"清掉勾选","类型":"按钮","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","企业版专属":true},
   {"id":"member.drawer.save","段":"members","名":"保存成员改动","别名":["抽屉保存"],"说明":"成员抽屉里一次保存部门、角色、上级","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.drawer.cancel","段":"members","名":"关闭抽屉","别名":[],"说明":"关闭成员抽屉","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","企业版专属":true},

@@ -268,6 +268,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/enterprise-import/contract-cell-skip.ts": "导入跳过合同金额格（金额第二刀 H 单）：写入侧判断，不是展示金额",
     "src/lib/project/contracts-db.ts": "多合同取数（金额第二刀 A 单）：统一取合同金额的函数本身（改写合同列 / 合同金额们of），读项目上那一格做退路、带入计数按它数",
     "src/lib/project/invoice-amount.ts": "不改：可开票金额按合同金额算（开票口径，和展示金额无关）",
+    "src/lib/project/other-fee-migrate.ts": "不改：迁移空跑只为算迁后可开票金额会不会变，读合同金额按开票口径，不做展示或合计（T-0499）",
     "src/lib/project/fee-impact.ts": "不改：改算法前算影响个数，按合同金额走同一个 可开票金额()（开票口径，不是展示金额）",
     "src/lib/project/invoice-closed.ts": "不改：财务管理关着时可开票金额由服务端按旧算式给，开票口径（1217A-211）",
     "src/lib/project/invoice-adjust.ts": "不改：财务手改可开票金额，开票口径",
@@ -282,7 +283,6 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/inline-edit.ts": "C：就地改（写）",
     "src/lib/project/db.ts": "C：改项目字段的服务端（写），订单阶段预计成交金额只读在这里拦",
     "src/lib/project/required.ts": "不改：必填「金额」发生在赢单前（拆单第 3 节）",
-    "src/lib/project/required-fill.ts": "不改：同上",
     "src/lib/project/review-extras.ts": "不改（B 单核过）：复盘待办的回款判断，按合同金额算应收（回款口径），不是展示金额；第二刀回款凭证再议",
     "src/lib/project/review-extras-db.ts": "不改（B 单核过）：同上（取合同金额 / 币种给回款判断）",
     "src/lib/project/history-deal-fill.ts": "不改：历史成交无合同补合同金额的脚本入口，只认合同金额",
@@ -327,6 +327,7 @@ describe("静态守卫：直接读 contractAmount 的文件，新增的必须经
     "src/lib/project/list.ts": { 处: 5, 因: "后筛候选 / 取全 select（随开关带结算三列）、流失拆列（线索阶段，不是订单展示）、创建人遮钱、行映射（开着才带结算三列、创建人只读置空）" },
     "src/lib/report-run.ts": { 处: 2, 因: "签约表 contract.amount（团队版，不是项目金额）一处；企业版按项目的 select 里 amount 与 合计金额列of(开) 并列，开着时金额走统一取法（期间口径不变）" },
     "src/lib/project/board.ts": { 处: 1, 因: "卡片类型声明" },
+    "src/lib/project/required-fill.ts": { 处: 3, 因: "必填判断（T-0610）：取底价币种时把合同金额交给 订单展示金额（只取币种）一处，另两处是「合同金额 / 金额填没填」的必填判断，不展示、不合计" },
     "src/lib/project/payment-pct.ts": { 处: 1, 因: "总览卡回款%（12-16 审后）：把页面已有的合同金额 / 结算三列原样交给 订单展示金额含来源 取分母（口径同它），不自己取数" },
     "src/lib/review/metrics.ts": { 处: 4, 因: "（1214A amtFix 多一处：外币回款先冲同币种合同，要判项目有没有这个币种的合同）回款：应收 = 合同金额 − 已回款，是回款口径不是展示金额；第二刀回款凭证上线后再议是否改按结算（B 单定：第一刀不接，需总控 / Even 确认）" },
   };

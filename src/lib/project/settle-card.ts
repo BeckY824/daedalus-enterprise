@@ -30,6 +30,12 @@ export type 结算源行 = {
 
 const 异常结局 = "异常状态";
 
+/**
+ * 这个人看不看得到结算底价（结算卡、财务核对表导出同一处判）：能填结算的人（财务名单、系统管理员），或看得到提成卡的人；「隐藏结算底价」开着时对谁都不给。
+ * 以后要改成「只对销售隐藏」（E-1487 第二节）改这里
+ */
+export const 看得到底价 = (me: 谁, org: 组织 | null, 看得到提成卡 = false): boolean => (能填结算(me, org) || 看得到提成卡) && !隐底价开着();
+
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
   db: Pick<Prisma.TransactionClient, "entCommission" | "entProjectFx" | "project" | "projectNodeLog" | "entProjectContract">,
@@ -47,7 +53,7 @@ export async function 结算格of(
   const 已开票币种 = p.已开币种 || 可开票币种;
   // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
   // 隐藏结算底价开着（销售底价关，T-0497）：这一格对谁都不给（null = 这个人不看）
-  const 读 = 订单 && (能填 || 看得到提成卡) && !隐底价开着() ? await 读结算底价(db, p.id) : null;
+  const 读 = 订单 && 看得到底价(me, org, 看得到提成卡) ? await 读结算底价(db, p.id) : null;
   // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
   const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
   const 异常 = p.result === 异常结局;

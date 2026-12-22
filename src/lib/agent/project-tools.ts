@@ -27,7 +27,6 @@ import { 认目标, 要填签约日期, 能判, 联系人可改, type 候选, ty
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
-
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
@@ -213,7 +212,7 @@ export const 项目写工具: Tool[] = [
 目标可以说进程名、出口（如「转商机」「丢单」）、「下一步」或「终止」。线索流失、丢单要写原因；异常状态要给异常类别（不知道就空着，卡上让人选）。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，知道就给，可空", "目标": "进程名 / 出口 / 结局 / 下一步 / 终止", "原因": "流失、丢单原因或异常备注，可空", "异常类别": "定异常状态时的类别，可空", "签约日期": "推进到订单时，人在话里明说了「签约 / 签的 / 签合同」是哪一天才填：写成 YYYY-MM-DD，「昨天、上周五」这类说法按系统提示里的日期对照换成具体日期；交期、到货、预计成交、付款这类别的日期不是签约日期；没说、日期写得不对（如 13 月）、是未来的日子都空着，不要猜、不要凑一个", "reason": "一句话理由"}`,
     async run(a, ctx) {
-      const 目标 = str(a.目标, 20);
+      const 目标 = str(a.目标, 20) || str(a.target, 20); // 真模型常把键写成 target，中文键空着才看（同 query.ts 的键别名）
       if (!目标) return { summary: "没说推到哪", data: { error: "目标 必填：进程名、出口、结局、「下一步」或「终止」" } };
       const 找 = await 找项目(ctx, a);
       if (!找.ok) return { summary: 找.话, data: { error: 找.话 } };
@@ -432,7 +431,8 @@ export const 项目写工具: Tool[] = [
         人们 = 人们.filter((p) => !别线.has(p.customerId));
         if (!人们.length) return { summary: "是别业务线公海客户的联系人，只能看到客户名", data: { error: "是别业务线公海客户的联系人，只能看到客户名" } };
       }
-      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
+      const 改 = Array.isArray(a.改) ? (a.改.length ? a.改 : a.changes) : a.改 || a.changes; // 真模型有时把键写成 changes，中文键空着才看
+      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];
       const 现值of = (p: (typeof 人们)[number]) => Object.fromEntries(改的.map((f) => [f, String(p[f] ?? "")]));
@@ -440,10 +440,10 @@ export const 项目写工具: Tool[] = [
       const 前 = 人们.slice(0, 候选上限);
       if (前.length === 1) {
         const p = 前[0];
-        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改: a.改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
+        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
       }
       return 出卡(ctx, "contact_update", { id: "", name: "" }, {
-        改: a.改, reason: a.reason, targetId: "", targetName: "",
+        改, reason: a.reason, targetId: "", targetName: "",
         候选: 前.map((p): 候选 => ({ id: p.id, 名: p.name, 说明: `${客名(p)}${p.position ? ` · ${p.position}` : ""}`, 补: { customerId: p.customerId, customerName: 客名(p), 现值: 现值of(p) } })),
       });
     },

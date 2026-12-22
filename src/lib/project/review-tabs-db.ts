@@ -5,6 +5,8 @@ import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 别线公海客户们, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
 import {
@@ -28,14 +30,14 @@ const 名 = (u: { name: string | null; email: string } | null | undefined) => (u
  */
 export async function 复盘沟通of(
   谁: readonly string[] | undefined,
-  q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs> },
+  q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs>; 我?: 看的人 },
 ): Promise<复盘沟通> {
   return 企业版() ? 看全部(() => 取沟通(谁, q)) : 取沟通(谁, q);
 }
 
 async function 取沟通(
   谁: readonly string[] | undefined,
-  q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs> },
+  q: { 段: 沟通段; 区间?: 日期段; 方式?: 沟通方式 | ""; 页?: number; 每页?: number; now?: ReturnType<typeof dayjs>; 我?: 看的人 },
 ): Promise<复盘沟通> {
   const 每页 = q.每页 ?? 复盘列表每页;
   // 数据核算起始时间（228）：沟通挂在项目上，按项目建档日截（列表和计数同一份）；没设 = 条件对象逐字不变
@@ -60,7 +62,7 @@ async function 取沟通(
     take: 每页,
     select: {
       id: true, customerId: true, occurredAt: true, type: true, method: true, initiator: true, title: true, content: true,
-      customer: { select: 显名列 },
+      ownerId: true, customer: { select: 显名列 },
       entMeta: { select: { code: true } },
       owner: { select: { name: true, email: true } },
       projectNode: { select: { node: true, project: { select: { id: true, name: true } } } },
@@ -69,6 +71,9 @@ async function 取沟通(
   // 附件按沟通挂（Attachment.followUpId 没外键，只有索引），这一页的一次数
   // 公海客户的沟通标题、内容里写的号码也打公海码（E-628 三 可改 ④）
   const 公海们 = 企业版() ? await 在公海的客户们(们.map((f) => f.customerId).filter((x): x is string => !!x)) : new Set<string>();
+  // 公海按业务线开着：别人在别线公海客户上的沟通不给标题、内容（同项目页），行和条数不变
+  const 别线 = q.我 ? await 别线公海客户们(q.我, [...公海们], 公海们) : new Set<string>();
+  const 遮 = (f: { ownerId: string; customerId: string | null }) => (f.ownerId !== q.我?.id && !!f.customerId && 别线.has(f.customerId) ? { 标题: "", 内容: 别线内容不显示, 附件: 0 } : {});
   const 附件数 = new Map(
     (await prisma.attachment.groupBy({ by: ["followUpId"], where: { followUpId: { in: 们.map((f) => f.id) } }, _count: { _all: true } }))
       .map((g) => [g.followUpId, g._count._all] as const),
@@ -83,7 +88,7 @@ async function 取沟通(
             id: f.id, 时间: f.occurredAt.toISOString(), projectId: f.projectNode.project.id,
             项目: 公海名打码(f.projectNode.project.name, !!f.customerId && 公海们.has(f.customerId)),
             节点: f.projectNode.node, 客户: f.customer ? 公海名打码(客户显名(f.customer), !!f.customerId && 公海们.has(f.customerId)) : "—", 方式: 跟进方式名(f), 标题: 公海文字打码(f.title, !!f.customerId && 公海们.has(f.customerId)), 内容: 公海文字打码(f.content, !!f.customerId && 公海们.has(f.customerId)), 负责人: 名(f.owner),
-            发起: f.initiator || null, 编号: f.entMeta?.code ?? null, 附件: 附件数.get(f.id) ?? 0,
+            发起: f.initiator || null, 编号: f.entMeta?.code ?? null, 附件: 附件数.get(f.id) ?? 0, ...遮(f),
           }]
         : [],
     ),

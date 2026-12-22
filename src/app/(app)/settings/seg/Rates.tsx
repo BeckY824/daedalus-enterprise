@@ -6,7 +6,7 @@ import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改提成比例 } from "@/app/(app)/projects/commission-actions";
-import { 三套提成比例问题, 提成范围们, type 三套提成比例, type 提成范围 } from "@/lib/project/commission";
+import { 提成范围们, type 三套提成比例, type 三套提成提交, type 提成范围 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
 import RateInput from "./RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
@@ -21,7 +21,15 @@ const 范围说明: Record<提成范围, string> = {
   外贸: "负责人业务线是外贸",
   不限: "两边都做、没设业务线",
 };
-type 草稿比例 = Record<提成范围, { 底价比例: 比例格; 溢价比例: 比例格 }>;
+type 哪格 = "底价比例" | "溢价比例";
+/** 草稿只放改过的格，保存也只交这些（T-0749）；没改过的一直照库里的新值显示 */
+type 草稿比例 = Partial<Record<提成范围, Partial<Record<哪格, 比例格>>>>;
+const 两格 = [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"]] as const;
+/** 去掉和库里一样的格（存好了的、改回原样的） */
+const 只留改过 = (草稿: 草稿比例, 比例: 三套提成比例): 草稿比例 => Object.fromEntries(提成范围们.flatMap((k) => {
+  const 剩 = Object.entries(草稿[k] ?? {}).filter(([格, v]) => v !== 比例[k][格 as 哪格]);
+  return 剩.length ? [[k, Object.fromEntries(剩)]] : [];
+}));
 
 export default function RatesCard({
   比例, 能改, 忙, 存, 底价叫 = 原底价名,
@@ -30,14 +38,17 @@ export default function RatesCard({
   /** 底价叫：「财务管理」开着叫结算底价，关着仍是项目底价（lib/project/settle-names.ts 一处定） */
   底价叫?: string;
 }) {
-  const [草稿, set草稿] = useState<草稿比例>(比例);
-  const 交 = Object.fromEntries(提成范围们.map((k) => [k, { 底价比例: 草稿[k].底价比例 ?? undefined, 溢价比例: 草稿[k].溢价比例 ?? undefined }]));
-  // 填错的格先说（草稿里是原文），都认得出再按服务端同一套规矩查（空着的在这里报）
-  const 错格 = 提成范围们.flatMap((k) => [[k, 比例格问题(草稿[k].底价比例, "底价提成比例")], [k, 比例格问题(草稿[k].溢价比例, "溢价提成比例")]] as const).find(([, 话]) => 话);
-  const 问题 = 错格 ? `${错格[0]}：${错格[1]}` : 三套提成比例问题(交);
-  const 改了 = 提成范围们.some((k) => 草稿[k].底价比例 !== 比例[k].底价比例 || 草稿[k].溢价比例 !== 比例[k].溢价比例);
+  const [草稿, set草稿] = useState<草稿比例>({});
+  // 存完或别人存过，页面拿到新的比例：已经存进去的格从草稿里去掉，不把旧值当成改动再交一遍（同按人设置）
+  const [上回, set上回] = useState(比例);
+  if (上回 !== 比例) { set上回(比例); set草稿(只留改过(草稿, 比例)); }
+  const 值 = (k: 提成范围) => ({ ...比例[k], ...草稿[k] });
+  // 填错的格先说，再说空着的（业务线的格不能空）
+  const 查 = (话: (v: 比例格 | undefined, 叫法: string) => string | null) => 提成范围们.flatMap((k) => 两格.map(([格, 叫法]) => { const 错 = 话(草稿[k]?.[格], 叫法); return 错 && `${k}：${错}`; })).find(Boolean);
+  const 问题 = 查((v, 叫法) => 比例格问题(v ?? null, 叫法)) || 查((v, 叫法) => (v === null ? `${叫法}要填一个数` : null));
+  const 改了 = Object.keys(草稿).length > 0;
   useDirtyMark("seg-rates", 改了 ? 1 : 0);
-  const 改 = (k: 提成范围, 哪个: "底价比例" | "溢价比例", v: 比例格) => set草稿((d) => ({ ...d, [k]: { ...d[k], [哪个]: v } }));
+  const 改 = (k: 提成范围, 哪个: 哪格, v: 比例格) => set草稿((d) => 只留改过({ ...d, [k]: { ...d[k], [哪个]: v } }, 比例));
   return (
     <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>{只有总管理能改话}</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
@@ -49,11 +60,11 @@ export default function RatesCard({
             <span style={{ flex: "0 0 auto", minWidth: 40, fontWeight: 600 }} title={范围说明[k]}>{k}</span>
             <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
               底价比例
-              <RateInput data-set-id="project.commission.floor" aria-label={`${k} 底价提成比例`} style={{ width: 120 }} disabled={!能改} value={草稿[k].底价比例} 改={(v) => 改(k, "底价比例", v)} />
+              <RateInput data-set-id="project.commission.floor" aria-label={`${k} 底价提成比例`} style={{ width: 120 }} disabled={!能改} value={值(k).底价比例} 改={(v) => 改(k, "底价比例", v)} />
             </span>
             <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
               溢价比例
-              <RateInput data-set-id="project.commission.premium" aria-label={`${k} 溢价提成比例`} style={{ width: 120 }} disabled={!能改} value={草稿[k].溢价比例} 改={(v) => 改(k, "溢价比例", v)} />
+              <RateInput data-set-id="project.commission.premium" aria-label={`${k} 溢价提成比例`} style={{ width: 120 }} disabled={!能改} value={值(k).溢价比例} 改={(v) => 改(k, "溢价比例", v)} />
             </span>
             <span style={{ color: "var(--text-muted)", fontSize: 12 }}>{范围说明[k]}</span>
           </div>
@@ -61,7 +72,7 @@ export default function RatesCard({
       </div>
       {能改 && 改了 && 问题 && <div style={{ color: "var(--danger-text)", marginBottom: 8 }}>{问题}</div>}
       {能改 && (
-        <SaveButton disabled={忙 || !改了 || !!问题} 做={() => 存(() => 改提成比例(草稿 as 三套提成比例))}>保存</SaveButton>
+        <SaveButton disabled={忙 || !改了 || !!问题} 做={() => 存(() => 改提成比例(草稿 as 三套提成提交))}>保存</SaveButton>
       )}
     </Card>
   );

@@ -100,7 +100,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
       ownerId: r.ownerId, ownerName: 名.get(r.ownerId) ?? "已不在的成员", 进不了: 进不了.has(r.id), 地址: 链.get(r.id),
     }));
   };
-  // T-0615：先单独读一次组织（带出已结项转手 = 轻指纹三句并写缓存），再并发其余；否则下面几路并发读者缓存没写就各算一遍指纹（冷开多花约 1 s）
+  // T-0615：先单独读一次组织（带出已结项转手 = 轻指纹两句并写缓存），再并发其余；否则下面几路并发读者缓存没写就各算一遍指纹（冷开多花约 1 s）
   await 权限组织();
   const [{ plans, tasks, 轻, 负责人 }, [teamPlans, myPlans], [teamTasks, myTasks], 预选客户, 项目下一步, 够不着] = await Promise.all([
     // 不限定（老板、个人版、企业版没开按组织看）时轻列表走短时缓存（lib/plans-page.ts）

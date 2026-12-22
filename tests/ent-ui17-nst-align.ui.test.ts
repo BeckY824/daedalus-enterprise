@@ -1,6 +1,7 @@
 /**
  * 界面小包 17-1：新线索页「下一步时间」列，表头文字和格里数值（能改的是按钮、不能改的是纯文字）左缘对齐（差 ≤1px）。
- * 页面是真 ProjectsView（同 ent-design-e3-layout 的桩）；时刻按注入时钟的当前时间往后推，不写死日期；1024 / 1280 / 1440 / 390 各量一次。
+ * 页面是真 ProjectsView（同 ent-design-e3-layout 的桩）；时刻按注入时钟的当前时间往后推，不写死日期；1024 / 1280 / 1440 各量一次。
+ * 390 宽：T-0465 起是一行一张卡、没有表头，改量卡里「下一步」小字和值同一行、点击区不变小。
  */
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -18,7 +19,7 @@ const 桩: Plugin = { name: "design-e3-leads", setup(b) {
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "", 好));
-  stub(/^\.\.\/actions$/, `const f=${好};export const 编辑项目=f,改项目画像Action=f,勾项目交付=f;`);
+  stub(/^\.\.\/actions$/, `const f=${好};export const 编辑项目=f,改项目画像Action=f,勾项目交付=f,补填项目底价=f;`);
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=async()=>({ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}),撤销自动分配=f,批量自动分配=f,分配候选人=async()=>({月:'2026-11',人:[]}),我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
@@ -50,7 +51,8 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 for (const w of [1024, 1280, 1440, 390]) {
-  it(`新线索页：「下一步时间」表头文字与格内文字左缘对齐，能改 / 不能改两种行都一样（${w} 宽）`, async () => {
+  const 手机宽 = w < 768;
+  it(手机宽 ? `新线索页手机卡片：「下一步」小字和值同一行，点击区不变小（${w} 宽）` : `新线索页：「下一步时间」表头文字与格内文字左缘对齐，能改 / 不能改两种行都一样（${w} 宽）`, async () => {
     const page = await browser.newPage({ viewport: { width: w, height: 900 }, ...(w < 768 ? { isMobile: true, hasTouch: true } : {}) });
     page.setDefaultTimeout(8000);
     const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
@@ -61,11 +63,22 @@ for (const w of [1024, 1280, 1440, 390]) {
       await page.addStyleTag({ content: w >= 768 ? ".app-content{display:block;margin-left:220px;padding:22px 26px}" : ".app-content{display:block}" });
       await page.addScriptTag({ content: 包 });
       await page.evaluate(() => (window as unknown as { __render: () => void }).__render());
-      await page.locator("tr.ant-table-row").first().waitFor();
+      await page.locator(手机宽 ? ".dl-card" : "tr.ant-table-row").first().waitFor();
       // 真页里 antd 的样式在 Next 的全站样式之后（AntdRegistry：link 排在 Next CSS 后），同权重 antd 赢；夹具里 antd 运行时样式被塞到最前面，
       // 会让 .nst-btn{padding:0} 反过来赢、按钮内边距量成 0，偏移复现不出来。这里把 antd 的 style 挪到 head 末尾，还原真页层叠
       await page.evaluate(() => { for (const el of [...document.querySelectorAll("style[data-rc-order], style[data-css-hash]")]) document.head.append(el); });
       await page.addStyleTag({ content: "*,*::before,*::after{transition:none !important;animation:none !important}" }); // 样式挪位后内边距会过渡一小段，先关掉再量
+      if (手机宽) {
+        const 行差 = await page.evaluate(() => [...document.querySelectorAll(".dl-card")].map((卡) => {
+          const 标 = [...卡.querySelectorAll(".dl-card-extra > i")].find((x) => x.textContent === "下一步");
+          const 值 = 标?.nextElementSibling;
+          if (!标 || !值 || !(值.textContent || "").trim()) return NaN;
+          const a = 标.getBoundingClientRect(), b = 值.getBoundingClientRect();
+          return b.left >= a.right - 1 ? Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) : 999;
+        }));
+        expect(行差.length).toBe(4);
+        for (const d of 行差) expect(d).toBeLessThanOrEqual(3);
+      } else {
       const 差 = await page.evaluate(() => {
         const 文左 = (el: Element) => { // 量第一个有字的文本节点：按钮自己的内边距在盒内，量盒左缘会把偏移漏掉
           const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let n: Node | null;
@@ -82,13 +95,14 @@ for (const w of [1024, 1280, 1440, 390]) {
       expect(差.差们.length).toBe(4);
       expect(差.差们.some((d) => Number.isNaN(d))).toBe(false);
       for (const d of 差.差们) expect(Math.abs(d)).toBeLessThanOrEqual(1);
+      }
       // 点击区不变小：字左边 10px、右边 10px 处点下去，命中的还是这颗按钮（原来按钮左右各有 16px 内边距 + 边框）
-      const 命中 = await page.evaluate(() => [...document.querySelectorAll(".nst-btn")].map((b) => {
+      const 命中 = await page.evaluate((选) => [...document.querySelectorAll(选)].map((b) => {
         b.scrollIntoView({ inline: "center", block: "center" }); // 手机宽这一列在横滚区右边，先滚进视口再点
         const r = b.getBoundingClientRect(), y = r.top + r.height / 2;
         const 字 = document.createRange(); 字.selectNodeContents(b); const t = 字.getBoundingClientRect();
         return [t.left - 10, t.right + 10].map((x) => !!document.elementFromPoint(x, y)?.closest(".nst-btn"));
-      }));
+      }), 手机宽 ? ".dl-card .nst-btn" : ".nst-btn"); // 手机宽表格还在页面里、只是藏着，不数它
       expect(命中.length).toBe(2);
       for (const [左, 右] of 命中) { expect(左).toBe(true); expect(右).toBe(true); }
       expect(errors).toEqual([]);

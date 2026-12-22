@@ -324,7 +324,7 @@ export default function AttachmentsPanel({ 归属: 挂在, 只读: 只读参 = f
               {别的.map((a) => (
                 <li key={a.id} data-testid="attachment-item" data-id={a.id}>
                   <FileOutlined />
-                  <a onClick={() => void 打开(a)} title="用这台电脑上的程序打开">{a.name}</a>
+                  <a onClick={() => void 打开(a)} title={`${a.name}（用这台电脑上的程序打开）`}>{a.name}</a>
                   {a.有文件 ? <span className="muted">{读大小(a.size)}</span> : <span className="muted" data-testid="attachment-missing">文件不在这台电脑上</span>}
                   {行尾?.(a)}
                     {可删 && <删按钮 a={a} 删={删} />}

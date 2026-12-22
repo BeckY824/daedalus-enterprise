@@ -9,8 +9,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
-import { Button, Card, Input, InputNumber, Modal, Popconfirm, Space, Tag } from "antd";
+import { Button, Card, Input, Modal, Popconfirm, Space, Tag } from "antd";
 import { 金额 } from "@/lib/currency";
+import RateInput from "@/app/(app)/settings/seg/RateInput";
+import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 原底价名 } from "@/lib/project/settle-names";
 import { 待配比例话 } from "@/lib/project/commission-rate-words";
@@ -33,7 +35,15 @@ const 淡: React.CSSProperties = { color: "var(--text-muted)" };
 /** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project/settle-names.ts 一处定，Even E-1255 已定叫结算底价，改叫法只改那里） */
 export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = false, 底价叫 = 原底价名, 结算开 = false, 订单阶段 = false }: { projectId: string; t: 提成卡; 忙: boolean; 跑: 跑法; 不摆改?: boolean; 底价叫?: string; /** 「财务管理」开关值（不拿叫法判） */ 结算开?: boolean; 订单阶段?: boolean }) {
   const 卡名 = useCardName();
+  const router = useRouter();
   const [底价, set底价] = useState<number | null>(t.项目底价);
+  // 开着页面时成交币种被改了（刷新后才知道）：没存的数是按旧币种填的，清掉并说一句，不留着被当成新币种存进去
+  const [上次币, set上次币] = useState(t.币种);
+  const [没存成, set没存成] = useState(false);
+  if (上次币 !== t.币种) {
+    set上次币(t.币种);
+    if (底价 !== t.项目底价) { set底价(t.项目底价); set没存成(true); }
+  }
   const [分开着, set分开着] = useState(false);
   const [更正开着, set更正开着] = useState(false);
   const 钱 = (n: number | null | undefined) => (n == null ? "—" : 金额(n, t.币种));
@@ -50,6 +60,13 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样
   const 底价归结算 = 结算开 && 订单阶段;
   const 底价能改 = t.能填底价 && !固定了 && !底价归结算;
+  // 带上卡上显示的币种：和库里现在要记的不一样（别人刚改了币种）服务端拒；被拒就刷新，让人看到现在的币种
+  const 存底价 = async () => {
+    const r = await 存项目底价(projectId, 底价, null, null, t.币种);
+    if (r.ok) set没存成(false);
+    else router.refresh();
+    return r;
+  };
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
@@ -60,13 +77,14 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
           <Space.Compact>
-            <AmountInput aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => set底价(v ?? null)} />
+            <AmountInput key={t.币种 /* 币种变了重挂：光标还在格里时，框会留着旧字、和退回的数对不上 */} aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
-            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, () => 存项目底价(projectId, 底价))}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
+            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}赢单前由项目负责人填，订单阶段由财务在结算里填`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
+        {底价能改 && 没存成 && <span role="status" style={淡}>{`成交币种改成 ${t.币种} 了，刚填的底价没存，请按 ${t.币种} 重填`}</span>}
       </div>}
       {t.异常不计 && (
         <div className="pd-cm-row" data-testid="commission-exception">
@@ -181,12 +199,15 @@ export function SplitBar({ 段们, 组长名 = "项目负责人" }: { 段们: { 
 /** 改分配框：提成卡上的「改分配」打开（11-01 起项目页头不再摆） */
 export function SplitModal({ projectId, t, onClose }: { projectId: string; t: 提成卡; /** 旧接口留着：保存改成就地反馈，不再经页面的 跑 弹提示 */ 跑?: 跑法; onClose: () => void }) {
   const router = useRouter();
-  const [分, set分] = useState<分配>(() => ({ ...t.分配 }));
-  const 给出去 = 两位(Object.values(分).reduce((a, v) => a + Math.round((v || 0) * 100), 0) / 100);
-  const 问题 = 分配问题(Object.fromEntries(Object.entries(分).filter(([, v]) => v != null)));
+  const [分, set分] = useState<Record<string, 比例格>>(() => ({ ...t.分配 }));
+  // 填错的格是原文字符串（T-0749）：不算进合计、不让存；清空仍当 0
+  const 数 = Object.fromEntries(Object.entries(分).filter(([, v]) => typeof v === "number")) as 分配;
+  const 错格 = t.组员.map((m) => { const 错 = 比例格问题(分[m.userId] ?? null, "提成比例"); return 错 && `${m.name}：${错}`; }).find(Boolean);
+  const 给出去 = 两位(Object.values(数).reduce((a, v) => a + Math.round((v || 0) * 100), 0) / 100);
+  const 问题 = 错格 || 分配问题(数);
   // 原型 dt.team：保存在按钮里转圈 →「已保存 ✓」放完再关框、卡上的分配条跟着变；没存上原因浮在按钮上方，框不关（SaveButton / g.save）
   const 存 = async () => {
-    const r = await 存提成分配(projectId, 分).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没存上，请稍后再试") }));
+    const r = await 存提成分配(projectId, 数).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没存上，请稍后再试") }));
     if (!r.ok) return { ok: false, error: r.error ?? "没存上，请稍后再试" };
     router.refresh();
   };
@@ -206,12 +227,13 @@ export function SplitModal({ projectId, t, onClose }: { projectId: string; t: �
         t.组员.map((m) => (
           <div key={m.userId} className="pd-split-edit-row">
             <span className="pd-split-edit-name">{m.name}</span>
-            <InputNumber<number> aria-label={`${m.name}的提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }}
-              value={分[m.userId] ?? 0} onChange={(v) => set分((o) => ({ ...o, [m.userId]: v ?? 0 }))} />
+            <span className="pd-split-edit-in">
+              <RateInput aria-label={`${m.name}的提成比例`} value={分[m.userId] ?? 0} 改={(v) => set分((o) => ({ ...o, [m.userId]: v ?? 0 }))} />
+            </span>
           </div>
         ))
       )}
-      {t.组员.length > 0 && <SplitBar 段们={t.组员.map((m) => ({ userId: m.userId, name: m.name, 比例: 分[m.userId] ?? 0 }))} />}
+      {t.组员.length > 0 && <SplitBar 段们={t.组员.map((m) => ({ userId: m.userId, name: m.name, 比例: 数[m.userId] ?? 0 }))} />}
       <div style={{ marginTop: 8, color: 问题 ? "var(--danger-text)" : "var(--text-muted)" }} aria-live="polite">
         {问题 ?? <>分出去 <b className="pd-split-num"><CountUp 值={给出去} 记号={`split-out:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%，项目负责人留 <b className="pd-split-num"><CountUp 值={两位(100 - 给出去)} 记号={`split-lead:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%</>}
       </div>
