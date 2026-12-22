@@ -21,7 +21,7 @@ import "@/lib/capability"; // 加载即把「新功能开着」注册给权限�
 import { 接上能力授权 } from "@/lib/capability-license";
 import { 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
-import { 比对核对表, 计划摘要, 读核对表 } from "@/lib/project/recon-import";
+import { 比对核对表, 没取到汇率不固定话, 计划摘要, 读核对表 } from "@/lib/project/recon-import";
 import { 开核对批次, 写核对批次, 撤核对批次, type 没成 } from "@/lib/project/recon-batch";
 import { 改成, 页名 } from "@/lib/project/recon-sheet";
 
@@ -100,6 +100,7 @@ async function main() {
     await 备份(库);
     const 开 = await 我(() => 开核对批次(me, 表, { 依据: 参.get("--basis")!, 指纹: 参.get("--fingerprint"), 带确认 }));
     if (!开.ok) return 不成(`没写：${开.error}`);
+    for (const id of 预.会固定) if (!开.计划.会固定.includes(id)) console.log(`预演会固定、这次没固定｜${id}｜${没取到汇率不固定话}`);
     if (!开.批次Id) return void console.log("没有要写的，什么都没写");
     批次 = 开.批次Id;
     for (const g of 开.计划.格们) if (g.结果 === "不写" && 预.格们.some((x) => x.页 === g.页 && x.行编号 === g.行编号 && x.字段 === g.字段 && x.结果 === "要写")) { 列([{ ...g, 字段: [g.字段], 因: g.因 ?? "" }], "没写"); process.exitCode = 3; }
@@ -110,6 +111,7 @@ async function main() {
     if (!r.ok) return 不成(`没接上：${r.error}`);
     if (!r.完了) { console.log(`写成 ${r.写成步} / ${r.总步} 步`); continue; }
     console.log(`写成 ${r.写成步} 步，没写成 ${r.没写.length} 步；固定提成 ${r.固定了} 单，预演算的是 ${r.预演会固定} 单${r.固定了 === r.预演会固定 ? "" : "，对不上，请查"}`);
+    for (const id of r.没固定) console.log(`预演会固定、这次没固定｜${id}`);
     列(r.没写, "没写");
     if (r.没写.length || r.固定了 !== r.预演会固定) process.exitCode = 3;
     return;

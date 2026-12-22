@@ -490,8 +490,8 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
   });
 }
 
-/** 预演用（核对表导入 T-0576）：当成结算已确认、按这几个数算 */
-export type 固定假设 = { settleAmount: number | null; settleCurrency: string | null; basePrice: number | null; basePriceCurrency: string | null };
+/** 预演用（核对表导入 T-0576）：当成结算已确认、按这几个数算。会取汇率 = 写入时会先自动取赢单日汇率的那个币种，缺汇率先当成取得到 */
+export type 固定假设 = { settleAmount: number | null; settleCurrency: string | null; basePrice: number | null; basePriceCurrency: string | null; 会取汇率?: string | null };
 type 固定列 = { fixedAt: Date; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null };
 
 /** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断 */
@@ -530,7 +530,7 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
   if (比例.分档坏) return { 因: 没固定原因.分档坏 };
   // 溢价分档（T-0698）：外币要拿成交币种的赢单日汇率比档，缺汇率 / 档位表坏了 = 不固定；汇率补上时 commission-fx-autofix.ts 再来一次
-  const 档汇率 = await 取档汇率(tx, { id: projectId, phase: "订单" }, 比例, 成交.币种, 成交.数, 底价);
+  const 档汇率 = await 取档汇率(tx, { id: projectId, phase: "订单" }, 比例, 成交.币种, 成交.数, 底价) ?? (设?.会取汇率 === 成交.币种 ? 1 : null); // 1 只为判会不会固定，预演不用算出来的数
   const 算 = 算提成(成交.数, 底价, 比例, 档汇率);
   if (!算) return { 因: `缺 ${成交.币种} 的${没固定原因.缺赢单汇率.slice(1)}` };
   return { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计, fixedPremiumTiers: 比例.溢价分档 ? JSON.stringify(比例.溢价分档) : null, fixedTierFxRate: 算.档汇率 ?? null } };

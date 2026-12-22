@@ -25,7 +25,7 @@ import { 写xlsx } from "@/lib/xlsx-write";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
 import { 导出核对表 } from "@/lib/project/recon-export";
-import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 首批不确认话, type 核对计划 } from "@/lib/project/recon-import";
+import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话, 没取到汇率不固定话, 首批不确认话, type 核对计划 } from "@/lib/project/recon-import";
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/lib/project/recon-batch";
 import { 页面改过话 } from "@/lib/project/recon-steps";
 import { 核对写 } from "@/lib/project/recon-scope";
@@ -304,6 +304,45 @@ describe("提成、底价", () => {
     // 底价 700 × 2% = 14；溢价 205 = 100 × 30% + 105 × 40% = 72
     const c = await 提成("o-jia");
     expect([c.fixedTotal, c.fixedRatePremium, JSON.parse(c.fixedPremiumTiers!), c.fixedTierFxRate]).toEqual([86, null, 档, null]);
+  });
+
+  /** o-jia 改成外币结算、汇率要到写入时才取；o-yi 人民币。两单都确认 */
+  const 外币一单人民币一单 = async () => {
+    await 设两档();
+    await prisma.projectNodeLog.create({ data: { projectId: "o-jia", kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "合同签订", at: 北京(3, 12), userId: 销售.id } as never });
+    return 表of({ 主表: { "o-jia": { 结算金额: 905, 结算币种: "USD", 结算底价: 710, 结算确认状态: "已确认" }, "o-yi": { 结算金额: 80, 结算币种: "CNY", 结算底价: 60, 结算确认状态: "已确认" } } });
+  };
+  const 固定了的 = async () => (await prisma.entCommission.findMany({ where: { fixedAt: { not: null } }, orderBy: { projectId: "asc" } })).map((c) => c.projectId);
+
+  it("溢价分档、外币、汇率写入时才取：预演列进会固定并标「取到汇率后会固定」，取到了就逐单对得上", async () => {
+    const 表 = await 外币一单人民币一单();
+    const 预 = await 比(表, 财务, true);
+    expect([[...预.会固定].sort(), 预.取到汇率后会固定, 预.不固定]).toEqual([["o-jia", "o-yi"], ["o-jia"], {}]);
+    const 摘 = 计划摘要(预);
+    expect(摘).toContain("会固定提成｜o-jia｜取到汇率后会固定");
+    expect(摘).toContain("会固定提成｜o-yi");
+    const 取汇率 = 汇(7.1), o = 好(await 开(表, { 带确认: true, 取汇率, 指纹: 预.指纹 }));
+    expect(好(await 接着写(o.批次Id!, 财务, undefined, 取汇率))).toMatchObject({ 没写: [], 固定了: 2, 预演会固定: 2, 没固定: [] });
+    expect(await 固定了的()).toEqual([...预.会固定].sort());
+    expect(await 提成("o-jia")).toMatchObject({ fixedTierFxRate: 7.1, fixedDeal: 905, fixedBase: 710 });
+  });
+
+  it("同上，开始写时取不到汇率：这一单不写、不固定，从名单退到不固定；别的单照固定", async () => {
+    const 表 = await 外币一单人民币一单();
+    const o = 好(await 开(表, { 带确认: true }));
+    expect([o.计划.会固定, o.计划.取到汇率后会固定, o.计划.不固定]).toEqual([["o-yi"], [], { [没取到汇率不固定话]: 1 }]);
+    expect(o.计划.格们.filter((g) => g.订单编号 === "o-jia").every((g) => g.结果 === "不写" && g.因 === 外币缺汇率话)).toBe(true);
+    expect(好(await 接着写(o.批次Id!))).toMatchObject({ 固定了: 1, 预演会固定: 1, 没固定: [] });
+    expect(await 固定了的()).toEqual(["o-yi"]);
+    expect(await 单("o-jia")).toMatchObject({ settleAmount: 900.5, settleCurrency: "CNY" });
+  });
+
+  it("同上，开批时取到、写到那一步又取不到：结果里列出哪一单没固定", async () => {
+    const o = 好(await 开(await 外币一单人民币一单(), { 带确认: true, 取汇率: 汇(7.1) }));
+    const r = 好(await 接着写(o.批次Id!));
+    expect(r).toMatchObject({ 固定了: 1, 预演会固定: 2, 没固定: ["o-jia"] });
+    expect([...new Set(r.没写.map((x) => x.订单编号))]).toEqual(["o-jia"]);
+    expect(await 固定了的()).toEqual(["o-yi"]);
   });
 
   it("溢价分档、外币没有赢单日汇率：已确认单补底价照写、不固定，预演按缺汇率数", async () => {

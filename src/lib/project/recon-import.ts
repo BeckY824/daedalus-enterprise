@@ -56,6 +56,8 @@ export type 核对计划 = {
   提成已固定: string[];
   /** 确认结算、已确认单补底价（要写的和暂缓的都算）那一刻会当场固定提成的单；不会固定的按原因数单数 */
   会固定: string[]; 不固定: Record<string, number>;
+  /** 会固定 里还缺赢单日汇率、写之前才自动取的那几单：取到才固定，取不到这一单不写也不固定 */
+  取到汇率后会固定: string[];
   /** 外币结算、项目里还没有这个币种的赢单日汇率：日 = 进订单那天（写之前按它自动取），空 = 不知道哪天，这一单不写 */
   外币缺汇率: { 订单编号: string; 币种: string; 日: string | null }[];
   计数: Record<格结果, number> & { 单: number };
@@ -71,6 +73,7 @@ export const 撤销再改话 = "结算已确认，要改先由系统管理员撤
 export const 去合同明细话 = "这一单录了合同，请在「合同明细」里改";
 export const 作废要原因话 = "作废要在备注里写原因";
 const 先填结算话 = "先填结算金额";
+export const 没取到汇率不固定话 = "写入时没取到赢单日汇率，这一单没写";
 export const 外币缺汇率话 = "外币结算没有汇率：先在项目里补赢单日汇率再导";
 
 /** 一格依据的别的格：它们在导出后被改过，这一格也不能写。头一次填时自己的币种格是空的，比不出变化：已开票金额、没结算时的底价按合同币种记，要连合同币种一起比 */
@@ -284,7 +287,8 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   整单停(格们, 错单, 整单不写话);
 
   // 六、确认和补底价那一刻会不会固定提成：和真的写的时候同一个判断，按写完之后的数算
-  const 会固定: string[] = [], 不固定: Record<string, number> = {};
+  const 会固定: string[] = [], 取到汇率后会固定: string[] = [], 不固定: Record<string, number> = {};
+  const 待取 = new Map(外币缺汇率.filter((x) => x.日 !== null).map((x) => [x.订单编号, x.币种]));
   for (const [r, 出] of 行格) {
     if (r.页 !== "主表") continue;
     const 有 = (头: string) => 出.find((g) => g.字段 === 头 && (g.结果 === "要写" || g.结果 === "暂缓"));
@@ -294,8 +298,10 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     const f = await 看全部(() => 算固定(prisma, p.id, 现在, {
       settleAmount: (有("结算金额")?.新 as number | undefined) ?? p.settleAmount, settleCurrency: 币,
       basePrice: (底格?.新 as number | undefined) ?? 底?.basePrice ?? null, basePriceCurrency: 底格 ? 币 : 底?.basePriceCurrency ?? null,
+      会取汇率: 待取.get(p.id) ?? null,
     }));
-    if ("数据" in f) 会固定.push(p.id); else 不固定[f.因] = (不固定[f.因] ?? 0) + 1;
+    if ("数据" in f) { 会固定.push(p.id); if (待取.has(p.id)) 取到汇率后会固定.push(p.id); }
+    else 不固定[f.因] = (不固定[f.因] ?? 0) + 1;
   }
 
   const 写格 = 格们.filter((g) => g.结果 === "要写");
@@ -304,7 +310,7 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
   const 计数 = { 要写: 0, 已是: 0, 以系统为准: 0, 不写: 0, 暂缓: 0, 单: new Set(写格.map((g) => g.订单编号)).size };
   for (const g of 格们) 计数[g.结果]++;
   const 计划: 核对计划 = {
-    ok: true, 版本: 表.版本, 格们, 整行不写, 作废原因, 提示, 计数, 会固定, 不固定, 外币缺汇率,
+    ok: true, 版本: 表.版本, 格们, 整行不写, 作废原因, 提示, 计数, 会固定, 取到汇率后会固定, 不固定, 外币缺汇率,
     备注们: 备注们.filter((b) => !用掉.has(`${b.页}:${b.行号}`)),
     提成已固定: [...new Set(写格.map((g) => g.订单编号))].filter((id) => 底价行.get(id)?.fixedAt),
     // 会当场固定提成的单也算进去：预演后有人配了比例，格没变也要重看（不带确认时一单都不固定，不算）
@@ -344,7 +350,7 @@ export function 计划摘要(计: 核对计划): string[] {
     ...计.整行不写.map((x) => `整行不写｜${位(x)}｜${号(x.行编号)}｜${x.因}`),
     ...计.备注们.map((b) => `有备注｜${位(b)}｜${号(b.订单编号)}`),
     ...(计.会固定.length ? [`${计.格们.some((g) => g.结果 === "暂缓") ? "暂缓的确认、补底价放开后" : "写入后"}会当场固定提成 ${计.会固定.length} 单`] : []),
-    ...计.会固定.map((id) => `会固定提成｜${id}`),
+    ...计.会固定.map((id) => `会固定提成｜${id}${计.取到汇率后会固定.includes(id) ? "｜取到汇率后会固定" : ""}`),
     ...Object.entries(计.不固定).map(([因, n]) => `确认或补底价后不固定提成 ${n} 单｜${因}`),
     ...计.外币缺汇率.map((x) => `外币结算缺汇率｜${x.订单编号}｜${x.币种}｜${x.日 ? "写之前按进订单那天自动取，取不到这一单不写" : "先在项目里补汇率"}`),
     ...计.提成已固定.map((id) => `提成已固定，不随这次改动变｜${id}`),
