@@ -26,6 +26,8 @@ import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
+import { listCustomers } from "./list-customers";
+import { 带别线说明, 补别线句 } from "./pool-line-note";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -569,6 +571,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 空查询话们: string[] = [];
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
   const 排除历史话们: string[] = []; let 没登记数: number | undefined; // 没登记数：最近一次查询带的「没登记签订日期 N 笔」，服务端数好只搬不算
+  /** 本轮有工具结果带「别线说明」：答案末尾由程序补一句（T-0827，pool-line-note.ts） */
+  let 有别线说明 = false;
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -590,6 +594,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     try {
       result = await tool.run(args, ctx);
       查过的工具 += 1;
+      if (带别线说明(tool.name, result)) 有别线说明 = true;
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
@@ -874,12 +879,18 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 推回答 = (value: string) => { if (!只有空查询()) ev.onToken?.(value); };
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
   let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
+  /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
+  const 补尾 = (原: string, 注: string | null) => {
+    const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
+    const 句 = 补别线句(原, 有别线说明 && 答了);
+    const 全 = 补范围注(句, 注);
+    if (全 !== 原) ev.onToken?.(全.slice(原.length));
+    return 全;
+  };
   const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + 没登记尾句(没登记数) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
-    // 收窄中的教练：末尾由代码补「仅限你负责范围内」，不只靠提示词（E-1220 三）
-    const 空尾 = 补范围注(空查询话(), 范围注);
-    if (空尾 !== 空查询话()) ev.onToken?.(空尾.slice(空查询话().length));
+    const 空尾 = 补尾(空查询话(), 范围注);
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
     return { text: 空尾, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
@@ -1008,9 +1019,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
-  // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
-  const 补后 = 补范围注(text, 本轮范围注(范围注, 查过的工具));
-  if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
+  text = 补尾(text, 本轮范围注(范围注, 查过的工具));
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清
@@ -1019,26 +1028,6 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 }
 
 export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）
-
-/** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
-function listCustomers(data: unknown): 提到的客户[] {
-  const rows: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { customers?: unknown }).customers) ? (data as { customers: unknown[] }).customers : [];
-  const out: 提到的客户[] = [];
-  for (const r of rows) {
-    if (!r || typeof r !== "object") continue;
-    const o = r as { id?: unknown; customerId?: unknown; name?: unknown; followStatus?: unknown; owner?: unknown; lastFollowAt?: unknown };
-    const id = typeof o.id === "string" ? o.id : typeof o.customerId === "string" ? o.customerId : "";
-    if (id && typeof o.name === "string")
-      out.push({
-        id,
-        name: o.name,
-        followStatus: typeof o.followStatus === "string" ? o.followStatus : "",
-        ...(typeof o.owner === "string" && o.owner ? { owner: o.owner } : {}),
-        ...(typeof o.lastFollowAt === "string" && o.lastFollowAt ? { lastFollowAt: o.lastFollowAt } : {}),
-      });
-  }
-  return out;
-}
 
 /**
  * 工具参数：JSON 解析，解出来不是对象的（无参工具时有的中转站给 `null`、给数组）一律当空对象。
