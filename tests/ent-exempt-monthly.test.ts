@@ -30,6 +30,7 @@ import { 是超时自动转痕, 算回收起点的留痕, 系统 } from "@/lib/p
 import * as 豁 from "@/lib/enterprise/lead-giveup";
 import { 设豁免次数 } from "@/app/(app)/settings/exempt-actions";
 import { 设规则 } from "@/app/(app)/settings/org-actions";
+import { 分配线索, 分配带走的项目 } from "@/app/(app)/leads/assign-actions";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 北京日 } from "./helpers/beijing-date";
@@ -283,6 +284,93 @@ describe("没开自动分配", () => {
     expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true });
     expect([乙.id, 丙.id]).toContain(await 主(a));
     expect(await prisma.entLeadMakeup.count({ where: { userId: 甲.id } })).toBe(1);
+  });
+});
+
+describe("豁免退回后再分：客户随项目走", () => {
+  const 分 = (id: string, 谁: 人) => 以(总管, () => 分配线索({ projectId: id, toUserId: 谁.id, 原待分配: true }));
+  const 客户号 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).customerId;
+  /** 甲 的线索豁免退回：占位 = 建线索的人（市场停用、建的人还是他 = 落到系统管理员） */
+  const 退回到 = async (占位: 人) => {
+    const a = await 分来的(甲, 点(0));
+    if (占位.id === 总管.id) await 停用(市场);
+    else await prisma.project.update({ where: { id: a }, data: { creatorId: 占位.id } });
+    expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true, 退待分配: true });
+    expect([await 主(a), await 客主(a)]).toEqual([占位.id, 占位.id]);
+    return a;
+  };
+  beforeEach(() => 写能力开关("auto-assign", false));
+
+  it("占位的是系统管理员（没设线）：客户没标线也按项目的线判，外贸项目分给外贸的人，客户一起给他", async () => {
+    const 外 = await 造人("wai", "SALES", "sales", "外贸");
+    const a = await 退回到(总管);
+    await prisma.project.update({ where: { id: a }, data: { bizLine: "外贸" } });
+    expect(await 分(a, 外)).toEqual({ ok: true });
+    expect([await 主(a), await 客主(a)]).toEqual([外.id, 外.id]);
+    const 记 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: await 客户号(a), toOwnerId: 外.id } });
+    expect(记).toMatchObject({ kind: "market-assign", fromOwnerId: 总管.id });
+  });
+
+  it("占位的是建线索的销售：客户一起给接手人", async () => {
+    const a = await 退回到(丙);
+    expect(await 分(a, 乙)).toEqual({ ok: true });
+    expect([await 主(a), await 客主(a)]).toEqual([乙.id, 乙.id]);
+  });
+
+  it("客户标了别的线：整条不分，项目和客户都不动", async () => {
+    const a = await 退回到(总管);
+    await prisma.project.update({ where: { id: a }, data: { bizLine: "暂不分配" } });
+    await prisma.customer.update({ where: { id: await 客户号(a) }, data: { bizLine: "外贸" } });
+    expect(await 分(a, 乙)).toMatchObject({ ok: false });
+    expect([await 主(a), await 客主(a)]).toEqual([总管.id, 总管.id]);
+  });
+
+  it("客户名下还有占位人、同事在推的项目：照市场转客户一起给接手人，分之前先列出来", async () => {
+    const a = await 退回到(总管);
+    const 造 = (谁: 人, name: string) => 客户号(a).then((customerId) => prisma.project.create({ data: { name, customerId, ownerId: 谁.id, creatorId: 谁.id, phase: "线索", node: "线索验证", bizLine: "内贸" } }));
+    const 自己的 = await 造(总管, "占位人在推"), 同事的 = await 造(丙, "同事在推");
+    expect((await 以(总管, () => 分配带走的项目([a], 乙.id))).项目数).toBeGreaterThan(0);
+    expect(await 分(a, 乙)).toEqual({ ok: true });
+    expect([await 主(a), await 客主(a), await 主(自己的.id), await 主(同事的.id)]).toEqual([乙.id, 乙.id, 乙.id, 乙.id]);
+  });
+
+  it("退回后客户已转给别人、又转回占位人（不再是豁免带来的）：客户都不动", async () => {
+    for (const 转回 of [false, true]) {
+      await 设次数(5);
+      const a = await 分来的(甲, 点(转回 ? 1 : 0));
+      await prisma.project.update({ where: { id: a }, data: { creatorId: 丙.id } });
+      expect(await 豁免(甲, a, 点(2))).toMatchObject({ ok: true });
+      const c = await 客户号(a);
+      await prisma.customer.update({ where: { id: c }, data: { salesOwnerId: 转回 ? 丙.id : 甲.id } });
+      await prisma.customerOwnerLog.create({ data: { customerId: c, userId: 总管.id, fromOwnerId: 转回 ? 甲.id : 丙.id, toOwnerId: 转回 ? 丙.id : 甲.id, kind: "assign", at: new Date(Date.now() + 1000) } });
+      expect(await 分(a, 乙)).toEqual({ ok: true });
+      expect([await 主(a), await 客主(a)]).toEqual([乙.id, 转回 ? 丙.id : 甲.id]);
+    }
+  });
+
+  it("不是豁免退回来的：占位销售本来就有的客户，待分配项目分出去客户不动", async () => {
+    const a = await 分来的(丙, 点(0));
+    await prisma.project.update({ where: { id: a }, data: { awaitAssignAt: 点(1) } });
+    expect((await 以(总管, () => 分配带走的项目([a], 乙.id))).项目数).toBe(0);
+    expect(await 分(a, 乙)).toEqual({ ok: true });
+    expect([await 主(a), await 客主(a)]).toEqual([乙.id, 丙.id]);
+  });
+
+  it("豁免时客户本来就在占位销售名下（没随豁免换过人）：再分客户不动", async () => {
+    const a = await 分来的(甲, 点(0));
+    await prisma.project.update({ where: { id: a }, data: { creatorId: 丙.id } });
+    await prisma.customer.update({ where: { id: await 客户号(a) }, data: { salesOwnerId: 丙.id } });
+    expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true });
+    expect(await 分(a, 乙)).toEqual({ ok: true });
+    expect([await 主(a), await 客主(a)]).toEqual([乙.id, 丙.id]);
+  });
+
+  it("两个人同时分给不同的人：只成一次，客户和项目在同一个人名下", async () => {
+    const a = await 退回到(总管);
+    const rs = await Promise.all([分(a, 乙), 分(a, 丙)]);
+    expect(rs.filter((r) => r.ok)).toHaveLength(1);
+    expect(await 客主(a)).toBe(await 主(a));
+    expect(await prisma.entLeadAssign.count({ where: { projectId: a, fromUserId: 总管.id } })).toBe(1);
   });
 });
 
