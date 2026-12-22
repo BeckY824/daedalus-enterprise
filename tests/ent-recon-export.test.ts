@@ -31,9 +31,9 @@ import { 导出核对表Action } from "@/app/(app)/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-const 造人 = async (key: string, name: string, role: string, bizRole: string): Promise<人> => {
+const 造人 = async (key: string, name: string, role: string, bizRole: string, line: string | null = null): Promise<人> => {
   const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role, password: "x" } });
-  await prisma.entMember.create({ data: { userId: u.id, bizRole, line: null, deptId: null } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, line, deptId: null } });
   return { id: u.id, name, email: `${key}@x`, role, title: "", avatar: null };
 };
 const 以 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...u }; return 以谁的身份(u.id, fn); };
@@ -100,8 +100,9 @@ describe("核对表导出 · 谁能导", () => {
   it("系统管理员、名单里的财务能导；其余角色一律拒，不带任何数，也不记日志", async () => {
     for (const u of [管, 财务]) expect(页(await 导(u), "主表").行.length).toBe(2);
     expect(await prisma.auditLog.count({ where: { action: "export", entity: "ReconSheet" } })).toBe(2);
-    for (const 角色 of ["sales", "sales_mgr", "marketing_mgr", "channel_ops", "line_director", "admin", "coach"]) {
-      const u = await 造人(`x-${角色}`, "测试其他", "SALES", 角色);
+    // director 带业务线 = 条线总管理，不是系统管理员
+    for (const [角色, 线] of [["sales", null], ["sales_mgr", null], ["marketing_mgr", null], ["channel_ops", null], ["project_ops", null], ["director", "内贸"], ["admin", null], ["coach", null]] as const) {
+      const u = await 造人(`x-${角色}`, "测试其他", "SALES", 角色, 线);
       忘掉企业版范围();
       const r = await 导(u);
       expect(r.ok, 角色).toBe(false);
