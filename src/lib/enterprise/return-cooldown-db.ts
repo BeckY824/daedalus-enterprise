@@ -25,7 +25,7 @@
  *   - src/lib/enterprise/pool-assign-projects.ts：在事务里分公海项目们（分项目上下文.冷却 事务前读好；没传用 tx 读；循环前批量读一次项目收回事件们）
  *  不接：撤销放进公海 / 撤销领取 / 撤销分配（pool-undo.ts、auto-assign-undo.ts、owner-log-db.ts 还原进公海前负责人，撤销不算交回）；超时自动转下一位这一步本身不新增接入口（挑人时跳过冷却中的人，挡在 src/app/(app)/leads/assign-actions.ts 自动挑人处，见上「自动分配挑人」）
  */
-import type { Prisma, PrismaClient } from "@/generated/prisma";
+import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { getSetting } from "@/lib/settings";
@@ -88,18 +88,9 @@ export async function 回避期中的创建客户(db: Pick<Prisma.TransactionCli
   return new Set(事件们.size ? 回避期中的(事件们, 人, await 读冷却设置(db), 现在) : []);
 }
 
-/**
- * 创建人只读的客户编号（E-602 / F-058）：CustomerCreator 是我、不在公海、没进回收站、负责人不在 读（自己 + 下属 + 虚线）里——
- * 在里面的本来就看得到，公海的按公海规则。db 是底层 defaultClient，所以回收站自己滤。按编号排序，名单稳定。
- * 本人还在回避期的不进名单，另放 冷却（名单过上限退回按关联写的条件时要去掉它们，T-0796）
- */
-export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[]): Promise<{ 名单: string[]; 冷却: string[] }> {
-  const 建的 = (await db.customerCreator.findMany({
-    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] } } },
-    select: { customerId: true },
-    orderBy: { customerId: "asc" },
-  })).map((r) => r.customerId);
-  const 冷 = await 回避期中的创建客户(db, 我, 建的);
+/** 创建人名单（visibility.ts 创建人客户编号）分两份：名单 = 能看的，冷却 = 本人还在回避期、不给看的（名单过上限退回按关联写的条件时要去掉它们） */
+export async function 分出回避期(db: Parameters<typeof 回避期中的创建客户>[0], 人: string, 建的: string[]): Promise<{ 名单: string[]; 冷却: string[] }> {
+  const 冷 = await 回避期中的创建客户(db, 人, 建的);
   return { 名单: 建的.filter((c) => !冷.has(c)), 冷却: [...冷] };
 }
 

@@ -406,7 +406,7 @@ async function 算原(db: PrismaClient, id: string | null, 旗: { 创建人读?:
   const 创建只读 = new Set<string>();
   let 带创建: { 创建人客户?: 创建人客户读 } = {};
   if (!市场.includes(id)) {
-    const { 名单, 冷却 } = await (await import("./return-cooldown-db")).创建人客户编号(db, id, 范围.读 ?? 写);
+    const { 名单, 冷却 } = await 创建人客户编号(db, id, 范围.读 ?? 写);
     const 自己负责 = 名单.length ? await 名下有负责项目的(db, 名单, 写) : new Set<string>();
     for (const c of 名单) if (!自己负责.has(c)) 创建只读.add(c);
     // 仅 = 只因创建人身份看得到的（去掉同时是组员客户、本线建的）：沟通 / 最近一句按它挡老沟通（customer-follow-feed.ts）
@@ -498,6 +498,19 @@ export function 本线建的名单条件(条线: Pick<按线范围, "人们">, �
 
 /** 创建人只读名单的上限：同 组员名单上限，再多退回按关联写的条件 */
 const 创建人名单上限 = 300;
+
+/**
+ * 创建人只读的客户编号（E-602 / F-058）：CustomerCreator 是我、不在公海、没进回收站、负责人不在 读（自己 + 下属 + 虚线）里——
+ * 在里面的本来就看得到，公海的按公海规则。db 是底层 defaultClient，所以回收站自己滤。按编号排序，名单稳定。本人还在 90 天回避期的另放 冷却、不进名单（回避优先于创建人能看，P-公海-04，T-0796）
+ */
+export async function 创建人客户编号(db: PrismaClient, 我: string, 已看: readonly string[]): Promise<{ 名单: string[]; 冷却: string[] }> {
+  const 行 = await db.customerCreator.findMany({
+    where: { userId: 我, customer: { deletedAt: null, pool: { is: null }, salesOwnerId: { notIn: [...已看] } } },
+    select: { customerId: true },
+    orderBy: { customerId: "asc" },
+  });
+  return (await import("./return-cooldown-db")).分出回避期(db, 我, 行.map((r) => r.customerId));
+}
 
 /**
  * 名单里「名下有 写 负责的未删项目」的那几位（同组员那支：自己或实线下属负责着项目的客户，在项目下记沟通，不算只读）。

@@ -1,6 +1,6 @@
 /**
  * T-0796（P-公海-04「回避优先于创建人能看」）：甲建客户并负责 → 放回公海 → 乙领走，90 天回避期内甲不能凭「创建人」身份再看到这位客户和自己写的沟通；
- * 满 90 天照旧能看。转让给同事、不算冷却的收回、市场 / 渠运创建人、上级、系统管理员看到的不能变少。名字、文字全是编的；时刻按当前时刻往前推。
+ * 满 90 天照旧能看。转让给同事、不算冷却的收回、市场 / 渠运创建人、上级、系统管理员看到的不能变少。名字、文字全是编的；时刻从注入的时钟往前推。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -37,17 +37,19 @@ const 存 = async (key: string, v: unknown) => {
 
 /** 创建人建的客户 + 一个项目 + 创建人自己写的一条带附件的沟通 */
 async function 造(创建人: string, 负责人 = 创建人, name = 名) {
-  const c = (await raw.customer.create({ data: { name, phone: "", salesOwnerId: 负责人, lastFollowAt: new Date(), creator: { create: { userId: 创建人 } }, contacts: { create: { name: "编造联系人", phone: `139${String(++序).padStart(8, "0")}`, isPrimary: true } } } })).id;
+  const c = (await raw.customer.create({ data: { name, phone: "", salesOwnerId: 负责人, lastFollowAt: 现在, creator: { create: { userId: 创建人 } }, contacts: { create: { name: "编造联系人", phone: `139${String(++序).padStart(8, "0")}`, isPrimary: true } } } })).id;
   const p = (await raw.project.create({ data: { name: `${name}项目`, customerId: c, ownerId: 负责人, creatorId: 总管 } })).id;
-  const f = (await raw.followUp.create({ data: { customerId: c, ownerId: 创建人, type: "PHONE", title: "编造标题", content: `${密}口令`, occurredAt: new Date(Date.now() - 60_000), projectNode: { create: { projectId: p, node: "潜客培育" } } } })).id;
+  const f = (await raw.followUp.create({ data: { customerId: c, ownerId: 创建人, type: "PHONE", title: "编造标题", content: `${密}口令`, occurredAt: new Date(现在.getTime() - 60_000), projectNode: { create: { projectId: p, node: "潜客培育" } } } })).id;
   await raw.attachment.create({ data: { followUpId: f, name: "编造.png", mime: "image/png", size: 1, sha256: f, userId: 创建人 } });
   return { c, p, f };
 }
 let 序 = 0;
+/** 注入的钟（北京 12 点） */
+const 现在 = new Date("2001-06-30T04:00:00.000Z");
 
 /** 直接造「被收回后归了别人」：一条留痕 + 换负责人 */
 async function 换手(c: string, 从: string, 到: string, 痕: { kind: string; userId?: string; reason?: string }) {
-  await raw.customerOwnerLog.create({ data: { customerId: c, userId: 痕.userId ?? 从, fromOwnerId: 从, toOwnerId: 到, kind: 痕.kind, reason: 痕.reason ?? null } });
+  await raw.customerOwnerLog.create({ data: { customerId: c, userId: 痕.userId ?? 从, fromOwnerId: 从, toOwnerId: 到, at: 现在, kind: 痕.kind, reason: 痕.reason ?? null } });
   await raw.customer.update({ where: { id: c }, data: { salesOwnerId: 到 } });
   await raw.project.updateMany({ where: { customerId: c }, data: { ownerId: 到 } });
 }
@@ -70,7 +72,7 @@ async function 看(谁: string, x: { c: string; f: string }) {
       搜索: (await 关键词分页({ keyword: 名 }, 1, 50))?.ids.includes(x.c) ?? (await prisma.customer.count({ where: { AND: [await 客户筛选条件({ keyword: 名 }), { id: x.c }] } })) > 0,
       // 客户页看不到时整页 404、列表没有这一行，不会去取沟通和最近一句
       沟通正文: 客户页 && JSON.stringify(await 客户沟通汇总(我, x.c)).includes(密),
-      最近一句: 客户页 && JSON.stringify(await 列表最近一句们(我, [{ id: x.c, lastFollowAt: new Date() }], false)).includes(密),
+      最近一句: 客户页 && JSON.stringify(await 列表最近一句们(我, [{ id: x.c, lastFollowAt: 现在 }], false)).includes(密),
       附件: !("错" in 附),
       项目行: (await 创建人看的项目们({ id: 谁 } as never, x.c, [])).length > 0,
       X3搜客户: (await 用工具(谁, "search_customers", { query: "编造学校", scope: "team" })).includes(名),
@@ -93,6 +95,8 @@ beforeEach(async () => {
   invalidateSettingsCache();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   序 = 0;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(现在);
   await raw.user.create({ data: { id: 占位, email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
   for (const [id, bizRole, managerId] of [[总管, "director", null], [管理员, "admin", null], [经理, "sales_mgr", null], [甲, "sales", 经理], [乙, "sales", null], [丙, "sales", null], [市管, "marketing_mgr", null], [渠运, "channel_ops", 市管]] as const) {
     await raw.user.create({ data: { id, name: id, email: `${id}@t`, title: "", password: "x", role: id === 总管 || id === 管理员 ? "ADMIN" : "SALES" } });
@@ -102,7 +106,7 @@ beforeEach(async () => {
   await saveBusiness({ ...(await getBusiness()), projectMode: true });
   await 存(规则.按组织看客户.key, true);
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
 describe("放回、被别人领走后的创建人", () => {
   it("90 天内哪个入口都看不到；第 89 天仍挡，满 90 天照旧能看；接手人、总管理、系统管理员不受影响", async () => {
@@ -110,6 +114,7 @@ describe("放回、被别人领走后的创建人", () => {
     await 放回领走(x.c, 甲, 乙);
     expect(await 看(甲, x)).toEqual(全无);
     for (const 人 of [乙, 总管, 管理员]) expect(await 看(人, x), 人).toMatchObject({ 列表: true, 客户页: true, 搜索: true, 沟通正文: true });
+    await raw.customerOwnerLog.updateMany({ data: { at: 现在 } }); // 留痕的 at 是库里写的真实时刻，拨到注入的钟上再往前推
     await 冷却过完(raw, 89);
     expect(await 看(甲, x)).toEqual(全无);
     await 冷却过完(raw, 1);
