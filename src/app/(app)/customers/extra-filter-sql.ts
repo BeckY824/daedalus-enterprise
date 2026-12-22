@@ -34,7 +34,7 @@ const 非空白 = (x: string) => `COALESCE(trim(${x}, ${空白}), '') <> ''`;
 const 联系人没删 = `k."deletedAt" IS NULL`;
 /** 某位客户排第一的联系人编号：主优先、再按建的先后、再按编号（同 primary-contact-phone.ts 主联系人号码选） */
 const 第一联系人 = `(SELECT k.id FROM "Contact" k WHERE k."customerId" = c.id AND ${联系人没删} ORDER BY k."isPrimary" DESC, k."createdAt" ASC, k.id ASC LIMIT 1)`;
-// +m.kind：不许走种类索引。库里没有统计信息时 SQLite 会挑 (kind, numberKey)，每位联系人都把整类号码读一遍，8.6 万客户一句超 12 秒
+// +m.kind：不许走种类索引。统计信息缺着或过时（分析时还没有这一类号）SQLite 会挑种类打头的索引，每位联系人都把整类号码读一遍，8.6 万客户一句能到十几秒
 /** 号码几行里按建的先后第一个非空的（同 主联系人号码选 的 contactMethods 顺序）；联系人编号写成 fid 列 */
 const 第一个方式 = (种类们: string) => `(SELECT trim(m.value, ${空白}) FROM "ContactMethod" m WHERE m."contactId" = t.fid AND +m.kind IN (${种类们}) AND ${非空白("m.value")} ORDER BY m."createdAt" ASC, m.id ASC LIMIT 1)`;
 /** 联系人 k 前面还排着别人（同 第一联系人 的先后）= 他不是排第一的，他的号列上不显示。先用客户号索引圈出有两位以上联系人的客户（只读索引），再逐位比先后 */

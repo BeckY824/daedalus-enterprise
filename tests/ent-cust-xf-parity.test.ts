@@ -227,7 +227,7 @@ describe("执行计划（派单稿第 14 条）", () => {
       for (const sql of 查) {
         const 计划 = (await raw.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${sql}`, ...(sql.includes("json_each(?)") ? ["[]"] : []))).map((r) => r.detail).join("\n");
         expect(计划, sql).toContain("SEARCH m USING INDEX ContactMethod_contactId_idx");
-        expect(计划, sql).not.toContain("ContactMethod_kind_numberKey_idx");
+        expect(计划, sql).not.toContain("ContactMethod_kind_");
       }
     } finally { await 清统计(); }
   }, 60_000);
