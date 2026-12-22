@@ -189,7 +189,7 @@ describe("每月次数", () => {
         try { db.exec(fs.readFileSync(path.join("migrations", f), "utf8")); }
         catch (e) { if (!/duplicate column name|already exists/i.test(String((e as Error).message))) throw new Error(`第 ${遍} 遍 ${f}：${(e as Error).message}`); }
       }
-      expect(db.prepare(`SELECT month FROM "EntLeadGiveUp" WHERE userId = ? ORDER BY month`).all(甲.id).map((x) => x.month)).toEqual([当月, `${当月}#2`]);
+      expect(db.prepare(`SELECT month FROM "EntLeadGiveUp" WHERE userId = ? ORDER BY month`).all(甲.id).map((x) => (x as { month: string }).month)).toEqual([当月, `${当月}#2`]);
       expect(db.prepare(`SELECT COUNT(*) n FROM sqlite_master WHERE name = 'EntLeadGiveUp_userId_month_key'`).get()).toMatchObject({ n: 1 });
     } finally { db.close(); }
     expect(await prisma.entLeadGiveUp.findFirst({ where: { userId: 甲.id, month: 当月 } })).not.toBeNull();

@@ -302,6 +302,7 @@ export default async function SettingsBody() {
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
+  const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
         // 同名的带邮箱：组织架构每人一行、上级下拉都靠这个分清两个王芳
@@ -333,7 +334,7 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
-          豁免: { 可用: 授权允许(能力表.豁免), 次数: 认豁免次数(await getSetting<unknown>(豁免次数key)) },
+          豁免: { 可用: 授权允许(能力表.豁免), 次数: 每月豁免次数 },
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
           教练范围名单: 功能开关 ? 教练范围名单值 : undefined,

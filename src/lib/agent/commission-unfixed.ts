@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 限定的我 } from "../team-scope";
 import { 企业版 } from "../enterprise/switch";

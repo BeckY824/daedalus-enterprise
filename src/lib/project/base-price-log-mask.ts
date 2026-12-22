@@ -54,7 +54,8 @@ function 遮明细(s: string | null, 遮: 遮): string | null {
 }
 
 /** 给人看操作日志的每个入口，取好行后都过这里。org 不传 = 真要遮时自己读 */
-export async function 遮日志底价<T extends 日志>(me: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
+export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
+  const me = { ...看的人, role: 看的人.role ?? "" }; // 没有角色当什么都不是，照遮
   if (!隐底价开着() || 一律看得到底价(me, org)) return 行们;
   const 带 = (r: 日志) => 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
   const 项目of = (r: 日志) => (r.entity === "Project" || r.entity === "EntCommission" ? r.entityId : null);

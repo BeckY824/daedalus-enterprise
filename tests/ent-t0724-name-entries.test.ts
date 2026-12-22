@@ -293,7 +293,7 @@ describe("不判的入口：老名是称呼的照样走得通", () => {
     当(老板, "ADMIN");
     const 离 = await 人("li", "SALES", "sales");
     const 离客 = await 老客户("巩厂长", { salesOwnerId: 离 });
-    await deactivateUser(离);
+    await deactivateUser(离, "");
     const 交 = await 交接客户(离, 离客.id, 我);
     expect(交, JSON.stringify(交)).toMatchObject({ ok: true });
     expect(await 库(离客.id)).toMatchObject({ name: "巩厂长", salesOwnerId: 我 });
