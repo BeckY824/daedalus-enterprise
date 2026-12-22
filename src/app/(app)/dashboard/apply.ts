@@ -29,11 +29,12 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 客户名查重, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { 核客户名, type 名称挡, type 确认单位名 } from "@/lib/enterprise/customer-name-rule";
 import { 名键 } from "@/lib/enterprise-import/clean";
-import { 读的我 } from "@/lib/team-scope";
+import { 读的我, 看全部 } from "@/lib/team-scope";
 import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
+import { 记沟通卡的项目, 自己项目上我记的, 撤不了的话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -532,13 +533,18 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
   let c = { id: "", name: "" };
   if (input?.kind !== "add_lead" && input?.kind !== "update_channel") {
     const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: 显名列 });
-    if (!found) return { ok: false, error: `这条${b.customer}已被删除` };
-    const 换错 = await 换人核对(input.换自, found.id); // T-0392：卡上换过人，换的这位必须还在最初那位的候选里
+    // 只负责项目、看不到客户的人（T-0808）：记沟通卡挂到自己负责的项目上照样能确认，叫项目名、不带客户名；出卡时签了项目的只认那一个；能不能写仍由 saveFollowUp 再核
+    const 自己的 = input.kind === "add_followup" && b.projectMode === true ? await 记沟通卡的项目(me, { ...input, customerId: String(input.customerId ?? "") }, !!found) : null;
+    if (自己的 && "错" in 自己的) return { ok: false, error: 自己的.错 };
+    if (自己的) input = { ...input, projectId: 自己的.projectId } as typeof input;
+    const 对象id = found?.id ?? (自己的 ? input.customerId : "");
+    if (!对象id) return { ok: false, error: `这条${b.customer}已被删除` };
+    const 换错 = await 换人核对(input.换自, 对象id); // T-0392：卡上换过人，换的这位必须还在最初那位的候选里
     if (换错) return { ok: false, error: 换错 };
     // 换人后的改档案 / 改状态必须带着新这位的现值（取换人现值 给的），否则下面「出卡后被同事改过」那一核就被绕开了
-    if (input.换自 && input.换自 !== found.id && (input.kind === "update_customer" || input.kind === "set_status") && !input.现值) return { ok: false, error: "换人后没取到这位客户的现值，没法核对有没有被改过：请重新点一次换人，或重新问一次再确认" };
+    if (input.换自 && input.换自 !== 对象id && (input.kind === "update_customer" || input.kind === "set_status") && !input.现值) return { ok: false, error: "换人后没取到这位客户的现值，没法核对有没有被改过：请重新点一次换人，或重新问一次再确认" };
     // 操作日志里叫这位：全称或显名（11-19 口径：有全称照旧写全称，没全称兜简称 → 客户编号）；卡上照旧叫显名
-    c = { id: found.id, name: 全称或显名(found) };
+    c = { id: 对象id, name: found ? 全称或显名(found) : 自己的!.name };
   }
 
   // 人改过的值和模型给的值一样不可信，重新校验一遍
@@ -701,19 +707,22 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
     return { ok: true, 退了: 撤.退了.map((x) => x.键), 没退: 撤.没退, 全退: 撤.全退 };
   }
   const 名行 = await prisma.customer.findUnique({ where: { id: String(u?.customerId ?? "") }, select: 显名列 });
-  const 名 = 名行 ? { name: 全称或显名(名行) } : null;
-  if (!名) return { ok: false, error: "这条记录已被删除，没法撤销" };
+  // 看不到客户、记在自己负责的项目上的那条（T-0808）：叫项目名；本人、10 分钟内、AI 卡建的下面照核
+  const 自己的 = !名行 && u?.kind === "add_followup" ? await 自己项目上我记的(me, String(u.customerId ?? ""), String(u.id ?? "")) : null;
+  const 名 = 名行 ? { name: 全称或显名(名行) } : 自己的;
+  const 取 = <T,>(f: () => Promise<T>) => (自己的 ? 看全部(f) : f());
+  if (!名) return { ok: false, error: (u?.kind === "add_followup" && (await 撤不了的话(me, String(u.customerId ?? ""), String(u.id ?? "")))) || "这条记录已被删除，没法撤销" };
 
   if (u.kind === "add_followup") {
     // 只删这位客户名下的那一条：凭据里的 id 对不上客户就不动
-    const f = await prisma.followUp.findFirst({ where: { id: String(u.id), customerId: u.customerId }, select: { id: true, ownerId: true, createdAt: true } });
+    const f = await 取(() => prisma.followUp.findFirst({ where: { id: String(u.id), customerId: u.customerId }, select: { id: true, ownerId: true, createdAt: true } }));
     if (!f) return { ok: false, error: "那条跟进已经不在了，可能已被删掉" };
     // 企业版 P-沟通-01（11-09）：本人撤销沟通去掉了，AI 卡片撤销单独判定——本人记的、10 分钟内；放行只给这一条
     if (企业版() && !卡片刚记的能撤(me, f)) return { ok: false, error: 卡片撤销过时话 };
     // 企业版：只撤 AI 卡确认时建的那条（审核 11-18 权限 P2-8）。凭据里的 id 换成自己 10 分钟内手记的那条，绕不过 P-沟通-01「删沟通只给管理」
     if (企业版() && !(await AI卡建的跟进(me.id, f))) return { ok: false, error: "这条跟进不是 AI 卡片记的，撤不了；要删请找管理" };
     // 企业版（P9）删跟进是软删、进回收站（10-29 起撤销也一样，不再真删）：点错了撤销，30 天内老板还能在回收站恢复
-    const 删 = await 卡片撤销放行(f.id, () => deleteFollowUp(f.id, u.customerId));
+    const 删 = await 取(() => 卡片撤销放行(f.id, () => deleteFollowUp(f.id, u.customerId)));
     if (!删.ok) return 删;
   } else if (u.kind === "set_status" && (u.field === "followStatus" || u.field === "decisionStatus")) {
     /*

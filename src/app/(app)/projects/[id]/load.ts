@@ -581,8 +581,11 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 别的客户们 = 企业 && 露 ? [...new Set(p.followUps.map((f) => f.followUp.customerId).filter((c): c is string => !!c && c !== p.customerId))] : [];
   /* 沟通正文、节点备注、下一步、异常原因里的号码：客户在公海就打码（同客户页）；沟通按它自己记在哪位客户名下判 */ const 码 = <T extends string | null>(s: T): T => 公海文字打码(s, !!p.customer.pool), 别家公海 = await 在公海的客户们(可见沟通.map((f) => f.followUp.customerId).filter((c) => c !== p.customerId)); const 看得到别的 = 别的客户们.length ? await 页面看得到的客户(别的客户们) : new Set<string>();
   const 给附件 = (c: string | null) => 企业 && 露 && !!c && (c === p.customerId || 看得到别的.has(c));
-  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId)).map((f) => f.followUp.id));
+  // 只负责项目、看不到客户的人（T-0808）：附件接口只认自己记的那条上自己传的，别的点开 404，名字也不下发
+  const 只给自己的 = new Set(企业 && 露 && !别线客户 && !看得到客户.has(p.customerId) ? 可见沟通.filter((f) => f.followUp.customerId === p.customerId).map((f) => f.followUp.id) : []);
+  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId) && (!只给自己的.has(f.followUp.id) || f.followUp.ownerId === me.id)).map((f) => f.followUp.id));
   const 沟通附件: Map<string, 附件[]> = 别线客户 ? await 本人传的附件(me, [...带附件的]) : 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
+  for (const [id, 们] of 沟通附件) if (只给自己的.has(id)) 沟通附件.set(id, 们.filter((a) => a.传的人 === me.id));
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
   const 给沟通附件删权 = (a: 附件): 附件 => 附件带删权(me, org, a);
   // 企业版回款（10-31，迁移 100）：和合同金额一样是项目自己的钱，都给看

@@ -292,8 +292,8 @@ export async function 挂后收尾(followUpId: string): Promise<void> {
     await 附件落库后重算停表(followUpId);
     await 记无效标记(prisma, followUpId).catch(() => null);
     // 248：附件是写完跟进才挂的，写的时候纪要短被判无效 → 挂完按原文再算一次首次有效（拨钟在下面的重算三态里一起补）
-    await 补记首次有效(prisma, followUpId).catch(() => null);
     const { 看全部 } = await import("@/lib/team-scope");
+    await 看全部(() => 补记首次有效(prisma, followUpId)).catch(() => null); // 只负责项目的人限定读读不到这条（T-0808）
     const f = await 看全部(() => prisma.followUp.findUnique({ where: { id: followUpId }, select: { customerId: true } })); // 只负责项目的人看不到客户（T-0806）
     await 存沟通后重算三态(f?.customerId);
   } catch (e) {
