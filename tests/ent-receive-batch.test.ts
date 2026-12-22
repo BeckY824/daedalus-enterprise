@@ -10,13 +10,13 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 北京日, 是工作日, 刷新公司自定日 } from "@/lib/enterprise/cn-workday";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
-import { 本人不接收名单, 本人不接收问题, 本人自领问题, 记新成员待提示, 该弹接收提示, 读本人接收, 读本人接收表, 存本人接收, 本人接收key } from "@/lib/enterprise/receive-self";
+import { 本人不接收名单, 本人不接收问题, 本人自领问题, 记新成员待提示, 该弹接收提示, 消接收提示, 接收提示key, 读本人接收, 读本人接收表, 存本人接收, 本人接收key } from "@/lib/enterprise/receive-self";
 import { 设停表开关, 存停表设置, 加请假, 读请假, 读停表版本, 下一步时刻 } from "@/lib/enterprise/stop-clock-settings";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 自建不接收话 } from "@/lib/enterprise/receive-create";
 import { 导入落暂停话 } from "@/lib/enterprise/receive-pause";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
-import { 批量写接收 } from "@/lib/enterprise/receive-batch";
+import { 批量写接收, 预览批量接收 } from "@/lib/enterprise/receive-batch";
 
 const 桩 = vi.hoisted(() => ({ 我: { id: "", name: "", email: "", role: "SALES" }, 切换: false }));
 vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => 桩.我 }));
@@ -141,9 +141,10 @@ describe("操作记录和改动同一个事务", () => {
   it("操作记录写不进去：接收设置也不改", async () => {
     const a = await 建人("甲");
     await prisma.$executeRawUnsafe(`CREATE TRIGGER t0427_no_audit BEFORE INSERT ON AuditLog BEGIN SELECT RAISE(ABORT, 'no audit'); END`);
-    try { await 批量改接收([a], "接收", false).catch(() => null); } finally { await prisma.$executeRawUnsafe("DROP TRIGGER t0427_no_audit"); }
+    try { await expect(批量改接收([a], "接收", false), "要真抛错，不能悄悄成功").rejects.toThrow(/auditLog\.createMany/); } finally { await prisma.$executeRawUnsafe("DROP TRIGGER t0427_no_audit"); }
     invalidateSettingsCache();
     expect(await 读本人接收表()).toEqual({});
+    expect(await 批量改接收([a], "接收", false), "撤掉触发器同一次操作能成：刚才确是触发器拦的记录").toMatchObject({ ok: true, 改了: 1 });
   });
   it("from 记三项各自原值；周末、节假日原来不一样的，预览点名、记录写清", async () => {
     const a = await 建人("甲"), b = await 建人("乙");
@@ -172,11 +173,15 @@ describe("管理员关的，不说成本人自己关的", () => {
 });
 
 describe("新成员首登提示（E-1240 回 二.2）", () => {
-  it("批量改过的照弹；周末项关着不弹、再打开又弹；本人一存就不弹", async () => {
+  it("接收关着先不弹、待提示留着，批量打开后照弹（批量改不算本人动过）；周末项关着不弹、再打开又弹；本人一存就不弹", async () => {
     const a = await 建人("甲"), 弹 = () => { invalidateSettingsCache(); return 该弹接收提示(a); };
+    const 待 = async () => JSON.parse((await prisma.setting.findUnique({ where: { key: 接收提示key } }))!.value);
     await 记新成员待提示(a);
     await 批量写接收(管人(), [a], "接收", false, 接收现在());
-    expect(await 弹(), "批量改不算本人动过").toBe(true);
+    expect(await 弹(), "接收关着：说「已为你打开周末」对不上，先不弹").toBe(false);
+    expect(await 待(), "没弹就不能消掉待提示").toEqual({ [a]: true });
+    await 批量写接收(管人(), [a], "接收", true, 接收现在());
+    expect(await 弹(), "接收打开后再弹；批量改不算本人动过").toBe(true);
     await 批量写接收(管人(), [a], "周末假日接收", false, 接收现在());
     expect(await 弹(), "周末项关着").toBe(false);
     await 批量写接收(管人(), [a], "周末假日接收", true, 接收现在());
@@ -184,7 +189,19 @@ describe("新成员首登提示（E-1240 回 二.2）", () => {
     await 存本人接收(a, { 接收: true });
     expect(await 弹(), "本人存过").toBe(false);
     await 批量写接收(管人(), [a], "接收", false, 接收现在());
-    expect(await 弹(), "本人动过之后再批量改，仍算本人动过").toBe(false);
+    await 批量写接收(管人(), [a], "接收", true, 接收现在());
+    expect(await 弹(), "本人动过之后再批量关、批量开，仍算本人动过").toBe(false);
+  });
+  it("接收打开后弹过一次即消：再批量关、开也不再弹", async () => {
+    const a = await 建人("甲"), 弹 = () => { invalidateSettingsCache(); return 该弹接收提示(a); };
+    await 记新成员待提示(a);
+    await 批量写接收(管人(), [a], "接收", false, 接收现在());
+    await 批量写接收(管人(), [a], "接收", true, 接收现在());
+    expect(await 弹()).toBe(true);
+    await 消接收提示(a);
+    await 批量写接收(管人(), [a], "接收", false, 接收现在());
+    await 批量写接收(管人(), [a], "接收", true, 接收现在());
+    expect(await 弹()).toBe(false);
   });
   it("付费日历里本人存也算本人动过；没有标记的旧数据照旧算本人动过", async () => {
     const a = await 建人("甲"), b = await 建人("乙");
@@ -211,6 +228,52 @@ describe("预览：点之前那句", () => {
     await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天));
     await 写能力开关("receive-calendar", true); invalidateSettingsCache();
     expect(await 因们()).toEqual({ 甲: "「接收新线索」关着", 乙: "正在请假", 丙: expect.stringContaining("暂停") });
+  });
+  const 开日历 = async () => { await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天)); await 写能力开关("receive-calendar", true); invalidateSettingsCache(); };
+  it("打开接收新线索：周末项关着的点名休息日仍不分", async () => {
+    const a = await 建人("甲"), b = await 建人("乙"), c = await 建人("丙");
+    await 存本人接收(a, { 接收: false, 周末假日接收: false });
+    await 存停表设置(b, { 接收: false, 周末: true, 节假日: false });
+    await 存本人接收(c, { 接收: false });
+    const 看 = async () => { const r = await 预览批量改接收([a, b, c], "接收", true); expect(r).toMatchObject({ ok: true, 仍停: [] }); return (r as { 休息日仍不分: unknown }).休息日仍不分; };
+    const 甲 = { name: "甲", 因: "「周末、节假日也接收」关着" };
+    expect(await 看(), "停表关：只认合并那一格，乙的合并格是开的").toEqual([甲]);
+    await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天));
+    expect(await 看(), "停表开、日历没开：休息日不挡分配，不提示").toEqual([]);
+    await 写能力开关("receive-calendar", true); invalidateSettingsCache();
+    expect(await 看(), "都开：周末、节假日分开看").toEqual([甲, { name: "乙", 因: "「节假日也接收」关着" }]);
+    expect(await 预览批量改接收([a], "周末假日接收", true), "开的就是周末那一项，不用这一行").toMatchObject({ 休息日仍不分: [] });
+  });
+  it("关接收新线索造成某线休息日没人接（工作日还有人）：也提醒；周末、节假日分开", async () => {
+    const a = await 建人("甲"), b = await 建人("乙");
+    await 存本人接收(b, { 周末假日接收: false });
+    expect(await 预览批量改接收([a], "接收", false)).toMatchObject({ 没人接: ["内贸周末、节假日"] });
+    expect(await 预览批量改接收([a, b], "接收", false), "整条线都没人，只说这条线").toMatchObject({ 没人接: ["内贸"] });
+    await 设停表开关(true, new Date(接收现在().getTime() - 30 * 天));
+    expect(await 预览批量改接收([a], "接收", false), "停表开、日历没开：乙休息日照样接").toMatchObject({ 没人接: [] });
+    await 开日历();
+    await 存停表设置(b, { 周末: true });
+    expect(await 预览批量改接收([a], "接收", false)).toMatchObject({ 没人接: ["内贸节假日"] });
+  });
+  it("关接收新线索：休息日原来就没人接的不报", async () => {
+    const a = await 建人("甲"), b = await 建人("乙");
+    for (const x of [a, b]) await 存本人接收(x, { 周末假日接收: false });
+    expect(await 预览批量改接收([a], "接收", false)).toMatchObject({ 没人接: [] });
+    await 开日历();
+    await 存停表设置(a, { 节假日: true });
+    expect(await 预览批量改接收([a], "接收", false), "周末原来就没人，只报节假日").toMatchObject({ 没人接: ["内贸节假日"] });
+  });
+  it("没人接：今天请假的不算能接（只在停表和日历都开时）；请假只算到今天这类日子，不拿工作日的假去说周末", async () => {
+    const a = await 建人("甲"), b = await 建人("乙"), 工 = await 找日(false), 休 = await 找日(true);
+    for (const d of [工, 休]) await 加请假(b, 北京日(d), 北京日(d), 工);
+    const 看 = async (项: "接收" | "周末假日接收", 时刻: Date) => (await 预览批量接收(管, [a], 项, false, 时刻)).没人接;
+    expect(await 看("接收", 工), "停表关：请假不挡分配").toEqual([]);
+    await 开日历();
+    expect(await 看("接收", 工)).toEqual(["内贸"]);
+    expect(await 看("周末假日接收", 工), "今天是工作日，乙周末照接").toEqual([]);
+    expect((await 看("周末假日接收", 休)).length, "今天就是休息日，乙在请假").toBe(1);
+    await 存停表设置(b, { 请假: true });
+    expect(await 看("接收", 工), "开着「请假期间也接收」的照算能接").toEqual([]);
   });
   it("没人接：周末和节假日分开判", async () => {
     const a = await 建人("甲"), b = await 建人("乙");

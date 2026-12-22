@@ -161,7 +161,7 @@ describe("批量改接收设置", () => {
       try {
         await page.evaluate((长名) => {
           (window as unknown as { __act: (n: string) => unknown }).__act = (n) => n === "预览批量改接收"
-            ? { ok: true, 要改: ["销售甲", 长名], 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }], 没人接: ["内贸"], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false }
+            ? { ok: true, 要改: ["销售甲", 长名], 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }], 没人接: ["内贸"], 仍停: [], 休息日仍不分: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false }
             : n === "批量改接收" ? { ok: true, 改了: 2, 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }] } : { ok: true };
         }, 长名);
         await page.locator(".member-table thead input[type=checkbox]").check(); // 全选
@@ -198,7 +198,7 @@ describe("批量改接收设置", () => {
   }
   const 预览 = (page: Page, 补: object) => page.evaluate((补) => {
     (window as unknown as { __act: (n: string) => unknown }).__act = (n) => n === "预览批量改接收"
-      ? { ok: true, 要改: ["销售甲"], 跳过: [], 没人接: [], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false, ...补 } : { ok: true, 改了: 1, 跳过: [] };
+      ? { ok: true, 要改: ["销售甲"], 跳过: [], 没人接: [], 仍停: [], 休息日仍不分: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false, ...补 } : { ok: true, 改了: 1, 跳过: [] };
   }, 补);
   const 弹框话 = async (page: Page, 项: string) => {
     await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("input[type=checkbox]").check();
@@ -213,6 +213,17 @@ describe("批量改接收设置", () => {
       const t = await 弹框话(page, "打开「周末、节假日也接收」");
       for (const 句 of ["这次操作不收回手上已有的；计时跟着各人的接收设置走", "单独点亮、点灭的日子和请假照旧", "还停着", "销售甲（正在请假）", "销售甲 的周末和节假日原来设得不一样"]) expect(t).toContain(句);
       expect(t).not.toContain("计时照走");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("打开「接收新线索」：休息日仍不分单独一行，不并进「还停着」；日历开着但停表关着，不提点亮点灭和请假", async () => {
+    const { page, errors } = await 开();
+    try {
+      await 预览(page, { 停表: false, 日历: true, 休息日仍不分: [{ name: "销售甲", 因: "「周末、节假日也接收」关着" }] });
+      const t = await 弹框话(page, "打开「接收新线索」");
+      for (const 句 of ["新线索可以分给他们（下面「休息日仍不分」的只在工作日分）", "销售甲（「周末、节假日也接收」关着）"]) expect(t).toContain(句);
+      expect(t).not.toContain("还停着");
+      expect(t).not.toContain("点灭");
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
@@ -250,7 +261,7 @@ describe("批量改接收设置", () => {
   it("预览说一个都不用改：就地说原因，不弹框、不写", async () => {
     const { page, errors } = await 开();
     try {
-      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览批量改接收" ? { ok: true, 要改: [], 跳过: [{ name: "销售甲", 因: "本来就是开着的" }], 没人接: [], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false } : { ok: true }); });
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览批量改接收" ? { ok: true, 要改: [], 跳过: [{ name: "销售甲", 因: "本来就是开着的" }], 没人接: [], 仍停: [], 休息日仍不分: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false } : { ok: true }); });
       await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("input[type=checkbox]").check();
       await 选项(page, "member.batch.receive", "打开「周末、节假日也接收」");
       await page.locator('.set-note[data-tone="提醒"]').waitFor();

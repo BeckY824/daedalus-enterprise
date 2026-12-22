@@ -290,7 +290,7 @@
       "src/lib/enterprise/pool-say.ts": "90c92ba9efbb9892",
       "src/lib/enterprise/post-handover-core.ts": "cabf28af4f3ae070",
       "src/lib/enterprise/project-merge-guard.ts": "4a0916ede98b3b04",
-      "src/lib/enterprise/receive-self.ts": "4965ebd6d30b1ced",
+      "src/lib/enterprise/receive-self.ts": "c5f20b32ec7cab50",
       "src/lib/enterprise/recording-star.ts": "9cb00bbfb19e44f5",
       "src/lib/enterprise/repeat-inquiry-v1-board.ts": "0d9b4014cd3e850d",
       "src/lib/enterprise/repeat-inquiry.ts": "14afe4908a273b71",

@@ -176,7 +176,7 @@ export async function 本人不接收名单(现在: Date = 接收现在()): Prom
 /**
  * 新成员「周末、节假日也接收」首次登录提示（E-1240 12-12）：新建成员时记一格「待提示」（Setting enterprise.receive_notice，{ [userId]: true }），
  * 只有记过的人才弹，老成员没有这一格不弹；不比较任何日期。弹出时（客户端一挂上）就消掉，所以关掉、刷新、换设备都不再弹。
- * 本人已在设置里存过接收设置（表里有这一格、且不是只被管理员批量改过）= 自己动过，不弹；只被批量改过的照弹，但周末那一项被关着时不弹（话对不上）；不能当负责人的身份（只读管理员、没业务角色）不弹，格留着（以后能接收了再弹一次）。
+ * 本人已在设置里存过接收设置（表里有这一格、且不是只被管理员批量改过）= 自己动过，不弹；只被批量改过的照弹，但接收或周末那一项被关着时先不弹（话对不上）、待提示留着，等管理员都打开了再弹；不能当负责人的身份（只读管理员、没业务角色）不弹，格留着（以后能接收了再弹一次）。
  */
 export const 接收提示key = "enterprise.receive_notice";
 export { 接收提示话 } from "./receive-notice-text";
@@ -201,7 +201,8 @@ export async function 该弹接收提示(userId: string): Promise<boolean> {
   if (!(userId in (await 读提示表()))) return false;
   const 格 = (await 读本人接收表())[userId];
   if (格 === undefined) return true;
-  return 认表(格)[管理员改标记] === true && 认一人(格).周末假日接收; // 没标记 = 自己已在设置里动过（渲染里不写库，格留着无害）
+  const 设 = 认一人(格);
+  return 认表(格)[管理员改标记] === true && 设.接收 && 设.周末假日接收; // 没标记 = 自己已在设置里动过（渲染里不写库，格留着无害）
 }
 export async function 消接收提示(userId: string): Promise<void> {
   await 改提示表((表) => { if (!(userId in 表)) return false; delete 表[userId]; return true; });
