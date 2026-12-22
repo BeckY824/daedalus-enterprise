@@ -38,7 +38,7 @@ export default function DictCard({
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>{说明}</div>
       {项们.length === 0 && <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>还没有{叫法}</div>}
       {项们.map((r) => (
-        <div key={r.id} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
+        <div key={r.id} className="dict-row" style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, minWidth: 0 }}>
           {改名中?.id === r.id ? (
             <Space.Compact style={{ flex: "1 1 auto", minWidth: 0 }}>
               <Input data-set-id="project.dict_rename"
