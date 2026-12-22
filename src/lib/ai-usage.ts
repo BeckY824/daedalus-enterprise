@@ -28,9 +28,9 @@ export const AI_FEATURES = {
   // 2026-11-22 录音点评 PR5：转写好了 AI 整理主题和要点（自动的第一次、重新整理都记；不扣个人 AI 提问次数）
   coachSum: "录音点评整理",
   // T-0765：这三处人点了、模型成功后各记一条（失败、没调模型的不记），都只企业版有
-  prebrief: "会前简报",
-  reviewCard: "复盘卡",
-  why: "历史问为什么",
+  prebrief: "战前速览",
+  reviewCard: "AI 复盘",
+  why: "历史变更问「为什么？」",
 } as const;
 export type AiFeature = keyof typeof AI_FEATURES;
 /** 只企业版有、本月用过才列进设置页的 */
