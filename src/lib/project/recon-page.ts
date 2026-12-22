@@ -9,6 +9,7 @@ import { prisma } from "@/lib/prisma";
 import { beijingWallIso } from "@/lib/business-clock";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 导入拒, 格键, 比对核对表, 读核对表, type 格结果 } from "./recon-import";
 import { 开核对批次, 断了毫秒, 含确认不能撤话, type 开批选项 } from "./recon-batch";
 import { 数据页们, type 读到的表 } from "./recon-read";
@@ -122,13 +123,13 @@ export async function 列核对批次(me: 谁): Promise<批次行[]> {
   if (await 导入拒(me)) return [];
   const 管 = 是系统管理员(me, await 权限组织());
   const 查 = (status: string[], take: number) => prisma.entImportBatch.findMany({ // take-ok: 只列最近几批
-    where: { kind: "recon", status: { in: status }, ...(管 ? {} : { userId: me.id }) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take,
+    where: { kind: "recon", OR: status.map((x) => ({ status: x })), ...(管 ? {} : { userId: me.id }) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take,
     select: { id: true, userId: true, status: true, cursor: true, total: true, updated: true, failed: true, mapping: true, createdAt: true, finishedAt: true },
   });
   const 们 = [...(await 查(["applying", "reverting"], 20)), ...(await 查(["done", "reverted"], 5))];
   if (!们.length) return [];
-  const 有确认 = new Set((await prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 们.map((b) => b.id) }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } })).map((x) => x.batchId));
-  const 名 = new Map((await prisma.user.findMany({ where: { id: { in: 们.flatMap((b) => b.userId ?? []) } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
+  const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } }))).map((x) => x.batchId));
+  const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 现 = Date.now();
   return 们.map((b) => {
     const 刻 = beijingWallIso(b.createdAt);
