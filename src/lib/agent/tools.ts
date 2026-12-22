@@ -735,9 +735,9 @@ export const TOOLS: Tool[] = [
     async run(args, ctx) {
       if (args.scope !== undefined && args.scope !== "mine" && args.scope !== "team") return { summary: "范围不正确", data: { error: "scope只能是mine或team" } };
       const team = args.scope === "team";
-      const [page, 项目] = await Promise.all([loadWatchlistPage(dayjs(), team ? {} : { ownerId: ctx.userId }, 0, 12), 取AI项目下一步({ 我: await 读我(ctx.userId), now: new Date(), ...(team ? {} : { ownerId: ctx.userId }), 只逾期: true })]);
+      const [page, 项目] = await Promise.all([loadWatchlistPage(dayjs(), team ? { 看的人: ctx.userId } : { ownerId: ctx.userId }, 0, 12), 取AI项目下一步({ 我: await 读我(ctx.userId), now: new Date(), ...(team ? {} : { ownerId: ctx.userId }), 只逾期: true })]);
       return { summary: `${team ? "当前可见团队" : "我名下"}共 ${page.total} 位，显示 ${page.items.length} 位${项目.逾期数 ? `；另有 ${项目.逾期数} 个项目的下一步已逾期` : ""}`, data: {
-        范围: team ? "当前权限内团队" : "我名下", 总数: page.total, 显示: page.items.length, ...(项目.逾期数 ? { 项目下一步逾期: { 总数: 项目.逾期数, 最近逾期: 项目.逾期 } } : {}),
+        范围: team ? "当前权限内团队" : "我名下", 总数: page.total, 显示: page.items.length, ...(项目.逾期数 ? { 项目下一步逾期: { 总数: 项目.逾期数, 最近逾期: 项目.逾期 } } : {}), ...(team && (await 非别线公海客户条件(ctx.userId)) ? { 说明: "同事在别业务线公海客户上的计划不在内；这些客户里的沉睡客户只给客户名" } : {}),
         items: page.items.map((w) => ({ customerId: w.customerId, name: w.customerName, owner: w.ownerName, reason: w.reason })),
       } };
     },

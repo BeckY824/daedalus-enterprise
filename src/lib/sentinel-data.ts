@@ -17,6 +17,9 @@ import { statusLabel, type BusinessConfig } from "./business-config";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 别线公海只给名, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
+/** ownerId = 只看这个人名下的；不给 = 团队范围，这时要带 看的人（谁在问），别线公海客户才判得出来 */
+type 盯盘范围 = { ownerId?: string; 看的人?: string };
 /** 沉睡客户那一段的取法：全取回来交给 buildWatchlist 判（老路），或库里只取前几名 + 准确总数 */
 type 沉睡取法 = { 前几名: number } | null;
 
@@ -26,10 +29,12 @@ type 沉睡取法 = { 前几名: number } | null;
  *
  * 返回的 `items` 只保证前 `取法.前几名` 条和全量算法一样（老路时是全部）；`total` 总是准确的总数
  */
-async function allWatchlist(now = dayjs(), 范围: { ownerId?: string } = {}, 取法: 沉睡取法 = null): Promise<{ items: WatchItem[]; total: number }> {
+async function allWatchlist(now = dayjs(), 范围: 盯盘范围 = {}, 取法: 沉睡取法 = null): Promise<{ items: WatchItem[]; total: number }> {
   const 谁的 = 范围.ownerId;
   // E-1218：项目组员（不是客户负责人 / 项目负责人）问「团队」逾期时，别人在他那位客户上建的计划不给（只给自己的）；给了 ownerId 的本来只看自己
-  const 收窄 = 谁的 ? null : await 组员只看自己条件(defaultClient);
+  // 公海按业务线开着：同事在别线公海客户上的计划也不给（同计划页 plan-scope.ts）
+  const 收窄们 = 谁的 ? [] : [await 组员只看自己条件(defaultClient), 范围.看的人 ? await 非别线事项条件(范围.看的人) : null].filter((x) => x !== null);
+  const 收窄 = 收窄们.length ? { AND: 收窄们 } : null;
   /*
     沉睡客户先在库里粗筛一道（2026-10-24 企业版压测：10 万客户全取回来再算天数要一秒多）。
     只筛掉「肯定不到 STALE_DAYS 天」的：最近那一刻离现在不到 12 个 24 小时，
@@ -215,13 +220,16 @@ async function 沉睡前几名(a: { 谁的?: string; now: Dayjs; 边界: number[
  * `不限定`（调用方按 lib/team-scope 的 限定的我 判，null 才是不限定）时沉睡客户走库里取前几名：
  * 裸 SQL 不过 team-scope 那层 where，限定的业务员照旧全取回来判
  */
-export async function loadWatchlistPage(now = dayjs(), 范围: { ownerId?: string } = {}, offset = 0, limit = 8) {
+export async function loadWatchlistPage(now = dayjs(), 范围: 盯盘范围 = {}, offset = 0, limit = 8) {
   const size = Number.isSafeInteger(limit) ? Math.min(100, Math.max(1, limit)) : 8;
   const requested = Number.isSafeInteger(offset) ? Math.max(0, offset) : 0;
   const 不限定 = !(await 限定的我(defaultClient));
   const { items: all, total } = await allWatchlist(now, 范围, 不限定 ? { 前几名: requested + size } : null);
   const start = Math.min(requested, Math.max(0, Math.floor((total - 1) / size) * size));
-  return { items: all.slice(start, start + size), total, offset: start };
+  const 页 = all.slice(start, start + size);
+  // 团队范围的沉睡行：别线公海客户只给客户名，状态和天数不给（计划那类已在取数时收窄，留下的是自己名下的）
+  const 别线 = 范围.看的人 && !范围.ownerId ? await 别线公海只给名(范围.看的人, 页.filter((x) => x.kind === "sleeping").map((x) => x.customerId)) : new Set<string>();
+  return { items: 页.map((x) => (x.kind === "sleeping" && 别线.has(x.customerId) ? { ...x, reason: "别业务线的公海客户，只给客户名" } : x)), total, offset: start };
 }
 
 /** 测试用 */

@@ -38,7 +38,7 @@ import { 能看公海小标 } from "./permissions";
 import { 创建人算市场成员 } from "./creator-market";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的, 公海操作限线 } from "./pool-line-guard";
-import { 别线公海客户们 } from "./pool-line-view";
+import { 别线公海客户们, 非别线公海客户条件 } from "./pool-line-view";
 import { 权限组织 } from "./org";
 import { 原负责人回避, 回避豁免, 一批id数 } from "@/lib/project/pool-owner";
 import type { Prisma } from "@/generated/prisma";
@@ -171,7 +171,9 @@ type 全取 = { 客户的项目: boolean; 客户可见: boolean;
   /** 带「导入后未沟通即放回」小标（E-604 三）：只有能看小标的人才取（读公海页 选.看小标）；不取就一行都不带 */
   小标?: boolean;
   /** 渠道名单（11-11）：只取挂着这些公海项目的客户 / 这些公海项目（名单的条件，见 读公海页），名单之外的公海行一行不取 */
-  只要?: Prisma.ProjectWhereInput };
+  只要?: Prisma.ProjectWhereInput;
+  /** 只要 换到客户上的写法（公海名单客户条件），和 只要 一起给 */
+  只要客户?: Prisma.CustomerWhereInput };
 
 const 客户要的 = { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true, lastFollowAt: true, createdAt: true, poolInvalidAt: true, poolReturns: true, channelId: true } satisfies Prisma.CustomerSelect;
 type 客户片 = Prisma.CustomerGetPayload<{ select: typeof 客户要的 }>;
@@ -300,13 +302,13 @@ async function 读公海骨架(me: { id: string; name: string; role?: string }, 
   const [查到客户, 池们, 项目们, 规则] = await Promise.all([
     // 带限定的客户端：公海里的客户人人看得到（限定层说了算，这里不另写）
     全取.不取客户 ? [] : prisma.customer.findMany({
-      where: { pool: { isNot: null }, ...(全取.只要 ? { projects: { some: 全取.只要 } } : {}) },
+      where: { pool: { isNot: null }, ...全取.只要客户 },
       orderBy: { pool: { at: "desc" } },
       select: 客户要的,
     }),
     // 进公海那一行单独取、不用 select 关联带（11-10）：关联加载是 客户 id IN (上面所有行)，一千多位时比取行本身还慢。
     // 同一个带限定的客户端、同样按入池时间新的在前取，就是上面那些客户的；对不上的（两句之间刚进公海的）下面按 id 补
-    全取.不取客户 ? [] : prisma.customerPool.findMany({ ...(全取.只要 ? { where: { customer: { projects: { some: 全取.只要 } } } } : {}), orderBy: { at: "desc" }, select: 池要的 }),
+    全取.不取客户 ? [] : prisma.customerPool.findMany({ ...(全取.只要客户 ? { where: { customer: 全取.只要客户 } } : {}), orderBy: { at: "desc" }, select: 池要的 }),
     // 项目公海里、客户不在客户公海的：客户在客户公海的那些已经算在客户行里（领客户即领项目）
     // 候选先在 Project_hide_cover_idx 上圈出来（项目公海里的项目只有几个到几百个，圈候选 ~30 ms，缓存 3 秒、写过库作废）；
     // 圈出的不多（≤ 一批id数）就点名取（带限定的 where 一句不少，只是不再让 SQLite 顺 deletedAt 索引扫 8.4 万个项目连三次客户 / 公海，~125 ms）；多了照旧整句
@@ -532,12 +534,10 @@ async function 读公海页内(me: 身, sp0: 公海筛选, page: number, pageSiz
   const 名单条件 = 候选 ? await 公海名单条件(me, 候选) : null;
   // 没名单（公海页平常的样子）：客户行在库里筛、数、分页（11-14），见 读公海页_库里分页
   if (!名单条件) return 读公海页_库里分页(me, sp, page, pageSize, 选);
-  const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件, 小标: !!选.看小标 });
-  const 全部行0 = await 按名单展开(骨, 名单条件);
-  // 公海按业务线（1212A-64）：渠道名单本身就是筛选，别线行整个不出；本线数照旧、别线数写 0
+  const 骨 = await 读公海骨架(me, { 客户的项目: true, 客户可见: true, 只要: 名单条件, 只要客户: await 公海名单客户条件(me, 候选!), 小标: !!选.看小标 });
+  // 公海按业务线（1212A-64）：渠道名单本身就是筛选，别线行整个不出（公海名单条件 里已排掉，和渠道页 M 同一句）；本线数照旧、别线数写 0
+  const 全部行 = await 按名单展开(骨, 名单条件);
   const 切 = await 别线切分of(me);
-  const 别ids = 切 ? await 别线行ids(me, 全部行0) : new Set<string>();
-  const 全部行 = 切 ? 全部行0.filter((r) => !别ids.has(r.id)) : 全部行0;
   // 名单按项目一条一行（和渠道页对数），客户池不并
   const { 行, 快捷数, 属性数 } = 筛排(全部行, sp, { 按项目: true });
   const 页数 = Math.max(1, Math.ceil(行.length / pageSize));
@@ -848,6 +848,15 @@ async function 有公海客户(排掉: readonly string[]): Promise<boolean> {
     ...(排掉.length ? [JSON.stringify(排掉)] : []),
   );
   return rows.length > 0;
+}
+
+/**
+ * 「名下有名单里的项目」的公海客户（骨架客户行用，客户已在公海）= { projects: { some: 公海名单条件 } }：客户在公海时按线只看客户，
+ * 所以按线条件提到客户上判一次，不放进项目子查询里逐个项目连客户再判（T-0752：同一批 id，库内耗时约减半）
+ */
+async function 公海名单客户条件(me: { id: string; role?: string }, 候选: Prisma.ProjectWhereInput): Promise<Prisma.CustomerWhereInput> {
+  const [底, 非别] = await Promise.all([公海名单条件(me, 候选, true), 非别线公海客户条件(me)]);
+  return { projects: { some: 底 }, ...(非别 ? { AND: [非别] } : {}) };
 }
 
 /**
