@@ -280,7 +280,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
   const 收尾 = async (): Promise<string | null> => {
     if (变了.onlySee) {
       const r2 = await 设只看某人(行.id, 草.onlySee);
-      if (!r2.ok) return `其余已保存；「只看某人」没存上：${r2.error}`;
+      if (!r2.ok) return 几项 > 1 ? `其余已保存；「只看某人」没存上：${r2.error}` : `「只看某人」没${草.onlySee ? "存上" : "取消成"}：${r2.error}`;
     }
     return null;
   };

@@ -109,6 +109,21 @@ describe("成员抽屉", () => {
     } finally { await page.close(); }
   });
 
+  it("T-0720 停用成员取消没成：只说这一项没取消成，不说「其余已保存」", async () => {
+    const { page } = await 开页(browser, bundle, { 宽: 732, 停用设着: true }, 1366);
+    try {
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "设只看某人" ? { ok: false, error: "稍后再试" } : { ok: true }); });
+      await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
+      const 格 = page.getByTestId("member-drawer").locator('[data-set-id="org.member.only_see"]').first();
+      await 格.hover();
+      await 格.locator(".ant-select-clear").click();
+      await page.locator('[data-set-id="member.drawer.save"]').click();
+      const 话 = await page.getByTestId("member-drawer-err").innerText();
+      expect(话).toContain("「只看某人」没取消成：稍后再试");
+      expect(话).not.toContain("其余已保存");
+    } finally { await page.close(); }
+  });
+
   it("T-0720 本人已停用、没设过只看某人：抽屉里没有这一格", async () => {
     const { page, errors } = await 开();
     try {

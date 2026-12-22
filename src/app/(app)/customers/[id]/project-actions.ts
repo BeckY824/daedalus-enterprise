@@ -38,6 +38,7 @@ import { 规整项目, 规整沟通, 项目来源默认, type 向导项目, type
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
 import { 企业版字典, 节点序号 } from "@/lib/project/nodes";
 import { 有效线索节点, 建档不能过线索验证, 记沟通标记 } from "@/lib/project/stage-gates";
+import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
@@ -385,13 +386,13 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     if (待.待) {
       // 首条沟通的截图 / 附件：待确认期间也签票（凭票认首条沟通 认得这条藏着的沟通），建的人当场传上去；同意后跟着首条沟通一起出现
       const 待票 = 输入.要传附件 === true ? { followUpId, 票: await 签首条附件票(me.id, followUpId) } : null;
-      return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于 }), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
+      return { ok: true, projectId, 提示: await 申请收尾(me, { projectId, 项目名: 项目.name, customerId, 客户负责人: 待.客户负责人, 申请于: 待.申请于, 下一步: 跟进 }), 待确认: true, ...(待票 ? { 附件票: 待票 } : {}) };
     }
 
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,
       summary: `客户页新建项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同首条沟通`,
-      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
+      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}), ...带出下一步(projectId, 跟进) },
     });
     // 转走了：这位客户我可能已经看不到了，放开范围，不然推进被拦、静默跳过（同 建档向导）
     if (留下) await 看全部(() => 客户存了推项目(me, customerId, { 新建的: projectId }));
