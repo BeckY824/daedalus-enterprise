@@ -30,7 +30,9 @@
  *   - 日志在提交之前落盘（写临时文件、fsync、改名），写不进就回滚。怎么看这一批到底写没写：
  *       有 committed 行 = 库已改；有 rolled-back 行 = 库没改；只到 prepare 行（进程在提交前后被杀）= 看库里有没有 entityId = 批次 的 AuditLog（和数据同一个事务）：有 = 已改，没有 = 没改
  *   - 撤销（--undo <日志>）：已回滚的、没提交的批次不认；只清日志里「mark」的那些行，且现在的值还是当时写下的才清（被人撤销过又重标的不动、报出来）；同样先备份、一个事务、核实数、提交前落盘。
- *     撤完报出已在订单、有底价、还没固定的项目 id（脚本不补固定，系统也不会自动补）
+ *     一份日志里有几个批次（写、撤、再写）的停下，按批次拆开再撤。
+ *     撤完报出已在订单、还没固定的项目 id：有底价的分「期间补的 / 写之前就有的 / 旧日志没记、无法判断」；没底价的另列（开着「每人选结算口径」、负责人按结算金额口径的不需要底价，
+ *     界面上撤销会当场补固定）。脚本只报不补，系统也不会自动补
  * 不认识的参数、缺值、多出来的路径一律退出码 2，库都不打开。
  * 日志和提示只写项目 id、时刻、数目，不写客户名、项目名、号码。
  */
@@ -203,9 +205,10 @@ if (撤日志 != null) {
   // 旧日志没有 prepare 行，照旧认
   const 标过 = 日志们.filter((x) => x.操作 === "mark" && !回滚的.has(x.批次) && !没提交的.includes(x.批次));
   if (!标过.length) 停(有标的.length ? "日志里的批次都已回滚或没提交，没什么可撤" : "日志里没有 mark 行，没什么可撤");
-  if (new Set(标过.map((x) => x.id)).size !== 标过.length) 停("日志里同一个项目有多条 mark，日志不对");
+  // 先看批次：同一份日志写、撤、再写，同一个项目会有两条 mark，那是两个批次，不是日志坏了
   const 日志批次 = new Set(标过.map((x) => x.批次));
-  if (日志批次.size !== 1) 停("日志里有多个批次，一次只撤一个批次，请只留一个批次的日志");
+  if (日志批次.size !== 1) 停(`日志里有 ${日志批次.size} 个批次（${[...日志批次].join("、")}），一次只撤一个：请按批次拆，把要撤的那个批次的行单独存成一份日志，再拿它 --undo`);
+  if (new Set(标过.map((x) => x.id)).size !== 标过.length) 停("同一个批次里同一个项目有多条 mark，日志不对");
   // 撤过的日志再撤：现在的值都不是当时写下的，下面逐行都会跳过
   备份();
   // 每行按自己写下的那一列清（旧日志没有「列」= 线下结清那一列）
@@ -216,7 +219,7 @@ if (撤日志 != null) {
   const 总数前 = 项目总数();
   let 清 = 0;
   const 跳: string[] = [];
-  const 期间补: string[] = [], 原就有: string[] = [];
+  const 期间补: string[] = [], 原就有: string[] = [], 判不了: string[] = [], 没底价: string[] = [];
   db.exec("BEGIN IMMEDIATE");
   try {
     for (const x of 标过) {
@@ -229,10 +232,15 @@ if (撤日志 != null) {
       清 += 1;
       清数[列] += 1;
       记行({ 操作: "undo", id: x.id, 列, 旧: x.新, 新: null });
-      // 和界面上撤销时的补固定同一个前提：已在订单、有底价、没固定；异常状态、另一种标记还在的本来就不固定
-      const 待补 = 数(`SELECT count(*) n FROM Project p JOIN EntCommission c ON c.projectId = p.id WHERE p.id = ? AND p.phase = '订单' AND COALESCE(p.result, '') <> '异常状态'
-        AND p.commissionOfflineSettledAt IS NULL AND p.commissionOfflinePendingAt IS NULL AND c.basePrice IS NOT NULL AND c.fixedAt IS NULL`, x.id) > 0;
-      if (待补) { (x.写时有底价 ? 原就有 : 期间补).push(x.id); 记行({ 操作: "need-fix", id: x.id, 写时有底价: x.写时有底价 ?? null }); }
+      // 和界面上撤销时的补固定同一个前提：已在订单、没固定；异常状态、另一种标记还在的本来就不固定。
+      // 没底价的（含没有提成行的）也报：结算金额口径不需要底价（commission-db.ts 固定实际提成），脚本不读口径设置，另列一行让人核
+      const 待补 = 一(`SELECT c.basePrice 底价 FROM Project p LEFT JOIN EntCommission c ON c.projectId = p.id WHERE p.id = ? AND p.phase = '订单' AND COALESCE(p.result, '') <> '异常状态'
+        AND p.commissionOfflineSettledAt IS NULL AND p.commissionOfflinePendingAt IS NULL AND c.fixedAt IS NULL`, x.id);
+      if (待补) {
+        const 有底价 = 待补.底价 != null;
+        (!有底价 ? 没底价 : x.写时有底价 == null ? 判不了 : x.写时有底价 ? 原就有 : 期间补).push(x.id);
+        记行({ 操作: 有底价 ? "need-fix" : "maybe-need-fix", id: x.id, 现在有底价: 有底价, 写时有底价: x.写时有底价 ?? null });
+      }
     }
     for (const c of 用到的列) if (已标总数(c) !== 写前总[c] - 清数[c]) throw new Error(`核实数不对：撤后「${c}」已标总数 ${已标总数(c)}，应为 ${写前总[c] - 清数[c]}`);
     if (项目总数() !== 总数前) throw new Error("Project 总行数变了");
@@ -244,8 +252,10 @@ if (撤日志 != null) {
   说(`撤销完成：清掉 ${清} 个，跳过 ${跳.length} 个${跳.length ? `（${跳.join("、")}）` : ""}`);
   if (期间补.length) 说(`标记期间补了底价、需要补固定的 ${期间补.length} 个：${期间补.join("、")}`);
   if (原就有.length) 说(`写标记之前就有底价、还没固定的 ${原就有.length} 个：${原就有.join("、")}`);
-  if (期间补.length + 原就有.length) 说("以上脚本不补固定，系统也不会自动补；能不能固定还要看比例、币种和结算确认");
-  提交后补([{ 操作: "summary", 清, 跳过: 跳.length, 需补固定: 期间补.length, 原就有底价: 原就有.length }]);
+  if (判不了.length) 说(`有底价、还没固定，但旧日志没记当时有没有底价，无法判断是不是期间补的 ${判不了.length} 个：${判不了.join("、")}`);
+  if (没底价.length) 说(`没有底价、还没固定的 ${没底价.length} 个（开着「每人选结算口径」、负责人按结算金额口径的不需要底价，可能要补）：${没底价.join("、")}`);
+  if (期间补.length + 原就有.length + 判不了.length + 没底价.length) 说("以上脚本不补固定，系统也不会自动补；能不能固定还要看比例、币种和结算确认");
+  提交后补([{ 操作: "summary", 清, 跳过: 跳.length, 需补固定: 期间补.length, 原就有底价: 原就有.length, 无法判断: 判不了.length, 没底价可能要补: 没底价.length }]);
   process.exit(0);
 }
 
@@ -334,7 +344,7 @@ const 指纹 = 算指纹(计划);
 报(计);
 for (const x of Object.values(计).flat().filter((x) => x.状态 !== "将标")) 记行({ 操作: "skip", id: x.id, 原因: x.状态, 结局: x.结局, 已固定: x.固定 });
 if (计.不存在.length) 停(`名单里有 ${计.不存在.length} 个 id 库里找不到，整批不写`);
-if (计.结局不收.length) 停(`线下结清只收已交付结清和异常状态的，名单里有 ${计.结局不收.length} 个不是（${组成(计.结局不收)}），整批不写；在推的要打待判定用 --mode pending`);
+if (计.结局不收.length) 停(`线下结清只收已交付结清和异常状态的，名单里有 ${计.结局不收.length} 个不是（${组成(计.结局不收)}），整批不写；丢单、流失、在推的从名单删掉再空跑（在推的要打待判定另用 --mode pending）`);
 
 if (空跑) {
   for (const x of 计.将标) 记行({ 操作: "dry-mark", id: x.id, 列: 写的列, 结局: x.结局, 已固定: x.固定 });

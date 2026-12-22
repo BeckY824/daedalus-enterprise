@@ -30,6 +30,8 @@ beforeAll(async () => {
   writeFileSync(钩, `const { DatabaseSync } = require("node:sqlite");
 const 原 = DatabaseSync.prototype.exec, 时 = process.env.提交时;
 DatabaseSync.prototype.exec = function (s) {
+  // 备份之后、加锁之前：另开一个连接把库改掉
+  if (s === "BEGIN IMMEDIATE" && process.env.加锁前改库) { const d = new DatabaseSync(process.env.要改的库); 原.call(d, process.env.加锁前改库); d.close(); }
   if (s !== "COMMIT" || !时) return 原.call(this, s);
   if (时 === "提交前被杀") process.kill(process.pid, "SIGKILL");
   if (时 === "提交报错") throw new Error("假的提交失败");
@@ -308,6 +310,25 @@ describe("对账：空跑的指纹和写入时的库对不上就停", () => {
   });
 });
 
+describe("备份之后、加锁之前库被改", () => {
+  it("同数换人（s1 被固定、s3 解了固定）：加锁后再核指纹，整批回滚、一行不写", () => {
+    改库("INSERT INTO EntCommission VALUES ('s3', 5, 888)");
+    const 前 = 全();
+    const r = 写(["s1", "s2", "s3"], 2, [], {
+      NODE_OPTIONS: `--require ${钩}`, 要改的库: 库,
+      加锁前改库: "INSERT INTO EntCommission VALUES ('s1', 5, 999); UPDATE EntCommission SET fixedAt = NULL WHERE projectId = 's3'",
+    });
+    expect(r.status, r.stdout + r.stderr).toBe(1);
+    expect(r.stdout).toContain("整批回滚，库没动：备份到加锁之间库变了");
+    expect(readdirSync(备份)).toHaveLength(1);
+    expect(全()).toEqual(前);
+    expect(审计()).toEqual([]);
+    const 操作 = 日志行().map((x) => x.操作);
+    expect(操作).toContain("rolled-back");
+    expect(操作).not.toContain("mark");
+  });
+});
+
 describe("线下结清只收交付结清 / 异常状态", () => {
   it("名单里有在推、丢单：整批停、退出码 1、库不变，报出 id；空跑也停、不给指纹", () => {
     写名单(["p1", "p7", "s1"]);
@@ -321,6 +342,7 @@ describe("线下结清只收交付结清 / 异常状态", () => {
     const w = 直接写(纹, ["--mode", "offline"]);
     expect(w.status, w.stdout + w.stderr).toBe(1);
     expect(w.stdout).toContain("p1、p7");
+    expect(w.stdout).toContain("丢单、流失、在推的从名单删掉再空跑");
     const d = 空跑(["p1", "p7", "s1"]);
     expect(d.status).toBe(1);
     expect(指纹of(d)).toBeUndefined();
@@ -437,7 +459,7 @@ describe("日志在提交前落盘", () => {
 });
 
 describe("撤销后报出要补固定的项目", () => {
-  it("期间补了底价、没固定的订单报出 id；写之前就有底价的另列；异常状态 / 不在订单阶段 / 没底价的不报", () => {
+  it("期间补了底价、没固定的订单报出 id；写之前就有底价的另列；异常状态 / 不在订单阶段 / 没底价的不进这两列", () => {
     改库(`INSERT INTO Project (id, name, updatedAt, phase, result) VALUES ('t1','子',1,'商机','交付结清'),('t2','丑',1,'订单','交付结清');
       INSERT INTO EntCommission VALUES ('s3', 5, NULL)`);
     expect(写(["s1", "s2", "s3", "t1", "t2"]).status).toBe(0);
@@ -446,6 +468,53 @@ describe("撤销后报出要补固定的项目", () => {
     expect(u.status, u.stdout + u.stderr).toBe(0);
     expect(u.stdout).toMatch(/标记期间补了底价、需要补固定的 1 个：s1$/m);
     expect(u.stdout).toMatch(/写标记之前就有底价、还没固定的 1 个：s3$/m);
+  });
+
+  it("在订单、没固定、没底价的另列一行（按结算金额口径可能要补）：有提成行没底价、没有提成行都算；异常状态 / 商机阶段 / 已固定 / 有底价的不进", () => {
+    改库("INSERT INTO Project (id, name, updatedAt, phase, result) VALUES ('t1','子',1,'商机','交付结清'),('t2','丑',1,'订单','交付结清'),('t3','寅',1,'订单','交付结清')");
+    expect(写(["s1", "s2", "s3", "t1", "t2", "t3"]).status).toBe(0);
+    改库("INSERT INTO EntCommission VALUES ('s1', 5, NULL), ('t2', NULL, NULL), ('t3', NULL, 888)");
+    const u = 撤(日志);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toMatch(/需要补固定的 1 个：s1$/m);
+    expect(u.stdout).toMatch(/没有底价、还没固定的 2 个（.*结算金额口径.*可能要补）：s3、t2$/m);
+    expect(u.stdout).toContain("以上脚本不补固定");
+    // 只报不补
+    const d = 只读(库);
+    expect(d.prepare("SELECT projectId, basePrice, fixedAt FROM EntCommission WHERE projectId IN ('s1','s3','t2') ORDER BY projectId").all().map((x) => ({ ...x })))
+      .toEqual([{ projectId: "s1", basePrice: 5, fixedAt: null }, { projectId: "t2", basePrice: null, fixedAt: null }]);
+    d.close();
+  });
+
+  it("旧日志没记当时有没有底价：写「无法判断」，不说成期间补的", () => {
+    expect(写(["s1"]).status).toBe(0);
+    改库("INSERT INTO EntCommission VALUES ('s1', 5, NULL)");
+    writeFileSync(日志, 日志行().map(({ 写时有底价: _, ...x }) => JSON.stringify(x)).join("\n") + "\n");
+    const u = 撤(日志);
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toMatch(/无法判断.*1 个：s1$/m);
+    expect(u.stdout).not.toContain("期间补了底价、需要补固定");
+  });
+});
+
+describe("同一份日志写、撤、再写", () => {
+  it("撤销停下，报出批次、提示按批次拆；照提示拆出后一批就能撤", () => {
+    const 前 = 全();
+    expect(写(["s1"]).status).toBe(0);
+    expect(撤(日志).status).toBe(0);
+    expect(写(["s1"]).status).toBe(0);
+    const 批们 = [...new Set(日志行().map((x) => String(x.批次)))];
+    expect(批们).toHaveLength(2);
+    const u = 撤(日志);
+    expect(u.status).toBe(1);
+    expect(u.stdout).toContain("按批次拆");
+    for (const b of 批们) expect(u.stdout).toContain(b);
+    expect(u.stdout).not.toContain("日志不对");
+    expect(标的()).toEqual(["p3", "s1"]);
+    const 拆 = `${日志}.拆`;
+    writeFileSync(拆, 日志行().filter((x) => x.批次 === 批们[1]).map((x) => JSON.stringify(x)).join("\n") + "\n");
+    expect(撤(拆).status).toBe(0);
+    expect(全()).toEqual(前);
   });
 });
 
