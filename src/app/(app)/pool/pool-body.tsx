@@ -6,6 +6,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能管公海, 能恢复, 能领公海, 能看公海小标 } from "@/lib/enterprise/permissions";
 import { 退回记录范围 } from "@/lib/enterprise/release-cap";
 import { 读公海页先出行 } from "@/lib/enterprise/unified-pool-db";
+import { 计公海时, 公海段, 记公海标 } from "@/lib/enterprise/pool-timing";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 公海分配候选 } from "@/lib/owners";
 import { 取同线可选人 } from "../customers/pick-actions";
@@ -23,8 +24,12 @@ import { 读公海页筛, 公海计数键, 按名单 as 按名单of, type 公海
  * 企业版统一公海（2026-10-29，P7）：客户公海 + 项目公海一页看，按「公海属性」分开（11-11 起四池：线索池 / 商机池 / 订单池 / 客户池）。
  * 只在企业版、项目模式开着时有，别的版本 404（侧栏也没有入口）。规矩见 lib/enterprise/unified-pool.ts
  */
-/** 公海页取数 + 拼页（从 page.tsx 拆出，脚本量速度和页面共用同一份；page.tsx 只管登录与版本判断） */
-export async function 公海页主体(me: Awaited<ReturnType<typeof requireUser>>, sp: 公海页地址) {
+/** 公海页取数 + 拼页（从 page.tsx 拆出，脚本量速度和页面共用同一份；page.tsx 只管登录与版本判断）。计公海时：开关开着才记分段毫秒，见 pool-timing.ts */
+export function 公海页主体(me: Awaited<ReturnType<typeof requireUser>>, sp: 公海页地址) {
+  return 计公海时(() => 取数拼页(me, sp));
+}
+
+async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公海页地址) {
   const 正整数 = (raw: string | undefined, fallback: number) => {
     const n = Number.parseInt(raw ?? "", 10);
     return Number.isFinite(n) && n > 0 ? n : fallback;
@@ -32,15 +37,16 @@ export async function 公海页主体(me: Awaited<ReturnType<typeof requireUser>
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   const 筛 = 读公海页筛(sp);
   const 按名单 = 按名单of(筛);
-  const 权限org = await 权限组织();
+  const 权限org = await 公海段("权限组织", 权限组织);
   const 能分配 = 能管公海(me, 权限org);
+  记公海标("能分配", 能分配);
   // 「导入后未沟通即放回」小标和筛选只给销售管理、总管理、系统管理员（E-604 三）；销售看不到，带 poolTag 也不生效（读公海页再判一遍）
   const 能看小标 = 能看公海小标(me, 权限org);
   // 组织规则在设置缓存里读：客户三态关着时「号码不全」的标签、筛选都不出（P-界面-19 ⑦），地址栏带了也当没筛
   const 规则P = 生效组织规则();
   const dP = 规则P.then((r) => 读公海页先出行(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag, 显示历史导入: 筛.hist, 跟进档: 筛.follow, 跟进起: 筛.followFrom, 跟进止: 筛.followTo }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch, ss: 筛.ss } : undefined, { 数号码不全: r.三态.开, 看小标: 能看小标 }));
   // 分配选人框（P-界面-43）和读公海页并行跑（1214A-06：原来排在行之后、四步依次等）：它们只要「分配给谁」和组织规则，不依赖这一页的行
-  const 候选P = Promise.all([
+  const 候选P = 公海段("分配候选", () => Promise.all([
     // 分配给谁：老板、主管才用得上；只列能当负责人的，不限业务线（P-转-08）
     能分配 ? 公海分配候选(me, { 置灰: true }) : Promise.resolve([]),
     规则P,
@@ -59,15 +65,15 @@ export async function 公海页主体(me: Awaited<ReturnType<typeof requireUser>
       return [u.id, { 组: 部?.name || "", 组序: 部?.sort ?? 0, 持有: 限 === null ? null : (候选持有[u.id] ?? 0), 上限: 限, 超: 限 !== null && (候选持有[u.id] ?? 0) > 限 ? { 个: (候选持有[u.id] ?? 0) - 限, 提示: 最近标记.get(u.id) ?? `持有 ${候选持有[u.id] ?? 0} 个，上限 ${限} 个` } : undefined }];
     }));
     return { users, 候选信息 };
-  });
+  }));
   const [d, { users, 候选信息 }, 规则, 有, 渠道筛选项, 无效原因选项] = await Promise.all([
     dP,
     候选P,
     规则P,
-    持有数(prisma, me.id),
-    渠道筛选选项(),
+    公海段("持有数", () => 持有数(prisma, me.id)),
+    公海段("渠道选项", 渠道筛选选项),
     // 标无效时选的原因（P-界面-42）：字典「无效原因」启用的那几项；不能标的不查
-    能分配 ? 可选项("invalid") : Promise.resolve([] as string[]),
+    能分配 ? 公海段("无效原因", () => 可选项("invalid")) : Promise.resolve([] as string[]),
   ]);
   // 客户池并成一行的（11-11）：按里面每个项目认
   const 平 = d.行.flatMap((r) => r.子 ?? [r]);
@@ -77,11 +83,11 @@ export async function 公海页主体(me: Awaited<ReturnType<typeof requireUser>
   // 公海不按线分，谁都看得到别线的行：销管、条线总管理对别线的行不摆分配、标无效、恢复（P-公海-07，服务端各入口另拦）
   // 别线的判定和项目链接互不依赖，一起等（1214A-06）
   const [别, 链] = await Promise.all([
-    能分配 || 能恢复(me, 权限org)
+    公海段("别线", () => 能分配 || 能恢复(me, 权限org)
       ? 公海别线的(prisma, me, 权限org, { 客户: 平算.filter((r) => r.种 === "客户").map((r) => r.customerId), 项目: 平算.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])) })
-      : Promise.resolve({ 客户: [], 项目: [] }),
+      : Promise.resolve({ 客户: [], 项目: [] })),
     // 项目行直接链到项目页会跳去的地址（跳转优化 PR-A：不经过 /projects/<id> 的重定向那段空白；公海里的项目照样过原负责人回避）
-    项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : []))),
+    公海段("项目链接", () => 项目链接们(me, 平.flatMap((r) => (r.种 === "项目" && r.projectId ? [r.projectId] : [])))),
   ]);
   // 按行 id 给（渠道名单里客户行按项目拆成几行，id 是 c:客户:项目；客户池并出来的那行 k:客户，里面全是别线的才算）
   const 别客户 = new Set(别.客户.map((x) => x.id));
