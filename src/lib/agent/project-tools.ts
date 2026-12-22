@@ -126,9 +126,9 @@ async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: strin
   const 序 = `${kind}-${ctx.proposals.length}-${str(args.targetId) || "pick"}`;
   const r = buildProposal(序, kind, 客户, args, ctx.b);
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
-  记.add(键);
-  出过.set(ctx.proposals, 记);
-  const 这张 = 现值 ? { ...r.proposal, 现值 } : r.proposal; ctx.proposals.push(这张); Object.assign(这张, await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])]));
+  const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])]); // 先签好再摆卡：签名查库出错时不留半张
+  记.add(键); 出过.set(ctx.proposals, 记);
+  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...签 });
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*

@@ -375,6 +375,14 @@ describe("拒绝时说准原因（T-0821）", () => {
     }
     expect(await 条数()).toBe(前);
   });
+  it("项目进了公海、原负责人看不到：说不归你负责了，没有写入", async () => {
+    const c = await 出项目卡(我), 前 = await 条数();
+    await 动项({ pooledAt: 此刻, poolPrevOwnerId: 我 }, async () => {
+      expect(await 以(我, () => prisma.project.count({ where: { id: 项 } }))).toBe(0);
+      expect(await 确认(我, c)).toEqual({ ok: false, error: "这个项目现在不归你负责了，没有写入" });
+    }, { pooledAt: null, poolPrevOwnerId: null });
+    expect(await 条数()).toBe(前);
+  });
   it("没签的、签名改过的、借别人的、出卡时就不是负责人的：照旧那句，试不出项目在不在", async () => {
     const c = await 出项目卡(我), 前 = await 条数();
     expect(c.出卡负责).toHaveLength(1);

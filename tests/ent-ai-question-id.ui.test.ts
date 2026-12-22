@@ -8,7 +8,7 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build } from "esbuild";
 import path from "node:path";
-import { 视图只读话 } from "@/lib/enterprise/view-as-words";
+import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { chromium, type Browser, type Page } from "playwright";
 
 let browser: Browser, bundle: string, page: Page;
@@ -93,7 +93,7 @@ it("brief 不带 questionId", async () => {
   expect((await 号们())[0]).toBeUndefined();
 });
 
-it("切换视图被 proxy 挡成 403：回复写它给的那句（视图只读、不能改），不写「请求失败（403）」；别的非 200 照旧（T-0821）", async () => {
+it("切换视图被 proxy 挡成 403：回复写它给的那句（视图里不能调 AI），不写「请求失败（403）」；别的非 200 照旧（T-0821）", async () => {
   const 错 = async (key: string, status: number, body: string) => {
     await page.evaluate(([k, s, b]) => {
       window.fetch = (async () => new Response(b as string, { status: s as number })) as typeof fetch;
@@ -102,7 +102,7 @@ it("切换视图被 proxy 挡成 403：回复写它给的那句（视图只读�
     await page.waitForFunction((k) => { const j = (window as unknown as W).__getJob(k as string); return j && j.status !== "loading"; }, key);
     return page.evaluate((k) => ((window as unknown as W).__getJob(k as string) as { error?: string }).error, key);
   };
-  expect(await 错("v:1", 403, JSON.stringify({ error: 视图只读话 }))).toBe(视图只读话);
+  expect(await 错("v:1", 403, JSON.stringify({ error: 视图外部话 }))).toBe(视图外部话);
   expect(await 错("v:2", 403, "<html>")).toBe("请求失败（403）");
   expect(await 错("v:3", 500, JSON.stringify({ error: "内部细节" }))).toBe("请求失败（500）");
 });

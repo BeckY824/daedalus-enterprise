@@ -38,6 +38,12 @@ export const 没项目可记话 = "没有记上：现在没有归你负责、能
 const 签名 = (userId: string, customerId: string, projectId: string) =>
   createHmac("sha256", createHash("sha256").update(`followup-card-project:${readSecret()}`).digest()).update(JSON.stringify([userId, customerId, projectId])).digest("base64url");
 
+/** 交回来的签名对不对（同一个比法：不因前几位对上就早回） */
+const 签对 = (给: string, 要: string) => {
+  const a = Buffer.from(要), b = Buffer.from(给);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
 /**
  * 出卡时能记的项目只有一个：把它的编号签进卡里（只认这个人 + 这位客户），确认时只认它，不改记到后来的别的项目。
  * 几个的不签：人在卡上选。卡要经过浏览器，签名是防改；不放时间，同一张卡两次确认照旧认得出是同一张
@@ -65,8 +71,8 @@ export async function 签出卡负责(userId: string, ids: readonly unknown[]): 
 /** 项目类卡没写成、而且这个项目我现在看不到了：出卡时我负责、项目还在的，说清是转走了（不写给了谁）；别的回 null 照原话 */
 export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; projectId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
   if (!企业版() || me.视图由 || !Array.isArray(卡.出卡负责)) return null;
-  const 签们 = 卡.出卡负责;
-  const id = [卡.targetId, 卡.projectId].find((x): x is string => typeof x === "string" && !!x && 签们.includes(`${x}.${签名(me.id, "项目卡", x)}`));
+  const 签们 = 卡.出卡负责.filter((x): x is string => typeof x === "string");
+  const id = [卡.targetId, 卡.projectId].find((x): x is string => typeof x === "string" && !!x && 签们.some((s) => 签对(s, `${x}.${签名(me.id, "项目卡", x)}`)));
   if (!id || (await prisma.project.count({ where: { id } }))) return null;
   const p = await 看全部(() => prisma.project.findFirst({ where: { id, deletedAt: null, customer: { deletedAt: null } }, select: { ownerId: true, pooledAt: true } }));
   if (!p || (p.ownerId === me.id && !p.pooledAt)) return null;
@@ -80,8 +86,7 @@ function 认出卡项目(me: 我, 卡: 沟通卡): { id: string } | { 错: strin
   if (卡.出卡项目 === undefined || (卡.换自 && 卡.换自 !== 卡.customerId)) return null;
   const [id, 签, 多] = typeof 卡.出卡项目 === "string" ? 卡.出卡项目.split(".") : [];
   if (!id || !签 || 多 !== undefined) return { 错: 卡对不上话 };
-  const 要 = Buffer.from(签名(me.id, 卡.customerId, id)), 给 = Buffer.from(签);
-  return 要.length === 给.length && timingSafeEqual(要, 给) ? { id } : { 错: 卡对不上话 };
+  return 签对(签, 签名(me.id, 卡.customerId, id)) ? { id } : { 错: 卡对不上话 };
 }
 
 /**
