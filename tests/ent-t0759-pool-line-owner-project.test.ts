@@ -160,7 +160,7 @@ describe("一、别线公海客户名下、不在公海的项目", () => {
     expect(r.直链).toEqual({ 跳: [], 停: "项目页" });
     expect(r.客户页).toEqual({ 跳: [`/projects/${项.别}`], 停: "项目页" });
   });
-  it.each([["负责人本人", 内销], ["他的销售管理", 内管]])("%s：下发的整份数据有金额、进度，本人写的沟通有正文、别人写的只有条数，没有联系人、整号、别人的附件、来源线索、所在地、画像", async (_n, id) => {
+  it.each([["负责人本人", 内销], ["他的销售管理", 内管]])("%s：下发的整份数据有金额、进度，本人写的沟通有正文、别人写的只有条数，没有联系人、整号、别人的附件、来源线索、所在地；画像只给负责人", async (_n, id) => {
     const r = await 以(id, () => 读项目详情(我(), 项.别));
     if (r.种 !== "有") throw new Error("该看得到");
     expect(r.props.p).toMatchObject({ amount: 50000, phase: "订单", node: "备货", contact: null, 客户资料不给: true, 沟通收起: { 条数: 1 } });
@@ -171,8 +171,9 @@ describe("一、别线公海客户名下、不在公海的项目", () => {
     expect(JSON.stringify(r)).not.toContain(他的);
     expect(r.props.p.customer).toMatchObject({ name: "探-别线客", school: null });
     expect(r.props.联系人们).toEqual([]);
-    expect(JSON.stringify(r)).not.toMatch(漏);
-    expect(JSON.stringify(await 以(id, () => 看板补必填料(项.别)))).not.toMatch(漏);
+    // 画像：负责人本人要靠它推节点，给（T-0759 乙）；上级照旧不给
+    if (id === 内销) expect(r.props.p.画像?.值.demandStatus).toBe("需求值WWW"); else expect(r.props.p.画像).toBeUndefined();
+    for (const x of [r, await 以(id, () => 看板补必填料(项.别))]) expect(id === 内销 ? JSON.stringify(x).replaceAll("需求值WWW", "") : JSON.stringify(x)).not.toMatch(漏);
   });
   it("隔级上级：三路停在项目页，下属和直属上级写的都收起，只有条数", async () => {
     const r = await 三路(大管, 项.别, 客别);
@@ -269,11 +270,12 @@ describe("二、沟通按记录人给", () => {
     expect(await 以(内销, () => readCustomerFeedRow(客别, 管写))).toMatchObject({ ok: false });
     expect((await 以(旁人, () => 我写的沟通(我(), { customerId: 客别 }))).rows).toEqual([]);
   });
-  it("附件：本人记且本人传的能看；别人传到我那条的、别人记的不给；传、删不放开", async () => {
+  it("附件：本人记且本人传的能看；别人传到我那条的、别人记的不给；自己项目上自己传的能传能删（T-0759 乙），上级在别人的项目上不放开", async () => {
     const 看 = async (id: string, 图: string, 改: boolean | "删" = false) => { const a = (await raw.attachment.findUnique({ where: { id: 图 } }))!; return !("错" in (await 以(id, () => 认附件父记录(a, 改)))); };
     expect([await 看(内销, 图自), await 看(内销, 图他), await 看(内销, 图管)]).toEqual([true, false, false]);
     expect([await 看(内管, 图管), await 看(内管, 图他), await 看(内管, 图自)]).toEqual([true, false, false]);
-    expect([await 看(内销, 图自, true), await 看(内销, 图自, "删")]).toEqual([false, false]);
+    expect([await 看(内销, 图自, true), await 看(内销, 图自, "删"), await 看(内销, 图他, true), await 看(内销, 图他, "删")]).toEqual([true, true, false, false]);
+    expect([await 看(内管, 图管, true), await 看(内管, 图管, "删")]).toEqual([false, false]);
   });
   it("本人放走客户：第 89 天项目打不开、自己写的也收起（包在 看全部 里判也一样）；满 90 天恢复", async () => {
     const 原 = await raw.customerPool.findUnique({ where: { customerId: 客别 } });
@@ -514,10 +516,11 @@ describe("三、这种项目上的写操作（放最后：会改数据）", () =
     expect(JSON.stringify(r)).not.toMatch(漏);
     expect((await raw.project.findUnique({ where: { id: 项.商 }, select: { node: true } }))!.node).toBe(到);
   });
-  it("看 / 传附件、搜联系人：拒绝或给空，不带出内容", async () => {
-    for (const 改 of [false, true]) expect("错" in (await 以(内销, () => 认父记录({ projectId: 项.别 }, 改)))).toBe(true);
+  it("附件只认自己传的；搜联系人给空，不带出内容", async () => {
+    for (const 改 of [false, true]) expect(await 以(内销, () => 认父记录({ projectId: 项.别 }, 改))).toMatchObject({ 只本人传的: 内销 });
+    for (const 改 of [false, true]) expect("错" in (await 以(内管, () => 认父记录({ projectId: 项.别 }, 改)))).toBe(true);
     expect(await 以(内销, () => 认父记录({ followUpId: 沟通 }, false))).toMatchObject({ 只本人传的: 内销 });
-    expect("错" in (await 以(内销, () => 认父记录({ followUpId: 沟通 }, true)))).toBe(true);
+    expect(await 以(内销, () => 认父记录({ followUpId: 沟通 }, true))).toMatchObject({ 只本人传的: 内销 });
     expect(await 以(内销, () => 搜项目联系人(项.别, ""))).toEqual([]);
   });
 });

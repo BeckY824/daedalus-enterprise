@@ -66,7 +66,7 @@ import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -334,7 +334,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
   // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；创建人只读（露 = false）同样要判，不然别人写的正文、联系人名会照给；关着 = false
   const 别线客户 = (露 || 创建只读) && (await 别线公海只读(me, p.customerId));
-  const 露资料 = 露 && !别线客户;
+  const 露资料 = 露 && !别线客户; const 自己干活 = 露 && 别线客户 && (await 别线自己的项目(me, p)); // 别线客户、项目是我负责的（T-0759 乙）：画像和自己传的附件照给，推得动节点；客户资料仍不给
   // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
   const 金额遮 = 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });
   const 钱遮 = 创建只读 || 金额遮;
@@ -526,7 +526,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     备货物流: await 备货物流格(p),
     // 业务线（11-02）：编辑框里能改（改了不重新自动分配）；老项目没填是 null
     bizLine: p.bizLine,
-    所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : null,
+    所在地: 露资料 ? { addrCountry: p.addrCountry, addrProvince: p.addrProvince, addrCity: p.addrCity, addrDistrict: p.addrDistrict, location: p.location } : 自己干活 ? 空所在地(p, 必填差) : null,
     // 成交需求、合同金额、定金金额（迁移 097）：和金额一样是项目自己的，都给看
     成交钱: { dealDemand: 公海文字打码(p.dealDemand, !!p.customer.pool), contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency, depositAmount: p.depositAmount, depositCurrency: p.depositCurrency, brokerFee: p.brokerFee, otherFee: p.otherFee, ...(结算开着() ? {} : { 关着可开票: 关着可开票格of({ ...p, contractAmount: 合同后.contractAmount, contractCurrency: 合同后.contractCurrency }, undefined) }) },
     可开票手改: p.invoiceAmountOverride,
@@ -555,10 +555,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 存的需求 = 读产品需求(p.productNeeds);
   // AI 补画像记录（谁、几点、哪几项、各项去向，新到旧、最多 50 条）：任何看得到画像的人都读得到；撤销入口只给确认写入的本人（前端按「本人」摆，撤回函数照样只认本人）。
   // 和各画像项的选项一起并行读
-  const [补记录们, 画像项们] = !企业 || !露资料
+  const [补记录们, 画像项们] = !企业 || !(露资料 || 自己干活)
     ? [[], []] as [Awaited<ReturnType<typeof 取项目补画像记录们>>, NonNullable<项目画像>["项们"]]
     : await Promise.all([
-      取项目补画像记录们(p.id, me).catch(() => []),
+      自己干活 ? [] : 取项目补画像记录们(p.id, me).catch(() => []),
       Promise.all(项目画像项.map(async (项) => {
         // 选项 = 启用着的 + 这个项目已经存着、后来停用的（不然下拉里显示成一串值）；「其他」要另写一句，这里一改就存，不给选
         const 存着 = 项.多选 ? 存的需求 : [p[项.键]].filter((x): x is string => 有值(x));
@@ -566,13 +566,13 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
         return { 键: 项.键, 名: 字典定义[项.种类].名, 多选: 项.多选, 选项: [...启用, ...存着.filter((x) => !启用.includes(x))] };
       })),
     ]);
-  const 画像: 项目画像 | null = !企业 || !露资料 ? null : {
+  const 画像: 项目画像 | null = !企业 || !(露资料 || 自己干活) ? null : {
     ...(补记录们.length ? { 补记录们: 补记录们.map((r) => ({ 号: r.号, at: r.at, 谁名: r.谁名, 本人: r.谁 === me.id, 可撤: r.可撤, 画像项: r.画像项, 项态: r.项态, 指引: r.指引, 客户: r.customerId })) } : {}),
     项们: 画像项们,
     // 老库存的「暂未确认」这类占位按没选显示「—」（11-11）
     值: Object.fromEntries(项目画像项.map((项) => [项.键, 项.多选 ? 存的需求 : 去空(p[项.键])])) as 项目画像["值"],
   };
-  const 项目附件 = 企业 && 露资料 && !隔级遮 ? await 项目附件入口(p.id) : null;
+  const 项目附件 = 企业 && (露资料 || 自己干活) && !隔级遮 ? await 项目附件入口(p.id) : null;
   // 企业版沟通记录的截图、录音（F-跟进-07）：和沟通记录同一个口径（露客户才给）；传 = 记这条的本人或能改沟通的，删 = 能改沟通的（api/attachments/access.ts 认沟通）
   // 记在本项目客户名下的，或记在别的客户名下、那位客户我也看得到的才给（11-24 审查后改）：关联客户带进来的那几条，
   // 附件接口 认沟通 用带限定的 followUp 查（FollowUp 跟客户走，lib/team-scope.ts），看不到那位客户就拒——

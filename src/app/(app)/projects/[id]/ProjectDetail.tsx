@@ -3126,7 +3126,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       const 期望在: 位置 | null = 推到 ? { phase: 回到.phase, node: 推到, result: null } : null;
       const 能撤 = !!推话 && !!期望在 && p.能改节点 && !p.pooled && !p.result;
       if (推话 && !能撤) 话们.push(推话);
-      回执[调](话们.join("；"));
+      if (调 === "error") 回执.error(话们.join("；"), true); else 回执[调](话们.join("；")); // 出错 = 附件没传上：留着不自己收
       if (推话 && 能撤 && 期望在) {
         showUndo({
           话: 推前 ? 推话 : `${推话}（撤销后下一步要重写）`,
