@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Table, Button, Dropdown, Checkbox, Grid } from "antd";
-import { SettingOutlined, SwapOutlined } from "@ant-design/icons";
+import { SettingOutlined } from "@ant-design/icons";
 import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
@@ -18,7 +18,7 @@ import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 列显示名 } from "@/lib/col-label";
-import DataListCards, { 列键, 行名, type 手机卡 } from "./DataListCards";
+import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards";
 import { 横滚回 } from "@/lib/hscroll-restore";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 
@@ -627,7 +627,6 @@ export default function DataList<T extends { id: string }>({
     const 比 = Math.min(1, 缺 / 总余);
     return 显示的列0.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
   }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
-  const 可排的列 = 显示的列.filter((c) => c.sorter === true);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -698,7 +697,8 @@ export default function DataList<T extends { id: string }>({
           {筛选}
           <span className="list-bar-gap" />
           {排序钮}
-          {可选的.length > 0 && 替表格 === undefined && (
+          {/* 手机卡片没有列，「列」键收掉；排序在卡片上方那一行（DataListCardBar） */}
+          {!(手机 && 手机卡) && 可选的.length > 0 && 替表格 === undefined && (
             /*
               勾一项**不关**这张单子：选列天然是连着点好几下的事，
               点一下关一次等于每改一列都要重新打开。
@@ -768,38 +768,8 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
-      {/* 手机宽（轻卡片、表头隐藏）的排序入口：和表头同一组列、同一份 sort 参数、同一个三态循环（lib/sort-cycle）；电脑宽不出现 */}
-      {手机 && 手机卡 && 行.length > 0 && (能卡选 || (排序 && 可排的列.length > 0)) && (() => {
-        const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
-        const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
-        const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
-        return (
-          <div className="dl-sort-bar">
-            {卡选中 && <Button size="small" className="dl-pick-all" disabled={!卡可勾.length} onClick={切本页}>{卡全勾 ? "取消全选" : "全选本页"}</Button>}
-            {排序 && 可排的列.length > 0 && (
-              <Dropdown
-                trigger={["click"]}
-                menu={{
-                  items: 可排的列.map((c) => ({
-                    key: 列键(c),
-                    label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
-                  })),
-                  selectedKeys: 亮 ? [列键(亮)] : [],
-                  onClick: ({ key }) => {
-                    const c = 可排的列.find((x) => 列键(x) === key);
-                    if (c) 排序!(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
-                  },
-                }}
-              >
-                <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
-              </Dropdown>
-            )}
-            {能卡选 && (
-              <Button size="small" autoInsertSpace={false} onClick={() => (卡选中 ? 退卡选() : set卡选(true))}>{卡选中 ? "取消" : "选择"}</Button>
-            )}
-          </div>
-        );
-      })()}
+      {手机 && 手机卡 && 行.length > 0 && <DataListCardBar 列={全部列} 排序={排序}
+        勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />}
 
       {卡行 && 手机卡 && (
         <DataListCards 行={卡行} 卡={手机卡} 列={全部列} 行链接={行链接} 行点击={行点击} 展开={展开} 亮={[...新来的, ...(亮 ?? [])]}
@@ -892,7 +862,7 @@ export default function DataList<T extends { id: string }>({
       {批量 && !藏批量 && (浮起操作条 || 能卡选) && 选中.length > 0 && (
         <div className={能卡选 ? "list-sel list-sel-float list-sel-cards" : "list-sel list-sel-float"} role="toolbar" aria-label="批量操作">
           {/* 数字换了就换 key：重放一下跳动（.list-sel-n） */}
-          <b><span key={选中.length} className="list-sel-n">{选中.length}</span> 位已选</b>
+          <b><span key={选中.length} className="list-sel-n">{选中.length}</span> {(能卡选 && 手机卡?.单位) || "位"}已选</b>
           {能卡选 ? 手机卡!.批量!(选中, 退卡选, 选中行) : 批量(选中, () => set选中([]), 选中行)}
           <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={能卡选 ? 退卡选 : () => set选中([])}>
             ×

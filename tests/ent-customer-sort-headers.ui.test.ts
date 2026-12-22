@@ -197,7 +197,7 @@ it("窄宽（390）卡片上方有排序菜单：当前排序名跟表头同一�
 
 it("电脑宽（1280）不出现排序菜单钮", async () => {
   const { page } = await 开(1280);
-  expect(await page.locator(".dl-sort-bar").count()).toBe(0);
+  expect(await page.locator(".dl-sort-btn").count()).toBe(0);
   await page.close();
 });
 

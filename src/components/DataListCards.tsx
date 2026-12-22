@@ -1,8 +1,12 @@
 "use client";
 
 import { isValidElement, type ReactNode } from "react";
-import { Checkbox } from "antd";
+import { Button, Checkbox, Dropdown } from "antd";
+import { SwapOutlined } from "@ant-design/icons";
+import { 列显示名 } from "@/lib/col-label";
+import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { TableProps } from "antd/es/table";
+import type { SortOrder } from "antd/es/table/interface";
 import type { 列 as 列定义 } from "./DataList";
 
 // 手机宽（< 768）DataList 的轻卡片（P3-4）和卡片上的勾选（T-0736）。勾选状态、批量条都在 DataList 里，这里只管画和点
@@ -12,6 +16,10 @@ export type 卡格<T> = string | ((r: T) => ReactNode);
 /** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
 export type 手机卡<T> = {
   名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T>;
+  /** 再往下一行一项；标 空 = 分配这类按钮：不带小字、这格没东西整行不画、勾选态不画 */
+  附?: { 标: string; 格: 卡格<T> }[];
+  /** 批量条「N 位已选」里的量词，不写 = 位 */
+  单位?: string;
   /** 给了（且表格有 批量）：手机宽能按「选择」进入勾选，底部条摆这里给的按钮。勾选、跨页全选和电脑宽是同一份；清空 = 清掉并退出勾选。不给 = 手机上看不到任何批量入口 */
   批量?: (选中: string[], 清空: () => void, 选中行: T[]) => ReactNode;
 };
@@ -26,6 +34,46 @@ export function 行名(r: object): string | null {
   const o = r as Record<string, unknown>;
   for (const k of ["name", "title", "subject", "customerName"]) if (typeof o[k] === "string" && o[k]) return o[k] as string;
   return null;
+}
+
+/**
+ * 卡片上方那一行：全选本页 / 排序 / 选择。卡片没有表头也没有「列」键，排序从全部列里取可排的（默认收起的列也能排；
+ * 权限上不给看的列页面本来就不放进 列 里）；和表头同一份 sort 参数、同一个三态循环（lib/sort-cycle）
+ */
+export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
+  列: 列定义<T>[];
+  排序?: (key: string, order: SortOrder) => void;
+  勾选?: { 开: boolean; 全勾: boolean; 能全选: boolean; 切本页: () => void; 进: () => void; 退: () => void };
+}) {
+  const 可排的列 = 排序 ? 列.filter((c) => c.sorter === true) : [];
+  if (!勾选 && !可排的列.length) return null;
+  const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
+  const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
+  const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
+  return (
+    <div className="dl-sort-bar">
+      {勾选?.开 && <Button size="small" className="dl-pick-all" disabled={!勾选.能全选} onClick={勾选.切本页}>{勾选.全勾 ? "取消全选" : "全选本页"}</Button>}
+      {可排的列.length > 0 && (
+        <Dropdown
+          trigger={["click"]}
+          menu={{
+            items: 可排的列.map((c) => ({
+              key: 列键(c),
+              label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
+            })),
+            selectedKeys: 亮 ? [列键(亮)] : [],
+            onClick: ({ key }) => {
+              const c = 可排的列.find((x) => 列键(x) === key);
+              if (c) 排序!(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
+            },
+          }}
+        >
+          <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
+        </Dropdown>
+      )}
+      {勾选 && <Button size="small" autoInsertSpace={false} onClick={勾选.开 ? 勾选.退 : 勾选.进}>{勾选.开 ? "取消" : "选择"}</Button>}
+    </div>
+  );
 }
 
 export default function DataListCards<T extends { id: string }>({ 行, 卡: 手机卡, 列, 行链接, 行点击, 展开, 亮, 去, 勾选 }: {
@@ -71,6 +119,11 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
               {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
               {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
             </div>
+            {手机卡.附?.map((x, i) => {
+              if (!x.标 && 勾选) return null;
+              const v = x.标 ? 值(x.格) : 格(x.格, 0);
+              return v === null || v === undefined || v === "" ? null : <div key={i} className="dl-card-extra">{x.标 && <i>{x.标}</i>}{v}</div>;
+            })}
             {展开格 && <div className="dl-card-sub">{展开格}</div>}
           </>
         );

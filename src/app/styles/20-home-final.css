@@ -178,6 +178,11 @@
 .dl-card-owner { flex: 0 1 auto; }
 .dl-card-follow { flex: 1 1 0; }
 .dl-card-sub { margin-top: var(--s2); }
+.dl-card-extra { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); min-width: 0; margin-top: var(--s1); font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
+.dl-card-extra > i { flex: none; font-style: normal; }
+/* 带小字的一项：小字和值同一行，值太长自己省略，不掉到下一行 */
+.dl-card-extra:has(> i) { flex-wrap: nowrap; }
+.dl-card-extra > i + * { flex: 0 1 auto; min-width: 0; }
 /* 手机卡片勾选态（T-0736）：左边勾选框、右边原卡内容；内容不接点击，点哪儿都落在整张卡上 */
 .dl-pick-all { margin-right: auto; }
 .dl-card-pick { display: flex; align-items: center; gap: var(--s3); min-width: 0; pointer-events: none; }
