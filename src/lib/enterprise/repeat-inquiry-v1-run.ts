@@ -79,6 +79,15 @@ export async function 记沉睡材料(我: { id: string; name: string }, custome
   return { 挂项目: await 能露的项目名(我.id, 挂到), 挂了: !!挂到 };
 }
 
+const 在交接中 = async (customerId: string): Promise<boolean> => (await 看全部(() => 交接中的客户([customerId]))).size > 0;
+
+/** 确认卡点了「是」却没推给任何人（走分支结果 已推 = false）：这次什么都没存，照实告诉录入人为什么、怎么办；他填的留在卡片 / 表单上 */
+export async function 没存上话(customerId: string, 提示: string): Promise<string> {
+  return (await 在交接中(customerId))
+    ? "这次咨询没存上：这位客户正在转让交接中，现在没有能接的负责人。你填的内容还在这里，先别关；等接手人确认后再点一次「是，重复咨询」，着急请找系统管理员"
+    : `这次咨询没存上：${提示}。你填的内容还在这里，请重新查重后再试，还不行请找系统管理员`;
+}
+
 /**
  * 客户负责人接不了（活跃、沉睡、即将回收都一样）：不推给他、不收回公海、不由系统挑人，留待补建、通知他的直属上级手动指定（和出口 C 同一处判、同一个收尾）。
  * 回给录入人的话；null = 不走这条（负责人能接、没有负责人 / 占位、录入人就是负责人、客户在转让交接中），照原规则
@@ -87,7 +96,8 @@ export async function 接不了转手动指定(我: { id: string; name: string }
   const c = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, customerNo: true, salesOwnerId: true, salesOwner: { select: { name: true, email: true } } } }));
   const org = await 权限组织();
   if (!org || !c?.salesOwnerId || c.salesOwnerId === 我.id || c.salesOwner?.email === 无负责人占位邮箱) return null;
-  if ((await 交接中的客户([c.id])).size) return null;
+  // 看全部：录入人看不到这位客户时也要认得出交接中，不然会误交上级
+  if (await 在交接中(c.id)) return null;
   const 因 = await 该交上级的原因(org, c.salesOwnerId);
   if (!因) return null;
   const 负责人名 = c.salesOwner?.name ?? "负责人";

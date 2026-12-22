@@ -6,7 +6,7 @@
  *   - 上级和系统管理员同时点只成一次；通知不带号码、客户名、沟通原文
  * 时间全是注入的固定毫秒数（周三 10:00 / 21:00 北京）
  */
-import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, afterAll, onTestFinished, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -35,6 +35,8 @@ import { 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switc
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
+import { 签无台账凭据 } from "@/lib/enterprise/dedup-off-pass";
+import { 注入授权读取, 注入开关读取, type 授权状态 } from "@/lib/capability";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { beijingDay } from "@/lib/business-clock";
@@ -296,6 +298,7 @@ async function 沉睡客户(owner = 甲.id) {
   const p = await prisma.project.create({ data: { name: "原项目", customerId: c.id, ownerId: owner, creatorId: owner, channelId: 渠道, phase: "线索", node: "潜客培育", bizLine: "内贸", flowLine: "内贸", createdAt: 早, updatedAt: 早 } });
   return { ...c, 项目: p.id };
 }
+const 试验田: 授权状态 = { 状态: "有效", 授权: { 版本: 1, 客户: "测试", 席位: null, 到期: null, 点数月额: null, 点数只记账: true, 启用功能: [], 签发时间: new Date().toISOString(), 试验田: true } };
 const 材料 = { 渠道: "小红书|笔记", 联系人: "李工", 原文 };
 /** 没收回公海、没由系统挑人：客户和原项目还在原负责人名下，没有分配记录、没有新线索；留了待补建 */
 async function 没动过(c: { id: string; 项目: string }, owner: string, 名: string) {
@@ -348,7 +351,7 @@ describe("沉睡客户、负责人接不了：不收回公海、不由系统挑�
     expect(await prisma.entDupeHit.count({ where: { unbuilt: { not: null } } })).toBe(0);
   });
 
-  it("各入口结果一致：确认卡、新建线索 / 手工建档 / 首页 AI（同号再次录入，入口开关开 / 关）、出口 C（换人开关开着）", async () => {
+  it("各入口结果一致：确认卡、新建线索 / 手工建档 / 首页 AI（同号再次录入）、出口 C（换人开关开着）", async () => {
     const 录 = (入口: string) => async (c: { 号: string }) => {
       const 号 = 验号码("手机号", c.号);
       if (!号.ok) throw new Error("号码样例没过格式");
@@ -360,7 +363,6 @@ describe("沉睡客户、负责人接不了：不收回公海、不由系统挑�
         expect(await 确认重复咨询(h.id, true, undefined, 材料)).toMatchObject({ ok: true, 提示: expect.stringContaining("已通知直属上级") });
       }],
       ["新建线索", 录("新建线索")], ["手工建档", 录("手工建档")], ["AI建档", 录("AI建档")],
-      ["入口开关关着、换人开关开着", async (c) => { await 设(入口走v1key, false); await 设(重复咨询沉睡开关key, true); await 录("新建线索")(c); }],
       ["出口 C", async (c) => {
         await 设(重复咨询沉睡开关key, true);
         const 框 = await 出口C框数据("手机号", c.号);
@@ -379,6 +381,78 @@ describe("沉睡客户、负责人接不了：不收回公海、不由系统挑�
       expect(记.对接人, 名).toHaveProperty("撞上的联系人");
       expect(await 首通(), 名).toEqual([上级.id]);
     }
+  });
+
+  /** 入口开关 × 沉睡换人开关：入口关着 = 整条回旧流程，负责人接不了也不交上级 */
+  const 四格: [入口开: boolean, 换人开: boolean, 结果: "交上级" | "系统换人" | "并到原项目"][] = [
+    [true, true, "交上级"],
+    [true, false, "交上级"],
+    [false, true, "系统换人"],
+    [false, false, "并到原项目"],
+  ];
+  const 接不了的: [string, () => Promise<unknown>][] = [
+    ["暂停", async () => {}],
+    ["到上限", async () => {
+      await 设(自动分配不参与key, { [总管.id]: "禁止" });
+      const { getSetting } = await import("@/lib/settings");
+      const 现 = (await getSetting<typeof 默认组织规则>("orgRules"))!;
+      await 设("orgRules", { ...现, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [甲.id]: 0 } } });
+    }],
+  ];
+  it.each(接不了的.flatMap(([因, 改]) => 四格.map(([入口开, 换人开, 结果]) => [因, 入口开 ? "开" : "关", 换人开 ? "开" : "关", 结果, 改] as const)))("沉睡、负责人%s × 入口开关%s × 换人开关%s → %s", async (_因, 入口开, 换人开, 结果, 改) => {
+    const c = await 沉睡客户();
+    await 改();
+    await 设(入口走v1key, 入口开 === "开");
+    await 设(重复咨询沉睡开关key, 换人开 === "开");
+    当(市场);
+    const 号 = 验号码("手机号", c.号);
+    if (!号.ok) throw new Error("号码样例没过格式");
+    const r = await 以谁的身份(市场.id, () => 同号再次录入(市场, 号, { 入口: "新建线索", 渠道id: 渠道, 内容: 原文 }));
+    if (结果 === "交上级") {
+      expect(r).toMatchObject({ 走: true, 手动指定: true, 反馈: expect.stringContaining("已通知直属上级") });
+      await 没动过(c, 甲.id, 结果);
+      return;
+    }
+    expect(r).toMatchObject({ 走: true, 项目id: c.项目 });
+    expect(r).not.toHaveProperty("手动指定");
+    expect(await prisma.entDupeHit.count({ where: { unbuilt: { not: null } } })).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: c.id, content: { contains: 原文 } } })).toBe(1);
+    const 现负责人 = (await prisma.project.findUniqueOrThrow({ where: { id: c.项目 } })).ownerId;
+    if (结果 === "系统换人") {
+      // 照规则「线索分配」挑（内贸线没暂停的都在池里，含销售管理），不是原负责人、不是录入人
+      const 接 = [乙, 丙, 上级, 别的管].find((x) => x.id === 现负责人);
+      expect(接).toBeTruthy();
+      expect(r).toMatchObject({ 自动分配: { 原: 甲.name, 新: 接!.name } });
+    } else {
+      expect(现负责人).toBe(甲.id);
+      expect(r).not.toHaveProperty("自动分配");
+    }
+  });
+
+  it.each([["有撞号台账", true], ["没有撞号台账（试验田）", false]] as const)("负责人停用、客户转让交接中、没人在推：确认卡点「是」说没存上、不交上级、能再点；接手人确认后再点就存上（%s）", async (_名, 台账) => {
+    // 录入人看不到这位客户时也要认得出交接中
+    await 设(规则.按组织看客户.key, true);
+    const c = await 沉睡客户();
+    await prisma.project.update({ where: { id: c.项目 }, data: { result: "失败" } });
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    const 交接 = await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 甲.id, toUserId: 乙.id, byUserId: 上级.id, customerIds: JSON.stringify([c.id]), counts: "{}" } });
+    const 还原 = 台账 ? [] : [注入授权读取(() => 试验田), 注入开关读取((k) => (k === "dedup-trace" ? false : undefined))];
+    onTestFinished(() => 还原.forEach((f) => f()));
+    const h = 台账 ? (await prisma.entDupeHit.create({ data: { userId: 市场.id, keyType: "手机号", keyValue: c.号, customerId: c.id, ownerId: 甲.id } })).id : 签无台账凭据({ userId: 市场.id, customerId: c.id, keyType: "手机号", keyValue: c.号 });
+    当(市场);
+    const 点 = () => 以谁的身份(市场.id, () => 确认重复咨询(h, true, undefined, 材料));
+    for (let i = 0; i < 2; i++) {
+      const r = await 点();
+      expect(r).toMatchObject({ ok: false, error: expect.stringContaining("没存上") });
+      for (const 要 of ["转让交接中", "还在", "接手人确认后", "系统管理员"]) expect(!r.ok && r.error).toContain(要);
+    }
+    expect(await prisma.entDupeHit.count({ where: { OR: [{ unbuilt: { not: null } }, { repeatChoice: { not: null } }] } })).toBe(0);
+    expect(await prisma.followUp.count({ where: { customerId: c.id } })).toBe(0);
+    expect(await prisma.entNotice.count()).toBe(0);
+    await prisma.entHandover.update({ where: { id: 交接.id }, data: { status: "已确认" } });
+    await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 乙.id } });
+    expect(await 点()).toMatchObject({ ok: true });
+    expect(await prisma.followUp.count({ where: { customerId: c.id, content: { contains: 原文 } } })).toBe(1);
   });
 
   it("10 分钟内同一内容再交：认前一条，不多留；渠道认不出、没有号码也留得下来、能指定", async () => {

@@ -27,7 +27,7 @@ import { 是无台账凭据, 验无台账凭据, 记否 } from "@/lib/enterprise
 import { 分类撞客户 } from "@/lib/enterprise/dupe-ledger";
 import { 能力 } from "@/lib/capability";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
-import { 走重复咨询分支, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
+import { 走重复咨询分支, 没存上话, 规整材料 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 恢复有效客户 } from "@/app/(app)/pool/actions";
 import { 申请恢复无效客户, type 申请结果 } from "@/lib/enterprise/restore-request";
 import { 企业号码查重, type 撞到的人 } from "@/lib/enterprise/contact-dedupe";
@@ -170,6 +170,11 @@ export async function 确认重复咨询(撞号id: string, 是: boolean, 理由?
     const 行 = await prisma.entDupeHit.findFirst({ where: { id: 撞号id, userId: me.id }, select: { customerId: true, keyType: true, keyValue: true } });
     if (!行) return { ok: false, error: "这条撞号记录不在了，请重新查重" };
     const r = await 走重复咨询分支({ id: me.id, name: me.name }, 行.customerId, `查重（${行.keyType}）`, new Date(), { ...规整材料(材料), 撞键: { 类型: 行.keyType, 值: 行.keyValue } });
+    if (!r.已推) {
+      // 没人可推 = 什么都没存：把刚记的「确认重复咨询」退回没选，卡上还能再点，不报成功
+      await prisma.entDupeHit.updateMany({ where: { id: 撞号id, userId: me.id, repeatChoice: "确认重复咨询" }, data: { repeatChoice: null } });
+      return { ok: false, error: await 没存上话(行.customerId, r.提示) };
+    }
     for (const p of ["/customers", "/projects", "/leads"]) revalidatePath(p);
     return { ok: true, 提示: r.提示 };
   } catch (e) { return 不在了(e); }
@@ -199,6 +204,7 @@ async function 确认无台账(me: { id: string; name: string }, 凭据: string,
   // 事务内另有一次同号判断，这里只是提前返回
   if (await 窗内同号已推(me.id, p.c, p.kv, 现在)) return { ok: true, 提示: "这次咨询已经推给负责人了，不用重复点" };
   const r = await 走重复咨询分支({ id: me.id, name: me.name }, p.c, `查重（${p.kt}）`, 现在, { ...规整材料(材料), 号码: p.kv, 撞键: { 类型: p.kt, 值: p.kv } });
+  if (!r.已推) return { ok: false, error: await 没存上话(p.c, r.提示) };
   for (const x of ["/customers", "/projects", "/leads"]) revalidatePath(x);
   return { ok: true, 提示: r.提示 };
 }
