@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -14,7 +14,7 @@ type 记录行 = { day: string; userId: string; 姓名: string; 条数: number; 
 const 省略 = { ellipsis: true } as const;
 
 /** 放回公海审批：一张表，勾几条整批批 / 驳回，也可以逐条点。名称、人名可能很长：固定列宽 + 省略号，窄屏不横向溢出 */
-export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: { 行们: 行[]; 上限: number; 记录?: 记录行[] | null }) {
+export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划转 = null }: { 行们: 行[]; 上限: number; 记录?: 记录行[] | null; 划转?: ReactNode }) {
   const router = useRouter();
   const [选, set选] = useState<string[]>([]);
   const [忙, set忙] = useState(false);
@@ -65,6 +65,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null }: {
   return (
     <div className="ls-release-approval">
       <PageBack href="/pool" 文字="返回公海" testid="release-approval-back" />
+      {划转}
       <PageHead title="放回公海审批" />
       <Alert type="info" showIcon className="ls-release-gap" message={上限 > 0 ? `同事单日放回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。` : "放回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在他名下。"} />
       {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} className="ls-release-gap" message={话.字} />}

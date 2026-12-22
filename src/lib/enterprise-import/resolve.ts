@@ -21,7 +21,7 @@ import { 别的在写, 重算最近跟进, type 定的一笔 } from "./revert";
 import { 来源名, 实体名, type 来源, type 实体, type 映射, type 待写 } from "./types";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 补待补的 } from "./nurture-rows";
-import { 导入不换项目客户话, 是项目, 订单金额锁住 } from "./project-target";
+import { 导入不换项目客户话, 是项目, 订单金额锁住, 跳过进订单 } from "./project-target";
 import { 导入订单金额已锁话 } from "../project/settle-words";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
@@ -255,6 +255,8 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
         }
         // 「多合同」开着、项目已有合同行：采用原系统也不写合同金额 / 币种（金额第二刀 H）
         if (选 === "采用原系统" && e === "opportunity" && (await 跳过合同格(tx, c.targetId, { 改动, 冲: {}, before, 上次, 新上次 }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)))) 金额没写 = true;
+        // 以前进过订单、签约日期空着：采用原系统也不改进订单（T-0219，和再导入同一句说明）
+        if (选 === "采用原系统" && e === "opportunity" && (await 跳过进订单(tx, c.targetId, { 改动, 冲: {}, before, 上次, 新上次 }, (话) => 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 话)))) 金额没写 = true;
         // 客户分配方式锁定：采用原系统也不写这一格（和再导入同一句说明）
         if (选 === "采用原系统" && (await 去掉锁定的分配方式(tx, e, c.targetId, 改动, before, {}, 现值!, 上次, 新上次))) await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入分配方式已锁话);
         if (Object.keys(改动).length) {

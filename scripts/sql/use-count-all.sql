@@ -6,7 +6,7 @@
 -- 操作日志里 userId = system（或操作人名「系统」）的是自动动作（超时回收、补推等），不算有人用，整条排除。
 -- AI 用量（ai_use）按 entityId（功能名，见 lib/ai-usage.ts 的 AI_FEATURES）拆成一功能一行：audit-ai_use-<功能>；功能名不在表里的并进 audit-ai_use-other。
 -- 归 other（没映射、真归不了类；用例对账这一行）：
--- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai
+-- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project
 WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),

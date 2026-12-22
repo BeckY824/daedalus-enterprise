@@ -250,6 +250,7 @@ describe("导入撤回：不许改掉已确认的结算", () => {
     await 写能力开关("finance-mgmt", false);
     const 三 = await 导([商机表("需求确认", "14万")]);
     expect(await 项目()).toMatchObject({ phase: "商机", amount: 140000 });
+    await prisma.project.updateMany({ data: { signDate: new Date(0) } }); // 第二次进订单要有签约日期才放行（T-0219）
     await 撤回一批(三, 我);
     expect(await 项目()).toMatchObject({ phase: "订单", amount: 130000 });
     await 写能力开关("finance-mgmt", true);
@@ -274,6 +275,7 @@ describe("导入撤回：不许改掉已确认的结算", () => {
     const 二 = await 导([商机表("备货安装", "12万")]); // 进订单
     await 撤回一批(二, 我);
     expect((await 项目()).phase).not.toBe("订单");
+    await prisma.project.updateMany({ data: { signDate: new Date(0) } }); // 第二次进订单要有签约日期才放行（T-0219）
     const 恢 = await 恢复一批(二, 我);
     expect(恢.留下.map((x) => x.原因)).not.toContain(导入撤回填过结算话);
     expect((await 项目()).phase).toBe("订单");

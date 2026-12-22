@@ -128,7 +128,7 @@ export async function 数没填签约两类(user: { id: string; role: string }, 
     const 不数公海: Prisma.ProjectWhereInput[] = 人 === undefined ? [] : [{ pooledAt: null }];
     const 暂按条件: Prisma.ProjectWhereInput = o.本月赢单
       ? { AND: [首页卡条件("month-won", await 生效组织规则(), 字典of(签约日期开着()), o.本月赢单), { signDate: null }, ...共] }
-      : { signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...不数公海, ...共] };
+      : { phase: "订单", signDate: null, logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...(o.段 ? 订单落段(o.段) : {}) } }, AND: [...不进统计.AND, ...不数公海, ...共] };
     const [暂按, 没算] = await Promise.all([prisma.project.count({ where: 暂按条件 }), prisma.project.count({ where: { AND: [未填签约日期条件, ...共] } })]);
     return { 暂按, 没算 };
   });

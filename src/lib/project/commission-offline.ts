@@ -29,8 +29,8 @@ export { 线下结清文案, 只有系统管理员能标话, 待判定文案, �
 export const 判待判定线下动作 = "commission-pending-offline";
 export const 判待判定系统算动作 = "commission-pending-system";
 
-/** 界面上标成已线下结清后不用再补底价：这个项目没读的补底价提醒一起标为已读（T-0750）。存量打标脚本不做这一步 */
-const 补底价提醒标已读 = (tx: Pick<Prisma.TransactionClient, "entNotice">, projectId: string, 现在: Date) =>
+/** 界面上标成已线下结清后不用再补底价：这个项目没读的补底价提醒一起标为已读（T-0750）。存量打标脚本不做这一步；历史留存划转（T-0219）打标时也调 */
+export const 补底价提醒标已读 = (tx: Pick<Prisma.TransactionClient, "entNotice">, projectId: string, 现在: Date) =>
   tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(projectId), readAt: null }, data: { readAt: 现在 } });
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */

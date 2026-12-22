@@ -17,6 +17,7 @@ import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core
 import { GiveUpGone } from "./GiveUpBanner";
 import { AI卡钮of } from "./ai-card-slot";
 import { 冷三选一卡口 } from "../cold-choice-slot";
+import { 划转口 } from "../legacy-transfer-slot";
 import ShareConfirmBar from "../ShareConfirmBar";
 import { 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import OutOfCoachScope from "./OutOfCoachScope";
@@ -62,5 +63,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   // 顶上「已并入 → 留下的项目」（第二批 2a）：企业版都摆一只（没并入时画空，撤回后结果写在原处）；留下的项目点过去由那边的 page 再决定跳不跳客户页
   const 已并入口 = 企业版() ? <MergedIntoLine 单={p.已并入 ?? null} 待确认={p.跨并待确认 ?? null} 项目名={p.name} 去={p.已并入 ? `/projects/${encodeURIComponent(p.已并入.到id)}` : null} /> : null;
   const 冷卡 = await 冷三选一卡口(me, p.id, p.原因选项);
-  return <>{企业版() && r.露 && !r.别线客户 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={冷卡 ? <>{已并入口}{冷卡}</> : 已并入口} AI卡钮={await AI卡钮of(r.props.AI卡入口, p)} /></>;
+  const 划转卡 = await 划转口(me, p.id);
+  return <>{企业版() && r.露 && !r.别线客户 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={冷卡 || 划转卡 ? <>{已并入口}{划转卡}{冷卡}</> : 已并入口} AI卡钮={await AI卡钮of(r.props.AI卡入口, p)} /></>;
 }
