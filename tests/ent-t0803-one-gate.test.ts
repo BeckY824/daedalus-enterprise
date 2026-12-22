@@ -174,6 +174,15 @@ describe("三、先排再取，都不显示时说实话", () => {
   const 实话 = "有跟进，但记在别业务线的公海项目上，内容不显示";
   const 简报 = (id: string, customerId: string) => { 提示词.length = 0; resetAiQuota(); return 以(id, () => generateBrief({ customerId })); };
   const 速览 = (id: string, customerId: string) => { 提示词.length = 0; resetAiQuota(); return 以(id, () => 生成战前速览({ customerId }, id, { 现在: 此刻 })); };
+  it("渠道签约、我的回顾：限在一条线的人固定带「别线公海项目不算」，系统管理员和开关关着不带", async () => {
+    const 问们: 问[] = [["list_channels", { sortBy: "签约额" }], ["my_recap", { days: 30 }]];
+    for (const 问 of 问们) {
+      expect(await 答(内销, 问), 问[0]).toContain("别业务线的公海项目不在结果和数字里");
+      expect(await 答(老板, 问), 问[0]).not.toContain("别业务线的公海项目");
+    }
+    await 设开关(false);
+    try { for (const 问 of 问们) expect(await 答(内销, 问), 问[0]).not.toContain("别业务线的公海项目"); } finally { await 设开关(true); }
+  });
   it("客户页智能总结：同事写的再多，自己更早写的也用得上；全是同事写的说实话；真没有照旧说没有", async () => {
     await 简报(内销, 丁);
     expect(提示词.join()).toContain("丁上我更早写的EEE"); expect(提示词.join()).not.toContain("同事写的UUU");

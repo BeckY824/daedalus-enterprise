@@ -433,7 +433,7 @@ describe("返工 4：口径大白话、两种币不混排、项目名打码与�
     // 列出名字就等于说它这段时间签了单（T-0803）：整笔不列，只说有几笔
     expect(别.组成).toHaveLength(组.length - 1);
     expect(JSON.stringify(别.组成)).not.toMatch(/\*\*\*\*|777/);
-    expect(String((别 as Record<string, unknown>).别线说明)).toContain("1 笔");
+    expect(String((别 as Record<string, unknown>).没列出说明)).toContain("1 笔");
     expect(JSON.stringify(别)).not.toContain(号码名);
   });
 });
