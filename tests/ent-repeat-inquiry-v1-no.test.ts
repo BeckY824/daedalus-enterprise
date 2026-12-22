@@ -153,8 +153,10 @@ describe("确认卡来源 = 建档向导：名撞卡、交错挂靠卡的台账�
       const i = 输入(name);
       return { ...i, 客户: { ...i.客户, 企业号码: { 类型: "手机号", 值: 号码 } }, ...(向导页 ? { 向导页: true as const } : {}) } as 建档向导输入;
     };
-    // 负责人停用：「同号再次录入」不走（原因 负责人已停用），保存时按撞号拦在 saveCustomer、露出负责人记台账
+    // 负责人停用、回退开关关着（开着时停用的直接交直属上级，T-0577）：「同号再次录入」不走（原因 负责人已停用），保存时按撞号拦在 saveCustomer、露出负责人记台账
     await prisma.user.update({ where: { id: 负责人 }, data: { active: false } });
+    await setSetting("enterprise.repeat_inquiry.entry_v1", false);
+    invalidateSettingsCache();
     const 拦 = await 建档向导(带企业号("编的客户乙", true));
     expect(拦.ok).toBe(false);
     const 行 = await prisma.entDupeHit.findFirstOrThrow({ where: { userId: 录入人, customerId: 客户id } });

@@ -472,15 +472,15 @@ it("出口 C（重复咨询第一步）：撞上同事名下的客户、服务�
 });
 
 it("出口 C 交销售没人接：框里先说清、沟通内容下提醒别写客户名和联系方式，键写「提交并通知」；交了服务端回没建（记了台账、发了通知）= 不当失败：框关、草稿清掉、键收起，一行普通样式的话", async () => {
-  const 预告 = "这条线现在没有能接的销售（能接的销售本月都已满额）：交了不会建线索，会把这次的渠道和沟通发给销售管理处理";
-  const 话 = "这条线没有能接的销售（能接的销售本月都已满额），这次没建；已通知销售管理";
+  const 预告 = "客户负责人现在接不了新线索：交了不会直接建线索，会通知直属上级手动指定跟进的人";
+  const 话 = "客户负责人现在接不了新线索，这次没建；已通知直属上级手动指定";
   const page = await 开(1024, { __重复: true, __C框: { 交销售: true, 没人接: 预告 }, __C回: { ok: true, 没建: true, 提示: 话 } });
   try {
     const 向导 = page.getByRole("dialog").first();
     await 向导.getByTestId("repeat-inquiry").click();
     const 表 = page.getByTestId("repeat-inquiry-form");
     expect(await 表.getByTestId("repeat-inquiry-no-taker").innerText()).toBe(预告);
-    expect(await 表.getByTestId("repeat-inquiry-content-hint").innerText()).toBe("这段会发给销售管理 / 系统管理员，别写客户名和联系方式");
+    expect(await 表.getByTestId("repeat-inquiry-content-hint").innerText()).toBe("这段会给直属上级 / 系统管理员看，别写客户名和联系方式");
     await 表.getByLabel("沟通内容").fill("老客户来电问新一期报价");
     await 选渠道(page);
     const 草稿们 = () => page.evaluate(() => Object.keys(localStorage).filter((k) => (localStorage.getItem(k) ?? "").includes("老客户来电问新一期报价")).length);

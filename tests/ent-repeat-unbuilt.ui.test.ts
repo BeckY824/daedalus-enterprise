@@ -128,7 +128,7 @@ for (const [宽, 根宽] of [[1280, 1010], [1366, 0], [1920, 0], [390, 0]] as co
       expect(块.右, JSON.stringify(块)).toBeLessThanOrEqual(宽 - 8);
       expect(块.上).toBeGreaterThanOrEqual(0);
       expect(块.下).toBeLessThanOrEqual(900);
-      expect(await 浮.innerText()).toContain("按此刻落人：负责人能接给他，否则按区域自动分配");
+      expect(await 浮.innerText()).toContain("负责人这时能接就给他，接不了由你选一位销售");
       for (const 件 of [浮.locator(".ant-popconfirm-description"), 浮.getByRole("button", { name: 补建键 }), 浮.getByRole("button", { name: 取消键 })]) {
         const 量 = await 件.evaluate((e) => {
           const r = e.getBoundingClientRect(); const 点 = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);

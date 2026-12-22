@@ -447,7 +447,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (结论.状态 !== "首次录入" && !(await 撞的都点过否(prisma, me.id, await 全公司查号(prisma, 企号.类型, 企号.值, 企号.键), 企号.值))) {
       const 协同 = await 同号再次录入(me, 企号, { 入口: "手工建档", 渠道id: input.channelId, 内容: input.remark });
       // 撞了有人在跟的：记撞号台账（P-挂靠-01），向导查重时记过的 10 分钟内并成一行
-      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 ? "写进现有项目" : "拦截", 入口) : null;
+      const 撞 = 结论.状态 === "重复" ? await 号码撞上(me.id, await 读的我(defaultClient), 企号, 协同.走 && !协同.手动指定 ? "写进现有项目" : "拦截", 入口) : null;
       if (协同.走) return { ok: false, error: 协同.反馈, 同号协同: true };
       return { ok: false, error: 结论.提示, ...(撞 ? { 撞号: { 撞 } } : {}) };
     }
