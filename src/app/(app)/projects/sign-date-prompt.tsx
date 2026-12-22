@@ -21,22 +21,26 @@ function SignDateField({ 定 }: { 定: (日: string | null) => void }) {
   const [第几个, set第几个] = useState(0);
   const 敲的 = useRef<string | null>(null); // 手敲了、还没收下的字
   const 收 = (d: dayjs.Dayjs | null) => { 敲的.current = null; set值(d); 定(d ? 成串(d) : null); };
-  return createElement("div", {
-    onInputCapture: (e: FormEvent) => {
-      const 字 = (e.target as HTMLInputElement).value;
-      // 删一个字又敲回原来的日期：日期框当没变、不再通知，这里自己认回来
-      if (值 && 字 === 成串(值)) return 收(值);
-      敲的.current = 字;
-      定(null);
-    },
-    // 没收下的字日期框自己会留着（未来日期）：换一个新的空框
-    onBlurCapture: () => { if (敲的.current !== null) { 收(null); set第几个((n) => n + 1); } },
-  }, createElement(DatePicker, {
-    key: 第几个, "aria-label": "签约日期", style: { width: "100%" }, value: 值, disabledDate: 是未来,
-    onChange: (d: unknown) => 收((d as dayjs.Dayjs | null) ?? null),
-    // 只认手敲出来的那一下；面板收起时日期框自己退回旧值也会通知，那个不算
-    onCalendarChange: (d: unknown) => { const 日 = d as dayjs.Dayjs | null | undefined; if (日 && 成串(日) === 敲的.current && !是未来(日)) 收(日); },
-  }));
+  return (
+    <div
+      onInputCapture={(e: FormEvent) => {
+        const 字 = (e.target as HTMLInputElement).value;
+        // 删一个字又敲回原来的日期：日期框当没变、不再通知，这里自己认回来
+        if (值 && 字 === 成串(值)) return 收(值);
+        敲的.current = 字;
+        定(null);
+      }}
+      // 没收下的字日期框自己会留着（未来日期）：换一个新的空框
+      onBlurCapture={() => { if (敲的.current !== null) { 收(null); set第几个((n) => n + 1); } }}
+    >
+      <DatePicker
+        key={第几个} aria-label="签约日期" style={{ width: "100%" }} value={值} disabledDate={是未来}
+        onChange={(d: unknown) => 收((d as dayjs.Dayjs | null) ?? null)}
+        // 只认手敲出来的那一下；面板收起时日期框自己退回旧值也会通知，那个不算
+        onCalendarChange={(d: unknown) => { const 日 = d as dayjs.Dayjs | null | undefined; if (日 && 成串(日) === 敲的.current && !是未来(日)) 收(日); }}
+      />
+    </div>
+  );
 }
 
 /**
