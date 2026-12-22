@@ -55,7 +55,11 @@ async function 用(fn: (page: Page) => Promise<void>, 画: string, 参: unknown[
   await 画图(page, 画, 参);
   try { await fn(page); expect(errors).toEqual([]); } finally { await page.close(); }
 }
-const 画图 = (page: Page, 画: string, 参: unknown[]) => page.evaluate(([k, a]) => (window as unknown as Record<string, (...x: unknown[]) => void>)[k as string](...(a as unknown[])), [画, 参] as const);
+/** React 画完要过一两帧：等两帧再看，不然看到的是上一张 */
+const 画图 = (page: Page, 画: string, 参: unknown[]) => page.evaluate(async ([k, a]) => {
+  (window as unknown as Record<string, (...x: unknown[]) => void>)[k as string](...(a as unknown[]));
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+}, [画, 参] as const);
 const 选 = async (page: Page, 框: string, 项: string) => {
   await page.getByRole("combobox", { name: 框, exact: true }).click();
   await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 项 }).first().click();
@@ -110,7 +114,7 @@ it("已经按公式的：改了才能存，带版本 3；别人先改过，原�
   expect(await page.getByLabel("甲同学 最高提成").inputValue()).toMatch(/^5,?000/);
   // 库里换成了刚拼的这份：草稿收掉
   await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" } }, 按人: { u1: { 版本: 4, 公式: { 版本: 4, 行: [{ 项们: [{ 项: "底价", 号: "+" }], 比例: 2 }, { 项们: [{ 项: "结算金额", 号: "+" }, { 项: "底价", 号: "-" }], 比例: 30 }], 下限: null, 上限: 5000 } } } }]);
-  expect(await page.getByRole("button", { name: "撤销改动" }).count()).toBe(0);
+  await page.getByRole("button", { name: "撤销改动" }).waitFor({ state: "detached" });
 }, "__设"));
 
 it("哪一行不对写在哪一行；同一项不能选两次；停用的费用项点名；撤销回到原来的口径", () => 用(async (page) => {
