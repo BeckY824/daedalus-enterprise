@@ -30,14 +30,13 @@ beforeAll(async () => {
   私 = path.join(目录, "k.pem");
   fs.writeFileSync(私, k.privateKey.export({ type: "pkcs8", format: "pem" }));
   公 = k.publicKey.export({ type: "spki", format: "pem" }).toString();
-  // @ts-expect-error 签发脚本是 mjs，没有类型
   签发 = (await import("../scripts/license-issue.mjs")).签发文件;
 });
 afterAll(() => fs.rmSync(目录, { recursive: true, force: true }));
 beforeEach(() => { vi.stubEnv("CRM_ENTERPRISE", "1"); });
 afterEach(() => { while (还原.length) 还原.pop()!(); vi.unstubAllEnvs(); });
 
-const 签 = async (新增: string[]) => (await 签发({ 客户: "客户甲", 模式: "按授权", 新增, 私钥路径: 私, 公钥pem: 公, 现在: 1_800_000_000_000 })).状态;
+const 签 = async (新增: string[]) => (await 签发({ 客户: "客户甲", 模式: "按授权", 新增, 私钥路径: 私, 公钥pem: 公, 现在: 1_700_013_600_000 })).状态;
 const 装 = (状: 授权状态) => { 还原.push(注入授权读取(() => 状)); };
 const 全拨 = (v: boolean | undefined) => { 还原.push(注入开关读取(() => v)); };
 

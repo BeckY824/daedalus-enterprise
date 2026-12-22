@@ -20,7 +20,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -303,6 +303,17 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，能分配的人又可以选自动分配，由系统按本月分得最少的挑人；关着期间没分出去的不会补分。",
     影响: "市场、销售管理、总管理；参加自动分配的销售", when: "立即", 默认: true,
     off: "关掉以后全站没有自动分配，要手动指定给人；已经排好的定时自动分配到点不分，会通知排的人，线索留在待分配；老客户重复咨询被收回公海后留在公海等分配；市场成员不能再查重领取公海客户，要找销售管理从公海分配。已经分出去的不动" },
+  // 批量转让、每人每月限额（T-0813，E-1412，付费档）：能力开关键 enterprise.cap.bulk-transfer / lead-quota，没设 = 开；要授权文件含这项才真生效
+  { k: "bulk_transfer", g: "lead", 名: "批量转让（付费）", alias: "批量转让 勾选 一起转 转让给同事 手机 付费 bulk-transfer",
+    what: "开着：客户列表（电脑、手机）可以勾几位客户一起转给同事；关着：没有这个入口，只能一位一位转。单条转让、离职交接、停用账号时的交接不受影响。",
+    开后果: "打开后，能转客户的人又可以在客户列表勾几位一起转。",
+    影响: "能转让客户的人", when: "立即", 默认: true,
+    off: "关掉以后客户列表勾选后没有「转让给同事」，要打开客户一位一位转；已经发起、等对方确认的移交照常能确认，已经转出去的不动" },
+  { k: "lead_quota", g: "lead", parent: "lead_assign", 名: "每人每月限额（付费）", alias: "配额 限额 每月 名额 满额 上限 付费 lead-quota",
+    what: "开着：能给每个人设每月分几条线索，分满了分不进去（选了「不设配额」就不限）；关着：分配不设上限，也不显示配额。",
+    开后果: "打开后，之前设过的配额和「不设配额」的选择照旧生效；这个月已经分的条数算在里面，超出的不收回，只是不再分给他。",
+    影响: "市场、销售管理、总管理；接线索的销售", when: "下一条分配起", 默认: true,
+    off: "关掉以后分配不设上限，设置里没有配额那一列；设过的配额留着不删，再打开照旧生效" },
   // 按人停表总开关（T-0423 后半 / T-0701）：库里是 Setting enterprise.stop_clock.on（没有这一行 = 关），不是能力开关；打开那一刻记「接管起点」，写入口 设停表总开关 → 设停表开关
   { k: "stop_clock", g: "lead", 名: "按人停表", alias: "停表 按人 接收设置 接收 夜间 周末 节假日 请假 暂停计时 计时 顺延 超时提醒 转人 stop-clock",
     what: "开着：分线索、提醒、转人、作废的计时，按每个人在「设置 → 接收设置」里的设置停表（不接收的时段、他关掉「接收新线索」时都不走）；关着：计时照旧，夜里、休息日一律顺延。",

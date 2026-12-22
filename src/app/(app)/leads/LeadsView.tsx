@@ -70,6 +70,7 @@ export default function LeadsView({
   me,
   能自动分配 = false,
   没开通自动 = false,
+  不显配额 = false,
   企业版项目 = false,
   要下一步 = false,
   线索分配开着 = false,
@@ -87,6 +88,8 @@ export default function LeadsView({
   能自动分配?: boolean;
   /** 没开通「自动分配」（付费，T-0577）：只留「分配」，不摆自动分配 */
   没开通自动?: boolean;
+  /** 没开通「每人每月限额」（付费，T-0813）：批量自动分配的后果框不提配额 */
+  不显配额?: boolean;
   /** 企业版且开了项目模式（10-25 F1、F6）：新建线索照常弹表单，市场、渠道能只建一条线索；转化顺手建项目 */
   企业版项目?: boolean;
   /** 企业版开了超时回收：转项目时首条跟进的下一步时间必填（验收 #13） */
@@ -218,7 +221,7 @@ export default function LeadsView({
   }
 
   /** 「已分给 某某（本月已分 N / 配额 M）」：D-38 的说法，单条和批量共用 */
-  const 分给了 = (r: Extract<自动分配结果, { ok: true }>) => `已分给 ${r.接手人}（本月已分 ${r.已分} / 配额 ${r.配额 ?? "不限"}）`;
+  const 分给了 = (r: Extract<自动分配结果, { ok: true }>) => `已分给 ${r.接手人}（本月已分 ${r.已分}${r.不显配额 ? "" : ` / 配额 ${r.配额 ?? "不限"}`}）`;
 
   /** 转客户：后果框（建一位客户 + 带过去哪些格子）；撞号了框先关，接着问要不要并过去（撞号了） */
   async function 转客户(r: Row) {
@@ -280,7 +283,7 @@ export default function LeadsView({
     }
   }
 
-  const 批量自动分 = useBatchAutoAssign(分给了, { 先问: true });
+  const 批量自动分 = useBatchAutoAssign(分给了, { 先问: true, 不显配额 });
 
   /** 只有一个人：负责人列不摆（审查 D2），见 lib/solo.ts */
   const 不问归属 = !f.ownerId && 列表不问归属ID(users, rows.map((r) => r.ownerId));

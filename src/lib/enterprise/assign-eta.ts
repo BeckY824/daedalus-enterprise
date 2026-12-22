@@ -34,6 +34,7 @@ import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单 } from "./receive-self";
 import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
 import { 自动分配能用 } from "./auto-assign-on";
+import { 每人限额能用 } from "./paid-assign";
 export { 当前时段 }; // assign-actions 取此刻时段用（少一行 import，守文件行数基线）
 export type { 分配时段 };
 
@@ -74,9 +75,9 @@ export async function 不参与名单(现在?: Date): Promise<string[]> {
   const 本人 = await 本人不接收名单(现在);
   return [...new Set([...管理员, ...本人])];
 }
-/** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额 */
+/** 规则里的「不设配额」开着没：没存过 = 开着（11-01 A10 / A11），存了 false 才按配额；没开通每人每月限额（付费，T-0813）= 一律不设上限，存的值不动 */
 export async function 不设配额开着(): Promise<boolean> {
-  return (await getSetting<boolean>(不设配额key)) !== false;
+  return !每人限额能用() || (await getSetting<boolean>(不设配额key)) !== false;
 }
 
 /**

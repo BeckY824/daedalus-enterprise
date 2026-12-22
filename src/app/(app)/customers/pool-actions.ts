@@ -92,6 +92,7 @@ import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enter
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 import { 查重领取没开通话, 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 挑人理由话 } from "@/lib/enterprise/paid-assign";
 export type 公海结果 =
   | {
       ok: true;
@@ -1183,7 +1184,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
       if (超上限) return { ok: false, error: 挑不到话("能接的销售名下客户都到持有上限了") };
       return { ok: false, error: 挑不到话(候选挑不到为什么(候, 底)) };
     }
-    const 为什么 = 查重领取理由(候, 挑的理由(底.排位(), 跳过, 查满, 谁, 底.不限额));
+    const 为什么 = 查重领取理由(候, 挑人理由话(挑的理由(底.排位(), 跳过, 查满, 谁, 底.不限额)));
     let 项目id = "";
     let 沟通id = "";
     let 算数 = false;

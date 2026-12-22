@@ -55,14 +55,14 @@ beforeAll(async () => {
     const 页行=[[行('c1',长),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
     // 参：{页:1|2, 总:60, 词:筛选关键词}
     window.__render=(参)=>root.render(<div className='has-bottom-nav'><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} 放不了ids={参.放不了??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} 放不了ids={参.放不了??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 没开通批量转让={参.没批量??false} 转让原因={{选项:['工作量调整'],自己:'me'}} />
     </我Provider></BusinessProvider></App></ConfigProvider></div>);
   `);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[]; 放不了?: string[] };
+type 参 = { 没批量?: boolean; 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[]; 放不了?: string[] };
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -299,4 +299,21 @@ for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消", "翻页
     await expect.poll(() => 批量条(page).innerText()).toContain("60 位已选");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("没开通批量转让（付费，T-0813）：手机没有「选择」入口；电脑勾了也没有「转让给同事」，打开着照旧有", async () => {
+  const 手机 = await 开(390, { 没批量: true });
+  try {
+    expect(await 手机.page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
+    expect(手机.errors).toEqual([]);
+  } finally { await 手机.page.close(); }
+  for (const 没批量 of [false, true]) {
+    const { page, errors } = await 开(1280, { 没批量 });
+    try {
+      await page.locator("tr.ant-table-row .ant-checkbox-input").first().check();
+      await page.locator("tr.ant-table-row .ant-checkbox-input").nth(1).check();
+      expect(await page.getByRole("button", { name: /转让给同事$/ }).count()).toBe(没批量 ? 0 : 1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

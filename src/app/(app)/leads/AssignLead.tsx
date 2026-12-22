@@ -45,7 +45,7 @@ function 一起转说明({ 说法 }: { 说法: NonNullable<ReturnType<typeof 转
   );
 }
 
-const 配额说法 = (p: 分配候选人行) => `本月 ${p.已分}${p.另补 > 0 ? `（另补 ${p.另补}）` : ""} / ${p.配额 ?? "不限"}${p.加额 > 0 ? `（含无效补 ${p.加额}）` : ""}${p.待补 > 0 ? `，待补 ${p.待补}` : ""}`;
+const 配额说法 = (p: 分配候选人行) => `本月 ${p.已分}${p.另补 > 0 ? `（另补 ${p.另补}）` : ""}${p.不显配额 ? "" : ` / ${p.配额 ?? "不限"}`}${p.加额 > 0 ? `（含无效补 ${p.加额}）` : ""}${p.待补 > 0 ? `，待补 ${p.待补}` : ""}`;
 
 /** 没分的几条按原因汇总一句：「没分的 3 条：2 条 原因甲；1 条 原因乙」（虚线上级只读被拦的、配额满的各自写清几条、为什么）；全分出去 = null */
 export function 没分原因汇总(结果们: readonly { ok: boolean; error?: string }[]): string | null {
@@ -62,7 +62,7 @@ export function 没分原因汇总(结果们: readonly { ok: boolean; error?: st
  */
 export function useBatchAutoAssign(
   分给了: (r: Extract<自动分配结果, { ok: true }>) => string,
-  选项?: { 项目?: true; 先问?: true; 写进行里?: (结果们: 批量自动分配结果[]) => void },
+  选项?: { 项目?: true; 先问?: true; /** 没开通每人每月限额（T-0813）：后果框不提配额 */ 不显配额?: boolean; 写进行里?: (结果们: 批量自动分配结果[]) => void },
 ) {
   const router = useRouter();
   const { modal } = App.useApp();
@@ -86,8 +86,8 @@ export function useBatchAutoAssign(
       const 成了 = await 问后果({
         题: `自动分配勾选的 ${ids.length} 条线索`,
         后果: [
-          { 标: "分给谁", 级: "警", 话: "一条条按顺序分给还有配额的销售，前一条分完再挑下一条的人" },
-          { 标: "分不出", 话: "配额满了、没有合适销售的那几条不分，留在原处，分完列出来" },
+          { 标: "分给谁", 级: "警", 话: `一条条按顺序分给${选项.不显配额 ? "能接的" : "还有配额的"}销售，前一条分完再挑下一条的人` },
+          { 标: "分不出", 话: `${选项.不显配额 ? "" : "配额满了、"}没有合适销售的那几条不分，留在原处，分完列出来` },
           { 标: "之后", 话: "接手人会收到通知；分完的名单列在列表上方" },
         ],
         是: "自动分配",
@@ -316,7 +316,7 @@ export function AssignLeadModal({ lead, 关, 不看配额 = false, 分好了 }: 
       destroyOnHidden
     >
       {错 && <Alert type="error" showIcon role="alert" className="ls-ld-err" title={错} />}
-      <p className="muted" style={{ marginTop: 0 }}>{不看配额 ? "只能分给销售或销售管理，分完记进分配记录。" : "只能分给销售或销售管理；配额分满了会拦下，分完记进分配记录。"}</p>
+      <p className="muted" style={{ marginTop: 0 }}>{不看配额 || 人们?.some((p) => p.不显配额) ? "只能分给销售或销售管理，分完记进分配记录。" : "只能分给销售或销售管理；配额分满了会拦下，分完记进分配记录。"}</p>
       <Form form={form} layout="vertical" initialValues={{ line: "", kind: "营销", 带待办: 公海规则.带待办默认勾 }}>
         <Form.Item name="toUserId" label="接手人" rules={[{ required: true, message: "选一个接手人" }]}>
           <Select

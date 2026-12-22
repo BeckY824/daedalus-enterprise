@@ -19,6 +19,7 @@ import ProjectsView from "../projects/ProjectsView";
 import { 改项目下一步时间 } from "../projects/actions";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +97,7 @@ export default async function LeadsPage({
       来源们={来源们}
       能自动分配={能自动分配}
       没开通自动={!自动分配能用()}
+      不显配额={!每人限额能用()}
       企业版项目={企业版项目}
       要下一步={要下一步}
       线索分配开着={线索分配开着}

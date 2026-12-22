@@ -66,6 +66,8 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   stop_clock: 值(undefined, undefined, undefined), // 按人停表总开关：新功能，上线由系统管理员在设置里手开（T-0701），不入包
   receive_calendar: 值(undefined, undefined, undefined), // 接收日历（付费）：新功能，上线由总控写开关，不入包
   auto_assign: 值(undefined, undefined, undefined), // 自动分配（付费）：能力键 auto-assign 本来就在包的能力那一半里，开关这一半不重复写
+  bulk_transfer: 值(undefined, undefined, undefined), // 批量转让、每人每月限额（付费）：同自动分配，在能力那一半里
+  lead_quota: 值(undefined, undefined, undefined),
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 
@@ -181,6 +183,8 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
       授权未含.push(能力表.豁免);
       continue;
     }
+    // 每人限额（付费，T-0813）：授权没含就不碰「不设配额」（设了也被拒）；限额这个模块本身在下面能力那一半里记「授权未含」
+    if (s.k === "no_quota" && 现状.授权未含?.includes(能力表.每人限额)) continue;
     const 从 = 现值(现状, s.k);
     指纹料.push([s.k, 从]);
     if (从 === 到) {

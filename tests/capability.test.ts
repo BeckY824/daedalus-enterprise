@@ -300,7 +300,7 @@ describe("key 表守卫", () => {
   it("不在「二阶段前已有」名单里的 key 必须标「新增」；名单只许缩不许涨（涨了要改这里的快照）", () => {
     const 快照 = [
       "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-      "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+      "lead", "auto-assign", "bulk-transfer", "lead-quota", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
       "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
     ];
     expect([...二阶段前已有].sort()).toEqual([...快照].sort());

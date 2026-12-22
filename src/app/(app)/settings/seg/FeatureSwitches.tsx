@@ -31,6 +31,9 @@ const 项们: readonly 项[] = [
   { 键: "coach_scope", 锚: "org.switch.coach_scope", 渲: (p) => <Switch data-set-id="org.switch.coach_scope" {...p} />, testid: "feat-switch-coach-scope", 动作: 设教练范围开关 },
   // 自动分配（付费，T-0577）：能力开关，没设 = 开
   { 键: "auto_assign", 锚: "org.switch.auto_assign", 渲: (p) => <Switch data-set-id="org.switch.auto_assign" {...p} />, testid: "feat-switch-auto-assign", 动作: (v) => 设粘贴开关("auto_assign", v) },
+  // 批量转让、每人每月限额（付费，T-0813）：同上，没设 = 开
+  { 键: "bulk_transfer", 锚: "org.switch.bulk_transfer", 渲: (p) => <Switch data-set-id="org.switch.bulk_transfer" {...p} />, testid: "feat-switch-bulk-transfer", 动作: (v) => 设粘贴开关("bulk_transfer", v) },
+  { 键: "lead_quota", 锚: "org.switch.lead_quota", 渲: (p) => <Switch data-set-id="org.switch.lead_quota" {...p} />, testid: "feat-switch-lead-quota", 动作: (v) => 设粘贴开关("lead_quota", v) },
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；原「开关总览」里的入口，总览删后补回这里）
   { 键: "paste_direct_write", 锚: "org.switch.paste_direct_write", 渲: (p) => <Switch data-set-id="org.switch.paste_direct_write" {...p} />, testid: "feat-switch-paste-direct-write", 动作: (v) => 设粘贴开关("paste_direct_write", v) },
   { 键: "paste_confirm_first", 锚: "org.switch.paste_confirm_first", 渲: (p) => <Switch data-set-id="org.switch.paste_confirm_first" {...p} />, testid: "feat-switch-paste-confirm-first", 动作: (v) => 设粘贴开关("paste_confirm_first", v) },

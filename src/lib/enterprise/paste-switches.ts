@@ -7,7 +7,7 @@
  */
 import { 结算底价名 } from "@/lib/project/settle-names";
 
-export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign";
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
   { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
@@ -39,6 +39,9 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "receive_calendar", 键: "receive-calendar", 名: "接收日历（付费）", 默认: false },
   // 自动分配（T-0577，E-1412 第 4 条）：库里是能力开关键 enterprise.cap.auto-assign，二阶段前已有：没设 = 开，显式 false 才关（auto-assign-on.ts；要过授权）
   { k: "auto_assign", 键: "auto-assign", 名: "自动分配（付费）", 默认: true },
+  // 批量转让、每人每月限额（T-0813，E-1412）：同自动分配，没设 = 开，显式 false 才关（paid-assign.ts；要过授权）
+  { k: "bulk_transfer", 键: "bulk-transfer", 名: "批量转让（付费）", 默认: true },
+  { k: "lead_quota", 键: "lead-quota", 名: "每人每月限额（付费）", 默认: true },
 ];
 
 /** 库里的值（能力开关表：键 → 布尔，没设就没有这一项）→ 总览上显示的开 / 关 */

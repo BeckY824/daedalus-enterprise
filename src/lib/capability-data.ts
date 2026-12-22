@@ -20,6 +20,8 @@ export const 能力表 = {
   审计: "audit-log", // 底线：操作审计（恒写，无入口：recordAudit 无开关，不接 能力()）
   线索: "lead", // app/(app)/leads、project/lead-verify.ts
   自动分配: "auto-assign", // enterprise/cust-auto-assign.ts、assign-*.ts
+  批量转让: "bulk-transfer", // enterprise/paid-assign.ts：客户列表勾几位一起转（电脑、手机），T-0813；单条转让、离职交接是标准版，不看它
+  每人限额: "lead-quota", // enterprise/paid-assign.ts：每人每月配额，T-0813；关着 = 不设上限
   渠道: "channel", // app/(app)/channels、enterprise/channel-*.ts
   提成: "commission", // project/commission-db.ts
   项目阻塞: "project-blocker", // project/blocker.ts
@@ -70,7 +72,7 @@ export const 全部key: readonly 能力key[] = Object.values(能力表);
 /** 二阶段之前就已有的功能 key（授权无效时照开关取值；签发脚本 license-issue.mjs 的默认启用清单也读这份）。不在这里的 key 必须标「新增」（tests/capability.test.ts 有守卫）。 */
 export const 二阶段前已有: readonly string[] = Object.freeze([
   "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-  "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+  "lead", "auto-assign", "bulk-transfer", "lead-quota", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
   "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
 ]);
 
