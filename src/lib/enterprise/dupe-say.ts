@@ -9,7 +9,7 @@ import { 负责人显示名 } from "@/lib/pool";
 import { 同事撞号说法 } from "@/lib/sync/dedupe";
 import { 离职负责人找谁, 离职负责人说法 } from "./departed-owner";
 import { 全称或显名, 显名列 } from "./customer-title";
-import { 露出负责人, 负责人一行, 撞上客户, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
+import { 露出负责人, 负责人一行, 名撞说法, 撞上客户, type 名撞结论, type 撞号露出, type 撞号键类型 } from "./dupe-ledger";
 import { 撞号结论 } from "./contact-dedupe";
 import { 企业版 } from "./switch";
 import { 自己退回公海提示 } from "./pool-rules";
@@ -48,4 +48,18 @@ export async function 撞号说法详(
 
 export async function 撞号说法(依据: string, dup: 撞到的, 我: 谁 | null, 客户: string, 我id: string): Promise<string> {
   return (await 撞号说法详(依据, dup, 我, 客户, 我id)).话;
+}
+
+/** 撞号那句的话末（「；」后面那半句），从 同事撞号说法 里取，那边改字这里跟着变 */
+const 撞号话末 = (有卡: boolean) => 同事撞号说法("", "", "", 有卡).split("；")[1];
+
+/**
+ * saveCustomer 撞上已有客户回的那句，给没有确认卡的入口用（T-0758，AI 背调「新建客户并存入」）：
+ * 撞同名按无卡说法重说；撞号码只把话末「请在确认卡里选…」换成「请找负责人」。别的话（公海、我名下、负责人已离职）本来就不提确认卡，原样回
+ */
+export function 无卡撞说法(r: { error: string; 撞号?: 名撞结论 }): string {
+  if (!r.撞号 || !("撞" in r.撞号)) return r.error;
+  const { 键类型 } = r.撞号.撞;
+  if (键类型 === "客户名" || 键类型 === "公司名") return 名撞说法(r.撞号, undefined, false);
+  return r.error.replace(撞号话末(true), 撞号话末(false));
 }
