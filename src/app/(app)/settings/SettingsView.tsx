@@ -53,8 +53,7 @@ import { 搜设置, 只个人可见段, 设置项们, 注册表按id, 栏别名,
 import SegBoundary from "./SegBoundary";
 import AttachUsageTab from "./AttachUsageTab"; import FeatureUsageTab from "./FeatureUsageTab";
 import type { 查附件占比 } from "./attach-usage-actions"; import type { 查功能使用 } from "./feature-usage-actions";
-import LicenseTab from "./LicenseTab";
-import HealthTab from "./HealthTab";
+import LicenseTab from "./LicenseTab"; import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
@@ -70,7 +69,8 @@ const 说明表: Record<string, string> = {
   imports: "导进来的那几批，可撤销",
   exports: "谁导出了哪张表、多少行",
   merges: "项目合并一单一行，对账、导出",
-  "attach-usage": "各部门、各类型、各人的附件占了多少", "feature-usage": "每个功能每周几个人用、用了几次",
+  "attach-usage": "各部门、各类型、各人的附件占了多少",
+  "feature-usage": "每个功能每周几个人用、用了几次",
   enterprise: "飞书 / 钉钉 / Excel 导进来、同步、切换",
   audit: "每一次改动的记录",
   blocks: "缺必填被拦下的记录，只看不导出",

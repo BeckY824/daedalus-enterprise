@@ -37,7 +37,7 @@ export default function FeatureUsageTab({ 查 }: { 查: typeof 查功能使用 }
 
   const 行们 = (数据?.行们 ?? []).filter((x) => !状态 || x.状态 === 状态);
   const 列 = [
-    { title: "功能", dataIndex: "名", key: "名", width: 140, fixed: "left" as const, render: (v: string) => <span className="ml-cell" title={v}>{v}</span> },
+    { title: "功能", dataIndex: "名", key: "名", width: 140, fixed: "left" as const, render: (v: string) => <span className="ml-cell">{v}</span> },
     { title: "状态", dataIndex: "状态", key: "状态", width: 92, render: (v: 使用状态) => <SchemeChip kind={色[v]}>{v}</SchemeChip> },
     ...(数据?.周们 ?? []).map((周, i) => ({
       title: i === 0 ? "本周" : `${周.slice(5)} 起`, key: 周, width: 112, align: "right" as const,
