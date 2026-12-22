@@ -462,7 +462,8 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 /** 汇总一页内 + 别线公海项目那几条按记录人收（T-0759）：客户自己看得到、项目在别线公海时，别人写的不给正文 */
 const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
   const r = await 汇总一页内(...a);
-  return { ...r, rows: await 汇总按档收(a[5], r.rows, a[0]) };
+  // 汇总按档收 要按上传人滤，所以 汇总一页内 留着上传人 id，到这里才去掉，不下发浏览器
+  return { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0])).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) };
 };
 
 /**
@@ -581,8 +582,8 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
     rows: 页.map((f) => {
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f, 公海们.has(f.customerId));
-      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
-      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
+      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完由外层 汇总一页 去掉，不下发浏览器
+      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => ({ ...附件带删权(我 ?? null, 删权组织, a), 传的人: a.传的人 })) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {

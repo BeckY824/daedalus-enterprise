@@ -27,15 +27,9 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
  * 走和点选同一个 传一个（lib/paste-upload.ts）
  */
 export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 能传参, on变了 }: { followUpId: string; 附件: 附件[]; 能传: boolean; on变了?: () => void }) {
-  /** 就地提示（g.save）：传不上、删不掉的原因写在这一块顶上，不弹顶部提示；几秒后自己收 */
-  const [错, set错] = useState<string | null>(null);
-  const 错计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const 说错 = (话: string) => {
-    if (错计时.current) clearTimeout(错计时.current);
-    set错(话);
-    错计时.current = setTimeout(() => set错(null), 6000);
-  };
-  useEffect(() => () => { if (错计时.current) clearTimeout(错计时.current); }, []);
+  /** 就地提示（g.save）：传不上、删不掉的原因写在这一块里，不弹顶部提示；不自己收（T-0759：传大文件时人不盯着，几秒就收等于没说），点 ×、再传或再删才收。一批里几个没传上的都列 */
+  const [错, set错] = useState<string[]>([]);
+  const 说错 = (话: string) => set错((x) => (x.includes(话) ? x : [...x, 话]));
   // 切换视图（只读预览）：看图、听录音照旧，不能传、删、下载（服务端同样拒）
   const 视图中 = useViewAs();
   const 能传 = 能传参 && !视图中;
@@ -66,7 +60,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   const 根 = useRef<HTMLDivElement>(null);
 
   async function 传一个(f: File) {
-    这批.current.在传++;
+    if (这批.current.在传++ === 0) set错([]);
     set传着((n) => n + 1);
     try {
       const r = await 传附件({ followUpId }, f, 类型 === "普通" ? null : 类型);
@@ -88,6 +82,7 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
   /** 删附件：就地确认一次（P-界面-40）；没删掉回原因，问句留着、原因写在块顶上 */
   async function 删(a: 附件): Promise<{ ok: true } | { ok: false; error: string }> {
     let 因: string;
+    set错([]);
     try {
       const r = await fetch(`/api/attachments/${a.id}`, { method: "DELETE" });
       const j = (await r.json().catch(() => ({}))) as { error?: string };
@@ -120,7 +115,11 @@ export default function FollowAttachments({ followUpId, 附件: 起始, 能传: 
 
   return (
     <div className="follow-att" data-testid="follow-attachments" ref={根} {...(能传 ? { [粘贴标记]: "" } : {})}>
-      {错 && <div className="att-note att-note-err" role="alert">{错}</div>}
+      {错.length > 0 && (
+        <div className="att-note att-note-err" role="alert">
+          {错.join("；")} <Button size="small" type="text" aria-label="收起提示" onClick={() => set错([])}>×</Button>
+        </div>
+      )}
       {图们.length > 0 && (
         <Image.PreviewGroup>
           <div className="follow-att-pics">

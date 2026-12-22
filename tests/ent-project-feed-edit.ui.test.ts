@@ -419,8 +419,12 @@ it("沟通附件：传失败报原因、按钮恢复、列表不多东西、不�
     expect(await page.getByRole("button", { name: /加截图/ }).isDisabled()).toBe(false);
     expect(await page.locator(".follow-att-file").count()).toBe(0);
     expect(await page.evaluate(() => (window as unknown as 窗).__变了)).toBeUndefined();
+    // T-0759：原来 6 秒自己收，没盯着就等于没提示；现在留到再传或点 ×
+    await page.waitForTimeout(6500);
+    expect(await page.getByRole("alert").textContent()).toContain("这个文件太大了");
     await page.locator('input[type="file"]').setInputFiles([文件("好.mp3")]);
     await page.getByTitle("好.mp3").waitFor();
+    expect(await page.getByRole("alert").count()).toBe(0);
     expect(await page.evaluate(() => (window as unknown as 窗).__变了)).toBe(1);
   } finally { await page.close(); }
 });

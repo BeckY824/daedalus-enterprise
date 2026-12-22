@@ -56,6 +56,6 @@ export async function 汇总按档收(me: 谁 | undefined, rows: FollowUpRow[], 
     if (!me || !g?.别线) return r;
     const 话 = 收起话(g);
     if (话) return { ...去联系人(r), title: "", content: 话, 附件: undefined };
-    return { ...r, title: 公海文字打码(r.title, true), content: 公海文字打码(r.content, true), participants: 公海文字打码(r.participants, true), sourceText: 公海文字打码(r.sourceText, true), ...(r.附件 ? { 附件: 附件名公海码(r.附件.filter((a) => a.传的人 === me.id), true) } : {}) };
+    return { ...r, title: 公海文字打码(r.title, true), content: 公海文字打码(r.content, true), participants: 公海文字打码(r.participants, true), sourceText: 公海文字打码(r.sourceText, true), ...(r.附件 ? { 附件: 附件名公海码(r.附件.filter((a) => a.传的人 === me.id).map(({ 可删: _, 删截止: __, ...a }) => a), true) } : {}) }; // 项目在别线公海，删附件接口不放，不给删除钮
   });
 }

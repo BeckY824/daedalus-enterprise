@@ -5,6 +5,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
+import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
 import { getCurrentUser } from "@/lib/auth";
 import { getBusiness } from "@/lib/business";
@@ -125,23 +126,24 @@ async function 没挂客户的线索挡(我: { id: string; role?: string | null 
 }
 
 /** 项目附件的权限：带限定的 prisma 取项目（看不到的项目当不在），再按 露客户 / 能管项目 挡 */
-async function 认项目(projectId: string, 要改: boolean, 查被遮 = false): Promise<{ 叫法: string } | { 错: string; 状态: number }> {
+async function 认项目(projectId: string, 要改: boolean, 查被遮 = false): Promise<{ 叫法: string; 只本人传的?: string } | { 错: string; 状态: number }> {
   const 底 = await 认项目看(projectId);
   if ("错" in 底) return 底;
   const { 我, p } = 底;
   if (查被遮 && (await 项目附件被遮(我, p.id))) return 被遮话;
   if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改", 状态: 403 };
-  return { 叫法: `项目「${p.name}」` };
+  return { 叫法: `项目「${p.name}」`, ...(底.只本人传的 ? { 只本人传的: 底.只本人传的 } : {}) };
 }
 /** 认项目 的「看」那半：看得到就给我和项目（要改 再在上面判 能管项目）。项目附件入口 看、改一起问，只走一遍这半（11-12 客户详情速度） */
 /** 可见：接口里现读（看得到的客户）；只有页面渲染（项目附件入口）传请求内缓存的 页面看得到的客户 */
-async function 认项目看(projectId: string, 可见: (ids: string[]) => Promise<Set<string>> = 看得到的客户): Promise<{ 错: string; 状态: number } | { 我: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; p: { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null } }> {
+async function 认项目看(projectId: string, 可见: (ids: string[]) => Promise<Set<string>> = 看得到的客户): Promise<{ 错: string; 状态: number } | { 我: NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>; p: { id: string; name: string; customerId: string; ownerId: string; pooledAt: Date | null }; /** 客户在别线公海、我是项目负责人（T-0759 乙）：只认我自己传的 */ 只本人传的?: string }> {
   if (!企业版() || (await getBusiness()).projectMode !== true) return { 错: "此版本未开放项目附件", 状态: 404 };
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const p = await prisma.project.findFirst({ where: { id: projectId }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true } });
   // 公海里我是历史负责人的项目：当不在（C-01，lib/project/pool-owner.ts）
   if (!p || (await 原负责人挡着(prisma, 我, p))) return { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
+  if (await 别线自己的项目(我, p)) return { 我, p, 只本人传的: 我.id };
   if (!露客户(我, p, await 可见([p.customerId]))) return { 错: "这个项目在公海里，先领取再看附件", 状态: 403 };
   if (await 别线只读(p.customerId, 我)) return { 错: 别线话, 状态: 404 };
   // 客户看得到、项目自己在别线公海（T-0766）：项目只给名，附件不给；沟通附件在 认沟通 里先判过，自己记的照给
@@ -196,9 +198,16 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     }
     return { 错: "这条沟通记录已经不在了，刷新看看", 状态: 404 };
   }
-  // 客户或项目在别线公海（T-0766）：只放「看」，且记录人、上传人都是本人（上传人由取附件的两处按 只本人传的 滤）；传、删照旧不行
+  // 客户或项目在别线公海（T-0766）：记录人、上传人都得是本人（上传人由取附件的两处按 只本人传的 滤）。
+  // 看：放；传、删：只在自己负责、没进公海的项目上放（T-0759 乙，删仍照 P-删-11 本人 30 分钟内），别的照旧不行
   const 给看 = (await 沟通给看档(我, [f])).get(f.id);
-  if (给看?.别线) return !要改 && 给看.档 === "本人正文" ? { 叫法: "这条沟通记录", 只本人传的: 我.id } : { 错: 别线话, 状态: 404 };
+  if (给看?.别线) {
+    // 别人传的，删也回 404（不回「超时了」那句，免得试出来有这个附件）
+    if (给看.档 !== "本人正文" || (附件 && 附件.userId !== 我.id) || (要改 && !(await 别线能动沟通附件(我, f.id)))) return { 错: 别线话, 状态: 404 };
+    const 权 = 要改 === "删" ? 沟通附件删权of(我, await 权限组织(), 附件 ?? { userId: null, createdAt: new Date(0) }) : null;
+    if (权 && !权.可删) return { 错: 权.话, 状态: 403 };
+    return { 叫法: "这条沟通记录", 只本人传的: 我.id, ...(权?.可删 ? { 删依据: 权.依据 } : {}) };
+  }
   // 挂哪个项目这一格跟着项目可见范围滤：本人记的售后回访（客户负责人记在看不到的交付结清项目上的）按 id 取全，下面那一道再核
   const 本人售后 = 要改 !== "删" && f.afterSale && f.ownerId === 我.id;
   const 取挂 = () => prisma.followUpProject.findFirst({ where: { followUpId: f.id }, select: { projectId: true } });
@@ -237,14 +246,16 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     }
     return 看;
   }
-  const 叫法 = `${看.叫法}的沟通记录`;
-  if (!要改) return { 叫法 };
+  // 沟通记在我看得到的客户名下，挂的却是客户在别线公海的自己项目（老数据）：同上面别线那一道，只认本人记、本人传的，下面每个返回都带上标记
+  if (看.只本人传的 && (f.ownerId !== 我.id || (附件 && 附件.userId !== 我.id))) return { 错: 别线话, 状态: 404 };
+  const 下 = { 叫法: `${看.叫法}的沟通记录`, ...(看.只本人传的 ? { 只本人传的: 看.只本人传的 } : {}) };
+  if (!要改) return 下;
   if (要改 === "删") {
     // P-删-11：上传人本人 30 分钟内、系统管理员；超时、别人（含负责人、身为负责人的管理）都不行。没带附件（拿不到上传人）只剩系统管理员
     const 权 = 沟通附件删权of(我, await 权限组织(), 附件 ?? { userId: null, createdAt: new Date(0) });
-    return 权.可删 ? { 叫法, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
+    return 权.可删 ? { ...下, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
   }
-  if (await 能改这条沟通(我, { customerId: f.customerId, id: f.id })) return { 叫法 };
+  if (await 能改这条沟通(我, { customerId: f.customerId, id: f.id })) return 下;
   if (f.ownerId !== 我.id) return { 错: "只有负责人或记这条沟通的人能传附件", 状态: 403 };
   const p = await prisma.project.findFirst({ where: { id: 挂.projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true } });
   if (!p || p.pooledAt) return { 错: "这个项目在公海里，先领取再传", 状态: 403 };
@@ -258,7 +269,13 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
       if (!能往项目记沟通(我, p, org, 组员.inviteStatus)) return { 错: "你现在不能在这个项目上记沟通，也传不了附件", 状态: 403 };
     } else if (组员?.inviteStatus !== "JOINED") return { 错: "你已经不在这个项目组里了，传不了附件", 状态: 403 };
   }
-  return { 叫法 };
+  return 下;
+}
+
+/** 别线公海客户上我写的沟通，能不能传 / 删附件：挂的项目是我负责、没进公海、我还改得了 */
+async function 别线能动沟通附件(我: { id: string; role: string }, followUpId: string): Promise<boolean> {
+  const 挂 = await prisma.followUpProject.findFirst({ where: { followUpId }, select: { project: { select: { id: true, customerId: true, ownerId: true, pooledAt: true } } } });
+  return !!挂?.project && 能管项目(我, 挂.project, await 权限组织()) && (await 别线自己的项目(我, 挂.project));
 }
 
 /**
@@ -302,7 +319,7 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
   // 看、改一起问：「看」那半只走一遍（同 认父记录({ projectId }, false / true)：改 = 看得到且 能管项目）
   const 底 = await 认项目看(projectId, 页面看得到的客户);
   if ("错" in 底 || (await 项目附件被遮(底.我, projectId))) return null;
-  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId), 权限组织()]);
+  const [个数, org] = await Promise.all([项目分类附件数(defaultClient, projectId, 底.只本人传的), 权限组织()]);
   return { ...个数, 只读: !能管项目(底.我, 底.p, org) };
 }
 

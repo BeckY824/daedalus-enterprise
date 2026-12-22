@@ -63,7 +63,8 @@ import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
 import { 最近几周 } from "@/lib/project/eff-talk";
 import { 读项目列表, 读名单项目 } from "@/lib/project/list";
 import { 附件文件 } from "@/lib/attachments";
-import { GET as 取附件 } from "@/app/api/attachments/[id]/route";
+import { GET as 取附件, HEAD as 探附件, DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
+import { GET as 列附件口 } from "@/app/api/attachments/route";
 import { 字典of } from "@/lib/project/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -168,7 +169,7 @@ describe("一、别线公海客户名下、不在公海的项目", () => {
     expect(r.直链).toEqual({ 跳: [], 停: "项目页" });
     expect(r.客户页).toEqual({ 跳: [`/projects/${项.别}`], 停: "项目页" });
   });
-  it.each([["负责人本人", 内销], ["他的销售管理", 内管]])("%s：下发的整份数据有金额、进度，本人写的沟通有正文、别人写的只有条数，没有联系人、整号、别人的附件、来源线索、所在地、画像", async (_n, id) => {
+  it.each([["负责人本人", 内销], ["他的销售管理", 内管]])("%s：下发的整份数据有金额、进度，本人写的沟通有正文、别人写的只有条数，没有联系人、整号、别人的附件、来源线索、所在地；画像只给负责人", async (_n, id) => {
     const r = await 以(id, () => 读项目详情(我(), 项.别));
     if (r.种 !== "有") throw new Error("该看得到");
     expect(r.props.p).toMatchObject({ amount: 50000, phase: "订单", node: "备货", contact: null, 客户资料不给: true, 沟通收起: { 条数: 1 } });
@@ -179,8 +180,9 @@ describe("一、别线公海客户名下、不在公海的项目", () => {
     expect(JSON.stringify(r)).not.toContain(他的);
     expect(r.props.p.customer).toMatchObject({ name: "探-别线客", school: null });
     expect(r.props.联系人们).toEqual([]);
-    expect(JSON.stringify(r)).not.toMatch(漏);
-    expect(JSON.stringify(await 以(id, () => 看板补必填料(项.别)))).not.toMatch(漏);
+    // 画像：负责人本人要靠它推节点，给（T-0759 乙）；上级照旧不给
+    if (id === 内销) expect(r.props.p.画像?.值.demandStatus).toBe("需求值WWW"); else expect(r.props.p.画像).toBeUndefined();
+    for (const x of [r, await 以(id, () => 看板补必填料(项.别))]) expect(id === 内销 ? JSON.stringify(x).replaceAll("需求值WWW", "") : JSON.stringify(x)).not.toMatch(漏);
   });
   it("隔级上级：三路停在项目页，下属和直属上级写的都收起，只有条数", async () => {
     const r = await 三路(大管, 项.别, 客别);
@@ -277,11 +279,12 @@ describe("二、沟通按记录人给", () => {
     expect(await 以(内销, () => readCustomerFeedRow(客别, 管写))).toMatchObject({ ok: false });
     expect((await 以(旁人, () => 我写的沟通(我(), { customerId: 客别 }))).rows).toEqual([]);
   });
-  it("附件：本人记且本人传的能看；别人传到我那条的、别人记的不给；传、删不放开", async () => {
+  it("附件：本人记且本人传的能看；别人传到我那条的、别人记的不给；自己项目上自己传的能传能删（T-0759 乙），上级在别人的项目上不放开", async () => {
     const 看 = async (id: string, 图: string, 改: boolean | "删" = false) => { const a = (await raw.attachment.findUnique({ where: { id: 图 } }))!; return !("错" in (await 以(id, () => 认附件父记录(a, 改)))); };
     expect([await 看(内销, 图自), await 看(内销, 图他), await 看(内销, 图管)]).toEqual([true, false, false]);
     expect([await 看(内管, 图管), await 看(内管, 图他), await 看(内管, 图自)]).toEqual([true, false, false]);
-    expect([await 看(内销, 图自, true), await 看(内销, 图自, "删")]).toEqual([false, false]);
+    expect([await 看(内销, 图自, true), await 看(内销, 图自, "删"), await 看(内销, 图他, true), await 看(内销, 图他, "删")]).toEqual([true, true, false, false]);
+    expect([await 看(内管, 图管, true), await 看(内管, 图管, "删")]).toEqual([false, false]);
   });
   it("本人放走客户：第 89 天项目打不开、自己写的也收起（包在 看全部 里判也一样）；满 90 天恢复", async () => {
     const 原 = await raw.customerPool.findUnique({ where: { customerId: 客别 } });
@@ -344,6 +347,29 @@ describe("二之二、客户是自己的、项目自己在别线公海", () => {
     expect(x.rows.find((f) => f.id === 他记)?.content).toBe("别业务线的公海客户，内容不显示");
     expect(JSON.stringify(x)).not.toContain("同事记的SSS");
   });
+  it("客户页沟通的附件：别线公海项目上只给本人传的、名字打码、不给删；不挂别线的照旧；上传人编号都不下发", async () => {
+    const 普项 = (await raw.project.create({ data: { name: "探-自己客的普通项目", customerId: 客, ownerId: 内销, creatorId: 内销, phase: "商机", node: "需求确认", bizLine: "内贸" } })).id;
+    const 普记 = (await raw.followUp.create({ data: { customerId: 客, ownerId: 内销, type: "PHONE", title: "跟进", content: "普通沟通", occurredAt: 此刻 } })).id;
+    await raw.followUpProject.create({ data: { followUpId: 普记, projectId: 普项, node: "需求确认" } });
+    const 传 = (followUpId: string, userId: string, name: string) => raw.attachment.create({ data: { followUpId, userId, name, mime: "image/png", size: 1, sha256: "ab12", createdAt: 此刻 } as never });
+    await 传(我记, 内销, "我传的13511112222.png"); await 传(我记, 外销, "同事传到我那条DDD.png"); await 传(他记, 外销, "同事的图EEE.png");
+    await 传(普记, 内销, "普通我传.png"); await 传(普记, 外销, "普通同事传.png");
+    try {
+      const x = await 以(内销, () => loadCustomerFeed(客));
+      if (!x.ok) throw new Error(x.error);
+      const 附 = (id: string) => x.rows.find((f) => f.id === id)?.附件 ?? [];
+      expect(附(我记)).toHaveLength(1);
+      expect(附(我记)[0].name).toMatch(/^我传的.*\*.*\.png$/);
+      expect(附(我记)[0].可删).toBeUndefined();
+      expect(附(他记)).toEqual([]);
+      expect(附(普记).map((a) => [a.name, a.可删]).sort()).toEqual([["普通同事传.png", undefined], ["普通我传.png", "限时"]].sort());
+      expect(JSON.stringify(x)).not.toMatch(/传的人|同事传到我那条DDD|同事的图EEE|我传的13511112222/);
+    } finally {
+      await raw.attachment.deleteMany({ where: { followUpId: { in: [我记, 他记, 普记] } } });
+      await raw.followUp.delete({ where: { id: 普记 } });
+      await raw.project.delete({ where: { id: 普项 } });
+    }
+  });
   it("复盘「沟通」：项目在别线公海也判，自己写的打码、同事写的收起，条数不变", async () => {
     const x = await 以(内销, () => 看全部(() => 复盘沟通of(undefined, { 段: "custom", 区间: { from: dayjs(此刻).format("YYYY-MM-DD"), to: dayjs(此刻).format("YYYY-MM-DD") }, now: dayjs(此刻), 我: 我() } as never)));
     const 在 = x.行.filter((f) => f.projectId === 池);
@@ -397,6 +423,42 @@ describe("二之三、附件接口真取一遍（GET /api/attachments/<编号>�
       expect(await 段.text()).toBe("2345");
       expect(段.headers.get("content-range")).toBe("bytes 2-5/10");
       for (const x of [整, 段]) { expect(名(x)).toMatch(/录音.*\*.*\.mp3$/); expect(名(x)).not.toContain("13911112222"); }
+    }
+  });
+  it("沟通记在看得到的客户名下、却挂在客户在别线公海的自己项目上（老数据）：只认本人记、本人传的，列、看、下载、探、删都一样", async () => {
+    const 项 = (await raw.project.create({ data: { name: "探-客户不一致的项目", customerId: 客别, ownerId: 内销, creatorId: 内销, phase: "商机", node: "需求确认", bizLine: "内贸" } })).id;
+    const 记 = async (ownerId: string) => { const f = await raw.followUp.create({ data: { customerId: 普客, ownerId, type: "PHONE", title: "跟进", content: "老数据", occurredAt: 此刻 } }); await raw.followUpProject.create({ data: { followUpId: f.id, projectId: 项, node: "需求确认" } }); return f.id; };
+    const 传 = async (followUpId: string, userId: string, name: string) => { const id = (await raw.attachment.create({ data: { followUpId, userId, name, mime: "image/png", size: 10, sha256: "ab12", createdAt: 此刻 } as never })).id; fs.writeFileSync(附件文件(id), "0123456789"); return id; };
+    const 我条 = await 记(内销), 他条 = await 记(内管);
+    const 我我 = await 传(我条, 内销, "我传13911112222.png"), 我他 = await 传(我条, 内管, "别人传到我这条.png"), 他他 = await 传(他条, 内管, "别人的.png"), 他我 = await 传(他条, 内销, "我传到别人那条.png");
+    const 参 = (图: string) => ({ params: Promise.resolve({ id: 图 }) });
+    const 列 = (f: string) => 以(内销, () => 列附件口(new Request(`http://x/api/attachments?followUpId=${f}`)));
+    const 四样 = async (图: string) => [
+      (await 取(内销, 图)).status,
+      (await 以(内销, () => 取附件(new Request(`http://x/api/attachments/${图}?download`), 参(图)))).status,
+      (await 以(内销, () => 探附件(new Request(`http://x/api/attachments/${图}`, { method: "HEAD" }), 参(图)))).status,
+    ];
+    try {
+      for (const 图 of [我他, 他他, 他我]) {
+        expect.soft(await 四样(图)).toEqual([404, 404, 404]);
+        expect.soft((await 以(内销, () => 删附件口(new Request("http://x", { method: "DELETE" }), 参(图)))).status).toBe(404);
+        expect(await raw.attachment.count({ where: { id: 图 } })).toBe(1);
+      }
+      expect.soft((await 列(他条)).status).toBe(404);
+      const 我列 = await 列(我条);
+      expect(我列.status).toBe(200);
+      const { 附件 } = await 我列.json() as { 附件: { id: string; name: string }[] };
+      expect.soft(附件.map((a) => a.id)).toEqual([我我]);
+      expect.soft(JSON.stringify(附件)).not.toContain("13911112222");
+      expect(await 四样(我我)).toEqual([200, 200, 200]);
+      expect(名(await 取(内销, 我我))).not.toContain("13911112222");
+      expect("错" in (await 以(内销, () => 认父记录({ followUpId: 他条 }, true)))).toBe(true);
+      expect(await 以(内销, () => 认父记录({ followUpId: 我条 }, true))).toMatchObject({ 只本人传的: 内销 });
+      expect((await 以(内销, () => 删附件口(new Request("http://x", { method: "DELETE" }), 参(我我)))).status).toBe(200);
+    } finally {
+      await raw.attachment.deleteMany({ where: { followUpId: { in: [我条, 他条] } } });
+      await raw.followUp.deleteMany({ where: { id: { in: [我条, 他条] } } });
+      await raw.project.delete({ where: { id: 项 } });
     }
   });
   it("普通客户的附件照常 200，文件名原样", async () => {
@@ -704,10 +766,11 @@ describe("三、这种项目上的写操作（放最后：会改数据）", () =
     expect(JSON.stringify(r)).not.toMatch(漏);
     expect((await raw.project.findUnique({ where: { id: 项.商 }, select: { node: true } }))!.node).toBe(到);
   });
-  it("看 / 传附件、搜联系人：拒绝或给空，不带出内容", async () => {
-    for (const 改 of [false, true]) expect("错" in (await 以(内销, () => 认父记录({ projectId: 项.别 }, 改)))).toBe(true);
+  it("附件只认自己传的；搜联系人给空，不带出内容", async () => {
+    for (const 改 of [false, true]) expect(await 以(内销, () => 认父记录({ projectId: 项.别 }, 改))).toMatchObject({ 只本人传的: 内销 });
+    for (const 改 of [false, true]) expect("错" in (await 以(内管, () => 认父记录({ projectId: 项.别 }, 改)))).toBe(true);
     expect(await 以(内销, () => 认父记录({ followUpId: 沟通 }, false))).toMatchObject({ 只本人传的: 内销 });
-    expect("错" in (await 以(内销, () => 认父记录({ followUpId: 沟通 }, true)))).toBe(true);
+    expect(await 以(内销, () => 认父记录({ followUpId: 沟通 }, true))).toMatchObject({ 只本人传的: 内销 });
     expect(await 以(内销, () => 搜项目联系人(项.别, ""))).toEqual([]);
   });
 });
