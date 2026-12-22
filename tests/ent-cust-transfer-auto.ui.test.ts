@@ -97,6 +97,8 @@ it("市场成员 + 暂不分配：默认指定分配（和原来一样选人）�
     expect(await 方式.getByRole("radio", { name: "指定分配" }).getAttribute("aria-checked")).toBe("true");
     expect(await 框.getByRole("combobox", { name: "转给谁" }).count()).toBe(1);
     expect(await 框.getByRole("button", { name: /^转\s*让$/ }).isDisabled()).toBe(true);
+    // T-0456：灰着说缺什么
+    expect(await 框.getByRole("button", { name: /^转\s*让$/ }).locator("xpath=..").getAttribute("aria-label")).toBe("先选接手人");
 
     await 方式.getByRole("radio", { name: "自动分配" }).click();
     expect(await 框.getByRole("combobox", { name: "转给谁" }).count()).toBe(0);

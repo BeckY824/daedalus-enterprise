@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Tooltip } from "antd";
 import { InfoCircleOutlined, LockOutlined } from "@ant-design/icons";
 
@@ -39,6 +39,44 @@ export function InfoTip({ text, label = "说明", testid, placement = "top", 最
   return (
     <Tooltip title={text} trigger={["hover", "focus", "click"]} placement={placement} styles={{ root: { maxWidth: 最宽 } }}>
       <button type="button" className="sc-info" aria-label={读屏} data-testid={testid} suppressHydrationWarning={suppressHydrationWarning}><InfoCircleOutlined aria-hidden /></button>
+    </Tooltip>
+  );
+}
+
+/**
+ * 灰按钮说明（T-0456，UI 最终版 2-四-3c）：按钮因为权限 / 状态 / 缺必填 / 没选中而灰时，一句「为什么不能点 + 怎样才能点」。
+ * 灰按钮自己收不到悬停、点击和焦点，由外面这层 span 接：鼠标悬停、键盘 Tab 到、触屏点一下都弹浅色浮层；触屏再点别处收起。
+ *   - why 空 = 按钮能点（或只是正在提交、加载中）：什么都不弹、不占 Tab；外壳一直在，按钮不会因为由灰变亮而重挂
+ *   - why 必须来自真正让它变灰的那个条件；能不能点照旧由按钮自己的 disabled 管，这里不管
+ *   - 点灰按钮不往外冒（列表行、卡片不会跟着点开）；要记「点了灰按钮」的传 on点灰
+ */
+export function WhyOff({ why, children, on点灰, className, testid, placement = "top" }: {
+  why: string | null | undefined | false; children: ReactNode; on点灰?: () => void; className?: string; testid?: string; placement?: "top" | "topRight" | "topLeft";
+}) {
+  const 灰 = !!why;
+  const [开, set开] = useState(false);
+  const 壳 = useRef<HTMLSpanElement>(null);
+  /** 手指点开的：手指抬起浏览器会报「移开了」，不跟着收，等点别处或失焦 */
+  const 触 = useRef(false);
+  useEffect(() => {
+    if (!开) return;
+    const 点别处 = (e: PointerEvent) => { if (!壳.current?.contains(e.target as Node)) { 触.current = false; set开(false); } };
+    document.addEventListener("pointerdown", 点别处, true);
+    return () => document.removeEventListener("pointerdown", 点别处, true);
+  }, [开]);
+  return (
+    <Tooltip title={why || null} open={开 && 灰} trigger={["hover", "focus"]} placement={placement} onOpenChange={(v) => { if (v || !触.current) set开(v); }}>
+      <span
+        ref={壳}
+        className={className ? `why-off ${className}` : "why-off"}
+        data-testid={testid}
+        {...(灰 ? { "data-off": "", role: "group", "aria-label": why, tabIndex: 0 } : {})}
+        onPointerDown={(e) => { 触.current = e.pointerType === "touch"; }}
+        onBlur={() => { 触.current = false; }}
+        onClick={灰 ? (e) => { e.stopPropagation(); set开(true); on点灰?.(); } : undefined}
+      >
+        {children}
+      </span>
     </Tooltip>
   );
 }

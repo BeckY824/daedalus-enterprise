@@ -10,6 +10,8 @@ import { useRouter } from "next/navigation";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
 import { Button, Card, Input, Modal, Popconfirm, Space, Tag } from "antd";
+import { WhyOff } from "@/components/SchemeC";
+import { 金额重填话 } from "@/lib/disabled-why";
 import { 金额 } from "@/lib/currency";
 import RateInput from "@/app/(app)/settings/seg/RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
@@ -91,7 +93,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
           <Space.Compact>
             <AmountInput key={填币 /* 币种变了重挂：光标还在格里时，框会留着旧字、和退回的数对不上 */} aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={填币} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
-            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${填币} 确认` : "保存"}</SaveButton>
+            <WhyOff why={忙 ? null : 金额认不出(底价) ? 金额重填话 : 底价 === t.项目底价 && !t.提示 && "底价没改过，改了才能保存"}><SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${填币} 确认` : "保存"}</SaveButton></WhyOff>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}由项目负责人本人填，没填时财务可以在结算里补`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
@@ -233,7 +235,7 @@ export function SplitModal({ projectId, t, onClose }: { projectId: string; t: �
       footer={(
         <Space>
           <Button onClick={onClose}>取消</Button>
-          <SaveButton disabled={!!问题} 做={存} 成了={onClose}>保存</SaveButton>
+          <WhyOff why={问题} placement="topRight"><SaveButton disabled={!!问题} 做={存} 成了={onClose}>保存</SaveButton></WhyOff>
         </Space>
       )}
     >

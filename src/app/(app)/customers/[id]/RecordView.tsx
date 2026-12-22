@@ -18,7 +18,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { 疑似重复页, 疑似重复公海页 } from "../dupe-words";
 import { LinkPending } from "@/components/NavProgress";
-import { ReadonlyPill } from "@/components/SchemeC";
+import { ReadonlyPill, WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { Button, Card, Drawer, Dropdown, Input, Modal, Space, Tag, Avatar, Checkbox, Tooltip, Select, Typography, type MenuProps } from "antd";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 原负责人不能领回提示, 公海客户先领取话, 无效客户不能领短话 } from "@/lib/enterprise/pool-rules";
@@ -1594,7 +1594,7 @@ export default function RecordView({
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
               : 管理员只读 || !能领 ? null : 原负责人领不回
-              ? <Tooltip title={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></Tooltip>
+              ? <WhyOff why={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}
@@ -1718,7 +1718,7 @@ export default function RecordView({
                 <div className="rec-field-k">销售负责人</div>
                 <div className="rec-field-v rec-owner-v">
                   <span className="rec-owner-name">{customer.salesOwnerName ?? (企业 ? <span className="rec-field-empty" title="未分配">{空值符}</span> : <span className="rec-field-empty">未分配</span>)}</span>
-                  {能转让 && <span title={转让灰 ?? undefined}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></span>}
+                  {能转让 && <WhyOff why={转让灰}><Button type="link" size="small" className="rec-owner-transfer" disabled={!!转让灰} onClick={开客户转让}>转让</Button></WhyOff>}
                 </div>
               </div>
             )}
@@ -1896,14 +1896,14 @@ export default function RecordView({
                 {aiEnabled ? "「AI 解析」会把它整理成沟通记录并留存原文；「直接记」原样存为一条记录" : "Enter 换行，写完点「直接记」"}
               </span>
               {aiEnabled && (
-                <Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={memo.trim().length < 5 || AI已用完} onClick={() => openFollow(null, memo)}>
+                <WhyOff why={AI已用完 ? AI用完话 : memo.trim().length < 5 && "先写至少 5 个字，AI 才能解析"}><Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={memo.trim().length < 5 || AI已用完} onClick={() => openFollow(null, memo)}>
                   AI 解析
                   <AiCost />
-                </Button>
+                </Button></WhyOff>
               )}
-              <Button size="small" loading={quickSaving} disabled={!memo.trim()} onClick={() => void quickSave()}>
+              <WhyOff why={!memo.trim() && "先写内容，才能记"}><Button size="small" loading={quickSaving} disabled={!memo.trim()} onClick={() => void quickSave()}>
                 直接记
-              </Button>
+              </Button></WhyOff>
             </div>
             {速记话 && <div role={速记话.错 ? "alert" : "status"} className={速记话.错 ? "cd-task-err" : "rec-plan-said"}>{速记话.话}</div>}
           </div>}

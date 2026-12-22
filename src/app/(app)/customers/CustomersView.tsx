@@ -18,6 +18,7 @@ import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
 import FollowPlanBox from "./FollowPlanBox";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
+import { WhyOff } from "@/components/SchemeC"; import { 批量删灰话 } from "@/lib/disabled-why";
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
@@ -1319,7 +1320,7 @@ export default function CustomersView({
           <div>
             <Space size={2}>
               {公海里 && 能新建和领取 && 能领 && (
-                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
+                <WhyOff why={领不回.has(r.id) && 原负责人不能领回提示}><Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
                   onClick={async () => {
                     // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
                     if (!取领取闸().可以领()) {
@@ -1329,7 +1330,7 @@ export default function CustomersView({
                     }
                     set领取中id(r.id);
                     try { 公海提示(await 领取([r.id]), "领取", [r.id]); } finally { 取领取闸().领完了(); set领取中id(null); }
-                  }}>领取</Button>
+                  }}>领取</Button></WhyOff>
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
@@ -1466,8 +1467,8 @@ export default function CustomersView({
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
     const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
       : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
-    return <><span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
-      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></span>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
+    return <><WhyOff why={灰}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
+      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></WhyOff>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
   };
 
   return (
@@ -1766,20 +1767,19 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {!含页外 && !含只读能转 && 能删 && <Button
+            {!含页外 && !含只读能转 && 能删 && <WhyOff why={selected.every((id) => 删不了.has(id)) && 批量删灰话(选中行.length > 0 && 选中行.every((r) => !!r.pool))}><Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
               // 勾的全是删不了的：灰着；混着的不再整批拦下，框里写明跳过谁、删其余的（原型 cu.bulkdel）
               disabled={selected.every((id) => 删不了.has(id))}
-              title={selected.every((id) => 删不了.has(id)) ? "勾的都不是你负责的，删不了" : undefined}
               onClick={() => {
                 const 名 = (id: string) => { const r = 选中行.find((x) => x.id === id); return { id, name: r ? 叫(r) : "" }; };
                 void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
               }}
             >
               删除
-            </Button>}
+            </Button></WhyOff>}
             {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
             {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}
           </>
