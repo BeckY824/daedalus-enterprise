@@ -46,12 +46,12 @@ export default function PerUserRatesCard({
   if (上回 !== 比例) {
     set上回(比例);
     // 口径已经存进去的人，收起那几格的旧草稿一起丢掉，免得以后切回来又冒出来
-    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 隐底价 || 比例[id]?.口径 === "结算金额")))]);
+    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 隐底价 || (选口径 && 比例[id]?.口径 === "结算金额"))))]);
     set草稿(Object.fromEntries(剩.filter(([, x]) => Object.keys(x).length)));
   }
   const [找, set找] = useState("");
   const 值 = (id: string): 一人 => ({ ...原值(比例, id), ...草稿[id] });
-  const 按金额 = (id: string) => 隐底价 || 值(id).口径 === "结算金额";
+  const 按金额 = (id: string) => 隐底价 || (选口径 && 值(id).口径 === "结算金额"); // 每人选关着就按底价算，存过的口径不作数
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 每人选没开：只交底价、溢价（和从前一样），库里存的口径、结算金额比例不动
   const 改了的 = Object.fromEntries(Object.entries(草稿).filter(([id]) => 名.has(id)).flatMap(([id, x]): [string, Partial<一人>][] => {

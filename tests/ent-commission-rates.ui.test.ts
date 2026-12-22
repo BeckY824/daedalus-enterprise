@@ -355,3 +355,18 @@ it("收起的格不校验也不提交：底价填错、溢价改对后切「按�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("每人选结算口径关着：存过「按结算金额」的人照样摆底价、溢价两格，能改能存，只交改过的那格", async () => {
+  const { page, errors, 按人卡 } = await open(true, 1366, "none", true, false, true);
+  try {
+    await page.evaluate(() => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 选: false, 换比例: { u1: { 底价比例: 5, 口径: "结算金额", 结算金额比例: 8 } } }));
+    await expect.poll(() => 按人卡.getByLabel("张三 结算口径").count()).toBe(0);
+    expect(await 按人卡.getByLabel("张三 底价提成比例").inputValue()).toBe("5.00");
+    const 溢 = 按人卡.getByLabel("张三 溢价提成比例");
+    await 溢.fill("20"); await 溢.blur();
+    await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 溢价比例: 20 } });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
