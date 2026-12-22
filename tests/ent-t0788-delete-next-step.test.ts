@@ -22,8 +22,9 @@ import { deleteFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { undoProposal } from "@/app/(app)/dashboard/apply";
 import { 恢复 } from "@/lib/enterprise/soft-delete";
-import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
+import { 带出下一步, 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 取计划页属性 } from "@/app/(app)/follow-ups/plans/load";
+import { 明细文字 } from "@/lib/audit-detail";
 import { 照数 } from "@/lib/reminders-db";
 import { 复盘项目下一步逾期of } from "@/lib/project/board-project-next-db";
 import { 到期提醒扫一遍 } from "@/lib/enterprise/due-notice";
@@ -70,8 +71,7 @@ describe("是这条带出来的：清空", () => {
     expect(await 下一步()).toEqual(空);
     const 痕 = await 清空痕();
     expect(痕).toHaveLength(1);
-    expect(痕[0].summary).toContain("发报价单");
-    expect(JSON.parse(痕[0].detail!)).toMatchObject({ 原因: "删沟通带走", 沟通id: id, 下一步: { 原: "发报价单", 新: null }, 下一步时间: { 原: 原.nextStepAt!.toISOString(), 新: null } });
+    expect(JSON.parse(痕[0].detail!)).toMatchObject({ 原因: "删沟通带走", 沟通id: id, 下一步时间: { 原: 原.nextStepAt!.toISOString(), 新: null } });
     expect(await 恢复({ id: 老板, role: "ADMIN" }, "FollowUp", id)).toMatchObject({ ok: true });
     expect(await 下一步()).toEqual(空);
   });
@@ -119,6 +119,33 @@ describe("是这条带出来的：清空", () => {
   });
 });
 
+it("前面那条同一时间、但写的是别的事：照清", async () => {
+  await 记({ 下一步: "更早的一步" });
+  await 删(await 记());
+  expect(await 下一步()).toEqual(空);
+});
+
+describe("日志里不留下一步原文", () => {
+  it("记沟通、建项目带首条、删沟通带走：摘要和明细都没有原文，展开明细也不露一串码", async () => {
+    const id = await 记({ 下一步: "独一份的下一步" });
+    const r = await 给客户建项目({ customerId: 客户, 项目: { name: "新项目", ownerId: 销售 }, 跟进: { type: "PHONE", content: "聊了需求", occurredAt: `${北京日期(-1)} 10:00`, 节点: "潜客培育", 明确回复: true, 下一步: "独一份的下一步", 下一步时间: 后(2) } } as never);
+    expect(r.ok).toBe(true);
+    await 删(id);
+    expect(await 清空痕()).toHaveLength(1);
+    const 行们 = await raw.auditLog.findMany();
+    expect(行们.filter((x) => x.detail?.includes('"带出下一步":'))).toHaveLength(2);
+    for (const x of 行们) {
+      expect(`${x.summary}${x.detail}`).not.toContain("独一份的下一步");
+      expect(明细文字(x.detail)).not.toMatch(/带出下一步|指纹|[0-9a-f]{40}/);
+    }
+  });
+  it("指纹：同一句话换项目、换时间都不同，同样的三样才相同", () => {
+    const 时 = new Date(0), 码 = (p: string, t: Date | null) => JSON.stringify(带出下一步(p, { nextStepText: "发报价单", nextStepAt: t }).带出下一步?.指纹);
+    expect(码("a", 时)).toBe(码("a", 时));
+    expect(new Set([码("a", 时), 码("b", 时), 码("a", null)]).size).toBe(3);
+  });
+});
+
 describe("拿不准的不动", () => {
   const 不动 = async (id: string) => {
     const 前 = await 下一步();
@@ -133,6 +160,29 @@ describe("拿不准的不动", () => {
     await 不动(一);
     await 记({ 下一步: "约见面" });
     await 不动(二);
+  });
+  it("同一条重复记了两遍：删后一条，前一条还写着同一份，不动（填没填时间都一样）", async () => {
+    for (const 时间 of [后(3), null]) {
+      const 一 = await 记({ 下一步: "等对方回复", 下一步时间: 时间 });
+      const 二 = await 记({ 下一步: "等对方回复", 下一步时间: 时间 });
+      await 不动(二);
+      await raw.project.update({ where: { id: 项目 }, data: 空 });
+      await raw.auditLog.deleteMany({});
+    }
+  });
+  it.each(["项目建档日志", "客户建档日志"])("首条沟通写着同一份、没填时间：删后一条不动（%s）", async (在哪) => {
+    const 首 = await 记({ 下一步: "等对方回复", 下一步时间: null });
+    await raw.followUpProject.update({ where: { followUpId: 首 }, data: { withProjectCreate: true } });
+    const 行 = await raw.auditLog.findFirstOrThrow({ where: { entity: "FollowUp", entityId: 首 } });
+    const d = JSON.parse(行.detail!);
+    delete d.带出下一步.沟通id;
+    await raw.auditLog.update({ where: { id: 行.id }, data: { action: "create", detail: JSON.stringify({ 带出下一步: d.带出下一步 }), ...(在哪 === "项目建档日志" ? { entity: "Project", entityId: 项目 } : { entity: "Customer", entityId: 客户 }) } });
+    await 不动(await 记({ 下一步: "等对方回复", 下一步时间: null }));
+  });
+  it("前面有条上线前记的、没填时间也写过下一步（不知道写的什么）：不动", async () => {
+    const 老 = await 记({ 下一步时间: null });
+    await raw.auditLog.updateMany({ where: { entity: "FollowUp", entityId: 老 }, data: { detail: JSON.stringify({ 写了下一步: true }) } });
+    await 不动(await 记({ 下一步时间: null }));
   });
   it("待办上改过时间的，改回原来的时间也一样", async () => {
     const id = await 记();
@@ -152,7 +202,7 @@ describe("拿不准的不动", () => {
       // 判断都读完、要写之前插进别人的改动
       const 插 = new Proxy(tx, { get(t, k) {
         if (k !== "project") return Reflect.get(t, k);
-        return { updateMany: async (a: Prisma.ProjectUpdateManyArgs) => {
+        return { findUnique: (a: Prisma.ProjectFindUniqueArgs) => t.project.findUnique(a), updateMany: async (a: Prisma.ProjectUpdateManyArgs) => {
           await t.project.update({ where: { id: 项目 }, data: { nextStepText: "别人刚写的" } });
           return t.project.updateMany(a);
         } };
