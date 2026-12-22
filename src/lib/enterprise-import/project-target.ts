@@ -15,6 +15,7 @@ import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
 import { 是结局, 本套名, 企业版字典, type 阶段 } from "../project/nodes";
+import { 归阶段的结局 } from "../project/stage-dict";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 回收原因前缀 } from "../project/timeout";
 import { 卡点随项目换人, 转让接手理由 } from "../project/blocker";
@@ -44,7 +45,7 @@ type Tx = Prisma.TransactionClient;
 export const 无主入池理由 = `${回收原因前缀}导入时没有负责人`;
 
 /** 进「没写进去的」、撤回 / 恢复留下来的原因（T-0219） */
-export const 导入进订单缺签约话 = "这个项目以前进过订单、签约日期空着，导入不改它的阶段（不然业绩会算两次）；请到项目上划转（或推进）到订单并填签约日期";
+export const 导入进订单缺签约话 = "这个项目以前进过订单、签约日期空着，导入不改它的阶段和结局（不然业绩会算两次）；请到项目上划转（或推进）到订单并填签约日期";
 /** 原系统把已有项目换了客户：这一格不写，记进「没写进去的」（T-0767） */
 export const 导入不换项目客户话 = "所属客户没改：导入不改已有项目的所属客户，要换请打开这个项目用「换客户」；这一行其余的格照写";
 
@@ -197,10 +198,13 @@ const 位置格们 = ["stage", "status", "closedAt"] as const;
 
 /**
  * 这次会把项目从别的阶段改进订单、而它以前进过订单、签约日期又空着（T-0219）：阶段不写。
- * 写了就是第二条「商机→订单」留痕，没有签约日期可认，两个月各算一单。导入 / 冲突先判它好写说明，撤回 / 恢复整行留下，改项目 兜底
+ * 写了就是第二条「商机→订单」留痕，没有签约日期可认，两个月各算一单。
+ * 阶段这格没变、只来订单的结局（上次已写就是尾款结算，原系统改成交付结清）也算：不拦结局会落在商机上。导入 / 冲突先判它好写说明，撤回 / 恢复整行留下，改项目 兜底
  */
 export async function 进订单缺签约(tx: Tx, id: string, 改动: Record<string, unknown>): Promise<boolean> {
-  if (!签约日期开着() || !改动.stage || 节点所在阶段(String(改动.stage)) !== "订单") return false;
+  if (!签约日期开着()) return false;
+  const 要进订单 = 改动.stage ? 节点所在阶段(String(改动.stage)) === "订单" : !!改动.status && 归阶段的结局(企业版字典, "订单").includes(String(改动.status));
+  if (!要进订单) return false;
   const p = await tx.project.findUnique({ where: { id }, select: { phase: true, signDate: true } });
   return !!p && p.phase !== "订单" && !p.signDate && (await 进过订单(tx, id));
 }
@@ -212,8 +216,8 @@ export async function 跳过进订单(
   m: { 改动: 格们; 冲: 格们; before: 格们; 上次: 格们; 新上次: 格们 },
   记: (话: string) => Promise<void>,
 ): Promise<boolean> {
-  const 冲的 = (m.冲.stage as { 原系统?: unknown } | undefined)?.原系统;
-  if (!(await 进订单缺签约(tx, id, { stage: m.改动.stage ?? 冲的 }))) return false;
+  const 来的 = (k: "stage" | "status") => m.改动[k] ?? (m.冲[k] as { 原系统?: unknown } | undefined)?.原系统;
+  if (!(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
   for (const k of 位置格们) {
     delete m.改动[k];
     delete m.冲[k];

@@ -27,7 +27,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 改项目节点 as 收口改节点 } from "@/lib/project/node-write";
 import { 本套位置, 是阶段, type 位置 } from "@/lib/project/nodes";
-import { 同名们 } from "@/lib/project/stage-dict";
+import { 同名们, 阶段们 } from "@/lib/project/stage-dict";
 import type { 阶段字典 } from "@/lib/project/stage-dict";
 import { 留存划转前缀 } from "@/lib/project/imported";
 import { 原下一步备注, 隐藏潜客培育不能进 } from "@/lib/project/db";
@@ -340,6 +340,13 @@ export async function 待我审的划转(me: 谁, org: 组织, 字典: 阶段字
   }));
 }
 
+/** 申请框里能选的：每个阶段的进程。现在停的这一步（没有结局时）、藏起来的潜客培育、划不出订单时的别的阶段都不给选（提交时服务端照样再判） */
+function 可划目标(字典: 阶段字典, 现: { phase: string; node: string; result?: string | null }, 隐: boolean, 只能订单: boolean): { 阶段: string; 进程们: string[] }[] {
+  return 阶段们.filter((s) => !只能订单 || s === "订单")
+    .map((s) => ({ 阶段: s, 进程们: 字典.节点们[s].filter((n) => !(现.phase === s && 现.node === n && !现.result) && !培育拦(隐, 现, { phase: s, node: n })) }))
+    .filter((x) => x.进程们.length);
+}
+
 /** 项目页、客户页「划转阶段」那一格要的：不是留存项目 null（入口不出现）；能不能申请、不能的原因、当前待审核那条。调用方已判过这个人能看这个项目 */
 export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行, 字典: 阶段字典, 现在: Date) {
   if (!能用(org) || !p.legacyAt) return null;
@@ -349,12 +356,24 @@ export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行,
   const 挡 = 不能申请(me, p) ?? (await 挡住的(prisma, [{ p, 到阶段: p.phase }], 现在)).get(p.id) ?? null;
   const 出挡 = 挡 || p.phase !== "订单" ? null : (await 挡住的(prisma, [{ p, 到阶段: "" }], 现在)).get(p.id) ?? null;
   const 在外 = p.phase !== "订单" && !p.signDate;
+  const 现 = 本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典);
+  const 申请人 = 待 ? (await prisma.user.findUnique({ where: { id: 待.byUserId }, select: { name: true } }))?.name ?? "" : "";
   return {
+    是负责人: p.ownerId === me.id, 可选: 可划目标(字典, 现, await 隐藏潜客培育开着(), !!出挡),
+    /** 申请人（没申请时 = 负责人）一个能审的人都没有 */
+    没人可审: 找审批人(org, 待?.byUserId ?? p.ownerId) ? null : 话.没人可审,
     /** 划到订单时：原签约日期 = 上次划出订单清掉的，给申请框预填（不填不会自动用它）；必填 = 以前进过订单 */
     原签约日期: 在外 ? await 划出时签约日期(prisma, p.id) : null, 必填签约日期: 在外 && await 进过订单(prisma, p.id),
     能申请: !挡 && !待, 不能的原因: 挡 ?? (待 ? 话.已在审核 : null), 不能划出订单: 出挡, 要问签约日期: !p.signDate, 谁审: 审核人说明(org, p.ownerId),
-    待审核: 待 ? { id: 待.id, 到: 位字({ phase: 待.toPhase, node: 待.toNode }), 理由: 待.reason, 申请时间: 待.createdAt, 能撤回: 待.byUserId === me.id } : null,
+    待审核: 待 ? { id: 待.id, 到: 位字({ phase: 待.toPhase, node: 待.toNode }), 理由: 待.reason, 申请时间: 待.createdAt, 能撤回: 待.byUserId === me.id, 从: 位字({ phase: 待.fromPhase, node: 待.fromNode, result: 待.fromResult }), 申请人, 签约日期: 待.signDate, 能审: 能审(org, me, 待.byUserId) } : null,
   };
+}
+
+/** 项目页那一格：按编号读（调用方已判过这个人能看这个项目）；不是留存项目 = null */
+export async function 项目页划转状态(me: 谁, org: 组织 | null, projectId: string, 字典: 阶段字典, 现在: Date) {
+  if (!能用(org)) return null;
+  const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId } }));
+  return p ? 读划转状态(me, org, p, 字典, 现在) : null;
 }
 
 export async function 通知申请人结果(申请人: string, 批: boolean, 项目名: string, 审核人名: string, id: string, 理由?: string, projectId?: string): Promise<void> {

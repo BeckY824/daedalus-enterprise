@@ -463,6 +463,24 @@ describe("拦截和并发", () => {
     const 定 = await 建({ ...订单一, settleStatus: "已确认" });
     expect(await 态(甲, 定)).toMatchObject({ 能申请: true, 不能划出订单: expect.stringContaining("系统管理员") });
   });
+  it("界面要的几样：谁是负责人、谁能审、能选哪些、没人审得了时那句话", async () => {
+    const 态 = async (u: 人, id: string) => (await 以(u, async () => 读划转状态(u, await 权限组织(), await 读(id), 字典, T0)))!;
+    const id = await 建();
+    const 前 = await 态(甲, id);
+    expect(前).toMatchObject({ 是负责人: true, 没人可审: null });
+    expect(前.可选.map((x) => x.阶段)).toEqual(["线索", "商机", "订单"]);
+    expect(前.可选.find((x) => x.阶段 === "商机")!.进程们).not.toContain(商机末.node); // 现在停的这一步不给选
+    await 申请(id, 订单一, 日串(6, 1));
+    for (const [u, 负责, 审, 撤] of [[甲, true, false, true], [上级, false, true, false], [乙, false, false, false]] as const)
+      expect(await 态(u, id), u.name).toMatchObject({ 是负责人: 负责, 能申请: false, 待审核: { 申请人: 甲.name, 能审: 审, 能撤回: 撤 } });
+    const 定 = await 建({ ...订单一, settleStatus: "已确认" });
+    expect((await 态(甲, 定)).可选.map((x) => x.阶段)).toEqual(["订单"]);
+    await raw.entMember.updateMany({ where: { userId: 甲.id }, data: { managerId: null } });
+    await raw.entMember.deleteMany({ where: { userId: { in: [管.id, 上级.id] } } });
+    await raw.user.updateMany({ where: { id: { in: [管.id, 上级.id] } }, data: { role: "SALES" } });
+    忘掉企业版范围();
+    expect((await 态(甲, await 建())).没人可审).toContain("请联系系统管理员");
+  });
   it("标记只能由脚本打：src 里没有任何地方写 legacyAt（界面、导入、接口都打不上）", () => {
     const 根 = path.resolve(__dirname, "..", "src");
     const 们 = (fs.readdirSync(根, { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f) && !f.startsWith("generated"));

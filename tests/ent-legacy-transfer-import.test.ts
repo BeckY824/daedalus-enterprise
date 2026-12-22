@@ -112,6 +112,28 @@ describe("以前进过订单、签约日期空着：导入不改进订单", () =
     expect(await 明细(批)).toContain(导入进订单缺签约话);
   });
 
+  it("上次已写是尾款结算、划回了商机，原系统只改成交付结清：阶段没变，结局也不落在商机上；再导照样提示", async () => {
+    await 导([客户表(), 商机表("尾款结算", "12万")]);
+    const { id, phase } = await 项目();
+    expect(phase).toBe("订单");
+    await raw.project.update({ where: { id }, data: { legacyAt: 时(1, 1) } });
+    const 商 = { phase: "商机", node: 字典.节点们.商机[0] };
+    await 划(商, 时(6, 20));
+    const 批 = await 导([商机表("交付结清", "15万")]);
+    expect(await 项目()).toMatchObject({ ...商, result: null, closedAt: null, amount: 150000 });
+    expect(await 明细(批)).toContain(导入进订单缺签约话);
+    expect((await 对照()).status).toBe("OPEN"); // 上次已写留旧值
+    expect(await 明细(await 导([商机表("交付结清", "15万")]))).toContain(导入进订单缺签约话);
+    expect(await 项目()).toMatchObject({ ...商, result: null });
+  });
+
+  it("以前没进过订单的，原系统只改结局照旧写", async () => {
+    await 导([客户表(), 商机表("尾款结算", "12万")]);
+    const 批 = await 导([商机表("交付结清", "12万")]);
+    expect(await 项目()).toMatchObject({ phase: "订单", result: "交付结清" });
+    expect(await 明细(批)).not.toContain(导入进订单缺签约话);
+  });
+
   it("之前挂着的阶段冲突点「采用原系统」：阶段不写、写明原因；两边都改过阶段再导也不循环记冲突", async () => {
     await 导([客户表(), 商机表("需求确认", "12万")]);
     const p = await 项目();
