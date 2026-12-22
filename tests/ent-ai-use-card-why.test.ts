@@ -53,9 +53,9 @@ afterEach(() => { 还原们.forEach((f) => f()); vi.unstubAllEnvs(); invalidateS
 
 const 记的 = () => prisma.auditLog.findMany({ where: { action: "ai_use" } });
 const 三处 = [
-  { 键: "prebrief", 名: "会前简报", 做: () => 生成战前速览({ projectId: 项目 }, 甲), 成: () => { 桩.回 = 速览回; }, 坏: () => { 桩.回 = { 一句话现状: "缺字段" }; }, 成了: (r: unknown) => (r as { ok: boolean }).ok },
-  { 键: "reviewCard", 名: "复盘卡", 做: () => 生成项目复盘卡(项目, 甲), 成: () => { 桩.回 = 复盘回; }, 坏: () => { 桩.回 = { 结论: "" }; }, 成了: (r: unknown) => (r as { ok: boolean }).ok },
-  { 键: "why", 名: "历史问为什么", 做: () => 以谁的身份(甲, () => 问为什么(客户)), 成: () => { 桩.话 = "因为换了负责人。"; }, 坏: () => { 桩.话 = ""; }, 成了: (r: unknown) => (r as { 来源?: string }).来源 === "AI" },
+  { 键: "prebrief", 名: "战前速览", 做: () => 生成战前速览({ projectId: 项目 }, 甲), 成: () => { 桩.回 = 速览回; }, 坏: () => { 桩.回 = { 一句话现状: "缺字段" }; }, 成了: (r: unknown) => (r as { ok: boolean }).ok },
+  { 键: "reviewCard", 名: "AI 复盘", 做: () => 生成项目复盘卡(项目, 甲), 成: () => { 桩.回 = 复盘回; }, 坏: () => { 桩.回 = { 结论: "" }; }, 成了: (r: unknown) => (r as { ok: boolean }).ok },
+  { 键: "why", 名: "历史变更问「为什么？」", 做: () => 以谁的身份(甲, () => 问为什么(客户)), 成: () => { 桩.话 = "因为换了负责人。"; }, 坏: () => { 桩.话 = ""; }, 成了: (r: unknown) => (r as { 来源?: string }).来源 === "AI" },
 ];
 
 for (const { 键, 名, 做, 成, 坏, 成了 } of 三处) describe(名, () => {
