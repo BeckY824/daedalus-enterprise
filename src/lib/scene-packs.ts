@@ -4,7 +4,7 @@
  * 全是纯函数 / 纯数据：只 import 纯数据文件（switch-table、capability-data），不 import capability.ts（它带 capability-store），不碰库、不碰 action。
  * 「应用场景包」的 action、界面都在后面的阶段做。
  *
- * 取值表是方案里的建议值，**待 Even 确认**（标 ★ 的最不确定：强管控的 field_perm、repeat_sleep_assign、record_only_recall）。
+ * 取值表是方案里的建议值，**待 Even 确认**（标 ★ 的最不确定：强管控的 field_perm、repeat_sleep_assign）。
  * 包只改开 / 关，不改数值和表（天数、上限个数、必填清单、字段权限表）；undefined = 这个开关不入包、保持现值。
  */
 import { 开关表, 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
@@ -38,12 +38,10 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   share_confirm: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-H10）
   node_advance: 值(false, true, true), // 范围见下面 包节点范围
   first_two: 值(false, false, true),
-  record_only: 值(false, true, true),
   hide_nurture: 值(undefined, undefined, undefined), // 要开之前先发清单给 Even、确认后才挪，客户亲手开
   push_perm: 值("负责人可推", "负责人可推", "仅上级推"),
   hold_cap: 值(false, true, true),
   node_timeout: 值(false, false, true),
-  record_only_recall: 值(false, false, true), // ★
   tri_state: 值(false, false, true),
   feishu_push: 值(undefined, undefined, undefined),
   sync_feishu: 值(undefined, undefined, undefined),

@@ -13,7 +13,7 @@ import { 企业版字典 } from "./stage-dict";
 import { 必填叫法 } from "./required";
 
 /** 开关总览里，组织规则（orgRules 一个键）管的那几个开关 */
-export type 组织规则开关 = "hold_cap" | "node_timeout" | "node_advance" | "first_two" | "push_perm" | "tri_state" | "record_only" | "record_only_recall" | "hide_nurture";
+export type 组织规则开关 = "hold_cap" | "node_timeout" | "node_advance" | "first_two" | "push_perm" | "tri_state" | "hide_nurture";
 
 export type 一处改动 = {
   /** 哪项：「前两个进程要沟通」 */
@@ -78,7 +78,8 @@ export function 组织规则改动(旧: 组织规则, 新: 组织规则): 一处
   const 内 = 逐行列(t0.节点天数, t1.节点天数, (k) => k, 内天显), 外 = 逐行列(t0.外贸节点天数, t1.外贸节点天数, (k) => `外贸·${k}`, 外天显);
   数项("超时回收处理时长", 内.数 + 外.数, 列话([...内.行们, ...外.行们], 内.数 + 外.数), "改天数", "node_timeout");
   值项("超时计时起算日", t0.起算日 ?? "不设", t1.起算日 ?? "不设", "改起算日", "node_timeout");
-  开关项("「仅记录用」项目也超时回收", t0.仅记录用也回收 === true, t1.仅记录用也回收 === true, "record_only_recall");
+  const 回0 = t0.仅记录用也回收 === true, 回1 = t1.仅记录用也回收 === true;
+  值项("「仅记录用」项目也超时回收", 开关话(回0), 开关话(回1), 回1 ? "打开" : "关掉"); // 设置里没有这个开关了（T-0760），改回上一版还可能动到它，照记
 
   const p0 = 旧.节点推进, p1 = 新.节点推进;
   开关项("节点推进", p0.开, p1.开, "node_advance");
@@ -89,7 +90,6 @@ export function 组织规则改动(旧: 组织规则, 新: 组织规则): 一处
   const s0 = 旧.阶段, s1 = 新.阶段;
   if (s0.推进权限 !== s1.推进权限) 值项("谁能往前推进程", s0.推进权限, s1.推进权限, `改成「${s1.推进权限}」`, "push_perm");
   开关项("前两个进程要沟通", s0.前两节点要沟通, s1.前两节点要沟通, "first_two");
-  开关项("「仅记录用」项目", s0.仅记录用 === true, s1.仅记录用 === true, "record_only");
   开关项("隐藏潜客培育", s0.隐藏潜客培育 === true, s1.隐藏潜客培育 === true, "hide_nurture");
   值项("培育计划字数上限", 字数话(s0.培育计划上限), 字数话(s1.培育计划上限), "改字数上限");
   值项("无效原因字数上限", 字数话(s0.无效原因上限), 字数话(s1.无效原因上限), "改字数上限");
