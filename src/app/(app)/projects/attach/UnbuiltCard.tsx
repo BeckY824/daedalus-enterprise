@@ -69,7 +69,7 @@ function BuildKey({ 做, 禁 }: { 做: () => Promise<unknown>; 禁: boolean }) {
       autoAdjustOverflow={挪进屏}
       classNames={{ root: "ls-ub-pop" }}
       title="补建这条？"
-      description={<span ref={问}>按此刻落人：负责人能接给他，否则按区域自动分配</span>}
+      description={<span ref={问}>负责人这时能接就给他，接不了由你选一位销售</span>}
       okText="补建"
       cancelText="取消"
       onConfirm={async () => { await 做(); }}
@@ -82,8 +82,8 @@ const 网断: { ok: false; error: string; 刷新?: true } = { ok: false, error: 
 
 /**
  * 「挂靠申请」页「重复咨询待补建」（P-公海-15 后半，lib/enterprise/repeat-unbuilt.ts）：
- *   - 管（这条线的销售管理、总管理、系统管理员）：每条的客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间、处理结果；
- *     待补建的可点「补建」（锚在键上的确认浮层；落给谁按点的那一刻，挑不到人时弹框从这条线能接的销售里选一位）、「不补建」（弹框写原因，必填）
+ *   - 管（客户负责人的直属上级、系统管理员）：每条的客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间、处理结果；
+ *     待补建的可点「补建」（锚在键上的确认浮层；落给谁按点的那一刻，负责人接不了时弹框选一位能接的销售）、「不补建」（弹框写原因，必填）
  *   - 我交的（交的市场同事）：只有客户编号、交的时间、状态、处理结果；没有任何键
  * 没办成的原因就地写在那一行（不弹顶部提示）；办成了刷新，顶上留一句结果。出口 C 没建的通知链到这一栏（锚点）
  */
@@ -161,7 +161,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     { title: "客户编号", dataIndex: "客户编号", width: 120, ...省略, render: 一行 },
     { title: "交的时间", dataIndex: "交的时间", width: 150, render: (v: string) => 时刻(v) },
     { title: "状态", dataIndex: "状态", width: 90, render: 状态签 },
-    { title: "处理结果", key: "结果", width: 320, ...省略, render: (_, r) => <结果格 r={r.结果} 空话="等销售管理处理" /> },
+    { title: "处理结果", key: "结果", width: 320, ...省略, render: (_, r) => <结果格 r={r.结果} 空话="等上级指定" /> },
   ];
   const 管宽 = 管列.reduce((s, c) => s + Number(c.width ?? 0), 0);
   const 待几条 = 栏.管?.filter((x) => x.状态 === "待补建").length ?? 0;
@@ -170,8 +170,8 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     <>
       {栏.管 && (
         <Card id={栏id} title="重复咨询待补建" size="small" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
-          <p className="ls-ld-note" title="市场同事查号码撞上同事的客户，这条线挑不到人（或客户负责人到持有上限）时没建线索，留在这里：补建按点的那一刻落人；不补建要写原因；客户进了公海会自动关闭">
-            市场同事交了、当时挑不到人没建线索的咨询：补建按点的那一刻落人；不补建要写原因；客户进了公海会自动关闭
+          <p className="ls-ld-note" title="市场同事查号码撞上同事的客户，客户负责人接不了（停用、暂停接收、到持有上限等）时没建线索，留在这里等直属上级指定：满 90 分钟没处理会再提醒并通知系统管理员；不补建要写原因；客户进了公海会自动关闭">
+            市场同事交了、客户负责人接不了的咨询：点补建选一位销售接手；不补建要写原因；客户进了公海会自动关闭
           </p>
           {成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />}
           {栏.管.length
@@ -191,7 +191,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
       >
         {手选 && (
           <Space orientation="vertical" size={12} className="ls-ub-full">
-            <Alert type="info" showIcon title={`客户负责人接不了，按区域自动分配也挑不到人（${手选.为什么}）：请从这条线能接的销售里选一位`} />
+            <Alert type="info" showIcon title={`${手选.为什么}：请从能接的销售里选一位（暂停接收的不列）`} />
             {手选.候选.length
               ? <Select className="ls-ub-full" placeholder="选接手的销售" value={手选.选 ?? undefined} onChange={(v: string) => set手选({ ...手选, 选: v, 错: null })}
                   options={手选.候选.map((x) => ({ value: x.id, label: x.名 }))} showSearch={{ optionFilterProp: "label" }} />

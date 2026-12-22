@@ -43,7 +43,7 @@ const 打包 = async (body: string) => (await build({
 
 const 行 = (键: string, 状态: string, 补: object = {}) => ({
   键, 状态, 类: "没人接", 客户编号: "NO.000123", 渠道: `小红书|${长}`, 对接人: `王经理${长}（号码撞上的联系人）`, 沟通方式: "电话",
-  沟通时间: "2026-11-20T02:00:00.000Z", 沟通内容: `老客户来电问新一期报价${长}`, 没建原因: "能接的销售本月都已满额", 通知了: `销售管理：${长}`,
+  沟通时间: "2026-11-20T02:00:00.000Z", 沟通内容: `老客户来电问新一期报价${长}`, 没建原因: "客户负责人现在接不了新线索", 通知了: `销售管理：${长}`,
   交的人: `渠运${长}`, 交的时间: "2026-11-23T03:00:00.000Z", 结果: null, ...补,
 });
 
@@ -128,7 +128,7 @@ for (const [宽, 根宽] of [[1280, 1010], [1366, 0], [1920, 0], [390, 0]] as co
       expect(块.右, JSON.stringify(块)).toBeLessThanOrEqual(宽 - 8);
       expect(块.上).toBeGreaterThanOrEqual(0);
       expect(块.下).toBeLessThanOrEqual(900);
-      expect(await 浮.innerText()).toContain("按此刻落人：负责人能接给他，否则按区域自动分配");
+      expect(await 浮.innerText()).toContain("负责人这时能接就给他，接不了由你选一位销售");
       for (const 件 of [浮.locator(".ant-popconfirm-description"), 浮.getByRole("button", { name: 补建键 }), 浮.getByRole("button", { name: 取消键 })]) {
         const 量 = await 件.evaluate((e) => {
           const r = e.getBoundingClientRect(); const 点 = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);

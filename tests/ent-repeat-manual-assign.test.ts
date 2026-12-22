@@ -1,0 +1,255 @@
+/**
+ * 老客户负责人接不了 → 直属上级手动指定，满 90 分钟没指定再提醒（T-0577 乙；客户 E-1416 第 04 条、E-1422 选 B）：
+ *   - 接不了（暂停 / 停用 / 到持有上限）：不建线索、不由系统挑人，只通知客户负责人的直属上级；没填 / 停用 / 不是销售管理 → 系统管理员
+ *   - 上级在「重复咨询待补建」里选人；暂停的人（自己关的、管理员停的）不在框里、提交也拒；系统管理员随时能指定
+ *   - 90 分钟提醒：挂钟、夜里留到早上、只一次；已补建 / 已关闭 / 进公海不提醒；存量已超时的第一遍一起提醒
+ *   - 上级和系统管理员同时点只成一次；通知不带号码、客户名、沟通原文
+ * 时间全是注入的固定毫秒数（周三 10:00 / 21:00 北京）
+ */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "t", role: "SALES", title: "", avatar: null as string | null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 } from "@/lib/enterprise/rules";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
+import { 本人接收key } from "@/lib/enterprise/receive-self";
+import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
+import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 出口C建线索, 出口C框数据 } from "@/app/(app)/customers/repeat-inquiry-actions";
+import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
+import { 读待补建栏, 待补建栏链接, 不能处理待补建话, 手选的人接不了话 } from "@/lib/enterprise/repeat-unbuilt";
+import { 读未建线索, 未建键 } from "@/lib/enterprise/unbuilt-record";
+import { 重复咨询来源 } from "@/lib/project/system-created";
+
+const 分 = 60_000, 时 = 60 * 分, 天 = 24 * 时;
+const 周三十点 = 20_005 * 天 + 2 * 时;
+const 周三二十一点 = 20_005 * 天 + 13 * 时;
+const 在 = (基: number, 加: number) => new Date(基 + 加);
+const 扫 = async (t: Date) => {
+  vi.setSystemTime(t);
+  const { 钟上待补建提醒 } = await import("@/lib/enterprise/repeat-unbuilt-clock");
+  return 钟上待补建提醒(t);
+};
+
+type 人 = { id: string; name: string };
+let 总管: 人, 市场: 人, 甲: 人, 乙: 人, 丙: 人, 上级: 人, 别的管: 人, 渠道: string;
+async function 造人(key: string, name: string, bizRole: string, 补: { line?: string; managerId?: string } = {}): Promise<人> {
+  const u = await prisma.user.create({ data: { email: `${key}@x`, name, title: "", role: "SALES", password: "x" } });
+  await prisma.entMember.create({ data: { userId: u.id, bizRole, ...补 } });
+  return { id: u.id, name };
+}
+const 当 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name }; 忘掉企业版范围(); };
+const 设 = async (k: string, v: unknown) => { await setSetting(k, v); invalidateSettingsCache(); };
+const 原文 = "老客户来电问新一期报价";
+let 序 = 0;
+async function 老客户(owner = 甲.id): Promise<{ id: string; 号: string }> {
+  序 += 1;
+  const 号 = `1390000${String(序).padStart(4, "0")}`;
+  const c = await prisma.customer.create({ data: { name: `老客户${序}`, phone: "", salesOwnerId: owner, channelId: 渠道, attributionChannelId: 渠道, customerNo: 序 } });
+  await prisma.contact.create({ data: { name: "王经理", phone: 号, isPrimary: true, customerId: c.id } });
+  return { id: c.id, 号 };
+}
+async function 交(c: { 号: string }) {
+  当(市场);
+  return 出口C建线索("手机号", c.号, { type: "PHONE", content: 原文, occurredAt: "2024-10-09 09:00" }, { 渠道, 对接人: { 撞上的: true } });
+}
+async function 留一条(owner?: string) {
+  const c = await 老客户(owner);
+  expect(await 交(c)).toMatchObject({ ok: true, 没建: true });
+  return { ...c, ...(await 记of(c.id)) };
+}
+async function 记of(customerId: string) {
+  const 行 = await prisma.entDupeHit.findFirstOrThrow({ where: { customerId, unbuilt: { not: null } } });
+  return { 键: 未建键(行.id, 0), 记: 读未建线索(行.unbuilt)[0] };
+}
+const 新线索 = (customerId: string) => prisma.project.findMany({ where: { customerId, source: 重复咨询来源 } });
+const 首通 = async () => (await prisma.entNotice.findMany({ where: { kind: "待分配" } })).map((x) => x.userId).sort();
+const 提醒们 = () => prisma.entNotice.findMany({ where: { title: { contains: "90 分钟" } } });
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(周三十点);
+  await resetDb();
+  invalidateSettingsCache();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  总管 = await 造人("boss", "总管某", "director");
+  市场 = await 造人("mkt", "渠运某", "channel_ops");
+  上级 = await 造人("up", "上级某", "sales_mgr", { line: "内贸" });
+  别的管 = await 造人("other", "别管某", "sales_mgr", { line: "内贸" });
+  甲 = await 造人("jia", "甲某", "sales", { line: "内贸", managerId: 上级.id });
+  乙 = await 造人("yi", "乙某", "sales", { line: "内贸", managerId: 上级.id });
+  丙 = await 造人("bing", "丙某", "sales", { line: "内贸", managerId: 别的管.id });
+  await setSetting("business", { projectMode: true });
+  await setSetting(规则.线索分配.key, true);
+  await setSetting(自动分配不参与key, { [总管.id]: "禁止", [甲.id]: "暂停" });
+  await setSetting(超时转生效key, new Date(0).toISOString());
+  渠道 = (await prisma.channel.create({ data: { name: "小红书|笔记", channelOwnerId: 总管.id } })).id;
+  invalidateSettingsCache();
+  忘掉企业版范围();
+});
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 忘掉企业版范围(); });
+afterAll(async () => { await prisma.$disconnect(); });
+
+describe("接不了：不由系统挑人，交直属上级", () => {
+  it("负责人暂停、同线有能接的销售：不建线索、不分配；只通知直属上级（不带号码、客户名、沟通原文）；上级指定后才建", async () => {
+    const c = await 老客户();
+    当(市场);
+    const 框 = await 出口C框数据("手机号", c.号);
+    expect(框.ok && 框.没人接).toContain("直属上级");
+    const r = await 交(c);
+    expect(r).toMatchObject({ ok: true, 没建: true, 提示: expect.stringContaining("已通知直属上级") });
+    expect(await 新线索(c.id)).toEqual([]);
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    expect(await prisma.project.count({ where: { awaitAssignAt: { not: null } } })).toBe(0);
+    expect(await 首通()).toEqual([上级.id]);
+    const n = await prisma.entNotice.findFirstOrThrow({ where: { userId: 上级.id } });
+    expect(n.link).toBe(待补建栏链接);
+    for (const 不许 of [c.号, `老客户${序}`, 原文]) expect(`${n.title}${n.body}`).not.toContain(不许);
+    const { 键 } = await 记of(c.id);
+    当(上级);
+    const 选 = await 补建待补建(键);
+    expect("要手选" in 选 && 选.要手选.候选.map((x) => x.id)).toEqual(expect.arrayContaining([乙.id, 丙.id]));
+    expect(await 新线索(c.id)).toEqual([]);
+    expect(await 补建待补建(键, 乙.id)).toMatchObject({ ok: true });
+    expect(await 新线索(c.id)).toMatchObject([{ ownerId: 乙.id, creatorId: 市场.id, assignMode: "指定分配" }]);
+    expect((await 记of(c.id)).记).toMatchObject({ 状态: "已补建", 处理: { 谁: { id: 上级.id }, 线索: { 落法: "手选" } } });
+  });
+
+  it("负责人到持有上限：同样只交直属上级，点补建也不自动分给别人", async () => {
+    await 设(自动分配不参与key, { [总管.id]: "禁止" });
+    await 设("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [甲.id]: 0 } } });
+    const c = await 留一条();
+    expect(await 首通()).toEqual([上级.id]);
+    当(上级);
+    const r = await 补建待补建(c.键);
+    expect("要手选" in r && r.要手选.候选.map((x) => x.id)).not.toContain(甲.id);
+    expect(await 新线索(c.id)).toEqual([]);
+  });
+
+  it("没填上级 / 上级停用 / 上级不是销售管理：都只通知系统管理员，系统管理员能指定", async () => {
+    const 三种: [string, () => Promise<unknown>][] = [
+      ["没填", () => prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: null } })],
+      ["不是销售管理", () => prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 丙.id } })],
+      ["停用", async () => {
+        await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 上级.id } });
+        await prisma.user.update({ where: { id: 上级.id }, data: { active: false } });
+      }],
+    ];
+    for (const [名, 改] of 三种) {
+      await 改();
+      忘掉企业版范围();
+      await prisma.entNotice.deleteMany();
+      const c = await 留一条();
+      expect(await 首通(), 名).toEqual([总管.id]);
+      expect(c.记.通知了.类别, 名).toBe("系统管理员");
+      当(总管);
+      expect(await 补建待补建(c.键, 乙.id), 名).toMatchObject({ ok: true });
+    }
+  });
+
+  it("负责人停用（离职）：交他停用前填的直属上级", async () => {
+    await prisma.user.update({ where: { id: 甲.id }, data: { active: false } });
+    const c = await 留一条();
+    expect(await 首通()).toEqual([上级.id]);
+    当(上级);
+    expect(await 补建待补建(c.键, 乙.id)).toMatchObject({ ok: true });
+  });
+
+  it("同线别的销售管理：栏里看不到、点不了；直属上级和系统管理员看得到", async () => {
+    const c = await 留一条();
+    expect((await 读待补建栏(别的管)).管).toEqual([]);
+    expect((await 读待补建栏(上级)).管).toHaveLength(1);
+    expect((await 读待补建栏(总管)).管).toHaveLength(1);
+    当(别的管);
+    expect(await 补建待补建(c.键, 乙.id)).toEqual({ ok: false, error: 不能处理待补建话 });
+    expect(await 不补建待补建(c.键, "问问价")).toEqual({ ok: false, error: 不能处理待补建话 });
+    expect(await 新线索(c.id)).toEqual([]);
+  });
+
+  it("暂停的人（管理员停的、自己关了接收的）不在候选里，提交也拒", async () => {
+    await 设(自动分配不参与key, { [总管.id]: "禁止", [甲.id]: "暂停", [丙.id]: "暂停" });
+    await 设(本人接收key, { [乙.id]: { 接收: false, 周末假日接收: true } });
+    const c = await 留一条();
+    当(上级);
+    const r = await 补建待补建(c.键);
+    const 候 = "要手选" in r ? r.要手选.候选.map((x) => x.id) : null;
+    expect(候).not.toBeNull();
+    for (const x of [甲, 乙, 丙]) {
+      expect(候).not.toContain(x.id);
+      expect(await 补建待补建(c.键, x.id)).toEqual({ ok: false, error: 手选的人接不了话 });
+    }
+    expect(await 新线索(c.id)).toEqual([]);
+  });
+
+  it("上级和系统管理员同时点：只成一次，后到的回已被处理", async () => {
+    const c = await 留一条();
+    当(上级);
+    const 一 = 补建待补建(c.键, 乙.id);
+    当(总管);
+    const 二 = 补建待补建(c.键, 丙.id);
+    const 两 = await Promise.all([一, 二]);
+    expect(两.filter((x) => x.ok)).toHaveLength(1);
+    expect(两.find((x) => !x.ok)).toMatchObject({ ok: false, error: expect.stringContaining("已经补建了"), 刷新: true });
+    expect(await 新线索(c.id)).toHaveLength(1);
+    expect(await prisma.entLeadAssign.count()).toBe(1);
+  });
+});
+
+describe("满 90 分钟没指定再提醒", () => {
+  it("89 分不提醒；90 分提醒上级和系统管理员各一次；再扫不重复；不带号码、客户名、沟通原文；不自动转人", async () => {
+    const c = await 留一条();
+    expect(await 扫(在(周三十点, 89 * 分))).toMatchObject({ 提醒: 0 });
+    expect(await 扫(在(周三十点, 90 * 分))).toMatchObject({ 提醒: 1 });
+    const 通 = await 提醒们();
+    expect(通.map((x) => x.userId).sort()).toEqual([上级.id, 总管.id].sort());
+    for (const n of 通) {
+      expect(n.link).toBe(待补建栏链接);
+      for (const 不许 of [c.号, `老客户${序}`, 原文]) expect(`${n.title}${n.body}`).not.toContain(不许);
+    }
+    expect(await 扫(在(周三十点, 91 * 分))).toMatchObject({ 提醒: 0 });
+    expect(await 扫(在(周三十点, 26 * 时))).toMatchObject({ 提醒: 0 });
+    expect(await 提醒们()).toHaveLength(2);
+    expect(await 新线索(c.id)).toEqual([]);
+    // 提醒过之后照样能指定
+    当(总管);
+    expect(await 补建待补建(c.键, 乙.id)).toMatchObject({ ok: true });
+  });
+
+  it("夜里不发，留到早上 08:30 后第一遍", async () => {
+    vi.setSystemTime(周三二十一点);
+    await 留一条();
+    expect(await 扫(在(周三二十一点, 90 * 分))).toMatchObject({ 提醒: 0, 夜里留到早上: 1 });
+    expect(await 提醒们()).toHaveLength(0);
+    expect(await 扫(在(周三二十一点, 11 * 时 + 40 * 分))).toMatchObject({ 提醒: 1 });
+    expect(await 提醒们()).toHaveLength(2);
+  });
+
+  it("已补建、已关闭、客户在公海里的不提醒", async () => {
+    const 建 = await 留一条(), 关 = await 留一条(), 海 = await 留一条();
+    当(上级);
+    expect(await 补建待补建(建.键, 乙.id)).toMatchObject({ ok: true });
+    expect(await 不补建待补建(关.键, "问问价")).toMatchObject({ ok: true });
+    await prisma.customerPool.create({ data: { customerId: 海.id } });
+    expect(await 扫(在(周三十点, 2 * 时))).toMatchObject({ 提醒: 0 });
+    expect(await 提醒们()).toHaveLength(0);
+  });
+
+  it("存量：早已超时的（同一行两条也算）第一遍各提醒一次；客户换了负责人按现负责人的上级；两遍同时扫不重复", async () => {
+    const c = await 留一条();
+    expect(await 交(c)).toMatchObject({ ok: true, 没建: true });
+    await prisma.customer.update({ where: { id: c.id }, data: { salesOwnerId: 丙.id } });
+    const 两遍 = await Promise.all([扫(在(周三十点, 5 * 天)), 扫(在(周三十点, 5 * 天))]);
+    expect(两遍[0].提醒 + 两遍[1].提醒).toBe(2);
+    const 通 = await 提醒们();
+    expect(通.map((x) => x.userId).sort()).toEqual([别的管.id, 别的管.id, 总管.id, 总管.id].sort());
+    expect(await 扫(在(周三十点, 6 * 天))).toMatchObject({ 提醒: 0 });
+  });
+});

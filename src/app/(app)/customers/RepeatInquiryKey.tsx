@@ -2,12 +2,12 @@
 /**
  * 「在 X 名下新建线索」键（重复咨询第一步 · 出口 C，lib/enterprise/repeat-inquiry.ts）：市场成员查号码撞上同事名下的客户、
  * 服务端说 出口C 时摆在撞号提示里，和「申请挂靠」「写进现有项目」并排。客户负责人接不了指定分配（停用、暂停 / 禁止、不是销售）时
- * 服务端带 交销售：键写「新建线索交销售」，新线索按客户区域自动分给销售、客户不动。两种都没有选人框：落给谁全由服务端定（客户 E-218 二①）。
+ * 服务端带 交销售：键写「请上级指定销售」，交了不建线索，由客户负责人的直属上级（没有就系统管理员）手动指定（T-0577）。两种这里都没有选人框。
  * 建档向导（新建线索 / 新建客户）、首页查重框、首页 AI 新线索卡共用；服务端动作 customers/repeat-inquiry-actions.ts：只认号码、重查一遍。
  * 框里三样必填（同查重领取那一框）：这次的渠道、对接人、一条沟通。同事的客户资料、联系人名字一律不列：
  * 对接人默认挂「号码对应的那位联系人」（不显示名字），或者填新的人。结果就地写在键后面一行，建成了键收起。
- * 交销售这一刻就挑不到人（服务端给 没人接）：框照开、顶上先说清，沟通内容下提醒别写客户名和联系方式，键写「提交并通知」；
- * 交了不建，服务端把渠道和沟通发给这条线的销售管理和系统管理员（P-转-38），回 没建：不当失败——清草稿、关框、键收起，
+ * 负责人接不了 / 到持有上限（服务端给 没人接）：框照开、顶上先说清，沟通内容下提醒别写客户名和联系方式，键写「提交并通知」；
+ * 交了不建，服务端留待补建记录、通知上级，回 没建：不当失败——清草稿、关框、键收起，
  * 键后面一行用普通样式说这句（不调 建了：什么都没建）
  */
 import { useEffect, useState } from "react";
@@ -34,10 +34,10 @@ const 新的人 = "new";
 
 export const 出口C说明 = (负责人: string, 交销售 = false) =>
   交销售
-    ? `客户负责人 ${负责人} 现在接不了新线索（账号停用、暂停或禁止参与分配、或不是销售），这次新建的线索（标「老客户重复咨询」）按客户区域定内贸 / 外贸、自动分配给一位能接的销售（计入他本月已分），进线索验证由他判；这条线没有能接的销售就不建，这次的渠道和沟通发给这条线的销售管理和系统管理员（规则「线索分配」关着只发给系统管理员）。创建人记你、项目来源记这次的渠道，这次的沟通记在新线索上。客户的负责人、来源、联系人和原来的项目都不改；建好后你在项目列表里能看到进度`
+    ? `客户负责人 ${负责人} 现在接不了新线索（账号停用、暂停接收或不是销售）：交了先不建线索，由他的直属上级手动指定一位销售跟进（没有直属上级就由系统管理员定），指定后才建线索（标「老客户重复咨询」），创建人记你、项目来源记这次的渠道，这次的沟通记在新线索上。客户的负责人、来源、联系人和原来的项目都不改；处理结果会通知你`
     : `在 ${负责人} 名下新建一条线索（标「老客户重复咨询」，指定分配给他、计入他本月已分），进线索验证由他判；创建人记你、项目来源记这次的渠道，这次的沟通记在新线索上。客户的负责人、来源、联系人和原来的项目都不改；建好后你在项目列表里能看到进度`;
 
-/** 交销售：客户负责人接不了指定分配，新线索按区域自动分给销售（服务端 出口C按钮给不给 带来的） */
+/** 交销售：客户负责人接不了指定分配，交他的直属上级手动指定（服务端 出口C按钮给不给 带来的） */
 type 外面给的 = { 类型: string; 值: string; 负责人名: string; 交销售?: boolean; 渠道?: 带进来的渠道 | null; 触点?: string | null };
 
 export default function RepeatInquiryKey({ 建了, ...外 }: 外面给的 & { 建了?: (提示: string) => void }) {
@@ -47,7 +47,7 @@ export default function RepeatInquiryKey({ 建了, ...外 }: 外面给的 & { �
     <>
       {话?.级 !== "常" && (
         <Button size="small" type="primary" data-testid="repeat-inquiry" onClick={() => { set话(null); set开(true); }}>
-          {外.交销售 ? "新建线索交销售" : <>在 {外.负责人名} 名下新建线索</>}
+          {外.交销售 ? "请上级指定销售" : <>在 {外.负责人名} 名下新建线索</>}
         </Button>
       )}
       {话 && <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : "cu-said"}>{话.话}</span>}
@@ -121,7 +121,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
   return (
     <div className="dc-claim-body" data-testid="repeat-inquiry-form">
       {稿.提示}
-      <div className="dc-claim-who" title={负责人}>{交销售 ? `客户负责人：${负责人}（接不了，交销售自动分配）` : `负责人：${负责人}`}</div>
+      <div className="dc-claim-who" title={负责人}>{交销售 ? `客户负责人：${负责人}（接不了，由上级指定）` : `负责人：${负责人}`}</div>
       {!(框?.ok && 框.沉睡预告) && <p className="muted" data-testid="repeat-inquiry-explain">{出口C说明(负责人, 交销售)}</p>}
       {触点 && <span className="cu-said cu-said-err" data-testid="repeat-inquiry-touchpoint">这次是渠道触点（{触点}）来的：项目上记不了触点，先找销售管理，别在这里建</span>}
       {!框 && <Spin size="small" />}
@@ -183,7 +183,7 @@ function Body({ 类型, 值, 负责人名, 交销售: 外交销售, 渠道: 带�
         <span><span className="dc-claim-req">* </span>沟通内容</span>
         <Input.TextArea aria-label="沟通内容" rows={3} value={f.content} placeholder="这次咨询聊了什么" onChange={(e) => setF({ ...f, content: e.target.value })} />
         <FollowMeaningLine 内容={f.content} 类型={f.type} 判定={判定} 只提示 说结果 />
-        {框?.ok && 框.没人接 && <span className="muted" data-testid="repeat-inquiry-content-hint">这段会发给销售管理 / 系统管理员，别写客户名和联系方式</span>}
+        {框?.ok && 框.没人接 && <span className="muted" data-testid="repeat-inquiry-content-hint">这段会给直属上级 / 系统管理员看，别写客户名和联系方式</span>}
       </div>
       {错 && <span role="alert" className="cu-said cu-said-err">{错}</span>}
       <div className="dc-claim-foot">

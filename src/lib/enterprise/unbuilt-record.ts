@@ -13,7 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 export type 未建状态 = "待补建" | "已补建" | "已关闭";
 
 /**
- * 处理结果：谁（进公海自动关 = null）、几点；已补建带补成的线索和接手人、落法（负责人名下 / 自动分配 / 销售管理手选）；
+ * 处理结果：谁（进公海自动关 = null）、几点；已补建带补成的线索和接手人、落法（负责人名下 / 手选；自动分配 = T-0577 之前的老记录）；
  * 已关闭带原因（不补建写的，或「客户已进公海…」）
  */
 export type 未建处理 = {
@@ -30,7 +30,7 @@ export type 未建处理 = {
  */
 export type 未建线索记录 = {
   状态: 未建状态;
-  /** 没人接 = 交销售挑不到人；到上限 = 主路径客户负责人到持有上限 */
+  /** 没人接 = 客户负责人接不了（改口径前 = 自动分配挑不到人）；到上限 = 客户负责人到持有上限 */
   类: "没人接" | "到上限";
   /** 客户编号（显示用的 NO.xxxxx；没编号的老数据 = 短号或「—」） */
   客户编号: string;
@@ -46,10 +46,12 @@ export type 未建线索记录 = {
   /** 当时的客户负责人（主路径到上限时就是他；交销售时是接不了的那位） */
   客户负责人: { id: string; 名: string };
   /** 通知了谁：类别（销售管理 / 系统管理员 / 一个都没有）+ 收件人 */
-  通知了: { 类别: "销售管理" | "系统管理员" | null; 人: { id: string; 名: string }[] };
+  通知了: { 类别: "直属上级" | "销售管理" | "系统管理员" | null; 人: { id: string; 名: string }[] };
   交的人: { id: string; 名: string };
   /** 交的时刻（ISO） */
   交的时间: string;
+  /** 满 90 分钟没指定、已再提醒过的那一刻（ISO）；没有 = 还没提醒（repeat-unbuilt-clock.ts，只提醒一次） */
+  提醒于?: string;
   /** 处理了才有（已补建 / 已关闭） */
   处理?: 未建处理;
 };
@@ -90,6 +92,14 @@ export function 改未建条(unbuilt: string | null | undefined, 位: number, �
   const 新 = [...v];
   新[位] = 改(v[位] as 未建线索记录);
   return JSON.stringify(新);
+}
+
+/** unbuilt 列里含还「待补建」的那几行（粗筛用，存的是 JSON.stringify 原样；筛出来仍按 未建条们 逐条看状态） */
+export const 待补建标 = '"状态":"待补建"';
+
+/** 条件写：这一行还是读到的那份原文才写（两边同时改只成一次）；false = 别人先改了 */
+export async function 条件写未建(tx: Pick<Prisma.TransactionClient, "entDupeHit">, 行id: string, 旧: string, 新: string): Promise<boolean> {
+  return (await tx.entDupeHit.updateMany({ where: { id: 行id, unbuilt: 旧 }, data: { unbuilt: 新 } })).count === 1;
 }
 
 /** 这一条在页面、动作里的键：台账行 id + 位置（冒号隔开） */
