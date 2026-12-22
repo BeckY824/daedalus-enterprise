@@ -21,7 +21,8 @@ let 总管: 人, 上上级: 人, 上级: 人, 乙: 人, 丙: 人, 系管: 人;
 const 字典 = 字典of(true);
 const 订单首 = { phase: "订单", node: 字典.节点们.订单[0] };
 const 商机首 = { phase: "商机", node: 字典.节点们.商机[0] };
-const T0 = new Date(Date.UTC(2001, 5, 15, 2)); // 注入给函数的固定时钟，期望值都按它推算
+const 年 = 2001; // 编造的年份，同 ent-legacy-transfer-money.test.ts
+const T0 = new Date(`${年}-06-15T10:00:00+08:00`); // 注入给函数的固定时钟，期望值都按它推算
 const 后 = (分: number) => new Date(T0.getTime() + 分 * 60000);
 
 async function 造人(email: string, name: string, role: string, bizRole: string, managerId?: string): Promise<人> {
