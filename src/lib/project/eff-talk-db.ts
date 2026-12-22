@@ -4,7 +4,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 成员表有效沟通, 沟通没删, 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 不是同号留痕 } from "@/lib/enterprise/same-number-mark";
-import { 公海文字打码, 公海名打码, 在公海的客户们, 沟通在公海判 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import type { 组织 } from "@/lib/enterprise/org";
 import { 系统 as 系统操作人, 超时自动转理由 } from "./timeout";
@@ -84,7 +84,7 @@ export type 钻取数 = { 总数: number; 页: number; 行: 钻取行[] };
 
 /**
  * 点某人的数进去看那些沟通：记录人 = 他（必须在范围 谁 里，不在 = 空，不扩大范围）、落在这一周（不给周 = 整个区间）、有效 / 无效（不给 = 两种都列）。
- * 内容按公海打码：客户在公海、或只有挂的项目在公海都打（沟通在公海判）；客户名只看客户在不在公海，同「沟通」页签（复盘沟通of）
+ * 内容、客户名打公海码同「沟通」页签（复盘沟通of）
  */
 export async function 有效沟通钻取of(
   谁: readonly string[] | undefined,
@@ -110,7 +110,6 @@ export async function 有效沟通钻取of(
       select: { id: true, customerId: true, occurredAt: true, title: true, content: true, type: true, method: true, customer: { select: 显名列 }, invalid: { select: { reason: true } } },
     });
     const 公海们 = await 在公海的客户们(们.map((f) => f.customerId));
-    const 海里 = await 沟通在公海判(们.map((f) => ({ 沟通id: f.id, customerId: f.customerId })));
     return {
       总数, 页,
       行: 们.map((f) => {
@@ -118,7 +117,7 @@ export async function 有效沟通钻取of(
         const 文 = [f.title, f.content].filter((s) => s && s.trim()).join("：");
         return {
           id: f.id, 时间: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), 客户id: f.customerId,
-          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 公海文字打码(文, 海里({ 沟通id: f.id, customerId: f.customerId })), 无效原因: f.invalid?.reason ?? null,
+          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 公海文字打码(文, 海), 无效原因: f.invalid?.reason ?? null,
         };
       }),
     };

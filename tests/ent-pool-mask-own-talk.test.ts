@@ -1,12 +1,16 @@
 /**
  * 公海里的沟通，本人回看时号码也要打码（三处）：X³ my_recap 的「最近聊了」、飞书收件页的摘要和总结首行、复盘页「有效沟通」明细。
- * 客户在公海、只有项目在公海都打；不在公海一字不变；先打码再截，号码落在截断边界上也不漏。
+ * 只看客户在不在公海（同客户页沟通记录）：客户在公海才打；只有项目在公海、都不在公海一字不变；先打码再截，号码落在截断边界上也不漏。
+ * 飞书收件页同一行的昵称、附件文件名，和「再总结一次」带回页面的总结，同一把尺。
  * 三种身份：原负责人、协助过的人、上级，各看自己记的那条。号码、人名全是编的；时刻从注入的时钟往前推。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/enterprise/feishu-events", async (原) => ({ ...(await 原<object>()), 飞书直写开着: () => true }));
+const 桩 = vi.hoisted(() => ({ 我: "", 总结: "" }));
+vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: async () => ({ id: 桩.我, name: `名${桩.我}`, email: `${桩.我}@t`, role: "SALES", title: "", avatar: null }) }));
+vi.mock("@/lib/enterprise/feishu-summary", async (原) => ({ ...(await 原<object>()), 出总结: async () => ({ 种: "有", 文: 桩.总结 }) }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
@@ -15,6 +19,8 @@ import { getBusiness } from "@/lib/business";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { TOOLS } from "@/lib/agent/tools";
 import { 待确认列表 } from "@/lib/enterprise/feishu-inbox";
+import { 没总结话 } from "@/lib/enterprise/feishu-summary";
+import { 再总结飞书入站 } from "@/app/(app)/feishu-inbox/actions";
 import { 有效沟通钻取of } from "@/lib/project/eff-talk-db";
 import { 最近几周 } from "@/lib/project/eff-talk";
 
@@ -67,12 +73,6 @@ afterAll(() => prisma.$disconnect());
 
 // 三处各自断言（soft），一处红不挡后面两处
 describe.each(身份们)("%s 看自己记的沟通", (_名, 人) => {
-  it("只有项目在公海：三处都打码", async () => {
-    await 造(人, "只项目在", 短文);
-    expect.soft(await 回顾(人)).toEqual([`改打 ${码} 找采购`]);
-    expect.soft(await 收件(人)).toMatchObject([{ 摘要: `改打 ${码} 找采购`, 总结首行: `改打 ${码} 找采购` }]);
-    expect.soft(await 明细(人)).toEqual([`改打 ${码} 找采购`]);
-  });
   it("客户在公海：三处都不露整号", async () => {
     await 造(人, "客户在", 短文);
     // 回顾走限定层，看不看得到这条不归这里定（正等业务定），只钉给出来的一定打了码
@@ -80,8 +80,8 @@ describe.each(身份们)("%s 看自己记的沟通", (_名, 人) => {
     expect.soft(await 收件(人)).toMatchObject([{ 摘要: `改打 ${码} 找采购`, 总结首行: `改打 ${码} 找采购` }]);
     expect.soft(await 明细(人)).toEqual([`改打 ${码} 找采购`]);
   });
-  it("都不在公海：一字不变", async () => {
-    await 造(人, "都不在", 短文);
+  it.each(["都不在", "只项目在"] as const)("%s公海：一字不变", async (在) => {
+    await 造(人, 在, 短文);
     expect.soft(await 回顾(人)).toEqual([短文]);
     expect.soft(await 收件(人)).toMatchObject([{ 摘要: 短文, 总结首行: 短文 }]);
     expect.soft(await 明细(人)).toEqual([短文]);
@@ -89,21 +89,68 @@ describe.each(身份们)("%s 看自己记的沟通", (_名, 人) => {
 });
 
 describe("号码落在截断边界上：先打码再截", () => {
-  it.each(["客户在", "只项目在"] as const)("%s公海：回顾 60 字、收件页总结首行 60 字", async (在) => {
-    await 造(协助, 在, 压线(60));
+  it("客户在公海：回顾 60 字、收件页总结首行 60 字", async () => {
+    await 造(协助, "客户在", 压线(60));
     const 句们 = [...(await 回顾(协助)), (await 收件(协助))[0].总结首行];
     expect(句们).toHaveLength(2);
     for (const 句 of 句们) { expect(句).toHaveLength(60); expect(句).toContain("138***"); expect(句).not.toContain("138000"); }
   });
-  it.each(["客户在", "只项目在"] as const)("%s公海：收件页摘要 80 字", async (在) => {
-    await 造(协助, 在, 压线(80));
+  it("客户在公海：收件页摘要 80 字", async () => {
+    await 造(协助, "客户在", 压线(80));
     const { 摘要 } = (await 收件(协助))[0];
     expect(摘要.endsWith("138***…")).toBe(true);
     expect(摘要).not.toContain("138000");
   });
-  it("不在公海：照旧先截，一字不变", async () => {
-    await 造(协助, "都不在", 压线(60));
+  it.each(["都不在", "只项目在"] as const)("%s公海：照旧先截，一字不变", async (在) => {
+    await 造(协助, 在, 压线(60));
     expect(await 回顾(协助)).toEqual([压线(60).slice(0, 60)]);
     expect((await 收件(协助))[0].总结首行).toBe(压线(60).slice(0, 60));
+  });
+});
+
+describe("飞书收件页同一行的昵称、附件文件名", () => {
+  const 长昵称 = `采购老王老王老王 ${号}`; // 去空格后号码从第 9 个字开始，截 20 字会切断
+  const 附名 = `报价 ${号} 终版.pdf`;
+  const 挂卡 = async (谁们: string[]) => {
+    const 行 = await prisma.inboundCommunicationIngest.findFirstOrThrow();
+    const 卡态 = { 模式: "已写入", 条: 谁们.map((谁) => ({ 谁, 时: "", 文: "在" })), 附: [{ 名: 附名 }] };
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { draftJson: JSON.stringify({ ...JSON.parse(行.draftJson!), 卡片态: 卡态 }) } });
+  };
+  it("客户在公海：昵称先打码再截、两个昵称都打，文件名打码", async () => {
+    await 造(协助, "客户在", 短文);
+    await 挂卡([长昵称]);
+    expect.soft((await 收件(协助))[0]).toMatchObject({ 昵称: `采购老王老王老王${码}`.slice(0, 20), 附名们: [`报价 ${码} 终版.pdf`] });
+    await 挂卡(["老李", 长昵称]);
+    const { 昵称 } = (await 收件(协助))[0];
+    expect.soft(昵称.startsWith("老李、采购老王老王老王138***")).toBe(true);
+    expect.soft(昵称).not.toContain("1380");
+  });
+  it.each(["都不在", "只项目在"] as const)("%s公海：一字不变", async (在) => {
+    await 造(协助, 在, 短文);
+    await 挂卡([长昵称]);
+    expect((await 收件(协助))[0]).toMatchObject({ 昵称: 长昵称.replace(/\s+/g, "").slice(0, 20), 附名们: [附名] });
+  });
+});
+
+describe("飞书「再总结一次」带回页面的总结", () => {
+  // 待挑行已经点过客户（几个项目待选）、客户后来进了公海：没写成跟进，不走「能不能改这条沟通」，按钮点得成
+  const 点 = async (在: 哪里) => {
+    await 造(协助, 在, 短文);
+    const 行 = await prisma.inboundCommunicationIngest.findFirstOrThrow();
+    await prisma.inboundCommunicationIngest.update({ where: { id: 行.id }, data: { status: "draft", followUpId: null, draftJson: JSON.stringify({ 文: 短文, 总结: 没总结话 }) } });
+    expect((await 收件(协助))[0].能再总结).toBe(true);
+    桩.我 = 协助;
+    桩.总结 = `谈了什么：${短文}\n下一步：再打 ${号}`;
+    忘掉企业版范围();
+    const r = await 以谁的身份(协助, () => 再总结飞书入站(行.id));
+    return { r, 库里: JSON.parse((await prisma.inboundCommunicationIngest.findUniqueOrThrow({ where: { id: 行.id } })).draftJson!).总结 as string };
+  };
+  it("客户在公海：带回的打码，库里存的仍是原文", async () => {
+    const { r, 库里 } = await 点("客户在");
+    expect(r).toMatchObject({ ok: true, 总结: `谈了什么：改打 ${码} 找采购\n下一步：再打 ${码}` });
+    expect(库里).toBe(桩.总结);
+  });
+  it.each(["都不在", "只项目在"] as const)("%s公海：一字不变", async (在) => {
+    expect((await 点(在)).r).toMatchObject({ ok: true, 总结: 桩.总结 });
   });
 });

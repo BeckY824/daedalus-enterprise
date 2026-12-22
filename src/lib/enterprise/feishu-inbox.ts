@@ -13,7 +13,7 @@ import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-proj
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
-import { 在公海的客户们, 公海名打码, 公海文字打码, 沟通在公海判 } from "./phone-mask";
+import { 在公海的客户们, 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -115,7 +115,7 @@ const 附们of = (draftJson: string | null): string[] => (读卡片态(draftJson
 /** 列表里分得清的几项（231A）：只读本人这一行自己的草稿，不外呼；昵称 = 聊天里除发送人以外的第一个昵称 */
 function 对方信息(r: { draftJson: string | null; rawContent: string }, 发送人: string, 草: ReturnType<typeof 读草稿> | undefined, 码: 打码) {
   const 态 = 读卡片态(r.draftJson);
-  const 谁们 = [...new Set((态?.条 ?? []).map((x) => x.谁.replace(/\s+/g, "")).filter((n) => n && n !== 发送人.replace(/\s+/g, "")))];
+  const 谁们 = [...new Set((态?.条 ?? []).map((x) => x.谁.replace(/\s+/g, "")).filter((n) => n && n !== 发送人.replace(/\s+/g, "")))].map(码); // 先打码再截 20 字
   return { 昵称: 谁们.length === 1 ? 谁们[0].slice(0, 20) : 谁们.slice(0, 2).join("、").slice(0, 20), 总结首行: 总结首行(码(草?.总结 ?? "")), 文字条数: 态?.文字条数 ?? 0, 上次选的: 草?.上次选的 ?? "" };
 }
 
@@ -174,10 +174,9 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   // 能撤销的（和飞书卡同一判定，见 feishu-undo-window.ts）：只看本人已写入的行
   // 视图模式下撤销动作服务端一律拒（见 撤销飞书入站），所以不给剩毫秒、页面不出钮（T-0522）
   const 剩余们 = me.视图由 ? new Map<string, number>() : await 撤销剩余们(me, 过.filter((r) => 是本人的(r, 判, me.id)), 现在);
-  // 记进公海客户 / 公海项目的那几条：摘要、总结首行里写的号码打公海码，同客户页沟通记录；没关联的、不在公海的原样
-  const 去处 = (r: 入站原行) => ({ 沟通id: r.followUpId, customerId: r.customerId, projectId: r.projectId });
-  const 海 = await 沟通在公海判(过.map(去处));
-  const 码of = (r: 入站原行): 打码 => (海(去处(r)) ? (s) => 公海文字打码(s, true) : 原样);
+  // 客户在公海的那几条：摘要、昵称、总结首行、附件名里写的号码打公海码，同客户页沟通记录；没关联客户的、客户不在公海的原样
+  const 公海们 = await 在公海的客户们(过.map((r) => r.customerId ?? ""));
+  const 码of = (r: 入站原行): 打码 => (r.customerId && 公海们.has(r.customerId) ? (s) => 公海文字打码(s, true) : 原样);
   return 过.map((r) => ({
     id: r.id,
     发送人: 发送人of(r),
@@ -192,7 +191,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
-    附名们: 附们of(r.draftJson).slice(0, 10),
+    附名们: 附们of(r.draftJson).slice(0, 10).map(码of(r)),
     剩毫秒: 剩余们.get(r.id) ?? null,
     ...对方信息(r, 发送人of(r), 草稿们.get(r.id), 码of(r)),
   }));
