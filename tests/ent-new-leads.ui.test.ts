@@ -919,3 +919,70 @@ it("项目列表里同时「只看进度 + 重复咨询」的行：重复咨询�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+// T-0465：手机（390）新线索页一行一张卡，不再是横滚表格；没有「列」键，排序和「选择」在卡片上方一行；1280 照旧表格
+const 不横溢 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth
+  && [...document.querySelectorAll(".dl-card, .dl-card button, .dl-sort-bar, .list-sel")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5));
+it("T-0465 企业版新线索页 390：出卡片（节点、客户、下一步、负责人、分配键），无「列」键、只有一颗排序且默认收起的「创建时间」也能排，不横向溢出；1280 照旧表格", async () => {
+  const { page, errors } = await 打开(true, 390, true, true, { 样式: true, 下一步: true });
+  await page.locator(".dl-card").first().waitFor();
+  expect(await page.locator(".dl-card").count()).toBe(3);
+  const 首卡 = page.locator(".dl-card").first();
+  const 文 = await 首卡.innerText();
+  for (const 要 of ["潜客培育", "负责人", "下一步", "回公海日"]) expect(文).toContain(要);
+  expect(await 首卡.getByRole("button", { name: /^分配 / }).count()).toBe(1);
+  // 小字和值同一行（长客户名自己省略，不掉到下一行）
+  expect(await 首卡.locator(".dl-card-extra:has(> i)").evaluateAll((们) => 们.every((e) => { const [a, b] = [...e.children].map((x) => x.getBoundingClientRect()); return !b || b.top < a.bottom; }))).toBe(true);
+  expect(await page.getByRole("button", { name: "选择要显示的列" }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: /^排序：/ }).count()).toBe(1);
+  expect(await 不横溢(page)).toBe(true);
+  await page.locator(".dl-sort-bar .dl-sort-btn").click();
+  await page.getByRole("menuitem", { name: /创建时间/ }).click();
+  expect((await 去了(page)).at(-1)).toContain("sort=created-");
+  expect(errors).toEqual([]); await page.close();
+  const 宽 = await 打开(true, 1280, true, true, { 样式: true });
+  expect(await 宽.page.locator(".dl-card").count()).toBe(0);
+  expect(await 宽.page.getByRole("button", { name: "选择要显示的列" }).count()).toBe(1);
+  expect(await 宽.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await 宽.page.close();
+});
+
+it("T-0465 新线索页 390 勾选：全选本页 3 条、批量条写「条」且整条在视口内，勾选态不画分配键、点卡不进详情；取消退出", async () => {
+  const { page, errors } = await 打开(true, 390, true, true, { 样式: true, 下一步: true });
+  await page.locator(".dl-card").first().waitFor();
+  await page.getByRole("button", { name: "选择", exact: true }).click();
+  expect(await page.locator(".dl-card button").filter({ hasText: "分配" }).count()).toBe(0);
+  await page.getByRole("button", { name: "全选本页" }).click();
+  const 条 = page.locator(".list-sel");
+  expect(await 条.innerText()).toContain("3 条已选");
+  expect(await 条.getByRole("button", { name: /自动分配$/ }).isEnabled()).toBe(true);
+  await page.waitForTimeout(400); // 条滑上来的动画
+  const 框 = (await 条.boundingBox())!;
+  expect(框.y, JSON.stringify(框)).toBeGreaterThanOrEqual(0);
+  expect(框.y + 框.height, JSON.stringify(框)).toBeLessThanOrEqual(800);
+  expect(await 不横溢(page)).toBe(true);
+  await page.locator(".dl-card").first().locator(".dl-card-top").click({ force: true });
+  expect(await 条.innerText()).toContain("2 条已选");
+  expect(await 去了(page)).toEqual([]);
+  await page.getByRole("button", { name: "取消", exact: true }).click();
+  expect(await 条.count()).toBe(0);
+  expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+  // 全选 → 去掉中间一张 → 自动分配：交给服务端的正是剩下那两条
+  await page.getByRole("button", { name: "选择", exact: true }).click();
+  await page.getByRole("button", { name: "全选本页" }).click();
+  await page.locator('.dl-card[data-row-key="p2"] .dl-card-top').click({ force: true });
+  expect(await 条.innerText()).toContain("2 条已选");
+  await 条.getByRole("button", { name: /自动分配$/ }).click();
+  await page.getByRole("dialog").filter({ hasText: "自动分配 2 条线索" }).getByRole("button", { name: "分出去 2 条" }).click();
+  const 交了 = () => page.evaluate(() => ((window as unknown as { __调?: unknown[][] }).__调 ?? []).filter((x) => x[0] === "批量自动分配").map((x) => x[1]));
+  await expect.poll(交了).toEqual([["p1", "p3"]]);
+  expect(errors).toEqual([]); await page.close();
+});
+
+it("T-0465 新线索页 390：不能分配的人没有「选择」，卡上也没有分配键", async () => {
+  const { page, errors } = await 打开(true, 390, false, true, { 样式: true });
+  await page.locator(".dl-card").first().waitFor();
+  expect(await page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
+  expect(await page.locator(".dl-card button").filter({ hasText: "分配" }).count()).toBe(0);
+  expect(errors).toEqual([]); await page.close();
+});
