@@ -76,6 +76,19 @@ describe("页面上改分配方式写锁", () => {
     expect((await prisma.customer.findUniqueOrThrow({ where: { id } })).assignWay).toBe("自动分配");
   });
 
+  it("行内改：库里是旧值、原样带回 = 不动，直接返回，不写库、不留日志、不落锁", async () => {
+    const id = await 新建id({ assignWay: "指定分配" });
+    await prisma.customer.update({ where: { id }, data: { assignWay: "自持" } });
+    const 前 = await prisma.customer.findUniqueOrThrow({ where: { id } });
+    const 日志前 = await prisma.auditLog.count({ where: { entityId: id } });
+    const r = await patchCustomer(id, "assignWay", "自持");
+    expect(r).toEqual({ ok: true, 值: "自持" });
+    const 后 = await prisma.customer.findUniqueOrThrow({ where: { id } });
+    expect(后.updatedAt.getTime()).toBe(前.updatedAt.getTime());
+    expect(后.assignLock).toBeNull();
+    expect(await prisma.auditLog.count({ where: { entityId: id } })).toBe(日志前);
+  });
+
   it("行内清空也算人工改", async () => {
     const id = await 新建id({ assignWay: "指定分配" });
     expect((await patchCustomer(id, "assignWay", "")).ok).toBe(true);

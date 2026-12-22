@@ -14,7 +14,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 权限组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 是市场角色, 是销售角色 } from "./permissions";
-import { 分配方式叫法 } from "./dict";
+import { 分配方式认名 } from "./assign-five-db";
 import { 同线话, 批不符话, 对象的线, 接手人的线, 只留同线, 改成别线话, 受线管的线, 批分两次交话, type 线名 } from "./owner-same-line-core";
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -141,7 +141,7 @@ export async function 项目线是推的(
   if (!p || (p.bizLine !== "内贸" && p.bizLine !== "外贸") || 客户线 === "内贸" || 客户线 === "外贸") return false;
   // 系统自动建的培育项目分配方式有两种：建给市场成员 = 暂不分配，建给别人（系统管理员 / 销售自建等）= 个人自持（self-assign-mode.ts）；后者 1213A 补认（原来只认暂不分配，
   // 系统管理员建「业务线暂不分配 + 国外」的客户，培育项目线落成内贸 / 个人自持，被当成人标的，转让框默认方向偏内贸）
-  if (!p.assignMode || !["暂不分配", "个人自持", await 分配方式叫法(3, db), await 分配方式叫法(4, db)].includes(p.assignMode)) return false;
+  if (!p.assignMode || !(await 分配方式认名([3, 4], db)).includes(p.assignMode)) return false;
   const 负责人线 = p.ownerId ? (await db.entMember.findUnique({ where: { userId: p.ownerId }, select: { line: true } }))?.line : null;
   return p.bizLine === (负责人线 === "内贸" || 负责人线 === "外贸" ? 负责人线 : "内贸");
 }

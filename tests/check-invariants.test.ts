@@ -407,3 +407,88 @@ describe("已分出的项目 / 客户负责人只能是销售（T-0226，待核�
     for (const 键 of ["已分出项目负责人不是销售", "已分出客户负责人不是销售"]) expect(并入.find((x) => x.键 === 键)!.前几.slice().sort(), 键).toEqual(独立.get(键));
   });
 });
+
+describe("T-0710：分配方式不变量（违规级，c2 现状都是 0）", () => {
+  const t = 毫秒("2000-01-02T00:00:00Z");
+  const 插 = (db: DatabaseSync, id: string, 列: Record<string, string | number | null> = {}) => {
+    const 名们 = ["id", "name", "phone", "salesOwnerId", "createdAt", "updatedAt", ...Object.keys(列)];
+    db.prepare(`INSERT INTO "Customer" (${名们.map((x) => `"${x}"`).join(", ")}) VALUES (${名们.map(() => "?").join(", ")})`).run(id, id, "", "u1", t, t, ...Object.values(列));
+  };
+  const 插项 = (db: DatabaseSync, id: string, cid: string, 方式: string | null, 早晚: number) =>
+    db.prepare(`INSERT INTO "Project" (id, name, customerId, ownerId, creatorId, assignMode, createdAt, updatedAt) VALUES (?, ?, ?, 'u1', 'u1', ?, ?, ?)`).run(id, id, cid, 方式, t + 早晚, t + 早晚);
+  const 跑一条 = (键: string, 造: (db: DatabaseSync) => void, 库名: string) => {
+    const 库 = 复制(库名);
+    const db = new DatabaseSync(库);
+    造基础(db);
+    造(db);
+    db.close();
+    const ro = new DatabaseSync(库);
+    const r = 跑不变量(ro).find((x) => x.键 === 键)!;
+    ro.close();
+    return r;
+  };
+
+  it("分配方式非五值：客户或项目上有旧三值 / 第六项 → 命中；五值、空、已删的不算", () => {
+    const r = 跑一条("分配方式非五值", (db) => {
+      插(db, "c1", { assignWay: "自持" });
+      插(db, "c2", { assignWay: "指定分配" });
+      插(db, "c3", { assignWay: "自建一项", deletedAt: t });
+      插项(db, "p1", "c2", "自建一项", 1);
+      插项(db, "p2", "c2", "自动分配", 2);
+      插项(db, "p3", "c2", null, 3);
+    }, "t0710-a");
+    expect(r, "违反数 / 前几").toMatchObject({ 级别: "违规", 违反数: 2 });
+    expect([...r.前几].sort()).toEqual(["c1", "p1"]);
+  });
+
+  it("客户分配与项目最早值不一致：没锁、非公海捞取 / 个人自持的客户，值要等于名下最早有值的项目；锁定类、项目全空的不算", () => {
+    const r = 跑一条("客户分配与项目不一致", (db) => {
+      插(db, "bad", { assignWay: "指定分配" });
+      插项(db, "pb1", "bad", null, 1); // 空的不算最早
+      插项(db, "pb2", "bad", "自动分配", 2);
+      插项(db, "pb3", "bad", "指定分配", 3);
+      插(db, "ok", { assignWay: "自动分配" });
+      插项(db, "po1", "ok", "自动分配", 1);
+      插项(db, "po2", "ok", "指定分配", 2);
+      插(db, "locked", { assignWay: "指定分配", assignLock: "人工锁定" });
+      插项(db, "pl1", "locked", "自动分配", 1);
+      插(db, "pool", { assignWay: "公海捞取" });
+      插项(db, "pp1", "pool", "指定分配", 1);
+      插(db, "self", { assignWay: "个人自持" });
+      插项(db, "ps1", "self", "指定分配", 1);
+      插(db, "empty", {});
+      插项(db, "pe1", "empty", null, 1); // 项目全空：不推、不算
+      插(db, "emptyV", {});
+      插项(db, "pv1", "emptyV", "暂不分配", 1); // 客户空而项目有值：应被推成它 → 不一致
+    }, "t0710-b");
+    expect(r, "违反数 / 前几").toMatchObject({ 级别: "违规", 违反数: 2 });
+    expect([...r.前几].sort()).toEqual(["bad", "emptyV"]);
+  });
+
+  it("客户分配与项目不一致：公海捞取 / 个人自持改名后存新名的客户不误报", () => {
+    const r = 跑一条("客户分配与项目不一致", (db) => {
+      db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('dict-assign-2', 'assign', '新公海名')`).run();
+      db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES ('dict-assign-4', 'assign', '新自持名')`).run();
+      插(db, "np", { assignWay: "新公海名" });
+      插项(db, "pn1", "np", "指定分配", 1);
+      插(db, "ns", { assignWay: "新自持名" });
+      插项(db, "pn2", "ns", "指定分配", 1);
+      插(db, "bad", { assignWay: "指定分配" });
+      插项(db, "pn3", "bad", "自动分配", 1);
+    }, "t0710-c");
+    expect([...r.前几]).toEqual(["bad"]);
+  });
+
+  it("改名两次：存着曾用名（assignOld 行）的不算非五值、字典外；公海捞取 / 个人自持的曾用名也算锁定类，别的项的曾用名不算锁", () => {
+    const 造 = (db: DatabaseSync) => {
+      const 加 = db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES (?, ?, ?)`);
+      加.run("dict-assign-1", "assign", "派单二"); 加.run("dict-assign-1-old-派单一", "assignOld", "派单一");
+      加.run("dict-assign-2", "assign", "展会二"); 加.run("dict-assign-2-old-展会一", "assignOld", "展会一");
+      插(db, "pool", { assignWay: "展会一" }); 插项(db, "p1", "pool", "派单一", 1);
+      插(db, "diff", { assignWay: "派单一" }); 插项(db, "p2", "diff", "指定分配", 1);
+    };
+    expect(跑一条("分配方式非五值", 造, "t0710-d")).toMatchObject({ 违反数: 0 });
+    expect(跑一条("客户分配字典外", 造, "t0710-e")).toMatchObject({ 违反数: 0 });
+    expect([...跑一条("客户分配与项目不一致", 造, "t0710-f").前几]).toEqual(["diff"]);
+  });
+});

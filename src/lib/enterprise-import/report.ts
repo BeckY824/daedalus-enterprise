@@ -23,7 +23,7 @@ import { 读回收站号键 } from "./dedup";
 import { 联系人号查重键 } from "@/lib/enterprise/customer-v2";
 import { 成记录, 拆联系人, 拆出的客户ID列, type 读出的表 } from "./excel";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
-import { 可选项 } from "@/lib/enterprise/dict";
+import { 可选项, 分配方式五值名 } from "@/lib/enterprise/dict";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 导入业务拒绝 } from "./refuse";
 import { 能落的主渠道入口 } from "@/lib/enterprise/channel-main";
@@ -102,6 +102,7 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
       prisma.contactMethod.findMany({ where: { kind: { in: ["phone", "landline", "whatsapp"] } }, select: { customerId: true, value: true } }),
     ]),
   );
+  const 是企业版 = 企业版();
   const 索引: 本地索引 = {
     引用: new Map(),
     指纹: new Map(),
@@ -111,8 +112,8 @@ export async function 读本地索引(源: 来源): Promise<本地索引> {
     客户状态: await 可选项("custStatus"),
     // 企业版：只有主渠道（没有子渠道）、现在就落得成渠道的也认（P-渠道-01；同来源下拉、客户导入，channel-main 能落的主渠道入口），
     // 记占位 id，正式写之前才落成渠道（apply.ts 落主渠道来源）
-    渠道: 渠道索引(渠道们, 企业版() ? await 能落的主渠道入口() : undefined),
-    分配方式: await 可选项("assign"),
+    渠道: 渠道索引(渠道们, 是企业版 ? await 能落的主渠道入口() : undefined),
+    分配方式: 是企业版 ? (await 分配方式五值名()).可选 : [], // T-0710：只认五值，字典里自己加的第六项不落；非企业版给空列表
     客户类型: await 可选项("custType"),
   };
   const 加 = (m: Map<string, string[]>, k: string, id: string) => {

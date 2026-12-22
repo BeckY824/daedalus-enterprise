@@ -11,6 +11,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 分配方式曾用类, 曾用名归哪项 } from "./assign-five";
 
 export const 人工锁定 = "人工锁定";
 /** 现值是这两个 = 锁定类（Even E-1236 四：公海捞取 149 + 个人自持 4,940 + 人工改过 29 = 5,097 位），重算不动 */
@@ -105,21 +106,23 @@ type 取数库 = Pick<Prisma.TransactionClient, "customer" | "project" | "entDic
  *   - 按固定 id 认那一项：现在的名字算；原名也算（改名前已存着原名的客户照锁）
  *   - 改名之后设置里又新加了一项叫原名（别的 id）：那是另一项，原名不再认（只认固定 id 那一项现在的名字）
  *   - 那一项不在了（按理不会，字典只停用不删）：只认原名
+ *   - 曾用名（T-0710，行们里 kind = assignOld 的行，按 id 认归哪一项）也算；现在被别的项用着的不算
  */
 export function 锁定名表认法(行们: readonly { id: string; name: string }[]): 锁定名表 {
   const 认 = (id: string, 原名们: readonly string[]): string[] => {
     const 那项 = 行们.find((r) => r.id === id);
     if (!那项) return [...原名们];
     const 现名 = 规(那项.name);
-    const 被占 = (原: string) => 行们.some((r) => r.id !== id && 规(r.name) === 原);
-    return [...new Set([...原名们.filter((原) => !被占(原)), ...(现名 ? [现名] : [])])];
+    const 被占 = (名: string) => 行们.some((r) => r.id !== id && 曾用名归哪项(r.id) === null && 规(r.name) === 名);
+    const 曾用 = 行们.filter((r) => { const 号 = 曾用名归哪项(r.id); return 号 !== null && id === `dict-assign-${号}`; }).map((r) => 规(r.name));
+    return [...new Set([...原名们.filter((原) => !被占(原)), ...(现名 ? [现名] : []), ...曾用.filter((名) => 名 && !被占(名))])];
   };
   return { 公海捞取: 认(锁定项id.公海捞取, 原名锁定名表.公海捞取), 个人自持: 认(锁定项id.个人自持, 原名锁定名表.个人自持) };
 }
 
-/** 读字典 assign 一类的行，按 锁定名表认法 认出名字表。一句查询，不随客户数增加 */
+/** 读字典 assign 一类的行（连同曾用名行），按 锁定名表认法 认出名字表。一句查询，不随客户数增加 */
 export async function 读锁定名表(db: Pick<Prisma.TransactionClient, "entDictItem">): Promise<锁定名表> {
-  return 锁定名表认法(await db.entDictItem.findMany({ where: { kind: "assign" }, select: { id: true, name: true } }));
+  return 锁定名表认法(await db.entDictItem.findMany({ where: { OR: [{ kind: "assign" }, { kind: 分配方式曾用类 }] }, select: { id: true, name: true } }));
 }
 
 /**

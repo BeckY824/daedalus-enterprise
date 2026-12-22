@@ -13,6 +13,8 @@ import path from "node:path";
  */
 const PORT = Number(process.env.E2E_ENT_PORT) || 3130;
 const DB = path.resolve(__dirname, "prisma/e2e-ent/e2e-ent.db");
+/** 开发服务不主动关空闲长连接，免得 page.request 偶发 read ECONNRESET，原因见该文件头 */
+const 长连接预载 = path.resolve(__dirname, "e2e-ent/dev-keepalive.mjs");
 
 export default defineConfig({
   testDir: "./e2e-ent",
@@ -43,6 +45,8 @@ export default defineConfig({
       DATABASE_URL: `file:${DB}`,
       AUTH_SECRET: "e2e-only-secret-not-used-in-production-0123456789",
       COOKIE_SECURE: "false",
+      // 接在外面已有的后面（CI 靠它放大内存），不能盖掉
+      NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import="${长连接预载}"`.trim(),
       TZ: "Asia/Shanghai",
       // 假配置：手机首页的拍名片入口要有 AI 才摆；地址是本机打不通的端口，不发真实请求
       LLM_API_KEY: "fake-for-e2e",

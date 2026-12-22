@@ -79,6 +79,8 @@ export function useHomeTurns({ 会话, scope, model, 模式, 上下文提示, �
             // 只读标记（HC-2b）也存下：翻回这段对话，带锁那行和「不给写的追问」照旧
             ...(job.value?.answer?.写不了 ? { 写不了: job.value.answer.写不了 } : {}),
             ...(job.value?.answer?.拒了写 ? { 拒了写: true } : {}),
+            // 只记「带过卡」，不存卡：翻回来在下面写一行已失效（T-0774）
+            ...(job.value?.answer?.proposals?.length ? { 带卡: true } : {}),
           },
           标题前缀: 标题前缀,
           // 新建那条对话时记下「在哪一页问的」。标题前缀是给人看的，这个才是键

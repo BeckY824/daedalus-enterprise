@@ -404,7 +404,7 @@ describe("B 补建认标记（creatorId = system 或 importBatch = 补建批次�
 });
 
 describe("X-147 待定 4：仅记录用的市场分给销售也停在潜客培育", () => {
-  it("市场管理在客户页勾着仅记录用建、指定给销售：停在潜客培育，不留进线索验证的痕", async () => {
+  it("旧页面还交仅记录用、库里开关存着开：市场管理在客户页建给销售的是普通项目，照进线索验证（T-0760 取消新建）", async () => {
     await setSetting("orgRules", { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 仅记录用: true } });
     const c = await 建客户(市管.id, 市管.id);
     当(市管);
@@ -417,8 +417,8 @@ describe("X-147 待定 4：仅记录用的市场分给销售也停在潜客培�
     const r = await 建(true);
     if (!r.ok) throw new Error(r.error);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { ownerId: true, node: true, source: true } }))
-      .toEqual({ ownerId: 销售.id, node: "潜客培育", source: 仅记录用来源 });
-    expect(await 推进痕(r.projectId)).toBe(0);
+      .toEqual({ ownerId: 销售.id, node: "线索验证", source: null });
+    expect(await 推进痕(r.projectId)).toBe(1);
   });
 
   it("对照：市场管理客户页建普通项目指定给销售照进线索验证；仅记录用的之后再分 / 转给销售也不推", async () => {

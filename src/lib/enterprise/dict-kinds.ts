@@ -1,5 +1,6 @@
 /** 企业版选项字典有哪几类、默认选项（纯数据，设置页客户端组件也 import）。读写库在 dict.ts */
 import { 空值符 } from "@/lib/empty-value";
+import { 五种分配方式 } from "./assign-five";
 import { hasVisibleText } from "@/lib/form-validation";
 export const 字典种类们 = ["assign", "recycle", "invalid", "transfer", "verify", "custStatus", "projTag", "channelAttr", "contactKind", "projBudget", "projPrice", "projDecision", "projDemand", "projProduct", "custType", "projCustRole", "projContactRole", "projStance", "followMethod", "projCycle", "projFit", "projValue", "projReach", "projRival", "projDeploy", "projSite", "contactTitle", "custAttr", "followInitiator", "channelStrategy", "projLogistics", "contractStatus", "stockStatus", "lost"] as const;
 export type 字典种类 = (typeof 字典种类们)[number];
@@ -39,7 +40,7 @@ export const 旧分配方式转五值: Readonly<Record<string, string>> = {
 const 属性默认 = ["自用非商用", "个人投资者", "个体工商户", "商贸代理公司", "文旅商业公司", "文旅主管单位", "科教文体单位", "国企国资平台", "园区管委会", "招标代理商"] as const;
 
 export const 字典定义: Record<字典种类, { 名: string; 说明: string; 默认: readonly string[]; 默认停用?: readonly string[]; 旧默认?: readonly (readonly string[])[]; 默认号?: readonly number[]; 默认顺序?: readonly string[]; 释义?: readonly (string | null)[] }> = {
-  assign: { 名: "分配方式", 说明: "线索落到谁手上的方式。", 默认: ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持"], 旧默认: [["指定分配", "自动分配", "公海捞取", "暂不分配", "自拓自持"], ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自拓"]] },
+  assign: { 名: "分配方式", 说明: "线索落到谁手上的方式。", 默认: 五种分配方式, 旧默认: [["指定分配", "自动分配", "公海捞取", "暂不分配", "自拓自持"], ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自拓"]] },
   recycle: { 名: "回收原因", 说明: "线索、客户收回公海或收回重分时选的原因。", 默认: ["超时未跟进", "销售离职", "线索质量不达标", "主管收回重分配", "项目丢单", "其他"], 默认号: [0, 1, 2, 4, 5, 6] },
   // T-0466：默认一项都不带（选哪几个还没定口径），管理员在设置里加了，丢单框里才出现下拉
   lost: { 名: "丢单原因", 说明: "商机丢单时点选的原因；没加选项就只写文字。", 默认: [] },
