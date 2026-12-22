@@ -5,8 +5,9 @@
  *   - 扫库发上级：scan-notice.ts 的 扫库发时刻
  *   - 转让异议两类（待裁定 / 待手工退回）：objection-remind.ts
  *   - 待认领提醒：pending-claim-remind-core.ts 的 提醒时刻
+ *   - 特殊裁定月通知（每月 1 日）：objection-judge.ts（T-0673 起）
  * 这几类都是纯通知：天数按北京日算，没有挂在发出时刻上的截止或自动动作，所以推迟不改任何计时结果。
- * 不含：到期提醒（due-notice.ts，09:00）、特殊裁定月通知（objection-judge.ts，每月 1 日，不在本次口径内）。
+ * 不含：到期提醒（due-notice.ts，09:00）。
  * 纯函数、不引别的业务模块（避免和 tri-state-notice / pending-claim-remind-core 循环引用）。
  */
 import { beijingWallIso } from "@/lib/business-clock";
