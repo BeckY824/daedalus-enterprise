@@ -57,6 +57,7 @@ import { 记换负责人, 记客户放回人, 删被撤的换负责人记录, �
 import { 还待分配状态 } from "../enterprise/market-transfer";
 import { 收集后重算, 项目变了 } from "../enterprise/assign-write";
 import { 不接收的负责人们, 导入落暂停话, type 导入不接收种 } from "../enterprise/receive-pause";
+import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 读锁定名表, 锁定类, type 锁定名表 } from "../enterprise/assign-derive";
 import { 撤回项目公海 } from "../enterprise/pool-undo";
 import { 系统 } from "../project/timeout";
@@ -520,6 +521,8 @@ export type 改的批 = {
   撤回导入?: true;
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
   还原写?: true;
+  /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
+  分配留下?: string;
 };
 
 /**
@@ -702,6 +705,16 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
       if (k === "assignWay" && !批?.撤回导入 && !批?.还原写 && (await 分配方式被锁(tx, id, 现值.assignWay))) {
         delete 改动[k]; // 没写就别记进导入记录：记了的话撤回以为写过（整行撤不回），撤了再恢复还会把锁定的值盖掉
         continue;
+      }
+      if (k === "assignWay") {
+        // T-0710：落库前归一成五值（撤回 / 恢复是整格原样写回，可能是旧值）；归不进的留现值、不记成写过。改动 里换成真写下的值，调用方据它记账
+        const 归 = await 归一分配落库(串(改动[k]), tx);
+        if (!归.ok) {
+          delete 改动[k];
+          if (批) 批.分配留下 = "原来的分配方式不在五种里，没写回，保留现在的值";
+          continue;
+        }
+        if (归.值 !== 串(改动[k])) 改动[k] = 归.值;
       }
       data[k] = 串(改动[k]);
     }

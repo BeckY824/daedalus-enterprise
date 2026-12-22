@@ -32,6 +32,7 @@ import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过�
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
 import { 锁定类 } from "../enterprise/assign-derive";
+import { 归一分配落库 } from "../enterprise/assign-five-db";
 import { 卡点脱离沟通 } from "../project/blocker";
 import { 带客户编号 } from "@/lib/customer-no";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -120,6 +121,13 @@ async function 已随项目过来(tx: Tx, 现值: 值表, 写过: 值表): Promi
 }
 function 拣(v: 值表, 键: string[]): 值表 {
   return Object.fromEntries(键.filter((k) => k in v).map((k) => [k, v[k]]));
+}
+
+/** 分配方式写库前会归一（T-0710）：记账的那份跟着换成真写下的值，没写的去掉；不然下次恢复 / 再撤回会当成「有人改过」 */
+function 跟实写(存: 值表, 实写: 值表): 值表 {
+  if (!("assignWay" in 存)) return 存;
+  const { assignWay: _略, ...其余 } = 存;
+  return "assignWay" in 实写 ? { ...其余, assignWay: 实写.assignWay } : 其余;
 }
 
 /* ───────────────────────── 动不得的 ───────────────────────── */
@@ -266,6 +274,10 @@ async function 删空档案(tx: Tx, customerId: string): Promise<void> {
  */
 async function 建回(tx: Tx, e: 实体, data: Record<string, unknown>, 批?: 改的批): Promise<void> {
   if (e === "customer") {
+    // T-0710：快照里的分配方式可能是旧值，先归一成五值；归不进的没有现值可留，这一格留空并列进「留下」
+    const 归 = await 归一分配落库(data.assignWay as string | null | undefined, tx);
+    if (!归.ok && 批) 批.分配留下 = "原来的分配方式不在五种里，客户建回来了、这一格留空";
+    data.assignWay = 归.ok ? 归.值 : null;
     const { extra, creator, pool, customerNo: 原号, ...主 } = data;
     // 客户编号（11-17 PR-1）：快照里带着原号就原样建回（号不改、不复用，原号不会被别人占）；
     // 编号上线前拍的老快照没有这一格、或拍时还没回填（空），按新建取一个号
@@ -396,6 +408,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   const 键 = Object.keys(写过);
   const 现值 = 键.length ? await 读现值(tx, e, row.targetId) : null;
   const 还原了 = !!现值;
+  let 实写: 值表 = {};
   if (现值) {
     if (!(await 一致吗(tx, e, row.targetId, 现值, 写过))) throw new 不动("导入之后又改过");
     // 改回客户负责人：只带回导入那一步带走的（导入记录里记着），接手人原本就有的不动；带走的那些被人动过就整条不撤（写之前核）
@@ -415,6 +428,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     }
     这批.撤回导入 = true; // 1212A-70i：撤回是还原，改负责人不判跨业务线
     await 改(tx, e, row.targetId, 回, 现值, new Date().toISOString(), 这批);
+    实写 = 回;
     if (e === "customer") await 删空档案(tx, row.targetId);
     if (e === "followup") {
       碰过.add(String(现值.customerId));
@@ -436,7 +450,7 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
   }
   if (ref) await 退对照(tx, ref, 原对照);
   await tx.entTrash.create({
-    data: { batchId: 批次Id, entity: e, targetId: row.targetId, data: J({ 还原: 还原了 ? 拣(原, 键) : {} }), ref: ref ? J(ref) : null, rowId: row.id },
+    data: { batchId: 批次Id, entity: e, targetId: row.targetId, data: J({ 还原: 还原了 ? 跟实写(拣(原, 键), 实写) : {} }), ref: ref ? J(ref) : null, rowId: row.id },
   });
   return 还原了 ? "还原" : "无";
 }
@@ -459,7 +473,12 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
     if (!data) throw new 不动("回收区里这条读不出来了");
     if (e !== "customer" && e !== "lead" && !(await 还在(tx, "customer", String(data.customerId)))) throw new 不动("所属客户不在了");
     if (e === "followup" && data.opportunityId && !(await tx.opportunity.findUnique({ where: { id: String(data.opportunityId) }, select: { id: true } }))) data.opportunityId = null;
+    const 快照分配 = data.assignWay;
     await 建回(tx, e, data, 批);
+    const 写过 = 解<值表>(row.written, {});
+    if (e === "customer" && "assignWay" in 写过 && 规(写过.assignWay) === 规(快照分配) && 规(快照分配) !== 规(data.assignWay)) {
+      await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, data as 值表)) } });
+    }
     if (存的对照) {
       if (现对照) await tx.entExternalRef.update({ where: { id: 现对照.id }, data: 对照数据(存的对照) });
       else await tx.entExternalRef.create({ data: { source: 存的对照.source, entity: e, externalId: 存的对照.externalId, ...对照数据(存的对照) } });
@@ -488,7 +507,9 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
-      await 改(tx, e, t.targetId, 拣(解<值表>(row.written, {}), 键), 现值, new Date().toISOString(), 这批);
+      await 改(tx, e, t.targetId, 写回, 现值, new Date().toISOString(), 这批);
+      const 写过 = 解<值表>(row.written, {});
+      if (键.includes("assignWay") && 规(写过.assignWay) !== 规(写回.assignWay)) await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, 写回)) } });
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回
       if (这批.换人带走) await tx.entImportRow.update({ where: { id: row.id }, data: { before: J({ ...解<值表>(row.before, {}), [换人带走键]: J(这批.换人带走) }) } });
       if (e === "followup") 碰过.add(String(现值.customerId));
@@ -606,6 +627,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
             const r = await 撤一行(tx, 源, 批次Id, row, 碰过, 项目碰过, 批);
             if (r !== "无") 加[r]++;
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: 名, 原因: 培育留下话 });
+            if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
             await tx.entImportRow.update({ where: { id: row.id }, data: { undo: "留下" } });
@@ -701,6 +723,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
             const 批: 改的批 = { 批次Id, 补培育, 操作人: 用户.id };
             if (await 恢复一条(tx, t, row, 碰过, 项目碰过, 批)) 恢复++;
             for (const 名 of 批.留下培育 ?? []) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: 名, 原因: 培育留下话 });
+            if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row?.externalId ?? "", 名称: await 名称(tx, "customer", t.targetId, 解(t.data, {})), 原因: 批.分配留下 });
             if (row) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: null } });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;

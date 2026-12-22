@@ -77,7 +77,7 @@ import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
 import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
@@ -282,6 +282,8 @@ export async function 建档向导(输入: 建档向导输入) {
     {
       const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户", { 分出去 })) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目", { 分出去 }) : null);
       if (别线) return { ok: false as const, error: 别线 };
+      const 到点不行 = await 定时建前问题(定时, { salesOwnerId: me.id, bizLine: 认业务线(input.客户.企业资料?.bizLine), pool: null }, 好.企业?.业务线); // T-0784：到点一定分不出去的，建前就拒
+      if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
     if (企业版() && 定时?.接手人) {
