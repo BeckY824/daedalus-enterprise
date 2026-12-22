@@ -26,6 +26,7 @@ import { 回款汇率开着 } from "@/lib/project/payment-fx-switch";
 import { 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 打开开关, 撤回开关, 看现状, 探汇率, 前一天, 查T0573, type 开关名 } from "../scripts/ent-money-switches-core";
+import { 北京日 } from "./helpers/beijing-date";
 
 /** 固定时钟：从纪元起算的某一天（UTC 零点）再加几分钟；不写日历日期 */
 const 第几天 = (偏: number, 分 = 0): Date => new Date((10_000 + 偏) * 86_400_000 + 分 * 60_000);
@@ -317,8 +318,8 @@ describe("探汇率与现状", () => {
     expect(r).toMatchObject({ 成: false, 原因: "network" });
   });
   it("前一天按北京日算", () => {
-    expect(前一天(第几天(0, 15 * 60 + 59))).toBe(第几天(-1).toISOString().slice(0, 10));
-    expect(前一天(第几天(0, 16 * 60 + 1))).toBe(第几天(0).toISOString().slice(0, 10));
+    expect(前一天(第几天(0, 15 * 60 + 59))).toBe(北京日(第几天(-1)));
+    expect(前一天(第几天(0, 16 * 60 + 1))).toBe(北京日(第几天(0)));
   });
   it("看现状：只数不写", async () => {
     await 造项目({ invoiced: true, otherFee: 50 });
