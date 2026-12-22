@@ -30,7 +30,7 @@ const 撤销毫秒 = 8000;
  */
 
 type 落点 = { 列: string; 名: string; phase: string; node: string };
-type 补框 = { id: string; 卡名: string; 到: 落点; 还差: string[]; 锚: DOMRect; 原: 看板卡片; 从名: string; 料?: 补料 };
+type 补框 = { id: string; 卡名: string; 到: 落点; 还差: string[]; 锚: DOMRect; 原: 看板卡片; 从列: string; 从名: string; 料?: 补料 };
 type 补料 = Extract<Awaited<ReturnType<typeof 看板补必填料>>, { ok: true }>;
 type 拖着 = { id: string; 卡: 看板卡片; 从列: string; el: HTMLElement; x0: number; y0: number; 动了: boolean; pointerId: number };
 
@@ -153,7 +153,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
         // 读得到项目料、且项目页那套也认还差 → 就地补填；不然退回只列还差的小框
         const 料 = await 看板补必填料(r.id).catch(() => null);
         const 用料 = 料?.ok && 料.p.必填?.还差?.length ? 料 : undefined;
-        return set补({ id: r.id, 卡名: 名of(r), 到, 还差: 预.还差, 锚, 原: r, 从名: 看板.find((x) => x.列 === 从列)?.名 ?? "", 料: 用料 });
+        return set补({ id: r.id, 卡名: 名of(r), 到, 还差: 预.还差, 锚, 原: r, 从列, 从名: 看板.find((x) => x.列 === 从列)?.名 ?? "", 料: 用料 });
       }
     } catch (出错) {
       return 弹回去(r.id, 动作出错话(出错, "没推成，请稍后再试"));
@@ -304,7 +304,7 @@ export function useBoardDrag({ 看板, 开, 名of, 去补齐, 刷新, 框 }: {
             能推进
             完成到字={`推到「${补.到.名}」`}
             忙={false}
-            on完成={() => { const x = 补; 关补(); void 真推(x.原, x.到); }}
+            on完成={() => { const x = 补, c = 看板.find((y) => y.列 === x.到.列); 关补(); void (c && x.到.phase !== x.原.phase ? 推(x.原, x.从列, c, null) : 真推(x.原, x.到)); /* 跨阶段要弹确认框的，补齐后再预检一次：财务项没齐先说原因、不弹框（T-0755） */ }}
             on关={关补}
             on去={() => { const x = 补; 关补(); 去补齐(x.原); }}
             读草稿={() => 草稿.current.get(补.id)}

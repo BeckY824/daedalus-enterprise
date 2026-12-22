@@ -893,6 +893,11 @@ export default function ProjectsView({
     </Button>
   );
 
+  /** 列表的批量动作，电脑批量条和手机卡片批量条共用 */
+  const 批量钮 = 可分 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
+    <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
+  ) : undefined;
+
   return (
     // cust-market：市场管理的客户页（我分出去的），手机宽页头标题不挤（K9，globals.css）
     // leads-page：新线索页（D37 占位字墨色、D06 手机宽筛选摆法，globals.css 设计语言 E3 · 新线索）
@@ -942,6 +947,8 @@ export default function ProjectsView({
           单行={企业版}
           列={列表}
           行={行}
+          // T-0465：手机上企业版新线索页一行一张卡（格子直接用上面这些列的画法），勾选、批量同客户列表那一套
+          手机卡={企业版 && 新线索 ? { 名: "name", 节点: "node", 负责人: 不问归属 ? undefined : "owner", 附: [{ 标: b.customer, 格: "customer" }, { 标: "下一步", 格: "nextStepAt" }, { 标: "回公海日", 格: "recycleAt" }, { 标: "", 格: "act" }], 单位: "条", 批量: 批量钮 } : undefined}
           空库={总数 === 0 && !在筛}
           加载中={pending}
           // 只看进度（已分给圈外的人）：行在、点不进详情（服务端详情页另挡，P-看-06）
@@ -964,9 +971,7 @@ export default function ProjectsView({
                 }
           }
           筛选={客户页 ? undefined : 筛选}
-          批量={可分 ? (选中, 清空, 选中行) => (
-            <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
-          ) : undefined}
+          批量={批量钮}
         />
       ) : (
         <>

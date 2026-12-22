@@ -27,13 +27,12 @@ import { 认目标, 要填签约日期, 能判, 联系人可改, type 候选, ty
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
-
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 项目关键词条件, 客户名或整号 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 在推项目条件 } from "../project/active";
-import { 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
+import { 按最近在跟排, 最近在跟们, 能往项目记沟通, 能记售后回访, 售后客户 } from "../project/follow-needs-project";
 import { 是交付, 同名们 } from "../project/stage-dict";
 import { 企业版 } from "../enterprise/switch";
 import { 别线公海只给名 } from "../enterprise/pool-line-view";
@@ -42,8 +41,8 @@ const str = (v: unknown, max = 60) => (typeof v === "string" ? v.trim().slice(0,
 /** 一次最多给人挑几个 */
 const 候选上限 = 10;
 
-const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
-type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
+const 项目列 = { id: true, name: true, customerId: true, ownerId: true, creatorId: true, pooledAt: true, awaitAssignAt: true, phase: true, node: true, result: true, source: true, signDate: true, updatedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } } } as const;
+type 项目行 = { id: string; name: string; customerId: string; ownerId: string; creatorId: string; pooledAt: Date | null; awaitAssignAt: Date | null; phase: string; node: string; result: string | null; source: string | null; signDate?: Date | null; updatedAt: Date; customer: { id: string; name: string; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null } };
 const 显项目名 = (p: 项目行) => 公海名打码(p.name, !!p.customer.pool);
 const 显客户 = (c: 项目行["customer"]) => 公海名打码(客户显名(c), !!c.pool);
 
@@ -53,7 +52,7 @@ type 找到 = { ok: true; 行: 项目行[]; 露: (p: 项目行) => boolean } | {
  * 按 projectId 或名字（项目名、客户名）找项目：先精确、再包含；只在当前账号看得到的范围里。
  * 按客户名找到、但这位客户此刻看不到的（公海里同事的）剔掉，免得拿名字试出来
  */
-async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false): Promise<找到> {
+async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Prisma.ProjectWhereInput, 要卡点 = false, 取 = 候选上限 + 1): Promise<找到> {
   const id = str(a.projectId, 40);
   const 名 = str(a.project, 60);
   if (!id && !名) return { ok: false, 话: "要说是哪个项目：给 project（项目名或客户名）或 projectId" };
@@ -62,7 +61,7 @@ async function 找项目(ctx: ToolContext, a: Record<string, unknown>, 限?: Pri
   const 露 = (p: 项目行) => 露客户(me, p, 可见);
   // 按客户名找到、但这位客户此刻看不到的剔掉（看不到的客户名不能拿来试）
   const 查 = async (w: Prisma.ProjectWhereInput, 带限: boolean): Promise<项目行[]> => {
-    const 们 = await prisma.project.findMany({ where: 带限 && 限 ? { AND: [w, 限] } : w, select: 项目列, take: 候选上限 + 1, orderBy: { updatedAt: "desc" } });
+    const 们 = await prisma.project.findMany({ where: 带限 && 限 ? { AND: [w, 限] } : w, select: 项目列, take: 带限 ? 取 : 候选上限 + 1, orderBy: { updatedAt: "desc" } });
     可见 = new Set([...可见, ...(await 看得到的客户(们.map((p) => p.customerId)))]);
     return 们.filter((p) => !名 || p.name.includes(名) || 露(p));
   };
@@ -213,7 +212,7 @@ export const 项目写工具: Tool[] = [
 目标可以说进程名、出口（如「转商机」「丢单」）、「下一步」或「终止」。线索流失、丢单要写原因；异常状态要给异常类别（不知道就空着，卡上让人选）。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，知道就给，可空", "目标": "进程名 / 出口 / 结局 / 下一步 / 终止", "原因": "流失、丢单原因或异常备注，可空", "异常类别": "定异常状态时的类别，可空", "签约日期": "推进到订单时，人在话里明说了「签约 / 签的 / 签合同」是哪一天才填：写成 YYYY-MM-DD，「昨天、上周五」这类说法按系统提示里的日期对照换成具体日期；交期、到货、预计成交、付款这类别的日期不是签约日期；没说、日期写得不对（如 13 月）、是未来的日子都空着，不要猜、不要凑一个", "reason": "一句话理由"}`,
     async run(a, ctx) {
-      const 目标 = str(a.目标, 20);
+      const 目标 = str(a.目标, 20) || str(a.target, 20); // 真模型常把键写成 target，中文键空着才看（同 query.ts 的键别名）
       if (!目标) return { summary: "没说推到哪", data: { error: "目标 必填：进程名、出口、结局、「下一步」或「终止」" } };
       const 找 = await 找项目(ctx, a);
       if (!找.ok) return { summary: 找.话, data: { error: 找.话 } };
@@ -432,7 +431,8 @@ export const 项目写工具: Tool[] = [
         人们 = 人们.filter((p) => !别线.has(p.customerId));
         if (!人们.length) return { summary: "是别业务线公海客户的联系人，只能看到客户名", data: { error: "是别业务线公海客户的联系人，只能看到客户名" } };
       }
-      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改: a.改, reason: a.reason || "-" }, ctx.b);
+      const 改 = Array.isArray(a.改) ? (a.改.length ? a.改 : a.changes) : a.改 || a.changes; // 真模型有时把键写成 changes，中文键空着才看
+      const r = buildProposal("probe", "contact_update", { id: "", name: "" }, { 改, reason: a.reason || "-" }, ctx.b);
       if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
       const 改的 = r.proposal.kind === "contact_update" ? r.proposal.改.map((c) => c.field) : [];
       const 现值of = (p: (typeof 人们)[number]) => Object.fromEntries(改的.map((f) => [f, String(p[f] ?? "")]));
@@ -440,10 +440,10 @@ export const 项目写工具: Tool[] = [
       const 前 = 人们.slice(0, 候选上限);
       if (前.length === 1) {
         const p = 前[0];
-        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改: a.改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
+        return 出卡(ctx, "contact_update", { id: p.customerId, name: 客名(p) }, { 改, reason: a.reason, targetId: p.id, targetName: p.name }, "", 现值of(p));
       }
       return 出卡(ctx, "contact_update", { id: "", name: "" }, {
-        改: a.改, reason: a.reason, targetId: "", targetName: "",
+        改, reason: a.reason, targetId: "", targetName: "",
         候选: 前.map((p): 候选 => ({ id: p.id, 名: p.name, 说明: `${客名(p)}${p.position ? ` · ${p.position}` : ""}`, 补: { customerId: p.customerId, customerName: 客名(p), 现值: 现值of(p) } })),
       });
     },
@@ -478,6 +478,18 @@ export const 项目写工具: Tool[] = [
 ];
 
 /**
+ * 让人挑的候选（T-0668，先筛过权限再进来、截断之前排）：在推的整组排在交付结清的前面，组内最近在跟的在前（按最近在跟排，同 可记沟通项目们）
+ */
+async function 排候选<T extends { id: string; updatedAt: Date; result: string | null }>(们: T[]): Promise<T[]> {
+  if (们.length < 2) return 们;
+  const 排好 = 按最近在跟排(们, await 最近在跟们(们.map((p) => p.id), new Date()));
+  return [...排好.filter((p) => !p.result), ...排好.filter((p) => p.result)];
+}
+
+/** 回话里点项目名最多列 候选上限 个，超出写「等 N 个」 */
+const 列几个名 = (们: 项目行[]) => 们.slice(0, 候选上限).map((p) => 显项目名(p)).join("、") + (们.length > 候选上限 ? ` 等 ${们.length} 个` : "");
+
+/**
  * 记沟通 / 加卡点 两个工具共用：下一步时间要不要必填照 项目沟通须知 同一个判断。
  * 组员记（11-19 客户答复）：确认人不是能管这个项目的人（负责人 / 系统管理员），卡上不摆、不要求下一步，落库也不写项目的下一步。
  * 组员记 每个候选都明写 true / false：人在候选里换一个时，补 合进卡里会盖掉上一个的
@@ -493,7 +505,8 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   */
   const 带售后 = !要卡点 && 企业版();
   const 候选条件: Prisma.ProjectWhereInput = 带售后 ? { OR: [在推项目条件, { result: { in: 同名们("交付结清") } }] } : 在推项目条件;
-  const 找 = await 找项目(ctx, a, 候选条件, 要卡点);
+  // 多取一些：排序、筛权限都在截断之前，最近改过的几个不能把最近在跟的挤出去
+  const 找 = await 找项目(ctx, a, 候选条件, 要卡点, 候选上限 * 5);
   if (!找.ok) return { summary: 找.话, data: { error: 找.话 } };
   const { 规则 } = await 字典();
   const [我, org] = await Promise.all([prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }), 权限组织()]);
@@ -518,9 +531,10 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   const 售后可记 = (p: { ownerId: string; result: string | null; customerId: string }, 组员状态: string | null | undefined) =>
     !!我 && 带售后 && 是交付(p.result) && 能记售后回访(我, { ...p, ...(售后客们.get(p.customerId) ?? { 客户负责人: null, 客户在公海: true }) }, org, 组员状态);
   const 能记 = (p: 项目行) => !!我 && (是交付(p.result) ? 售后可记(p, 组员态.get(p.id)) : 能往项目记沟通(我, p, org, 组员态.get(p.id)));
-  let 行们 = 找.行.filter(能记).slice(0, 候选上限);
+  // 加卡点还要再筛 能发：先筛完再截，不然最近在跟、但我只是组员的几个会把我负责的挤掉（T-0711）
+  let 行们 = await 排候选(找.行.filter(能记));
   if (!行们.length) {
-    const 话 = 找.行.length > 1 ? `找到的这几个项目（${找.行.map((p) => 显项目名(p)).join("、")}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
+    const 话 = 找.行.length > 1 ? `找到的这几个项目（${列几个名(找.行)}）都记不了：${沟通不是组员话.replace("这个项目", "这些项目")}` : 沟通不是组员话;
     return { summary: 话, data: { error: 话 } };
   }
   let 剔话 = "";
@@ -534,8 +548,9 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
       const 话 = 找.行.length > 1 ? "找到的这几个项目你都不能新建卡点，只能记沟通（propose_project_followup）" : "你不能在这个项目上新建卡点，只能记沟通（propose_project_followup）";
       return { summary: 话, data: { error: 话 } };
     }
-    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${剔掉.map((p) => 显项目名(p)).join("、")}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
+    if (剔掉.length) 剔话 = `另有 ${剔掉.length} 个项目你不能新建卡点，已去掉：${列几个名(剔掉)}。回答里照实说一句；用户说的要是这几个，只能记沟通（propose_project_followup）。`;
   }
+  行们 = 行们.slice(0, 候选上限);
   /*
     按名字（或模型自己查来的 id）只对上一个项目，但这位客户名下还有别的、这个人也能记 / 能加卡点的在推项目：
     模型多半是先查了客户、自己挑了一个（11-19 实操：客户名和其中一个项目名一样，「给 X 那个项目加卡点」它直接挑了「X（2）」）。
@@ -553,8 +568,8 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
       take: 候选上限 * 5, orderBy: { updatedAt: "desc" },
     });
     if (带售后) await 取售后客([p.customerId]);
-    const 同客户 = 们
-      .filter((x) => !!我 && (是交付(x.result) ? 售后可记(x, x.members[0]?.inviteStatus) : 能往项目记沟通(我, x, org, x.members[0]?.inviteStatus)) && (!要卡点 || 能发(x)))
+    const 能的 = 们.filter((x) => !!我 && (是交付(x.result) ? 售后可记(x, x.members[0]?.inviteStatus) : 能往项目记沟通(我, x, org, x.members[0]?.inviteStatus)) && (!要卡点 || 能发(x)));
+    const 同客户 = (await 排候选(能的))
       .map(({ members: _m, ...x }): 项目行 => x)
       .slice(0, 候选上限 - 1);
     if (同客户.length && !本轮点名(p, [p, ...同客户], ctx.问题)) {

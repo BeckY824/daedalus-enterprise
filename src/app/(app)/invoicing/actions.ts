@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { 能用开票列表, 没权限话 } from "@/lib/project/invoice-list";
 import { 勾已开票 } from "@/lib/project/invoiced";
 import { 改可开票金额 } from "@/lib/project/invoice-adjust";
+import { 导出核对表 } from "@/lib/project/recon-export";
 import { 不在了 } from "@/lib/not-there";
 
 /**
@@ -33,4 +34,9 @@ export async function 改开票金额(projectId: string, 新值: number | null, 
     if (r.ok && r.变了) revalidatePath("/invoicing");
     return r;
   } catch (e) { return 不在了(e); }
+}
+
+/** 导出核对表（T-0575）：全部已成交订单一次导完，不吃页面上的筛选；身份、日志都在 lib/project/recon-export.ts */
+export async function 导出核对表Action() {
+  return 导出核对表(await requireUser());
 }

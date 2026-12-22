@@ -1,5 +1,5 @@
 /**
- * E-850 审查必改 6：号码线 / 名字线不能被「点过同事 B 的不是」绕过——撞到的里有公海 / 本人名下 / 同组的客户 A，撞的都点过否 / 名撞放行 一律 false。数据全是编造的。
+ * E-850 审查必改 6：号码线 / 名字线不能被「点过同事 B 的不是」绕过——撞到的里有公海 / 本人名下 / 同组的客户 A，撞的都点过否 一律 false（名字线 T-0704 起同名一律拦，名撞放行 已删）。数据全是编造的。
  */
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from "vitest";
 
@@ -20,7 +20,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 建档向导, type 建档向导输入 } from "@/app/(app)/projects/actions";
 import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
-import { 客户名查重, 号码撞上, 名撞放行 } from "@/lib/enterprise/dupe-ledger";
+import { 客户名查重, 号码撞上 } from "@/lib/enterprise/dupe-ledger";
 import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
@@ -131,14 +131,9 @@ describe("必改 6：点过同事 B 的不是，绕不过本人 / 公海 / 同�
       const 提示 = await 客户电话撞号(prisma, undefined, 号(), 录入人, null);
       指到A(提示 ?? "", 种);
     });
-    if (种 !== "公海") it(`名字线：点过 B + A ${种} → 名撞放行 = false`, async () => {
-      // 名字线按名候选不含公海客户（本来就不撞、不出卡），所以只测本人 / 同组
-      const 撞 = await 客户名查重(录入人, null, "编的客户甲");
-      await 点不是((撞 as { 撞: { 撞号id: string } }).撞.撞号id);
-      expect(await 名撞放行(录入人, "编的客户甲")).toBe(true);
-      // 注：「本人」这条在 E-850 必改 6 之前也是 false（名撞放行 里「命中有本人名下 → false」本来就有），只守住不退化；同组才是新代码守的场景
+    if (种 !== "公海") it(`名字线：A ${种} → 同名一律拦（T-0704，「点不是」放行已关；原来 名撞放行 = false 只守号码线）`, async () => {
       await 加客户A(种);
-      expect(await 名撞放行(录入人, "编的客户甲")).toBe(false);
+      expect(await 客户名查重(录入人, null, "编的客户甲")).not.toBeNull();
     });
   }
   it("撞到的只有不出卡客户（公海 / 本人 / 占位负责人）→ false", async () => {

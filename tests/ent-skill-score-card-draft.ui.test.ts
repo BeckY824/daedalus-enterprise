@@ -193,3 +193,37 @@ it("⑧ 参与方被拒后放弃再改能存上（交的是重读后的新基准
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("⑨ T-0749 上级占比：填错原样留着、说原因、不让存，不悄悄改数；改对了交原数", async () => {
+  const { page, errors } = await 开();
+  try {
+    await page.getByRole("switch", { name: "本人自评" }).click();
+    const 格 = page.getByLabel("上级占比"), 存 = page.getByTestId("skill-score-save-parties");
+    expect(await 格.inputValue()).toBe("50");
+    for (const [字, 话] of [["-5", "要在 0% 到 100% 之间"], ["101", "要在 0% 到 100% 之间"], ["五", "要填一个数"], ["12.345", "要填整数"], ["12.5", "要填整数"], ["", "要填一个数"]]) {
+      await 格.fill(字); await 格.blur();
+      expect(await 格.inputValue(), "框里的字").toBe(字);
+      expect(await 存.isDisabled(), `「${字}」不让存`).toBe(true);
+      expect(await page.getByTestId("skill-score-card").innerText()).toContain(话);
+    }
+    await 格.fill("６０"); await 格.blur();
+    expect(await 格.inputValue()).toBe("60");
+    expect(await page.getByTestId("skill-score-card").innerText()).toContain("自评占 40%");
+    await 点存(page, "skill-score-save-parties", "设打分参与方", 1);
+    expect((await 取(page, "设打分参与方"))[0][1][0]).toEqual({ 上级评: true, 自评: true, 上级比例: 60 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("⑩ T-0749 占比填错后关掉一方：那格收起来了，不挡保存，交的是原来的占比", async () => {
+  const { page, errors } = await 开();
+  try {
+    await page.getByRole("switch", { name: "本人自评" }).click();
+    await page.getByLabel("上级占比").fill("101");
+    await page.getByRole("switch", { name: "上级评" }).click();
+    expect(await page.getByLabel("上级占比").count()).toBe(0);
+    await 点存(page, "skill-score-save-parties", "设打分参与方", 1);
+    expect((await 取(page, "设打分参与方"))[0][1][0]).toEqual({ 上级评: false, 自评: true, 上级比例: 50 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

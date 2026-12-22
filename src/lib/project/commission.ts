@@ -61,11 +61,21 @@ export function 规整三套提成比例(v: unknown): 三套提成比例 {
   return { 内贸: 取("内贸"), 外贸: 取("外贸"), 不限 };
 }
 
+/** 交上来的业务线比例：只带改过的格（T-0749），没带 = 不动库里的；业务线的格不能清空，null 不收 */
+export type 三套提成提交 = Partial<Record<提成范围, Partial<提成比例>>>;
+
 export function 三套提成比例问题(v: unknown): string | null {
-  if (!v || typeof v !== "object") return "提成比例的格式不对，刷新再试";
+  const 格式不对 = "提成比例的格式不对，刷新再试";
+  const 是对象 = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+  if (!是对象(v) || Object.keys(v).some((k) => !(提成范围们 as readonly string[]).includes(k))) return 格式不对;
   for (const k of 提成范围们) {
-    const 错 = 提成比例问题((v as Record<string, { 底价比例?: unknown; 溢价比例?: unknown }>)[k]);
-    if (错) return `${k}：${错}`;
+    const x = v[k];
+    if (x === undefined) continue;
+    if (!是对象(x) || Object.keys(x).some((格) => 格 !== "底价比例" && 格 !== "溢价比例")) return `${k}：${格式不对}`;
+    for (const [格, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"]] as const) {
+      const 错 = x[格] === undefined ? null : 百分数问题(x[格], 叫法);
+      if (错) return `${k}：${错}`;
+    }
   }
   return null;
 }
@@ -101,8 +111,8 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
   return 出;
 }
 
-/** 管理员交上来的按人设置：每人两项，null = 跟业务线；不是 null 的要是 0–100、最多两位小数 */
-export type 按人提成提交 = Record<string, { 底价比例: number | null; 溢价比例: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
+/** 交上来的按人设置：只带改过的那几项（没带 = 不动库里的），null = 清空、跟业务线；不是 null 的要是 0–100、最多两位小数 */
+export type 按人提成提交 = Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
 
 export function 按人提成比例问题(v: unknown, 叫: (userId: string) => string = () => "有一个人"): string | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return "按人设置的格式不对，刷新再试";
@@ -159,10 +169,6 @@ export function 算结算金额提成(成交金额: number | null | undefined, �
   if (比例 == null || !Number.isFinite(比例)) return null;
   if (成交金额 == null || !Number.isFinite(成交金额) || 成交金额 <= 0) return null;
   return { 成交金额, 结算金额比例: 比例, 合计: 两位((成交金额 * 比例) / 100) };
-}
-
-export function 提成比例问题(v: { 底价比例?: unknown; 溢价比例?: unknown } | null | undefined): string | null {
-  return 百分数问题(v?.底价比例, "底价提成比例") ?? 百分数问题(v?.溢价比例, "溢价提成比例");
 }
 
 export type 提成算式 = { 成交金额: number; 项目底价: number; 项目溢价: number; 底价提成: number; 溢价提成: number; 合计: number };
@@ -297,7 +303,7 @@ export type 提成卡 = {
  * 已更正的行（按算式）不在这里说，调用方先判
  */
 export function 固定行说明(t: Pick<提成卡, "口径" | "实际" | "结算金额实际">): string | null {
-  if (t.结算金额实际) return t.结算金额实际.结算金额比例 != null ? `赢单时按结算金额 × ${t.结算金额实际.结算金额比例}% 固定` : "赢单时按底价固定（换口径前），已固定的不变；隐藏底价后只给合计";
-  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定${t.口径 === "结算金额" ? "（换口径前），已固定的不变" : ""}`;
+  if (t.结算金额实际) return t.结算金额实际.结算金额比例 != null ? `赢单时按结算金额 × ${t.结算金额实际.结算金额比例}% 固定` : "赢单时按底价固定，这是换口径前固定的，已固定的不变；隐藏底价后只给合计";
+  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定${t.口径 === "结算金额" ? "，这是换口径前固定的，已固定的不变" : ""}`;
   return null;
 }

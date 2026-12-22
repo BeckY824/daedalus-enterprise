@@ -10,6 +10,12 @@ vi.mock("@/lib/settings", () => ({ getSetting: async () => null, setSetting: asy
 const 记账 = vi.hoisted(() => ({ 模型: [] as string[] }));
 vi.mock("@/lib/ai-call-log", () => ({
   记输入字符: () => {},
+  // T-0651 新增的导出：llm.ts 会调，这里全是空替身（失败记行不是本用例要看的）
+  记调用失败: () => {},
+  记结束原因: () => {},
+  记流状态: () => {},
+  记流中断: () => {},
+  标已记: <E,>(e: E): E => e,
   记调用: (_res: unknown, _usage: unknown, _字符: number, 模型: string) => { 记账.模型.push(模型); },
 }));
 

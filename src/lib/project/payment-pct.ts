@@ -46,8 +46,7 @@ export type 回款比入参 = {
  * 否则用合同金额；待确认的结算、不在订单阶段的结算都不当分母；预计成交金额不当分母。
  * 用合同金额时若生效合同币种多于 1 种（合同金额只带主币种那份），不同币种不能相加 = 「币种不同」。
  */
-export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: string }>, 入: 回款比入参): 回款百分比结果 {
-  if (!回款们.length) return { 比: null, 因: "没有回款" };
+export function 回款分母of(入: 回款比入参): { 数: number | null; 币: string | null; 因: 回款百分比结果["因"] } {
   const 展 = 订单展示金额含来源(
     {
       phase: "订单", amount: 0, currency: 入.合同.币 ?? "",
@@ -56,8 +55,15 @@ export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: s
     },
     !!入.结算?.订单,
   );
-  if (展.来源 === "预计") return 回款百分比(回款们, { 数: null, 币: null });
-  if (展.来源 === "结算" && !入.结算?.币种) return { 比: null, 因: "结算币种没填" };
-  if (展.来源 === "合同" && (入.合同合计币种数 ?? 0) > 1) return { 比: null, 因: "币种不同" };
-  return 回款百分比(回款们, { 数: 展.数, 币: 展.币种 });
+  if (展.来源 === "预计") return { 数: null, 币: null, 因: null };
+  if (展.来源 === "结算" && !入.结算?.币种) return { 数: null, 币: null, 因: "结算币种没填" };
+  if (展.来源 === "合同" && (入.合同合计币种数 ?? 0) > 1) return { 数: null, 币: null, 因: "币种不同" };
+  return { 数: 展.数, 币: 展.币种, 因: null };
+}
+
+export function 回款比(回款们: ReadonlyArray<{ amount: number; currency: string }>, 入: 回款比入参): 回款百分比结果 {
+  if (!回款们.length) return { 比: null, 因: "没有回款" };
+  const 母 = 回款分母of(入);
+  if (母.因) return { 比: null, 因: 母.因 };
+  return 回款百分比(回款们, { 数: 母.数, 币: 母.币 });
 }

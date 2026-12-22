@@ -123,11 +123,30 @@ describe("提成比例 A / B", () => {
     invalidateSettingsCache();
     expect(await 读提成比例()).toEqual(三套(4, 35));
   });
-  it("少一套、不是对象：拦，库里不写", async () => {
+  it("格子是空的、多出不认得的键、不是对象：拦，库里不写", async () => {
     const { 外贸: _, ...少外贸 } = 三套(3, 25);
-    expect(await 改提成比例({ ...少外贸, 外贸: { 底价比例: 3 } } as never)).toMatchObject({ ok: false, error: expect.stringContaining("外贸") });
+    for (const 坏 of [{ 底价比例: 3, 溢价比例: null }, { 底价比例: "3" }, null, [3, 25], { 底价: 5 }, { 底价比例: 5, 乱: 1 }])
+      expect(await 改提成比例({ ...少外贸, 外贸: 坏 } as never), JSON.stringify(坏)).toMatchObject({ ok: false, error: expect.stringContaining("外贸") });
+    expect(await 改提成比例({ 底价比例: 3, 溢价比例: 25 } as never), "旧的平铺一套").toMatchObject({ ok: false });
+    expect(await 改提成比例([] as never)).toMatchObject({ ok: false });
     expect(await 改提成比例(null as never)).toMatchObject({ ok: false });
     expect(await prisma.setting.findUnique({ where: { key: "entCommissionRates" } })).toBeNull();
+  });
+  it("T-0749 按格合并：两位总管理各改一格都留着；同一格后存生效；没交 = 不动；记录只写真变的那格", async () => {
+    await 改提成比例(三套(2, 30));
+    await 改提成比例({ 外贸: { 溢价比例: 45 } } as never);
+    expect(await 改提成比例({ 内贸: { 底价比例: 1.5 } } as never)).toEqual({ ok: true, 变了: true });
+    expect(await 读提成比例(), "旧页面后存，不盖别人的外贸").toEqual(三套(2, 30, { 内贸: [1.5, 30], 外贸: [2, 45] }));
+    await 改提成比例({ 内贸: { 底价比例: 1 } } as never);
+    expect(await 读提成比例()).toEqual(三套(2, 30, { 内贸: [1, 30], 外贸: [2, 45] }));
+    expect(await 改提成比例({} as never), "什么都没交 = 没变").toEqual({ ok: true, 变了: false });
+    expect((await 记录()).map((x) => x.summary)).toEqual([
+      "提成比例：外贸 溢价 30% → 45%", "提成比例：内贸 底价 2% → 1.5%", "提成比例：内贸 底价 1.5% → 1%",
+    ]);
+  });
+  it("T-0749 同一刻两个请求各改一格：都在；只改「不限」，没存过的内贸 / 外贸仍是当时显示的数（和原来整套交一样）", async () => {
+    await Promise.all([改提成比例({ 不限: { 底价比例: 3 } } as never), 改提成比例({ 外贸: { 溢价比例: 45 } } as never)]);
+    expect(await 读提成比例()).toEqual(三套(3, 30, { 内贸: [2, 30], 外贸: [2, 45] }));
   });
   it("销售改不了；超出 0–100 拦", async () => {
     当(乙, "SALES");

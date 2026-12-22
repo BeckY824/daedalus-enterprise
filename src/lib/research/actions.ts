@@ -30,6 +30,7 @@ import { 报告文本, 背调标题 } from "./report";
 import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 无卡撞说法 } from "@/lib/enterprise/dupe-say";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
@@ -37,6 +38,7 @@ import { 客户背调开着, 背调未开话 } from "./ent-switch";
 import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调 } from "./ent-store";
 import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 只读客户 } from "@/lib/team-scope";
 import { defaultClient } from "../prisma";
@@ -138,7 +140,8 @@ export async function 新建客户并存背调(
     referrerCustomerId: null,
     extra: { country: 国家 || null, email: (input.email ?? "").trim() || null, source: "AI 背调" },
   });
-  if (!建.ok) return { ok: false, error: 建.error };
+  // 「存进客户」那里只显示一行字、没有确认卡：撞上已有客户用不提确认卡的说法（T-0758）
+  if (!建.ok) return { ok: false, error: 无卡撞说法(建) };
   const 存 = await 存背调到客户(建.id, s);
   return 存.ok ? { ok: true, id: 建.id } : { ok: false, error: `客户建好了，但报告没存上：${存.error}` };
 }
@@ -153,7 +156,9 @@ export async function 找同名客户(name: string): Promise<{ id: string; name:
 }
 
 export async function 最近背调(customerId: string): Promise<最近背调结果> {
-  await requireUser();
+  const me = await requireUser();
+  // 别线公海客户只给名（P-公海-21）：报告不给
+  if (await 别线公海只读(me, customerId)) return null;
   return 读最近背调(customerId);
 }
 
@@ -163,7 +168,7 @@ export async function 最近背调(customerId: string): Promise<最近背调结�
  */
 export async function 企业客户背调(customerId: string): Promise<{ 上次: 企业上次背调 | null; 在跑: { 谁: string; 我: boolean; at: string } | null; 能发起: boolean }> {
   const me = await requireUser();
-  if (!企业版() || typeof customerId !== "string" || !customerId) return { 上次: null, 在跑: null, 能发起: false };
+  if (!企业版() || typeof customerId !== "string" || !customerId || (await 别线公海只读(me, customerId))) return { 上次: null, 在跑: null, 能发起: false };
   const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   const 上次 = c ? await 最近企业背调(customerId) : null;
   const 锁 = c ? 客户在跑(customerId) : null;

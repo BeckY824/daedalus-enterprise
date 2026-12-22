@@ -41,3 +41,11 @@ export async function 等日志齐(db: 有裸查询, 句: 一句[], 最多毫秒
 export async function 都等齐(们: Iterable<有裸查询>, 句: 一句[]): Promise<void> {
   for (const c of [...们]) await 等日志齐(c, 句);
 }
+
+/**
+ * Prisma 引擎连接池的探测：连接闲置约 14 秒以上再取出来用，引擎先在上面发一句 `SELECT 1` 看还通不通，也会进 query 日志（T-0746）。
+ * 按引擎里的真实时间算，vi.useFakeTimers 管不到；只读通道 4 个连接，机器忙时量之前闲置过久的每个多一句（最多见过一次多 3 句），
+ * 不是页面发的查询。按条数断言的用例在记的那一处就排除，上限不用留余量。
+ * 只认整句一字不差的 `SELECT 1`：带别名、带 FROM 的都是真查询，照数（业务代码里渲染页面的路径没有发整句 SELECT 1 的）
+ */
+export const 是连接探测 = (sql: string): boolean => sql === "SELECT 1";

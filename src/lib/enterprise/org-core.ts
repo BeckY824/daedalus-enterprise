@@ -38,6 +38,8 @@ export type 组织 = {
   系统管理员标记?: ReadonlySet<string>;
   /** 停用（离职）的人手填的直属上级：成员里不收停用的人，市场复核要找「离职创建人的直属市场管理」（客户 11-05）时查这里。建组织 填 */
   离职上级?: ReadonlyMap<string, string>;
+  /** 停用（离职）的人停用前的虚线上级：只给「遮金额」的名单用（T-0753，amount-mask.ts），不放任何「看」。建组织 填 */
+  离职虚线上级?: ReadonlyMap<string, string>;
   /** 岗位接任（T-0565②，E-1456）：接任者 → 他直接接任过的原岗位人们；接任者按只读看「停用前上级是原岗位人」的停用成员建的客户 / 项目（offboard-scope.ts）。没登记过 = undefined。建组织 填 */
   接任来源?: ReadonlyMap<string, ReadonlySet<string>>;
   /** 岗位接任的快照（审后修复 R2）：接任者 → 登记当时原岗位人已停用的直属下属们（他登记的各条的并集）；可见只认这里的人。建组织 填 */
@@ -157,14 +159,19 @@ export class 留一位系统管理员错 extends Error {}
 /** 还有没有一位能管设置的系统管理员；一位都没有就没人能再改角色、进设置了 */
 export const 有人能管设置 = (org: 组织, 除了?: string): boolean => [...org.成员.keys()].some((id) => id !== 除了 && 能管设置of(org, id));
 
-/** 解析 enterprise.watch_only（{本人: 那个人}）：两个都在职、不是同一个人才留；存坏了当没设 */
+/**
+ * 解析 enterprise.watch_only（{本人: 那个人}）：本人、那个人都在库里（在职或已停用）、不是同一个人才留；存坏了当没设。
+ * 本人停用也留：停用的人登不进来，留着不露数据；不留的话设置页保存会把映射冲掉，启用后收窄还是放宽说不准（总控 12-21 采纳审查 a）。
+ * 那个人停用了照留（T-0676，同 E-1456 A / E-1432 精神：停用人的数据对原来看得到的人继续只读可见）：不留的话读时退回普通市场管理，
+ * 设置页下一次保存（整张表规整后覆盖）还会把这条永久冲掉
+ */
 export function 规整只看某人(value: unknown, org: 组织): Map<string, string> {
   const m = new Map<string, string>();
   let o: unknown = typeof value === "string" ? 解码(value) : value;
   // setSetting 再包一层 JSON：解出来还是字符串就再解一次
   if (typeof o === "string") o = 解码(o);
   if (!o || typeof o !== "object" || Array.isArray(o)) return m;
-  for (const [k, v] of Object.entries(o)) if (typeof v === "string" && k !== v && org.成员.has(k) && org.成员.has(v)) m.set(k, v);
+  for (const [k, v] of Object.entries(o)) if (typeof v === "string" && k !== v && (org.成员.has(k) || !!org.停用的?.has(k)) && (org.成员.has(v) || !!org.停用的?.has(v))) m.set(k, v);
   return m;
 }
 
@@ -199,6 +206,7 @@ export function 建组织(
   const 部门 = new Map(depts.map((d) => [d.id, d]));
   const 成员 = new Map<string, 组织成员>();
   const 离职上级 = new Map<string, string>();
+  const 离职虚线上级 = new Map<string, string>();
   const 离职角色 = new Map<string, 业务角色[]>();
   const 停用的 = new Set<string>();
   for (const u of users) {
@@ -206,6 +214,8 @@ export function 建组织(
       停用的.add(u.id);
       const 上 = 行.get(u.id)?.managerId;
       if (上 && 上 !== u.id) 离职上级.set(u.id, 上);
+      const 虚 = 行.get(u.id)?.dottedManagerId;
+      if (虚 && 虚 !== u.id) 离职虚线上级.set(u.id, 虚);
       const 角 = 拆角色(行.get(u.id)?.bizRole);
       if (角.length) 离职角色.set(u.id, 角);
       continue;
@@ -228,7 +238,7 @@ export function 建组织(
   }
   const 接任来源 = 建接任表(接任们);
   const 接任快照 = 建快照表(接任们);
-  return { 成员, 部门, 离职上级, 离职角色, 停用的, ...(接任来源 ? { 接任来源 } : {}), ...(接任快照 ? { 接任快照 } : {}) };
+  return { 成员, 部门, 离职上级, 离职虚线上级, 离职角色, 停用的, ...(接任来源 ? { 接任来源 } : {}), ...(接任快照 ? { 接任快照 } : {}) };
 }
 
 /**

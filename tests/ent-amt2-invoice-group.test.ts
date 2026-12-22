@@ -84,7 +84,7 @@ describe("① 结算确认后发票只能作废 + 新增", () => {
   it("没确认：能改；确认后：财务、系统管理员都不能改（同一句话），能作废、能新增；作废 + 新增后合计对", async () => {
     const a = await 录(项目甲, "A1");
     if (!a.ok) throw new Error("x");
-    expect((await 以(财务, () => 改发票({ ...财务 }, a.id, 票("A1", { amount: 800 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, a.id, 票("A1", { amount: 800, amountReason: "金额录错了" })))).ok).toBe(true);
     await prisma.project.update({ where: { id: 项目甲 }, data: { settleStatus: "已确认" } });
     for (const u of [财务, 管]) expect(await 以(u, () => 改发票({ ...u }, a.id, 票("A1", { amount: 700 }))), u.name).toEqual({ ok: false, error: 确认后不能改话 });
     expect((await prisma.entProjectInvoice.findUnique({ where: { id: a.id } }))!.amount).toBe(800);
@@ -143,9 +143,9 @@ describe("⑤ 超开提醒：录 / 改都提醒，不拦", () => {
     const 超 = await 录(项目甲, "A2", { amount: 1500 });
     expect(超).toMatchObject({ ok: true, 合计: { 数: 5500 }, 提醒: expect.stringContaining("超过可开票金额") });
     expect(await prisma.entProjectInvoice.count({ where: { projectId: 项目甲 } })).toBe(2);
-    const 改 = await 以(财务, () => 改发票({ ...财务 }, (超 as { id: string }).id, 票("A2", { amount: 900 })));
+    const 改 = await 以(财务, () => 改发票({ ...财务 }, (超 as { id: string }).id, 票("A2", { amount: 900, amountReason: "金额录错了" })));
     expect(改.ok && 改.提醒).toBeFalsy();
-    expect(await 以(财务, () => 改发票({ ...财务 }, (超 as { id: string }).id, 票("A2", { amount: 2000 })))).toMatchObject({ ok: true, 提醒: expect.stringContaining("超过") });
+    expect(await 以(财务, () => 改发票({ ...财务 }, (超 as { id: string }).id, 票("A2", { amount: 2000, amountReason: "金额录错了" })))).toMatchObject({ ok: true, 提醒: expect.stringContaining("超过") });
     // 只录了美元发票的人民币合同：币种对不上，不提醒
     const 美 = await 录(项目乙, "U1", { amount: 999999, currency: "USD" });
     expect(美.ok && 美.提醒).toBeFalsy();
@@ -167,7 +167,7 @@ describe("⑦ 发票号码必填 + 查重", () => {
     expect(await 以(财务, () => 改发票({ ...财务 }, b.id, 票("A1")))).toMatchObject({ ok: false, error: expect.stringContaining(本项目同号话) });
     expect((await 以(财务, () => 作废发票({ ...财务 }, a.id, "开错了"))).ok).toBe(true);
     expect((await 录(项目甲, "A1")).ok).toBe(true);
-    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("A2", { amount: 7 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("A2", { amount: 7, amountReason: "金额录错了" })))).ok).toBe(true);
   });
   it("跨订单：第一次没声明含几个订单 → 另一个订单录同号被拦；作废了第一张就不算", async () => {
     const a = await 录(项目甲, "X1");
@@ -212,18 +212,18 @@ describe("⑦ 发票号码必填 + 查重", () => {
     if (!a.ok || !b.ok) throw new Error("x");
     expect(await 以(财务, () => 改发票({ ...财务 }, a.id, 票("H9", { amount: 1000 })))).toEqual({ ok: false, error: 同号被引用话 });
     expect(await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 600 })))).toMatchObject({ ok: false, error: expect.stringContaining(同号超整张话) });
-    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 450 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 450, amountReason: "金额录错了" })))).ok).toBe(true);
     // 乙换成一个没人用的新号：它自己成首张
     expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H2", { amount: 450 })))).ok).toBe(true);
     expect((await prisma.entProjectInvoice.findUnique({ where: { id: b.id } }))).toMatchObject({ invoiceNo: "H2", noHead: 1, orderCount: null });
     // 乙换成甲的号 H1（甲首张已声明含 2 单）→ 过且抄声明
-    const 探 = (await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 400 })))) as { ok: boolean; 核对指纹?: string };
+    const 探 = (await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 400, amountReason: "金额录错了" })))) as { ok: boolean; 核对指纹?: string };
     expect(探).toMatchObject({ ok: false, 需核对: expect.any(Array) });
-    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 400, crossChecked: 探.核对指纹 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, b.id, 票("H1", { amount: 400, crossChecked: 探.核对指纹, amountReason: "金额录错了" })))).ok).toBe(true);
     // 老发票（没有号码）改的时候也要补号码
     const 老 = await prisma.entProjectInvoice.create({ data: { projectId: 项目丙, amount: 5, currency: "CNY", invoiceDate: new Date(T0) } });
     expect(await 以(财务, () => 改发票({ ...财务 }, 老.id, { amount: 6, currency: "CNY", invoiceDate: 某日 }))).toEqual({ ok: false, error: 发票号码要填话 });
-    expect((await 以(财务, () => 改发票({ ...财务 }, 老.id, 票("OLD1", { amount: 6 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, 老.id, 票("OLD1", { amount: 6, amountReason: "金额录错了" })))).ok).toBe(true);
   });
   it("库层：绕过代码直接写库，同项目同号、同号两个首张都被唯一索引挡下；作废的、没号码的不占位", async () => {
     const 写 = (projectId: string, invoiceNo: string | null, 补: Record<string, unknown> = {}) => prisma.entProjectInvoice.create({ data: { projectId, currency: "CNY", invoiceNo, ...补 } });

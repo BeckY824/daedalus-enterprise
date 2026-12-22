@@ -7,6 +7,7 @@
  *   - 以后换成「发票合计」：只改 已开票合计 一个函数，别处不动。
  *   - 旧列 invoiced / invoicedAt / invoicedById 保留不写、不删、不迁移。
  */
+import { 其他费用已迁出镜像 } from "./fee-other-mirror";
 import { 结算开着 } from "./settle-switch";
 import { 开票按金额开着 } from "./invoice-by-amount-switch";
 import { 发票合计生效 } from "./proof-switch";
@@ -75,9 +76,10 @@ export const 开票条件 = {
 };
 
 type 查询字段 = { 列: string; 名: string; 型: "文本" | "数字" | "日期" | "枚举" | "真假" | "人" | "部门"; 取值?: readonly string[]; 同名?: true };
-/** AI 查询项目表的字段（金额第二刀 D、F）：开关开着时去掉「是否已开票」勾选和勾选时间、其他费用，居间费跟「财务管理」，加「已开票金额」；关着原样返回 */
+/** AI 查询项目表的字段（金额第二刀 D、F）：开关开着时去掉「是否已开票」勾选和勾选时间、其他费用，居间费跟「财务管理」，加「已开票金额」；关着原样返回（其他费用已迁出时只去掉其他费用） */
 export function 项目字段按开票开关(原: Record<string, 查询字段>): Record<string, 查询字段> {
-  if (!开票按金额开着()) return 原;
+  // 其他费用已迁成自定义字段（T-0499）：项目表这一列的值页面不再摆、算法不再扣，AI 也不给（镜像由 AI 查询入口先刷新，见 fee-other-mirror.ts）
+  if (!开票按金额开着()) { if (!其他费用已迁出镜像()) return 原; const { 其他费用: _他, ...余 } = 原; return 余; }
   const { 已开票: _已, 开票勾选时间: _时, 其他费用: _他, 居间费, ...余 } = 原;
   return { ...余, 已开票金额: { 列: "invoicedAmount", 名: "已开票金额（大于 0 = 已开票）", 型: "数字" }, ...(费用口径of().居间费 && 居间费 ? { 居间费 } : {}) };
 }

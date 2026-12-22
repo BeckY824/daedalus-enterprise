@@ -149,16 +149,23 @@ it("G1：回收站开关 = 入池方式「无效客户」（地址栏 quick 改�
   } finally { await page.close(); }
 });
 
-it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开关和「列」；筛选三排，表头在首屏上半；页面不横滚", async () => {
+it("G1 / D34 / D06：390 池子改下拉（不横滑），同一排回收站开关；出卡片没有「列」键，排序键在卡片上方；筛选三排，表头在首屏上半；页面不横滚", async () => {
   const { page, errors } = await 开(390);
   try {
     expect(await page.locator(".pool-pools .ant-segmented").count()).toBe(0);
     const 下拉 = page.getByRole("combobox", { name: "公海属性" });
     await 下拉.waitFor();
-    const [池, 回收站, 列] = await 中线(page, [".pool-pick-attr", ".pool-bin", "button[aria-label='选择要显示的列']"]);
-    expect([Math.abs(池 - 回收站), Math.abs(池 - 列)].every((d) => d <= 2)).toBe(true);
-    expect((await 点得中(page, ".pool-pick-attr, .pool-bin, button[aria-label='选择要显示的列']")).every((x) => x.中 && x.在屏)).toBe(true);
-    // 筛选三排：池子 · 回收站 · 列 / 搜索 / 入池方式 · 更多筛选（· 重置）
+    await page.locator(".dl-sort-btn").waitFor();
+    expect(await page.locator("button[aria-label='选择要显示的列']").count()).toBe(0);
+    expect(await page.locator(".dl-sort-btn").count()).toBe(1);
+    const [池, 回收站] = await 中线(page, [".pool-pick-attr", ".pool-bin"]);
+    expect(Math.abs(池 - 回收站)).toBeLessThanOrEqual(2);
+    expect((await 点得中(page, ".pool-pick-attr, .pool-bin, .dl-sort-btn")).every((x) => x.中 && x.在屏)).toBe(true);
+    // 池子下拉没被挤窄：池名和数都写全
+    const 池量 = await page.locator(".pool-pick-attr").evaluate((el: HTMLElement) => { const 宽 = el.getBoundingClientRect().width; el.style.setProperty("flex-shrink", "0", "important"); const 不收时 = el.getBoundingClientRect().width; el.style.removeProperty("flex-shrink"); return { 宽, 不收时, 全: [...el.querySelectorAll(".ant-select-content .pool-seg-k, .ant-select-content .pool-n")].every((x) => x.scrollWidth <= x.clientWidth + 1) }; });
+    expect(池量.宽, JSON.stringify(池量)).toBeGreaterThanOrEqual(池量.不收时 - 0.5);
+    expect(池量.全, JSON.stringify(池量)).toBe(true);
+    // 筛选三排：池子 · 回收站 / 搜索 / 入池方式 · 更多筛选（· 重置）
     const 排 = await page.evaluate(() => new Set([".pool-pick-attr", ".pool-fl .ant-input-affix-wrapper", ".pool-fl .ant-select", ".pool-fl .ant-btn:has(.anticon-filter)"].map((q) => Math.round(document.querySelector(q)!.getBoundingClientRect().top))).size);
     expect(排).toBe(3);
     expect(await page.locator(".ant-table-thead").evaluate((el) => el.getBoundingClientRect().top)).toBeLessThan(300);
@@ -431,30 +438,36 @@ it("G5：客户池并成一行——名字前展开箭头（点开转 90°）、
   } finally { await page.close(); }
 });
 
-for (const w of [1366, 390]) {
-  it(`G6：批量条同客户列表——浮在底部、写「已选 N 个」（不说「位」）、「领取」是唯一主色钮；每颗点得中，手机宽让出 AI 球（${w} 宽）`, async () => {
-    const { page, errors } = await 开(w);
-    try {
-      await page.locator("tr[data-row-key='c0'] .ant-checkbox-input").check();
-      await page.locator("tr[data-row-key='c1'] .ant-checkbox-input").check();
-      const 条 = page.locator(".list-sel.list-sel-float");
-      await 条.waitFor();
-      const 字 = await 条.innerText();
-      expect(字).toContain("已选 2 个");
-      expect(字).not.toContain("位已选");
-      expect(await 条.locator(".ant-btn-primary").allInnerTexts()).toEqual([expect.stringMatching(/^领\s*取$/)]);
-      expect((await 点得中(page, ".list-sel-float button, .list-sel-float .ant-checkbox-input")).every((x) => x.中 && x.在屏)).toBe(true);
-      if (w < 768) {
-        const 右 = await 条.evaluate((el) => el.getBoundingClientRect().right);
-        expect(右).toBeLessThanOrEqual(390 - 72 + 1);
-      }
-      // 原地确认照旧（P-界面-41）
-      await 条.getByRole("button", { name: /^领\s*取$/ }).click();
-      expect(await 条.getByRole("group", { name: "确认批量领取" }).innerText()).toContain("已选 2 个");
-      expect(errors).toEqual([]);
-    } finally { await page.close(); }
-  });
-}
+// T-0736 审后：公海没给手机批量，手机卡片上没有勾选，带着勾选缩窄 / 还原回来也不露电脑那条（批量领取、分配只在电脑宽）
+it("G6：390 宽公海带着勾选也不露电脑批量条，拉回电脑宽还在", async () => {
+  const { page, errors } = await 开(390);
+  try {
+    await page.locator("tr[data-row-key='c0'] .ant-checkbox-input").check();
+    expect(await page.locator(".list-sel").count()).toBe(0);
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await page.locator(".list-sel.list-sel-float").waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("G6：批量条同客户列表——浮在底部、写「已选 N 个」（不说「位」）、「领取」是唯一主色钮；每颗点得中（1366 宽）", async () => {
+  const { page, errors } = await 开(1366);
+  try {
+    await page.locator("tr[data-row-key='c0'] .ant-checkbox-input").check();
+    await page.locator("tr[data-row-key='c1'] .ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel.list-sel-float");
+    await 条.waitFor();
+    const 字 = await 条.innerText();
+    expect(字).toContain("已选 2 个");
+    expect(字).not.toContain("位已选");
+    expect(await 条.locator(".ant-btn-primary").allInnerTexts()).toEqual([expect.stringMatching(/^领\s*取$/)]);
+    expect((await 点得中(page, ".list-sel-float button, .list-sel-float .ant-checkbox-input")).every((x) => x.中 && x.在屏)).toBe(true);
+    // 原地确认照旧（P-界面-41）
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    expect(await 条.getByRole("group", { name: "确认批量领取" }).innerText()).toContain("已选 2 个");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
 
 it("G7：空库「公海里还没有客户和项目」；搜了没对上「没有对得上「词」的客户或项目」；只选了某一池「X 里还没有」", async () => {
   let { page, errors } = await 开(1366, { 空: true, 库里有: false });

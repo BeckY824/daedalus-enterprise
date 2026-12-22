@@ -18,6 +18,7 @@ import { 合计照抄规则 } from "./answer-totals";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
+import { 整轮失败也记 } from "../ai-call-log";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名, 原因名列多少 } from "./project-tools";
@@ -116,7 +117,7 @@ export type AgentEvents = {
  * 回答里提到的客户，前端据此给「打开记录页 / 起草话术」动作。
  * 负责人、上次跟进（HC-2b）：回答里的名字悬停出小卡用。只取工具这一轮已经查回来的（按可见范围过滤过），不为它另查库；没有就不给
  */
-export type 提到的客户 = { id: string; name: string; followStatus: string; owner?: string; lastFollowAt?: string };
+export type 提到的客户 = { id: string; name: string; followStatus: string; owner?: string; lastFollowAt?: string; /** 翻历史时现在看不到了（转走 / 回公海回避 / 删了，dashboard/threads.ts 读对话 重算）：只剩 id，界面写「已无权限查看」 */ 无权限?: boolean };
 
 export type AgentResult = {
   text: string;
@@ -402,7 +403,7 @@ const 出卡规则 = `- 你不能修改任何数据。propose_* 工具只是生�
 const 只读规则 = (话: string) => `- **这个账号只能看、不能改任何数据**（${话}）。你没有任何 propose_* 工具，也不会有建议卡：
   人要记跟进、建线索、改资料、推进项目、删东西时，**先调 say_read_only**（不带参数），界面会统一写一行说明只读；之后只回答能查的部分，不要再自己解释只读，不要说"已经给出建议""你确认一下"，也不要提卡片`;
 
-export async function runAgent(
+async function runAgent内(
   input: {
     question: string; user: { id: string; name: string }; b: BusinessConfig; history?: HistoryTurn[]; 页面上下文?: string; 页面范围?: 页面范围;
     /** 调用方已经定好要跑哪几个工具（名片识别先查公司和联系人，card-scan/agent-prompt.ts）：不再认意图，跑完只让模型说话 */
@@ -1016,6 +1017,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
+
+export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）
 
 /** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
 function listCustomers(data: unknown): 提到的客户[] {

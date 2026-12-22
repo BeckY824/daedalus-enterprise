@@ -14,6 +14,8 @@ import { AI客户输入错误, AI文本输入错误 } from "@/lib/ai-input";
 import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
 /**
@@ -36,6 +38,8 @@ async function 起草唤醒话术(input: {
 }): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const user = await requireUser();
   const b = await getBusiness();
+  // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进话术；被拒的这一问不扣 AI 次数，所以放在扣次数之前（同客户页简报，P-公海-21）
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 
@@ -59,17 +63,21 @@ async function 起草唤醒话术(input: {
     },
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
+  // 公海里的客户（看得到的）：沟通正文、原文、备注里写的号码 / 微信号也打公海码再喂模型（同客户页简报）
+  const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
+  const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
+  const 跟进们 = customer.followUps.map((f) => ({ ...f, content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
 
   // 有原文就带上：唤醒话术要"从上次聊到的具体话题切入"，原话比整理后的要点准得多
-  const timeline = customer.followUps.length
-    ? formatTimeline(customer.followUps, { eachMax: 600, budget: 2000 })
+  const timeline = 跟进们.length
+    ? formatTimeline(跟进们, { eachMax: 600, budget: 2000 })
     : "（从未跟进过）";
 
   const prompt = `你替销售「${user.name}」起草一条发给${b.customer}的消息（会从微信、WhatsApp 或邮件发出），用来重新接上中断的沟通。落款或自称一律用「${user.name}」，不要编别的名字或机构名。
 
-${b.customer}：${全称或显名(customer)}${customer.grade ? `（${customer.grade}）` : ""}，跟进状态「${statusLabel(b, customer.followStatus)}」，决策状态「${statusLabel(b, customer.decisionStatus)}」
+${b.customer}：${公海名打码(全称或显名(customer), 公)}${customer.grade ? `（${customer.grade}）` : ""}，跟进状态「${statusLabel(b, customer.followStatus)}」，决策状态「${statusLabel(b, customer.decisionStatus)}」
 唤醒原因：${input.reason.slice(0, 100)}
-备注：${(customer.remark || "无").slice(0, 100)}
+备注：${(打(customer.remark) || "无").slice(0, 100)}
 最近的跟进记录（新→旧；带「原文」的是当时的聊天记录原话）：
 ${timeline}
 

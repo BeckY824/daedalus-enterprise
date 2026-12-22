@@ -16,8 +16,9 @@ import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
+import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
-import type { 分配, 三套提成比例, 按人提成提交, 单设比例 } from "@/lib/project/commission";
+import type { 分配, 三套提成提交, 按人提成提交, 单设比例 } from "@/lib/project/commission";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };
@@ -34,8 +35,8 @@ function 刷新项目(projectId: string, customerId?: string) {
 
 const 钱 = (n: number | null | undefined) => (n == null ? "空" : String(n));
 
-/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」） */
-export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null, 算式?: string | null) {
+/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」）。按币种 = 填的人看到的币种（补填框、提成卡都传），和要记的不一样就拒 */
+export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null, 算式?: string | null, 按币种?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -43,7 +44,7 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
     // 1218A T-0507：数是按算式算的，服务端再算一遍；对不上拒。原式只进操作日志的明细（摘要里已有底价数，不再多露）
     const 核 = 核对算式(算式, 底价, "底价", 1e12);
     if ("话" in 核) return { ok: false as const, error: 核.话 };
-    const r = await 存底价(me, projectId, 底价, new Date(), 看到的 ?? null); // 没传 = 对不上：开着且订单阶段按拒（不传 undefined，undefined 在 db 层是「不查」，只给脚本用）
+    const r = await 存底价(me, projectId, 底价, new Date(), 看到的 ?? null, 按币种); // 没传 = 对不上：开着且订单阶段按拒（不传 undefined，undefined 在 db 层是「不查」，只给脚本用）
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "EntCommission", entityId: projectId,
@@ -52,7 +53,10 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
       });
       刷新项目(projectId, r.customerId);
     }
-    return r.ok ? { ok: true as const, 变了: r.变了, 固定了: !!r.固定了 } : r;
+    if (!r.ok) return r;
+    // 节点必填配了「底价」：填上就齐了的照别的必填一样推一格（T-0610）
+    const 自动推到 = r.变了 && r.后 != null ? await 填底价后推进(me, projectId) : [];
+    return { ok: true as const, 变了: r.变了, 固定了: !!r.固定了, ...(自动推到.length ? { 自动推到 } : {}) };
   } catch (e) { return 不在了(e); }
 }
 
@@ -99,17 +103,17 @@ export async function 存提成分配(projectId: string, 分: 分配) {
   } catch (e) { return 不在了(e); }
 }
 
-/** 老板 / 总管理员改提成比例 A（底价）、B（溢价），百分数；内贸 / 外贸 / 不限三套一起交 */
-export async function 改提成比例(input: 三套提成比例) {
+/** 老板 / 总管理员改提成比例 A（底价）、B（溢价），百分数；内贸 / 外贸 / 不限只交改过的格，没交的不动（T-0749） */
+export async function 改提成比例(input: 三套提成提交) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return 不是企业版;
-    const r = await 改比例(me, input ?? {});
+    const r = await 改比例(me, input);
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRates",
-        summary: `提成比例：${r.改了.map((k) => `${k} 底价 ${r.前[k].底价比例}% → ${r.后[k].底价比例}%，溢价 ${r.前[k].溢价比例}% → ${r.后[k].溢价比例}%`).join("；")}`,
+        summary: `提成比例：${r.改了.map((k) => `${k} ${([["底价比例", "底价"], ["溢价比例", "溢价"]] as const).filter(([格]) => r.前[k][格] !== r.后[k][格]).map(([格, 叫]) => `${叫} ${r.前[k][格]}% → ${r.后[k][格]}%`).join("，")}`).join("；")}`,
         detail: { 前: r.前, 后: r.后 },
       });
       revalidatePath("/settings");
@@ -119,11 +123,13 @@ export async function 改提成比例(input: 三套提成比例) {
   } catch (e) { return 不在了(e); }
 }
 
-const 单设话 = (x: 单设比例 | null, k: "底价比例" | "溢价比例") => (x?.[k] == null ? "跟业务线" : `${x[k]}%`);
-const 口径话 = (x: 单设比例 | null) => x?.口径 ?? "底价";
-const 金额比例话 = (x: 单设比例 | null) => (x?.结算金额比例 == null ? "待配" : `${x.结算金额比例}%`);
+/** 按人比例的操作记录只写真变的那几项（T-0745） */
+const 单设项 = [["底价比例", "底价", "跟业务线"], ["溢价比例", "溢价", "跟业务线"], ["口径", "结算口径", "底价"], ["结算金额比例", "结算金额比例", "待配"]] as const;
+const 变了的项 = (x: { 前: 单设比例 | null; 后: 单设比例 | null }) => 单设项.filter(([k]) => x.前?.[k] !== x.后?.[k]);
+const 单设话 = (x: 单设比例 | null, [k, , 空话]: (typeof 单设项)[number]) => (x?.[k] == null ? 空话 : k === "口径" ? x[k] : `${x[k]}%`);
+const 只取 = (x: 单设比例 | null, 项: ReturnType<typeof 变了的项>) => Object.fromEntries(项.map(([k]) => [k, x?.[k] ?? null]));
 
-/** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人，null = 跟业务线；每改一个人在操作记录里写前后 */
+/** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人、改了的那几项，没交的项不动，null = 跟业务线；每改一个人在操作记录里写变了的项的前后 */
 export async function 改按人提成比例(input: 按人提成提交) {
   try {
     const me = await requireUser();
@@ -134,8 +140,8 @@ export async function 改按人提成比例(input: 按人提成提交) {
       const 名 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: r.改了.map((x) => x.userId) } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRatesByUser",
-        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} 底价 ${单设话(x.前, "底价比例")} → ${单设话(x.后, "底价比例")}，溢价 ${单设话(x.前, "溢价比例")} → ${单设话(x.后, "溢价比例")}${口径话(x.前) !== 口径话(x.后) || (x.前?.结算金额比例 ?? null) !== (x.后?.结算金额比例 ?? null) ? `，结算口径 ${口径话(x.前)} → ${口径话(x.后)}，结算金额比例 ${金额比例话(x.前)} → ${金额比例话(x.后)}` : ""}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
-        detail: { 改了: r.改了, ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
+        summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} ${变了的项(x).map((项) => `${项[1]} ${单设话(x.前, 项)} → ${单设话(x.后, 项)}`).join("，")}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
+        detail: { 改了: r.改了.map((x) => ({ userId: x.userId, 前: 只取(x.前, 变了的项(x)), 后: 只取(x.后, 变了的项(x)) })), ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
       });
       revalidatePath("/settings");
       revalidatePath("/projects", "layout");
