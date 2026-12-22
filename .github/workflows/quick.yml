@@ -1,0 +1,195 @@
+name: 点名快测
+
+# 单件的点名测试 / tsc 在 GitHub 上跑，本机少排队；由 crm-start/scripts/gh-test.sh 起，不替代 PR 的 CI。
+# 被测代码在 refs/mini/<完整SHA>（测试专用引用，不是分支）。这一轮挂在 main 的头上（workflow_dispatch 只能从分支起），
+# 被测提交看标题里的 SHA，别拿它的 headSha 当被测提交。装依赖 / 浏览器 / 时区的写法和 ci.yml 一致，那边改了这里跟着改。
+run-name: 点名快测 ${{ inputs.sha }}${{ inputs.tsc && ' +tsc' || '' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 测试引用，refs/mini/<完整SHA>
+        required: true
+        type: string
+      sha:
+        description: 完整 SHA，检出后核对
+        required: true
+        type: string
+      tests:
+        description: 测试文件，空格分隔，可空
+        default: ""
+        type: string
+      tsc:
+        description: 跑类型检查（带改动文件的 eslint）
+        default: false
+        type: boolean
+      shards:
+        description: 点名测试分几片（1–4）
+        default: "1"
+        type: string
+
+permissions:
+  contents: read
+
+# 只取消同一个 ref 的旧轮
+concurrency:
+  group: quick-${{ inputs.ref }}
+  cancel-in-progress: true
+
+# 输入只经 env 进脚本，不许在 run 里写表达式
+env:
+  REF: ${{ inputs.ref }}
+  SHA: ${{ inputs.sha }}
+
+jobs:
+  prepare:
+    name: 快测·核对输入
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      shards: ${{ steps.split.outputs.shards }}
+      date_base: ${{ steps.split.outputs.date_base }}
+    steps:
+      - id: validate
+        name: 核对输入格式
+        env:
+          TESTS: ${{ inputs.tests }}
+          TSC: ${{ inputs.tsc }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          node -e '
+            const { REF, SHA, TESTS = "", TSC, SHARDS } = process.env;
+            const bad = (m) => { console.error("输入不合格：" + m); process.exit(1); };
+            if (!/^[0-9a-f]{40}$/.test(SHA)) bad("sha 不是完整 40 位");
+            if (REF !== "refs/mini/" + SHA) bad("ref 不是 refs/mini/<sha>");
+            if (!/^[1-4]$/.test(SHARDS)) bad("shards 只能 1–4");
+            if (!/^(true|false)$/.test(TSC)) bad("tsc 只能 true / false");
+            const files = TESTS.split(/\s+/).filter(Boolean);
+            for (const f of files)
+              if (!/^tests\/[\p{L}\p{N}_.\/-]+\.test\.tsx?$/u.test(f) || f.includes("..")) bad("测试文件名 " + JSON.stringify(f));
+            if (!files.length && TSC !== "true") bad("tests 为空又不跑 tsc，没有要跑的");
+          '
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: 检出并核对 SHA
+        run: |
+          git fetch -q --no-tags --filter=blob:none origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          got=$(git rev-parse HEAD)
+          [ "$got" = "$SHA" ] || { echo "检出的是 ${got}，不是 ${SHA}"; exit 1; }
+      - id: split
+        name: 分片
+        env:
+          TESTS: ${{ inputs.tests }}
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          base=$(git merge-base origin/main HEAD || echo none)
+          echo "date_base=${base}" >> "$GITHUB_OUTPUT"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import { pathToFileURL } from "node:url";
+            const { 分片 } = await import(pathToFileURL("scripts/ci/unit-shards.mjs").href);
+            const files = [...new Set(process.env.TESTS.split(/\s+/).filter(Boolean))];
+            const gone = files.filter((f) => !fs.existsSync(f));
+            if (gone.length) { console.error("测试文件不存在：" + gone.join(" ")); process.exit(1); }
+            const 秒表 = JSON.parse(fs.readFileSync("scripts/ci/unit-timing.json", "utf8")).秒;
+            const out = 分片(files, 秒表, Number(process.env.SHARDS)).filter((x) => x.文件.length).map((x, i) => ({ n: i + 1, files: x.文件.join(" ") }));
+            console.log(out);
+            fs.appendFileSync(process.env.GITHUB_OUTPUT, "shards=" + JSON.stringify(out) + "\n");
+          '
+
+  tsc:
+    name: 快测·tsc
+    needs: prepare
+    if: inputs.tsc
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # 同 ci.yml：Node 默认堆约 4GB，tsc 会 heap out of memory
+      NODE_OPTIONS: --max-old-space-size=8192
+      DATE_BASE: ${{ needs.prepare.outputs.date_base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 检出并核对 SHA
+        run: |
+          git fetch -q --no-tags --depth=1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          got=$(git rev-parse HEAD)
+          [ "$got" = "$SHA" ] || { echo "检出的是 ${got}，不是 ${SHA}"; exit 1; }
+      # 日期守卫和改动文件 eslint 都要和基线比，只拉这一个提交
+      - name: 拉基线提交
+        run: if [ "$DATE_BASE" != none ]; then git fetch -q --depth=1 origin "$DATE_BASE"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - run: npx prisma generate --schema=prisma/control.prisma
+        env:
+          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
+      - run: npx tsc --noEmit
+      - name: 改动文件 eslint
+        if: ${{ !cancelled() }}
+        run: |
+          if [ "$DATE_BASE" = none ]; then echo "没有基线，跳过"; exit 0; fi
+          git diff -z --name-only --diff-filter=d "$DATE_BASE" HEAD -- '*.ts' '*.tsx' '*.mjs' '*.js' | xargs -0 -r npx eslint --no-warn-ignored --
+
+  unit:
+    name: 快测·点名 ${{ matrix.shard.n }}
+    needs: prepare
+    if: needs.prepare.outputs.shards != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.shards) }}
+    env:
+      DATE_BASE: ${{ needs.prepare.outputs.date_base }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 检出并核对 SHA
+        run: |
+          git fetch -q --no-tags --depth=1 origin "$REF"
+          git checkout -q --detach FETCH_HEAD
+          got=$(git rev-parse HEAD)
+          [ "$got" = "$SHA" ] || { echo "检出的是 ${got}，不是 ${SHA}"; exit 1; }
+      # 日期守卫和改动文件 eslint 都要和基线比，只拉这一个提交
+      - name: 拉基线提交
+        run: if [ "$DATE_BASE" != none ]; then git fetch -q --depth=1 origin "$DATE_BASE"; fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: for i in 1 2 3; do npm ci && break; [ $i = 3 ] && exit 1; echo "npm ci 第 $i 次失败，15 秒后重试"; sleep 15; done
+      - run: npx prisma generate
+      - run: npx prisma generate --schema=prisma/control.prisma
+        env:
+          CONTROL_DATABASE_URL: file:/tmp/control-ci.db
+      - name: 缓存 Playwright 浏览器
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      # 有几份单测在真 Chromium 里点组件；先去掉微软的 apt 源（它回 403 时装依赖会红），同 ci.yml
+      - run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f
+          npx playwright install --with-deps chromium
+      # 不加 --passWithNoTests：点了名却一条没跑要红
+      - name: 跑点名测试
+        env:
+          FILES: ${{ matrix.shard.files }}
+          TZ: Asia/Shanghai
+          DATE_GUARD_BASE: ${{ needs.prepare.outputs.date_base }}
+        run: |
+          read -ra files <<< "$FILES"
+          npx vitest run "${files[@]}"
