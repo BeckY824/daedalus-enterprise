@@ -231,7 +231,7 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       const { 走重复咨询分支 } = await import("./repeat-inquiry-v1-run");
       const 来源 = await 这次来源(prisma, 录入);
       const 行 = await prisma.entDupeHit.findFirst({ where: { userId: 我.id, customerId: 首条.id, repeatChoice: null }, orderBy: { createdAt: "desc" }, select: { id: true } });
-      const r = await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: 来源 || null, 原文: 录入.内容 ?? null });
+      const r = await 走重复咨询分支({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: 来源 || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } });
       // 没推出去（没有可推的人）：不回「走: true」，免得这条录入整条消失，往下走原来的同号记录路径
       if (r.已推) {
         if (行) await prisma.entDupeHit.updateMany({ where: { id: 行.id, repeatChoice: null }, data: { repeatChoice: "确认重复咨询" } });
@@ -249,6 +249,11 @@ export async function 同号再次录入(我: 人, 号: 验好的号, 录入: �
       负责人名 = 换.新.名;
       首条 = { ...首条, salesOwnerId: 换.客户负责人Id };
       自动分配 = { 原: 换.原.名, 新: 换.新.名 };
+    } else if (换.负责人接不了) {
+      // 本来要换人、客户负责人接不了：不由系统挑人，交他的直属上级手动指定（T-0577，和走 v1 的入口同一个函数）
+      const { 沉睡转手动指定 } = await import("./repeat-inquiry-v1-run");
+      const 话 = await 沉睡转手动指定({ id: 我.id, name: 我.name }, 首条.id, 录入.入口, new Date(), { 渠道: (await 这次来源(prisma, 录入)) || null, 原文: 录入.内容 ?? null, 撞键: { 类型: 号.类型, 值: 号.值 } });
+      if (话) return { 走: true, 客户id: 首条.id, 项目id: 项目.id, 负责人名, 反馈: 话, 已记过: false, 邀请: "不用", followUpId: "" };
     } else if (换.已触发) {
       // 已触发但没换成（被别人先换了 / 验证中）：现负责人可能刚被别人换掉，重读一次，通知、组员邀请发给现负责人
       const 再 = await 找目标(号);

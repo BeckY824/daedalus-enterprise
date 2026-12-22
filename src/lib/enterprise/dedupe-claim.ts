@@ -351,7 +351,7 @@ export async function 落对接人(tx: Prisma.TransactionClient, customerId: str
  */
 export async function 查重领取建线索项目(
   tx: Prisma.TransactionClient,
-  a: { customerId: string; 项目名: string | ((序: number) => string); 接手人: string; 创建人: string; 渠道: string; 对接人: string | null; 线: "内贸" | "外贸" | null; 分配方式: string },
+  a: { customerId: string; 项目名: string | ((序: number) => string); 接手人: string; 创建人: string; 渠道: string | null; 对接人: string | null; 线: "内贸" | "外贸" | null; 分配方式: string },
 ): Promise<string> {
   const 接手人线 = a.线 ?? (await tx.entMember.findUnique({ where: { userId: a.接手人 }, select: { line: true } }))?.line ?? null;
   // 只有出口 C（项目名按序号起）取号；查重领取 repeatSeq 写空（唯一索引里空值互不相撞，同一位客户领几次都不撞）

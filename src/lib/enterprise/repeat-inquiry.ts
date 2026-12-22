@@ -12,7 +12,7 @@
  *   - 号码首条撞上的客户不在公海、有负责人、负责人不是我
  *   - 客户不在转让交接中（等接手人确认时客户归谁未定）
  * 落给谁（两条路，客户 E-213 第一节 2、3 问取 A，E-218 二②要一个确定规则）：
- *   - 客户负责人「能接指定分配」（在职的销售 / 销售管理，规则「线索分配」开着时参与状态还要正常，assign-eta.ts 指定问题，P-转-01）：
+ *   - 客户负责人「能接指定分配」（在职的销售 / 销售管理，没暂停 / 禁止、没关接收——不管规则「线索分配」开没开，assign-eta.ts 手动指定问题，P-转-01）：
  *     建在他名下，记「指定分配」（主路径）
  *   - 接不了（账号停用 / 离职、暂停或禁止参与分配、自己关了接收、渠道运营 / 市场管理 / 总管理等不是销售的）或到持有上限（M-公海-18）：
  *     不由系统挑人（E-1416 第 04 条，T-0577）——整笔不建、不进待分配，撞号台账这一行记「没人接：原因」并存「未建线索」待补建记录
@@ -37,7 +37,9 @@ import { 权限组织 } from "./org";
 import { 是市场成员of, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
 import { 不能当负责人话, 能分配线索 } from "./permissions";
-import { 指定问题, 读线部门 } from "./assign-eta";
+import { 手动指定问题, 读线部门 } from "./assign-eta";
+import { 持有上限起点 } from "@/lib/project/db";
+import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 本人事业部 } from "./customer-region";
 import { 客户默认分配方向 } from "./assign-direction-db";
 import { 交接中的客户 } from "./handover-db";
@@ -135,13 +137,36 @@ export async function 出口C发起人问题(org: 组织 | null, meId: string): 
 }
 
 /**
- * 客户负责人这一关：在职真人（不是公海占位）、能接指定分配（指定问题：销售 / 销售管理，参与状态正常）、能当负责人。
+ * 客户负责人这一关：在职真人（不是公海占位）、能接指定分配（手动指定问题，和选人框同一份判定）、能当负责人。
  * true = 能接（走主路径）；false = 接不了（停用 / 离职、暂停 / 禁止、不是销售……），交直属上级手动指定
  */
 export async function 负责人能接(org: 组织, ownerId: string): Promise<boolean> {
   const u = await prisma.user.findUnique({ where: { id: ownerId }, select: { active: true, email: true } });
   if (!u || !u.active || u.email === 无负责人占位邮箱) return false;
-  return !(await 指定问题(org, ownerId)) && !不能当负责人话(org, ownerId);
+  return !(await 手动指定问题(org, ownerId)) && !不能当负责人话(org, ownerId);
+}
+
+/** 客户负责人接不接得了再来的这一条（活跃、沉睡、补建同一处判）：null = 能接；接不了 / 到持有上限 = 交直属上级手动指定 */
+export async function 负责人接不了原因(org: 组织, ownerId: string): Promise<{ 类: "没人接" | "到上限"; 为什么: string } | null> {
+  if (!(await 负责人能接(org, ownerId))) return { 类: "没人接", 为什么: 负责人接不了为什么 };
+  const 起 = await 看全部(async () => 持有上限起点(prisma, await 生效组织规则(), ownerId));
+  return 起 && 起.有 + 1 > 起.上限 ? { 类: "到上限", 为什么: 负责人到上限为什么 } : null;
+}
+
+/**
+ * 手动指定时按哪条线列人：原负责人的业务线（本人事业部；停用了读他留着的成员行）→ 他没有业务线才按这位客户的分配方向（区域）→ 判不出 = null（两条线都列）
+ */
+export async function 待指定线(org: 组织, 负责人: string | null | undefined, customerId: string, 发起人: string): Promise<线 | null> {
+  if (负责人) {
+    const 设 = await 读线部门();
+    let 本人 = 本人事业部(org, 设, 负责人);
+    if (!本人 && !org.成员.has(负责人)) {
+      const m = await prisma.entMember.findUnique({ where: { userId: 负责人 }, select: { line: true, deptId: true } });
+      if (m) 本人 = 本人事业部({ 部门: org.部门, 成员: new Map([[负责人, { ...m, 角色们: [] }]]) as unknown as 组织["成员"] }, 设, 负责人);
+    }
+    if (本人) return 本人;
+  }
+  return (await 客户默认分配方向(org, customerId, 发起人, null)).线;
 }
 
 /**

@@ -613,6 +613,8 @@ describe("客户负责人接不了指定分配：不由系统挑人，留待补�
 
   it("上级指定出去以后：市场成员（按组织看客户开着）列表里没有客户名、详情不露客户和联系人、改不了负责人", async () => {
     await setSetting(规则.按组织看客户.key, true);
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [外贸甲.id]: "暂停" });
     invalidateSettingsCache();
     忘掉企业版范围();
@@ -861,7 +863,8 @@ describe("负责人接不了：台账、待补建记录、通知", () => {
     const 记 = JSON.parse(账[0].unbuilt!) as 未建线索记录;
     expect(记).toMatchObject({
       状态: "待补建", 类: "没人接", 客户编号: 出口C项目名(序).replace("重复咨询-", ""), 渠道: { id: 新渠道, 名: "小红书|笔记" }, 对接人: { 撞上的联系人: c.王 },
-      沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "内贸",
+      沟通: { 类型: "PHONE", 内容: "老客户来电问新一期报价" }, 没建原因: 为什么, 线: "外贸", // 按原负责人的业务线，不按客户号码
+     
       客户负责人: { id: 外贸甲.id, 名: 外贸甲.name }, 交的人: { id: 市场.id, 名: 市场.name },
     });
     expect(businessValueOf(记.沟通.时间)).toBe(北京毫秒(沟通日, 10));

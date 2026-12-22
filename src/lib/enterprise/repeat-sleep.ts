@@ -12,6 +12,7 @@
  * - 怎么换 = 重复咨询转出（assign-actions.ts，写法同超时转出：令牌、系统操作人、自动分给 排除现负责人、分项目给 全套留痕，名额照算、不看持有上限），
  *   再走 客户随线索（原负责人没有别的进行中项目就连客户一起换）。客户跟着走时三态钟归零（见下）
  * - 挑不到人 = 退回并到现负责人，另通知销售管理和系统管理员；不标待分配
+ * - 客户负责人接不了（暂停 / 停用 / 到持有上限）= 不换人，走手动指定（T-0577，repeat-inquiry.ts 负责人接不了原因）
  * - 录入人就是现项目负责人（或客户负责人）= 不触发
  * - 通知：新项目负责人（分配通知）、原项目负责人、客户负责人（若不同）；录入人看到的反馈由同号再次录入拼
  * - 开关 重复咨询遇沉睡客户自动分配（repeat-sleep-switch.ts），默认关；关着时行为与没有这个功能完全一致
@@ -36,7 +37,7 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
 import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
-import { 出口C没人接收件人 } from "./repeat-inquiry";
+import { 出口C没人接收件人, 负责人接不了原因 } from "./repeat-inquiry";
 import { 规则开着 } from "./rules";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
@@ -99,7 +100,7 @@ export type 客户参 = { id: string; name: string | null; shortName?: string | 
 export type 自动分配结果 =
   /** 已触发 = 客户已进沉睡待定、也挑到了项目，但这次没换成（被别人先换了或验证中等）：出口 C 据此不再新建线索（口径第 6 条），把沟通记在这条项目上；
    *  没带 已触发 = 没触发（开关关着、客户活跃、没项目、挑不到人、出错……）：照旧走原流程 */
-  | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 } }
+  | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 }; /** 客户负责人接不了：不换人，调用方走手动指定（T-0577） */ 负责人接不了?: true }
   | {
       换了: true;
       项目: 要换的项目;
@@ -126,7 +127,7 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
   }
 }
 
-type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目; 判不出线?: true; 项目?: 要换的项目 };
+type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目; 判不出线?: true; 项目?: 要换的项目; 负责人接不了?: true };
 
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
 export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date }): Promise<判结果> {
@@ -136,6 +137,9 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   if (待分配) return { ok: false, 原因: "待分配的线索" };
   if (录入人不触发(我id, "", 客户.salesOwnerId)) return { ok: false, 原因: "录入人是客户负责人" };
   if (!(await 首次沉睡已触发(客户.id, 现在))) return { ok: false, 原因: "客户不在沉睡" };
+  // 负责人接不了（暂停 / 停用 / 到上限……）：不由系统挑人，交他的直属上级手动指定（E-1416 第 04 条；和活跃客户同一处判）
+  const org = await 读组织();
+  if (org && (await 负责人接不了原因(org, 客户.salesOwnerId))) return { ok: false, 原因: "客户负责人接不了，走手动指定", 负责人接不了: true };
   const 项目 = await 挑要换的项目(客户.id);
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
@@ -160,6 +164,7 @@ async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof
   const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在 });
   if (!判.ok) {
     if (判.判不出线 && 判.项目) await 通知挑不到(客户, 判.项目, 我.name, "判不出线");
+    if (判.负责人接不了) return { 换了: false, 原因: 判.原因, 负责人接不了: true };
     return 退回(判.原因, 判.已触发项目);
   }
   const 项目 = 判.项目;

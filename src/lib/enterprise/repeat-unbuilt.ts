@@ -1,6 +1,6 @@
 /**
  * 「挂靠申请」页「重复咨询待补建」一栏 + 销售管理「补建」/「不补建」（机制总表 P-公海-15 后半；我方 回E223 第一节 ①，客户 E-227 同意三处默认）。
- * 记录本身在 unbuilt-record.ts（出口 C 整笔没建时 repeat-inquiry-actions.ts 没人接收尾 写进撞号台账）。
+ * 记录本身在 unbuilt-record.ts（出口 C 整笔没建、沉睡客户负责人接不了时，repeat-no-taker.ts 没人接收尾 写进撞号台账）。
  *
  * 谁看得到、谁能处理（读待补建栏 / 能管待补建，E-1416 第 04 条、E-1422）：客户现负责人的直属上级（得是能分配线索的销售管理）+ 系统管理员；
  *     没有合格的直属上级 = 只有系统管理员。看客户编号、渠道、对接人、沟通方式 / 时间 / 内容、没建原因、通知了谁、交的人和时间、处理结果，不写客户名
@@ -9,7 +9,7 @@
  * 补建（按点的那一刻定落给谁）：
  *   1. 客户负责人能接（在职销售 / 销售管理、参与状态正常、没到持有上限）→ 建在他名下，指定分配
  *   2. 还不能（或点之前能接、进事务这一刻刚到持有上限）→ 不由系统挑人：回「要手选」+ 这条线能接的销售（能被指定、线对得上、没到持有上限），
- *      选一位再点，指定分配（事务里再核一次：在职、线、参与状态、持有上限）。改口径前按区域自动分配的老记录照原样显示
+ *      选一位再点，指定分配（事务里再核一次：在职、线、参与状态、持有上限）。线 = 原负责人的业务线，他没有才按客户区域；暂停的人不管规则开没开都不列。改口径前按区域自动分配的老记录照原样显示
  *   建法同出口 C：项目名「重复咨询-客户编号」第 2 次起加序、来源 / 原始客户 / 序号同出口 C（查重领取建线索项目），创建人 = 交的市场同事，
  *   渠道、对接人、沟通都用记录里的；沟通记录人 = 市场同事、时间照当时填的，首条沟通标建项目带出（三态额度）；一条算数的分配记录（from = 市场同事，by = 点的人）、
  *   市场建给销售进线索验证、重算客户状态；手选另在项目上记「分配新线索…给…」；序号撞了唯一索引整笔重来（最多 3 次）。记录标「已补建」+ 谁 / 几点 / 补成哪条线索；接手的销售收分配通知，市场同事收「已补建」。
@@ -38,9 +38,8 @@ import { 能分配线索, 不能当负责人话, 只读角色, 只读话of, 能�
 import { 市场进不了详情的 } from "./market-view-db";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 分配方式叫法 } from "./dict";
-import { 可指定的人, 指定问题 } from "./assign-eta";
+import { 可指定的人, 手动指定问题 } from "./assign-eta";
 import { 企划线索计数key, 计不计数, 月份 } from "./lead-assign";
-import { 客户默认分配方向 } from "./assign-direction-db";
 import { 写流转线 } from "./flow-line";
 import { 算市场建给销售, 市场分配进线索验证 } from "./market-assign-node";
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
@@ -49,7 +48,7 @@ import { 分配通知 } from "./notice-sources";
 import { notify } from "./notify";
 import { 交接中的客户 } from "./handover-db";
 import { 查重领取建线索项目, 查重领取记沟通, 落对接人, 查重领取作废 } from "./dedupe-claim";
-import { 负责人能接, 待指定上级, 负责人接不了为什么, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
+import { 负责人接不了原因, 待指定上级, 待指定线, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
 import { 未建条们, 改未建条, 未建键, 拆未建键, 进公海关原因, 条件写未建, 待补建标, type 未建线索记录, type 未建状态 } from "./unbuilt-record";
 
 /** 这一栏在页面上的锚点：出口 C 没建的那条通知点进来就落在这一栏 */
@@ -174,6 +173,7 @@ export async function 读待补建栏(me: Pick<SessionUser, "id"> & { role?: str
   const 管 = 我管的.map(({ 键, r }): 待补建行 => {
     const 对接人 = "撞上的联系人" in r.对接人
       ? (联系人.has(r.对接人.撞上的联系人) ? `${联系人.get(r.对接人.撞上的联系人) || "未写名字"}（号码撞上的联系人）` : "号码撞上的联系人（已删，补建时不挂对接人）")
+      : "没填" in r.对接人 ? "录入时没带（补建时不挂对接人）"
       : `${r.对接人.新建.名字}${r.对接人.新建.职务 ? ` · ${r.对接人.新建.职务}` : ""}（新的人，补建时建）`;
     return {
       键, 状态: r.状态, 类: r.类, 客户编号: r.客户编号, 渠道: r.渠道.名, 对接人, 沟通方式: 方式of(r), 沟通时间: r.沟通.时间, 沟通内容: r.沟通.内容,
@@ -206,7 +206,7 @@ export async function 手选候选(org: 组织, 线: "内贸" | "外贸" | null)
   const ids: string[] = [];
   for (const id of await 可指定的人(org)) {
     const 他的线 = org.成员.get(id)?.line ?? null;
-    if ((!线 || !他的线 || 他的线 === 线) && !不能当负责人话(org, id) && !(await 指定问题(org, id))) ids.push(id);
+    if ((!线 || !他的线 || 他的线 === 线) && !不能当负责人话(org, id) && !(await 手动指定问题(org, id))) ids.push(id);
   }
   const 没满: string[] = [];
   for (const id of ids) {
@@ -293,21 +293,22 @@ async function 手选还能接(tx: Pick<typeof prisma, "user" | "entMember">, or
   if (!(await tx.user.findUnique({ where: { id }, select: { active: true } }))?.active) return false;
   const 他的线 = (await tx.entMember.findUnique({ where: { userId: id }, select: { line: true } }))?.line ?? null;
   if (线 && 他的线 && 他的线 !== 线) return false;
-  return !(await 指定问题(org, id)) && !不能当负责人话(org, id);
+  return !(await 手动指定问题(org, id)) && !不能当负责人话(org, id);
 }
 /** 事务里核出手选的人接不了了：整笔回滚，回 手选的人接不了话（界面留着选人框换一位） */
 class 手选接不了 extends Error {}
 
 /** 落给谁（按这一刻）：负责人能接 → 他；还不能（或 跳过负责人：进事务时他刚到持有上限）→ 手选，没带指定 = 回要手选。从不由系统挑人 */
-async function 定落点(org: 组织, c: { id: string; salesOwnerId: string | null }, r: 未建线索记录, 规则: Awaited<ReturnType<typeof 生效组织规则>>, 指定: unknown, 跳过负责人: boolean): Promise<落点 | 补建结果> {
+async function 定落点(org: 组织, c: { id: string; salesOwnerId: string | null }, r: 未建线索记录, 指定: unknown, 跳过负责人: boolean): Promise<落点 | 补建结果> {
   const 负责人 = c.salesOwnerId;
-  let 为什么 = 跳过负责人 ? 负责人到上限为什么 : 负责人接不了为什么;
-  if (!跳过负责人 && 负责人 && (await 负责人能接(org, 负责人))) {
-    const 起 = await 看全部(() => 持有上限起点(prisma, 规则, 负责人));
-    if (!起 || 起.有 + 1 <= 起.上限) return { 法: "负责人", 接手人: 负责人, 手选线: null };
-    为什么 = 负责人到上限为什么;
+  let 为什么 = 负责人到上限为什么;
+  if (!跳过负责人 && 负责人) {
+    const 因 = await 负责人接不了原因(org, 负责人);
+    if (!因) return { 法: "负责人", 接手人: 负责人, 手选线: null };
+    为什么 = 因.为什么;
   }
-  const 手选线 = (await 客户默认分配方向(org, c.id, r.交的人.id, null)).线 ?? r.线;
+  // 按原负责人的业务线列人，他没有才按客户区域（待指定线；上级、系统管理员一样，提交时重算同一份）
+  const 手选线 = (await 待指定线(org, 负责人, c.id, r.交的人.id)) ?? r.线;
   const 候选 = await 手选候选(org, 手选线);
   if (typeof 指定 !== "string" || !指定) return { ok: false, 要手选: { 为什么, 候选 } };
   if (!候选.some((x) => x.id === 指定)) return { ok: false, error: 手选的人接不了话 };
@@ -341,7 +342,7 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
   // 外圈：负责人点之前能接、进事务这一刻刚到持有上限 = 跳过他再定一次落点，往下走手选
   let 跳过负责人 = false;
   for (;;) {
-    const 落 = await 定落点(org, c, r, 规则, 指定, 跳过负责人);
+    const 落 = await 定落点(org, c, r, 指定, 跳过负责人);
     if ("ok" in 落) return 落;
     const { 法, 接手人, 手选线 } = 落;
     const 线 = await 出口C的线(org, 接手人, c.id, 交的人);
@@ -365,7 +366,7 @@ export async function 补建待补建记录(me: SessionUser, 键: unknown, 指�
           let 对接人id: string | null = null;
           if ("撞上的联系人" in r.对接人) {
             对接人id = (await tx.contact.findFirst({ where: { id: r.对接人.撞上的联系人, customerId: c.id, deletedAt: null }, select: { id: true } }))?.id ?? null;
-          } else {
+          } else if ("新建" in r.对接人) {
             对接人id = await 落对接人(tx, c.id, { 建: { name: r.对接人.新建.名字, position: r.对接人.新建.职务 } }, 交的人);
           }
           const id = await 查重领取建线索项目(tx, {

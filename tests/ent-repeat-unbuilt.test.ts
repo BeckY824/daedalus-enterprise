@@ -187,6 +187,8 @@ describe("补建落点", () => {
   });
 
   it("落点 2：负责人还接不了 → 不自动分配，回要手选；上级选了才建，记指定分配；客户不动", async () => {
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [内销管.id]: "禁止", [外销管.id]: "禁止", [外贸甲.id]: "暂停" });
     invalidateSettingsCache();
     const c = await 同事客户(外贸甲.id);
@@ -327,6 +329,8 @@ describe("谁看得到、谁点得了", () => {
 
   it("已补建那行：补成的线索名带链接（最终地址）只给进得了那条项目的人；进不了、删了的只有字、不给地址", async () => {
     // 负责人暂停，直属上级（外销管）指定给别人的下属乙
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
     await setSetting(自动分配不参与key, { [外贸甲.id]: "暂停" });
     invalidateSettingsCache();
     const c = await 同事客户(外贸甲.id);
