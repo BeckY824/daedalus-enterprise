@@ -51,6 +51,8 @@ export const 要判回避 = async (我: 谁 | undefined): Promise<boolean> => !!
  *   别人领走后又放回公海的也照收：他自己的 90 天没满，经别人的手洗不掉（P-公海-04）；
  * - 已被别人领走，或超时转给了下一位：只收他自己写的（他可能是接手人的上级，下属写的照给），而且只收放回那一刻及以前写的：
  *   之后又被邀进项目组新写的照给、照传附件。放回时刻 = 收回留痕的 at，放回过几次取最近一次；写入时刻 = FollowUp.createdAt（不是可以自己填的发生时间），查不到的照收。
+ *   只有导入建的那些，取发生时间和写入时刻里早的那个比（T-0829）：它们的写入时刻是导入那一刻，放回后才导入的旧话会被当成新写的。
+ *   手写的不这样比：记一笔本来就常补前几天的，发生时间一早就会把他进组后自己刚写的收掉。
  * 他现在又是负责人的不收。市场成员自己建的：项目那一层不收（同 team-scope.ts 创建人豁免）；客户那一层只在客户已不在公海时不收，还在公海照收（T-0804，E-585 / E-855 / E-857）。
  * 底 = 调用处已经读好的，不给就自己读
  */
@@ -86,7 +88,11 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
     else if (f.ownerId === 我.id && (项法 || 客法2)) 比时刻.set(f.id, Math.max(项法 ? 项起.get(项!)! : 0, 客法2 ? 客起.get(f.customerId!)! : 0));
   }
   if (!比时刻.size) return 收;
-  const 写于 = new Map((await 看全部(() => 分段查([...比时刻.keys()], (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true } })))).map((f) => [f.id, f.createdAt.getTime()]));
+  const 行 = await 看全部(() => 分段查([...比时刻.keys()], (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, createdAt: true, occurredAt: true } })));
+  const 写于 = new Map(行.map((f) => [f.id, f.createdAt.getTime()]));
+  // 放回后写进库、发生在放回前的，才要问是不是导入建的（平常没有这种行，不多查）
+  const 疑 = 行.filter((f) => f.createdAt.getTime() > 比时刻.get(f.id)! && f.occurredAt.getTime() <= 比时刻.get(f.id)!).map((f) => f.id);
+  for (const r of await 分段查(疑, (段) => prisma.entImportRow.findMany({ where: { entity: "followup", kind: "create", targetId: { in: 段 } }, select: { targetId: true } }))) 收.add(r.targetId);
   for (const [id, 到] of 比时刻) if ((写于.get(id) ?? 0) <= 到) 收.add(id);
   return 收;
 }

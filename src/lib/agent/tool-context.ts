@@ -1,5 +1,5 @@
 import type { BusinessConfig } from "../business-config";
-import type { 页面客户筛选 } from "../ai-page-filters";
+import type { 公海页面筛选, 页面客户筛选 } from "../ai-page-filters";
 import type { Proposal } from "./proposals";
 
 /** 工具执行时带的上下文（从 tools.ts 挪出，给文件行数让路） */
@@ -7,6 +7,10 @@ export type ToolContext = {
   userId: string;
   userName: string;
   页面筛选?: 页面客户筛选;
+  /** 公海页上的筛选（T-0828，pool-page-scope.ts 认）；空对象 = 人在公海页、没筛 */
+  公海筛选?: 公海页面筛选;
+  /** 公海页上没算进来的筛选叫什么：工具查的时候记，runAgent 在答案末尾说明 */
+  没算进来的筛选?: string[];
   /**
    * 在哪一页问的（页面范围的「表」：客户 / 公海 / 项目……）。首页、没带页面的入口为空。
    * 找客户的默认范围按它定（P-看-03，反馈第 1 批 1B）：公海页默认看公海，其余没有客户页筛选的入口默认只看我负责的

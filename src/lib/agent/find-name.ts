@@ -97,6 +97,8 @@ export type 怎么找 = {
   我?: string;
   /** 按客户版号码出口（T-0527）：联系人号码按所属客户走，隔级才看得到的客户一律藏；不给 = 按 号 */
   按客户?: (customerId: string | null | undefined) => <T extends string | null>(p: T) => T;
+  /** 联系人对上的别线公海客户连名字也不列（公海页上用，T-0828）；不给 = 照旧只给名 */
+  不列别线?: boolean;
 };
 
 /**
@@ -158,7 +160,7 @@ export async function 名字在别处(名: string, 号: (p: string | null) => st
   const 别线客户行 = [...new Map(联系人.filter((c) => 别线.has(c.customerId) && c.customer).map((c) => [c.customerId, c.customer!])).entries()]
     .map(([id, c]) => ({ id, 姓名: 公海名打码(客户显名(c), true), 归属: "公海" }))
     .slice(0, 每表最多);
-  if (别线客户行.length) out.push({ 表: "客户", 条数: 别线客户行.length, 记录: 别线客户行, 怎么查: `get_customer（id=…）；别线公海客户只给客户名` });
+  if (别线客户行.length && !法.不列别线) out.push({ 表: "客户", 条数: 别线客户行.length, 记录: 别线客户行, 怎么查: `get_customer（id=…）；别线公海客户只给客户名` });
   if (渠道.length)
     out.push({
       表: "渠道",

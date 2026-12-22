@@ -14,6 +14,7 @@
  */
 
 import { 表们, 运算符, 关联们 } from "./query";
+import { 按本页说法 } from "../ai-page-filters";
 import { 线索号码种类, 线索号码说明 } from "./proposals";
 
 export type Schema = {
@@ -70,6 +71,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       to: 串("YYYY-MM-DD"),
       listParts: 真假("签约金额 / 单数追问「怎么来的」时给 true，列出组成这个数的那几笔"),
       负责人: 串("某位同事的全名（可空；只看他一个人的签约数：总数和组成都只算他名下的；查不到 / 重名会说清）"),
+      按本页: 真假(按本页说法),
     },
     required: ["metric"],
     additionalProperties: false,
@@ -172,6 +174,7 @@ export const 只读SCHEMAS: Record<string, Schema> = {
       分组: 串("按此字段分组计数，不能按日期"),
       hist: 真假("只对「公海」表：true 连历史导入默认隐藏的客户一起查；默认不含，回答里写明「不含已隐藏的 N 位」"),
       含停用: 真假("只对「组织成员」/「同事」表：默认 false 只数在职；问停用 / 离职的人才给 true"),
+      按本页: 真假(`${按本页说法}（查「公海」表、按「进公海时间」查「项目」表时不给也按这一页）`),
     },
     required: ["表"],
     additionalProperties: false,
