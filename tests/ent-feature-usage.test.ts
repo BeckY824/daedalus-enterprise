@@ -4,6 +4,7 @@
  * 每个功能都有中文名，回给浏览器的东西里没有英文键名、没有人；读失败回一句话。时钟一律注入（远期固定时刻推出来的周），数据全是编的。
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 
 const mocks = vi.hoisted(() => ({ user: null as null | { id: string; name: string; role: string } }));
@@ -18,6 +19,7 @@ import { 功能中文名 } from "@/lib/enterprise/use-count-names";
 import { 周数选项, 默认周数 } from "@/lib/enterprise/use-count-weeks";
 import { 查功能使用 } from "@/app/(app)/settings/feature-usage-actions";
 import { beijingDay } from "@/lib/business-clock";
+import { 只读跑固定SQL, 只读SQL, type 固定SQL } from "@/lib/read-pool";
 
 const 天 = 86_400_000;
 /** 远期固定时刻推出的「那一周的周一北京 0 点」：4_100_000_000_000 往回找到周一 */
@@ -153,13 +155,57 @@ describe("数字和 use-count-all.sql 同一份", () => {
   it("参数行在文件里正好一处；换过以后只剩两个问号，其余一字不差", () => {
     const sql = readFileSync(SQL文件, "utf8");
     expect(sql.split(参数行).length).toBe(2);
-    expect(页面SQL().replace("SELECT ?, ?", "SELECT 26, 'now'")).toBe(sql.replace(/^--.*$/gm, ""));
+    expect(页面SQL().replace("SELECT ?, ?", "SELECT 26, 'now'")).toBe(sql.replace(/^--.*$/gm, "").trim().replace(/;$/, ""));
+    expect(页面SQL()).not.toContain(";");
   });
   it("前端乱传周数：按默认几周算，不进 SQL", async () => {
     const me = await 人("boss", "director");
     await 造数();
     const r = await 读功能使用(prisma, me, "9999; DROP" as unknown as number, 现在);
     expect(r.ok && r.数据.周们.length).toBe(默认周数);
+  });
+});
+
+describe("走只读连接，不占唯一的写连接", () => {
+  const 跑 = <T,>(sql: string, ...参: (string | number)[]) => 只读跑固定SQL<T>(sql as 固定SQL, ...参);
+  it("写连接被一个没提交的事务占着，统计照样查得出", async () => {
+    const me = await 人("boss", "director");
+    await 造数();
+    expect((await 读功能使用(prisma, me, 4, 现在)).ok).toBe(true); // 组织架构先读进缓存，下面只剩统计这一句
+    忘掉功能使用缓存();
+    const 结 = await raw.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: "boss" }, data: { title: "占着" } });
+      let 钟: ReturnType<typeof setTimeout> | undefined;
+      const 堵 = new Promise<string>((r) => { 钟 = setTimeout(() => r("被写连接堵住"), 4000); });
+      try { return await Promise.race([读功能使用(prisma, me, 4, 现在), 堵]); } finally { clearTimeout(钟); }
+    }, { timeout: 15_000 });
+    expect(结).toMatchObject({ ok: true });
+    expect(typeof 结 === "object" && 结.ok && 结.数据.行们.length).toBeGreaterThan(100);
+  });
+  it("出口的连接本身是只读的：写语句由数据库拒绝，一行都没变；用完不影响主连接写", async () => {
+    await 人("boss", "director");
+    expect((await 跑<{ q: number | bigint }[]>('SELECT query_only AS q FROM pragma_query_only'))!.map((x) => Number(x.q))).toEqual([1]);
+    for (const sql of [
+      `UPDATE "User" SET "title" = '改了'`,
+      `DELETE FROM "User"`,
+      `WITH x AS (SELECT 1) UPDATE "User" SET "title" = '改了' RETURNING "id"`,
+      `INSERT INTO "Setting" ("key","value") SELECT 'x', 'x'`,
+      `CREATE TABLE "不该有" ("a" INTEGER)`,
+    ]) await expect(跑(sql), sql).rejects.toThrow(/readonly database/);
+    expect((await raw.user.findMany({ select: { id: true, title: true } }))).toEqual([{ id: "boss", title: "" }]);
+    await raw.user.update({ where: { id: "boss" }, data: { title: "能写" } });
+  });
+  it("只读通道关着：出口回 null，统计回主连接照样出数", async () => {
+    const me = await 人("boss", "director");
+    await 造数();
+    vi.stubEnv("CRM_READ_POOL", "0");
+    expect(await 跑("SELECT 1")).toBeNull();
+    expect((await 读功能使用(prisma, me, 4, 现在)).ok).toBe(true);
+  });
+  it("全局的「只读SQL」没放宽；这个出口只有功能使用统计在用", () => {
+    expect(只读SQL(页面SQL())).toBe(false);
+    const 用的 = execFileSync("git", ["-c", "core.quotepath=false", "grep", "-l", "只读跑固定SQL", "--", "src"], { encoding: "utf8" }).trim().split("\n").sort();
+    expect(用的).toEqual(["src/lib/enterprise/use-count-report.ts", "src/lib/read-pool.ts"]);
   });
 });
 

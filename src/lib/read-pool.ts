@@ -164,6 +164,28 @@ export function 读通道不限定(db: PrismaClient): PrismaClient | null {
   if (db !== x.原 && !主连接们.has(db)) return null;
   return (x.裸门 ??= 守门(x.原) as unknown as PrismaClient);
 }
+
+/** 仓库里写死的统计 SQL（不含任何用户输入，参数走 ? 绑定）。只由读那份文件的地方标上 */
+export type 固定SQL = string & { readonly __固定SQL: true };
+
+/**
+ * 固定统计 SQL 专用的只读出口（T-0741）：文本里有 'create' 这类字样的，上面的 只读SQL 认不准、会挤到唯一的写连接上。
+ * 这里不看文本，只读由连接保证：每次新开一个只有 1 条连接的客户端，先 PRAGMA query_only = ON 并读回确认，再跑那一句，跑完就关——
+ * 不留着复用，连接就不会在中途重建、丢掉 query_only。每次都要建连接，只给有缓存的低频统计用。只读通道关着回 null（调用方照旧用主连接）
+ */
+export async function 只读跑固定SQL<T>(sql: 固定SQL, ...参数: (string | number)[]): Promise<T | null> {
+  if (!读通道开着()) return null;
+  const db = new PrismaClient({ datasourceUrl: 读连接串(process.env.DATABASE_URL!).replace(/connection_limit=\d+/, "connection_limit=1"), log: ["error"] });
+  try {
+    await db.$queryRawUnsafe("PRAGMA query_only = ON");
+    const [r] = await db.$queryRawUnsafe<{ query_only: number | bigint }[]>("PRAGMA query_only");
+    if (Number(r?.query_only) !== 1) throw new 只读通道错误("没能把连接设成只读");
+    return await db.$queryRawUnsafe<T>(sql, ...参数);
+  } finally {
+    await db.$disconnect().catch((e) => console.error("[只读通道] 固定统计的连接断开失败", e));
+  }
+}
+
 /** 关掉只读通道的连接（$disconnect 时一起关；测试换开关时也用） */
 export async function 关读通道(): Promise<void> {
   const x = g.__读通道;

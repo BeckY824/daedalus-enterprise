@@ -46,7 +46,7 @@ export default function FeatureUsageTab({ 查 }: { 查: typeof 查功能使用 }
   ];
   return (
     <div data-testid="feature-usage">
-      <p className="fu-note">每周从周一算，按北京时间。数字最多晚 10 分钟；只统计到功能，不显示是谁用的。</p>
+      <p className="fu-note">每周从周一算，按北京时间。数字最多晚 10 分钟；只统计到功能，不显示是谁用的。突然集中操作的日子（比如批量导入）没有剔除，那一周次数会偏高。</p>
       <div className="ml-bar">
         <Select data-set-id="feature-usage.weeks" aria-label="看几周" className="ml-type" value={周数} options={周选项} onChange={(n: number) => { set周数(n); 重拉(n); }} />
         <Select data-set-id="feature-usage.status" aria-label="按状态筛" className="ml-type" value={状态} options={状态选项} onChange={(v: string) => set状态(v)} />

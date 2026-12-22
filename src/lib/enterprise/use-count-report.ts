@@ -11,6 +11,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PrismaClient } from "@/generated/prisma";
 import { beijingDay } from "@/lib/business-clock";
+import { prisma } from "@/lib/prisma";
+import { 只读跑固定SQL, type 固定SQL } from "@/lib/read-pool";
 import { 权限组织 } from "./org";
 import { 是系统管理员, 能进设置 } from "./permissions";
 import type { 组织 } from "./org-core";
@@ -33,12 +35,12 @@ type 原行 = { week_start: string; feature: string; people: number | bigint; ti
 const 缓存 = new Map<string, { 到: number; 数据: Promise<功能使用结果> }>();
 export const 忘掉功能使用缓存 = () => 缓存.clear();
 
-let 语句: string | null = null;
-export function 页面SQL(): string {
+let 语句: 固定SQL | null = null;
+export function 页面SQL(): 固定SQL {
   if (语句) return 语句;
-  const 段 = readFileSync(SQL文件, "utf8").replace(/^--.*$/gm, "").split(参数行);
+  const 段 = readFileSync(SQL文件, "utf8").replace(/^--.*$/gm, "").trim().replace(/;$/, "").split(参数行);
   if (段.length !== 2) throw new Error("use-count-all.sql 里的参数行对不上");
-  return (语句 = 段.join(参数行.replace("SELECT 26, 'now'", "SELECT ?, ?")));
+  return (语句 = 段.join(参数行.replace("SELECT 26, 'now'", "SELECT ?, ?")) as 固定SQL);
 }
 
 /** 设置页入口（SettingsBody）和动作共用的一处条件：系统管理员，且没勾「不管设置」；非企业版 = 不能 */
@@ -48,7 +50,9 @@ export async function 能看功能使用(me: 谁, org?: 组织 | null): Promise<
 }
 
 async function 查(db: 库, 周数: number, 现在: Date): Promise<功能使用结果> {
-  const 原 = await db.$queryRawUnsafe<原行[]>(页面SQL(), 周数, 现在.toISOString().slice(0, 19).replace("T", " "));
+  const 参数 = [周数, 现在.toISOString().slice(0, 19).replace("T", " ")] as const;
+  // 全站的库走专用只读连接，这一两秒不占唯一的写连接；只读通道关着、或者传进来的是别的库，就用传进来的
+  const 原 = (db === prisma ? await 只读跑固定SQL<原行[]>(页面SQL(), ...参数) : null) ?? (await db.$queryRawUnsafe<原行[]>(页面SQL(), ...参数));
   const 周们 = [...new Set(原.map((r) => r.week_start))].sort().reverse();
   const 功能们 = new Map<string, 功能使用行>();
   for (const r of 原) {
