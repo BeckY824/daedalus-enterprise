@@ -253,9 +253,10 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
  * 授权明列也不由开通脚本写 true、要人确认后在设置里手动开的能力（默认关、开的时机由人定）：
  * - finance-mgmt / invoice-ocr / multi-contract：机制表 M-金额-09「财务管理随授权开通，默认关」（E-1135 第 8 条、E-1146 第 9 条认可；发票识别、多合同随它）
  * - script-library / recording-star：机制表 M-版本-17「录音加精开关默认关，何时开由我方定，与话术库同一天开，先在 3703 按角色实操」
+ * - settle-pick / settle-base-off / payment-fx（随财务管理）、attach-usage、home-paste-direct-write：T-0810 补登记，登记前开通脚本就不写它们，照旧
  * 其余同类（P-全局-18 只管现状白名单放行，不是「手动开」）无明文，不在此列。
  */
-export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精] as 能力key[]);
+export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.隐藏结算底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写] as 能力key[]);
 
 export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
   const 已写 = new Set<string>(Object.keys(包能力值.轻量));

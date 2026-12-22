@@ -105,6 +105,16 @@ describe("设置页显示四开关和默认值", () => {
     if (!现.ok) throw new Error(现.error);
     expect([现.值.auto_assign, 现.自动分配授权未含]).toEqual([false, true]);
   });
+  it("每人选结算口径、隐藏结算底价（T-0810）：库里开着但授权未含 = 显示关并列进「授权未含」；授权含了显示开", async () => {
+    for (const k of ["settle_pick", "settle_base_off"] as const) expect(await 设粘贴开关(k, true)).toEqual({ ok: true });
+    expect(await 值()).toMatchObject({ settle_pick: true, settle_base_off: true }); // 没有授权文件：和改前一样
+    还原授权 = 授权含(["settle-pick"]);
+    const 现 = await 开关现状();
+    if (!现.ok) throw new Error(现.error);
+    expect([现.值.settle_pick, 现.值.settle_base_off]).toEqual([true, false]);
+    expect(现.授权未含们).toContain("settle_base_off");
+    expect(现.授权未含们).not.toContain("settle_pick");
+  });
   it("接收日历（付费）：没设 = 关；库里开着但授权未含 = 显示关并带「授权未含」，授权含了才显示开；拨钮能拨、关得回", async () => {
     expect(await 值()).toMatchObject({ receive_calendar: false });
     expect(await 设粘贴开关("receive_calendar", true)).toEqual({ ok: true });

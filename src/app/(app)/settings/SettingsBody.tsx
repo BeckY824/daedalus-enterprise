@@ -86,6 +86,7 @@ import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 授权未含的 } from "@/lib/enterprise/switch-license";
 
 /**
  * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
@@ -98,6 +99,7 @@ async function 粘贴开关现值() {
   const 库 = await 读库能力开关();
   await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，「直写实际生效」才和业务读法同一份
   const 值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
+  const 授权未含们 = 授权未含的(值); // 其余登记过的（结算口径、隐藏底价……，T-0810）：同下面三项，显示关并标「授权未含」
   const 直写授权未含 = 值.paste_direct_write && !新功能开着(直写功能键);
   值.paste_direct_write = 新功能开着(直写功能键);
   // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
@@ -106,7 +108,8 @@ async function 粘贴开关现值() {
   // 自动分配（付费，T-0577）同上
   const 自动分配授权未含 = 值.auto_assign && !自动分配能用();
   值.auto_assign = 自动分配能用();
-  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含 };
+  for (const k of 授权未含们) 值[k] = false;
+  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含, 授权未含们 };
 }
 
 export default async function SettingsBody() {
@@ -354,6 +357,7 @@ export default async function SettingsBody() {
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
+          授权未含们: 粘贴现?.授权未含们,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,
