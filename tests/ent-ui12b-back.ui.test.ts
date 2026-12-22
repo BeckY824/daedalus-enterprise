@@ -51,7 +51,7 @@ const 入口码 = `
     const 页={
       merge:<MergeRequestsView 等我={[]} 我发起={[]} 我='u1'/>,
       approval:<ReleaseApprovalView 行们={[]} 上限={20}/>,
-      attach:<AttachView 待批={[]} 我的={[]}/>,
+      attach:<AttachView 我的={[]}/>,
       cold:<ColdListView 行们={冷} 总数={6} 当前页={1} 每页={50}/>,
     }[键];
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>{页}</BusinessProvider></App></ConfigProvider>);

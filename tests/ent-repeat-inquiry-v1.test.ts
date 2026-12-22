@@ -380,7 +380,7 @@ describe("沉睡支算名额设置", () => {
 });
 
 describe("客户页页头「重复客户处理」角标的数", () => {
-  it("只数等我动手的：重复咨询待我选 + 二次新建等我审批 + 查看申请等我审批；别人的、已处理的不算；没有待办 = 0", async () => {
+  it("只数等我动手的：重复咨询待我选 + 二次新建等我审批；已取消的查看申请不计；别人的、已处理的不算；没有待办 = 0", async () => {
     const x = await 现场();
     const 数 = async (u: { id: string; name: string }) => { 忘掉企业版范围(); return 重复客户处理待办数({ ...u, role: "SALES" } as never, await 权限组织()); };
     expect(await 数(x.负责人)).toBe(0);
@@ -391,7 +391,7 @@ describe("客户页页头「重复客户处理」角标的数", () => {
     await prisma.entRepeatCreateGate.create({ data: { numberValue: "13800138000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "待审批" } });
     await prisma.entRepeatCreateGate.create({ data: { numberValue: "13900139000", userId: x.乙.id, payload: "{}", prevAt: new Date(基), approverId: x.负责人.id, status: "已批准", decidedAt: new Date(基) } });
     await prisma.entDupeHit.create({ data: { userId: x.乙.id, keyType: "手机号", keyValue: "13800138000", customerId: x.客户.id, action: "申请挂靠", status: "待处理", approverId: x.负责人.id } });
-    expect(await 数(x.负责人)).toBe(3);
+    expect(await 数(x.负责人)).toBe(2);
     expect(await 数(x.乙)).toBe(0);
   });
 
