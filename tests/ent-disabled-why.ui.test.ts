@@ -5,6 +5,7 @@
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
+import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Browser, type Locator, type Page } from "playwright";
 
@@ -17,20 +18,31 @@ const 桩: Plugin = { name: "why-off", setup(b) {
   stub(/^\.\.\/payment-actions$/, "export const 手填回款汇率=async()=>({ok:true}),重取回款汇率=async()=>({ok:true,取到:true});");
   stub(/^\.\/pick$/, "export const 搜客户=async()=>[];");
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
+  stub(/^\.\/contract-actions$/, "export const 建合同Action=async()=>({ok:true}),改合同Action=建合同Action,作废合同Action=建合同Action;");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 
 beforeAll(async () => {
   包 = (await build({
     stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
-      import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-      import {WhyOff} from '@/components/SchemeC';import Consequence from '@/components/ConsequenceDialog';
+      import React,{useState} from 'react';import {createRoot} from 'react-dom/client';import {App,Button,ConfigProvider,Input,Popover} from 'antd';import zhCN from 'antd/locale/zh_CN';
+      import {ThunderboltOutlined} from '@ant-design/icons';import AiCost from '@/components/AiCost';import {WhyOff} from '@/components/SchemeC';import Consequence from '@/components/ConsequenceDialog';
       import Transfer from '@/app/(app)/customers/TransferDialog';import Approvals from '@/app/(app)/pool/approvals/ReleaseApprovalView';
       import Linked from '@/app/(app)/customers/[id]/LinkedCustomers';import {PayFxLine} from '@/app/(app)/projects/[id]/PaymentFx';
+      import {ProjectContractsCard as Contracts} from '@/app/(app)/projects/[id]/ProjectContractsCard';
       const 申请={id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'客户甲',reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'};
       function 壳(){const [灰,set灰]=useState(true);return <div onClick={()=>{window.__行=(window.__行??0)+1}} style={{padding:80}}>
         <button id='前'>前</button><WhyOff why={灰?'先选一位，才能点':null} testid='壳'><Button disabled={灰} onClick={()=>{window.__点=1}}>动作</Button></WhyOff><button id='后' onClick={()=>set灰(!灰)}>后</button><i id='空'>空处</i></div>}
+      function 弹层(){const [灰,set灰]=useState(false);const [开,set开]=useState(true);return <div style={{padding:'20px 80px 300px'}}>
+        <WhyOff why={灰?'等复核，先不能推':null} testid='壳' on点灰={()=>{window.__拦=(window.__拦??0)+1}}>
+          <Popover open={开} trigger='click' placement='bottomLeft' content={<div><Input.TextArea aria-label='补填'/><Button onClick={()=>set开(false)}>取消</Button></div>}><Button disabled={灰}>完成节点</Button></Popover>
+        </WhyOff><button id='变灰' onClick={()=>set灰(true)}>变灰</button></div>}
+      // 和 RecordView 速记框那一条同样的层次、类名
+      function 速记(){const [灰,set灰]=useState(true);return <div className='rec-composer' style={{margin:'0 16px'}}><div className='rec-composer-bar'><span className='rec-composer-hint'>「AI 解析」会把它整理成沟通记录并留存原文；「直接记」原样存为一条记录</span>
+        <WhyOff why={灰&&'先写至少 5 个字'}><Button size='small' icon={<ThunderboltOutlined/>} disabled={灰}>AI 解析<AiCost/></Button></WhyOff><WhyOff why={灰&&'先写内容，才能记'}><Button size='small' disabled={灰}>直接记</Button></WhyOff></div><button id='后' onClick={()=>set灰(false)}>后</button></div>}
       const 景={
+        弹层:()=><弹层/>,速记:()=><速记/>,
+        合同:()=><Contracts 数据={{projectId:'p1',合同们:[],合计:[],能写:true,结算已确认:false,项目格:{数:null,币:null}}}/>,
         壳:()=><壳/>,
         后果:()=><Consequence open 题='退回公海？' 后果={[{标:'之后',话:'谁都能领'}]} 原因={{选项:['联系不上','其他'],叫:'退回原因'}} 须知='我知道了' 是='退回公海' 做={()=>{}} onClose={()=>{}}/>,
         转让:()=><Transfer open 题='把 2 位客户转给' 人们={[{value:'u2',label:'小张'}]} 原因选项={['工作量调整','其他']} 自己='me' 做={()=>{}} onClose={()=>{}}/>,
@@ -51,7 +63,7 @@ async function 开(景: string, width = 1280, 触屏 = false) {
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://why-off.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") }); await page.addScriptTag({ content: 包 });
   await page.evaluate((n) => (window as unknown as { __go: (n: string) => void }).__go(n), 景);
   return { page, errors, 关: () => ctx.close() };
 }
@@ -158,4 +170,61 @@ it("关联客户没挑人、改汇率没填齐：各说缺什么（汇率和服�
     await 乙.page.getByRole("spinbutton").fill("7.1");
     await 灰着说(乙.page, 钮, "手填汇率要写原因");
   } finally { await 乙.关(); }
+});
+
+it("外壳里的弹层开着时按钮变灰：框里空格、回车照常打得进，点框里不弹说明、不记拦截，键盘按得动「取消」；外壳自己照旧", async () => {
+  const { page, errors, 关 } = await 开("弹层");
+  try {
+    const 框 = page.getByRole("textbox", { name: "补填" });
+    const 拦 = () => page.evaluate(() => (window as unknown as { __拦?: number }).__拦 ?? 0);
+    await 框.waitFor();
+    await page.locator("#变灰").click();
+    expect(await page.getByRole("button", { name: "完成节点" }).isDisabled()).toBe(true);
+    await 框.click();
+    await page.keyboard.type("甲 乙");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("丙");
+    expect(await 框.inputValue()).toBe("甲 乙\n丙");
+    await page.waitForTimeout(400); // 悬停说明有延时，等过了再看
+    expect(await 浮层(page, "等复核").count()).toBe(0);
+    expect(await 拦()).toBe(0);
+    await page.getByTestId("壳").click();
+    await 浮层(page, "等复核，先不能推").waitFor();
+    expect(await 拦()).toBe(1);
+    await page.getByRole("button", { name: /取\s*消/ }).focus();
+    await page.keyboard.press("Enter");
+    await 框.waitFor({ state: "hidden" });
+    expect(errors).toEqual([]);
+  } finally { await 关(); }
+});
+
+it.each([390, 360])("%i 速记框：折到第二行的按钮靠右（390 只折「直接记」，360 两颗都折），灰着、能点都一样", async (屏) => {
+  const { page, 关 } = await 开("速记", 屏, true);
+  try {
+    const 量 = () => page.evaluate(() => {
+      const 条 = document.querySelector(".rec-composer-bar")!.getBoundingClientRect(), 话 = document.querySelector(".rec-composer-hint")!.getBoundingClientRect();
+      const 钮 = [...document.querySelectorAll(".rec-composer-bar .ant-btn")].map((e) => e.getBoundingClientRect());
+      return { 折行: 钮.map((k) => k.top >= 话.bottom - 0.5), 右差: Math.abs(条.right - 钮[1].right) };
+    });
+    for (const 灰 of [true, false]) {
+      if (!灰) await page.locator("#后").tap();
+      const r = await 量();
+      expect(r.折行).toEqual([屏 === 360, true]);
+      expect(r.右差, 灰 ? "灰着" : "能点").toBeLessThan(1);
+    }
+  } finally { await 关(); }
+});
+
+it("390 合同卡新建：「保存」占满一行，和「取消」同宽", async () => {
+  const { page, 关 } = await 开("合同", 390, true);
+  try {
+    await page.getByRole("button", { name: "新增合同" }).tap();
+    const 宽 = await page.getByTestId("contract-form").evaluate((el) => {
+      const 行 = el.querySelector(".pc-form-row:last-child")!;
+      return { 行: 行.getBoundingClientRect().width, 钮: [...行.querySelectorAll(".ant-btn")].map((b) => b.getBoundingClientRect().width) };
+    });
+    expect(宽.钮).toHaveLength(2);
+    for (const w of 宽.钮) expect(Math.abs(w - 宽.行)).toBeLessThan(1);
+    expect(await 不横滚(page)).toBe(true);
+  } finally { await 关(); }
 });

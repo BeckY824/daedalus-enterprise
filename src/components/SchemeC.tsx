@@ -56,16 +56,31 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
   const 灰 = !!why;
   const [开, set开] = useState(false);
   const 壳 = useRef<HTMLSpanElement>(null);
+  /** 弹层（Popover / Modal）写在壳里时画在页面别处，事件照组件树冒到壳上：不在壳 DOM 里的一律不算点了壳 */
+  const 在壳里 = (t: EventTarget | null) => !!壳.current?.contains(t as Node);
   /** 手指点开的：手指抬起浏览器会报「移开了」，不跟着收，等点别处或失焦 */
   const 触 = useRef(false);
+  /** 鼠标真在壳上：用原生进出事件（按 DOM 算），React 的进出会把壳里弹层的也算上 */
+  const 悬 = useRef(false);
+  useEffect(() => {
+    const el = 壳.current;
+    if (!el) return;
+    const 进 = () => { 悬.current = true; }, 出 = () => { 悬.current = false; };
+    el.addEventListener("pointerenter", 进);
+    el.addEventListener("pointerleave", 出);
+    return () => { el.removeEventListener("pointerenter", 进); el.removeEventListener("pointerleave", 出); };
+  }, []);
   useEffect(() => {
     if (!开) return;
-    const 点别处 = (e: PointerEvent) => { if (!壳.current?.contains(e.target as Node)) { 触.current = false; set开(false); } };
+    const 点别处 = (e: PointerEvent) => { if (!在壳里(e.target)) { 触.current = false; set开(false); } };
     document.addEventListener("pointerdown", 点别处, true);
     return () => document.removeEventListener("pointerdown", 点别处, true);
   }, [开]);
   return (
-    <Tooltip title={why || null} open={开 && 灰} trigger={["hover", "focus"]} placement={placement} onOpenChange={(v) => { if (v || !触.current) set开(v); }}>
+    <Tooltip title={why || null} open={开 && 灰} trigger={["hover", "focus"]} placement={placement} onOpenChange={(v) => {
+      if (v && !悬.current && !在壳里(document.activeElement)) return; // 悬停、焦点落在壳里的弹层上，不是壳自己
+      if (v || !触.current) set开(v);
+    }}>
       <span
         ref={壳}
         className={className ? `why-off ${className}` : "why-off"}
@@ -76,12 +91,13 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
         aria-description={why || undefined}
         tabIndex={灰 ? 0 : undefined}
         onKeyDown={灰 ? (e) => {
+          if (e.target !== e.currentTarget) return; // 只认焦点在壳自己身上：弹层里的输入框、按钮照常收键
           // 回车 / 空格 = 看说明，不往外冒（外面那一行不跟着打开）；Tab、Esc 照常
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); set开(true); }
         } : undefined}
-        onPointerDown={(e) => { 触.current = e.pointerType === "touch"; }}
+        onPointerDown={(e) => { if (在壳里(e.target)) 触.current = e.pointerType === "touch"; }}
         onBlur={() => { 触.current = false; }}
-        onClick={灰 ? (e) => { e.stopPropagation(); set开(true); on点灰?.(); } : undefined}
+        onClick={灰 ? (e) => { if (!在壳里(e.target)) return; e.stopPropagation(); set开(true); on点灰?.(); } : undefined}
       >
         {children}
       </span>
