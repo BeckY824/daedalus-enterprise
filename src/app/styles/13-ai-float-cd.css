@@ -358,7 +358,6 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .att-said.is-err { color: var(--danger-text); }
 .att-files li > .att-del { flex: none; }
 /* 窄卡（T-0780）：文件名独占第一行，大小、类型、删除在第二行；问删除时问句和两个键整块再换一行靠右 */
-.att-files { container: att-files / inline-size; }
 @container att-files (max-width: 560px) {
   .att-files li:has(.inlc-ask) { flex-wrap: wrap; }
   .att-files li > .att-del:has(.inlc-ask) { flex: 0 0 100%; display: flex; justify-content: flex-end; }
