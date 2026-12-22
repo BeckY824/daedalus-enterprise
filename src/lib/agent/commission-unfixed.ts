@@ -81,7 +81,7 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   if (!们.length) return null;
   const 开 = 结算开着();
   const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
-  const 藏 = await 底价对我隐藏们(我 ?? { id: userId }, 们.map((p) => p.ownerId), await 读组织(), defaultClient);
+  const 藏 = await 底价对我隐藏们(我 ?? { id: userId, role: "" }, 们.map((p) => p.ownerId), await 读组织(), defaultClient);
   const 原因of = async (p: (typeof 们)[number]): Promise<string> => {
     const 不计 = 不计提原因(p);
     if (不计) return 不计;
