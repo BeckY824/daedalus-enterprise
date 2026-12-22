@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Empty, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
+import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { RowLink } from "@/components/ui";
 import { dayjs } from "@/lib/utils";
@@ -85,6 +85,7 @@ const 网断: { ok: false; error: string; 刷新?: true } = { ok: false, error: 
  *   - 管（客户负责人的直属上级、系统管理员）：每条的客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间、处理结果；
  *     待补建的可点「补建」（锚在键上的确认浮层；落给谁按点的那一刻，负责人接不了时弹框选一位能接的销售）、「不补建」（弹框写原因，必填）
  *   - 我交的（交的市场同事）：只有客户编号、交的时间、状态、处理结果；没有任何键
+ * 一条都没有就不摆卡（T-0839）；刚处理完最后一条的那句结果照样留着。
  * 没办成的原因就地写在那一行（不弹顶部提示）；办成了刷新，顶上留一句结果。出口 C 没建的通知链到这一栏（锚点）
  */
 export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
@@ -166,21 +167,22 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
   const 管宽 = 管列.reduce((s, c) => s + Number(c.width ?? 0), 0);
   const 待几条 = 栏.管?.filter((x) => x.状态 === "待补建").length ?? 0;
 
+  const 结果句 = 成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />;
+
   return (
     <>
-      {栏.管 && (
+      {!栏.管?.length && 结果句}
+      {!!栏.管?.length && (
         <Card id={栏id} title="重复咨询待补建" size="small" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
           <p className="ls-ld-note" title="市场同事查号码撞上同事的客户，客户负责人接不了（停用、暂停接收、到持有上限等）时没建线索，留在这里等直属上级指定：满 90 分钟没处理会再提醒并通知系统管理员；不补建要写原因；客户进了公海会自动关闭">
             市场同事交了、客户负责人接不了的咨询：点补建选一位销售接手；不补建要写原因；客户进了公海会自动关闭
           </p>
-          {成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />}
-          {栏.管.length
-            ? <Table rowKey="键" size="small" className="ls-ub-tbl" columns={管列} dataSource={栏.管} pagination={false} tableLayout="fixed" scroll={{ x: 管宽 }} />
-            : <Empty description="没有待补建的重复咨询" />}
+          {结果句}
+          <Table rowKey="键" size="small" className="ls-ub-tbl" columns={管列} dataSource={栏.管} pagination={false} tableLayout="fixed" scroll={{ x: 管宽 }} />
         </Card>
       )}
       {栏.我交的.length > 0 && (
-        <Card id={栏.管 ? undefined : 栏id} title="我交的重复咨询" size="small">
+        <Card id={栏.管?.length ? undefined : 栏id} title="我交的重复咨询" size="small">
           <Table rowKey="键" size="small" columns={我列} dataSource={栏.我交的} pagination={false} tableLayout="fixed" scroll={{ x: 680 }} />
         </Card>
       )}
