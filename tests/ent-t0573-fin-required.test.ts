@@ -239,6 +239,35 @@ describe("三补、总控定的口径（首款至少一笔、超收、导入不�
   });
 });
 
+describe("T-0755：项目页点「完成节点」/ 交付结清，弹确认框之前先预检", () => {
+  it("首款：预检回的原因和改节点一样；拦截记录记页面交的入口（不写成看板拖动），财务只收一条提醒", async () => {
+    await 开(true);
+    const p = await 首款项目(); await 回款(p.id);
+    const 预 = await 以(销售, () => 看板推进预检(p.id, { phase: "订单", node: "生产备货" }, "完成节点")) as { ok: boolean; error?: string };
+    expect(预.ok).toBe(false);
+    expect((await prisma.entRequiredBlock.findMany({ where: { projectId: p.id } })).map((x) => x.entry)).toEqual(["完成节点"]);
+    const 推 = (await 推首款(p.id)) as { ok: boolean; error?: string };
+    expect(推).toMatchObject({ ok: false, error: 预.error });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "财务待办", userId: 财务.id } })).toBe(1);
+  });
+  it("交付结清：缺财务项回原因、项目不动；齐了 / 开关关着放行", async () => {
+    const 到 = { phase: "订单", node: "尾款结算", result: "交付结清" };
+    await 开(true);
+    const p = await 结清齐的项目();
+    const 预 = await 以(销售, () => 看板推进预检(p.id, 到, "改进程")) as { ok: boolean; error?: string };
+    expect(预).toMatchObject({ ok: false });
+    expect(预.error).toContain("交付结清还差财务项：回款收齐");
+    expect(((await 点结清(p.id)) as { error?: string }).error).toBe(预.error);
+    expect((await prisma.project.findUniqueOrThrow({ where: { id: p.id } })).result).toBeNull();
+    const a = await 回款(p.id, 120000); await 以(财务, () => 确认回款(财务, a, new Date(T0), "later"));
+    expect(await 以(销售, () => 看板推进预检(p.id, 到, "改进程"))).toEqual({ ok: true, 还差: [] });
+    await 开(false);
+    const q = await 结清齐的项目();
+    expect(await 以(销售, () => 看板推进预检(q.id, 到, "改进程"))).toEqual({ ok: true, 还差: [] });
+  });
+});
+
 describe("三补二、审后修复（已开票口径、外币折人民币）", () => {
   const 外币回款 = (projectId: string, amount: number, fxRate: number | null) => prisma.entProjectPayment.create({ data: { projectId, paidAt: new Date(T0), currency: "USD", amount, userId: 销售.id, fxRate, confirmedAt: new Date(T0), confirmedById: 财务.id } as never });
   it("已开票：录过发票又全作废 = 未开，手填 > 0 也仍拦；从没录过发票才看手填", async () => {

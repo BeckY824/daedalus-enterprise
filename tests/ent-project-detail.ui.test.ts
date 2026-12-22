@@ -1,3 +1,4 @@
+import { 进订单要签约日期话 } from "@/lib/project/sign-date";
 import { 读全局样式 } from "./css-read";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { build, type Plugin } from "esbuild";
@@ -18,7 +19,7 @@ const plugin: Plugin = { name: "project-detail-boundaries", setup(b) {
   const 空跑 = "async()=>({ok:true})";
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新&&window.__刷新()},push(){},prefetch(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
+  stub(/^\.{1,2}\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `const f=${空跑};export const 看板推进预检=async(...a)=>{(window.__预检||=[]).push(a);return window.__预检回??{ok:true,还差:[]}},改项目节点=async(...a)=>{(window.__改节点||=[]).push(a);return window.__改节点回??{ok:true}},记完成节点被拦=async(...a)=>{(window.__被拦||=[]).push(a)},终止项目进程=async(...a)=>{(window.__终止||=[]).push(a);return{ok:true}},勾项目交付=f,勾项目已开票=async(...a)=>{(window.__开票||=[]).push(a);return window.__开票回??{ok:true,变了:true}},删除项目=f,放回项目公海=f,领取项目=f,记项目沟通Action=async(...a)=>{(window.__记沟通||=[]).push(a);return window.__记沟通回??{ok:true,followUpId:'fx'}},判MQLAction=f,线索初判Action=f,市场复核Action=f,销售终验Action=f,总管理终判Action=f,销售认领Action=f,撤回验证Action=f,编辑项目=async(...a)=>{(window.__编辑||=[]).push(a);return window.__编辑回||{ok:true}},改项目画像Action=async(...a)=>{(window.__画像存||=[]).push(a);return window.__画像回||{ok:true}},改项目沟通=async(...a)=>{(window.__改沟通||=[]).push(a);return window.__改沟通回??{ok:true}},删项目沟通=async(...a)=>{(window.__删沟通||=[]).push(a);return{ok:true}},加项目组员=f,换项目组员角色=f,移出项目组员=f,填项目结算=async(...a)=>{(window.__填结算||=[]).push(a);if(window.__填结算抛)throw new Error('断网');return window.__填结算回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async(...a)=>{(window.__确认结算||=[]).push(a);await new Promise(r=>setTimeout(r,60));if(window.__确认结算抛)throw new Error('断网');return window.__确认结算回??{ok:true,变了:true,状态:'已确认',固定了提成:true}},撤销项目结算确认=async(...a)=>{(window.__撤销结算||=[]).push(a);if(window.__撤销结算抛)throw new Error('断网');return window.__撤销结算回??{ok:true,变了:true,状态:'待确认',退回提成:1}},改项目已开票金额=async(...a)=>{(window.__改开票||=[]).push(a);return window.__改开票回??{ok:true,变了:true,状态:'已确认'}};`));
   stub(/^\.\.\/commission-actions$/, `const f=${空跑};export const 存项目底价=async(...a)=>{(window.__存底价||=[]).push(a);if(window.__存底价抛)throw new Error('断网');return window.__存底价回??{ok:true,变了:true}},存提成分配=f,更正实际提成=f;`);
   // 定时分配（11-17）改 / 取消 / 现在分：服务端那串（prisma、通知）进不了浏览器包
   stub(/(^|\/)schedule-actions$/, 补全动作桩("src/app/(app)/leads/schedule-actions.ts", `const f=${空跑};export const 改定时分配=f,取消定时分配=f,定时分配现在分=f;`));
@@ -4184,4 +4185,108 @@ it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 �
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+/* T-0755：财务两步必填的提示（缺财务项时不说「齐了」、不先弹「回不了上一阶段」）；签约日期弹框点一次就推 */
+describe("T-0755 财务项没齐时的提示", () => {
+  const 等首款 = { 步: "首款到账", 缺: ["首款回款财务确认"], 等谁: ["测试财务甲"] };
+  const 首款 = { phase: "商机", node: "首款到账", 必填: { 配了: ["金额"], 还差: [] } };
+  const 尾款 = { phase: "订单", node: "尾款结算", balanceSettled: true, acceptancePassed: true, 必填: { 配了: ["金额"], 还差: [] } };
+  const 完成钮 = (page: import("playwright").Page) => page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" });
+  const 拦话 = "「首款到账」还差财务项：首款回款财务确认；已提醒财务名单里的测试财务甲，等财务处理，处理好再推";
+  const 设 = (page: import("playwright").Page, k: string, v: unknown) => page.evaluate(([k, v]) => Reflect.set(window, k as string, v), [k, v]);
+
+  it("首款到账 / 尾款结算缺财务项：不出「必填齐了」绿条，只留在等谁；财务处理完绿条回来", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      for (const [项, 等] of [[首款, 等首款], [尾款, { 步: "交付结清", 缺: ["已开票"], 等谁: ["测试财务甲"] }]] as const) {
+        await 盖(page, { ...项, 财务等待: 等 });
+        await page.getByTestId("proj-finance-wait").getByText("在等财务名单里的测试财务甲").waitFor();
+        expect(await page.locator(".proj-miss.is-ok").count(), 项.node).toBe(0);
+        await 盖(page, { ...项, 财务等待: null });
+        await page.locator(".proj-miss.is-ok").waitFor();
+        expect(await page.getByTestId("proj-finance-wait").count()).toBe(0);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("首款到账点「完成节点」：预检没过就说原因、不弹确认框、不调改节点；预检过了才弹", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...首款, 财务等待: 等首款 });
+      const 问 = page.getByRole("dialog").filter({ hasText: "推过去就回不了上一阶段，确定？" });
+      await 设(page, "__预检回", { ok: false, error: 拦话 });
+      await 完成钮(page).click();
+      await page.locator(".pd-note").getByText(拦话).waitFor();
+      expect(await 问.count()).toBe(0);
+      expect(JSON.parse(await 窗变量(page, "__预检"))).toEqual([["p1", { phase: "订单", node: "生产备货" }, "完成节点"]]);
+      // 页面是旧的、别的必填（底价）刚变缺：同样先说原因
+      await 设(page, "__预检回", { ok: true, 还差: ["底价"] });
+      await 完成钮(page).click();
+      await page.locator(".pd-note").getByText("还差必填：底价").waitFor();
+      expect(await 问.count()).toBe(0);
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      await 设(page, "__预检回", { ok: true, 还差: [] });
+      await 完成钮(page).click();
+      await 问.waitFor();
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("尾款结算交付结清：「完成节点」补填框不说齐了；点「交付」卡的结清，预检没过不弹确认框，过了才弹", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: [] } });
+      const 结清 = page.locator(".ant-card").filter({ hasText: "尾款" }).getByRole("button", { name: "交付结清", exact: true }).last();
+      const 问 = page.getByRole("dialog").filter({ hasText: "改到「交付结清」？" });
+      await 设(page, "__预检回", { ok: false, error: "交付结清还差财务项：已开票" });
+      await 结清.click();
+      await page.locator(".pd-note").getByText("交付结清还差财务项：已开票").waitFor();
+      expect(await 问.count()).toBe(0);
+      await 完成钮(page).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+      await 窗.getByText("还差财务项：已开票").waitFor();
+      expect(await 窗.innerText()).not.toContain("可以推进");
+      await page.keyboard.press("Escape");
+      await 设(page, "__预检回", { ok: true, 还差: [] });
+      await 结清.click();
+      await 问.waitFor();
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it.each(["点今天", "点今天不等收起"])("首款到账进订单补签约日期（%s）：点一次「填好并推进」就带日期推；第二次被拒要写原因", async (填法) => {
+    const { page, errors } = await open(true, 1440);
+    try {
+      await page.clock.setFixedTime(1_900_000_000_000); // 固定时钟：面板上的「今天」不跟真实日子走
+      await 盖(page, 首款);
+      await page.evaluate((缺) => Object.defineProperty(window, "__改节点回", { configurable: true, get() {
+        const w = window as unknown as { __改节点: unknown[][]; __第二次?: unknown };
+        return w.__改节点.at(-1)![5] ? w.__第二次 ?? { ok: true, 变了: true } : { ok: false, error: 缺 };
+      } }), 进订单要签约日期话);
+      const 次数 = async () => (JSON.parse(await 窗变量(page, "__改节点")) as unknown[][]).length;
+      const 走 = async () => {
+        await 完成钮(page).click();
+        await page.getByRole("button", { name: "进订单", exact: true }).click();
+        const 框 = page.locator(".ant-modal-confirm").filter({ hasText: "先填签约日期" });
+        const 格 = 框.getByLabel("签约日期");
+        await 格.click();
+        const 今 = page.locator(".ant-picker-dropdown:visible .ant-picker-cell-today").first();
+        await 今.click();
+        if (填法 === "点今天") await page.waitForTimeout(400);
+        await 框.getByRole("button", { name: "填好并推进" }).click();
+        await 框.waitFor({ state: "hidden" });
+      };
+      await 走();
+      await expect.poll(次数).toBe(2);
+      expect((JSON.parse(await 窗变量(page, "__改节点")) as unknown[][])[1][5]).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      await 设(page, "__第二次", { ok: false, error: "系统正忙，请再试一次" });
+      await 走();
+      await page.locator(".pd-note[role=alert]").getByText("系统正忙，请再试一次").waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
 });
