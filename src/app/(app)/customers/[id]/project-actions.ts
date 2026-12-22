@@ -14,7 +14,7 @@
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
-import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new"; import { 项目不在公海, 新建时不在公海 } from "@/lib/project/pool-cond";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
 import { 可记沟通项目们, 能往项目记沟通, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
 import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
@@ -337,7 +337,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 教练状态: 教练建事务状态 = { 客户: customerId };
     const 建 = await 整批或不做(() => prisma.$transaction((tx) => 在教练建事务里(教练建, 教练状态, async () => {
       // 一键：写入这一刻再核一遍（连点、两人同时点，后到的看得到先到的；含同事负责、我看不到的）
-      if (一键 && (await 看全部(() => tx.project.count({ where: { customerId, result: null, pooledAt: null, deletedAt: null } })))) throw new 已有在推项目();
+      if (一键 && (await 看全部(() => tx.project.count({ where: { customerId, result: null, ...项目不在公海, deletedAt: null } })))) throw new 已有在推项目();
       // 事务里再判一次；转走后我可能就看不到这位客户了，这一段放开范围（同 分项目给）
       const 现客户 = 指定给别人 ? await 读客户(tx) : null;
       const 转这位 = !!现客户 && 算市场转客户(org, 现客户, 项目.ownerId);
@@ -454,7 +454,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
 }
 
 /** 建在自己名下以后记不记得了沟通：市场管理这类角色在自己名下的项目上也记不了，一键建出来接不上，不建 */
-const 建了能记 = (me: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 能往项目记沟通(me, { ownerId: me.id, pooledAt: null, awaitAssignAt: null }, org, null);
+const 建了能记 = (me: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 能往项目记沟通(me, { ownerId: me.id, ...新建时不在公海, awaitAssignAt: null }, org, null);
 const 建了记不了话 = "你的角色建了项目也不能在上面记沟通，请联系负责人先建项目";
 /** 这个人不能走一键的那一句（按钮处和服务端拒绝同一句）；能 = null。客户负责人要不要确认看客户，另判 */
 async function 一键不行话(me: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>): Promise<string | null> {

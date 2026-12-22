@@ -9,6 +9,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 带暂停, 成员选项 } from "@/lib/utils";
 import { 项目回避人 } from "@/lib/project/pool-owner";
 import { 读组织 } from "./org";
@@ -72,7 +73,7 @@ export async function 指定领候选(org: 组织, me: { id: string }, cid: stri
   const 灰的 = 能给(灰表 ? 停.filter((id) => 按方向挑(灰表, 向).includes(id)) : 停).filter((id) => !可的.includes(id));
   // 可指定的人 是同步读规则和参与状态的快名单；本人关了接收这类只有 指定问题 认，逐个过一遍，不让人选了才被拒
   const 过 = (await Promise.all(可的.map(async (id) => ((await 指定问题(org, id)) ? null : id)))).filter((x): x is string => !!x);
-  const 人们 = await prisma.user.findMany({ where: { id: { in: [...过, ...灰的] }, active: true }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, email: true } });
+  const 人们 = await 分段查([...过, ...灰的], (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, name: true, email: true } }));
   const 话们 = await 暂停置灰话们除(me.id);
   const 选项 = 成员选项(带暂停(人们, Object.fromEntries(灰的.map((id) => [id, 话们[id] ?? "暂停接收"]))));
   return {
