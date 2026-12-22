@@ -124,6 +124,17 @@ it("客户表单 · 销售负责人：市场成员负责人还是自己时也能
   } finally { await page.close(); }
 });
 
+it("建档向导 · 刚打开、号码还没填：业务线预填成内贸，客户负责人就只列内贸的人", async () => {
+  const page = await 开({ __看: "向导", __项目: "关", ...市场锁, __市场: true, __本人线: "内贸" });
+  try {
+    await 选(page, 标("项目分配方式"), "指定分配");
+    await 标("客户负责人")(page).waitFor();
+    await page.waitForTimeout(200); // 名单晚到，等它到
+    const 名 = await 列(page, 标("客户负责人"));
+    expect(名).toContain("内贸甲");
+    expect(名).not.toContain("外贸乙");
+  } finally { await page.close(); }
+});
 it("建档向导 · 按号码预填成外贸、选了外贸负责人：回头改号码，没输完整时不清；补成大陆号、线真变了才清", async () => {
   const page = await 开({ __看: "向导", __项目: "关", ...市场锁, __市场: true, __本人线: "内贸" });
   const 号 = page.getByRole("dialog").getByLabel("号码", { exact: true }), 人 = 标("客户负责人")(page).locator("xpath=ancestor::*[contains(@class,'ant-select')][1]");
