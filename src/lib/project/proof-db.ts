@@ -41,6 +41,7 @@ import { 凭证不收说明, 发票作废原因选项, 退回原因选项 } from
 import { 开票分母含算法 } from "./fee-algo";
 import { 费用口径of } from "./invoiced-state";
 import { 开票超可开票话 } from "./settle-view";
+import { 钱同, 旧金额过期, 判改金额 } from "./invoice-change";
 import {
   规整发票, 已开票合计of, 超可开票, 回款已确认, 能传凭证口径, 确认后能改发票, 撤销原因上限,
   规整原因, 其他原因前缀, 外币没汇率不能确认话, 凭证关着话, 不能看凭证话, 不能传凭证话, 只有财务传凭证话, 不能写发票话, 不能确认回款话, 不能撤销回款确认话, 撤销要原因话, 原因太长话, 作废要原因话, 发票已作废话,
@@ -199,7 +200,6 @@ function 按订单清单(们: 号行[]): 已录项[] {
   }
   return [...m.values()];
 }
-const 钱同 = (a: number | null, b: number | null) => a === b || (a != null && b != null && Math.abs(a - b) < 0.005);
 /** 提交的声明（填了的那几格）和首张的声明不一致 = true；没填的格当「跟首张走」，不算不一致 */
 const 声明不一致 = (好: { orderCount: number | null; invoiceTotal: number | null }, 首: { orderCount: number | null; invoiceTotal: number | null }) =>
   (好.orderCount != null && 好.orderCount !== 首.orderCount) || (好.invoiceTotal != null && !钱同(好.invoiceTotal, 首.invoiceTotal));
@@ -261,7 +261,7 @@ export async function 建发票(me: 凭证操作人, projectId: string, x: unkno
   })).catch((e) => { if (撞同号(e)) return 拒(同号先到话); throw e; });
 }
 
-/** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId */
+/** 改一张发票（金额 / 币种 / 开票日）。签名同 建发票，第二个参数换成 invoiceId；金额或币种变了要带 amountReason（T-0751），prevAmount / prevCurrency = 打开表单时看到的旧金额 */
 export async function 改发票(me: 凭证操作人, invoiceId: string, x: unknown): Promise<发票写结果> {
   const h = await 头("EntProjectInvoice");
   if ("ok" in h) return h;
@@ -274,6 +274,8 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
     if (i.voidedAt) return 拒(发票已作废话);
     // 结算确认之后发票只能「作废 + 新增」，不能直接改；系统管理员也一样（E-1296 / E-1297）
     if (p.settleStatus === "已确认") return 拒(确认后不能改话);
+    const 过期 = 旧金额过期(i, x);
+    if (过期) return 拒(过期);
     const 好 = 规整发票(x, p.contractCurrency || p.currency, 口径.发票录金额);
     if ("error" in 好) return 拒(好.error);
     const 他们 = await 查号(tx, 好.invoiceNo, i.id);
@@ -298,8 +300,10 @@ export async function 改发票(me: 凭证操作人, invoiceId: string, x: unkno
       if ("error" in 号) return 拒(号.error, 号.需核对, 号.核对指纹);
       号列 = 号;
     }
+    const 改额 = 判改金额(i, 好, x, 口径.发票录金额);
+    if (改额.error !== undefined) return 拒(改额.error);
     await tx.entProjectInvoice.update({ where: { id: i.id }, data: { amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate, invoiceNo: 好.invoiceNo, ...号列 } });
-    await 记日志(tx, me, "invoice-update", p, "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null } });
+    await 记日志(tx, me, "invoice-update", p, 改额.摘要 ?? "改了一张发票", { 发票: i.id, 改前: { 号码: i.invoiceNo, amount: i.amount, currency: i.currency, invoiceDate: i.invoiceDate?.toISOString() ?? null }, 改后: { 号码: 好.invoiceNo, amount: 好.amount, currency: 好.currency, invoiceDate: 好.invoiceDate?.toISOString() ?? null }, ...(改额.原因 ? { 原因: 改额.原因 } : {}) });
     const 项 = (await 改写合同列([p], tx))[0];
     const 合 = await 发票合计们(tx, 项);
     return { ok: true as const, id: i.id, projectId: p.id, 合计: 合, ...(await 超开提醒(tx, 项, 合)) };

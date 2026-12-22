@@ -68,7 +68,7 @@
   "src/lib/project/db.ts": 2495,
   "src/lib/project/list.ts": 1314,
   "src/lib/project/org-rules.ts": 622,
-  "src/lib/project/proof-db.ts": 657,
+  "src/lib/project/proof-db.ts": 661,
   "src/lib/research/run.ts": 919,
   "src/lib/review/metrics.ts": 859,
   "src/lib/search-keyword.ts": 688,

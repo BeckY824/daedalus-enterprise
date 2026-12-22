@@ -20,9 +20,8 @@
  * 第二种和 antd 的 modal.confirm 一样顺手，但框是我们自己画的。
  */
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Button, Checkbox, Input, Modal } from "antd";
-import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
-import { hasVisibleText } from "@/lib/form-validation";
+import { Button, Checkbox, Modal } from "antd";
+import ReasonChips, { 原因成句, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
@@ -50,10 +49,7 @@ export type 后果框参数 = {
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
-  原因?: { 选项: readonly string[]; 叫?: string; /** 打开时已选好的那一项（预填，点别的或「其他」可改，E-599 二驳回理由） */ 默认选?: string;
-    /** 末尾那项不叫「其他」时指明（发票作废 / 凭证退回叫「其他原因」，前缀「其他原因：」，最多 50 字）；不写 = 字典的「其他」 */
-    其他?: { 项: string; 前缀: string; 上限: number };
-  };
+  原因?: 原因设定;
   /**
    * 选中「当原因是」那一项时，原因框下出现「上传客户终止凭证」（E-637）；传好的凭证 id 作为 做 的第二个参数。
    * 查询 = 「customerId=…」（公海）或「projectId=…」（项目），给 POST /api/invalid-proof。没给 = 不出现
@@ -92,7 +88,6 @@ export default function ConsequenceDialog({
   const [传的, set传的] = useState<已传凭证 | null>(null);
   const [忙, set忙] = useState(false);
   const [错, set错] = useState("");
-  const 写框 = useRef<HTMLInputElement>(null);
 
   // 每次打开都从头来：上一次选的原因、勾、错误不带过来。渲染时比上一次的 open，不用 effect
   const [上次开, set上次开] = useState(open);
@@ -108,10 +103,8 @@ export default function ConsequenceDialog({
     }
   }
 
-  const 其项 = 原因?.其他?.项 ?? 其他项;
-  const 其上限 = 原因?.其他?.上限 ?? 其他补充上限;
-  const 原因值 = 原因 ? (原因.其他 ? (选 === 其项 ? (hasVisibleText(写) ? `${原因.其他.前缀}${写.trim()}` : 其项) : 选) : 合其他(选, 写)) : undefined;
-  const 原因齐 = !原因 || (!!选 && (选 !== 其项 || hasVisibleText(写)));
+  const 原因值 = 原因 ? 原因成句(原因, 选, 写) : undefined;
+  const 原因齐 = !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
 
@@ -176,46 +169,20 @@ export default function ConsequenceDialog({
       </ul>
       {补充 && <div className="csq-more">{补充}</div>}
       {原因 && (
-        <div className="csq-why" role="radiogroup" aria-label={原因.叫 ?? "原因"} aria-required>
-          <div className="csq-why-h">{原因.叫 ?? "原因"}</div>
-          <div className="csq-chips">
-            {原因.选项.map((o) => (
-              <button
-                key={o}
-                type="button"
-                role="radio"
-                aria-checked={选 === o}
-                className="csq-chip"
-                disabled={忙}
-                onClick={() => {
-                  // 换了别的原因：传好的凭证用不上，丢掉
-                  if (传的 && o !== 凭证?.当原因是) { 丢弃凭证(传的); set传的(null); }
-                  set选(o);
-                  set错("");
-                  if (o === 其项) requestAnimationFrame(() => 写框.current?.focus());
-                }}
-              >
-                {o}
-              </button>
-            ))}
-          </div>
-          {选 === 其项 && (
-            <Input
-              ref={(r) => {
-                写框.current = r?.input ?? null;
-              }}
-              className="csq-other"
-              maxLength={其上限}
-              showCount
-              disabled={忙}
-              placeholder="具体是什么（必填）"
-              aria-label={`${原因.叫 ?? "原因"}：其他的具体内容`}
-              value={写}
-              onChange={(e) => set写(e.target.value)}
-              onPressEnter={() => void 确认()}
-            />
-          )}
-        </div>
+        <ReasonChips
+          原因={原因}
+          选={选}
+          写={写}
+          disabled={忙}
+          on选={(o) => {
+            // 换了别的原因：传好的凭证用不上，丢掉
+            if (传的 && o !== 凭证?.当原因是) { 丢弃凭证(传的); set传的(null); }
+            set选(o);
+            set错("");
+          }}
+          on写={set写}
+          on回车={() => void 确认()}
+        />
       )}
       {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
       {须知 && (

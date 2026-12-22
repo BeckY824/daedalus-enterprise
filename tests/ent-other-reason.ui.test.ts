@@ -137,3 +137,55 @@ it("退回的原因选别的：不出输入格，原样提交", async () => {
     expect((await 调用(page)).find((c) => c[0] === "退回")).toEqual(["退回", "b", "凭证看不清"]);
   } finally { await page.close(); }
 });
+
+it.each([1280, 390])("改发票金额 %ipx：金额变了同一个表单里出原因、没选不能存、改回去就收起；提交带原因和看到的旧金额；不弹框、不横滚（T-0751）", async (w) => {
+  const { page, errors } = await open(w, "inv", { 数据: 发票卡() });
+  try {
+    await page.getByTestId("invoice-edit").first().click();
+    const 表 = page.getByTestId("invoice-form");
+    const 存键 = 表.getByRole("button", { name: /^保\s*存$/ });
+    const 原因块 = 表.getByRole("radiogroup", { name: "改金额的原因" });
+    expect(await 原因块.count()).toBe(0);
+    await 表.getByLabel("发票号码").fill("NEW-1");
+    expect(await 原因块.count()).toBe(0);
+    expect(await 存键.isDisabled()).toBe(false);
+    await 表.getByLabel("发票金额").fill("500");
+    await 原因块.waitFor();
+    expect(await 存键.isDisabled()).toBe(true);
+    expect(await page.getByTestId("invoice-missing").innerText()).toContain("改金额的原因");
+    expect(await page.locator(".ant-modal").count()).toBe(0);
+    await 表.getByLabel("发票金额").fill("400");
+    await 原因块.waitFor({ state: "detached" });
+    expect(await 存键.isDisabled()).toBe(false);
+    await 表.getByLabel("发票金额").fill("500");
+    await 原因块.getByRole("radio", { name: "其他原因" }).click();
+    const 格 = 表.getByLabel("改金额的原因：其他的具体内容");
+    await 格.fill("   ");
+    expect(await 存键.isDisabled()).toBe(true);
+    await 格.fill("字".repeat(60));
+    expect((await 格.inputValue()).length).toBe(50);
+    await 格.fill(" 客户少付 ");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    if (w === 390) expect((await 原因块.getByRole("radio").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await 截(page, `edit-${w}.png`);
+    await 存键.click();
+    await page.waitForFunction(() => ((window as unknown as W).__calls ?? []).some((c) => c[0] === "改"));
+    const 调 = await page.evaluate(() => ((window as unknown as W).__calls ?? []).find((c) => c[0] === "改"));
+    expect(调![2]).toMatchObject({ amount: 500, currency: "CNY", invoiceNo: "NEW-1", amountReason: "其他原因：客户少付", prevAmount: 400, prevCurrency: "CNY" });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("发票卡 %ipx：露最近一次改金额的原因、谁、从多少到多少；没改过的不出；长原因不横滚（T-0751）", async (w) => {
+  const 数据 = 发票卡({ 加: [票("i2", { 改金额: { 人: "测试财务乙", 原因: 长话, 前: { amount: 400, currency: "CNY" }, 后: { amount: 123456789.12, currency: "USD" } } })] });
+  const { page } = await open(w, "inv", { 数据 });
+  try {
+    const 行 = page.getByTestId("invoice-change-why");
+    await 行.first().waitFor();
+    expect(await 行.count()).toBe(1);
+    const 字 = await 行.innerText();
+    for (const x of ["改金额原因", 长话, "测试财务乙", "400", "123,456,789.12"]) expect(字).toContain(x);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await 截(page, `why-${w}.png`);
+  } finally { await page.close(); }
+});

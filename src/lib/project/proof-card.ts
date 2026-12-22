@@ -10,6 +10,8 @@ export const 原因其他设定 = { 项: 其他原因项, 前缀: 其他原因�
 
 export const 发票卡落点 = "project-invoices-fold";
 export const 发票作废原因选项 = ["开错了", "客户退票", "重新开具", "金额调整", 其他原因项] as const;
+/** 改发票金额的原因（T-0751，E-1492）：写法和作废原因一致 */
+export const 发票改金额原因选项 = ["金额录错了", "币种选错了", "和发票票面对不上", 其他原因项] as const;
 export const 撤销确认原因选项 = ["金额录错了", "到账日期不对", "重复确认", "凭证有误"] as const;
 /** 凭证只收图片和 PDF（界面 accept 和服务端同一份） */
 export const 退回原因选项 = ["凭证看不清", "金额对不上", "不是这笔回款的凭证", "文件有误", 其他原因项] as const;
@@ -32,10 +34,14 @@ export const 按扩展认 = (名: string): string => {
   return e === "pdf" ? "application/pdf" : e === "png" ? "image/png" : e === "gif" ? "image/gif" : e === "webp" ? "image/webp" : e === "bmp" ? "image/bmp" : e === "jpg" || e === "jpeg" ? "image/jpeg" : "";
 };
 
+/** 最近一次改金额：谁、从多少改到多少、原因（读操作记录，见 invoice-change.ts） */
+export type 改金额记 = { 人: string; 原因: string; 前: { amount: number | null; currency: string }; 后: { amount: number | null; currency: string } };
 export type 发票卡条 = {
   id: string; amount: number | null; currency: string; invoiceDate: string | null; 登记人: string | null; 附件数: number;
   已作废: boolean; 作废人: string | null; 作废原因: string | null; 作废时刻: string | null;
   发票号码: string | null; 含订单数: number | null; 整张票金额: number | null;
+  /** 没改过金额 = 没有 */
+  改金额?: 改金额记 | null;
 };
 export type 发票卡数据 = {
   projectId: string;

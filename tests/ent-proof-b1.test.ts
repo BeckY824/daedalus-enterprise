@@ -233,7 +233,7 @@ describe("三、发票", () => {
     await 以(财务, () => 建发票({ ...财务 }, 项目id, { amount: 9, currency: "USD", invoiceDate: 某日, invoiceNo: "B2" }));
     const l = await 以(财务, () => 列发票(财务, 项目id));
     expect(l).toMatchObject({ ok: true, 合计: { 数: 1000, 币种: "CNY", 多币种: true } });
-    expect(await 以(财务, () => 改发票({ ...财务 }, a.id, { ...票, amount: 1500.5 }))).toMatchObject({ ok: true, 合计: { 数: 1500.5 } });
+    expect(await 以(财务, () => 改发票({ ...财务 }, a.id, { ...票, amount: 1500.5, amountReason: "金额录错了" }))).toMatchObject({ ok: true, 合计: { 数: 1500.5 } });
     expect(await 以(销售, () => 改发票({ ...销售 }, a.id, { ...票, amount: 1 }))).toMatchObject({ ok: false });
     expect(await 以(财务, () => 改发票({ ...财务 }, "不存在", 票))).toMatchObject({ ok: false });
     expect(await 以(财务, () => 作废发票({ ...财务 }, "不存在", "开错了"))).toMatchObject({ ok: false });
