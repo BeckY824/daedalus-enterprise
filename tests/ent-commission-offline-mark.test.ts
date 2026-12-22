@@ -1,6 +1,7 @@
 /**
  * 存量打标脚本（scripts/ent-commission-offline-mark.ts，E-564）：空跑不写；写前备份、整批一个事务、逐行日志、只动「提成已线下结清」那一列；
  * 已标过 / 已固定提成的跳过；名单里有库里没有的 id 整批不写；撤销只清日志里写过且值还是当时的；坏参数退出码 2。
+ * 名单个数和能写的个数对不上就停（核过差额再带 --expect）；已删 / 仅记录用 / 公海跳过；已交付结清的要 --allow-settled 才打待判定；操作日志的依据和组成如实。
  * 库是临时目录里只建脚本用到的两张表的 SQLite，不碰测试库；数据都是编的。
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
@@ -34,7 +35,7 @@ beforeEach(() => {
   备份 = path.join(目录, `bak-${序}`);
   const db = new DatabaseSync(库);
   db.exec(`
-    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, result TEXT, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER);
+    CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, amount REAL NOT NULL DEFAULT 0, updatedAt INTEGER NOT NULL, result TEXT, commissionOfflineSettledAt INTEGER, commissionOfflineSettledById TEXT, commissionOfflinePendingAt INTEGER, deletedAt INTEGER, pooledAt INTEGER, source TEXT);
     CREATE TABLE EntCommission (projectId TEXT PRIMARY KEY, basePrice REAL, fixedAt INTEGER);
     CREATE TABLE AuditLog (id TEXT PRIMARY KEY, at INTEGER, userId TEXT, userName TEXT, action TEXT, entity TEXT, entityId TEXT, summary TEXT, detail TEXT);
     INSERT INTO Project (id, name, amount, updatedAt) VALUES ('p1','甲',100,111),('p2','乙',200,222),('p3','丙',300,333),('p4','丁',400,444),('p5','戊',500,555);
@@ -53,7 +54,12 @@ const 全 = () => { const d = 只读(库); const r = d.prepare("SELECT * FROM Pr
 const 标的 = () => 全().filter((r) => r.commissionOfflineSettledAt != null).map((r) => r.id);
 const 写名单 = (ids: string[]) => writeFileSync(名单, `# 注释\n${ids.join("\n")}\n\n`);
 const 日志行 = () => readFileSync(日志, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
-const 写 = (ids: string[]) => { 写名单(ids); return 跑(["--ids", 名单, "--write", "--log", 日志, "--backup-dir", 备份], { CONFIRM: "yes" }); };
+/** 预计 = 核过差额后要写的个数（--expect）；不给 = 名单个数必须等于能写的个数 */
+const 写 = (ids: string[], 预计?: number, 另: string[] = []) => {
+  写名单(ids);
+  return 跑(["--ids", 名单, "--write", "--log", 日志, "--backup-dir", 备份, ...(预计 == null ? [] : ["--expect", String(预计)]), ...另], { CONFIRM: "yes" });
+};
+const 审计 = () => { const d = 只读(库); const r = d.prepare("SELECT summary, detail FROM AuditLog ORDER BY rowid").all() as { summary: string; detail: string }[]; d.close(); return r.map((x) => ({ summary: x.summary, ...(JSON.parse(x.detail) as Record<string, string>) })); };
 
 describe("命令行守门", () => {
   it("缺模式 / 缺名单 / 写不带 CONFIRM / 不认识的参数 / 同时给两个模式：退出码 2，库不变", () => {
@@ -86,7 +92,7 @@ describe("空跑和写", () => {
 
   it("写：只标将标的（别的列一格不变）、已标过的时刻不动、已固定的不标；先备份；逐行日志；重复 id 只算一次", () => {
     const 前 = 全();
-    const r = 写(["p1", "p2", "p3", "p4", "p1"]);
+    const r = 写(["p1", "p2", "p3", "p4", "p1"], 2);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(标的()).toEqual(["p1", "p2", "p3"]);
     const 后 = 全();
@@ -154,7 +160,7 @@ describe("撤销", () => {
 
 describe("--mode pending（E-566 待判定）", () => {
   const 待的 = () => 全().filter((r) => r.commissionOfflinePendingAt != null).map((r) => r.id);
-  const 写待 = (ids: string[]) => { 写名单(ids); return 跑(["--ids", 名单, "--write", "--mode", "pending", "--log", 日志, "--backup-dir", 备份], { CONFIRM: "yes" }); };
+  const 写待 = (ids: string[], 预计?: number) => 写(ids, 预计, ["--mode", "pending"]);
 
   it("不认识的模式 / 撤销带模式：退出码 2", () => {
     写名单(["p1"]);
@@ -172,7 +178,7 @@ describe("--mode pending（E-566 待判定）", () => {
   });
 
   it("写：只写待判定那一列，线下结清那列不动；日志记列；撤销只清待判定", () => {
-    const r = 写待(["p1", "p2", "p3", "p4"]);
+    const r = 写待(["p1", "p2", "p3", "p4"], 2);
     expect(r.status, r.stdout + r.stderr).toBe(0);
     expect(待的()).toEqual(["p1", "p2", "p5"]);
     expect(标的()).toEqual(["p3"]);
@@ -184,7 +190,7 @@ describe("--mode pending（E-566 待判定）", () => {
   });
 
   it("线下结清模式遇到已待判定的：跳过", () => {
-    expect(写(["p5"]).status).toBe(0);
+    expect(写(["p5"], 0).status).toBe(0);
     expect(标的()).toEqual(["p3"]);
     expect(日志行().find((x) => x.操作 === "skip")).toMatchObject({ id: "p5", 原因: "已有另一种标记" });
   });
@@ -200,7 +206,7 @@ describe("--mode pending（E-566 待判定）", () => {
     expect(r.stdout).toMatch(/已交付结清（不打待判定）：p6、p8/);
     expect(r.stdout).toMatch(/已有其他结局（丢单 \/ 流失等，不打待判定）：p7/);
     expect(全()).toEqual(前);
-    const w = 写待(["p1", "p6", "p7", "p8", "p9"]);
+    const w = 写待(["p1", "p6", "p7", "p8", "p9"], 2);
     expect(w.status, w.stdout + w.stderr).toBe(0);
     expect(待的()).toEqual(["p1", "p5", "p9"]);
     expect(日志行().filter((x) => x.操作 === "skip").map((x) => [x.id, x.原因])).toEqual(expect.arrayContaining([["p6", "已结清"], ["p8", "已结清"], ["p7", "已有结局"]]));
@@ -221,4 +227,116 @@ describe("--mode pending（E-566 待判定）", () => {
     expect(标的()).toEqual(["p3"]);
   });
 
+});
+
+describe("对账：名单个数 = 能写的个数，不一致就停", () => {
+  it("有要跳过的、没带 --expect：停、退出码 1、不写不备份；--expect 和能写的个数不等也停", () => {
+    const 前 = 全();
+    const r = 写(["p1", "p2", "p3"]);
+    expect(r.status, r.stdout).toBe(1);
+    expect(r.stdout).toContain("名单 3 个，能写 2 个，对不上");
+    expect(写(["p1", "p2", "p3"], 3).status).toBe(1);
+    expect(写(["p1", "p2"], 1).status).toBe(1);
+    expect(全()).toEqual(前);
+    expect(审计()).toEqual([]);
+    expect(existsSync(备份)).toBe(false);
+  });
+
+  it("--expect 不是非负整数、和 --undo 一起带：退出码 2", () => {
+    写名单(["p1"]);
+    for (const v of ["x", "-1", "1.5"]) expect(跑(["--ids", 名单, "--write", "--expect", v], { CONFIRM: "yes" }).status).toBe(2);
+    expect(跑(["--undo", 日志, "--expect", "1"], { CONFIRM: "yes" }).status).toBe(2);
+  });
+});
+
+describe("--allow-settled：已交付结清的打待判定（四态：只数 / 写入 / 重复写 / 撤回）", () => {
+  const 依据 = "E-9001 第 2 条、E-9001 第 3 条";
+  const 参 = ["--mode", "pending", "--allow-settled", "--basis", 依据];
+  const 名 = ["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "d1", "o1", "n1", "n2"];
+  const 待的 = () => 全().filter((r) => r.commissionOfflinePendingAt != null).map((r) => r.id);
+  beforeEach(() => {
+    const d = new DatabaseSync(库);
+    // n1 = 仅记录用、已进订单并结清（阶段不在潜客培育了也认来源）；n2 = 仅记录用、在推；q1 = 已结清但不在名单里
+    d.exec(`INSERT INTO Project (id, name, updatedAt, result, deletedAt, pooledAt, source) VALUES
+      ('d1','癸',1,'交付结清',5,NULL,NULL),('o1','子',2,'交付结清',NULL,6,NULL),('n1','丑',3,'交付结清',NULL,NULL,'record-only'),('n2','寅',4,NULL,NULL,NULL,'record-only'),('q1','卯',5,'交付结清',NULL,NULL,NULL)`);
+    d.close();
+  });
+
+  it("只数：每类单独计数，什么都不写", () => {
+    写名单(名);
+    const 前 = 全();
+    const r = 跑(["--ids", 名单, "--dry-run", "--log", 日志, ...参]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    for (const 句 of ["名单 12 个", "将标 4", "已标过 1", "已固定提成跳过 1", "已有另一种标记跳过 1", "已有其他结局跳过 1", "已删跳过 1", "在公海跳过 1", "仅记录用跳过 2", "在推 2 个、已交付结清 2 个", "--expect 4"]) expect(r.stdout).toContain(句);
+    expect(r.stdout).not.toContain("已交付结清跳过");
+    expect(全()).toEqual(前);
+    expect(审计()).toEqual([]);
+  });
+
+  it("写入 → 重复写 → 撤回：只动名单里能写的，重复写一格不变，撤回跳过被人改过的行", () => {
+    const 前 = 全();
+    const r = 写(名, 4, 参);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(待的()).toEqual(["p1", "p2", "p5", "p6", "p8"]);
+    const 写后 = 全();
+    const 原日志 = 日志;
+    // 重复写：不带 --expect 对不上就停；按 0 个写也一格不动、不添操作日志
+    日志 = `${原日志}.again`;
+    const 再 = 写(名, undefined, 参);
+    expect(再.status).toBe(1);
+    expect(再.stdout).toContain("能写 0 个，对不上");
+    expect(写(名, 0, 参).status).toBe(0);
+    expect(全()).toEqual(写后);
+    expect(审计()).toHaveLength(1);
+    // 销售管理把 p6 判成线下已结清、p8 判成系统算之后再撤
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET commissionOfflinePendingAt = NULL, commissionOfflineSettledAt = 4321 WHERE id = 'p6'; UPDATE Project SET commissionOfflinePendingAt = NULL WHERE id = 'p8'");
+    d.close();
+    const u = 跑(["--undo", 原日志, "--log", `${原日志}.undo`, "--backup-dir", 备份], { CONFIRM: "yes" });
+    expect(u.status, u.stdout + u.stderr).toBe(0);
+    expect(u.stdout).toContain("清掉 2 个，跳过 2 个");
+    expect(全()).toEqual(前.map((x) => (x.id === "p6" ? { ...x, commissionOfflineSettledAt: 4321 } : x)));
+    const 撤 = 审计()[1];
+    expect(撤.summary).toContain("撤销 2 个项目");
+    expect(撤.依据指令).toContain(依据);
+  });
+
+  it("要显式带依据、只配 pending 用：缺 --basis / 配 offline / 配 --undo 退出码 2", () => {
+    写名单(["p6"]);
+    expect(跑(["--ids", 名单, "--dry-run", "--mode", "pending", "--allow-settled"]).status).toBe(2);
+    expect(跑(["--ids", 名单, "--dry-run", "--allow-settled", "--basis", 依据]).status).toBe(2);
+    expect(跑(["--undo", 日志, "--allow-settled"], { CONFIRM: "yes" }).status).toBe(2);
+    expect(跑(["--ids", 名单, "--dry-run", "--basis", "随便写"]).status).toBe(2);
+  });
+});
+
+describe("操作日志：依据和组成如实", () => {
+  it("线下结清：写明交付结清 / 异常状态各几个，不再说成都是异常状态", () => {
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET result = '异常状态' WHERE id = 'p2'");
+    d.close();
+    expect(写(["p2", "p6", "p8"]).status).toBe(0);
+    const [a] = 审计();
+    expect(a.依据指令).toBe("E-566 第 1 条、E-568 第 1 条：给 3 个项目打「提成已线下结清」标记（已交付结清 2 个、异常状态 1 个）");
+    expect(a.summary).toContain("E-566 第 1 条、E-568 第 1 条");
+  });
+
+  it("待判定：在推的写在推；含已结清的写两类各几个和传入的依据", () => {
+    expect(写(["p1", "p9"], undefined, ["--mode", "pending"]).status).toBe(0);
+    expect(审计()[0].依据指令).toBe("E-566 第 1 条：给 2 个项目打「提成待判定」标记（在推 2 个）");
+    expect(写(["p2", "p6"], undefined, ["--mode", "pending", "--allow-settled", "--basis", "E-9001 第 2 条"]).status).toBe(0);
+    expect(审计()[1].依据指令).toBe("E-9001 第 2 条：给 2 个项目打「提成待判定」标记（在推 1 个、已交付结清 1 个）");
+  });
+
+  it("线下结清遇到仅记录用 / 已删的也跳过；在公海的照标但报数", () => {
+    const d = new DatabaseSync(库);
+    d.exec("UPDATE Project SET source = 'record-only' WHERE id = 'p6'; UPDATE Project SET deletedAt = 9 WHERE id = 'p8'; UPDATE Project SET pooledAt = 9 WHERE id = 'p1'");
+    d.close();
+    const r = 写(["p1", "p6", "p8"], 1);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("仅记录用跳过 1");
+    expect(r.stdout).toContain("已删跳过 1");
+    expect(r.stdout).toContain("将标的里有 1 个在公海");
+    expect(标的()).toEqual(["p1", "p3"]);
+  });
 });
