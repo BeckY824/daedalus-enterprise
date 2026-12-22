@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "inv13", setup(b) {
   stub(/^next\/link$/, "export default function L({href,prefetch,...p}){return <a href={href} {...p}/>}");
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(){},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 勾开票列表=async()=>({ok:true,变了:true}),改开票金额=async()=>({ok:true,变了:true});");
+  stub(/^\.\/actions$/, "export const 导出核对表Action=async()=>({ok:false,error:''});export const 勾开票列表=async()=>({ok:true,变了:true}),改开票金额=async()=>({ok:true,变了:true});");
   b.onLoad({ filter: /.*/, namespace: "stub" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {

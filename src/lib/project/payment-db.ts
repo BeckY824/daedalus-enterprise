@@ -4,6 +4,8 @@
  * 记了一笔、传了合同附件，项目配了节点必填（「回款」「合同附件」）就按必填推一次。
  * 这里不管登录、不管开关，界面的写在 app/(app)/projects/payment-actions.ts
  */
+import type { EntProjectPayment } from "@/generated/prisma";
+import { 分段查 } from "../sql-chunk";
 import { prisma } from "../prisma";
 import { 查完再写 } from "../check-then-write";
 import { parseDateInput } from "../date-input";
@@ -53,14 +55,26 @@ export function 当前回款(们: { currency: string; amount: number }[]): 币�
 }
 
 export async function 列回款(projectId: string): Promise<回款[]> {
-  const 们 = await prisma.entProjectPayment.findMany({ where: { projectId }, orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }] });
+  return (await prisma.entProjectPayment.findMany({ where: { projectId }, orderBy: 回款序 })).map(回款转of());
+}
+
+/** 一批项目的回款（核对表导出用）：和 列回款 同一个排序、同一个转法；不判身份，调用方先判 */
+export async function 列回款们(projectIds: readonly string[]): Promise<Map<string, 回款[]>> {
+  const 转 = 回款转of();
+  const 出 = new Map<string, 回款[]>();
+  for (const r of await 分段查(projectIds, (段) => prisma.entProjectPayment.findMany({ where: { projectId: { in: 段 } }, orderBy: 回款序 }))) (出.get(r.projectId) ?? 出.set(r.projectId, []).get(r.projectId)!).push(转(r));
+  return 出;
+}
+
+const 回款序 = [{ paidAt: "asc" as const }, { createdAt: "asc" as const }];
+function 回款转of() {
   const 开 = 结算开着();
   const 汇率开 = 回款汇率开着();
-  return 们.map((r) => ({
+  return (r: EntProjectPayment): 回款 => ({
     id: r.id, paidAt: r.paidAt.toISOString(), currency: r.currency, amount: r.amount, userId: r.userId, createdAt: r.createdAt.toISOString(),
     ...(汇率开 ? { fxRate: r.fxRate, fxRateDay: r.fxRateDay, fxSource: r.fxSource, fxManual: r.fxManual, fxManualReason: r.fxManualReason } : {}),
     ...(开 ? { confirmedById: r.confirmedById, confirmedAt: r.confirmedAt?.toISOString() ?? null } : {}),
-  }));
+  });
 }
 
 const 不在 = { ok: false as const, error: "这个项目已经不在了，刷新看看" };

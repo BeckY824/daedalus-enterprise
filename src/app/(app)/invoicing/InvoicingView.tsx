@@ -19,12 +19,13 @@ import { 手改原因上限 } from "@/lib/project/invoice-amount";
 import { 币种不同话 } from "@/lib/project/fee-formula";
 import { 已开票撤回天数 } from "@/lib/project/invoiced-words";
 import { 开票比字 } from "@/lib/project/settle-view";
-import { 勾开票列表, 改开票金额 } from "./actions";
+import { 出错原话 } from "@/lib/stale-deploy";
+import { 勾开票列表, 改开票金额, 导出核对表Action } from "./actions";
 
 type 条件 = { keyword: string; status: string; createdFrom: string; createdTo: string };
 
 /** 财务开票列表（E-593 一；E-628 金额改成可开票金额）：只摆 客户、项目 / 订单、可开票金额、开票状态 + 勾 / 取消已开票标记；行点不进详情（不给 行链接） */
-export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式 }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string }) {
+export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件, 有开票金额列 = false, 去勾选 = false, 费用显, 算式, 能导核对表 = false }: { 行: 开票行[]; 总数: number; 页: number; 每页: number; 能勾: boolean; 条件: 条件; 有开票金额列?: boolean; 去勾选?: boolean; 费用显?: { 居间费: boolean; 其他费用: boolean }; /** 服务端按设置写好的算式（财务管理开着才有；1217A-196），没有就按居间费 / 其他费用开关自己拼 */ 算式?: string; /** 「财务管理」开着才摆「导出核对表」（T-0575） */ 能导核对表?: boolean }) {
   // 去勾选（金额第二刀 D、F）：状态按已开票金额算、不给勾 / 取消；居间费 / 其他费用按开关摆（没传 = 都摆，和改前一样）
   const 居显 = 费用显?.居间费 ?? true;
   const 他显 = 费用显?.其他费用 ?? true;
@@ -64,6 +65,26 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       if (!res.ok) { message.error({ content: res.error, duration: 10 }); return; }
       router.refresh();
     } finally { set忙(null); }
+  };
+
+  const [导着, set导着] = useState(false);
+  const 导核对表 = async () => {
+    if (导着) return;
+    set导着(true);
+    try {
+      const r = await 导出核对表Action();
+      if (!r.ok) { message.error({ content: r.error, duration: 10 }); return; }
+      const { 写xlsx } = await import("@/lib/xlsx-write");
+      const url = URL.createObjectURL(new Blob([写xlsx(r.表们) as BlobPart], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = r.文件名;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+      message.success(`已导出全部 ${r.订单数.toLocaleString("en-US")} 笔订单（不按页面上的筛选）`);
+    } catch (e) {
+      message.error({ content: 出错原话(e, "导出没能完成，请重试"), duration: 10 });
+    } finally { set导着(false); }
   };
 
   const 列们: 列<开票行>[] = [
@@ -142,6 +163,7 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       <PageHead
         title="开票"
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
+        extra={能导核对表 ? <Button loading={导着} onClick={() => void 导核对表()}>导出核对表</Button> : undefined}
         titleAside={(
           <>
             <span className="inv-total">{总数.toLocaleString("en-US")} 笔订单</span>
