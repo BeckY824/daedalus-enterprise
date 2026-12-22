@@ -14,7 +14,6 @@ import { getBusiness } from "@/lib/business";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 看全部 } from "@/lib/team-scope";
 import { 存项目底价 as 存底价, 存提成分配 as 存分配, 改提成比例 as 改比例, 改按人提成比例 as 改按人, 更正实际提成 as 更正 } from "@/lib/project/commission-db";
-import { 存提成公式 as 存公式, type 公式提交 } from "@/lib/project/commission-formula-db";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
@@ -152,21 +151,6 @@ export async function 改按人提成比例(input: 按人提成提交) {
         summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} ${变了的项(x).map((项) => `${项[1]} ${单设话(x.前, 项)} → ${单设话(x.后, 项)}`).join("，")}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
         detail: { 改了: r.改了.map((x) => ({ userId: x.userId, 前: 只取(x.前, 变了的项(x), 带分档(x)), 后: 只取(x.后, 变了的项(x), 带分档(x)) })), ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
       });
-      revalidatePath("/settings");
-      revalidatePath("/projects", "layout");
-    }
-    return r.ok ? { ok: true as const, 变了: r.变了 } : r;
-  } catch (e) { return 不在了(e); }
-}
-
-/** 保存每人的提成公式并把他的结算口径换成「公式」（T-0699）：谁能配同按人比例；看到的版本、口径和库里不一致整批拒绝。操作记录在库那一层同一事务里写 */
-export async function 存提成公式(input: 公式提交) {
-  try {
-    const me = await requireUser();
-    if (!(await 开着())) return 没开;
-    if (!企业版()) return 不是企业版;
-    const r = await 存公式(me, input);
-    if (r.ok && r.变了) {
       revalidatePath("/settings");
       revalidatePath("/projects", "layout");
     }

@@ -24,7 +24,8 @@ import { 没固定原因, 提成公式动作 } from "@/lib/project/settle-words"
 import { 读项目提成, 读底价提示, 提醒补底价 } from "@/lib/project/commission-db";
 import { 读底价格 } from "@/lib/project/base-price-required";
 import { 存提成公式 as 存公式库 } from "@/lib/project/commission-formula-db";
-import { 存提成公式, 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
+import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
+import { 存提成公式 } from "@/app/(app)/projects/commission-formula-actions";
 import type { 公式 } from "@/lib/project/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
