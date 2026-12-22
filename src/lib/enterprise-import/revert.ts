@@ -113,6 +113,11 @@ async function 一致吗(tx: Tx, e: 实体, id: string, 现值: 值表, 期望: 
   const { assignWay: _略, ...其余 } = 期望;
   return 一致(现值, 其余);
 }
+/** T-0767：恢复时商机那行先把项目换回导入后的客户，挂着的跟进已经跟着过来——客户这一格正是要恢复成的样子，不算「撤回之后又改过」；别的格照比 */
+async function 已随项目过来(tx: Tx, 现值: 值表, 写过: 值表): Promise<boolean> {
+  if (!现值.projectId || !写过.customerId || 现值.customerId !== 写过.customerId) return false;
+  return (await tx.project.findUnique({ where: { id: String(现值.projectId) }, select: { customerId: true } }))?.customerId === 现值.customerId;
+}
 function 拣(v: 值表, 键: string[]): 值表 {
   return Object.fromEntries(键.filter((k) => k in v).map((k) => [k, v[k]]));
 }
@@ -418,6 +423,8 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity") {
       if (现值.customerId) 项目碰过.add(String(现值.customerId));
       if ("customerId" in 原 && 原.customerId) 项目碰过.add(String(原.customerId));
+      // 老批次改过项目的所属客户：沟通跟着项目回去（project-target.ts），两位的最近跟进都重算
+      if ("customerId" in 回) for (const c of [现值.customerId, 回.customerId]) if (c) 碰过.add(String(c));
       // 「改项目」把已有项目改进订单时记的「补底价」提醒：改回之后项目已不在订单阶段就一并删（仍在订单的留着）
       const 项 = await tx.project.findUnique({ where: { id: row.targetId }, select: { phase: true } });
       // 只删本批导入之后发出的：导入前就有的（项目当时不在订单、提醒还留着）不动
@@ -470,7 +477,8 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
-      if (!(await 一致吗(tx, e, t.targetId, 现值, 改回))) throw new 不动("撤回之后又改过");
+      const 随项目 = e === "followup" && (await 已随项目过来(tx, 现值, 解<值表>(row.written, {})));
+      if (!(await 一致吗(tx, e, t.targetId, 现值, 随项目 ? 拣(改回, 键.filter((k) => k !== "customerId")) : 改回))) throw new 不动("撤回之后又改过");
       const 写回 = 拣(解<值表>(row.written, {}), 键);
       // 同撤回那边：填过结算 / 已开票金额（含待确认）的项目，恢复导入也不许把阶段 / 状态带回（会让项目退出订单、退回确认和已固定的提成）；整条留下并写明
       if (e === "opportunity" && ("stage" in 写回 || "status" in 写回) && (await 是项目(tx, t.targetId))) {
@@ -488,6 +496,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
         const 写的 = 解<值表>(row.written, {}).customerId;
         if (现值.customerId) 项目碰过.add(String(现值.customerId));
         if (写的) 项目碰过.add(String(写的));
+        if (键.includes("customerId")) for (const c of [现值.customerId, 写的]) if (c) 碰过.add(String(c));
       }
       恢复了 = true;
     }
