@@ -66,7 +66,7 @@ import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 部门市场无市场角色, 部门市场无市场角色该转向 } from "@/lib/enterprise/market-view";
 import { 只读卡放行 } from "@/lib/enterprise/customer-readonly-card";
-import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view"; import { 别线自己的项目, 空所在地 } from "@/lib/enterprise/pool-line-own-project"; import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 有收回痕SQL } from "@/lib/enterprise/return-cooldown-db"; import { 我写的沟通, 本人传的附件, type 我写的一页 } from "@/lib/enterprise/pool-line-own-talk";
 import { 仅项目可见 } from "@/lib/enterprise/project-only-customers";
 import { dayjs, 带暂停 } from "@/lib/utils";
 import { 暂停置灰话们除, 手工退回放行们 } from "@/lib/enterprise/leave-manual-assign";
@@ -284,15 +284,15 @@ export const 认放回 = (reason: string | null): 放回方式 => (reason === �
  * 不取留痕（客户详情嵌入、右栏不摆「项目进程变更」卡，11-24 挪进「历史变更」弹窗）：那 200 条节点记录不取，
  * 换成一句 SQL 只数条数（删前清点）、取最近一条不是超时自动转的时刻（超时回收起点，同 是超时自动转痕 / 算回收起点的留痕）
  */
-async function 留痕概况(projectId: string): Promise<{ 条数: number; 回收起点留痕: Date | undefined }> {
+async function 留痕概况(projectId: string, meId: string): Promise<{ 条数: number; 回收起点留痕: Date | undefined; /** 这个项目、挂着的沟通记在的客户，没有从我手里收回过（T-0804） */ 没收回: boolean }> {
   const 原因 = `COALESCE(l."reason", '')`;
-  const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number; t: bigint | number | string | null }[]>(
-    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (${不算接手的字们.map(() => `instr(${原因}, ?) > 0`).join(" OR ")})) THEN l."at" END) AS t
+  const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number; t: bigint | number | string | null; h: unknown }[]>(
+    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (${不算接手的字们.map(() => `instr(${原因}, ?) > 0`).join(" OR ")})) THEN l."at" END) AS t, ${有收回痕SQL(`SELECT f."customerId" FROM "FollowUpProject" lk JOIN "FollowUp" f ON f.id = lk."followUpId" WHERE lk."projectId" = ?`, "SELECT ?")} AS h
      FROM "ProjectNodeLog" l WHERE l."projectId" = ?`,
-    系统.id, ...不算接手的字们, projectId,
+    系统.id, ...不算接手的字们, projectId, meId, projectId, meId, projectId,
   );
   const t = r?.t == null ? undefined : typeof r.t === "string" && !/^\d+$/.test(r.t) ? new Date(r.t) : new Date(Number(r.t));
-  return { 条数: Number(r?.n ?? 0), 回收起点留痕: t };
+  return { 条数: Number(r?.n ?? 0), 回收起点留痕: t, 没收回: Number(r?.h ?? 1) === 0 };
 }
 
 export async function 读项目详情(me: SessionUser, id: string, 选项?: { 不取留痕?: boolean }): Promise<项目详情载入> {
@@ -358,7 +358,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // 历史负责人（企业版才显示）：放回过公海的人。单独查，不受上面节点变更只取 200 行的限
     !企业版() ? [] : prisma.projectNodeLog.findMany({ where: { projectId: p.id, kind: "pool-release" }, orderBy: { at: "desc" }, select: { fromOwnerId: true, userId: true, reason: true } }),
     生效组织规则(),
-    不取留痕 ? 留痕概况(p.id) : null,
+    不取留痕 ? 留痕概况(p.id, me.id) : null,
   ]);
   // 1212A-70b 4：改负责人的候选只留和这个项目同线的人（服务端下发就滤；现负责人留着，不然下拉里显示成一串 id）；线说不清 / 暂不分配 = 不滤
   // 项目转让 / 换负责人下拉把暂停接收的人置灰写原因（T-0384）；现任负责人不灰；自己也灰（转给自己照样查暂停，project/db.ts，T-0384 审后改）
@@ -379,7 +379,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 隔级遮 = 企业 && 隔级才看得到(me, { ...p, 已加入 }, org); const 露沟通 = 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt, 隔级遮 }) && !别线客户;
   // 客户在别线公海（T-0766）：本人写的给正文（打码），别人写的只给条数和最近一次时间；露沟通 仍是 false，AI 卡入口不开
   const 别线给 = await 别线客户沟通(me, 别线客户 && 露沟通判({ 露, 创建只读, 企业, 在公海: 公海 }) ? p.followUps : []);
-  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : 别线给.本人;
+  const 可见沟通 = 露沟通 ? p.followUps : 隔级遮 && 露沟通判({ 露, 创建只读, 企业, 在公海: !!p.pooledAt }) && !别线客户 ? p.followUps.filter((f) => f.followUp.ownerId === me.id) : 别线给.本人; const 收正文 = 别线客户 ? null : await 沟通给看档(me, 可见沟通.map((f) => f.followUp), undefined, undefined, { 没收回: !!概况?.没收回 }); const 收 = (id: string) => 收起话(收正文?.get(id)); // 本人回避期内的收正文、附件，行照给（T-0804）
   // 公海里这个项目最后一次是谁放的：认 Project.poolPrevOwnerId（E-417 包 2；页头「X 放回的」仍认下面的放回留痕）
   const 上一任 = 公海 ? await 项目回避人含老数据(prisma, p) : null;
   // 历史负责人对公海里的这个项目没有任何权限（C-01）：看不到，总管理 / 管理员不算（回避豁免）
@@ -584,7 +584,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 给附件 = (c: string | null) => 企业 && 露 && !!c && (c === p.customerId || 看得到别的.has(c));
   // 只负责项目、看不到客户的人（T-0808）：附件接口只认自己记的那条上自己传的，别的点开 404，名字也不下发
   const 只给自己的 = new Set(企业 && 露 && !别线客户 && !看得到客户.has(p.customerId) ? 可见沟通.filter((f) => f.followUp.customerId === p.customerId).map((f) => f.followUp.id) : []);
-  const 带附件的 = new Set(可见沟通.filter((f) => 给附件(f.followUp.customerId) && (!只给自己的.has(f.followUp.id) || f.followUp.ownerId === me.id)).map((f) => f.followUp.id));
+  const 带附件的 = new Set(可见沟通.filter((f) => !收(f.followUp.id) && 给附件(f.followUp.customerId) && (!只给自己的.has(f.followUp.id) || f.followUp.ownerId === me.id)).map((f) => f.followUp.id));
   const 沟通附件: Map<string, 附件[]> = 别线客户 ? await 本人传的附件(me, [...带附件的]) : 带附件的.size ? await 沟通附件们(prisma, [...带附件的]) : new Map<string, 附件[]>();
   for (const [id, 们] of 沟通附件) if (只给自己的.has(id)) 沟通附件.set(id, 们.filter((a) => a.传的人 === me.id));
   // 沟通附件谁能删（P-删-11）：系统管理员任何时候、上传人本人 30 分钟内，负责人也不行；带到界面逐个附件决定出不出删除钮（服务端 api/attachments/access.ts 同一处再判）
@@ -702,10 +702,10 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
       .map((f) => {
         const 编 = 编号.get(f.followUp.id);
         // 记录人本人 30 分钟内能改（11-19）：还能往这个项目记沟通才给；原本就能改的（可改沟通）界面上照旧不看这个
-        const 本人可改 = 本人候选.has(f.followUp.id);
+        const 本人可改 = 本人候选.has(f.followUp.id) && !收(f.followUp.id);
         const 跟着改下一步 = 本人可改 && 能改 && 下一步跟着改of(me, f.followUp, { ownerId: p.ownerId, 最近一条id: 最近一条, 能管: 能改, 写过下一步: 最近写过下一步 }, 现在);
         return {
-          id: f.followUp.id, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: 公海文字打码(f.followUp.content, f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)), occurredAt: f.followUp.occurredAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
+          id: f.followUp.id, type: f.followUp.type, method: f.followUp.method, initiator: f.followUp.initiator, content: 收(f.followUp.id) ?? 公海文字打码(f.followUp.content, f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)), occurredAt: f.followUp.occurredAt.toISOString(), who: 叫(f.followUp.ownerId)!, node: f.node, 版本: f.followUp.updatedAt.toISOString(),
           ...(编 ? { code: 编.code, 提醒: 编.nextAt ? 时限标签(编.nextAt) : null } : {}),
           ...(企业 ? { ...(带附件的.has(f.followUp.id) ? { 附件: 附件名公海码(沟通附件.get(f.followUp.id) ?? [], f.followUp.customerId === p.customerId ? !!p.customer.pool : 别家公海.has(f.followUp.customerId)).map(给沟通附件删权) } : {}), 我记的: f.followUp.ownerId === me.id, 接手前: f.followUp.ownerId !== p.ownerId } : {}),
           ...(本人可改 ? { 本人可改到: 本人可改到(f.followUp.createdAt).toISOString() } : {}),

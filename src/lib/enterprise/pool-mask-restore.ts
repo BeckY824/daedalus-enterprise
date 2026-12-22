@@ -9,6 +9,8 @@ import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
+import { 冷却内容不显示 } from "./cooldown-talk-hide";
+import { 别线内容不显示 } from "./pool-line-view";
 import type { 卡点视图 } from "@/lib/project/blocker";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 
@@ -50,6 +52,8 @@ export async function 公海码换回(交回: string, 原: string | null | undef
 export async function 沟通公海码换回<T extends { content: string; title?: string | null; participants?: string | null }>(
   input: T, 原: { content: string; title: string; participants: string | null; customerId: string },
 ): Promise<{ ok: true; input: T } | { ok: false; error: string }> {
+  // 正文收起的行，框里是那句提示：存回去会盖掉原文（T-0804）
+  if (input.content === 冷却内容不显示 || input.content === 别线内容不显示) return { ok: false, error: "这条的内容没有显示出来，不能改" };
   const 出 = { ...input };
   for (const 格 of ["content", "title", "participants"] as const) {
     const v = input[格];

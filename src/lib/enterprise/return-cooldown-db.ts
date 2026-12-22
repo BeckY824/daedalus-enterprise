@@ -71,6 +71,14 @@ export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "
 }
 
 /**
+ * 粗筛用的 SQL 片段：这些客户、项目上有没有从某人手里收回的留痕（只问有没有，不看天数、撤销、导入；有才走上下两个函数细判）。
+ * 和 客户收回事件们 / 项目收回事件们 认同样的留痕，只多不少；并进页面本来就要发的那一句里，不另加查询。参数顺序：客户子句的、人、项目子句的、人
+ */
+export const 有收回痕SQL = (客户: string, 项目: string): string =>
+  `(EXISTS (SELECT 1 FROM "CustomerOwnerLog" o WHERE o."customerId" IN (${客户}) AND o."fromOwnerId" = ? AND o."kind" IN ('pool-release', 'overdue-assign'))` +
+  ` OR EXISTS (SELECT 1 FROM "ProjectNodeLog" n WHERE n."projectId" IN (${项目}) AND n."fromOwnerId" = ? AND n."kind" IN ('pool-release', 'transfer')))`;
+
+/**
  * 某人此刻还在 90 天回避期里的那几个（客户 / 项目 id）：看不看得到都用这一把尺——留痕认人，天数按北京自然日（pool-cooldown.ts，不读「冷却天数」设置）。
  * 复盘、X³ 收正文（cooldown-talk-hide.ts）和创建人可见名单（回避期中的创建客户）共用
  */
@@ -86,6 +94,19 @@ export async function 回避期中的创建客户(db: Pick<Prisma.TransactionCli
   if (!客户ids.length || !原负责人回避()) return new Set();
   const 事件们 = await 客户收回事件们(db, 客户ids, 人);
   return new Set(事件们.size ? 回避期中的(事件们, 人, await 读冷却设置(db), 现在) : []);
+}
+
+/**
+ * 这批项目里他本人还在回避期的那几个（E-978 第 5 条、E-857 二，T-0804）：市场成员自己建的不算（E-855 / E-857），现在又是他负责的不算。
+ * 沟通收正文（cooldown-talk-hide.ts）、客户页创建人项目摘要（project-zone.ts）共用
+ */
+export function 项目层回避(项目们: readonly { id: string; ownerId: string; creatorId: string; pooledAt: Date | null }[], 冷项目: ReadonlySet<string>, 人: string, 市场成员: boolean): Set<string> {
+  return new Set(项目们.filter((p) => 冷项目.has(p.id) && (p.pooledAt || p.ownerId !== 人) && !(市场成员 && p.creatorId === 人)).map((p) => p.id));
+}
+export async function 回避期中的项目(人: string, 项目们: Parameters<typeof 项目层回避>[0], 市场成员: boolean, 现在: Date = new Date()): Promise<Set<string>> {
+  if (!项目们.length || !原负责人回避()) return new Set();
+  const 事件们 = await 项目收回事件们(prisma, 项目们.map((p) => p.id));
+  return 事件们.size ? 项目层回避(项目们, new Set(回避期中的(事件们, 人, await 读冷却设置(), 现在)), 人, 市场成员) : new Set();
 }
 
 /** 创建人名单（visibility.ts 创建人客户编号）分两份：名单 = 能看的，冷却 = 本人还在回避期、不给看的（名单过上限退回按关联写的条件时要去掉它们） */
