@@ -410,6 +410,10 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 说明一行省略（title 悬停看全），按钮不被挤出视口（390 宽「线下结清」行 / 「待判定」行） */
 .pd-cm-row > .pd-cm-desc { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pd-cm-row > .ant-btn, .pd-cm-row > .pd-cm-pending-act { flex: none; }
+/* 溢价分档的各段明细（T-0698）：挂在预估 / 实际提成那一行下面，和值那一列对齐 */
+.pd-cm-tiers { margin: -4px 0 8px 76px; padding-left: 8px; border-left: 2px solid var(--border); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
+.pd-cm-tiers > div { display: flex; flex-wrap: wrap; column-gap: 12px; }
+.pd-cm-tier-k { color: var(--text-muted); }
 /* 待判定这句是「谁来判」的关键说明，不能只剩悬停：允许折行（线下结清那行仍是一行省略） */
 .pd-cm-pending > .pd-cm-desc { flex: 1 1 160px; overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 .pd-cm-row > .ant-space-compact > .ant-input-number { flex: 1 1 auto; min-width: 0; }

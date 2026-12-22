@@ -2,6 +2,7 @@
  * 操作日志里的结算底价，读取时遮（T-0696）：「隐藏结算底价」开着、看的人不该看底价时，凡是动作或文字里带底价的，数字换成「已隐藏」，其余照给；库里的日志不动，旧日志一样遮。
  *   - 谁不该看：同一个共用判断（commission-db.ts 底价对我隐藏们），按日志对应的项目判本人；对应不到项目的（设置、客户合并、彻底删了的项目）从严，只给财务、系统管理员
  *   - 遮的数：底价、溢价、底价比例、溢价比例、按算式填底价的算式；结算金额比例只给负责人本人（同提成卡）。提成合计不遮（提成卡也给合计）
+ *   - 「补上赢单日汇率，…提成已固定」去掉前半句（T-0698）：只有成交高于底价才等汇率，说了等于说出高于底价
  *   - 先按范围取好行、再在这里换字，不按底价筛行：有没有这一行、排第几都和底价多少无关
  *   - 不逐行查库：这一批涉及的项目一句、负责人一句、口径一句；开关关着、或这批没有带底价的行，一句不查、原样返回
  */
@@ -13,12 +14,13 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
 import { 一律看得到底价, 底价对我隐藏们 } from "./commission-db";
 import { 隐底价开着 } from "./settle-pick-switch";
+import { 补汇率固定头 } from "./settle-words";
 
 export const 已隐藏 = "已隐藏";
 type 遮 = { 底价: boolean; 结算比例: boolean };
 type 日志 = { entity: string; entityId: string | null; summary: string; detail: string | null };
 
-const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|提成键";
+const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|fixedPremiumTiers|提成键";
 const 比例词 = "结算金额比例|结算金额提成比例|fixedRateAmount";
 const 带底价 = new RegExp(`${底价词}|${比例词}`);
 // 全角数字也算：按算式填底价时明细照存原文，「=７５０００×1」换不掉就漏了
@@ -57,7 +59,7 @@ function 遮明细(s: string | null, 遮: 遮): string | null {
 export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
   const me = { ...看的人, role: 看的人.role ?? "" }; // 没有角色当什么都不是，照遮
   if (!隐底价开着() || 一律看得到底价(me, org)) return 行们;
-  const 带 = (r: 日志) => 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
+  const 带 = (r: 日志) => r.summary.startsWith(补汇率固定头) || 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
   const 项目of = (r: 日志) => (r.entity === "Project" || r.entity === "EntCommission" ? r.entityId : null);
   const 中 = 行们.filter(带);
   if (!中.length) return 行们;
@@ -69,6 +71,6 @@ export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组
     if (!带(r)) return r;
     const owner = 负责人.get(项目of(r) ?? "");
     const 遮: 遮 = { 底价: owner === undefined || (藏.get(owner) ?? true), 结算比例: owner !== me.id };
-    return 遮.底价 || 遮.结算比例 ? { ...r, summary: 遮底价文字(r.summary, 遮), detail: 遮明细(r.detail, 遮) } : r;
+    return 遮.底价 || 遮.结算比例 ? { ...r, summary: 遮底价文字(遮.底价 && r.summary.startsWith(补汇率固定头) ? r.summary.slice(补汇率固定头.length) : r.summary, 遮), detail: 遮明细(r.detail, 遮) } : r;
   });
 }

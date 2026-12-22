@@ -11,7 +11,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
  * 财务的「提成比例」栏（T-0697，Even E-1486 第 4 点 B）：两位财务进设置只有个人几栏，没有「项目模式」，这里单开一栏只放「提成比例 · 按人设置」那一张卡
  * （底价比例、溢价比例、结算金额比例、结算口径）。业务线三套（含灰字占位）、提成金额、分配、更正这里没有，也不下发。
  */
-export type 财务提成比例 = { 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean } };
+export type 财务提成比例 = { 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean }; 项目数?: Record<string, { 没固定: number; 已固定: number }> };
 
 export default function FinanceRatesTab({ value }: { value: 财务提成比例 }) {
   const router = useRouter();

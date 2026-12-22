@@ -302,3 +302,14 @@
 .pu-inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pu-w120 { width: 120px; }
 .pu-err { color: var(--danger-text); }
+/* 溢价按金额分档（T-0698）：展开的档位表，窄屏每档自己换行 */
+.pu-tiers { margin: 8px 0 4px 16px; padding-left: 14px; border-left: 1px solid var(--border); }
+.pu-tier { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 4px 0; }
+.pu-tier-k { flex: 0 0 76px; }
+.pu-w150 { width: 150px; }
+.pu-muted { color: var(--text-muted); font-size: var(--fs-note); }
+.pu-calc { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.pu-calc-ln { display: flex; flex-wrap: wrap; gap: 0 12px; margin-top: 4px; }
+.pu-calc-tot { font-weight: 600; }
+.pu-prob { color: var(--text-muted); margin-bottom: 8px; }
+.pu-prob.is-err { color: var(--danger-text); }
