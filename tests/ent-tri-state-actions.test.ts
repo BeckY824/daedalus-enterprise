@@ -149,6 +149,9 @@ describe("继续持有", () => {
     expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(旧.id);
     const 审 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "FollowUp", entityId: f.id } });
     expect(审.detail).toContain(旧.id);
+    expect(审.detail).toContain("旧项目");
+    // 挂了项目的沟通照记沟通那样发编号
+    expect(await prisma.entFollowUpMeta.findUnique({ where: { followUpId: f.id } })).toMatchObject({ projectId: 旧.id });
   });
 
   it("T-0668 上级代选：几个在推项目时挂最近在跟的那个（不是更新时间最晚的）", async () => {

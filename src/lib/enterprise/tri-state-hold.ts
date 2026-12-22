@@ -29,6 +29,7 @@ import { 定沟通方式, 定发起主体 } from "./dict";
 import { 能继续持有三态, 能代选三态, 能裁决三态, 能总管理继续持有三态, type 谁 } from "./permissions";
 import { notify } from "./notify";
 import { 系统写沟通挂哪个项目 } from "@/lib/project/follow-needs-project";
+import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 通知里的客户名 } from "./notice-mask";
 
 export type 三态动作结果 = { ok: true; 剩次数?: number; 剩天数?: number; 通知了?: number } | { ok: false; error: string };
@@ -145,7 +146,10 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
         select: { id: true },
       });
       沟通Id = 新沟通.id;
-      if (沟通挂.projectId) await tx.followUpProject.create({ data: { followUpId: 沟通Id, projectId: 沟通挂.projectId, node: 沟通挂.node! } });
+      if (沟通挂.projectId) {
+        await tx.followUpProject.create({ data: { followUpId: 沟通Id, projectId: 沟通挂.projectId, node: 沟通挂.node! } });
+        await 记沟通编号(tx, 沟通Id, 沟通挂.projectId, null, 现在);
+      }
       await 记重复标记(tx, 沟通Id);
       // 最近跟进照普通记沟通取最新一条（不算同号留痕、不晚于现在）
       const 最新 = await tx.followUp.findFirst({ where: { customerId, occurredAt: { lte: 现在 }, deletedAt: null, ...不是同号留痕 }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } });
@@ -168,7 +172,7 @@ export async function 继续持有(me: 我, customerId: string, 理由?: string 
     if ("重复" in 结果) await recordAudit({ user: me, action: "update", entity: "Customer", entityId: customerId, summary: `上级代选「我还在跟」被拒：和客户上一条沟通一字不差（重复上一条）` });
     return { ok: false, error: 结果.error };
   }
-  if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id, 挂项目: 结果.沟通挂?.projectId ?? null, 在推项目数: 结果.沟通挂?.在推数 ?? 0, ...((结果.沟通挂?.在推数 ?? 0) > 1 ? { 说明: "客户有多个在推项目，挂了最近在跟的那个" } : {}) } });
+  if (结果.上级) await recordAudit({ user: me, action: "create", entity: "FollowUp", entityId: 结果.沟通Id, summary: `上级代选「我还在跟」，代负责人记了一条有效沟通`, detail: { customerId, 留痕Id: 结果.留痕Id, 挂项目: 结果.沟通挂?.projectId ?? null, 项目名: 结果.沟通挂?.name ?? null, 在推项目数: 结果.沟通挂?.在推数 ?? 0, ...((结果.沟通挂?.在推数 ?? 0) > 1 ? { 说明: "客户有多个在推项目，挂了最近在跟的那个" } : {}) } });
   if (结果.代选) {
     await notify([结果.负责人], {
       kind: "三态", title: 结果.上级 ? `「${结果.名}」上级 ${me.name} 记了一条有效沟通，计时从今天重新算` : `「${结果.名}」由 ${me.name} 代选了继续持有`, body: 结果.上级 ? "沟通已记在这位客户的跟进里" : `${结果.说}（钟没拨零，提醒推后 ${规则.三态.继续持有.每次天数} 天）`,

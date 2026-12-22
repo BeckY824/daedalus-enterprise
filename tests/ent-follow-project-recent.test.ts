@@ -208,12 +208,12 @@ describe("包 3：重复咨询沉睡支记材料（没分出去时）", () => {
     const 乙 = await 项目("乙", 50);
     await 记(乙.id, 前(1));
     const 果 = await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", { 渠道: "编的渠道" }, 现在));
-    expect(果).toEqual({ 挂项目: "乙" }); // 文案要说挂到了哪个项目
+    expect(果).toEqual({ 挂项目: "乙", 挂了: true }); // 文案要说挂到了哪个项目
     const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } } });
     expect((await prisma.followUpProject.findUnique({ where: { followUpId: f.id } }))?.projectId).toBe(乙.id);
     expect(甲.id).not.toBe(乙.id);
     await prisma.project.updateMany({ where: { customerId: 客户 }, data: { pooledAt: 前(1) } });
-    expect(await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", {}, new Date(现在.getTime() + 60_000)))).toEqual({ 挂项目: null });
+    expect(await 以谁的身份(我, () => 记沉睡材料({ id: 我, name: "小王" }, 客户, null, 我, "测试", {}, new Date(现在.getTime() + 60_000)))).toEqual({ 挂项目: null, 挂了: false });
     const 全 = await prisma.followUp.findMany({ where: { customerId: 客户, content: { contains: "来源：重复咨询" } }, orderBy: { createdAt: "asc" } });
     expect(全).toHaveLength(2);
     expect(await prisma.followUpProject.count({ where: { followUpId: 全[1].id } })).toBe(0);

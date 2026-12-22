@@ -161,16 +161,16 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
  * 事务里调要传 tx（外面的 prisma 在 CRM_READ_POOL=0 时排在主连接上，主连接被这笔事务占着就卡死）。
  * 优先负责人（上级代选传客户负责人）：只在「负责人 = 它」的在推项目里挑；一个都没有就回 null、记在客户上，**不退到同事负责的项目**
  * （挂到同事的项目上会清掉同事那条「待回复客户」提醒，reply-notice.ts）。不传 = 不限负责人；传 null = 客户没有负责人，一律记在客户上。
- * 收通知的人（重复咨询活跃支传）：只挂他负责或已进组的项目——挂到别人的项目上，被通知的人自己反而看不到这条沟通（T-0761）；挑不到回 null
+ * 重复咨询不传：收通知的人看不到那个项目也照挂（E-1513 第 9 条：一个在推项目都没有的才留在客户上），看不看得到只管通知和回话写不写项目名
  * 调用方（上级代选、重复咨询）都只在企业版里跑，节点名按企业版字典写
  */
 export async function 系统写沟通挂哪个项目(
-  customerId: string, 现在: Date = new Date(), tx?: Prisma.TransactionClient, 优先负责人?: string | null, 收通知的人?: string,
+  customerId: string, 现在: Date = new Date(), tx?: Prisma.TransactionClient, 优先负责人?: string | null,
 ): Promise<{ projectId: string | null; node: string | null; 在推数: number; name: string | null }> {
   if (优先负责人 === null) return { projectId: null, node: null, 在推数: 0, name: null };
   const db: Pick<Prisma.TransactionClient, "project" | "$queryRawUnsafe"> = tx ?? prisma;
   const 们 = await 看全部(() => db.project.findMany({
-    where: { customerId, ...在推项目条件, awaitAssignAt: null, deletedAt: null, ...(优先负责人 ? { ownerId: 优先负责人 } : {}), ...(收通知的人 ? { OR: [{ ownerId: 收通知的人 }, { members: { some: { userId: 收通知的人, inviteStatus: "JOINED" } } }] } : {}) },
+    where: { customerId, ...在推项目条件, awaitAssignAt: null, deletedAt: null, ...(优先负责人 ? { ownerId: 优先负责人 } : {}) },
     orderBy: { updatedAt: "desc" },
     take: 200,
     select: { id: true, name: true, node: true, updatedAt: true },
