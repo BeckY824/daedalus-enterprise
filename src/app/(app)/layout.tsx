@@ -128,12 +128,12 @@ export default async function AppLayout({
       });
 
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
-  const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
+  const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user));
   const 有教练台入口 = await 教练台入口of(user);
   const 有能力矩阵入口 = await 能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
   // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
-  const 有话术库入口 = 企业版() && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
+  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
@@ -209,7 +209,7 @@ export default async function AppLayout({
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
-  const 企项目 = 企业版() && business.projectMode === true;
+  const 企项目 = 是企业版 && business.projectMode === true;
   // 页头只读徽章「当前范围：某业务线」（T-0275）：业务角色是条线总管理、又挂了业务线的人才有；用上面本来就读的组织，不加查询
   const 条线名 = await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null));
   // 管理员设的列表默认显示列（1214A）：走设置缓存，没人设过 = {}（不读组织、不加查询）；读不出来按没设（列表照旧）
