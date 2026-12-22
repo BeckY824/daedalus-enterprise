@@ -254,7 +254,7 @@ export async function 认得的xf(xf: unknown, userId?: string): Promise<string>
 
 /**
  * 前端传回来的整份条件（跨页全选 actions.ts、导出 export-action.ts 共用）：只收登记过的键和字符串 / 数字 / 布尔。
- * 有认不出的（没登记的键、对象数组、xf 里看不懂或看不到的项）回 null，调用方整个拒绝：
+ * 有认不出的（没登记的键、对象数组、xf 里看不懂或看不到的项、电话藏着还带手机号）回 null，调用方整个拒绝：
  * 丢掉它照做，会比页面上多选、多导出人来（T-0171）
  */
 export async function 认得的条件(条件: unknown, userId: string): Promise<客户条件 | null> {
@@ -265,6 +265,8 @@ export async function 认得的条件(条件: unknown, userId: string): Promise<
     干净[k] = String(v);
   }
   if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, userId))) return null;
+  // 电话藏着的人「手机号」筛选不生效（客户号码SQL 当没筛）：照做就成了没筛的整份名单（T-0801）
+  if (干净.phone && (await 号码藏着(userId))) return null;
   return 干净 as 客户条件;
 }
 
