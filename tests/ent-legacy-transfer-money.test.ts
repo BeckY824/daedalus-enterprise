@@ -182,7 +182,7 @@ describe("划到订单不算提成", () => {
     const 内 = await 推(); await 划(内, 订单二);
     expect((await 读(内)).commissionOfflineSettledAt).toBeNull();
     expect(await 以(甲, () => 存项目底价(甲, 内, 100000))).toMatchObject({ ok: true, 固定了: true });
-    const 回 = await 推(); await 划(回, 商机末); await 划(回, 订单一, undefined, 北京日(6, 16));
+    const 回 = await 推(); await 划(回, 商机末); await 划(回, 订单一, 日串(6, 2), 北京日(6, 16));
     expect((await 读(回)).commissionOfflineSettledAt).toBeNull();
   });
 
@@ -253,7 +253,7 @@ describe("3c 签约日期和业绩", () => {
     expect(await 批(r.id, 七)).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
     expect(await 读(清)).toMatchObject(商机末);
   });
-  it("划出订单清签约日期、原值进留痕：正常再成交要重填；申请划回订单不填就还原值，填了用新填的；撤回还没批的申请不动", async () => {
+  it("划出订单清签约日期、原值进留痕：正常再成交要重填；申请划回订单不填被拒，填了用填的；撤回还没批的申请不动", async () => {
     const 出 = async () => { const id = await 建({ ...订单一, signDate: 北京日(4, 1) }); await 划(id, 商机末); return id; };
     const 撤 = await 建({ ...订单一, signDate: 北京日(4, 1) });
     const r = await 申请(撤, 商机末) as { id: string };
@@ -266,14 +266,48 @@ describe("3c 签约日期和业绩", () => {
     expect(await 以(甲, () => 改节点(甲, 推, 订单一, undefined, { 签约日期: 日串(6, 2) }))).toMatchObject({ ok: true });
     expect((await 读(推)).signDate?.getTime()).toBe(北京日(6, 2).getTime());
     const 还 = await 出(); await 划(还, 线索一, undefined, 北京日(6, 16));
-    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(还), 字典, 批时))).toMatchObject({ 原签约日期: 北京日(4, 1) });
-    await 划(还, 订单一, undefined, 北京日(6, 17));
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(还), 字典, 批时))).toMatchObject({ 原签约日期: 北京日(4, 1), 必填签约日期: true });
+    expect(await 申请(还, 订单一, undefined, 北京日(6, 17))).toMatchObject({ ok: false, error: expect.stringContaining(日串(4, 1)) });
+    await 划(还, 订单一, 日串(4, 1), 北京日(6, 17));
     expect((await 读(还)).signDate?.getTime()).toBe(北京日(4, 1).getTime());
     const 新 = await 出(); await 划(新, 订单一, 日串(5, 20), 北京日(6, 17));
     expect((await 读(新)).signDate?.getTime()).toBe(北京日(5, 20).getTime());
     // 订单里换进程不动签约日期
     await 划(新, 订单二, undefined, 北京日(6, 18));
     expect((await 读(新)).signDate?.getTime()).toBe(北京日(5, 20).getTime());
+  });
+  it("以前进过订单的再划到订单：不填被拒、提示带原签约日期；填原日期落原月份，填新日期落新月份，业绩各只算一单；库里那条没日期的批准时作废", async () => {
+    const 七 = 北京日(7, 5);
+    const 来路: [string, () => Promise<string>][] = [
+      ["系统里推进过", async () => { const id = await 建(); expect(await 以(甲, () => 改节点(甲, id, 订单一, undefined, { 签约日期: 日串(5, 20) }))).toMatchObject({ ok: true }); return id; }],
+      ["搬来就在订单", () => 建({ ...订单一, signDate: 北京日(5, 20) })],
+      ["从线索划到过订单", async () => { const id = await 建(线索一); await 划(id, 订单一, 日串(5, 20)); return id; }],
+    ];
+    for (const [名, 造] of 来路) for (const 从 of [商机末, 线索一]) for (const [签, 五, 七月] of [[日串(5, 20), 1, 0], [日串(7, 2), 0, 1]] as const) {
+      const 注 = `${名} 从${从.phase} 填${签}`;
+      const id = await 造();
+      await 划(id, 从, undefined, 北京日(6, 20));
+      expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(id), 字典, 七)), 注).toMatchObject({ 必填签约日期: true, 原签约日期: 北京日(5, 20) });
+      for (const 空 of [undefined, " "]) expect(await 申请(id, 订单一, 空, 七), 注).toMatchObject({ ok: false, error: expect.stringContaining(`原签约日期 ${日串(5, 20)}`) });
+      expect(await raw.entLegacyTransfer.count({ where: { projectId: id, status: "待审核" } }), 注).toBe(0);
+      const r = await 申请(id, 订单一, 签, 七) as { id: string };
+      await raw.entLegacyTransfer.update({ where: { id: r.id }, data: { signDate: null } });
+      expect(await 批(r.id, 七), 注).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
+      expect(await 读(id), 注).toMatchObject({ ...从, signDate: null });
+      await 划(id, 订单一, 签, 七);
+      expect([await 四处(5), await 四处(6), await 四处(7)], 注).toEqual([[五, 五, 五], [0, 0, 0], [七月, 七月, 七月]]);
+      await raw.project.update({ where: { id }, data: { deletedAt: 七 } }); // 不带进下一轮的数
+    }
+  });
+  it("第一次划到订单的签约日期照旧选填；以前进过订单但没有原日期的也必填，提示不带日期", async () => {
+    const 新 = await 建();
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(新), 字典, 批时))).toMatchObject({ 必填签约日期: false, 原签约日期: null });
+    expect(await 申请(新, 订单一)).toMatchObject({ ok: true });
+    const 无 = await 建(订单一); await 划(无, 线索一);
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(无), 字典, 批时))).toMatchObject({ 必填签约日期: true, 原签约日期: null });
+    const r = await 申请(无, 订单一) as { ok: boolean; error: string };
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
+    expect(r.error).not.toContain("原签约日期");
   });
   it("复盘口径层：给了现阶段、已不在订单的不算转订单；没给照旧", () => {
     const l = { projectId: "a", fromPhase: "商机", toPhase: "订单", at: T0, ownerId: "x" };
@@ -294,7 +328,7 @@ describe("3c 签约日期和业绩", () => {
 describe("收口联动", () => {
   it("6 导入项目划到订单仍算导入来的；普通推进、理由为空的老留痕、备注冒充前缀的都算推进过", async () => {
     const 造 = async () => { const id = await 建({ source: null }); await raw.projectNodeLog.create({ data: { projectId: id, userId: 甲.id, kind: "node", fromPhase: null, toPhase: "订单", toNode: 订单一.node, at: 北京日(1, 1) } }); return id; };
-    const 划的 = await 造(); await 划(划的, 订单一);
+    const 划的 = await 造(); await 划(划的, 订单一, 日串(6, 2));
     const 判 = async (id: string) => { const 单 = await 是导入项目(raw, { id }); expect((await 导入项目ids(raw, [{ id }])).has(id)).toBe(单); return 单; };
     expect(await 判(划的)).toBe(true);
     // 划完点「完成节点」：不要求补必填；同样是导入的、但在系统里正常推进到订单的，照旧要求

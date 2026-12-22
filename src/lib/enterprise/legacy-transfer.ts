@@ -11,8 +11,8 @@
  * - 不算提成（E-1120）：划到订单（含订单里换进程）且还没固定、没标过、不是待判定的，同一笔写入带上「提成已线下结清」，以后补底价、确认结算、配比例都不会再固定；
  *   在系统里正常推进到过订单的不打（照常算提成，只在订单里换进程、划错划出再划回也一样）。
  *   划出订单时只清划转自己打的那个标记（最近一条打过标记的划转，decidedAt 和项目上的标记时刻完全相等），管理员手工标的不动。
- * - 签约日期：划出订单时清掉，原值写进节点变更和这条划转的 signDate；之后正常再成交要重填，申请划回订单不填就还原值。
- *   已有「商机→订单」留痕又没有签约日期的，划到订单必须填：不填的话两条留痕各按自己的时刻落段，跨月会把一单算两次。
+ * - 签约日期：划出订单时清掉，原值写进节点变更和这条划转的 signDate；之后正常再成交要重填。
+ *   以前进过订单的再申请划到订单，签约日期必填，不自动还原：是原来那单还是重新成交只有申请人知道，替他还原会把重新成交算回老月份；提示和界面带上原日期供照填。批准时再核一次。
  * 时钟：所有函数取 现在: Date 参数，测试注入固定时钟。
  */
 import type { Prisma } from "@/generated/prisma";
@@ -58,7 +58,7 @@ export const 话 = {
   不能审自己: "不能审核自己发起的申请",
   待分配: "这个项目还在等分配，分配好再申请",
   交接中: "这位客户正在交接中，等接手人确认后再划转",
-  要签约日期: "这个项目以前进过订单、现在没有签约日期，划到订单要填「签约日期」，不然业绩会算两次",
+  要签约日期: (原: Date | null) => `这个项目以前进过订单，再划到订单要填「签约日期」，业绩按它算在哪个月${原 ? `（原签约日期 ${签约日显示(原)}：还是原来那单就照填，重新成交的填新日期）` : ""}`,
   钱定了: "这一单的提成 / 结算已经确认，不能划出订单，请找系统管理员",
 } as const;
 
@@ -128,9 +128,13 @@ const 培育拦 = (隐: boolean, 从: { phase: string; node: string }, 到: { ph
 const 划出时签约日期 = async (db: 库, projectId: string): Promise<Date | null> =>
   (await db.entLegacyTransfer.findFirst({ where: { projectId, status: 状态.生效, fromPhase: "订单", toPhase: { not: "订单" } }, orderBy: { decidedAt: "desc" }, select: { signDate: true } }))?.signDate ?? null;
 
-/** 从别的阶段划到订单、签约日期还空着：以前有过「商机→订单」留痕的必须填 */
-const 缺签约日期 = async (db: 库, projectId: string, 从阶段: string, 到阶段: string, 日期: Date | null): Promise<boolean> =>
-  到阶段 === "订单" && 从阶段 !== "订单" && !日期 && (await db.projectNodeLog.count({ where: { projectId, kind: "node", fromPhase: "商机", toPhase: "订单" } })) > 0;
+/** 以前进过订单：节点变更里进过或出过订单（搬来就在订单、后来划出去的只有「出」那条） */
+const 进过订单 = async (db: 库, projectId: string): Promise<boolean> =>
+  (await db.projectNodeLog.count({ where: { projectId, kind: "node", OR: [{ fromPhase: "订单" }, { toPhase: "订单" }] } })) > 0;
+
+/** 从别的阶段划到订单、签约日期还空着、以前又进过订单：回要填的那句话（带原签约日期）；不缺 = null。申请和批准都走这一处 */
+const 缺签约日期 = async (db: 库, projectId: string, 从阶段: string, 到阶段: string, 日期: Date | null): Promise<string | null> =>
+  到阶段 === "订单" && 从阶段 !== "订单" && !日期 && (await 进过订单(db, projectId)) ? 话.要签约日期(await 划出时签约日期(db, projectId)) : null;
 
 /** 谁都不看库的那几条：这个人现在能不能对这个项目发起 */
 function 不能申请(me: 谁, p: Pick<项目行, "legacyAt" | "ownerId" | "pooledAt" | "deletedAt">): string | null {
@@ -144,7 +148,7 @@ function 不能申请(me: 谁, p: Pick<项目行, "legacyAt" | "ownerId" | "pool
 /** 撞上「同一项目只有一条待审核」那条唯一索引（两个进程同时申请） */
 const 撞待审 = (e: unknown): boolean => (e as { code?: string } | null)?.code === "P2002" || /UNIQUE constraint failed: EntLegacyTransfer/.test(e instanceof Error ? e.message : "");
 
-/** 发起：负责人本人、留存项目、不在公海、没有待审核；落一行（查和写在同一笔事务里）。签约日期只在划到订单、项目上还没有时收：一般选填，以前进过订单的必填（上次划出订单时清掉的有原值就用原值） */
+/** 发起：负责人本人、留存项目、不在公海、没有待审核；落一行（查和写在同一笔事务里）。签约日期只在划到订单、项目上还没有时收：一般选填，以前进过订单的必填 */
 export async function 发起划转(
   me: 谁 & { name?: string }, org: 组织 | null, projectId: string, 到: 位置, 理由原文: string, 字典: 阶段字典, 现在: Date, 签约日期?: unknown,
 ): Promise<申请结果> {
@@ -171,8 +175,9 @@ export async function 发起划转(
       if (育) return { ok: false, error: 育 };
       const 挡 = (await 挡住的(tx, [{ p, 到阶段: 对.phase }], 现在)).get(p.id);
       if (挡) return { ok: false, error: 挡 };
-      const 签 = p.signDate || 对.phase !== "订单" ? null : 认.值 ?? (现.phase !== "订单" ? await 划出时签约日期(tx, p.id) : null);
-      if (await 缺签约日期(tx, p.id, 现.phase, 对.phase, p.signDate ?? 签)) return { ok: false, error: 话.要签约日期 };
+      const 签 = p.signDate ? null : 认.值;
+      const 缺 = await 缺签约日期(tx, p.id, 现.phase, 对.phase, p.signDate ?? 签);
+      if (缺) return { ok: false, error: 缺 };
       if (!人) return { ok: false, error: 话.没人可审 };
       if (await tx.entLegacyTransfer.findFirst({ where: { projectId: p.id, status: 状态.待 }, select: { id: true } })) return { ok: false, error: 话.已在审核 };
       const 行 = await tx.entLegacyTransfer.create({
@@ -255,7 +260,7 @@ async function 批准划转内(
     const p = await tx.project.findUnique({ where: { id: 行.projectId } });
     const 因 = 失效原因(行, p, 字典) ?? (p ? (await 挡住的(tx, [{ p, 到阶段: 行.toPhase }], 现在)).get(p.id) : null)
       ?? 培育拦(隐, { phase: 行.fromPhase, node: 行.fromNode }, { phase: 行.toPhase, node: 行.toNode })
-      ?? (p && await 缺签约日期(tx, p.id, p.phase, 行.toPhase, p.signDate ?? 行.signDate) ? 话.要签约日期 : null);
+      ?? (p ? await 缺签约日期(tx, p.id, p.phase, 行.toPhase, p.signDate ?? 行.signDate) : null);
     if (因 || !p) {
       const 原因 = 因 ?? "项目已经不在了";
       await tx.entLegacyTransfer.updateMany({ where: { id: 行.id, status: 状态.待 }, data: { status: 状态.作废, note: 原因, decidedAt: 现在 } });
@@ -344,10 +349,9 @@ export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行,
   const 挡 = 不能申请(me, p) ?? (await 挡住的(prisma, [{ p, 到阶段: p.phase }], 现在)).get(p.id) ?? null;
   const 出挡 = 挡 || p.phase !== "订单" ? null : (await 挡住的(prisma, [{ p, 到阶段: "" }], 现在)).get(p.id) ?? null;
   const 在外 = p.phase !== "订单" && !p.signDate;
-  const 原签约日期 = 在外 ? await 划出时签约日期(prisma, p.id) : null;
   return {
-    /** 划到订单时：上次划出订单清掉的日期（不填就用它）；必填 = 以前进过订单、又没有原值可用 */
-    原签约日期, 必填签约日期: 在外 && await 缺签约日期(prisma, p.id, p.phase, "订单", 原签约日期),
+    /** 划到订单时：原签约日期 = 上次划出订单清掉的，给申请框预填（不填不会自动用它）；必填 = 以前进过订单 */
+    原签约日期: 在外 ? await 划出时签约日期(prisma, p.id) : null, 必填签约日期: 在外 && await 进过订单(prisma, p.id),
     能申请: !挡 && !待, 不能的原因: 挡 ?? (待 ? 话.已在审核 : null), 不能划出订单: 出挡, 要问签约日期: !p.signDate, 谁审: 审核人说明(org, p.ownerId),
     待审核: 待 ? { id: 待.id, 到: 位字({ phase: 待.toPhase, node: 待.toNode }), 理由: 待.reason, 申请时间: 待.createdAt, 能撤回: 待.byUserId === me.id } : null,
   };
