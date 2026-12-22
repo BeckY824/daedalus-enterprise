@@ -23,7 +23,7 @@ import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 规则, 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
@@ -1615,7 +1615,7 @@ export type 分配情况 = {
   /** 待认领（pending-claim.ts）：他名下 11-17 补建批次、导入时创建人不是负责人、负责人不带销售角色的导入线索、建档后一直没再跟进的（卡着）这几类里没人接手的线索，不算在 持有 里，单列让人看得见；0 = 界面不显示 */
   待认领: number;
   /** 允许才进自动分配轮转；暂停、禁止都不进 */
-  参与: boolean;
+  参与: boolean; /** 设了「只看某人」，不当负责人：不参与（T-0819） */ 只看某人?: true;
   参与状态: 参与状态;
   能设配额: boolean;
   /** 没开通每人每月限额（T-0813）：配额那一列不显示，设的配额 / 加额也不带出来 */
@@ -1697,7 +1697,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
       持有: 持.get(m.userId) ?? 0,
       待认领: 待.get(m.userId) ?? 0,
       // 参与（自动分配判定）按合并值；参与状态 / 参与可选只认手拨表，回收暂停另给字段
-      参与: 参与状态of(状态表, m.userId) === "允许" && !回收停.has(m.userId), 参与状态: 参与状态of(状态表, m.userId), 能设配额: 设得了(m.userId),
+      参与: 参与状态of(状态表, m.userId) === "允许" && !回收停.has(m.userId) && !只看的人(org, m.userId), ...(只看的人(org, m.userId) ? { 只看某人: true as const } : {}), 参与状态: 参与状态of(状态表, m.userId), 能设配额: 设得了(m.userId),
       ...((可选) => ({ 能改参与: 可选.length > 0, 参与可选: 可选 }))(同线(m.userId) ? 参与可选(org, me, 参与状态of(状态表, m.userId)) : []),
       轮到: 能看轮到(org, me, m.userId) ? (估.get(m.userId) ?? null) : null,
       回收暂停: 回收停.has(m.userId)
