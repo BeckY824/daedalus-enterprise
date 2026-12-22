@@ -17,7 +17,8 @@ import { statusLabel, type BusinessConfig } from "./business-config";
 
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 别线公海只给名, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
+import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
+import { 别线公海只给名, 别线内容不显示, 非别线事项条件 } from "@/lib/enterprise/pool-line-view";
 /** ownerId = 只看这个人名下的；不给 = 团队范围，这时要带 看的人（谁在问），别线公海客户才判得出来 */
 type 盯盘范围 = { ownerId?: string; 看的人?: string };
 /** 沉睡客户那一段的取法：全取回来交给 buildWatchlist 判（老路），或库里只取前几名 + 准确总数 */
@@ -47,7 +48,7 @@ async function allWatchlist(now = dayjs(), 范围: 盯盘范围 = {}, 取法: �
     buildWatchlist(input, now.toDate(), business.customer, (v) => statusLabel(business, v), Infinity);
 
   if (!边界) {
-    const [别的, customers, business] = await Promise.all([取别的({ 谁的, now, 收窄 }), 取沉睡客户({ 谁的, 肯定没睡, now }), businessP]);
+    const [别的, customers, business] = await Promise.all([取别的({ 谁的, now, 收窄, 看的人: 范围.看的人 }), 取沉睡客户({ 谁的, 肯定没睡, now }), businessP]);
     const items = 判({ ...别的, customers }, business);
     return { items, total: items.length };
   }
@@ -66,7 +67,7 @@ async function allWatchlist(now = dayjs(), 范围: 盯盘范围 = {}, 取法: �
   */
   // 带「组员只看自己」的人各算各的（条件里带着本人 id，进 key），不和不限定的人共用一份
   const 别的P = 缓存着(`盯盘别的:${谁的 ?? ""}:${收窄 ? JSON.stringify(收窄) : ""}:${今天零点(now.toDate()).valueOf()}`, async () => {
-    const [别的, business] = await Promise.all([取别的({ 谁的, now, 收窄 }), businessP]);
+    const [别的, business] = await Promise.all([取别的({ 谁的, now, 收窄, 看的人: 范围.看的人 }), businessP]);
     const 清单 = 判({ ...别的, customers: [] }, business);
     const 按客户 = new Map(清单.map((x) => [x.customerId, x]));
     return { 清单, 按客户, 重叠: await 沉睡q.重叠([...按客户.keys()]) };
@@ -79,15 +80,17 @@ async function allWatchlist(now = dayjs(), 范围: 盯盘范围 = {}, 取法: �
 /**
  * 逾期计划这一样原料（订单节点 2026-10-28 随开关一起删了；停滞商机 11-11 不再取：企业版只用项目，商机表由启动清理清空）
  */
-async function 取别的(a: { 谁的?: string; now: Dayjs; 收窄?: Record<string, unknown> | null }): Promise<Omit<SentinelInput, "customers">> {
-  const { 谁的, now, 收窄 } = a;
+async function 取别的(a: { 谁的?: string; now: Dayjs; 收窄?: Record<string, unknown> | null; 看的人?: string }): Promise<Omit<SentinelInput, "customers">> {
+  const { 谁的, now, 收窄, 看的人 } = a;
   const overduePlans = await prisma.followPlan.findMany({
       // 逾期按今天零点算，和首页、左栏角标、计划页一个口径（lib/overdue.ts）：今天上午没做的还算今天的
       where: { ...逾期条件({ ownerId: 谁的 }, now.toDate()).plan, ...(收窄 ? { AND: [收窄] } : {}) },
-      select: { subject: true, plannedAt: true, plannedOn: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { name: true } } },
+      select: { id: true, ownerId: true, subject: true, plannedAt: true, plannedOn: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, owner: { select: { name: true } } },
   });
+  // 同事挂在别线公海项目上的计划（T-0803）：主题不给。缓存键里的 收窄 带着看的人，不会串给别人
+  const 别线计划 = !谁的 && 看的人 ? await 别线计划们((await prisma.user.findUnique({ where: { id: 看的人 }, select: { id: true, role: true } })) ?? { id: 看的人 }, overduePlans) : new Set<string>();
   return {
-    overduePlans: overduePlans.map((p) => ({ customerId: p.customer.id, customerName: 公海名打码(客户显名(p.customer), !!p.customer.pool), ownerName: p.owner.name, subject: p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn)! })),
+    overduePlans: overduePlans.map((p) => ({ customerId: p.customer.id, customerName: 公海名打码(客户显名(p.customer), !!p.customer.pool), ownerName: p.owner.name, subject: 别线计划.has(p.id) ? 别线内容不显示 : p.subject, plannedAt: scheduleValue(p.plannedAt, p.plannedOn)! })),
   };
 }
 

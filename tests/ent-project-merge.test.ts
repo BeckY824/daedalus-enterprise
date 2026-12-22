@@ -905,6 +905,8 @@ describe("字段覆盖守卫：库里带项目 id 的表都定过挪不挪", () 
       // 共享确认（1213A-H10，EntShareConfirm）：合并不挪、撤回不用回。待确认 / 被拒 / 作废的项目软删着，候选和读项目都带 deletedAt: null，两头都进不了合并；
       // 已同意的行是留痕，90 分钟提醒 / 24 小时作废只扫待确认，碰不到被并掉的项目；老链接 /projects/<被并掉的 id> 走 成立后的客户 跳客户页，不报错
       "EntShareConfirm.projectId",
+      // 历史留存划转申请（T-0219）：不挪。被并掉的项目软删，上面待审核的申请在列表、批准时按「项目已经不在了」作废（legacy-transfer.ts 失效原因），撤回合并后可重新申请；已处理的留着当历史
+      "EntLegacyTransfer.projectId",
     ];
     // 这里只扫列名带 projectId 的。不叫 projectId、也会指项目的几处（2a 审查人工核过，处理写在 project-merge.ts 去重表旁边）：
     //   多态 targetId —— EntExternalRef（opportunity 的挪，再同步记冲突不写）、EntImportRow（不挪，整批撤回跳过合并单里的项目）、

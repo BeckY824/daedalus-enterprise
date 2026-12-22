@@ -26,7 +26,7 @@ const plugin: Plugin = { name: "unbuilt", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts", 桩));
   stub(/^\.\/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts", "export const 选待办=async()=>({ok:true});export const 审二次新建申请=async()=>({ok:true});"));
-  stub(/^\.\/actions$/, "export const 批准挂靠=async()=>({ok:true}),拒绝挂靠=async()=>({ok:true}),打开挂靠只读卡=async()=>({ok:false,error:'x'});");
+  stub(/^\.\/actions$/, "export const 打开挂靠只读卡=async()=>({ok:false,error:'x'});");
   stub(/readonly-card-actions$/, 补全动作桩("src/app/(app)/projects/[id]/readonly-card-actions.ts", "export const 打开客户只读卡Action=async()=>({ok:false,error:'x'});"));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -55,10 +55,10 @@ beforeAll(async () => {
     // 已补建、看的人进不了：链接 null，只有字
     行("h3:0", "已补建", { 客户编号: "NO.000456", 结果: { 话: "补成线索「重复咨询-NO.000456」，按区域自动分配给 小李 跟进", 谁: "销管某", 时间: "2026-11-23T04:00:00.000Z", 线索: { 名: "重复咨询-NO.000456", 链接: null } } }),
   ];
-  包.管 = await 打包(`function Test(){return <AttachView 待批={[]} 我的={[]} 待补建={{管:${JSON.stringify(管)},我交的:[]}}/>}`);
+  包.管 = await 打包(`function Test(){return <AttachView 我的={[]} 待补建={{管:${JSON.stringify(管)},我交的:[]}}/>}`);
   const 我交的 = [{ 键: "h1:0", 客户编号: "NO.000123", 交的时间: "2026-11-23T03:00:00.000Z", 状态: "已关闭", 结果: { 话: "不补建：客户只是问问价", 谁: "销管某", 时间: "2026-11-23T05:00:00.000Z" } }];
-  包.市场 = await 打包(`function Test(){return <AttachView 待批={[]} 我的={[]} 待补建={{管:null,我交的:${JSON.stringify(我交的)}}}/>}`);
-  包.销售 = await 打包("function Test(){return <AttachView 待批={[]} 我的={[]} 待补建={{管:null,我交的:[]}}/>}");
+  包.市场 = await 打包(`function Test(){return <AttachView 我的={[]} 待补建={{管:null,我交的:${JSON.stringify(我交的)}}}/>}`);
+  包.销售 = await 打包("function Test(){return <AttachView 我的={[]} 待补建={{管:null,我交的:[]}}/>}");
   browser = await chromium.launch();
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
@@ -128,7 +128,7 @@ for (const [宽, 根宽] of [[1280, 1010], [1366, 0], [1920, 0], [390, 0]] as co
       expect(块.右, JSON.stringify(块)).toBeLessThanOrEqual(宽 - 8);
       expect(块.上).toBeGreaterThanOrEqual(0);
       expect(块.下).toBeLessThanOrEqual(900);
-      expect(await 浮.innerText()).toContain("按此刻落人：负责人能接给他，否则按区域自动分配");
+      expect(await 浮.innerText()).toContain("负责人这时能接就给他，接不了由你选一位销售");
       for (const 件 of [浮.locator(".ant-popconfirm-description"), 浮.getByRole("button", { name: 补建键 }), 浮.getByRole("button", { name: 取消键 })]) {
         const 量 = await 件.evaluate((e) => {
           const r = e.getBoundingClientRect(); const 点 = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
@@ -304,7 +304,7 @@ for (const 宽 of [1280, 390]) {
     } finally { await 市.page.close(); }
     const 销 = await 开(包.销售, 宽);
     try {
-      await 销.page.locator(".ant-card-head-title", { hasText: "我的申请" }).waitFor();
+      await 销.page.getByText("没有要处理的重复客户").waitFor();
       expect(await 栏(销.page).count()).toBe(0);
       expect(await 销.page.getByText(/重复咨询待补建|我交的重复咨询/).count()).toBe(0);
       expect(销.errors).toEqual([]);

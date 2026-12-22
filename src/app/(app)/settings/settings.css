@@ -246,6 +246,14 @@
 .receive-row-off { color: var(--text-muted); }
 :root:root .receive-row-off .receive-weekend-sw-off { background: var(--toggle-off); }
 .receive-error { color: var(--danger-text); font-size: var(--fs-note); margin-top: 8px; }
+/* 我的 AI 用量（T-0765，个人资料）：外壳和标题沿用 receive-block */
+.my-ai-row { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.my-ai-num { font-variant-numeric: tabular-nums; }
+.my-ai-sub { font-size: var(--fs-note); margin: 16px 0 8px; }
+.my-ai-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px 4px; margin: 0; padding: 0; list-style: none; }
+.my-ai-days li { display: flex; flex-direction: column; align-items: center; white-space: nowrap; }
+.my-ai-date { font-size: var(--fs-note); color: var(--text-muted); }
+.my-ai-zero { color: var(--text-muted); }
 /* 主管工作台设置卡（6.3） */
 .cdc-note { margin: 0 0 12px; }
 .cdc-master { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }

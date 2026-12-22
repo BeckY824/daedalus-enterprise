@@ -22,7 +22,7 @@ import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
-import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page";
+import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page"; import { 规整多选条件 } from "./multi-filters";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf } from "./query";
 import type { Prisma } from "@/generated/prisma";
 import { 规整币种 } from "@/lib/currency";
@@ -59,7 +59,7 @@ import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
-import { 客户页看板条件 } from "./board-query";
+import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
@@ -163,7 +163,7 @@ async function 记的看法(): Promise<string | undefined> {
  */
 async function 看板体(me: SessionUser, sp: Awaited<SP>) {
   // 条件和列底「再看」同一份（board-query.ts）；sort 给看板每列的序、临时切成的项目列表排表头用（客户的排序在看板视图里不起作用）
-  const { 项目, 客户, 仅项目客户 } = await 客户页看板条件(sp);
+  const { 项目, 客户, 仅项目客户 } = await 客户页看板首屏条件(sp, me.id);
   return 项目页(me, 项目, { 客户, 仅项目客户 });
 }
 
@@ -230,7 +230,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   const 范围组织 = 企业版() && b.projectMode ? await 权限组织() : null;
   const 管理范围 = !!范围组织 && 有管理范围(me, 范围组织);
   const 范围 = 范围组织 && !在看子集(sp) ? 生效客户范围(sp.scope, 管理范围) : undefined;
-  sp = { ...sp, scope: 范围 };
+  sp = 规整多选条件({ ...sp, scope: 范围 }); // 可多选的几项只留认得的值：列表、回显、全选同一份（T-0795）
 
   /*
     带关键词、只筛本表等值的（最常见的「搜一下」）：总数、页码和这一页的 id 一条 SQL 出（P2，query.ts 关键词分页）。

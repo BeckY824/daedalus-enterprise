@@ -5,6 +5,7 @@
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { runQuery, type 签约组成 } from "@/lib/report-run";
 import { 仅创建人ids } from "@/lib/project/list";
 import { 按币种合计, 合计文字, 规整币种 } from "@/lib/currency";
@@ -56,9 +57,10 @@ export async function 回顾按项目签约(
   const 单数组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
   const 金额组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
   const 遮 = await 仅创建人ids({ id: userId });
+  const 口 = await 开AI口(userId);
   const [单数行, 金额行] = await Promise.all([
-    runQuery({ metric: "contract_count", groupBy: null, from, to, ownerIds: [userId] }, b, undefined, undefined, 单数组成),
-    runQuery({ metric: "contract_amount", groupBy: null, from, to, ownerIds: [userId] }, b, undefined, 遮, 金额组成),
+    runQuery({ metric: "contract_count", groupBy: null, from, to, ownerIds: [userId] }, b, undefined, undefined, 单数组成, undefined, 口.项目()),
+    runQuery({ metric: "contract_amount", groupBy: null, from, to, ownerIds: [userId] }, b, undefined, 遮, 金额组成, undefined, 口.项目()),
   ]);
   const 签约数 = 单数行[0]?.value ?? 0;
   const 金额文字 = 合计文字(按币种合计(金额行, (r) => r.value, (r) => r.currency));
@@ -69,7 +71,7 @@ export async function 回顾按项目签约(
   const 客户表 = new Map(客户们.map((c) => [c.id, c]));
   const 公海客户ids = 客户们.filter((c) => c.pool).map((c) => c.id);
   const 别线 = 公海客户ids.length ? await 别线公海只给名(userId, 公海客户ids) : new Set<string>();
-  const 结局们 = 列.length ? await 分段查(列.map((x) => x.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, result: true } })) : [];
+  const 结局们 = 列.length ? await 分段查(列.map((x) => x.projectId), (段) => prisma.project.findMany({ where: 口.项目({ id: { in: 段 } }), select: { id: true, result: true } })) : [];
   const 结局表 = new Map(结局们.map((p) => [p.id, p.result]));
   const 签约行: 回顾项目签约行[] = 列.map((x) => {
     const 客 = 客户表.get(x.customerId);

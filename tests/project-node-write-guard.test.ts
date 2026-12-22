@@ -25,7 +25,7 @@ const 收口函数们 = ["改项目节点", "批量改项目节点"];
 const 收口调用 = /(?<![\p{L}\p{N}_$])(批量)?改项目节点\(/u;
 
 const 白名单: { 文件: string; 函数: string; 类: "建档" | "撤销" | "待迁" | "不写节点"; 为什么: string }[] = [
-  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "给客户建项目", 类: "建档", 为什么: "新建行，没有「从」；起点留痕自己写" },
+  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "建给客户", 类: "建档", 为什么: "新建行，没有「从」；起点留痕自己写" },
   { 文件: "lib/enterprise/dedupe-claim.ts", 函数: "查重领取建线索项目", 类: "建档", 为什么: "新建行，没有「从」" },
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建项目", 类: "建档", 为什么: "导入新建行，可带结局，批尾统一重算客户状态" },
   { 文件: "lib/enterprise-import/project-target.ts", 函数: "建回项目", 类: "建档", 为什么: "撤回导入时把删掉的项目建回，按原样还原" },

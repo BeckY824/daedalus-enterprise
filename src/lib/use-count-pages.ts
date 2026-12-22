@@ -11,7 +11,7 @@ export const 页面表: readonly (readonly [键: string, 页: string, 名: strin
   ["page-cust-merge", "/customers/merge-requests", "打开合并申请页"],
   ["page-projects", "/projects", "打开项目列表"],
   ["page-proj-detail", "/projects/:id", "打开项目详情"],
-  ["page-proj-attach", "/projects/attach", "打开挂靠页"],
+  ["page-proj-attach", "/projects/attach", "打开重复客户处理页"],
   ["page-proj-cold", "/projects/cold", "打开冷项目页"],
   ["page-proj-handover", "/projects/handover", "打开交接页"],
   ["page-pool", "/pool", "打开公海"],

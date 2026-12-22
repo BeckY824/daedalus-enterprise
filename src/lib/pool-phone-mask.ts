@@ -94,6 +94,12 @@ function 剥名分隔(s: string): string {
   return 出;
 }
 
+/** 一段文字里有没有号码：全角转半角、去掉上面那套分隔后连着 7 位以上数字（年月日不算） */
+export function 文字里有号码(s: string): boolean {
+  const 去日期 = 全角数字转半角(s).replace(/(?<!\d)(?:19|20)\d{2}[-./年]\d{1,2}[-./月]\d{1,2}(?!\d)/g, "日");
+  return /\d{7}/.test(剥名分隔(去日期));
+}
+
 /** 只跳过空白，再看是不是加号。横杠、括号不算「开头有加号」。 */
 function 开头有加号(半: string): boolean {
   for (const ch of 半) {

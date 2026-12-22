@@ -24,7 +24,8 @@ export function useSameLineOwner({ 要, 线: 传线, 负责人, 我id, 候选表
   清空: () => void;
 }): { 能选: (id: string) => boolean; 话: string | null; /** 这会儿按哪条线筛 */ 线: string | null | undefined } {
   const [定线, set定线] = useState(传线);
-  if (!线没定 && 定线 !== 传线) set定线(传线);
+  // 还没有定下来的线（刚打开、业务线是预填的）：先按预填的筛，不能整张名单都列出来
+  if ((!线没定 || !定线) && 定线 !== 传线) set定线(传线);
   const 线 = 线没定 ? 定线 : 传线;
   const [线成员, set线成员] = useState<指定候选表 | null>(null);
   const [清过, set清过] = useState<string | null>(null);

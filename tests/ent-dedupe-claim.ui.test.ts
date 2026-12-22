@@ -37,7 +37,7 @@ const plugin: Plugin = { name: "ent-dedupe-claim", setup(b) {
   stub(/(^|\/)number-actions$/, 补全动作桩("src/app/(app)/customers/number-actions.ts", "export const 向导查号码=(...a)=>查号码(...a);export const 向导查客户名=(...a)=>查客户名(...a);export const 查号码=async(t,v)=>(window.__查次=(window.__查次??0)+1,{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null,...(window.__编号?{customerNo:window.__编号}:{})},归属地:null,...(window.__可领?{市场可领:true}:{}),...(window.__我退的?{原负责人是我:true}:{}),...(window.__无效?{提示:'这个号码的客户已标无效，本次录入已拦截，要先恢复才能领取或分配',已标无效:true,...(window.__可恢复?{可恢复:true}:{})}:{}),...(window.__重复?{状态:'重复',提示:'销售甲某已有该客户信息',撞:{id:'c8',name:'星河电子',school:null,salesOwnerName:'销售甲某',createdAt:null},出口C:{负责人名:'销售甲某'}}:{}),...(window.__看不到?{撞:{id:null,name:null,school:null,salesOwnerName:'销售甲某',createdAt:null}}:{}),...(window.__在推!=null?{在推个数:window.__在推}:{})});export const 查客户名=async()=>({ok:true,撞:null});export const 申请恢复无效号码的客户=async(t,v)=>(window.__申请参数=[t,v],{ok:true,提示:'已通知系统管理员，恢复后会告诉你'});export const 恢复无效并重查=async(t,v)=>(window.__恢复参数=[t,v],window.__恢复回?window.__恢复回(v):{ok:true,提示:'已恢复成有效客户，可以照常领取或分配',查:{ok:true,状态:'公海待捞',提示:'这个号码的客户在公海，本次录入已拦截，可去公海领取',值:v,撞:{id:'c7',name:'星河电子',school:null,salesOwnerName:'无负责人',createdAt:null},归属地:null}});"));
   // 出口 C（重复咨询第一步）：框数据给负责人、渠道、撞上的联系人；交的时候记下参数（__C框 补框数据、__C回 换交的结果，由用例设）
   stub(/repeat-inquiry-actions$/, 补全动作桩("src/app/(app)/customers/repeat-inquiry-actions.ts", "export const 出口C框数据=async()=>({ok:true,负责人名:'销售甲某',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],有撞上的联系人:true,...(window.__C框??{})});export const 出口C建线索=async(t,v,f,n)=>{window.__建=[t,v,f,n];return window.__C回??{ok:true,提示:'已转给该客户负责人 销售甲某 跟进（在其名下新建了一条线索），这次的沟通已记在上面；你在项目列表里能看到进度',负责人:'销售甲某'}};"));
-  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取复制上一条=async(t,v,内容)=>{(window.__问||(window.__问=[])).push([t,v,内容]);return {ok:true,复制:!!window.__上一条&&内容.trim()===window.__上一条}};export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att)=>{window.__领=[t,v,f,id,n,att];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
+  stub(/(^|\/)pool-actions$/, 补全动作桩("src/app/(app)/customers/pool-actions.ts", "export const 查重领取复制上一条=async(t,v,内容)=>{(window.__问||(window.__问=[])).push([t,v,内容]);return {ok:true,复制:!!window.__上一条&&内容.trim()===window.__上一条}};export const 查重领取框数据=async()=>window.__框??{ok:true,新建线索项目:true,客户名:'星河电子',渠道们:[{id:'ch1',name:'小红书|笔记',attr:null,platform:'小红书',active:true}],联系人们:[{id:'k1',name:'王经理',position:'采购'},{id:'k2',name:'李工',position:null}],默认对接人:'k1'};export const 查重领取=async(t,v,f,id,n,att,...给)=>{window.__领=[t,v,f,id,n,att,...给];return window.__回??{ok:true,提示:'已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上',接手人:'销售甲某',项目:'星河电子-咨询',为什么:''}};"));
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[];");
   stub(/customers\/\[id\]\/project-actions$/, 补全动作桩("src/app/(app)/customers/[id]/project-actions.ts", "export const 新项目分配数据=async()=>({分配方式们:[],默认分配方式:0,是销售:false,客户业务线:'内贸',客户区域线:null,客户有地址:false});export const 建项目带走的项目=async()=>({项目数:0,项目:[]});"));
   stub(/same-number-actions$/, "export const 同号协同录入=async()=>({ok:true});");
@@ -49,10 +49,10 @@ const 长名 = "某某超长国际贸易进出口集团股份有限公司华东�
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import DedupeClaimKey from '@/app/(app)/customers/DedupeClaimKey';import DedupeKey from '@/app/(app)/dashboard/DedupeKey';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';
+    import {建档弹窗} from '@/app/(app)/projects/new/ProjectWizard';import DedupeClaimKey from '@/app/(app)/customers/DedupeClaimKey';import DedupeKey from '@/app/(app)/dashboard/DedupeKey';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {我Provider} from '@/lib/me-client';import {自动分配关Provider} from '@/lib/auto-assign-client';
     const 数据={users:[{id:'u1',name:'渠运某',email:'a'}],要下一步:false,企业:{渠道们:[],节点们:['潜客培育','线索验证','线索推进'],分配方式们:[{i:0,名:'指定分配'},{i:1,名:'自动分配'}],默认分配方式:1,是销售:false,按区域:true,本人线:null,客户只给自己:false}};
     const 单独=window.__单独;
-    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><我Provider value={{id:'u1',name:'渠运某'}}>{window.__查重框?<div style={{padding:'200px 20px 0'}}><DedupeKey 宽/></div>:单独?<div><DedupeClaimKey 类型="手机号" 值="13905712266" 渠道={单独.渠道} 触点={单独.触点}/></div>:<建档弹窗 open 标题="新建线索" 项目="锁开" 数据={数据} onClose={()=>{}}/>}</我Provider></BusinessProvider></App></ConfigProvider>);
+    createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><自动分配关Provider value={!!window.__自动关}><我Provider value={{id:'u1',name:'渠运某'}}>{window.__查重框?<div style={{padding:'200px 20px 0'}}><DedupeKey 宽/></div>:单独?<div><DedupeClaimKey 类型="手机号" 值="13905712266" 渠道={单独.渠道} 触点={单独.触点}/></div>:<建档弹窗 open 标题="新建线索" 项目="锁开" 数据={数据} onClose={()=>{}}/>}</我Provider></自动分配关Provider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env.CRM_ENTERPRISE": '"1"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -135,6 +135,7 @@ it("市场可领：摆「按规则分配」不摆「去领取」；内容空着�
     expect(领[4]).toEqual({ 渠道: "ch1", 对接人: { 原id: "k1" } });
     // 没挑附件：不交 要传附件
     expect(领[5]).toBeUndefined();
+    expect(领.length).toBe(6); // 自动分配开着：不带指定的人
     // 不重查号码；面板收成只剩「已领取」那句：没有领取键、去领取、打开它、挂靠 / 协同入口
     expect(await page.evaluate(() => (window as unknown as { __查次: number }).__查次)).toBe(1);
     expect(await 向导.getByTestId("dedupe-claim-done").innerText()).toBe("已领取并自动分配给 销售甲某，沟通已记在项目「星河电子-咨询」上");
@@ -324,6 +325,43 @@ it("Windows 1024 / 1280 / 1366（768 高）、手机 375：领取框不横向溢
   }
 });
 
+it("自动分配关着（T-0811）：键、框、提交都是「领取并指定分配」，不选人交不了，交上去带选的人；没人可选说清找谁；电脑和手机都不横向溢出、点得中", async () => {
+  const 框 = (选项: unknown[], 说明 = "按分配方向（内贸）只能指定给内贸事业部的销售、销售管理") => ({ ok: true, 新建线索项目: true, 客户名: 长名, 渠道们: [{ id: "ch1", name: "小红书|笔记", attr: null, platform: "小红书", active: true }], 联系人们: [{ id: "k1", name: "王经理", position: "采购" }], 默认对接人: "k1", 指定: { 选项, 说明 } });
+  for (const [w, h] of [[1280, 768], [1366, 768], [375, 812], [390, 844]]) {
+    const page = await 开(w, { __自动关: true, __可领: true, __高: h, __框: 框([{ value: "s1", label: "销售甲某" }, { value: "s2", label: "销售乙某（暂停接收）", disabled: true }]) });
+    try {
+      expect(await page.getByTestId("dedupe-claim").innerText()).toBe("领取并指定分配");
+      expect(await page.getByTestId("dedupe-claim-tip").innerText()).not.toContain("自动分配");
+      await page.getByTestId("dedupe-claim").click();
+      await page.getByRole("dialog", { name: "领取并指定分配", exact: true }).waitFor();
+      const 表 = page.getByTestId("dedupe-claim-form");
+      await 选渠道(page);
+      await 表.getByLabel("沟通内容").fill("客户来电咨询报价");
+      const 交 = 表.getByRole("button", { name: "领取并指定分配" });
+      expect([await 交.isDisabled(), await 交.getAttribute("title")]).toEqual([true, "请选分给哪位销售"]);
+      expect(await 表.innerText()).not.toContain("自动分配");
+      await 表.getByRole("combobox", { name: "分给谁" }).click();
+      await page.locator(".ant-select-item-option-disabled").filter({ hasText: "销售乙某（暂停接收）" }).waitFor();
+      await page.locator(".ant-select-item-option").filter({ hasText: "销售甲某" }).click();
+      const 量 = await 交.evaluate((键) => {
+        键.scrollIntoView({ block: "center" });
+        const f = 键.closest("[data-testid=dedupe-claim-form]") as HTMLElement, r = 键.getBoundingClientRect();
+        const 点 = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return { 页: document.documentElement.scrollWidth <= window.innerWidth, 框: f.scrollWidth <= f.clientWidth + 1, 点得中: !!点 && 键.contains(点) };
+      });
+      expect(量, `宽 ${w}`).toEqual({ 页: true, 框: true, 点得中: true });
+      await 交.click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __领?: unknown[] }).__领?.[6])).toBe("s1");
+    } finally { await page.close(); }
+  }
+  const page = await 开(1280, { __自动关: true, __可领: true, __框: 框([], "没有内贸线的可选同事，请找销售管理或总管理员从公海分配") });
+  try {
+    await page.getByTestId("dedupe-claim").click();
+    await page.getByTestId("dedupe-claim-designate-hint").filter({ hasText: "请找销售管理" }).waitFor();
+    expect(await page.getByRole("dialog").last().getByRole("button", { name: "领取并指定分配" }).isDisabled()).toBe(true);
+  } finally { await page.close(); }
+});
+
 /** 接住上传：按次序回（ok = 200 带附件，不然 403 带那句话）；记下每次的票头和文件名 */
 async function 接上传(page: Page, 回们: boolean[]) {
   const 收: { 票: string | null; 名: string | null }[] = [];
@@ -472,15 +510,15 @@ it("出口 C（重复咨询第一步）：撞上同事名下的客户、服务�
 });
 
 it("出口 C 交销售没人接：框里先说清、沟通内容下提醒别写客户名和联系方式，键写「提交并通知」；交了服务端回没建（记了台账、发了通知）= 不当失败：框关、草稿清掉、键收起，一行普通样式的话", async () => {
-  const 预告 = "这条线现在没有能接的销售（能接的销售本月都已满额）：交了不会建线索，会把这次的渠道和沟通发给销售管理处理";
-  const 话 = "这条线没有能接的销售（能接的销售本月都已满额），这次没建；已通知销售管理";
+  const 预告 = "客户负责人现在接不了新线索：交了不会直接建线索，会通知直属上级手动指定跟进的人";
+  const 话 = "客户负责人现在接不了新线索，这次没建；已通知直属上级手动指定";
   const page = await 开(1024, { __重复: true, __C框: { 交销售: true, 没人接: 预告 }, __C回: { ok: true, 没建: true, 提示: 话 } });
   try {
     const 向导 = page.getByRole("dialog").first();
     await 向导.getByTestId("repeat-inquiry").click();
     const 表 = page.getByTestId("repeat-inquiry-form");
     expect(await 表.getByTestId("repeat-inquiry-no-taker").innerText()).toBe(预告);
-    expect(await 表.getByTestId("repeat-inquiry-content-hint").innerText()).toBe("这段会发给销售管理 / 系统管理员，别写客户名和联系方式");
+    expect(await 表.getByTestId("repeat-inquiry-content-hint").innerText()).toBe("这段会给直属上级 / 系统管理员看，别写客户名和联系方式");
     await 表.getByLabel("沟通内容").fill("老客户来电问新一期报价");
     await 选渠道(page);
     const 草稿们 = () => page.evaluate(() => Object.keys(localStorage).filter((k) => (localStorage.getItem(k) ?? "").includes("老客户来电问新一期报价")).length);

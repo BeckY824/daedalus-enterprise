@@ -45,6 +45,8 @@ import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
 import { 查附件占比 } from "./attach-usage-actions";
 import { 能看附件占比 } from "@/lib/enterprise/attach-usage";
+import { 查功能使用 } from "./feature-usage-actions";
+import { 能看功能使用 } from "@/lib/enterprise/use-count-report";
 import { 全部企业字典, 读分配谁能用 } from "@/lib/enterprise/dict";
 import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict";
 import { aiUsageThisMonth } from "@/lib/ai-usage";
@@ -65,6 +67,7 @@ import { 读改权限, 能改设置, 谁能改的话, 能改时限的节点, typ
 import type { 组织架构 } from "./OrgTab";
 import { 计量开着 } from "@/lib/enterprise/credit-meter";
 import { 读月上限们 } from "@/lib/enterprise/credit-cap";
+import { 我的AI用量 } from "@/lib/enterprise/my-ai-usage";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
@@ -83,6 +86,7 @@ import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /**
  * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
@@ -100,7 +104,10 @@ async function 粘贴开关现值() {
   // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
   const 接收日历授权未含 = 值.receive_calendar && !接收日历开着();
   值.receive_calendar = 接收日历开着();
-  return { 值, 直写授权未含, 接收日历授权未含 };
+  // 自动分配（付费，T-0577）同上
+  const 自动分配授权未含 = 值.auto_assign && !自动分配能用();
+  值.auto_assign = 自动分配能用();
+  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含 };
 }
 
 export default async function SettingsBody() {
@@ -164,10 +171,13 @@ export default async function SettingsBody() {
           // 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读
           // 不依赖规则「线索分配和配额」：规则关着暂停照样生效
           读回收暂停区(),
+          // 我的 AI 用量（T-0765，个人资料页）：人人都有，只取真实登录人自己的
+          // 读失败只坏这一块，不拖垮设置页
+          我的AI用量(me, new Date()).catch(() => "读不出" as const),
         ])
       : null,
   ]);
-  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区] = org结果 ?? [null, null, null, null, null, null, null, null, null];
+  const [org, 开关, 字段权限, 线索分配, 改权限, 不设配额, 市场部门, 市场单设, 回收区, 我的用量] = org结果 ?? [null, null, null, null, null, null, null, null, null, null];
 
   const 业务角色of = 成员行
     ? ((存) => (u: { id: string }) => 存.get(u.id) ?? [])(new Map(成员行.map((m) => [m.userId, 拆角色(m.bizRole)])))
@@ -347,6 +357,7 @@ export default async function SettingsBody() {
           教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 角色们: [...(org.离职角色?.get(u.id) ?? [])] })) : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
+          自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,
@@ -466,7 +477,8 @@ export default async function SettingsBody() {
       只个人={只个人}
       llm={llm}
       business={business}
-      aiUsage={aiUsage}
+      aiUsage={可看 ? aiUsage : [] /* 全公司合计只发给看得到「AI 接入」的人（同 isAdmin） */}
+      我的AI用量={我的用量}
       用量明细={用量明细}
       机器={机器}
       logs={logs.map(成日志行)}
@@ -478,6 +490,8 @@ export default async function SettingsBody() {
       合并台账={企业版() && 可进 && 是总管理(me, 权限org) ? { 查: 查合并台账, 导出: 导出合并台账Action } : null}
       /* 附件占比（二阶段 5.2）：开关显式开 + 系统管理员；动作里再判一遍 */
       附件占比={可进 && (await 能看附件占比(me, 权限org)) ? { 查: 查附件占比 } : null}
+      /* 功能使用情况（T-0741）：只给系统管理员；动作里再判一遍，数是打开那一段时才去查的 */
+      功能使用={(await 能看功能使用(me, 权限org)) ? { 查: 查功能使用 } : null}
       users={(只个人 ? [] : users).map((u) => ({
         id: u.id,
         name: u.name,

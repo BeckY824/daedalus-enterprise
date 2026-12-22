@@ -11,6 +11,7 @@ import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-fe
 import { 分段查 } from "@/lib/sql-chunk";
 import { 公海名打码, 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
 
 /**
  * 「一条消息长什么样」定义在 lib/thread-history.ts——面板要在浏览器里
@@ -140,14 +141,17 @@ async function 引用按现在可见(各条: unknown[], me: { id: string; role?:
   );
   // 看得到的沟通 → 它挂在哪位客户名下（公海 / 别线要按客户判）
   const 沟通属于 = new Map<string, string>();
+  let 沟通行: { id: string; customerId: string; ownerId: string }[] = [];
   if (沟通ids.size) {
     const 可见 = await 跨客户跟进可见条件(me);
-    const rows = await 分段查([...沟通ids], (段) => prisma.followUp.findMany({ where: { AND: [{ id: { in: 段 } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true, customerId: true } }));
-    for (const x of rows) 沟通属于.set(x.id, x.customerId);
+    沟通行 = await 分段查([...沟通ids], (段) => prisma.followUp.findMany({ where: { AND: [{ id: { in: 段 } }, { customer: { deletedAt: null } }, ...(可见 ? [可见] : [])] }, select: { id: true, customerId: true, ownerId: true } }));
+    for (const x of 沟通行) 沟通属于.set(x.id, x.customerId);
   }
   const 涉及客户 = [...new Set([...看得到客户, ...沟通属于.values()])];
   const 公海客户 = await 在公海的客户们(涉及客户);
   const 别线 = await 别线公海客户们(me, 涉及客户, 公海客户);
+  // 沟通挂的项目在别线公海（T-0803）：别人写的收起，自己写的打码
+  const 给看 = await 别线沟通给看(me, 沟通行, 公海客户);
   return 各条.map((r) => {
     if (!r || typeof r !== "object") return r;
     const o = r as { customers?: unknown; records?: unknown };
@@ -168,8 +172,8 @@ async function 引用按现在可见(各条: unknown[], me: { id: string; role?:
         ? {
             records: (o.records as 存的引用[]).map((x) => {
               const 客户 = typeof x?.id === "string" ? 沟通属于.get(x.id) : undefined;
-              if (typeof x?.id !== "string" || !客户 || 别线.has(客户)) return { n: x?.n, id: typeof x?.id === "string" ? x.id : "", date: "", label: "", excerpt: "", 无权限: true };
-              return 公海客户.has(客户) && typeof x.excerpt === "string" ? { ...x, excerpt: 公海文字打码(x.excerpt, true) } : x;
+              if (typeof x?.id !== "string" || !客户 || 别线.has(客户) || 收起话(给看.get(x.id))) return { n: x?.n, id: typeof x?.id === "string" ? x.id : "", date: "", label: "", excerpt: "", 无权限: true };
+              return (公海客户.has(客户) || 给看.get(x.id)?.打码) && typeof x.excerpt === "string" ? { ...x, excerpt: 公海文字打码(x.excerpt, true) } : x;
             }),
           }
         : {}),

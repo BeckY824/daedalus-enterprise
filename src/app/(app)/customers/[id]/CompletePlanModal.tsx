@@ -24,6 +24,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 
 /**
@@ -34,7 +35,7 @@ import AfterSaleLockTag from "@/components/AfterSaleLockTag";
  *   保存并完成 = 记一条已完成的跟进 + 完成这条计划 + （选了的话）排下一次，一个事务（saveFollowUp 的「附带」）
  *   跳过，直接完成 = 交回页面，和原来一样只把计划勾掉
  * 企业版沟通必须挂项目（11-17）：客户有我能记的在推项目就照常顺带记一笔（一个自动挂、几个要选）；
- * 没有就只把计划标为完成、不另记沟通（框里写明，「完成计划」= 跳过那条路）
+ * 没有就只把计划标为完成、不另记沟通（框里写明，「完成计划」= 跳过那条路）；能建的人可以点「建一个培育项目」建好接着记（T-0763）
  * 售后回访（11-25，E-283，方案第十节第 15 条）：「下次回访」计划（FollowPlan.afterSaleProjectId）完成时默认选中那个交付结清项目、锁着「售后回访」标，
  * 记的这笔带 售后回访 挂在它身上（客户另有一个在推项目也不挂错）；那个项目已核不过（撤回交付结清 / 客户进公海 / 我记不了）退回普通选法、提示一句。
  * 普通计划照旧：一个在推项目自动挂、几个要选；没有在推、只有我能记售后回访的交付结清项目时，列出来让人选（不自动挂、不再只完成）
@@ -157,6 +158,10 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const [计划售后, set计划售后] = useState<string | null>(null);
   const [售后失效, set售后失效] = useState(false);
   const [项目, set项目] = useState<string | null>(null);
+  /** 点「建一个培育项目」建好的（T-0763）：框里换成照常记一笔 */
+  const [刚建, set刚建] = useState<建好的培育 | null>(null);
+  /** 已经存上了、在等对勾放完：「跳过」不能再点（不然又完成一次） */
+  const [已存, set已存] = useState(false);
   useEffect(() => {
     let 作废 = false;
     沟通可选项目(plan.customerId, plan.id).then(
@@ -174,6 +179,10 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   }, [plan.customerId, plan.id]);
   /** 没有能挂的在推项目、也没有能记售后回访的交付结清项目：只标完成，不另记沟通 */
   const 只完成 = Array.isArray(项目们) && 项目们.length === 0 && 售后们.length === 0;
+  /** 成交过、没有在推项目（T-0763）：售后下拉下面也能一键建；这条计划就是排的售后回访时不摆 */
+  const 可一键 = Array.isArray(项目们) && 项目们.length === 0 && 售后们.length > 0 && !计划售后 && !已存;
+  /** 建好就换成新项目（之前在下拉里选过售后的不算） */
+  const 建好了 = (r: 建好的培育) => { set刚建(r); set项目们(r.项目们); set项目(null); };
   /** 一个在推项目自动挂（下次回访计划除外：默认选它排的那个交付结清项目）；交付结清的从不自动挂 */
   const 自动挂 = !计划售后 && 项目们 && 项目们.length === 1 ? 项目们[0].id : null;
   const 挂的项目 = 自动挂 ?? 项目;
@@ -211,8 +220,6 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     存好后.current = null;
     f?.();
   }
-  /** 已经存上了、在等对勾放完：「跳过」不能再点（不然又完成一次） */
-  const [已存, set已存] = useState(false);
 
   /**
    * 保存并完成（原型 g.save）：转圈 → 对勾都在键里；没成原因浮在键上方，框留着可以再点。不弹顶部提示
@@ -305,8 +312,12 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
             {plan.customerName ? `${plan.customerName} · ` : ""}「{plan.subject}」做完了，{只完成 ? "标为完成。" : "顺手记一笔。"}
           </Typography.Paragraph>
           {只完成 ? (
-            <div role="note" className="done-plan-note">这位客户还没有在推的项目：只把计划标为完成，不另记沟通</div>
+            <div role="note" className="done-plan-note fu-np">
+              <span>这位客户还没有在推的项目：只把计划标为完成，不另记沟通</span>
+              {!已存 && <QuickNurture customerId={plan.customerId} on建好={建好了} />}
+            </div>
           ) : <>
+          {刚建 && <div role="note" className="done-plan-note">{建好话(刚建)}</div>}
           {售后失效 && <div role="note" className="done-plan-note">这条计划排的售后回访项目已不能记（项目不是交付结清了、客户在公海，或你记不了）：请按普通沟通选项目</div>}
           {项目们 && 项目们.length + 售后们.length > 0 && (
             <div className="done-plan-row" data-fk="项目">
@@ -315,6 +326,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
                 <div className="done-plan-v">
                   <Select aria-label="关联项目" className="done-plan-pick" placeholder="选择关联项目" status={格错("项目") ? "error" : undefined} value={项目 ?? undefined} onChange={(v: string) => set项目(v)} options={项目选项} />
                   {错行("项目")}
+                  {可一键 && <div className="fu-np"><QuickNurture customerId={plan.customerId} on建好={建好了} /></div>}
                   {选的售后 && <div className="done-plan-as"><AfterSaleLockTag /></div>}
                 </div>
               ) : (

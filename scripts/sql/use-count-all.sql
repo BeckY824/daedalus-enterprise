@@ -6,7 +6,7 @@
 -- 操作日志里 userId = system（或操作人名「系统」）的是自动动作（超时回收、补推等），不算有人用，整条排除。
 -- AI 用量（ai_use）按 entityId（功能名，见 lib/ai-usage.ts 的 AI_FEATURES）拆成一功能一行：audit-ai_use-<功能>；功能名不在表里的并进 audit-ai_use-other。
 -- 归 other（没映射、真归不了类；用例对账这一行）：
--- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project
+-- over-cap:持有上限超出; unbuilt_failed:Customer; overdue-cap-notified:Project; ent-cutover:EntSnapshot; credit_leak:Ai; credit_member_cap:Ai; legacy-transfer-approve:Project; legacy-transfer-reject:Project; legacy-transfer-request:Project; legacy-transfer-withdraw:Project; recon-import:ReconSheet; recon-money:Project; recon-payment:Project; recon-undo:Project; recon-undo:ReconSheet
 WITH reg("feature", "switch") AS (VALUES
   ('guide-agent', NULL),
   ('prebrief-open', NULL),
@@ -55,6 +55,11 @@ WITH reg("feature", "switch") AS (VALUES
   ('channel-drawer', NULL),
   ('proj-customer-card', NULL),
   ('whats-new-all', NULL)
+),
+-- 设置里的「功能使用情况」页（lib/enterprise/use-count-report.ts）运行时读的就是这个文件，只换下面 cfg 那一行的两个值（几周、现在几点），别处一个字不改；改那一行要同步改那边的 参数行。
+cfg("weeks_max", "now_at") AS (SELECT 26, 'now'),
+win("since") AS (
+  SELECT date("now_at", '+8 hours', 'weekday 0', '-6 days', '-' || (("weeks_max" - 1) * 7) || ' days') FROM cfg
 ),
 amap("feature", "action", "entity") AS (VALUES
   ('audit-create-customer', 'create', 'Customer'),
@@ -273,21 +278,29 @@ aif("feature") AS (VALUES
   ('audit-ai_use-shot'),
   ('audit-ai_use-asr'),
   ('audit-ai_use-coachSum'),
+  ('audit-ai_use-prebrief'),
+  ('audit-ai_use-reviewCard'),
+  ('audit-ai_use-why'),
   ('audit-ai_use-other')
 ),
+-- 只取窗口里的日志：at 有整数毫秒和文字两种存法，分两段写才走得了 at 索引（SQLite 里数字一律排在文字前面）
 aud AS (
   SELECT a."userId", a."action", a."entity", a."entityId",
          date(CASE WHEN typeof(a."at") IN ('integer', 'real') THEN datetime(a."at" / 1000, 'unixepoch', '+8 hours') ELSE datetime(a."at", '+8 hours') END) AS day
   FROM "AuditLog" a
   WHERE a."userId" NOT IN ('system', '') AND a."userName" <> '系统'
+    AND ((a."at" >= (SELECT (CAST(strftime('%s', "since") AS INTEGER) - 28800) * 1000 FROM win) AND a."at" < '')
+      OR a."at" >= (SELECT datetime("since", '-8 hours') FROM win))
 ),
 first_day("d") AS (
-  SELECT MIN("d") FROM (SELECT MIN("day") AS "d" FROM "EntUseCount" UNION ALL SELECT MIN(day) FROM aud)
+  SELECT MIN("d") FROM (SELECT MIN("day") AS "d" FROM "EntUseCount"
+    UNION ALL SELECT date(MIN(a."at") / 1000, 'unixepoch', '+8 hours') FROM "AuditLog" a WHERE a."at" < '' AND a."userId" NOT IN ('system', '') AND a."userName" <> '系统'
+    UNION ALL SELECT date(MIN(a."at"), '+8 hours') FROM "AuditLog" a WHERE a."at" >= '' AND a."userId" NOT IN ('system', '') AND a."userName" <> '系统')
 ),
 weeks(week_start) AS (
-  SELECT MAX(date("d", 'weekday 0', '-6 days'), date('now', '+8 hours', 'weekday 0', '-6 days', '-175 days')) FROM first_day WHERE "d" IS NOT NULL
+  SELECT MAX(date("d", 'weekday 0', '-6 days'), (SELECT "since" FROM win)) FROM first_day WHERE "d" IS NOT NULL
   UNION ALL
-  SELECT date(week_start, '+7 days') FROM weeks WHERE date(week_start, '+7 days') <= date('now', '+8 hours')
+  SELECT date(week_start, '+7 days') FROM weeks WHERE date(week_start, '+7 days') <= (SELECT date("now_at", '+8 hours') FROM cfg)
 ),
 feat("feature", "source", "switch") AS (
   SELECT "feature", '计数表', "switch" FROM reg
@@ -295,21 +308,23 @@ feat("feature", "source", "switch") AS (
   UNION ALL SELECT "feature", '操作日志', NULL FROM aif
   UNION ALL SELECT 'audit-other', '操作日志', NULL
 ),
-hits("feature", "source", "week_start", "userId") AS (
-  SELECT u."feature", '计数表', date(u."day", 'weekday 0', '-6 days'), u."userId" FROM "EntUseCount" u
+-- 先按 动作 × 对象 × 人 × 周 归并再对映射：几十万行日志不逐行去比两百条映射
+audg("action", "entity", "ai", "week_start", "userId", "n") AS (
+  SELECT a."action", a."entity", CASE WHEN a."action" = 'ai_use' AND a."entity" = 'Ai' THEN a."entityId" END, date(a.day, 'weekday 0', '-6 days'), a."userId", COUNT(*)
+  FROM aud a GROUP BY 1, 2, 3, 4, 5
+),
+hits("feature", "source", "week_start", "userId", "n") AS (
+  SELECT u."feature", '计数表', date(u."day", 'weekday 0', '-6 days'), u."userId", SUM(u."n") FROM "EntUseCount" u WHERE u."day" >= (SELECT "since" FROM win) GROUP BY 1, 3, 4
   UNION ALL
   SELECT CASE WHEN a."action" = 'ai_use' AND a."entity" = 'Ai'
-              THEN COALESCE((SELECT x."feature" FROM aif x WHERE x."feature" = 'audit-ai_use-' || a."entityId"), 'audit-ai_use-other')
+              THEN COALESCE((SELECT x."feature" FROM aif x WHERE x."feature" = 'audit-ai_use-' || a."ai"), 'audit-ai_use-other')
               ELSE COALESCE(m."feature", 'audit-other') END,
-         '操作日志', date(a.day, 'weekday 0', '-6 days'), a."userId"
-  FROM aud a LEFT JOIN amap m ON m."action" = a."action" AND m."entity" = a."entity"
-),
-times("feature", "week_start", "n") AS (
-  SELECT "feature", date("day", 'weekday 0', '-6 days'), SUM("n") FROM "EntUseCount" GROUP BY 1, 2
+         '操作日志', a."week_start", a."userId", a."n"
+  FROM audg a LEFT JOIN amap m ON m."action" = a."action" AND m."entity" = a."entity"
 )
 SELECT w.week_start, f."feature", f."source",
        COUNT(DISTINCT h."userId") AS people,
-       CASE WHEN f."source" = '计数表' THEN COALESCE((SELECT t."n" FROM times t WHERE t."feature" = f."feature" AND t."week_start" = w.week_start), 0) ELSE COUNT(h."userId") END AS times,
+       COALESCE(SUM(h."n"), 0) AS times,
        CASE WHEN COUNT(h."userId") > 0 THEN '有人用'
             WHEN f."switch" IS NOT NULL AND COALESCE((SELECT "value" FROM "Setting" WHERE "key" = 'enterprise.cap.' || f."switch"), 'false') <> 'true' THEN '没打开'
             ELSE '没人用' END AS status

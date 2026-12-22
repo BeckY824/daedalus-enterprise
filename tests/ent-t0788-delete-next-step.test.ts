@@ -184,6 +184,24 @@ describe("拿不准的不动", () => {
     await raw.auditLog.updateMany({ where: { entity: "FollowUp", entityId: 老 }, data: { detail: JSON.stringify({ 写了下一步: true }) } });
     await 不动(await 记({ 下一步时间: null }));
   });
+  it("前一条记完换过密钥，再重复记一条：旧指纹比不出，删后一条不动", async () => {
+    for (const 时间 of [后(3), null]) {
+      vi.stubEnv("AUTH_SECRET", "测".repeat(40));
+      await 记({ 下一步: "等对方回复", 下一步时间: 时间 });
+      vi.stubEnv("AUTH_SECRET", "试".repeat(40));
+      await 不动(await 记({ 下一步: "等对方回复", 下一步时间: 时间 }));
+      await raw.project.update({ where: { id: 项目 }, data: 空 });
+      await raw.auditLog.deleteMany({});
+    }
+  });
+  it.each([["线索转来的、没存过时间", 3, false], ["只写了文字", null, true]] as const)("首条沟通是上线前的、查不到记录（%s）：重复记后再删，不动", async (_, 几天, 留meta) => {
+    const 时间 = 几天 === null ? null : 后(几天);
+    const 首 = await 记({ 下一步: "等对方回复", 下一步时间: 时间 });
+    await raw.followUpProject.update({ where: { followUpId: 首 }, data: { withProjectCreate: true } });
+    await raw.auditLog.deleteMany({ where: { entity: "FollowUp", entityId: 首 } });
+    if (!留meta) await raw.entFollowUpMeta.deleteMany({ where: { followUpId: 首 } });
+    await 不动(await 记({ 下一步: "等对方回复", 下一步时间: 时间 }));
+  });
   it("待办上改过时间的，改回原来的时间也一样", async () => {
     const id = await 记();
     expect(await 改项目下一步时间(项目, 后(5))).toEqual({ ok: true });

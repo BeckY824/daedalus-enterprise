@@ -68,6 +68,7 @@ import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import QuickNurture, { 建好话 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
@@ -303,7 +304,7 @@ export default function ProposalCard({
    * 记沟通卡（企业版沟通必须挂项目，11-17）：这位客户我能挂沟通的在推项目。undefined = 还在问；null = 不是企业版、不用挂。
    * 几个要人在卡上选（不猜）；一个就挂它（服务端自己挂）；没有就说先建项目、不能确认
    */
-  const [项目缓存, set项目缓存] = useState<Record<string, { 项目们: { id: string; name: string }[] | null; 能建: boolean } | null>>({});
+  const [项目缓存, set项目缓存] = useState<Record<string, { 项目们: { id: string; name: string }[] | null; 能建: boolean; 建好?: string } | null>>({});
   /* 没项目时我能不能新建项目（跟进能建项目）：能 = 卡上给「去建项目」，不能 = 请负责人先建。换人状态：清单里用清单那份，单张卡自己一份；取项目的在途 / 超时 / 失败都记在里面 */
   const 本库 = useSwapStore(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId, 写: (记号 && 建议结果(记号)) || undefined }], [proposal.id, proposal.kind, proposal.customerId, 记号]));
   const 库 = 批?.同换 ?? 本库;
@@ -873,12 +874,12 @@ export default function ProposalCard({
                 <button type="button" className="cli-link" data-testid="prop-proj-retry" onClick={() => set项目重试((n) => n + 1)}>重试</button>
               </div>
             )}
-            {要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}
+            {要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
             {跟进没项目 && draft.kind === "add_followup" && (
               <div role="note" className="prop-err prop-f-block">
                 {沟通没项目话}
                 {跟进能建项目
-                  ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link></>
+                  ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link>{" "}<QuickNurture 样="链接" customerId={draft.customerId} on建好={(r) => set项目缓存((m) => ({ ...m, [draft.customerId]: { 项目们: r.项目们, 能建: true, 建好: 建好话(r) } }))} /></>
                   : `（${请负责人建项目话}）`}
               </div>
             )}

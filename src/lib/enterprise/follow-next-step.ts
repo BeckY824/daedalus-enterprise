@@ -20,6 +20,9 @@ type 下一步 = { nextStepText?: string | null; nextStepAt?: Date | null };
 const 指纹of = (projectId: string, 文字: string | null, 时间: string | null) =>
   createHmac("sha256", readSecretStrict()).update(`follow-next-step:${JSON.stringify([projectId, 时间, 文字])}`).digest("hex");
 
+/** 哪把密钥算的：换过 AUTH_SECRET 以后，旧指纹对不上不等于写的是别的事 */
+const 钥号of = () => createHmac("sha256", readSecretStrict()).update("follow-next-step:key").digest("hex").slice(0, 8);
+
 /**
  * 拼进日志 detail 的那一格；没写下一步 = 空。followUpId 不给 = 建项目带出的首条沟通（按 withProjectCreate 认）。
  * 只给程序认，操作记录页展开明细时整格不显示（audit-detail.ts）
@@ -27,10 +30,10 @@ const 指纹of = (projectId: string, 文字: string | null, 时间: string | nul
 export function 带出下一步(projectId: string | null | undefined, x: 下一步 | null | undefined, followUpId?: string) {
   if (!projectId || !x || (!x.nextStepText && !x.nextStepAt)) return {};
   const 时间 = x.nextStepAt?.toISOString() ?? null;
-  return { 带出下一步: { 项目id: projectId, ...(followUpId ? { 沟通id: followUpId } : {}), 时间, 指纹: 指纹of(projectId, x.nextStepText || null, 时间) } };
+  return { 带出下一步: { 项目id: projectId, ...(followUpId ? { 沟通id: followUpId } : {}), 时间, 指纹: 指纹of(projectId, x.nextStepText || null, 时间), 钥号: 钥号of() } };
 }
 
-type 记下的 = { 项目id: string; 沟通id?: string; 时间: string | null; 指纹: string };
+type 记下的 = { 项目id: string; 沟通id?: string; 时间: string | null; 指纹: string; 钥号?: string };
 const 有记 = { detail: { contains: '"带出下一步":' } };
 function 读记(detail: string | null): 记下的 | null {
   try { return (JSON.parse(detail ?? "null") as { 带出下一步?: 记下的 } | null)?.带出下一步 ?? null; } catch { return null; }
@@ -50,7 +53,7 @@ export async function 删沟通带走下一步(tx: Prisma.TransactionClient, me:
     });
     const 份 = 行们.map((r) => ({ at: r.at, 记: 读记(r.detail) })).find(({ 记 }) => 记?.项目id === projectId && (记.沟通id ? 记.沟通id === f.id : 挂.withProjectCreate));
     if (!份?.记) return null;
-    const { 时间, 指纹 } = 份.记;
+    const { 时间, 指纹, 钥号 } = 份.记;
     const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, nextStepText: true, nextStepAt: true } });
     if (!p || 指纹of(projectId, p.nextStepText || null, p.nextStepAt?.toISOString() ?? null) !== 指纹) return null;
 
@@ -71,6 +74,10 @@ export async function 删沟通带走下一步(tx: Prisma.TransactionClient, me:
         const 它的行 = 别的行.filter((r) => (r.entity === "FollowUp" ? r.entityId === x.followUpId : x.withProjectCreate));
         const 记们 = 它的行.map((r) => 读记(r.detail)).filter((y) => y?.项目id === projectId && (!y.沟通id || y.沟通id === x.followUpId));
         if (记们.some((y) => y!.指纹 === 指纹)) return null;
+        // 时间一样、指纹是换密钥之前算的：比不出写的是不是同一份，不动
+        if (记们.some((y) => y!.时间 === 时间 && y!.钥号 !== 钥号)) return null;
+        // 首条沟通没有记录（上线前建的项目，日志没标写没写过下一步）：没存时间或时间一样都算拿不准，不动
+        if (x.withProjectCreate && !记们.length && (!x.followUp.entMeta || (x.followUp.entMeta.nextAt?.toISOString() ?? null) === 时间)) return null;
         // 时间一样（或都没填时间、但标着写过下一步），却没有记下写的是什么：拿不准，不动
         const 同时间 = (x.followUp.entMeta?.nextAt?.toISOString() ?? null) === 时间;
         if (同时间 && (时间 || 它的行.length) && !记们.some((y) => y!.时间 === 时间)) return null;

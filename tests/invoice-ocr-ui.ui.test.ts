@@ -122,6 +122,25 @@ it("1 取消识别：只停识别、不填、文件还在（可点「不用这�
   await page.close();
 });
 
+it("T-0789 大写小写对不上：金额格空着、提示写清两个数；和「两张票」提示并排；不录金额时不说金额的事", async () => {
+  const 话 = "大写是 950.00、小写是 95000.00，请核对后手填";
+  const 回话 = () => 回({ ...认({ 发票号码: 号甲, 币种: "CNY" }, "文件里像有两张票，只认了第一张"), 金额提示: 话 });
+  const { page } = await open(1280, "inv", 数据());
+  await 接口(page, [回话()]);
+  await 开表(page); await 选(page);
+  await pw(page.getByTestId("invoice-ocr-amount-note")).toHaveText(话);
+  await pw(page.getByTestId("invoice-ocr-note")).toHaveText("文件里像有两张票，只认了第一张");
+  expect(await 值(page, "发票金额")).toBe("");
+  expect(await 值(page, "发票号码")).toBe(号甲);
+  await page.close();
+  const { page: 二 } = await open(1280, "inv", 数据({ 录金额: false }));
+  await 接口(二, [回话()]);
+  await 开表(二); await 选(二);
+  await pw(二.getByTestId("invoice-ocr-msg")).toContainText("认出了");
+  await pw(二.getByTestId("invoice-ocr-amount-note")).toHaveCount(0);
+  await 二.close();
+});
+
 it("2 认出几样 / 没认出哪几样 / 完全没认出 / 两张票提示 / 购方名只显示", async () => {
   const { page } = await open(1280, "inv", 数据());
   await 接口(page, [回(认({ 发票号码: 号甲, 币种: "CNY", 购方名: "编造购方甲" }, "文件里像有两张票，只认了第一张")), 回(没认)]);

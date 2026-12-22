@@ -23,6 +23,7 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { chatJSON, llmEnabled } from "@/lib/llm";
+import { recordAiUse } from "@/lib/ai-usage";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -47,7 +48,9 @@ import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/cr
 import type { 授权状态 } from "@/lib/license";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 字段权限of } from "@/lib/enterprise/field-perm";
 import { 滤同事项目计划 } from "@/lib/enterprise/plan-owner-view";
 import { 项目金额遮 } from "@/lib/project/amount-mask";
@@ -266,11 +269,16 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
   const cid = 项目本体?.customerId ?? 客户id;
   // 别线公海客户（公海按业务线开着）：只给名，不读记录、不进速览；同客户页 ai.ts，放在取数和花钱之前
   if (await 别线公海只读(会话人, cid)) return { ok: false, error: 拒话 };
+  // 项目自己在别线公海（T-0803）：同样只给名
+  if (项目本体?.pooledAt && (await 别线公海项目只给名(我.id, [项目本体.id])).size) return { ok: false, error: 拒话 };
 
   const 可见跟进 = await 客户跟进可见条件(我, cid);
   // 只因创建人身份看得到的客户（E-602，同 P-看-21）：别人记的沟通不给、名下项目不列（同客户页沟通汇总），只留本人记的
   const 仅创建 = 企业 && (await 仅创建或市管(defaultClient, [cid])).size > 0;
   const 项目线 = 项目本体 ? [{ projectNode: null }, { projectNode: { projectId: 项目本体.id } }] : null;
+  // 同事写在别线公海项目上的先排掉再取最近几条；可见 = 排别线之前这个人本来看得到的（T-0803）
+  const 口 = await 开AI口(会话人);
+  const 可见: Prisma.FollowUpWhereInput = { AND: [...(可见跟进 ? [可见跟进] : []), ...(仅创建 ? [{ ownerId: 我.id }] : []), ...(项目线 ? [{ OR: 项目线 }] : [])] };
   const customer = await prisma.customer.findUnique({
     where: { id: cid },
     select: {
@@ -285,14 +293,15 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
       tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } }, take: 10 },
       plans: { where: { done: false }, select: { subject: true, plannedAt: true, plannedOn: true, method: true, ownerId: true, projectId: true } },
       followUps: {
-        where: { AND: [...(可见跟进 ? [可见跟进] : []), ...(仅创建 ? [{ ownerId: 我.id } as Prisma.FollowUpWhereInput] : []), ...(项目线 ? [{ OR: 项目线 } as Prisma.FollowUpWhereInput] : [])] },
+        where: 口.沟通({}, 可见),
         orderBy: { occurredAt: "desc" },
         take: 跟进条数,
-        select: { id: true, projectNode: { select: { projectId: true } }, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
+        select: { id: true, ownerId: true, projectNode: { select: { projectId: true } }, type: true, title: true, content: true, occurredAt: true, duration: true, owner: { select: { name: true } }, source: { select: { text: true } } },
       },
     },
   });
   if (!customer) return { ok: false, error: 拒话 };
+  customer.followUps = await AI可读沟通(会话人, customer.followUps, cid);
 
   const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
   // 送模型的文字一律过「净」：抹联系方式、公海打码，金额被遮的人再抹钱数（沟通、备注、下一步、待办标题、痛点、下次计划主题、项目名同一覆盖面）
@@ -306,7 +315,7 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
     展示项目 = [项目本体];
   } else {
     const 候选 = await prisma.project.findMany({
-      where: { customerId: customer.id, result: null, ...(企业 ? { pooledAt: null } : {}) },
+      where: 口.项目({ customerId: customer.id, result: null, ...(企业 ? { pooledAt: null } : {}) }),
       orderBy: { updatedAt: "desc" },
       take: 项目候选上限,
       select: { id: true, name: true, customerId: true, ownerId: true, phase: true, node: true, result: true, contactId: true, nextStepAt: true, nextStepText: true, pooledAt: true, source: true, expectedDealAt: true, painPoints: true },
@@ -343,11 +352,12 @@ async function 生成(客户id: string, 项目id: string, userId: string, 现在
     );
   }
 
-  if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 资料不够话.速览 };
+  const 别线话 = await 口.沟通空话(cid, 可见, customer.followUps.length);
+  if (!customer.followUps.some((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))) && !项目们.length) return { ok: false, error: 别线话 ? `这位客户${别线话}，也没有能用的项目，暂时写不出速览` : 资料不够话.速览 };
 
   const followUps = customer.followUps.filter((f) => !(f.projectNode && 挡掉项目.has(f.projectNode.projectId))).map((f) => ({ ...f, title: 净(f.title), content: 净(f.content), source: f.source ? { ...f.source, text: 净(f.source.text) } : f.source }));
   const 编号表 = new Map<number, string>(followUps.map((f, i) => [i + 1, f.id]));
-  const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : "（还没有沟通记录）";
+  const timeline = followUps.length ? formatTimeline(followUps, { numbered: true }) : 别线话 ? `（${别线话}；不要写成没联系过，也不要编聊过什么）` : "（还没有沟通记录）";
 
   const 整串是号 = (s: string) => {
     const t = s.trim();
@@ -453,5 +463,7 @@ ${timeline}
   }
   const 速览 = 校验速览(raw, 编号表);
   if (!速览) return { ok: false, error: "战前速览生成失败（AI 返回的格式不对），请稍后重试" };
+  // 记一次 AI 用量（T-0765）：摘要不带客户名和正文；写日志失败 recordAudit 自己吞掉，不影响结果
+  await recordAiUse(我, "prebrief", "AI 会前简报", 项目id || 客户id);
   return { ok: true, 速览 };
 }

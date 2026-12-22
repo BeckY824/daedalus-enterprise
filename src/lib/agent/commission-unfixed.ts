@@ -1,3 +1,4 @@
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import type { Prisma } from "@/generated/prisma";
 import { prisma, defaultClient } from "../prisma";
 import { 限定的我 } from "../team-scope";
@@ -28,7 +29,8 @@ export async function 钱表收到项目(userId: string, 提成表: boolean): Pr
   const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } }) : null;
   // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
   if (我 === null && !(提成表 && (企业版() || 本人?.role !== "ADMIN"))) return { ids: null, 看得到提成: [] };
-  const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
+  const 口 = await 开AI口(userId); // 别线公海项目的钱不给（T-0803）
+  const 项目们 = await prisma.project.findMany({ where: 口.项目(), select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
   if (!提成表) return { ids: 项目们.map((p) => p.id), 看得到提成: [] };
   let 看得到 = 项目们;
   if (本人) {
@@ -75,7 +77,8 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
     点了项目 ? { OR: [{ phase: "订单" }, { result: null }] } : { phase: "订单" },
     { OR: [{ entCommission: { is: null } }, { entCommission: { is: { fixedAt: null } } }, { commissionOfflineSettledAt: { not: null } }, { commissionOfflinePendingAt: { not: null } }, { result: "异常状态" }] },
   ];
-  const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, ...范围] },
+  const 口 = await 开AI口(userId);
+  const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, ...范围] }),
     select: { id: true, name: true, phase: true, result: true, ownerId: true, pooledAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, entCommission: { select: { basePrice: true } } },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;

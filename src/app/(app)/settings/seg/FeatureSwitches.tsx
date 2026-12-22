@@ -30,6 +30,8 @@ const 项们: readonly 项[] = [
   { 键: "pool_by_line", 锚: "org.switch.pool_by_line", 渲: (p) => <Switch data-set-id="org.switch.pool_by_line" {...p} />, testid: "feat-switch-pool-by-line", 动作: 设公海按业务线 },
   { 键: "create_roles", 锚: "org.switch.create_roles", 渲: (p) => <Switch data-set-id="org.switch.create_roles" {...p} />, testid: "feat-switch-create-roles", 动作: 设新建限角色 },
   { 键: "coach_scope", 锚: "org.switch.coach_scope", 渲: (p) => <Switch data-set-id="org.switch.coach_scope" {...p} />, testid: "feat-switch-coach-scope", 动作: 设教练范围开关 },
+  // 自动分配（付费，T-0577）：能力开关，没设 = 开
+  { 键: "auto_assign", 锚: "org.switch.auto_assign", 渲: (p) => <Switch data-set-id="org.switch.auto_assign" {...p} />, testid: "feat-switch-auto-assign", 动作: (v) => 设粘贴开关("auto_assign", v) },
   // 首页粘贴聊天 4 项 + 飞书消息直写总入口（E-1084，12-08；原「开关总览」里的入口，总览删后补回这里）
   { 键: "paste_direct_write", 锚: "org.switch.paste_direct_write", 渲: (p) => <Switch data-set-id="org.switch.paste_direct_write" {...p} />, testid: "feat-switch-paste-direct-write", 动作: (v) => 设粘贴开关("paste_direct_write", v) },
   { 键: "paste_confirm_first", 锚: "org.switch.paste_confirm_first", 渲: (p) => <Switch data-set-id="org.switch.paste_confirm_first" {...p} />, testid: "feat-switch-paste-confirm-first", 动作: (v) => 设粘贴开关("paste_confirm_first", v) },
@@ -104,7 +106,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
           // 父开关：lead_assign 看组织规则「线索分配」；粘贴直写（自动填入 / 自动推进的父）看它实际生效的值（含刚拨的）
           const 父关了 = !!s.parent && (s.parent === "lead_assign" ? !value.规则开着.线索分配 : !开着(s.parent));
           const 父名 = s.parent === "lead_assign" || !s.parent ? 规则.线索分配.名 : 开关of[s.parent].名;
-          const 授权未含 = (p.键 === "paste_direct_write" && !!value.直写授权未含) || (p.键 === "receive_calendar" && !!value.接收日历授权未含);
+          const 授权未含 = (p.键 === "paste_direct_write" && !!value.直写授权未含) || (p.键 === "receive_calendar" && !!value.接收日历授权未含) || (p.键 === "auto_assign" && !!value.自动分配授权未含);
           const 打不开 = 父关了 && !开着(p.键);
           const 不起作用 = 父关了 && 开着(p.键);
           return (
@@ -117,7 +119,7 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
               {p.键 === "create_roles" && <新建限角色名单 ctx={ctx} 开着={开着(p.键)} />}
               {p.键 === "coach_scope" && <CoachScopeList ctx={ctx} 开着={开着(p.键)} />}
               {不起作用 && <p className="org-rule-say org-rule-lock" role="note">{父关着打不开(父名)}；现在开着不起作用，可以关掉</p>}
-              {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : "feat-switch-paste-license-note"}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
+              {授权未含 && <p className="org-rule-say org-rule-lock" role="note" data-testid={p.键 === "receive_calendar" ? "feat-switch-receive-license-note" : p.键 === "auto_assign" ? "feat-switch-auto-assign-license-note" : "feat-switch-paste-license-note"}>授权未含，不起作用（库里已开，授权文件没包含这个功能）</p>}
             </div>
           );
         })}

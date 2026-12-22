@@ -9,6 +9,7 @@ import { useNavGo } from "@/lib/nav-pending";
 import Link from "next/link";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Button, Pagination, Space, Segmented, Tag, Tooltip, Typography, type SelectProps } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import { CloseOutlined, PlusOutlined, ThunderboltOutlined } from "@ant-design/icons";
 import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
@@ -56,7 +57,7 @@ import CountUp from "@/components/CountUp";
 import { 量变形起点, 放变形 } from "./view-morph";
 import { 看板要点, 三态标说明, type 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 再看一列 } from "../customers/board-actions";
-import { 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
+import { 看板查询串, 读看板位置, 写看板位置, 刷新则清, 设看板用户 } from "@/lib/board-more-keep";
 import { 再看项目页一列, 项目标签筛选项 } from "./board-actions";
 import { useNewProjectFlow } from "./NewProjectFlow";
 import { useBoardDrag } from "./board-drag";
@@ -120,7 +121,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -176,6 +177,8 @@ export default function ProjectsView({
    * 新线索页一直有；企业版项目页阶段筛到「线索」时也有（11-01 会议 §5：分配入口搬进项目列表），那里不显示配额
    */
   能自动分配?: boolean;
+  /** 没开通「自动分配」（付费，T-0577）：只留「分配」，行末和批量都不摆自动分配 */
+  没开通自动?: boolean;
   /** 销售管理 / 总管理：客户在客户公海里的项目也摆「分配」（客户连名下公海项目整包给这位销售，P-公海-10）；自动分配照不摆 */
   能分公海客户项目?: boolean;
   /** 新线索页：「待分配新线索 N 条」那一行（11-21，替原来一事一张的黄色大卡；同首页，lib/project/list.ts 数待分配）；没有 / 正筛着它 = null */
@@ -354,7 +357,7 @@ export default function ProjectsView({
     set再看错((m) => { const n = { ...m }; delete n[c.列]; return n; });
     try {
       // 客户页看板带客户页那一行筛选（customers/board-actions.ts）；/projects、市场「我分出去的」照项目页的条件（projects/board-actions.ts）
-      const r = await (客户页 ? 再看一列 : 再看项目页一列)(window.location.search, c.列, 已有.length);
+      const r = await (客户页 ? 再看一列 : 再看项目页一列)(看板查询串(window.location.search, 能按号码筛), c.列, 已有.length);
       if (最新.current.看板 !== 源) return;
       if (!r.ok) return void set再看错((m) => ({ ...m, [c.列]: r.error }));
       const 有过 = new Set(已有.map((x) => x.id));
@@ -438,7 +441,7 @@ export default function ProjectsView({
             let 行: 看板卡片[] = [];
             let 总 = c.数;
             while (行.length < 要 && !停) {
-              const r = await (客户页 ? 再看一列 : 再看项目页一列)(location.search, c.列, c.行.length + 行.length, Math.min(100, 要 - 行.length));
+              const r = await (客户页 ? 再看一列 : 再看项目页一列)(看板查询串(location.search, 能按号码筛), c.列, c.行.length + 行.length, Math.min(100, 要 - 行.length));
               if (!r.ok || !r.行.length) break;
               行 = [...行, ...r.行];
               总 = r.总;
@@ -674,14 +677,14 @@ export default function ProjectsView({
         <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
       ) : null) : r.pooled && !能分公海客户项目 ? null : r.虚线只读 ? (
         // 虚线上级只读（E-1226 二）：转让、改派、自动分配一律不给，按钮置灰写原因（服务端同样拦；新线索页和项目页筛线索都一样）
-        <Tooltip title={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></Tooltip>
+        <WhyOff why={r.虚线只读}><Button aria-label={`${新线索 && r.已分给销售 ? "改派" : "分配"} ${r.name}（虚线上级只读）`} {...行钮} disabled>{新线索 && r.已分给销售 ? "改派" : "分配"}</Button></WhyOff>
       ) : 新线索 && r.已分给销售 ? (r.能转让 ? null : (
         // 已分给销售的行（新线索页）：能转让项目的人去详情转让，收掉按钮；转不了的（市场管理、不是直属上级的销售管理）保留单条指定，叫「改派」，不摆自动分配（服务端一直允许单条改派）
         <Button aria-label={`改派 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>改派</Button>
       )) : (
         <Space size={2}>
           <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-          <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>
+          {!没开通自动 && <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>}
         </Space>
       )),
     }] : []),
@@ -894,7 +897,7 @@ export default function ProjectsView({
   );
 
   /** 列表的批量动作，电脑批量条和手机卡片批量条共用 */
-  const 批量钮 = 可分 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
+  const 批量钮 = 可分 && !没开通自动 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
     <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
   ) : undefined;
 

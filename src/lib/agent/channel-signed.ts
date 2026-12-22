@@ -5,6 +5,7 @@
  */
 import type { BusinessConfig } from "../business-config";
 import { runQuery } from "../report-run";
+import { 开AI口 } from "../enterprise/pool-line-gate";
 import { 仅创建人ids } from "../project/list";
 import { 合计文字 } from "../currency";
 
@@ -12,7 +13,8 @@ export type 渠道币额 = { 币种: string; 合计: number };
 
 /** 渠道 id → 各币种签约额（两位小数、按币种分开不换汇）。没有签约的渠道不在表里 */
 export async function 项目渠道签约表(b: BusinessConfig, userId: string): Promise<Map<string, 渠道币额[]>> {
-  const rows = await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, b, undefined, await 仅创建人ids({ id: userId }), undefined, true);
+  const 口 = await 开AI口(userId); // 别线公海项目的签约不算进渠道（T-0803）
+  const rows = await runQuery({ metric: "contract_amount", groupBy: "channel", from: null, to: null }, b, undefined, await 仅创建人ids({ id: userId }), undefined, true, 口.项目());
   const 表 = new Map<string, 渠道币额[]>();
   for (const r of rows) {
     const id = (r.key ?? "").split("|")[0];

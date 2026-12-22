@@ -18,6 +18,7 @@ import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
 import FollowPlanBox from "./FollowPlanBox";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
+import { WhyOff } from "@/components/SchemeC"; import { 批量删灰话 } from "@/lib/disabled-why";
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
@@ -71,7 +72,7 @@ import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
-import { 额外筛选项们 } from "@/components/extra-filter-items";
+import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
@@ -775,8 +776,8 @@ export default function CustomersView({
               popupRender={(menu) => <>{下拉说明(字典定义.custStatus.说明)}{menu}</>} popupMatchSelectWidth={false}
               // 释义收成一行（L-新7）：原来每项两三行，一屏只露 4 项；放不下省略号、悬停看全
               {...释义下拉(字典释义?.状态, undefined, true)}
-              value={f.custStatus || undefined} onChange={(v) => apply({ custStatus: v ?? "" })}
-              options={[...new Set([...客户状态选项, ...(f.custStatus ? [f.custStatus] : [])])].map((s) => ({ value: s, label: s }))} />
+              {...多选属性(f.custStatus, (v) => apply({ custStatus: v }), 客户状态选项.length)}
+              options={[...new Set([...客户状态选项, ...读多选(f.custStatus)])].map((s) => ({ value: s, label: s }))} />
           ),
         }]
       : [{
@@ -849,8 +850,8 @@ export default function CustomersView({
         }, {
           键: "node", 名: "进程", 宽: 130, 默认外露: true, 挤: true, 有值: !!f.node,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear value={f.node || undefined} popupMatchSelectWidth={false}
-              onChange={(v?: string | null) => apply({ node: v ?? "" })} options={进程选项} />
+            <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear popupMatchSelectWidth={false}
+              {...多选属性(f.node, (v) => apply({ node: v }), 选项个数(进程选项))} options={进程选项} />
           ),
         }]
       : []),
@@ -881,7 +882,7 @@ export default function CustomersView({
           键: "level", 名: "级别", 宽: 120, 默认外露: false, 有值: !!f.level,
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部级别" allowClear aria-label="客户级别"
-              value={f.level || undefined} onChange={(v) => apply({ level: v ?? "" })}
+              {...多选属性(f.level, (v) => apply({ level: v }))}
               options={[...级别选项(), { value: 未分级, label: 未分级 }]} />
           ),
         }, {
@@ -908,9 +909,9 @@ export default function CustomersView({
           // 框 160（F-049 审查）：钉到外面时「全部客户来源」、选中后的「客户介绍（触点）」都留足；窄屏照 globals.css 收缩规则
           键: "channelId", 名: "客户来源", 宽: 160, 默认外露: false, 有值: !!f.channelId,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} placeholder="全部客户来源" allowClear aria-label="客户来源" showSearch
+            <FilterSelect style={style} placeholder="全部客户来源" allowClear aria-label="客户来源"
               popupMatchSelectWidth={false} classNames={{ popup: { root: "src-filter-pop" } }}
-              value={f.channelId || undefined} onChange={(v) => apply({ channelId: v ?? "" })}
+              {...多选属性(f.channelId, (v) => apply({ channelId: v }), 选项个数(渠道筛选项))}
               options={渠道筛选项} />
           ),
         }, {
@@ -920,8 +921,8 @@ export default function CustomersView({
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部国家" allowClear aria-label="国家"
               popupMatchSelectWidth={false}
-              value={f.country || undefined} onChange={(v) => apply({ country: v ?? "" })}
-              options={[...new Set([...国家们.filter((x) => 有值(x)), ...(f.country ? [f.country] : [])])].map((x) => ({ value: x, label: x }))} />
+              {...多选属性(f.country, (v) => apply({ country: v }), 国家们.length)}
+              options={[...new Set([...国家们.filter((x) => 有值(x)), ...读多选(f.country)])].map((x) => ({ value: x, label: x }))} />
           ),
         }, {
           /*
@@ -966,8 +967,8 @@ export default function CustomersView({
           键: "source", 名: "来源", 宽: 130, 默认外露: false, 有值: !!f.source,
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部来源" allowClear
-              value={f.source || undefined} onChange={(v) => apply({ source: v ?? "" })}
-              options={[...new Set([...b.sources, ...(f.source ? [f.source] : [])])].map((x) => ({ value: x, label: x }))} />
+              {...(企业 ? 多选属性(f.source, (v) => apply({ source: v }), b.sources.length) : { value: f.source || undefined, onChange: (v?: string) => apply({ source: v ?? "" }) })}
+              options={[...new Set([...b.sources, ...读多选(f.source)])].map((x) => ({ value: x, label: x }))} />
           ),
         }]
       : []),
@@ -1319,7 +1320,7 @@ export default function CustomersView({
           <div>
             <Space size={2}>
               {公海里 && 能新建和领取 && 能领 && (
-                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
+                <WhyOff why={领不回.has(r.id) && 原负责人不能领回提示}><Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
                   onClick={async () => {
                     // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
                     if (!取领取闸().可以领()) {
@@ -1329,7 +1330,7 @@ export default function CustomersView({
                     }
                     set领取中id(r.id);
                     try { 公海提示(await 领取([r.id]), "领取", [r.id]); } finally { 取领取闸().领完了(); set领取中id(null); }
-                  }}>领取</Button>
+                  }}>领取</Button></WhyOff>
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
@@ -1385,7 +1386,7 @@ export default function CustomersView({
   */
   const 看法切换 = 项目看板
     ? (!空库 || 市场视图) && !子集 && (市场视图
-      ? <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换市场视图("out", router, 切我分出去的去掉(f.channelId))} />
+      ? <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换市场视图("out", router, 切我分出去的去掉(f.channelId, f))} />
       : <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={换项目看法到 ?? 项目看法} onChange={换项目看法} />)
     : 能看板 && !空库 && <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={看法} onChange={set看法} />;
   /** 「新建 ▾ → 新建项目」点一次挂一份（换 key 重挂 = 重新打开选新老客户的框）；0 = 还没点过、不加载 */
@@ -1466,8 +1467,8 @@ export default function CustomersView({
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
     const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
       : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
-    return <><span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
-      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></span>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
+    return <><WhyOff why={灰}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
+      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></WhyOff>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
   };
 
   return (
@@ -1766,20 +1767,19 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {!含页外 && !含只读能转 && 能删 && <Button
+            {!含页外 && !含只读能转 && 能删 && <WhyOff why={selected.every((id) => 删不了.has(id)) && 批量删灰话(选中行.length > 0 && 选中行.every((r) => !!r.pool))}><Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
               // 勾的全是删不了的：灰着；混着的不再整批拦下，框里写明跳过谁、删其余的（原型 cu.bulkdel）
               disabled={selected.every((id) => 删不了.has(id))}
-              title={selected.every((id) => 删不了.has(id)) ? "勾的都不是你负责的，删不了" : undefined}
               onClick={() => {
                 const 名 = (id: string) => { const r = 选中行.find((x) => x.id === id); return { id, name: r ? 叫(r) : "" }; };
                 void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
               }}
             >
               删除
-            </Button>}
+            </Button></WhyOff>}
             {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
             {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}
           </>

@@ -11,6 +11,7 @@ import { LinkPending } from "@/components/NavProgress";
 import { Button, Card, Input, Select, Space } from "antd";
 import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
 import InlineConfirm from "@/components/InlineConfirm";
+import { WhyOff } from "@/components/SchemeC";
 import { 关联说明上限 } from "@/lib/enterprise/customer-v2";
 import type { 关联一行 } from "@/lib/enterprise/customer-v2-db";
 import { 搜客户, type 可挑客户 } from "./pick";
@@ -149,7 +150,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
           />
           <Input size="small" value={说明} maxLength={关联说明上限} placeholder="一句话说明关系（选填），如 同一集团" onChange={(e) => set说明(e.target.value)} aria-label="关系说明" />
           <Space size={6}>
-            <Button
+            <WhyOff why={!挑中 && "先挑一位要关联的客户"}><Button
               size="small"
               type="primary"
               disabled={!挑中}
@@ -157,7 +158,7 @@ export default function LinkedCustomers({ customerId, 关联们, 只读, 起手 
               onClick={() => void 跑(() => 关联客户(customerId, 挑中!, 说明), "关联好了").then((ok) => ok && set加着(false))}
             >
               关联
-            </Button>
+            </Button></WhyOff>
             <Button size="small" onClick={() => set加着(false)}>取消</Button>
           </Space>
         </div>

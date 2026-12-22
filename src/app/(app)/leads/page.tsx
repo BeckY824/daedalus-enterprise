@@ -18,6 +18,7 @@ import { 看板分列 } from "@/lib/project/board";
 import ProjectsView from "../projects/ProjectsView";
 import { 改项目下一步时间 } from "../projects/actions";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function LeadsPage({
     const 能自动分配 = 线索分配开着 && 能分配(await 读组织(), me);
     // 「待分配新线索 N 条」那一行（11-21，替原来一事一张的黄色大卡）：同首页；正筛着它（f=await-assign）时页头已有标签，不再摆
     const 待分配 = sp.f === 待分配筛 ? null : await 数待分配(me).catch((e) => { console.error("[待分配] 新线索页没数出来", e); return null; });
-    return <ProjectsView 我id={me.id} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, undefined, undefined, d.看板合计)} 阶段="线索" 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待分配={待分配} 能新建={能新建(me, await 权限组织())} />;
+    return <ProjectsView 我id={me.id} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, undefined, undefined, d.看板合计)} 阶段="线索" 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待分配={待分配} 能新建={能新建(me, await 权限组织())} />;
   }
   const where: Prisma.LeadWhereInput = {
     AND: [await 线索关键词条件(sp.keyword)],
@@ -94,6 +95,7 @@ export default async function LeadsPage({
       filters={{ keyword: sp.keyword ?? "", status: sp.status ?? "", ownerId: sp.ownerId ?? "", source: sp.source ?? "" }}
       来源们={来源们}
       能自动分配={能自动分配}
+      没开通自动={!自动分配能用()}
       企业版项目={企业版项目}
       要下一步={要下一步}
       线索分配开着={线索分配开着}

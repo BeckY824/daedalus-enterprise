@@ -10,6 +10,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { getBusiness } from "@/lib/business";
 import { 读看板一列, 每列条数 } from "@/lib/project/list";
 import type { 项目行 } from "@/lib/project/board";
+import { 电话筛选失效, 筛选变了话 } from "@/lib/enterprise/stale-phone-filter";
 import { 项目页筛选 } from "./page-query";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 其他项 } from "@/lib/enterprise/dict-kinds";
@@ -41,6 +42,7 @@ export async function 再看项目页一列(地址栏: unknown, 列: unknown, �
   const { sp } = 项目页筛选(Object.fromEntries(值) as Record<string, string>);
   // 企业版 ?pool=1 首屏转去 /pool（board-page.tsx），这里没有看板
   if (企业版() && sp.pool === "1") return { ok: false, error: "这里没有看板" };
+  if (await 电话筛选失效(sp, me.id)) return { ok: false, error: 筛选变了话 };
   const r = await 读看板一列(me, { ...sp, sort: undefined }, 列, 偏移, 条数);
   if (!r) return { ok: false, error: "参数不对" };
   return { ok: true, 行: r.行, 总: r.总 };

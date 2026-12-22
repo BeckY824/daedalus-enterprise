@@ -433,7 +433,7 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 /* 只挑**直接**子元素那句说明。写成 `.rec-ai-idle span` 的话，
    antd 按钮把自己的文字也放在一个 span 里——「生成简报」四个字会被染成灰色、
    字号还被压小，压在蓝底上等于看不见（2026-09-18 报上来的） */
-.rec-ai-idle > span { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.6; }
+.rec-ai-idle > span:not(.why-off) { font-size: var(--fs-min); color: var(--text-muted); line-height: 1.6; }
 
 
 /* 带字数统计的多行输入（业务简介）。antd 把「x/500」绝对定位在框子下面那一行，

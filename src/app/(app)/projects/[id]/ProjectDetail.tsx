@@ -69,6 +69,7 @@ import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
 import AiWait from "@/components/AiWait";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
+import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
@@ -239,7 +240,7 @@ export type 项目详情 = {
   /** 企业版指定回复时间（11-17）：北京墙钟「YYYY-MM-DD HH:mm」，没填 null；不是企业版不传 */
   指定回复?: 回复两格;
   /** 指定分配时间（企业版，11-17 PR3）：还没到点的定时；时间 = 北京墙钟，给谁 = 指定分配的接手人（自动分配 null），能动 = 录入人 / 能分配的人 */
-  定时分配?: { 时间: string; 给谁: string | null; 能动: boolean };
+  定时分配?: { 时间: string; 给谁: string | null; 能动: boolean; /** 排的是自动分配、公司没开通（付费，T-0577）：到点不分，只留取消 */ 没开通?: true };
   /** 超时未跟进自动转过来、客户还在别人名下（11-17，lib/enterprise/reply-overdue.ts 规则 3 的例外）：那人的名字，只给负责人本人；没有 = 不提示 */
   客户在谁名下?: string;
   /** 主动放弃（豁免，32H，lib/enterprise/lead-giveup.ts）：新分配给我、我还没记有效沟通的线索才有；可 = false 时按钮灰着、写为什么 */
@@ -1321,7 +1322,7 @@ export default function ProjectDetail({
     </div>
   );
   const 进程钮 = (不在当前: string | undefined) => {
-    const 灰着 = (原因: string | undefined, 钮: ReactNode, 点了?: () => void) => (原因 ? <Tooltip title={原因}><span className="proj-stage-tip" onClick={点了}>{钮}</span></Tooltip> : 钮);
+    const 灰着 = (原因: string | undefined, 钮: ReactNode, 点了?: () => void) => (原因 ? <WhyOff why={原因} className="proj-stage-tip" on点灰={点了}>{钮}</WhyOff> : 钮);
     const 完成灰 = 不在当前 ?? 完成不了;
     // 有结局的「改回进程」：客户整体在公海时灰着写原因（不藏：藏了负责人不知道按钮去哪了），服务端 改节点 同样拦
     const 改回灰 = 不在当前 ?? 动不了 ?? (p.客户在公海 ? 客户在公海不能改回话 : undefined);
@@ -1741,10 +1742,10 @@ export default function ProjectDetail({
           <ProjectInlineField<string>
             名="定时分配"
             值={p.定时分配.时间}
-            能改={p.定时分配.能动 && !忙}
+            能改={p.定时分配.能动 && !p.定时分配.没开通 && !忙}
             显示={(v) => {
               // 卡窄（右栏约 210px）：时间、分给谁可以折行，不截断
-              const 话 = `${短时刻(北京墙钟转时刻(v)) ?? v} ${p.定时分配?.给谁 ? `分给 ${p.定时分配.给谁}` : "自动分配"}`;
+              const 话 = `${短时刻(北京墙钟转时刻(v)) ?? v} ${p.定时分配?.给谁 ? `分给 ${p.定时分配.给谁}` : p.定时分配?.没开通 ? "自动分配（没有开通，到点不分）" : "自动分配"}`;
               return <span title={`${话}（北京时间）`} style={可折行样}>{话}</span>;
             }}
             存={async (v) => {
@@ -1757,7 +1758,7 @@ export default function ProjectDetail({
           />
           {p.定时分配.能动 && (
             <Space size={4}>
-              <Button size="small" type="link" disabled={忙} onClick={() => void 跑(() => 定时分配现在分(p.id), "已分配")}>现在分配</Button>
+              {!p.定时分配.没开通 && <Button size="small" type="link" disabled={忙} onClick={() => void 跑(() => 定时分配现在分(p.id), "已分配")}>现在分配</Button>}
               <Button size="small" type="link" disabled={忙} onClick={() => void 跑(() => 取消定时分配(p.id), "已取消定时，留在新线索待分配")}>取消定时</Button>
             </Space>
           )}
@@ -1997,14 +1998,13 @@ export default function ProjectDetail({
       )}
       {/* 企业版交付结清只在尾款结算这一步摆按钮（客户 11-19 定稿）；别的节点上面那行写清要先推到哪 */}
       {!交付了 && !交付不在尾款 && (
-        <Button
+        <WhyOff why={不能改 ?? (差.length ? `还差${差.join("、")}` : null)}><Button
           style={{ marginTop: 8 }}
           disabled={!可改 || 忙 || 差.length > 0}
-          title={不能改 ?? (差.length ? `还差${差.join("、")}` : undefined)}
           onClick={() => 结束确认({ phase: "订单", node: p.phase === "订单" ? p.node : 字典.节点们.订单[字典.节点们.订单.length - 1], result: 交付结局 })}
         >
           {交付叫法}
-        </Button>
+        </Button></WhyOff>
       )}
     </Card>
   );
@@ -2227,7 +2227,7 @@ export default function ProjectDetail({
     <>
       {p.能领取 && <Button size={嵌入 ? "small" : undefined} type="primary" disabled={忙} onClick={() => void 跑(() => 领取项目(p.id), "已领取，你是这个项目的负责人了")}>领取</Button>}
       {/* 企业版原负责人：按钮摆着、灰着，悬停说为什么（接口也拦，lib/project/db.ts 领取公海项目） */}
-      {!p.能领取 && p.领取不给 && <Tooltip title={p.领取不给}><Button size={嵌入 ? "small" : undefined} type="primary" disabled>领取</Button></Tooltip>}
+      {!p.能领取 && p.领取不给 && <WhyOff why={p.领取不给}><Button size={嵌入 ? "small" : undefined} type="primary" disabled>领取</Button></WhyOff>}
     </>
   );
   // 企业版换负责人单独一个按钮（10-30），弹窗说清转了会怎样、点「确认转让」才转（U-项目-07）
@@ -2235,7 +2235,7 @@ export default function ProjectDetail({
   const 转给钮 = 能项目转让(p, 候选) ? (
     <Button size={嵌入 ? "small" : undefined} title={嵌入 ? "只转当前页签的项目，客户不动" : undefined} disabled={忙} onClick={() => { set转给谁(null); set转给框(true); }}>项目转让</Button>
   ) : 项目转让灰话(p) ? (
-    <Tooltip title={项目转让灰话(p)}><Button size={嵌入 ? "small" : undefined} disabled>项目转让</Button></Tooltip>
+    <WhyOff why={项目转让灰话(p)}><Button size={嵌入 ? "small" : undefined} disabled>项目转让</Button></WhyOff>
   ) : null;
   const 放回问 = () => {
     // 企业版：放回前可选一个「回收原因」（字典，不选也行）；别的版本照旧一个确认
@@ -2293,7 +2293,7 @@ export default function ProjectDetail({
   // 嵌在客户页时这几颗挪到项目区第一行右端（小一号、不折行），只作用于当前页签这个项目
   const 钮号 = 嵌入 ? "small" as const : undefined;
   const 放回钮 = p.能放公海 && (等复核
-    ? <Tooltip title={`${等复核文字}，暂时不能退回公海`}><Button size={钮号} disabled>项目退回公海</Button></Tooltip>
+    ? <WhyOff why={`${等复核文字}，暂时不能退回公海`}><Button size={钮号} disabled>项目退回公海</Button></WhyOff>
     : <Button size={钮号} disabled={忙} onClick={放回问} title={嵌入 ? "只退回当前页签的项目，客户不动" : undefined}>项目退回公海</Button>);
   const 删钮 = (p.能删 || 摆并进 || 摆跨并) && (
     <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{
@@ -3196,10 +3196,10 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
                 {解析 ? <AiWait 在做="从这段话里认出沟通方式、内容和下一步时间" 起={解析.起} 结果={解析.结果} 出错={解析.出错} />
                   : <span style={{ color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>只是预填下面的格子，核对无误再保存</span>}
               </div>
-              <Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={解析中 || AI已用完} onClick={() => void AI解析()}>
+              <WhyOff why={!解析中 && AI已用完 && AI用完话}><Button size="small" type="primary" ghost icon={<ThunderboltOutlined />} disabled={解析中 || AI已用完} onClick={() => void AI解析()}>
                 {解析?.结果 ? "重新解析" : "AI 解析填表"}
                 <AiCost />
-              </Button>
+              </Button></WhyOff>
             </div>
             <AiRemaining />
           </div>
