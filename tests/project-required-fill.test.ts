@@ -25,6 +25,7 @@ function 服务端算不算(项: 必填项, 值: 草稿值): boolean {
   const 列 = d.项目 as unknown as Record<string, unknown>;
   if (!改) return false;
   if (改.存 === "交付") 列[改.项] = true;
+  else if (改.存 === "底价") d.底价 = { 填了: 改.数 != null, 不要: false };
   else if (改.存 === "画像") {
     const { productNeeds, ...单选 } = 改.改动;
     Object.assign(列, 单选);
@@ -41,6 +42,7 @@ function 服务端算不算(项: 必填项, 值: 草稿值): boolean {
 
 const 算数的值: Partial<Record<必填项, 草稿值>> = {
   主联系人: "k1", 需求: "明确需求", 需求类型: ["产品甲"], 金额: { 数: 100, 币: "USD" }, 合同金额: { 数: 100, 币: "USD" }, 定金金额: { 数: 1, 币: "CNY" },
+  底价: { 数: 0, 币: "USD" },
   预计成交日期: "2026-12-01", 需求描述: "要十台", 痛点标注: "交期紧", 合同已生效: "已生效", 项目名称: "新名字", 项目来源: "ch1",
   项目所在地: { addrCountry: null, addrProvince: "广东省", addrCity: "深圳市", addrDistrict: null }, 项目级别: "A", 项目标签: "B 潜力跟进",
   验收通过: true, 尾款结清: true, 预算能力: "预算充足", 价格感知: "敏感", 决策链路: "清楚", 采购周期: "半年", 产品匹配: "匹配", 价值认同: "认同",
@@ -52,6 +54,15 @@ describe("填法表", () => {
   it("目录里每个必填都有填法，窗外的都写了原因", () => {
     expect(Object.keys(填法表).sort()).toEqual(必填项们.map((x) => x.key).sort());
     for (const 法 of Object.values(填法表)) if (法.控件 === "窗外") expect(法.原因).toBeTruthy();
+  });
+  it("底价（T-0610）：空 = 没填、0 算填了、敲错认得出；能不能填只看 必填.底价，填不了的写明找谁", () => {
+    expect(草稿问题("底价", { 数: null, 币: "USD" })).toBe("还没填");
+    expect(草稿问题("底价", { 数: 0, 币: "USD" })).toBeNull();
+    expect(草稿问题("底价", { 数: Number.NaN, 币: "USD" })).toBe("金额认不出，请重填");
+    expect(草稿是空的("底价", 初始草稿("底价", 项目()))).toBe(true);
+    expect(归类("底价", 环境({ 底价: { 能填: true, 话: "" } })).类).toBe("填");
+    expect(归类("底价", 环境({ 底价: { 能填: false, 话: "底价由项目负责人「乙」填，请先找 TA 填好" } }))).toEqual({ 类: "去", 去: null, 原因: "底价由项目负责人「乙」填，请先找 TA 填好" });
+    expect(归类("底价", 环境()).类).toBe("去");
   });
   it("控件和页面上编辑这一项时一致", () => {
     const 控件 = (k: 必填项) => 填法表[k].控件;

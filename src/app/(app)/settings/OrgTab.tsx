@@ -55,7 +55,7 @@ export type 组织架构 = {
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
   /** 四个单键开关现在开着没（市场判定、扫库检测、重复咨询沉睡分配、待认领提醒；原「开关总览」里的入口）；不是企业版 / 读不到 = 不摆 */
-  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "pool_by_line" | "create_roles" | "coach_scope" | 粘贴开关键, boolean> | null;
+  功能开关?: Record<"market_judge" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "pool_by_line" | "create_roles" | "coach_scope" | "stop_clock" | 粘贴开关键, boolean> | null;
   /** 「新建客户限角色」打开后会不能新建的在用成员 id（现在能新建、角色里没有销售 / 渠道运营 / 项目运营；1212A-71，开关旁显示人数和名单）。不能改的人 / 不是企业版没有 */
   新建限角色待拦ids?: string[];
   /** 销售教练「带哪些人」名单（6.3，coach-scope.ts）：{教练 id: 被设的人 id[]}；不能改的人 / 不是企业版没有 */
@@ -76,6 +76,8 @@ export type 组织架构 = {
   市场单设?: string[];
   /** 只看某人（V3.5.1）：{本人: 那个人}，本人只看那个人建的、负责的 */
   只看某人?: Record<string, string>;
+  /** 只看某人里「那个人」已停用的（T-0676）：设置照留，抽屉里显示「名字（已停用）」，不显示成编号 */
+  只看某人停用?: { id: string; name: string }[];
   /** 回收站副手（V3.5.1）：系统管理员之外能看、能恢复回收站的人 */
   回收站副手?: string[];
   /** 无主线索复核人（11-18）：市场复核找不到建的人、客户创建人那两条链时由他复核；null = 没设，交系统管理员 */

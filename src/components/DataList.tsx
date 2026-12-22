@@ -1,12 +1,12 @@
 "use client";
 
 import { 登记页面行 } from "@/lib/page-rows";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, isValidElement, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { useNavGo } from "@/lib/nav-pending";
 import { useHoverPrefetch } from "@/lib/prefetch-full";
 import { Table, Button, Dropdown, Checkbox, Grid } from "antd";
-import { SettingOutlined, SwapOutlined } from "@ant-design/icons";
+import { SettingOutlined } from "@ant-design/icons";
 import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
@@ -18,6 +18,7 @@ import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
 import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清勾选, 进来可还原 } from "@/lib/list-return";
 import { 列显示名 } from "@/lib/col-label";
+import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards";
 import { 横滚回 } from "@/lib/hscroll-restore";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 
@@ -41,10 +42,7 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
  *   - 右边还能往右滚时，表格右沿有一道渐隐（globals.css 的 .list 那几条），
  *     不然被挤出去的列连个提示都没有（M3）
  */
-/** 手机宽卡片里一格从哪来：写列键（用那一列的 render）或直接给函数；列键找不到的格不画，函数返回空的画「—」 */
-type 卡格<T> = string | ((r: T) => ReactNode);
-/** 手机宽（< 768）名单改成一行一张轻卡片（P3-4）：名字（一行省略）+ 节点胶囊 + 负责人 + 最近跟进，点卡进详情；电脑宽照旧表格 */
-export type 手机卡<T> = { 名: 卡格<T>; 节点?: 卡格<T>; 负责人?: 卡格<T>; 跟进?: 卡格<T>; 操作?: 卡格<T> };
+export type { 手机卡 };
 export type 列<T> = ColumnType<T> & {
   /** 列设置里显示的名字。不写时从 title 里取文字（JSX 取 children），取不到退回 key（见 lib/col-label） */
   列名?: string;
@@ -112,7 +110,7 @@ type Props<T> = {
   /** 点行不去别的页、在这儿做点事（比如打开编辑框）。行链接给了空串的行也走它 */
   行点击?: (r: T) => void;
   横向?: number;
-  /** 给了：手机宽（< 768）不画横滚表格，改画一行一张的轻卡片（表格只藏不卸，分页条、空态照旧）。勾选、批量在手机卡片上不摆 */
+  /** 给了：手机宽（< 768）不画横滚表格，改画一行一张的轻卡片（表格只藏不卸，分页条、空态照旧）。勾选、批量只在写了 手机卡.批量 时摆 */
   手机卡?: 手机卡<T>;
   /**
    * 横滚停在最左时，表头字别被右边钉住的操作列和它左边的渐隐压成半截（设计语言 C-A2 · C-新6）：给了列键，
@@ -192,8 +190,6 @@ type Props<T> = {
 /** 浏览器里分页时每页默认几条（底部「条/页」能换，见 本地页） */
 const 默认每页 = 20;
 
-const 列键 = <T,>(c: 列<T>) => String(c.key ?? c.dataIndex);
-
 /** 可点表头排序的列：点一下（或回车）按 lib/sort-cycle 的三态循环走，回默认时 order 给 null */
 function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void) {
   const 点 = () => 排序(列键(c), 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
@@ -207,16 +203,6 @@ function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void
       };
     },
   };
-}
-
-/**
- * 一行叫什么名字。列表页的行各有各的形状，但「这条记录叫什么」总在这几个字段里的一个。
- * 找不到就不登记这一行——上下文里放一个 id 没有意义。
- */
-function 行名(r: object): string | null {
-  const o = r as Record<string, unknown>;
-  for (const k of ["name", "title", "subject", "customerName"]) if (typeof o[k] === "string" && o[k]) return o[k] as string;
-  return null;
 }
 
 /** 取数中、原来又一行都没有时摆的占位（骨架行要有行可摆）。id 只给 rowKey 用 */
@@ -263,7 +249,14 @@ export default function DataList<T extends { id: string }>({
   const 筛键 = 跨页选?.筛键;
   const [上筛键, set上筛键] = useState(筛键);
   const [跨, set跨] = useState(false);
-  const [取中, set取中] = useState(false);
+  /*
+    「选择全部」在路上的那一次：点的那一刻的筛选和勾选。等名单时筛选变了、勾选动了（取消、清空、翻页）或又在取数，这一次就作废，
+    旧名单回来不勾上，不然转的是人没打算选的那批。ref 给异步回来时比对用
+  */
+  const [在途, set在途] = useState<{ 筛键?: string; 选中: string[] } | null>(null);
+  const 在途ref = useRef(在途);
+  useLayoutEffect(() => { 在途ref.current = 在途; }, [在途]);
+  const 取中 = 在途 !== null;
   const [跨错, set跨错] = useState("");
   const [跨剔, set跨剔] = useState(0);
   const [跨无权, set跨无权] = useState(0);
@@ -290,15 +283,18 @@ export default function DataList<T extends { id: string }>({
       if (留 !== 选中) set选中(留);
     }
   }
+  if (在途 && (在途.筛键 !== 筛键 || 在途.选中 !== 选中 || 加载中)) set在途(null);
   const 可勾行ids = useMemo(() => (不可勾 ? 行.filter((r) => !不可勾(r)) : 行).map((r) => r.id), [行, 不可勾]);
   const 本页全勾 = 可勾行ids.length > 0 && 选中.length === 可勾行ids.length && 可勾行ids.every((id) => 选中.includes(id));
   const 摆跨页条 = !!跨页选 && !!批量 && 替表格 === undefined && (跨 || (!取中 && 本页全勾 && 跨页选.总数 > 行.length) || !!跨错);
   async function 选全部() {
     if (!跨页选 || 取中) return;
-    set取中(true);
+    const 本次 = { 筛键, 选中 };
+    set在途(在途ref.current = 本次);
     set跨错("");
     try {
       const r = await 跨页选.取全部();
+      if (在途ref.current !== 本次) return;
       if (!r.ok) { set跨错(r.error); return; }
       if (!r.ids.length) { set跨错("按当前筛选没有可选的客户"); return; }
       set选中(r.ids);
@@ -307,9 +303,9 @@ export default function DataList<T extends { id: string }>({
       set跨数(r.ids.length);
       set跨(true);
     } catch {
-      set跨错("没取到全部名单，刷新再试");
+      if (在途ref.current === 本次) set跨错("没取到全部名单，刷新再试");
     } finally {
-      set取中(false);
+      set在途((x) => (x === 本次 ? null : x));
     }
   }
   const 选中行 = useMemo(() => {
@@ -565,6 +561,17 @@ export default function DataList<T extends { id: string }>({
   const 卡行 = 手机 && 手机卡 && !加载中 && 行.length > 0
     ? (分页 === false || 分页 ? 行 : 行.slice((本地页.当前 - 1) * 本地页.每页, 本地页.当前 * 本地页.每页))
     : null;
+  /* 手机卡片的勾选：平时不摆（点卡进详情），按「选择」才进；带着勾选进来的（回来还原、横屏转竖屏）直接是勾选态 */
+  const [卡选, set卡选] = useState(false);
+  const 能卡选 = 手机 && !!手机卡?.批量 && !!批量 && 替表格 === undefined;
+  /** 出卡片又没给手机批量的页：手机宽不露电脑那条批量（带着勾选缩窄、还原回来时会冒出来），勾选留着，拉宽了照旧 */
+  const 藏批量 = 手机 && !!手机卡 && !手机卡.批量;
+  const 卡选中 = 能卡选 && (卡选 || 选中.length > 0);
+  const 卡可勾 = (卡行 ?? []).filter((r) => !不可勾?.(r)).map((r) => r.id);
+  const 卡全勾 = 卡可勾.length > 0 && 卡可勾.every((id) => 选中.includes(id));
+  const 切卡 = (id: string) => { set卡选(true); set选中(选中.includes(id) ? 选中.filter((x) => x !== id) : [...选中, id]); };
+  const 切本页 = () => { set卡选(true); set选中(卡全勾 ? 选中.filter((id) => !卡可勾.includes(id)) : [...选中, ...卡可勾.filter((id) => !选中.includes(id))]); };
+  const 退卡选 = () => { set选中([]); set卡选(false); };
   /** 补宽列多给的宽（见 补宽列）；量的时候要减掉它才是「不补时」的位置。没给补宽列、手机宽时不算 */
   const [量得补宽, set补宽] = useState(0);
   const 补宽 = 补宽列 && !手机 ? 量得补宽 : 0;
@@ -620,7 +627,6 @@ export default function DataList<T extends { id: string }>({
     const 比 = Math.min(1, 缺 / 总余);
     return 显示的列0.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
   }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
-  const 可排的列 = 显示的列.filter((c) => c.sorter === true);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
     框变宽变窄（拖窗口、左栏收起）重量一次；列变了（勾列、名字列跟数据变宽）也重量。
@@ -691,7 +697,8 @@ export default function DataList<T extends { id: string }>({
           {筛选}
           <span className="list-bar-gap" />
           {排序钮}
-          {可选的.length > 0 && 替表格 === undefined && (
+          {/* 手机卡片没有列，「列」键收掉；排序在卡片上方那一行（DataListCardBar） */}
+          {!(手机 && 手机卡) && 可选的.length > 0 && 替表格 === undefined && (
             /*
               勾一项**不关**这张单子：选列天然是连着点好几下的事，
               点一下关一次等于每改一列都要重新打开。
@@ -732,7 +739,7 @@ export default function DataList<T extends { id: string }>({
 
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
-      {批量 && !浮起操作条 && 选中.length > 0 && (
+      {批量 && !浮起操作条 && !能卡选 && !藏批量 && 选中.length > 0 && (
         <div className="list-sel">
           <b>已选 {选中.length} 条</b>
           {批量(选中, () => set选中([]), 选中行)}
@@ -742,7 +749,7 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
-      {摆跨页条 && 跨页选 && (
+      {摆跨页条 && 跨页选 && !藏批量 && (
         <div className="list-xsel" role="status" data-testid="cross-page-select">
           {跨 ? (
             <>
@@ -761,76 +768,12 @@ export default function DataList<T extends { id: string }>({
         </div>
       )}
 
-      {/* 手机宽（轻卡片、表头隐藏）的排序入口：和表头同一组列、同一份 sort 参数、同一个三态循环（lib/sort-cycle）；电脑宽不出现 */}
-      {手机 && 手机卡 && 排序 && 可排的列.length > 0 && 行.length > 0 && (() => {
-        const 亮 = 可排的列.find((c) => c.sortOrder === "ascend" || c.sortOrder === "descend");
-        const 箭 = (o: unknown) => (o === "ascend" ? "↑" : o === "descend" ? "↓" : "");
-        const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
-        return (
-          <div className="dl-sort-bar">
-            <Dropdown
-              trigger={["click"]}
-              menu={{
-                items: 可排的列.map((c) => ({
-                  key: 列键(c),
-                  label: <span className="dl-sort-item">{列显示名(c)}<i aria-hidden>{箭(c.sortOrder)}</i></span>,
-                })),
-                selectedKeys: 亮 ? [列键(亮)] : [],
-                onClick: ({ key }) => {
-                  const c = 可排的列.find((x) => 列键(x) === key);
-                  if (c) 排序(key, 下一序(c.sortOrder as 排序态 | undefined, c.sortDirections?.[0] === "descend" ? "descend" : "ascend"));
-                },
-              }}
-            >
-              <Button size="small" icon={<SwapOutlined rotate={90} />} className="dl-sort-btn" aria-label={`排序：${名}`}>{名}</Button>
-            </Dropdown>
-          </div>
-        );
-      })()}
+      {手机 && 手机卡 && 行.length > 0 && <DataListCardBar 列={全部列} 排序={排序}
+        勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 跨页: 跨, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />}
 
       {卡行 && 手机卡 && (
-        <ul className="dl-cards" data-testid="dl-cards">
-          {卡行.map((r) => {
-            const 格 = (g: 卡格<T> | undefined, i: number): ReactNode | undefined => {
-              if (g === undefined) return undefined;
-              if (typeof g === "function") return g(r);
-              const c = 全部列.find((x) => 列键(x) === g);
-              if (!c?.render) return undefined;
-              const dk = Array.isArray(c.dataIndex) ? c.dataIndex.join(".") : c.dataIndex;
-              const v = c.render(dk === undefined ? undefined : (r as Record<string, unknown>)[String(dk)], r, i);
-              // antd 的 render 可返回 { children, props }（合并格）：卡片只要里面的内容
-              return v !== null && typeof v === "object" && !isValidElement(v) && "children" in v ? (v as { children: ReactNode }).children : (v as ReactNode);
-            };
-            const 值 = (g: 卡格<T> | undefined) => { const v = 格(g, 0); return v === null || v === undefined || v === "" ? <span className="muted">—</span> : v; };
-            const 链 = 行链接?.(r);
-            const 能点 = !(链 === "" && !行点击) && !!(行链接 || 行点击);
-            const 展开格 = 展开?.expandedRowKeys?.includes(r.id) ? 展开.expandedRowRender?.(r, 0, 0, true) : null;
-            return (
-              <li key={r.id} data-row-key={r.id} className={["dl-card", 能点 ? "dl-card-click" : "", 新来的.includes(r.id) || 亮?.includes(r.id) ? "row-fresh" : ""].filter(Boolean).join(" ")}
-                role={能点 ? "link" : undefined} tabIndex={能点 ? 0 : undefined}
-                onKeyDown={能点 ? (e) => {
-                  if (e.key !== "Enter" || e.target !== e.currentTarget) return;
-                  if (链) { set去的行(r.id); 去页.push(链); } else 行点击?.(r);
-                } : undefined}
-                onClick={能点 ? (e) => {
-                  if ((e.target as HTMLElement).closest("a, button, .ant-checkbox-wrapper, .ant-select, .ant-dropdown-trigger")) return;
-                  if (!e.currentTarget.contains(e.target as Node)) return;
-                  if (链) { set去的行(r.id); 去页.push(链); } else 行点击?.(r);
-                } : undefined}>
-                <div className="dl-card-top">
-                  <span className="dl-card-name">{值(手机卡.名)}</span>
-                  {手机卡.节点 !== undefined && <span className="dl-card-node">{格(手机卡.节点, 0) ?? null}</span>}
-                  {手机卡.操作 !== undefined && 格(手机卡.操作, 0) != null && <span className="dl-card-act">{格(手机卡.操作, 0)}</span>}
-                </div>
-                <div className="dl-card-meta">
-                  {手机卡.负责人 !== undefined && <span className="dl-card-owner"><i>负责人</i>{值(手机卡.负责人)}</span>}
-                  {手机卡.跟进 !== undefined && <span className="dl-card-follow"><i>最近跟进</i>{值(手机卡.跟进)}</span>}
-                </div>
-                {展开格 && <div className="dl-card-sub">{展开格}</div>}
-              </li>
-            );
-          })}
-        </ul>
+        <DataListCards 行={卡行} 卡={手机卡} 列={全部列} 行链接={行链接} 行点击={行点击} 展开={展开} 亮={[...新来的, ...(亮 ?? [])]}
+          去={(id, 链) => { set去的行(id); 去页.push(链); }} 勾选={卡选中 ? { 选中, 不可勾, 切: 切卡 } : undefined} />
       )}
       <Table<T>
         className={[空库 && !加载中 && 行.length === 0 ? "dl-lib-empty" : "", 卡行 ? "dl-cards-on" : ""].filter(Boolean).join(" ") || undefined}
@@ -916,12 +859,12 @@ export default function DataList<T extends { id: string }>({
                 }
         }
       />
-      {批量 && 浮起操作条 && 选中.length > 0 && (
-        <div className="list-sel list-sel-float" role="toolbar" aria-label="批量操作">
+      {批量 && !藏批量 && (浮起操作条 || 能卡选) && 选中.length > 0 && (
+        <div className={能卡选 ? "list-sel list-sel-float list-sel-cards" : "list-sel list-sel-float"} role="toolbar" aria-label="批量操作">
           {/* 数字换了就换 key：重放一下跳动（.list-sel-n） */}
-          <b><span key={选中.length} className="list-sel-n">{选中.length}</span> 位已选</b>
-          {批量(选中, () => set选中([]), 选中行)}
-          <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={() => set选中([])}>
+          <b><span key={选中.length} className="list-sel-n">{选中.length}</span> {(能卡选 && 手机卡?.单位) || "位"}已选</b>
+          {能卡选 ? 手机卡!.批量!(选中, 退卡选, 选中行) : 批量(选中, () => set选中([]), 选中行)}
+          <button type="button" className="list-sel-x list-sel-float-x" aria-label="取消选择" title="取消选择" onClick={能卡选 ? 退卡选 : () => set选中([])}>
             ×
           </button>
         </div>

@@ -23,6 +23,7 @@ import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 等日志齐 } from "./query-log";
 import { 最近一句取法 } from "@/lib/enterprise/customer-follow-feed";
 import { 回收认跟进SQL, 回收认的最近跟进们 } from "@/lib/project/db";
+import { 最近在跟SQL } from "@/lib/project/follow-needs-project";
 
 const 迁移 = fs.readFileSync(new URL("../migrations/137-perf-85k-indexes.sql", import.meta.url), "utf8");
 const 迁移138 = fs.readFileSync(new URL("../migrations/138-perf-85k-indexes-2.sql", import.meta.url), "utf8");
@@ -252,6 +253,18 @@ describe("查询计划：Prisma 实际发出的语句", () => {
     const 全 = await prisma.followUp.findMany({ where: { customerId: { in: 客户们 } }, select: { customerId: true, content: true, occurredAt: true } });
     for (const id of 客户们) expect(首条.get(id)).toBe(全.filter((f) => f.customerId === id).sort((a, b) => +b.occurredAt - +a.occurredAt)[0].content);
     expect(最近一句取法([{ id: "x", lastFollowAt: null }])).toBeNull();
+  });
+
+  it("记沟通候选的「最近在跟」（follow-needs-project.ts 最近在跟们）：从挂接表按项目进、沟通按主键取，deletedAt、type、occurredAt 加一元加号，没统计信息也不扫全部沟通", async () => {
+    const sql = 最近在跟SQL(3);
+    const p = await 计划(sql, "a", "b", "c", 0);
+    expect(p).toMatch(/SEARCH f USING INDEX sqlite_autoindex_FollowUp_1 \(id=\?\)/);
+    expect(p).toMatch(/SEARCH fp USING (COVERING )?INDEX \S+ \(projectId=\?\)/);
+    expect(p).not.toMatch(/FollowUp_(deletedAt|type|occurredAt)/);
+    expect(p).not.toContain("SCAN f");
+    expect(sql).toContain('+f."deletedAt" IS NULL');
+    expect(sql).toContain('+f."type" NOT IN');
+    expect(sql).toContain('+f."occurredAt" <= ?');
   });
 
   it("超时回收认的客户最近跟进（lib/project/db.ts 回收认的最近跟进们，E-318 复审 M1）：一批一句裸 SQL 只按 customerId IN 走 (customerId, …)，deletedAt、occurredAt 加一元加号；原来那句 groupBy 被 (deletedAt, occurredAt) 抢走", async () => {

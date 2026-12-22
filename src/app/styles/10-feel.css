@@ -229,6 +229,9 @@
 .csq-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .csq-row { display: flex; align-items: flex-start; gap: 8px; font-size: var(--fs-body); line-height: 22px; color: var(--ink); min-width: 0; }
 .csq-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* 人名名单：最多四行，多了自己滚；带名单的框整段也不超出屏幕，确定键总在首屏（T-0427） */
+.csq-names { max-height: 88px; overflow-y: auto; }
+.csq-list:has(.csq-names) { max-height: calc(100dvh - 280px); overflow-y: auto; }
 .csq-tag { flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--r-tag);
   font-size: var(--fs-min); font-weight: 500; white-space: nowrap; background: var(--hover); color: var(--text-muted); }
 .csq-tag[data-level="危"] { background: var(--danger-bg); color: var(--danger-text); }

@@ -39,7 +39,7 @@ export type 设置项 = {
   别名提示?: Record<string, string>;
 };
 
-export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license"];
+export const 只个人可见段: readonly string[] = ["profile", "password", "keymap", "appearance", "perm", "quota", "assign", "rules", "trash", "license", "rates"];
 
 /**
  * 企业选项字典的每一类一条（E-1026）：由 字典定义 生成，不手抄；新加一类自动能搜到。
@@ -176,6 +176,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.switch.attach_usage","段":"org","名":"附件占比","别名":["附件","占比","体积","存储","空间"],"说明":"设置里多一个附件占比页签，只有系统管理员看得到，默认关","类型":"开关","锚":"org.switch.attach_usage","企业版专属":true},
   {"id":"org.switch.onboarding_guide","段":"org","名":"新人场景引导","别名":["引导","新人","新成员","场景引导","视频"],"说明":"新成员按场景看到引导卡，可跳过，默认关","类型":"开关","锚":"org.switch.onboarding_guide","企业版专属":true},
   {"id":"org.switch.dedup_trace_card","段":"org","名":"查重留痕卡","别名":["查重","留痕","重复","客户详情"],"说明":"客户详情多一张只读的查重留痕卡，默认关","类型":"开关","锚":"org.switch.dedup_trace_card","企业版专属":true},
+  {"id":"org.switch.stop_clock","段":"org","名":"按人停表","别名":["停表","按人","接收设置","夜间","周末","节假日","请假","暂停计时","超时提醒","转人"],"说明":"按每个人的接收设置停表：他不接收的时段、关掉接收新线索时，分线索、提醒、转人、作废的计时暂停；默认关","类型":"开关","锚":"org.switch.stop_clock","企业版专属":true},
   {"id":"org.switch.receive_calendar","段":"org","名":"接收日历（付费）","别名":["接收","日历","请假","点亮","夜间","周末","节假日","付费","停表"],"说明":"接收设置里多出日历、请假和夜间 / 周末 / 节假日三个时段开关，默认关","类型":"开关","锚":"org.switch.receive_calendar","企业版专属":true},
   {"id":"org.history_from","段":"org","名":"历史数据起算日期","别名":["起算","超时自动转","历史"],"说明":"超时自动转从哪天算","类型":"字段","锚":"org.history_from"},
   {"id":"org.line_dept","段":"org","名":"各条线参与自动分配的部门","别名":["条线","分配部门","自动分配"],"说明":"每条线参与分配的部门","类型":"下拉","锚":"org.line_dept"},
@@ -207,6 +208,7 @@ const 原表: readonly 设置项[] = [
   {"id":"member.batch.dept","段":"members","名":"批量改部门","别名":["批量","改部门"],"说明":"勾选多人后一起改部门","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.role","段":"members","名":"批量加角色","别名":["批量","加角色"],"说明":"勾选多人后一起加业务角色","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.boss","段":"members","名":"批量改上级","别名":["批量","改上级"],"说明":"勾选多人后一起改直属上级","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
+  {"id":"member.batch.receive","段":"members","名":"批量改接收设置","别名":["批量","批量接收","一键全员打开","接收新线索","周末节假日也接收"],"说明":"勾选多人后一起开关接收新线索、周末节假日也接收","类型":"下拉","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.batch.clear","段":"members","名":"取消选择","别名":[],"说明":"清掉勾选","类型":"按钮","位置":"在勾选后的批量条里","入口":"member.table","锚":"member.table","企业版专属":true},
   {"id":"member.drawer.save","段":"members","名":"保存成员改动","别名":["抽屉保存"],"说明":"成员抽屉里一次保存部门、角色、上级","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","写":true,"企业版专属":true},
   {"id":"member.drawer.cancel","段":"members","名":"关闭抽屉","别名":[],"说明":"关闭成员抽屉","类型":"按钮","位置":"在成员抽屉里","入口":"member.table","锚":"member.table","企业版专属":true},
@@ -258,11 +260,11 @@ const 原表: readonly 设置项[] = [
   {"id":"project.reason.new","段":"project","名":"新增阻碍原因","别名":["新原因"],"说明":"加一个阻碍原因","类型":"字段","锚":"project.reason.new"},
   {"id":"project.commission.floor","段":"project","名":"底价提成比例","别名":["提成","底价"],"说明":"各档底价提成","类型":"字段","锚":"project.commission.floor"},
   {"id":"project.commission.premium","段":"project","名":"溢价提成比例","别名":["提成","溢价"],"说明":"各档溢价提成","类型":"字段","锚":"project.commission.premium"},
-  {"id":"project.commission.find","段":"project","名":"提成按人找销售","别名":["按名字找","提成","按人"],"说明":"按名字找销售","类型":"字段","锚":"project.commission.find"},
-  {"id":"project.commission.person_floor","段":"project","名":"提成（按人）底价","别名":["个人提成"],"说明":"按人设底价提成","类型":"字段","锚":"project.commission.person_floor"},
-  {"id":"project.commission.person_premium","段":"project","名":"提成（按人）溢价","别名":["个人提成"],"说明":"按人设溢价提成","类型":"字段","锚":"project.commission.person_premium"},
-  {"id":"project.commission.person_basis","段":"project","名":"提成（按人）结算口径","别名":["结算口径","按结算底价","按结算金额"],"说明":"每人选按结算底价还是按结算金额结算提成（要「每人选结算口径」开关开着）","类型":"字段","锚":"project.commission.person_basis"},
-  {"id":"project.commission.person_amount","段":"project","名":"提成（按人）结算金额比例","别名":["结算金额比例","整单比例"],"说明":"选了按结算金额的人，成交金额乘这个比例","类型":"字段","锚":"project.commission.person_amount"},
+  {"id":"project.commission.find","段":"project","也在段":["rates"],"名":"提成按人找销售","别名":["按名字找","提成","按人"],"说明":"按名字找销售","类型":"字段","锚":"project.commission.find"},
+  {"id":"project.commission.person_floor","段":"project","也在段":["rates"],"名":"提成（按人）底价","别名":["个人提成"],"说明":"按人设底价提成","类型":"字段","锚":"project.commission.person_floor"},
+  {"id":"project.commission.person_premium","段":"project","也在段":["rates"],"名":"提成（按人）溢价","别名":["个人提成"],"说明":"按人设溢价提成","类型":"字段","锚":"project.commission.person_premium"},
+  {"id":"project.commission.person_basis","段":"project","也在段":["rates"],"名":"提成（按人）结算口径","别名":["结算口径","按结算底价","按结算金额"],"说明":"每人选按结算底价还是按结算金额结算提成（要「每人选结算口径」开关开着）","类型":"字段","锚":"project.commission.person_basis"},
+  {"id":"project.commission.person_amount","段":"project","也在段":["rates"],"名":"提成（按人）结算金额比例","别名":["结算金额比例","整单比例"],"说明":"选了按结算金额的人，成交金额乘这个比例","类型":"字段","锚":"project.commission.person_amount"},
   {"id":"project.multi_pool","段":"project","名":"多项目客户的公海走法","别名":["多项目","公海走法"],"说明":"多项目客户怎么进公海","类型":"卡片","锚":"project.multi_pool"},
   {"id":"project.stage.push","段":"project","名":"往前推权限","别名":["推进权限","谁能推"],"说明":"谁能把项目往前推","类型":"选项","锚":"project.stage.push"},
   {"id":"project.stage.talk","段":"project","名":"前两个进程要沟通","别名":["沟通","必须沟通"],"说明":"前两个进程是否要沟通","类型":"开关","锚":"project.stage.talk"},
@@ -418,7 +420,7 @@ const 开关对应项: Partial<Record<string, string>> = {
   market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles", coach_scope: "org.switch.coach_scope",
   paste_direct_write: "org.switch.paste_direct_write", paste_confirm_first: "org.switch.paste_confirm_first", paste_autofill: "org.switch.paste_autofill",
   paste_autoadvance: "org.switch.paste_autoadvance", feishu_inbound: "org.switch.feishu_inbound", script_library: "org.switch.script_library",
-  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar",
+  recording_star: "org.switch.recording_star", finance_mgmt: "org.switch.finance_mgmt", multi_contract: "org.switch.multi_contract", invoice_ocr: "org.switch.invoice_ocr", payment_fx: "org.switch.payment_fx", settle_pick: "org.switch.settle_pick", settle_base_off: "org.switch.settle_base_off", attach_usage: "org.switch.attach_usage", onboarding_guide: "org.switch.onboarding_guide", dedup_trace_card: "org.switch.dedup_trace_card", receive_calendar: "org.switch.receive_calendar", stop_clock: "org.switch.stop_clock",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", record_only: "project.stage.record_only", hide_nurture: "project.stage.hide_nurture",
   push_perm: "project.stage.push", hold_cap: "project.limit.switch", node_timeout: "project.timeout.switch", record_only_recall: "project.timeout.record_only",
   tri_state: "recycle.switch", feishu_push: "org.feishu_push", sync_feishu: "org.sync.switch", coach_rec: "asr.switch",

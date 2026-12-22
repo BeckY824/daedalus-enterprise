@@ -716,6 +716,93 @@ describe("记沟通卡：多个在推项目列候选、只列在推的、回话�
     expect(卡!.候选 ?? []).toEqual([]);
   });
 
+  it("让人挑的候选按「最近在跟」排：兄弟项目里最近有沟通的排在项目更新时间更晚但没沟通的前面（T-0668）", async () => {
+    const 天 = 86_400_000;
+    const 客行 = await prisma.customer.create({ data: { name: "近水", phone: "13900000029", salesOwnerId: 乙.id } });
+    const 客 = 客行.id;
+    const 前 = (n: number) => new Date(客行.createdAt.getTime() - n * 天); // 以刚建的客户时间为基准往前推，不单独取真实今天
+    const 建 = (名: string, 更新前天: number) => prisma.project.create({ data: { name: 名, customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育", updatedAt: 前(更新前天) } });
+    const 一 = await 建("近水一期", 30);
+    const 二 = await 建("近水二期", 20); // 项目更新早，但昨天刚跟过
+    const 三 = await 建("近水三期", 2); // 项目更新最晚，没有沟通
+    const 沟通 = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: "昨天聊了", customerId: 客, ownerId: 乙.id, occurredAt: 前(1) } });
+    await prisma.followUpProject.create({ data: { followUpId: 沟通.id, projectId: 二.id, node: "潜客培育" } });
+    const { 卡 } = await 出("propose_project_followup", { projectId: 一.id, ...沟通参 }, 乙, "给近水记一下");
+    // 模型自己挑了一期（人没点名）：兄弟里二（昨天跟过）→ 三（项目 2 天前更新）排在前，一（模型挑的）排第一；旧排法按项目更新时间是 三、二、一
+    expect(卡!.候选!.map((c) => c.id)).toEqual([一.id, 二.id, 三.id]); // 旧排法（项目更新时间）兄弟顺序是 三、二
+  });
+
+  /** 以刚建的客户时间为基准往前推，不单独取真实今天 */
+  async function 一客多项(名: string, 号: string) {
+    const 客行 = await prisma.customer.create({ data: { name: 名, phone: 号, salesOwnerId: 乙.id } });
+    const 前 = (n: number) => new Date(客行.createdAt.getTime() - n * 86_400_000);
+    const 建 = async (项名: string, 更新前天: number, 跟过前天?: number, result?: string) => {
+      const p = await prisma.project.create({ data: { name: 项名, customerId: 客行.id, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育", updatedAt: 前(更新前天), ...(result ? { result } : {}) } });
+      if (跟过前天 !== undefined) {
+        const f = await prisma.followUp.create({ data: { type: "PHONE", title: "", content: `聊了${项名}`, customerId: 客行.id, ownerId: 乙.id, occurredAt: 前(跟过前天) } });
+        await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: p.id, node: "潜客培育" } });
+      }
+      return p.id;
+    };
+    return 建;
+  }
+
+  it("按客户名找到几个项目：截断之前按最近在跟排，超过上限时最近在跟的不被项目更新时间挤掉（T-0668）", async () => {
+    const 建 = await 一客多项("深湾", "13900000059");
+    for (let i = 1; i <= 11; i++) await 建(`深湾${i}号`, i);
+    const 在跟 = await 建("深湾老项目", 300, 0.5); // 项目更新最早，半天前刚跟过
+    const { 卡 } = await 出("propose_project_followup", { project: "深湾", ...沟通参 }, 乙, "给深湾记一下");
+    expect(卡!.候选).toHaveLength(10);
+    expect(卡!.候选![0].id).toBe(在跟);
+    expect(卡!.候选![1].名).toBe("深湾1号");
+  });
+
+  it("加卡点：先筛能不能发再截 10 个，自己负责的不被更近在跟、但只是组员的项目挤掉；去掉的名字最多列 10 个（T-0711）", async () => {
+    const 建 = await 一客多项("北岭", "13900000079");
+    for (let i = 1; i <= 11; i++) {
+      const id = await 建(`北岭${i}号`, i, i);
+      await prisma.projectMember.create({ data: { projectId: id, userId: 丙.id, inviteStatus: "JOINED" } });
+    }
+    const 自己 = await 建("北岭老项目", 300);
+    // 更新时间要一起写回去，不然改负责人会把它刷成最新、排到第一，挤不掉
+    const { updatedAt } = await prisma.project.findUniqueOrThrow({ where: { id: 自己 }, select: { updatedAt: true } });
+    await prisma.project.update({ where: { id: 自己 }, data: { ownerId: 丙.id, updatedAt } });
+    const { r, 卡 } = await 出("propose_blocker_add", { project: "北岭", 卡点类型: "中度卡点", 阻碍原因: ["其他"], ...沟通参 }, 丙, "给北岭加个卡点");
+    expect(卡?.候选?.map((c) => c.id), JSON.stringify(r.data)).toEqual([自己]);
+    const note = (r.data as { note: string }).note;
+    expect(note).toContain("另有 11 个项目你不能新建卡点");
+    expect(note).toContain("北岭10号 等 11 个。");
+    expect(note).not.toContain("北岭11号");
+  });
+
+  it("找到的都记不了：名字最多列 10 个，超出写「等 N 个」；刚好 10 个全列、不写「等」（T-0711）", async () => {
+    const 经 = await 造人("jing2", "经理", "SALES");
+    await prisma.entMember.create({ data: { userId: 经.id, bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 经.id } });
+    const 建 = await 一客多项("南屿", "13900000089");
+    const 话 = async () => ((await 出("propose_project_followup", { project: "南屿", ...沟通参 }, 经)).r.data as { error: string }).error;
+    for (let i = 1; i <= 10; i++) await 建(`南屿${i}号`, i);
+    const 十 = await 话();
+    expect(十.match(/南屿\d+号/g)).toHaveLength(10);
+    expect(十).not.toContain(" 等 ");
+    await 建("南屿11号", 11);
+    const 十一 = await 话();
+    expect(十一.match(/南屿\d+号/g)).toHaveLength(10);
+    expect(十一).toContain(" 等 11 个）都记不了");
+  });
+
+  it("兄弟项目和按客户名找到的几个：在推的排在交付结清的前面再截（T-0668）；模型挑中的仍排第一", async () => {
+    const 建 = await 一客多项("长汀", "13900000069");
+    const 挑 = await 建("长汀一期", 40);
+    for (let i = 1; i <= 9; i++) await 建(`长汀结清${i}`, 50 + i, i, "交付结清");
+    const 推 = await 建("长汀二期", 30); // 没跟过，比每个结清的都旧
+    for (const [指, 首] of [[{ projectId: 挑 }, [挑, 推]], [{ project: "长汀" }, [推, 挑]]] as const) {
+      const { 卡 } = await 出("propose_project_followup", { ...指, ...沟通参 }, 乙, "给长汀记一下");
+      expect(卡!.候选).toHaveLength(10);
+      expect(卡!.候选!.slice(0, 2).map((c) => c.id)).toEqual(首);
+    }
+  });
+
   it("候选只列在推项目：已交付结清（更近改过）不排在前面；加卡点卡不列它，记沟通卡把它列成售后回访（11-25）", async () => {
     const 客 = (await prisma.customer.create({ data: { name: "远山", phone: "13900000019", salesOwnerId: 乙.id } })).id;
     const 推1 = (await prisma.project.create({ data: { name: "远山一期", customerId: 客, ownerId: 乙.id, creatorId: 乙.id, phase: "线索", node: "潜客培育" } })).id;

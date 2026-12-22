@@ -428,6 +428,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 /* 整合：从行内样式搬出来的几条（行内样式只减不增） */
 .pd-split-edit-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .pd-split-edit-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.pd-split-edit-in { flex: 0 0 120px; display: flex; flex-direction: column; }
 .cr-research-none { font-size: var(--fs-note); }
 /* 公海 / 项目 / 设置补齐（11-15 fill-c）：看板列底「再看」没取到的原因写在列底（原型 g.notice，不弹顶部提示） */
 .pipe-more-err { color: var(--danger-text); }

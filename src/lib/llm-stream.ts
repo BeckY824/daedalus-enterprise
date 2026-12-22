@@ -8,6 +8,8 @@ export class CompletionStream {
   get complete() { return (this.done || this.finished) && !this.truncated; }
   hasContent = false;
   usage: unknown;
+  /** 最后一次见到的 finish_reason（记 AI 调用明细用） */
+  finishReason: string | undefined;
   constructor(private onToken: (text: string) => void = () => {}) {}
   push(chunk: string) {
     this.buffer += chunk;
@@ -25,6 +27,7 @@ export class CompletionStream {
     let data;
     try { data = JSON.parse(payload); } catch { return; }
     if (data?.usage) this.usage = data;
+    if (typeof data?.choices?.[0]?.finish_reason === "string") this.finishReason = data.choices[0].finish_reason;
     if (["stop", "tool_calls", "function_call"].includes(data?.choices?.[0]?.finish_reason)) this.finished = true;
     if (data?.choices?.[0]?.finish_reason === "length") this.truncated = true;
     const delta = data?.choices?.[0]?.delta;

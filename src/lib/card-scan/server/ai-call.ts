@@ -60,10 +60,10 @@ export async function AI整理名片(
       signal: AbortSignal.timeout(设.超时 ?? 超时毫秒),
     });
     if (!r.ok) { console.warn(`[card-scan-ai] 模型回 ${r.status}，用规则`); return null; }
-    const j = (await r.json()) as { choices?: { message?: { content?: string } }[]; usage?: unknown };
+    const j = (await r.json()) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: unknown };
     // AI 调用明细（1214A-09）：名片文字只数字数，不进记录
     记输入字符(r, AI系统提示(行业们).length + AI用户消息(行们).length);
-    记调用(r, j.usage, (j.choices?.[0]?.message?.content ?? "").length, cfg.model, "card");
+    记调用(r, j.usage, (j.choices?.[0]?.message?.content ?? "").length, cfg.model, "card", undefined, j.choices?.[0]?.finish_reason);
     return 验AI回答(JSON.parse(j.choices?.[0]?.message?.content ?? "null"), 行们.length, 行业们);
   } catch (e) {
     console.warn(`[card-scan-ai] 没拿到（${e instanceof Error ? e.name : "未知"}），用规则`);

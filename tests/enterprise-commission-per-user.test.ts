@@ -217,8 +217,8 @@ describe("改按人设置", () => {
     expect(await 存的()).toEqual({ [乙]: { 底价比例: 1 }, [丙]: { 底价比例: 2.5, 溢价比例: 35 } });
     expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 12 } })).toEqual({ ok: true, 变了: true });
     expect(await 记录()).toEqual([
-      { entity: "Setting", summary: "按人提成比例：乙 底价 跟业务线 → 1%，溢价 跟业务线 → 跟业务线；丙 底价 跟业务线 → 2.5%，溢价 跟业务线 → 35%" },
-      { entity: "Setting", summary: "按人提成比例：乙 底价 1% → 1%，溢价 跟业务线 → 12%" },
+      { entity: "Setting", summary: "按人提成比例：乙 底价 跟业务线 → 1%；丙 底价 跟业务线 → 2.5%，溢价 跟业务线 → 35%" },
+      { entity: "Setting", summary: "按人提成比例：乙 溢价 跟业务线 → 12%" },
     ]);
   });
 
@@ -227,6 +227,32 @@ describe("改按人设置", () => {
     await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 }, [丙]: { 底价比例: 2, 溢价比例: 20 } });
     await 改按人提成比例({ [丙]: { 底价比例: null, 溢价比例: null } });
     expect(await 存的()).toEqual({ 走了的人: { 底价比例: 7 }, [乙]: { 底价比例: 1, 溢价比例: 10 } });
+  });
+
+  it("T-0745 按字段合并：甲先改溢价、乙的旧页面只交底价 → 甲的溢价还在；显式 null 才是清空；同一项后存生效；记录只写真变的那一项", async () => {
+    await 改按人提成比例({ [乙]: { 溢价比例: 20 } });
+    await 改按人提成比例({ [乙]: { 底价比例: 10 } });
+    expect(await 存的(), "两人各改一项都留着").toEqual({ [乙]: { 底价比例: 10, 溢价比例: 20 } });
+    await 改按人提成比例({ [乙]: { 底价比例: 9 } });
+    expect(await 存的(), "同一项后存生效").toEqual({ [乙]: { 底价比例: 9, 溢价比例: 20 } });
+    await 改按人提成比例({ [乙]: { 溢价比例: null } });
+    expect(await 存的(), "null = 清空，只清交了的那项").toEqual({ [乙]: { 底价比例: 9 } });
+    expect(await 改按人提成比例({ [乙]: {} }), "什么都没交 = 没变").toEqual({ ok: true, 变了: false });
+    await 改按人提成比例({ [乙]: { 底价比例: null } });
+    expect(await 存的(), "最后一项也清了 = 去掉单设").toEqual({});
+    expect((await 记录()).map((x) => x.summary)).toEqual([
+      "按人提成比例：乙 溢价 跟业务线 → 20%",
+      "按人提成比例：乙 底价 跟业务线 → 10%",
+      "按人提成比例：乙 底价 10% → 9%",
+      "按人提成比例：乙 溢价 20% → 跟业务线",
+      "按人提成比例：乙 底价 9% → 跟业务线",
+    ]);
+  });
+
+  it("T-0745 同一刻两个请求各改同一人的一项：两项都在", async () => {
+    const r = await Promise.all([改按人提成比例({ [乙]: { 溢价比例: 20 } }), 改按人提成比例({ [乙]: { 底价比例: 10 } })]);
+    expect(r).toEqual([{ ok: true, 变了: true }, { ok: true, 变了: true }]);
+    expect(await 存的()).toEqual({ [乙]: { 底价比例: 10, 溢价比例: 20 } });
   });
 
   it("超范围、负数、三位小数、格式不对：拦，库里不写、不记", async () => {
@@ -244,7 +270,7 @@ describe("改按人设置", () => {
     for (const bizRole of ["sales", "sales_mgr", "marketing_mgr"]) {
       await prisma.entMember.upsert({ where: { userId: 丙 }, update: { bizRole }, create: { userId: 丙, bizRole } });
       当(丙, "SALES");
-      expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: "只有总管理能改提成比例" });
+      expect(await 改按人提成比例({ [乙]: { 底价比例: 1, 溢价比例: 10 } })).toMatchObject({ ok: false, error: "没有权限改提成比例" });
     }
     expect(await 存的()).toBeNull();
     expect(await 记录()).toEqual([]);

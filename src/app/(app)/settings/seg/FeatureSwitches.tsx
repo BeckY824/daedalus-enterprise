@@ -8,6 +8,7 @@ import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒,
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
 import { 设粘贴开关 } from "../paste-switch-actions";
+import { 设停表总开关 } from "../stop-clock-switch-actions";
 import { 角色名 } from "@/lib/sync/dept-policy";
 import { 能加进教练名单, 有销售角色们, 名单展开后人数 } from "@/lib/enterprise/coach-scope";
 import type { 业务角色 } from "@/lib/sync/dept-policy";
@@ -45,6 +46,8 @@ const 项们: readonly 项[] = [
   { 键: "attach_usage", 锚: "org.switch.attach_usage", 渲: (p) => <Switch data-set-id="org.switch.attach_usage" {...p} />, testid: "feat-switch-attach-usage", 动作: (v) => 设粘贴开关("attach_usage", v) },
   { 键: "onboarding_guide", 锚: "org.switch.onboarding_guide", 渲: (p) => <Switch data-set-id="org.switch.onboarding_guide" {...p} />, testid: "feat-switch-onboarding-guide", 动作: (v) => 设粘贴开关("onboarding_guide", v) },
   { 键: "dedup_trace_card", 锚: "org.switch.dedup_trace_card", 渲: (p) => <Switch data-set-id="org.switch.dedup_trace_card" {...p} />, testid: "feat-switch-dedup-trace-card", 动作: (v) => 设粘贴开关("dedup_trace_card", v) },
+  // 按人停表总开关（T-0701）：Setting 开关，不是能力开关；接收日历是它的子开关（父关着只拦打开）
+  { 键: "stop_clock", 锚: "org.switch.stop_clock", 渲: (p) => <Switch data-set-id="org.switch.stop_clock" {...p} />, testid: "feat-switch-stop-clock", 动作: (v) => 设停表总开关(v) },
   { 键: "receive_calendar", 锚: "org.switch.receive_calendar", 渲: (p) => <Switch data-set-id="org.switch.receive_calendar" {...p} />, testid: "feat-switch-receive-calendar", 动作: (v) => 设粘贴开关("receive_calendar", v) },
 ];
 

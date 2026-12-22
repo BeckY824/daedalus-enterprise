@@ -26,6 +26,7 @@ import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 
 import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 别线公海只读, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
 import { 客户编号文字 } from "@/lib/customer-no";
 import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,
@@ -181,6 +182,8 @@ export async function 预览合并(留下id: string, 并掉id: string): Promise<
   const me = await 我();
   if (!是id(留下id) || !是id(并掉id)) return 坏参数;
   if (!(await 都看得到([留下id, 并掉id]))) return 看不到;
+  // 别线公海客户只给名（P-公海-21）：预览带两家资料，任一家是就不给
+  if ((await 别线公海客户们(me, [留下id, 并掉id])).size) return 看不到;
   return { ok: true, 预览: await 合并预览(prisma, 留下id, 并掉id, me) };
 }
 
@@ -342,7 +345,8 @@ export async function 并进来的合并单(customerId: string): Promise<合并�
   const me = await requireUser();
   if (!企业版() || !是id(customerId)) return [];
   const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } });
-  if (!c) return [];
+  // 别线公海客户只给名（P-公海-21）：合并单带着别家名字、联系人名、备注，不给。不挡撤回：公海客户只有系统管理员能撤，系统管理员不在别线里
+  if (!c || (await 别线公海只读(me, c.id))) return [];
   const org = await 权限组织();
   const 管 = 是系统管理员(me, org);
   /** 能写（同服务端撤回合并 / 撤回合成第一道：只读角色、只看某人的一律不能撤） */

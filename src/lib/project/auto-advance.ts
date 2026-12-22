@@ -7,7 +7,12 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { getBusiness } from "../business";
 import { 企业版 } from "../enterprise/switch";
-import { 客户项目按必填推进 } from "./db";
+import { 客户项目按必填推进, 按必填推进, 能改节点 } from "./db";
+import { 查完再写 } from "../check-then-write";
+import { 权限组织 } from "../enterprise/org";
+import { 项目变了重算 } from "../enterprise/cust-status-auto-db";
+import { 生效组织规则 } from "./org-rules-store";
+import { 节点必填 } from "./required";
 import type { 自动推进了 } from "./auto-advance-text";
 
 export async function 记自动推进(me: Actor, 项目们: { id: string; name: string; 到: string[] }[]) {
@@ -25,6 +30,34 @@ export async function 记这个项目的自动推进(me: Actor, projectId: strin
   if (!到?.length) return;
   const p = await prisma.project.findUnique({ where: { id: projectId }, select: { name: true } });
   await 记自动推进(me, [{ id: projectId, name: p?.name ?? "", 到 }]);
+}
+
+/**
+ * 填上项目底价之后（T-0610）：这个节点配了「底价」、必填齐了、我能改节点，就和存别的必填一样往前推一格；回推到哪（没推 = 空）。
+ * 节点没配底价的不推（存底价和原来一样）。出错不影响已经存好的底价
+ */
+export async function 填底价后推进(me: Actor & { role: string }, projectId: string): Promise<string[]> {
+  try {
+    const 规则 = await 生效组织规则();
+    // 哪个节点都没配底价：一句项目都不查
+    if (!Object.keys(规则.节点推进.必填).some((n) => 节点必填(规则, n).includes("底价"))) return [];
+    const 读 = (db: Pick<typeof prisma, "project">) => db.project.findUnique({ where: { id: projectId }, select: { node: true, ownerId: true, pooledAt: true, customerId: true } });
+    const p = await 读(prisma);
+    if (!p || !节点必填(规则, p.node).includes("底价")) return [];
+    const org = await 权限组织();
+    // 事务里重读再判：排队时别的保存已经推过一格（节点变了）、换了负责人、进了公海的，这次不推
+    const 到 = await 查完再写(async (tx) => {
+      const 现 = await 读(tx as typeof prisma);
+      return 现 && 现.node === p.node && 能改节点(me, 现, org) ? 按必填推进(tx, 规则, me, projectId) : [];
+    });
+    if (!到.length) return [];
+    await 项目变了重算([p.customerId]);
+    await 记这个项目的自动推进(me, projectId, 到);
+    return 到;
+  } catch (e) {
+    console.error("[节点必填] 填底价之后推项目失败", e);
+    return [];
+  }
 }
 
 /**

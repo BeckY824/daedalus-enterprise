@@ -30,7 +30,7 @@ export const 只能看话 = "这个项目只能看，不能改";
 /** 只因停用下属才看得到的项目（负责人是停用下属 / 创建人是停用直属下属，T-0565）：同时去掉这两条路径后看不到（同 隔级才看得到 的判法） */
 const 只因停用下属才看得到 = (me: 谁, org: 组织 | null, p: 权限项目) => !!org && (停用下属的项目原上级可看(org, me.id, p.ownerId) || 是停用直属上级(org, me.id, p.creatorId)) && !能看项目(me, { ...p, ownerId: "", creatorId: 是停用直属上级(org, me.id, p.creatorId) ? null : p.creatorId }, org);
 
-async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
+export async function 看得到金额(me: 谁, org: 组织 | null, projectId: string): Promise<{ ownerId: string; name: string; 只能看: boolean } | null> {
   const r = await prisma.project.findFirst({ where: { id: projectId, deletedAt: null }, select: { name: true, poolPrevOwnerId: true, ...权限项目选 } });
   if (!r) return null;
   const p = await 带交接痕于(org, me.id, { ...带已加入(r), id: projectId }); // T-0643：交接走的旧上级不再看到金额

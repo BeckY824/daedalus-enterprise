@@ -8,6 +8,8 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { 建组织, type 组织 } from "@/lib/enterprise/org-core";
 import { 项目金额遮, 金额遮角色, 遮金额的下级们 } from "@/lib/project/amount-mask";
+import { 停用可看集 } from "@/lib/enterprise/offboard-scope";
+import type { 接任行 } from "@/lib/enterprise/post-handover-core";
 
 type 行 = { id: string; bizRole: string; managerId?: string | null; dottedManagerId?: string | null };
 const 组织of = (们: 行[]): 组织 => 建组织(
@@ -68,6 +70,62 @@ describe("①b 看的范围放大到逐级含虚线，遮金额跟着放大（E-
     for (const x of ["sub", "sub2", "dot", "dot2"]) expect(名单.has(x), x).toBe(true);
     expect(名单.has("mm")).toBe(false);
     expect(遮金额的下级们(org, "mm2").size).toBe(0);
+  });
+});
+
+describe("①c 隔级 / 虚线下级停用后，他建的、别人负责的仍遮（T-0753；只放大遮，不放大看）", () => {
+  type 停行 = 行 & { 停?: boolean; line?: string };
+  const 建 = (们: 停行[], 接任?: 接任行[]): 组织 => 建组织(
+    们.map((m) => ({ id: m.id, role: "SALES", active: !m.停 })),
+    们.map((m) => ({ userId: m.id, deptId: null, bizRole: m.bizRole, line: m.line ?? null, managerId: m.managerId ?? null, dottedManagerId: m.dottedManagerId ?? null, noSettings: false })),
+    [], 接任,
+  );
+  const A: 停行 = { id: "A", bizRole: "marketing_mgr" };
+  const B: 停行 = { id: "B", bizRole: "market", managerId: "A" };
+  const C: 停行 = { id: "C", bizRole: "market", managerId: "B" };
+  const 另: 停行[] = [{ id: "sale", bizRole: "sales" }, { id: "别管", bizRole: "marketing_mgr" }, { id: "别下", bizRole: "market", managerId: "别管", 停: true }];
+  const 停 = (m: 停行): 停行 => ({ ...m, 停: true });
+  const 遮 = (o: 组织, 创: string, 负责 = "sale", 我 = "A", 加入: string[] = []) => 项目金额遮(现(我), o, 非公海(负责, 创, 加入));
+
+  it("A→B→C，C 停用：停用前后都遮；看的范围（停用可看集）不变", () => {
+    expect(遮(建([A, B, C, ...另]), "C"), "停用前").toBe(true);
+    const 后 = 建([A, B, 停(C), ...另]);
+    expect(遮(后, "C"), "停用后，负责人是别人").toBe(true);
+    expect(遮(后, "C", "B"), "停用后，负责人是我圈内的 B").toBe(true);
+    expect([...停用可看集(后, "A")], "看的口径仍只认直属一级").toEqual([]);
+  });
+  it("B、C 都停用：两位建的都遮；再往下多一级也遮", () => {
+    const 后 = 建([A, 停(B), 停(C), { id: "D", bizRole: "market", managerId: "C", 停: true }, ...另]);
+    for (const x of ["B", "C", "D"]) expect(遮(后, x), x).toBe(true);
+  });
+  it("停用者曾是我的虚线下属、虚线下属的下属、我下级的虚线下属：都遮", () => {
+    const 后 = 建([A, B, { id: "虚", bizRole: "market", dottedManagerId: "A", managerId: "别管", 停: true }, { id: "虚下", bizRole: "market", managerId: "虚", 停: true }, { id: "B虚", bizRole: "market", dottedManagerId: "B", 停: true }, ...另]);
+    for (const x of ["虚", "虚下", "B虚"]) expect(遮(后, x), x).toBe(true);
+    expect(停用可看集(后, "A").has("虚"), "虚线停用下属不进看的范围").toBe(false);
+  });
+  it("停用者停用前兼了销售：照样遮（只看我的角色，不看建的人的角色）", () => {
+    expect(遮(建([A, B, { ...停(C), bizRole: "market,sales" }, ...另]), "C")).toBe(true);
+  });
+  it("我兼了销售 / 销售管理 / 总管理：不遮（取并集，同原规则）", () => {
+    for (const r of ["sales", "sales_mgr", "director"]) expect(遮(建([{ ...A, bizRole: `marketing_mgr,${r}` }, B, 停(C), ...另]), "C"), r).toBe(false);
+  });
+  it("接任者：快照里的停用人 B 的停用下属 C 也遮；没接任的市场管理不受影响", () => {
+    const 后 = 建([停(A), { id: "A2", bizRole: "marketing_mgr" }, 停(B), 停(C), ...另], [{ fromUserId: "A", toUserId: "A2", snapshot: JSON.stringify(["B"]) }]);
+    expect(遮(后, "B", "sale", "A2")).toBe(true);
+    expect(遮(后, "C", "sale", "A2")).toBe(true);
+    expect(停用可看集(后, "A2").has("C"), "看的范围不跟着放大").toBe(false);
+    expect(遮(后, "C", "sale", "别管")).toBe(false);
+  });
+  it("不多遮：别的市场管理的停用下级、我负责的、我是组员的、停用者自己还挂着负责的", () => {
+    const 后 = 建([A, B, 停(C), ...另]);
+    expect(遮(后, "别下")).toBe(false);
+    expect(遮(后, "C", "A")).toBe(false);
+    expect(遮(后, "C", "sale", "A", ["A"])).toBe(false);
+    expect(遮(后, "C", "C")).toBe(false);
+  });
+  it("上级互指成环也算得完，环外的人不进名单", () => {
+    const 后 = 建([A, B, { id: "环1", bizRole: "market", managerId: "环2", 停: true }, { id: "环2", bizRole: "market", managerId: "环1", 停: true }, ...另]);
+    expect(遮(后, "环1")).toBe(false);
   });
 });
 

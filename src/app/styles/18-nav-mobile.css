@@ -169,6 +169,8 @@
 /* AI 浮标在底栏上面（浮标挂在 Layout 里，兄弟选择器够得着 .has-bottom-nav 的子孙不行，所以用 :has） */
 @media (max-width: 767px) {
   body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + 12px); }
+  /* 手机卡片的批量条贴在底栏上面（T-0736） */
+  :root:root .has-bottom-nav .list-sel.list-sel-float.list-sel-cards { bottom: calc(var(--bnav-h) + var(--s3)); }
 }
 
 /* 手机底栏「速记」挑客户卡（MobileNoteSheet）：提示一行淡字，下面一个搜索下拉 */
@@ -199,14 +201,16 @@ body:has(.profile-suggest-float) .guide-card { display: none; }
 :root:root .ant-table-cell .nst-wrap > .nst-btn.ant-btn > span { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- 手机外壳点击区 ≥ 44（UI-18，1216A） ----------
-   范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、首页 KPI 卡口径钮（.home-kpi-info .sc-info）、铃铛抽屉的关闭钮（.notice-drawer .ant-drawer-close）；
+   范围（1216A-75 第 4 条）：只限外壳 / 首页 / 铃铛——首页输入框下那排钮（.cli-bar2 .cli-tool）、首页 KPI 卡口径钮（.home-kpi-info .sc-info）、铃铛抽屉的关闭钮（.notice-drawer .ant-drawer-close）；手机卡片列表的「选择 / 全选本页 / 排序」和批量条的 ×（T-0736）；
    别页的 .cli-tool / .sc-info（共 12 处 InfoTip、20 多处工具钮）/ 别的抽屉关闭钮没逐页量过会不会抢邻居，不撑，保持原盒子。
    只对粗指针（手指）生效，不放大图标、不撑高行：盒子保持原样，用伪元素把热区向四周撑到 44（盒子已够大的方向不动，同 16-pool.css 那几条）。
    顶栏几颗钮之间 gap 原来 10，各向两边撑 6 会压到邻居，这里把顶栏 gap 调成 12（差 2px，肉眼看不出），撑出去的热区刚好相接不重叠。顶栏 logo 链接不撑（20 宽，两边都是别的钮，撑了必压）。 */
 @media (pointer: coarse) and (max-width: 767px) {
   :root:root .m-top { gap: 12px; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i) { position: relative; }
-  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i)::after {
+  /* 手机卡片上方「选择 / 全选本页 / 排序」（24 高，上下各撑 10）：离下面第一张卡留 10，不抢卡片的点 */
+  :root:root .dl-sort-bar { margin-bottom: 10px; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x) { position: relative; }
+  :root:root :is(.ant-layout-header .ant-btn, .ai-fab-top, .cli-send, .notice-drawer .ant-drawer-extra .ant-btn, .cli-q, .cli-bar2 .cli-tool, .home-kpi-info .sc-info, .notice-drawer .ant-drawer-close, .notice-tabs .seg-pill-i, .dl-sort-bar > .ant-btn, .list-sel-cards .list-sel-float-x)::after {
     content: ""; position: absolute;
     inset-block: min(0px, calc((100% - var(--hit-touch)) / 2));
     inset-inline: min(0px, calc((100% - var(--hit-touch)) / 2));

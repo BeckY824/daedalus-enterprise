@@ -122,4 +122,15 @@ describe("动作：只给系统管理员", () => {
     expect(r).toMatchObject({ ok: true, 夜扫: null, 报错: null });
     if (r.ok) expect(r.通知).toMatchObject({ 已推: 1, 失败: 1, 失败率: 0.5 });
   });
+
+  it("铃铛合并行（due-merged:）不计入「没推」数：它不走飞书，每人每天一条会把数字顶高", async () => {
+    await prisma.entNotice.createMany({ data: [
+      { userId: 销售, kind: "分配", title: "t", dedupeKey: "np1", feishuStatus: "没推", createdAt: new Date(现在 - H) },
+      { userId: 销售, kind: "跟进到期", title: "t", dedupeKey: "due-merged:x", feishuStatus: "没推", createdAt: new Date(现在 - H) },
+    ] });
+    mocks.user = { ...mocks.user, id: 系统 };
+    const r = await 系统自检取数(现在);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.通知.没推).toBe(1);
+  });
 });

@@ -13,6 +13,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 读组织 } from "@/lib/enterprise/org";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 无负责人占位Id只读 } from "@/lib/no-owner-db";
 import { chatTextStream } from "@/lib/llm";
@@ -39,6 +40,8 @@ export async function 问为什么(customerId: string) {
   if (typeof customerId !== "string" || !customerId || customerId.length > 256) return 不在;
   const c = await 看得到的客户(customerId);
   if (!c) return 不在;
+  // 别线公海客户只给名（P-公海-21）：不取留痕、不调模型
+  if (await 别线公海只读(me, customerId)) return 不在;
   const org = await 读组织();
   const 范围 = 讲的范围of(org.成员.get(me.id)?.角色们 ?? []);
   const 可看 = (await 企业版只用项目()) ? (await 客户页可看项目(me, customerId)).map((p) => p.id) : [];

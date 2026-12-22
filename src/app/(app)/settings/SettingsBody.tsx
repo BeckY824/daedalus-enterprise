@@ -66,7 +66,7 @@ import { 读月上限们 } from "@/lib/enterprise/credit-cap";
 import { 用量报表 } from "@/lib/enterprise/credit-usage-report";
 import { 读起算时刻 } from "@/lib/enterprise/since-readonly";
 import { 本月分配情况, 读不设配额, 读回收暂停区 } from "../leads/assign-actions";
-import { 读提成比例, 读按人提成比例, 能改提成比例 } from "@/lib/project/commission-db";
+import { 读提成比例, 读按人提成比例, 能改提成比例, 能配每人提成比例 } from "@/lib/project/commission-db";
 import { 结算口径开关 } from "@/lib/project/settle-pick-switch";
 import { 提成范围of } from "@/lib/project/commission";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
@@ -279,6 +279,10 @@ export default async function SettingsBody() {
     时限节点: org && 改权限 ? 能改时限的节点(org, me, 改权限) : undefined,
     按人提成: 项目设置底.提成比例 && org ? await 按人提成数据(org) : null,
   };
+  // 财务（只读管理员，进不了项目模式栏）：单给一栏「提成比例」，只放按人那张卡（T-0697）；业务线三套、金额、分配、更正不下发
+  const 财务提成比例 = org && 只个人 && business.projectMode && 能配每人提成比例(me, org)
+    ? await 按人提成数据(org)
+    : null;
   // 这四样互不依赖，一起取（各自的条件不变）
   const [起算时刻, 历史起算, 粘贴现, 统计起算] = await Promise.all([
     企业版() && org && !只个人 ? 读起算时刻() : undefined,
@@ -289,7 +293,7 @@ export default async function SettingsBody() {
     org ? 读统计起算日() : undefined,
   ]);
   const 功能开关 = org && 可改 && 粘贴现
-    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, ...粘贴现.值 }
+    ? { market_judge: await 市场判定开着(), scan_detect: await 扫库检测开着(), repeat_sleep_assign: await 重复咨询沉睡开着(), pending_claim_remind: await 待认领提醒开着(), pool_by_line: await 公海按线开着(), create_roles: await 新建限角色开着(), coach_scope: (await getSetting<boolean>(教练范围开关key)) === true, stop_clock: await 停表开着(), ...粘贴现.值 }
     : null;
   const 教练范围名单值 = 功能开关 ? Object.fromEntries(解教练范围名单(JSON.stringify(await getSetting<unknown>(教练范围名单key)))) : undefined;
   // 列表默认显示列（1214A）：设置缓存里读，不另查库；只在要出组织架构那一栏时读
@@ -338,6 +342,12 @@ export default async function SettingsBody() {
           市场部门: 市场部门 ?? null,
           市场单设: 市场单设 ?? [],
           只看某人: Object.fromEntries(org.只看某人 ?? []),
+          // 停用目标的名字同样走同名带邮箱（和在职的一起数，两人同名时分得清）
+          只看某人停用: (() => {
+            const 停 = users.filter((u) => !u.active && [...(org.只看某人?.values() ?? [])].includes(u.id));
+            const 名 = 同名带邮箱([...users.filter((u) => org.成员.has(u.id)), ...停]);
+            return 停.map((u) => ({ id: u.id, name: 名.get(u.id)! }));
+          })(),
           回收站副手: [...(org.回收站副手 ?? [])],
           无主线索复核人: org.无主线索复核人 ?? null,
           // 名单原文（含已停用的）：停用的人照留一项、标「已停用，请去掉」，不显示成编号、也不被保存悄悄剔掉
@@ -412,7 +422,8 @@ export default async function SettingsBody() {
     <SettingsView
       接收设置={接收设置}
       接收档={接收档}
-      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
+      财务提成比例={财务提成比例}
+      项目设置={项目设置 && { ...项目设置, 能改提成比例: !!项目设置.提成比例 && 能改提成比例(me, org), 能配每人提成比例: !!项目设置.提成比例 && 能配每人提成比例(me, org), 导出拦截: 企业版() && 能导入 ? 导出必填拦截Action : undefined, 试算必填: 企业版() ? 试算必填Action : undefined, 回退: 回退卡 }}
       企业选项块={企业选项块}
       财务管理开={结算开着()}
       组织架构={组织架构}

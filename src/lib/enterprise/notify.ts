@@ -30,9 +30,17 @@ export type 通知 = {
   key?: string;
   /** 只记站内、不推飞书（三态「让同事结束项目」：飞书只推三级提醒链上的人，M-公海-33） */
   不推飞书?: boolean;
+  /**
+   * 只当「已提醒过」的记号行记（T-0667）：建时即已读、createdAt 记这个时刻，铃铛列表 / 未读数 / 最新时间都不算它（键以 到期记号键前缀 开头）。
+   * 飞书照常按这一行推（单条原文或合进汇总）；站内铃铛看的是 due-notice 按人按天合成的那 1 行
+   */
+  记号时刻?: Date;
   /** 传一个空数组进来：这次新记的那几行 id 追加进去（重复的不算）。调用方自己要合成飞书消息（E-489 超时提醒）时用 */
   新记ids?: string[];
 };
+
+/** 到期 / 逾期提醒的记号行键前缀（T-0667）：铃铛读写一律排除这一类（记号建时已读，未读数本来不算它） */
+export const 到期记号键前缀 = "dueitem:";
 
 const 在推 = new Set<Promise<void>>();
 
@@ -72,7 +80,7 @@ export async function notify(userIds: readonly (string | null | undefined)[], n:
       const id = randomUUID();
       const r = await prisma.entNotice.upsert({
         where: { userId_dedupeKey: { userId, dedupeKey: key } },
-        create: { id, userId, kind: n.kind, title, body, link: n.link ?? null, dedupeKey: key },
+        create: { id, userId, kind: n.kind, title, body, link: n.link ?? null, dedupeKey: key, ...(n.记号时刻 ? { readAt: n.记号时刻, createdAt: n.记号时刻 } : {}) },
         update: {},
         select: { id: true },
       });
@@ -108,7 +116,7 @@ export type 通知行 = {
 export async function 我的通知(userId: string, 条数 = 30): Promise<通知行[]> {
   const 行们 = await prisma.entNotice.findMany({
     // 静音记号（点评进展静音，F-072）只是个记号，不进铃铛
-    where: { userId, kind: { not: 点评进展静音种类 } },
+    where: { userId, kind: { not: 点评进展静音种类 }, NOT: { dedupeKey: { startsWith: 到期记号键前缀 } } },
     orderBy: { createdAt: "desc" },
     take: Math.min(Math.max(1, 条数), 100),
     select: { id: true, kind: true, title: true, body: true, link: true, dedupeKey: true, readAt: true, createdAt: true },
@@ -133,6 +141,12 @@ export async function 我的通知(userId: string, 条数 = 30): Promise<通知�
     const 记 = 静 ? 静记号.get(静音键(静)) : undefined;
     return { id: r.id, kind: r.kind, title: r.title, body: r.body, link: 链(通知兜底链接(r)), read: r.readAt !== null, createdAt: r.createdAt.toISOString(), ...(静 ? { 静音项目: 静, ...(记 && 记 >= r.createdAt ? { 已静音: true as const } : {}) } : {}) };
   });
+}
+
+/** 铃铛最新一条通知的时间（毫秒；没有 = 0）。记号行、静音记号都不算 */
+export async function 铃铛最新时间(userId: string): Promise<number> {
+  const r = await prisma.entNotice.aggregate({ where: { userId, kind: { not: 点评进展静音种类 }, NOT: { dedupeKey: { startsWith: 到期记号键前缀 } } }, _max: { createdAt: true } });
+  return r._max.createdAt?.getTime() ?? 0;
 }
 
 export async function 未读通知数(userId: string): Promise<number> {

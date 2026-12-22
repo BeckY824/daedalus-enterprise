@@ -45,8 +45,8 @@ beforeAll(async () => {
     import HomeChat from '@/app/(app)/dashboard/HomeChat';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     window.__画 = (el) => createRoot(el).render(<ConfigProvider locale={zhCN}><App component={false}><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
-      <HomeChat userName="测试" suggestions={[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
-        回收暂停={{次数:3,由:'直属上级'}} 放弃条={<div className="k1-todo">新分到你的线索，可以放弃</div>} />
+      <HomeChat userName="测试" suggestions={window.__建议||[]} context="" models={[]} 空库={false} 企业版 指标卡={{ "month-new": 1, key: 2, "no-follow": 3, "due-soon": 4 }}
+        渠道名们={['展会']} 回收暂停={{次数:3,由:'直属上级'}} 放弃条={<div className="k1-todo">新分到你的线索，可以放弃</div>} />
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, loader: { ".css": "empty" }, plugins: [plugin], logLevel: "silent" });
   bundle = "window.process = { env: {} };\n" + r.outputFiles[0].text;
@@ -54,7 +54,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(宽: number, 高: number): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+async function 开(宽: number, 高: number, 建议: unknown[] = []): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const ctx = await browser.newContext({ viewport: { width: 宽, height: 高 }, reducedMotion: "reduce" });
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -64,8 +64,9 @@ async function 开(宽: number, 高: number): Promise<{ page: Page; errors: stri
   await page.goto("http://k1h.test/dashboard");
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
+  await page.evaluate((x) => { (window as unknown as { __建议: unknown[] }).__建议 = x; }, 建议);
   await page.evaluate(() => (window as unknown as { __画: (el: Element) => void }).__画(document.getElementById("root")!));
-  await page.locator("textarea").first().waitFor();
+  await page.locator("textarea").first().waitFor().catch((e) => { throw new Error(errors.join("\n") || String(e)); });
   if (errors.length) throw new Error(errors.join("\n"));
   return { page, errors, close: () => ctx.close() };
 }
@@ -117,3 +118,20 @@ for (const [宽, 高] of [[1366, 900], [1024, 768]] as const) {
     } finally { await close(); }
   });
 }
+
+// T-0466（2-四-1b）：欢迎态快捷提问摆着时，「+」点得开、「/」命令表不压住底下那行提示
+it("T-0466 快捷提问显示时点「+」有菜单（1280 / 1440 / 390）", async () => {
+  for (const [w, h] of [[1280, 720], [1440, 900], [390, 760]] as const) {
+    const { page, errors, close } = await 开(w, h, [{ label: "今天该跟谁", question: "今天该跟谁", kind: "ask" }, { label: "记一条", question: "帮我记一条：", kind: "fill" }, { label: "回款", question: "这周回款多少", kind: "ask" }]);
+    try {
+      const 加 = page.locator("button[aria-label='更多入口']");
+      await 加.waitFor();
+      const 挡 = await 加.evaluate((b) => { const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return t && b.contains(t) ? "" : (t as HTMLElement | null)?.className ?? "无"; });
+      expect(挡, `宽 ${w}：「+」被挡`).toBe("");
+      await 加.click();
+      await page.locator(".ant-dropdown:not(.ant-dropdown-hidden) .ant-dropdown-menu-item").first().waitFor();
+      
+      expect(errors).toEqual([]);
+    } finally { await close(); }
+  }
+});

@@ -5,6 +5,7 @@ import { 搜索词, 号码藏着, 联系人号码微信条件, 散联系人号�
 import ContactsView from "./ContactsView";
 import type { Prisma } from "@/generated/prisma";
 import { 公海文字打码, 号码脱敏器按客户, 公海脱敏, 公海脱敏文字, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 非别线公海客户条件 } from "@/lib/enterprise/pool-line-view";
 import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -31,7 +32,9 @@ export default async function ContactsPage({
   const 号码微信 = 词 ? await 联系人号码微信条件(词, !藏号) : [];
   // 客户名 / 简称：不在公海的包含；公海里号码型只认整号（同全局搜索的客户名）
   const 客户名 = 词 ? await 客户名或整号(词) : null;
-  const where: Prisma.ContactWhereInput = 词
+  // 开关「公海按业务线」开着：别线公海客户只给名（P-公海-21），名下联系人整行不出、不计数；关着 = null，与之前一样
+  const 非别 = await 非别线公海客户条件(me);
+  const 词条件: Prisma.ContactWhereInput = 词
     ? {
         OR: [
           { name: { contains: 词 } },
@@ -42,6 +45,7 @@ export default async function ContactsPage({
         ],
       }
     : {};
+  const where: Prisma.ContactWhereInput = 非别 ? { AND: [词条件, { customer: { is: 非别 } }] } : 词条件;
 
   // 未归属保留原客户名，搜索它不会重新关联已删除的客户，也不会扩大账号可见范围。
   const 散的where: Prisma.UnassignedContactWhereInput = 词
