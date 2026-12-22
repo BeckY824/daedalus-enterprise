@@ -3,6 +3,8 @@
 import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 带过确认卡 } from "@/lib/ai-steps";
 import type { 历史消息 } from "@/lib/thread-history";
 import { 标题去ID, 标题里的id片段 } from "@/lib/chat-title";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
@@ -189,6 +191,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
   if (!c) return null;
   const [标题行] = await 去掉标题里的ID([{ title: c.title }]);
   const 引用们 = await 引用按现在可见(c.messages.map((m) => 解析(m.refs)), { id: me.id, role: me.role });
+  const 标带卡 = 企业版();
   return {
     id: c.id,
     title: 标题行.title,
@@ -201,6 +204,7 @@ export async function 读对话(id: string): Promise<{ id: string; title: string
       steps: 解析(m.steps),
       refs: 引用们[i],
       createdAt: m.createdAt.toISOString(),
+      ...(标带卡 && m.role !== "user" && 带过确认卡(解析(m.steps), 引用们[i]) ? { 带过卡: true } : {}),
     })),
   };
 }
