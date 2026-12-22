@@ -128,8 +128,8 @@ const 培育拦 = (隐: boolean, 从: { phase: string; node: string }, 到: { ph
 const 划出时签约日期 = async (db: 库, projectId: string): Promise<Date | null> =>
   (await db.entLegacyTransfer.findFirst({ where: { projectId, status: 状态.生效, fromPhase: "订单", toPhase: { not: "订单" } }, orderBy: { decidedAt: "desc" }, select: { signDate: true } }))?.signDate ?? null;
 
-/** 以前进过订单：节点变更里进过或出过订单（搬来就在订单、后来划出去的只有「出」那条） */
-const 进过订单 = async (db: 库, projectId: string): Promise<boolean> =>
+/** 以前进过订单：节点变更里进过或出过订单（搬来就在订单、后来划出去的只有「出」那条）。导入改阶段也用这一条（enterprise-import/project-target.ts） */
+export const 进过订单 = async (db: 库, projectId: string): Promise<boolean> =>
   (await db.projectNodeLog.count({ where: { projectId, kind: "node", OR: [{ fromPhase: "订单" }, { toPhase: "订单" }] } })) > 0;
 
 /** 从别的阶段划到订单、签约日期还空着、以前又进过订单：回要填的那句话（带原签约日期）；不缺 = null。申请和批准都走这一处 */
