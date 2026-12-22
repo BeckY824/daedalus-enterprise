@@ -8,7 +8,7 @@ import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 固定实际提成 } from "./commission-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 结算状态值 } from "./order-amount";
-import { 补固定动作 } from "./settle-words";
+import { 补固定动作, 补汇率固定头 } from "./settle-words";
 
 export async function 汇率补上补固定(tx: Prisma.TransactionClient, 谁: { id: string; name?: string | null } | null, projectId: string, 现在: Date): Promise<boolean> {
   if (!回款汇率开着()) return false;
@@ -21,7 +21,7 @@ export async function 汇率补上补固定(tx: Prisma.TransactionClient, 谁: {
     await tx.auditLog.create({
       data: {
         userId: 谁?.id ?? "", userName: 谁?.name || "系统", action: 补固定动作, entity: "Project", entityId: projectId, at: 现在,
-        summary: `补上赢单日汇率，项目「${p.name}」的提成已固定：${金额(c.fixedTotal ?? 0, 币)}`,
+        summary: `${补汇率固定头}项目「${p.name}」的提成已固定：${金额(c.fixedTotal ?? 0, 币)}`,
         detail: JSON.stringify({ 负责人: p.ownerId, 成交金额: c.fixedDeal, 合计: c.fixedTotal, 币种: 币 ?? null }),
       },
     });

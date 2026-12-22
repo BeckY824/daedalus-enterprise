@@ -75,13 +75,13 @@ export function 写回按人设置(库里: unknown, 改了: readonly { userId: s
 }
 
 export type 提成项目数 = Record<string, { 没固定: number; 已固定: number }>;
-/** 每个负责人名下填了底价的项目：没固定的（预估会跟着新比例变）、已固定的（不变）各几个。设置页改分档、保存前给人看一眼影响用；只有个数 */
+/** 每个负责人名下填了底价的项目：没固定的（预估会跟着新比例变；异常状态不计提成，不算）、已固定的（不变）各几个。设置页改分档、保存前给人看一眼影响用；只有个数 */
 export async function 提成项目数(): Promise<提成项目数> {
   const 们 = await 看全部(() => prisma.project.findMany({
     where: { deletedAt: null, commissionOfflineSettledAt: null, commissionOfflinePendingAt: null, entCommission: { is: { OR: [{ fixedAt: { not: null } }, { basePrice: { gt: 0 } }] } } },
-    select: { ownerId: true, entCommission: { select: { fixedAt: true } } },
+    select: { ownerId: true, result: true, entCommission: { select: { fixedAt: true } } },
   }));
   const 出: 提成项目数 = {};
-  for (const p of 们) (出[p.ownerId] ??= { 没固定: 0, 已固定: 0 })[p.entCommission?.fixedAt ? "已固定" : "没固定"]++;
+  for (const p of 们) if (p.entCommission?.fixedAt || p.result !== "异常状态") (出[p.ownerId] ??= { 没固定: 0, 已固定: 0 })[p.entCommission?.fixedAt ? "已固定" : "没固定"]++;
   return 出;
 }

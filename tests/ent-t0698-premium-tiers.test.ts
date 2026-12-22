@@ -32,6 +32,9 @@ import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
 import { 提成项目数 } from "@/lib/project/commission-tiers-db";
 import { 查询表, 认字段, 底价已隐藏话 } from "@/lib/agent/query";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
+import { TOOLS } from "@/lib/agent/tools";
+import { 没固定原因 } from "@/lib/project/settle-words";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 算提成, 算分档溢价, 溢价分档问题, 规整按人提成比例, 取提成比例, 分到每人, 默认提成比例, 两位, 看到的溢价of, 固定行说明, type 溢价档 } from "@/lib/project/commission";
 
 const 两档: 溢价档[] = [{ 起: 0, 比例: 30 }, { 起: 100000, 比例: 40 }];
@@ -371,8 +374,56 @@ describe("四、设置怎么存", () => {
     expect(await 以(财务, () => 提成项目数())).toEqual({ [甲.id]: { 没固定: 0, 已固定: 1 } });
   });
 });
+describe("影响数不算异常状态的", () => {
+  it("没固定的：异常状态不计、没有结局的和别的结局照计；已固定的照旧计", async () => {
+    await 摆("CNY", 1_000_000, 1_120_000);
+    const 数 = async () => (await 以(财务, () => 提成项目数()))[甲.id];
+    expect((await 项()).result).toBeNull();
+    expect(await 数()).toEqual({ 没固定: 1, 已固定: 0 });
+    await prisma.project.update({ where: { id: pid }, data: { result: "异常状态" } });
+    expect(await 数()).toBeUndefined();
+    await prisma.project.update({ where: { id: pid }, data: { result: "交付结清" } });
+    expect(await 数()).toEqual({ 没固定: 1, 已固定: 0 });
+    await prisma.entCommission.update({ where: { projectId: pid }, data: { fixedAt: 时(1) } });
+    await prisma.project.update({ where: { id: pid }, data: { result: "异常状态" } });
+    expect(await 数()).toEqual({ 没固定: 0, 已固定: 1 });
+  });
+});
 
 describe("五、隐藏结算底价开着", () => {
+  const 问X3 = async (u: 人) => {
+    忘掉企业版范围();
+    const r = await 以(u, () => TOOLS.find((t) => t.name === "query_records")!.run({ 表: "提成" }, { userId: u.id, userName: u.name, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never)) as { data: { 提成没算出来的项目?: { 按原因: Record<string, number>; 项目: { 原因: string }[] } } };
+    return { 原因: r.data.提成没算出来的项目?.项目.map((x) => x.原因), 字: JSON.stringify(r) };
+  };
+  it.each([
+    ["缺汇率", { 溢价分档: 两档 }, "缺 USD 的赢单日汇率"],
+    ["档位表坏了", { 溢价分档: [{ 起: 5, 比例: 1 }] }, "溢价分档认不出来"],
+  ])("X³ 说没固定的原因（%s）：销售管理只听到说不准，负责人本人、财务听到原因；开关关着都说清", async (_名, 比例, 话) => {
+    await 写能力开关("settle-pick", true); await 写能力开关("settle-base-off", true);
+    await prisma.entMember.update({ where: { userId: 甲.id }, data: { managerId: 销管.id } });
+    await 设({ [甲.id]: 比例 }); await 摆("USD", 100000, 120000);
+    expect(await 确认()).toMatchObject({ 固定了提成: false });
+    const 藏 = await 问X3(销管);
+    expect(藏.原因).toEqual([没固定原因.说不准]);
+    for (const 词 of ["赢单日汇率", "分档"]) expect(藏.字, 词).not.toContain(词);
+    for (const u of [甲, 财务]) expect((await 问X3(u)).原因, u.name).toEqual([expect.stringContaining(话)]);
+    await 写能力开关("settle-base-off", undefined);
+    expect((await 问X3(销管)).原因).toEqual([expect.stringContaining(话)]);
+  });
+  it("操作日志「补上赢单日汇率…提成已固定」：藏底价的人看不到汇率那半句，财务照旧", async () => {
+    await 写能力开关("settle-pick", true); await 写能力开关("settle-base-off", true);
+    await 设({ [甲.id]: { 溢价分档: 两档 } }); await 摆("USD", 100000, 120000); await 确认();
+    await 汇率开(true); await 率("USD", null);
+    await 以(财务, () => 录赢单汇率(财务, pid, "USD", 7.1, 时(5), { 原因: "编造原因" }));
+    const 志 = await prisma.auditLog.findMany({ where: { action: "commission-autofix" } });
+    expect(志).toHaveLength(1);
+    const org = await 权限组织();
+    const [藏] = await 遮日志底价(销管, org, 志);
+    expect(藏.summary).toMatch(/^项目「编造订单一」的提成已固定：/);
+    expect(`${藏.summary}${藏.detail}`).not.toContain("汇率");
+    expect(await 遮日志底价(财务, org, 志)).toEqual(志);
+  });
   it("用例 17（读）：销售管理的提成卡只有合计，没有档位、明细、汇率；负责人本人、财务看得到", async () => {
     await 汇率开(true);
     await 写能力开关("settle-pick", true); await 写能力开关("settle-base-off", true);

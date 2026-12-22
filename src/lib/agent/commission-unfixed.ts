@@ -5,7 +5,7 @@ import { 企业版 } from "../enterprise/switch";
 import { 读组织 } from "../enterprise/org";
 import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
-import { 能看提成 } from "../project/commission-db";
+import { 能看提成, 底价对我隐藏们 } from "../project/commission-db";
 import { 没固定的原因 } from "../project/settle-write";
 import { 没固定原因 } from "../project/settle-words";
 import { 结算开着 } from "../project/settle-switch";
@@ -65,9 +65,10 @@ export type 没算出来说明 = { 说明: string; 按原因: Record<string, num
 /**
  * 查提成 / 提成分配时附的一段：这次问到、看得到提成、但还没固定（或不在系统计提）的项目，各卡在哪（T-0756）。
  * 只说订单阶段的；点了项目条件来问的，没进订单阶段的也说一句。看不到提成的项目不在 看得到提成 里，一个字不出。
+ * 底价对看的人（userId）隐藏的项目，卡在溢价分档上的只说「说不准」（T-0698，同提成卡）。
  * where = 编译出来的那份；另排 = 只因创建人看得到的项目这类要排掉的条件。没有要说的 = null
  */
-export async function 没算出来的提成(看得到提成: string[], where: Record<string, unknown>, 点了项目: boolean, 另排?: Prisma.ProjectWhereInput): Promise<没算出来说明 | null> {
+export async function 没算出来的提成(userId: string, 看得到提成: string[], where: Record<string, unknown>, 点了项目: boolean, 另排?: Prisma.ProjectWhereInput): Promise<没算出来说明 | null> {
   if (!企业版() || !看得到提成.length) return null;
   const 范围: Prisma.ProjectWhereInput[] = [
     ...问到的项目(where), ...(另排 ? [另排] : []),
@@ -80,13 +81,15 @@ export async function 没算出来的提成(看得到提成: string[], where: Re
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;
   const 开 = 结算开着();
+  const 我 = await defaultClient.user.findUnique({ where: { id: userId }, select: { id: true, role: true } });
+  const 藏 = await 底价对我隐藏们(我 ?? { id: userId }, 们.map((p) => p.ownerId), await 读组织(), defaultClient);
   const 原因of = async (p: (typeof 们)[number]): Promise<string> => {
     const 不计 = 不计提原因(p);
     if (不计) return 不计;
     if (p.phase !== "订单") return 没固定原因.没进订单;
     if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return 没固定原因.没确认;
     // 旧的底价 0 当没填：没固定的原因 判不出来时按没底价说
-    return (await 没固定的原因(defaultClient, p)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
+    return (await 没固定的原因(defaultClient, p, 藏.get(p.ownerId) ?? true)) ?? (p.entCommission?.basePrice === 0 ? 没固定原因.没底价 : 没固定原因.说不准);
   };
   const 行: { 项目: string; 原因: string }[] = [];
   for (let i = 0; i < 们.length; i += 一批)
