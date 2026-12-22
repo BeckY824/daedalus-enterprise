@@ -104,12 +104,12 @@ async function open(入口: 入口 | undefined, o: { width?: number; 有验证?:
   return { page, errors };
 }
 const 调用们 = (page: Page) => page.evaluate(() => (window as unknown as { __调用?: unknown[][] }).__调用 ?? []);
-const 能 = { 可: true, 本月已用: false };
+const 能 = { 可: true, 本月已用: false, 次: { 上限: 3, 已用: 1 } };
 
 it("原因三选一、没有线索无效 / 质量不达标；没选、选其他没写时确认钮灰着；确认调动作，提示条换成已放弃、不刷新本页（转走了就看不到了），点「知道了」回项目列表", async () => {
   const { page, errors } = await open(能);
   try {
-    expect(await page.getByTestId("proj-giveup").innerText()).toContain("每人每月 1 次");
+    expect(await page.getByTestId("proj-giveup").innerText()).toContain("每人每月 3 次，本月还剩 2 次");
     await page.getByTestId("proj-giveup-open").click();
     const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
     await 框.waitFor();
@@ -190,7 +190,7 @@ it("点不了（本月用过 / 验证中）：按钮灰着，写为什么", asyn
   const { page, errors } = await open({ 可: false, 本月已用: true, 为什么: "每人每月最多豁免 1 次，本月已经用完了，下月 1 日起可再用" });
   try {
     expect(await page.getByTestId("proj-giveup-open").isDisabled()).toBe(true);
-    expect(await page.getByTestId("proj-giveup-why").innerText()).toContain("本月已经用过了");
+    expect(await page.getByTestId("proj-giveup-why").innerText()).toContain("本月已经用完了");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -217,7 +217,7 @@ it("设置 → 组织规则：有「豁免（付费）」，默认关", async ()
     const 开关 = page.getByTestId("org-rule-lead-giveup");
     expect(await 开关.getAttribute("aria-label")).toBe("豁免（付费）");
     expect(await 开关.isChecked()).toBe(false);
-    expect(await page.getByTestId("org-rules").innerText()).toContain("每人每月 1 次");
+    expect(await page.getByTestId("org-rule-lead-giveup-monthly").count()).toBe(0); // 次数那格开了才出（T-0737）
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -303,7 +303,7 @@ describe("[11-21] 从通知带 ?giveup=1 打开", () => {
     const { page } = await open({ 可: false, 本月已用: true, 为什么: "每人每月最多豁免 1 次，本月已经用完了，下月 1 日起可再用" }, { 地址: "/projects/p1?giveup=1" });
     try {
       await page.getByTestId("proj-giveup-cant").waitFor();
-      expect(await page.getByTestId("proj-giveup-cant").innerText()).toContain("本月已经用过了");
+      expect(await page.getByTestId("proj-giveup-cant").innerText()).toContain("本月已经用完了");
       expect(await page.getByRole("dialog", { name: "豁免这条线索" }).count()).toBe(0);
       await expect.poll(() => 地址()(page)).toBe("/projects/p1");
       await page.getByTestId("proj-giveup-cant-ok").click();

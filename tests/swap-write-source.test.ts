@@ -16,9 +16,13 @@ describe("写入的客户编号只认换人状态", () => {
     expect(调.length).toBe(1);
     const { l, i } = 调[0];
     expect(l).not.toMatch(/\bdraft\b/);
-    expect(l).toMatch(/写给\s*&&/);
-    expect(l).toMatch(/customerId:\s*写给(?![\w])/);
+    // 交的卡先算好再交（中间要问单位名，T-0724）：applyProposal 只收 交的，交的 只从 写给 / 要提交的 来
+    expect(l).toMatch(/\bapplyProposal\(交的,/);
     const 取 = 行们.slice(Math.max(0, i - 4), i).join("\n");
+    const 交 = 取.split("\n").find((x) => /const 交的 = /.test(x)) ?? "";
+    expect(交).not.toMatch(/\bdraft\b/);
+    expect(交).toMatch(/= 写给\s*&&/);
+    expect(交).toMatch(/customerId:\s*写给(?![\w])/);
     expect(取).toMatch(/const 写给 = 写给谁\(读换\(\), proposal\.id\)/);
   });
 

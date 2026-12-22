@@ -37,6 +37,11 @@ export async function 沟通给看档(me: 谁 | undefined, 行们: readonly 沟�
   return 出;
 }
 
+/** 这批沟通里有没有客户或项目在别线公海的（开关没开 = 没有）。只收别线那几条的地方先问这一句，没有就不用再查回避 */
+export async function 有别线的沟通(me: 谁 | undefined, 行们: readonly 沟通行[]): Promise<boolean> {
+  return !!me && 行们.length > 0 && (await 公海按线开着()) && (await 别线的沟通(me, 行们)).size > 0;
+}
+
 async function 别线的沟通(me: 谁, 行们: readonly 沟通行[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
   const 挂 = new Map((await 看全部(() => 分段查(行们.map((f) => f.id), (段) => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, projectId: true } })))).map((x) => [x.followUpId, x.projectId]));
   const [客, 项] = await Promise.all([

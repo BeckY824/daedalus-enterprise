@@ -146,7 +146,7 @@ it("[11-21] 此刻能放弃的那条：多一颗「豁免」，原地弹豁免�
       await page.locator(".notice-drawer .ant-drawer-section").waitFor();
       expect(await page.getByTestId("notice-giveup").count()).toBe(1);
       const 键 = page.getByTestId("notice-giveup");
-      expect(await 键.innerText()).toBe("豁免");
+      expect((await 键.innerText()).replace(/\s/g, "")).toBe("豁免"); // antd 两个字的按钮中间自动加空格
       const 框位 = (await 键.boundingBox())!;
       expect(框位.x + 框位.width).toBeLessThanOrEqual(w);
       // 3703 实操 11-21：390 宽只有 28 高不好点；和首页置顶条那两颗同一规格（≥40 高）
