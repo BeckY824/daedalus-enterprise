@@ -478,4 +478,17 @@ describe("T-0710：分配方式不变量（违规级，c2 现状都是 0）", ()
     }, "t0710-c");
     expect([...r.前几]).toEqual(["bad"]);
   });
+
+  it("改名两次：存着曾用名（assignOld 行）的不算非五值、字典外；公海捞取 / 个人自持的曾用名也算锁定类，别的项的曾用名不算锁", () => {
+    const 造 = (db: DatabaseSync) => {
+      const 加 = db.prepare(`INSERT INTO "EntDictItem" (id, kind, name) VALUES (?, ?, ?)`);
+      加.run("dict-assign-1", "assign", "派单二"); 加.run("dict-assign-1-old-派单一", "assignOld", "派单一");
+      加.run("dict-assign-2", "assign", "展会二"); 加.run("dict-assign-2-old-展会一", "assignOld", "展会一");
+      插(db, "pool", { assignWay: "展会一" }); 插项(db, "p1", "pool", "派单一", 1);
+      插(db, "diff", { assignWay: "派单一" }); 插项(db, "p2", "diff", "指定分配", 1);
+    };
+    expect(跑一条("分配方式非五值", 造, "t0710-d")).toMatchObject({ 违反数: 0 });
+    expect(跑一条("客户分配字典外", 造, "t0710-e")).toMatchObject({ 违反数: 0 });
+    expect([...跑一条("客户分配与项目不一致", 造, "t0710-f").前几]).toEqual(["diff"]);
+  });
 });

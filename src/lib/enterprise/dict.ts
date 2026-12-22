@@ -28,7 +28,8 @@ import { 是锁死字典, 锁死加项话, 锁死停用话 } from "./dict-lock";
 
 export * from "./dict-kinds";
 export * from "./assign-use";
-import { 五种分配方式, 是五值 } from "./assign-five";
+import { 五种分配方式, 是五值, 分配方式曾用类, 曾用名归哪项 } from "./assign-five";
+import { 改分配方式项 } from "./assign-rename";
 
 const 是种类 = (k: unknown): k is 字典种类 => typeof k === "string" && (字典种类们 as readonly string[]).includes(k);
 /** 默认项的固定 id：dict-<种类>-<号>，改名不变；号一般就是序号，拿掉过一项的那一类见 默认号 */
@@ -391,11 +392,11 @@ export async function 客户分配叫法(i: 客户分配序号, db: Pick<Prisma.
   return 有.active ? 有.name : null;
 }
 
-/** 五值（固定 id dict-assign-0..4）现在的叫法：可选 = 启用着的（人工选得到），全部 = 含停用的；字典里自己加的第六项不算（T-0710）。没建过的行按默认叫法。调用方先判企业版 */
+/** 五值（固定 id dict-assign-0..4）现在的叫法：可选 = 启用着的（人工选得到），全部 = 含停用的，再加改名时记下的曾用名（改名不回写旧数据，存着曾用名的照认）；字典里自己加的第六项不算（T-0710）。没建过的行按默认叫法。调用方先判企业版 */
 export async function 分配方式五值名(db: Pick<Prisma.TransactionClient, "entDictItem"> = prisma): Promise<{ 可选: string[]; 全部: string[] }> {
   // 不在这里判企业版（企业版() 调用数有基线）：调用方都已在企业版分支里（保存企业资料、行内改、企业导入、页面 `企 ?`）
   // assign 一类最多几行，整类读出来在内存里按固定 id 取（不用 in 数组）
-  return 五值名从行(await db.entDictItem.findMany({ where: { kind: "assign" }, select: { id: true, name: true, active: true } }));
+  return 五值名从行(await db.entDictItem.findMany({ where: { OR: [{ kind: "assign" }, { kind: 分配方式曾用类 }] }, select: { id: true, name: true, active: true } }));
 }
 /** 同上，已经拿到字典行的（页面渲染走 页面字典）直接用 */
 export function 五值名从行(行们: readonly { id: string; name: string; active: boolean }[]): { 可选: string[]; 全部: string[] } {
@@ -407,6 +408,7 @@ export function 五值名从行(行们: readonly { id: string; name: string; act
     全部.push(名);
     if (!有 || 有.active) 可选.push(名);
   }
+  for (const x of 行们) if (曾用名归哪项(x.id) !== null && !行们.some((y) => y.name === x.name && 曾用名归哪项(y.id) === null)) 全部.push(x.name);
   return { 可选, 全部 };
 }
 /** 页面用：分配方式下拉只列五值（走请求内缓存） */
@@ -579,7 +581,8 @@ export async function 改字典项(me: { id: string; role: string }, id: string,
   if (patch.active !== undefined) data.active = patch.active === true;
   if (data.active && r.kind === "recycle" && 是保留回收原因(r.name)) return { ok: false, error: 保留回收原因话 };
   if (是状态类(r.kind)) return 状态类改项(r.kind, r, data); // 合同状态、备货状态：系统用不能停用、改名连带（status-dict-write.ts）
-  await prisma.entDictItem.update({ where: { id: r.id }, data });
+  if (r.kind === "assign") { const 改了 = await 改分配方式项(r.id, data); if (!改了.ok) return 改了; } // T-0710：改名记曾用名，曾用名不给别的项
+  else await prisma.entDictItem.update({ where: { id: r.id }, data });
   return { ok: true, kind: r.kind as 字典种类, 原名: r.name };
 }
 

@@ -30,6 +30,7 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 合并后客户分配, 项目变了 } from "./assign-write";
+import { 归一分配落库 } from "./assign-five-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
 import { notify } from "./notify";
@@ -1226,8 +1227,11 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
       }
     }
     if (改.客户分配) {
-      if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
-      else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
+      if (现?.assignWay === 改.客户分配.新) {
+        const 归 = await 归一分配落库(改.客户分配.原, tx); // T-0710：写回前归一成五值
+        if (归.ok) 回.assignWay = 归.值;
+        else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并前的值不在五种分配方式里，没写回，保留现在的值" });
+      } else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
     }
     if (Object.keys(回).length) await tx.customer.update({ where: { id: A }, data: 回 });
     if (改.创建人) {
