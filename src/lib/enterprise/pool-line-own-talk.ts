@@ -11,7 +11,7 @@ import { 附件名公海码 } from "./pool-attach-name";
 import { 公海文字打码 } from "./phone-mask";
 import type { 附件 } from "@/lib/attachment-rules";
 import type { 谁 } from "./permissions";
-import { 沟通给看档, 收起话 } from "./pool-line-scope";
+import { 有别线的沟通, 沟通给看档, 收起话 } from "./pool-line-scope";
 
 export type 我写的一页 = { rows: FollowUpRow[]; hasMore: boolean; 别人: { 条数: number; 最近: string } | null };
 const 每页 = 50;
@@ -48,7 +48,9 @@ export async function 本人传的附件(me: 谁, ids: string[]): Promise<Map<st
 
 /** 客户自己照常看得到、只是某个项目在别线公海（客户页汇总）：那几条别人写的收起，本人写的打码、附件只留自己传的；别的行原样 */
 export async function 汇总按档收(me: 谁 | undefined, rows: FollowUpRow[], customerId: string): Promise<FollowUpRow[]> {
-  const 档 = await 沟通给看档(me, rows.map((r) => ({ id: r.id, ownerId: r.ownerId ?? null, customerId })));
+  const 行们 = rows.map((r) => ({ id: r.id, ownerId: r.ownerId ?? null, customerId }));
+  if (!(await 有别线的沟通(me, 行们))) return rows; // 绝大多数客户到这里为止，只多一句
+  const 档 = await 沟通给看档(me, 行们);
   return rows.map((r) => {
     const g = 档.get(r.id);
     if (!me || !g?.别线) return r;
