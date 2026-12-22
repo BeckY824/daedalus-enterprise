@@ -6,3 +6,10 @@
  */
 export type 不是我写法 = (id: string) => Record<string, unknown>;
 export const 为空或不是我: 不是我写法 = (id) => ({ OR: [{ poolPrevOwnerId: null }, { NOT: { poolPrevOwnerId: id } }] });
+
+/** 创建人只读名单过上限时退回的条件；回避期里的 400 个一段去掉（一句 NOT IN 过 999 位 Prisma 拆不了批） */
+export function 创建人客户条件(x: { 本人: string; 冷却?: readonly string[] }): Record<string, unknown> {
+  const 冷 = x.冷却 ?? [], 去: Record<string, unknown>[] = [];
+  for (let i = 0; i < 冷.length; i += 400) 去.push({ NOT: { id: { in: 冷.slice(i, i + 400) } } });
+  return { creator: { userId: x.本人 }, pool: { is: null }, ...(去.length ? { AND: 去 } : {}) };
+}

@@ -1,9 +1,10 @@
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
+import { 回避期中的创建客户 } from "@/lib/enterprise/return-cooldown-db";
 import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { SessionUser } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { defaultClient, prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 在推项目条件 } from "@/lib/project/active";
@@ -191,7 +192,7 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
     where: { id: customerId, deletedAt: null, creator: { userId: me.id }, pool: { is: null }, NOT: { salesOwnerId: me.id } },
     select: { id: true },
   }));
-  if (!客) return [];
+  if (!客 || (await 回避期中的创建客户(defaultClient, me.id, [customerId])).size) return []; // 本人还在 90 天回避期：回避优先于创建人能看（T-0796）
   const 可看 = new Set(可看ids);
   const 行 = (await 看全部(() => prisma.project.findMany({
     where: { customerId, deletedAt: null, pooledAt: null },
