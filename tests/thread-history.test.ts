@@ -14,6 +14,7 @@ import { 历史成屏, 载入历史, type 历史消息 } from "@/lib/thread-hist
 import { 读屏, 当前对话, 清空所有屏, addTurn } from "@/lib/home-thread";
 import { getJob, clearJob } from "@/lib/ai-jobs";
 import type { StreamJob } from "@/lib/ai-stream";
+import { 带过确认卡 } from "@/lib/ai-steps";
 
 /** 库里的一条消息。只写这几个用例关心的字段，其余给默认 */
 function 消息(m: Partial<历史消息> & { id: string; role: "user" | "assistant"; text: string }): 历史消息 {
@@ -157,5 +158,25 @@ describe("载入历史", () => {
     载入历史("/leads", { id: "c1", title: "t", messages: 一问一答 });
     expect(读屏("/customers")).toEqual([]);
     expect(当前对话("/customers")).toBeNull();
+  });
+});
+
+describe("T-0774 当时带过确认卡的回答", () => {
+  const 步 = (label: string, detail?: string) => ({ type: "step", id: "tool-0", label, status: "done", detail, at: 1 });
+  it("新存的看 refs.带卡；以前存的看步骤里拟卡工具成没成；正文写了什么不算", () => {
+    expect(带过确认卡(null, { 带卡: true })).toBe(true);
+    expect(带过确认卡([步("propose_plan(c1)", "建议：给「甲」排一次跟进")], {})).toBe(true);
+    expect(带过确认卡([步("propose_plan(c1)", "建议不合法：缺时间")], {})).toBe(false);
+    expect(带过确认卡([步("propose_plan(c1)", "没有这位")], null)).toBe(false);
+    expect(带过确认卡([步("search_customers(甲)", "建议：甲")], null)).toBe(false);
+    expect(带过确认卡("坏的", "坏的")).toBe(false);
+  });
+  it("服务端标了带过卡的那条，轮上带「卡已失效」、卡仍不还原；没标的不带", () => {
+    const { jobs } = 历史成屏([
+      消息({ id: "u1", role: "user", text: "排一次" }), 消息({ id: "a1", role: "assistant", text: "好", 带过卡: true }),
+      消息({ id: "u2", role: "user", text: "查一下" }), 消息({ id: "a2", role: "assistant", text: "你点确认才会改" }),
+    ]);
+    expect(jobs.map((j) => j.value.answer?.卡已失效)).toEqual([true, undefined]);
+    expect(jobs[0].value.answer?.proposals).toEqual([]);
   });
 });

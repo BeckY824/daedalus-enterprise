@@ -94,6 +94,19 @@ it("答完：≥2 张卡走合并清单、状态条「等你确认」；1 张照
   await page.close();
 });
 
+it("T-0774 翻回来的旧回答当时带过确认卡：下面一行灰字说已失效；没带过的不写", async () => {
+  const { page, errors } = await open();
+  const 答 = (附: object) => ({ status: "done", startedAt: 起, value: { ms: 4000, steps: [], answer: { text: "你点确认才会改", customers: [], proposals: [], records: [], ...附 } } });
+  const 字 = page.getByText("这张确认卡已失效，要改请再说一遍", { exact: true });
+  await 画(page, 答({ 卡已失效: true }));
+  await 字.waitFor();
+  expect(await page.locator(".stub-card, .stub-batch").count()).toBe(0);
+  await 画(page, 答({}));
+  expect(await 字.count()).toBe(0);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
 it("浮窗里还在查数据、正文一个字没出：换一步也跟着往下滚（#410：原来只认正文字数，离底部最远差 74px）", async () => {
   const { page, errors } = await open();
   const 跑 = (n: number) => ({ status: "loading", startedAt: 起, value: { steps: Array.from({ length: n }, (_, i) => 步(i, `get_customer(c${i})`, i < n - 1 ? "done" : "running")) } });

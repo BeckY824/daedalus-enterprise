@@ -29,11 +29,13 @@ export type 历史消息 = {
   steps: unknown;
   refs: unknown;
   createdAt: string;
+  /** 当时下面带过确认卡（服务端 读对话 判，只有企业版给，T-0774） */
+  带过卡?: boolean;
 };
 
 /** research：这一轮是背调（lib/research），回答画成背调卡而不是一段字 */
 /** 直写：首页粘贴直写（lib/agent/direct-write.ts）认出唯一客户、开关开着时这张卡的 id，卡片据此自动走一遍自己的确认；不存历史 */
-export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string };
+export type AgentAnswer = Omit<AgentResult, "steps"> & { research?: 背调状态; 直写?: string; /** 翻回来的旧回答当时带过确认卡：卡不还原，下面写一行「已失效」（T-0774） */ 卡已失效?: boolean };
 
 /** 一条对话，读出来的样子。首页由服务端传进来，面板点开时自己去要 */
 export type 会话 = { id: string; title: string; messages: 历史消息[] };
@@ -49,6 +51,7 @@ export type 会话 = { id: string; title: string; messages: 历史消息[] };
  *
  * **建议卡不还原**：那是「要不要写进库」的待办，人当时已经处理过了；
  * 隔天翻历史再弹一张「点确认就写入」的卡片，等于把一件做完的事重新摆回台面。
+ * 正文里却可能还写着「你点确认才会改」，所以企业版当时带过卡的那条下面写一行「已失效」（T-0774）。
  */
 export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: { key: string; value: StreamJob<AgentAnswer> }[] } {
   const turns: Turn[] = [];
@@ -78,6 +81,7 @@ export function 历史成屏(messages: 历史消息[]): { turns: Turn[]; jobs: {
           ...(research ? { research } : {}),
           ...(typeof refs.写不了 === "string" ? { 写不了: refs.写不了 } : {}),
           ...(refs.拒了写 === true ? { 拒了写: true } : {}),
+          ...(a.带过卡 ? { 卡已失效: true } : {}),
         },
       },
     });

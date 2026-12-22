@@ -58,6 +58,20 @@ describe("落一轮", () => {
     expect(c!.messages.map((m) => m.text)).toEqual(["第一问", "第一答", "第二问", "第二答"]);
   });
 
+  it("T-0774 企业版读旧对话：当时带过确认卡的那条标出来（新存的认 refs，以前存的认步骤）；没带的、非企业版不标", async () => {
+    const 步 = (detail: string) => [{ type: "step", id: "tool-0", label: "propose_plan(c1)", status: "done", detail, at: 1 }];
+    const { conversationId } = await 落一轮({ question: "一", answer: "你点确认才会改", refs: { records: [], customers: [], 带卡: true } });
+    await 落一轮({ conversationId, question: "二", answer: "好", steps: 步("建议：排一次跟进"), refs: { records: [], customers: [] } });
+    await 落一轮({ conversationId, question: "三", answer: "你点确认才会改", steps: 步("没有这位"), refs: { records: [], customers: [] } });
+    const 标 = async () => (await 读对话(conversationId))!.messages.filter((m) => m.role === "assistant").map((m) => m.带过卡 ?? false);
+    try {
+      vi.stubEnv("CRM_ENTERPRISE", "1");
+      expect(await 标()).toEqual([true, true, false]);
+      vi.stubEnv("CRM_ENTERPRISE", "");
+      expect(await 标()).toEqual([false, false, false]);
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it("轨迹和涉及到的记录按 JSON 存回来，存坏了也不炸", async () => {
     const { conversationId } = await 落一轮({
       question: "问", answer: "答", model: "glm-5.3-flash", ms: 1234,
