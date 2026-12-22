@@ -31,6 +31,7 @@ import { 页面改过话 } from "@/lib/project/recon-steps";
 import { 核对写 } from "@/lib/project/recon-scope";
 import { 备注头 } from "@/lib/project/recon-sheet";
 import { 填结算, 确认结算 } from "@/lib/project/settle-write";
+import { 没固定原因 } from "@/lib/project/settle-words";
 import { 确认回款 } from "@/lib/project/proof-db";
 import { 核对改回款 } from "@/lib/project/payment-db";
 import { 造核对数据, 造人, 造单, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
@@ -287,6 +288,32 @@ describe("提成、底价", () => {
     expect(r).toMatchObject({ 写成步: 1, 固定了: 1, 预演会固定: 1 });
     expect(await 单("o-jia")).toMatchObject({ settleStatus: "已确认", settleAmount: 905 });
     expect(await 提成("o-jia")).toMatchObject({ fixedDeal: 905, fixedBase: 700 });
+  });
+
+  const 设两档 = async () => {
+    const 溢价分档 = [{ 起: 0, 比例: 30 }, { 起: 100, 比例: 40 }], value = JSON.stringify({ [销售.id]: { 底价比例: 2, 溢价分档 } });
+    await prisma.setting.upsert({ where: { key: "entCommissionRatesByUser" }, update: { value }, create: { key: "entCommissionRatesByUser", value } });
+    invalidateSettingsCache();
+    return 溢价分档;
+  };
+  it("负责人配了溢价分档（T-0698）：导入确认也按档固定，档位存下来，和预演对得上", async () => {
+    const 档 = await 设两档();
+    const 表 = await 表of({ 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" } } });
+    expect((await 比(表, 财务, true)).会固定).toEqual(["o-jia"]);
+    expect(好(await 接着写(好(await 开(表, { 带确认: true })).批次Id!))).toMatchObject({ 固定了: 1, 预演会固定: 1 });
+    // 底价 700 × 2% = 14；溢价 205 = 100 × 30% + 105 × 40% = 72
+    const c = await 提成("o-jia");
+    expect([c.fixedTotal, c.fixedRatePremium, JSON.parse(c.fixedPremiumTiers!), c.fixedTierFxRate]).toEqual([86, null, 档, null]);
+  });
+
+  it("溢价分档、外币没有赢单日汇率：已确认单补底价照写、不固定，预演按缺汇率数", async () => {
+    await 设两档();
+    await prisma.project.update({ where: { id: "o-ding" }, data: { contractCurrency: "USD", settleCurrency: "USD" } });
+    const 表 = await 表of({ 主表: { "o-ding": { 结算底价: 500 } } });
+    const 预 = await 比(表, 财务, true);
+    expect([预.会固定, 预.不固定]).toEqual([[], { [`缺 USD 的${没固定原因.缺赢单汇率.slice(1)}`]: 1 }]);
+    expect(好(await 接着写(好(await 开(表, { 带确认: true })).批次Id!))).toMatchObject({ 没写: [], 固定了: 0, 预演会固定: 0 });
+    expect(await 提成("o-ding")).toMatchObject({ basePrice: 500, fixedAt: null, fixedTotal: null });
   });
 
   it("线下已结清、待判定：带确认写了也不固定、标记不变，预演按原因数；没底价的也数", async () => {
