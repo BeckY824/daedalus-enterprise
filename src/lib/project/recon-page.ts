@@ -121,7 +121,7 @@ const 状态字: Record<string, 批次行["状态"]> = { applying: "没写完", 
 export async function 列核对批次(me: 谁): Promise<批次行[]> {
   if (await 导入拒(me)) return [];
   const 管 = 是系统管理员(me, await 权限组织());
-  const 查 = (status: string[], take: number) => prisma.entImportBatch.findMany({
+  const 查 = (status: string[], take: number) => prisma.entImportBatch.findMany({ // take-ok: 只列最近几批
     where: { kind: "recon", status: { in: status }, ...(管 ? {} : { userId: me.id }) }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take,
     select: { id: true, userId: true, status: true, cursor: true, total: true, updated: true, failed: true, mapping: true, createdAt: true, finishedAt: true },
   });
