@@ -19,7 +19,7 @@ export type 开关键 =
   | "node_advance" | "first_two" | "push_perm" | "record_only" | "hide_nurture"
   | "hold_cap" | "node_timeout" | "record_only_recall" | "tri_state"
   | "feishu_push" | "sync_feishu" | "coach_rec" | "scan_detect" | "repeat_sleep_assign" | "pending_claim_remind" | "market_judge" | "pool_by_line" | "create_roles" | "coach_scope"
-  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar";
+  | "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "stop_clock" | "receive_calendar";
 
 export type 开关组 = "see" | "lead" | "flow" | "pool" | "link" | "paste" | "coach";
 export const 开关组们: readonly { id: 开关组; 名: string }[] = [
@@ -304,10 +304,16 @@ export const 开关表: readonly 开关定义[] = [
     开后果: "打开后，客户详情多一张只读卡片，只看不改，不影响查重本身。",
     影响: "能打开客户详情的人（只读）", when: "立即", 默认: false, 关不问: true,
     off: "关掉以后客户详情不再有这张卡；留痕记录本身留着，再打开就都在" },
+  // 按人停表总开关（T-0423 后半 / T-0701）：库里是 Setting enterprise.stop_clock.on（没有这一行 = 关），不是能力开关；打开那一刻记「接管起点」，写入口 设停表总开关 → 设停表开关
+  { k: "stop_clock", g: "lead", 名: "按人停表", alias: "停表 按人 接收设置 接收 夜间 周末 节假日 请假 暂停计时 计时 顺延 超时提醒 转人 stop-clock",
+    what: "开着：分线索、提醒、转人、作废的计时，按每个人在「设置 → 接收设置」里的设置停表（不接收的时段、他关掉「接收新线索」时都不走）；关着：计时照旧，夜里、休息日一律顺延。",
+    开后果: "打开后，在途计时从此刻起按各人设置算，之前已走的分钟保留，不回头重算；每个人存过的接收设置原样生效。「接收日历」要这个开关开着才起作用。",
+    影响: "全员（各自的接收设置）；在途的提醒、转人钟（从打开那一刻往后）", when: "立即，只管打开之后", 默认: false,
+    off: "关掉以后计时回到旧算法（夜里、休息日一律顺延），接收日历也跟着不起作用；每个人存过的设置留着，再打开就恢复，接管起点按再打开那一刻重新记；停表期间停住的计时，关掉后按旧算法从这一步起点重算，可能马上到点提醒或转走" },
   // 接收日历（T-0423，E-1414 / E-1416 选 A，付费档）：库里是能力开关键 enterprise.cap.receive-calendar，没设 = 关，显式 true 才开；要授权文件含这项才真生效
-  { k: "receive_calendar", g: "lead", 名: "接收日历（付费）", alias: "接收 日历 请假 点亮 夜间 周末 节假日 付费 停表 receive-calendar",
+  { k: "receive_calendar", g: "lead", parent: "stop_clock", 名: "接收日历（付费）", alias: "接收 日历 请假 点亮 夜间 周末 节假日 付费 停表 receive-calendar",
     what: "开着：每个人在「设置 → 接收设置」里多出接收日历、单日点亮 / 点灭、请假起止日期，以及夜间 / 周末 / 节假日三个时段开关，分线索、提醒、转人、作废按他自己的设置停表；关着：只有「接收新线索」一个开关，夜里、休息日一律顺延。",
-    开后果: "打开后，每个人在接收设置里多出日历、请假和三个时段开关；已在走的提醒钟从打开那一刻往后按新设置算，打开前已走的分钟保留，不回头重算；每个人存过的设置原样生效。要「按人停表」总开关也开着才起作用。",
+    开后果: "打开后，每个人在接收设置里多出日历、请假和三个时段开关；已在走的提醒钟从打开那一刻往后按新设置算，打开前已走的分钟保留，不回头重算；每个人存过的设置原样生效。要「按人停表」总开关也开着才起作用（先开「按人停表」）。",
     影响: "全员（各自的接收设置）；在途的提醒、转人钟（从切换那一刻往后）", when: "立即，只管打开之后", 默认: false, 关不问: true,
     off: "关掉以后接收设置回到只有「接收新线索」一个开关，夜里、休息日一律顺延；已存的日历、请假、时段设置留着，再打开就恢复；已走的分钟按当时的档位保留" },
 ];
