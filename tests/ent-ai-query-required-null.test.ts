@@ -97,6 +97,12 @@ describe("编译：只动这一个条件", () => {
     expect(() => 校验规格({ 表: "项目回款", 条件: [{ 字段: "金额", 运算: "为空" }] }, b)).toThrow(/^(?!.*没填记 0).*这一格必有值/);
     expect(where("项目", [{ 字段: "合同金额", 运算: "为空" }])).toContainEqual({ contractAmount: null });
   });
+  it("「没填记 0」只说给金额列；次数、排序的 0 是真实值", () => {
+    for (const 表 of ["项目", "商机"])
+      expect(() => 校验规格({ 表, 条件: [{ 字段: "金额", 运算: "非空" }] }, b)).toThrow(/没填记 0/);
+    for (const [表, 字段] of [["客户", "退回公海次数"], ["部门", "排序"]])
+      expect(() => 校验规格({ 表, 条件: [{ 字段, 运算: "为空" }] }, b)).toThrow(/^(?!.*没填记 0).*这一格必有值（0 也是真实值）.*「等于」「大于」/);
+  });
 });
 
 describe("真工具：三种角色按项目金额、负责人筛跟进记录", () => {
@@ -152,6 +158,14 @@ describe("真工具：三种角色按项目金额、负责人筛跟进记录", (
     expect(内容(await 按项目(甲, { 字段: "负责人", 运算: "不等于", 值: "甲" }))).toEqual([]);
     expect(内容(await 按项目(甲, { 字段: "负责人", 运算: "不等于", 值: "乙" }))).toEqual(["甲的沟通"]);
     expect(内容(await 按项目(甲, { 字段: "负责人", 运算: "非空" }))).toEqual(["甲的沟通"]);
+  });
+
+  it("没挂项目的沟通：按项目负责人非空、不等于某人都不出来", async () => {
+    const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: 甲.id } });
+    await prisma.followUp.create({ data: { customerId: c.id, ownerId: 甲.id, type: "PHONE", title: "", content: "没挂项目的沟通" } });
+    expect(内容(await 跑(管理员, { 表: "跟进记录", 条件: [] }))).toContain("没挂项目的沟通");
+    expect(内容(await 按项目(管理员, { 字段: "负责人", 运算: "非空" }))).toEqual(["乙的沟通", "甲的沟通"].sort());
+    expect(内容(await 按项目(管理员, { 字段: "负责人", 运算: "不等于", 值: "甲" }))).toEqual(["乙的沟通"]);
   });
 
   it("可空的人列（渠道负责人）不等于某人：没填的仍算在内", async () => {
