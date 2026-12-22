@@ -28,6 +28,7 @@ import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers } from "./list-customers";
 import { 带别线说明, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
+import { 换分组头句, 补本人句 } from "./follow-mine";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -877,13 +878,20 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     那边的提示词自己管住口径——只说「你看得到的范围里没查到」，不许说库里没有
   */
   const 只有空查询 = () => !input.指定调用 && ctx.proposals.length === 0 && 查询命中们.length > 0 && 查询命中们.every(n => n === 0);
-  const 推回答 = (value: string) => { if (!只有空查询()) ev.onToken?.(value); };
+  /** 换了分组口径的那句放在最前（T-0840）：推第一个字之前先推它，抹掉重答时重来；没答成、出了卡、要写被拒的不说 */
+  let 头句: string | null = null;
+  const 重来 = () => { 头句 = null; ev.onReset?.(); };
+  const 推回答 = (value: string) => {
+    if (!value || 只有空查询()) return;
+    if (头句 === null) { 头句 = value === 没答成 || value === 没出卡片 || ctx.proposals.length || ctx.拒了写 ? "" : 换分组头句(ctx); if (头句) ev.onToken?.(头句); }
+    ev.onToken?.(value);
+  };
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
   let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
   /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
   const 补尾 = (原: string, 注: string | null, 固定话 = 只有空查询()) => {
     const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
-    const 句 = 补别线句(补筛选句(原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了 && (固定话 || !是拒答(原, 结果里的名)));
+    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了 && (固定话 || !是拒答(原, 结果里的名)));
     const 全 = 补范围注(句, 注);
     if (全 !== 原) ev.onToken?.(全.slice(原.length));
     return 全;
@@ -908,7 +916,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 回答里的调用 = 有DSML(text) ? 解析DSML(text, 工具名单).调用 : [];
   if (回答里的调用.length) {
     console.warn(`[agent] 回答里吐了工具调用，回炉正式调一次：${回答里的调用.map((c) => c.function.name).join(",")}`);
-    if (!零工具) ev.onReset?.();
+    if (!零工具) 重来();
     let 调用们 = 回答里的调用;
     let 说明: string | null = null;
     if (用原生) {
@@ -954,7 +962,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     // 下面这几道闸的日志只记字数，不记回答原文：回答里是查出来的客户名字、电话、金额（2026-10-22）
     console.warn(`[agent] 吐的不是答案，重答一次（${text.length} 字）`);
     // 零工具那次是攒着的、没推出去，不用抹
-    if (!零工具) ev.onReset?.();
+    if (!零工具) 重来();
     /*
       重答**攒着、验过再推**。原来重答是直接流出去的、也不再验——2026-09-28 桌面端连着四次
       重答还是吐标记，那串 DSML 就这么留在了屏幕上。重答本来就少，多等一个回答的时间换不上屏乱码，划算
@@ -991,7 +999,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   */
   if (text !== 没答成 && ctx.proposals.length === 0 && 声称有卡片(text)) {
     console.warn(`[agent] 说有卡片但这一轮没生成卡片，重答一次（${text.length} 字）`);
-    ev.onReset?.();
+    重来();
     text = await 组织回答(
       finalPrompt +
         `\n\n**重要**：这一轮你**没有生成任何卡片**（建议卡只有真的提了才会出现），屏幕上什么卡片都没有。` +
@@ -1008,7 +1016,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   */
   if (text !== 没答成 && ctx.proposals.length > 0 && 声称已写入(text)) {
     console.warn(`[agent] 有 ${ctx.proposals.length} 张卡没确认，回答却说已经改好，重答一次（${text.length} 字）`);
-    ev.onReset?.();
+    重来();
     text = await 组织回答(
       finalPrompt +
         `\n\n**重要**：你刚才说「已经改好 / 已经记上」，这是假的——这一轮的 ${ctx.proposals.length} 张建议卡**还没有人点确认**，库里一条都没动。` +
@@ -1022,7 +1030,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
   // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清。放在 补尾 前：被拒的不补
   if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
-  text = 补尾(text, 本轮范围注(范围注, 查过的工具));
+  text = (头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具));
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
   return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
