@@ -122,3 +122,67 @@ describe("市场在新增客户里指定分配给销售：首次跟进计时", (
     expect(await 超时转扫一遍(过(31))).toMatchObject({ 提醒: 0, 转出: 0 });
   });
 });
+
+describe("客户业务线选「暂不分配」：自带线索的业务线跟接手人", () => {
+  const 销售 = async (email: string, line: string | null, deptId: string | null = null) => {
+    const id = (await prisma.user.create({ data: { email, name: email, title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: id, bizRole: "sales", line, deptId } });
+    忘掉企业版范围();
+    return id;
+  };
+  const 建给 = async (接手人: string, 客户线: string) => {
+    const r = await saveCustomer({ ...客户格(), salesOwnerId: 接手人, 企业资料: { bizLine: 客户线 } } as Parameters<typeof saveCustomer>[0]);
+    if (!r.ok) throw new Error(r.error);
+    return 看(r.id!);
+  };
+  const 看 = async (customerId: string) => {
+    const p = await prisma.project.findFirstOrThrow({ where: { customerId } });
+    const c = await prisma.customer.findUniqueOrThrow({ where: { id: customerId } });
+    return { id: p.id, customerId, 线索: [p.ownerId, p.bizLine, p.flowLine], 客户: [c.salesOwnerId, c.bizLine, c.flowLine] };
+  };
+  const 分配线 = async (projectId: string) => (await prisma.entLeadAssign.findMany({ where: { projectId } })).map((x) => x.line);
+  const 扫到转出 = async (projectId: string) => {
+    await 钉到起(projectId);
+    await 超时转扫一遍(过(31));
+    await 超时转扫一遍(过(62));
+    expect(await 超时转扫一遍(过(93))).toMatchObject({ 转出: 1 });
+  };
+
+  it("市场没设线、指定给外贸销售：线索和流转线都是外贸，超时转给另一位外贸销售，客户不落到内贸", async () => {
+    const 外甲 = await 销售("wai1", "外贸"), 外乙 = await 销售("wai2", "外贸");
+    const x = await 建给(外甲, "暂不分配");
+    expect(x).toMatchObject({ 线索: [外甲, "外贸", "外贸"], 客户: [外甲, "暂不分配", "外贸"] });
+    expect(await 分配线(x.id)).toEqual(["外贸"]);
+    await 扫到转出(x.id);
+    expect(await 看(x.customerId)).toMatchObject({ 线索: [外乙, "外贸", "外贸"], 客户: [外乙, "暂不分配", "外贸"] });
+  });
+
+  it("反方向，市场是外贸线、指定给内贸销售：线索和流转线都是内贸，超时转给另一位内贸销售", async () => {
+    await prisma.entMember.update({ where: { userId: 市场 }, data: { line: "外贸" } });
+    忘掉企业版范围();
+    await 销售("wai1", "外贸");
+    const 丙 = (await prisma.user.findFirstOrThrow({ where: { email: "bing" } })).id;
+    const x = await 建给(乙, "暂不分配");
+    expect(x).toMatchObject({ 线索: [乙, "内贸", "内贸"], 客户: [乙, "暂不分配", "内贸"] });
+    expect(await 分配线(x.id)).toEqual(["内贸"]);
+    await 扫到转出(x.id);
+    expect(await 看(x.customerId)).toMatchObject({ 线索: [丙, "内贸", "内贸"], 客户: [丙, "暂不分配", "内贸"] });
+  });
+
+  it("接手人自己没设线、部门是外贸：按部门算外贸", async () => {
+    const 部 = (await prisma.entDept.create({ data: { name: "外贸一部" } })).id;
+    const 外甲 = await 销售("wai1", null, 部);
+    expect(await 建给(外甲, "暂不分配")).toMatchObject({ 线索: [外甲, "外贸", "外贸"], 客户: [外甲, "暂不分配", "外贸"] });
+  });
+
+  it("接手人判不出线：线索照旧留按建的人推的线，照常建成、归他", async () => {
+    const 无线 = await 销售("wu", null);
+    const x = await 建给(无线, "暂不分配");
+    expect([x.线索[0], x.线索[1], x.客户[0], x.客户[1]]).toEqual([无线, "内贸", 无线, "暂不分配"]);
+  });
+
+  it("客户已标外贸：线索跟客户的线，不受影响", async () => {
+    const 外甲 = await 销售("wai1", "外贸");
+    expect(await 建给(外甲, "外贸")).toMatchObject({ 线索: [外甲, "外贸", "外贸"], 客户: [外甲, "外贸", "外贸"] });
+  });
+});

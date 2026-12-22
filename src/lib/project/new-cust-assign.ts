@@ -5,13 +5,13 @@
  * - 谁能用：企业版、市场成员（业务角色市场管理 / 渠道运营，或按部门 / 逐人认定的，同 assign-line.ts 算市场）；
  *   能选哪几种 = 新客户分配可选 ∩ 我能用的分配方式（谁能用照 assign-use.ts、自动分配要「线索分配」规则开着）。别人交了服务端拒
  * - 指定分配：负责人 = 选的那位，客户和潜客培育一起给他。市场首次分给销售（算市场转客户）= 先建在自己名下，
- *   同一笔事务里走 转客户给销售（市场转一位：换负责人记录、客户分配补「指定分配」），先核接手人的持有上限（同建档向导）；
+ *   同一笔事务里先单独转自带的线索（T-0837，首次跟进从这一刻计时），再走 转客户给销售（市场转一位：换负责人记录、客户分配补「指定分配」），先核接手人的持有上限（同建档向导）；
  *   接手人只能是参与状态正常的销售 / 销售管理（指定问题，同建档向导，11-18 第 8 题 B）；选自己 = 记在自己名下，市场成员按暂不分配记（F-083 / P-转-32，转让框才能自动分配；兼销售的仍记指定分配）；市场判定开着时同样按暂不分配记不合格·潜客培育（Even 12-18：合不合格按去向推出，不拦）
  * - 自动分配：建在自己名下，建好走 建好再分 → 向导自动分配（分出去写分配记录）。市场成员按岗位（按区域分配）的按分配方向分：
  *   客户选了业务线（内贸 / 外贸）就按业务线（F-063 12-03，存 Project.assignDir = 业务线）；没选按 客户区域 → 客户的号 → 本人事业部 现算（客户默认分配方向）；
  *   按部门认的市场成员按潜客培育项目的业务线分（跟客户业务线）
  * - 暂不分配：负责人 = 自己，潜客培育记暂不分配（self-assign-mode.ts 本来就这么记，这里照选的写）
- * 项目分配方式这一格和客户档案上的「客户分配」（Customer.assignWay，同样是 assign 五值）是两回事，不互相写。服务端用，别在客户端 import
+ * 项目分配方式这一格和客户档案上的「客户分配」（Customer.assignWay，同样是 assign 五值）是两回事，不互相写。指定分配转走时线索先单独转、再转客户（落新客户分配）。服务端用，别在客户端 import
  */
 import type { Prisma } from "@/generated/prisma";
 import type { requireUser } from "@/lib/auth";
@@ -25,7 +25,7 @@ import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 算市场, 新客户分配可选, 是项目线, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 是分配方式序号 } from "@/lib/enterprise/dict";
 import { 按区域分配of, 认分配方向, type 分配方向 } from "@/lib/enterprise/customer-region";
-import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
+import { 客户默认分配方向, 本人线of } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
@@ -55,6 +55,8 @@ export type 认好的新客户分配 = {
   按区域: boolean;
   /** 按区域时人手动改的方向；没改 = null（建好后按默认顺序现算） */
   手选方向: 线 | null;
+  /** 转客户时接手人的业务线（成员业务线 → 所在部门，判不出 = null）：客户没标内贸 / 外贸时线索跟他的线；事务外读好 */
+  接手线: 线 | null;
 };
 
 /** 建客户之前认一遍（事务外）：不是市场成员、选项不在可选里、指定的人不能接，都回 error */
@@ -86,7 +88,8 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
     if (!向.ok) return { error: 向.error };
     手选方向 = 向.线 ?? null;
   }
-  return { 分配, 负责人, 转客户: 负责人 !== me.id && 算市场转客户(org, { salesOwnerId: me.id, pool: null }, 负责人), 按区域, 手选方向 };
+  const 转客户 = 负责人 !== me.id && 算市场转客户(org, { salesOwnerId: me.id, pool: null }, 负责人);
+  return { 分配, 负责人, 转客户, 按区域, 手选方向, 接手线: 转客户 ? await 本人线of(org, 负责人) : null };
 }
 
 /** 指定给别人超了持有上限：「超了上限，」后面那半句 */
@@ -111,7 +114,10 @@ export async function 落新客户分配(
   // 自动分配记哪条线：按区域的 = 手选方向（没改的建好后现算再补）；按部门认的 = 客户业务线
   // F-063（12-03）：业务线和分配方向合成一格，客户上选了业务线（内贸 / 外贸）就是方向，第一权重（压过区域、电话）；assignDir 照存 = 业务线，给老数据和报表用
   const 方向 = 新客户方向线(a, x.客户线);
-  const 记线 = a.分配.i !== 1 ? null : a.按区域 ? 方向 : 是项目线(x.客户线) ? x.客户线 : null;
+  // 指定给销售、客户没标内贸 / 外贸：线索上的线只是补潜客培育按建的人推的，改成接手人的线，不然超时转按错的线挑人、客户跟着落到别线（T-0837）。
+  // 同 分项目给 的 改线（1213A fix70b）：只改线索，客户的业务线留着人选的「暂不分配」；接手人判不出线的不改
+  const 跟接手 = a.转客户 && x.客户线 !== "内贸" && x.客户线 !== "外贸" ? a.接手线 : null;
+  const 记线 = a.分配.i !== 1 ? 跟接手 : a.按区域 ? 方向 : 是项目线(x.客户线) ? x.客户线 : null;
   const 手选 = a.分配.i === 1 && a.按区域 ? 方向 : null;
   await tx.project.update({ where: { id: x.projectId }, data: { assignMode: a.分配.名, ...(记线 ? { bizLine: 记线 } : {}), ...(手选 ? { assignDir: 手选 } : {}) } });
   await 项目变了(tx, [x.customerId]); // 1213A-B4：项目分配方式写好了，客户这格跟着推
