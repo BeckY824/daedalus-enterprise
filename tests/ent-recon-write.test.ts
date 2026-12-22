@@ -177,6 +177,37 @@ describe("写入", () => {
     expect([(await 款("p-1")).amount, (await 单("o-jia")).settleAmount, (await 单("o-bing")).brokerFee]).toEqual([120, 900.5, 25]);
   });
 
+  it.each([
+    ["已开票金额", "o-ding", { 已开票金额: 50 }], ["结算底价", "o-bing", { 结算底价: 50 }], ["可开票金额", "o-bing", { 可开票金额: 460 }], ["居间费", "o-bing", { 居间费: 25 }],
+  ] as const)("开批之后、写到之前有人改了合同币种：%s 不写、列出", async (字段, id, 改) => {
+    const o = 好(await 开(await 表of({ 主表: { [id]: 改 } })));
+    await prisma.project.update({ where: { id }, data: { contractCurrency: "USD" } });
+    const 前 = await 业务();
+    expect(好(await 接着写(o.批次Id!)).没写.map((x) => [x.行编号, x.字段, x.因])).toEqual([[id, [字段], 页面改过话]]);
+    expect(await 业务()).toBe(前);
+  });
+
+  it("录了合同的单：币种看合同明细，开批之后改了主合同的币种，已开票、底价跟着结算一起不写", async () => {
+    await prisma.entProjectInvoice.deleteMany({ where: { projectId: "o-jia" } });
+    const o = 好(await 开(await 表of({ 主表: { "o-jia": { 结算底价: 710, 已开票金额: 50 } } })));
+    await prisma.entProjectContract.update({ where: { id: "k-1" }, data: { currency: "USD" } });
+    const 前 = await 业务();
+    expect(好(await 接着写(o.批次Id!)).没写.map((x) => x.因)).toEqual([页面改过话]);
+    expect(await 业务()).toBe(前);
+  });
+
+  it("合同币种是这一批自己改的（主表的、合同明细的）：后面几步照写，不当成系统改过", async () => {
+    const r = await 写({ 主表: { "o-bing": { 合同币种: "USD", 居间费: 25, 结算底价: 50, 可开票金额: 460 }, "o-jia": { 结算底价: 710 } }, 合同: { "k-1": { 合同币种: "USD" } } });
+    expect(r.没写).toEqual([]);
+    expect([await 单("o-bing"), await 提成("o-bing"), await 提成("o-jia")]).toMatchObject([{ contractCurrency: "USD", brokerFee: 25, invoiceAmountOverride: 460 }, { basePrice: 50, basePriceCurrency: "USD" }, { basePrice: 710 }]);
+  });
+
+  it("合同那几格全空、项目是美元：导出写着美元，只填合同金额（币种不填或填一样的）都按美元记", async () => {
+    await prisma.project.updateMany({ where: { id: { in: ["o-yi", "o-bing"] } }, data: { currency: "USD", contractAmount: null, contractCurrency: null, brokerFee: null } });
+    expect((await 写({ 主表: { "o-yi": { 合同金额: 300 }, "o-bing": { 合同金额: 400, 合同币种: "USD" } } })).没写).toEqual([]);
+    expect([await 单("o-yi"), await 单("o-bing")]).toMatchObject([{ contractAmount: 300, contractCurrency: "USD" }, { contractAmount: 400, contractCurrency: "USD" }]);
+  });
+
   it("可开票金额：同一单先改居间费再写可开票，中间断开再续写，不当成系统改过", async () => {
     const o = 好(await 开(await 表of({ 主表: { "o-bing": { 居间费: 25, 可开票金额: 460 } } })));
     expect(好(await 接着写(o.批次Id!, 财务, 0))).toMatchObject({ 完了: false, 写成步: 1 });

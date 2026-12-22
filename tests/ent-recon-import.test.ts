@@ -155,6 +155,15 @@ describe("比对：逐格", () => {
     expect(Object.fromEntries(r.格们.map((g) => [`${g.行编号}.${g.字段}`, [g.结果, g.因]]))).toEqual({ "o-ding.已开票金额": ["以系统为准", 因], "o-bing.结算底价": ["以系统为准", 因] });
   });
 
+  it("合同那几格全空的单：新版表写着合同币种，导出后改过就不写；旧版表这格是空的，照样能写", async () => {
+    const 填 = { 主表: { "o-yi": { 合同金额: 300, 结算底价: 50, 可开票金额: 200 } } };
+    const 新 = 填表(await 新版(), 填), 旧 = 填表(样("v1.xlsx"), 填);
+    for (const x of [新, 旧]) expect((await 好(x)).计数.要写).toBe(3);
+    expect((await 好(填表(样("v1.xlsx"), { 主表: { "o-yi": { 合同金额: 300, 合同币种: "USD" } } }))).计数.要写).toBe(2);
+    await prisma.project.update({ where: { id: "o-yi" }, data: { currency: "USD" } });
+    expect((await 好(新)).格们.map((g) => [g.结果, g.因])).toEqual(Array(3).fill(["以系统为准", "导出后系统里的「合同币种」改过"]));
+  });
+
   it("导出后金额被改过：财务确认、作废也不照旧表写", async () => {
     const 表 = 填表(await 新版(), { 回款: { "p-1": { 财务确认: "已确认（凭证后补）" } }, 发票: { "i-1": { 状态: "作废", [`!${备注头}`]: "开错了" } } });
     expect((await 好(表)).计数.要写).toBe(2);

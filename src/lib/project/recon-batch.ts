@@ -23,7 +23,7 @@ import { 导入拒, 比对带原行, 退没看过, 外币缺汇率话, type 核�
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
-import { 不在范围话, 做快照, 拆两表, 排步骤, 核期, 组of, 落盘话, 写一步, 读现状, type 列值, type 快照, type 操作人, type 步, type 现状 } from "./recon-steps";
+import { 不在范围话, 做快照, 拆两表, 排步骤, 核期, 组of, 落盘话, 写一步, 读现状, 还项目, type 列值, type 快照, type 操作人, type 步, type 现状 } from "./recon-steps";
 import { 撤销确认结算 } from "./settle-write";
 
 export const 断了毫秒 = 5 * 60_000;
@@ -295,7 +295,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
     if (名们.length) {
       const { 主, 底价行 } = 拆两表(还), where = { id: s.行编号 };
       if (Object.keys(主).length) {
-        if (s.实体 === "项目") await tx.project.update({ where, data: 主 });
+        if (s.实体 === "项目") await 还项目(tx, s.行编号, 主);
         else if (s.实体 === "合同") await tx.entProjectContract.update({ where, data: 主 });
         else if (s.实体 === "回款") await tx.entProjectPayment.update({ where, data: 主 });
         else await tx.entProjectInvoice.update({ where, data: 主 });

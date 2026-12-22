@@ -87,7 +87,8 @@ export async function 取核对行们(me: 谁, org: 组织 | null, ids: readonly
         const 计 = 合同计.get(r.id), 开 = 发票计.get(r.id), 开币 = r.开票?.已开票币种 ?? null;
         主.push({
           ...名.get(r.id)!,
-          合同金额: 分(r.合同金额), 合同币种: r.合同金额 == null && p.brokerFee == null && r.可开票金额 == null ? null : r.币种, 其他币种合同金额: 计?.来源 === "合同表" ? 别币字(别币种们(计)) : null,
+          合同金额: 分(r.合同金额), 合同币种: r.币种, // 金额全空也写：导回时靠它比有没有改过
+          其他币种合同金额: 计?.来源 === "合同表" ? 别币字(别币种们(计)) : null,
           居间费: 分(p.brokerFee), 可开票金额: 分(r.可开票金额),
           结算金额: 分(p.settleAmount), 结算币种: p.settleAmount == null ? null : p.settleCurrency || p.currency,
           ...(看底价 ? { [结算底价名]: 分(显示底价(底)), [底价币种头]: !底 || 显示底价(底) == null ? null : 底.basePriceCurrency || p.currency } : {}),

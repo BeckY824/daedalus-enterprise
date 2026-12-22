@@ -15,8 +15,10 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 存项目底价 } from "./commission-db";
 import { 刚有人改过话 } from "./contract-card";
-import { 作废合同, 改合同 } from "./contracts-db";
+import { 合计合同 } from "./contracts";
+import { 作废合同, 改合同, 改写合同列 } from "./contracts-db";
 import { 多合同开着 } from "./contracts-switch";
+import { 可开票币种 } from "./invoice-amount";
 import { 改可开票金额 } from "./invoice-adjust";
 import { 已成交条件 } from "./invoice-list";
 import { 核对改回款 } from "./payment-db";
@@ -42,8 +44,10 @@ export const 页面改过话 = "刚有人在系统里改过，以系统为准";
 
 // ---------------------------------------------------------------- 库里现在的样子
 
+/** 算出来的一列（不写库、不进快照）：这一单现在的合同币种，录了合同的取合同明细。居间费、可开票、已开票、没结算时的底价都按它记，自己那几列里看不出它变没变 */
+const 合币列 = "现在的合同币种";
 const 底 = "底价行."; // 提成表（EntCommission）的列放进项目这一行时的前缀
-/** 一行里撤回要还的列，按组。第一格 = 比「还是不是当时写的」用的列，第二格 = 跟着还的列（谁、什么时候） */
+/** 一行里撤回要还的列，按组（项目的加了列，下面 还项目 也要列上）。第一格 = 比「还是不是当时写的」用的列，第二格 = 跟着还的列（谁、什么时候） */
 const 组们: Record<实体, readonly { 名: string; 比: readonly string[]; 带: readonly string[] }[]> = {
   项目: [
     { 名: "合同金额", 比: ["contractAmount", "contractCurrency"], 带: [] }, { 名: "居间费", 比: ["brokerFee"], 带: [] }, { 名: "可开票金额", 比: ["invoiceAmountOverride"], 带: [] },
@@ -81,7 +85,7 @@ export async function 读现状(tx: Prisma.TransactionClient, 实: 实体, id: s
     const c = await tx.entCommission.findUnique({ where: { projectId: p.id } });
     const 在 = (await tx.project.count({ where: { AND: [已成交条件, { id: p.id }] } })) === 1;
     return {
-      列: 实 === "项目" ? { ...化行(p), ...空底价行, ...(c ? 化行(c, 底) : {}) } : 化行(行),
+      列: 实 === "项目" ? { ...化行(p), [合币列]: 可开票币种((await 改写合同列([p], tx))[0]), ...空底价行, ...(c ? 化行(c, 底) : {}) } : 化行(行),
       项: { id: p.id, name: p.name, 在, 已确认: p.settleStatus === 已确认字, 固定: !!c?.fixedAt },
     };
   });
@@ -101,6 +105,15 @@ export function 拆两表(数据: 列值): { 主: Record<string, unknown>; 底�
   const 主: Record<string, unknown> = {}, 底价行: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(数据)) if (k.startsWith(底)) 底价行[k.slice(底.length)] = 还(k, v); else 主[k] = 还(k, v);
   return { 主, 底价行 };
+}
+/** 撤回时还项目那几列。列名写明（没给的是 undefined = 不动）：project-node-write-guard 要看得出没写节点、结局 */
+export async function 还项目(tx: Prisma.TransactionClient, id: string, 主: Record<string, unknown>): Promise<void> {
+  const 列 = 主 as Prisma.ProjectUncheckedUpdateInput;
+  await tx.project.update({ where: { id }, data: {
+    contractAmount: 列.contractAmount, contractCurrency: 列.contractCurrency, brokerFee: 列.brokerFee, invoiceAmountOverride: 列.invoiceAmountOverride, invoicedAmount: 列.invoicedAmount,
+    settleAmount: 列.settleAmount, settleCurrency: 列.settleCurrency, settleStatus: 列.settleStatus, settleConfirmedAt: 列.settleConfirmedAt,
+    settleSource: 列.settleSource, settleById: 列.settleById, settleAt: 列.settleAt, settleConfirmedById: 列.settleConfirmedById,
+  } });
 }
 
 // ---------------------------------------------------------------- 排步骤
@@ -131,13 +144,25 @@ export function 排步骤(计划: 核对计划, 原行: 原行们): 步[] {
     const 主 = 行们("主表")[0] ?? new Map<string, 计划格>();
     const 项: 列值 = { ...化行(原行.项目.get(单)!), ...空底价行, ...(原行.提成.has(单) ? 化行(原行.提成.get(单)!, 底) : {}) };
 
+    // 合同币种会被这一单自己前面的步骤改（合同明细的、主表的）：跟着算，后面几步比的是「应该是什么」
+    const 原项 = 原行.项目.get(单)!, 同们 = [...原行.合同.values()].filter((c) => c.projectId === 单).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || (a.id < b.id ? -1 : 1)).map((c) => ({ ...c }));
+    const 算合币 = () => { 项[合币列] = 可开票币种({ contractCurrency: 多合同开着() && 同们.length ? 合计合同(同们, 原项).币种 : (项.contractCurrency as string | null), currency: 原项.currency }); };
+    算合币();
+
     for (const 行 of 行们("合同")) {
       const 头 = [...行.values()], c = 化行(原行.合同.get(头[0].行编号)!), 看 = 挑(c, ["contractNo", "kind", "amount", "currency", "status"]);
       if (行.has("状态")) 加("合同作废", "合同", 头, { 原因: 计划.作废原因[`合同:${头[0].行编号}`] }, 看);
       else 加("合同", "合同", 头, { ...挑(c, ["contractNo", "kind", "amount", "currency"]), ...填(行, { 合同号: "contractNo", 合同类型: "kind", 合同金额: "amount", 合同币种: "currency" }) }, 看);
+      Object.assign(同们.find((x) => x.id === 头[0].行编号)!, 行.has("状态") ? { status: "作废" } : 填(行, { 合同金额: "amount", 合同币种: "currency" }));
     }
+    算合币();
     const 钱格 = ["合同金额", "合同币种", "居间费"].map((k) => 主.get(k));
-    if (钱格.some(Boolean)) 加("项目钱", "项目", 钱格, 填(主, { 合同金额: "contractAmount", 合同币种: "contractCurrency", 居间费: "brokerFee" }), 挑(项, ["contractAmount", "contractCurrency", "brokerFee"]));
+    if (钱格.some(Boolean)) {
+      // 填了合同金额就把币种一起写明：库里没记过合同币种的，写函数会当成人民币，表上写的是项目币种
+      const 改 = { ...(主.has("合同金额") ? { contractCurrency: 项[合币列] } : {}), ...填(主, { 合同金额: "contractAmount", 合同币种: "contractCurrency", 居间费: "brokerFee" }) };
+      加("项目钱", "项目", 钱格, 改, 挑(项, ["contractAmount", "contractCurrency", "brokerFee", 合币列]));
+      if (改.contractCurrency) { 项.contractCurrency = 改.contractCurrency; 算合币(); }
+    }
 
     const 款 = 行们("回款").map((行) => ({ 行, c: 化行(原行.回款.get([...行.values()][0].行编号)!) }));
     const 款列 = ["paidAt", "amount", "currency", "fxRate", "fxManual", "confirmedAt"];
@@ -161,22 +186,22 @@ export function 排步骤(计划: 核对计划, 原行: 原行们): 步[] {
       else 加("发票", "发票", 头, { ...原, ...填(行, { 发票号码: "invoiceNo", 开票日期: "invoiceDate", 发票金额: "amount", 发票币种: "currency" }) }, 看);
     }
 
-    const 结列 = ["settleAmount", "settleCurrency", "settleStatus", "invoicedAmount", `${底}basePrice`, `${底}basePriceCurrency`, `${底}updatedById`, `${底}fixedAt`];
+    const 结列 = ["settleAmount", "settleCurrency", "settleStatus", "invoicedAmount", `${底}basePrice`, `${底}basePriceCurrency`, `${底}updatedById`, `${底}fixedAt`], 带币列 = [...结列, 合币列];
     const 已确认 = 项.settleStatus === 已确认字, 底格 = 主.get(结算底价名), 开格 = 主.get("已开票金额");
     const 结格 = [主.get("结算金额"), 主.get("结算币种"), 底格, 开格];
     if (!已确认 && 结格.some(Boolean) && (主.get("结算金额")?.新 ?? 项.settleAmount) !== null) {
       const 数 = (主.get("结算金额")?.新 ?? 项.settleAmount) as number, 币 = (主.get("结算币种")?.新 ?? 项.settleCurrency ?? 项.currency) as string;
-      加("结算", "项目", 结格, { 结算金额: 数, 币种: 币, ...(底格 ? { 底价: 底格.新 } : {}), ...(开格 ? { 已开票金额: 开格.新 } : {}) }, 挑(项, 结列));
+      加("结算", "项目", 结格, { 结算金额: 数, 币种: 币, ...(底格 ? { 底价: 底格.新 } : {}), ...(开格 ? { 已开票金额: 开格.新 } : {}) }, 挑(项, 底格 || 开格 ? 带币列 : 结列));
       Object.assign(项, { settleAmount: 数, settleCurrency: 币, settleStatus: "待确认" }, 底格 ? { [`${底}basePrice`]: 底格.新, [`${底}basePriceCurrency`]: 币 } : {});
     } else {
       if (底格) {
-        加("补底价", "项目", [底格], { 底价: 底格.新 }, 挑(项, 结列));
+        加("补底价", "项目", [底格], { 底价: 底格.新 }, 挑(项, 带币列));
         项[`${底}basePrice`] = 底格.新;
       }
-      if (开格) 加("已开票", "项目", [开格], { 已开票金额: 开格.新 }, 挑(项, ["settleAmount", "settleStatus", "invoicedAmount"]));
+      if (开格) 加("已开票", "项目", [开格], { 已开票金额: 开格.新 }, 挑(项, ["settleAmount", "settleStatus", "invoicedAmount", 合币列]));
     }
-    // 可开票金额没手改过时是按合同金额、居间费算的，前面几步一写它就变：只比库里手改的那一列
-    if (主.has("可开票金额")) 加("可开票", "项目", [主.get("可开票金额")], { 可开票金额: 主.get("可开票金额")!.新 }, 挑(项, ["invoiceAmountOverride"]));
+    // 可开票金额没手改过时是按合同金额、居间费算的，前面几步一写它就变：金额只比库里手改的那一列，再比合同币种
+    if (主.has("可开票金额")) 加("可开票", "项目", [主.get("可开票金额")], { 可开票金额: 主.get("可开票金额")!.新 }, 挑(项, ["invoiceAmountOverride", 合币列]));
     for (const { 行, c } of 款) if (行.has("财务确认")) 加("回款确认", "回款", [行.get("财务确认")], { 写法: 行.get("财务确认")!.新 }, 挑(c, 款列));
     if (主.has("结算确认状态")) {
       const 价 = `${底}basePrice`;
@@ -208,7 +233,7 @@ export async function 核对改项目钱(me: 操作人, projectId: string, 改: 
     if (!好.ok) return 好;
     const 列 = (x: { contractAmount: number | null; contractCurrency: string | null; brokerFee: number | null }) => ({ contractAmount: x.contractAmount, contractCurrency: x.contractCurrency, brokerFee: x.brokerFee });
     const 前 = 列(p), 后 = 列(好.值);
-    const 赢 = await tx.project.updateMany({ where: { id: p.id, ...前 }, data: 后 });
+    const 赢 = await tx.project.updateMany({ where: { id: p.id, ...前 }, data: { contractAmount: 后.contractAmount, contractCurrency: 后.contractCurrency, brokerFee: 后.brokerFee } });
     if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
     const 字 = (n: number | null, 币: string | null) => (n === null ? "空" : 金额(n, 币 || p.currency));
     const 说 = [
