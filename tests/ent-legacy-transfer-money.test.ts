@@ -39,7 +39,7 @@ import { runQuery } from "@/lib/report-run";
 import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";
 import { 点评进展种类 } from "@/lib/enterprise/review-progress-notice";
-import { 发起划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
+import { 发起划转, 撤回划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
 import { 申请划转, 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 type 人 = typeof 罐.user;
@@ -177,6 +177,15 @@ describe("划到订单不算提成", () => {
     expect(await 提成(固)).toMatchObject({ fixedTotal: 777 });
   });
 
+  it("正常推进到订单、提成还没固定的，只在订单内划转不打标记，之后补底价照常固定；划错划出再划回订单也不打", async () => {
+    const 推 = async () => { const id = await 建(); expect(await 以(甲, () => 改节点(甲, id, 订单一, undefined, { 签约日期: 日串(6, 2) }))).toMatchObject({ ok: true }); return id; };
+    const 内 = await 推(); await 划(内, 订单二);
+    expect((await 读(内)).commissionOfflineSettledAt).toBeNull();
+    expect(await 以(甲, () => 存项目底价(甲, 内, 100000))).toMatchObject({ ok: true, 固定了: true });
+    const 回 = await 推(); await 划(回, 商机末); await 划(回, 订单一, undefined, 北京日(6, 16));
+    expect((await 读(回)).commissionOfflineSettledAt).toBeNull();
+  });
+
   it("5 已固定提成 / 结算已确认：申请划出订单被拒；申请后才固定 / 确认的，批准时也拒，钱一分不动", async () => {
     const 固 = (id: string) => raw.entCommission.create({ data: { projectId: id, basePrice: 1, fixedAt: 北京日(3, 1), fixedTotal: 777 } });
     const 确 = (id: string) => raw.project.update({ where: { id }, data: { settleAmount: 9, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: 北京日(3, 1) } });
@@ -217,9 +226,54 @@ describe("3c 签约日期和业绩", () => {
       await 划(id, 商机末, undefined, 北京日(6, 20));
       expect([await 四处(5), await 四处(6), await 没填()], `${从.phase} ${签 ?? "不填"} 划回`).toEqual([[0, 0, 0], [0, 0, 0], 0]);
       expect(await 以(管, () => 数没填签约两类(管, {}))).toMatchObject({ 暂按: 0 });
-const 全 = await 以(管, async () => runQuery({ metric: "contract_count", groupBy: null } as never, await getBusiness())); // 不带时间段那条路也不数
+      const 全 = await 以(管, async () => runQuery({ metric: "contract_count", groupBy: null } as never, await getBusiness())); // 不带时间段那条路也不数
       expect(全[0]?.value ?? 0).toBe(0);
     }
+  });
+  it("跨月两次划到订单：第二次不填签约日期申请被拒，填了两条留痕只算一单、金额只算一次；申请后清掉日期的，批准作废", async () => {
+    const 七 = 北京日(7, 5);
+    const id = await 建();
+    await 划(id, 订单一); await 划(id, 商机末, undefined, 北京日(6, 20));
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(id), 字典, 七))).toMatchObject({ 要问签约日期: true, 必填签约日期: true });
+    for (const 从 of [商机末, 线索一]) {
+      await raw.project.update({ where: { id }, data: 从 });
+      expect(await 申请(id, 订单一, undefined, 七), 从.phase).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
+    }
+    await raw.project.update({ where: { id }, data: 商机末 });
+    await 划(id, 订单一, 日串(6, 2), 七);
+    expect(await raw.projectNodeLog.count({ where: { projectId: id, fromPhase: "商机", toPhase: "订单" } })).toBe(2);
+    expect([await 四处(6), await 四处(7)]).toEqual([[1, 1, 1], [0, 0, 0]]);
+    const 额 = async (月: number) => (await 以(管, async () => runQuery({ metric: "contract_amount", groupBy: null, from: 日串(月, 1), to: 日串(月, 28) }, await getBusiness()))).reduce((n, x) => n + x.value, 0);
+    expect([await 额(6), await 额(7)]).toEqual([120000, 0]);
+    // 申请时项目上有日期、批准前被清掉
+    const 清 = await 建(); await 划(清, 订单一); await 划(清, 商机末, undefined, 北京日(6, 20));
+    await raw.project.update({ where: { id: 清 }, data: { signDate: 北京日(6, 2) } });
+    const r = await 申请(清, 订单一, undefined, 七) as { id: string };
+    await raw.project.update({ where: { id: 清 }, data: { signDate: null } });
+    expect(await 批(r.id, 七)).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
+    expect(await 读(清)).toMatchObject(商机末);
+  });
+  it("划出订单清签约日期、原值进留痕：正常再成交要重填；申请划回订单不填就还原值，填了用新填的；撤回还没批的申请不动", async () => {
+    const 出 = async () => { const id = await 建({ ...订单一, signDate: 北京日(4, 1) }); await 划(id, 商机末); return id; };
+    const 撤 = await 建({ ...订单一, signDate: 北京日(4, 1) });
+    const r = await 申请(撤, 商机末) as { id: string };
+    expect(await 以(甲, () => 撤回划转(甲, r.id, 批时))).toMatchObject({ ok: true });
+    expect((await 读(撤)).signDate?.getTime()).toBe(北京日(4, 1).getTime());
+    const 推 = await 出();
+    expect((await 读(推)).signDate).toBeNull();
+    expect((await raw.projectNodeLog.findFirstOrThrow({ where: { projectId: 推 } })).reason).toContain(`原签约日期：${日串(4, 1)}`);
+    expect(await 以(甲, () => 改节点(甲, 推, 订单一))).toMatchObject({ ok: false, error: expect.stringContaining("签约日期") });
+    expect(await 以(甲, () => 改节点(甲, 推, 订单一, undefined, { 签约日期: 日串(6, 2) }))).toMatchObject({ ok: true });
+    expect((await 读(推)).signDate?.getTime()).toBe(北京日(6, 2).getTime());
+    const 还 = await 出(); await 划(还, 线索一, undefined, 北京日(6, 16));
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(还), 字典, 批时))).toMatchObject({ 原签约日期: 北京日(4, 1) });
+    await 划(还, 订单一, undefined, 北京日(6, 17));
+    expect((await 读(还)).signDate?.getTime()).toBe(北京日(4, 1).getTime());
+    const 新 = await 出(); await 划(新, 订单一, 日串(5, 20), 北京日(6, 17));
+    expect((await 读(新)).signDate?.getTime()).toBe(北京日(5, 20).getTime());
+    // 订单里换进程不动签约日期
+    await 划(新, 订单二, undefined, 北京日(6, 18));
+    expect((await 读(新)).signDate?.getTime()).toBe(北京日(5, 20).getTime());
   });
   it("复盘口径层：给了现阶段、已不在订单的不算转订单；没给照旧", () => {
     const l = { projectId: "a", fromPhase: "商机", toPhase: "订单", at: T0, ownerId: "x" };
@@ -332,6 +386,19 @@ describe("拦截和并发", () => {
       expect(await raw.projectNodeLog.count({ where: { projectId: 后 } }), 名).toBe(0);
       await 清();
     }
+  });
+  it("隐藏潜客培育打开时不许划进潜客培育；申请后才打开的，批准时作废；关着照旧", async () => {
+    const 培育: 位 = { phase: "线索", node: 字典.节点们.线索.find((n) => n.includes("潜客培育"))! };
+    const 设 = async (开: boolean) => { await setSetting("orgRules", { ...默认组织规则, 阶段: { ...默认组织规则.阶段, 隐藏潜客培育: 开 } }); invalidateSettingsCache(); };
+    const id = await 建(), 后 = await 建();
+    const r = await 申请(后, 培育) as { ok: boolean; id: string };
+    expect(r.ok).toBe(true);
+    await 设(true);
+    expect(await 申请(id, 培育)).toMatchObject({ ok: false, error: expect.stringContaining("隐藏潜客培育") });
+    expect(await 批(r.id)).toMatchObject({ ok: false, error: expect.stringContaining("隐藏潜客培育") });
+    expect(await 读(后)).toMatchObject(商机末);
+    await 设(false);
+    await 划(id, 培育);
   });
   it("14 动作入口：以他人视图操作拒；负责人申请、上级批准走通，日志写从哪到哪、打没打标记", async () => {
     const id = await 建();

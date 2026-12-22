@@ -2894,7 +2894,8 @@ model EntLegacyTransfer {
   toResult    String?
   /// 申请理由（必填，≤200 字）
   reason      String
-  /// 申请时填的签约日期（选填，只在划到订单、项目上还没有时要）：批准时项目上仍空着才写进 Project.signDate
+  /// 申请时填的签约日期（选填，只在划到订单、项目上还没有时要）：批准时项目上仍空着才写进 Project.signDate。
+  /// 划出订单的那条：批准时存项目上被清掉的原签约日期，之后申请划回订单不填就还原它
   signDate    DateTime?
   /// 待审核 / 已生效 / 已驳回 / 已撤回 / 已作废
   status      String    @default("待审核")

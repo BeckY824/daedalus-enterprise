@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { 订单时间 } from "@/lib/review/metrics";
+import { 订单时间, 渠道转化, 渠道分期数, 看板底数, type 统计用项目 } from "@/lib/review/metrics";
 import { 认签约日期, 按签约日落, 算哪天 } from "@/lib/project/sign-date";
 import { 备注签订日期 } from "@/lib/report-query";
 import { 数一数 } from "../scripts/sign-date-dry-run";
@@ -53,9 +53,21 @@ describe("232 订单时间：没进过订单的不取签约日期", () => {
     const 板 = { phase: "商机", createdAt: new Date(`${年}-05-01T00:00:00+08:00`), signDate: 北京日(`${年}-06-03`), 节点们: [{ toPhase: "商机", at: new Date(`${年}-05-02T00:00:00+08:00`) }] };
     expect(订单时间(板)).toBeNull();
   });
-  it("有进订单留痕（后来退回商机）填了日期：取签约日期；现在在订单没留痕：取签约日期", () => {
+  // T-0219 改口径：留存划转能把项目划出订单，成交额只数现在在订单的，订单时间、商机转订单跟它一致（原来「退回商机仍取签约日期」）
+  it("有进订单留痕、后来退回商机：不算进订单（null）；现在在订单没留痕：取签约日期", () => {
     const 日 = 北京日(`${年}-06-03`);
-    expect(订单时间({ phase: "商机", createdAt: 日, signDate: 日, 节点们: [{ toPhase: "订单", at: new Date(`${年}-05-02T00:00:00+08:00`) }] })?.getTime()).toBe(日.getTime());
+    const 痕 = [{ toPhase: "订单", at: new Date(`${年}-05-02T00:00:00+08:00`) }];
+    expect(订单时间({ phase: "商机", createdAt: 日, signDate: 日, 节点们: 痕 })).toBeNull();
+    expect(订单时间({ phase: "商机", createdAt: 日, 节点们: 痕 })).toBeNull();
     expect(订单时间({ phase: "订单", createdAt: new Date(`${年}-05-01T00:00:00+08:00`), signDate: 日, 节点们: [] })?.getTime()).toBe(日.getTime());
+  });
+  it("渠道列表分档、看板、商机转订单：划出订单的不数订单也不数成交，仍算到过商机", () => {
+    const 日 = 北京日(`${年}-06-03`);
+    const 造 = (phase: string) => ({ channelId: "a", phase, result: null, amount: 100, currency: "CNY", createdAt: 日, 起步阶段: "线索", 到过阶段们: ["线索", "商机", "订单"], 节点们: [{ toPhase: "商机", at: 日 }, { toPhase: "订单", at: 日 }] }) as 统计用项目 & { createdAt: Date };
+    const 们 = [造("订单"), 造("商机")];
+    expect(渠道转化(们)).toMatchObject({ 线索转商机: { 分子: 2, 分母: 2 }, 商机转订单: { 分子: 1, 分母: 2 } });
+    const 期 = 渠道分期数([{ id: "a", createdAt: 日, endDate: null }], 们, [], 现在)["本月"].a;
+    expect(期).toMatchObject({ 关联商机: 2, 关联订单: 1, 累计成交: [{ 合计: 100 }] });
+    expect(看板底数(["a"], 们 as never, [], 现在)["本月"].a).toMatchObject({ 商机: 2, 订单: 1, 成交: [{ 合计: 100 }] });
   });
 });

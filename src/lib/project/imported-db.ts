@@ -18,7 +18,8 @@ export type 导入判项目 = { id: string; source?: string | null };
  * 理由为空的老留痕照旧算（NOT startsWith 遇空值会漏，单列一支）。
  */
 const 不是划转留痕 = { OR: [{ reason: null }, { toResult: { not: null } }, { NOT: { reason: { startsWith: 留存划转前缀 } } }] } satisfies Prisma.ProjectNodeLogWhereInput;
-const 推进订单留痕条件 = { toPhase: "订单", fromPhase: { not: null }, NOT: { fromPhase: "订单" }, ...不是划转留痕 } satisfies Prisma.ProjectNodeLogWhereInput;
+/** 在系统里（不是划转）推进到过订单的留痕；历史留存划转判「照常算提成」也用它 */
+export const 推进订单留痕条件 = { toPhase: "订单", fromPhase: { not: null }, NOT: { fromPhase: "订单" }, ...不是划转留痕 } satisfies Prisma.ProjectNodeLogWhereInput;
 
 /** 建项目那条留痕直接落在订单 = 补录的历史订单 */
 const 建在订单条件 = { kind: "node", fromPhase: null, toPhase: "订单" } satisfies Prisma.ProjectNodeLogWhereInput;

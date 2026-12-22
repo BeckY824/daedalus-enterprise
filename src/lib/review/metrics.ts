@@ -109,7 +109,7 @@ export function 最远阶段(p: { phase: string; 到过阶段们?: string[] }): 
 
 /**
  * 线索→商机 / 商机→订单。同 channel-stats.ts 算转化：
- * 只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
+ * 商机→订单的分子只数现在在订单的（划出订单的不算）；只数从「线索」起步的进线索→商机；导入时直接落在商机 / 订单的不进这一步的分母。
  */
 export function 渠道转化(项目们: readonly 统计用项目[]): { 线索转商机: 转化; 商机转订单: 转化 } {
   const 比 = (分子: number, 分母: number): 转化 => ({ 分子, 分母, 比例: 分母 > 0 ? 分子 / 分母 : null });
@@ -123,7 +123,7 @@ export function 渠道转化(项目们: readonly 统计用项目[]): { 线索转
     }
     if (起 <= 1 && 远 >= 1) {
       商机底++;
-      if (远 >= 2) 商机到订单++;
+      if (p.phase === "订单") 商机到订单++; // 现在在订单才算，和成交额同一口径（T-0219）
     }
   }
   return { 线索转商机: 比(线索到商机, 线索起), 商机转订单: 比(商机到订单, 商机底) };
@@ -260,10 +260,11 @@ export function 商机时间(p: { phase: string; createdAt: Date; 节点们?: { 
   return t ?? (p.phase === "商机" || p.phase === "订单" ? p.createdAt : null);
 }
 
-/** 头一回进订单。同 channel-dash.ts 订单时间 */
+/** 头一回进订单；现在不在订单 = null（和成交额同一口径，T-0219：留存划转能划出订单）。填了签约日期就是它（188）。同 channel-dash.ts 订单时间 */
 export function 订单时间(p: { phase: string; createdAt: Date; signDate?: Date | null; 节点们?: { toPhase: string; at: Date }[] }): Date | null {
-  const 进过 = (p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at); // 232：没进过订单（商机阶段先填了日期）不算；188：填了签约日期就是它
-  return !进过.length && p.phase !== "订单" ? null : p.signDate ?? 早(进过) ?? p.createdAt; }
+  if (p.phase !== "订单") return null;
+  return p.signDate ?? 早((p.节点们 ?? []).filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? p.createdAt;
+}
 
 type 分期统计 = Record<周期, Record<string, 渠道统计>> & { 自定义?: Record<string, 渠道统计> };
 
