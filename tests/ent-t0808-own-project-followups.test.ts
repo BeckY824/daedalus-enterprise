@@ -2,6 +2,7 @@
  * T-0808：客户归别人、不在公海，我只负责它下面的一个项目（看不到客户）。三处和网页「记沟通」对齐，同一份判定（核沟通项目）：
  * X³ 记沟通卡确认得了；自己 30 分钟内记的改得了；项目页不下发自己点不开的附件名。客户资料、别人的沟通照旧不给。
  */
+import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
@@ -501,7 +502,7 @@ describe("客户类卡出卡后客户转走（T-0822）", () => {
     return (r as unknown as { 撤销: { id?: string; 出卡负责?: string[] } }).撤销;
   };
   const 状态卡 = () => 出(我, "propose_status_change", { id: 甲, field: "followStatus", to: "跟进中" });
-  const 回款卡 = () => 出(我, "propose_payment_add", { projectId: 甲项, project: "探-甲的项目", paidAt: 此刻.toISOString().slice(0, 10), amount: 5000 + ++序, currency: "CNY" });
+  const 回款卡 = () => 出(我, "propose_payment_add", { projectId: 甲项, project: "探-甲的项目", paidAt: 北京日(此刻), amount: 5000 + ++序, currency: "CNY" });
   const 画像卡 = async () => {
     await raw.project.update({ where: { id: 甲项 }, data: { budgetLevel: null } });
     const 值 = (await 读选项表()).budgetLevel[0];
