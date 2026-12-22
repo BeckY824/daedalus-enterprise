@@ -34,7 +34,7 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
-import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话 } from "@/lib/enterprise/own-project-follow";
+import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话, 凭据带签, 撤销转走话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -58,7 +58,7 @@ import { 项目链接们 } from "@/lib/project/customer-detail-direct";
  * 别的几种撤回会牵连别处——签约会顺手把客户改成「已签约」，排计划会顶掉原来那条计划，
  * 删掉新建的商机或线索前还可能已经被人接着改过——这些要各自想清楚再开，不在这里凑合。
  */
-export type 撤销凭据 =
+export type 撤销凭据 = { /** 出卡时我负责的签名（T-0824）：撤不了时凭它说清是转走了 */ 出卡负责?: string[] } & (
   | { kind: "add_followup"; customerId: string; id: string }
   /**
    * to = 改回去的原值；改成 = 卡片当时改成的值（2026-10-04 J-172）。
@@ -68,7 +68,7 @@ export type 撤销凭据 =
   /** 全页面 AI 记的一笔项目回款（删掉它）；记这笔时项目被自动推走了就不给（推不回去） */
   | { kind: "payment_add"; customerId: string; projectId: string; id: string }
   /** 补画像卡（D2）：各项旧值 / 新值在确认时记进 ai_apply 留痕，凭据只带那条的号；撤前核对现值仍是写进去的值。写了自动推进的不给 */
-  | { kind: "project_profile"; customerId: string; projectId: string; 号: string };
+  | { kind: "project_profile"; customerId: string; projectId: string; 号: string });
 
 /**
  * 新线索卡确认后，名片原图该挂到哪（企业版联系人附件）：只用项目时建的是客户 + 主要联系人 → 挂联系人；
@@ -276,7 +276,7 @@ function 记下确认过(k: string) {
 }
 /** 撤销凭据 → 那张卡的占位。撤销成功就把位让出来：撤完卡又回到能确认的样子，再点不该被说「已经确认过了」（第三轮 B7） */
 const 凭据对应卡 = new Map<string, string>();
-const 凭据键 = (userId: string, u: unknown) => `${userId}:${JSON.stringify(u)}`;
+const 凭据键 = (userId: string, u: unknown) => `${userId}:${JSON.stringify(u && typeof u === "object" ? { ...u, 出卡负责: undefined } : u)}`; // 签名不算进键：飞书撤销的凭据不带它
 /** 撤销成功：同一张卡可以再确认一次 */
 function 放掉凭据(userId: string, u: unknown) {
   const 卡 = 凭据对应卡.get(凭据键(userId, u));
@@ -309,7 +309,7 @@ export async function applyProposal(input: Proposal, 选项?: 确认选项): Pro
     // 粘贴直写第二步（E-1084）：跟进真写成了才跑；自己吞错，不影响已经写成的跟进
     if (r.ok && 选项?.来源 === "粘贴直写" && input?.kind === "add_followup" && r.撤销?.kind === "add_followup") r = await 带自动填入(r, me, r.撤销.id).catch(() => r as ApplyResult); // 补画像出任何错都不让已经写成的跟进显示失败
     // 算不出来不挡：写已经成了，「查看」照旧去项目页
-    if (r.ok) r = { ...r, ...(await 查看直达(me, input, r.项目).catch(() => ({}))) };
+    if (r.ok) r = { ...r, ...(r.撤销 ? { 撤销: 凭据带签(me, r.撤销, input) } : {}), ...(await 查看直达(me, input, r.项目).catch(() => ({}))) };
     return r;
   } finally {
     if (!r?.ok) 确认过的卡.delete(卡键);
@@ -692,9 +692,9 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
   if (u?.kind === "payment_add") {
     // 只删这个项目下的那一笔：凭据里的 id 对不上项目就不动；删走 删回款（权限、留痕都在里面）
     const 笔 = await prisma.entProjectPayment.findFirst({ where: { id: String(u.id), projectId: String(u.projectId ?? "") }, select: { id: true, project: { select: { name: true } } } });
-    if (!笔) return { ok: false, error: "那笔回款已经不在了，可能已被删掉" };
+    if (!笔) return { ok: false, error: (await 撤销转走话(me, u)) ?? "那笔回款已经不在了，可能已被删掉" };
     const 删 = await 删回款(笔.id);
-    if (!删.ok) return { ok: false, error: "error" in 删 && typeof 删.error === "string" ? 删.error : "没删成" };
+    if (!删.ok) return { ok: false, error: (await 撤销转走话(me, u)) ?? ("error" in 删 && typeof 删.error === "string" ? 删.error : "没删成") };
     放掉凭据(me.id, u);
     await recordAudit({ user: me, action: "ai_undo", entity: "Ai", entityId: u.kind, summary: `撤销 AI 建议：项目「${笔.project?.name ?? ""}」的一笔回款` });
     return { ok: true };
@@ -711,7 +711,7 @@ export async function undoProposal(u: 撤销凭据, 项们?: string[]): Promise<
   const 自己的 = !名行 && u?.kind === "add_followup" ? await 自己项目上我记的(me, String(u.customerId ?? ""), String(u.id ?? "")) : null;
   const 名 = 名行 ? { name: 全称或显名(名行) } : 自己的;
   const 取 = <T,>(f: () => Promise<T>) => (自己的 ? 看全部(f) : f());
-  if (!名) return { ok: false, error: (u?.kind === "add_followup" && (await 撤不了的话(me, String(u.customerId ?? ""), String(u.id ?? "")))) || "这条记录已被删除，没法撤销" };
+  if (!名) return { ok: false, error: (u?.kind === "add_followup" && (await 撤不了的话(me, String(u.customerId ?? ""), String(u.id ?? "")))) || (await 撤销转走话(me, u)) || "这条记录已被删除，没法撤销" };
 
   if (u.kind === "add_followup") {
     // 只删这位客户名下的那一条：凭据里的 id 对不上客户就不动

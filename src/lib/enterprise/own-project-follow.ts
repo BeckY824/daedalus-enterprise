@@ -81,21 +81,33 @@ const 签过的 = (me: 我, 类: "项目卡" | "客户卡", ids: readonly unknow
 };
 
 /** 项目类卡没写成、而且这个项目我现在看不到了：出卡时我负责、项目还在的，说清是转走了（不写给了谁）；别的回 null 照原话 */
-export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; projectId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; projectId?: unknown; 出卡负责?: unknown }, 尾 = "没有写入"): Promise<string | null> {
   const id = 签过的(me, "项目卡", [卡.targetId, 卡.projectId], 卡.出卡负责);
   if (!id || (await prisma.project.count({ where: { id } }))) return null;
   const p = await 看全部(() => prisma.project.findFirst({ where: { id, deletedAt: null, customer: { deletedAt: null } }, select: { ownerId: true, pooledAt: true } }));
   if (!p || (p.ownerId === me.id && !p.pooledAt)) return null;
-  return p.pooledAt ? "这个项目现在不归你负责了，没有写入" : "这个项目已经转给别人了，没有写入";
+  return `${p.pooledAt ? "这个项目现在不归你负责了" : "这个项目已经转给别人了"}，${尾}`;
 }
 
 /** 客户类卡没写成、而且这位客户我现在看不到了（T-0822）：出卡时我负责、客户还在的，说清是进了公海还是转走了（不写给了谁）；删了、合并掉的和没签的回 null 照原话 */
-export async function 客户卡转走话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+export async function 客户卡转走话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }, 尾 = "没有写入"): Promise<string | null> {
   const id = 签过的(me, "客户卡", [卡.customerId], 卡.出卡负责);
   if (!id || (await prisma.customer.count({ where: { id } }))) return null;
   const c = await 看全部(() => prisma.customer.findFirst({ where: { id, deletedAt: null }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
   if (!c || (c.salesOwnerId === me.id && !c.pool)) return null;
-  return c.pool ? "这位客户已经进公海了，没有写入" : "这位客户已经转给别人了，没有写入";
+  return `${c.pool ? "这位客户已经进公海了" : "这位客户已经转给别人了"}，${尾}`;
+}
+
+/** 写成的卡再点「撤销」（T-0824）：卡上签过「出卡时我负责」的，把那一条带进撤销凭据；没签、签名不对的凭据照旧 */
+export function 凭据带签<T extends { customerId: string; projectId?: string }>(me: 我, 凭据: T, 卡: unknown): T & { 出卡负责?: string[] } {
+  const 类 = 凭据.projectId ? "项目卡" : "客户卡";
+  const id = 签过的(me, 类, [凭据.projectId ?? 凭据.customerId], (卡 as { 出卡负责?: unknown } | null)?.出卡负责);
+  return id ? { ...凭据, 出卡负责: [出卡签(me.id, 类, id)] } : 凭据;
+}
+
+/** 没撤成、而且现在看不到了：说法同上面两句，只是写「没有撤销」；凭据没签的、真删了的回 null 照原话 */
+export async function 撤销转走话(me: 我, u: { customerId?: unknown; projectId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+  return u?.projectId ? 项目卡转走话(me, u, "没有撤销") : 客户卡转走话(me, u, "没有撤销");
 }
 
 /** 记沟通卡没认上项目：只有「不归我了」「没有能记的」这两句换成客户转走的实话；要选项目、卡对不上、项目删了照原话 */

@@ -58,6 +58,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import type { Proposal } from "@/lib/agent/proposals";
 import { 附件文件 } from "@/lib/attachments";
 import { 字典of } from "@/lib/project/stage-dict";
+import { 读选项表 } from "@/lib/project/profile-suggest";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
@@ -488,6 +489,68 @@ describe("客户类卡出卡后客户转走（T-0822）", () => {
     const 旧 = await 出(我, "propose_customer_update", { id: 甲, changes: [{ field: "remark", value: "旧卡写的备注" }] });
     expect(await 确认(我, { ...旧, 出卡负责: undefined })).toMatchObject({ ok: true });
     expect((await raw.customer.findUnique({ where: { id: 甲 } }))!.remark).toBe("旧卡写的备注");
+  });
+
+  /** 能撤的几种卡写完再撤（T-0824）：认不上时原来那句、转走说的、进公海说的 */
+  const 客转 = "这位客户已经转给别人了，没有撤销", 客海 = "这位客户已经进公海了，没有撤销", 项转 = "这个项目已经转给别人了，没有撤销", 项海 = "这个项目现在不归你负责了，没有撤销";
+  const 撤原话 = "这条记录已被删除，没法撤销";
+  const 撤 = (谁: string, u: object) => 以(谁, () => undoProposal(u as Parameters<typeof undoProposal>[0]));
+  const 写好 = async (c: object) => {
+    const r = await 确认(我, c);
+    expect(r, JSON.stringify(r)).toMatchObject({ ok: true, 撤销: {} });
+    return (r as unknown as { 撤销: { id?: string; 出卡负责?: string[] } }).撤销;
+  };
+  const 状态卡 = () => 出(我, "propose_status_change", { id: 甲, field: "followStatus", to: "跟进中" });
+  const 回款卡 = () => 出(我, "propose_payment_add", { projectId: 甲项, project: "探-甲的项目", paidAt: 此刻.toISOString().slice(0, 10), amount: 5000 + ++序, currency: "CNY" });
+  const 画像卡 = async () => {
+    await raw.project.update({ where: { id: 甲项 }, data: { budgetLevel: null } });
+    const 值 = (await 读选项表()).budgetLevel[0];
+    return { id: `p${++序}`, kind: "project_profile", customerId: 甲, customerName: "x", reason: "测试", targetId: 甲项, targetName: "x", projectId: 甲项, followUpId: 我记, 条们: [{ 键: "budgetLevel", 值: [值], 勾: true, 覆盖: false, 依据: "", 现值: [] }] };
+  };
+  const 撤时库里 = async () => JSON.stringify([await 库里(), await raw.entProjectPayment.count(), await raw.auditLog.count({ where: { action: "ai_undo" } })]);
+
+  it("改状态、回款、补画像写完再撤：转走说已转给别人、进公海照实说，不写接手人；库里没变；回到名下照样撤得掉", async () => {
+    for (const [出这张, 转话, 海话] of [[状态卡, 客转, 客海], [回款卡, 项转, 项海], [画像卡, 项转, 项海]] as const) {
+      const u = await 写好(await 出这张());
+      for (const [改, 话] of [[转走, 转话], [进公海, 海话]] as const) {
+        await 动甲(改, async () => {
+          const 前 = await 撤时库里();
+          expect(await 撤(我, u), 话).toEqual({ ok: false, error: 话 });
+          expect(await 撤时库里()).toBe(前);
+        });
+      }
+      expect(await 撤(我, u)).toMatchObject({ ok: true });
+    }
+  });
+  it("记沟通写完再撤，沟通没挂着项目：客户转走说客户转走了", async () => {
+    const u = await 写好(await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: `聊了包装 ${++序}` }));
+    await raw.followUpProject.deleteMany({ where: { followUpId: u.id } });
+    await 动甲(转走, async () => {
+      expect(await 撤(我, u)).toEqual({ ok: false, error: 客转 });
+      expect((await raw.followUp.findUnique({ where: { id: u.id } }))!.deletedAt).toBeNull();
+    });
+  });
+  it("撤销凭据没签、改过、别人拿去点、视图里、客户真删了：照旧原来那句，试不出来", async () => {
+    const u = await 写好(await 状态卡());
+    expect(u.出卡负责).toHaveLength(1);
+    await 动甲(转走, async () => {
+      const 前 = await 撤时库里();
+      for (const 出卡负责 of [undefined, [], "x", [null], [`${甲}.x`], [u.出卡负责![0].replace(甲, 乙)]]) expect(await 撤(我, { ...u, 出卡负责 })).toEqual({ ok: false, error: 撤原话 });
+      expect(await 撤(组员, u)).toEqual({ ok: false, error: 撤原话 });
+      await 视图(async () => { expect(await 撤(我, u)).toEqual({ ok: false, error: 撤原话 }); });
+      expect(await 撤时库里()).toBe(前);
+    });
+    await 动甲(删掉, async () => { expect(await 撤(我, u)).toEqual({ ok: false, error: 撤原话 }); });
+    expect(await 撤(我, u)).toMatchObject({ ok: true });
+    const 没签 = await 写好({ ...(await 状态卡()), 出卡负责: undefined });
+    expect(没签.出卡负责).toBeUndefined();
+    expect(await 撤(我, 没签)).toMatchObject({ ok: true });
+  });
+  it("撤完同一张卡能再确认；凭据里没带签名（飞书撤销）也一样放得开", async () => {
+    const c = await 状态卡();
+    const { 出卡负责: _签, ...没签 } = await 写好(c);
+    expect(await 撤(我, 没签)).toMatchObject({ ok: true });
+    await 写好(c);
   });
 });
 
