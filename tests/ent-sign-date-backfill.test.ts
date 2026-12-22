@@ -23,7 +23,7 @@ describe("认备注", () => {
   const 认 = (t: string | null, 另: Partial<界限> = {}) => { const r = 认备注(t, { ...界, ...另 }); return r.类 === "可补" ? r.日 : r.类; };
   const [y, m, d] = 日(120).split("-");
   it("标签后面的完整日期，几种写法都认；存成北京那天 0 点", () => {
-    for (const t of [`签订日期：${日(120)}`, `签订日期:${y}/${+m}/${+d}`, `合同一\n签订日期：${y}年${+m}月${+d}日\n说明`, `签约日期 ${y}.${m}.${d}`, `签订日期：${日(120)} 10:30`, `签订日期：${日(120)}，重签订日期：${日(120)}`]) expect(认(t), t).toBe(日(120));
+    for (const t of [`签订日期：${日(120)}`, `签订日期:${y}/${+m}/${+d}`, `合同一\n签订日期：${y}年${+m}月${+d}日\n说明`, `签约日期 ${y}.${m}.${d}`, `签订日期：${日(120)} 10:30`, `签订日期：${日(120)}；签订日期：${日(120)}`, `签订日期：${日(120)}\n5台设备`]) expect(认(t), t).toBe(日(120));
     const r = 认备注(`签订日期：${日(120)}`, 界);
     expect(r.类 === "可补" && r.值.getTime()).toBe(零点(120));
   });
@@ -33,15 +33,21 @@ describe("认备注", () => {
       [`签订日期：${+m}月${+d}日`, "缺年份"], [`签订日期：${y.slice(2)}-${m}-${d}`, "缺年份"], [`签订日期：${y}-${m}`, "写不全"], ["签订日期：待定", "写不全"],
       [`签订日期：${日(120)} 交货日期：${日(110)}`, "多个日期"], [`签订日期：${日(120)}\n签订日期：待定`, "多个日期"], [`签订日期：${日(120)}至${日(119)}`, "多个日期"],
       [`签订日期：${y}-02-30`, "日期不存在"], [`签订日期：${y}-13-01`, "日期不存在"], [`签订日期：${日(120)}-001`, "写不全"], [`签订日期：${日(120)}8`, "写不全"],
+      // 标签和日期只认同一行；年月日写法要带「日」；标签前紧贴别的字的不直接补
+      [`签订日期：\n${日(120)} 已付款`, "写不全"], [`签订日期\r\n：${日(120)}`, "写不全"], [`签订日期：${y}-\n${m}-${d}`, "写不全"],
+      [`签订日期：${y}年${+m}月 5台设备`, "写不全"], [`签订日期：${y}年${+m}月${+d}`, "写不全"],
+      [`签订日期：${日(120)} 交货${y}年${+m}月 5号`, "多个日期"],
+      [`预计签订日期：${日(120)}`, "标签前有别的字"], [`补充协议签订日期：${日(120)}`, "标签前有别的字"], [`签订日期：${日(120)}，重签订日期：${日(120)}`, "标签前有别的字"],
     ];
     for (const [t, 类] of 表) expect(认(t), String(t)).toBe(类);
   });
-  it("界限两侧：今天 / 建单日 / 结清日 / 业务起始日当天可以，差一天就要人看", () => {
+  it("界限两侧：今天 / 结清日 / 业务起始日当天可以，差一天就要人看；晚于建单可以补，记下晚几天", () => {
     const 宽 = { 建单: new Date(钟 + 10 * 天), 结清: [] };
     expect(认(`签订日期：${日(0)}`, 宽)).toBe(日(0));
     expect(认(`签订日期：${日(-1)}`, 宽)).toBe("晚于今天");
     expect(认(`签订日期：${日(100)}`)).toBe(日(100));
-    expect(认(`签订日期：${日(99)}`)).toBe("晚于建单");
+    const 晚 = (n: number) => { const r = 认备注(`签订日期：${日(n)}`, 界); return r.类 === "可补" ? [r.日, r.晚建单天] : r.类; };
+    expect([晚(101), 晚(100), 晚(99), 晚(90), 晚(89)]).toEqual([[日(101), 0], [日(100), 0], [日(99), 1], [日(90), 10], "晚于结清"]);
     expect(认(`签订日期：${日(90)}`, { 建单: new Date(钟) })).toBe(日(90));
     expect(认(`签订日期：${日(89)}`, { 建单: new Date(钟) })).toBe("晚于结清");
     expect(认(`签订日期：${日(3000)}`)).toBe(日(3000));
@@ -61,6 +67,7 @@ globalThis.Date = class extends 原 { constructor(...a) { if (a.length) super(..
 const { DatabaseSync } = require("node:sqlite"); const e = DatabaseSync.prototype.exec;
 DatabaseSync.prototype.exec = function (s) {
   if (s === "BEGIN IMMEDIATE" && process.env.加锁前改库) { const d = new DatabaseSync(process.env.要改的库); e.call(d, process.env.加锁前改库); d.close(); }
+  if (s === "COMMIT" && process.env.提交前抄日志) { const fs = require("node:fs"), 日 = process.env.提交前抄日志; if (fs.existsSync(日)) fs.copyFileSync(日, 日 + ".提交前"); }
   if (s === "COMMIT" && process.env.提交报错) throw new Error("假的提交失败");
   return e.call(this, s);
 };`);
@@ -72,16 +79,16 @@ DatabaseSync.prototype.exec = function (s) {
     库 = path.join(台, "crm.db"); 名单 = path.join(台, "ids.txt"); 日志 = path.join(台, "w.jsonl"); 备份 = path.join(台, "bak");
     const db = new DatabaseSync(库);
     db.exec(`
-      CREATE TABLE Project (id TEXT PRIMARY KEY, name TEXT, remark TEXT, phase TEXT, signDate INTEGER, createdAt INTEGER, updatedAt INTEGER, closedAt INTEGER, balanceSettledAt INTEGER, deletedAt INTEGER, pooledAt INTEGER, source TEXT, historyHideAt INTEGER);
-      CREATE TABLE Customer (id TEXT PRIMARY KEY, createdAt INTEGER);
-      CREATE TABLE ProjectNodeLog (id TEXT, projectId TEXT, kind TEXT, fromPhase TEXT, toPhase TEXT);
+      CREATE TABLE Project (id TEXT PRIMARY KEY, customerId TEXT DEFAULT 'c', name TEXT, remark TEXT, phase TEXT, signDate INTEGER, createdAt INTEGER, updatedAt INTEGER, closedAt INTEGER, balanceSettledAt INTEGER, deletedAt INTEGER, pooledAt INTEGER, source TEXT, historyHideAt INTEGER);
+      CREATE TABLE Customer (id TEXT PRIMARY KEY, createdAt INTEGER, customerNo TEXT);
+      CREATE TABLE ProjectNodeLog (id TEXT, projectId TEXT, kind TEXT, fromPhase TEXT, toPhase TEXT, at INTEGER);
       CREATE TABLE AuditLog (id TEXT PRIMARY KEY, at INTEGER, userId TEXT, userName TEXT, action TEXT, entity TEXT, entityId TEXT, summary TEXT, detail TEXT);`);
-    db.prepare("INSERT INTO Customer VALUES ('c', ?)").run(钟 - 3000 * 天);
+    db.prepare("INSERT INTO Customer VALUES ('c', ?, '10086')").run(钟 - 3000 * 天);
     const 插 = db.prepare("INSERT INTO Project (id, name, remark, phase, signDate, createdAt, updatedAt, deletedAt) VALUES (?,'编造客户甲',?,?,?,?,?,?)");
     const 放 = (id: string, 备注: string | null, 阶段 = "订单", 签: number | null = null, 删: number | null = null) => 插.run(id, 备注, 阶段, 签, 钟 - 100 * 天, 777, 删);
     放("p1", `签订日期：${日(120)}`); 放("p2", `编造备注乙 签订日期：${日(130)}`);
     放("p3", `签订日期：${日(140)}`, "订单", 零点(150)); // 已有值
-    放("p4", `签订日期：${日(50)}`); // 晚于建单
+    放("p4", `预计签订日期：${日(120)}`); // 标签前有别的字
     放("p5", null); 放("p6", `签订日期：${日(120)}`, "商机"); 放("p7", `签订日期：${日(120)}`, "订单", null, 5);
     db.close();
   });
@@ -102,8 +109,59 @@ DatabaseSync.prototype.exec = function (s) {
   it("空跑只数不写，名单里只有可补的，要人看的注释掉", () => {
     const r = 出名单();
     expect(r.stdout).toContain("订单阶段 5 个：可补 2，要人看 1，备注没登记 1（备注空 1、没写 0），已有值不动 1");
-    expect(readFileSync(名单, "utf8")).toBe(`p1\t${日(120)}\np2\t${日(130)}\n# 要人看\tp4\t晚于建单\n`);
+    expect(readFileSync(名单, "utf8")).toBe(`p1\t${日(120)}\t# 客户编号 10086\np2\t${日(130)}\t# 客户编号 10086\n# 要人看\tp4\t客户编号 10086\t标签前有别的字\n`);
     expect(值()).toEqual(原样);
+  });
+
+  it("晚于建单的能补，名单里标晚几天，带着标注的名单直接能写", () => {
+    改库(`UPDATE Project SET remark = '签订日期：${日(95)}' WHERE id = 'p2'`);
+    出名单();
+    expect(readFileSync(名单, "utf8")).toContain(`p2\t${日(95)}\t# 客户编号 10086\t晚于建单 5 天\n`);
+    expect(写(指纹()).status).toBe(0);
+    expect(值()).toEqual({ ...写后, p2: 零点(95) });
+  });
+
+  it("没有签订日期的另出一份，写明现在按哪天算；编号不像编号的不带出来", () => {
+    改库(`INSERT INTO Project (id, remark, phase, createdAt) VALUES ('p8', '编造备注丙', '订单', ${钟}), ('p9', NULL, '订单', ${钟});
+      INSERT INTO ProjectNodeLog VALUES ('l1', 'p8', 'node', '商机', '订单', ${钟 - 20 * 天}), ('l2', 'p8', 'node', '商机', '订单', ${钟 - 30 * 天});
+      INSERT INTO Customer VALUES ('c2', ${钟}, '编造客户乙'); UPDATE Project SET customerId = 'c2' WHERE id = 'p9'`);
+    const 缺 = `${名单}.missing`;
+    const r = 跑(["--dry-run", "--missing-out", 缺]);
+    expect(r.status, r.stdout + r.stderr).toBe(0);
+    expect(r.stdout).toContain("要负责人补 3：现在按进订单那天算 1，两样都没有 2");
+    expect(readFileSync(缺, "utf8")).toBe(`# 项目id\t客户编号\t现在按哪天算\np5\t10086\t两样都没有\np8\t10086\t进订单那天 ${日(30)}\np9\t无编号\t两样都没有\n`);
+    expect(跑(["--dry-run", "--missing-out", 缺]).status).toBe(2);
+  });
+
+  it("不进统计的（历史分析、带历史隐藏标记）不进名单；「仅记录用」推到订单的照常进统计，要进", () => {
+    改库(["'record-only', NULL", "'history-analysis', NULL", "NULL, 5"].map((v, i) => `INSERT INTO Project (id, remark, phase, createdAt, source, historyHideAt) VALUES ('x${i}', '签订日期：${日(120)}', '订单', ${钟 - 100 * 天}, ${v});`).join("\n"));
+    expect(出名单().stdout).toContain("不写 · 不进统计：2");
+    expect(readFileSync(名单, "utf8")).toMatch(/^x0\t(?![\s\S]*x[12])/m);
+  });
+
+  it("逐行日志在提交之前就已落盘", () => {
+    出名单();
+    expect(写(指纹(), { 提交前抄日志: 日志 }).status).toBe(0);
+    const 抄 = readFileSync(`${日志}.提交前`, "utf8");
+    expect(抄.match(/"操作":"fill"/g)).toHaveLength(2);
+    expect(抄).not.toContain('"committed"');
+  });
+
+  it("操作日志里有每个项目的 id 和写入日期，每 500 个一条；日志文件丢了，按脚本头上的查法凑出来照样能撤", () => {
+    const 插 = Array.from({ length: 499 }, (_, i) => `('q${i}', '签订日期：${日(110)}', '订单', ${钟 - 100 * 天}, 777)`);
+    改库(`INSERT INTO Project (id, remark, phase, createdAt, updatedAt) VALUES ${插.join(",")}`);
+    出名单();
+    expect(写(指纹()).status).toBe(0);
+    const 写入 = 查("SELECT detail FROM AuditLog ORDER BY rowid").map((r) => JSON.parse(String(r.detail)).写入 as unknown[]);
+    expect(写入.map((x) => x.length)).toEqual([500, 1]);
+    expect(写入.flat()).toContainEqual(["p1", 日(120), 零点(120)]);
+    const 头 = readFileSync(path.resolve(__dirname, "../scripts/ent-sign-date-backfill.ts"), "utf8");
+    const 句 = /SELECT json_object\('批次'[\s\S]*?'<批次>'/.exec(头)![0].replace(/\n \*/g, "\n");
+    const 批次 = String(查("SELECT DISTINCT entityId e FROM AuditLog")[0].e);
+    rmSync(日志);
+    writeFileSync(日志, 查(句.replace("<批次>", 批次)).map((r) => r.行).join("\n"));
+    expect(撤().stdout).toContain("清空 501 个，跳过 0 个");
+    expect(查("SELECT count(*) n FROM Project WHERE signDate IS NOT NULL")).toEqual([{ n: 1 }]);
   });
 
   it("写：只补空的，不动 updatedAt，有备份、一条操作日志；输出和日志没有名字、备注", () => {
@@ -160,6 +218,10 @@ DatabaseSync.prototype.exec = function (s) {
     expect(甲.status).toBe(1);
     expect(值()).toEqual({ ...原样, p2: 零点(125) });
     改库("UPDATE Project SET signDate = NULL WHERE id = 'p2'");
+    // 期间只是备注里的日期改了，也不能按旧日期写
+    expect(写(纹, { 加锁前改库: `UPDATE Project SET remark = '签订日期：${日(131)}' WHERE id = 'p2'` }).status).toBe(1);
+    expect(值()).toEqual(原样);
+    改库(`UPDATE Project SET remark = '签订日期：${日(130)}' WHERE id = 'p2'`);
     rmSync(日志);
     expect(写(纹, { 提交报错: "1" }).status).toBe(1);
     expect(值()).toEqual(原样);
