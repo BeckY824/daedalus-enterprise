@@ -231,7 +231,7 @@ describe("6 同号已有别的订单在用时，改声明不能假装成功", ()
     expect(await 以(财务, () => 改发票({ ...财务 }, a.id, 票("E1", { amount: 100, orderCount: 3, invoiceTotal: 800 })))).toMatchObject({ ok: false, error: expect.stringContaining(同号声明不能改话) });
     expect(await prisma.entProjectInvoice.findUnique({ where: { id: a.id } })).toMatchObject({ orderCount: 3, invoiceTotal: 300 });
     expect(await prisma.auditLog.count({ where: { action: "invoice-update" } })).toBe(日志前);
-    expect((await 以(财务, () => 改发票({ ...财务 }, a.id, 票("E1", { amount: 150, orderCount: 3, invoiceTotal: 300 })))).ok).toBe(true);
+    expect((await 以(财务, () => 改发票({ ...财务 }, a.id, 票("E1", { amount: 150, orderCount: 3, invoiceTotal: 300, amountReason: "金额录错了" })))).ok).toBe(true);
     expect(await 录(项目丙, "E1", { amount: 10, orderCount: 5, invoiceTotal: 900, 核对过: true })).toMatchObject({ ok: false, error: expect.stringContaining(同号声明不能改话) });
     expect(await 全部(项目丙)).toBe(0);
   });

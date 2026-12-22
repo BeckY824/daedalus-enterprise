@@ -16,6 +16,8 @@
 .pi-add { margin-top: 8px; }
 .pi-form { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; padding-top: 8px; min-width: 0; }
 .pi-form > * { min-width: 0; }
+.pi-form > .pi-reason { flex: 1 1 100%; }
+.pi-reason .csq-why { margin-top: 0; }
 .pi-form-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pi-form > .fm-foot-err { flex: 1 1 100%; margin: 0; text-align: left; }
 .pi-miss { font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
@@ -42,6 +44,7 @@
   .pi-ops .ant-btn, .pi-add, .pi-form .ant-btn, .pf-btn, .pp-btn, .pi-jump { min-height: var(--hit-touch); }
   .pi-form .ant-select, .pi-form .ant-input-number, .pi-form .ant-picker { min-height: var(--hit-touch); }
   .pi-form > * { flex: 1 1 100%; }
+  .pi-reason .csq-chip { min-height: var(--hit-touch); }
   .pf-name { min-height: var(--hit-touch); display: inline-flex; align-items: center; }
 }
 
