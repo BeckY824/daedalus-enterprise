@@ -207,7 +207,7 @@ export async function 窗内同号已推(我id: string, customerId: string, 号�
  * 活跃支：沟通记到现负责人名下（来源「重复咨询」，带渠道、联系人、原文、时间）+ 一条二选一待办 + 通知负责人。录入人就是负责人不触发。
  * 同一项目已有没选的待办：照常写这次的沟通，只是不新建待办；没有可挂的项目（projectId 空）：沟通记到客户上，不建待办，直接通知负责人
  */
-export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; todoId: string | null; followUpId: string; 挂项目?: { id: string; name: string } | null }> {
+export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触发: false } | { 触发: true; 重复: boolean; todoId: string | null; followUpId: string; 挂项目?: { id: string; name: string } | null }> {
   if (!企业版() || 参.我.id === 参.ownerId) return { 触发: false };
   const 现在 = 参.现在 ?? new Date();
   const 内容 = [`来源：重复咨询`, 参.渠道 ? `渠道：${参.渠道}` : null, 参.联系人 ? `联系人：${参.联系人}` : null, 参.原文?.trim() ? `原文：${参.原文.trim().slice(0, 2000)}` : null, `录入人：${参.我.name}`, 参.号码 ? 查重键行(参.号码) : null, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
@@ -250,15 +250,15 @@ export async function 活跃支重复咨询(参: 活跃支入参): Promise<{ 触
     await notify([参.ownerId], { kind: "重复咨询", title: "客户有一条重复咨询：请选「我自己继续跟」或「邀请项目组员协同」", body: `点这条通知，进「重复客户处理」页（也可以到客户页右上角点「重复客户处理」），有一张待办卡，选「自己继续跟」或「邀请协同」。${默认协同人 ? `90 分钟内不选，系统默认把你的${默认协同人}加为项目组员。` : ""}`, link: "/projects/attach", key: `repeat-todo:${记.todoId}` });
     await recordAudit({ user: 参.我, action: "create", entity: "EntRepeatTodo", entityId: 记.todoId, summary: "重复咨询（活跃）：沟通推到现负责人名下，待办二选一", detail: { 项目: 参.projectId } });
   } else if (记.无项目) {
-    // 收通知的人看不到那个项目：不写项目名，他点进去也看不到这条沟通，正文带上渠道和原文摘要（先打码再截，免得截断的号码认不出）；内容只在通知里，所以同一天再来问也另发一条
+    // 收通知的人看不到那个项目：不写项目名，他点进去也看不到这条沟通，正文只说谁录的、什么渠道、原文找录入人看。通知会推到飞书，不带沟通原文（同 same-number-collab.ts）；他只能从通知知道，所以同一天再来问也另发一条
     const { 看得到这些项目 } = await import("./notice-sources");
     const 看得到 = !!记.挂项目 && (await 看得到这些项目(参.ownerId, [记.挂项目.id])).has(记.挂项目.id);
-    const 摘要 = 记.挂项目 && !看得到 ? [参.渠道 ? `渠道：${通知文字打码(参.渠道)}` : null, 参.原文?.trim() ? `原文：${通知文字打码(参.原文.trim()).slice(0, 200)}` : null].filter(Boolean).join("；") : "";
+    const 说明 = 记.挂项目 && !看得到 ? [`录入人：${参.我.name}`, 参.渠道 ? `渠道：${参.渠道}` : null, "原文找录入人看"].filter(Boolean).join("；") : "";
     const 题 = !记.挂项目 ? "已记在客户沟通里（你在客户名下没有在推的项目）" : 看得到 ? `已记在项目「${通知文字打码(记.挂项目.name)}」的沟通里` : "已记在同事在推项目的沟通里";
-    await notify([参.ownerId], { kind: "重复咨询", title: `客户有一条重复咨询：${题}`, body: 摘要, link: `/customers/${参.customerId}`, key: `repeat-note:${参.customerId}:${参.我.id}:${现在.toISOString().slice(0, 10)}${摘要 ? `:${记.followUpId}` : ""}` });
+    await notify([参.ownerId], { kind: "重复咨询", title: `客户有一条重复咨询：${题}`, body: 说明, link: `/customers/${参.customerId}`, key: `repeat-note:${参.customerId}:${参.我.id}:${现在.toISOString().slice(0, 10)}${说明 ? `:${记.followUpId}` : ""}` });
     await recordAudit({ user: 参.我, action: "create", entity: "FollowUp", entityId: 记.followUpId, summary: 记.挂项目 ? "重复咨询（活跃）：没有可推的负责人，沟通挂在客户最近在跟的在推项目上" : "重复咨询（活跃）：负责人在客户名下没有在推项目，沟通记到客户上", detail: { 客户: 参.customerId, ...(记.挂项目 ? { 挂项目: 记.挂项目.id, 项目名: 记.挂项目.name, 在推项目数: 记.在推数 } : {}) } });
   }
-  return { 触发: true, todoId: 记.todoId, followUpId: 记.followUpId, ...(记.无项目 ? { 挂项目: 记.挂项目 } : {}) };
+  return { 触发: true, 重复: 记.重复, todoId: 记.todoId, followUpId: 记.followUpId, ...(记.无项目 ? { 挂项目: 记.挂项目 } : {}) };
 }
 
 /**

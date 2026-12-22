@@ -16,6 +16,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 清飞书推送令牌, 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 走重复咨询分支, 记沉睡材料, 已挂项目话 } from "@/lib/enterprise/repeat-inquiry-v1-run";
 import { 跨客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 
@@ -48,7 +49,7 @@ beforeEach(async () => {
   录入人 = await 造人("m", "小丙", "sales");
   客户 = (await prisma.customer.create({ data: { name: "编的客户甲", phone: "", salesOwnerId: 负责人.id } })).id;
 });
-afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); 清飞书推送令牌(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
 describe("重复咨询：客户名下只剩录入人自己的在推项目", () => {
   const 负责人看得到 = (id: string) => 以谁的身份(负责人.id, async () => prisma.followUp.count({ where: { AND: [{ id }, (await 跨客户跟进可见条件({ id: 负责人.id, role: "SALES" })) ?? {}] } }));
@@ -66,7 +67,7 @@ describe("重复咨询：客户名下只剩录入人自己的在推项目", () =
     expect(await 负责人看得到(f.id)).toBe(1);
   });
 
-  it("负责人看不到那个项目：照挂（E-1513 第 9 条：一个在推项目都没有的才留在客户上），通知不写项目名、只说记在同事的项目里，正文带打码后的渠道和原文", async () => {
+  it("负责人看不到那个项目：照挂（E-1513 第 9 条：一个在推项目都没有的才留在客户上），通知不写项目名、只说记在同事的项目里，正文只带录入人、渠道，原文找录入人看", async () => {
     const p = await 建项目("编的项目甲", 录入人.id);
     const r = await 走({ 渠道: "编的渠道", 原文: "又来问报价，回电 13800000001" });
     const f = await 那条();
@@ -75,16 +76,49 @@ describe("重复咨询：客户名下只剩录入人自己的在推项目", () =
     expect(`${通知.title}${通知.body}`).not.toContain("编的项目甲");
     expect(通知.title).toContain("已记在同事在推项目的沟通里");
     expect(通知.body).toContain("编的渠道");
-    expect(通知.body).toContain("又来问报价");
+    expect(通知.body).toContain("小丙");
+    expect(通知.body).toContain("原文找录入人看");
+    expect(通知.body).not.toContain("又来问报价");
     expect(通知.body).not.toContain("13800000001");
     // 录入人自己负责这个项目：回给他的话写名
     expect(r.提示).toContain("「编的项目甲」");
     const 审 = await prisma.auditLog.findFirstOrThrow({ where: { entity: "FollowUp", entityId: f.id } });
     expect(审.detail).toContain("编的项目甲");
-    // 内容只在通知里看得到：同一天隔一小时又来问，另发一条，不被同一天的键吞掉
+    // 他看不到那条沟通，只有通知能告诉他：同一天隔一小时又来问，另发一条，不被同一天的键吞掉
     await prisma.entRepeatEntry.updateMany({ data: { createdAt: new Date(Date.now() - 3600_000) } });
     await 走({ 渠道: "编的渠道", 原文: "再问一次交期" });
-    expect(await prisma.entNotice.count({ where: { userId: 负责人.id, kind: "重复咨询", body: { contains: "再问一次交期" } } })).toBe(1);
+    expect(await prisma.entNotice.count({ where: { userId: 负责人.id, kind: "重复咨询" } })).toBe(2);
+    expect(await prisma.entNotice.count({ where: { body: { contains: "再问一次交期" } } })).toBe(0);
+  });
+
+  it("原文里有人名、公司名、邮箱：站内通知和真推到飞书的正文都不带原文，也不写看不到的项目名", async () => {
+    vi.stubEnv("ENT_FEISHU_APP_ID", "cli_test");
+    vi.stubEnv("ENT_FEISHU_APP_SECRET", "test-only");
+    await setSetting(飞书推送开关键, true);
+    清飞书推送令牌();
+    await prisma.user.update({ where: { id: 负责人.id }, data: { feishuOpenId: "ou_test" } });
+    const 发出: string[] = [];
+    vi.stubGlobal("fetch", async (url: unknown, init?: { body?: unknown }) => {
+      if (String(url).includes("/im/v1/messages")) 发出.push(String(init?.body));
+      return new Response(JSON.stringify({ code: 0, tenant_access_token: "t", expire: 7200, data: { message_id: "om_test" } }), { status: 200 });
+    });
+    await 建项目("编的项目甲", 录入人.id);
+    await 走({ 渠道: "编的渠道", 原文: "我是编名张三，编造科技公司的，邮箱 bianzao@example.test，想问报价" });
+    const 通知 = await prisma.entNotice.findFirstOrThrow({ where: { userId: 负责人.id, kind: "重复咨询" } });
+    expect(发出).toHaveLength(1);
+    expect(发出[0]).toContain("原文找录入人看");
+    for (const 文 of [`${通知.title}${通知.body}`, 发出[0]]) for (const 词 of ["编名张三", "编造科技公司", "bianzao", "想问报价", "编的项目甲"]) expect(文).not.toContain(词);
+  });
+
+  it("10 分钟内重复确认：说刚刚已记过，不说没有在推的项目，也不多记一条", async () => {
+    await 建项目("编的项目甲", 录入人.id);
+    await 走();
+    const r = await 走();
+    expect(r).toMatchObject({ 走了: "活跃支", 已推: true });
+    expect(r.提示).toContain("刚刚已记过");
+    expect(r.提示).not.toContain("没有在推的项目");
+    expect(await prisma.followUp.count({ where: { customerId: 客户 } })).toBe(1);
+    expect(await prisma.entNotice.count({ where: { userId: 负责人.id, kind: "重复咨询" } })).toBe(1);
   });
 
   it("一个在推项目都没有：照旧记在客户上", async () => {
