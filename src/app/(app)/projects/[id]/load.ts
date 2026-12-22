@@ -45,7 +45,7 @@ import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
 import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
 import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
-import { 读算法包 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
+import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
@@ -342,6 +342,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     : await prisma.lead.findUnique({ where: { id: p.sourceLeadId }, select: { name: true, convertedAt: true } }).then((l) => ({ name: l?.name ?? null, convertedAt: l?.convertedAt ? dayjs(l.convertedAt).format("YYYY-MM-DD") : null }));
   const 公海 = !!p.pooledAt;
   const 企业 = 企业版();
+  const 迁出其他费用 = 企业 && (await 其他费用已迁出());
   // 领取跟服务端 领公海项目准备 同一把尺：能新建和领取 且 能领公海（渠道运营、市场管理、教练不摆、不灰）
   const 能领 = !企业 || (能新建和领取(me, org) && 能领公海(me, org));
   // 沟通记录跟着项目走（11-03 C6-2）：企业版不在公海的项目，看得到项目（负责人、组员、管理者，上面 能看项目 挡过）就看得到上面谁记的沟通，
@@ -648,7 +649,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     balanceSettled: p.balanceSettled, balanceSettledBy: 叫(p.balanceSettledById), balanceSettledAt: p.balanceSettledAt?.toISOString() ?? null,
     acceptancePassed: p.acceptancePassed, acceptancePassedBy: 叫(p.acceptancePassedById), acceptancePassedAt: p.acceptancePassedAt?.toISOString() ?? null,
     // 已开票（12-15 第三批）：企业版才有；创建人只读不下发（E-1122，和金额同类，记录里还带负责人名）；能不能勾 / 取消按 lib/project/invoiced.ts（服务端 勾已开票 再判一遍）
-    ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, (await 改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && 开票按金额开着() ? { 费用显: 费用口径of() } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F）
+    ...(企业 && !钱遮 ? { 已开票: await 已开票格of(me, org, (await 改写已开票列([p]))[0], 叫(p.invoicedById)) } : {}), ...(企业 && (开票按金额开着() || 迁出其他费用) ? { 费用显: { ...费用口径of(), 其他费用: 费用口径of().其他费用 && !迁出其他费用 } } : {}), // 费用显：居间费 / 其他费用摆不摆（金额第二刀 F；其他费用已迁成自定义字段 T-0499 也不摆）
     // 金额待核（E-658 二）：企业版才有；角标谁都看得到，切换只给系统管理员（服务端 切金额待核 再判一遍）
     ...(企业 && !钱遮 ? { 金额待核: { 待核: p.amountPending, 能切: 能切金额待核(me, org) } } : {}),
     logs: p.logs.map((l) => ({

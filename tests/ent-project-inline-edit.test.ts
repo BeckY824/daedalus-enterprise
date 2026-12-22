@@ -27,6 +27,8 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { 版本冲突 } from "@/lib/edit-version";
 import { 文字格改动, 沟通正文改动, 钱格改动 } from "@/lib/project/inline-edit";
 import { 合并附件 } from "@/lib/attachment-rules";
+import { 写能力开关 } from "@/lib/capability-store";
+import { 其他费用已迁出话 } from "@/lib/project/profile-rules";
 import { 本人改沟通过时话 } from "@/lib/enterprise/follow-perm";
 
 let 销售: string, 同事: string, 客户: string, 项目: string;
@@ -87,6 +89,20 @@ describe("编辑项目：只交一格", () => {
     expect(await 读()).toMatchObject({ contractAmount: 5000, contractCurrency: "USD" });
     expect((await 编辑项目(项目, 钱格改动("合同金额", { 数: null, 币: "USD" }))).ok).toBe(true);
     expect(await 读()).toMatchObject({ contractAmount: null, contractCurrency: null, depositAmount: 10, depositCurrency: "USD" });
+  });
+
+  it("其他费用已迁成自定义字段（有迁移标记、财务管理开着）：就地改其他费用服务端拒、库里不动；交回原值放行；没迁过的照改", async () => {
+    await prisma.project.update({ where: { id: 项目 }, data: { contractAmount: 1000, otherFee: 20 } });
+    expect((await 编辑项目(项目, 钱格改动("其他费用", { 数: 25, 币: "USD" }))).ok).toBe(true);
+    await 写能力开关("finance-mgmt", true);
+    await setSetting("feeOtherMigrated", { 批次: "编造批次", 字段Id: "feeother_x", 时刻: "2000-01-01T00:00:00.000Z" });
+    invalidateSettingsCache();
+    try {
+      expect(await 编辑项目(项目, 钱格改动("其他费用", { 数: 30, 币: "USD" }))).toEqual({ ok: false, error: 其他费用已迁出话 });
+      expect(await 读()).toMatchObject({ otherFee: 25 });
+      expect((await 编辑项目(项目, 钱格改动("其他费用", { 数: 25, 币: "USD" }))).ok).toBe(true);
+      expect((await 编辑项目(项目, 钱格改动("居间费", { 数: 5, 币: "USD" }))).ok).toBe(true);
+    } finally { await 写能力开关("finance-mgmt", undefined); invalidateSettingsCache(); }
   });
 
   it("金额：改数和币种；清掉存 0；负数报错且不动", async () => {

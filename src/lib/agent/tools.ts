@@ -6,6 +6,7 @@
  *   data：   喂回模型的结构化内容（截断过，控制上下文）
  *   records：这次读到的跟进记录（带编号），最终回答里的 [n] 引用它们
  */
+import { 刷新其他费用迁出镜像 } from "@/lib/project/fee-algo";
 import { 合同金额说明, 已开票金额说明 } from "./query-contract-note";
 import { 状态条件换值, 状态现名 } from "./status-dict-names";
 import { 新客户卡尾 } from "@/lib/ai-feedback";
@@ -1254,6 +1255,7 @@ export const TOOLS: Tool[] = [
         校验失败**不抛异常**，而是当成一次正常的工具结果返回错误说明：抛出去的话 run.ts 只会记一句「工具出错」，
         模型看不到哪儿错了；而这些错误信息全是「没有『意向高』这个取值，只能是：…」这种照着改一次就对的话。
       */
+      await 刷新其他费用迁出镜像(); // 其他费用迁成自定义字段后，项目表不再给这一列（与页面同数；同步的字段表读镜像，T-0499）
       let 规格;
       try {
         规格 = 校验规格(args, ctx.b, { 只用项目: 企业版() && ctx.b.projectMode === true });

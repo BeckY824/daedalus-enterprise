@@ -120,7 +120,7 @@ export default function FeeAlgoCard({ 数据, 能改 }: { 数据: 费用设置�
         <div className="fee-set-checks" data-testid="fee-set-checks">
           <span className="muted">减掉：</span>
           <Checkbox disabled={!能改} checked={现.居间费} onChange={(e) => 改({ 居间费: e.target.checked })}>居间费</Checkbox>
-          <Checkbox disabled={!能改} checked={现.其他费用} onChange={(e) => 改({ 其他费用: e.target.checked })}>其他费用</Checkbox>
+          {!数据.其他费用已迁出 && <Checkbox disabled={!能改} checked={现.其他费用} onChange={(e) => 改({ 其他费用: e.target.checked })}>其他费用</Checkbox>}
           {数据.字段们.filter((f) => f.enabled || 勾.has(f.id)).map((f) => (
             <Checkbox key={f.id} disabled={!能改 || !f.enabled} checked={勾.has(f.id)} onChange={(e) => 切换勾(f.id, e.target.checked)}>{f.name}{f.enabled ? "" : "（已停用，不减）"}</Checkbox>
           ))}

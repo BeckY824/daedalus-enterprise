@@ -8,12 +8,23 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 存项目费用值 } from "@/lib/project/fee-values";
+import { 存承接联系人 } from "@/lib/project/broker-contact";
 
 export async function 存费用值Action(projectId: string, 字段Id: string, 金额: number | null, 币种: string) {
   try {
     const me = await requireUser();
     const r = await 存项目费用值(me, projectId, 字段Id, 金额, 币种);
     if (r.ok) { revalidatePath("/projects"); revalidatePath(`/projects/${projectId}`); revalidatePath("/invoicing"); }
+    return r;
+  } catch (e) { return 不在了(e); }
+}
+
+/** 居间费承接联系人的存（T-0499）：谁能填、财务管理关着拦、候选范围、留痕都在 lib/project/broker-contact.ts（服务端判）；联系人 id null = 清空 */
+export async function 存承接联系人Action(projectId: string, 联系人id: string | null) {
+  try {
+    const me = await requireUser();
+    const r = await 存承接联系人(me, projectId, 联系人id);
+    if (r.ok) { revalidatePath("/projects"); revalidatePath(`/projects/${projectId}`); }
     return r;
   } catch (e) { return 不在了(e); }
 }
