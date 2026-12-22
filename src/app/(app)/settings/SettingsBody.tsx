@@ -83,6 +83,7 @@ import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /**
  * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
@@ -100,7 +101,10 @@ async function 粘贴开关现值() {
   // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
   const 接收日历授权未含 = 值.receive_calendar && !接收日历开着();
   值.receive_calendar = 接收日历开着();
-  return { 值, 直写授权未含, 接收日历授权未含 };
+  // 自动分配（付费，T-0577）同上
+  const 自动分配授权未含 = 值.auto_assign && !自动分配能用();
+  值.auto_assign = 自动分配能用();
+  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含 };
 }
 
 export default async function SettingsBody() {
@@ -347,6 +351,7 @@ export default async function SettingsBody() {
           教练范围停用们: 功能开关 ? users.filter((u) => !u.active && !org.成员.has(u.id)).map((u) => ({ id: u.id, name: u.name, 角色们: [...(org.离职角色?.get(u.id) ?? [])] })) : undefined,
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
+          自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,

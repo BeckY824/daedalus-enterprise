@@ -33,6 +33,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单 } from "./receive-self";
 import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
+import { 自动分配能用 } from "./auto-assign-on";
 export { 当前时段 }; // assign-actions 取此刻时段用（少一行 import，守文件行数基线）
 export type { 分配时段 };
 
@@ -232,7 +233,7 @@ export async function 可指定的人(org: 组织): Promise<string[]> {
  */
 export async function 估算轮到(org: 组织): Promise<Map<string, 轮到>> {
   const 出 = new Map<string, 轮到>();
-  if (!(await 规则开着("线索分配"))) return 出;
+  if (!自动分配能用() || !(await 规则开着("线索分配"))) return 出; // 没开通自动分配（付费，T-0577）：没有「轮到」这回事
   const 设 = await 读线部门();
   const 池们 = 两条线.map((l) => 自动分配池(org, null, l, 设));
   const 全部 = [...new Set(池们.flat())];

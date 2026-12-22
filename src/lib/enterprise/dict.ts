@@ -30,6 +30,7 @@ export * from "./dict-kinds";
 export * from "./assign-use";
 import { 五种分配方式, 是五值, 分配方式曾用类, 曾用名归哪项 } from "./assign-five";
 import { 改分配方式项 } from "./assign-rename";
+import { 自动分配没开通话, 自动分配能用 } from "./auto-assign-on";
 
 const 是种类 = (k: unknown): k is 字典种类 => typeof k === "string" && (字典种类们 as readonly string[]).includes(k);
 /** 默认项的固定 id：dict-<种类>-<号>，改名不变；号一般就是序号，拿掉过一项的那一类见 默认号 */
@@ -489,11 +490,12 @@ export async function 读分配谁能用(): Promise<分配谁能用配置> {
 const 线索分配没开话 = `规则「${规则.线索分配.名}」没开，不能自动分配：换一种分配方式`;
 const 自动分配关着 = async (i: 分配方式序号) => i === 1 && !(await 规则开着("线索分配"));
 
-export async function 挡分配方式(me: { id: string; role: string }, i: 分配方式序号): Promise<string | null> {
+/** 不看付费：只问「这次是不是市场分配」的地方传（指定分配的限人、定方向照旧，和自动分配买没买无关，T-0577） */
+export async function 挡分配方式(me: { id: string; role: string }, i: 分配方式序号, 不看付费?: true): Promise<string | null> {
   if (!企业版()) return null;
   const id = 默认id("assign", i);
   const [org, 配置] = await Promise.all([读组织(), 读分配谁能用()]);
-  if (能用分配方式(org, me, id, 配置)) return (await 自动分配关着(i)) ? 线索分配没开话 : null;
+  if (能用分配方式(org, me, id, 配置)) return (await 自动分配关着(i)) ? 线索分配没开话 : i === 1 && !不看付费 && !自动分配能用() ? 自动分配没开通话 : null;
   // 没设角色的哪种都用不了，直说没设角色，别报「只有……能用」让人以为换一种就行（D3-6）
   if (没设业务角色(org, me.id)) return 没业务角色不能新建话;
   return 谁能用的话(id, await 分配方式叫法(i), 配置);
@@ -507,7 +509,7 @@ export async function 我能用的分配方式(me: { id: string; role: string })
   for (const x of 项们) {
     const i = [0, 1, 2, 3, 4].find((k) => 默认id("assign", k) === x.id);
     if (!是分配方式序号(i) || !x.active) continue;
-    if (i === 1 && !分配开着) continue; // 「线索分配」开关关着不给自动分配（X-79 → P-转-03）
+    if (i === 1 && (!分配开着 || !自动分配能用())) continue; // 「线索分配」开关关着不给自动分配（X-79 → P-转-03）；没开通（付费，T-0577）也不给
     if (能用分配方式(org, me, x.id, 配置)) 出.push({ i, 名: x.name });
   }
   return 出;

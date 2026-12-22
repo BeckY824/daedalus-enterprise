@@ -65,6 +65,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   dedup_trace_card: 值(undefined, undefined, undefined), // 查重留痕卡：新功能，客户亲手开，不入包
   stop_clock: 值(undefined, undefined, undefined), // 按人停表总开关：新功能，上线由系统管理员在设置里手开（T-0701），不入包
   receive_calendar: 值(undefined, undefined, undefined), // 接收日历（付费）：新功能，上线由总控写开关，不入包
+  auto_assign: 值(undefined, undefined, undefined), // 自动分配（付费）：能力键 auto-assign 本来就在包的能力那一半里，开关这一半不重复写
   market_judge: 值(undefined, undefined, undefined), // 从打开时刻起算、市场成员多一步判定，客户亲手开
 });
 

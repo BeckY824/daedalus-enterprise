@@ -43,6 +43,7 @@ import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
 import type { 三态 } from "./tri-state";
+import { 自动分配没开通话, 自动分配能用 } from "./auto-assign-on";
 
 /**
  * 挑人时不把项目分给录入人本人（客户 E-714 第 3 条，我方建议排除，客户还没回；回了不同意就改成 false）。
@@ -144,6 +145,7 @@ export async function 判能换(参: { 我id: string; 客户: 客户参; 待分�
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
   if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
+  if (!自动分配能用()) return { ok: false, 原因: 自动分配没开通话 }; // 付费（T-0577）：不换人，照旧并到现负责人
   // 判不出线（项目没定线、负责人也没所在事业部）：换不了，出口 C 框不预告、真交时照原流程（主函数据此另通知销售管理和系统管理员）
   const 存的 = (await prisma.project.findUnique({ where: { id: 项目.id }, select: { flowLine: true } }))?.flowLine;
   if (!超时转的线(await 读组织(), await 读线部门(), 存的, 项目.ownerId)) return { ok: false, 原因: "判不出线", 判不出线: true, 项目 };
