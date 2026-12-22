@@ -81,7 +81,7 @@ export default function PerUserFormula({ 名, 式, 改, 坏, 费用们, 看不�
             {式.行.length > 1 && <Button data-set-id="project.commission.person_formula_del" type="link" size="small" aria-label={`删除${名}第 ${i + 1} 行`} onClick={() => 改({ ...式, 行: 式.行.filter((_, k) => k !== i) })}>删掉这行</Button>}
           </div>
           {/* 比例填错时框旁边已经说了，不重复一句 */}
-          {问题.行[i] && typeof 行.比例 !== "string" && <div className={碰过 ? "pu-err" : "pu-muted"} data-testid="formula-line-err">第 {i + 1} 行：{问题.行[i]}</div>}
+          {问题.行[i] && !(typeof 行.比例 === "string" && 问题.行[i]!.startsWith("比例")) && <div className={碰过 ? "pu-err" : "pu-muted"} data-testid="formula-line-err">第 {i + 1} 行：{问题.行[i]}</div>}
         </div>
       ))}
       <div className="pu-tier">

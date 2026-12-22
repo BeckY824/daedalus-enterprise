@@ -149,6 +149,50 @@ it("别人的比例一起改：这张卡的保存只交比例；从公式换走�
   expect((await 取(page, "__按人") as unknown[])[1]).toMatchObject({ u1: { 口径: "结算金额", 看到的口径: "公式" } });
 }, "__设"));
 
+it("改了口径没存、页面刷新时别人已把他配成公式：保存不带看到的口径（服务端会拒）；放弃后重新选的才带", () => 用(async (page) => {
+  await 选(page, "甲同学 结算口径", "按结算金额");
+  await 填(page, "甲同学 结算金额提成比例", "5");
+  await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" }, u2: { 底价比例: 4 } }, 按人: "存着" }]);
+  const 保存 = page.getByRole("button", { name: /^保\s*存$/ });
+  await 保存.click();
+  await page.waitForFunction(() => Reflect.get(window, "__按人"));
+  expect(await 取(page, "__按人")).toEqual([{ u1: { 口径: "结算金额", 结算金额比例: 5 } }]);
+  await page.waitForTimeout(1600); // 「已保存」放完
+  await page.getByRole("button", { name: "撤销改动" }).click();
+  await page.getByTestId("commission-formula").waitFor();
+  await 选(page, "甲同学 结算口径", "按结算金额");
+  await 填(page, "甲同学 结算金额提成比例", "6");
+  await 保存.click();
+  await page.waitForFunction(() => (Reflect.get(window, "__按人") as unknown[]).length > 1);
+  expect((await 取(page, "__按人") as unknown[])[1]).toEqual({ u1: { 口径: "结算金额", 结算金额比例: 6, 看到的口径: "公式" } });
+}, "__设"));
+
+it("选了「按公式」没存、页面刷新时别人已改了口径：存公式带的是动手时的版本和口径", () => 用(async (page) => {
+  await 选(page, "甲同学 结算口径", "按公式");
+  await 画图(page, "__设", [{ 比例: { u1: { 口径: "结算金额", 结算金额比例: 4 } }, 按人: "存着" }]);
+  const 存 = async () => { await 存键(page).click(); await page.getByRole("button", { name: "确认保存" }).click(); };
+  await 填(page, "甲同学 试算结算金额", "100000"); await 填(page, "甲同学 试算结算底价", "70000");
+  await 存();
+  await page.waitForFunction(() => Reflect.get(window, "__公式"));
+  await page.locator(".ant-modal").waitFor({ state: "hidden" });
+  await 填(page, "甲同学 第 1 行比例", "9");
+  await 存();
+  await page.waitForFunction(() => (Reflect.get(window, "__公式") as unknown[]).length > 1);
+  expect((await 取(page, "__公式") as { u1: { 看到的: unknown } }[]).map((x) => x.u1.看到的)).toEqual([{ 版本: null, 口径: "底价" }, { 版本: null, 口径: "底价" }]);
+}, "__设"));
+
+it("只改了公式：底部「保存」灰着说在哪存；比例认不出时，同一行没选项也照说", () => 用(async (page) => {
+  await 选(page, "甲同学 结算口径", "按公式");
+  const 保存 = page.getByRole("button", { name: /^保\s*存$/ });
+  expect(await 保存.isDisabled()).toBe(true);
+  await 保存.hover({ force: true });
+  await page.getByText("公式在各人那块单独保存").waitFor();
+  await 填(page, "甲同学 第 1 行比例", "abc");
+  expect(await page.getByTestId("formula-line-err").allInnerTexts()).toEqual(["第 1 行：还没选要算的项"]);
+  await 选(page, "甲同学 第 1 行 第 1 项", "结算金额");
+  expect(await page.getByTestId("formula-line-err").count(), "比例的错框旁边已经说了").toBe(0);
+}, "__设"));
+
 it("没给公式数据、不能改：没有拼的入口，不露算式", () => 用(async (page) => {
   await 画图(page, "__设", [{ 比例: { u1: { 口径: "公式" } }, 给: false, 能改: false }]);
   await page.getByText("公式只有总管理或财务看得到").waitFor();
@@ -192,6 +236,22 @@ it("提成卡：按公式、算式、各行金额；用底价才摆底价；没�
   await 画图(page, "__卡", [{}, { 用底价: undefined, 预估: null, 没数: "合同金额没填" }]);
   await page.getByText("合同金额没填").waitFor();
   expect(await page.locator(".pd-cm-k", { hasText: "结算底价" }).count()).toBe(0);
+}, "__卡"));
+
+it("提成卡按公式没固定：底价要重填、缺汇率、没填底价，各说各的，不都写「由财务确认结算后固定」", () => 用(async (page) => {
+  const 行 = (名: string) => page.locator(".pd-cm-row").filter({ has: page.locator(".pd-cm-k", { hasText: 名 }) }).innerText();
+  await 画图(page, "__卡", [{ 提示: "底价是按 USD 填的，请按 CNY 重填" }, { 预估: null }]);
+  expect(await 行("预估提成")).toContain("底价是按 USD 填的，请按 CNY 重填");
+  expect(await 行("实际提成")).toContain("重填底价后固定");
+  await 画图(page, "__卡", [{ 分档没数: { 话: "缺赢单日汇率", 后: "赢单日汇率录上、财务确认结算后固定" } }, { 预估: null }]);
+  expect(await 行("预估提成")).toContain("缺赢单日汇率");
+  expect(await 行("实际提成")).toContain("赢单日汇率录上、财务确认结算后固定");
+  await 画图(page, "__卡", [{ 项目底价: null }, { 预估: null, 没数: "结算底价没填" }]);
+  expect(await 行("实际提成")).toContain("由财务确认结算后固定；结算底价要先填");
+  await 画图(page, "__卡", [{ 项目底价: null }, { 用底价: undefined }]);
+  expect(await 行("实际提成")).not.toContain("要先填");
+  await 画图(page, "__卡", [{ 隐底价: true, 项目底价: null, 比例: null, 提示: "底价要重填", 分档没数: { 话: "底价没填", 后: "底价补上后固定" } }, { 预估: null }]);
+  expect(await page.locator(".ant-card").innerText()).not.toContain("底价");
 }, "__卡"));
 
 it("只给合计的人：就算数据里误带了算式和快照，藏底价时也不摆", () => 用(async (page) => {
