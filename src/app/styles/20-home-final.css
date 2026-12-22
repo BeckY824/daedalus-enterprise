@@ -137,6 +137,7 @@
 :root:root .ant-select.ms-one .ant-select-placeholder { position: static; width: auto; transform: none; align-self: center; line-height: 1.5; }
 :root:root .list-bar .ant-select.ms-one.cf-chip .ant-select-content { padding-inline-start: 4px; }
 :root:root .ant-select.ms-one .ant-select-content-item { min-width: 0; margin-inline: 0; }
+:root:root .ant-select.ms-one .ant-select-content-item-prefix { height: auto; }
 :root:root .ant-select.ms-one .ant-select-selection-item { background: none; font-weight: inherit; padding-inline: 0; margin-inline: 0; }
 :root:root .ant-select.ms-one .ant-select-prefix { margin-inline-start: 0; }
 :root:root .list-bar .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand-line); color: var(--brand-deep); }

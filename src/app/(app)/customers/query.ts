@@ -556,10 +556,11 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
   }
   for (const col of 等值列) if (sp[col] && (!企业版才筛.includes(col) || 企业版())) { 段.push(`c."${col}" = ?`); 值.push(sp[col]); }
   // 客户状态可多选（企业版才认）
-  const 状态们 = 企业版() ? 读多选(sp.custStatus) : [];
+  const 企 = 企业版();
+  const 状态们 = 企 ? 读多选(sp.custStatus) : [];
   if (状态们.length) { 段.push(`c."custStatus" IN (${状态们.map(() => "?").join(", ")})`); 值.push(...状态们); }
   // 客户来源（企业版才认，同 客户筛选条件）
-  const 来源 = 企业版() ? 来源筛选SQL(sp.channelId) : null;
+  const 来源 = 企 ? 来源筛选SQL(sp.channelId) : null;
   if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }
   // 「我负责的」（同 客户范围条件 的 mine）
   if (sp.scope === "mine" && 企业版()) { 段.push('c."salesOwnerId" = ?'); 值.push((await requireUser()).id); }

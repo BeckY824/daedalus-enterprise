@@ -175,9 +175,8 @@ export async function 阶段进程条件(sp: { phase?: string; node?: string; op
   const 们 = [...new Map(读多选(sp.node).map((v) => 认进程(v, 字典)).filter((x) => x !== null).map((x) => [x.进程, x])).values()];
   const 段 = 或起来(await Promise.all(们.map(async ({ 进程, 类 }): Promise<Prisma.ProjectWhereInput> =>
     类 === "后售" ? await 后售条件()
-    : 类 === "结局" ? { result: { in: 同名们(进程) } }
-    : 企业版() && 进程 === "潜客培育" ? await 潜客不含后售条件()
-    : { node: { in: 同名们(进程) }, result: null })));
+    : 类 === "节点" && 进程 === "潜客培育" && 企业版() ? await 潜客不含后售条件()
+    : 类 === "结局" ? { result: { in: 同名们(进程) } } : { node: { in: 同名们(进程) }, result: null })));
   if (段) where.push(段);
   return { 阶段, 进程: 写多选(们.map((x) => x.进程)), where };
 }
