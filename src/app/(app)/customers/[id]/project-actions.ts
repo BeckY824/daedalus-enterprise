@@ -17,6 +17,7 @@
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 判后售, 后售客户们, 显示节点名 } from "@/lib/project/after-sale";
 import { 可记沟通项目们, 能往项目记沟通, 沟通都不能记话 } from "@/lib/project/follow-needs-project";
+import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
 import { 建给自己的分配方式 } from "@/lib/project/self-assign-mode";
 import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
@@ -32,10 +33,11 @@ import { getBusiness } from "@/lib/business";
 import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建事务里, type 教练建事务状态 } from "@/lib/team-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
-import { 没设业务角色, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 只读角色, 只读话of, 只看的人, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 认跟进方式, 我能用的分配方式 } from "@/lib/enterprise/dict";
 import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
@@ -180,12 +182,10 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
 /** 写入时发现客户已经有在推项目了（一键建培育那条路）：整笔回滚，由 一键建培育项目 改用已有的那个 */
 class 已有在推项目 extends Error {}
 
-/** 一键建时超了持有上限：「超了上限，」后面那半句（负责人就是自己，没有「换一位负责人」） */
-const 一键超上限尾 = "项目没有建；先推进或放回一些";
-
 /**
  * 给已有客户建项目的唯一收口（向导 = 给客户建项目，一键 = 一键建培育项目）。不导出：浏览器只能走那两个。
- * 一键（T-0763）只有四处不同：不带首条沟通（人马上接着记）、事务里先核「现在仍没有在推项目」、自己也核持有上限、要客户负责人确认的不走一键
+ * 一键（T-0763）只有三处不同：不带首条沟通（人马上接着记）、事务里先核「现在仍没有在推项目」、一键不行话 那几种人不走一键。
+ * 持有上限同向导：自己建不拦，只拦指派给别人（M-公海-18）
  */
 async function 建给客户(输入: 给客户建项目输入, 一键 = false): Promise<结果 & { 已有?: true }> {
   try {
@@ -210,7 +210,8 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
     // 兼教练放行的这一件（同事的客户下建项目）：负责人只许本人，分配方式只许「个人自持」「暂不分配」。
     // 客户在市场手里时指定 / 自动分配会触发转客户（X-18），把同事的客户连名下项目一起转走；公海、定时、指定别人同理不给
-    if (一键 && !建了能记(me, org)) return { ok: false, error: 建了记不了话 };
+    const 不走一键 = 一键 ? await 一键不行话(me, org) : null;
+    if (不走一键) return { ok: false, error: 不走一键 };
     if (教练建) {
       const 方式 = 输入.项目.分配方式;
       const 只自己 = (方式 === undefined || 方式 === null || 方式 === 3 || 方式 === 4) && (!输入.项目.ownerId || 输入.项目.ownerId === me.id) && !输入.项目.定时分配;
@@ -324,7 +325,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     // 共享确认（1213A-H10）：自建项目、客户是别人负责的 → 项目和首条沟通先藏起来待客户负责人确认（开关关着 / 不触发 = 待.待 为 false，下面逐字照旧）
     const 待 = await 要待确认({ 我: me.id, 项目负责人: 项目.ownerId, 客户id: customerId, 分配方式: 分配?.i, 定时: !!定时, 指定给别人 });
     // 待确认的项目先藏着，记不了沟通；反复点还会申请好几次：一键不走，让人从「新建项目」申请
-    if (一键 && 待.待) return { ok: false, error: 一键要确认话 };
+    if (一键 && 待.待) return { ok: false, error: 要确认一键话 };
     const 状态开 = await 客户状态自动();
     // 算转客户的：换负责人之前钉住老签约（事务外，它用全局连接）
     if (市场转客户) await 钉住老签约();
@@ -353,7 +354,6 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
         const 另进 = 起 && 转这位 ? await 数进手的持有项目([customerId], 项目.ownerId, { 同事待分配: true }, tx) : 0;
         await 写前核上限(tx, 起, 1 + 另进, "分配", 建项目超上限尾);
       }
-      if (一键) await 写前核上限(tx, await 持有上限起点(tx, 规则, me.id), 1, "接", 一键超上限尾);
       // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）
       const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, db: tx })).node;
       if (教练建) {
@@ -456,7 +456,11 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
 /** 建在自己名下以后记不记得了沟通：市场管理这类角色在自己名下的项目上也记不了，一键建出来接不上，不建 */
 const 建了能记 = (me: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 能往项目记沟通(me, { ownerId: me.id, pooledAt: null, awaitAssignAt: null }, org, null);
 const 建了记不了话 = "你的角色建了项目也不能在上面记沟通，请联系负责人先建项目";
-const 一键要确认话 = "这位客户是别人负责的，建项目要先经客户负责人确认：请用「新建项目」建";
+/** 这个人不能走一键的那一句（按钮处和服务端拒绝同一句）；能 = null。客户负责人要不要确认看客户，另判 */
+async function 一键不行话(me: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>): Promise<string | null> {
+  if (!建了能记(me, org)) return !只看的人(org, me.id) && org?.成员.get(me.id)?.角色们.includes("marketing_mgr") ? 市场管理一键话 : 建了记不了话;
+  return (await 要判市场(me.id)) ? 要判市场一键话 : null;
+}
 
 /** 建给自己记哪种分配方式：市场成员 = 暂不分配，别人 = 个人自持；这个人用不了那种就换另一种（谁能用由 定分配方式 再判） */
 async function 一键分配方式(me: Awaited<ReturnType<typeof requireUser>>): Promise<number> {
@@ -465,28 +469,35 @@ async function 一键分配方式(me: Awaited<ReturnType<typeof requireUser>>): 
   return 能用.includes(想) ? 想 : [4, 3].find((i) => 能用.includes(i)) ?? 想;
 }
 
+/** 能 = 摆按钮；不能又说得清的带 原因 */
+export type 能一键 = { 能: true } | { 能: false; 原因?: string };
+
 /**
  * 记沟通那几处摆不摆「建一个培育项目」（T-0763）：能给这位客户新建项目、客户不在公海、名下一个在推项目都没有（同事的也算）。
- * 市场判定开着的市场成员要在向导里先判合格 / 不合格，要客户负责人确认的要走申请，这两种不摆。只管摆不摆，能不能建以 一键建培育项目 为准
+ * 市场管理、要先判合格 / 不合格的市场成员、要客户负责人确认的不摆，带回 原因（写在按钮的位置）；别的不能不说原因。只管摆不摆，能不能建以 一键建培育项目 为准
  */
-export async function 能一键建培育(customerId: string): Promise<boolean> {
+export async function 能一键建培育(customerId: string): Promise<能一键> {
+  const 不能: 能一键 = { 能: false };
   const me = await requireUser();
   try {
-    if (!企业版() || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !customerId) return false;
-    if (await 正在切换视图()) return false;
-    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return false;
+    if (!企业版() || (await getBusiness()).projectMode !== true || typeof customerId !== "string" || !customerId) return 不能;
+    if (await 正在切换视图()) return 不能;
+    if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return 不能;
     const org = await 权限组织();
-    if (!建了能记(me, org) || !能给客户建项目(me, org, (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return false;
-    if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return false;
-    if ((await 可记沟通项目们(me, customerId)).在推数 > 0 || (await 要判市场(me.id))) return false;
-    return !(await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: await 一键分配方式(me), 定时: false, 指定给别人: false })).待;
+    if (!能给客户建项目(me, org, (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不能;
+    if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return 不能;
+    if ((await 可记沟通项目们(me, customerId)).在推数 > 0) return 不能;
+    const 不行 = await 一键不行话(me, org);
+    if (不行) return 不行 === 建了记不了话 ? 不能 : { 能: false, 原因: 不行 };
+    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: await 一键分配方式(me), 定时: false, 指定给别人: false });
+    return 待.待 ? { 能: false, 原因: 要确认一键话 } : { 能: true };
   } catch {
-    return false;
+    return 不能;
   }
 }
 
-/** 项目们 = 建好（或已有）、我能记沟通的在推项目；进程 = 新项目那格显示的名字（客户成交过写后售培育，库里仍是潜客培育） */
-export type 一键建结果 = { ok: true; projectId: string; 项目们: { id: string; name: string }[]; 进程: string; 已有?: true } | { ok: false; error: string };
+/** 项目们 = 建好（或已有）、我能记沟通的在推项目；进程 = 新项目那格显示的名字（客户成交过写后售培育，库里仍是潜客培育）；提示 = 限时那句「请在 X 前记录一条有效沟通」（和向导同一处算，E-577） */
+export type 一键建结果 = { ok: true; projectId: string; 项目们: { id: string; name: string }[]; 进程: string; 提示?: string; 已有?: true } | { ok: false; error: string };
 
 /**
  * 一键建普通培育项目（T-0763，Even E-1511 / E-1512）：客户名下没有在推项目、记不了沟通时，人点一下建一个，接着记。
@@ -509,8 +520,10 @@ export async function 一键建培育项目(customerId: string): Promise<一键�
     const 用 = r.ok ? 们.find((p) => p.id === r.projectId) : 们[0];
     if (!用) return { ok: false, error: r.ok ? "项目已建好，刷新后再记沟通" : 沟通都不能记话 };
     const p = await prisma.project.findUnique({ where: { id: 用.id }, select: { phase: true, node: true, result: true, createdAt: true } });
+    // 向导的提示还会带「暂不分配」之类说明，这里只要限时那句
+    const 限时 = r.ok ? (r.提示 ?? "").split("；").filter(只是限时句).join("；") : "";
     const 后售 = !!p && 判后售(p, (await 后售客户们([customerId])).get(customerId));
-    return { ok: true, projectId: 用.id, 项目们: 们.map((x) => ({ id: x.id, name: x.name })), 进程: 显示节点名(p?.node ?? 第一个节点.node, 后售), ...(r.ok ? {} : { 已有: true as const }) };
+    return { ok: true, projectId: 用.id, 项目们: 们.map((x) => ({ id: x.id, name: x.name })), 进程: 显示节点名(p?.node ?? 第一个节点.node, 后售), ...(限时 ? { 提示: 限时 } : {}), ...(r.ok ? {} : { 已有: true as const }) };
   } catch (e) {
     return 不在了(e);
   }

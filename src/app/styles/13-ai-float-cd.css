@@ -138,6 +138,7 @@
 /* 没有能记的在推项目时记沟通（P-界面-35）：弹框里写明这条记为客户沟通 */
 .fu-np-note { color: var(--brand-deep); }
 .fu-np { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; }
+.fu-np:empty { display: none; }
 .fu-np-note { overflow-wrap: anywhere; }
 .fu-np-ask { color: var(--text-muted); font-size: var(--fs-note); }
 /* 客户转让一个框（dt.transfer）：选人、一起转、原因三行 */

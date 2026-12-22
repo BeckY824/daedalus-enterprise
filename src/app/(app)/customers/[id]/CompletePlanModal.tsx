@@ -160,6 +160,8 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const [项目, set项目] = useState<string | null>(null);
   /** 点「建一个培育项目」建好的（T-0763）：框里换成照常记一笔 */
   const [刚建, set刚建] = useState<建好的培育 | null>(null);
+  /** 已经存上了、在等对勾放完：「跳过」不能再点（不然又完成一次） */
+  const [已存, set已存] = useState(false);
   useEffect(() => {
     let 作废 = false;
     沟通可选项目(plan.customerId, plan.id).then(
@@ -177,6 +179,10 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   }, [plan.customerId, plan.id]);
   /** 没有能挂的在推项目、也没有能记售后回访的交付结清项目：只标完成，不另记沟通 */
   const 只完成 = Array.isArray(项目们) && 项目们.length === 0 && 售后们.length === 0;
+  /** 成交过、没有在推项目（T-0763）：售后下拉下面也能一键建；这条计划就是排的售后回访时不摆 */
+  const 可一键 = Array.isArray(项目们) && 项目们.length === 0 && 售后们.length > 0 && !计划售后 && !已存;
+  /** 建好就换成新项目（之前在下拉里选过售后的不算） */
+  const 建好了 = (r: 建好的培育) => { set刚建(r); set项目们(r.项目们); set项目(null); };
   /** 一个在推项目自动挂（下次回访计划除外：默认选它排的那个交付结清项目）；交付结清的从不自动挂 */
   const 自动挂 = !计划售后 && 项目们 && 项目们.length === 1 ? 项目们[0].id : null;
   const 挂的项目 = 自动挂 ?? 项目;
@@ -214,8 +220,6 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
     存好后.current = null;
     f?.();
   }
-  /** 已经存上了、在等对勾放完：「跳过」不能再点（不然又完成一次） */
-  const [已存, set已存] = useState(false);
 
   /**
    * 保存并完成（原型 g.save）：转圈 → 对勾都在键里；没成原因浮在键上方，框留着可以再点。不弹顶部提示
@@ -310,7 +314,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
           {只完成 ? (
             <div role="note" className="done-plan-note fu-np">
               <span>这位客户还没有在推的项目：只把计划标为完成，不另记沟通</span>
-              {!已存 && <QuickNurture customerId={plan.customerId} on建好={(r) => { set刚建(r); set项目们(r.项目们); }} />}
+              {!已存 && <QuickNurture customerId={plan.customerId} on建好={建好了} />}
             </div>
           ) : <>
           {刚建 && <div role="note" className="done-plan-note">{建好话(刚建)}</div>}
@@ -322,6 +326,7 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
                 <div className="done-plan-v">
                   <Select aria-label="关联项目" className="done-plan-pick" placeholder="选择关联项目" status={格错("项目") ? "error" : undefined} value={项目 ?? undefined} onChange={(v: string) => set项目(v)} options={项目选项} />
                   {错行("项目")}
+                  {可一键 && <div className="fu-np"><QuickNurture customerId={plan.customerId} on建好={建好了} /></div>}
                   {选的售后 && <div className="done-plan-as"><AfterSaleLockTag /></div>}
                 </div>
               ) : (

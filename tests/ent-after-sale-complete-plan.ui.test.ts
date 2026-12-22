@@ -25,7 +25,7 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import CompletePlanModal from '@/app/(app)/customers/[id]/CompletePlanModal';import {QuickNurtureProvider} from '@/components/QuickNurture';
-    const 一键={能建:async()=>true,建:async()=>({ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'潜客培育'})};
+    const 一键={能建:async()=>window.__能??{能:true},建:async()=>({ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'潜客培育',提示:'请在 今天 10:30 前记录一条有效沟通'})};
     window.__render=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
       <QuickNurtureProvider value={一键}><CompletePlanModal plan={{id:'pl1',subject:'售后回访 · 已交付一号',method:'电话沟通',customerId:'c1'}} onClose={()=>{}} onDone={(r)=>{window.__完=r}}/></QuickNurtureProvider>
     </BusinessProvider></App></ConfigProvider>);
@@ -108,8 +108,32 @@ it("没有在推项目（T-0763）：点「建一个培育项目」建好，框�
   try {
     await page.getByRole("button", { name: "完成计划" }).waitFor();
     await page.getByRole("button", { name: "建一个培育项目" }).click();
-    await expect.poll(() => page.getByRole("note").allInnerTexts()).toContain("已建好培育项目（潜客培育），接着写完保存就行");
+    await expect.poll(() => page.getByRole("note").allInnerTexts()).toContain("已建好培育项目（潜客培育），接着写完保存就行；请在 今天 10:30 前记录一条有效沟通");
     expect((await 存(page)).projectId).toBe("n1");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("成交过、没有在推项目（T-0763）：下拉下面也能一键建；先选了售后的，建好换成新项目、不带售后回访", async () => {
+  const { page, errors } = await 开({ ok: true, 项目们: [], 能建项目: true, 售后 });
+  try {
+    await page.locator(".done-plan-pick").click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await page.locator('[data-fk="项目"]').getByRole("button", { name: "建一个培育项目" }).click();
+    await expect.poll(() => page.locator(".done-plan-proj").allInnerTexts()).toEqual(["新培育"]);
+    const x = await 存(page);
+    expect(x.projectId).toBe("n1");
+    expect(x.售后回访).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("有在推项目、或这条计划就是排的售后回访（T-0763）：不摆「建一个培育项目」", async () => {
+  for (const 可选 of [{ ok: true, 项目们: 在推, 能建项目: true, 售后, 计划售后项目: "d1" }, { ok: true, 项目们: [], 能建项目: true, 售后, 计划售后项目: "d1" }]) {
+    const { page } = await 开(可选);
+    try {
+      await page.getByTestId("after-sale-lock").waitFor();
+      expect(await page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+    } finally { await page.close(); }
+  }
 });

@@ -36,28 +36,28 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';import {QuickNurtureProvider} from '@/components/QuickNurture';
-    const 一键={能建:async()=>window.__能一键!==false,建:async(c)=>{window.__一键=[...(window.__一键||[]),c];await new Promise(r=>setTimeout(r,80));return window.__一键回??{ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'后售培育'}}};
+    const 一键={能建:async()=>window.__不能一键?{能:false,原因:window.__不能一键}:{能:true},建:async(c)=>{window.__一键=[...(window.__一键||[]),c];await new Promise(r=>setTimeout(r,80));return window.__一键回??{ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'后售培育',提示:'请在 今天 10:30 前记录一条有效沟通'}}};
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
-    window.__render=({项目,编辑,新建,售后,关,一键开})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
+    window.__render=({项目,编辑,新建,售后,关,一键开,只记售后})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
       <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
         projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
-        售后项目={售后?[{id:'d1',name:'已交付一号'}]:null}
+        只记售后={只记售后} 售后项目={售后?[{id:'d1',name:'已交付一号'}]:null}
         新建项目={新建==='能'?()=>{window.__建=(window.__建||0)+1}:新建==='不能'?null:undefined}/>
     </QuickNurtureProvider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean };
+type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string };
 async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
+  await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); Reflect.set(window, "__不能一键", x.不能一键); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
 }
@@ -595,7 +595,7 @@ it.each([390, 1280])("%ipx：没有在推项目点「建一个培育项目」（
     expect(await 项.getByRole("button", { name: "新建项目" }).count()).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await 钮.evaluate((b: HTMLElement) => { b.click(); b.click(); });
-    await expect.poll(() => 项.innerText()).toContain("已建好培育项目（后售培育）");
+    await expect.poll(() => 项.innerText()).toContain("已建好培育项目（后售培育），接着写完保存就行；请在 今天 10:30 前记录一条有效沟通");
     expect(await page.evaluate(() => Reflect.get(window, "__一键"))).toEqual(["c1"]);
     expect(await 项.locator(".ant-select-content").innerText()).toContain("新培育");
     expect(await page.locator("#content").inputValue()).toBe("聊了报价");
@@ -620,4 +620,41 @@ it("一键没建成：原因写在按钮旁，内容还在；不能新建项目�
     expect(await 不能.page.getByText("请联系负责人先建项目").count()).toBe(1);
     expect(await 不能.page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
   } finally { await 不能.page.close(); }
+});
+
+it("成交过、没有在推项目（T-0763）：下拉下面也能一键建；先选了售后的，建好自动换成新项目、不带售后回访", async () => {
+  const { page, errors } = await open({ 项目: "空", 售后: true, 新建: "能", 一键开: true });
+  try {
+    const 项 = 格(page, "关联项目");
+    await 项.locator(".ant-select").click();
+    await page.locator(".ant-select-item-option").filter({ hasText: "已交付一号" }).click();
+    await expect.poll(() => 项.locator(".ant-select-content").innerText()).toContain("已交付一号");
+    await 项.getByRole("button", { name: "建一个培育项目" }).click();
+    await expect.poll(() => 项.locator(".ant-select-content").innerText()).toContain("新培育");
+    expect(await 项.innerText()).toContain("已建好培育项目（后售培育）");
+    const x = await 存(page);
+    expect(x.projectId).toBe("n1");
+    expect(x.售后回访).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("下拉下面不摆「建一个培育项目」的（T-0763）：有在推项目、记售后回访、不能新建项目", async () => {
+  for (const p of [{ 项目: "有", 售后: true, 新建: "能" }, { 项目: "空", 售后: true, 新建: "能", 只记售后: true }, { 项目: "空", 售后: true, 新建: "不能" }] as 参数[]) {
+    const { page } = await open({ ...p, 一键开: true });
+    try {
+      await 格(page, "关联项目").locator(".ant-select").waitFor();
+      expect(await page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+    } finally { await page.close(); }
+  }
+});
+
+it("不能一键建但说得清原因的（T-0763）：两处都不摆按钮，写那一句", async () => {
+  for (const 售后 of [false, true]) {
+    const { page } = await open({ 项目: "空", 售后, 新建: "能", 一键开: true, 不能一键: "要先判定，请用「新建项目」" });
+    try {
+      await 格(page, "关联项目").getByText("要先判定，请用「新建项目」").waitFor();
+      expect(await page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+    } finally { await page.close(); }
+  }
 });
