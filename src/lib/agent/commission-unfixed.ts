@@ -8,11 +8,11 @@ import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里负责人的口径, 读项目提成 } from "../project/commission-db";
 import { 没固定的原因 } from "../project/settle-write";
-import { 公式导入补的话, 没固定原因 } from "../project/settle-words";
+import { 公式导入补的话, 公式补上就固定话, 没固定原因 } from "../project/settle-words";
 import { 每人选口径开着 } from "../project/settle-pick-switch";
 import { 视图外部拒 } from "../enterprise/view-as";
 import { 结算开着 } from "../project/settle-switch";
-import { 结算状态值 } from "../project/order-amount";
+import { 结算状态值, 订单金额列of } from "../project/order-amount";
 
 /** 说明里最多列几个项目（按原因的计数是全的） */
 const 最多列 = 20;
@@ -74,8 +74,8 @@ function 问到的项目(where: Record<string, unknown>): Prisma.ProjectWhereInp
 /** 提成卡上「缺什么」「怎么才固定」两句并成一句；说会自动固定的，补一句导入补的不会 */
 function 公式没算出来话(缺: string | undefined, 后: string | undefined): string {
   if (!缺 || !后) return 缺 ?? 后 ?? 没固定原因.说不准;
-  if (/自动固定/.test(缺)) return 缺;
-  return `${缺}；${后}${/自动固定/.test(后) ? `（${公式导入补的话}）` : ""}`;
+  if (/自动固定/.test(缺) && 后 === 公式补上就固定话) return 缺;
+  return `${缺.replace(/，[^，]*自动固定提成$/, "")}；${后}${/自动固定/.test(后) ? `（${公式导入补的话}）` : ""}`;
 }
 
 export type 没算出来说明 = { 说明: string; 按原因: Record<string, number>; 项目: { 项目: string; 原因: string }[]; 没列出?: number };
@@ -95,7 +95,7 @@ export async function 没算出来的提成(userId: string, 看得到提成: str
   ];
   const 口 = await 开AI口(userId);
   const 们 = (await 分段查(看得到提成, (段) => prisma.project.findMany({ where: 口.项目({ AND: [{ id: { in: 段 } }, ...范围] }),
-    select: { id: true, name: true, phase: true, result: true, ownerId: true, pooledAt: true, currency: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, amount: true, contractAmount: true, contractCurrency: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, entCommission: { select: { basePrice: true, fixedMode: true } } },
+    select: { id: true, name: true, result: true, ownerId: true, pooledAt: true, settleCurrency: true, settleStatus: true, settleAmount: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, updatedAt: true, ...订单金额列of(结算开着()), members: { where: { inviteStatus: "JOINED" }, select: { userId: true } }, entCommission: { select: { basePrice: true, fixedMode: true } } },
   }))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   if (!们.length) return null;
   const 开 = 结算开着();

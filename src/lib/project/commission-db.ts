@@ -30,7 +30,7 @@ import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
 import { 订单底价谁填话, 本人填过底价话, 不用底价话, 公式不能写底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 没固定原因, 分档坏话, 分档坏后话 } from "./settle-words";
 import { 补固定名下, type 补固定条 } from "./commission-autofix";
-import { 格of, 读对象, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改 } from "./commission-formula-calc";
+import { 格of, 读对象, 费用没填话, 公式没固定话, 底价视同, 按公式算, 读公式卡数, 读按人公式, 读某人公式, type 公式项目改 } from "./commission-formula-calc";
 import { 公式引用, 看到的版本of, type 存的公式 } from "./commission-formula";
 import { 取档汇率, 固定行算式, 固定行算式合计, 清固定列, 写回按人设置 } from "./commission-tiers-db";
 import {
@@ -482,8 +482,8 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
 export type 固定假设 = { settleAmount: number | null; settleCurrency: string | null; basePrice: number | null; basePriceCurrency: string | null; 会取汇率?: string | null; 项目改?: 公式项目改 };
 type 固定列 = { fixedAt: Date; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string; fixedPremiumTiers: string | null; fixedTierFxRate: number | null; fixedFormula?: string };
 
-/** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断。试公式 = 保存前试算：当负责人已经按这条公式提成 */
-export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式): Promise<{ 数据: 固定列 } | { 因: string }> {
+/** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断。试公式 = 保存前试算：当负责人已经按这条公式提成。人核过 = 财务确认结算、保存公式：公式用到的费用空着按 0；别的都是系统自己补，没人核对，空着就先不固定（T-0699） */
+export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设, 试公式?: 存的公式, 人核过 = !!试公式): Promise<{ 数据: 固定列 } | { 因: string }> {
   const 有 = await tx.entCommission.findUnique({ where: { projectId } });
   if (有?.fixedAt) return { 因: 没固定原因.已固定 };
   const c = 设 ? 设 : 有;
@@ -514,7 +514,7 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   if (口.口径 === "公式") {
     // 自定义公式（T-0699）：算不出就不固定、说原因，绝不落进下面两段算法；固定时把当时各项的值、比例、上下限、汇率存成快照
     const 算 = await 按公式算(tx, 口.公式 ?? null, { id: projectId, phase: "订单", 成交, 底价行: c, 会取汇率: 设?.会取汇率, 改: 设?.项目改 });
-    if (!算.ok) return { 因: 公式没固定话(算) };
+    if (!算.ok) return { 因: 公式没固定话(算) }; if (算.缺费 && !人核过) return { 因: 费用没填话(算.缺费) };
     return { 数据: { fixedAt, fixedDeal: 成交.数, fixedBase: 公式引用(算.快照).用底价 ? 有效底价(c?.basePrice) : null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.快照.合计, fixedMode: "公式", fixedRateAmount: null, fixedCurrency: 成交.币种, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: JSON.stringify(算.快照) } };
   }
   const 底价 = 有效底价(c?.basePrice); if (!c || 底价 == null) return { 因: 没固定原因.没底价 }; // 底价口径：这时才要底价（每人选开着、没底价的在这里退出）
@@ -529,8 +529,8 @@ export async function 算固定(tx: Prisma.TransactionClient, projectId: string,
   return { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计, fixedPremiumTiers: 比例.溢价分档 ? JSON.stringify(比例.溢价分档) : null, fixedTierFxRate: 算.档汇率 ?? null } };
 }
 /** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
-export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date): Promise<boolean> {
-  const r = await 算固定(tx, projectId, 此刻);
+export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 人核过 = false): Promise<boolean> {
+  const r = await 算固定(tx, projectId, 此刻, undefined, undefined, 人核过);
   if ("数据" in r) await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...r.数据 }, update: r.数据 });
   return "数据" in r;
 }

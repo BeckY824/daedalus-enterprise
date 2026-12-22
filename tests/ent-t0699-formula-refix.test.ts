@@ -25,7 +25,11 @@ import { 存项目费用值 } from "@/lib/project/fee-values";
 import { 停启费用字段 } from "@/lib/project/fee-fields-admin";
 import { 改可开票金额 } from "@/lib/project/invoice-adjust";
 import { 改项目 } from "@/lib/project/db";
-import { 带钩写 } from "@/lib/check-then-write";
+import { 带钩写, 查完再写 } from "@/lib/check-then-write";
+import { 看全部 } from "@/lib/team-scope";
+import { 读操作日志 } from "@/lib/enterprise/log-read";
+import { 读项目提成, 存项目底价 } from "@/lib/project/commission-db";
+import { 公式补齐补固定 } from "@/lib/project/commission-formula-autofix";
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import type { 公式, 公式项id } from "@/lib/project/commission-formula";
 
@@ -195,5 +199,89 @@ describe("不该动的一分不动", () => {
     const r = await Promise.all([以谁的身份(甲.id, () => 改项目(甲, pid, { contractAmount: 90000, contractCurrency: "CNY" })), 以谁的身份(财务.id, () => 改可开票金额(财务, pid, 1, "编造原因", 时(5)))]);
     expect(r.map((x) => x.ok)).toEqual([true, true]);
     expect([await 固定数(), (await 补痕()).length]).toEqual([9000, 1]);
+  });
+});
+
+describe("自动补固定没人核对：公式用到的费用还空着就先不固定（财务确认那一刻照旧按 0）", () => {
+  const 卡 = async (u: 人) => { const p = await 项(); return 以(u, async () => 读项目提成(u, p, [乙.id], await 权限组织(), () => "", prisma)); };
+  const 补合同 = () => 以(甲, () => 改项目(甲, pid, { contractAmount: 100000, contractCurrency: "CNY" }));
+  const 填居间 = (n: number) => 以(甲, () => 改项目(甲, pid, { brokerFee: n }));
+  const 都空 = () => 改项({ contractAmount: null, brokerFee: null, otherFee: 0 });
+  it.each([["可开票金额里减的居间费", ["可开票金额"]], ["公式直接减的居间费", ["合同金额", "-居间费"]]])("%s：先合同后费用、先费用后合同，都是费用填了才固定；填 0 算填了", async (_名, 们) => {
+    await 选公式(式([[10, ...们]]));
+    for (const [先, 后, 应] of [[补合同, () => 填居间(5000), 9500], [() => 填居间(5000), 补合同, 9500], [补合同, () => 填居间(0), 10000]] as const) {
+      await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null, fixedFormula: null } });
+      await 都空(); await 改项({ settleStatus: "待确认", settleConfirmedAt: null });
+      await 卡住();
+      expect(await 先()).toMatchObject({ ok: true });
+      expect(await 固定数(), "只补了一格").toBeNull();
+      if (先 === 补合同) expect((await 卡(管))?.公式).toMatchObject({ 预估: { 合计: 10000 }, 后: "居间费没填，填上才自动固定提成，没有就填 0" });
+      expect(await 后()).toMatchObject({ ok: true });
+      expect(await 固定数()).toBe(应);
+    }
+  });
+  it("公式没用到的费用空着不挡；自定义费用空着挡，看不到那一项的人不点名", async () => {
+    await 都空(); await 选公式(式([[10, "合同金额"]]));
+    await 卡住(); await 补合同();
+    expect(await 固定数(), "没用到居间费").toBe(10000);
+
+    await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null, fixedFormula: null } });
+    await 都空(); await 改项({ settleStatus: "待确认", settleConfirmedAt: null });
+    await 选公式(式([[10, "合同金额", `-费用:${密费}`]]), {}, 2);
+    await 卡住(); await 补合同();
+    expect(await 固定数()).toBeNull();
+    expect((await 卡(管))?.公式?.后).toContain("编造密费没填");
+    expect(JSON.stringify(await 卡(甲))).not.toContain("编造密费");
+    expect((await 卡(甲))?.公式?.后).toContain("有费用项没填");
+    expect(await 以(管, () => 存项目费用值(管, pid, 密费, 0, "CNY", 时(5)))).toMatchObject({ ok: true, 变了: true });
+    expect(await 固定数()).toBe(10000);
+  });
+  it("可开票金额还减「其他费用」时，它空着也挡，填上就固定；手改过可开票金额的不看这几项", async () => {
+    await 都空(); await 改项({ brokerFee: 5000, otherFee: null }); await 选公式(式([[10, "可开票金额"]]));
+    await 卡住(); await 补合同();
+    expect([await 固定数(), (await 卡(管))?.公式?.后]).toEqual([null, "其他费用没填，填上才自动固定提成，没有就填 0"]);
+    expect(await 以(甲, () => 改项目(甲, pid, { otherFee: 1000 }))).toMatchObject({ ok: true });
+    expect(await 固定数()).toBe(9400);
+
+    await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null, fixedFormula: null } });
+    await 改项({ contractAmount: null, brokerFee: null, otherFee: null });
+    expect(await 以(财务, () => 改可开票金额(财务, pid, 50000, "编造原因", 时(6)))).toMatchObject({ ok: true });
+    expect(await 固定数()).toBe(5000);
+  });
+  it("确认后才补底价：费用空着一样先不固定；财务直接确认时费用空着照旧按 0 固定", async () => {
+    await 改项({ brokerFee: null }); await prisma.entCommission.updateMany({ data: { basePrice: null } });
+    await 选公式(底加溢()); await 卡住();
+    expect(await 以(甲, () => 存项目底价(甲, pid, 70000, 时(4)))).toMatchObject({ ok: true, 固定了: false });
+    expect(await 固定数()).toBeNull();
+    await 填居间(5000);
+    expect(await 固定数()).toBe(8900);
+
+    await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null, fixedFormula: null } });
+    await 改项({ brokerFee: null, settleStatus: "待确认", settleConfirmedAt: null });
+    expect(await 确认(9)).toMatchObject({ ok: true, 固定了提成: true });
+    expect(await 固定数()).toBe(10400);
+  });
+});
+
+describe("操作日志：看不到这单提成的人，不显示提成金额", () => {
+  it("组员改费用触发补固定：组员的上级看不到金额，负责人的上级、财务照看；别的带提成金额的日志一样", async () => {
+    const 乙管 = await 造人("mgr2", "测试乙管", "SALES", "sales_mgr");
+    await prisma.entMember.update({ where: { userId: 乙.id }, data: { managerId: 乙管.id } });
+    忘掉企业版范围();
+    await 改项({ contractAmount: null }); await 选公式(式([[10, "合同金额"]])); await 卡住();
+    expect(await 以(乙, async () => 看全部(() => 查完再写(async (tx) => { await tx.project.update({ where: { id: pid }, data: { contractAmount: 91230 } }); return 公式补齐补固定(tx, 乙, pid, "改费用", 时(5)); })))).toHaveLength(1);
+    const 另记 = (action: string, entity: string, summary: string, detail: unknown) => prisma.auditLog.create({ data: { userId: 乙.id, userName: 乙.name, action, entity, entityId: pid, at: 时(6), summary, detail: JSON.stringify(detail) } });
+    await 另记("clear-commission", "Project", "清掉 1 条已固定提成，合计 9,123 CNY：项目「编造订单一」从「订单」改到「商机」", { 清掉金额合计: 9123 });
+    await 另记("update", "EntCommission", "项目「编造订单一」更正实际提成：9,123 → 9,123，原因：编造", { 实际提成: { 前: 9123, 后: 9123 } });
+    const 看 = async (u: 人) => (await 以(u, () => 读操作日志({ 全部: false, 人们: [乙.id, u.id] }, u))).filter((r) => r.userId === 乙.id);
+    for (const 开 of [undefined, true]) {
+      await 写能力开关("settle-base-off", 开);
+      const 他 = await 看(乙管);
+      expect(他).toHaveLength(3);
+      expect(JSON.stringify(他)).not.toMatch(/9,?123(?!\d)|91,?230/);
+      expect(他.map((r) => r.summary).join()).toContain("项目「编造订单一」按公式的提成已固定：已隐藏");
+      const 原 = await prisma.auditLog.findMany({ where: { userId: 乙.id } });
+      for (const u of [销管, 甲, 财务]) expect((await 以(u, async () => 遮日志底价(u, await 权限组织(), 原))).map((r) => r.summary).join(), u.name).toMatch(/已固定：9123 CNY/);
+    }
   });
 });

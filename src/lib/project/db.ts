@@ -933,7 +933,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     }
     // 换了人：企业版下一步（时间 + 文字）跟着项目走、不清（11-03 A2-3）；超时回收照样从接手那天重新算（转让留痕），
     // 下一步时间不影响回收日（11-18 起只提醒、不收回）。不是企业版照旧清掉
-    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !企业版() ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee")) await 公式补齐补固定(tx, me, p.id, "改项目金额"); // T-0699
+    await tx.project.update({ where: { id: p.id }, data: { ...新, ...(日变了 ? { expectedDealAt: 日 } : {}), ...(回复改了.length && 回复?.ok ? 回复.值 : {}), ...(换人 && !企业版() ? { nextStepAt: null, nextStepText: null } : {}), ...(换人 && p.pooledAt ? { pooledAt: null } : {}), ...(换人 ? 换负责人(新.ownerId) : {}) } }); if (变了.some((k) => k === "contractAmount" || k === "contractCurrency" || k === "brokerFee" || k === "otherFee")) await 公式补齐补固定(tx, me, p.id, "改项目金额"); // T-0699
     // 公海里的项目 ownerId 是空的（企业版进公海清负责人）：从谁 记留痕里的历史负责人
     if (换人) {
       const 原 = p.pooledAt ? (await 历史负责人(tx, p.id)) ?? (p.ownerId || null) : p.ownerId;

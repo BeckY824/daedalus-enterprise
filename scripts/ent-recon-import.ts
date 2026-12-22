@@ -22,6 +22,7 @@ import { 接上能力授权 } from "@/lib/capability-license";
 import { 载入能力开关 } from "@/lib/capability-store";
 import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 比对核对表, 没取到汇率不固定话, 计划摘要, 读核对表 } from "@/lib/project/recon-import";
+import { 带确认拒话 } from "@/lib/project/recon-formula-note";
 import { 开核对批次, 写核对批次, 撤核对批次, type 没成 } from "@/lib/project/recon-batch";
 import { 改成, 页名 } from "@/lib/project/recon-sheet";
 
@@ -90,7 +91,8 @@ async function main() {
   if (!批次) {
     const 表 = 读核对表(new Uint8Array(readFileSync(位[0])));
     if (!表.ok) return 不成(`整张不收：${表.error}`);
-    const 带确认 = 参.has("--with-confirm");
+    const 带确认 = 参.has("--with-confirm"), 拒 = 带确认 ? 带确认拒话() : null;
+    if (拒) return 不成(拒);
     const 预 = await 我(() => 比对核对表(me, 表, new Date(), { 带确认 }));
     if (!预.ok) return 不成(`整张不收：${预.error}`);
     for (const 行 of 计划摘要(预)) console.log(行);

@@ -409,7 +409,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     if (!改.count) return { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false };
     await 锁结算汇率(tx, p.id, p.settleCurrency, me.id, 现在); // 同事务锁住结算币种那行汇率（两个开关都开才锁）
     // 固定时刻 = 确认时刻（同一个 现在）：撤销时靠「固定时刻 >= 确认时刻」认出是这次确认固定的
-    const 固定了 = await 固定实际提成(tx, p.id, 现在);
+    const 固定了 = await 固定实际提成(tx, p.id, 现在, true);
     const 原因 = 固定了 ? undefined : await 没固定的原因(tx, p);
     await tx.auditLog.create({
       data: {

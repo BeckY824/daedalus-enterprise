@@ -17,6 +17,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 本人填过底价话 } from "./settle-words";
 import { 财务能写底价, 算固定 } from "./commission-db";
+import { 补齐不固定提示 } from "./recon-formula-note";
 import type { 公式项目改 } from "./commission-formula-calc";
 import { 赢单日 } from "./order-fx-db";
 import { 规整合同 } from "./contracts";
@@ -316,12 +317,13 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
       settleAmount: (有("结算金额")?.新 as number | undefined) ?? p.settleAmount, settleCurrency: 币,
       basePrice: (底格?.新 as number | undefined) ?? 底?.basePrice ?? null, basePriceCurrency: 底格 ? 币 : 底?.basePriceCurrency ?? null,
       会取汇率: 待取.get(p.id) ?? null, 项目改: 公式项目改of(r, 有),
-    }));
+    }, undefined, !!有("结算确认状态")));
     if ("数据" in f) { 会固定.push(p.id); if (待取.has(p.id)) 取到汇率后会固定.push(p.id); }
     else 不固定[f.因] = (不固定[f.因] ?? 0) + 1;
   }
 
   const 写格 = 格们.filter((g) => g.结果 === "要写");
+  提示.push(...await 补齐不固定提示(写格, 单们, (id) => !!底价行.get(id)?.fixedAt || (!!选项.带确认 && 会固定.includes(id))));
   for (const k of Object.keys(作废原因)) if (!写格.some((g) => g.字段 === "状态" && `${g.页}:${g.行编号}` === k)) delete 作废原因[k];
   const 用掉 = new Set(写格.filter((g) => g.字段 === "状态").map((g) => `${g.页}:${g.行号}`));
   const 计数 = { 要写: 0, 已是: 0, 以系统为准: 0, 不写: 0, 暂缓: 0, 单: new Set(写格.map((g) => g.订单编号)).size };

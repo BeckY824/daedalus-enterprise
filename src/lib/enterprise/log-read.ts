@@ -5,7 +5,6 @@ import { 费用值动作, 读可见费用日志页带扫到 } from "@/lib/projec
 import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 一律看得到底价 } from "@/lib/project/commission-db";
 import { 提成公式动作 } from "@/lib/project/settle-words";
-import { 隐底价开着 } from "@/lib/project/settle-pick-switch";
 import { 权限组织 } from "./org";
 import type { 谁 } from "./permissions";
 
@@ -26,8 +25,7 @@ export async function 读操作日志(范围: 日志范围, 我?: 谁 | string) 
 export async function 读操作日志页(范围: 日志范围, 我?: 谁 | string) {
   if (!范围) return { 行们: [], 更早: null };
   const 页 = await 读基(范围, 我);
-  // 隐藏结算底价开着：不该看底价的人，日志里的底价数字换成「已隐藏」（T-0696）。没传看的人 = 从严，当谁都不是
-  if (!隐底价开着()) return 页;
+  // 不该看底价的人，隐藏结算底价开着时底价数字换成「已隐藏」（T-0696）；看不到这单提成的人，提成金额一律换掉（T-0699）。没传看的人 = 从严，当谁都不是
   return { ...页, 行们: await 遮日志底价(typeof 我 === "object" ? 我 : { id: 我 ?? "", role: "" }, await 权限组织(), 页.行们) };
 }
 

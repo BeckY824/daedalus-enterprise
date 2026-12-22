@@ -77,7 +77,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
     const 补固定: 补固定条[] = [];
     for (const x of 改了) {
       if (x.前.口径 === "公式" && 就绪(x.前.公式, 费用们)) continue;
-      补固定.push(...await 补固定名下(tx, me, x.userId, (t, id) => 固定实际提成(t, id, 现在), (名, 钱) => ({
+      补固定.push(...await 补固定名下(tx, me, x.userId, (t, id) => 固定实际提成(t, id, 现在, true), (名, 钱) => ({
         summary: `配好提成公式，项目「${名}」没固定的提成已按它固定：${钱}`, detail: { 公式版本: x.后.公式.版本 },
       })));
     }

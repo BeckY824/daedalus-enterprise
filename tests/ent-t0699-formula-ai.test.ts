@@ -171,6 +171,9 @@ describe("算不出的：说缺什么，和提成卡同一句；看不到的不�
     await 选公式(底加溢());
     await 确认();
     expect(原因(await 问(甲))).toBe(没固定原因.没底价);
+    await 改项({ brokerFee: null });
+    expect(原因(await 问(甲))).toMatch(/^底价还没填；居间费没填，填上才自动固定提成，没有就填 0（.*核对表导入/);
+    await 改项({ brokerFee: 5000 });
     await 写(公式键, {});
     expect(原因(await 问(甲))).toBe(没固定原因.公式没算);
   });

@@ -12,13 +12,13 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import { 一律看得到底价, 底价对我隐藏们 } from "./commission-db";
+import { 一律看得到底价, 能看提成, 底价对我隐藏们 } from "./commission-db";
 import { 隐底价开着 } from "./settle-pick-switch";
-import { 补汇率固定头 } from "./settle-words";
+import { 补固定动作, 补汇率固定头, 退回已更正提成动作 } from "./settle-words";
 
 export const 已隐藏 = "已隐藏";
 type 遮 = { 底价: boolean; 结算比例: boolean };
-type 日志 = { entity: string; entityId: string | null; summary: string; detail: string | null };
+type 日志 = { action?: string; entity: string; entityId: string | null; summary: string; detail: string | null };
 
 const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|fixedPremiumTiers|提成键|fixedFormula|entCommissionFormula";
 const 比例词 = "结算金额比例|结算金额提成比例|fixedRateAmount";
@@ -55,10 +55,36 @@ function 遮明细(s: string | null, 遮: 遮): string | null {
   try { return JSON.stringify(遮明细值(JSON.parse(s), 遮, new RegExp(词of(遮)))); } catch { return 换数(s); } // 明细坏了认不出哪个是底价：数字全换
 }
 
+/** 带提成金额、分配比例的日志：补固定、清掉已固定、撤销确认时退回更正过的提成，和提成卡上那几样（底价、更正、分配） */
+const 提成金额动作: ReadonlySet<string> = new Set([补固定动作, "clear-commission", 退回已更正提成动作]);
+/**
+ * 看不到这单提成的人（同提成卡 能看提成），日志里的提成金额换成「已隐藏」，不看「隐藏结算底价」开没开（T-0699）：
+ * 日志范围按「谁做的」给，组员改费用触发的补固定记在组员名下，组员的上级不一定看得到这张提成卡。
+ * 项目彻底删了、判不出的：上面三种动作从严遮；提成卡那几样照旧
+ */
+async function 遮别人的提成<T extends 日志>(me: 谁 & { role: string }, org: 组织 | null, 行们: T[]): Promise<T[]> {
+  const 中 = 行们.filter((r) => r.entity === "EntCommission" || 提成金额动作.has(r.action ?? ""));
+  if (!中.length) return 行们;
+  const ids = [...new Set(中.map((r) => r.entityId).filter((x): x is string => !!x))];
+  const 项目 = new Map((await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, pooledAt: true, members: { where: { userId: me.id, inviteStatus: "JOINED" }, select: { userId: true } } } }))))).map((p) => [p.id, p]));
+  const 遮这些 = new Set<日志>(中.filter((r) => {
+    const p = 项目.get(r.entityId ?? "");
+    return p ? !能看提成(me, p, new Set(p.members.map((m) => m.userId)), org) : r.entity !== "EntCommission";
+  }));
+  // 项目名在「」里，不动；别的数字都换掉
+  return 行们.map((r) => (遮这些.has(r) ? { ...r, summary: r.summary.replace(/「[^」]*」|[^「]+/g, (x) => (x.startsWith("「") ? x : 换数(x))), detail: 全遮明细(r.detail) } : r));
+}
+function 全遮明细(s: string | null): string | null {
+  if (!s) return s;
+  try { return JSON.stringify(全遮(JSON.parse(s))); } catch { return 换数(s); }
+}
+
 /** 给人看操作日志的每个入口，取好行后都过这里。org 不传 = 真要遮时自己读 */
 export async function 遮日志底价<T extends 日志>(看的人: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
   const me = { ...看的人, role: 看的人.role ?? "" }; // 没有角色当什么都不是，照遮
-  if (!隐底价开着() || 一律看得到底价(me, org)) return 行们;
+  if (一律看得到底价(me, org)) return 行们;
+  行们 = await 遮别人的提成(me, org, 行们);
+  if (!隐底价开着()) return 行们;
   const 带 = (r: 日志) => r.summary.startsWith(补汇率固定头) || 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
   const 项目of = (r: 日志) => (r.entity === "Project" || r.entity === "EntCommission" ? r.entityId : null);
   const 中 = 行们.filter(带);

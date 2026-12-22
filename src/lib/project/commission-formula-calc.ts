@@ -64,10 +64,13 @@ export type 要算的项目 = {
   id: string; phase: string; 成交: { 数: number; 币种: string }; 底价行: { basePrice: number | null; basePriceCurrency?: string | null } | null | undefined;
   /** 预演：写入时会先自动取赢单日汇率的那个币种，缺汇率先按 1 判会不会固定 */ 会取汇率?: string | null; 改?: 公式项目改;
 };
-export type 按公式算结果 = 公式结果 | { ok: false; 码: "公式没配好"; 话: string };
+/** 公式用到、还空着的费用（0 算填了）；可开票金额没手改过时，它要减的那几项也算 */
+export type 缺费项 = { /** 自定义费用项才有 */ 字段Id?: string; 名: string };
+export type 按公式算结果 = (公式结果 | { ok: false; 码: "公式没配好"; 话: string }) & { 缺费?: 缺费项[] };
 
 /** f 不给 = 所有能挑的项都取（选真实项目试算用） */
-export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 要算的项目): Promise<公式取值> {
+export const 取公式取值 = async (db: 公式库, f: 存的公式 | null, x: 要算的项目): Promise<公式取值> => (await 取值和缺费(db, f, x)).取值;
+async function 取值和缺费(db: 公式库, f: 存的公式 | null, x: 要算的项目): Promise<{ 取值: 公式取值; 缺费: 缺费项[] }> {
   const 库里 = await db.project.findUniqueOrThrow({ where: { id: x.id }, select: { id: true, currency: true, contractAmount: true, contractCurrency: true, brokerFee: true, otherFee: true, invoiceAmountOverride: true } });
   const { 合同行, ...改 } = x.改 ?? {};
   const p = { ...库里, ...改 };
@@ -84,7 +87,14 @@ export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 
   const 费值 = new Map((费项.length ? await db.entProjectFeeValue.findMany({ where: { projectId: p.id }, select: { fieldId: true, amount: true, currency: true } }) : []).map((v) => [v.fieldId, v]));
   const 要汇率 = x.成交.币种 !== 默认币种 && (!f || f.下限 != null || f.上限 != null);
   const 率 = 要汇率 && 回款汇率开着() && x.phase === "订单" ? (await db.entProjectFx.findUnique({ where: { projectId_currency: { projectId: p.id, currency: x.成交.币种 } }, select: { rate: true } }))?.rate ?? null : null;
-  return {
+  const 减 = !开.手改 && !!f && 公式引用(f).项们.includes("可开票金额") && 包?.算法.模式 !== "合同金额", 口径 = 费用口径of(), 算过 = new Map((包?.值of(p.id) ?? []).map((v) => [v.字段Id, v.金额]));
+  const 缺 = new Map<string, 缺费项>();
+  if (p.brokerFee == null && f && (公式引用(f).项们.includes("居间费") || (减 && 口径.居间费 && 包?.算法.居间费 !== false))) 缺.set("居间费", { 名: "居间费" });
+  // 「其他费用」迁成自定义费用项以后这一列填不了，不能拿它挡
+  if (减 && p.otherFee == null && 口径.其他费用 && 包?.算法.其他费用 !== false && 格of(await 读对象(db, 其他费用迁出标记键), "字段Id") === undefined) 缺.set("其他费用", { 名: "其他费用" });
+  for (const v of 减 ? 包?.字段们 ?? [] : []) if (算过.get(v.id) == null) 缺.set(v.id, { 字段Id: v.id, 名: v.name });
+  if (引) for (const v of 费项) if (费值.get(v.id)?.amount == null) 缺.set(v.id, { 字段Id: v.id, 名: v.name });
+  return { 缺费: [...缺.values()], 取值: {
     币种: x.成交.币种, 结算金额: x.成交.数,
     底价: { 值: x.底价行?.basePrice ?? null, 币种: x.底价行?.basePriceCurrency || p.currency },
     合同金额: { 值: 合同数, 币种: 合同币种 },
@@ -92,18 +102,26 @@ export async function 取公式取值(db: 公式库, f: 存的公式 | null, x: 
     居间费: { 值: p.brokerFee, 币种: 主币 },
     费用: new Map(费项.map((v): [string, 钱值 & { 名: string }] => [v.id, { 名: v.name, 值: 费值.get(v.id)?.amount ?? null, 币种: 费值.get(v.id)?.currency ?? null }])),
     汇率: 率 ?? (x.会取汇率 === x.成交.币种 ? 1 : null),
-  };
+  } };
 }
 
 /** 这个项目按这条公式算一次（只读）：算不出 = 不出数、说原因，绝不退回别的算法 */
 export async function 按公式算(db: 公式库, f: 存的公式 | "坏" | null, x: 要算的项目): Promise<按公式算结果> {
   if (!f || f === "坏") return { ok: false, 码: "公式没配好", 话: 没固定原因.公式没算 };
-  return 算公式(f, await 看全部(() => 取公式取值(db, f, x)));
+  const { 取值, 缺费 } = await 看全部(() => 取值和缺费(db, f, x));
+  return { ...算公式(f, 取值), ...(缺费.length ? { 缺费 } : {}) };
+}
+
+/** 自动补固定等着填的费用。可见 = 看的人看得到的自定义费用项，看不到的不点名；不给 = 都能看 */
+export function 费用没填话(缺: readonly 缺费项[], 可见?: ReadonlySet<string>): string {
+  const 看得到 = 缺.filter((v) => !v.字段Id || !可见 || 可见.has(v.字段Id)).map((v) => v.名);
+  return `${[...看得到, ...(看得到.length < 缺.length ? [看得到.length ? "别的费用项" : "提成公式里有费用项"] : [])].join("、")}没填，填上才自动固定提成，没有就填 0`;
 }
 
 /** 没固定时说的话：缺的补上（底价、汇率、合同、费用、可开票金额，或公式重新配好）都会自动固定；只有没结算金额要撤销重来。原话没说会自动的补一句 */
 export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>): string {
   if (r.码 === "没结算金额") return `${r.话}；${公式要重确认话}`;
+  if (r.缺费) return `${r.话.replace(/，[^，]*自动固定提成$/, "")}；${费用没填话(r.缺费)}`;
   return r.码 === "没合同金额" || r.码 === "费用项不可用" || (r.码 === "币种不同" && r.话 !== 没固定原因.币种对不上) ? `${r.话}；${公式补上就固定话}` : r.话;
 }
 
@@ -112,7 +130,7 @@ export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: s
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
   const 算 = p && await 按公式算(db, 公式, { id: projectId, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission });
-  return 算 ? (算.ok ? 公式补齐了话 : 公式没固定话(算)) : undefined;
+  return 算 ? (算.ok ? (算.缺费 ? 费用没填话(算.缺费) : 公式补齐了话) : 公式没固定话(算)) : undefined;
 }
 
 // ---------------------------------------------------------------- 提成卡
@@ -132,16 +150,16 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   type 引的 = Parameters<typeof 公式引用>[0] | null;
   const 快照 = c ? 读公式快照(c.fixedFormula) : null, 公式 = x.公式口径 && x.公式 !== "坏" ? x.公式 : null;
   const 用费 = (f: 引的) => (f ? 公式引用(f).费用Ids : []);
-  const 可 = !x.隐 && (用费(公式).length || 用费(快照).length) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
+  const r = x.公式口径 ? await 按公式算(db, x.公式, x) : null;
+  const 可 = !x.隐 && (用费(公式).length || 用费(快照).length || r?.缺费?.some((v) => v.字段Id)) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
   const 看得全 = (f: 引的) => !x.隐 && 用费(f).every((id) => 可.has(id));
   const 出: NonNullable<提成卡["公式"]> = {};
   if (c) 出.实际 = { 成交金额: c.fixedDeal ?? 0, 合计: c.fixedTotal!, 固定于: c.fixedAt!.toISOString(), ...(快照 && 快照.合计 !== c.fixedTotal ? { 按算式: 快照.合计 } : {}), ...(快照 && 看得全(快照) ? { 快照 } : {}) };
-  if (!x.公式口径) return 出;
+  if (!r) return 出;
   if (公式 && 看得全(公式)) 出.算式 = 公式白话(公式, 用费(公式).length ? await 读公式费用项们(db) : []);
   if (公式 && !x.隐 && 公式引用(公式).用底价) 出.用底价 = true;
-  const r = await 按公式算(db, x.公式, x);
   出.预估 = r.ok ? { 合计: r.快照.合计, ...(看得全(公式) ? { 快照: r.快照 } : {}) } : null;
-  if (!c && x.已确认) 出.后 = x.隐 ? 公式没固定找谁话 : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
+  if (!c && x.已确认) 出.后 = x.隐 ? 公式没固定找谁话 : r.缺费 && (r.ok || r.码 !== "没结算金额") ? 费用没填话(r.缺费, 可) : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
   if (!r.ok && !c && !x.隐) {
     // 费用项的名字、币种只给看得到的人
     const 不带名 = r.码 === "公式没配好" || r.码 === "没底价" || r.码 === "没结算金额" || r.码 === "没合同金额";

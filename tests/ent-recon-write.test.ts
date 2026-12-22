@@ -330,6 +330,21 @@ describe("提成、底价", () => {
     expect([await 定("o-yi"), await 定("o-jia"), await 定("o-bing")]).toEqual([80, 99, null]);
     await 写能力开关("settle-pick", undefined);
   });
+  it("按公式提成、已确认没固定的单补齐合同金额：预览写明不会自动固定；开关关着没有这句；脚本带 --with-confirm 时开关开着直接拒（T-0699）", async () => {
+    for (const [key, v] of [["entCommissionRatesByUser", { [销售.id]: { 口径: "公式" } }], ["entCommissionFormulaByUser", { [销售.id]: { 版本: 1, 行: [{ 项们: [{ 项: "合同金额", 号: "+" }], 比例: 10 }], 下限: null, 上限: null } }]] as const) await prisma.setting.create({ data: { key, value: JSON.stringify(v) } });
+    const { 写能力开关 } = await import("@/lib/capability-store");
+    const { 带确认拒话, 补齐不固定话 } = await import("@/lib/project/recon-formula-note");
+    await prisma.project.update({ where: { id: "o-bing" }, data: { settleAmount: 800, settleCurrency: "CNY", settleStatus: "已确认", settleConfirmedAt: new Date(1_700_013_600_000), ownerId: 销售.id } });
+    invalidateSettingsCache();
+    const 表 = await 表of({ 主表: { "o-bing": { 居间费: 25 } } });
+    const 有 = async () => (await 比(表, 财务, false)).提示.filter((t) => t === 补齐不固定话(1));
+    expect([await 有(), 带确认拒话()]).toEqual([[], null]);
+    await 写能力开关("settle-pick", true); invalidateSettingsCache();
+    expect(await 有()).toHaveLength(1);
+    expect(补齐不固定话(1)).toMatch(/不会自动固定提成.*撤销结算确认.*再确认/);
+    expect(带确认拒话()).toContain("--with-confirm");
+    await 写能力开关("settle-pick", undefined);
+  });
   it("溢价分档、外币、汇率写入时才取：预演列进会固定并标「取到汇率后会固定」，取到了就逐单对得上", async () => {
     const 表 = await 外币一单人民币一单();
     const 预 = await 比(表, 财务, true);
