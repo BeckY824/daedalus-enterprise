@@ -211,7 +211,7 @@ export default function MainChannels({ 主渠道们, 子渠道数, users = [], �
             render: (_, m) => <span className="chan-num">{子渠道数.get(m.id) ?? 0}</span>,
           },
           {
-            title: "", key: "act", width: 156,
+            title: "", key: "act", width: 208,
             render: (_, m) => (
               <span className="ch-act">
                 <Space size={2}>

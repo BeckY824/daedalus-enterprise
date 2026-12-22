@@ -21,7 +21,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 编辑项目 } from "@/app/(app)/projects/actions";
 import { 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 受线管的线, 新建别线话, 改成别线话 } from "@/lib/enterprise/owner-same-line-core";
+import { 受线管的线, 新建别线话, 改成别线话, 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建别线问题, 导入新建别线问题, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
 import { 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
 import type { 组织 } from "@/lib/enterprise/org-core";
@@ -119,7 +119,9 @@ describe("一 新建别线（各入口共用的一处判定）", () => {
     expect(await 新建别线问题(内甲.id, "内贸", "客户")).toBeNull();
   });
   it("市场管理、渠道运营也管（E-1247 B）：内贸渠道运营建外贸拒、建内贸 / 暂不分配过；没设线的渠道运营不变", async () => {
-    expect(await 新建别线问题(内渠道.id, "外贸", "客户")).toBe(话);
+    expect(await 新建别线问题(内渠道.id, "外贸", "客户")).toBe(留自己名下话("外贸")); // E-1535：会留在自己名下才拒
+    expect(await 新建别线问题(内渠道.id, "外贸", "客户", { 分出去: true })).toBeNull();
+    expect(await 新建别线问题(内甲.id, "外贸", "客户", { 分出去: true })).toBe(话); // 销售分出去也不行
     expect(await 新建别线问题(内渠道.id, "内贸", "客户")).toBeNull();
     expect(await 新建别线问题(内渠道.id, "暂不分配", "项目")).toBeNull();
     expect(await 新建别线问题(无线渠道.id, "外贸", "客户")).toBeNull();

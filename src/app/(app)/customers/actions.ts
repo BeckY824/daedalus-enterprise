@@ -43,7 +43,7 @@ import { 自建不接收问题 } from "@/lib/enterprise/receive-create";
 import { 接收方式of } from "@/lib/enterprise/receive-self";
 import { 客户分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import { 客户跨线问题, 改成别线问题 } from "@/lib/enterprise/owner-same-line";
-import { 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
+import { 会分出去, 换成本人话, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
 import { getBusiness } from "@/lib/business";
 import { 写签约金额, 带币种, 商机币种, 签约币种, 签约金额, 签约合计 } from "@/lib/money-db";
@@ -96,7 +96,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 已判负责人, 联系人带号, 接着号们 } from "@/lib/project/hook";
+import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -774,7 +774,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const 改线 = await 改成别线问题(me.id, { bizLine: 改前.bizLine, ownerId: 改前.salesOwnerId }, 企资料.bizLine, "客户");
     if (改线) return { ok: false, error: 改线 };
   }
-  if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户"); if (别线) return { ok: false, error: 别线 }; }
+  if (!改前) { const 别线 = await 新建别线问题(me.id, 企资料.bizLine, "客户", { 分出去: 记过会分出去(接着) || 会分出去({ 分配方式: 新分配?.分配.i, 负责人: 新分配?.负责人 ?? salesOwnerId, 我: me.id }) }); if (别线) return { ok: false, error: 别线 }; } // 市场成员分得出去的放行（E-1535）
   // 换了负责人才查（老客户挂在没角色的人名下，改别的字段不拦）。11-03 完成度 D3-9
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡「暂停接收」，但关了接收的人自建自己名下的另判 自建不接收问题（建档向导、市场选了分配方式的已在前面判过，跳过）
