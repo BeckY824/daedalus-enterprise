@@ -11,3 +11,13 @@ export async function 电话筛选失效(条件: { phone?: unknown; xf?: unknown
   const 有 = (typeof 条件.phone === "string" && !!条件.phone.trim()) || (typeof 条件.xf === "string" && /(^|;)hasphone:/.test(条件.xf));
   return 有 && (await 号码藏着(userId));
 }
+
+/**
+ * 首屏用（刷新后地址上还留着电话类筛选）：电话对他藏着时这些条件本来就不生效，去掉再算，和「再看」交回来的那份（board-more-keep.ts 看板查询串）一致。
+ * 不去的话，只负责项目的人那几张卡首屏不算、「再看」又算进来，列总数前后对不上
+ */
+export async function 去掉失效电话筛选<T extends { phone?: string; xf?: string }>(条件: T, userId: string): Promise<T> {
+  if (!(await 电话筛选失效(条件, userId))) return 条件;
+  const 留 = (条件.xf ?? "").split(";").filter((x) => x && !x.startsWith("hasphone:")).join(";");
+  return { ...条件, phone: undefined, xf: 留 || undefined };
+}

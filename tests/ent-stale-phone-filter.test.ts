@@ -19,6 +19,7 @@ import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 再看一列 } from "@/app/(app)/customers/board-actions";
 import { 再看项目页一列 } from "@/app/(app)/projects/board-actions";
 import { 客户列表取页 } from "@/app/(app)/customers/[id]/adjacent";
+import { 客户页看板首屏条件 } from "@/app/(app)/customers/board-query";
 import { 看板查询串 } from "@/lib/board-more-keep";
 import { 认页面 } from "@/lib/ai-context-page";
 
@@ -73,6 +74,17 @@ describe.each([["项目页看板", 再看项目页一列], ["客户页看板", �
     await 设电话(true);
     expect(await 取(看板查询串(`?phone=${段}`, false))).toMatchObject({ ok: true, 总: 30 });
   });
+});
+
+it("首屏：电话藏着时地址上留着的手机号和「联系电话」先去掉，只负责项目的人那份条件和「再看」一致；没藏时原样", async () => {
+  const 首屏 = (sp: { phone?: string; xf?: string }) => 作为(() => 客户页看板首屏条件(sp, mocks.user.id));
+  await 设电话(false);
+  expect((await 首屏({ phone: 段 })).仅项目客户).toBeNull();
+  await 设电话(true);
+  const 没筛 = (await 首屏({})).仅项目客户;
+  expect(没筛).not.toBeNull();
+  expect((await 首屏({ phone: 段 })).仅项目客户).toEqual(没筛);
+  expect((await 首屏({ xf: "hasphone:1" })).仅项目客户).toEqual(没筛);
 });
 
 it("客户页看板：更多筛选里的「联系电话 有 / 无」同样拒绝", async () => {
