@@ -20,7 +20,7 @@ export type 沟通行 = { id: string; /** 记录人 */ ownerId: string | null; c
 /**
  * 这一页沟通里，看的人要收起正文的那几条（沟通 id）：
  * - 他放回的客户 / 项目还在公海：那位客户 / 那个项目上的全部行，不管谁写的；
- *   别人领走后又放回公海的不收：客户页、项目页只对最近一次放进公海的人回避（X-35、X-76，poolPrevOwnerId），两边同一把尺（T-0796）；
+ *   别人领走后又放回公海的也照收：他自己的 90 天没满，经别人的手洗不掉（P-公海-04）；
  * - 已被别人领走，或超时转给了下一位：只收他自己写的（他可能是接手人的上级，下属写的照给）。
  * 他现在又是负责人的不收；市场成员自己建的项目只豁免项目那一层（同 team-scope.ts 创建人豁免）。
  */
@@ -36,15 +36,15 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
   if (!冷客户.length && !冷项目.length) return 收;
   // 他本来就可能看不到这些客户、项目，读现状不能被可见范围挡住。项目读这一页全部的：冷客户上的行也要看项目现在是不是他负责
   const [客户们, 项目们, org] = await Promise.all([
-    看全部(() => 分段查(冷客户, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, poolPrevOwnerId: true, pool: { select: { customerId: true } } } }))),
-    看全部(() => 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, poolPrevOwnerId: true } }))),
+    看全部(() => 分段查(冷客户, (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } }))),
+    看全部(() => 分段查(项目ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true } }))),
     权限组织(),
   ]);
   type 收法 = "全部" | "自己写的";
-  const 客户收 = new Map<string, 收法>(客户们.flatMap((c): [string, 收法][] => (c.pool ? (c.poolPrevOwnerId && c.poolPrevOwnerId !== 我.id ? [] : [[c.id, "全部"]]) : c.salesOwnerId === 我.id ? [] : [[c.id, "自己写的"]])));
+  const 客户收 = new Map<string, 收法>(客户们.flatMap((c): [string, 收法][] => (c.pool ? [[c.id, "全部"]] : c.salesOwnerId === 我.id ? [] : [[c.id, "自己写的"]])));
   const 我负责的项目 = new Set(项目们.filter((p) => !p.pooledAt && p.ownerId === 我.id).map((p) => p.id));
   const 市场成员 = 创建人算市场成员(org, 我.id), 冷项目集 = new Set(冷项目);
-  const 项目收 = new Map<string, 收法>(项目们.flatMap((p): [string, 收法][] => (!冷项目集.has(p.id) || 我负责的项目.has(p.id) || (市场成员 && p.creatorId === 我.id) || (p.pooledAt && p.poolPrevOwnerId && p.poolPrevOwnerId !== 我.id) ? [] : [[p.id, p.pooledAt ? "全部" : "自己写的"]])));
+  const 项目收 = new Map<string, 收法>(项目们.flatMap((p): [string, 收法][] => (!冷项目集.has(p.id) || 我负责的项目.has(p.id) || (市场成员 && p.creatorId === 我.id) ? [] : [[p.id, p.pooledAt ? "全部" : "自己写的"]])));
   for (const f of 行们) {
     const 项 = 挂.get(f.id);
     const 客法 = f.customerId ? 客户收.get(f.customerId) : undefined;

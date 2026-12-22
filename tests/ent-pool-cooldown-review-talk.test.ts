@@ -137,7 +137,7 @@ describe("「有效沟通」明细", () => {
     expect(await 文们(原)).toEqual([收起话]);
   });
 
-  it("甲放回、乙领走又放回（T-0796）：公海里只对最近一次放的人回避，和客户页同一把尺——甲给正文、乙收起；再被领走，甲又收起", async () => {
+  it("甲放回、乙领走又放回：甲仍在自己的 90 天内，照旧收起（P-公海-04 经手洗不掉，T-0771），乙也收起；再被领走，甲仍收起", async () => {
     const c = await 造客户(原), p = await 造项目(c, 原);
     await 记(原, c, null, "甲写客户"); await 记(原, c, p, "甲写项目"); await 记(接, c, p, "乙写");
     const 客户页 = async (看: string) => { 忘掉企业版范围(); return 以谁的身份(看, () => prisma.customer.count({ where: { id: c } })); };
@@ -145,7 +145,7 @@ describe("「有效沟通」明细", () => {
     expect([await 客户页(原), await 文们(原)]).toEqual([0, [收起话, 收起话]]);
     await 客户归(c, 接); await prisma.project.update({ where: { id: p }, data: { ownerId: 接, pooledAt: null } });
     await 客户放回(c, 接, 前(天)); await 项目放回(p, 接, 前(天));
-    expect([await 客户页(原), await 文们(原)]).toEqual([1, ["题甲写客户：甲写客户", "题甲写项目：甲写项目"].sort()]);
+    expect(await 文们(原)).toEqual([收起话, 收起话]);
     expect([await 客户页(接), await 文们(接, 接)]).toEqual([0, [收起话]]);
     await 客户归(c, 上级); await prisma.project.update({ where: { id: p }, data: { ownerId: 上级, pooledAt: null } });
     expect(await 文们(原)).toEqual([收起话, 收起话]);

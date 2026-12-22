@@ -77,6 +77,7 @@ async function 看(谁: string, x: { c: string; f: string }) {
       项目行: (await 创建人看的项目们({ id: 谁 } as never, x.c, [])).length > 0,
       X3搜客户: (await 用工具(谁, "search_customers", { query: "编造学校", scope: "team" })).includes(名),
       X3看客户: (await 用工具(谁, "get_customer", { id: x.c })).includes("编造联系人"),
+      // 限定层本来就不给创建人放开沟通表，不在 能看 里：这格 false 不算本单钉住的
       X3搜沟通: (await 用工具(谁, "search_followups", { keyword: "口令" })).includes(密),
     };
   });

@@ -51,9 +51,9 @@ export async function 读冷却设置(db?: Pick<Prisma.TransactionClient, "setti
   return 解析冷却设置(值);
 }
 
-/** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住 */
-export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[]): Promise<Map<string, 收回事件[]>> {
-  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
+/** 一批客户各自的收回事件（没有的不在 Map 里）。包看全部：被收回的人本来就看不到这些客户，读留痕不能被可见范围挡住。只看人：只要从他手里收回的 */
+export async function 客户收回事件们(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow">, 客户ids: readonly string[], 只看人?: string): Promise<Map<string, 收回事件[]>> {
+  const 原行们 = await 看全部(() => 分段查([...new Set(客户ids)], (段) => db.customerOwnerLog.findMany({ where: { customerId: { in: 段 }, kind: { in: ["pool-release", "overdue-assign"] }, fromOwnerId: 只看人 ?? { not: null } }, select: { customerId: true, kind: true, userId: true, fromOwnerId: true, at: true, reason: true } }), { 每段: 400 }));
   // 老数据补认导入入池：只查「reason 空的 pool-release」那几位客户的导入账本时刻
   const 待认 = [...new Set(原行们.filter((r) => r.kind === "pool-release" && !r.reason).map((r) => r.customerId))];
   const 导入写入时刻 = new Map<string, Date[]>();
@@ -84,7 +84,7 @@ export function 回避期中的(事件们: ReadonlyMap<string, readonly 收回�
  */
 export async function 回避期中的创建客户(db: Pick<Prisma.TransactionClient, "customerOwnerLog" | "entImportRow" | "setting">, 人: string, 客户ids: readonly string[], 现在: Date = new Date()): Promise<Set<string>> {
   if (!客户ids.length || !原负责人回避()) return new Set();
-  const 事件们 = await 客户收回事件们(db, 客户ids);
+  const 事件们 = await 客户收回事件们(db, 客户ids, 人);
   return new Set(事件们.size ? 回避期中的(事件们, 人, await 读冷却设置(db), 现在) : []);
 }
 
