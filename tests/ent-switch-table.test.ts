@@ -10,7 +10,7 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 开关表, 开关of, 开关后果of, 改回全部项目后果, 改的人, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 规则名们, 规则 } from "@/lib/enterprise/rules-table";
+import { 规则名们, 规则, 关掉后果 } from "@/lib/enterprise/rules-table";
 import { 设置项们 } from "@/lib/enterprise/settings-registry";
 
 const 读 = (p: string) => fs.readFileSync(path.resolve(__dirname, "../src", p), "utf8");
@@ -25,6 +25,14 @@ describe("开关文案表", () => {
       expect(s.what).not.toContain("本线下一位");
     }
     expect(改的人).toBe("总管理（系统管理员）");
+  });
+
+  it("关「免打扰」两处都写清：新线索马上按不免打扰算，已经在计时的仍按原来写明的时刻收（T-0469）", () => {
+    for (const 话 of [关掉后果.免打扰, 开关of.quiet_hours.off]) {
+      expect(话).toContain("新来的线索马上按不免打扰算");
+      expect(话).toContain("已经在计时的仍按原来写明的时刻收");
+      expect(话).not.toContain("立即提醒或收回");
+    }
   });
 
   it("组织规则每一条都在总览里（lib/enterprise/rule-switch-map 的 规则开关 映射齐全；设置页和首页 AI 都从它引、不各抄）", () => {

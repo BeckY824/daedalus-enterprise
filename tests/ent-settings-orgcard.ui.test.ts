@@ -118,7 +118,7 @@ it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、�
       await 选("免打扰开始", "21:30");
       expect(await 块.getByTestId("quiet-late").count()).toBe(0);
       await 选("免打扰结束", "09:30");
-      expect(await 块.getByTestId("quiet-late").innerText()).toBe("早间提醒和「即将回收」预告也会推到 09:30 才发");
+      expect(await 块.getByTestId("quiet-late").innerText()).toBe("早间提醒和「即将回收」预告也会推到 09:30 才发；到期提醒和项目下一步提醒不跟着推迟");
       await 选("免打扰结束", "07:00");
       expect(await 块.getByTestId("quiet-late").count()).toBe(0);
       await page.evaluate(() => { (window as unknown as { __免扰回: unknown }).__免扰回 = { ok: true, 提示: "刚才别人已把免打扰改成 22:30–08:00" }; });

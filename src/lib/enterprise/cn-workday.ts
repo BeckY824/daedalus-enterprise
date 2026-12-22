@@ -17,7 +17,7 @@
  * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，挂起日在 Setting enterprise.handover_holiday_since 那天及以后的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
 
-import { 免打扰key, 免打扰开关key, 旧免打扰key, 设免打扰 } from "./quiet-hours";
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 设免打扰, 时段缓存毫秒 } from "./quiet-hours";
 
 type 年表 = {
   /** 放假区间（含两头，北京日期 YYYY-MM-DD） */
@@ -135,9 +135,9 @@ export function 设公司自定日(列表: readonly 公司自定日[]): void {
 }
 /** 先读库里这份（动态引入，纯函数那边的测试不用连库）；10 秒内读过不重读；读不出来不抛、留着旧的 */
 export async function 刷新公司自定日(强制 = false): Promise<void> {
-  const 节流中 = !强制 && Date.now() - 上次读 < 10_000;
+  const 节流中 = !强制 && Date.now() - 上次读 < 时段缓存毫秒;
   if (节流中 && 读过交接起) return;
-  if (!强制 && Date.now() - 读失败于 < 10_000) return; // 刚失败过，下个周期再试
+  if (!强制 && Date.now() - 读失败于 < 时段缓存毫秒) return; // 刚失败过，下个周期再试
   try {
     const { getSetting } = await import("@/lib/settings");
     // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的

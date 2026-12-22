@@ -3,6 +3,7 @@
  *   - 改之前就在计时的线索：不早于提醒里写明的时刻收回（改早结束、改晚开始、连改几次、关掉开关、按人停表开着都一样）；新来的按新时段
  *   - 结束改晚：先发收回前那次提醒，再过 30 分钟才收回；客户回收要等三次预告都发过
  *   - 当天早间提醒发过，再改早 / 改晚都不重发，各类各自去重
+ *   - 改设置后设置缓存还没换掉的那几秒里领的线索，也按写明的时刻收
  * 时钟全部注入；日子从固定毫秒往前找一个整齐的周一推出来，不写死日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -15,14 +16,15 @@ vi.mock("@/lib/auth", () => ({ requireUser: async () => 登录.user, getCurrentU
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 注入待认领起点 } from "./helpers/pending-claim-start";
-import { invalidateSettingsCache, setSetting } from "@/lib/settings";
+import { getSetting, invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 超时转扫一遍, 超时转生效key, 超时通知种类, 超时时限们 } from "@/lib/enterprise/reply-overdue";
 import { 设接收时钟, 接收现在 } from "@/lib/enterprise/receive-clock";
-import { 刷新公司自定日, 北京日, 是工作日, 设免打扰, 设公司自定日 } from "@/lib/enterprise/cn-workday";
+import { 刷新公司自定日, 北京日, 是工作日, 设免打扰, 设公司自定日, 读免打扰, 在途算, 在用免打扰 } from "@/lib/enterprise/cn-workday";
+import { 时段缓存毫秒, 旧免打扰key } from "@/lib/enterprise/quiet-hours";
 import { 钟上待认领提醒 } from "@/lib/enterprise/pending-claim-remind";
 import { 待认领提醒开关key, 待认领提醒起点key } from "@/lib/enterprise/pending-claim-remind-core";
 import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
@@ -184,6 +186,45 @@ describe("改时段时已经在计时的线索", () => {
     const r = await 走到收回(新, 钟(0, "21:40"), 钟(1, "10:00"));
     expect(r.提).toEqual(["07:00", "07:30"]);
     expect(r.收回).toBe("08:00");
+  });
+
+  it("夜里关开关后几秒领的线索（进程里还是旧时段）：截止按旧时段写，也按旧时段收；缓存换掉以后领的当晚就收", async () => {
+    const 点 = (秒: number) => new Date(钟(0, "22:05").getTime() + 秒 * 1000);
+    const 在 = (t: Date) => { 设接收时钟(() => new Date(t)); vi.spyOn(Date, "now").mockReturnValue(t.getTime()); };
+    let id: string;
+    try {
+      在(点(-2));
+      await 刷新公司自定日(true);
+      在(点(0));
+      expect(await 设规则(false, "免打扰")).toEqual({ ok: true });
+      在(点(3));
+      id = await 造线索(点(3));
+      expect((await 超时时限们([{ id, 接手于: 点(3) }], 点(3))).get(id)?.截止).toEqual(钟(1, "09:00"));
+      expect(读免打扰().开着).toBe(true); // 真的还是旧的那份
+    } finally { vi.restoreAllMocks(); }
+    await 刷新公司自定日(true);
+    expect(读免打扰().开着).toBe(false);
+    const 新 = await 造线索(点(15));
+    const 晚 = await 走到收回(新, 钟(0, "22:10"), 钟(0, "23:50"));
+    expect(晚.收回).not.toBeNull();
+    expect(await 走到收回(id, 钟(1, "00:00"), 钟(1, "10:30"))).toEqual({ 收回: "10:00", 提: ["09:00", "09:30"] });
+  });
+
+  it("放宽的几秒 = 设置缓存时长，多 1 毫秒都不算在途", () => {
+    const 改于 = 钟(0, "22:05").getTime();
+    设免打扰(默认, false, [{ ...默认, 开着: true, 改于 }]);
+    const 份 = (差: number) => 在途算(new Date(改于 + 差), () => 在用免打扰().length);
+    expect([份(0), 份(时段缓存毫秒), 份(时段缓存毫秒 + 1)]).toEqual([2, 2, 1]);
+  });
+
+  it("来回拨同一个开关：一样的旧时段只留最晚那一份，不把别的旧时段挤掉", async () => {
+    await 改(钟(0, "12:00"), { 起: 23, 止: 7 });
+    for (let i = 0; i < 24; i++) { 设接收时钟(() => 钟(0, `13:${10 + i}`)); expect(await 设规则(i % 2 === 1, "免打扰")).toEqual({ ok: true }); }
+    expect(await getSetting(旧免打扰key)).toEqual([
+      { 开着: true, ...默认, 改于: 钟(0, "12:00").getTime() },
+      { 开着: true, 起: 23, 止: 7, 改于: 钟(0, "13:32").getTime() },
+      { 开着: false, 起: 23, 止: 7, 改于: 钟(0, "13:33").getTime() },
+    ]);
   });
 });
 
