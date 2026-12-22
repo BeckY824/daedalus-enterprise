@@ -47,7 +47,7 @@ import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required
 import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
 import { 读算法包, 其他费用已迁出 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
-import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 超时自动转理由, 放弃转理由, 记沟通要下一步时间 } from "@/lib/project/timeout";
+import { 超时回收日, 超时起点, 超时理由, 节点超时天数, 计时起点, 是超时自动转痕, 系统, 不算接手的字们, 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 停用项目进公海理由 } from "@/lib/offboard-db";
 import { 拦原负责人, 原负责人不能领回提示, 拦单独领项目, 项目不能单独领提示, 拦客户公海里的项目, 客户在公海项目不单领提示 } from "@/lib/enterprise/pool-rules";
 import { 创建人算市场成员 } from "@/lib/enterprise/creator-market";
@@ -120,7 +120,7 @@ async function 客户名下提示(p: { id: string; ownerId: string; customer: { 
 /** 「放弃（豁免）」入口（32H，lead-giveup.ts）：不给就不带这一格；给了带能不能点、为什么 */
 async function 放弃入口of(me: SessionUser, projectId: string): Promise<{ 放弃?: 放弃入口 }> {
   const r = await 放弃资格(me, projectId);
-  return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
+  return r ? { 放弃: { 可: r.可, 本月已用: r.本月已用, 次: r.次, ...(r.为什么 ? { 为什么: r.为什么 } : {}) } } : {};
 }
 
 /**
@@ -258,9 +258,9 @@ export const 认放回 = (reason: string | null): 放回方式 => (reason === �
 async function 留痕概况(projectId: string): Promise<{ 条数: number; 回收起点留痕: Date | undefined }> {
   const 原因 = `COALESCE(l."reason", '')`;
   const [r] = await prisma.$queryRawUnsafe<{ n: bigint | number; t: bigint | number | string | null }[]>(
-    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (instr(${原因}, ?) > 0 OR instr(${原因}, ?) > 0)) THEN l."at" END) AS t
+    `SELECT COUNT(*) AS n, MAX(CASE WHEN NOT (l."kind" = 'transfer' AND l."userId" = ? AND (${不算接手的字们.map(() => `instr(${原因}, ?) > 0`).join(" OR ")})) THEN l."at" END) AS t
      FROM "ProjectNodeLog" l WHERE l."projectId" = ?`,
-    系统.id, 超时自动转理由, 放弃转理由, projectId,
+    系统.id, ...不算接手的字们, projectId,
   );
   const t = r?.t == null ? undefined : typeof r.t === "string" && !/^\d+$/.test(r.t) ? new Date(r.t) : new Date(Number(r.t));
   return { 条数: Number(r?.n ?? 0), 回收起点留痕: t };

@@ -185,7 +185,7 @@ for (const 宽 of [1024, 1280, 1366, 390]) {
       if (宽 === 390) for (const t of 时们) expect(t.段没截, JSON.stringify(t)).toBe(true);
       // 方案 C：自动分配只留结论，待补是轻胶囊，估算 / 规则说明收进 ⓘ（aria-label 承载）
       expect(await page.getByTestId("home-assign-eta").textContent()).toBe("自动分配 · 前面约 128 条轮到你待补 2 条");
-      expect(await page.getByTestId("home-assign-eta").getByRole("button", { name: /判无效待补 1 条、放弃记的待补 1 条，优先补给你 · 这是估算/ }).count()).toBe(1);
+      expect(await page.getByTestId("home-assign-eta").getByRole("button", { name: /判无效待补 1 条、豁免记的待补 1 条，优先补给你 · 这是估算/ }).count()).toBe(1);
       // 关键按钮命中自己
       expect(await 点得中(page, ".home-verify-a .ant-btn")).toEqual([true, true]);
       expect(await 点得中(page, ".home-cth-todo-a")).not.toContain(false);

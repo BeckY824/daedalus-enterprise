@@ -139,7 +139,7 @@ async function 去拿令牌(c: 推送凭据, 键: string): Promise<string> {
 export type 飞书消息 = { 标题: string; 正文: string; 链接: string | null; uuid: string };
 
 /** 飞书里那颗放弃链接的字 */
-export const 放弃链接字 = "放弃（豁免）";
+export const 放弃链接字 = "豁免";
 
 /**
  * 富文本（post）：标题 + 正文 + 「打开 CRM 查看」链接。

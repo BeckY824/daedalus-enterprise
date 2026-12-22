@@ -48,6 +48,11 @@ import { 超时转出 } from "@/app/(app)/leads/assign-actions";
 import { 企业版 } from "./switch";
 import { 项目有未裁定异议 } from "./objection-guard";
 import { 规则开着 } from "./rules";
+import { 授权允许 } from "@/lib/capability";
+import { 能力表 } from "@/lib/capability-data";
+import { getSetting } from "@/lib/settings";
+import { 自动分配能用 } from "./auto-assign-on";
+import { 豁免退回待分配 } from "./lead-giveup-return";
 import { 自动分配池, 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 月份 } from "./lead-assign";
@@ -64,21 +69,24 @@ import { notify } from "./notify";
 import { 挑不到原因 } from "./await-assign-core";
 import { 分配通知 } from "./notice-sources";
 import {
-  新分配时刻, 在放弃窗口, 认放弃原因, 本月用过话, 每月放弃次数, 不给放弃话, 项目不给放弃, 通知链接带放弃, 放弃窗口天, 首页放弃最多, 放弃时限话,
-  type 放弃入口, type 我能放弃的线索,
+  新分配时刻, 在放弃窗口, 认放弃原因, 本月用过话, 豁免次数key, 认豁免次数, 认豁免次数原文, 豁免月键, 这个月的豁免, 放弃通知种类, 不给放弃话, 项目不给放弃, 通知链接带放弃, 放弃窗口天, 首页放弃最多, 放弃时限话,
+  type 放弃入口, type 豁免次, type 我能放弃的线索,
 } from "./lead-giveup-core";
 
 export * from "./lead-giveup-core";
 
-/** 主动放弃开关：组织规则（rules-table.ts），默认关 */
-export const 主动放弃开着 = (): Promise<boolean> => 规则开着("主动放弃");
-/** 通知种类（铃铛里的来源） */
-export const 放弃通知种类 = "主动放弃";
+/**
+ * 豁免能不能用（T-0737 付费档）= 授权含 lead-exempt（没有授权文件的按现状放行）且组织规则开着（rules-table.ts，默认关）。
+ * 开关只有规则这一个；能力开关 enterprise.cap.lead-exempt（开通预设会存一份）不看，免得两个开关打架
+ */
+export const 主动放弃开着 = async (): Promise<boolean> => 授权允许(能力表.豁免) && (await 规则开着("主动放弃"));
 
-/** 这个月放弃过没有（北京自然月） */
-export async function 本月放弃过(userId: string, 现在: Date = new Date()): Promise<boolean> {
-  return !!(await prisma.entLeadGiveUp.findFirst({ where: { userId, month: 月份(现在) }, select: { id: true } }));
+/** 这个月（北京自然月）的次数：设的上限、已用几次、豁免后是不是退回待分配 */
+export async function 本月豁免次(userId: string, 现在: Date = new Date()): Promise<豁免次> {
+  const [设, 已用] = await Promise.all([getSetting<unknown>(豁免次数key), prisma.entLeadGiveUp.count({ where: { userId, ...这个月的豁免(月份(现在)) } })]);
+  return { 上限: 认豁免次数(设), 已用, ...(自动分配能用() ? {} : { 退待分配: true as const }) };
 }
+const 用完了 = (次: 豁免次): boolean => 次.已用 >= 次.上限;
 
 type 看的项目 = { id: string; name: string; ownerId: string; creatorId: string; customerId: string; createdAt: Date };
 
@@ -158,22 +166,23 @@ async function 判一批(me: string, org: Awaited<ReturnType<typeof 读组织于
   }
   if (!接手们.length) return 结果;
   // 本人还没记有效沟通（同超时转「首次沟通」：这位客户上他记过的、或接手以后挂这条记的，只认本人）
-  const [跟过, 分配后, 本月已用, 验证中们] = await Promise.all([
-    负责人跟过的(接手们), 分配后沟通过的(接手们), 本月放弃过(me, 现在),
+  const [跟过, 分配后, 次, 验证中们] = await Promise.all([
+    负责人跟过的(接手们), 分配后沟通过的(接手们), 本月豁免次(me, 现在),
     企业版() ? prisma.entLeadVerify.findMany({ where: { projectId: { in: 接手们.map((p) => p.id) }, pending: { not: null } }, select: { projectId: true } }) : [],
   ]);
+  const 本月已用 = 用完了(次);
   const 验证中 = new Set(验证中们.map((v) => v.projectId));
   for (const { 基: 接手, ...p } of 接手们) {
     if (跟过.has(p.id) || 分配后.has(p.id)) { 结果.set(p.id, { 不给: 不给放弃话.记过沟通 }); continue; }
     // 验证中（同 lead-verify-guard.ts 验证中不能改派：EntLeadVerify.pending 有值）
-    if (验证中.has(p.id)) 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: false, 为什么: 验证中话, 本月已用 } });
-    else if (本月已用) 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: false, 为什么: 本月用过话, 本月已用 } });
-    else 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: true, 本月已用 } });
+    if (验证中.has(p.id)) 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: false, 为什么: 验证中话, 本月已用, 次 } });
+    else if (本月已用) 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: false, 为什么: 本月用过话(次.上限), 本月已用, 次 } });
+    else 结果.set(p.id, { 资格: { p, 接手于: 接手, 可: true, 本月已用, 次 } });
   }
   return 结果;
 }
 
-const 验证中话 = "这条线索在验证中，不能放弃（不能改负责人）；验证走完或先撤回验证";
+const 验证中话 = "这条线索在验证中，不能豁免（不能改负责人）；验证走完或先撤回验证";
 
 /**
  * 我此刻能放弃（可 = true）的线索（首页置顶条、铃铛里那颗按钮，11-21 客户「用最短的路径让销售触达」）：只查本人，
@@ -183,7 +192,8 @@ const 验证中话 = "这条线索在验证中，不能放弃（不能改负责�
 export async function 我能放弃的(me: Pick<SessionUser, "id" | "视图由">, 现在: Date = new Date(), 最多 = 首页放弃最多): Promise<我能放弃的线索[]> {
   try {
     if (!企业版() || !me?.id || me.视图由 || !(await 主动放弃开着())) return [];
-    if (await 本月放弃过(me.id, 现在)) return [];
+    const 次 = await 本月豁免次(me.id, 现在);
+    if (用完了(次)) return [];
     return await 看全部(async () => {
       const org = await 读组织于(prisma);
       if (只读角色({ id: me.id }, org)) return [];
@@ -215,7 +225,7 @@ export async function 我能放弃的(me: Pick<SessionUser, "id" | "视图由">,
         .slice(0, 最多)
         .map(({ p, 接手于 }) => {
           const 时限 = 时限们.get(p.id) ?? { 种: "窗口" as const, 截止: new Date(接手于.getTime() + 放弃窗口天 * 86_400_000) };
-          return { projectId: p.id, name: p.name, 接手于: 接手于.toISOString(), 时限话: 放弃时限话(时限.种, 时限.截止, 现在) };
+          return { projectId: p.id, name: p.name, 接手于: 接手于.toISOString(), 时限话: 放弃时限话(时限.种, 时限.截止, 现在), 次 };
         });
     });
   } catch (e) {
@@ -241,7 +251,7 @@ export async function 通知放弃链接(userId: string, projectId: string, link
  * 放弃的结果。成了带上客户（铃铛里放弃后判断当前页是不是这条 / 这位客户，是就别刷新、去项目列表，lead-giveup-core.ts 放弃后要离开）：
  * 客户去向 = 客户跟着走（一起给了接手人）/ 留给原负责人（他手上还有这位客户别的项目）/ 不动（公海、归别人）
  */
-export type 放弃结果 = { ok: true; 接手人: string; customerId?: string; 客户去向?: 客户去向 } | { ok: false; error: string };
+export type 放弃结果 = { ok: true; 接手人: string; customerId?: string; 客户去向?: 客户去向; 退待分配?: true } | { ok: false; error: string };
 
 /** Prisma 唯一键冲突（P2002）或 SQLite 的 UNIQUE constraint failed */
 const 是唯一键冲突 = (e: unknown): boolean =>
@@ -257,16 +267,16 @@ async function 补上接手人(projectId: string, 新: string, 痕附: string, �
 }
 
 /** 有转让异议待裁定时点放弃的拦话（同超时转：裁定前不动，裁定后再放弃；没扣次数） */
-export const 放弃被异议拦话 = "这条线索有转让异议待裁定，裁定后再放弃（没扣本月放弃次数）";
-export const 放弃被合并异议拦话 = "这条线索有合并异议待裁定，裁定后再放弃（没扣本月放弃次数）";
+export const 放弃被异议拦话 = "这条线索有转让异议待裁定，裁定后再豁免（没扣本月豁免次数）";
+export const 放弃被合并异议拦话 = "这条线索有合并异议待裁定，裁定后再豁免（没扣本月豁免次数）";
 
 /** 只剩放弃过的人能接时那句（别说「都暂停或禁止了」：是放弃过的人不再分回） */
-const 只剩放弃过的话 = "本线其他人都不能接（放弃过的人不会再分回）";
+const 只剩放弃过的话 = "本线其他人都不能接（豁免过的人不会再分回）";
 
 /** 转不出去时那句（明确告诉不扣次数、线索还在手上）；别人在这条上也放弃过、挑不到 = 只剩放弃过的人 */
 const 转不出去话 = (为什么: string, 挑不到: boolean, 别人放弃过 = false) => 挑不到 && 别人放弃过
-  ? `这条转不出去：${只剩放弃过的话}。没扣本月放弃次数，线索还在你手上`
-  : `${挑不到 ? "这条转不出去" : "这条没转成"}：${挑不到原因(为什么)}。没扣本月放弃次数，线索还在你手上`;
+  ? `这条转不出去：${只剩放弃过的话}。没扣本月豁免次数，线索还在你手上`
+  : `${挑不到 ? "这条转不出去" : "这条没转成"}：${挑不到原因(为什么)}。没扣本月豁免次数，线索还在你手上`;
 
 /**
  * 点「放弃」：见文件头。成了回接手人名字；不成回原因，什么都不改（占的次数退掉）。从不抛
@@ -275,8 +285,8 @@ export async function 放弃线索(me: SessionUser, projectId: string, 原因: u
   try {
     const 认 = 认放弃原因(原因, 补充);
     const 资格 = await 放弃资格(me, projectId, 现在);
-    if (!资格) return { ok: false, error: "这条线索现在不能放弃：只有新分配给你、你还没记有效沟通的线索能放弃（刷新看看）" };
-    if (!资格.可) return { ok: false, error: 资格.为什么 ?? "这条线索现在不能放弃" };
+    if (!资格) return { ok: false, error: "这条线索现在不能豁免：只有新分配给你、你还没记有效沟通的线索能豁免（刷新看看）" };
+    if (!资格.可) return { ok: false, error: 资格.为什么 ?? "这条线索现在不能豁免" };
     if (!认.ok) return 认;
     // 12-22 判定页 #20：这条项目（或随客户转走的那次）有转让异议待裁定时不能主动放弃（超时转对同一项目是暂停，这里同口径）。
     // 在占次数之前拦：不扣本月次数、线索还在手上
@@ -287,8 +297,38 @@ export async function 放弃线索(me: SessionUser, projectId: string, 原因: u
     return await 不刷新页面(() => 看全部(() => 放出去(me, 资格, 认, 现在)));
   } catch (e) {
     console.error(`[主动放弃] ${projectId} 出错`, e);
-    return { ok: false, error: "这次没放弃成，刷新看看再点" };
+    return { ok: false, error: "这次没豁免成，刷新看看再点" };
   }
+}
+
+/** 同一条线索刚点过、还没写上接手人的占位，多久以内算「正在转」（防连点占两次；过了不再挡，记接手人那步出过错的线索还能再点） */
+const 正在转毫秒 = 60_000;
+
+/**
+ * 占一次：查和写在一个事务里，以占的那一刻库里的次数设置为准。取这个月最小的空号（退过次数的号能补上）。
+ * 撞唯一键（别的进程同时占了同一个号）重来一次，再撞按用完说
+ */
+async function 占一次(userId: string, projectId: string, 认: { 原因: string; 补充: string | null }, 现在: Date): Promise<{ id: string } | { error: string }> {
+  const 月 = 月份(现在);
+  let 上限 = 0;
+  for (let 轮 = 1; 轮 <= 2; 轮++) {
+    try {
+      return await 查完再写(async (tx) => {
+        上限 = 认豁免次数原文((await tx.setting.findUnique({ where: { key: 豁免次数key }, select: { value: true } }))?.value);
+        const 在转 = await tx.entLeadGiveUp.findFirst({ where: { userId, projectId, toUserId: null, createdAt: { gt: new Date(现在.getTime() - 正在转毫秒) } }, select: { id: true } });
+        if (在转) return { error: "这条线索正在转，刷新看看" };
+        const 用了 = new Set((await tx.entLeadGiveUp.findMany({ where: { userId, ...这个月的豁免(月) }, select: { month: true } })).map((r) => r.month));
+        if (用了.size >= 上限) return { error: 本月用过话(上限) };
+        let 第几次 = 1;
+        while (用了.has(豁免月键(月, 第几次))) 第几次++;
+        const 行 = await tx.entLeadGiveUp.create({ data: { userId, month: 豁免月键(月, 第几次), projectId, reason: 认.原因, note: 认.补充, createdAt: 现在 } });
+        return { id: 行.id };
+      });
+    } catch (e) {
+      if (!是唯一键冲突(e)) throw e;
+    }
+  }
+  return { error: 本月用过话(上限) };
 }
 
 async function 放出去(
@@ -297,23 +337,36 @@ async function 放出去(
   const { p } = 资格;
   const projectId = p.id;
   const 月 = 月份(现在);
-  // 1. 先占次数：(userId, month) 唯一，同时点两条只成一条
+  // 1. 先占次数（占一次）：数、比上限、占号在一个事务里，(userId, month) 唯一兜底，同时点两条只成一条
   let 占: string;
   try {
-    占 = (await prisma.entLeadGiveUp.create({ data: { userId: me.id, month: 月, projectId, reason: 认.原因, note: 认.补充 } })).id;
+    const r = await 占一次(me.id, projectId, 认, 现在);
+    if ("error" in r) return { ok: false, error: r.error };
+    占 = r.id;
   } catch (e) {
-    // 只有 (userId, month) 唯一键冲突才是「本月用过了」（同时点两条）；别的错（库锁、磁盘）照实说没放弃成
-    if (是唯一键冲突(e)) return { ok: false, error: 本月用过话 };
+    // 用完、撞号在 占一次 里说了；这里是别的错（库锁、磁盘），照实说没成
     console.error(`[主动放弃] ${projectId} 占次数出错`, e);
-    return { ok: false, error: "这次没放弃成，刷新看看再点" };
+    return { ok: false, error: "这次没豁免成，刷新看看再点" };
   }
   const 退次数 = () => prisma.entLeadGiveUp.deleteMany({ where: { id: 占 } }).catch((e) => console.error("[主动放弃] 退次数没退成", e));
+  // 没开自动分配（T-0737）：不挑人，负责人一格放回建线索的人、标待分配；扣次数、不记待补
+  if (!自动分配能用()) {
+    const 退 = await 豁免退回待分配(me, p, 占, 认.文字, 现在).catch((e) => {
+      console.error(`[豁免] ${projectId} 退回待分配出错`, e);
+      return { ok: false as const, error: "这次没豁免成，刷新看看再点" };
+    });
+    if (!退.ok) {
+      await 退次数();
+      return 退;
+    }
+    return { ok: true, 接手人: 退.接手人, customerId: p.customerId, 客户去向: 退.客户去向, 退待分配: true };
+  }
   // 2. 挑人转出：同超时转（排除放弃人和这一轮超时过的人，挑不到开新一轮、仍不给放弃人）
   const 链 = await prisma.entReplyOverdue.findUnique({ where: { projectId }, select: { tried: true, transfers: true, stoppedAt: true } });
   const 试过 = 链 && !链.stoppedAt ? 读试过(链.tried) : [];
   // 项目节点记录那行（进程变更，管理、市场都看）写第三人称，转成了再补「，转给 Y」；接手人通知里才说「转给你」
   const 痕附 = `${me.name} ${放弃转理由}，原因：${认.文字}`;
-  const 附 = `同事 ${me.name} ${放弃转理由}转给你，原因：${认.文字}`;
+  const 附 = `同事 ${me.name} 按豁免转给你，原因：${认.文字}`;
   // 这条线索上放弃过的人（含刚占的这一行 = 放弃人自己）都不给，开新一轮也不给（没起链就放弃的，链里没有他们）
   const 放弃过 = await 放弃过的人(projectId);
   let 排除 = [...new Set([...本轮排除(试过, me.id), ...放弃过])];
@@ -359,7 +412,7 @@ async function 放出去(
   // 6. 留痕：操作日志（项目节点记录那行 超时转出 已记，操作人 系统、原因带 附）
   await recordAudit({
     user: { id: me.id, name: me.name }, action: "giveup", entity: "Project", entityId: projectId,
-    summary: `主动放弃（豁免）：「${p.name}」转给「${r.接手人}」，原因：${认.文字}`,
+    summary: `豁免：「${p.name}」转给「${r.接手人}」，原因：${认.文字}`,
     detail: { 原负责人: me.id, 接手人: 新, 原因: 认.原因, ...(认.补充 ? { 补充: 认.补充 } : {}), 月: 月, 客户: 客户.去向 },
   });
   // 7. 通知：接手人收「分给你」+ 同事主动放弃那句；放弃人收确认
@@ -367,11 +420,12 @@ async function 放出去(
   const 接手钟口 = 首条口径(await 读周末钟(现在).catch(() => null), 新, { since: 现在, overdueAt: null }); // 1213A-69：接手人按他自己的休息日设置
   const 计时话 = (await 会按超时计时(projectId, 现在).catch(() => false)) ? `；请在 ${截止钟点话(首条转出到期({ overdueAt: 首条提醒到期(接手钟口.since, 接手钟口.休息日照常) }, 接手钟口.休息日照常), 现在)} 前记一条有效沟通，没记会按超时规则再转走` : "";
   await 分配通知(系统操作人, [{ projectId, toUserId: 新, ...(r.留下 ? { 留下: r.留下 } : {}) }], true, `${附}${客户名下 ? `；${客户在谁名下话(客户名下)}` : ""}${计时话}`);
+  const 次 = await 本月豁免次(me.id, 现在);
   const 客户话 = 客户.去向 === "留给原负责人" ? "你手上还有这位客户别的项目，客户还在你名下；" : 客户.去向 === "跟着走" ? "客户一起给了接手人；" : "";
   await notify([me.id], {
     kind: 放弃通知种类,
-    title: `已放弃：${p.name}`,
-    body: `已转给 ${r.接手人}（原因：${认.文字}）。${客户话}本月放弃次数已用（每人每月 ${每月放弃次数} 次）；已给你记 1 条待补，下一条自动分配先补给你，补的那条不计入本月已分`,
+    title: `已豁免：${p.name}`,
+    body: `已转给 ${r.接手人}（原因：${认.文字}）。${客户话}本月豁免已用 ${次.已用} 次（每人每月 ${次.上限} 次）；已给你记 1 条待补，下一条自动分配先补给你，补的那条不计入本月已分`,
     key: `giveup:${projectId}:${me.id}:${月}`,
   });
   return { ok: true, 接手人: r.接手人, customerId: p.customerId, 客户去向: 客户.去向 };

@@ -2,7 +2,9 @@
 
 import SinceLines, { 超时转起算行 } from "../SinceLines";
 import { useState } from "react";
-import { Card, Switch } from "antd";
+import { Card, InputNumber, Switch } from "antd";
+import { 最多豁免次数, 是豁免次数, 没这项话 } from "@/lib/enterprise/lead-giveup-core";
+import { 设豁免次数 } from "../exempt-actions";
 import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 设规则 } from "../org-actions";
@@ -14,7 +16,7 @@ import type { OrgCtx } from "./org-shared";
 const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
 const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
-  const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看 } = ctx;
+  const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看, 跑 } = ctx;
   // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
   const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
   const 开着 = (名: 规则名) => {
@@ -55,20 +57,36 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
             // 「主动放弃」跟着「线索分配和配额」（设置开关 11-23）：父开关关着只拦「打开」，开着的照样能关
             const 打不开 = 名 === "主动放弃" && !开着("线索分配") && !开着(名);
             const 不起作用 = 名 === "主动放弃" && !开着("线索分配") && 开着(名);
+            // 豁免（付费，T-0737）：授权没含就灰着，存过开的也不起作用（还能关掉）
+            const 没买 = 名 === "主动放弃" && value.豁免?.可用 === false;
             return (
             <div className="org-rule" key={名} data-set-id={规则锚[名]}>
-              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开} aria-label={规则[名].名} data-testid={规则testid[名]}
-                title={打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
+              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开 || (没买 && !开着(名))} aria-label={规则[名].名} data-testid={规则testid[名]}
+                title={没买 ? 没这项话 : 打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
                 onChange={(v) => void 拨(名, v)} />
               <b className="org-rule-name">{规则[名].名}</b>
               <p className="muted org-rule-say">{规则[名].说明}</p>
-              {(打不开 || 不起作用) && (
+              {没买 && <p className="org-rule-say org-rule-lock" role="note" data-testid="org-rule-lead-giveup-none">{没这项话}{开着(名) ? "；现在开着不起作用，可以关掉" : ""}</p>}
+              {!没买 && (打不开 || 不起作用) && (
                 <p className="org-rule-say org-rule-lock" role="note">
                   {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
               {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
               {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} />}
+              {名 === "主动放弃" && !没买 && 开着(名) && value.豁免 && (
+                <div className="org-rule org-rule-sub" data-set-id="org.rule.lead_giveup_monthly">
+                  <span className="org-rule-name">每人每月</span>
+                  <InputNumber key={value.豁免.次数} size="small" min={1} max={最多豁免次数} precision={0} defaultValue={value.豁免.次数} disabled={!能改 || 忙("豁免次数")}
+                    aria-label="每人每月豁免次数" data-testid="org-rule-lead-giveup-monthly"
+                    onBlur={(e) => {
+                      const n = Number(e.target.value), 原 = value.豁免!.次数;
+                      if (是豁免次数(n) && n !== 原) void 跑("豁免次数", () => 设豁免次数(n, 原), `每人每月豁免改成 ${n} 次`);
+                    }} />
+                  <span className="org-rule-name">次</span>
+                  <p className="muted org-rule-say">1 到 {最多豁免次数} 次，按北京自然月算；改了立即生效，按本月已经用掉的次数比。</p>
+                </div>
+              )}
               {/* 规则开着才有这个选项（10-30）：开了以后配额不起作用，下面「线索分配」里配额框灰掉 */}
               {名 === "线索分配" && 开着(名) && value.线索不设配额 != null && (
                 <div className="org-rule org-rule-sub">

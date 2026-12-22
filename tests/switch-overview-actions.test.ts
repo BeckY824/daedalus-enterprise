@@ -166,7 +166,7 @@ describe("全览", () => {
     expect((await 预览场景包("协同")).ok).toBe(true);
   });
 
-  it("强管控包里「销售主动放弃线索」是开（E-827 第 1 条）", () => {
+  it("强管控包里「豁免」是开（E-827 第 1 条）", () => {
     expect(包开关值.lead_giveup.强管控).toBe(true);
     expect(包开关值.lead_giveup.协同).toBe(true);
   });

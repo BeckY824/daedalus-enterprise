@@ -5,8 +5,40 @@
 import type { 客户去向 } from "./reply-overdue";
 import { hasVisibleText } from "@/lib/form-validation";
 
-/** 每人每月（北京自然月）几次 */
-export const 每月放弃次数 = 1;
+/** 每人每月（北京自然月）几次：总管理在组织规则里设，存 Setting 这个键；整数 1–10，没设 / 坏值按 1（T-0737） */
+export const 豁免次数key = "enterprise.lead_giveup.monthly";
+export const 默认豁免次数 = 1;
+export const 最多豁免次数 = 10;
+export const 是豁免次数 = (v: unknown): v is number => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 最多豁免次数;
+export const 认豁免次数 = (v: unknown): number => (是豁免次数(v) ? v : 默认豁免次数);
+/** Setting 行的原文（JSON）→ 次数；读不出按默认 */
+export function 认豁免次数原文(raw: string | null | undefined): number {
+  try {
+    return 认豁免次数(raw == null ? undefined : JSON.parse(raw));
+  } catch {
+    return 默认豁免次数;
+  }
+}
+
+/**
+ * 第几次写进 EntLeadGiveUp.month 列（T-0737：不动库结构，唯一键 (userId, month) 继续挡并发）：
+ * 第 1 次 =「YYYY-MM」（和改之前一样，旧版也认得），第 2 次起 =「YYYY-MM#2」。拼和认都只在这里，别处不许自己拼
+ */
+export const 豁免月键 = (月: string, 第几次: number): string => (第几次 <= 1 ? 月 : `${月}#${第几次}`);
+/** 库里条件：这个月占过的那几行 */
+export const 这个月的豁免 = (月: string) => ({ OR: [{ month: 月 }, { month: { startsWith: `${月}#` } }] });
+
+/** 本月次数：上限 = 设置的次数，已用 = 这个月占过几行；退待分配 = 没开自动分配，豁免后退回待分配（不转下一位、不记待补） */
+export type 豁免次 = { 上限: number; 已用: number; 退待分配?: true };
+/** 「每人每月 N 次，本月还剩 M 次」；没带次数（老页面）只说通用话 */
+export const 次数话 = (次?: 豁免次 | null): string =>
+  次 ? `每人每月 ${次.上限} 次，本月还剩 ${Math.max(0, 次.上限 - 次.已用)} 次` : "每人每月次数有限";
+/** 豁免成了的那句（项目页、首页、铃铛同一句）：转给谁 / 退回待分配 */
+export const 豁免成了话 = (接手人: string, 退待分配?: boolean): string => (退待分配 ? "已豁免，已退回待分配" : `已豁免，转给了 ${接手人}`);
+/** 授权没含豁免时，开关旁和服务端拦的那句 */
+export const 没这项话 = "当前版本没有这项";
+/** 通知种类（库里存的值，改名不动它） */
+export const 放弃通知种类 = "主动放弃";
 
 /**
  * 放弃原因选项（用户 11-20：原因必填，不含「线索无效 / 质量不达标」——那种走判无效）。
@@ -34,7 +66,7 @@ export const 像判无效 = (s: string): boolean => 无效说法.test(s);
 export function 认放弃原因(原因: unknown, 补充: unknown): { ok: true; 原因: 放弃原因; 补充: string | null; 文字: string } | { ok: false; error: string } {
   if (typeof 原因 !== "string" || !(放弃原因们 as readonly string[]).includes(原因)) {
     if (typeof 原因 === "string" && 像判无效(原因)) return { ok: false, error: 走判无效话 };
-    return { ok: false, error: "先选放弃原因" };
+    return { ok: false, error: "先选豁免原因" };
   }
   const 话 = typeof 补充 === "string" ? 补充.trim() : "";
   if (话.length > 放弃补充上限) return { ok: false, error: `补充说明最多 ${放弃补充上限} 个字` };
@@ -89,18 +121,18 @@ export function 待补来源话(总: number, 放弃 = 0, 人工 = 0): string {
   // 人工补（E-968）：只有人工补 = 「补发 N 条」；几档并存合成一句
   if (人 > 0) {
     if (判 === 0 && 放 === 0) return `补发 ${人} 条`;
-    return `待补 ${总} 条（${[判 > 0 ? `判无效 ${判}` : "", 放 > 0 ? `放弃 ${放}` : "", `补发 ${人}`].filter(Boolean).join("、")}）`;
+    return `待补 ${总} 条（${[判 > 0 ? `判无效 ${判}` : "", 放 > 0 ? `豁免 ${放}` : "", `补发 ${人}`].filter(Boolean).join("、")}）`;
   }
-  return [判 > 0 ? `判无效待补 ${判} 条` : "", 放 > 0 ? `放弃记的待补 ${放} 条` : ""].filter(Boolean).join("、");
+  return [判 > 0 ? `判无效待补 ${判} 条` : "", 放 > 0 ? `豁免记的待补 ${放} 条` : ""].filter(Boolean).join("、");
 }
 
-export const 本月用过话 = `每人每月只能放弃 ${每月放弃次数} 次，本月已经用过了，下月 1 日起可再用`;
+export const 本月用过话 = (上限: number = 默认豁免次数): string => `每人每月最多豁免 ${上限} 次，本月已经用完了，下月 1 日起可再用`;
 
 /**
  * 项目页给的放弃入口状态：不给（开关关、不是新分配给我的、记过有效沟通……）就不带这一格；
  * 可 = false 时按钮灰着、旁边写 为什么（验证中、本月用过）
  */
-export type 放弃入口 = { 可: boolean; 为什么?: string; 本月已用: boolean };
+export type 放弃入口 = { 可: boolean; 为什么?: string; 本月已用: boolean; 次?: 豁免次 };
 
 /* ───────────────── 从通知直达放弃框（32H 续，用户 11-21「通知里面直接加上这个按钮」） ─────────────────
  * 分到我的线索（自动 / 指定分配、超时转来、同事放弃转来）和超时提醒：发通知那一刻对收件人能放弃（放弃资格 可 = true），
@@ -146,25 +178,25 @@ export function 去放弃参数(link: string): string {
 export const 通知链接带放弃 = (link: string, 资格: Pick<放弃入口, "可"> | null | undefined): string => (资格?.可 ? 带放弃参数(link) : link);
 
 /** 带着参数打开、但页上不是那一条（客户详情里那条看不到、换了别的页签）/ 那条已经进不去了 */
-export const 不在手上话 = "这条线索已经不在你名下了（已转走、已收回或已删除），不能放弃";
+export const 不在手上话 = "这条线索已经不在你名下了（已转走、已收回或已删除），不能豁免";
 
 /**
  * 不给放弃的那几种说法（放弃资格明细 回的；项目页带参数打开、又没有可点的入口时弹这一句）。
  * 能给但点不了的（验证中、本月用过）用 放弃入口.为什么
  */
 export const 不给放弃话 = {
-  没开: "组织规则「销售主动放弃线索（豁免）」现在关着，不能放弃",
-  切换视图: "切换视图（只读预览）时不能放弃",
-  只读: "你是只读身份，不能放弃",
+  没开: "「豁免」现在没有开，不能豁免",
+  切换视图: "切换视图（只读预览）时不能豁免",
+  只读: "你是只读身份，不能豁免",
   不在手上: 不在手上话,
-  不在线索: "这条已经不在线索阶段（已推进或已有结局），不能放弃",
-  在公海: "这条线索在公海里，不能放弃",
-  待分配: "这条线索在待分配里，不能放弃",
-  不在分配池: "你不在这条线索流转线的自动分配名单里，不能放弃",
-  不是新分配: "只有新分配给你的线索（市场分配、超时转来、同事放弃转来）能放弃；自己建的、自己领的、手动转来的不能放弃",
-  过了窗口: `分到你手上已超过 ${放弃窗口天} 天，不能放弃`,
-  没占名额: "这条没占你的分配名额（如管理从公海分给你的），不能放弃",
-  记过沟通: "你已经在这条线索（这位客户）上记过有效沟通，不能放弃了",
+  不在线索: "这条已经不在线索阶段（已推进或已有结局），不能豁免",
+  在公海: "这条线索在公海里，不能豁免",
+  待分配: "这条线索在待分配里，不能豁免",
+  不在分配池: "你不在这条线索流转线的自动分配名单里，不能豁免",
+  不是新分配: "只有新分配给你的线索（市场分配、超时转来、同事豁免转来）能豁免；自己建的、自己领的、手动转来的不能豁免",
+  过了窗口: `分到你手上已超过 ${放弃窗口天} 天，不能豁免`,
+  没占名额: "这条没占你的分配名额（如管理从公海分给你的），不能豁免",
+  记过沟通: "你已经在这条线索（这位客户）上记过有效沟通，不能豁免了",
 } as const;
 
 /** 项目的状态够不够放弃（负责人是我、线索阶段、没结局、不在公海、不在待分配、没删）；够 = null，不够回那一句 */
@@ -206,7 +238,7 @@ export function 放弃链接项目(link: string | null | undefined): string | nu
 }
 
 /** 放弃成了回给页面的客户：这条的客户 id、客户去向（reply-overdue.ts 客户怎么办：跟着走 / 留给原负责人 / 不动） */
-export type 放弃后客户 = { customerId?: string; 客户去向?: 客户去向 };
+export type 放弃后客户 = { customerId?: string; 客户去向?: 客户去向; 退待分配?: true };
 
 /**
  * 在别处（铃铛）放弃成了以后，当前页是不是还停在这条线索 / 这位客户上：是 = 别刷新（刷新他已不是负责人，整页 404），去项目列表；
@@ -259,7 +291,7 @@ export const 首页放弃最多 = 5;
  * 接手于 ISO；时限话 服务端算好（首页 force-dynamic，不在浏览器里再算，免得两边钟对不上）
  */
 /** 项目去：项目页会跳去的最终地址（首页服务端按 lib/project/customer-detail-direct.ts 算好，跳转优化 PR-A）；没给 = /projects/<id> */
-export type 我能放弃的线索 = { projectId: string; name: string; 接手于: string; 时限话: string; 项目去?: string };
+export type 我能放弃的线索 = { projectId: string; name: string; 接手于: string; 时限话: string; 项目去?: string; 次?: 豁免次 };
 
 /** 剩多久（向上取整到分钟）：不到 1 分钟 / N 分钟 / H 小时 M 分钟 / D 天 H 小时 */
 export function 剩多久(毫秒: number): string {
@@ -283,5 +315,5 @@ export function 放弃时限话(种: "超时" | "转走" | "窗口", 截止: Dat
   const 余 = 截止.getTime() - 现在.getTime();
   if (种 === "转走") return 余 > 0 ? `已超时，还剩 ${剩多久(余)} 自动转走` : "已超时，马上自动转走";
   if (种 === "超时") return 余 > 0 ? `还剩 ${剩多久(余)} 超时` : "已到超时时间";
-  return `还剩 ${剩多久(余)} 可放弃`;
+  return `还剩 ${剩多久(余)} 可豁免`;
 }

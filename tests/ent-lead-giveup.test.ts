@@ -139,7 +139,7 @@ describe("纯规则", () => {
     expect(认放弃原因("其他", "线索质量不达标")).toEqual({ ok: false, error: 走判无效话 });
     expect(认放弃原因("其他", "  ")).toMatchObject({ ok: false });
     expect(认放弃原因("其他", "下午要去医院")).toMatchObject({ ok: true, 文字: "其他：下午要去医院" });
-    expect(认放弃原因(undefined, null)).toMatchObject({ ok: false, error: "先选放弃原因" });
+    expect(认放弃原因(undefined, null)).toMatchObject({ ok: false, error: "先选豁免原因" });
     expect(认放弃原因("其他", "字".repeat(101))).toMatchObject({ ok: false });
   });
 
@@ -266,11 +266,11 @@ describe("点了以后", () => {
     expect(痕.reason).toContain(放弃转理由);
     expect(痕.reason).toContain("忙不过来");
     expect(await prisma.auditLog.findFirst({ where: { action: "giveup", entityId: id }, select: { userId: true, summary: true } }))
-      .toMatchObject({ userId: 甲.id, summary: expect.stringContaining("主动放弃（豁免）") });
+      .toMatchObject({ userId: 甲.id, summary: expect.stringContaining("豁免：") });
     // 通知：接手人收「分给你」，写明同事主动放弃；甲收确认
     const 接的 = await 通知(接.id);
     expect(接的.map((n) => n.kind)).toEqual(["自动分配"]);
-    expect(接的[0].body).toContain("同事 jia 主动放弃（豁免）转给你");
+    expect(接的[0].body).toContain("同事 jia 按豁免转给你");
     expect(接的[0].body).toContain("忙不过来");
     const 甲的 = await 通知(甲.id);
     expect(甲的.map((n) => n.kind)).toEqual([放弃通知种类]);
@@ -293,8 +293,8 @@ describe("点了以后", () => {
     const a = await 分来的(甲, 京(基日 + " 10:00"));
     const b = await 分来的(甲, 京(基日 + " 10:01"));
     expect(await 放弃(甲, a.id, 京(基日 + " 10:10"))).toMatchObject({ ok: true });
-    expect(await 以(甲, () => 放弃资格(甲, b.id, 京(基日 + " 10:11")))).toMatchObject({ 可: false, 为什么: 本月用过话, 本月已用: true });
-    expect(await 放弃(甲, b.id, 京(基日 + " 10:11"))).toEqual({ ok: false, error: 本月用过话 });
+    expect(await 以(甲, () => 放弃资格(甲, b.id, 京(基日 + " 10:11")))).toMatchObject({ 可: false, 为什么: 本月用过话(), 本月已用: true });
+    expect(await 放弃(甲, b.id, 京(基日 + " 10:11"))).toEqual({ ok: false, error: 本月用过话() });
     expect((await 项目(b.id)).ownerId).toBe(甲.id);
     expect(await 待补(甲)).toBe(1);
     // 北京 12-01 00:05（伦敦 11-30 16:05）是下个月
@@ -317,7 +317,7 @@ describe("点了以后", () => {
     const { id } = await 分来的(甲, 京(基日 + " 10:00"));
     const r = await 放弃(甲, id, 京(基日 + " 10:10"));
     expect(r).toMatchObject({ ok: false, error: expect.stringContaining("这条转不出去") });
-    expect(r.ok ? "" : r.error).toContain("没扣本月放弃次数");
+    expect(r.ok ? "" : r.error).toContain("没扣本月豁免次数");
     const p = await 项目(id);
     expect(p.ownerId).toBe(甲.id);
     expect(p.customer.salesOwnerId).toBe(甲.id);
@@ -463,15 +463,16 @@ describe("点了以后", () => {
     expect((await 通知(接2)).at(-1)!.body).toContain("请在 今天 12:10 前记一条有效沟通");
   });
 
-  it("[审查 c] 占次数时不是唯一键冲突的错：回「没放弃成」，不说本月用过", async () => {
+  it("[审查 c] 占次数时不是唯一键冲突的错：回「没豁免成」，不说本月用过", async () => {
     const { id } = await 分来的(甲, 京(基日 + " 10:00"));
-    const 桩 = vi.spyOn(prisma.entLeadGiveUp, "create").mockRejectedValueOnce(new Error("disk I/O error"));
+    // 占次数在事务里写，桩不到客户端上：用触发器让插入报一个不是唯一键的错
+    await prisma.$executeRawUnsafe(`CREATE TRIGGER "测占次数出错" BEFORE INSERT ON "EntLeadGiveUp" BEGIN SELECT RAISE(ABORT, 'disk I/O error'); END`);
     try {
       const r = await 放弃(甲, id, 京(基日 + " 10:10"));
       expect(r).toMatchObject({ ok: false });
-      expect(r.ok ? "" : r.error).not.toBe(本月用过话);
-      expect(r.ok ? "" : r.error).toContain("没放弃成");
-    } finally { 桩.mockRestore(); }
+      expect(r.ok ? "" : r.error).not.toBe(本月用过话());
+      expect(r.ok ? "" : r.error).toContain("没豁免成");
+    } finally { await prisma.$executeRawUnsafe(`DROP TRIGGER IF EXISTS "测占次数出错"`); }
     expect((await 项目(id)).ownerId).toBe(甲.id);
   });
 
@@ -521,35 +522,35 @@ describe("3703 实操 r22", () => {
     expect((await 项目(内.id)).ownerId).not.toBe(内管.id);
   });
 
-  it("[实操 5] 进程变更那一行写第三人称「X 主动放弃（豁免），原因：…，转给 Y」；接手人通知照写「同事 X … 转给你」", async () => {
+  it("[实操 5] 进程变更那一行写第三人称「X 按豁免转出，原因：…，转给 Y」；接手人通知照写「同事 X … 转给你」", async () => {
     const { id } = await 分来的(甲, 京(基日 + " 10:00"));
     const r = await 放弃(甲, id, 京(基日 + " 10:10"), "其他", "下午去医院");
     expect(r).toMatchObject({ ok: true });
     const 接 = r.ok ? r.接手人 : "";
     const 行 = await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: id, kind: "transfer" } });
-    expect(行.reason).toContain(`jia 主动放弃（豁免），原因：其他：下午去医院，转给 ${接}`);
+    expect(行.reason).toContain(`jia 按豁免转出，原因：其他：下午去医院，转给 ${接}`);
     expect(行.reason).not.toContain("转给你");
     expect(行.reason?.startsWith("分配方式：")).toBe(true);
     const 收 = await 通知((await 项目(id)).ownerId);
-    expect(收.map((n) => n.body).join("\n")).toContain("同事 jia 主动放弃（豁免）转给你");
+    expect(收.map((n) => n.body).join("\n")).toContain("同事 jia 按豁免转给你");
   });
 
-  it("[实操 5] 快轮到：放弃记的待补写「放弃记的待补 N 条」，判无效的写「判无效待补」，两种都有分开写", async () => {
-    expect(轮到话({ 数: 0, 待补: 1, 放弃待补: 1 })).toBe("下一条就轮到你（放弃记的待补 1 条，优先补）");
+  it("[实操 5] 快轮到：放弃记的待补写「豁免记的待补 N 条」，判无效的写「判无效待补」，两种都有分开写", async () => {
+    expect(轮到话({ 数: 0, 待补: 1, 放弃待补: 1 })).toBe("下一条就轮到你（豁免记的待补 1 条，优先补）");
     expect(轮到话({ 数: 0, 待补: 1 })).toBe("下一条就轮到你（判无效待补 1 条，优先补）");
-    expect(轮到话({ 数: 0, 待补: 3, 放弃待补: 1 })).toBe("下一条就轮到你（判无效待补 2 条、放弃记的待补 1 条，优先补）");
+    expect(轮到话({ 数: 0, 待补: 3, 放弃待补: 1 })).toBe("下一条就轮到你（判无效待补 2 条、豁免记的待补 1 条，优先补）");
     const { id } = await 分来的(甲, 京(基日 + " 10:00"));
     expect(await 放弃(甲, id, 京(基日 + " 10:10"))).toMatchObject({ ok: true });
     const 估 = (await 估算轮到(await 读组织())).get(甲.id);
     expect(估).toMatchObject({ 待补: 1, 放弃待补: 1 });
-    expect(轮到话(估!)).toContain("放弃记的待补 1 条");
+    expect(轮到话(估!)).toContain("豁免记的待补 1 条");
     expect(轮到话(估!)).not.toContain("判无效");
   });
 
-  it("[实操 5] 开关文案：说明里按钮叫「放弃（豁免）」；关掉后果写明按钮不出、已转出的不收回、待补照补", () => {
-    expect(规则.主动放弃.说明).toContain("「放弃（豁免）」");
+  it("[实操 5] 开关文案：说明里按钮叫「豁免」；关掉后果写明按钮不出、已转出的不收回、待补照补", () => {
+    expect(规则.主动放弃.说明).toContain("「豁免」");
     expect(规则.主动放弃.说明).not.toContain("点「放弃」");
-    expect(关掉后果.主动放弃).toMatch(/不再出.*放弃（豁免）/);
+    expect(关掉后果.主动放弃).toMatch(/不再出「豁免」按钮/);
     expect(关掉后果.主动放弃).toContain("不收回");
     expect(关掉后果.主动放弃).toContain("待补");
   });
@@ -663,7 +664,7 @@ describe("[11-21] 首页置顶条、铃铛按钮：此刻能放弃的才出（�
     // 超时转关着（不计时）：按放弃窗口还剩多久说
     await setSetting(规则.超时自动转.key, false);
     invalidateSettingsCache();
-    expect((await 我能放弃的(甲, 现在))[0].时限话).toBe("还剩 6 天 23 小时 可放弃");
+    expect((await 我能放弃的(甲, 现在))[0].时限话).toBe("还剩 6 天 23 小时 可豁免");
   });
 
   it("超时链在走：还剩多久超时；发过超时提醒：已超时、还剩多久自动转走", async () => {

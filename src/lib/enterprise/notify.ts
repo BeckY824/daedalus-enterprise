@@ -105,6 +105,8 @@ export type 通知行 = {
   id: string; kind: string; title: string; body: string; link: string | null; read: boolean; createdAt: string;
   /** 这条带「放弃（豁免）」、且此刻我还能放弃那条线索（notice-actions.ts 读我的通知 现判，11-21）：那条项目 id；铃铛原地弹放弃框 */
   放弃项目?: string;
+  /** 本月豁免次数（给框里那句用），和 放弃项目 一起给 */
+  豁免次?: import("./lead-giveup-core").豁免次;
   /** 这条是「点评后项目有进展」提醒（F-072）：那个项目的 id；铃铛里多一颗「不再提醒这个项目」 */
   静音项目?: string;
   /** 这位已对这个项目点过「不再提醒」且之后没再点评（静音记号不比这条旧）：刷新 / 重开铃铛后按钮仍显示「已设置」（T-0353） */
