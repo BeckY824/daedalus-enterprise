@@ -95,6 +95,32 @@ it("原型 st.dict：停用一行在等回包时只灰这一行，别的行照�
   await page.close();
 });
 
+it("T-0725：分配方式固定五项——没有「加上」输入框、没有「停用」，只有「改名」；已停用的存量项还能「启用」；别的类照旧", async () => {
+  const page = await browser.newPage({ viewport: { width: 1024, height: 800 } });
+  await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.goto("http://dict.test");
+  await page.addScriptTag({ content: bundle });
+  await page.getByText("分配方式", { exact: true }).first().click();
+  await page.getByText("企业选项 · 分配方式").waitFor();
+  expect(await page.getByRole("button", { name: /改\s*名/ }).count()).toBe(5);
+  expect(await page.getByRole("button", { name: /停\s*用/ }).count()).toBe(0);
+  expect(await page.getByRole("button", { name: /启\s*用/ }).count()).toBe(0);
+  expect(await page.getByLabel("新选项名").count()).toBe(0);
+  expect(await page.getByRole("button", { name: /加\s*上/ }).count()).toBe(0);
+  await page.getByText("不能新增、停用、删除").first().waitFor();
+  // 存量里有已停用的一项：只给「启用」，仍没有「停用」
+  await page.evaluate(() => { const w = window as unknown as { __opts: Record<string, { active: boolean }[]>; __rerender: () => void }; w.__opts.assign[1].active = false; w.__rerender(); });
+  await page.getByText("已停用").first().waitFor();
+  expect(await page.getByRole("button", { name: /启\s*用/ }).count()).toBe(1);
+  expect(await page.getByRole("button", { name: /停\s*用/ }).count()).toBe(0);
+  // 别的类照旧能加、能停用
+  await page.getByText("回收原因", { exact: true }).click();
+  await page.getByText("企业选项 · 回收原因").waitFor();
+  expect(await page.getByLabel("新选项名").count()).toBe(1);
+  expect(await page.getByRole("button", { name: /停\s*用/ }).count()).toBeGreaterThan(0);
+  await page.close();
+});
+
 it("E-1026：地址带 #dict.<种类>（搜索跳转）打开就选中那一类；已打开时跳转事件也切过去", async () => {
   const page = await browser.newPage({ viewport: { width: 1024, height: 800 } });
   await page.route("http://dict.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));

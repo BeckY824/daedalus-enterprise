@@ -14,12 +14,12 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { prisma } from "@/lib/prisma";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 我的通知, 未读通知数, 标通知已读, 全部通知已读, type 通知行 } from "@/lib/enterprise/notify";
+import { 我的通知, 未读通知数, 铃铛最新时间, 标通知已读, 全部通知已读, type 通知行 } from "@/lib/enterprise/notify";
 import { 飞书推送开着, 飞书推送开关键, 推送凭据 } from "@/lib/enterprise/feishu-push";
 import { 我能放弃的, 放弃链接项目 } from "@/lib/enterprise/lead-giveup";
 import { 改直达链接们 } from "@/lib/project/customer-detail-direct";
 import { 申请通知种类, 有待驳回申请, 驳回恢复申请 as 驳回恢复申请内核, type 驳回结果 } from "@/lib/enterprise/restore-request";
-import { 静音点评进展, 点评进展静音种类 } from "@/lib/enterprise/review-progress-notice";
+import { 静音点评进展 } from "@/lib/enterprise/review-progress-notice";
 import { 系统管理员们 } from "@/lib/enterprise/tri-state-people";
 
 /** 铃铛里一批最多判几条能放弃（通知最近 30 条，带放弃链接的只是其中一部分） */
@@ -65,8 +65,8 @@ export async function 读未读通知数(): Promise<number> {
 export async function 读通知动静(): Promise<{ 未读: number; 最新: number }> {
   if (!企业版()) return { 未读: 0, 最新: 0 };
   const me = await requireUser();
-  const [未读, 最新] = await Promise.all([未读通知数(me.id), prisma.entNotice.aggregate({ where: { userId: me.id, kind: { not: 点评进展静音种类 } }, _max: { createdAt: true } })]);
-  return { 未读, 最新: 最新._max.createdAt?.getTime() ?? 0 };
+  const [未读, 最新] = await Promise.all([未读通知数(me.id), 铃铛最新时间(me.id)]);
+  return { 未读, 最新 };
 }
 
 export async function 标已读(id: string): Promise<number> {

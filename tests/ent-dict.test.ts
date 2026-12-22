@@ -202,7 +202,7 @@ describe("加字典项：两笔交错（O5-S2 C6）", () => {
     const { 保留回收原因 } = await import("@/lib/enterprise/dict");
     expect(await 加字典项(老板, "recycle", ` ${保留回收原因} `)).toMatchObject({ ok: false });
     expect(await 加字典项(老板, "recycle", `${保留回收原因}（人工）`)).toMatchObject({ ok: true });
-    expect(await 加字典项(老板, "assign", 保留回收原因)).toMatchObject({ ok: true });
+    expect(await 加字典项(老板, "transfer", 保留回收原因)).toMatchObject({ ok: true });
     const 项 = (await 企业字典("recycle")).find((x) => x.name === "销售离职")!;
     expect(await 改字典项(老板, 项.id, { name: 保留回收原因 })).toMatchObject({ ok: false });
     // 老库里已存的这一项：不能再启用、可选项里没有、选的原因拒
