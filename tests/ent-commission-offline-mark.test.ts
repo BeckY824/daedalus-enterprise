@@ -479,6 +479,7 @@ describe("撤销后报出要补固定的项目", () => {
     expect(u.stdout).toMatch(/需要补固定的 1 个：s1$/m);
     expect(u.stdout).toMatch(/没有底价、还没固定的 2 个（.*结算金额口径.*可能要补）：s3、t2$/m);
     expect(u.stdout).toContain("以上脚本不补固定");
+    expect(u.stdout).toContain("头部没填底价标会自动回来；脚本不补发补底价提醒。");
     // 只报不补
     const d = 只读(库);
     expect(d.prepare("SELECT projectId, basePrice, fixedAt FROM EntCommission WHERE projectId IN ('s1','s3','t2') ORDER BY projectId").all().map((x) => ({ ...(x as Record<string, unknown>) })))

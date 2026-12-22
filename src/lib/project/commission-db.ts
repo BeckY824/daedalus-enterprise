@@ -454,7 +454,7 @@ export async function 固定实际提成(tx: Prisma.TransactionClient, projectId
 /** 订单阶段结局「异常状态」：不算业绩、不算提成（E-789）。和 board.ts / channel-stats 同一个字串 */
 const 异常结局 = "异常状态";
 /** 不催底价的项目（T-0750）：异常状态、提成已线下结清、待判定还没选。头部标记、各处提醒、存量补发都只认这一个；撤标记 / 选了系统算 = 照常催 */
-const 不催底价 = (p: { result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }): boolean =>
+export const 不催底价 = (p: { result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }): boolean =>
   p.result === 异常结局 || !!p.commissionOfflineSettledAt || !!p.commissionOfflinePendingAt;
 
 export const 补底价通知种类 = "提成";

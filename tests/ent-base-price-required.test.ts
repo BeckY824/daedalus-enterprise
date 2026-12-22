@@ -184,6 +184,14 @@ describe("过了配底价的节点还没底价：项目页标记", () => {
     await 填底价(零.id, 0);
     for (const x of [零, 清, 还在, 丢]) expect(await 标(乙, x.id), x.name).toBeNull();
   });
+  // T-0750：待判定还没选的不催；只是不标，必填照拦（线下结清才不要底价）
+  it("提成待判定：没有标记；完成「方案敲定」照样拦底价", async () => {
+    const 待判定 = { commissionOfflinePendingAt: new Date(0) };
+    expect(await 标(乙, (await 项目({ ...成交, ...待判定 })).id)).toBeNull();
+    const 还在 = await 项目({ name: "二号", ...待判定 });
+    expect(await 改节点(乙, 还在.id, 成交)).toMatchObject({ ok: false, error: expect.stringContaining("底价") });
+    expect(await 在哪(还在.id)).toBe("方案敲定");
+  });
   it("按结算金额提成的人没有标记", async () => {
     for (const k of ["finance-mgmt", "settle-pick"]) await 写能力开关(k, true);
     const p = await 项目(成交);

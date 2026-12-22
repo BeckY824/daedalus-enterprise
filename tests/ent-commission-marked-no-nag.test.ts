@@ -2,6 +2,7 @@
  * T-0750：打了提成标记的订单不催填底价（E-566 第 1 条、E-568 第 1 条；M-提成-04 / 05）。
  *   已线下结清、待判定还没选 → 头部不标「没填底价」，换负责人、改回进程、存量补发都不记提醒；
  *   撤销标记、待判定选了系统算 → 头部标回来，之前因标记没发过的当场补发一条（每项目仍最多一条，E-562 第 6 条）。
+ *   界面上标成已线下结清（含待判定选线下）→ 之前没读的那条补底价提醒同一笔里标为已读。
  * 没标记的照旧。只管提醒：底价照样能填。测试数据都是编的。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -14,14 +15,15 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
 import { prisma, defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 可标已开票键, 读组织 } from "@/lib/enterprise/org";
+import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 读组织 } from "@/lib/enterprise/org";
 import { 补底价键, 补发补底价提醒, 读底价提示, 节点变了的提成 } from "@/lib/project/commission-db";
 import { 标提成已线下结清, 判待判定提成 } from "@/lib/project/commission-offline";
 import { 转项目 } from "@/lib/carry-over-db";
-import { 北京时刻 } from "./helpers/beijing-date";
 
 type 人 = { id: string; name: string; role: string };
 type 标记 = { commissionOfflineSettledAt?: Date; commissionOfflinePendingAt?: Date };
@@ -88,7 +90,7 @@ describe.each([["已线下结清", 结清标, "交付结清"], ["待判定还没
   it("存量补发：演练不计数、正式不发，没标的那个照发", async () => {
     const id = await 订单({ ...标, result });
     const 没标 = await 订单();
-    const 起 = 北京时刻("2000-01-01");
+    const 起 = new Date(0);
     expect(await raw.$transaction((tx) => 补发补底价提醒(tx, false, 起))).toMatchObject({ 符合: 1 });
     expect(await raw.$transaction((tx) => 补发补底价提醒(tx, true, 起))).toMatchObject({ 符合: 1, 新记: 1 });
     expect(await 提醒们(id)).toEqual([]);
@@ -136,5 +138,94 @@ describe("恢复", () => {
       expect(await 头部(id)).toBeNull();
       expect(await 提醒们(id)).toEqual([]);
     }
+  });
+});
+
+describe("标成已线下结清：没读的提醒一起标为已读", () => {
+  const 未读 = async (id: string) => (await 提醒们(id)).filter((x) => !x.readAt).length;
+
+  it("直接标、待判定选线下都清掉这个项目的；别的项目不动；撤了头部标回来，提醒不再发第二条", async () => {
+    const 标 = await 订单(), 判 = await 订单({ result: "交付结清" }), 旁 = await 订单();
+    for (const id of [标, 判, 旁]) await 换人(id);
+    await raw.project.update({ where: { id: 判 }, data: 待判标 });
+    expect(await Promise.all([标, 判, 旁].map(未读))).toEqual([1, 1, 1]);
+    expect(await 以(管, () => 标提成已线下结清(管, 标, true))).toMatchObject({ ok: true, 变了: true });
+    expect(await 以(管, () => 判待判定提成(管, 判, "线下"))).toMatchObject({ ok: true, 变了: true });
+    expect(await Promise.all([标, 判, 旁].map(未读))).toEqual([0, 0, 1]);
+    await 以(管, () => 标提成已线下结清(管, 标, false));
+    expect(await 头部(标)).toEqual({ 能填: false }); // 已换给乙，甲只看得到标
+    expect(await 提醒们(标)).toHaveLength(1);
+  });
+
+  it("没标成（已固定）的不动提醒", async () => {
+    const id = await 订单();
+    await 换人(id);
+    await raw.entCommission.create({ data: { projectId: id, fixedAt: 标记时刻 } });
+    expect(await 以(管, () => 标提成已线下结清(管, id, true))).toMatchObject({ ok: false });
+    expect(await 未读(id)).toBe(1);
+  });
+});
+
+describe("并发、回滚、收件人", () => {
+  it("两人同时撤：只有一个算撤成，提醒一条、操作日志一条", async () => {
+    const 管2 = await 造人("管二", "ADMIN", "director");
+    忘掉企业版范围();
+    const id = await 订单(结清标);
+    const rs = await Promise.all([管, 管2].map((u) => 以(u, () => 标提成已线下结清(u, id, false))));
+    expect(rs.every((r) => r.ok)).toBe(true);
+    expect(rs.filter((r) => r.ok && r.变了)).toHaveLength(1);
+    expect(await 提醒们(id)).toHaveLength(1);
+    expect(await raw.auditLog.count({ where: { entityId: id } })).toBe(1);
+  });
+
+  it("事务最后一步失败：撤的提醒不留、标记还在；标的已读也退回去", async () => {
+    const 撤 = await 订单(结清标), 标 = await 订单();
+    await 换人(标);
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t0750_fail BEFORE INSERT ON AuditLog WHEN NEW.action LIKE 'commission-offline%' BEGIN SELECT RAISE(ABORT, '故意失败'); END`);
+    try {
+      await expect(以(管, () => 标提成已线下结清(管, 撤, false))).rejects.toThrow();
+      await expect(以(管, () => 标提成已线下结清(管, 标, true))).rejects.toThrow();
+    } finally {
+      await raw.$executeRawUnsafe("DROP TRIGGER IF EXISTS t0750_fail");
+    }
+    expect(await 提醒们(撤)).toEqual([]);
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 撤 } })).commissionOfflineSettledAt).toEqual(标记时刻);
+    expect(await 提醒们(标)).toMatchObject([{ readAt: null }]);
+    expect((await raw.project.findUniqueOrThrow({ where: { id: 标 } })).commissionOfflineSettledAt).toBeNull();
+  });
+
+  it("财务管理开着：选系统算发给财务名单每人一条，不发负责人；标撤两轮也不重发", async () => {
+    const 财们 = [await 造人("财一", "ADMIN", "admin"), await 造人("财二", "ADMIN", "admin")].map((u) => u.id);
+    const 原 = [...开票列表财务];
+    for (const id of 财们) 开票列表财务.add(id);
+    try {
+      await raw.setting.create({ data: { key: 可标已开票键, value: JSON.stringify(财们) } });
+      await 写能力开关("finance-mgmt", true);
+      invalidateSettingsCache();
+      忘掉企业版范围();
+      const id = await 订单({ ...待判标, result: "交付结清" });
+      const 收 = async () => (await 提醒们(id)).map((x) => x.userId).sort();
+      expect(await 以(管, () => 判待判定提成(管, id, "系统算"))).toMatchObject({ ok: true, 变了: true });
+      expect(await 收()).toEqual([...财们].sort());
+      for (const 标 of [true, false, true, false]) expect(await 以(管, () => 标提成已线下结清(管, id, 标))).toMatchObject({ ok: true, 变了: true });
+      expect(await 收()).toEqual([...财们].sort());
+    } finally {
+      开票列表财务.clear();
+      for (const id of 原) 开票列表财务.add(id);
+      await 写能力开关("finance-mgmt", undefined);
+      清能力缓存();
+    }
+  });
+
+  it("同线的销售管理（不是直属上级）选系统算：头部标回来、负责人收一条；别的线的选不了", async () => {
+    const 同线 = await 造人("同线", "SALES", "sales_mgr"), 外线 = await 造人("外线", "SALES", "sales_mgr");
+    for (const [u, line] of [[甲, "国内"], [同线, "国内"], [外线, "外贸"]] as const) await raw.entMember.update({ where: { userId: u.id }, data: { line } });
+    忘掉企业版范围();
+    const id = await 订单({ ...待判标, result: "交付结清" });
+    expect(await 以(外线, () => 判待判定提成(外线, id, "系统算"))).toMatchObject({ ok: false });
+    expect(await 提醒们(id)).toEqual([]);
+    expect(await 以(同线, () => 判待判定提成(同线, id, "系统算"))).toMatchObject({ ok: true, 变了: true });
+    expect(await 头部(id)).toEqual({ 能填: true });
+    expect(await 提醒们(id)).toMatchObject([{ userId: 甲.id }]);
   });
 });

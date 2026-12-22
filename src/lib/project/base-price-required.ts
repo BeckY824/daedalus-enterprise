@@ -6,7 +6,7 @@
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import type { 组织 } from "@/lib/enterprise/org";
-import { 能填底价, 事务里负责人的口径 } from "./commission-db";
+import { 不催底价, 能填底价, 事务里负责人的口径 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
 import { 订单底价由财务话 } from "./settle-words";
 import { 节点必填, 节点推进管 } from "./required";
@@ -51,12 +51,13 @@ export async function 底价没填话(tx: Pick<Prisma.TransactionClient, "user">
 /**
  * 项目页头部「没填底价」标记的商机那一半（Even E-1436「已过方案敲定、没底价的，项目页会提示补填」；订单那一半是 commission-db.ts 读底价提示）：
  * 商机阶段、没结局、不在公海、已经过了配「底价」的节点，底价没填又要填。只回能不能填，不带数。
+ * 不催底价（待判定等，T-0750）的不标；只是不标，必填拦截仍看 读底价格。
  * 没配底价、节点推进不管这个项目：直接回，不查库
  */
 export async function 商机漏底价(
-  规则: 组织规则, me: 谁, p: 项目 & { id: string; node: string; result?: string | null; createdAt: Date }, org: 组织 | null, db: Prisma.TransactionClient,
+  规则: 组织规则, me: 谁, p: 项目 & { id: string; node: string; result?: string | null; createdAt: Date; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }, org: 组织 | null, db: Prisma.TransactionClient,
 ): Promise<{ 能填: boolean } | null> {
-  if (p.phase !== "商机" || p.result || p.pooledAt || !节点推进管(规则, p)) return null;
+  if (p.phase !== "商机" || p.result || p.pooledAt || 不催底价(p) || !节点推进管(规则, p)) return null;
   const 字典 = 字典of(true), 在 = 节点序号(p, 字典);
   const 过了 = (["线索", "商机"] as const).some((phase) => 字典.节点们[phase].some((node) => 节点必填(规则, node).includes("底价") && 节点序号({ phase, node }, 字典) < 在));
   if (!过了) return null;

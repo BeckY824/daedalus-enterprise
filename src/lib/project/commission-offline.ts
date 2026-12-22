@@ -8,6 +8,7 @@
  *   - 留痕：标、撤销各写一条操作日志（AuditLog entity Project，action commission-offline / commission-offline-undo），和改项目同一个事务
  *   - 存量：scripts/ent-commission-offline-mark.ts 按名单一次性打标；不进编辑项目、导入、批量
  */
+import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -16,7 +17,7 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 固定实际提成, 提醒补底价, 能判待判定, 待判定的人们 } from "./commission-db";
+import { 固定实际提成, 提醒补底价, 补底价键, 能判待判定, 待判定的人们 } from "./commission-db";
 import { 是交付 } from "./nodes";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
@@ -27,6 +28,10 @@ import { 只有系统管理员能标话, 只有销售管理能判话 } from "./c
 export { 线下结清文案, 只有系统管理员能标话, 待判定文案, 只有销售管理能判话 } from "./commission-offline-words";
 export const 判待判定线下动作 = "commission-pending-offline";
 export const 判待判定系统算动作 = "commission-pending-system";
+
+/** 界面上标成已线下结清后不用再补底价：这个项目没读的补底价提醒一起标为已读（T-0750）。存量打标脚本不做这一步 */
+const 补底价提醒标已读 = (tx: Pick<Prisma.TransactionClient, "entNotice">, projectId: string, 现在: Date) =>
+  tx.entNotice.updateMany({ where: { dedupeKey: 补底价键(projectId), readAt: null }, data: { readAt: 现在 } });
 
 /** 标 / 撤销「提成已线下结清」。权限、已固定拦截、操作日志都在这里（服务端） */
 export async function 标提成已线下结清(me: 谁 & { name: string }, projectId: string, 标: boolean, 现在: Date = new Date()): Promise<结果> {
@@ -52,6 +57,7 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
     const 补固定 = !标 && p.phase === "订单" ? await 固定实际提成(tx, p.id) : false;
     // 标着的时候没催过底价，撤了照常催（T-0750）：不在订单、有底价、发过的 提醒补底价 自己判掉
     if (!标) await 提醒补底价(tx, p.id, { 补发: true });
+    else await 补底价提醒标已读(tx, p.id, 现在);
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
@@ -106,6 +112,7 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
     // 系统算：标记去掉后当场固定（底价没填 = 不固定，等负责人填了底价再固定）
     const 固定了 = 选 === "系统算" ? await 固定实际提成(tx, p.id) : false;
     if (选 === "系统算") await 提醒补底价(tx, p.id, { 补发: true }); // 待判定期间没催过底价，选了系统算照常催（T-0750）
+    else await 补底价提醒标已读(tx, p.id, 现在);
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 选 === "线下" ? 判待判定线下动作 : 判待判定系统算动作, entity: "Project", entityId: p.id, at: 现在,
