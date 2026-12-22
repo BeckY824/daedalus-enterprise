@@ -66,7 +66,7 @@ beforeAll(async () => {
   `);
   包.挂靠 = await 打包(`
     import AttachView from '@/app/(app)/projects/attach/AttachView';
-    const 行=(id,状态)=>({id,客户名:${JSON.stringify(长客户)},撞的:'手机号：13812000000',状态,申请时间:new Date('2026-11-14T02:00:00Z'),处理时间:null});
+    const 行=(id,状态)=>({id,客户名:${JSON.stringify(长客户)},撞的:'手机号：13812000000',状态,申请时间:new Date(1700013600000),处理时间:null});
     function Test(){return <AttachView 我的={[行('x1','已批准'),行('x2','待审批')]}/>}
   `);
   包.挂靠空 = await 打包(`
