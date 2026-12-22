@@ -104,7 +104,7 @@ it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、�
       };
       const 保存 = 块.getByRole("button", { name: "保存" });
       expect(await 保存.isDisabled()).toBe(true);
-      expect(await page.getByTestId("org-rules").innerText()).toContain("北京时间 23:00–07:00 不发超时提醒");
+      expect(await page.getByTestId("org-rules").innerText()).toContain("北京时间 23:00–07:00：07:00 先提醒一次、07:30");
       expect(await page.evaluate(() => document.querySelector(".quiet-hours-row")!.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
       await 选("免打扰开始", "07:00");
       await 块.getByRole("alert").waitFor();
