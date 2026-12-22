@@ -50,7 +50,7 @@ function ReconList<T>({ 题, 说, 们, 画, 警 }: { 题: string; 说?: string; 
 const 头行 = (x: { 客户: string; 订单: string; 页: string; 行号: number }) => <div className="recon-who"><span>{单字(x)}</span><span className="recon-note">{位字(x)}</span></div>;
 const 改行 = (g: 预览格) => <>{头行(g)}<div className="recon-diff"><span>{g.字段}</span><s>{空字(g.现)}</s><span aria-label="改成">→</span><b>{空字(g.新)}</b></div>{g.因 && <div className="recon-note">{g.因}</div>}</>;
 
-function 预览块({ 看 }: { 看: 核对预览 }) {
+function ReconPreview({ 看 }: { 看: 核对预览 }) {
   const 挑 = (...们: 预览格["结果"][]) => 看.格们.filter((g) => 们.includes(g.结果));
   const 暂 = 挑("暂缓");
   const 没写处 = useRef<HTMLDivElement>(null);
@@ -189,7 +189,7 @@ export default function ReconImport({ 批次们, 还有更早 }: { 批次们: �
             {还有更早 && <p className="recon-note">这里只列最近写完的。更早的要撤回，请找系统管理员。</p>}
           </>
         )}
-        {步.在 === "预览" && <预览块 看={步.看} />}
+        {步.在 === "预览" && <ReconPreview 看={步.看} />}
         {步.在 === "写" && (
           <div aria-live="polite">
             <p className="recon-sum">{步.果?.完了 ? <>写完了：写成 <b>{数(步.果.写成步)}</b> 步，没写成 <b>{数(步.果.没写.length)}</b> 步{步.果.固定了 > 0 && `；固定提成 ${数(步.果.固定了)} 单`}。</>
