@@ -38,6 +38,12 @@ export const 没项目可记话 = "没有记上：现在没有归你负责、能
 const 签名 = (userId: string, customerId: string, projectId: string) =>
   createHmac("sha256", createHash("sha256").update(`followup-card-project:${readSecret()}`).digest()).update(JSON.stringify([userId, customerId, projectId])).digest("base64url");
 
+/** 交回来的签名对不对（同一个比法：不因前几位对上就早回） */
+const 签对 = (给: string, 要: string) => {
+  const a = Buffer.from(要), b = Buffer.from(给);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
+
 /**
  * 出卡时能记的项目只有一个：把它的编号签进卡里（只认这个人 + 这位客户），确认时只认它，不改记到后来的别的项目。
  * 几个的不签：人在卡上选。卡要经过浏览器，签名是防改；不放时间，同一张卡两次确认照旧认得出是同一张
@@ -51,6 +57,52 @@ export async function 签出卡项目(userId: string, customerId: string): Promi
   return 们.length === 1 ? { 出卡项目: `${们[0]}.${签名(userId, customerId, 们[0])}` } : {};
 }
 
+/**
+ * 项目类卡（T-0821）：出卡时我是负责人的那些项目签进卡里（候选卡每个各签），确认被拒时凭它才说「转给别人了」。
+ * 没签的（出卡时就不是负责人、旧卡、改过的）照旧那句「不在了，或者你看不到」，拿编号试不出项目在不在。
+ * 客户类卡（T-0822）同一套：客户编号放 客户ids，出卡时我是这位客户负责人的才签
+ */
+export async function 签出卡负责(userId: string, ids: readonly unknown[], 客户ids: readonly unknown[] = []): Promise<{ 出卡负责?: string[] }> {
+  if (!企业版()) return {};
+  const 留 = (们: readonly unknown[]) => [...new Set(们.filter((x): x is string => typeof x === "string" && !!x))];
+  const 项 = 留(ids), 客 = 留(客户ids);
+  const 我的项 = 项.length ? await prisma.project.findMany({ where: { id: { in: 项 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } }) : [];
+  const 我的客 = 客.length ? await prisma.customer.findMany({ where: { id: { in: 客 }, salesOwnerId: userId, pool: null, deletedAt: null }, select: { id: true } }) : [];
+  const 签 = [...我的项.map((p) => 出卡签(userId, "项目卡", p.id)), ...我的客.map((c) => 出卡签(userId, "客户卡", c.id))];
+  return 签.length ? { 出卡负责: 签 } : {};
+}
+
+const 出卡签 = (userId: string, 类: "项目卡" | "客户卡", id: string) => `${id}.${签名(userId, 类, id)}`;
+/** 几个编号里，出卡时签过「我负责」的头一个 */
+const 签过的 = (me: 我, 类: "项目卡" | "客户卡", ids: readonly unknown[], 出卡负责: unknown): string | undefined => {
+  if (me.视图由 || !Array.isArray(出卡负责)) return undefined; // 只有企业版会签（签出卡负责），别处没有这一格
+  const 签们 = 出卡负责.filter((x): x is string => typeof x === "string");
+  return ids.find((x): x is string => { if (typeof x !== "string" || !x) return false; const 该 = 出卡签(me.id, 类, x); return 签们.some((s) => 签对(s, 该)); });
+};
+
+/** 项目类卡没写成、而且这个项目我现在看不到了：出卡时我负责、项目还在的，说清是转走了（不写给了谁）；别的回 null 照原话 */
+export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; projectId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+  const id = 签过的(me, "项目卡", [卡.targetId, 卡.projectId], 卡.出卡负责);
+  if (!id || (await prisma.project.count({ where: { id } }))) return null;
+  const p = await 看全部(() => prisma.project.findFirst({ where: { id, deletedAt: null, customer: { deletedAt: null } }, select: { ownerId: true, pooledAt: true } }));
+  if (!p || (p.ownerId === me.id && !p.pooledAt)) return null;
+  return p.pooledAt ? "这个项目现在不归你负责了，没有写入" : "这个项目已经转给别人了，没有写入";
+}
+
+/** 客户类卡没写成、而且这位客户我现在看不到了（T-0822）：出卡时我负责、客户还在的，说清是进了公海还是转走了（不写给了谁）；删了、合并掉的和没签的回 null 照原话 */
+export async function 客户卡转走话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+  const id = 签过的(me, "客户卡", [卡.customerId], 卡.出卡负责);
+  if (!id || (await prisma.customer.count({ where: { id } }))) return null;
+  const c = await 看全部(() => prisma.customer.findFirst({ where: { id, deletedAt: null }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  if (!c || (c.salesOwnerId === me.id && !c.pool)) return null;
+  return c.pool ? "这位客户已经进公海了，没有写入" : "这位客户已经转给别人了，没有写入";
+}
+
+/** 记沟通卡没认上项目：只有「不归我了」「没有能记的」这两句换成客户转走的实话；要选项目、卡对不上、项目删了照原话 */
+export async function 沟通卡没认上话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }, 错: string): Promise<string> {
+  return (错 === 项目不归我话 || 错 === 没项目可记话 ? await 客户卡转走话(me, 卡) : null) ?? 错;
+}
+
 type 沟通卡 = { customerId: string; type: string; projectId?: string; 换自?: string; 出卡项目?: unknown };
 
 /** 卡上签着的项目编号；没带（旧卡、出卡时有几个、换成了另一位客户）= null；带了但对不上 = 错 */
@@ -58,8 +110,7 @@ function 认出卡项目(me: 我, 卡: 沟通卡): { id: string } | { 错: strin
   if (卡.出卡项目 === undefined || (卡.换自 && 卡.换自 !== 卡.customerId)) return null;
   const [id, 签, 多] = typeof 卡.出卡项目 === "string" ? 卡.出卡项目.split(".") : [];
   if (!id || !签 || 多 !== undefined) return { 错: 卡对不上话 };
-  const 要 = Buffer.from(签名(me.id, 卡.customerId, id)), 给 = Buffer.from(签);
-  return 要.length === 给.length && timingSafeEqual(要, 给) ? { id } : { 错: 卡对不上话 };
+  return 签对(签, 签名(me.id, 卡.customerId, id)) ? { id } : { 错: 卡对不上话 };
 }
 
 /**
