@@ -265,9 +265,7 @@ export async function 认得的条件(条件: unknown, userId: string): Promise<
     干净[k] = String(v);
   }
   if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, userId))) return null;
-  // 电话藏着的人「手机号」筛选不生效（客户号码SQL 当没筛）：照做就成了没筛的整份名单（T-0801）
-  if (干净.phone && (await 号码藏着(userId))) return null;
-  return 干净 as 客户条件;
+  return 干净.phone && (await 号码藏着(userId)) ? null : 干净 as 客户条件; // 电话藏着时手机号筛选不生效，照做就成了整份名单（T-0801）
 }
 
 export async function 客户筛选条件(
