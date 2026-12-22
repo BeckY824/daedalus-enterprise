@@ -15,6 +15,7 @@ import "../merge.css"; import { 号码去重 } from "./merge-phones";
 import { useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Checkbox, Input, Modal, Radio, Select } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -229,6 +230,8 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
   /** 走申请：申请预览说能发、拿到了并排 */
   const 走申请 = !!申?.能发 && !!预;
   const 能点 = (走申请 || !!预?.能并) && (!预?.要勾选 || 勾);
+  /** 只差没勾核对（T-0456）；不能并的原因框里已有原因块，不重说 */
+  const 没核对话 = (走申请 || !!预?.能并) && !!预?.要勾选 && !勾 && `请先勾选「${已核对话}」`;
   const B名 = 并掉 ? (并掉.按号 ? 按号名 : 并掉.name || "并进来的客户") : "";
 
   const 管理员判 = 申?.重发限制?.状态 === "管理员判";
@@ -332,8 +335,8 @@ function MergeCustomerDialog({ customerId, 客户名, 预选, 关 }: { customerI
           <span className="mrg-foot-sp" />
           <Button onClick={关}>取消</Button>
           {走申请
-            ? <Button type="primary" disabled={!能点} onClick={() => void 发申请()} data-testid="merge-request-go">{管理员判 ? "发合并申请（交系统管理员判）" : `发合并申请（要 ${申!.同意人.length} 位同意）`}</Button>
-            : <Button type="primary" disabled={!能点} onClick={() => void 合并()} data-testid="merge-go">合并</Button>}
+            ? <WhyOff why={没核对话} placement="topRight"><Button type="primary" disabled={!能点} onClick={() => void 发申请()} data-testid="merge-request-go">{管理员判 ? "发合并申请（交系统管理员判）" : `发合并申请（要 ${申!.同意人.length} 位同意）`}</Button></WhyOff>
+            : <WhyOff why={没核对话} placement="topRight"><Button type="primary" disabled={!能点} onClick={() => void 合并()} data-testid="merge-go">合并</Button></WhyOff>}
         </div>
       ) : null}
     >
@@ -489,7 +492,7 @@ function ContactMergeDialog({ 留: 起点, 们, 关 }: { 留: 合成候选人; �
         <div className="mrg-foot">
           <span className="mrg-foot-sp" />
           <Button onClick={关} disabled={忙}>取消</Button>
-          <Button type="primary" loading={忙} disabled={!留 || !并} onClick={() => void 合成()} data-testid="contact-merge-go">合成</Button>
+          <WhyOff why={(!留 || !并) && "先选要合成的另一位"} placement="topRight"><Button type="primary" loading={忙} disabled={!留 || !并} onClick={() => void 合成()} data-testid="contact-merge-go">合成</Button></WhyOff>
         </div>
       }
     >
@@ -746,7 +749,7 @@ function ProjectMergeDialog({ projectId, 项目名, 关 }: { projectId: string; 
         <div className="mrg-foot">
           <span className="mrg-foot-sp" />
           <Button onClick={关}>取消</Button>
-          <Button type="primary" disabled={!预?.能并 || !没开票} title={预?.能并 && !没开票 ? "请先勾选「我已核对：这两个项目都还没开票」" : undefined} onClick={() => void 并()} data-testid="pmerge-go">并过去</Button>
+          <WhyOff why={!留下 ? "先选要并进哪个项目" : 预?.能并 && !没开票 && "请先勾选「我已核对：这两个项目都还没开票」"} placement="topRight"><Button type="primary" disabled={!预?.能并 || !没开票} onClick={() => void 并()} data-testid="pmerge-go">并过去</Button></WhyOff>
         </div>
       }
     >
@@ -897,7 +900,7 @@ function CrossMergeDialog({ projectId, 项目名, 关 }: { projectId: string; �
             : (
               <>
                 <Button onClick={关}>取消</Button>
-                <Button type="primary" disabled={!好} onClick={() => void 发()} data-testid="xmerge-go">{好?.直接 ? "并过来" : "发起合并申请"}</Button>
+                <WhyOff why={!并掉 && "先选要并进来的同事的项目"} placement="topRight"><Button type="primary" disabled={!好} onClick={() => void 发()} data-testid="xmerge-go">{好?.直接 ? "并过来" : "发起合并申请"}</Button></WhyOff>
               </>
             )}
         </div>

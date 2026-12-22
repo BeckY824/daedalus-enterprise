@@ -2,7 +2,7 @@
  * PR5b 列表页的确认与反馈（原型 09-lists.js，规则 P-界面-40）：
  *   - ls.ho.revoke 撤回交接：就地确认；被挡（回 ok:false）原因写在卡上，问句留着，不提示成功
  *   - ls.ho.one 单条交：挑了人按钮写「交给 X」，超长名不撑破格子；ls.ho.all 全部交给：后果框点取消不交
- *   - ls.at.approve 挂靠审批：批准 / 拒绝都先就地确认，不确认不调；被挡原因就地写，不弹顶部提示
+ *   - 重复客户处理页：查看申请的审批已取消（E-850），没有审批卡；有记录的才列，已批准的能开只读卡
  *   - ls.ld.batch 批量自动分配：先后果框，取消不分；确认后名单就地列在上方（不弹 modal.info / 顶部提示）；被挡原因写在框里、框不关
  *   - ls.ld.assign 分配线索：挑了人确认键写「分给 X」；被挡原因写在框里
  *   - ls.ct.orphan 未归属联系人彻底删除：就地确认，不确认不删
@@ -28,7 +28,7 @@ const plugin: Plugin = { name: "pr5b-lists", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/settings\/actions$/, "export const deactivateUser=async()=>({ok:true});");
   // 交接、挂靠两页的 ./actions 合在一份假的里
-  stub(/^\.\/actions$/, `${记}export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>null,批准挂靠=记('批准挂靠'),拒绝挂靠=记('拒绝挂靠'),打开挂靠只读卡=记('打开挂靠只读卡',{ok:false,error:'x'}),saveContact=记('saveContact'),saveUnassignedContact=记('saveUnassignedContact'),联系人号码先查=async()=>({ok:true,撞了:[]});`);
+  stub(/^\.\/actions$/, `${记}export const 交接客户=记('交接客户'),交接项目=记('交接项目'),交接全部=记('交接全部'),交接平均=记('交接平均'),交接人工指定=记('交接人工指定'),交接前留别线=async()=>null,打开挂靠只读卡=记('打开挂靠只读卡',{ok:false,error:'桩：卡已取'}),saveContact=记('saveContact'),saveUnassignedContact=记('saveUnassignedContact'),联系人号码先查=async()=>({ok:true,撞了:[]});`);
   // 挂靠页「重复咨询待补建」一栏的两颗键（UnbuiltCard）：这里不点它，补成空跑
   stub(/unbuilt-actions$/, 补全动作桩("src/app/(app)/projects/attach/unbuilt-actions.ts", ""));
   stub(/repeat-actions$/, 补全动作桩("src/app/(app)/projects/attach/repeat-actions.ts", ""));
@@ -66,8 +66,12 @@ beforeAll(async () => {
   `);
   包.挂靠 = await 打包(`
     import AttachView from '@/app/(app)/projects/attach/AttachView';
-    const 待批=[{id:'x1',申请人:${JSON.stringify(长人)},客户名:${JSON.stringify(长客户)},撞的:'手机号：13812000000',负责人:${JSON.stringify(长人)},申请时间:new Date('2026-11-14T02:00:00Z'),转来的:true}];
-    function Test(){return <AttachView 待批={待批} 我的={[]}/>}
+    const 行=(id,状态)=>({id,客户名:${JSON.stringify(长客户)},撞的:'手机号：13812000000',状态,申请时间:new Date(1700013600000),处理时间:null});
+    function Test(){return <AttachView 我的={[行('x1','已批准'),行('x2','待审批')]}/>}
+  `);
+  包.挂靠空 = await 打包(`
+    import AttachView from '@/app/(app)/projects/attach/AttachView';
+    function Test(){return <AttachView 我的={[]}/>}
   `);
   包.线索 = await 打包(`
     import {useBatchAutoAssign,AssignLeadModal} from '@/app/(app)/leads/AssignLead';
@@ -154,25 +158,32 @@ it("ls.ho.all：后果框点取消不交", async () => {
   } finally { await page.close(); }
 }, 60_000);
 
-it("ls.at.approve：批准、拒绝都先就地确认；不确认不调；被挡原因就地写、不提示成功；1024 不横滚", async () => {
-  const { page, errors } = await 开(包.挂靠);
+it("重复客户处理：没有查看记录的人看不到审批、申请两张卡，有一句空话不是白页", async () => {
+  const { page, errors } = await 开(包.挂靠空, 390);
   try {
-    await page.getByRole("button", { name: /批\s*准/ }).click();
-    const 问 = page.locator(".inlc-ask").first();
-    await 问.waitFor();
-    expect(await 问.innerText()).toContain("只读卡");
-    expect(await 调了(page)).toEqual([]);
-    await 问.getByRole("button", { name: "取消" }).click();
-    await 问.waitFor({ state: "detached" });
-    await 挡(page, "拒绝挂靠", "这条已经被上级处理了");
-    await page.getByRole("button", { name: /拒\s*绝/ }).click();
-    const 问2 = page.locator(".inlc-ask").first();
-    await 问2.waitFor();
-    await 问2.getByRole("button", { name: "拒绝" }).click();
-    await page.getByRole("alert").filter({ hasText: "这条已经被上级处理了" }).waitFor();
-    expect(await 调了(page)).toEqual(["拒绝挂靠"]);
-    await 无顶部提示(page);
+    await page.getByText("没有要处理的重复客户").waitFor();
+    const 字 = await page.locator("#root").innerText();
+    for (const x of ["等我审批", "我的申请", "我的查看记录", "申请查看"]) expect(字).not.toContain(x);
     expect(await 不横滚(page)).toBe(true);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+for (const 宽 of [1024, 390]) it(`重复客户处理 @${宽}：已批准的能开只读卡；还没关掉的待审批那条照样列着、没有批准 / 拒绝键、不报错不横滚`, async () => {
+  const { page, errors } = await 开(包.挂靠, 宽);
+  try {
+    await page.getByText("我的查看记录").waitFor();
+    expect(await page.locator(".ant-table-tbody tr.ant-table-row").count()).toBe(2);
+    await page.getByText("待审批", { exact: true }).waitFor();
+    expect(await page.getByRole("button", { name: /批\s*准|拒\s*绝/ }).count()).toBe(0);
+    expect(await page.locator("#root").innerText()).not.toContain("等我审批");
+    expect(await 不横滚(page)).toBe(true);
+    const 开卡键 = page.getByRole("button", { name: "打开只读卡" });
+    expect(await 开卡键.count()).toBe(1);
+    await 开卡键.click();
+    await page.getByRole("dialog").getByText("客户资料（只读）").waitFor();
+    await page.getByRole("alert").filter({ hasText: "桩：卡已取" }).waitFor();
+    expect(await 调了(page)).toEqual(["打开挂靠只读卡"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 }, 60_000);

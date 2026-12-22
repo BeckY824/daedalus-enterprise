@@ -9,7 +9,7 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
-import { beijingDay, beijingWallIso } from "@/lib/business-clock";
+import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
 import { 待认领条件 } from "@/lib/project/pending-claim";
 import { 还在走 } from "@/lib/project/pending-claim-db";
@@ -19,9 +19,11 @@ import { 能力, 能力表 } from "@/lib/capability";
 import { 视图中跳过 } from "./view-as";
 import { 在一轮里, 列项, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
+import { 刷新公司自定日 } from "./cn-workday";
+import { 过了早间提醒时刻 } from "./morning-notice-time";
 import { 只代收一位停用者, 离职交接链接 } from "./offboard-notice-link";
 import {
-  上抛天数, 提醒天数, 提醒时刻, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
+  上抛天数, 提醒天数, 待认领提醒开关key, 待认领提醒水位key, 待认领提醒起点key, 待认领筛参数,
   满N天的界, 满几天, 今天命中, 补扫间隔, 起算时刻, 谁收, 是销售管理,
 } from "./pending-claim-remind-core";
 
@@ -65,7 +67,7 @@ export const 待认领提醒种: 汇总种 = {
   文: (条们) => ({ 标题: `待认领提醒 ${条们.length} 条`, 正文: 列项(条们).join("\n"), 链接: `/projects?${待认领筛参数}=${提醒天数}` }),
 };
 
-export const 过了提醒时刻 = (现在: Date): boolean => beijingWallIso(现在).slice(11, 16) >= `${String(提醒时刻.时).padStart(2, "0")}:${String(提醒时刻.分).padStart(2, "0")}`;
+export const 过了提醒时刻 = 过了早间提醒时刻; // 免打扰结束（默认 08:30），和每日汇总同一个判断
 
 type 人汇总 = { 自己: number; 渠运: Map<string, number>; 抄: Map<string, number>; 代收: Map<string, { 满14: number; 满28: number }> };
 
@@ -74,7 +76,9 @@ export type 待认领提醒明细 = { 通知: number };
 /** 扫一遍：开关开着、过了 08:30、今天还没扫成才扫。从不抛给外层之外（外层 盯夜扫任务 兜）。返回新记几条站内通知 */
 export async function 钟上待认领提醒(现在: Date = new Date()): Promise<待认领提醒明细> {
   const 空 = { 通知: 0 };
-  if (!能力(能力表.项目) || !过了提醒时刻(现在)) return 空;
+  if (!能力(能力表.项目)) return 空;
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
+  if (!过了提醒时刻(现在)) return 空;
   if (!(await 待认领提醒开着())) return 空;
   const 今 = beijingDay(现在);
   const 水位 = await getSetting<string>(待认领提醒水位key);

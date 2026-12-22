@@ -22,7 +22,7 @@ import { 企业版 } from "./switch";
 import { 权限组织, 是系统管理员of, type 组织 } from "./org";
 import { 管理员类别们of, 直属上级of } from "./org-core";
 import { 只读角色, 只看的人 } from "./permissions";
-import { 接手问题 } from "./lead-assign";
+import { 岗位问题 } from "./lead-assign";
 import { 条线的线 } from "./line-viewer";
 import { 原负责人上级, 系统管理员们 } from "./tri-state-people";
 import { 是项目线 } from "./assign-line";
@@ -52,7 +52,7 @@ export const 兼市场不开话 = "这位客户的负责人兼市场管理，暂
 
 /** 客户负责人必须是销售（不是渠运、不兼市场管理）；null = 行，有话 = 不开（E-380:13） */
 function 客户负责人拦(org: 组织, salesOwnerId: string | null | undefined): string | null {
-  if (!salesOwnerId || 接手问题(org, salesOwnerId, null) !== null) return 渠运不开话;
+  if (!salesOwnerId || 岗位问题(org, salesOwnerId, null) !== null) return 渠运不开话;
   if (管理员类别们of(org, salesOwnerId).has("市场管理")) return 兼市场不开话;
   return null;
 }

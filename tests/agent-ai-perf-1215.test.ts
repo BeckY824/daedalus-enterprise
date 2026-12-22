@@ -418,21 +418,22 @@ describe("返工 4：口径大白话、两种币不混排、项目名打码与�
     const 单 = 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true, 负责人: 丙.name }, 总管理));
     expect(单.币种说明).toBeUndefined();
   });
-  it("公海客户的项目名是号码型：组成里项目名也打码；别业务线的公海客户只给名字，不给金额、日期", async () => {
+  it("公海客户的项目名是号码型：组成里项目名也打码；别业务线的公海客户只报笔数，不列名字、金额、日期", async () => {
     const 号码名 = `1${"3900001234"}`;
     const 公海客 = (await prisma.customer.create({ data: { name: "编造公海客户", phone: "13900000009", salesOwnerId: 丙.id } })).id;
     await prisma.customerPool.create({ data: { customerId: 公海客 } });
     await 建单({ 名: 号码名, 客户: 公海客, 负责: 丙.id, 钱: 777, 进订单天前: 1 });
-    const 看 = async () => 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 总管理)).组成!;
-    const 组 = await 看();
+    const 看 = async () => 数据of(await 跑("query_metric", { metric: "contract_amount", groupBy: null, from: null, to: null, listParts: true }, 总管理));
+    const 组 = (await 看()).组成!;
     expect(JSON.stringify(组)).not.toContain(号码名);
     expect(组.some((x) => String(x.项目).includes("****"))).toBe(true);
     expect(组[0].金额).toBe(777);
     别线们.add(公海客);
     const 别 = await 看();
-    expect(别[0].金额).toBeUndefined();
-    expect(别[0].算在哪天).toBeUndefined();
-    expect(String((别[0] as Record<string, unknown>).说明)).toContain("只给名字");
+    // 列出名字就等于说它这段时间签了单（T-0803）：整笔不列，只说有几笔
+    expect(别.组成).toHaveLength(组.length - 1);
+    expect(JSON.stringify(别.组成)).not.toMatch(/\*\*\*\*|777/);
+    expect(String((别 as Record<string, unknown>).没列出说明)).toContain("1 笔");
     expect(JSON.stringify(别)).not.toContain(号码名);
   });
 });

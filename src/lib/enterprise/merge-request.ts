@@ -28,7 +28,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 企业版 } from "./switch";
 import { 权限组织, 直属上级of, 是系统管理员of, type 组织 } from "./org";
 import { 只读角色, 只看的人 } from "./permissions";
-import { 接手问题, type 线 } from "./lead-assign";
+import { 岗位问题, type 线 } from "./lead-assign";
 import { 是项目线 } from "./assign-line";
 import { 加天 } from "./tri-state";
 import { 是工作日, 刷新公司自定日 } from "./cn-workday";
@@ -101,8 +101,8 @@ const 北京时刻 = (d: Date) => beijingWallIso(d).slice(0, 16).replace("T", " 
 
 /* ───────────────────────── 纯函数：谁发起、要谁同意、哪天到期、比四项 ───────────────────────── */
 
-/** 能接指定分配（销售 / 销售管理；给了业务线时还要线对得上），同 lead-assign 接手问题 */
-const 能接分配 = (org: 组织, userId: string, line: 线 | null) => 接手问题(org, userId, line) === null;
+/** 能接指定分配（销售 / 销售管理；给了业务线时还要线对得上），同 lead-assign 岗位问题（不看「只看某人」：这里判的是负责人是不是销售，不往他名下分） */
+const 能接分配 = (org: 组织, userId: string, line: 线 | null) => 岗位问题(org, userId, line) === null;
 const 线of = (bizLine: string | null | undefined): 线 | null => (bizLine === "内贸" || bizLine === "外贸" ? bizLine : null);
 
 /**
@@ -130,7 +130,7 @@ export const 线不同话 = (我线: 线, line: 线, 按负责人: boolean, 借�
  *   - 留下那家的负责人是销售（能接指定分配）：只有他本人能发
  *   - 不是销售（渠运、市场管理……）：他本人不能发，由他的直属上级或能接分配的销售发，两种都要同业务线（写死）：
  *     线按 比的线（留下那家的业务线，没填按它负责人的）；
- *     能接分配的销售按他自己的线比（没设线的不限，同 接手问题）；
+ *     能接分配的销售按他自己的线比（没设线的不限，同 岗位问题）；
  *     直属上级按他自己在组织里的线，没设线按他管的那位负责人的线，两人都没设不限（E-336 只说「直属上级也按同业务线」，没说上级的线怎么取，我方定）；
  *     发起人是直属上级时只按上级这条判，哪怕他本人也能接分配（销售管理）：不再走「没设线的销售不限」放行，免得绕过「按负责人的线」
  *   - 总管理（不是系统管理员的条线总管理）不是直属上级、不能接分配，本来就发不了，E-336 没提，不动

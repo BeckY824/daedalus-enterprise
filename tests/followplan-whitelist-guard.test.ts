@@ -34,6 +34,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/plan-project-guard.ts",
   "src/lib/enterprise/project-attached.ts", // 只把计划的所属客户跟着项目改（T-0767 / T-0775），不判有没有下一步
   "src/lib/enterprise/project-merge.ts",
+  "src/lib/enterprise/pool-line-ai.ts", // 只认计划挂在哪个项目、要不要遮主题（T-0803），不列计划；别线公海项目的下一步由各调用处按项目判
   "src/lib/offboard-db.ts",
   "src/lib/offboard-move.ts",
   "src/lib/overdue.ts",

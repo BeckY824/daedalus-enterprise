@@ -41,10 +41,11 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import ProposalCard from '@/components/ProposalCard';
+    import ProposalCard from '@/components/ProposalCard';import {QuickNurtureProvider} from '@/components/QuickNurture';
+    const 一键={能建:async()=>window.__可选?.原因?{能:false,原因:window.__可选.原因}:{能:!!window.__可选?.一键},建:async()=>({ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'潜客培育',提示:'请在 今天 10:30 前记录一条有效沟通'})};
     const root=createRoot(document.getElementById('root'));
     window.__render=(补={})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <div className="cli-col"><ProposalCard proposal={{id:'p1',kind:'add_followup',customerId:'c1',customerName:'某某超长贸易进出口有限公司'.repeat(4),reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:'2026-11-17T09:00:00.000Z',...补}}/></div>
+      <QuickNurtureProvider value={一键}><div className="cli-col"><ProposalCard proposal={{id:'p1',kind:'add_followup',customerId:'c1',customerName:'某某超长贸易进出口有限公司'.repeat(4),reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:'2023-11-15T02:00:00.000Z',...补}}/></div></QuickNurtureProvider>
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -214,5 +215,34 @@ it("AI 项目沟通卡旧卡带卡点描述：提示行和拦截量同一段（�
     expect(await page.getByTestId("follow-meaning").count()).toBe(0);
     expect(await page.locator(".prop-foot").innerText()).not.toContain("还差");
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("能一键建（T-0763）：「去建项目」旁多一颗「建一个培育项目」，点了写上关联项目、内容还在、能确认（390 / 1280）", async () => {
+  for (const w of [390, 1280]) {
+    const { page, errors } = await open(w, { ok: true, 项目们: [], 能建项目: true, 一键: true });
+    try {
+      await page.getByRole("button", { name: "建一个培育项目" }).waitFor();
+      expect(await page.getByRole("link", { name: "去建项目" }).count()).toBe(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await page.getByRole("button", { name: "建一个培育项目" }).click();
+      await page.locator(".prop-proj-one").filter({ hasText: "新培育" }).waitFor();
+      expect(await page.getByRole("note").allInnerTexts()).toContain("已建好培育项目（潜客培育），接着写完保存就行；请在 今天 10:30 前记录一条有效沟通");
+      expect(await page.locator(".prop-ok").isDisabled()).toBe(false);
+      await page.locator(".prop-ok").click();
+      await page.waitForFunction(() => Reflect.get(window, "__交"));
+      expect((await page.evaluate(() => Reflect.get(window, "__交") as Record<string, unknown>)).content).toBe("电话聊了报价");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("不能一键建但说得清原因的（T-0763）：不摆按钮，写那一句，「去建项目」还在", async () => {
+  const { page } = await open(390, { ok: true, 项目们: [], 能建项目: true, 原因: "要先判定，请用「新建项目」" });
+  try {
+    await page.getByText("要先判定，请用「新建项目」").waitFor();
+    expect(await page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+    expect(await page.getByRole("link", { name: "去建项目" }).count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   } finally { await page.close(); }
 });

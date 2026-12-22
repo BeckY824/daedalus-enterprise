@@ -62,7 +62,7 @@ import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
 import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
-import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
+import { 公海别线的 } from "@/lib/enterprise/pool-line-guard"; import { 别线计划们 } from "@/lib/enterprise/pool-line-ai"; import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { 页面可自动分配, 暂不分配项目of, 市场分配限指定 } from "@/lib/enterprise/cust-auto-assign";
@@ -333,7 +333,7 @@ export default async function CustomerDetailPage({
     项目区.已并入口 = <><MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />{冷卡}</>;
     项目区.AI卡钮 = await AI卡钮of(项目区.当前.AI卡入口, 项目区.当前.p);
   }
-  const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null];
+  const [[汇总, 跟进去处, 可见项目], 转让选项, 全待办计划] = 只项目几样 ?? [[null, null, null], null, null]; const 遮主题 = await 别线计划们(me, [...customer.plans, ...(全待办计划 ?? [])]); // 同事挂在别线公海项目上的计划：行留着，主题不给（T-0803）
   // 同事项目上的待办计划不露标题 / 负责人 / 链接，只数条数（P0-3，P-看-12、P-界面-62）：留下没挂项目的（含 P-转-10 市场留下的）、挂在我看得到的项目上的、本人的；
   // 可见项目用沟通汇总已算好的那一份，不另查库。「下次跟进」那一条同口径：被滤掉的话换成留下的里最早的
   // E-1005（Even 12-07）：我是这位客户的负责人 = 名下全部计划、待办的内容都看得到（挂在我看不到的同事项目上的，项目名不露、标「同事在推的项目」，P-看-12），只能动自己的；
@@ -608,7 +608,7 @@ export default async function CustomerDetailPage({
         customer.plans[0]
           ? {
               id: customer.plans[0].id,
-              subject: 公海文字打码(customer.plans[0].subject, 在公海),
+              subject: 遮主题.has(customer.plans[0].id) ? 别线内容不显示 : 公海文字打码(customer.plans[0].subject, 在公海),
               plannedAt: scheduleValue(customer.plans[0].plannedAt, customer.plans[0].plannedOn)!,
               plannedHasTime: customer.plans[0].plannedHasTime,
               method: customer.plans[0].method,
@@ -629,7 +629,7 @@ export default async function CustomerDetailPage({
       同事待办数={同事待办数}
       待办计划={标过的待办计划
         ? 标过的待办计划
-            .map((p) => ({ id: p.id, subject: 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
+            .map((p) => ({ id: p.id, subject: 遮主题.has(p.id) ? 别线内容不显示 : 公海文字打码(p.subject, 在公海), plannedAt: scheduleValue(p.plannedAt, p.plannedOn), plannedHasTime: p.plannedHasTime, ...(p.carriedFrom ? { 接手自: p.carriedFrom } : {}), 他人: p.他人, 可操作: p.可操作, 标签: p.标签 }))
             .sort((a, b) => (a.plannedAt ?? "").localeCompare(b.plannedAt ?? ""))
         : undefined}
     />

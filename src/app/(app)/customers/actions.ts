@@ -124,6 +124,7 @@ import { 带客户编号 } from "@/lib/customer-no";
 import { 市场指定方向挡, 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 认分配方向 } from "@/lib/enterprise/customer-region";
 import { 市场分配指定挡 } from "@/lib/enterprise/cust-auto-assign";
+import { 批量转让写时能用, 没开通批量转让话 } from "@/lib/enterprise/paid-assign";
 import { 新建后定线 } from "@/lib/enterprise/flow-line";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
 
@@ -1556,6 +1557,7 @@ async function assignSalesOwner内(ids: string[], salesOwnerId: string, 原因?:
   ids = [...new Set(ids)];
   const b = await getBusiness();
   if (!ids.length) return { ok: true, updated: 0, unchanged: 0, missing: 0 };
+  if (ids.length > 1 && !(await 批量转让写时能用(prisma))) return { ok: false, error: 没开通批量转让话 }; // 付费（T-0813）；一位的是标准版，不看
   // 企业版转让原因（10-27，字典「转让原因」，可不选）：停用了的不收；非企业版忽略
   const 选 = await 选的原因("transfer", 原因);
   if (!选.ok) return 选;

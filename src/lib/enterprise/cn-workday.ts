@@ -17,6 +17,8 @@
  * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，挂起日在 Setting enterprise.handover_holiday_since 那天及以后的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
 
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 设免打扰, 时段缓存毫秒 } from "./quiet-hours";
+
 type 年表 = {
   /** 放假区间（含两头，北京日期 YYYY-MM-DD） */
   放假: readonly (readonly [string, string])[];
@@ -117,41 +119,8 @@ export function 取交接节假日起(): string | null {
   return 交接节假日起;
 }
 
-/**
- * 免打扰（E-978 第 4 条，1A / 2A）：开关 + 起止时刻（北京时间，整点或半点）。默认开、22:00–08:30；开关关 = 夜里也照常计时（周末、节假日不归它管）。
- * Setting 存 { 起, 止 }（小时数，整点或半点，如 8.5 = 08:30）；坏值、没设 = 默认。跟着 刷新公司自定日 一起读
- */
-export const 免打扰key = "enterprise.quiet_hours";
-/** 开关 = 组织规则「免打扰」（rules-table.ts）那一行；没拨过 = 开；存的是 JSON false = 关 */
-export const 免打扰开关key = "enterprise.rule.quiet_hours";
-export type 免打扰设定 = { 开着: boolean; 起: number; 止: number };
-export const 默认免打扰: 免打扰设定 = { 开着: true, 起: 22, 止: 8.5 };
-let 免打扰现 = 默认免打扰;
-export function 规整免打扰(v: unknown, 开关?: unknown): 免打扰设定 {
-  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
-  const 整点 = (x: unknown, 默: number) => (typeof x === "number" && Number.isInteger(x * 2) && x >= 0 && x < 24 ? x : 默);
-  const 起 = 整点(o.起, 默认免打扰.起);
-  const 止 = 整点(o.止, 默认免打扰.止);
-  return { 开着: 开关 !== false, ...(起 === 止 ? { 起: 默认免打扰.起, 止: 默认免打扰.止 } : { 起, 止 }) };
-}
-export const 设免打扰 = (v: unknown, 开关?: unknown): void => { 免打扰现 = 规整免打扰(v, 开关); };
-export const 读免打扰 = (): 免打扰设定 => 免打扰现;
-
-/** 北京时间夜里（免打扰 [起, 止) 点，开关关 = 没有夜里）；周末、节假日不归它管。原在 reply-overdue.ts，分配时段（assign-slot.ts）也要用，搬到这里 */
-export function 在夜里(t: Date): boolean {
-  const { 开着, 起, 止 } = 读免打扰();
-  if (!开着) return false; // E-978 1A：开关关 = 夜里也照常计时，全天 24 小时一样（周末、节假日不归开关管，见 不执行）
-  const 墙 = new Date(t.getTime() + 京偏);
-  const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60; // 止 可以是半点（默认 08:30 = 8.5）
-  return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
-}
-/** 只看免打扰设的起止（不管开关开没开）：休息日照常计时的白天范围用它——免打扰关了，周末也不变成全天（E-1244：周末白天 08:30–22:00），改了时段跟着改 */
-export function 在夜里时段(t: Date): boolean {
-  const { 起, 止 } = 读免打扰();
-  const 墙 = new Date(t.getTime() + 京偏);
-  const h = 墙.getUTCHours() + 墙.getUTCMinutes() / 60;
-  return 起 > 止 ? h >= 起 || h < 止 : h >= 起 && h < 止;
-}
+// 免打扰时段搬到 quiet-hours.ts（纯函数，界面也用；T-0469）；这里引进来读库、原样再导出，老引用不变
+export { 免打扰key, 免打扰开关key, 默认免打扰, 规整免打扰, 设免打扰, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延, 在用免打扰, type 免打扰设定 } from "./quiet-hours";
 
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
@@ -166,14 +135,14 @@ export function 设公司自定日(列表: readonly 公司自定日[]): void {
 }
 /** 先读库里这份（动态引入，纯函数那边的测试不用连库）；10 秒内读过不重读；读不出来不抛、留着旧的 */
 export async function 刷新公司自定日(强制 = false): Promise<void> {
-  const 节流中 = !强制 && Date.now() - 上次读 < 10_000;
+  const 节流中 = !强制 && Date.now() - 上次读 < 时段缓存毫秒;
   if (节流中 && 读过交接起) return;
-  if (!强制 && Date.now() - 读失败于 < 10_000) return; // 刚失败过，下个周期再试
+  if (!强制 && Date.now() - 读失败于 < 时段缓存毫秒) return; // 刚失败过，下个周期再试
   try {
     const { getSetting } = await import("@/lib/settings");
     // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的
     if (!节流中) 设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
-    设免打扰(await getSetting<unknown>(免打扰key), await getSetting<unknown>(免打扰开关key));
+    设免打扰(await getSetting<unknown>(免打扰key), await getSetting<unknown>(免打扰开关key), await getSetting<unknown>(旧免打扰key));
     const 起 = await getSetting<unknown>(交接节假日起key);
     if (typeof 起 === "string") 设交接节假日起(起);
     读过交接起 = true;

@@ -96,9 +96,10 @@ describe("开关与入口", () => {
     await raw.entMember.create({ data: { userId: u.id, bizRole: "director" } });
     return { id: u.id, role: "ADMIN" };
   }
-  it("键不在能力表里（现状模式不被当新增关死）", async () => {
-    const { 能力表 } = await import("@/lib/capability-data");
-    expect(Object.values(能力表) as string[]).not.toContain(附件占比键);
+  it("键登记在能力表里、也在现状放行里（T-0810：不登记的话普通授权签不进；不放行的话现状模式打不开）", async () => {
+    const { 能力表, 现状放行新增 } = await import("@/lib/capability-data");
+    expect(Object.values(能力表) as string[]).toContain(附件占比键);
+    expect(现状放行新增 as readonly string[]).toContain(附件占比键);
   });
   it("现状模式（无授权文件）下开关写 true 能开", async () => {
     const me = await 老板();

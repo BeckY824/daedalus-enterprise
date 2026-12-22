@@ -18,6 +18,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
 import { 生效客户范围 } from "@/lib/enterprise/customer-scope";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
+import { 电话筛选失效 } from "@/lib/enterprise/stale-phone-filter";
 import { 规整币种 } from "@/lib/currency";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
 import { 客户节点排序ids } from "@/lib/project/customer-node-sort";
@@ -80,6 +81,8 @@ export async function 客户列表取页(raw: Record<string, string>): Promise<(
   // 企业版项目模式 ?pool=1 列表页会转去 /pool，不是这张表
   if (企 && b.projectMode && raw.pool === "1") return null;
   const me = await requireUser();
+  // 列表按手机号筛着、电话后来被藏掉：名单已经不是进来前那张，不给箭头，免得跳到没筛过的客户（T-0805）
+  if (await 电话筛选失效(raw, me.id)) return null;
   if (企 && b.projectMode && !在看子集(raw)) {
     const 记 = await 记的看法();
     // 市场角色 / 被挡转来的（同 page.tsx）：/customers 摆的是「我分出去的」那套项目页，不是这张客户表

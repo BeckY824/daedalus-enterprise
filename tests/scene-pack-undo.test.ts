@@ -7,17 +7,19 @@ const mocks = vi.hoisted(() => ({
   user: { id: "", name: "", email: "a@x", role: "SALES", title: "", avatar: null },
   坏键: null as string | null,
   坏记包: false,
+  坏设键: null as string | null,
+  关不回: false,
   写后钩: null as null | (() => Promise<void>),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
 vi.mock("@/lib/settings", async (orig) => {
   const m = await orig<typeof import("@/lib/settings")>();
-  return { ...m, setSetting: async (k: string, v: string) => { if (mocks.坏记包 && k === "enterprise.scenePack.current") throw new Error("模拟记包失败"); return m.setSetting(k, v); } };
+  return { ...m, setSetting: async (k: string, v: string) => { if (mocks.坏记包 && k === "enterprise.scenePack.current") throw new Error("模拟记包失败"); if (mocks.坏设键 === k) throw new Error("模拟设置写失败"); return m.setSetting(k, v); } };
 });
 vi.mock("@/lib/capability-store", async (orig) => {
   const m = await orig<typeof import("@/lib/capability-store")>();
-  return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k) throw new Error("模拟写失败"); await m.写能力开关(k, v); const 钩 = mocks.写后钩; mocks.写后钩 = null; if (钩) await 钩(); } };
+  return { ...m, 写能力开关: async (k: string, v: boolean | undefined) => { if (mocks.坏键 === k || (mocks.关不回 && k === "lead-quota" && v === false)) throw new Error("模拟写失败"); await m.写能力开关(k, v); const 钩 = mocks.写后钩; mocks.写后钩 = null; if (钩) await 钩(); } };
 });
 
 import { prisma } from "@/lib/prisma";
@@ -278,5 +280,53 @@ describe("开回被关掉的功能模块", () => {
     expect(t).toContain("撤回上次应用");
     expect(t).toContain("开回功能模块");
     expect(t).toContain("只能撤最近一次应用");
+  });
+});
+
+/** T-0813 审后：每人限额关着时「不设配额」一律当开着，场景包要按库里存的算 */
+describe("每人限额关着：「不设配额」按库里存的值算", () => {
+  const 写 = async (k: string, v: unknown) => { await prisma.setting.upsert({ where: { key: k }, update: { value: JSON.stringify(v) }, create: { key: k, value: JSON.stringify(v) } }); invalidateSettingsCache(); 清能力缓存(); await 载入能力开关(); };
+  const 存的 = async () => (await prisma.setting.findUnique({ where: { key: "enterprise.lead_assign.no_quota" } }))?.value;
+  beforeEach(async () => { 还原.push(授权(true)); await 写(能力键前缀 + "lead-quota", false); await 写("enterprise.lead_assign.no_quota", false); });
+
+  it("存的是「按配额」：套「协同」列出这一项，并真写成不设配额；撤回写回", async () => {
+    const p = await 预("协同");
+    expect(p.打开).toContainEqual(expect.objectContaining({ 键: "no_quota", 从: false, 到: true }));
+    expect(await 应用场景包("协同", p.指纹, "协同")).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([true, "true"]);
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true, 失败: [] });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
+  });
+  it("T-0819：限额开了、「不设配额」没写成：限额关回原样，两项都列进没写成，不进撤回快照", async () => {
+    const p = await 预("协同");
+    mocks.坏设键 = "enterprise.lead_assign.no_quota";
+    const r = await 应用场景包("协同", p.指纹, "协同").finally(() => { mocks.坏设键 = null; });
+    expect(r.ok).toBe(false);
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
+    expect(r.失败.map((x) => x.键).sort()).toEqual(["cap:lead-quota", "no_quota"]);
+    expect(r.失败.find((x) => x.键 === "cap:lead-quota")!.错).toContain("已关回原样");
+    expect(r.成功.map((x) => x.键)).not.toContain("cap:lead-quota");
+    expect((await 读撤回快照())!.项.map((x) => x.键)).not.toContain("cap:lead-quota");
+  });
+  it("T-0819：限额也没关回去：仍算写成（能撤回），结果里说清现在按旧配额限人", async () => {
+    const p = await 预("协同");
+    mocks.坏设键 = "enterprise.lead_assign.no_quota";
+    mocks.关不回 = true;
+    const r = await 应用场景包("协同", p.指纹, "协同").finally(() => { mocks.坏设键 = null; mocks.关不回 = false; });
+    expect(await 开着("lead-quota")).toBe(true);
+    expect(r.成功.map((x) => x.键)).toContain("cap:lead-quota");
+    expect(r.失败.map((x) => x.键)).toEqual(["no_quota"]);
+    expect(r.失败[0].错).toContain("按旧配额限人");
+  });
+  it("存的是「按配额」：套「强管控」再撤回，存的值一直是 false", async () => {
+    const p = await 预("强管控");
+    expect(p.关掉.map((x) => x.键)).not.toContain("no_quota");
+    expect(await 应用场景包("强管控", p.指纹, "强管控")).toMatchObject({ ok: true });
+    const u = await 预览撤回场景包();
+    if (!u.ok || !u.有) throw new Error("应有撤回");
+    expect(await 撤回场景包(u.预览.指纹, "撤回")).toMatchObject({ ok: true });
+    expect([await 开着("lead-quota"), await 存的()]).toEqual([false, "false"]);
   });
 });

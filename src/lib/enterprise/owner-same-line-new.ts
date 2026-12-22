@@ -9,6 +9,7 @@ import { 权限组织 } from "./org";
 import { 同线话, 接手人的线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "./owner-same-line-core";
 import { 算市场转客户 } from "./market-transfer";
 import { 是业务线 } from "./assign-line";
+import { 自动分配能用 } from "./auto-assign-on";
 
 export async function 新建跨线问题(我: string, 负责人: string, 表单线: string | null | undefined): Promise<string | null> {
   const org = await 权限组织();
@@ -24,7 +25,7 @@ export async function 新建跨线问题(我: string, 负责人: string, 表单�
 export async function 新建别线问题(我: string, 对象线: string | null | undefined, 对象: "客户" | "项目", 例外?: { 客户线?: string | null; 分出去?: boolean }): Promise<string | null> {
   const org = await 权限组织();
   if (!org) return null;
-  if (可跨线分出(org, 我)) return !例外?.分出去 && 新建别线话(受线管的线(org, 我), 对象线, 对象) ? 留自己名下话(对象线 as 线名) : null;
+  if (可跨线分出(org, 我)) return !例外?.分出去 && 新建别线话(受线管的线(org, 我), 对象线, 对象) ? 留自己名下话(对象线 as 线名, !自动分配能用()) : null;
   if (例外?.客户线 && 例外.客户线 === 对象线) return null;
   return 新建别线话(受线管的线(org, 我), 对象线, 对象);
 }

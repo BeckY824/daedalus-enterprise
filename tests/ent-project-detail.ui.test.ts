@@ -1743,6 +1743,11 @@ it("11-01 会议 §13：节点图标前留一点间隔；D4（用户 11-21 定�
     expect(灰字).toBe(await 色("var(--text-muted)"));
     await page.locator(".proj-stage-acts .proj-stage-tip").first().hover();
     await page.locator(".ant-tooltip").filter({ hasText: /\S/ }).first().waitFor();
+    // T-0456：键盘也读得到——外面那层能聚焦，读屏念的就是浮层那句
+    const 灰壳 = page.locator(".proj-stage-acts .proj-stage-tip").first();
+    expect(await 灰壳.getAttribute("tabindex")).toBe("0");
+    expect((await 灰壳.getAttribute("aria-description"))?.trim()).toBeTruthy();
+    await page.locator(".ant-tooltip").filter({ hasText: (await 灰壳.getAttribute("aria-description"))! }).first().waitFor();
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

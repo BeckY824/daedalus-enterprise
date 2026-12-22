@@ -9,6 +9,8 @@ import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 设规则 } from "../org-actions";
 import HistoryFromRow from "../HistoryFromRow";
+import QuietHoursRow from "./QuietHoursRow";
+import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import type { OrgCtx } from "./org-shared";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
@@ -26,6 +28,8 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
     else if (await 跑("豁免次数", () => 设豁免次数(n, 原), `每人每月豁免改成 ${n} 次`)) return;
     set次数还原((x) => x + 1);
   };
+  /** 说明里的钟点照现在设的免打扰时段写 */
+  const 说明 = (名: 规则名) => 按时段写(规则[名].说明, value.免打扰时段);
   // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
   const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
   const 开着 = (名: 规则名) => {
@@ -43,7 +47,7 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
     const 成了 = await 问后果({
       题: `${v ? "打开" : "关掉"}「${规则[名].名}」？`,
       后果: [
-        { 标: "全员", 级: "警", 话: v ? 规则[名].说明 : 关掉后果[名] ?? `关掉以后不再按「${规则[名].名}」管，所有人回到没开时的样子` },
+        { 标: "全员", 级: "警", 话: v ? 说明(名) : 关掉后果[名] ?? `关掉以后不再按「${规则[名].名}」管，所有人回到没开时的样子` },
         { 标: "能改回", 话: "随时可以再拨回来，已有的客户、项目、记录不会删" },
       ],
       是: v ? "确认打开" : "确认关掉",
@@ -74,7 +78,7 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
                 title={没买 ? 没这项话 : 打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
                 onChange={(v) => void 拨(名, v)} />
               <b className="org-rule-name">{规则[名].名}</b>
-              <p className="muted org-rule-say">{规则[名].说明}</p>
+              <p className="muted org-rule-say">{说明(名)}</p>
               {没买 && <p className="org-rule-say org-rule-lock" role="note" data-testid="org-rule-lead-giveup-none">{没这项话}{开着(名) ? "；现在开着不起作用，可以关掉" : ""}</p>}
               {!没买 && (打不开 || 不起作用) && (
                 <p className="org-rule-say org-rule-lock" role="note">
@@ -82,7 +86,8 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
                 </p>
               )}
               {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
-              {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} />}
+              {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} 免打扰时段={value.免打扰时段} />}
+              {名 === "免打扰" && value.免打扰时段 && <QuietHoursRow ctx={ctx} 值={value.免打扰时段} />}
               {名 === "主动放弃" && !没买 && 开着(名) && value.豁免 && (
                 <div className="org-rule org-rule-sub">
                   <span className="org-rule-name">每人每月</span>

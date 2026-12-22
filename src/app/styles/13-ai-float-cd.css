@@ -138,6 +138,7 @@
 /* 没有能记的在推项目时记沟通（P-界面-35）：弹框里写明这条记为客户沟通 */
 .fu-np-note { color: var(--brand-deep); }
 .fu-np { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 32px; }
+.fu-np:empty { display: none; }
 .fu-np-note { overflow-wrap: anywhere; }
 .fu-np-ask { color: var(--text-muted); font-size: var(--fs-note); }
 /* 客户转让一个框（dt.transfer）：选人、一起转、原因三行 */
@@ -391,7 +392,7 @@ p.empty-demo-err, .home-rename-err { max-width: none; white-space: normal; overf
 .pd-team-add-who { width: 100%; min-width: 0; }
 .pd-team-add-row { display: flex; gap: 8px; min-width: 0; }
 .pd-team-add-role { flex: 1 1 auto; min-width: 0; }
-.pd-team-add-row > .ant-btn { flex: none; }
+.pd-team-add-row > :is(.ant-btn, .why-off) { flex: none; }
 /* 提成卡的行、字段名（ProjectCommission.tsx）：卡片改进第三阶段对齐到 68 / 92（标签列 68 + 隔 8，值离卡左 92；原来行内 64 + 隔 12），
    只剩一套外观后和底子合成一条（11-23）。字段名 13 灰一行省略，值不许把行撑宽 */
 .pd-cm-row { display: flex; column-gap: 8px; align-items: baseline; margin-bottom: 8px; min-width: 0; flex-wrap: nowrap; }

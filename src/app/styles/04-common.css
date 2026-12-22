@@ -315,3 +315,9 @@
 .proj-card-filter .anticon-close { flex: none; }
 /* 搜索时看板上方「搜到 N 个项目」 */
 .pipe-found { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); }
+
+/* 灰按钮说明的外壳（SchemeC WhyOff，T-0456）：灰着时按钮不接鼠标，悬停 / 点击 / 焦点都落到这层 */
+.why-off { display: inline-flex; max-width: 100%; }
+.why-off[data-off] { cursor: not-allowed; }
+.why-off[data-off] > :is(button, .ant-btn):disabled { pointer-events: none; }
+.why-off[data-off]:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-ctl); }

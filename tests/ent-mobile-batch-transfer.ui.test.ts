@@ -55,14 +55,14 @@ beforeAll(async () => {
     const 页行=[[行('c1',长),行('c2','乙客户'),行('c3','丙客户')],[行('c4','丁客户'),行('c5','戊客户'),行('c6','己客户')]];
     // 参：{页:1|2, 总:60, 词:筛选关键词}
     window.__render=(参)=>root.render(<div className='has-bottom-nav'><ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><我Provider value={{id:'me',name:'小王'}}>
-      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} 放不了ids={参.放不了??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
+      <CustomersView rows={页行[(参.页??1)-1]} total={参.总??60} page={参.页??1} requestedPage={String(参.页??1)} pageSize={3} users={users} channels={[]} 只读ids={参.只读??[]} 放不了ids={参.放不了??[]} 删不了ids={参.删不了??[]} filters={{keyword:参.词??''}} 客户数={参.总??60} 企业版 能转出自己的={参.能转??true} 没开通批量转让={参.没批量??false} 能删={参.能删??true} 转让原因={{选项:['工作量调整'],自己:'me'}} />
     </我Provider></BusinessProvider></App></ConfigProvider></div>);
   `);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[]; 放不了?: string[] };
+type 参 = { 没批量?: boolean; 能删?: boolean; 页?: number; 总?: number; 词?: string; 能转?: boolean; 只读?: string[]; 放不了?: string[]; 删不了?: string[] };
 async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}) {
   const page = await browser.newPage({ viewport: { width, height: 844 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -211,6 +211,24 @@ it("1280：不出手机那排「选择」钮，表格勾选和批量条照旧", 
   } finally { await page.close(); }
 });
 
+it("T-0456 1280：批量条「删除」「转让给同事」灰着时，键盘也读得到为什么；换勾能动的就不出", async () => {
+  const { page, errors } = await 开(1280, { 放不了: ["c2"], 删不了: ["c2"] });
+  try {
+    await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').check();
+    for (const [钮, 话] of [[/删除$/, "勾的都不是你负责的，删不了；换勾你负责的客户再删"], [/转让给同事$/, "不能由你转让"]] as const) {
+      const 灰 = 批量条(page).getByRole("button", { name: 钮 });
+      expect(await 灰.isDisabled()).toBe(true);
+      await 灰.locator("xpath=..").focus();
+      await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)").filter({ hasText: 话 }).waitFor();
+    }
+    await page.locator('tr[data-row-key="c3"] .ant-checkbox-input').check();
+    const 删 = 批量条(page).getByRole("button", { name: /删除$/ });
+    expect(await 删.isEnabled()).toBe(true);
+    expect(await 删.locator("xpath=..").getAttribute("tabindex")).toBeNull();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("P-界面-79 390：勾了不能由自己转的，「转让给同事」灰着，为什么直接写在条里（手机没有悬停）", async () => {
   const { page, errors } = await 开(390, { 放不了: ["c2"] });
   try {
@@ -299,4 +317,44 @@ for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消", "翻页
     await expect.poll(() => 批量条(page).innerText()).toContain("60 位已选");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it("没开通批量转让（付费，T-0813）：手机没有「选择」入口；电脑勾了也没有「转让给同事」，打开着照旧有", async () => {
+  const 手机 = await 开(390, { 没批量: true });
+  try {
+    expect(await 手机.page.getByRole("button", { name: "选择", exact: true }).count()).toBe(0);
+    expect(手机.errors).toEqual([]);
+  } finally { await 手机.page.close(); }
+  for (const 没批量 of [false, true]) {
+    const { page, errors } = await 开(1280, { 没批量 });
+    try {
+      await page.locator("tr.ant-table-row .ant-checkbox-input").first().check();
+      await page.locator("tr.ant-table-row .ant-checkbox-input").nth(1).check();
+      expect(await page.getByRole("button", { name: /转让给同事$/ }).count()).toBe(没批量 ? 0 : 1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("没开通批量转让：全选本页后不给「选择全部」；一样批量操作都没有的人连勾选列也没有，还能退回公海 / 删除的照旧勾", async () => {
+  const 都放不了 = ["c1", "c2", "c3"];
+  for (const [参, 有勾, 有跨页] of [
+    [{ }, true, true],
+    [{ 没批量: true }, true, false],
+    [{ 没批量: true, 能删: false }, true, false], // 还能退回公海
+    [{ 没批量: true, 放不了: 都放不了 }, true, false], // 还有删除
+    [{ 没批量: true, 能删: false, 放不了: 都放不了 }, false, false],
+  ] as const) {
+    const { page, errors } = await 开(1280, { ...参, 总: 60, ...("放不了" in 参 ? { 放不了: [...参.放不了] } : {}) });
+    try {
+      await page.locator('tr[data-row-key="c2"]').waitFor();
+      expect(await page.locator("tr.ant-table-row .ant-checkbox-input").count()).toBe(有勾 ? 3 : 0);
+      if (有勾) {
+        await page.getByRole("checkbox", { name: "全选本页" }).first().check();
+        expect(await 批量条(page).innerText()).toContain("3 位已选");
+        expect(await page.getByTestId("cross-page-select").count()).toBe(有跨页 ? 1 : 0);
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });

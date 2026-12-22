@@ -18,6 +18,7 @@ import { 要跟Context } from "@/components/FollowDue";
 import { 疑似重复页 } from "./dupe-words";
 import FollowPlanBox from "./FollowPlanBox";
 import { Button, Space, Dropdown, Tag, Segmented, Tooltip, type MenuProps, type SelectProps } from "antd";
+import { WhyOff } from "@/components/SchemeC"; import { 批量删灰话 } from "@/lib/disabled-why";
 import { 造领取闸, type 领取闸 } from "@/lib/enterprise/pool-click-guard";
 import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import {
@@ -163,7 +164,7 @@ type Props = {
   /** 老板（管理员）：公海里的客户能直接「分配给…」某位同事（2026-10-20）。业务员不摆 */
   能分配公海?: boolean;
   /** 企业版负责人转出自己的客户（11-02）：批量分配摆给他，选了别人的服务端 assignSalesOwner 拦 */
-  能转出自己的?: boolean;
+  能转出自己的?: boolean; /** 没开通「批量转让」（付费，T-0813）：勾选后不摆，行末单条「转让」照旧 */ 没开通批量转让?: boolean;
   /** 企业版只有老板和总管理员能导入导出（10-27 会议），别人不摆按钮；不是企业版一律 true */
   能导入导出?: boolean;
   /** 企业版普通销售新建客户负责人只能是自己（10-27 会议） */
@@ -396,7 +397,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -1319,7 +1320,7 @@ export default function CustomersView({
           <div>
             <Space size={2}>
               {公海里 && 能新建和领取 && 能领 && (
-                <Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
+                <WhyOff why={领不回.has(r.id) && 原负责人不能领回提示}><Button className="row-act" aria-label={`领取 ${叫(r)}`} disabled={领不回.has(r.id)} loading={领取中id === r.id} size="small"
                   onClick={async () => {
                     // 「⋯」菜单刚弹出 / 收起的半秒里位置在动，连点会穿过去点到这一行的领取；一次领取没回来前也不接第二次
                     if (!取领取闸().可以领()) {
@@ -1329,7 +1330,7 @@ export default function CustomersView({
                     }
                     set领取中id(r.id);
                     try { 公海提示(await 领取([r.id]), "领取", [r.id]); } finally { 取领取闸().领完了(); set领取中id(null); }
-                  }}>领取</Button>
+                  }}>领取</Button></WhyOff>
               )}
               {/* 菜单画在 body 上，但 React 事件照组件树冒泡到这一行：不拦住，点完就跟着进了记录页 */}
               {/* 展开时先把表单料拿起来（同「新建 ▾」），点「编辑」多半不用再等；还在取时这一行的按钮转圈、各行菜单都点不了（防连点） */}
@@ -1460,14 +1461,14 @@ export default function CustomersView({
   const 新建钮 = <NewMenuButton key="new" 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
 
   // 批量转让（企业版）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦）。钮是电脑批量条和手机卡片批量条共用的；按钮文字写全（P-界面-43），选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
-  const 摆批量转让 = !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
+  const 摆批量转让 = !没开通批量转让 && !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
   const 批量转让钮 = (selected: string[], 清空: () => void, 选中行: CustomerRow[], 写出 = false) => {
     // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）。写出：手机没有悬停，原因直接写在条里（P-界面-79）
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
     const 灰 = 转让待分配话 && 转让待分配ids.length && 选中行.some((r) => 转让待分配ids.includes(r.id)) ? 转让待分配话
       : 转不了数 ? `选中的有 ${转不了数} 位不能由你转让：虚线下属名下的只能看，别的要负责人本人、直属上级、所在条线总管理或系统管理员来转。去掉${转不了数 > 1 ? "这几位" : "这位"}再试` : "";
-    return <><span title={灰 || undefined}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
-      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></span>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
+    return <><WhyOff why={灰}><Button size="small" icon={<UserSwitchOutlined />} disabled={!!灰}
+      onClick={() => { set转让框挂过(true); set转让框({ ids: [...selected], 清空 }); }}>转让给同事</Button></WhyOff>{写出 && 灰 && <span className="list-sel-note" role="status">{灰}</span>}</>;
   };
 
   return (
@@ -1677,9 +1678,9 @@ export default function CustomersView({
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
         }
-        // 跨页全选只客户页开（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
-        跨页选={!公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
-        批量={(selected, 清空, 选中行) => {
+        // 跨页全选只客户页开、且能批量转让才给（页外的只能转让，不能转就没事可做，T-0813）（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
+        跨页选={摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
+        批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 能删 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
           const 含页外 = selected.length > 选中行.length;
@@ -1766,20 +1767,19 @@ export default function CustomersView({
             >
               <Button size="small" icon={<TagsOutlined />}>批量状态</Button>
             </Dropdown>}
-            {!含页外 && !含只读能转 && 能删 && <Button
+            {!含页外 && !含只读能转 && 能删 && <WhyOff why={selected.every((id) => 删不了.has(id)) && 批量删灰话(选中行.length > 0 && 选中行.every((r) => !!r.pool))}><Button
               size="small"
               icon={<DeleteOutlined />}
               // 写出是谁、会一起删掉什么（排查 B1）：人得对得上自己勾的是哪几位
               // 勾的全是删不了的：灰着；混着的不再整批拦下，框里写明跳过谁、删其余的（原型 cu.bulkdel）
               disabled={selected.every((id) => 删不了.has(id))}
-              title={selected.every((id) => 删不了.has(id)) ? "勾的都不是你负责的，删不了" : undefined}
               onClick={() => {
                 const 名 = (id: string) => { const r = 选中行.find((x) => x.id === id); return { id, name: r ? 叫(r) : "" }; };
                 void 问删除(selected.filter((id) => !删不了.has(id)).map(名), 清空, selected.filter((id) => 删不了.has(id)).map(名));
               }}
             >
               删除
-            </Button>}
+            </Button></WhyOff>}
             {/* 其他按钮没了要说为什么（窄宽度：文字自己换行、不挤按钮）；跨页全选数不出 N 就不写数 */}
             {含只读能转 && <span className="muted list-sel-note" data-testid="只能转让提示">{含页外 ? "含只能转让的客户，其他操作先去掉这几位" : `含 ${只读能转数} 位只能转让的客户，其他操作先去掉这几位`}</span>}
           </>

@@ -17,6 +17,7 @@ import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
@@ -51,6 +52,7 @@ import { 是状态类, 系统用项, 项值 } from "@/lib/enterprise/status-dict
 import { aiUsageThisMonth } from "@/lib/ai-usage";
 import { multiTenant } from "@/lib/tenant/context";
 import { 规则开着, 规则名们 } from "@/lib/enterprise/rules";
+import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 同名带邮箱 } from "@/lib/utils";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { 读费用设置 } from "@/lib/project/fee-settings";
@@ -86,6 +88,7 @@ import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
 import { 整理授权信息 } from "@/lib/license-view";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 授权未含的 } from "@/lib/enterprise/switch-license";
 
 /**
  * 设置的正文（服务端组件，负责取数）。/settings 整页用它（12-07 起设置不再有浮层）。
@@ -98,6 +101,7 @@ async function 粘贴开关现值() {
   const 库 = await 读库能力开关();
   await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，「直写实际生效」才和业务读法同一份
   const 值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 库)])) as Record<粘贴开关键, boolean>;
+  const 授权未含们 = 授权未含的(值); // 其余登记过的（结算口径、隐藏底价……，T-0810）：同下面三项，显示关并标「授权未含」
   const 直写授权未含 = 值.paste_direct_write && !新功能开着(直写功能键);
   值.paste_direct_write = 新功能开着(直写功能键);
   // 接收日历（付费）同直写：按授权实际生效显示，库里开了授权没含 → 显示关并标「授权未含」
@@ -106,7 +110,8 @@ async function 粘贴开关现值() {
   // 自动分配（付费，T-0577）同上
   const 自动分配授权未含 = 值.auto_assign && !自动分配能用();
   值.auto_assign = 自动分配能用();
-  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含 };
+  for (const k of 授权未含们) 值[k] = false;
+  return { 值, 直写授权未含, 接收日历授权未含, 自动分配授权未含, 授权未含们 };
 }
 
 export default async function SettingsBody() {
@@ -314,6 +319,8 @@ export default async function SettingsBody() {
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
+  const { 起: 免打扰起, 止: 免打扰止 } = 规整免打扰(await getSetting<unknown>(免打扰key));
+  const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -346,6 +353,7 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          免打扰时段,
           豁免: { 可用: 授权允许(能力表.豁免), 次数: 每月豁免次数 },
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
@@ -354,6 +362,7 @@ export default async function SettingsBody() {
           直写授权未含: 粘贴现?.直写授权未含 ?? false,
           接收日历授权未含: 粘贴现?.接收日历授权未含 ?? false,
           自动分配授权未含: 粘贴现?.自动分配授权未含 ?? false,
+          授权未含们: 粘贴现?.授权未含们,
           历史起算: 历史起算 ?? undefined,
           统计起算,
           市场部门: 市场部门 ?? null,
@@ -383,7 +392,7 @@ export default async function SettingsBody() {
   */
   const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
+    ? { 免打扰时段, 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
         // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
         驻场暂缓: 可改 ? await (async () => {
           const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));
@@ -456,6 +465,7 @@ export default async function SettingsBody() {
       授权信息={org && (可看 || 范围.身份 === "只读管理员") ? 整理授权信息(带缓存读授权(), users.filter((u) => u.active).length) : null}
       线索配额={线索配额}
       仅回收暂停栏={仅回收暂停栏}
+      没限额={!每人限额能用()}
       线索分配栏={线索分配栏}
       /* 勾了「不管设置」的总管理进不了设置（C1）：导入、回收站这几栏也跟着「可进」走，不只看本人能不能导入（D2-1） */
       企业版导入={企业版() && 可进 && 能导入}

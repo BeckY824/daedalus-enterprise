@@ -220,7 +220,7 @@ describe("定时自动分配", () => {
   });
 });
 
-describe("公海查重领取（只能自动分配）", () => {
+describe("公海查重领取", () => {
   async function 公海客户() {
     序++;
     const 号 = `1390000${String(序).padStart(4, "0")}`;
@@ -230,15 +230,17 @@ describe("公海查重领取（只能自动分配）", () => {
     const 联 = await prisma.contact.create({ data: { name: "王经理", phone: 号, isPrimary: true, customerId: c.id } });
     return { id: c.id, 领: () => 查重领取("手机号", 号, { type: "PHONE", content: "客户来电咨询报价", occurredAt: 时刻转北京墙钟(new Date(Date.now() - 3_600_000))! }, null, { 渠道, 对接人: { 原id: 联.id } }), 框: () => 查重领取框数据("手机号", 号) };
   }
-  it("关着：框和提交都拒，说清找销售管理从公海分配；缓存旧、库里刚关掉也整笔回滚；开着照领", async () => {
+  it("关着：框改成选人（T-0811），不选人提交照拒；缓存旧、库里刚关掉也整笔回滚；开着照领", async () => {
     const x = await 公海客户();
     const 在公海 = () => prisma.customerPool.count({ where: { customerId: x.id } });
     await 拨(false);
-    for (const 做 of [x.框, x.领]) expect(await 做()).toMatchObject({ ok: false, error: expect.stringMatching(/没有开通自动分配.*公海/) });
+    expect(await x.框()).toMatchObject({ ok: true, 指定: { 选项: [{ value: 乙.id }] } });
+    expect(await x.领()).toMatchObject({ ok: false, error: expect.stringMatching(/没有开通自动分配.*请选一位销售/) });
     await 别处关掉();
     expect(await x.领()).toMatchObject({ ok: false, error: expect.stringMatching(没开通) });
     expect([await 在公海(), await 记录数(), await prisma.project.count(), await prisma.followUp.count()]).toEqual([1, 0, 0, 0]);
     await 拨(true);
+    expect(await x.框()).not.toHaveProperty("指定");
     expect(await x.领()).toMatchObject({ ok: true, 接手人: 乙.name });
     expect(await 在公海()).toBe(0);
   });

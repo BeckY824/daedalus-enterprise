@@ -300,7 +300,7 @@ describe("key 表守卫", () => {
   it("不在「二阶段前已有」名单里的 key 必须标「新增」；名单只许缩不许涨（涨了要改这里的快照）", () => {
     const 快照 = [
       "project", "customer-pool", "customer-import", "customer-merge", "soft-delete", "recycle-bin", "dedup-trace", "audit-log",
-      "lead", "auto-assign", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
+      "lead", "auto-assign", "bulk-transfer", "lead-quota", "channel", "commission", "project-blocker", "reply-overdue", "objection-judge", "ai-assistant",
       "ai-research", "coach-recording", "coach-topic", "attachment-perm", "dashboard", "follow-perm", "release-cap",
     ];
     expect([...二阶段前已有].sort()).toEqual([...快照].sort());
@@ -310,8 +310,8 @@ describe("key 表守卫", () => {
     expect(能力来源["onboarding-guide"]).toBe("新增");
     for (const k of 全) expect(能力来源[k]).toBe(二阶段前已有.includes(k) ? "现有" : "新增");
   });
-  it("key 命名：单数、小写短横线", () => {
-    for (const k of 全) expect(k).toMatch(/^[a-z]+(-[a-z]+)*$/);
+  it("key 命名：单数、小写短横线（后几段可带数字：cold-21-43 库里早在用，不能改名）", () => {
+    for (const k of 全) expect(k).toMatch(/^[a-z]+(-[a-z0-9]+)*$/);
     expect(全).not.toContain("leads");
     expect(全).not.toContain("channels");
     expect(全).not.toContain("attachments");

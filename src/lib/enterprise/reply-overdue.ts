@@ -157,7 +157,7 @@ import { 链表统计保鲜 } from "./reply-overdue-stats";
 import { 读组织于, 权限组织 } from "./org";
 import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别们of, type 组织 } from "./org-core";
 import { 只留销售 } from "./assign-line";
-import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段 } from "./cn-workday";
+import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
 import { 记夜扫结果 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "./owner-same-line";
@@ -253,7 +253,7 @@ export { 在夜里, 在夜里时段 };
 
 /** E-978 4A：约了回复时间、计时起点 = 约定基准（被指定的那一位）、且这个基准落在夜里的，夜里照常提醒、收回；其余按免打扰走 */
 export function 被指定者照常(p: { 按分配: boolean }, since: Date, 基: Date): boolean {
-  return !p.按分配 && since.getTime() === 基.getTime() && 在夜里(基);
+  return !p.按分配 && since.getTime() === 基.getTime() && 在途算(基, () => 每份都在夜里(基));
 }
 
 /**
@@ -267,7 +267,7 @@ export function 不执行(t: Date, 夜里照常 = false): boolean {
  * 落在不执行时段的顺延到下一个工作日（北京）早上 08:30；能执行的原样。
  * 夜里过了零点、当天上班 = 当天 08:30；22 点以后、或白天落在休息日 = 从第二天起找第一个上班的日子
  */
-export function 顺延到可执行(t: Date, 夜里照常 = false): Date {
+export const 顺延到可执行 = (始: Date, 夜里照常 = false): Date => 逐份顺延(始, (t) => {
   if (!不执行(t, 夜里照常)) return t;
   const 止 = 读免打扰().止;
   let 日 = 北京日(t);
@@ -275,7 +275,7 @@ export function 顺延到可执行(t: Date, 夜里照常 = false): Date {
   if (墙.getUTCHours() + 墙.getUTCMinutes() / 60 >= 止) 日 = 下一天(日);
   while (!是工作日(日)) 日 = 下一天(日);
   return new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) + 止 * 3_600_000 - 京偏);
-}
+});
 
 type 两格 = { replyStartAt: Date | null; replyEndAt: Date | null };
 
@@ -445,7 +445,7 @@ export function 不执行钟(t: Date, 休息日照常: boolean): boolean {
   return !休息日照常 || 在夜里时段(t);
 }
 /** 同 顺延到可执行：落在不执行时段的顺延到下一个能执行日的 止 点（08:30）；休息日照常 = 休息日也是能执行日 */
-export function 顺延钟(t: Date, 休息日照常: boolean): Date {
+export const 顺延钟 = (始: Date, 休息日照常: boolean): Date => 逐份顺延(始, (t) => {
   if (!不执行钟(t, 休息日照常)) return t;
   const 止 = 读免打扰().止;
   let 日 = 北京日(t);
@@ -453,7 +453,7 @@ export function 顺延钟(t: Date, 休息日照常: boolean): Date {
   if (墙.getUTCHours() + 墙.getUTCMinutes() / 60 >= 止) 日 = 下一天(日);
   while (!休息日照常 && !是工作日(日)) 日 = 下一天(日);
   return new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10)) + 止 * 3_600_000 - 京偏);
-}
+});
 export const 首条步后 = (前: Date, 休息日照常 = false): Date => {
   const t = new Date(前.getTime() + 首条步分钟 * 分);
   return 不执行钟(t, 休息日照常) ? 顺延钟(t, 休息日照常) : t;
@@ -810,13 +810,13 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
       // 约了回复时间的（按分配 = false）照旧 1 小时 + 30 分钟，别的 30/60/90（E-848）
       const 照常 = 被指定者照常({ 按分配: 新.按分配 }, 行.since, 行.anchorAt); // E-978 4A：夜里约定的那一位夜里照常
       // 1213A-69：首次跟进链按负责人自己的休息日设置算（和 走一步 同一个 首条口径）；约了回复时间的不动
-      const 口 = (起: Date, 提醒于: Date | null, 二提醒于: Date | null) => (新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
-      const 提到 = (起: Date) => { const k = 口(起, null, null); return 新.按分配 ? 首条提醒到期(k.since, k.休息日照常) : 超时提醒到期(起, 照常); };
+      const 口 = (起: Date, 提醒于: Date | null, 二提醒于: Date | null) => 在途算(起, () => 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: 提醒于, overdue2At: 二提醒于 }) : { since: 起, 休息日照常: false });
+      const 提到 = (起: Date) => 在途算(起, () => { const k = 口(起, null, null); return 新.按分配 ? 首条提醒到期(k.since, k.休息日照常) : 超时提醒到期(起, 照常); });
       if (行.holderId !== p.ownerId) { 结果.set(p.id, { 种: "超时", 截止: 择(await 停估(p.ownerId, { 按分配: 新.按分配, since: 接手, overdueAt: null, overdue2At: null, 夜里照常: 照常 }, "超时"), () => 提到(接手)) }); continue; }
       // 转满 3 次的不会再转走：不显示「转走」倒计时（P-转-48）
       if (行.overdueAt && (转次数们.get(p.id) ?? 0) >= 自动转上限) { 结果.set(p.id, { 种: "超时", 截止: 择(await 停估(p.ownerId, { 按分配: 新.按分配, since: 行.since, overdueAt: null, overdue2At: null, 夜里照常: 照常 }, "超时"), () => 提到(行.since)) }); continue; }
       const 停态 = { 按分配: 新.按分配, since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At, 夜里照常: 照常 };
-      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 择(await 停估(p.ownerId, 停态, "转走"), () => (新.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 口(行.since, 行.overdueAt, 行.overdue2At).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) } : { 种: "超时", 截止: 择(await 停估(p.ownerId, 停态, "超时"), () => 提到(行.since)) });
+      结果.set(p.id, 行.overdueAt ? { 种: "转走", 截止: 择(await 停估(p.ownerId, 停态, "转走"), () => 在途算(行.since, () => 新.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 口(行.since, 行.overdueAt, 行.overdue2At).休息日照常) : 超时转出到期(行.overdueAt!, 照常))) } : { 种: "超时", 截止: 择(await 停估(p.ownerId, 停态, "超时"), () => 提到(行.since)) });
       continue;
     }
     const { 基, 历史的 } = 新;
@@ -824,9 +824,9 @@ export async function 超时时限们(们: readonly { id: string; 接手于: Dat
     if (!基 || 基.getTime() < 生效.getTime()) continue;
     if (行 && 行.stoppedAt && 行.anchorAt.getTime() === 基.getTime()) continue; // 停了的链、基准没变：不再计时
     const 起 = new Date(Math.max(基.getTime(), 接手.getTime()));
-    const 口起 = 新.按分配 ? 首条口径(钟, p.ownerId, { since: 起, overdueAt: null }) : null;
+    const 口起 = 新.按分配 ? 在途算(起, () => 首条口径(钟, p.ownerId, { since: 起, overdueAt: null })) : null;
     const 新起截止 = await 停估(p.ownerId, { 按分配: 新.按分配, since: 起, overdueAt: null, overdue2At: null, 夜里照常: 被指定者照常({ 按分配: 新.按分配 }, 起, 基) }, "超时");
-    结果.set(p.id, { 种: "超时", 截止: 择(新起截止, () => (口起 ? 首条提醒到期(口起.since, 口起.休息日照常) : 超时提醒到期(起))) });
+    结果.set(p.id, { 种: "超时", 截止: 择(新起截止, () => 在途算(起, () => 口起 ? 首条提醒到期(口起.since, 口起.休息日照常) : 超时提醒到期(起))) });
   }
   return 结果;
 }
@@ -1008,8 +1008,8 @@ export async function 起链截止们(projectIds: readonly string[], 现在: Dat
       for (const p of 候选) {
         if (跟过.has(p.id)) continue;
         const { 基 } = 算链基(p, 记录, 导入.has(p.id), org, 生效, null);
-        const 口 = 首条口径(钟, p.ownerId, { since: 基!, overdueAt: null });
-        结果.set(p.id, 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常));
+        const 口 = 在途算(基!, () => 首条口径(钟, p.ownerId, { since: 基!, overdueAt: null }));
+        结果.set(p.id, 在途算(基!, () => 首条转出到期({ overdueAt: 首条提醒到期(口.since, 口.休息日照常) }, 口.休息日照常)));
       }
     });
   } catch {
@@ -1143,7 +1143,6 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
     const org = await 读组织于(prisma);
     const { 们 } = await 链上的(现在, await 超时转生效时刻(现在), await 历史起算时刻(现在), org);
     const 回了 = await 记过有效沟通的(们);
-    const 白天 = 顺延到可执行(现在);
     const 钟 = await 读周末钟(现在);
     const 停起 = await (await import("./stop-clock-settings")).读停表接管(现在, true);
     const 行们: 盘点行[] = [];
@@ -1163,10 +1162,10 @@ export async function 盘点超时链(现在: Date = new Date()): Promise<盘点
       const 分来 = await 可转of(org, p);
       const 照常 = 被指定者照常(p, since, p.基);
       const 停 = 停起 && !回了.has(p.id) ? await (await import("./stop-clock-settings")).停表该做(p.ownerId, { 按分配: p.按分配, since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null, 夜里照常: 照常 }, 现在, 停起, true) : null;
-      const 口径 = p.按分配 && !停 ? 首条口径(钟, p.ownerId, { since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }) : null;
-      const 步 = 回了.has(p.id) ? null : 停 ? 停.步 : p.按分配
-        ? 首条该做({ since: 口径!.since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }, 口径!.休息日照常 ? 顺延钟(现在, true) : 白天, 口径!.休息日照常)
-        : 该做({ since, overdueAt }, 照常 ? 顺延到可执行(现在, true) : 白天, 照常); // 约了回复时间的照旧 1 小时 + 30 分钟；E-978 4A 被指定的那一位夜里照常
+      const 口径 = p.按分配 && !停 ? 在途算(since, () => 首条口径(钟, p.ownerId, { since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null })) : null;
+      const 步 = 回了.has(p.id) ? null : 停 ? 停.步 : 在途算(since, () => p.按分配
+        ? 首条该做({ since: 口径!.since, overdueAt, overdue2At: 行?.holderId === p.ownerId ? 行.overdue2At : null }, 口径!.休息日照常 ? 顺延钟(现在, true) : 顺延到可执行(现在), 口径!.休息日照常)
+        : 该做({ since, overdueAt }, 顺延到可执行(现在, 照常), 照常)); // 约了回复时间的照旧 1 小时 + 30 分钟；E-978 4A 被指定的那一位夜里照常
       // 不是分来的（自留）只提醒不转：转、为转出重新计时的再提醒都不会走
       const 满 = 分来 && (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (转次数.get(p.id) ?? 0) >= 自动转上限;
       行们.push({ id: p.id, ownerId: p.ownerId, 按分配: p.按分配, 基: p.基, since, 回了: 回了.has(p.id), 分来, 起链: !行, 下一步: (步 === "转" || (!p.按分配 && 步 === "再提醒")) && (!分来 || 满) ? null : 步 });
@@ -1278,13 +1277,14 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   // 1213A-69：首次跟进链按负责人自己的设置判休息日计不计时（效起点 = 上线 / 他翻开以前的不回头补，见 首条口径）；约了回复时间的链不动
   // 按人停表（T-0423）：总开关开着、这一步的前一步不早于打开时刻 = 按引擎走（关 = 停表）；否则照旧
   const 停 = 停起 ? await (await import("./stop-clock-settings")).停表该做(p.ownerId, { 按分配: p.按分配, since, overdueAt, overdue2At, 夜里照常: 照常 }, 现在, 停起) : null;
-  const 口径 = p.按分配 && !停 ? 首条口径(钟, p.ownerId, { since, overdueAt, overdue2At }) : null;
+  const 口径 = p.按分配 && !停 ? 在途算(since, () => 首条口径(钟, p.ownerId, { since, overdueAt, overdue2At })) : null;
   const 休 = 口径?.休息日照常 ?? false;
-  const 步 = 停 ? 停.步 : p.按分配 ? 首条该做({ since: 口径!.since, overdueAt, overdue2At }, 现在, 休) : 该做({ since, overdueAt }, 现在, 照常);
+  // 在途算（T-0469）：改免打扰之前就在计时的，连换下来的时段一起避开，不早于提醒里写明的时刻收回
+  const 步 = 停 ? 停.步 : 在途算(since, () => p.按分配 ? 首条该做({ since: 口径!.since, overdueAt, overdue2At }, 现在, 休) : 该做({ since, overdueAt }, 现在, 照常));
   if (!步) return;
   // 上一步照旧算法走完（前一步早于 S）、这一步发在 S 之后：提醒正文的转走时刻按引擎算（下一步起走引擎，T-0423 审后③）
   const 引擎转时 = !停 && 停起 && 现在.getTime() >= 停起.getTime() && (步 === "提醒" || 步 === "再提醒" || 步 === "晨提醒")
-    ? await (await import("./stop-clock-settings")).停表转时(p.ownerId, 步, p.按分配, 照常, 现在) : null;
+    ? await (await import("./stop-clock-settings")).停表转时(p.ownerId, 步, p.按分配, 照常, 现在, since) : null;
   // 市场成员自留的只提醒本人、不转（第 1 题 B；销售自建、自领的用户 11-20 改成照转）：链留着（首页待办照标超时），换了负责人再按新的人算
   const 能转 = await 可转of(org, p);
   // 转满 3 次（P-转-48）：留在最后一位手里不再转，提醒和自留一样只到本人，到「转」那一步再提醒一次建线索人的直属上级
@@ -1295,15 +1295,15 @@ async function 走一步(p: 链项目, 回了: boolean, 现在: Date, 明细: �
   // 约了回复时间的（照旧）：再提醒 = 转出落在不执行时段、下一个工作日 08:30 重新计时后的那次提醒；自留的本来就不转，不用为转出重新计时
   if (!p.按分配 && 步 === "再提醒" && !分来) return;
   if (!p.按分配 && (步 === "提醒" || 步 === "再提醒")) {
-    const 重计于 = 步 === "再提醒" && overdueAt ? 重新起算于(new Date(overdueAt.getTime() + 超时转出分钟 * 分)) : null;
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 停 ? (停.转时 ?? 超时转出到期(现在, 照常)) : ((步 === "提醒" ? 引擎转时 : null) ?? 超时转出到期(现在, 照常)), false, 收飞书, 满, 已转, true, 重计于);
+    const 重计于 = 步 === "再提醒" && overdueAt ? 在途算(since, () => 重新起算于(new Date(overdueAt!.getTime() + 超时转出分钟 * 分))) : null;
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, (停 ? 停.转时 : 步 === "提醒" ? 引擎转时 : null) ?? 在途算(since, () => 超时转出到期(现在, 照常)), false, 收飞书, 满, 已转, true, 重计于);
     await 改链若持有人是(p.id, p.ownerId, { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers });
     明细.提醒++;
   } else if (步 === "提醒" || 步 === "再提醒" || 步 === "晨提醒") {
     // E-843：第一次提醒（30 分钟）和再提醒（60 分钟）都发；自留的（市场自留、转满的）也提醒、不收回。转时 = 这一次发出后收回的预计时刻
-    const 旧转时 = () => 首条转出到期(步 === "提醒" ? { overdueAt: 现在 } : { overdueAt: overdueAt!, overdue2At: 现在 }, 休);
+    const 旧转时 = () => 在途算(since, () => 首条转出到期(步 === "提醒" ? { overdueAt: 现在 } : { overdueAt: overdueAt!, overdue2At: 现在 }, 休));
     const 转时 = 停 ? (停.转时 ?? 旧转时()) : (引擎转时 ?? 旧转时());
-    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 转时, 步 !== "提醒", 收飞书, 满, 已转, false, null, 步 === "晨提醒", 休 ? 顺延钟(口径!.since, 休) : undefined);
+    await 发超时提醒(p, since, since.getTime() !== 基.getTime(), 现在, 分来, 转时, 步 !== "提醒", 收飞书, 满, 已转, false, null, 步 === "晨提醒", 休 ? 在途算(since, () => 顺延钟(口径!.since, 休)) : undefined);
     // 按持有人条件写：这一分钟里负责人点了主动放弃、链已改给接手人的，不覆盖
     await 改链若持有人是(p.id, p.ownerId, 步 === "提醒"
       ? { anchorAt: 基, holderId: p.ownerId, since, overdueAt: 现在, tried: 试过, transfers }
@@ -1430,13 +1430,13 @@ export async function 超时短沟通提示(followUpId: string | null | undefine
 async function 发超时提醒(p: 链项目, since: Date, 接手的: boolean, 现在: Date, 分来 = true, 转出时刻: Date, 再 = false, 收飞书?: (x: 提醒条) => void, 满 = false, 已转 = 0, 老规则 = false, 重计于: Date | null = null, 晨 = false, 起算时?: Date) {
   const 次话 = 超时次数话(已转);
   // 约了回复时间的照旧（E-848 第三条）：转出落在不执行时段的，写顺延重新计时、下一个工作日再提醒一次
-  const 安排 = 老规则 ? 超时转出安排(现在) : null;
+  const 安排 = 老规则 ? 在途算(since, () => 超时转出安排(现在)) : null;
   // 截止钟点：转走的时刻，写成「今天 13:00」「明天（12-02）09:30」；已按工作时段顺延，不落在夜里
   const 转时 = 截止钟点话(转出时刻, 现在);
   const 重计话 = 重计于 ? `上次超时提醒后转出时间落在非工作时段，已顺延到 ${短时刻(重计于, 现在)} 重新计时。` : "";
   const 再提醒话 = 安排 ? (安排.种 === "再提醒" ? `转出时间落在非工作时段，顺延到 ${短时刻(安排.重计于, 现在)} 重新计时、${短时刻(安排.时, 现在)} 再提醒一次，` : "") : 再 ? "这是第二次提醒，" : "";
   // 正文里的「起算」写实际计时起点（夜里、休息日分来 = 顺延到下一个工作日 08:30 的那一刻），不写分配那一刻（否则 00:00 分来写成「已 30 分钟（00:00 起算）」）
-  const 起算 = 起算时 ?? 重新起算于(p.基);
+  const 起算 = 起算时 ?? 在途算(since, () => 重新起算于(p.基));
   const 头 = 接手的 && 老规则 ? `接手已满 ${超时提醒分钟 / 60} 小时还没记有效沟通`
     : 接手的 ? `接手已满 ${首条步分钟} 分钟还没记有效沟通`
     : p.历史 ? `这条线索从 ${短时刻(起算, 现在)} 起按规则计时（你在这位客户上还没有跟进记录），已满 ${首条步分钟} 分钟还没记有效沟通`
@@ -1854,7 +1854,7 @@ export async function 我超时未跟进们(userIds: readonly string[]): Promise
     const 条: 我超时的 = {
       id: p.id, name: p.name, replyStartAt: p.replyStartAt, replyEndAt: p.replyEndAt, 按分配: p.按分配, 分配于: p.按分配 ? 行.since : null,
       // 转满 3 次的不会再转走：不带「转走」截止（P-转-48）
-      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) && !停着 ? (停转走 ?? (p.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }, 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常) : 超时转出到期(行.overdueAt, 被指定者照常(p, 行.since, 行.anchorAt)))) : null,
+      转走于: 行.overdueAt && 可转们.has(p.id) && !满们.has(p.id) && !停着 ? (停转走 ?? 在途算(行.since, () => p.按分配 ? 首条转出到期({ overdueAt: 行.overdueAt!, overdue2At: 行.overdue2At }, 首条口径(钟, p.ownerId, { since: 行.since, overdueAt: 行.overdueAt, overdue2At: 行.overdue2At }).休息日照常) : 超时转出到期(行.overdueAt!, 被指定者照常(p, 行.since, 行.anchorAt)))) : null,
     };
     if (停着) 条.停表中 = true;
     出.set(p.ownerId, [...(出.get(p.ownerId) ?? []), 条]);

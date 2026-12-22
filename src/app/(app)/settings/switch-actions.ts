@@ -13,7 +13,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 规则, 规则名们 } from "@/lib/enterprise/rules-table";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
+import { 不设配额存的, 不设配额开着 } from "@/lib/enterprise/assign-eta";
 import { 扫库检测开着, 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着, 重复咨询沉睡开关key } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
@@ -32,7 +32,7 @@ import { 算持有 } from "@/lib/project/db";
 import { 待审批的项目ids } from "@/lib/enterprise/release-cap";
 import { getSetting } from "@/lib/settings";
 import { 读库能力开关, 载入能力开关, 能力键前缀 } from "@/lib/capability-store";
-import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switches";
+import { 粘贴开关们, 粘贴开关值of, type 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
@@ -48,6 +48,7 @@ import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 通道密钥状态 } from "@/lib/enterprise/asr/channel";
 import { 读起算时刻, type 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 授权未含的 } from "@/lib/enterprise/switch-license";
 
 type 拒 = { ok: false; status: 403 | 404; error: string };
 const 不给 = (): 拒 => ({ ok: false, status: 403, error: "只有总管理能进设置看开关" });
@@ -77,7 +78,11 @@ export type 开关现状 = {
   粘贴直写授权未含: boolean;
   接收日历授权未含: boolean;
   自动分配授权未含: boolean;
+  /** 库里开着、授权文件没含的全部功能开关（T-0810） */
+  授权未含们: 粘贴开关键[];
   字段权限表改过: boolean;
+  /** 「不设配额」库里存的选择（限额没开通时 值.no_quota 恒为 true，场景包要比存的） */
+  不设配额存: boolean;
   飞书: { 推送凭据齐了: boolean; 通讯录凭据齐了: boolean; 通讯录间隔分钟: number };
   录音: { 能打开: boolean; 测过: boolean; 密钥: string };
   /** 3 个库内起算时刻（只读，服务端排成北京时间；null = 未启用） */
@@ -118,13 +123,16 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
   await 载入能力开关().catch(() => {}); // 进程缓存刷到最新，下面「直写实际生效」才和业务读法同一份
   const 飞书源 = 通讯录.ok ? 通讯录.来源们.find((s) => s.源 === "feishu") : undefined;
   const 录音概况 = 录音 && "密钥" in 录音 ? 录音 : null;
+  const 粘贴值 = Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 能力库值)])) as Record<粘贴开关键, boolean>;
+  const 授权未含们 = 授权未含的(粘贴值); // 库里开着、授权文件没含：显示关（T-0810）
   const 值 = {
     ...Object.fromEntries(开们.map(([n, v]) => [规则开关[n], v])),
     no_quota: 不设,
     scan_detect: 扫库,
     repeat_sleep_assign: 沉睡分,
     pending_claim_remind: 待认领,
-    ...Object.fromEntries(粘贴开关们.map((x) => [x.k, 粘贴开关值of(x.k, 能力库值)])),
+    ...粘贴值,
+    ...Object.fromEntries(授权未含们.map((k) => [k, false])),
     // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
     paste_direct_write: 新功能开着(直写功能键),
     receive_calendar: 接收日历开着(), // 同直写：按授权实际生效显示
@@ -160,7 +168,9 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     超时回收: { 内贸进程数: Object.keys(组织规则.超时回收.节点天数).length, 外贸进程数: Object.keys(组织规则.超时回收.外贸节点天数 ?? {}).length, 起算日: 组织规则.超时回收.起算日 },
     粘贴直写授权未含: 粘贴开关值of("paste_direct_write", 能力库值) && !新功能开着(直写功能键),
     接收日历授权未含: 粘贴开关值of("receive_calendar", 能力库值) && !接收日历开着(),
+    授权未含们,
     自动分配授权未含: 粘贴开关值of("auto_assign", 能力库值) && !自动分配能用(),
+    不设配额存: await 不设配额存的(),
     字段权限表改过: Object.values(字段表).some((行) => Object.keys(行 ?? {}).length > 0),
     飞书: { 推送凭据齐了: !!推送?.配了应用, 通讯录凭据齐了: !!飞书源?.凭据.齐了, 通讯录间隔分钟: 飞书源?.间隔分钟 ?? 60 },
     录音: {

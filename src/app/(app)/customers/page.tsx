@@ -59,14 +59,14 @@ import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
-import { 客户页看板条件 } from "./board-query";
+import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
 import type { SessionUser } from "@/lib/auth";
 import { 三态标们, 三态界面开着 } from "@/lib/enterprise/tri-state-list";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
-import { 批量可自动分配 } from "@/lib/enterprise/cust-auto-assign";
+import { 批量可自动分配, 批量转让能用 } from "@/lib/enterprise/cust-auto-assign";
 import { 批量客户自动分配预看, 批量客户自动分配 } from "../leads/assign-actions";
 
 export const dynamic = "force-dynamic";
@@ -163,7 +163,7 @@ async function 记的看法(): Promise<string | undefined> {
  */
 async function 看板体(me: SessionUser, sp: Awaited<SP>) {
   // 条件和列底「再看」同一份（board-query.ts）；sort 给看板每列的序、临时切成的项目列表排表头用（客户的排序在看板视图里不起作用）
-  const { 项目, 客户, 仅项目客户 } = await 客户页看板条件(sp);
+  const { 项目, 客户, 仅项目客户 } = await 客户页看板首屏条件(sp, me.id);
   return 项目页(me, 项目, { 客户, 仅项目客户 });
 }
 
@@ -467,7 +467,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
-      能转出自己的={能转出自己的(me, 删权限org)}
+      能转出自己的={能转出自己的(me, 删权限org)} 没开通批量转让={!批量转让能用()}
       能导入导出={可导入导出}
       // 没设业务角色、只读管理员不摆「新建」「领取」（11-03 D3-7 ④）
       能新建和领取={能新建和领取(me, 删权限org)}

@@ -11,7 +11,7 @@
 import { 新功能开着 } from "@/lib/capability";
 import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 
-/** 开关键（模块常量，不进 能力表：进表现状模式永远关，见 capability-new-key-guard）。冷项目三选一也挂在它下面，不另设开关 */
+/** 开关键（已登记能力表，T-0818）。冷项目三选一也挂在它下面，不另设开关 */
 export const 冷项目新口径开关 = "cold-21-43";
 
 /** 开着时用的四个数（项目没动静的天数，含端点 >=）；再提间隔 7 天在 cold-project-remind.ts（冷项目再提间隔） */

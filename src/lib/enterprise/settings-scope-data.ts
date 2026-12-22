@@ -84,7 +84,8 @@ const 被推翻: Record<string, readonly string[]> = {
   "转让、删除": ["转出自己负责的项目", "转出自己负责的客户", "转直属下属的客户", "条线内转让", "删自己负责的客户", "成熟后转出给销售"],
 };
 
-export function 我能做什么(角色们: readonly string[], 身份: 设置身份, 条线: boolean): 能做项[] {
+/** 没限额 = 没开通每人每月限额（付费，T-0813）：不提「设线索配额」 */
+export function 我能做什么(角色们: readonly string[], 身份: 设置身份, 条线: boolean, 没限额 = false): 能做项[] {
   if (身份 === "系统管理员") return 各角色.director;
   // 管理员兼销售 / 销售管理（P-角色-02）：管理员只贡献「看全部」，不再带「改任何数据：不能 / 当负责人：不能」，免得和销售那几行打架；按并集写一份。
   // 导入导出、后台设置照旧不能（本来只认总管理）
@@ -107,7 +108,7 @@ export function 我能做什么(角色们: readonly string[], 身份: 设置身�
   }
   if (兼教) 合.push(兼教练电话行, 兼教练提成行, 兼教练搜号行, 兼教练导出行);
   else if (角色们.includes("coach") && 角色们.includes("director")) 合.push(兼教练导出行);
-  return 合.filter((x) => x.能 || !被推翻[x.事]?.some((e) => 合.some((y) => y.能 && y.事 === e)));
+  return 合.filter((x) => !(没限额 && x.事 === "给下属设线索配额")).filter((x) => x.能 || !被推翻[x.事]?.some((e) => 合.some((y) => y.能 && y.事 === e)));
 }
 
 /**

@@ -26,7 +26,7 @@ const 组织架构 = {
   部门: [], 成员: [], 新建限角色待拦ids: undefined, 能改: true, 是老板: true, 线索不设配额: null,
   功能开关: { market_judge: false, scan_detect: true, repeat_sleep_assign: false, pending_claim_remind: false, pool_by_line: false, create_roles: false, paste_direct_write: false, paste_confirm_first: false, paste_autofill: true, paste_autoadvance: true, feishu_inbound: false },
   直写授权未含: false,
-  规则开着: { 按组织看客户: false, 线索分配: false, 字段权限: false, 市场复核: true, 超时自动转: true, 主动放弃: false, 无意义沟通拦: true, 免打扰: true },
+  规则开着: { 按组织看客户: false, 线索分配: false, 字段权限: false, 市场复核: true, 超时自动转: true, 主动放弃: false, 无意义沟通拦: true, 免打扰: true }, 免打扰时段: { 起: 22, 止: 8.5 },
   字段权限: {}, 字段权限挡: null, 改权限: {}, 线索分配: null, 统计起算: null,
 };
 const props = {

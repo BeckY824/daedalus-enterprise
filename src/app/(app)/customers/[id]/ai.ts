@@ -1,6 +1,8 @@
 "use server";
 
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { AI可读沟通, 别线计划们 } from "@/lib/enterprise/pool-line-ai";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -178,6 +180,7 @@ async function 生成简报(input: {
 
   // 企业版：挂在我看不到的项目上的沟通不进简报（同客户页沟通记录，审核 11-18 权限 P1-5）
   const 可见跟进 = await 客户跟进可见条件(user, input.customerId);
+  const 口 = await 开AI口(user); // 同事写在别线公海项目上的先排掉再取，不然占了名额、自己更早写的出不来（T-0803）
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
     include: {
@@ -188,13 +191,14 @@ async function 生成简报(input: {
       // 外贸档案（2026-10-05）：简报里写国家和来源
       extra: { select: { country: true, source: true } },
       tasks: { where: { done: false }, select: { title: true, dueAt: true, dueOn: true }, orderBy: { dueAt: { sort: "asc", nulls: "last" } } },
-      plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true } },
+      plans: { where: { done: false }, select: { id: true, subject: true, plannedAt: true, plannedOn: true, method: true, ownerId: true } },
       followUps: {
-        ...(可见跟进 ? { where: 可见跟进 } : {}),
+        where: 口.沟通({}, 可见跟进),
         orderBy: { occurredAt: "desc" },
         take: 30,
         select: {
           id: true,
+          ownerId: true,
           type: true,
           title: true,
           content: true,
@@ -207,8 +211,13 @@ async function 生成简报(input: {
     },
   });
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
+  // 挂在别线公海项目上的（T-0803）：同事的计划不进简报，留下的沟通是自己写的、打码
+  customer.followUps = await AI可读沟通(user, customer.followUps, customer.id);
+  const 别线计划 = await 别线计划们(user, customer.plans);
+  customer.plans = customer.plans.filter((p) => !别线计划.has(p.id));
   if (customer.followUps.length === 0) {
-    return { ok: false, error: `该${b.customer}还没有任何沟通记录，暂时没有可提炼的内容` };
+    const 别线话 = await 口.沟通空话(customer.id, 可见跟进, 0);
+    return { ok: false, error: `该${b.customer}${别线话 ?? "还没有任何沟通记录"}，暂时没有可提炼的内容` };
   }
 
   // 时间线倒序给太多没意义，取最近 30 条、每条内容截断，控制 prompt 体量。

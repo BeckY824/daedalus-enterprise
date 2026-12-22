@@ -6,4 +6,6 @@ import type { Prisma } from "@/generated/prisma";
  * 新代码不要再手写 `pooledAt: null` / `{ not: null }`，tests/project-pool-cond-guard.test.ts 会拦；用法：`where: { ...项目不在公海, result: null }`。
  */
 export const 项目不在公海: Prisma.ProjectWhereInput = Object.freeze({ pooledAt: null });
+/** 一条刚建好、还没存进库的项目在「公海」这一格的样子（拿去问「建好后能不能……」用，不是查询条件） */
+export const 新建时不在公海 = Object.freeze({ pooledAt: null });
 export const 项目在公海: Prisma.ProjectWhereInput = Object.freeze({ pooledAt: { not: null } });

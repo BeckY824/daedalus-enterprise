@@ -96,7 +96,7 @@ describe("设置项注册表 守门", () => {
     }
     // 免打扰：12-09 起是组织规则里的一条开关（org.rule.quiet_hours），搜得到、锚落在那一条上；飞书推送不挂它
     const 免 = 搜设置("免打扰", 系统管理员段);
-    expect(免.map((h) => h.项.id)).toEqual(["org.rule.quiet_hours"]);
+    expect(免.map((h) => h.项.id)).toEqual(["org.rule.quiet_hours", "org.rule.quiet_hours_start", "org.rule.quiet_hours_end"]); // T-0469 起多了起止两格
     expect(免[0].项.锚).toBe("org.rule.quiet_hours");
     expect(搜设置("角色", 系统管理员段).some((h) => h.项.id === "org.member.role")).toBe(true);
     expect(搜设置("上级", 系统管理员段).some((h) => h.项.id === "org.member.boss")).toBe(true);
