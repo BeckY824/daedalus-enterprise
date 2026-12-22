@@ -7,8 +7,9 @@
 import { useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Input, Modal, Tag, message } from "antd";
+import { Button, Card, Input, Modal, Tag, message } from "antd";
 import DictSelect from "@/components/DictSelect";
+import { SchemeBar } from "@/components/SchemeC";
 import { LinkPending } from "@/components/NavProgress";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图只读话 } from "@/lib/enterprise/view-as-words";
@@ -114,7 +115,7 @@ function ApplyDialog({ projectId, 态, 关 }: { projectId: string; 态: 划转�
       )}
       <Input.TextArea className="giveup-note" rows={3} maxLength={理由上限} showCount value={理由} onChange={(e) => set理由(e.target.value)} placeholder="划转理由（必填）" aria-label="划转理由" />
       {!态.没人可审 && <div className="giveup-hint">{态.谁审}</div>}
-      {错 && <Alert type="error" showIcon className="giveup-error" title={错} data-testid="legacy-apply-error" />}
+      {错 && <SchemeBar kind="err" label="没提交上" role="alert" testid="legacy-apply-error">{错}</SchemeBar>}
     </Modal>
   );
 }
@@ -137,7 +138,8 @@ export function LegacyTransferCard({ projectId, 态, 嵌入 = false }: { project
       <div className="cd-cold-choice-muted">{态.没人可审 ?? 态.谁审}</div>
       {待.能撤回 && (
         <div className="cd-cold-choice-btns">
-          <Button size="small" loading={忙} disabled={视图中} title={视图中 ? 视图只读话 : undefined} onClick={撤} data-testid="legacy-withdraw">撤回</Button>
+          <Button size="small" loading={忙} disabled={视图中} onClick={撤} data-testid="legacy-withdraw">撤回</Button>
+          {视图中 && <span className="cd-cold-choice-muted">{视图只读话}</span>}
         </div>
       )}
       {待.能审 && <ReviewButtons id={待.id} />}
@@ -145,8 +147,9 @@ export function LegacyTransferCard({ projectId, 态, 嵌入 = false }: { project
   ) : (
     <div className="cd-cold-choice-btns" data-testid="legacy-line">
       <Tag>历史留存</Tag>
-      {态.是负责人 && <Button size="small" disabled={视图中 || !态.能申请} title={视图中 ? 视图只读话 : undefined} onClick={() => set开(true)} data-testid="legacy-apply">申请划转</Button>}
-      {态.是负责人 && !态.能申请 && 态.不能的原因 && <span className="cd-cold-choice-muted">{态.不能的原因}</span>}
+      {态.是负责人 && <Button size="small" disabled={视图中 || !态.能申请} onClick={() => set开(true)} data-testid="legacy-apply">申请划转</Button>}
+      {态.是负责人 && 视图中 && <span className="cd-cold-choice-muted">{视图只读话}</span>}
+      {态.是负责人 && !视图中 && !态.能申请 && 态.不能的原因 && <span className="cd-cold-choice-muted">{态.不能的原因}</span>}
       {开 && <ApplyDialog projectId={projectId} 态={态} 关={() => set开(false)} />}
     </div>
   );
