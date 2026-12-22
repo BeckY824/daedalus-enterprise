@@ -15,6 +15,7 @@ import { 字段权限of } from "./field-perm";
 import { 企业版 } from "./switch";
 import { maskPhone } from "@/lib/utils";
 import { prisma, defaultClient } from "@/lib/prisma";
+import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 公海打码号, 公海打码文字, 号码类种类, 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 逐个号码, 逐个微信号 } from "./notice-mask";
 
@@ -123,11 +124,11 @@ export async function 沟通在公海判(行们: readonly 沟通去处[]): Promi
   const 沟通们 = new Set<string>();
   const 项目们 = new Set<string>();
   for (const 段 of 分片(去重(行们.map((x) => x.沟通id)), 500)) {
-    const 挂 = await 看全部(() => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 }, project: { pooledAt: { not: null } } }, select: { followUpId: true } }));
+    const 挂 = await 看全部(() => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 }, project: 项目在公海 }, select: { followUpId: true } }));
     for (const r of 挂) 沟通们.add(r.followUpId);
   }
   for (const 段 of 分片(去重(行们.map((x) => x.projectId)), 500)) {
-    const 项 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: { not: null } }, select: { id: true } }));
+    const 项 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, ...项目在公海 }, select: { id: true } }));
     for (const r of 项) 项目们.add(r.id);
   }
   return (x) => (!!x.customerId && 客户们.has(x.customerId)) || (!!x.沟通id && 沟通们.has(x.沟通id)) || (!!x.projectId && 项目们.has(x.projectId));
