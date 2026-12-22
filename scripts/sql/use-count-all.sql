@@ -120,6 +120,7 @@ amap("feature", "action", "entity") AS (VALUES
   ('audit-export', 'export', 'Customer'),
   ('audit-export', 'export', 'EntCustomerMerge'),
   ('audit-export', 'export', 'EntRequiredBlock'),
+  ('audit-export', 'export', 'ReconSheet'),
   ('audit-merge-approve', 'merge-approve', 'Customer'),
   ('audit-merge-approve', 'merge-request-done', 'Customer'),
   ('audit-merge-reject', 'merge-reject', 'Customer'),

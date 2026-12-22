@@ -455,13 +455,15 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
     await 能点(page, 确认.getByRole("button", { name: "分出去 4 条" }), `确认框 ${宽}`);
     await 确认.getByRole("button", { name: "分出去 4 条" }).click();
     await expect(确认).toBeHidden();
-    const 结果 = 正文.locator(".assign-done, .assign-fail");
+    // 手机宽旧表格还在页面里、只是藏着，只数卡片里的
+    const 结果根 = 手机宽 ? "main .dl-card" : "main tr.ant-table-row";
+    const 结果 = page.locator(`${结果根} .assign-done, ${结果根} .assign-fail`);
     await expect(结果).toHaveCount(4);
     const 字 = await 结果.allInnerTexts();
     console.log(`批量结果行 ${宽}：${JSON.stringify(字.map((x) => x.slice(-40)))}`);
     expect(字.filter((x) => /^已分给 .+ ✓$/.test(x.trim()))).toHaveLength(4);
     expect(字.filter((x) => x.includes("（随客户）"))).toHaveLength(2);
-    await 量(page, "main .assign-done", `结果格 ${宽}`);
+    await 量(page, `${结果根} .assign-done`, `结果格 ${宽}`);
 
     const 项目们 = await db.project.findMany({ where: { id: { in: ids } }, select: { ownerId: true } });
     const 主人 = new Set(项目们.map((p) => p.ownerId));

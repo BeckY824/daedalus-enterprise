@@ -152,6 +152,36 @@ describe("批量条", () => {
   });
 });
 
+/** 1222-4 实操：手机宽批量条压在底部导航下面，「接收设置…」点不到 */
+it("390 批量条整条在底部导航上面，每颗都点得中、不出屏", async () => {
+  const { page, errors } = await 开(390);
+  try {
+    await page.setViewportSize({ width: 390, height: 360 }); // 表比屏长，条贴底
+    await page.evaluate(() => {
+      const 根 = document.getElementById("root")!;
+      根.classList.add("has-bottom-nav");
+      根.insertAdjacentHTML("beforeend", '<nav class="m-bottom-nav"></nav>');
+    });
+    await page.locator(".member-table thead input[type=checkbox]").check();
+    await page.getByTestId("member-batch").waitFor();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const 量 = await page.getByTestId("member-batch").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      const 控件 = [...el.querySelectorAll<HTMLElement>(".ant-select, .ant-btn")];
+      return { 数: 控件.length, 底: r.bottom, 高: r.height, 导航顶: document.querySelector(".m-bottom-nav")!.getBoundingClientRect().top,
+        点不中: 控件.filter((c) => { const b = c.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || !c.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)); }).map((c) => c.dataset.setId ?? c.textContent) };
+    });
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/member-batch-390.png`, animations: "disabled" });
+    expect(量.数).toBe(6);
+    expect(量.点不中).toEqual([]);
+    expect(量.底, JSON.stringify(量)).toBeLessThanOrEqual(量.导航顶);
+    expect(量.高, "最多三排").toBeLessThanOrEqual(130);
+    await page.locator('[data-set-id="member.batch.receive"]').first().click();
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").first().waitFor();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 /** T-0427：批量开关接收设置。先预览再确认；长名字、多人时弹层不横滚 */
 describe("批量改接收设置", () => {
   const 长名 = "名字特别特别长的销售同事甲乙丙丁戊己庚辛壬癸（外贸一组兼内贸二组临时支援）";

@@ -171,6 +171,9 @@
   body:has(.m-bottom-nav) .ai-fab { bottom: calc(var(--bnav-h) + 12px); }
   /* 手机卡片的批量条贴在底栏上面（T-0736） */
   :root:root .has-bottom-nav .list-sel.list-sel-float.list-sel-cards { bottom: calc(var(--bnav-h) + var(--s3)); }
+  /* 设置 → 成员的批量条同样抬到底栏上面；下拉收窄、平分一排，六颗控件最多三排 */
+  :root:root .has-bottom-nav .member-batch { bottom: calc(var(--bnav-h) + var(--s2)); z-index: 5; }
+  :root:root .has-bottom-nav .member-batch-sel { flex: 1 1 100px; min-width: 0; }
 }
 
 /* 手机底栏「速记」挑客户卡（MobileNoteSheet）：提示一行淡字，下面一个搜索下拉 */
