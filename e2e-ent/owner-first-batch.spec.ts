@@ -437,10 +437,13 @@ test("A5 批量自动分配同客户多线索：结果行写已随客户，归�
     await page.setViewportSize({ width: 宽, height: 800 });
     await page.goto("/leads");
     const 正文 = page.getByRole("main");
+    // 手机宽是一行一张卡（T-0465）：先按「选择」才有勾选框，底部条写「4 条已选」
+    const 手机宽 = 宽 < 768;
+    if (手机宽) await 正文.getByRole("button", { name: "选择", exact: true }).click();
     for (const n of [...名们, `另一条批${宽}${后缀}`]) {
       await 正文.getByRole("checkbox", { name: `选中 ${n}`, exact: true }).check();
     }
-    await expect(正文.getByText("已选 4 条")).toBeVisible();
+    await expect(正文.getByText(手机宽 ? "4 条已选" : "已选 4 条")).toBeVisible();
     await 正文.locator("button:not([aria-label])", { hasText: "自动分配" }).click();
     /*
       11-15 起（原型 pr.autobatch，P-界面-40）：分出去不能撤回，先一个后果框写清「自动分配 4 条线索」，点「分出去 4 条」才分；
