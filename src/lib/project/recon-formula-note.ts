@@ -37,7 +37,8 @@ export const 带确认拒话 = (给: 口气 = "脚本"): string | null => (!每�
 export async function 接着写拒们(ids: readonly string[], 给: 口气 = "页面"): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!ids.length || !每人选口径开着()) return 出;
-  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", status: "applying", id: { in: 段 } }, select: { id: true, plan: true, report: true } }))) {
+  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", status: "applying", id: { in: 段 } }, select: { id: true, plan: true, report: true, cursor: true, total: true } }))) {
+    if (b.cursor >= b.total) continue; // 步骤都写完、只差收尾：续写不再写任何一步，放行去收尾
     const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
     if (报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length)) 出.set(b.id, 给 === "脚本"
       ? `「每人选结算口径」开着，这一批带着 --with-confirm，不能接着写：${数会错话}。先用 --undo 撤回这一批，去掉 --with-confirm 重新导入，再到页面上确认结算`

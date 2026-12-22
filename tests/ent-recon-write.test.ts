@@ -710,6 +710,13 @@ describe("脚本", () => {
     expect(await 接着写拒话(带)).toBeNull();
     const 看 = 跑();
     expect([看.status, 看.stderr, 看.stdout]).toEqual([0, "", expect.stringMatching(/写成 \d+ 步，没写成 0 步/)]);
+    // 步骤都写完、只差收尾那一笔没成（还停在 applying）：续写只收尾，不拒
+    const 完 = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 带 } });
+    await prisma.entImportBatch.update({ where: { id: 带 }, data: { status: "applying", cursor: 完.total } });
+    expect(await 接着写拒话(带)).toBeNull();
+    await prisma.entImportBatch.update({ where: { id: 带 }, data: { cursor: 完.total - 1 } });
+    expect(await 接着写拒话(带)).toContain("不能接着写");
+    await prisma.entImportBatch.update({ where: { id: 带 }, data: { status: 完.status, cursor: 完.cursor, finishedAt: 完.finishedAt } });
     await 写能力开关("settle-pick", undefined);
     const 不带 = 好(await 开(await 表of({ 主表: { "o-bing": { 居间费: 25 } } }))).批次Id!;
     await 写能力开关("settle-pick", true);
