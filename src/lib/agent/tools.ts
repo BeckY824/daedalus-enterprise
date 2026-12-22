@@ -1378,7 +1378,7 @@ export const TOOLS: Tool[] = [
       let 没算出来: 没算出来说明 | null = null;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
         const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配");
-        没算出来 = await 没算出来的提成(圈.看得到提成, compiled.where, !!规格.关联, 仅创.size ? { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } : undefined);
+        没算出来 = await 没算出来的提成(ctx.userId, 圈.看得到提成, compiled.where, !!规格.关联, 仅创.size ? { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } : undefined);
         if (圈.ids) where = { AND: [where, { projectId: { in: 圈.ids } }] };
       }
       // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）

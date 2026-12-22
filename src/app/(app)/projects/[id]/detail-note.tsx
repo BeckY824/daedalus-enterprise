@@ -11,25 +11,25 @@ import type { ReactNode } from "react";
 type 调 = "成" | "错" | "提醒";
 type 一条 = { 话: ReactNode; 调: 调; 序: number };
 
-/** 成功停 2.4 秒、出错 / 提醒停 6 秒 */
+/** 成功停 2.4 秒、出错 / 提醒停 6 秒；出错带 留着 = 不自己收，点 × 才收（附件没传上） */
 const 停 = { 成: 2400, 错: 6000, 提醒: 6000 } as const;
 
-export type 就地回执 = { success: (话: ReactNode) => void; error: (话: ReactNode) => void; warning: (话: ReactNode) => void; info: (话: ReactNode) => void };
+export type 就地回执 = { success: (话: ReactNode) => void; error: (话: ReactNode, 留着?: boolean) => void; warning: (话: ReactNode) => void; info: (话: ReactNode) => void };
 
 export function useDetailNote(): [就地回执, ReactNode] {
   const [条, set条] = useState<一条 | null>(null);
   const 计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 序 = useRef(0);
   useEffect(() => () => { if (计时.current) clearTimeout(计时.current); }, []);
-  const 说 = useCallback((话: ReactNode, 调: 调) => {
+  const 说 = useCallback((话: ReactNode, 调: 调, 留着 = false) => {
     if (计时.current) clearTimeout(计时.current);
     序.current += 1;
     set条({ 话, 调, 序: 序.current });
-    计时.current = setTimeout(() => set条(null), 停[调]);
+    计时.current = 留着 ? null : setTimeout(() => set条(null), 停[调]);
   }, []);
   const api = useMemo(() => ({
     success: (话: ReactNode) => 说(话, "成"),
-    error: (话: ReactNode) => 说(话, "错"),
+    error: (话: ReactNode, 留着?: boolean) => 说(话, "错", 留着),
     warning: (话: ReactNode) => 说(话, "提醒"),
     info: (话: ReactNode) => 说(话, "提醒"),
   }), [说]);

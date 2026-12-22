@@ -12,6 +12,8 @@
  */
 import { 附件名公海码 } from "./pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
+import { 别线沟通给看, 收起话 } from "./pool-line-scope";
+import { 别线公海项目只给名 } from "./pool-line-view";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
@@ -81,7 +83,9 @@ async function 看得到的项目们(me: { id: string; role?: string }, customer
   // 公海里我是历史负责人的项目：沟通入口、时间线都不出（C-01，lib/project/pool-owner.ts；总管理 / 管理员照出）
   const [看得到, 回避表] = await Promise.all([可见(ps.map((p) => p.customerId)), 回避豁免(me).then((免) => (免 ? ([] as string[]) : 我回避的公海项目(prisma, me.id)))]);
   const 回避 = new Set(回避表);
-  return ps.filter((p) => 露客户(me, p, 看得到) && !回避.has(p.id)).map((p) => ({ 行: p, 主: p.customerId === customerId, 只挂过: !直接.has(p.id) }));
+  // 项目自己在别线公海（T-0766，P-公海-21）：只给名，下一步的时间和文字都不往下发
+  const 只名 = await 别线公海项目只给名(me.id, ps.filter((p) => p.pooledAt).map((p) => p.id));
+  return ps.filter((p) => 露客户(me, p, 看得到) && !回避.has(p.id)).map((p) => ({ 行: 只名.has(p.id) ? { ...p, nextStepAt: null, nextStepText: null } : p, 主: p.customerId === customerId, 只挂过: !直接.has(p.id) }));
 }
 
 const 项目名表 = (们: { 行: 项目行 }[]) => new Map(们.map(({ 行 }) => [行.id, 行.name]));
@@ -317,6 +321,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const pids = 按项目滤 ? [...new Set([...最近.values()].flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] : [];
   const 能看 = new Set<string>();
   const 删了的 = new Map<string, string>();
+  const 不在公海 = new Set<string>();
   if (pids.length) {
     // 限定层给的项目（没删的）；常见情形到这一句就够了，下面三样只在用得上时才查（一页最多多这几句，和行数无关）
     const ps = await prisma.project.findMany({ where: { id: { in: pids } }, select: { id: true, customerId: true, ownerId: true, pooledAt: true } });
@@ -324,6 +329,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     const 本页 = new Set(行们.map((r) => r.id));
     const 别家 = [...new Set(ps.map((p) => p.customerId).filter((c) => !本页.has(c)))];
     const 给了 = new Set(ps.map((p) => p.id));
+    for (const p of ps) if (!p.pooledAt) 不在公海.add(p.id);
     const 没给 = pids.filter((id) => !给了.has(id));
     const [看得到别家, 回避表, 删] = await Promise.all([
       别家.length ? 可见(别家) : Promise.resolve(new Set<string>()),
@@ -351,7 +357,11 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const 结果: Record<string, string> = {};
   // 公海里的客户：这一句里写的号码打公海码（E-628 三 审查必改 1），先打码再截
   const 公海们 = 最近.size ? await 在公海的客户们([...最近.keys()]) : new Set<string>();
+  // 客户或项目在别线公海（T-0766）：同客户页沟通，别人写的不给这一句，自己写的给、打码。客户不在公海、又没挂项目或项目不在公海的不用判
+  const 给看 = await 别线沟通给看(me, [...最近.values()].filter((f) => 公海们.has(f.customerId) || (f.projectNode && !不在公海.has(f.projectNode.projectId))), 公海们);
   for (const [cid, f] of 最近) {
+    const 档 = 给看.get(f.id);
+    if (收起话(档)) continue;
     const 市场全看 = 全看客.has(cid) && !导入集.has(f.id);
     if (!市场全看) {
       if (被遮的.has(f.id)) continue;
@@ -361,7 +371,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
       const pid = 按项目滤 && !仅 ? f.projectNode?.projectId : undefined;
       if (pid && !能看.has(pid) && 删了的.get(pid) !== cid) continue;
     }
-    const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid)).replace(/\s+/g, " ").trim().slice(0, 一句字数);
+    const 句 = 公海文字打码(f.content || f.title, 公海们.has(cid) || !!档?.打码).replace(/\s+/g, " ").trim().slice(0, 一句字数);
     // 只带附件的沟通文字是空的：摘要显示「—」（K-03），不是整格消失
     结果[cid] = 句 || 空值符;
   }
@@ -452,7 +462,8 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
 /** 汇总一页内 + 别线公海项目那几条按记录人收（T-0759）：客户自己看得到、项目在别线公海时，别人写的不给正文 */
 const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
   const r = await 汇总一页内(...a);
-  return { ...r, rows: await 汇总按档收(a[5], r.rows, a[0]) };
+  // 汇总按档收 要按上传人滤，所以 汇总一页内 留着上传人 id，到这里才去掉，不下发浏览器
+  return { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0])).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) };
 };
 
 /**
@@ -571,8 +582,8 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
     rows: 页.map((f) => {
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f, 公海们.has(f.customerId));
-      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
-      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
+      // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完由外层 汇总一页 去掉，不下发浏览器
+      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => ({ ...附件带删权(我 ?? null, 删权组织, a), 传的人: a.传的人 })) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {

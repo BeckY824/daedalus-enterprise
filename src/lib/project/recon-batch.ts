@@ -19,7 +19,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
-import { 导入拒, 比对带原行, 退没看过, 外币缺汇率话, type 核对计划 } from "./recon-import";
+import { 导入拒, 比对带原行, 退没看过, 外币缺汇率话, 没取到汇率不固定话, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
@@ -35,7 +35,7 @@ class 让位 extends Error {}
 export const 让位话 = "这一批已经由另一处接着做了，刷新看看";
 
 export type 没成 = { 页: 数据页; 行号: number; 行编号: string; 订单编号: string; 字段: string[]; 因: string };
-type 批报告 = { 依据: string; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number };
+type 批报告 = { 依据: string; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number; /** 预演会固定的那几单、其中写完没固定的（编号）；早先的批次没有这两项 */ 会固定单?: string[]; 没固定?: string[] };
 const 解 = <T,>(s: string | null, 空: T): T => (s ? (JSON.parse(s) as T) : 空);
 const 列出 = (步们: 步[], 记: { i: number; 因: string; 字段?: string[] }[]): 没成[] => 记.map(({ i, 因, 字段 }) => ({ 页: 步们[i].页, 行号: 步们[i].行号, 行编号: 步们[i].行编号, 订单编号: 步们[i].单, 字段: 字段 ?? 步们[i].字段, 因 }));
 
@@ -85,6 +85,12 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
     const 键 = `${x.币种} ${x.日}`;
     if (!取过.has(键)) { const f = await 取回款汇率(x.币种, x.日, 选.取汇率); 取过.set(键, f.ok && f.列.fxRate !== null); }
     if (!取过.get(键)) for (const g of 计划.格们) if (g.订单编号 === x.订单编号 && g.结果 === "要写") { g.结果 = "不写"; g.因 = 外币缺汇率话; }
+    // 取不到 = 这一单不写也不固定：从名单里退出来，照实记原因
+    if (!取过.get(键) && 计划.会固定.includes(x.订单编号)) {
+      计划.会固定 = 计划.会固定.filter((id) => id !== x.订单编号);
+      计划.取到汇率后会固定 = 计划.取到汇率后会固定.filter((id) => id !== x.订单编号);
+      计划.不固定[没取到汇率不固定话] = (计划.不固定[没取到汇率不固定话] ?? 0) + 1;
+    }
   }
   const 要 = 计划.格们.filter((g) => g.结果 === "要写");
   计划.计数 = { 要写: 0, 已是: 0, 以系统为准: 0, 不写: 0, 暂缓: 0, 单: new Set(要.map((g) => g.订单编号)).size };
@@ -92,7 +98,8 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   const 步们 = 排步骤(计划, 原行);
   if (!步们.length) return { ok: true, 批次Id: null, 计划 };
   const 固定单 = new Set(计划.会固定);
-  const 报告: 批报告 = { 依据, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: new Set(步们.filter((s) => (s.类 === "结算确认" || (s.类 === "补底价" && 原行.项目.get(s.单)?.settleStatus === "已确认")) && 固定单.has(s.单)).map((s) => s.单)).size }, 固定了: 0 };
+  const 会固定单 = [...new Set(步们.filter((s) => (s.类 === "结算确认" || (s.类 === "补底价" && 原行.项目.get(s.单)?.settleStatus === "已确认")) && 固定单.has(s.单)).map((s) => s.单))];
+  const 报告: 批报告 = { 依据, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: 会固定单.length }, 固定了: 0, 会固定单 };
   return 核对写(() => 查完再写((tx) => 看全部(async () => {
     const 忙 = await 占住(tx);
     if (忙) return 拒(忙);
@@ -103,7 +110,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
 
 // ---------------------------------------------------------------- 写
 
-export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number } | 错;
+export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[] } | 错;
 
 /** 能不能接着做这一批：导入的人本人或系统管理员 */
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
@@ -193,17 +200,19 @@ async function 走一步(me: 操作人, 批次Id: string, 执行: string, i: num
 
 async function 收尾(me: 操作人, 批次Id: string, 执行: string, 报告: 批报告): Promise<void> {
   await 查完再写(async (tx) => {
-    const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}补底价`] } }, select: { written: true } });
-    const 固定了 = 行们.filter((r) => { const 照 = 解<快照 | null>(r.written, null); return !!照 && 照.组.includes("固定的提成") && 照.固定; }).length;
-    await 走(tx, 批次Id, 执行, "applying", {}, { status: "done", mapping: null, report: JSON.stringify({ ...报告, 固定了 }) });
+    const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}补底价`] } }, select: { targetId: true, written: true } });
+    const 固定行 = 行们.filter((r) => { const 照 = 解<快照 | null>(r.written, null); return !!照 && 照.组.includes("固定的提成") && 照.固定; });
+    const 固定了 = 固定行.length, 固定单 = new Set(固定行.map((r) => r.targetId)), { 会固定单 = [], ...报 } = 报告;
+    const 没固定 = 会固定单.filter((id) => !固定单.has(id));
+    await 走(tx, 批次Id, 执行, "applying", {}, { status: "done", mapping: null, report: JSON.stringify({ ...报告, 固定了, 没固定 }) });
     const b = await tx.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...报告, 固定了, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) } });
+    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...报, 固定了, 没固定, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) } });
   });
 }
 async function 写的结果(批次Id: string): Promise<写结果> {
   const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
   const 报告 = 解<批报告 | null>(b.report, null)!;
-  return { ok: true, 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(解<步[]>(b.plan, []), 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定 };
+  return { ok: true, 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(解<步[]>(b.plan, []), 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定, 没固定: 报告.没固定 ?? [] };
 }
 
 // ---------------------------------------------------------------- 撤

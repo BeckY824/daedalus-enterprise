@@ -561,14 +561,14 @@ function 只看某人当了上级(org: 组织): string | null {
 
 /**
  * 「只看某人」（V3.5.1 市管特例）：本人只看 那个人 是创建人或负责人的数据，公海照常；不当负责人、不编、不转、不删。
- * 那个人 = null 是取消。设之前本人不能是任何人的实线上级（只认手填的直属上级）
+ * 那个人 = null 是取消（本人已停用的只放取消原来设着的，T-0720）。设之前本人不能是任何人的实线上级（只认手填的直属上级）
  */
 export async function 设只看某人(本人: string, 那个人: string | null): Promise<结果> {
   const who = await 能改的人();
   if (!who) return 不能改;
   try {
     const org = await 读组织();
-    if (!org.成员.has(本人)) return { ok: false, error: "这个人不在职" };
+    if (!org.成员.has(本人) && !(那个人 === null && org.只看某人?.has(本人))) return { ok: false, error: "这个人不在职" };
     if (那个人 !== null && !org.成员.has(那个人)) return { ok: false, error: "选的人不在职" };
     if (那个人 === 本人) return { ok: false, error: "不能只看自己" };
     const 表 = new Map(org.只看某人 ?? []);

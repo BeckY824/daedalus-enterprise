@@ -19,6 +19,14 @@ import { 结算底价名, 原底价名 } from "./settle-names";
 
 export type 提成比例 = { 底价比例: number; 溢价比例: number };
 
+/**
+ * 溢价分档（T-0698，E-1508 02、E-1513 第 5 条「累进」）：「比底价多 起 元起，这部分按 比例 %」。第一档 起 = 0，后面一档比一档大，档数不限；起 按人民币。
+ * 只按人配；和「溢价比例」二选一，只有一档就存成 溢价比例
+ */
+export type 溢价档 = { 起: number; 比例: number };
+/** 算提成用的比例：配了分档的人 溢价比例 = null（没有一个能代表它的数），看 溢价分档；分档坏 = 库里的档位表认不出，不出数、不固定 */
+export type 有效比例 = { 底价比例: number; 溢价比例: number | null; 溢价分档?: 溢价档[]; 分档坏?: true };
+
 /** Setting 里的键 */
 export const 提成比例键 = "entCommissionRates";
 export const 默认提成比例: 提成比例 = { 底价比例: 2, 溢价比例: 30 };
@@ -44,6 +52,29 @@ export function 百分数问题(v: unknown, 叫法: string): string | null {
   if (Math.abs(v * 100 - Math.round(v * 100)) > 1e-6) return `${叫法}最多两位小数`;
   return null;
 }
+
+/** 档位表哪里不对（第几档、哪一格）；对 = null。一档也收（调用方收成单一比例） */
+export function 溢价分档问题(v: unknown): string | null {
+  if (!Array.isArray(v) || !v.length) return "溢价分档的格式不对，刷新再试";
+  let 上 = -1;
+  for (const [i, x] of v.entries()) {
+    const 第 = `第 ${i + 1} 档`;
+    if (!x || typeof x !== "object" || Array.isArray(x)) return "溢价分档的格式不对，刷新再试";
+    const { 起, 比例 } = x as Record<string, unknown>;
+    if (typeof 起 !== "number" || !Number.isFinite(起)) return `${第}的起点要填一个数`;
+    if (i === 0 && 起 !== 0) return "第 1 档要从 0 元起";
+    if (起 > 1e12) return `${第}的起点太大了`;
+    if (Math.abs(起 * 100 - Math.round(起 * 100)) > 1e-4) return `${第}的起点最多两位小数`;
+    if (起 <= 上) return `${第}的起点要比上一档大`;
+    const 错 = 百分数问题(比例, `${第}的比例`);
+    if (错) return 错;
+    上 = 起;
+  }
+  return null;
+}
+const 规整档 = (v: 溢价档[]): 溢价档[] => v.map((x) => ({ 起: 两位(x.起), 比例: 两位(x.比例) }));
+export const 档一样 = (a: readonly 溢价档[] | null | undefined, b: readonly 溢价档[] | null | undefined): boolean =>
+  (a?.length ?? 0) === (b?.length ?? 0) && (a ?? []).every((x, i) => x.起 === b![i].起 && x.比例 === b![i].比例);
 
 /** Setting 里存的 → 能用的比例；缺的、坏的用默认值补（迁移不写数据，默认值在代码里） */
 export function 规整提成比例(v: unknown): 提成比例 {
@@ -92,7 +123,8 @@ export const 按人提成比例键 = "entCommissionRatesByUser";
  */
 export const 结算口径们 = ["底价", "结算金额"] as const;
 export type 结算口径 = (typeof 结算口径们)[number];
-export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额"; 结算金额比例?: number };
+/** 溢价分档坏 = 库里存了档位表但认不出：不退回业务线比例（会按错的比例发钱），标出来让人重配；只在读的时候有，不写库 */
+export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额"; 结算金额比例?: number; 溢价分档?: 溢价档[]; 溢价分档坏?: true };
 export type 按人提成比例 = Record<string, 单设比例>;
 
 /** 和三套一样的规整规矩：坏的那项不要（跟业务线走），一项都没剩的人整条不要；给了 在职 就把不在职的人去掉 */
@@ -105,14 +137,39 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
     const o = x as Record<string, unknown>;
     const 一人: 单设比例 = {};
     for (const k of ["底价比例", "溢价比例", "结算金额比例"] as const) if (!百分数问题(o[k], k)) 一人[k] = o[k] as number;
+    if (o.溢价分档 != null) {
+      // 有档位表就不看 溢价比例；只有一档 = 单一比例
+      delete 一人.溢价比例;
+      if (溢价分档问题(o.溢价分档)) 一人.溢价分档坏 = true;
+      else {
+        const 档 = 规整档(o.溢价分档 as 溢价档[]);
+        if (档.length > 1) 一人.溢价分档 = 档;
+        else 一人.溢价比例 = 档[0].比例;
+      }
+    }
     if (o.口径 === "结算金额") 一人.口径 = "结算金额";
-    if (一人.底价比例 != null || 一人.溢价比例 != null || 一人.结算金额比例 != null || 一人.口径) 出[uid] = 一人;
+    if (一人.溢价分档 || 一人.溢价分档坏 || 一人.底价比例 != null || 一人.溢价比例 != null || 一人.结算金额比例 != null || 一人.口径) 出[uid] = 一人;
   }
   return 出;
 }
 
 /** 交上来的按人设置：只带改过的那几项（没带 = 不动库里的），null = 清空、跟业务线；不是 null 的要是 0–100、最多两位小数 */
-export type 按人提成提交 = Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
+export type 按人提成提交 = Record<string, {
+  底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null;
+  /** 整张档位表（T-0698）；null = 不分档了。交了档位表就不能同时交 溢价比例 */
+  溢价分档?: 溢价档[] | null;
+  /** 动手改溢价时页面上看到的那一份：改前或改后有一边是分档就要核对，对不上整次拒绝 */
+  看到的?: 看到的溢价;
+}>;
+export type 看到的溢价 = { 溢价比例: number | null; 溢价分档: 溢价档[] | "坏" | null };
+export const 看到的溢价of = (x: 单设比例 | null | undefined): 看到的溢价 => ({ 溢价比例: x?.溢价比例 ?? null, 溢价分档: x?.溢价分档坏 ? "坏" : x?.溢价分档 ?? null });
+export function 看到的溢价对得上(看: unknown, 库: 单设比例 | null | undefined): boolean {
+  if (!看 || typeof 看 !== "object") return false;
+  const a = 看 as 看到的溢价, b = 看到的溢价of(库);
+  if ((a.溢价比例 ?? null) !== b.溢价比例) return false;
+  if (a.溢价分档 === "坏" || b.溢价分档 === "坏") return a.溢价分档 === b.溢价分档;
+  return a.溢价分档 == null ? b.溢价分档 == null : !溢价分档问题(a.溢价分档) && 档一样(a.溢价分档, b.溢价分档);
+}
 
 export function 按人提成比例问题(v: unknown, 叫: (userId: string) => string = () => "有一个人"): string | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return "按人设置的格式不对，刷新再试";
@@ -125,6 +182,10 @@ export function 按人提成比例问题(v: unknown, 叫: (userId: string) => st
       const 错 = 百分数问题(o[k], 叫法);
       if (错) return `${叫(uid)}：${错}`;
     }
+    if (o.溢价分档 != null) {
+      const 错 = o.溢价比例 != null ? "溢价比例和溢价分档只能交一样，刷新再试" : 溢价分档问题(o.溢价分档);
+      if (错) return `${叫(uid)}：${错}`;
+    }
   }
   return null;
 }
@@ -132,13 +193,15 @@ export function 按人提成比例问题(v: unknown, 叫: (userId: string) => st
 /** 某个负责人此刻该用的比例。按人 要先按在职规整过（规整按人提成比例 给 在职） */
 export function 取提成比例(
   三套: 三套提成比例, 按人: 按人提成比例, userId: string, line: string | null | undefined,
-): { 比例: 提成比例; 范围: 提成范围; 单设: "全部" | "部分" | null } {
+): { 比例: 有效比例; 范围: 提成范围; 单设: "全部" | "部分" | null } {
   const 范围 = 提成范围of(line);
   const 线 = 三套[范围];
   const 人 = Object.hasOwn(按人, userId) ? 按人[userId] : undefined;
-  const 底 = 人?.底价比例, 溢 = 人?.溢价比例;
-  const 比例 = { 底价比例: 底 ?? 线.底价比例, 溢价比例: 溢 ?? 线.溢价比例 };
-  return { 比例, 范围, 单设: 底 != null && 溢 != null ? "全部" : 底 != null || 溢 != null ? "部分" : null };
+  const 底 = 人?.底价比例, 溢 = 人?.溢价比例, 分档 = 人?.溢价分档, 坏 = 人?.溢价分档坏;
+  const 设了溢 = 溢 != null || !!分档 || !!坏;
+  const 底价比例 = 底 ?? 线.底价比例;
+  const 比例: 有效比例 = 分档 ? { 底价比例, 溢价比例: null, 溢价分档: 分档 } : 坏 ? { 底价比例, 溢价比例: null, 分档坏: true } : { 底价比例, 溢价比例: 溢 ?? 线.溢价比例 };
+  return { 比例, 范围, 单设: 底 != null && 设了溢 ? "全部" : 底 != null || 设了溢 ? "部分" : null };
 }
 
 /** 两个开关此刻的状态（调用方用 结算口径开关() 取；纯函数里只收布尔，好测） */
@@ -178,20 +241,71 @@ export function 算结算金额提成(成交金额: number | null | undefined, �
   return { 成交金额, 结算金额比例: 比例, 合计: 两位((成交金额 * 比例) / 100) };
 }
 
-export type 提成算式 = { 成交金额: number; 项目底价: number; 项目溢价: number; 底价提成: number; 溢价提成: number; 合计: number };
+/** 一段溢价：第几档、落在这一档的钱（项目币种）、比例、这一段的提成 */
+export type 分档明细 = { 档: number; 金额: number; 比例: number; 提成: number };
+export type 提成算式 = {
+  成交金额: number; 项目底价: number; 项目溢价: number; 底价提成: number; 溢价提成: number; 合计: number;
+  /** 配了溢价分档才有：各段明细（相加等于 项目溢价 / 溢价提成） */
+  分档?: 分档明细[];
+  /** 外币项目比档用的赢单日汇率；人民币、没用到 = 没有这一项 */
+  档汇率?: number;
+};
+
+/** 各段显示两位小数，尾差放最后一段（会减成负数时放最大的一段），相加等于合计 */
+function 摊尾差(们: number[], 合计: number): number[] {
+  const 出 = 们.map(两位);
+  const 差 = 两位(合计 - 出.reduce((a, x) => a + x, 0));
+  if (!出.length || !差) return 出;
+  const 末 = 出.length - 1;
+  const 放 = 出[末] + 差 >= 0 ? 末 : 出.indexOf(Math.max(...出));
+  出[放] = 两位(出[放] + 差);
+  return 出;
+}
+
+/**
+ * 溢价分档累进（T-0698）：每一段只对落在那一段的钱计。溢价 是项目币种；汇率 = 1 单位项目币种折多少人民币（人民币 = 1），
+ * 档界除以汇率换成项目币种再分段（不取整），提成一直是项目币种。各段原值相加后只取整一次
+ */
+export function 算分档溢价(溢价: number, 分档: readonly 溢价档[], 汇率: number): { 溢价提成: number; 明细: 分档明细[] } {
+  const 段 = 分档.flatMap((x, i) => {
+    const 下 = x.起 / 汇率, 上 = i + 1 < 分档.length ? 分档[i + 1].起 / 汇率 : Infinity;
+    const 差 = Math.min(溢价, 上) - 下;
+    const 金额 = 汇率 === 1 ? 两位(差) : 差; // 人民币的档界、溢价都是两位小数：把减法的浮点尾巴去掉
+    return 金额 > 0 ? [{ 档: i + 1, 金额, 比例: x.比例 }] : [];
+  });
+  const 原值 = 段.map((x) => (x.金额 * x.比例) / 100);
+  const 溢价提成 = 两位(原值.reduce((a, x) => a + x, 0));
+  const 钱 = 摊尾差(段.map((x) => x.金额), 溢价), 提 = 摊尾差(原值, 溢价提成);
+  return { 溢价提成, 明细: 段.map((x, i) => ({ ...x, 金额: 钱[i], 提成: 提[i] })) };
+}
+
+/** 这份档位表的话：0 元起 30% / 100,000 元起 40%（不带全角标点：操作日志按小句遮底价，见 base-price-log-mask.ts） */
+export const 分档话 = (分档: readonly 溢价档[]): string => 分档.map((x) => `${x.起.toLocaleString("en-US", { maximumFractionDigits: 2 })} 元起 ${x.比例}%`).join(" / ");
 
 /** 成交金额填了且低于项目底价：底价提成按成交金额折算 */
 export function 低于底价(成交金额: number, 项目底价: number): boolean {
   return 成交金额 > 0 && 成交金额 < 项目底价;
 }
 
-/** 按比例算一次提成。底价没填 → null（不出数） */
-export function 算提成(成交金额: number | null | undefined, 项目底价: number | null | undefined, 比例: 提成比例): 提成算式 | null {
+/** 溢价部分（成交低于底价 = 0） */
+export const 算溢价 = (成交金额: number, 项目底价: number): number => Math.max(0, 两位(成交金额 - 项目底价));
+
+/**
+ * 按比例算一次提成。底价没填 → null（不出数）。
+ * 档汇率只有「分档 + 溢价大于 0」才用：人民币传 1，外币传赢单日汇率；要用而没有 → null。分档坏 → null
+ */
+export function 算提成(成交金额: number | null | undefined, 项目底价: number | null | undefined, 比例: 有效比例, 档汇率?: number | null): 提成算式 | null {
   if (项目底价 == null || !Number.isFinite(项目底价)) return null;
+  if (比例.分档坏 || (!比例.溢价分档 && 比例.溢价比例 == null)) return null;
   const 成交 = Number.isFinite(成交金额) ? (成交金额 as number) : 0;
-  const 溢价 = Math.max(0, 两位(成交 - 项目底价));
+  const 溢价 = 算溢价(成交, 项目底价);
   const 底价提成 = 两位(((低于底价(成交, 项目底价) ? 成交 : 项目底价) * 比例.底价比例) / 100);
-  const 溢价提成 = 两位((溢价 * 比例.溢价比例) / 100);
+  if (比例.溢价分档) {
+    if (溢价 > 0 && !(档汇率 != null && Number.isFinite(档汇率) && 档汇率 > 0)) return null;
+    const { 溢价提成, 明细 } = 溢价 > 0 ? 算分档溢价(溢价, 比例.溢价分档, 档汇率!) : { 溢价提成: 0, 明细: [] };
+    return { 成交金额: 成交, 项目底价, 项目溢价: 溢价, 底价提成, 溢价提成, 合计: 两位(底价提成 + 溢价提成), 分档: 明细, ...(溢价 > 0 && 档汇率 !== 1 ? { 档汇率: 档汇率! } : {}) };
+  }
+  const 溢价提成 = 两位((溢价 * 比例.溢价比例!) / 100);
   return { 成交金额: 成交, 项目底价, 项目溢价: 溢价, 底价提成, 溢价提成, 合计: 两位(底价提成 + 溢价提成) };
 }
 
@@ -264,7 +378,7 @@ export type 提成卡 = {
   成交来源?: "结算" | "合同" | "预计";
   项目底价: number | null;
   /** 现在设置里的比例（预估按它算）：按负责人业务线取的那一套；隐底价时不给（配合合计、成交金额能反推底价） */
-  比例: 提成比例 | null;
+  比例: 有效比例 | null;
   /** 用的哪一套（单设了的话，没设的那项按这一套） */
   范围: 提成范围;
   /** 负责人有没有单设的比例（10-28）：全部 = 两项都单设，部分 = 只设了一项；没有 = null */
@@ -272,8 +386,10 @@ export type 提成卡 = {
   预估: 提成算式 | null;
   /** 合同币种与金额币种不同且底价已填：预估不算、不固定，卡上显示这句 */
   提示?: string;
+  /** 溢价分档算不出来（T-0698）：缺赢单日汇率、还没进订单、档位表坏了；后 = 实际提成那一行说什么时候固定。藏底价的人不给 */
+  分档没数?: { 话: string; 后?: string };
   /** 赢单时固定下来的；没赢单 = null */
-  实际: (提成算式 & { 比例: 提成比例; 固定于: string; 按算式?: number }) | null;
+  实际: (提成算式 & { 比例: 有效比例; 固定于: string; 按算式?: number }) | null;
   /** 按实际（固定了）或预估分到每个人；组长排第一 */
   每人: (每人一份 & { name: string })[];
   /** 标了「提成已线下结清」（E-564）：不在系统计提，预估 / 实际 / 每人都是空；没标 = null */
@@ -315,6 +431,9 @@ export type 提成卡 = {
   预估合计?: number | null;
 };
 
+/** 「溢价」后面那一截：单一比例「 30%」，分档「分 2 档」 */
+export const 溢价比例话 = (比例: 有效比例): string => (比例.溢价分档 ? `分 ${比例.溢价分档.length} 档` : ` ${比例.溢价比例}%`);
+
 /**
  * 实际提成那一行括号里的口径说明（T-0497）。已固定的行不随换口径改：换口径后卡上头部是新口径，固定行仍是旧口径，这里标清「换口径前按底价固定」。
  * 底价口径固定的行（实际）：当前口径是结算金额时加注；隐藏结算底价开着时按底价固定过的行（结算金额实际、没比例）只给合计，换过口径的才标换口径前。
@@ -326,6 +445,6 @@ export function 固定行说明(t: Pick<提成卡, "口径" | "实际" | "结算
     if (t.结算金额实际.比例隐) return "赢单时按结算金额固定，已固定的不变；这里只给合计";
     return t.口径 === "结算金额" ? "赢单时按底价固定，这是换口径前固定的，已固定的不变；隐藏底价后只给合计" : "赢单时固定，已固定的不变；这里只给合计";
   }
-  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定${t.口径 === "结算金额" ? "，这是换口径前固定的，已固定的不变" : ""}`;
+  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价${溢价比例话(t.实际.比例)} 固定${t.口径 === "结算金额" ? "，这是换口径前固定的，已固定的不变" : ""}`;
   return null;
 }

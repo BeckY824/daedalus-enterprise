@@ -1865,7 +1865,7 @@ export async function 记项目沟通(
   me: 谁, projectId: string, input: 向导跟进, now: Date = new Date(),
   /** 无意义：调用方判好的无意义沟通那句（F-052，meaningless-follow.ts 沟通无意义挡）；核完项目、权限后才拦（那几句更准） */
   opt: { 要下一步文字?: boolean; 无意义?: string | null; /** 这条带了待传附件（K-03）：文字可空 */ 带附件?: boolean } = {},
-): Promise<结果 & { followUpId?: string; 自动推到?: string[]; 推前?: 推前; 写了下一步?: boolean; 无意义?: true; 售后回访?: true } & 下次回访结果> {
+): Promise<结果 & { followUpId?: string; 自动推到?: string[]; 推前?: 推前; 写了下一步?: boolean; /** 这条写到项目上的下一步（调用方记进日志，删这条时认，T-0788） */ 带出?: { nextStepText: string | null; nextStepAt: Date | null }; 无意义?: true; 售后回访?: true } & 下次回访结果> {
   if (!input || typeof input !== "object") return { ok: false, error: "要记什么？" };
   const 认 = await 认跟进方式(input);
   if ("error" in 认) return { ok: false, error: 认.error };
@@ -1974,7 +1974,7 @@ export async function 记项目沟通(
         return { 下次计划id: 计划.id, 下次回访: 下次时间!.on!, 下次计划主题: 计划.subject };
       }) : {};
       // 写了项目上的下一步（文字或时间）：调用方在「记了一条沟通」日志里打标记，30 分钟内改这条时下一步才跟着改（follow-perm 下一步跟着改of）
-      return { ok: true as const, followUpId: 跟进.id, 写了下一步, ...带推进(推.到), ...(推.推前 ? { 推前: 推.推前 } : {}), ...(售后 ? { 售后回访: true as const } : {}), ...下次 };
+      return { ok: true as const, followUpId: 跟进.id, 写了下一步, ...(写了下一步 ? { 带出: { nextStepText: 好.nextStepText, nextStepAt: 好.nextStepAt } } : {}), ...带推进(推.到), ...(推.推前 ? { 推前: 推.推前 } : {}), ...(售后 ? { 售后回访: true as const } : {}), ...下次 };
     });
   });
 }

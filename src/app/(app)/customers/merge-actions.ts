@@ -27,6 +27,7 @@ import { 客户关键词条件, 搜索词 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 公海名打码 } from "@/lib/enterprise/phone-mask";
 import { 别线公海只读, 别线公海客户们 } from "@/lib/enterprise/pool-line-view";
+import { 给明细的项目 } from "./[id]/history-pool-line";
 import { 客户编号文字 } from "@/lib/customer-no";
 import {
   合并预览, 执行合并, 撤回合并, 合成联系人, 撤回期限天数, 客户单, 联系人单, 读没还原,
@@ -296,10 +297,11 @@ export async function 撤回项目合并单(mergeId: string): Promise<结果<撤
   return r;
 }
 
-/** 这个项目相关的项目合并单（并进来的、并出去的）：历史变更、「已并入」那一行用。看得到这个项目的才给 */
+/** 这个项目相关的项目合并单（并进来的、并出去的）：历史变更、「已并入」那一行用。看得到这个项目的才给；项目自己在别线公海的只给名，合并单不给（T-0766，同历史变更那一份判定） */
 export async function 项目合并单们(projectId: string): Promise<项目合并单一条[]> {
   const me = await 我();
   if (!企业版() || !是id(projectId) || !(await 项目都看得到([projectId]))) return [];
+  if (!(await 给明细的项目(me, [projectId])).length) return [];
   return 项目的合并单(prisma, projectId, me);
 }
 

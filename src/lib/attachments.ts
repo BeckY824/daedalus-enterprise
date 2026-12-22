@@ -161,9 +161,9 @@ export async function 联系人分类附件数(db: PrismaClient, contactIds: str
 }
 
 /** 企业版项目附件分格（合同 / 方案 / 验收报告 / 其它，10-31；验收报告 11-08 M-必填-11）：这个项目每格几个。没分类的老附件算其它（同 分类条件） */
-export async function 项目分类附件数(db: PrismaClient, projectId: string): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
+export async function 项目分类附件数(db: PrismaClient, projectId: string, /** 只数这个人传的 */ 传的人?: string): Promise<{ 合同: number; 方案: number; 验收报告: number; 其它: number }> {
   const x = { 合同: 0, 方案: 0, 验收报告: 0, 其它: 0 };
-  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null }, _count: { _all: true } })) {
+  for (const g of await db.attachment.groupBy({ by: ["tag"], where: { projectId, paymentId: null, invoiceId: null, ...(传的人 ? { userId: 传的人 } : {}) }, _count: { _all: true } })) {
     x[g.tag === "合同" || g.tag === "方案" || g.tag === "验收报告" ? g.tag : "其它"] += g._count._all;
   }
   return x;

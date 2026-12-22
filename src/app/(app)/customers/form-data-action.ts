@@ -9,6 +9,8 @@ import { getBusiness } from "@/lib/business";
 import { 可选渠道 } from "@/lib/options";
 import { 带常用 } from "@/lib/enterprise/channel-recent";
 import { 我可跨线分出, 我被限在的线 } from "@/lib/enterprise/owner-same-line-new";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 接手线成员 } from "@/lib/enterprise/owner-same-line-pick";
 import { 建档向导数据 } from "../projects/new/wizard-data";
 import type { 建档数据 } from "../projects/new/ProjectWizard";
 
@@ -30,4 +32,11 @@ export async function 取我的线锁(): Promise<{ 线: "内贸" | "外贸"; 市
   const me = await requireUser();
   const 线 = await 我被限在的线(me.id);
   return 线 && { 线, 市场: await 我可跨线分出(me.id) };
+}
+
+/** 新建时负责人下拉按所选业务线筛要的名单（T-0605）：每条线能接的人（同服务端 新建跨线问题 那把尺）。只读、只回 id；不是企业版 = null */
+export async function 取业务线成员(): Promise<{ 内贸: string[]; 外贸: string[] } | null> {
+  await requireUser();
+  const org = await 权限组织();
+  return org && { 内贸: 接手线成员(org, "内贸"), 外贸: 接手线成员(org, "外贸") };
 }

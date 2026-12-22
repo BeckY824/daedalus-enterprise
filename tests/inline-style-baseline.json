@@ -83,7 +83,7 @@
   "app/(app)/settings/seg/EntDictSeg.tsx": 6,
   "app/(app)/settings/seg/FieldPerm.tsx": 4,
   "app/(app)/settings/seg/HoldCap.tsx": 10,
-  "app/(app)/settings/seg/PerUserRates.tsx": 15,
+  "app/(app)/settings/seg/PerUserRates.tsx": 9,
   "app/(app)/settings/seg/PoolRoute.tsx": 1,
   "app/(app)/settings/seg/Rates.tsx": 11,
   "app/(app)/settings/seg/StageRule.tsx": 15,

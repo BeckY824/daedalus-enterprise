@@ -18,7 +18,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
-import type { 分配, 三套提成提交, 按人提成提交, 单设比例 } from "@/lib/project/commission";
+import { 档一样, 分档话, type 分配, type 三套提成提交, type 按人提成提交, type 单设比例 } from "@/lib/project/commission";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };
@@ -125,9 +125,17 @@ export async function 改提成比例(input: 三套提成提交) {
 
 /** 按人比例的操作记录只写真变的那几项（T-0745） */
 const 单设项 = [["底价比例", "底价", "跟业务线"], ["溢价比例", "溢价", "跟业务线"], ["口径", "结算口径", "底价"], ["结算金额比例", "结算金额比例", "待配"]] as const;
-const 变了的项 = (x: { 前: 单设比例 | null; 后: 单设比例 | null }) => 单设项.filter(([k]) => x.前?.[k] !== x.后?.[k]);
-const 单设话 = (x: 单设比例 | null, [k, , 空话]: (typeof 单设项)[number]) => (x?.[k] == null ? 空话 : k === "口径" ? x[k] : `${x[k]}%`);
-const 只取 = (x: 单设比例 | null, 项: ReturnType<typeof 变了的项>) => Object.fromEntries(项.map(([k]) => [k, x?.[k] ?? null]));
+type 前后 = { 前: 单设比例 | null; 后: 单设比例 | null };
+/** 改前或改后有一边是溢价分档（T-0698）：溢价那一项前后都写整张表 */
+const 带分档 = (x: 前后) => [x.前, x.后].some((y) => y?.溢价分档 || y?.溢价分档坏);
+const 溢价变了 = (x: 前后) => x.前?.溢价比例 !== x.后?.溢价比例 || !!x.前?.溢价分档坏 !== !!x.后?.溢价分档坏 || !档一样(x.前?.溢价分档, x.后?.溢价分档);
+const 溢价话 = (x: 单设比例 | null) => (x?.溢价分档坏 ? "分档认不出" : x?.溢价分档 ? 分档话(x.溢价分档) : x?.溢价比例 == null ? "跟业务线" : `${x.溢价比例}%`);
+const 变了的项 = (x: 前后) => 单设项.filter(([k]) => (k === "溢价比例" ? 溢价变了(x) : x.前?.[k] !== x.后?.[k]));
+const 单设话 = (x: 单设比例 | null, [k, , 空话]: (typeof 单设项)[number]) => (k === "溢价比例" ? 溢价话(x) : x?.[k] == null ? 空话 : k === "口径" ? x[k] : `${x[k]}%`);
+const 只取 = (x: 单设比例 | null, 项: ReturnType<typeof 变了的项>, 分档: boolean) => ({
+  ...Object.fromEntries(项.map(([k]) => [k, x?.[k] ?? null])),
+  ...(分档 && 项.some(([k]) => k === "溢价比例") ? { 溢价分档: x?.溢价分档坏 ? "认不出" : x?.溢价分档 ?? null } : {}),
+});
 
 /** 老板 / 总管理员按人单设 A / B（10-28）：交改了的那几个人、改了的那几项，没交的项不动，null = 跟业务线；每改一个人在操作记录里写变了的项的前后 */
 export async function 改按人提成比例(input: 按人提成提交) {
@@ -141,7 +149,7 @@ export async function 改按人提成比例(input: 按人提成提交) {
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRatesByUser",
         summary: `按人提成比例：${r.改了.map((x) => `${名.get(x.userId) ?? "已不在的成员"} ${变了的项(x).map((项) => `${项[1]} ${单设话(x.前, 项)} → ${单设话(x.后, 项)}`).join("，")}`).join("；")}${r.补固定.length ? `；顺带给 ${new Set(r.补固定.map((x) => x.userId)).size} 位补固定了名下待配比例的项目，共补固定 ${r.补固定.length} 个` : ""}`,
-        detail: { 改了: r.改了.map((x) => ({ userId: x.userId, 前: 只取(x.前, 变了的项(x)), 后: 只取(x.后, 变了的项(x)) })), ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
+        detail: { 改了: r.改了.map((x) => ({ userId: x.userId, 前: 只取(x.前, 变了的项(x), 带分档(x)), 后: 只取(x.后, 变了的项(x), 带分档(x)) })), ...(r.补固定.length ? { 补固定: r.补固定 } : {}) },
       });
       revalidatePath("/settings");
       revalidatePath("/projects", "layout");

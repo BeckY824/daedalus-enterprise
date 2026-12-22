@@ -47,7 +47,7 @@ import { 停用建项目条件 } from "./enterprise/offboard-creator";
 import { 视图写拦, 会写库的SQL, 原文SQL } from "./enterprise/view-as";
 import { 记一次写库 } from "./enterprise/pool-count-cache";
 import { 核对账放行 } from "./project/recon-scope";
-import { 为空或不是我 } from "./enterprise/pool-prev-owner-where";
+import { 为空或不是我, 创建人客户条件 } from "./enterprise/pool-prev-owner-where";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import { 按人提成比例键 } from "@/lib/project/commission";
 
@@ -260,7 +260,7 @@ export type 按线读 = { 本人: string; 项目: Record<string, unknown>; 客�
  * 名单 = 算好的客户编号，过上限是 null，退回 {creator.userId = 本人, 不在公海}（比名单宽：含负责人是自己下属的，那些本来就看得到，OR 起来一样）。
  * 只放开客户本身、联系人、客户档案（限定条件 的 Customer / Contact 那几张），不放开沟通、计划、线索、合同；项目在客户页项目区另读
  */
-export type 创建人客户读 = { 名单: string[] | null; 本人: string; /** 只因创建人身份看得到的客户（不含组员客户、本线建的）；名单过上限时仍是全的 */ 仅: ReadonlySet<string> };
+export type 创建人客户读 = { 名单: string[] | null; 本人: string; /** 名单过上限时带：本人还在 90 天回避期的那几位，退回的条件里要去掉（T-0796） */ 冷却?: readonly string[]; /** 只因创建人身份看得到的客户（不含组员客户、本线建的）；名单过上限时仍是全的 */ 仅: ReadonlySet<string> };
 export type 条线建的读 = { 项目: Record<string, unknown>; 客户: string[] | null; 客户条件: Record<string, unknown> };
 /**
  * 原负责人回避（11-03 用户定：原负责人退到公海，他就看不到客户和项目）。范围里算好带下来，钩子里不现查（enterprise/visibility.ts 公海回避of）。
@@ -698,7 +698,7 @@ export function 限定条件(model: string, 谁们: 谁, 互看读 = false, 市�
   const 避项 = 回避 ? 回避项目条件(回避) : null;
   const 客户 = 避客 ? { AND: [原客户, 避客] } : 原客户;
   // 创建人只读（E-602）：只并进客户、联系人、客户档案这几张；沟通、计划、线索、合同不放开（创建人不看别人的过程数据）。创建的客户不在公海、不是回避的，不过 避客
-  const 创建段 = 企业版() && 创建人客户 ? (创建人客户.名单 === null ? { creator: { userId: 创建人客户.本人 }, pool: { is: null } } : 创建人客户.名单.length ? { id: { in: 创建人客户.名单 } } : null) : null;
+  const 创建段 = 企业版() && 创建人客户 ? (创建人客户.名单 === null ? 创建人客户条件(创建人客户) : 创建人客户.名单.length ? { id: { in: 创建人客户.名单 } } : null) : null;
   const 带创建 = 创建段 ? { OR: [客户, 创建段] } : 客户;
   // 卡点那一支「看得到这位客户的」：教练那部分只按项目的负责人判（负责人在名单里的项目另有 ownerId 那支），名单里的人的客户不再连带放开别的项目上的卡点
   const 卡点客户 = () => (去教练 ? 限定条件("Customer", 去教练, 互看读, 市场, 按线, 回避, 组员, 市场全看, false, undefined, 本人, 条线建的, 市场并入, 市场并入项目, 停用建, 创建人客户, 读创建人) ?? 带创建 : 带创建);

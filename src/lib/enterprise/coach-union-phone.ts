@@ -72,7 +72,7 @@ async function 算放行(id: string): Promise<放行号码 | null> {
     for (const 段 of 分片(市场们)) for (const c of await prisma.customer.findMany({ where: 市场相关客户(段), select: { id: true } })) 编号.add(c.id);
   }
   // 创建人只读客户（E-602）：自己创建、现由别人负责、不在公海
-  for (const cid of await 创建人客户编号(prisma as never, id, 范围 ? (范围.读 ?? 范围.写) : 人们)) 编号.add(cid);
+  for (const cid of (await 创建人客户编号(prisma as never, id, 范围 ? (范围.读 ?? 范围.写) : 人们)).名单) 编号.add(cid);
   const 号 = new Set<string>();
   const 加 = (v: string | null | undefined) => { if (v) 号.add(v); };
   for (const 段 of 分片([...编号])) {

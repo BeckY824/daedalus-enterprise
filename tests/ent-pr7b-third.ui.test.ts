@@ -52,6 +52,11 @@ beforeAll(async () => {
       what==='card'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'USD',成交金额:500,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填',每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
       what==='card-cny'||what==='card-usd'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:what==='card-cny'?'CNY':'USD',成交金额:500,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
       what==='card-had-cny'||what==='card-had-usd'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:what==='card-had-cny'?'CNY':'USD',成交金额:9000,项目底价:5000,...(what==='card-had-usd'?{提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填'}:{}),比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
+      what==='card-tiers'||what==='card-tiers-fixed'||what==='card-tiers-norate'?(()=>{
+        const 算={成交金额:120000,项目底价:100000,项目溢价:20000,底价提成:2000,溢价提成:6591.55,合计:8591.55,档汇率:7.1,分档:[{档:1,金额:14084.51,比例:30,提成:4225.35},{档:2,金额:5915.49,比例:40,提成:2366.2}]};
+        const 比例={底价比例:2,溢价比例:null,溢价分档:[{起:0,比例:30},{起:100000,比例:40}]};
+        return <ProjectCommissionCard projectId='p1' 忙={false} 跑={async()=>true} t={{币种:'USD',成交金额:120000,项目底价:100000,比例,范围:'不限',单设:'部分',预估:what==='card-tiers-norate'?null:算,实际:what==='card-tiers-fixed'?{...算,比例,固定于:'x'}:null,...(what==='card-tiers-norate'?{分档没数:{话:'缺 USD 的赢单日汇率，录上后才能按档算',后:'赢单日汇率录上、财务确认结算后固定'}}:{}),每人:[],能改:false,能填底价:false,能更正:false,组员:[],分配:{}}}/>;
+      })():
       what==='card-fixed'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'CNY',成交币种:'USD',成交金额:777,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:{成交金额:2000,项目底价:1000,项目溢价:1000,底价提成:10,溢价提成:20,合计:30,比例:{底价比例:1,溢价比例:2},固定于:'x'},每人:[],能改:false,能填底价:false,能更正:false,组员:[],分配:{}}}/>:
       what==='split'?<SplitModal projectId='p1' t={{币种:'CNY',成交金额:0,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[{userId:'u2',name:'王小二'},{userId:'u3',name:'李四'+长}],分配:{u2:10}}} onClose={()=>{window.__关=1}}/>:
       <格/>));
@@ -60,7 +65,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(what: "att" | "team" | "split" | "card" | "card-cny" | "card-had-cny" | "card-fixed" | "field", width = 1280, 删回 = 200) {
+async function 开(what: "att" | "team" | "split" | "card" | "card-cny" | "card-had-cny" | "card-fixed" | "card-tiers" | "card-tiers-fixed" | "card-tiers-norate" | "field", width = 1280, 删回 = 200) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7c.test/**", async r => {
@@ -329,4 +334,27 @@ it("提成卡：币种对不上有提示时，底价原值不动也能点「按 
     await expect.poll(() => 窗(page, "__底价")).toEqual([["p1", 1000]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
+});
+
+it.each([1280, 390])("提成卡溢价分档（T-0698）%i 宽：各段明细、折算汇率；已固定的挂在实际那行、只摆一份；缺汇率说清缺什么", async (宽) => {
+  for (const 态 of ["card-tiers", "card-tiers-fixed", "card-tiers-norate"] as const) {
+    const { page, errors } = await 开(态, 宽);
+    try {
+      const 行 = (名: string) => page.locator(".pd-cm-row").filter({ hasText: 名 }).innerText();
+      const 明细 = page.getByTestId("commission-tiers");
+      if (态 === "card-tiers-norate") {
+        expect(await 行("预估提成")).toContain("缺 USD 的赢单日汇率");
+        expect(await 行("实际提成")).toContain("赢单日汇率录上、财务确认结算后固定");
+        expect(await 明细.count()).toBe(0);
+      } else {
+        expect(await 行("预估提成")).toContain("溢价分 2 档");
+        expect(await 明细.count()).toBe(1);
+        const 字 = await 明细.innerText();
+        for (const x of ["14,084.51 × 30%", "4,225.35", "5,915.49 × 40%", "2,366.2", "1 USD = 7.1 元"]) expect(字).toContain(x);
+        expect(await 明细.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+        if (态 === "card-tiers-fixed") expect(await 行("实际提成")).toContain("赢单时按 底价 2% / 溢价分 2 档 固定");
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
 });
