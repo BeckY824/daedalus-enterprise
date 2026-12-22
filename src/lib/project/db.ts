@@ -3,6 +3,7 @@
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
 import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore"; import { 公海名打码 } from "@/lib/pool-phone-mask";
+import { 改节点计时 } from "./step-timing";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -396,22 +397,25 @@ export async function 改节点(
     同事务?: (tx: Prisma.TransactionClient) => Promise<{ ok: false; error: string } | null>;
   },
 ): Promise<结果 & { 变了?: boolean; 自动推到?: string[]; 原?: 推前 & { result: string | null } }> {
-  const 规则 = await 生效组织规则();
-  const org = await 权限组织();
-  const 推的组织 = await 直属才推(org);
-  // 企业版字段权限（规则没开 = 全能改，不读库）：「阶段 / 节点」只能看的角色改不了节点和结局
-  const 级别 = await 字段权限of(me.id);
-  // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读
-  const 状态开 = await 客户状态自动();
+  const { 步, 整笔 } = 改节点计时(String(projectId ?? "")); // 分段计时（T-0722）：一段 >= 500ms 才记一行，不改顺序、不改结果
+  const { 规则, org, 推的组织, 级别, 状态开 } = await 步("事务外读", async () => {
+    const 规则 = await 生效组织规则();
+    const org = await 权限组织();
+    const 推的组织 = await 直属才推(org);
+    // 企业版字段权限（规则没开 = 全能改，不读库）：「阶段 / 节点」只能看的角色改不了节点和结局
+    const 级别 = await 字段权限of(me.id);
+    // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读
+    return { 规则, org, 推的组织, 级别, 状态开: await 客户状态自动() };
+  });
   const 代 = !!选项?.系统代推;
   const 市场终 = !!选项?.市场判定终止;
   // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566，commission-offline.ts 待判定结清提醒）。查完再写可能重跑，每轮先清
   let 待判定提醒: { id: string; name: string; ownerId: string; pendingAt: Date } | null = null; let 刚进订单 = false;
   // 财务项没齐被拦：事务回滚后提醒财务名单里的人（T-0573）
   let 财务提醒: (() => Promise<number>) | null = null;
-  const 结 = await 查完再写(async (tx) => {
+  const 结 = await 整笔((包) => 查完再写(包(async (tx) => {
     待判定提醒 = null; 刚进订单 = false; 财务提醒 = null;
-    const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
+    const p = await 步("读项目", () => tx.project.findUnique({ where: { id: String(projectId ?? "") } }));
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 「仅上级推」开着（企业版组织规则）：负责人自己推不动，直属上级只给往前推这一步，别的照旧只给负责人（11-01 闭环）
     const 本人市场终 = 市场终 && p.ownerId === me.id && !p.pooledAt;
@@ -421,16 +425,16 @@ export async function 改节点(
     if (!本人市场终 && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     // 合并客户第二批 2a：被并掉的项目 30 天内不能重启、改结局（要动先撤回合并，免得撤回对不上；project-merge-guard.ts）。
     // 放在权限判断后面：没权限改的人照原样说没权限，不提示「先撤回合并」（2a 审查）
-    const 已并入 = await 被并项目拦(tx, p.id);
+    const 已并入 = await 步("被并项目拦", () => 被并项目拦(tx, p.id));
     if (已并入) return { ok: false as const, error: 已并入 };
     // 企业版有结局的改回进程：客户在公海就拦（项目页 / 客户页交付结清页签的「改回进程」按客户判公海藏掉，load.ts 客户在公海）。
     // 包 看全部：原负责人看不到公海里的这位客户（回避），限定着查不到公海那一行
     if (企业版() && p.result && !到.result && p.customerId) {
-      const 在公海 = await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId! }, select: { customerId: true } }));
+      const 在公海 = await 步("查客户在公海", () => 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId! }, select: { customerId: true } })));
       if (在公海) return { ok: false as const, error: 客户在公海不能改回话 };
     }
     // 企业版线索验证（P12）在等复核 / 等销售处理：别从这里绕过去（lead-verify.ts 带 验证放行 进来）
-    const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
+    const 等着 = 选项?.验证放行 ? null : await 步("等复核拦", () => 等复核拦(tx, p.id));
     if (等着) return { ok: false as const, error: 等着 };
     const 是企业版 = 企业版(), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧客户端交上来的旧名（企业版 验收交付、成功交付）按新名存；库里存着旧名的项目也先对到新名再比变没变（企业版 10-31 改名）
@@ -445,7 +449,7 @@ export async function 改节点(
     }
     // 企业版点交付结清：验收认「验收通过」勾或项目附件「验收报告」里有一份（M-必填-11），数一下那一格
     const 有验收报告 = 企业版() && !!result && 是交付(result) && !p.acceptancePassed
-      ? (await tx.attachment.count({ where: { projectId: p.id, tag: "验收报告" } })) > 0
+      ? (await 步("数验收报告", () => tx.attachment.count({ where: { projectId: p.id, tag: "验收报告" } }))) > 0
       : false;
     // 交付结清只在尾款结算（客户 11-19 定稿）：跟「节点推进」开关一起生效（11-19 定；节点推进管 = 开着、且这个项目在管的范围里）；
     // 项目页 load.ts 交付只在尾款 用同一个判断
@@ -461,7 +465,7 @@ export async function 改节点(
     // 有结局的改回进行中也按节点比：改回到后面的节点同样算往前推，必填门、推进关照拦（11-03 测试 A5-1：终止再改回绕过必填和线索验证）
     const 往前 = !result && 节点序号(到, 字典) > 节点序号(p, 字典);
     if (p.result && !result) {
-      const 判死 = await 复核判死拦(tx, p.id);
+      const 判死 = await 步("复核判死拦", () => 复核判死拦(tx, p.id));
       if (判死) return { ok: false as const, error: 判死 };
     }
     if (上级代推 && !往前) return { ok: false as const, error: 只有负责人改进程 };
@@ -476,7 +480,7 @@ export async function 改节点(
       // 推进关要的「还差」读一遍留着：拦下时记缺哪几项，不再读第二遍
       let 差记: string[] | null = null;
       const 差fn = 有效沟通差of(tx, p, 规则);
-      const 关 = await 企业版推进关(tx, p, 到, 规则, async () => (差记 = await 差fn()));
+      const 关 = await 步("企业版推进关", () => 企业版推进关(tx, p, 到, 规则, async () => (差记 = await 差fn())));
       if (关) {
         const 节 = 现.node;
         await (关 === 缺本节点沟通(节) ? 记拦("本节点沟通", [`${节}的沟通`]) : 记拦("线索验证", 差记 ?? ["需求状态"]));
@@ -487,21 +491,21 @@ export async function 改节点(
     // 原来总管理、销售管理能留空先推，去掉了；首页 AI、看板拖动、项目页都走这里）；填齐了（占位值不算填了）点「完成节点」照样能推（M-节点-05/09）
     // 节点推进管的项目才拦（项目按必填走）：默认全部项目，存量也要补齐（客户 11-19）；设置成只管新建的时，生效时刻之前建的照手动推
     // 订单阶段且是导入来的项目豁免节点必填（Even E-735 / E-737），只查这一个条件成立的，不给线索 / 商机多查库
-    const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 是导入项目(tx, p) : false;
+    const 导入的 = 往前 && p.phase === "订单" && 节点推进管(规则, p) && 按必填走(规则, p.node) ? await 步("是导入项目", () => 是导入项目(tx, p)) : false;
     if (往前 && 项目按必填走(规则, { ...p, 导入的 })) {
-      const 数据 = await 读必填数据(tx, p, 规则);
+      const 数据 = await 步("读必填数据", () => 读必填数据(tx, p, 规则));
       // 线索核验判有效（lead-verify.ts 带 验证放行 进来）：先推进程、推成了才写判定，这一步的「线索验证结果」按判了有效算
       const 差 = 还差(规则, 选项?.验证放行 ? { ...数据, 线索验证: { verdict: 有效线索判定, finalResult: 有效线索判定, pending: null } } : 数据);
       if (差.length) {
         await 记拦("节点必填", 差.map(必填叫法));
-        return { ok: false as const, error: await 缺必填话(tx, me, p, org, 现.node, 差, 数据) };
+        return { ok: false as const, error: await 步("缺必填话", () => 缺必填话(tx, me, p, org, 现.node, 差, 数据)) };
       }
     }
     // 推进必填里的财务项（T-0573，E-1435）：离开首款到账要首款回款财务确认过；点交付结清要结算已确认、已开票、回款收齐。
     // 只在「财务确认」开关开着且节点推进管这个项目时查；关着第一行就返回、一个库也不读（和改前一字不差）
     {
       const 点结清 = !!result && 是交付(result) && !(现.result && 是交付(现.result));
-      const 财 = await 财务拦下(tx, 规则, org, p, { 往前, 点交付结清: 点结清 });
+      const 财 = await 步("财务拦下", () => 财务拦下(tx, 规则, org, p, { 往前, 点交付结清: 点结清 }));
       if (财) {
         await 记拦("节点必填", 财.缺);
         财务提醒 = 财.发提醒;
@@ -514,7 +518,7 @@ export async function 改节点(
       类别 = String(异常?.categoryId);
       // 已经在用的类别停用了也能留着（只改备注）；换成的得是在用的
       if (类别 !== p.exceptionCategoryId) {
-        const c = await tx.projectExceptionCategory.findUnique({ where: { id: 类别 } });
+        const c = await 步("读异常类别", () => tx.projectExceptionCategory.findUnique({ where: { id: String(类别) } }));
         if (!c) return { ok: false as const, error: "这个异常类别已经不在了，刷新看看" };
         if (!c.active) return { ok: false as const, error: `「${c.name}」已经停用了，换一个` };
       }
@@ -527,7 +531,7 @@ export async function 改节点(
     }
     // 同事务钩子（如占用凭证）放在「状态没变就返回」之后：重复提交同一结局不占凭证
     if (选项?.同事务) {
-      const 先 = await 选项.同事务(tx);
+      const 先 = await 步("同事务钩子", () => 选项.同事务!(tx));
       if (先) return { ok: false as const, error: 先.error };
     }
     // 企业版换了节点：下一步计划 / 时间只算当前节点的，清掉，老值记进这次节点变更（换下一步）。
@@ -543,7 +547,7 @@ export async function 改节点(
       ? { nextStepText: typeof 恢.文字 === "string" ? 恢.文字.trim().slice(0, 下一步文字上限) || null : null, nextStepAt: 恢时 && !Number.isNaN(恢时.getTime()) ? 恢时 : null }
       : 清掉的下一步;
     // 写项目 + 提成 + 撤培育计划 + 作废补位 + 留痕 + 客户状态重算，固定顺序都在收口里（node-write.ts，2C）
-    撤了 = await 改项目节点(tx, {
+    撤了 = await 步("改项目节点", () => 改项目节点(tx, {
       projectId: p.id,
       从: { phase: 现.phase, node: 现.node, result: 现.result },
       到: { phase: 到.phase, node: 到.node, result },
@@ -556,14 +560,14 @@ export async function 改节点(
       留痕: { userId: 代 ? 系统.id : me.id, categoryId: 类别, reason: 清下一步 || 选项?.留痕备注 ? 拼备注(原因, 清下一步 ? 原下一步备注(p) : null, 选项?.留痕备注) : 原因 },
       // 手动往前推本身就是这次的一格（客户 11-19 定稿：一次只推一格）：推到的节点就算也齐了，也不接着自动推，等下一次保存或再点「完成节点」
       状态重算: { 开: 状态开, 客户ids: [p.customerId] },
-    });
+    }));
     // 提成「待判定」的项目推到交付结清：事务提交后提醒销售管理（E-566；只在这里记，提交后发）
     if (企业版() && result && 是交付(result) && !(现.result && 是交付(现.result)) && p.commissionOfflinePendingAt && !p.commissionOfflineSettledAt) {
       待判定提醒 = { id: p.id, name: p.name, ownerId: p.ownerId, pendingAt: p.commissionOfflinePendingAt };
     }
     // 原 = 改之前在哪、下一步是什么：撤销条按它回去（不按页面上可能过时的那份，11-20 审查）
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
-  });
+  })));
   const 发财务提醒 = 财务提醒 as (() => Promise<number>) | null;
   if (!结.ok && 发财务提醒) await 发财务提醒();
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
