@@ -1,7 +1,7 @@
 /**
- * T-0615：日程页 load 里「已结项转手」的轻指纹（projectNodeLog.count 等三句）同一请求内只算一次。
+ * T-0615：日程页 load 里「已结项转手」的轻指纹（projectNodeLog.aggregate 等两句）同一请求内只算一次。
  * 之前 load 里几路并发读者缓存还没写就各算一遍；现在 load 先单独读一次组织（写缓存）再并发。
- * 替身只数 projectNodeLog.count（轻指纹三句之一）；数据编造；时钟固定 new Date(1_700_000_000_000)。
+ * 替身只数 projectNodeLog.aggregate（轻指纹两句之一）；数据编造；时钟固定 new Date(1_700_000_000_000)。
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 import fs from "node:fs";
@@ -26,7 +26,7 @@ vi.mock("@/lib/prisma", async () => {
   const { PrismaClient } = await import("@/generated/prisma");
   const { 加上限定 } = await import("@/lib/team-scope");
   const raw = new PrismaClient<import("@/generated/prisma").Prisma.PrismaClientOptions>({ datasourceUrl: `file:${path.join(临时.dir, "A.db")}?connection_limit=1` });
-  const 数 = raw.$extends({ query: { projectNodeLog: { count({ args, query }) { mocks.次数++; return query(args); } } } });
+  const 数 = raw.$extends({ query: { projectNodeLog: { aggregate({ args, query }) { mocks.次数++; return query(args); } } } });
   return { prisma: 加上限定(数 as unknown as typeof raw), defaultClient: 数 };
 });
 
@@ -68,7 +68,7 @@ afterAll(async () => {
 });
 
 describe("T-0615 日程页同一请求内轻指纹只算一次", () => {
-  it("系统管理员冷开 load：轻指纹（projectNodeLog.count）只执行一次", async () => {
+  it("系统管理员冷开 load：轻指纹（projectNodeLog.aggregate）只执行一次", async () => {
     mocks.user = { id: "fp_admin", name: "fp_admin", email: "fp_admin@x.com", role: "ADMIN", title: "", avatar: null };
     忘掉企业版范围();
     忘掉已结项转手缓存();

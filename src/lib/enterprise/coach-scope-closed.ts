@@ -11,6 +11,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 库指纹 } from "@/lib/home-cache";
+import { 看已删 } from "./soft-delete-core";
 
 /** 结束后换手的两种留痕：转让、放回公海（pool-release，带原负责人；放回公海后再被领走的也按结束时的人认，A5） */
 export type 已结项转手表 = Map<string, { 现: string; 结束时: string }>;
@@ -35,17 +36,22 @@ export async function 读已结项转手(db: 库, 人们: readonly string[]): Pr
   return 出;
 }
 
-/** 轻指纹：留痕条数 + 最近留痕时刻 + 已结束项目数 + 已结束项目最近更新；任何一样变了（新转让、结束、重开、转手改了负责人）就重读 */
+/**
+ * 轻指纹：留痕条数 + 最近留痕时刻 + 已结束项目数 + 已结束项目最近更新；任何一样变了（新转让、结束、重开、转手改了负责人）就重读。
+ * T-0747（12-22）：名单一开，任何提交后的下一次读组织都要付这一遍（全员付），原来三句、正式库副本约 0.1 秒。现在两句，改这里先看：
+ * - 已结束项目那句只扫覆盖索引（迁移 20261221110000），所以只取索引里有的列（数的是 updatedAt，非空，和数行数一样）：多取一个 id 就要整表扫，索引白加；
+ * - 留痕条数和最近时刻合成一句，走现有的 kind 索引（别给它加 (kind, at)，原因见迁移文件）；
+ * - 留痕包 看已删：不然软删那层给每条留痕连一次项目表（7 万次）。数到已删项目的留痕只会多失效、不会漏：项目删 / 恢复由第二句认（它照旧带软删条件，读组织、算范围两条路各按自己的口径）
+ */
 async function 现指纹(db: 库): Promise<string> {
-  const [留痕数, 末留痕, 结束] = await Promise.all([
-    db.projectNodeLog.count({ where: { kind: { in: ["transfer", "pool-release"] } } }),
-    db.projectNodeLog.aggregate({ where: { kind: { in: ["transfer", "pool-release"] } }, _max: { at: true } }),
-    db.project.aggregate({ where: { closedAt: { not: null } }, _count: { _all: true }, _max: { updatedAt: true } }),
+  const [留痕, 结束] = await Promise.all([
+    看已删(() => db.projectNodeLog.aggregate({ where: { kind: { in: ["transfer", "pool-release"] } }, _count: { at: true }, _max: { at: true } })),
+    db.project.aggregate({ where: { closedAt: { not: null } }, _count: { updatedAt: true }, _max: { updatedAt: true } }),
   ]);
-  return `${留痕数}|${末留痕._max.at?.getTime() ?? 0}|${结束._count._all}|${结束._max.updatedAt?.getTime() ?? 0}`;
+  return `${留痕._count.at}|${留痕._max.at?.getTime() ?? 0}|${结束._count.updatedAt}|${结束._max.updatedAt?.getTime() ?? 0}`;
 }
 
-/** 在途：指纹判断 + 重读还没落地；期间同库指纹的并发读者共用这一条的 表（不各自再算指纹 3 句、再整批重读） */
+/** 在途：指纹判断 + 重读还没落地；期间同库指纹的并发读者共用这一条的 表（不各自再算指纹 2 句、再整批重读） */
 type 条 = { 指纹: string | null; 库: string | null; 查于: number; 表: Promise<已结项转手表>; 在途: boolean; db: 库 };
 const 全局 = globalThis as unknown as { __已结项转手缓存?: Map<string, 条> };
 /** 缓存最多几份名单（每位收窄中的教练一份）：满了丢最老的 */

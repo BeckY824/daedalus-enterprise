@@ -1269,6 +1269,7 @@ model Project {
   @@index([createdAt])
   /// 历史分析回填项目按来源 + 是否在公海数（迁移 151）
   @@index([source, pooledAt])
+  // 已结束项目的部分索引 Project_closed_updatedAt_idx（教练名单轻指纹，迁移 20261221110000）：schema 写不出部分索引，这里不列
 }
 
 /// 项目组成员，多对多。1a 负责人直接加人写 JOINED；1b 的进组邀请用 INVITED / DECLINED 和 invitedById
@@ -1337,6 +1338,7 @@ model ProjectNodeLog {
   @@index([projectId, at])
   // 回避名单 / 统一公海 / 渠道看板按 kind = pool-release（+ 原负责人）查；projectId 垫在最后免回表（migrations/119）
   @@index([kind, fromOwnerId, projectId])
+  // 不要加 [kind, at]：按 kind 过滤再连项目表的查询会改走它、按时间乱序回表，正式库副本 124 → 715 毫秒（T-0747）
 }
 
 /// 沟通记录挂项目（原来照 FollowUpOrder 的样子，那张表 2026-10-29 删了）：跟进照旧挂客户，客户时间线里照样看得到

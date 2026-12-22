@@ -67,6 +67,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 兜底毫秒 } from "@/lib/capability-store";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 教练范围开关key, 教练范围名单key } from "@/lib/enterprise/coach-scope";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from "@/lib/enterprise/dict";
 
@@ -204,6 +205,23 @@ describe("客户详情一次打开的查询条数", () => {
       writeFileSync(process.env.CUST_DETAIL_QUERY_DUMP, `共 ${句.length} 条\n\n${[...表.entries()].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${n}\t${k}`).join("\n")}\n\n顺序：\n${句.map((q) => q.replace(/\s+/g, " ").replace(/`main`\./g, "").slice(0, 160)).join("\n")}\n`);
     }
     expect(句.length).toBeLessThanOrEqual(客户详情查询上限);
+  });
+
+  it("T-0747 教练名单开着：普通销售打开客户详情，过了复查窗也只比关着多 2 句（轻指纹）", async () => {
+    const 教练 = await 造人("coach", "coach");
+    await setSetting(教练范围名单key, { [教练.id]: [甲.id] });
+    await setSetting(教练范围开关key, false);
+    忘掉企业版范围(); invalidateSettingsCache();
+    await 量();
+    const 关 = await 量(甲, 兜底毫秒 + 1000);
+    await setSetting(教练范围开关key, true);
+    忘掉企业版范围(); invalidateSettingsCache();
+    await 量();
+    const 开 = await 量(甲, 兜底毫秒 + 1000);
+    const 次 = (l: string[]) => l.reduce((m, q) => m.set(q, (m.get(q) ?? 0) + 1), new Map<string, number>());
+    const 关次 = 次(关);
+    const 多 = [...次(开)].flatMap(([q, n]) => Array<string>(Math.max(0, n - (关次.get(q) ?? 0))).fill(q));
+    expect(开.length - 关.length, 多.join("\n")).toBe(2);
   });
 
   /*

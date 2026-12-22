@@ -119,7 +119,7 @@ describe("新读法 = 旧读法（名单相关的项目），范围结果完全�
 
 describe("缓存：按留痕 / 结束状态的轻指纹失效，不按全库写入", () => {
   it("库指纹变了（刚提交过转手）：不信 3 秒窗，拿到新表；库指纹不变才跳过轻指纹；拿不到库指纹每次都查（模拟组织缓存叠节流不留旧表）", async () => {
-    const 查指纹 = vi.spyOn(raw.projectNodeLog, "count");
+    const 查指纹 = vi.spyOn(raw.projectNodeLog, "aggregate");
     const 现 = 7_000_000;
     let 库: string | null = "库1";
     const 取 = () => 库;
@@ -147,7 +147,7 @@ describe("缓存：按留痕 / 结束状态的轻指纹失效，不按全库写�
   });
   it("复查窗内不碰库；窗外指纹没变不重读；别的表写入不触发重读；新增留痕后重读且结果更新", async () => {
     const 重读 = vi.spyOn(raw.project, "findMany");
-    const 查指纹 = vi.spyOn(raw.projectNodeLog, "count");
+    const 查指纹 = vi.spyOn(raw.projectNodeLog, "aggregate");
     let 现 = 5_000_000;
     const 库 = () => "库指纹-不变"; // 注入：窗内库指纹没变
     const 第一 = await 取已结项转手(raw, ["u1", "u3"], () => 现, 库);
@@ -201,18 +201,18 @@ describe("缓存：按留痕 / 结束状态的轻指纹失效，不按全库写�
 describe("T-0556 在途共用：缓存未命中时并发读者共用一份指纹判断 + 重读", () => {
   afterEach(() => { vi.restoreAllMocks(); });
   const 库 = () => "库指纹-不变";
-  /** 包一层 db：轻指纹的 count 被拦住，由测试放行；模拟指纹 / 重读在途 */
+  /** 包一层 db：轻指纹的留痕那句被拦住，由测试放行；模拟指纹 / 重读在途 */
   const 拦指纹 = () => {
     let 放: () => void = () => {};
     const 闸 = new Promise<void>((r) => { 放 = r; });
-    const 库们 = { project: raw.project, projectNodeLog: { count: (a: never) => 闸.then(() => raw.projectNodeLog.count(a)), aggregate: (a: never) => raw.projectNodeLog.aggregate(a), findMany: (a: never) => raw.projectNodeLog.findMany(a) } } as unknown as Parameters<typeof 取已结项转手>[0];
+    const 库们 = { project: raw.project, projectNodeLog: { aggregate: (a: never) => 闸.then(() => raw.projectNodeLog.aggregate(a)), findMany: (a: never) => raw.projectNodeLog.findMany(a) } } as unknown as Parameters<typeof 取已结项转手>[0];
     return { db: 库们, 放 };
   };
-  it("5 个读者并发冷读：指纹只算 1 份（count 1 次）、整批重读只 1 次，拿到同一份表", async () => {
+  it("5 个读者并发冷读：指纹只算 1 份（留痕那句 1 次）、整批重读只 1 次，拿到同一份表", async () => {
     const 重读 = vi.spyOn(raw.project, "findMany");
-    const 查指纹 = vi.spyOn(raw.projectNodeLog, "count");
+    const 查指纹 = vi.spyOn(raw.projectNodeLog, "aggregate");
     const 表们 = await Promise.all([1, 2, 3, 4, 5].map(() => 取已结项转手(raw, ["u1", "u3"], () => 1_000_000, 库)));
-    expect(查指纹, `指纹 count 期望 1 次，实际 ${查指纹.mock.calls.length}`).toHaveBeenCalledTimes(1);
+    expect(查指纹, `指纹留痕句期望 1 次，实际 ${查指纹.mock.calls.length}`).toHaveBeenCalledTimes(1);
     expect(重读, `整批重读 findMany 期望 1 次，实际 ${重读.mock.calls.length}`).toHaveBeenCalledTimes(1);
     for (const t of 表们) expect(t).toBe(表们[0]);
     重读.mockRestore();
