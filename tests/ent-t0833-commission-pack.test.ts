@@ -148,3 +148,39 @@ it("T-0833-4 公式用可开票金额：它要减的「勾选的自定义费用�
   expect(await 填费(费, 0)).toMatchObject({ ok: true });
   expect(await 固定数()).toBe(9500);
 });
+
+describe("T-0823 按结算金额提成的人停用后：保留自己的口径和比例", () => {
+  const 结 = { 口径: "结算金额", 结算金额比例: 5, 底价比例: 3 };
+  it("订单还在他名下：预估、确认固定都按他的 5%，不退回两段", async () => {
+    await 写(比例键, { [甲.id]: 结 });
+    await 停用甲();
+    expect(await 卡(管)).toMatchObject({ 口径: "结算金额", 预估: null, 结算金额预估: { 合计: 5000 } });
+    expect(await 确认()).toMatchObject({ ok: true, 固定了提成: true });
+    expect(await 行()).toMatchObject({ fixedTotal: 5000, fixedMode: "结算金额", fixedRateAmount: 5, fixedRateBase: null });
+  });
+  it("没配比例的停用后照旧等配比例，不按两段固定", async () => {
+    await 写(比例键, { [甲.id]: { 口径: "结算金额" } });
+    await 停用甲();
+    expect(await 确认()).toMatchObject({ ok: true, 固定了提成: false });
+    expect(await 没固定的原因(prisma, await 项())).toBe(没固定原因.待配比例);
+  });
+  it("停用之前已固定的一分不动；「每人选」关着和从前一样按业务线两段", async () => {
+    await 写(比例键, { [甲.id]: { 底价比例: 3 } });
+    await 确认();
+    const 前 = await 行();
+    await 写(比例键, { [甲.id]: 结 });
+    await 停用甲();
+    await 卡(管);
+    expect(await 行()).toEqual(前);
+    await prisma.entCommission.updateMany({ data: { fixedAt: null, fixedTotal: null, fixedMode: null } });
+    await 写能力开关("settle-pick", undefined);
+    // 70,000 × 2% + 30,000 × 30%；停用的人自己配的 3% 从前就不算
+    expect(await 卡(管)).toMatchObject({ 口径: "底价", 预估: { 合计: 10400 } });
+  });
+  it("按公式的人停用后同样按自己的公式", async () => {
+    await 选公式("结算金额");
+    await 停用甲();
+    expect(await 确认()).toMatchObject({ 固定了提成: true });
+    expect(await 行()).toMatchObject({ fixedTotal: 10000, fixedMode: "公式" });
+  });
+});
