@@ -77,7 +77,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
           <Space.Compact>
-            <AmountInput aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
+            <AmountInput key={t.币种 /* 币种变了重挂：光标还在格里时，框会留着旧字、和退回的数对不上 */} aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
             <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
           </Space.Compact>
