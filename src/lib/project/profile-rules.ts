@@ -163,9 +163,12 @@ function 认这格金额(v: unknown, 名: string, 上限?: number): { ok: true; 
  *   金额：没传 = 原样；空 = 清掉（币种跟着清）；负数、认不出的数报错
  *   币种：没传 = 原样，原来也没有就落人民币；认不出报错；金额是空的币种一律存空（只有币种没有数没意义）
  */
+export const 其他费用已迁出话 = "其他费用已迁成自定义费用字段「其他费用」，请在那个字段里填写，这一列不再收新值";
 export function 项目成交钱改成(
   patch: Partial<Record<keyof 项目成交钱, unknown>>,
   原: 项目成交钱,
+  /** 「其他费用」已迁成自定义字段（fee-algo.ts 其他费用已迁出，调用方查好传进来）：这一列不再收改动；交回原值（界面整表带回）算没动 */
+  选项: { 其他费用已迁出?: boolean } = {},
 ): { ok: true; 值: 项目成交钱 } | { ok: false; error: string } {
   let dealDemand = 原.dealDemand;
   if (patch.dealDemand !== undefined) {
@@ -204,6 +207,7 @@ export function 项目成交钱改成(
     const r = 认这格金额(patch.otherFee, "其他费用", 费用上限);
     if (!r.ok) return r;
     otherFee = r.值;
+    if (选项.其他费用已迁出 && otherFee !== (原.otherFee ?? null)) return { ok: false, error: 其他费用已迁出话 };
   }
   // 居间费 + 其他费用不能超过合同金额（合同金额空放行）
   // 库里旧值本来就超的，只改别的字段要放行：三项至少一项和库里原值不同才拦；按分取整比较，避开浮点尾巴

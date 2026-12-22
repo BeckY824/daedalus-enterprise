@@ -152,7 +152,7 @@ it.each([1280, 390])("改发票金额 %ipx：金额变了同一个表单里出�
     await 表.getByLabel("发票金额").fill("500");
     await 原因块.waitFor();
     expect(await 存键.isDisabled()).toBe(true);
-    expect(await page.getByTestId("invoice-missing").innerText()).toContain("改金额的原因");
+    expect(await page.getByTestId("invoice-missing").innerText()).toBe("还差：改金额的原因要选");
     expect(await page.locator(".ant-modal").count()).toBe(0);
     await 表.getByLabel("发票金额").fill("400");
     await 原因块.waitFor({ state: "detached" });
@@ -160,8 +160,11 @@ it.each([1280, 390])("改发票金额 %ipx：金额变了同一个表单里出�
     await 表.getByLabel("发票金额").fill("500");
     await 原因块.getByRole("radio", { name: "其他原因" }).click();
     const 格 = 表.getByLabel("改金额的原因：其他的具体内容");
+    // T-0755：已经选了「其他原因」只是没写字，说「要写明原因」，不再说「要选」
+    expect(await page.getByTestId("invoice-missing").innerText()).toBe("还差：改金额选了「其他原因」，要写明原因");
     await 格.fill("   ");
     expect(await 存键.isDisabled()).toBe(true);
+    expect(await page.getByTestId("invoice-missing").innerText()).toBe("还差：改金额选了「其他原因」，要写明原因");
     await 格.fill("字".repeat(60));
     expect((await 格.inputValue()).length).toBe(50);
     await 格.fill(" 客户少付 ");

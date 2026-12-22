@@ -92,6 +92,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${P}销售认领Action`]: ["pj_perm_vclaim", true],
   [`${P}撤回验证Action`]: ["pj_perm_vrev"],
   [`${CM}存项目底价`]: [项, 100],
+  [`${P}补填项目底价`]: [项, 100, "CNY"],
   [`${R}加关联客户Action`]: [项, 关联客户夹具.加, []],
   [`${R}解除关联客户Action`]: [项, 关联客户夹具.解],
   [`${C}deleteCustomers`]: [[客]],

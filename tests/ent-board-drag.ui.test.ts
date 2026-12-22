@@ -22,9 +22,9 @@ const plugin: Plugin = { name: "ent-board-drag", setup(b) {
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   // 项目的 server action：预检、改节点记下调了什么，回 window.__预检 / window.__改（默认放行）
-  stub(/^\.\/actions$/, "const 记=(n,默)=>async(...a)=>{(window.__调||=[]).push([n,...a]);const 回=window['__'+n];return typeof 回==='function'?回(...a):回||默};export const 回项目邀请=记('回邀请',{ok:true}),批项目入组申请=记('批入组',{ok:true}),市场复核Action=记('复核',{ok:true}),总管理终判Action=记('终判',{ok:true}),看板推进预检=记('预检',{ok:true,还差:[]}),改项目节点=记('改',{ok:true,变了:true}),编辑项目=记('编辑',{ok:true}),看板补必填料=记('补必填料',{ok:false,error:'读不到'});");
+  stub(/^\.\/actions$/, "const 记=(n,默)=>async(...a)=>{(window.__调||=[]).push([n,...a]);const 回=window['__'+n];return typeof 回==='function'?回(...a):回||默};export const 回项目邀请=记('回邀请',{ok:true}),批项目入组申请=记('批入组',{ok:true}),市场复核Action=记('复核',{ok:true}),总管理终判Action=记('终判',{ok:true}),看板推进预检=记('预检',{ok:true,还差:[]}),改项目节点=记('改',{ok:true,变了:true}),编辑项目=记('编辑',{ok:true}),看板补必填料=记('补必填料',{ok:false,error:'读不到'});export const 补填项目底价=async()=>({ok:true});");
   // 就地补填框（ProjectFillRequired）存字段走 [id] 下的 ../actions
-  stub(/^\.\.\/actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return{ok:true}};export const 编辑项目=记('详编'),改项目画像Action=记('画像'),勾项目交付=记('交付');");
+  stub(/^\.\.\/actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return{ok:true}};export const 编辑项目=记('详编'),改项目画像Action=记('画像'),勾项目交付=记('交付'),补填项目底价=记('底价');");
   stub(/assign-actions$/, "export const 分配线索=async()=>({ok:true}),自动分配线索=async()=>({ok:true}),撤销自动分配=async()=>({ok:true}),批量自动分配=async()=>({ok:true,结果:[]}),分配候选人=async()=>[],我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});");
   stub(/blocker-actions$/, "const 好=async()=>({ok:true});export const 发布卡点Action=好,认领卡点Action=好,完成卡点Action=好,删卡点Action=好,存卡点默认Action=好,存卡点角色开关Action=好,新增原因Action=好,改原因名Action=好,改原因状态Action=好,删原因Action=好,合并原因Action=好;");
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
@@ -243,6 +243,49 @@ it("必填没填齐、读得到项目料：弹小框就地补填（和完成节�
     } finally { await page.close(); }
   }
 }, 90_000);
+
+it("跨阶段、必填和财务项都缺：就地补齐必填后再预检一次，财务没齐就说原因，不弹「回不了上一阶段」、不改节点（T-0755）", async () => {
+  const { page, errors } = await 打开(1280, { 跨: true });
+  try {
+    await page.evaluate(() => {
+      const x = window as unknown as Record<string, unknown> & { __调?: unknown[][] };
+      const 存过 = () => (x.__调 ?? []).some((c) => c[0] === "详编");
+      x.__预检 = () => (存过() ? { ok: false, error: "还差财务项：首款回款财务确认" } : { ok: true, 还差: ["金额"] });
+      x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: 存过() ? [] : ["金额"] } } });
+    });
+    await 拖到(page, 1);
+    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
+    await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
+    await 框.getByRole("button", { name: "保存并完成节点" }).click();
+    await page.getByRole("alert").filter({ hasText: "还差财务项：首款回款财务确认" }).waitFor();
+    expect(await page.getByText("推过去就回不了上一阶段，确定？").count()).toBe(0);
+    expect(await 调了(page, "改")).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("跨阶段补齐后再预检，又缺一项：补填框照旧写着从哪一列来（T-0755 审后）", async () => {
+  const { page, errors } = await 打开(1280, { 跨: true });
+  try {
+    await page.evaluate(() => {
+      const x = window as unknown as Record<string, unknown>;
+      let 次 = 0;
+      x.__预检 = () => { 次++; return { ok: true, 还差: ["金额"] }; };
+      const 存过 = () => ((x.__调 as unknown[][] | undefined) ?? []).some((c) => c[0] === "详编");
+      x.__补必填料 = () => ({ ok: true, 联系人们: [], 能就地改: true, 改不了话: "", p: { id: "p1", name: "项目一", amount: 0, currency: "USD", customer: { id: "c1" }, contact: null, 渠道们: [], 只能看字段: [], 企业版: true, 必填: { 配了: ["金额"], 还差: 存过() && 次 < 2 ? [] : ["金额"] } } });
+      x.__次 = () => 次;
+    });
+    await 拖到(page, 1);
+    const 框 = page.getByRole("dialog", { name: /前还差 1 项/ });
+    await 框.getByText("现在在 线索推进").waitFor();
+    await 框.getByRole("spinbutton", { name: "金额" }).fill("100");
+    await 框.getByRole("button", { name: "保存并完成节点" }).click();
+    await expect.poll(() => page.evaluate(() => (Reflect.get(window, "__次") as () => number)())).toBe(2);
+    await 框.getByText("现在在 线索推进").waitFor();
+    expect(await 调了(page, "改")).toEqual([]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
 
 it("出口列（交付结清）不能放：弹回、说去项目里点，不预检不改", async () => {
   const { page, errors } = await 打开(1366);

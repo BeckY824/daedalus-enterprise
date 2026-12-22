@@ -30,6 +30,7 @@ import { 报告文本, 背调标题 } from "./report";
 import { 读最近背调, type 最近背调结果 } from "./latest";
 import { 认号码, type 号码信息 } from "./person";
 import { 企业版 } from "@/lib/enterprise/switch";
+import { 无卡撞说法 } from "@/lib/enterprise/dupe-say";
 import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
@@ -139,7 +140,8 @@ export async function 新建客户并存背调(
     referrerCustomerId: null,
     extra: { country: 国家 || null, email: (input.email ?? "").trim() || null, source: "AI 背调" },
   });
-  if (!建.ok) return { ok: false, error: 建.error };
+  // 「存进客户」那里只显示一行字、没有确认卡：撞上已有客户用不提确认卡的说法（T-0758）
+  if (!建.ok) return { ok: false, error: 无卡撞说法(建) };
   const 存 = await 存背调到客户(建.id, s);
   return 存.ok ? { ok: true, id: 建.id } : { ok: false, error: `客户建好了，但报告没存上：${存.error}` };
 }

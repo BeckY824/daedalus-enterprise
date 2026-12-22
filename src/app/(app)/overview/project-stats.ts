@@ -20,7 +20,7 @@ import { 后售培育名, 同名们 } from "@/lib/project/stage-dict";
 import { 线索流失细分详, 细分候选行 } from "@/lib/enterprise/lost-split";
 import { 重复线索名们 } from "@/lib/enterprise/cust-status-auto-db";
 import { 隐藏潜客培育开着 } from "@/lib/project/first-node-db";
-import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 在跟口径, 统计起算条件 } from "@/lib/enterprise/stats-start"; import { 限线公海数 } from "@/lib/enterprise/pool-open-count";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"; import { 订单落段, 按签约日落, 并入老订单 } from "@/lib/project/sign-date-db";
 
 /**
@@ -299,7 +299,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     const 遮们 = await 展开金额遮(名单, 行们.map((r) => r.id));
     return 行们.map((r) => (遮们.has(r.id) ? { ...r, ...清订单展示钱, 别币: [] } : r));
   });
-  const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失, 待核组] = await Promise.all([
+  const [不在公海全, 在公海全, 结了全, 外币, 领走的历史全, 后售行们, 流失, 待核组, 限线数] = await Promise.all([
     数组(不在公海条件),
     数组(在公海条件),
     数结了(结了条件),
@@ -311,7 +311,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     后售那些,
     流失去向们(范围),
     // 待核单只数展示币种 = 本位币的（外币单的金额不进合计，不该算进「含待核 N 单」），所以按展示币种分组再筛
-    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency"] as const, 开, 合同开),
+    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency"] as const, 开, 合同开), 只看 === undefined ? 限线公海数(看的人, 并条件(在公海条件, { result: null })) : null,
   ]);
   const 后 = 后售分组(后售行们, 开);
   const [不在公海, 在公海, 结了组, 领走的历史] = [
@@ -383,7 +383,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     节点: 隐藏培育 ? 节点格并入线索验证(节点) : 节点,
     结局: 结局们of(字典).map((result) => ({ result, count: 个数(rows.filter((p) => p.result === result)) })),
     流失拆出,
-    公海: 个数(进行中.filter((p) => p.pooledAt)),
+    公海: 限线数 ?? 个数(进行中.filter((p) => p.pooledAt)), // 限线的人：同落地页 /pool?open=1（T-0752）
     按人: (await 起名(人)).sort((a, b) => b.商机金额 + b.订单金额 - (a.商机金额 + a.订单金额) || b.线索 + b.商机 + b.订单 - (a.线索 + a.商机 + a.订单)),
     外币,
     待核: { 商机: 待核组.filter((g) => g.phase === "商机" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0), 订单: 待核组.filter((g) => g.phase === "订单" && g.currency === 本位币).reduce((s, g) => s + g._count._all, 0) },

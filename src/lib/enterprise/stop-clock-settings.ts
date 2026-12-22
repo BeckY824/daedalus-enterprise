@@ -11,14 +11,14 @@
  * 计时侧 下一步时刻 回旧算法（reply-overdue.ts 的 不执行 / 顺延到可执行），分配侧不加新检查。
  * 开着时「能不能接收」只走本文件的新判断（停表不接收原因 / 停表不接收名单），替换旧判断、不叠加（225）。
  * 每次改设置同一事务追加一行「接收设置版本」（stop-clock-version.ts），钟按时刻分段取版本（读停表版本）。
- * 权限：只许本人改自己的（E-1141 第 3 条），系统管理员也不能改别人的。
+ * 权限：这里的都只许本人改自己的（E-1141 第 3 条）；系统管理员替人改只有批量开关一个口（receive-batch.ts，T-0427）。
  */
 import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
-import { 本人接收key, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
+import { 本人接收key, 管理员改标记, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
 import { 规则, 按值判规则 } from "./rules";
@@ -97,7 +97,7 @@ export async function 读停表上下文(userId: string): Promise<停表上下�
   return { 设置: 认停表设置(表[userId]), 请假: 请假.get(userId) ?? [], 日例外: 例外, 日历: 真日历() };
 }
 
-/** 权限：只许本人改自己的（E-1141 第 3 条）；系统管理员也不能改别人的 */
+/** 权限：只许本人改自己的（E-1141 第 3 条）；系统管理员的批量开关走 receive-batch.ts，不经这里 */
 export const 能改停表 = (操作人id: string, 目标id: string): boolean => 操作人id === 目标id;
 
 export type 停表改 = Partial<{ 接收: boolean; 夜间: boolean; 周末: boolean; 节假日: boolean; 请假: boolean }>;
@@ -110,7 +110,8 @@ export async function 存停表设置(userId: string, 改: 停表改, 现在: Da
     const 前 = await 取快照(tx, userId); // 写设置之前先取改前快照
     const 旧 = 认停表设置(表[userId]);
     const 合: 停表设置 = { 接收: 改.接收 ?? 旧.接收, 夜间: 改.夜间 ?? 旧.夜间, 周末: 改.周末 ?? 旧.周末, 节假日: 改.节假日 ?? 旧.节假日, 请假: 改.请假 ?? 旧.请假 };
-    表[userId] = { ...认表(表[userId]), 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日, 夜间接收: 合.夜间, 周末接收: 合.周末, 节假日接收: 合.节假日, 请假接收: 合.请假 };
+    const { [管理员改标记]: _标, ...余 } = 认表(表[userId]); // 本人一存就算本人动过（T-0427）
+    表[userId] = { ...余, 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日, 夜间接收: 合.夜间, 周末接收: 合.周末, 节假日接收: 合.节假日, 请假接收: 合.请假 };
     const value = JSON.stringify(表);
     await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
     await 记翻开(tx, userId, { 接收: 旧.接收, 周末假日接收: 旧.周末 || 旧.节假日 }, { 接收: 合.接收, 周末假日接收: 合.周末 || 合.节假日 }, 现在); // 和老入口同一口径

@@ -15,6 +15,7 @@ import { 企业版 } from "./switch";
 import { 规则, 开关值开着 } from "./rules-table";
 import { 教练范围开关key, 教练范围名单key, 填教练范围, 要读已结项转手, 名单里的人们 } from "./coach-scope";
 import { 取已结项转手 } from "./coach-scope-closed";
+import { 在看已删 } from "./soft-delete-core";
 import { 看全部 } from "@/lib/team-scope";
 import { 新建限角色开关key, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 填组织设置, 建组织, 管理员类别of, type 组织, type 管理员类别 as 类别 } from "./org-core";
 
@@ -42,7 +43,8 @@ export async function 读组织于(db: 库): Promise<组织> {
   填教练范围(org, 开关值开着(await 设(教练范围开关key)), await 设(教练范围名单key));
   // 已结项转手要带上：点评进展提醒（review-progress-notice.ts）、写节点（node-write）都拿这份 org 判教练看不看得到已结项目。
   // 读用传进来的 db（事务里是 tx，不换全局 prisma：事务占着单连接）；事务内读到的若随后回滚，缓存最多 3 秒内被轻指纹复查纠正
-  if (要读已结项转手(org)) org.已结项转手 = await 取已结项转手(db as unknown as Parameters<typeof 取已结项转手>[0], 名单里的人们(org));
+  // 包 看全部（同下面 现读组织）：表是大家共用缓存的，按登录人的范围读会把缺行的表留给别人（指纹是裸 SQL，不套范围，认不出来）
+  if (要读已结项转手(org)) org.已结项转手 = await 看全部(() => 取已结项转手(db as unknown as Parameters<typeof 取已结项转手>[0], 名单里的人们(org), undefined, undefined, !在看已删()));
   return org;
 }
 
@@ -62,7 +64,7 @@ async function 现读组织(): Promise<组织> {
   org.新建限角色开着 = 开关值开着(设(新建限角色开关key));
   填教练范围(org, 开关值开着(设(教练范围开关key)), 设(教练范围名单key));
   // 已结束项目按结束时的负责人认（coach-scope-closed.ts）：只有开着且有教练设了人才读；项目是带限定的表，包 看全部 免得读组织时套范围（范围又要读组织）
-  if (要读已结项转手(org)) org.已结项转手 = await 看全部(() => 取已结项转手(prisma, 名单里的人们(org)));
+  if (要读已结项转手(org)) org.已结项转手 = await 看全部(() => 取已结项转手(prisma, 名单里的人们(org), undefined, undefined, !在看已删()));
   return org;
 }
 

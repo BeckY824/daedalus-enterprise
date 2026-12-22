@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "fill-required-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
-    export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项);`));
+    export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币)=>{(window.__底价币||=[]).push(币);return 记('底价','底价',数)};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -30,7 +30,7 @@ beforeAll(async () => {
       const [缺,set缺]=useState(还差);const [开,set开]=useState(true);
       /* router.refresh：测试脚本定刷新后还差剩什么；没定就按存过的算全齐 */
       window.__刷新=()=>{React.startTransition(()=>set缺(window.__刷新后还差??[]));};
-      const p={...基,...改项,必填:{配了:还差,还差:缺,...(改项?.缺联系方式?{缺联系方式:改项.缺联系方式}:{})}};
+      const p={...基,...改项,必填:{配了:还差,还差:缺,...(改项?.缺联系方式?{缺联系方式:改项.缺联系方式}:{}),...(改项?.底价?{底价:改项.底价}:{})}};
       window.__重开=()=>set开(true);
       if(!开)return <div id='关了'>框关了</div>;
       return <Modal open title='完成节点' footer={null} width={520} onCancel={()=>set开(false)}><ProjectFillRequired p={p} 联系人们={联系人们} 能就地改={能就地改} 改不了话='只有项目负责人能改，其他人只能看' 现在在='线索 · 潜客培育' 能推进={能推进} 完成到字='下一节点：线索验证'
@@ -93,6 +93,185 @@ describe("完成节点框：一窗填完", () => {
     const 位 = (await 取消.boundingBox())!;
     expect(位.y + 位.height).toBeLessThanOrEqual(700);
     expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("底价（T-0610）：负责人在框里就能填，填 0 也算；和换了币种的金额一起填时按新币种", async () => {
+    const { page, errors } = await 开({ 还差: ["底价", "金额"], p: { 底价: { 能填: true, 话: "" } } }, 390, 800);
+    const 格 = page.getByRole("spinbutton", { name: "底价", exact: true });
+    await expect.poll(() => 主按钮(page).isDisabled()).toBe(true);
+    await 格.fill("0");
+    await page.getByRole("spinbutton", { name: "预计成交金额", exact: true }).fill("100");
+    await expect.poll(() => 主按钮(page).isDisabled()).toBe(false);
+    expect((await 量溢出(page)).出框).toEqual([]);
+    await 主按钮(page).click();
+    await expect.poll(() => 窗口变量<number>(page, "__推")).toBe(1);
+    expect(await 窗口变量<unknown[]>(page, "__存")).toEqual([["项目", expect.objectContaining({ amount: 100 })], ["底价", 0]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  /* 底价按提示的币种填，库里按项目（成交）币种记：跟着的那格金额没真的存上，就不能存底价 */
+  describe("底价的币种和存进去的一致", () => {
+    const 底价格 = (page: Page) => page.getByRole("spinbutton", { name: "底价", exact: true });
+    const 金额格 = (page: Page, 名 = "预计成交金额") => page.getByRole("spinbutton", { name: 名, exact: true });
+    const 换币 = async (page: Page, 币: string, 名 = "预计成交金额") => {
+      await page.getByRole("combobox", { name: `${名}币种` }).click();
+      await page.getByRole("combobox", { name: `${名}币种` }).fill(币);
+      await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 币 }).first().click();
+      await expect.poll(() => 底价格(page).getAttribute("placeholder")).toBe(`按 ${币} 填`);
+    };
+    const 底价行 = (page: Page) => page.locator('[data-required="底价"]');
+    const 开底价 = (p: Record<string, unknown> = {}, 还差 = ["底价", "金额"]) => 开({ 还差, p: { currency: "CNY", 底价: { 能填: true, 话: "" }, ...p } });
+
+    it.each([["认不出", "abc"], ["留空", ""]])("选了外币、金额%s：底价不存，说清原因，填的还在", async (_名, 字) => {
+      const { page } = await 开底价();
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__刷新后还差 = ["底价", "金额"]; });
+      await 换币(page, "USD");
+      if (字) await 金额格(page).fill(字);
+      await 底价格(page).fill("5000");
+      await page.getByRole("button", { name: "先保存已填的" }).click();
+      await expect.poll(() => 底价行(page).getByRole("alert").innerText()).toBe("预计成交金额没存上，底价先没存；改好金额再一起保存");
+      expect(await 窗口变量(page, "__底价币")).toBeUndefined();
+      expect(await 窗口变量(page, "__存")).toBeUndefined();
+      expect((await 底价格(page).inputValue()).replace(/,/g, "")).toMatch(/^5000/);
+      await page.close();
+    }, 60_000);
+
+    it("选了外币、金额存成功：底价照存，带上那个币种", async () => {
+      const { page } = await 开底价();
+      await 换币(page, "USD");
+      await 金额格(page).fill("9000");
+      await 底价格(page).fill("5000");
+      await 主按钮(page).click();
+      await expect.poll(() => 窗口变量(page, "__推")).toBe(1);
+      expect(await 窗口变量(page, "__存")).toEqual([["项目", { amount: 9000, currency: "USD" }], ["底价", 5000]]);
+      expect(await 窗口变量(page, "__底价币")).toEqual(["USD"]);
+      await page.close();
+    }, 60_000);
+
+    it("没换币种、金额留空：底价照旧能先存", async () => {
+      const { page } = await 开底价();
+      await 底价格(page).fill("5000");
+      await page.getByRole("button", { name: "先保存已填的" }).click();
+      await expect.poll(() => 窗口变量(page, "__存")).toEqual([["底价", 5000]]);
+      expect(await 窗口变量(page, "__底价币")).toEqual(["CNY"]);
+      await page.close();
+    }, 60_000);
+
+    it("订单阶段底价按合同币种记：提示合同币种；同框填合同金额的先存合同金额再存底价", async () => {
+      const 有合同 = await 开底价({ phase: "订单", 成交钱: { dealDemand: null, contractAmount: 100, contractCurrency: "USD", depositAmount: null, depositCurrency: null } }, ["底价"]);
+      expect(await 底价格(有合同.page).getAttribute("placeholder")).toBe("按 USD 填");
+      await 有合同.page.close();
+      const { page } = await 开底价({ phase: "订单" }, ["底价", "合同金额"]);
+      await 换币(page, "USD", "合同金额");
+      await 金额格(page, "合同金额").fill("9000");
+      await 底价格(page).fill("5000");
+      await 主按钮(page).click();
+      await expect.poll(() => 窗口变量(page, "__推")).toBe(1);
+      expect(await 窗口变量(page, "__存")).toEqual([["项目", { contractAmount: 9000, contractCurrency: "USD" }], ["底价", 5000]]);
+      expect(await 窗口变量(page, "__底价币")).toEqual(["USD"]);
+      await page.close();
+    }, 60_000);
+
+    const 主键确认 = (page: Page, 币: string) => 底价行(page).getByRole("button", { name: `按 ${币} 确认` });
+    const 换币话 = "这个数是按 CNY 填的，现在按 USD 记，请核对";
+
+    it("先填底价再换币种：不静默存，确认后才存 USD", async () => {
+      const { page } = await 开底价();
+      await 底价格(page).fill("5000");
+      await expect.poll(() => 底价行(page).innerText()).toContain("按 CNY 记");
+      await 换币(page, "USD");
+      await 金额格(page).fill("9000");
+      await expect.poll(() => 底价行(page).innerText()).toContain(换币话);
+      expect(await 主按钮(page).isDisabled()).toBe(true);
+      expect((await 量溢出(page)).出框).toEqual([]);
+      await 主键确认(page, "USD").click();
+      await expect.poll(() => 底价行(page).innerText()).toContain("按 USD 记");
+      expect(await 底价行(page).innerText()).not.toContain(换币话);
+      await 主按钮(page).click();
+      await expect.poll(() => 窗口变量(page, "__推")).toBe(1);
+      expect(await 窗口变量(page, "__存")).toEqual([["项目", { amount: 9000, currency: "USD" }], ["底价", 5000]]);
+      expect(await 窗口变量(page, "__底价币")).toEqual(["USD"]);
+      await page.close();
+    }, 60_000);
+
+    it("换币种后没确认：先保存只存金额，底价不存；重填一遍也算核对过", async () => {
+      const { page } = await 开底价();
+      await page.evaluate(() => { (window as unknown as Record<string, unknown>).__刷新后还差 = ["底价"]; });
+      await 底价格(page).fill("5000");
+      await 换币(page, "USD");
+      await 金额格(page).fill("9000");
+      await page.getByRole("button", { name: "先保存已填的" }).click();
+      await expect.poll(() => 窗口变量(page, "__存")).toEqual([["项目", { amount: 9000, currency: "USD" }]]);
+      await expect.poll(() => page.getByRole("status").filter({ hasText: "已保存" }).count()).toBe(1);
+      expect(await 窗口变量(page, "__存")).toEqual([["项目", { amount: 9000, currency: "USD" }]]);
+      expect(await 窗口变量(page, "__底价币")).toBeUndefined();
+      await page.close();
+      const 二 = (await 开底价()).page;
+      await 底价格(二).fill("5000");
+      await 换币(二, "USD");
+      await 金额格(二).fill("9000");
+      await 底价格(二).fill("700");
+      await 主按钮(二).click();
+      await expect.poll(() => 窗口变量(二, "__底价币")).toEqual(["USD"]);
+      await 二.close();
+    }, 60_000);
+
+    it("确认 USD 后再改 EUR 要重新确认；没确认就换回原来的币种，提示消失", async () => {
+      const { page } = await 开底价();
+      const 核对 = () => 底价行(page).getByText("请核对").count();
+      await 底价格(page).fill("5000");
+      await 金额格(page).fill("9000");
+      await 换币(page, "USD");
+      await expect.poll(核对).toBe(1);
+      // 没确认就换回 CNY：和填的时候一样，不用核对
+      await 换币(page, "CNY");
+      await expect.poll(核对).toBe(0);
+      await expect.poll(() => 主按钮(page).isDisabled()).toBe(false);
+      await 换币(page, "USD");
+      await 主键确认(page, "USD").click();
+      await expect.poll(核对).toBe(0);
+      await 换币(page, "EUR");
+      await expect.poll(() => 底价行(page).innerText()).toContain("这个数是按 USD 填的，现在按 EUR 记，请核对");
+      expect(await 主按钮(page).isDisabled()).toBe(true);
+      await 换币(page, "USD");
+      await expect.poll(核对).toBe(0);
+      expect(await 窗口变量(page, "__存")).toBeUndefined();
+      await page.close();
+    }, 60_000);
+
+    it("关框、项目币种变了再开：同样要确认", async () => {
+      const { page } = await 开底价({}, ["底价"]);
+      await 底价格(page).fill("5000");
+      await page.getByRole("button", { name: /取\s*消/ }).click();
+      await page.locator("#关了").waitFor();
+      await page.evaluate(() => (window as unknown as W).__开({ 还差: ["底价"], p: { currency: "USD", 底价: { 能填: true, 话: "" } } }));
+      await expect.poll(() => 底价行(page).innerText()).toContain(换币话);
+      expect(await 主按钮(page).isDisabled()).toBe(true);
+      await 主键确认(page, "USD").click();
+      await 主按钮(page).click();
+      await expect.poll(() => 窗口变量(page, "__底价币")).toEqual(["USD"]);
+      await page.close();
+    }, 60_000);
+
+    it("14 位超大底价：说超过上限，不存", async () => {
+      const { page } = await 开底价({}, ["底价", "痛点标注"]);
+      await 底价格(page).fill("99999999999999");
+      await page.getByRole("textbox", { name: "痛点标注" }).fill("交期紧");
+      await expect.poll(() => 主按钮(page).isDisabled()).toBe(true);
+      await page.getByRole("button", { name: "先保存已填的" }).click();
+      await expect.poll(() => 窗口变量(page, "__存")).toEqual([["项目", { painPoints: "交期紧" }]]);
+      expect(await 窗口变量(page, "__底价币")).toBeUndefined();
+      await page.close();
+    }, 60_000);
+  });
+
+  it("底价填不了的人：没有输入框，写明找谁填，主按钮不亮", async () => {
+    const { page } = await 开({ 还差: ["底价"], 能就地改: false, p: { 底价: { 能填: false, 话: "底价由项目负责人「乙」填，请先找 TA 填好" } } }, 390, 800);
+    await expect.poll(() => page.getByText("底价由项目负责人「乙」填，请先找 TA 填好").count()).toBe(1);
+    expect(await page.getByRole("spinbutton").count()).toBe(0);
+    expect(await page.getByRole("button", { name: "保存并完成节点" }).count()).toBe(0);
     await page.close();
   }, 60_000);
 

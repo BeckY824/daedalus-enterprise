@@ -39,17 +39,19 @@ describe("P-界面-78 UI 改版直接替换现有界面：不做开关、不并�
   });
 });
 
-describe("P-界面-79 手机客户列表不补批量转让", () => {
-  it("DataList 手机卡片那段没有勾选框 / 批量入口；客户页手机卡只有名字、节点、负责人、跟进、操作", () => {
-    const 列表 = 读("src/components/DataList.tsx");
-    const 起 = 列表.indexOf("{卡行 && 手机卡 && (");
-    expect(起, "找到手机卡片渲染段").toBeGreaterThan(0);
-    const 卡段 = 列表.slice(起, 起 + 3500);
-    expect(卡段, "P-界面-79 手机卡片段期望无勾选 / 批量").not.toMatch(/Checkbox|rowSelection|批量|转让/);
+describe("P-界面-79 手机客户列表可勾选、批量条只放「转让给同事」", () => {
+  it("客户页手机卡的批量条只调批量转让钮，不放退回公海、删除、领取；没有批量转让权的不摆", () => {
     const 客户页 = 读("src/app/(app)/customers/CustomersView.tsx");
-    const m = 客户页.match(/手机卡=\{\{([^}]*)\}\}/);
-    expect(m, "客户页传了手机卡").not.toBeNull();
-    expect(m![1], "手机卡只含约定五格").not.toMatch(/批量|转让|勾选/);
+    const 起 = 客户页.indexOf("手机卡={{");
+    expect(起, "客户页传了手机卡").toBeGreaterThan(0);
+    const 卡段 = 客户页.slice(起, 客户页.indexOf("}}", 起));
+    expect(卡段, "没有批量转让权（摆批量转让 为假）时手机不摆批量条").toMatch(/批量: 摆批量转让 \? /);
+    expect(卡段, "手机批量条放的是批量转让钮").toContain("批量转让钮(");
+    expect(卡段, "手机批量条不放别的批量动作").not.toMatch(/退回|放入公海|删除|领取|分配/);
+  });
+  it("谁能勾和电脑同一判断：不可勾 只写一处，手机卡不另传", () => {
+    const 客户页 = 读("src/app/(app)/customers/CustomersView.tsx");
+    expect(客户页.split("不可勾={").length - 1).toBe(1);
   });
 });
 

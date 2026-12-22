@@ -87,6 +87,10 @@ export function 财务还差(步: 财务步, d: 财务数据): string[] {
   return 步 === "首款到账" ? 首款还差(d) : 结清还差(d);
 }
 
+/** 页面上「还差财务项、在等谁」那句（项目页黄条、完成节点补填框共用） */
+export const 财务等待话 = (w: { 步: 财务步; 缺: readonly string[]; 等谁: readonly string[] }): string =>
+  `${w.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：${w.缺.join("、")}；${w.等谁.length ? `在等财务名单里的${w.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}`;
+
 /** 拦下时给销售的话：缺什么、在等谁 */
 export function 财务拦话(步: 财务步, 缺: readonly string[], 等谁: readonly string[]): string {
   const 头 = 步 === "首款到账" ? "「首款到账」" : "交付结清";

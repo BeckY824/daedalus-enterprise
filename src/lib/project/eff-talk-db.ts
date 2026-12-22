@@ -1,4 +1,6 @@
 import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
+import { 别线公海客户们, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -88,7 +90,7 @@ export type 钻取数 = { 总数: number; 页: number; 行: 钻取行[] };
  */
 export async function 有效沟通钻取of(
   谁: readonly string[] | undefined,
-  q: { 人: string; 周们: readonly 周[]; 哪周?: string; 状态?: "ok" | "bad" | ""; 页?: number; 每页?: number },
+  q: { 人: string; 周们: readonly 周[]; 哪周?: string; 状态?: "ok" | "bad" | ""; 页?: number; 每页?: number; 我?: 看的人 },
 ): Promise<钻取数> {
   const 每页 = q.每页 ?? 复盘列表每页;
   if (谁 && !谁.includes(q.人)) return { 总数: 0, 页: 1, 行: [] };
@@ -110,6 +112,7 @@ export async function 有效沟通钻取of(
       select: { id: true, customerId: true, occurredAt: true, title: true, content: true, type: true, method: true, customer: { select: 显名列 }, invalid: { select: { reason: true } } },
     });
     const 公海们 = await 在公海的客户们(们.map((f) => f.customerId));
+    const 别线 = q.我 && q.我.id !== q.人 ? await 别线公海客户们(q.我, [...公海们], 公海们) : new Set<string>(); // 别线公海客户只给客户名（同 复盘沟通of）
     return {
       总数, 页,
       行: 们.map((f) => {
@@ -117,7 +120,7 @@ export async function 有效沟通钻取of(
         const 文 = [f.title, f.content].filter((s) => s && s.trim()).join("：");
         return {
           id: f.id, 时间: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), 客户id: f.customerId,
-          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 公海文字打码(文, 海), 无效原因: f.invalid?.reason ?? null,
+          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 别线.has(f.customerId) ? 别线内容不显示 : 公海文字打码(文, 海), 无效原因: f.invalid?.reason ?? null,
         };
       }),
     };
