@@ -48,7 +48,9 @@ import { 跟进类型们, FOLLOW_METHODS, FOLLOW_STATUSES, DECISION_STATUSES, LE
 import { dayjs } from "@/lib/utils";
 import { isCalendarDate } from "@/lib/schedule-date";
 import { useMotionTheme } from "@/components/MotionTheme";
-import { 指定选项 } from "@/lib/enterprise/designate-options";
+import { 指定选项, 方向可指定 } from "@/lib/enterprise/designate-options";
+import type { 指定候选表 } from "@/lib/enterprise/assign-direction-pick-core";
+import { useSameLineOwner } from "@/app/(app)/customers/use-same-line-owner";
 import { 企业版字典, 显示节点名 } from "@/lib/project/stage-dict";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
 import { 是项目卡, 不可撤销, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
@@ -117,9 +119,11 @@ export type 新线索企业格 = { 成员: { value: string; label: string }[]; �
   可指定?: string[];
   /** 除了被管理员暂停其余都合格的人：下拉里只许灰着露这些（T-0384 审后改） */
   暂停可指定?: string[];
+  /** 市场成员指定分配按方向筛（P-转-26，同建档向导）：每条线能指定 / 暂停灰着露的人；没给 = 不按方向筛 */
+  指定候选表?: 指定候选表 | null; 暂停候选表?: 指定候选表 | null;
   /** 市场判定（E-951）：开关开着 + 我是市场成员才 true，卡上分配方式多摆「终止」（不再摆合不合格）；别的人 / 开关关着没有这格，卡和原来一样 */
   市场判定?: boolean;
-  /** 我的 id（市场判定开着时才给）：卡上指定分配、负责人是自己 = 按暂不分配记，还差的折算要认得 */
+  /** 我的 id：负责人下拉认自己（T-0605）；市场判定开着时，卡上指定分配、负责人是自己 = 按暂不分配记，还差的折算要认得 */
   我id?: string;
   /** 新建客户限角色开着、我的角色不够（服务端 不能新建项目话，1212A-71）：新线索卡不让确认，卡上说这句；没有 = 能新建 */
   不能新建?: string };
@@ -355,6 +359,12 @@ export default function ProposalCard({
   // 市场判定（E-951）：只有开关开着的市场成员的新线索卡才要判；还差的并进「还差…」一行
   const 判显 = !!企?.市场判定 && draft.kind === "add_lead";
   const 判稿 = draft.kind === "add_lead" ? (draft.市场判定 as 判定稿 | undefined) : undefined;
+  // 指定分配：负责人只列所选业务线的人；改了业务线、人对不上就清空（T-0605）
+  const 线索稿 = draft.kind === "add_lead" ? draft : null;
+  const 同线 = useSameLineOwner({
+    要: !!企 && state === "idle" && !!线索稿 && (!企.分配方式们.length || 线索稿.分配方式 === 0), 线: 线索稿?.业务线, 负责人: 线索稿?.ownerId, 我id: 企?.我id, 候选表: 企?.指定候选表,
+    清空: () => setDraft((o) => (o.kind === "add_lead" ? { ...o, ownerId: undefined } : o)),
+  });
   const 判自指 = 判显 && draft.kind === "add_lead" && draft.分配方式 === 0 && !!企?.我id && draft.ownerId === 企.我id && 企.分配方式们.some((x) => x.i === 3);
   const 判差 = 判显 && draft.kind === "add_lead" ? 判定还差短(判稿, { 分配方式: 判自指 ? 3 : draft.分配方式, 下一步已填: !!draft.下一步?.trim(), 指定给自己: 判自指 }) : null;
   if (判差) missing.push(判差);
@@ -924,7 +934,7 @@ export default function ProposalCard({
           const 区域定线中 = !!企?.按区域 && draft.分配方式 === 1;
           const 卡上地址 = 线索卡地址(draft);
           // 指定分配：负责人下拉只列能被指定的（参与状态正常的销售 / 销售管理，加我自己），不等服务端拒
-          const 负责人选项 = draft.分配方式 === 0 ? 指定选项(企?.成员 ?? [], 企?.可指定, null, draft.ownerId, 企?.暂停可指定) : 企?.成员 ?? [];
+          const 负责人选项 = (draft.分配方式 === 0 ? 指定选项(企?.成员 ?? [], 方向可指定(企?.可指定, 企?.指定候选表, draft.业务线), 企?.我id, draft.ownerId, 方向可指定(企?.暂停可指定, 企?.暂停候选表, draft.业务线)) : 企?.成员 ?? []).filter((o) => 同线.能选(o.value));
           return (
           <>
             <Field label={企卡 ? "客户名称（组织 / 公司）" : "名称"} 待={待.has("name") ? 点掉("name") : undefined}>
@@ -1029,6 +1039,7 @@ export default function ProposalCard({
                 {(企.分配方式们.length === 0 || draft.分配方式 === 0) && (
                   <Field label="项目负责人">
                     <Select size="small" style={{ width: 160 }} showSearch optionFilterProp="label" placeholder="选一位" value={draft.ownerId || undefined} options={负责人选项} onChange={(v) => setDraft({ ...draft, ownerId: v })} />
+                    {同线.话 && <span className="muted mj-note" data-testid="lead-card-owner-cleared">{同线.话}</span>}
                   </Field>
                 )}
                 {/* 指定分配时间（11-17 PR3）：指定分配、自动分配才有，和新建项目同一格（components/ScheduleAssignInput.tsx） */}

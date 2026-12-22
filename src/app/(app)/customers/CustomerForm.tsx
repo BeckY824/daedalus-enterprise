@@ -33,6 +33,7 @@ import { 客户状态色of } from "@/lib/enterprise/cust-status-color";
 import { 级别选项, 企业级别, 国内叫法, 是国内, 地址每格上限, 地址叫法, 详细地址上限, 简称上限 } from "@/lib/enterprise/customer-v2";
 import { 客户业务线必填, 建议业务线, 所在地提示, 线下拉选项, 线锁说明 } from "@/lib/enterprise/assign-line";
 import { useCreateLineLock, useLineLock } from "./use-line-lock";
+import { useSameLineOwner } from "./use-same-line-owner";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint";
@@ -321,13 +322,15 @@ function CustomerFormInner({
   // 1212A-70：业务线下拉里别线置灰（销售、销售管理、条线总管理）；地址看着是另一条线时提醒、不拦（7）
   const 改线锁 = useLineLock(企业);
   const 填的负责人 = Form.useWatch("salesOwnerId", form) as string | undefined;
-  // 这张表没有分配方式：负责人是自己 = 留在自己名下（3），是别人 = 指定（0）
-  const 新建锁 = useCreateLineLock(企业)(我 && (填的负责人 ?? 我.id) === 我.id ? 3 : 0);
+  // 这张表没有分配方式，按指定（0）：市场成员能选另一条线，选了负责人就只列那条线的、自己被清掉（T-0605）；会留在自己名下的服务端照拒
+  const 新建锁 = useCreateLineLock(企业)(0);
   const 线锁 = editing ? 改线锁 : 新建锁.锁;
   const 地址省 = Form.useWatch("addrProvince", form) as string | undefined;
   const 地址市 = Form.useWatch("addrCity", form) as string | undefined;
   const 地址区 = Form.useWatch("addrDistrict", form) as string | undefined;
   const 填的业务线 = Form.useWatch("bizLine", form) as string | undefined;
+  // 新建：负责人只列所选业务线的人；改了业务线、人对不上就清空（T-0605）。编辑时负责人只读，不管
+  const 同线 = useSameLineOwner({ 要: 企业 && !editing && !锁给自己, 线: 填的业务线, 负责人: 填的负责人, 我id: 我?.id, 清空: () => form.setFieldValue("salesOwnerId", undefined) });
   const 国内址 = !地址国家 || 是国内(地址国家);
   /** 企业版客户来源建好就锁（原来没挂渠道的老客户还能补一次） */
   const 来源锁着 = 企业 && Boolean(editing?.channelId);
@@ -733,9 +736,9 @@ function CustomerFormInner({
                 label="销售负责人"
                 name="salesOwnerId"
                 rules={[{ required: true, message: "请选择销售负责人" }]}
-                extra={editing ? (开转让 ? <>换负责人请用「转让」，要填原因 <Button type="link" size="small" className="rec-owner-transfer" onClick={开转让}>转让</Button></> : "换负责人请用「转让」，要填原因") : 锁给自己 ? "新建的只能记在自己名下" : 外贸 ? "负责谈单、下单" : "负责谈单签约"}
+                extra={editing ? (开转让 ? <>换负责人请用「转让」，要填原因 <Button type="link" size="small" className="rec-owner-transfer" onClick={开转让}>转让</Button></> : "换负责人请用「转让」，要填原因") : 锁给自己 ? "新建的只能记在自己名下" : 同线.话 ? <span className="cr-warn" data-testid="customer-owner-cleared">{同线.话}</span> : 外贸 ? "负责谈单、下单" : "负责谈单签约"}
               >
-                <Select placeholder="请选择" options={负责人选项} disabled={Boolean(锁给自己) || !!editing} />
+                <Select placeholder="请选择" options={负责人选项.filter((o) => 同线.能选(o.value))} disabled={Boolean(锁给自己) || !!editing} />
               </Form.Item>
             </Col>
           )}
