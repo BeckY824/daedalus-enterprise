@@ -29,6 +29,7 @@ import { 比对核对表, 格键, 计划摘要, 读核对表, 外币缺汇率话
 import { 开核对批次, 写核对批次, 撤核对批次, 断了毫秒, type 开批选项 } from "@/lib/project/recon-batch";
 import { 页面改过话 } from "@/lib/project/recon-steps";
 import { 核对写 } from "@/lib/project/recon-scope";
+import { 回款汇率写 } from "@/lib/team-scope";
 import { 备注头 } from "@/lib/project/recon-sheet";
 import { 填结算, 确认结算 } from "@/lib/project/settle-write";
 import { 没固定原因 } from "@/lib/project/settle-words";
@@ -427,7 +428,7 @@ describe("提成、底价", () => {
   it.each(["开批之后", "正在取的那一下"])("外币只填确认、%s有人手填了汇率：照手填的确认和固定，不覆盖", async (何时) => {
     await 外币待确认();
     const 取汇率 = 汇(7.1), o = 好(await 开(await 表of({ 主表: { "o-jia": 确 } }), { 带确认: true, 取汇率 }));
-    const 手填 = () => prisma.entProjectFx.create({ data: { projectId: "o-jia", currency: "USD", day: 北京日(北京(3, 12)), rate: 6.5, source: "manual", manualReason: "合同约定" } });
+    const 手填 = () => 回款汇率写(async () => { await prisma.entProjectFx.create({ data: { projectId: "o-jia", currency: "USD", day: 北京日(北京(3, 12)), rate: 6.5, source: "manual", manualReason: "合同约定" } }); }); // 取的那一下在财务（只读管理员）的身份里，要放行才写得进
     if (何时 === "开批之后") await 手填();
     const 原取 = 取汇率.fetchImpl as unknown as (u: string) => Promise<Response>;
     const 边取边填 = vi.fn(async (u: string) => { if (!(await 汇率行()).length) await 手填(); return 原取(u); });
