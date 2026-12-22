@@ -11,7 +11,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
-import { 项目卡转走话 } from "@/lib/enterprise/own-project-follow";
+import { 客户卡转走话, 项目卡转走话 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置 } from "@/lib/project/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
@@ -62,7 +62,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
 
   const done = await 分派(p, me, 选项);
-  if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? done.error };
+  if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? (await 客户卡转走话(me, input as object)) ?? done.error };
   // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
   const summary = `确认 AI 建议：${描述项目卡(p, done.成了话, true)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）

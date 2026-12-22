@@ -59,24 +59,48 @@ export async function 签出卡项目(userId: string, customerId: string): Promi
 
 /**
  * 项目类卡（T-0821）：出卡时我是负责人的那些项目签进卡里（候选卡每个各签），确认被拒时凭它才说「转给别人了」。
- * 没签的（出卡时就不是负责人、旧卡、改过的）照旧那句「不在了，或者你看不到」，拿编号试不出项目在不在
+ * 没签的（出卡时就不是负责人、旧卡、改过的）照旧那句「不在了，或者你看不到」，拿编号试不出项目在不在。
+ * 客户类卡（T-0822）同一套：客户编号放 客户ids，出卡时我是这位客户负责人的才签
  */
-export async function 签出卡负责(userId: string, ids: readonly unknown[]): Promise<{ 出卡负责?: string[] }> {
-  const 有 = [...new Set(ids.filter((x): x is string => typeof x === "string" && !!x))];
-  if (!企业版() || !有.length) return {};
-  const 我的 = await prisma.project.findMany({ where: { id: { in: 有 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } });
-  return 我的.length ? { 出卡负责: 我的.map((p) => `${p.id}.${签名(userId, "项目卡", p.id)}`) } : {};
+export async function 签出卡负责(userId: string, ids: readonly unknown[], 客户ids: readonly unknown[] = []): Promise<{ 出卡负责?: string[] }> {
+  if (!企业版()) return {};
+  const 留 = (们: readonly unknown[]) => [...new Set(们.filter((x): x is string => typeof x === "string" && !!x))];
+  const 项 = 留(ids), 客 = 留(客户ids);
+  const 我的项 = 项.length ? await prisma.project.findMany({ where: { id: { in: 项 }, ownerId: userId, ...项目不在公海, deletedAt: null }, select: { id: true } }) : [];
+  const 我的客 = 客.length ? await prisma.customer.findMany({ where: { id: { in: 客 }, salesOwnerId: userId, pool: null, deletedAt: null }, select: { id: true } }) : [];
+  const 签 = [...我的项.map((p) => 出卡签(userId, "项目卡", p.id)), ...我的客.map((c) => 出卡签(userId, "客户卡", c.id))];
+  return 签.length ? { 出卡负责: 签 } : {};
 }
+
+const 出卡签 = (userId: string, 类: "项目卡" | "客户卡", id: string) => `${id}.${签名(userId, 类, id)}`;
+/** 几个编号里，出卡时签过「我负责」的头一个 */
+const 签过的 = (me: 我, 类: "项目卡" | "客户卡", ids: readonly unknown[], 出卡负责: unknown): string | undefined => {
+  if (!企业版() || me.视图由 || !Array.isArray(出卡负责)) return undefined;
+  const 签们 = 出卡负责.filter((x): x is string => typeof x === "string");
+  return ids.find((x): x is string => typeof x === "string" && !!x && 签们.some((s) => 签对(s, 出卡签(me.id, 类, x))));
+};
 
 /** 项目类卡没写成、而且这个项目我现在看不到了：出卡时我负责、项目还在的，说清是转走了（不写给了谁）；别的回 null 照原话 */
 export async function 项目卡转走话(me: 我, 卡: { targetId?: unknown; projectId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
-  if (!企业版() || me.视图由 || !Array.isArray(卡.出卡负责)) return null;
-  const 签们 = 卡.出卡负责.filter((x): x is string => typeof x === "string");
-  const id = [卡.targetId, 卡.projectId].find((x): x is string => typeof x === "string" && !!x && 签们.some((s) => 签对(s, `${x}.${签名(me.id, "项目卡", x)}`)));
+  const id = 签过的(me, "项目卡", [卡.targetId, 卡.projectId], 卡.出卡负责);
   if (!id || (await prisma.project.count({ where: { id } }))) return null;
   const p = await 看全部(() => prisma.project.findFirst({ where: { id, deletedAt: null, customer: { deletedAt: null } }, select: { ownerId: true, pooledAt: true } }));
   if (!p || (p.ownerId === me.id && !p.pooledAt)) return null;
   return p.pooledAt ? "这个项目现在不归你负责了，没有写入" : "这个项目已经转给别人了，没有写入";
+}
+
+/** 客户类卡没写成、而且这位客户我现在看不到了（T-0822）：出卡时我负责、客户还在的，说清是进了公海还是转走了（不写给了谁）；删了、合并掉的和没签的回 null 照原话 */
+export async function 客户卡转走话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }): Promise<string | null> {
+  const id = 签过的(me, "客户卡", [卡.customerId], 卡.出卡负责);
+  if (!id || (await prisma.customer.count({ where: { id } }))) return null;
+  const c = await 看全部(() => prisma.customer.findFirst({ where: { id, deletedAt: null }, select: { salesOwnerId: true, pool: { select: { customerId: true } } } }));
+  if (!c || (c.salesOwnerId === me.id && !c.pool)) return null;
+  return c.pool ? "这位客户已经进公海了，没有写入" : "这位客户已经转给别人了，没有写入";
+}
+
+/** 记沟通卡没认上项目：只有「不归我了」「没有能记的」这两句换成客户转走的实话；要选项目、卡对不上、项目删了照原话 */
+export async function 沟通卡没认上话(me: 我, 卡: { customerId?: unknown; 出卡负责?: unknown }, 错: string): Promise<string> {
+  return (错 === 项目不归我话 || 错 === 没项目可记话 ? await 客户卡转走话(me, 卡) : null) ?? 错;
 }
 
 type 沟通卡 = { customerId: string; type: string; projectId?: string; 换自?: string; 出卡项目?: unknown };

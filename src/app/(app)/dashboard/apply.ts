@@ -34,7 +34,7 @@ import { 新建分配方式数据 } from "@/lib/project/after-create-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 卡片刚记的能撤, 卡片撤销放行, 卡片撤销过时话 } from "@/lib/enterprise/follow-perm";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
-import { 记沟通卡的项目, 自己项目上我记的, 撤不了的话 } from "@/lib/enterprise/own-project-follow";
+import { 记沟通卡的项目, 客户卡转走话, 沟通卡没认上话, 自己项目上我记的, 撤不了的话 } from "@/lib/enterprise/own-project-follow";
 import { 要下一步时间, 联系人地址上限 } from "@/lib/project/wizard";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版字典 } from "@/lib/project/stage-dict";
@@ -535,10 +535,10 @@ async function 做这张卡(input: Proposal, me: Awaited<ReturnType<typeof requi
     const found = await prisma.customer.findUnique({ where: { id: String(input?.customerId ?? "") }, select: 显名列 });
     // 只负责项目、看不到客户的人（T-0808）：记沟通卡挂到自己负责的项目上照样能确认，叫项目名、不带客户名；出卡时签了项目的只认那一个；能不能写仍由 saveFollowUp 再核
     const 自己的 = input.kind === "add_followup" && b.projectMode === true ? await 记沟通卡的项目(me, { ...input, customerId: String(input.customerId ?? "") }, !!found) : null;
-    if (自己的 && "错" in 自己的) return { ok: false, error: 自己的.错 };
+    if (自己的 && "错" in 自己的) return { ok: false, error: await 沟通卡没认上话(me, input, 自己的.错) };
     if (自己的) input = { ...input, projectId: 自己的.projectId } as typeof input;
     const 对象id = found?.id ?? (自己的 ? input.customerId : "");
-    if (!对象id) return { ok: false, error: `这条${b.customer}已被删除` };
+    if (!对象id) return { ok: false, error: (await 客户卡转走话(me, input)) ?? `这条${b.customer}已被删除` };
     const 换错 = await 换人核对(input.换自, 对象id); // T-0392：卡上换过人，换的这位必须还在最初那位的候选里
     if (换错) return { ok: false, error: 换错 };
     // 换人后的改档案 / 改状态必须带着新这位的现值（取换人现值 给的），否则下面「出卡后被同事改过」那一核就被绕开了

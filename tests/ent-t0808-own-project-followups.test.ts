@@ -395,6 +395,102 @@ describe("拒绝时说准原因（T-0821）", () => {
   });
 });
 
+describe("客户类卡出卡后客户转走（T-0822）", () => {
+  const 转走话 = "这位客户已经转给别人了，没有写入", 公海话 = "这位客户已经进公海了，没有写入";
+  const 删了话 = "这条客户已被删除", 不在话 = "这位客户已经不在了，或者你看不到", 人不在话 = "这位联系人已经不在了，或者你看不到";
+  type 出的卡 = Proposal & { 出卡负责?: string[] };
+  let 甲 = "", 乙 = "", 甲项 = "";
+  beforeAll(async () => {
+    const 建 = async (name: string) => (await raw.customer.create({ data: { name, bizLine: "外贸", phone: "", salesOwnerId: 我 } })).id;
+    甲 = await 建("探-甲客户"); 乙 = await 建("探-乙客户");
+    await raw.contact.create({ data: { name: "探-甲联系人", customerId: 甲 } });
+    甲项 = (await raw.project.create({ data: { name: "探-甲的项目", customerId: 甲, ownerId: 我, creatorId: 我, phase: "商机", node: 节点, bizLine: "外贸" } })).id;
+    忘掉企业版范围();
+  });
+  afterAll(async () => {
+    await raw.project.deleteMany({ where: { id: 甲项 } });
+    await raw.contact.deleteMany({ where: { customerId: 甲 } });
+    await raw.customer.deleteMany({ where: { id: { in: [甲, 乙] } } });
+    忘掉企业版范围();
+  });
+  /** 工具名、参数、认不上时原来那句 */
+  const 各类 = (): [string, object, string][] => [
+    ["propose_status_change", { id: 甲, field: "followStatus", to: "跟进中" }, 删了话],
+    ["propose_customer_update", { id: 甲, changes: [{ field: "remark", value: "AI 改的备注" }] }, 删了话],
+    ["propose_plan", { id: 甲, subject: "谈交期", plannedAt: new Date(此刻.getTime() + 3 * 86_400_000).toISOString(), method: "电话" }, 删了话],
+    ["propose_followup", { id: 甲, type: "电话沟通", content: "聊了样品和交期" }, "这个项目现在不归你负责了，没有记上"],
+    ["propose_contact_update", { contact: "探-甲联系人", 改: [{ field: "备注", value: "AI 改的联系人备注" }] }, 人不在话],
+    ["propose_customer_delete", { id: 甲 }, 不在话],
+  ];
+  const 出 = async (谁: string, 名: string, 参: object) => {
+    const proposals: Proposal[] = [];
+    const r = await 以(谁, () => TOOLS.find((t) => t.name === 名)!.run({ reason: "测试", ...参 }, { userId: 谁, userName: 谁, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals } as never));
+    expect(proposals, `${名} ${JSON.stringify(r)}`).toHaveLength(1);
+    return proposals[0] as 出的卡;
+  };
+  const 确认 = (谁: string, c: object) => 以(谁, () => applyProposal(c as Proposal));
+  const 库里 = async () => JSON.stringify([
+    await raw.customer.findUnique({ where: { id: 甲 } }), await raw.project.findUnique({ where: { id: 甲项 } }),
+    await raw.contact.findMany({ where: { customerId: 甲 } }), await raw.followUp.count(), await raw.followPlan.count(), await raw.auditLog.count({ where: { action: "ai_apply" } }),
+  ]);
+  const 动甲 = (改: () => Promise<unknown>, 做: () => Promise<void>) => 改着(改, 做, async () => {
+    await raw.customerPool.deleteMany({ where: { customerId: 甲 } });
+    await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 我, poolPrevOwnerId: null, deletedAt: null } });
+    await raw.project.update({ where: { id: 甲项 }, data: { ownerId: 我, pooledAt: null, poolPrevOwnerId: null, deletedAt: null } });
+  });
+  const 转走 = async () => {
+    await raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 旁人 } });
+    await raw.project.update({ where: { id: 甲项 }, data: { ownerId: 旁人 } });
+  };
+  const 进公海 = async () => {
+    await raw.customer.update({ where: { id: 甲 }, data: { poolPrevOwnerId: 我 } });
+    await raw.customerPool.create({ data: { customerId: 甲, at: 此刻 } as never });
+    await raw.project.update({ where: { id: 甲项 }, data: { pooledAt: 此刻, poolPrevOwnerId: 我 } });
+  };
+  const 删掉 = async () => {
+    await raw.project.update({ where: { id: 甲项 }, data: { deletedAt: 此刻 } });
+    await raw.customer.update({ where: { id: 甲 }, data: { deletedAt: 此刻 } });
+  };
+
+  it("每一类：转走说已转给别人、进公海说已进公海，不带新负责人；都没写库", async () => {
+    const 卡们 = [];
+    for (const [名, 参] of 各类()) 卡们.push(await 出(我, 名, 参));
+    for (const [改, 话] of [[转走, 转走话], [进公海, 公海话]] as const) {
+      await 动甲(改, async () => {
+        expect(await 以(我, () => prisma.customer.count({ where: { id: 甲 } }))).toBe(0);
+        const 前 = await 库里();
+        for (const c of 卡们) expect(await 确认(我, c), c.kind).toEqual({ ok: false, error: 话 });
+        expect(await 库里()).toBe(前);
+      });
+    }
+  });
+  it("没签的旧卡、签名不对的、别人拿去点的：照旧原来那句，试不出客户在不在；真删了的照旧", async () => {
+    for (const [名, 参, 原话] of 各类()) {
+      const c = await 出(我, 名, 参);
+      expect(c.出卡负责, 名).toHaveLength(1);
+      await 动甲(转走, async () => {
+        const 前 = await 库里();
+        for (const 出卡负责 of [undefined, [], "x", [null], [`${甲}.x`], [c.出卡负责![0].replace(甲, 乙)]]) expect(await 确认(我, { ...c, 出卡负责 }), 名).toEqual({ ok: false, error: 原话 });
+        expect(JSON.stringify(await 确认(组员, c)), 名).not.toMatch(/转给别人|公海/);
+        expect(await 库里()).toBe(前);
+      });
+      await 动甲(删掉, async () => { expect(JSON.stringify(await 确认(我, c)), 名).not.toMatch(/转给别人|公海/); });
+    }
+  });
+  it("出卡时不是负责人的不签；客户转走、项目还归我的，沟通照样记得上；还在我名下的旧卡照样写得进", async () => {
+    expect((await 出(老板, "propose_customer_update", { id: 甲, changes: [{ field: "remark", value: "x" }] })).出卡负责).toBeUndefined();
+    const c = await 出(我, "propose_followup", { id: 甲, type: "电话沟通", content: "聊了付款方式" });
+    await 动甲(() => raw.customer.update({ where: { id: 甲 }, data: { salesOwnerId: 旁人 } }), async () => {
+      const 前 = await 条数();
+      expect(await 确认(我, c)).toMatchObject({ ok: true });
+      expect(await 条数()).toBe(前 + 1);
+    });
+    const 旧 = await 出(我, "propose_customer_update", { id: 甲, changes: [{ field: "remark", value: "旧卡写的备注" }] });
+    expect(await 确认(我, { ...旧, 出卡负责: undefined })).toMatchObject({ ok: true });
+    expect((await raw.customer.findUnique({ where: { id: 甲 } }))!.remark).toBe("旧卡写的备注");
+  });
+});
+
 describe("项目页的沟通附件", () => {
   const 看 = async (id: string) => {
     const r = await 以(id, () => 读项目详情(登录.user as never, 项));
