@@ -69,7 +69,7 @@ export async function 人工指定闸(me: 谁, fromId: string, toId: string, 原
   if (typeof toId !== "string" || !toId || toId === fromId) return "先选接手人";
   const 状 = await 接手状况of(fromId, 现在);
   if (状.找得到) return "现在还有能接手的人，请直接在下拉里选；人工指定只在全公司找不到别人时才能用";
-  if (!状.可人工选.some((u) => u.id === toId)) return "这位不能人工指定：只能选在职、有业务角色、被暂停接收的成员（停用的、没有业务角色或只读的、自己关了接收的都不行）";
+  if (!状.可人工选.some((u) => u.id === toId)) return "这位不能人工指定：只能选在职、有业务角色、被暂停接收的成员（停用的、没有业务角色或只读的、「接收新线索」关着的都不行）";
   // 防御：此刻确实被管理员暂停（上面已判过，这里再认一次种，给后续留痕）
   return (await 管理员暂停种of(toId, 现在)) ? null : "这位现在没有被暂停，请直接在下拉里选";
 }

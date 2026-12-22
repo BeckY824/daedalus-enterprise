@@ -11,7 +11,7 @@ import { 本人不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停自建问题 } from "./receive-pause";
 
-export const 自建不接收话 = "你在「设置 → 个人资料 → 接收设置」里关了接收，需先打开才能新建负责人是自己的客户 / 项目 / 线索";
+export const 自建不接收话 = "你的「接收新线索」是关着的，可到「设置 → 个人资料 → 接收设置」打开，打开后才能新建负责人是自己的客户 / 项目 / 线索";
 
 /** 操作人新建、负责人是 负责人：负责人就是操作人本人、且本人关了接收 = 拦（话）；其余 null */
 export async function 自建不接收问题(操作人: string, 负责人: string | null | undefined, 现在: Date = 接收现在()): Promise<string | null> {

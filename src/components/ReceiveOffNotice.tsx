@@ -10,7 +10,7 @@ import { SchemeBar } from "@/components/SchemeC";
 
 type 值 = { 关着: boolean; 我: string; 话?: string | null };
 const Ctx = createContext<值>({ 关着: false, 我: "" });
-/** 话：被管理员暂停（手动暂停 / 禁止 / 回收满）时的整句（1215A-06），给了就用它、不给去设置的链接；没给 = 本人自己关了接收（原话 + 链接） */
+/** 话：被管理员暂停（手动暂停 / 禁止 / 回收满）时的整句（1215A-06），给了就用它、不给去设置的链接；没给 = 「接收新线索」关着（本人或管理员关的，原话 + 链接） */
 export function ReceiveOffProvider({ 关着, 我, 话, children }: { 关着: boolean; 我: string; 话?: string | null; children: React.ReactNode }) {
   return <Ctx.Provider value={{ 关着, 我, 话 }}>{children}</Ctx.Provider>;
 }

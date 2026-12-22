@@ -73,29 +73,34 @@ export async function 记翻开(tx: Parameters<Parameters<typeof 查完再写>[0
   }
 }
 
-/** 本人存自己的两个开关（调用方保证 userId 就是登录人）。只动这一格，其余人的原样写回 */
+/** 接收表格子上的标记：这一格只被系统管理员批量改过、本人没动过（T-0427）。本人一存就去掉；没有标记的旧格子一律算本人动过。只给首次登录提示用 */
+export const 管理员改标记 = "管理员改";
+/** 事务里写一个人的开关：本人存（存本人接收）和系统管理员批量改（receive-batch.ts）共用，只动这一格、其余人原样写回；同一事务记翻开时刻、追加版本 */
+export async function 写一人接收(tx: Parameters<Parameters<typeof 查完再写>[0]>[0], userId: string, 新: Partial<本人接收设置>, 现在: Date, 管理员改 = false): Promise<本人接收设置> {
+  const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
+  let 表: Record<string, unknown> = {};
+  try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
+  const 前 = await (await import("./stop-clock-version")).取快照(tx, userId); // 写之前先取改前快照（226 复审：首次改设置不倒改历史）
+  const 旧 = 认一人(表[userId]);
+  const 合: 本人接收设置 = {
+    接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
+    周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
+  };
+  // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
+  // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
+  const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
+  const 标 = 管理员改 && (!(userId in 表) || 认表(表[userId])[管理员改标记] === true) ? { [管理员改标记]: true } : {}; // 本人动过的，管理员再改也仍算本人动过
+  const { 批次: _批次, [管理员改标记]: _标, ...余 } = 认表(表[userId]); // 默认翻开那批的标记：一存就没了（ent-receive-default-on）
+  表[userId] = { ...余, ...合, ...同步, ...标 };
+  const value = JSON.stringify(表);
+  await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
+  await 记翻开(tx, userId, 旧, 合, 现在);
+  await (await import("./stop-clock-version")).追加版本(tx, userId, 现在, 前); // 225：同一事务追加一份接收设置版本
+  return 合;
+}
+/** 本人存自己的两个开关（调用方保证 userId 就是登录人） */
 export async function 存本人接收(userId: string, 新: Partial<本人接收设置>, 现在: Date = 接收现在()): Promise<本人接收设置> {
-  const 出 = await 查完再写(async (tx) => {
-    const 行 = await tx.setting.findUnique({ where: { key: 本人接收key } });
-    let 表: Record<string, unknown> = {};
-    try { 表 = 认表(行 ? JSON.parse(行.value) : {}); } catch { /* 坏了当空 */ }
-    const 前 = await (await import("./stop-clock-version")).取快照(tx, userId); // 写之前先取改前快照（226 复审：首次改设置不倒改历史）
-    const 旧 = 认一人(表[userId]);
-    const 合: 本人接收设置 = {
-      接收: typeof 新.接收 === "boolean" ? 新.接收 : 旧.接收,
-      周末假日接收: typeof 新.周末假日接收 === "boolean" ? 新.周末假日接收 : 旧.周末假日接收,
-    };
-    // 一律显式存（12-12）：默认改成开以后，「和默认一样就删格」会把本人关掉的又还原成开；显式存的格也让「本人动过」可查
-    // 按人停表（T-0423）加的新字段（夜间接收等）原样留着；改了合并开关就同步写 周末接收 / 节假日接收（225 第 2 条：不然新字段还停在旧值，开关开着时读到的是旧的）
-    const 同步 = typeof 新.周末假日接收 === "boolean" ? { 周末接收: 合.周末假日接收, 节假日接收: 合.周末假日接收 } : {};
-    const { 批次: _批次, ...余 } = 认表(表[userId]); // 默认翻开那批的标记：本人一存就没了（ent-receive-default-on）
-    表[userId] = { ...余, ...合, ...同步 };
-    const value = JSON.stringify(表);
-    await tx.setting.upsert({ where: { key: 本人接收key }, update: { value }, create: { key: 本人接收key, value } });
-    await 记翻开(tx, userId, 旧, 合, 现在);
-    await (await import("./stop-clock-version")).追加版本(tx, userId, 现在, 前); // 225：同一事务追加一份接收设置版本
-    return 合;
-  });
+  const 出 = await 查完再写((tx) => 写一人接收(tx, userId, 新, 现在));
   invalidateSettingsCache();
   return 出;
 }
@@ -119,10 +124,11 @@ export async function 今天是休息日(现在: Date): Promise<boolean> {
   return !是工作日(北京日(现在));
 }
 
+/** 开关可能是本人关的、也可能是管理员批量关的（T-0427），话里只说「是关着的」，不说谁关的 */
 export const 不接收话 = (原因: 不接收原因, 名?: string | null) =>
-  `${名 ? `「${名}」` : "他"}${原因 === "关了" ? "自己关了接收新的线索 / 客户" : 原因 === "请假中" ? "今天在请假中" : 原因 === "这天设了不接收" ? "把今天设成了不接收" : "设置了周末、节假日不接收，今天是休息日"}，暂不能分给他`;
+  `${名 ? `「${名}」` : "他"}${原因 === "关了" ? "的「接收新线索」是关着的" : 原因 === "请假中" ? "今天在请假中" : 原因 === "这天设了不接收" ? "把今天设成了不接收" : "的「周末、节假日也接收」是关着的，今天是休息日"}，暂不能分给他`;
 export const 自领不接收话 = (原因: 不接收原因) =>
-  原因 === "关了" ? "你在「设置 → 个人资料 → 接收设置」里关了接收，需先打开才能自己去公海领取" : "你设置了周末、节假日不接收，今天是休息日，需先在「设置 → 个人资料 → 接收设置」里打开才能领取";
+  原因 === "关了" ? "你的「接收新线索」是关着的，可到「设置 → 个人资料 → 接收设置」打开，打开后才能自己去公海领取" : "你的「周末、节假日也接收」是关着的，今天是休息日，可到「设置 → 个人资料 → 接收设置」打开，打开后才能领取";
 
 /** 这个人此刻为什么不接收；null = 接收 */
 export async function 本人不接收原因(userId: string, 现在: Date = 接收现在(), 方式: 接收方式 = "被动"): Promise<不接收原因 | null> {
@@ -170,7 +176,7 @@ export async function 本人不接收名单(现在: Date = 接收现在()): Prom
 /**
  * 新成员「周末、节假日也接收」首次登录提示（E-1240 12-12）：新建成员时记一格「待提示」（Setting enterprise.receive_notice，{ [userId]: true }），
  * 只有记过的人才弹，老成员没有这一格不弹；不比较任何日期。弹出时（客户端一挂上）就消掉，所以关掉、刷新、换设备都不再弹。
- * 本人已在设置里存过接收设置（表里有这一格）= 自己动过，不弹；不能当负责人的身份（只读管理员、没业务角色）不弹，格留着（以后能接收了再弹一次）。
+ * 本人已在设置里存过接收设置（表里有这一格、且不是只被管理员批量改过）= 自己动过，不弹；只被批量改过的照弹，但接收或周末那一项被关着时先不弹（话对不上）、待提示留着，等管理员都打开了再弹；不能当负责人的身份（只读管理员、没业务角色）不弹，格留着（以后能接收了再弹一次）。
  */
 export const 接收提示key = "enterprise.receive_notice";
 export { 接收提示话 } from "./receive-notice-text";
@@ -193,8 +199,10 @@ export async function 记新成员待提示(userId: string): Promise<void> {
 /** 此刻要不要给这个人弹；调用方先确认他能接收线索（不能当负责人 = 不弹） */
 export async function 该弹接收提示(userId: string): Promise<boolean> {
   if (!(userId in (await 读提示表()))) return false;
-  if (userId in (await 读本人接收表())) return false; // 自己已在设置里动过（渲染里不写库，格留着无害）
-  return true;
+  const 格 = (await 读本人接收表())[userId];
+  if (格 === undefined) return true;
+  const 设 = 认一人(格);
+  return 认表(格)[管理员改标记] === true && 设.接收 && 设.周末假日接收; // 没标记 = 自己已在设置里动过（渲染里不写库，格留着无害）
 }
 export async function 消接收提示(userId: string): Promise<void> {
   await 改提示表((表) => { if (!(userId in 表)) return false; delete 表[userId]; return true; });
