@@ -5,6 +5,9 @@ import { 写能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 可标已开票键 } from "@/lib/enterprise/org";
+import { 读xlsx各表 } from "@/lib/import/xlsx";
+import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
+import { 改成, 编号头, 页名, type 数据页 } from "@/lib/project/recon-sheet";
 
 export type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 export const 开关们 = ["finance-mgmt", "multi-contract", "payment-fx", "invoice-by-amount", "finance-proof"];
@@ -54,4 +57,28 @@ export async function 造核对数据(): Promise<{ 管: 人; 销售: 人; 财务
   ] });
   await 拨(...开关们);
   return { 管, 销售, 财务 };
+}
+
+export type 填 = Partial<Record<数据页, Record<string, Record<string, string | number>>>>;
+/** 打开一份表，按「页 → 系统编号 → 列」改几格再存。列名写白底的头 = 填它旁边的「改成」；前面带 ! = 直接改那一列 */
+export function 填表(字节: Uint8Array, 改: 填 = {}, 再改: (表们: 工作表[]) => 工作表[] = (x) => x): Uint8Array {
+  const 表们 = 读xlsx各表(字节).map(({ 名, rows }): 工作表 => {
+    const [头, ...行] = rows;
+    const 页 = (Object.keys(页名) as (keyof typeof 页名)[]).find((k) => 页名[k] === 名)!;
+    const 要 = { ...(改[页 as 数据页] ?? {}) };
+    const 出 = 行.map((r) => {
+      const 格 = 头.map((_, i) => r[i] ?? "") as (string | number)[];
+      const 号 = String(格[头.indexOf(编号头)]);
+      for (const [列, v] of Object.entries(要[号] ?? {})) {
+        const j = 头.indexOf(列.startsWith("!") ? 列.slice(1) : 改成(列));
+        if (j < 0) throw new Error(`没有这一列：${列}`);
+        格[j] = v;
+      }
+      delete 要[号];
+      return 格;
+    });
+    if (Object.keys(要).length) throw new Error(`没有这一行：${Object.keys(要)}`);
+    return { 名, 表头: 头, 行: 出 };
+  });
+  return 写xlsx(再改(表们));
 }

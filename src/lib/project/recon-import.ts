@@ -1,11 +1,12 @@
 /**
- * 核对表导入 · 比对（T-0576；Even E-1425 / E-1436 / E-1492）。服务端专用，页面（T-0611）和脚本都调这里。**这一段只出计划，不写库。**
+ * 核对表导入 · 比对（T-0576；Even E-1425 / E-1436 / E-1492）。服务端专用，页面（T-0611）和脚本都调这里。**这里只出计划，不写库**；写和撤在 recon-batch.ts。
  *   - 谁能用：能导核对表、且能填结算（系统管理员 + 名单里的财务）；切换视图里拒。
  *   - 系统现值用导出同一个取数（取核对行们）；原 = 表里白底、新 = 改成格、现 = 系统现值：
  *       现 = 新 → 已经是这个数；现 = 原 → 要写；都不是 → 以系统为准，不写、列出。
  *     一格依赖的格（金额和它的币种、确认所依据的数）导出后被改过，这一格也算过期：财务核的不是系统现在这一组。
  *   - 有格式错的单整单不写，别的单照写；写函数不许改的那一格不写，列原因。
- *   - 「确认结算」和「已确认单补底价」会当场固定提成：首批一律暂缓，只列出。
+ *   - 「确认结算」和「已确认单补底价」会当场固定提成：不带 带确认 时一律暂缓，只列出；会固定几单照 固定实际提成 同一个判断（算固定）数。
+ *   - 外币结算没有赢单日汇率：知道哪天进的订单 = 写之前自动取；不知道 = 这一单不写，先在项目里补。
  */
 import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
@@ -15,7 +16,8 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 本人填过底价话 } from "./settle-words";
-import { 财务能写底价 } from "./commission-db";
+import { 财务能写底价, 算固定 } from "./commission-db";
+import { 赢单日 } from "./order-fx-db";
 import { 规整合同 } from "./contracts";
 import { 多合同开着 } from "./contracts-switch";
 import { 已成交条件 } from "./invoice-list";
@@ -52,6 +54,10 @@ export type 核对计划 = {
   提示: string[];
   /** 这次要写、但提成已固定不随它变的单 */
   提成已固定: string[];
+  /** 确认结算、已确认单补底价（要写的和暂缓的都算）那一刻会当场固定提成的单；不会固定的按原因数单数 */
+  会固定: string[]; 不固定: Record<string, number>;
+  /** 外币结算、项目里还没有这个币种的赢单日汇率：日 = 进订单那天（写之前按它自动取），空 = 不知道哪天，这一单不写 */
+  外币缺汇率: { 订单编号: string; 币种: string; 日: string | null }[];
   计数: Record<格结果, number> & { 单: number };
 };
 export type 比对结果 = 核对计划 | { ok: false; error: string };
@@ -65,6 +71,7 @@ export const 撤销再改话 = "结算已确认，要改先由系统管理员撤
 export const 去合同明细话 = "这一单录了合同，请在「合同明细」里改";
 export const 作废要原因话 = "作废要在备注里写原因";
 const 先填结算话 = "先填结算金额";
+export const 外币缺汇率话 = "外币结算没有汇率：先在项目里补赢单日汇率再导";
 
 /** 一格依据的别的格：它们在导出后被改过，这一格也不能写 */
 const 依据: Record<数据页, Record<string, readonly string[]>> = {
@@ -80,7 +87,7 @@ const 依据: Record<数据页, Record<string, readonly string[]>> = {
 
 const 单选 = {
   id: true, ownerId: true, currency: true, result: true, dealDemand: true, contractAmount: true, contractCurrency: true, depositAmount: true, depositCurrency: true, brokerFee: true, otherFee: true,
-  settleAmount: true, settleStatus: true, invoiced: true, invoiceAmountOverride: true,
+  settleAmount: true, settleCurrency: true, settleStatus: true, invoiced: true, invoicedAmount: true, invoiceAmountOverride: true,
 } as const;
 
 /** 能不能用：不能 = 回一句话 */
@@ -90,7 +97,27 @@ export async function 导入拒(me: 谁): Promise<string | null> {
   return (await 能导核对表(me)) && 能填结算(me, await 权限组织()) ? null : 不能导入话;
 }
 
-export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date = new Date()): Promise<比对结果> {
+export type 比对选项 = { /** 确认结算、已确认单补底价也写（会当场固定提成） */ 带确认?: boolean };
+/** 比对时先读下来的库里原样（写之前拿它核有没有人改过）：比 系统现值 先读，中间有人改 = 写的时候对不上、跳过，不会漏 */
+export type 原行们 = Awaited<ReturnType<typeof 读原行>>;
+const 按号 = <T extends { id: string }>(们: T[]) => new Map(们.map((x) => [x.id, x]));
+async function 读原行(ids: readonly string[]) {
+  return 看全部(async () => ({
+    项目: 按号(await 分段查(ids, (s) => prisma.project.findMany({ where: { AND: [已成交条件, { id: { in: s } }] }, select: 单选 }))),
+    提成: new Map((await 分段查(ids, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } } }))).map((c) => [c.projectId, c])),
+    回款: 按号(await 分段查(ids, (s) => prisma.entProjectPayment.findMany({ where: { projectId: { in: s } } }))),
+    发票: 按号(await 分段查(ids, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } } }))),
+    合同: 按号(await 分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } } }))),
+    汇率: new Set((await 分段查(ids, (s) => prisma.entProjectFx.findMany({ where: { projectId: { in: s }, rate: { not: null } }, select: { projectId: true, currency: true } }))).map((x) => `${x.projectId} ${x.currency}`)),
+  }));
+}
+
+export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date = new Date(), 选项: 比对选项 = {}): Promise<比对结果> {
+  const r = await 比对带原行(me, 表, 现在, 选项);
+  return r.ok ? r.计划 : r;
+}
+
+export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date = new Date(), 选项: 比对选项 = {}): Promise<{ ok: true; 计划: 核对计划; 原行: 原行们 } | { ok: false; error: string }> {
   const 挡 = await 导入拒(me);
   if (挡) return { ok: false, error: 挡 };
   const org = await 权限组织();
@@ -121,21 +148,17 @@ export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date =
 
   // 二、只取填了东西的那些单的现值（和导出同一份取数）
   const 要 = [...new Set(填行们.map((r) => r.订单编号))];
-  const 单们 = new Map((await 看全部(() => 分段查(要, (s) => prisma.project.findMany({ where: { AND: [已成交条件, { id: { in: s } }] }, select: 单选 })))).map((p) => [p.id, p]));
+  const 原行 = await 读原行(要);
+  const { 项目: 单们, 提成: 底价行, 回款: 款行, 发票: 票行 } = 原行;
   const ids = 要.filter((id) => 单们.has(id));
   const 现行: 核对行们 = await 取核对行们(me, org, ids, 现在);
   const 现表 = Object.fromEntries(数据页们.map((页) => [页, new Map(现行[页].map((r) => [String(r[编号头]), r]))])) as Record<数据页, Map<string, Record<string, 格值>>>;
-  const [底价行, 款行, 票行, 凭证数, 有合同行] = await 看全部(async () => [
-    new Map((await 分段查(ids, (s) => prisma.entCommission.findMany({ where: { projectId: { in: s } }, select: { projectId: true, basePrice: true, updatedById: true, fixedAt: true } }))).map((c) => [c.projectId, c])),
-    new Map((await 分段查(ids, (s) => prisma.entProjectPayment.findMany({ where: { projectId: { in: s } }, select: { id: true, confirmedAt: true } }))).map((c) => [c.id, c])),
-    new Map((await 分段查(ids, (s) => prisma.entProjectInvoice.findMany({ where: { projectId: { in: s } }, select: { id: true, projectId: true, voidedAt: true, orderCount: true, invoiceTotal: true } }))).map((c) => [c.id, c])),
-    new Map((await 分段查(填行们.filter((r) => r.页 === "回款").map((r) => r.行编号), (s) => prisma.attachment.groupBy({ by: ["paymentId"], where: { paymentId: { in: s }, returnedAt: null }, _count: { _all: true } }))).map((c) => [c.paymentId, c._count._all])),
-    new Set((await 分段查(ids, (s) => prisma.entProjectContract.findMany({ where: { projectId: { in: s } }, select: { projectId: true }, distinct: ["projectId"] }))).map((c) => c.projectId)),
-  ] as const);
+  const 凭证数 = new Map((await 分段查(填行们.filter((r) => r.页 === "回款").map((r) => r.行编号), (s) => prisma.attachment.groupBy({ by: ["paymentId"], where: { paymentId: { in: s }, returnedAt: null }, _count: { _all: true } }))).map((c) => [c.paymentId, c._count._all]));
+  const 有合同行 = new Set([...原行.合同.values()].map((c) => c.projectId));
   const 有票单 = new Set([...票行.values()].map((x) => x.projectId)); // 有过发票（含全作废）= 已开票金额跟发票走
 
   // 三、逐格判：格式 → 过期 → 要写
-  const 错单 = new Set<string>();
+  const 错单 = new Set<string>(), 外币缺汇率: 核对计划["外币缺汇率"] = [];
   const 行格 = new Map<填行, 计划格[]>();
   for (const r of 填行们) {
     const 现 = 现表[r.页].get(r.行编号);
@@ -184,13 +207,14 @@ export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date =
       if (已确认) for (const k of ["结算金额", "结算币种"]) 停(取(k), 撤销再改话);
       const 结 = 取("结算金额");
       if (结 && Number(结.新) <= 0) { 停(结, "结算金额要大于 0"); 停(取("结算币种"), "结算金额要大于 0"); }
+      if (结?.结果 === "要写" && 后("结算币种") === null) 停(结, "结算币种也要填");
       if (后("结算金额") === null) { 停(取("结算币种"), 先填结算话); 停(取("已开票金额"), 先填结算话); 停(取("结算确认状态"), 先填结算话); }
       const 底格 = 取(结算底价名);
       if (底格) {
         if (Number(底格.新) < 0) 停(底格, "底价要大于 0");
         else if (底?.fixedAt) 停(底格, 撤销再改话);
         else if (me.id !== p.ownerId && !(await 看全部(() => 财务能写底价(prisma, p.ownerId, 底, org)))) 停(底格, 本人填过底价话);
-        else if (已确认) 停(底格, 首批不补底价话, "暂缓");
+        else if (已确认 && !选项.带确认) 停(底格, 首批不补底价话, "暂缓");
       }
       if (凭证 && 有票单.has(p.id)) 停(取("已开票金额"), "这一单录了发票，已开票金额跟发票走，请在「发票明细」里改");
       if (取("已开票金额") && Number(取("已开票金额")!.新) <= 0) 停(取("已开票金额"), "已开票金额要大于 0");
@@ -201,7 +225,16 @@ export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date =
         if (Number(可开!.新) < 0) 停(可开, "可开票金额不能是负数");
         if (按金额 ? Number(现.已开票金额 ?? 0) > 0 || 取("已开票金额") : p.invoiced) 停(可开, "这一单已经开过票，可开票金额不能再改");
       }
-      停(取("结算确认状态"), 首批不确认话, "暂缓");
+      // 这一行的结算、底价有一格写不成：确认的就不是财务核的那一组，不确认
+      if (出.some((g) => [...结算格们, 结算底价名].includes(g.字段) && (g.结果 === "不写" || g.结果 === "以系统为准"))) 停(取("结算确认状态"), 结算没写成不确认话);
+      const 结币 = 后("结算币种") as string | null;
+      const 写结算 = !已确认 && 后("结算金额") !== null && [...结算格们, 结算底价名, "已开票金额"].some((k) => 取(k));
+      if (汇率开 && 结币 && 结币 !== "CNY" && (写结算 || 取("结算确认状态")) && !原行.汇率.has(`${p.id} ${结币}`)) {
+        const 日 = 写结算 ? await 看全部(() => 赢单日(prisma, p.id)) : null;
+        外币缺汇率.push({ 订单编号: p.id, 币种: 结币, 日 });
+        if (!写结算) 停(取("结算确认状态"), 外币缺汇率话);
+      }
+      if (!选项.带确认) 停(取("结算确认状态"), 首批不确认话, "暂缓");
     } else if (r.页 === "回款") {
       if (款行.get(r.行编号)?.confirmedAt) { 全停(已确认锁住话); continue; }
       if (!汇率开) 停(取("汇率"), "「回款汇率」没打开，汇率不写");
@@ -243,20 +276,45 @@ export async function 比对核对表(me: 谁, 表: 读到的表, 现在: Date =
     return !!(取("合同金额") || 取("合同币种") || 取("居间费")) || 格们.some((g) => g.页 === "合同" && g.订单编号 === r.订单编号 && g.结果 === "要写");
   }
 
-  // 五、有格式错的单整单不写
-  for (const g of 格们) if (错单.has(g.订单编号) && (g.结果 === "要写" || g.结果 === "暂缓")) { g.结果 = "不写"; g.因 = 整单不写话; }
+  // 五、有格式错的单、外币结算取不到汇率的单整单不写
+  整单停(格们, new Set(外币缺汇率.filter((x) => x.日 === null && 格们.some((g) => g.订单编号 === x.订单编号 && g.页 === "主表" && [...结算格们, 结算底价名, "已开票金额"].includes(g.字段) && g.结果 === "要写")).map((x) => x.订单编号)), 外币缺汇率话);
+  整单停(格们, 错单, 整单不写话);
+
+  // 六、确认和补底价那一刻会不会固定提成：和真的写的时候同一个判断，按写完之后的数算
+  const 会固定: string[] = [], 不固定: Record<string, number> = {};
+  for (const [r, 出] of 行格) {
+    if (r.页 !== "主表") continue;
+    const 有 = (头: string) => 出.find((g) => g.字段 === 头 && (g.结果 === "要写" || g.结果 === "暂缓"));
+    const p = 单们.get(r.订单编号)!, 底 = 底价行.get(p.id), 底格 = 有(结算底价名);
+    if (!有("结算确认状态") && !(底格 && p.settleStatus === 已确认字)) continue;
+    const 币 = (有("结算币种")?.新 as string | undefined) ?? p.settleCurrency ?? p.currency;
+    const f = await 看全部(() => 算固定(prisma, p.id, 现在, {
+      settleAmount: (有("结算金额")?.新 as number | undefined) ?? p.settleAmount, settleCurrency: 币,
+      basePrice: (底格?.新 as number | undefined) ?? 底?.basePrice ?? null, basePriceCurrency: 底格 ? 币 : 底?.basePriceCurrency ?? null,
+    }));
+    if ("数据" in f) 会固定.push(p.id); else 不固定[f.因] = (不固定[f.因] ?? 0) + 1;
+  }
 
   const 写格 = 格们.filter((g) => g.结果 === "要写");
   for (const k of Object.keys(作废原因)) if (!写格.some((g) => g.字段 === "状态" && `${g.页}:${g.行编号}` === k)) delete 作废原因[k];
   const 用掉 = new Set(写格.filter((g) => g.字段 === "状态").map((g) => `${g.页}:${g.行号}`));
   const 计数 = { 要写: 0, 已是: 0, 以系统为准: 0, 不写: 0, 暂缓: 0, 单: new Set(写格.map((g) => g.订单编号)).size };
   for (const g of 格们) 计数[g.结果]++;
-  return {
-    ok: true, 版本: 表.版本, 格们, 整行不写, 作废原因, 提示, 计数,
+  const 计划: 核对计划 = {
+    ok: true, 版本: 表.版本, 格们, 整行不写, 作废原因, 提示, 计数, 会固定, 不固定, 外币缺汇率,
     备注们: 备注们.filter((b) => !用掉.has(`${b.页}:${b.行号}`)),
     提成已固定: [...new Set(写格.map((g) => g.订单编号))].filter((id) => 底价行.get(id)?.fixedAt),
-    指纹: createHash("sha256").update(JSON.stringify([写格.map((g) => [g.页, g.行编号, g.字段, g.现, g.新].join("\u0000")).sort(), Object.entries(作废原因).sort()])).digest("hex").slice(0, 16),
+    指纹: createHash("sha256").update(JSON.stringify([写格.map(格键).sort(), Object.entries(作废原因).sort()])).digest("hex").slice(0, 16),
   };
+  return { ok: true, 计划, 原行 };
+}
+
+/** 一格「从多少改成多少」：指纹用它；页面把给财务看过的那些带回来，写的时候只写看过的 */
+export const 格键 = (g: 计划格): string => [g.页, g.行编号, g.字段, g.现, g.新].join("\u0000");
+const 结算格们: readonly string[] = ["结算金额", "结算币种"];
+export const 结算没写成不确认话 = "同一行的结算金额、币种或底价没写成，先不确认";
+function 整单停(格们: 计划格[], 单: ReadonlySet<string>, 因: string): void {
+  for (const g of 格们) if (单.has(g.订单编号) && (g.结果 === "要写" || g.结果 === "暂缓")) { g.结果 = "不写"; g.因 = 因; }
 }
 
 /** 能落盘、能打在屏幕上的样子：只有编号、字段名、数目和原因，没有金额、名字、备注的字 */
@@ -271,6 +329,10 @@ export function 计划摘要(计: 核对计划): string[] {
     ...计.格们.filter((g) => g.结果 !== "已是").map((g) => `${g.结果}｜${位(g)}｜${号(g.行编号)}｜${改成(g.字段)}${g.因 ? `｜${g.因}` : ""}`),
     ...计.整行不写.map((x) => `整行不写｜${位(x)}｜${号(x.行编号)}｜${x.因}`),
     ...计.备注们.map((b) => `有备注｜${位(b)}｜${号(b.订单编号)}`),
+    ...(计.会固定.length ? [`${计.格们.some((g) => g.结果 === "暂缓") ? "暂缓的确认、补底价放开后" : "写入后"}会当场固定提成 ${计.会固定.length} 单`] : []),
+    ...计.会固定.map((id) => `会固定提成｜${id}`),
+    ...Object.entries(计.不固定).map(([因, n]) => `确认或补底价后不固定提成 ${n} 单｜${因}`),
+    ...计.外币缺汇率.map((x) => `外币结算缺汇率｜${x.订单编号}｜${x.币种}｜${x.日 ? "写之前按进订单那天自动取，取不到这一单不写" : "先在项目里补汇率"}`),
     ...计.提成已固定.map((id) => `提成已固定，不随这次改动变｜${id}`),
   ];
 }

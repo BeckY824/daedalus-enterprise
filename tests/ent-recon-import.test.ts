@@ -1,5 +1,5 @@
 /**
- * 核对表导入 · 读表和比对（T-0576 第一段，lib/project/recon-read.ts + recon-import.ts；只预演、不写库），以及导出版本 2 的两列状态和下拉。
+ * 核对表导入 · 读表和比对（T-0576，lib/project/recon-read.ts + recon-import.ts；只预演、不写库；写和撤在 ent-recon-write.test.ts），以及导出版本 2 的两列状态和下拉。
  * tests/fixtures/recon/v1.xlsx 是用改前的代码（46d09e4185）按 helpers/recon-seed.ts 导出的旧版表，plain.xlsx 是改前写出来的两张普通表：不能用现在的代码重做。
  * 数据都是编的。
  */
@@ -19,14 +19,13 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
-import { 读xlsx各表 } from "@/lib/import/xlsx";
 import { 导出核对表 } from "@/lib/project/recon-export";
-import { 改成, 编号头, 备注头, 页名, type 数据页 } from "@/lib/project/recon-sheet";
+import { 编号头, 备注头, 页名 } from "@/lib/project/recon-sheet";
 import {
   比对核对表, 计划摘要, 读核对表, 白底改过话, 整单不写话, 首批不确认话, 首批不补底价话, 撤销再改话, 去合同明细话, 作废要原因话, 不能导入话,
   type 核对计划,
 } from "@/lib/project/recon-import";
-import { 造核对数据, 造人, 拨, 开关们, 北京, type 人 } from "./helpers/recon-seed";
+import { 造核对数据, 造人, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
 
 const 样 = (名: string) => new Uint8Array(readFileSync(path.join(__dirname, "fixtures/recon", 名)));
 const 原开票财务 = [...开票列表财务];
@@ -44,29 +43,6 @@ beforeEach(async () => {
 });
 afterEach(async () => { await 拨(); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); vi.useRealTimers(); });
 
-type 填 = Partial<Record<数据页, Record<string, Record<string, string | number>>>>;
-/** 打开一份表，按「页 → 系统编号 → 列」改几格再存。列名写白底的头 = 填它旁边的「改成」；前面带 ! = 直接改那一列 */
-function 填表(字节: Uint8Array, 改: 填 = {}, 再改: (表们: 工作表[]) => 工作表[] = (x) => x): Uint8Array {
-  const 表们 = 读xlsx各表(字节).map(({ 名, rows }): 工作表 => {
-    const [头, ...行] = rows;
-    const 页 = (Object.keys(页名) as (keyof typeof 页名)[]).find((k) => 页名[k] === 名)!;
-    const 要 = { ...(改[页 as 数据页] ?? {}) };
-    const 出 = 行.map((r) => {
-      const 格 = 头.map((_, i) => r[i] ?? "") as (string | number)[];
-      const 号 = String(格[头.indexOf(编号头)]);
-      for (const [列, v] of Object.entries(要[号] ?? {})) {
-        const j = 头.indexOf(列.startsWith("!") ? 列.slice(1) : 改成(列));
-        if (j < 0) throw new Error(`没有这一列：${列}`);
-        格[j] = v;
-      }
-      delete 要[号];
-      return 格;
-    });
-    if (Object.keys(要).length) throw new Error(`没有这一行：${Object.keys(要)}`);
-    return { 名, 表头: 头, 行: 出 };
-  });
-  return 写xlsx(再改(表们));
-}
 const 导出 = async (u = 管) => { const r = await 以谁的身份(u.id, () => 导出核对表(u, 北京(30, 9))); if (!r.ok) throw new Error(r.error); return r; };
 const 新版 = async (u = 管) => 写xlsx((await 导出(u)).表们);
 const 比 = async (字节: Uint8Array, u: 人 = 财务) => { const 表 = 读核对表(字节); return 表.ok ? 以谁的身份(u.id, () => 比对核对表(u, 表, 北京(30, 9))) : 表; };
@@ -304,7 +280,7 @@ describe("谁能用、摘要不带名字和金额、脚本", () => {
     for (const w of ["编造", "张三", "李四", "25.75", "8765", "测试"]) expect(字, w).not.toContain(w);
   });
 
-  it("脚本：预演退出码 0、不写库；--write / --undo 不跑；明细不能放进代码目录", async () => {
+  it("脚本：预演退出码 0、不写库；--write / --undo 缺参数不跑；明细不能放进代码目录", async () => {
     const 夹 = mkdtempSync(path.join(tmpdir(), "recon-t0576-"));
     const 文 = path.join(夹, "a.xlsx"), 明细 = path.join(夹, "d.json"), 根 = path.resolve(__dirname, "..");
     writeFileSync(文, 填表(await 新版(), { 主表: { "o-bing": { 居间费: 25.75 } } }));

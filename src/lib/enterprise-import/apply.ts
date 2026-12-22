@@ -78,7 +78,7 @@ import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
-import { 导入业务拒绝 } from "./refuse";
+import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
@@ -1308,7 +1308,7 @@ export async function 定这批业务线(批次Id: string, 业务线: string): P
 export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<写入结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new 导入业务拒绝("找不到这一批");
+  if (!批 || 批.kind === "recon") throw new 导入业务拒绝(批 ? 核对表批次话 : "找不到这一批");
   if (批.status === "preview" && 批.kind !== "sync") {
     const 先看 = 解<映射 | null>(批.mapping, null);
     if (先看?.项目 && !是项目线(先看.业务线)) throw new 导入业务拒绝("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");

@@ -25,7 +25,7 @@ export const 取数总上限毫秒 = 9000;
 export type 回款汇率列 = { fxRate: number | null; fxRateDay: string | null; fxSource: string | null; fxManual: boolean; fxManualReason: string | null };
 export type 取数结果 = { ok: true; 列: 回款汇率列 } | { ok: false; reason: string };
 
-const 空列: 回款汇率列 = { fxRate: null, fxRateDay: null, fxSource: null, fxManual: false, fxManualReason: null };
+export const 空列: 回款汇率列 = { fxRate: null, fxRateDay: null, fxSource: null, fxManual: false, fxManualReason: null };
 
 /** 取某币种某天（北京日 YYYY-MM-DD）的汇率。deps 给测试注入；不传 = 真时钟 + 真网 + 库缓存 */
 export async function 取回款汇率(currency: string, day: string, deps?: Partial<FxDeps>): Promise<取数结果> {

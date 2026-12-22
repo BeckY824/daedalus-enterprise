@@ -23,6 +23,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "./prisma";
+import { 全进程上下文 } from "./process-als";
 
 /**
  * 事务自己跑过了限时、被 Prisma 收掉（P2028）：
@@ -72,13 +73,29 @@ export class 事务超时错误 extends 库忙错误 {
   }
 }
 
+/**
+ * 给别的写函数那一笔事务加一对钩（核对表导入 T-0576）：前 = 写之前在同一事务里核一遍，回一句话就不写、当写函数拒了；后 = 写函数返回之后、提交之前记账，抛错整笔回滚。
+ * 写和记账因此同时成、同时不成：断在哪里都不会「写了没记」或「记了没写」。没包 带钩写 的调用一字不变
+ */
+export type 事务钩 = { 前: (tx: Prisma.TransactionClient) => Promise<string | null>; 后: (tx: Prisma.TransactionClient, 结果: unknown) => Promise<void> };
+const 钩这段 = 全进程上下文<事务钩>("查完再写的钩");
+export const 带钩写 = <T>(钩: 事务钩, fn: () => Promise<T>): Promise<T> => 钩这段.run(钩, async () => await fn());
+
 /** 选项.timeout：一笔要转很多位客户的（确认交接、离职交接一键全部）放宽到 30 秒，同它们原来的事务 */
 export async function 查完再写<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, 选项: { timeout?: number } = {}): Promise<T> {
   const 限时 = 选项.timeout ?? 15_000;
+  const 钩 = 钩这段.getStore();
+  const 跑 = !钩 ? fn : async (tx: Prisma.TransactionClient): Promise<T> => {
+    const 挡 = await 钩.前(tx);
+    if (挡 !== null) return { ok: false, error: 挡 } as T;
+    const r = await fn(tx);
+    await 钩.后(tx, r);
+    return r;
+  };
   for (let 第几轮 = 1; ; 第几轮++) {
     try {
       // 排队等前一个事务的时间放宽：默认 2 秒，前面恰好有一段同步回放时会误报失败
-      return await prisma.$transaction(fn, { maxWait: 10_000, timeout: 限时 });
+      return await prisma.$transaction(跑, { maxWait: 10_000, timeout: 限时 });
     } catch (e) {
       // 自己跑超时：不重来（见文件头），第一次就停
       if (事务跑超时(e)) {
