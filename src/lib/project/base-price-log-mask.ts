@@ -21,7 +21,8 @@ type 日志 = { entity: string; entityId: string | null; summary: string; detail
 const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|提成键";
 const 比例词 = "结算金额比例|结算金额提成比例|fixedRateAmount";
 const 带底价 = new RegExp(`${底价词}|${比例词}`);
-const 数 = /[-−]?\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?\s*[%％万亿]?/gi;
+// 全角数字也算：按算式填底价时明细照存原文，「=７５０００×1」换不掉就漏了
+const 数 = /[-−－]?[\d０-９](?:[,，]?[\d０-９])*(?:[.．][\d０-９]+)?(?:e[+-]?\d+)?\s*[%％万亿]?/gi;
 const 换数 = (s: string) => s.replace(数, 已隐藏);
 const 词of = (遮: 遮) => [...(遮.底价 ? [底价词] : []), ...(遮.结算比例 ? [比例词] : [])].join("|");
 

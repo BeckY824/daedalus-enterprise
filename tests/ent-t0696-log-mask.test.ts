@@ -249,3 +249,15 @@ describe("三、AI 问底价", () => {
     expect(() => 认字段("项目", "底价")).toThrow("没有「底价」这个字段");
   });
 });
+
+describe("四、全角数字也遮", () => {
+  it("按算式填底价：算式原文带全角数字，销售管理看到的明细里一个数字都不剩；系统管理员照看", async () => {
+    await 隐(true);
+    await 记({ entity: "EntCommission", entityId: 项目id, summary: "全角那条的结算底价：空 → ７５０００", detail: { 项目底价: { 前: null, 后: 75000 }, 算式: "=７５,０００．５×１" } });
+    const 那条 = async (u: 人) => (await 看日志(u)).find((r) => r.summary.startsWith("全角那条"))!;
+    const r = await 那条(销管);
+    expect(`${r.summary}${r.detail}`).not.toMatch(/[\d０-９]/);
+    expect(r.summary).toContain("已隐藏");
+    expect((await 那条(管)).detail).toContain("７５,０００．５");
+  });
+});
