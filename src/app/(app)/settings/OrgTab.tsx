@@ -4,6 +4,7 @@ import type { 粘贴开关键 } from "@/lib/enterprise/paste-switches";
 import type { 起算时刻们 } from "@/lib/enterprise/since-readonly";
 import { type 组织部门 } from "@/lib/enterprise/org-tree";
 import { type 规则名 } from "@/lib/enterprise/rules-table";
+import type { 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { type 字段配置 } from "@/lib/enterprise/field-perm-table";
 import { type 改权限配置 } from "@/lib/enterprise/edit-perm-table";
 import { type 分配情况, type 回收上限块, type 回收暂停成员 } from "../leads/assign-actions";
@@ -54,6 +55,8 @@ export type 组织架构 = {
   回收暂停们?: 回收暂停成员[] | null;
   /** 规则「线索分配和配额」里的「不设配额（人人参与、不限额）」开着没（10-30）；规则关着 = null */
   线索不设配额?: boolean | null;
+  /** 免打扰现在的起止（T-0469）；不给 = 不摆这一行 */
+  免打扰时段?: 免打扰时段;
   /** 豁免（T-0737）：授权含不含、每人每月几次 */
   豁免?: { 可用: boolean; 次数: number };
   /** 四个单键开关现在开着没（市场判定、扫库检测、重复咨询沉睡分配、待认领提醒；原「开关总览」里的入口）；不是企业版 / 读不到 = 不摆 */

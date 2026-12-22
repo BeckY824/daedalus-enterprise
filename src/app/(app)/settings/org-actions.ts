@@ -375,7 +375,7 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
         console.error("[周末白天计时] 打开时没记起点，开关保持关着", e);
         return { ok: false, error: "「周末白天计时」没有打开：记录打开时刻失败，开关仍是关着的，请稍后再试" };
       }
-    } else await setSetting(r.key, on);
+    } else await (名 === "免打扰" ? (await import("@/lib/enterprise/quiet-history")).拨免打扰开关(on) : setSetting(r.key, on));
     const 重算了 = 重新起算 ? await 超时转重新起算() : 0;
     await recordAudit({
       user: who.me, action: "update", entity: "Setting", entityId: r.key,

@@ -45,7 +45,7 @@ beforeAll(async () => {
     const 一键={能建:async()=>window.__可选?.原因?{能:false,原因:window.__可选.原因}:{能:!!window.__可选?.一键},建:async()=>({ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'潜客培育',提示:'请在 今天 10:30 前记录一条有效沟通'})};
     const root=createRoot(document.getElementById('root'));
     window.__render=(补={})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-      <QuickNurtureProvider value={一键}><div className="cli-col"><ProposalCard proposal={{id:'p1',kind:'add_followup',customerId:'c1',customerName:'某某超长贸易进出口有限公司'.repeat(4),reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:'2026-11-17T09:00:00.000Z',...补}}/></div></QuickNurtureProvider>
+      <QuickNurtureProvider value={一键}><div className="cli-col"><ProposalCard proposal={{id:'p1',kind:'add_followup',customerId:'c1',customerName:'某某超长贸易进出口有限公司'.repeat(4),reason:'x',type:'PHONE',title:'',content:'电话聊了报价',occurredAt:'2023-11-15T02:00:00.000Z',...补}}/></div></QuickNurtureProvider>
     </BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();

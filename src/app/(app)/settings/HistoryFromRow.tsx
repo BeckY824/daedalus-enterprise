@@ -1,5 +1,6 @@
 "use client";
 
+import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Space } from "antd";
@@ -20,6 +21,7 @@ export type 历史起算 = {
 
 /** 起算时刻的统一说法（显示、确认框、说明共用）：起算日当天 08:30 起计时，遇周末、法定节假日顺延 */
 const 起算说 = "当天 08:30 起计时，遇周末、节假日顺延到下一个工作日 08:30";
+const 三步说 = "09:00 提醒、09:30 再提醒、10:00 转走";
 
 const 明天 = (今天: string) => new Date(new Date(`${今天}T00:00:00Z`).getTime() + 86_400_000).toISOString().slice(0, 10);
 
@@ -28,8 +30,9 @@ const 明天 = (今天: string) => new Date(new Date(`${今天}T00:00:00Z`).getT
  * 系统管理员填一个北京日期就能开，空 = 不启用；其他能看设置的人只读。保存前弹确认，写明从哪天几点起算、按当前数据约多少条进计时。
  * 电脑设置页、手机网页设置页是同一个设置页组件（飞书里打开的也是它）
  */
-export default function HistoryFromRow({ 值, 能改, 规则开着 = true }: { 值: 历史起算; 能改: boolean; 规则开着?: boolean }) {
+export default function HistoryFromRow({ 值, 能改, 规则开着 = true, 免打扰时段 }: { 值: 历史起算; 能改: boolean; 规则开着?: boolean; /** 钟点照现在设的写；不给 = 默认 */ 免打扰时段?: 免打扰时段 }) {
   const router = useRouter();
+  const 写 = (文: string) => 按时段写(文, 免打扰时段);
   const [问后果, 后果框] = useConsequence();
   const [草稿, set草稿] = useState<{ 基于: string | null; 日: string } | null>(null);
   const [忙, set忙] = useState(false);
@@ -52,9 +55,9 @@ export default function HistoryFromRow({ 值, 能改, 规则开着 = true }: { �
       const 成了 = await 问后果(新 ? {
         题: `把历史数据起算日期设成 ${新}？`,
         后果: [
-          { 标: "全员", 级: "警", 话: `${新} 起算（${起算说}），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 再提醒、10:00 转走` },
+          { 标: "全员", 级: "警", 话: `${新} 起算（${写(起算说)}），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，${写(三步说)}` },
           { 标: "预估", 话: 数 != null ? `按现在的数据，约 ${数} 条线索会进计时` : "线索较多，条数这会儿算不出来；起算当天会按上面的规则开始计时" },
-          ...(值.已到 ? [{ 标: "已过起算日", 话: "改成新日期后，正在计时的历史线索先停下，到新日期 08:30 重新计时" }] : []),
+          ...(值.已到 ? [{ 标: "已过起算日", 话: 写("改成新日期后，正在计时的历史线索先停下，到新日期 08:30 重新计时") }] : []),
           { 标: "能改回", 话: "起算日之前随时可以改日期，或清空成不启用" },
         ],
         是: "确认保存",
@@ -103,7 +106,7 @@ export default function HistoryFromRow({ 值, 能改, 规则开着 = true }: { �
       <p className="muted org-hist-note">
         {能改 ? "只能选今天以后的日期，留空 = 不启用。" : ""}
         {规则开着 ? "" : "规则关着：到日期也不计时；之后打开规则，历史线索从打开那一刻起计时。"}
-        到起算日（{起算说}），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，09:00 提醒、09:30 再提醒、10:00 转走。
+        到起算日（{写(起算说)}），负责人在该客户上一条有效沟通都没记过的历史线索开始计时，{写(三步说)}。
       </p>
       <span className="muted org-hist-line org-hist-since" title={值.生效于 ?? "—"} data-testid="org-history-since">
         自动转的生效时刻（北京时间）：{值.生效于 ?? "—"}

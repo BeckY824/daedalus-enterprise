@@ -7,6 +7,7 @@
  */
 import { prisma } from "@/lib/prisma";
 import { 北京日, 下一天, 读免打扰 } from "./cn-workday";
+import { 时段话 } from "./quiet-hours";
 import { 读停表上下文, 真日历, 停表开着 } from "./stop-clock-settings";
 import { 这天接收, type 日类型, type 停表设置 } from "./stop-clock-engine";
 import { 接收日历开着 } from "./receive-tier";
@@ -18,11 +19,10 @@ export type 月历 = {
   设置: 停表设置; 夜里: string | null; 今天: string;
 };
 
-const 小时话 = (h: number) => `${String(Math.floor(h)).padStart(2, "0")}:${h % 1 ? "30" : "00"}`;
 /** 免打扰的起止写成「22:00–08:30」；免打扰关着 = null */
 export function 夜里话(): string | null {
   const m = 读免打扰();
-  return m.开着 ? `${小时话(m.起)}–${小时话(m.止)}` : null;
+  return m.开着 ? 时段话(m) : null;
 }
 const 月格式 = /^\d{4}-(0[1-9]|1[0-2])$/;
 const 周of = (日: string) => new Date(Date.UTC(+日.slice(0, 4), +日.slice(5, 7) - 1, +日.slice(8, 10))).getUTCDay();

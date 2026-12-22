@@ -37,6 +37,8 @@ export type 日历 = {
   夜里: { 起: number; 止: number } | null;
   /** 非工作日（周末、节假日）的夜里：一律按设定的起止切，不看免打扰开没开（E-1244）；没给 = 同 夜里 */
   非工作日夜里?: { 起: number; 止: number } | null;
+  /** 这条线索计时以来换下来的几份夜里时段（T-0469，quiet-hours.ts 在途算），和上面的一起切掉；没有 = 不给 */
+  旧夜里?: { 工作日: readonly { 起: number; 止: number }[]; 非工作日: readonly { 起: number; 止: number }[] };
   下一天(日: string): string;
 };
 
@@ -69,7 +71,15 @@ function 一天的段(日: string, c: 停表上下文): Array<[number, number, b
   const 零 = 日零点(日);
   const 整天 = 这天接收(日, c);
   const n = c.日历.日类型(日) === "工作日" ? c.日历.夜里 : (c.日历.非工作日夜里 !== undefined ? c.日历.非工作日夜里 : c.日历.夜里);
-  if (!n || c.设置.夜间 || c.夜里照常 || !整天) return [[零, 零 + 天, 整天]];
+  const 旧 = c.日历.旧夜里?.[c.日历.日类型(日) === "工作日" ? "工作日" : "非工作日"] ?? [];
+  if ((!n && !旧.length) || c.设置.夜间 || c.夜里照常 || !整天) return [[零, 零 + 天, 整天]];
+  if (!n || 旧.length) {
+    // 几份夜里一起切：按所有起止切成小段，落在哪一份的夜里都不接收
+    const 夜们 = n ? [n, ...旧] : 旧;
+    const 夜里 = (h: number) => 夜们.some((m) => (m.起 > m.止 ? h >= m.起 || h < m.止 : h >= m.起 && h < m.止));
+    const 点 = [...new Set([0, 24, ...夜们.flatMap((m) => [m.起, m.止])])].sort((x, y) => x - y);
+    return 点.slice(1).map((h, i) => [零 + 点[i]! * 时, 零 + h * 时, !夜里(点[i]!)]);
+  }
   // 夜里不接收：把夜里时段切出去（起 > 止 跨零点，起 < 止 同天内）
   const a = 零 + n.起 * 时;
   const b = 零 + n.止 * 时;

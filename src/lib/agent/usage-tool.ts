@@ -22,6 +22,8 @@ import { 规整组织规则 } from "@/lib/project/org-rules";
 import type { 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则开关 } from "@/lib/enterprise/rule-switch-map";
 import { 造用法回答 } from "./usage-guide";
+import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
+import { getSetting } from "@/lib/settings";
 import type { Tool } from "./tools";
 
 /**
@@ -80,6 +82,7 @@ export const explain_system_usage: Tool = {
       能看开关,
       开关值,
       场景包可用: 新功能开着(能力表.场景包),
+      免打扰时段: 规整免打扰(await getSetting<unknown>(免打扰key)),
     });
     return { summary: "系统用法", data: { 回答: r.文, 说明: 用法工具说明 } };
   },

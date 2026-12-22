@@ -20,7 +20,7 @@ import { notify } from "./notify";
 import { 读组织 } from "./org";
 import { 系统管理员们 } from "./tri-state-people";
 import { 重算裁定人们 } from "./objection";
-import { 是工作日, 北京日, 下一天 } from "./cn-workday";
+import { 是工作日, 北京日, 下一天, 刷新公司自定日 } from "./cn-workday";
 import { 异议待裁定, 异议待手工退回, 对象叫, 异议叫, 合并异议类 } from "./objection-core";
 
 /** 待裁定每满几个工作日提醒一次 */
@@ -69,7 +69,9 @@ async function 在职系统管理员们(): Promise<string[]> {
 
 /** 一：待裁定满 5 个工作日 */
 export async function 钟上待裁提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !北京过了早间时刻(现在)) return 0;
+  if (!企业版()) return 0;
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
+  if (!北京过了早间时刻(现在)) return 0;
   const 今天 = 北京日(现在);
   if ((await getSetting<string>(待裁提醒水位键)) === 今天) return 0;
   const 行们 = await prisma.entTransferObjection.findMany({ where: { status: 异议待裁定 }, orderBy: [{ submittedAt: "asc" }, { id: "asc" }], take: 500 });
@@ -100,7 +102,9 @@ export async function 钟上待裁提醒(现在: Date = new Date()): Promise<num
 
 /** 二：待手工退回到点没处理，合成一条发给全部在职系统管理员 */
 export async function 钟上手工退回提醒(现在: Date = new Date()): Promise<number> {
-  if (!企业版() || !北京过了早间时刻(现在)) return 0;
+  if (!企业版()) return 0;
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
+  if (!北京过了早间时刻(现在)) return 0;
   const 今天 = 北京日(现在);
   const 水位 = (await getSetting<string>(手工退回提醒水位键)) || null;
   if (水位 === 今天) return 0;
