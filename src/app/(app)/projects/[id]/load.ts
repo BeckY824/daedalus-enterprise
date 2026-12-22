@@ -450,7 +450,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     // name 空，界面写「随客户来源」，不写待填（免得误导去补填、改掉渠道归属），渠道名 / id 都不给
     项目来源: !项目来源有值(p.channelId, p.customer.channelId) ? null
       : p.channel ? { name: p.channel.name, 跟客户: false }
-      : { name: 看得到客户.has(p.customerId) ? p.customer.channel?.name ?? "" : "", 跟客户: true },
+      : { name: 看得到客户.has(p.customerId) && !别线客户 ? p.customer.channel?.name ?? "" : "", 跟客户: true },
     channelId: p.channelId,
     // 数据来源（迁移 151）：历史沟通分析回填的项目写「历史分析」；系统里正常建的不给（界面不摆那一行）
     // 仅记录用（X-147）推进出潜客培育后照常统计：标签照留、后面说一句

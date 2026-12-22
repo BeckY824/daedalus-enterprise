@@ -14,6 +14,9 @@ import type { 谁 } from "./permissions";
 import { 分段查 } from "../sql-chunk";
 import { 看全部, 组员的客户 } from "../team-scope";
 
+/** 别线公海客户上的事项 / 沟通正文，行要留着（条数对得上）时正文位置写这句 */
+export const 别线内容不显示 = "别业务线的公海客户，内容不显示";
+
 /** @param 公海内 候选里已知在公海的 id（给了就不再查一遍是否在公海） */
 export async function 别线公海客户们(me: 谁, 候选ids: readonly string[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
   const 出 = new Set<string>();
@@ -64,4 +67,10 @@ export async function 非别线公海客户条件(me: 谁 | string): Promise<Pri
       组员的客户(人.id) as Prisma.CustomerWhereInput,
     ],
   };
+}
+
+/** 计划 / 待办的收窄：同事在别线公海客户上的不给，自己名下的照给；null = 不加（计划页、AI 盯盘 team 共用） */
+export async function 非别线事项条件(me: 谁 | string): Promise<{ OR: [{ ownerId: string }, { customer: { is: Prisma.CustomerWhereInput } }] } | null> {
+  const 非别 = await 非别线公海客户条件(me);
+  return 非别 ? { OR: [{ ownerId: typeof me === "string" ? me : me.id }, { customer: { is: 非别 } }] } : null;
 }

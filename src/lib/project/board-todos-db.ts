@@ -6,6 +6,7 @@ import { 回访计划去项目 } from "./after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
+import { 别线公海客户们, 别线公海只给名, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 项目链接们 } from "./customer-detail-direct";
 import { dayjs } from "@/lib/utils";
 import type { 组 } from "@/lib/plans-groups";
@@ -127,16 +128,21 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
     return { projectName: null, projectLevel: null, 去: 进得去.has(customerId) ? `/customers/${encodeURIComponent(customerId)}` : null };
   };
 
+  // 开关「公海按业务线」开着：别人在别线公海客户上的事项只给客户名（P-公海-21），正文、项目名遮掉，行和条数不变；自己名下的照给
+  const 公海ids = [...plans, ...tasks].filter((x) => x.客户在公海 && x.ownerId !== 我id).map((x) => x.customerId);
+  const 别线 = 我 ? await 别线公海客户们(我, 公海ids) : 我id ? await 别线公海只给名(我id, 公海ids) : new Set<string>();
+  const 遮 = (x: { ownerId: string; customerId: string }) => (x.ownerId !== 我id && 别线.has(x.customerId) ? { 内容: 别线内容不显示, projectName: null, projectLevel: null } : {});
+
   const 详 = new Map<string, Omit<复盘待办行, "组">>();
   for (const p of plans)
     详.set(`plan:${p.id}`, {
       key: `plan:${p.id}`, kind: "plan", id: p.id, 时间: p.plannedAt, 明确钟点: p.plannedHasTime, 内容: p.subject,
-      customerId: p.customerId, customerName: p.customerName, ownerId: p.ownerId, ownerName: p.ownerName, 客户负责人id: p.客户负责人id ?? null, 客户在公海: !!p.客户在公海, ...(p.接手自 ? { 接手自: p.接手自 } : {}), ...(p.afterSaleProjectId ? 回访挂(p.id, p.customerId) : 挂(p.customerId)),
+      customerId: p.customerId, customerName: p.customerName, ownerId: p.ownerId, ownerName: p.ownerName, 客户负责人id: p.客户负责人id ?? null, 客户在公海: !!p.客户在公海, ...(p.接手自 ? { 接手自: p.接手自 } : {}), ...(p.afterSaleProjectId ? 回访挂(p.id, p.customerId) : 挂(p.customerId)), ...遮(p),
     });
   for (const t of tasks)
     详.set(`task:${t.id}`, {
       key: `task:${t.id}`, kind: "task", id: t.id, 时间: t.dueAt, 明确钟点: t.dueHasTime, 内容: t.title,
-      customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName, 客户负责人id: t.客户负责人id ?? null, 客户在公海: !!t.客户在公海, ...(t.接手自 ? { 接手自: t.接手自 } : {}), ...挂(t.customerId),
+      customerId: t.customerId, customerName: t.customerName, ownerId: t.ownerId, ownerName: t.ownerName, 客户负责人id: t.客户负责人id ?? null, 客户在公海: !!t.客户在公海, ...(t.接手自 ? { 接手自: t.接手自 } : {}), ...挂(t.customerId), ...遮(t),
     });
   // 轻列表和详情之间有人完成了的：详情里没有，跳过（条数是轻列表那一刻的）
   return 要.flatMap((x) => {
