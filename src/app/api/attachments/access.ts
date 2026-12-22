@@ -244,14 +244,16 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
     }
     return 看;
   }
-  const 叫法 = `${看.叫法}的沟通记录`;
-  if (!要改) return { 叫法 };
+  // 沟通记在我看得到的客户名下，挂的却是客户在别线公海的自己项目（老数据）：同上面别线那一道，只认本人记、本人传的，下面每个返回都带上标记
+  if (看.只本人传的 && (f.ownerId !== 我.id || (附件 && 附件.userId !== 我.id))) return { 错: 别线话, 状态: 404 };
+  const 下 = { 叫法: `${看.叫法}的沟通记录`, ...(看.只本人传的 ? { 只本人传的: 看.只本人传的 } : {}) };
+  if (!要改) return 下;
   if (要改 === "删") {
     // P-删-11：上传人本人 30 分钟内、系统管理员；超时、别人（含负责人、身为负责人的管理）都不行。没带附件（拿不到上传人）只剩系统管理员
     const 权 = 沟通附件删权of(我, await 权限组织(), 附件 ?? { userId: null, createdAt: new Date(0) });
-    return 权.可删 ? { 叫法, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
+    return 权.可删 ? { ...下, 删依据: 权.依据 } : { 错: 权.话, 状态: 403 };
   }
-  if (await 能改这条沟通(我, { customerId: f.customerId, id: f.id })) return { 叫法 };
+  if (await 能改这条沟通(我, { customerId: f.customerId, id: f.id })) return 下;
   if (f.ownerId !== 我.id) return { 错: "只有负责人或记这条沟通的人能传附件", 状态: 403 };
   const p = await prisma.project.findFirst({ where: { id: 挂.projectId }, select: { id: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true } });
   if (!p || p.pooledAt) return { 错: "这个项目在公海里，先领取再传", 状态: 403 };
@@ -265,7 +267,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
       if (!能往项目记沟通(我, p, org, 组员.inviteStatus)) return { 错: "你现在不能在这个项目上记沟通，也传不了附件", 状态: 403 };
     } else if (组员?.inviteStatus !== "JOINED") return { 错: "你已经不在这个项目组里了，传不了附件", 状态: 403 };
   }
-  return { 叫法 };
+  return 下;
 }
 
 /** 别线公海客户上我写的沟通，能不能传 / 删附件：挂的项目是我负责、没进公海、我还改得了 */
