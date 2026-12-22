@@ -40,6 +40,8 @@ import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 条线范围Provider } from "@/lib/line-scope-client";
+import { 自动分配关Provider } from "@/lib/auto-assign-client";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
@@ -213,6 +215,7 @@ export default async function AppLayout({
       {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
       <QuickNurtureProvider value={企项目 ? { 能建: 能一键建培育, 建: 一键建培育项目 } : null}>
       <条线范围Provider value={条线名}>
+      <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
       <AppShell
         user={user}
@@ -252,6 +255,7 @@ export default async function AppLayout({
         {children}
       </AppShell>
       </列表默认列Provider>
+      </自动分配关Provider>
       </条线范围Provider>
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
