@@ -7,7 +7,7 @@
  */
 import { 新位置of } from "./settings-groups";
 import { 字典种类们, 字典定义 } from "./dict-kinds";
-import { 规则, 规则名们, type 规则名 } from "./rules-table";
+import { 规则, 规则名们, 规则名话, 规则说明话, type 规则名 } from "./rules-table";
 import { 开关表, type 开关定义 } from "./switch-table";
 
 export type 设置项 = {
@@ -197,7 +197,7 @@ const 原表: readonly 设置项[] = [
   {"id":"org.field_perm","段":"org","名":"字段权限","别名":["教练字段","销售教练","谁看哪些字段"],"说明":"每个角色对字段的权限","类型":"下拉","锚":"org.field_perm"},
   {"id":"org.list_cols","段":"org","名":"列表默认显示列","别名":["默认列","列表列","显示哪几列","列设置","默认显示"],"说明":"各列表按角色默认显示哪几列","类型":"选项","锚":"org.list_cols","企业版专属":true},
   {"id":"org.list_cols.clear","段":"org","名":"清掉这一套","别名":[],"说明":"「清掉这一套」按钮（列表默认显示列）","类型":"按钮","锚":"org.list_cols.clear","企业版专属":true},
-  {"id":"org.settings_who","段":"org","名":"后台设置谁能改","别名":["谁能改","设置权限"],"说明":"哪些角色能改后台设置","类型":"选项","锚":"org.settings_who"},
+  {"id":"org.settings_who","段":"org","名":"后台设置谁能改","别名":["谁能改","设置权限"],"说明":"哪些角色能改后台设置","类型":"选项","锚":"org.settings_who","需能力":["lead-quota"]},
   {"id":"org.dept.name","段":"members","名":"部门名字","别名":["改部门名","部门"],"说明":"改部门名字","类型":"字段","锚":"org.dept.name","企业版专属":true},
   {"id":"org.dept.parent","段":"members","名":"上级部门","别名":["部门上级","层级"],"说明":"调整部门上级","类型":"下拉","锚":"org.dept.parent","企业版专属":true},
   {"id":"org.dept.new","段":"members","名":"新建部门","别名":["添加部门","一级部门"],"说明":"新的一级部门","类型":"字段","锚":"org.dept.new","企业版专属":true},
@@ -505,6 +505,13 @@ export type 搜设置选项 = {
 const 开票名单关着 = { 说明: "谁能标已开票", 别名: ["开票", "已开票"] };
 const 按开关取 = (项: 设置项, 开: boolean | undefined): 设置项 => (项.id === "org.invoice_markers" && !开 ? { ...项, ...开票名单关着 } : 项);
 
+/** 没开通每人每月限额（付费，T-0834）：「线索分配」那条规则的名、说明、别名不带「配额」；不传生效能力 = 不按开关换 */
+const 按限额取 = (项: 设置项, 能力?: ReadonlySet<string>): 设置项 => {
+  if (项.id !== `org.rule.${规则锚后缀("线索分配")}` || !能力 || 能力.has("lead-quota")) return 项;
+  const 说 = 规则说明话("线索分配", true);
+  return { ...项, 名: 规则名话("线索分配", true), 别名: 项.别名.filter((a) => !a.includes("配额")), 说明: `${说.slice(0, 40)}…` };
+};
+
 /**
  * 按在场的段搜：看不到的段不出结果。名字、别名、说明、id 任一含词即中（不分大小写）。
  * 选项.企业版 === false（团队版）时过滤掉只在企业版渲染的项；选项.只读 时写操作入口标「只能看」。不传选项 = 企业版、非只读
@@ -517,7 +524,7 @@ export function 搜设置(词: string, 在场段: ReadonlySet<string>, 选项: �
   if (!w && !选项.只开关) return [];
   const 结果: 搜到项[] = [];
   for (const 原项 of 设置项们) {
-    const 项 = 按开关取(原项, 选项.财务管理开);
+    const 项 = 按限额取(按开关取(原项, 选项.财务管理开), 选项.生效能力);
     if (项.企业版专属 && 选项.企业版 === false) continue;
     if (通用按钮名.includes(项.名.trim())) continue;
     if (选项.只开关 && 项.类型 !== "开关") continue;

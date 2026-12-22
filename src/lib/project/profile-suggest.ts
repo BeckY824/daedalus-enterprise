@@ -13,6 +13,7 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 字典定义, 项目画像项, type 项目画像键 } from "@/lib/enterprise/dict-kinds";
 import { 其他项 } from "@/lib/enterprise/dict-kinds";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 能管项目 } from "./db";
 import { 读产品需求 } from "./profile-rules";
 import { chatJSON, llmEnabled } from "@/lib/llm";
@@ -167,7 +168,7 @@ export async function 取画像建议(me: { id: string; name: string; role: stri
 export async function 读落笔底子(me: { id: string; name: string; role: string }, projectId: string): Promise<{ 现值: 现值表; 选项: 选项表 } | { 错: string }> {
   const 头 = await prisma.project.findFirst({ where: { id: projectId }, select: { ownerId: true, pooledAt: true } });
   if (!头) return { 错: "这个项目已经不在了，或者你看不到它" };
-  if (!能管项目(me, 头, await 权限组织())) return { 错: 头.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
+  if (!能管项目(me, 头, await 权限组织())) return { 错: 头.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(await 权限组织(), me.id, "只有项目负责人能改") };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: 画像列 });
   if (!行) return { 错: "这个项目已经不在了，或者你看不到它" };
   return { 现值: 读现值(行 as unknown as Record<string, unknown>), 选项: await 读选项表() };

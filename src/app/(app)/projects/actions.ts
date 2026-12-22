@@ -68,7 +68,7 @@ import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能力, 能力表 } from "@/lib/capability";
-import { 不能新建项目话 } from "@/lib/enterprise/permissions";
+import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
@@ -727,7 +727,7 @@ export async function 看板补必填料(projectId: string): Promise<
     return {
       ok: true, p, 联系人们,
       能就地改: 能改 && !p.pooled && !!p.企业版,
-      改不了话: p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
+      改不了话: p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
     };
   } catch {
     return { ok: false, error: "没读到这个项目，进项目里补" };
@@ -1781,7 +1781,7 @@ export async function 改项目下一步时间(projectId: string, 新墙钟: str
       if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
       if (p.pooledAt) return { ok: false, error: "这个项目在公海里，先领取再改" };
       if (p.result) return { ok: false, error: `这个项目已经结束（${p.result}），不能改下一步时间` };
-      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: "只有项目负责人能改" };
+      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: 只看换话(org, me.id, "只有项目负责人能改") };
       // 没变不写。早于今天的拦截放在这之后：待办原样存回去（逾期的点开没改钟点）不算改
       if ((p.nextStepAt?.getTime() ?? null) === 新.getTime()) return { ok: true, 变了: false };
       const 新日 = 时刻转北京墙钟(新)?.slice(0, 10);

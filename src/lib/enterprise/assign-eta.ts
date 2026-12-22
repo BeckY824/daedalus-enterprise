@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 组织 } from "./org-core";
-import { 能分配线索 } from "./permissions";
+import { 能分配线索, 只看的人 } from "./permissions";
 import { 规则开着 } from "./rules";
 import { 记或发 } from "./digest-round";
 import type { 汇总种 } from "./digest-round";
@@ -87,10 +87,10 @@ export async function 不设配额存的(): Promise<boolean> {
 /**
  * 自动分配这条线的候选池（P-转-26 按客户区域那一支、项目业务线那一支、「快轮到我」估算共用）：这条线的人（勾了部门按部门，没勾按成员标记），
  * 去掉现负责人；只留能接的（自动可接：销售；另加本人事业部是这条线的销售管理，内贸 11-18 第 9 题 B、外贸 11-23，不跨线）；
- * 整组不进自动分配的部门（义乌档口，11-18 第 8 题 B）去掉。参与状态、配额由 挑接手人 再筛
+ * 整组不进自动分配的部门（义乌档口，11-18 第 8 题 B）、设了「只看某人」的人（线勾了部门时按部门挑，不过 接手问题，T-0834）去掉。参与状态、配额由 挑接手人 再筛
  */
 export function 自动分配池(org: 组织, 现负责人: string | null, line: 线, 设: 线部门): string[] {
-  return 自动可接(org, 按部门候选(org, 现负责人, line, 设, 自动候选人们), line, 设).filter((id) => !在不进自动分配部门(org, id));
+  return 自动可接(org, 按部门候选(org, 现负责人, line, 设, 自动候选人们), line, 设).filter((id) => !在不进自动分配部门(org, id) && !只看的人(org, id));
 }
 
 /** 起算时刻表（见 lead-assign 起算时刻key）；存坏了当没设 */
