@@ -193,7 +193,7 @@ describe("销售管理放回、下属领走：只收他自己写的，下属写�
   });
   it("沟通上的图、录音：自己那条正文收起，附件也不给；下属那条照旧", async () => {
     const { ids } = await 摆();
-    const 看 = (id: string) => 以(上级, () => 认父记录({ 类: "followUp", id } as never, false));
+    const 看 = (id: string) => 以(上级, () => 认父记录({ followUpId: id } as never, false));
     expect.soft(await 看(ids[上级])).toEqual({ 错: 收起, 状态: 404 });
     expect.soft(await 看(ids[接])).not.toHaveProperty("错");
   });

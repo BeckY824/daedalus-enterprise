@@ -666,7 +666,7 @@ describe("二之六、客户是自己的、项目在公海：历史变更、最�
     await 设开关(false);
     try { expect(await 单(内销, "外")).toEqual(["旁路并掉的项目"]); } finally { await 设开关(true); }
   });
-  it("90 天内放回、已被下属领走，没有别线项目：列表、名单照给自己写的原文（同客户页），同一页有别线的也不连累；开关开关都一样", async () => {
+  it("90 天内放回、已被下属领走，没有别线项目：列表、名单不给自己写的那句（T-0804，同复盘、客户页），同一页有别线的也不连累；开关开关都一样", async () => {
     const 回 = (await raw.customer.create({ data: { name: "探-放回又领走", bizLine: "内贸", phone: "", salesOwnerId: 内销, lastFollowAt: 此刻 } })).id;
     await raw.followUp.create({ data: { customerId: 回, ownerId: 内管, type: "PHONE", title: "跟进", content: "放回前写的 13911114444", occurredAt: 晚(4) } });
     await raw.customerOwnerLog.create({ data: { customerId: 回, fromOwnerId: 内管, toOwnerId: null, userId: 内管, kind: "pool-release", at: 晚(5) } as never });
@@ -677,12 +677,12 @@ describe("二之六、客户是自己的、项目在公海：历史变更、最�
       return [表[回], rows.find((r) => r.id === 回)?.lastNote, 表[客.外]];
     };
     try {
-      expect(await 看()).toEqual(["放回前写的 13911114444", "放回前写的 13911114444", undefined]);
+      expect(await 看()).toEqual([undefined, null, undefined]);
       await 设开关(false);
-      try { expect(await 看()).toEqual(["放回前写的 13911114444", "放回前写的 13911114444", "旁路同事写的"]); } finally { await 设开关(true); }
+      try { expect(await 看()).toEqual([undefined, null, "旁路同事写的"]); } finally { await 设开关(true); }
     } finally { await raw.customerOwnerLog.deleteMany({ where: { customerId: 回 } }); 忘掉企业版范围(); }
   });
-  it("查询条数：开关关着、或名下没有公海项目时，列表一句不多；名单只在开关开着时多一句认有没有公海项目", async () => {
+  it("查询条数：开关开着关着一样多；判回避、别线合成一句（T-0804），列表用它顶掉查公海那句，名单固定一句，不查留痕明细", async () => {
     const 净 = "t0766_clean";
     await raw.user.create({ data: { id: 净, email: `${净}@x.com`, name: 净, password: "x", role: "SALES" } });
     await raw.entMember.create({ data: { userId: 净, bizRole: "sales", line: "内贸" } });
@@ -693,7 +693,7 @@ describe("二之六、客户是自己的、项目在公海：历史变更、最�
     // 设置、字典、组织、登录人有进程内短缓存，读不读看缓存到没到期，不算进来
     const 缓存表 = new Set(["Setting", "EntDictItem", "User", "EntMember", "EntDept"]);
     let 表们: string[] = [];
-    (raw as unknown as { $on: (e: "query", f: (e: { query: string }) => void) => void }).$on("query", (e) => { const t = /FROM\s+`main`\.`(\w+)`/.exec(e.query)?.[1]; if (t && !缓存表.has(t)) 表们.push(t); });
+    (raw as unknown as { $on: (e: "query", f: (e: { query: string }) => void) => void }).$on("query", (e) => { const t = e.query.includes("SELECT '挂' AS t") ? "沟通底" : /FROM\s+`main`\.`(\w+)`/.exec(e.query)?.[1]; if (t && !缓存表.has(t)) 表们.push(t); });
     const 等 = () => new Promise((r) => setTimeout(r, 30)); // 查询事件是异步送到的
     const 数 = async (f: () => Promise<unknown>) => { await 以(净, f); await 等(); 表们 = []; await 以(净, f); await 等(); return [...表们].sort(); };
     const 列表 = () => 数(() => 列表最近一句们(我(), [{ id: c, lastFollowAt: 此刻 }], true)), 名单 = () => 数(() => 客户名单数据());
@@ -704,7 +704,9 @@ describe("二之六、客户是自己的、项目在公海：历史变更、最�
       expect(关.列表).toContain("FollowUp");
       expect([...关.列表, ...关.名单]).not.toContain("CustomerOwnerLog");
       expect(开.列表).toEqual(关.列表);
-      expect(开.名单).toEqual([...关.名单, "FollowUpProject"].sort());
+      expect(开.名单).toEqual(关.名单);
+      for (const 们 of [关.列表, 关.名单]) expect(们.filter((t) => t === "沟通底")).toHaveLength(1);
+      expect(关.列表).not.toContain("CustomerPool");
     } finally { await 设开关(true); }
   });
   it("客户详情中栏名单「最近一句」：同一把尺", async () => {
