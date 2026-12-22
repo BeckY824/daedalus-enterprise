@@ -1,0 +1,72 @@
+/**
+ * 操作日志里的结算底价，读取时遮（T-0696）：「隐藏结算底价」开着、看的人不该看底价时，凡是动作或文字里带底价的，数字换成「已隐藏」，其余照给；库里的日志不动，旧日志一样遮。
+ *   - 谁不该看：同一个共用判断（commission-db.ts 底价对我隐藏们），按日志对应的项目判本人；对应不到项目的（设置、客户合并、彻底删了的项目）从严，只给财务、系统管理员
+ *   - 遮的数：底价、溢价、底价比例、溢价比例、按算式填底价的算式；结算金额比例只给负责人本人（同提成卡）。提成合计不遮（提成卡也给合计）
+ *   - 先按范围取好行、再在这里换字，不按底价筛行：有没有这一行、排第几都和底价多少无关
+ *   - 不逐行查库：这一批涉及的项目一句、负责人一句、口径一句；开关关着、或这批没有带底价的行，一句不查、原样返回
+ */
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 分段查 } from "@/lib/sql-chunk";
+import type { 组织 } from "@/lib/enterprise/org-core";
+import type { 谁 } from "@/lib/enterprise/permissions";
+import { 一律看得到底价, 底价对我隐藏们 } from "./commission-db";
+import { 隐底价开着 } from "./settle-pick-switch";
+
+export const 已隐藏 = "已隐藏";
+type 遮 = { 底价: boolean; 结算比例: boolean };
+type 日志 = { entity: string; entityId: string | null; summary: string; detail: string | null };
+
+const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|提成键";
+const 比例词 = "结算金额比例|结算金额提成比例|fixedRateAmount";
+const 带底价 = new RegExp(`${底价词}|${比例词}`);
+const 数 = /[-−]?\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?\s*[%％万亿]?/gi;
+const 换数 = (s: string) => s.replace(数, 已隐藏);
+const 词of = (遮: 遮) => [...(遮.底价 ? [底价词] : []), ...(遮.结算比例 ? [比例词] : [])].join("|");
+
+/** 一句话：从「底价」这类词起，到这一小句结束（中文标点、括号、引号）为止的数字都换掉；别的小句（结算金额、合计）不动 */
+export function 遮底价文字(s: string, 遮: 遮): string {
+  const 词 = 词of(遮);
+  return 词 ? s.replace(new RegExp(`(?:${词})[^，。；;、\\n「」（）]*`, "g"), 换数) : s;
+}
+
+function 全遮(v: unknown): unknown {
+  if (typeof v === "number") return 已隐藏;
+  if (typeof v === "string") return 换数(v);
+  if (Array.isArray(v)) return v.map(全遮);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, 全遮(x)]));
+  return v;
+}
+function 遮明细值(v: unknown, 遮: 遮, 词: RegExp): unknown {
+  if (typeof v === "string") return 遮底价文字(v, 遮);
+  if (Array.isArray(v)) return v.map((x) => 遮明细值(x, 遮, 词));
+  if (!v || typeof v !== "object") return v;
+  const 项 = Object.entries(v);
+  // 存底价的明细里「算式」和「项目底价」并排：算式算得出底价，一起遮（填结算的算式是按格分开的对象，按键名遮）
+  const 有底价 = 遮.底价 && 项.some(([k]) => k.includes("底价"));
+  return Object.fromEntries(项.map(([k, x]) => [k, 词.test(k) || (有底价 && k === "算式" && typeof x === "string") ? 全遮(x) : 遮明细值(x, 遮, 词)]));
+}
+function 遮明细(s: string | null, 遮: 遮): string | null {
+  if (!s || !带底价.test(s)) return s;
+  try { return JSON.stringify(遮明细值(JSON.parse(s), 遮, new RegExp(词of(遮)))); } catch { return 换数(s); } // 明细坏了认不出哪个是底价：数字全换
+}
+
+/** 给人看操作日志的每个入口，取好行后都过这里。org 不传 = 真要遮时自己读 */
+export async function 遮日志底价<T extends 日志>(me: 谁, org: 组织 | null, 行们: T[]): Promise<T[]> {
+  if (!隐底价开着() || 一律看得到底价(me, org)) return 行们;
+  const 带 = (r: 日志) => 带底价.test(r.summary) || (!!r.detail && 带底价.test(r.detail));
+  const 项目of = (r: 日志) => (r.entity === "Project" || r.entity === "EntCommission" ? r.entityId : null);
+  const 中 = 行们.filter(带);
+  if (!中.length) return 行们;
+  const ids = [...new Set(中.map(项目of).filter((x): x is string => !!x))];
+  const 项目们 = ids.length ? await 看全部(() => 看已删(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } })))) : [];
+  const 负责人 = new Map(项目们.map((p) => [p.id, p.ownerId]));
+  const 藏 = await 看全部(() => 底价对我隐藏们(me, 项目们.map((p) => p.ownerId), org, prisma));
+  return 行们.map((r) => {
+    if (!带(r)) return r;
+    const owner = 负责人.get(项目of(r) ?? "");
+    const 遮: 遮 = { 底价: owner === undefined || (藏.get(owner) ?? true), 结算比例: owner !== me.id };
+    return 遮.底价 || 遮.结算比例 ? { ...r, summary: 遮底价文字(r.summary, 遮), detail: 遮明细(r.detail, 遮) } : r;
+  });
+}

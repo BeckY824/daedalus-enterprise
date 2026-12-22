@@ -3967,6 +3967,22 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("藏比例的人看按结算金额的提成卡：只写口径和合计，不写比例、不说待配", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 金额卡 = { ...隐卡, 预估合计: undefined, 口径: "结算金额", 比例隐: true, 结算金额预估: { 成交金额: 120077, 结算金额比例: null, 合计: 7648.9 } };
+      const 字 = async () => (await page.locator(".pd-cm-row").allInnerTexts()).join("|");
+      await 摆(page, { 结算: 没底价, 提成: 金额卡 });
+      await expect.poll(字).toContain("7,648.90");
+      expect(await 字()).toContain("按结算金额");
+      expect(await 字()).not.toMatch(/比例|%|null/);
+      await 摆(page, { 结算: 没底价, 提成: { ...金额卡, 结算金额实际: { 成交金额: 120077, 结算金额比例: null, 比例隐: true, 合计: 7648.9, 固定于: "x" } } });
+      await expect.poll(字).toContain("赢单时按结算金额固定");
+      expect(await 字()).not.toMatch(/比例|%|null|底价/);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it("按底价提成的负责人本人（订单阶段）：头部标记点了去提成卡的结算底价格，悬停写本人填；存的时候带看到的和币种", async () => {
     const { page, errors } = await 打开页();
     try {

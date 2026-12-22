@@ -73,7 +73,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   return (
     <Card title={t.待判定 ? 卡名("提成") : 计数题(卡名("提成"), t.每人.length)} extra={t.异常不计 ? <Tag color="red">异常状态不计</Tag> : t.线下结清 ? <Tag color="gold">已线下结清</Tag> : t.待判定 ? <Tag color="orange">提成待判定</Tag> : 固定了 ? <Tag color="green">实际提成已固定</Tag> : <Tag>预估</Tag>}>
       <div className="pd-cm-row"><span className="pd-cm-k">成交金额</span>{钱(固定成交 ?? t.成交金额)}{固定了 && 固定成交 !== t.成交金额 && <span style={淡}>（现在项目金额 {n成交(t.成交金额)}）</span>}</div>
-      {金额口径 && <div className="pd-cm-row" data-testid="commission-basis"><span className="pd-cm-k">结算口径</span>按结算金额{t.结算金额比例 != null ? <span style={淡}>（比例 {t.结算金额比例}%）</span> : <span style={淡}>（{待配比例话}）</span>}</div>}
+      {金额口径 && <div className="pd-cm-row" data-testid="commission-basis"><span className="pd-cm-k">结算口径</span>按结算金额{t.结算金额比例 != null ? <span style={淡}>（比例 {t.结算金额比例}%）</span> : t.比例隐 ? null : <span style={淡}>（{待配比例话}）</span>}</div>}
       {!不摆底价 && <div className="pd-cm-row">
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
@@ -126,7 +126,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {!不摆底价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
-        {金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span></span> : <span style={淡}>待配比例，不出数</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ 溢价 × {t.比例.溢价比例}%（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
+        {金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} {t.结算金额预估.结算金额比例 != null && <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span>}</span> : <span style={淡}>{t.比例隐 ? "暂时算不出来" : "待配比例，不出数"}</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ 溢价 × {t.比例.溢价比例}%（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
       </div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">实际提成</span>
@@ -139,7 +139,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
               ? `（总管理员已更正；按算式是 ${钱(t.实际.按算式)}）`
               : `（${固定行说明(t)}）`}</span></span>
           : 金额口径
-            ? <span style={淡}>{t.结算金额比例 == null ? "待配比例，配好后才固定" : 结算开 ? "由财务确认结算后固定" : "赢单（进到订单阶段）时固定"}</span>
+            ? <span style={淡}>{t.结算金额比例 == null && !t.比例隐 ? "待配比例，配好后才固定" : 结算开 ? "由财务确认结算后固定" : "赢单（进到订单阶段）时固定"}</span>
           : t.提示
             ? <span style={淡}>重填底价后固定</span>
             : t.待补底价
