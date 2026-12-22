@@ -55,7 +55,7 @@ import { 读批次, 批次参数, 批次条件 } from "./import-batch";
 import { 在跟口径, 统计名单条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
 import { 指定回复文字, 短时刻 } from "./time-fields";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码, 公海文字打码 } from "@/lib/enterprise/phone-mask";
 import { 待分配范围 } from "@/lib/enterprise/await-assign-scope";
 import { 待分配筛, type 待分配数 } from "@/lib/enterprise/await-assign-core";
 import { 能看项目, 权限项目选, 带已加入, 创建人只读看, 是销售角色, 能转让项目, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
@@ -869,8 +869,8 @@ async function 拼项目行(
     const 叫法 = v ? 验证结果叫法({ 判定: v.verdict, 待: 实际待(v.pending, 交给), 终验: v.salesAck }) : null;
     return {
       只看进度: 仅创行.has(p.id) ? false : 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
-      验证结果: 叫法 ? 验证摘要(叫法, v?.invalidReason ?? null) : p.phase === "线索" && !p.result ? "暂未验证" : null,
-      验证全文: 痕们.get(p.id) ?? null,
+      验证结果: 叫法 ? 公海文字打码(验证摘要(叫法, v?.invalidReason ?? null), !!p.customer.pool) : p.phase === "线索" && !p.result ? "暂未验证" : null,
+      验证全文: 公海文字打码(痕们.get(p.id) ?? null, !!p.customer.pool),
     };
   };
   // 公海里同事客户的项目：不露客户名（按客户名搜、按号码筛、按客户来源算渠道的「客户要露」已在 where 里，列表条件）
@@ -881,7 +881,7 @@ async function 拼项目行(
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
-    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
+    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: 公海文字打码(p.exceptionReason, !!p.customer.pool),
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),
@@ -1297,9 +1297,9 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
         lastType: f?.type ?? null,
         lastMethod: f?.method ?? null,
         lastAt: f ? f.occurredAt.toISOString() : null,
-        lastNote: f?.content?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
+        lastNote: 公海文字打码(f?.content, !!r.customer.pool)?.trim().slice(0, 60) || null, ...(遮 ? { 沟通被遮: true } : {}),
         nextAt: r.nextStepAt && !r.result && !r.pooledAt ? dayjs(r.nextStepAt).format("YYYY-MM-DD") : null,
-        nextText: !r.result && !r.pooledAt ? r.nextStepText : null,
+        nextText: !r.result && !r.pooledAt ? 公海文字打码(r.nextStepText, !!r.customer.pool) : null,
       };
     }),
   };

@@ -79,7 +79,7 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 别线公海只给名, 非别线公海客户条件 } from "../enterprise/pool-line-view";
+import { 别线公海只给名, 非别线公海客户条件 } from "../enterprise/pool-line-view"; import { 冷却内容不显示, 冷却收起的沟通 } from "../enterprise/cooldown-talk-hide";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -630,7 +630,7 @@ export const TOOLS: Tool[] = [
       const 指标名 = 指标显示(spec.metric, ctx.b);
       const 按项目 = 组成.按项目 === true && (spec.metric === "contract_amount" || spec.metric === "contract_count"), 组成列 = 按项目 ? await 签约组成回答(组成, spec.metric === "contract_amount", args.listParts === true || args.listParts === "true", { 我: ctx.userId, 负责人名: 指定.负责人名 }) : {}; const 看不到 = await 看不到业绩的人(spec, 指定.负责人名);
       return {
-        summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${truncation ? `（只看了前${shown.length}行，共${rows.length}行）` : ""}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
+        summary: `${"看不到业绩的人" in 看不到 ? "【另有同事的业绩您看不到，不是 0】" : ""}${"负责人说明" in 组成列 ? "【看不到（权限）：先说「看不到」，不是 0 元 / 0 单】" : ""}${页面条件 ? "当前客户页范围 · " : ""}${指标名}${spec.groupBy ? ` · ${维度显示(spec.groupBy, ctx.b)}` : ""}：${rows.length} 行${!truncation ? "" : spec.groupBy === "month" ? `（只列了有数据的最近 12 个月，共 ${new Set(rows.map((r) => r.label.slice(0, 7))).size} 个月）` : `（只看了前${shown.length}行，共${rows.length}行）`}${起算说明}${按项目 ? `；按签约日期算，还没填的暂按点进订单那天（其中 ${组成.没填签约日期 ?? 0} 单还没填，共 ${组成.总笔数} 笔）` : ""}`,
         data: { metric: 指标名, unit: METRICS[spec.metric].unit, groupBy: spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null, range: spec.from || spec.to ? `${spec.from ?? "最早"} ~ ${spec.to ?? "今天"}` : "不限时间", rows: shown, 总行数: rows.length, ...(truncation ? { 说明: truncation } : {}), ...指标合计(spec.metric, rows, rows.length, shown.length, spec.groupBy === "month"), ...(起算说明 ? { 起算说明: 起算说明.replace(/^；/, "") } : {}), ...组成列, ...看不到 },
       };
     },
@@ -691,17 +691,17 @@ export const TOOLS: Tool[] = [
         prisma.followUp.count({ where: 我的无效跟进 }),
       ]);
       const [跟进, 签约, 新建, 完成的计划] = await Promise.all([
-        prisma.followUp.findMany({ where: 我的跟进, orderBy: { occurredAt: "desc" }, take: 50, select: { type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } } }),
+        prisma.followUp.findMany({ where: 我的跟进, orderBy: { occurredAt: "desc" }, take: 50, select: { id: true, ownerId: true, customerId: true, type: true, title: true, content: true, occurredAt: true, customer: { select: { ...显名列, followStatus: true, pool: { select: { customerId: true } } } } } }),
         项目签约 ? Promise.resolve([]) : prisma.contract.findMany({ where: 我的签约, orderBy: { signedAt: "desc" }, take: 30, select: { amount: true, signedAt: true, customer: { select: { ...显名列, pool: { select: { customerId: true } } } }, ...带币种.签约 } }),
         prisma.customer.findMany({ where: 我新建的, orderBy: { createdAt: "desc" }, take: 30, select: { ...显名列, phone: true, contacts: 主联系人号码选, followStatus: true, createdAt: true, pool: { select: { customerId: true } } } }),
         prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: 时间范围, ...客户截, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } }),
       ]);
       // 同一个人这一段里跟了几次，合成一行——一周跟同一位五次，列五行只是噪音
-      const 按人 = new Map<string, { 姓名: string; 次数: number; 最近: string; 最近聊了: string; 跟进状态: string }>();
+      const 收起 = await 冷却收起的沟通(await 读我(ctx.userId), 跟进), 按人 = new Map<string, { 姓名: string; 次数: number; 最近: string; 最近聊了: string; 跟进状态: string }>(); // 回避期内正文收起、次数照算（T-0771）
       for (const f of 跟进) {
         const k = f.customer.id, 有 = 按人.get(k);
         if (有) 有.次数++;
-        else 按人.set(k, { 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: (f.title || f.content).slice(0, 60), 跟进状态: statusLabel(ctx.b, f.customer.followStatus) });
+        else 按人.set(k, { 姓名: 公海名打码(客户显名(f.customer), !!f.customer.pool), 次数: 1, 最近: dayjs(f.occurredAt).format("MM-DD"), 最近聊了: 收起.has(f.id) ? 冷却内容不显示 : 公海文字打码(f.title || f.content, !!f.customer.pool).slice(0, 60), 跟进状态: statusLabel(ctx.b, f.customer.followStatus) });
       }
       const 完成时间未知 = await prisma.followPlan.count({ where: { ownerId: ctx.userId, done: true, doneAt: null, NOT: [{ subject: { endsWith: 进公海关待办尾 } }, { subject: { endsWith: 转让关待办尾 } }] } });
       const 金额 = 项目签约 ? 项目签约.金额文字 : 合计文字(签约合计(全部签约)), 签约数 = 项目签约 ? 项目签约.签约数 : 全部签约.length, 暂按 = 项目签约?.暂按数 ?? 0, 不计 = 项目签约?.不计金额数 ?? 0;
@@ -1018,7 +1018,7 @@ export const TOOLS: Tool[] = [
             ...(仅创.has(p.id) ? { [开 ? "订单金额" : "订单金额（合同优先）"]: 金额看不到标记 } : 开 ? { 订单金额: 钱of(p).数, 币种: 钱of(p).币种, 金额来源: 钱of(p).来源 } : { "订单金额（合同优先）": 钱of(p).数, 币种: 钱of(p).币种 }),
             负责人: p.pooledAt ? "在公海" : (名字.get(p.ownerId) ?? "已不在的成员"),
             归属: p.pooledAt ? 归属叫法.公海 : p.ownerId === ctx.userId ? 归属叫法.我 : 归属叫法.别人,
-            下一步: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
+            下一步: 公海文字打码(p.nextStepText ?? null, !!p.customer.pool), 下一步时间: p.nextStepAt ? dayjs(p.nextStepAt).format("YYYY-MM-DD") : null,
             多久没动: `${dayjs().diff(p.updatedAt, "day")} 天`,
             ...(是历史分析(p) ? { 数据来源: `${来源字(p.source)}（旧沟通还原的，不计入个数和统计）` } : {}),
             ...(是仅记录用(p) ? { 数据来源: `${来源字(p.source)}（为记一条沟通建的，不算在推、不计入个数和统计）` } : {}),

@@ -3,6 +3,7 @@
  *
  * 单独一个小文件，只引 Prisma 类型：改节点（lib/project/db.ts）、线索验证、项目换客户都引它，不能把合并本身那一大串依赖带进去（会成环）。
  *   - 被并掉的项目：重启、改结局、线索验证改判、换客户都拦，提示「已并入 → 留下的项目，要动先撤回合并」
+ *   - 还没了结（待确认 / 执行中、没到期）的跨负责人合并申请：被并、留下两头都拦换客户（换走了确认时一定失效，T-0767）。撤销换客户同一套拦法
  *   - 留下的项目：只拦换客户（换走了两个项目就不在同一位客户名下，撤回时沟通会回到另一位客户的项目上）
  * 过了 30 天不能撤，也就不再拦（规划「合并之后 30 天内的保护」，我方定）。不是企业版一律不拦
  */
@@ -64,10 +65,19 @@ export async function 被并项目拦(db: 读单, projectId: string, 现在: Dat
   return 单?.我是 === "被并" ? 已并入拦话(单.留下名) : null;
 }
 
-/** 项目换客户：被并掉的、留下的（30 天内）都拦；不在单里 null */
-export async function 换客户合并拦(db: 读单, projectId: string, 现在: Date = new Date()): Promise<string | null> {
+export const 合并申请待确认话 = "这个项目有一张等确认的合并申请，换客户前先找发起人撤回，或请系统管理员作废";
+export const 合并申请执行中话 = "这个项目的合并申请正在执行，等它有了结果、刷新后再换客户";
+
+/** 项目换客户、撤销换客户：被并掉的、留下的（30 天内）都拦，有没了结的合并申请（两头都算）也拦；都没有 null。是不是企业版由调用方先判 */
+export async function 换客户合并拦(db: 读单 & Pick<Prisma.TransactionClient, "entProjectMergeRequest">, projectId: string, 现在: Date = new Date()): Promise<string | null> {
   const 单 = (await 项目合并单们(db, [projectId], 现在)).get(projectId);
-  if (!单) return null;
+  if (!单) {
+    const 申请 = await db.entProjectMergeRequest.findFirst({
+      where: { status: { in: ["待确认", "执行中"] }, expiresAt: { gt: 现在 }, OR: [{ fromProjectId: projectId }, { intoProjectId: projectId }] },
+      select: { status: true },
+    });
+    return !申请 ? null : 申请.status === "执行中" ? 合并申请执行中话 : 合并申请待确认话;
+  }
   return 单.我是 === "被并" ? 已并入拦话(单.留下名) : 留下换客户拦话(单.被并名);
 }
 

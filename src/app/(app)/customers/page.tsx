@@ -43,7 +43,7 @@ import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { 回显可见 } from "@/lib/enterprise/visibility";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 分配方式字典全部名, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
+import { 分配方式字典全部名, 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 客户来源筛选项 } from "@/lib/enterprise/customer-source-filter";
 import { 建档向导数据 } from "../projects/new/wizard-data";
@@ -366,7 +366,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     能导入导出(me),
     新建只给自己(me),
     页面可选项("custStatus"),
-    企 ? 页面可选项("assign") : [],
+    企 ? 页面分配方式五值() : [],
     企 ? 页面可选项("custType") : [],
     // 企业版虚线下属的客户：只能看（10-25 实测 F4）。团队版、没开组织架构可见范围时一律空
     行P.then((rs) => 虚线只读的(defaultClient, rs.map((r) => r.id))),

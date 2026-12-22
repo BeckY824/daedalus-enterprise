@@ -337,7 +337,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {稿.提示}
       <div><span className="proj-where-label">现在在</span> {现在在}</div>
       {缺.length || p.财务等待 ? (
-        <Alert type="warning" showIcon message={缺.length || !p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 财务等待话(p.财务等待)} />
+        <Alert type="warning" showIcon message={!p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 缺.length ? `还差这些必填，补齐了才能完成这个节点；另外${财务等待话(p.财务等待)}` : 财务等待话(p.财务等待)} />
       ) : (
         <Alert type="success" showIcon message={p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"} />
       )}
@@ -397,7 +397,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         {!!缺.length && !态.能一键完成 && 态.待存.length > 0 && (
           <Button disabled={占着} onClick={() => 走("只存")}>先保存已填的</Button>
         )}
-        {!缺.length && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
+        {/* 财务项没齐：上面黄条已说还差什么、在等谁，不给点了必被拒的钮（T-0770）；和黄条、交付卡、绿条同认 p.财务等待 */}
+        {!缺.length && !p.财务等待 && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
         <Button onClick={on关}>取消</Button>
       </Space>
       {灰着话 && <div style={{ ...灰字, marginTop: 4 }}>{灰着话}</div>}

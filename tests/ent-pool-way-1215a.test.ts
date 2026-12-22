@@ -166,6 +166,17 @@ describe("1215A-07 领取 / 分配：客户和带走的公海项目都记公海�
     expect(await 分配of(c)).toBe("公海捞取");
   });
 
+  it("T-0710 撤销领取写回前归一：旧值「自持」还成个人自持；归不进五种的不还、留公海捞取", async () => {
+    for (const [原, 后] of [["自持", "个人自持"], ["乱写", "公海捞取"]] as const) {
+      const { c, 公海项 } = await 公海客户(原, 原);
+      const r = await 以(丙, () => 领取([c]));
+      if (!r.ok) throw new Error("没领成");
+      expect(await 以(丙, () => 撤销公海("领取", JSON.parse(JSON.stringify(r.原负责人)), r.带过来, undefined, r.公海项目))).toMatchObject({ ok: true, updated: 1 });
+      expect(await 分配of(c), 原).toBe(后);
+      expect(await 方式of(公海项), 原).toBe(后);
+    }
+  });
+
   it("1215A-07c 领取后字典「公海捞取」改名：撤销仍按历史里存的当时叫法还原，客户和项目都还", async () => {
     const { c, 公海项 } = await 公海客户("指定分配", "个人自持");
     const r = await 以(丙, () => 领取([c]));

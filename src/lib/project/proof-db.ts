@@ -16,6 +16,7 @@
  * 作废发票 = 软作废（voidedAt / voidedById / voidReason 三列，行和附件都留着，不计入已开票合计，列表里灰显）；不做恢复。
  * 回款没有软删列：删回款 = 删行，凭证行留着、跟着藏；项目进回收站时发票、回款、凭证都原地留着、读不到，恢复项目就都回来。
  */
+import { 附件名公海码, 附件客户在公海 } from "@/lib/enterprise/pool-attach-name";
 import { createHash } from "node:crypto";
 import type { Prisma, PrismaClient } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -503,7 +504,13 @@ export async function 列凭证附件(me: 谁, 挂: 凭证挂在): Promise<{ ok:
   const 键 = "paymentId" in 挂 ? { paymentId: 挂.paymentId } : { invoiceId: 挂.invoiceId };
   const 行们 = await prisma.attachment.findMany({ where: 键, orderBy: { createdAt: "asc" }, select: { id: true, name: true, mime: true, size: true, width: true, height: true, createdAt: true, sha256: true } });
   const 能退回 = !!父.回款 && !回款已确认(父.回款) && 能确认回款(me, org, 项目权限(父.p));
-  return { ok: true, 附件们: 行们.map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
+  return { ok: true, 附件们: 附件名公海码(行们, await 附件客户在公海({ projectId: 父.p.id })).map(({ sha256, ...r }) => ({ ...给界面(r), ...("paymentId" in 挂 ? { sha256 } : {}) })), 能传: 凭证写权限(me, org, 父) === null, 能删: 凭证写权限(me, org, 父, "删") === null, 能退回 };
+}
+
+/** 凭证附件只挂在回款 / 发票上：补上它的项目，好判客户在不在公海（pool-attach-name.ts）；别的附件原样 */
+export async function 凭证所在<T extends { paymentId?: string | null; invoiceId?: string | null }>(a: T): Promise<T & { projectId?: string | null }> {
+  const 父 = a.paymentId ? await 找父(prisma, { paymentId: a.paymentId }) : a.invoiceId ? await 找父(prisma, { invoiceId: a.invoiceId }) : null;
+  return 父 ? { ...a, projectId: 父.p.id } : a;
 }
 
 /**

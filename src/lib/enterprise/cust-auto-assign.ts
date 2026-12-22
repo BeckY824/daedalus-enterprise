@@ -24,7 +24,8 @@ import { 管理指定不限of, type 组织 } from "./org-core";
 import { 能转让客户 } from "./permissions";
 import { 客户在市场手里 } from "./market-transfer";
 import { 按区域分配of } from "./customer-region";
-import { 分配方式叫法, 挡分配方式 } from "./dict";
+import { 挡分配方式 } from "./dict";
+import { 分配方式认名 } from "./assign-five-db";
 import { 指定问题 } from "./assign-eta";
 
 const 暂不分配 = "暂不分配";
@@ -40,11 +41,11 @@ export const 不能转话 = "只能转出自己的或直属下属的客户；别
 
 /**
  * 客户名下拿去自动分配的那条「暂不分配」项目（最早建的）；没有 = 这位不算暂不分配。
- * 分配方式按字典当前叫法认（改过名的也认），再认原名
+ * 分配方式按字典当前叫法认（改过名的也认），原名、曾用名也认
  */
 export async function 暂不分配项目of(c: Pick<要看的客户, "id" | "salesOwnerId" | "bizLine">): Promise<string | null> {
   if (!c.salesOwnerId) return null;
-  const 名们 = [...new Set([await 分配方式叫法(3), 暂不分配])];
+  const 名们 = await 分配方式认名([3], prisma);
   const 暂不分配的 = c.bizLine === 暂不分配 ? {} : { OR: [{ assignMode: { in: 名们 } }, { bizLine: 暂不分配 }] };
   const p = await 看全部(() =>
     prisma.project.findFirst({

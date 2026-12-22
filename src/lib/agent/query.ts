@@ -25,6 +25,7 @@ import { 并入id们, 排除id们, type 公海名例外 } from "@/lib/pool-name-
  */
 import { dayjs } from "../utils";
 import { calendarColumns } from "./calendar-query";
+import { 是必填列, 必填数字提示, 空不空where } from "./required-column";
 import { DEFAULT_BUSINESS, statusLabel, type BusinessConfig } from "../business-config";
 import {
   FOLLOW_STATUSES,
@@ -657,7 +658,12 @@ function 认条件(表: 表名, raw: unknown, b?: BusinessConfig): 条件 {
   if (!适用.includes(f.型)) throw 错(类型不对话(f, op));
 
   // 为空 / 非空不带值；其余必须带
-  if (op === "为空" || op === "非空") return { 字段: 字段键, 运算: op };
+  if (op === "为空" || op === "非空") {
+    // 必填数字列（项目金额）没填的存 0，照查会答「0 条」：回一句怎么改写（T-0768）
+    const 提示 = f.型 === "数字" ? 必填数字提示(表们[表].模型, f.列, f.名) : null;
+    if (提示) throw 错(提示);
+    return { 字段: 字段键, 运算: op };
+  }
   if (r.值 == null || r.值 === "") throw 错(`「${f.名} ${运算符[op].名}」少了一个值（只有「为空」「非空」不填值）`);
 
   const 原值 = (value: string) => b && (f.列 === "followStatus" || f.列 === "decisionStatus")
@@ -966,7 +972,9 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
     const 型 = f.型; // 上界（P2029）：值是人/部门名字，映射到账号/部门 id，正常 ≤ 账号数（≤59）/ 部门数，不过 999；不改逻辑
     const 用的 = 型 === "人" && 列 === "creatorId" ? (映射?.创建人 ?? 映射?.人) : 映射?.[型];
     const ids = (Array.isArray(c.值) ? c.值 : [String(c.值)]).flatMap((v) => 用的?.get(v) ?? []);
-    return c.运算 === "不等于" ? { OR: [{ [列]: { notIn: ids } }, { [列]: null }] } : { [列]: { in: ids } };
+    const 比 = c.运算 === "不等于" ? { [列]: { notIn: ids } } : { [列]: { in: ids } };
+    // 可空的人列「不等于」含没填的；必填列没有没填的，带 null 那一支 Prisma 会拒收（T-0768）
+    return c.运算 !== "不等于" || 是必填列(表们[表].模型, 列) ? 比 : { OR: [比, { [列]: null }] };
   }
   if (f.同名 && (c.运算 === "等于" || c.运算 === "属于" || c.运算 === "不等于")) {
     const 值们 = (Array.isArray(c.值) ? c.值 : [String(c.值)]).map(String);
@@ -1033,9 +1041,8 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
     case "最近天数":
       return { [列]: { gte: dayjs().subtract(Number(c.值), "day").startOf("day").toDate() } };
     case "为空":
-      return { [列]: null };
     case "非空":
-      return { [列]: { not: null } };
+      return 空不空where(表们[表].模型, 列, f.型 === "文本", c.运算 === "为空");
   }
 }
 

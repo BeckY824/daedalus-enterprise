@@ -1,3 +1,4 @@
+import { 卡点公海打码 } from "@/lib/enterprise/pool-mask-restore";
 import { 统计起算条件 } from "@/lib/enterprise/stats-start";
 /**
  * 企业版卡点的读写和谁能动（2026-10-26 起，11-01 按定稿改版）。规矩（取值、编号、会签、角色开关）在 blocker-rules.ts。
@@ -661,7 +662,7 @@ async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权�
     const 我的 = b.claims.find((c) => c.userId === me.id);
     const 进度 = 会签进度(b.claims);
     const 开着 = 能写们.has(b.id) && b.status !== "已解决";
-    return {
+    return 卡点公海打码({
       id: b.id, code: b.code, title: 卡点显示名({ title: b.title, type: b.type, 原因们: b.reasons.map((l) => l.reason.name), description: b.description }), 有标题: !!b.title.trim(), projectId: b.projectId, 项目: 公海名打码(b.project.name, b.project.pooledAt !== null || 公海客户.has(b.project.customerId)), followUpId: b.followUpId, phase: b.phase,
       type: b.type, impact: b.impact, 原因们: b.reasons.map((l) => l.reason), description: b.description,
       原阻碍主体: b.reasons.length === 0 ? (b.obstacle || null) : null,
@@ -679,7 +680,7 @@ async function 成视图(me: 谁, 们: 带全的卡点[], 权: 我的卡点权�
         最后一个: 开着 && !!我的 && !我的.done && 进度.共 - 进度.完成 === 1,
         删: 权.能管,
       },
-    };
+    }, 公海客户.has(b.project.customerId));
   });
 }
 

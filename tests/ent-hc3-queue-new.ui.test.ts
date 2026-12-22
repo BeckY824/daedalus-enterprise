@@ -27,8 +27,8 @@ const plugin: Plugin = { name: "ent-hc3-queue-new", setup(b) {
   stub(/^@\/lib\/ai-stream$/, `import {runJob} from '@/lib/ai-jobs';
     window.__发了=[];window.__完={};
     export const cancelStream=()=>{};
-    export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:[]}}})}),meta,标签);}`);
-  stub(/(^|\/)threads$/, "export async function 落一轮(){return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
+    export function runStream(key,body,meta,标签){window.__发了.push(body.question);runJob(key,()=>new Promise((r)=>{window.__完[key]=()=>r({ok:true,value:{ms:10,text:'答：'+body.question,steps:[],answer:{text:'答：'+body.question,records:[],customers:[],proposals:window.__卡??[]}}})}),meta,标签);}`);
+  stub(/(^|\/)threads$/, "export async function 落一轮(x){(window.__落||=[]).push(x);return {conversationId:'c1'}};export async function 重命名对话(){return {ok:true}};export async function 删除对话(){return {ok:true}};export async function 列对话(){return []};export async function 读对话(){return null};export async function 新建对话(){return {id:'c1'}}");
   stub(/^@\/lib\/research\/actions$/, "export async function 背调价目(){return {可用:false,原因:'x'}};export async function 认号码动作(){return null}");
   stub(/(^|\/)(AwaitAssignTodo|CoachTopicTodo|ReplyDueTodo|AssignEtaLine|HomeCards)$/, "export default function E(){return null}");
   // 服务端动作（"use server" 打头的文件）：浏览器里画不了，一律换成什么都不做的异步函数
@@ -107,3 +107,20 @@ for (const [宽, 高] of [[1366, 900], [390, 844]] as const) {
     } finally { await close(); }
   });
 }
+
+it("T-0774 答完落库：这一轮带过确认卡就记「带卡」（只记标记、不存卡）；没带卡的不记", async () => {
+  const { page, errors, close } = await 开(1366, 900);
+  try {
+    const 落的 = () => page.evaluate(() => ((window as unknown as { __落?: { question: string; refs: Record<string, unknown> }[] }).__落 ?? []).map((x) => [x.question, x.refs.带卡 ?? null, "proposals" in x.refs]));
+    const 答完 = (i: number, 卡: unknown[]) => page.evaluate(([i, 卡]) => { const w = window as unknown as { __卡: unknown; __完: Record<string, () => void> }; w.__卡 = 卡; Object.values(w.__完)[i as number](); }, [i, 卡] as const);
+    await 发(page, "排一次跟进");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __发了: string[] }).__发了.length)).toBe(1);
+    await 答完(0, [{ type: "plan", customerId: "c1" }]);
+    await expect.poll(落的).toEqual([["排一次跟进", true, false]]);
+    await 发(page, "查一下");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __发了: string[] }).__发了.length)).toBe(2);
+    await 答完(1, []);
+    await expect.poll(落的).toEqual([["排一次跟进", true, false], ["查一下", null, false]]);
+    expect(errors).toEqual([]);
+  } finally { await close(); }
+});
