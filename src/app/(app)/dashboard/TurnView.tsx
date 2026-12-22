@@ -279,22 +279,19 @@ export default function TurnView({
    * 这一轮答完之后能接着问什么。最多三条，全部由这次回答提到的人生成。
    * 只读账号（服务端标的 写不了，HC-2b / P-全局-04）不给「排一次跟进」这种写的——点了也写不了
    */
-  const 追问 = !answer
-    ? []
-    : [
-        ...answer.customers.slice(0, 2).map((c) => `${c.name}这边下一步该做什么`),
-        ...(answer.customers.length > 0 && answer.proposals.length === 0 && !answer.写不了 ? [`帮我给${answer.customers[0].name}排一次跟进`] : []),
-      ].slice(0, 3);
+  const 看得到的客户 = answer ? answer.customers.filter((c) => !c.无权限) : []; // 翻历史时现在看不到的（threads.ts 读对话 标 无权限，T-0730）：不链、不生成追问，「涉及」那行写「已无权限查看」
+  const 追问 = [
+    ...看得到的客户.slice(0, 2).map((c) => `${c.name}这边下一步该做什么`),
+    ...(看得到的客户.length > 0 && answer?.proposals.length === 0 && !answer?.写不了 ? [`帮我给${看得到的客户[0].name}排一次跟进`] : []),
+  ].slice(0, 3);
   /*
     只读被拒（HC-2b，C11-A）：服务端的固定标记（answer.拒了写），流着的时候看步骤里有没有 say_read_only 那一步——
     答案一出来那行就在，不等答完才跳出来。说法统一一句，不靠模型自己那段话
   */
   const 只读被拒 = Boolean(answer?.拒了写) || (job?.value?.steps ?? []).some((s) => s.label.startsWith("say_read_only"));
-  /*
-    回答里的客户名变链接（HC-2b，C6-A）：答完以后，只认这一轮 answer.customers 里带 id 的名字（lib/ai-entity-link.ts）。
-    还在流的时候不链（名单要等结果事件才到），答完一次性链上
-  */
-  const 链客户 = answer ? answer.customers : null;
+  // 回答里的客户名变链接（HC-2b，C6-A）：答完以后，只认这一轮 answer.customers 里带 id 的名字（lib/ai-entity-link.ts）。
+  // 还在流的时候不链（名单要等结果事件才到），答完一次性链上
+  const 链客户 = answer ? 看得到的客户 : null;
   // 偏移按屏上画的那份字算（StreamMarkdown 画的是 text，去掉 \r），不按 answer.text：两者偶尔不一样（服务端最后换过一句）
   const 答文 = answer ? text : undefined;
   const 实体链 = useMemo(() => {
@@ -560,6 +557,7 @@ function InvolvedLine({ customers, 总数, 回答时 }: { customers: 提到的�
         </span>
         {customers.map((c, i) => (
           <span key={c.id} className="cli-inv-i">
+            {c.无权限 ? <span className="cli-inv-gone">已无权限查看</span> : (
             <RecordPeek
               客户={c}
               状态={c.followStatus ? statusLabel(b, c.followStatus) : undefined}
@@ -569,13 +567,14 @@ function InvolvedLine({ customers, 总数, 回答时 }: { customers: 提到的�
             >
               {c.name}
             </RecordPeek>
-            {触屏 && <DraftButton id={c.id} disabled={AI已用完} 短名={c.name} />}
+            )}
+            {触屏 && !c.无权限 && <DraftButton id={c.id} disabled={AI已用完} 短名={c.name} />}
             {/* 间隔点挂在前一个名字后面：折行时下一行从名字起头，不从一个点起头 */}
             {i < customers.length - 1 && <span className="cli-inv-sep" aria-hidden="true">·</span>}
           </span>
         ))}
       </div>
-      {customers.map((c) => (
+      {customers.filter((c) => !c.无权限).map((c) => (
         <Drafts key={c.id} id={c.id} />
       ))}
     </div>

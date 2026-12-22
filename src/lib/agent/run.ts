@@ -116,7 +116,7 @@ export type AgentEvents = {
  * 回答里提到的客户，前端据此给「打开记录页 / 起草话术」动作。
  * 负责人、上次跟进（HC-2b）：回答里的名字悬停出小卡用。只取工具这一轮已经查回来的（按可见范围过滤过），不为它另查库；没有就不给
  */
-export type 提到的客户 = { id: string; name: string; followStatus: string; owner?: string; lastFollowAt?: string };
+export type 提到的客户 = { id: string; name: string; followStatus: string; owner?: string; lastFollowAt?: string; /** 翻历史时现在看不到了（转走 / 回公海回避 / 删了，dashboard/threads.ts 读对话 重算）：只剩 id，界面写「已无权限查看」 */ 无权限?: boolean };
 
 export type AgentResult = {
   text: string;

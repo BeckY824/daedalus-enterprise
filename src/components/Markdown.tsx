@@ -265,6 +265,12 @@ function Inline({ text, byN, 起, 淡 }: { text: string; byN: 引用表; 起: nu
 
 function Cite({ n, r }: { n: number; r?: BriefRecord }) {
   if (!r) return <span className="cite cite-dead">{n}</span>;
+  if (r.无权限)
+    return (
+      <Popover placement="top" content={<div className="cite-gone">已无权限查看</div>}>
+        <span className="cite">{n}</span>
+      </Popover>
+    );
   return (
     <Popover
       placement="top"
