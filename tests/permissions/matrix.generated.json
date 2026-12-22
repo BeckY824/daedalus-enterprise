@@ -323,11 +323,11 @@
       "src/lib/project/blocker-rules.ts": "7becf09fc2d1ca75",
       "src/lib/project/blocker.ts": "47dd417953c9f397",
       "src/lib/project/board-member.ts": "4766d349c24caba5",
-      "src/lib/project/commission-db.ts": "c65c4ba113ded521",
+      "src/lib/project/commission-db.ts": "b2de4194cac57edf",
       "src/lib/project/commission-offline.ts": "dbb888ef1aaa818d",
       "src/lib/project/commission.ts": "6b921a0607f04507",
       "src/lib/project/customer-list-projects.ts": "d126880470ac9139",
-      "src/lib/project/db.ts": "e9e67a0a6ae31d9d",
+      "src/lib/project/db.ts": "c5789dbea33878a8",
       "src/lib/project/eff-talk.ts": "35d322d7efad33d5",
       "src/lib/project/fee-algo.ts": "cb6c89e5febf3bd2",
       "src/lib/project/fee-fields-admin.ts": "5572a061a0d903cb",
@@ -347,7 +347,7 @@
       "src/lib/project/self-assign-mode.ts": "331dbd7dd2ee9110",
       "src/lib/project/settle-history.ts": "c619a9d1b40d95a9",
       "src/lib/project/settle-write.ts": "edf064eae4866a10",
-      "src/lib/research/actions.ts": "99e295d063396ff7",
+      "src/lib/research/actions.ts": "3f9995e2aa9ef1e6",
       "src/lib/research/ent-store.ts": "959b31d0be9ca1e0",
       "src/lib/research/stream.ts": "804876c1784816ef",
       "src/lib/scope-sql.ts": "350b098e2e65452e",
@@ -363,7 +363,7 @@
       "src/lib/tenant/sync-relay.ts": "6aa25a141b259486",
       "src/lib/tenant/team-dept.ts": "9a6d6e65a7e7a1b3",
       "src/lib/tenant/test-accounts.ts": "c1992f9e67cd9c74",
-      "tests/permissions/matrix-args.ts": "aacb6ff48ee15264"
+      "tests/permissions/matrix-args.ts": "757438e1ac2d3d4a"
     }
   },
   "动作": {
