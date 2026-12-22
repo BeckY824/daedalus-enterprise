@@ -21,7 +21,7 @@ import { 看全部, 客户读条件, 项目读条件, 现在的限定 } from "@/
 import { 仅创建或市管 as 仅创建或市管库 } from "./market-built-scope";
 import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 露客户, 看得到的客户, 能改项目下一步时间 } from "@/lib/project/db";
-import { 能往项目记沟通, 能记售后回访, 售后客户 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 能记售后回访, 售后客户, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 客户名下交付结清 } from "@/lib/project/after-sale";
@@ -108,6 +108,8 @@ export type 跟进去处 = {
   下一步文字: string | null;
   /** 我能往这个项目记沟通（和项目详情记沟通同一条：负责人或已进组的组员，11-17；只看的上级是 false）。客户页「关联项目」下拉只列这些 */
   能记: boolean;
+  /** 能记的在推项目按「最近在跟」的名次（0 最前，同 按最近在跟排）：记沟通框「关联项目」照它排。能记的在推项目不到两个时不给 */
+  记序?: number;
   /**
    * 售后回访（11-25，E-283）：这是交付结清的项目、我能在上面记售后回访（项目负责人 / 已进组组员 / 客户负责人，客户不在公海；同 能记售后回访）。
    * 客户页记沟通框「关联项目」另列一组「已交付结清 · 售后回访」只列这些；不给 = 不能
@@ -119,7 +121,17 @@ export type 售后客户格 = { 客户负责人: string | null; 客户在公海:
 export async function 跟进去处们(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<跟进去处[]> {
   const [org, 跳过] = await Promise.all([权限组织(), 视图中跳过()]);
   const 们 = await 看得到的项目们(me, customerId, false, 可见);
-  return 排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过);
+  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过), 们);
+}
+
+/** 只在能记的在推项目（权限已判）里排名次，列表本身的先后不动；不到两个不用排，也就不查沟通 */
+async function 带记序(去处: 跟进去处[], 项目们: { 行: 项目行 }[]): Promise<跟进去处[]> {
+  const 更新 = new Map(项目们.map(({ 行 }) => [行.id, 行.updatedAt]));
+  const 能记 = 去处.filter((x) => !x.结束 && x.能记).map((x) => ({ id: x.id, updatedAt: 更新.get(x.id)! }));
+  if (能记.length < 2) return 去处;
+  const 排好 = 按最近在跟排(能记, await 最近在跟们(能记.map((p) => p.id), new Date()));
+  const 名次 = new Map(排好.map((p, i) => [p.id, i]));
+  return 去处.map((x) => (名次.has(x.id) ? { ...x, 记序: 名次.get(x.id) } : x));
 }
 
 /**
@@ -234,7 +246,11 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 本人售后 = new Map(售后.补.filter((p) => !名表.has(p.id)).map((p) => [p.id, p.名]));
   // 第三样：这位客户页上我看得到的项目 id（含本人售后那段），客户页滤同事项目上的待办计划用（P-看-12、P-界面-62），不另查库
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
-  return [await 汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海), 排去处(me, 菜单, org, 售后, 跳过), 可见项目];
+  const [汇总, 去处们] = await Promise.all([
+    汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
+    带记序(排去处(me, 菜单, org, 售后, 跳过), 菜单),
+  ]);
+  return [汇总, 去处们, 可见项目];
 }
 
 /**

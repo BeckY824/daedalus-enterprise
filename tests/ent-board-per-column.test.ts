@@ -28,7 +28,7 @@ vi.mock("@/generated/prisma", async (原) => {
     }
     constructor(o: ConstructorParameters<typeof m.PrismaClient>[0] = {}) {
       super({ ...o, log: [{ emit: "event", level: "query" }, ...((o?.log as never[]) ?? [])] } as never);
-      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开) 记.句.push(e.query); });
+      (this as unknown as { $on: (e: string, f: (x: { query: string }) => void) => void }).$on("query", (e) => { if (记.开 && !是连接探测(e.query)) 记.句.push(e.query); });
       // 量的时候每个客户端都要等日志齐（tests/query-log.ts 都等齐）；断开的不再算
       记.们.add(this as never);
       // 记.滤：测「两句之间项目离开了范围」时改写 project.findMany 的返回
@@ -48,7 +48,7 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 import { prisma } from "@/lib/prisma";
 import { 注入能力载入器 } from "@/lib/capability-store";
 import { resetDb } from "./reset";
-import { 都等齐 } from "./query-log";
+import { 都等齐, 是连接探测 } from "./query-log";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读项目列表, 读看板一列, 每列条数 } from "@/lib/project/list";
