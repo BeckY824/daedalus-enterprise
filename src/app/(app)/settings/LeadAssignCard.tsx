@@ -228,7 +228,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                   </td>
                   <td>{r.持有}{(r.待认领 ?? 0) > 0 ? <sup className="muted" title={`另有 ${r.待认领} 个待认领，不算持有`} data-testid={`org-lead-pending-${r.userId}`}> 待认领 {r.待认领}</sup> : null}</td>
                   <td>
-                    {(() => {
+                    {r.只看某人 ? <span className="muted" data-testid={`org-lead-watch-${r.userId}`}>不参与：设了「只看某人」，不分给他</span> : (() => {
                       const 现在 = r.userId in 拨了 ? 拨了[r.userId] : r.参与状态;
                       const 不能动 = !r.能改参与 || 忙 !== null || 刷新中;
                       // 这一行能选的几态（市场管理只有允许 / 暂停）；一态都不能选的照三态摆出来、灰着，看得见现在是什么

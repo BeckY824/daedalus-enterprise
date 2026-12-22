@@ -31,7 +31,7 @@ import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 读组织, 负责人和上级 } from "@/lib/enterprise/org";
 import { 卡点发布通知, 公海分配通知 } from "@/lib/enterprise/notice-sources";
-import { 发满额提醒, 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
+import { 发满额提醒, 发待分配提醒, 在谁名下话, 待分配汇总种 } from "@/lib/enterprise/lead-full-notice";
 import { 记项目沟通, 公海超时收回 } from "@/lib/project/db";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 系统 } from "@/lib/project/timeout";
@@ -390,10 +390,22 @@ describe("待分配文案", () => {
     expect(n.body).toContain("手动分");
   });
 
+  it("T-0820：占着的人停用了照旧写没有负责人；飞书合成的那条也照实写人名", async () => {
+    const 们 = await 待分配的();
+    await prisma.user.update({ where: { id: 甲 }, data: { active: false } });
+    await 发待分配提醒(await 读组织(), 们, "市场小李", "外贸线没人可分");
+    const 行 = await prisma.entNotice.findMany();
+    expect(行.length).toBeGreaterThan(0);
+    for (const n of 行) expect(n.body).toContain("线索留在新线索、没有负责人：去新线索手动分。");
+    expect(在谁名下话(["甲", "甲", null])).toBe("，现在挂在甲名下，其中 1 条没有负责人");
+    const 文 = 待分配汇总种.文([{ rowId: "1", 名: "线索一", 附: ["甲"] }, { rowId: "2", 名: "线索二", 附: ["乙"] }], 2).正文;
+    expect(文).toContain("留在新线索，现在挂在甲、乙名下：去新线索手动分：");
+  });
+
   it("挑不到人回的整句当为什么交进来：只留原因本身，不和「线索留在新线索」一句里两种说法（11-21）", async () => {
     await 发待分配提醒(await 读组织(), await 待分配的(), "市场小李", "外贸线没人可分。这条新线索留在原处，可以手动指派");
     const [n] = await prisma.entNotice.findMany();
-    expect(n.body).toContain("外贸线没人可分。线索留在新线索、没有负责人：去新线索手动分。");
+    expect(n.body).toContain("外贸线没人可分。线索留在新线索，现在挂在销售甲名下：去新线索手动分。");
     expect(n.body).not.toContain("留在原处");
     expect(n.body).not.toContain("可以手动指派");
     // 点进去就是首页那一行同一份（收件人也按那一行的口径算，数得到才发）

@@ -14,12 +14,14 @@ vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 清能力缓存 } from "@/lib/capability-store";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 自动分配不参与key, 接手问题 } from "@/lib/enterprise/lead-assign";
 import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 规则 } from "@/lib/enterprise/rules";
+import { 放弃线索 } from "@/lib/enterprise/lead-giveup";
+import { 月份 } from "@/lib/enterprise/lead-assign";
 import { 可指定的人, 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 暂停可指定的人 } from "@/lib/enterprise/leave-manual-assign";
 import { 发起人问题 } from "@/lib/enterprise/merge-request";
@@ -96,10 +98,44 @@ describe("不当负责人", () => {
   });
 });
 
+describe("T-0819：没开自动分配时豁免退回，占位不挑只看的人", () => {
+  const 豁免 = async () => {
+    await 写能力开关("auto-assign", false);
+    await 设(规则.主动放弃.key, true);
+    const x = await 线索(乙);
+    await prisma.entLeadAssign.create({ data: { projectId: x.id, toUserId: 乙.id, fromUserId: 市场.id, byUserId: 市场.id, line: "内贸", month: 月份(现在), way: "指定分配", createdAt: 现在, counted: true } });
+    当(乙);
+    return { id: x.id, r: await 放弃线索(mocks.user as never, x.id, "外出", null, new Date(现在.getTime() + 60_000)) };
+  };
+  afterEach(async () => { await prisma.setting.deleteMany({ where: { key: "enterprise.cap.auto-assign" } }); });
+  it("建的人没设：照旧回给他", async () => {
+    const { id, r } = await 豁免();
+    expect(r).toMatchObject({ ok: true });
+    expect(await 主(id)).toBe(市场.id);
+  });
+  it("建的人设了：回给别的市场管理", async () => {
+    const 市二 = await 造人("shier", "marketing_mgr");
+    await 设(只看某人键, { [市场.id]: 甲.id });
+    const { id, r } = await 豁免();
+    expect(r).toMatchObject({ ok: true });
+    expect(await 主(id)).toBe(市二.id);
+  });
+  it("能接的都设了：退不回去，线索和次数都不动", async () => {
+    await 设(只看某人键, { [市场.id]: 甲.id, [总管.id]: 甲.id });
+    const { id, r } = await 豁免();
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("这条退不回去") });
+    expect(await 主(id)).toBe(乙.id);
+    expect(await prisma.entLeadGiveUp.count()).toBe(0);
+  });
+});
+
 describe("别处照旧", () => {
   it("线索分配那一屏还列着他，系统管理员还能改他的参与状态", async () => {
     当(总管);
-    expect((await 本月分配情况())!.map((r) => r.userId)).toContain(甲.id);
+    const 行们 = (await 本月分配情况())!;
+    expect(行们.find((r) => r.userId === 甲.id)).toMatchObject({ 参与: false, 只看某人: true, 参与状态: "允许" });
+    expect(行们.find((r) => r.userId === 乙.id)).toMatchObject({ 参与: true });
+    expect(行们.find((r) => r.userId === 乙.id)).not.toHaveProperty("只看某人");
     expect(await 设自动分配参与(甲.id, "暂停")).toMatchObject({ ok: true });
   });
   it("合并申请：留下那家负责人是他，仍算销售，别人不能越过他发", async () => {

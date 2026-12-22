@@ -81,8 +81,8 @@ const 设置props = {
   llm: { source: null, baseUrl: "", model: "", keyMasked: null, options: [] }, business: { customer: "客户" }, aiUsage: [], 机器: null, 企业版: true, 只个人: true, 身份: "成员",
   线索配额: { 不限额: true, 行: [行("u2", 长名, { 数: 3 }), 行("u3", "李想", { 数: 0 }), 行("u4", "王五", "暂无法估算"), 行("u5", "赵六", null, "暂停"), 行("u6", "钱七", { 数: 128 })] },
 };
-async function 开线索分配(width: number) {
-  const { page, errors } = await 开页(browser, 设置包, 设置props, width);
+async function 开线索分配(width: number, props: Record<string, unknown> = 设置props) {
+  const { page, errors } = await 开页(browser, 设置包, props, width);
   // 12-07 单 2a：6 组一组一页，「线索配额」段在「线索分配」组里，先切组
   await page.locator('[data-set-group="lead"] .set-nav-grp').click();
   await page.getByRole("tab", { name: /线索配额/ }).click();
@@ -97,6 +97,18 @@ it("设置「线索分配」：多一列「前面约几条」，约 N 条 / 下�
     const 格 = (id: string) => page.getByTestId(`org-lead-eta-${id}`).textContent();
     expect([await 格("u2"), await 格("u3"), await 格("u4"), await 格("u5"), await 格("u6")]).toEqual(["约 3 条", "下一条就轮到", "暂无法估算", "—", "约 128 条"]);
     expect(await page.getByTestId("org-lead-eta-note").textContent()).toContain("这是估算：指定分配、有人暂停或新同事加入都会让它变");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("T-0819：设了「只看某人」的写不参与和原因，不摆「允许」；别人照旧", async () => {
+  const 改 = { ...设置props, 线索配额: { 不限额: true, 行: [{ ...行("u2", "李想", null), 参与: false, 只看某人: true }, 行("u3", "王五", { 数: 0 })] } };
+  const { page, errors } = await 开线索分配(1366, 改);
+  try {
+    expect(await page.getByTestId("org-lead-watch-u2").textContent()).toBe("不参与：设了「只看某人」，不分给他");
+    expect(await page.getByTestId("org-lead-auto-u2").count()).toBe(0);
+    expect(await page.getByTestId("org-lead-auto-u3").count()).toBe(1);
+    expect(await page.getByTestId("org-lead-watch-u3").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

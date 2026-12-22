@@ -25,6 +25,8 @@ import { 算持有底 } from "@/lib/project/db";
 import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
 import { assignSalesOwner } from "@/app/(app)/customers/actions";
 import { 取我的线锁 } from "@/app/(app)/customers/form-data-action";
+import { 新建线锁of } from "@/app/(app)/customers/use-line-lock";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
 import { 建档向导, 建档只建客户 } from "@/app/(app)/projects/actions";
 import { 分配线索, 自动分配线索, 撤销自动分配 } from "@/app/(app)/leads/assign-actions";
@@ -133,6 +135,17 @@ describe("会留在自己名下的照旧拒，库里不多行", () => {
     }
     expect(留自己名下话("外贸")).toBe("另一条线的线索不能留在自己名下，请选自动分配或指定给外贸的销售");
     expect(await 行数()).toEqual(前);
+  });
+  it("T-0820：自动分配没开时，服务端和下拉灰字都不提自动分配；开着原样", async () => {
+    const 关话 = "另一条线的线索不能留在自己名下，请指定给外贸的销售";
+    const 锁 = { 线: "内贸", 市场: true } as const;
+    expect(新建线锁of(锁, 3, true).话).toBe(关话);
+    expect(新建线锁of(锁, 3, false).话).toBe(留自己名下话("外贸"));
+    expect(新建线锁of(锁, 0, true)).toEqual({ 锁: null, 话: null, 市场: true });
+    await 写能力开关("auto-assign", false);
+    try {
+      expect(错(await 以(内渠, () => 建档只建客户(只建(内渠, "留丙", "外贸", { 分配方式: 3 }))))).toBe(关话);
+    } finally { await prisma.setting.deleteMany({ where: { key: "enterprise.cap.auto-assign" } }); 清能力缓存(); }
   });
   it("销售、销售管理、项目组员、兼销售的渠运、兼条线总管理的市场管理：指定给外贸销售也不能新建外贸", async () => {
     await setSetting("enterprise.assign_use", { "dict-assign-0": ["marketing_mgr", "sales_mgr", "sales", "channel_ops", "project_ops", "director"] });

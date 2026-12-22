@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { 线锁说明 } from "@/lib/enterprise/assign-line";
 import { 留自己名下话 } from "@/lib/enterprise/owner-same-line-core";
+import { useAutoAssignOff } from "@/lib/auto-assign-client";
 import { 取我的线锁 } from "./form-data-action";
 
 type 线 = "内贸" | "外贸";
@@ -33,10 +34,14 @@ export function useLineLock(要 = true): 线 | null {
  */
 export function useCreateLineLock(要 = true): (分配方式: number | null | undefined) => { 锁: 线 | null; 话: string | null; 市场: boolean } {
   const x = useRawLineLock(要);
-  return (方式) => {
-    if (!x) return { 锁: null, 话: null, 市场: false };
-    if (!x.市场) return { 锁: x.线, 话: 线锁说明(x.线), 市场: false };
-    const 留 = 方式 !== undefined && 方式 !== null && 方式 !== 0 && 方式 !== 1;
-    return 留 ? { 锁: x.线, 话: 留自己名下话(x.线 === "内贸" ? "外贸" : "内贸"), 市场: true } : { 锁: null, 话: null, 市场: true };
-  };
+  const 自动关 = useAutoAssignOff();
+  return (方式) => 新建线锁of(x, 方式, 自动关);
+}
+
+/** useCreateLineLock 的纯判定；自动关 = 公司没开自动分配，灰字不提它（T-0820） */
+export function 新建线锁of(x: 锁, 方式: number | null | undefined, 自动关: boolean): { 锁: 线 | null; 话: string | null; 市场: boolean } {
+  if (!x) return { 锁: null, 话: null, 市场: false };
+  if (!x.市场) return { 锁: x.线, 话: 线锁说明(x.线), 市场: false };
+  const 留 = 方式 !== undefined && 方式 !== null && 方式 !== 0 && 方式 !== 1;
+  return 留 ? { 锁: x.线, 话: 留自己名下话(x.线 === "内贸" ? "外贸" : "内贸", 自动关), 市场: true } : { 锁: null, 话: null, 市场: true };
 }
