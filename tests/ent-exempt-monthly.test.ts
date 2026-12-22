@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/sync/dedupe-client", async (原) => ({ ...(await 原<object>()), 问同事: async () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
@@ -59,6 +59,17 @@ async function 分来的(谁: 人, 分于: Date) {
   await prisma.entLeadAssign.create({ data: { projectId: p.id, toUserId: 谁.id, fromUserId: 市场.id, byUserId: 市场.id, line: "内贸", month: 月份(分于), way: "自动分配", createdAt: 分于, counted: true } });
   return p.id;
 }
+/** 管理又手动把这条（连客户）分给他：和真分配一样留分配记录、转让痕 */
+async function 又分给(id: string, 谁: 人, 于: Date) {
+  const p = await prisma.project.update({ where: { id }, data: { ownerId: 谁.id } });
+  await prisma.customer.update({ where: { id: p.customerId }, data: { salesOwnerId: 谁.id } });
+  await prisma.entLeadAssign.create({ data: { projectId: id, toUserId: 谁.id, fromUserId: 市场.id, byUserId: 市场.id, line: "内贸", month: 月份(于), way: "指定分配", createdAt: 于, counted: true } });
+  // 豁免那行转让痕写的是真实此刻，挪回用例的钟上（在这次分配之前）
+  await prisma.projectNodeLog.updateMany({ where: { projectId: id }, data: { at: new Date(于.getTime() - 60_000) } });
+  await prisma.projectNodeLog.create({ data: { projectId: id, kind: "transfer", userId: 市场.id, toOwnerId: 谁.id, reason: "分配方式：指定分配", at: 于, toPhase: "线索", toNode: "潜客培育" } });
+}
+const 客主 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id }, select: { customer: { select: { salesOwnerId: true } } } })).customer.salesOwnerId;
+const 停用 = async (...们: 人[]) => { await prisma.user.updateMany({ where: { id: { in: 们.map((u) => u.id) } }, data: { active: false } }); 忘掉企业版范围(); };
 const 豁免 = (u: 人, id: string, 现在: Date) => 以(u, () => 豁.放弃线索(u as never, id, "外出", null, 现在));
 const 设次数 = async (n: unknown) => { await setSetting("enterprise.lead_giveup.monthly", n); invalidateSettingsCache(); };
 const 行们 = (u: 人) => prisma.entLeadGiveUp.findMany({ where: { userId: u.id }, orderBy: { month: "asc" } });
@@ -145,6 +156,15 @@ describe("每月次数", () => {
     expect(await 豁免(甲, b, 点(8))).toMatchObject({ ok: true });
   });
 
+  it("同一条同月豁免两次（中间又分回给他）：两次都收到确认通知", async () => {
+    await 设次数(2);
+    const a = await 分来的(甲, 点(0));
+    expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true });
+    await 又分给(a, 甲, 点(5));
+    expect(await 豁免(甲, a, 点(6))).toMatchObject({ ok: true });
+    expect(await prisma.entNotice.count({ where: { userId: 甲.id, title: { contains: "已豁免" } } })).toBe(2);
+  });
+
   it("转不出去：退次数，有人能接了再点还能用", async () => {
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [市场.id]: "禁止", [乙.id]: "禁止", [丙.id]: "禁止" });
     const a = await 分来的(甲, 点(0));
@@ -209,6 +229,7 @@ describe("没开自动分配", () => {
     expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true, 退待分配: true });
     const p = await prisma.project.findUniqueOrThrow({ where: { id: a } });
     expect(p.ownerId).toBe(市场.id);
+    expect(await 客主(a)).toBe(市场.id); // 建线索的人没设线，客户照样跟着走，不留在豁免人名下
     expect(p.awaitAssignAt).not.toBeNull();
     expect(await 行们(甲)).toHaveLength(1);
     expect(await prisma.entLeadMakeup.count()).toBe(0);
@@ -219,19 +240,41 @@ describe("没开自动分配", () => {
     expect(await prisma.entNotice.count({ where: { userId: 甲.id, title: { contains: "已豁免" } } })).toBe(1);
   });
 
-  it("建线索的人停用了：放本线市场管理；谁都没有就不成、不扣次数", async () => {
+  it("建线索的人接不了：本线市场管理 → 没设线的市场管理 → 系统管理员，不给别线的；客户都跟着走", async () => {
     await 写能力开关("auto-assign", false);
-    const 市场二 = await 造人("mkt2", "SALES", "marketing_mgr", "内贸");
-    await prisma.user.update({ where: { id: 市场.id }, data: { active: false } });
-    忘掉企业版范围();
+    const 别线 = await 造人("mkt-w", "SALES", "marketing_mgr", "外贸");
+    const 本线 = await 造人("mkt-n", "SALES", "marketing_mgr", "内贸");
+    const 没线 = await 造人("mkt-0", "SALES", "marketing_mgr");
+    await 停用(市场);
+    await 设次数(5);
+    for (const [序号, 接, 再停] of [[0, 本线, 本线], [1, 没线, 没线], [2, 总管, null]] as const) {
+      const a = await 分来的(甲, 点(序号));
+      if (序号) await prisma.customer.updateMany({ where: { projects: { some: { id: a } } }, data: { bizLine: "内贸" } }); // 客户自己标了线的也一样
+      expect(await 豁免(甲, a, 点(10 + 序号)), 接.name).toMatchObject({ ok: true, 接手人: 接.name, 客户去向: "跟着走" });
+      expect(await 主(a)).toBe(接.id);
+      expect(await 客主(a)).toBe(接.id);
+      if (再停) await 停用(再停);
+    }
+    expect(await prisma.project.count({ where: { ownerId: 别线.id } })).toBe(0);
+  });
+
+  it("建线索的人是别线的：不放回给他，给本线市场管理，客户跟着走", async () => {
+    await 写能力开关("auto-assign", false);
+    const 本线 = await 造人("mkt-n", "SALES", "marketing_mgr", "内贸");
+    await prisma.entMember.update({ where: { userId: 市场.id }, data: { line: "外贸" } }); 忘掉企业版范围();
     const a = await 分来的(甲, 点(0));
     expect(await 豁免(甲, a, 点(1))).toMatchObject({ ok: true });
-    expect(await 主(a)).toBe(市场二.id);
-    await prisma.user.update({ where: { id: 市场二.id }, data: { active: false } });
-    忘掉企业版范围();
+    expect([await 主(a), await 客主(a)]).toEqual([本线.id, 本线.id]);
+  });
+
+  it("只剩别线的市场管理：不成、不扣次数、线索和客户都不动，说清为什么", async () => {
+    await 写能力开关("auto-assign", false);
+    await 造人("mkt-w", "SALES", "marketing_mgr", "外贸");
+    await 停用(市场, 总管);
     const b = await 分来的(乙, 点(2));
-    expect(await 豁免(乙, b, 点(3))).toMatchObject({ ok: false });
-    expect(await 主(b)).toBe(乙.id);
+    const r = await 豁免(乙, b, 点(3));
+    expect(r.ok ? "" : r.error).toMatch(/内贸.*没扣本月豁免次数/);
+    expect([await 主(b), await 客主(b)]).toEqual([乙.id, 乙.id]);
     expect(await 行们(乙)).toHaveLength(0);
   });
 
@@ -244,7 +287,9 @@ describe("没开自动分配", () => {
 });
 
 describe("转让痕新旧两种字都认", () => {
-  it("回收起点、停留天数：旧字、新字一样；详情页取留痕和不取留痕（SQL）一样", async () => {
+  afterEach(() => { vi.useRealTimers(); });
+  it("回收起点、停留天数：旧字、新字都从建线索那天算（5 天，不从转让痕起算 2 天）；详情页取留痕和不取留痕（SQL）一样", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 点(2 * 1440) });
     const 旧字 = "分配方式：自动分配；jia 主动放弃（豁免），原因：外出，转给 yi";
     const 新字 = "分配方式：自动分配；jia 按豁免转出，原因：外出，转给 yi";
     const 结: unknown[] = [];
@@ -256,11 +301,10 @@ describe("转让痕新旧两种字都认", () => {
       for (const 不取留痕 of [true, false]) {
         const r = await 以(乙, () => 读项目详情(乙 as never, a, { 不取留痕 })) as unknown as { p?: { 节点停留天数?: number } };
         const 天 = JSON.stringify(r).match(/"节点停留天数":(\d+)/)?.[1];
-        expect(天).toBeDefined();
         结.push(天);
       }
     }
-    expect(new Set(结).size).toBe(1);
+    expect(结).toEqual(["5", "5", "5", "5"]);
   });
 });
 

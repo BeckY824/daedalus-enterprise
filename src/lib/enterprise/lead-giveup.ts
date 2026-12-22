@@ -426,7 +426,7 @@ async function 放出去(
     kind: 放弃通知种类,
     title: `已豁免：${p.name}`,
     body: `已转给 ${r.接手人}（原因：${认.文字}）。${客户话}本月豁免已用 ${次.已用} 次（每人每月 ${次.上限} 次）；已给你记 1 条待补，下一条自动分配先补给你，补的那条不计入本月已分`,
-    key: `giveup:${projectId}:${me.id}:${月}`,
+    key: `giveup:${projectId}:${me.id}:${占}`,
   });
   return { ok: true, 接手人: r.接手人, customerId: p.customerId, 客户去向: 客户.去向 };
 }

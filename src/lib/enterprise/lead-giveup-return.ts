@@ -1,8 +1,9 @@
 /**
  * 豁免 · 没开自动分配时（T-0737，E-1413 第 9 条）：不挑下一位，线索退回待分配。
- *   - 负责人一格放回建线索的人（他停用了 / 就是豁免的人自己：放本线市场管理，本线没有就放别的市场管理）；一个都没有 = 不成、不扣次数
+ *   - 负责人一格放回建线索的人；他停用了 / 就是豁免的人自己 / 是别线的：本线市场管理 → 没设线的市场管理 → 系统管理员。
+ *     不放给别线的（客户跨线不跟着走，会留在豁免的人名下）；一个都没有 = 不成、不扣次数
  *   - 换负责人、标待分配、转让痕、占的那次写上接手人、停超时链：同一个事务；负责人已不是本人（先被转走 / 改派）= 不成
- *   - 客户随线索（同超时转那套判法）；通知能分配的人和豁免的人；不记待补（没有自动分配就没有「下一条先补」）
+ *   - 客户随线索（同超时转那套判法，只多一条：占位的人没设线，客户也跟着走）；通知能分配的人和豁免的人；不记待补（没有自动分配就没有「下一条先补」）
  */
 import { prisma } from "@/lib/prisma";
 import type { SessionUser } from "@/lib/auth";
@@ -19,6 +20,8 @@ import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 管理员类别们of } from "./org-core";
 import { 读组织于 } from "./org";
+import { 接手人的线 } from "./owner-same-line-core";
+import { 系统管理员们 } from "./tri-state-people";
 import { 规则开着 } from "./rules";
 import { 系统操作人 } from "./scheduled-assign";
 import { 客户随线索, type 客户去向 } from "./reply-overdue";
@@ -38,10 +41,13 @@ export async function 豁免退回待分配(
   const [设, 规则, 存] = await Promise.all([读线部门(), 生效组织规则(), prisma.project.findUnique({ where: { id: p.id }, select: { flowLine: true } })]);
   const 线 = 超时转的线(org, 设, 存?.flowLine, me.id);
   const 市场们 = [...org.成员.keys()].filter((id) => id !== me.id && 管理员类别们of(org, id).has("市场管理")).sort();
-  const 回给 = p.creatorId !== me.id && org.成员.has(p.creatorId)
+  const 线of = (id: string) => 接手人的线(org, id);
+  const 别线 = (id: string) => !!线of(id) && 线of(id) !== 线;
+  const 建的人能接 = p.creatorId !== me.id && org.成员.has(p.creatorId) && !(线 && 别线(p.creatorId));
+  const 回给 = 建的人能接
     ? p.creatorId
-    : 市场们.find((id) => 线 && org.成员.get(id)?.line === 线) ?? 市场们[0];
-  if (!回给) return { ok: false, error: `这条退不回去：建线索的人接不了，也没有市场管理能接。${没扣话}，线索还在你手上` };
+    : 市场们.find((id) => 线 && 线of(id) === 线) ?? 市场们.find((id) => !线of(id)) ?? 系统管理员们(org).filter((id) => id !== me.id && !别线(id)).sort()[0];
+  if (!回给) return { ok: false, error: `这条退不回去：建线索的人接不了，也没有${线 ? `${线}线或` : ""}没设业务线的市场管理、系统管理员能接，请找管理员处理。${没扣话}，线索还在你手上` };
   const 错 = await 看全部(() => 查完再写(async (tx): Promise<string | null> => {
     const 行 = await tx.project.findUnique({ where: { id: p.id } });
     if (!行 || 行.deletedAt || 行.ownerId !== me.id) return 不在手上了;
@@ -67,7 +73,7 @@ export async function 豁免退回待分配(
   let 去向: 客户去向 = "不动";
   let 名们 = new Map<string, string>();
   try {
-    去向 = (await 客户随线索(p.id, p.customerId, me.id, 回给)).去向;
+    去向 = (await 客户随线索(p.id, p.customerId, me.id, 回给, undefined, true)).去向;
   } catch (e) {
     记错("客户没跟过去")(e);
   }

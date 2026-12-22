@@ -16,7 +16,16 @@ import type { OrgCtx } from "./org-shared";
 const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
 const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
-  const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看, 跑 } = ctx;
+  const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看, 跑, 就地 } = ctx;
+  // 豁免次数没存（填得不对 / 服务端没成）：换 key 重画，框里还原成页面上的原值
+  const [次数还原, set次数还原] = useState(0);
+  const 存次数 = async (填的: string) => {
+    const n = 填的.trim() ? Number(填的) : NaN, 原 = value.豁免!.次数;
+    if (n === 原) return;
+    if (!是豁免次数(n)) 就地.error(`每人每月次数填 1 到 ${最多豁免次数} 的整数，没保存，已还原成 ${原} 次`);
+    else if (await 跑("豁免次数", () => 设豁免次数(n, 原), `每人每月豁免改成 ${n} 次`)) return;
+    set次数还原((x) => x + 1);
+  };
   // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
   const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
   const 开着 = (名: 规则名) => {
@@ -75,14 +84,12 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
               {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}
               {名 === "超时自动转" && value.历史起算 && <HistoryFromRow 值={value.历史起算} 能改={能改} 规则开着={开着(名)} />}
               {名 === "主动放弃" && !没买 && 开着(名) && value.豁免 && (
-                <div className="org-rule org-rule-sub" data-set-id="org.rule.lead_giveup_monthly">
+                <div className="org-rule org-rule-sub">
                   <span className="org-rule-name">每人每月</span>
-                  <InputNumber key={value.豁免.次数} size="small" min={1} max={最多豁免次数} precision={0} defaultValue={value.豁免.次数} disabled={!能改 || 忙("豁免次数")}
+                  {/* 不给 min / max / precision：给了 antd 会把 15 悄悄改成 10，提示就出不来 */}
+                  <InputNumber data-set-id="org.rule.lead_giveup_monthly" key={`${value.豁免.次数}-${次数还原}`} size="small" defaultValue={value.豁免.次数} disabled={!能改 || 忙("豁免次数")}
                     aria-label="每人每月豁免次数" data-testid="org-rule-lead-giveup-monthly"
-                    onBlur={(e) => {
-                      const n = Number(e.target.value), 原 = value.豁免!.次数;
-                      if (是豁免次数(n) && n !== 原) void 跑("豁免次数", () => 设豁免次数(n, 原), `每人每月豁免改成 ${n} 次`);
-                    }} />
+                    onBlur={(e) => void 存次数(e.target.value)} />
                   <span className="org-rule-name">次</span>
                   <p className="muted org-rule-say">1 到 {最多豁免次数} 次，按北京自然月算；改了立即生效，按本月已经用掉的次数比。</p>
                 </div>
