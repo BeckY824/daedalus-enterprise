@@ -3,6 +3,7 @@
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
+import { 判客户名, 核客户名, 已确认单位名话, type 确认单位名 } from "@/lib/enterprise/customer-name-rule";
 
 import { 规整外贸档案 } from "@/lib/customer-extra";
 import { 写外贸档案 } from "@/lib/customer-extra-db";
@@ -251,8 +252,8 @@ async function 企业线索撞的(db: Parameters<typeof 全公司查号>[0], pho
 /** 先领取：企业版撞上的客户在客户公海里，不能并，要先去公海领取（P-公海-08）。界面只提示、不摆「并到」 */
 export type 线索撞号 = { 客户名: string | null; 负责人: string; customerId: string | null; 能并: boolean; 在公海?: boolean; 先领取?: boolean };
 
-export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
-  { ok: true; customerId: string; projectId?: string } | { ok: false; error: string; 撞号?: 线索撞号 }
+export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: 确认单位名): Promise<
+  { ok: true; customerId: string; projectId?: string } | { ok: false; error: string; 撞号?: 线索撞号; 名称确认?: string }
 > {
   const user = await requireUser();
   // 1212A-71：线索转化 = 新建客户，同一道拦（开着才判；放在 只用项目挡老入口 前面，理由同 saveLead）
@@ -266,6 +267,10 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
   const 是企业版 = 企业版();
   // E-1033：企业版新建客户名称必填，线索转化建客户也一样；项目模式关着也挡，放在任何写库之前
   if (是企业版 && !hasVisibleText(lead.name)) return { ok: false as const, error: 新建客户名必填话 };
+  // T-0724：线索名就是要建的客户名，按三档判；落在拦的先改线索名
+  const 名挡 = 是企业版 ? 核客户名(lead.name, [lead.contact], 确认) : null;
+  if (名挡) return 名挡;
+  const 确认了 = 是企业版 && 判客户名({ 名: lead.name }).档 === "提醒";
   // 外贸：没有电话、有邮箱的线索按邮箱认人建档（2026-10-07，同客户表单和导入，lib/email-dedupe.ts）
   const 邮箱 = 线索认人邮箱(lead, b.template === "trade");
   // 手机号是学员的查重主键，没有就无法建档
@@ -334,14 +339,16 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
     }
 
     // 线索名 → 公司、联系人 → 姓名、行业和来源一起带过去（审查 M13），规则在 lib/lead-convert.ts
-    const 档案 = 线索转档案(lead, b.fields, b.template === "trade");
+    // 企业版客户名是单位（T-0724）：用线索名，不拿联系人姓名当客户名
+    const 转 = 线索转档案(lead, b.fields, b.template === "trade");
+    const 档案 = 是企业版 ? { ...转, name: lead.name.trim() } : 转;
     /*
       企业版客户没有电话（E-260，客户「客户没有电话这一说法」）：客户主表电话存空串，号记在主要联系人上；
       线索没写联系人、带着号的也建一位主要联系人，姓名按客户名拆（同老线索转项目 lead-to-project.ts）。企业版只用项目时这条路挡着，项目模式关着才走得到
     */
     const 企 = 企业版();
     const 建联系人 = Boolean(lead.contact?.trim()) || (企 && Boolean(phone || lead.email?.trim()));
-    const 联系人名 = lead.contact?.trim() || 客户名拆人名(档案.name);
+    const 联系人名 = lead.contact?.trim() || (确认了 ? "" : 客户名拆人名(档案.name));
     const customer = await tx.customer.create({
       data: await 带客户编号(tx, {
         name: 档案.name,
@@ -387,7 +394,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进): Promise<
 
   await recordAudit({
     user, action: "convert", entity: "Lead", entityId: id,
-    summary: `线索「${lead.name}」转为${b.customer}`,
+    summary: `线索「${lead.name}」转为${b.customer}${确认了 ? 已确认单位名话([lead.name.trim()]) : ""}`,
     detail: { leadId: id, customerId: outcome.customerId, phone },
   });
   await 转项目之后(user, lead, outcome.customerId, outcome.projectId);

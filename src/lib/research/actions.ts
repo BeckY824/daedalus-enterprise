@@ -18,6 +18,7 @@
  * （「其他记录」类型）；新开一张表要改同步协议、要等所有人升级。
  * 报告正文由这里按状态重新生成（report.ts），不收浏览器交上来的文字。
  */
+import type { 名称挡, 确认单位名 } from "@/lib/enterprise/customer-name-rule";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "../auth";
 import { prisma } from "../prisma";
@@ -104,9 +105,9 @@ export async function 认联系方式(s: string | undefined): Promise<{ email: s
 }
 
 export async function 新建客户并存背调(
-  input: { name: string; country?: string; email?: string; phone?: string },
+  input: { name: string; country?: string; email?: string; phone?: string; 确认单位名?: 确认单位名 },
   状态原始: unknown,
-): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+): Promise<{ ok: true; id: string } | 名称挡> {
   const me = await requireUser();
   // 开关关着先拦：不然客户建出来了、报告存不上（存背调到客户 里也判，这里是不留半截）
   if (企业版() && !(await 客户背调开着())) return { ok: false, error: 背调未开话 };
@@ -126,6 +127,7 @@ export async function 新建客户并存背调(
   const 建 = await saveCustomer({
     ...(企业版() ? { 企业资料: { bizLine: 是业务线(我的线) ? 我的线 : "暂不分配" } } : {}),
     name: (input.name || s.目标.name).trim(),
+    确认单位名: input.确认单位名,
     phone: (input.phone ?? "").trim(),
     school: null,
     grade: null,
@@ -141,7 +143,7 @@ export async function 新建客户并存背调(
     extra: { country: 国家 || null, email: (input.email ?? "").trim() || null, source: "AI 背调" },
   });
   // 「存进客户」那里只显示一行字、没有确认卡：撞上已有客户用不提确认卡的说法（T-0758）
-  if (!建.ok) return { ok: false, error: 无卡撞说法(建) };
+  if (!建.ok) return { ok: false, error: 无卡撞说法(建), ...(建.名称确认 ? { 名称确认: 建.名称确认 } : {}) };
   const 存 = await 存背调到客户(建.id, s);
   return 存.ok ? { ok: true, id: 建.id } : { ok: false, error: `客户建好了，但报告没存上：${存.error}` };
 }

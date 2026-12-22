@@ -37,13 +37,13 @@ import { 入口建档向导 } from "@/lib/enterprise/dupe-ledger";
 import { 验联系人号码们, 号码种类表, 种类叫法, type 验好的行 } from "@/lib/enterprise/customer-v2-db";
 import { 每人最多号码 } from "@/lib/enterprise/customer-v2";
 import type { Prisma } from "@/generated/prisma";
-import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们 } from "@/lib/project/hook";
+import { 登记接着建, 记已判负责人, 记会分出去, 记联系人带号, 记接着号们, 记接着联系人名们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止, 终止免下一步 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { hasVisibleText } from "@/lib/form-validation";
-import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
+import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint"; import { 核客户名 } from "@/lib/enterprise/customer-name-rule";
 import { 规整向导, 规整沟通, 向导接着建, 规整只建客户, 只建客户接着建, 项目来源默认, 占位名提示, 下一步不能早于今天, type 建好的, type 建好的客户, type 向导联系人, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 补潜客培育 } from "@/lib/project/nurture";
 import { 新项目起点 } from "@/lib/project/first-node-db";
@@ -386,7 +386,7 @@ export async function 建档向导(输入: 建档向导输入) {
     记已判负责人(接着); // 上面已按最终负责人判过接收（指定看那位、留自己看自己、过渡建不判）；客户那一步不再按自建重判
     // 联系人带着号：第一行可以空着（M-必填-01 任一联系方式；只有座机这类占不了企业号码的号也能建）。第一行的号建好也记到主要联系人（saveCustomer，E-260）
     if (号码行?.有) 记联系人带号(接着);
-    记接着号们(接着, 向导号字们(input));
+    记接着号们(接着, 向导号字们(input)); 记接着联系人名们(接着, [好.联系人.name]);
     let r: Awaited<ReturnType<typeof saveCustomer>>;
     try {
       // 新客户的业务线跟项目走（客户那一步没另选时；交了个空的也算没选，M-必填-13）。
@@ -471,7 +471,9 @@ async function 建档前挡(me: Awaited<ReturnType<typeof requireUser>>, 输入:
   if (新建挡) return { ok: false as const, error: 新建挡 };
   // E-1033：页面上新建客户名称必填，建档向导 / 只建客户一律在最前面挡（后面各步不留半截；saveCustomer 落库也拦）
   if (企 && !hasVisibleText(String((客户 as { name?: unknown }).name ?? ""))) return { ok: false as const, error: 新建客户名必填话 };
-  return null;
+  // T-0724：名称三档也在最前面判（下面号码查重会写撞号台账、写协同），saveCustomer 落库再判一次
+  const 名 = 客户 as { name?: unknown; 确认单位名?: unknown };
+  return 企 ? 核客户名(String(名.name ?? ""), [(输入 as { 联系人?: { name?: string | null } | null }).联系人?.name], 名.确认单位名) : null;
 }
 
 /*
@@ -583,7 +585,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     await 记别的号行(tx, customerId, 建了.contactId ?? null, 别的号行);
   }));
   if (号码行?.有) 记联系人带号(接着);
-  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 }));
+  记接着号们(接着, 向导号字们({ 客户, 联系人: 输入.联系人 })); 记接着联系人名们(接着, [好.联系人.name]);
   let r: Awaited<ReturnType<typeof saveCustomer>>;
   try {
     // 项目分配里的 下一步已填 只认服务端按首条沟通的下一步算的（E-951 市场判定要看），浏览器交的盖掉

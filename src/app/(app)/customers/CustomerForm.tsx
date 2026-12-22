@@ -39,6 +39,7 @@ import { 渠道触点们, 客户介绍触点 } from "@/lib/enterprise/touchpoint
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useScrollErr } from "@/lib/use-scroll-err";
 import { 全称提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 
 export type CustomerRow = {
   id: string;
@@ -187,6 +188,8 @@ function useReferrerCandidates(要: boolean, 现有: Option | null) {
  * 只定写在哪，不改原因的话。外贸邮箱 / 微信 / 阿里 ID 的撞号带「申请挂靠」条，仍留在框顶。
  */
 const 客户字段对照: 字段对照 = [
+  [/^客户简称：/, ["shortName"]],
+  [/对个人的称呼|看着像人名|^客户名称和联系人|^已有同名客户/, ["name"]],
   [/渠道触点|客户来源（/, ["touchpoint"]],
   [/渠道负责人/, ["channelOwnerId"]],
   [/渠道/, ["channelId"]],
@@ -381,7 +384,8 @@ function CustomerFormInner({
     // 编辑时换了销售负责人：客户名下的项目跟着走（企业版同事负责的留下，P-转-07），先列出来问一句（D-36）；取消 = 留在表单里
     setSaving(true);
     try {
-      const res = await saveCustomer({
+      const res = await 问单位名再存((确认单位名) => saveCustomer({
+        确认单位名,
         id: editing?.id,
         updatedAt: editing?.updatedAt,
         // 打开表单那一刻的值。服务端靠它区分「对方改的」和「我改的」，
@@ -468,7 +472,7 @@ function CustomerFormInner({
           原来每次都传——这一格的初值就是现在的渠道负责人，于是换了推荐渠道，负责人还被当成「手工指定」钉在旧的人身上（排查 A4）
         */
         ...(editing && form.isFieldTouched("channelOwnerId") ? { channelOwnerId: v.channelOwnerId ?? null } : {}),
-      });
+      }));
       if (!res.ok) {
         // 并发冲突要留在原地把话说清楚，用一闪而过的 toast 说不明白
         if (res.conflict) {
