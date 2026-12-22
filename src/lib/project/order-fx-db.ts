@@ -14,6 +14,7 @@ import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 回款汇率写 } from "@/lib/team-scope";
 import { 回款汇率开着 } from "./payment-fx-switch";
+import { 汇率补上补固定 } from "./commission-fx-autofix";
 import { 取回款汇率, 日字 } from "./payment-fx-db";
 import { 差得多话, 原因上限话, 手录要原因话, 手录原因上限, 汇率变了话, 没取到话, 不知哪天话 } from "./order-fx";
 import { 能看合同 } from "./contracts-db";
@@ -85,7 +86,7 @@ export async function 补取赢单汇率(projectId: string, deps?: Partial<FxDep
 }
 
 /** 补取，并带回头一个没取到的原因（FxFailReason 或 no_rate = 取到了但没有率）：「重取」按它给页面说清楚；全取到 / 没有要取的 = 原因空 */
-export async function 补取赢单汇率明细(projectId: string, deps?: Partial<FxDeps>): Promise<{ 取到: number; 原因?: string }> {
+export async function 补取赢单汇率明细(projectId: string, deps?: Partial<FxDeps>, 谁?: 写人): Promise<{ 取到: number; 原因?: string }> {
   if (!回款汇率开着()) return { 取到: 0 };
   await 补建赢单汇率行(projectId);
   const 币们 = await 外币们(prisma, projectId);
@@ -99,6 +100,8 @@ export async function 补取赢单汇率明细(projectId: string, deps?: Partial
     const 赢 = await 回款汇率写(() => prisma.entProjectFx.updateMany({ where: { id: r.id, day: r.day, rate: null, confirmedAt: null }, data: { rate: 列.fxRate, rateDay: 列.fxRateDay, source: "auto" } }));
     取到 += 赢.count;
   }
+  // 已确认、因为缺汇率没固定的提成当场固定（T-0698）；重取时汇率早就在、只是没固定的也补上
+  if (取到 || 谁) await 查完再写((tx) => 汇率补上补固定(tx, 谁 ?? null, projectId, deps?.now?.() ?? new Date()));
   return { 取到, ...(原因 ? { 原因 } : {}) };
 }
 
@@ -151,6 +154,7 @@ export async function 录赢单汇率(me: 写人, projectId: string, currency: s
     const 赢 = await tx.entProjectFx.updateMany({ where: { id: r.id, confirmedAt: r.confirmedAt }, data: { rate: 好.rate, source: 只确认 ? "auto" : "manual", manualReason: 只确认 ? null : 说, confirmedById: me.id, confirmedAt: 现在 } });
     if (!赢.count) return 拒(汇率已锁话);
     await 记日志(tx, me, 直改 ? "order-fx-override" : "order-fx-confirm", p.id, `${直改 ? "改了已锁定的" : "录了"}赢单日汇率${直改 ? "" : "并锁定"}：1 ${r.currency} = ${好.rate} 元（${p.name}）`, { 币种: r.currency, 改前: { rate: r.rate, source: r.source, 已锁: 直改 }, 改后: { rate: 好.rate, source: 只确认 ? "auto" : "manual" }, 原因: 说 || null, 日: r.day, 差大仍确认: !只确认 && r.rate != null && r.source === "auto" && 差得多吗(好.rate, r.rate) }, 现在);
+    await 汇率补上补固定(tx, me, p.id, 现在); // 已确认、因为缺汇率没固定的提成当场固定（T-0698）
     return { ok: true as const, projectId: p.id, rate: 好.rate };
   }));
 }
@@ -164,7 +168,7 @@ export async function 重取赢单汇率(me: 写人, projectId: string, deps?: P
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, ownerId: true, creatorId: true, pooledAt: true, deletedAt: true, members: { where: { inviteStatus: "JOINED" as const }, select: { userId: true } } } });
   if (!p || p.deletedAt) return 拒(项目不在话);
   if (!能看合同(me, org, { ...p, 已加入: p.members.map((m) => m.userId) })) return 拒(不能录话);
-  const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps);
+  const { 取到: 新取, 原因 } = await 补取赢单汇率明细(p.id, deps, me);
   // 按「还有没有没录的」给话：补取这一下没取到、但后台刚取到的也算取到
   const 币们 = await 外币们(prisma, p.id);
   const 有率 = new Set((await prisma.entProjectFx.findMany({ where: { projectId: p.id, rate: { not: null } }, select: { currency: true } })).map((x) => x.currency));

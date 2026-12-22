@@ -3,39 +3,47 @@
 import { useState } from "react";
 import { 只有谁能改话 } from "@/lib/project/commission-rate-words";
 import { useDirtyMark } from "@/lib/settings-dirty";
-import { Button, Card, Input, Select, Space } from "antd";
+import { Button, Card, Input, Modal, Select, Space, Tag } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 改按人提成比例 } from "@/app/(app)/projects/commission-actions";
-import { type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径 } from "@/lib/project/commission";
+import { 档一样, 看到的溢价of, type 三套提成比例, type 提成范围, type 按人提成比例, type 按人提成提交, type 结算口径, type 溢价档, type 看到的溢价 } from "@/lib/project/commission";
 import { 存法 } from "./project-shared";
 import RateInput from "./RateInput";
+import PerUserTiers, { 档草稿问题, type 档草稿 } from "./PerUserTiers";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import { 结算底价名 } from "@/lib/project/settle-names";
 
 /**
  * 提成比例 · 按人设置（10-28 用户「以销售个人为单位」）：给某个销售单独定底价、溢价比例，比业务线那一套优先；
  * 留空的那项跟他业务线的那一套。只交真改过的那几项（T-0745：别人同时在改别的人、或同一个人的别的项，都不会被冲掉）；每改一个人进操作记录。
+ * 溢价可以按金额分档（T-0698）：点「按金额分档」展开成表（PerUserTiers），存之前看一眼影响；动手改时看到的那一份一起交，别人先改过就被拦。
  * 人多了有个按名字找的框；名字太长省略、悬停看全
  */
-type 一人 = { 底价比例: 比例格; 溢价比例: 比例格; 口径: 结算口径; 结算金额比例: 比例格 };
+type 一人 = { 底价比例: 比例格; 溢价比例: 比例格; 口径: 结算口径; 结算金额比例: 比例格; 溢价分档: 档草稿[] | null };
+/** 看 = 动手改溢价那一刻库里的溢价（分档要整张核对），不是要存的一格 */
+type 一人草稿 = Partial<一人> & { 看?: 看到的溢价 };
 /** 草稿只放改过的那几项；没改过的一直照库里的新值显示 */
-type 草稿单设 = Record<string, Partial<一人>>;
+type 草稿单设 = Record<string, 一人草稿>;
 const 叫法 = { 底价比例: "底价提成比例", 溢价比例: "溢价提成比例", 结算金额比例: "结算金额提成比例" } as const;
-const 原值 = (比例: 按人提成比例, id: string): 一人 => ({ 底价比例: 比例[id]?.底价比例 ?? null, 溢价比例: 比例[id]?.溢价比例 ?? null, 口径: 比例[id]?.口径 ?? "底价", 结算金额比例: 比例[id]?.结算金额比例 ?? null });
+const 原值 = (比例: 按人提成比例, id: string): 一人 => ({ 底价比例: 比例[id]?.底价比例 ?? null, 溢价比例: 比例[id]?.溢价比例 ?? null, 口径: 比例[id]?.口径 ?? "底价", 结算金额比例: 比例[id]?.结算金额比例 ?? null, 溢价分档: 比例[id]?.溢价分档 ?? null });
 /** 去掉和库里一样的项（存好了的、改回原样的） */
-const 只留改过 = (草稿: 草稿单设, 比例: 按人提成比例): 草稿单设 => Object.fromEntries(Object.entries(草稿).flatMap(([id, x]): [string, Partial<一人>][] => {
+const 只留改过 = (草稿: 草稿单设, 比例: 按人提成比例): 草稿单设 => Object.fromEntries(Object.entries(草稿).flatMap(([id, { 看, ...x }]): [string, 一人草稿][] => {
   const 原 = 原值(比例, id);
-  const 剩 = Object.entries(x).filter(([k, v]) => v !== 原[k as keyof 一人]);
-  return 剩.length ? [[id, Object.fromEntries(剩) as Partial<一人>]] : [];
+  // 库里的档位表认不出时，溢价那两格交什么都算改了（重配）
+  const 坏 = !!比例[id]?.溢价分档坏;
+  const 剩 = Object.fromEntries(Object.entries(x).filter(([k, v]) => (k === "溢价分档" ? !(v === null ? 原.溢价分档 === null && !坏 : 档一样(v as 溢价档[], 原.溢价分档 as 溢价档[] | null)) : v !== 原[k as keyof 一人] || (坏 && k === "溢价比例")))) as Partial<一人>;
+  if (!Object.keys(剩).length) return [];
+  return [[id, 剩.溢价比例 !== undefined || 剩.溢价分档 !== undefined ? { ...剩, 看 } : 剩]];
 }));
 /** 这个口径下摆不摆这一格；收起的格不校验、不提交（T-0749），切回来草稿还在 */
 const 摆着 = (k: string, 按金额: boolean) => k === "口径" || (k === "结算金额比例") === 按金额;
 const 搜索门槛 = 8;
 
 export default function PerUserRatesCard({
-  三套, 人们, 比例, 开关, 能改, 忙, 存,
+  三套, 人们, 比例, 开关, 项目数, 能改, 忙, 存,
 }: {
   三套?: 三套提成比例; 人们: { id: string; name: string; 范围: 提成范围 }[]; 比例: 按人提成比例; 开关?: { 每人选: boolean; 隐底价: boolean };
+  /** 每人名下没固定 / 已固定的项目数：改分档、保存前给人看一眼影响 */ 项目数?: Record<string, { 没固定: number; 已固定: number }>;
   能改: boolean; 忙: boolean; 存: 存法;
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
@@ -45,7 +53,7 @@ export default function PerUserRatesCard({
   if (上回 !== 比例) {
     set上回(比例);
     // 口径已经存进去的人，收起那几格的旧草稿一起丢掉，免得以后切回来又冒出来
-    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 选口径 && 比例[id]?.口径 === "结算金额")))]);
+    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, 一人草稿] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 选口径 && 比例[id]?.口径 === "结算金额")))]);
     set草稿(Object.fromEntries(剩.filter(([, x]) => Object.keys(x).length)));
   }
   const [找, set找] = useState("");
@@ -53,17 +61,32 @@ export default function PerUserRatesCard({
   const 按金额 = (id: string) => 选口径 && 值(id).口径 === "结算金额"; // 每人选关着就按底价算，存过的口径不作数；隐藏结算底价不强制口径，每人仍可选（T-0696，E-1508 03）
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 每人选没开：只交底价、溢价（和从前一样），库里存的口径、结算金额比例不动
-  const 改了的 = Object.fromEntries(Object.entries(草稿).filter(([id]) => 名.has(id)).flatMap(([id, x]): [string, Partial<一人>][] => {
-    const 交: Partial<一人> = Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 按金额(id)) && (选口径 || k === "底价比例" || k === "溢价比例")));
+  const 改了的 = Object.fromEntries(Object.entries(草稿).filter(([id]) => 名.has(id)).flatMap(([id, { 看: _看, ...x }]): [string, Partial<一人>][] => {
+    const 交: Partial<一人> = Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 按金额(id)) && (选口径 || k === "底价比例" || k === "溢价比例" || k === "溢价分档")));
     return Object.keys(交).length ? [[id, 交]] : [];
   }));
   const 问题 = Object.entries(改了的).flatMap(([id, x]) => (["底价比例", "溢价比例", "结算金额比例"] as const).map((k) => {
     const 错 = 比例格问题(x[k] ?? null, 叫法[k]);
     return 错 && `${名.get(id)}：${错}`;
-  })).find(Boolean);
+  }).concat(x.溢价分档 ? [档草稿问题(x.溢价分档)].map((错) => 错 && `${名.get(id)}：${错}`) : [])).find(Boolean);
   const 有改动 = Object.keys(改了的).length > 0;
   useDirtyMark("seg-per-user-rates", 有改动 ? 1 : 0);
   const 改 = <K extends keyof 一人>(id: string, 哪个: K, v: 一人[K]) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], [哪个]: v } }, 比例));
+  /** 改溢价（一个比例 ↔ 分档，二选一）：头一下记住看到的那一份 */
+  const 改溢价 = (id: string, v: { 溢价比例: 比例格; 溢价分档: 档草稿[] | null }) => set草稿((d) => 只留改过({ ...d, [id]: { ...d[id], ...v, 看: d[id]?.看 ?? 看到的溢价of(比例[id]) } }, 比例));
+  const 改档 = (id: string, 档: 档草稿[]) => 改溢价(id, 档.length > 1 ? { 溢价比例: null, 溢价分档: 档 } : { 溢价比例: 档[0].比例, 溢价分档: null });
+  const [碰过, set碰过] = useState(false);
+  const [看影响, set看影响] = useState<{ 谁: string; 没固定: number; 已固定: number } | null>(null); // 点保存那一刻记下来：存成之后草稿清了，框里的字不跟着变空
+  /** 这次改动里改前或改后有分档的人：保存前看一眼影响，溢价带上看到的那一份 */
+  const 分档人 = Object.keys(改了的).filter((id) => (改了的[id].溢价比例 !== undefined || 改了的[id].溢价分档 !== undefined) && (改了的[id].溢价分档 || 比例[id]?.溢价分档 || 比例[id]?.溢价分档坏));
+  const 要交的 = (): 按人提成提交 => Object.fromEntries(Object.entries(改了的).map(([id, x]) => {
+    if (!分档人.includes(id)) return [id, x];
+    // 二选一：交档位表就不带溢价比例；改回一个比例，留空也要交（= 跟业务线）
+    const { 溢价比例, 溢价分档, ...别的 } = x;
+    return [id, { ...别的, ...(溢价分档 ? { 溢价分档 } : { 溢价比例: 溢价比例 ?? null }), 看到的: 草稿[id].看 }];
+  })) as 按人提成提交;
+  const 影响 = 分档人.reduce((a, id) => ({ 没固定: a.没固定 + (项目数?.[id]?.没固定 ?? 0), 已固定: a.已固定 + (项目数?.[id]?.已固定 ?? 0) }), { 没固定: 0, 已固定: 0 });
+  const 存一次 = () => 存(() => 改按人提成比例(要交的()));
   const 词 = 找.trim().toLowerCase();
   const 显示 = 词 ? 人们.filter((u) => u.name.toLowerCase().includes(词)) : 人们;
   const 单设数 = 人们.filter((u) => 比例[u.id]).length;
@@ -86,8 +109,17 @@ export default function PerUserRatesCard({
           {显示.map((u) => {
             const 线 = 三套?.[u.范围]; // 没给三套（财务栏）：不显示业务线的比例数字
             const v = 值(u.id);
+            const 档 = 按金额(u.id) ? null : v.溢价分档;
+            const 坏 = !按金额(u.id) && !!比例[u.id]?.溢价分档坏 && 草稿[u.id]?.溢价比例 === undefined && !档;
+            const 底价格 = (
+              <RateInput data-set-id="project.commission.person_floor"
+                aria-label={`${u.name} 底价提成比例`} className="pu-w120" disabled={!能改}
+                placeholder={线 ? String(线.底价比例) : "跟业务线"} value={v.底价比例} 改={(x) => 改(u.id, "底价比例", x)}
+              />
+            );
             return (
-              <div key={u.id} style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+              <div key={u.id}>
+              <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
                 <span
                   title={u.name}
                   style={{ flex: "0 1 160px", minWidth: 0, maxWidth: 160, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
@@ -101,20 +133,18 @@ export default function PerUserRatesCard({
                       value={v.口径} onChange={(x) => 改(u.id, "口径", x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
                   </span>
                 )}
-                {!按金额(u.id) && <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-                  底价比例
-                  <RateInput data-set-id="project.commission.person_floor"
-                    aria-label={`${u.name} 底价提成比例`} style={{ width: 120 }} disabled={!能改}
-                    placeholder={线 ? String(线.底价比例) : "跟业务线"} value={v.底价比例} 改={(x) => 改(u.id, "底价比例", x)}
-                  />
-                </span>}
-                {!按金额(u.id) && <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                {档 && <Tag color="blue">溢价分 {档.length} 档</Tag>}
+                {!按金额(u.id) && !档 && <span className="pu-inline">底价比例{底价格}</span>}
+                {!按金额(u.id) && !档 && <span className="pu-inline">
                   溢价比例
                   <RateInput data-set-id="project.commission.person_premium"
-                    aria-label={`${u.name} 溢价提成比例`} style={{ width: 120 }} disabled={!能改}
-                    placeholder={线 ? String(线.溢价比例) : "跟业务线"} value={v.溢价比例} 改={(x) => 改(u.id, "溢价比例", x)}
+                    aria-label={`${u.name} 溢价提成比例`} className="pu-w120" disabled={!能改}
+                    placeholder={坏 ? "要重新配" : 线 ? String(线.溢价比例) : "跟业务线"} value={v.溢价比例} 改={(x) => 改溢价(u.id, { 溢价比例: x, 溢价分档: null })}
                   />
+                  {能改 && <Button data-set-id="project.commission.person_tier_on" type="link" size="small" aria-label={`${u.name} 按金额分档`}
+                    onClick={() => { set碰过(false); 改溢价(u.id, { 溢价比例: null, 溢价分档: 比例[u.id]?.溢价分档 ?? [{ 起: 0, 比例: v.溢价比例 ?? 线?.溢价比例 ?? null }, { 起: 100000, 比例: null }] }); }}>按金额分档</Button>}
                 </span>}
+                {坏 && <span className="pu-err">溢价分档认不出来，提成先不算，请重新配</span>}
                 {选口径 && 按金额(u.id) && (
                   <span className="pu-inline">
                     结算金额比例
@@ -124,19 +154,31 @@ export default function PerUserRatesCard({
                     />
                   </span>
                 )}
-                {!按金额(u.id) && <span style={{ color: "var(--text-muted)", fontSize: 12 }}>留空跟{u.范围}</span>}
+                {!按金额(u.id) && !档 && <span className="pu-muted">留空跟{u.范围}</span>}
+              </div>
+              {档 && <PerUserTiers 名={u.name} 档={档} 改={(x) => 改档(u.id, x)} 改回一个={() => 改溢价(u.id, { 溢价比例: 档[0].比例, 溢价分档: null })} 底价格={底价格} 底价说明={`留空跟${u.范围}`} 能改={能改} 碰了={() => set碰过(true)} />}
               </div>
             );
           })}
         </div>
       )}
-      {能改 && 有改动 && 问题 && <div style={{ color: "var(--danger-text)", marginBottom: 8 }}>{问题}</div>}
+      {能改 && 有改动 && 问题 && <div className={`pu-prob${分档人.length && !碰过 ? "" : " is-err"}`}>{问题}</div>}
       {能改 && 人们.length > 0 && (
         <Space wrap>
-          <SaveButton disabled={忙 || !有改动 || !!问题} 做={() => 存(() => 改按人提成比例(改了的 as 按人提成提交))}>保存</SaveButton>
+          {分档人.length
+            ? <Button data-set-id="project.act.projectsettingstab14" type="primary" disabled={忙 || !!问题} onClick={() => set看影响({ 谁: 分档人.map((id) => 名.get(id)).join("、"), ...影响 })}>保存</Button>
+            : <SaveButton disabled={忙 || !有改动 || !!问题} 做={存一次}>保存</SaveButton>}
           {有改动 && <Button data-set-id="project.act.projectsettingstab14" disabled={忙} onClick={() => set草稿({})}>撤销改动</Button>}
         </Space>
       )}
+      <Modal
+        open={!!看影响} title="保存前看一眼影响" onCancel={() => set看影响(null)}
+        footer={<Space><Button data-set-id="project.act.projectsettingstab14" onClick={() => set看影响(null)}>取消</Button><SaveButton disabled={忙 || !!问题} 做={存一次} 成了={() => set看影响(null)}>确认保存</SaveButton></Space>}
+      >
+        <div className="pu-tier"><Tag color="orange">预估会变</Tag>{看影响?.谁} 名下还没固定的项目{项目数 ? `（${看影响?.没固定 ?? 0} 个）` : ""}</div>
+        <div className="pu-tier"><Tag color="green">不变</Tag>已经固定的提成{项目数 ? `（${看影响?.已固定 ?? 0} 个）` : ""}</div>
+        <div className="pu-muted">保存后操作记录会写下每个人改前、改后的整张档位表。</div>
+      </Modal>
     </Card>
   );
 }

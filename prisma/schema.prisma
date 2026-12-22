@@ -1956,6 +1956,10 @@ model EntCommission {
   fixedRateAmount  Float?
   /// 结算金额口径固定时的成交币种（底价口径看 basePriceCurrency）；底价口径 null
   fixedCurrency    String?
+  /// 固定时的溢价档位（T-0698，JSON：[{起, 比例}]）；null = 当时是单一溢价比例（看 fixedRatePremium，老数据都是 null）。有值时 fixedRatePremium 为 null
+  fixedPremiumTiers String?
+  /// 固定时拿来比档的赢单日汇率（1 单位外币折多少人民币）；人民币、溢价为 0、单一比例 = null
+  fixedTierFxRate  Float?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 }

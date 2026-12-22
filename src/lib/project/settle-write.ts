@@ -24,7 +24,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 补底价键, 固定实际提成, 固定行算式合计, 事务里负责人的口径, 财务能写底价 } from "./commission-db";
+import { 补底价键, 固定实际提成, 分档卡在哪, 事务里负责人的口径, 财务能写底价 } from "./commission-db";
+import { 固定行算式合计, 清固定列 } from "./commission-tiers-db";
 import { 有效底价, 显示底价 } from "./commission";
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
@@ -348,7 +349,7 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
 export type 确认看到的 = { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null };
 
 /** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库）；首页 AI 查提成也用它（agent/commission-unfixed.ts） */
-export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user">, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">): Promise<string | undefined> {
+export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user" | "project" | "entMember" | "entProjectFx">, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">): Promise<string | undefined> {
   const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } });
   if (c?.fixedAt) return 没固定原因.已固定;
   if (p.result === 异常结局) return 没固定原因.异常;
@@ -358,6 +359,8 @@ export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "ent
   if ((await 事务里负责人的口径(tx, p.ownerId)).口径 === "结算金额") return 没固定原因.待配比例;
   if (!c || 有效底价(c.basePrice) == null) return 没固定原因.没底价;
   if ((c.basePriceCurrency || p.currency) !== (p.settleCurrency || p.currency)) return 没固定原因.币种对不上;
+  const 卡 = await 分档卡在哪(tx, p.id);
+  if (卡) return 卡.种 === "分档坏" ? 没固定原因.分档坏 : `缺 ${卡.币种} 的${没固定原因.缺赢单汇率.slice(1)}`;
   return undefined;
 }
 
@@ -429,7 +432,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
     // 确认时刻为空的已确认行（早期手工造的）：页面按 0 传，库里也空才算对得上；历史迁移脚本现在写了确认时刻（settle-history.ts），和普通确认一样按时刻比
     const 库里确认时刻 = p.settleConfirmedAt ? p.settleConfirmedAt.getTime() : 0;
     if (typeof 看到的确认时刻 !== "number" || 看到的确认时刻 !== 库里确认时刻) return 拒(撤销确认对不上话);
-    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true } });
+    const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { fixedAt: true, fixedDeal: true, fixedBase: true, fixedRateBase: true, fixedRatePremium: true, fixedTotal: true, basePriceCurrency: true, fixedMode: true, fixedRateAmount: true, fixedCurrency: true, fixedPremiumTiers: true, fixedTierFxRate: true } });
     const 本次固定 = !!c?.fixedAt && !!p.settleConfirmedAt && c.fixedAt.getTime() >= p.settleConfirmedAt.getTime();
     if (c?.fixedAt && !本次固定) return 拒(上线前已固定不能撤话);
     const 改 = await tx.project.updateMany({
@@ -454,7 +457,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       }
       await tx.entCommission.updateMany({
         where: { projectId: p.id, fixedAt: { not: null } },
-        data: { fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null, fixedMode: null, fixedRateAmount: null, fixedCurrency: null },
+        data: 清固定列,
       });
     }
     await tx.auditLog.create({

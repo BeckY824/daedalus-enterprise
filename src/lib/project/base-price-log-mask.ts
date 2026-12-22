@@ -18,7 +18,7 @@ export const 已隐藏 = "已隐藏";
 type 遮 = { 底价: boolean; 结算比例: boolean };
 type 日志 = { entity: string; entityId: string | null; summary: string; detail: string | null };
 
-const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|提成键";
+const 底价词 = "底价|溢价|basePrice|fixedBase|fixedRateBase|fixedRatePremium|fixedPremiumTiers|提成键";
 const 比例词 = "结算金额比例|结算金额提成比例|fixedRateAmount";
 const 带底价 = new RegExp(`${底价词}|${比例词}`);
 // 全角数字也算：按算式填底价时明细照存原文，「=７５０００×1」换不掉就漏了

@@ -386,3 +386,77 @@ it("隐藏结算底价开着（T-0696）：不强制口径，口径照样能选�
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 底价比例: 3 }, u3: { 口径: "底价" } });
   } finally { await page.close(); }
 });
+
+// ===== T-0698 溢价按金额分档（设计稿 E-1518） =====
+it("按金额分档：展开成表、实时算例 12 万 = 38,000；没填好存不了；存之前看一眼影响，只交整张档位表和看到的那一份", async () => {
+  const { page, errors, 按人卡 } = await open(true, 1280, "none", true);
+  try {
+    await 按人卡.waitFor();
+    await 按人卡.getByRole("button", { name: "李四 按金额分档" }).click();
+    const 表 = 按人卡.getByTestId("premium-tiers"), 存 = 按人卡.getByRole("button", { name: /保\s*存/ });
+    expect(await 按人卡.innerText()).toContain("溢价分 2 档");
+    expect(await 表.innerText()).toContain("填好各档后出算例");
+    expect(await 存.isDisabled(), "第 2 档比例没填").toBe(true);
+    const 二 = 表.getByLabel("李四 第 2 档比例");
+    await 二.fill("40"); await 二.blur();
+    await expect.poll(() => 表.innerText()).toMatch(/前 100,000 × 30%\s*= 30,000[\s\S]*其中 20,000 × 40%\s*= 8,000[\s\S]*溢价提成\s*= 38,000/);
+    const 起 = 表.getByLabel("李四 第 2 档起点");
+    await 起.fill("0"); await 起.blur();
+    expect(await 按人卡.innerText()).toContain("李四：第 2 档的起点要比上一档大");
+    expect(await 存.isDisabled()).toBe(true);
+    await 起.fill("100000"); await 起.blur();
+    await 存.click();
+    const 框 = page.getByRole("dialog");
+    await expect.poll(() => 框.innerText()).toContain("李四 名下还没固定的项目");
+    expect(await page.evaluate(() => Reflect.get(window, "__按人")), "还没确认就不交").toBeUndefined();
+    await 框.getByRole("button", { name: /确认保存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u3: { 溢价分档: [{ 起: 0, 比例: 30 }, { 起: 100000, 比例: 40 }], 看到的: { 溢价比例: null, 溢价分档: null } } });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("已分档的人：打开就是表；改着的时候别人先存了，交的还是动手那一刻看到的（服务端会拦）；改回一个比例交溢价比例；坏的档位表提示重配", async () => {
+  const { page, 按人卡 } = await open(true, 1280, "none", true);
+  const 画 = (换比例: unknown) => page.evaluate((x) => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: true, 宽: "none", 按人: true, 换比例: x }), 换比例);
+  const 档 = (比例: number) => [{ 起: 0, 比例: 30 }, { 起: 100000, 比例 }];
+  try {
+    await 画({ u3: { 溢价分档: 档(40) } });
+    const 表 = 按人卡.getByTestId("premium-tiers"), 存 = 按人卡.getByRole("button", { name: /保\s*存/ });
+    const 二 = 表.getByLabel("李四 第 2 档比例");
+    await expect.poll(() => 二.inputValue()).toBe("40.00");
+    expect(await 存.isDisabled(), "没改就不能存").toBe(true);
+    await 二.fill("35"); await 二.blur();
+    await 画({ u3: { 溢价分档: 档(45) } });
+    await 存.click();
+    await page.getByRole("button", { name: /确认保存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u3: { 溢价分档: 档(35), 看到的: { 溢价比例: null, 溢价分档: 档(40) } } });
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await 按人卡.getByRole("button", { name: /撤销改动/ }).click();
+    await 按人卡.getByRole("button", { name: "改回一个比例" }).click();
+    await expect.poll(() => 按人卡.getByLabel("李四 溢价提成比例").inputValue()).toBe("30.00");
+    await page.evaluate(() => Reflect.deleteProperty(window, "__按人"));
+    await 存.click();
+    await page.getByRole("button", { name: /确认保存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u3: { 溢价比例: 30, 看到的: { 溢价比例: null, 溢价分档: 档(45) } } });
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+    await 按人卡.getByRole("button", { name: /撤销改动/ }).click();
+    await 画({ u3: { 溢价分档坏: true } });
+    await expect.poll(() => 按人卡.innerText()).toContain("溢价分档认不出来，提成先不算，请重新配");
+  } finally { await page.close(); }
+});
+
+it.each([1280, 390])("分档表在 %i 宽不横向撑出；长名字、六档也放得下；只读的人全灰、没有加删", async (宽) => {
+  const { page, 按人卡 } = await open(false, 宽, "none", true);
+  try {
+    await page.evaluate(() => (window as unknown as { __render: (x: unknown) => void }).__render({ 能改: false, 宽: "none", 按人: true, 换比例: { u2: { 溢价分档: [0, 1, 2, 3, 4, 5].map((i) => ({ 起: i * 12345678.9, 比例: 30 + i })) } } }));
+    const 表 = 按人卡.getByTestId("premium-tiers");
+    await 表.waitFor();
+    expect(await 按人卡.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await 表.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    expect(await 表.locator("input:not(:disabled)").count(), "只有算例能填").toBe(1);
+    expect(await 表.getByRole("button", { name: /加一档|改回|删除/ }).count()).toBe(0);
+  } finally { await page.close(); }
+});
