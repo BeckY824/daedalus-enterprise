@@ -40,6 +40,7 @@ import { 项目一段 } from "@/app/(app)/overview/project-stats";
 import { 一段合计, 留痕转化数 } from "@/lib/review/metrics";
 import { 点评进展种类 } from "@/lib/enterprise/review-progress-notice";
 import { 发起划转, 撤回划转, 批准划转, 待我审的划转, 读划转状态 } from "@/lib/enterprise/legacy-transfer";
+import { beijingDay } from "@/lib/business-clock";
 import { 申请划转, 批准划转申请 } from "@/app/(app)/projects/legacy-actions";
 
 type 人 = typeof 罐.user;
@@ -462,6 +463,30 @@ describe("拦截和并发", () => {
     expect(await 以(上级, async () => 待我审的划转(上级, (await 权限组织())!, 字典, T0))).toMatchObject([{ 项目名: "编造留存项目", 申请人: 甲.name, 从: `商机·${商机末.node}` }]);
     const 定 = await 建({ ...订单一, settleStatus: "已确认" });
     expect(await 态(甲, 定)).toMatchObject({ 能申请: true, 不能划出订单: expect.stringContaining("系统管理员") });
+  });
+  it("没填签约日期的那句话和业绩落月一致：从商机算进确认那个月，从线索先不算；填了、项目上已有日期的给日期；划到商机不提", async () => {
+    const 看 = async (id: string) => {
+      const 列 = (await 以(上级, async () => 待我审的划转(上级, (await 权限组织())!, 字典, T0))).find((r) => r.projectId === id)!;
+      const 页 = (await 以(上级, async () => 读划转状态(上级, await 权限组织(), await 读(id), 字典, T0)))!.待审核!;
+      expect([页.签约日期, 页.签约提示]).toEqual([列.签约日期, 列.签约提示]);
+      return [列.签约日期 && beijingDay(列.签约日期), 列.签约提示];
+    };
+    for (const [从, 句] of [[商机末, "不填就算进确认那个月"], [线索一, "不填就先不算业绩，补上签约日期才算"]] as const) {
+      const id = await 建(从);
+      expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(id), 字典, T0))).toMatchObject({ 必填签约日期: false, 不填签约话: 句 });
+      await 申请(id, 订单一);
+      expect(await 看(id)).toEqual([null, `没填签约日期，${句}`]);
+    }
+    const 填 = await 建(); await 申请(填, 订单一, 日串(5, 20));
+    expect(await 看(填)).toEqual([日串(5, 20), null]);
+    const 有 = await 建({ signDate: 北京日(5, 20) }); await 申请(有, 订单一);
+    expect(await 看(有)).toEqual([日串(5, 20), null]);
+    const 内 = await 建(订单一); await 申请(内, 订单二);
+    expect(await 看(内)).toEqual([null, "没填签约日期"]);
+    const 商 = await 建(线索一); await 申请(商, 商机末);
+    expect(await 看(商)).toEqual([null, null]);
+    const 过 = await 建(); await 划(过, 订单一); await 划(过, 商机末, undefined, 北京日(6, 20));
+    expect(await 以(甲, async () => 读划转状态(甲, await 权限组织(), await 读(过), 字典, T0))).toMatchObject({ 必填签约日期: true, 不填签约话: null });
   });
   it("界面要的几样：谁是负责人、谁能审、能选哪些、没人审得了时那句话", async () => {
     const 态 = async (u: 人, id: string) => (await 以(u, async () => 读划转状态(u, await 权限组织(), await 读(id), 字典, T0)))!;

@@ -136,6 +136,18 @@ export const 进过订单 = async (db: 库, projectId: string): Promise<boolean>
 const 缺签约日期 = async (db: 库, projectId: string, 从阶段: string, 到阶段: string, 日期: Date | null): Promise<string | null> =>
   到阶段 === "订单" && 从阶段 !== "订单" && !日期 && (await 进过订单(db, projectId)) ? 话.要签约日期(await 划出时签约日期(db, projectId)) : null;
 
+/** 首次进订单不填签约日期，业绩怎么算（同 project/sign-date.ts：没日期只认「商机→订单」那条留痕的时刻，从线索划过去的没有）；本来就在订单里的不说 */
+const 不填签约怎样 = (从阶段: string): string | null =>
+  从阶段 === "商机" ? "不填就算进确认那个月" : 从阶段 === "线索" ? "不填就先不算业绩，补上签约日期才算" : null;
+
+/** 审核人看的签约日期：申请里填的，或项目上已有的；划到订单而两处都没有的回一句。以前进过订单的不填批不了，不说「不填就算…」 */
+async function 审核看签约(行: { projectId: string; fromPhase: string; toPhase: string; signDate: Date | null }, 项目上: Date | null) {
+  const 签约日期 = 行.signDate ?? (行.toPhase === "订单" ? 项目上 : null);
+  if (签约日期 || 行.toPhase !== "订单") return { 签约日期, 签约提示: null };
+  const 怎样 = (await 进过订单(prisma, 行.projectId)) ? null : 不填签约怎样(行.fromPhase);
+  return { 签约日期, 签约提示: `没填签约日期${怎样 ? `，${怎样}` : ""}` };
+}
+
 /** 谁都不看库的那几条：这个人现在能不能对这个项目发起 */
 function 不能申请(me: 谁, p: Pick<项目行, "legacyAt" | "ownerId" | "pooledAt" | "deletedAt">): string | null {
   if (p.deletedAt) return "这个项目已经不在了，刷新看看";
@@ -332,12 +344,13 @@ export async function 待我审的划转(me: 谁, org: 组织, 字典: 阶段字
   await 清理失效申请(字典, 现在).catch(() => 0);
   const 行们 = (await prisma.entLegacyTransfer.findMany({ where: { status: 状态.待 }, orderBy: { createdAt: "asc" } })).filter((r) => 能审(org, me, r.byUserId));
   if (!行们.length) return [];
-  const 项目名 = new Map((await 看全部(() => 分段查(行们.map((r) => r.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } })))).map((p) => [p.id, p.name]));
+  const 项目们 = new Map((await 看全部(() => 分段查(行们.map((r) => r.projectId), (段) => prisma.project.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true, signDate: true } })))).map((p) => [p.id, p]));
   const 人名 = new Map((await 分段查([...new Set(行们.map((r) => r.byUserId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
-  return 行们.map((r) => ({
-    id: r.id, projectId: r.projectId, 项目名: 项目名.get(r.projectId) ?? "", 申请人: 人名.get(r.byUserId) ?? "",
-    从: 位字({ phase: r.fromPhase, node: r.fromNode, result: r.fromResult }), 到: 位字({ phase: r.toPhase, node: r.toNode }), 理由: r.reason, 签约日期: r.signDate, 申请时间: r.createdAt,
-  }));
+  return Promise.all(行们.map(async (r) => ({
+    id: r.id, projectId: r.projectId, 项目名: 项目们.get(r.projectId)?.name ?? "", 申请人: 人名.get(r.byUserId) ?? "",
+    从: 位字({ phase: r.fromPhase, node: r.fromNode, result: r.fromResult }), 到: 位字({ phase: r.toPhase, node: r.toNode }), 理由: r.reason, 申请时间: r.createdAt,
+    ...(await 审核看签约(r, 项目们.get(r.projectId)?.signDate ?? null)),
+  })));
 }
 
 /** 申请框里能选的：每个阶段的进程。现在停的这一步（没有结局时）、藏起来的潜客培育、划不出订单时的别的阶段都不给选（提交时服务端照样再判） */
@@ -356,6 +369,7 @@ export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行,
   const 挡 = 不能申请(me, p) ?? (await 挡住的(prisma, [{ p, 到阶段: p.phase }], 现在)).get(p.id) ?? null;
   const 出挡 = 挡 || p.phase !== "订单" ? null : (await 挡住的(prisma, [{ p, 到阶段: "" }], 现在)).get(p.id) ?? null;
   const 在外 = p.phase !== "订单" && !p.signDate;
+  const 必填签约日期 = 在外 && await 进过订单(prisma, p.id);
   const 现 = 本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典);
   const 申请人 = 待 ? (await prisma.user.findUnique({ where: { id: 待.byUserId }, select: { name: true } }))?.name ?? "" : "";
   return {
@@ -363,9 +377,11 @@ export async function 读划转状态(me: 谁, org: 组织 | null, p: 项目行,
     /** 申请人（没申请时 = 负责人）一个能审的人都没有 */
     没人可审: 找审批人(org, 待?.byUserId ?? p.ownerId) ? null : 话.没人可审,
     /** 划到订单时：原签约日期 = 上次划出订单清掉的，给申请框预填（不填不会自动用它）；必填 = 以前进过订单 */
-    原签约日期: 在外 ? await 划出时签约日期(prisma, p.id) : null, 必填签约日期: 在外 && await 进过订单(prisma, p.id),
+    原签约日期: 在外 ? await 划出时签约日期(prisma, p.id) : null, 必填签约日期,
+    /** 选填时签约日期格旁那一句 */
+    不填签约话: 在外 && !必填签约日期 ? 不填签约怎样(现.phase) : null,
     能申请: !挡 && !待, 不能的原因: 挡 ?? (待 ? 话.已在审核 : null), 不能划出订单: 出挡, 要问签约日期: !p.signDate, 谁审: 审核人说明(org, p.ownerId),
-    待审核: 待 ? { id: 待.id, 到: 位字({ phase: 待.toPhase, node: 待.toNode }), 理由: 待.reason, 申请时间: 待.createdAt, 能撤回: 待.byUserId === me.id, 从: 位字({ phase: 待.fromPhase, node: 待.fromNode, result: 待.fromResult }), 申请人, 签约日期: 待.signDate, 能审: 能审(org, me, 待.byUserId) } : null,
+    待审核: 待 ? { id: 待.id, 到: 位字({ phase: 待.toPhase, node: 待.toNode }), 理由: 待.reason, 申请时间: 待.createdAt, 能撤回: 待.byUserId === me.id, 从: 位字({ phase: 待.fromPhase, node: 待.fromNode, result: 待.fromResult }), 申请人, ...(await 审核看签约(待, p.signDate)), 能审: 能审(org, me, 待.byUserId) } : null,
   };
 }
 

@@ -39,10 +39,10 @@ const 原 = "2001-06-10";
 const 底 = {
   是负责人: true, 能申请: true, 不能的原因: null as string | null, 不能划出订单: null as string | null,
   可选: [{ 阶段: "商机", 进程们: ["需求确认", "商务谈判"] }, { 阶段: "订单", 进程们: ["合同签订", "尾款结算"] }],
-  要问签约日期: true, 必填签约日期: true, 原签约日期: 原 as string | null, 谁审: "直属上级审核", 没人可审: null as string | null, 待审核: null as unknown,
+  要问签约日期: true, 必填签约日期: true, 原签约日期: 原 as string | null, 不填签约话: null as string | null, 谁审: "直属上级审核", 没人可审: null as string | null, 待审核: null as unknown,
 };
 const 长名 = "某某超长名字的智能制造装备与工业自动化系统集成项目二期扩建";
-const 待 = { id: "t1", 从: "商机·需求确认", 到: "订单·尾款结算", 理由: "编造理由", 申请人: "测试甲", 签约日期: 原, 申请时间: "2001-07-01T02:00:00.000Z", 能撤回: false, 能审: false };
+const 待 = { id: "t1", 从: "商机·需求确认", 到: "订单·尾款结算", 理由: "编造理由", 申请人: "测试甲", 签约日期: 原 as string | null, 签约提示: null as string | null, 申请时间: "2001-07-01T02:00:00.000Z", 能撤回: false, 能审: false };
 type 参 = { 态?: Partial<typeof 底>; 视图?: boolean; 行们?: unknown[]; 回?: unknown };
 async function 开(w: number, { 态, 视图, 行们, 回 }: 参): Promise<{ page: Page; 完: () => Promise<void> }> {
   const page = await browser.newPage({ viewport: { width: w, height: 800 }, reducedMotion: "reduce" }); page.setDefaultTimeout(5000);
@@ -128,6 +128,60 @@ describe.each([1280, 390])("%i 宽", (w) => {
     expect(await 清.page.getByTestId("legacy-apply-error").innerText()).toContain("请填签约日期");
     expect(await 调了(清.page)).toEqual([]);
     await 清.完();
+  });
+
+  it("首次进订单：签约日期选填，格子旁写不填会怎样，不填也交得出去；必填的不写这句", async () => {
+    const { page, 完 } = await 开(w, { 态: { 必填签约日期: false, 原签约日期: null, 不填签约话: "不填就算进确认那个月" } });
+    await page.getByTestId("legacy-apply").click();
+    await 选(page, "阶段", "订单");
+    await 选(page, "进程", "合同签订");
+    expect(await page.getByTestId("legacy-sign-date").innerText()).toMatch(/签约日期（选填）[\s\S]*不填就算进确认那个月/);
+    await page.getByLabel("划转理由").fill("编造理由");
+    await 提交(page);
+    await page.locator(".ant-modal").waitFor({ state: "hidden" });
+    expect(await 调了(page)).toEqual([["申请划转", "p1", { phase: "订单", node: "合同签订", result: null }, "编造理由", null]]);
+    await 完();
+    const 必 = await 开(w, {});
+    await 必.page.getByTestId("legacy-apply").click();
+    await 选(必.page, "阶段", "订单");
+    expect(await 必.page.getByTestId("legacy-sign-date").innerText()).not.toContain("不填");
+    await 必.完();
+  });
+
+  it("审核人看得到有没有填签约日期：项目页和审核页，填了写日期，没填写那一句", async () => {
+    const 没填 = "没填签约日期，不填就算进确认那个月";
+    const 空 = { ...待, 能审: true, 签约日期: null, 签约提示: 没填 };
+    for (const 参 of [{ 态: { 是负责人: false, 能申请: false, 待审核: 空 } }, { 行们: [{ ...空, projectId: "p1", 项目名: 长名 }] }]) {
+      const { page, 完 } = await 开(w, 参);
+      expect(await page.getByText(没填).isVisible()).toBe(true);
+      await 完();
+    }
+    const 填 = await 开(w, { 行们: [{ ...待, projectId: "p1", 项目名: 长名 }] });
+    expect(await 填.page.getByTestId("legacy-row").innerText()).toContain(`签约日期 ${原}`);
+    expect(await 填.page.getByText("没填签约日期").count()).toBe(0);
+    await 填.完();
+  });
+
+  it("批准、驳回、撤回没办成（别人已处理）：说原因并刷新页面", async () => {
+    const 回 = { ok: false, error: "这条申请刚被处理过了，刷新看看" };
+    const 刷了 = async (page: Page) => {
+      await page.locator(".ant-message").getByText(回.error).waitFor();
+      await page.waitForFunction(() => (window as unknown as { __刷?: number }).__刷 === 1);
+    };
+    const 行们 = [{ ...待, projectId: "p1", 项目名: 长名 }];
+    const 批 = await 开(w, { 行们, 回 });
+    await 批.page.getByTestId("legacy-approve").click();
+    await 刷了(批.page); await 批.完();
+    const 撤 = await 开(w, { 态: { 能申请: false, 待审核: { ...待, 能撤回: true } }, 回 });
+    await 撤.page.getByTestId("legacy-withdraw").click();
+    await 刷了(撤.page); await 撤.完();
+    const 驳 = await 开(w, { 行们, 回 });
+    await 驳.page.getByTestId("legacy-reject").click();
+    await 驳.page.getByLabel("驳回原因").fill("编造原因");
+    await 驳.page.locator(".ant-modal-footer .ant-btn-primary").click();
+    await 刷了(驳.page);
+    expect(await 驳.page.getByLabel("驳回原因").inputValue()).toBe("编造原因"); // 申请还在的（断网）能接着再驳
+    await 驳.完();
   });
 
   it("没人审得了：框里写后端那句话，交不出去", async () => {
