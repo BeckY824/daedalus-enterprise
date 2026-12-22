@@ -31,7 +31,10 @@ import { 忘掉企业版范围, 以谁的身份 } from "@/lib/enterprise/visibil
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 关闭未审完挂靠, 挂靠已取消状态, 挂靠取消上线日key, 只读卡有效天数, 只读卡天数key, 读只读卡天数, 只读卡过期of, 我的挂靠申请 } from "@/lib/enterprise/attach-approval";
 import { 申请挂靠 } from "@/app/(app)/customers/number-actions";
-import { 打开挂靠只读卡 } from "@/app/(app)/projects/attach/actions";
+import * as 页动作 from "@/app/(app)/projects/attach/actions";
+import AttachPage from "@/app/(app)/projects/attach/page";
+
+const { 打开挂靠只读卡 } = 页动作;
 
 type 人 = { id: string; name: string; role: string; email: string };
 async function 人(id: string, name: string, bizRole: string, 额外: { active?: boolean; managerId?: string } = {}): Promise<人> {
@@ -76,7 +79,7 @@ beforeEach(async () => {
   await setSetting(规则.按组织看客户.key, true);
   mocks.user = null;
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("申请挂靠入口停发", () => {
   it("点申请挂靠：回一句取消的话，台账不记申请、不发通知", async () => {
@@ -197,5 +200,27 @@ describe("已批准的只读卡 90 天失效（max(上线日, 批准时刻) + 90
     expect(await 作为(x.丙, () => 打开挂靠只读卡(行.id))).toMatchObject({ ok: false });
     await prisma.customerPool.create({ data: { customerId: x.客户.id, reason: "手动", userId: x.负责人.id } });
     expect(await 作为(x.乙, () => 打开挂靠只读卡(行.id))).toMatchObject({ ok: false });
+  });
+});
+
+describe("重复客户处理页：审批去掉，只留自己的查看记录（T-0554）", () => {
+  const 现在 = new Date("2026-06-15T04:00:00Z");
+  const 开页 = async (u: 人) => ((await 作为(u, () => AttachPage())) as unknown as { props: Record<string, unknown> & { 我的: { id: string; 状态: string }[] } }).props;
+  it("服务端只剩「打开挂靠只读卡」一个动作", () => {
+    expect(Object.keys(页动作)).toEqual(["打开挂靠只读卡"]);
+  });
+  it("待处理的那条还没被钟关掉：审批人、申请人进页面都不报错，审批人这边没有待批；已批准的照样能开卡", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: 现在 });
+    const x = await 现场();
+    await setSetting(挂靠取消上线日key, new Date(现在.getTime() - 10 * 天).toISOString());
+    const 待 = await 造(x, { status: "待处理" });
+    const 批 = await 造(x, { status: "已批准", decidedAt: new Date(现在.getTime() - 5 * 天), decidedById: x.负责人.id });
+    const 审批人页 = await 开页(x.负责人);
+    expect(审批人页).not.toHaveProperty("待批");
+    expect(审批人页.我的).toEqual([]);
+    const 申请人页 = await 开页(x.乙);
+    expect(new Map(申请人页.我的.map((r) => [r.id, r.状态]))).toEqual(new Map([[待.id, "待审批"], [批.id, "已批准"]]));
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(批.id))).toMatchObject({ ok: true });
+    expect(await 作为(x.乙, () => 打开挂靠只读卡(待.id))).toMatchObject({ ok: false });
   });
 });
