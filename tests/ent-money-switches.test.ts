@@ -27,6 +27,9 @@ import { 开票按金额开着 } from "@/lib/project/invoice-by-amount-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 打开开关, 撤回开关, 看现状, 探汇率, 前一天, 查T0573, type 开关名 } from "../scripts/ent-money-switches-core";
 
+/** 固定时钟：从纪元起算的某一天（UTC 零点）再加几分钟；不写日历日期 */
+const 第几天 = (偏: number, 分 = 0): Date => new Date((10_000 + 偏) * 86_400_000 + 分 * 60_000);
+
 const ROOT = path.resolve(__dirname, "..");
 const 键 = (k: 开关名) => `enterprise.cap.${k}`;
 const 行 = async (k: 开关名) => (await prisma.setting.findUnique({ where: { key: 键(k) } }))?.value ?? null;
@@ -181,7 +184,7 @@ describe("打开", () => {
 describe("财务确认的前置", () => {
   const 造回款 = async (extra: Record<string, unknown>) => {
     const p = await 造项目({});
-    return prisma.entProjectPayment.create({ data: { projectId: p.id, amount: 100, currency: "USD", paidAt: new Date(Date.UTC(2099, 0, 1)), ...extra } });
+    return prisma.entProjectPayment.create({ data: { projectId: p.id, amount: 100, currency: "USD", paidAt: 第几天(0), ...extra } });
   };
   it("有外币回款没汇率、回款汇率没开：停并说明；补了汇率放行", async () => {
     await 开("invoice-by-amount");
@@ -300,7 +303,7 @@ describe("撤回", () => {
 });
 
 describe("探汇率与现状", () => {
-  const 固定现在 = new Date(Date.UTC(2024, 0, 10, 4));
+  const 固定现在 = 第几天(0, 12 * 60);
   const 回 = (日: string) => (async () => new Response(JSON.stringify({ head: { rep_code: "200" }, data: { searchlist: ["USD/CNY"] }, records: [{ date: 日, values: ["7.1"] }] }))) as unknown as typeof fetch;
   it("取到：只回成功和耗时，不写汇率缓存表", async () => {
     const 日 = 前一天(固定现在);
@@ -314,8 +317,8 @@ describe("探汇率与现状", () => {
     expect(r).toMatchObject({ 成: false, 原因: "network" });
   });
   it("前一天按北京日算", () => {
-    expect(前一天(new Date(Date.UTC(2099, 0, 1, 15, 59)))).toBe("2098-12-31");
-    expect(前一天(new Date(Date.UTC(2099, 0, 1, 16, 1)))).toBe("2099-01-01");
+    expect(前一天(第几天(0, 15 * 60 + 59))).toBe(第几天(-1).toISOString().slice(0, 10));
+    expect(前一天(第几天(0, 16 * 60 + 1))).toBe(第几天(0).toISOString().slice(0, 10));
   });
   it("看现状：只数不写", async () => {
     await 造项目({ invoiced: true, otherFee: 50 });
