@@ -120,7 +120,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -176,6 +176,8 @@ export default function ProjectsView({
    * 新线索页一直有；企业版项目页阶段筛到「线索」时也有（11-01 会议 §5：分配入口搬进项目列表），那里不显示配额
    */
   能自动分配?: boolean;
+  /** 没开通「自动分配」（付费，T-0577）：只留「分配」，行末和批量都不摆自动分配 */
+  没开通自动?: boolean;
   /** 销售管理 / 总管理：客户在客户公海里的项目也摆「分配」（客户连名下公海项目整包给这位销售，P-公海-10）；自动分配照不摆 */
   能分公海客户项目?: boolean;
   /** 新线索页：「待分配新线索 N 条」那一行（11-21，替原来一事一张的黄色大卡；同首页，lib/project/list.ts 数待分配）；没有 / 正筛着它 = null */
@@ -681,7 +683,7 @@ export default function ProjectsView({
       )) : (
         <Space size={2}>
           <Button aria-label={`分配 ${r.name}`} {...行钮} onClick={() => set分配中(r)}>分配</Button>
-          <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>
+          {!没开通自动 && <Button aria-label={`自动分配 ${r.name}`} {...行钮} onClick={() => void 自动分(r)}>自动分配</Button>}
         </Space>
       )),
     }] : []),
@@ -894,7 +896,7 @@ export default function ProjectsView({
   );
 
   /** 列表的批量动作，电脑批量条和手机卡片批量条共用 */
-  const 批量钮 = 可分 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
+  const 批量钮 = 可分 && !没开通自动 ? (选中: string[], 清空: () => void, 选中行: 项目行[]) => (
     <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
   ) : undefined;
 

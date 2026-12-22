@@ -101,6 +101,7 @@ import { 多合同开着 } from "@/lib/project/contracts-switch";
 import { 凭证开着 } from "@/lib/project/proof-switch";
 import { 凭证卡数据of, 撤销确认入口of } from "@/lib/project/proof-card-db";
 import { 能切金额待核 } from "@/lib/project/amount-pending";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /**
  * 重复咨询「其他在推项目」那一格：看得到的那几个补上直达地址（补项目去，同 repeat-unbuilt.ts 待补建一栏），
@@ -654,7 +655,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ...(企业 && !公海 && p.ownerId === me.id && p.phase === "线索" ? await 放弃入口of(me, p.id) : {}),
     // 指定分配时间（PR3）：还没到点的定时，详情上写时间和分给谁；录入人、能分配的人能改 / 取消 / 改成现在分配
     ...(企业 && p.scheduledAssignAt && p.awaitAssignAt && !p.pooledAt ? { 定时分配: {
-      时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org),
+      时间: 时刻转北京墙钟(p.scheduledAssignAt)!, 给谁: p.scheduledAssignTo ? 叫(p.scheduledAssignTo) ?? "已不在的成员" : null, 能动: !!org && 能动定时(me, p, org), ...(!p.scheduledAssignTo && !自动分配能用() ? { 没开通: true as const } : {}),
     } } : {}), 要下一步, 能记沟通, ...(能记售后回访 ? { 能记售后回访: true } : {}), ...(能排下次回访 ? { 能排下次回访: true } : {}), 组员记沟通: 能记沟通 && !能改, 可改沟通, 可删沟通, ...(本人候选.size ? { 服务器现在: 现在.toISOString() } : {}), 必填, ...(财务等待 ? { 财务等待 } : {}), ...(导入订单豁免 ? { 导入订单豁免: true as const } : {}), 不给推, 不给推谁能推, 交付只在尾款, 能改节点: 节点能改, ...(企业 && p.customer.pool ? { 客户在公海: true } : {}), 能转让: 能转, ...(转让不给 ? { 转让不给 } : {}),
     // 转给谁以后自己还看得到（11-03 A5-3）：总管理、上级转给下属照样能看，提示不说「看不到」，转完也不跳回列表。
     // 按转完的样子算：转让走 换负责人，同时清待分配（owner-write.ts）——不清的话本线管理靠「待分配放开」看得到，会误算成转给圈外的人也还能看（#392 审查）

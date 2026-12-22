@@ -91,6 +91,7 @@ import type { 可选渠道 } from "@/components/ChannelPicker";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
+import { 查重领取没开通话, 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 export type 公海结果 =
   | {
       ok: true;
@@ -1056,7 +1057,7 @@ async function 查重领取校验挑客户(类型: string, 值: string, me: Awai
   if (await 发起人领不回(prisma, 挑, me.id)) return { ok: false as const, error: 原负责人不能领回提示 };
   // 打开框就说清领不了的（交的时候 查重领取 照样再判）：自动分配用不了、移交中、标了无效
   if (!(await 我能用的分配方式(me)).some((x) => x.i === 1)) {
-    return { ok: false as const, error: (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
+    return { ok: false as const, error: !自动分配能用() ? 查重领取没开通话 : (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
   }
   const 移交中 = await 移交中不能领([挑.id], "领");
   if (移交中) return { ok: false as const, error: 移交中 };
@@ -1133,7 +1134,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   const 创建人 = await 客户创建人(prisma, cid);
   // 只能自动分配：自动分配这一项要还启用、这个人的角色能用（同建档向导 定分配方式）
   if (!(await 我能用的分配方式(me)).some((x) => x.i === 1)) {
-    return { ok: false, error: (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
+    return { ok: false, error: !自动分配能用() ? 查重领取没开通话 : (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
   }
   const 移交中 = await 移交中不能领([cid], "领");
   if (移交中) return { ok: false, error: 移交中 };
@@ -1192,6 +1193,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         // 查重领取带出线索公海的旧项目算跟着客户带过去的（超时未跟进自动转不起算，总控 11-20 定）
         公海项目痕: 跟着客户痕,
         然后: async (tx, 出) => {
+          if (!(await 自动分配写时能用(tx))) throw new 查重领取作废(查重领取没开通话); // 付费开关以写入这一刻为准（T-0577），整笔回滚
           // 没出来：事务里读到刚被标了无效（公海客户出手 跳过）或刚被别人领走；回滚后按哪种说（下面 catch）
           if (出.到.length !== 1) throw new 查重领取作废("这位客户刚被别人领走了，这次没领");
           // 事务里按重读的本月分配数再挑一遍：还是他才写（同 自动分给 的复核）

@@ -69,6 +69,7 @@ export default function LeadsView({
   来源们,
   me,
   能自动分配 = false,
+  没开通自动 = false,
   企业版项目 = false,
   要下一步 = false,
   线索分配开着 = false,
@@ -84,6 +85,8 @@ export default function LeadsView({
   me: string;
   /** 企业版「线索分配」规则开着、且这人能分配（老板 / 总管理员 / 市场管理）才摆「自动分配」 */
   能自动分配?: boolean;
+  /** 没开通「自动分配」（付费，T-0577）：只留「分配」，不摆自动分配 */
+  没开通自动?: boolean;
   /** 企业版且开了项目模式（10-25 F1、F6）：新建线索照常弹表单，市场、渠道能只建一条线索；转化顺手建项目 */
   企业版项目?: boolean;
   /** 企业版开了超时回收：转项目时首条跟进的下一步时间必填（验收 #13） */
@@ -330,7 +333,7 @@ export default function LeadsView({
                 onClick={() => set分配中(r)}
               />
             )}
-            {能自动分配 && (
+            {能自动分配 && !没开通自动 && (
               <Button
                 aria-label={`自动分配 ${r.name}`}
                 title="自动分配"
@@ -405,7 +408,7 @@ export default function LeadsView({
           hint: `线索是还没确认要不要跟的人。确认要跟了就转成${b.customer}，之后的跟进、商机、${签约叫(b)}都在${b.customer}那边走。`,
           primary: { label: "新建第一条线索", onClick: 新建 },
         }}
-        批量={能自动分配 ? (选中, 清空, 选中行) => (
+        批量={能自动分配 && !没开通自动 ? (选中, 清空, 选中行) => (
           <Button size="small" icon={<ThunderboltOutlined />} onClick={() => void 批量自动分(选中, 清空, 选中行)}>自动分配</Button>
         ) : undefined}
         筛选={

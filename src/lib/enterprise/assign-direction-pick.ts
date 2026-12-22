@@ -72,7 +72,7 @@ export async function 新建指定候选表(me: { id: string }, org: 组织): Pr
  */
 export async function 要按方向指定(me: { id: string; role: string }, org: 组织, c: { id: string; salesOwnerId: string; bizLine: string | null; pool: { customerId: string } | null }): Promise<string | null> {
   if (!企业版() || !按区域分配of(org, me.id) || 管理指定不限of(org, me.id) || !客户在市场手里(org, c)) return null;
-  if (!(await 规则开着("线索分配")) || (await 挡分配方式(me, 1))) return null;
+  if (!(await 规则开着("线索分配")) || (await 挡分配方式(me, 1, true))) return null;
   return 暂不分配项目of(c);
 }
 

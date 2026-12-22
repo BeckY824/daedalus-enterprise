@@ -27,6 +27,7 @@ import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
 import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 活跃支重复咨询, 查重键行, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
+import { 自动分配没开通话 } from "./auto-assign-on";
 
 export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支" | "手动指定"; 提示: string; 已推: boolean };
 
@@ -156,8 +157,9 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const 链接 = `/projects/${encodeURIComponent(要分.id)}`;
   if (!分.ok) {
     const 记 = await 记沉睡材料(我, c.id, null, 我.id, 入口, 材料, 现在);
-    await notify([原, 我.id], { kind: "撞号", title: `客户已收回公海，暂没分出去：${客户名}`, body: `${沉睡收回原因}；自动分配没有挑到人（${分.error}），客户留在公海等分配`, link: 链接, key: `repeat-v1-pool:${c.id}:${现在.getTime()}` });
-    return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海，暂时没有能接的人，留在公海等分配${记.挂了 ? `；${已挂项目话(记)}` : ""}`, 已推: true };
+    const 没开通 = 分.error === 自动分配没开通话; // 付费开关关着（T-0577）：不是没人接，说清是没开通
+    await notify([原, 我.id], { kind: "撞号", title: `客户已收回公海，暂没分出去：${客户名}`, body: `${沉睡收回原因}；${没开通 ? "公司没有开通自动分配" : `自动分配没有挑到人（${分.error}）`}，客户留在公海等分配`, link: 链接, key: `repeat-v1-pool:${c.id}:${现在.getTime()}` });
+    return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海，${没开通 ? "公司没有开通自动分配" : "暂时没有能接的人"}，留在公海等分配${记.挂了 ? `；${已挂项目话(记)}` : ""}`, 已推: true };
   }
   await 记沉睡材料(我, c.id, 要分.id, 分.接手人Id, 入口, 材料, 现在);
   await 分配通知(系统操作人, [{ projectId: 要分.id, toUserId: 分.接手人Id }], true, 附);
