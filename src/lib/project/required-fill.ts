@@ -300,12 +300,12 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
       if (v?.数 == null || !(v.数 > 0)) return "要大于 0";
       return v.币 ? null : "请选币种";
     }
-    // 0 算填了，空才是没填（和 base-price-required.ts 读底价格 一个口径）
+    // 大于 0 才算填了（和 base-price-required.ts 读底价格 一个口径，E-1540 第 4 条）
     case "底价": {
       const 数 = (值 as 钱格值 | null | undefined)?.数;
       if (typeof 数 === "number" && Number.isNaN(数)) return "金额认不出，请重填";
       if (数 == null) return "还没填";
-      if (数 < 0) return "不能是负数";
+      if (!(数 > 0)) return "要大于 0";
       const 填时 = 底价填时的币(值, 环?.底价币);
       return 填时 ? `这个数是按 ${填时} 填的，现在按 ${环!.底价币} 记，请核对` : null;
     }

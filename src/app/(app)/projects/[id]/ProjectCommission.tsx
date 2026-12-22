@@ -16,7 +16,7 @@ import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 原底价名 } from "@/lib/project/settle-names";
 import { 待配比例话 } from "@/lib/project/commission-rate-words";
-import { 两位, 低于底价, 固定行说明, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
+import { 两位, 低于底价, 有效底价, 固定行说明, 分配问题, 更正问题, 更正原因上限, type 提成卡, type 分配 } from "@/lib/project/commission";
 import { 存项目底价, 存提成分配, 更正实际提成 } from "../commission-actions";
 import { 标项目提成已线下结清, 判项目提成待判定 } from "../actions";
 import { 线下结清文案, 待判定文案, 异常不计文案 } from "@/lib/project/commission-offline-words";
@@ -57,7 +57,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   const 实际金额 = t.结算金额实际;
   const 固定了 = !!t.实际 || !!实际金额;
   const 固定成交 = t.实际?.成交金额 ?? 实际金额?.成交金额;
-  // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样；隐藏结算底价开着、由负责人本人填的除外（E-1513 2）
+  // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样；负责人本人在这里填（E-1540 第 5 条）
   const 底价归结算 = 结算开 && 订单阶段 && !t.本人填;
   const 填币 = t.本人填?.币 ?? t.币种;
   const 底价能改 = t.能填底价 && !固定了 && !底价归结算;
@@ -83,7 +83,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${填币} 确认` : "保存"}</SaveButton>
           </Space.Compact>
         ) : (
-          <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}赢单前由项目负责人填，订单阶段由财务在结算里填`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
+          <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}由项目负责人本人填，没填时财务可以在结算里补`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
         {底价能改 && 没存成 && <span role="status" style={淡}>{`${t.本人填 ? "底价记账币种" : "成交币种"}改成 ${填币} 了，刚填的底价没存，请按 ${填币} 重填`}</span>}
       </div>}
@@ -145,8 +145,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             : t.待补底价
               ? <span style={淡}>—</span>
               : !结算开
-                ? <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null && !隐底价 ? "；底价要先填" : ""}</span>
-                : <span style={淡}>由财务确认结算后固定{t.项目底价 == null && !隐底价 ? `；${底价叫}要先填` : ""}</span>}
+                ? <span style={淡}>赢单（进到订单阶段）时固定{有效底价(t.项目底价) == null && !隐底价 ? "；底价要先填" : ""}</span>
+                : <span style={淡}>由财务确认结算后固定{有效底价(t.项目底价) == null && !隐底价 ? `；${底价叫}要先填` : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
 

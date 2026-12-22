@@ -27,7 +27,7 @@ import { 存项目底价, 改按人提成比例, 读底价提示, 读项目提�
 import { 结算格of } from "@/lib/project/settle-card";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 没固定原因, 隐底价不能写底价话, 订单底价由财务话, 填数对不上话, 确认数对不上话 } from "@/lib/project/settle-words";
+import { 没固定原因, 隐底价不能写底价话, 填数对不上话, 确认数对不上话 } from "@/lib/project/settle-words";
 import { 读快照 } from "@/lib/enterprise/merge-request";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -95,27 +95,27 @@ describe("一、隐底价开着：财务 / 总管理照看底价，确认 / 填�
   });
 });
 
-describe("二、隐底价开着：写底价只拦销售，按底价提成的负责人本人能填（本人填、财务不代填，E-1513 2）", () => {
-  it("填结算（财务 / 总管理）：隐底价开着带底价照常写", async () => {
+describe("二、隐底价开着：写底价只拦销售，按底价提成的负责人本人能填，财务只补空的（E-1540 第 5 条）", () => {
+  it("填结算（财务 / 总管理）：隐底价开着，财务补过的底价照常能改", async () => {
     await 开关(true);
-    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY", updatedById: 管.id } });
     expect((await 填({ 底价: 50000 })).ok).toBe(true);
     expect((await 读提成())?.basePrice).toBe(50000);
   });
   it("存项目底价：负责人选了结算金额口径（底价对他藏）：他自己写被拒、库不动；总管理 / 财务照写", async () => {
     await 开关(true);
     await 设比例({ [销售.id]: { 口径: "结算金额", 结算金额比例: 5 } });
-    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
+    await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY", updatedById: 管.id } });
     expect(await 以(销售, () => 存项目底价(销售, 项目id, 50000, 时(1)))).toEqual({ ok: false, error: 隐底价不能写底价话 });
     expect((await 读提成())?.basePrice).toBe(100000);
     expect(await 以(管, () => 存项目底价(管, 项目id, 50000, 时(2)))).toMatchObject({ ok: true, 变了: true });
   });
-  it("存项目底价：负责人按底价提成（没选过 = 底价）：订单阶段他本人能填；隐底价关着同样的订单阶段仍拒（订单底价由财务，对照）", async () => {
+  it("存项目底价：负责人按底价提成（没选过 = 底价）：订单阶段他本人能填；隐底价关着也一样能填（E-1540 第 5 条）", async () => {
     await 开关(true);
     expect(await 以(销售, () => 存项目底价(销售, 项目id, 50000, 时(1)))).toMatchObject({ ok: true, 变了: true });
     expect((await 读提成())?.basePrice).toBe(50000);
     await 开关(false);
-    expect(await 以(销售, () => 存项目底价(销售, 项目id, 60000, 时(2)))).toEqual({ ok: false, error: 订单底价由财务话 });
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 60000, 时(2)))).toMatchObject({ ok: true, 变了: true });
   });
   it("存项目底价：同样底价口径的项目，别的销售（销管同销售）不能写", async () => {
     await 开关(true);
@@ -208,8 +208,9 @@ describe("六、开关全关 = 改前", () => {
     const org = await 读组织();
     for (const u of [销售, 销管, 管]) expect(await 读底价提示(u, await 读项目(), org, prisma), u.name).toEqual({ 能填: u === 销售 });
     for (const u of [销管, 管]) expect((await 以(u, () => 存项目底价(u, 项目id, 1, 时(1)))).ok, u.name).toBe(false);
-    expect(await 以(销售, () => 存项目底价(销售, 项目id, 0, 时(1)))).toMatchObject({ ok: true, 变了: true });
-    // 0 能存（开着「财务管理」才拒 0）；赢单后填上就固定，删掉重来看没固定时的卡
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 0, 时(1)))).toMatchObject({ ok: false });
+    expect(await 以(销售, () => 存项目底价(销售, 项目id, 1, 时(1)))).toMatchObject({ ok: true, 变了: true });
+    // 0 哪都不能存（E-1540 第 4 条）；赢单后填上就固定，删掉重来看没固定时的卡
     await prisma.entCommission.deleteMany({});
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000, basePriceCurrency: "CNY" } });
     const p = await 读项目();

@@ -3882,6 +3882,33 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("底价是负责人本人填的（T-0696）：填结算框里这一格只读、照原币种显示，换币种写明请 TA 重填，只交结算金额和币种；已确认不摆补结算底价，写请 TA 重填；1280 和 390 都不出屏", async () => {
+    for (const 宽 of [1280, 390]) {
+      const { page, errors } = await 打开页(宽);
+      try {
+        const 本人填 = { ...结算基, 底价: { 值: 1000, 币种: "CNY", 已固定: false, 财务能写: false } };
+        await 摆(page, { 结算: 本人填 });
+        await page.getByTestId("proj-settle-fill").click();
+        const 框 = page.locator(".proj-settle-modal");
+        const 格 = 框.getByRole("spinbutton", { name: "结算底价" });
+        await 格.waitFor();
+        expect(await 格.isDisabled()).toBe(true);
+        expect(await 格.inputValue()).toBe("1,000");
+        expect(await 框.getByTestId("proj-settle-base-ro").innerText()).toBe("底价由负责人本人填，这里只能看");
+        await 框.getByRole("button", { name: /取\s*消/ }).click();
+        await 摆(page, { 结算: { ...本人填, 状态: "已确认", 底价: { ...本人填.底价, 币种: "USD" } } });
+        await page.getByTestId("proj-settle-base-owner").waitFor();
+        expect(await page.getByTestId("proj-settle-base-owner").innerText()).toBe("底价由负责人本人填，请 TA 按 CNY 重填");
+        expect(await page.getByTestId("proj-settle-addbase").count()).toBe(0);
+        const 框位 = (await page.getByTestId("proj-settle-base-owner").boundingBox())!;
+        expect(框位.x).toBeGreaterThanOrEqual(0);
+        expect(框位.x + 框位.width).toBeLessThanOrEqual(宽);
+        if (process.env.T0696_SHOT) await page.getByTestId("proj-settle").screenshot({ path: `${process.env.T0696_SHOT}/settle-${宽}.png` });
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  }, 90_000);
+
   it("确认框列出结算金额 + 币种、结算底价（没填写「没填，提成先不固定」）", async () => {
     const { page, errors } = await 打开页();
     try {
@@ -3928,13 +3955,13 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
-  it("「没填底价」：开着时财务点了跳到结算块并打开对应框（待确认填结算、已确认补底价），悬停写由财务填；关着不变", async () => {
+  it("「没填底价」：开着时财务点了跳到结算块并打开对应框（待确认填结算、已确认补底价），悬停写本人填、没填时你可以补；关着不变", async () => {
     const { page, errors } = await 打开页();
     try {
       await 摆(page, { 结算: { ...结算基, 底价: { 值: null, 币种: null, 已固定: false } }, 底价提示: { 能填: true } });
       const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
       await 钮.hover();
-      await page.locator(".ant-tooltip").getByText("由财务填，确认结算后才固定提成").waitFor();
+      await page.locator(".ant-tooltip").getByText("由项目负责人本人填，没填时你可以补，确认结算后才固定提成").waitFor();
       await 钮.click();
       await page.locator(".proj-settle-modal").getByText("改结算", { exact: true }).waitFor();
       await page.locator(".proj-settle-modal").getByRole("button", { name: /取\s*消/ }).click();

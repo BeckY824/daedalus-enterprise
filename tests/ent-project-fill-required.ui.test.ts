@@ -96,17 +96,20 @@ describe("完成节点框：一窗填完", () => {
     await page.close();
   }, 60_000);
 
-  it("底价（T-0610）：负责人在框里就能填，填 0 也算；和换了币种的金额一起填时按新币种", async () => {
+  it("底价（T-0610）：负责人在框里就能填，填 0 不算（E-1540 第 4 条）；和换了币种的金额一起填时按新币种", async () => {
     const { page, errors } = await 开({ 还差: ["底价", "金额"], p: { 底价: { 能填: true, 话: "" } } }, 390, 800);
     const 格 = page.getByRole("spinbutton", { name: "底价", exact: true });
     await expect.poll(() => 主按钮(page).isDisabled()).toBe(true);
-    await 格.fill("0");
     await page.getByRole("spinbutton", { name: "预计成交金额", exact: true }).fill("100");
+    await 格.fill("0");
+    await page.getByText("要大于 0").first().waitFor();
+    expect(await 主按钮(page).isDisabled()).toBe(true);
+    await 格.fill("50");
     await expect.poll(() => 主按钮(page).isDisabled()).toBe(false);
     expect((await 量溢出(page)).出框).toEqual([]);
     await 主按钮(page).click();
     await expect.poll(() => 窗口变量<number>(page, "__推")).toBe(1);
-    expect(await 窗口变量<unknown[]>(page, "__存")).toEqual([["项目", expect.objectContaining({ amount: 100 })], ["底价", 0]]);
+    expect(await 窗口变量<unknown[]>(page, "__存")).toEqual([["项目", expect.objectContaining({ amount: 100 })], ["底价", 50]]);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

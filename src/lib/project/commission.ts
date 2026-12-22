@@ -210,6 +210,11 @@ export function 更正问题(金额: unknown, 原因: unknown): string | null {
   return null;
 }
 
+/** 底价填没填只认这一处（T-0785，Even E-1540 第 4 条「必须大于 0」）：大于 0 才算填了；库里以前存的 0 当没填，不改库 */
+export const 有效底价 = (v: number | null | undefined): number | null => (v != null && v > 0 ? v : null);
+/** 页面上显示的底价：旧的 0 按没填显示；提成已经固定的照旧显示固定时的数 */
+export const 显示底价 = (c: { basePrice: number | null; fixedAt?: Date | null } | null | undefined): number | null => (c?.fixedAt ? c.basePrice : 有效底价(c?.basePrice));
+
 /** 名：「财务管理」开着且订单阶段叫「结算底价」，其余叫「项目底价」 */
 export function 底价问题(v: unknown, 名: typeof 结算底价名 | typeof 原底价名 = 原底价名): string | null {
   if (v === null) return null;
@@ -283,9 +288,9 @@ export type 提成卡 = {
   能判待判定: boolean;
   /** 组长、管理员能改分配 */
   能改: boolean;
-  /** 只有项目负责人能填项目底价 */
+  /** 这个人此刻能不能写底价（不能写底价话）：负责人本人；订单阶段财务只补空的（T-0696） */
   能填底价: boolean;
-  /** 隐藏结算底价开着、订单阶段由按底价提成的负责人本人填（E-1513 2）：底价框摆在提成卡上。币 = 现在存会记的币种，看到的 = 存的时候带回去核对的 */
+  /** 「财务管理」开着的订单阶段由按底价提成的负责人本人填（E-1540 第 5 条）：底价框摆在提成卡上。币 = 现在存会记的币种，看到的 = 存的时候带回去核对的 */
   本人填?: { 币: string; 看到的: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } };
   /** 只有总管理员能更正已固定的实际提成 */
   能更正: boolean;

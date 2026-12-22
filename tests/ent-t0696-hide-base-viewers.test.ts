@@ -1,7 +1,7 @@
 /**
  * T-0696 审后必改（三个开关都开）：
  *   一、藏底价的人（销售管理、组员不论角色、按结算金额的负责人本人）整张提成卡、整份项目详情里没有底价、溢价、两段提成、两个比例，合计照给
- *   二、按底价提成的负责人本人在订单阶段从提成卡、头部标记、补填框都能填；别人没有入口、直接调也拒；隐底价关着仍只有财务能填
+ *   二、按底价提成的负责人本人在订单阶段从提成卡、头部标记、补填框都能填，隐底价关着也一样（E-1540 第 5 条）；别人没有入口、直接调也拒；财务只补空的
  * 数据都是编的，不依赖日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -21,7 +21,7 @@ import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 默认组织规则 } from "@/lib/project/org-rules";
-import { 隐底价不能写底价话, 订单底价由财务话, 填数对不上话 } from "@/lib/project/settle-words";
+import { 本人填过底价话, 隐底价不能写底价话, 订单底价谁填话, 填数对不上话 } from "@/lib/project/settle-words";
 import { 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
@@ -125,7 +125,7 @@ describe("一、藏底价的人拿不到底价，也反推不出", () => {
     for (const u of [销管, 销售组员, 别角色组员, 负责人]) {
       const 卡 = (await 详情(u)).p.提成!;
       expect(卡, u.name).toMatchObject({ 项目底价: 73123, 比例: { 底价比例: 2.37, 溢价比例: 31.9 }, 单设: "全部", 预估: { 合计 } });
-      for (const k of ["隐底价", "预估合计", "本人填"]) expect(卡, u.name).not.toHaveProperty(k);
+      for (const k of ["隐底价", "预估合计", ...(u === 负责人 ? [] : ["本人填"])]) expect(卡, u.name).not.toHaveProperty(k);
     }
   });
 });
@@ -178,14 +178,20 @@ describe("二、订单阶段由按底价提成的负责人本人填", () => {
     expect(await 底价现值()).toBeNull();
   });
 
-  it("财务现在仍能代填；隐底价关着：只有财务能填，负责人三处没入口、直接调被拒（由财务填）", async () => {
+  it("没填时财务能补；隐底价关着：负责人本人三处都有入口、直接调也成，填过后财务被拒；别人仍没入口（E-1540 第 5 条）", async () => {
     expect(await 直接调(财务)).toMatchObject({ ok: true, 变了: true });
     await prisma.entCommission.deleteMany({});
     await 写能力开关("settle-base-off", undefined);
-    await 三处都没有(负责人);
-    expect((await 详情(负责人)).p.必填?.底价).toEqual({ 能填: false, 话: 订单底价由财务话 });
-    expect(await 直接调(负责人)).toEqual({ ok: false, error: 订单底价由财务话 });
+    for (const u of [销管, 销售组员, 别角色组员]) {
+      await 三处都没有(u);
+      expect(await 直接调(u), u.name).toEqual({ ok: false, error: 订单底价谁填话 });
+    }
     expect((await 详情(财务)).p.底价提示).toEqual({ 能填: true });
-    expect(await 直接调(财务)).toMatchObject({ ok: true, 变了: true });
+    const { p } = await 详情(负责人);
+    expect(p.提成).toMatchObject({ 能填底价: true, 本人填: { 币: "CNY" } });
+    expect(p.底价提示).toEqual({ 能填: true, 本人: true });
+    expect(p.必填?.底价).toMatchObject({ 能填: true });
+    expect(await 直接调(负责人)).toMatchObject({ ok: true, 变了: true });
+    expect(await 以(财务, () => 存项目底价(项目id, 6000, { 结算币种: null, 底价: 5000, 底价币种: "CNY" }, null, "CNY"))).toEqual({ ok: false, error: 本人填过底价话 });
   });
 });

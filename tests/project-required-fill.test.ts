@@ -55,9 +55,10 @@ describe("填法表", () => {
     expect(Object.keys(填法表).sort()).toEqual(必填项们.map((x) => x.key).sort());
     for (const 法 of Object.values(填法表)) if (法.控件 === "窗外") expect(法.原因).toBeTruthy();
   });
-  it("底价（T-0610）：空 = 没填、0 算填了、敲错认得出；能不能填只看 必填.底价，填不了的写明找谁", () => {
+  it("底价（T-0610）：空 = 没填、0 不算填（E-1540 第 4 条）、敲错认得出；能不能填只看 必填.底价，填不了的写明找谁", () => {
     expect(草稿问题("底价", { 数: null, 币: "USD" })).toBe("还没填");
-    expect(草稿问题("底价", { 数: 0, 币: "USD" })).toBeNull();
+    expect(草稿问题("底价", { 数: 0, 币: "USD" })).toBe("要大于 0");
+    expect(草稿问题("底价", { 数: 0.01, 币: "USD" })).toBeNull();
     expect(草稿问题("底价", { 数: Number.NaN, 币: "USD" })).toBe("金额认不出，请重填");
     expect(草稿是空的("底价", 初始草稿("底价", 项目()))).toBe(true);
     expect(归类("底价", 环境({ 底价: { 能填: true, 话: "" } })).类).toBe("填");

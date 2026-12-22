@@ -20,12 +20,12 @@ const 假库 = (c: object | null) => ({ entCommission: { findUnique: async () =>
 describe("结算格of 的底价字段名", () => {
   it("库里有底价：底价.值 = 底价、币种、已固定都带到", async () => {
     const 格 = await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 800000, basePriceCurrency: "USD", fixedAt: null }));
-    expect(格?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
+    expect(格?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
   });
   it("没填底价：值 = null；已固定照实", async () => {
-    expect((await 结算格of({} as never, null, 行, () => null, false, 假库(null)))?.底价).toEqual({ 值: null, 币种: null, 已固定: false });
+    expect((await 结算格of({} as never, null, 行, () => null, false, 假库(null)))?.底价).toEqual({ 值: null, 币种: null, 已固定: false, 财务能写: true });
     // 底价原币种为空 = 项目币种（行里项目币种 CNY）
-    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true });
+    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true, 财务能写: false });
     expect((await 结算格of({} as never, null, { ...行, currency: "USD" }, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: null })))?.底价?.币种).toBe("USD");
   });
 });
@@ -37,8 +37,8 @@ describe("结算格of 隐藏结算底价（T-0497，T-0696 改成按看的人藏
     const 格 = await 结算格of({} as never, null, 行, () => null, true, 库, undefined, undefined, true);
     expect(格?.底价, "底价隐：不给底价").toBeNull();
     expect(读过, "也不去读库里的底价").toBe(0);
-    expect((await 结算格of({} as never, null, 行, () => null, true, 库, undefined, undefined, false))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
-    expect((await 结算格of({} as never, null, 行, () => null, true, 库))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
+    expect((await 结算格of({} as never, null, 行, () => null, true, 库, undefined, undefined, false))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
+    expect((await 结算格of({} as never, null, 行, () => null, true, 库))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
   });
 });
 

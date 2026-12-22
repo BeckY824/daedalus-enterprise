@@ -39,6 +39,8 @@ export type 改项目节点入参 = {
   状态重算?: { 开: boolean; 客户ids: Iterable<string | null | undefined> };
   /** F-072：系统批量改数据（项目合并、导入改项目）不是人推进，不提醒点评人 */
   不提醒点评人?: boolean;
+  /** 导入批量改进订单：补底价提醒不发负责人本人（「财务管理」开着时，T-0696） */
+  补底价不发本人?: boolean;
 };
 
 /** 返回撤了几条自动培育计划 */
@@ -48,7 +50,7 @@ export async function 改项目节点(tx: Prisma.TransactionClient, 入: 改项�
   for (const k of 另写禁列) if (k in 另写) throw new Error(`改项目节点：另写里不许带 ${k}（节点、结局走「到」，负责人走 换负责人）`);
   await tx.project.update({ where: { id: projectId }, data: { ...另写, phase: 到.phase, node: 到.node, result: 到.result } });
   // 企业版提成：进订单（赢单）固定实际提成（lib/project/commission-db.ts）
-  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at);
+  await 节点变了的提成(tx, projectId, 从, 到, 入.操作人, 入.留痕?.at, { 不发本人: 入.补底价不发本人 });
   // 赢单日汇率（1217A-191）：进订单这一刻登记各外币一行（不连网），事务提交后由 改节点 补取
   await 登记赢单汇率(tx, projectId, 从, 到, 入.留痕?.at ?? new Date());
   // 项目离开潜客培育：判 MQL 不合格时系统自动建、还没完成的培育计划一起撤（E-396）
