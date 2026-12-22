@@ -15,6 +15,7 @@ vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 北京日 } from "./helpers/beijing-date";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 写能力开关 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -48,8 +49,9 @@ const 开关们 = ["finance-mgmt", "multi-contract", "payment-fx", "invoice-by-a
 const 拨 = async (...开: string[]) => { for (const k of 开关们) await 写能力开关(k, 开.includes(k)); };
 
 /** 时钟固定在 北京(30, 9)；北京(日, 时) = 那个月的北京某日某时，日串 = 对应的 年-月-日 */
-const 北京 = (日: number, 时 = 0) => new Date(Date.UTC(2098, 3, 日, 时 - 8));
-const 日串 = (日: number) => new Date(Date.UTC(2098, 3, 日)).toISOString().slice(0, 10);
+const 月初前 = 46_841 * 86_400_000; // 某个 30 天的月份 1 号的前一天（UTC 零点），从纪元起算，不写日历日期
+const 北京 = (日: number, 时 = 0) => new Date(月初前 + 日 * 86_400_000 + (时 - 8) * 3_600_000);
+const 日串 = (日: number) => 北京日(北京(日));
 const 原开票财务 = [...开票列表财务];
 let 管: 人, 销售: 人, 财务: 人, 甲: string, 乙: string, 客: string;
 const 造单 = async (name: string, data: Record<string, unknown> = {}) => (await prisma.project.create({ data: { name, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, amount: 10, phase: "订单", node: "合同签订", ...data } as never })).id;
@@ -315,7 +317,7 @@ describe("核对表导出 · 数", () => {
   it("恰好 500、501 单和 1203 单跨批：一单不少、不重，顺序和开票页一样", async () => {
     const 造到 = async (n: number) => {
       const 有 = await prisma.project.count({ where: { name: { startsWith: "编造批量" } } });
-      await prisma.project.createMany({ data: Array.from({ length: n - 2 - 有 }, (_, i) => ({ name: `编造批量${有 + i}`, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, amount: 1, phase: "订单", node: "合同签订", contractAmount: 有 + i, createdAt: new Date(Date.UTC(2090, 0, 1) + (有 + i) * 60_000) })) });
+      await prisma.project.createMany({ data: Array.from({ length: n - 2 - 有 }, (_, i) => ({ name: `编造批量${有 + i}`, customerId: 客, ownerId: 销售.id, creatorId: 销售.id, amount: 1, phase: "订单", node: "合同签订", contractAmount: 有 + i, createdAt: new Date(北京(1).getTime() - 3000 * 86_400_000 + (有 + i) * 60_000) })) });
     };
     for (const n of [500, 501, 1203]) {
       await 造到(n);

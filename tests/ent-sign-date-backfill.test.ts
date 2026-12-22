@@ -11,11 +11,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { 认备注, type 界限 } from "../scripts/ent-sign-date-parse";
+import { 北京日 } from "./helpers/beijing-date";
 
 const 天 = 864e5;
 const 钟 = 20_000 * 天 + 4 * 3600e3; // 北京正午
 /** 时钟往前 n 天的北京日 */
-const 日 = (n: number) => new Date(钟 - n * 天 + 8 * 3600e3).toISOString().slice(0, 10);
+const 日 = (n: number) => 北京日(new Date(钟 - n * 天));
 const 零点 = (n: number) => 钟 - n * 天 - 12 * 3600e3;
 
 describe("认备注", () => {

@@ -34,6 +34,9 @@ import { 设待认领起点 } from "@/lib/project/pending-claim-start";
 import { 日期段界 } from "@/lib/custom-date-range";
 import { 北京时刻 } from "./helpers/beijing-date";
 
+/** 固定时钟：从纪元起算的某一天（UTC 零点）再加几分钟；不写日历日期 */
+const 第几天 = (偏: number, 分 = 0): Date => new Date((10_000 + 偏) * 86_400_000 + 分 * 60_000);
+
 type 人 = { id: string; name: string; role: string };
 let 老板: 人, 销售: 人, 销售乙: 人, 市场: 人;
 let 甲渠道: string, 全公海: string;
@@ -189,7 +192,7 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     const 建 = async (name: string, channelId: string, 客户线: string, 客户进公海: boolean, 项目线: string | null) => {
       const c = (await prisma.customer.create({ data: { name: `${name}客户`, phone: `1370000000${++号}`, salesOwnerId: 销售乙.id, bizLine: 客户线, channelId } })).id;
       if (客户进公海) await prisma.customerPool.create({ data: { customerId: c } });
-      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: new Date(), channelId, bizLine: 项目线 } })).id;
+      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: 第几天(0), channelId, bizLine: 项目线 } })).id;
     };
     // 客户在公海：按客户的线判（项目自己选了来源也一样）
     await 建("本线", 客户公海, "内贸", true, null);
@@ -201,7 +204,7 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     for (const [名, inviteStatus] of [["项目别线组员", "JOINED"], ["项目别线待同意", "PENDING"]]) await prisma.projectMember.create({ data: { projectId: await 建(名, 项目公海, "外贸", false, "外贸"), userId: 内管.id, inviteStatus } });
     const 数 = async (谁: 人, ch: string) => {
       设(谁);
-      const M = (await 以谁的身份(谁.id, () => 读渠道统计([{ id: ch, createdAt: 北京时刻("2026-01-01 08:00"), endDate: null }], new Date(), 谁)))[ch].名单!.关联项目.公海;
+      const M = (await 以谁的身份(谁.id, () => 读渠道统计([{ id: ch, createdAt: 第几天(0), endDate: null }], 第几天(200), 谁)))[ch].名单!.关联项目.公海;
       return { M, 页: (await 公海页(谁, 公海名单链接(ch, "关联项目"))).总数 };
     };
     const 开关 = async (on: boolean) => { await setSetting("enterprise.pool_by_line.on", on); invalidateSettingsCache(); 忘掉企业版范围(); };
@@ -228,7 +231,7 @@ describe("渠道「另 M 条在公海」点到公海页，落地条数 = M", () 
     const 建 = async (name: string, 客户线: string, 客户进公海: boolean, 项目线: string | null, 另: Record<string, unknown> = {}) => {
       const c = (await prisma.customer.create({ data: { name: `${name}客户`, phone: `1370000100${++号}`, salesOwnerId: 销售乙.id, bizLine: 客户线, channelId: 全公海 } })).id;
       if (客户进公海) await prisma.customerPool.create({ data: { customerId: c } });
-      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: new Date(), channelId: 全公海, bizLine: 项目线, ...另 } })).id;
+      return (await prisma.project.create({ data: { name, customerId: c, ownerId: "", creatorId: 市场.id, phase: "线索", node: "潜客培育", currency: "CNY", pooledAt: 第几天(0), channelId: 全公海, bizLine: 项目线, ...另 } })).id;
     };
     const 开关 = async (on: boolean) => { await setSetting("enterprise.pool_by_line.on", on); invalidateSettingsCache(); 忘掉企业版范围(); };
     const 数 = async (谁: 人) => {

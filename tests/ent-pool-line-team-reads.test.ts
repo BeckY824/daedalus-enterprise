@@ -60,6 +60,8 @@ const c = {} as Record<"别" | "本", string>;
 const p = {} as Record<"别" | "本" | "别自填", string>;
 let 渠道: string;
 const 早 = new Date(0);
+/** 固定时钟：从纪元起算的某一天（UTC 零点）再加几分钟；不写日历日期 */
+const 第几天 = (偏: number, 分 = 0): Date => new Date((10_000 + 偏) * 86_400_000 + 分 * 60_000);
 
 beforeAll(async () => {
   process.env.CRM_ENTERPRISE = "1";
@@ -190,7 +192,9 @@ describe("AI 盯盘 team：说明和总数", () => {
     expect([开着.总数, 开着.显示]).toEqual([2, 2]);
     expect(开着.items.map((x) => x.reason)).toContain("别业务线的公海客户，只给客户名");
     // 刚跟进过、不算沉睡时，只剩那条计划：开着总数不含它，关着含
-    await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: new Date() } });
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(第几天(0, 60));
+    await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: 第几天(0) } });
     try {
       const 开 = await 问(内管, "team");
       expect([开.总数, 开.显示]).toEqual([1, 1]);
@@ -198,7 +202,7 @@ describe("AI 盯盘 team：说明和总数", () => {
       const 关 = await 问(内管, "team");
       expect([关.总数, 关.显示]).toEqual([2, 2]);
       expect(关.说明).toBeUndefined();
-    } finally { await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: 早 } }); }
+    } finally { vi.useRealTimers(); await raw.customer.update({ where: { id: c.别 }, data: { lastFollowAt: 早 } }); }
   });
 });
 
