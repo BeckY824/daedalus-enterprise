@@ -14,6 +14,7 @@
  * 截图 / 录音（员工反馈 F-054「最次得能加个图片」，选填）：内容框下挂记沟通框同一个挑选块（类型、大小、条数照沟通附件）；
  *   领成了凭服务端签的附件票传到这条沟通上（领了就分给销售，我不是负责人，照原规矩传不上）。没传上的写一句，等点「知道了」再关；
  *   建档向导撞号、AI 新线索卡转过来领时，把那边已挑的附件 / 勾了存的对话截图带进来（带进来的仍可删）
+ * 自动分配关着（付费开关，T-0811）：键和框换成「领取并指定分配」，框里必选一位销售（能选谁由服务端给，领的时候再核）；开着一字不变
  */
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -23,6 +24,7 @@ import { 主渠道入口前缀, 渠道显示名 } from "@/lib/enterprise/channel
 import DatePicker from "@/components/BusinessDatePicker";
 import FollowMethodSelect, { useHabitDefault } from "@/components/FollowMethodSelect";
 import { useBusiness } from "@/lib/business-client";
+import { use自动分配关 } from "@/lib/auto-assign-client";
 import { 跟进类型们 } from "@/lib/constants";
 import { 外贸精简 } from "@/lib/business-config";
 import { dayjs } from "@/lib/utils";
@@ -48,6 +50,8 @@ const 满宽 = { width: "100%" } as const;
 
 export const 查重领取说明 = "只能自动分配：领了直接按客户区域分给销售（不落在你名下），客户连项目一起给他；这条沟通记在领到的项目上";
 export const 查重领取新建说明 = "只能自动分配：领了另建一条线索项目（这次的渠道、对接人），连客户和原来的项目一起按客户区域分给销售（不落在你名下）；沟通记在新建的线索项目上。客户原来的来源、联系人不改";
+export const 指定领取说明 = "选一位销售：客户连项目一起给他（不落在你名下），这条沟通记在领到的项目上";
+export const 指定领取新建说明 = "选一位销售：领了另建一条线索项目（这次的渠道、对接人），连客户和原来的项目一起给他（不落在你名下）；沟通记在新建的线索项目上。客户原来的来源、联系人不改";
 /** 对接人下拉里「新的人」那一项 */
 const 新的人 = "";
 const 没名字 = "（没填姓名）";
@@ -91,8 +95,15 @@ async function 领后传附件(文件们: File[], 票: { followUpId: string; 票
 export const 按规则分配提示 = "该线索按系统规则自动分配";
 export const 指定不生效提示 = "，卡上指定的人不生效";
 
+export const 指定分配提示 = "这位客户在公海，可以领取并指定给一位销售";
+const 卡上重选提示 = "，卡上指定的人要在框里重新选";
+
 export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领了?: (提示: string) => void }) {
   const [开, set开] = useState(false);
+  const 关着 = use自动分配关();
+  /** 框打开后以服务端给的为准（页面开着时开关可能刚被拨过） */
+  const [框说指定, set框说指定] = useState<boolean | null>(null);
+  const 指定 = 框说指定 ?? 关着;
   const [话, set话] = useState<{ 话: string; 级: "常" | "错" } | null>(null);
   /** 交着 / 传附件着：框不让关（关了传没传上就看不到了） */
   const [锁, set锁] = useState(false);
@@ -102,22 +113,22 @@ export default function DedupeClaimKey({ 领了, ...外 }: 外面给的 & { 领�
   return (
     <>
       {/* 领成了只留那一行话：客户已经出公海归了销售，再点只会撞上「没撞上公海」 */}
-      {话?.级 !== "常" && <span data-testid="dedupe-claim-tip">{按规则分配提示}{外.卡上指定了人 ? 指定不生效提示 : ""}</span>}
-      {话?.级 !== "常" && <Button size="small" type="primary" data-testid="dedupe-claim" onClick={() => { set话(null); set开(true); }}>按规则分配</Button>}
+      {话?.级 !== "常" && <span data-testid="dedupe-claim-tip">{指定 ? 指定分配提示 : 按规则分配提示}{外.卡上指定了人 ? (指定 ? 卡上重选提示 : 指定不生效提示) : ""}</span>}
+      {话?.级 !== "常" && <Button size="small" type="primary" data-testid="dedupe-claim" onClick={() => { set话(null); set开(true); }}>{指定 ? "领取并指定分配" : "按规则分配"}</Button>}
       {话 && <span role={话.级 === "错" ? "alert" : "status"} className={话.级 === "错" ? "cu-said cu-said-err" : "cu-said"}>{话.话}</span>}
       <Modal
-        open={开} title="按系统规则自动分配" footer={null} destroyOnHidden width={560}
+        open={开} title={指定 ? "领取并指定分配" : "按系统规则自动分配"} footer={null} destroyOnHidden width={560}
         closable={!锁} maskClosable={!锁} keyboard={!锁}
         onCancel={() => { if (锁) return; if (已领.current) 完(已领.current); else set开(false); }}
       >
-        {开 && <Body {...外} 关={() => set开(false)} 成了={完} 领成未关={(t) => { 已领.current = t; }} 上锁={set锁} />}
+        {开 && <Body {...外} 关={() => set开(false)} 成了={完} 领成未关={(t) => { 已领.current = t; }} 上锁={set锁} 指定态={set框说指定} />}
       </Modal>
     </>
   );
 }
 
-function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附件, 关, 成了, 领成未关, 上锁 }: 外面给的 & {
-  关: () => void; 成了: (提示: string) => void; 领成未关: (提示: string) => void; 上锁: (锁: boolean) => void;
+function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附件, 关, 成了, 领成未关, 上锁, 指定态 }: 外面给的 & {
+  关: () => void; 成了: (提示: string) => void; 领成未关: (提示: string) => void; 上锁: (锁: boolean) => void; 指定态: (指定: boolean) => void;
 }) {
   const b = useBusiness();
   /** 名字钥匙（客户名 / 公司名）：服务端认客户id、在同名命中里复查；号码钥匙服务端自己查号 */
@@ -135,6 +146,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   const [传着, set传着] = useState(false);
   const [框, set框] = useState<查重领取框 | null>(null);
   const [渠道, set渠道] = useState<string | null>(null);
+  const [给谁, set给谁] = useState<string | null>(null);
   const [带, set带] = useState<string>(新的人);
   // E-843：状态条与固化逐字一致——框数据取到后（号码撞上公海客户、我能领）输入停下问一次服务端，只回布尔
   const 复制 = useSameCustomerCopy((_k, 内容) => 查重领取复制上一条(类型, 值, 内容, 名钥匙 ? 客户id : null), `${类型}:${值}`, f.content, !!框?.ok);
@@ -148,6 +160,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       .then((r) => {
         if (!在) return;
         set框(r);
+        if (r.ok) 指定态(!!r.指定);
         if (r.ok && r.新建线索项目) {
           // 号码撞上的那位先带出来（没名字也挂他）；认不出就停在「新的人」
           if (r.默认对接人 && r.联系人们.some((c) => c.id === r.默认对接人)) set带(r.默认对接人);
@@ -156,7 +169,8 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
       })
       .catch((e) => 在 && set框({ ok: false, error: 动作出错话(e, "没打开，请稍后再试") }));
     return () => { 在 = false; };
-  }, [类型, 值, 名钥匙, 客户id, 带渠道id, 带渠道名]);
+  }, [类型, 值, 名钥匙, 客户id, 带渠道id, 带渠道名, 指定态]);
+  const 指定 = 框?.ok ? 框.指定 : undefined;
   const 新建 = !!框?.ok && 框.新建线索项目;
   const 们 = 框?.ok ? 框.联系人们 : [];
   const 选新的人 = 带 === 新的人;
@@ -169,6 +183,8 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
   });
   const 差 = !框 ? "还在取渠道和联系人"
     : !框.ok ? 框.error
+    : 指定 && !指定.选项.some((o) => !o.disabled) ? 指定.说明
+    : 指定 && !给谁 ? "请选分给哪位销售"
     : 新建 && !渠道 ? "请选这次的渠道"
     : 新建 && 选新的人 && !名字.trim() ? "请填写新对接人的名字"
     : !f.content.trim() ? "请填写沟通内容：领取时必须写一条沟通记录" : "";
@@ -178,7 +194,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
     set错("");
     try {
       const 对接人 = 选新的人 ? { 原id: null, 名字, 职务: 职务 || null } : { 原id: 带 };
-      const r = await 查重领取(类型, 值, f, 客户id ?? null, 新建 ? { 渠道, 对接人 } : undefined, 附件们.length ? true : undefined);
+      const r = await 查重领取(类型, 值, f, 客户id ?? null, 新建 ? { 渠道, 对接人 } : undefined, 附件们.length ? true : undefined, ...(指定 ? [给谁] : []));
       if (!r.ok) { set错(r.error); return; }
       稿.存好了();
       if (附件们.length) {
@@ -201,12 +217,23 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
     <div className="dc-claim-body" data-testid="dedupe-claim-form">
       {稿.提示}
       {框?.ok && <div className="dc-claim-who" title={框.客户名}>领取：{框.客户名}</div>}
-      <p className="muted">{新建 ? 查重领取新建说明 : 查重领取说明}</p>
+      <p className="muted">{指定 ? (新建 ? 指定领取新建说明 : 指定领取说明) : 新建 ? 查重领取新建说明 : 查重领取说明}</p>
       {新建 && 触点 && <span className="cu-said cu-said-err" data-testid="dedupe-claim-touchpoint">这次是渠道触点（{触点}）来的：项目上记不了触点，先找销售管理分配，别在这里领</span>}
       {!框 && <Spin size="small" />}
       {框 && !框.ok && <span role="alert" className="cu-said cu-said-err">{框.error}</span>}
       {/* 两列排（渠道 | 对接人、名字 | 职务、沟通方式 | 时间）：1366×768 笔记本上整框不出滚动条；窄屏一列（globals.css） */}
       <div className="dc-claim-grid">
+        {指定 && (
+          <div className="cr-field dc-claim-wide">
+            <span><span className="dc-claim-req">* </span>分给谁</span>
+            <Select
+              aria-label="分给谁" className="dc-claim-full" showSearch optionFilterProp="label" placeholder="选一位销售"
+              value={给谁 ?? undefined} options={指定.选项} disabled={交中 || !!领后话}
+              onChange={(v: string) => { set给谁(v); set错(""); }}
+            />
+            <span className="muted" data-testid="dedupe-claim-designate-hint">{指定.说明}</span>
+          </div>
+        )}
         {新建 && 框?.ok && (
           <>
             <div className="cr-field">
@@ -278,7 +305,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
         ) : (
           <>
             <Button disabled={交中} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
-            <Button type="primary" disabled={!!差} title={差 || undefined} loading={交中} onClick={() => void 交()}>领取并自动分配</Button>
+            <Button type="primary" disabled={!!差} title={差 || undefined} loading={交中} onClick={() => void 交()}>{指定 ? "领取并指定分配" : "领取并自动分配"}</Button>
           </>
         )}
       </div>
