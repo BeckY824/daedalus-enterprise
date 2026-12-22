@@ -34,7 +34,7 @@ import { 线索号码种类, 线索号码行 } from "@/lib/agent/proposals";
 import { 联系方式格, ShotThumb, Field } from "@/components/ProposalCardParts";
 import { 认出备注里的号码 } from "@/lib/enterprise/remark-numbers";
 import { 线下拉选项, 分配说明, 建议业务线, 认分给 } from "@/lib/enterprise/assign-line";
-import { useLineLock } from "@/app/(app)/customers/use-line-lock";
+import { useCreateLineLock } from "@/app/(app)/customers/use-line-lock";
 import { 默认分配方向, 方向来源说明 } from "@/lib/enterprise/customer-region";
 import { 认渠道 } from "@/lib/enterprise/channel-match";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
@@ -195,7 +195,7 @@ export default function ProposalCard({
   const 要下一步 = useContext(新线索要下一步);
   const { modal: 弹框 } = App.useApp();
   const 企 = useContext(新线索企业);
-  const 线锁 = useLineLock(!!企); // 1212A-70：别线置灰
+  const 取线锁 = useCreateLineLock(!!企); // 1212A-70：别线置灰；市场成员按分配方式（E-1535）
   /* 三个档案字段叫什么、「职位」那一格有哪些选项，跟着业务配置走（通用版 vs 教培预设） */
   const 字段表 = 可改字段表(b);
   const router = useRouter();
@@ -1059,7 +1059,8 @@ export default function ProposalCard({
                   </Field>
                 ) : (
                   <Field label="业务线">
-                    <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={线下拉选项(线锁)} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
+                    <Select size="small" style={{ width: 110 }} placeholder="选一条" value={draft.业务线} options={线下拉选项(取线锁(draft.分配方式).锁)} onChange={(v) => setDraft({ ...draft, 业务线: v })} />
+                    {取线锁(draft.分配方式).市场 && 取线锁(draft.分配方式).话 && <span className="muted mj-note" data-testid="lead-card-bizline-lock">{取线锁(draft.分配方式).话}</span>}
                   </Field>
                 )}
                 <Field label="当前进程">
