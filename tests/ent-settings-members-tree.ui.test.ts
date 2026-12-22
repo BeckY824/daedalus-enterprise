@@ -161,7 +161,7 @@ describe("批量改接收设置", () => {
       try {
         await page.evaluate((长名) => {
           (window as unknown as { __act: (n: string) => unknown }).__act = (n) => n === "预览批量改接收"
-            ? { ok: true, 要改: ["销售甲", 长名], 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }], 没人接: ["内贸"], 仍暂停: [], 停表: false, 周末计时: false }
+            ? { ok: true, 要改: ["销售甲", 长名], 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }], 没人接: ["内贸"], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false }
             : n === "批量改接收" ? { ok: true, 改了: 2, 跳过: [{ name: "老板", 因: "自己的请到「个人资料 → 接收设置」里改" }] } : { ok: true };
         }, 长名);
         await page.locator(".member-table thead input[type=checkbox]").check(); // 全选
@@ -179,7 +179,7 @@ describe("批量改接收设置", () => {
         const 名们 = (await 调用们(page)).map(([n]) => n);
         expect(名们, "没点确定不写").not.toContain("批量改接收");
         const t = await page.locator(".ant-modal").innerText();
-        for (const 句 of ["给 2 人关闭「接收新线索」", "关掉后内贸没有销售能接新线索", "新线索不再分给他们", "手上已有的不动", "不能新建自己名下的客户", 长名, "跳过", "老板（自己的请到"]) expect(t).toContain(句);
+        for (const 句 of ["给 2 人关闭「接收新线索」", "关掉后内贸没有销售能接新线索", "新线索不再分给他们", "这次操作不收回手上已有的；计时照走，超时仍会按规则转走", "重复咨询挑不到人时不建单", "不能新建自己名下的客户", 长名, "跳过", "老板（自己的请到"]) expect(t).toContain(句);
         const 宽 = await page.evaluate(() => { const m = document.querySelector(".ant-modal") as HTMLElement; const r = m.getBoundingClientRect(); return { 页: document.documentElement.scrollWidth - document.documentElement.clientWidth, 框: m.scrollWidth - m.clientWidth, 左: r.left, 右: r.right }; });
         expect(宽.页).toBeLessThanOrEqual(0);
         expect(宽.框).toBeLessThanOrEqual(0);
@@ -196,10 +196,61 @@ describe("批量改接收设置", () => {
       } finally { await page.close(); }
     });
   }
+  const 预览 = (page: Page, 补: object) => page.evaluate((补) => {
+    (window as unknown as { __act: (n: string) => unknown }).__act = (n) => n === "预览批量改接收"
+      ? { ok: true, 要改: ["销售甲"], 跳过: [], 没人接: [], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false, ...补 } : { ok: true, 改了: 1, 跳过: [] };
+  }, 补);
+  const 弹框话 = async (page: Page, 项: string) => {
+    await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("input[type=checkbox]").check();
+    await 选项(page, "member.batch.receive", 项);
+    await page.locator(".ant-modal .csq-list").waitFor();
+    return page.locator(".ant-modal").innerText();
+  };
+  it("停表开着：计时跟着接收设置停，不说「照走」；付费日历补一句；还停着的点名写原因；会改成一样的点名", async () => {
+    const { page, errors } = await 开();
+    try {
+      await 预览(page, { 停表: true, 日历: true, 仍停: [{ name: "销售甲", 因: "正在请假" }], 会变一样: ["销售甲"] });
+      const t = await 弹框话(page, "打开「周末、节假日也接收」");
+      for (const 句 of ["这次操作不收回手上已有的；计时跟着各人的接收设置走", "单独点亮、点灭的日子和请假照旧", "还停着", "销售甲（正在请假）", "销售甲 的周末和节假日原来设得不一样"]) expect(t).toContain(句);
+      expect(t).not.toContain("计时照走");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("停表关着：说清计时照走、超时仍会转走；没有付费日历不提点亮点灭", async () => {
+    const { page, errors } = await 开();
+    try {
+      await 预览(page, {});
+      const t = await 弹框话(page, "关闭「接收新线索」");
+      expect(t).toContain("这次操作不收回手上已有的；计时照走，超时仍会按规则转走");
+      expect(t).not.toContain("点灭");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+  it("390 宽、40 人：名单限高可滚，不滚页面就能看到并点「确定打开」", async () => {
+    const { page, errors } = await 开(390);
+    try {
+      await page.setViewportSize({ width: 390, height: 667 });
+      const 名 = Array.from({ length: 40 }, (_, i) => `测试销售同事${i + 1}`);
+      await 预览(page, { 要改: 名, 日历: true, 停表: true, 会变一样: 名, 仍停: 名.map((name) => ({ name, 因: "正在请假" })), 跳过: 名.map((name) => ({ name, 因: "已停用" })) });
+      await 弹框话(page, "打开「周末、节假日也接收」");
+      const 框 = page.locator(".csq-names").first();
+      expect(await 框.innerText()).toContain("测试销售同事40");
+      expect(await 框.evaluate((e) => e.scrollHeight > e.clientHeight && getComputedStyle(e).overflowY === "auto")).toBe(true);
+      const 是 = page.getByRole("button", { name: "确定打开" });
+      await page.waitForFunction(() => { const m = document.querySelector(".ant-modal"); return !!m && m.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
+      const 盒 = (await 是.boundingBox())!;
+      expect(盒.y).toBeGreaterThanOrEqual(0);
+      expect(盒.y + 盒.height, "确定在首屏内").toBeLessThanOrEqual(667);
+      await 是.click();
+      await page.locator(".ant-modal").waitFor({ state: "hidden" });
+      expect((await 调用们(page)).filter(([n]) => n === "批量改接收").length).toBe(1);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
   it("预览说一个都不用改：就地说原因，不弹框、不写", async () => {
     const { page, errors } = await 开();
     try {
-      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览批量改接收" ? { ok: true, 要改: [], 跳过: [{ name: "销售甲", 因: "本来就是开着的" }], 没人接: [], 仍暂停: [], 停表: false, 周末计时: false } : { ok: true }); });
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "预览批量改接收" ? { ok: true, 要改: [], 跳过: [{ name: "销售甲", 因: "本来就是开着的" }], 没人接: [], 仍停: [], 会变一样: [], 停表: false, 日历: false, 周末计时: false } : { ok: true }); });
       await page.locator(".member-table tr.ant-table-row", { hasText: "销售甲" }).locator("input[type=checkbox]").check();
       await 选项(page, "member.batch.receive", "打开「周末、节假日也接收」");
       await page.locator('.set-note[data-tone="提醒"]').waitFor();

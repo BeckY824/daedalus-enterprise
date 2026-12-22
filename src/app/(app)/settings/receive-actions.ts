@@ -8,7 +8,7 @@ import { 正在切换视图, 视图只读错误 } from "@/lib/enterprise/view-as
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 付费项被拦话 } from "@/lib/enterprise/receive-tier";
 import { 存停表设置, 加请假, 删请假, 设日例外, 能改停表, type 停表改 } from "@/lib/enterprise/stop-clock-settings";
-import { 预览批量接收, 批量写接收, 批量项问题, 批量项名, type 批量项, type 批量预览, type 跳过的人 } from "@/lib/enterprise/receive-batch";
+import { 预览批量接收, 批量写接收, 批量项问题, 批量上限, type 批量项, type 批量预览, type 跳过的人 } from "@/lib/enterprise/receive-batch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
 import { 库忙错误 } from "@/lib/check-then-write";
@@ -99,9 +99,9 @@ async function 批量门(ids: unknown, 项: unknown, 开: unknown): Promise<{ me
   const org = await 权限组织();
   if (!org || !能改后台设置(me, org)) return { error: "只有系统管理员能批量改接收设置" };
   if ((项 !== "接收" && 项 !== "周末假日接收") || typeof 开 !== "boolean") return { error: "参数不对" };
-  const 们 = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string" && !!x) : [];
+  const 们 = Array.isArray(ids) ? [...new Set(ids.filter((x): x is string => typeof x === "string" && !!x))] : [];
   if (!们.length) return { error: "先勾选要改的人" };
-  if (们.length > 500) return { error: "一次最多改 500 人" };
+  if (们.length > 批量上限) return { error: `一次最多改 ${批量上限} 人，这次选了 ${们.length} 人，请分批改` };
   const 拦 = await 批量项问题(项);
   return 拦 ? { error: 拦 } : { me, ids: 们, 项, 开 };
 }
@@ -111,23 +111,14 @@ export async function 预览批量改接收(ids: string[], 项: 批量项, 开: 
   if ("error" in g) return { ok: false, error: g.error };
   return { ok: true, ...(await 预览批量接收(g.me.id, g.ids, g.项, g.开)) };
 }
-/** 逐个重新核身份、一个事务写完；每人一条操作记录（同一批带同一个批次号）。不通知本人：本人自己拨、单个改都没有通知 */
+/** 逐个重新核身份、设置和每人一条操作记录在一个事务里写完（见 批量写接收）。不通知本人：本人自己拨、单个改都没有通知 */
 export async function 批量改接收(ids: string[], 项: 批量项, 开: boolean): Promise<结果<{ 改了: number; 跳过: 跳过的人[] }>> {
   const g = await 批量门(ids, 项, 开);
   if ("error" in g) return { ok: false, error: g.error };
   let 出: Awaited<ReturnType<typeof 批量写接收>>;
-  try { 出 = await 批量写接收(g.me.id, g.ids, g.项, g.开, 接收现在()); } catch (e) {
+  try { 出 = await 批量写接收(g.me, g.ids, g.项, g.开, 接收现在()); } catch (e) {
     if (e instanceof 库忙错误) return { ok: false, error: e.message };
     throw e;
-  }
-  const 批次 = crypto.randomUUID();
-  const 说 = (v: boolean | null) => (v === null ? "周末和节假日不一样" : v ? "开" : "关");
-  for (const p of 出.改了) {
-    await recordAudit({
-      user: g.me, action: "update", entity: "User", entityId: p.id,
-      summary: `批量改接收设置：${p.name} 的「${批量项名[g.项]}」${说(p.原)} → ${说(g.开)}（这一批共 ${出.改了.length} 人）`,
-      detail: { 批量: true, 批次, 项: g.项, from: p.原, to: g.开 },
-    });
   }
   if (出.改了.length) revalidatePath("/", "layout");
   return { ok: true, 改了: 出.改了.length, 跳过: 出.跳过 };
