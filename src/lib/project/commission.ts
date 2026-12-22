@@ -71,7 +71,7 @@ export function 三套提成比例问题(v: unknown): string | null {
   for (const k of 提成范围们) {
     const x = v[k];
     if (x === undefined) continue;
-    if (!是对象(x)) return `${k}：${格式不对}`;
+    if (!是对象(x) || Object.keys(x).some((格) => 格 !== "底价比例" && 格 !== "溢价比例")) return `${k}：${格式不对}`;
     for (const [格, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"]] as const) {
       const 错 = x[格] === undefined ? null : 百分数问题(x[格], 叫法);
       if (错) return `${k}：${错}`;

@@ -125,7 +125,7 @@ describe("提成比例 A / B", () => {
   });
   it("格子是空的、多出不认得的键、不是对象：拦，库里不写", async () => {
     const { 外贸: _, ...少外贸 } = 三套(3, 25);
-    for (const 坏 of [{ 底价比例: 3, 溢价比例: null }, { 底价比例: "3" }, null, [3, 25]])
+    for (const 坏 of [{ 底价比例: 3, 溢价比例: null }, { 底价比例: "3" }, null, [3, 25], { 底价: 5 }, { 底价比例: 5, 乱: 1 }])
       expect(await 改提成比例({ ...少外贸, 外贸: 坏 } as never), JSON.stringify(坏)).toMatchObject({ ok: false, error: expect.stringContaining("外贸") });
     expect(await 改提成比例({ 底价比例: 3, 溢价比例: 25 } as never), "旧的平铺一套").toMatchObject({ ok: false });
     expect(await 改提成比例([] as never)).toMatchObject({ ok: false });
