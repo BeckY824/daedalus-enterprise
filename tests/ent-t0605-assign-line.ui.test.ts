@@ -124,9 +124,10 @@ it("客户表单 · 销售负责人：市场成员负责人还是自己时也能
   } finally { await page.close(); }
 });
 
-it("建档向导 · 刚打开、号码还没填：业务线预填成内贸，客户负责人就只列内贸的人", async () => {
-  const page = await 开({ __看: "向导", __项目: "关", ...市场锁, __市场: true, __本人线: "内贸" });
+it("建档向导 · 先开着「有项目」再关掉、号码还没填：业务线预填成内贸，客户负责人就只列内贸的人", async () => {
+  const page = await 开({ __看: "向导", __项目: "开", ...市场锁, __市场: true, __本人线: "内贸" });
   try {
+    await page.getByRole("switch", { name: "有项目" }).click();
     await 选(page, 标("项目分配方式"), "指定分配");
     await 标("客户负责人")(page).waitFor();
     await expect.poll(() => 列(page, 标("客户负责人"))).toEqual(expect.arrayContaining(["内贸甲"]));
