@@ -43,7 +43,7 @@ import { 摊平部门 } from "@/lib/sync/dept-policy";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
 import { 回显可见 } from "@/lib/enterprise/visibility";
 import { 规则开着 } from "@/lib/enterprise/rules";
-import { 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
+import { 分配方式字典全部名, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 渠道筛选选项 } from "@/lib/enterprise/channel-options";
 import { 客户来源筛选项 } from "@/lib/enterprise/customer-source-filter";
 import { 建档向导数据 } from "../projects/new/wizard-data";
@@ -108,7 +108,7 @@ type SP = Promise<{
   /** 「超过 N 天没跟进」（员工反馈 1I，11-16）：正整数天数，口径见 query.ts 久未跟进条件 */
   idleDays?: string;
   recycleWithin?: string; // 首页「3 天内回公海」卡点进来（1215A-16），口径见 query.ts 将回公海条件
-  page?: string;
+  xf?: string; page?: string; // xf：按字段类型筛的那批（extra-filters.ts）
   pageSize?: string;
   sort?: string;
   sortCurrency?: string;
@@ -534,7 +534,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         createdFrom: sp.createdFrom ?? "",
         createdTo: sp.createdTo ?? "",
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
-        phone: 能按号码筛 ? sp.phone ?? "" : "",
+        phone: 能按号码筛 ? sp.phone ?? "" : "", xf: sp.xf ?? "",
         ...(按项目 ? { phase: sp.phase ?? "", node: sp.node ?? "" } : {}),
         // 「范围」：补过默认的值（导出、AI 读页面筛选都拿这一份）；不按范围筛时没有这一格
         ...(范围 ? { scope: 范围 } : {}),
@@ -550,7 +550,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // 客户状态标签按字典项上色（cust-status-color.ts）；项目模式开着按项目自动算，新建 / 编辑表单只读（10-30）
       客户状态色={客户状态字典 ? 客户状态色表(客户状态字典) : undefined}
       客户状态自动={状态自动}
-      分配方式选项={分配方式选项}
+      分配方式选项={分配方式选项} 分配方式筛选名={企 ? await 分配方式字典全部名() : []} /* 更多筛选 · 分配方式候选：字典现有项含停用的，服务端同一份 */
       客户类型选项={客户类型选项}
       // 客户属性（A-17，字典 custAttr）：表单下拉、列表一列、看板按它分列；看板要整份字典（含停用）排旧值的位置
       客户属性选项={客户属性选项}
