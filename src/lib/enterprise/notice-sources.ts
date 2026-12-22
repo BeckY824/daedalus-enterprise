@@ -363,9 +363,10 @@ export async function 同事项目保留知会(操作人: string, 新: string, �
 
 /**
  * 这位现在看不看得到这些项目（走带限定的客户端按他的身份查一遍，限定层说了算，同 list.ts 待分配看得到的）。
+ * 查不成按看不到算；自己另查一遍库，别在写事务里调。重复咨询的通知和回话写不写项目名也按它判（T-0761）。
  * 离职交接把待分配项目随客户给了接手人，建项目的同事常常就看不到了：通知里别链到一个「没有找到这条记录」的页（E-339，12-08）
  */
-async function 看得到这些项目(userId: string, projectIds: readonly string[]): Promise<Set<string>> {
+export async function 看得到这些项目(userId: string, projectIds: readonly string[]): Promise<Set<string>> {
   try {
     const { 以谁的身份 } = await import("./visibility");
     // 受限身份查 Project 时限定层自动加 OR [... pooledAt not null]：in 超 999 个会报 P2029，走分段查（被下面的 catch 吞掉就等于链接悄悄丢了）

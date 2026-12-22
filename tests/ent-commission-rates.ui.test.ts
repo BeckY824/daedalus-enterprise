@@ -39,12 +39,12 @@ beforeAll(async () => {
     const 按人提成={人们:[{id:'u1',name:'张三',范围:'内贸'},{id:'u2',name:长名,范围:'外贸'},{id:'u3',name:'李四',范围:'不限'}],比例:{u1:{底价比例:5}}};
     // T-0745：配着「每人选结算口径」的那一态；换比例 = 别人存过之后页面刷新拿到的新值
     const 选口径={人们:按人提成.人们,比例:{u1:{底价比例:5},u3:{口径:'结算金额',结算金额比例:4}},开关:{每人选:true,隐底价:false}};
-    window.__render=({能改,宽,按人,财务开,选,换比例,换三套})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:换三套??比例,能改提成比例:能改,按人提成:按人?{...(选?选口径:按人提成),...(换比例?{比例:换比例}:{})}:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
+    window.__render=({能改,宽,按人,财务开,选,换比例,换三套})=>root.render(<App><div style={{maxWidth:宽,padding:16}}><Settings 成员={[]} value={{角色们:[],类别们:[],组织规则:null,持有:{},企业选项:null,卡点默认:默认卡点默认,财务管理开:!!财务开,提成比例:换三套??比例,能改提成比例:能改,按人提成:按人?{...(选?{...选口径,开关:{每人选:true,隐底价:选==="隐"}}:按人提成),...(换比例?{比例:换比例}:{})}:null,挡:{字典:null,持有上限:null,节点时限:null,必填字段:null,阶段规则:null}}}/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false, 财务开 = false, 选 = false) {
+async function open(能改: boolean, width = 1366, 宽: number | string = "none", 按人 = false, 财务开 = false, 选: boolean | "隐" = false) {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://rates.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
@@ -368,5 +368,21 @@ it("每人选结算口径关着：存过「按结算金额」的人照样摆底�
     await page.waitForFunction(() => Reflect.get(window, "__按人"));
     expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 溢价比例: 20 } });
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("隐藏结算底价开着（T-0696）：不强制口径，口径照样能选，按底价的人底价、溢价两格照摆照改，只交改过的", async () => {
+  const { page, 按人卡 } = await open(true, 1366, "none", true, false, "隐");
+  try {
+    expect(await 按人卡.locator(".ant-select-disabled").count()).toBe(0);
+    expect(await 按人卡.getByLabel("李四 底价提成比例").count()).toBe(0); // 他自己选了按结算金额
+    const 底 = 按人卡.getByLabel("张三 底价提成比例");
+    expect(await 底.inputValue()).toBe("5.00");
+    await 底.fill("3"); await 底.blur();
+    await 按人卡.getByLabel("李四 结算口径").click({ force: true });
+    await page.locator(".ant-select-item-option", { hasText: "底价" }).click();
+    await 按人卡.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__按人"));
+    expect(await page.evaluate(() => Reflect.get(window, "__按人"))).toEqual({ u1: { 底价比例: 3 }, u3: { 口径: "底价" } });
   } finally { await page.close(); }
 });

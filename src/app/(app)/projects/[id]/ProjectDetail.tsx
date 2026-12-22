@@ -140,6 +140,8 @@ export type 项目详情 = {
   customer: { id: string; name: string; school: string | null } | null;
   /** 主客户在公海里（有结局的项目 pooledAt 空，不跟客户进公海）：页头、确认框里的项目名按号码型打码。name 仍是原值，编辑和转给写回用它 */
   客户在公海?: boolean;
+  /** 客户是别业务线的公海客户（T-0759）：客户只给名字，联系人、沟通、附件都没下发，界面写明不显示，不写「待填」「还没有」 */
+  客户资料不给?: true; /** 别人写的沟通只给条数和最近一次时间（T-0766） */ 沟通收起?: { 条数: number; 最近: string };
   /** 客户那一格点了去哪（E①）：没给 = 详情；只读卡 = 只负责项目的人和实线上级；文字 = 只露名字、进不去（客户在公海、要回避） */
   客户入口?: "详情" | "只读卡" | "文字";
   /** 开只读卡时摆的客户名：实线上级的 customer 可能是 null（露客户），名字单给 */
@@ -351,7 +353,7 @@ export type 项目详情 = {
   /** 企业版提成卡：不是企业版、我看不了（不是组长 / 组员 / 管理员 / 上级）= null，卡片不出 */
   提成: 提成卡 | null;
   /** 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定；能打开项目的人都有，不受提成卡范围限制。能填 = 负责人，点了去底价格；不给 = 不摆 */
-  底价提示?: { 能填: boolean } | null;
+  底价提示?: { 能填: boolean; /** 订单阶段由负责人本人在提成卡填 */ 本人?: true } | null;
   /** 删项目时一起删掉的：节点留痕（含转让痕）、项目组、沟通和项目的关联 */
   删前清点: { 留痕: number; 组员: number; 沟通: number };
   /** 企业版项目画像（P11）：不是企业版、公海里没领的不给 */
@@ -1512,12 +1514,12 @@ export default function ProjectDetail({
    * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
    */
   const 去填底价 = () => {
-    // 「财务管理」开着的订单：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着、商机阶段去提成卡的底价格
-    if (p.结算?.订单) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
+    // 「财务管理」开着的订单：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着、商机阶段、由负责人本人填的去提成卡的底价格
+    if (p.结算?.订单 && !p.底价提示?.本人) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
     去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单));
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.结算?.订单 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.底价提示.本人 ? "由你本人在提成卡里填，确认结算后才固定提成，点一下去填" : p.结算?.订单 ? (p.底价提示.能填 ? "由项目负责人本人填，没填时你可以补，确认结算后才固定提成，点一下去补" : "由项目负责人本人填，没填时财务可以补，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
         <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
       ) : (
@@ -1588,7 +1590,9 @@ export default function ProjectDetail({
       {/* 联系人名字、职位可能很长：在 1024 宽的项目卡里折行，不顶出卡片 */}
       {/* 11-04：企业版就地改联系人（下拉选本客户的联系人，可清空）；不是企业版照旧只读。
           可清空的就地下拉第一项都是「—」：误点了能选回没填（11-04 用户） */}
-      {p.企业版 && 能就地改 && p.customer ? (
+      {p.客户资料不给 ? (
+        <div {...资料行()}><span {...键}>联系人</span><span className="muted">别业务线的公海客户，不显示</span></div>
+      ) : p.企业版 && 能就地改 && p.customer ? (
         <div {...资料行()}>
           <span {...键}>联系人</span>
           <ProjectInlineField<string | null>
@@ -2045,7 +2049,8 @@ export default function ProjectDetail({
         <div id="project-follow-body" className={p.企业版 ? "proj-mod-body" : undefined}>
         {/* 教练主题（11-17）：没关的钉在最上面，不混进下面这一串沟通（看全部沟通那条时间线里也不混） */}
         <CoachTopics 数据={教练主题} projectId={p.id} />
-        {p.followUps.length === 0 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
+        {p.沟通收起 && <div className="muted" data-testid="talk-others-hidden">别人记的 {p.沟通收起.条数} 条，最近一次 {dayjs(p.沟通收起.最近).format("YYYY-MM-DD HH:mm")}。别业务线的公海客户，内容不显示</div>}
+        {p.followUps.length === 0 && !p.沟通收起 && <div style={{ color: "var(--text-muted)" }}>{p.沟通被遮 || p.客户资料不给 ? "沟通内容不可见" : p.customer ? "还没有挂在这个项目上的沟通" : p.pooled ? "领取后可见" : "无权查看"}</div>}
         {搜着 && p.followUps.length > 0 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>没有对得上「{搜.trim()}」的沟通</div>}
         {!搜着 && 隐藏中 && 列沟通.length === 0 && <div style={{ color: "var(--text-muted)" }}>接手后还没有沟通；接手前的 {p.followUps.length} 条已隐藏</div>}
         {列沟通.map((f) => (
@@ -2513,7 +2518,7 @@ export default function ProjectDetail({
       )}
 
       {p.客户在谁名下 && (
-        <Alert type="warning" showIcon style={提示条下距} data-testid="proj-customer-held" title={客户在谁名下话(p.客户在谁名下)} description={`这条线索是系统转给你的（超时未跟进自动转，或同事主动放弃），客户不在你名下；跟进前先和 ${p.客户在谁名下} 通个气，别两个人同时跟同一位客户`} />
+        <Alert type="warning" showIcon style={提示条下距} data-testid="proj-customer-held" title={客户在谁名下话(p.客户在谁名下)} description={`这条线索是系统转给你的（超时未跟进自动转，或同事豁免），客户不在你名下；跟进前先和 ${p.客户在谁名下} 通个气，别两个人同时跟同一位客户`} />
       )}
 
       {/* 给放弃（有入口）：提示条在告示里。不给放弃的那一下（从通知带 ?giveup=1 来，弹一句为什么）挂在 弹窗们 里 */}

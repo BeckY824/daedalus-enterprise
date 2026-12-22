@@ -94,17 +94,16 @@ it("转让框「自动分配」（还没挑人，新负责人 = 空串）带项�
   expect(p.项目数).toBe(N);
 });
 
-it("取全部：移交中的客户先剔掉并计入「无权」；条件字段里塞对象被丢掉（不当筛选用）", async () => {
+it("取全部：移交中的客户先剔掉并计入「无权」；条件字段里塞对象整个拒绝（不当筛选用，也不当没传照选）", async () => {
   await prisma.entHandover.create({ data: { kind: "转让", fromUserId: "q-s1", toUserId: "q-s2", byUserId: "q-s1", customerIds: JSON.stringify([号(0), 号(1), 号(2)]) } });
   const r = await 以谁的身份("q-mgr", () => 取全部客户ids({}));
   if (!r.ok) throw new Error(r.error);
   expect(r.ids.length).toBe(N - 3);
   expect(r.ids).not.toContain(号(0));
   expect(r.无权).toBe(3);
-  // keyword 传成对象：丢掉，等于没传，不会让 Prisma 把对象当 where 片段
+  // keyword 传成对象：T-0171 起认不出的条件整个拒绝，不会让 Prisma 把对象当 where 片段，也不会丢掉它把全部都选上
   const 注 = await 以谁的身份("q-mgr", () => 取全部客户ids({ keyword: { contains: "c1" }, grade: { not: "x" } } as never));
-  if (!注.ok) throw new Error(注.error);
-  expect(注.ids.length).toBe(N - 3);
+  expect(注).toEqual({ ok: false, error: "有筛选条件没认出来，没有选。请刷新页面，核对筛选后再选" });
 });
 
 it("assignSalesOwner 入口 ids 去重：同一位重复传，只算一位", async () => {

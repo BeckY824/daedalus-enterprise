@@ -133,7 +133,7 @@ it("点一条：标已读、红数减一、关抽屉、跳到链接", async () =
   await page.close();
 });
 
-it("[11-21] 此刻能放弃的那条：多一颗「放弃（豁免）」，原地弹放弃框（标已读、不跳页），交了换成「已放弃，转给 X」；现在放弃不了的没有这颗", async () => {
+it("[11-21] 此刻能放弃的那条：多一颗「豁免」，原地弹豁免框（标已读、不跳页），交了换成「已豁免，转给了 X」；现在放弃不了的没有这颗", async () => {
   const 行们 = [
     { id: "g1", kind: "自动分配", title: "自动分配给你一条新线索：" + 长, body: "", link: "/projects/p9?giveup=1", 放弃项目: "p9", read: false, createdAt: 刚才(0) },
     { id: "g2", kind: "超时未跟进", title: "超时未跟进：华东二期", body: "接手已满 1 小时还没记有效沟通", link: "/projects/p8?giveup=1", read: false, createdAt: 刚才(5) },
@@ -146,13 +146,13 @@ it("[11-21] 此刻能放弃的那条：多一颗「放弃（豁免）」，原�
       await page.locator(".notice-drawer .ant-drawer-section").waitFor();
       expect(await page.getByTestId("notice-giveup").count()).toBe(1);
       const 键 = page.getByTestId("notice-giveup");
-      expect(await 键.innerText()).toBe("放弃（豁免）");
+      expect((await 键.innerText()).replace(/\s/g, "")).toBe("豁免"); // antd 两个字的按钮中间自动加空格
       const 框位 = (await 键.boundingBox())!;
       expect(框位.x + 框位.width).toBeLessThanOrEqual(w);
       // 3703 实操 11-21：390 宽只有 28 高不好点；和首页置顶条那两颗同一规格（≥40 高）
       expect(框位.height).toBeGreaterThanOrEqual(40);
       await 键.click();
-      const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+      const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
       await 框.waitFor();
       expect(await 窗<string[] | undefined>(page, "__去")).toBeUndefined();
       await expect.poll(() => 窗<string[]>(page, "__调")).toEqual(["读", "标:g1"]);
@@ -160,9 +160,9 @@ it("[11-21] 此刻能放弃的那条：多一颗「放弃（豁免）」，原�
       expect(盒.x).toBeGreaterThanOrEqual(0);
       expect(盒.x + 盒.width).toBeLessThanOrEqual(w);
       await 框.getByText("忙不过来", { exact: true }).click();
-      await 框.getByRole("button", { name: "确认放弃" }).click();
+      await 框.getByRole("button", { name: "确认豁免" }).click();
       await page.getByTestId("notice-giveup-done").waitFor();
-      expect(await page.getByTestId("notice-giveup-done").innerText()).toBe("已放弃，转给 乙");
+      expect(await page.getByTestId("notice-giveup-done").innerText()).toBe("已豁免，转给了 乙");
       expect(await page.getByTestId("notice-giveup").count()).toBe(0);
       expect(await 窗<unknown[][]>(page, "__放弃")).toEqual([["p9", "忙不过来", ""]]);
       // 点条目本身：去不带参数的地址
@@ -181,9 +181,9 @@ it("[11-21] 放弃没成：错误写在框里，按钮还在；「去判无效�
     await page.evaluate(() => { (window as unknown as { __放弃回: unknown }).__放弃回 = { ok: false, error: "这条转不出去：本线其他人都不能接" }; });
     await 铃(page).click();
     await page.getByTestId("notice-giveup").click();
-    const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+    const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
     await 框.getByText("外出", { exact: true }).click();
-    await 框.getByRole("button", { name: "确认放弃" }).click();
+    await 框.getByRole("button", { name: "确认豁免" }).click();
     await 框.getByTestId("proj-giveup-error").waitFor();
     expect(await 框.getByTestId("proj-giveup-error").innerText()).toContain("转不出去");
     await 框.getByTestId("proj-giveup-to-invalid").click();
@@ -211,11 +211,11 @@ it("[11-21 审查] 放弃成了：正停在这条（项目页、客户详情 ?pr
       if (回) await page.evaluate((x) => { (window as unknown as { __放弃回: unknown }).__放弃回 = x; }, 回);
       await 铃(page).click();
       await page.getByTestId("notice-giveup").click();
-      const 框 = page.getByRole("dialog", { name: "放弃这条线索（豁免）" });
+      const 框 = page.getByRole("dialog", { name: "豁免这条线索" });
       await 框.getByText("外出", { exact: true }).click();
-      await 框.getByRole("button", { name: "确认放弃" }).click();
+      await 框.getByRole("button", { name: "确认豁免" }).click();
       await page.getByTestId("notice-giveup-done").waitFor();
-      expect(await page.getByTestId("notice-giveup-done").innerText()).toBe("已放弃，转给 乙");
+      expect(await page.getByTestId("notice-giveup-done").innerText()).toBe("已豁免，转给了 乙");
       expect([地址, await 窗<string[] | undefined>(page, "__去") ?? [], await 窗<number | undefined>(page, "__刷") ?? 0])
         .toEqual([地址, 离开 ? ["/projects"] : [], 离开 ? 0 : 1]);
       expect(errors).toEqual([]);

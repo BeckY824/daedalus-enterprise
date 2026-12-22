@@ -6,9 +6,6 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/project/settle-switch", () => ({ 结算开着: () => true }));
-// 隐藏结算底价开着没有（T-0497）：默认关，用例里按需拨开
-const 隐 = vi.hoisted(() => ({ 开: false }));
-vi.mock("@/lib/project/settle-pick-switch", () => ({ 隐底价开着: () => 隐.开 }));
 vi.mock("@/lib/enterprise/permissions", () => ({ 能填结算: () => true, 能撤销结算确认: () => true }));
 vi.mock("@/lib/team-scope", () => ({ 看全部: (f: () => unknown) => f(), 结算写: (f: () => unknown) => f() }));
 
@@ -23,27 +20,25 @@ const 假库 = (c: object | null) => ({ entCommission: { findUnique: async () =>
 describe("结算格of 的底价字段名", () => {
   it("库里有底价：底价.值 = 底价、币种、已固定都带到", async () => {
     const 格 = await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 800000, basePriceCurrency: "USD", fixedAt: null }));
-    expect(格?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
+    expect(格?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
   });
   it("没填底价：值 = null；已固定照实", async () => {
-    expect((await 结算格of({} as never, null, 行, () => null, false, 假库(null)))?.底价).toEqual({ 值: null, 币种: null, 已固定: false });
+    expect((await 结算格of({} as never, null, 行, () => null, false, 假库(null)))?.底价).toEqual({ 值: null, 币种: null, 已固定: false, 财务能写: true });
     // 底价原币种为空 = 项目币种（行里项目币种 CNY）
-    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true });
+    expect((await 结算格of({} as never, null, 行, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: new Date(0) })))?.底价).toEqual({ 值: 5, 币种: "CNY", 已固定: true, 财务能写: false });
     expect((await 结算格of({} as never, null, { ...行, currency: "USD" }, () => null, false, 假库({ basePrice: 5, basePriceCurrency: null, fixedAt: null })))?.底价?.币种).toBe("USD");
   });
 });
 
-describe("结算格of 隐藏结算底价（T-0497）", () => {
-  it("隐底价开着：库里有底价也给 null（这一格对谁都不给、不读底价）；关着照给（对照）", async () => {
+describe("结算格of 隐藏结算底价（T-0497，T-0696 改成按看的人藏）", () => {
+  it("底价隐（隐藏结算底价开着、看的人是销售且不是按底价提成的负责人本人）：库里有底价也给 null、不读库；不隐 / 不传照给（对照）", async () => {
     let 读过 = 0;
     const 库 = { entCommission: { findUnique: async () => { 读过++; return { basePrice: 800000, basePriceCurrency: "USD", fixedAt: null }; } } } as never;
-    隐.开 = true;
-    try {
-      const 格 = await 结算格of({} as never, null, 行, () => null, false, 库);
-      expect(格?.底价, "隐底价开着：不给底价").toBeNull();
-      expect(读过, "也不去读库里的底价").toBe(0);
-    } finally { 隐.开 = false; }
-    expect((await 结算格of({} as never, null, 行, () => null, false, 库))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false });
+    const 格 = await 结算格of({} as never, null, 行, () => null, true, 库, undefined, undefined, true);
+    expect(格?.底价, "底价隐：不给底价").toBeNull();
+    expect(读过, "也不去读库里的底价").toBe(0);
+    expect((await 结算格of({} as never, null, 行, () => null, true, 库, undefined, undefined, false))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
+    expect((await 结算格of({} as never, null, 行, () => null, true, 库))?.底价).toEqual({ 值: 800000, 币种: "USD", 已固定: false, 财务能写: false });
   });
 });
 

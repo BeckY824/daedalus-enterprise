@@ -10,13 +10,14 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询收回后分配 } from "@/app/(app)/leads/assign-actions";
 import { notify } from "./notify";
-import { 分配通知 } from "./notice-sources";
+import { 分配通知, 看得到这些项目 } from "./notice-sources";
 import { 通知里的客户名 } from "./notice-mask";
 import { 系统操作人 } from "./scheduled-assign";
 import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 挑要换的项目 } from "./repeat-sleep";
 import { 无负责人占位邮箱 } from "@/lib/pool";
 import { 同号标题, 同号节点 } from "./same-number-mark";
+import { 系统写沟通挂哪个项目, 按最近在跟排, 最近在跟们 } from "@/lib/project/follow-needs-project";
 import { 活跃支重复咨询, 查重键行, 客户当前状态, 沉睡收回原因, 沉睡支算名额, type 客户状态 } from "./repeat-inquiry-v1";
 
 export type 走分支结果 = { 状态: 客户状态; 走了: "活跃支" | "沉睡支" | "公海支"; 提示: string; 已推: boolean };
@@ -28,12 +29,20 @@ async function 能接的人(ids: string[]): Promise<Set<string>> {
   return new Set(人们.map((u) => u.id));
 }
 
-/** 活跃支要挂的项目：客户名下任一在推项目（没进公海、没结局、没删、不在待分配；不只客户负责人本人的），负责人要是在职真人；最近动过的优先；录入人自己负责的排后（推给别人才有意义） */
-async function 挂的项目(customerId: string, 我id: string): Promise<{ id: string; ownerId: string } | null> {
-  const 们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, awaitAssignAt: null, result: null, deletedAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true, ownerId: true }, take: 20 }));
+/** 活跃支要挂的项目：客户名下任一在推项目（没进公海、没结局、没删、不在待分配；不只客户负责人本人的），负责人要是在职真人、不是录入人自己（推给别人才有意义）；几个里挑最近在跟的（同 系统写沟通挂哪个项目 的排法） */
+async function 挂的项目(customerId: string, 我id: string, 现在: Date): Promise<{ id: string; ownerId: string } | null> {
+  const 们 = await 看全部(() => prisma.project.findMany({ where: { customerId, pooledAt: null, awaitAssignAt: null, result: null, deletedAt: null }, orderBy: { updatedAt: "desc" }, select: { id: true, ownerId: true, updatedAt: true }, take: 200 }));
   const 行 = await 能接的人(们.map((p) => p.ownerId).filter(Boolean));
-  return 们.find((p) => p.ownerId && p.ownerId !== 我id && 行.has(p.ownerId)) ?? null;
+  const 能推 = 们.filter((p) => p.ownerId && p.ownerId !== 我id && 行.has(p.ownerId));
+  return (能推.length > 1 ? 按最近在跟排(能推, await 最近在跟们(能推.map((p) => p.id), 现在)) : 能推)[0] ?? null;
 }
+
+/** 系统挑的项目回给录入人时能不能写名：他自己看得到才回名字，看不到（或没挂上）回 null */
+async function 能露的项目名(我id: string, p: { id: string; name: string } | null | undefined): Promise<string | null> {
+  return p && (await 看得到这些项目(我id, [p.id])).has(p.id) ? p.name : null;
+}
+/** 回给录入人的那一句（活跃支、沉睡支共用；飞书 / 手机 / 导入的回执原样转这句）：挂项目 = 能露的项目名 */
+export const 已挂项目话 = (x: { 挂项目: string | null }): string => (x.挂项目 ? `这次咨询已记在在推项目「${x.挂项目}」的沟通里` : "这次咨询已记在在推项目里");
 
 export type 咨询材料 = { 渠道?: string | null; 联系人?: string | null; 原文?: string | null; 号码?: string | null };
 /** 服务端规整录入材料：只认字符串，去首尾空白，限长；空 = 不带 */
@@ -43,17 +52,23 @@ export function 规整材料(m: unknown): 咨询材料 {
   return { 渠道: 取("渠道", 100), 联系人: 取("联系人", 100), 原文: 取("原文", 2000) };
 }
 
-/** 沉睡支把这次材料（渠道、联系人、原文、录入人）记成一条沟通：分出去了写到项目上（归接手人），没分出去写到客户上（归录入人） */
-async function 记沉睡材料(我: { id: string; name: string }, customerId: string, 项目Id: string | null, 归: string, 入口: string, 材料: 咨询材料, 现在: Date): Promise<void> {
+/** 沉睡支把这次材料（渠道、联系人、原文、录入人）记成一条沟通：分出去了写到项目上（归接手人）；没分出去先走系统写入模式找客户名下在推项目（T-0668：收回后一般没有了），0 个才写到客户上（归录入人） */
+export async function 记沉睡材料(我: { id: string; name: string }, customerId: string, 项目Id: string | null, 归: string, 入口: string, 材料: 咨询材料, 现在: Date): Promise<{ 挂项目: string | null; 挂了: boolean }> {
   const 内容 = [`来源：重复咨询（客户已收回公海）`, 材料.渠道 ? `渠道：${材料.渠道}` : null, 材料.联系人 ? `联系人：${材料.联系人}` : null, 材料.原文 ? `原文：${材料.原文}` : null, `录入人：${我.name}`, 材料.号码 ? 查重键行(材料.号码) : null, `入口：${入口}`, `时间：${现在.toISOString()}`].filter(Boolean).join("\n");
+  let 挂到: { id: string; name: string } | null = null;
   try {
     await 看全部(async () => {
+      const 找 = 项目Id ? null : await 系统写沟通挂哪个项目(customerId, 现在);
+      const 挂 = 项目Id ?? 找?.projectId ?? null;
       const f = await prisma.followUp.create({ data: { type: "OTHER", title: `${同号标题}（重复咨询）`, content: 内容, status: "已完成", occurredAt: 现在, customerId, ownerId: 归 }, select: { id: true } });
-      if (项目Id) await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 项目Id, node: 同号节点 } });
+      if (挂) await prisma.followUpProject.create({ data: { followUpId: f.id, projectId: 挂, node: 同号节点 } });
+      // 只有系统自己找到项目才回（调用方传了项目的，文案本来就说分给了谁）
+      if (找?.projectId) 挂到 = { id: 找.projectId, name: 找.name || "未命名项目" };
     });
   } catch (e) {
     console.error("[重复咨询沉睡支] 记材料出错（不挡主流程）", e);
   }
+  return { 挂项目: await 能露的项目名(我.id, 挂到), 挂了: !!挂到 };
 }
 
 export async function 走重复咨询分支(我: { id: string; name: string }, customerId: string, 入口: string, 现在: Date = new Date(), 材料: 咨询材料 = {}): Promise<走分支结果> {
@@ -63,13 +78,13 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   if (!c) return { 状态, 走了: "活跃支", 提示: "客户已经不在了，刷新看看", 已推: false };
   const 活跃 = async (): Promise<走分支结果> => {
     // 挂客户名下任一在推项目、推给那个项目的负责人；找不到项目就把沟通记在客户上（推给客户负责人）。录入人自己就是要推的那位 = 没人可推（不丢：回 已推 false，入口走原路径）
-    const p = await 挂的项目(c.id, 我.id);
+    const p = await 挂的项目(c.id, 我.id, 现在);
     const 收 = p?.ownerId ?? c.salesOwnerId;
     // 客户负责人也要是在职真人；找不到合格的人 = 没人可推，走旧路径（不丢：已推 false）
     if (!p && (!收 || (收 !== 我.id && !(await 能接的人([收])).has(收)))) return { 状态, 走了: "活跃支", 提示: "没有能接这条咨询的在职负责人，按原流程处理", 已推: false };
     const r = await 活跃支重复咨询({ 我, customerId: c.id, projectId: p?.id ?? null, ownerId: 收, 现在, ...材料 });
     if (!r.触发) return { 状态, 走了: "活跃支", 提示: "负责人就是你自己，这次咨询没有要推给的人", 已推: false };
-    return { 状态, 走了: "活跃支", 提示: p ? "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" : "客户名下没有在推的项目，已把这次咨询记在客户沟通里并通知负责人", 已推: true };
+    return { 状态, 走了: "活跃支", 提示: p ? "已把这次咨询推给负责人，并给他一条待办（自己继续跟 / 邀请协同）" : r.重复 ? "这次咨询刚刚已记过，也通知过负责人了，没有重复记" : r.挂项目 ? `${已挂项目话({ 挂项目: await 能露的项目名(我.id, r.挂项目) })}，并通知了负责人` : "负责人在这位客户名下没有在推的项目，已把这次咨询记在客户沟通里并通知负责人", 已推: true };
   };
   if (状态 === "活跃") return 活跃();
 
@@ -83,8 +98,8 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const 真进的 = (await 分段查(收.项目, (段) => 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, deletedAt: null, phase: "线索", result: null, awaitAssignAt: null }, select: { id: true, name: true, updatedAt: true } })))).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   const 要分 = 真进的[0];
   if (!要分) {
-    await 记沉睡材料(我, c.id, null, 我.id, 入口, 材料, 现在);
-    return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，没有可自动分配的线索项目，留在公海等分配", 已推: true };
+    const 记 = await 记沉睡材料(我, c.id, null, 我.id, 入口, 材料, 现在);
+    return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海，没有可自动分配的线索项目，留在公海等分配${记.挂了 ? `；${已挂项目话(记)}` : ""}`, 已推: true };
   }
   const 附 = `${沉睡收回原因}（${我.name} 再次录入了同一号码，入口：${入口}）`;
   // 触发人没有优先权、不能点名分配：不单独排除，按公海规则平等参与；只回避原负责人（客户和项目的原负责人）
@@ -92,9 +107,9 @@ export async function 走重复咨询分支(我: { id: string; name: string }, c
   const 客户名 = 通知里的客户名(c);
   const 链接 = `/projects/${encodeURIComponent(要分.id)}`;
   if (!分.ok) {
-    await 记沉睡材料(我, c.id, null, 我.id, 入口, 材料, 现在);
+    const 记 = await 记沉睡材料(我, c.id, null, 我.id, 入口, 材料, 现在);
     await notify([原, 我.id], { kind: "撞号", title: `客户已收回公海，暂没分出去：${客户名}`, body: `${沉睡收回原因}；自动分配没有挑到人（${分.error}），客户留在公海等分配`, link: 链接, key: `repeat-v1-pool:${c.id}:${现在.getTime()}` });
-    return { 状态, 走了: "沉睡支", 提示: "客户已按规则收回公海，暂时没有能接的人，留在公海等分配", 已推: true };
+    return { 状态, 走了: "沉睡支", 提示: `客户已按规则收回公海，暂时没有能接的人，留在公海等分配${记.挂了 ? `；${已挂项目话(记)}` : ""}`, 已推: true };
   }
   await 记沉睡材料(我, c.id, 要分.id, 分.接手人Id, 入口, 材料, 现在);
   await 分配通知(系统操作人, [{ projectId: 要分.id, toUserId: 分.接手人Id }], true, 附);

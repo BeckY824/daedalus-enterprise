@@ -46,6 +46,8 @@ export type 后果框参数 = {
   是: string;
   /** 取消键上的字，默认「取消」；确认键字里也带「取消」时换一个（如「保留标记」），免得两键撞名 */
   否?: string;
+  /** 默认停在取消键上（取消是主色、打开就聚焦，确认键是普通键）：要人先回去改的事用 */
+  默认否?: boolean;
   /** 危险的事（默认）：确认键是红的实心键；false = 主色 */
   危?: boolean;
   /** 要原因：字典常用项（设置里的字典）。选「其他」要再写，提交给 做 的是「其他：xxx」（同 DictSelect） */
@@ -72,6 +74,7 @@ export default function ConsequenceDialog({
   补充,
   是,
   危 = true,
+  默认否,
   原因,
   凭证,
   须知,
@@ -142,11 +145,11 @@ export default function ConsequenceDialog({
       className="csq"
       footer={
         <div className="csq-foot">
-          <Button onClick={取消} disabled={忙}>
+          <Button onClick={取消} disabled={忙} type={默认否 ? "primary" : undefined} autoFocus={默认否}>
             {否 ?? "取消"}
           </Button>
           <Button
-            type="primary"
+            type={默认否 ? "default" : "primary"}
             danger={危}
             loading={忙}
             disabled={!能确认 && !忙}

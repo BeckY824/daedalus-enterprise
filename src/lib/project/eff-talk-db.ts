@@ -1,6 +1,5 @@
 import { 统计起算沟通条件, 统计起算条件 } from "@/lib/enterprise/stats-start";
-import { 别线公海客户们, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
-import { 冷却内容不显示, 冷却收起的沟通 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
@@ -113,8 +112,8 @@ export async function 有效沟通钻取of(
       select: { id: true, ownerId: true, customerId: true, occurredAt: true, title: true, content: true, type: true, method: true, customer: { select: 显名列 }, invalid: { select: { reason: true } } },
     });
     const 公海们 = await 在公海的客户们(们.map((f) => f.customerId));
-    const 别线 = q.我 && q.我.id !== q.人 ? await 别线公海客户们(q.我, [...公海们], 公海们) : new Set<string>(); // 别线公海客户只给客户名（同 复盘沟通of）
-    const 收起 = await 冷却收起的沟通(q.我, 们, q.now ?? new Date()); // 对本人也判，不能并进上面别线那个条件
+    // 判定表同一张（pool-line-scope.ts）：看的人从外面传进来，这里在 看全部 里也判得对
+    const 档 = await 沟通给看档(q.我, 们, q.now ?? new Date());
     return {
       总数, 页,
       行: 们.map((f) => {
@@ -122,7 +121,7 @@ export async function 有效沟通钻取of(
         const 文 = [f.title, f.content].filter((s) => s && s.trim()).join("：");
         return {
           id: f.id, 时间: dayjs(f.occurredAt).format("YYYY-MM-DD HH:mm"), 客户id: f.customerId,
-          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 收起.has(f.id) ? 冷却内容不显示 : 别线.has(f.customerId) ? 别线内容不显示 : 公海文字打码(文, 海), 无效原因: f.invalid?.reason ?? null,
+          客户: f.customer ? 公海名打码(客户显名(f.customer), 海) : "—", 方式: 跟进方式名(f), 内容: 收起话(档.get(f.id)) ?? 公海文字打码(文, 海 || !!档.get(f.id)?.打码), 无效原因: f.invalid?.reason ?? null,
         };
       }),
     };

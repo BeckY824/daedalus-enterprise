@@ -11,6 +11,7 @@
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
 import { 附件名公海码 } from "./pool-attach-name";
+import { 汇总按档收 } from "./pool-line-own-talk";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
@@ -448,11 +449,17 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
   return { OR: [非导入条件(非导入ids), 基线] };
 }
 
+/** 汇总一页内 + 别线公海项目那几条按记录人收（T-0759）：客户自己看得到、项目在别线公海时，别人写的不给正文 */
+const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
+  const r = await 汇总一页内(...a);
+  return { ...r, rows: await 汇总按档收(a[5], r.rows, a[0]) };
+};
+
 /**
  * 本人售后：本人记的售后回访那一段（本人售后项目）——收进这位客户那一句；这几条标 本人售后（客户页这条能传截图 / 录音、项目名不做链接，项目页我进不去），
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
-async function 汇总一页(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
+async function 汇总一页内(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
   const 仅创建 = (await 仅创建或市管([customerId])).size > 0;

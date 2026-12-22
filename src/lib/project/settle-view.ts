@@ -3,6 +3,7 @@
  * 读库的在 settle-card.ts。
  */
 
+import { 有效底价 } from "./commission";
 import type { 赢单汇率块 } from "./order-fx";
 import type { 费用卡 } from "./fee-card";
 
@@ -28,7 +29,7 @@ export type 结算格 = {
   /** 开票%（0–100+，不封顶）：分母（可开票金额）空 / 0 / 币种不同 = null（界面「—」） */
   开票比: number | null;
   /** 底价：null = 这个人不看（看不到提成卡又不是财务名单里的人）；有值时 已固定 = 提成已固定，底价灰着 */
-  底价: { 值: number | null; 币种: string | null; 已固定: boolean } | null;
+  底价: { 值: number | null; 币种: string | null; 已固定: boolean; /** false = 负责人本人填过，财务只能看（E-1540 第 5 条）；没有这一项（老用例）= 能写 */ 财务能写?: boolean } | null;
   /** 填 / 确认（财务名单 + 系统管理员）；撤销确认（只有系统管理员） */
   能填: boolean;
   能撤销: boolean;
@@ -86,7 +87,7 @@ const 同币 = (a: string | null | undefined, b: string | null | undefined) => (
 
 /** 底价币种和选的结算币种不同（底价有值时才有意义） */
 export function 底价币种不同(底价: 结算格["底价"], 结算币种: string | null | undefined): boolean {
-  return !!底价 && 底价.值 != null && !!底价.币种 && !!结算币种 && !同币(底价.币种, 结算币种);
+  return !!底价 && 有效底价(底价.值) != null && !!底价.币种 && !!结算币种 && !同币(底价.币种, 结算币种);
 }
 
 /** 底价预填：币种相同才预填库里的值；不同不预填（让人按新币种重填），返回 null */
@@ -100,8 +101,15 @@ export function 底价重填话(底价: 结算格["底价"], 选的币种: strin
   return 底价币种不同(底价, 选的币种) && 底价 && 底价.值 != null ? `原来按 ${底价.币种} 填的 ${底价.值.toLocaleString("en-US", { maximumFractionDigits: 2 })}，请按 ${选的币种} 重填` : null;
 }
 
-/** 摆不摆「补结算底价」：能填、已确认、提成没固定，且底价没填 或 底价币种和结算币种不同 */
+/** 财务能不能动底价这一格：提成没固定、不是负责人本人填的 */
+export const 底价可写 = (底价: 结算格["底价"]): boolean => !!底价 && !底价.已固定 && 底价.财务能写 !== false;
+
+/** 底价是负责人本人填的、币种和结算币种不同：财务不能重填，写明请 TA 填；不用说明 = null */
+export const 请本人重填话 = (底价: 结算格["底价"], 结算币种: string | null | undefined): string | null =>
+  底价 && !底价.已固定 && 底价.财务能写 === false && 底价币种不同(底价, 结算币种) ? `底价由负责人本人填，请 TA 按 ${结算币种} 重填` : null;
+
+/** 摆不摆「补结算底价」：能填、已确认、财务能动这一格，且底价没填 或 底价币种和结算币种不同 */
 export function 能补底价(结算: Pick<结算格, "能填" | "状态" | "底价" | "币种">): boolean {
   const 底 = 结算.底价;
-  return 结算.能填 && 结算.状态 === "已确认" && !!底 && !底.已固定 && (底.值 == null || 底价币种不同(底, 结算.币种));
+  return 结算.能填 && 结算.状态 === "已确认" && 底价可写(底) && (有效底价(底?.值) == null || 底价币种不同(底, 结算.币种));
 }

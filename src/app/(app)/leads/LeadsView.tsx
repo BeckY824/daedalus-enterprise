@@ -28,6 +28,7 @@ import DataList, { type 列 } from "@/components/DataList";
 import { LEAD_STATUSES, LEAD_STATUS_COLOR } from "@/lib/constants";
 import { 成员选项, 独自一人, 可选成员, smartTime } from "@/lib/utils";
 import { saveLead, deleteLeads, convertLead, mergeLeadInto, type 线索撞号 } from "./actions";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { useBusiness } from "@/lib/business-client";
 import { useUrlFilters } from "@/lib/url-filters";
 import { 聚焦首项 } from "@/lib/modal-focus";
@@ -230,7 +231,7 @@ export default function LeadsView({
       是: `转为${b.customer}`,
       危: false,
       做: async () => {
-        const res = await convertLead(r.id);
+        const res = await 问单位名再存((确认) => convertLead(r.id, undefined, 确认));
         if (res.ok) {
           去页.push(res.projectId ? `/projects/${res.projectId}` : `/customers/${res.customerId}`);
           return { ok: true };
@@ -521,7 +522,7 @@ export default function LeadsView({
           关={() => set转项目(null)}
           交={async (跟进) => {
             const r = 转项目!;
-            const res = await convertLead(r.id, 跟进);
+            const res = await 问单位名再存((确认) => convertLead(r.id, 跟进, 确认));
             if (res.ok) {
               set转项目(null);
               去页.push(res.projectId ? `/projects/${res.projectId}` : `/customers/${res.customerId}`);

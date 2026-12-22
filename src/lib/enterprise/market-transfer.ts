@@ -82,6 +82,24 @@ export function 算市场转客户(org: 组织, 客户: { salesOwnerId: string; 
 }
 
 /**
+ * 豁免退回待分配（lead-giveup-return.ts）时客户随线索到了占位人名下（T-0737）：占位人可能是系统管理员、销售，不算「在市场手里」，
+ * 再分出去时客户照样要随项目走，不能留在占位人名下。四样都对上才算：项目待分配、不在公海；客户和项目同在这位占位人名下；
+ * 这条有豁免退回给他的记录；客户最近一次换负责人就是那次豁免带过来的（本来就是他的客户、退回后又转过手的都不算，不动）。
+ * 分项目给（事务里）和分配前的预看都问这一句；要放开范围调
+ */
+export async function 客户是豁免带来的(
+  db: Pick<Prisma.TransactionClient, "entLeadGiveUp" | "customerOwnerLog">,
+  p: { id: string; customerId: string; ownerId: string; awaitAssignAt: Date | null; pooledAt: Date | null },
+  客户: { salesOwnerId: string; pool: { customerId: string } | null } | null,
+): Promise<boolean> {
+  if (!企业版() || !p.awaitAssignAt || p.pooledAt || !p.ownerId || !客户 || 客户.pool || 客户.salesOwnerId !== p.ownerId) return false;
+  const 退回 = await db.entLeadGiveUp.findMany({ where: { projectId: p.id, toUserId: p.ownerId }, select: { userId: true } });
+  if (!退回.length) return false;
+  const 最近 = await db.customerOwnerLog.findFirst({ where: { customerId: p.customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { kind: true, fromOwnerId: true, toOwnerId: true } });
+  return 最近?.kind === "overdue-assign" && 最近.toOwnerId === p.ownerId && 退回.some((r) => r.userId === 最近.fromOwnerId);
+}
+
+/**
  * 公海项目给销售时客户还在市场手里，算不算转客户（P-公海-11、X-60，11-10）：同 算市场转客户；
  * 销售自己领的还要客户创建人是市场（有市场角色、没有销售角色；兼任按销售算），没有创建人那一行的不算。管理分配不看创建人
  */

@@ -12,6 +12,7 @@ import { 权限组织 } from "./org";
 import { 在公海的客户们 } from "./phone-mask";
 import type { 谁 } from "./permissions";
 import { 分段查 } from "../sql-chunk";
+import { 项目不在公海 } from "../project/pool-cond";
 import { 看全部, 组员的客户 } from "../team-scope";
 
 /** 别线公海客户上的事项 / 沟通正文，行要留着（条数对得上）时正文位置写这句 */
@@ -89,6 +90,26 @@ export async function 非别线公海项目条件(me: 谁): Promise<Prisma.Proje
       },
     ],
   };
+}
+
+/**
+ * 项目级判定（T-0759，P-公海-21 / E-881）：首页 AI 数项目、合计项目金额用的 where，不管项目在不在公海都能并。
+ * 项目不在公海的一律放行（看不看得到由现有可见范围管，客户在别线公海也照给）；在公海的按 非别线公海项目条件。null = 不加（开关关着、不限线的人）
+ */
+export async function 非别线项目条件(userId: string): Promise<Prisma.ProjectWhereInput | null> {
+  if (!(await 公海按线开着())) return null;
+  const me = (await prisma.user.findUnique({ where: { id: userId }, select: { id: true, role: true } })) ?? { id: userId };
+  const 公海的 = await 非别线公海项目条件(me);
+  return 公海的 && { OR: [项目不在公海, 公海的] };
+}
+
+/** 这批项目里只给项目名、客户名的：自己在公海、又是别线的（同 非别线项目条件，按 id 取反） */
+export async function 别线公海项目只给名(userId: string, 项目ids: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(项目ids)];
+  const 条件 = ids.length ? await 非别线项目条件(userId) : null;
+  if (!条件) return new Set();
+  const 照给 = new Set((await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 条件] }, select: { id: true } })))).map((p) => p.id));
+  return new Set(ids.filter((id) => !照给.has(id)));
 }
 
 /** 计划 / 待办的收窄：同事在别线公海客户上的不给，自己名下的照给；null = 不加（计划页、AI 盯盘 team 共用） */

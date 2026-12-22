@@ -40,7 +40,11 @@ export const 超时自动转理由 = "超时未跟进自动转";
  * 原因 =「分配方式：X；同事 … 主动放弃（豁免）转给你，原因：…」。挑人、接手人计时都照超时自动转那一套，
  * 所以同样不重置回收起点、不挪超时链的分配基准（是超时自动转痕 一并认它）
  */
-export const 放弃转理由 = "主动放弃（豁免）";
+const 旧豁免转理由 = "主动放弃（豁免）";
+/** T-0737 改名后写的字；老线索上的旧字照认，不然它们的回收日会变 */
+export const 放弃转理由 = "按豁免转出";
+/** 不算接手、不重置回收起点的转让痕原因字：超时自动转、豁免转出（新旧两种字）。认痕、库里条件、详情页那句 SQL（load.ts 留痕概况）共用这一份 */
+export const 不算接手的字们: readonly string[] = [超时自动转理由, 放弃转理由, 旧豁免转理由];
 
 /**
  * 是不是超时自动转那行：它不重置项目超时回收的起点（客户 11-19 第 14 题 B：超时自动轮转不重置超时回收日；手动转让、领取照旧归零）。
@@ -49,7 +53,7 @@ export const 放弃转理由 = "主动放弃（豁免）";
  * 只管回收起点：reply-overdue.ts 接手时刻、项目详情的换人记录照常认这一行
  */
 export function 是超时自动转痕(l: { kind: string; userId: string; reason: string | null }): boolean {
-  return l.kind === "transfer" && l.userId === 系统.id && (!!l.reason?.includes(超时自动转理由) || !!l.reason?.includes(放弃转理由));
+  return l.kind === "transfer" && l.userId === 系统.id && 不算接手的字们.some((x) => !!l.reason?.includes(x));
 }
 
 /**
@@ -59,7 +63,7 @@ export function 是超时自动转痕(l: { kind: string; userId: string; reason:
 export const 算回收起点的留痕 = {
   OR: [
     { kind: { not: "transfer" } }, { userId: { not: 系统.id } }, { reason: null },
-    { AND: [{ NOT: { reason: { contains: 超时自动转理由 } } }, { NOT: { reason: { contains: 放弃转理由 } } }] },
+    { AND: 不算接手的字们.map((x) => ({ NOT: { reason: { contains: x } } })) },
   ],
 } satisfies Prisma.ProjectNodeLogWhereInput;
 

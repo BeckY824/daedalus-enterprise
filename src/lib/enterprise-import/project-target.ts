@@ -178,7 +178,7 @@ export async function 建项目(tx: Tx, v: 值表, 现在: string, 业务线?: s
   await 项目变了(tx as Prisma.TransactionClient, [String(v.customerId)]); // 1213A-B4：批量导入走 收集后重算（apply.ts 一趟），这里只登记
   if (!负责人) await 无主项目进公海(tx, p.id, 记谁, 现在);
   // 直接建在订单阶段不经 改项目节点：这里补一条「没底价进订单」提醒（无主进公海的 提醒补底价 自己判掉）
-  if (位.phase === "订单") await 提醒补底价(tx, p.id);
+  if (位.phase === "订单") await 提醒补底价(tx, p.id, { 不发本人: true });
   return p.id;
 }
 
@@ -273,6 +273,7 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
       另写: {},
       留痕: { userId: 记谁 },
       不提醒点评人: true, // F-072：导入批量改数据不是人推进
+      补底价不发本人: true,
     });
   }
   const 位 = { phase: 节点变了 ? 新.phase : 原.phase, node: 节点变了 ? 新.node : 原.node, result: 节点变了 ? 新.result : 原.result };

@@ -80,6 +80,7 @@ import { 选沟通附件, 传沟通附件 } from "@/components/FollowAttachments
 import { 附件of } from "@/lib/follow-attach-kind"; import { 提醒未计入 } from "@/components/NotCountedTag";
 import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
 import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 const 草稿键 = "项目建档向导";
@@ -214,6 +215,7 @@ const 查过键 = (d: 稿, 企: boolean) => (企 ? `${d.号码类型 ?? ""}|${d.
 type 格 = "号码类型" | "号码" | "更多号码" | "联系人" | "客户名" | "来源" | "业务线" | "项目分配" | "市场判定" | "项目名" | "分配方式" | "负责人" | "分配时间" | "内容" | "节点" | "下一步时间" | "下一步计划";
 /** 服务端拒绝的原因对到哪一格（按原因里的字找，越具体越靠前） */
 const 向导字段对照: 字段对照 = [
+  [/对个人的称呼|看着像人名|^客户名称和联系人/, ["客户名"]],
   [/号码|电话|手机|座机/, ["号码"]],
   [/业务线/, ["业务线"]],
   [/项目名称|项目名/, ["项目名"]],
@@ -775,7 +777,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       ? { 分配方式: 只建方式, ...(企业.市场判定 ? { 市场判定: 判定交(稿面.市场判定) } : {}) }
       : null;
     void _手选;
-    const 客户 = {
+    const 客户稿 = {
       // 企业版：选的不是手机号的，电话空着，号码按 企业号码 交（saveCustomer 按类型存、再查一次重）
       name: 稿面.客户.name, phone: 企业版 && 稿面.号码类型 !== "手机号" ? "" : 稿面.phone,
       ...(企业版 ? { 企业号码: { 类型: 稿面.号码类型 ?? "", 值: 稿面.phone } } : {}),
@@ -801,7 +803,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
     const 更多 = 企业版 ? (稿面.更多号码 ?? []).filter((x) => x.value.trim()).map((x) => ({ kind: x.kind ?? "", value: x.value })) : [];
     const 联系人 = 更多.length ? { ...稿面.联系人, 号码们: 更多 } : 稿面.联系人;
     try {
-      const r = 带项目
+      const r = await 问单位名再存(async (确认单位名) => { const 客户 = { ...客户稿, 确认单位名 }; return 带项目
         ? await 建档向导({
           客户,
           联系人,
@@ -821,7 +823,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           向导页: true,
           ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}),
         })
-        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) });
+        : await 建档只建客户({ 客户, 联系人, 跟进, ...(附件们.length ? { 要传附件: true, 附件摘要: 附件of(附件们) } : {}) }); });
       if (!r.ok && "同号协同" in r) {
         // 同号再次录入：没新建，记录已写进现有项目（查重之后才有人录同号时走到这）。那句写在底栏上面，点「知道了」再关框
         丢稿();

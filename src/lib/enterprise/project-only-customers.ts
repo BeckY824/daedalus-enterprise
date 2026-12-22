@@ -91,6 +91,7 @@ export const 仅项目筛选口径: Record<keyof Required<客户条件>, "认" |
   createdFrom: "挡",
   createdTo: "挡",
   phone: "挡",
+  xf: "挡",
   // 阶段 / 进程：客户页按「名下有我能看的项目在这一步」筛，这里不另写一份，保守起见整个不参与
   phase: "挡",
   node: "挡",

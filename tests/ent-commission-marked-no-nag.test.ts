@@ -194,7 +194,7 @@ describe("并发、回滚、收件人", () => {
     expect((await raw.project.findUniqueOrThrow({ where: { id: 标 } })).commissionOfflineSettledAt).toBeNull();
   });
 
-  it("财务管理开着：选系统算发给财务名单每人一条，不发负责人；标撤两轮也不重发", async () => {
+  it("财务管理开着：选系统算发给财务名单和负责人本人每人一条；标撤两轮也不重发", async () => {
     const 财们 = [await 造人("财一", "ADMIN", "admin"), await 造人("财二", "ADMIN", "admin")].map((u) => u.id);
     const 原 = [...开票列表财务];
     for (const id of 财们) 开票列表财务.add(id);
@@ -206,9 +206,9 @@ describe("并发、回滚、收件人", () => {
       const id = await 订单({ ...待判标, result: "交付结清" });
       const 收 = async () => (await 提醒们(id)).map((x) => x.userId).sort();
       expect(await 以(管, () => 判待判定提成(管, id, "系统算"))).toMatchObject({ ok: true, 变了: true });
-      expect(await 收()).toEqual([...财们].sort());
+      expect(await 收()).toEqual([...财们, 甲.id].sort());
       for (const 标 of [true, false, true, false]) expect(await 以(管, () => 标提成已线下结清(管, id, 标))).toMatchObject({ ok: true, 变了: true });
-      expect(await 收()).toEqual([...财们].sort());
+      expect(await 收()).toEqual([...财们, 甲.id].sort());
     } finally {
       开票列表财务.clear();
       for (const id of 原) 开票列表财务.add(id);

@@ -837,7 +837,7 @@ const 派生: Record<string, Record<string, string>> = {
   },
   EntLeadGiveUp: {
     userId: "谁放弃的：点「放弃」那一刻的负责人，系统记（lib/enterprise/lead-giveup.ts，迁移 160）",
-    month: "北京自然月，系统按点的那一刻算，每人每月 1 次靠它", projectId: "放弃的哪条线索，系统记",
+    month: "北京自然月，系统按点的那一刻算，第 2 次起带「#2」，唯一键靠它挡并发", projectId: "放弃的哪条线索，系统记",
     reason: "放弃原因，销售在框里选（外出 / 忙不过来 / 其他），记下后不改", note: "选「其他」时销售写的那句，记下后不改",
     toUserId: "转给了谁，转成时系统写", makeupId: "给放弃人记的那条待补，系统写",
   },

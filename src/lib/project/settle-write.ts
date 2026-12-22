@@ -24,8 +24,8 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部, 结算写 } from "@/lib/team-scope";
-import { 补底价键, 固定实际提成, 固定行算式合计, 事务里负责人的口径 } from "./commission-db";
-import { 隐底价开着 } from "./settle-pick-switch";
+import { 补底价键, 固定实际提成, 固定行算式合计, 事务里负责人的口径, 财务能写底价 } from "./commission-db";
+import { 有效底价, 显示底价 } from "./commission";
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
 import { 已开票跟发票走话 } from "./proof-rules";
@@ -37,7 +37,7 @@ import {
   填结算动作, 确认结算动作, 撤销结算动作, 改已开票动作, 结算来源,
   结算关着话, 不能填结算话, 不能撤销结算话, 项目不在话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话,
   撤销要原因话, 原因太长话, 原因上限, 币种必填话, 币种不认话, 金额格式话, 金额负数话, 金额零话, 金额太大话, 小数位话,
-  提成已固定不能改底价话, 隐底价不能写底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
+  提成已固定不能改底价话, 本人填过底价话, 填数对不上话, 上线前已固定不能撤话, 没固定原因, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "./settle-words";
 
 /** 谁在操作：id、角色、名字（名字写进留痕） */
@@ -143,12 +143,12 @@ function 规整填看到的(x: unknown): 填看到的 | null | undefined {
 
 /**
  * 库里现在的五样和页面看到的是不是一样（金额按两位小数比、币种忽略大小写；底价币种没记 = 项目币种，只在有底价时比）。
- * 隐藏结算底价开着（T-0497）：结算卡不给底价（页面看到的底价永远是 null），底价两样不核，以库值为准
+ * 填 / 确认的是财务和系统管理员，隐藏结算底价（T-0696）对他们不生效：底价照核。隐 参数留给不核底价的调用方
  */
-function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null, 隐 = 隐底价开着()): boolean {
+function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null, 隐 = false): boolean {
   return 钱同(p.settleAmount, 看.结算金额) && ((p.settleCurrency ?? null) === null ? 看.币种 == null || 看.币种 === "" : 币同(p.settleCurrency, 看.币种))
     && 钱同(p.invoicedAmount, 看.已开票金额)
-    && (隐 || (钱同(c?.basePrice, 看.底价) && (c?.basePrice == null || !看.底价币种 || 币同(c.basePriceCurrency || p.currency, 看.底价币种))));
+    && (隐 || (钱同(有效底价(c?.basePrice), 有效底价(看.底价)) && (!c || 有效底价(c.basePrice) == null || !看.底价币种 || 币同(c.basePriceCurrency || p.currency, 看.底价币种))));
 }
 
 /** 填的入参整体校验：返回规整后的值或一句话 */
@@ -222,8 +222,6 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
   const 验 = 校验填入(填);
   if (!验.ok) return 验;
   const 值0 = 验.值;
-  // 隐藏结算底价开着：全员按结算金额口径，底价这一格不再写（含 null 清空）；页面本来就不摆底价框，这里是服务端兜底
-  if (隐底价开着() && 值0.底价 !== undefined) return 拒(隐底价不能写底价话);
   const 看 = 规整填看到的((填 as { 看到的?: unknown }).看到的);
   if (看 === null) return 拒(填数对不上话);
   // 外币结算：先在事务外自动取汇率（开关没开 / 人民币 / 已有率 = 不取）
@@ -240,9 +238,14 @@ export async function 填结算(me: 结算操作人, projectId: string, 填: 结
     if (发 && 值0.已开票金额 !== undefined && !钱同(值0.已开票金额, 发.数)) return 拒(已开票跟发票走话);
     const 值 = 发 && 值0.已开票金额 !== undefined ? { ...值0, 已开票金额: undefined } : 值0;
     const 前 = { 结算金额: p.settleAmount, 币种: p.settleCurrency, 状态: 状态of(p.settleStatus), 已开票金额: p.invoicedAmount, 底价: c?.basePrice ?? null };
-    const 要改底价 = 值.底价 !== undefined;
+    let 要改底价 = 值.底价 !== undefined;
     // 提成已固定：底价不许改；底价同值、只换币种也不许（已固定行的底价币种要和固定时一致，提成币种按它走）
     if (要改底价 && c?.fixedAt && ((c.basePrice ?? null) !== 值.底价 || (值.底价 != null && (c.basePriceCurrency || p.currency) !== 值.币种))) return 拒(提成已固定不能改底价话);
+    // 负责人本人填过的底价，财务不能改、不能清（E-1540 第 5 条）：换数、同值换币种都算改；没动底价、同值同币种照常存结算，底价那一行不写
+    if (要改底价 && me.id !== p.ownerId && !(await 财务能写底价(tx, p.ownerId, c, 头.org))) {
+      if (!钱同(c?.basePrice, 值.底价) || (c?.basePriceCurrency || p.currency) !== 值.币种) return 拒(本人填过底价话);
+      要改底价 = false;
+    }
     const 新开票 = 值.已开票金额 === undefined ? p.invoicedAmount : 值.已开票金额;
     const 新底价 = 要改底价 ? (值.底价 ?? null) : (c?.basePrice ?? null);
     const 底价币种变 = 要改底价 && 值.底价 != null && (c?.basePriceCurrency ?? null) !== 值.币种;
@@ -344,16 +347,16 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
 /** 确认结算时页面上看到的结算金额、币种、底价（和库里对不上就拒，提示刷新）。底价必传：没填传 null（库里也空才算对得上）；底价币种可不传，传了就和库里底价币种比 */
 export type 确认看到的 = { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null };
 
-/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库） */
-async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): Promise<string | undefined> {
+/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库）；首页 AI 查提成也用它（agent/commission-unfixed.ts） */
+export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user">, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">): Promise<string | undefined> {
   const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } });
   if (c?.fixedAt) return 没固定原因.已固定;
   if (p.result === 异常结局) return 没固定原因.异常;
   if (p.commissionOfflineSettledAt) return 没固定原因.线下结清;
   if (p.commissionOfflinePendingAt) return 没固定原因.待判定;
-  // 结算金额口径（隐底价开着 / 负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
+  // 结算金额口径（负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
   if ((await 事务里负责人的口径(tx, p.ownerId)).口径 === "结算金额") return 没固定原因.待配比例;
-  if (c?.basePrice == null) return 没固定原因.没底价;
+  if (!c || 有效底价(c.basePrice) == null) return 没固定原因.没底价;
   if ((c.basePriceCurrency || p.currency) !== (p.settleCurrency || p.currency)) return 没固定原因.币种对不上;
   return undefined;
 }
@@ -376,9 +379,10 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     const p = 找.p;
     const 信息 = { name: p.name, customerId: p.customerId };
     const 底 = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
-    // 隐藏结算底价开着（T-0497）：结算卡不给底价、页面按 null 提交，底价不核（以库值为准）
-    const 底价对得上 = 隐底价开着() || ((底?.basePrice == null ? null : 两位(底.basePrice)) === 看.底价
-      && (看.底价 == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种)));
+    // 隐藏结算底价不藏财务 / 系统管理员（T-0696）：确认的是财务 / 系统管理员，结算卡给他们底价，底价照核
+    // 旧的 0 和没填一样：库里和页面两边都过 有效底价
+    const 底价对得上 = (钱同(有效底价(底?.basePrice), 有效底价(看.底价))
+      && (有效底价(看.底价) == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种)));
     const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种 && 底价对得上;
     if (p.settleStatus === 结算状态值.已确认) return 对得上 ? { ok: true as const, ...信息, 变了: false, 状态: "已确认" as const, 固定了提成: false } : 拒(确认数对不上话);
     if (p.settleStatus !== 结算状态值.待确认 || p.settleAmount == null) return 拒(没填不能确认话);
@@ -468,7 +472,8 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
  * 结算卡上的「底价」一格（D 单读）：这一格不依赖提成卡（T-0723 前财务看不到提成卡，现在看得到；仍单独给，隐底价等分支不受影响）：
  * 只返回底价、币种、「提成已固定」（只有一个真假，不带提成金额、比例、分配；已固定时底价灰着不让改）。调用方已核过能看这个项目
  */
-export async function 读结算底价(db: Pick<Prisma.TransactionClient, "entCommission">, projectId: string): Promise<{ 底价: number | null; 币种: string | null; 已固定: boolean }> {
-  const c = await 看全部(() => db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } }));
-  return { 底价: c?.basePrice ?? null, 币种: c?.basePriceCurrency ?? null, 已固定: !!c?.fixedAt };
+export async function 读结算底价(db: Pick<Prisma.TransactionClient, "entCommission">, projectId: string): Promise<{ 底价: number | null; 币种: string | null; 已固定: boolean; 记录人: string | null }> {
+  const c = await 看全部(() => db.entCommission.findUnique({ where: { projectId }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true, updatedById: true } }));
+  const 底价 = 显示底价(c);
+  return { 底价, 币种: 底价 == null ? null : c?.basePriceCurrency ?? null, 已固定: !!c?.fixedAt, 记录人: c?.updatedById ?? null };
 }

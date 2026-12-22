@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
-import { 打包, 开页 } from "./settings-ui-kit";
+import { 打包, 开页, 调用们 } from "./settings-ui-kit";
 import { 北京日期 } from "./helpers/beijing-date";
 
 let browser: Browser, 组织包: string;
@@ -14,10 +14,10 @@ beforeAll(async () => {
   组织包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import OrgTab from '@/app/(app)/settings/OrgTab';
-    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:{ok:true};
+    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:n==='设豁免次数'&&window.__豁免回?window.__豁免回:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
-      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},豁免:x.豁免,字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -65,4 +65,28 @@ it("起算时刻只读行（#5 r2）：存坏了写「读不出」、历史起�
   }
   const { page } = await 开页(browser, 组织包, { 放弃: false, 起算: 坏, 超时开: true });
   try { expect(await page.getByTestId("since-off").count()).toBe(0); } finally { await page.close(); }
+});
+
+it("每人每月豁免次数：填超出 1–10、小数、空着（离开或回车）都提示并还原原值、不保存；填对了才存；没存成也还原", async () => {
+  const { page } = await 开页(browser, 组织包, { 放弃: true, 豁免: { 可用: true, 次数: 3 } });
+  try {
+    const 框 = page.getByRole("spinbutton", { name: "每人每月豁免次数" });
+    const 存过 = async () => (await 调用们(page)).filter(([n]) => n === "设豁免次数").map(([, a]) => a);
+    for (const 填 of ["15", "0", "1.5", ""]) for (const 回车 of [false, true]) {
+      await 框.fill(填);
+      if (回车) await 框.press("Enter");
+      await 框.blur();
+      await expect.poll(() => 框.inputValue(), { message: `填「${填}」` }).toBe("3");
+      expect(await page.getByText("每人每月次数填 1 到 10 的整数").count(), `填「${填}」`).toBeGreaterThan(0);
+      expect(await 存过()).toEqual([]);
+    }
+    await page.evaluate(() => { (window as unknown as { __豁免回: unknown }).__豁免回 = { ok: false, error: "刚被别人改过了，刷新看看再改" }; });
+    await 框.fill("5"); await 框.blur();
+    await page.getByText("刚被别人改过了").first().waitFor();
+    await expect.poll(() => 框.inputValue()).toBe("3");
+    await page.evaluate(() => { (window as unknown as { __豁免回: unknown }).__豁免回 = null; });
+    await 框.fill("4"); await 框.blur();
+    await expect.poll(存过).toEqual([[5, 3], [4, 3]]);
+    expect(await 框.inputValue()).toBe("4");
+  } finally { await page.close(); }
 });

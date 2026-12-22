@@ -24,7 +24,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 填结算, 确认结算, 撤销确认结算, 改已开票金额, 确认后能直接改, 读结算底价 } from "@/lib/project/settle-write";
 import {
   结算关着话, 不能填结算话, 不能撤销结算话, 不是订单话, 异常项目话, 已确认不能填话, 没填不能确认话, 没确认不能撤销话, 撤销要原因话, 币种必填话,
-  金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价由财务话, 结算已确认不能合并, 没固定原因,
+  金额零话, 金额负数话, 小数位话, 提成已固定不能改底价话, 上线前已固定不能撤话, 订单预计金额只读话, 订单底价谁填话, 结算已确认不能合并, 没固定原因,
   结算历史文, 结算动作们, 补底价动作, 没确认不能改开票话, 改开票要原因话, 改开票原因太长话, 填数对不上话, 确认数对不上话, 撤销确认对不上话, 退回已更正提成动作,
 } from "@/lib/project/settle-words";
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
@@ -191,7 +191,7 @@ describe("二、填：校验、阶段、状态机、留痕", () => {
       settleConfirmedById: null, settleConfirmedAt: null, invoicedAmount: 30000,
     });
     expect(await 读提成()).toMatchObject({ basePrice: 80000, basePriceCurrency: "CNY", fixedAt: null });
-    expect(await 以(财务, () => 读结算底价(prisma, 项目id))).toEqual({ 底价: 80000, 币种: "CNY", 已固定: false });
+    expect(await 以(财务, () => 读结算底价(prisma, 项目id))).toEqual({ 底价: 80000, 币种: "CNY", 已固定: false, 记录人: 财务.id });
     const 痕 = await 日志();
     expect(痕).toHaveLength(1);
     expect(痕[0]).toMatchObject({ action: "settle-fill", userId: 财务.id, userName: "测试财务甲" });
@@ -282,11 +282,10 @@ describe("三、提成：固定、不固定、撤销退回", () => {
     expect(c.fixedTotal).toBeGreaterThan(0);
   });
 
-  it("确认时没有底价：先不固定；之后财务补了底价（存项目底价）当场固定；负责人在订单阶段不能再填底价", async () => {
+  it("确认时没有底价：先不固定；之后财务补了底价（存项目底价）当场固定；不是负责人也不是财务的不能填", async () => {
     await 填(财务); await 确认(财务);
     expect(await 读提成()).toBeNull();
-    expect(await 补底价(销售, 80000)).toEqual({ ok: false, error: 订单底价由财务话 });
-    expect(await 补底价(只读, 80000)).toEqual({ ok: false, error: 订单底价由财务话 });
+    expect(await 补底价(只读, 80000)).toEqual({ ok: false, error: 订单底价谁填话 });
     const r = await 补底价(财务, 80000);
     expect(r).toMatchObject({ ok: true, 变了: true, 固定了: true });
     const c = (await 读提成())!;
@@ -483,19 +482,20 @@ describe("四、预计成交金额只读、合并、补底价提醒、财务不�
     expect(阶段和钱拦({ name: "项目甲", phase: "线索" }, "并掉", { 回款: 0, 提成: 0 })).toEqual([]);
   });
 
-  it("补底价提醒：开着时发给财务名单（在职），不发负责人；名单空 = 一条不发也不记；同一收件人只发一次；关着照旧发负责人", async () => {
+  it("补底价提醒：开着时发给负责人本人和财务名单（在职）；名单空 = 只发本人；同一收件人只发一次；关着照旧发负责人", async () => {
     await prisma.$transaction(async (tx) => { await tx.entNotice.deleteMany(); });
     expect(await prisma.$transaction((tx) => 提醒补底价(tx, 项目id))).toBe(1);
     const 们 = await prisma.entNotice.findMany({ where: { dedupeKey: 补底价键(项目id) } });
-    expect(们.map((x) => x.userId)).toEqual([财务.id]);
-    expect(们[0].title).toContain("结算底价");
+    expect(们.map((x) => x.userId).sort()).toEqual([财务.id, 销售.id].sort());
+    for (const x of 们) expect(x.title).toContain("结算底价");
     expect(await prisma.$transaction((tx) => 提醒补底价(tx, 项目id))).toBe(0);
     // 名单空
     await prisma.entNotice.deleteMany();
     await setSetting(可标已开票键, []);
     invalidateSettingsCache();
-    expect(await prisma.$transaction((tx) => 提醒补底价(tx, 项目id))).toBe(0);
-    expect(await prisma.entNotice.count({ where: { dedupeKey: 补底价键(项目id) } })).toBe(0);
+    expect(await prisma.$transaction((tx) => 提醒补底价(tx, 项目id))).toBe(1);
+    expect((await prisma.entNotice.findMany({ where: { dedupeKey: 补底价键(项目id) } })).map((x) => x.userId)).toEqual([销售.id]);
+    await prisma.entNotice.deleteMany();
     // 在途提醒（之前发给负责人的）不挡财务那条
     await setSetting(可标已开票键, [财务.id]);
     invalidateSettingsCache();
@@ -676,10 +676,11 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     expect(结算历史文({ action: "settle-confirm", detail: JSON.stringify({ 改后: { 结算金额: 110000, 币种: "CNY" }, 固定了提成: true }) }, 叫).因).toEqual([]);
   });
 
-  it("5 开着且订单阶段：负责人的提成卡不再有可编辑的底价框；系统管理员有；关着时负责人照旧有", async () => {
+  it("5 开着且订单阶段：负责人本人能填（提成卡摆框），没填时系统管理员能补；关着时只有负责人", async () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: null } });
-    expect((await 读卡(销售))!.能填底价).toBe(false);
+    expect(await 读卡(销售)).toMatchObject({ 能填底价: true, 本人填: { 币: "CNY" } });
     expect((await 读卡(管))!.能填底价).toBe(true);
+    expect(await 读卡(管)).not.toHaveProperty("本人填");
     expect(await 读卡(财务)).not.toBeNull(); // 财务有提成卡（T-0723）；订单阶段底价仍走结算卡（读结算底价）
     await 开(false);
     expect((await 读卡(销售))!.能填底价).toBe(true);
@@ -741,10 +742,10 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
   });
 
   it("10 补底价提醒收件人：名单里不再是财务的人不收；开着时老订单批量移交 / 换人 / 领回不给财务刷提醒，关着照旧发新负责人", async () => {
-    await setSetting(可标已开票键, [财务.id, 销售.id]); // 销售不是财务：名单里留着也不收
+    await setSetting(可标已开票键, [财务.id, 销管.id]); // 销管不是财务：名单里留着也不收
     invalidateSettingsCache();
     expect(await prisma.$transaction((tx) => 提醒补底价(tx, 项目id))).toBe(1);
-    expect((await prisma.entNotice.findMany({ where: { dedupeKey: 补底价键(项目id) } })).map((x) => x.userId)).toEqual([财务.id]);
+    expect((await prisma.entNotice.findMany({ where: { dedupeKey: 补底价键(项目id) } })).map((x) => x.userId).sort()).toEqual([财务.id, 销售.id].sort());
     await prisma.entNotice.deleteMany();
     expect(await prisma.$transaction((tx) => 分到人补底价提醒(tx, [项目id]))).toBe(0);
     expect(await prisma.entNotice.count()).toBe(0);
@@ -810,8 +811,8 @@ describe("七、67D 界面审查追加（确认带底价、撤销带确认时刻
   });
 
   it("3 开着且订单阶段叫「结算底价」，关着照旧「项目底价」", async () => {
-    expect(订单底价由财务话).toContain("结算底价");
-    expect(订单底价由财务话).not.toContain("项目底价");
+    expect(订单底价谁填话).toContain("结算底价");
+    expect(订单底价谁填话).not.toContain("项目底价");
     expect(await 补底价(财务, -1)).toMatchObject({ ok: false, error: "结算底价不能是负数" });
     expect(await 补底价(财务, 1.234)).toMatchObject({ ok: false, error: "结算底价最多两位小数" });
     await 开(false);
@@ -859,11 +860,12 @@ describe("八、67C 第三轮审后修", () => {
     expect(await 清()).toBe("CNY");
   });
 
-  it("5 开着且订单阶段：补底价 0 也拒（说明同填结算）；关着照旧能填 0", async () => {
+  it("5 补底价 0 一律拒：开着的订单阶段叫结算底价，关着叫项目底价（E-1540 第 4 条）", async () => {
     expect(await 补底价(财务, 0)).toEqual({ ok: false, error: 金额零话("结算底价") });
     expect(await 读提成()).toBeNull();
     await 开(false);
-    expect((await 补底价(销售, 0)).ok).toBe(true);
+    expect(await 补底价(销售, 0)).toEqual({ ok: false, error: 金额零话("项目底价") });
+    expect(await 读提成()).toBeNull();
   });
 
   it("6 提成卡多给「成交币种」= 现在的成交币种（已固定时 币种 是固定时的，成交币种仍跟现在走）", async () => {

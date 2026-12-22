@@ -34,7 +34,7 @@ async function 取(id: string, 要改: boolean | "删") {
   if (!a) return { 错: "这个附件已经不在了，刷新看看", 状态: 404 } as const;
   const 父 = (await 认凭证挂件(a, 要改)) ?? (await 认凭证附件(a.id, 要改)) ?? await 认附件父记录(a, 要改);
   if ("错" in 父) return 父;
-  return { a, 叫法: 父.叫法, 删依据: 父.删依据 };
+  return { a, 叫法: 父.叫法, 删依据: 父.删依据, 只本人传的: "只本人传的" in 父 && !!父.只本人传的 };
 }
 
 async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Response> {
@@ -55,7 +55,7 @@ async function 出(req: Request, ctx: 参数, 只要头: boolean): Promise<Respo
   let 总: number;
   try { 总 = fs.statSync(附件文件(a.id)).size; } catch { return new Response("文件不在这台电脑上", { status: 404 }); }
   // 存下来的文件名同页面上一把尺：客户在公海就打码。凭证附件挂在回款 / 发票上，那两格先认
-  const 名 = 公海附件名(a.name, await 附件客户在公海(await 凭证所在(a)));
+  const 名 = 公海附件名(a.name, r.只本人传的 || (await 附件客户在公海(await 凭证所在(a))));
   const 头 = new Headers({
     "Content-Type": 原样 ? a.mime : "application/octet-stream",
     "Content-Disposition": `${原样 && !new URL(req.url).searchParams.has("download") ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(名)}`,
