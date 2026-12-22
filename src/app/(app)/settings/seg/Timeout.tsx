@@ -111,18 +111,6 @@ export default function TimeoutCard({
         />
         <span style={{ color: "var(--text-muted)" }}>所有项目从这天起才开始计超时，之前的日子不算。清空 = 不设，照原来的起点算。</span>
       </div>
-      {/* 「仅记录用」项目也超时回收（X-147，默认关）：超时回收开着才拨得开（开关总览里它是 node_timeout 的子开关）；打开同样先数会收几个 */}
-      <div className="org-rule org-rule-gap">
-        <Switch data-set-id="project.timeout.record_only"
-          aria-label="「仅记录用」项目也超时回收"
-          size="small"
-          checked={规则.仅记录用也回收 === true}
-          disabled={!!挡 || !全能 || 忙 || (!规则.开 && 规则.仅记录用也回收 !== true)}
-          onChange={(v) => void (v ? 确认后存({ 超时回收: { 仅记录用也回收: true } }, "已打开「仅记录用」项目也超时回收") : 跑(() => 改组织规则({ 超时回收: { 仅记录用也回收: false } }), "已关掉「仅记录用」项目也超时回收"))}
-        />
-        <span className="org-rule-name">「仅记录用」项目也超时回收</span>
-        <p className="muted org-rule-say">开了：为记沟通建的「仅记录用」项目（还停在潜客培育的）和普通项目一样按时长回收。关着不回收、不发「明天收回」提醒。默认关{规则.开 ? "" : "；先打开超时回收才能打开"}</p>
-      </div>
       {!挡 && !全能 && (
         <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
           {范围.length ? `你能改${范围.map((n) => `「${n}」`).join("")}的时限；其他进程、开关和起算日由总管理员改。` : "进程时限、开关和起算日由总管理员改。"}
