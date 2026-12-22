@@ -3,6 +3,9 @@
  * 没动过的换回库里原文；动过、打码段还在的整条拒——不猜哪个码对哪个号。不看此刻在不在公海：页面开着时客户被领走，交回来的还是打码样子。
  */
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
+import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
 import type { 卡点卡 } from "@/lib/project/blocker-view";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 
@@ -52,4 +55,11 @@ export function 卡点公海打码(k: 卡点卡, 在公海: boolean): 卡点卡 
     ...k, title: 打(k.title), description: 打(k.description), resourceRequest: 打(k.resourceRequest), solution: 打(k.solution), result: 打(k.result),
     认领: k.认领.map((c) => ({ ...c, note: 打(c.note) })), 流转: k.流转.map((l) => ({ ...l, note: 打(l.note) })),
   };
+}
+
+/** 这些沟通现在记在哪位客户名下（id → 客户 id）。只拿来判打不打码，不看打开的人看不看得到 */
+export async function 沟通现客户们(ids: readonly (string | null)[]): Promise<Map<string, string>> {
+  const 有 = [...new Set(ids.filter((x): x is string => !!x))];
+  const 行 = await 看全部(() => 分段查(有, (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })));
+  return new Map(行.map((f) => [f.id, f.customerId]));
 }

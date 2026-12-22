@@ -14,11 +14,11 @@ import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "
 import { 读机器人配置 } from "./feishu-bot";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { 在公海的客户们, 公海名打码, 公海文字打码 } from "./phone-mask";
+import { 沟通现客户们 } from "./pool-mask-restore";
 import { 别线公海客户们 } from "./pool-line-view";
 import { 客户关键词条件 } from "@/lib/search-keyword";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { prisma } from "@/lib/prisma";
-import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 是系统管理员of } from "@/lib/enterprise/org-core";
@@ -124,13 +124,6 @@ function 对方信息(r: { draftJson: string | null; rawContent: string }, 发�
 }
 
 type 入站原行 = { id: string; senderExternalId: string | null; receivedAt: Date; rawContent: string; status: string; customerId: string | null; projectId: string | null; followUpId: string | null; draftJson: string | null };
-
-/** 这些沟通现在记在哪位客户名下（id → 客户 id）。只拿来判打不打码，不看打开的人看不看得到 */
-export async function 沟通现客户们(ids: readonly (string | null)[]): Promise<Map<string, string>> {
-  const 有 = [...new Set(ids.filter((x): x is string => !!x))];
-  const 行 = await 看全部(() => 分段查(有, (段) => prisma.followUp.findMany({ where: { id: { in: 段 } }, select: { id: true, customerId: true } })));
-  return new Map(行.map((f) => [f.id, f.customerId]));
-}
 
 type 本人判 = { 乙: boolean; 号们: Set<string>; 我的甲号: string | null };
 /** 本人判：配了乙 = 行上成员id；没配乙 = 库里 feishuOpenId（同以前）。不外呼飞书 */
