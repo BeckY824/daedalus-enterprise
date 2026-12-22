@@ -125,7 +125,7 @@ export function FoldSplit({ 主, 色 = "plain", 更多 }: { 主?: 连体主钮 |
     </Button>
   );
   return (
-    <Space.Compact className={`split-btn split-${色}${主 ? "" : " split-solo"}`}>
+    <Space.Compact className={`split-btn split-${色}${主 ? "" : " split-solo"}${更多?.length ? " split-more" : ""}`}>
       {左 && (主!.原因 ? <WhyOff why={主!.原因} className="proj-stage-tip">{左}</WhyOff> : 左)}
       {!!更多?.length && (
         <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items: 更多.map((x, i) => ({ key: String(i), label: <span data-testid={x.testid}>{x.字}</span>, disabled: !!x.disabled, onClick: x.onClick })) }}>

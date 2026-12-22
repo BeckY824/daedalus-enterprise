@@ -22,6 +22,7 @@ import { 短时刻 } from "@/lib/project/time-fields";
 import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 企业版字典 } from "@/lib/project/nodes";
 import { 能一键建培育 } from "./project-actions";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区数据 } from "./ProjectZone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -260,6 +261,8 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
   const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
-  const [同事, 新建沟通] = await Promise.all([同事行P, 新建沟通P]);
+  const [同事, 能新建] = await Promise.all([同事行P, 新建沟通P]);
+  // 在推的全是我看不到的（上面锁着的、只看进度的已写了个数）：说清为什么没有「新建沟通」，不带项目名和负责人
+  const 新建沟通 = 能新建 && !能新建.能 && !能新建.原因 && (锁数 > 0 || 只看.length > 0) ? { ...能新建, 原因: 沟通都不能记话 } : 能新建;
   return { customerId, ...(新建沟通 ? { 新建沟通 } : {}), ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

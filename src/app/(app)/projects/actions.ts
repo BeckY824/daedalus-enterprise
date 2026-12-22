@@ -10,7 +10,7 @@ import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换�
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
-import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
+import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project"; import { 记到别家挡 } from "../customers/[id]/follow-other-customer";
 import { 本人限时可改of, 本人过时了, 本人改沟通过时话, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
@@ -1503,15 +1503,15 @@ async function 项目能记沟通(me: Awaited<ReturnType<typeof requireUser>>, p
 }
 
 /** 附件摘要（E-843）：这条沟通保存后要传的附件按 附件of 折出的类型（录音 / 通话记录 / 聊天记录文件算有效），服务端拦「无意义」时和前端同一个结论 */
-export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件) {
+export async function 记项目沟通Action(projectId: string, input: 向导跟进, 卡点?: 沟通卡点输入, 附件摘要?: 沟通附件, /** 从哪位客户的页面记的（T-0838） */ 客户页?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return { ok: false as const, error: "在项目上记沟通是企业版的功能，请去客户页记" };
+    const 别家 = await 记到别家挡(projectId, 客户页); if (别家) return { ok: false as const, error: 别家 };
     /*
       无意义沟通不能保存（F-052，开关默认开）：判为无意义整条不存、卡点也不发（lib/enterprise/meaningless-follow.ts）。
-      放在项目不在 / 在公海 / 已结束 / 我记不了之后（那几句更准，先让 记项目沟通 / 卡点预检 说）、卡点之前；
-      记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
+      放在项目不在 / 在公海 / 已结束 / 我记不了之后（那几句更准，先让 记项目沟通 / 卡点预检 说）、卡点之前；记项目沟通 里核完权限再挡一次（以它为准，这里只是提前在卡点之前说）
     */
     const 无意义 = input && typeof input === "object" && typeof input.content === "string"
       ? await 沟通无意义挡(input.content.trim(), input.type, { 标题: input.额外?.title ?? null, 附件: 规整附件摘要(附件摘要) }) : null;

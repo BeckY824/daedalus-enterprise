@@ -26,6 +26,7 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
@@ -89,7 +90,8 @@ describe("客户详情的项目区", () => {
   it("[T-0838] 有在推项目：不带 新建沟通；都结束了：客户页带上「能」；同事还有在推的：不能", async () => {
     expect((await 区(甲, 客户))!.新建沟通).toBeUndefined();
     await prisma.project.update({ where: { id: 我的 }, data: { result: "丢单" } });
-    expect((await 区(甲, 客户))!.新建沟通).toEqual({ 能: false });
+    // 说清为什么没有按钮；不带同事的项目名、负责人
+    expect((await 区(甲, 客户))!.新建沟通).toEqual({ 能: false, 原因: 沟通都不能记话 });
     await prisma.project.update({ where: { id: 同事的 }, data: { result: "丢单" } });
     expect((await 区(甲, 客户))!.新建沟通).toEqual({ 能: true });
     const 空客户 = (await prisma.customer.create({ data: { name: "没项目的", phone: "13900000013", salesOwnerId: 甲.id } })).id;
