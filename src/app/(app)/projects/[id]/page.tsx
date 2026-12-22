@@ -12,11 +12,12 @@ import PoolLineReadonly from "../../customers/[id]/PoolLineReadonly";
 import MergeHost from "../../customers/[id]/MergeHost";
 import MergedIntoLine from "./MergedIntoLine";
 import { 读项目详情, 项目页去向 } from "./load";
-import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "@/lib/project/customer-detail-href";
-import { 放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
+import { 客户页项目地址, 带通知参数 } from "@/lib/project/customer-detail-href";
+import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { GiveUpGone } from "./GiveUpBanner";
 import { AI卡钮of } from "./ai-card-slot";
 import { 冷三选一卡口 } from "../cold-choice-slot";
+import { 划转口 } from "../legacy-transfer-slot";
 import ShareConfirmBar from "../ShareConfirmBar";
 import { 项目待确认页, 成立后的客户 } from "@/lib/enterprise/share-confirm";
 import OutOfCoachScope from "./OutOfCoachScope";
@@ -32,8 +33,7 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   // 从通知点「放弃（豁免）」来的（?giveup=1，11-21）：跳客户页时带过去；这条已经进不去了，说一句为什么，不落 404
   const 放弃来 = 企业版() && sp[放弃参数] === "1";
   // 跳客户页时跟着带过去的只有两样：giveup=1、录音通知的 crec=<编号>（客户页沟通卡认出来直接开确认框）；别的参数照丢
-  const 录音号 = typeof sp[录音确认参数] === "string" ? (sp[录音确认参数] as string) : undefined;
-  const 带上 = (到: string) => 带录音确认参数(放弃来 ? 带放弃参数(到) : 到, 录音号);
+  const 带上 = (到: string) => 带通知参数(到, sp);
   // 先轻判断跳不跳（审查 #3）：跳去客户页的不读整份详情
   const 去 = await 项目页去向(me, id);
   if (去.种 === "无") {
@@ -62,5 +62,6 @@ export default async function ProjectPage({ params, searchParams }: { params: Pr
   // 顶上「已并入 → 留下的项目」（第二批 2a）：企业版都摆一只（没并入时画空，撤回后结果写在原处）；留下的项目点过去由那边的 page 再决定跳不跳客户页
   const 已并入口 = 企业版() ? <MergedIntoLine 单={p.已并入 ?? null} 待确认={p.跨并待确认 ?? null} 项目名={p.name} 去={p.已并入 ? `/projects/${encodeURIComponent(p.已并入.到id)}` : null} /> : null;
   const 冷卡 = await 冷三选一卡口(me, p.id, p.原因选项);
-  return <>{企业版() && r.露 && !r.别线客户 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={冷卡 ? <>{已并入口}{冷卡}</> : 已并入口} AI卡钮={await AI卡钮of(r.props.AI卡入口, p)} /></>;
+  const 划转卡 = await 划转口(me, p.id);
+  return <>{企业版() && r.露 && !r.别线客户 ? <SameNumberBanner projectId={p.id} /> : null}<ProjectDetail key={p.id} {...r.props} 合并口={合并口} 已并入口={冷卡 || 划转卡 ? <>{已并入口}{划转卡}{冷卡}</> : 已并入口} AI卡钮={await AI卡钮of(r.props.AI卡入口, p)} /></>;
 }

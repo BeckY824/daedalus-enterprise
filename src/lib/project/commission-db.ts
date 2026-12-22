@@ -29,7 +29,7 @@ import { 订单展示金额, 订单展示金额含来源, 订单金额列, 订�
 import { 结算开着 } from "./settle-switch";
 import { 结算口径开关, 隐底价开着 } from "./settle-pick-switch";
 import { 看全部, 结算写, 比例写 } from "@/lib/team-scope";
-import { 订单底价谁填话, 本人填过底价话, 不用底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 补固定动作 } from "./settle-words";
+import { 订单底价谁填话, 本人填过底价话, 不用底价话, 隐底价不能写底价话, 填数对不上话, 金额零话, 退出订单结算动作, 补底价动作, 补固定动作, 没固定原因 } from "./settle-words";
 import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成, 底价对我隐藏 as 底价对我隐藏纯, 有效底价, 显示底价,
@@ -469,52 +469,52 @@ export async function 存提成分配(me: 谁, projectId: string, 分: 分配): 
   });
 }
 
-/** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
-export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date): Promise<boolean> {
-  const c = await tx.entCommission.findUnique({ where: { projectId } });
-  // 每人选结算口径没开：和改前一字不差（没底价 / 已固定不动）；开着时「结算金额」口径不需要底价，下面按口径判
-  if (c?.fixedAt) return false;
-  if (!结算口径开关().每人选 && (!c || 有效底价(c.basePrice) == null)) return false;
-  const 开 = 结算开着();
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, ...(开 ? { ...结算金额列, settleConfirmedAt: true } : {}) } }) as
+/** 预演用（核对表导入 T-0576）：当成结算已确认、按这几个数算 */
+export type 固定假设 = { settleAmount: number | null; settleCurrency: string | null; basePrice: number | null; basePriceCurrency: string | null };
+type 固定列 = { fixedAt: Date; fixedDeal: number; fixedBase: number | null; fixedRateBase: number | null; fixedRatePremium: number | null; fixedTotal: number; fixedMode?: string; fixedRateAmount?: number | null; fixedCurrency?: string };
+
+/** 此刻固定会写进去什么，不会固定就回原因。只读：固定实际提成 和核对表预演都走这里，不另写一份判断 */
+export async function 算固定(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date, 设?: 固定假设): Promise<{ 数据: 固定列 } | { 因: string }> {
+  const 有 = await tx.entCommission.findUnique({ where: { projectId } });
+  if (有?.fixedAt) return { 因: 没固定原因.已固定 };
+  const c = 设 ? 设 : 有;
+  // 每人选结算口径没开：和改前一字不差（没底价不动）；开着时「结算金额」口径不需要底价，下面按口径判
+  if (!结算口径开关().每人选 && (!c || 有效底价(c.basePrice) == null)) return { 因: 没固定原因.没底价 };
+  const 开 = 结算开着(), p0 = await tx.project.findUnique({ where: { id: projectId }, select: { amount: true, currency: true, contractAmount: true, contractCurrency: true, ownerId: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true, ...(开 ? { ...结算金额列, settleConfirmedAt: true } : {}) } }) as
     | (Record<string, unknown> & { amount: number; currency: string; contractAmount: number | null; contractCurrency: string | null; ownerId: string; commissionOfflineSettledAt: Date | null; commissionOfflinePendingAt: Date | null; result: string | null; settleAmount?: number | null; settleCurrency?: string | null; settleStatus?: string | null; settleConfirmedAt?: Date | null })
     | null;
-  if (!p) return false;
-  // 「财务管理」开着：提成基数只认财务确认后的结算金额，没确认（或没填金额）就不固定（金额第一刀 E-1242 回二.1）。赢单、补底价、异常改回三处调用都经这一道；已固定的上面已返回、不动
-  if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return false;
+  if (!p0) return { 因: 项目不在.error };
+  const p = 设 ? { ...p0, settleAmount: 设.settleAmount, settleCurrency: 设.settleCurrency, settleStatus: 结算状态值.已确认 } : p0;
+  // 「财务管理」开着：提成基数只认财务确认后的结算金额，没确认（或没填金额）就不固定（金额第一刀 E-1242 回二.1）。赢单、补底价、异常改回三处调用都经这一道
+  if (开 && !(p.settleStatus === 结算状态值.已确认 && p.settleAmount != null)) return { 因: "结算还没确认" };
   // 异常状态（作废、纠纷取消、项目停滞，E-789）：不算业绩、不算提成，不固定。按结局判、不按异常类别名（类别是后台可改名的字典）；改回进程后由 节点变了的提成 补固定
-  if (p.result === 异常结局) return false;
-  // 提成已线下结清（E-564，lib/project/commission-offline.ts）：不在系统计提，底价照存、不固定
-  // 待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
-  if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return false;
+  if (p.result === 异常结局) return { 因: 没固定原因.异常 };
+  // 提成已线下结清（E-564，commission-offline.ts）：不在系统计提，底价照存、不固定；待判定（E-566）：结清时由销售管理选线下还是系统算，在那之前也不固定、不按默认比例算，底价照填
+  if (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt) return { 因: p.commissionOfflineSettledAt ? 没固定原因.线下结清 : 没固定原因.待判定 };
   // 成交金额 = 订单展示金额（合同金额优先，空才用金额；进订单这一刻项目已是订单阶段）
   const 成交 = 订单展示金额({ ...p, phase: "订单" }, 开);
+  // 固定时刻不早于确认时刻：调用方的「现在」在排队写库之前就取了，补底价排在确认之后落库时它可能比确认时刻早几毫秒，撤销确认靠「固定时刻 >= 确认时刻」认「因这次确认才固定」，早了会被误当成上线前已固定
+  const 起 = 此刻 ?? new Date(), 确认于 = 开 ? p.settleConfirmedAt : null;
+  const fixedAt = 确认于 && 确认于.getTime() > 起.getTime() ? 确认于 : 起;
   const 口 = await 事务里负责人的口径(tx, p.ownerId);
   if (口.口径 === "结算金额") {
     // 结算金额口径（T-0497）：成交金额 × 他的结算金额比例，不用底价；没配比例 / 成交金额没填 = 不固定（待配比例），配好后下次进来再固定
     const 算 = 算结算金额提成(成交.数, 口.结算金额比例);
-    if (!算) return false;
-    const 固定于 = (() => { const 起 = 此刻 ?? new Date(); const 确认于 = 开 ? (p.settleConfirmedAt as Date | null | undefined) : null; return 确认于 && 确认于.getTime() > 起.getTime() ? 确认于 : 起; })();
-    const 数据 = { fixedAt: 固定于, fixedDeal: 算.成交金额, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.合计, fixedMode: "结算金额", fixedRateAmount: 算.结算金额比例, fixedCurrency: 成交.币种 };
-    await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...数据 }, update: 数据 });
-    return true;
+    return 算 ? { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: 算.合计, fixedMode: "结算金额", fixedRateAmount: 算.结算金额比例, fixedCurrency: 成交.币种 } } : { 因: 没固定原因.待配比例 };
   }
-  // 底价口径：这时才要底价（每人选开着、没底价的在这里退出）
-  const 底价 = 有效底价(c?.basePrice);
-  if (!c || 底价 == null) return false;
+  const 底价 = 有效底价(c?.basePrice); // 底价口径：这时才要底价（每人选开着、没底价的在这里退出）
+  if (!c || 底价 == null) return { 因: 没固定原因.没底价 };
   // 底价的币种和现在的成交币种不同（旧数据按金额币种填、合同币种另有；或填后改了合同币种）：不固定，提成卡提示按合同币种重填底价
-  if (!底价币种对得上(c, 成交.币种, p.currency)) return false;
+  if (!底价币种对得上(c, 成交.币种, p.currency)) return { 因: 没固定原因.币种对不上 };
   const 比例 = await 事务里负责人的比例(tx, p.ownerId);
   const 算 = 算提成(成交.数, 底价, 比例)!;
-  // 固定时刻不早于确认时刻：调用方的「现在」在排队写库之前就取了，补底价排在确认之后落库时它可能比确认时刻早几毫秒，撤销确认靠「固定时刻 >= 确认时刻」认「因这次确认才固定」，早了会被误当成上线前已固定
-  const 起 = 此刻 ?? new Date();
-  const 确认于 = 开 ? (p.settleConfirmedAt as Date | null | undefined) : null;
-  const 固定于 = 确认于 && 确认于.getTime() > 起.getTime() ? 确认于 : 起;
-  await tx.entCommission.update({
-    where: { projectId },
-    data: { fixedAt: 固定于, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计 },
-  });
-  return true;
+  return { 数据: { fixedAt, fixedDeal: 算.成交金额, fixedBase: 算.项目底价, fixedRateBase: 比例.底价比例, fixedRatePremium: 比例.溢价比例, fixedTotal: 算.合计 } };
+}
+/** 按此刻的成交金额、底价、比例（负责人单设的 → 业务线那一套）把实际提成固定下来。底价没填、已经固定过 → 不动，返回 false */
+export async function 固定实际提成(tx: Prisma.TransactionClient, projectId: string, 此刻?: Date): Promise<boolean> {
+  const r = await 算固定(tx, projectId, 此刻);
+  if ("数据" in r) await tx.entCommission.upsert({ where: { projectId }, create: { projectId, ...r.数据 }, update: r.数据 });
+  return "数据" in r;
 }
 
 /** 订单阶段结局「异常状态」：不算业绩、不算提成（E-789）。和 board.ts / channel-stats 同一个字串 */

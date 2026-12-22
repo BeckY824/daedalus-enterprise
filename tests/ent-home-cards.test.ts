@@ -70,7 +70,7 @@ describe("口径（纯函数）", () => {
     const 条 = 首页卡条件("month-won", 默认组织规则, 字典of(true), 今);
     expect(条).toEqual(项目订单落段(段)); // 193：留痕那一支 + 老订单（没留痕、填了签约日期）那一支，同一个出口
     expect(条.OR).toHaveLength(2);
-    expect(条.OR?.[0]).toEqual({ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } });
+    expect(条.OR?.[0]).toEqual({ phase: "订单", logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } });
   });
 
   it("本月按北京时间的自然月算：UTC 10-31 17:00 已经是北京 11 月", () => {
@@ -232,6 +232,8 @@ describe("取数和项目页筛选", () => {
     await 留痕(项["重点跟过"], 老板, "商机", "订单", 上月); // 上月的不算
     await 留痕(项["普通成交"], 老板, "线索", "商机", 本月); // 只进了商机，不算
     await 留痕(项["业务员的"], 业务员, "商机", "订单", 本月);
+    // T-0219：只数现在还在订单的（留存划转能划出订单）；真推进到订单的项目本来就在订单阶段，造数补上
+    for (const 名 of ["重点新", "重点跟过", "业务员的"]) await prisma.project.update({ where: { id: 项[名] }, data: { phase: "订单", node: "生产备货" } });
     // 3 天内回公海改按客户数（1215A-16）：客户回收（三态）没开时没有这一张的数，所以默认只回另外三个键
     expect(Object.keys(await 数首页卡(老板)).sort()).toEqual(老四张.filter((k) => k !== "due-soon").sort());
     const 数 = await 数首页卡(老板, new Date(), ["month-won"]);

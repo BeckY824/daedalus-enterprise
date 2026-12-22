@@ -17,13 +17,17 @@ export function 按签约日落<T extends { at: Date; project: { signDate?: Date
   return 日 ? { ...l, at: 日 } : l;
 }
 
+/** 不限时间段时用：项目现在还在订单（订单落段 里已带） */
+export const 还在订单 = { project: { phase: "订单" } } satisfies Prisma.ProjectNodeLogWhereInput;
+
 /**
  * 「商机→订单」留痕里算哪天落在这一段的条件：有签约日期的看签约日期，没有的看留痕时刻。
  * 签约段：有签约日期的另给一段（起算日只截签约日期，没填的照旧按留痕时刻，上线当天数不变）。
+ * 项目现在还在订单才算（T-0219）：历史留存划转能把项目划出订单，划错再划回去的不能还算一单；平常推进出不了订单。
  * 用法：where: { kind: "node", fromPhase: "商机", toPhase: "订单", AND: [订单落段(段)] }，查出来再过 按签约日落
  */
 export function 订单落段(段: Prisma.DateTimeFilter, 签约段: Prisma.DateTimeFilter = 段): Prisma.ProjectNodeLogWhereInput {
-  return { OR: [{ project: { signDate: { not: null, ...签约段 } } }, { project: { signDate: null }, at: 段 }] };
+  return { OR: [{ project: { phase: "订单", signDate: { not: null, ...签约段 } } }, { project: { phase: "订单", signDate: null }, at: 段 }] };
 }
 
 /**
@@ -52,7 +56,7 @@ export const 未填签约日期条件: Prisma.ProjectWhereInput = {
 
 /** 项目上的「算哪天」落在这一段的条件（首页本月赢单名单用，要和 订单落段 / 老订单落段 同一个答案） */
 export const 项目订单落段 = (段: Prisma.DateTimeFilter): Prisma.ProjectWhereInput => ({
-  OR: [{ logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } }, 老订单落段(段)],
+  OR: [{ phase: "订单", logs: { some: { kind: "node", fromPhase: "商机", toPhase: "订单", ...订单落段(段) } } }, 老订单落段(段)],
 });
 
 /** 老订单查出来的项目，装成和「商机→订单」留痕同一个形状（at = 签约日期），各取数口径接着往下走同一套去重 / 异常状态 / 起算处理 */

@@ -257,7 +257,7 @@ describe("核对表导出 · 行校验：另存不算改，真改认得出", () 
 });
 
 describe("核对表导出 · 数", () => {
-  it("合同金额空、但居间费或手改的可开票金额有数：合同币种照写项目币种；三样都空仍空着", async () => {
+  it("合同金额空、但居间费或手改的可开票金额有数：合同币种照写项目币种；三样都空也照写（导回时靠它比有没有改过）", async () => {
     const 丙 = await 造单("编造订单丙", { currency: "USD", brokerFee: 20 });
     const 丁 = await 造单("编造订单丁", { currency: "USD", invoiceAmountOverride: 30 });
     const 戊 = await 造单("编造订单戊", { currency: "USD" });
@@ -265,7 +265,7 @@ describe("核对表导出 · 数", () => {
     const 取 = (id: string) => { const x = 主.find((y) => y[编号头] === id)!; return [x.合同金额, x.居间费, x.可开票金额, x.合同币种]; };
     expect(取(丙)).toEqual([null, 20, null, "USD"]);
     expect(取(丁)).toEqual([null, null, 30, "USD"]);
-    expect(取(戊)).toEqual([null, null, null, null]);
+    expect(取(戊)).toEqual([null, null, null, "USD"]);
   });
 
   it("合同、发票全部作废：合计写 0，说明页写明这个 0 是作废光了；开关关着不写这句", async () => {
@@ -285,7 +285,8 @@ describe("核对表导出 · 数", () => {
     const a = 主.find((x) => x[编号头] === 甲)!, b = 主.find((x) => x[编号头] === 乙)!;
     expect(a).toMatchObject({ 客户: "=编造客户", "项目 / 订单": "编造订单甲", 合同金额: 1000, 合同币种: "CNY", 居间费: 0, 结算金额: 900.5, 结算币种: "CNY", 结算底价: 700, 结算底价币种: "CNY", 结算确认状态: "待确认", 回款合计: 300.3, 回款币种: "CNY", 已开票金额: 300, 已开票币种: "CNY" });
     expect(a["其他币种回款合计"]).toMatch(/^USD .*5,000$/);
-    for (const k of ["合同金额", "合同币种", "居间费", "可开票金额", "结算金额", "结算底价", "回款合计", "已开票金额"]) expect(b[k], k).toBeNull();
+    expect(b.合同币种).toBe("CNY");
+    for (const k of ["合同金额", "居间费", "可开票金额", "结算金额", "结算底价", "回款合计", "已开票金额"]) expect(b[k], k).toBeNull();
     const 回 = 行们(页(r, "回款明细"));
     expect(回.map((x) => [x.回款日期, x.回款金额, x.回款币种, x.汇率, x.财务确认])).toEqual([[日串(1), 100.1, "CNY", null, null], [日串(2), 200.2, "CNY", null, null], [日串(4), 5000, "USD", null, null]]);
     expect(回.every((x) => x[订单编号头] === 甲)).toBe(true);

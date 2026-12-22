@@ -1043,6 +1043,8 @@ model Project {
   /// 历史导入隐藏标记（迁移 20261203000000，客户 E-679）：服务方批量写入的时刻；空 = 不隐藏。
   /// 项目算「被隐藏」= pooledAt 非空 且 pooledAt <= historyHideAt 且（客户 lastFollowAt 空或 <= historyHideAt）；领走、再进公海、补跟进都自动失效，写沟通的入口另调 清历史隐藏标记 清掉它
   historyHideAt        DateTime?
+  /// 历史留存标记（T-0219，E-1111 第5题，迁移 20261222090000）：搬迁留存的项目，只由打标脚本写入打标那一刻；空 = 不是留存项目。划转后仍算留存，src 里只读不写
+  legacyAt             DateTime?
   /// 在公海里的那一刻；空 = 不在公海。在公海时 ownerId 留着放回去的人（历史负责人，他自己也能领回）
   pooledAt             DateTime?
   /// 最近一次放进公海时的原负责人，只在在公海里时有意义；出公海不清（迁移 20261203220000-pool-prev-owner-project；写在每处写 pool-release 留痕的同一笔事务里）
@@ -2870,6 +2872,45 @@ model EntMergeApprover {
 
   @@index([requestId])
   @@index([userId, status])
+}
+
+/// 历史留存项目划转申请（T-0219，E-1107 第4题、E-1111 第5题，迁移 20261222090100-ent-legacy-transfer）：
+/// 负责人发起「把这个留存项目划到某个阶段 / 节点」，直属上级审核确认后才生效；生效时免必填、直接落位、留痕（节点变更 + 操作日志）。
+/// 一个项目同一时刻只有一条「待审核」；驳回 / 撤回 / 作废后可再申请。不建外键（项目软删、人停用，申请照留）。说明见 lib/enterprise/legacy-transfer.ts
+model EntLegacyTransfer {
+  id          String    @id @default(cuid())
+  projectId   String
+  customerId  String
+  /// 申请人 = 发起时的项目负责人
+  byUserId    String
+  /// 发起时的直属上级（通知用；审核时按现在的组织架构重算，不认这个存值）；没有 = 空
+  approverId  String?
+  /// 申请那一刻项目在哪（审核时对不上 = 作废）和要划到哪
+  fromPhase   String
+  fromNode    String
+  fromResult  String?
+  toPhase     String
+  toNode      String
+  toResult    String?
+  /// 申请理由（必填，≤200 字）
+  reason      String
+  /// 申请时填的签约日期（只在划到订单、项目上还没有时要；以前进过订单的必填，其余选填）：批准时项目上仍空着才写进 Project.signDate。
+  /// 划出订单的那条：批准时存项目上被清掉的原签约日期，之后申请划回订单时带给申请人看，不自动还原
+  signDate    DateTime?
+  /// 待审核 / 已生效 / 已驳回 / 已撤回 / 已作废
+  status      String    @default("待审核")
+  /// 这次生效有没有替项目打「提成已线下结清」：划出订单时只清自己打的（decidedAt 和项目上的标记时刻完全相等才清）
+  offlineMarked Boolean @default(false)
+  /// 驳回理由 / 作废原因
+  note        String?
+  decidedById String?
+  decidedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  /// 另有一条只对待审核生效的唯一索引 EntLegacyTransfer_project_pending_uq(projectId) WHERE status = 待审核：schema 写不出带条件的唯一索引，只在迁移里
+  @@index([projectId, status])
+  @@index([status, approverId])
+  @@index([byUserId, status])
 }
 
 /// 企业版放回公海每日限额台账（迁移 199，E-612）：单人单日放回公海超过 20 条，第 21 条起挂「待直属上级审批」，批了才进公海。
