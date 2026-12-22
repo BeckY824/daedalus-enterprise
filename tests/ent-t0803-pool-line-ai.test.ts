@@ -252,9 +252,9 @@ describe("五、话术、近况、建议卡、客户页计划、钱和成员、�
     }
   });
 
-  it("挑客户带出的「上次跟进」：最近那条是同事写的不给，本线的、系统管理员、开关关着照给；自己写的给、打码", async () => {
+  it("挑客户带出的「上次跟进」：最近那条是同事写的不给、改给自己更早写的，本线的、系统管理员、开关关着照给；自己写的给、打码", async () => {
     const 上次 = async (id: string, c: string) => (await 以(id, () => 取客户近况(c)))?.上次跟进?.content ?? null;
-    expect(await 上次(内销, 甲)).toBeNull();
+    expect(await 上次(内销, 甲)).toBe("我写的 139****2222");
     expect(await 上次(内销, 丙)).toBe("同事在本线写的");
     expect(await 上次(老板, 甲)).toBe("同事写的UUU");
     expect(await 关着(() => 上次(内销, 甲))).toBe("同事写的UUU");
@@ -337,5 +337,153 @@ describe("五、话术、近况、建议卡、客户页计划、钱和成员、�
       收 = await 扫();
       expect(await 收(老板)).toContain("跟进计划已逾期：同事计划SSS");
     } finally { await 上级(null); 忘掉企业版范围(); }
+  });
+});
+
+/** 第二轮审出的 3 处。造数也放在这一段里 */
+describe("六、按条件查不反推、先排再取、计划太多也查全", () => {
+  const 送 = async (id: string, f: () => Promise<unknown>) => { 提示词.length = 0; resetAiQuota(); await 以(id, f); return 提示词.join("\n"); };
+  const 实话 = "记在别业务线的公海项目上";
+  type 答 = { data: { 总数: number; 项目?: Record<string, unknown>[]; 结果?: Record<string, unknown>[]; 组成?: Record<string, unknown>[]; 总笔数?: number; 已列出?: number; 别线说明?: string; 分组?: Record<string, unknown>[] } };
+  const 查 = async (id: string, 名: string, args: Record<string, unknown>) => JSON.parse(await 工具(id, 名, args)) as 答;
+  const 查项目 = (id: string, x: object) => 工具(id, "query_records", { 表: "项目", ...x });
+  const 前 = (分: number) => new Date(此刻.getTime() - 分 * 60_000);
+  let 丁: string, 戊: string;
+
+  beforeAll(async () => {
+    const 造 = async (名: string) => {
+      const c = (await raw.customer.create({ data: { name: `探-${名}`, bizLine: "内贸", phone: "", salesOwnerId: 内销, lastFollowAt: 此刻 } })).id;
+      const p = (await raw.project.create({ data: { name: `探-${名}池`, customerId: c, ownerId: 外销, creatorId: 外销, phase: "商机", node: "需求确认", bizLine: "外贸", pooledAt: 此刻 } })).id;
+      for (let i = 0; i < 9; i++) await 写(c, p, 外销, `同事写的UUU${i}`, i + 1);
+      return { c, p };
+    };
+    const 写 = async (customerId: string, projectId: string, ownerId: string, content: string, 分: number) => {
+      const f = await raw.followUp.create({ data: { customerId, ownerId, type: "PHONE", title: "跟进", content, occurredAt: 前(分) } });
+      await raw.followUpProject.create({ data: { followUpId: f.id, projectId, node: "需求确认" } });
+    };
+    const d = await 造("丁"); 丁 = d.c; await 写(丁, d.p, 内销, "丁上我更早写的", 500);
+    戊 = (await 造("戊")).c;
+    for (const [id, 钱] of [[池项, 510001], [本池, 510002]] as const) {
+      await raw.project.update({ where: { id }, data: { amount: 钱, currency: "CNY" } });
+      await raw.projectNodeLog.create({ data: { projectId: id, userId: 外销, kind: "node", fromPhase: "商机", toPhase: "订单", toNode: "合同签订", at: 前(60) } });
+    }
+    忘掉企业版范围();
+  });
+
+  it("query_records 项目：只按名字找照旧列名字；用到别的字段筛、排、带客户条件时别线的不列，猜对猜错一个样", async () => {
+    expect(await 查项目(内销, {})).toContain("探-池项");
+    const 名 = { 条件: [{ 字段: "名称", 运算: "包含", 值: "池" }], 排序: { 字段: "名称", 降序: false } };
+    expect(await 查项目(内销, 名)).toContain("探-池项");
+    const 们 = [
+      { 条件: [{ 字段: "阶段", 运算: "等于", 值: "订单" }] },
+      { 条件: [{ 字段: "金额", 运算: "大于", 值: 500000 }] },
+      { 条件: [{ 字段: "名称", 运算: "包含", 值: "池" }, { 字段: "金额", 运算: "大于", 值: 500000 }] },
+      { 条件: [{ 字段: "预计成交", 运算: "为空" }] },
+      { 排序: { 字段: "金额", 降序: true } },
+      { 排序: { 字段: "下一步时间", 降序: true } },
+      { 关联: { 路径: "项目.客户", 条件: [{ 字段: "负责人", 运算: "非空" }] } },
+    ];
+    for (const x of 们) {
+      const r = await 查项目(内销, x), 话 = JSON.stringify(x);
+      expect(r, 话).not.toContain("探-池项"); expect(r, 话).toContain("探-本池");
+      expect(await 查项目(外销, x), 话).toContain("探-池项"); // 本线的人
+      expect(await 查项目(老板, x), 话).toContain("探-池项");
+      expect(await 关着(() => 查项目(内销, x)), 话).toContain("探-池项");
+    }
+  });
+
+  it("本线的人、系统管理员看这个项目：按条件查出来的那一行，和开关关着时逐字段一样", async () => {
+    const 行们 = async (id: string) => {
+      const 找 = (xs: Record<string, unknown>[]) => xs.filter((r) => JSON.stringify(r).includes("探-池项"));
+      const 筛 = { 条件: [{ 字段: "金额", 运算: "大于", 值: 500000 }], 排序: { 字段: "金额", 降序: true } };
+      return [
+        找((await 查(id, "query_records", { 表: "项目", ...筛 })).data.结果!),
+        找((await 查(id, "list_projects", { pooled: true, phase: "订单" })).data.项目!),
+        找((await 查(id, "query_metric", { metric: "contract_amount", listParts: true })).data.组成!),
+      ];
+    };
+    for (const id of [外销, 老板]) {
+      const 开 = await 行们(id);
+      expect(开.map((x) => x.length), id).toEqual([1, 1, 1]);
+      expect(开, id).toEqual(await 关着(() => 行们(id)));
+    }
+  });
+
+  it("query_records 项目：自己负责、客户在别线公海的项目，按条件查照旧列；自己是组员的公海项目照给全", async () => {
+    const x = { 条件: [{ 字段: "阶段", 运算: "等于", 值: "商机" }] };
+    expect(await 查项目(内销, x)).toContain("探-联项");
+    await raw.projectMember.create({ data: { projectId: 池项, userId: 内销, inviteStatus: "JOINED" } }); 忘掉企业版范围();
+    try { expect(await 查项目(内销, { 条件: [{ 字段: "金额", 运算: "大于", 值: 500000 }] })).toContain("510001"); }
+    finally { await raw.projectMember.deleteMany({ where: { projectId: 池项, userId: 内销 } }); 忘掉企业版范围(); }
+  });
+
+  it("list_projects 公海：只带关键词照旧列名字；带阶段、节点、结局、负责人、几天没动任一个时别线的不列", async () => {
+    const 列 = async (id: string, x: object) => (await 查(id, "list_projects", { pooled: true, ...x })).data.项目!.map((p) => p.id);
+    expect(await 列(内销, {})).toContain(池项);
+    expect(await 列(内销, { keyword: "池项", phase: null, node: "", idleDays: 0 })).toEqual([池项]);
+    await raw.project.updateMany({ where: { id: { in: [池项, 本池] } }, data: { updatedAt: 前(9 * 1440) } });
+    for (const x of [{ phase: "订单" }, { result: "全部" }, { ownerName: 内销 }, { idleDays: 5 }, { phase: "订单", keyword: "池" }]) {
+      const 话 = JSON.stringify(x), 他 = await 列(内销, x);
+      expect(他, 话).not.toContain(池项); expect(他, 话).toContain(本池);
+      expect(await 列(外销, x), 话).toContain(池项);
+      expect(await 列(老板, x), 话).toContain(池项);
+      expect(await 关着(() => 列(内销, x)), 话).toContain(池项);
+    }
+    expect(await 列(内销, { node: "节点名QQQ" })).toEqual([]);
+    expect(await 列(老板, { node: "节点名QQQ" })).toEqual([池项]);
+  });
+
+  it("签约明细：别线公海项目只报笔数，不列名字和金额，总数不动；本线的、系统管理员、开关关着照列", async () => {
+    for (const metric of ["contract_amount", "contract_count"]) {
+      const 看 = (id: string) => 查(id, "query_metric", { metric, listParts: true });
+      const 他 = (await 看(内销)).data;
+      expect(JSON.stringify(他.组成)).not.toContain("探-池项"); expect(JSON.stringify(他)).not.toContain("510001");
+      expect(JSON.stringify(他.组成)).toContain("探-本池");
+      expect(他.总笔数).toBe(2); expect(他.已列出).toBe(1);
+      expect(他.别线说明).toContain("1 笔"); expect(他.别线说明).toContain("没列出");
+      for (const r of [await 看(外销), await 看(老板), await 关着(() => 看(内销))]) {
+        expect(JSON.stringify(r.data.组成)).toContain("探-池项"); expect(r.data.别线说明).toBeUndefined();
+        if (metric === "contract_amount") expect(JSON.stringify(r.data.组成)).toContain("510001");
+      }
+    }
+  });
+
+  it("上次跟进、话术：同事写的再多也挤不掉自己更早写的；全是同事写的说实话，不说没跟进过", async () => {
+    expect((await 以(内销, () => 取客户近况(丁)))!.上次跟进?.content).toBe("丁上我更早写的");
+    const 戊的 = (await 以(内销, () => 取客户近况(戊)))!;
+    expect(戊的.上次跟进).toBeNull(); expect(戊的.沟通说明).toContain(实话);
+    for (const 取 of [() => 以(老板, () => 取客户近况(戊)), () => 关着(() => 以(内销, () => 取客户近况(戊)))]) {
+      const x = (await 取())!;
+      expect(x.上次跟进?.content).toBe("同事写的UUU0"); expect(x).not.toHaveProperty("沟通说明");
+    }
+    for (const 起草 of [(customerId: string) => draftWakeup({ customerId, reason: "久未联系" }), (customerId: string) => draftInvite({ customerId })]) {
+      expect(await 送(内销, () => 起草(丁))).toContain("丁上我更早写的");
+      const 词 = await 送(内销, () => 起草(戊));
+      expect(词).toContain(实话); expect(词).not.toMatch(/（从未跟进过）|（无跟进记录）|同事写的UUU/);
+      expect(await 关着(() => 送(内销, () => 起草(戊)))).toContain("同事写的UUU0");
+    }
+  });
+
+  it("真没跟进过的客户照旧说没跟进过", async () => {
+    const c = (await raw.customer.create({ data: { name: "探-己", bizLine: "内贸", phone: "", salesOwnerId: 内销 } })).id;
+    const x = (await 以(内销, () => 取客户近况(c)))!;
+    expect(x.上次跟进).toBeNull(); expect(x).not.toHaveProperty("沟通说明");
+    expect(await 送(内销, () => draftWakeup({ customerId: c, reason: "久未联系" }))).toContain("（从未跟进过）");
+    expect(await 送(内销, () => draftInvite({ customerId: c }))).toContain("（无跟进记录）");
+  });
+
+  it("要遮的计划超过 500 条：本线同事的、自己的照样查全，遮的不在里面；分组、计数、按主题和按日期排都对", async () => {
+    await raw.followPlan.createMany({ data: Array.from({ length: 1203 }, (_, i) => ({ customerId: 甲, projectId: 池项, ownerId: 外销, subject: `同事计划SSS${i % 7}`, plannedAt: 前(i) })) });
+    const 计 = (id: string, x: object) => 查(id, "query_records", { 表: "跟进计划", ...x });
+    const 有主题 = { 字段: "主题", 运算: "非空" };
+    for (const x of [{ 分组: "主题" }, { 排序: { 字段: "主题", 降序: true } }, { 条件: [有主题], 排序: { 字段: "计划时间", 降序: true } }, { 条件: [有主题] }]) {
+      const r = await 计(内销, x), 文 = JSON.stringify(r), 话 = JSON.stringify(x);
+      expect(文, 话).not.toMatch(别人的); expect(文, 话).toContain("我的计划MMM"); expect(文, 话).toContain("本线计划LLL");
+      expect(r.data.总数, 话).toBe(2);
+    }
+    expect((await 计(内销, { 条件: [有主题], 只计数: true })).data.总数).toBe(2);
+    expect((await 计(内销, { 条件: [{ 字段: "主题", 运算: "包含", 值: "同事计划" }] })).data.总数).toBe(0);
+    expect((await 计(老板, { 条件: [有主题] })).data.总数).toBe(1207);
+    expect((await 关着(() => 计(内销, { 条件: [有主题] }))).data.总数).toBe(1207);
   });
 });

@@ -53,7 +53,14 @@ async function 没算进业绩数(我: string): Promise<number> {
 }
 
 /** 按项目口径的签约指标多给模型的几格；想看 = 追问「怎么来的」时才列明细（listParts） */
-export async function 签约组成回答(组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string }): Promise<Record<string, unknown>> {
+export async function 签约组成回答(全组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string }): Promise<Record<string, unknown>> {
+  // 别线公海项目只报笔数、不列行：列出名字就等于说它这段时间签了单，排在第几还透出金额大小（T-0803）。总数不动；
+  // 客户在别线公海、项目没进公海、自己负责的照旧只列名字
+  const 别客 = 想看 && 谁 ? await 别线公海只给名(谁.我, 全组成.笔们.map((x) => x.customerId)) : new Set<string>();
+  const 别项 = 想看 && 谁 ? await 别线公海项目只给名(谁.我, 全组成.笔们.filter((x) => x.pooledAt).map((x) => x.projectId)) : new Set<string>();
+  const 是别线 = (x: { customerId: string; projectId: string }) => 别客.has(x.customerId) || 别项.has(x.projectId);
+  const 组成 = { ...全组成, 笔们: 全组成.笔们.filter((x) => !是别线(x) || (x.ownerId === 谁?.我 && !x.pooledAt)) };
+  const 没列 = 全组成.笔们.length - 组成.笔们.length;
   // 两种币不混排：先列笔数最多的币种，同一币种内金额从大到小（USD 的 1500 和 CNY 的 1000 不能比大小）
   const 币数 = new Map<string, number>();
   for (const x of 组成.笔们) 币数.set(x.币种 ?? "", (币数.get(x.币种 ?? "") ?? 0) + 1);
@@ -66,11 +73,6 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
   const 客户们 = 想看 ? await 分段查([...new Set(列.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 } }, select: { ...显名列, pool: { select: { customerId: true } } } })) : [];
   const 客户名们 = new Map(客户们.map((c) => [c.id, c]));
   const 人名们 = 想看 ? new Map((await 分段查([...new Set(列.map((x) => x.ownerId))], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name])) : null;
-  // 别业务线的公海客户（开关「公海按业务线」开着）：只给项目名和客户名（同 query_records 项目表那一处判定）
-  const 别线 = 想看 && 谁 ? await 别线公海只给名(谁.我, 客户们.filter((c) => c.pool).map((c) => c.id)) : new Set<string>();
-  // 项目自己在别线公海的也只给名（T-0803）
-  const 只名项 = 想看 && 谁 ? await 别线公海项目只给名(谁.我, 列.filter((x) => x.pooledAt).map((x) => x.projectId)) : new Set<string>();
-  const 是别线 = (x: { customerId: string; projectId: string }) => 别线.has(x.customerId) || 只名项.has(x.projectId);
   const 别线笔数 = 列.filter(是别线).length;
   return {
     口径: 签约口径说明(组成.金额口径 ?? "预计成交金额"),
@@ -107,7 +109,7 @@ export async function 签约组成回答(组成: 签约组成, 金额: boolean, 
           }),
           已列出: 列.length,
           ...(多币 ? { 币种说明: "有两种以上币种：按币种分开排（先列笔数最多的币种，同币种内金额从大到小），不同币种的金额不能比大小、不能相加" } : {}),
-          ...(别线笔数 ? { 别线说明: `其中 ${别线笔数} 笔是别业务线的公海客户，只给了名字、没给金额，所以这里的金额加起来不等于总数` } : {}),
+          ...(没列 ? { 别线说明: `总笔数里有 ${没列} 笔是别业务线的公海项目，只报笔数，没列出名字和金额，所以这里的金额加起来不等于总数` } : 别线笔数 ? { 别线说明: `其中 ${别线笔数} 笔是别业务线的公海客户，只给了名字、没给金额，所以这里的金额加起来不等于总数` } : {}),
           ...(笔.length > 列.length ? { 组成说明: `只列了${金额 ? (多币 ? "按币种分开排在前面的" : "金额最大的") : "最近点进订单的"}${列.length}笔，共${笔.length}笔；其余没列，不要把这${列.length}笔说成全部` } : {}),
         }
       : { 怎么来的: "追问「这个数怎么来的」时，带 listParts: true 再查一次，列出组成这个数的那几笔；问的是某一个人时再加 负责人（他的全名）" }),

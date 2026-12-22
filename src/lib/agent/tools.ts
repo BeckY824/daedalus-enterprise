@@ -79,7 +79,7 @@ import { statusLabel, 外贸精简 } from "../business-config";
 import { 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "../enterprise/phone-mask";
 import { 公海打码文字, 号码型名打码, 名字数字串 } from "../pool-phone-mask";
 import { 公海客户先领取说 } from "../enterprise/pool-customer-guard";
-import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件, 别线公海项目只给名, 非别线项目条件, 非别线项目沟通条件 } from "../enterprise/pool-line-view"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划 } from "../enterprise/pool-line-ai";
+import { 别线公海只给名, 别线内容不显示, 非别线公海客户条件, 别线公海项目只给名, 非别线项目条件, 非别线项目沟通条件 } from "../enterprise/pool-line-view"; import { 别线沟通给看, 收起话, 沟通给看档 } from "../enterprise/pool-line-scope"; import { AI可读沟通, 别线计划们, 别线项目说明, 排掉遮主题的计划, 排掉这些行 } from "../enterprise/pool-line-ai"; import { 列项目别线挡, 查项目别线挡 } from "./pool-line-filter";
 import { 名字在别处, 别处说法, 别处附件, 找人详, 没找到话 } from "./find-name";
 import type { BusinessConfig } from "../business-config";
 import type { BriefRecord } from "../ai-draft";
@@ -906,7 +906,7 @@ export const TOOLS: Tool[] = [
     description: `列项目。项目模式下线索、商机、订单是**同一个项目的三个阶段**（${阶段们.join(" → ")}），没有单独的线索表和商机表：\
 问「有哪些新线索」用 phase=线索，「手上的商机」用 phase=商机，「在交付的订单」用 phase=订单。\
 默认只列进行中的（没结局）；问「流失的 / 丢的 / 交付完的 / 异常的」用 result（${结局们.join(" / ")}，或「全部」）。\
-「多久没动的」用 idleDays，「公海里的」用 pooled（不给就不含公海里的）。按最近改过排，给总数和各阶段个数；每个项目带「归属」，回答按归属分开说。${金额看不到工具说明}`,
+「多久没动的」用 idleDays，「公海里的」用 pooled（不给就不含公海里的；分业务线看公海时，再带别的条件就不列别业务线的，只按名字找才列名字）。按最近改过排，给总数和各阶段个数；每个项目带「归属」，回答按归属分开说。${金额看不到工具说明}`,
     args: `{"phase": "${阶段们.join("/")}，可空", "node": "当前进程名，可空（客户名下已有订单阶段在途（不含异常状态）或交付结清的项目、停在潜客培育的叫「后售培育」，问复购 / 老客户再起的线索用 node=后售培育；node=潜客培育 不含后售培育）", "result": "${结局们.join("/")}/全部，可空，默认只看进行中", "ownerName": "负责人姓名，可空", "keyword": "项目名或客户名里的关键词，可空", "idleDays": 至少几天没动，可空, "pooled": 只看公海里的，可空}`,
     async run(args, ctx) {
       const phase = 是阶段(args.phase) ? args.phase : null;
@@ -934,10 +934,10 @@ export const TOOLS: Tool[] = [
         where.AND = [...已有, 词条件];
       }
       // T-0718：「按组织看客户」关着时，离职交接走的项目对旧上级同项目页剔掉（lib/enterprise/offboard-hidden.ts，同 能看项目 判定）；开着 = null
-      const 交接挡 = await 离职交接不放行条件({ id: ctx.userId });
-      if (交接挡) {
+      for (const 挡 of [await 离职交接不放行条件({ id: ctx.userId }), await 列项目别线挡(ctx.userId, args)]) { // 后一项：带了阶段、金额这类条件，别线公海项目不列（T-0803）
+        if (!挡) continue;
         const 已有 = Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : [];
-        where.AND = [...已有, 交接挡];
+        where.AND = [...已有, 挡];
       }
       /*
         历史沟通分析回填的项目（system-created.ts「所有统计都不算」，25E）：总数、各阶段个数不算它；
@@ -1360,12 +1360,12 @@ export const TOOLS: Tool[] = [
       // 开关「公海按业务线」开着：别线公海客户名下的联系人 / 跟进 / 计划 / 任务 / 商机 / 签约一并排除，分组、计数、总数、取行共用这个 where（P-公海-21）；关着 = null
       // 公海表（CustomerPool 一行一位公海客户）同样按客户收：别线的不进分组 / 计数 / 取行；线索表只收已转成客户的那些（customerId 空 = 还没建档，照旧）
       const 非别线 = ["联系人", "跟进记录", "跟进计划", "任务", "商机", "签约", "公海", "线索"].includes(规格.表) ? await 非别线公海客户条件(ctx.userId) : null;
-      if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] }; if (规格.表 === "跟进计划" && [...规格.条件.map((c) => c.字段), 规格.排序?.字段, 规格.分组].some((f) => f && 认字段("跟进计划", f, ctx.b).列 === "subject")) where = await 排掉遮主题的计划(await 读我(ctx.userId), where); // 按主题分组、筛、排会带出或试出同事的主题（T-0803）
+      let 遮太多: string[] = []; if (非别线) where = { AND: [where, 规格.表 === "线索" ? { OR: [{ customerId: null }, { customer: { is: 非别线 } }] } : { customer: { is: 非别线 } }] }; if (规格.表 === "跟进计划" && [...规格.条件.map((c) => c.字段), 规格.排序?.字段, 规格.分组].some((f) => f && 认字段("跟进计划", f, ctx.b).列 === "subject")) ({ where, 太多: 遮太多 } = await 排掉遮主题的计划(await 读我(ctx.userId), where)); // 按主题分组、筛、排会带出或试出同事的主题（T-0803）
       // 客户表带页面筛选（公海页签会带进公海客户）、项目表：只并进计数 / 分组 / 合计用的 where，取行照旧（别线的只给名 / 项目名 + 客户名）
       const 仅数别线 = (规格.表 === "客户" && !!页面条件) || 规格.表 === "项目" ? await 非别线公海客户条件(ctx.userId) : null;
       // T-0718：项目表同项目页，「按组织看客户」关着时交接走的项目对旧上级不列、不数（总数 / 分组 / 取行 / 没登记另数共用这个 where）；开着 / 没有停用直属下属 = null
       const 交接挡 = 规格.表 === "项目" ? await 离职交接不放行条件({ id: ctx.userId }) : null;
-      if (交接挡) where = { AND: [where, 交接挡] };
+      for (const 挡 of [交接挡, 查项目别线挡(ctx.userId, 规格, ctx.b, !!页面条件, 仅数别线, 非别线项目)]) if (挡) where = { AND: [where, 挡] }; // 后一项：按条件查时别线公海项目不列（T-0803）
       const 表定义 = 查询表(规格.表, ctx.b);
       /*
         E-846 创建人只读视图：只因「自己建的」才看得到的项目（仅创建人ids），钱和合同状态不给——
@@ -1394,11 +1394,11 @@ export const TOOLS: Tool[] = [
       // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）
       if (仅创.size && 创建人钱表.has(规格.表)) where = { AND: [where, { project: { is: { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } } }] };
       // 白名单已经把表名收死了，这里的动态取用是安全的
-      const 表 = (prisma as unknown as Record<string, {
+      const 原表 = (prisma as unknown as Record<string, {
         count: (a: unknown) => Promise<number>;
         findMany: (a: unknown) => Promise<Record<string, unknown>[]>;
         groupBy: (a: unknown) => Promise<Record<string, unknown>[]>;
-      }>)[表定义.模型];
+      }>)[表定义.模型], 表 = 遮太多.length ? 排掉这些行(原表, 遮太多) : 原表;
 
       // 公海表默认不含历史导入默认隐藏的客户（E-679 阶段 4，同公海页）；传 hist=true 才全列。已隐藏几位另说
       let 隐话 = "";
