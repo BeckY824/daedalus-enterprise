@@ -2,7 +2,7 @@
 
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
-import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 无负责人占位名 } from "@/lib/pool";
 import { prisma } from "@/lib/prisma";
@@ -63,6 +63,8 @@ async function 解析速记(input: {
 }): Promise<{ ok: true; draft: FollowUpDraft } | { ok: false; error: string }> {
   const user = await requireUser();
   const b = await getBusiness();
+  // 别线公海客户（公海按业务线开着）：不读档案、不起草；被拒的这一问不占调用频率，放在扣次数之前（同 生成简报）
+  if (await 别线公海只读(user, input.customerId)) return { ok: false, error: `${b.customer}不存在` };
   const wait = consumeUserAiQuota(user);
   if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
 
@@ -180,7 +182,7 @@ async function 生成简报(input: {
     where: { id: input.customerId },
     include: {
       salesOwner: { select: { name: true } },
-      referrerCustomer: { select: { name: true } },
+      referrerCustomer: { select: { id: true, name: true } },
       channel: { select: { name: true } },
       contracts: { select: { amount: true, signedAt: true, ...带币种.签约 } },
       // 外贸档案（2026-10-05）：简报里写国家和来源
@@ -214,6 +216,9 @@ async function 生成简报(input: {
   // 公海客户：时间线、原文摘录、备注、待办、计划里写的号码也打公海码（E-628 三 审查必改 1）
   const 公 = (await 在公海的客户们([customer.id])).has(customer.id);
   const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);
+  // 推荐人在公海：名字整串是号码的按公海码打（E-628）
+  const 推荐人 = customer.referrerCustomer;
+  const 推荐人名 = 推荐人 ? 公海名打码(推荐人.name, (await 在公海的客户们([推荐人.id])).has(推荐人.id)) : null;
   const followUps = customer.followUps.map((f) => ({ ...f, title: 打(f.title), content: 打(f.content), source: f.source ? { ...f.source, text: 打(f.source.text) } : f.source }));
   const timeline = formatTimeline(followUps, { numbered: true });
   const question = input.question?.trim().slice(0, 200);
@@ -255,7 +260,7 @@ ${外贸精简(b)
   // 外贸模版不摆推荐人、预计签约（2026-10-05）：给模型的也不写，免得简报里出现「预计签约未定」这种界面上没有的东西
   ? `国家：${customer.extra?.country ?? "未填"}；来源：${customer.extra?.source ?? "未填"}
 已下单金额：${已签.length ? 合计文字(已签) : "还没有订单"}`
-  : `推荐来源：${customer.referrerCustomer?.name ?? customer.channel?.name ?? "无记录"}
+  : `推荐来源：${推荐人名 ?? customer.channel?.name ?? "无记录"}
 预计签约：${customer.expectedSignOn ?? (customer.expectedSignAt ? dayjs(customer.expectedSignAt).format("YYYY-MM-DD") : "未定")}；已签约金额：${已签.length ? 合计文字(已签) : "未签约"}`}
 备注：${打(customer.remark) || "（无）"}
 

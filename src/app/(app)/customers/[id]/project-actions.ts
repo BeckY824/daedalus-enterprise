@@ -31,6 +31,7 @@ import { 同事的客户, 只读话, 看全部, 教练可建项目, 在教练建
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 起链话 } from "@/lib/enterprise/reply-overdue";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
 import { 没设业务角色, 只读角色, 只读话of } from "@/lib/enterprise/permissions";
 import { 认跟进方式 } from "@/lib/enterprise/dict";
@@ -120,6 +121,8 @@ export async function 新项目分配数据(customerId: string): Promise<新项�
     if (!企业版() || (await getBusiness()).projectMode !== true) return null;
     const 客户 = await prisma.customer.findUnique({ where: { id: String(customerId ?? "") }, select: { bizLine: true, addrCountry: true, addrProvince: true, addrCity: true, addrDistrict: true, channelId: true } });
     if (!客户) return null;
+    // 别线公海客户只给名（P-公海-21）：线、地址、渠道、电话认出的线都不给；公海客户本来就要先领取才能建项目
+    if (await 别线公海只读(me, String(customerId))) return null;
     const 区域线 = 区域线of(客户);
     return {
       ...(await 新建分配方式数据(me)), 客户业务线: 是项目线(客户.bizLine) ? 客户.bizLine : null,
