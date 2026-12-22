@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过进订单, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -79,7 +79,7 @@ import { 是主渠道入口 } from "../enterprise/channel-main-core";
 import { 记首次有效 } from "../enterprise/tri-state-db";
 import { 带客户编号 } from "@/lib/customer-no";
 import { hasVisibleText } from "../form-validation";
-import { 导入业务拒绝 } from "./refuse";
+import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
 
@@ -1260,6 +1260,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
   if (w.实体 === "opportunity" && (await 跳过合同格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
+  // T-0219：以前进过订单、签约日期空着的项目，导入不改进订单（阶段、结局不写），说明进「没写进去的」
+  if (w.实体 === "opportunity" && (await 跳过进订单(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新
@@ -1340,7 +1342,7 @@ export async function 定这批业务线(批次Id: string, 业务线: string): P
 export async function 写一批(批次Id: string, 用户: Actor, opts: { 段长毫秒?: number } = {}): Promise<写入结果> {
   const 开始 = Date.now();
   const 批 = await prisma.entImportBatch.findUnique({ where: { id: 批次Id } });
-  if (!批) throw new 导入业务拒绝("找不到这一批");
+  if (!批 || 批.kind === "recon") throw new 导入业务拒绝(批 ? 核对表批次话 : "找不到这一批");
   if (批.status === "preview" && 批.kind !== "sync") {
     const 先看 = 解<映射 | null>(批.mapping, null);
     if (先看?.项目 && !是项目线(先看.业务线)) throw new 导入业务拒绝("先选这批的业务线（内贸 / 外贸 / 暂不分配）再正式导入");

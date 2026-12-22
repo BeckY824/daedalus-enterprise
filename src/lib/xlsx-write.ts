@@ -14,7 +14,9 @@ import { strToU8, zipSync } from "fflate";
 export type 工作表 = { 名: string; 表头: readonly string[]; 行: readonly (readonly unknown[])[]; 列宽?: readonly number[];
   /** 每列的格式（核对表导出，T-0575）。不给 = 全部文本格，和原来一字不差。金额 / 数字：是 number 的写成 Excel 数字格；填写：留给人填的列，浅黄底，文字列按文本存（20 位发票号不会被 Excel 改成科学计数） */
   列式?: readonly 列格式[] };
-export type 列格式 = { 型: "文字" | "金额" | "数字"; 填写?: boolean };
+export type 列格式 = { 型: "文字" | "金额" | "数字"; 填写?: boolean;
+  /** 下拉选项（写成 Excel 数据验证，第 2 行到最后一行，留空也行）。只提醒 = 填了别的弹提醒、能继续；不给 = 拦住。选项里不能有英文逗号 */
+  选项?: { 值: readonly string[]; 只提醒?: boolean } };
 
 /** XML 里不许出现的控制字符（除了 \t \n \r）去掉 */
 const 去控制 = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "");
@@ -62,6 +64,20 @@ function 带式格(位: string, v: unknown, 式: 列格式, 头: boolean): strin
   return 字(式.填写 ? 5 : 2);
 }
 
+/** 有下拉的列 → <dataValidations>；没有下拉、没有数据行 = 空串（别的导出一个字节都不变） */
+function 下拉xml(t: 工作表): string {
+  if (!t.行.length) return "";
+  const 们 = (t.列式 ?? []).flatMap((c, j) => {
+    if (!c.选项) return [];
+    const 串 = c.选项.值.join(",");
+    // Excel 的行内名单最多 255 个字，英文逗号是分隔符：写错当场抛，不出一张打不开的表
+    if (串.length > 255 || c.选项.值.some((x) => x.includes(","))) throw new Error(`「${t.表头[j]}」的下拉选项写不进 Excel`);
+    const 列 = 列字母(j);
+    return [`<dataValidation type="list"${c.选项.只提醒 ? ' errorStyle="warning"' : ""} allowBlank="1" showInputMessage="1" showErrorMessage="1" sqref="${列}2:${列}${t.行.length + 1}"><formula1>"${转义(串)}"</formula1></dataValidation>`];
+  });
+  return 们.length ? `<dataValidations count="${们.length}">${们.join("")}</dataValidations>` : "";
+}
+
 function 表xml(t: 工作表): string {
   const 行们 = [t.表头, ...t.行];
   const 宽 = t.列宽 ?? t.表头.map((h) => Math.max(10, Math.min(40, String(h).length * 2 + 4)));
@@ -85,7 +101,7 @@ function 表xml(t: 工作表): string {
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
     '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
     `<cols>${宽.map((w, j) => `<col min="${j + 1}" max="${j + 1}" width="${w}" customWidth="1"/>`).join("")}</cols>` +
-    `<sheetData>${rows}</sheetData>` +
+    `<sheetData>${rows}</sheetData>${下拉xml(t)}` +
     "</worksheet>"
   );
 }

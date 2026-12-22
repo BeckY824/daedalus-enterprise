@@ -127,7 +127,8 @@ export function 商机时间(p: 到达用): Date | null {
 
 /** 头一回进订单的时间；没进过 = null */
 export function 订单时间(p: 到达用): Date | null {
-  return 早(p.节点们.filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? (p.phase === "订单" ? p.createdAt : null);
+  // T-0219 改口径：现在在订单才算（留存划转能划出订单），基准跟着改
+  return p.phase === "订单" ? 早(p.节点们.filter((l) => l.toPhase === "订单").map((l) => l.at)) ?? p.createdAt : null;
 }
 
 /** 落定了的判定才算「已判定」（列表、详情同一个，channel-stats.ts 判定落定） */

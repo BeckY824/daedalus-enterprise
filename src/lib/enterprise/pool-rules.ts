@@ -97,6 +97,15 @@ export function 拦客户公海里的项目(客户在公海: boolean): boolean {
   return 企业版() && 客户在公海 && !公海规则.领项目带走单项目客户;
 }
 
+/**
+ * 不在公海的项目，客户却在客户公海：转给谁都会被拒，回拒绝那句；能转 = null。先说无效客户（M-权限-03、X-42），再说客户在公海（M-公海-06、X-13）。
+ * 服务端 改项目 和项目转让按钮置灰（projects/[id]/load.ts）共用这一处（T-0762）
+ */
+export function 客户在公海项目不能转话(客: { poolInvalidAt: Date | null; pool: unknown } | null): string | null {
+  if (!企业版() || !客?.pool) return null;
+  return 客.poolInvalidAt ? 无效客户项目不能转提示 : 拦客户公海里的项目(true) ? 客户在公海项目不单领提示 : null;
+}
+
 /** 企业版、且规则不让单独领项目 */
 export function 拦单独领项目(): boolean {
   return 企业版() && !公海规则.项目能单独领;

@@ -17,12 +17,14 @@ import { 能管项目, 按必填推进, 带推进 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 回款汇率列of, 到账日变了重取, 日字 } from "./payment-fx-db";
+import { 回款汇率列of, 到账日变了重取, 日字, 空列, type 回款汇率列 } from "./payment-fx-db";
 import { 回款汇率可改 } from "./payment-fx";
 import { 回款已确认, 已确认锁住话 } from "./proof-rules";
 import { 财务能管回款 } from "./proof-db";
 import { 凭证开着 } from "./proof-switch";
-import { 凭证写 } from "../team-scope";
+import { 刚有人改过话 } from "./contract-card";
+import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 看全部, 凭证写 } from "../team-scope";
 
 type 谁 = { id: string; role: string };
 
@@ -181,4 +183,35 @@ export async function 改回款到账日(me: 谁, paymentId: string, 新日: unk
     await tx.entProjectPayment.update({ where: { id: r.id }, data: { paidAt: 好.paidAt, ...汇率.列 } });
     return { ok: true as const, projectId: p.id, name: p.name, customerId: p.customerId, 笔: { paidAt: 好.paidAt, currency: r.currency, amount: r.amount }, 汇率待补: 汇率.待补 };
   });
+}
+
+/**
+ * 财务照核对表改一笔回款的日期 / 金额 / 币种（T-0576；只给核对表导入调，页面上仍是删了重记）。身份同 财务能管回款；已确认的拒；不替负责人推进节点（同 记回款）。
+ *   - 换了币种：旧汇率（含手填的）一律作废，按新币种重取，取不到标「汇率待补」；换成人民币 = 汇率各列清空。
+ *   - 只换日期：手填的汇率留着，不是手填的按新日期重取。另填汇率 = 紧接着要手填一个，不联网取。
+ */
+export async function 核对改回款(me: 谁 & { name: string }, paymentId: string, 改: Partial<回款提交>, 选项: { 另填汇率?: boolean; deps?: Parameters<typeof 回款汇率列of>[2] } = {}): Promise<{ ok: true; projectId: string; 汇率待补: boolean } | { ok: false; error: string }> {
+  if (!凭证开着()) return { ok: false, error: "「发票与回款凭证的财务确认」没打开，回款不能在这里改" };
+  await 视图写拦("EntProjectPayment.update");
+  const org = await 权限组织();
+  const 先 = await 看全部(() => prisma.entProjectPayment.findUnique({ where: { id: paymentId } }));
+  if (!先) return { ok: false, error: "这笔回款已经不在了，刷新看看" };
+  const 好 = 规整回款({ paidAt: 改.paidAt ?? 先.paidAt.toISOString(), currency: 改.currency ?? 先.currency, amount: 改.amount ?? 先.amount });
+  if ("error" in 好) return { ok: false, error: 好.error };
+  const 换币 = 好.currency !== 先.currency, 换日 = 日字(好.paidAt) !== 日字(先.paidAt);
+  let 汇: { 列: Partial<回款汇率列>; 待补: boolean } = { 列: 换币 ? 空列 : {}, 待补: false };
+  if (回款汇率开着() && 好.currency !== "CNY" && !选项.另填汇率 && (换币 || (换日 && !先.fxManual))) 汇 = await 回款汇率列of(好.currency, 日字(好.paidAt), 选项.deps);
+  return 凭证写(() => 查完再写((tx) => 看全部(async () => {
+    const r = await tx.entProjectPayment.findUnique({ where: { id: 先.id }, include: { project: { select: { id: true, name: true, deletedAt: true } } } });
+    if (!r) return { ok: false as const, error: "这笔回款已经不在了，刷新看看" };
+    if (r.project.deletedAt) return 不在;
+    if (!(await 财务能管回款(tx, me, org, r.projectId))) return { ok: false as const, error: "只有财务或系统管理员能照核对表改回款" };
+    if (回款已确认(r)) return { ok: false as const, error: 已确认锁住话 };
+    const 数据 = { ...(改.paidAt !== undefined ? { paidAt: 好.paidAt } : {}), ...(改.currency !== undefined ? { currency: 好.currency } : {}), ...(改.amount !== undefined ? { amount: 好.amount } : {}), ...汇.列 };
+    const 赢 = await tx.entProjectPayment.updateMany({ where: { id: r.id, paidAt: 先.paidAt, currency: 先.currency, amount: 先.amount, fxRate: 先.fxRate, fxManual: 先.fxManual, confirmedAt: null }, data: 数据 });
+    if (赢.count !== 1) return { ok: false as const, error: 刚有人改过话 };
+    const 要 = (x: { paidAt: Date; currency: string; amount: number; fxRate?: number | null }) => ({ paidAt: x.paidAt.toISOString(), currency: x.currency, amount: x.amount, fxRate: x.fxRate ?? null });
+    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-payment", entity: "Project", entityId: r.projectId, summary: `照核对表改了一笔回款（${r.project.name}）`, detail: JSON.stringify({ 回款: r.id, 改前: 要(r), 改后: 要({ ...r, ...数据 }) }) } });
+    return { ok: true as const, projectId: r.projectId, 汇率待补: 汇.待补 };
+  })));
 }

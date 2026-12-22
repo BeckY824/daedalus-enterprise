@@ -21,3 +21,5 @@ export async function 业务拒绝转原因<T>(做: () => Promise<T>): Promise<T
     throw e;
   }
 }
+/** 核对表导入（T-0576）也记在同两张表里，但写和撤是另一套（lib/project/recon-batch.ts） */
+export const 核对表批次话 = "这一批是核对表导入的，不能在这里续写或撤回";

@@ -15,6 +15,7 @@ import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 项目分出后只能销售 } from "@/lib/enterprise/owner-sales-only";
 import type { Prisma } from "@/generated/prisma";
 import { 是结局, 本套名, 企业版字典, type 阶段 } from "../project/nodes";
+import { 归阶段的结局 } from "../project/stage-dict";
 import { 公海无负责人 } from "../project/pool-owner";
 import { 回收原因前缀 } from "../project/timeout";
 import { 卡点随项目换人, 转让接手理由 } from "../project/blocker";
@@ -26,6 +27,8 @@ import { 改项目节点 } from "../project/node-write";
 import { 换负责人 } from "@/lib/project/owner-write";
 import { 新项目默认值 } from "@/lib/project/proj-fields";
 import { 项目变了 } from "../enterprise/assign-write";
+import { 进过订单 } from "../enterprise/legacy-transfer";
+import { 签约日期开着 } from "../project/sign-date-on";
 import { 项目附属改客户 } from "../enterprise/project-attached";
 import { 提醒补底价, 分到人补底价提醒 } from "../project/commission-db";
 import { 导入撤回填过结算话, 填过结算 } from "../project/settle-words";
@@ -41,6 +44,8 @@ type Tx = Prisma.TransactionClient;
  */
 export const 无主入池理由 = `${回收原因前缀}导入时没有负责人`;
 
+/** 进「没写进去的」、撤回 / 恢复留下来的原因（T-0219） */
+export const 导入进订单缺签约话 = "这个项目以前进过订单、签约日期空着，导入不改它的阶段和结局（不然业绩会算两次）；请到项目上划转（或推进）到订单并填签约日期";
 /** 原系统把已有项目换了客户：这一格不写，记进「没写进去的」（T-0767） */
 export const 导入不换项目客户话 = "所属客户没改：导入不改已有项目的所属客户，要换请打开这个项目用「换客户」；这一行其余的格照写";
 
@@ -188,6 +193,42 @@ export async function 订单金额锁住(tx: Tx, id: string): Promise<boolean> {
   return (await tx.project.findUnique({ where: { id }, select: { phase: true } }))?.phase === "订单";
 }
 
+/** 项目在哪由这三格一起定：阶段不写时结局、结束时间也不写，不然商机上会挂着「交付结清」 */
+const 位置格们 = ["stage", "status", "closedAt"] as const;
+
+/**
+ * 这次会把项目从别的阶段改进订单、而它以前进过订单、签约日期又空着（T-0219）：阶段不写。
+ * 写了就是第二条「商机→订单」留痕，没有签约日期可认，两个月各算一单。
+ * 阶段这格没变、只来订单的结局（上次已写就是尾款结算，原系统改成交付结清）也算：不拦结局会落在商机上。导入 / 冲突先判它好写说明，撤回 / 恢复整行留下，改项目 兜底
+ */
+export async function 进订单缺签约(tx: Tx, id: string, 改动: Record<string, unknown>): Promise<boolean> {
+  if (!签约日期开着()) return false;
+  const 要进订单 = 改动.stage ? 节点所在阶段(String(改动.stage)) === "订单" : !!改动.status && 归阶段的结局(企业版字典, "订单").includes(String(改动.status));
+  if (!要进订单) return false;
+  const p = await tx.project.findUnique({ where: { id }, select: { phase: true, signDate: true } });
+  return !!p && p.phase !== "订单" && !p.signDate && (await 进过订单(tx, id));
+}
+
+type 格们 = Record<string, unknown>;
+/** 导入 / 采用原系统共用：要跳过就把位置那几格从 改动 / 冲 / before 里去掉、「上次已写」留旧值、说明记进「没写进去的」，回 true（调用方再把「金额没写」置真） */
+export async function 跳过进订单(
+  tx: Tx, id: string,
+  m: { 改动: 格们; 冲: 格们; before: 格们; 上次: 格们; 新上次: 格们 },
+  记: (话: string) => Promise<void>,
+): Promise<boolean> {
+  const 来的 = (k: "stage" | "status") => m.改动[k] ?? (m.冲[k] as { 原系统?: unknown } | undefined)?.原系统;
+  if (!(await 进订单缺签约(tx, id, { stage: 来的("stage"), status: 来的("status") }))) return false;
+  for (const k of 位置格们) {
+    delete m.改动[k];
+    delete m.冲[k];
+    delete m.before[k];
+    if (k in m.上次) m.新上次[k] = m.上次[k];
+    else delete m.新上次[k];
+  }
+  await 记(导入进订单缺签约话);
+  return true;
+}
+
 /**
  * 改项目的这几格；节点或结局变了记一条节点日志（谁改的记负责人）。
  * 2C 第 3 批（11-29）拆两次写：负责人 / 公海 / 待分配那几列 + 普通字段先单独写（负责人只经 换负责人 写、pooledAt），
@@ -205,6 +246,8 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   }
   // 兜底（调用方先判 合同格要跳过 好写说明）：多合同开着、项目已有合同行，合同金额 / 币种不写；别的格照写
   if (await 合同格要跳过(tx, id, 改动, {})) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(合同格键们 as readonly string[]).includes(k))) as 值表;
+  // 兜底（调用方先判 进订单缺签约 好写说明）：以前进过订单、签约日期空着的不改进订单；别的格照写
+  if (await 进订单缺签约(tx, id, 改动)) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => !(位置格们 as readonly string[]).includes(k))) as 值表;
   // T-0767：导入不改已有项目的所属客户（要换到项目上用「换客户」，那边有交接、业务线、公海、合并几道拦）。撤回 / 恢复老批次是还原，放行。
   // 调用方先判好写说明（apply.ts 对照、resolve.ts 定冲突），这里是兜底
   if ("customerId" in 改动 && !放行换客户) 改动 = Object.fromEntries(Object.entries(改动).filter(([k]) => k !== "customerId")) as 值表;

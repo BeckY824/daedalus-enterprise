@@ -27,6 +27,7 @@ import DupeTrailCard from "./DupeTrailCard";
 import { 查重留痕卡开着, 能看留痕卡, 读留痕卡 } from "@/lib/enterprise/dupe-trail";
 import { AI卡钮of } from "../../projects/[id]/ai-card-slot";
 import { 冷三选一卡口 } from "../../projects/cold-choice-slot";
+import { 划转口 } from "../../projects/legacy-transfer-slot";
 import MergedIntoLine from "../../projects/[id]/MergedIntoLine";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import MergeHost from "./MergeHost";
@@ -108,7 +109,7 @@ export default async function CustomerDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ focus?: string; project?: string; merged?: string }>;
+  searchParams: Promise<{ focus?: string; project?: string; merged?: string; giveup?: string; crec?: string }>;
 }) {
   // 企业版只用项目（P14）：时间线走下面的「沟通记录」，老时间线那 51 条不取。和登录态一起读（互不依赖）
   const [me, { id }, sp, 只项目] = await Promise.all([requireUser(), params, searchParams, 企业版只用项目()]);
@@ -159,7 +160,7 @@ export default async function CustomerDetailPage({
     // 数据同正常分支（读项目区 已带 已并入 / 跨并待确认，只含我自己负责的项目），不多放客户信息
     if (受限.项目区.当前) {
       const 并 = 受限.项目区.当前.p.已并入 ?? null;
-      const 冷卡 = await 冷三选一卡口(me, 受限.项目区.当前.p.id, 受限.项目区.当前.p.原因选项);
+      const 冷卡 = <>{await 冷三选一卡口(me, 受限.项目区.当前.p.id, 受限.项目区.当前.p.原因选项)}{await 划转口(me, 受限.项目区.当前.p.id, true)}</>;
       受限.项目区.已并入口 = <><MergedIntoLine 待确认={受限.项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={受限.项目区.当前.p.name} 去={并 ? 客户页项目地址(id, 并.到id) : null} 嵌入 />{冷卡}</>;
       受限.项目区.AI卡钮 = await AI卡钮of(受限.项目区.当前.AI卡入口, 受限.项目区.当前.p);
     }
@@ -168,7 +169,7 @@ export default async function CustomerDetailPage({
   // 页面手里已有的客户行（负责人、公海标记）：下面 页面能改沟通 / 页面能删沟通 带上它们，不再各按 id 查一遍客户
   const 已取客户行 = { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool };
   // 公海按业务线开着：别线公海客户整页只读，只给客户名和我写的沟通；?project= 该停项目页的转过去（P-公海-21，T-0759）。放在其余取数之前
-  const 别线页 = 企业版() ? await 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp.project : undefined) : null;
+  const 别线页 = 企业版() ? await 别线客户页(me, id, !!customer.pool, 公海名打码(客户显名(customer), true), 只项目 ? sp : {}) : null;
   if (别线页) return 别线页;
   // 叫你的那条已经做完 / 删了：照旧摆最早那条没做完的
   if (要看的计划 && customer.plans.length === 0) {
@@ -328,7 +329,7 @@ export default async function CustomerDetailPage({
   if (项目区?.当前) {
     const 并 = 项目区.当前.p.已并入 ?? null;
     // 冷项目三选一卡（1213A-cold180）：开关关着 = null、不查库；到点才出，负责人能点、上级只读
-    const 冷卡 = await 冷三选一卡口(me, 项目区.当前.p.id, 项目区.当前.p.原因选项);
+    const 冷卡 = <>{await 冷三选一卡口(me, 项目区.当前.p.id, 项目区.当前.p.原因选项)}{await 划转口(me, 项目区.当前.p.id, true)}</>;
     项目区.已并入口 = <><MergedIntoLine 待确认={项目区.当前.p.跨并待确认 ?? null} 单={并} 项目名={项目区.当前.p.name} 去={并 ? 客户页项目地址(customer.id, 并.到id) : null} 嵌入 />{冷卡}</>;
     项目区.AI卡钮 = await AI卡钮of(项目区.当前.AI卡入口, 项目区.当前.p);
   }

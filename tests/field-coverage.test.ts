@@ -641,6 +641,7 @@ const 派生: Record<string, Record<string, string>> = {
     settleConfirmedAt: "确认结算的那一刻，系统打上；撤销确认时清空",
     invoicedAmount: "已开票金额（1212A-67A，金额第一刀）：财务在系统里填，币种跟合同币种（和居间费同一做法）；写入口在 D / C 单，开着「财务管理」才许写，不进编辑项目、导入、批量",
     invoicedAt: "勾已开票的那一刻，系统打上；取消时清空（30 天撤回期按它算）",
+    legacyAt: "历史留存标记（T-0219，迁移 20261222090000）：只由一次性打标脚本写入，界面、导入、接口都不写；带标记的项目能走免必填划转（lib/enterprise/legacy-transfer.ts 只读它）",
     commissionOfflineSettledAt: "提成已线下结清的标记时刻（迁移 196，E-564）：项目详情提成卡上系统管理员标 / 撤销，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；撤销时清空",
     commissionOfflinePendingAt: "提成「待判定」标记时刻（迁移 200，E-566）：存量脚本 --mode pending 打；结清时销售管理 / 系统管理员在提成卡上选线下 / 系统算，只走 lib/project/commission-offline.ts，不进编辑项目、导入、批量；选完清空",
     commissionOfflineSettledById: "标「提成已线下结清」的那个人，系统打上；撤销时清空",
@@ -869,6 +870,14 @@ const 派生: Record<string, Record<string, string>> = {
     status: "已放回 / 待审批 / 已批准 / 已驳回 / 已作废：放回、批准、驳回、撤销、失效时系统写", reason: "选的退回原因，放回时照存", opts: "批准后照这个放（如验证放行），系统写",
     approverId: "审批人（直属上级），发起时系统按组织架构算；没有 / 停用 = 空交总管理", decidedById: "批准 / 驳回的人，当前登录账号", decidedAt: "批准 / 驳回 / 作废的时刻，系统写",
     note: "驳回理由（上级写）/ 作废原因（系统写）",
+  },
+  // 历史留存项目划转申请（T-0219，lib/enterprise/legacy-transfer.ts 系统写；界面只点申请 / 撤回 / 批准 / 驳回）
+  EntLegacyTransfer: {
+    projectId: "要划转的项目，操作的对象", customerId: "项目所属客户，发起时系统取", byUserId: "申请人（项目负责人），当前登录账号",
+    approverId: "发起时的直属上级，系统按组织架构算（通知用，审核时现算）", fromPhase: "申请时项目所在阶段，系统取", fromNode: "申请时项目所在进程，系统取",
+    fromResult: "申请时项目的结局，系统取", toPhase: "要划到的阶段，申请人选", toNode: "要划到的进程，申请人选", toResult: "目标结局，第一版恒为空，系统写",
+    reason: "申请理由，申请人写", signDate: "签约日期（以前进过订单的必填，其余选填），申请人划到订单时填；批准时项目上仍空着才写进项目", offlineMarked: "这次生效有没有替项目打「提成已线下结清」，系统写", status: "待审核 / 已生效 / 已驳回 / 已撤回 / 已作废：申请、批准、驳回、撤回、失效时系统写", note: "驳回理由（审核人写）/ 作废原因（系统写）",
+    decidedById: "批准 / 驳回 / 撤回的人，当前登录账号", decidedAt: "批准 / 驳回 / 撤回 / 作废的时刻，系统写",
   },
   EntProjectMergeRequest: {
     fromProjectId: "被并走的项目，发起时系统写（lib/enterprise/project-merge-request.ts，迁移 20261203210100-ent-project-merge-request）", fromOwnerId: "被并走的原负责人，发起时系统取项目负责人",

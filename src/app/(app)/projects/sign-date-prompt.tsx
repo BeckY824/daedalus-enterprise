@@ -3,7 +3,7 @@
 import { createElement, useRef, useState, type FormEvent } from "react";
 import { Modal, message, type ModalFuncProps } from "antd";
 import zhCN from "antd/locale/zh_CN";
-import type dayjs from "dayjs";
+import dayjs from "dayjs";
 import "dayjs/locale/zh-cn";
 import DatePicker from "@/components/BusinessDatePicker";
 import { beijingDay } from "@/lib/business-clock";
@@ -21,9 +21,10 @@ const 面板让位 = { offset: [0, 56] };
  * 弹框里的日期框（T-0755）：面板点选、手敲（不用按回车）都算。
  * 手敲出一个收得下的完整日期，面板自己收起；点框、回车、接着改字会再打开。
  * 框里显示什么日期，交出去的就是什么日期：手敲的没敲完、敲错、敲成未来的不收，离开时框清空，不拿之前那个日期顶上
+ * 初 = 打开时先填好的日期（YYYY-MM-DD）；历史留存划转的申请框也用这一个（LegacyTransfer.tsx）
  */
-function SignDateField({ 定 }: { 定: (日: string | null) => void }) {
-  const [值, set值] = useState<dayjs.Dayjs | null>(null);
+export function SignDateField({ 定, 初 = null }: { 定: (日: string | null) => void; 初?: string | null }) {
+  const [值, set值] = useState<dayjs.Dayjs | null>(() => (初 ? dayjs(初) : null));
   const [第几个, set第几个] = useState(0);
   const [开, set开] = useState(false);
   const 敲的 = useRef<string | null>(null); // 手敲了、还没收下的字

@@ -153,7 +153,7 @@ describe("计数不被公海拖垮", () => {
   it("公海 300 条排在前：项目计数 + 展示共不超过 2 批（按 24 条一批取）", async () => {
     查询.记.length = 0;
     const r = await 搜(老板, "QI池前", "ADMIN");
-    const 批数 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /\b24\b/.test(x.p)).length;
+    const 批数 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /[[,]\s*24\s*[\],]/.test(x.p)).length;
     expect(r.超?.项目).toBe(true);
     expect(批数, `按 24 条一批的项目查询 ${批数} 次`).toBeLessThanOrEqual(2);
   });
@@ -164,7 +164,7 @@ describe("计数先数到 7 再分批（市场成员只看进度项目）", () =
     const r = await 搜(市管, "QJ只看进度");
     查询.记.length = 0;
     const r2 = await 搜(市管, "QJ只看进度");
-    const 批 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /\b24\b/.test(x.p));
+    const 批 = 查询.记.filter((x) => /FROM `main`\.`Project`/.test(x.q) && /LIMIT/.test(x.q) && /[[,]\s*24\s*[\],]/.test(x.p));
     expect(r.项目.length).toBe(0);
     expect(r2.超?.项目).toBe(false);
     expect(批.length, `24 条一批的项目查询 ${批.length} 次`).toBe(1);
