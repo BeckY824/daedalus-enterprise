@@ -259,7 +259,8 @@ describe("L3l 小修", () => {
     还原.push(授权(false, [能力表.场景包]));
     const 并 = new Set(Object.values(包能力值).flatMap((v) => Object.keys(v)));
     const p = await 预("强管控");
-    expect(new Set(p.不动.授权未含)).toEqual(new Set([...并].filter((k) => k !== "scene-pack")));
+    // 豁免不在包里，但包会动它的规则开关，没授权也要列出来（T-0737，scene-pack-state.ts）
+    expect(new Set(p.不动.授权未含)).toEqual(new Set([...并, 能力表.豁免].filter((k) => k !== "scene-pack")));
   });
 
   it("包内容和现状完全一致：回成功 + 提示，不写总留痕", async () => {
