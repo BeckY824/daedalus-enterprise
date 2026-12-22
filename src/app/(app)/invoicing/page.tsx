@@ -4,7 +4,7 @@ import { 能导核对表 } from "@/lib/project/recon-export";
 import NoAccessPage from "@/components/NoAccessPage";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 导入拒 } from "@/lib/project/recon-import";
-import { 列核对批次 } from "@/lib/project/recon-page";
+import { 列核对批次, 还有更早写完的 } from "@/lib/project/recon-page";
 import InvoicingView from "./InvoicingView";
 import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
@@ -33,7 +33,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       费用显={r.费用显}
       算式={r.算式}
       能导核对表={await 能导核对表(me)}
-      导入核对表={能导入 ? <ReconImport 批次们={await 列核对批次(me)} /> : undefined}
+      导入核对表={能导入 ? <ReconImport 批次们={await 列核对批次(me)} 还有更早={await 还有更早写完的(me)} /> : undefined}
       条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: (开票状态们 as readonly string[]).includes(sp.status ?? "") ? (sp.status ?? "") : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );

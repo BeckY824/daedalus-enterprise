@@ -18,7 +18,7 @@ import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 导出核对表 } from "@/lib/project/recon-export";
 import { 不能导入话, 首批不确认话, 白底改过话 } from "@/lib/project/recon-import";
 import { 写核对批次, 断了毫秒 } from "@/lib/project/recon-batch";
-import { 预览核对表, 确认核对表, 列核对批次, 换了表话, 固定变多话, 表太大话, 表大小上限, type 核对预览 } from "@/lib/project/recon-page";
+import { 预览核对表, 确认核对表, 列核对批次, 还有更早写完的, 换了表话, 固定变多话, 表太大话, 表大小上限, type 核对预览 } from "@/lib/project/recon-page";
 import { 写核对表一段, 撤核对表一段 } from "@/app/(app)/invoicing/recon-actions";
 import { POST } from "@/app/api/invoicing/recon/route";
 import { 造核对数据, 造人, 拨, 填表, 开关们, 北京, type 人, type 填 } from "./helpers/recon-seed";
@@ -102,8 +102,7 @@ describe("确认写入", () => {
     const 字节 = await 表of(四格), p = await 预(字节);
     await prisma.entProjectPayment.update({ where: { id: "p-1" }, data: { amount: 120 } });
     const r = 好(await 确(字节, p));
-    expect(r.跳过).toEqual([expect.objectContaining({ 页: "回款明细", 字段: "回款金额" })]);
-    await 写完(r.批次Id!);
+    expect((await 写完(r.批次Id!)).另没写).toMatchObject({ 格: 1, 行: 0, 格们: [{ 页: "回款", 字段: "回款金额", 因: expect.stringContaining("改过") }] });
     expect(await prisma.entProjectPayment.findUnique({ where: { id: "p-1" } })).toMatchObject({ amount: 120 });
     expect(await prisma.entProjectInvoice.findUnique({ where: { id: "i-1" } })).toMatchObject({ amount: 410 });
   });
@@ -128,6 +127,63 @@ describe("确认写入", () => {
     expect(await 写完(id)).toMatchObject({ 完了: true, 固定了: 1 });
     expect((await 是(财务, () => 列核对批次(财务)))[0].不能撤).toContain("系统管理员");
     expect((await 是(管, () => 列核对批次(管)))[0].不能撤).toBeNull();
+  });
+});
+
+describe("没写的要说清", () => {
+  const 混: 填 = { 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" }, "o-bing": { "!居间费": 21, 居间费: 30 } }, 回款: { "p-1": { 回款金额: 110.1 }, "p-2": { 回款金额: 9 } } };
+  it("预览给出没写几格几行；写完的结果带同样的数，逐格逐行有页、行号、原因；半路接着写、写完再看也在；日志不带清单", async () => {
+    const 字节 = await 表of(混);
+    await prisma.entProjectPayment.update({ where: { id: "p-1" }, data: { amount: 120 } });
+    const p = await 预(字节);
+    expect(p.另没写).toEqual({ 格: 3, 行: 1 }); // 系统里改过 1、已确认的回款 1、暂缓的结算确认 1；白底改过 1 行
+    const id = 好(await 确(字节, p)).批次Id!;
+    const 果 = await 写完(id);
+    expect(果.另没写).toMatchObject({ 格: 3, 行: 1 });
+    expect(果.另没写.格们.map((g) => [g.页, g.字段]).sort()).toEqual([["主表", "结算确认状态"], ["回款", "回款金额"], ["回款", "回款金额"]].sort());
+    expect(果.另没写.格们.every((g) => g.行号 > 1 && g.因)).toBe(true);
+    expect(果.另没写.行们).toEqual([{ 页: "主表", 行号: expect.any(Number), 因: 白底改过话 }]);
+    expect((await 写完(id)).另没写).toEqual(果.另没写);
+    const 志 = await prisma.auditLog.findFirstOrThrow({ where: { action: "recon-import" } });
+    expect(志.detail).not.toContain("另没写");
+  });
+  it("全都能写：两处都是 0", async () => {
+    const 字节 = await 表of(四格), p = await 预(字节);
+    expect(p.另没写).toEqual({ 格: 0, 行: 0 });
+    expect((await 写完(好(await 确(字节, p)).批次Id!)).另没写).toEqual({ 格: 0, 行: 0, 格们: [], 行们: [] });
+  });
+  it("要写的里有回款「财务确认」：预览先说；写完后导入的财务撤不了、系统管理员能撤。没有这类格不说", async () => {
+    expect((await 预(await 表of(四格))).含确认).toBe(false);
+    expect((await 预(await 表of({ 主表: { "o-jia": { 结算确认状态: "已确认" } } }))).含确认).toBe(false); // 暂缓的不写，不算
+    const 字节 = await 表of({ 回款: { "p-1": { 财务确认: "已确认（现金，没有凭证）" } } }), p = await 预(字节);
+    expect(p).toMatchObject({ 含确认: true, 计数: { 要写: 1 } });
+    const id = 好(await 确(字节, p)).批次Id!;
+    expect(await 写完(id)).toMatchObject({ 完了: true, 写成步: 1 });
+    expect(await 是(财务, () => 撤核对表一段(id, "导错了"))).toMatchObject({ ok: false, error: expect.stringContaining("系统管理员") });
+    expect(await 是(管, () => 撤核对表一段(id, "导错了"))).toMatchObject({ ok: true, 完了: true });
+  });
+});
+
+describe("导入过的列几批", () => {
+  const 造批 = (状: string, 数: number, 起: number) => prisma.entImportBatch.createMany({ data: Array.from({ length: 数 }, (_, i) => ({ id: `${状}-${i}`, source: "recon", kind: "recon", status: 状, userId: 财务.id, createdAt: new Date(北京(10).getTime() + (起 + i) * 60_000) })) });
+  const 列 = () => 是(财务, () => 列核对批次(财务));
+  it("写完的不和撤回的抢名额：6 批写完的都在，后来撤回再多也只列最近 5 批；新的在前", async () => {
+    await 造批("done", 6, 0); await 造批("reverted", 7, 100);
+    const 们 = await 列();
+    expect(们.filter((b) => b.状态 === "写完了").map((b) => b.id)).toEqual([5, 4, 3, 2, 1, 0].map((i) => `done-${i}`));
+    expect(们.filter((b) => b.状态 === "撤回了").map((b) => b.id)).toEqual([6, 5, 4, 3, 2].map((i) => `reverted-${i}`));
+    expect(们[0].id).toBe("reverted-6");
+    expect(await 是(财务, () => 还有更早写完的(财务))).toBe(false);
+  });
+  it("写完的最多列 50 批，正好 50 批不说还有，多一批才说", async () => {
+    await 造批("done", 50, 0);
+    expect(await 是(财务, () => 还有更早写完的(财务))).toBe(false);
+    await prisma.entImportBatch.create({ data: { id: "最早", source: "recon", kind: "recon", status: "done", userId: 财务.id, createdAt: 北京(9) } });
+    const 们 = await 列();
+    expect(们).toHaveLength(50);
+    expect(们.some((b) => b.id === "最早")).toBe(false);
+    expect(await 是(财务, () => 还有更早写完的(财务))).toBe(true);
+    expect(await 是(销售, () => 还有更早写完的(销售))).toBe(false);
   });
 });
 

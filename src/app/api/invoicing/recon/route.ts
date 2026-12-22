@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 /**
  * 开票页导入核对表（T-0611）：POST multipart/form-data
  *   做 = 预览，表 = 一个 .xlsx → 要改哪些格（不写库）
- *   做 = 确认，表 = 同一个文件，看过 / 摘要 / 看过固定 = 预览给的 → { 批次Id, 跳过 }，接着由页面分段写（invoicing/recon-actions.ts）
+ *   做 = 确认，表 = 同一个文件，看过 / 摘要 / 看过固定 = 预览给的 → { 批次Id }，接着由页面分段写（invoicing/recon-actions.ts）
  * 走接口不走 server action：server action 只收 1 MB。文件只在这次请求的内存里，不存盘；报错和日志里不带表里的字。
  */
 const 回 = (体: object, status = 200) => NextResponse.json(体, { status, headers: { "Cache-Control": "no-store" } });

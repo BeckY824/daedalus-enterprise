@@ -2,7 +2,8 @@
 
 import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Input, Modal, Upload } from "antd";
+import { Button, Input, Modal, Upload } from "antd";
+import { SchemeAct, SchemeBar } from "@/components/SchemeC";
 import { 出错原话 } from "@/lib/stale-deploy";
 import type { 批次行, 核对预览, 确认结果, 预览格 } from "@/lib/project/recon-page";
 import type { 写结果, 撤结果 } from "@/lib/project/recon-batch";
@@ -15,11 +16,10 @@ import { 写核对表一段, 撤核对表一段 } from "./recon-actions";
  */
 type 写好 = Extract<写结果, { ok: true }>;
 type 撤好 = Extract<撤结果, { ok: true }>;
-type 跳过格 = Extract<确认结果, { ok: true }>["跳过"];
 type 步骤 =
   | { 在: "选表" }
   | { 在: "预览"; 文件: File; 看: 核对预览 }
-  | { 在: "写"; id: string; 果: 写好 | null; 跳过: 跳过格 }
+  | { 在: "写"; id: string; 果: 写好 | null }
   | { 在: "撤"; id: string; 果: 撤好 | null };
 
 const 先列 = 50;
@@ -27,6 +27,12 @@ const 数 = (n: number) => n.toLocaleString("en-US");
 const 空字 = (s: string) => s || "空";
 const 单字 = (x: { 客户: string; 订单: string }) => [x.客户, x.订单].filter(Boolean).join(" · ") || "认不出的订单";
 const 位字 = (x: { 页: string; 行号: number }) => `${x.页} 第 ${x.行号} 行`;
+
+/** 「另有 N 格、M 行没写」：数字由服务端给，都写了就不出 */
+function 没写条({ 数们, sub, actions }: { 数们: { 格: number; 行: number }; sub: string; actions?: ReactNode }) {
+  const 几 = [数们.格 > 0 && `${数(数们.格)} 格`, 数们.行 > 0 && `${数(数们.行)} 行`].filter(Boolean).join("、");
+  return 几 ? <SchemeBar kind="warn" label="没写全" testid="recon-left" sub={sub} actions={actions}>另有 {几}没写</SchemeBar> : null;
+}
 
 /** 一段清单：先列 50 条，点了再全列 */
 function ReconList<T>({ 题, 说, 们, 画, 警 }: { 题: string; 说?: string; 们: readonly T[]; 画: (x: T) => ReactNode; 警?: boolean }) {
@@ -47,17 +53,25 @@ const 改行 = (g: 预览格) => <>{头行(g)}<div className="recon-diff"><span>
 function 预览块({ 看 }: { 看: 核对预览 }) {
   const 挑 = (...们: 预览格["结果"][]) => 看.格们.filter((g) => 们.includes(g.结果));
   const 暂 = 挑("暂缓");
+  const 没写处 = useRef<HTMLDivElement>(null);
   return (
     <>
+      <div className="recon-bars sc-bar-multi">
+        <没写条 数们={看.另没写} sub="确认写入也不会写这些" actions={<SchemeAct onClick={() => 没写处.current?.scrollIntoView({ block: "start" })}>看是哪些</SchemeAct>} />
+        {看.含确认 && <SchemeBar kind="warn" label="撤回" testid="recon-confirm-note" sub="要写的格里有确认">写入后只有系统管理员能撤回这一批</SchemeBar>}
+        {看.带确认 && 看.会固定.length > 0 && <SchemeBar kind="warn" label="固定提成">写入后会当场固定提成 {数(看.会固定.length)} 单</SchemeBar>}
+      </div>
       <p className="recon-sum">这次会改 <b>{数(看.计数.单)}</b> 单、<b>{数(看.计数.要写)}</b> 格。还没有写入，核对后点「确认写入」。{看.计数.已是 > 0 && `另有 ${数(看.计数.已是)} 格系统里已经是表里的数，不用改。`}</p>
       {看.提示.map((t) => <p key={t} className="recon-note">{t}</p>)}
-      {看.带确认 && 看.会固定.length > 0 && <Alert type="warning" showIcon title={`写入后会当场固定提成 ${数(看.会固定.length)} 单`} description={看.会固定.slice(0, 先列).map(单字).join("；")} />}
+      <ReconList 警 题="会当场固定提成的单" 们={看.带确认 ? 看.会固定 : []} 画={单字} />
       <ReconList 题={`要改的 ${数(看.计数.要写)} 格`} 们={挑("要写")} 画={改行} />
+      <div ref={没写处}>
       <ReconList 警 题={`以系统为准，不改 ${数(看.计数.以系统为准)} 格`} 说="导出之后系统里已经改过。要改成表里的数，请重新导出一份再填，或在页面上直接改" 们={挑("以系统为准")}
         画={(g) => <>{头行(g)}<div className="recon-diff"><span>{g.字段}</span><span>导出时 {空字(g.原)}，系统现在 <b>{空字(g.现)}</b>，表里填 {空字(g.新)}</span></div>{g.因 && <div className="recon-note">{g.因}</div>}</>} />
       <ReconList 警 题={`不能写 ${数(看.计数.不写)} 格`} 们={挑("不写")} 画={(g) => <>{头行(g)}<div className="recon-diff"><span>{g.字段}</span><span>{g.因}</span></div></>} />
       <ReconList 题={`这次先不写 ${数(暂.length)} 格`} 们={暂} 画={(g) => <>{头行(g)}<div className="recon-diff"><span>{g.字段}</span><span>{g.因}</span></div></>} />
       <ReconList 警 题={`整行没收 ${数(看.整行不写.length)} 行`} 们={看.整行不写} 画={(x) => <>{头行(x)}<div>{x.因}</div></>} />
+      </div>
       <ReconList 警 题={`外币结算没有汇率 ${数(看.外币缺汇率.length)} 单`} 们={看.外币缺汇率} 画={(x) => <>{单字(x)}<div className="recon-note">{x.币种}：{x.自动 ? "写入前按进订单那天自动取，取不到这一单不写" : "先在项目里补赢单日汇率再导"}</div></>} />
       <ReconList 题={`提成已固定，不随这次改动变 ${数(看.提成已固定.length)} 单`} 们={看.提成已固定} 画={单字} />
       <ReconList 题={`表里写了备注 ${数(看.备注们.length)} 条`} 说="备注不会写进系统，要在页面上处理" 们={看.备注们} 画={(x) => <>{头行(x)}<div>{x.文字}</div></>} />
@@ -74,7 +88,7 @@ async function 传<T>(项: Record<string, string | File>): Promise<T> {
   return j;
 }
 
-export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
+export default function ReconImport({ 批次们, 还有更早 }: { 批次们: 批次行[]; 还有更早: boolean }) {
   const router = useRouter();
   const [开, set开] = useState(false);
   const [步, set步] = useState<步骤>({ 在: "选表" });
@@ -91,13 +105,13 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
     try { await f(); } catch (e) { set错(出错原话(e, "没做完，请稍后再试")); } finally { 占着.current = false; set忙(false); }
   };
   const 预览 = (文件: File) => 做(async () => { set步({ 在: "预览", 文件, 看: await 传<核对预览>({ 做: "预览", 表: 文件 }) }); });
-  const 写 = async (id: string, 跳过: 跳过格 = []) => {
-    set步({ 在: "写", id, 果: null, 跳过 });
+  const 写 = async (id: string) => {
+    set步({ 在: "写", id, 果: null });
     try {
       for (;;) {
         const r = await 写核对表一段(id);
         if (!r.ok) throw new Error(r.error);
-        set步({ 在: "写", id, 果: r, 跳过 });
+        set步({ 在: "写", id, 果: r });
         if (r.完了) return;
       }
     } finally { router.refresh(); }
@@ -119,7 +133,7 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
       r = await 传({ 做: "确认", 表: 文件, 摘要: 看.摘要, 看过: JSON.stringify(看.格们.filter((g) => g.结果 === "要写").map((g) => g.键)), 看过固定: JSON.stringify(看.会固定.map((x) => x.编号)) });
     } catch (e) { router.refresh(); throw e; } // 可能已经开了批、只是回话没收到：刷新后在「没写完」里看得到
     if (!r.批次Id) { set步({ 在: "预览", 文件, 看: await 传<核对预览>({ 做: "预览", 表: 文件 }) }); throw new Error("没有要写的了，下面是重新比对的结果"); }
-    await 写(r.批次Id, r.跳过);
+    await 写(r.批次Id);
   });
   const 回去 = () => { set步({ 在: "选表" }); set错(""); set撤谁(null); };
   const 关 = () => { set开(false); if (!忙) 回去(); };
@@ -134,7 +148,7 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
     <>
       <Button className={没完.length ? "recon-open recon-open-left" : "recon-open"} onClick={() => set开(true)}>{没完.length ? "核对表没做完" : "导入核对表"}</Button>
       <Modal rootClassName="recon-modal" open={开} title="导入核对表" width={820} footer={页脚} mask={{ closable: false }} onCancel={关}>
-        {错 && <Alert className="recon-err" type="error" showIcon title={错} />}
+        {错 && <div className="recon-bars sc-bar-multi"><SchemeBar kind="err" label="没做成" role="alert">{错}</SchemeBar></div>}
         {步.在 === "选表" && (
           <>
             <div className="recon-pick">
@@ -172,6 +186,7 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
                 );
               })}
             </ul>
+            {还有更早 && <p className="recon-note">这里只列最近写完的。更早的要撤回，请找系统管理员。</p>}
           </>
         )}
         {步.在 === "预览" && <预览块 看={步.看} />}
@@ -179,8 +194,10 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
           <div aria-live="polite">
             <p className="recon-sum">{步.果?.完了 ? <>写完了：写成 <b>{数(步.果.写成步)}</b> 步，没写成 <b>{数(步.果.没写.length)}</b> 步{步.果.固定了 > 0 && `；固定提成 ${数(步.果.固定了)} 单`}。</>
               : 忙 ? <>正在写入 {步.果 ? `${数(步.果.写成步 + 步.果.没写.length)} / ${数(步.果.总步)} 步` : "…"}。现在离开也不会丢，回来能接着写。</> : "还没写完，已写的都记着。返回后可以接着写，或整批撤回。"}</p>
-            <ReconList 警 题={`确认时跳过 ${数(步.跳过.length)} 格`} 说="预览之后又变了，没有写" 们={步.跳过} 画={(x) => <>{头行(x)}<div>{x.字段}：{x.因}</div></>} />
+            {步.果 && <没写条 数们={步.果.另没写} sub="是哪些、为什么，见下面" />}
             <ReconList 警 题="没写成的" 们={步.果?.没写 ?? []} 画={(x) => <><div>{位字(x)}：{x.字段.join("、")}</div><div className="recon-note">{x.因}</div></>} />
+            <ReconList 警 题="没写的格" 们={步.果?.另没写.格们 ?? []} 画={(x) => <><div>{位字(x)}：{x.字段}</div><div className="recon-note">{x.因}</div></>} />
+            <ReconList 警 题="整行没写的" 们={步.果?.另没写.行们 ?? []} 画={(x) => <><div>{位字(x)}：整行</div><div className="recon-note">{x.因}</div></>} />
           </div>
         )}
         {步.在 === "撤" && (

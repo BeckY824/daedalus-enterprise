@@ -16,7 +16,7 @@
 :root:root .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }
 
 /* 导入核对表（T-0611）：清单一条一块，不用宽表格，390 宽不横滚 */
-.recon-err.ant-alert { margin-bottom: 12px; }
+.recon-bars:not(:empty) { display: grid; gap: 8px; margin-bottom: 12px; }
 .recon-sum { margin: 0 0 8px; }
 .recon-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
 .recon-warn { color: var(--danger-text); }

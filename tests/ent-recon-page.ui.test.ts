@@ -21,14 +21,14 @@ beforeAll(async () => {
   const r = await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import ReconImport from '@/app/(app)/invoicing/ReconImport';
-    createRoot(document.getElementById('root')).render(<App><ReconImport 批次们={window.__批||[]}/></App>);
+    createRoot(document.getElementById('root')).render(<App><ReconImport 批次们={window.__批||[]} 还有更早={!!window.__早}/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
   bundle = r.outputFiles[0].text; browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
 const 位 = { 页: "主表", 行号: 2, 客户: "编造客户有限公司".repeat(6), 订单: "编造订单甲" };
-const 预览 = { ok: true, 摘要: "abc", 带确认: false, 提示: [], 会固定: [{ 编号: "o1", 客户: "编造", 订单: "甲" }], 提成已固定: [], 外币缺汇率: [], 备注们: [],
+const 预览 = { ok: true, 摘要: "abc", 带确认: false, 含确认: false, 另没写: { 格: 2, 行: 1 }, 提示: [], 会固定: [{ 编号: "o1", 客户: "编造", 订单: "甲" }], 提成已固定: [], 外币缺汇率: [], 备注们: [],
   整行不写: [{ ...位, 行号: 9, 因: "白底的格被改过" }],
   计数: { 要写: 1, 已是: 2, 以系统为准: 1, 不写: 0, 暂缓: 1, 单: 1 },
   格们: [
@@ -37,8 +37,9 @@ const 预览 = { ok: true, 摘要: "abc", 带确认: false, 提示: [], 会固�
     { ...位, 键: "键三", 字段: "结算确认状态", 原: "待确认", 现: "待确认", 新: "已确认", 结果: "暂缓", 因: "确认结算这次先不写" },
   ] };
 const 批 = { id: "b1", 谁: "测试财务", 时刻: "某天 09:00", 状态: "没写完", 走到: 1, 总步: 4, 写成步: 1, 没写步: 0, 在动: false, 不能撤: null };
-const 写果 = (完了: boolean) => ({ ok: true, 批次Id: "b1", 完了, 写成步: 完了 ? 4 : 1, 总步: 4, 没写: [], 固定了: 0, 预演会固定: 0 });
-async function 打开(宽: number, { 批次 = [] as unknown[], 果 = {} as Record<string, unknown[]>, 确认错 = "" } = {}) {
+const 写果 = (完了: boolean) => ({ ok: true, 批次Id: "b1", 完了, 写成步: 完了 ? 4 : 1, 总步: 4, 没写: [], 固定了: 0, 预演会固定: 0, 另没写: { 格: 2, 行: 1, 格们: [{ 页: "主表", 行号: 2, 字段: "居间费", 因: "导出后系统里改过" }, { 页: "主表", 行号: 2, 字段: "结算确认状态", 因: "确认结算这次先不写" }], 行们: [{ 页: "主表", 行号: 9, 因: "白底的格被改过" }] } });
+const 全写了 = { 另没写: { 格: 0, 行: 0, 格们: [], 行们: [] } };
+async function 打开(宽: number, { 批次 = [] as unknown[], 果 = {} as Record<string, unknown[]>, 确认错 = "", 看 = 预览 as object, 早 = false } = {}) {
   const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
   const 提交: string[] = [], errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -47,10 +48,10 @@ async function 打开(宽: number, { 批次 = [] as unknown[], 果 = {} as Recor
     const 体 = r.request().postDataBuffer()!.toString("utf8"), 确认 = 体.includes("看过固定");
     提交.push(确认 ? 体 : "预览");
     if (确认 && 确认错) return r.fulfill({ status: 400, json: { error: 确认错 } });
-    return r.fulfill({ json: 确认 ? { ok: true, 批次Id: "b1", 跳过: [] } : 预览 });
+    return r.fulfill({ json: 确认 ? { ok: true, 批次Id: "b1" } : 看 });
   });
   await page.goto("http://inv.test/");
-  await page.evaluate(([批次, 果]) => Object.assign(window, { __批: 批次, __果: 果, __调: [] }), [批次, 果] as const);
+  await page.evaluate(([批次, 果, 早]) => Object.assign(window, { __批: 批次, __果: 果, __早: 早, __调: [] }), [批次, 果, 早] as const);
   await page.addStyleTag({ content: `${读全局样式().match(/:root\s*\{[^}]*\}/g)?.join("\n") ?? ""}\n${fs.readFileSync("src/app/(app)/invoicing/invoicing-page.css", "utf8")}` });
   await page.addScriptTag({ content: bundle });
   return { page, 提交, errors, 调: () => page.evaluate(() => (window as unknown as { __调: unknown[][] }).__调) };
@@ -75,6 +76,53 @@ it("先看到从多少改成多少，没点确认不写；连点确认只提交�
   expect(await 调()).toEqual([["写", "b1"], ["写", "b1"]]);
   expect(errors).toEqual([]);
   await page.close();
+});
+
+it("有没写的：预览顶上和写完都说几格几行，点得到是哪些、为什么；全写成就不说", async () => {
+  const { page, errors } = await 打开(1280, { 果: { 写: [写果(true)] } });
+  await 选表(page);
+  const 条 = page.getByTestId("recon-left");
+  expect(await 条.innerText()).toContain("另有 2 格、1 行没写");
+  expect(await 条.evaluate((e) => !!(e.compareDocumentPosition(document.querySelector(".recon-list")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 320 });
+  await 条.getByRole("button", { name: "看是哪些" }).click();
+  await expect.poll(() => page.getByText("以系统为准，不改 1 格").evaluate((e) => { const r = e.getBoundingClientRect(), b = document.querySelector(".ant-modal-body")!.getBoundingClientRect(); return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; })).toBe(true);
+  await page.getByRole("button", { name: "确认写入 1 格" }).click();
+  await page.getByText("写完了").waitFor();
+  expect(await 条.innerText()).toContain("另有 2 格、1 行没写");
+  const 文 = await page.locator(".ant-modal-body").innerText();
+  for (const 字 of ["主表 第 2 行：居间费", "导出后系统里改过", "确认结算这次先不写", "主表 第 9 行：整行", "白底的格被改过"]) expect(文).toContain(字);
+  expect(errors).toEqual([]);
+  await page.close();
+  const 乙 = await 打开(1280, { 看: { ...预览, ...全写了, 整行不写: [], 格们: 预览.格们.slice(0, 1) }, 果: { 写: [{ ...写果(true), ...全写了 }] } });
+  await 选表(乙.page);
+  expect(await 乙.page.locator(".ant-modal-body").innerText()).not.toMatch(/行没写|格没写/);
+  await 乙.page.getByRole("button", { name: "确认写入 1 格" }).click();
+  await 乙.page.getByText("写完了").waitFor();
+  expect(await 乙.page.locator(".ant-modal-body").innerText()).not.toMatch(/行没写|格没写/);
+  await 乙.page.close();
+});
+
+it("含回款确认：确认写入之前就说只有系统管理员能撤；不含不说", async () => {
+  const 甲 = await 打开(1280);
+  await 选表(甲.page);
+  expect(await 甲.page.getByTestId("recon-confirm-note").count()).toBe(0);
+  await 甲.page.close();
+  const { page, 提交 } = await 打开(1280, { 看: { ...预览, 含确认: true } });
+  await 选表(page);
+  expect(await page.getByTestId("recon-confirm-note").innerText()).toContain("写入后只有系统管理员能撤回这一批");
+  expect(提交).toEqual(["预览"]);
+  await page.close();
+});
+
+it("还有更早写完的：列表底下说找系统管理员；没有不说", async () => {
+  for (const 早 of [true, false]) {
+    const { page } = await 打开(1280, { 批次: [{ ...批, 状态: "写完了" }], 早 });
+    await page.getByRole("button", { name: "导入核对表" }).click();
+    await page.locator("[data-batch=b1]").waitFor();
+    expect(await page.getByText("更早的要撤回，请找系统管理员").count()).toBe(早 ? 1 : 0);
+    await page.close();
+  }
 });
 
 it("确认被拒：说原因、留在预览，不往下写", async () => {

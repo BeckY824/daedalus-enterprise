@@ -5,7 +5,7 @@
  *   - 同一时刻只有一批在写或在撤：最近 5 分钟有进度的算在写；超过的算断了，导入的人或系统管理员可以接着写，或撤回已写的部分。
  *     每次进来换一个执行号，旧进程醒过来对不上号就让出，不会两边一起写。
  *   - 撤回倒着来，只还「现在仍是当时写进去的」那几组；后来被改过、被确认、提成已固定的留着并列出。
- *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
+ *   - 批次表里只有编号和值：plan = 步骤，note = 没写成的，report = 数目和没打算写的格、行，finishedAt = 最近一次进度（写完后就是写完时刻），mapping = 执行号。没有客户名、订单名、备注。
  */
 import { randomUUID } from "node:crypto";
 import type { EntImportBatch, Prisma } from "@/generated/prisma";
@@ -19,7 +19,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
-import { 导入拒, 比对带原行, 退没看过, 外币缺汇率话, type 核对计划 } from "./recon-import";
+import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
@@ -35,7 +35,9 @@ class 让位 extends Error {}
 export const 让位话 = "这一批已经由另一处接着做了，刷新看看";
 
 export type 没成 = { 页: 数据页; 行号: number; 行编号: string; 订单编号: string; 字段: string[]; 因: string };
-type 批报告 = { 依据: string; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number };
+/** 开批时就没打算写的（没写成的步骤不在内）：只有页、行号、列名和原因，不带金额、名字，也不带表里的编号（可能被人改成别的字） */
+export type 另没写 = { 格: number; 行: number; 格们: { 页: 数据页; 行号: number; 字段: string; 因: string }[]; 行们: { 页: 数据页; 行号: number; 因: string }[] };
+type 批报告 = { 依据: string; 预演: { 单: number; 格: number; 会固定: number }; 固定了: number; 另没写?: Pick<另没写, "格们" | "行们"> };
 const 解 = <T,>(s: string | null, 空: T): T => (s ? (JSON.parse(s) as T) : 空);
 const 列出 = (步们: 步[], 记: { i: number; 因: string; 字段?: string[] }[]): 没成[] => 记.map(({ i, 因, 字段 }) => ({ 页: 步们[i].页, 行号: 步们[i].行号, 行编号: 步们[i].行编号, 订单编号: 步们[i].单, 字段: 字段 ?? 步们[i].字段, 因 }));
 
@@ -95,7 +97,9 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   const 步们 = 排步骤(计划, 原行);
   if (!步们.length) return { ok: true, 批次Id: null, 计划 };
   const 固定单 = new Set(计划.会固定);
-  const 报告: 批报告 = { 依据, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: new Set(步们.filter((s) => (s.类 === "结算确认" || (s.类 === "补底价" && 原行.项目.get(s.单)?.settleStatus === "已确认")) && 固定单.has(s.单)).map((s) => s.单)).size }, 固定了: 0 };
+  const 没 = 没写的(计划);
+  const 报告: 批报告 = { 依据, 预演: { 单: 计划.计数.单, 格: 要.length, 会固定: new Set(步们.filter((s) => (s.类 === "结算确认" || (s.类 === "补底价" && 原行.项目.get(s.单)?.settleStatus === "已确认")) && 固定单.has(s.单)).map((s) => s.单)).size }, 固定了: 0,
+    另没写: { 格们: 没.格们.map((g) => ({ 页: g.页, 行号: g.行号, 字段: g.字段, 因: g.因 ?? "" })), 行们: 没.行们.map((x) => ({ 页: x.页, 行号: x.行号, 因: x.因 })) } };
   return 核对写(() => 查完再写((tx) => 看全部(async () => {
     const 忙 = await 占住(tx);
     if (忙) return 拒(忙);
@@ -106,7 +110,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
 
 // ---------------------------------------------------------------- 写
 
-export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number } | 错;
+export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; 另没写: 另没写 } | 错;
 
 /** 能不能接着做这一批：导入的人本人或系统管理员 */
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
@@ -200,13 +204,15 @@ async function 收尾(me: 操作人, 批次Id: string, 执行: string, 报告: �
     const 固定了 = 行们.filter((r) => { const 照 = 解<快照 | null>(r.written, null); return !!照 && 照.组.includes("固定的提成") && 照.固定; }).length;
     await 走(tx, 批次Id, 执行, "applying", {}, { status: "done", mapping: null, report: JSON.stringify({ ...报告, 固定了 }) });
     const b = await tx.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
-    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...报告, 固定了, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) } });
+    const { 另没写: _清单, ...账 } = 报告; // 逐格清单只留在批次里，不进操作日志
+    await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: "recon-import", entity: "ReconSheet", entityId: 批次Id, summary: `导入核对表（${报告.依据}）：要写 ${报告.预演.单} 单 ${报告.预演.格} 格，写成 ${b.updated} 步，没写成 ${b.failed} 步，跳过 ${b.skipped} 格，固定提成 ${固定了} 单`, detail: JSON.stringify({ 批次: 批次Id, ...账, 固定了, 写成步: b.updated, 没写步: b.failed, 跳过格: b.skipped }) } });
   });
 }
 async function 写的结果(批次Id: string): Promise<写结果> {
   const b = await prisma.entImportBatch.findUniqueOrThrow({ where: { id: 批次Id } });
   const 报告 = 解<批报告 | null>(b.report, null)!;
-  return { ok: true, 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(解<步[]>(b.plan, []), 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定 };
+  const { 格们, 行们 } = 报告.另没写 ?? { 格们: [], 行们: [] };
+  return { ok: true, 批次Id, 完了: b.status !== "applying", 写成步: b.updated, 总步: b.total, 没写: 列出(解<步[]>(b.plan, []), 解(b.note, [])), 固定了: 报告.固定了, 预演会固定: 报告.预演.会固定, 另没写: { 格: 格们.length, 行: 行们.length, 格们, 行们 } };
 }
 
 // ---------------------------------------------------------------- 撤
