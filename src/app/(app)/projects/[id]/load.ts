@@ -241,7 +241,7 @@ async function 备货物流格(p: { stockStatus: string | null; logisticsStatus:
 }
 
 /** 项目详情这一屏读的字典（回收 / 无效原因、项目画像各项、关联的身份 / 角色 / 立场）：客户页项目区和项目页开头一起预读，合成两句 */
-export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "contractStatus", "stockStatus", "projCustRole", "projContactRole", "projStance"];
+export const 项目详情字典们: readonly 字典种类[] = ["recycle", "invalid", "lost", ...项目画像项.map((x) => x.种类), "projTag", "projLogistics", "contractStatus", "stockStatus", "projCustRole", "projContactRole", "projStance"];
 
 /** 节点变更（logs）最多取几条：页面上的历史只摆最近这些 */
 const 留痕取几条 = 200;
@@ -443,7 +443,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   // 企业版联系人附件（2026-10-28）：项目卡联系人那一行下面给「附件」，和客户页同一个弹窗；不是企业版、公海里没领的不查
   const 联系人附件 = 企业 && 露资料 && p.contact ? await 联系人附件入口(p.contact.id) : null;
   // 企业版字典下拉（10-27）：不是企业版 可选项 给空
-  const [回收原因们, 无效原因们] = await Promise.all([页面可选项("recycle"), 页面可选项("invalid")]);
+  const [回收原因们, 无效原因们, 丢单原因们] = await Promise.all([页面可选项("recycle"), 页面可选项("invalid"), 页面可选项("lost")]);
   // 企业版项目来源 / 已立项天数 / AI 录入（10-29 P6）：项目自己选了渠道就用它，没选跟客户来源走（和渠道统计 lib/enterprise/channel-stats.ts 同一条规则）
   // 痛点标注、合同状态（迁移 101）：字段权限「藏」的那一项不给值（界面不摆那一行、编辑框不交那一项）
   const 权限 = 企业 ? await 字段权限of(me.id) : null;
@@ -600,7 +600,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
     ownerId: p.ownerId, ownerName: (公海 ? 叫(上一任) : 叫(p.ownerId)) ?? "", historyOwners: 历史负责人.map((x) => 叫(x)!), creatorName: 人名显示(p.creatorId, 名, { 创建人: true, 不在: "已不在的成员" }), createdAt: p.createdAt.toISOString(),
     phase: 现.phase, node: 现.node, result: 现.result, exceptionReason: p.exceptionReason, exceptionCategory: p.exceptionCategory?.name ?? null,
     pooled: 公海, 我是负责人: p.ownerId === me.id, 企业版: 企业, ...(隔级遮 ? { 沟通被遮: true } : {}), 出口叫法: 企业 ? 规则.阶段.出口叫法 : {}, 有效沟通差, ...(线索验证缺沟通 ? { 线索验证缺沟通 } : {}), 来源线索, ...(线索验证 ? { 线索验证, 线索验证必填, ...(线索验证代判 ? { 线索验证代判 } : {}) } : {}), ...(企业 && 露 && 无效凭证们.length ? { 无效凭证: 无效凭证们.map((c) => ({ attachmentId: c.attachmentId, name: c.name })) } : {}),
-    原因选项: { 回收: 回收原因们, 无效: 无效原因们 },
+    原因选项: { 回收: 回收原因们, 无效: 无效原因们, 丢单: 丢单原因们 },
     // 培育计划、无效原因字数上限（M-节点-03）：组织规则里管理员设的，没设 = null = 不限
     ...(企业 ? { 字数上限: { 培育计划: 规则.阶段.培育计划上限, 无效原因: 规则.阶段.无效原因上限 } } : {}),
     // 下一步时间只有日子：在服务端按业务日排成 YYYY-MM-DD，和回收日同一个钟，浏览器在别的时区也不差一天
