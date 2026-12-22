@@ -17,6 +17,8 @@ export type 筛选项 = 筛选项元 & {
 
 /** 「更多筛选」弹层的宽：内容 220 + 弹层左右内边距各 12；离视口两边至少留 8 */
 const 弹层宽 = 244, 视口边距 = 8;
+/** 弹层内边距上下 24 + 箭头缺口 + 离屏幕底留的边：限高 = 视口高 - 按钮底 - 这个数 */
+const 弹层外占 = 56;
 
 function MoreFiltersButton({
   收着,
@@ -45,9 +47,12 @@ function MoreFiltersButton({
      而且按 innerWidth 算、不扣竖滚动条。点开那一刻按视口（clientWidth，扣掉滚动条）量：左对齐右边留不出 8px 就改右对齐 */
   const 钮 = useId();
   const [朝, 设朝] = useState<"bottomLeft" | "bottomRight">("bottomLeft");
+  /* 弹层限高、里面滚（1216A-82）：收着的项一多弹层比屏幕高，底下的项和「自定义筛选项」够不着。点开那一刻按按钮底量剩多少高 */
+  const [限高, 设限高] = useState(480);
   const 开关 = (o: boolean) => {
     const r = document.querySelector(`[data-cf-more="${CSS.escape(钮)}"]`)?.getBoundingClientRect();
     if (o && r) 设朝(r.left + 弹层宽 + 视口边距 > document.documentElement.clientWidth && r.right - 弹层宽 >= 视口边距 ? "bottomRight" : "bottomLeft");
+    if (o && r) 设限高(Math.max(160, Math.floor(document.documentElement.clientHeight - r.bottom - 弹层外占)));
     设开着(o);
   };
   return (
@@ -60,7 +65,8 @@ function MoreFiltersButton({
         if (!o) 设看清单(false);
       }}
       content={
-        显示清单 ? (
+        <div className="cf-more-scroll" ref={(el) => { if (el) el.style.maxHeight = `${限高}px`; }}>
+        {显示清单 ? (
           <Space orientation="vertical" size={8} style={{ width: 220 }}>
             <div className="muted" style={{ fontSize: 12 }}>
               勾上的摆在外面，只在这台电脑生效
@@ -92,7 +98,8 @@ function MoreFiltersButton({
               自定义筛选项
             </Button>
           </Space>
-        )
+        )}
+        </div>
       }
     >
       {/* 窄窗口只留图标和数字（globals.css .cf-more-t），文字藏了靠 aria-label / title 说清 */}

@@ -2,7 +2,7 @@
 
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
-import { 客户筛选条件, type 客户条件 } from "./query";
+import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
@@ -2731,13 +2731,10 @@ const 全选上限 = 2000;
 const 全选每段 = 500;
 export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number; 无权: number } | { ok: false; error: string }> {
   const me = await requireUser();
-  // 条件是前端传回来的：每个字段强转成字符串，对象 / 数组 / 空值一律丢掉（防塞对象进 where）
-  const 干净: Record<string, string> = {};
-  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
-    if (typeof v === "string") 干净[k] = v;
-    else if (typeof v === "number" || typeof v === "boolean") 干净[k] = String(v);
-  }
-  const where = await 客户筛选条件(干净 as 客户条件);
+  // 有认不出的条件整个拒绝，不丢掉它照选（见 认得的条件）
+  const 干净 = await 认得的条件(条件, me.id);
+  if (!干净) return { ok: false, error: "有筛选条件没认出来，没有选。请刷新页面，核对筛选后再选" };
+  const where = await 客户筛选条件(干净);
   const 全 = { AND: [where, { deletedAt: null }] };
   const 总 = await prisma.customer.count({ where: 全 });
   if (总 > 全选上限) return { ok: false, error: `按当前筛选有 ${总} 位，超过一次最多选 ${全选上限} 位，请先缩小筛选范围` };
