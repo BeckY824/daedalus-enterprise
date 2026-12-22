@@ -21,6 +21,8 @@ import { 占着待分配, 能编辑项目, 只读角色, 没设业务角色, 只
 import { 是交付 } from "./stage-dict";
 import { 待分配不能动 } from "../enterprise/await-assign";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
+import { 本套名, 字典of } from "./nodes";
+import { 在推项目条件 } from "./active";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
@@ -150,6 +152,32 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
     可记: 排好.map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
     售后: 客 ? 交付.filter((p) => 能记售后回访(me, { ...p, ...客 }, org, p.members[0]?.inviteStatus)).map((p) => ({ id: p.id, name: p.name })) : [],
   };
+}
+
+/**
+ * 系统写入的沟通挂哪个项目（T-0668 包 3，E-1473 第五节第 3 点「系统写入模式」）：没有人在场选项目的写入（上级代选「我还在跟」、重复咨询留痕）用它，
+ * 和 定沟通挂哪个项目 同一个「在推」口径（没结局、不在公海、没删，另加不在待分配）和同一个「最近在跟」排序，只是不核「谁能记」——写的是系统留痕，不是这个人在记。
+ *   1 个 → 挂它；几个 → 挂最近在跟的那个，在推数 > 1 由调用方写进留痕说明；0 个 → projectId = null，调用方按例外记在客户上
+ * 事务里调要传 tx（外面的 prisma 在 CRM_READ_POOL=0 时排在主连接上，主连接被这笔事务占着就卡死）。
+ * 优先负责人（上级代选传客户负责人）：只在「负责人 = 它」的在推项目里挑；一个都没有就回 null、记在客户上，**不退到同事负责的项目**
+ * （挂到同事的项目上会清掉同事那条「待回复客户」提醒，reply-notice.ts）。不传 = 不限负责人；传 null = 客户没有负责人，一律记在客户上。
+ * 重复咨询不传：收通知的人看不到那个项目也照挂（E-1513 第 9 条：一个在推项目都没有的才留在客户上），看不看得到只管通知和回话写不写项目名
+ * 调用方（上级代选、重复咨询）都只在企业版里跑，节点名按企业版字典写
+ */
+export async function 系统写沟通挂哪个项目(
+  customerId: string, 现在: Date = new Date(), tx?: Prisma.TransactionClient, 优先负责人?: string | null,
+): Promise<{ projectId: string | null; node: string | null; 在推数: number; name: string | null }> {
+  if (优先负责人 === null) return { projectId: null, node: null, 在推数: 0, name: null };
+  const db: Pick<Prisma.TransactionClient, "project" | "$queryRawUnsafe"> = tx ?? prisma;
+  const 们 = await 看全部(() => db.project.findMany({
+    where: { customerId, ...在推项目条件, awaitAssignAt: null, deletedAt: null, ...(优先负责人 ? { ownerId: 优先负责人 } : {}) },
+    orderBy: { updatedAt: "desc" },
+    take: 200,
+    select: { id: true, name: true, node: true, updatedAt: true },
+  }));
+  if (!们.length) return { projectId: null, node: null, 在推数: 0, name: null };
+  const 排好 = 们.length > 1 ? 按最近在跟排(们, await 最近在跟们(们.map((p) => p.id), 现在, db)) : 们;
+  return { projectId: 排好[0].id, node: 本套名(排好[0].node, 字典of(true)), 在推数: 们.length, name: 排好[0].name };
 }
 
 /**

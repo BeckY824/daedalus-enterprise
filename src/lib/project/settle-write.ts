@@ -347,8 +347,8 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
 /** 确认结算时页面上看到的结算金额、币种、底价（和库里对不上就拒，提示刷新）。底价必传：没填传 null（库里也空才算对得上）；底价币种可不传，传了就和库里底价币种比 */
 export type 确认看到的 = { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null };
 
-/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库） */
-async function 没固定的原因(tx: Prisma.TransactionClient, p: 项目行): Promise<string | undefined> {
+/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库）；首页 AI 查提成也用它（agent/commission-unfixed.ts） */
+export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user">, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">): Promise<string | undefined> {
   const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } });
   if (c?.fixedAt) return 没固定原因.已固定;
   if (p.result === 异常结局) return 没固定原因.异常;

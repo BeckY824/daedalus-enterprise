@@ -88,8 +88,8 @@ import { 校验规格, 说人话, 编译, 能查的表, 查询表, 分组上限,
 import { 离职交接不放行条件 } from "../enterprise/offboard-hidden";
 import { 限定的我, 现在的限定 } from "../team-scope";
 import { 字段权限of } from "../enterprise/field-perm";
-import { 能看提成 } from "../project/commission-db";
-import { 读组织, 权限组织 } from "../enterprise/org";
+import { 钱表收到项目, 没算出来的提成, 旧零底价当没填, type 没算出来说明 } from "./commission-unfixed";
+import { 权限组织 } from "../enterprise/org";
 import { 分组人数上限, 按部门汇总, 部门汇总说明 } from "./group-dept";
 import { 教练查询收窄, 教练用户where, 部门含下级们, 上级名遮, 业务角色名们, 名册范围话, 人员收窄where, list_users说明, 查无此同事, 成员状态字, 离职摘要话 } from "./coach-people";
 import { buildProposal, 默认填到客户, describeProposal, missingFields, 可改字段表, 档案能改的字段, type Proposal, type ProposalKind } from "./proposals";
@@ -1374,31 +1374,12 @@ export const TOOLS: Tool[] = [
       }
       if (仅创.size && 规格.关联 && 关联们[规格.关联.路径].到 === "项目" && 规格.关联.条件.some((c) => 创建人钱列.has(认字段("项目", c.字段, ctx.b).列)))
         return { summary: "字段对你不可见", data: { error: "只因你是创建人才看得到的项目，钱和合同状态不给，不能按它们筛选。换别的字段查。" } };
-      /*
-        回款、线索验证、提成这几张表不在团队限定层里（lib/team-scope.ts 只管客户、项目那一串），
-        这里手动收到「看得到的项目」上，和项目详情页同一口径；提成再按 能看提成 过一遍（同提成卡）。
-        范围用底层 defaultClient：传带钩子的 prisma 时，缓存冷着算范围的查询会走回钩子、等自己。
-      */
+      // 回款、线索验证、提成这几张表手动收到「看得到的项目」上，提成再按 能看提成 过；还没固定的另附一段说清卡在哪（T-0756，commission-unfixed.ts）
+      let 没算出来: 没算出来说明 | null = null;
       if (["项目回款", "线索验证", "提成", "提成分配"].includes(规格.表)) {
-        const 我 = await 限定的我(defaultClient);
-        const 提成表 = 规格.表 === "提成" || 规格.表 === "提成分配";
-        const 本人 = 提成表 ? await prisma.user.findUnique({ where: { id: ctx.userId }, select: { id: true, role: true } }) : null;
-        // 企业版提成一律按 能看提成 过（11-01 只认业务角色，账号管理员不再整张放行）；别的版本照旧老板看全部
-        if (我 !== null || (提成表 && (企业版() || 本人?.role !== "ADMIN"))) {
-          const 项目们 = await prisma.project.findMany({ select: { id: true, ownerId: true, pooledAt: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true, result: true } });
-          // 标了「提成已线下结清」或「待判定」（E-566）的项目不在系统计提（E-564），提成 / 提成分配两张表都不列；项目表上有「提成已线下结清时间」「提成待判定时间」可查
-          // 结局是「异常状态」的（作废、纠纷取消、项目停滞，E-789）同样不算提成，两张表都不列（改回进程后再出现）
-          let ids = 项目们.filter((p) => !(提成表 && (p.commissionOfflineSettledAt || p.commissionOfflinePendingAt || p.result === "异常状态"))).map((p) => p.id);
-          if (提成表 && 本人) {
-            const org = await 读组织();
-            const 组员 = await prisma.projectMember.findMany({ where: { projectId: { in: ids }, inviteStatus: "JOINED" }, select: { projectId: true, userId: true } });
-            const 在组of = new Map<string, Set<string>>();
-            for (const m of 组员) (在组of.get(m.projectId) ?? 在组of.set(m.projectId, new Set()).get(m.projectId)!).add(m.userId);
-            const 留着 = new Set(ids);
-            ids = 项目们.filter((p) => 留着.has(p.id) && 能看提成(本人, p, 在组of.get(p.id) ?? new Set(), org)).map((p) => p.id);
-          }
-          where = { AND: [where, { projectId: { in: ids } }] };
-        }
+        const 圈 = await 钱表收到项目(ctx.userId, 规格.表 === "提成" || 规格.表 === "提成分配");
+        没算出来 = await 没算出来的提成(圈.看得到提成, compiled.where, !!规格.关联, 仅创.size ? { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } : undefined);
+        if (圈.ids) where = { AND: [where, { projectId: { in: 圈.ids } }] };
       }
       // 回款、提成、提成分配：只因创建人看得到的项目不出（不论上面那层有没有收范围）
       if (仅创.size && 创建人钱表.has(规格.表)) where = { AND: [where, { project: { is: { NOT: 仅创建人条件({ id: ctx.userId }, 仅创) } } }] };
@@ -1446,12 +1427,14 @@ export const TOOLS: Tool[] = [
       const 补一句 = (教练.范围 ? `；（${教练.范围}）` : "") + (未归属 ? `；另有 ${未归属} 位未归属联系人（从客户上移出的）不在这张表里，联系人页里看得到` : "")
         + 隐话
         + (排除话 ? `；${排除话}（回答丢单 / 流失时在答案末尾原样带上这一句）` : "")
+        + (没算出来 ? `；另有 ${Object.values(没算出来.按原因).reduce((a, n) => a + n, 0)} 个项目的提成还没算出来（不是没有记录）` : "")
         + (无效沟通数 ? `；另有 ${无效沟通数} 条不算有效沟通，没数进来` : "")
         + (数起算 ? `${起算说明话(await 读统计起算日())}${规格.分组 || 规格.只计数 ? "" : "（总数按起算日截；下面列出的行含起算日以前建档的）"}` : "");
       const 额外可见 = {
         ...(教练.范围 ? { 范围: 教练.范围 } : {}),
         ...(排除话 ? { 已排除历史导入: 排除话 } : {}),
         ...(没登记 ?? {}),
+        ...(没算出来 ? { 提成没算出来的项目: 没算出来 } : {}),
         ...(未归属 ? { 未归属联系人: 未归属 } : {}),
         ...(隐话 ? { 已隐藏说明: 隐话.slice(1) } : {}),
         ...(无效沟通数 ? { 无效沟通条数: 无效沟通数 } : {}),
@@ -1530,6 +1513,7 @@ export const TOOLS: Tool[] = [
       const rows = 排序列 && 日历列[排序列]
         ? await readCalendarSorted(args => 表.findMany(args), where, select, take, 排序列, 日历列[排序列], orderBy![排序列])
         : await 表.findMany({ where, orderBy, take, select });
+      if (规格.表 === "提成") 旧零底价当没填(rows);
       // 多合同开着、查项目表：有合同行的项目，行里「合同金额 / 合同币种」换成合同合计的主币种那份，别的币种另写一列（金额第二刀 G；关着不进来、不多一句查询）
       if (规格.表 === "项目" && 多合同开着() && rows.length) {
         const 合同们 = await 合同金额们of(rows.map((r) => ({ id: String(r.id), contractAmount: null, contractCurrency: null, currency: null })));
