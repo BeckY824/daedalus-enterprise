@@ -62,6 +62,8 @@ import { 字典of } from "@/lib/project/stage-dict";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
+import { 项目菜单项们 } from "@/app/(app)/projects/[id]/project-menu";
+import { 客户在公海项目不单领提示, 无效客户项目不能转提示 } from "@/lib/enterprise/pool-rules";
 
 const 此刻 = new Date(1_700_000_000_000); // 注入的固定时钟
 const 老板 = "t0759_boss", 内管 = "t0759_mgr_in", 内销 = "t0759_in", 旁人 = "t0759_in2", 组员 = "t0759_member", 大管 = "t0759_mgr_top", 外管 = "t0759_mgr_out", 外销 = "t0759_out";
@@ -478,6 +480,62 @@ describe("二之四、列表、有效沟通明细、兼角色、教练、只读�
       if (r.种 !== "有") throw new Error("该看得到");
       expect(r.props.p).toMatchObject({ followUps: [], 沟通收起: { 条数: 1 } });
     } finally { await raw.customerOwnerLog.deleteMany({ where: { customerId: 客 } }); 忘掉企业版范围(); }
+  });
+});
+
+describe("二之五、T-0762 三处小口", () => {
+  const 市创 = "t0762_market";
+  let 客 = "", 池 = "", 推 = "", 池记 = "", 推记 = "", 自记 = "";
+  beforeAll(async () => {
+    await raw.user.create({ data: { id: 市创, email: `${市创}@x.com`, name: 市创, password: "x", role: "SALES" } });
+    await raw.entMember.create({ data: { userId: 市创, bizRole: "channel_ops", line: "内贸" } });
+    忘掉企业版范围();
+    客 = (await raw.customer.create({ data: { name: "探-市场建的客", bizLine: "内贸", phone: "", salesOwnerId: 内销 } })).id;
+    await raw.customerCreator.create({ data: { customerId: 客, userId: 市创 } });
+    const 建 = async (name: string, ownerId: string, bizLine: string, pooledAt: Date | null) => (await raw.project.create({ data: { name, customerId: 客, ownerId, creatorId: ownerId, phase: "商机", node: "需求确认", bizLine, pooledAt } })).id;
+    池 = await 建("探-市场客的别线池项目", 外销, "外贸", 此刻); 推 = await 建("探-市场客的在推项目", 内销, "内贸", null);
+    const 记 = async (projectId: string, ownerId: string) => { const f = await raw.followUp.create({ data: { customerId: 客, ownerId, type: "PHONE", title: "跟进", content: "TTT", occurredAt: 此刻 } }); await raw.followUpProject.create({ data: { followUpId: f.id, projectId, node: "需求确认" } }); return f.id; };
+    池记 = await 记(池, 外销); 推记 = await 记(推, 内销); 自记 = await 记(池, 市创);
+  });
+  const 看 = async (id: string, followUpId: string, 传的人 = 外销) => !("错" in (await 以(id, () => 认附件父记录({ opportunityId: null, leadId: null, contactId: null, projectId: null, followUpId, userId: 传的人 }, false))));
+
+  it("附件：市场创建人的客户不在公海、项目在别线公海，别人记的不给；自己记自己传的、在推项目上的照给", async () => {
+    expect(await 看(市创, 池记)).toBe(false);
+    expect(await 看(市创, 自记, 市创)).toBe(true);
+    expect(await 看(市创, 推记)).toBe(true);
+  });
+  it("附件：在推项目的负责人（也是客户负责人）、直属上级、系统管理员照给；别线公海项目上系统管理员照给", async () => {
+    for (const id of [内销, 内管, 老板]) expect([id, await 看(id, 推记)]).toEqual([id, true]);
+    expect(await 看(老板, 池记)).toBe(true);
+  });
+  it("附件：「公海按业务线」关着，市场创建人照旧能看", async () => {
+    await 设开关(false);
+    try { expect(await 看(市创, 池记)).toBe(true); } finally { await 设开关(true); }
+  });
+
+  it("项目转让：客户在客户公海里，谁点都会被拒的灰着，写的就是服务端拒绝那句；页头和「更多操作」同一处判", async () => {
+    const 灰 = async (id: string, 项目: string) => {
+      const r = await 以(id, () => 读项目详情(我(), 项目));
+      if (r.种 !== "有") throw new Error("该看得到");
+      const 项 = 项目菜单项们(r.props).find((x) => x.key === "transfer");
+      return { 能: r.props.p.能转让, 灰: 项?.灰 };
+    };
+    // 服务端 改项目 拒绝用的是同一个 客户在公海项目不能转话，两句拒绝在 ent-owner-carry.test.ts 验
+    for (const id of [内销, 内管, 老板]) {
+      expect(await 灰(id, 项.别)).toEqual({ 能: false, 灰: 客户在公海项目不单领提示 });
+    }
+    await raw.customer.update({ where: { id: 客别 }, data: { poolInvalidAt: 此刻 } });
+    try {
+      expect(await 灰(内销, 项.别)).toEqual({ 能: false, 灰: 无效客户项目不能转提示 });
+    } finally { await raw.customer.update({ where: { id: 客别 }, data: { poolInvalidAt: null } }); }
+    expect(await 灰(内销, 推)).toEqual({ 能: true, 灰: undefined });
+  });
+
+  it("旧通知（客户页地址）转到项目页：giveup=1、crec 都带过去，别的参数、不像样的录音编号不带", async () => {
+    const 起 = `/customers/${客别}?project=${项.别}`;
+    expect(await 走(内销, `${起}&giveup=1&crec=rec_1`)).toEqual({ 跳: [`/projects/${项.别}?giveup=1&crec=rec_1`], 停: "项目页" });
+    expect((await 走(内销, `${起}&crec=rec_1`)).跳).toEqual([`/projects/${项.别}?crec=rec_1`]);
+    expect((await 走(内销, `${起}&giveup=2&crec=a%2Fb&focus=x`)).跳).toEqual([`/projects/${项.别}`]);
   });
 });
 
