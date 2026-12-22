@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Input, Modal, Upload } from "antd";
 import { 出错原话 } from "@/lib/stale-deploy";
@@ -84,10 +84,11 @@ export default function ReconImport({ 批次们 }: { 批次们: 批次行[] }) {
   const [原因, set原因] = useState("");
   const 没完 = 批次们.filter((b) => b.状态 === "没写完" || b.状态 === "没撤完");
 
+  const 占着 = useRef(false); // 连点时状态还没刷新，靠它当场挡住
   const 做 = async (f: () => Promise<void>) => {
-    if (忙) return;
-    set忙(true); set错("");
-    try { await f(); } catch (e) { set错(出错原话(e, "没做完，请稍后再试")); } finally { set忙(false); }
+    if (占着.current) return;
+    占着.current = true; set忙(true); set错("");
+    try { await f(); } catch (e) { set错(出错原话(e, "没做完，请稍后再试")); } finally { 占着.current = false; set忙(false); }
   };
   const 预览 = (文件: File) => 做(async () => { set步({ 在: "预览", 文件, 看: await 传<核对预览>({ 做: "预览", 表: 文件 }) }); });
   const 写 = async (id: string, 跳过: 跳过格 = []) => {

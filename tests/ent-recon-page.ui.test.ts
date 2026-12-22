@@ -1,0 +1,131 @@
+/**
+ * 开票页「导入核对表」界面（T-0611）：没点确认不写；连点只提交一次；断了留「接着写」；撤回要原因；390 宽不横滚、不摆上传。数据都是编的。
+ */
+import { beforeAll, afterAll, expect, it } from "vitest";
+import { build, type Plugin } from "esbuild";
+import fs from "node:fs";
+import path from "node:path";
+import { chromium, type Browser, type Page } from "playwright";
+import { 读全局样式 } from "./css-read";
+
+let browser: Browser; let bundle: string;
+const plugin: Plugin = { name: "recon-ui", setup(b) {
+  const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "stub", pluginData: code }));
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1}});");
+  stub(/^\.\/recon-actions$/, `
+    const 段=(名)=>async(...a)=>{window.__调.push([名,...a]);await new Promise(r=>setTimeout(r,20));return window.__果[名].shift()};
+    export const 写核对表一段=段('写'), 撤核对表一段=段('撤');`);
+  b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
+} };
+beforeAll(async () => {
+  const r = await build({ stdin: { contents: `
+    import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
+    import ReconImport from '@/app/(app)/invoicing/ReconImport';
+    createRoot(document.getElementById('root')).render(<App><ReconImport 批次们={window.__批||[]}/></App>);
+  `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" });
+  bundle = r.outputFiles[0].text; browser = await chromium.launch();
+}, 120_000);
+afterAll(async () => { await browser?.close(); });
+
+const 位 = { 页: "主表", 行号: 2, 客户: "编造客户有限公司".repeat(6), 订单: "编造订单甲" };
+const 预览 = { ok: true, 摘要: "abc", 带确认: false, 提示: [], 会固定: [{ 编号: "o1", 客户: "编造", 订单: "甲" }], 提成已固定: [], 外币缺汇率: [], 备注们: [],
+  整行不写: [{ ...位, 行号: 9, 因: "白底的格被改过" }],
+  计数: { 要写: 1, 已是: 2, 以系统为准: 1, 不写: 0, 暂缓: 1, 单: 1 },
+  格们: [
+    { ...位, 键: "键一", 字段: "结算金额", 原: "900.5", 现: "900.5", 新: "905", 结果: "要写", 因: null },
+    { ...位, 键: "键二", 字段: "居间费", 原: "10", 现: "12", 新: "15", 结果: "以系统为准", 因: "导出后系统里改过" },
+    { ...位, 键: "键三", 字段: "结算确认状态", 原: "待确认", 现: "待确认", 新: "已确认", 结果: "暂缓", 因: "确认结算这次先不写" },
+  ] };
+const 批 = { id: "b1", 谁: "测试财务", 时刻: "某天 09:00", 状态: "没写完", 走到: 1, 总步: 4, 写成步: 1, 没写步: 0, 在动: false, 不能撤: null };
+const 写果 = (完了: boolean) => ({ ok: true, 批次Id: "b1", 完了, 写成步: 完了 ? 4 : 1, 总步: 4, 没写: [], 固定了: 0, 预演会固定: 0 });
+async function 打开(宽: number, { 批次 = [] as unknown[], 果 = {} as Record<string, unknown[]>, 确认错 = "" } = {}) {
+  const page = await browser.newPage({ viewport: { width: 宽, height: 800 } }); page.setDefaultTimeout(5000);
+  const 提交: string[] = [], errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.route("http://inv.test/**", (r) => {
+    if (!r.request().url().includes("/api/")) return r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" });
+    const 体 = r.request().postDataBuffer()!.toString("utf8"), 确认 = 体.includes("看过固定");
+    提交.push(确认 ? 体 : "预览");
+    if (确认 && 确认错) return r.fulfill({ status: 400, json: { error: 确认错 } });
+    return r.fulfill({ json: 确认 ? { ok: true, 批次Id: "b1", 跳过: [] } : 预览 });
+  });
+  await page.goto("http://inv.test/");
+  await page.evaluate(([批次, 果]) => Object.assign(window, { __批: 批次, __果: 果, __调: [] }), [批次, 果] as const);
+  await page.addStyleTag({ content: `${读全局样式().match(/:root\s*\{[^}]*\}/g)?.join("\n") ?? ""}\n${fs.readFileSync("src/app/(app)/invoicing/invoicing-page.css", "utf8")}` });
+  await page.addScriptTag({ content: bundle });
+  return { page, 提交, errors, 调: () => page.evaluate(() => (window as unknown as { __调: unknown[][] }).__调) };
+}
+const 选表 = async (page: Page) => {
+  await page.getByRole("button", { name: "导入核对表" }).click();
+  await page.locator("input[type=file]").setInputFiles({ name: "编造.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  await page.getByText("这次会改").waitFor();
+};
+
+it("先看到从多少改成多少，没点确认不写；连点确认只提交一次，分段写到完", async () => {
+  const { page, 提交, errors, 调 } = await 打开(1280, { 果: { 写: [写果(false), 写果(true)] } });
+  await 选表(page);
+  const 框 = page.locator(".ant-modal-body");
+  for (const 字 of ["900.5", "905", "以系统为准，不改 1 格", "系统现在 12", "这次先不写 1 格", "整行没收 1 行"]) expect(await 框.innerText()).toContain(字);
+  expect(await 框.innerText()).not.toContain("会当场固定提成"); // 没开放确认，不说会固定
+  expect([提交, await 调()]).toEqual([["预览"], []]);
+  await page.getByRole("button", { name: "确认写入 1 格" }).evaluate((b: HTMLElement) => { b.click(); b.click(); b.click(); });
+  await page.getByText("写完了").waitFor();
+  expect(提交).toHaveLength(2);
+  expect(提交[1]).toContain('["键一"]');
+  expect(await 调()).toEqual([["写", "b1"], ["写", "b1"]]);
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it("确认被拒：说原因、留在预览，不往下写", async () => {
+  const { page, 调 } = await 打开(1280, { 确认错: "测试财务正在写入一批核对表" });
+  await 选表(page);
+  await page.getByRole("button", { name: "确认写入 1 格" }).click();
+  await page.getByText("正在写入一批核对表").waitFor();
+  expect(await 调()).toEqual([]);
+  expect(await page.getByText("这次会改").isVisible()).toBe(true);
+  await page.close();
+});
+
+it("写到一半停下：说明能接着写，不自己重试", async () => {
+  const { page, 调 } = await 打开(1280, { 批次: [批], 果: { 写: [写果(false), { ok: false, error: "中途停下了" }] } });
+  await page.getByRole("button", { name: "核对表没做完" }).click();
+  await page.getByRole("button", { name: "接着写" }).click();
+  await page.getByText("还没写完，已写的都记着").waitFor();
+  await page.getByText("中途停下了").waitFor();
+  expect(await 调()).toHaveLength(2);
+  await page.close();
+});
+
+it("撤回要写原因才能点；有确认的批次灰着并说原因", async () => {
+  const { page, 调 } = await 打开(1280, { 批次: [{ ...批, 状态: "写完了" }, { ...批, id: "b2", 状态: "写完了", 不能撤: "只有系统管理员能撤回" }], 果: { 撤: [{ ok: true, 批次Id: "b1", 完了: true, 撤了步: 4, 留下: [] }] } });
+  await page.getByRole("button", { name: "导入核对表" }).click();
+  expect(await page.locator("[data-batch=b2] button").isDisabled()).toBe(true);
+  await page.locator("[data-batch=b1]").getByRole("button", { name: /^撤\s*回$/ }).click();
+  const 键 = page.getByRole("button", { name: "确认撤回这一批" });
+  expect(await 键.isDisabled()).toBe(true);
+  await page.getByLabel("撤回原因").fill("导错了");
+  await 键.click();
+  await page.getByText("撤完了").waitFor();
+  expect(await 调()).toEqual([["撤", "b1", "导错了"]]);
+  await page.close();
+});
+
+it("390 宽：没有没做完的批次不出入口；有就能进、不横滚、不摆上传", async () => {
+  const 甲 = await 打开(390);
+  await 甲.page.locator("button").first().waitFor({ state: "attached" });
+  expect(await 甲.page.getByRole("button", { name: "导入核对表" }).isVisible()).toBe(false);
+  await 甲.page.close();
+  const { page } = await 打开(390, { 批次: [批] });
+  await page.getByRole("button", { name: "核对表没做完" }).click();
+  await page.getByRole("button", { name: "接着写" }).waitFor();
+  expect(await page.getByRole("button", { name: "选择核对表" }).isVisible()).toBe(false);
+  expect(await page.evaluate(() => { const b = document.querySelector(".ant-modal-body")!; return [document.documentElement.scrollWidth <= innerWidth, b.scrollWidth <= b.clientWidth]; })).toEqual([true, true]);
+  // 开着预览时窗口变窄，也不横滚
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.locator("input[type=file]").setInputFiles({ name: "编造.xlsx", mimeType: "application/octet-stream", buffer: Buffer.from("x") });
+  await page.getByText("这次会改").waitFor();
+  await page.setViewportSize({ width: 390, height: 800 });
+  expect(await page.evaluate(() => { const b = document.querySelector(".ant-modal-body")!; return [document.documentElement.scrollWidth <= innerWidth, b.scrollWidth <= b.clientWidth]; })).toEqual([true, true]);
+  await page.close();
+});
