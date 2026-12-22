@@ -869,8 +869,8 @@ async function 拼项目行(
     const 叫法 = v ? 验证结果叫法({ 判定: v.verdict, 待: 实际待(v.pending, 交给), 终验: v.salesAck }) : null;
     return {
       只看进度: 仅创行.has(p.id) ? false : 只看进度(市场.圈, me.id, { ownerId: p.ownerId, 已加入 }, 我复核.has(p.id)),
-      验证结果: 叫法 ? 验证摘要(叫法, v?.invalidReason ?? null) : p.phase === "线索" && !p.result ? "暂未验证" : null,
-      验证全文: 痕们.get(p.id) ?? null,
+      验证结果: 叫法 ? 公海文字打码(验证摘要(叫法, v?.invalidReason ?? null), !!p.customer.pool) : p.phase === "线索" && !p.result ? "暂未验证" : null,
+      验证全文: 公海文字打码(痕们.get(p.id) ?? null, !!p.customer.pool),
     };
   };
   // 公海里同事客户的项目：不露客户名（按客户名搜、按号码筛、按客户来源算渠道的「客户要露」已在 where 里，列表条件）
@@ -881,7 +881,7 @@ async function 拼项目行(
     id: p.id, name: 公海名打码(p.name, !!p.customer.pool), customerId: p.customerId, customerName: 露(p) ? 公海名打码(客户显名({ id: p.customerId, ...p.customer }), !!p.customer.pool) : null, ...(企 && !可见.has(p.customerId) && !仅项目.has(p.id) ? { 进不了客户详情: true } : {}),
     ownerId: p.ownerId, ownerName: 名字.get(负责人of(p)) ?? (负责人of(p) ? "已不在的成员" : "没人"),
     // 库里存着旧节点名 / 旧结局的按这套的新名给界面（企业版 10-31 改名）
-    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: p.exceptionReason,
+    ...本套位置({ phase: p.phase, node: p.node, result: p.result }, 字典of(企)), ...(后售们.has(p.id) ? { 后售: true as const } : {}), ...(待认领们.has(p.id) ? { 待认领: true as const } : {}), ...(历史待补们.has(p.id) ? { 历史待补: true as const } : {}), exceptionCategory: p.exceptionCategory?.name ?? null, exceptionReason: 公海文字打码(p.exceptionReason, !!p.customer.pool),
     pooled: !!p.pooledAt,
     ...(企 && p.customer.pool ? { 客户在公海: true } : {}),
     ...(企 && p.awaitAssignAt && !p.pooledAt ? { 待分配: true } : {}),

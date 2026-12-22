@@ -137,6 +137,23 @@ describe("「有效沟通」明细", () => {
     expect(await 文们(原)).toEqual([收起话]);
   });
 
+  it("上级代放（留痕操作人是上级）：原负责人收起，代放的上级照旧看得到", async () => {
+    const c = await 造客户(原);
+    await 记(原, c, null, "正文");
+    await 客户放回(c, 原, 前(天), { userId: 上级 });
+    expect(await 文们(原)).toEqual([收起话]);
+    expect(await 文们(上级)).toEqual(["题正文：正文"]);
+  });
+
+  it("只有项目被别人领走、客户还是他的：这个项目上他自己写的收起，接手人写的和客户上的照给", async () => {
+    const c = await 造客户(原), p = await 造项目(c, 原);
+    await 记(原, c, p, "项目上"); await 记(原, c, null, "客户上"); await 记(接, c, p, "接手写");
+    await 项目放回(p, 原, 前(天));
+    await prisma.project.update({ where: { id: p }, data: { ownerId: 接, pooledAt: null, poolPrevOwnerId: null } });
+    expect(await 文们(原)).toEqual([收起话, "题客户上：客户上"].sort());
+    expect(await 文们(原, 接)).toEqual(["题接手写：接手写"]);
+  });
+
   it("只放回一个项目、客户没进公海：只收这个项目的行，不管谁写的；同客户没挂项目的照给", async () => {
     const c = await 造客户(原), p = await 造项目(c, 原);
     await 记(原, c, p, "项目上"); await 记(原, c, null, "客户上"); await 记(接, c, p, "同事写");
