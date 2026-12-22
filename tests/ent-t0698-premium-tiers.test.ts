@@ -459,6 +459,9 @@ describe("五、隐藏结算底价开着", () => {
     await 以(管, () => 改按人提成比例({ [甲.id]: { 溢价分档: 两档, 看到的: 看到的溢价of(null) } }));
     const 志 = await prisma.auditLog.findMany({ where: { entity: "Setting" } });
     const [r] = await 遮日志底价(销管, await 权限组织(), 志);
-    expect(`${r.summary}${r.detail}`).not.toMatch(/30|40|100,?000/);
+    // 账号编号是随机串，碰巧带 30 / 40 会误红，比之前先去掉
+    const 文 = `${r.summary}${r.detail}`.replaceAll(甲.id, "甲");
+    expect(文).toContain("已隐藏");
+    expect(文).not.toMatch(/30|40|100,?000/);
   });
 });
