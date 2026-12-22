@@ -23,6 +23,8 @@ import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 客户列表取页, 找相邻, 查询串of } from "@/app/(app)/customers/[id]/adjacent";
 import { 写额外筛选 } from "@/lib/extra-filters";
+import { 收客户页面筛选 } from "@/lib/ai-page-filters";
+import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
 
 type 种 = { 名: string; 邮箱?: string; 方式: string; 电话?: string };
@@ -55,7 +57,7 @@ beforeEach(async () => {
     return id;
   };
   总 = await 建人("g1", "ADMIN", "director");
-  销售管理 = await 建人("sm", "ADMIN", "salesManager");
+  销售管理 = await 建人("sm", "ADMIN", "sales_mgr");
   藏号的 = await 建人("cs", "SALES", "coach");
   await setSetting(规则.字段权限.key, true);
   await setSetting(字段权限key, { 电话: { coach: "藏" } });
@@ -110,6 +112,14 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
     expect(b.客户).not.toBeNull();
     const 名 = (await prisma.customer.findMany({ where: b.客户!, select: { name: true } })).map((x) => x.name).sort();
     expect(名).toEqual(要);
+  });
+  it("首页 AI 读页面筛选：收下的条件带着 xf，查出来的客户 = 列表筛出来的（E-1095 第 3 条）", async () => {
+    const 收 = 收客户页面筛选({ xf, sortCurrency: "CNY" });
+    expect(收).toEqual({ xf });
+    const { TOOL_MAP } = await import("@/lib/agent/tools");
+    const r = await 作为(总, () => TOOL_MAP.get("search_customers")!.run({}, { userId: 总, userName: "g1", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [], 页面筛选: 收! } as never));
+    const 文 = JSON.stringify(r.data);
+    expect(种们.filter((x) => 文.includes(x.名)).map((x) => x.名).sort()).toEqual(要);
   });
   it("销售管理（另一个角色）走同一份条件", async () => {
     expect(await 列表名(销售管理, { xf })).toEqual(await 列表名(销售管理, { xf }));

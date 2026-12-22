@@ -11,7 +11,7 @@ export type 客户页看板地址 = 客户条件 & { phase?: string; node?: stri
  * 「全部回收状态」只在列表视图有（构想页 C2 画在列表上），看板不按它筛；客户的排序在看板里不起作用。除了页签什么都没筛 = 不收窄（客户 = null）
  */
 export async function 客户页看板条件(sp: 客户页看板地址): Promise<{ 项目: { phase?: string; node?: string; page?: string; pageSize?: string; sort?: string }; 客户: Prisma.CustomerWhereInput | null; 仅项目客户: Prisma.CustomerWhereInput | null }> {
-  const { phase, node, page, pageSize, sort, sortCurrency: _币, triState: _三态, ...客户的 } = sp;
+  const { phase, node, page, pageSize, sort, triState: _三态, ...客户的 } = sp;
   // 关键词的编号名单按我看得到的客户收窄（11-26：宽词时名单上万个，看板每句项目查询都要绑一遍；看不到的客户 列表条件 本来就不出）
   const w = await 客户筛选条件(客户的, undefined, true);
   // 只负责项目的人（project-only-customers.ts）：筛了客户时，他看不到的那几位客户只按白名单条件参与（防拿号码、级别反推），

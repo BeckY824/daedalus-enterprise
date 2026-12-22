@@ -1,5 +1,5 @@
 /**
- * 客户列表「更多筛选」里按字段类型筛的那一批（E-1095 第 3 条，1214A-filt）：列表里能显示的字段，缺的按类型补。
+ * 客户列表「更多筛选」里按字段类型筛的那一批（E-1095 第 3 条，1214A-filt）：列表里能显示的字段，缺的按类型补；签约金额按区间（T-0171）。
  * 一律按「列上显示的口径」筛（1216A-82）：有 / 无 = 列上显示的是不是「—」；占位横线算没填。
  * 条目名单由调用方按「这个人看得到什么」决定：电话字段权限是「藏」的人，名单里就没有「联系电话」，
  * 地址栏手写 xf=hasphone:1 也认不出（不报错、不提示）。团队版一项都没有（界面和手写都不变）。
@@ -50,7 +50,17 @@ const 业务线选项 = ["内贸", "外贸", "通用"].map((x) => ({ value: x, l
 const 多选 = (字段: "assignWay" | "bizLine") => (v: 额外值): Prisma.CustomerWhereInput | null =>
   v.类型 === "multi" && v.值.length ? { OR: v.值.map((x) => ({ [字段]: x })) } : null; // 最多 60 个选项（lib/extra-filters 最多选），不会过 999
 
-export type 谁看 = { 企业版: boolean; 看得到电话: boolean; 分配方式名们?: readonly string[]; 取编号条件?: 取编号条件 };
+/** 签约金额区间：币种由调用方定（当前排序币种），没传 取金额条件（只画界面的那头）= 当没筛 */
+export type 取金额条件 = (小?: number, 大?: number) => Promise<Prisma.CustomerWhereInput>;
+const 金额区间 = (取?: 取金额条件) => ({
+  条件: (): Prisma.CustomerWhereInput | null => null,
+  异步条件: async (v: 额外值): Promise<Prisma.CustomerWhereInput | null> => (v.类型 === "num" && 取 ? 取(v.小, v.大) : null),
+});
+/** xf 里写没写签约金额这一项（要不要读金额权限和币种、要不要把币种一起带给别的出口） */
+export const 写了金额 = (xf: unknown): boolean => typeof xf === "string" && /(^|;)amount:/.test(xf);
+
+/** 看得到金额 = 金额能排（enterprise/amount-sort-gate.ts）：按行遮金额的人也不给，拿区间能试出大小 */
+export type 谁看 = { 企业版: boolean; 看得到电话: boolean; 看得到金额?: boolean; 取金额条件?: 取金额条件; 分配方式名们?: readonly string[]; 取编号条件?: 取编号条件 };
 
 export function 客户额外条目们(谁: 谁看): 客户额外条目[] {
   // 团队版界面不变：一项都不多（手写也不认）
@@ -65,6 +75,7 @@ export function 客户额外条目们(谁: 谁看): 客户额外条目[] {
     { 键: "haswebsite", 名: "官网", 类型: "has", 条件: 有无档案("website") },
     { 键: "hasaddress", 名: "地址", 类型: "has", ...查库有无("address", 谁.取编号条件) },
     { 键: "hasreferrer", 名: "介绍人", 类型: "has", 条件: 有无本身("referrerCustomerId") },
+    ...(谁.看得到金额 ? [{ 键: "amount", 名: "签约金额", 类型: "num" as const, ...金额区间(谁.取金额条件) }] : []),
     // 电话类只给有 / 无，不许按号码片段试探；字段权限藏了电话的人连这一项都没有
     ...(谁.看得到电话 ? [{ 键: "hasphone", 名: "联系电话", 类型: "has" as const, ...查库有无("phone", 谁.取编号条件) }] : []),
   ];
