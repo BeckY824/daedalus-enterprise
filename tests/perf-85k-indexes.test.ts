@@ -257,7 +257,7 @@ describe("查询计划：Prisma 实际发出的语句", () => {
 
   it("记沟通候选的「最近在跟」（follow-needs-project.ts 最近在跟们）：从挂接表按项目进、沟通按主键取，deletedAt、type、occurredAt 加一元加号，没统计信息也不扫全部沟通", async () => {
     const sql = 最近在跟SQL(3);
-    const p = await 计划(sql, "a", "b", "c", Date.now());
+    const p = await 计划(sql, "a", "b", "c", 0);
     expect(p).toMatch(/SEARCH f USING INDEX sqlite_autoindex_FollowUp_1 \(id=\?\)/);
     expect(p).toMatch(/SEARCH fp USING (COVERING )?INDEX \S+ \(projectId=\?\)/);
     expect(p).not.toMatch(/FollowUp_(deletedAt|type|occurredAt)/);
