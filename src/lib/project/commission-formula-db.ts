@@ -2,56 +2,37 @@
  * 每人提成公式的读写（T-0699）。只在服务端用；算法和校验在 commission-formula.ts，谁能配在 commission-db.ts 能配每人提成比例。
  * 公式存 Setting 提成公式键，口径「公式」存在 按人提成比例键 那一格，两处同一笔写事务
  */
-import type { Prisma } from "@/generated/prisma";
 import { 查完再写 } from "../check-then-write";
 import { invalidateSettingsCache } from "../settings";
 import { 读组织 } from "@/lib/enterprise/org";
-import { 看全部, 比例写 } from "@/lib/team-scope";
+import { 看全部, 比例写, 结算写 } from "@/lib/team-scope";
 import { 按人提成比例键, 提成公式键, 结算口径们, 规整按人提成比例, type 结算口径 } from "./commission";
-import { 能配每人提成比例 } from "./commission-db";
+import { 能配每人提成比例, 固定实际提成 } from "./commission-db";
+import { 补固定名下, type 补固定条 } from "./commission-autofix";
+import { 格of, 读对象, 读某人公式, 读公式费用项们 } from "./commission-formula-calc";
 import { 写回按人设置 } from "./commission-tiers-db";
 import { 公式一样, 公式引用, 公式问题, 看到的版本of, 规整存的公式, 规整公式, type 公式, type 公式费用项, type 存的公式 } from "./commission-formula";
-import { 读费用字段们, 其他费用迁出标记键 } from "./fee-algo";
 import { 每人选口径开着 } from "./settle-pick-switch";
 import { 提成公式动作 } from "./settle-words";
 
 type 谁 = { id: string; role: string; name?: string };
 type 错 = { ok: false; error: string };
-type 设置库 = Pick<Prisma.TransactionClient, "setting">;
 
-/** 存的是一个对象才往上加；没存过 = 空对象；坏 JSON、不是对象 = null（不敢整份盖掉） */
-async function 读对象(db: 设置库, key: string): Promise<Record<string, unknown> | null> {
-  const r = await db.setting.findUnique({ where: { key } });
-  if (!r) return {};
-  try {
-    const v: unknown = JSON.parse(r.value);
-    return v == null ? {} : typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
-  } catch { return null; }
-}
-const 格of = (o: Record<string, unknown> | null, uid: string): unknown => (o && Object.hasOwn(o, uid) ? o[uid] : undefined);
-
-/** 某人存着的公式（事务里用 tx 读）：没配 = null，认不出 = 「坏」。口径是不是「公式」另看 事务里负责人的口径 */
-export async function 读某人公式(db: 设置库, userId: string): Promise<存的公式 | "坏" | null> {
-  const o = await 读对象(db, 提成公式键);
-  return o ? 规整存的公式(格of(o, userId)) : "坏";
-}
-
-/** 公式能挑的费用项：全部自定义费用字段（停用的也在，好说出名字）；由标准字段「其他费用」迁出来的那个标不可选（E-1146-4） */
-export async function 读公式费用项们(db: Pick<Prisma.TransactionClient, "setting" | "entCustomFeeField">): Promise<公式费用项[]> {
-  const 迁 = 格of(await 读对象(db, 其他费用迁出标记键), "字段Id");
-  return (await 读费用字段们(db)).map((f) => ({ id: f.id, name: f.name, enabled: f.enabled, ...(f.id === 迁 ? { 不可选: true as const } : {}) }));
-}
+export { 读某人公式, 读公式费用项们 };
 
 /** 保存一批人的公式。看到的 = 打开页面时库里的版本（看到的版本of）和口径 */
 export type 公式提交 = Record<string, { 公式: 公式; 看到的: { 版本: number | null; 口径: 结算口径 } }>;
 export type 公式改动 = { userId: string; 前: { 口径: 结算口径; 公式: 存的公式 | "坏" | null }; 后: { 口径: "公式"; 公式: 存的公式 } };
 
+/** 公式齐、能用：没就绪 → 就绪 那一次保存才补固定 */
+export const 就绪 = (f: 存的公式 | "坏" | null, 费用们: readonly 公式费用项[]): boolean => !!f && f !== "坏" && 公式问题({ 行: f.行, 下限: f.下限, 上限: f.上限 }, 费用们) === null;
+
 /**
  * 保存公式并把口径换成「公式」。有一个人的版本或口径和库里对不上、有一条公式不对，整批拒绝、一字不写。
  * 公式内容没变不升版本；什么都没变不写、不留痕。操作记录同一事务，一人一条，存前后完整公式。
- * 已固定的提成不动；配好后给没固定的补固定不在这里（T-0699 U2）
+ * 已固定的提成不动。同一事务里给他名下待固定的订单补固定：只在「没就绪 → 就绪」那一次（原来不是公式口径，或公式缺了、坏了、引用停用的费用项）；就绪之后再改公式不补，和改结算金额比例一致
  */
-export async function 存提成公式(me: 谁, input: unknown, 现在: Date = new Date()): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[] }> {
+export async function 存提成公式(me: 谁, input: unknown, 现在: Date = new Date()): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[]; 补固定: 补固定条[] }> {
   const org = await 读组织();
   if (!能配每人提成比例(me, org)) return { ok: false, error: "没有权限改提成公式" };
   // 不是企业版时这一项恒关（新功能开着 先判版本），一律在这里拒
@@ -59,8 +40,8 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
   if (!input || typeof input !== "object" || Array.isArray(input)) return { ok: false, error: "公式的格式不对，刷新再试" };
   const 交 = Object.entries(input as Record<string, Partial<公式提交[string]> | null>);
   if (交.some(([uid]) => !org.成员.has(uid))) return { ok: false, error: "有人已经不在组织里了（离职或停用），刷新看看" };
-  // 财务的业务角色是只读管理员：写这两个设置键要 比例写
-  const r = await 比例写(() => 看全部(() => 查完再写(async (tx): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[] }> => {
+  // 财务的业务角色是只读管理员：写这两个设置键要 比例写，补固定写 EntCommission 要 结算写
+  const r = await 比例写(() => 结算写(() => 看全部(() => 查完再写(async (tx): Promise<错 | { ok: true; 变了: boolean; 改了: 公式改动[]; 补固定: 补固定条[] }> => {
     const [公式们, 比例们, 费用们] = [await 读对象(tx, 提成公式键), await 读对象(tx, 按人提成比例键), await 读公式费用项们(tx)];
     if (!公式们 || !比例们) return { ok: false, error: "库里的提成设置认不出来，没存；请联系系统管理员" };
     const 按人 = 规整按人提成比例(比例们);
@@ -77,7 +58,7 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
       if (同 && 前.口径 === "公式") continue;
       改了.push({ userId, 前, 后: { 口径: "公式", 公式: { 版本: 同 ? 库版本! : (库版本 ?? 0) + 1, ...新 } } });
     }
-    if (!改了.length) return { ok: true, 变了: false, 改了 };
+    if (!改了.length) return { ok: true, 变了: false, 改了, 补固定: [] };
     const 存 = async (key: string, v: unknown) => { const value = JSON.stringify(v); await tx.setting.upsert({ where: { key }, update: { value }, create: { key, value } }); };
     await 存(提成公式键, { ...公式们, ...Object.fromEntries(改了.map((x) => [x.userId, x.后.公式])) });
     await 存(按人提成比例键, 写回按人设置(比例们, 改了.map((x) => ({ userId: x.userId, 后: { ...按人[x.userId], 口径: "公式" as const } }))));
@@ -93,8 +74,15 @@ export async function 存提成公式(me: 谁, input: unknown, 现在: Date = ne
         },
       });
     }
-    return { ok: true, 变了: true, 改了 };
-  })));
+    const 补固定: 补固定条[] = [];
+    for (const x of 改了) {
+      if (x.前.口径 === "公式" && 就绪(x.前.公式, 费用们)) continue;
+      补固定.push(...await 补固定名下(tx, me, x.userId, (t, id) => 固定实际提成(t, id, 现在), (名, 钱) => ({
+        summary: `配好提成公式，项目「${名}」没固定的提成已按它固定：${钱}`, detail: { 公式版本: x.后.公式.版本 },
+      })));
+    }
+    return { ok: true, 变了: true, 改了, 补固定 };
+  }))));
   if (r.ok && r.变了) invalidateSettingsCache();
   return r;
 }
