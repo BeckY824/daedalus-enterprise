@@ -101,8 +101,8 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
   return 出;
 }
 
-/** 管理员交上来的按人设置：每人两项，null = 跟业务线；不是 null 的要是 0–100、最多两位小数 */
-export type 按人提成提交 = Record<string, { 底价比例: number | null; 溢价比例: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
+/** 交上来的按人设置：只带改过的那几项（没带 = 不动库里的），null = 清空、跟业务线；不是 null 的要是 0–100、最多两位小数 */
+export type 按人提成提交 = Record<string, { 底价比例?: number | null; 溢价比例?: number | null; 口径?: 结算口径 | null; 结算金额比例?: number | null }>;
 
 export function 按人提成比例问题(v: unknown, 叫: (userId: string) => string = () => "有一个人"): string | null {
   if (!v || typeof v !== "object" || Array.isArray(v)) return "按人设置的格式不对，刷新再试";
@@ -297,7 +297,7 @@ export type 提成卡 = {
  * 已更正的行（按算式）不在这里说，调用方先判
  */
 export function 固定行说明(t: Pick<提成卡, "口径" | "实际" | "结算金额实际">): string | null {
-  if (t.结算金额实际) return t.结算金额实际.结算金额比例 != null ? `赢单时按结算金额 × ${t.结算金额实际.结算金额比例}% 固定` : "赢单时按底价固定（换口径前），已固定的不变；隐藏底价后只给合计";
-  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定${t.口径 === "结算金额" ? "（换口径前），已固定的不变" : ""}`;
+  if (t.结算金额实际) return t.结算金额实际.结算金额比例 != null ? `赢单时按结算金额 × ${t.结算金额实际.结算金额比例}% 固定` : "赢单时按底价固定，这是换口径前固定的，已固定的不变；隐藏底价后只给合计";
+  if (t.实际) return `赢单时按 底价 ${t.实际.比例.底价比例}% / 溢价 ${t.实际.比例.溢价比例}% 固定${t.口径 === "结算金额" ? "，这是换口径前固定的，已固定的不变" : ""}`;
   return null;
 }

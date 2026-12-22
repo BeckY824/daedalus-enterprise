@@ -4123,3 +4123,36 @@ describe("结算块（财务管理）", () => {
     }
   }, 120_000);
 });
+
+it("T-0466 商机丢单：字典有「丢单原因」就能点选（390 / 1280 框不出屏），只点选也能确定，写进原来的备注；没配选项照旧只写文字", async () => {
+  for (const w of [390, 1280]) {
+    const { page, errors } = await open(true, w);
+    try {
+      const 开 = async (丢单: string[]) => {
+        await 盖(page, { phase: "商机", node: "方案敲定", 原因选项: { 回收: [], 无效: [], 丢单 } });
+        await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
+        await page.getByRole("button", { name: "终止进程" }).click();
+        await page.getByRole("menuitem", { name: /终止进程/ }).click();
+        await page.getByRole("dialog").filter({ hasText: "终止进程？" }).getByRole("button", { name: /^继\s*续$/ }).click();
+        const 框 = page.getByRole("dialog").filter({ hasText: /终止进程：/ });
+        await 框.waitFor();
+        return 框;
+      };
+      const 空 = await 开([]);
+      expect(await 空.locator(".ant-select").count()).toBe(0);
+      await 空.getByRole("button", { name: /^取\s*消$/ }).click();
+      await 空.waitFor({ state: "hidden" });
+      const 框 = await 开(["价格超预算", "选了别家"]);
+      const 定 = 框.getByRole("button", { name: /^确\s*定$/ });
+      expect(await 定.isDisabled()).toBe(true);
+      await 框.getByRole("combobox", { name: "丢单原因" }).click();
+      await page.locator(".ant-select-item-option").filter({ hasText: "选了别家" }).click();
+      expect(await page.evaluate(() => [...document.querySelectorAll(".ant-modal-content, .ant-modal-container, .pd-lost-reason")].every((e) => e.getBoundingClientRect().right <= window.innerWidth + 0.5))).toBe(true);
+      await 定.click();
+      await 框.waitFor({ state: "hidden" });
+      const 终止 = JSON.parse(await 窗变量(page, "__终止")) as [string, { 备注?: string }][];
+      expect(终止.at(-1)?.[1].备注).toBe("丢单原因：选了别家");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});

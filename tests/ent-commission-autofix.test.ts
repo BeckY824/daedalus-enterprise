@@ -146,6 +146,20 @@ describe("配比例 → 补固定（入口：设置页 → 改按人提成比例
     expect((await 行(项目))?.fixedAt ?? null).toBeNull();
   });
 
+  it("T-0745 只交一项：待配的人只改底价不补固定；口径早选好、只交结算金额比例照样补；补完再有旧页面只改底价，比例和固定都不动", async () => {
+    const 项目 = await 建订单(乙);
+    await 设按人({ [乙]: { 口径: "结算金额" } });
+    await 改按人提成比例({ [乙]: { 底价比例: 3 } });
+    expect((await 行(项目))?.fixedAt ?? null, "只改底价不该触发").toBeNull();
+    await 改按人提成比例({ [乙]: { 结算金额比例: 5 } });
+    expect((await 行(项目))?.fixedTotal, "200000 × 5%").toBe(10000);
+    const 后来 = await 建订单(乙);
+    await 改按人提成比例({ [乙]: { 底价比例: 4 } });
+    expect((await 读按人())[乙]).toEqual({ 底价比例: 4, 口径: "结算金额", 结算金额比例: 5 });
+    expect((await 行(后来))?.fixedAt ?? null, "比例早就配好、只改底价：不误触发").toBeNull();
+    expect(await 补日志()).toHaveLength(1);
+  });
+
   it("开关：每人选结算口径没开（c2 现在就是没开）：配了比例也不固定、日志没有补固定", async () => {
     await 开关(false, false);
     const 项目 = await 建订单(乙);

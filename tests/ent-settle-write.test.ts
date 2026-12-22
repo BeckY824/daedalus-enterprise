@@ -3,7 +3,7 @@
  *   一、谁能填 / 确认 / 撤销（销售、销售管理、条线总管理、系统管理员、财务、非名单只读、教练、没设角色 × 开关开 / 关）
  *   二、填的校验（负数 / 0 / 币种必填 / 小数位）、只许订单阶段、状态机、留痕
  *   三、提成：未确认不固定、确认当场固定、没底价补底价当场固定、撤销只退「因这次确认固定」的、上线前已固定不许撤、并发两次确认只成一笔、退出再进
- *   四、订单阶段预计成交金额只读（改项目）、合并拦、补底价提醒对象、两位财务看不到提成（不挂开关）
+ *   四、订单阶段预计成交金额只读（改项目）、合并拦、补底价提醒对象、两位财务能看提成（T-0723，不挂开关）
  * 测试数据都是编的；时间一律用注入的固定时钟（基 + 分钟），不依赖今天的日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -30,7 +30,7 @@ import {
 import { 存项目底价, 读项目提成, 能看提成, 节点变了的提成, 提醒补底价, 补底价键, 分到人补底价提醒, 固定实际提成 } from "@/lib/project/commission-db";
 import { 改项目 } from "@/lib/project/db";
 import { 阶段和钱拦 } from "@/lib/enterprise/project-merge";
-import { 开票列表财务, 能填结算, 能撤销结算确认, 是看不到提成的财务 } from "@/lib/enterprise/permissions";
+import { 开票列表财务, 能填结算, 能撤销结算确认 } from "@/lib/enterprise/permissions";
 import { 订单展示金额含来源 } from "@/lib/project/order-amount";
 import { 项目历史页, 项目结算可见 } from "@/app/(app)/customers/[id]/history-data";
 import { 读项目历史 } from "@/app/(app)/customers/[id]/history-actions";
@@ -100,12 +100,12 @@ const 撤销 = async (u: 人, 原因 = "金额填错了", 分 = 3, 看到的确�
 };
 
 describe("一、谁能填 / 确认 / 撤销", () => {
-  it("权限函数：填 / 确认 = 系统管理员 + 两位财务之一；撤销 = 只有系统管理员；财务看不到提成 = 只有两位财务", async () => {
+  it("权限函数：填 / 确认 = 系统管理员 + 两位财务之一；撤销 = 只有系统管理员", async () => {
     const org = await 权限组织();
-    const 能 = Object.fromEntries([["管", 管], ["销售", 销售], ["销管", 销管], ["条线", 条线], ["财务", 财务], ["只读", 只读], ["教练", 教练], ["无角色", 无角色]].map(([k, u]) => [k as string, [能填结算(u as 人, org), 能撤销结算确认(u as 人, org), 是看不到提成的财务(u as 人, org)]]));
+    const 能 = Object.fromEntries([["管", 管], ["销售", 销售], ["销管", 销管], ["条线", 条线], ["财务", 财务], ["只读", 只读], ["教练", 教练], ["无角色", 无角色]].map(([k, u]) => [k as string, [能填结算(u as 人, org), 能撤销结算确认(u as 人, org)]]));
     expect(能).toEqual({
-      管: [true, true, false], 销售: [false, false, false], 销管: [false, false, false], 条线: [false, false, false],
-      财务: [true, false, true], 只读: [false, false, false], 教练: [false, false, false], 无角色: [false, false, false],
+      管: [true, true], 销售: [false, false], 销管: [false, false], 条线: [false, false],
+      财务: [true, false], 只读: [false, false], 教练: [false, false], 无角色: [false, false],
     });
   });
 
@@ -509,26 +509,26 @@ describe("四、预计成交金额只读、合并、补底价提醒、财务不�
     expect((await prisma.entNotice.findMany({ where: { dedupeKey: 补底价键(项目id) } })).map((x) => x.userId)).toEqual([销售.id]);
   });
 
-  it("两位财务看不到提成（不挂开关）：能看提成 = 假、读项目提成 = null（含待判定那条例外）；系统管理员、负责人、销售管理照旧能看", async () => {
+  it("两位财务能看提成（不挂开关，T-0723 覆盖 E-593 / E-618）：能看提成 = 真、读项目提成有卡（含待判定那条）；系统管理员、负责人照旧能看", async () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-5), fixedDeal: 120000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 12000 } });
     const 全 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
     const 读 = async (u: 人) => 读项目提成(u, 全, [], await 权限组织(), () => "某人", prisma);
     for (const 开着 of [true, false]) {
       await 开(开着);
-      expect(await 读(财务), `开关 ${开着}`).toBeNull();
-      expect(能看提成(财务, 全, new Set(), await 权限组织())).toBe(false);
+      expect(await 读(财务), `开关 ${开着}`).toMatchObject({ 实际: expect.objectContaining({ 合计: 12000 }) });
+      expect(能看提成(财务, 全, new Set(), await 权限组织())).toBe(true);
       expect(await 读(管)).toMatchObject({ 实际: expect.objectContaining({ 合计: 12000 }) });
       expect(await 读(销售)).not.toBeNull();
     }
-    // 待判定的例外也不给财务
+    // 待判定那条也给财务看（不能判）
     await prisma.project.update({ where: { id: 项目id }, data: { commissionOfflinePendingAt: 时(-1) } });
     const 待 = await prisma.project.findUniqueOrThrow({ where: { id: 项目id } });
-    expect(await 读项目提成(财务, 待, [], await 权限组织(), () => "某人", prisma)).toBeNull();
+    expect(await 读项目提成(财务, 待, [], await 权限组织(), () => "某人", prisma)).toMatchObject({ 能判待判定: false });
     // 同一个只读管理员不在两位财务名单里：照旧
     expect(能看提成(只读, 全, new Set(), await 权限组织())).toBe(true);
   });
 
-  it("首页 AI 查提成表按行为验：两位财务查出来一行提成都没有（开关开 / 关都一样），系统管理员、负责人照旧查得到", async () => {
+  it("首页 AI 查提成表按行为验：两位财务查得到提成行（开关开 / 关都一样，T-0723），系统管理员照旧查得到", async () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 80000, fixedAt: 时(-5), fixedDeal: 120000, fixedBase: 80000, fixedRateBase: 2, fixedRatePremium: 30, fixedTotal: 12000 } });
     await prisma.entCommissionSplit.create({ data: { projectId: 项目id, userId: 销售.id, percent: 100, setById: 管.id } });
     const 跑 = (工具: string, args: Record<string, unknown>, me: 人) =>
@@ -542,7 +542,7 @@ describe("四、预计成交金额只读、合并、补底价提醒、财务不�
     for (const 开着 of [true, false]) {
       await 开(开着);
       for (const 表 of ["提成", "提成分配"]) {
-        expect(await 列(表, 财务), `财务 ${表} 开关 ${开着}`).toEqual([]);
+        expect(await 列(表, 财务), `财务 ${表} 开关 ${开着}`).toContain("编造订单一");
         expect(await 列(表, 管), `管 ${表} 开关 ${开着}`).toContain("编造订单一");
       }
     }
@@ -680,7 +680,7 @@ describe("六、审后修（1212A-67C 审后 10 条）", () => {
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: null } });
     expect((await 读卡(销售))!.能填底价).toBe(false);
     expect((await 读卡(管))!.能填底价).toBe(true);
-    expect(await 读卡(财务)).toBeNull(); // 财务没有提成卡，底价走结算卡（读结算底价）
+    expect(await 读卡(财务)).not.toBeNull(); // 财务有提成卡（T-0723）；订单阶段底价仍走结算卡（读结算底价）
     await 开(false);
     expect((await 读卡(销售))!.能填底价).toBe(true);
   });

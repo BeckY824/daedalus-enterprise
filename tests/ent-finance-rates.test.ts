@@ -1,7 +1,7 @@
 /**
  * T-0697 财务配每人提成比例（Even E-1486 第 4 点选 B、E-1487 照办）：
  * 两位财务（开票列表财务，业务角色是只读管理员）能看能改每人全部比例（底价 / 溢价 / 结算金额比例 / 结算口径）；只放比例这一项，
- * 业务线三套、提成金额、分配、更正、提成卡对财务照旧关着。配比例触发补固定（T-0689）时，查询和固定包进 看全部 + 结算写，补到的项目范围和总管理配时相同。
+ * 业务线三套、提成金额、分配、更正对财务照旧关着（提成卡按 E-1513 财务可看）。配比例触发补固定（T-0689）时，查询和固定包进 看全部 + 结算写，补到的项目范围和总管理配时相同。
  * 在途：已固定的不动；两人同时配以后写的比例为准（写事务串行，沿 T-0689）。测试数据都是编的；不写死日历日期。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -91,17 +91,17 @@ describe("一、谁能配每人比例（口径：只放比例，别的照旧）"
     });
   });
 
-  it("反向：财务仍然改不了业务线三套、提成分配，看不到提成卡，更正不了已固定的提成（金额分配更正仍藏）", async () => {
+  it("反向：财务仍然改不了业务线三套、提成分配，更正不了已固定的提成（金额分配更正仍藏）", async () => {
     const org = await 权限组织();
     const p = { ownerId: 财务.id, pooledAt: null };
     expect(能改提成比例(财务, org), "业务线三套仍只有总管理").toBe(false);
     expect(能改提成(财务, p, org), "分配").toBe(false);
     expect(能更正提成(财务, org), "更正").toBe(false);
-    expect(能看提成(财务, { ownerId: 乙.id }, new Set(), org), "提成卡").toBe(false);
+    expect(能看提成(财务, { ownerId: 乙.id }, new Set(), org), "提成卡（E-1513 财务可看）").toBe(true);
     const 订单 = await 建订单(乙, "订单反向", (await prisma.customer.findFirstOrThrow()).id);
     await prisma.entCommission.create({ data: { projectId: 订单, fixedAt: new Date(0), fixedDeal: 200000, fixedTotal: 10000, fixedMode: "结算金额", fixedRateAmount: 5, fixedCurrency: "CNY" } });
     const 行项目 = await prisma.project.findUniqueOrThrow({ where: { id: 订单 } });
-    expect(await 以(财务, () => 读项目提成(财务, 行项目 as never, [], org, (id) => id, prisma)), "提成卡不给财务").toBeNull();
+    expect(await 以(财务, () => 读项目提成(财务, 行项目 as never, [], org, (id) => id, prisma)), "提成卡（E-1513 财务可看）").not.toBeNull();
     expect(await 以(财务, () => 更正动作(订单, 1, "试")), "更正入口").toMatchObject({ ok: false });
     expect(await 以(财务, () => 存提成分配(订单, { [丙.id]: 50 } as never)), "分配入口").toMatchObject({ ok: false });
     expect(await 以(财务, () => 改提成比例({ 内贸: { 底价比例: 1, 溢价比例: 2 } } as never)), "业务线三套入口").toMatchObject({ ok: false });

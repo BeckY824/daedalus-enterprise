@@ -120,6 +120,7 @@ describe("R3 只改挂不新登记：日志 entityId 不为空，被改挂的人
   });
 });
 
+// M-权限-11：接任者可见范围（只读；看不到上级的数据）
 describe("R2 可见只认登记时已停用的直属下属（快照）", () => {
   let 客一: string; let 客二: string; let 客三: string;
   const 建客 = async (name: string, phone: string, creator: string) =>

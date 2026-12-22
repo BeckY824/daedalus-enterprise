@@ -291,7 +291,8 @@ function 修补记号们(kind: 字典种类): string[] {
 }
 /** 修补都做过了：企业字典本体 这时只会读不会写，返回的就是这一类按 sort、createdAt 排的全部行 */
 function 修补都做过(kind: 字典种类, 记: ReadonlyMap<string, string>, 有行: boolean): boolean {
-  if (!有行) return false;
+  // 默认一项都没有的类（运营策略、丢单原因）：没行就是没配，记号在就直接用，别每页现读现补
+  if (!有行 && 字典定义[kind].默认.length) return false;
   const 补新 = 记号数(记.get(补新记号(kind)));
   if (补新 === undefined || !(补新 >= 补到(kind))) return false;
   return 修补记号们(kind).every((k) => 记.has(k));

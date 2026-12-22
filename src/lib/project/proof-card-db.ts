@@ -15,6 +15,7 @@ import { 已开票合计of, 回款已确认, 还欠凭证, 确认后能改发票
 import { 核对话of, type 凭证卡数据, type 发票卡条, type 回款凭证项 } from "./proof-card";
 import type { 合同项目 } from "./contracts-db";
 import { 发票识别开着 } from "./invoice-ocr-switch";
+import { 最近改金额们 } from "./invoice-change";
 
 type 项目 = 合同项目 & { id: string; currency: string; contractCurrency: string | null; invoicedAmount: number | null; settleStatus?: string | null };
 
@@ -41,11 +42,13 @@ export async function 凭证卡数据of(me: 谁 & { id: string }, org: 组织 | 
 
   const 系管 = 是系统管理员(me, org);
   const 能写权 = 能写发票(me, org, p);
+  const 改过 = 口径.发票录金额 && 发票行们.some((i) => !i.voidedAt) ? await 最近改金额们(prisma, p.id, 能写权) : null;
   const 发票们: 发票卡条[] = 发票行们.map((i) => ({
     id: i.id, amount: i.amount, currency: i.currency, invoiceDate: 日(i.invoiceDate), 登记人: 名(i.createdById), 附件数: 个数.get(i.id) ?? 0,
     已作废: i.voidedAt != null, 作废人: 名(i.voidedById), 作废原因: i.voidReason, 作废时刻: i.voidedAt?.toISOString() ?? null, 发票号码: i.invoiceNo, 含订单数: i.orderCount,
     // 整张票金额减去自己这一行 = 别的订单的金额：只给能写的人，其余 null（含几单可以留）
     整张票金额: 能写权 ? i.invoiceTotal : null,
+    ...(改过?.has(i.id) ? { 改金额: 改过.get(i.id) } : {}),
   }));
   const 有效 = 发票行们.filter((i) => !i.voidedAt);
   const 默认币 = p.contractCurrency || p.currency;
