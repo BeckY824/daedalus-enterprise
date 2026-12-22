@@ -184,3 +184,52 @@ describe("T-0823 按结算金额提成的人停用后：保留自己的口径和
     expect(await 行()).toMatchObject({ fixedTotal: 10000, fixedMode: "公式" });
   });
 });
+
+describe("T-0830 客户合并的操作日志：看不到这单提成的人遮成「已隐藏」", () => {
+  const 动 = "merge-request-done";
+  let 丙单 = "";
+  const 合并 = async () => {
+    const 二 = (await prisma.customer.create({ data: { name: "编造客户，提成 已固定 42", phone: "", salesOwnerId: 丙.id } })).id;
+    丙单 = (await prisma.project.create({ data: { name: "编造订单二", customerId: 二, ownerId: 丙.id, creatorId: 丙.id, phase: "订单", node: "生产备货" } })).id;
+    await prisma.entProjectPayment.create({ data: { projectId: 丙单, paidAt: 时(0), currency: "CNY", amount: 640 } });
+    await prisma.entCommission.create({ data: { projectId: 丙单, basePrice: 61234, basePriceCurrency: "CNY", fixedAt: 时(0), fixedTotal: 8765, fixedMode: "结算金额" } });
+    await prisma.entCommission.update({ where: { projectId: pid }, data: { fixedAt: 时(0), fixedTotal: 4321, fixedMode: "结算金额" } });
+    const 发 = await 以(甲, () => 发起合并申请(prisma, 客户id, 二, 甲, { 已核对: true, 现在: 时(1) }));
+    if (!发.ok) throw new Error(发.error);
+    expect(await 以(丙, () => 处理合并申请(prisma, 发.requestId, 丙, "同意", { 现在: 时(2) }))).toMatchObject({ ok: true, 状态: "已合并" });
+  };
+  const 看 = async (u: 人) => 以(u, async () => 遮日志底价(u, await 权限组织(), await prisma.auditLog.findMany({ where: { action: 动 }, orderBy: { id: "asc" } })));
+  const 字 = (们: { summary: string; detail: string | null }[]) => 们.map((r) => `${r.summary}|${r.detail ?? ""}`).join("\n");
+  it("逐单判：各人只看得到自己看得到的那一单，回款和名字照给；财务、总管理、系统管理员一字不差；库里不改", async () => {
+    await 合并();
+    const 库 = await prisma.auditLog.findMany({ where: { action: 动 }, orderBy: { id: "asc" } });
+    expect(库).toHaveLength(2);
+    expect(字(库)).toMatch(/8765/);
+    for (const [u, 见, 不见] of [[甲, "4321", "8765"], [销管, "4321", "8765"], [乙, "4321", "8765"], [丙, "8765", "4321"], [丙管, "8765", "4321"]] as const) {
+      const r = await 看(u), 全 = 字(r);
+      expect(全, u.name).not.toContain(不见);
+      for (const x of r) { expect(x.summary, u.name).toContain(`提成 已固定 ${见}`); expect(x.summary, u.name).toContain("提成 已固定 已隐藏"); expect(x.summary).toContain("回款 1 笔 CNY 640"); expect(x.summary).toContain("「编造客户，提成 已固定 42」"); }
+    }
+    expect(字(await 看(甲)), "别人那单的底价也不从比对用的键里漏出来").not.toContain("61234");
+    for (const u of [财务, 管]) expect(await 看(u), u.name).toEqual(库);
+    expect(await prisma.auditLog.findMany({ where: { action: 动 }, orderBy: { id: "asc" } })).toEqual(库);
+  });
+  it("老日志：明细坏了、没有明细、项目彻底删了的从严遮；「隐藏结算底价」开着也一样", async () => {
+    await 合并();
+    const 记 = await prisma.auditLog.findFirstOrThrow({ where: { action: 动 } });
+    await prisma.auditLog.deleteMany({ where: { action: 动, id: { not: 记.id } } });
+    for (const detail of [null, "{坏", "{}"]) {
+      await prisma.auditLog.update({ where: { id: 记.id }, data: { detail } });
+      const s = 字(await 看(甲));
+      expect(s, String(detail)).not.toMatch(/4321|8765/);
+      expect(s).toContain("CNY 640");
+    }
+    await prisma.auditLog.update({ where: { id: 记.id }, data: { detail: 记.detail } });
+    await prisma.entCommission.deleteMany({ where: { projectId: 丙单 } }); await prisma.entProjectPayment.deleteMany({ where: { projectId: 丙单 } }); await defaultClient.project.delete({ where: { id: 丙单 } });
+    for (const 开 of [undefined, true]) {
+      await 写能力开关("settle-base-off", 开);
+      expect(字(await 看(丙)), String(开)).not.toMatch(/4321|8765/);
+      expect((await 看(甲))[0].summary, "本人那单不误遮").toContain("已固定 4321");
+    }
+  });
+});
