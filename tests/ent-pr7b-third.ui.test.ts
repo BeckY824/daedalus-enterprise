@@ -21,7 +21,7 @@ const 桩: Plugin = { name: "pr7b-third", setup(b) {
   stub(/attachment-upload$/, `export const 归属查询=()=>'projectId=p1';
     export const 传附件=async(挂,f)=>{await new Promise(r=>setTimeout(r,window.__传慢??400));const r=(window.__传回??{})[f.name];if(r)return r;return {ok:true,附件:{id:'n-'+f.name,name:f.name,mime:'application/pdf',size:10,有文件:true}}};`);
   stub(/useTransferConfirm$/, "export const useTransferConfirm=()=>({先问转走的项目:async()=>true});");
-  stub(/commission-actions$/, "export const 存项目底价=async(id,v)=>{(window.__底价??=[]).push([id,v]);return {ok:true}},更正实际提成=存项目底价,存提成分配=async(id,分)=>{window.__分=分;return window.__分回??{ok:true}};");
+  stub(/commission-actions$/, "export const 存项目底价=async(id,v,看,式,币)=>{(window.__底价??=[]).push([id,v]);(window.__底价币??=[]).push(币);return window.__底价回??{ok:true}},更正实际提成=存项目底价,存提成分配=async(id,分)=>{window.__分=分;return window.__分回??{ok:true}};");
   stub(/(^|\/)\.\.\/actions$/, `
     export const patchCustomer=async(id,f,v)=>{(window.__改??=[]).push([f,v]);await new Promise(r=>setTimeout(r,300));return window.__改回??{ok:true}};
     export const 编辑项目=async()=>({ok:true});
@@ -50,6 +50,8 @@ beforeAll(async () => {
       what==='att'?<AttachmentsPanel 归属={{projectId:'p1'}}/>:
       what==='team'?<ProjectTeamCard projectId='p1' 组员们={[{id:'m1',userId:'u2',name:'王小二',roleId:null,inviteStatus:'ACCEPTED'}]} 角色们={[]} 在职={在职} 能改 忙={false} 企业版 组长='组长甲'/>:
       what==='card'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'USD',成交金额:500,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填',每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
+      what==='card-cny'||what==='card-usd'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:what==='card-cny'?'CNY':'USD',成交金额:500,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
+      what==='card-had-cny'||what==='card-had-usd'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:what==='card-had-cny'?'CNY':'USD',成交金额:9000,项目底价:5000,...(what==='card-had-usd'?{提示:'底价是按 CNY 填的，现在成交币种是 USD，请按 USD 重填'}:{}),比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[],分配:{}}}/>:
       what==='card-fixed'?<ProjectCommissionCard projectId='p1' 忙={false} 跑={async(f)=>{const r=await f();return !!r?.ok}} t={{币种:'CNY',成交币种:'USD',成交金额:777,项目底价:1000,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:{成交金额:2000,项目底价:1000,项目溢价:1000,底价提成:10,溢价提成:20,合计:30,比例:{底价比例:1,溢价比例:2},固定于:'x'},每人:[],能改:false,能填底价:false,能更正:false,组员:[],分配:{}}}/>:
       what==='split'?<SplitModal projectId='p1' t={{币种:'CNY',成交金额:0,项目底价:null,比例:{底价比例:1,溢价比例:2},范围:'默认',预估:null,实际:null,每人:[],能改:true,能填底价:true,能更正:false,组员:[{userId:'u2',name:'王小二'},{userId:'u3',name:'李四'+长}],分配:{u2:10}}} onClose={()=>{window.__关=1}}/>:
       <格/>));
@@ -58,7 +60,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-async function 开(what: "att" | "team" | "split" | "card" | "card-fixed" | "field", width = 1280, 删回 = 200) {
+async function 开(what: "att" | "team" | "split" | "card" | "card-cny" | "card-had-cny" | "card-fixed" | "field", width = 1280, 删回 = 200) {
   const page = await browser.newPage({ viewport: { width, height: 860 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://pr7c.test/**", async r => {
@@ -276,6 +278,42 @@ it("提成卡：已固定的提成币种 CNY、现在的成交币种 USD 时，�
     const 文 = await 行.innerText();
     expect(文).toMatch(/现在项目金额\s*US\$\s*777/);
     expect(文).not.toMatch(/现在项目金额\s*¥/);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("提成卡保存带上卡上显示的币种；被拒就刷新页面，卡上币种变了没存的数清掉并说清", async () => {
+  const { page, errors } = await 开("card-cny", 1024);
+  try {
+    const 格 = page.getByRole("spinbutton", { name: "项目底价" });
+    await page.evaluate(() => { (window as unknown as Record<string, unknown>).__底价回 = { ok: false, error: "底价是按 CNY 填的" }; });
+    await 格.fill("5000");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await expect.poll(() => 窗(page, "__底价")).toEqual([["p1", 5000]]);
+    expect(await 窗(page, "__底价币")).toEqual(["CNY"]);
+    await expect.poll(() => 窗(page, "__刷")).toBe(1);
+    // 刷新后卡上是新币种
+    await page.evaluate(() => (window as unknown as { __画: (x: string) => void }).__画("card-usd"));
+    await expect.poll(() => page.getByText("成交币种改成 USD 了，刚填的底价没存，请按 USD 重填").count()).toBe(1);
+    expect(await 格.inputValue()).toBe("");
+    await page.evaluate(() => { (window as unknown as Record<string, unknown>).__底价回 = { ok: true }; });
+    await 格.fill("700");
+    await expect.poll(() => page.getByText("刚填的底价没存").count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("提成卡：改了没存时币种变了，格子退回原值；直接按新币种确认存成功后，「没存」那句收掉", async () => {
+  const { page, errors } = await 开("card-had-cny", 1024);
+  try {
+    const 格 = page.getByRole("spinbutton", { name: "项目底价" });
+    await 格.fill("6000");
+    await page.evaluate(() => (window as unknown as { __画: (x: string) => void }).__画("card-had-usd"));
+    await expect.poll(() => page.getByText("刚填的底价没存").count()).toBe(1);
+    expect((await 格.inputValue()).replace(/,/g, "")).toMatch(/^5000/);
+    await page.getByRole("button", { name: /按 USD 确认/ }).click();
+    await expect.poll(() => 窗(page, "__底价币")).toEqual(["USD"]);
+    await expect.poll(() => page.getByText("刚填的底价没存").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

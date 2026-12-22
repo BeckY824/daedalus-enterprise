@@ -10,6 +10,7 @@
 import { 必填项们, 是占位值, type 必填项 } from "./required";
 import { 生效的合同状态, 已备货的备货状态, 默认已签收, 默认运输中, type 状态下拉行 } from "./proj-fields";
 import { 钱格改动, 文字格改动, type 钱格值 } from "./inline-edit";
+import { 订单展示金额 } from "./order-amount";
 import { 规整地址, type 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 默认币种 } from "@/lib/currency";
 import type { 编辑项目改动, 交付项 } from "./db";
@@ -108,6 +109,8 @@ export const 填法表: Record<必填项, 填法> = {
 /** 窗里要用到的项目现值（ProjectDetail 的 项目详情 是它的超集） */
 export type 补齐项目 = {
   name: string;
+  /** 项目在哪个阶段（底价按哪种币记要看它）；没给 = 按没到订单算 */
+  phase?: string;
   amount: number;
   currency: string;
   contact?: { id: string } | null;
@@ -148,6 +151,8 @@ export type 窗里环境 = {
   只能看字段?: readonly string[];
   /** 还差底价时：这个人能不能填、不能的话找谁（load.ts 底价谁填）；没给 = 填不了 */
   底价?: { 能填: boolean; 话: string };
+  /** 底价现在会按哪种币记；草稿里填的时候不是这个币 = 要人核对过才算填好。没给 = 不比 */
+  底价币?: string;
   /** 渠道们有几个；undefined = 这个人拿不到 */
   渠道数?: number;
   有所在地: boolean;
@@ -212,6 +217,20 @@ export function 现值不算的话(项: 必填项, p: 补齐项目): string | nu
   return 现 && 是占位值(现) ? `现在是「${现}」，不算填了` : null;
 }
 
+/** 现在存底价会按哪种币记：和服务端 存项目底价 同一个取法（订单阶段有合同金额 = 合同币种，其余 = 项目币种）。「财务管理」开着的订单阶段这里本来就填不了底价 */
+export function 底价现在的币(p: Pick<补齐项目, "phase" | "amount" | "currency" | "成交钱">): string {
+  return 订单展示金额({ phase: p.phase ?? "", amount: p.amount, currency: p.currency, contractAmount: p.成交钱?.contractAmount, contractCurrency: p.成交钱?.contractCurrency }, false).币种 || 默认币种;
+}
+
+/** 同一框里也在填、会改掉底价币种的那格钱（底价跟着它选的币种）；没有 = null */
+export function 底价跟着哪格(缺: readonly string[], p: Pick<补齐项目, "phase" | "成交钱">): "金额" | "合同金额" | null {
+  if (p.phase === "订单") {
+    if (缺.includes("合同金额")) return "合同金额";
+    if (p.成交钱?.contractAmount != null) return null;
+  }
+  return 缺.includes("金额") ? "金额" : null;
+}
+
 /** 打开时格子里的值：现值里占位值、0 不带进来 */
 export function 初始草稿(项: 必填项, p: 补齐项目): 草稿值 {
   const 法 = 填法表[项];
@@ -223,7 +242,7 @@ export function 初始草稿(项: 必填项, p: 补齐项目): 草稿值 {
       return { 数: 数 && 数 > 0 ? 数 : null, 币: 币 || p.currency || 默认币种 };
     }
     // 差底价才摆这一格，本来就是空的
-    case "底价": return { 数: null, 币: p.currency || 默认币种 };
+    case "底价": return { 数: null, 币: 底价现在的币(p) };
     case "名称": case "需求描述": case "痛点": case "级别": case "标签": case "物流": case "单号": case "画像单选": return 去占位(现在的字(项, p));
     case "备货": return p.备货物流?.备货状态 ?? null;
     case "日期": return p.expectedDealAt ?? null;
@@ -258,8 +277,14 @@ export function 草稿是空的(项: 必填项, 值: 草稿值 | undefined): boo
   }
 }
 
+/** 底价是按别的币种填的、还没核对：填的时候的币；没有这回事 = null */
+export function 底价填时的币(值: 草稿值 | undefined, 底价币: string | undefined): string | null {
+  const v = 值 as 钱格值 | null | undefined;
+  return 底价币 && typeof v?.数 === "number" && !Number.isNaN(v.数) && v.币 && v.币 !== 底价币 ? v.币 : null;
+}
+
 /** 这样填算不算填了（null = 算）。判定和 required.ts 齐了 同一个口径。环 只用来认「已签收」改过名的（不给 = 只认默认名） */
-export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收" | "生效名" | "已备货名">): string | null {
+export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收" | "生效名" | "已备货名" | "底价币">): string | null {
   const 法 = 填法表[项];
   const 占位话 = (v: string) => `「${v.trim()}」是占位值，不算填了`;
   switch (法.控件) {
@@ -275,7 +300,10 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
     case "底价": {
       const 数 = (值 as 钱格值 | null | undefined)?.数;
       if (typeof 数 === "number" && Number.isNaN(数)) return "金额认不出，请重填";
-      return 数 == null ? "还没填" : 数 < 0 ? "不能是负数" : null;
+      if (数 == null) return "还没填";
+      if (数 < 0) return "不能是负数";
+      const 填时 = 底价填时的币(值, 环?.底价币);
+      return 填时 ? `这个数是按 ${填时} 填的，现在按 ${环!.底价币} 记，请核对` : null;
     }
     case "物流": {
       if (!有字(值)) return "还没填";
@@ -385,12 +413,13 @@ const 没存上 = "没存上，请稍后再试";
 
 /**
  * 一项一项存：一项失败（返回 ok:false 或抛错）记下原因，接着存别的。
- * 物流单号排最前（其余照原顺序）：物流状态选「运输中」时服务端要单号已经在（db.ts 改项目），同一批里先存状态会被拦
+ * 物流单号排最前（其余照原顺序）：物流状态选「运输中」时服务端要单号已经在（db.ts 改项目），同一批里先存状态会被拦。
+ * 底价排最后：它按项目那时的币种记，同一批里的预计成交金额、合同金额要先存上
  */
 export async function 依次保存(项们: readonly 必填项[], 存一项: (k: 必填项) => Promise<存一项结果>): Promise<依次保存结果> {
   const 果: 依次保存结果 = { 已存: [], 失败: {}, 自动推到: [] };
-  const 单号先 = [...项们.filter((k) => k === "物流单号"), ...项们.filter((k) => k !== "物流单号")];
-  for (const k of 单号先) {
+  const 排 = (k: 必填项) => (k === "物流单号" ? 0 : k === "底价" ? 2 : 1);
+  for (const k of [...项们].sort((a, b) => 排(a) - 排(b))) {
     try {
       const r = await 存一项(k);
       if (r.ok) {

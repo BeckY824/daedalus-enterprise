@@ -35,8 +35,8 @@ function 刷新项目(projectId: string, customerId?: string) {
 
 const 钱 = (n: number | null | undefined) => (n == null ? "空" : String(n));
 
-/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」） */
-export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null, 算式?: string | null) {
+/** 项目负责人填、改、清项目底价（只有负责人，用户 10-26 定）；「财务管理」开着的订单阶段由财务补（叫结算底价）。返回 固定了 = 这次写入当场固定了提成（界面按它说话，不乱说「提成已固定」）。按币种 = 填的人看到的币种（补填框、提成卡都传），和要记的不一样就拒 */
+export async function 存项目底价(projectId: string, 底价: number | null, 看到的?: { 结算币种: string | null; 底价: number | null; 底价币种: string | null } | null, 算式?: string | null, 按币种?: string) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
@@ -44,7 +44,7 @@ export async function 存项目底价(projectId: string, 底价: number | null, 
     // 1218A T-0507：数是按算式算的，服务端再算一遍；对不上拒。原式只进操作日志的明细（摘要里已有底价数，不再多露）
     const 核 = 核对算式(算式, 底价, "底价", 1e12);
     if ("话" in 核) return { ok: false as const, error: 核.话 };
-    const r = await 存底价(me, projectId, 底价, new Date(), 看到的 ?? null); // 没传 = 对不上：开着且订单阶段按拒（不传 undefined，undefined 在 db 层是「不查」，只给脚本用）
+    const r = await 存底价(me, projectId, 底价, new Date(), 看到的 ?? null, 按币种); // 没传 = 对不上：开着且订单阶段按拒（不传 undefined，undefined 在 db 层是「不查」，只给脚本用）
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "EntCommission", entityId: projectId,
