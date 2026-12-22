@@ -1,5 +1,6 @@
 /**
  * 公海里的沟通在页面上是打码的样子（公海文字打码），改沟通框拿它当初值：交回来时绝不能把打码样子存进库（客户页、项目详情共用 saveFollowUp 这一处挡）。
+ * 项目备注同理：就地改、转给、编辑弹窗都经 lib/project/db.ts 改项目 挡，导入改备注在 enterprise-import/project-target.ts 挡。
  * 没动过的换回库里原文；动过、打码段还在的整条拒——不猜哪个码对哪个号。不看此刻在不在公海：页面开着时客户被领走，交回来的还是打码样子。
  */
 import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
@@ -9,20 +10,36 @@ import { 看全部 } from "@/lib/team-scope";
 import type { 卡点卡 } from "@/lib/project/blocker-view";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 
-export const 打码不能存话 = "号码是打码后的样子，不能存：客户在公海请先领取再改内容，已经领取的刷新后再改";
+export const 打码不能存话 = "号码是打码后的样子，不能存：把带星号的地方删掉或重写；要留着原号码，客户在公海请先领取再改，已经领取的刷新后再改";
 
 const 齐 = (s: string) => s.replace(/\r\n?/g, "\n").trim();
 
-/** 交回来的一段字 → 该存的字；null = 里头还有打码段，拒存 */
-export async function 公海码换回(交回: string, 原: string | null | undefined, 客户id: string): Promise<string | null> {
+/** 打码函数真会产出的一段：四颗星，前面最多 3 个字符（138、+86、ab）或区号加横线（010-、0571-），后面最多 4 个 */
+const 码段样 = /(?:0\d{2,3}-|\+?[0-9A-Za-z_]{1,3})?\*{4}[0-9A-Za-z]{0,4}/g;
+const 几处 = (s: string, k: string) => s.split(k).length - 1;
+
+/** 打码段被人改动过几位（138***、**1234）：和这段原文打出来的某一段同头或同尾，或者数字夹着星号。「**急**」这类强调不算 */
+function 像残码(交回: string, 原: string, 段们: string[]): boolean {
+  if (/\*{4}/.test(交回) && !/\*{4}/.test(原)) return true;
+  const 有 = (k: string) => 交回.includes(k) && !原.includes(k);
+  if (段们.some((k) => { const [头, 尾] = k.split("****"); return (!!头 && 有(`${头}**`)) || (!!尾 && 有(`**${尾}`)); })) return true;
+  return (交回.match(/\d+\*{2,}\d+/g) ?? []).some((k) => !原.includes(k));
+}
+
+/**
+ * 交回来的一段字 → 该存的字；null = 里头还有打码段，拒存。
+ * 原文自己就写着同样的打码段、又有同一个号的整号时，分不清交回来的是哪一个：一样拒，不丢号。
+ * 在公海：客户 id（现查），或已经在事务里的调用方给的判法（事务占着唯一连接，不能再用全局连接查）
+ */
+export async function 公海码换回(交回: string, 原: string | null | undefined, 在公海: string | (() => Promise<boolean>)): Promise<string | null> {
   if (!原 || !交回.includes("*") || 齐(交回) === 齐(原)) return 交回;
   const 码 = 公海文字打码(原, true);
   if (码 === 原) return 交回;
   if (齐(交回) === 齐(码)) return 原;
-  const 段们 = (码.match(/[0-9A-Za-z+_-]*\*{2,}[0-9A-Za-z_-]*/g) ?? []).filter((k) => !原.includes(k));
+  const 段们 = [...new Set(码.match(码段样) ?? [])].filter((k) => 几处(码, k) > 几处(原, k));
   if (段们.some((k) => 交回.includes(k))) return null;
-  // 打码段被改动过几位、对不上原样：客户还在公海就一样拒；不在公海的可能是人自己写的星号，照存
-  if (/\*{2,}/.test(交回) && !/\*{2,}/.test(原) && (await 在公海的客户们([客户id])).has(客户id)) return null;
+  // 对不上原样的残码：客户还在公海就一样拒；不在公海的可能是人自己写的星号，照存
+  if (像残码(交回, 原, 段们) && (typeof 在公海 === "string" ? (await 在公海的客户们([在公海])).has(在公海) : await 在公海())) return null;
   return 交回;
 }
 

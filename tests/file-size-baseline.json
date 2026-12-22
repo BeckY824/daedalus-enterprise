@@ -65,7 +65,7 @@
   "src/lib/llm.ts": 696,
   "src/lib/project/blocker.ts": 809,
   "src/lib/project/commission-db.ts": 783,
-  "src/lib/project/db.ts": 2513,
+  "src/lib/project/db.ts": 2520,
   "src/lib/project/list.ts": 1314,
   "src/lib/project/org-rules.ts": 622,
   "src/lib/project/proof-db.ts": 661,

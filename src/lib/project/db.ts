@@ -2,6 +2,7 @@
  * 团队版项目模式 1a 的读写（2026-10-23，D-31）。取值规矩在 lib/project/nodes.ts，界面的写在 app/(app)/projects/actions.ts。
  * 这里不管登录、不管开关，只管「谁能改」和「改了留什么痕」，方便单测直接调。
  */
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 带交接痕于 } from "@/lib/enterprise/offboard-trace";
 import { 有已确认回款的项目, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 记重复标记 } from "@/lib/enterprise/meaningless-dup";
@@ -808,6 +809,12 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
     // 只校验、只写这次传了的格子（11-02 就地改）：老项目名称、备注超长或带首尾空白，改别的格子不报错，也不被顺手规整掉
     const 传 = 传了的(patch);
+    // 客户在公海时页面上的备注是打码样子（转给、编辑弹窗会原样带回来）：没动的换回原文，动过还带码的拒，绝不落库
+    if (typeof 传.remark === "string") {
+      const 换 = await 公海码换回(传.remark, p.remark, async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: p.customerId }, select: { customerId: true } }))));
+      if (换 === null) return { ok: false as const, error: 打码不能存话 };
+      传.remark = 换;
+    }
     const 好 = 规整项目({ ...项目现值(p), name: "未传", remark: null, ...传 }, p.ownerId);
     if ("error" in 好) return { ok: false as const, error: 好.error };
     if (好.ownerId !== p.ownerId && !(await 在职(tx, 好.ownerId))) return { ok: false as const, error: "项目负责人不存在或已停用，请选一位在职成员" };

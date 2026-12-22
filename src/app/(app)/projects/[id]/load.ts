@@ -590,7 +590,7 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 留痕数 = 概况 ? 概况.条数 : p.logs.length < 留痕取几条 ? p.logs.length : await prisma.projectNodeLog.count({ where: { projectId: p.id } });
   const 详情: 项目详情 = {
     收藏了: await 项目收藏了吗(me.id, id),
-    id: p.id, name: p.name, remark: p.remark, amount: 钱遮 ? 0 : p.amount, currency: p.currency,
+    id: p.id, name: p.name, remark: 码(p.remark), amount: 钱遮 ? 0 : p.amount, currency: p.currency,
     // 名字整串是号码、客户在公海：页头和提示用打码名，name 仍是原值（编辑、转给会写回）
     客户在公海: !!p.customer.pool,
     // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号），项目资料卡「客户」那格不空白

@@ -121,7 +121,7 @@ export type 售后客户格 = { 客户负责人: string | null; 客户在公海:
 export async function 跟进去处们(me: { id: string; role?: string }, customerId: string, 可见: 可见法 = 看得到的客户, 客?: 售后客户格): Promise<跟进去处[]> {
   const [org, 跳过] = await Promise.all([权限组织(), 视图中跳过()]);
   const 们 = await 看得到的项目们(me, customerId, false, 可见);
-  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过), 们);
+  return 带记序(排去处(me, 们, org, await 售后去处(me, customerId, 们, org, 客), 跳过, await 下一步公海客户们(们)), 们);
 }
 
 /** 只在能记的在推项目（权限已判）里排名次，列表本身的先后不动；不到两个不用排，也就不查沟通 */
@@ -180,7 +180,10 @@ async function 本人售后项目(me: { id: string; role?: string }, customerId:
 const 本人售后条件 = (meId: string, 们: Map<string, string>): Prisma.FollowUpWhereInput[] =>
   们.size ? [{ ownerId: meId, afterSale: true, projectNode: { projectId: { in: [...们.keys()] } } }] : [];
 
-function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }, 跳过 = false): 跟进去处[] {
+/** 写了下一步的项目，它的客户在不在公海（待办栏的下一步文字打不打码）：关联进来的项目按它自己的客户判；一条都没写就不查 */
+const 下一步公海客户们 = (们: { 行: 项目行 }[]): Promise<Set<string>> => 在公海的客户们(们.flatMap(({ 行 }) => (行.nextStepText ? [行.customerId] : [])));
+
+function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目行; 主: boolean }[], org: Awaited<ReturnType<typeof 权限组织>>, 售后: { 能记: Set<string>; 补: 跟进去处[] } = { 能记: new Set(), 补: [] }, 跳过 = false, 公海们: ReadonlySet<string> = new Set()): 跟进去处[] {
   const 谁 = { id: me.id, role: me.role ?? "" };
   const 行们 = 项目们.map(({ 行, 主 }) => ({
     id: 行.id,
@@ -193,7 +196,7 @@ function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目�
     下一步墙钟: 下一步墙钟(行.nextStepAt),
     // 一页一次「跳过」（调用方 await），行内同步算，不再查库
     能改下一步: !跳过 && 能改项目下一步时间(谁, 行, org),
-    下一步文字: 行.nextStepText,
+    下一步文字: 公海文字打码(行.nextStepText, 公海们.has(行.customerId)),
     能记: 能往项目记沟通(谁, 行, org, 行.members[0]?.inviteStatus),
     ...(售后.能记.has(行.id) ? { 能记售后: true as const } : {}),
   }));
@@ -248,7 +251,7 @@ export async function 客户页沟通两样(me: { id: string; role?: string }, c
   const 可见项目 = new Set<string>([...名表.keys(), ...本人售后.keys()]);
   const [汇总, 去处们] = await Promise.all([
     汇总一页(customerId, 名表, undefined, { me, 项目: 本人售后 }, undefined, me, 客?.客户在公海),
-    带记序(排去处(me, 菜单, org, 售后, 跳过), 菜单),
+    下一步公海客户们(菜单).then((公海们) => 带记序(排去处(me, 菜单, org, 售后, 跳过, 公海们), 菜单)),
   ]);
   return [汇总, 去处们, 可见项目];
 }
