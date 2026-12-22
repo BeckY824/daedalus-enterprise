@@ -27,7 +27,7 @@ import { 列回款 } from "@/lib/project/payment-db";
 import { 列发票 } from "@/lib/project/proof-db";
 import { 列合同 } from "@/lib/project/contracts-db";
 import { 能导核对表, 财务管理关着话, type 核对表结果 } from "@/lib/project/recon-export";
-import { 成表, 行校验of, 核对列们, 校验头, 编号头, 订单编号头 } from "@/lib/project/recon-sheet";
+import { 成表, 行校验of, 底价头们, 核对列们, 校验头, 编号头, 订单编号头 } from "@/lib/project/recon-sheet";
 import { 导出核对表Action } from "@/app/(app)/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
 import { 读xlsx各表 } from "@/lib/import/xlsx";
@@ -135,26 +135,48 @@ describe("核对表导出 · 谁能导", () => {
 });
 
 describe("核对表导出 · 隐藏结算底价", () => {
-  it("settle-pick、settle-base-off 都开：系统管理员和财务导出来，表头、说明页、行校验、日志都不带底价；只开一个照旧带", async () => {
-    const 有底价 = async (u: 人) => 页(await 导(u), "主表").表头.filter((h) => h.includes("底价")).length;
+  const 底价列 = (r: 核对表结果) => 页(r, "主表").表头.filter((h) => h.includes("底价"));
+  const 说明有底价 = (r: 核对表结果) => JSON.stringify(页(r, "说明").行).includes("你没有填结算的权限");
+
+  it("不藏财务和系统管理员（T-0696，E-1486 / E-1513）：两个开关都开，系统管理员和财务导出来照样有底价三列、数对得上，和只开一个时一样", async () => {
     await 写能力开关(每人选口径键, true);
-    for (const u of [管, 财务]) expect(await 有底价(u), u.name).toBe(3);
+    const 前 = new Map<string, 对[]>();
+    for (const u of [管, 财务]) { const r = await 导(u); expect(底价列(r), u.name).toEqual(底价头们); 前.set(u.id, 行们(页(r, "主表"))); }
     await 写能力开关(隐底价键, true);
     for (const u of [管, 财务]) {
       const r = await 导(u);
-      expect(await 有底价(u), u.name).toBe(0);
-      expect(JSON.stringify(好(r).表们), u.name).not.toContain("底价");
-      const a = 行们(页(r, "主表")).find((x) => x[编号头] === 甲)!;
-      expect(Object.values(a), u.name).not.toContain(700);
-      // 行校验只由看得见的格算出来：库里的底价改了，校验一字不变（带了底价就会变，也就能拿来猜底价）
-      expect(行校验of("主表", a)).toBe(a[校验头]);
-      await prisma.entCommission.updateMany({ where: { projectId: 甲 }, data: { basePrice: 701 } });
-      expect(行们(页(await 导(u), "主表")).find((x) => x[编号头] === 甲)![校验头], u.name).toBe(a[校验头]);
-      await prisma.entCommission.updateMany({ where: { projectId: 甲 }, data: { basePrice: 700 } });
+      expect(底价列(r), u.name).toEqual(底价头们);
+      expect(行们(页(r, "主表")), u.name).toEqual(前.get(u.id));
+      expect(行们(页(r, "主表")).find((x) => x[编号头] === 甲), u.name).toMatchObject({ 结算底价: 700, 结算底价币种: "CNY" });
     }
-    const 记们 = await prisma.auditLog.findMany({ where: { action: "export", entity: "ReconSheet" }, select: { summary: true, detail: true } });
-    expect(记们.length).toBe(8); // 只开一个时 2 次，都开时每人 3 次
-    for (const x of 记们) expect(JSON.stringify(x)).not.toMatch(/70[01]/);
+    const 记们 = await prisma.auditLog.findMany({ where: { action: "export", entity: "ReconSheet" }, select: { detail: true } });
+    expect(记们.length).toBe(4);
+    for (const x of 记们) expect(JSON.parse(x.detail!)).toMatchObject({ 含底价: true });
+  });
+
+  it("都开：能进开票页但没有填结算权限的销售，表头、说明页、行校验、日志都不带底价；没权限的财务也没有三列，说明页也一个字不提（不是财务就在藏的范围里）", async () => {
+    const 销 = await 造人("s9", "测试开票销售", "SALES", "sales");
+    开票列表财务.add(销.id); // 进开票页的名单里有他，「可标已开票」里没有 = 不能填结算
+    await 写能力开关(每人选口径键, true);
+    await 写能力开关(隐底价键, true);
+    忘掉企业版范围();
+    const r = await 导(销);
+    expect(JSON.stringify(好(r).表们)).not.toContain("底价");
+    const a = 行们(页(r, "主表")).find((x) => x[编号头] === 甲)!;
+    expect(Object.values(a)).not.toContain(700);
+    // 行校验只由看得见的格算出来：库里的底价改了，校验一字不变（带了底价就会变，也就能拿来猜底价）
+    expect(行校验of("主表", a)).toBe(a[校验头]);
+    await prisma.entCommission.updateMany({ where: { projectId: 甲 }, data: { basePrice: 701 } });
+    expect(行们(页(await 导(销), "主表")).find((x) => x[编号头] === 甲)![校验头]).toBe(a[校验头]);
+    for (const x of await prisma.auditLog.findMany({ where: { action: "export", entity: "ReconSheet" }, select: { summary: true, detail: true } })) expect(JSON.stringify(x)).not.toMatch(/70[01]/);
+    await setSetting(可标已开票键, []);
+    invalidateSettingsCache(); 忘掉企业版范围();
+    const f = await 导(财务);
+    expect(底价列(f)).toEqual([]);
+    expect(说明有底价(f)).toBe(false);
+    expect(JSON.stringify(好(f).表们)).not.toContain("底价");
+    await 写能力开关(隐底价键, undefined);
+    expect(说明有底价(await 导(财务)), "隐藏结算底价关着：照旧写明没列出的原因").toBe(true);
   });
 });
 
