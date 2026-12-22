@@ -66,9 +66,11 @@ export type 开批选项 = {
   /** 依据（E-xxxx）：进批次和操作日志 */ 依据: string;
   /** 预演时的指纹：给了就必须一样，不一样整批不写（脚本用） */ 指纹?: string;
   /** 预演时给人看过的格（格键）：给了就只写这些，别的当「系统里改过」列出（页面用） */ 看过?: readonly string[];
+  /** 预演时给人看过、会当场固定提成的单（带确认才用）：现在多出一单 = 整批不写（页面用） */ 看过固定?: readonly string[];
   /** 确认结算、已确认单补底价也写（会当场固定提成） */ 带确认?: boolean;
   取汇率?: Partial<FxDeps>;
 };
+export const 固定变多话 = "预览之后，会当场固定提成的单变多了，请重新预览";
 /** 重新比对一遍、占住、把步骤存成一批；还没写任何业务数据。批次Id 空 = 没有要写的 */
 export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开批选项): Promise<{ ok: true; 批次Id: string | null; 计划: 核对计划 } | 错> {
   const 依据 = 选.依据.trim();
@@ -77,6 +79,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   if (!r.ok) return r;
   const { 计划, 原行 } = r;
   if (选.指纹 !== undefined && 选.指纹 !== 计划.指纹) return 拒("和预演的时候不一样了（有人在系统里改过，或换了表），请重新预演");
+  if (选.带确认 && 选.看过固定 && 计划.会固定.some((id) => !选.看过固定!.includes(id))) return 拒(固定变多话);
   if (选.看过) 退没看过(计划.格们, new Set(选.看过));
   // 外币结算：写之前按「币种 + 进订单那天」先取一遍（去重；取到的进缓存，填结算时直接用），取不到的整单不写
   const 取过 = new Map<string, boolean>();
@@ -210,6 +213,7 @@ async function 写的结果(批次Id: string): Promise<写结果> {
 
 export type 撤结果 = { ok: true; 批次Id: string; 完了: boolean; 撤了步: number; 留下: 没成[] } | 错;
 type 留 = { i: number; 因: string; 字段?: string[] };
+export const 含确认不能撤话 = "这一批里有确认，只有系统管理员能撤回";
 const 先撤确认话 = "写入后结算已确认，先由系统管理员撤销确认";
 const 被改过话 = "写入后有人改过，留着现在的";
 
@@ -220,7 +224,7 @@ export async function 撤核对批次(me: 操作人, 批次Id: string, 原因: s
   const 找 = await 找批(me, 批次Id);
   if ("ok" in 找) return 找;
   if (找.b.status === "reverted") return 拒("这一批已经撤回过了");
-  if (!找.管 && (await prisma.entImportRow.count({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}回款确认`] } } }))) return 拒("这一批里有确认，只有系统管理员能撤回");
+  if (!找.管 && (await prisma.entImportRow.count({ where: { batchId: 批次Id, entity: { in: [`${前缀}结算确认`, `${前缀}回款确认`] } } }))) return 拒(含确认不能撤话);
   return 核对写(async () => {
     const 接 = await 接上(批次Id, ["applying", "done", "reverting"], "reverting");
     if ("ok" in 接) return 接;

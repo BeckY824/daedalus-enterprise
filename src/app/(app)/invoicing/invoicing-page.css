@@ -14,3 +14,27 @@
 */
 :root:root .inv-range .ant-picker { border-radius: var(--r-card); min-height: var(--ctl-h); }
 :root:root .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); height: var(--ctl-h); }
+
+/* 导入核对表（T-0611）：清单一条一块，不用宽表格，390 宽不横滚 */
+.recon-err.ant-alert { margin-bottom: 12px; }
+.recon-sum { margin: 0 0 8px; }
+.recon-note { margin: 0; color: var(--text-muted); font-size: var(--fs-note); overflow-wrap: anywhere; }
+.recon-warn { color: var(--danger-text); }
+.recon-sec { margin-top: 16px; }
+.recon-h { margin: 12px 0 4px; font-weight: 600; }
+.recon-list { margin: 0; padding: 0; list-style: none; }
+.recon-list > li { padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.recon-who { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; }
+.recon-diff { display: flex; flex-wrap: wrap; gap: 0 8px; font-variant-numeric: tabular-nums; }
+.recon-diff s { color: var(--text-muted); }
+.recon-acts, .recon-undo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.recon-undo .ant-input { flex: 1 1 200px; }
+.recon-undo .recon-note { flex-basis: 100%; }
+.recon-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.recon-modal .ant-modal-body { max-height: 65vh; overflow-y: auto; }
+.recon-phone { display: none; }
+/* 表在电脑上填：手机上不摆上传，有没做完的批次才留入口 */
+@media (max-width: 767px) {
+  .recon-open.ant-btn:not(.recon-open-left), .recon-pick { display: none; }
+  .recon-phone { display: block; }
+}

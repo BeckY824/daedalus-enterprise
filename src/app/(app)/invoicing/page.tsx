@@ -3,7 +3,10 @@ import { 读开票页, 读页码, 开票状态们 } from "@/lib/project/invoice-
 import { 能导核对表 } from "@/lib/project/recon-export";
 import NoAccessPage from "@/components/NoAccessPage";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 导入拒 } from "@/lib/project/recon-import";
+import { 列核对批次 } from "@/lib/project/recon-page";
 import InvoicingView from "./InvoicingView";
+import ReconImport from "./ReconImport";
 import "./invoicing-page.css";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +20,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
   const sp = await searchParams;
   const r = await 读开票页(me, { 状态: sp.status, 关键词: sp.keyword, from: sp.createdFrom, to: sp.createdTo, page: 读页码(sp.page, 1), pageSize: sp.pageSize });
   if (!r.ok) return <NoAccessPage 类型={(await 权限组织()) ? "无权限" : "未打开"} 找谁="系统管理员或财务负责人" />;
+  const 能导入 = (await 导入拒(me)) === null;
   return (
     <InvoicingView
       行={r.行}
@@ -29,6 +33,7 @@ export default async function InvoicingPage({ searchParams }: { searchParams: Pr
       费用显={r.费用显}
       算式={r.算式}
       能导核对表={await 能导核对表(me)}
+      导入核对表={能导入 ? <ReconImport 批次们={await 列核对批次(me)} /> : undefined}
       条件={{ keyword: (sp.keyword ?? "").slice(0, 100), status: (开票状态们 as readonly string[]).includes(sp.status ?? "") ? (sp.status ?? "") : "", createdFrom: sp.createdFrom ?? "", createdTo: sp.createdTo ?? "" }}
     />
   );
