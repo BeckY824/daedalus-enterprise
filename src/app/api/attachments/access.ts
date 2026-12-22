@@ -21,6 +21,7 @@ import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 是交付 } from "@/lib/project/stage-dict";
 import { 被遮项目们, 是市场创建全看客户, 是导入旧跟进们 } from "@/lib/enterprise/market-view-db";
 
@@ -281,7 +282,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
 async function 认自己项目上的沟通(我: { id: string; role: string }, followUpId: string, 要改: boolean | "删", 附件?: 删的附件): Promise<认下 | null> {
   if (附件 && 附件.userId !== 我.id) return null;
   const f = await 看全部(() => prisma.followUp.findFirst({
-    where: { id: followUpId, ownerId: 我.id, deletedAt: null, projectNode: { is: { project: { is: { ownerId: 我.id, pooledAt: null, deletedAt: null } } } } },
+    where: { id: followUpId, ownerId: 我.id, deletedAt: null, projectNode: { is: { project: { is: { ownerId: 我.id, ...项目不在公海, deletedAt: null } } } } },
     select: { customerId: true, afterSale: true, projectNode: { select: { projectId: true } } },
   }));
   if (!f?.projectNode) return null;
