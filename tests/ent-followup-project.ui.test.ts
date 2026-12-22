@@ -27,7 +27,7 @@ const plugin: Plugin = { name: "followup-project-boundaries", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷||0)+1},push(){}});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>(window.__须知??{ok:true,能记:false}),记项目沟通Action=async(id,x,卡点)=>{window.__项目存={id,...x};window.__卡点=卡点;if(window.__项目抛)throw new TypeError('Failed to fetch');return window.__项目存回??{ok:true,followUpId:'f1',自动推到:window.__推到}};"));
   stub(/^\.\/actions$/, "export const 读同客户上一条=async()=>({ok:true,上一条:window.__上一条??null});export const saveFollowUp=async x=>{window.__存=x;window.__存次=(window.__存次||0)+1;return{ok:true,id:'f1',...(window.__存回??{})}},completePlan=async()=>({ok:true});export const saveTask=async()=>({ok:true,id:'t1'}),savePlan=async()=>({ok:true,id:'n1'});");
-  stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no'});");
+  stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>window.__解析??({ok:false,error:'no'});");
   stub(/^\.\/CustomerPick$/, "export default function C(){return null}");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -39,8 +39,8 @@ beforeAll(async () => {
     const 一键={能建:async()=>window.__不能一键?{能:false,原因:window.__不能一键}:{能:true},建:async(c)=>{window.__一键=[...(window.__一键||[]),c];await new Promise(r=>setTimeout(r,80));return window.__一键回??{ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'后售培育',提示:'请在 今天 10:30 前记录一条有效沟通'}}};
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
-    window.__render=({项目,编辑,新建,售后,关,一键开,只记售后})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
-      <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}
+    window.__render=({项目,编辑,新建,售后,关,一键开,只记售后,速记})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
+      <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={!!速记} initialAiText={速记}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
         projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
@@ -51,13 +51,13 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string };
+type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown };
 async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://fup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
-  await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); Reflect.set(window, "__不能一键", x.不能一键); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
+  await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); Reflect.set(window, "__不能一键", x.不能一键); Reflect.set(window, "__解析", x.解析); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
   return { page, errors };
 }
@@ -602,6 +602,20 @@ it.each([390, 1280])("%ipx：没有在推项目点「建一个培育项目」（
     await page.getByRole("button", { name: /保\s*存/ }).click();
     await page.waitForFunction(() => Reflect.get(window, "__存"));
     expect((await page.evaluate(() => Reflect.get(window, "__存") as Record<string, unknown>)).projectId).toBe("n1");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("AI 速记认出方式后一键建（T-0763 复审）：方式留着，不冲回默认", async () => {
+  const 草稿 = { followUp: { type: "VISIT", status: "已完成", title: "", content: "上门聊了报价", durationMinutes: null, occurredAt: null, contactId: null, opportunityId: null }, tasks: [], plan: null };
+  const { page, errors } = await open({ 项目: "空", 新建: "能", 一键开: true, 速记: "上门拜访聊了报价", 解析: { ok: true, draft: 草稿 } });
+  try {
+    await expect.poll(() => page.locator("#content").inputValue()).toBe("上门聊了报价");
+    await 格(page, "关联项目").getByRole("button", { name: "建一个培育项目" }).click();
+    await expect.poll(() => 格(page, "关联项目").innerText()).toContain("已建好培育项目");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__存"));
+    expect(await page.evaluate(() => Reflect.get(window, "__存"))).toMatchObject({ projectId: "n1", type: "VISIT" });
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

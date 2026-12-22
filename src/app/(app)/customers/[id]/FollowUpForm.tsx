@@ -494,7 +494,7 @@ export default function FollowUpForm({
       },
       (name) => form.isFieldTouched(name),
     );
-    form.setFieldsValue(填);
+    form.setFieldsValue(填); if ("type" in 填) 人改过类型.current = true; // AI 认出的方式也算定了：一键建好项目时不冲回默认
     setExtras({
       tasks: d.tasks.map((t) => ({ ...t, checked: true })),
       plan: d.plan ? { ...d.plan, checked: true } : null,
