@@ -7,7 +7,7 @@
  */
 import { 结算底价名 } from "@/lib/project/settle-names";
 
-export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
+export type 粘贴开关键 = "paste_direct_write" | "paste_confirm_first" | "paste_autofill" | "paste_autoadvance" | "feishu_inbound" | "feishu_notice_card" | "script_library" | "recording_star" | "finance_mgmt" | "multi_contract" | "invoice_ocr" | "payment_fx" | "settle_pick" | "settle_base_off" | "attach_usage" | "onboarding_guide" | "dedup_trace_card" | "receive_calendar" | "auto_assign" | "bulk_transfer" | "lead_quota";
 
 export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: string; 默认: boolean }[] = [
   { k: "paste_direct_write", 键: "home-paste-direct-write", 名: "粘贴聊天自动写跟进", 默认: false },
@@ -16,6 +16,7 @@ export const 粘贴开关们: readonly { k: 粘贴开关键; 键: string; 名: s
   { k: "paste_autoadvance", 键: "home-paste-autoadvance", 名: "自动推进", 默认: true },
   // 飞书入站总入口（现状放行新增白名单，P-全局-18）：没设 = 关，显式 true 才开（lib/enterprise/feishu-events.ts 飞书直写开着）
   { k: "feishu_inbound", 键: "feishu-inbound", 名: "飞书消息直写（总入口）", 默认: false },
+  { k: "feishu_notice_card", 键: "feishu-notice-card", 名: "飞书提醒带按钮", 默认: false },
   // 话术库（6.3，12-11）：库里是能力开关键 enterprise.cap.script-library，没设 = 关，显式 true 才开（新功能开着）
   { k: "script_library", 键: "script-library", 名: "话术库", 默认: false },
   // 录音加精（6.3 第三块）：能力开关键 enterprise.cap.recording-star，没设 = 关；话术库也开着才生效

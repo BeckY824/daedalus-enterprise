@@ -15,8 +15,13 @@ import { CUSTOMER_FIELD_LABELS } from "./concurrency";
 import { 写批量对象 } from "./enterprise/audit-targets";
 import { 项目们的客户ids } from "./enterprise/release-cap-targets";
 import { 看全部 } from "./team-scope";
+import { 全进程上下文 } from "./process-als";
 
 export type Actor = { id: string; name: string };
+
+/** 这一段里写的操作日志在摘要末尾标来源（飞书卡片上点的，T-0468）；没包住 = 摘要原样 */
+const 审计来源 = 全进程上下文<string>("审计来源");
+export const 带审计来源 = <T>(来源: string, fn: () => Promise<T>): Promise<T> => 审计来源.run(来源, async () => await fn());
 
 export async function recordAudit(input: {
   user: Actor;
@@ -41,13 +46,14 @@ export async function recordAudit(input: {
   };
 }): Promise<string | null> {
   try {
+    const 来源 = 审计来源.getStore();
     const data = {
       userId: input.user.id,
       userName: input.user.name,
       action: input.action,
       entity: input.entity,
       entityId: input.entityId ?? null,
-      summary: input.summary,
+      summary: 来源 ? `${input.summary}（来自${来源}）` : input.summary,
       detail: input.detail === undefined ? null : JSON.stringify(input.detail),
     };
     if (!input.targets?.ids.length) {

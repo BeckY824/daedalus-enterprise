@@ -1,0 +1,360 @@
+/**
+ * T-0468 飞书提醒带按钮：跟进计划到期 / 逾期的提醒发成卡片，点「完成 / 撤销 / 顺延」走网页同一份动作。
+ * 钉的是：开关关 / 不在名单时请求体一字不差；汇总混类文字不丢；回调验签、认人、按点击那刻判权限；重复点和网页先改过不重复写；发卡失败退回文字。
+ * 假 fetch、假凭据，不连真飞书；时钟固定（工作日北京 10 点），日期都由它推。
+ */
+import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+
+import { NextRequest } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 注入授权读取, 注入开关读取 } from "@/lib/capability";
+import { calendarDay } from "@/lib/schedule-date";
+import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 飞书推送开关键, 清飞书推送令牌, 换推送队列, 推通知们, 推汇总 } from "@/lib/enterprise/feishu-push";
+import { 提醒按钮名单键, 解计划键 } from "@/lib/enterprise/feishu-notice-card";
+import { 处理通知卡点击, 顺延日, 请到系统办话, 不能操作话 } from "@/lib/enterprise/feishu-notice-click";
+import { 加密飞书事件, 算飞书事件签名 } from "@/lib/enterprise/feishu-events";
+import { completePlan } from "@/app/(app)/customers/[id]/actions";
+import { 代某人跑 } from "@/lib/auth";
+import { POST } from "../src/app/api/feishu/notice-card/route";
+import { POST as 乙POST } from "../src/app/api/feishu/events/route";
+
+const T0 = 1_700_013_600_000;
+const 天 = 86_400_000;
+const 今 = calendarDay(new Date(T0));
+const 日 = (n: number) => calendarDay(new Date(T0 + n * 天));
+const 甲钥 = "fake-jia-encrypt-key", 甲码 = "fake-jia-token", 甲号 = "cli_jia_fake";
+const 回 = (b: unknown) => new Response(JSON.stringify(b), { status: 200, headers: { "Content-Type": "application/json" } });
+
+let fetchMock: ReturnType<typeof vi.fn>;
+let 卡失败 = false, 开关 = true, 序 = 0;
+let 还原: (() => void)[] = [];
+const 人: Record<string, string> = {};
+async function 造人(k: string, bizRole: string, 补: Record<string, unknown> = {}, 成员: Record<string, unknown> = {}) {
+  人[k] = (await prisma.user.create({ data: { email: `${k}@t.test`, name: `名${k}`, title: "", role: "SALES", password: "x", feishuOpenId: `ou_${k}`, ...补 } })).id;
+  await prisma.entMember.create({ data: { userId: 人[k], bizRole, managerId: null, ...(bizRole === "sales" ? { line: "内贸" } : {}), ...成员 } });
+}
+const 客 = async (owner: string) => (await prisma.customer.create({ data: { name: `客户${++序}号`, phone: "", salesOwnerId: 人[owner] } })).id;
+async function 计划(owner: string, n = 0, 补: Record<string, unknown> = {}) {
+  const customerId = (补.customerId as string) ?? (await 客(owner));
+  return prisma.followPlan.create({ data: { subject: `主题${++序}`, method: "电话沟通", plannedAt: new Date(T0 + n * 天), plannedOn: 日(n), plannedHasTime: false, ownerId: 人[owner], ...补, customerId } });
+}
+async function 通知(收: string, 键: string, 补: Record<string, unknown> = {}) {
+  序++;
+  return prisma.entNotice.create({ data: { userId: 人[收], kind: "跟进逾期", title: `提醒标题${序}`, body: `客户「旧名${序}」· 电话沟通`, link: "/follow-ups/plans", dedupeKey: 键, ...补 } });
+}
+const 计划通知 = async (收: string, p: { id: string }, n = 0, 补: Record<string, unknown> = {}) => 通知(收, `dueitem:${n < 0 ? "overdue" : "due"}:plan:${p.id}:${日(n)}`, 补);
+const 发出 = () => fetchMock.mock.calls.filter(([u]) => String(u).includes("/im/v1/messages")).map(([, i]) => JSON.parse((i as { body: string }).body) as { receive_id: string; msg_type: string; content: string; uuid: string });
+const 点击 = (act: string, n: string, ns: string[] = [n], open = "ou_sales") => ({ schema: "2.0", header: { event_id: `e${++序}`, event_type: "card.action.trigger", token: 甲码, app_id: 甲号 }, event: { operator: { open_id: open }, action: { value: { act, n, ns } } } });
+const 点 = (act: string, n: string, ns?: string[], open?: string) => 处理通知卡点击(点击(act, n, ns, open), { 现在: () => T0 });
+const 读 = (id: string) => prisma.followPlan.findUniqueOrThrow({ where: { id } });
+const 留痕数 = () => prisma.auditLog.count({ where: { entity: "FollowPlan" } });
+const 按钮们 = (卡: unknown) => {
+  const 出: { act: string; n: string; ns: string[] }[] = [];
+  const 走 = (x: unknown): void => {
+    if (Array.isArray(x)) return x.forEach(走);
+    if (!x || typeof x !== "object") return;
+    const o = x as Record<string, unknown>;
+    if (o.type === "callback") 出.push(o.value as (typeof 出)[number]);
+    Object.values(o).forEach(走);
+  };
+  走(卡);
+  return 出;
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(T0);
+  await resetDb();
+  invalidateSettingsCache();
+  忘掉企业版范围();
+  清飞书推送令牌();
+  换推送队列({ 每秒: 1000, 同人间隔毫秒: 0, 现在: () => performance.now() }); // Date 冻住了，排队用不停的钟
+  for (const [k, v] of Object.entries({ CRM_ENTERPRISE: "1", MULTI_TENANT: "", ENT_FEISHU_APP_ID: 甲号, ENT_FEISHU_APP_SECRET: "fake", ENT_FEISHU_APP_ENCRYPT_KEY: 甲钥, ENT_FEISHU_APP_VERIFICATION_TOKEN: 甲码, ENT_FEISHU_BOT_APP_ID: "", ENT_PUBLIC_URL: "https://crm.example.test" })) vi.stubEnv(k, v);
+  卡失败 = false;
+  开关 = true;
+  还原 = [注入授权读取(() => ({ 状态: "缺失", 原因: "x" })), 注入开关读取((k: string) => (k === "feishu-notice-card" ? 开关 : undefined))];
+  fetchMock = vi.fn(async (u: string, i: { body: string }) => {
+    if (String(u).includes("tenant_access_token")) return 回({ code: 0, tenant_access_token: "tok", expire: 7200 });
+    return 回(卡失败 && JSON.parse(i.body).msg_type === "interactive" ? { code: 230099, msg: "bad card" } : { code: 0, data: { message_id: "om_1" } });
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  await 造人("sales", "sales");
+  await 造人("other", "sales");
+  await 造人("boss", "director");
+  await setSetting(飞书推送开关键, true);
+  await setSetting(提醒按钮名单键, ["sales@t.test", "BOSS@t.test"]);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  for (const f of 还原.splice(0)) f();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  invalidateSettingsCache();
+});
+afterAll(() => prisma.$disconnect());
+
+describe("关着和以前一字不差", () => {
+  const 原文 = (收: string, 标题: string, 正文: string, uuid: string) => ({
+    receive_id: 收, msg_type: "post", uuid,
+    content: JSON.stringify({ zh_cn: { title: 标题, content: [[{ tag: "text", text: 正文 }], [{ tag: "a", text: "打开 CRM 查看", href: "https://crm.example.test/follow-ups/plans" }]] } }),
+  });
+  it.each(["开关关", "不在名单", "名单空", "回调凭据没配齐"])("%s：单条、汇总都照旧发文字", async (哪种) => {
+    if (哪种 === "开关关") 开关 = false;
+    if (哪种 === "不在名单") await setSetting(提醒按钮名单键, ["other@t.test"]);
+    if (哪种 === "名单空") await setSetting(提醒按钮名单键, []);
+    if (哪种 === "回调凭据没配齐") vi.stubEnv("ENT_FEISHU_APP_ENCRYPT_KEY", "");
+    const a = await 计划通知("sales", await 计划("sales"));
+    await 推通知们([a.id]);
+    const b = await 计划通知("sales", await 计划("sales")), c = await 计划通知("sales", await 计划("sales"));
+    await 推汇总(人.sales, [b.id, c.id], { 标题: "今天 2 条跟进到期", 正文: "汇总正文", 链接: "/follow-ups/plans" });
+    const 出 = 发出();
+    expect(出[0]).toEqual(原文("ou_sales", a.title, a.body, a.id));
+    expect(出[1]).toEqual(原文("ou_sales", "今天 2 条跟进到期", "汇总正文", 出[1].uuid));
+    expect(出).toHaveLength(2);
+  });
+});
+
+describe("发卡", () => {
+  it("单条：卡上有完成、两档顺延；回调值只有动作和通知 id", async () => {
+    const p = await 计划("sales");
+    const a = await 计划通知("sales", p);
+    await 推通知们([a.id]);
+    const [m] = 发出();
+    expect(m.msg_type).toBe("interactive");
+    const 钮 = 按钮们(JSON.parse(m.content));
+    expect(钮).toEqual(["done", "next", "mon"].map((act) => ({ act, n: a.id, ns: [a.id] })));
+    expect(m.content).toContain(a.title);
+    expect(m.content).toContain("去处理");
+    expect(m.content).not.toContain(p.id);
+    expect(m.content).not.toContain(p.customerId);
+    expect((await prisma.entNotice.findUniqueOrThrow({ where: { id: a.id } })).feishuStatus).toBe("已推");
+  });
+  it("混类汇总：原汇总文整段在；最多 5 条带按钮、余数写明；下属的、项目下一步、已完成的没有按钮", async () => {
+    const 本 = [];
+    for (let i = 0; i < 7; i++) 本.push(await 计划通知("sales", await 计划("sales", -1), -1));
+    const 别 = [
+      await 计划通知("sales", await 计划("other", -1), -1), await 计划通知("sales", await 计划("sales", -1, { done: true }), -1),
+      await 通知("sales", `dueitem:due:next:proj1:${今}`), await 通知("sales", "assign:x", { kind: "分配" }),
+    ];
+    await 推汇总(人.sales, [...本, ...别].map((x) => x.id), { 标题: "11 条通知", 正文: "跟进到期 / 逾期 10 条\n分给你 1 条", 链接: "/dashboard" });
+    const [m] = 发出();
+    const 卡 = m.content;
+    expect(JSON.parse(卡).body.elements[0].text.content).toBe("跟进到期 / 逾期 10 条\n分给你 1 条");
+    const ids = new Set(按钮们(JSON.parse(卡)).map((x) => x.n));
+    expect(ids.size).toBe(5);
+    for (const x of 别) expect(ids.has(x.id)).toBe(false);
+    expect(卡).toContain("其余 2 条到系统里看");
+  });
+  it("没有本人计划的（上级收下属的、项目下一步）照旧发文字", async () => {
+    const a = await 计划通知("boss", await 计划("sales", -1), -1), b = await 通知("sales", `dueitem:due:next:p:${今}`);
+    await 推通知们([a.id, b.id]);
+    expect(发出().map((m) => m.msg_type)).toEqual(["post", "post"]);
+  });
+  it("发卡失败：退回文字，uuid 相同，只记一次已推，再推不重复", async () => {
+    卡失败 = true;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const a = await 计划通知("sales", await 计划("sales"));
+    await 推通知们([a.id]);
+    await 推通知们([a.id]);
+    expect(发出().map((m) => [m.msg_type, m.uuid])).toEqual([["interactive", a.id], ["post", a.id]]);
+    expect(await prisma.entNotice.findUniqueOrThrow({ where: { id: a.id } })).toMatchObject({ feishuStatus: "已推", feishuError: null });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(a.title);
+  });
+});
+
+describe("点击", () => {
+  it("完成 → 卡上变已完成、出撤销；再点不重复写；撤销改回；日志标来源", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    const r = await 点("done", a.id);
+    expect(r.toast).toEqual({ type: "success", content: "已完成" });
+    expect(按钮们(r.card).map((x) => x.act)).toEqual(["undo"]);
+    const 后 = await 读(p.id);
+    expect(后.done).toBe(true);
+    expect((await prisma.auditLog.findFirstOrThrow({ where: { entityId: p.id } })).summary).toContain("来自飞书卡片");
+    expect((await 点("done", a.id)).toast.content).toBe("这条已经完成了");
+    expect((await 读(p.id)).updatedAt).toEqual(后.updatedAt);
+    expect(await 留痕数()).toBe(1);
+    expect((await 点("undo", a.id)).toast.type).toBe("success");
+    expect(await 读(p.id)).toMatchObject({ done: false, doneAt: null });
+  });
+  it.each(["next", "mon"] as const)("顺延 %s：只有日期的仍只有日期；带钟点的钟点不变；主题方式不动；第二次点落到已改期", async (act) => {
+    const 新 = 顺延日(act, new Date(T0));
+    const p = await 计划("sales", -1), q = await 计划("sales", -1, { plannedOn: null, plannedHasTime: true, plannedAt: new Date(T0 - 天 + 5.5 * 3_600_000) });
+    for (const x of [p, q]) {
+      const a = await 计划通知("sales", x, -1);
+      expect((await 点(act, a.id)).toast).toEqual({ type: "success", content: `已顺延到 ${新}` });
+      const r = await 点("next", a.id);
+      expect(r.toast.content).toBe(`这条已改到 ${新}，没有再动`);
+      expect(按钮们(r.card)).toEqual([]);
+    }
+    expect(await 读(p.id)).toMatchObject({ plannedOn: 新, plannedHasTime: false, subject: p.subject, method: p.method });
+    const 后 = await 读(q.id);
+    expect([calendarDay(后.plannedAt), 后.plannedHasTime, (后.plannedAt.getTime() - q.plannedAt.getTime()) % 天]).toEqual([新, true, 0]);
+    expect(await 留痕数()).toBe(2);
+  });
+  it("下一工作日按点击那刻算、跳过周末；下周一是严格往后的周一", () => {
+    const 周几 = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
+    let 五 = T0;
+    while (周几(calendarDay(new Date(五))) !== 5) 五 += 天;
+    expect(周几(顺延日("next", new Date(五)))).toBe(1);
+    expect(顺延日("next", new Date(T0))).toBe(日(1));
+    expect(顺延日("mon", new Date(五 + 3 * 天))).toBe(calendarDay(new Date(五 + 10 * 天)));
+  });
+  it("两端同时点：完成只留一条痕；两次顺延只成一次", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    const me = await prisma.user.findUniqueOrThrow({ where: { id: 人.sales } });
+    await Promise.all([点("done", a.id), 点("done", a.id), 代某人跑(me as never, () => completePlan(p.id, true))]);
+    expect(await 留痕数()).toBe(1);
+    const q = await 计划("sales"), b = await 计划通知("sales", q);
+    const rs = await Promise.all([点("next", b.id), 点("mon", b.id)]);
+    expect(rs.filter((r) => r.toast.type === "success")).toHaveLength(1);
+    expect(await 留痕数()).toBe(2);
+  });
+  it("网页先改期 / 先删：什么都不动", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    await prisma.followPlan.update({ where: { id: p.id }, data: { plannedOn: 日(3), plannedAt: new Date(T0 + 3 * 天) } });
+    expect((await 点("done", a.id)).toast.content).toBe(`这条已改到 ${日(3)}，没有再动`);
+    expect((await 读(p.id)).done).toBe(false);
+    await prisma.followPlan.delete({ where: { id: p.id } });
+    expect((await 点("done", a.id)).toast.content).toBe("这条计划已经不在了");
+  });
+  it("计划转走 / 客户进公海：不归你，提示和卡上都没有客户名、现负责人、主题；没有写", async () => {
+    for (const 怎么 of ["转走", "公海"]) {
+      const p = await 计划("sales"), a = await 计划通知("sales", p);
+      await prisma.customer.update({ where: { id: p.customerId }, data: { name: "改后现名" } });
+      if (怎么 === "转走") await prisma.followPlan.update({ where: { id: p.id }, data: { ownerId: 人.other } });
+      else await prisma.customerPool.create({ data: { customerId: p.customerId } });
+      for (const act of ["done", "next"]) {
+        const r = await 点(act, a.id);
+        expect(r.toast.content).toBe("这条现在不归你");
+        const 全 = JSON.stringify(r);
+        for (const 字 of ["改后现名", "名other", a.title, a.body]) expect(全).not.toContain(字);
+        expect(按钮们(r.card)).toEqual([]);
+      }
+      expect((await 读(p.id)).done).toBe(false);
+    }
+    expect(await 留痕数()).toBe(0);
+  });
+  it("客户给了别人、计划还是自己的：能完成；顺延按网页规矩拒", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    await prisma.customer.update({ where: { id: p.customerId }, data: { salesOwnerId: 人.other } });
+    const r = await 点("next", a.id);
+    expect(r.toast.type).toBe("warning");
+    expect((await 读(p.id)).plannedOn).toBe(今);
+    expect((await 点("done", a.id)).toast.type).toBe("success");
+  });
+  it("别人的通知、同事名下的计划（客户负责人、系统管理员）、乱填的 id：都不能操作", async () => {
+    const p = await 计划("other", 0, { customerId: await 客("sales") }), a = await 计划通知("other", p);
+    expect((await 点("done", a.id)).toast.content).toBe(不能操作话);
+    expect((await 点("done", p.id)).toast.content).toBe(不能操作话);
+    const b = await 计划通知("sales", p);
+    expect((await 点("done", b.id)).toast.content).toBe("这条现在不归你");
+    const c = await 计划通知("boss", p);
+    expect((await 点("done", c.id, [c.id, a.id], "ou_boss")).toast.content).toBe("这条现在不归你");
+    expect((await 读(p.id)).done).toBe(false);
+  });
+  it("ns 里塞别人的通知 id：重画不带出来", async () => {
+    const a = await 计划通知("sales", await 计划("sales")), x = await 计划通知("other", await 计划("other"));
+    const r = await 点("done", a.id, [a.id, x.id]);
+    expect(JSON.stringify(r)).not.toContain(x.title);
+    expect(JSON.stringify(r)).not.toContain(x.id);
+  });
+  it("停用、没绑、开关关了、移出名单：请到系统里办，不带卡、不写", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    expect(await 点("done", a.id, [a.id], "ou_nobody")).toEqual({ toast: { type: "warning", content: 请到系统办话 } });
+    开关 = false;
+    expect((await 点("done", a.id)).toast.content).toBe(请到系统办话);
+    开关 = true;
+    await setSetting(提醒按钮名单键, ["boss@t.test"]);
+    expect((await 点("done", a.id)).toast.content).toBe(请到系统办话);
+    await setSetting(提醒按钮名单键, ["*"]);
+    await prisma.user.update({ where: { id: 人.sales }, data: { active: false } });
+    expect((await 点("done", a.id)).toast.content).toBe(请到系统办话);
+    expect((await 读(p.id)).done).toBe(false);
+  });
+  it("只读管理员：自己名下的也不能写；兼销售的按销售能写", async () => {
+    await setSetting(提醒按钮名单键, ["*"]);
+    await 造人("ro", "admin");
+    await 造人("ros", "admin,sales", {}, { line: "内贸" });
+    const p = await 计划("ro"), a = await 计划通知("ro", p);
+    expect((await 点("done", a.id, [a.id], "ou_ro")).toast.type).toBe("warning");
+    expect((await 读(p.id)).done).toBe(false);
+    const q = await 计划("ros"), b = await 计划通知("ros", q);
+    expect((await 点("done", b.id, [b.id], "ou_ros")).toast.type).toBe("success");
+  });
+  it("汇总卡点完重画：同一条消息里别的通知还在，别的行按钮还在", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p), b = await 计划通知("sales", await 计划("sales")), c = await 通知("sales", "assign:y", { kind: "分配" });
+    await 推汇总(人.sales, [a.id, b.id, c.id], { 标题: "3 条通知", 正文: "x", 链接: "/dashboard" });
+    const r = await 点("done", a.id, [a.id, b.id]);
+    const 全 = JSON.stringify(r.card);
+    expect(全).toContain(c.title);
+    expect(全).toContain("共 3 条");
+    expect(按钮们(r.card).map((x) => [x.act, x.n])).toEqual([["undo", a.id], ["done", b.id], ["next", b.id], ["mon", b.id]]);
+  });
+  it("去重键只认跟进计划", () => {
+    expect(解计划键(`overdue:plan:p1:${今}`)).toEqual({ 计划id: "p1", 日: 今 });
+    for (const k of [`dueitem:due:next:p1:${今}`, `due-merged:${今}`, "assign:p1"]) expect(解计划键(k)).toBeNull();
+  });
+});
+
+describe("回调路由", () => {
+  type 选 = { 钥?: string; 秒?: number; 签?: string | null; 明文?: boolean };
+  const 请求 = (事件: unknown, o: 选 = {}) => {
+    const 钥 = o.钥 ?? 甲钥;
+    const raw = o.明文 ? JSON.stringify(事件) : JSON.stringify({ encrypt: 加密飞书事件(JSON.stringify(事件), 钥) });
+    const ts = String(o.秒 ?? Math.floor(T0 / 1000));
+    const headers = new Headers({ "content-type": "application/json" });
+    if (o.签 !== null) {
+      headers.set("x-lark-request-timestamp", ts);
+      headers.set("x-lark-request-nonce", "n");
+      headers.set("x-lark-signature", o.签 ?? 算飞书事件签名(ts, "n", 钥, raw));
+    }
+    return new NextRequest("https://crm.example.test/api/feishu/notice-card", { method: "POST", headers, body: raw });
+  };
+  it("对的点击：200 + 提示 + 新卡，真写了；链接校验回 challenge（开关关着也行）", async () => {
+    const p = await 计划("sales"), a = await 计划通知("sales", p);
+    const r = await POST(请求(点击("done", a.id)));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ toast: { type: "success" }, card: { type: "raw", data: { schema: "2.0" } } });
+    expect((await 读(p.id)).done).toBe(true);
+    开关 = false;
+    const u = await POST(请求({ type: "url_verification", token: 甲码, challenge: "c1" }, { 签: null }));
+    expect(await u.json()).toEqual({ challenge: "c1" });
+  });
+  it("签名错、没签名、过期、校验码错、应用号错 / 没带、旧版签名、乙的密钥：401，不写，日志不带正文", async () => {
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = await 计划("sales"), a = await 计划通知("sales", p), 事 = 点击("done", a.id);
+    const 坏: [unknown, 选][] = [
+      [事, { 签: "0".repeat(64) }], [事, { 签: "0".repeat(40) }], [事, { 签: null }], [事, { 签: null, 明文: true }], [事, { 秒: T0 / 1000 - 301 }], [事, { 钥: "fake-yi-key" }],
+      [{ ...事, header: { ...事.header, token: "bad" } }, {}], [{ ...事, header: { ...事.header, app_id: "cli_yi" } }, {}], [{ ...事, header: { ...事.header, app_id: undefined } }, {}],
+    ];
+    for (const [i, [e, o]] of 坏.entries()) expect((await POST(请求(e, o))).status, String(i)).toBe(401);
+    expect((await 读(p.id)).done).toBe(false);
+    const 日志 = JSON.stringify(err.mock.calls);
+    for (const 字 of [a.id, "ou_sales", 甲钥, 甲码]) expect(日志).not.toContain(字);
+  });
+  it("甲的密钥打乙的路由：401", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const [k, v] of Object.entries({ APP_ID: "cli_yi", APP_SECRET: "fake", ENCRYPT_KEY: "fake-yi-key", VERIFICATION_TOKEN: "fake-yi-token" })) vi.stubEnv(`ENT_FEISHU_BOT_${k}`, v);
+    expect((await 乙POST(请求(点击("done", "x")))).status).toBe(401);
+  });
+  it.each(["ENT_FEISHU_APP_ENCRYPT_KEY", "ENT_FEISHU_APP_VERIFICATION_TOKEN", "ENT_FEISHU_APP_ID"])("缺 %s：503", async (k) => {
+    vi.stubEnv(k, "");
+    expect((await POST(请求(点击("done", "x")))).status).toBe(503);
+  });
+  it("不是企业版 404；体太大 413；收消息事件回 200 但不落库", async () => {
+    const 大 = new NextRequest("https://crm.example.test/api/feishu/notice-card", { method: "POST", body: "x".repeat(1024 * 1024 + 1) });
+    expect((await POST(大)).status).toBe(413);
+    const r = await POST(请求({ schema: "2.0", header: { event_id: "m", event_type: "im.message.receive_v1", token: 甲码, app_id: 甲号 }, event: { message: { message_id: "om" } } }));
+    expect(r.status).toBe(200);
+    expect(await prisma.inboundCommunicationIngest.count()).toBe(0);
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    expect((await POST(请求(点击("done", "x")))).status).toBe(404);
+  });
+});

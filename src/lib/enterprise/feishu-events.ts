@@ -360,10 +360,12 @@ function 旧版卡片转新版(体: Record<string, unknown>, 稳定号: string):
   };
 }
 
-export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
-  const 预检 = await 预检飞书事件();
-  if ("响应" in 预检) return 预检.响应;
-  const 凭据 = 预检.凭据;
+/**
+ * 验一个飞书回调请求：签名、时间戳（防重放）、解密、校验码、应用号，凭据由调用方给（收消息机器人、通知应用各用各的，T-0468）。
+ * 过了回 { 事件 }（一定已验签，除非没配 encryptKey 的旧用法）；没过、或只是 url_verification，直接回响应。不落库。
+ * 只收新版 = 不认旧版卡片点击（sha1 签名、body 里没有 app_id，核不了是哪个应用发的）。
+ */
+export function 验飞书请求(凭据: 飞书事件凭据, req: { rawBody: string; headers: Headers }, 选项: { 只收新版?: boolean } = {}): 飞书事件响应 | { 事件: Record<string, unknown> } {
   const 失败: 飞书事件响应 = { status: 401, body: { error: 校验失败文案 } };
 
   let 外层: unknown;
@@ -405,6 +407,7 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
 
   let 已验签 = false;
   let 走旧版 = false;
+  if (旧版签名 && 选项.只收新版) return 拒("签名长度不识别");
   if (旧版签名) {
     // 旧版 card.action.trigger_v1：sha1(timestamp + nonce + verification_token + 原始 body)；只许用于卡片点击，绝不用于收消息
     if (!凭据.verificationToken) return 拒("旧版签名未配校验码");
@@ -491,6 +494,15 @@ export async function 处理飞书事件请求(req: { rawBody: string; headers: 
     }
     return { status: 200, body: { challenge: 事件.challenge } };
   }
+  return { 事件 };
+}
+
+export async function 处理飞书事件请求(req: { rawBody: string; headers: Headers }): Promise<飞书事件响应> {
+  const 预检 = await 预检飞书事件();
+  if ("响应" in 预检) return 预检.响应;
+  const 验 = 验飞书请求(预检.凭据, req);
+  if (!("事件" in 验)) return 验;
+  const { 事件 } = 验;
 
   const 头 = 是对象(事件.header) ? 事件.header : null;
   // 卡片点击回调（card.action.trigger）：3 秒内回 toast（HTTP 200），后台处理完再更新卡片；原消息事件行为不变

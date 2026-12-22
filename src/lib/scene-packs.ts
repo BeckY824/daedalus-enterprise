@@ -53,6 +53,7 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   paste_autoadvance: 值(undefined, undefined, undefined),
   feishu_inbound: 值(undefined, undefined, undefined), // 飞书入站总入口：新功能，不入包
   script_library: 值(undefined, undefined, undefined), // 话术库：新功能，不入包
+  feishu_notice_card: 值(undefined, undefined, undefined), // 飞书提醒带按钮：新功能，要先配飞书回调和名单，不入包
   recording_star: 值(undefined, undefined, undefined), // 录音加精：新功能，不入包
   finance_mgmt: 值(undefined, undefined, undefined), // 财务管理：新功能，客户亲手开，不入包
   multi_contract: 值(undefined, undefined, undefined), // 多合同：新功能，随财务管理，客户亲手开，不入包
@@ -258,9 +259,10 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
  * - finance-mgmt / invoice-ocr / multi-contract：机制表 M-金额-09「财务管理随授权开通，默认关」（E-1135 第 8 条、E-1146 第 9 条认可；发票识别、多合同随它）
  * - script-library / recording-star：机制表 M-版本-17「录音加精开关默认关，何时开由我方定，与话术库同一天开，先在 3703 按角色实操」
  * - settle-pick / settle-base-off / payment-fx（随财务管理）、attach-usage、home-paste-direct-write：T-0810 补登记，不按授权写 true；其中 settle-pick / settle-base-off 空库开通时由 ent-provision.ts「新客户默认开」另写（E-1486），其余三项由人手动开
+ * - feishu-notice-card：T-0468，要先在飞书后台配回调、再写名单，由人手动开
  * 其余同类（P-全局-18 只管现状白名单放行，不是「手动开」）无明文，不在此列。
  */
-export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.隐藏结算底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写] as 能力key[]);
+export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.隐藏结算底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮] as 能力key[]);
 
 export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
   const 已写 = new Set<string>(Object.keys(包能力值.轻量));

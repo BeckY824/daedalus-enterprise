@@ -25,6 +25,8 @@ const 环境账号: readonly { 类: 类; 变量: string }[] = [
   { 类: "钉钉", 变量: "ENT_DINGTALK_APP_SECRET" },
   { 类: "飞书", 变量: "ENT_FEISHU_APP_ID" },
   { 类: "飞书", 变量: "ENT_FEISHU_APP_SECRET" },
+  { 类: "飞书", 变量: "ENT_FEISHU_APP_ENCRYPT_KEY" },
+  { 类: "飞书", 变量: "ENT_FEISHU_APP_VERIFICATION_TOKEN" },
   { 类: "飞书", 变量: "ENT_FEISHU_BOT_APP_ID" },
   { 类: "飞书", 变量: "ENT_FEISHU_BOT_APP_SECRET" },
   { 类: "飞书", 变量: "ENT_FEISHU_BOT_ENCRYPT_KEY" },

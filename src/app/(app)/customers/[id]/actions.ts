@@ -845,9 +845,9 @@ export async function completePlan(id: string, 完成 = true) {
     const 挡 = (await 勾完成挡(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     // 同状态重复提交不重写首次完成时间。撤销时清空，再完成才记录新时刻。
-    await prisma.followPlan.updateMany({ where: { id, done: !完成 }, data: { done: 完成, doneAt: 完成 ? new Date() : null } });
+    const 变 = await prisma.followPlan.updateMany({ where: { id, done: !完成 }, data: { done: 完成, doneAt: 完成 ? new Date() : null } });
     const p = await prisma.followPlan.findUniqueOrThrow({ where: { id } });
-    await recordAudit({
+    if (变.count) await recordAudit({
       user: me, action: "update", entity: "FollowPlan", entityId: id,
       summary: 完成
         // 看全部：计划主人可能已经看不到这位客户了（市场分给销售后），审计还要写客户名
