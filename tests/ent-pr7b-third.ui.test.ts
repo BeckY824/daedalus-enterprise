@@ -207,6 +207,31 @@ it("dt.team：改分配框里的分配条边输边变，组长那段跟着缩、
   } finally { await page.close(); }
 });
 
+it("T-0749 改分配：填错的字原样留着、说原因、不让存，不悄悄改成别的数；改对了交原数；清空仍是 0", async () => {
+  const { page, errors } = await 开("split", 390);
+  try {
+    const 框 = page.getByRole("dialog"), 输 = page.getByLabel("王小二的提成比例"), 存 = 框.getByRole("button", { name: /保\s*存/ });
+    for (const [字, 话] of [["-5", "要在 0% 到 100% 之间"], ["101", "要在 0% 到 100% 之间"], ["五", "要填一个数"], ["12.345", "最多两位小数"]]) {
+      await 输.fill(字); await 输.blur();
+      expect(await 输.inputValue(), "框里的字").toBe(字);
+      expect(await 存.isDisabled(), `${字} 不让存`).toBe(true);
+      expect(await 框.innerText()).toContain(`王小二：提成比例${话}`);
+      expect(await 不横滚(page)).toBe(true);
+    }
+    await 输.fill("１２．３４"); await 输.blur();
+    expect(await 输.inputValue()).toBe("12.34");
+    const 李 = page.getByLabel(/李四.*的提成比例/);
+    await 李.fill("90"); await 李.blur();
+    expect(await 框.innerText()).toContain("合计超过 100%");
+    expect(await 存.isDisabled()).toBe(true);
+    await 李.fill(""); await 李.blur();
+    expect(await 李.inputValue()).toBe("0.00");
+    await 存.click();
+    await expect.poll(() => 窗(page, "__分")).toEqual({ u2: 12.34, u3: 0 });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("dt.field：Enter 存，存的时候就摆新值、刷新回来前不闪回旧值；Esc 放弃回旧值；没存上退回旧值、原因写在格子下面", async () => {
   const { page, errors } = await 开("field");
   try {

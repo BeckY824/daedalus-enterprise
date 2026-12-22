@@ -7,6 +7,8 @@
  */
 import { useEffect, useState } from "react";
 import { Button, Card, InputNumber, Select, Switch } from "antd";
+import RateInput from "./seg/RateInput";
+import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import SaveButton from "@/components/SaveButton";
 import { InfoTip } from "@/components/SchemeC";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -54,7 +56,7 @@ export default function SkillScoreCard() {
   const [公司草, set公司草] = useState<草 | null>(null);
   const [人, set人] = useState<string | null>(null);
   const [人草, set人草] = useState<草 | null>(null);
-  const [参草, set参草] = useState<{ 上级评: boolean; 自评: boolean; 上级比例: number | null } | null>(null);
+  const [参草, set参草] = useState<{ 上级评: boolean; 自评: boolean; 上级比例: 比例格 } | null>(null);
   // 草稿第一次产生时记住当时的基准 / 版本号：保存交这份，不取最新概况（别处刚改过就该被拒，不能被后来的刷新悄悄放过）；保存成功才清
   const [参基, set参基] = useState<参与基准 | null>(null);
   const [公司版, set公司版] = useState<number | null>(null);
@@ -75,9 +77,13 @@ export default function SkillScoreCard() {
   const 待 = 概况.待权重;
   const 公司值 = 公司草 ?? 转草(待 ? 待.公司 : 概况.存档.公司);
   const 现用公司 = 概况.存档.公司;
-  const 参值 = 参草 ?? (概况.待比例 ? { ...概况.参与方, 上级比例: 概况.待比例.上级比例 } : 概况.参与方);
+  const 原占比 = 概况.待比例?.上级比例 ?? 概况.参与方.上级比例;
+  const 参值 = 参草 ?? { ...概况.参与方, 上级比例: 原占比 };
   const 两边 = 参值.上级评 && 参值.自评;
-  const 参合格 = (参值.上级评 || 参值.自评) && typeof 参值.上级比例 === "number" && Number.isInteger(参值.上级比例) && 参值.上级比例 >= 0 && 参值.上级比例 <= 100;
+  // 填错的是原文字符串、清空是 null（T-0749）。只开一方时占比那格收起来，填错的不挡保存，交原来的
+  const 占比对 = typeof 参值.上级比例 === "number" && !比例格问题(参值.上级比例, "", true);
+  const 参合格 = (参值.上级评 || 参值.自评) && (占比对 || !两边);
+  const 交占比 = 占比对 ? (参值.上级比例 as number) : 原占比;
   const 目标 = 待 ?? 概况.存档;
   const 人的现值: 草 | null = 人 ? 转草(目标.按人[人] ?? 目标.公司) : null;
   const 人现用 = 人 ? (概况.存档.按人[人] ?? 概况.存档.公司) : null;
@@ -109,7 +115,7 @@ export default function SkillScoreCard() {
   const 改人草 = (v: 草) => { if (人草 == null) set人版(概况.存档.版本); set人草(v); };
   const 清人草 = () => { set人草(null); set人版(null); };
   const 放弃人 = () => { 清人草(); 重读(); };
-  const 改参草 = (v: { 上级评: boolean; 自评: boolean; 上级比例: number | null }) => { if (参草 == null) set参基(概况.参与基准); set参草(v); };
+  const 改参草 = (v: { 上级评: boolean; 自评: boolean; 上级比例: 比例格 }) => { if (参草 == null) set参基(概况.参与基准); set参草(v); };
   const 清参草 = () => { set参草(null); set参基(null); };
   const 放弃参 = () => { 清参草(); 重读(); };
   const 带名 = 概况.候选.map((c) => ({ value: c.id, label: c.单独一套 ? `${c.名}（已单独设）` : c.名 }));
@@ -176,16 +182,17 @@ export default function SkillScoreCard() {
             {两边 && (
               <li className="cdc-row"><span className="cdc-name">两边都开时，上级占</span>
                 <span className="cdc-days">
-                  <InputNumber data-set-id="business.skill_score_parties" aria-label="上级占比" min={0} max={100} step={1} precision={0} value={参值.上级比例} disabled={禁} onChange={(v) => 改参草({ ...参值, 上级比例: typeof v === "number" ? v : NaN })} />
-                  <span className="muted">%，自评占 {typeof 参值.上级比例 === "number" && !Number.isNaN(参值.上级比例) ? 100 - 参值.上级比例 : "—"}%</span>
+                  <RateInput data-set-id="business.skill_score_parties" aria-label="上级占比" className="pu-w120" 整 value={参值.上级比例} disabled={禁} 改={(v) => 改参草({ ...参值, 上级比例: v })} />
+                  <span className="muted">自评占 {typeof 参值.上级比例 === "number" ? 100 - 参值.上级比例 : "—"}%</span>
                 </span></li>
             )}
           </ul>
+          {两边 && 参值.上级比例 === null && <div className="cdc-err" role="alert">上级占比要填一个数</div>}
           {!参值.上级评 && !参值.自评 && <div className="cdc-err" role="alert">上级评和自评至少开一个</div>}
           {概况.能改 && (
             <div className="cdc-save">
               <SaveButton disabled={参草 == null || !参合格} data-testid="skill-score-save-parties"
-                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 参值.上级比例 as number }, 参基 ?? 概况.参与基准), 清参草)}>保存</SaveButton>
+                做={() => 做(() => 设打分参与方({ 上级评: 参值.上级评, 自评: 参值.自评, 上级比例: 交占比 }, 参基 ?? 概况.参与基准), 清参草)}>保存</SaveButton>
               <Button data-set-id="business.act.skillscorecard4" disabled={参草 == null} onClick={放弃参}>放弃修改</Button>
             </div>
           )}
