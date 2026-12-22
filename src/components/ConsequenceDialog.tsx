@@ -21,7 +21,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, Checkbox, Modal } from "antd";
-import ReasonChips, { 原因成句, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
+import { WhyOff } from "@/components/SchemeC";
+import ReasonChips, { 原因成句, 原因缺话, 原因选齐, type 原因设定 } from "@/components/ReasonChips";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 凭证无效话 } from "@/lib/enterprise/invalid-attach-texts";
 import InvalidProofUpload, { 丢弃凭证, type 已传凭证 } from "@/components/InvalidProofUpload";
@@ -110,6 +111,8 @@ export default function ConsequenceDialog({
   const 原因齐 = !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
   const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
+  /** 确认键为什么灰（T-0456）：和 能确认 同一组条件，正在提交不算 */
+  const 灰因 = 忙 ? null : (原因 && 原因缺话(原因, 选, 写)) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
 
   async function 确认() {
     if (!能确认) return;
@@ -148,7 +151,7 @@ export default function ConsequenceDialog({
           <Button onClick={取消} disabled={忙} type={默认否 ? "primary" : undefined} autoFocus={默认否}>
             {否 ?? "取消"}
           </Button>
-          <Button
+          <WhyOff why={灰因} placement="topRight"><Button
             type={默认否 ? "default" : "primary"}
             danger={危}
             loading={忙}
@@ -156,7 +159,7 @@ export default function ConsequenceDialog({
             onClick={() => void 确认()}
           >
             {是}
-          </Button>
+          </Button></WhyOff>
         </div>
       }
     >

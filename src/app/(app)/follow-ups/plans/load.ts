@@ -13,6 +13,8 @@ import { 北京今天零点 } from "@/lib/roster-week";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员, 只读角色 } from "@/lib/enterprise/permissions";
+import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
+import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 视图中跳过 } from "@/lib/enterprise/view-as";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 名下事项够不着 } from "@/lib/enterprise/follow-perm";
@@ -116,7 +118,9 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
   // 轻列表按列压紧再给页面（lib/plans-light.ts）：企业版 1.5 万条时页面小一半；压不了的照原样给
   const 紧 = 轻 && 负责人 ? 压轻(轻, 负责人) : null;
   // 回访计划（E-283 第 3 条）：核得过的带 回访去，行上的客户名点了去那个交付结清项目（lib/project/after-sale-plan-link.ts）
-  const 计划们 = await 带回访去处(me, plans);
+  // 同事挂在别线公海项目上的计划（T-0803）：行和条数不变，主题不给
+  const 别线计划 = await 别线计划们(me, [...plans, ...teamPlans]);
+  const 计划们 = (await 带回访去处(me, plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p));
 
   return {
     meId: me.id,
@@ -139,7 +143,7 @@ export async function 取计划页属性(me: Awaited<ReturnType<typeof requireUs
         ...[...new Map([...teamPlans, ...myPlans].map(p => [p.id, p])).values()].map((p) => ({
           key: `plan:${p.id}`,
           kind: "plan" as const,
-          标题: p.subject,
+          标题: 别线计划.has(p.id) ? 别线内容不显示 : p.subject,
           方式: p.method,
           计划时间: scheduleValue(p.plannedAt, p.plannedOn)!,
           完成时间: p.doneAt?.toISOString() ?? null,

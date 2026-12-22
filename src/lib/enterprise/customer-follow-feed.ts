@@ -321,7 +321,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const pids = 按项目滤 ? [...new Set([...最近.values()].flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] : [];
   const 能看 = new Set<string>();
   const 删了的 = new Map<string, string>();
-  const 不在公海 = new Set<string>();
+  const 不在公海 = new Map<string, string>(); // 不在公海的项目 → 它的客户
   if (pids.length) {
     // 限定层给的项目（没删的）；常见情形到这一句就够了，下面三样只在用得上时才查（一页最多多这几句，和行数无关）
     const ps = await prisma.project.findMany({ where: { id: { in: pids } }, select: { id: true, customerId: true, ownerId: true, pooledAt: true } });
@@ -329,7 +329,7 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     const 本页 = new Set(行们.map((r) => r.id));
     const 别家 = [...new Set(ps.map((p) => p.customerId).filter((c) => !本页.has(c)))];
     const 给了 = new Set(ps.map((p) => p.id));
-    for (const p of ps) if (!p.pooledAt) 不在公海.add(p.id);
+    for (const p of ps) if (!p.pooledAt) 不在公海.set(p.id, p.customerId);
     const 没给 = pids.filter((id) => !给了.has(id));
     const [看得到别家, 回避表, 删] = await Promise.all([
       别家.length ? 可见(别家) : Promise.resolve(new Set<string>()),
@@ -357,8 +357,8 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const 结果: Record<string, string> = {};
   // 公海里的客户：这一句里写的号码打公海码（E-628 三 审查必改 1），先打码再截
   const 公海们 = 最近.size ? await 在公海的客户们([...最近.keys()]) : new Set<string>();
-  // 客户或项目在别线公海（T-0766）：同客户页沟通，别人写的不给这一句，自己写的给、打码。客户不在公海、又没挂项目或项目不在公海的不用判
-  const 给看 = await 别线沟通给看(me, [...最近.values()].filter((f) => 公海们.has(f.customerId) || (f.projectNode && !不在公海.has(f.projectNode.projectId))), 公海们);
+  // 客户、项目、或项目的客户在别线公海（T-0766 / T-0803）：同客户页沟通，别人写的不给这一句，自己写的给、打码。客户不在公海、又没挂项目或挂的是这位自己没进公海的项目，不用判
+  const 给看 = await 别线沟通给看(me, [...最近.values()].filter((f) => 公海们.has(f.customerId) || (f.projectNode && 不在公海.get(f.projectNode.projectId) !== f.customerId)), 公海们);
   for (const [cid, f] of 最近) {
     const 档 = 给看.get(f.id);
     if (收起话(档)) continue;

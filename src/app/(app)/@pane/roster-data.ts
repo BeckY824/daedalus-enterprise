@@ -63,7 +63,7 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
             for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
           })
         : undefined,
-      // 项目在别线公海（T-0766）：同客户列表「最近一句」，别人写的不给，自己写的给、打码。这张名单不出公海客户，客户那一层不用查
+      // 项目、或项目的客户在别线公海（T-0766 / T-0803）：同客户列表「最近一句」，别人写的不给，自己写的给、打码。这张名单不出公海客户，客户那一层不用查
       企业 ? 别线沟通给看(me, [...new Map(客户们.flatMap((c) => c.followUps.map((f) => [f.id, f] as const))).values()], new Set()) : undefined,
     ]).then(([遮, , 档]) => [遮, 档] as const)
   );

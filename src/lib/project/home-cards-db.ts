@@ -79,7 +79,7 @@ export async function 将回公海的客户们(user: { id: string; role: string 
 
 /** user = 当前登录的人（按他能看的那一圈数）；摆的 默认就是首页那一列，单测可以传别的 */
 export const 数首页卡 = (...a: Parameters<typeof 数首页卡内>): ReturnType<typeof 数首页卡内> => 统计按未收窄范围算(() => 数首页卡内(...a));
-async function 数首页卡内(user: { id: string; role: string }, 今: Date = new Date(), 摆的: readonly 首页卡键[] = 首页摆的卡): Promise<首页卡数> {
+async function 数首页卡内(user: { id: string; role: string }, 今: Date = new Date(), 摆的: readonly 首页卡键[] = 首页摆的卡, 挡?: Prisma.ProjectWhereInput): Promise<首页卡数> {
   const [规则, 谁, 起算] = await Promise.all([生效组织规则(), 首页卡的人(user), 统计起算条件()]);
   const 圈: Prisma.ProjectWhereInput | undefined = 谁 ? { ownerId: { in: [...谁] } } : undefined;
   const 字典 = 字典of(企业版());
@@ -92,7 +92,7 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
     }
     const 负责人们 = 键 === "no-follow" ? await 暂未跟进负责人们(谁) : undefined;
     // 卡的条件和圈里都可能有 OR，放进 AND 不打架
-    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : [])] } });
+    return prisma.project.count({ where: { AND: [首页卡条件(键, 规则, 字典, 今, 负责人们), ...(圈 ? [圈] : []), ...(起算 && 起算截的卡.includes(键) ? [起算] : []), ...(挡 ? [挡] : [])] } });
   };
   const 数们 = await Promise.all(摆的.map(数));
   // -1 = 客户回收没开、-2 = 取数出错：都没有数（首页写「—」），不放进数里；出错的键另记在 没读出来，首页据此写「没读出来，刷新再试」
@@ -103,8 +103,8 @@ async function 数首页卡内(user: { id: string; role: string }, 今: Date = n
 }
 
 /** 「其中 N 单还没填签约日期」的 N：按本人可见范围，和项目页 ?f=no-sign-date 的名单条数同一个条件同一圈人（210） */
-export async function 数未填签约日期(user: { id: string; role: string }, 今: Date = new Date()): Promise<number> {
-  return (await 数首页卡(user, 今, ["no-sign-date"]))["no-sign-date"] ?? 0;
+export async function 数未填签约日期(user: { id: string; role: string }, 今: Date = new Date(), 挡?: Prisma.ProjectWhereInput): Promise<number> {
+  return (await 数首页卡(user, 今, ["no-sign-date"], 挡))["no-sign-date"] ?? 0;
 }
 
 /**

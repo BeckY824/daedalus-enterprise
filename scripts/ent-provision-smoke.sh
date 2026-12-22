@@ -23,6 +23,8 @@ if [ -z "$DIR" ]; then DIR="$(mktemp -d "${TMPDIR:-/tmp}/ent-prov.XXXXXX")"; TMP
 mkdir -p "$DIR"; [ -z "$(ls -A "$DIR")" ] || { echo "$DIR 不是空目录，换一个（本脚本只在空库上跑）" >&2; exit 1; }
 [ -n "${MODE}" ] || { if [ -f .next/BUILD_ID ]; then MODE=start; else MODE=dev; fi; }
 export DATABASE_URL="file:$DIR/crm.db" CRM_ENTERPRISE=1 COOKIE_SECURE=false
+# 冒烟不用任何真实第三方账号（开通脚本会要求核对指纹）
+for v in $(compgen -e | grep -E '^ENT_(TENCENT|DINGTALK|FEISHU)_' || true); do unset "$v"; done
 export AUTH_SECRET="${AUTH_SECRET:-smoke-$(openssl rand -hex 16)}"
 URL="http://127.0.0.1:${PORT}"
 say() { printf '▶ %s\n' "$*"; }

@@ -5,6 +5,8 @@ import { 客户关键词条件 } from "@/lib/search-keyword";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { requireUser } from "@/lib/auth";
 import { 别线公海客户们, 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 同事名下事项挡 } from "@/lib/enterprise/follow-perm";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
@@ -59,6 +61,8 @@ export type 客户近况 = {
   id: string;
   name: string;
   上次跟进: { occurredAt: string; type: string; method?: string | null; title: string; content: string } | null;
+  /** 有跟进、但都记在别线公海项目上时的那句话；没有这一格 = 照上次跟进说（T-0803） */
+  沟通说明?: string;
   /** 最早的那条没做完的计划——和记录页「下次跟进」那一块取的是同一条 */
   未完成计划: { id: string; subject: string; plannedAt: string; method: string } | null;
   /** 没做完的计划一共几条（记录页只摆最早那条，多出来的要在框里说一声） */
@@ -74,11 +78,13 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
   const me = await requireUser();
   // 企业版：上次跟进只取我看得到的项目上的（审核 11-18 权限 P1-5）
   const 可见 = typeof id === "string" && id ? await 客户跟进可见条件(me, id) : null;
+  // 挂在别线公海项目上、同事写的先排掉再取最近一条，不然自己更早写的那条出不来（T-0803）
+  const 口 = await 开AI口(me);
   const c = await prisma.customer.findUnique({
     where: { id },
     select: {
       ...显名列,
-      followUps: { ...(可见 ? { where: 可见 } : {}), orderBy: { occurredAt: "desc" }, take: 1, select: { occurredAt: true, type: true, method: true, title: true, content: true } },
+      followUps: { where: 口.沟通({}, 可见), orderBy: { occurredAt: "desc" }, take: 1, select: { id: true, ownerId: true, occurredAt: true, type: true, method: true, title: true, content: true } },
       plans: { where: { done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], select: { id: true, subject: true, ownerId: true, plannedAt: true, plannedOn: true, method: true } },
       contacts: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } },
       opportunities: { orderBy: { createdAt: "desc" }, select: { id: true, name: true } },
@@ -88,7 +94,8 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
   if (!c) return null;
   // 别线公海客户：只给 id 与名字（P-公海-21，E-881），跟进、计划、联系人、商机都不出
   if (await 别线公海只读(me, c.id)) return { id: c.id, name: 公海名打码(客户显名(c), true), 上次跟进: null, 未完成计划: null, 未完成计划数: 0, contacts: [], opportunities: [], 有WhatsApp: false };
-  const f = c.followUps[0];
+  const f = (await AI可读沟通(me, c.followUps, c.id))[0]; // 留下的别线行是自己写的：号码打码
+  const 沟通说明 = await 口.沟通空话(c.id, 可见, f ? 1 : 0);
   const 公 = (await 在公海的客户们([c.id])).has(c.id);
   // E-1011：「同时完成计划」默认只取我能动的（我自己名下的；同事名下的只能看，不能顺手完成）；口径同 同事名下事项挡，系统管理员、非企业版不拦
   const 挡过 = new Map<string, boolean>();
@@ -99,6 +106,7 @@ export async function 取客户近况(id: string): Promise<客户近况 | null> 
     id: c.id,
     name: 公海名打码(客户显名(c), 公),
     上次跟进: f ? { occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 公海文字打码(f.title, 公), content: 公海文字打码(f.content, 公) } : null,
+    ...(沟通说明 ? { 沟通说明 } : {}),
     未完成计划: p ? { id: p.id, subject: 公海文字打码(p.subject, 公), plannedAt: scheduleValue(p.plannedAt, p.plannedOn)!, method: p.method } : null,
     未完成计划数: 我的计划.length,
     contacts: c.contacts,

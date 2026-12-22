@@ -86,3 +86,19 @@ export function 刷新则清(): void {
     if (nav?.type === "reload") 清看板位置();
   } catch { /* 忽略 */ }
 }
+
+/**
+ * 「再看」交给服务端的查询串（T-0805）。这一页画出来时就不能按号码筛（电话字段藏着）：地址上留着的手机号、「联系电话 有 / 无」本来就没生效，去掉再交，
+ * 不然服务端会当成旧页面一直拒绝。能按号码筛的原样交：中途被藏掉时由服务端拒绝并提示刷新
+ */
+export function 看板查询串(查询: string, 能按号码筛: boolean): string {
+  if (能按号码筛) return 查询;
+  const q = new URLSearchParams(查询);
+  const xf = q.get("xf") ?? "";
+  const 留 = xf.split(";").filter((x) => !x.startsWith("hasphone:")).join(";");
+  if (!q.has("phone") && 留 === xf) return 查询;
+  q.delete("phone");
+  if (留) q.set("xf", 留);
+  else q.delete("xf");
+  return q.size ? `?${q}` : "";
+}

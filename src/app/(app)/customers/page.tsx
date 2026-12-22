@@ -59,7 +59,7 @@ import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
-import { 客户页看板条件 } from "./board-query";
+import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
 import { 读市场身份, 是部门市场无市场角色 } from "@/lib/enterprise/market-view-db";
@@ -163,7 +163,7 @@ async function 记的看法(): Promise<string | undefined> {
  */
 async function 看板体(me: SessionUser, sp: Awaited<SP>) {
   // 条件和列底「再看」同一份（board-query.ts）；sort 给看板每列的序、临时切成的项目列表排表头用（客户的排序在看板视图里不起作用）
-  const { 项目, 客户, 仅项目客户 } = await 客户页看板条件(sp);
+  const { 项目, 客户, 仅项目客户 } = await 客户页看板首屏条件(sp, me.id);
   return 项目页(me, 项目, { 客户, 仅项目客户 });
 }
 

@@ -106,7 +106,7 @@ it.each(宽们)("%ipx 合同卡：不横滚、按钮不挤、长合同号折行�
     expect(干净(await 量(page))).toEqual(全好);
     await page.getByRole("button", { name: /作\s*废/ }).first().click();
     const 框 = page.locator(".ant-modal").last(); await 框.waitFor();
-    const 能点 = await 框.evaluate((m) => [...m.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0).map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (b === e || b.contains(e)); }));
+    const 能点 = await 框.evaluate((m) => [...m.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0).map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (b === e || b.contains(e) || (b.disabled && e === b.closest(".why-off"))); }));
     expect(能点.length).toBeGreaterThan(0); expect(能点.every(Boolean)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
@@ -129,7 +129,7 @@ it.each(宽们)("%ipx 回款凭证 / 确认 / 汇率（含重取）：不横滚�
     expect(干净(await 量(page))).toEqual(全好);
     await page.getByTestId("pay-revoke").first().click();
     const 框 = page.locator(".ant-modal").last(); await 框.waitFor();
-    const 能点 = await 框.evaluate((m) => [...m.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0).map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (b === e || b.contains(e)); }));
+    const 能点 = await 框.evaluate((m) => [...m.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().width > 0).map((b) => { const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!e && (b === e || b.contains(e) || (b.disabled && e === b.closest(".why-off"))); }));
     expect(能点.length).toBeGreaterThan(0); expect(能点.every(Boolean)).toBe(true);
     expect(errors).toEqual([]);
   } finally { await page.close(); }

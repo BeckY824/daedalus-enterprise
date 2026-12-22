@@ -22,6 +22,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useRunningCount } from "@/lib/ai-jobs";
 import type { AI计次 } from "@/lib/ai-meter";
+import { AI用完话 } from "@/lib/disabled-why";
 
 const 不计次: AI计次 = { 计次: false, 还剩: null, 上限: null };
 
@@ -97,7 +98,7 @@ export default function AiCost({ 次 = 1 }: { 次?: number }) {
   const { 计次, 还剩 } = useAiMeter();
   if (!计次) return null;
   return (
-    <span className="ai-cost" title={还剩 === 0 ? "AI 次数已用完，可刷新余额或在设置填自己的模型 Key" : `会用掉 ${次} 次 AI 额度`}>
+    <span className="ai-cost" title={还剩 === 0 ? AI用完话 : `会用掉 ${次} 次 AI 额度`}>
       {还剩 === 0 ? "已用完" : `${次} 次`}
     </span>
   );

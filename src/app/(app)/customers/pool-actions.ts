@@ -4,7 +4,7 @@
  * 公海的动作（2026-10-03，0.46.15 第 6 块）：放进公海、领取、老板分配（2026-10-20）、撤销（每个动作的提示条上都有）。
  * 规矩在 lib/pool.ts、自动掉公海在 lib/pool-db.ts。
  */
-import { 客户冷却问题, 客户冷却中的人们, 项目冷却中的人们, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
+import { 客户冷却问题, 读冷却设置 } from "@/lib/enterprise/return-cooldown-db";
 import { 内容是复制上一条 } from "@/lib/enterprise/meaningless-dup";
 import { 复制读法限频 } from "@/lib/enterprise/copy-hint";
 import { revalidatePath } from "next/cache";
@@ -46,7 +46,7 @@ import { 在事务里分公海项目们, type 分项目上下文, type 分项目
 import { 能进公海的阶段, 持有上限起点, 整批核上限, 整批或不做, 整批超上限, 领公海项目准备, 领取公海项目们, 在事务里领公海项目们, type 领项目上下文 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 公海按线拦, 公海领取按线拦 } from "@/lib/enterprise/pool-line-guard";
-import { 项目回避人, 还原清掉的组员 } from "@/lib/project/pool-owner";
+import { 还原清掉的组员 } from "@/lib/project/pool-owner";
 import { 换负责人待办 } from "@/lib/project/carry-tasks";
 import { 占额度们, 通知待审批, 作废已放回, 今日已用, 找审批人, 记管理员放回, 驳回后重新计时, 能批, 抢定, 通知申请人结果, 每日上限, 客户不在名下说明, 审批页, type 拆分结果 } from "@/lib/enterprise/release-cap";
 import { 查完再写 } from "@/lib/check-then-write";
@@ -80,7 +80,7 @@ import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读客户状态, 项目的客户们, 原状态记到出公海痕, 存原状态, 读原状态, 写回出公海前状态, 写回进公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import {
-  能查重领取, 不是市场成员查重领取话, 没撞上公海话, 查重领取作废, 查重领取换人, 公海客户的原负责人, 客户创建人, 要回避, 最近的公海项目, 最近的在推项目,
+  能查重领取, 不是市场成员查重领取话, 没撞上公海话, 查重领取作废, 查重领取换人, 最近的在推项目,
   查重领取候选们, 查重领取理由, 候选挑不到为什么, 挑不到话, 查重领取记沟通, 查重领取口径, 撞上的联系人, 查重领取建线索项目, 认对接人, 落对接人, 发起人领不回, type 认好的对接人, type 录的对接人,
 } from "@/lib/enterprise/dedupe-claim";
 import { 可选渠道们 } from "@/lib/enterprise/channel-options";
@@ -91,7 +91,8 @@ import type { 可选渠道 } from "@/components/ChannelPicker";
 import { 客户显名, 客户引, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 在一轮里 } from "@/lib/enterprise/digest-round";
-import { 查重领取没开通话, 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 自动分配写时能用, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
+import { 查重领取回避, 查重领取方式问题, 指定领候选, 指定领问题, 指定领超了话, 指定的人还能接, 没指定成话, 请选接手人话, 规则没开话, 自动分配刚打开话, type 指定领框 } from "@/lib/enterprise/dedupe-claim-designate";
 import { 挑人理由话 } from "@/lib/enterprise/paid-assign";
 export type 公海结果 =
   | {
@@ -1040,7 +1041,7 @@ const 查重领取最多重挑 = 5;
 
 /** 查重领取框打开时取：用不用填渠道 / 对接人（看两条路的开关）、能选的渠道、这位客户的联系人、默认对接人。服务端照样重查号码，没撞上公海 = error */
 export type 查重领取框 =
-  | { ok: true; 新建线索项目: boolean; 客户名: string; 渠道们: 可选渠道[]; 联系人们: 框里的联系人[]; 默认对接人: string | null }
+  | { ok: true; 新建线索项目: boolean; 客户名: string; 渠道们: 可选渠道[]; 联系人们: 框里的联系人[]; 默认对接人: string | null; /** 自动分配关着（T-0811）：要选人，能选的在这里 */ 指定?: 指定领框 }
   | { ok: false; error: string };
 
 export type 框里的联系人 = { id: string; name: string; position: string | null };
@@ -1056,12 +1057,9 @@ async function 查重领取校验挑客户(类型: string, 值: string, me: Awai
   if (!找.ok) return 找;
   const { 挑, 号 } = 找;
   if (await 发起人领不回(prisma, 挑, me.id)) return { ok: false as const, error: 原负责人不能领回提示 };
-  // 打开框就说清领不了的（交的时候 查重领取 照样再判）：自动分配用不了、移交中、标了无效
-  if (!(await 我能用的分配方式(me)).some((x) => x.i === 1)) {
-    return { ok: false as const, error: !自动分配能用() ? 查重领取没开通话 : (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
-  }
-  const 移交中 = await 移交中不能领([挑.id], "领");
-  if (移交中) return { ok: false as const, error: 移交中 };
+  // 打开框就说清领不了的（交的时候 查重领取 照样再判）：分配方式用不了、移交中、标了无效
+  const 不行 = (await 查重领取方式问题(me, !自动分配能用())) ?? (await 移交中不能领([挑.id], "领"));
+  if (不行) return { ok: false as const, error: 不行 };
   if ((await 无效的([挑.id])).size) return { ok: false as const, error: 无效不能领提示 };
   return { ok: true as const, 挑, 号 };
 }
@@ -1071,9 +1069,11 @@ export async function 查重领取框数据(类型: string, 值: string, 客户i
   const 验 = await 查重领取校验挑客户(类型, 值, me, 客户id);
   if (!验.ok) return 验;
   const { 挑, 号 } = 验;
-  if (!查重领取口径.新建线索项目) return { ok: true, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
+  const org = 自动分配能用() ? null : await 权限组织();
+  const 指定 = org ? { 指定: await 指定领候选(org, me, 挑.id, 查重领取口径.新建线索项目) } : {};
+  if (!查重领取口径.新建线索项目) return { ok: true, ...指定, 新建线索项目: false, 客户名: 号码型名打码(客户显名(挑)), 渠道们: [], 联系人们: [], 默认对接人: null };
   const 联系人们 = await 看全部(() => prisma.contact.findMany({ where: { customerId: 挑.id, deletedAt: null }, orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }], select: { id: true, name: true, position: true } }));
-  return { ok: true, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
+  return { ok: true, ...指定, 新建线索项目: true, 客户名: 号码型名打码(客户显名(挑)), 渠道们: await 可选渠道们(), 联系人们, 默认对接人: 号 ? await 撞上的联系人(prisma, 挑.id, 号) : null };
 }
 
 /**
@@ -1105,15 +1105,16 @@ export async function 查重领取复制上一条(类型: string, 值: string, �
  * 原负责人回避（P-公海-04）：用户 11-19「仅对创建人豁免，对其他人有效」——发起人是原负责人且不是客户创建人照旧拦；
  * 自动分配不挑原负责人，除非他是客户创建人（dedupe-claim.ts 要回避）。
  * 事务提交后：通知接手人（P-转-17，不走接手人确认）、操作日志一条、重算客户三态。
+ * 自动分配关着（付费开关，T-0811）：改成「领取并指定分配」，指定给 必填，核人见 dedupe-claim-designate.ts；开着时交了 指定给 一律拒（不能借它绕过轮流）。
  * 要传附件（F-054）：框里挑了截图 / 录音才交 true，领成了签一张附件票（见 查重领取附件票）随结果回去
  */
-export async function 查重领取(类型: string, 值: string, 沟通: 查重领取沟通, 客户id?: string | null, 新项目?: 查重领取新项目, 要传附件?: boolean): Promise<查重领取结果> {
+export async function 查重领取(类型: string, 值: string, 沟通: 查重领取沟通, 客户id?: string | null, 新项目?: 查重领取新项目, 要传附件?: boolean, 指定给?: string | null): Promise<查重领取结果> {
   const me = await requireUser();
   const b = await getBusiness();
   if (!企业版() || b.projectMode !== true) return { ok: false, error: "查重领取只在企业版项目模式里有" };
   const org = await 权限组织();
   if (!org || !能查重领取(org, me.id)) return { ok: false, error: 不是市场成员查重领取话 };
-  if (!(await 规则开着("线索分配"))) return { ok: false, error: 挑不到话("规则「线索分配」没开，查重领取只能自动分配") };
+  if (!(await 规则开着("线索分配"))) return { ok: false, error: 自动分配能用() ? 挑不到话("规则「线索分配」没开，查重领取只能自动分配") : 规则没开话 };
   // 沟通先验（必填同记沟通）：没写的整笔不做
   if (!沟通 || typeof 沟通 !== "object") return { ok: false, error: "领取时必须写一条沟通记录" };
   const 认 = await 认跟进方式({ ...沟通 });
@@ -1131,14 +1132,12 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   const cid = 挑.id;
   // 发起人是原负责人（和向导「原负责人是我」同一个判断）、又不是客户创建人：领不回
   if (await 发起人领不回(prisma, 挑, me.id)) return { ok: false, error: 原负责人不能领回提示 };
-  const 原负责人 = await 公海客户的原负责人(prisma, cid);
-  const 创建人 = await 客户创建人(prisma, cid);
-  // 只能自动分配：自动分配这一项要还启用、这个人的角色能用（同建档向导 定分配方式）
-  if (!(await 我能用的分配方式(me)).some((x) => x.i === 1)) {
-    return { ok: false, error: !自动分配能用() ? 查重领取没开通话 : (await 挡分配方式(me, 1)) ?? `「${await 分配方式叫法(1)}」已停用，查重领取只能自动分配；请找系统管理员` };
-  }
-  const 移交中 = await 移交中不能领([cid], "领");
-  if (移交中) return { ok: false, error: 移交中 };
+  // 自动分配关着才指定（交了人才算；读库不看缓存）。这一项要还启用、这个人的角色能用（同建档向导 定分配方式）
+  const 指定 = typeof 指定给 === "string" && 指定给 ? 指定给 : null;
+  if (指定 && (await 自动分配写时能用(prisma))) return { ok: false, error: 自动分配刚打开话 };
+  if (!指定 && !自动分配能用()) return { ok: false, error: 请选接手人话 };
+  const 不行 = (await 查重领取方式问题(me, !!指定)) ?? (await 移交中不能领([cid], "领"));
+  if (不行) return { ok: false, error: 不行 };
   if ((await 无效的([cid])).size) return { ok: false, error: 无效不能领提示 };
   // 对接人以这次录的为准：同名挂原人（不改原信息）、不同名在客户下新建（事务里建，挑不到人一起回滚）
   let 对接人: 认好的对接人 | null = null;
@@ -1155,19 +1154,14 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
     if (不行) return { ok: false, error: 不行 === "停用" ? "这个渠道不存在或已停用，换一个" : 不行 };
     渠道 = 落.id!;
   }
-  const 目标 = await 最近的公海项目(prisma, cid);
-  // 回避：客户的原负责人、最近那条公海项目的原负责人（都认 poolPrevOwnerId 列 = 「最近一次把它放进公海的人」），客户创建人豁免
-  const 回避原 = 拦原负责人()
-    ? [原负责人, 目标 ? await 项目回避人(prisma, 目标.id) : null].filter((x): x is string => !!x && 要回避(x, 创建人))
-    : [];
-  // E-926 二：自动挑人也跳过还在冷却里的人（客户、要挂的旧项目各一份名单）；创建人豁免只管上面的回避，冷却期内不放行
-  const 冷 = new Set<string>(await 客户冷却中的人们(cid));
-  if (!新建 && 目标) for (const x of await 项目冷却中的人们(目标.id)) 冷.add(x);
-  const 回避 = [...new Set([...回避原, ...冷])];
+  // 原负责人回避、放回冷却：自动挑人跳过，指定也不能选
+  const { 原负责人, 目标, 回避 } = await 查重领取回避(cid, 新建);
   // 分配方向看客户地址 → 项目所在地（只领旧项目那条路看那条公海项目）→ 客户的号 → 我的事业部
   // 判无效待补（invalid-makeup.ts）：只在这次算本月已分时用（新建线索项目、或没有公海项目可挂；同下面 查满）
-  const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, 新建 || !目标);
-  const way = await 分配方式叫法(1);
+  const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, !指定 && (新建 || !目标)); // 指定不用待补（同平时指定分配）
+  const 人不行 = 指定 ? await 指定领问题(org, me, 指定, cid, 候.向.线, 回避) : null;
+  if (人不行) return { ok: false, error: 人不行 };
+  const way = await 分配方式叫法(指定 ? 0 : 1);
   // 计不计本月已分：只领旧项目那条路挂的是线索公海里带出来的那条 = 不计（同 assign-actions 这条算数 = counted && !p.pooledAt），也就不卡满额
   const 恢复过 = await 恢复过要计数(prisma, cid);
   const 查满 = 候.查满 && (新建 || !目标 || 恢复过);
@@ -1178,13 +1172,13 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   let 带出 = 0;
   await 钉住老签约();
   for (;;) {
-    const 谁 = 挑接手人(底.排位(), 跳过, 查满, 底.不限额);
+    const 谁 = 指定 ?? 挑接手人(底.排位(), 跳过, 查满, 底.不限额);
     if (!谁) {
       // 超持有上限的那句（整批超上限）带着别的销售名下的数和上限，不给市场成员看：只说原因
       if (超上限) return { ok: false, error: 挑不到话("能接的销售名下客户都到持有上限了") };
       return { ok: false, error: 挑不到话(候选挑不到为什么(候, 底)) };
     }
-    const 为什么 = 查重领取理由(候, 挑人理由话(挑的理由(底.排位(), 跳过, 查满, 谁, 底.不限额)));
+    const 为什么 = 查重领取理由(候, 指定 ? `${me.name} 指定` : 挑人理由话(挑的理由(底.排位(), 跳过, 查满, 谁, 底.不限额)));
     let 项目id = "";
     let 沟通id = "";
     let 算数 = false;
@@ -1194,11 +1188,13 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         // 查重领取带出线索公海的旧项目算跟着客户带过去的（超时未跟进自动转不起算，总控 11-20 定）
         公海项目痕: 跟着客户痕,
         然后: async (tx, 出) => {
-          if (!(await 自动分配写时能用(tx))) throw new 查重领取作废(查重领取没开通话); // 付费开关以写入这一刻为准（T-0577），整笔回滚
+          // 付费开关以写入这一刻为准（T-0577），整笔回滚：关着只能指定，开着只能自动
+          if ((await 自动分配写时能用(tx)) === !!指定) throw new 查重领取作废(指定 ? 自动分配刚打开话 : 请选接手人话);
+          if (指定) await 指定的人还能接(tx, 指定);
           // 没出来：事务里读到刚被标了无效（公海客户出手 跳过）或刚被别人领走；回滚后按哪种说（下面 catch）
           if (出.到.length !== 1) throw new 查重领取作废("这位客户刚被别人领走了，这次没领");
           // 事务里按重读的本月分配数再挑一遍：还是他才写（同 自动分给 的复核）
-          if (挑接手人(底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined), 跳过, 查满, 底.不限额) !== 谁) throw new 查重领取换人(false);
+          if (!指定 && 挑接手人(底.排位(undefined, await 本月分配行(候.人们, 候.月, tx), 底.用补位 ? await 待用补位行(候.人们, tx) : undefined), 跳过, 查满, 底.不限额) !== 谁) throw new 查重领取换人(false);
           // 判无效补发（invalid-makeup.ts，用户 11-20）：他有方向对得上的待补 = 补发，不算本月已分、不查满额
           const 补位id = 底.用补位 ? await 找待用补位(tx, 谁, 候.向.线) : null;
           if (!补位id && 查满 && !底.不限额 && 满了(await 本月已分(谁, 候.月, tx), await 配额of(谁, tx))) throw new 查重领取换人(true);
@@ -1222,9 +1218,11 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         },
       });
       // 挑中的这位超了持有上限（M-公海-18）：整笔回滚，顺延下一位
+      if (!r.ok && 指定) return { ok: false, error: await 指定领超了话(谁, cid) }; // 指定的不顺延给别人
       if (!r.ok) { 超上限 = true; 跳过.add(谁); continue; }
     } catch (e) {
       if (e instanceof 查重领取换人) {
+        if (指定) return { ok: false, error: 没指定成话("他本月的分配名额已满") };
         if (e.满) { 跳过.add(谁); continue; }
         if (++重挑 > 查重领取最多重挑) return { ok: false, error: "同时分配的太多，这次没领，请稍后再试" };
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);
@@ -1238,7 +1236,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
     const 项目名 = (await 看全部(() => prisma.project.findUnique({ where: { id: 项目id }, select: { name: true } })))?.name ?? "";
     await recordAudit({
       user: me, action: "claim", entity: "Customer", entityId: cid,
-      summary: `经${名字钥匙(类型) ? "同名" : "号码"}查重从公海领取${b.customer}${客户引(挑)}（${新建 ? "新建线索项目" : "项目"}「${项目名}」），自动分配给「${接手人}」，并记了一条沟通`,
+      summary: `经${名字钥匙(类型) ? "同名" : "号码"}查重从公海领取${b.customer}${客户引(挑)}（${新建 ? "新建线索项目" : "项目"}「${项目名}」），${指定 ? "指定" : "自动"}分配给「${接手人}」，并记了一条沟通`,
       detail: { 查重领取: true, 新建线索项目: 新建, 号码类型: 钥匙, 项目: 项目id, 给: 谁, 原负责人, 分配方式: way, 为什么, ...(新建 ? { 渠道, 对接人: 新项目?.对接人?.名字 ?? null, 新建对接人: !!对接人 && "建" in 对接人 } : {}) },
     });
     // 项目上也记一条（同 assign-actions 分项目给）：项目的操作日志里看得到这次分配
@@ -1247,14 +1245,14 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
       summary: `分配新线索「${项目名}」给 ${接手人}${候.向.线 ? `（${候.向.线}）` : ""}${算数 ? "" : "，不计数"}`,
       detail: { toUserId: 谁, fromUserId: 原负责人, line: 候.向.线, kind: "营销", counted: 算数, month: 候.月, 分配方式: way, 查重领取: true },
     });
-    await 分配通知(me, [{ projectId: 项目id, toUserId: 谁 }], true,
+    await 分配通知(me, [{ projectId: 项目id, toUserId: 谁 }], !指定,
       `${me.name} 查号码撞上公海里的这位${b.customer}，领取时记了一条沟通，${b.customer}连项目一起给你${带出 ? `；名下还有 ${带出} 条从公海带出来的旧项目` : ""}`);
     await 存沟通后重算三态(cid);
     刷新([cid]);
     revalidatePath("/projects");
     revalidatePath("/leads");
     const 附件票 = 要传附件 === true && 沟通id ? { followUpId: 沟通id, 票: await 签首条附件票(me.id, 沟通id) } : null;
-    return { ok: true, 提示: `已领取并自动分配给 ${接手人}，沟通已记在${新建 ? "新建的线索项目" : "项目"}「${项目名}」上`, 接手人, 项目: 项目名, 为什么, ...(附件票 ? { 首条附件票: 附件票 } : {}) };
+    return { ok: true, 提示: `已领取并${指定 ? "指定" : "自动"}分配给 ${接手人}，沟通已记在${新建 ? "新建的线索项目" : "项目"}「${项目名}」上`, 接手人, 项目: 项目名, 为什么, ...(附件票 ? { 首条附件票: 附件票 } : {}) };
   }
 }
 

@@ -6,7 +6,8 @@ import { 回访计划去项目 } from "./after-sale-plan-link";
 import { 看得到的客户 } from "@/lib/project/db";
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import type { 谁 } from "@/lib/enterprise/permissions";
-import { 别线公海客户们, 别线公海只给名, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
+import { 别线公海客户们, 别线公海只给名, 别线公海项目只给名, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 项目链接们 } from "./customer-detail-direct";
 import { dayjs } from "@/lib/utils";
 import type { 组 } from "@/lib/plans-groups";
@@ -85,9 +86,9 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
   const 项目们 = await prisma.project.findMany({
     where: { customerId: { in: 客户们 }, result: null },
     orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
-    select: { id: true, name: true, customerId: true, level: true },
+    select: { id: true, name: true, customerId: true, level: true, pooledAt: true },
   });
-  const 项目of = new Map<string, { id: string; name: string; level: string | null }>();
+  const 项目of = new Map<string, { id: string; name: string; level: string | null; pooledAt: Date | null }>();
   for (const p of 项目们) if (!项目of.has(p.customerId)) 项目of.set(p.customerId, p);
   // 没有进行中项目的去客户页，但客户详情不一定进得去（只负责项目的人、把客户分出去的市场，P-转-10）。
   // 进不去的退到自己看得到的最近一个项目（已结束的也算）；市场已分出去的项目详情也进不去（P-看-06）。都没有就不给去处，行上照样能勾完成
@@ -131,7 +132,10 @@ async function 补详情(要: readonly { key: string; 组: 组 }[], 给的我id?
   // 开关「公海按业务线」开着：别人在别线公海客户上的事项只给客户名（P-公海-21），正文、项目名遮掉，行和条数不变；自己名下的照给
   const 公海ids = [...plans, ...tasks].filter((x) => x.客户在公海 && x.ownerId !== 我id).map((x) => x.customerId);
   const 别线 = 我 ? await 别线公海客户们(我, 公海ids) : 我id ? await 别线公海只给名(我id, 公海ids) : new Set<string>();
-  const 遮 = (x: { ownerId: string; customerId: string }) => (x.ownerId !== 我id && 别线.has(x.customerId) ? { 内容: 别线内容不显示, projectName: null, projectLevel: null } : {});
+  // 项目在别线公海（T-0803）：同事挂在上面的计划同样遮；带出来的项目只给名，不给级别
+  const [别线计划, 只名] = 看的人 ? await Promise.all([别线计划们(看的人, plans), 别线公海项目只给名(看的人.id, [...项目of.values()].filter((p) => p.pooledAt).map((p) => p.id))]) : [new Set<string>(), new Set<string>()];
+  for (const p of 项目of.values()) if (只名.has(p.id)) p.level = null;
+  const 遮 = (x: { id: string; ownerId: string; customerId: string }) => (x.ownerId !== 我id && (别线.has(x.customerId) || 别线计划.has(x.id)) ? { 内容: 别线内容不显示, projectName: null, projectLevel: null } : {});
 
   const 详 = new Map<string, Omit<复盘待办行, "组">>();
   for (const p of plans)
