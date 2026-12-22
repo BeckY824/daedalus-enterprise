@@ -299,5 +299,6 @@
 .fee-set-err { color: var(--danger-text); margin: 0; }
 
 /* 提成比例 · 按人设置：每人选结算口径（T-0497）的口径下拉、结算金额比例格 */
-.pu-inline { display: inline-flex; gap: 8px; align-items: center; }
+.pu-inline { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pu-w120 { width: 120px; }
+.pu-err { color: var(--danger-text); }
