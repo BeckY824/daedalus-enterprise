@@ -19,6 +19,7 @@ import { 库忙错误 } from "@/lib/check-then-write";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { invalidateSettingsCache } from "@/lib/settings";
+import type { FxDeps } from "@/lib/fx";
 import { 写xlsx } from "@/lib/xlsx-write";
 import { 写一批 } from "@/lib/enterprise-import/apply";
 import { 撤回一批, 恢复一批 } from "@/lib/enterprise-import/revert";
@@ -49,8 +50,14 @@ beforeEach(async () => {
 afterEach(async () => { await 拨(); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); vi.useRealTimers(); });
 
 const 过 = (毫秒: number) => vi.setSystemTime(Date.now() + 毫秒);
-/** 汇率接口：取到固定的数 / 一律取不到 */
-const 汇 = (率: number | null) => ({ cache: { get: async () => null, set: async () => {} }, fetch: (async () => (率 === null ? new Response("", { status: 500 }) : new Response(JSON.stringify({ rate: 率 })))) as never, attempts: 1 });
+/** 汇率接口（注入，不连网）：那几天每天都是这个数 / 一律取不到 */
+const 汇 = (率: number | null): Partial<FxDeps> => ({
+  attempts: 1, cache: { get: async () => null, set: async () => {} } as never,
+  fetchImpl: vi.fn(async (u: string | URL | Request) => {
+    const q = new URL(String(u)).searchParams;
+    return 率 === null ? new Response("", { status: 500 }) : new Response(JSON.stringify({ head: { rep_code: "200" }, data: { searchlist: [q.get("currency")] }, records: [{ date: q.get("endDate"), values: [String(率)] }] }), { status: 200 });
+  }) as never,
+});
 const 无网 = 汇(null);
 const 表of = async (改: 填) => {
   const r = await 以谁的身份(管.id, () => 导出核对表(管, new Date()));
@@ -62,10 +69,10 @@ const 表of = async (改: 填) => {
 type 表 = Awaited<ReturnType<typeof 表of>>;
 const 比 = async (表: 表, u = 财务, 带确认 = false): Promise<核对计划> => { const r = await 以谁的身份(u.id, () => 比对核对表(u, 表, new Date(), { 带确认 })); if (!r.ok) throw new Error(r.error); return r; };
 const 开 = (表: 表, 选: Partial<开批选项> = {}, u = 财务) => 以谁的身份(u.id, () => 开核对批次(u, 表, { 依据: "E-1425", 取汇率: 无网, ...选 }));
-const 接着写 = (id: string, u = 财务, 段长毫秒?: number) => 以谁的身份(u.id, () => 写核对批次(u, id, { 取汇率: 无网, 段长毫秒 }));
+const 接着写 = (id: string, u = 财务, 段长毫秒?: number, 取汇率 = 无网) => 以谁的身份(u.id, () => 写核对批次(u, id, { 取汇率, 段长毫秒 }));
 const 好 = <T extends { ok: boolean }>(r: T) => { if (!r.ok) throw new Error((r as unknown as { error: string }).error); return r as Extract<T, { ok: true }>; };
 /** 一口气写完 */
-const 写 = async (改: 填, 选: Partial<开批选项> = {}, u = 财务) => { const o = 好(await 开(await 表of(改), 选, u)); return 好(await 接着写(o.批次Id!, u)); };
+const 写 = async (改: 填, 选: Partial<开批选项> = {}, u = 财务) => { const o = 好(await 开(await 表of(改), 选, u)); return 好(await 接着写(o.批次Id!, u, undefined, 选.取汇率)); };
 const 撤 = (id: string, u = 管, 段长毫秒?: number) => 以谁的身份(u.id, () => 撤核对批次(u, id, "导错了", { 段长毫秒 }));
 /** 业务表整行；updatedAt 是系统自己的时刻，不算 */
 const 业务 = async () => {
@@ -244,6 +251,8 @@ describe("外币", () => {
     await prisma.entProjectPayment.update({ where: { id: "p-3" }, data: { fxManual: true, fxManualReason: "手填", fxSource: "manual" } });
     const 各 = async (改: Record<string, string | number>) => { await 写({ 回款: { "p-3": 改 } }); return 款("p-3"); };
     expect(await 各({ 回款币种: "EUR" })).toMatchObject({ currency: "EUR", fxRate: null, fxManual: false, fxManualReason: null });
+    await 写({ 回款: { "p-3": { 回款币种: "USD" } } }, { 取汇率: 汇(6.9) });
+    expect(await 款("p-3")).toMatchObject({ currency: "USD", fxRate: 6.9, fxManual: false });
     expect(await 各({ 回款币种: "GBP", 汇率: 9.1 })).toMatchObject({ currency: "GBP", fxRate: 9.1, fxManual: true });
     expect(await 各({ 回款日期: 北京(6, 8).toISOString().slice(0, 10) })).toMatchObject({ fxRate: 9.1, fxManual: true });
     expect(await 各({ 回款币种: "CNY" })).toMatchObject({ currency: "CNY", fxRate: null, fxRateDay: null, fxSource: null, fxManual: false });
@@ -266,8 +275,8 @@ describe("外币", () => {
     expect((await 比(await 表of(改))).外币缺汇率[0].日).toBe(北京(3, 12).toISOString().slice(0, 10));
     const r = await 写(改);
     expect([r.写成步, (await 单("o-jia")).settleCurrency, (await 款("p-1")).amount, (await 单("o-bing")).brokerFee]).toEqual([1, "CNY", 100.1, 25]);
-    await prisma.entProjectFx.create({ data: { projectId: "o-jia", currency: "USD", rate: 7.1, day: "x", source: "manual" } as never });
-    expect((await 写({ 主表: { "o-jia": { 结算币种: "USD" } } })).没写).toEqual([]);
+    expect((await 写({ 主表: { "o-jia": { 结算币种: "USD" } } }, { 取汇率: 汇(7.1) })).没写).toEqual([]);
+    expect(await prisma.entProjectFx.findFirst({ where: { projectId: "o-jia" } })).toMatchObject({ currency: "USD", rate: 7.1 });
     expect((await 单("o-jia")).settleCurrency).toBe("USD");
   });
 });
