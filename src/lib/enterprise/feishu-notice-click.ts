@@ -106,7 +106,7 @@ export async function 处理通知卡点击(事件: Record<string, unknown>, 依
       toast = 吐("error", "没有办成，请到系统里办");
     }
     // 重画失败不影响结果：只回提示，卡留着原样，再点照样按库里现状判
-    const 卡 = await 重画通知卡(我.id, 点.n, 点.ns, 完整链接).catch(() => null);
+    const 卡 = await 重画通知卡(我, 点.n, 点.ns, 完整链接).catch(() => null);
     return { toast, ...(卡 ? { card: { type: "raw" as const, data: 卡 } } : {}) };
   }));
 }
