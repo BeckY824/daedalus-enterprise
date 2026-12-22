@@ -7,7 +7,7 @@ let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "settle-fx-ui", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){}});");
-  stub(/^\.\.\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});");
+  stub(/^\.\.\/actions$/, "export const 填项目结算=async(...a)=>{(window.__填||=[]).push(a);return window.__填回??{ok:true,变了:true,状态:'待确认'}},确认项目结算=async()=>({ok:true}),撤销项目结算确认=async()=>({ok:true}),改项目已开票金额=async()=>({ok:true});export const 补填项目底价=async()=>({ok:true});");
   stub(/^\.\.\/commission-actions$/, "export const 存项目底价=async()=>({ok:true});");
   stub(/^\.\/ProjectInvoiceCard$/, "export const 已开票只读格=()=>null;");
   stub(/^\.\/ProjectFillRequired$/, "export const 定位到模块=()=>{};");
