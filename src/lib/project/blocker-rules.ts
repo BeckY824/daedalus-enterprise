@@ -102,6 +102,12 @@ export const 保留原因名报错 = `「${没填原因名}」「${未分类原�
 export const 原因带号码报错 = "原因是大家共用的，号码请写在描述里";
 /** 要新进字典的原因名行不行（新建、改名、发布时新加、AI 出卡同一处判）：保留字、带电话号码的不行（T-0802）。字典里已有的不受影响。行 = null */
 export const 新原因名报错 = (n: string): string | null => (是保留原因名(n) ? 保留原因名报错 : 文字里有号码(n) ? 原因带号码报错 : null);
+/** AI 出卡时告诉模型：这几个字典里没有的原因，哪些存不了、哪些确认后进待审核 */
+export function 新原因说明(新的: readonly string[]): string {
+  const 收的 = 新的.filter((x) => !新原因名报错(x));
+  return 新的.filter((x) => !收的.includes(x)).map((x) => `「${x}」存不了：${新原因名报错(x)}。请让人在卡上换一个原因，回答里说一句。`).join("")
+    + (收的.length ? `「${收的.join("」「")}」不在里面，确认后会作为新原因等总管理员审核，回答里说一句。` : "");
+}
 const 垫底序 = (名: string) => (名 === 未分类原因名 ? 2 : 名 === 没填原因名 ? 1 : 0);
 export function 排原因行<T extends { 名: string; 数: number }>(行们: readonly T[]): T[] {
   return [...行们].sort((a, b) => (垫底序(a.名) || 垫底序(b.名) ? 垫底序(a.名) - 垫底序(b.名) : b.数 - a.数 || a.名.localeCompare(b.名, "zh")));
