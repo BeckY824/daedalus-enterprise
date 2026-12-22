@@ -18,3 +18,23 @@ export function 收客户页面筛选(value: unknown): 页面客户筛选 | null
   }
   return result;
 }
+
+/**
+ * 公海页地址栏上的筛选（T-0828）→ 给人看的说法。和 pool/filters.ts 读公海页筛 的键一一对应（tests/ent-t0828-pool-page-scope.test.ts 对一遍）。
+ * 认值在服务端做（lib/agent/pool-page-scope.ts）；不认识的参数也照样送过去，由那边说「没算进来」，不在这里悄悄丢掉
+ */
+export const 公海筛选说法: Readonly<Record<string, string>> = {
+  keyword: "关键词", attr: "公海属性", quick: "入池方式", channelId: "客户来源", projChannel: "项目来源渠道", phase: "项目阶段",
+  createdFrom: "项目创建时间起", createdTo: "项目创建时间止", phoneIncomplete: "号码不全", poolTag: "导入后未沟通即放回", hist: "显示历史导入",
+  follow: "最后跟进时间", followFrom: "最后跟进时间起", followTo: "最后跟进时间止", batch: "导入批次", onlyNew: "不含补建的项目", open: "只看没结局的", ss: "数据核算起始时间",
+};
+/** 地址栏里有、但不是筛选的：排序照带（列出来的先后和页面一样），翻页不带 */
+export const 公海页不是筛选: ReadonlySet<string> = new Set(["sort", "page", "pageSize"]);
+export type 公海页面筛选 = Record<string, string>;
+/** 浏览器报上来的公海页筛选：最多 40 项，键 40 字、值 2000 字以内；形状不对 = null */
+export function 收公海页面筛选(value: unknown): 公海页面筛选 | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const 项 = Object.entries(value);
+  if (项.length > 40 || 项.some(([k, v]) => !k || k.length > 40 || typeof v !== "string" || v.length > 2000)) return null;
+  return Object.fromEntries(项.map(([k, v]) => [k, (v as string).trim()]).filter(([k, v]) => v && k !== "page" && k !== "pageSize"));
+}

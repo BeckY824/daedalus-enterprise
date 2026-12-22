@@ -18,7 +18,7 @@ import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import PoolView from "./PoolView";
 import { 项目链接们 } from "@/lib/project/customer-detail-direct";
 import { 转走项目预览of } from "../customers/actions";
-import { 读公海页筛, 公海计数键, 按名单 as 按名单of, type 公海页地址 } from "./filters";
+import { 读公海页筛, 公海计数键, 公海页读参, type 公海页地址 } from "./filters";
 
 /**
  * 企业版统一公海（2026-10-29，P7）：客户公海 + 项目公海一页看，按「公海属性」分开（11-11 起四池：线索池 / 商机池 / 订单池 / 客户池）。
@@ -36,7 +36,6 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
   };
   const pageSize = Math.min(100, Math.max(10, 正整数(sp.pageSize, 20)));
   const 筛 = 读公海页筛(sp);
-  const 按名单 = 按名单of(筛);
   const 权限org = await 公海段("权限组织", 权限组织);
   const 能分配 = 能管公海(me, 权限org);
   记公海标("能分配", 能分配);
@@ -44,7 +43,7 @@ async function 取数拼页(me: Awaited<ReturnType<typeof requireUser>>, sp: 公
   const 能看小标 = 能看公海小标(me, 权限org);
   // 组织规则在设置缓存里读：客户三态关着时「号码不全」的标签、筛选都不出（P-界面-19 ⑦），地址栏带了也当没筛
   const 规则P = 生效组织规则();
-  const dP = 规则P.then((r) => 读公海页先出行(me, { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: r.三态.开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag, 显示历史导入: 筛.hist, 跟进档: 筛.follow, 跟进起: 筛.followFrom, 跟进止: 筛.followTo }, 正整数(sp.page, 1), pageSize, 按名单 ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch, ss: 筛.ss } : undefined, { 数号码不全: r.三态.开, 看小标: 能看小标 }));
+  const dP = 规则P.then((r) => { const { 筛选, 名单 } = 公海页读参(筛, r.三态.开); return 读公海页先出行(me, 筛选, 正整数(sp.page, 1), pageSize, 名单, { 数号码不全: r.三态.开, 看小标: 能看小标 }); });
   // 分配选人框（P-界面-43）和读公海页并行跑（1214A-06：原来排在行之后、四步依次等）：它们只要「分配给谁」和组织规则，不依赖这一页的行
   const 候选P = 公海段("分配候选", () => Promise.all([
     // 分配给谁：老板、主管才用得上；只列能当负责人的，不限业务线（P-转-08）

@@ -8,7 +8,7 @@ import { type 页面范围 } from "@/lib/agent/intents";
 import { runAgent } from "@/lib/agent/run";
 import { resolveModel } from "@/lib/llm";
 import { 收文件, 拼文件 } from "@/lib/ask-files";
-import { 收客户页面筛选 } from "@/lib/ai-page-filters";
+import { 收公海页面筛选, 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { AI文本输入错误 } from "@/lib/ai-input";
 import { 背调一次 } from "@/lib/research/stream";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -258,5 +258,7 @@ function 收页面范围(v: unknown): 页面范围 | undefined {
     if (!result || 表 !== "客户" || 工具 !== "search_customers") throw new Error("页面筛选格式不正确");
     筛选 = result;
   }
-  return { 表, 工具, 参数, 名字, ...(筛选 ? { 筛选 } : {}) };
+  const 公海筛选 = 表 === "公海" && o.公海筛选 !== undefined ? 收公海页面筛选(o.公海筛选) : undefined;
+  if (公海筛选 === null) throw new Error("页面筛选格式不正确");
+  return { 表, 工具, 参数, 名字, ...(筛选 ? { 筛选 } : {}), ...(公海筛选 ? { 公海筛选 } : {}) };
 }

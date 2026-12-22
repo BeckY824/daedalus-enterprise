@@ -27,7 +27,7 @@ import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers } from "./list-customers";
-import { 带别线说明, 补别线句 } from "./pool-line-note";
+import { 带别线说明, 补别线句, 补筛选句 } from "./pool-line-note";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -462,7 +462,7 @@ async function runAgent内(
       buildSystemPrompt(b.brief).replace(/必须只输出用户要求的 JSON[^。]*。?/, "") +
       `\n你是销售「${user.name}」的助手，回答关于${b.customer}和业务数字的问题。现在是 ${现在带周几()}。
 ${日期对照()}
-${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}
+${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；页面上的筛选在 search_customers、query_records、query_metric 和 list_projects（pooled=true）里自动叠加。" : ""}
 query_records 的客户字段使用当前业务叫法：${Object.values(查询表("客户", b).字段).map(f => f.名).join("、")}。旧字段名学校/年级/专业也兼容；职位等档案字段可以查询已有自由文本。
 ${原生 ? "" : `你能调用的工具：\n${toolDoc}\n`}
 ${写不了 ? "" : `取值表（propose_* 的参数只能用这里的词）：
@@ -556,7 +556,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();
@@ -882,7 +882,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
   const 补尾 = (原: string, 注: string | null) => {
     const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
-    const 句 = 补别线句(原, 有别线说明 && 答了);
+    const 句 = 补别线句(补筛选句(原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了);
     const 全 = 补范围注(句, 注);
     if (全 !== 原) ev.onToken?.(全.slice(原.length));
     return 全;
