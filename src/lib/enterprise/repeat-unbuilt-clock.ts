@@ -29,8 +29,7 @@ export async function 钟上待补建提醒(现在: Date = new Date()): Promise<
     const 行们 = (await 看全部(() => prisma.entDupeHit.findMany({ where: { unbuilt: { contains: 待补建标 } }, select: { id: true, unbuilt: true, customerId: true }, orderBy: { createdAt: "asc" } })))
       .filter((行) => 未建条们(行.unbuilt).some((x) => 该(x.记录)));
     if (!行们.length) return 明细;
-    const 客户们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((x) => x.customerId))], (段) =>
-      prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).map((c) => [c.id, c]));
+    const 客户们 = new Map((await 看全部(() => 分段查([...new Set(行们.map((x) => x.customerId))], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, deletedAt: null }, select: { id: true, customerNo: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).map((c) => [c.id, c]));
     const org = await 读组织于(prisma);
     const 夜里 = 在夜里(现在);
     for (const 行 of 行们) {
