@@ -34,7 +34,7 @@ import {
   提成比例键, 提成范围们, 规整三套提成比例, 三套提成比例问题, 两位, 算提成, 底价问题, 分配问题, 分到每人, 更正问题,
   按人提成比例键, 规整按人提成比例, 按人提成比例问题, 取提成比例, 取结算口径, 算结算金额提成,
   type 结算口径, type 结算金额实际,
-  type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例,
+  type 提成比例, type 三套提成比例, type 分配, type 提成卡, type 按人提成比例, type 按人提成提交, type 单设比例, type 三套提成提交,
 } from "./commission";
 
 type 谁 = { id: string; role: string; name?: string };
@@ -145,16 +145,16 @@ export async function 事务里负责人的口径(tx: Pick<Prisma.TransactionCli
 
 const 一样 = (a: 提成比例, b: 提成比例) => a.底价比例 === b.底价比例 && a.溢价比例 === b.溢价比例;
 
-/** 改 A / B（三套一起交）。返回改前改后和改了哪几套，操作记录在 action 里记 */
+/** 改 A / B：只交改过的格，没交的格不动，在写事务里按格合并（T-0749）。返回改前改后和改了哪几套，操作记录在 action 里记 */
 export async function 改提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 前: 三套提成比例; 后: 三套提成比例; 改了: (typeof 提成范围们)[number][] }> {
   if (!企业版()) return 没开企业版;
   if (!能改提成比例(me, await 读组织())) return { ok: false, error: `${只有总管理能改话}提成比例` };
   const 问题 = 三套提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
-  const 交 = input as Record<string, { 底价比例: number; 溢价比例: number }>;
-  const 后 = Object.fromEntries(提成范围们.map((k) => [k, { 底价比例: 两位(交[k].底价比例), 溢价比例: 两位(交[k].溢价比例) }])) as 三套提成比例;
+  const 交 = input as 三套提成提交;
   const r = await 查完再写(async (tx) => {
     const 前 = await 事务里的比例(tx);
+    const 后 = Object.fromEntries(提成范围们.map((k) => [k, { 底价比例: 两位(交[k]?.底价比例 ?? 前[k].底价比例), 溢价比例: 两位(交[k]?.溢价比例 ?? 前[k].溢价比例) }])) as 三套提成比例;
     const 改了 = 提成范围们.filter((k) => !一样(前[k], 后[k]));
     if (!改了.length) return { ok: true as const, 变了: false, 前, 后, 改了 };
     const value = JSON.stringify(后);

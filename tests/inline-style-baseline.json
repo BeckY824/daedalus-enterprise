@@ -40,7 +40,7 @@
   "app/(app)/projects/VerifyInbox.tsx": 7,
   "app/(app)/projects/[id]/CustomerReadonlyCard.tsx": 8,
   "app/(app)/projects/[id]/LeadVerifyPanel.tsx": 22,
-  "app/(app)/projects/[id]/ProjectCommission.tsx": 16,
+  "app/(app)/projects/[id]/ProjectCommission.tsx": 15,
   "app/(app)/projects/[id]/ProjectDetail.tsx": 87,
   "app/(app)/projects/[id]/ProjectExtras.tsx": 8,
   "app/(app)/projects/[id]/ProjectFillRequired.tsx": 10,

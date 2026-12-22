@@ -9,8 +9,10 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
-import { Button, Card, Input, InputNumber, Modal, Popconfirm, Space, Tag } from "antd";
+import { Button, Card, Input, Modal, Popconfirm, Space, Tag } from "antd";
 import { 金额 } from "@/lib/currency";
+import RateInput from "@/app/(app)/settings/seg/RateInput";
+import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import { 原底价名 } from "@/lib/project/settle-names";
 import { 待配比例话 } from "@/lib/project/commission-rate-words";
@@ -181,12 +183,15 @@ export function SplitBar({ 段们, 组长名 = "项目负责人" }: { 段们: { 
 /** 改分配框：提成卡上的「改分配」打开（11-01 起项目页头不再摆） */
 export function SplitModal({ projectId, t, onClose }: { projectId: string; t: 提成卡; /** 旧接口留着：保存改成就地反馈，不再经页面的 跑 弹提示 */ 跑?: 跑法; onClose: () => void }) {
   const router = useRouter();
-  const [分, set分] = useState<分配>(() => ({ ...t.分配 }));
-  const 给出去 = 两位(Object.values(分).reduce((a, v) => a + Math.round((v || 0) * 100), 0) / 100);
-  const 问题 = 分配问题(Object.fromEntries(Object.entries(分).filter(([, v]) => v != null)));
+  const [分, set分] = useState<Record<string, 比例格>>(() => ({ ...t.分配 }));
+  // 填错的格是原文字符串（T-0749）：不算进合计、不让存；清空仍当 0
+  const 数 = Object.fromEntries(Object.entries(分).filter(([, v]) => typeof v === "number")) as 分配;
+  const 错格 = t.组员.map((m) => { const 错 = 比例格问题(分[m.userId] ?? null, "提成比例"); return 错 && `${m.name}：${错}`; }).find(Boolean);
+  const 给出去 = 两位(Object.values(数).reduce((a, v) => a + Math.round((v || 0) * 100), 0) / 100);
+  const 问题 = 错格 || 分配问题(数);
   // 原型 dt.team：保存在按钮里转圈 →「已保存 ✓」放完再关框、卡上的分配条跟着变；没存上原因浮在按钮上方，框不关（SaveButton / g.save）
   const 存 = async () => {
-    const r = await 存提成分配(projectId, 分).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没存上，请稍后再试") }));
+    const r = await 存提成分配(projectId, 数).catch((出错) => ({ ok: false as const, error: 动作出错话(出错, "没存上，请稍后再试") }));
     if (!r.ok) return { ok: false, error: r.error ?? "没存上，请稍后再试" };
     router.refresh();
   };
@@ -206,12 +211,13 @@ export function SplitModal({ projectId, t, onClose }: { projectId: string; t: �
         t.组员.map((m) => (
           <div key={m.userId} className="pd-split-edit-row">
             <span className="pd-split-edit-name">{m.name}</span>
-            <InputNumber<number> aria-label={`${m.name}的提成比例`} min={0} max={100} precision={2} suffix="%" style={{ width: 120 }}
-              value={分[m.userId] ?? 0} onChange={(v) => set分((o) => ({ ...o, [m.userId]: v ?? 0 }))} />
+            <span className="pd-split-edit-in">
+              <RateInput aria-label={`${m.name}的提成比例`} value={分[m.userId] ?? 0} 改={(v) => set分((o) => ({ ...o, [m.userId]: v ?? 0 }))} />
+            </span>
           </div>
         ))
       )}
-      {t.组员.length > 0 && <SplitBar 段们={t.组员.map((m) => ({ userId: m.userId, name: m.name, 比例: 分[m.userId] ?? 0 }))} />}
+      {t.组员.length > 0 && <SplitBar 段们={t.组员.map((m) => ({ userId: m.userId, name: m.name, 比例: 数[m.userId] ?? 0 }))} />}
       <div style={{ marginTop: 8, color: 问题 ? "var(--danger-text)" : "var(--text-muted)" }} aria-live="polite">
         {问题 ?? <>分出去 <b className="pd-split-num"><CountUp 值={给出去} 记号={`split-out:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%，项目负责人留 <b className="pd-split-num"><CountUp 值={两位(100 - 给出去)} 记号={`split-lead:${projectId}`} 只滚变化 格式={(n) => String(两位(n))} /></b>%</>}
       </div>

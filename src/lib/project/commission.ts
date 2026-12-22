@@ -61,11 +61,21 @@ export function 规整三套提成比例(v: unknown): 三套提成比例 {
   return { 内贸: 取("内贸"), 外贸: 取("外贸"), 不限 };
 }
 
+/** 交上来的业务线比例：只带改过的格（T-0749），没带 = 不动库里的；业务线的格不能清空，null 不收 */
+export type 三套提成提交 = Partial<Record<提成范围, Partial<提成比例>>>;
+
 export function 三套提成比例问题(v: unknown): string | null {
-  if (!v || typeof v !== "object") return "提成比例的格式不对，刷新再试";
+  const 格式不对 = "提成比例的格式不对，刷新再试";
+  const 是对象 = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);
+  if (!是对象(v) || Object.keys(v).some((k) => !(提成范围们 as readonly string[]).includes(k))) return 格式不对;
   for (const k of 提成范围们) {
-    const 错 = 提成比例问题((v as Record<string, { 底价比例?: unknown; 溢价比例?: unknown }>)[k]);
-    if (错) return `${k}：${错}`;
+    const x = v[k];
+    if (x === undefined) continue;
+    if (!是对象(x) || Object.keys(x).some((格) => 格 !== "底价比例" && 格 !== "溢价比例")) return `${k}：${格式不对}`;
+    for (const [格, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"]] as const) {
+      const 错 = x[格] === undefined ? null : 百分数问题(x[格], 叫法);
+      if (错) return `${k}：${错}`;
+    }
   }
   return null;
 }
@@ -159,10 +169,6 @@ export function 算结算金额提成(成交金额: number | null | undefined, �
   if (比例 == null || !Number.isFinite(比例)) return null;
   if (成交金额 == null || !Number.isFinite(成交金额) || 成交金额 <= 0) return null;
   return { 成交金额, 结算金额比例: 比例, 合计: 两位((成交金额 * 比例) / 100) };
-}
-
-export function 提成比例问题(v: { 底价比例?: unknown; 溢价比例?: unknown } | null | undefined): string | null {
-  return 百分数问题(v?.底价比例, "底价提成比例") ?? 百分数问题(v?.溢价比例, "溢价提成比例");
 }
 
 export type 提成算式 = { 成交金额: number; 项目底价: number; 项目溢价: number; 底价提成: number; 溢价提成: number; 合计: number };

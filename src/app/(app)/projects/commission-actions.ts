@@ -18,7 +18,7 @@ import { 结算开着 } from "@/lib/project/settle-switch";
 import { 底价名 } from "@/lib/project/settle-names";
 import { 填底价后推进 } from "@/lib/project/auto-advance";
 import { 核对算式 } from "@/lib/money-formula";
-import type { 分配, 三套提成比例, 按人提成提交, 单设比例 } from "@/lib/project/commission";
+import type { 分配, 三套提成提交, 按人提成提交, 单设比例 } from "@/lib/project/commission";
 
 const 没开 = { ok: false as const, error: "项目模式没开：请管理员在「设置 → 业务配置」里打开" };
 const 不是企业版 = { ok: false as const, error: "提成是企业版的功能" };
@@ -103,17 +103,17 @@ export async function 存提成分配(projectId: string, 分: 分配) {
   } catch (e) { return 不在了(e); }
 }
 
-/** 老板 / 总管理员改提成比例 A（底价）、B（溢价），百分数；内贸 / 外贸 / 不限三套一起交 */
-export async function 改提成比例(input: 三套提成比例) {
+/** 老板 / 总管理员改提成比例 A（底价）、B（溢价），百分数；内贸 / 外贸 / 不限只交改过的格，没交的不动（T-0749） */
+export async function 改提成比例(input: 三套提成提交) {
   try {
     const me = await requireUser();
     if (!(await 开着())) return 没开;
     if (!企业版()) return 不是企业版;
-    const r = await 改比例(me, input ?? {});
+    const r = await 改比例(me, input);
     if (r.ok && r.变了) {
       await recordAudit({
         user: me, action: "update", entity: "Setting", entityId: "entCommissionRates",
-        summary: `提成比例：${r.改了.map((k) => `${k} 底价 ${r.前[k].底价比例}% → ${r.后[k].底价比例}%，溢价 ${r.前[k].溢价比例}% → ${r.后[k].溢价比例}%`).join("；")}`,
+        summary: `提成比例：${r.改了.map((k) => `${k} ${([["底价比例", "底价"], ["溢价比例", "溢价"]] as const).filter(([格]) => r.前[k][格] !== r.后[k][格]).map(([格, 叫]) => `${叫} ${r.前[k][格]}% → ${r.后[k][格]}%`).join("，")}`).join("；")}`,
         detail: { 前: r.前, 后: r.后 },
       });
       revalidatePath("/settings");
