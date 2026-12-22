@@ -174,6 +174,8 @@ it("改金额弹窗：金额输入框宽度撑满弹窗内容区，输入框、�
   const { page, errors } = await 打开(1280);
   await page.getByRole("button", { name: "改可开票金额" }).click();
   const 框 = page.getByRole("dialog");
+  // 弹窗放大动画没走完时量到的宽是缩着的（内宽是布局宽、不受缩放影响），等动画结束再量（T-0776）
+  await page.waitForFunction(() => { const m = document.querySelector(".ant-modal"); return !!m && !/ant-zoom/.test(m.className) && m.getAnimations({ subtree: true }).every((a) => a.playState !== "running"); });
   const 量 = await 框.evaluate((d) => {
     const 体 = d.querySelector<HTMLElement>(".ant-modal-body")!;
     const 数 = d.querySelector<HTMLElement>(".ant-input-number")!;
