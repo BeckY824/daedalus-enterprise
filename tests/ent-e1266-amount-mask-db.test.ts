@@ -4,7 +4,8 @@
  * 2. 渠道页底数：市场管理、渠道运营看公海项目 / 下级建别人负责的项目金额清零、单数照算；销售管理对照不变；
  * 3. 首页 AI 删除回款：公海里的、下级建的别人负责的项目不进回款查找；
  * 4. 复盘页「现在」：下级甲负责、下级乙建的不计入甲的金额，个数照算；
- * 5. 下级停用后他建的项目仍遮。
+ * 5. 下级停用后他建的项目仍遮；
+ * 7. 隔级下级停用后，他建的、我圈内的人负责的：列表行仍遮（T-0753）。
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -179,5 +180,21 @@ describe("6. 复盘页「已回款 / 待回款」", () => {
     const 无 = await 以(总管, () => 复盘概况of(undefined, 总管, "CNY"));
     expect(无.概况.已回款).toBe(4321 * 2 + 100);
     expect(无.概况.待回款).toBe(10000 + 400);
+  }, 120_000);
+});
+
+describe("7. 隔级下级停用后他建的、圈内别人负责的仍遮（T-0753）", () => {
+  it("项目列表：市场管理打得开这条，金额遮；总管理对照看得到金额", async () => {
+    const 隔停 = await 造人("gejioff", "market", 下.id, false);
+    const p = await prisma.project.create({ data: { customerId: 客户, phase: "订单", node: "生产备货", currency: "CNY", name: "隔级停用建下级负责", ownerId: 下.id, creatorId: 隔停.id, amount: 98765 } });
+    const 行of = async (u: 人) => (await 以(u, () => 读项目列表(u, { q: "隔级停用建下级负责" } as never))).行.find((r) => r.id === p.id);
+    const 市 = await 行of(市管);
+    expect(市, "市场管理列表里有这条").toBeTruthy();
+    expect(市!.金额遮).toBe(true);
+    expect(JSON.stringify(市)).not.toContain("98765");
+    expect(JSON.stringify(await 行of(总管))).toContain("98765");
+    // 列头合计 / 列表共用的名单也带上他（下级记号）
+    const { 新增金额遮名单, 展开金额遮 } = await import("@/lib/project/amount-mask");
+    expect((await 以(市管, async () => 展开金额遮(await 新增金额遮名单(市管), [p.id]))).has(p.id)).toBe(true);
   }, 120_000);
 });
