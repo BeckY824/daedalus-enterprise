@@ -33,7 +33,7 @@ import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 盘点超时链, 超时提醒到期, 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 查重领取, 查重领取框数据 } from "@/app/(app)/customers/pool-actions";
 
-const 此刻 = new Date("2026-03-04T02:00:00Z"); // 编的工作日上午
+const 此刻 = new Date(1_700_013_600_000); // 编的工作日上午
 const 键 = "auto-assign", 库键 = "enterprise.cap.auto-assign";
 type 人 = { id: string; name: string };
 let 总管: 人, 市场: 人, 市场二: 人, 甲: 人, 乙: 人, 丙: 人, 渠道: string;
@@ -56,7 +56,7 @@ async function 公海客户(原: 人 = 总管, bizLine = "内贸") {
   return {
     id: c.id,
     框: () => 查重领取框数据("手机号", 号),
-    领: (给?: string | null) => 查重领取("手机号", 号, { type: "PHONE", content: "客户来电咨询报价", occurredAt: "2026-03-04 09:00" }, c.id, { 渠道, 对接人: { 原id: 联.id } }, undefined, 给),
+    领: (给?: string | null) => 查重领取("手机号", 号, { type: "PHONE", content: "客户来电咨询报价", occurredAt: "2023-11-15 09:00" }, c.id, { 渠道, 对接人: { 原id: 联.id } }, undefined, 给),
   };
 }
 /** 一行不写：还在公海，没有新项目、沟通、分配记录、通知 */
