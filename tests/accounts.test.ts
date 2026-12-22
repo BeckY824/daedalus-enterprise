@@ -51,6 +51,7 @@ describe("文档里的账号要和代码一致", () => {
   it("README 列全了三个账号", () => {
     for (const p of ["README.md"]) {
       const s = 读(p);
+      if (!s.trim()) continue; // README 清空了（仓库公开，不再写账号）；哪天又写上，还得和代码一致
       for (const u of USERS) {
         expect(s, `${p} 没有列出账号 ${u.email}`).toContain(u.email);
         expect(s, `${p} 没有列出 ${u.email} 的姓名 ${u.name}`).toContain(u.name);
@@ -62,6 +63,7 @@ describe("文档里的账号要和代码一致", () => {
     const 默认密码 = 读("prisma/seed.ts").match(/INIT_PASSWORD \?\? "([^"]+)"/)?.[1];
     expect(默认密码, "seed.ts 里读不到默认密码").toBeTruthy();
     for (const p of ["README.md"]) {
+      if (!读(p).trim()) continue; // 同上：空着不核
       expect(读(p), `${p} 里的初始密码和代码对不上`).toContain(默认密码!);
     }
   });
