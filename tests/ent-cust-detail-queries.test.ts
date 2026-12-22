@@ -98,7 +98,8 @@ import { 企业字典, 页面字典, 预读页面字典, 字典种类们 } from 
 // 12-08 E-1016 客户页项目区逐行列同事项目（客户负责人本人）：最近推进（ProjectNodeLog 取最大时刻）两处各 +1、同事项目行两句、负责人名多一句，一次打开固定 +3、不随项目数涨（对 ent/main 的查询明细逐句比过）：114 → 117，上限 = 实测 +0
 // 1213A-70（负责人只能是同一条线的人）：转让框要知道这位客户是哪条线，owner-same-line-pick 一次读客户（标签、负责人、是否在公海、放进公海前的负责人），固定 +3、不随项目数涨：117 → 120，上限 = 实测 +0
 // T-0532 审后修 8：沟通汇总一页（customer-follow-feed）+ 项目区项目详情（load.ts）各读一句「AI 复核后改有效」的标记（EntFollowAiJudge 按编号），一页多一句（沟通正文用页面已读到的核指纹，不连表），120 → 122，上限 = 实测 +0；不随沟通条数 / 项目数涨
-const 客户详情查询上限 = 122;
+// T-0711：记沟通可选的项目按「最近在跟」排（customer-follow-feed.ts 带记序），能记的在推项目有两个以上时多一句 最近在跟SQL（按项目取 MAX），固定 +1、不随项目数涨：122 → 123，上限 = 实测 +0
+const 客户详情查询上限 = 123;
 /** 三态开着、钟上沉睡 / 待回收的客户：比关着多查的上限（收三态客户 一套，客户行连钟、换负责人记录、占位词复用页面的）。
  * 11-12 第一轮实测多 26 条；第二轮同一请求去重后多 11 条（关 92 / 活跃 95 / 沉睡 103）；最近沟通日改一句 SQL（沟通生效日）后多 8 条（沉睡 100），上限 = 实测 +2；12-09 E-1021 起算往后挪小表（按客户 id 分段查一句，固定 +1、不随项目数涨）：实测 11，上限 = 实测 +0 */
 // T-0503 飞书纪要：判有效沟通要看聊天原文，附件和飞书入站行每次都读（原来没启用首条门槛就不查附件），活跃 +2（3 → 5）、沉睡 +3（11 → 14），固定数、不随项目数涨；
@@ -125,7 +126,8 @@ const 三态沉睡多查上限 = 16;
 // 12-08 同上 E-1016 +3，129 → 132，上限 = 实测 +0
 // 1213A-70 同上（看客户是哪条线）+3，132 → 135，上限 = 实测 +0
 // T-0532 审后修 8：同上（项目区那一句、沟通汇总那一句）+2，135 → 137，上限 = 实测 +0
-const 节点推进线索上限 = 137;
+// T-0711 同上（最近在跟SQL 一句）+1，137 → 138，上限 = 实测 +0
+const 节点推进线索上限 = 138;
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, bizRole: string): Promise<人> => {
@@ -236,12 +238,17 @@ describe("客户详情一次打开的查询条数", () => {
     expect("三态留痕" in 元素.props).toBe(false);
     expect((元素.props.项目数据 as { 页签们: object[] }).页签们.every((t) => !("冷天数" in t))).toBe(true);
     // 关着：三态的表、冷项目那句 SQL 一条都不碰（11-12 实测和改前一样 92 条）
-    expect(关着句.filter((q) => /EntCustomerClock|EntCustomerStateLog|FollowUpProject" fp/.test(q))).toEqual([]);
+    // 冷项目那句（tri-state-detail.ts，含往前翻那句）认「逐条取沟通 id」的写法；记沟通候选的 最近在跟SQL 也查 FollowUpProject fp，但只按项目取 MAX，不算（T-0711）
+    const 冷项目句 = /SELECT fp\."projectId" AS p?id, f\.id AS fid\b/;
+    expect(关着句.filter((q) => /EntCustomerClock|EntCustomerStateLog/.test(q) || 冷项目句.test(q))).toEqual([]);
     await setSetting("business", { projectMode: true });
     await setSetting("orgRules", { ...默认组织规则, 三态: { ...默认三态规则, 开: true } });
     await prisma.entCustomerClock.create({ data: { customerId: 客户, state: "活跃", enteredDay: "2026-11-01" } });
     invalidateSettingsCache();
-    const 活跃 = (await 量稳()).length;
+    const 活跃句 = await 量稳();
+    const 活跃 = 活跃句.length;
+    // 对照：开着时真发了冷项目那句，上面的正则认得出（写法改了、正则认不出了这里先红，不会让上面那条空过）
+    expect(活跃句.filter((q) => 冷项目句.test(q))).toHaveLength(1);
     expect(活跃 - 关着).toBeLessThanOrEqual(三态活跃多查上限);
     await prisma.entCustomerClock.update({ where: { customerId: 客户 }, data: { state: "沉睡", enteredDay: "2026-11-01" } });
     const 沉睡 = (await 量稳()).length;

@@ -176,13 +176,13 @@ describe("记录失败 / 托管版 / 隐私", () => {
     expect(await 明细行们()).toHaveLength(0);
   });
 
-  it("不存问题和回答原文：detail 只有五个数字 / 标记字段", async () => {
+  it("不存问题和回答原文：detail 只有数字 / 标记字段（T-0651 起多了 结果 / finish_reason / 耗时ms）", async () => {
     装(() => 回应({ choices: [{ message: { content: '{"客户":"张三 13800000000"}' }, finish_reason: "stop" }] }));
     await chatMessagesJSON([{ role: "user", content: "问：张三 13800000000" }], { feature: "parse" });
     await 等记完();
     const r = await raw.auditLog.findFirstOrThrow({ where: { action: "ai_call" } });
     expect(r.summary + (r.detail ?? "")).not.toMatch(/张三|1380000/);
-    expect(Object.keys(JSON.parse(r.detail ?? "{}")).sort()).toEqual(["估", "模型", "输入", "输出"].sort());
+    expect(Object.keys(JSON.parse(r.detail ?? "{}")).sort()).toEqual(["估", "模型", "输入", "输出", "结果", "finish_reason", "耗时ms"].sort());
   });
 
   it("明细不进操作日志列表，也不计入 ai_use 次数", async () => {

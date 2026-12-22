@@ -36,6 +36,7 @@ import { 粘贴开关们, 粘贴开关值of } from "@/lib/enterprise/paste-switc
 import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
+import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
@@ -125,6 +126,7 @@ export async function 开关现状(): Promise<开关现状 | 拒> {
     // 直写实际生效还要过授权层（新功能开着 = 能力() 且 库值显式 true），总览照实际生效显示；其余三项不变
     paste_direct_write: 新功能开着(直写功能键),
     receive_calendar: 接收日历开着(), // 同直写：按授权实际生效显示
+    stop_clock: await 停表开着(), // 总开关（Setting enterprise.stop_clock.on），不是能力开关；没有授权层
     market_judge: 市场判,
     pool_by_line: 公海线,
     create_roles: 新建限角色,
