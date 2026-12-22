@@ -112,6 +112,28 @@ export async function 在公海的客户们(ids: readonly string[]): Promise<Set
 }
 
 /**
+ * 这一批沟通哪几条要按公海打码：记在公海客户名下（在公海的客户们），或挂的项目在公海里（只有项目进公海、客户没进的）。
+ * 只看库里在不在公海，不看打开的人看不看得到：限定层会把原负责人回避的项目藏起来，藏了就判不出在公海，所以包 看全部。
+ * 沟通id = 挂在哪个项目按 FollowUpProject 认；projectId = 手上已有项目 id 的（飞书入站行）。返回逐条判的函数，传进来的行才判得准。
+ */
+export type 沟通去处 = { 沟通id?: string | null; customerId?: string | null; projectId?: string | null };
+export async function 沟通在公海判(行们: readonly 沟通去处[]): Promise<(行: 沟通去处) => boolean> {
+  const 去重 = (们: (string | null | undefined)[]) => [...new Set(们.filter((x): x is string => !!x))];
+  const 客户们 = await 在公海的客户们(去重(行们.map((x) => x.customerId)));
+  const 沟通们 = new Set<string>();
+  const 项目们 = new Set<string>();
+  for (const 段 of 分片(去重(行们.map((x) => x.沟通id)), 500)) {
+    const 挂 = await 看全部(() => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 }, project: { pooledAt: { not: null } } }, select: { followUpId: true } }));
+    for (const r of 挂) 沟通们.add(r.followUpId);
+  }
+  for (const 段 of 分片(去重(行们.map((x) => x.projectId)), 500)) {
+    const 项 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 段 }, pooledAt: { not: null } }, select: { id: true } }));
+    for (const r of 项) 项目们.add(r.id);
+  }
+  return (x) => (!!x.customerId && 客户们.has(x.customerId)) || (!!x.沟通id && 沟通们.has(x.沟通id)) || (!!x.projectId && 项目们.has(x.projectId));
+}
+
+/**
  * 公海客户的自由文本（备注、沟通内容、历史变更理由、导出备注列、AI 读到的备注）里写的号码也打公海码（E-628 三 审查必改 1）。
  * 认号码复用 notice-mask 的 逐个号码（通知文字打码那一套），打码样子用 公海打码号；不在公海原样返回。客户名、项目名不过这里（整串是号码的走 公海名打码）。
  */
