@@ -344,9 +344,12 @@ describe("全库查询：人名、旧名、跨两跳", () => {
   });
 
   it("「不等于某人」把没负责人的也算进去", () => {
-    const 规格 = 查({ 表: "项目", 条件: [{ 字段: "负责人", 运算: "不等于", 值: "张三" }] });
     const 映射 = { 人: new Map([["张三", ["u1"]]]), 部门: new Map() };
-    expect(编译(规格, undefined, 映射).where).toEqual({ AND: [{ OR: [{ ownerId: { notIn: ["u1"] } }, { ownerId: null }] }, 不进统计] });
+    const 可空 = 查({ 表: "客户", 条件: [{ 字段: "渠道负责人", 运算: "不等于", 值: "张三" }] });
+    expect(编译(可空, undefined, 映射).where).toEqual({ AND: [{ OR: [{ channelOwnerId: { notIn: ["u1"] } }, { channelOwnerId: null }] }] });
+    // 项目负责人是必填列：没有「没填的」，带 null 那一支 Prisma 会整次拒收（T-0768）
+    const 必填 = 查({ 表: "项目", 条件: [{ 字段: "负责人", 运算: "不等于", 值: "张三" }] });
+    expect(编译(必填, undefined, 映射).where).toEqual({ AND: [{ ownerId: { notIn: ["u1"] } }, 不进统计] });
   });
 
   it("结局用新名查，库里存旧名的项目也算", () => {

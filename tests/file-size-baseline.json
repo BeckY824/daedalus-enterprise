@@ -36,7 +36,7 @@
   "src/components/ProposalCard.tsx": 1325,
   "src/components/research/ResearchCard.tsx": 718,
   "src/lib/agent/proposals.ts": 658,
-  "src/lib/agent/query.ts": 1083,
+  "src/lib/agent/query.ts": 1090,
   "src/lib/agent/run.ts": 1050,
   "src/lib/agent/tools.ts": 1797,
   "src/lib/card-scan/parse.ts": 665,
