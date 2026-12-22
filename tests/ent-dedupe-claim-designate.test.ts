@@ -23,6 +23,7 @@ import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 回填放回人列 } from "./helpers/pool-prev-owner-seed";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -161,6 +162,14 @@ describe("服务端拒，一行不写", () => {
     await 没动(x.id);
   });
 
+  it("设了「只看某人」的销售：选人框不列，直接交也拒", async () => {
+    const x = await 公海客户();
+    await 设(只看某人键, { [乙.id]: 甲.id });
+    忘掉企业版范围();
+    expect((await 选项(x))?.map((o) => o.value)).toEqual([甲.id]);
+    expect(await x.领(乙.id)).toMatchObject({ ok: false, error: expect.stringContaining("只看某人") });
+    await 没动(x.id);
+  });
   it("外贸客户不能给内贸销售；销售自己不能走这条路", async () => {
     const x = await 公海客户(总管, "外贸");
     expect(await x.领(甲.id)).toMatchObject({ ok: false, error: expect.stringContaining("外贸") });

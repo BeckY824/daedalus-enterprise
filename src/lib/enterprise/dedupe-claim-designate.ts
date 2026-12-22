@@ -15,6 +15,7 @@ import { 读组织 } from "./org";
 import type { 组织 } from "./org-core";
 import { 挡分配方式, 我能用的分配方式, 分配方式叫法 } from "./dict";
 import { 规则开着 } from "./rules";
+import { 不能当负责人话 } from "./permissions";
 import { 可指定的人, 指定问题 } from "./assign-eta";
 import { 按方向挑, 指定方向候选表, 指定方向暂停灰显表, 指定方向话 } from "./assign-direction-pick";
 import { 市场分配限指定 } from "./cust-auto-assign";
@@ -67,7 +68,7 @@ export async function 指定领候选(org: 组织, me: { id: string }, cid: stri
     可指定的人(org), 暂停可指定的人(org), 限方向 ? 指定方向候选表(org) : null, 限方向 ? 指定方向暂停灰显表(org) : null, 同线可选人({ 客户: [cid] }),
   ]);
   const 能给 = (ids: readonly string[]) => 只留同线(ids.map((id) => ({ id })), org, 向).map((x) => x.id)
-    .filter((id) => id !== me.id && !回避.includes(id) && (!同线.可选 || 同线.可选.includes(id)));
+    .filter((id) => id !== me.id && !不能当负责人话(org, id) && !回避.includes(id) && (!同线.可选 || 同线.可选.includes(id)));
   const 可的 = 能给(表 ? 可.filter((id) => 按方向挑(表, 向).includes(id)) : 可);
   const 灰的 = 能给(灰表 ? 停.filter((id) => 按方向挑(灰表, 向).includes(id)) : 停).filter((id) => !可的.includes(id));
   // 可指定的人 是同步读规则和参与状态的快名单；本人关了接收这类只有 指定问题 认，逐个过一遍，不让人选了才被拒
@@ -86,6 +87,8 @@ export async function 指定领问题(org: 组织, me: { id: string }, 给: stri
   if (给 === me.id) return 不能领给自己话;
   const 问 = await 指定问题(org, 给);
   if (问) return 没指定成话(问);
+  const 当不了 = 不能当负责人话(org, 给); // 设了「只看某人」的：接手问题 只看在职和角色，认不出来
+  if (当不了) return 没指定成话(当不了);
   if (市场分配限指定(org, me.id) && !按方向挑(await 指定方向候选表(org), 向).includes(给)) return 没指定成话(指定方向话(向));
   if (!只留同线([{ id: 给 }], org, 向).length) return 没指定成话(`这位客户走${向}，他不是${向}线的`);
   if (回避.includes(给)) return 没指定成话("他是这位客户的原负责人，或放回公海后还在冷却期，按规矩回避");
