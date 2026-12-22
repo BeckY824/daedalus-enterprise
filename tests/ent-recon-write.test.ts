@@ -130,6 +130,31 @@ describe("写入", () => {
     expect([o.批次Id, o.计划.格们.map((g) => g.结果)]).toEqual([null, ["以系统为准", "以系统为准"]]);
   });
 
+  it("只写看过的：退掉一格，同一行的币种、金额和靠它的确认一起退，别的单照写", async () => {
+    const 表 = await 表of({ 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" }, "o-bing": { 居间费: 25 } }, 回款: { "p-1": { 回款金额: 130, 回款币种: "USD", 财务确认: "已确认（现金，没有凭证）" } } });
+    const 系统 = async (结: number, 款额: number) => { await prisma.project.update({ where: { id: "o-jia" }, data: { settleAmount: 结 } }); await prisma.entProjectPayment.update({ where: { id: "p-1" }, data: { amount: 款额 } }); };
+    await 系统(905, 130); // 预览时系统里正好已是表里填的
+    const 预 = await 比(表, 财务, true);
+    expect(Object.fromEntries(预.格们.map((g) => [g.字段, g.结果]))).toEqual({ 结算金额: "已是", 结算确认状态: "要写", 居间费: "要写", 回款金额: "已是", 回款币种: "要写", 财务确认: "要写" });
+    await 系统(900.5, 100.1); // 写之前又有人改回去
+    const o = 好(await 开(表, { 带确认: true, 看过: 预.格们.filter((g) => g.结果 === "要写").map(格键) }));
+    expect(Object.fromEntries(o.计划.格们.map((g) => [g.字段, g.结果]))).toEqual({ 结算金额: "以系统为准", 结算确认状态: "以系统为准", 居间费: "要写", 回款金额: "以系统为准", 回款币种: "以系统为准", 财务确认: "以系统为准" });
+    expect(好(await 接着写(o.批次Id!))).toMatchObject({ 写成步: 1, 固定了: 0, 预演会固定: 0 });
+    expect([await 单("o-jia"), await 提成("o-jia"), await 款("p-1")]).toMatchObject([{ settleAmount: 900.5, settleStatus: "待确认" }, { fixedAt: null }, { amount: 100.1, currency: "CNY", confirmedAt: null }]);
+  });
+
+  it("预演之后多了会当场固定提成的单：格没变，指纹也对不上，要重新预演", async () => {
+    await prisma.project.update({ where: { id: "o-jia" }, data: { commissionOfflinePendingAt: 北京(5) } });
+    const 表 = await 表of({ 主表: { "o-jia": { 结算确认状态: "已确认" } } });
+    const 预 = await 比(表, 财务, true);
+    expect(预.会固定).toEqual([]);
+    await prisma.project.update({ where: { id: "o-jia" }, data: { commissionOfflinePendingAt: null } });
+    expect(await 开(表, { 带确认: true, 指纹: 预.指纹 })).toMatchObject({ ok: false, error: expect.stringMatching(/重新预演/) });
+    const 再 = await 比(表, 财务, true);
+    expect([再.会固定, 再.格们]).toEqual([["o-jia"], 预.格们]);
+    expect(好(await 开(表, { 带确认: true, 指纹: 再.指纹 })).批次Id).not.toBeNull();
+  });
+
   it("开批之后、写到之前有人在页面改：那一步不写、列出，以页面为准；这一单后面的不做，别的单照写", async () => {
     const o = 好(await 开(await 表of({ 主表: { "o-bing": { 居间费: 25 }, "o-jia": { 结算金额: 905 } }, 回款: { "p-1": { 回款金额: 130 } } })));
     await prisma.entProjectPayment.update({ where: { id: "p-1" }, data: { amount: 120 } });
@@ -338,6 +363,27 @@ describe("撤回", () => {
     expect(好(await 撤(r.批次Id)).留下.map((x) => x.因).sort()).toEqual([expect.stringMatching(/固定了提成/), expect.stringMatching(/发票号/)]);
     expect((await 提成("o-ding")).fixedAt).not.toBeNull();
     expect((await prisma.entProjectInvoice.findUniqueOrThrow({ where: { id: "i-1" } })).voidedAt).not.toBeNull();
+  });
+
+  it("只改了发票金额：撤之前别的订单用同一张票录了，金额留着、列出，不超过整张", async () => {
+    await prisma.entProjectInvoice.update({ where: { id: "i-1" }, data: { amount: 600, orderCount: 2, invoiceTotal: 1000, noHead: 1 } });
+    const r = await 写({ 发票: { "i-1": { 发票金额: 400 } } });
+    expect(r.没写).toEqual([]);
+    await prisma.entProjectInvoice.create({ data: { id: "i-9", projectId: "o-bing", amount: 600, currency: "CNY", invoiceNo: "12345678901234567890", orderCount: 2, invoiceTotal: 1000 } });
+    expect(好(await 撤(r.批次Id)).留下.map((x) => [x.行编号, x.字段, x.因])).toEqual([["i-1", ["发票金额"], expect.stringMatching(/发票号/)]]);
+    expect((await prisma.entProjectInvoice.findUniqueOrThrow({ where: { id: "i-1" } })).amount).toBe(400);
+  });
+
+  it("导入后已经开过票：可开票金额留着、列出，别的格照还；那张票作废了就照还", async () => {
+    for (const 作废 of [false, true]) {
+      const r = await 写({ 主表: { "o-bing": { 居间费: 25, 可开票金额: 460 } } });
+      await prisma.entProjectInvoice.create({ data: { id: "i-9", projectId: "o-bing", amount: 100, currency: "CNY", invoiceNo: "88", noHead: 1, voidedAt: 作废 ? 北京(29) : null } });
+      expect(好(await 撤(r.批次Id)).留下.map((x) => [x.字段, x.因])).toEqual(作废 ? [] : [[["可开票金额"], expect.stringMatching(/开过票/)]]);
+      expect(await 单("o-bing")).toMatchObject({ brokerFee: 20, invoiceAmountOverride: 作废 ? null : 460 });
+      await prisma.entProjectInvoice.delete({ where: { id: "i-9" } });
+      await prisma.project.update({ where: { id: "o-bing" }, data: { invoiceAmountOverride: null } });
+      过(1000);
+    }
   });
 
   it("页面后来改过结算（同一个数、换了已开票）：只还仍是本批写的那几组", async () => {

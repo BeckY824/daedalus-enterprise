@@ -15,9 +15,11 @@ import type { FxDeps } from "@/lib/fx";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 是系统管理员 } from "@/lib/enterprise/permissions";
 import { 看全部, 凭证写, 合同写, 结算写 } from "@/lib/team-scope";
+import { 看已删 } from "@/lib/enterprise/soft-delete-core";
+import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
-import { 导入拒, 格键, 比对带原行, 外币缺汇率话, type 核对计划 } from "./recon-import";
+import { 导入拒, 比对带原行, 退没看过, 外币缺汇率话, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
@@ -74,8 +76,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   if (!r.ok) return r;
   const { 计划, 原行 } = r;
   if (选.指纹 !== undefined && 选.指纹 !== 计划.指纹) return 拒("和预演的时候不一样了（有人在系统里改过，或换了表），请重新预演");
-  const 看过 = 选.看过 && new Set(选.看过);
-  if (看过) for (const g of 计划.格们) if (g.结果 === "要写" && !看过.has(格键(g))) { g.结果 = "以系统为准"; g.因 = "预览之后系统里改过，请重新预览"; }
+  if (选.看过) 退没看过(计划.格们, new Set(选.看过));
   // 外币结算：写之前按「币种 + 进订单那天」先取一遍（去重；取到的进缓存，填结算时直接用），取不到的整单不写
   const 取过 = new Map<string, boolean>();
   for (const x of 计划.外币缺汇率) {
@@ -312,13 +313,14 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
 async function 整步不能撤(tx: Prisma.TransactionClient, s: 步, 照: 快照, 现: 现状): Promise<string | null> {
   if (照.组.includes("固定的提成")) return "补底价那一刻固定了提成，由系统管理员撤销确认后再改";
   if (["结算", "补底价", "已开票"].includes(s.类) && ((现.项.已确认 && !照.已确认) || (现.项.固定 && !照.固定))) return 先撤确认话;
+  if (s.类 === "可开票" && (await tx.project.count({ where: { AND: [{ id: s.行编号 }, 开票条件.已开()] } }))) return "写入后这一单已经开过票，可开票金额留着现在的";
   if (s.实体 === "回款" && 现.列.confirmedAt !== null) return "写入后这笔回款已确认，先由系统管理员撤销回款确认";
   if (s.类 === "合同" && 现.列.status !== "生效") return "这份合同后来作废了";
   if (s.实体 !== "发票") return null;
   if (s.类 === "发票" && 现.列.voidedAt !== null) return "这张发票后来作废了";
   if (现.项.已确认 && !照.已确认) return 先撤确认话;
-  // 号码：要还回去的那个号被别的有效发票用着，或现在这个号别的订单也录了 = 还了会撞号、会丢首张标记
-  const 号们 = (照.组.includes("发票号码") ? [照.前.invoiceNo, 照.后.invoiceNo] : s.类 === "发票作废" ? [现.列.invoiceNo] : []).filter((x): x is string => typeof x === "string");
-  if (号们.length && (await tx.entProjectInvoice.count({ where: { invoiceNo: { in: 号们 }, voidedAt: null, id: { not: s.行编号 } } }))) return "这个发票号现在有别的有效发票在用";
+  // 号码：要还回去的那个号被别的有效发票用着，或现在这个号别的订单也录了 = 还了会撞号、会丢首张标记；只还金额、币种也查现在的号，还了几单合计会超过整张。回收站里的订单也算（同 查号）
+  const 号们 = [...(照.组.includes("发票号码") ? [照.前.invoiceNo, 照.后.invoiceNo] : []), ...(照.组.includes("发票金额") || s.类 === "发票作废" ? [现.列.invoiceNo] : [])].filter((x): x is string => typeof x === "string");
+  if (号们.length && (await 看已删(() => tx.entProjectInvoice.count({ where: { invoiceNo: { in: 号们 }, voidedAt: null, id: { not: s.行编号 } } })))) return "这个发票号现在有别的有效发票在用";
   return null;
 }

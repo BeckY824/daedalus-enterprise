@@ -304,13 +304,24 @@ export async function 比对带原行(me: 谁, 表: 读到的表, 现在: Date =
     ok: true, 版本: 表.版本, 格们, 整行不写, 作废原因, 提示, 计数, 会固定, 不固定, 外币缺汇率,
     备注们: 备注们.filter((b) => !用掉.has(`${b.页}:${b.行号}`)),
     提成已固定: [...new Set(写格.map((g) => g.订单编号))].filter((id) => 底价行.get(id)?.fixedAt),
-    指纹: createHash("sha256").update(JSON.stringify([写格.map(格键).sort(), Object.entries(作废原因).sort()])).digest("hex").slice(0, 16),
+    // 会当场固定提成的单也算进去：预演后有人配了比例，格没变也要重看（不带确认时一单都不固定，不算）
+    指纹: createHash("sha256").update(JSON.stringify([写格.map(格键).sort(), Object.entries(作废原因).sort(), 选项.带确认 ? [...会固定].sort() : []])).digest("hex").slice(0, 16),
   };
   return { ok: true, 计划, 原行 };
 }
 
 /** 一格「从多少改成多少」：指纹用它；页面把给财务看过的那些带回来，写的时候只写看过的 */
 export const 格键 = (g: 计划格): string => [g.页, g.行编号, g.字段, g.现, g.新].join("\u0000");
+/** 只留给人看过的：没看过的「要写」退掉；同一行靠它的格（金额和它的币种、依据它的确认）跟着退，一直退到没有为止，不会只写一半 */
+export function 退没看过(格们: 计划格[], 看过: ReadonlySet<string>): void {
+  const 退 = 格们.filter((g) => g.结果 === "要写" && !看过.has(格键(g)));
+  for (const g of 退) { g.结果 = "以系统为准"; g.因 = "预览之后系统里改过，请重新预览"; }
+  for (const x of 退) for (const g of 格们) { // 退 边走边加长
+    if (g.结果 !== "要写" || g.页 !== x.页 || g.行编号 !== x.行编号 || !依据[g.页][g.字段]?.includes(x.字段)) continue;
+    g.结果 = "以系统为准"; g.因 = `预览之后系统里的「${x.字段}」改过，请重新预览`;
+    退.push(g);
+  }
+}
 const 结算格们: readonly string[] = ["结算金额", "结算币种"];
 export const 结算没写成不确认话 = "同一行的结算金额、币种或底价没写成，先不确认";
 function 整单停(格们: 计划格[], 单: ReadonlySet<string>, 因: string): void {
