@@ -19,7 +19,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
-import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, 没取到汇率不固定话, type 核对计划 } from "./recon-import";
+import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, 没取到汇率不固定话, 要汇率的格, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
 import type { 数据页 } from "./recon-sheet";
@@ -83,10 +83,10 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
   if (选.指纹 !== undefined && 选.指纹 !== 计划.指纹) return 拒("和预演的时候不一样了（有人在系统里改过，或换了表），请重新预演");
   if (选.带确认 && 选.看过固定 && 计划.会固定.some((id) => !选.看过固定!.includes(id))) return 拒(固定变多话);
   if (选.看过) 退没看过(计划.格们, new Set(选.看过));
-  // 外币结算：写之前按「币种 + 进订单那天」先取一遍（去重；取到的进缓存，填结算时直接用），取不到的整单不写
+  // 外币结算：写之前按「币种 + 进订单那天」先取一遍（去重；取到的进缓存，填结算时直接用），取不到的整单不写；这次不写结算也不确认的（确认暂缓）不取、不拦
   const 取过 = new Map<string, boolean>();
   for (const x of 计划.外币缺汇率) {
-    if (!x.日 || !计划.格们.some((g) => g.订单编号 === x.订单编号 && g.结果 === "要写")) continue;
+    if (!x.日 || !计划.格们.some((g) => g.订单编号 === x.订单编号 && 要汇率的格(g))) continue;
     const 键 = `${x.币种} ${x.日}`;
     if (!取过.has(键)) { const f = await 取回款汇率(x.币种, x.日, 选.取汇率); 取过.set(键, f.ok && f.列.fxRate !== null); }
     if (!取过.get(键)) for (const g of 计划.格们) if (g.订单编号 === x.订单编号 && g.结果 === "要写") { g.结果 = "不写"; g.因 = 外币缺汇率话; }
