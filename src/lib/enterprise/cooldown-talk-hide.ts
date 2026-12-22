@@ -44,10 +44,10 @@ export async function 冷却收起的沟通(我: 谁 | undefined, 行们: readon
     权限组织(),
   ]);
   type 收法 = "全部" | "自己写的";
-  const 客户收 = new Map<string, 收法>(客户们.flatMap((c) => (c.pool ? [[c.id, "全部"] as const] : c.salesOwnerId === 我.id ? [] : [[c.id, "自己写的"] as const])));
+  const 客户收 = new Map<string, 收法>(客户们.flatMap((c): [string, 收法][] => (c.pool ? [[c.id, "全部"]] : c.salesOwnerId === 我.id ? [] : [[c.id, "自己写的"]])));
   const 我负责的项目 = new Set(项目们.filter((p) => !p.pooledAt && p.ownerId === 我.id).map((p) => p.id));
   const 市场成员 = 创建人算市场成员(org, 我.id), 冷项目集 = new Set(冷项目);
-  const 项目收 = new Map<string, 收法>(项目们.flatMap((p) => (!冷项目集.has(p.id) || 我负责的项目.has(p.id) || (市场成员 && p.creatorId === 我.id) ? [] : [[p.id, p.pooledAt ? "全部" : "自己写的"] as const])));
+  const 项目收 = new Map<string, 收法>(项目们.flatMap((p): [string, 收法][] => (!冷项目集.has(p.id) || 我负责的项目.has(p.id) || (市场成员 && p.creatorId === 我.id) ? [] : [[p.id, p.pooledAt ? "全部" : "自己写的"]])));
   for (const f of 行们) {
     const 项 = 挂.get(f.id);
     const 客法 = f.customerId ? 客户收.get(f.customerId) : undefined;

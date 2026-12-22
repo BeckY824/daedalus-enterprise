@@ -22,7 +22,7 @@ export const 公海附件名 = (name: string, 在公海: boolean): string => {
 
 export const 附件名公海码 = <T extends { name: string }>(们: T[], 在公海: boolean): T[] => (在公海 ? 们.map((a) => ({ ...a, name: 公海附件名(a.name, true) })) : 们);
 
-type 挂着 = { id?: string; leadId?: string | null; contactId?: string | null; projectId?: string | null; followUpId?: string | null };
+type 挂着 = { id?: string; opportunityId?: string | null; leadId?: string | null; contactId?: string | null; projectId?: string | null; followUpId?: string | null };
 
 /** 附件挂的那条记录现在的客户在不在公海。只拿来判打不打码（能不能看由调用方先认过），不看打开的人看不看得到 */
 export async function 附件客户在公海(a: 挂着): Promise<boolean> {

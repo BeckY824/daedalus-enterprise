@@ -104,7 +104,7 @@ export default function DataListCards<T extends { id: string }>({ 行, 卡: 手�
           if (typeof g === "function") return g(r);
           const c = 列.find((x) => 列键(x) === g);
           if (!c) return undefined;
-          const 原值 = 取原值(r, c.dataIndex);
+          const 原值 = 取原值(r, c.dataIndex as 列定义<object>["dataIndex"]);
           // 没写 render = 显示原值，同电脑表格（antd）；原值是对象时 antd 画空，这里当空值写「—」
           if (!c.render) return 原值 !== null && typeof 原值 === "object" && !Array.isArray(原值) && !isValidElement(原值) ? undefined : (原值 as ReactNode);
           const v = c.render(原值, r, i);
