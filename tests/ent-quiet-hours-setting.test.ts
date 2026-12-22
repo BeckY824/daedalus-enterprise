@@ -29,7 +29,7 @@ import { 钟上扫库检测, 扫库扫水位键 } from "@/lib/enterprise/scan-no
 import { 扫库检测开关key } from "@/lib/enterprise/scan-query";
 import { 过了提醒时刻 } from "@/lib/enterprise/pending-claim-remind";
 import { 过了三态提醒时刻 } from "@/lib/enterprise/tri-state-notice";
-import { 设免打扰时段 } from "@/app/(app)/settings/org-actions";
+import { 设免打扰时段 } from "@/app/(app)/settings/quiet-actions";
 
 const 天 = 86_400_000;
 /** 整齐的周一：往后 7 天周一到周五都上班、周末都休息 */

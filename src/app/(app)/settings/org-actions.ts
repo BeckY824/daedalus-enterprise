@@ -22,8 +22,6 @@ import { 超时转重新起算, 历史起算key, 历史进计时预估 } from "@
 import { 打开周末钟 } from "@/lib/enterprise/weekend-clock";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
-import { 免打扰key, 免打扰开关key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
-import { 查完再写 } from "@/lib/check-then-write";
 import { 起算时刻, 读统计起算日, 统计起算key } from "@/lib/enterprise/stats-start";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 读组织, 名单原文ids, 建组织, 拆角色, 合角色, 部门挪动问题, 上级设置问题, 权限组织, 填组织设置, 规整只看某人, 回收站副手键, 只看某人键, 系统管理员标记键, 无主线索复核人键, 可标已开票键, 是系统管理员of, 能管设置of, 有人能管设置, 读组织于, 留一位系统管理员错, 留一位系统管理员话, 直属上级of, type 组织, type 组织部门 } from "@/lib/enterprise/org";
@@ -385,45 +383,6 @@ export async function 设规则(on: boolean, 名: 规则名 = "按组织看客�
     });
     改完了();
     return { ok: true };
-  } catch (e) {
-    return 不在了(e);
-  }
-}
-
-/** Setting 原文 → 起止；没存、存坏了 = 默认 */
-function 认时段原文(raw: string | undefined): 免打扰时段 {
-  let v: unknown;
-  try { v = raw === undefined ? undefined : JSON.parse(raw); } catch { /* 存坏了当没设 */ }
-  const { 起, 止 } = 规整免打扰(v);
-  return { 起, 止 };
-}
-/**
- * 改免打扰的起止时刻（T-0469，全公司一套；开关仍是 设规则「免打扰」）。基于 = 改之前页面上的值：别人先改过了，照样以这次为准，回一句提示说刚才被改成了什么。
- * 改了本进程立刻生效；别的进程 10 秒内从库里读到（刷新公司自定日）。正在等的提醒不用动：每一步都按现在的时段现算
- */
-export async function 设免打扰时段(时段: 免打扰时段, 基于: 免打扰时段): Promise<结果> {
-  const who = await 能改的人();
-  if (!who) return 不能改;
-  const 错 = 免打扰时段问题(时段);
-  if (错) return { ok: false, error: 错 };
-  const 新 = { 起: 时段.起, 止: 时段.止 };
-  try {
-    const 前 = await 查完再写(async (tx) => {
-      const 现 = 认时段原文((await tx.setting.findUnique({ where: { key: 免打扰key }, select: { value: true } }))?.value);
-      const value = JSON.stringify(新);
-      if (时段话(现) !== 时段话(新)) await tx.setting.upsert({ where: { key: 免打扰key }, update: { value }, create: { key: 免打扰key, value } });
-      return 现;
-    });
-    invalidateSettingsCache();
-    设免打扰(新, await getSetting<unknown>(免打扰开关key));
-    if (时段话(前) === 时段话(新)) return { ok: true };
-    await recordAudit({
-      user: who.me, action: "update", entity: "Setting", entityId: 免打扰key,
-      summary: `免打扰时段从 ${时段话(前)} 改成 ${时段话(新)}`, detail: { 前, 后: 新 },
-    });
-    改完了();
-    const 看到的 = 认时段原文(JSON.stringify(基于));
-    return 时段话(看到的) === 时段话(前) ? { ok: true } : { ok: true, 提示: `刚才别人已把免打扰改成 ${时段话(前)}，现在以你这次的 ${时段话(新)} 为准` };
   } catch (e) {
     return 不在了(e);
   }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Select } from "antd";
 import SaveButton from "@/components/SaveButton";
 import { 免打扰时段问题, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
-import { 设免打扰时段 } from "../org-actions";
+import { 设免打扰时段 } from "../quiet-actions";
 import type { OrgCtx } from "./org-shared";
 
 const 半点们 = Array.from({ length: 48 }, (_, i) => ({ value: i / 2, label: 钟点话(i / 2) }));

@@ -125,7 +125,7 @@ export const 入参表: Record<string, 入参条目> = {
   [`${M}给项目换客户`]: [项, 关联客户夹具.加],
   [`${PL}分配公海`]: [[公海夹具.客户], 公海夹具.分给],
   "动作 app/(app)/settings/exempt-actions.ts#设豁免次数": [2, 1],
-  "动作 app/(app)/settings/org-actions.ts#设免打扰时段": [{ 起: 23, 止: 7 }, { 起: 22, 止: 8.5 }],
+  "动作 app/(app)/settings/quiet-actions.ts#设免打扰时段": [{ 起: 23, 止: 7 }, { 起: 22, 止: 8.5 }],
   // 有直属上级（销售 p_sales 的上级 = 经理 p_mgr）：只有经理放行；没有直属上级（老板 p_boss）：只有系统管理员放行
   [`${L}解除回收暂停动作`]: {
     cases: [
