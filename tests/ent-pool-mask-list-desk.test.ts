@@ -26,7 +26,7 @@ const 用 = <T,>(人: string, fn: () => Promise<T>) => { 忘掉企业版范围()
 
 async function 造(客户在: boolean) {
   const c = await prisma.customer.create({ data: { name: "编造客户", phone: "", salesOwnerId: 销售 } });
-  const p = await prisma.project.create({ data: { name: `编造 ${号}`, customerId: c.id, ownerId: 销售, creatorId: 小市, phase: "线索", node: "线索验证", createdAt: 前(30), nextStepText: 文, nextStepAt: 前(5), exceptionReason: 文 } });
+  const p = await prisma.project.create({ data: { name: 号, customerId: c.id, ownerId: 销售, creatorId: 小市, phase: "线索", node: "线索验证", createdAt: 前(30), nextStepText: 文, nextStepAt: 前(5), exceptionReason: 文 } });
   if (客户在) await prisma.customerPool.create({ data: { customerId: c.id, userId: 销售, at: 前(1) } });
   await prisma.entLeadVerify.create({ data: { projectId: p.id, verdict: "初验无效", pending: "市场复核", invalidReason: 文 } });
   await prisma.entLeadVerifyLog.create({ data: { projectId: p.id, userId: 销售, step: "销售初判", verdict: "无效", reason: 文, note: 文, at: 前(2) } });
@@ -71,9 +71,9 @@ describe.each([["客户在公海", true, 码文, 码], ["都不在公海", false
     await 造(客户在);
     const d = await 用(老板, () => 读教练台(我(老板), 现在));
     const r = d!.行们.find((x) => x.id === 销售)!;
-    expect.soft(r.项目们[0]).toMatchObject({ 名: `编造 ${要号}`, 下一步: { 文字: 要 } });
-    expect.soft(r.下一步).toMatchObject({ 项目名: `编造 ${要号}`, 文字: 要 });
-    expect.soft(r.卡点?.项目名).toBe(`编造 ${要号}`);
+    expect.soft(r.项目们[0]).toMatchObject({ 名: 要号, 下一步: { 文字: 要 } });
+    expect.soft(r.下一步).toMatchObject({ 项目名: 要号, 文字: 要 });
+    expect.soft(r.卡点?.项目名).toBe(要号);
     expect.soft(r.项目们[0].命中.map((x) => x.理由).join()).toContain(`教练主题「${要}」`);
     expect.soft(r.卡点?.标题).toBe(`${"谈".repeat(12)} ${要号}`.slice(0, 20));
     if (客户在) expect.soft(JSON.stringify(d)).not.toContain("13800");
