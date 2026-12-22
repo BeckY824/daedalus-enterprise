@@ -16,7 +16,7 @@ import { 是系统管理员, type 谁 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 读组织 } from "@/lib/enterprise/org";
 import { notify } from "@/lib/enterprise/notify";
-import { 固定实际提成, 能判待判定, 待判定的人们 } from "./commission-db";
+import { 固定实际提成, 提醒补底价, 能判待判定, 待判定的人们 } from "./commission-db";
 import { 是交付 } from "./nodes";
 
 type 结果 = { ok: true; 变了: boolean; customerId?: string } | { ok: false; error: string };
@@ -50,6 +50,8 @@ export async function 标提成已线下结清(me: 谁 & { name: string }, proje
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 撤销时：已在订单、底价也填了的，当场按系统规则补固定（否则再存同一个底价会「没变」直接返回、进订单也不会再走，一直卡在预估）
     const 补固定 = !标 && p.phase === "订单" ? await 固定实际提成(tx, p.id) : false;
+    // 标着的时候没催过底价，撤了照常催（T-0750）：不在订单、有底价、发过的 提醒补底价 自己判掉
+    if (!标) await 提醒补底价(tx, p.id, { 补发: true });
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 标 ? 线下结清动作 : 撤销线下结清动作, entity: "Project", entityId: p.id, at: 现在,
@@ -103,6 +105,7 @@ export async function 判待判定提成(me: 谁 & { name: string }, projectId: 
     if (!改.count) return { ok: true as const, 变了: false, customerId: p.customerId };
     // 系统算：标记去掉后当场固定（底价没填 = 不固定，等负责人填了底价再固定）
     const 固定了 = 选 === "系统算" ? await 固定实际提成(tx, p.id) : false;
+    if (选 === "系统算") await 提醒补底价(tx, p.id, { 补发: true }); // 待判定期间没催过底价，选了系统算照常催（T-0750）
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 选 === "线下" ? 判待判定线下动作 : 判待判定系统算动作, entity: "Project", entityId: p.id, at: 现在,

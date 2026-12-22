@@ -454,6 +454,9 @@ export async function 固定实际提成(tx: Prisma.TransactionClient, projectId
 
 /** 订单阶段结局「异常状态」：不算业绩、不算提成（E-789）。和 board.ts / channel-stats 同一个字串 */
 const 异常结局 = "异常状态";
+/** 不催底价的项目（T-0750）：异常状态、提成已线下结清、待判定还没选。头部标记、各处提醒、存量补发都只认这一个；撤标记 / 选了系统算 = 照常催 */
+const 不催底价 = (p: { result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null }): boolean =>
+  p.result === 异常结局 || !!p.commissionOfflineSettledAt || !!p.commissionOfflinePendingAt;
 
 export const 补底价通知种类 = "提成";
 
@@ -488,10 +491,10 @@ function 补发文案(项目名: string, result: string | null): string {
  */
 export async function 提醒补底价(tx: Pick<Prisma.TransactionClient, "project" | "entCommission" | "entNotice" | "user" | "setting" | "entMember" | "entDept">, projectId: string, 选: { 补发?: boolean } = {}): Promise<number> {
   if (!企业版()) return 0;
-  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true } });
+  const p = await tx.project.findUnique({ where: { id: projectId }, select: { name: true, ownerId: true, awaitAssignAt: true, pooledAt: true, phase: true, deletedAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true } });
   if (!p || p.phase !== "订单" || p.deletedAt || p.awaitAssignAt || p.pooledAt || !p.ownerId) return 0;
-  // 异常状态不计提成（E-789）：不催底价；改回进程后再发（同一项目只发一次）
-  if (p.result === 异常结局) return 0;
+  // 异常状态（E-789）、线下结清 / 待判定（E-566）不计提成：不催；改回进程、撤标记、选了系统算再发（同一项目只发一次）
+  if (不催底价(p)) return 0;
   const u = await tx.user.findUnique({ where: { id: p.ownerId }, select: { active: true } });
   if (!u?.active) return 0;
   const c = await tx.entCommission.findUnique({ where: { projectId }, select: { basePrice: true } });
@@ -645,12 +648,12 @@ async function 清已固定提成(
  */
 export async function 读底价提示(
   me: 谁,
-  p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string; result?: string | null },
+  p: { id: string; ownerId: string; pooledAt: Date | null; phase?: string; result?: string | null; commissionOfflineSettledAt?: Date | null; commissionOfflinePendingAt?: Date | null },
   org: 组织 | null,
   db: Pick<Prisma.TransactionClient, "entCommission" | "setting" | "user">,
 ): Promise<{ 能填: boolean } | null> {
-  // 异常状态不计提成（E-789）：头部不标「没填底价」
-  if (!企业版() || p.phase !== "订单" || p.result === 异常结局) return null;
+  // 异常状态（E-789）、线下结清 / 待判定（T-0750）不计提成：头部不标「没填底价」
+  if (!企业版() || p.phase !== "订单" || 不催底价(p)) return null;
   // 隐藏结算底价开着 / 按结算金额口径结算的人不用底价（T-0497）：头部不标
   if (隐底价开着() || (结算口径开关().每人选 && (await 事务里负责人的口径(db, p.ownerId)).口径 === "结算金额")) return null;
   const c = await db.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, fixedAt: true } });
@@ -749,7 +752,7 @@ export async function 补发补底价提醒(
   if (!(since instanceof Date) || Number.isNaN(since.getTime())) throw new Error("补发补底价提醒：since 必须是有效日期");
   const 们 = await db.project.findMany({
     where: { phase: "订单", deletedAt: null, pooledAt: null, awaitAssignAt: null, OR: [{ entCommission: null }, { entCommission: { is: { basePrice: null } } }] },
-    select: { id: true, ownerId: true, createdAt: true, result: true }, orderBy: { id: "asc" },
+    select: { id: true, ownerId: true, createdAt: true, result: true, commissionOfflineSettledAt: true, commissionOfflinePendingAt: true }, orderBy: { id: "asc" },
   });
   const 在职 = new Set((await db.user.findMany({ where: { id: { in: [...new Set(们.map((x) => x.ownerId))] }, active: true }, select: { id: true } })).map((u) => u.id));
   const 进订单 = new Map<string, Date>();
@@ -763,7 +766,7 @@ export async function 补发补底价提醒(
   let 符合 = 0, 新记 = 0;
   const 来源 = { 节点记录: 0, 创建时间: 0 };
   for (const x of 们) {
-    if (!在职.has(x.ownerId) || x.result === 异常结局) continue;
+    if (!在职.has(x.ownerId) || 不催底价(x)) continue;
     const 记 = 进订单.get(x.id);
     if ((记 ?? x.createdAt) < since) continue;
     符合++;
