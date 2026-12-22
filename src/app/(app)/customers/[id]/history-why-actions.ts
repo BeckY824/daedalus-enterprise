@@ -44,7 +44,7 @@ export async function 问为什么(customerId: string) {
   if (await 别线公海只读(me, customerId)) return 不在;
   const org = await 读组织();
   const 范围 = 讲的范围of(org.成员.get(me.id)?.角色们 ?? []);
-  const 可看 = (await 企业版只用项目()) ? (await 客户页可看项目(me, customerId)).map((p) => p.id) : [];
+  const 可看 = (await 企业版只用项目()) ? (await 客户页可看项目(me, customerId)).flatMap((p) => (p.只给名 ? [] : [p.id])) : [];
   const 状态开 = await 三态开着();
   const [换人, 状态, 节点, 占位] = await 看全部(() => Promise.all([
     prisma.customerOwnerLog.findMany({ where: { customerId }, orderBy: [{ at: "desc" }, { id: "desc" }], take: 每链最多, select: { at: true, userId: true, fromOwnerId: true, toOwnerId: true, kind: true } }),

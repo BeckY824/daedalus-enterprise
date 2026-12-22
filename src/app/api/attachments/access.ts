@@ -2,7 +2,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
+import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
@@ -144,6 +144,8 @@ async function 认项目看(projectId: string, 可见: (ids: string[]) => Promis
   if (!p || (await 原负责人挡着(prisma, 我, p))) return { 错: "这个项目已经不在了，刷新看看", 状态: 404 };
   if (!露客户(我, p, await 可见([p.customerId]))) return { 错: "这个项目在公海里，先领取再看附件", 状态: 403 };
   if (await 别线只读(p.customerId, 我)) return { 错: 别线话, 状态: 404 };
+  // 客户看得到、项目自己在别线公海（T-0766）：项目只给名，附件不给；沟通附件在 认沟通 里先判过，自己记的照给
+  if (p.pooledAt && (await 别线公海项目只给名(我.id, [p.id])).has(p.id)) return { 错: "这个项目在别业务线的公海里，附件不显示", 状态: 404 };
   return { 我, p };
 }
 

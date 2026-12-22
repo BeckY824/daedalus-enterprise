@@ -291,7 +291,7 @@ function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当�
             <button type="button" className="hist-sec-h" aria-expanded={开} aria-controls={`hist-sec-${p.id}`} onClick={() => 切(p.id)}>
               <span className="hist-sec-n" title={p.名}>{p.名}</span>
               <span className="hist-sec-sub" title={p.阶段}>{p.阶段}{p.id === 当前项目 ? " · 当前项目" : ""}</span>
-              <span className="hist-sec-c">{p.条数} 条</span>
+              {!p.只给名 && <span className="hist-sec-c">{p.条数} 条</span>}
               {开 ? <DownOutlined className="hist-car" aria-hidden /> : <RightOutlined className="hist-car" aria-hidden />}
             </button>
             {开 && (
@@ -299,7 +299,7 @@ function ProjectsPanel({ customerId, 当前项目 }: { customerId: string; 当�
                 {列?.建档 && <BornCell 格={列.建档} />}
                 {单错[p.id] && <p role="alert" className="hist-err" data-testid="pmerge-orders-err">合并单没读到，请稍后再试</p>}
                 {(单们[p.id]?.length ?? 0) > 0 && <ProjectMergeOrders 们={单们[p.id]} 撤了={撤了单} />}
-                <Timeline 数据={列 ?? null} 忙={忙于.has(p.id)} 错={单们[p.id] ? 项目错[p.id] ?? null : null} 空话="这个项目还没有变更" 更早={() => 列?.更早 && void 取(p.id, 列.更早)} />
+                <Timeline 数据={列 ?? null} 忙={忙于.has(p.id)} 错={单们[p.id] ? 项目错[p.id] ?? null : null} 空话={p.只给名 ? "别业务线公海的项目，变更不显示" : "这个项目还没有变更"} 更早={() => 列?.更早 && void 取(p.id, 列.更早)} />
               </div>
             )}
           </section>
