@@ -9,6 +9,7 @@
  *   - 看提成卡：上面这些人 + 已进组的组员 + 管理员（只读）+ 负责人的直属上级、虚线上级
  * 不是企业版：每个动作直接拦、一行不写；读一律 null；赢单挂钩什么都不做
  */
+import { 只有总管理能改话 } from "./commission-rate-words";
 import { 底价名, 结算底价名 } from "./settle-names";
 import { randomUUID } from "node:crypto";
 import { 金额 as 金额格式 } from "@/lib/currency";
@@ -149,7 +150,7 @@ const 一样 = (a: 提成比例, b: 提成比例) => a.底价比例 === b.底价
 /** 改 A / B（三套一起交）。返回改前改后和改了哪几套，操作记录在 action 里记 */
 export async function 改提成比例(me: 谁, input: unknown): Promise<错 | { ok: true; 变了: boolean; 前: 三套提成比例; 后: 三套提成比例; 改了: (typeof 提成范围们)[number][] }> {
   if (!企业版()) return 没开企业版;
-  if (!能改提成比例(me, await 读组织())) return { ok: false, error: "只有总管理能改提成比例" };
+  if (!能改提成比例(me, await 读组织())) return { ok: false, error: `${只有总管理能改话}提成比例` };
   const 问题 = 三套提成比例问题(input);
   if (问题) return { ok: false, error: 问题 };
   const 交 = input as Record<string, { 底价比例: number; 溢价比例: number }>;

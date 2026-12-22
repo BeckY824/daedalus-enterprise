@@ -1,5 +1,6 @@
 "use client";
 
+import { 只有总管理能改话 } from "@/lib/project/commission-rate-words";
 import { useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Card, InputNumber } from "antd";
@@ -34,7 +35,7 @@ export default function RatesCard({
   useDirtyMark("seg-rates", 改了 ? 1 : 0);
   const 改 = (k: 提成范围, 哪个: "底价比例" | "溢价比例", v: number | null) => set草稿((d) => ({ ...d, [k]: { ...d[k], [哪个]: v } }));
   return (
-    <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>只有总管理能改</span>}>
+    <Card title="提成比例" extra={!能改 && <span style={{ color: "var(--text-muted)" }}>{只有总管理能改话}</span>}>
       <div style={{ color: "var(--text-muted)", marginBottom: 12 }}>
         底价提成 = {底价叫} × 底价比例；溢价提成 =（成交金额 − {底价叫}）× 溢价比例，成交金额低于底价时溢价算 0、底价提成按成交金额 × 底价比例折算。按项目负责人的业务线用内贸 / 外贸那一套，两边都做或没设业务线的用「不限」。改了以后，还没赢单的项目按新比例预估；已经赢单的实际提成不变。
       </div>
