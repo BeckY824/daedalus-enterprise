@@ -26,11 +26,11 @@ import { 列回款们, 当前回款 } from "./payment-db";
 import { 回款汇率开着 } from "./payment-fx-switch";
 import { 已开票合计们of } from "./proof-db";
 import { 凭证开着 } from "./proof-switch";
-import { 是销售类看的人 } from "./commission-db";
-import { 看得到结算底价 } from "./settle-card";
+import { 看得到底价 } from "./settle-card";
+import { 结算底价名 } from "./settle-names";
 import { 隐底价开着 } from "./settle-pick-switch";
 import { 结算开着 } from "./settle-switch";
-import { 页名, 底价头们, 成表, 核对表版本, 编号头, 订单编号头, type 格值 } from "./recon-sheet";
+import { 页名, 底价头们, 底价币种头, 成表, 核对表版本, 编号头, 订单编号头, type 格值 } from "./recon-sheet";
 
 export const 财务管理关着话 = "「财务管理」没打开，不能导出核对表";
 /** 超过就不导、报出来：核对表少一截比导不出来更糟 */
@@ -55,7 +55,7 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
   const org = await 权限组织();
-  const 看底价 = 看得到结算底价(me, org);
+  const 看底价 = 看得到底价(me, org);
   const 多合同 = 多合同开着(), 凭证 = 凭证开着(), 汇率 = 回款汇率开着();
 
   const ids = (await 看全部(() => prisma.project.findMany({ where: 已成交条件, orderBy: [{ createdAt: "desc" }, { id: "asc" }], take: 核对表上限 + 1, select: { id: true } }))).map((p) => p.id);
@@ -92,7 +92,7 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
           合同金额: 分(r.合同金额), 合同币种: r.合同金额 == null && p.brokerFee == null && r.可开票金额 == null ? null : r.币种, 其他币种合同金额: 计?.来源 === "合同表" ? 别币字(别币种们(计)) : null,
           居间费: 分(p.brokerFee), 可开票金额: 分(r.可开票金额),
           结算金额: 分(p.settleAmount), 结算币种: p.settleAmount == null ? null : p.settleCurrency || p.currency,
-          ...(看底价 ? { 结算底价: 分(底?.basePrice), 结算底价币种: 底?.basePrice == null ? null : 底.basePriceCurrency || p.currency } : {}),
+          ...(看底价 ? { [结算底价名]: 分(底?.basePrice), [底价币种头]: 底?.basePrice == null ? null : 底.basePriceCurrency || p.currency } : {}),
           结算确认状态: p.settleStatus,
           回款合计: 分(主款?.数), 回款币种: 主款?.币种 ?? null, 其他币种回款合计: 别币字(款.filter((x) => x !== 主款)),
           已开票金额: 分(r.开票?.已开票金额), 已开票币种: r.开票?.已开票金额 == null ? null : 开币, 其他币种已开票金额: 开?.来源 === "发票" ? 别币字(开.分币种.filter((x) => x.币种 !== 开币)) : null,
@@ -117,14 +117,14 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
     ["条数", `订单 ${主.length}、回款 ${回.length}、发票 ${票.length}、合同 ${合.length}`],
     ["怎么填", "只填黄底的格。白底是系统现在的数，对的就空着，不对的在旁边「改成」里写正确的数。白底的格和最后几列编号请不要改"],
     ["空和 0", "白底空着 = 系统里没填；0 = 系统里填的就是 0"],
-    ["币种", `不同币种不相加。居间费、可开票金额按合同币种（合同金额空着时，合同币种写的是项目币种）${看底价 ? "；结算底价的「改成」按结算币种填" : ""}`],
+    ["币种", `不同币种不相加。居间费、可开票金额按合同币种（合同金额空着时，合同币种写的是项目币种）${看底价 ? `；${结算底价名}的「改成」按结算币种填` : ""}`],
     ["日期", "写成 年-月-日，按北京时间"],
     ["回款合计", "由「回款明细」加出来，要改请改明细"],
     ["合同和发票", "有多份合同、或已经录了发票的订单，请在对应的明细页里改"],
     ["漏记的", "系统里没有的回款、发票、合同，先写在主表这一单的备注里"],
     ...(多合同 || 凭证 ? [["全部作废", [多合同 && "录过合同、但全部作废的订单，合同金额写 0", 凭证 && "录过发票、但全部作废的订单，已开票金额写 0"].filter(Boolean).join("；") + "。这个 0 不是填的，作废的那几份在明细页里"]] : []),
-    // 隐藏结算底价开着、导的人算销售（T-0696）：整份表（含说明页）一个字不提；财务、系统管理员不藏，照结算卡同一条规则
-    ...(看底价 || (隐底价开着() && 是销售类看的人(me, org)) ? [] : [["结算底价", "这次没有列出：你没有填结算的权限"]]),
+    // 隐藏结算底价开着：整份表（含说明页）一个字不提。看不到底价的人 = 能填结算的人以外，开着时一律在藏的范围里（commission-db.ts 底价对我隐藏）
+    ...(看底价 || 隐底价开着() ? [] : [[结算底价名, "这次没有列出：你没有填结算的权限"]]),
     ...(多合同 ? [] : [["合同明细", "「多合同」还没打开，这一页是空的，合同金额在主表里核"]]),
     ...(凭证 ? [] : [["发票明细", "「发票与回款凭证的财务确认」还没打开，发票明细是空的，回款明细里的「财务确认」也空着，已开票金额在主表里核"]]),
     ...(汇率 ? [] : [["汇率", "「回款汇率」还没打开，回款明细里的汇率空着"]]),
@@ -133,7 +133,7 @@ export async function 导出核对表(me: 谁 & { name: string }, 现在: Date =
   await recordAudit({
     user: me, action: "export", entity: "ReconSheet",
     summary: `导出财务核对表：订单 ${主.length} 笔、回款 ${回.length} 笔、发票 ${票.length} 张、合同 ${合.length} 份`,
-    detail: { 订单: 主.length, 回款: 回.length, 发票: 票.length, 合同: 合.length, 多合同, 凭证, 汇率, 含结算底价: 看底价, 版本: 核对表版本 },
+    detail: { 订单: 主.length, 回款: 回.length, 发票: 票.length, 合同: 合.length, 多合同, 凭证, 汇率, 含底价: 看底价, 版本: 核对表版本 },
   });
   return {
     ok: true, 订单数: 主.length, 文件名: `财务核对表-${刻.slice(0, 10).replace(/-/g, "")}-${刻.slice(11, 16).replace(":", "")}.xlsx`,

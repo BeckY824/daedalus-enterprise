@@ -153,7 +153,7 @@ describe("提成卡 / 提醒", () => {
     expect(c).toMatchObject({ 口径: "底价", 待补底价: true });
     expect(c?.结算金额预估).toBeNull();
   });
-  it("隐底价开着（T-0696 只对销售藏）：选了结算金额口径的乙看自己的卡不给结算底价（项目底价 null、能填底价 false、隐底价 true）；总管理照给；按底价提成的乙本人能看能填", async () => {
+  it("隐底价开着（T-0696）：选了结算金额口径的乙看自己的卡不给结算底价（项目底价 null、能填底价 false、隐底价 true）；总管理照给；按底价提成的乙本人能看能填", async () => {
     await 开关(true, true);
     await prisma.entCommission.create({ data: { projectId: 项目id, basePrice: 100000 } });
     await 设按人({ [乙]: { 口径: "结算金额", 结算金额比例: 5 } });

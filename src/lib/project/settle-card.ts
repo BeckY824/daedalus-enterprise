@@ -9,6 +9,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 能填结算, 能撤销结算确认, type 谁 } from "@/lib/enterprise/permissions";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 结算开着 } from "./settle-switch";
+import { 隐底价开着 } from "./settle-pick-switch";
 import { 读结算底价 } from "./settle-write";
 import { 开票百分比, type 结算格 } from "./settle-view";
 import { 读赢单汇率 } from "./order-fx-db";
@@ -31,9 +32,9 @@ const 异常结局 = "异常状态";
 
 /**
  * 这个人看不看得到结算底价（结算卡、财务核对表导出同一处判）：能填结算的人（财务名单、系统管理员），或看得到提成卡的人。
- * 「隐藏结算底价」开着只对销售（含销管）藏（T-0696）：财务、系统管理员照给；底价隐 = 这个人在藏的范围里（调用方按 底价对我隐藏 判好，能填结算的人恒不在内）
+ * 「隐藏结算底价」开着（T-0696）：只给财务、系统管理员和按底价提成的负责人本人；底价隐 = 这个人在藏的范围里（调用方按 底价对我隐藏 判好）。不传 = 不知道是不是负责人本人，按藏算
  */
-export const 看得到结算底价 = (me: 谁, org: 组织 | null, 看得到提成卡 = false, 底价隐 = false): boolean => (能填结算(me, org) || 看得到提成卡) && !底价隐;
+export const 看得到底价 = (me: 谁, org: 组织 | null, 看得到提成卡 = false, 底价隐 = 隐底价开着() && !能填结算(me, org)): boolean => (能填结算(me, org) || 看得到提成卡) && !底价隐;
 
 export async function 结算格of(
   me: 谁, org: 组织 | null, p: 结算源行, 叫: (id: string | null) => string | null, 看得到提成卡: boolean,
@@ -42,7 +43,7 @@ export async function 结算格of(
   包?: 算法包,
   /** 自定义费用卡（fee-card.ts 费用卡取(me)）：不传 = 不带；传了在这里按这一行和算法包算好挂上 */
   费用卡取?: (行: 结算源行, 包?: 算法包) => Promise<费用卡>,
-  /** 隐藏结算底价开着、且这位看的人是销售（销管同销售；底价口径的负责人本人除外）：底价这一格不给（= 提成卡 隐底价，T-0696）；不传 = 不藏 */
+  /** 隐藏结算底价开着、且这位在藏的范围里（= 提成卡 隐底价，T-0696）：底价这一格不给；不传 = 除了财务、系统管理员都藏 */
   底价隐?: boolean,
 ): Promise<结算格 | undefined> {
   // 结算开着() 已含企业版（新功能开着 = 企业版 + 授权 + 开关显式 true）
@@ -53,8 +54,8 @@ export async function 结算格of(
   const 可开票币种 = p.contractCurrency || p.currency;
   const 已开票币种 = p.已开币种 || 可开票币种;
   // 读结算底价 回 { 底价, 币种, 已固定 }（C 单口径），界面格是 { 值, 币种, 已固定 }：字段名在这里换，别直接塞
-  // 隐藏结算底价开着（T-0696）：只对销售（含销管）不给，按底价提成的负责人本人除外；财务、总管理照给（null = 这个人不看）
-  const 读 = 订单 && 看得到结算底价(me, org, 看得到提成卡, 底价隐) ? await 读结算底价(db, p.id) : null;
+  // 隐藏结算底价开着（T-0696）：只给财务、系统管理员和按底价提成的负责人本人（null = 这个人不看）
+  const 读 = 订单 && 看得到底价(me, org, 看得到提成卡, 底价隐) ? await 读结算底价(db, p.id) : null;
   // 底价原币种为空 = 项目币种（老数据没记币种的按项目币种算）
   const 底价 = 读 ? { 值: 读.底价, 币种: 读.币种 ?? (读.底价 != null ? p.currency : null), 已固定: 读.已固定 } : null;
   const 异常 = p.result === 异常结局;

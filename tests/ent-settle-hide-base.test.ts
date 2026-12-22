@@ -1,6 +1,6 @@
 /**
  * T-0497 审后修复第 1 轮 + T-0696（E-1508 / E-1513）：「隐藏结算底价」开着时的写入口、没固定原因、合并申请快照。
- *   一、隐底价只对销售藏：财务 / 总管理的结算卡照给底价，确认结算 / 填结算照核底价
+ *   一、隐底价不藏财务 / 总管理：财务 / 总管理的结算卡照给底价，确认结算 / 填结算照核底价
  *   二、存项目底价：销售（销管同销售）被拒，按底价提成的负责人本人订单阶段也能填；财务 / 总管理照写
  *   三、没固定的原因看负责人自己的口径（隐底价不再强制结算金额口径）
  *   四、合并申请快照里隐底价开着不带底价数
@@ -77,7 +77,7 @@ beforeEach(async () => {
 });
 afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); 清能力缓存(); });
 
-describe("一、隐底价开着：财务 / 总管理照看底价，确认 / 填结算照核底价（只对销售藏，T-0696）", () => {
+describe("一、隐底价开着：财务 / 总管理照看底价，确认 / 填结算照核底价（T-0696）", () => {
   it("确认结算：隐底价开着、库里底价 100000，页面按 null 提交 = 对不上，拒（和关着一样）；页面带对的底价才过", async () => {
     await 开关(true);
     await 设比例({ [销售.id]: { 结算金额比例: 5 } });
@@ -181,7 +181,8 @@ describe("五、合进主线后，隐底价开着也不碰主线已有的规矩"
     await 开关(true);
     const org = await 读组织();
     const 标 = async (u: 人) => 读底价提示(u, await 读项目(), org, prisma);
-    for (const u of [销售, 管]) expect(await 标(u), u.name).toEqual({ 能填: true });
+    expect(await 标(销售)).toEqual({ 能填: true, 本人: true });
+    expect(await 标(管)).toEqual({ 能填: true });
     for (const 打 of [{ commissionOfflineSettledAt: 时(1) }, { commissionOfflineSettledAt: null, commissionOfflinePendingAt: 时(1) }]) {
       await prisma.project.update({ where: { id: 项目id }, data: 打 });
       for (const u of [销售, 管]) expect(await 标(u), u.name).toBeNull();

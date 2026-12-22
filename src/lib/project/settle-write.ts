@@ -142,7 +142,7 @@ function 规整填看到的(x: unknown): 填看到的 | null | undefined {
 
 /**
  * 库里现在的五样和页面看到的是不是一样（金额按两位小数比、币种忽略大小写；底价币种没记 = 项目币种，只在有底价时比）。
- * 填 / 确认的是财务和系统管理员，隐藏结算底价（只对销售藏，T-0696）对他们不生效：底价照核。隐 参数留给不核底价的调用方
+ * 填 / 确认的是财务和系统管理员，隐藏结算底价（T-0696）对他们不生效：底价照核。隐 参数留给不核底价的调用方
  */
 function 填看到的对得上(看: 填看到的, p: 项目行, c: { basePrice: number | null; basePriceCurrency: string | null } | null, 隐 = false): boolean {
   return 钱同(p.settleAmount, 看.结算金额) && ((p.settleCurrency ?? null) === null ? 看.币种 == null || 看.币种 === "" : 币同(p.settleCurrency, 看.币种))
@@ -373,7 +373,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     const p = 找.p;
     const 信息 = { name: p.name, customerId: p.customerId };
     const 底 = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true } });
-    // 隐藏结算底价只对销售藏（T-0696）：确认的是财务 / 系统管理员，结算卡给他们底价，底价照核
+    // 隐藏结算底价不藏财务 / 系统管理员（T-0696）：确认的是财务 / 系统管理员，结算卡给他们底价，底价照核
     const 底价对得上 = ((底?.basePrice == null ? null : 两位(底.basePrice)) === 看.底价
       && (看.底价 == null || !看.底价币种 || ((底?.basePriceCurrency || p.currency || "").toUpperCase() === 看.底价币种)));
     const 对得上 = p.settleAmount != null && 两位(p.settleAmount) === 看.结算金额 && (p.settleCurrency ?? "").toUpperCase() === 看.币种 && 底价对得上;

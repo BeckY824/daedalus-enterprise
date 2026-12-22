@@ -121,6 +121,8 @@ export type 补齐项目 = {
   项目标签?: { 值: string | null; 选项: string[] };
   所在地?: (客户地址 & { location: string | null }) | null;
   成交钱?: 项目成交钱;
+  /** 「财务管理」开着才有：订单阶段底价按结算币种记（没选过 = null） */
+  结算?: { 订单: boolean; 币种: string | null };
   项目新字段?: { painPoints?: string | null; contractStatus?: string | null; 合同选项?: 状态下拉行[] };
   /** 备货状态、物流状态（现值 + 字典选项）、物流单号（企业版才有）；运输中 = 物流状态里算「运输中」的名字（没给 = 只认默认名） */
   备货物流?: { 备货状态: string | null; 备货选项?: 状态下拉行[]; 物流状态: { 值: string | null; 选项: string[] }; 物流单号: string | null; 已签收?: 已签收格; 运输中?: readonly string[] };
@@ -217,13 +219,15 @@ export function 现值不算的话(项: 必填项, p: 补齐项目): string | nu
   return 现 && 是占位值(现) ? `现在是「${现}」，不算填了` : null;
 }
 
-/** 现在存底价会按哪种币记：和服务端 存项目底价 同一个取法（订单阶段有合同金额 = 合同币种，其余 = 项目币种）。「财务管理」开着的订单阶段这里本来就填不了底价 */
-export function 底价现在的币(p: Pick<补齐项目, "phase" | "amount" | "currency" | "成交钱">): string {
+/** 现在存底价会按哪种币记：和服务端 存项目底价 同一个取法（「财务管理」开着的订单有结算币种 = 结算币种；订单阶段有合同金额 = 合同币种；其余 = 项目币种） */
+export function 底价现在的币(p: Pick<补齐项目, "phase" | "amount" | "currency" | "成交钱" | "结算">): string {
+  if (p.结算?.订单 && p.结算.币种) return p.结算.币种;
   return 订单展示金额({ phase: p.phase ?? "", amount: p.amount, currency: p.currency, contractAmount: p.成交钱?.contractAmount, contractCurrency: p.成交钱?.contractCurrency }, false).币种 || 默认币种;
 }
 
 /** 同一框里也在填、会改掉底价币种的那格钱（底价跟着它选的币种）；没有 = null */
-export function 底价跟着哪格(缺: readonly string[], p: Pick<补齐项目, "phase" | "成交钱">): "金额" | "合同金额" | null {
+export function 底价跟着哪格(缺: readonly string[], p: Pick<补齐项目, "phase" | "成交钱" | "结算">): "金额" | "合同金额" | null {
+  if (p.结算?.订单 && p.结算.币种) return null; // 按结算币种记，不跟这两格走
   if (p.phase === "订单") {
     if (缺.includes("合同金额")) return "合同金额";
     if (p.成交钱?.contractAmount != null) return null;

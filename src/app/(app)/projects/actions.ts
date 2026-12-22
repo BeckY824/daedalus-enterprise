@@ -725,13 +725,13 @@ export async function 看板补必填料(projectId: string): Promise<
   }
 }
 
-/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒 */
-export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string) {
+/** 补填框（完成节点、看板拖动共用）里填底价：就是提成卡那个 存项目底价，权限、留痕、自动推都在里面（T-0610）。按币种 = 框里写的「按 X 填」，和库里要记的币种不一样就拒；没带的（旧页面）也拒。看到的 = 订单阶段由负责人本人填时（隐藏结算底价开着）页面上的结算币种和底价，不带 = 按对不上拒 */
+export async function 补填项目底价(projectId: string, 底价: number | null, 按币种: string, 看到的?: Parameters<typeof 存项目底价>[2]) {
   if (typeof 按币种 !== "string" || !按币种) {
     await requireUser();
     return { ok: false as const, error: "页面旧了，不知道底价按哪种币填的，没存；刷新页面再填" };
   }
-  return 存项目底价(projectId, 底价, null, null, 按币种);
+  return 存项目底价(projectId, 底价, 看到的 ?? null, null, 按币种);
 }
 
 export async function 看板推进预检(projectId: string, 到: 位置, 入口: unknown = "看板拖动"): Promise<{ ok: true; 还差: string[]; /** 项目页来问时：和 改节点 被拦同一句（看板就地补填，不用） */ 话?: string } | { ok: false; error: string }> {

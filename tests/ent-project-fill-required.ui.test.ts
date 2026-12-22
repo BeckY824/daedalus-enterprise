@@ -12,7 +12,7 @@ const plugin: Plugin = { name: "fill-required-boundaries", setup(b) {
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     const 记=(名,项,改)=>{(window.__存||=[]).push([名,改]);const 错=(window.__错||{})[项];if(错)return{ok:false,error:错};return{ok:true,...(window.__自动推到?{自动推到:window.__自动推到}:{})}};
-    export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币)=>{(window.__底价币||=[]).push(币);return 记('底价','底价',数)};`));
+    export const 编辑项目=async(id,改)=>记('项目',Object.keys(改)[0],改),改项目画像Action=async(id,改)=>记('画像',Object.keys(改)[0],改),勾项目交付=async(id,项)=>记('交付',项,项),补填项目底价=async(id,数,币,看到的)=>{(window.__底价币||=[]).push(币);(window.__底价看到的||=[]).push(看到的??null);return 记('底价','底价',数)};`));
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -107,6 +107,18 @@ describe("完成节点框：一窗填完", () => {
     await 主按钮(page).click();
     await expect.poll(() => 窗口变量<number>(page, "__推")).toBe(1);
     expect(await 窗口变量<unknown[]>(page, "__存")).toEqual([["项目", expect.objectContaining({ amount: 100 })], ["底价", 0]]);
+    expect(errors).toEqual([]);
+    await page.close();
+  }, 60_000);
+
+  it("底价（T-0696）：订单阶段负责人本人填，按结算币种填（不跟合同金额走），存的时候带上看到的结算币种和底价", async () => {
+    const { page, errors } = await 开({ 还差: ["底价", "合同金额"], p: { phase: "订单", currency: "CNY", 结算: { 订单: true, 币种: "USD" }, 底价: { 能填: true, 话: "" } } });
+    const 格 = page.getByRole("spinbutton", { name: "底价", exact: true });
+    expect(await 格.getAttribute("placeholder")).toBe("按 USD 填");
+    await 格.fill("5000");
+    await page.getByRole("button", { name: "先保存已填的" }).click();
+    await expect.poll(() => 窗口变量(page, "__底价币")).toEqual(["USD"]);
+    expect(await 窗口变量(page, "__底价看到的")).toEqual([{ 结算币种: "USD", 底价: null, 底价币种: null }]);
     expect(errors).toEqual([]);
     await page.close();
   }, 60_000);

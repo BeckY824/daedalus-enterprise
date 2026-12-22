@@ -38,10 +38,10 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   const router = useRouter();
   const [底价, set底价] = useState<number | null>(t.项目底价);
   // 开着页面时成交币种被改了（刷新后才知道）：没存的数是按旧币种填的，清掉并说一句，不留着被当成新币种存进去
-  const [上次币, set上次币] = useState(t.币种);
+  const [上次币, set上次币] = useState(t.本人填?.币 ?? t.币种);
   const [没存成, set没存成] = useState(false);
-  if (上次币 !== t.币种) {
-    set上次币(t.币种);
+  if (上次币 !== (t.本人填?.币 ?? t.币种)) {
+    set上次币(t.本人填?.币 ?? t.币种);
     if (底价 !== t.项目底价) { set底价(t.项目底价); set没存成(true); }
   }
   const [分开着, set分开着] = useState(false);
@@ -57,12 +57,13 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   const 实际金额 = t.结算金额实际;
   const 固定了 = !!t.实际 || !!实际金额;
   const 固定成交 = t.实际?.成交金额 ?? 实际金额?.成交金额;
-  // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样
-  const 底价归结算 = 结算开 && 订单阶段;
+  // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样；隐藏结算底价开着、由负责人本人填的除外（E-1513 2）
+  const 底价归结算 = 结算开 && 订单阶段 && !t.本人填;
+  const 填币 = t.本人填?.币 ?? t.币种;
   const 底价能改 = t.能填底价 && !固定了 && !底价归结算;
   // 带上卡上显示的币种：和库里现在要记的不一样（别人刚改了币种）服务端拒；被拒就刷新，让人看到现在的币种
   const 存底价 = async () => {
-    const r = await 存项目底价(projectId, 底价, null, null, t.币种);
+    const r = await 存项目底价(projectId, 底价, t.本人填?.看到的 ?? null, null, 填币);
     if (r.ok) set没存成(false);
     else router.refresh();
     return r;
@@ -77,14 +78,14 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
           <Space.Compact>
-            <AmountInput key={t.币种 /* 币种变了重挂：光标还在格里时，框会留着旧字、和退回的数对不上 */} aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
+            <AmountInput key={填币 /* 币种变了重挂：光标还在格里时，框会留着旧字、和退回的数对不上 */} aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={填币} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
-            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
+            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${填币} 确认` : "保存"}</SaveButton>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}赢单前由项目负责人填，订单阶段由财务在结算里填`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
-        {底价能改 && 没存成 && <span role="status" style={淡}>{`成交币种改成 ${t.币种} 了，刚填的底价没存，请按 ${t.币种} 重填`}</span>}
+        {底价能改 && 没存成 && <span role="status" style={淡}>{`${t.本人填 ? "底价记账币种" : "成交币种"}改成 ${填币} 了，刚填的底价没存，请按 ${填币} 重填`}</span>}
       </div>}
       {t.异常不计 && (
         <div className="pd-cm-row" data-testid="commission-exception">
@@ -125,7 +126,7 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
       {!不摆底价 && <div className="pd-cm-row"><span className="pd-cm-k">项目溢价</span>{用的 ? 钱(用的.项目溢价) : "—"}{用的 && 用的.项目溢价 === 0 && 用的.成交金额 < 用的.项目底价 && <span style={淡}>（成交金额低于底价，溢价算 0）</span>}</div>}
       <div className="pd-cm-row">
         <span className="pd-cm-k">预估提成</span>
-        {金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span></span> : <span style={淡}>待配比例，不出数</span>) : t.预估 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ 溢价 × {t.比例.溢价比例}%（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? `填了${底价叫}才算得出来`}</span>}
+        {金额口径 ? (t.结算金额预估 ? <span>{钱(t.结算金额预估.合计)} <span style={淡}>= 成交金额 × {t.结算金额预估.结算金额比例}%（结算金额口径）</span></span> : <span style={淡}>待配比例，不出数</span>) : 隐底价 ? (t.预估合计 != null ? 钱(t.预估合计) : <span style={淡}>暂时算不出来</span>) : t.预估 && t.比例 ? <span>{钱(t.预估.合计)} <span style={淡}>= {低于底价(t.预估.成交金额, t.预估.项目底价) ? "成交金额（低于底价，按比例折算）" : "底价"} × {t.比例.底价比例}%（{钱(t.预估.底价提成)}）+ 溢价 × {t.比例.溢价比例}%（{钱(t.预估.溢价提成)}），{t.单设 === "全部" ? "按负责人单设的比例" : t.单设 === "部分" ? `按负责人单设的比例（没设的那项按${t.范围}）` : `按${t.范围}比例`}</span></span> : <span style={淡}>{t.提示 ?? (t.本人填 && t.项目底价 != null ? `确认结算后按 ${填币} 算` : `填了${底价叫}才算得出来`)}</span>}
       </div>
       <div className="pd-cm-row">
         <span className="pd-cm-k">实际提成</span>
@@ -144,8 +145,8 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
             : t.待补底价
               ? <span style={淡}>—</span>
               : !结算开
-                ? <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null ? "；底价要先填" : ""}</span>
-                : <span style={淡}>由财务确认结算后固定{t.项目底价 == null ? `；${底价叫}要先填` : ""}</span>}
+                ? <span style={淡}>赢单（进到订单阶段）时固定{t.项目底价 == null && !隐底价 ? "；底价要先填" : ""}</span>
+                : <span style={淡}>由财务确认结算后固定{t.项目底价 == null && !隐底价 ? `；${底价叫}要先填` : ""}</span>}
         {t.能更正 && <Button type="link" size="small" disabled={忙} onClick={() => set更正开着(true)}>更正</Button>}
       </div>
 

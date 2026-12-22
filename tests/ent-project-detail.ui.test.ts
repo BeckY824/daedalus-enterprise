@@ -3945,6 +3945,48 @@ describe("结算块（财务管理）", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  /* T-0696：隐藏结算底价开着 */
+  const 隐卡 = { 币种: "CNY", 成交币种: "CNY", 成交金额: 120077, 项目底价: null, 比例: null, 范围: "不限", 单设: null, 预估: null, 预估合计: 16711.35, 隐底价: true, 实际: null, 口径: "底价", 结算金额比例: null, 结算金额预估: null, 结算金额实际: null, 线下结清: null, 待判定: null,
+    每人: [{ userId: "u1", name: "测试负责人", 比例: 100, 金额: 16711.35, 组长: true }], 能改: false, 能填底价: false, 能更正: false, 组员: [], 分配: {} };
+  const 没底价 = { ...结算基, 能填: false, 底价: null };
+  it("藏底价的人看提成卡：预估只写合计，不写底价、溢价、比例，也不说「填了底价才算得出来」；已固定没换过口径的不写「换口径前」", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      await 摆(page, { 结算: 没底价, 提成: 隐卡 });
+      const 行 = page.locator(".pd-cm-row");
+      await expect.poll(async () => (await 行.allInnerTexts()).join("|")).toContain("16,711.35");
+      const 字 = async () => (await 行.allInnerTexts()).join("|");
+      expect(await 字()).not.toMatch(/底价|溢价|比例/);
+      await 摆(page, { 结算: 没底价, 提成: { ...隐卡, 预估合计: null, 每人: [] } });
+      await expect.poll(字).toContain("暂时算不出来");
+      expect(await 字()).not.toMatch(/底价|溢价/);
+      await 摆(page, { 结算: 没底价, 提成: { ...隐卡, 预估合计: null, 结算金额实际: { 成交金额: 120077, 结算金额比例: null, 合计: 16711.35, 固定于: "x" } } });
+      await expect.poll(字).toContain("赢单时固定，已固定的不变");
+      expect(await 字()).not.toMatch(/底价|溢价|换口径/);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("按底价提成的负责人本人（订单阶段）：头部标记点了去提成卡的结算底价格，悬停写本人填；存的时候带看到的和币种", async () => {
+    const { page, errors } = await 打开页();
+    try {
+      const 看到的 = { 结算币种: "USD", 底价: null, 底价币种: null };
+      const { 隐底价: _隐, 预估合计: _合, ...明 } = 隐卡;
+      const 提成 = { ...明, 比例: { 底价比例: 2, 溢价比例: 30 }, 能填底价: true, 待补底价: true, 本人填: { 币: "USD", 看到的 } };
+      await 摆(page, { 结算: { ...没底价, 币种: "USD", 底价: { 值: null, 币种: null, 已固定: false } }, 提成, 底价提示: { 能填: true, 本人: true } });
+      const 钮 = page.locator(".proj-head").getByRole("button", { name: "没填底价" });
+      await 钮.hover();
+      await page.locator(".ant-tooltip").getByText("由你本人在提成卡里填").waitFor();
+      await 钮.click();
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label") === "结算底价");
+      const 行 = page.locator(".pd-cm-row").filter({ has: page.getByLabel("结算底价") });
+      await 行.getByLabel("结算底价").fill("5000");
+      await 行.getByRole("button", { name: /保\s*存/ }).click();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __存底价?: unknown[] }).__存底价)).toEqual([["p1", 5000, 看到的, null, "USD"]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it("填结算「刚有人改过」：提示 + 刷新一次 + 框里已填的留着；刷新后再存带最新看到的（甲只改金额，乙的底价不被盖）", async () => {
     const { page, errors } = await 打开页();
     try {
