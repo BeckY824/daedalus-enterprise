@@ -24,7 +24,9 @@ describe("F-073 漏斗链接", () => {
   it("项目列表认 channelIds：只认 id 形状的值、去重、最多 150 个，不放宽可见范围（仍走原来的客户可见条件）", () => {
     const src = fs.readFileSync("src/lib/project/list.ts", "utf8");
     expect(src).toMatch(/sp\.channelIds\.split\(","\)[\s\S]{0,120}\/\^\[\\w-\]\{1,40\}\$\/[\s\S]{0,80}slice\(0, 150\)/);
-    expect(src).toMatch(/for \(const 段 of 分片\(来源们, 400\)\) 渠道支\.push\(\{ channelId: \{ in: 段 \} \}, 看得到的\(\{ channelId: null, customer: \{ channelId: \{ in: 段 \} \} \}\)\)/);
+    expect(src).toMatch(/for \(const 段 of 分片\(来源们, 400\)\) 渠道支\.push\(\{ channelId: \{ in: 段 \} \}, 看得到的\(\{ channelId: null, customer: \{ channelId: \{ in: 段 \}, \.\.\.\(非别 \? \{ AND: \[非别\] \} : \{\}\) \} \}\)\)/);
+    // 公海按业务线（be1ebeee5f）：借客户渠道带出的那支再收一道「不含别线公海客户」，只收窄不放宽
+    expect(src).toMatch(/const 非别 = 来源们\.length \? await 非别线公海客户条件\(me\) : null;/);
     expect(src).toMatch(/const 客户范围 = 客户 \|\| 号码 \|\| 来源们\.length \? await 客户读条件/);
     expect(src).toMatch(/const 露 = 词 \|\| 来源们\.length \|\|/);
   });

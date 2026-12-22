@@ -4,6 +4,7 @@
  *   D37 筛选行「全部成员」「全部进程」占位字墨色（原来 faint 2.21:1，像禁用），同 L-A
  *   D06 390 首屏多露行：页头副标题收起；筛选两排（①搜索 + 重置 … 列 ②负责人 · 进程 各半），同 L-A 的摆法
  *   D40 滚到底，末行「自动分配」不在右下 AI 球底下（壳的 .has-ai-fab 留白），1366 / 390 都点得中
+ *   390 宽：T-0465（14c3ecc9ba）起一行一张卡（.dl-card），「列」键按设计收掉，排序 / 选择在卡片上方一行；表格还在页面里但藏着，手机宽一律只量卡片
  *   排版门槛：Windows 1024 / 1280 / 1366（左栏 220）+ 手机 390，超长项目名 / 客户名；页面不横滚、关键按钮 elementFromPoint 点得中
  */
 import { 读全局样式 } from "./css-read";
@@ -67,7 +68,7 @@ async function 开(w: number, o: 参 = {}): Promise<{ page: Page; errors: string
   await page.addStyleTag({ content: w >= 768 ? ".app-content{display:block;margin-left:220px;padding:22px 26px}" : ".app-content{display:block}" });
   await page.addScriptTag({ content: 包 });
   await page.evaluate((x) => (window as unknown as { __render: (x: object) => void }).__render(x), o);
-  await page.locator(o.项目页 ? ".page-head" : o.空 ? ".list-none, .ant-empty, .empty" : "tr.ant-table-row").first().waitFor();
+  await page.locator(o.项目页 ? ".page-head" : o.空 ? ".list-none, .ant-empty, .empty" : w < 768 ? ".dl-card" : "tr.ant-table-row").first().waitFor();
   if (process.env.E3_SHOT) await page.screenshot({ path: `${process.env.E3_SHOT}/e3-${w}-${Object.keys(o).join("_") || "base"}.png`, fullPage: true });
   return { page, errors };
 }
@@ -78,6 +79,8 @@ const 点得中 = (page: Page, sel: string) => page.locator(sel).evaluateAll((el
 const 框 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => { const r = el.getBoundingClientRect(); return { 左: r.left, 右: r.right, 上: r.top, 下: r.bottom, 宽: r.width, 高: r.height }; });
 
 const 长 = "某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期";
+/** 手机卡片里第 i 条的「分配」「自动分配」（藏着的表格里还有同名的一对，不数它） */
+const 卡钮 = (i: number) => `.dl-card [aria-label="分配 ${长}${i}"], .dl-card [aria-label="自动分配 ${长}${i}"]`;
 /** 计算出来的颜色值（rgb(…)），拿来和 CSS 变量比 */
 const 色 = (page: Page, v: string) => page.evaluate((x) => { const d = document.createElement("span"); d.style.color = `var(${x})`; document.body.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; }, v);
 const 样 = (page: Page, sel: string) => page.locator(sel).first().evaluate((el) => { const s = getComputedStyle(el); return { 框: s.borderTopColor, 底: s.backgroundColor, 字: s.color, 影: s.boxShadow }; });
@@ -160,7 +163,7 @@ for (const w of [1024, 1280, 1366]) {
   });
 }
 
-it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排：①搜索 … 「列」②「全部成员」「全部进程」各占一半；页面不横滚", async () => {
+it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排：①搜索（卡片页没有「列」键）②「全部成员」「全部进程」各占一半，卡片紧跟在后、首屏整张露出至少 2 张、第 3 张露出名字；页面不横滚", async () => {
   const { page, errors } = await 开(390, { 待分配: true });
   try {
     expect(await page.locator(".page-head p").first().isVisible()).toBe(false);
@@ -168,37 +171,58 @@ it("D06：390 首屏多露行——副标题收起，页头一排；筛选两排
     const 主钮 = await 框(page, ".page-head .ant-btn-primary");
     expect(主钮.上).toBeLessThan(标题.下);
     const 搜 = await 框(page, ".list-bar .ant-input-affix-wrapper");
-    const 列 = await 框(page, ".list-bar > .ant-btn");
     const [成员, 进程] = await page.locator(".list-bar .ant-select").evaluateAll((xs) => xs.map((el) => { const r = el.getBoundingClientRect(); return { 左: r.left, 右: r.right, 上: r.top, 宽: r.width }; }));
-    // ①搜索和「列」一排，「列」顶到右边
-    expect(Math.abs(搜.上 - 列.上)).toBeLessThan(2);
+    // ①搜索自己一排。「列」键卡片页按设计收掉（T-0465，14c3ecc9ba：「卡片页『列』键收掉、默认收起的列也能排」），换成量：筛选行里没有散按钮、排序和「选择」在卡片上方同一排
+    expect(await page.locator(".list-bar > .ant-btn").count()).toBe(0);
+    const 排 = await 框(page, ".dl-sort-bar .dl-sort-btn");
+    const 选 = await 框(page, ".dl-sort-bar > .ant-btn:last-child");
+    expect(await page.locator(".dl-sort-bar > .ant-btn").allInnerTexts()).toContain("选择");
+    expect(Math.abs(排.上 - 选.上)).toBeLessThan(2);
+    expect(await 点得中(page, ".dl-sort-bar > .ant-btn")).toEqual([true, true]);
     expect(搜.宽).toBeGreaterThanOrEqual(150);
     const 栏 = await 框(page, ".list-bar");
-    expect(Math.abs(列.右 - 栏.右)).toBeLessThan(1);
+    expect(Math.abs(选.右 - 栏.右)).toBeLessThan(1);
     // ②两个下拉同一排、在搜索下面、各约一半、左右撑满
     expect(Math.abs(成员.上 - 进程.上)).toBeLessThan(1);
     expect(成员.上).toBeGreaterThan(搜.下);
     expect(Math.abs(成员.宽 - 进程.宽)).toBeLessThan(2);
     expect(Math.abs(成员.左 - 栏.左)).toBeLessThan(1);
     expect(Math.abs(进程.右 - 栏.右)).toBeLessThan(1);
-    // 两排筛选：表格紧跟在第二排下面（原来四排，「列」单独一排）
-    const 表 = await 框(page, ".ant-table-thead");
-    expect(表.上 - 成员.上).toBeLessThan(60);
+    // 两排筛选：下面紧跟「排序 / 选择」那一行（原来紧跟表头，同一个 60 上限），再下面就是第一张卡
+    expect(排.上).toBeGreaterThan(成员.上);
+    expect(排.上 - 成员.上).toBeLessThan(60);
+    const 卡们 = await page.locator(".dl-card").evaluateAll((xs) => xs.map((x) => { const r = x.getBoundingClientRect(); return { 上: r.top, 下: r.bottom, 左: r.left, 右: r.right }; }));
+    expect(卡们.length).toBe(20);
+    expect(卡们[0].上 - 排.下).toBeLessThan(24);
+    // 首屏（800 高）露多少：一张卡按 T-0465 定的内容有六行（名字、负责人、客户、下一步、回公海日、44 高的分配键），量得 209 高——
+    // 整张露出至少 2 张、第 3 张的名字也看得到；卡再长高一行、或上面多挤一排，这里就红
+    expect(卡们[0].上).toBeLessThanOrEqual(260);
+    for (const k of 卡们) expect(k.下 - k.上).toBeLessThanOrEqual(216);
+    expect(卡们.filter((k) => k.下 <= 800).length).toBeGreaterThanOrEqual(2);
+    const 名底 = await page.locator(".dl-card .dl-card-name").evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().bottom));
+    expect(名底.filter((y) => y <= 800).length).toBeGreaterThanOrEqual(3);
+    for (const k of 卡们) { expect(k.左).toBeGreaterThanOrEqual(0); expect(k.右).toBeLessThanOrEqual(390); }
     expect(await 页横滚(page)).toBe(false);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
 
-it("D06：390 筛了东西，「重置」出来也在第一排（搜索和「列」之间），点得中；「列」不掉到第三排", async () => {
+it("D06：390 筛了东西，「重置」出来也在第一排（搜索右边、顶到右），点得中；筛选还是两排，不多出第三排", async () => {
   const { page, errors } = await 开(390, { 筛: { ownerId: "u1" } });
   try {
     const 搜 = await 框(page, ".list-bar .ant-input-affix-wrapper");
     const 重置 = await 框(page, ".list-bar .list-reset");
-    const 列 = await 框(page, ".list-bar > .ant-btn");
+    const 栏 = await 框(page, ".list-bar");
     expect(Math.abs(重置.上 - 搜.上)).toBeLessThan(2);
-    expect(Math.abs(列.上 - 搜.上)).toBeLessThan(2);
     expect(重置.左).toBeGreaterThan(搜.右);
-    expect(列.左).toBeGreaterThan(重置.右);
+    expect(重置.右).toBeLessThanOrEqual(栏.右 + 1);
+    // 「列」键卡片页已收掉（T-0465，14c3ecc9ba），原「列不掉到第三排」换成：筛选栏里的控件总共只有两排，第二排是两个下拉
+    expect(await page.locator(".list-bar > .ant-btn:not(.list-reset)").count()).toBe(0);
+    const 下拉上 = await page.locator(".list-bar .ant-select").evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().top));
+    expect(下拉上.length).toBe(2);
+    expect(Math.abs(下拉上[0] - 下拉上[1])).toBeLessThan(1);
+    expect(下拉上[0]).toBeGreaterThan(搜.下);
+    expect(栏.下 - 下拉上[0]).toBeLessThan(60);
     expect(await 点得中(page, ".list-bar .list-reset")).toEqual([true]);
     expect(await 页横滚(page)).toBe(false);
     expect(errors).toEqual([]);
@@ -208,9 +232,10 @@ it("D06：390 筛了东西，「重置」出来也在第一排（搜索和「列
 it("390 触屏：「分配」「自动分配」点击区 44 高，点得中", async () => {
   const { page, errors } = await 开(390);
   try {
-    const 高 = await page.locator(`[aria-label="分配 ${长}1"], [aria-label="自动分配 ${长}1"]`).evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().height));
+    const 高 = await page.locator(卡钮(1)).evaluateAll((xs) => xs.map((x) => x.getBoundingClientRect().height));
+    expect(高.length).toBe(2);
     expect(高.every((h) => h >= 44)).toBe(true);
-    expect(await 点得中(page, `[aria-label="分配 ${长}1"], [aria-label="自动分配 ${长}1"]`)).toEqual([true, true]);
+    expect(await 点得中(page, 卡钮(1))).toEqual([true, true]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -224,7 +249,7 @@ for (const w of [1366, 390]) {
       const 末 = page.getByRole("button", { name: `自动分配 ${长}20`, exact: true });
       const 下 = await 末.evaluate((el) => el.getBoundingClientRect().bottom);
       expect(下).toBeLessThanOrEqual((await 球框(page)).上);
-      expect(await 点得中(page, `[aria-label="自动分配 ${长}20"]`)).toEqual([true]);
+      expect(await 点得中(page, `${w < 768 ? ".dl-card" : "tr.ant-table-row"} [aria-label="自动分配 ${长}20"]`)).toEqual([true]);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
