@@ -23,9 +23,9 @@ import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-
 import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
 import { llmEnabled } from "@/lib/llm";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page";
-import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间 } from "./query";
+import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf } from "./query";
 import type { Prisma } from "@/generated/prisma";
-import { 规整币种 } from "@/lib/currency"; import { 写了金额 } from "./extra-filters";
+import { 规整币种 } from "@/lib/currency";
 import { 号码藏着 } from "@/lib/search-keyword";
 import { 自动掉公海, 客户页签数 } from "@/lib/pool-db";
 import { 看得到的下拉值 } from "@/lib/scope-sql";
@@ -534,7 +534,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
         createdFrom: sp.createdFrom ?? "",
         createdTo: sp.createdTo ?? "",
         // 电话藏着的人（字段权限 Y27）不按号码筛：服务端不认，这里也不回显，页面不摆这一项
-        phone: 能按号码筛 ? sp.phone ?? "" : "", xf: sp.xf ?? "", ...(写了金额(sp.xf) ? { sortCurrency } : {}),
+        phone: 能按号码筛 ? sp.phone ?? "" : "", xf: await 认得的xf(sp.xf, me.id), // 只回显认得的项：全选按它取，见 actions.ts 取全部客户ids
         ...(按项目 ? { phase: sp.phase ?? "", node: sp.node ?? "" } : {}),
         // 「范围」：补过默认的值（导出、AI 读页面筛选都拿这一份）；不按范围筛时没有这一格
         ...(范围 ? { scope: 范围 } : {}),

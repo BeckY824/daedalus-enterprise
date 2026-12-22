@@ -72,7 +72,7 @@ import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
 import { 额外筛选项们 } from "@/components/extra-filter-items";
-import { 客户额外条目们, 写了金额 } from "./extra-filters";
+import { 客户额外条目们 } from "./extra-filters";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import dynamic from "next/dynamic";
@@ -273,7 +273,7 @@ type Props = {
     /** 「超过 N 天没跟进」（员工反馈 1I，企业版才有这一格）：天数 */
     idleDays?: string;
     /** 按字段类型筛的那批（extra-filters.ts） */
-    xf?: string; sortCurrency?: string; // sortCurrency 只在筛了签约金额时带（导出、全选同一种币种）
+    xf?: string;
     /** 「范围」（客户 11-18 第 12 题）：mine / joined / visible，服务端补过默认；不按范围筛时没有 */
     scope?: string;
   };
@@ -982,7 +982,7 @@ export default function CustomersView({
         }]
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
-    ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 看得到金额: 金额可排, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
+    ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
   ]);
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
@@ -1794,7 +1794,7 @@ export default function CustomersView({
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
-        汇总={<>{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{(金额排序 || (企业 && 金额可排 && 写了金额(f.xf))) && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>{金额排序 ? `在全部筛选结果中${金额排序 === "amount-asc" ? "升序" : "降序"}排列` : "筛选"}；其他币种不相加</span></Space>}</>}
+        汇总={<>{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
           每页: pageSize,

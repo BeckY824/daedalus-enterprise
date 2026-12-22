@@ -12,7 +12,7 @@ beforeAll(async () => {
     import {额外筛选项们} from '@/components/extra-filter-items';import {客户额外条目们} from '@/app/(app)/customers/extra-filters';
     const 老=['级别','客户类型','归档档位','客户来源','国家','久未跟进','手机号','创建时间'];
     function P(){const [xf,set]=useState('');const 带=location.hash!=='#old';
-      const {外露,更多按钮}=useCustomFilters('customers',[...老.map(n=>({键:n,名:n,宽:140,默认外露:false,有值:false,渲染:(style)=><FilterSelect style={style} placeholder={n} options={[]}/>})),...(带?额外筛选项们(客户额外条目们({企业版:true,看得到电话:true,看得到金额:true}),xf,set):[])]);
+      const {外露,更多按钮}=useCustomFilters('customers',[...老.map(n=>({键:n,名:n,宽:140,默认外露:false,有值:false,渲染:(style)=><FilterSelect style={style} placeholder={n} options={[]}/>})),...(带?额外筛选项们(客户额外条目们({企业版:true,看得到电话:true}),xf,set):[])]);
       return <div style={{padding:'120px 16px 0 300px'}} className="list-bar"><Space>{外露}{更多按钮}</Space><i id="xf">{xf}</i></div>}
     window.__go=()=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><P/></App></ConfigProvider>);
   ` }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"', "process.env": "{}" }, logLevel: "error" })).outputFiles[0].text;

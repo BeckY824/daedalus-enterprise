@@ -1,10 +1,11 @@
 /**
- * 客户列表「更多筛选」里要查库的四项：邮箱、微信、联系电话、地址（1216A-82）。
+ * 客户列表「更多筛选」里要查库的五项：邮箱、微信、联系电话、地址、官网（1216A-82、T-0171）。
  * 口径 = 列上显示的样子（query.ts 成客户行 / customer-v2 拼地址）：列上是「—」就是无，横线占位、旧占位词算没填（empty-value.ts 是空值）。
  *  - 联系人取「排第一的」：没删的联系人里主联系人优先、再按建的先后、再按编号（同 primary-contact-phone.ts 主联系人号码选）；
  *  - 邮箱、微信：排第一的联系人名下第一个非空的号，没有退回外贸档案那一格（同列上「主联系人联系方式 || 档案」）；
  *  - 联系电话：排第一的联系人的主表电话格，没有取他号码几行里第一个号码类（手机、座机、WhatsApp、传真）；
  *  - 地址：国内 = 省 市 区，国外 = 国家 市（国内别名的国家单写一个国家，列上是空）。
+ *  - 官网：列上给得出网址（customer-extra.ts 官网网址）才算有，「-」和格式不对的算无。
  * 做法（1216A-93、T-0171 提速）：条件整段写成 Prisma 对客户行的关系条件（近似：任一没删的联系人名下有号 / 档案有值 / 地址格有字），走索引、与翻页和计数同一句出；
  * 近似与列口径只在少数行上不同，这些「近似算有、列上是无」的例外客户另用一句 SQL 算出名单：只从「号挂在不是排第一的联系人身上」的行、
  * 横线 / 空白 / 旧占位词的行出发，不把所有多位联系人的客户都查一遍（那样名单为空也要花一百多毫秒）。
@@ -16,7 +17,7 @@ import { 客户id集合 } from "@/lib/search-keyword";
 import type { Prisma } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 旧占位词 } from "@/lib/empty-value";
-import { 签约币种, 签约金额 } from "@/lib/money-db";
+import { 官网网址 } from "@/lib/customer-extra";
 import type { 查库的项 } from "./extra-filters";
 
 /** JS trim 会去掉的空白（SQLite 的 trim 默认只去空格） */
@@ -33,11 +34,12 @@ const 非空白 = (x: string) => `COALESCE(trim(${x}, ${空白}), '') <> ''`;
 const 联系人没删 = `k."deletedAt" IS NULL`;
 /** 某位客户排第一的联系人编号：主优先、再按建的先后、再按编号（同 primary-contact-phone.ts 主联系人号码选） */
 const 第一联系人 = `(SELECT k.id FROM "Contact" k WHERE k."customerId" = c.id AND ${联系人没删} ORDER BY k."isPrimary" DESC, k."createdAt" ASC, k.id ASC LIMIT 1)`;
+// +m.kind：不许走种类索引。库里没有统计信息时 SQLite 会挑 (kind, numberKey)，每位联系人都把整类号码读一遍，8.6 万客户一句超 12 秒
 /** 号码几行里按建的先后第一个非空的（同 主联系人号码选 的 contactMethods 顺序）；联系人编号写成 fid 列 */
-const 第一个方式 = (种类们: string) => `(SELECT trim(m.value, ${空白}) FROM "ContactMethod" m WHERE m."contactId" = t.fid AND m.kind IN (${种类们}) AND ${非空白("m.value")} ORDER BY m."createdAt" ASC, m.id ASC LIMIT 1)`;
+const 第一个方式 = (种类们: string) => `(SELECT trim(m.value, ${空白}) FROM "ContactMethod" m WHERE m."contactId" = t.fid AND +m.kind IN (${种类们}) AND ${非空白("m.value")} ORDER BY m."createdAt" ASC, m.id ASC LIMIT 1)`;
 /** 联系人 k 前面还排着别人（同 第一联系人 的先后）= 他不是排第一的，他的号列上不显示。先用客户号索引圈出有两位以上联系人的客户（只读索引），再逐位比先后 */
 const 前面有人 = `k."customerId" IN (SELECT "customerId" FROM "Contact" GROUP BY "customerId" HAVING COUNT(*) > 1) AND EXISTS (SELECT 1 FROM "Contact" o WHERE o."customerId" = k."customerId" AND o.id <> k.id AND o."deletedAt" IS NULL AND (o."isPrimary" > k."isPrimary" OR (o."isPrimary" = k."isPrimary" AND (o."createdAt" < k."createdAt" OR (o."createdAt" = k."createdAt" AND o.id < k.id)))))`;
-const 名下有号 = (种类们: string) => `EXISTS (SELECT 1 FROM "ContactMethod" m WHERE m."contactId" = k.id AND m.kind IN (${种类们}) AND m.value <> '')`;
+const 名下有号 = (种类们: string) => `EXISTS (SELECT 1 FROM "ContactMethod" m WHERE m."contactId" = k.id AND +m.kind IN (${种类们}) AND m.value <> '')`;
 /** 例外候选（近似都算有）= 这类号挂在不是排第一的联系人身上的 ∪ 号上有横线 / 空白 / 旧占位词的 ∪ 档案那一格同样的。别的客户：号都在第一位身上且是正常值，两边必同 */
 const 非首位有号 = (种类们: string) => `SELECT k."customerId" AS id FROM "Contact" k WHERE ${联系人没删} AND ${前面有人} AND ${名下有号(种类们)}`;
 /** 联系电话两处都算：主表电话格、号码几行 */
@@ -47,7 +49,7 @@ const 怪号 = (种类们: string) => `SELECT k."customerId" AS id FROM "Contact
 
 /** 近似条件（Prisma；列上可能是 NULL 的都先写 IS NOT NULL，「无」取反时不被三值逻辑吞掉）：没删的联系人名下有一行这类号 / 档案有值 */
 const 方式近似 = (种类们: string[]): Prisma.CustomerWhereInput => ({ contacts: { some: { deletedAt: null, contactMethods: { some: { kind: { in: 种类们 }, value: { not: "" } } } } } });
-const 档案近似 = (字段: "email" | "wechat"): Prisma.CustomerWhereInput => ({ extra: { is: { AND: [{ [字段]: { not: null } }, { [字段]: { not: "" } }] } } });
+const 档案近似 = (字段: "email" | "wechat" | "website"): Prisma.CustomerWhereInput => ({ extra: { is: { AND: [{ [字段]: { not: null } }, { [字段]: { not: "" } }] } } });
 
 /** 国内的叫法（同 customer-v2 是国内：别名表 + 繁体 / 全称 / 英文全称，空白折成一个、不分大小写） */
 const 国家折 = `lower(trim(replace(replace(replace(replace(replace(addrCountry, char(9), ' '), char(160), ' '), '  ', ' '), '  ', ' '), '  ', ' '), ${空白}))`;
@@ -82,6 +84,10 @@ function 取做法(项: 查库的项): { 近似: Prisma.CustomerWhereInput; 取�
       const v = `COALESCE(NULLIF(trim((SELECT k.phone FROM "Contact" k WHERE k.id = t.fid), ${空白}), ''), ${第一个方式(种)})`;
       return { 近似, 取例外: 核候选([非首位有电话(种), 怪号(种), `SELECT "customerId" AS id FROM "Contact" WHERE "deletedAt" IS NULL AND ${有字却没填("phone")}`], v) };
     }
+    case "website":
+      // 认网址的规矩不在 SQL 里另写一份：有字的取出来，逐个过列上那个函数
+      return { 近似: 档案近似("website"), 取例外: async () =>
+        (await prisma.$queryRawUnsafe<{ id: string; website: string }[]>(`SELECT "customerId" AS id, website FROM "CustomerExtra" WHERE website <> ''`)).filter((r) => !官网网址(r.website)).map((r) => r.id) };
     case "address": {
       // 省、市、区任一有字 = 有；只有国家：国内别名列上不显示（算无），别的国家列上显示国家（算有）
       const 近似: Prisma.CustomerWhereInput = { OR: [...三格们.map((x) => ({ AND: [{ [x]: { not: null } }, { [x]: { not: "" } }] })), { AND: [{ addrCountry: { not: null } }, { addrCountry: { not: "" } }, { addrCountry: { notIn: 国内们 } }] }] };
@@ -100,23 +106,4 @@ export async function 取编号条件(项: 查库的项, 有: boolean): Promise<
   // 名单每 500 个一段：在「无」里走肯定条件，在「有」里写成几段 notIn，不把长名单整个套进否定里（同 lib/sql-chunk.ts 的先例）
   if (!有) return 例外.length ? { OR: [{ NOT: 近似 }, 客户id集合(例外)] } : { NOT: 近似 };
   return { AND: [近似, ...分片(例外).map((段) => ({ id: { notIn: 段 } }))] };
-}
-
-/** 合计按小数点后四位比（地址栏最多收四位），免得 0.1 + 0.2 这类浮点尾巴把边上的客户挡在外面 */
-const 四位 = (x: number) => Math.round(x * 10_000) / 10_000;
-
-/**
- * 签约金额区间（T-0171）：列上这种币种的签约合计落在区间里，两头都算；没有这种币种签约的不算。
- * 取数和 query.ts 金额排序ids 同一套（签约币种 / 签约金额按客户加总），但从签约行出发加总，不把全部客户读一遍。
- * 只出客户编号，能看哪些客户照旧由可见范围收
- */
-export async function 取金额条件(币种: string, 小?: number, 大?: number): Promise<Prisma.CustomerWhereInput> {
-  const 行 = await prisma.$queryRawUnsafe<{ customerId: string; amount: number | bigint; currency: string | null; amountExact: number | null; 有币种: number | bigint }[]>(
-    `SELECT t."customerId", t.amount, m.currency, m."amountExact", m."contractId" IS NOT NULL AS "有币种" FROM "Contract" t LEFT JOIN "ContractMoney" m ON m."contractId" = t.id`);
-  const 合 = new Map<string, number>();
-  for (const r of 行) {
-    const 约 = { amount: Number(r.amount), money: Number(r.有币种) ? { currency: r.currency, amountExact: r.amountExact } : null };
-    if (签约币种(约) === 币种) 合.set(r.customerId, (合.get(r.customerId) ?? 0) + 签约金额(约));
-  }
-  return 客户id集合([...合].filter(([, v]) => (小 === undefined || 四位(v) >= 小) && (大 === undefined || 四位(v) <= 大)).map(([id]) => id));
 }

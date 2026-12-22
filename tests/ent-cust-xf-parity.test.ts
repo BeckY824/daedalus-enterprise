@@ -1,5 +1,5 @@
 /**
- * T-0171 对拍：「更多筛选」有 / 无四项（邮箱、微信、联系电话、地址）和签约金额区间，按不同身份各跑一遍，结果 = 同一身份不带筛选的名单逐行按列上显示的值算。
+ * T-0171 对拍：「更多筛选」有 / 无四项（邮箱、微信、联系电话、地址），按不同身份各跑一遍，结果 = 同一身份不带筛选的名单逐行按列上显示的值算。
  * 身份：总管理、销售、销售管理（名下有停用的下级）、「我参与的」、限业务线的人看公海页签（别线公海客户不出）、藏电话的人。
  * 每个身份比：编号集合、计数、每页 20 条翻完拼起来（次序同不带筛选时、不重不漏）、叠关键词、有 + 无 = 全部。
  * 另有几条点名的边角和 1,500 / 12,000 位例外。名字、号码全是编造的；时间用固定起点。
@@ -14,12 +14,13 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 客户筛选条件, 客户行字段, 客户排序, 成列表行, 金额排序ids, type 客户条件 } from "@/app/(app)/customers/query";
-import { 导出客户 } from "@/app/(app)/customers/export-action";
-import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
+import { 客户筛选条件, 客户行字段, 客户排序, 成列表行, type 客户条件 } from "@/app/(app)/customers/query";
+import { 取编号条件 } from "@/app/(app)/customers/extra-filter-sql";
+import { 客户额外条目们 } from "@/app/(app)/customers/extra-filters";
 import { 收客户页面筛选 } from "@/lib/ai-page-filters";
 import { 拼地址 } from "@/lib/enterprise/customer-v2";
 import { 有值 } from "@/lib/empty-value";
+import { 官网网址 } from "@/lib/customer-extra";
 
 function 种子随机(seed: number) {
   let a = seed >>> 0;
@@ -35,7 +36,7 @@ let 总: 身份, 销: 身份, 管: 身份, 停: 身份, 旁: 身份, 线人: 身
 const 作为 = <T,>(谁: 身份, fn: () => Promise<T>): Promise<T> => { mocks.user = { ...mocks.user, ...谁 }; return 以谁的身份(谁.id, fn); };
 const 序 = 客户排序(undefined) as { createdAt?: "desc"; id?: "desc" }[];
 const 取编号 = (谁: 身份, sp: 客户条件) => 作为(谁, async () => (await prisma.customer.findMany({ where: await 客户筛选条件(sp, 谁.id), orderBy: 序, select: { id: true } })).map((r) => r.id));
-const 取行 = (谁: 身份, sp: 客户条件) => 作为(谁, async () => (await prisma.customer.findMany({ where: await 客户筛选条件(sp, 谁.id), orderBy: 序, select: 客户行字段 })).map((r) => 成列表行(r as never, (p) => p)));
+const 取行 = (谁: 身份, sp: 客户条件) => 作为(谁, async () => (await prisma.customer.findMany({ where: await 客户筛选条件(sp, 谁.id), orderBy: 序, select: 客户行字段 })).map((r) => 成列表行({ ...r, pool: null } as never, (p) => p))); // 比打码前的值：公海行的「-」打成「****」会被当成有值
 type 行 = Awaited<ReturnType<typeof 取行>>[number];
 const 项们: [string, (r: 行) => string | null | undefined][] = [["hasemail", (r) => r.colEmail], ["haswechat", (r) => r.colWechat], ["hasphone", (r) => r.phone], ["hasaddress", (r) => 拼地址(r)]];
 
@@ -56,6 +57,7 @@ beforeEach(async () => {
   藏 = await 人("c", "SALES", "coach");
   await setSetting(规则.字段权限.key, true);
   await setSetting(字段权限key, { 电话: { coach: "藏" } });
+  await setSetting(规则.按组织看客户.key, true); // 默认关着：不开，销售管理和销售看到的是全部
   await setSetting("enterprise.pool_by_line.on", true);
   invalidateSettingsCache(); 忘掉企业版范围();
 });
@@ -153,40 +155,31 @@ describe("点名的边角", () => {
     expect(await 名("hasaddress:0")).toEqual(["甲", "乙"].sort());
     expect(await 名("hasaddress:1")).toEqual(["丙"]);
   });
-  const 签 = async (name: string, 们: [number, string | null, number?][]) => {
-    const id = await 建(name);
-    for (const [amount, currency, amountExact] of 们) await raw.contract.create({ data: { customerId: id, amount, signedAt: new Date(起点), ...(currency ? { money: { create: { currency, amountExact } } } : {}) } as never });
-    return id;
-  };
-  it("金额区间：只算当前币种、按客户加总、两头都算；导出和看板同一种币种；藏金额的人手写当没写", async () => {
-    await 签("人民币一五〇", [[100, null], [50, "CNY"]]); await 签("美元一五〇", [[150, "USD"]]); await 签("人民币一〇〇", [[100, "CNY"]]); await 签("人民币二〇〇", [[200, null]]);
-    await 签("人民币二〇一", [[201, null]]); await 签("九九", [[99, null]]); await 签("零点三美元", [[0, "USD", 0.1], [0, "USD", 0.2]]); await 建("没签约");
-    const 要 = ["人民币一五〇", "人民币一〇〇", "人民币二〇〇"].sort();
-    expect(await 名("amount:100~200", { sortCurrency: "CNY" })).toEqual(要);
-    expect(await 名("amount:100~200")).toEqual(要);
-    expect(await 名("amount:200~100")).toEqual(要);
-    expect(await 名("amount:100~200", { sortCurrency: "USD" })).toEqual(["美元一五〇"]);
-    expect(await 名("amount:~0.3", { sortCurrency: "USD" })).toEqual(["零点三美元"]);
-    // 和按金额排序同口径：区间升序取到的 = 排序名单里合计够数的那一段
-    const 排 = await 作为(总, async () => 金额排序ids(await 客户筛选条件({}, 总.id), "amount-desc", "CNY"));
-    const 前 = await 名("amount:100~", { sortCurrency: "CNY" });
-    expect((await raw.customer.findMany({ where: { id: { in: 排.slice(0, 前.length) } }, select: { name: true } })).map((r) => r.name).sort()).toEqual(前);
-    const 出 = await 作为(总, () => 导出客户({ xf: "amount:100~200", sortCurrency: "USD" }));
-    if (!出.ok) throw new Error(出.error);
-    expect(出.rows.map((r) => r.name)).toEqual(["美元一五〇"]);
-    const 板 = await 作为(总, () => 客户页看板条件({ xf: "amount:100~200", sortCurrency: "USD" }));
-    expect((await 作为(总, () => prisma.customer.findMany({ where: 板.客户!, select: { name: true } }))).map((r) => r.name)).toEqual(["美元一五〇"]);
-    await setSetting(字段权限key, { 商机金额: { sales: "藏" } }); invalidateSettingsCache(); 忘掉企业版范围();
-    await raw.customer.updateMany({ data: { salesOwnerId: 销.id } });
-    expect((await 名("", {}, 销)).length).toBe(8);
-    expect(await 名("amount:100~200", {}, 销)).toEqual(await 名("", {}, 销));
+  it("签约金额不给筛：名单里没有，手写区间当没写（总管理、市场管理都一样，试不出数）", async () => {
+    expect(客户额外条目们({ 企业版: true, 看得到电话: true }).map((x) => x.键)).not.toContain("amount");
+    const 市 = { id: (await raw.user.create({ data: { email: "mk", name: "mk", title: "", role: "SALES", password: "x" } })).id, role: "SALES" };
+    await raw.entMember.create({ data: { userId: 市.id, bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    for (const [n, amount] of [["签一五〇", 150], ["签九九", 99]] as const) await raw.contract.create({ data: { customerId: await 建(n, { salesOwnerId: 市.id, createdById: 市.id }), amount, signedAt: new Date(起点) } as never });
+    for (const 谁 of [总, 市]) {
+      expect((await 名("", {}, 谁)).length).toBe(2);
+      for (const xf of ["amount:100~200", "amount:~1", "amount:200~"]) expect(await 名(xf, {}, 谁), `${谁.role} ${xf}`).toEqual(["签一五〇", "签九九"].sort());
+    }
   });
-  it("AI 读页面筛选：xf 收得下（多选中文转码后超过 200 字也收），币种只跟着金额区间走", () => {
+  it("官网：「-」和格式不对的列上是「—」，算无", async () => {
+    const 值: [string, string | null][] = [["网一", "example.test"], ["网二", "https://www.example.test/"], ["横", "-"], ["一句话", "还没 有"], ["没点", "example"], ["脚本", "javascript:a.bc"], ["空", ""], ["零", null]];
+    for (const [n, website] of 值) await 建(n, { extra: { create: { website } } });
+    await 建("没档案");
+    const 有 = 值.filter(([, v]) => 官网网址(v)).map(([n]) => n).sort();
+    expect(有).toEqual(["网一", "网二"].sort());
+    expect(await 名("haswebsite:1")).toEqual(有);
+    expect(await 名("haswebsite:0")).toEqual([...值.map(([n]) => n).filter((n) => !有.includes(n)), "没档案"].sort());
+  });
+  it("AI 读页面筛选：xf 收得下（多选中文转码后超过 200 字也收）", () => {
     const 长 = "assignway:" + ["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持", "示例新方式"].map(encodeURIComponent).join(",");
     expect(长.length).toBeGreaterThan(200);
-    expect(收客户页面筛选({ xf: 长, sortCurrency: "CNY" })).toEqual({ xf: 长 });
-    expect(收客户页面筛选({ sortCurrency: "CNY" })).toEqual({});
-    expect(收客户页面筛选({ xf: "amount:1~2", sortCurrency: "USD" })).toEqual({ xf: "amount:1~2", sortCurrency: "USD" });
+    expect(收客户页面筛选({ xf: 长 })).toEqual({ xf: 长 });
+    expect(收客户页面筛选({ xf: 长, sortCurrency: "CNY" })).toBeNull(); // 白名单里没有币种
     expect(收客户页面筛选({ xf: "a".repeat(2001) })).toBeNull();
   });
 });
@@ -208,4 +201,31 @@ describe("例外很多时不报错", () => {
       });
     }
   }, 120_000);
+});
+
+describe("执行计划（派单稿第 14 条）", () => {
+  it.each(["没有统计信息", "有统计信息"])("%s：查号码行走联系人索引，不走种类索引", async (情形) => {
+    const 句: string[] = [];
+    const 原 = prisma.$queryRawUnsafe.bind(prisma);
+    await raw.customer.createMany({ data: Array.from({ length: 600 }, (_, i) => ({ id: `e${i}`, name: `客户${i}`, phone: "", salesOwnerId: 总.id })) });
+    await raw.contact.createMany({ data: Array.from({ length: 1200 }, (_, i) => ({ id: `k${i}`, customerId: `e${i % 600}`, name: "联", isPrimary: i < 600 })) });
+    await raw.contactMethod.createMany({ data: Array.from({ length: 1200 }, (_, i) => ({ customerId: `e${i % 600}`, contactId: `k${i}`, kind: i % 2 ? "email" : "phone", value: `v${i}`, numberKey: `n${i}` })) });
+    const 清统计 = async () => {
+      if ((await raw.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM sqlite_master WHERE name = 'sqlite_stat1'`)).length) await raw.$executeRawUnsafe(`DELETE FROM sqlite_stat1`);
+      await raw.$executeRawUnsafe(`ANALYZE sqlite_schema`); // 让连接重读统计表
+    };
+    if (情形 === "有统计信息") await raw.$executeRawUnsafe(`ANALYZE`); else await 清统计();
+    const 盯 = vi.spyOn(prisma, "$queryRawUnsafe").mockImplementation(((sql: string, ...值: unknown[]) => { 句.push(sql); return 原(sql, ...值); }) as never);
+    try {
+      for (const 项 of ["email", "wechat", "phone"] as const) await 作为(总, () => 取编号条件(项, true));
+      盯.mockRestore();
+      const 查 = 句.filter((s) => s.includes('"ContactMethod" m WHERE m."contactId"'));
+      expect(查.length).toBeGreaterThanOrEqual(5); // 三项的候选 + 有候选的两项再核一遍
+      for (const sql of 查) {
+        const 计划 = (await raw.$queryRawUnsafe<{ detail: string }[]>(`EXPLAIN QUERY PLAN ${sql}`, ...(sql.includes("json_each(?)") ? ["[]"] : []))).map((r) => r.detail).join("\n");
+        expect(计划, sql).toContain("SEARCH m USING INDEX ContactMethod_contactId_idx");
+        expect(计划, sql).not.toContain("ContactMethod_kind_numberKey_idx");
+      }
+    } finally { 盯.mockRestore(); await 清统计(); }
+  }, 60_000);
 });

@@ -17,7 +17,7 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
-import { 客户筛选条件 } from "@/app/(app)/customers/query";
+import { 客户筛选条件, 认得的xf } from "@/app/(app)/customers/query";
 import { 导出客户 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
@@ -90,10 +90,20 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
     const 名 = (await prisma.customer.findMany({ where: { id: { in: r.ids } }, select: { name: true } })).map((x) => x.name).sort();
     expect(名).toEqual(要);
   });
-  it("跨页全选：前端传来的 xf 不是字符串（对象 / 数组）当没写，不报错", async () => {
-    const r = await 作为(总, () => 取全部客户ids({ xf: { a: 1 } as never }));
-    if (!r.ok) throw new Error(r.error);
-    expect(r.ids.length).toBe(种们.length);
+  it.each([
+    ["xf 是对象", { xf: { a: 1 } }], ["xf 是数组", { xf: ["hasemail:1"] }], ["没有的项", { xf: "nokey:1" }], ["签约金额区间", { xf: "amount:1~2" }],
+    ["认得的叠没有的", { xf: "hasemail:1;nokey:1" }], ["值不对", { xf: "hasemail:2" }], ["多选里有一个不认得", { xf: `${方式xf},${encodeURIComponent("没有的方式")}` }],
+    ["没登记的键", { 没有的键: "1" }], ["太长", { xf: "a".repeat(2100) }],
+  ])("跨页全选：认不出的条件整个拒绝、提示刷新，不丢掉条件照选（%s）", async (_名, 条件) => {
+    const r = await 作为(总, () => 取全部客户ids(条件 as never));
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.error).toContain("刷新页面");
+  });
+  it("页面回显的 xf 只留认得的项，拿它全选不会被拒", async () => {
+    const 留 = await 作为(总, () => 认得的xf(`${邮箱xf};nokey:1;amount:1~2;${方式xf}`, 总));
+    expect(留).toBe(xf);
+    expect((await 作为(总, () => 取全部客户ids({ xf: 留, keyword: "", grade: undefined }))).ok).toBe(true);
+    expect(await 作为(藏号的, () => 认得的xf("hasphone:1", 藏号的))).toBe("");
   });
   it("详情上一条 / 下一条：按列表地址（带 xf）走同一份名单，头尾不跨出名单", async () => {
     const href = `/customers?xf=${encodeURIComponent(xf)}&pageSize=10`;
@@ -114,7 +124,7 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
     expect(名).toEqual(要);
   });
   it("首页 AI 读页面筛选：收下的条件带着 xf，查出来的客户 = 列表筛出来的（E-1095 第 3 条）", async () => {
-    const 收 = 收客户页面筛选({ xf, sortCurrency: "CNY" });
+    const 收 = 收客户页面筛选({ xf });
     expect(收).toEqual({ xf });
     const { TOOL_MAP } = await import("@/lib/agent/tools");
     const r = await 作为(总, () => TOOL_MAP.get("search_customers")!.run({}, { userId: 总, userName: "g1", b: DEFAULT_BUSINESS, recordOffset: 0, proposals: [], 页面筛选: 收! } as never));
@@ -138,15 +148,14 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
 });
 
 describe("看不到的字段：手写网址当没写（每个有权限闸的字段一条）", () => {
-  it("电话（字段权限「藏」）：联系电话有 / 无，列表、导出、跨页全选、看板都和没写一样", async () => {
+  it("电话（字段权限「藏」）：联系电话有 / 无，列表、导出和没写一样；跨页全选拒绝，不照没写去选", async () => {
     const 全 = await 列表名(藏号的, {});
     for (const v of ["hasphone:1", "hasphone:0"]) {
       expect(await 列表名(藏号的, { xf: v })).toEqual(全);
       const e = await 作为(藏号的, () => 导出客户({ xf: v }));
       if (e.ok) expect(e.rows.map((x) => x.name).sort()).toEqual(全);
       const a = await 作为(藏号的, () => 取全部客户ids({ xf: v }));
-      const 基 = await 作为(藏号的, () => 取全部客户ids({}));
-      if (a.ok && 基.ok) expect(a.ids.sort()).toEqual(基.ids.sort());
+      expect(a.ok).toBe(false);
     }
   });
   it("电话看得到的角色：联系电话有 / 无照常筛", async () => {

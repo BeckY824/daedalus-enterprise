@@ -14,11 +14,9 @@ import { 未分级 } from "./query-shared";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 客户额外条件, 写了金额 } from "./extra-filters";
-import { 取编号条件, 取金额条件 } from "./extra-filter-sql";
-import { 金额能排 } from "@/lib/enterprise/amount-sort-gate";
-import { getBusiness } from "@/lib/business";
-import { 规整币种 } from "@/lib/currency";
+import { 客户额外条目们 } from "./extra-filters";
+import { 取编号条件 } from "./extra-filter-sql";
+import { 解析额外筛选, 写额外筛选, 额外筛选条件 } from "@/lib/extra-filters";
 import { 分配方式字典全部名 } from "@/lib/enterprise/dict";
 import { 主联系人号码选, 主联系人姓名, 主联系人联系方式, 客户电话 } from "@/lib/enterprise/primary-contact-phone";
 import { 创建时间段 } from "@/lib/custom-date-range";
@@ -77,8 +75,6 @@ export type 客户条件 = {
   createdTo?: string;
   /** 「更多筛选」里按字段类型筛的那批（1214A-filt，extra-filters.ts）：一个参数装全部，看不到的字段这里当没写 */
   xf?: string;
-  /** 签约金额区间（xf 的 amount）按哪种币种算 = 当前排序币种；不给 = 默认币种。别的条件不认它 */
-  sortCurrency?: string;
   /** 「手机号」筛选（11-11）：只比号码，口径见 lib/search-keyword.ts 客户号码SQL */
   phone?: string;
   /**
@@ -243,14 +239,16 @@ export async function 公海页签非别线条件(userId?: string): Promise<Pris
   return 非别线公海客户条件(userId ?? (await requireUser()));
 }
 
-/** 「更多筛选」xf 换成条件：电话、金额按这个人的权限给不给这一项，要用到才读 */
-async function 额外条件of(xf: string, 币种: string | undefined, userId?: string): Promise<Prisma.CustomerWhereInput[]> {
-  const 金额 = 写了金额(xf) && (await 金额能排(userId ?? (await requireUser()).id));
-  const 币 = 金额 ? 规整币种(币种, (await getBusiness()).currency) : "";
-  return 客户额外条件(xf, {
-    企业版: true, 看得到电话: xf.includes("hasphone") && !(await 号码藏着(userId)), 取编号条件, 看得到金额: 金额, 取金额条件: (小, 大) => 取金额条件(币, 小, 大),
+/** 「更多筛选」这个人能用的条目：电话按他的权限给不给，要用到才读 */
+const 额外条目of = async (xf: string, userId?: string) =>
+  客户额外条目们({
+    企业版: 企业版(), 看得到电话: xf.includes("hasphone") && !(await 号码藏着(userId)), 取编号条件,
     分配方式名们: xf.includes("assignway") ? await 分配方式字典全部名() : undefined,
   });
+
+/** xf 里只留这个人认得的项。页面拿它回显；按筛选全选时交来的和它对不上 = 有认不出的条件，拒绝（actions.ts 取全部客户ids） */
+export async function 认得的xf(xf: unknown, userId?: string): Promise<string> {
+  return typeof xf === "string" && xf ? 写额外筛选(解析额外筛选(xf, await 额外条目of(xf, userId))) : "";
 }
 
 export async function 客户筛选条件(
@@ -288,7 +286,7 @@ export async function 客户筛选条件(
   const 将回公海 = await 将回公海条件(sp.recycleWithin, userId);
   // 按字段类型筛（xf）：没带不读字段权限；带了按「这个人看得到的字段」换条件，看不到的当没写
   const 企 = 企业版();
-  const 额外 = 企 && typeof sp.xf === "string" && sp.xf ? await 额外条件of(sp.xf, sp.sortCurrency, userId) : [];
+  const 额外 = 企 && typeof sp.xf === "string" && sp.xf ? await 额外筛选条件(sp.xf, await 额外条目of(sp.xf, userId)) : [];
   const 国家 = 国家条件(sp.country);
   const 范围 = await 客户范围条件(sp.scope, userId);
   // 企业版国家走 addrCountry（上面 国家条件），外贸档案那一层只剩来源

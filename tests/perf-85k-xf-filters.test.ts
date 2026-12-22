@@ -2,7 +2,7 @@
  * 客户列表「更多筛选」新条目（xf）在 8.6 万客户上翻第 1 / 3 页要多久（1216A-41）。
  * 平时跳过：BIG=1 [PERF_OUT=结果文件] npx vitest run tests/perf-85k-xf-filters.test.ts
  * 每个筛选：取条件 + 数总数 + 取第 N 页（20 条，默认序），各量 PERF_RUNS 次（默认 20）取中位；线 = 不带筛选的同一页中位 × 1.3 且不过 300 毫秒（写进结果，超线的断言挂）。
- * 造数（T-0171 改）：约一半客户没有邮箱；三分之一客户有第二位联系人、其中两成带邮箱（约 2,900 位「第一位没有、第二位有」的例外，电话例外约 7,200 位）；五分之一客户有签约。
+ * 造数（T-0171 改）：约一半客户没有邮箱；三分之一客户有第二位联系人、其中两成带邮箱（约 2,900 位「第一位没有、第二位有」的例外，电话例外约 7,200 位）。
  * 每次打开前先写一笔客户，量的是没有暂存的那一次。
  * 数据全是编造的；时间用固定起点往后排，不跟真实今天走。
  */
@@ -42,7 +42,6 @@ const 筛们: [string, string][] = [
   ["地址 有", "hasaddress:1"], ["地址 无", "hasaddress:0"],
   ["介绍人 有", "hasreferrer:1"],
   ["联系电话 有", "hasphone:1"], ["联系电话 无", "hasphone:0"],
-  ["金额区间", "amount:20000~60000"],
   ["多项叠加", `hasemail:1;assignway:${enc("指定分配")};lastfollow:2000-02-01~2000-06-30;hasphone:1`],
 ];
 
@@ -88,9 +87,6 @@ describe.runIf(process.env.BIG === "1")("客户列表 xf 筛选 · 8.6 万客户
         data: Array.from({ length: n }, (_, k) => 号(k)).filter((g) => g % 3 === 0).map((g) => ({ id: `v${g}`, customerId: `c${g}`, name: "另一位", isPrimary: false, phone: `138${String(g).padStart(8, "0")}` })),
       });
       await prisma.contactMethod.createMany({ data: Array.from({ length: n }, (_, k) => 号(k)).filter((g) => g % 15 === 0).map((g) => ({ id: `mv${g}`, customerId: `c${g}`, contactId: `v${g}`, kind: "email", value: `v${g}@example.test`, numberKey: `mv${g}` })) });
-      const 签 = Array.from({ length: n }, (_, k) => 号(k)).filter((g) => g % 5 === 0);
-      await prisma.contract.createMany({ data: 签.map((g) => ({ id: `h${g}`, customerId: `c${g}`, amount: (g % 1000) * 100, signedAt: new Date(起点) })) });
-      await prisma.contractMoney.createMany({ data: 签.filter((g) => g % 10 === 0).map((g) => ({ contractId: `h${g}`, currency: "USD", amountExact: (g % 1000) * 100 })) });
     }
     mocks.user = { ...mocks.user, id: "u0" };
   }, 900_000);
