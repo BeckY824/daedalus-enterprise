@@ -478,3 +478,16 @@ it("项目附件格：传完马上出现、不用刷新；传着灰；失败报�
     expect(await page.evaluate(() => (window as unknown as 窗).__变了)).toBe(1);
   } finally { await page.close(); }
 });
+
+it("正文收起的那条没有「修改」、不能就地改；同页别的照改（T-0804）", async () => {
+  const { page, errors } = await 开();
+  try {
+    const 条 = (id: string, 补: object) => ({ id, type: "PHONE", method: null, initiator: null, content: `编造${id}`, occurredAt: new Date(1_700_013_600_000).toISOString(), who: "组长甲", node: "方案报价", 提醒: null, 版本: "v1", 我记的: true, 附件: [], ...补 });
+    await 详情(page, { followUps: [条("f1", { 正文收起: true })] });
+    expect(await page.getByText("编造f1").count()).toBe(1);
+    expect(await 笔(page, "沟通内容").count()).toBe(0);
+    await 详情(page, { followUps: [条("f1", { 正文收起: true }), 条("f2", {})] });
+    expect(await 笔(page, "沟通内容").count()).toBe(1);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

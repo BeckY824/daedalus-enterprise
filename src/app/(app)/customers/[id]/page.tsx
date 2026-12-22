@@ -289,7 +289,7 @@ export default async function CustomerDetailPage({
     // server action 一次只走一个，排着队等）。下拉口径同 follow-method-actions.ts（启用项，空的给 null）；背调只在 AI 开着时有人要
     企 ? 页面可选项("followMethod").then((们) => (们.length ? 们 : null)) : undefined,
     企 ? 页面可选项("followInitiator").then((们) => (们.length ? 们 : null)) : undefined,
-    aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
+    aiP.then((开) => (开 ? 读最近背调(me, customer.id) : undefined)),
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
     企 ? 项目区P.then(async (z) => {
       // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加

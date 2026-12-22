@@ -161,7 +161,7 @@ export async function 最近背调(customerId: string): Promise<最近背调结�
   const me = await requireUser();
   // 别线公海客户只给名（P-公海-21）：报告不给
   if (await 别线公海只读(me, customerId)) return null;
-  return 读最近背调(customerId);
+  return 读最近背调(me, customerId);
 }
 
 /**

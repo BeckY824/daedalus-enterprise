@@ -17,7 +17,7 @@ export const 别线项目说明 = "别业务线的公海项目，只给名字";
 
 type 沟通料 = { id: string; ownerId: string | null; customerId?: string; title?: string; content: string; source?: { text: string | null } | null };
 
-/** 送给模型的沟通：别线的、别人写的整条拿掉，自己写的留下、号码打码；别的行原样。行里没带客户的按 customerId 算 */
+/** 送给模型的沟通：别线的、别人写的，和本人回避期内要收的（T-0804）整条拿掉；别线上自己写的留下、号码打码；别的行原样。行里没带客户的按 customerId 算 */
 export async function AI可读沟通<T extends 沟通料>(me: 谁, 行们: T[], customerId: string): Promise<T[]> {
   const 档 = await 别线沟通给看(me, 行们.map((f) => ({ id: f.id, ownerId: f.ownerId, customerId: f.customerId ?? customerId })));
   if (!档.size) return 行们;
