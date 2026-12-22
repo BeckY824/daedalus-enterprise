@@ -627,7 +627,7 @@ export const TOOLS: Tool[] = [
       const 组成: 签约组成 = { 总笔数: 0, 不计金额笔数: 0, 没登记签订日期: 0, 没填签约日期: 0, 笔们: [] };
       const 交接挡 = await 离职交接不放行条件({ id: ctx.userId }); // T-0718：按组织看客户关着时，交接走的项目不算进旧上级看到的线索 / 签约数（同项目页；开着 = null，不变）
       const 口 = await 开AI口(ctx.userId); // 别线公海项目不进笔数、金额、分组，不然换着时间、负责人问就试出来（T-0803）
-      const 跟口 = 查数口径(ctx, spec.metric, spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null); const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, undefined, 口.项目(交接挡 ?? {}), 口.沟通(跟口.条件));
+      const 跟口 = 查数口径(ctx, spec.metric, spec.groupBy, spec.groupBy ? 维度显示(spec.groupBy, ctx.b) : null); const rows = await runQuery(spec, ctx.b, 页面条件, 企业版() && spec.metric === "contract_amount" ? await 仅创建人ids({ id: ctx.userId }) : undefined, 组成, undefined, 口.项目(交接挡 ?? {}), 口.沟通(跟口.条件));
       const { shown, truncation } = 只列一部分(rows, spec.groupBy === "month");
       // 数据核算起始时间（228）：设了就在答话里说清「从哪天起算」，不设 = 不加这一句、逐字不变
       const 起算说明 = (await 统计起算条件()) ? 起算说明话(await 读统计起算日()) : "";
