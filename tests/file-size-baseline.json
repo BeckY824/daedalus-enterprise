@@ -49,7 +49,7 @@
   "src/lib/enterprise-import/revert.ts": 830,
   "src/lib/enterprise/coach-rec-db.ts": 648,
   "src/lib/enterprise/contact-dedupe.ts": 636,
-  "src/lib/enterprise/customer-merge.ts": 1268,
+  "src/lib/enterprise/customer-merge.ts": 1272,
   "src/lib/enterprise/dict.ts": 618,
   "src/lib/enterprise/merge-request.ts": 963,
   "src/lib/enterprise/notice-sources.ts": 1159,

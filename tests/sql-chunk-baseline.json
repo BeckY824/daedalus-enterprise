@@ -63,7 +63,7 @@
   "lib/enterprise/cust-status-auto-db.ts": 5,
   "lib/enterprise/cust-status-undo.ts": 7,
   "lib/enterprise/customer-follow-feed.ts": 10,
-  "lib/enterprise/customer-merge.ts": 40,
+  "lib/enterprise/customer-merge.ts": 37,
   "lib/enterprise/customer-v2-db.ts": 5,
   "lib/enterprise/dict.ts": 4,
   "lib/enterprise/due-notice.ts": 1,
