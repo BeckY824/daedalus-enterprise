@@ -1,3 +1,4 @@
+import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import "./detail-1210.css"; import "../merge-soft.css";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale";
@@ -179,7 +180,7 @@ export default async function CustomerDetailPage({
 
   const 企 = 企业版();
   // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
-  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => cs.map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
+  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*

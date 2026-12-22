@@ -8,6 +8,7 @@
  *   写入走 applyProposal（权限、可见、查重、留痕与首页确认同一条链），写成才标已写入并记跟进 id。
  * 整体挂能力 feishu-inbound（飞书直写开着），关着一律当不存在。
  */
+import { 公海附件名 } from "./pool-attach-name";
 import { 总结首行, 按总结文组, 没总结话 } from "./feishu-summary";
 import { 查项目在推, 不在推话, 暂时没取到话 } from "./feishu-project-pick";
 import { 我的发送号们, 读行成员id, 读行甲号, 甲号预筛 } from "./feishu-identity";
@@ -182,13 +183,14 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
   const 判客 = (r: 入站原行) => 现客户.get(r.followUpId ?? "") ?? r.customerId ?? "";
   const 公海们 = await 在公海的客户们([...过.map(判客), ...客户们.map((c) => c.id), ...项目们.map((p) => p.customerId)]);
   const 码of = (r: 入站原行): 打码 => (公海们.has(判客(r)) ? (s) => 公海文字打码(s, true) : 原样);
+  const 名码of = (r: 入站原行) => (n: string) => 公海附件名(n, 公海们.has(判客(r)));
   const 客户表 = new Map(客户们.map((c) => [c.id, { id: c.id, name: 公海名打码(c.name, 公海们.has(c.id)) }]));
   const 项目表 = new Map(项目们.map((p) => [p.id, { id: p.id, name: 公海名打码(p.name, 公海们.has(p.customerId)) }]));
   return 过.map((r) => ({
     id: r.id,
     发送人: 发送人of(r),
     时间: r.receivedAt.toISOString(),
-    摘要: 摘要或文件名(入站摘要(r.rawContent, 码of(r)), 附们of(r.draftJson).map(码of(r))),
+    摘要: 摘要或文件名(入站摘要(r.rawContent, 码of(r)), 附们of(r.draftJson).map(名码of(r))),
     客户: r.customerId ? 客户表.get(r.customerId) ?? null : null,
     项目: r.projectId ? 项目表.get(r.projectId) ?? null : null,
     状态: r.status,
@@ -198,7 +200,7 @@ async function 筛可见(me: 当前人, 管理员: boolean, 候选: 入站原行
     能再总结: (r.status === "confirmed" || r.status === "draft") && r.senderExternalId !== null && 是本人的(r, 判, me.id) && 草稿们.get(r.id)?.总结 === 没总结话,
     跟进id: r.followUpId,
     附件数: 附们of(r.draftJson).length,
-    附名们: 附们of(r.draftJson).slice(0, 10).map(码of(r)),
+    附名们: 附们of(r.draftJson).slice(0, 10).map(名码of(r)),
     剩毫秒: 剩余们.get(r.id) ?? null,
     ...对方信息(r, 发送人of(r), 草稿们.get(r.id), 码of(r)),
   }));

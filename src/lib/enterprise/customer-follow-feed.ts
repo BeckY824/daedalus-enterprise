@@ -10,6 +10,7 @@
  * 最后那一查用 看全部：关联项目的跟进挂在那个项目的主客户名下，限定层按客户滤会把我看得到的项目的记录也滤掉；
  * 项目 id 已经是上面滤过的，跟项目详情页「沟通」卡给的是同一批。
  */
+import { 附件名公海码 } from "./pool-attach-name";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
 import { 改过的沟通们 } from "./follow-edited";
 import { 沟通标记们, 标记字段 } from "./follow-marks";
@@ -564,7 +565,7 @@ async function 汇总一页(customerId: string, 项目们: Map<string, string>, 
       const pid = 项目of(f);
       const 行 = serializeFollowHistory(f, 公海们.has(f.customerId));
       // 删权同项目详情一套（P-删-11：上传人本人 30 分钟内、系统管理员任何时候）；上传人 id 只在服务端算权用，算完去掉不下发浏览器
-      const 附 = 带附件(f) ? 附件表.get(f.id)?.map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
+      const 附 = 带附件(f) ? 附件名公海码(附件表.get(f.id) ?? [], 公海们.has(f.customerId)).map((a) => 附件带删权(我 ?? null, 删权组织, a)) : undefined;
       // 别的客户名下的记录（关联项目的）：商机是那家客户的，不在这里露
       const 本人 = 是本人售后(f);
       return {

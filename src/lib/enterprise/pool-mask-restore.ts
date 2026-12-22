@@ -7,7 +7,7 @@ import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
-import type { 卡点卡 } from "@/lib/project/blocker-view";
+import type { 卡点视图 } from "@/lib/project/blocker";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 
 export const 打码不能存话 = "号码是打码后的样子，不能存：把带星号的地方删掉或重写；要留着原号码，客户在公海请先领取再改，已经领取的刷新后再改";
@@ -64,8 +64,8 @@ export function 验证公海打码(v: 线索验证 | null, 在公海: boolean): 
   return { ...v, 无效原因: 公海文字打码(v.无效原因, true), 痕: v.痕.map((l) => ({ ...l, reason: 公海文字打码(l.reason, true), note: 公海文字打码(l.note, true) })) };
 }
 
-/** 项目详情的卡点：标题、描述、求助、处理和流转说明里的号码打公海码（同客户页历史变更） */
-export function 卡点公海打码(k: 卡点卡, 在公海: boolean): 卡点卡 {
+/** 卡点（项目详情、复盘卡点看板同一个出口 blocker.ts 成视图）：标题、描述、求助、处理和流转说明里的号码打公海码（同客户页历史变更） */
+export function 卡点公海打码(k: 卡点视图, 在公海: boolean): 卡点视图 {
   if (!在公海) return k;
   const 打 = <T extends string | null>(s: T): T => 公海文字打码(s, true);
   return {
