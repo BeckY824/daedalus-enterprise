@@ -17,6 +17,7 @@
 import type { PrismaClient } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 名键 } from "@/lib/enterprise-import/clean";
+import { 是待补名 } from "@/lib/enterprise/customer-name-rule";
 import { 客户编号文字 } from "@/lib/customer-no";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 是系统管理员, 只读角色, 只看的人, 只读话of, 只看某人话 } from "@/lib/enterprise/permissions";
@@ -61,7 +62,7 @@ export function 成组(行们: 成员行[], 标着: Set<string>, 看: { 管: boo
   const 按键 = new Map<string, 成员行[]>();
   for (const r of 行们) {
     const k = 名键(r.name ?? "");
-    if (!够长(k)) continue;
+    if (!够长(k) || 是待补名(r.name)) continue; // 「名称待补」是占位名，不算同名（T-0724）
     const 们 = 按键.get(k);
     if (们) 们.push(r); else 按键.set(k, [r]);
   }
@@ -158,7 +159,7 @@ function 建索引(行们: 成员行[]): 底 {
   const 按键 = new Map<string, 成员行[]>();
   for (const r of 行们) {
     const k = 名键(r.name);
-    if (!够长(k)) continue;
+    if (!够长(k) || 是待补名(r.name)) continue;
     const 们 = 按键.get(k);
     if (们) 们.push(r); else 按键.set(k, [r]);
   }

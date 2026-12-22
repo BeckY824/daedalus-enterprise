@@ -20,6 +20,7 @@ import { Select, Input, Checkbox, Button, Space, App } from "antd";
 import PlanProjectPick from "@/components/PlanProjectPick";
 import { 终止确认话 } from "@/lib/enterprise/market-judge-core";
 import { 全称提示, 名称框提示 } from "@/lib/enterprise/fullname-hint";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { CheckOutlined, CloseOutlined, RightOutlined } from "@ant-design/icons";
 import { motion } from "motion/react";
 import ProposalCandidates, { 可换人的卡, 取候选超时毫秒 } from "@/components/ProposalCandidates";
@@ -404,7 +405,8 @@ export default function ProposalCard({
       const 写给 = 写给谁(读换(), proposal.id);
       // 换人刚落定、草稿（编号 / 现值 / 项目）还没跟上：不写，免得编号是新那位、现值和项目是旧那位
       if (能换人 && (!草稿对得上(读换(), proposal.id, draft as { customerId?: string; 现值?: Record<string, string> }) || (draft.kind === "add_followup" && !!draft.projectId && Array.isArray(跟进项目们) && !跟进项目们.some((x) => x.id === draft.projectId)))) { 发换({ 类: "写败", id: proposal.id }); setState("idle"); setErr("客户刚换过，这一下没写，请再点一次确认"); return false; }
-      r = await applyProposal(写给 && 可换人的卡(proposal) && 写给 !== 要提交的.customerId ? ({ ...要提交的, customerId: 写给 } as Proposal) : 要提交的, Object.keys(选项).length ? 选项 : undefined);
+      const 交的 = 写给 && 可换人的卡(proposal) && 写给 !== 要提交的.customerId ? ({ ...要提交的, customerId: 写给 } as Proposal) : 要提交的;
+      r = await 问单位名再存((确认单位名) => applyProposal(交的, 确认单位名 || Object.keys(选项).length ? { ...选项, ...(确认单位名 ? { 确认单位名 } : {}) } : undefined));
     } catch (e) {
       setState("idle");
       // 报错不直出英文（25C）：老版本动作说刷新、断网说网络；别的英文原文进日志，卡上一句中文
