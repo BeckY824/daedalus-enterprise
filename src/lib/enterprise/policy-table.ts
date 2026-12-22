@@ -179,7 +179,7 @@ export function 查动作能力(动作: 动作能力名, 角色: 业务角色): 
   return 策略表数据.动作能力[动作]?.[角色];
 }
 
-/** 统一权限表（3.2）开关键：模块内常量，不进能力表（capability-new-key-guard），缺键 = 关；开关本身由 permissions.ts 用 新功能开着 判 */
+/** 统一权限表（3.2）开关键：内部切换用，不进能力表（理由在 capability-registered-guard），缺键 = 关；开关本身由 permissions.ts 用 新功能开着 判 */
 export const 策略表开关 = "policy-table";
 
 /** 条件格要的三个现算值（调用方按「身份 + 组织」填） */

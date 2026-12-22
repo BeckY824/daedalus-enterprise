@@ -36,7 +36,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 冷档of, 冷项目新口径开关, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 
-/** 开关键（模块常量，不进 能力表：进表现状模式永远关，见 capability-new-key-guard） */
+/** 开关键（已登记能力表，T-0818） */
 export const 冷项目三选一开关 = 冷项目新口径开关;
 export const 顺延天数 = 30;
 export const 顺延上限 = 3;

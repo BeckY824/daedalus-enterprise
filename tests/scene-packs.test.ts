@@ -35,7 +35,7 @@ describe("包取值表守卫", () => {
     expect(包能力值.协同["objection-judge"]).toBe(true);
     expect(包能力值.协同["coach-recording"]).toBe(false);
     for (const k of ["attachment-perm", "follow-perm", "release-cap"] as const) expect(包能力值.强管控[k]).toBe(true);
-    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export" && k !== "coach-desk" && k !== "skill-score" && k !== "script-library" && k !== "recording-star" && k !== "finance-mgmt" && k !== "multi-contract" && k !== "invoice-ocr" && k !== "receive-calendar" && k !== "lead-exempt" && !["settle-pick", "settle-base-off", "payment-fx", "attach-usage", "home-paste-direct-write"].includes(k)).length);
+    expect(Object.keys(包能力值.轻量).length).toBe(Object.values(能力表).filter((k) => 能力层级(k) === "增强" && k !== "scene-pack" && k !== "dedup-trace-card" && k !== "onboarding-guide" && k !== "personal-export" && k !== "coach-desk" && k !== "skill-score" && k !== "script-library" && k !== "recording-star" && k !== "finance-mgmt" && k !== "multi-contract" && k !== "invoice-ocr" && k !== "receive-calendar" && k !== "lead-exempt" && !["settle-pick", "settle-base-off", "payment-fx", "attach-usage", "home-paste-direct-write", "guide-agent", "mobile-bottom-nav", "cold-21-43", "invoice-by-amount", "finance-proof"].includes(k)).length);
   });
 });
 

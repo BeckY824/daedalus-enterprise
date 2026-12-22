@@ -2,7 +2,7 @@
  * 「已开票」状态怎么读（金额第二刀 D，1214A）：去掉已开票勾选后，开票页、项目详情、结算页、AI 查询、合并拦截、导入撤回拦截
  * 全部从这里读「已开不开」，别处不再直接读 Project.invoiced。
  *
- *   - 能力开关 invoice-by-amount（库里 enterprise.cap.invoice-by-amount，没设 = 关，显式 true 才开；不登记能力表，同 新功能开着 的约定）。
+ *   - 能力开关 invoice-by-amount（库里 enterprise.cap.invoice-by-amount，没设 = 关，显式 true 才开；按授权模式还要授权文件含它）。
  *     关着 = 和改前一字不差（读旧勾选列）；开着 = 读「已开票金额 > 0」。答应 Even 12-22 才去勾选，部署只带开关、不带日期。
  *   - 以后换成「发票合计」：只改 已开票合计 一个函数，别处不动。
  *   - 旧列 invoiced / invoicedAt / invoicedById 保留不写、不删、不迁移。

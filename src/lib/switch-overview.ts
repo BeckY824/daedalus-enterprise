@@ -6,7 +6,7 @@
  * 来源四种：默认（没人拨过）/ 场景包「X」（最近一次改它的就是场景包）/ 手动改过 / 授权未含 / 恒开；读不出的写「—」。
  */
 import { 开关表, 开关组们, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
+import { 能力表, 能力层级, 没界面的能力, type 能力key } from "@/lib/capability-data";
 import { 高危等级, type 包名, type 高危 } from "@/lib/scene-packs";
 
 export type 来源种 = "默认" | "场景包" | "手动" | "开通或手动" | "授权未含" | "恒开" | "—";
@@ -96,7 +96,7 @@ export function 全览(入: 全览入参): 全览行[] {
   }
   const 名of = (k: string) => Object.entries(能力表).find(([, x]) => x === k)?.[0] ?? k;
   for (const k of Object.values(能力表)) {
-    if (k === "scene-pack" || k === 能力表.豁免) continue; // 入口本身，不是被切的东西；豁免只有组织规则那一个开关，不另摆一行
+    if (k === "scene-pack" || k === 能力表.豁免 || 没界面的能力.includes(k)) continue; // 入口本身，不是被切的东西；豁免只有组织规则那一个开关，不另摆一行；没界面的五项这里「开回」开不了
     const c = 入.能力[k];
     if (!c) continue;
     const 层 = 能力层级(k);
