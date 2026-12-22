@@ -147,6 +147,14 @@ describe("比对：逐格", () => {
     });
   });
 
+  it("头一次填已开票金额、还没结算就填底价：按合同币种记，导出后合同币种改过就不写", async () => {
+    const 表 = 填表(await 新版(), { 主表: { "o-ding": { 已开票金额: 50 }, "o-bing": { 结算底价: 50 } } });
+    expect((await 好(表)).计数.要写).toBe(2);
+    await prisma.project.updateMany({ where: { id: { in: ["o-ding", "o-bing"] } }, data: { contractCurrency: "USD" } });
+    const r = await 好(表), 因 = "导出后系统里的「合同币种」改过";
+    expect(Object.fromEntries(r.格们.map((g) => [`${g.行编号}.${g.字段}`, [g.结果, g.因]]))).toEqual({ "o-ding.已开票金额": ["以系统为准", 因], "o-bing.结算底价": ["以系统为准", 因] });
+  });
+
   it("导出后金额被改过：财务确认、作废也不照旧表写", async () => {
     const 表 = 填表(await 新版(), { 回款: { "p-1": { 财务确认: "已确认（凭证后补）" } }, 发票: { "i-1": { 状态: "作废", [`!${备注头}`]: "开错了" } } });
     expect((await 好(表)).计数.要写).toBe(2);

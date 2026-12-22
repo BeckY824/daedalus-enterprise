@@ -35,7 +35,7 @@ export type 列值 = Record<string, 值>;
 export type 实体 = "项目" | "合同" | "回款" | "发票";
 export type 步类 = "合同" | "合同作废" | "项目钱" | "回款" | "汇率" | "发票" | "发票作废" | "结算" | "补底价" | "已开票" | "可开票" | "回款确认" | "结算确认";
 export type 步 = { 单: string; 页: 数据页; 行号: number; 行编号: string; 类: 步类; 实体: 实体; 字段: string[]; 值: 列值; 期: 列值 };
-export type 操作人 = 谁 & { name: string };
+export type 操作人 = 谁 & { name: string; role: string };
 
 export const 不在范围话 = "这个订单不在了，或者已经不在「开票」页的范围里";
 export const 页面改过话 = "刚有人在系统里改过，以系统为准";

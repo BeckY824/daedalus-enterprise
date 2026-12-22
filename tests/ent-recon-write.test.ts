@@ -143,6 +143,20 @@ describe("写入", () => {
     expect([await 单("o-jia"), await 提成("o-jia"), await 款("p-1")]).toMatchObject([{ settleAmount: 900.5, settleStatus: "待确认" }, { fixedAt: null }, { amount: 100.1, currency: "CNY", confirmedAt: null }]);
   });
 
+  it("只写看过的：合同币种那格退了，头一次填的已开票金额、底价跟着退", async () => {
+    const 表 = await 表of({ 主表: { "o-ding": { 合同币种: "USD", 已开票金额: 50 }, "o-bing": { 合同币种: "USD", 结算底价: 50 } } });
+    const 改币 = (币: string) => prisma.project.updateMany({ where: { id: { in: ["o-ding", "o-bing"] } }, data: { contractCurrency: 币 } });
+    await 改币("USD"); // 预览时系统里正好已是表里填的
+    const 预 = await 比(表);
+    const 果 = (r: 核对计划) => Object.fromEntries(r.格们.map((g) => [`${g.行编号}.${g.字段}`, g.结果]));
+    expect(果(预)).toEqual({ "o-ding.合同币种": "已是", "o-ding.已开票金额": "要写", "o-bing.合同币种": "已是", "o-bing.结算底价": "要写" });
+    await 改币("CNY"); // 写之前又有人改回去
+    const 前 = await 业务();
+    const o = 好(await 开(表, { 看过: 预.格们.filter((g) => g.结果 === "要写").map(格键) }));
+    expect([o.批次Id, new Set(Object.values(果(o.计划)))]).toEqual([null, new Set(["以系统为准"])]);
+    expect(await 业务()).toBe(前);
+  });
+
   it("预演之后多了会当场固定提成的单：格没变，指纹也对不上，要重新预演", async () => {
     await prisma.project.update({ where: { id: "o-jia" }, data: { commissionOfflinePendingAt: 北京(5) } });
     const 表 = await 表of({ 主表: { "o-jia": { 结算确认状态: "已确认" } } });

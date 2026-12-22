@@ -276,7 +276,7 @@ async function 撤一步(me: 操作人, s: 步, i: number, 照: 快照, 说: str
       },
       后: async (tx, r) => { if ((r as { ok?: unknown } | null)?.ok === true) await 记(tx, true, []); },
     };
-    const r = await 带钩写(钩, () => (s.类 === "结算确认" ? 撤销确认结算(me, s.行编号, 说, Date.parse(String(照.后.settleConfirmedAt))) : 撤销回款确认(me, s.行编号, 说)));
+    const r = await 带钩写(钩, async (): Promise<{ ok: true } | 错> => (s.类 === "结算确认" ? 撤销确认结算(me, s.行编号, 说, Date.parse(String(照.后.settleConfirmedAt))) : 撤销回款确认(me, s.行编号, 说)));
     return r.ok ? null : r.error;
   }
   return 结算写(() => 合同写(() => 凭证写(() => 查完再写((tx) => 看全部(async () => {
