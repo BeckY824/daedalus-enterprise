@@ -128,29 +128,41 @@ function 认号们(文: string, 只中文 = false): string[] {
 }
 const 号码 = (文: string): string | null => 认号们(文)[0] ?? null;
 
-/** 号码框左边这些字样：说的是别的票（红冲、对应的原票），不取 */
-const 别的票字样 = /[原红蓝冲负被]|对\s*应|正\s*数/;
+/**
+ * 号码左边（同一排的框拼起来看）有这些字样：说的是别的票（红冲、对应的原票…），不取。
+ * 不收「数电」：它是正常票种名（标题就可能是「数电发票（普通发票）」），收了会把本票的号挡掉；「被红冲蓝字数电票号码」这类靠 被 / 红 / 蓝 已经挡住
+ */
+const 别的票字样 = /[原红蓝冲负被]|对应|正数|关联|作废|退货/;
+/** 购销方和明细表头的字样：本票的号码在票头，一定在这些的上面；备注栏在这些的下面 */
+const 票头以下 = /名\s*称\s*:|项\s*目\s*名\s*称|统一社会信用代码|纳税人识别号/;
 /**
  * 数电票图片专用（T-0396 真票版式）：大标题被监制章压住会断成碎字，和右边的「发票号码：」排成一行，按行看标签前面有汉字，不取。
- * 这里改看框的位置，全满足才取：整框就是「发票号码：+ 20 位」；在「价税合计」上面（备注栏不算）；左边隔开 2 个字高以上、没有红冲 / 对应这类字样；
- * 右边和正下方没有接着的数字。取到两个不同的号给 null
+ * 这里改看框的位置，宁可留空也不填可能错的号，全满足才取：
+ *   - 「价税合计」只有一处、在框的开头（两处 = 两张票，或备注里也写了）
+ *   - 它上面每个带「发票号」的框都合格，有一个不合格就整张留空（不改填剩下的那个）；合格的都是同一个号
+ *   - 合格 = 整框就是「发票号码：+ 20 位」；在购销方、明细表头的上面（「价税合计」没认出、界线落到备注时，靠这条挡住备注里的号）；
+ *     左边隔开 2 个字高以上、没有别的票的字样；右边和正下方没有接着的数字
  */
 function 位置认号(块们: 文字块[]): string | null {
   const 块 = 块们.map((b) => ({ 文: 归一(b.text).trim(), 左: b.x, 右: b.x + (b.w ?? NaN), 上: b.y, 下: b.y + b.h, 中: b.y + b.h / 2, 高: b.h }));
-  const 界 = Math.min(...块.filter((b) => /价\s*税\s*合\s*计/.test(b.文)).map((b) => b.上));
-  if (!Number.isFinite(界)) return null;
-  const 号们 = new Set<string>();
-  for (const b of 块) {
+  const 合计们 = 块.flatMap((b) => [...b.文.matchAll(/价\s*税\s*合\s*计/g)].map((m) => ({ 上: b.上, 开头: m.index === 0 })));
+  if (合计们.length !== 1 || !合计们[0].开头) return null;
+  const 界 = 合计们[0].上;
+  const 头下 = Math.min(...块.filter((b) => 票头以下.test(b.文)).map((b) => b.中));
+  if (!Number.isFinite(头下)) return null;
+  const 续 = /^[-‐‑–—−]?\s*[\dA-Za-z]/;
+  const 合格号 = (b: (typeof 块)[number]): string | null => {
     const 号 = /^发\s*票\s*号\s*码\s*:\s*(\d{20})$/.exec(b.文)?.[1];
-    if (!号 || !Number.isFinite(b.右) || b.下 >= 界) continue;
+    if (!号 || !Number.isFinite(b.右) || b.下 >= 界 || b.中 >= 头下) return null;
     const 同排 = 块.filter((o) => o !== b && Math.abs(o.中 - b.中) < b.高 * 0.8);
-    const 左们 = 同排.filter((o) => o.左 < b.左);
-    if (左们.some((o) => 别的票字样.test(o.文) || !(b.左 - o.右 >= b.高 * 2))) continue;
-    const 续 = /^[-‐‑–—−]?\s*[\dA-Za-z]/;
-    if (同排.some((o) => o.左 >= b.左 && 续.test(o.文))) continue;
-    if (块.some((o) => o.中 > b.中 && o.上 < b.下 + b.高 && o.左 < b.右 && o.右 > b.左 && o !== b && 续.test(o.文))) continue;
-    号们.add(号);
-  }
+    const 左们 = 同排.filter((o) => o.左 < b.左).sort((m, n) => m.左 - n.左);
+    if (别的票字样.test(左们.map((o) => o.文).join("").replace(/\s/g, ""))) return null;
+    if (左们.some((o) => !(b.左 - o.右 >= b.高 * 2))) return null;
+    if (同排.some((o) => o.左 >= b.左 && 续.test(o.文))) return null;
+    if (块.some((o) => o.中 > b.中 && o.上 < b.下 + b.高 && o.左 < b.右 && o.右 > b.左 && o !== b && 续.test(o.文))) return null;
+    return 号;
+  };
+  const 号们 = new Set(块.filter((b) => b.上 < 界 && /发\s*票\s*号/.test(b.文)).map(合格号));
   return 号们.size === 1 ? [...号们][0] : null;
 }
 
