@@ -66,9 +66,6 @@ export async function 项目给看档(me: 谁, 项目ids: readonly string[]): Pr
 async function 回避客户的项目(meId: string, ids: string[]): Promise<string[]> {
   if (!原负责人回避()) return [];
   const 免自建 = 创建人算市场成员(await 权限组织(), meId);
-  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({
-    where: { id: { in: 段 }, ...(免自建 ? { creatorId: { not: meId } } : {}), customer: { is: { poolPrevOwnerId: meId, pool: { is: { at: { gte: 冷却起点() } } } } } },
-    select: { id: true },
-  })));
+  const 行 = await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...(免自建 ? { creatorId: { not: meId } } : {}), customer: { is: { poolPrevOwnerId: meId, pool: { is: { at: { gte: 冷却起点() } } } } } }, select: { id: true } })));
   return 行.map((p) => p.id);
 }
