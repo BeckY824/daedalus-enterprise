@@ -16,10 +16,12 @@ export type 工作表 = { 名: string; 表头: readonly string[]; 行: readonly 
   列式?: readonly 列格式[] };
 export type 列格式 = { 型: "文字" | "金额" | "数字"; 填写?: boolean };
 
-/** XML 里不许出现的控制字符（除了 \t \n \r）去掉，& < > " 转义 */
+/** XML 里不许出现的控制字符（除了 \t \n \r）去掉 */
+const 去控制 = (s: string): string => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "");
+
+/** 去控制字符，& < > " 转义 */
 function 转义(v: unknown): string {
-  const s = v == null ? "" : String(v);
-  return s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return 去控制(v == null ? "" : String(v)).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 /** 第 n 列（从 0 起）的字母：0 → A，26 → AA */
@@ -44,6 +46,9 @@ function 格(v: unknown): string {
   if (/[\uD800-\uDBFF]/.test(s[到 - 1] ?? "")) 到--;
   return `${s.slice(0, 到)}…（太长，后面截掉了）`;
 }
+
+/** 一格文字真正落到文件里的样子（截断、去控制字符）。核对表的行校验按它算，和写表同一规则 */
+export const 落格字 = (v: unknown): string => 去控制(格(v));
 
 /**
  * 带格式的一格。样式号见 styles.xml 的 cellXfs：1 表头、2 文字（带 quotePrefix：= + - @ 开头的字在 Excel 里双击再回车也不会变成公式）、

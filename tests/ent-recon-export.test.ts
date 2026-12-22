@@ -5,7 +5,7 @@
  * 数据都是编的。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { strFromU8, unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as string | null }, 视图: false }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
@@ -26,9 +26,11 @@ import { 列回款 } from "@/lib/project/payment-db";
 import { 列发票 } from "@/lib/project/proof-db";
 import { 列合同 } from "@/lib/project/contracts-db";
 import { 能导核对表, 财务管理关着话, type 核对表结果 } from "@/lib/project/recon-export";
-import { 行校验of, 核对列们, 校验头, 编号头, 订单编号头 } from "@/lib/project/recon-sheet";
+import { 成表, 行校验of, 核对列们, 校验头, 编号头, 订单编号头 } from "@/lib/project/recon-sheet";
 import { 导出核对表Action } from "@/app/(app)/invoicing/actions";
 import { 写xlsx, type 工作表 } from "@/lib/xlsx-write";
+import { 读xlsx各表 } from "@/lib/import/xlsx";
+import { 每人选口径键, 隐底价键 } from "@/lib/project/settle-pick-switch";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 const 造人 = async (key: string, name: string, role: string, bizRole: string, line: string | null = null): Promise<人> => {
@@ -94,7 +96,7 @@ beforeEach(async () => {
   invalidateSettingsCache();
   忘掉企业版范围();
 });
-afterEach(async () => { await 拨(); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); vi.useRealTimers(); });
+afterEach(async () => { await 拨(); for (const k of [每人选口径键, 隐底价键]) await 写能力开关(k, false); 开票列表财务.clear(); for (const id of 原开票财务) 开票列表财务.add(id); vi.unstubAllEnvs(); invalidateSettingsCache(); vi.useRealTimers(); });
 
 describe("核对表导出 · 谁能导", () => {
   it("系统管理员、名单里的财务能导；其余角色一律拒，不带任何数，也不记日志", async () => {
@@ -130,7 +132,129 @@ describe("核对表导出 · 谁能导", () => {
   });
 });
 
+describe("核对表导出 · 隐藏结算底价", () => {
+  it("settle-pick、settle-base-off 都开：系统管理员和财务导出来，表头、说明页、行校验、日志都不带底价；只开一个照旧带", async () => {
+    const 有底价 = async (u: 人) => 页(await 导(u), "主表").表头.filter((h) => h.includes("底价")).length;
+    await 写能力开关(每人选口径键, true);
+    for (const u of [管, 财务]) expect(await 有底价(u), u.name).toBe(3);
+    await 写能力开关(隐底价键, true);
+    for (const u of [管, 财务]) {
+      const r = await 导(u);
+      expect(await 有底价(u), u.name).toBe(0);
+      expect(JSON.stringify(好(r).表们), u.name).not.toContain("底价");
+      const a = 行们(页(r, "主表")).find((x) => x[编号头] === 甲)!;
+      expect(Object.values(a), u.name).not.toContain(700);
+      // 行校验只由看得见的格算出来：库里的底价改了，校验一字不变（带了底价就会变，也就能拿来猜底价）
+      expect(行校验of("主表", a)).toBe(a[校验头]);
+      await prisma.entCommission.updateMany({ where: { projectId: 甲 }, data: { basePrice: 701 } });
+      expect(行们(页(await 导(u), "主表")).find((x) => x[编号头] === 甲)![校验头], u.name).toBe(a[校验头]);
+      await prisma.entCommission.updateMany({ where: { projectId: 甲 }, data: { basePrice: 700 } });
+    }
+    const 记们 = await prisma.auditLog.findMany({ where: { action: "export", entity: "ReconSheet" }, select: { summary: true, detail: true } });
+    expect(记们.length).toBe(8); // 只开一个时 2 次，都开时每人 3 次
+    for (const x of 记们) expect(JSON.stringify(x)).not.toMatch(/70[01]/);
+  });
+});
+
+/** 模拟别的软件打开再另存：改掉某一页的 xml，再用导入那套读表器读回来，按表头成键值 */
+const 另存读回 = (t: 工作表, 改: (xml: string) => string = (x) => x): Record<string, string>[] => {
+  const f = unzipSync(写xlsx([t]));
+  const 前 = strFromU8(f["xl/worksheets/sheet1.xml"]), 后 = 改(前);
+  f["xl/worksheets/sheet1.xml"] = strToU8(后);
+  const [头, ...行] = 读xlsx各表(zipSync(f))[0].rows;
+  return 行.map((r) => Object.fromEntries(头.map((h, i) => [h, r[i] ?? ""])));
+};
+const 换 = (a: string, b: string) => (x: string) => { if (!x.includes(a)) throw new Error(`表里没有 ${a}`); return x.replace(a, b); };
+
+describe("核对表导出 · 行校验：另存不算改，真改认得出", () => {
+  const 款 = (改: Record<string, string | number | null> = {}) => 成表("回款", [{ 客户: "编造客户", "项目 / 订单": "编造单", 回款日期: 日串(1), 回款金额: 300.3, 回款币种: "CNY", 汇率: null, 财务确认: "未确认", [编号头]: "p1", [订单编号头]: "o1", ...改 }]);
+  const 一致 = (t: 工作表, 改?: (xml: string) => string) => { const [x] = 另存读回(t, 改); return 行校验of("回款", x) === x[校验头]; };
+  const 序列 = (日: number) => String(Date.parse(`${日串(日)}T00:00:00Z`) / 86_400_000 + 25_569);
+  const 文本格 = (v: string) => `<is><t xml:space="preserve">${v}</t></is>`;
+
+  it("原样读回一致", () => expect(一致(款())).toBe(true));
+
+  it.each([
+    ["300.30000000000001", 300.3], ["300.29999999999995", 300.3], ["300.30", 300.3], ["3.003E2", 300.3], ["0.0", 0], ["-0", 0], ["1234567.8900000001", 1234567.89],
+  ])("金额另存成 %s：不算改", (后, 前) => expect(一致(款({ 回款金额: 前 }), 换(`<v>${前}</v>`, `<v>${后}</v>`))).toBe(true));
+
+  it.each([["300.3"], ["300.30 "], ["３００．３"]])("金额格被存成文本「%s」：不算改；带千分位也认得", (字) => {
+    expect(一致(款(), (x) => x.replace(/<c r="(\w+)" s="3"><v>300\.3<\/v><\/c>/, (_, 位) => `<c r="${位}" t="inlineStr">${文本格(字)}</c>`))).toBe(true);
+    const x = { ...另存读回(款({ 回款金额: 1234567.8 }))[0], 回款金额: "1,234,567.80" };
+    expect(行校验of("回款", x)).toBe(x[校验头]);
+  });
+
+  it("汇率的长小数另存成 15 位有效数字：不算改；改最后一位小数认得出", () => {
+    expect(一致(款({ 汇率: 1 / 7 }), 换(`<v>${1 / 7}</v>`, "<v>0.142857142857143</v>"))).toBe(true);
+    expect(一致(款({ 汇率: 7.1234 }), 换("<v>7.1234</v>", "<v>7.1235</v>"))).toBe(false);
+  });
+
+  it("控制字符写表时去掉、换行 \\r\\n / \\r / \\n 互换、首尾空格、超长截断、组合字符：不算改", () => {
+    for (const 名 of ["编造\u0007客\u001F户", "编造\r\n客户", "编造\r客户", "编造\n客户", " 编造客户 ", "\u3000编造客户\u00A0", "编造_x000D_\n客户", "长".repeat(40_000), "Cafe\u0301", "=编造", "0012", "TRUE", "12345678901234567890", "坏\uD83D字"]) {
+      const t = 款({ 客户: 名 });
+      expect(一致(t), JSON.stringify(名.slice(0, 20))).toBe(true);
+      expect(一致(t, (x) => x.replace(/\r\n?/g, "\n")), JSON.stringify(名.slice(0, 20))).toBe(true);
+      expect(一致(t, (x) => x.replace(/\r\n?|\n/g, "\r\n")), JSON.stringify(名.slice(0, 20))).toBe(true);
+      if (!名.includes("_x000D_")) expect(一致(t, (x) => x.replace(/\r\n?|\n/g, "_x000D_\n")), JSON.stringify(名.slice(0, 20))).toBe(true);
+    }
+    expect(一致(款({ 客户: " 编造客户 " }), 换("> 编造客户 <", ">编造客户<"))).toBe(true);
+  });
+
+  it("日期另存成 Excel 日期、斜杠、年月日、带时刻、不补零：同一天不算改；差一天认得出", () => {
+    const [年, 月] = 日串(1).split("-");
+    for (const 后 of [序列(1), `${序列(1)}.0`, `${年}/${月}/01`, `${年}/${Number(月)}/1`, `${年}年${Number(月)}月1日`, `${日串(1)} 00:00:00`, `${年}.${月}.01`, `${年}${月}01`]) expect(一致(款(), 换(文本格(日串(1)), 文本格(后))), 后).toBe(true);
+    for (const 后 of [序列(2), 日串(2), "", "不是日期"]) expect(一致(款(), 换(文本格(日串(1)), 文本格(后))), 后).toBe(false);
+  });
+
+  it("空的几种写法不算改；空和 0 不是一回事", () => {
+    for (const 空 of [null, "", " ", undefined]) expect(行校验of("回款", { ...另存读回(款())[0], 汇率: 空 === undefined ? "" : 空 })).toBe(另存读回(款())[0][校验头]);
+    expect(行校验of("回款", { ...另存读回(款())[0], 汇率: 0 })).not.toBe(另存读回(款())[0][校验头]);
+    const 零 = 另存读回(款({ 回款金额: 0 }))[0];
+    expect(行校验of("回款", { ...零, 回款金额: "" })).not.toBe(零[校验头]);
+  });
+
+  it("真改了认得出：一分钱、一个字、开头的 0、文字列的全角半角、数字格写成字", () => {
+    for (const 后 of ["300.31", "300.29", "300.301", "-300.3", "3003"]) expect(一致(款(), 换("<v>300.3</v>", `<v>${后}</v>`)), 后).toBe(false);
+    expect(一致(款({ 回款金额: 999999999999.99 }), 换("<v>999999999999.99</v>", "<v>999999999999.98</v>"))).toBe(false);
+    for (const [前, 后] of [["编造客户", "编造客尸"], ["编造(甲)", "编造（甲）"], ["0012", "12"], ["编造\n客户", "编造客户"], ["a b", "ab"]]) expect(一致(款({ 客户: 前 }), 换(文本格(前), 文本格(后))), 后).toBe(false);
+    for (const 字 of ["三百", "300.3元", "0x12", "3,003", "30,0.3"]) { const x = { ...另存读回(款())[0], 回款金额: 字 }; expect(行校验of("回款", x), 字).not.toBe(x[校验头]); }
+  });
+
+  it("导出的四页整本读回来，每一行都对得上", async () => {
+    await 拨(...开关们);
+    await prisma.project.update({ where: { id: 甲 }, data: { name: "编造\u0007订单\r\n甲 " } });
+    const 表 = 读xlsx各表(写xlsx(好(await 导(管)).表们));
+    (["主表", "回款", "发票", "合同"] as const).forEach((k, i) => {
+      const [头, ...行] = 表[i].rows;
+      expect(行.length, k).toBeGreaterThan(0);
+      for (const r of 行) { const x = Object.fromEntries(头.map((h, j) => [h, r[j] ?? ""])); expect(行校验of(k, x), k).toBe(x[校验头]); }
+    });
+  });
+});
+
 describe("核对表导出 · 数", () => {
+  it("合同金额空、但居间费或手改的可开票金额有数：合同币种照写项目币种；三样都空仍空着", async () => {
+    const 丙 = await 造单("编造订单丙", { currency: "USD", brokerFee: 20 });
+    const 丁 = await 造单("编造订单丁", { currency: "USD", invoiceAmountOverride: 30 });
+    const 戊 = await 造单("编造订单戊", { currency: "USD" });
+    const 主 = 行们(页(await 导(管), "主表"));
+    const 取 = (id: string) => { const x = 主.find((y) => y[编号头] === id)!; return [x.合同金额, x.居间费, x.可开票金额, x.合同币种]; };
+    expect(取(丙)).toEqual([null, 20, null, "USD"]);
+    expect(取(丁)).toEqual([null, null, 30, "USD"]);
+    expect(取(戊)).toEqual([null, null, null, null]);
+  });
+
+  it("合同、发票全部作废：合计写 0，说明页写明这个 0 是作废光了；开关关着不写这句", async () => {
+    const 说 = (r: 核对表结果) => 页(r, "说明").行.filter((x) => x[0] === "全部作废").map((x) => x[1]).join();
+    expect(说(await 导(管))).toBe("");
+    await 拨(...开关们);
+    await prisma.entProjectContract.updateMany({ data: { status: "作废" } });
+    await prisma.entProjectInvoice.updateMany({ data: { voidedAt: 北京(21) } });
+    const r = await 导(管);
+    expect(行们(页(r, "主表")).find((x) => x[编号头] === 甲)).toMatchObject({ 合同金额: 0, 已开票金额: 0 });
+    expect(说(r)).toMatch(/合同.*合同金额写 0.*发票.*已开票金额写 0/);
+  });
+
   it("新开关都关：主表取项目上那一格；空和 0 分开；美元回款不加进人民币；回款明细照导，发票、合同两页只有表头并写明原因", async () => {
     const r = await 导(财务);
     const 主 = 行们(页(r, "主表"));
