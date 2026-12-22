@@ -25,7 +25,7 @@ import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal } from "./proposals";
 import { 认签约日期 } from "@/lib/project/sign-date";
 import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals";
-import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们 } from "../project/blocker-rules";
+import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
 import { 客户显名, 显名列 } from "@/lib/enterprise/customer-title";
@@ -587,7 +587,7 @@ async function 沟通卡(a: Record<string, unknown>, ctx: ToolContext, 要卡点
   // 不在字典里的原因：卡上标「新增·待审核」，返回里也告诉模型，让它照实说
   const 新的 = 要卡点 ? 清原因们(Array.isArray(a.阻碍原因) ? a.阻碍原因 : typeof a.阻碍原因 === "string" ? [a.阻碍原因] : []).filter((x) => !原因可选们.includes(x)) : [];
   const 原因话 = !要卡点 ? "" : `设置里启用的阻碍原因：${原因可选们.slice(0, 原因名列多少).join(" / ") || "（没有）"}。`
-    + (新的.length ? `「${新的.join("」「")}」不在里面，确认后会作为新原因等总管理员审核，回答里说一句。` : "");
+    + 新原因说明(新的);
   return 出卡(ctx, "project_followup", 指.客户, {
     ...指.args,
     type: a.type, content: str(a.content, 2000), 下一步: a.下一步, 下一步时间: a.下一步时间,
