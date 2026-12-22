@@ -107,9 +107,9 @@ export function 套合同合计<T extends 带钱行>(p: T, 后: { contractAmount
  * 做合计的入口（看板、数据页、渠道统计、复盘、AI）用它：每个币种各进各的合计，不只取主币种。关着：原数组原样返回（同一引用），不查库。
  */
 export type 带别币<T> = T & { 别币?: { 币种: string; 数: number }[] };
-export async function 换合同合计<T extends 带钱行>(rows: T[]): Promise<带别币<T>[]> {
+export async function 换合同合计<T extends 带钱行>(rows: T[], 库: { entProjectContract: typeof prisma.entProjectContract } = prisma): Promise<带别币<T>[]> {
   if (!多合同开着() || !rows.length) return rows;
-  const m = await 合同金额们of(rows);
+  const m = await 合同金额们of(rows, 库);
   return rows.map((r) => {
     const c = m.get(r.id);
     if (!c || c.来源 === "项目") return r;
