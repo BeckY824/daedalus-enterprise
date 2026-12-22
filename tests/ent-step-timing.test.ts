@@ -77,6 +77,15 @@ describe("改节点事务内各步", () => {
     const 整串 = JSON.stringify(行们);
     for (const 业务 of ["编造订单丙", "编造客户丙", "13800000003", "乙"]) expect(整串, `不该带业务内容 ${业务}`).not.toContain(业务);
   });
+  it("提成待判定的项目交付结清：提交后发提醒慢，记「发待判定提醒」；没标待判定的不记", async () => {
+    for (const 待判定 of [true, false]) {
+      const p = await 建();
+      if (待判定) await prisma.project.update({ where: { id: p.id }, data: { commissionOfflinePendingAt: new Date(0) } });
+      行们.length = 0; 注入(600);
+      expect(await 点交付(p.id), `待判定 ${待判定}`).toMatchObject({ ok: true, 变了: true });
+      expect(行们.some((r) => r.步名 === "发待判定提醒"), `待判定 ${待判定}，实际 ${行们.map((r) => r.步名)}`).toBe(待判定);
+    }
+  });
   it("每步都快（钟不走）：一行都不记；结果照常", async () => {
     const p = await 建(); 注入(0);
     expect(await 点交付(p.id)).toMatchObject({ ok: true, 变了: true });
@@ -202,7 +211,7 @@ describe("被拦、撤销再推：计时不改结果", () => {
       const p = await 建(首款); 注入(600);
       const r = await 改节点(乙, p.id, 备货);
       expect(r).toMatchObject({ ok: false }); expect((r as { error: string }).error).toContain("首款回款财务确认");
-      有步("财务拦下"); 有步("整笔");
+      有步("财务拦下"); 有步("整笔"); 有步("发财务提醒");
       await 等通知推完();
       expect(await prisma.entNotice.count({ where: { userId: f.id, kind: "财务待办" } })).toBe(1);
       expect(await prisma.entRequiredBlock.count({ where: { projectId: p.id } })).toBe(1);

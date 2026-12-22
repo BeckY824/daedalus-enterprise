@@ -399,13 +399,9 @@ export async function 改节点(
 ): Promise<结果 & { 变了?: boolean; 自动推到?: string[]; 原?: 推前 & { result: string | null } }> {
   const { 步, 整笔 } = 改节点计时(String(projectId ?? "")); // 分段计时（T-0722）：一段 >= 500ms 才记一行，不改顺序、不改结果
   const { 规则, org, 推的组织, 级别, 状态开 } = await 步("事务外读", async () => {
-    const 规则 = await 生效组织规则();
-    const org = await 权限组织();
-    const 推的组织 = await 直属才推(org);
-    // 企业版字段权限（规则没开 = 全能改，不读库）：「阶段 / 节点」只能看的角色改不了节点和结局
-    const 级别 = await 字段权限of(me.id);
-    // 企业版客户状态跟着项目算（cust-status-auto-db.ts）：开关事务外读
-    return { 规则, org, 推的组织, 级别, 状态开: await 客户状态自动() };
+    const 规则 = await 生效组织规则(), org = await 权限组织();
+    // 级别 = 企业版字段权限（规则没开 = 全能改，不读库）：「阶段 / 节点」只能看的角色改不了节点和结局；状态开 = 客户状态跟着项目算（cust-status-auto-db.ts）
+    return { 规则, org, 推的组织: await 直属才推(org), 级别: await 字段权限of(me.id), 状态开: await 客户状态自动() };
   });
   const 代 = !!选项?.系统代推;
   const 市场终 = !!选项?.市场判定终止;
@@ -569,9 +565,9 @@ export async function 改节点(
     return { ok: true as const, 变了: true, ...(撤了 ? { 撤了培育计划: 撤了 } : {}), ...(选项?.回原 ? { 原: { phase: 现.phase, node: 现.node, result: 现.result || null, 下一步文字: p.nextStepText ?? null, 下一步时间: p.nextStepAt ? p.nextStepAt.toISOString() : null } } : {}) };
   })));
   const 发财务提醒 = 财务提醒 as (() => Promise<number>) | null;
-  if (!结.ok && 发财务提醒) await 发财务提醒();
+  if (!结.ok && 发财务提醒) await 步("发财务提醒", 发财务提醒);
   const 要提醒 = 待判定提醒 as { id: string; name: string; ownerId: string; pendingAt: Date } | null;
-  if (结.ok && 结.变了 && 要提醒) await 待判定结清提醒(要提醒);
+  if (结.ok && 结.变了 && 要提醒) await 步("发待判定提醒", () => 待判定结清提醒(要提醒));
   if (结.ok && 结.变了 && 刚进订单) void 进订单补取(projectId); return 结; // 补取不等结果，不拖慢推进
 }
 
