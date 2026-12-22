@@ -6,7 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
 import { 号码脱敏器按客户, 公海脱敏, 公海文字打码, 公海名打码 } from "@/lib/enterprise/phone-mask";
-import { 客户筛选条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
+import { 客户筛选条件, 认得的条件, 客户行字段, 成列表行, type 客户条件, type 客户行 } from "./query";
 import { 负责人候选 } from "@/lib/owners";
 import type { 跟进导出行 } from "./export-table";
 import { 客户附件个数 } from "@/lib/attachments";
@@ -58,13 +58,29 @@ async function 记导出(条件: 客户条件, 客户数: number, 跟进数: num
   await recordAudit({ user: me, action: "export", entity: "Customer", summary: `导出客户表 ${客户数} 位、沟通记录 ${跟进数} 条`, detail: { 筛选, 客户数, 跟进数 }, targets: { ids: 导出的客户ids } });
 }
 
+/**
+  导出每一处取客户都走这里：有认不出的筛选条件（同跨页全选，见 query.ts 认得的条件）回 null，整个拒绝，也不记导出（T-0171）。
+  例：筛着「电话 有」、管理员随后藏掉电话，这时再点导出，丢掉它照导会比页面上多出客户来
+*/
+async function 导出筛选(条件: 客户条件): Promise<Prisma.CustomerWhereInput | null> {
+  const 干净 = await 认得的条件(条件, (await requireUser()).id);
+  return 干净 && 客户筛选条件(干净);
+}
+const 条件认不出 = "有筛选条件没认出来，没有导出。请刷新页面，核对筛选后再导出";
+async function 要导出筛选(条件: 客户条件): Promise<Prisma.CustomerWhereInput> {
+  const where = await 导出筛选(条件);
+  if (!where) throw new Error(条件认不出);
+  return where;
+}
+
 export async function 导出客户(条件: 客户条件): Promise<
   { ok: true; rows: 客户行[]; 跟进: 跟进导出行[]; 截断了: boolean; 跟进截断了: boolean } | { ok: false; error: string }
 > {
   if (!(await 能导入导出(await requireUser()))) return { ok: false, error: 不能导入导出 };
   const 拒 = await 视图外部拒();
   if (拒) return 拒;
-  const where = await 客户筛选条件(条件);
+  const where = await 导出筛选(条件);
+  if (!where) return { ok: false, error: 条件认不出 };
   const 全部 = await prisma.customer.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 导出上限 + 1, select: { ...客户行不带联系人, createdAt: true } });
   const 按 = await 号码脱敏器按客户(全部.map((c) => c.id)); // 只因市场下级建过项目才看得到的客户号码一律藏（T-0527）
   const rows = await 补主联系人(全部.slice(0, 导出上限));
@@ -208,11 +224,13 @@ async function 分段指纹(values: readonly unknown[]): Promise<string> {
 }
 
 /** 完整导出按固定顺序分批读取，每批请求独立检查当前权限。 */
-export async function 开始完整导出(条件: 客户条件) {
+export async function 开始完整导出(条件: 客户条件): Promise<{ 截止: string; 客户数: number; 跟进数: number; 渠道两层: boolean; 隐藏负责人: boolean; 负责人指纹: string; /** 不能导的原因，有它就别往下取 */ 拒绝?: string }> {
   await 要能导出();
   return 排队导出(async () => {
     const 截止 = new Date();
-    const where = await 客户筛选条件(条件);
+    const where = await 导出筛选(条件);
+    // 用返回值说：正式环境里动作抛的错原文到不了浏览器，看不到「请刷新」。起点是空的，不看这句硬往下取也过不了后面两步
+    if (!where) return { 截止: "", 客户数: 0, 跟进数: 0, 渠道两层: 企业版(), 隐藏负责人: false, 负责人指纹: "", 拒绝: 条件认不出 };
     const [客户数, 跟进数] = await Promise.all([
       prisma.customer.count({ where }),
       prisma.followUp.count({ where: { customer: where, ...截止前有(截止) } }),
@@ -231,7 +249,7 @@ export async function 读取完整导出批次(条件: 客户条件, 截止文�
 
 /** 读一批（不排队、不查权限：调用方已排上队、查过权限） */
 async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | "跟进", 游标?: string) {
-  const where = await 客户筛选条件(条件);
+  const where = await 要导出筛选(条件);
   if (类别 === "客户") {
     const all = await prisma.customer.findMany({ where: { AND: [where, ...(游标 ? [{ id: { gt: 游标 } }] : [])] }, orderBy: { id: "asc" }, take: 客户每批 + 1, select: 客户行不带联系人 });
     const rows = await 补主联系人(all.slice(0, 客户每批));
@@ -269,7 +287,7 @@ export async function 校验完整导出(条件: 客户条件, 起点: Awaited<R
 }
 
 async function 整表复核(条件: 客户条件, 起点: Awaited<ReturnType<typeof 开始完整导出>>, 指纹: { 类别: "客户" | "跟进"; 指纹: string }[], 截止: Date) {
-  const where = await 客户筛选条件(条件);
+  const where = await 要导出筛选(条件);
   const [客户数, 跟进数, 改过客户, 改过跟进] = await Promise.all([
     prisma.customer.count({ where }),
     prisma.followUp.count({ where: { customer: where, ...截止前有(截止) } }),

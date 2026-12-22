@@ -25,6 +25,7 @@ import { 三态筛选条件, 三态界面开着 } from "@/lib/enterprise/tri-sta
 import { 是三态筛选值 } from "@/lib/enterprise/tri-state-label";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 是客户范围 } from "@/lib/enterprise/customer-scope";
+import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
 import { 看得到的范围SQL } from "@/lib/scope-sql";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 组员客户编号 } from "@/lib/enterprise/visibility";
@@ -246,9 +247,25 @@ const 额外条目of = async (xf: string, userId?: string) =>
     分配方式名们: xf.includes("assignway") ? await 分配方式字典全部名() : undefined,
   });
 
-/** xf 里只留这个人认得的项。页面拿它回显；按筛选全选时交来的和它对不上 = 有认不出的条件，拒绝（actions.ts 取全部客户ids） */
+/** xf 里只留这个人认得的项。页面拿它回显；按筛选全选、导出时交来的和它对不上 = 有认不出的条件，拒绝（见 认得的条件） */
 export async function 认得的xf(xf: unknown, userId?: string): Promise<string> {
   return typeof xf === "string" && xf ? 写额外筛选(解析额外筛选(xf, await 额外条目of(xf, userId))) : "";
+}
+
+/**
+ * 前端传回来的整份条件（跨页全选 actions.ts、导出 export-action.ts 共用）：只收登记过的键和字符串 / 数字 / 布尔。
+ * 有认不出的（没登记的键、对象数组、xf 里看不懂或看不到的项）回 null，调用方整个拒绝：
+ * 丢掉它照做，会比页面上多选、多导出人来（T-0171）
+ */
+export async function 认得的条件(条件: unknown, userId: string): Promise<客户条件 | null> {
+  const 干净: Record<string, string> = {};
+  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
+    if (v === undefined || v === null || v === "") continue;
+    if (!Object.hasOwn(登记的条件, k) || !["string", "number", "boolean"].includes(typeof v)) return null;
+    干净[k] = String(v);
+  }
+  if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, userId))) return null;
+  return 干净 as 客户条件;
 }
 
 export async function 客户筛选条件(

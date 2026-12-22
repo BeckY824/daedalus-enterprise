@@ -18,7 +18,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 字段权限key } from "@/lib/enterprise/field-perm";
 import { 客户筛选条件, 认得的xf } from "@/app/(app)/customers/query";
-import { 导出客户 } from "@/app/(app)/customers/export-action";
+import { 导出客户, 开始完整导出, 读取完整导出批次, 校验完整导出 } from "@/app/(app)/customers/export-action";
 import { 取全部客户ids } from "@/app/(app)/customers/actions";
 import { 客户页看板条件 } from "@/app/(app)/customers/board-query";
 import { 客户列表取页, 找相邻, 查询串of } from "@/app/(app)/customers/[id]/adjacent";
@@ -131,11 +131,10 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
     const 文 = JSON.stringify(r.data);
     expect(种们.filter((x) => 文.includes(x.名)).map((x) => x.名).sort()).toEqual(要);
   });
-  it("销售管理（另一个角色）走同一份条件", async () => {
-    expect(await 列表名(销售管理, { xf })).toEqual(await 列表名(销售管理, { xf }));
-    const r = await 作为(销售管理, () => 导出客户({ xf }));
-    const 列 = await 列表名(销售管理, { xf });
-    if (r.ok) expect(r.rows.map((x) => x.name).sort()).toEqual(列);
+  it("销售管理（另一个角色）走同一份条件：列表 = 造数时定的名单，比不筛的少；他不能导出，直接调也拒", async () => {
+    expect(await 列表名(销售管理, {})).toEqual(期望(() => true));
+    expect(await 列表名(销售管理, { xf })).toEqual(要);
+    expect((await 作为(销售管理, () => 导出客户({ xf }))).ok).toBe(false);
   });
   it("列表还原：详情页回到列表的地址就是带 xf 的完整地址（写出来再读回来不变）", () => {
     const 条 = 客户额外条目们({ 企业版: true, 看得到电话: true });
@@ -148,12 +147,12 @@ describe("同一份条件：导出、跨页全选、上一条下一条、看板"
 });
 
 describe("看不到的字段：手写网址当没写（每个有权限闸的字段一条）", () => {
-  it("电话（字段权限「藏」）：联系电话有 / 无，列表、导出和没写一样；跨页全选拒绝，不照没写去选", async () => {
+  it("电话（字段权限「藏」）：联系电话有 / 无，列表和没写一样；导出、跨页全选拒绝，不照没写去导、去选", async () => {
     const 全 = await 列表名(藏号的, {});
     for (const v of ["hasphone:1", "hasphone:0"]) {
       expect(await 列表名(藏号的, { xf: v })).toEqual(全);
       const e = await 作为(藏号的, () => 导出客户({ xf: v }));
-      if (e.ok) expect(e.rows.map((x) => x.name).sort()).toEqual(全);
+      expect(e.ok).toBe(false);
       const a = await 作为(藏号的, () => 取全部客户ids({ xf: v }));
       expect(a.ok).toBe(false);
     }
@@ -161,6 +160,51 @@ describe("看不到的字段：手写网址当没写（每个有权限闸的字�
   it("电话看得到的角色：联系电话有 / 无照常筛", async () => {
     expect(await 列表名(总, { xf: "hasphone:1" })).toEqual(期望((x) => !!x.电话));
     expect(await 列表名(总, { xf: "hasphone:0" })).toEqual(期望((x) => !x.电话));
+  });
+});
+
+describe("导出：认不出的条件一律拒绝、提示刷新，不记导出成功", () => {
+  const 导出记录数 = () => prisma.auditLog.count({ where: { action: "export" } });
+  const 藏电话 = async () => {
+    await setSetting(字段权限key, { 电话: { coach: "藏", director: "藏" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+  };
+  const 四处都拒 = async (条件: object) => {
+    const c = 条件 as never;
+    // 起点、指纹按「没写条件」的整份名单备好：旧写法丢掉条件后正好对得上，会照样放行
+    const 起 = await 作为(总, () => 开始完整导出({}));
+    const 指纹: { 类别: "客户" | "跟进"; 指纹: string }[] = [];
+    for (const 类别 of ["客户", "跟进"] as const) 指纹.push({ 类别, 指纹: (await 作为(总, () => 读取完整导出批次({}, 起.截止, 类别))).指纹 });
+    const 前 = await 导出记录数();
+    const r = await 作为(总, () => 导出客户(c));
+    expect.soft(r.ok).toBe(false);
+    if (!r.ok) expect.soft(r.error).toContain("刷新页面");
+    const 始 = await 作为(总, () => 开始完整导出(c));
+    expect.soft(始).toMatchObject({ 拒绝: expect.stringContaining("刷新页面"), 客户数: 0 });
+    for (const 类别 of ["客户", "跟进"] as const) await expect.soft(作为(总, () => 读取完整导出批次(c, 起.截止, 类别))).rejects.toThrow("刷新页面");
+    await expect.soft(作为(总, () => 校验完整导出(c, 起, 指纹))).rejects.toThrow("刷新页面");
+    expect.soft(await 导出记录数()).toBe(前);
+  };
+  it("筛「电话 有」后管理员藏掉电话，再点导出：四处都拒", async () => {
+    const 有 = await 作为(总, () => 导出客户({ xf: "hasphone:1" }));
+    expect(有.ok && 有.rows.length).toBe(期望((x) => !!x.电话).length);
+    await 藏电话();
+    expect(await 作为(总, () => 认得的xf("hasphone:1", 总))).toBe("");
+    await 四处都拒({ xf: "hasphone:1" });
+  });
+  it.each([["没有的项", { xf: "nokey:1" }], ["认得的叠没有的", { xf: `${邮箱xf};nokey:1` }], ["xf 是对象", { xf: { a: 1 } }], ["没登记的键", { 没有的键: "1" }]])("%s：四处都拒", async (_名, 条件) => {
+    await 四处都拒(条件);
+  });
+  it("认得的条件照常走完整导出，记一条导出", async () => {
+    const xf = `${邮箱xf};${方式xf}`;
+    const 前 = await 导出记录数();
+    const 起 = await 作为(总, () => 开始完整导出({ xf, keyword: "" }));
+    expect(起.客户数).toBe(期望((x) => !!x.邮箱 && x.方式 === "指定分配").length);
+    const 指纹: { 类别: "客户" | "跟进"; 指纹: string }[] = [];
+    for (const 类别 of ["客户", "跟进"] as const) 指纹.push({ 类别, 指纹: (await 作为(总, () => 读取完整导出批次({ xf, keyword: "" }, 起.截止, 类别))).指纹 });
+    expect(await 作为(总, () => 校验完整导出({ xf, keyword: "" }, 起, 指纹))).toEqual({ ok: true });
+    expect(await 导出记录数()).toBe(前 + 1);
   });
 });
 

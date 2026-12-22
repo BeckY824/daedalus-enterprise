@@ -2,8 +2,7 @@
 
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
-import { 客户筛选条件, 认得的xf, type 客户条件 } from "./query";
-import { 仅项目筛选口径 as 登记的条件 } from "@/lib/enterprise/project-only-customers";
+import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
@@ -2693,17 +2692,10 @@ const 全选上限 = 2000;
 const 全选每段 = 500;
 export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number; 无权: number } | { ok: false; error: string }> {
   const me = await requireUser();
-  // 条件是前端传回来的：只收登记过的键和字符串 / 数字 / 布尔。认不出的条件（没登记的键、对象数组、xf 里看不懂或看不到的项）
-  // 整个拒绝：丢掉它照选，会比页面上多选出人来，接着就是批量改（T-0171）
-  const 认不出 = { ok: false as const, error: "有筛选条件没认出来，没有选。请刷新页面，核对筛选后再选" };
-  const 干净: Record<string, string> = {};
-  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
-    if (v === undefined || v === null || v === "") continue;
-    if (!Object.hasOwn(登记的条件, k) || !["string", "number", "boolean"].includes(typeof v)) return 认不出;
-    干净[k] = String(v);
-  }
-  if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, me.id))) return 认不出;
-  const where = await 客户筛选条件(干净 as 客户条件);
+  // 有认不出的条件整个拒绝，不丢掉它照选（见 认得的条件）
+  const 干净 = await 认得的条件(条件, me.id);
+  if (!干净) return { ok: false, error: "有筛选条件没认出来，没有选。请刷新页面，核对筛选后再选" };
+  const where = await 客户筛选条件(干净);
   const 全 = { AND: [where, { deletedAt: null }] };
   const 总 = await prisma.customer.count({ where: 全 });
   if (总 > 全选上限) return { ok: false, error: `按当前筛选有 ${总} 位，超过一次最多选 ${全选上限} 位，请先缩小筛选范围` };
