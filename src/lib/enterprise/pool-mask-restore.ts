@@ -67,12 +67,14 @@ export function 验证公海打码(v: 线索验证 | null, 在公海: boolean): 
   return { ...v, 无效原因: 公海文字打码(v.无效原因, true), 痕: v.痕.map((l) => ({ ...l, reason: 公海文字打码(l.reason, true), note: 公海文字打码(l.note, true) })) };
 }
 
-/** 卡点（项目详情、复盘卡点看板同一个出口 blocker.ts 成视图）：标题、描述、求助、处理和流转说明里的号码打公海码（同客户页历史变更） */
+/** 卡点（项目详情、复盘卡点看板同一个出口 blocker.ts 成视图）：标题、阻碍原因、描述、求助、处理和流转说明里的号码打公海码（同客户页历史变更） */
 export function 卡点公海打码(k: 卡点视图, 在公海: boolean): 卡点视图 {
   if (!在公海) return k;
   const 打 = <T extends string | null>(s: T): T => 公海文字打码(s, true);
+  // 阻碍原因可以自己打字，超长会截断：截剩半截的号码认不出是号码，7 位以上的连号也收起（标题是「类型 · 原因」拼的，同样收）
+  const 打原因 = (s: string) => 打(s).replace(/\d{7,}/g, (n) => `${n.slice(0, 3)}****`);
   return {
-    ...k, title: 打(k.title), description: 打(k.description), resourceRequest: 打(k.resourceRequest), solution: 打(k.solution), result: 打(k.result),
+    ...k, title: 打原因(k.title), 原因们: k.原因们.map((r) => ({ ...r, name: 打原因(r.name) })), 原阻碍主体: 打(k.原阻碍主体), description: 打(k.description), resourceRequest: 打(k.resourceRequest), solution: 打(k.solution), result: 打(k.result),
     认领: k.认领.map((c) => ({ ...c, note: 打(c.note) })), 流转: k.流转.map((l) => ({ ...l, note: 打(l.note) })),
   };
 }

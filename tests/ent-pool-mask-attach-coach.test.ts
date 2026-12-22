@@ -146,6 +146,21 @@ describe.each([["客户在公海", true, false, 码文], ["都不在公海", fal
     const 卡 = Object.values(d.栏).flat();
     expect(卡.map((k) => [k.title, k.description, k.resourceRequest, k.流转[0].note])).toEqual([[要, 要, 要, 要]]);
   });
+  it("卡点的阻碍原因：整号、截剩半截的号在公海都收起，标题跟着收", async () => {
+    const { p } = await 造(客户在, 项目在);
+    const b = await prisma.entBlocker.update({ where: { code: `BLK_${p.id}` }, data: { title: "" } });
+    for (const [i, name] of [`整号 ${号}`, `半截 ${号.slice(0, 10)}`].entries()) {
+      const r = await prisma.entBlockerReason.upsert({ where: { name }, update: {}, create: { name, sort: i } });
+      await prisma.entBlockerReasonLink.create({ data: { blockerId: b.id, reasonId: r.id } });
+    }
+    const d = await 用(管理员, () => 卡点看板(我(管理员)));
+    const 卡 = Object.values(d.栏).flat().find((k) => k.id === b.id)!;
+    const 名们 = 卡.原因们.map((r) => r.name).sort();
+    const 收 = 要 === 码文;
+    expect(名们).toContain(收 ? `整号 ${码}` : `整号 ${号}`);
+    expect(名们.filter((n) => /\d{7,}/.test(n))).toHaveLength(收 ? 0 : 2);
+    expect(/\d{7,}/.test(卡.title)).toBe(!收);
+  });
 });
 
 describe("附件名的扩展名不跟着号码打掉", () => {
