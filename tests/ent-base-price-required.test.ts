@@ -1,0 +1,161 @@
+/**
+ * T-0610 推进必填里的「底价」（Even E-1435「底价需要在方案环节就有」、E-1436 完成「方案敲定」时列进必填、由项目负责人填；E-1513 第 2 条本人填）：
+ *   - 方案敲定配了「底价」：没填推不过去（项目页、看板、首页 AI 都走 改节点）；填 0 算填了，和没填分开
+ *   - 按结算金额提成的人、已线下结清的项目不要底价；已经过了方案敲定的不回头拦
+ *   - 没有底价填写权的人推：话里写明找谁填，任何一处不带底价的数
+ *   - 填上底价后按必填自动推一格；没配「底价」的一切照旧
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({ user: { id: "", name: "乙", email: "yi", role: "SALES", title: "", avatar: null } }));
+vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user, getCurrentUser: async () => mocks.user }));
+vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
+
+import { prisma } from "@/lib/prisma";
+import { resetDb } from "./reset";
+import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 默认组织规则 } from "@/lib/project/org-rules";
+import { 改节点 } from "@/lib/project/db";
+import { 看板推进预检 } from "@/app/(app)/projects/actions";
+import { 存项目底价 } from "@/app/(app)/projects/commission-actions";
+import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
+import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
+import { 规则 as 开关规则 } from "@/lib/enterprise/rules";
+
+type 人 = { id: string; name: string; role: string };
+let 乙: 人, 上级: 人;
+let 客户: string;
+const 方案 = { phase: "商机", node: "方案敲定" }, 成交 = { phase: "商机", node: "成交推进" };
+const 规则 = (必填: Record<string, string[]> = { 方案敲定: ["底价"] }, 阶段: object = {}) =>
+  setSetting("orgRules", { ...默认组织规则, 节点推进: { 开: true, 必填 }, 阶段: { ...默认组织规则.阶段, ...阶段 } });
+const 项目 = (补: Record<string, unknown> = {}) =>
+  prisma.project.create({ data: { name: "一号项目", customerId: 客户, ownerId: 乙.id, creatorId: 乙.id, ...方案, currency: "CNY", ...补 } });
+const 在哪 = async (id: string) => (await prisma.project.findUniqueOrThrow({ where: { id } })).node;
+const 填底价 = (projectId: string, basePrice: number | null) =>
+  prisma.entCommission.upsert({ where: { projectId }, create: { projectId, basePrice, basePriceCurrency: "CNY" }, update: { basePrice } });
+const 口径 = (v: object) => setSetting("entCommissionRatesByUser", v);
+const 以 = (u: 人) => { mocks.user = { ...mocks.user, id: u.id, name: u.name, role: u.role }; 忘掉企业版范围(); };
+
+beforeEach(async () => {
+  await resetDb();
+  invalidateSettingsCache();
+  清能力缓存();
+  vi.stubEnv("CRM_ENTERPRISE", "1");
+  await setSetting("business", { projectMode: true });
+  const 建 = async (email: string, name: string): Promise<人> => { const u = await prisma.user.create({ data: { email, name, title: "", role: "SALES", password: "x" } }); return { id: u.id, name: u.name, role: "SALES" }; };
+  上级 = await 建("shang", "上级");
+  乙 = await 建("yi", "乙");
+  await prisma.entMember.create({ data: { userId: 上级.id, bizRole: "sales_mgr" } });
+  await prisma.entMember.create({ data: { userId: 乙.id, bizRole: "sales", managerId: 上级.id } });
+  客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "13800000001", salesOwnerId: 乙.id } })).id;
+  以(乙);
+  await 规则();
+});
+afterEach(() => { vi.unstubAllEnvs(); });
+
+describe("方案敲定配了底价", () => {
+  it("没填：负责人推不过去，话里说在哪填；看板预检列「底价」；记一行被拦", async () => {
+    const p = await 项目();
+    const r = await 改节点(乙, p.id, 成交, undefined, { 入口: "完成节点" });
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("「方案敲定」还差必填：底价") });
+    expect((r as { error: string }).error).toContain("项目底价");
+    expect(await 在哪(p.id)).toBe("方案敲定");
+    expect(await 看板推进预检(p.id, 成交)).toEqual({ ok: true, 还差: ["底价"] });
+    expect(JSON.parse((await prisma.entRequiredBlock.findFirstOrThrow()).missing)).toEqual(["底价"]);
+  });
+  it("0 算填了、清空算没填：0 能推，null 拦", async () => {
+    const a = await 项目(), b = await 项目({ name: "二号" });
+    await 填底价(a.id, 0);
+    await 填底价(b.id, null);
+    expect(await 改节点(乙, a.id, 成交)).toMatchObject({ ok: true });
+    expect(await 改节点(乙, b.id, 成交)).toMatchObject({ ok: false });
+  });
+  it("进方案敲定不拦；从痛点挖掘跳到成交推进拦；丢单后改回到成交推进也拦", async () => {
+    const p = await 项目({ node: "痛点挖掘" });
+    expect(await 改节点(乙, p.id, 成交)).toMatchObject({ ok: false, error: expect.stringContaining("不能往前跳") });
+    expect(await 改节点(乙, p.id, 方案)).toMatchObject({ ok: true });
+    const q = await 项目({ name: "丢了的", result: "丢单", closedAt: new Date(0) });
+    expect(await 改节点(乙, q.id, 成交)).toMatchObject({ ok: false, error: expect.stringContaining("底价") });
+  });
+  it("已经过了方案敲定、没底价的老项目不回头拦", async () => {
+    const p = await 项目(成交);
+    expect(await 改节点(乙, p.id, { phase: "商机", node: "合同审批" })).toMatchObject({ ok: true });
+  });
+  it("线下结清的不要底价", async () => {
+    const p = await 项目({ commissionOfflineSettledAt: new Date(0) });
+    expect(await 改节点(乙, p.id, 成交)).toMatchObject({ ok: true });
+  });
+});
+
+describe("结算口径三个开关", () => {
+  const 开关 = async (财: boolean, 选: boolean, 隐: boolean) => {
+    await 写能力开关("finance-mgmt", 财 ? true : undefined);
+    await 写能力开关("settle-pick", 选 ? true : undefined);
+    await 写能力开关("settle-base-off", 隐 ? true : undefined);
+  };
+  it.each([
+    // 财务管理, 每人选, 隐底价, 他存的口径, 能推
+    [false, false, false, "结算金额", false],
+    [true, false, false, "结算金额", false],
+    [true, true, false, undefined, false],
+    [true, true, false, "结算金额", true],
+    [true, true, true, "结算金额", true],
+  ] as const)("财务管理 %s、每人选 %s、隐底价 %s、存的口径 %s → 没底价能不能推：%s", async (财, 选, 隐, 存, 能) => {
+    await 开关(财, 选, 隐);
+    if (存) await 口径({ [乙.id]: { 口径: 存, 结算金额比例: 5 } });
+    const p = await 项目();
+    expect((await 改节点(乙, p.id, 成交)).ok, `期望 ${能}`).toBe(能);
+  });
+});
+
+describe("没有底价填写权的人", () => {
+  it("仅上级推：上级推被拦，话里写明由负责人乙填；上级存底价被拒", async () => {
+    await 规则(undefined, { 推进权限: "仅上级推" });
+    await setSetting(开关规则.按组织看客户.key, true);
+    const p = await 项目();
+    以(上级);
+    const r = await 改节点(上级, p.id, 成交);
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("底价由项目负责人「乙」填") });
+    expect(await 存项目底价(p.id, 88)).toMatchObject({ ok: false });
+    // 详情页带给补填框的：填不了 + 找谁；一个数都没有
+    const d = await 以谁的身份(上级.id, () => 读项目详情(mocks.user as never, p.id));
+    if (d.种 !== "有") throw new Error("上级应该看得到");
+    expect(d.props.p.必填).toMatchObject({ 还差: ["底价"], 底价: { 能填: false, 话: expect.stringContaining("「乙」") } });
+    expect(Object.keys(d.props.p.必填!.底价!).sort()).toEqual(["能填", "话"]);
+  });
+  it("负责人打开：框里能填；填好以后必填里不再带底价这一格", async () => {
+    const p = await 项目();
+    const 看 = async () => { const d = await 以谁的身份(乙.id, () => 读项目详情(mocks.user as never, p.id)); if (d.种 !== "有") throw new Error("看不到"); return d.props.p.必填!; };
+    expect(await 看()).toMatchObject({ 还差: ["底价"], 底价: { 能填: true } });
+    await 填底价(p.id, 73210);
+    const 后 = await 看();
+    expect(后.还差).toEqual([]);
+    expect(JSON.stringify(后)).not.toContain("73210");
+  });
+});
+
+describe("填上底价后自动推", () => {
+  it("只差底价：填上就推一格，回推到哪，留自动推进的节点变更", async () => {
+    const p = await 项目();
+    expect(await 存项目底价(p.id, 5000)).toMatchObject({ ok: true, 变了: true, 自动推到: ["成交推进"] });
+    expect(await 在哪(p.id)).toBe("成交推进");
+    expect((await prisma.projectNodeLog.findFirstOrThrow({ where: { projectId: p.id } })).reason).toContain("自动推进");
+  });
+  it("清空底价、还差别的：不推", async () => {
+    const p = await 项目();
+    await 填底价(p.id, 5);
+    expect(await 存项目底价(p.id, null)).toMatchObject({ ok: true });
+    expect(await 在哪(p.id)).toBe("方案敲定");
+    await 规则({ 方案敲定: ["底价", "价格感知"] });
+    expect(await 存项目底价(p.id, 6)).not.toHaveProperty("自动推到");
+    expect(await 在哪(p.id)).toBe("方案敲定");
+  });
+  it("没配底价的节点：存底价和原来一样，不推、回话不变", async () => {
+    await 规则({ 方案敲定: ["项目名称"] });
+    const p = await 项目();
+    expect(await 存项目底价(p.id, 5000)).toEqual({ ok: true, 变了: true, 固定了: false });
+    expect(await 在哪(p.id)).toBe("方案敲定");
+  });
+});
