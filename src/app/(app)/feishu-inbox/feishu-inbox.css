@@ -12,6 +12,7 @@
   .fi-table td:nth-child(2)::before { content: "时间　"; color: var(--ink-soft); }
   .fi-table td:last-child { display: flex; flex-wrap: wrap; gap: var(--s2); padding-top: var(--s2); }
   .fi-table td:last-child .ant-btn { min-height: 40px; padding-inline: var(--s4); flex: 1 1 auto; }
+  .fi-table td:last-child > .why-off { flex: 1 1 auto; }
   .fi-table .ant-select { min-height: 40px; }
   .fi-table .ant-select .ant-select-selector { min-height: 40px; align-items: center; }
 }

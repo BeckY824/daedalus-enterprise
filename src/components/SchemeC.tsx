@@ -55,6 +55,7 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
 }) {
   const 灰 = !!why;
   const [开, set开] = useState(false);
+  if (开 && !灰) set开(false); // 能点了就收掉，免得存完又变灰时自己弹一次
   const 壳 = useRef<HTMLSpanElement>(null);
   /** 弹层（Popover / Modal）写在壳里时画在页面别处，事件照组件树冒到壳上：不在壳 DOM 里的一律不算点了壳 */
   const 在壳里 = (t: EventTarget | null) => !!壳.current?.contains(t as Node);
