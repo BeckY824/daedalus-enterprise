@@ -4304,6 +4304,31 @@ describe("T-0755 财务项没齐时的提示", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("T-0770 页面是旧的、财务其实处理完了：打开补填框时预检通过，自动刷新一次页面", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: ["测试财务甲"] } });
+      await 设(page, "__预检回", { ok: true, 还差: [] });
+      await page.evaluate(() => { const w = window as unknown as Record<string, unknown>; w.__刷新数 = 0; w.__刷新 = () => { (w.__刷新数 as number)++; }; });
+      await 完成钮(page).click();
+      await page.getByRole("dialog").filter({ hasText: "完成节点 · " }).waitFor();
+      await expect.poll(() => page.evaluate(() => (window as unknown as { __刷新数: number }).__刷新数)).toBe(1);
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("T-0770 必填和财务项都缺：黄条两样都说，不等存完才知道推不了", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 必填: { 配了: ["金额"], 还差: ["金额"] }, 财务等待: { 步: "交付结清", 缺: ["已开票"], 等谁: ["测试财务甲"] } });
+      await 完成钮(page).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+      await 窗.getByText("还差这些必填，补齐了才能完成这个节点；另外点交付结清还差财务项：已开票；在等财务名单里的测试财务甲", { exact: true }).waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it.each(["点今天", "点今天不等收起"])("首款到账进订单补签约日期（%s）：点一次「填好并推进」就带日期推；第二次被拒要写原因", async (填法) => {
     const { page, errors } = await open(true, 1440);
     try {

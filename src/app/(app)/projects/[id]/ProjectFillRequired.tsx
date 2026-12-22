@@ -337,7 +337,7 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       {稿.提示}
       <div><span className="proj-where-label">现在在</span> {现在在}</div>
       {缺.length || p.财务等待 ? (
-        <Alert type="warning" showIcon message={缺.length || !p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 财务等待话(p.财务等待)} />
+        <Alert type="warning" showIcon message={!p.财务等待 ? "还差这些必填，补齐了才能完成这个节点" : 缺.length ? `还差这些必填，补齐了才能完成这个节点；另外${财务等待话(p.财务等待)}` : 财务等待话(p.财务等待)} />
       ) : (
         <Alert type="success" showIcon message={p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"} />
       )}

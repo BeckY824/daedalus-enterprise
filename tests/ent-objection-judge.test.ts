@@ -539,6 +539,11 @@ describe("撤销改负责人带走异议行（审查 M2）", () => {
     const r = await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回", 随转: [换走的.id, 没换的.id] });
     expect(await 项目换客户(prisma, 换走的.id, 别家.id, 老板)).toMatchObject({ ok: true });
     当(组长);
+    // 页面上的撤销会把 带过来 一起传：随转的项目已不在这位客户名下，整批拒、什么都不改；不传才往下走
+    const 异议前 = (await 行们()).map((x) => [x.targetKey, x.status]);
+    expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id, r.ok ? r.带过来 : undefined)).toMatchObject({ ok: false, error: expect.stringContaining("有 1 条已经被改过") });
+    expect((await 行们()).map((x) => [x.targetKey, x.status])).toEqual(异议前);
+    expect((await prisma.customer.findUniqueOrThrow({ where: { id: a.id } })).salesOwnerId).toBe(接手.id);
     expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id)).toMatchObject({ ok: true, updated: 1 });
     const 态 = Object.fromEntries((await 行们()).map((x) => [x.targetKey, x.status]));
     expect(态).toEqual({ customer: "已撤销", [没换的.id]: "已撤销", [换走的.id]: "可提" });
