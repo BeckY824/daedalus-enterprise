@@ -14,10 +14,10 @@ beforeAll(async () => {
   组织包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import OrgTab from '@/app/(app)/settings/OrgTab';
-    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:n==='设豁免次数'&&window.__豁免回?window.__豁免回:{ok:true};
+    window.__act=(n)=>n==='通讯录概况'||n==='飞书表概况'?{ok:false,error:'不测'}:n==='设豁免次数'&&window.__豁免回?window.__豁免回:n==='设免打扰时段'&&window.__免扰回?window.__免扰回:{ok:true};
     window.__render=(x)=>createRoot(document.getElementById('root')).render(<App><OrgTab value={{
       部门:[],成员:[],能改:true,是老板:true,线索不设配额:null,
-      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},豁免:x.豁免,字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
+      起算时刻:x.起算,规则开着:{按组织看客户:false,线索分配:false,字段权限:false,市场复核:true,超时自动转:x.超时开!==false,主动放弃:x.放弃},豁免:x.豁免,免打扰时段:x.时段,字段权限:{},字段权限挡:null,改权限:{},线索分配:null}}/></App>);`);
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
@@ -89,4 +89,32 @@ it("每人每月豁免次数：填超出 1–10、小数、空着（离开或回
     await expect.poll(存过).toEqual([[5, 3], [4, 3]]);
     expect(await 框.inputValue()).toBe("4");
   } finally { await page.close(); }
+});
+
+it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、不能存；改好了带着原值存，服务端的提示照显示；说明里的钟点照现在设的写；390 宽不顶出", async () => {
+  for (const 宽 of [390, 1280]) {
+    const { page } = await 开页(browser, 组织包, { 放弃: false, 时段: { 起: 23, 止: 7 } }, 宽);
+    try {
+      const 块 = page.getByTestId("org-quiet-hours");
+      const 选 = async (名: string, 值: string) => {
+        await 块.getByRole("combobox", { name: 名 }).click();
+        const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 值 });
+        for (let i = 0; i < 40 && !(await 项.count()); i++) await page.keyboard.press("ArrowDown");
+        await 项.click();
+      };
+      const 保存 = 块.getByRole("button", { name: "保存" });
+      expect(await 保存.isDisabled()).toBe(true);
+      expect(await page.getByTestId("org-rules").innerText()).toContain("北京时间 23:00–07:00 不发超时提醒");
+      expect(await page.evaluate(() => document.querySelector(".quiet-hours-row")!.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+      await 选("免打扰开始", "07:00");
+      await 块.getByRole("alert").waitFor();
+      expect(await 块.getByRole("alert").innerText()).toContain("不能相同");
+      expect(await 保存.isDisabled()).toBe(true);
+      await 选("免打扰开始", "21:30");
+      await page.evaluate(() => { (window as unknown as { __免扰回: unknown }).__免扰回 = { ok: true, 提示: "刚才别人已把免打扰改成 22:30–08:00" }; });
+      await 保存.click();
+      await page.getByText("刚才别人已把免打扰改成").first().waitFor();
+      expect((await 调用们(page)).filter(([n]) => n === "设免打扰时段").map(([, a]) => a)).toEqual([[{ 起: 21.5, 止: 7 }, { 起: 23, 止: 7 }]]);
+    } finally { await page.close(); }
+  }
 });

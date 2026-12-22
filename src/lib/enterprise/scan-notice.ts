@@ -18,11 +18,12 @@ import { 系统管理员们 } from "./tri-state-people";
 import { 在一轮里, 列项, type 一轮, type 汇总种 } from "./digest-round";
 import { 分段查 } from "./tri-state-db";
 import { 扫库检测开着 } from "./scan-query";
-import { 早间提醒钟点 } from "./morning-notice-time";
+import { 早间提醒钟点, 过了早间提醒时刻 } from "./morning-notice-time";
+import { 刷新公司自定日 } from "./cn-workday";
 
 export const 扫库阈值 = { 次数: 50, 撞号率: 0.6 } as const;
 export const 扫库扫时刻 = "00:05";
-export const 扫库发时刻 = 早间提醒钟点; // E-1475 / T-0672：08:30（原 08:00），和每日汇总同一个值
+export const 扫库发时刻 = 早间提醒钟点; // 默认值 08:30（E-1475 / T-0672），和每日汇总同一个；实际跟免打扰结束走（过了早间提醒时刻）
 export const 扫库扫水位键 = "entScan4ScanDay";
 export const 扫库发水位键 = "entScan4NoticeDay";
 
@@ -136,7 +137,8 @@ export async function 钟上扫库检测(现在: Date = new Date()): Promise<扫
     明细.扫 = { 日: 昨天, 达标: await 扫一天(昨天) };
     await setSetting(扫库扫水位键, 今天);
   }
-  if (钟点(现在) >= 扫库发时刻 && (await getSetting<string>(扫库发水位键)) !== 今天) {
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
+  if (过了早间提醒时刻(现在) && (await getSetting<string>(扫库发水位键)) !== 今天) {
     // 今天的扫还没跑过（极端：00:05–08:30 间没开机，08:30 后才开）：先补扫昨天再发
     if (!避让 && !明细.扫 && (await getSetting<string>(扫库扫水位键)) !== 今天) {
       明细.扫 = { 日: 昨天, 达标: await 扫一天(昨天) };

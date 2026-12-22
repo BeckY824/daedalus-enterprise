@@ -51,13 +51,13 @@ import { 早间提醒时刻, 过了早间提醒时刻 } from "./morning-notice-t
 export const 三态提醒时刻 = 早间提醒时刻;
 /**
  * 即将回收提醒最晚北京几点前要发出（E-726，客户 12-02：写死第 42 天 08:30 前）：定时任务每分钟看一眼钟，08:30 起第一个 tick 就发，
- * 与这个时刻同一分钟（E-1475 由 08:00 挪到 08:30，不再留余量）；改 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
+ * 与这个时刻同一分钟（E-1475 由 08:00 挪到 08:30，不再留余量）；管理员把免打扰结束改晚，提醒跟着晚（T-0469）；改默认的 三态提醒时刻 不许晚过它（tests/ent-recycle-proxy-1202.test.ts 钉住）
  */
 export const 三态提醒最晚时刻 = { 时: 8, 分: 30 } as const;
 /** Setting 里的水位：上一次发成的那天（上海日） */
 export const 三态提醒水位键 = "entTriNoticeDay";
 
-/** 北京时间过了 08:30（三态提醒时刻）没，08:30 整点算过 */
+/** 北京时间过了早间提醒时刻（免打扰结束，默认 08:30）没，整点算过 */
 export function 过了三态提醒时刻(现在: Date): boolean {
   return 过了早间提醒时刻(现在);
 }
@@ -134,6 +134,7 @@ export type 三态提醒明细 = { 客户: number; 人: number };
  * 先按最新事实把钟对一遍（00:05 以后有人记了沟通的，不再提醒），再按 算三态() 的提醒发
  */
 export async function 钟上三态提醒(现在: Date = new Date()): Promise<三态提醒明细 | null> {
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!过了三态提醒时刻(现在)) return null;
   const 规则 = await 生效组织规则();
   if (!(await 三态开着(规则))) return null;
@@ -162,6 +163,7 @@ export const 交接兜底水位键 = "entHandoverStuckDay";
  * 三态开着时三态那一遍不再调它，所以不会发两遍。返回推了几条，没到点 / 跑过了 / 没开 = null
  */
 export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
+  await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
   if (!过了三态提醒时刻(现在)) return null;
   if (!企业版() || (await getBusiness()).projectMode !== true) return null;
   const 今天 = beijingDay(现在);

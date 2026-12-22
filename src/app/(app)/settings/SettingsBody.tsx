@@ -17,6 +17,7 @@ import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
 import { 接收现在 } from "@/lib/enterprise/receive-clock";
 import { 北京日 } from "@/lib/enterprise/cn-workday";
+import { 免打扰key, 规整免打扰 } from "@/lib/enterprise/quiet-hours";
 import { 我的回收暂停 } from "@/lib/enterprise/recycle-cap";
 import { 不能当负责人 } from "@/lib/owners";
 import { 市场判定开着 } from "@/lib/enterprise/market-judge";
@@ -304,6 +305,8 @@ export default async function SettingsBody() {
   const 列表默认列 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读列表默认列配置() : {};
   const 开票原文 = org && 开关 && 字段权限 && 改权限 && !只个人 ? 名单原文ids((await prisma.setting.findUnique({ where: { key: 可标已开票键 }, select: { value: true } }))?.value) : [];
   const 费用设置值 = org && 开关 && 字段权限 && 改权限 && !只个人 ? await 读费用设置() : undefined;
+  const { 起: 免打扰起, 止: 免打扰止 } = 规整免打扰(await getSetting<unknown>(免打扰key));
+  const 免打扰时段 = { 起: 免打扰起, 止: 免打扰止 };
   const 每月豁免次数 = 认豁免次数(org && !只个人 ? await getSetting<unknown>(豁免次数key) : undefined);
   const 组织架构: 组织架构 | null = org && 开关 && 字段权限 && 改权限 && !只个人
     ? (() => {
@@ -336,6 +339,7 @@ export default async function SettingsBody() {
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          免打扰时段,
           豁免: { 可用: 授权允许(能力表.豁免), 次数: 每月豁免次数 },
           功能开关,
           新建限角色待拦ids: 功能开关 ? 打开后不能新建的人们(org) : undefined,
@@ -372,7 +376,7 @@ export default async function SettingsBody() {
   */
   const 词表 = 项目设置底?.组织规则 && 企业版() && 可改 ? await 读占位词() : null;
   const 客户回收: 客户回收设置 | null = 项目设置底?.组织规则 && 企业版()
-    ? { 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
+    ? { 免打扰时段, 三态: 项目设置底.组织规则.三态, 超时回收开: 项目设置底.组织规则.超时回收.开, 挡: 挡("节点时限"), ...(冷项目新口径开着() ? { 冷新口径: { 说: 冷项目新口径说明() } } : {}), 占位词: 词表 ? [...词表] : null, 敷衍词: 词表 ? [...(词表.敷衍 ?? [])] : null,
         // 驻场暂缓（E-671）：只有能改后台设置的系统管理员看得到、点得了（服务端另判）
         驻场暂缓: 可改 ? await (async () => {
           const 概览 = 暂缓概览(await 读驻场暂缓(), beijingDay(new Date()));

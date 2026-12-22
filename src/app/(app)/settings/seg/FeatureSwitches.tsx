@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Card, Select, Switch, type SwitchProps } from "antd";
 import { 开关of, 开关后果of, 父关着打不开, type 开关键 } from "@/lib/enterprise/switch-table";
 import { 规则 } from "@/lib/enterprise/rules-table";
+import { 按时段写 } from "@/lib/enterprise/quiet-hours";
 import { 设扫库检测, 设重复咨询沉睡自动分配, 设待认领提醒, 设市场判定, 设公海按业务线 } from "../../leads/assign-actions";
 import { 设新建限角色 } from "../create-roles-actions";
 import { 设教练范围开关, 设教练范围名单 } from "../coach-scope-actions";
@@ -84,7 +85,8 @@ export default function FeatureSwitchesCard({ ctx }: { ctx: OrgCtx }) {
         return;
       }
       const 注意 = 没设的.length ? [`这几位还没设负责范围，打开后他们作为教练看不到任何人的客户和项目（兼销售管理的，原来的范围不变）：${没设的.join("、")}`] : [];
-      const 成了 = await 问后果({ ...开关后果of(p.键, v, { 注意 }), 做 });
+      const 后 = 开关后果of(p.键, v, { 注意 });
+      const 成了 = await 问后果({ ...后, 后果: 后.后果.map((x) => ({ ...x, 话: 按时段写(x.话, value.免打扰时段) })), 做 });
       if (成了) 刷新(键);
     } catch {
       就地.error("没改成，请稍后再试");

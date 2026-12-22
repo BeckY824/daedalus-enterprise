@@ -12,6 +12,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "antd";
+import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
@@ -24,6 +25,8 @@ import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 
 export type 客户回收设置 = {
+  /** 免打扰现在的起止：说明里每天几点发提醒照它写；不给 = 按默认 08:30 写 */
+  免打扰时段?: 免打扰时段;
   三态: 三态规则;
   /** 旧的「项目超时回收」开着没有：关客户回收时确认框要说清会改回按项目超时回收（db.ts 三态开着时超时回收不跑） */
   超时回收开?: boolean;
@@ -111,7 +114,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
     }
     void 问后果({
       题: "打开客户回收？",
-      后果: [{ 标: "全员", 级: "警", 话: 打开后果 }],
+      后果: [{ 标: "全员", 级: "警", 话: 按时段写(打开后果, value.免打扰时段) }],
       是: "确认打开",
       危: false,
       做: async () => {
@@ -169,7 +172,7 @@ export default function RecycleTab({ value }: { value: 客户回收设置 }) {
         }
       >
         <div className="tri-set-note">
-          沉睡待定 → 即将回收 → 自动进客户公海。{打开后果}负责人是市场成员的客户不计时。默认关。
+          沉睡待定 → 即将回收 → 自动进客户公海。{按时段写(打开后果, value.免打扰时段)}负责人是市场成员的客户不计时。默认关。
         </div>
         {套们.map((t) => (
           <div key={t} className="tri-set">
