@@ -448,7 +448,7 @@ async function 建成项目(p: Extract<Proposal, { kind: "add_lead" }>, me: { id
   // 客户名撞上自己名下的客户（saveCustomer 按名字挡，12-15 第三批 E 件）：带上这位，卡上给「记到这位客户上」
   const 名撞 = "撞号" in r ? (r.撞号 as 名撞结论 | undefined) : undefined;
   if (名撞 && "我名下" in 名撞) return { ok: false, error: r.error, 我名下客户: { id: 名撞.我名下.客户id, 名: 名撞.我名下.客户名 } };
-  return { ok: false, error: r.error };
+  return { ok: false, error: 名撞 && "撞" in 名撞 && (名撞.撞.键类型 === "客户名" || 名撞.撞.键类型 === "公司名") ? 名撞说法(名撞, undefined, false) : r.error }; // 同事名下同名：草稿卡没有确认卡，不叫人去那里选（T-0757）；撞号码的 撞 是同一个形状，按键类型分开，话照旧
 }
 
 /**

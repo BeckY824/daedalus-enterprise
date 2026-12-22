@@ -25,6 +25,7 @@ import { calendarDay } from "@/lib/schedule-date";
 import { 认出备注里的号码, AI建档查重详 } from "@/lib/enterprise/ai-lead-dedupe";
 import { 客户编号文字 } from "@/lib/customer-no";
 import { 查重提示 } from "@/lib/enterprise/contact-format";
+import { 同事撞号说法 } from "@/lib/sync/dedupe";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 
 type 人 = { id: string; name: string };
@@ -90,6 +91,38 @@ describe("认出备注里的号码", () => {
   });
   it("空备注", () => {
     expect(认出备注里的号码("")).toEqual({ 号们: [], 剩: "" });
+  });
+});
+
+/* T-0757：草稿卡上没有撞号确认卡，撞同名时不能叫人去确认卡里选 */
+describe("撞同事名下的同名客户：卡上的话不指向确认卡", () => {
+  const 建 = (name: string, 补: Record<string, unknown> = {}) => prisma.customer.create({ data: { name, phone: "", salesOwnerId: 甲.id, bizLine: "内贸", ...补 } });
+  it("同名：说客户名重复、请找负责人协同，没有「确认卡」「重复咨询」；没建", async () => {
+    await 建("星河电子");
+    当(乙);
+    const r = await applyProposal(卡({ phone: "13700005678" }) as never);
+    if (r.ok) throw new Error("应该被拦");
+    expect(r.error).toContain("客户名重复");
+    expect(r.error).toMatch(/请找负责人协同$/);
+    expect(r.error).not.toMatch(/确认卡|重复咨询/);
+    expect(await prisma.customer.count()).toBe(1);
+  });
+  it("撞手机号（只在客户电话格上，走到建档那一步才拦）：还是建档回的手机号那句，不改成客户名重复", async () => {
+    await setSetting(规则.按组织看客户.key, true); // 看不到同事的客户：建档那边回的话带 撞号 { 撞 }，和同名同一个形状
+    忘掉企业版范围();
+    await 建("老客户", { phone: "13700005678" });
+    当(乙);
+    const r = await 以谁的身份(乙.id, () => applyProposal(卡({ phone: "13700005678" }) as never));
+    if (r.ok) throw new Error("应该被拦");
+    expect(r.error).toBe(同事撞号说法("手机号 13700005678", "小甲 · 销售成员 · 在职", "客户", true));
+    expect(r.error).not.toContain("客户名重复");
+    expect(await prisma.customer.count()).toBe(1);
+  });
+  it("公海同名：话术照旧", async () => {
+    const c = await 建("星河电子");
+    await prisma.customerPool.create({ data: { customerId: c.id, reason: "手动" } });
+    当(乙);
+    expect(await applyProposal(卡({ phone: "13700005678" }) as never)).toMatchObject({ ok: false, error: expect.stringMatching(/^公海里已有同名的客户「星河电子」，不能新建/) });
   });
 });
 
