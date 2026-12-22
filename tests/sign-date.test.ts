@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { 订单时间, 渠道转化, 渠道分期数, 看板底数, type 统计用项目 } from "@/lib/review/metrics";
+import { 订单时间, 渠道转化, 渠道分期数, 看板底数 } from "@/lib/review/metrics";
+import type { 统计用项目 } from "@/lib/enterprise/channel-stats";
 import { 认签约日期, 按签约日落, 算哪天 } from "@/lib/project/sign-date";
 import { 备注签订日期 } from "@/lib/report-query";
 import { 数一数 } from "../scripts/sign-date-dry-run";
