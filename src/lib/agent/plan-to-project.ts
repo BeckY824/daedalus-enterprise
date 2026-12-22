@@ -18,6 +18,8 @@ import { 下一步不能早于今天 } from "@/lib/project/wizard";
 import { 空值符 } from "@/lib/empty-value";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 下一步文字上限 } from "@/lib/project/project-fields";
+import { 公海文字打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 
 type 我 = { id: string; name: string; role: string };
 export type 计划候选项目 = { id: string; name: string; nextStepAt: Date | null; nextStepText: string | null; updatedAt: Date };
@@ -43,7 +45,9 @@ export async function 读计划可选项目(me: 我, customerId: string): Promis
   const org = await 权限组织();
   const 能写 = 进行中.filter((p) => 能改项目下一步时间(me, p, org));
   const 默认 = 默认落点项目(能写);
-  return { 项目们: 能写.map((p) => ({ id: p.id, name: p.name, ...(p.nextStepText?.trim() ? { 原下一步文字: p.nextStepText.trim() } : {}) })), ...(默认 ? { 默认 } : {}), 有进行中但不能写: 进行中.length > 0 && 能写.length === 0 };
+  // 原下一步只给人看「会替换什么」：客户在公海就打码，同项目详情
+  const 码 = 能写.some((p) => p.nextStepText) && (await 在公海的客户们([customerId])).has(customerId);
+  return { 项目们: 能写.map((p) => ({ id: p.id, name: p.name, ...(p.nextStepText?.trim() ? { 原下一步文字: 公海文字打码(p.nextStepText.trim(), 码) } : {}) })), ...(默认 ? { 默认 } : {}), 有进行中但不能写: 进行中.length > 0 && 能写.length === 0 };
 }
 
 export type 计划落点 =
@@ -90,12 +94,12 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
   if (!新) return { ok: false, error: "下一步时间格式不对" };
   const 新日 = 时刻转北京墙钟(新)!.slice(0, 10);
   if (新日 < 时刻转北京墙钟(现在)!.slice(0, 10)) return { ok: false, error: 下一步不能早于今天 };
-  const 字 = 文字.trim().slice(0, 下一步文字上限);
-  if (!字) return { ok: false, error: "下一步做什么不能空" };
+  const 交回 = 文字.trim();
+  if (!交回) return { ok: false, error: "下一步做什么不能空" };
   // 组织表在事务外读（事务里再用全局连接读会等到超时），同 改项目下一步时间
   const org = await 权限组织();
   type 行 = { id: string; name: string; customerId: string; nextStepAt: Date | null; nextStepText: string | null };
-  let 结果: { p: 行; 变了: boolean };
+  let 结果: { p: 行; 变了: boolean; 字: string };
   try {
     结果 = await 查完再写(async (tx) => {
       const q = await 看全部(() => tx.project.findUnique({ where: { id: 项目id }, select: { id: true, name: true, customerId: true, ownerId: true, pooledAt: true, result: true, nextStepAt: true, nextStepText: true } }));
@@ -103,19 +107,23 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
       if (q.pooledAt) throw new 写不了("这个项目在公海里，先领取再改");
       if (q.result) throw new 写不了(`这个项目已经结束（${q.result}），不能改下一步`);
       if (!能改项目下一步时间(me, q, org)) throw new 写不了("只有项目负责人能改项目的下一步");
-      if ((q.nextStepAt?.getTime() ?? null) === 新.getTime() && (q.nextStepText ?? "") === 字) { return { p: q, 变了: false }; }
+      // AI 读到的、卡上显示的下一步是打码样子：没动的换回原文，动过还带码的拒，绝不落库
+      const 换 = await 公海码换回(交回, q.nextStepText, async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: q.customerId }, select: { customerId: true } }))));
+      if (换 === null) throw new 写不了(打码不能存话);
+      const 字 = 换.slice(0, 下一步文字上限);
+      if ((q.nextStepAt?.getTime() ?? null) === 新.getTime() && (q.nextStepText ?? "") === 字) { return { p: q, 变了: false, 字 }; }
       if (q.nextStepAt) {
         const 沟通 = await 看全部(() => tx.entFollowUpMeta.findFirst({ where: { projectId: q.id, nextAt: q.nextStepAt, followUp: { deletedAt: null } }, orderBy: { followUp: { createdAt: "desc" } }, select: { followUpId: true } }));
         if (沟通) await tx.entFollowUpMeta.update({ where: { followUpId: 沟通.followUpId }, data: { nextAt: 新 } });
       }
       await tx.project.update({ where: { id: q.id }, data: { nextStepAt: 新, nextStepText: 字 } });
-      return { p: q, 变了: true };
+      return { p: q, 变了: true, 字 };
     });
   } catch (e) {
     if (e instanceof 写不了) return { ok: false, error: e.message };
     throw e;
   }
-  const { p, 变了 } = 结果;
+  const { p, 变了, 字 } = 结果;
   const 替换 = !!(p.nextStepAt || p.nextStepText?.trim());
   if (!变了) return { ok: true, 项目名: p.name, 客户id: p.customerId, 替换: false };
   const 原 = p.nextStepAt ? (时刻转北京墙钟(p.nextStepAt) ?? 空值符) : 空值符;

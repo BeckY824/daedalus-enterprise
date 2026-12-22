@@ -53,7 +53,7 @@ import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
@@ -248,7 +248,7 @@ export async function saveFollowUp(input: FollowUpInput) {
     let 原标题: string | null = null;
     if (input.id && 企业版()) {
       // 组员记的沟通挂在别人名下的项目上，客户对他连带只读、限定层可能滤掉：限定层没给的，只再认「我记的」那一条（别人的照旧说不在了）
-      const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true } as const;
+      const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, participants: true } as const;
       const 原那条 = (await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 }))
         ?? (await 看全部(() => prisma.followUp.findFirst({ where: { id: input.id!, ownerId: user.id }, select: 选 })));
       if (!原那条 || 原那条.customerId !== input.customerId) return { ok: false as const, error: "这条跟进已经不在了，刷新看看" };
@@ -259,7 +259,7 @@ export async function saveFollowUp(input: FollowUpInput) {
         本人限时 = true;
       }
       // 待办 / 提醒、导入建的、系统留痕不算本人记的（本人限时适用）
-      本人窗口内 = 本人限时 || (await 本人限时适用(user, { id: input.id, ...原那条 }));
+      本人窗口内 = 本人限时 || (await 本人限时适用(user, { id: input.id, ...原那条 })); const 换 = await 沟通公海码换回(input, 原那条); if (!换.ok) return 换; input = 换.input; // 公海里框里是打码样子：没动的换回原文，动过还带码的拒
     }
     if (!FOLLOW_TYPES.some((t) => t.value === input.type)) return { ok: false as const, error: `跟进类型「${input.type}」不是合法取值` };
     // 标题以「同号再次录入」开头会被三态、最近跟进当成系统留痕排除（same-number-mark.ts）：用户写的不许占；
