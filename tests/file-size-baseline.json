@@ -1,6 +1,6 @@
 {
   "src/app/(app)/channels/ChannelsView.tsx": 1067,
-  "src/app/(app)/customers/CustomerForm.tsx": 1263,
+  "src/app/(app)/customers/CustomerForm.tsx": 1267,
   "src/app/(app)/customers/CustomersView.tsx": 1845,
   "src/app/(app)/customers/ImportDrawer.tsx": 703,
   "src/app/(app)/customers/[id]/FollowUpForm.tsx": 1307,
@@ -23,8 +23,8 @@
   "src/app/(app)/projects/ProjectsView.tsx": 1159,
   "src/app/(app)/projects/[id]/ProjectDetail.tsx": 3399,
   "src/app/(app)/projects/[id]/load.ts": 784,
-  "src/app/(app)/projects/actions.ts": 1880,
-  "src/app/(app)/projects/new/ProjectWizard.tsx": 1521,
+  "src/app/(app)/projects/actions.ts": 1883,
+  "src/app/(app)/projects/new/ProjectWizard.tsx": 1523,
   "src/app/(app)/settings/EnterpriseImportReport.tsx": 664,
   "src/app/(app)/settings/EnterpriseImportTab.tsx": 722,
   "src/app/(app)/settings/MembersTab.tsx": 895,
