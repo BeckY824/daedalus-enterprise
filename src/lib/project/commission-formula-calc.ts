@@ -18,7 +18,7 @@ import { 费用口径of } from "./invoiced-state";
 import { 订单展示金额, 订单金额列of } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 公式没固定找谁话, 公式补上就固定话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
+import { 公式没固定找谁话, 藏底价费用没填话, 公式补上就固定话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
 import { 谁能配比例 } from "./commission-rate-words";
 
 type 设置库 = Pick<Prisma.TransactionClient, "setting">;
@@ -112,9 +112,10 @@ export async function 按公式算(db: 公式库, f: 存的公式 | "坏" | null
   return { ...算公式(f, 取值), ...(缺费.length ? { 缺费 } : {}) };
 }
 
+const 看得到的费用名 = (缺: readonly 缺费项[], 可见?: ReadonlySet<string>): string[] => 缺.filter((v) => !v.字段Id || !可见 || 可见.has(v.字段Id)).map((v) => v.名);
 /** 自动补固定等着填的费用。可见 = 看的人看得到的自定义费用项，看不到的不点名；不给 = 都能看 */
 export function 费用没填话(缺: readonly 缺费项[], 可见?: ReadonlySet<string>): string {
-  const 看得到 = 缺.filter((v) => !v.字段Id || !可见 || 可见.has(v.字段Id)).map((v) => v.名);
+  const 看得到 = 看得到的费用名(缺, 可见);
   return `${[...看得到, ...(看得到.length < 缺.length ? [看得到.length ? "别的费用项" : "提成公式里有费用项"] : [])].join("、")}没填，填上才自动固定提成，没有就填 0`;
 }
 
@@ -142,7 +143,7 @@ export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: s
  *   - 用底价：底价没对他藏就给（看不到某个费用项的负责人本人也要填底价，不给就摆不出那一格）
  */
 export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目 & {
-  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null; /** 结算已确认 */ 已确认: boolean;
+  公式口径: boolean; 公式: 存的公式 | "坏" | null; 隐: boolean; /** 看的人就是负责人 */ 本人: boolean; /** 底价要按新币种重填时的那句：比算公式的原因说得清楚 */ 要重填话: string | null; /** 结算已确认 */ 已确认: boolean;
   固定行: { fixedAt: Date | null; fixedDeal: number | null; fixedTotal: number | null; fixedMode: string | null; fixedFormula: string | null } | null | undefined;
 }): Promise<提成卡["公式"]> {
   const c = x.固定行?.fixedAt && x.固定行.fixedTotal != null && x.固定行.fixedMode === "公式" ? x.固定行 : null;
@@ -151,7 +152,7 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   const 快照 = c ? 读公式快照(c.fixedFormula) : null, 公式 = x.公式口径 && x.公式 !== "坏" ? x.公式 : null;
   const 用费 = (f: 引的) => (f ? 公式引用(f).费用Ids : []);
   const r = x.公式口径 ? await 按公式算(db, x.公式, x) : null;
-  const 可 = !x.隐 && (用费(公式).length || 用费(快照).length || r?.缺费?.some((v) => v.字段Id)) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
+  const 可 = (!x.隐 || x.本人) && (用费(公式).length || 用费(快照).length || r?.缺费?.some((v) => v.字段Id)) ? new Set(await 我看得到的费用字段ids(me, x.id)) : new Set<string>();
   const 看得全 = (f: 引的) => !x.隐 && 用费(f).every((id) => 可.has(id));
   const 出: NonNullable<提成卡["公式"]> = {};
   if (c) 出.实际 = { 成交金额: c.fixedDeal ?? 0, 合计: c.fixedTotal!, 固定于: c.fixedAt!.toISOString(), ...(快照 && 快照.合计 !== c.fixedTotal ? { 按算式: 快照.合计 } : {}), ...(快照 && 看得全(快照) ? { 快照 } : {}) };
@@ -159,7 +160,9 @@ export async function 读公式卡数(me: 谁, db: 公式库, x: 要算的项目
   if (公式 && 看得全(公式)) 出.算式 = 公式白话(公式, 用费(公式).length ? await 读公式费用项们(db) : []);
   if (公式 && !x.隐 && 公式引用(公式).用底价) 出.用底价 = true;
   出.预估 = r.ok ? { 合计: r.快照.合计, ...(看得全(公式) ? { 快照: r.快照 } : {}) } : null;
-  if (!c && x.已确认) 出.后 = x.隐 ? 公式没固定找谁话 : r.缺费 && (r.ok || r.码 !== "没结算金额") ? 费用没填话(r.缺费, 可) : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
+  const 等费用 = r.缺费 && (r.ok || r.码 !== "没结算金额") ? r.缺费 : null;
+  // 底价对他藏着：只有负责人本人听得到缺哪项费用（限他看得到的），别人只说找谁核对（T-0833）
+  if (!c && x.已确认) 出.后 = x.隐 ? (等费用 && x.本人 ? 藏底价费用没填话(看得到的费用名(等费用, 可)) : 公式没固定找谁话) : 等费用 ? 费用没填话(等费用, 可) : r.ok ? 公式补齐了话 : r.码 === "没结算金额" ? 公式要重确认话 : 公式补上就固定话;
   if (!r.ok && !c && !x.隐) {
     // 费用项的名字、币种只给看得到的人
     const 不带名 = r.码 === "公式没配好" || r.码 === "没底价" || r.码 === "没结算金额" || r.码 === "没合同金额";

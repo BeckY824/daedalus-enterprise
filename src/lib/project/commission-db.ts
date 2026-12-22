@@ -809,7 +809,7 @@ export async function 读项目提成(
   const 预估 = 能预估 ? 算提成(成交.数, 有效底价(c?.basePrice), 比例, 档汇率) : null;
   const 要重填话 = !不计 && 用底价 && !隐 && 要重填 ? (记币 ? `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在按 ${记币} 记，请按 ${记币} 重填` : `底价是按 ${c?.basePriceCurrency || p.currency} 填的，现在成交币种是 ${成交.币种}，请按 ${成交.币种} 重填`) : null;
   // 公式口径的算式、预估、固定行、算不出的原因；看不全的人只有合计。不计提成的一样都不给
-  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 要重填话, 已确认: 开 && p.settleStatus === 结算状态值.已确认, 固定行: c });
+  const 公 = 不计 ? undefined : await 读公式卡数(me, db, { id: p.id, phase: p.phase, 成交, 底价行: c, 公式口径, 公式, 隐, 本人: me.id === p.ownerId, 要重填话, 已确认: 开 && p.settleStatus === 结算状态值.已确认, 固定行: c });
   // 溢价分档算不出来（T-0698）：说清卡在哪；藏底价的人不给（分没分档也不说）
   const 分档没数 = !能预估 || 隐 || 有效底价(c?.basePrice) == null ? null
     : 比例.分档坏 ? { 话: 分档坏话, 后: 分档坏后话 }

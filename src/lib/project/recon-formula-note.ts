@@ -23,3 +23,13 @@ export async function 补齐不固定提示(写格: readonly { 订单编号: str
 
 /** 脚本带 --with-confirm 时：已确认的单先补底价（当场固定）、后写可开票金额，按公式的会拿旧数固定。开关开着直接拒 */
 export const 带确认拒话 = (): string | null => (每人选口径开着() ? "「每人选结算口径」开着，不能带 --with-confirm：按公式提成的单会在可开票金额写进去之前就固定，数会错。去掉这个参数导入，再到页面上确认结算" : null);
+
+/** 脚本 --continue 接着写时（T-0833）：开批时开关关着、续写时开着，一样会拿旧数固定，带确认的批次也拒。早先的批次没记「带确认」，看有没有确认结算那一步或会固定的单 */
+export async function 接着写拒话(批次Id: string): Promise<string | null> {
+  if (!每人选口径开着()) return null;
+  const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { kind: true, plan: true, report: true } });
+  if (b?.kind !== "recon") return null; // 找不到、不是核对表：写核对批次 自己会拒
+  const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
+  if (!(报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length))) return null;
+  return "「每人选结算口径」开着，这一批带着 --with-confirm，不能接着写：按公式提成的单会在可开票金额写进去之前就固定，数会错。先用 --undo 撤回这一批，去掉 --with-confirm 重新导入，再到页面上确认结算";
+}
