@@ -36,7 +36,7 @@ import { 要判市场 } from "@/lib/enterprise/market-judge-entry";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
 import { 是业务线 } from "@/lib/enterprise/assign-line";
 import { 客户背调开着, 背调未开话 } from "./ent-switch";
-import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调 } from "./ent-store";
+import { 客户背调挡, 存企业背调, 校真实性, 最近企业背调, 能发起客户背调, type 企业上次背调, type 收起的背调 } from "./ent-store";
 import { 今天还剩, 客户在跑, 每人每天背调上限 } from "./ent-limits";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
@@ -168,11 +168,11 @@ export async function 最近背调(customerId: string): Promise<最近背调结�
  * 企业版客户详情左栏的背调卡（2026-11-12）：上次背调（最新一行）、这位客户现在有没有人在跑、我能不能发起。
  * 看不到这位客户的什么都拿不到
  */
-export async function 企业客户背调(customerId: string): Promise<{ 上次: 企业上次背调 | null; 在跑: { 谁: string; 我: boolean; at: string } | null; 能发起: boolean }> {
+export async function 企业客户背调(customerId: string): Promise<{ 上次: 企业上次背调 | 收起的背调 | null; 在跑: { 谁: string; 我: boolean; at: string } | null; 能发起: boolean }> {
   const me = await requireUser();
   if (!企业版() || typeof customerId !== "string" || !customerId || (await 别线公海只读(me, customerId))) return { 上次: null, 在跑: null, 能发起: false };
   const c = await defaultClient.customer.findUnique({ where: { id: customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
-  const 上次 = c ? await 最近企业背调(customerId) : null;
+  const 上次 = c ? await 最近企业背调(me, customerId) : null;
   const 锁 = c ? 客户在跑(customerId) : null;
   const 能 = !!c && (await 客户背调开着()) && !(await 正在切换视图()) && !(await 只读客户(defaultClient, c)) && 能发起客户背调(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, await 权限组织());
   return { 上次, 在跑: 锁 ? { 谁: 锁.userName, 我: 锁.userId === me.id, at: new Date(锁.at).toISOString() } : null, 能发起: 能 };

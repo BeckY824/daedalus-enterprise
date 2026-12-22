@@ -33,6 +33,8 @@ import { 取客户近况 } from "@/app/(app)/customers/[id]/pick";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 读受限客户详情 } from "@/app/(app)/customers/[id]/restricted";
 import { 读最近背调 } from "@/lib/research/latest";
+import { 企业客户背调 } from "@/lib/research/actions";
+import { 初始状态, 归约 } from "@/lib/research/state";
 
 const 现在 = new Date(1_700_013_600_000);
 const 时 = 3600_000, 天 = 24 * 时;
@@ -335,5 +337,43 @@ describe("另两个入口接上了同一把尺", () => {
     await 客户放回(别家, 原);
     const 详 = await 以(原, () => 读受限客户详情(人(原) as never, c, null));
     expect(详?.沟通.map((f) => f.content).sort()).toEqual([收起, "手上写"].sort());
+  });
+});
+
+describe("客户页「客户背调」卡（T-0841）：放回那一刻以前自己发起的收正文", () => {
+  const 背调 = (谁: string, 客户: string, 文: string, 写于: Date) =>
+    prisma.entCustomerResearch.create({ data: { customerId: 客户, state: JSON.stringify(归约(初始状态({ name: "编造公司" }), { type: "field", key: "business", value: 文, source: "https://example.invalid/a" })), report: 文, createdById: 谁, createdByName: `名${谁}`, createdAt: 写于 } });
+  const 看 = async (谁: string, c: string) => (await 以(谁, () => 企业客户背调(c))).上次;
+  async function 摆(原主 = 上级, 建 = 丙) {
+    const c = await 造客户(原主, 建);
+    await 背调(原主, c, "背调密文", 前(3 * 天));
+    await 客户放回(c, 原主); await 客户归(c, 接);
+    return c;
+  }
+  it("被下属领走：原负责人只见收起句，状态和公司名都不带；现负责人、系统管理员照看", async () => {
+    const c = await 摆();
+    const 见 = await 看(上级, c);
+    expect.soft(见).toMatchObject({ 收起: 收起 });
+    expect.soft(JSON.stringify(见)).not.toMatch(/背调密文|编造公司/);
+    for (const 谁 of [接, 管理员]) expect.soft(JSON.stringify(await 看(谁, c)), 谁).toContain("背调密文");
+  });
+  it("领走后接手人新跑的、自己放回以后跑的：照给", async () => {
+    const c = await 摆();
+    await 背调(上级, c, "放回后自己跑", 前(天));
+    expect.soft(JSON.stringify(await 看(上级, c))).toContain("放回后自己跑");
+    await 背调(接, c, "接手人新跑", 前(时));
+    expect.soft(JSON.stringify(await 看(上级, c))).toContain("接手人新跑");
+  });
+  it("满 90 天照给；自己又领回来照给", async () => {
+    const c = await 摆();
+    vi.setSystemTime(new Date(现在.getTime() + 90 * 天));
+    expect.soft(JSON.stringify(await 看(上级, c))).toContain("背调密文");
+    vi.setSystemTime(现在);
+    expect.soft(await 看(上级, c)).toMatchObject({ 收起: 收起 });
+    await 客户归(c, 上级);
+    expect.soft(JSON.stringify(await 看(上级, c))).toContain("背调密文");
+  });
+  it("市场成员自己建的客户被领走：照给", async () => {
+    expect(JSON.stringify(await 看(渠运, await 摆(渠运, 渠运)))).toContain("背调密文");
   });
 });
