@@ -174,7 +174,10 @@ export async function 写核对批次(me: 操作人, 批次Id: string, 选: { �
           for (; i < 步们.length && 步们[i].单 === s.单; i++) 记.push({ i, 因: "这一单前面一步没写成" });
           await 查完再写((tx) => 走(tx, 批次Id, 执行, "applying", { 从 }, { cursor: i, failed: 记.length, note: JSON.stringify(记) }));
         }
-        if (步们[i]?.单 !== s.单) await 让一下();
+        if (步们[i]?.单 !== s.单) {
+          await 让一下();
+          if (报告.带确认 && 带确认拒话()) break; // 写到一半开了「每人选」：这一单写完就停，下一段开头会拒（T-0836）
+        }
       }
       if (i >= 步们.length) await 收尾(me, 批次Id, 执行, 报告);
       else await 放开(批次Id, 执行);

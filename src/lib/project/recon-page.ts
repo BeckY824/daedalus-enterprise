@@ -136,7 +136,7 @@ export async function 列核对批次(me: 谁): Promise<批次行[]> {
   if (!们.length) return [];
   const 有确认 = new Set((await 分段查(们.map((b) => b.id), (段) => prisma.entImportRow.groupBy({ by: ["batchId"], where: { batchId: { in: 段 }, entity: { in: ["recon:结算确认", "recon:回款确认"] } } }))).map((x) => x.batchId));
   const 名 = new Map((await 分段查(们.flatMap((b) => b.userId ?? []), (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
-  const 不能写 = await 接着写拒们(们.filter((b) => b.status === "applying").map((b) => b.id));
+  const 不能写 = await 接着写拒们(们.map((b) => b.id));
   const 现 = Date.now();
   return 们.map((b) => {
     const 刻 = beijingWallIso(b.createdAt);

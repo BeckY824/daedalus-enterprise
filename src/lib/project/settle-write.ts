@@ -27,6 +27,8 @@ import { 看全部, 结算写 } from "@/lib/team-scope";
 import { 补底价键, 固定实际提成, 分档卡在哪, 事务里负责人的口径, 财务能写底价 } from "./commission-db";
 import { 固定行算式合计, 清固定列 } from "./commission-tiers-db";
 import { 公式卡在哪 } from "./commission-formula-calc";
+import { 全部费用看得到, 我看得到的费用字段集 } from "./fee-values";
+import { 每人选口径开着 } from "./settle-pick-switch";
 import { 有效底价, 显示底价 } from "./commission";
 import { 结算开着 } from "./settle-switch";
 import { 发票已开票合计 } from "./proof-db";
@@ -349,8 +351,8 @@ export async function 改已开票金额(me: 结算操作人, projectId: string,
 /** 确认结算时页面上看到的结算金额、币种、底价（和库里对不上就拒，提示刷新）。底价必传：没填传 null（库里也空才算对得上）；底价币种可不传，传了就和库里底价币种比 */
 export type 确认看到的 = { 结算金额: number; 币种: string; 底价: number | null; 底价币种?: string | null };
 
-/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库）；首页 AI 查提成也用它（agent/commission-unfixed.ts）。藏底价 = 底价对看的人隐藏：卡在溢价分档上的只说「说不准」（缺汇率、分档坏都等于说出成交高于底价或分了档）。藏公式 = 看的人不能看公式用了什么：卡在哪一项也只说「说不准」 */
-export async function 没固定的原因(tx: Prisma.TransactionClient, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">, 藏底价 = false, 藏公式 = 藏底价): Promise<string | undefined> {
+/** 确认没固定时给界面说的原因（按项目现状推断，只用来说话，不影响库）；首页 AI 查提成也用它（agent/commission-unfixed.ts）。藏底价 = 底价对看的人隐藏：卡在溢价分档上的只说「说不准」（缺汇率、分档坏都等于说出成交高于底价或分了档）。藏公式 = 看的人不能看公式用了什么：卡在哪一项也只说「说不准」。只看得到 = 看的人看不到全部费用时传他看得到的，不点别的（T-0836） */
+export async function 没固定的原因(tx: Prisma.TransactionClient, p: Pick<项目行, "id" | "result" | "ownerId" | "currency" | "settleCurrency" | "commissionOfflineSettledAt" | "commissionOfflinePendingAt">, 藏底价 = false, 藏公式 = 藏底价, 只看得到?: ReadonlySet<string>): Promise<string | undefined> {
   const c = await tx.entCommission.findUnique({ where: { projectId: p.id }, select: { basePrice: true, basePriceCurrency: true, fixedAt: true } });
   if (c?.fixedAt) return 没固定原因.已固定;
   if (p.result === 异常结局) return 没固定原因.异常;
@@ -359,7 +361,7 @@ export async function 没固定的原因(tx: Prisma.TransactionClient, p: Pick<�
   // 结算金额口径（负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
   const { 口径, 公式 = null } = await 事务里负责人的口径(tx, p.ownerId);
   if (口径 === "公式") {
-    const 因 = await 公式卡在哪(tx, p.id, 公式);
+    const 因 = await 公式卡在哪(tx, p.id, 公式, 只看得到);
     return 因 && 藏公式 && 因 !== 没固定原因.公式没算 && 因 !== 公式补齐了话 ? 没固定原因.说不准 : 因;
   }
   if (口径 === "结算金额") return 没固定原因.待配比例;
@@ -385,6 +387,8 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     ? { 结算金额: 两位(看到的.结算金额), 币种: 看到的.币种.trim().toUpperCase(), 底价: 看到的.底价 === null ? null : 两位(看到的.底价), 底价币种: typeof 看到的.底价币种 === "string" ? 看到的.底价币种.trim().toUpperCase() : null } : null;
   if (!看) return 拒(确认数对不上话);
   const 预取 = 选项.自动取汇率 ? await 结算汇率预取(String(projectId ?? ""), 看.币种, 选项.自动取汇率) : null;
+  // 没固定时的提示按点确认的人遮（T-0836）；读组织、费用项走全局库连接，进事务之前先算好
+  const 只看得到 = 每人选口径开着() && !(await 全部费用看得到(me)) ? await 我看得到的费用字段集(me) : undefined;
   return 结算写(() => 查完再写((tx) => 看全部(async () => {
     const 找 = await 找订单(tx, projectId);
     if (!找.ok) return 找;
@@ -410,7 +414,7 @@ export async function 确认结算(me: 结算操作人, projectId: string, 看�
     await 锁结算汇率(tx, p.id, p.settleCurrency, me.id, 现在); // 同事务锁住结算币种那行汇率（两个开关都开才锁）
     // 固定时刻 = 确认时刻（同一个 现在）：撤销时靠「固定时刻 >= 确认时刻」认出是这次确认固定的
     const 固定了 = await 固定实际提成(tx, p.id, 现在, true);
-    const 原因 = 固定了 ? undefined : await 没固定的原因(tx, p);
+    const 原因 = 固定了 ? undefined : await 没固定的原因(tx, p, false, false, 只看得到);
     await tx.auditLog.create({
       data: {
         userId: me.id, userName: me.name, action: 确认结算动作, entity: "Project", entityId: p.id, at: 现在,

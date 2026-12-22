@@ -288,9 +288,15 @@ describe("带确认的批次，「每人选结算口径」开着不写（T-0836�
     expect((await 是(财务, () => 列核对批次(财务)))[0].不能写).toBeNull();
     expect(await 写完(id)).toMatchObject({ 完了: true, 写成步: 4 });
   });
-  it("拒了以后撤得掉", async () => {
-    const id = await 开一批(await 确认表(), { 带确认: true });
+  it("写过几步再被拒：撤得掉，写过的都还原", async () => {
+    const 数们 = async () => [(await prisma.project.findUniqueOrThrow({ where: { id: "o-jia" } })).settleAmount, (await prisma.entProjectPayment.findUniqueOrThrow({ where: { id: "p-1" } })).amount, (await prisma.entProjectInvoice.findUniqueOrThrow({ where: { id: "i-1" } })).amount, (await prisma.entProjectContract.findUniqueOrThrow({ where: { id: "k-1" } })).amount];
+    const 前 = await 数们();
+    const id = await 开一批(await 表of({ ...四格, 主表: { "o-jia": { 结算金额: 905, 结算确认状态: "已确认" } } }), { 带确认: true });
+    expect(await 以谁的身份(财务.id, () => 写核对批次(财务, id, { 段长毫秒: 0 }))).toMatchObject({ ok: true, 完了: false, 写成步: 1 });
+    expect(await 数们()).not.toEqual(前);
     await 开关(true);
-    expect(await 是(财务, () => 撤核对表一段(id, "重新导"))).toMatchObject({ ok: true, 完了: true });
+    expect(await 是(财务, () => 写核对表一段(id))).toMatchObject({ ok: false, 不能写: true });
+    expect(await 是(财务, () => 撤核对表一段(id, "重新导"))).toMatchObject({ ok: true, 完了: true, 留下: [] });
+    expect(await 数们()).toEqual(前);
   });
 });

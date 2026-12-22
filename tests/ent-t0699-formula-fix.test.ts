@@ -20,7 +20,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认结算, 撤销确认结算, 没固定的原因 } from "@/lib/project/settle-write";
-import { 退回已更正提成动作, 补固定动作, 没固定原因, 公式补齐了话, 公式补上就固定话, 公式没固定找谁话 } from "@/lib/project/settle-words";
+import { 退回已更正提成动作, 补固定动作, 没固定原因, 公式补齐了话, 公式补上就固定话, 公式补齐还没固定话, 公式没固定找谁话 } from "@/lib/project/settle-words";
 import { 算固定, 读项目提成, 读底价提示, 提醒补底价, 存项目底价, 更正实际提成, 底价对我隐藏们, 节点变了的提成 } from "@/lib/project/commission-db";
 import { 读底价格, 底价没填话 } from "@/lib/project/base-price-required";
 import { 汇率补上补固定 } from "@/lib/project/commission-fx-autofix";
@@ -145,10 +145,11 @@ describe("固定、快照、改公式不影响已固定的", () => {
 });
 
 describe("用例 4：缺东西不固定、说清缺什么，绝不当 0；补齐后固定", () => {
+  // 库里有财务看不到的「编造密费」：财务点确认，听到的和他提成卡上一样，不承诺补上就固定（T-0836）
   it("没底价：不固定；负责人补上底价那一刻固定", async () => {
     await prisma.entCommission.deleteMany();
     await 选公式(底加溢());
-    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: 没固定原因.没底价 });
+    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: `底价还没填；${公式补齐还没固定话}` });
     expect(await 卡()).toMatchObject({ 公式: { 预估: null, 用底价: true, 没数: 没固定原因.没底价 }, 待补底价: true, 每人: [{ 金额: null }] });
     expect(await 以(甲, () => 存项目底价(甲, pid, 70000, 时(2)))).toMatchObject({ ok: true, 固定了: true });
     expect((await 行()).fixedTotal).toBe(8900);
@@ -157,7 +158,7 @@ describe("用例 4：缺东西不固定、说清缺什么，绝不当 0；补齐
     await prisma.entCommission.updateMany({ data: { basePriceCurrency: "USD" } });
     await 选公式(底加溢());
     expect(await 卡()).toMatchObject({ 公式: { 预估: null, 没数: expect.stringContaining("重填") }, 提示: expect.stringContaining("重填") });
-    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: 没固定原因.币种对不上 });
+    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: `${没固定原因.币种对不上}；${公式补齐还没固定话}` });
     await prisma.entCommission.updateMany({ data: { basePriceCurrency: null } });
     await 撤(2);
     expect(await 确认(3)).toMatchObject({ 固定了提成: true });
@@ -165,7 +166,7 @@ describe("用例 4：缺东西不固定、说清缺什么，绝不当 0；补齐
   it("合同金额空：不固定，写明合同金额没填、补齐会自动固定；补上、重新确认后固定", async () => {
     await 改项({ contractAmount: null });
     await 选公式(式([[10, "合同金额"]]));
-    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: `合同金额没填；${公式补上就固定话}` });
+    expect(await 确认()).toMatchObject({ 固定了提成: false, 没固定原因: `合同金额没填；${公式补齐还没固定话}` });
     await 改项({ contractAmount: 90000 });
     await 撤(2);
     expect(await 确认(3)).toMatchObject({ 固定了提成: true });

@@ -22,6 +22,7 @@ import { 算法设置键, 财务名单键 } from "@/lib/project/fee-algo";
 import { 公式没固定找谁话 } from "@/lib/project/settle-words";
 import { 读项目提成 } from "@/lib/project/commission-db";
 import { 没算出来的提成 } from "@/lib/agent/commission-unfixed";
+import { 确认结算 } from "@/lib/project/settle-write";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
 let 管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;
@@ -142,6 +143,52 @@ describe("公式里有没有看不到的费用，听到的话一字不差", () =
     await 选公式("可开票金额");
     expect((await 公(管)).没数).toContain("有 1 项费用的币种");
     for (const u of 看不全的()) expect((await 听(u)).join(), u.name).not.toMatch(/项费用|USD|编造/);
+  });
+});
+
+describe("确认结算那一刻的提示：按点确认的人遮，和他在提成卡、X³ 上听到的同一份", () => {
+  const 确认 = async (u: 人) => {
+    await prisma.project.update({ where: { id: pid }, data: { settleStatus: "待确认", settleConfirmedAt: null } });
+    const r = await 以(u, () => 确认结算(u, pid, { 结算金额: 100000, 币种: "CNY", 底价: 70000 }));
+    if (!r.ok) throw new Error(r.error);
+    expect(r.固定了提成).toBe(false);
+    return r.没固定原因;
+  };
+  it("财务看不到的费用是外币、空着：不出名字和币种；看得到的照样点名", async () => {
+    await prisma.project.update({ where: { id: pid }, data: { brokerFee: 0 } });
+    await 填(密费, 5, "USD");
+    await 选公式("合同金额", `-费用:${密费}`);
+    const 外币 = await 确认(财务);
+    expect(外币).toMatch(/算不出来/);
+    expect(外币).not.toMatch(漏了);
+    expect(外币).toBe(await X3(财务));
+    await 选公式("合同金额", `-费用:${密费}`, `-费用:${费}`);
+    const 两项 = await 确认(财务);
+    expect(两项).toContain("编造运费没填");
+    expect(两项).not.toMatch(漏了);
+    await 清();
+    await prisma.project.update({ where: { id: pid }, data: { contractAmount: null } });
+    await 选公式("合同金额", `-费用:${密费}`);
+    const 空着 = await 确认(财务);
+    expect(空着).toContain("合同金额没填");
+    expect(空着).not.toMatch(漏了);
+    expect(空着).toBe(await X3(财务));
+  });
+  it("系统管理员、看得到全部费用的财务照旧点名", async () => {
+    await prisma.project.update({ where: { id: pid }, data: { brokerFee: 0 } });
+    await 填(密费, 5, "USD");
+    await 选公式("合同金额", `-费用:${密费}`);
+    expect(await 确认(管)).toContain("「编造密费」是 USD");
+    await prisma.entCustomFeeField.update({ where: { id: 密费 }, data: { fillRoles: JSON.stringify([财务名单键, "director"]) } });
+    expect(await 确认(财务)).toContain("「编造密费」是 USD");
+  });
+  it("X³ 把「请找谁核对」只说一遍", async () => {
+    await prisma.project.update({ where: { id: pid }, data: { brokerFee: 0 } });
+    await 填(密费, 5, "USD");
+    for (const 们 of [["合同金额", `-费用:${密费}`], ["合同金额", `-费用:${密费}`, `-费用:${费}`]]) {
+      await 选公式(...们);
+      for (const u of 看不全的()) expect((await X3(u))!.match(/请找总管理或财务核对/g), u.name).toHaveLength(1);
+    }
   });
 });
 

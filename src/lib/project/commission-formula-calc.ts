@@ -18,7 +18,7 @@ import { 费用口径of } from "./invoiced-state";
 import { 订单展示金额, 订单金额列of } from "./order-amount";
 import { 结算开着 } from "./settle-switch";
 import { 回款汇率开着 } from "./payment-fx-switch";
-import { 公式没固定找谁话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
+import { 公式没固定找谁话, 公式没算出来话, 藏底价费用没填话, 公式补上就固定话, 公式补齐还没固定话, 公式算不出找谁话, 公式补齐了话, 公式要重确认话, 没固定原因 } from "./settle-words";
 import { 谁能配比例 } from "./commission-rate-words";
 
 type 设置库 = Pick<Prisma.TransactionClient, "setting">;
@@ -123,12 +123,14 @@ export function 公式没固定话(r: Exclude<按公式算结果, { ok: true }>)
   return r.码 === "没合同金额" || r.码 === "费用项不可用" || (r.码 === "币种不同" && r.话 !== 没固定原因.币种对不上) ? `${r.话}；${公式补上就固定话}` : r.话;
 }
 
-/** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补 */
-export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null): Promise<string | undefined> {
+/** 按公式提成的没固定是卡在哪（settle-write.ts 没固定的原因 用）：和 算固定 同一次计算；算得出 = 确认那一刻还算不出、后来齐了却没赶上自动补。只看得到 = 看的人看不到全部费用时传他看得到的：照提成卡的 看不全的人听到 说，不点他看不到的（T-0836） */
+export async function 公式卡在哪(db: Prisma.TransactionClient, projectId: string, 公式: 存的公式 | "坏" | null, 只看得到?: ReadonlySet<string>): Promise<string | undefined> {
   const 开 = 结算开着();
   const p = await db.project.findUnique({ where: { id: projectId }, select: { ...订单金额列of(开), entCommission: { select: { basePrice: true, basePriceCurrency: true } } } });
-  const 算 = p && await 按公式算(db, 公式, { id: projectId, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission });
-  return 算 ? (算.ok ? (算.缺费 ? 费用没填话(算.缺费) : 公式补齐了话) : 公式没固定话(算)) : undefined;
+  if (!p) return undefined;
+  const x = { id: projectId, phase: p.phase, 成交: 订单展示金额(p, 开), 底价行: p.entCommission }, 算 = await 按公式算(db, 公式, x);
+  if (只看得到 && 公式 && 公式 !== "坏") { const 说 = await 看不全的人听到(db, 公式, x, 算, 只看得到); return 公式没算出来话(说.没数, 说.后); }
+  return 算.ok ? (算.缺费 ? 费用没填话(算.缺费) : 公式补齐了话) : 公式没固定话(算);
 }
 
 /**
