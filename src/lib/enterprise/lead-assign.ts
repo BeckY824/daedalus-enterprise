@@ -21,7 +21,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
 import { 人工待补种类, 是补发来的 } from "./invalid-makeup";
 import { 直属上级of, 虚线上级of, type 组织 } from "./org-core";
-import { 能分配线索, 能拨参与暂停, 是总管理 } from "./permissions";
+import { 能分配线索, 能拨参与暂停, 是总管理, 不能当负责人话 } from "./permissions";
 import { 能改设置, type 改权限配置 } from "./edit-perm-table";
 
 export const 线索种类 = ["营销", "营销企划"] as const;
@@ -90,8 +90,16 @@ export function 管这条线的人(org: 组织, 我: { id: string; role?: string
   return !!我线 && 我线 === 他线;
 }
 
-/** 这条线索能不能分给 接手人：返回出错原因，null = 可以 */
+/** 这条线索能不能分给 接手人：返回出错原因，null = 可以。岗位对得上，且没设「只看某人」（设了的只能看、不当负责人，T-0817） */
 export function 接手问题(org: 组织, 接手人: string, line: 线 | null): string | null {
+  return 岗位问题(org, 接手人, line) ?? 不能当负责人话(org, 接手人); // 有销售 / 销售管理角色的，后一道只会拦「只看某人」（兼教练、兼管理员的照旧能接）
+}
+
+/**
+ * 只看岗位：在职、是销售 / 销售管理、线对得上，不管「只看某人」。只给不往他名下分东西的地方用：
+ * 列配额、改参与状态、合并申请里判「负责人是不是销售」。要分给他的一律用 接手问题
+ */
+export function 岗位问题(org: 组织, 接手人: string, line: 线 | null): string | null {
   const m = org.成员.get(接手人);
   if (!m) return "接手人不在组织里，或者已经停用";
   if (!m.角色们.some((r) => 能接的角色.has(r))) return "线索只能分给销售或销售管理";
