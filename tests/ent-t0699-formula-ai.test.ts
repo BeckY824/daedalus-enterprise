@@ -27,7 +27,7 @@ import { DEFAULT_BUSINESS } from "@/lib/business-config";
 import { 读项目提成 } from "@/lib/project/commission-db";
 import { 存提成公式 } from "@/lib/project/commission-formula-db";
 import { 读操作日志 } from "@/lib/enterprise/log-read";
-import { 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
+import { 公式没固定找谁话, 公式补齐了话, 没固定原因 } from "@/lib/project/settle-words";
 import { 服务端出错行 } from "@/lib/telemetry/server";
 import type { 公式, 公式项id } from "@/lib/project/commission-formula";
 
@@ -159,20 +159,24 @@ describe("算不出的：说缺什么，和提成卡同一句；看不到的不�
     for (const u of [管, 财务, 甲]) {
       const 句 = 原因(await 问(u));
       expect(句, u.name).toContain((await 卡(u))!.公式!.没数!);
-      expect(句, u.name).toMatch(/补齐那一刻会自动固定提成.*核对表导入.*批量导入.*撤销结算确认/);
+      // 不一定看得到全部费用的人，不承诺补上就固定（T-0836）
+      expect(句, u.name).toMatch(u === 管 ? /补齐那一刻会自动固定提成.*核对表导入.*批量导入.*撤销结算确认/ : /补齐后还没固定的，请找总管理或财务核对$/);
     }
     await 改项({ contractAmount: 90000 }); // 库里直接补 = 导入补的那种，没触发自动固定
+    expect(原因(await 问(管))).toBe(公式补齐了话);
     const r = await 问(甲);
-    expect(原因(r)).toBe(公式补齐了话);
+    expect(原因(r)).toBe(公式没固定找谁话);
     expect(JSON.stringify(r)).not.toMatch(/9,?000(?!0)/);
   });
   it("没底价、公式没配好：原话已经说了会自动固定，不重复", async () => {
     await prisma.entCommission.update({ where: { projectId: pid }, data: { basePrice: null } });
     await 选公式(底加溢());
     await 确认();
-    expect(原因(await 问(甲))).toBe(没固定原因.没底价);
+    expect(原因(await 问(管))).toBe(没固定原因.没底价);
+    expect(原因(await 问(甲))).toBe("底价还没填；补齐后还没固定的，请找总管理或财务核对");
     await 改项({ brokerFee: null });
-    expect(原因(await 问(甲))).toMatch(/^底价还没填；居间费没填，填上才自动固定提成，没有就填 0（.*核对表导入/);
+    expect(原因(await 问(甲))).toBe("底价还没填；结算已确认，提成还没固定：居间费没填，没有就填 0；填完还没固定的，请找总管理或财务核对");
+    expect(原因(await 问(管))).toMatch(/^底价还没填；居间费没填，填上才自动固定提成，没有就填 0（.*核对表导入/);
     await 改项({ brokerFee: 5000 });
     await 写(公式键, {});
     expect(原因(await 问(甲))).toBe(没固定原因.公式没算);

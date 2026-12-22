@@ -1,5 +1,6 @@
 /** 核对表导入和提成公式碰在一起的两件事（T-0699）：补齐了也不自动固定，要先说；带确认的脚本先不让跑。T-0826 做完再拆 */
 import { prisma } from "@/lib/prisma";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 事务里负责人的口径 } from "./commission-db";
 import { 结算状态值 } from "./order-amount";
 import { 每人选口径开着 } from "./settle-pick-switch";
@@ -21,15 +22,27 @@ export async function 补齐不固定提示(写格: readonly { 订单编号: str
   return n ? [补齐不固定话(n)] : [];
 }
 
-/** 脚本带 --with-confirm 时：已确认的单先补底价（当场固定）、后写可开票金额，按公式的会拿旧数固定。开关开着直接拒 */
-export const 带确认拒话 = (): string | null => (每人选口径开着() ? "「每人选结算口径」开着，不能带 --with-confirm：按公式提成的单会在可开票金额写进去之前就固定，数会错。去掉这个参数导入，再到页面上确认结算" : null);
+const 数会错话 = "按公式提成的单会在可开票金额写进去之前就固定，数会错";
+type 口气 = "脚本" | "页面";
+/** 新开带确认的批次（脚本 --with-confirm、页面放开确认以后）：已确认的单先补底价（当场固定）、后写可开票金额，按公式的会拿旧数固定。开关开着直接拒 */
+export const 带确认拒话 = (给: 口气 = "脚本"): string | null => (!每人选口径开着() ? null
+  : 给 === "脚本" ? `「每人选结算口径」开着，不能带 --with-confirm：${数会错话}。去掉这个参数导入，再到页面上确认结算`
+  : `「每人选结算口径」开着，不能连确认结算一起写：${数会错话}。请先导入别的格，再到项目页上确认结算`);
 
-/** 脚本 --continue 接着写时（T-0833）：开批时开关关着、续写时开着，一样会拿旧数固定，带确认的批次也拒。早先的批次没记「带确认」，看有没有确认结算那一步或会固定的单 */
-export async function 接着写拒话(批次Id: string): Promise<string | null> {
-  if (!每人选口径开着()) return null;
-  const b = await prisma.entImportBatch.findUnique({ where: { id: 批次Id }, select: { kind: true, plan: true, report: true } });
-  if (b?.kind !== "recon") return null; // 找不到、不是核对表：写核对批次 自己会拒
-  const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
-  if (!(报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length))) return null;
-  return "「每人选结算口径」开着，这一批带着 --with-confirm，不能接着写：按公式提成的单会在可开票金额写进去之前就固定，数会错。先用 --undo 撤回这一批，去掉 --with-confirm 重新导入，再到页面上确认结算";
+/**
+ * 接着写时（T-0833、T-0836）：开批时开关关着、续写时开着，一样会拿旧数固定，带确认的批次也拒。回不能写的批次 → 原因；开关关着一句不查。
+ * 写核对批次 每一段都过这里，脚本、页面一样；脚本另在备份之前先问一次，页面列表拿它灰掉「接着写」。
+ * 早先的批次没记「带确认」，看有没有确认结算那一步或会固定的单。找不到、不是核对表的不管，写核对批次 自己会拒
+ */
+export async function 接着写拒们(ids: readonly string[], 给: 口气 = "页面"): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  if (!ids.length || !每人选口径开着()) return 出;
+  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", id: { in: 段 } }, select: { id: true, plan: true, report: true } }))) {
+    const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
+    if (报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length)) 出.set(b.id, 给 === "脚本"
+      ? `「每人选结算口径」开着，这一批带着 --with-confirm，不能接着写：${数会错话}。先用 --undo 撤回这一批，去掉 --with-confirm 重新导入，再到页面上确认结算`
+      : `「每人选结算口径」开着，这一批里带着确认结算，不能接着写：${数会错话}。请先撤回这一批，再重新导入核对表，最后到项目页上确认结算`);
+  }
+  return 出;
 }
+export const 接着写拒话 = async (批次Id: string, 给: 口气 = "页面"): Promise<string | null> => (await 接着写拒们([批次Id], 给)).get(批次Id) ?? null;

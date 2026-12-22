@@ -107,7 +107,7 @@ async function main() {
     批次 = 开.批次Id;
     for (const g of 开.计划.格们) if (g.结果 === "不写" && 预.格们.some((x) => x.页 === g.页 && x.行编号 === g.行编号 && x.字段 === g.字段 && x.结果 === "要写")) { 列([{ ...g, 字段: [g.字段], 因: g.因 ?? "" }], "没写"); process.exitCode = 3; }
   } else {
-    const 拒 = await 接着写拒话(批次);
+    const 拒 = await 接着写拒话(批次, "脚本");
     if (拒) return 不成(拒);
     await 备份(库);
   }

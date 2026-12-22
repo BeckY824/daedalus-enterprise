@@ -198,7 +198,7 @@ describe("T-0830 客户合并的操作日志：看不到这单提成的人遮成
     if (!发.ok) throw new Error(发.error);
     expect(await 以(丙, () => 处理合并申请(prisma, 发.requestId, 丙, "同意", { 现在: 时(2) }))).toMatchObject({ ok: true, 状态: "已合并" });
   };
-  const 看 = async (u: 人) => 以(u, async () => 遮日志底价(u, await 权限组织(), await prisma.auditLog.findMany({ where: { action: 动 }, orderBy: { id: "asc" } })));
+  const 看 = async (u: 人) => 以(u, async () => 遮日志底价(u, await 权限组织(), await defaultClient.auditLog.findMany({ where: { action: 动 }, orderBy: { id: "asc" } }))); // 不带限定取：带了限定，乙、丙们取到 0 行，断言会空过
   const 字 = (们: { summary: string; detail: string | null }[]) => 们.map((r) => `${r.summary}|${r.detail ?? ""}`).join("\n");
   it("逐单判：各人只看得到自己看得到的那一单，回款和名字照给；财务、总管理、系统管理员一字不差；库里不改", async () => {
     await 合并();
@@ -207,6 +207,7 @@ describe("T-0830 客户合并的操作日志：看不到这单提成的人遮成
     expect(字(库)).toMatch(/8765/);
     for (const [u, 见, 不见] of [[甲, "4321", "8765"], [销管, "4321", "8765"], [乙, "4321", "8765"], [丙, "8765", "4321"], [丙管, "8765", "4321"]] as const) {
       const r = await 看(u), 全 = 字(r);
+      expect(r, u.name).toHaveLength(2);
       expect(全, u.name).not.toContain(不见);
       for (const x of r) { expect(x.summary, u.name).toContain(`提成 已固定 ${见}`); expect(x.summary, u.name).toContain("提成 已固定 已隐藏"); expect(x.summary).toContain("回款 1 笔 CNY 640"); expect(x.summary).toContain("「编造客户，提成 已固定 42」"); }
     }
@@ -220,7 +221,8 @@ describe("T-0830 客户合并的操作日志：看不到这单提成的人遮成
     await prisma.auditLog.deleteMany({ where: { action: 动, id: { not: 记.id } } });
     for (const detail of [null, "{坏", "{}"]) {
       await prisma.auditLog.update({ where: { id: 记.id }, data: { detail } });
-      const s = 字(await 看(甲));
+      const r = await 看(甲), s = 字(r);
+      expect(r).toHaveLength(1);
       expect(s, String(detail)).not.toMatch(/4321|8765/);
       expect(s).toContain("CNY 640");
     }
@@ -228,7 +230,9 @@ describe("T-0830 客户合并的操作日志：看不到这单提成的人遮成
     await prisma.entCommission.deleteMany({ where: { projectId: 丙单 } }); await prisma.entProjectPayment.deleteMany({ where: { projectId: 丙单 } }); await defaultClient.project.delete({ where: { id: 丙单 } });
     for (const 开 of [undefined, true]) {
       await 写能力开关("settle-base-off", 开);
-      expect(字(await 看(丙)), String(开)).not.toMatch(/4321|8765/);
+      const r = await 看(丙);
+      expect(r, String(开)).toHaveLength(1);
+      expect(字(r), String(开)).not.toMatch(/4321|8765/);
       expect((await 看(甲))[0].summary, "本人那单不误遮").toContain("已固定 4321");
     }
   });

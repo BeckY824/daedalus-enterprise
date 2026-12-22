@@ -104,6 +104,12 @@ export async function 我看得到的费用字段集(me: 谁): Promise<ReadonlyS
   return new Set((await 读费用字段们()).filter((f) => 能看字段(me, org, f)).map((f) => f.id));
 }
 
+/** 不看具体项目：每一个费用字段这个人都看得到（T-0836） */
+export async function 全部费用看得到(me: 谁): Promise<boolean> {
+  const org = await 权限组织();
+  return (await 读费用字段们()).every((f) => 能看字段(me, org, f));
+}
+
 /** 项目操作日志里的费用字段改动：先看得到项目金额，再按字段的谁能看筛；看不到的字段那几条整条不回 */
 export async function 读费用日志(me: 谁, projectId: string): Promise<{ id: string; at: string; 谁: string; 文: string }[]> {
   if (!结算开着()) return [];

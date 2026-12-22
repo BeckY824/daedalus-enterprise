@@ -19,7 +19,7 @@ import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 可标已开票键, 权限组织 } from "@/lib/enterprise/org";
 import { 开票列表财务 } from "@/lib/enterprise/permissions";
 import { 确认结算 } from "@/lib/project/settle-write";
-import { 补固定动作 } from "@/lib/project/settle-words";
+import { 补固定动作, 公式没固定找谁话 } from "@/lib/project/settle-words";
 import { 建合同, 改合同, 作废合同 } from "@/lib/project/contracts-db";
 import { 存项目费用值 } from "@/lib/project/fee-values";
 import { 停启费用字段 } from "@/lib/project/fee-fields-admin";
@@ -232,7 +232,7 @@ describe("自动补固定没人核对：公式用到的费用还空着就先不�
     expect(await 固定数()).toBeNull();
     expect((await 卡(管))?.公式?.后).toContain("编造密费没填");
     expect(JSON.stringify(await 卡(甲))).not.toContain("编造密费");
-    expect((await 卡(甲))?.公式?.后).toContain("有费用项没填");
+    expect((await 卡(甲))?.公式?.后, "不说有他看不到的费用（T-0836）").toBe(公式没固定找谁话);
     expect(await 以(管, () => 存项目费用值(管, pid, 密费, 0, "CNY", 时(5)))).toMatchObject({ ok: true, 变了: true });
     expect(await 固定数()).toBe(10000);
   });

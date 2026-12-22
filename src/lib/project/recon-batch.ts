@@ -19,6 +19,7 @@ import { 看已删 } from "@/lib/enterprise/soft-delete-core";
 import { 开票条件 } from "./invoiced-state";
 import { 取回款汇率 } from "./payment-fx-db";
 import { 撤销回款确认 } from "./proof-db";
+import { 带确认拒话, 接着写拒话 } from "./recon-formula-note";
 import { 导入拒, 比对带原行, 没写的, 退没看过, 外币缺汇率话, 没取到汇率不固定话, 要汇率的格, type 核对计划 } from "./recon-import";
 import type { 读到的表 } from "./recon-read";
 import { 核对写 } from "./recon-scope";
@@ -77,6 +78,8 @@ export const 固定变多话 = "预览之后，会当场固定提成的单变多
 export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开批选项): Promise<{ ok: true; 批次Id: string | null; 计划: 核对计划 } | 错> {
   const 依据 = 选.依据.trim();
   if (!依据 || [...依据].length > 20) return 拒("要写依据，最多 20 个字");
+  const 不带 = 选.带确认 ? 带确认拒话("页面") : null; // 脚本在备份之前已经用自己的话拒过
+  if (不带) return 拒(不带);
   const r = await 比对带原行(me, 表, new Date(), { 带确认: 选.带确认 });
   if (!r.ok) return r;
   const { 计划, 原行 } = r;
@@ -117,7 +120,7 @@ export async function 开核对批次(me: 操作人, 表: 读到的表, 选: 开
 
 // ---------------------------------------------------------------- 写
 
-export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写 } | 错;
+export type 写结果 = { ok: true; 批次Id: string; 完了: boolean; 写成步: number; 总步: number; 没写: 没成[]; 固定了: number; 预演会固定: number; /** 预演说会固定、写完没固定的单（没写完 = 空）；原因看 没写 */ 没固定: string[]; 另没写: 另没写 } | (错 & { /** 这一批现在不许接着写，再点也一样（接着写拒话） */ 不能写?: true });
 
 /** 能不能接着做这一批：导入的人本人或系统管理员 */
 async function 找批(me: 操作人, id: string): Promise<{ b: EntImportBatch; 管: boolean } | 错> {
@@ -150,6 +153,8 @@ export async function 写核对批次(me: 操作人, 批次Id: string, 选: { �
   if ("ok" in 找) return 找;
   if (找.b.status === "done") return 写的结果(批次Id);
   if (找.b.status !== "applying") return 拒("这一批已经撤回，或正在撤回");
+  const 不许 = await 接着写拒话(批次Id);
+  if (不许) return { ok: false, error: 不许, 不能写: true };
   return 核对写(async () => {
     const 接 = await 接上(批次Id, ["applying"], "applying");
     if ("ok" in 接) return 接;
