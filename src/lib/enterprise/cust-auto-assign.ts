@@ -61,20 +61,21 @@ export async function 暂不分配项目of(c: Pick<要看的客户, "id" | "sale
  * 这位操作人能不能对这位客户选自动分配：能 = 回拿去分的项目；不能 = 回原因（服务端照它拦）。
  * 角色先判（不是市场成员不查库）；规则开没开由调用方判（服务端在 进门，页面在 页面可自动分配）
  */
-export async function 能自动分配客户(me: 我, org: 组织, c: 要看的客户): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
+export async function 能自动分配客户(me: 我, org: 组织, c: 要看的客户, 不看付费?: true): Promise<{ ok: true; projectId: string } | { ok: false; error: string }> {
   if (!企业版() || !按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
   if (c.pool) return { ok: false, error: 公海里话 };
   if (!能转让客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return { ok: false, error: 不能转话 };
   if (!客户在市场手里(org, c)) return { ok: false, error: 不在市场手里话 };
   const projectId = await 暂不分配项目of(c);
   if (!projectId) return { ok: false, error: 不是暂不分配话 };
-  const 挡 = await 挡分配方式(me, 1);
+  const 挡 = await 挡分配方式(me, 1, 不看付费);
   if (挡) return { ok: false, error: 挡 };
   return { ok: true, projectId };
 }
 
 /**
  * 客户列表：批量转让框递不递自动分配那两个动作（客户 11-17）。只看人：企业版、市场成员、规则「线索分配」开着、分配方式「自动分配」他能用；
+ * 没开通自动分配（付费，T-0577）照样递：指定分配按方向列的人也从预看来，预看里一位都不能自动分，框就不摆「自动分配」。
  * 勾的客户是不是暂不分配，框打开时再按 能自动分配客户 一位一位判（批量客户自动分配预看）。不是市场成员先回 false，不多查库
  */
 export async function 批量可自动分配(me: 我): Promise<boolean> {
@@ -82,7 +83,7 @@ export async function 批量可自动分配(me: 我): Promise<boolean> {
   const org = await 读组织();
   if (!按区域分配of(org, me.id)) return false;
   if (!(await 规则开着("线索分配"))) return false;
-  return !(await 挡分配方式(me, 1));
+  return !(await 挡分配方式(me, 1, true));
 }
 
 /**
@@ -94,10 +95,10 @@ export async function 批量可自动分配(me: 我): Promise<boolean> {
 export async function 市场分配指定挡(me: 我, ids: readonly string[], 接手人: string): Promise<string | null> {
   if (!企业版() || 接手人 === me.id || !ids.length) return null;
   const org = await 读组织();
-  if (!市场分配限指定(org, me.id) || !(await 规则开着("线索分配")) || (await 挡分配方式(me, 1))) return null;
+  if (!市场分配限指定(org, me.id) || !(await 规则开着("线索分配")) || (await 挡分配方式(me, 1, true))) return null;
   const 们 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...ids] } }, select: { id: true, salesOwnerId: true, bizLine: true, pool: { select: { customerId: true } } } }));
   for (const c of 们) {
-    if ((await 能自动分配客户(me, org, c)).ok) return 指定问题(org, 接手人);
+    if ((await 能自动分配客户(me, org, c, true)).ok) return 指定问题(org, 接手人);
   }
   return null;
 }

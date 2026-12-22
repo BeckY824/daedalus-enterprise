@@ -16,6 +16,7 @@ import { 默认币种 } from "@/lib/currency";
 import type { 编辑项目改动, 交付项 } from "./db";
 import type { 画像改动 } from "./profile";
 import type { 项目成交钱 } from "./profile-rules";
+import { 金额重填话 } from "@/lib/disabled-why";
 
 /** page.tsx 的 只能看字段 里那几个名字（企业版字段权限表） */
 export type 字段权限名 = "商机金额" | "预计签约" | "痛点标注" | "合同状态";
@@ -296,14 +297,14 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
     case "钱": {
       const v = 值 as 钱格值 | null | undefined;
       // 金额框敲了认不出的字交上来是 NaN（components/AmountInput）
-      if (typeof v?.数 === "number" && Number.isNaN(v.数)) return "金额认不出，请重填";
+      if (typeof v?.数 === "number" && Number.isNaN(v.数)) return 金额重填话;
       if (v?.数 == null || !(v.数 > 0)) return "要大于 0";
       return v.币 ? null : "请选币种";
     }
     // 大于 0 才算填了（和 base-price-required.ts 读底价格 一个口径，E-1540 第 4 条）
     case "底价": {
       const 数 = (值 as 钱格值 | null | undefined)?.数;
-      if (typeof 数 === "number" && Number.isNaN(数)) return "金额认不出，请重填";
+      if (typeof 数 === "number" && Number.isNaN(数)) return 金额重填话;
       if (数 == null) return "还没填";
       if (!(数 > 0)) return "要大于 0";
       const 填时 = 底价填时的币(值, 环?.底价币);

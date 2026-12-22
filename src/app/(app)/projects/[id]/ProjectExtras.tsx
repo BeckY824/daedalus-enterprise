@@ -5,6 +5,8 @@ import { useCardName } from "./card-names";
 import { 计数题 } from "./ProjectFold";
 import { useRouter } from "next/navigation";
 import { Button, Card, Select, Space } from "antd";
+import { WhyOff } from "@/components/SchemeC";
+import { 金额重填话 } from "@/lib/disabled-why";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import AttachmentsPanel from "@/components/AttachmentsPanel";
 import FollowAttachments from "@/components/FollowAttachments";
@@ -331,7 +333,7 @@ export function ProjectPaymentsCard({ projectId, 回款们, 能改, 默认: 默�
           <DatePicker aria-label="回款时间" allowClear={false} value={日 ? dayjs(日, "YYYY-MM-DD") : null} onChange={(v) => set日(v ? v.format("YYYY-MM-DD") : null)} />
           <Select aria-label="回款币种" showSearch style={{ width: 130 }} value={币} options={币种选项()} onChange={(v: string) => set币(v)} />
           <AmountInput aria-label="回款金额" min={0.01} max={1e12} precision={2} placeholder="回款金额" style={{ width: 160 }} currency={币} value={数} onChange={set数} />
-          <SaveButton disabled={!日 || !数 || 金额认不出(数)} 做={记} 已保存="已记下">记一笔</SaveButton>
+          <WhyOff why={金额认不出(数) ? 金额重填话 : !日 ? "先选回款时间" : !数 && "先填回款金额，才能记"}><SaveButton disabled={!日 || !数 || 金额认不出(数)} 做={记} 已保存="已记下">记一笔</SaveButton></WhyOff>
         </Space>
       )}
       {能改 && 少了 && <div role="status" className="pay-short-hint">{少了}</div>}

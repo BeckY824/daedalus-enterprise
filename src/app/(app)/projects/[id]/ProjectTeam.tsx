@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Card, Input, Modal, Select, Space, Tag, Tooltip } from "antd";
+import { WhyOff } from "@/components/SchemeC";
+import { 金额重填话 } from "@/lib/disabled-why";
 import InlineConfirm from "@/components/InlineConfirm";
 import DatePicker from "@/components/BusinessDatePicker";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
@@ -187,7 +189,7 @@ export function ProjectEditModal({
       footer={(
         <Space>
           <Button onClick={不要了}>取消</Button>
-          <SaveButton disabled={!d.name.trim() || 钱认不出} 做={() => 跑给按钮(跑, () => 编辑项目(p.id, { ...d, amount: d.amount ?? 0, ...附带 }))} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton>
+          <WhyOff why={!d.name.trim() ? "先填项目名称，才能保存" : 钱认不出 && 金额重填话} placement="topRight"><SaveButton disabled={!d.name.trim() || 钱认不出} 做={() => 跑给按钮(跑, () => 编辑项目(p.id, { ...d, amount: d.amount ?? 0, ...附带 }))} 成了={() => { 稿.存好了(); onClose(); }}>保存</SaveButton></WhyOff>
         </Space>
       )}
     >
@@ -461,7 +463,7 @@ export function ProjectTeamCard({
           />
           <div className="pd-team-add-row">
             <Select className="pd-team-add-role" allowClear placeholder="角色" aria-label="新组员的角色" disabled={在忙} value={加角色} options={角色选项(角色们)} onChange={set加角色} />
-            <Button
+            <WhyOff why={!在忙 && !加谁 && (可加.length ? "先选要加进来的同事" : "在职成员都在组里了")}><Button
               disabled={!加谁 || 在忙}
               onClick={async () => {
                 if (!加谁) return;
@@ -475,7 +477,7 @@ export function ProjectTeamCard({
               }}
             >
               {企业版 ? "邀请" : "加进来"}
-            </Button>
+            </Button></WhyOff>
           </div>
         </div>
       )}

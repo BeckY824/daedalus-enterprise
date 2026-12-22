@@ -20,6 +20,7 @@ import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import ProjectsView from "./ProjectsViewLazy";
 import { 改项目下一步时间 } from "./actions";
 import { 项目页筛选 } from "./page-query";
+import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 /** 项目页（看板 / 列表）认的地址栏参数 */
 export type 项目页参数 = { keyword?: string; ownerId?: string; pool?: string; recycled?: string; f?: string; phase?: string; node?: string; creator?: string; channelId?: string; channelIds?: string; level?: string; projTag?: string; source?: string; createdFrom?: string; createdTo?: string; onlyNew?: string; stat?: string; open?: string; dz?: string; ss?: string; phone?: string; page?: string; pageSize?: string; sort?: string; q?: string; hl?: string };
@@ -63,5 +64,5 @@ export async function 项目页(me: SessionUser, 原: 项目页参数, 客户页
   }
   const 赢单注 = 没填 ? <UnsignedDateNote n={没填.没算} 暂按={没填.暂按} 链接={没填链接} /> : null;
   const 三态点 = 客户页 ? await 看板三态点([...d.行, ...Object.values(d.每列 ?? {}).flat()]) : undefined;
-  return <ProjectsView 我id={me.id} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
+  return <ProjectsView 我id={me.id} 三态点={三态点} {...d} 存下一步={改项目下一步时间} 列={看板分列(d.行, 企业版() ? 字典of(true, d.出口叫法) : undefined, sp.phase, d.看板合计, d.每列)} 线索分配开着={线索分配开着} 能自动分配={能自动分配} 没开通自动={!自动分配能用()} 能分公海客户项目={能自动分配 && 能管公海(me, await 读组织())} 待交接={企业版() && !客户页 ? await 离职交接入口(me) : null} 高亮={typeof hl === "string" && hl ? hl : undefined} 客户页={!!客户页} 基址={落在?.基址} 标题={落在?.标题} 换回客户列表={!!落在?.换回客户列表} 能新建客户={!!落在?.能新建客户} 顶条={赢单注 ? (落在?.顶条 ? <>{落在.顶条}{赢单注}</> : 赢单注) : 落在?.顶条} 能新建={落在?.换回客户列表 ? !!落在.能新建客户 : 客户页 ? undefined : 能新建(me, await 权限组织())} />;
 }

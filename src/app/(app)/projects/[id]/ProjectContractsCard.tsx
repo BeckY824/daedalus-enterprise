@@ -10,6 +10,8 @@ import { useRouter } from "next/navigation";
 import { Button, Card, Input, Select } from "antd";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import SaveButton from "@/components/SaveButton";
+import { WhyOff } from "@/components/SchemeC";
+import { 金额重填话 } from "@/lib/disabled-why";
 import { useConsequence } from "@/components/ConsequenceDialog";
 import { 币种选项, 金额, 默认币种 } from "@/lib/currency";
 import { 合同类型们 } from "@/lib/project/contracts";
@@ -52,7 +54,7 @@ function 表单({ 值, 改, 能存, 做, 取消, 说明, 存字 }: { 值: 草稿
         <Select aria-label="合同币种" showSearch value={值.币} options={币种选项()} onChange={(v: string) => 改({ ...值, 币: v })} />
       </div>
       <div className="pc-form-row">
-        <SaveButton disabled={!能存 || 缺} 做={做} 已保存="已保存">{存字}</SaveButton>
+        <WhyOff why={缺 && (金额认不出(值.数) ? 金额重填话 : "先填合同金额，才能存")}><SaveButton disabled={!能存 || 缺} 做={做} 已保存="已保存">{存字}</SaveButton></WhyOff>
         <Button onClick={取消}>取消</Button>
       </div>
     </div>

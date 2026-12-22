@@ -48,6 +48,7 @@ import { 同号标题问题, 同号留痕标题不能改话, 是同号留痕 } f
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 顺排附带, type 顺排选 } from "@/lib/follow-next-plan";
 import { AI计划行, 顺排下次跟进 } from "./NextPlanPick";
+import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
@@ -165,7 +166,7 @@ export default function FollowUpForm({
   record,
   contacts: 给定联系人,
   opportunities: 给定商机,
-  projects = null,
+  projects: 给的项目 = null,
   售后项目 = null,
   只记售后 = false,
   新建项目,
@@ -251,6 +252,11 @@ export default function FollowUpForm({
   const status = Form.useWatch("status", form);
   const 创建过期待办 = !record?.id && (type === "TASK" || type === "REMIND") && status !== "已完成" && dueAt && (dueHasTime ? dueAt.valueOf() < 此刻() - 60_000 : 是逾期(dueAt.format("YYYY-MM-DD")));
 
+  /** 点「建一个培育项目」建好的（T-0763）：不等页面把新名单带回来，先并进「关联项目」，只有一个就自动选中；关框清掉 */
+  const [刚建, set刚建] = useState<建好的培育 | null>(null);
+  const projects = 给的项目 && 刚建 ? [...刚建.项目们, ...给的项目.filter((p) => !刚建.项目们.some((x) => x.id === p.id))] : 给的项目;
+  /** 建好就换成新项目（之前在下拉里选过售后的不算）；几个要人选 */
+  const 建好了 = (r: 建好的培育) => { set刚建(r); form.setFieldsValue({ projectId: r.项目们.length === 1 ? r.项目们[0].id : undefined }); };
   const projectId = Form.useWatch("projectId", form) as string | undefined;
   const 沟通时刻 = Form.useWatch("occurredAt", form) as ReturnType<typeof dayjs> | undefined;
   const 下一步时刻 = Form.useWatch("下一步时间", form) as ReturnType<typeof dayjs> | null | undefined;
@@ -394,6 +400,7 @@ export default function FollowUpForm({
     // 下次打开「同时完成计划」重新默认勾上。在关闭的事件里复位，不放 effect（同上）
     set收口(true);
     set近况(null);
+    set刚建(null);
     set更多开(null);
     set卡点(空卡点);
     set附件们([]);
@@ -487,7 +494,7 @@ export default function FollowUpForm({
       },
       (name) => form.isFieldTouched(name),
     );
-    form.setFieldsValue(填);
+    form.setFieldsValue(填); if ("type" in 填) 人改过类型.current = true; // AI 认出的方式也算定了：一键建好项目时不冲回默认
     setExtras({
       tasks: d.tasks.map((t) => ({ ...t, checked: true })),
       plan: d.plan ? { ...d.plan, checked: true } : null,
@@ -887,12 +894,22 @@ export default function FollowUpForm({
     <Form.Item label="关联项目">
       <div className="fu-np" role="note">
         <span className="fu-np-note">{没项目说法}</span>
+        {新建项目 && customerId && <QuickNurture customerId={customerId} on建好={建好了} />}
         {新建项目 ? (
           <Button size="small" type="primary" ghost onClick={新建项目}>新建项目</Button>
         ) : 新建项目 === null && 没项目说法 === 沟通没项目话 ? (
           <span className="fu-np-ask">{请负责人建项目话}</span>
         ) : null}
       </div>
+    </Form.Item>
+  );
+
+  /** 「关联项目」那一格。成交过、没有在推项目（T-0763）：售后下拉下面也能一键建；记售后回访时不摆 */
+  const 可一键 = !!新建项目 && !!customerId && projects?.length === 0 && !只记售后;
+  const 项目格 = 没项目 ? 没项目块 : (
+    <Form.Item name="projectId" label="关联项目" rules={[{ required: true, message: "请选择关联项目" }]}
+      extra={刚建 ? 建好话(刚建) : 可一键 ? <div className="fu-np"><QuickNurture customerId={customerId} on建好={建好了} /></div> : undefined}>
+      <Select placeholder={售后项目?.length ? 项目占位 : (projects?.length ?? 0) > 1 ? "有几个在推项目，选一个" : "选择项目"} options={项目选项} />
     </Form.Item>
   );
 
@@ -992,11 +1009,7 @@ export default function FollowUpForm({
                   10-26 白板：「沟通跟进记录必须选项目当前阶段」。有在推项目就必选、不能清空；几个时不预选（11-17 不猜）；
                   一个能记的在推项目都没有：沟通记不了，说先建项目、给「新建项目」（11-17 沟通必须挂项目，取代 P-界面-35）
                 */}
-                {!没项目 ? (
-                  <Form.Item name="projectId" label="关联项目" rules={[{ required: true, message: "请选择关联项目" }]}>
-                    <Select placeholder={售后项目?.length ? 项目占位 : projects.length > 1 ? "有几个在推项目，选一个" : "选择项目"} options={项目选项} />
-                  </Form.Item>
-                ) : 没项目块}
+                {项目格}
               </Col>
             ) : <Col span={24}>
               <Form.Item name="opportunityId" label="关联商机">
@@ -1197,15 +1210,7 @@ export default function FollowUpForm({
             </Col>
             {projects ? !record?.id && (
               <Col span={没项目 ? 24 : 12}>
-                {/*
-                  10-26 白板：「沟通跟进记录必须选项目当前阶段」。有在推项目就必选、不能清空；几个时不预选（11-17 不猜）；
-                  一个能记的在推项目都没有：沟通记不了，说先建项目、给「新建项目」（11-17 沟通必须挂项目，取代 P-界面-35）
-                */}
-                {!没项目 ? (
-                  <Form.Item name="projectId" label="关联项目" rules={[{ required: true, message: "请选择关联项目" }]}>
-                    <Select placeholder={售后项目?.length ? 项目占位 : projects.length > 1 ? "有几个在推项目，选一个" : "选择项目"} options={项目选项} />
-                  </Form.Item>
-                ) : 没项目块}
+                {项目格}
               </Col>
             ) : <Col span={12}>
               <Form.Item name="opportunityId" label="关联商机">

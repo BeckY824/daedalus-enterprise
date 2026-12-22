@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma";
 import { 客户筛选条件, 只按页签, type 客户条件 } from "./query";
+import { 去掉失效电话筛选 } from "@/lib/enterprise/stale-phone-filter";
 import { 仅项目安全条件, 仅项目筛选口径 } from "@/lib/enterprise/project-only-customers";
 
 /** 客户页看板认的地址栏参数：客户页那一行筛选（客户条件）+ 看板自己的阶段 / 进程 / 页码 / 每页条数 / 排序 */
@@ -20,3 +21,6 @@ export async function 客户页看板条件(sp: 客户页看板地址): Promise<
   const 仅项目 = 仅项目安全条件(Object.fromEntries(Object.entries(客户的).filter(([k]) => k in 仅项目筛选口径)));
   return { 项目: { phase, node, page, pageSize, sort }, 客户: 只按页签(w) ? null : w, 仅项目客户: 仅项目 };
 }
+
+/** 首屏用：地址上留着、已经不生效的电话筛选先去掉（T-0805）；「再看」那头页面交回来的查询串已经去掉了，见 board-more-keep.ts 看板查询串 */
+export const 客户页看板首屏条件 = async (sp: 客户页看板地址, userId: string) => 客户页看板条件(await 去掉失效电话筛选(sp, userId));

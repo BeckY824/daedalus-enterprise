@@ -261,7 +261,7 @@ export async function 写一步(me: 操作人, s: 步, 依据: string, deps?: Pa
     case "已开票": return 改已开票金额(me, 号, v.已开票金额 as number, undefined, 依据, 现在);
     case "可开票": return 改可开票金额(me, 号, v.可开票金额, 依据, 现在);
     case "回款确认": return 确认回款(me, 号, 现在, 确认写法[String(v.写法)] ?? undefined);
-    case "结算确认": return 确认结算(me, 号, { 结算金额: v.结算金额 as number, 币种: v.币种 as string, 底价: v.底价 as number | null }, 现在);
+    case "结算确认": return 确认结算(me, 号, { 结算金额: v.结算金额 as number, 币种: v.币种 as string, 底价: v.底价 as number | null }, 现在, { 自动取汇率: deps ?? {} });
   }
 }
 

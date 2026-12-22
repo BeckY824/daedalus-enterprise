@@ -10,6 +10,7 @@
  * - 第一期不做强录：命中只拦截提示 + 台账留痕；第三档（绕过强录）随强录推迟，常量留着、不触发。
  * - 申请挂靠记下来、定审批人（客户现在的负责人，换负责人时跟着换）、在职就通知他；审批、24 小时转实线上级、批准后的只读卡在 attach-approval.ts（P-挂靠-02 / P-看-13）。
  */
+import { 自动分配能用 } from "./auto-assign-on";
 import { 是待补名 } from "./customer-name-rule";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "./switch";
@@ -27,7 +28,7 @@ import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
-import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+import { 并进未建, 读未建线索, type 未建线索记录 } from "./unbuilt-record";
 import { 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的 } from "./pool-line-guard";
@@ -130,6 +131,9 @@ export { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
 
 /** 往一行上记待补建：原来没有 = 存成一个对象；已有 = 追加成数组（不盖掉前一次，同一人 10 分钟内再交两次都留得下） */
 function 追加未建(原: string | null | undefined, 记录: 未建线索记录): string {
+  // 同一条咨询已经留着（连点、两个标签页）：认那一条，不多留
+  const 并 = 并进未建(原, 记录);
+  if (并) return 并;
   const 已有 = 读未建线索(原);
   // 原来有字却读不出（不该有）：原样包进数组留着，不丢
   if (原 && !已有.length) return JSON.stringify([原, 记录]);
@@ -486,7 +490,7 @@ export function 名撞说法(r: 名撞结论, 客户叫法 = "客户", 有确认
     const 名 = 客户名 ? `「${客户名}」` : "";
     if (种 === "别线") return `别线公海已有这个${客户叫法}，不能新建：请找那条线的人领回再协同`;
     if (种 === "可领") return `公海里已有${同}的${客户叫法}${名}，不能新建：请到公海领取它，再在它名下建项目`;
-    if (种 === "查重领取") return `公海里已有${同}的${客户叫法}${名}，不能新建：你的角色不能直接领取公海里的${客户叫法}，在新建线索页点「按规则分配」，可在这位${客户叫法}下新建线索项目并写一条沟通，系统按规则自动分给销售`;
+    if (种 === "查重领取") return `公海里已有${同}的${客户叫法}${名}，不能新建：你的角色不能直接领取公海里的${客户叫法}，在新建线索页点「${自动分配能用() ? "按规则分配" : "领取并指定分配"}」，可在这位${客户叫法}下新建线索项目并写一条沟通，${自动分配能用() ? "系统按规则自动分给销售" : "由你选一位销售接手"}`;
     if (种 === "不能领") return `公海里已有${同}的${客户叫法}${名}，不能新建：你的角色不能领取公海里的${客户叫法}，请找销售或销售管理领取后协同`;
     return `已有${同}的${客户叫法}，暂时没有负责人，不能新建：请找系统管理员处理`;
   }

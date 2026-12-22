@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input, Modal, Popconfirm, Tag, Timeline, Tooltip } from "antd";
+import { Button, Input, Modal, Popconfirm, Tag, Timeline } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import DatePicker from "@/components/BusinessDatePicker";
 import DictSelect from "@/components/DictSelect";
 import { 其他没写好 } from "@/lib/enterprise/dict-kinds";
@@ -150,11 +151,9 @@ export default function LeadVerifyPanel({
   // 停在潜客培育的（F-079）：复核有效后的接受复核 / 认领不推进、不查有效沟通，这两道门不适用
   const 推不了 = v.潜客 ? null : 缺有效沟通话 ?? 不给推;
   const 推按钮 = (文字: string, 做: () => void, testid: string) => (
-    <Tooltip title={推不了 ?? undefined}>
-      <span>
-        <Button size="small" type="primary" disabled={忙 || !!推不了} onClick={做} data-testid={testid}>{文字}</Button>
-      </span>
-    </Tooltip>
+    <WhyOff why={推不了}>
+      <Button size="small" type="primary" disabled={忙 || !!推不了} onClick={做} data-testid={testid}>{文字}</Button>
+    </WhyOff>
   );
   // E-1012：代判有效 / 接受复核和正常判有效同一道门（服务端 代判缺有效沟通 算好给的缺项），缺着按钮灰、写明缺哪几项
   const 代判缺 = 代判 && 代判.选项.some((o) => o === "有效" || o === "接受复核") && 代判.步 !== "市场复核" ? (代判.缺项 ?? []) : [];

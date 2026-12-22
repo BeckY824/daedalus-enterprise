@@ -112,6 +112,30 @@ export async function 别线公海项目只给名(userId: string, 项目ids: rea
   return new Set(ids.filter((id) => !照给.has(id)));
 }
 
+/**
+ * 沟通、计划挂的项目算不算别线：项目自己在别线公海，或项目的客户在别线公海（项目没进公海也算，T-0803）。
+ * 两半就是 非别线公海客户条件 和 非别线项目条件，这里只并起来；null = 不加（开关关着、不限线的人）
+ */
+export async function 非别线沟通项目条件(me: 谁): Promise<Prisma.ProjectWhereInput | null> {
+  const [非别客, 公海的] = [await 非别线公海客户条件(me), await 非别线公海项目条件(me)];
+  return 非别客 && 公海的 && { AND: [{ customer: { is: 非别客 } }, { OR: [项目不在公海, 公海的] }] };
+}
+
+/** 这批项目里算别线的（按 非别线沟通项目条件 取反）。只传没删的项目：查不到的也算别线 */
+export async function 别线沟通项目们(me: 谁, 项目ids: readonly string[]): Promise<Set<string>> {
+  const ids = [...new Set(项目ids)];
+  const 条件 = ids.length ? await 非别线沟通项目条件(me) : null;
+  if (!条件) return new Set();
+  const 照给 = new Set((await 看全部(() => 分段查(ids, (段) => prisma.project.findMany({ where: { AND: [{ id: { in: 段 } }, 条件] }, select: { id: true } })))).map((p) => p.id));
+  return new Set(ids.filter((id) => !照给.has(id)));
+}
+
+/** 跨客户查沟通用的 where：挂在别线项目上的只留自己写的。null = 不加 */
+export async function 非别线项目沟通条件(me: 谁): Promise<Prisma.FollowUpWhereInput | null> {
+  const 条件 = await 非别线沟通项目条件(me);
+  return 条件 && { OR: [{ ownerId: me.id }, { projectNode: { is: null } }, { projectNode: { is: { project: { is: 条件 } } } }] };
+}
+
 /** 计划 / 待办的收窄：同事在别线公海客户上的不给，自己名下的照给；null = 不加（计划页、AI 盯盘 team 共用） */
 export async function 非别线事项条件(me: 谁 | string): Promise<{ OR: [{ ownerId: string }, { customer: { is: Prisma.CustomerWhereInput } }] } | null> {
   const 非别 = await 非别线公海客户条件(me);

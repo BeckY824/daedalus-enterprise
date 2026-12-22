@@ -19,6 +19,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Checkbox, Dropdown, Grid, Segmented, Select, Space, Tag } from "antd";
 import type { MenuProps } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import { CloseOutlined, MoreOutlined, RightOutlined } from "@ant-design/icons";
 import DataList, { type 列 } from "@/components/DataList";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -1109,7 +1110,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     return (
       <Space size={6} wrap>
         <b className="pool-sel-n">已选 {选中.length} 位</b>
-        <Button size="small" type="primary" loading={批忙} disabled={!ids.length}
+        <WhyOff why={!ids.length && "勾的里没有能恢复的无效客户，换勾标了无效的再试"}><Button size="small" type="primary" loading={批忙} disabled={!ids.length}
           onClick={async () => {
             if (批忙) return;
             set批忙(true);
@@ -1122,7 +1123,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
             set结果({ 文案: res.updated ? `已恢复 ${数(res.updated)} 位客户到公海，现在能领了${res.unchanged ? `；另有 ${数(res.unchanged)} 位已经恢复过` : ""}` : "这几位已经恢复过了", 没领到: [] });
           }}>
           批量恢复到公海（{数(ids.length)} 位）
-        </Button>
+        </Button></WhyOff>
         {批错 && <span className="pool-err" role="alert">{批错}</span>}
       </Space>
     );

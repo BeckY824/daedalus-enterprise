@@ -305,11 +305,14 @@ describe("闸的记录行：不随天数长、崩掉的残留顺手清、不外�
     expect(键们).not.toContain(`ai-card-flight|${甲}|速览|坏值项目`);
   });
   it("这些键不外露：不在同步名单、不写操作日志", async () => {
-    const 前 = await prisma.auditLog.count();
+    await prisma.auditLog.deleteMany();
     expect((await 生成项目复盘卡(项目id, 甲, 现)).ok).toBe(true);
     expect((await 生成战前速览({ projectId: 项目id }, 甲, { 授权状态: 授权态, 现在: 现 })).ok).toBe(true);
     expect((await 闸行们()).length).toBeGreaterThan(0);
-    expect(await prisma.auditLog.count()).toBe(前);
+    // 日志里只有两条用量（T-0765：成功各记一次 ai_use），闸自己的键一个字不进
+    const 日志 = await prisma.auditLog.findMany();
+    expect(日志.map((x) => `${x.action}:${x.entityId}`).sort()).toEqual(["ai_use:prebrief", "ai_use:reviewCard"]);
+    expect(JSON.stringify(日志)).not.toContain("ai-card-");
     expect(同步的设置.some((k) => k.startsWith("ai-card-"))).toBe(false);
   });
 });

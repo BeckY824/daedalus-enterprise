@@ -305,6 +305,17 @@ describe("六、外币结算没汇率要拦（203 第 5 条）+ 解锁两个开�
     expect(await 填(财务, "USD", undefined, server(usd))).toMatchObject({ ok: true });
     expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ source: "auto", rate: val(usd, FRI) });
   });
+  it("取汇率那几秒里订单退回又重进、换了日子：旧日子的率不落，重试按新日子取", async () => {
+    await 开财务(true);
+    const 新日 = add(FRI, -1), 真 = server(usd);
+    await prisma.entProjectFx.deleteMany({});
+    await prisma.entProjectFx.create({ data: { projectId: 项目id, currency: "USD", day: FRI } });
+    const 途中换日 = vi.fn(async (u: string | URL | Request) => { await 以谁的身份(管.id, () => 进订单(new Date(此刻().getTime() - 86400000))); return 真(u); });
+    expect(await 填(财务, "USD", undefined, 途中换日)).toMatchObject({ ok: false, error: "汇率未取到，请稍后重试，或在这里手动录汇率和原因" });
+    expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ rate: null, day: 新日 });
+    expect(await 填(财务, "USD", undefined, 真)).toMatchObject({ ok: true });
+    expect(await prisma.entProjectFx.findFirstOrThrow({ where: { currency: "USD" } })).toMatchObject({ rate: val(usd, 新日), day: 新日 });
+  });
   it("确认结算：没率照拒（老数据）；人民币不拦", async () => {
     await 开财务(true);
     await prisma.project.update({ where: { id: 项目id }, data: { settleCurrency: "USD", settleAmount: 100, settleStatus: "待确认" } });

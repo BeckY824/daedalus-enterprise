@@ -4,6 +4,7 @@ import { 下一步选择器属性 } from "@/lib/project/next-step-picker";
 import { 选择器取值 } from "@/lib/project/next-step-time";
 import { useState } from "react";
 import { Button, Input, Modal } from "antd";
+import { WhyOff } from "@/components/SchemeC";
 import DatePicker from "@/components/BusinessDatePicker";
 import { useBusiness } from "@/lib/business-client";
 import { 跟进类型们 } from "@/lib/constants";
@@ -124,11 +125,10 @@ function Body({
       ), 要下一步)}
       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginTop: 16 }}>
         <Button onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
-        <Button
+        <WhyOff why={差} placement="topRight"><Button
           type="primary"
           disabled={!!差}
           loading={交中}
-          title={差 || undefined}
           onClick={async () => {
             set交中(true);
             try {
@@ -139,7 +139,7 @@ function Body({
           }}
         >
           转为项目
-        </Button>
+        </Button></WhyOff>
       </div>
     </div>
   );

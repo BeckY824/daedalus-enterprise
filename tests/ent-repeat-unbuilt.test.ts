@@ -1,14 +1,14 @@
 /**
  * 「挂靠申请」页「重复咨询待补建」+ 补建 / 不补建（lib/enterprise/repeat-unbuilt.ts，P-公海-15 后半，客户 E-227 三处默认）：
- *   - 补建三种落点（按点的那一刻）：客户负责人能接 → 他名下（指定分配）；还不能 → 按区域自动分配；还挑不到 → 回「要手选」+ 这条线能接的销售，选一位再点
+ *   - 补建两种落点（按点的那一刻）：客户负责人能接 → 他名下（指定分配）；还不能 → 回「要手选」+ 这条线能接的销售，选一位再点（T-0577：不由系统挑人）
  *   - 建法同出口 C：项目名「重复咨询-编号」、来源 / 原始客户 / 序号、创建人 = 交的市场同事；渠道、对接人、沟通用记录里的，沟通记录人 = 市场同事、时间照当时、标建项目带出
  *   - 补建后：记录「已补建」+ 谁 / 几点 / 补成哪条线索；接手销售收分配通知、市场同事收「已补建」；操作日志
  *   - 不补建必须写原因，标已关闭、通知市场同事
  *   - 客户进公海：进公海那一刻自动关；点的时候才发现在公海也就地关
  *   - 并发：两个人同时点补建同一条只成一次，后到的回「已被处理」
- *   - 谁看得到：这条线的销售管理、系统管理员看全部；交的市场同事只看自己的、只有客户编号；销售这一栏不出现、点不了
+ *   - 谁看得到：客户负责人的直属上级、系统管理员看全部；交的市场同事只看自己的、只有客户编号；销售这一栏不出现、点不了
  *   - 出口 C 没建的那条通知点进来就是这一栏（link）
- *   - 审查补记：沟通方式原样补回、序号撞号重来、项目上第二条分配日志、负责人进事务刚到上限改走自动分配、栏不截条数、手选的人事务里再核、刷新客户详情、补建 / 不补建同时点、事务前刚进公海
+ *   - 审查补记：沟通方式原样补回、序号撞号重来、项目上第二条分配日志、负责人进事务刚到上限改走手选、栏不截条数、手选的人事务里再核、刷新客户详情、补建 / 不补建同时点、事务前刚进公海
  */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 import { businessValueOf } from "@/lib/business-clock";
@@ -67,14 +67,14 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
-import { 自动分配不参与key, 不设配额key, 月份 } from "@/lib/enterprise/lead-assign";
+import { 自动分配不参与key } from "@/lib/enterprise/lead-assign";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { 出口C建线索 } from "@/app/(app)/customers/repeat-inquiry-actions";
-import { 出口C项目名, 规则关着为什么 } from "@/lib/enterprise/repeat-inquiry";
+import { 出口C项目名, 负责人接不了为什么, 负责人到上限为什么 } from "@/lib/enterprise/repeat-inquiry";
 import { 补建待补建, 不补建待补建 } from "@/app/(app)/projects/attach/unbuilt-actions";
 import {
-  读待补建栏, 待补建栏链接, 不能处理待补建话, 不补建要原因话, 已被处理话, 要手选话, 补建成了话, 手选的人接不了话,
+  读待补建栏, 待补建栏链接, 不能处理待补建话, 不补建要原因话, 已被处理话, 补建成了话, 手选的人接不了话,
 } from "@/lib/enterprise/repeat-unbuilt";
 import { 读未建线索, 未建键, 进公海关原因 } from "@/lib/enterprise/unbuilt-record";
 import { 记换负责人 } from "@/lib/owner-log-db";
@@ -102,8 +102,6 @@ async function 同事客户(owner: string): Promise<{ id: string; 号: string; �
   return { id: c.id, 号, 王: 王.id };
 }
 const 沟通 = { type: "PHONE", content: "老客户来电问新一期报价", occurredAt: "2026-11-20 10:00" };
-const 记一条 = (u: 人) => prisma.entLeadAssign.create({ data: { toUserId: u.id, fromUserId: 总管.id, byUserId: 总管.id, line: "内贸", kind: "营销", counted: true, month: 月份(), way: "自动分配" } });
-const 设配额 = (u: 人, quota: number) => prisma.entLeadQuota.upsert({ where: { userId: u.id }, create: { userId: u.id, quota, setById: 总管.id }, update: { quota } });
 const 上限 = async (每人: Record<string, number>) => {
   await setSetting("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: 每人 } });
   invalidateSettingsCache();
@@ -136,6 +134,7 @@ beforeEach(async () => {
   乙 = await 造人("yi", "销售乙某", "sales", "内贸");
   内销管 = await 造人("smgr1", "内销管某", "sales_mgr", "内贸");
   外销管 = await 造人("smgr2", "外销管某", "sales_mgr", "外贸");
+  await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { managerId: 外销管.id } }); // 外贸甲的直属上级（T-0577：由他指定）
   await setSetting("business", { projectMode: true });
   await setSetting(规则.线索分配.key, true);
   await setSetting(自动分配不参与key, { [总管.id]: "禁止", [内销管.id]: "禁止", [外销管.id]: "禁止" });
@@ -147,7 +146,7 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
-describe("补建三种落点", () => {
+describe("补建落点", () => {
   it("落点 1：负责人这时能接了 → 建在他名下（指定分配）；建法同出口 C，沟通记录人是市场同事、时间照当时；记录已补建、两边收通知、留日志", async () => {
     const c = await 到上限留一条();
     const { 键, 记 } = await 待补建of(c.id);
@@ -187,46 +186,50 @@ describe("补建三种落点", () => {
     expect(await prisma.auditLog.count({ where: { entity: "Project", entityId: p.id, action: "create" } })).toBe(1);
   });
 
-  it("落点 2：负责人还接不了 → 按区域自动分配（交销售那一套），记自动分配", async () => {
+  it("落点 2：负责人还接不了 → 不自动分配，回要手选；上级选了才建，记指定分配；客户不动", async () => {
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
     await setSetting(自动分配不参与key, { [总管.id]: "禁止", [内销管.id]: "禁止", [外销管.id]: "禁止", [外贸甲.id]: "暂停" });
-    await setSetting(不设配额key, false);
     invalidateSettingsCache();
-    await 设配额(乙, 1);
-    await 记一条(乙);
     const c = await 同事客户(外贸甲.id);
     当(市场);
     expect(await 出口C建线索("手机号", c.号, 沟通, { 渠道: 新渠道, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
     const { 键, 记 } = await 待补建of(c.id);
     expect(记).toMatchObject({ 类: "没人接", 线: "内贸" });
-    // 乙的配额放开：内贸的销售管理补建 → 自动分给乙
-    await 设配额(乙, 5);
-    当(内销管);
-    expect(await 补建待补建(键)).toEqual({ ok: true, 提示: 补建成了话(乙.name, "自动分配") });
+    当(外销管);
+    expect(await 补建待补建(键)).toEqual({ ok: false, 要手选: { 为什么: 负责人接不了为什么, 候选: [{ id: 乙.id, 名: 乙.name }] } });
+    expect(await prisma.entLeadAssign.count()).toBe(0);
+    expect(await 补建待补建(键, 乙.id)).toEqual({ ok: true, 提示: 补建成了话(乙.name, "手选") });
     const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
-    expect(p).toMatchObject({ ownerId: 乙.id, creatorId: 市场.id, contactId: c.王 });
-    expect(await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } })).toMatchObject({ toUserId: 乙.id, way: "自动分配", counted: true });
+    expect(p).toMatchObject({ ownerId: 乙.id, creatorId: 市场.id, contactId: c.王, node: "线索验证", flowLine: "内贸", awaitAssignAt: null });
+    expect(await prisma.entLeadAssign.findFirstOrThrow({ where: { projectId: p.id } })).toMatchObject({ toUserId: 乙.id, way: "指定分配", counted: true });
     // 客户不动
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: c.id } })).salesOwnerId).toBe(外贸甲.id);
-    expect((await 待补建of(c.id)).记.处理?.线索?.落法).toBe("自动分配");
+    expect((await 待补建of(c.id)).记.处理?.线索?.落法).toBe("手选");
+    // P-公海-16：客户负责人也收一条，链接只到客户页、不带线索
+    const 负责人通知 = await prisma.entNotice.findMany({ where: { userId: 外贸甲.id, kind: "分配" } });
+    expect(负责人通知).toHaveLength(1);
+    expect(负责人通知[0].link).toBe(`/customers/${c.id}`);
+    expect(`${负责人通知[0].title}${负责人通知[0].body}`).not.toContain(p.id);
   });
 
-  it("落点 3：还挑不到 → 回要手选 + 这条线能接的销售；夹带不能接的人不认；选一位再点 → 指定分配给他", async () => {
-    // 客户负责人是市场管理（不是销售，接不了）；规则「线索分配」关着 = 没有自动分配
+  it("落点 2（规则「线索分配」关着、没有上级 → 系统管理员）：回要手选 + 这条线能接的销售；夹带不能接的人不认；选一位再点 → 指定分配给他", async () => {
+    // 客户负责人是市场管理（不是销售，接不了）
     await setSetting(规则.线索分配.key, false);
     invalidateSettingsCache();
     const c = await 同事客户(市场管.id);
     当(市场);
     expect(await 出口C建线索("手机号", c.号, 沟通, { 渠道: 新渠道, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
     const { 键 } = await 待补建of(c.id);
-    // 规则关着只通知系统管理员：系统管理员点
+    // 没填直属上级：系统管理员点
     当(总管);
     const r = await 补建待补建(键);
-    expect(r).toMatchObject({ ok: false, 要手选: { 为什么: 规则关着为什么 } });
+    expect(r).toMatchObject({ ok: false, 要手选: { 为什么: 负责人接不了为什么 } });
     const 候选 = "要手选" in r ? r.要手选.候选.map((x) => x.id) : [];
-    expect(候选).toEqual(expect.arrayContaining([乙.id, 外贸甲.id]));
+    expect(候选).toContain(乙.id);
+    expect(候选).not.toContain(外贸甲.id); // 按客户号码定内贸，外贸的不列（规则关着也一样）
     expect(候选).not.toContain(市场.id);
     expect(候选).not.toContain(市场管.id);
-    expect(要手选话(规则关着为什么)).toContain("选一位");
     expect(await prisma.project.count({ where: { customerId: c.id } })).toBe(1);
     expect(await 补建待补建(键, 市场.id)).toEqual({ ok: false, error: 手选的人接不了话 });
     expect(await 补建待补建(键, 乙.id)).toEqual({ ok: true, 提示: 补建成了话(乙.name, "手选") });
@@ -284,7 +287,7 @@ describe("不补建、进公海、并发", () => {
 });
 
 describe("谁看得到、谁点得了", () => {
-  it("这条线的销售管理、系统管理员看全部内容；别的线的销售管理看不到这条；市场同事只看自己的、只有客户编号；销售这一栏没有、点不了", async () => {
+  it("客户负责人的直属上级、系统管理员看全部内容；别的销售管理看不到这条；市场同事只看自己的、只有客户编号；销售这一栏没有、点不了", async () => {
     const c = await 到上限留一条();
     const { 键 } = await 待补建of(c.id);
     const 外 = await 读待补建栏(外销管);
@@ -325,18 +328,24 @@ describe("谁看得到、谁点得了", () => {
   });
 
   it("已补建那行：补成的线索名带链接（最终地址）只给进得了那条项目的人；进不了、删了的只有字、不给地址", async () => {
-    const c = await 到上限留一条();
+    // 负责人暂停，直属上级（外销管）指定给别人的下属乙
+    // 原负责人没设业务线：按客户号码定内贸（设了就按他的线列人，见 ent-repeat-manual-assign.test.ts）
+    await prisma.entMember.update({ where: { userId: 外贸甲.id }, data: { line: null } });
+    await setSetting(自动分配不参与key, { [外贸甲.id]: "暂停" });
+    invalidateSettingsCache();
+    const c = await 同事客户(外贸甲.id);
+    当(市场);
+    expect(await 出口C建线索("手机号", c.号, 沟通, { 渠道: 新渠道, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
     const { 键 } = await 待补建of(c.id);
-    await 上限({});
     当(外销管);
-    expect((await 补建待补建(键)).ok).toBe(true);
+    expect((await 补建待补建(键, 乙.id)).ok).toBe(true);
     const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
     const 结果 = async (u: 人) => (await 读待补建栏(u)).管!.find((x) => x.键 === 键)!.结果!;
     // 系统管理员（没设线的总管理）进得了这条项目：给地址（看得到客户 = 直接落客户页项目页签），话照旧
     const 有 = await 结果(总管);
     expect(有.线索).toEqual({ 名: p.name, 链接: expect.stringContaining(p.id) });
     expect(有.话.startsWith(`补成线索「${p.name}」`)).toBe(true);
-    // 这条线的销售管理管得了这一行，但接手的销售不是他下属、他看不到那条项目：只有字，不给地址（话、名照旧）
+    // 直属上级管得了这一行，但接手的销售不是他下属、他看不到那条项目：只有字，不给地址（话、名照旧）
     const 没 = await 结果(外销管);
     expect(没).toMatchObject({ 话: 有.话, 线索: { 名: p.name, 链接: null } });
     expect(JSON.stringify(没)).not.toContain(p.id);
@@ -370,7 +379,7 @@ describe("审查补记", () => {
     for (const [type, method, 应] of 例) {
       const c = await 用这次沟通留一条({ ...沟通, type, ...(method ? { method } : {}) });
       const { 键 } = await 待补建of(c.id);
-      await 上限({});
+      await 上限({ [外贸甲.id]: 100 }); // 一轮轮攒项目，别撞默认上限
       当(外销管);
       expect((await 补建待补建(键)).ok).toBe(true);
       const f = await prisma.followUp.findFirstOrThrow({ where: { customerId: c.id } });
@@ -399,25 +408,7 @@ describe("审查补记", () => {
     expect((await 待补建of(d.id)).记.状态).toBe("待补建");
   });
 
-  it("自动分配、手选两种落点：项目上另记一条「分配新线索…给…」；负责人落点不记", async () => {
-    await setSetting(自动分配不参与key, { [总管.id]: "禁止", [内销管.id]: "禁止", [外销管.id]: "禁止", [外贸甲.id]: "暂停" });
-    invalidateSettingsCache();
-    const c = await 同事客户(外贸甲.id);
-    当(市场);
-    await 设配额(乙, 0);
-    await setSetting(不设配额key, false);
-    invalidateSettingsCache();
-    expect(await 出口C建线索("手机号", c.号, 沟通, { 渠道: 新渠道, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
-    await 设配额(乙, 5);
-    当(内销管);
-    expect(await 补建待补建((await 待补建of(c.id)).键)).toEqual({ ok: true, 提示: 补建成了话(乙.name, "自动分配") });
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
-    const 记 = await prisma.auditLog.findMany({ where: { entity: "Project", entityId: p.id, action: "update" } });
-    expect(记).toHaveLength(1);
-    expect(记[0].summary).toContain(`分配新线索「${p.name}」给 ${乙.name}`);
-    // 手选
-    await setSetting(规则.线索分配.key, false);
-    invalidateSettingsCache();
+  it("手选落点：项目上另记一条「分配新线索…给…」；负责人落点不记", async () => {
     const d = await 同事客户(市场管.id);
     当(市场);
     expect(await 出口C建线索("手机号", d.号, 沟通, { 渠道: 新渠道, 对接人: { 撞上的: true } })).toMatchObject({ ok: true, 没建: true });
@@ -436,7 +427,7 @@ describe("审查补记", () => {
     expect(await prisma.auditLog.count({ where: { entity: "Project", entityId: r.id, action: "update" } })).toBe(0);
   });
 
-  it("负责人点之前能接、进事务这一刻刚到持有上限：不回「少选几个」，往下走按区域自动分配", async () => {
+  it("负责人点之前能接、进事务这一刻刚到持有上限：不回「少选几个」、也不自动分给别人，回要手选", async () => {
     const c = await 到上限留一条();
     await 上限({ [外贸甲.id]: 2 });
     const { 键 } = await 待补建of(c.id);
@@ -446,10 +437,9 @@ describe("审查补记", () => {
     当(外销管);
     const r = await 补建待补建(键);
     expect(钩.事务里).toBeNull();
-    expect(r).toMatchObject({ ok: true, 提示: expect.stringContaining("按区域自动分配") });
-    const p = await prisma.project.findFirstOrThrow({ where: { customerId: c.id, source: 重复咨询来源 } });
-    expect(p.ownerId).not.toBe(外贸甲.id);
-    expect((await 待补建of(c.id)).记.处理?.线索?.落法).toBe("自动分配");
+    expect(r).toMatchObject({ ok: false, 要手选: { 为什么: 负责人到上限为什么 } });
+    expect(await prisma.project.count({ where: { customerId: c.id, source: 重复咨询来源 } })).toBe(0);
+    expect((await 待补建of(c.id)).记.状态).toBe("待补建");
   });
 
   it("已处理的老记录很多（超过 2000 行）：最早那条待补建照样在栏里", async () => {

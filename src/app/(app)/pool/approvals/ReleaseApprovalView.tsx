@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { WhyOff } from "@/components/SchemeC";
 import { useRouter } from "next/navigation";
 import { Alert, Button, Card, Empty, Input, Modal, Space, Table } from "antd";
 import type { ColumnsType } from "antd/es/table";
@@ -8,6 +9,9 @@ import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
 import { dayjs } from "@/lib/utils";
 import { 批准放回, 驳回放回 } from "../../customers/pool-actions";
+
+/** 「批准选中 / 驳回选中」灰着的原因（T-0456） */
+const 没勾话 = "先勾选要批的申请";
 
 type 行 = { id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; createdAt: string; day: string };
 type 记录行 = { day: string; userId: string; 姓名: string; 条数: number; 客户: number; 项目: number };
@@ -73,8 +77,8 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
         {行们.length === 0 ? <Empty description="没有等你审批的放回" /> : (
           <>
             <Space className="ls-release-ops">
-              <Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button>
-              <Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button>
+              <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>
+              <WhyOff why={!选.length && 没勾话}><Button disabled={!选.length || 忙} onClick={() => set驳(选)}>驳回选中</Button></WhyOff>
             </Space>
             <Table<行> className="ls-release-main" rowKey="id" size="small" pagination={false} tableLayout="fixed" columns={列} dataSource={行们} rowSelection={{ selectedRowKeys: 选, onChange: (k) => set选(k as string[]) }} />
           </>

@@ -116,9 +116,9 @@ for (const 宽 of [1280, 1024, 768, 390]) {
         expect(高.every((h) => h >= 44), String(高)).toBe(true);
       }
       await 截图(page, `并项目-预览-${宽}.png`);
-      // E-335 一.4：没勾「两个项目都还没开票」按钮置灰（title 说明为什么），勾了可点；二次确认框里也带这句
+      // E-335 一.4：没勾「两个项目都还没开票」按钮置灰（外层 WhyOff 说明为什么，T-0456），勾了可点；二次确认框里也带这句
       expect(await 钮.isDisabled()).toBe(true);
-      expect(await 钮.getAttribute("title")).toContain("我已核对：这两个项目都还没开票");
+      expect(await 钮.locator("xpath=..").getAttribute("aria-description")).toContain("我已核对：这两个项目都还没开票");
       await page.getByTestId("pmerge-nobill").check();
       expect(await 钮.isDisabled()).toBe(false);
       await 钮.click();

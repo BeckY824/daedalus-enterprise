@@ -14,7 +14,7 @@ type 类 = "两样都记" | "豁免";
 const 清单: { 文件: string; 函数: string; 类: 类; 为什么: string }[] = [
   { 文件: "app/(app)/customers/[id]/actions.ts", 函数: "saveFollowUp", 类: "两样都记", 为什么: "客户页记沟通（含改内容重判）" },
   { 文件: "lib/project/db.ts", 函数: "记项目沟通", 类: "两样都记", 为什么: "项目详情记沟通" },
-  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "给客户建项目", 类: "两样都记", 为什么: "建项目带出的首条沟通，不属于 E-562 待定的 4 个入口" },
+  { 文件: "app/(app)/customers/[id]/project-actions.ts", 函数: "建给客户", 类: "两样都记", 为什么: "建项目带出的首条沟通，不属于 E-562 待定的 4 个入口" },
   { 文件: "lib/project/wizard.ts", 函数: "向导接着建", 类: "两样都记", 为什么: "E-564 定 5 个入口都标" },
   { 文件: "lib/project/wizard.ts", 函数: "只建客户接着建", 类: "两样都记", 为什么: "E-564 定 5 个入口都标" },
   { 文件: "lib/project/from-lead.ts", 函数: "线索建项目", 类: "两样都记", 为什么: "E-564 定 5 个入口都标" },

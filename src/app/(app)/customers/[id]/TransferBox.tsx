@@ -14,6 +14,9 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Input, Modal, Select } from "antd";
 import { 其他项, 其他补充上限, 合其他 } from "@/lib/enterprise/dict-kinds";
 import { hasVisibleText } from "@/lib/form-validation";
+import { 原因缺话 } from "@/components/ReasonChips";
+import { WhyOff } from "@/components/SchemeC";
+import { 转让缺话 } from "@/lib/disabled-why";
 import { 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 逐项选块, 说明框, 默认选, 随转的, 含勾选, type 逐项选择 } from "../TransferItemized";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -126,6 +129,8 @@ export default function TransferBox({
   /** 接手人选好了、预览没回来：原因区只显示加载态，预览说了算是单选还是必填输入框（已选 / 已填的留着） */
   const 等预览 = !自动中 && !!谁 && !(!!预览 && 预览.谁 === 谁);
   const 能发 = (自动中 || !!谁) && !等预览 && 原因齐 && !忙 && (!要说明 || hasVisibleText(说明));
+  /** 确认键为什么灰（T-0456）：和 能发 同一组条件 */
+  const 灰因 = 忙 || 能发 ? null : 转让缺话({ 要选人: !自动中 && !谁, 等预览, 原因缺: 原因齐 ? null : 原因缺话({ 选项: 原因选项, 叫: "转让原因" }, 选, 写), 要说明, 说明 });
   const 说 = 自动中 ? 自动预览?.说 ?? null : 预览 && 预览.谁 === 谁 ? (预览.原 ? 转走项目说法(含勾选(预览.原, 逐项)) : 预览.说) : null;
   /** 「一起转」那格：还在取 / 取到了 */
   const 取到了 = 自动中 ? !!自动预览 : !!预览 && 预览.谁 === 谁;
@@ -164,7 +169,7 @@ export default function TransferBox({
           ) : (
             <>
               <Button onClick={onClose} disabled={忙}>取消</Button>
-              <Button type="primary" loading={忙} disabled={!能发 && !忙} onClick={() => void 发()}>{自动中 ? "自动分配" : 要申请 ? "发起转让" : "转让"}</Button>
+              <WhyOff why={灰因} placement="topRight"><Button type="primary" loading={忙} disabled={!能发 && !忙} onClick={() => void 发()}>{自动中 ? "自动分配" : 要申请 ? "发起转让" : "转让"}</Button></WhyOff>
             </>
           )}
         </div>

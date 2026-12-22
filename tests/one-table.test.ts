@@ -67,7 +67,7 @@ const 不算列表页 = [
   // 冲突那张有分页勾选，但只为「采用原系统 / 保留我们」两颗，没有筛选、列设置、空态这些 DataList 的事
   "src/app/(app)/settings/EnterpriseImportTab.tsx",
   "src/app/(app)/settings/EnterpriseImportReport.tsx",
-  // 企业版挂靠审批页（P-挂靠-02，11-10）：列的是撞号台账里的挂靠申请（等我审批、我的申请），只有批准 / 拒绝两颗、一页放得下；
+  // 企业版重复客户处理页（P-看-13）：列的是撞号台账里我申请过的查看记录，只有「打开只读卡」一颗、一页放得下；
   // 没有筛选、分页、批量、列设置，客户和项目本身的列表页还是各自的 DataList
   "src/app/(app)/projects/attach/AttachView.tsx",
   // 同一页「重复咨询待补建」一栏（P-公海-15 后半，11-23）：列的是撞号台账里出口 C 没建的待补建记录，只有补建 / 不补建两颗、一页放得下；
@@ -94,6 +94,8 @@ const 不算列表页 = [
   // 设置 → 附件占比（二阶段 5.2）：只读统计报表，三张小表（按部门 / 按文件类型 / 按人）是汇总数字，不是业务记录列表；
   // 没有筛选、批量、列设置、行操作，业务记录本身的列表页还是各自的 DataList
   "src/app/(app)/settings/AttachUsageTab.tsx",
+  // 设置 → 功能使用情况（T-0741）：只读统计报表，一个功能一行是汇总数字，不是业务记录；没有批量、列设置、行操作
+  "src/app/(app)/settings/FeatureUsageTab.tsx",
   // 企业版主渠道弹窗（11-08 渠道两层）：管的是主渠道字典（名字、可设子渠道、支持自拓、停用），一页放得下；
   // 只有搜索和改名停用，没有分页、批量、列设置，渠道本身的列表页还是 ChannelsView
   "src/app/(app)/channels/MainChannels.tsx",
