@@ -4287,6 +4287,23 @@ describe("T-0755 财务项没齐时的提示", () => {
     } finally { await page.close(); }
   }, 60_000);
 
+  it("T-0770 尾款结算点「完成节点」：缺财务项时框里只说还差什么、在等谁，不给「确认推进」；打开时问一次服务端（提醒财务），财务处理完按钮回来", async () => {
+    const { page, errors } = await open(true, 1280);
+    try {
+      await 盖(page, { ...尾款, 财务等待: { 步: "交付结清", 缺: ["已开票", "回款收齐"], 等谁: ["测试财务甲"] } });
+      await 设(page, "__预检回", { ok: false, error: "交付结清还差财务项：已开票、回款收齐" });
+      await 完成钮(page).click();
+      const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+      await 窗.getByText("点交付结清还差财务项：已开票、回款收齐；在等财务名单里的测试财务甲").waitFor();
+      expect(await 窗.getByRole("button", { name: "确认推进" }).count()).toBe(0);
+      await expect.poll(async () => (JSON.parse(await 窗变量(page, "__预检")) as unknown[][]).map((x) => x[2])).toEqual(["完成节点"]);
+      await 盖(page, { ...尾款, 财务等待: null });
+      await 窗.getByRole("button", { name: "确认推进" }).waitFor();
+      expect(await 窗变量(page, "__改节点")).toBe("[]");
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it.each(["点今天", "点今天不等收起"])("首款到账进订单补签约日期（%s）：点一次「填好并推进」就带日期推；第二次被拒要写原因", async (填法) => {
     const { page, errors } = await open(true, 1440);
     try {

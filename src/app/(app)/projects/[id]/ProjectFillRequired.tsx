@@ -397,7 +397,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
         {!!缺.length && !态.能一键完成 && 态.待存.length > 0 && (
           <Button disabled={占着} onClick={() => 走("只存")}>先保存已填的</Button>
         )}
-        {!缺.length && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
+        {/* 财务项没齐：上面黄条已说还差什么、在等谁，不给点了必被拒的钮（T-0770）；和黄条、交付卡、绿条同认 p.财务等待 */}
+        {!缺.length && !p.财务等待 && 能推进 && <Button type="primary" disabled={占着} onClick={on完成}>确认推进</Button>}
         <Button onClick={on关}>取消</Button>
       </Space>
       {灰着话 && <div style={{ ...灰字, marginTop: 4 }}>{灰着话}</div>}
