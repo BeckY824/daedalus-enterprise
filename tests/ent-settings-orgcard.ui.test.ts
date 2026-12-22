@@ -98,9 +98,14 @@ it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、�
       const 块 = page.getByTestId("org-quiet-hours");
       const 选 = async (名: string, 值: string) => {
         await 块.getByRole("combobox", { name: 名 }).click();
-        const 项 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").filter({ hasText: 值 });
-        for (let i = 0; i < 40 && !(await 项.count()); i++) await page.keyboard.press("ArrowDown");
-        await 项.click();
+        // 虚拟列表开着时会滚动重画，点选项会点空：用键盘走到那一项再回车
+        const 亮 = page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option-active");
+        // 展开动画走完（类名里没有 ant-slide-up）、列表滚到位了再按键
+        await page.waitForFunction(() => { const d = document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)"); return !!d && !/ant-slide-up/.test(d.className) && !!d.querySelector(".ant-select-item-option-active"); });
+        for (let i = 0; i < 50 && (await 亮.getAttribute("title")) !== 值; i++) await page.keyboard.press("ArrowDown");
+        expect(await 亮.getAttribute("title")).toBe(值);
+        await page.keyboard.press("Enter");
+        await page.waitForFunction(() => !document.querySelector(".ant-select-dropdown:not(.ant-select-dropdown-hidden)")); // 等收起动画完，下一次别点到这一层
       };
       const 保存 = 块.getByRole("button", { name: /保\s*存/ });
       expect(await 保存.isDisabled()).toBe(true);
@@ -111,6 +116,11 @@ it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、�
       expect(await 块.getByRole("alert").innerText()).toContain("不能相同");
       expect(await 保存.isDisabled()).toBe(true);
       await 选("免打扰开始", "21:30");
+      expect(await 块.getByTestId("quiet-late").count()).toBe(0);
+      await 选("免打扰结束", "09:30");
+      expect(await 块.getByTestId("quiet-late").innerText()).toBe("早间提醒和「即将回收」预告也会推到 09:30 才发");
+      await 选("免打扰结束", "07:00");
+      expect(await 块.getByTestId("quiet-late").count()).toBe(0);
       await page.evaluate(() => { (window as unknown as { __免扰回: unknown }).__免扰回 = { ok: true, 提示: "刚才别人已把免打扰改成 22:30–08:00" }; });
       await 保存.click();
       await page.getByText("刚才别人已把免打扰改成").first().waitFor();

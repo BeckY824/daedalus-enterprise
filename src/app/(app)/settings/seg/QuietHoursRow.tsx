@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Select } from "antd";
 import SaveButton from "@/components/SaveButton";
-import { 免打扰时段问题, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 免打扰时段问题, 晚结束话, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { 设免打扰时段 } from "../quiet-actions";
 import type { OrgCtx } from "./org-shared";
 
@@ -18,6 +18,7 @@ export default function QuietHoursRow({ ctx, 值 }: { ctx: OrgCtx; 值: 免打�
   const 在改 = 草稿 && 草稿.基于.起 === 值.起 && 草稿.基于.止 === 值.止 ? 草稿.改 : 值;
   const 改了 = 在改.起 !== 值.起 || 在改.止 !== 值.止;
   const 问题 = 改了 ? 免打扰时段问题(在改) : null;
+  const 晚话 = 问题 ? null : 晚结束话(在改.止);
   const 选 = (x: Partial<免打扰时段>) => set草稿({ 基于: 值, 改: { ...在改, ...x } });
   const 锁 = !能改 || 忙("免打扰时段");
   return (
@@ -30,7 +31,8 @@ export default function QuietHoursRow({ ctx, 值 }: { ctx: OrgCtx; 值: 免打�
         {能改 && <SaveButton disabled={锁 || !改了 || !!问题} 做={() => 存("免打扰时段", () => 设免打扰时段(在改, 值))}>保存</SaveButton>}
       </div>
       {问题 && <p className="org-rule-say org-rule-lock" role="alert">{问题}</p>}
-      <p className="muted org-rule-say">北京时间，全公司一套，开始比结束晚就是跨到第二天早上。早上的汇总提醒（每日汇总、扫库、转让异议、待认领）在结束时刻发，免打扰关着也按这里的结束时刻。改了立即生效：正在等的提醒按新时段算。</p>
+      {晚话 && <p className="org-rule-say" role="status" data-testid="quiet-late">{晚话}</p>}
+      <p className="muted org-rule-say">北京时间，全公司一套，开始比结束晚就是跨到第二天早上。早上的汇总提醒（每日汇总、扫库、转让异议、待认领）在结束时刻发，免打扰关着也按这里的结束时刻。改了立即生效：新来的线索按新时段计时；已经在计时的线索，不会比提醒里写明的时刻更早收回。</p>
     </div>
   );
 }

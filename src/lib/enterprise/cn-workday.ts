@@ -17,7 +17,7 @@
  * 离职交接「15 个工作日」（M-公海-49，tri-state.ts 工作日数）11-27 起也用这张表（E-431，挂起日在 Setting enterprise.handover_holiday_since 那天及以后的交接生效；更早挂起的老交接照旧只数周一到周五）。
  */
 
-import { 免打扰key, 免打扰开关key, 设免打扰 } from "./quiet-hours";
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 设免打扰 } from "./quiet-hours";
 
 type 年表 = {
   /** 放假区间（含两头，北京日期 YYYY-MM-DD） */
@@ -120,7 +120,7 @@ export function 取交接节假日起(): string | null {
 }
 
 // 免打扰时段搬到 quiet-hours.ts（纯函数，界面也用；T-0469）；这里引进来读库、原样再导出，老引用不变
-export { 免打扰key, 免打扰开关key, 默认免打扰, 规整免打扰, 设免打扰, 读免打扰, 在夜里, 在夜里时段, type 免打扰设定 } from "./quiet-hours";
+export { 免打扰key, 免打扰开关key, 默认免打扰, 规整免打扰, 设免打扰, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延, 在用免打扰, type 免打扰设定 } from "./quiet-hours";
 
 let 公司放假 = new Set<string>();
 let 公司补班 = new Set<string>();
@@ -142,7 +142,7 @@ export async function 刷新公司自定日(强制 = false): Promise<void> {
     const { getSetting } = await import("@/lib/settings");
     // 节流中（刚 设公司自定日 过）只补读交接起日，不拿库里的放假 / 补班覆盖刚设的
     if (!节流中) 设公司自定日(规整公司自定日(await getSetting<unknown>(公司自定日key)));
-    设免打扰(await getSetting<unknown>(免打扰key), await getSetting<unknown>(免打扰开关key));
+    设免打扰(await getSetting<unknown>(免打扰key), await getSetting<unknown>(免打扰开关key), await getSetting<unknown>(旧免打扰key));
     const 起 = await getSetting<unknown>(交接节假日起key);
     if (typeof 起 === "string") 设交接节假日起(起);
     读过交接起 = true;

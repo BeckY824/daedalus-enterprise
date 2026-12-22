@@ -17,7 +17,7 @@ import { prisma } from "@/lib/prisma";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰 } from "./cn-workday";
+import { 北京日, 是工作日, 是放假日, 下一天, 刷新公司自定日, 读免打扰, 在用免打扰, 在途算 } from "./cn-workday";
 import { 本人接收key, 管理员改标记, 读本人接收表, 记翻开, type 不接收原因 } from "./receive-self";
 import { 接收现在 } from "./receive-clock";
 import { 管理员暂停种of } from "./receive-pause";
@@ -74,9 +74,13 @@ export function 真日历(): 日历 {
     夜里: (() => { const m = 读免打扰(); return m.开着 ? { 起: m.起, 止: m.止 } : null; })(),
     // 非工作日一律按设定的起止切夜里，不看免打扰开没开（E-1244）；本人开了「夜间」的在引擎里除外
     非工作日夜里: (() => { const m = 读免打扰(); return { 起: m.起, 止: m.止 }; })(),
+    // 给改时段之前就在计时的线索算（在途算 里）时，换下来的几份也切掉（T-0469）
+    ...(在用免打扰().length > 1 ? { 旧夜里: { 工作日: 在用免打扰().slice(1).filter((m) => m.开着), 非工作日: 在用免打扰().slice(1) } } : {}),
     下一天,
   };
 }
+/** 同一批版本换上此刻要避开的夜里（在途算 里调；没改过时段 = 和原来一样） */
+const 换日历 = (vs: readonly 版本[]): 版本[] => vs.map((v) => ({ ...v, 上下文: { ...v.上下文, 日历: 真日历() } }));
 
 const 校日 = (s: string) => 日格式.test(s) && !Number.isNaN(Date.parse(s));
 export async function 读请假(userIds: readonly string[]): Promise<Map<string, 请假段[]>> {
@@ -386,11 +390,11 @@ function 折转时(起点: Date | null, 后续: readonly number[], 按分配: bo
  * 一步在 现在 做完以后、引擎算的转走（收回）时刻（提醒正文的「X 点前」用）：用于上一步照旧算法走完、下一步起已走引擎的那一条（总开关打开时刻 S 落在两步之间，T-0423 审后③）。
  * 走不满 / 这一步后面没有转走 = null（调用方用旧算法的时刻）。
  */
-export async function 停表转时(userId: string, 步: "提醒" | "再提醒" | "晨提醒", 按分配: boolean, 夜里照常: boolean, 现在: Date): Promise<Date | null> {
+export async function 停表转时(userId: string, 步: "提醒" | "再提醒" | "晨提醒", 按分配: boolean, 夜里照常: boolean, 现在: Date, since: Date): Promise<Date | null> {
   const 后续 = 后续of(步, 按分配);
   if (!后续.length) return null;
   const vs = await 读停表版本(userId, 现在, { 夜里照常, 只读: true });
-  return 折转时(现在, 后续, 按分配, vs);
+  return 在途算(since, () => 折转时(现在, 后续, 按分配, 换日历(vs)));
 }
 export async function 停表该做(userId: string, s: 钟态, 现在: Date, 起: Date | null, 只读 = false): Promise<停表一步 | null> {
   if (!起) return null;
@@ -400,12 +404,15 @@ export async function 停表该做(userId: string, s: 钟态, 现在: Date, 起:
       ? (!s.overdue2At ? [s.overdueAt, "再提醒" as const, 首条步分钟] : [s.overdue2At, "转" as const, 首条步分钟])
       : [s.overdueAt, "转" as const, 超时转出分钟];
   if (前.getTime() < 起.getTime()) return null;
-  const vs = await 读停表版本(userId, 现在, { 夜里照常: s.夜里照常, 只读 });
-  const 晨 = 步0 === "转" && s.按分配 ? 晨提醒到点(前, vs) : null;
-  const 步 = 晨 ? ("晨提醒" as const) : 步0;
-  const 到点 = 晨 ?? 到点可执行(前, 分钟 * 60_000, vs);
-  // 只读（盘点）= 下一遍扫到会做什么：不看此刻能不能执行（夜里盘点也看得到明早要做的）
-  const 该 = !!到点 && 现在.getTime() >= 到点.getTime() && (只读 || 此刻可执行(现在, vs));
-  const 后续 = 后续of(步, s.按分配);
-  return { 步: 该 ? 步 : null, 转时: 折转时(现在, 后续, s.按分配, vs), 到点, 收回: 折转时(到点, 后续, s.按分配, vs) };
+  const 原版 = await 读停表版本(userId, 现在, { 夜里照常: s.夜里照常, 只读 });
+  return 在途算(s.since, () => {
+    const vs = 换日历(原版);
+    const 晨 = 步0 === "转" && s.按分配 ? 晨提醒到点(前, vs) : null;
+    const 步 = 晨 ? ("晨提醒" as const) : 步0;
+    const 到点 = 晨 ?? 到点可执行(前, 分钟 * 60_000, vs);
+    // 只读（盘点）= 下一遍扫到会做什么：不看此刻能不能执行（夜里盘点也看得到明早要做的）
+    const 该 = !!到点 && 现在.getTime() >= 到点.getTime() && (只读 || 此刻可执行(现在, vs));
+    const 后续 = 后续of(步, s.按分配);
+    return { 步: 该 ? 步 : null, 转时: 折转时(现在, 后续, s.按分配, vs), 到点, 收回: 折转时(到点, 后续, s.按分配, vs) };
+  });
 }

@@ -8,7 +8,8 @@ import { 不在了 } from "@/lib/not-there";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能改后台设置 } from "@/lib/enterprise/permissions";
-import { 免打扰key, 免打扰开关key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 免打扰key, 免打扰开关key, 旧免打扰key, 免打扰时段问题, 时段话, 规整免打扰, 设免打扰, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
+import { 记下旧免打扰 } from "@/lib/enterprise/quiet-history";
 
 /** Setting 原文 → 起止；没存、存坏了 = 默认 */
 function 认时段原文(raw: string | undefined): 免打扰时段 {
@@ -19,7 +20,8 @@ function 认时段原文(raw: string | undefined): 免打扰时段 {
 }
 /**
  * 改免打扰的起止时刻（T-0469，全公司一套；开关仍是 设规则「免打扰」）。基于 = 改之前页面上的值：别人先改过了，照样以这次为准，回一句提示说刚才被改成了什么。
- * 改了本进程立刻生效；别的进程 10 秒内从库里读到（刷新公司自定日）。正在等的提醒不用动：每一步都按现在的时段现算
+ * 改了本进程立刻生效；别的进程 10 秒内从库里读到（刷新公司自定日）。截止时刻都是现算的：改之后才开始计时的按新时段，
+ * 改之前就在计时的线索连换下来的那份一起避开（记下旧免打扰），不会比提醒里写明的更早收回
  */
 export async function 设免打扰时段(时段: 免打扰时段, 基于: 免打扰时段): Promise<{ ok: true; 提示?: string } | { ok: false; error: string }> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
@@ -32,11 +34,14 @@ export async function 设免打扰时段(时段: 免打扰时段, 基于: 免打
     const 前 = await 查完再写(async (tx) => {
       const 现 = 认时段原文((await tx.setting.findUnique({ where: { key: 免打扰key }, select: { value: true } }))?.value);
       const value = JSON.stringify(新);
-      if (时段话(现) !== 时段话(新)) await tx.setting.upsert({ where: { key: 免打扰key }, update: { value }, create: { key: 免打扰key, value } });
+      if (时段话(现) !== 时段话(新)) {
+        await 记下旧免打扰(tx);
+        await tx.setting.upsert({ where: { key: 免打扰key }, update: { value }, create: { key: 免打扰key, value } });
+      }
       return 现;
     });
     invalidateSettingsCache();
-    设免打扰(新, await getSetting<unknown>(免打扰开关key));
+    设免打扰(新, await getSetting<unknown>(免打扰开关key), await getSetting<unknown>(旧免打扰key));
     if (时段话(前) === 时段话(新)) return { ok: true };
     await recordAudit({
       user: me, action: "update", entity: "Setting", entityId: 免打扰key,
