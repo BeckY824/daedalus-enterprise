@@ -176,7 +176,8 @@ describe("指纹句子：条数与查询计划", () => {
     const 源 = new DatabaseSync(path.resolve("prisma/test.db"), { readOnly: true });
     const ddl = (源.prepare(`SELECT sql FROM sqlite_master WHERE tbl_name IN ('Project', 'ProjectNodeLog') AND type IN ('table', 'index') AND sql IS NOT NULL ORDER BY type DESC`).all() as { sql: string }[]).map((r) => r.sql);
     源.close();
-    const 建 = new DatabaseSync(文件, { enableForeignKeyConstraints: false });
+    const 建 = new DatabaseSync(文件);
+    建.exec("PRAGMA foreign_keys = OFF");
     for (const s of ddl) if (!s.includes("Project_closed_updatedAt_idx")) 建.exec(s);
     if (哪种 === "先统计后建索引") {
       // 分布照正式库副本的比例：约 3/4 已结束、千分之六在回收站、三十来个负责人

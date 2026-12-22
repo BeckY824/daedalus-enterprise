@@ -50,11 +50,11 @@ const 设开关 = async (on: boolean | null) => {
   else await setSetting("enterprise.pool_by_line.on", on);
   invalidateSettingsCache();
 };
-const 以 = async <T,>(id: string, fn: (me: { id: string; role: string }) => Promise<T>): Promise<T> => {
+const 以 = async <T,>(id: string, fn: (me: { id: string; name: string; role: string }) => Promise<T>): Promise<T> => {
   登录.user = { ...登录.user, id, name: id, email: `${id}@x.com`, role: 角色of(id) };
   忘掉企业版范围();
   清首页缓存(); // 缓存指纹认的是共用测试库，认不出这份拷贝变了
-  return 以谁的身份(id, () => fn({ id, role: 角色of(id) }));
+  return 以谁的身份(id, () => fn({ id, name: id, role: 角色of(id) }));
 };
 const c = {} as Record<"别" | "本", string>;
 const p = {} as Record<"别" | "本" | "别自填", string>;
