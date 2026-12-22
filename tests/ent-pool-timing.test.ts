@@ -53,6 +53,21 @@ describe("公海计时记录器", () => {
     expect(行.map((s) => 读(s).数失败)).toEqual([1]);
   });
 
+  it("整页先失败、别的路还在跑：后面才起的计数再失败也不补打；计数失败打过的，晚到的段不打第二行", async () => {
+    const 行: string[] = [];
+    const 出 = (s: string) => 行.push(s);
+    const 坏 = async () => { throw new Error("x"); };
+    const 晚起 = async (名: "计数" | "取段") => { await 稍后(); await 公海段(名, 坏).catch(() => undefined); };
+    await expect(计公海时(() => Promise.all([晚起("计数"), 公海段("持有数", 坏)]), { 出 })).rejects.toThrow("x");
+    await 稍后();
+    await 稍后();
+    expect(行).toHaveLength(0);
+    await expect(计公海时(() => Promise.all([晚起("取段"), 公海段("计数", 坏)]), { 出 })).rejects.toThrow("x");
+    await 稍后();
+    await 稍后();
+    expect(行).toHaveLength(1);
+  });
+
   it("打日志出错不挡页面", async () => {
     expect(await 计公海时(async () => 3, { 出: () => { throw new Error("写不进"); } })).toBe(3);
     await 稍后();

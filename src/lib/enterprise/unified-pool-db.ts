@@ -701,9 +701,11 @@ async function 读公海页_库里分页(me: 身, sp: 公海筛选, page: number
   // 项目行（和骨架同一套取法，只是不取客户行；自动回收也在这里先跑）
   const 骨 = await 公海段("骨架", () => 读公海骨架(me, { 客户的项目: false, 客户可见: !!词 || !!sp.来源, 不取客户: true, 小标: !!选.看小标 }));
   // 公海按业务线（1212A-64）：开着且限线才有；项目行先分出别线的（内存里，量小），客户行的别线在库里切
-  const 切 = await 别线切分of(me);
+  const { 切, 别项目ids } = await 公海段("分线", async () => {
+    const 切 = await 别线切分of(me);
+    return { 切, 别项目ids: 切 ? await 别线行ids(me, 骨.行) : new Set<string>() };
+  });
   记公海标("限线", !!切);
-  const 别项目ids = 切 ? await 别线行ids(me, 骨.行) : new Set<string>();
   const 本线项目行 = 切 ? 骨.行.filter((r) => !别项目ids.has(r.id)) : 骨.行;
   const 项目筛 = 筛排(本线项目行, sp);
   const 项目不全数 = 0; // 号码不全只打在客户行上，项目行（客户不在客户公海）一行都不会中
