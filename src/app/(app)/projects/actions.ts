@@ -741,7 +741,7 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     if (!自己能 && !上级只推(me, p, 推的组织, 规则)) {
       return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只有负责人改进程 : "只有项目负责人、老板或主管能改进程" };
     }
-    const 字典 = 字典of(企业版(), 企业版() ? 规则.阶段.出口叫法 : null);
+    const 是企业版 = 企业版(), 字典 = 字典of(是企业版, 是企业版 ? 规则.阶段.出口叫法 : null);
     // 旧名（企业版 10-31 改名）先对到新名：记的节点和 改节点、记完成节点被拦 一样是新名，同一节点不记两行、统计不拆两名
     const 现 = 本套位置(p, 字典);
     const 去 = 本套位置({ ...到, result: null }, 字典);
@@ -753,8 +753,8 @@ export async function 看板推进预检(projectId: string, 到: 位置, 入口:
     if (!往前 && !点交付结清) return { ok: true, 还差: [] };
     // 点交付结清：和 改节点 同样先看进程对不对（没到尾款结算、勾没齐），有问题直接回，不提醒财务、不记拦截（T-0755）
     if (点交付结清 && !待分配占位(me, p)) {
-      const 有验收报告 = 企业版() && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告" } })) > 0;
-      const 问题 = 改节点问题(本套位置(到, 字典), { ...p, 有验收报告 }, undefined, 企业版(), 字典, 企业版() && 节点推进管(规则, p));
+      const 有验收报告 = 是企业版 && !p.acceptancePassed && (await prisma.attachment.count({ where: { projectId: p.id, tag: "验收报告" } })) > 0;
+      const 问题 = 改节点问题(本套位置(到, 字典), { ...p, 有验收报告 }, undefined, 是企业版, 字典, 是企业版 && 节点推进管(规则, p));
       if (问题) return { ok: false, error: 问题 };
     }
     const 数据 = 往前 && 项目按必填走(规则, { ...p, 导入的 }) ? await 读必填数据(prisma, p, 规则) : null;
