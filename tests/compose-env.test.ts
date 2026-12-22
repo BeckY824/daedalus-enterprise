@@ -67,7 +67,7 @@ const 不用进容器: Record<string, string> = {
   CRM_LOCK_DIR: "跨进程锁文件目录的覆盖，测试用；不设就放在库文件旁边的 .crm-locks/，容器里库目录本来可写（lib/proc-lock.ts）",
   CRM_READ_POOL: "企业版只读通道的关闭开关，只在企业版生效：企业版私有部署按需写在服务器的 .env 里，根目录各 compose 不开企业版、读了也不起作用",
   CRM_PRODUCT_NAME: "企业版界面上的产品名，只在企业版生效：企业版私有部署按需写在服务器的 .env 里，根目录各 compose 不开企业版、读了也不起作用",
-  CRM_POOL_CACHE_STATS: "企业版公海分组缓存的统计日志开关，默认关：压测时设成 1，每 30 秒打一行命中 / 未命中 / 作废次数，只数不改行为；不经 compose（lib/enterprise/pool-count-cache.ts）",
+  CRM_POOL_CACHE_STATS: "企业版公海分组缓存的统计日志开关，默认关：设成 1 时每 30 秒打一行命中 / 未命中 / 作废次数、每打开一次公海页打一行分段毫秒，只数不改行为；不经 compose（lib/enterprise/pool-count-cache.ts、pool-timing.ts）",
   // 录音点评转写（11-22 PR4，lib/enterprise/asr/*）：只在企业版生效，企业版 c2 用 run.sh 起进程、读 .secret-env，不走 compose
   ENT_ASR_FAKE: "录音点评转写的假通道（3703 实操、测试用，=1 / down / fail）；正式服务器不设；不经 compose（lib/enterprise/asr/channel.ts）",
   FFMPEG_PATH: "录音点评规整录音用的 ffmpeg 路径覆盖，不设用 PATH 里的；企业版 run.sh 起进程，不经 compose（lib/enterprise/asr/ffmpeg.ts）",

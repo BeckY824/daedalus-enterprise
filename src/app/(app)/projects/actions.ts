@@ -5,7 +5,7 @@
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
-import { 额度话 } from "@/lib/enterprise/release-cap";
+import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
 import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
@@ -77,7 +77,7 @@ import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
 import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
 import { 会分出去, 标签相反话 } from "@/lib/enterprise/owner-same-line-core";
 import { 记这个项目的自动推进, 客户存了推项目 } from "@/lib/project/auto-advance";
@@ -282,6 +282,8 @@ export async function 建档向导(输入: 建档向导输入) {
     {
       const 别线 = (await 新建别线问题(me.id, input.客户.企业资料?.bizLine, "客户", { 分出去 })) ?? (好.企业 && !(自动定线 && !["内贸", "外贸"].includes(String(认业务线(input.客户.企业资料?.bizLine) ?? ""))) ? await 新建别线问题(me.id, 好.企业.业务线, "项目", { 分出去 }) : null);
       if (别线) return { ok: false as const, error: 别线 };
+      const 到点不行 = await 定时建前问题(定时, { salesOwnerId: me.id, bizLine: 认业务线(input.客户.企业资料?.bizLine), pool: null }, 好.企业?.业务线); // T-0784：到点一定分不出去的，建前就拒
+      if (到点不行) return { ok: false as const, error: 到点不行 };
     }
     // 「指定分配 + 指定时间」先建在我名下、到点给 定时.接手人：业务线定好了，同样先核方向（P-转-26，11-20 审查）
     if (企业版() && 定时?.接手人) {
@@ -1668,13 +1670,13 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     let 新下一步: { 文字: string | null; 时间: Date | null } | null = null;
     let 资格: { 写过: boolean; 能管: boolean } | null = null;
     if (带下一步) {
-      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true } }));
-      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
+      const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { id: true, ownerId: true, pooledAt: true, result: true, phase: true, node: true, source: true, customerId: true, nextStepText: true } }));
+      if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" }; const 换 = typeof input.下一步 === "string" ? await 公海码换回(input.下一步, p.nextStepText, p.customerId) : input.下一步 ?? ""; if (换 === null) return { ok: false as const, error: 打码不能存话 };
       const 规则 = await 生效组织规则();
       // 改沟通时只看阶段（结局不看，照原样）；仅记录用的不回收时不强制（X-147 待定 6）
       const 要下一步 = 记沟通要下一步时间(规则, { ...p, result: null });
       // 和记的时候同一套校验（项目详情「记一条」：下一步做什么必填，线索 / 商机阶段开了超时回收时间也必填）
-      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: input.下一步 ?? null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
+      const 好 = 规整沟通({ type: input.type, method: input.method, initiator: input.initiator, content: input.content, occurredAt: input.occurredAt, 下一步: 换 || null, 下一步时间: input.下一步时间 ?? null } as 向导跟进, { 要下一步, 要下一步文字: true });
       if ("error" in 好) return { ok: false as const, error: 好.error };
       新下一步 = { 文字: 好.nextStepText, 时间: 好.nextStepAt };
       // 组织表、操作日志在事务外读好（事务里用全局连接读，单连接时会等到事务超时）

@@ -33,7 +33,7 @@ export default function StageRuleCard({
   const 出口名 = 字典of(true, 规则.出口叫法).出口们;
   // 往前推权限、前两个进程要沟通一点就改全员能不能推（设置开关 N6）：先弹后果框，和开关总览同一份文案
   const [问后果, 后果框] = useConsequence();
-  const 确认改 = (键: "push_perm" | "first_two" | "record_only" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
+  const 确认改 = (键: "push_perm" | "first_two" | "hide_nurture", 值: boolean | string, 改: 规则改动["阶段"]) => void 问后果({
     ...开关后果of(键, 值),
     做: async () => ({ ok: await 跑(() => 改组织规则({ 阶段: 改 }), "已保存") }),
   });
@@ -77,18 +77,6 @@ export default function StageRuleCard({
           <div>线索、商机前两个进程各要一条沟通才能往后推</div>
           <div style={{ color: "var(--text-muted)" }}>开了：{要沟通的节点().join("、")} 这几个进程上，各记过至少一条沟通才能推到下一个进程（必填齐了的自动推进也一样）。默认关</div>
         </div>
-      </div>
-      {/* 「仅记录用」（X-147，默认关）：记沟通没项目时点「新建项目」建的项目默认勾「仅记录用」，停在潜客培育、不进统计（system-created.ts） */}
-      <div className="org-rule org-rule-gap">
-        <Switch data-set-id="project.stage.record_only"
-          aria-label="「仅记录用」项目"
-          size="small"
-          disabled={!!挡 || 忙}
-          checked={规则.仅记录用 === true}
-          onChange={(v) => 确认改("record_only", v, { 仅记录用: v })}
-        />
-        <span className="org-rule-name">「仅记录用」项目</span>
-        <p className="muted org-rule-say">开了：客户没有能记的在推项目、记沟通时点「新建项目」建的项目默认标「仅记录用」（建的人可以取消勾选），停在潜客培育，不算在推、不进新建数和转化率、不占持有数；推进出潜客培育后照常统计。默认关</p>
       </div>
       {/* 隐藏潜客培育（Even E-789 四、M-节点-12，默认关）：原「开关总览」删掉后开关搬到这里；开着才出下面的挪动清单 */}
       <div className="org-rule org-rule-gap">

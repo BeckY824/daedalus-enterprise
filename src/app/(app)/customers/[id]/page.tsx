@@ -9,7 +9,7 @@ import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -77,7 +77,7 @@ import { 可指定的人 } from "@/lib/enterprise/assign-eta";
 import { 客户自动分配 } from "../../leads/assign-actions";
 import { 附件个数, 联系人分类附件数 } from "@/lib/attachments";
 import { 关联客户们, 页面号码种类表, 联系人号码们, 客户的联系人们, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
-import { 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
+import { 页面分配方式五值, 页面可选项, 页面字典, 页面客户释义, 预读页面字典 } from "@/lib/enterprise/dict";
 import { 客户状态色表 } from "@/lib/enterprise/cust-status-color";
 import { 企业版字典, 本套位置 } from "@/lib/project/nodes";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -179,7 +179,7 @@ export default async function CustomerDetailPage({
 
   const 企 = 企业版();
   // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
-  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => cs.map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
+  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*
@@ -260,7 +260,7 @@ export default async function CustomerDetailPage({
     // 企业版客户改版（定稿 P5）：关联客户卡片、联系人号码类型、分配方式
     企 ? 关联客户们(customer.id) : null,
     企 ? 页面号码种类表().then((t) => t.map((x) => ({ 名: x.名, kind: x.kind, active: x.active }))) : undefined,
-    企 ? 页面可选项("assign") : undefined,
+    企 ? 页面分配方式五值() : undefined,
     企 ? 页面可选项("custType") : undefined,
     规则P,
     企 ? 全部联系人idP.then(async (ids) => Object.fromEntries((await 附件个数(defaultClient, { contactIds: ids })).联系人)) : null,
@@ -529,7 +529,7 @@ export default async function CustomerDetailPage({
       // 下拉里客户状态、客户类型每项的灰字释义（10-30）；字典上面已读过，走请求内缓存
       字典释义={字典释义}
       // 客户页「新建项目」（待定 16）：线索阶段的节点、开了超时回收要不要填下一步时间（同建档向导 projects/new/wizard-data.ts）
-      新建项目={企 && 规则 ? { 节点们: [...企业版字典.节点们.线索], 要下一步: 规则.超时回收.开, 仅记录用: 规则.阶段.仅记录用 === true, 仅记录用也回收: 规则.超时回收.仅记录用也回收 === true } : null}
+      新建项目={企 && 规则 ? { 节点们: [...企业版字典.节点们.线索], 要下一步: 规则.超时回收.开 } : null}
       联系人附件数={联系人附件数}
       customer={{
         id: customer.id,

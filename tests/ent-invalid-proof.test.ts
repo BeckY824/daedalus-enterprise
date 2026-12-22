@@ -271,6 +271,21 @@ describe("上传接口 /api/invalid-proof 与读取", () => {
     const 读 = await 取附件(new Request("http://x/a"), { params: Promise.resolve({ id: 凭证.attachmentId }) });
     expect(读.status).toBe(200);
   });
+  it("T-0767：文件还在传，项目换到了另一位客户：凭证记在项目这一刻的客户名下", async () => {
+    const [c, d] = [await 客户(), await 客户()];
+    const id = await 项目(c);
+    当(乙);
+    const 体 = new ReadableStream({
+      async pull(流) {
+        await prisma.project.update({ where: { id }, data: { customerId: d } });
+        流.enqueue(new Uint8Array([1, 2, 3]));
+        流.close();
+      },
+    }, { highWaterMark: 0 });
+    const r = await 传凭证(new Request(`http://x/api/invalid-proof?projectId=${id}&name=${encodeURIComponent("截图.png")}`, { method: "POST", headers: { "content-type": "image/png", "content-length": "3" }, body: 体, duplex: "half" } as never));
+    expect(r.status).toBe(200);
+    expect(await prisma.entInvalidProof.findFirstOrThrow({ where: { projectId: id } })).toMatchObject({ customerId: d });
+  });
   it("销售管理（不能管这个项目）、销售（公海）传不了；不是图片 / PDF 拒；PDF 收", async () => {
     const c = await 客户();
     const id = await 项目(c);

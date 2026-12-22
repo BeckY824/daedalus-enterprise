@@ -261,7 +261,34 @@ export const 不变量们 = [
     仅提示: true,
     // schema.prisma Customer.assignWay；dict.ts 是客户分配项（默认项 + 库里 assign 的行，停用的也算）。附录 C 通过 0
     依据: "schema.prisma Customer.assignWay；dict.ts 是客户分配项；复盘 附录 C",
-    sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND ${字典外("c.assignWay", "assign")}`,
+    sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND ${字典外("c.assignWay", "assign")} AND c.assignWay NOT IN (SELECT name FROM "EntDictItem" WHERE kind = 'assignOld')`,
+  },
+  {
+    键: "分配方式非五值",
+    项: "客户和项目的「分配方式」只能是五种：指定分配 / 自动分配 / 公海捞取 / 暂不分配 / 个人自持（或空）；字典里自己加的第六项、旧三值都算违规",
+    级别: "违规",
+    // T-0710（方案-T-0223 第七节 4）：五种只认 字典默认.assign（同 src/lib/enterprise/assign-five.ts，tests/check-invariants.test.ts 核一样）；
+    // 改名后的叫法按五个固定 id（dict-assign-0..4）现在的名字也算，改名时记下的曾用名（kind = assignOld，assign-rename.ts）也算。c2 12-21 客户 / 项目非五值都是 0
+    依据: "T-0710；方案-T-0223 第七节；src/lib/enterprise/assign-five.ts",
+    sql: `SELECT c.id FROM "Customer" c WHERE c.deletedAt IS NULL AND trim(coalesce(c.assignWay, '')) <> ''
+            AND c.assignWay NOT IN (${字面们(字典默认.assign)}) AND c.assignWay NOT IN (SELECT name FROM "EntDictItem" WHERE id IN ('dict-assign-0', 'dict-assign-1', 'dict-assign-2', 'dict-assign-3', 'dict-assign-4') OR kind = 'assignOld')
+          UNION ALL
+          SELECT p.id FROM "Project" p WHERE p.deletedAt IS NULL AND trim(coalesce(p.assignMode, '')) <> ''
+            AND p.assignMode NOT IN (${字面们(字典默认.assign)}) AND p.assignMode NOT IN (SELECT name FROM "EntDictItem" WHERE id IN ('dict-assign-0', 'dict-assign-1', 'dict-assign-2', 'dict-assign-3', 'dict-assign-4') OR kind = 'assignOld')`,
+  },
+  {
+    键: "客户分配与项目不一致",
+    项: "没有锁定标记、现值不是公海捞取 / 个人自持的客户，分配方式等于名下没删项目里「有值的最早建的那个」的值（E-1236 算法 2）",
+    级别: "违规",
+    // T-0710（方案-T-0223 第七节 4）：规则同 src/lib/enterprise/assign-derive.ts；锁定类（assignLock 有值、现值公海捞取 / 个人自持）、项目全空的不算。锁定类名字 = 原名 + 字典 dict-assign-2 / dict-assign-4 现名（同 assign-derive.ts 锁定名表认法；改名后存新名的不误报）。注意：项目最早值不是五值的客户也会报（c2 现为 0）；c2 12-21 没锁客户 0 位不一致
+    依据: "T-0710；E-1236 一、四；src/lib/enterprise/assign-derive.ts",
+    sql: `SELECT c.id FROM "Customer" c
+          WHERE c.deletedAt IS NULL AND (c.assignLock IS NULL OR trim(c.assignLock) = '')
+            AND trim(coalesce(c.assignWay, '')) NOT IN ('公海捞取', '个人自持')
+            AND trim(coalesce(c.assignWay, '')) NOT IN (SELECT trim(name) FROM "EntDictItem" WHERE id IN ('dict-assign-2', 'dict-assign-4') OR (kind = 'assignOld' AND (id LIKE 'dict-assign-2-old-%' OR id LIKE 'dict-assign-4-old-%')))
+            AND trim(coalesce(c.assignWay, '')) <> coalesce((SELECT trim(p.assignMode) FROM "Project" p
+                  WHERE p.customerId = c.id AND p.deletedAt IS NULL AND trim(coalesce(p.assignMode, '')) <> ''
+                  ORDER BY ${毫秒("p.createdAt")}, p.id LIMIT 1), trim(coalesce(c.assignWay, '')))`,
   },
   {
     键: "沟通方式字典外",

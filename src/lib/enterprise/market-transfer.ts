@@ -1,4 +1,5 @@
 import type { Prisma } from "@/generated/prisma";
+import { 五种分配方式 } from "./assign-five";
 import { 带走一位, 数进手的持有项目, type 带走的 } from "@/lib/carry-over-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 随客户痕 } from "@/lib/project/carry-tasks";
@@ -8,6 +9,7 @@ import { 是市场角色, 是销售角色 } from "./permissions";
 import { 企业版 } from "./switch";
 import { 编码还原, 还原客户分配, 重算客户分配 } from "./assign-write";
 import { 分配方式叫法 } from "./dict";
+import { 分配方式认名 } from "./assign-five-db";
 import { 市场分配进线索验证, 推回潜客培育 } from "./market-assign-node";
 import { 是重复咨询 } from "@/lib/project/system-created";
 import { 分段写 } from "@/lib/sql-chunk";
@@ -22,18 +24,18 @@ import { 字典of } from "@/lib/project/stage-dict";
  */
 
 /** 客户层没有「分配方式」这一格可选，转给销售就是指定了人（同 新客户向导 没选方式时的兜底） */
-export const 客户层分配方式 = "指定分配";
+export const 客户层分配方式 = 五种分配方式[0];
 
 /**
  * 「暂不分配」的线索分出去之后，项目「分配方式」写成这次实际的方式（审核 11-18 第 11 项）：口径表（V-分配方式、P-转-03、X-90）
- * 只说暂不分配 = 留在建的人名下、潜客培育，没说分出去还留着「暂不分配」。认暂不分配按字典当前叫法再认原名（同 cust-auto-assign 暂不分配项目of）
+ * 只说暂不分配 = 留在建的人名下、潜客培育，没说分出去还留着「暂不分配」。认暂不分配按字典当前叫法、原名、曾用名认（assign-five-db.ts 分配方式认名，同 cust-auto-assign 暂不分配项目of）
  */
 export async function 暂不分配叫法们(db: Prisma.TransactionClient): Promise<string[]> {
-  return [...new Set([await 分配方式叫法(3, db), "暂不分配"])];
+  return 分配方式认名([3], db);
 }
 /** 系统替人写进去的分出方式（指定 / 自动 / 公海捞取的当前叫法，加客户层兜底名）：撤销时只还还是这几种之一的，被人手改过的不动 */
 async function 分出方式叫法们(db: Prisma.TransactionClient): Promise<string[]> {
-  return [...new Set([await 分配方式叫法(0, db), await 分配方式叫法(1, db), await 分配方式叫法(2, db), 客户层分配方式])];
+  return [...new Set([...(await 分配方式认名([0, 1, 2], db)), 客户层分配方式])];
 }
 /** 撤销：这次从暂不分配改成分出方式的项目还成暂不分配（字典当前叫法）；where 由调用方给（还归接手人、还在线索……） */
 export async function 还成暂不分配(tx: Prisma.TransactionClient, ids: string[], where: Prisma.ProjectWhereInput & { customerId?: undefined }, 客户们?: ReadonlySet<string>): Promise<void> {

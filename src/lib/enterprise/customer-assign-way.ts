@@ -11,8 +11,8 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 分段写 } from "@/lib/sql-chunk";
-import { 旧分配方式转五值 } from "./dict-kinds";
-import { 客户分配叫法, 是客户分配项, 客户分配序号 } from "./dict";
+import { 归一分配落库 } from "./assign-five-db";
+import { 客户分配叫法, 客户分配序号 } from "./dict";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 读市场成员们 } from "./market-db";
@@ -93,14 +93,15 @@ export async function 还补的客户分配(db: 库, customerIds: unknown, 只�
 export async function 还公海捞取前的客户分配(db: 库, customerId: string, 原: unknown, 记?: 记历史): Promise<void> {
   if (!企业版() || 原 === undefined) return;
   if (原 !== null && typeof 原 !== "string") return;
-  // 带回来的若是旧三值（部署前领取、迁移前撤销）：先转五值再还，免得把旧值写回库；转出来的值要在字典里（没启用就不还）
-  const 还成 = typeof 原 === "string" ? (旧分配方式转五值[原] ?? 原) : 原;
-  if (还成 !== null && 还成 !== "" && !(await 是客户分配项(还成, db))) return;
+  // 带回来的若是旧三值（部署前领取、迁移前撤销）：先转五值再还，免得把旧值写回库；五值连曾用名都认（T-0710），归不进的不还
+  const 归 = await 归一分配落库(原, db);
+  if (!归.ok) return;
+  const 还成 = 归.值;
   // 领取后字典「公海捞取」改名 / 停用：按历史里存的当时的叫法认；没有历史（老数据）才看字典
   const 叫法 = (记 ? await 历史里的公海捞取叫法(记.db, "Customer", customerId) : null) ?? (await 客户分配叫法(客户分配序号.公海捞取, db));
   if (!叫法) return;
-  const 还了 = await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 || null } });
+  const 还了 = await db.customer.updateMany({ where: { id: customerId, assignWay: 叫法 }, data: { assignWay: 还成 } });
   // 1213A-small4：领取时我们写的「公海捞取」标记跟着撤掉（只撤这一种标记，人工锁定的不动）
-  if (还了.count > 0 && 记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, 叫法, 还成 || null, 记.事由);
+  if (还了.count > 0 && 记) await 记分配方式历史(记.db, { id: 记.操作人 }, { entity: "Customer", id: customerId }, 叫法, 还成, 记.事由);
   if (还了.count > 0) await db.customer.updateMany({ where: { id: customerId, assignLock: 锁定标记(客户分配序号.公海捞取)! }, data: { assignLock: null } });
 }

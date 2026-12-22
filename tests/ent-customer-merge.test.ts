@@ -271,6 +271,20 @@ describe("逐表挪、去重", () => {
     expect(await raw.entDupeHit.findUniqueOrThrow({ where: { id: h.id } })).toMatchObject({ customerId: b, approverId: 丙.id });
   });
 
+  it("T-0710 撤回合并：A 合并前的分配方式是旧值，写回前归一成五值；归不进的留现在的值", async () => {
+    for (const [原, 后] of [["自持", "个人自持"], ["乱写", "自动分配"]] as const) {
+      const a = await 客户(乙.id), b = await 客户(丙.id);
+      await raw.customer.update({ where: { id: a }, data: { assignWay: 原 } });
+      await raw.project.create({ data: { name: "项目", customerId: b, ownerId: 丙.id, creatorId: 丙.id, assignMode: "自动分配" } });
+      const r = await 执行合并(prisma, a, b, 老板);
+      if (!r.ok) throw new Error(r.error);
+      const 分配 = async () => (await raw.customer.findUniqueOrThrow({ where: { id: a } })).assignWay;
+      expect(await 分配(), 原).toBe("自动分配");
+      expect((await 撤回合并(prisma, r.mergeId, 老板)).ok).toBe(true);
+      expect(await 分配(), 原).toBe(后);
+    }
+  });
+
   it("被并客户的背调历史转到留下的客户；撤回转回 B", async () => {
     const a = await 客户(乙.id);
     const b = await 客户(丙.id);

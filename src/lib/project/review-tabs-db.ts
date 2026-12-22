@@ -6,6 +6,7 @@ import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 别线公海客户们, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
+import { 冷却内容不显示, 冷却收起的沟通 } from "@/lib/enterprise/cooldown-talk-hide";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
@@ -73,7 +74,9 @@ async function 取沟通(
   const 公海们 = 企业版() ? await 在公海的客户们(们.map((f) => f.customerId).filter((x): x is string => !!x)) : new Set<string>();
   // 公海按业务线开着：别人在别线公海客户上的沟通不给标题、内容（同项目页），行和条数不变
   const 别线 = q.我 ? await 别线公海客户们(q.我, [...公海们], 公海们) : new Set<string>();
-  const 遮 = (f: { ownerId: string; customerId: string | null }) => (f.ownerId !== q.我?.id && !!f.customerId && 别线.has(f.customerId) ? { 标题: "", 内容: 别线内容不显示, 附件: 0 } : {});
+  // 看的人还在 90 天回避期的：正文收起、附件 0，行和条数不变（T-0771；对本人写的也判）
+  const 收起 = await 冷却收起的沟通(q.我, 们, (q.now ?? dayjs()).toDate());
+  const 遮 = (f: { id: string; ownerId: string; customerId: string | null }) => (收起.has(f.id) ? { 标题: "", 内容: 冷却内容不显示, 附件: 0 } : f.ownerId !== q.我?.id && !!f.customerId && 别线.has(f.customerId) ? { 标题: "", 内容: 别线内容不显示, 附件: 0 } : {});
   const 附件数 = new Map(
     (await prisma.attachment.groupBy({ by: ["followUpId"], where: { followUpId: { in: 们.map((f) => f.id) } }, _count: { _all: true } }))
       .map((g) => [g.followUpId, g._count._all] as const),

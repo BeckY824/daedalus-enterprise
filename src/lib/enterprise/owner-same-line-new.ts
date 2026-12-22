@@ -6,7 +6,9 @@
  *    市场管理、渠道运营（可跨线分出）例外：这次新建会分出去（自动分配、指定给别人）就放行，会留在自己名下的拒（E-1535）。
  */
 import { 权限组织 } from "./org";
-import { 同线话, 接手人的线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, type 线名 } from "./owner-same-line-core";
+import { 同线话, 接手人的线, 受线管的线, 新建别线话, 可跨线分出, 留自己名下话, 定时线不符话, type 线名 } from "./owner-same-line-core";
+import { 算市场转客户 } from "./market-transfer";
+import { 是业务线 } from "./assign-line";
 
 export async function 新建跨线问题(我: string, 负责人: string, 表单线: string | null | undefined): Promise<string | null> {
   const org = await 权限组织();
@@ -25,6 +27,19 @@ export async function 新建别线问题(我: string, 对象线: string | null |
   if (可跨线分出(org, 我)) return !例外?.分出去 && 新建别线话(受线管的线(org, 我), 对象线, 对象) ? 留自己名下话(对象线 as 线名) : null;
   if (例外?.客户线 && 例外.客户线 === 对象线) return null;
   return 新建别线话(受线管的线(org, 我), 对象线, 对象);
+}
+
+/**
+ * 选了「指定时间」的建前判（T-0784）：到点才分，分不出去时客户 / 项目早就建好了，所以把到点那两道线的判定提前到建之前，一行不写就拒。
+ * 1. 客户、项目都标了内贸 / 外贸又相反 = 到点「标签冲突」（项目目标线），指定、自动都分不出去；
+ * 2. 客户在市场手里、到点要随项目一起转给接手人（X-18）：客户标的线也得和接手人同线（项目选「暂不分配」时第 1 条看不出来）。
+ * 客户没标线 / 暂不分配：到点按项目线判，接手人和项目线由 新建跨线问题 管，这里不拦。
+ */
+export async function 定时建前问题(定时: { 接手人: string | null } | null, 客户: { salesOwnerId: string; bizLine: string | null | undefined; pool: { customerId: string } | null } | null, 项目线: string | null | undefined): Promise<string | null> {
+  const org = 定时 ? await 权限组织() : null;
+  if (!定时 || !org || !客户 || !是业务线(客户.bizLine)) return null;
+  if (是业务线(项目线) && 项目线 !== 客户.bizLine) return 定时线不符话(客户.bizLine, 项目线);
+  return 定时.接手人 && 算市场转客户(org, 客户, 定时.接手人) ? 同线话(客户.bizLine, 接手人的线(org, 定时.接手人), "客户") : null;
 }
 
 /** 导入按表里的负责人判：导入的人是系统管理员，要看的是这一行落在谁名下。负责人不在组织里（占位账号）= 不拦 */

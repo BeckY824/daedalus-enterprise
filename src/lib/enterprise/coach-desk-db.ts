@@ -11,6 +11,7 @@ import { 能发主题, type 主题项目 } from "./coach-topic";
 import { 带已加入, 权限项目选, type 谁 } from "./permissions";
 import { 沟通生效时刻SQL } from "./tri-state-quota";
 import { 转时刻 } from "./tri-state-db";
+import { 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 教练台开着, 读触发配置 } from "./coach-desk-config";
 import { 能看教练台, 我带的人, type 带人来源 } from "./coach-desk";
 import { 判项目, type 命中, type 触发配置, type 卡点事实, type 主题事实, type 项目事实 } from "./coach-desk-rules";
@@ -32,7 +33,7 @@ export type 教练台数据 = { 行们: 教练台行[]; 配置: 触发配置; �
 
 const 在推条件 = { result: null, pooledAt: null, deletedAt: null } as const;
 const 最多项目 = 3000;
-const 项目列 = { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, ...权限项目选 } as const;
+const 项目列 = { id: true, name: true, node: true, createdAt: true, nextStepAt: true, nextStepText: true, customer: { select: { pool: { select: { customerId: true } } } }, ...权限项目选 } as const;
 const 卡点列 = { projectId: true, title: true, description: true, type: true, impact: true, dueAt: true, createdAt: true } as const;
 
 /** 开关关着 / 没资格 = null（调用方回 404）；不是企业版也是 null */
@@ -44,7 +45,10 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
   const 人们 = 我带的人(me, org);
   if (!人们.length) return { 行们: [], 配置, 取数时刻: 现在.toISOString() };
 
-  const 项目库 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目);
+  const 项目库 = (await 分段查(人们.map((x) => x.id), (段) => prisma.project.findMany({ where: { ownerId: { in: 段 }, ...在推条件 }, select: 项目列 }))).slice(0, 最多项目)
+    // 客户在公海（项目可以还在负责人手里）：项目名、下一步打码；卡点、教练主题的标题在下面取到时就打，命中理由里带的也就是打过的
+    .map((p) => ({ ...p, name: 公海名打码(p.name, !!p.customer.pool), nextStepText: 公海文字打码(p.nextStepText, !!p.customer.pool) }));
+  const 客户在公海 = new Set(项目库.filter((p) => p.customer.pool).map((p) => p.id));
   const ids = 项目库.map((p) => p.id);
   const 名 = new Map((await 分段查(人们.map((x) => x.id), (段) => defaultClient.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
 
@@ -71,8 +75,8 @@ export async function 读教练台(me: 谁 & { name?: string }, 现在: Date = n
     const 节点行 = (await 分段查(ids, (段) => defaultClient.projectNodeLog.findMany({ where: { projectId: { in: 段 }, kind: "node" }, select: { projectId: true, toNode: true, at: true } }))).sort((a, b) => b.at.getTime() - a.at.getTime());
     const 现节点 = new Map(项目库.map((p) => [p.id, p.node]));
     for (const l of 节点行) if (!节点起.has(l.projectId) && l.toNode === 现节点.get(l.projectId)) 节点起.set(l.projectId, l.at);
-    for (const b of await 分段查(ids, (段) => defaultClient.entBlocker.findMany({ where: { projectId: { in: 段 }, status: { not: "已解决" } }, select: 卡点列 }))) 卡点们.push({ projectId: b.projectId, title: b.title || b.description.slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
-    for (const t of await 分段查(ids, (段) => defaultClient.entCoachTopic.findMany({ where: { projectId: { in: 段 }, status: "待回复", deletedAt: null }, select: { projectId: true, title: true, createdAt: true } }))) 主题们.push(t);
+    for (const b of await 分段查(ids, (段) => defaultClient.entBlocker.findMany({ where: { projectId: { in: 段 }, status: { not: "已解决" } }, select: 卡点列 }))) 卡点们.push({ projectId: b.projectId, title: 公海文字打码(b.title, 客户在公海.has(b.projectId)) || 公海文字打码(b.description, 客户在公海.has(b.projectId)).slice(0, 20), type: b.type, 影响: b.impact, dueAt: b.dueAt, 建于: b.createdAt });
+    for (const t of await 分段查(ids, (段) => defaultClient.entCoachTopic.findMany({ where: { projectId: { in: 段 }, status: "待回复", deletedAt: null }, select: { projectId: true, title: true, createdAt: true } }))) 主题们.push({ ...t, title: 公海文字打码(t.title, 客户在公海.has(t.projectId)) });
   }
 
   const org2 = org;

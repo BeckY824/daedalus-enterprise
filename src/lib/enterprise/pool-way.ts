@@ -13,6 +13,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 分片 } from "@/lib/sql-chunk";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 客户分配叫法, 客户分配序号 } from "./dict";
+import { 归一分配落库 } from "./assign-five-db";
 import { 企业版 } from "./switch";
 
 const 空写成 = (v: string | null | undefined) => (v == null || String(v).trim() === "" ? "（空）" : String(v));
@@ -93,9 +94,11 @@ export async function 还项目公海捞取(
   // 领取后字典「公海捞取」改了名 / 停用：按历史里存的当时写进去的叫法认，不看字典现在叫什么
   const 叫法 = d.新;
   if (typeof 叫法 !== "string" || !叫法) return false;
-  const r = await db.project.updateMany({ where: { id: 项目id, assignMode: 叫法 }, data: { assignMode: (d.原 as string | null) || null } });
+  const 归 = await 归一分配落库(d.原 as string | null, db); // T-0710：写回前归一成五值，归不进的不还、留现值
+  if (!归.ok) return false;
+  const r = await db.project.updateMany({ where: { id: 项目id, assignMode: 叫法 }, data: { assignMode: 归.值 } });
   if (!r.count) return false;
-  await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 叫法, (d.原 as string | null) ?? null, 事由);
+  await 记分配方式历史(db, { id: 操作人 }, { entity: "Project", id: 项目id }, 叫法, 归.值, 事由);
   return true;
 }
 

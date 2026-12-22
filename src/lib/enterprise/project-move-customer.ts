@@ -4,7 +4,7 @@
  * 一个项目连沟通、附件、项目联系人整体挪到另一位客户：
  *   - Project.customerId 改成目标客户；负责人、组员、节点、阶段、结局、来源、回款、提成都不动（跟着项目 id 走）
  *   - 挂在这个项目上的沟通（FollowUpProject）所属客户改成目标客户，含回收站里的；附件挂项目 / 沟通，不用动
- *   - 卡点冗余的 customerId 改成目标客户；必填拦截记录照旧记当时的（同合并客户 2.3）
+ *   - 卡点、终止凭证、培育 / 售后回访计划、待选的重复咨询待办、没了结的异议的 customerId 改成目标客户（project-attached.ts，T-0767）；必填拦截记录照旧记当时的（同合并客户 2.3）
  *   - 项目联系人（主联系人 + ProjectContact）还是原客户的人：挂靠到目标客户（ContactCustomer），在目标客户页看得到；已挂着的不重复
  *   - 项目关联客户里本来就有目标客户的：那行删掉（目标客户成了主客户，主客户不在这张表里占行）
  *   - 重复咨询原始客户是原客户的：改指目标客户，有序号的接在目标客户已有最大号后面；查重领取建的序号空着、不占号，照旧空
@@ -12,7 +12,7 @@
  * 交接中、标了无效、业务线不同、一家在公海一家不在（先领）都拦；两家都在公海只有系统管理员能换；项目在离职交接里等接手人确认的也拦
  * （验证中的能换）。订单阶段、有回款的也能换，预览里列明。
  * 不单独撤回：换错了再换回去（E-277「超过 30 天用项目换客户一个个挪回」）。只有换完那 8 秒撤销条上的「撤销」是真的反向操作（撤销换客户）：
- * 按这次日志里记下的，挪回的沟通、卡点改回原客户，这次新建、之后没动过的挂靠删掉，删掉的项目关联客户（连身份）建回，重复咨询序号换回原值。
+ * 项目上现在挂着的（含换完以后新记的、别人记的）都跟项目回原客户；按日志里记下的，这次新建、之后没动过的挂靠删掉，删掉的项目关联客户（连身份）建回，重复咨询序号换回原值。
  * 操作日志项目、两位客户各一条。
  */
 import type { PrismaClient, Prisma } from "@/generated/prisma";
@@ -31,6 +31,7 @@ import { 客户编号文字 } from "@/lib/customer-no";
 import { 忘掉企业版范围 } from "./visibility";
 import { 序号撞了 } from "./repeat-inquiry";
 import { 换客户合并拦 } from "./project-merge-guard";
+import { 项目附属改客户 } from "./project-attached";
 import { 读客户, 重算最近跟进, 拦下, 合并事务选项, 并发失败话, 挂靠说明, type 客户行, type 合并人 } from "./customer-merge";
 
 type 库 = PrismaClient;
@@ -46,7 +47,7 @@ type 项目行 = Prisma.ProjectGetPayload<{ select: typeof 项目列 }>;
 const 名 = (c: 客户行) => 通知里的客户名(c);
 const 有值 = (v: unknown) => v !== null && v !== undefined && v !== "";
 
-async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | null, 目标: 客户行 | null, me: 合并人, org: 组织 | null): Promise<string[]> {
+async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | null, 目标: 客户行 | null, me: 合并人, org: 组织 | null, 现在: Date): Promise<string[]> {
   if (!企业版()) return ["只有企业版能给项目换客户"];
   if (!p) return ["项目不存在或已删除，刷新看看"];
   if (!原 || !目标) return ["客户不存在或已删除，刷新看看"];
@@ -67,8 +68,8 @@ async function 拦的原因(db: Tx | 库, p: 项目行 | null, 原: 客户行 | 
   if (有值(原.bizLine) && 有值(目标.bizLine) && 原.bizLine !== 目标.bizLine) 因.push(`两位客户业务线不同（${原.bizLine} / ${目标.bizLine}），不能换`);
   // 项目在离职交接里等接手人确认：确认时要按当时的客户和负责人分拣，换了客户会对不上（handover-db 离职交接中的项目）
   if ((await 离职交接中的项目([p], db as Tx)).has(p.id)) 因.push("这个项目正在离职交接中，等接手人确认或撤回交接后再换");
-  // 合并客户第二批 2a：30 天内的项目合并单里的项目（被并掉的、留下的）都不能换客户，先撤回合并（project-merge-guard.ts）
-  const 合并拦 = await 换客户合并拦(db, p.id);
+  // 合并客户第二批 2a：30 天内的项目合并单里的项目（被并掉的、留下的）都不能换客户，先撤回合并；有没了结的合并申请也不能（project-merge-guard.ts）
+  const 合并拦 = await 换客户合并拦(db, p.id, 现在);
   if (合并拦) 因.push(合并拦);
   return 因;
 }
@@ -85,11 +86,11 @@ async function 项目联系人们(db: Tx | 库, p: 项目行): Promise<string[]>
   return [...new Set([...(p.contactId ? [p.contactId] : []), ...ids])];
 }
 
-export async function 项目换客户预览(db: 库, projectId: string, 目标id: string, me: 合并人): Promise<换客户预览结果> {
+export async function 项目换客户预览(db: 库, projectId: string, 目标id: string, me: 合并人, 现在: Date = new Date()): Promise<换客户预览结果> {
   const org = await 权限组织();
   const p = await 看全部(() => db.project.findFirst({ where: { id: projectId, deletedAt: null }, select: 项目列 }));
   const [原, 目标] = await Promise.all([p ? 读客户(db, p.customerId) : null, 读客户(db, 目标id)]);
-  const 原因 = await 拦的原因(db, p, 原, 目标, me, org);
+  const 原因 = await 拦的原因(db, p, 原, 目标, me, org, 现在);
   if (原因.length || !p) return { 能换: false, 原因, 条数: null };
   const [沟通, 回款, 人们] = await 看全部(() => Promise.all([
     db.followUp.count({ where: { deletedAt: null, projectNode: { projectId: p.id } } }),
@@ -112,7 +113,7 @@ export async function 项目换客户(db: 库, projectId: string, 目标id: stri
         db.$transaction(async (tx) => {
           const p = await tx.project.findFirst({ where: { id: projectId, deletedAt: null }, select: 项目列 });
           const [原, 目标] = [p ? await 读客户(tx, p.customerId) : null, await 读客户(tx, 目标id)];
-          const 原因 = await 拦的原因(tx, p, 原, 目标, me, org);
+          const 原因 = await 拦的原因(tx, p, 原, 目标, me, org, 现在);
           if (原因.length) throw new 拦下(原因.join("；"));
           const 结 = await 挪项目(tx, p!, 原!, 目标!, me, 现在);
           await 重算最近跟进(tx, 原!.id);
@@ -152,6 +153,8 @@ type 换客户明细 = {
   /** 挂靠过去的联系人 id */
   挂靠: string[];
   版本?: 2;
+  /** 换的那一刻项目上全部联系人的 id（T-0767 起记）：撤销时只给名单外、之后新加的人补挂靠；老日志没有 → 不补挂 */
+  换时联系人?: string[];
   /** 这次新建的挂靠行 id */
   挂靠行?: string[];
   /** 这次改指的沟通、卡点 id */
@@ -159,6 +162,10 @@ type 换客户明细 = {
   卡点们?: string[];
   /** 项目上的客户终止凭证（EntInvalidProof）：customerId 同步换，撤回时改回 */
   凭证们?: string[];
+  /** 培育 / 售后回访计划、待选的重复咨询待办、没了结的异议（T-0767 起记；上线前的日志没有这三样，当时也没挪） */
+  计划们?: string[];
+  待办们?: string[];
+  异议们?: string[];
   /** 项目关联客户里本来就有目标客户的那行（连身份），整行 */
   删掉关联?: Record<string, unknown>[];
   /** 重复咨询原始客户、序号的原值和新值 */
@@ -174,14 +181,8 @@ async function 挪项目(tx: Tx, p: 项目行, 原: 客户行, 目标: 客户行
     await tx.project.update({ where: { id: p.id }, data: { repeatOfCustomerId: 目标.id, ...(新序 === null ? {} : { repeatSeq: 新序 }) } });
     重复 = { 原客户: 原.id, 原序: p.repeatSeq, 新序 };
   }
-  const 挂的沟通 = (await tx.followUpProject.findMany({ where: { projectId: p.id }, select: { followUpId: true } })).map((x) => x.followUpId);
-  const 沟通们 = 挂的沟通.length ? (await tx.followUp.findMany({ where: { id: { in: 挂的沟通 }, customerId: 原.id }, select: { id: true } })).map((x) => x.id) : [];
-  if (沟通们.length) await tx.followUp.updateMany({ where: { id: { in: 沟通们 } }, data: { customerId: 目标.id } });
-  const 沟通 = 沟通们.length;
-  const 卡点们 = (await tx.entBlocker.findMany({ where: { projectId: p.id, customerId: 原.id }, select: { id: true } })).map((x) => x.id);
-  if (卡点们.length) await tx.entBlocker.updateMany({ where: { id: { in: 卡点们 } }, data: { customerId: 目标.id } });
-  const 凭证们 = (await tx.entInvalidProof.findMany({ where: { projectId: p.id, customerId: 原.id }, select: { id: true } })).map((x) => x.id);
-  if (凭证们.length) await tx.entInvalidProof.updateMany({ where: { id: { in: 凭证们 } }, data: { customerId: 目标.id } });
+  const 附属 = await 项目附属改客户(tx, p.id, 原.id, 目标.id);
+  const 沟通 = 附属.沟通们.length;
   const 删掉关联 = await tx.projectCustomer.findMany({ where: { projectId: p.id, customerId: 目标.id } });
   if (删掉关联.length) await tx.projectCustomer.deleteMany({ where: { id: { in: 删掉关联.map((x) => x.id) } } });
   // 项目联系人挂靠到目标客户（主客户就是目标客户的、已挂着的跳过）
@@ -193,7 +194,7 @@ async function 挪项目(tx: Tx, p: 项目行, 原: 客户行, 目标: 客户行
   const 要挂 = 人们.filter((id) => !已在.has(id));
   const 挂靠行 = 要挂.length ? (await tx.contactCustomer.createManyAndReturn({ data: 要挂.map((contactId) => ({ contactId, customerId: 目标.id, note: 挂靠说明 })), select: { id: true } })).map((x) => x.id) : [];
   const 话 = `项目换客户：「${p.name}」从「${名(原)}」${客户编号文字(原.customerNo) ?? ""}换到「${名(目标)}」${客户编号文字(目标.customerNo) ?? ""}（${沟通} 条沟通${要挂.length ? `，${要挂.length} 位项目联系人关联过去` : ""}）`;
-  const 明: 换客户明细 = { projectId: p.id, 从: 原.id, 到: 目标.id, 沟通, 挂靠: 要挂, 版本: 2, 挂靠行, 沟通们, 卡点们, 凭证们, 删掉关联, ...(重复 ? { 重复 } : {}) };
+  const 明: 换客户明细 = { projectId: p.id, 从: 原.id, 到: 目标.id, 沟通, 挂靠: 要挂, 版本: 2, 换时联系人: 人们, 挂靠行, ...附属, 删掉关联, ...(重复 ? { 重复 } : {}) };
   const detail = JSON.stringify(明);
   const 项目日志 = await tx.auditLog.create({ data: { userId: me.id, userName: me.name, action: 换客户动作, entity: "Project", entityId: p.id, at: 现在, summary: 话, detail }, select: { id: true } });
   await tx.auditLog.createMany({
@@ -213,7 +214,8 @@ export const 撤销换客户秒 = 60;
 /**
  * 撤销换客户（换完那 8 秒撤销条上的「撤销」）：只认这次换客户的那条项目日志——是撤销的人自己换的、还在时限内、
  * 之后这个项目没再换过客户、没撤销过；项目还在目标客户名下。照日志反着做：
- *   - 项目回原客户；挪过去的沟通、卡点还在目标客户名下的改回原客户
+ *   - 项目回原客户；项目上现在挂着的沟通、卡点、凭证、计划、待办、异议都跟着回去，不管是换的时候挪过去的还是之后新记的（T-0767）；
+ *     之后加进项目的目标客户的联系人挂靠到原客户（换之前就在项目上的不补；老日志没记当时名单，谁都不补）。上线前换的、还在时限内的日志少记几样，照样按项目重扫，撤得回
  *   - 这次新建的挂靠行还是那样（挂在目标客户、说明没改）的删掉
  *   - 删掉的项目关联客户整行建回（连身份）；重复咨询还是这次写的样子的，原始客户和序号换回原值
  * 拦法照换客户反着判一遍（交接中、无效、公海……）。换客户时收到通知的那批人（项目负责人、两位客户负责人，不是操作人本人的）
@@ -241,9 +243,9 @@ export async function 撤销换客户(db: 库, logId: string, me: 合并人, 现
           const p = await tx.project.findFirst({ where: { id: 明.projectId, deletedAt: null }, select: 项目列 });
           if (p && p.customerId !== 明.到) throw new 拦下(刚被改过);
           const [现客户, 原客户] = [await 读客户(tx, 明.到), await 读客户(tx, 明.从)];
-          const 原因 = await 拦的原因(tx, p, 现客户, 原客户, me, org);
+          const 原因 = await 拦的原因(tx, p, 现客户, 原客户, me, org, 现在);
           if (原因.length) throw new 拦下(原因.join("；"));
-          await 反着挪(tx, p!, 明);
+          await 反着挪(tx, p!, 明, 日志.at);
           const 话 = `撤销项目换客户：「${p!.name}」回到「${名(原客户!)}」${客户编号文字(原客户!.customerNo) ?? ""}`;
           const detail = JSON.stringify({ logId: 日志.id, projectId: p!.id, 从: 明.到, 到: 明.从 });
           await tx.auditLog.createMany({
@@ -283,18 +285,33 @@ export async function 撤销换客户(db: 库, logId: string, me: 合并人, 现
 const 刚被改过 = "这个项目刚被别人改过（已不在换去的那位客户名下），刷新看看";
 export const 序号被占话 = "原客户刚又建了重复咨询，占了这个序号，请稍后再撤或找系统管理员";
 
-async function 反着挪(tx: Tx, p: 项目行, 明: 换客户明细): Promise<void> {
+async function 反着挪(tx: Tx, p: 项目行, 明: 换客户明细, 换的时刻: Date): Promise<void> {
   const { 从, 到 } = 明;
   const 重复 = 明.重复;
   const 重复还是 = !!重复 && p.repeatOfCustomerId === 到 && (p.repeatSeq ?? null) === 重复.新序;
   await tx.project.update({ where: { id: p.id }, data: { customerId: 从, ...(重复还是 ? { repeatOfCustomerId: 重复!.原客户, repeatSeq: 重复!.原序 } : {}) } });
-  if (明.沟通们?.length) await tx.followUp.updateMany({ where: { id: { in: 明.沟通们 }, customerId: 到 }, data: { customerId: 从 } });
-  if (明.卡点们?.length) await tx.entBlocker.updateMany({ where: { id: { in: 明.卡点们 }, customerId: 到 }, data: { customerId: 从 } });
-  if (明.凭证们?.length) await tx.entInvalidProof.updateMany({ where: { id: { in: 明.凭证们 }, customerId: 到 }, data: { customerId: 从 } });
+  await 项目附属改客户(tx, p.id, 到, 从, { 沟通们: 明.沟通们, 待办们: 明.待办们, 异议们: 明.异议们, 起: 换的时刻 });
   if (明.挂靠行?.length) await tx.contactCustomer.deleteMany({ where: { id: { in: 明.挂靠行 }, customerId: 到, note: 挂靠说明 } });
+  if (明.换时联系人) await 补挂回来的人(tx, p, 到, 从, 明.换时联系人);
   for (const r of 明.删掉关联 ?? []) {
     const 有 = await tx.projectCustomer.findFirst({ where: { projectId: p.id, customerId: r.customerId as string }, select: { id: true } });
     if (有 || r.customerId === 从) continue;
     await tx.projectCustomer.create({ data: { ...r, createdAt: new Date(r.createdAt as string) } as Prisma.ProjectCustomerUncheckedCreateInput });
   }
+}
+
+/** 换完以后加进项目的联系人（目标客户的人，或挂在目标客户上的）：项目回去后在原客户页也要看得到，照 customer-merge 带回新挂的 补挂靠 */
+async function 补挂回来的人(tx: Tx, p: 项目行, 到: string, 从: string, 换时联系人: string[]): Promise<void> {
+  const 当时 = new Set(换时联系人);
+  const 人们 = (await 项目联系人们(tx, p)).filter((id) => !当时.has(id));
+  if (!人们.length) return;
+  const 人 = await tx.contact.findMany({
+    where: { id: { in: 人们 } },
+    select: { id: true, customerId: true, customerLinks: { where: { customerId: { in: [到, 从] } }, select: { customerId: true } } },
+  });
+  const 要挂 = 人.filter((c) => {
+    const 在 = new Set([c.customerId, ...c.customerLinks.map((x) => x.customerId)]);
+    return 在.has(到) && !在.has(从);
+  });
+  if (要挂.length) await tx.contactCustomer.createMany({ data: 要挂.map((c) => ({ contactId: c.id, customerId: 从, note: 挂靠说明 })) });
 }
