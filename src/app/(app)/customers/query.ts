@@ -10,7 +10,8 @@ import { 读的我, 有市场只读, 现在的公海回避, 现在的条线建�
 import { requireUser } from "@/lib/auth";
 import { 项目阶段客户条件, 项目名另比 } from "@/lib/project/customer-list-projects";
 import { 取档案 } from "@/lib/customer-extra-db";
-import { 未分级 } from "./query-shared";
+import { 多选条件, 多选键们, 档案条件, 等级条件, 规整多选 } from "./multi-filters";
+import { 读多选 } from "@/lib/multi-value";
 import { 读团队 } from "@/lib/sync/client";
 import { 部门里的人 } from "@/lib/sync/dept-policy";
 import { 企业版 } from "@/lib/enterprise/switch";
@@ -132,24 +133,6 @@ export function 久未跟进条件(raw: string | undefined, 今: Date = new Date
 }
 
 /**
- * 企业版国家筛选（1C，11-16）：按客户地址里的国家（Customer.addrCountry，列表「国家」一列显示的就是它）；
- * 别的版本照旧按外贸档案的国家（CustomerExtra.country）
- */
-function 国家条件(country: string | undefined): Prisma.CustomerWhereInput | null {
-  return country && 企业版() ? { addrCountry: country } : null;
-}
-
-/** 等级筛选：A–D 按字母筛；「未分级」= 没有档案行或等级空着的。别的值不筛（地址栏手改的） */
-function 等级条件(level: string | undefined): Prisma.CustomerWhereInput | null {
-  if (!level) return null;
-  if (level === 未分级) return { OR: [{ extra: { is: null } }, { extra: { is: { level: null } } }] };
-  // 企业版级别多一档 S（定稿 P5 第 23 条）；C 连带还没改过来的 D 一起筛（启动时会把 D 改成 C，这里兜底）
-  if (level === "S") return { extra: { is: { level } } };
-  if (level === "C" && 企业版()) return { extra: { is: { level: { in: ["C", "D"] } } } };
-  return /^[ABCD]$/.test(level) ? { extra: { is: { level } } } : null;
-}
-
-/**
  * 部门筛选：销售或渠道负责人在这个部门里的（两人分在两个部门时两边都算，和云端隔离一个口径）。
  * 选的是默认一级部门时，负责人都不在团队里的（已离队、本机老账号）也算进来
  */
@@ -265,6 +248,8 @@ export async function 认得的条件(条件: unknown, userId: string): Promise<
     干净[k] = String(v);
   }
   if (干净.xf && 干净.xf !== (await 认得的xf(干净.xf, userId))) return null;
+  // 可多选的几项同理：有一个值认不出（或超过上限）就整个拒绝，不按剩下的照做（T-0795）
+  if (多选键们.some((k) => 干净[k] && 干净[k] !== 规整多选(k, 干净[k]))) return null;
   return 干净 as 客户条件;
 }
 
@@ -304,21 +289,22 @@ export async function 客户筛选条件(
   // 按字段类型筛（xf）：没带不读字段权限；带了按「这个人看得到的字段」换条件，看不到的当没写
   const 企 = 企业版();
   const 额外 = 企 && typeof sp.xf === "string" && sp.xf ? await 额外筛选条件(sp.xf, await 额外条目of(sp.xf, userId)) : [];
-  const 国家 = 国家条件(sp.country);
+  // 企业版国家（1C，11-16）按客户地址里的国家（Customer.addrCountry，列表「国家」一列显示的就是它）；别的版本照旧按外贸档案的国家（CustomerExtra.country）
+  const 国家 = 企 ? 多选条件("addrCountry", sp.country) : null;
+  // 客户状态只有企业版认；开关关着地址栏带了也当没带
+  const 状态 = 企 ? 多选条件("custStatus", sp.custStatus) : null;
   const 范围 = await 客户范围条件(sp.scope, userId);
-  // 企业版国家走 addrCountry（上面 国家条件），外贸档案那一层只剩来源
-  const 档案国家 = 国家 ? undefined : sp.country;
+  // 企业版国家走 addrCountry，外贸档案那一层只剩来源
+  const 档案 = 档案条件(企 ? undefined : sp.country, sp.source);
   // 客户来源只有企业版认（开关关着地址栏带了也当没带）；「未填」「触点:…」和渠道 id 三种，口径同快路径（关键词分页）
   const 来源 = 企 ? 来源筛选条件(sp.channelId) : null;
   // 公海按业务线（1212A-64b）：公海页签（pool=1）里别线公海客户整行不出，列表、看板、导出同走这份条件。开关关着、不限线的人 = null，条件逐字不变
   const 别线收 = sp.pool === "1" ? await 公海页签非别线条件(userId) : null;
   const 条件: Prisma.CustomerWhereInput = {
-    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : [])],
+    AND: [keyword, ...(别线收 ? [别线收] : []), ...(范围 ? [范围] : []), ...(久未跟进 ? [久未跟进] : []), ...(将回公海 ? [将回公海] : []), ...(国家 ? [国家] : []), ...(按项目 ? [按项目] : []), ...(三态 ? [三态] : []), ...(本批 ? [客户id集合(本批.map(r => r.customerId))] : []), ...(等级 ? [等级] : []), ...(部门 ? [部门] : []), ...(建于 ? [{ createdAt: 建于 }] : []), ...(号码 ? [号码] : []), ...(来源 ? [来源] : []), ...(状态 ? [状态] : []), ...(档案 ? [档案] : [])],
     ...(sp.grade ? { grade: sp.grade } : {}),
     ...(sp.followStatus ? { followStatus: sp.followStatus } : {}),
     ...(sp.decisionStatus ? { decisionStatus: sp.decisionStatus } : {}),
-    // 客户状态只有企业版认；开关关着地址栏带了也当没带
-    ...(sp.custStatus && 企业版() ? { custStatus: sp.custStatus } : {}),
     ...(sp.customerType && 企业版() ? { customerType: sp.customerType } : {}),
     ...(sp.archiveTier && 企业版() ? { archiveTier: sp.archiveTier } : {}),
     ...(sp.salesOwnerId ? { salesOwnerId: sp.salesOwnerId } : {}),
@@ -334,9 +320,6 @@ export async function 客户筛选条件(
       ? { channelId: sp.directOf, referrerCustomerId: null }
       : {}),
     ...公海条件(sp),
-    ...(档案国家 || sp.source
-      ? { extra: { is: { ...(档案国家 ? { country: 档案国家 } : {}), ...(sp.source ? { source: sp.source } : {}) } } }
-      : {}),
   };
   // 额外条件排在最后：SQLite 按次序判，先用便宜的（页签、负责人）把行滤少，再逐行查联系人、档案
   return 额外.length ? { AND: [条件, ...额外] } : 条件;
@@ -503,9 +486,9 @@ export async function 客户金额分页(where: Prisma.CustomerWhereInput, order
 
 /** 快路径接得住的本表等值筛选（列名固定，值参数绑定） */
 // 客户来源（channelId）不在这里：它还认「未填」「触点:…」，单独拼（来源筛选SQL）
-const 等值列 = ["grade", "followStatus", "decisionStatus", "custStatus", "customerType", "archiveTier", "salesOwnerId", "channelOwnerId"] as const;
+const 等值列 = ["grade", "followStatus", "decisionStatus", "customerType", "archiveTier", "salesOwnerId", "channelOwnerId"] as const;
 /** 等值列里只有企业版认的（开关关着地址栏带了也当没带） */
-const 企业版才筛: readonly string[] = ["custStatus", "customerType", "archiveTier"];
+const 企业版才筛: readonly string[] = ["customerType", "archiveTier"];
 
 /**
  * 带关键词的列表：总数、钳过的页码和这一页的 id 用一条 SQL 出（P2，2026-10-28）。
@@ -572,6 +555,9 @@ export async function 关键词分页(sp: 客户条件, 请求页: number, pageS
     段.push('NOT EXISTS (SELECT 1 FROM "CustomerPool" p WHERE p."customerId" = c.id)');
   }
   for (const col of 等值列) if (sp[col] && (!企业版才筛.includes(col) || 企业版())) { 段.push(`c."${col}" = ?`); 值.push(sp[col]); }
+  // 客户状态可多选（企业版才认）
+  const 状态们 = 企业版() ? 读多选(sp.custStatus) : [];
+  if (状态们.length) { 段.push(`c."custStatus" IN (${状态们.map(() => "?").join(", ")})`); 值.push(...状态们); }
   // 客户来源（企业版才认，同 客户筛选条件）
   const 来源 = 企业版() ? 来源筛选SQL(sp.channelId) : null;
   if (来源) { 段.push(`(${来源.sql})`); 值.push(...来源.values); }

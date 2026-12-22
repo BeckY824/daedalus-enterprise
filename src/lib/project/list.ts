@@ -27,9 +27,9 @@ import { 回填一次 } from "./expected-deal";
 import { 数收回次数, 合收回次数, 收回次数筛 } from "./recycle-count";
 import { 认首页卡, 首页卡条件, 即将逾期, 即将逾期紧筛 } from "./home-cards";
 import { 首页卡的人, 暂未跟进负责人们 } from "./home-cards-db";
-import { 字典of, 阶段与进程, 阶段们, 结局们of, 同名们, 本套名, 归阶段的结局, type 阶段字典 } from "./stage-dict";
+import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, type 阶段字典 } from "./stage-dict";
 import { 本套位置 } from "./nodes";
-import { 后售培育名, 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
+import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
 import type { Prisma } from "@/generated/prisma";
 import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
@@ -65,7 +65,7 @@ import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
 import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
-import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter";
+import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 
@@ -171,20 +171,15 @@ export type 项目筛选 = { keyword?: string; ownerId?: string; pool?: string; 
  */
 export async function 阶段进程条件(sp: { phase?: string; node?: string; open?: string }, 字典: 阶段字典): Promise<{ 阶段: 阶段 | ""; 进程: string; where: Prisma.ProjectWhereInput[] }> {
   const { 阶段, where } = 阶段条件(sp, 字典);
-  // 传旧名（老链接、老书签）先换成这套的新名再认
-  const 名 = sp.node ? 本套名(sp.node, 字典) : "";
-  const 是结局 = (结局们of(字典) as readonly string[]).includes(名);
-  const 是节点 = 阶段们.some((s) => 字典.节点们[s].includes(名));
-  // 后售培育（P-界面-63，after-sale.ts）：不是节点、是潜客培育的显示名，筛它 = 停在潜客培育且判成后售；
-  // 筛潜客培育就排掉后售的（两份加起来 = 停在潜客培育，不重不漏）。这套没有潜客培育这一格的当没筛；
-  // 只在企业版拆（同 拼项目行 只在企业版判 后售）：别的版本后售培育当没筛、潜客培育照旧整格
-  const 企 = 企业版();
-  const 是后售 = 企 && 名 === 后售培育名 && 字典.节点们.线索.includes("潜客培育");
-  const 进程 = 是结局 || 是节点 || 是后售 ? 名 : "";
-  if (是后售) where.push(await 后售条件());
-  else if (企 && 进程 === "潜客培育" && !是结局) where.push(await 潜客不含后售条件());
-  else if (进程) where.push(是结局 ? { result: { in: 同名们(进程) } } : { node: { in: 同名们(进程) }, result: null });
-  return { 阶段, 进程, where };
+  // 客户列表的「进程」可多选（T-0795，lib/multi-value.ts）：几个进程「或」起来，不另写一份；单个的照旧
+  const 们 = [...new Map(读多选(sp.node).map((v) => 认进程(v, 字典)).filter((x) => x !== null).map((x) => [x.进程, x])).values()];
+  const 段 = 或起来(await Promise.all(们.map(async ({ 进程, 类 }): Promise<Prisma.ProjectWhereInput> =>
+    类 === "后售" ? await 后售条件()
+    : 类 === "结局" ? { result: { in: 同名们(进程) } }
+    : 企业版() && 进程 === "潜客培育" ? await 潜客不含后售条件()
+    : { node: { in: 同名们(进程) }, result: null })));
+  if (段) where.push(段);
+  return { 阶段, 进程: 写多选(们.map((x) => x.进程)), where };
 }
 
 /** 只按阶段 + open=1 筛（不看进程，同步；公海名单候选用）。阶段进程条件 先走这一段 */
