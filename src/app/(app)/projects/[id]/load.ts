@@ -271,7 +271,7 @@ const 留痕取几条 = 200;
 /** 别线公海客户名下的项目上：本人写的几条、别人写的条数和最近一次时间 */
 async function 别线客户沟通<T extends { followUp: { id: string; ownerId: string; customerId: string; occurredAt: Date } }>(me: SessionUser, 们: T[]): Promise<{ 本人: T[]; 别人: { 条数: number; 最近: string } | null }> {
   const 档 = await 沟通给看档(me, 们.map((f) => f.followUp));
-  const 本人 = 们.filter((f) => 档.get(f.followUp.id)?.档 === "本人正文"), 别 = 们.filter((f) => 档.get(f.followUp.id)?.档 !== "本人正文");
+  const 本人 = 们.filter((f) => 档.get(f.followUp.id)?.档 === "本人正文"), 别 = 们.filter((f) => f.followUp.ownerId !== me.id); // 自己写的因回避收起的不算「别人写的」
   return { 本人, 别人: 别.length ? { 条数: 别.length, 最近: new Date(Math.max(...别.map((f) => f.followUp.occurredAt.getTime()))).toISOString() } : null };
 }
 
@@ -333,7 +333,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 看得到客户 = await 页面看得到的客户([p.customerId]);
   const 露 = !创建只读 && 露客户(me, p, 看得到客户);
   // 开关「公海按业务线」开着、客户是别线公海客户（P-公海-21）：项目本身照旧，项目页带的客户资料只给客户名，联系人、所在地、画像、附件、关联都不给；关着 = false
-  const 别线客户 = 露 && (await 别线公海只读(me, p.customerId));
+  // 创建人只读视图（露 = false）同样要判：不判的话别人写的正文、联系人名会照给
+  const 别线客户 = (露 || 创建只读) && (await 别线公海只读(me, p.customerId));
   const 露资料 = 露 && !别线客户;
   // E-1266：公海里的项目对市场管理 / 渠道运营、下级建的别人负责的项目对市场管理：只遮钱，别的照常（和创建人只读不同，详情照样能改 / 看）
   const 金额遮 = 项目金额遮(me, org, { ownerId: p.ownerId, creatorId: p.creatorId, pooledAt: p.pooledAt, 已加入 });

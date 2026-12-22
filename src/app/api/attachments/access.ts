@@ -266,7 +266,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
 export async function 认附件父记录(
   a: { opportunityId: string | null; leadId: string | null; contactId: string | null; projectId: string | null; followUpId?: string | null; userId?: string | null; createdAt?: Date },
   要改: boolean | "删",
-): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number }> {
+): Promise<认下> {
   // 项目附件只挂项目这一列（P11），沟通记录附件只挂沟通记录这一列（F-跟进-07）
   const 候选: 归属[] = a.followUpId ? [{ followUpId: a.followUpId }] : a.projectId ? [{ projectId: a.projectId }] : a.opportunityId ? [{ opportunityId: a.opportunityId }]
     : [...(a.contactId ? [{ contactId: a.contactId }] : []), ...(a.leadId ? [{ leadId: a.leadId }] : [])];
