@@ -50,7 +50,7 @@ async function 算放行(id: string): Promise<放行号码 | null> {
   if (!们 || !是兼教练们(们)) return null;
   // 「按组织看客户」规则关着：别的角色不限定，号码全放行
   if (!(await (await import("./rules")).规则开着("按组织看客户"))) return 全放行;
-  const { 组织范围of, 组员客户编号, 市场的人, 创建人客户编号 } = await import("./visibility");
+  const { 组织范围of, 组员客户编号, 市场的人 } = await import("./visibility");
   const 摘 = 去教练(org, id);
   const 范围 = 组织范围of(摘, null, id);
   const 人们 = 范围 ? (范围.读 ?? 范围.写) : [...org.成员.keys()];
@@ -72,7 +72,8 @@ async function 算放行(id: string): Promise<放行号码 | null> {
     for (const 段 of 分片(市场们)) for (const c of await prisma.customer.findMany({ where: 市场相关客户(段), select: { id: true } })) 编号.add(c.id);
   }
   // 创建人只读客户（E-602）：自己创建、现由别人负责、不在公海
-  for (const cid of await 创建人客户编号(prisma as never, id, 范围 ? (范围.读 ?? 范围.写) : 人们)) 编号.add(cid);
+  const { 创建人客户编号 } = await import("./return-cooldown-db"); // 回避期里的已去掉（T-0796）
+  for (const cid of (await 创建人客户编号(prisma as never, id, 范围 ? (范围.读 ?? 范围.写) : 人们)).名单) 编号.add(cid);
   const 号 = new Set<string>();
   const 加 = (v: string | null | undefined) => { if (v) 号.add(v); };
   for (const 段 of 分片([...编号])) {
