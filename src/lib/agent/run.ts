@@ -95,6 +95,7 @@ export function 页面说法换成项目(s: string): string {
 import { SCHEMAS } from "./schemas"; import { 操作步骤表 } from "./howto";
 import { 查询表 } from "./query";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
+import { 按本页说法 } from "../ai-page-filters";
 import { 认意图, type 命中结果, type 页面范围 } from "./intents";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
@@ -462,7 +463,7 @@ async function runAgent内(
       buildSystemPrompt(b.brief).replace(/必须只输出用户要求的 JSON[^。]*。?/, "") +
       `\n你是销售「${user.name}」的助手，回答关于${b.customer}和业务数字的问题。现在是 ${现在带周几()}。
 ${日期对照()}
-${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）；要拿这一页的客户、项目去数数、统计、排序时，给 query_metric / query_records 带 按本页=true。问业绩、排名、自己名下、渠道、同事这些和这一页无关的，照平常查全部，不带 按本页，也不要说成只是这一页的。" : ""}
+${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）。query_metric、query_records 的 按本页：" + 按本页说法 + "，不要说成只是这一页的。结果里带「没按这一页」的，回答里要说清算的是全部。" : ""}
 query_records 的客户字段使用当前业务叫法：${Object.values(查询表("客户", b).字段).map(f => f.名).join("、")}。旧字段名学校/年级/专业也兼容；职位等档案字段可以查询已有自由文本。
 ${原生 ? "" : `你能调用的工具：\n${toolDoc}\n`}
 ${写不了 ? "" : `取值表（propose_* 的参数只能用这里的词）：

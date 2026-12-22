@@ -14,7 +14,7 @@ import { prisma } from "@/lib/prisma";
 import { dayjs } from "@/lib/utils";
 import { 客户筛选条件 } from "@/app/(app)/customers/query";
 import { 读公海页筛, 公海页读参 } from "@/app/(app)/pool/filters";
-import { 公海筛选说法, 公海页不是筛选, type 公海页面筛选 } from "../ai-page-filters";
+import { 公海筛选说法, 公海页不是筛选, 按本页说法, type 公海页面筛选 } from "../ai-page-filters";
 import { 读公海页 } from "../enterprise/unified-pool-db";
 import { 不含已隐藏句 } from "../enterprise/history-hide-text";
 import { 能看公海小标 } from "../enterprise/permissions";
@@ -26,6 +26,8 @@ import type { BusinessConfig } from "../business-config";
 import { 认字段, type 查询规格 } from "./query";
 import type { ToolContext } from "./tool-context";
 
+export { 按本页说法 };
+
 /** 能当条件再叠加的最多几条：id 会和可见范围、别的条件拼进同一句 SQL，参数一共不能过 999（sql-chunk.ts） */
 export const 叠加上限 = 400;
 const 列几行 = 30;
@@ -33,6 +35,7 @@ const 列几行 = 30;
 type 页上 = Pick<ToolContext, "userId" | "页面" | "公海筛选" | "没算进来的筛选">;
 const 说了按本页 = (args: Record<string, unknown>) => args.按本页 === true || args.按本页 === "true";
 const 有值 = (v: string | undefined) => !!v && v !== "0";
+const 说了不按本页 = (args: Record<string, unknown>) => args.按本页 === false || args.按本页 === "false";
 /** 带着哪些筛选（排序不算） */
 const 筛着 = (f: 公海页面筛选 | undefined): string[] => Object.keys(f ?? {}).filter((k) => !公海页不是筛选.has(k) && 有值(f![k]));
 
@@ -130,12 +133,17 @@ export async function 页面范围条件(ctx: ToolContext, args: Record<string, 
 
 /**
  * query_metric、query_records 套不套当前页：客户页照旧自动套；公海页默认不套，只有两种套——
- * 模型给了 按本页=true，或查的就是公海（公海表、按「进公海时间」筛的项目表）。公海表没筛时本来就是全部公海，不用再读一遍页面
+ * 模型给了 按本页=true，或查的就是公海（公海表、按「进公海时间」筛的项目表）；明给 按本页=false 时都不套。公海表没筛时本来就是全部公海，不用再读一遍页面
  */
 export async function 按本页范围(ctx: ToolContext, args: Record<string, unknown>, 查?: { 规格: 查询规格; b: BusinessConfig }): Promise<页面条件们 | null> {
   if (ctx.页面 !== "公海") return 页面范围条件(ctx);
+  if (说了不按本页(args)) return null;
   const 公海表 = 查?.规格.表 === "公海";
   const 公海项目 = 查?.规格.表 === "项目" && 查.规格.条件.some((c) => 认字段("项目", c.字段, 查.b).列 === "pooledAt" && c.运算 !== "为空");
   if (!说了按本页(args) && !公海表 && !公海项目) return null;
   return 页面范围条件(ctx, { hist: args.hist, 按本页: !公海表 && 说了按本页(args) });
 }
+
+/** 公海页筛着、这次又没按这一页算的：结果里说一句（模型只看得见 data）。筛选一个都没起作用的不说，末尾另有「没算进来」那句 */
+export const 没按本页 = (ctx: ToolContext, 页: 页面条件们 | null): { 没按这一页?: string } =>
+  !页 && ctx.页面 === "公海" && 筛着(ctx.公海筛选).length > (ctx.没算进来的筛选?.length ?? 0) ? { 没按这一页: "算的是全部，没按这一页" } : {};

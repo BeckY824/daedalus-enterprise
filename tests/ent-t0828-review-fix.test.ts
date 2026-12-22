@@ -30,6 +30,9 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 别线公海没算句, 是拒答 } from "@/lib/agent/pool-line-note";
+import { 认意图 } from "@/lib/agent/intents";
+import { 按本页说法 } from "@/lib/ai-page-filters";
+import { SCHEMAS } from "@/lib/agent/schemas";
 import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { resetDb } from "./reset";
@@ -91,8 +94,9 @@ it.each([
   expect(有.split(别线公海没算句).length - 1).toBe(几句);
 });
 it("拒答：说了看不到，而且没给数字、没给名单", () => {
-  for (const s of ["这个我看不到，没法回答。", "抱歉，那几笔您看不到。"]) expect.soft(是拒答(s), s).toBe(true);
-  for (const s of ["一共 5 单，别的看不到。", "有三个，别的看不到。", "- 华东\n别的看不到", "签得最多的是编造甲，别人的看不到。", "公海里没有。"]) expect.soft(是拒答(s, new Set(["编造甲"])), s).toBe(false);
+  for (const s of ["这个我看不到，没法回答。", "抱歉，那几笔您看不到。", "您没有查看权限，这个看不到。", "公海里有没有商机项目，我看不到。", "我没有办法，没法回答。"]) expect.soft(是拒答(s), s).toBe(true);
+  for (const s of ["一共 5 单，别的看不到。", "有三个，别的看不到。", "- 华东\n别的看不到", "签得最多的是编造甲，别人的看不到。", "公海里没有。",
+    "公海里没找到商机阶段的项目，也可能没有权限看，无法区分。", "有的，公海里有商机项目，不过原负责人看不到。", "没有，也可能是我看不到。"]) expect.soft(是拒答(s, new Set(["编造甲"])), s).toBe(false);
 });
 
 it("公海页没筛、只有认不出的筛选，带词或条件问：不出别线客户，也不算进数", async () => {
@@ -107,24 +111,61 @@ it("公海页没筛、只有认不出的筛选，带词或条件问：不出别�
   expect((await 跑("search_customers", { scope: "pool", query: "华东三" }, 上下文())).data.customers.map((c) => c.name)).toEqual(["编造华东三"]);
 });
 
+it("公海页搜空后去别的表找：对上别线公海客户的联系人，也不出那位客户；首页照旧只给名", async () => {
+  await 放别线();
+  const 别 = await prisma.customer.findFirstOrThrow({ where: { name: "编造华东三" } }), 本 = await prisma.customer.findFirstOrThrow({ where: { name: "编造华东一" } });
+  await prisma.contact.create({ data: { name: "编造联系人丙", phone: "", customerId: 别.id } });
+  await prisma.contact.create({ data: { name: "编造联系人丁", phone: "", customerId: 本.id } });
+  for (const f of [{}, { attr: "订单池" }] as Record<string, string>[]) for (const 参 of [{ query: "联系人丙" }, { scope: "pool", query: "联系人丙" }, { scope: "mine", query: "联系人丙" }]) {
+    const 全 = JSON.stringify(await 跑("search_customers", 参, 上下文(f)));
+    expect.soft(全, JSON.stringify([f, 参])).not.toContain("华东三");
+    expect.soft(全, JSON.stringify([f, 参])).not.toContain(别.id);
+  }
+  expect.soft(JSON.stringify(await 跑("search_customers", { scope: "pool", query: "联系人丁" }, 上下文({})))).toContain("编造华东一");
+  for (const [名, 参] of [["search_customers", { query: "联系人丙" }], ["find_person", { name: "联系人丙" }]] as const) expect.soft(JSON.stringify(await 跑(名, 参, 上下文())), 名).toContain("编造华东三");
+});
+
 it("停在公海页问别的数：和首页一样；说了按这一页才套", async () => {
   const f = { attr: "订单池" };
   const 几问 = [["query_metric", { metric: "customers_count" }], ["query_metric", { metric: "contract_count", groupBy: "sales" }], ["query_records", { 表: "项目", 只计数: true }], ["query_records", { 表: "渠道", 只计数: true }], ["query_records", { 表: "组织成员", 只计数: true }]] as const;
   for (const [名, 参] of 几问) {
     const 页 = await 跑(名, 参, 上下文(f)), 首 = await 跑(名, 参, 上下文());
-    expect.soft(页, JSON.stringify(参)).toEqual(首);
+    expect.soft(页, JSON.stringify(参)).toEqual({ ...首, data: { ...首.data, 没按这一页: "算的是全部，没按这一页" } });
+    expect.soft(await 跑(名, 参, 上下文({})), JSON.stringify(参)).toEqual(首); // 页面没筛：不用说
     if (名 === "query_metric") expect.soft(首.data.rows.length, JSON.stringify(参)).toBe(1); // 首页真有数，不是两边都空
     expect.soft(页.data.error, JSON.stringify(参)).toBeUndefined();
   }
   expect.soft(读页.行数).toEqual([]);
   const 本页 = await 跑("query_metric", { metric: "customers_count", 按本页: true }, 上下文(f));
   expect.soft(本页.data.rows[0]?.value).toBe(1);
+  expect.soft(JSON.stringify(本页)).not.toContain("没按这一页");
   expect.soft(本页.summary).toContain("当前公海页范围");
   expect.soft(本页.summary).not.toContain("当前客户页");
   expect.soft((await 跑("query_records", { 表: "公海", 只计数: true }, 上下文(f))).data.总数).toBe(1);
   expect.soft((await 跑("query_records", { 表: "项目", 只计数: true, 条件: [{ 字段: "进公海时间", 运算: "非空" }] }, 上下文(f))).data.总数).toBe(1);
   expect.soft((await 跑("query_records", { 表: "客户", 只计数: true, 按本页: true }, 上下文(f))).data.总数).toBe(1);
   expect.soft((await 跑("query_records", { 表: "渠道", 只计数: true, 按本页: true }, 上下文(f))).data.error).toContain("按本页");
+});
+it("明说不按本页：查公海表、按进公海时间查项目都不套，说一句算的是全部", async () => {
+  const f = { attr: "订单池" }, 进公海 = [{ 字段: "进公海时间", 运算: "非空" }];
+  for (const 参 of [{ 表: "公海", 只计数: true }, { 表: "项目", 只计数: true, 条件: 进公海 }]) {
+    const 套 = await 跑("query_records", 参, 上下文(f)), 全 = await 跑("query_records", { ...参, 按本页: false }, 上下文(f));
+    expect.soft([套.data.总数, 全.data.总数], 参.表).toEqual([1, 2]);
+    expect.soft(JSON.stringify(套), 参.表).not.toContain("没按这一页");
+    expect.soft(JSON.stringify(全), 参.表).toContain("算的是全部，没按这一页");
+  }
+  // 筛选一个都没起作用：另有一句说它没算进来，不再说没按这一页
+  expect.soft(JSON.stringify(await 跑("query_records", { 表: "公海", 只计数: true }, 上下文({ 怪参数: "x" })))).not.toContain("没按这一页");
+});
+it("按本页：两个工具的参数和说明用同一份说法", () => {
+  for (const 名 of ["query_metric", "query_records"]) {
+    expect.soft(TOOLS.find((t) => t.name === 名)!.args, 名).toContain(按本页说法);
+    expect.soft(JSON.stringify(SCHEMAS[名]), 名).toContain(按本页说法);
+  }
+});
+it("问句里说了这一页、页面上：不走直连，留给模型带按本页", () => {
+  expect(认意图("这个月谁签得最多")).not.toBeNull();
+  for (const q of ["这一页的客户这个月谁签得最多", "页面上这些客户这个月谁签得最多", "这一页有哪些渠道"]) expect.soft(认意图(q), q).toBeNull();
 });
 it("客户页照旧自动套，不用说按本页", async () => {
   const ctx = { ...上下文(undefined, "客户"), 页面筛选: { keyword: "没有这位" } } as ToolContext;

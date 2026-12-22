@@ -38,3 +38,5 @@ export function 收公海页面筛选(value: unknown): 公海页面筛选 | null
   if (项.length > 40 || 项.some(([k, v]) => !k || k.length > 40 || typeof v !== "string" || v.length > 2000)) return null;
   return Object.fromEntries(项.map(([k, v]) => [k, (v as string).trim()]).filter(([k, v]) => v && k !== "page" && k !== "pageSize"));
 }
+/** query_metric / query_records 的「按本页」什么时候给：提示词（run.ts）、工具说明（tools.ts）、参数表（schemas.ts）都用这一句，不各写一份 */
+export const 按本页说法 = "只在公海页上有用：要拿用户正在看的这一页（页面上这些）的客户、项目去数数、统计、排序时给 true，明说要全部 / 整个公海时给 false；问业绩、排名、自己名下、渠道、同事这些和这一页无关的不给，算的是全部";
