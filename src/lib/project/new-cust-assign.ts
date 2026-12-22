@@ -29,6 +29,8 @@ import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
 import { 指定问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
+import { 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
+import { 转项目 } from "@/lib/carry-over-db";
 import { 持有上限起点, 写前核上限 } from "./db";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
 import type { 组织规则 } from "./org-rules";
@@ -116,7 +118,13 @@ export async function 落新客户分配(
   if (!a.转客户) return;
   await 写前核上限(tx, x.规则 ? await 持有上限起点(tx, x.规则, a.负责人) : null, 1, "分配", 新客户超上限尾);
   // 转走后这位客户我就看不到了：放开范围（同建档向导、客户页新建项目）
-  await 看全部(() => 转客户给销售(tx, x.customerId, x.me.id, a.负责人, x.me.id, a.分配.名));
+  await 看全部(async () => {
+    // T-0837：这条线索是这次指定分给他的，不是跟着客户过去的。先单独转、留痕写「分配方式：…」（同 分项目给），
+    // 首次跟进 30 / 60 / 90 分钟从这一刻起算（reply-overdue.ts 算起算）；留给下面客户那一步带走就写成「随客户转走」、不计时
+    await 转项目(tx, { id: x.projectId }, a.负责人, x.me.id, true, `分配方式：${a.分配.名}`);
+    await 转客户给销售(tx, x.customerId, x.me.id, a.负责人, x.me.id, a.分配.名);
+    await 市场分配进线索验证(tx, [x.projectId], a.负责人, x.me.id);
+  });
 }
 
 /**
