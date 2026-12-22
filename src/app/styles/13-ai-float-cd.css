@@ -264,7 +264,8 @@
 /* 处理结果里补成的线索名：看的人进得了那条项目才有这个链接 */
 .ls-ub-lead { color: var(--brand); }
 .ls-ub-lead:hover, .ls-ub-lead:focus-visible { color: var(--brand-deep); text-decoration: underline; }
-.ls-ho-give { flex: 0 1 auto; min-width: 0; max-width: 60%; }
+.ls-ho-give-w { flex: 0 1 auto; min-width: 0; max-width: 60%; }
+.ls-ho-give { min-width: 0; max-width: 100%; }
 .ls-ho-give > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ls-ho-err { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--danger-text); }
 .ls-ld-note { margin: 0 0 8px; font-size: var(--fs-note); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

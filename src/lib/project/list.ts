@@ -64,7 +64,7 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目�
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
@@ -1283,7 +1283,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
-      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || (!!档.get(f0.id)?.别线 && 档.get(f0.id)?.档 !== "本人正文")), f = f0 && !遮 ? f0 : undefined;
+      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || !!收起话(档.get(f0.id))), f = f0 && !遮 ? f0 : undefined;
       return {
         id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
         // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。

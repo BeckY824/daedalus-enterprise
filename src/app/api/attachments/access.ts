@@ -3,7 +3,7 @@ import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
@@ -189,6 +189,8 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
   if (!f) {
+    const 我记的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id }, select: { id: true, ownerId: true, customerId: true } }));
+    if (我记的 && (await 冷却收起的沟通(我, [我记的])).size) return { 错: 冷却内容不显示, 状态: 404 }; // 同下面，客户不在他可见范围里的（T-0804）
     // 创建人只读（E-613，同市场 P-看-20 按记录人判）：只因创建人身份看得到的客户，本人记的那条的截图、录音本人能看（限定层不放开沟通表，按 id 取全再核）；
     // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行；挂在回收站项目 / 项目公海里的也不给（同负责人那边 认项目 404）
     if (!要改) {
@@ -202,6 +204,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
   // 客户或项目在别线公海（T-0766）：记录人、上传人都得是本人（上传人由取附件的两处按 只本人传的 滤）。
   // 看：放；传、删：只在自己负责、没进公海的项目上放（T-0759 乙，删仍照 P-删-11 本人 30 分钟内），别的照旧不行
   const 给看 = (await 沟通给看档(我, [f])).get(f.id);
+  if (给看?.档 === "收起·回避") return { 错: 冷却内容不显示, 状态: 404 }; // 本人回避期内正文收起的，图和录音一样不给（T-0804）
   if (给看?.别线) {
     // 别人传的，删也回 404（不回「超时了」那句，免得试出来有这个附件）
     if (给看.档 !== "本人正文" || (附件 && 附件.userId !== 我.id) || (要改 && !(await 别线能动沟通附件(我, f.id)))) return { 错: 别线话, 状态: 404 };

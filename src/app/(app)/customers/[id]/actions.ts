@@ -29,7 +29,7 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
-import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm";
+import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm"; import { 视图写拦 } from "@/lib/enterprise/view-as";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
 import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
@@ -55,7 +55,7 @@ import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
 
 import { 客户显名, 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
-import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
+import { 公海名打码 } from "@/lib/enterprise/phone-mask"; import { 收起的不能改, 沟通公海码换回 } from "@/lib/enterprise/pool-mask-restore";
 import { 不是同号留痕, 不是同号留痕SQL, 同号标题问题 } from "@/lib/enterprise/same-number-mark";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 读客户复制上一条 } from "@/lib/enterprise/copy-hint";
@@ -248,13 +248,13 @@ export async function saveFollowUp(input: FollowUpInput) {
     let 本人窗口内 = false;
     /** 改的那条在库里的标题（企业版编辑时读，同号标题判定用） */
     let 原标题: string | null = null;
-    if (input.id && 企业版()) {
+    if (input.id && 企业版()) { await 视图写拦("FollowUp.update"); // 切换视图先说只读，不去认这条在不在（T-0821）
       // 组员记的沟通挂在别人名下的项目上，客户对他连带只读、限定层可能滤掉：限定层没给的，只再认「我记的」那一条（别人的照旧说不在了）
       const 选 = { customerId: true, ownerId: true, createdAt: true, type: true, title: true, content: true, participants: true } as const;
       const 限定给的 = await prisma.followUp.findUnique({ where: { id: input.id }, select: 选 });
       const 原那条 = 限定给的 ?? (await 看全部(() => prisma.followUp.findFirst({ where: { id: input.id!, ownerId: user.id }, select: 选 })));
       if (!原那条 || 原那条.customerId !== input.customerId) return { ok: false as const, error: "这条跟进已经不在了，刷新看看" };
-      原标题 = 原那条.title;
+      原标题 = 原那条.title; const 收着 = await 收起的不能改(user, { id: input.id, ...原那条 }); if (收着) return { ok: false as const, error: 收着 };
       // 限定层没给的（只负责项目、看不到客户）：身为负责人的管理也只按本人 30 分钟判（T-0808）
       if (!限定给的 || !(await 能改这条沟通(user, { customerId: 原那条.customerId, id: input.id }))) {
         const 挡 = await 本人限时改挡(user, { id: input.id, ...原那条 });

@@ -17,6 +17,7 @@ import { recordAudit } from "@/lib/audit";
 import { 全称或显名 } from "@/lib/enterprise/customer-title";
 import { 按主键取没删的 } from "@/lib/enterprise/soft-delete-core";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 
 /** 旧调用保留有明确截断标志的有界结果；产品按钮使用下面的完整分批出口。 */
 const 导出上限 = 20_000;
@@ -102,12 +103,13 @@ export async function 导出客户(条件: 客户条件): Promise<
         orderBy: { occurredAt: "desc" },
         take: 跟进上限 + 1,
         select: {
-          customerId: true, occurredAt: true, type: true, method: true, title: true, content: true, status: true,
+          id: true, ownerId: true, customerId: true, occurredAt: true, type: true, method: true, title: true, content: true, status: true,
           owner: { select: { name: true } },
         },
       })
     : [];
   const 人 = new Map(rows.map((r) => [r.id, r]));
+  const 收 = await 冷却收起的沟通(await requireUser(), 跟进行); // 本人回避期内的收正文，行照给（T-0804）
   const 跟进 = 跟进行
     .slice(0, 跟进上限)
     // 客户超了导出上限、没进第一张表的那几位，跟进也不带
@@ -121,8 +123,8 @@ export async function 导出客户(条件: 客户条件): Promise<
       occurredAt: f.occurredAt.toISOString(),
       type: f.type,
       method: f.method,
-      title: 公海文字打码(f.title, !!人.get(f.customerId)?.pool),
-      content: 公海文字打码(f.content, !!人.get(f.customerId)?.pool),
+      title: 收.has(f.id) ? "" : 公海文字打码(f.title, !!人.get(f.customerId)?.pool),
+      content: 收.has(f.id) ? 冷却内容不显示 : 公海文字打码(f.content, !!人.get(f.customerId)?.pool),
       status: f.status,
       ownerName: f.owner.name,
       customerNo: 人.get(f.customerId)?.customerNo ?? null,
@@ -262,14 +264,14 @@ async function 读一批(条件: 客户条件, 截止: Date, 类别: "客户" | 
   const all = await prisma.followUp.findMany({
     where: { customer: where, ...截止前有(截止), ...(游标 ? { id: { gt: 游标 } } : {}) },
     orderBy: { id: "asc" }, take: 跟进每批 + 1,
-    select: { id: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, phone: true, customerNo: true, pool: { select: { customerId: true } } } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
+    select: { id: true, ownerId: true, customerId: true, customer: { select: { id: true, name: true, shortName: true, phone: true, customerNo: true, pool: { select: { customerId: true } } } }, occurredAt: true, type: true, method: true, title: true, content: true, status: true, owner: { select: { name: true } } },
   });
   const 取到 = all.slice(0, 跟进每批);
   const 按 = await 号码脱敏器按客户(取到.map((f) => f.customerId));
-  const 联系人 = await 主联系人们(取到.map((f) => f.customerId));
+  const 联系人 = await 主联系人们(取到.map((f) => f.customerId)), 收 = await 冷却收起的沟通(await requireUser(), 取到); // 本人回避期内的收正文，行照给（T-0804）
   const rows = 取到.map((f) => ({ ...f, customer: { ...f.customer, contacts: 联系人.get(f.customerId) ?? [] } }));
   await 让一让();
-  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 公海名打码(全称或显名(f.customer), !!f.customer.pool), phone: 公海脱敏(按(f.customerId), !!f.customer.pool)(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 公海文字打码(f.title, !!f.customer.pool), content: 公海文字打码(f.content, !!f.customer.pool), status: f.status, ownerName: f.owner.name }));
+  const values = await 分段映射(rows, (f) => ({ id: f.id, customerId: f.customerId, customerName: 公海名打码(全称或显名(f.customer), !!f.customer.pool), phone: 公海脱敏(按(f.customerId), !!f.customer.pool)(客户电话(f.customer)), customerNo: f.customer.customerNo, occurredAt: f.occurredAt.toISOString(), type: f.type, method: f.method, title: 收.has(f.id) ? "" : 公海文字打码(f.title, !!f.customer.pool), content: 收.has(f.id) ? 冷却内容不显示 : 公海文字打码(f.content, !!f.customer.pool), status: f.status, ownerName: f.owner.name }));
   return { 类别: "跟进" as const, rows: values, 指纹: await 分段指纹(values), 游标: all.length > 跟进每批 ? rows.at(-1)!.id : null };
 }
 

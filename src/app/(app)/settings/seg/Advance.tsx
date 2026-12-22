@@ -17,6 +17,8 @@ import { useBusinessTimeZone } from "@/lib/business-client";
 import { 企业版字典, 本套节点名 } from "@/lib/project/stage-dict";
 import { 必填项们, 必填叫法, 能配必填的节点, 建议必填, 是宽的, 宽严互斥 } from "@/lib/project/required";
 import { 存法, 结果, 节点们, 含后售注 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 // 备货状态、物流状态（选了任一项就算）是旧的那一档，和「已备货」「已签收」同一列、互斥（客户 11-19 定稿，宽严互斥）
 const 必填选项 = 必填项们.map((x) => ({ value: x.key, label: 是宽的(x.key) ? `${必填叫法(x.key)}（选了任一项就算·旧）` : 必填叫法(x.key), title: x.说明 }));
@@ -122,7 +124,7 @@ export default function AdvanceCard({
           {!挡 && 试算 && <RequiredTrialBar 必填={必填} 改了={改了} 试算={试算} />}
           {!挡 && (
             <Space wrap style={{ marginTop: 4 }}>
-              <SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton>
+              <WhyOff why={!改了 && 没改话}><SaveButton disabled={忙 || !改了} 做={() => 存(() => 改组织规则({ 节点推进: { 必填 } }))}>保存</SaveButton></WhyOff>
               <Button data-set-id="project.act.projectsettingstab7" disabled={忙} onClick={() => set必填(Object.fromEntries(Object.entries(建议必填).map(([n, v]) => [本套节点名(n, 企业版字典), v])))}>用建议清单</Button>
             </Space>
           )}

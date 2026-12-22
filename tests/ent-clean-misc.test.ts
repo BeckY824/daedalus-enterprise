@@ -40,12 +40,15 @@ describe("A2 记跟进的关联项目", () => {
     const s = await 读("src/app/(app)/customers/[id]/FollowUpForm.tsx");
     // 11-25 售后回访（E-283）：有在推项目、或有能记售后回访的交付结清项目，都摆「关联项目」必选；两样都没有才是 没项目块
     expect(s).toContain("const 没项目 = !!projects && projects.length === 0 && !售后项目?.length && !record?.id;");
-    expect(s).toMatch(/\{!没项目 \? \(/);
+    // T-0763：两处摆法共用一个「项目格」，没项目时换成 没项目块
+    expect(s).toContain("const 项目格 = 没项目 ? 没项目块 : (");
+    expect(s.split("{项目格}").length - 1).toBe(2);
     expect(s).toContain('rules={[{ required: true, message: "请选择关联项目" }]}');
     expect(s).toContain('<span className="fu-np-note">{没项目说法}</span>');
     // 关联项目那格不再能清空、不再有「不挂项目」
     expect(s).not.toContain('placeholder="不挂项目"');
-    const 段 = s.slice(s.indexOf('name="projectId"'), s.indexOf(") : 没项目块}"));
+    const 段 = s.slice(s.indexOf('name="projectId"'), s.indexOf("const 方式格 = ("));
+    expect(段.length).toBeGreaterThan(100);
     expect(段).not.toContain("allowClear");
     // 没项目、要记沟通：前端先拦，不发请求
     expect(s).toContain("if (没项目 && 要挂项目的类型(v.type)) return { ok: false, error: 没项目说法 };");
@@ -54,7 +57,9 @@ describe("A2 记跟进的关联项目", () => {
   it("开关关着：projects 只在企业版只用项目时才非空（记录页传 null 时不渲染这一格）", async () => {
     const s = await 读("src/app/(app)/customers/[id]/FollowUpForm.tsx");
     expect(s).toContain("{projects ? !record?.id && (");
-    expect(s).toContain("projects = null,");
+    expect(s).toContain("projects: 给的项目 = null,");
+    // 一键建好的只在给了项目时并进去，没给仍是 null（T-0763）
+    expect(s).toContain("const projects = 给的项目 && 刚建 ? [");
   });
 });
 

@@ -113,8 +113,8 @@ export function 系统写<T>(fn: () => Promise<T>): Promise<T> {
   return 系统写这段.run(true, async () => await fn());
 }
 /** 管理员（admin）只读时，这几张表的写照样放：留痕、自己的 AI 对话、自己的账号（登录改密、改名；别人的账号在设置 action 里按 能改后台设置 拦）、铃铛通知（标已读，只改得到自己那几行）、
- *  撞号台账（查重撞了系统记一笔，也是留痕；11-10） */
-const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit"]);
+ *  撞号台账（查重撞了系统记一笔，也是留痕；11-10）、自己的界面偏好（T-0289，只有 pref-actions.ts 写，存谁的只认会话） */
+const 只读也能写 = new Set(["AuditLog", "AiConversation", "AiMessage", "AiProject", "User", "EntNotice", "EntDupeHit", "UserPref"]);
 /**
  * 切换视图的写拦：系统写这段**也拦**（11-12 起；原来放行，第一次读字典要建默认项）。
  * 页面渲染时顺手的种子写（字典、角色、异常类别）在切换视图时自己跳过、内存里给默认（dict.ts、project/db.ts；渠道页补主渠道 11-17 已拿掉，改在建渠道时挂），

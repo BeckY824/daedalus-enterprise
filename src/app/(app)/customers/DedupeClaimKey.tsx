@@ -35,6 +35,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 查重领取, 查重领取框数据, 查重领取复制上一条, type 查重领取沟通, type 查重领取框 } from "./pool-actions";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /**
@@ -305,7 +306,7 @@ function Body({ 类型, 值, 客户id, 渠道: 带渠道, 触点, 带来的附�
         ) : (
           <>
             <Button disabled={交中} onClick={() => { 稿.丢掉(); 关(); }}>取消</Button>
-            <Button type="primary" disabled={!!差} title={差 || undefined} loading={交中} onClick={() => void 交()}>{指定 ? "领取并指定分配" : "领取并自动分配"}</Button>
+            <WhyOff why={差} placement="topRight"><Button type="primary" disabled={!!差} loading={交中} onClick={() => void 交()}>{指定 ? "领取并指定分配" : "领取并自动分配"}</Button></WhyOff>
           </>
         )}
       </div>

@@ -6,6 +6,8 @@ import SaveButton from "@/components/SaveButton";
 import { 设无主线索复核人 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 export default function OrphanReviewerCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存, 人选项, 只看 } = ctx;
@@ -23,8 +25,8 @@ export default function OrphanReviewerCard({ ctx }: { ctx: OrgCtx }) {
           options={人选项} />
         {能改 && (
           <Space wrap className="org-save-row">
-            <SaveButton disabled={!无主改了 || 忙("无主")} data-testid="org-orphan-reviewer-save" 做={() => 存("无主", () => 设无主线索复核人(无主))}>保存</SaveButton>
-            <Button data-set-id="org.act.orgtab1" disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button>
+            <WhyOff why={!无主改了 && 没改话}><SaveButton disabled={!无主改了 || 忙("无主")} data-testid="org-orphan-reviewer-save" 做={() => 存("无主", () => 设无主线索复核人(无主))}>保存</SaveButton></WhyOff>
+            <WhyOff why={!无主改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!无主改了 || 忙("无主")} onClick={() => set无主草稿(null)}>放弃修改</Button></WhyOff>
           </Space>
         )}
       </Card>

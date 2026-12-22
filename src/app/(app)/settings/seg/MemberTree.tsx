@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, Drawer, Grid, Select, Table, Tag } from "antd";
-import { SchemeBar } from "@/components/SchemeC";
+import { SchemeBar, WhyOff } from "@/components/SchemeC";
 import type { ColumnsType } from "antd/es/table";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { UserCell } from "@/components/ui";
@@ -17,6 +17,7 @@ import type { 组织架构 } from "../OrgTab";
 import type { Row } from "../MembersTab";
 import DeptTree from "./DeptSeg";
 import { useOrgShared, type OrgCtx } from "./org-shared";
+import { 没改话 } from "@/lib/disabled-why";
 
 type 组织成员 = 组织架构["成员"][number];
 
@@ -364,7 +365,7 @@ function MemberDrawer({ 行, 组织人, ctx, 组织, 能动, 关, 登记放弃, 
       {只能取消只看 && <div className="member-drawer-form">{只看格}</div>}
       <div className="member-drawer-flags">{旗们(行)}</div>
       <div className="member-drawer-foot">
-        <Button data-set-id="member.drawer.save" type="primary" disabled={!能存 || !几项} loading={存着} onClick={() => void 存()}>保存{几项 ? `（${几项} 项）` : ""}</Button>
+        <WhyOff why={能存 && !几项 && 没改话}><Button data-set-id="member.drawer.save" type="primary" disabled={!能存 || !几项} loading={存着} onClick={() => void 存()}>保存{几项 ? `（${几项} 项）` : ""}</Button></WhyOff>
         <Button data-set-id="member.drawer.cancel" onClick={放弃}>关闭</Button>
         {编辑账号 && <Button data-set-id="members.act.memberstab2" onClick={() => 编辑账号(行)}>账号设置</Button>}
         {能停 && 行.active && <Button data-set-id="members.act.memberstab3" danger loading={清点中 === 行.id} onClick={() => 停用(行)}>{编辑账号 ? "停用" : "办离职"}</Button>}

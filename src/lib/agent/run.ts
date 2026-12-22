@@ -19,7 +19,7 @@ import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type To
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
@@ -70,7 +70,7 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
  * 和限定层（visibility.ts）、各写入口的判法同一套。不是企业版一律能（老规矩在各 action 里）
  */
 export async function AI写不了(userId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!企业版()) return null; if (await 视图中跳过()) return 视图只读话; // 切换视图里写不了：不出卡，也不说「点确认」（T-0821）
   const org = await 权限组织();
   const me = { id: userId };
   if (没设业务角色(org, userId)) return "你还没设业务角色，不能改数据，请找总管理设置";

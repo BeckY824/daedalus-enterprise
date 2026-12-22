@@ -166,7 +166,7 @@ it("我发起的：待确认带「撤回申请」调 撤回跨并申请单；结
   const o = await open(1280, "list", { 等我: [行("r1")], 我发起: [], 只读原因: "只读管理员不能替人同意或拒绝" });
   try {
     expect(await o.page.locator('[data-testid="xmerge-confirm"]').first().isDisabled()).toBe(true);
-    expect(await o.page.locator(".mrq-ro").first().getAttribute("title")).toBe("只读管理员不能替人同意或拒绝");
+    expect(await o.page.locator(".mrq-ro").first().getAttribute("aria-description")).toBe("只读管理员不能替人同意或拒绝");
   } finally { await o.page.close(); }
 });
 

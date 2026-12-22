@@ -8,6 +8,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { dayjs } from "@/lib/utils";
 import type { 重复咨询栏, 重复咨询待办行, 二次新建审批行 } from "@/lib/enterprise/repeat-inquiry-v1-board";
 import { 选待办, 审二次新建申请 } from "./repeat-actions";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const 省略 = { ellipsis: true } as const;
@@ -61,7 +62,7 @@ export default function RepeatCards({ 栏 }: { 栏: 重复咨询栏 }) {
               size="small" showSearch optionFilterProp="label" placeholder="邀请组员协同" className="rc-invite-sel" value={邀请选[r.id]}
               options={栏.候选.map((u) => ({ value: u.id, label: u.name }))} onChange={(v: string) => set邀请选((x) => ({ ...x, [r.id]: v }))}
             />
-            <Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id && 忙哪颗 === "邀请"} onClick={() => void 跑(r.id, "邀请", `已邀请${栏.候选.find((u) => u.id === 邀请选[r.id])?.name ?? "同事"}协同（${r.客户名}）`, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button>
+            <WhyOff why={!邀请选[r.id] && "先选要邀请的同事"} placement="topRight"><Button size="small" disabled={!邀请选[r.id] || (!!忙 && 忙 !== r.id)} loading={忙 === r.id && 忙哪颗 === "邀请"} onClick={() => void 跑(r.id, "邀请", `已邀请${栏.候选.find((u) => u.id === 邀请选[r.id])?.name ?? "同事"}协同（${r.客户名}）`, () => 选待办(r.id, 邀请选[r.id]))}>邀请协同</Button></WhyOff>
           </Space>
           {行错?.id === r.id && <div className="ls-row-err" role="alert">{行错.话}</div>}
         </div>

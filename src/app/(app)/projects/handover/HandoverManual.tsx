@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Button, Input, Select, Typography } from "antd";
 import { 交接人工指定 } from "./actions";
+import { WhyOff } from "@/components/SchemeC";
+import { 选接手人话 } from "@/lib/disabled-why";
 
 /** 人工指定（T-0384）：全公司找不到别的能接手的人、且我是系统管理员时服务端才给；候选 = 被暂停但能放行的在职成员 */
 export type 人工料 = { 候选: { id: string; name: string; 话: string }[] };
@@ -28,7 +30,7 @@ export function ManualAssign({ 人, 候选, 单条等确认, 忙, 做 }: {
       <Select className="ofb-manual-pick" showSearch optionFilterProp="label" placeholder="选被暂停的接手人" value={给} onChange={set给} popupMatchSelectWidth={false}
         options={候选.filter((u) => u.id !== 人).map((u) => ({ value: u.id, label: `${u.name}（${u.话}）` }))} />
       <Input className="ofb-manual-why" placeholder="原因（必填）" maxLength={200} value={因} onChange={(e) => set因(e.target.value)} />
-      <Button disabled={!给 || !因.trim() || 单条等确认 > 0} loading={忙} onClick={交}>人工指定并全部交给</Button>
+      <WhyOff why={!给 ? 选接手人话 : !因.trim() ? "先写原因" : 单条等确认 > 0 && `还有 ${单条等确认} 笔在等接手人确认，确认或撤回后才能全部交给`}><Button disabled={!给 || !因.trim() || 单条等确认 > 0} loading={忙} onClick={交}>人工指定并全部交给</Button></WhyOff>
     </div>
   );
 }

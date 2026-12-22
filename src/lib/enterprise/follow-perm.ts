@@ -131,6 +131,11 @@ export async function 本人限时适用(me: { id: string }, f: { id: string; ow
   return !(await 系统记的沟通们([f])).has(f.id);
 }
 
+/** 只是过了时限：我记的真沟通（不是待办 / 提醒、导入、系统留痕），30 分钟已过。别的情形不算，调用方照原话说（T-0821） */
+export async function 本人过时了(me: { id: string }, f: { id: string; ownerId: string | null; createdAt: Date; type: string; title: string }, now: Date = new Date()): Promise<boolean> {
+  return f.ownerId === me.id && !本人限时可改of(me, f, now) && 要挂项目的类型(f.type) && !(await 系统记的沟通们([f])).has(f.id);
+}
+
 /**
  * 本人限时改的服务端挡（saveFollowUp 用；不是企业版不走这里）：null = 放行。
  * 不是我记的 → 不能改沟通话；过了时限 → 本人改沟通过时话；没设业务角色 / 只读角色照旧拒；

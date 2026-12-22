@@ -83,7 +83,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
-import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { WhyOff } from "@/components/SchemeC";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
@@ -1077,7 +1077,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           <span className="cr-sp" />
           {老客户
             ? (锁客户 ? null : <Button size="small" type="link" onClick={() => set老客户(null)}>换</Button>)
-            : <Button size="small" type="link" loading={查中 || 名查中} disabled={!!企业?.没角色} onClick={手动查重}>查重</Button>}
+            : <WhyOff why={企业?.没角色 && 没业务角色不能新建话} placement="topRight"><Button size="small" type="link" loading={查中 || 名查中} disabled={!!企业?.没角色} onClick={手动查重}>查重</Button></WhyOff>}
         </div>
         {查错 && <div role="alert" className="cd-task-err">{查错}</div>}
         {老客户 ? (
