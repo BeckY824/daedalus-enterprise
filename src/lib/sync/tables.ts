@@ -49,6 +49,8 @@ export const 不同步表 = [
   "AiConversation", "AiMessage", "AiProject", "ImportBatch", "ImportRow", "WorkspaceAccount",
   // 客户编号计数（11-17 客户抬头 PR-1，迁移 147）：企业版一台服务器上发号，不走团队同步
   "CustomerNoSeq",
+  // 每个人的界面偏好（T-0289）：企业版一台服务器，别的版本照旧存本机
+  "UserPref",
   // 团队版项目模式 1a（2026-10-23）先只在本机；1b 接同步时挪进 同步表，路由按 Project.ownerId + customerId
   "Project", "ProjectMember", "ProjectRole", "ProjectExceptionCategory", "ProjectNodeLog", "FollowUpProject", "CustomerCreator",
   // 客户换负责人的记录（2026-10-24 企业版 D-36）：同项目模式一起先只在本机
@@ -215,6 +217,8 @@ export const 指向人的列: [string, string][] = [
   ["AuditLog", "userId"],
   ["AiConversation", "ownerId"],
   ["AiProject", "ownerId"],
+  // 界面偏好（T-0289）：不建外键
+  ["UserPref", "userId"],
   ["ImportBatch", "userId"],
   ["WorkspaceAccount", "userId"],
   ["Attachment", "userId"],
