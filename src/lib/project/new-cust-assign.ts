@@ -27,7 +27,7 @@ import { 是分配方式序号 } from "@/lib/enterprise/dict";
 import { 按区域分配of, 认分配方向, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 客户默认分配方向 } from "@/lib/enterprise/assign-direction-db";
 import type { 线 } from "@/lib/enterprise/lead-assign";
-import { 指定问题 } from "@/lib/enterprise/assign-eta";
+import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
 import { 持有上限起点, 写前核上限 } from "./db";
 import { 项目变了 } from "@/lib/enterprise/assign-write";
@@ -70,7 +70,7 @@ export async function 认新客户分配(me: 我, 交: unknown, 选的负责人:
   // F-083（P-转-32）：选指定分配、负责人留着自己，定分配方式 已按暂不分配记（兼销售的不变）：往下按暂不分配走（建给自己的拦照判、不转客户）
   const 实序 = 序 === 0 && 分配.i === 3 ? 3 : 序;
   if (负责人 !== me.id) {
-    const 问题 = (await 不能接收(负责人)) ?? (await 指定问题(org, 负责人));
+    const 问题 = (await 不能接收(负责人)) ?? (await 指定问题(org, 负责人)) ?? (await 指定满额问题(负责人));
     if (问题) return { error: 问题 };
   } else if (!过渡建(实序, null)) {
     // recv4：指定给自己、暂不分配 = 建好就是自己持有，关了接收的拦（自动分配先建后分，不拦）；同一个判断 自建不接收问题

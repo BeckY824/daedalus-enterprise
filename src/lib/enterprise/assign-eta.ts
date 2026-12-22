@@ -23,7 +23,7 @@ import { 记或发 } from "./digest-round";
 import type { 汇总种 } from "./digest-round";
 import {
   月份, 本月加额们, 生效配额, 前面几条, 计不计数, 自动候选人们, 认参与状态, 企划线索计数key, 自动分配不参与key, 不设配额key,
-  起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位,
+  起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位, 查满额,
   type 候选人, type 线, type 分配行, type 线索种类,
 } from "./lead-assign";
 import { 待用补位行, 放弃待补种类, 人工待补种类, 线对得上, type 补位行 } from "./invalid-makeup";
@@ -209,6 +209,14 @@ export async function 指定问题(org: 组织, userId: string): Promise<string 
   if (!(await 规则开着("线索分配"))) return null;
   const 态 = 参与状态of(await 参与状态表(), userId);
   return 态 === "允许" ? null : 不正常不能指定话(态 === "暂停" ? "暂停" : "禁止");
+}
+
+/**
+ * 新建时直接指定给别人、领取并指定、导入指定：他本月分满了也拦（T-0835，原来只有线索页「分配」拦）。规则「线索分配」没开、
+ * 「不设配额」开着、每人每月限额关着 = 不拦。不并进 指定问题：转让、定时指定的设定和到点、重复咨询也走那个，口径不变
+ */
+export async function 指定满额问题(userId: string): Promise<string | null> {
+  return !(await 规则开着("线索分配")) || (await 不设配额开着()) ? null : 查满额(userId);
 }
 
 /**
