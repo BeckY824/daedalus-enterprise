@@ -9,6 +9,10 @@ import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
+import { 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
+import { 收起话, 沟通给看档 } from "./pool-line-scope";
+import type { 谁 } from "./permissions";
+import { 别线内容不显示 } from "./pool-line-view";
 import type { 卡点视图 } from "@/lib/project/blocker";
 import type { 线索验证 } from "@/lib/project/lead-verify";
 
@@ -46,10 +50,18 @@ export async function 公海码换回(交回: string, 原: string | null | undef
   return 交回;
 }
 
+export const 收起不能改话 = "这条的内容没有显示出来，不能改";
+/** 这个人看这条是收起的（回避期内、别线公海，和页面同一把尺）就不能改：他手上没有原文，不管交回来什么都会盖掉（T-0804）。能改 = null */
+export async function 收起的不能改(me: 谁, f: 沟通行): Promise<string | null> {
+  return 收起话((await 沟通给看档(me, [f])).get(f.id)) ? 收起不能改话 : null;
+}
+
 /** 改沟通交回来的标题、内容、参与人一起换回；有一格拒就整条拒 */
 export async function 沟通公海码换回<T extends { content: string; title?: string | null; participants?: string | null }>(
   input: T, 原: { content: string; title: string; participants: string | null; customerId: string },
 ): Promise<{ ok: true; input: T } | { ok: false; error: string }> {
+  // 正文收起的行，框里是那句提示：存回去会盖掉原文（T-0804）。改过几个字的由 收起的不能改 按人判，这里再兜一道原样交回的
+  if (input.content === 冷却内容不显示 || input.content === 别线内容不显示) return { ok: false, error: 收起不能改话 };
   const 出 = { ...input };
   for (const 格 of ["content", "title", "participants"] as const) {
     const v = input[格];
