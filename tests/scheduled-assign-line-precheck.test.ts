@@ -95,7 +95,7 @@ describe("给已有客户加项目，选了指定时间", () => {
 describe("别的建法同一套", () => {
   it("建档向导：客户标内贸、项目选外贸 + 指定时间，拒，客户也没建", async () => {
     const 输入 = (客线: string | null) => ({
-      客户: { name: "向导客", phone: "+14155552001", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: 内渠.id, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: 客线 } },
+      客户: { name: "示例向导客", phone: "+14155552001", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null, salesOwnerId: 内渠.id, channelId: null, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: 客线 } },
       联系人: { name: "王经理", position: "采购", phone: "" },
       项目: { name: "向导项目", amount: 0, currency: "CNY", 分配方式: 0, ownerId: 外销.id, 业务线: "外贸", 定时分配: 定时() }, 跟进: 跟进(),
     }) as never;

@@ -172,7 +172,7 @@ describe("企业版开着", () => {
   });
 
   it("保存（没带联系人的新建，E-260）：客户名称里认得出人名的，新建的主要联系人用它；号不留在客户本身", async () => {
-    const r = await saveCustomer(客户({ name: "张三｜美国", phone: "", 企业号码: { 类型: "手机号", 值: "13900000105" } }));
+    const r = await saveCustomer(客户({ name: "测试市 张三", phone: "", 企业号码: { 类型: "手机号", 值: "13900000105" } }));
     expect(r).toMatchObject({ ok: true });
     if (!r.ok) return;
     expect(await prisma.contact.findMany({ where: { customerId: r.id }, select: { name: true, phone: true, isPrimary: true } })).toEqual([{ name: "张三", phone: "13900000105", isPrimary: true }]);
