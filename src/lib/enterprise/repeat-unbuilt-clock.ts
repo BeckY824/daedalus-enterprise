@@ -6,7 +6,6 @@
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
-import { 企业版 } from "./switch";
 import { 读组织于 } from "./org";
 import { notify } from "./notify";
 import { 视图中跳过 } from "./view-as";
@@ -24,7 +23,7 @@ export type 待补建提醒明细 = { 提醒: number; 夜里留到早上: number
 export async function 钟上待补建提醒(现在: Date = new Date()): Promise<待补建提醒明细> {
   const 明细: 待补建提醒明细 = { 提醒: 0, 夜里留到早上: 0 };
   try {
-    if (!企业版() || (await 视图中跳过())) return 明细;
+    if (await 视图中跳过()) return 明细;
     const 到点 = (交的时间: string) => 现在.getTime() - new Date(交的时间).getTime() >= 提醒分钟 * 60_000;
     const 该 = (r: { 状态: string; 提醒于?: string; 交的时间: string }) => r.状态 === "待补建" && !r.提醒于 && 到点(r.交的时间);
     const 行们 = (await 看全部(() => prisma.entDupeHit.findMany({ where: { unbuilt: { contains: 待补建标 } }, select: { id: true, unbuilt: true, customerId: true }, orderBy: { createdAt: "asc" } })))

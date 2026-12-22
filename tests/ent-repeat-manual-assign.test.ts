@@ -32,6 +32,8 @@ import { 重复咨询来源 } from "@/lib/project/system-created";
 const 分 = 60_000, 时 = 60 * 分, 天 = 24 * 时;
 const 周三十点 = 20_005 * 天 + 2 * 时;
 const 周三二十一点 = 20_005 * 天 + 13 * 时;
+/** 表单串（北京时间）：基准前 1 小时 */
+const 沟通时刻 = new Date(周三十点 - 时 + 8 * 时).toISOString().slice(0, 16).replace("T", " ");
 const 在 = (基: number, 加: number) => new Date(基 + 加);
 const 扫 = async (t: Date) => {
   vi.setSystemTime(t);
@@ -59,7 +61,7 @@ async function 老客户(owner = 甲.id): Promise<{ id: string; 号: string }> {
 }
 async function 交(c: { 号: string }) {
   当(市场);
-  return 出口C建线索("手机号", c.号, { type: "PHONE", content: 原文, occurredAt: "2024-10-09 09:00" }, { 渠道, 对接人: { 撞上的: true } });
+  return 出口C建线索("手机号", c.号, { type: "PHONE", content: 原文, occurredAt: 沟通时刻 }, { 渠道, 对接人: { 撞上的: true } });
 }
 async function 留一条(owner?: string) {
   const c = await 老客户(owner);
