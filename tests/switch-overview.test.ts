@@ -48,13 +48,13 @@ describe("功能模块", () => {
 
 describe("值话：数都从传入的规则读", () => {
   it("持有上限 / 三态天数 / 节点范围 / 表没改过 / 父关着", () => {
-    const 参 = 入({}, { hold_cap: true, tri_state: true, node_advance: true, field_perm: true, record_only_recall: true, node_timeout: false });
+    const 参 = 入({}, { hold_cap: true, tri_state: true, node_advance: true, field_perm: true, no_quota: true, lead_assign: false, node_timeout: false });
     expect(值话of("hold_cap", true, 参)).toBe("开 · 每人 7 个");
     expect(值话of("tri_state", true, 参)).toContain("内贸 11 / 22 / 33 天");
     expect(值话of("tri_state", true, 参)).toContain("外贸 44 / 55 / 66 天");
     expect(值话of("node_advance", true, { ...参, 节点范围: "新建" })).toBe("开 · 开启之后新建的");
     expect(值话of("field_perm", true, 参)).toBe("开 · 表没改过");
-    expect(值话of("record_only_recall", true, 参)).toBe("开 · 不起作用");
+    expect(值话of("no_quota", true, 参)).toBe("开 · 不起作用");
     expect(值话of("push_perm", "仅上级推", 参)).toBe("仅上级推");
     expect(值话of("org_scope", false, 参)).toBe("关");
   });
