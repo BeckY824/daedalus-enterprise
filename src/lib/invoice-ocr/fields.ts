@@ -142,9 +142,10 @@ function 前面有可疑号(文: string, 号: string, 止: number): boolean {
     if (m.index >= 止) return false;
     const 后 = 文.slice(m.index + m[0].length);
     if (/^(?:\n[ \t]*)?(\d+(?:[ \t]+\d+)*)/.exec(后)?.[1].replace(/[ \t]/g, "") === 号) return false;
-    if (别的票字样.test(/[一-鿿]*$/.exec(文.slice(0, m.index))![0])) continue;
-    if (/^[/(]?[ \t]*Invoice/i.test(后)) continue;
-    if (m[1] || /^(?:$|\n|[\dA-Za-z]|发\s*票\s*号)/.test(后)) return true;
+    // 只看标签前 12 个字：对整段往回找，长 PDF 文字会反复回溯卡住服务
+    if (别的票字样.test(/[一-鿿]*$/.exec(文.slice(Math.max(0, m.index - 12), m.index))![0])) continue;
+    if (/^\s*[/(]?\s*Invoice/i.test(后)) continue;
+    if (m[1] || /^(?:$|\n|[^一-鿿\n]{0,3}[\dA-Za-z]|发\s*票\s*号)/.test(后)) return true;
   }
   return false;
 }
