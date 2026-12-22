@@ -28,7 +28,7 @@ import { 存提成公式, 改按人提成比例 } from "@/app/(app)/projects/com
 import type { 公式 } from "@/lib/project/commission-formula";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
-let 管: 人, 系统管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;
+let 管: 人, 只读管: 人, 财务: 人, 销管: 人, 甲: 人, 乙: 人;
 let pid = "", 费启 = "", 费停 = "";
 const 时 = (分: number) => new Date(1_950_000_000_000 + 分 * 60_000); // 固定基准毫秒，不代表哪一天
 const 比例键 = "entCommissionRatesByUser", 公式键 = "entCommissionFormulaByUser";
@@ -55,7 +55,7 @@ beforeEach(async () => {
   invalidateSettingsCache(); 清能力缓存();
   vi.stubEnv("CRM_ENTERPRISE", "1");
   管 = await 造人("dir", "测试管", "ADMIN", "director");
-  系统管 = await 造人("sys", "测试系统管", "ADMIN", "admin");
+  只读管 = await 造人("sys", "测试只读管理员", "ADMIN", "admin");
   财务 = await 造人("fin", "测试财务", "SALES", "admin");
   销管 = await 造人("mgr", "测试销管", "SALES", "sales_mgr");
   甲 = await 造人("s1", "测试甲", "SALES", "sales");
@@ -127,8 +127,8 @@ describe("保存", () => {
     expect(await 库(公式键)).toBeNull();
     expect(await 存(甲.id, 项(`费用:${费启}`))).toMatchObject({ ok: true });
   });
-  it("销售、销售管理、系统管理员以外的只读：直接调保存被拒，一字不写；「每人选」没开也不收", async () => {
-    for (const u of [甲, 乙, 销管]) {
+  it("销售、销售管理、不在财务名单的只读管理员：直接调保存被拒，一字不写；「每人选」没开也不收", async () => {
+    for (const u of [甲, 乙, 销管, 只读管]) {
       expect(await 以(u, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } })), u.name).toEqual({ ok: false, error: "没有权限改提成公式" });
       expect(await 以(u, () => 存公式库(u, { [甲.id]: { 公式: 式(), 看到的: 新 } }, 时(1))), u.name).toMatchObject({ ok: false });
     }
@@ -140,7 +140,7 @@ describe("保存", () => {
     expect(await 以(管, () => 改按人提成比例({ [甲.id]: { 口径: "公式" } }))).toMatchObject({ ok: false });
     expect(await 库(比例键)).toBeNull();
   });
-  it("留痕只给看得到底价的人：销售管理的操作日志里没有这条，系统管理员有；不论隐藏开关开没开", async () => {
+  it("留痕只给看得到底价的人：销售管理的操作日志里没有这条，总管理、财务有；不论隐藏开关开没开", async () => {
     await prisma.entMember.update({ where: { userId: 管.id }, data: { managerId: 销管.id } }); // 让做这事的人落在销管的范围里
     忘掉企业版范围();
     expect(await 以(管, () => 存提成公式({ [甲.id]: { 公式: 式(), 看到的: 新 } }))).toMatchObject({ ok: true, 变了: true });
@@ -150,7 +150,9 @@ describe("保存", () => {
       expect(await 有({ 全部: false, 人们: [管.id, 销管.id] }, 销管)).toBe(false);
       expect(await 有({ 全部: true }, 销管)).toBe(false);
       expect(await 有({ 全部: true })).toBe(false);
-      expect(await 有({ 全部: true }, 系统管)).toBe(true);
+      expect(await 有({ 全部: true }, 只读管)).toBe(false);
+      expect(await 有({ 全部: true }, 管)).toBe(true);
+      expect(await 有({ 全部: true }, 财务)).toBe(true);
     }
   });
 });
