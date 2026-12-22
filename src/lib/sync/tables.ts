@@ -146,6 +146,8 @@ export const 不同步表 = [
   "EntMergeRequest", "EntMergeApprover",
   // 企业版单日放回上限的审批单（迁移 199）：同上；只在这台服务器上审批、放回
   "EntReleaseCap",
+  // 历史留存划转申请（T-0219，迁移 20261222090100）：同上；只在这台服务器上审批
+  "EntLegacyTransfer",
   // 企业版客户背调（2026-11-12，migrations/183）：同上
   "EntCustomerResearch",
   // 跨负责人项目直接合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：同上
@@ -365,6 +367,10 @@ export const 指向人的列: [string, string][] = [
   ["EntReleaseCap", "userId"],
   ["EntReleaseCap", "approverId"],
   ["EntReleaseCap", "decidedById"],
+  // 历史留存划转申请（T-0219）：申请人、审批人、决定人；不建外键
+  ["EntLegacyTransfer", "byUserId"],
+  ["EntLegacyTransfer", "approverId"],
+  ["EntLegacyTransfer", "decidedById"],
   // 企业版客户背调（2026-11-12，migrations/183）：谁发起的，不建外键
   ["EntCustomerResearch", "createdById"],
   // 跨负责人项目合并申请（2026-11-28，迁移 20261203210100-ent-project-merge-request）：不建外键。confirmerIds 是 JSON 快照（确认人 id 在里面），不随改指走，确认时以现算 ∪ 存的为准
