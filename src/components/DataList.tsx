@@ -12,7 +12,7 @@ import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
 import Skeleton from "@/components/Skeleton";
-import { useLocalPref } from "@/lib/local-pref";
+import { useAccountPref } from "@/lib/user-pref-client";
 import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
@@ -33,7 +33,7 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
  *     否则人看不见自己筛了什么，也点不到重置
  *   - 主动作不在这张表里，它在页头右上角（每个列表页自己用 PageHead 的 extra 放）。
  *     空状态里那个「新建第一位」是给第一次进来的人的引导，不是它的替代品
- *   - 列设置存在本地，一页一份。每个人常看的列不一样，不该逼所有人用同一套；
+ *   - 列设置一页一份、各人各的。每个人常看的列不一样，不该逼所有人用同一套；
  *     后来新增的列按它自己的默认值补进去，不然加了列的人永远看不到
  *   - 勾选只认眼前的行：行一变（筛选、搜索、翻页）就清掉不在当前行里的勾选。
  *     看不见的勾选留着，下一次批量删除删的就是人没看见的人（交互审查 S4）
@@ -180,7 +180,7 @@ type Props<T> = {
    * 进详情再回来（或刷新）还原勾选和表格横滚位置（29R，11-20 员工反馈「点进去再退出来，之前勾选的就全乱了」）。
    * 按「页 + 地址」记在 sessionStorage（lib/list-return.ts 读勾选）：地址一样才还原，还原的勾选也只留眼前的行。
    * 在浏览器里分页的表（不给 分页）第几页、每页几条也一起记。
-   * 筛选、排序、页码、页签在地址栏，纵向滚动由外壳 ListMemory 滚回去，列设置本来就记在本地（useLocalPref）；
+   * 筛选、排序、页码、页签在地址栏，纵向滚动由外壳 ListMemory 滚回去，列设置另记（useAccountPref）；
    * 筛选在本页 state 里的（联系人、渠道）用 lib/list-keep.ts 的 useListKeep 记。
    * 只在「回来」时还原（从详情页回来、浏览器后退、刷新），从左栏点进来回默认（lib/list-return.ts 进来可还原）
    */
@@ -366,8 +366,8 @@ export default function DataList<T extends { id: string }>({
     const 管 = 管理员列 && 可选的.filter((c) => 管理员列.includes(列键(c)) || 管理员列.includes(c.存键 ?? 列键(c))).map((c) => c.存键 ?? 列键(c));
     return 管 && 管.length ? 管 : 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c));
   }, [可选的, 管理员列]);
-  /** 列设置存在这台机器上，一页一份。丢了就回到默认那套，不影响用 */
-  const [存的原, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  /** 列设置一页一份：企业版跟账号走（T-0289），别的版本存在这台机器上。丢了就回到默认那套，不影响用 */
+  const [存的原, 存列] = useAccountPref(`list-cols:${页}`);
   /* 老键迁移（UI-08 1e）：带 存键 的列，老设置里记成「+列键」「-+列键」的，换成「存键」「-存键」（勾过的人不用再勾）；没有老键就原样 */
   const 存的 = useMemo(() => {
     if (!存的原) return 存的原;

@@ -3378,3 +3378,14 @@ model EntReceiveVersion {
 
   @@index([userId, effectiveAt])
 }
+
+/// 每个人自己的界面偏好（T-0289，迁移 20261222120000）：列显示、哪些筛选摆外面，换设备登录也一样。键白名单、上限在 lib/user-pref.ts，不存业务数据。
+/// value 是 JSON 文本，"null" = 恢复默认（留着行，不删）。不建外键：同 AiConversation
+model UserPref {
+  userId    String
+  key       String
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
+}

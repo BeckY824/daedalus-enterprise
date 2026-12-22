@@ -44,6 +44,9 @@ import { 自动分配关Provider } from "@/lib/auto-assign-client";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
+import { UserPrefProvider } from "@/lib/user-pref-client";
+import { 读账号偏好 } from "@/lib/user-pref-db";
+import { 存我的偏好 } from "./pref-actions";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -115,7 +118,8 @@ export default async function AppLayout({
     左栏「客户」右边的灰数（lib/pool-db.ts 客户总数）。企业版左栏不摆这个数（AppShell 10-30），也就不数：
     客户页要的页签数在客户页自己数（同一次渲染 cache() 只数一遍，谁先叫谁数）。别的版本照旧数、同样不等
   */
-  const 客户数 = 企业版()
+  const 是企业版 = 企业版();
+  const 客户数 = 是企业版
     ? undefined
     : 客户总数().catch((e: unknown) => {
         unstable_rethrow(e);
@@ -136,7 +140,7 @@ export default async function AppLayout({
     剩下这些决定壳长什么样（菜单、账号菜单里的名单、收藏两栏），照旧等，但一起起、不再一样等完再起下一样：
     记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名] = await Promise.all([
+  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -169,6 +173,14 @@ export default async function AppLayout({
     user.accountId ? accessibleWorkspacesFor(user.accountId) : Promise.resolve([]),
     // AI 面板把地址栏的负责人 id 说成人名用；只企业版查
     有AIP.then((有) => (有 ? 在职成员名() : {})),
+    // 列显示、哪些筛选摆外面跟账号走（T-0289）：一条查询，随页面带下去首屏不闪；切换视图时 user 就是被看的人。读不出来按 null = 照旧用本机那份
+    是企业版
+      ? 读账号偏好(user.id).catch((e: unknown) => {
+          unstable_rethrow(e);
+          console.error("[layout] 界面偏好没读成，这一页用本机那份：", e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null,
   ]);
   const [视图名单, 视图票在, 视图身份] = 视图;
   const 正在视图 = user.视图由 ? { 名: user.name, 身份: 视图身份 ?? (await 视图身份说明(user.id)) } : 视图票在 ? { 名: null } : null;
@@ -217,6 +229,7 @@ export default async function AppLayout({
       <条线范围Provider value={条线名}>
       <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
+      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好 }}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -254,6 +267,7 @@ export default async function AppLayout({
       >
         {children}
       </AppShell>
+      </UserPrefProvider>
       </列表默认列Provider>
       </自动分配关Provider>
       </条线范围Provider>

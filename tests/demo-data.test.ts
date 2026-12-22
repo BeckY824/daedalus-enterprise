@@ -109,4 +109,12 @@ describe("清除演示数据（排查 D7）", () => {
     expect(痕).toHaveLength(1);
     expect(痕[0].summary).toContain("清除演示数据");
   });
+
+  it("演示同事的界面偏好跟着清，真实账号的留着（T-0289）", async () => {
+    expect((await 灌一套演示数据()).ok).toBe(true);
+    const 同事 = await prisma.user.findFirstOrThrow({ where: { email: { endsWith: "@qiming.local" } } });
+    await prisma.userPref.createMany({ data: [同事.id, mocks.user.id].map((userId) => ({ userId, key: "cols:customers", value: "null" })) });
+    expect((await 清除演示数据()).ok).toBe(true);
+    expect((await prisma.userPref.findMany()).map((r) => r.userId)).toEqual([mocks.user.id]);
+  });
 });
