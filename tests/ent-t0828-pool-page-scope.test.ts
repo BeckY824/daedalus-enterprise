@@ -70,7 +70,7 @@ it("订单池 + 关键词：页面 1 行，X³ 也只答这 1 位；模型怎么
     const r = await 问("search_customers", 参, f);
     expect.soft([r.data.total, r.名们], JSON.stringify(参)).toEqual([1, ["编造华东一"]]);
   }
-  for (const 表 of ["客户", "公海", "项目"]) expect.soft((await 问("query_records", { 表, 只计数: true }, f)).data.总数, 表).toBe(1);
+  for (const 表 of ["客户", "公海", "项目"]) expect.soft((await 问("query_records", { 表, 只计数: true, ...(表 === "公海" ? {} : { 按本页: true }) }, f)).data.总数, 表).toBe(1);
 });
 it("每个池都和页面同一份；没筛时也照页面，别线公海客户不列", async () => {
   for (const f of [{}, { attr: "线索池" }, { attr: "商机池" }, { attr: "订单池" }, { attr: "客户池" }, { sort: "created" }] as Record<string, string>[]) {
@@ -82,7 +82,7 @@ it("每个池都和页面同一份；没筛时也照页面，别线公海客户�
 it("客户池：只认放在公海的那个项目，客户名下别的项目不算这一页的", async () => {
   const r = await 问("list_projects", { pooled: true }, { attr: "客户池" });
   expect.soft(r.data.项目!.map((p) => p.名称)).toEqual(["华北放出来的"]);
-  expect.soft((await 问("query_records", { 表: "项目", 只计数: true }, { attr: "客户池" })).data.总数).toBe(1);
+  expect.soft((await 问("query_records", { 表: "项目", 只计数: true, 按本页: true }, { attr: "客户池" })).data.总数).toBe(1);
   expect.soft((await 问("list_projects", { pooled: true }, { attr: "订单池", keyword: "华南" })).data.项目).toEqual([]);
 });
 it("明说看我负责的：不套公海页的筛选", async () => {
@@ -93,7 +93,7 @@ it("认不出、用不了的筛选：不当没有，记下来由程序说明", a
   const r = await 问("search_customers", {}, { attr: "没有这个池", poolTag: "1", 怪参数: "x", keyword: "华南" });
   expect.soft(r.名们).toEqual(["编造华南四"]);
   expect.soft(r.data.没算进来的筛选).toEqual(["公海属性", "导入后未沟通即放回", "怪参数"]);
-  expect.soft((await 问("query_records", { 表: "客户", 只计数: true }, { 怪参数: "x" })).ctx.没算进来的筛选).toEqual(["怪参数"]);
+  expect.soft((await 问("query_records", { 表: "客户", 只计数: true, 按本页: true }, { 怪参数: "x" })).ctx.没算进来的筛选).toEqual(["怪参数"]);
   expect.soft(补筛选句("一共 1 位。", ["公海属性"])).toBe("一共 1 位。\n\n页面上的「公海属性」这个筛选没算进来。");
 });
 it("筛出来太多：总数照页面答，叠条件时明说做不了，不拿全库的数顶上", async () => {
@@ -101,7 +101,7 @@ it("筛出来太多：总数照页面答，叠条件时明说做不了，不拿�
   await prisma.customerPool.createMany({ data: Array.from({ length: 401 }, (_, i) => ({ customerId: `t0828_${i}`, userId: 总, reason: "" })) });
   const f = { keyword: "很多" };
   expect.soft((await 问("search_customers", {}, f)).data.total).toBe(401);
-  await expect(问("query_records", { 表: "客户", 只计数: true }, f)).rejects.toThrow("筛出 401 条");
+  await expect(问("query_records", { 表: "客户", 只计数: true, 按本页: true }, f)).rejects.toThrow("筛出 401 条");
 });
 it("浏览器这头：公海页的筛选原样带上，编号不露；叫法和页面认的键一一对应", () => {
   expect(Object.keys(读公海页筛({})).filter((k) => k !== "sort").sort()).toEqual(Object.keys(公海筛选说法).sort());

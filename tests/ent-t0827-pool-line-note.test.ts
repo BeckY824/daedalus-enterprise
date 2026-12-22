@@ -63,7 +63,7 @@ it.each([
   expect((await 问([调], "一共 1 个。")).text).toBe(`一共 1 个。\n\n${别线公海没算句}`);
 });
 it("公海一个项目都没查到也补：有没有别线项目不能从这句看出来", async () => {
-  expect(几句((await 问([{ name: "list_projects", args: { pooled: true } }], "公海里没有。")).text)).toBe(1);
+  expect(几句((await 问([{ name: "list_projects", args: { pooled: true, phase: "订单" } }], "公海里没有。")).text)).toBe(1);
 });
 it("同一轮两个工具都带说明，只补一句；模型说过同义的不重复", async () => {
   expect(几句((await 问([签约, 查项目], "一共 1 个。")).text)).toBe(1);
@@ -83,6 +83,6 @@ it("出了建议卡不补", async () => {
 });
 it("同义判断：只认说了别的线、公海、没算进来的整句", () => {
   for (const s of ["不含别的业务线在公海的项目。", "其他业务线的公海项目没统计进来", 别线公海没算句]) expect.soft(说过别线没算(s), s).toBe(true);
-  for (const s of ["公海里有 3 个项目，没有别的了。", "别的业务线有 2 个人。公海项目不多。", "别业务线的公海客户不含电话"]) expect.soft(说过别线没算(s), s).toBe(false);
+  for (const s of ["公海里有 3 个项目，没有别的了。", "别的业务线有 2 个人。公海项目不多。", "别业务线的公海客户不含电话", "别的线没有在公海放项目。"]) expect.soft(说过别线没算(s), s).toBe(false);
   expect(补别线句(别线公海没算句, true)).toBe(别线公海没算句);
 });

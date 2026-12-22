@@ -27,7 +27,7 @@ import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
 import { listCustomers } from "./list-customers";
-import { 带别线说明, 补别线句, 补筛选句 } from "./pool-line-note";
+import { 带别线说明, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -462,7 +462,7 @@ async function runAgent内(
       buildSystemPrompt(b.brief).replace(/必须只输出用户要求的 JSON[^。]*。?/, "") +
       `\n你是销售「${user.name}」的助手，回答关于${b.customer}和业务数字的问题。现在是 ${现在带周几()}。
 ${日期对照()}
-${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；页面上的筛选在 search_customers、query_records、query_metric 和 list_projects（pooled=true）里自动叠加。" : ""}
+${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）；要拿这一页的客户、项目去数数、统计、排序时，给 query_metric / query_records 带 按本页=true。问业绩、排名、自己名下、渠道、同事这些和这一页无关的，照平常查全部，不带 按本页，也不要说成只是这一页的。" : ""}
 query_records 的客户字段使用当前业务叫法：${Object.values(查询表("客户", b).字段).map(f => f.名).join("、")}。旧字段名学校/年级/专业也兼容；职位等档案字段可以查询已有自由文本。
 ${原生 ? "" : `你能调用的工具：\n${toolDoc}\n`}
 ${写不了 ? "" : `取值表（propose_* 的参数只能用这里的词）：
@@ -572,7 +572,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
   const 排除历史话们: string[] = []; let 没登记数: number | undefined; // 没登记数：最近一次查询带的「没登记签订日期 N 笔」，服务端数好只搬不算
   /** 本轮有工具结果带「别线说明」：答案末尾由程序补一句（T-0827，pool-line-note.ts） */
-  let 有别线说明 = false;
+  let 有别线说明 = false; const 结果里的名 = new Set<string>();
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -594,7 +594,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     try {
       result = await tool.run(args, ctx);
       查过的工具 += 1;
-      if (带别线说明(tool.name, result)) 有别线说明 = true;
+      if (带别线说明(tool.name, result)) 有别线说明 = true; 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
@@ -880,9 +880,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
   let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
   /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
-  const 补尾 = (原: string, 注: string | null) => {
+  const 补尾 = (原: string, 注: string | null, 固定话 = 只有空查询()) => {
     const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
-    const 句 = 补别线句(补筛选句(原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了);
+    const 句 = 补别线句(补筛选句(原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了 && (固定话 || !是拒答(原, 结果里的名)));
     const 全 = 补范围注(句, 注);
     if (全 !== 原) ev.onToken?.(全.slice(原.length));
     return 全;
@@ -1019,11 +1019,11 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
+  // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清。放在 补尾 前：被拒的不补
+  if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   text = 补尾(text, 本轮范围注(范围注, 查过的工具));
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
-  // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清
-  if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
