@@ -465,7 +465,7 @@ export default function TurnView({
         </div>
       )}
 
-      {answer?.卡已失效 && <div className="cli-card-gone" role="note">这张确认卡已失效，要改请再说一遍</div>}{/* 旧回答当时带过确认卡，卡不还原（T-0774） */}
+      {answer?.卡已失效 && <div className="cli-card-gone" role="note">这张确认卡已失效；当时没确认的，请再说一遍</div>}{/* 旧回答当时带过确认卡，卡不还原（T-0774） */}
       {/* 涉及 N 位客户（HC-2b，页首第 4 件默认「留，缩成一行」）：一行名字，名字是链接、悬停小卡里能起草 */}
       {answer && answer.customers.length > 0 && <InvolvedLine customers={answer.customers.slice(0, 5)} 总数={answer.customers.length} 回答时={turn.历史} />}
 
