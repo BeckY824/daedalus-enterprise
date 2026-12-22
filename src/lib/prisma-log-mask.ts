@@ -50,8 +50,11 @@ function 抹尾(原: string): string {
   if (/^Unique constraint failed on the [a-z ]+: \([\w`,.' ]+\)$/.test(t)) return t;
   // 超时、连接、事务类：没有值，毫秒数和连接数排查要用
   if (/^(?:Transaction API error|Transaction failed|Timed out|Operations timed out|Socket timeout|Can't reach|Server has closed)/.test(t)) return 抹网址邮箱(t);
+  // 太长的不逐段配引号（没合上的引号多时是平方级）；截断又会切开引号露出值，所以从头一个引号起全略去
+  if (t.length > 2000) return 抹尾(`${t.slice(0, 2000).split(/["'`“‘「]/)[0].slice(0, 200)}…`);
   return 抹长号(
     抹网址邮箱(t)
+      .replace(/(\b(?:value|from) )`[^`]*`/gi, "$1`…`")
       .replace(/["“][\s\S]*["”]/g, '"…"')
       .replace(/(?<!\w)'[\s\S]*'(?!\w)/g, "'…'")
       .replace(/`([^`]*)`/g, (_, 里: string) => `\`${留名(里)}\``),
