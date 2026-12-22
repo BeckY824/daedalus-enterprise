@@ -45,6 +45,8 @@ import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
+import { QuickNurtureProvider } from "@/components/QuickNurture";
+import { 一键建培育项目, 能一键建培育 } from "./customers/[id]/project-actions";
 import { ResearchEntryProvider } from "@/components/research/ResearchEntry";
 import TruncTip from "@/components/TruncTip";
 import { 槽位 } from "@/components/SlotSkeleton";
@@ -208,6 +210,8 @@ export default async function AppLayout({
       <AiMeterProvider 初值={AI计次}>
       <ReceiveOffProvider 关着={await 自建会被拦(user.id)} 我={user.id} 话={await 自建提前话(user.id)}>
       <ResearchEntryProvider value={背调有入口(process.env, 有AI) && (!企业版() || (await 客户背调开着() && 能首页背调(user, await 权限组织())))}>
+      {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
+      <QuickNurtureProvider value={企项目 ? { 能建: 能一键建培育, 建: 一键建培育项目 } : null}>
       <条线范围Provider value={条线名}>
       <列表默认列Provider value={列表默认列}>
       <AppShell
@@ -264,6 +268,7 @@ export default async function AppLayout({
       {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}
       {遥测开着() && <ErrorReporter />}
+      </QuickNurtureProvider>
       </ResearchEntryProvider>
       </ReceiveOffProvider>
       </AiMeterProvider>

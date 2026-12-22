@@ -68,6 +68,7 @@ import RestoreInvalidKey from "@/app/(app)/customers/RestoreInvalidKey";
 import { 沟通可选项目, 读同客户上一条 } from "@/app/(app)/customers/[id]/actions";
 import FollowMeaningLine, { 记下判定, useKnownJudge } from "@/components/FollowMeaningLine";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
+import QuickNurture from "@/components/QuickNurture";
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import ReplyWindowInput from "@/components/ReplyWindowInput";
 import ScheduleAssignInput from "@/components/ScheduleAssignInput";
@@ -878,7 +879,7 @@ export default function ProposalCard({
               <div role="note" className="prop-err prop-f-block">
                 {沟通没项目话}
                 {跟进能建项目
-                  ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link></>
+                  ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link>{" "}<QuickNurture 样="链接" customerId={draft.customerId} on建好={(r) => set项目缓存((m) => ({ ...m, [draft.customerId]: { 项目们: r.项目们, 能建: true } }))} /></>
                   : `（${请负责人建项目话}）`}
               </div>
             )}

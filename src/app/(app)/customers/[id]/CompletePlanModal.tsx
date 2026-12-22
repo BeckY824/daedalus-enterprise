@@ -24,6 +24,7 @@ import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 售后回访主题 } from "@/lib/project/follow-needs-project-text";
+import QuickNurture, { 建好话, type 建好的培育 } from "@/components/QuickNurture";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 
 /**
@@ -34,7 +35,7 @@ import AfterSaleLockTag from "@/components/AfterSaleLockTag";
  *   保存并完成 = 记一条已完成的跟进 + 完成这条计划 + （选了的话）排下一次，一个事务（saveFollowUp 的「附带」）
  *   跳过，直接完成 = 交回页面，和原来一样只把计划勾掉
  * 企业版沟通必须挂项目（11-17）：客户有我能记的在推项目就照常顺带记一笔（一个自动挂、几个要选）；
- * 没有就只把计划标为完成、不另记沟通（框里写明，「完成计划」= 跳过那条路）
+ * 没有就只把计划标为完成、不另记沟通（框里写明，「完成计划」= 跳过那条路）；能建的人可以点「建一个培育项目」建好接着记（T-0763）
  * 售后回访（11-25，E-283，方案第十节第 15 条）：「下次回访」计划（FollowPlan.afterSaleProjectId）完成时默认选中那个交付结清项目、锁着「售后回访」标，
  * 记的这笔带 售后回访 挂在它身上（客户另有一个在推项目也不挂错）；那个项目已核不过（撤回交付结清 / 客户进公海 / 我记不了）退回普通选法、提示一句。
  * 普通计划照旧：一个在推项目自动挂、几个要选；没有在推、只有我能记售后回访的交付结清项目时，列出来让人选（不自动挂、不再只完成）
@@ -157,6 +158,8 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
   const [计划售后, set计划售后] = useState<string | null>(null);
   const [售后失效, set售后失效] = useState(false);
   const [项目, set项目] = useState<string | null>(null);
+  /** 点「建一个培育项目」建好的（T-0763）：框里换成照常记一笔 */
+  const [刚建, set刚建] = useState<建好的培育 | null>(null);
   useEffect(() => {
     let 作废 = false;
     沟通可选项目(plan.customerId, plan.id).then(
@@ -305,8 +308,12 @@ function CompletePlanDialog({ plan, onClose, onDone }: 框参数 & { plan: 要�
             {plan.customerName ? `${plan.customerName} · ` : ""}「{plan.subject}」做完了，{只完成 ? "标为完成。" : "顺手记一笔。"}
           </Typography.Paragraph>
           {只完成 ? (
-            <div role="note" className="done-plan-note">这位客户还没有在推的项目：只把计划标为完成，不另记沟通</div>
+            <div role="note" className="done-plan-note fu-np">
+              <span>这位客户还没有在推的项目：只把计划标为完成，不另记沟通</span>
+              {!已存 && <QuickNurture customerId={plan.customerId} on建好={(r) => { set刚建(r); set项目们(r.项目们); }} />}
+            </div>
           ) : <>
+          {刚建 && <div role="note" className="done-plan-note">{建好话(刚建)}</div>}
           {售后失效 && <div role="note" className="done-plan-note">这条计划排的售后回访项目已不能记（项目不是交付结清了、客户在公海，或你记不了）：请按普通沟通选项目</div>}
           {项目们 && 项目们.length + 售后们.length > 0 && (
             <div className="done-plan-row" data-fk="项目">

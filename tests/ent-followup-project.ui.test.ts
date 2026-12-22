@@ -35,22 +35,23 @@ beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
-    import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';
+    import FollowUpForm from '@/app/(app)/customers/[id]/FollowUpForm';import {QuickNurtureProvider} from '@/components/QuickNurture';
+    const 一键={能建:async()=>window.__能一键!==false,建:async(c)=>{window.__一键=[...(window.__一键||[]),c];await new Promise(r=>setTimeout(r,80));return window.__一键回??{ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'后售培育'}}};
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
-    window.__render=({项目,编辑,新建,售后,关})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
+    window.__render=({项目,编辑,新建,售后,关,一键开})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
       <FollowUpForm open={!关} onClose={()=>{}} onSaved={()=>{}} customerId="c1" aiEnabled={false}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
         projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
         售后项目={售后?[{id:'d1',name:'已交付一号'}]:null}
         新建项目={新建==='能'?()=>{window.__建=(window.__建||0)+1}:新建==='不能'?null:undefined}/>
-    </BusinessProvider></App></ConfigProvider>);
+    </QuickNurtureProvider></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean };
+type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean };
 async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -582,4 +583,41 @@ it("售后回访：有在推项目时分两组，默认照旧选在推的那个�
     await 项.locator(".ant-select").click();
     await expect.poll(() => page.locator(".ant-select-item-group").allInnerTexts()).toEqual(["在推", "已交付结清 · 售后回访"]);
   } finally { await page.close(); }
+});
+
+it.each([390, 1280])("%ipx：没有在推项目点「建一个培育项目」（T-0763）：连点只发一次，写的内容还在，自动选中新项目，保存带它", async (w) => {
+  const { page, errors } = await open({ 项目: "空", 新建: "能", 一键开: true }, w, 844);
+  try {
+    await page.locator("#content").fill("聊了报价");
+    const 项 = 格(page, "关联项目");
+    const 钮 = 项.getByRole("button", { name: "建一个培育项目" });
+    await 钮.waitFor();
+    expect(await 项.getByRole("button", { name: "新建项目" }).count()).toBe(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await 钮.evaluate((b: HTMLElement) => { b.click(); b.click(); });
+    await expect.poll(() => 项.innerText()).toContain("已建好培育项目（后售培育）");
+    expect(await page.evaluate(() => Reflect.get(window, "__一键"))).toEqual(["c1"]);
+    expect(await 项.locator(".ant-select-content").innerText()).toContain("新培育");
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价");
+    await page.getByRole("button", { name: /保\s*存/ }).click();
+    await page.waitForFunction(() => Reflect.get(window, "__存"));
+    expect((await page.evaluate(() => Reflect.get(window, "__存") as Record<string, unknown>)).projectId).toBe("n1");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("一键没建成：原因写在按钮旁，内容还在；不能新建项目的人不摆这颗", async () => {
+  const { page } = await open({ 项目: "空", 新建: "能", 一键开: true });
+  try {
+    await page.evaluate(() => Reflect.set(window, "__一键回", { ok: false, error: "超了上限，项目没有建" }));
+    await page.locator("#content").fill("聊了报价");
+    await page.getByRole("button", { name: "建一个培育项目" }).click();
+    await expect.poll(() => page.getByRole("alert").allInnerTexts()).toContain("超了上限，项目没有建");
+    expect(await page.locator("#content").inputValue()).toBe("聊了报价");
+  } finally { await page.close(); }
+  const 不能 = await open({ 项目: "空", 新建: "不能", 一键开: true });
+  try {
+    expect(await 不能.page.getByText("请联系负责人先建项目").count()).toBe(1);
+    expect(await 不能.page.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+  } finally { await 不能.page.close(); }
 });
