@@ -70,7 +70,15 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
         ref={壳}
         className={className ? `why-off ${className}` : "why-off"}
         data-testid={testid}
-        {...(灰 ? { "data-off": "", role: "group", "aria-label": "为什么点不了", "aria-description": why, tabIndex: 0 } : {})}
+        data-off={灰 ? "" : undefined}
+        role={灰 ? "group" : undefined}
+        aria-label={灰 ? "为什么点不了" : undefined}
+        aria-description={why || undefined}
+        tabIndex={灰 ? 0 : undefined}
+        onKeyDown={灰 ? (e) => {
+          // 回车 / 空格 = 看说明，不往外冒（外面那一行不跟着打开）；Tab、Esc 照常
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); set开(true); }
+        } : undefined}
         onPointerDown={(e) => { 触.current = e.pointerType === "touch"; }}
         onBlur={() => { 触.current = false; }}
         onClick={灰 ? (e) => { e.stopPropagation(); set开(true); on点灰?.(); } : undefined}
