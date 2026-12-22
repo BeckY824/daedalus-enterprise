@@ -2,13 +2,15 @@
 
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户冷却问题 } from "@/lib/enterprise/return-cooldown-db";
-import { 客户筛选条件, type 客户条件 } from "./query";
+import { 客户筛选条件, 认得的条件, type 客户条件 } from "./query";
 import { 新建只给自己 } from "@/lib/enterprise/import-perm";
 import { 负责人显示名, 无负责人占位邮箱 } from "@/lib/pool";
 import { 软删开着, 软删客户, 回收站保留天数, 删除挡 } from "@/lib/enterprise/soft-delete";
 import { businessDayjs } from "@/lib/business-clock";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
+import { 已确认单位名话, 改名同名话, 判客户名, 简称格, type 确认单位名, type 名称挡 } from "@/lib/enterprise/customer-name-rule";
+import { 改名撞同名, 核存的客户名, 核改的名 } from "@/lib/enterprise/customer-name-db";
 
 import { scheduleValue, parseSignDate } from "@/lib/schedule-date";
 
@@ -98,7 +100,7 @@ import { 号码记到主联系人 } from "@/lib/enterprise/primary-contact-numbe
 import { 撞号说法, 撞号说法详, 撞到的字段 } from "@/lib/enterprise/dupe-say";
 import { 入口建档向导, 号码撞上, 客户名查重, 同名客户们, 名撞说法, type 名撞结论 } from "@/lib/enterprise/dupe-ledger";
 import { setOppStatus } from "../opportunities/actions";
-import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们 } from "@/lib/project/hook";
+import { 认得, 已判负责人, 记过会分出去, 联系人带号, 接着号们, 接着联系人名们 } from "@/lib/project/hook";
 import { 市场判定闸, 落市场判定, 市场判定终止 } from "@/lib/enterprise/market-judge-entry";
 import { 合成建档提示, 判不合格 } from "@/lib/enterprise/market-judge-core";
 import { 看得到的客户, 客户的项目数, 持有上限起点, 写前核上限, 整批或不做, 整批超上限 } from "@/lib/project/db";
@@ -198,6 +200,8 @@ export type CustomerInput = {
    * 开关关着、编辑时一律不看
    */
   企业号码?: { 类型: string; 值: string } | null;
+  /** 名称 / 简称看着像人名、人点了「这是单位名称，保存」的那个名字（T-0724）：和这次交的名字一样才放行，过不了「拦」那一档 */
+  确认单位名?: 确认单位名;
   /**
    * 企业版客户改版（2026-10-29，定稿 P5 第 22、23 条，迁移 072）：简称、地址、分配方式。不给 = 不碰；开关关着一律不看。
    * 级别（S / A / B / C）和官网照旧走 extra.level / extra.website（存在 CustomerExtra），企业版下级别按 认企业级别 验
@@ -300,7 +304,7 @@ export type SaveCustomerResult =
     提示?: string; 转走?: boolean }
   /** 同号协同 = 没新建，这次录的已写进现有项目（error 是给添加人的反馈，不是出错）。
    *  撞号 = 企业版新建时客户名 / 号码撞上已有客户（P-挂靠-01）：露出负责人、台账 id，向导摆「申请挂靠」 */
-  | { ok: false; error: string; conflict?: SaveConflict; 同号协同?: true; 撞号?: 名撞结论 };
+  | { ok: false; error: string; conflict?: SaveConflict; 同号协同?: true; 撞号?: 名撞结论; /** 看着像人名，要人确认（T-0724） */ 名称确认?: string };
 
 /**
  * 第二个参数只给项目模式的建档向导用：新建时在建客户的同一个事务里接着建联系人、项目、首条跟进，
@@ -400,6 +404,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   // E-1033：权限挡一律先于参数校验，新建空名在所有权限挡之后、任何写库之前拦（服务端为准）
   // 审查建议（T-0307）：编辑时只有「原来就是空名」的老客户可以留空，原来有名字的不许清空（读原值比对）
   if (企业版() && !hasVisibleText(input.name) && (!input.id || hasVisibleText(改前?.name))) return { ok: false, error: 新建客户名必填话 };
+  // T-0724（E-1540 第 7 题）：名称、简称分三档判，动了才判；改名同样不许撞同名。在任何查重之前（查重会写撞号台账）
+  const 核名 = 企业版() ? await 核存的客户名(input, 改前, 接着联系人名们(接着)) : null;
+  if (核名 && !核名.ok) return 核名;
+  if (核名) input = 核名.input;
+  const 确认了 = 核名?.确认了 ?? [];
   // 编辑里换了负责人：同转让（只转自己的；管理、总管理随便转）
   // 旧表单：打开表单时的负责人（base）和这次提交的一样 = 用户没动负责人，只是别人刚把客户转走了；负责人字段换成库里现值、照常保存，
   // 不拿「请用转让」去拦一个只改了备注的人。只有用户真改了负责人（提交值和 base 不同）才往下拦。base 是客户端交的，伪造成和提交值一样
@@ -905,7 +914,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
       */
       const 落号 = 事务里查的号;
       // 只写刚建的这位客户名下的联系人：放开范围（建档向导指定给了别人时，客户在 接着 里已转走、我这儿只读）
-      if (企业版() && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, created.name, me.id));
+      if (企业版() && 落号) await 看全部(() => 号码记到主联系人(tx, { 刚建的: created.id }, 落号, 确认了.includes(created.name) ? null : created.name, me.id)); // 确认过是单位的不拆人名（T-0724）
       // M-公海-14：企业版项目模式下新客户至少带 1 个潜客培育项目（向导已建了项目的不补；老数据不补）
       const 补的 = 要补潜客培育(企业版(), b.projectMode) ? await 补潜客培育(tx, { customerId: created.id, 客户名: 全称或显名(created), ownerId: created.salesOwnerId, creatorId: me.id }) : null;
       // 选了项目分配方式：落在客户自带的潜客培育上（只建客户那条路是 接着 建的，这里补的是 null，按客户找回那一个）
@@ -935,7 +944,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     const { created, 潜客培育 } = 建了;
     await recordAudit({
       user: me, action: "create", entity: "Customer", entityId: created.id,
-      summary: `新建${b.customer}${客户引(created)}${新分配 ? `（潜客培育项目分配方式「${新分配.分配.名}」${新分配.分配.i === 3 && 项分配交?.分配方式 === 0 ? "；原选：指定分配（负责人是自己，按 P-转-32 记暂不分配）" : ""}）` : ""}`,
+      summary: `新建${b.customer}${客户引(created)}${新分配 ? `（潜客培育项目分配方式「${新分配.分配.名}」${新分配.分配.i === 3 && 项分配交?.分配方式 === 0 ? "；原选：指定分配（负责人是自己，按 P-转-32 记暂不分配）" : ""}）` : ""}${已确认单位名话(确认了)}`,
     });
     // 建好就归了别人：告诉接手人。建档向导那条路（带 接着）它自己发，带上项目名，这里不重复。
     // 选了项目分配方式的：只建客户那条路也带 接着、不发，这里按指定的那位发（自动分配走 建好再分 里自己的通知）
@@ -966,7 +975,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     await recordAudit({
       user: me, action: "update", entity: "Customer", entityId: input.id!,
       summary: `修改${b.customer}${客户引(这位)}：${keys.map((k) => labels[k] ?? k).join("、")}` +
-        (合并 ? "（已自动合并较新的改动）" : ""),
+        (合并 ? "（已自动合并较新的改动）" : "") + 已确认单位名话(确认了),
       detail: describeCustomerChanges(keys, before, data as Record<string, unknown>, labels),
     });
   };
@@ -999,8 +1008,11 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   const 写主表 = async (where: Prisma.CustomerWhereInput & { id: string }, 改原: Record<string, unknown>, 旧负责人: string | null) => {
     const 改 = 带锁(改前?.assignWay, 改原); // 1213A-B3：页面上改了分配方式 = 人工锁定，同一条语句写
     const 换负责人 = 旧负责人 !== null && "salesOwnerId" in 改 && 改.salesOwnerId !== 旧负责人;
-    if (!换负责人) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
+    const 查同名 = !!核名?.名动了 && "name" in 改;
+    if (!换负责人 && !查同名) return { count: (await prisma.customer.updateMany({ where, data: 改 })).count, 带: undefined };
     return 查完再写(async (tx) => {
+      // 改名和别人同时建 / 改成同名（T-0724）：事务里再查一次，先提交的那位算数
+      if (查同名 && (await 改名撞同名(tx, where.id, 改前?.name, String(改.name)))) return { count: 0, 带: undefined, 同名: true };
       const r = await tx.customer.updateMany({ where, data: 改 });
       if (r.count !== 1) return { count: r.count, 带: undefined };
       const 带 = 换负责人 && 旧负责人 !== null ? await 带走并记下在事务里(tx, [{ customerId: where.id, 旧: 旧负责人 }], String(改.salesOwnerId), me.id, "assign", 换人org) : undefined;
@@ -1012,6 +1024,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (带?.同事待分配.length) await 同事待分配随客户通知(me.id, data.salesOwnerId, 带.同事待分配);
   };
   const first = await 写主表({ id: input.id, updatedAt: expected }, { ...data, updatedAt: bump(expected) }, 改前?.salesOwnerId ?? null);
+  if ("同名" in first) return { ok: false, error: 改名同名话 };
   if (first.count === 1) {
     const 改前行 = 改前 as unknown as Record<string, unknown>;
     await 记一笔(diffKeys(改前行, data as Record<string, unknown>), 改前行);
@@ -1109,6 +1122,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
     if (input.channelOwnerId !== undefined) patch.channelOwnerId = data.channelOwnerId;
 
     const merged = await 写主表({ id: input.id, updatedAt: current.updatedAt }, { ...patch, updatedAt: bump(current.updatedAt) }, mine.includes("salesOwnerId") ? current.salesOwnerId : null);
+    if ("同名" in merged) return { ok: false, error: 改名同名话 };
     if (merged.count === 1) {
       await 记一笔(mine, currentRow, true);
       await 改外贸档案(me, input.id, 全称或显名(这位), 档案.data, b.customer);
@@ -2405,7 +2419,7 @@ export type PatchableKey = (typeof PATCHABLE)[number];
  * 就地改一格。ok 时带回 值 = 服务端最后存下的样子（规整过的；没动 = 库里现值）：格子按它显示，不按人敲的那串（11-17 员工反馈：
  * 电话格敲了带字母的串，原来显示到刷新才变回去）。不是一串字的格（日期、负责人）不带
  */
-export async function patchCustomer(id: string, key: PatchableKey, value: string | null): Promise<{ ok: true; 值?: string | null; 带走?: 带走数; 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } | { ok: false; error: string }> {
+export async function patchCustomer(id: string, key: PatchableKey, value: string | null, 确认?: 确认单位名): Promise<{ ok: true; 值?: string | null; 带走?: 带走数; 交接中?: number; 交接已在路上?: number; 申请移交?: boolean } | 名称挡> {
   const me = await requireUser();
   const b = await getBusiness();
   if (!PATCHABLE.includes(key) || (企业版才有的格.includes(key) && !企业版())) return { ok: false, error: "这个字段不能在这里改" };
@@ -2457,6 +2471,9 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
     return { ok: true, 值: r.v };
   }
   const data: Record<string, unknown> = {};
+  /** 改了名的原名（企业版）：写的那一步在事务里查同名 */
+  let 改名自: string | null = null;
+  let 确认了 = "";
   if (key === "followStatus") {
     const 错 = 跟进不对(v);
     if (错) return { ok: false, error: 错 };
@@ -2514,22 +2531,36 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
   } else if (key === "name") {
     /*
       企业版全称就地改（员工反馈：负责人改不了全称；P-判定-02 负责人能编辑、P-抬头-03 全称排资料卡第一行）。
-      规矩同 saveCustomer 编辑：长度按 企业版客户太长、编辑不按名字查重（改名不算新建）。
+      规矩同 saveCustomer 编辑：长度按 企业版客户太长；T-0724 起动了名字先按三档判、再查同名（改名不能绕开「同名不能新建」）。
       11-19 起全称选填（同 saveCustomer）：清空照存空串，资料卡、列表按抬头 / 客户显名兜底；非企业版照旧不许清空
     */
     if (!企业版() && !hasVisibleText(v)) return { ok: false, error: `请填写${b.customer}全称` };
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { name: true, remark: true } });
     if (!原) return { ok: false, error: `这条${b.customer}已被删除` };
     const 名 = hasVisibleText(v) ? (v as string).trim() : "";
-    if (名 === 原.name) return { ok: true, 值: 原.name };
+    if (名 === 原.name || (企业版() && 名 && 名 === 原.name.trim())) return { ok: true, 值: 原.name };
     // T-0353（E-1033 同口径）：原来有名字的不许清空，明确提示；原本就空名的老客户不受影响（名 === 原.name 已先放行）
     if (企业版() && !名 && hasVisibleText(原.name)) return { ok: false, error: 新建客户名必填话 };
     const 太长 = 企业版客户太长(b.customer, { name: 名 }, 原);
     if (太长) return { ok: false, error: 太长 };
+    if (企业版() && 名) {
+      const 名挡 = await 核改的名(id, 名, 确认);
+      if (名挡) return 名挡;
+      改名自 = 原.name;
+      if (判客户名({ 名 }).档 === "提醒") 确认了 = 已确认单位名话([名]);
+    }
     data.name = 名;
   } else if (key === "shortName") {
     const 简 = (v ?? "").replace(/\s+/g, " ") || null;
     if (简 && 简.length > 简称上限) return { ok: false, error: `客户简称最多 ${简称上限} 个字` };
+    if (简) {
+      const 原 = await prisma.customer.findUnique({ where: { id }, select: { shortName: true } });
+      if (简 !== 原?.shortName?.trim()) {
+        const 名挡 = await 核改的名(id, 简, 确认, 简称格);
+        if (名挡) return 名挡;
+        if (判客户名({ 名: 简 }).档 === "提醒") 确认了 = 已确认单位名话([简]);
+      }
+    }
     data.shortName = 简;
   } else if (key === "assignWay") {
     const 原 = await prisma.customer.findUnique({ where: { id }, select: { assignWay: true } });
@@ -2615,11 +2646,19 @@ export async function patchCustomer(id: string, key: PatchableKey, value: string
       // 负责人没变却改不到：限定层挡的（只读的客户），原来单条 update 在这里抛，照旧说只读
       return { ok: false, error: await 只读话(defaultClient) };
     }
+  } else if (改名自 !== null) {
+    // 查同名和写在同一个事务里：两人同时改成 / 建成同一个名字，先提交的算数（T-0724）
+    const 撞 = await 查完再写(async (tx) => {
+      if (await 改名撞同名(tx, id, 改名自, String(data.name))) return true;
+      await tx.customer.update({ where: { id }, data });
+      return false;
+    });
+    if (撞) return { ok: false, error: 改名同名话 };
   } else await prisma.customer.update({ where: { id }, data });
   const labels = customerFieldLabels(b);
   await recordAudit({
     user: me, action: "update", entity: "Customer", entityId: id,
-    summary: `修改${b.customer}${客户引(before as { id: string; name: string; shortName: string | null; customerNo: number | null })}：${labels[key] ?? key}`,
+    summary: `修改${b.customer}${客户引(before as { id: string; name: string; shortName: string | null; customerNo: number | null })}：${labels[key] ?? key}${确认了}`,
     detail: describeCustomerChanges([key], before as Record<string, unknown>, data, labels),
   });
   // 换了销售负责人：原负责人在他身上没做完的活跟着走（排查 B3），已在上面改负责人的同一个事务里做完；提交了才通知被带走项目的同事（P-转-19）
@@ -2692,13 +2731,10 @@ const 全选上限 = 2000;
 const 全选每段 = 500;
 export async function 取全部客户ids(条件: 客户条件): Promise<{ ok: true; ids: string[]; 只读: number; 无权: number } | { ok: false; error: string }> {
   const me = await requireUser();
-  // 条件是前端传回来的：每个字段强转成字符串，对象 / 数组 / 空值一律丢掉（防塞对象进 where）
-  const 干净: Record<string, string> = {};
-  for (const [k, v] of Object.entries(条件 && typeof 条件 === "object" ? 条件 : {})) {
-    if (typeof v === "string") 干净[k] = v;
-    else if (typeof v === "number" || typeof v === "boolean") 干净[k] = String(v);
-  }
-  const where = await 客户筛选条件(干净 as 客户条件);
+  // 有认不出的条件整个拒绝，不丢掉它照选（见 认得的条件）
+  const 干净 = await 认得的条件(条件, me.id);
+  if (!干净) return { ok: false, error: "有筛选条件没认出来，没有选。请刷新页面，核对筛选后再选" };
+  const where = await 客户筛选条件(干净);
   const 全 = { AND: [where, { deletedAt: null }] };
   const 总 = await prisma.customer.count({ where: 全 });
   if (总 > 全选上限) return { ok: false, error: `按当前筛选有 ${总} 位，超过一次最多选 ${全选上限} 位，请先缩小筛选范围` };

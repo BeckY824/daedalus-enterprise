@@ -35,7 +35,7 @@
   "lib/agent/find-name.ts": 3,
   "lib/agent/project-tools.ts": 5,
   "lib/agent/query.ts": 5,
-  "lib/agent/tools.ts": 11,
+  "lib/agent/tools.ts": 10,
   "lib/attachments.ts": 11,
   "lib/carry-over-db.ts": 22,
   "lib/contract-owner.ts": 1,

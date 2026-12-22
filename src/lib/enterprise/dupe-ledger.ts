@@ -10,6 +10,7 @@
  * - 第一期不做强录：命中只拦截提示 + 台账留痕；第三档（绕过强录）随强录推迟，常量留着、不触发。
  * - 申请挂靠记下来、定审批人（客户现在的负责人，换负责人时跟着换）、在职就通知他；审批、24 小时转实线上级、批准后的只读卡在 attach-approval.ts（P-挂靠-02 / P-看-13）。
  */
+import { 是待补名 } from "./customer-name-rule";
 import { prisma } from "@/lib/prisma";
 import { 企业版 } from "./switch";
 import { 能力 } from "@/lib/capability";
@@ -426,8 +427,9 @@ async function 名查重候选(db: 名库, 名k: string, 公k: string): Promise<
  */
 export async function 同名客户们(db: 名库, 名: string | null | undefined, 公司?: string | null, 排除id?: string): Promise<(名查重行 & { 按: "客户名" | "公司名" })[]> {
   if (!企业版()) return [];
-  const 名k = 名键(名 ?? "");
-  const 公k = 名键(公司 ?? "");
+  // 「名称待补」是占位名，不参与同名（T-0724）
+  const 名k = 是待补名(名) ? "" : 名键(名 ?? "");
+  const 公k = 是待补名(公司) ? "" : 名键(公司 ?? "");
   if (!够长(名k) && !够长(公k)) return [];
   const 们 = await 名查重候选(db, 名k, 公k);
   const 撞名 = (c: { name: string }) => 够长(名k) && 名键(c.name) === 名k;

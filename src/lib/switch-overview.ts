@@ -96,7 +96,7 @@ export function 全览(入: 全览入参): 全览行[] {
   }
   const 名of = (k: string) => Object.entries(能力表).find(([, x]) => x === k)?.[0] ?? k;
   for (const k of Object.values(能力表)) {
-    if (k === "scene-pack") continue; // 入口本身，不是被切的东西
+    if (k === "scene-pack" || k === 能力表.豁免) continue; // 入口本身，不是被切的东西；豁免只有组织规则那一个开关，不另摆一行
     const c = 入.能力[k];
     if (!c) continue;
     const 层 = 能力层级(k);

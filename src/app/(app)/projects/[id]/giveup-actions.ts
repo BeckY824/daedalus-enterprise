@@ -21,5 +21,5 @@ export async function 放弃说明Action(projectId: string): Promise<{ 可: true
   const me = await requireUser();
   const r = await 放弃资格明细(me, String(projectId ?? ""));
   if ("不给" in r) return { 可: false, 话: r.不给 };
-  return r.资格.可 ? { 可: true } : { 可: false, 话: r.资格.为什么 ?? "这条线索现在不能放弃" };
+  return r.资格.可 ? { 可: true } : { 可: false, 话: r.资格.为什么 ?? "这条线索现在不能豁免" };
 }

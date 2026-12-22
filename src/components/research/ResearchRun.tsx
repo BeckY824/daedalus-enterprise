@@ -25,6 +25,7 @@ import type { 邮件信号 } from "@/lib/research/verify/mail";
 import type { Turn } from "@/lib/home-thread";
 import { 报告文本 } from "@/lib/research/report";
 import { 背调要先判话 } from "@/lib/enterprise/market-judge-core";
+import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 背调价目, 存背调到客户, 新建客户并存背调, 找同名客户, 认联系方式 } from "@/lib/research/actions";
 
 /** 存了 = 企业版客户页发起的跑完已经自动存进这位客户的背调（lib/research/stream.ts），不用再点「存进客户」 */
@@ -331,7 +332,7 @@ function SavePicker({ s, onPick, onCreated }: { s: 背调状态; onPick: (c: { i
   const 新建 = async () => {
     set忙(true);
     set错("");
-    const r = await 新建客户并存背调({ name: 名, country: 国家, email: 邮箱, phone: 电话 }, s).finally(() => set忙(false));
+    const r = await 问单位名再存((确认单位名) => 新建客户并存背调({ name: 名, country: 国家, email: 邮箱, phone: 电话, 确认单位名 }, s)).finally(() => set忙(false));
     if (!r.ok) return void set错(r.error);
     // 成了：外面的「存进客户」键变成「✓ 已存进「名」」，不再弹顶部提示
     onCreated({ id: r.id, name: 名 });

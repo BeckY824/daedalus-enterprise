@@ -432,7 +432,7 @@ export function 查询表(表: 表名, b?: BusinessConfig): { 模型: string; �
   if (表 === "同事" && 企) { const { 角色: _系统角色, ...除角色 } = 表们.同事.字段; return { ...表们.同事, 字段: 除角色 }; }
   // T-0497：「隐藏结算底价」开着（销售底价关）= 提成表不给底价、定格底价和两个按底价算的比例（开关值走进程内缓存，同步读）
   if (表 === "提成" && 隐底价开着()) {
-    const { 底价: _底价, 定格底价: _定格底价, 基础提成比例: _基础, 溢价提成比例: _溢价, ...除底价 } = 表们.提成.字段;
+    const { 底价: _底价, 定格底价: _定格底价, 基础提成比例: _基础, 溢价提成比例: _溢价, 结算金额提成比例: _结算比例, ...除底价 } = 表们.提成.字段;
     return { ...表们.提成, 字段: 除底价 };
   }
   if (表 !== "客户") return 表 === "项目" ? { ...original, 字段: 项目字段按开票开关(original.字段) } : original;
@@ -559,12 +559,17 @@ const 字段同义组: readonly (readonly string[])[] = [
   ["回款日期", "回款时间"],
 ];
 
+/** 隐藏结算底价开着时，AI 查底价、溢价和算提成的比例统一回这句 */
+export const 底价已隐藏话 = "底价已隐藏，请在项目页查看";
+
 export function 认字段(表: 表名, v: unknown, b?: BusinessConfig): 字段 {
   const s = typeof v === "string" ? v.trim() : "";
   const 表定义 = 查询表(表, b);
   const 全部 = Object.entries(表定义.字段);
   const 精确 = Object.hasOwn(表定义.字段, s) ? 表定义.字段[s] : Object.values(表定义.字段).find(f => f.名 === s);
   if (精确) return 精确;
+  // T-0696：隐藏结算底价开着，问底价就直说；不许落到下面「包含就算」，把「底价」认成名字里带「底价」的「定格口径」
+  if ((表 === "提成" || 表 === "项目") && /底价|溢价|提成比例|结算金额比例|basePrice/i.test(s) && 隐底价开着()) throw 错(底价已隐藏话);
   const 对得上 = (词们: readonly string[]) => {
     const 中 = new Set(全部.filter(([k, f]) => 词们.includes(k) || 词们.includes(f.名)).map(([, f]) => f));
     return 中.size === 1 ? [...中][0] : null;

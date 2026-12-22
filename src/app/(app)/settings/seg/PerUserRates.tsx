@@ -39,19 +39,18 @@ export default function PerUserRatesCard({
   能改: boolean; 忙: boolean; 存: 存法;
 }) {
   const 选口径 = !!开关?.每人选; // 每人选结算口径没开：卡片和从前一样，不摆口径
-  const 隐底价 = !!开关?.隐底价; // 销售底价「关」：全员按结算金额，口径置灰，不摆底价 / 溢价
   const [草稿, set草稿] = useState<草稿单设>({});
   // 存完或别人存过，页面拿到新的比例：已经存进去的项从草稿里去掉，之后跟着库里走，不把旧值当成改动再交一遍
   const [上回, set上回] = useState(比例);
   if (上回 !== 比例) {
     set上回(比例);
     // 口径已经存进去的人，收起那几格的旧草稿一起丢掉，免得以后切回来又冒出来
-    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 隐底价 || (选口径 && 比例[id]?.口径 === "结算金额"))))]);
+    const 剩 = Object.entries(只留改过(草稿, 比例)).map(([id, x]): [string, Partial<一人>] => [id, x.口径 !== undefined ? x : Object.fromEntries(Object.entries(x).filter(([k]) => 摆着(k, 选口径 && 比例[id]?.口径 === "结算金额")))]);
     set草稿(Object.fromEntries(剩.filter(([, x]) => Object.keys(x).length)));
   }
   const [找, set找] = useState("");
   const 值 = (id: string): 一人 => ({ ...原值(比例, id), ...草稿[id] });
-  const 按金额 = (id: string) => 隐底价 || (选口径 && 值(id).口径 === "结算金额"); // 每人选关着就按底价算，存过的口径不作数
+  const 按金额 = (id: string) => 选口径 && 值(id).口径 === "结算金额"; // 每人选关着就按底价算，存过的口径不作数；隐藏结算底价不强制口径，每人仍可选（T-0696，E-1508 03）
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
   // 每人选没开：只交底价、溢价（和从前一样），库里存的口径、结算金额比例不动
   const 改了的 = Object.fromEntries(Object.entries(草稿).filter(([id]) => 名.has(id)).flatMap(([id, x]): [string, Partial<一人>][] => {
@@ -98,8 +97,8 @@ export default function PerUserRatesCard({
                 {选口径 && (
                   <span className="pu-inline">
                     结算口径
-                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改 || 隐底价}
-                      value={隐底价 ? "结算金额" : v.口径} onChange={(x) => 改(u.id, "口径", x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
+                    <Select<结算口径> data-set-id="project.commission.person_basis" aria-label={`${u.name} 结算口径`} className="pu-w120" disabled={!能改}
+                      value={v.口径} onChange={(x) => 改(u.id, "口径", x)} options={[{ value: "底价", label: `按${结算底价名}` }, { value: "结算金额", label: "按结算金额" }]} />
                   </span>
                 )}
                 {!按金额(u.id) && <span style={{ display: "inline-flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>

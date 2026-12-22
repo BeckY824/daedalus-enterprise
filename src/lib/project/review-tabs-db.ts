@@ -5,8 +5,7 @@ import { 跟进方式名 } from "@/lib/follow-method";
 import { dayjs } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
-import { 别线公海客户们, 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
-import { 冷却内容不显示, 冷却收起的沟通 } from "@/lib/enterprise/cooldown-talk-hide";
+import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { 谁 as 看的人 } from "@/lib/enterprise/permissions";
 import { 只算无效 } from "@/lib/enterprise/meaningless-dup";
 import { 看全部 } from "@/lib/team-scope";
@@ -72,11 +71,10 @@ async function 取沟通(
   // 附件按沟通挂（Attachment.followUpId 没外键，只有索引），这一页的一次数
   // 公海客户的沟通标题、内容里写的号码也打公海码（E-628 三 可改 ④）
   const 公海们 = 企业版() ? await 在公海的客户们(们.map((f) => f.customerId).filter((x): x is string => !!x)) : new Set<string>();
-  // 公海按业务线开着：别人在别线公海客户上的沟通不给标题、内容（同项目页），行和条数不变
-  const 别线 = q.我 ? await 别线公海客户们(q.我, [...公海们], 公海们) : new Set<string>();
-  // 看的人还在 90 天回避期的：正文收起、附件 0，行和条数不变（T-0771；对本人写的也判）
-  const 收起 = await 冷却收起的沟通(q.我, 们, (q.now ?? dayjs()).toDate());
-  const 遮 = (f: { id: string; ownerId: string; customerId: string | null }) => (收起.has(f.id) ? { 标题: "", 内容: 冷却内容不显示, 附件: 0 } : f.ownerId !== q.我?.id && !!f.customerId && 别线.has(f.customerId) ? { 标题: "", 内容: 别线内容不显示, 附件: 0 } : {});
+  // 别线公海、90 天回避的正文给不给，全站同一张判定表（pool-line-scope.ts，T-0759 / T-0771）；行和条数不变
+  const 档 = await 沟通给看档(q.我, 们, (q.now ?? dayjs()).toDate());
+  const 遮 = (f: { id: string }) => { const 话 = 收起话(档.get(f.id)); return 话 ? { 标题: "", 内容: 话, 附件: 0 } : {}; };
+  const 码 = (f: { id: string; customerId: string | null }) => (!!f.customerId && 公海们.has(f.customerId)) || !!档.get(f.id)?.打码;
   const 附件数 = new Map(
     (await prisma.attachment.groupBy({ by: ["followUpId"], where: { followUpId: { in: 们.map((f) => f.id) } }, _count: { _all: true } }))
       .map((g) => [g.followUpId, g._count._all] as const),
@@ -90,7 +88,7 @@ async function 取沟通(
         ? [{
             id: f.id, 时间: f.occurredAt.toISOString(), projectId: f.projectNode.project.id,
             项目: 公海名打码(f.projectNode.project.name, !!f.customerId && 公海们.has(f.customerId)),
-            节点: f.projectNode.node, 客户: f.customer ? 公海名打码(客户显名(f.customer), !!f.customerId && 公海们.has(f.customerId)) : "—", 方式: 跟进方式名(f), 标题: 公海文字打码(f.title, !!f.customerId && 公海们.has(f.customerId)), 内容: 公海文字打码(f.content, !!f.customerId && 公海们.has(f.customerId)), 负责人: 名(f.owner),
+            节点: f.projectNode.node, 客户: f.customer ? 公海名打码(客户显名(f.customer), !!f.customerId && 公海们.has(f.customerId)) : "—", 方式: 跟进方式名(f), 标题: 公海文字打码(f.title, 码(f)), 内容: 公海文字打码(f.content, 码(f)), 负责人: 名(f.owner),
             发起: f.initiator || null, 编号: f.entMeta?.code ?? null, 附件: 附件数.get(f.id) ?? 0, ...遮(f),
           }]
         : [],

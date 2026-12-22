@@ -45,6 +45,16 @@ export function 接着号们(fn: unknown): readonly string[] {
   return 认得(fn) ? (接着号表.get(fn) ?? []) : [];
 }
 
+/** 人填的联系人姓名（T-0724）：saveCustomer 拿它比「客户名和联系人姓名一模一样」。同上，只认登记过的「接着」 */
+const 接着联系人名表 = new WeakMap<接着建, readonly string[]>();
+export function 记接着联系人名们(fn: 接着建, 名们: readonly (string | null | undefined)[]): 接着建 {
+  接着联系人名表.set(fn, 名们.filter((x): x is string => typeof x === "string" && !!x.trim()));
+  return fn;
+}
+export function 接着联系人名们(fn: unknown): readonly string[] {
+  return 认得(fn) ? (接着联系人名表.get(fn) ?? []) : [];
+}
+
 const 会分出去的 = new WeakSet<接着建>();
 export function 记会分出去(fn: 接着建): 接着建 {
   会分出去的.add(fn);

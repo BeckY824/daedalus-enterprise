@@ -6,6 +6,7 @@ import { 能看项目, 权限项目选, 带已加入, type 谁 } from "@/lib/ent
 import { 市场进不了详情的 } from "@/lib/enterprise/market-view-db";
 import { 创建人只读看带豁免, 原负责人回避, 回避豁免, 一批id数, 项目回避人们含老数据 } from "./pool-owner";
 import { 看得到的客户 } from "./db";
+import { 别线公海客户们, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 客户页项目地址, 录音确认参数, 带录音确认参数 } from "./customer-detail-href";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 有放弃参数, 带放弃参数 } from "@/lib/enterprise/lead-giveup-core";
@@ -19,6 +20,7 @@ export const 项目页地址 = (id: string): string => `/projects/${encodeURICom
  * 拿不准的照旧给 /projects/<id>，让项目页自己判（projects/[id]/load.ts 项目页去向）。
  * 口径和 项目页去向 跳客户页那条一一对上（tests/ent-project-direct-link.test.ts 逐种对拍）：
  * 市场没挡、能看项目、看得到客户（或「仅项目」里有这个项目）；在公海的再过原负责人回避（回避开着、我是上一任、又不豁免 = 不给，项目页 404）。
+ * 项目不在公海、客户在别线公海的（P-公海-21，T-0759）留在项目页，不给客户页地址；客户不在公海、项目在别线公海的同样（只给名）。
  * 市场挡着、列表里有那一行的（项目页 转向 客户列表高亮）不在这里算，照旧经项目页
  */
 export async function 项目链接们(me: 谁, ids: readonly (string | null | undefined)[]): Promise<Map<string, string>> {
@@ -38,9 +40,12 @@ export async function 项目链接们(me: 谁, ids: readonly (string | null | un
     ? new Set([...(await 仅项目客户们(me)).values()].flat())
     : new Set<string>();
   const 痕 = await 读离职交接批(org, me.id, 行); // T-0643
+  // 项目不在公海、客户在别线公海的：项目页自己留着（T-0759），不给客户页地址；开关关着 = 空集、不查库
+  const 别线客 = await 别线公海客户们(me, 行.map((r) => r.customerId)), 只名 = await 别线公海项目只给名(me.id, 行.filter((r) => r.pooledAt).map((r) => r.id));
   for (const r of 行) {
     if (市场挡.has(r.id) || (!看得到.has(r.customerId) && !仅项目.has(r.id))) continue;
     if (!能看项目(me, 带交接痕(带已加入(r), 痕), org) || (await 创建人只读看带豁免(prisma, me, { ...带交接痕(带已加入(r), 痕), ...(上一任 && r.pooledAt ? { poolPrevOwnerId: 上一任.get(r.id) ?? null } : {}) }, org))) continue; // 只靠创建人的（E-846）留在项目页，不直跳客户页；上一任表已取过的直接传下去，不再逐行补查（E-850 同单）
+    if (r.pooledAt ? 只名.has(r.id) && !别线客.has(r.customerId) : 别线客.has(r.customerId)) continue;
     if (r.pooledAt && 上一任 && 上一任.get(r.id) === me.id) continue;
     原.set(r.id, 客户页项目地址(r.customerId, r.id));
   }

@@ -75,7 +75,7 @@ describe("新建客户（saveCustomer，含首页 AI 建档卡 / 手机宽走的
   it("关：拦（原句）、库里不多行；开：照建", async () => {
     await 关接收(销售);
     const 前 = await 行数();
-    expect(拦了(await 以(销售, () => saveCustomer(客户入参(销售.id, "关着") as never)))).toBe(true);
+    expect(拦了(await 以(销售, () => saveCustomer(客户入参(销售.id, "示例关着") as never)))).toBe(true);
     expect(await 行数()).toEqual(前);
     await 存本人接收(销售.id, { 接收: true });
     const r = await 以(销售, () => saveCustomer(客户入参(销售.id, "开着") as never));

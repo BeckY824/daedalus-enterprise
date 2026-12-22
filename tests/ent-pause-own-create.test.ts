@@ -132,7 +132,7 @@ describe.each(全部态)("自己新建被拦：%s", (t) => {
   });
   it("销售管理自己新建也拦（角色不同、同一处判）", async () => {
     await 进入(销管, t);
-    expect(拦了(await 以(销管, () => saveCustomer(客户入参(销管.id, "管自建") as never)), t)).toBe(true);
+    expect(拦了(await 以(销管, () => saveCustomer(客户入参(销管.id, "示例管自建") as never)), t)).toBe(true);
   });
   it("Excel 导入（新行落自己名下）：预览标行并写出话、真导入进不了、不多客户；恢复后照建", async () => {
     await 进入(总管理, t);

@@ -175,6 +175,11 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
       不入包.push(s.k);
       continue;
     }
+    // 豁免（付费）：授权没含就不写（设规则也不给开）
+    if (s.k === "lead_giveup" && 现状.授权未含?.includes(能力表.豁免)) {
+      授权未含.push(能力表.豁免);
+      continue;
+    }
     const 从 = 现值(现状, s.k);
     指纹料.push([s.k, 从]);
     if (从 === 到) {

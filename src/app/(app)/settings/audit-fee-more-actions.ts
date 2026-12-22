@@ -8,6 +8,7 @@ import { requireUser } from "@/lib/auth";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 能进设置 } from "@/lib/enterprise/permissions";
 import { 日志范围of } from "@/lib/enterprise/log-scope";
+import { 遮日志底价 } from "@/lib/project/base-price-log-mask";
 import { 读可见费用日志页带扫到 } from "@/lib/project/fee-values";
 
 export type 更早费用日志结果 =
@@ -28,7 +29,7 @@ export async function 加载更早费用日志Action(截止at: string, 截止id:
   const 末 = r.行们[r.行们.length - 1];
   return {
     ok: true,
-    行们: r.行们.map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: l.summary, detail: l.detail })),
+    行们: (await 遮日志底价(me, org, r.行们)).map((l) => ({ id: l.id, at: l.at.toISOString(), userName: l.userName, action: l.action, entity: l.entity, summary: l.summary, detail: l.detail })),
     更早: r.到上限 && r.扫到 ? { at: r.扫到.at.toISOString(), id: r.扫到.id } : 末 && r.行们.length >= 每批条数 ? { at: 末.at.toISOString(), id: 末.id } : null,
   };
 }
