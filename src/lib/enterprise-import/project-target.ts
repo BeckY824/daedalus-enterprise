@@ -8,6 +8,7 @@
  *   - 原系统的节点名先认 2.0 的节点和结局，再认新版的叫法（旧名 表，草案，待对方确认）
  * 导入只认原系统：节点可以往回走（包括已转商机的退回线索），这一点和手动改节点不同；异常状态导进来没有类别。
  */
+import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 已开票了, 开票按金额开着 } from "@/lib/project/invoiced-state";
 import { 改写已开票列 } from "@/lib/project/proof-db";
 import { 项目跨线问题 } from "@/lib/enterprise/owner-same-line";
@@ -210,8 +211,14 @@ export async function 改项目(tx: Tx, id: string, 改动: 值表, 现值: 值�
   const 有 = (k: string) => k in 改动;
   // 导入 / 同步直接把结局写成交付结清时，不发「提成待判定」提醒（E-566）：提醒只在 lib/project/db.ts 改节点（人在界面上推到交付结清）那一处发，
   // 批量写进来的结清项目不逐个打扰销售管理；已打待判定的项目导入后需要判定，由销售管理在提成卡上选，或按 AI 项目表「提成待判定」列自己查
-  const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
+  const 原 = await tx.project.findUnique({ where: { id }, select: { name: true, remark: true, customerId: true, phase: true, node: true, result: true, closedAt: true, ownerId: true, creatorId: true, pooledAt: true } });
   if (!原) throw new 写不进("项目不在了");
+  // 导出表里公海客户的备注是打码样子，再导回来：没动的换回原文，动过还带码的不写。撤回导入是还原库里存过的，不判
+  if (!撤回导入 && typeof 改动.remark === "string") {
+    const 换 = await 公海码换回(改动.remark, 原.remark, async () => !!(await tx.customerPool.findUnique({ where: { customerId: 原.customerId }, select: { customerId: true } })));
+    if (换 === null) throw new 写不进(打码不能存话);
+    改动 = { ...改动, remark: 换 };
+  }
   const 新 = 位置({ stage: 有("stage") ? 改动.stage : 现值.stage, status: 有("status") ? 改动.status : 现值.status });
   // 库里存着旧名（10-31 改名前的 明确需求、成功交付…）的先对到新名再比：同一个节点不算改，不白记一条节点变更
   const 原节点 = 本套名(原.node, 企业版字典);

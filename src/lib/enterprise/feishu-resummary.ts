@@ -8,6 +8,8 @@ import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { 出总结, 带我方, 没总结话, type 总结依赖 } from "./feishu-summary";
 import { 取本人判, 是本人的 } from "./feishu-inbox";
+import { 沟通现客户们 } from "./pool-mask-restore";
+import { 公海文字打码, 在公海的客户们 } from "./phone-mask";
 import { 读卡片态, 存态, 去忙, 画卡, 更新卡, type 发卡依赖, type 卡片态 } from "./feishu-card-flow";
 
 export type 再总结依赖 = { 总结?: 总结依赖; 能改?: (f: { id: string; customerId: string; ownerId: string; createdAt: Date; type: string; title: string }) => Promise<string | null>; 改内容?: (跟进id: string, 新内容: string, 版本: string) => Promise<string | null>; 卡?: 发卡依赖; 总限毫秒?: number; /** 卡片点的：卡片态由调用方（持着忙锁）存，这里不碰卡 */ 不改卡?: boolean };
@@ -58,6 +60,15 @@ export async function 再总结一次(me: SessionUser, 入站id: string, 依赖:
   } finally {
     await 放总结(入站id, 令牌).catch(() => {});
   }
+}
+
+/** 「飞书消息」页点的：带回页面的总结当首行显示，客户在公海就打码（同列表 筛可见）；库里、卡片里存的仍是原文，所以不在 再总结一次 里打 */
+export async function 页上再总结(me: SessionUser, 入站id: string): Promise<再总结结果> {
+  const r = await 再总结一次(me, 入站id);
+  if (!r.ok) return r;
+  const 行 = await prisma.inboundCommunicationIngest.findUnique({ where: { id: 入站id }, select: { customerId: true, followUpId: true } });
+  const 客户id = (await 沟通现客户们([行?.followUpId ?? null])).get(行?.followUpId ?? "") ?? 行?.customerId;
+  return { ...r, 总结: 公海文字打码(r.总结, !!客户id && (await 在公海的客户们([客户id])).has(客户id)) };
 }
 
 /** 已写入的这条跟进挂的客户：名 / 简称 / 联系人名（认两人聊天里谁是客户）；取不到就空 */

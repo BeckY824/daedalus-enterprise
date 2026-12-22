@@ -14,7 +14,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
-import { 公海名打码 } from "./phone-mask";
+import { 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 角色名, type 业务角色 } from "@/lib/sync/dept-policy";
@@ -39,6 +39,8 @@ type 项目行 = {
   phase: string; awaitAssignAt: Date | null; scheduledAssignAt: Date | null;
   customer?: { pool: { customerId: string } | null } | null;
 };
+/** 主题、回复、转写里写的号码：客户在公海就打码（没领取的谁看都一样，含教练本人、系统管理员）；只有项目在公海不打 */
+const 码of = (p: { customer?: { pool?: object | null } | null }) => <T extends string | null>(s: T): T => 公海文字打码(s, !!p.customer?.pool);
 const 项目名出口 = (p: 项目行) => 公海名打码(p.name, !!p.pooledAt || !!p.customer?.pool);
 const 判项目 = (p: 项目行): 主题项目 & { id: string } => ({ ...p, 已加入: p.members.map((m) => m.userId) });
 
@@ -113,7 +115,7 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
   const 名 = new Map(账号们.map((u) => [u.id, u.name]));
   const 账号 = new Map(账号们.map((u) => [u.id, u.role]));
   const 叫 = (id: string | null | undefined) => (id ? 名.get(id) ?? "已不在的成员" : "—");
-  const 能删 = 能删主题(me, org);
+  const 能删 = 能删主题(me, org), 码 = 码of(p);
   // 录音点评发出的主题：录音行的 topicId 指回来（开关关着不查，页面和原来一样）
   const 录音们 = 行们.length && (await 录音点评开着())
     ? new Map((await defaultClient.entCoachRecording.findMany({
@@ -125,13 +127,13 @@ async function 给界面(me: 谁, 行们: 主题库行[], p: 项目行, 判: 主
     const 录 = 录音们.get(t.id);
     return {
     // 录音点评发出的主题：标题、正文都按看的人打码（销售教练看到号码打码，PR5 审查：标题也要）
-    id: t.id, node: t.node, title: 录 ? 给人看的文字(t.title, me, org, 判) ?? "" : t.title, body: 录 ? 给人看的文字(t.body, me, org, 判) ?? "" : t.body, status: t.status as 主题状态,
+    id: t.id, node: t.node, title: 码(录 ? 给人看的文字(t.title, me, org, 判) ?? "" : t.title), body: 码(录 ? 给人看的文字(t.body, me, org, 判) ?? "" : t.body), status: t.status as 主题状态,
     createdAt: t.createdAt.toISOString(), closedAt: t.closedAt?.toISOString() ?? null,
     作者: { id: t.authorId, name: 叫(t.authorId), 身份: 署名身份(t, 账号.get(t.authorId), 判, org) },
     关的人: t.closedById ? 叫(t.closedById) : null,
-    回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: r.body, createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId })),
+    回复们: t.replies.map((r) => ({ id: r.id, name: 叫(r.userId), body: 码(r.body), createdAt: r.createdAt.toISOString(), 是负责人: r.userId === p.ownerId })),
     能回: 能回主题(me, t, 判, org), 能关: 能关主题(me, t, 判, org), 能删,
-    ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 给人看的文字(录.transcript, me, org, 判), 音频没了: !!录.audioPurgedAt } } : {}),
+    ...(录 ? { 录音: { id: 录.id, 时长毫秒: 录.durationMs, 能听: 能听原声(me, 录, 判, org), 转写: 码(给人看的文字(录.transcript, me, org, 判)), 音频没了: !!录.audioPurgedAt } } : {}),
     };
   });
   return { 们, 叫 };
@@ -372,9 +374,9 @@ export async function 待回复主题of(userId: string): Promise<{ 条数: numbe
   const where = { status: "待回复", deletedAt: null, project: { ownerId: userId, pooledAt: null, deletedAt: null } };
   const [条数, 最早] = await Promise.all([
     defaultClient.entCoachTopic.count({ where }),
-    defaultClient.entCoachTopic.findFirst({ where, orderBy: { createdAt: "asc" }, select: { createdAt: true, projectId: true, title: true } }),
+    defaultClient.entCoachTopic.findFirst({ where, orderBy: { createdAt: "asc" }, select: { createdAt: true, projectId: true, title: true, project: { select: { customer: { select: { pool: { select: { customerId: true } } } } } } } }),
   ]);
-  return { 条数, 最早: 最早 ? { at: 最早.createdAt.toISOString(), projectId: 最早.projectId, title: 最早.title } : null };
+  return { 条数, 最早: 最早 ? { at: 最早.createdAt.toISOString(), projectId: 最早.projectId, title: 码of(最早.project)(最早.title) } : null };
 }
 
 /** 复盘「沟通」页签「主题」一档最多翻这么多条（主题量小，判完可见再分页；多出来的不列） */
@@ -427,7 +429,7 @@ export async function 复盘主题of(
     页,
     行: 这页.map((t) => ({
       id: t.id, 时间: t.createdAt.toISOString(), projectId: t.project.id, 项目: 项目名出口(t.project as 项目行), 节点: t.node || "—",
-      状态: t.status as 主题状态筛, 标题: 录音的.has(t.id) ? 给人看的文字(t.title, me, org, 判项目(t.project as 项目行)) ?? "" : t.title, 发起人: 名.get(t.authorId) ?? "已不在的成员", 身份: 署名身份(t, 账号.get(t.authorId), 判项目(t.project as 项目行), org), 回复数: t._count.replies,
+      状态: t.status as 主题状态筛, 标题: 码of(t.project)(录音的.has(t.id) ? 给人看的文字(t.title, me, org, 判项目(t.project as 项目行)) ?? "" : t.title), 发起人: 名.get(t.authorId) ?? "已不在的成员", 身份: 署名身份(t, 账号.get(t.authorId), 判项目(t.project as 项目行), org), 回复数: t._count.replies,
     })),
   };
 }
