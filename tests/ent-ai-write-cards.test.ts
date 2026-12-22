@@ -478,7 +478,10 @@ describe("沟通：组员记不改项目下一步（11-19 客户答复）", () =
   it("组员出的卡不要求下一步、标着组员记；确认后沟通记上，项目下一步不动；负责人的卡照旧要下一步", async () => {
     await prisma.project.update({ where: { id: 项目id }, data: { nextStepText: "乙定的下一步" } });
     await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
-    const 组员卡 = (await 出("propose_project_followup", { projectId: 项目id, content: "丙打了电话", 下一步: "丙想改", reason: "人说的" }, 丙)).卡;
+    const { r: 组员回, 卡: 组员卡 } = await 出("propose_project_followup", { projectId: 项目id, content: "丙打了电话", 下一步: "丙想改", reason: "人说的" }, 丙);
+    // 卡上不摆下一步：不能告诉模型「已填好」
+    expect((组员回.data as { note: string }).note).toContain("这张卡不收下一步");
+    expect((组员回.data as { note: string }).note).not.toContain("丙想改");
     expect(组员卡).toMatchObject({ kind: "project_followup", 组员记: true });
     expect(missingFields({ ...组员卡!, 下一步: "" } as Proposal)).toEqual([]);
     expect(await 确认({ ...组员卡!, 下一步: "" } as Proposal, 丙)).toMatchObject({ ok: true });
