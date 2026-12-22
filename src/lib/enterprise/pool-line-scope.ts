@@ -13,7 +13,8 @@ import { 冷却起点 } from "./pool-cooldown";
 import { 冷却收起的沟通, 冷却内容不显示, type 沟通行 } from "./cooldown-talk-hide";
 import type { 谁 } from "./permissions";
 import { 公海按线开着 } from "./pool-by-line-switch";
-import { 别线公海客户们, 别线公海项目只给名, 别线内容不显示 } from "./pool-line-view";
+import { 项目在公海 } from "@/lib/project/pool-cond";
+import { 别线公海客户们, 别线公海项目只给名, 别线内容不显示, 非别线公海客户条件 } from "./pool-line-view";
 
 export type 沟通档 = "照现状" | "本人正文" | "收起·回避" | "收起·别线";
 
@@ -37,8 +38,20 @@ export async function 沟通给看档(me: 谁 | undefined, 行们: readonly 沟�
   return 出;
 }
 
+/**
+ * 只收别线那几条的地方用（客户列表、中栏名单的「最近一句」，同客户页沟通）：只回客户或项目在别线公海的那几条的档，别的行不在表里 = 照原样。
+ * 开关没开、不限线的人不查库；一条别线的都没有就不再查回避
+ */
+export async function 别线沟通给看(me: 谁, 行们: readonly 沟通行[], 公海内?: ReadonlySet<string>): Promise<Map<string, 沟通给看>> {
+  if (!行们.length || !(await 公海按线开着())) return new Map();
+  const 别线 = await 别线的沟通(me, 行们, 公海内);
+  return 沟通给看档(me, 行们.filter((f) => 别线.has(f.id)), undefined, 公海内);
+}
+
 async function 别线的沟通(me: 谁, 行们: readonly 沟通行[], 公海内?: ReadonlySet<string>): Promise<Set<string>> {
-  const 挂 = new Map((await 看全部(() => 分段查(行们.map((f) => f.id), (段) => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 } }, select: { followUpId: true, projectId: true } })))).map((x) => [x.followUpId, x.projectId]));
+  if (!(await 非别线公海客户条件(me))) return new Set(); // 不限线的人没有别线
+  // 只取挂在公海项目上的：不在公海的项目不算别线，一个都没有就不用再判项目
+  const 挂 = new Map((await 看全部(() => 分段查(行们.map((f) => f.id), (段) => prisma.followUpProject.findMany({ where: { followUpId: { in: 段 }, project: { is: 项目在公海 } }, select: { followUpId: true, projectId: true } })))).map((x) => [x.followUpId, x.projectId]));
   const [客, 项] = await Promise.all([
     别线公海客户们(me, 行们.flatMap((f) => (f.customerId ? [f.customerId] : [])), 公海内),
     别线公海项目只给名(me.id, [...挂.values()]),

@@ -25,7 +25,7 @@ import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 有管理范围 } from "@/lib/enterprise/permissions";
 import { 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
-import { 沟通给看档, 收起话 } from "@/lib/enterprise/pool-line-scope";
+import { 别线沟通给看, 收起话 } from "@/lib/enterprise/pool-line-scope";
 import type { CustomerRosterData } from "@/components/CustomerRoster";
 import type { ProjectRosterData } from "@/components/ProjectRoster";
 
@@ -63,8 +63,8 @@ async function 造行函数(me: 登录人, 企业: boolean, 客户们: 名单客
             for (const x of 项目们) if (x.customerId && x.nextStepAt) 项目下一步按客户.set(x.customerId, [...(项目下一步按客户.get(x.customerId) ?? []), x.nextStepAt]);
           })
         : undefined,
-      // 客户或项目在别线公海、90 天回避（T-0766）：同客户列表「最近一句」，别人写的不给，自己写的给、打码
-      企业 ? 沟通给看档(me, [...new Map(客户们.flatMap((c) => c.followUps.map((f) => [f.id, f] as const))).values()]) : undefined,
+      // 项目在别线公海（T-0766）：同客户列表「最近一句」，别人写的不给，自己写的给、打码。这张名单不出公海客户，客户那一层不用查
+      企业 ? 别线沟通给看(me, [...new Map(客户们.flatMap((c) => c.followUps.map((f) => [f.id, f] as const))).values()], new Set()) : undefined,
     ]).then(([遮, , 档]) => [遮, 档] as const)
   );
   const 最近一句 = (f: 名单客户["followUps"][number] | undefined) => {
