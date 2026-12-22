@@ -46,13 +46,13 @@ export function 固定行算式(c: 固定列): (提成算式 & { 比例: 有效�
 /** 已固定的这一行按当时的口径重算的合计；和 fixedTotal 不一样 = 被「更正实际提成」改过（撤销结算确认退回提成时留记录用） */
 export function 固定行算式合计(c: 固定列): number | null {
   if (c.fixedMode === "结算金额") return 算结算金额提成(c.fixedDeal, c.fixedRateAmount)?.合计 ?? null;
-  return 固定行算式(c)?.合计 ?? null;
+  return c.fixedMode == null ? 固定行算式(c)?.合计 ?? null : null; // 别的口径（公式）不按两段算法重算
 }
 
 /** 撤销确认、退出订单时清掉固定值：两处共用，加列只改这里 */
 export const 清固定列 = {
   fixedAt: null, fixedDeal: null, fixedBase: null, fixedRateBase: null, fixedRatePremium: null, fixedTotal: null,
-  fixedMode: null, fixedRateAmount: null, fixedCurrency: null, fixedPremiumTiers: null, fixedTierFxRate: null,
+  fixedMode: null, fixedRateAmount: null, fixedCurrency: null, fixedPremiumTiers: null, fixedTierFxRate: null, fixedFormula: null,
 } as const;
 
 const 是对象 = (x: unknown): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x);

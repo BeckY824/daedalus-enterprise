@@ -356,7 +356,8 @@ export async function 没固定的原因(tx: Pick<Prisma.TransactionClient, "ent
   if (p.commissionOfflineSettledAt) return 没固定原因.线下结清;
   if (p.commissionOfflinePendingAt) return 没固定原因.待判定;
   // 结算金额口径（负责人选了结算金额）不用底价：没固定只可能是比例没配，不报「没底价」
-  if ((await 事务里负责人的口径(tx, p.ownerId)).口径 === "结算金额") return 没固定原因.待配比例;
+  const 口径 = (await 事务里负责人的口径(tx, p.ownerId)).口径;
+  if (口径 !== "底价") return 口径 === "公式" ? 没固定原因.公式没算 : 没固定原因.待配比例;
   if (!c || 有效底价(c.basePrice) == null) return 没固定原因.没底价;
   if ((c.basePriceCurrency || p.currency) !== (p.settleCurrency || p.currency)) return 没固定原因.币种对不上;
   const 卡 = await 分档卡在哪(tx, p.id);
@@ -446,7 +447,7 @@ export async function 撤销确认结算(me: 结算操作人, projectId: string,
       // 被「更正实际提成」改过的：清掉之前留一条只有系统管理员看得到的记录（操作日志页，不进客户历史变更），写明退回的原金额和按算式本来的金额
       const 算式 = c ? 固定行算式合计(c) : null;
       // 固定的提成是按固定时的底价币种记的（没记 = 项目币种）；确认时成交币种可能已换成结算币种，原金额的币种不能取项目币种
-      const 固定币种 = (c?.fixedMode === "结算金额" ? c.fixedCurrency : c?.basePriceCurrency) || p.currency;
+      const 固定币种 = (c?.fixedMode ? c.fixedCurrency : c?.basePriceCurrency) || p.currency;
       if (c?.fixedTotal != null && 算式 != null && 两位(算式) !== 两位(c.fixedTotal)) {
         await tx.auditLog.create({
           data: {

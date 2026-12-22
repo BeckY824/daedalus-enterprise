@@ -119,12 +119,15 @@ export function 三套提成比例问题(v: unknown): string | null {
 export const 按人提成比例键 = "entCommissionRatesByUser";
 /**
  * 每人选结算口径（T-0497，E-1149 b）：除了底价比例、溢价比例，每人还可存「口径」和「结算金额比例」。
- * 口径只有两种：底价（默认 = 现状，没存 = 底价）、结算金额（整单一个比例：成交金额 × 结算金额比例）。「底价」不存，存的只有「结算金额」
+ * 口径三选一：底价（默认 = 现状，没存 = 底价）、结算金额（整单一个比例：成交金额 × 结算金额比例）、公式（T-0699，只看公式，别的比例留着不读；公式另存 提成公式键）。「底价」不存。
+ * 判口径一律写明是哪一种，不写「不是结算金额就当底价」
  */
-export const 结算口径们 = ["底价", "结算金额"] as const;
+export const 结算口径们 = ["底价", "结算金额", "公式"] as const;
 export type 结算口径 = (typeof 结算口径们)[number];
+/** 每人的提成公式（T-0699）：userId → { 版本, 行, 下限, 上限 }；结构和校验在 commission-formula.ts，读写在 commission-formula-db.ts */
+export const 提成公式键 = "entCommissionFormulaByUser";
 /** 溢价分档坏 = 库里存了档位表但认不出：不退回业务线比例（会按错的比例发钱），标出来让人重配；只在读的时候有，不写库 */
-export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额"; 结算金额比例?: number; 溢价分档?: 溢价档[]; 溢价分档坏?: true };
+export type 单设比例 = Partial<提成比例> & { 口径?: "结算金额" | "公式"; 结算金额比例?: number; 溢价分档?: 溢价档[]; 溢价分档坏?: true };
 export type 按人提成比例 = Record<string, 单设比例>;
 
 /** 和三套一样的规整规矩：坏的那项不要（跟业务线走），一项都没剩的人整条不要；给了 在职 就把不在职的人去掉 */
@@ -147,7 +150,7 @@ export function 规整按人提成比例(v: unknown, 在职?: (userId: string) =
         else 一人.溢价比例 = 档[0].比例;
       }
     }
-    if (o.口径 === "结算金额") 一人.口径 = "结算金额";
+    if (o.口径 === "结算金额" || o.口径 === "公式") 一人.口径 = o.口径;
     if (一人.溢价分档 || 一人.溢价分档坏 || 一人.底价比例 != null || 一人.溢价比例 != null || 一人.结算金额比例 != null || 一人.口径) 出[uid] = 一人;
   }
   return 出;
@@ -176,6 +179,7 @@ export function 按人提成比例问题(v: unknown, 叫: (userId: string) => st
   for (const [uid, x] of Object.entries(v as Record<string, unknown>)) {
     if (!uid || !x || typeof x !== "object" || Array.isArray(x)) return "按人设置的格式不对，刷新再试";
     const o = x as Record<string, unknown>;
+    if (o.口径 === "公式") return `${叫(uid)}：选「公式」要连公式一起保存，刷新再试`; // 走 存提成公式，口径和公式同一笔写
     if (o.口径 != null && !结算口径们.includes(o.口径 as 结算口径)) return `${叫(uid)}：结算口径只能选「底价」或「结算金额」`;
     for (const [k, 叫法] of [["底价比例", "底价提成比例"], ["溢价比例", "溢价提成比例"], ["结算金额比例", "结算金额提成比例"]] as const) {
       if (o[k] == null) continue;
@@ -217,6 +221,7 @@ export function 取结算口径(按人: 按人提成比例, userId: string, 开�
   if (!开关.每人选) return { 口径: "底价", 结算金额比例: null, 缘由: "没开" };
   const 人 = Object.hasOwn(按人, userId) ? 按人[userId] : undefined;
   const 比例 = 人?.结算金额比例 ?? null;
+  if (人?.口径 === "公式") return { 口径: "公式", 结算金额比例: null, 缘由: "按人" };
   return 人?.口径 === "结算金额" ? { 口径: "结算金额", 结算金额比例: 比例, 缘由: "按人" } : { 口径: "底价", 结算金额比例: null, 缘由: "默认" };
 }
 
@@ -252,7 +257,7 @@ export type 提成算式 = {
 };
 
 /** 各段显示两位小数，尾差放最后一段（会减成负数时放最大的一段），相加等于合计 */
-function 摊尾差(们: number[], 合计: number): number[] {
+export function 摊尾差(们: number[], 合计: number): number[] {
   const 出 = 们.map(两位);
   const 差 = 两位(合计 - 出.reduce((a, x) => a + x, 0));
   if (!出.length || !差) return 出;
