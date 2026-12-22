@@ -967,6 +967,15 @@ it("T-0465 新线索页 390 勾选：全选本页 3 条、批量条写「条」�
   await page.getByRole("button", { name: "取消", exact: true }).click();
   expect(await 条.count()).toBe(0);
   expect(await page.locator(".dl-card .ant-checkbox").count()).toBe(0);
+  // 全选 → 去掉中间一张 → 自动分配：交给服务端的正是剩下那两条
+  await page.getByRole("button", { name: "选择", exact: true }).click();
+  await page.getByRole("button", { name: "全选本页" }).click();
+  await page.locator('.dl-card[data-row-key="p2"] .dl-card-top').click({ force: true });
+  expect(await 条.innerText()).toContain("2 条已选");
+  await 条.getByRole("button", { name: /自动分配$/ }).click();
+  await page.getByRole("dialog").filter({ hasText: "自动分配 2 条线索" }).getByRole("button", { name: "分出去 2 条" }).click();
+  const 交了 = () => page.evaluate(() => ((window as unknown as { __调?: unknown[][] }).__调 ?? []).filter((x) => x[0] === "批量自动分配").map((x) => x[1]));
+  await expect.poll(交了).toEqual([["p1", "p3"]]);
   expect(errors).toEqual([]); await page.close();
 });
 

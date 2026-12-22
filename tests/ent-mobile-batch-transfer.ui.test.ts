@@ -159,6 +159,22 @@ it("390：全选本页后能选全部（跨页）；翻页保留、换筛选清�
   } finally { await page.close(); }
 });
 
+it("390：跨页全选后那颗钮叫「取消本页」、只去掉本页；没跨页全选时还叫「取消全选」", async () => {
+  const 全ids = ["c1", "c2", "c3", ...Array.from({ length: 57 }, (_, i) => "x" + i)];
+  const { page, errors } = await 开(390, { 总: 60 }, { __全回: { ok: true, ids: 全ids, 只读: 0 } });
+  try {
+    await 进勾选(page);
+    await page.getByRole("button", { name: "全选本页" }).click();
+    expect(await page.locator(".dl-pick-all").innerText()).toBe("取消全选");
+    await page.getByTestId("cross-page-select").getByRole("button", { name: /选择全部 60 位/ }).click();
+    await expect.poll(() => 批量条(page).innerText()).toContain("60 位已选");
+    await page.getByRole("button", { name: "取消本页" }).click();
+    expect(await 批量条(page).innerText()).toContain("57 位已选");
+    expect(await page.locator(".dl-pick-all").innerText()).toBe("全选本页");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
 it("390：只读行勾不了、全选本页不算它", async () => {
   const { page, errors } = await 开(390, { 总: 3, 只读: ["c2"] });
   try {
@@ -253,8 +269,8 @@ it("390：没给手机批量的卡片页，带着勾选缩到手机宽也不露�
   } finally { await page.close(); }
 });
 
-// 「选择全部」的请求还在路上，人已经换了筛选 / 取消了：旧名单回来不能再勾上（会转错人）
-for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消"] as const) it(`${宽}：「选择全部」请求途中${怎么}，旧名单回来不勾上`, async () => {
+// 「选择全部」的请求还在路上，人已经换了筛选 / 取消 / 翻页 / 去掉了一位：旧名单回来不能再勾上（会转错人）
+for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消", "翻页", "去掉一位"] as const) it(`${宽}：「选择全部」请求途中${怎么}，旧名单回来不勾上`, async () => {
   const { page, errors } = await 开(宽, { 总: 60 });
   try {
     await page.evaluate(() => { const w = window as unknown as Record<string, unknown>; w.__全回 = new Promise((r) => { w.__放 = () => r({ ok: true, ids: Array.from({ length: 60 }, (_, i) => "x" + i), 只读: 0 }); }); });
@@ -263,14 +279,20 @@ for (const 宽 of [390, 1280]) for (const 怎么 of ["换词", "取消"] as cons
     await page.getByTestId("cross-page-select").getByRole("button", { name: /选择全部 60 位/ }).click();
     await expect.poll(async () => (await 调(page)).filter((x) => x[0] === "全").length).toBe(1);
     if (怎么 === "换词") await 重画(page, { 页: 1, 总: 60, 词: "乙" });
+    else if (怎么 === "翻页") await 重画(page, { 页: 2, 总: 60 });
+    else if (怎么 === "去掉一位") { if (宽 < 768) await 点卡(page, "c2"); else await page.locator('tr[data-row-key="c2"] .ant-checkbox-input').uncheck(); }
     else if (宽 < 768) await page.getByRole("button", { name: "取消", exact: true }).click();
     else await 批量条(page).getByRole("button", { name: "取消选择" }).click();
-    await expect.poll(() => 批量条(page).count()).toBe(0);
+    // 去掉一位：剩下两位还勾着；别的几种整份清空
+    const 还勾着 = async () => ((await 批量条(page).count()) ? (await 批量条(page).innerText()).match(/\d+ 位已选/)?.[0] : "无");
+    const 应剩 = 怎么 === "去掉一位" ? "2 位已选" : "无";
+    await expect.poll(还勾着).toBe(应剩);
     await page.evaluate(() => (window as unknown as { __放: () => void }).__放());
     await page.waitForTimeout(200);
-    expect(await 批量条(page).count()).toBe(0);
+    expect(await 还勾着()).toBe(应剩);
     expect(await page.getByTestId("cross-page-select").count()).toBe(0);
     // 作废之后还能重新选全部，不会卡在「正在取全部名单…」
+    if (怎么 === "翻页") await page.locator(宽 < 768 ? '.dl-card[data-row-key="c4"]' : 'tr[data-row-key="c4"]').waitFor();
     if (宽 < 768) { if (怎么 === "取消") await 进勾选(page); await page.getByRole("button", { name: "全选本页" }).click(); }
     else await page.getByRole("checkbox", { name: "全选本页" }).first().check();
     await page.getByTestId("cross-page-select").getByRole("button", { name: /选择全部 60 位/ }).click();

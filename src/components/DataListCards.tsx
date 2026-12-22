@@ -43,7 +43,7 @@ export function 行名(r: object): string | null {
 export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
   列: 列定义<T>[];
   排序?: (key: string, order: SortOrder) => void;
-  勾选?: { 开: boolean; 全勾: boolean; 能全选: boolean; 切本页: () => void; 进: () => void; 退: () => void };
+  勾选?: { 开: boolean; 全勾: boolean; 跨页: boolean; 能全选: boolean; 切本页: () => void; 进: () => void; 退: () => void };
 }) {
   const 可排的列 = 排序 ? 列.filter((c) => c.sorter === true) : [];
   if (!勾选 && !可排的列.length) return null;
@@ -52,7 +52,7 @@ export function DataListCardBar<T>({ 列, 排序, 勾选 }: {
   const 名 = 亮 ? `${列显示名(亮)} ${箭(亮.sortOrder)}` : "默认";
   return (
     <div className="dl-sort-bar">
-      {勾选?.开 && <Button size="small" className="dl-pick-all" disabled={!勾选.能全选} onClick={勾选.切本页}>{勾选.全勾 ? "取消全选" : "全选本页"}</Button>}
+      {勾选?.开 && <Button size="small" className="dl-pick-all" disabled={!勾选.能全选} onClick={勾选.切本页}>{勾选.全勾 ? (勾选.跨页 ? "取消本页" : "取消全选") : "全选本页"}</Button>}
       {可排的列.length > 0 && (
         <Dropdown
           trigger={["click"]}

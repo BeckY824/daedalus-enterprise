@@ -769,7 +769,7 @@ export default function DataList<T extends { id: string }>({
       )}
 
       {手机 && 手机卡 && 行.length > 0 && <DataListCardBar 列={全部列} 排序={排序}
-        勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />}
+        勾选={能卡选 ? { 开: 卡选中, 全勾: 卡全勾, 跨页: 跨, 能全选: 卡可勾.length > 0, 切本页, 进: () => set卡选(true), 退: 退卡选 } : undefined} />}
 
       {卡行 && 手机卡 && (
         <DataListCards 行={卡行} 卡={手机卡} 列={全部列} 行链接={行链接} 行点击={行点击} 展开={展开} 亮={[...新来的, ...(亮 ?? [])]}
