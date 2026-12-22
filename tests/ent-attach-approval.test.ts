@@ -204,7 +204,7 @@ describe("已批准的只读卡 90 天失效（max(上线日, 批准时刻) + 90
 });
 
 describe("重复客户处理页：审批去掉，只留自己的查看记录（T-0554）", () => {
-  const 现在 = new Date("2026-06-15T04:00:00Z");
+  const 现在 = new Date(1_700_013_600_000);
   const 开页 = async (u: 人) => ((await 作为(u, () => AttachPage())) as unknown as { props: Record<string, unknown> & { 我的: { id: string; 状态: string }[] } }).props;
   it("服务端只剩「打开挂靠只读卡」一个动作", () => {
     expect(Object.keys(页动作)).toEqual(["打开挂靠只读卡"]);
