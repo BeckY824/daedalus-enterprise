@@ -193,6 +193,19 @@ describe("导出：认不出的条件一律拒绝、提示刷新，不记导出�
     expect(await 作为(总, () => 认得的xf("hasphone:1", 总))).toBe("");
     await 四处都拒({ xf: "hasphone:1" });
   });
+  it("T-0801 筛手机号后管理员藏掉电话，再点导出、选择全部：都拒，不照没筛的整份名单做；没藏时照常", async () => {
+    const 条 = { phone: "13900002001" };
+    const 有 = await 作为(总, () => 导出客户(条));
+    expect(有.ok && 有.rows.map((x) => x.name)).toEqual(["示例甲"]);
+    const 选 = await 作为(总, () => 取全部客户ids(条));
+    expect(选.ok && 选.ids.length).toBe(1);
+    await 藏电话();
+    await 四处都拒(条);
+    const 再选 = await 作为(总, () => 取全部客户ids(条));
+    expect(再选).toMatchObject({ ok: false, error: expect.stringContaining("刷新页面") });
+    // 刷新后页面不再带手机号：照常
+    expect((await 作为(总, () => 取全部客户ids({ phone: "" }))).ok).toBe(true);
+  });
   it.each([["没有的项", { xf: "nokey:1" }], ["认得的叠没有的", { xf: `${邮箱xf};nokey:1` }], ["xf 是对象", { xf: { a: 1 } }], ["没登记的键", { 没有的键: "1" }]])("%s：四处都拒", async (_名, 条件) => {
     await 四处都拒(条件);
   });

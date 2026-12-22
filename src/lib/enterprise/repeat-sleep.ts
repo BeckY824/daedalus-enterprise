@@ -12,6 +12,7 @@
  * - 怎么换 = 重复咨询转出（assign-actions.ts，写法同超时转出：令牌、系统操作人、自动分给 排除现负责人、分项目给 全套留痕，名额照算、不看持有上限），
  *   再走 客户随线索（原负责人没有别的进行中项目就连客户一起换）。客户跟着走时三态钟归零（见下）
  * - 挑不到人 = 退回并到现负责人，另通知销售管理和系统管理员；不标待分配
+ * - 客户负责人接不了（暂停 / 停用 / 到持有上限）= 不换人，走手动指定（T-0577，repeat-inquiry.ts 该交上级的原因）；同号再次录入在入口开关 入口走v1 关着时不判这一条，照旧由系统换人（不判接不了）
  * - 录入人就是现项目负责人（或客户负责人）= 不触发
  * - 通知：新项目负责人（分配通知）、原项目负责人、客户负责人（若不同）；录入人看到的反馈由同号再次录入拼
  * - 开关 重复咨询遇沉睡客户自动分配（repeat-sleep-switch.ts），默认关；关着时行为与没有这个功能完全一致
@@ -36,12 +37,13 @@ import { 重复咨询转令牌 } from "./scheduled-assign-token";
 import { 读一位三态 } from "./tri-state-hold";
 import { 分段查, 存沟通后重算三态 } from "./tri-state-db";
 import { 客户随线索, 客户在谁名下话 } from "./reply-overdue";
-import { 出口C没人接收件人 } from "./repeat-inquiry";
+import { 出口C没人接收件人, 该交上级的原因 } from "./repeat-inquiry";
 import { 规则开着 } from "./rules";
 import { 读线部门 } from "./assign-eta";
 import { 超时转的线 } from "./flow-line-core";
 import { 重复咨询沉睡开着 } from "./repeat-sleep-switch";
 import type { 三态 } from "./tri-state";
+import { 自动分配没开通话, 自动分配能用 } from "./auto-assign-on";
 
 /**
  * 挑人时不把项目分给录入人本人（客户 E-714 第 3 条，我方建议排除，客户还没回；回了不同意就改成 false）。
@@ -116,7 +118,7 @@ const 退回 = (原因: string, 已触发项目?: 要换的项目): 自动分配
  * 主函数：判触发、挑项目、换人、客户随线索、发通知、记操作日志。回 换了 = 项目负责人已经换了（调用方把留痕写在这条项目上、按新负责人通知 / 反馈）；
  * 没换（任何原因）= 调用方照旧并到现负责人，什么都没改。出错也当没换（不挡录入）
  */
-export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string; name: string }; 客户: 客户参; 待分配?: boolean; 入口: string; 现在?: Date }): Promise<自动分配结果> {
+export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string; name: string }; 客户: 客户参; 待分配?: boolean; 入口: string; 现在?: Date; /** 同号再次录入、入口开关关着时给：回旧流程，负责人接不了也照旧换人 */ 不判接不了?: boolean }): Promise<自动分配结果> {
   try {
     // 系统在换人（同超时转的后台扫），不受录入人那一份可见范围限制：录入人（市场、别的销售）看不到这条线索也要换得了
     return await 看全部(() => 做(参));
@@ -129,17 +131,21 @@ export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string
 type 判结果 = { ok: true; 项目: 要换的项目 } | { ok: false; 原因: string; 已触发项目?: 要换的项目; 判不出线?: true; 项目?: 要换的项目 };
 
 /** 判这次能不能换、换哪个项目（只读；主函数和出口 C 框的预告共用）。待分配 = 目标是占位的待分配线索 */
-export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date }): Promise<判结果> {
-  const { 我id, 客户, 待分配, 现在 } = 参;
+export async function 判能换(参: { 我id: string; 客户: 客户参; 待分配?: boolean; 现在?: Date; 不判接不了?: boolean }): Promise<判结果> {
+  const { 我id, 客户, 待分配, 现在, 不判接不了 } = 参;
   if (!企业版()) return { ok: false, 原因: "没开企业版" };
   if (!(await 重复咨询沉睡开着())) return { ok: false, 原因: "开关关着" };
   if (待分配) return { ok: false, 原因: "待分配的线索" };
   if (录入人不触发(我id, "", 客户.salesOwnerId)) return { ok: false, 原因: "录入人是客户负责人" };
   if (!(await 首次沉睡已触发(客户.id, 现在))) return { ok: false, 原因: "客户不在沉睡" };
+  // 负责人接不了（暂停 / 停用 / 到上限……）：不由系统挑人，交他的直属上级手动指定（E-1416 第 04 条；和活跃客户同一处判）
+  const org = 不判接不了 ? null : await 读组织();
+  if (org && (await 该交上级的原因(org, 客户.salesOwnerId))) return { ok: false, 原因: "客户负责人接不了，走手动指定" };
   const 项目 = await 挑要换的项目(客户.id);
   if (!项目) return { ok: false, 原因: "没有能换的线索阶段项目" };
   if (录入人不触发(我id, 项目.ownerId, 客户.salesOwnerId)) return { ok: false, 原因: "录入人是现项目负责人" };
   if (!(await 规则开着("线索分配"))) return { ok: false, 原因: "规则「线索分配」关着" };
+  if (!自动分配能用()) return { ok: false, 原因: 自动分配没开通话 }; // 付费（T-0577）：不换人，照旧并到现负责人
   // 判不出线（项目没定线、负责人也没所在事业部）：换不了，出口 C 框不预告、真交时照原流程（主函数据此另通知销售管理和系统管理员）
   const 存的 = (await prisma.project.findUnique({ where: { id: 项目.id }, select: { flowLine: true } }))?.flowLine;
   if (!超时转的线(await 读组织(), await 读线部门(), 存的, 项目.ownerId)) return { ok: false, 原因: "判不出线", 判不出线: true, 项目 };
@@ -156,8 +162,8 @@ export async function 会自动分配(我id: string, 客户: 客户参): Promise
   }
 }
 
-async function 做({ 我, 客户, 待分配, 入口, 现在 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
-  const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在 });
+async function 做({ 我, 客户, 待分配, 入口, 现在, 不判接不了 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
+  const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在, 不判接不了 });
   if (!判.ok) {
     if (判.判不出线 && 判.项目) await 通知挑不到(客户, 判.项目, 我.name, "判不出线");
     return 退回(判.原因, 判.已触发项目);

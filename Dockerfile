@@ -72,6 +72,8 @@ COPY --from=builder /app/public ./public
 # 服务器认名片的识别线程（scripts/build-ocr.mjs 打的，SDK + OpenCV + onnxruntime 一个文件 + wasm；sharp 用 standalone 里那份）
 COPY --from=builder /app/ocr-server ./ocr-server
 COPY --from=builder /app/CHANGELOG.md ./CHANGELOG.md
+# 设置「功能使用情况」运行时读的统计 SQL
+COPY --from=builder /app/scripts/sql/use-count-all.sql ./scripts/sql/use-count-all.sql
 
 # Next 的依赖追踪会漏掉 Prisma（客户端是 generate 出来的，非静态引用），
 # 不显式拷贝的话应用一查库就 MODULE_NOT_FOUND

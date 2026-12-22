@@ -18,7 +18,7 @@ import PasswordTab from "./PasswordTab";
 import RequiredBlockTab from "./RequiredBlockTab";
 import type { 拦截记录行 } from "@/lib/enterprise/log-read";
 import AuditTab, { type AuditRow } from "./AuditTab";
-import type { 用量行 } from "@/lib/enterprise/credit-usage-report";
+import type { 用量行 } from "@/lib/enterprise/credit-usage-report"; import type { 我的用量 } from "@/lib/enterprise/my-ai-usage";
 import AiSettingsTab, { type LlmView } from "./AiSettingsTab";
 import BusinessSettingsTab from "./BusinessSettingsTab";
 import RecordingStarCard from "./RecordingStarCard";
@@ -51,10 +51,9 @@ import { 滚法 } from "@/lib/reduced-motion";
 import MergeLedgerTab from "./MergeLedgerTab";
 import { 搜设置, 只个人可见段, 设置项们, 注册表按id, 栏别名, type 搜到项 } from "@/lib/enterprise/settings-registry";
 import SegBoundary from "./SegBoundary";
-import AttachUsageTab from "./AttachUsageTab";
-import type { 查附件占比 } from "./attach-usage-actions";
-import LicenseTab from "./LicenseTab";
-import HealthTab from "./HealthTab";
+import AttachUsageTab from "./AttachUsageTab"; import FeatureUsageTab from "./FeatureUsageTab";
+import type { 查附件占比 } from "./attach-usage-actions"; import type { 查功能使用 } from "./feature-usage-actions";
+import LicenseTab from "./LicenseTab"; import HealthTab from "./HealthTab";
 import type { 授权信息视图 } from "@/lib/license-view";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
 
@@ -71,6 +70,7 @@ const 说明表: Record<string, string> = {
   exports: "谁导出了哪张表、多少行",
   merges: "项目合并一单一行，对账、导出",
   "attach-usage": "各部门、各类型、各人的附件占了多少",
+  "feature-usage": "每个功能每周几个人用、用了几次",
   enterprise: "飞书 / 钉钉 / Excel 导进来、同步、切换",
   audit: "每一次改动的记录",
   blocks: "缺必填被拦下的记录，只看不导出",
@@ -148,7 +148,7 @@ export default function SettingsView({
   logs,
   llm,
   business,
-  aiUsage,
+  aiUsage, 我的AI用量 = null,
   用量明细,
   机器,
   用邮箱登录 = false,
@@ -167,7 +167,7 @@ export default function SettingsView({
   生效能力,
   导出记录 = null,
   合并台账 = null,
-  附件占比 = null,
+  附件占比 = null, 功能使用 = null,
   只个人 = false,
   销管看日志 = false, 日志更早 = null,
   拦截记录 = null,
@@ -201,7 +201,7 @@ export default function SettingsView({
   /** 接收设置·本人开关（E-1141）：null = 这个人没有这一栏（团队版、不接收线索的身份） */
   接收设置?: { 接收: boolean; 周末假日接收: boolean; 管理员暂停: boolean } | null;
   /** 按人停表总开关开着才有（T-0423）：付费 = 接收日历等付费项开着；今天 = 北京日 */
-  接收档?: { 付费: boolean; 今天: string } | null;
+  接收档?: { 付费: boolean; 今天: string } | null; 我的AI用量?: 我的用量 | "读不出" | null; // 我的AI用量：每个人只有自己的（T-0765），null = 不是企业版
   /** 企业选项字典（分配方式、回收原因、客户类型、客户属性……），在「业务配置」栏的「字段选项」一块；null = 不是企业版 / 看不到设置，不摆 */
   企业选项块?: 企业选项块 | null;
   /** 项目模式开着时多一栏「项目模式」；null = 开关关着，这一栏不出现 */
@@ -232,7 +232,7 @@ export default function SettingsView({
   /** 「合并台账」那一栏（12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只给系统管理员；两个动作由 SettingsBody 传进来，null = 不摆 */
   合并台账?: { 查: typeof 查合并台账; 导出: typeof 导出合并台账Action } | null;
   /** 「附件占比」那一栏（二阶段 5.2）：只读统计，只给系统管理员，开关 attach-usage 显式开才有；null = 不摆 */
-  附件占比?: { 查: typeof 查附件占比 } | null;
+  附件占比?: { 查: typeof 查附件占比 } | null; /** 「功能使用情况」（T-0741）：只读，只给系统管理员；null = 不摆 */ 功能使用?: { 查: typeof 查功能使用 } | null;
   /** 企业版不是系统管理员（11-03 D3-1）：只摆个人资料、登录与密码、快捷键、外观（回收站副手另有回收站），成员管理、后台设置都不出 */
   只个人?: boolean;
   /** 销售管理（E-490 / E-497）：只个人的人里多两栏「操作日志」「必填拦截记录」，只看自己 + 下属、不放导出；日志由服务端按范围取好 */
@@ -283,7 +283,7 @@ export default function SettingsView({
      * 而不是「管别人」。改名以前只在「团队成员」那个只有管理员打得开的弹窗里，
      * 于是销售想改自己的名字得去求管理员。
      */
-    { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} 接收档={接收档} /> },
+    { key: "profile", label: "个人资料", children: <ProfileTab me={{ name: me.name, title: me.title, email: me.email }} 接收设置={接收设置} 接收档={接收档} AI用量={我的AI用量} /> },
     { key: "members", label: "团队成员", children: <MembersTab users={users} me={me} isAdmin={isAdmin && !只读} 用邮箱登录={用邮箱登录} 企业版={企业版} 部门={组织架构?.部门} 组织={组织架构 ?? undefined} 成员部门={组织架构 ? Object.fromEntries(组织架构.成员.map((m) => [m.id, m.deptId ?? null])) : undefined} /> },
     { key: "keymap", label: "快捷键", children: <KeymapTab /> },
     { key: "appearance", label: "外观", children: <AppearanceTab /> },
@@ -305,7 +305,7 @@ export default function SettingsView({
     ...(回收站 ? [{ key: "trash", label: "回收站", children: <TrashTab /> }] : []),
     ...(导出记录 ? [{ key: "exports", label: "导出记录", children: <AuditTab logs={导出记录} 导出 /> }] : []),
     ...(合并台账 ? [{ key: "merges", label: "合并台账", children: <MergeLedgerTab 查={合并台账.查} 导出={合并台账.导出} /> }] : []),
-    ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []),
+    ...(附件占比 ? [{ key: "attach-usage", label: "附件占比", children: <AttachUsageTab 查={附件占比.查} /> }] : []), ...(功能使用 ? [{ key: "feature-usage", label: "功能使用情况", children: <FeatureUsageTab 查={功能使用.查} /> }] : []),
     { key: "audit", label: "操作日志", children: <AuditTab logs={logs} 更早={日志更早} 范围={销管看日志 ? "自己和下属" : undefined} 查客户={企业版} /> },
     ...(销管看日志 && 拦截记录 ? [{ key: "blocks", label: "必填拦截记录", children: <RequiredBlockTab rows={拦截记录} /> }] : []),
     // 场景包（h2）：只给系统管理员；原「开关总览」一栏已并入搜索框「只看开关」，「去看」直接跳到那张卡

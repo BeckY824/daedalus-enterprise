@@ -130,6 +130,16 @@
 }
 :root:root .list-bar .ant-select.cf-chip .ant-select-clear:hover { background: var(--brand-bg); }
 :root:root .list-bar .ant-select.cf-chip.ant-select-allow-clear .ant-select-suffix { display: none; }
+/* 可多选、收成一句「甲 等 3 项」的（components/multi-select.ts，T-0795）：字和单选一个样，不画灰底小标签；占位字占位置，框照旧跟字走 */
+:root:root .ant-select.ms-one { padding-block: 0; }
+:root:root .ant-select.ms-one .ant-select-content { flex-wrap: nowrap; align-items: center; }
+:root:root .ant-select.ms-one .ant-select-content::before { align-self: center; }
+:root:root .ant-select.ms-one .ant-select-placeholder { position: static; width: auto; transform: none; align-self: center; line-height: 1.5; }
+:root:root .list-bar .ant-select.ms-one.cf-chip .ant-select-content { padding-inline-start: 4px; }
+:root:root .ant-select.ms-one .ant-select-content-item { min-width: 0; margin-inline: 0; }
+:root:root .ant-select.ms-one .ant-select-content-item-prefix { height: auto; }
+:root:root .ant-select.ms-one .ant-select-selection-item { background: none; font-weight: inherit; padding-inline: 0; margin-inline: 0; }
+:root:root .ant-select.ms-one .ant-select-prefix { margin-inline-start: 0; }
 :root:root .list-bar .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand-line); color: var(--brand-deep); }
 /* 图标：细线、统一灰，激活随字变品牌蓝 */
 :root:root .list-bar :is(.anticon-search, .anticon-filter, .anticon-down) { color: var(--text-muted); }

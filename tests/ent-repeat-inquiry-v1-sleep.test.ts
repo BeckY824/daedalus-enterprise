@@ -412,7 +412,7 @@ describe("E-850 复核必改：重复提交幂等、推给无效的人、沉睡�
     expect(await prisma.followUp.count({ where: { customerId: x.客户.id, ownerId: 另.id } })).toBe(1);
     expect(await prisma.followUp.count({ where: { ownerId: x.负责人.id } })).toBe(0);
   });
-  it("B 项目负责人是占位账号 / 项目待分配 / 客户负责人也离职：找不到合格的人 → 已推 false，什么都没写", async () => {
+  it("B 项目负责人是占位账号 / 项目待分配 / 客户负责人也离职：占位 → 已推 false、什么都没写；停用 → 交直属上级", async () => {
     const x = await 现场();
     const 乙 = await 造人("trig1", "小庚", "sales");
     const { 无负责人占位邮箱 } = await import("@/lib/pool");
@@ -424,7 +424,9 @@ describe("E-850 复核必改：重复提交幂等、推给无效的人、沉睡�
     await prisma.user.update({ where: { id: x.负责人.id }, data: { email: "owner1@x.test" } });
     await prisma.project.update({ where: { id: x.项目.id }, data: { awaitAssignAt: new Date() } });
     await prisma.user.update({ where: { id: x.负责人.id }, data: { active: false } });
-    expect(await 走(乙, x.客户.id)).toMatchObject({ 已推: false });
+    // 客户负责人停用 = 接不了：交直属上级手动指定，留待补建，不再「回成功却什么都没记」（T-0577）
+    expect(await 走(乙, x.客户.id)).toMatchObject({ 走了: "手动指定", 已推: true });
+    expect(await prisma.entDupeHit.count({ where: { customerId: x.客户.id, unbuilt: { not: null } } })).toBe(1);
     expect(await prisma.followUp.count()).toBe(0);
     expect(await prisma.entRepeatTodo.count()).toBe(0);
   });

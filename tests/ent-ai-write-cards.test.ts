@@ -317,6 +317,18 @@ describe("沟通 + 卡点：原因字典、旧卡（11-19）", () => {
     expect(note).not.toContain("「需求变更」不在里面");
   });
 
+  it("T-0802 阻碍原因里有电话号码：告诉模型原因不收号码、写进沟通内容，不说「会作为新原因审核」；卡确认时整条拦下，沟通和字典都不写", async () => {
+    const { r, 卡 } = await 出("propose_blocker_add", { project: "云帆一期", 卡点类型: "轻度卡点", 阻碍原因: ["打13900001111"], content: "客户要改需求", 下一步: "下周再聊", reason: "人说的" });
+    const note = (r.data as { note: string }).note;
+    expect(note).toContain("原因是大家共用的，号码请写在沟通内容里");
+    expect(note).not.toContain("会作为新原因");
+    const 前 = await prisma.entBlockerReason.count();
+    const 结 = await 确认(卡!, 乙);
+    expect(结).toMatchObject({ ok: false, error: "卡点：原因是大家共用的，号码请写在沟通内容里" });
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.entBlockerReason.count()).toBe(前);
+  });
+
   it("组员让 AI 加卡点：发不了卡点的项目不出卡（出了也是死路），直接报错指路去只记沟通；几个候选的剔掉发不了的", async () => {
     await prisma.projectMember.create({ data: { projectId: 项目id, userId: 丙.id, inviteStatus: "JOINED" } });
     const { r, 卡 } = await 出("propose_blocker_add", { projectId: 项目id, 卡点类型: "中度卡点", 阻碍原因: ["其他"], content: "丙聊了", 下一步: "再聊", reason: "人说的" }, 丙);

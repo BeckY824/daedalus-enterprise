@@ -17,6 +17,7 @@ import { 以谁的身份 } from "@/lib/enterprise/visibility";
 import { 新功能开着 } from "@/lib/capability";
 import { beijingDay } from "@/lib/business-clock";
 import { chatJSON, llmEnabled } from "@/lib/llm";
+import { recordAiUse } from "@/lib/ai-usage";
 import { 计量回执, 计量调用, 取预估点数 } from "@/lib/enterprise/credit-meter";
 import { 带已加入, 权限项目选 } from "@/lib/enterprise/permissions";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -292,6 +293,8 @@ async function 生成(projectId: string, userId: string, 现在?: Date): Promise
     }
     const 卡 = 整理复盘卡(回, 材料.记录们, 已知值);
     if (!卡) return { ok: false, error: "AI 这次没有给出可用的复盘，请稍后重试" };
+    // 记一次 AI 用量（T-0765）：摘要不带项目名、客户名和正文；写日志失败 recordAudit 自己吞掉，不影响结果
+    await recordAiUse(我, "reviewCard", "AI 复盘卡", projectId);
     return { ok: true, 卡 };
   });
 }

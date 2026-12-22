@@ -4,6 +4,7 @@
  * 团队版项目模式 1a 的写（2026-10-23，D-31）。开关关着时每个动作都直接拦，一行不写。
  * 规矩在 lib/project/nodes.ts、读写在 lib/project/db.ts、建档向导在 lib/project/wizard.ts，这里只管登录、开关、操作日志和刷新。
  */
+import { 自己负责的项目 } from "@/lib/enterprise/own-project-follow";
 import { 二次新建挡号码 } from "@/lib/enterprise/repeat-inquiry-v1";
 import { 额度话 } from "@/lib/enterprise/release-cap"; import { 公海码换回, 打码不能存话 } from "@/lib/enterprise/pool-mask-restore";
 import { 忽略动作 } from "@/lib/project/profile-suggest";
@@ -11,6 +12,7 @@ import { 所在地继承客户 } from "@/lib/project/profile-rules";
 import { 取恢复回执, 取撤销态, type 恢复回执, type 补画像撤销态 } from "@/lib/project/profile-receipts";
 import { 能往项目记沟通, 核售后回访 } from "@/lib/project/follow-needs-project";
 import { 本人限时可改of, 下一步跟着改of, 改沟通时顺带, 下一步没同步话 } from "@/lib/enterprise/follow-perm";
+import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 写过下一步, 写了下一步标记 } from "@/lib/enterprise/follow-edited";
 import { revalidatePath } from "next/cache";
 import { 读项目详情 } from "./[id]/load";
@@ -408,7 +410,7 @@ export async function 建档向导(输入: 建档向导输入) {
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: 建了.projectId,
       summary: `建档：新建项目「${好.项目.name}」（负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同主要联系人「${好.联系人.name || "—"}」和首条跟进`,
-      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}) },
+      detail: { 项目: 好.项目.name, 负责人: 负责人.name, 金额: 好.项目.amount, 币种: 好.项目.currency, 联系人: 好.联系人.name, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目?.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...带出下一步(建了.projectId, 好.跟进) },
     });
     // 首条跟进记在潜客培育上：配的必填建档时就齐了的，接着往前推。
     // 客户是刚建的、名下只有这一个项目；指定给了别人时在我这儿已只读，放开范围，不然推进被拦、静默跳过
@@ -599,7 +601,7 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
   await recordAudit({
     user: me, action: "create", entity: "Customer", entityId: r.id,
     summary: `新建客户${String(客户.name ?? "").trim() ? `「${String(客户.name ?? "").trim()}」` : "（没填名称）"}，连同主要联系人「${好.联系人.name || "—"}」和首条沟通（${建了.projectId ? "挂在潜客培育项目上" : "没建项目"}）`,
-    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null },
+    detail: { 联系人: 好.联系人.name, 下一步时间: 好.跟进.nextStepAt ? calendarDay(好.跟进.nextStepAt) : null, ...带出下一步(建了.projectId, 好.跟进) },
   });
   await 存沟通后重算三态(r.id);
   // 流转线（32G）：只建客户带的潜客培育项目，新增按建的人所在事业部
@@ -1540,7 +1542,7 @@ export async function 记项目沟通Action(projectId: string, input: 向导跟�
         user: me, action: "create", entity: "FollowUp", entityId: r.followUpId,
         summary: r.售后回访 ? `在交付结清的项目「${p?.name ?? ""}」上记了一条售后回访` : `在项目「${p?.name ?? ""}」上记了一条沟通（${input.阶段 ?? ""}阶段）`,
         // 这条写了项目上的下一步：打标记（30 分钟内改这条时下一步才跟着改，follow-edited.ts 写过下一步）
-        ...(r.写了下一步 ? { detail: 写了下一步标记 } : {}),
+        ...(r.写了下一步 ? { detail: { ...写了下一步标记, ...带出下一步(projectId, r.带出, r.followUpId) } } : {}),
       });
       // 下次回访（E-283）：和回访同一个事务排上的计划，另记一条（同客户页 saveFollowUp 顺手排计划）
       if (r.下次计划id) await recordAudit({ user: me, action: "create", entity: "FollowPlan", entityId: r.下次计划id, summary: `在交付结清的项目「${p?.name ?? ""}」上排了下次回访（${r.下次回访 ?? ""} ${r.下次计划主题 ?? ""}）` });
@@ -1626,11 +1628,16 @@ export async function 项目沟通须知(projectId: string): Promise<项目沟�
  * 只认挂在这个项目上的沟通；同事的客户 / 虚线下属的客户（只读客户）改不了、删不了，和客户页不摆编辑删除一致。
  * 删 = 企业版软删，进「设置 → 回收站」，30 天内系统管理员、回收站副手能恢复
  */
-async function 项目上的沟通(projectId: string, followUpId: string, 本人?: { id: string }) {
+async function 项目上的沟通(projectId: string, followUpId: string, 本人?: { id: string; role: string }) {
   if (typeof projectId !== "string" || typeof followUpId !== "string" || !projectId || !followUpId) return { ok: false as const, error: "这条沟通的信息不完整，刷新看看" };
   const 挂 = await prisma.followUpProject.findUnique({ where: { followUpId }, select: { projectId: true } });
   if (!挂 || 挂.projectId !== projectId) return { ok: false as const, error: "这条沟通不在这个项目上了，刷新看看" };
   const f = await prisma.followUp.findUnique({ where: { id: followUpId } });
+  // 只负责项目、看不到客户的人改自己 30 分钟内记的那条（T-0808）：限定层读不到，按「本人记、挂在自己负责的项目上」再认；saveFollowUp 里 本人限时改挡 再核
+  if (!f && 本人) {
+    const 我的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 本人.id, deletedAt: null } }));
+    if (我的 && 本人限时可改of(本人, 我的) && (await 自己负责的项目(本人, 我的.customerId, projectId))) return { ok: true as const, f: 我的 };
+  }
   if (!f) return { ok: false as const, error: "这条沟通已经不在了（可能在别处删了），刷新看看" };
   const c = await prisma.customer.findUnique({ where: { id: f.customerId }, select: { id: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } } } });
   if (!c) return { ok: false as const, error: "这位客户已经不在了，刷新看看" };
@@ -1705,7 +1712,7 @@ export async function 改项目沟通(projectId: string, followUpId: string, inp
     if (痕) await recordAudit({
       user: me, action: "update", entity: "FollowUp", entityId: f.id,
       summary: `改了沟通：项目「${痕.项目}」上的一条沟通，改了${痕.改了.join("、")}（记录人本人提交后 30 分钟内修改，项目上的下一步跟着改）`,
-      detail: { 项目: 痕.项目, 改了: 痕.改了, 本人限时改: true, 原下一步: 痕.原下一步, 原下一步时间: 痕.原下一步时间 },
+      detail: { 项目: 痕.项目, 改了: 痕.改了, 本人限时改: true, 原下一步: 痕.原下一步, 原下一步时间: 痕.原下一步时间, ...带出下一步(projectId, 新下一步 && { nextStepText: 新下一步.文字, nextStepAt: 新下一步.时间 }, f.id) },
     });
     刷新项目(projectId, f.customerId);
     return { ok: true as const, ...(下一步结果.丢了 ? { 提示: 下一步没同步话 } : {}) };

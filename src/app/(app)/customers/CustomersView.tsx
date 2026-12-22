@@ -72,7 +72,7 @@ import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters";
-import { 额外筛选项们 } from "@/components/extra-filter-items";
+import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
@@ -776,8 +776,8 @@ export default function CustomersView({
               popupRender={(menu) => <>{下拉说明(字典定义.custStatus.说明)}{menu}</>} popupMatchSelectWidth={false}
               // 释义收成一行（L-新7）：原来每项两三行，一屏只露 4 项；放不下省略号、悬停看全
               {...释义下拉(字典释义?.状态, undefined, true)}
-              value={f.custStatus || undefined} onChange={(v) => apply({ custStatus: v ?? "" })}
-              options={[...new Set([...客户状态选项, ...(f.custStatus ? [f.custStatus] : [])])].map((s) => ({ value: s, label: s }))} />
+              {...多选属性(f.custStatus, (v) => apply({ custStatus: v }), 客户状态选项.length)}
+              options={[...new Set([...客户状态选项, ...读多选(f.custStatus)])].map((s) => ({ value: s, label: s }))} />
           ),
         }]
       : [{
@@ -850,8 +850,8 @@ export default function CustomersView({
         }, {
           键: "node", 名: "进程", 宽: 130, 默认外露: true, 挤: true, 有值: !!f.node,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear value={f.node || undefined} popupMatchSelectWidth={false}
-              onChange={(v?: string | null) => apply({ node: v ?? "" })} options={进程选项} />
+            <FilterSelect style={style} aria-label="进程" placeholder="全部进程" allowClear popupMatchSelectWidth={false}
+              {...多选属性(f.node, (v) => apply({ node: v }), 选项个数(进程选项))} options={进程选项} />
           ),
         }]
       : []),
@@ -882,7 +882,7 @@ export default function CustomersView({
           键: "level", 名: "级别", 宽: 120, 默认外露: false, 有值: !!f.level,
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部级别" allowClear aria-label="客户级别"
-              value={f.level || undefined} onChange={(v) => apply({ level: v ?? "" })}
+              {...多选属性(f.level, (v) => apply({ level: v }))}
               options={[...级别选项(), { value: 未分级, label: 未分级 }]} />
           ),
         }, {
@@ -909,9 +909,9 @@ export default function CustomersView({
           // 框 160（F-049 审查）：钉到外面时「全部客户来源」、选中后的「客户介绍（触点）」都留足；窄屏照 globals.css 收缩规则
           键: "channelId", 名: "客户来源", 宽: 160, 默认外露: false, 有值: !!f.channelId,
           渲染: (style: CSSProperties) => (
-            <FilterSelect style={style} placeholder="全部客户来源" allowClear aria-label="客户来源" showSearch
+            <FilterSelect style={style} placeholder="全部客户来源" allowClear aria-label="客户来源"
               popupMatchSelectWidth={false} classNames={{ popup: { root: "src-filter-pop" } }}
-              value={f.channelId || undefined} onChange={(v) => apply({ channelId: v ?? "" })}
+              {...多选属性(f.channelId, (v) => apply({ channelId: v }), 选项个数(渠道筛选项))}
               options={渠道筛选项} />
           ),
         }, {
@@ -921,8 +921,8 @@ export default function CustomersView({
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部国家" allowClear aria-label="国家"
               popupMatchSelectWidth={false}
-              value={f.country || undefined} onChange={(v) => apply({ country: v ?? "" })}
-              options={[...new Set([...国家们.filter((x) => 有值(x)), ...(f.country ? [f.country] : [])])].map((x) => ({ value: x, label: x }))} />
+              {...多选属性(f.country, (v) => apply({ country: v }), 国家们.length)}
+              options={[...new Set([...国家们.filter((x) => 有值(x)), ...读多选(f.country)])].map((x) => ({ value: x, label: x }))} />
           ),
         }, {
           /*
@@ -967,8 +967,8 @@ export default function CustomersView({
           键: "source", 名: "来源", 宽: 130, 默认外露: false, 有值: !!f.source,
           渲染: (style: CSSProperties) => (
             <FilterSelect style={style} placeholder="全部来源" allowClear
-              value={f.source || undefined} onChange={(v) => apply({ source: v ?? "" })}
-              options={[...new Set([...b.sources, ...(f.source ? [f.source] : [])])].map((x) => ({ value: x, label: x }))} />
+              {...(企业 ? 多选属性(f.source, (v) => apply({ source: v }), b.sources.length) : { value: f.source || undefined, onChange: (v?: string) => apply({ source: v ?? "" }) })}
+              options={[...new Set([...b.sources, ...读多选(f.source)])].map((x) => ({ value: x, label: x }))} />
           ),
         }]
       : []),
@@ -1386,7 +1386,7 @@ export default function CustomersView({
   */
   const 看法切换 = 项目看板
     ? (!空库 || 市场视图) && !子集 && (市场视图
-      ? <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换市场视图("out", router, 切我分出去的去掉(f.channelId))} />
+      ? <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[0]} onChange={(v) => v === 市场视图名[1] && 换市场视图("out", router, 切我分出去的去掉(f.channelId, f))} />
       : <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={换项目看法到 ?? 项目看法} onChange={换项目看法} />)
     : 能看板 && !空库 && <Segmented<"列表" | "看板"> aria-label="列表 / 看板" options={["列表", "看板"]} value={看法} onChange={set看法} />;
   /** 「新建 ▾ → 新建项目」点一次挂一份（换 key 重挂 = 重新打开选新老客户的框）；0 = 还没点过、不加载 */

@@ -230,6 +230,7 @@ function 查币(文: string): 查币结果 {
 }
 
 const 归一 = (s: string) => s.normalize("NFKC").replace(/[ 　\t]+/g, " ").replace(/\r/g, "");
+const 成文 = (行们: string[]) => 行们.map(归一).join("\n").slice(0, 20_000);
 const 取数 = (s: string): number | null => {
   const n = Number(s.replace(/,/g, ""));
   return Number.isFinite(n) && n > 0 && n < 1e12 ? Math.round(n * 100) / 100 : null;
@@ -297,6 +298,89 @@ function 金额(文: string): { 值: number | null; 行: string; 中文: boolean
     }
   }
   return { 值, 行, 中文: false };
+}
+
+// ---- 大写金额核对（T-0789）-------------------------------------------------------------------
+const 大写数字: Record<string, number> = {};
+["零〇", "壹壱一", "贰貳弍二", "叁參叄参三", "肆四", "伍五", "陆陸六", "柒七", "捌八", "玖九"].forEach((们, n) => { for (const c of 们) 大写数字[c] = n; });
+const 位 = `[${Object.keys(大写数字).filter((c) => 大写数字[c]).join("")}]`;
+const 零 = "[零〇]?";
+const 段规则 = new RegExp(`^(?:(${位})[仟千])?${零}(?:(${位})[佰百])?${零}(?:(${位})?[拾十])?${零}(${位})?$`);
+const 角分规则 = new RegExp(`^[零〇]?(?:(${位}|[零〇])角)?[零〇]?(?:(${位}|[零〇])分)?[整正]?$`);
+const 大写字 = `[${Object.keys(大写数字).join("")}仟千佰百拾十万萬亿億圆圓元园角分整正]`;
+
+/** 万以内的一段；「拾」前面没有数字只许在 开头（拾万圆）。读不准 null */
+function 段数(s: string, 开头: boolean): number | null {
+  const m = 段规则.exec(s);
+  if (!s || !m || (/[拾十]/.test(s) && !m[3] && !(开头 && /^[拾十]/.test(s)))) return null;
+  const n = (x: string | undefined) => (x ? 大写数字[x] : 0);
+  return n(m[1]) * 1000 + n(m[2]) * 100 + (/[拾十]/.test(s) ? (m[3] ? n(m[3]) : 1) * 10 : 0) + n(m[4]);
+}
+
+/** 「贰万叁仟圆柒角捌分」→ 23000.78。整串都读得准才给数；缺字、认坏一个字、0 都给 null（不拿半截数去比） */
+export function 大写成数(原: string): number | null {
+  const s = 原.normalize("NFKC").replace(/\s/g, "").replace(/^人民币/, "").replace(/萬/g, "万").replace(/億/g, "亿").replace(/[圓元园]/g, "圆");
+  const 圆 = s.indexOf("圆");
+  const 整数 = 圆 < 0 ? "" : s.slice(0, 圆);
+  const 零头 = s.slice(圆 + 1);
+  if (圆 === 0 || (圆 < 0 && !/[角分]/.test(s))) return null;
+  let 共 = 0;
+  if (整数) {
+    const m = /^(?:([^亿万]+)亿)?(?:([^亿万]+)万)?([^亿万]*)$/.exec(整数);
+    if (!m) return null;
+    const 段们 = [m[1], m[2], m[3] || undefined];
+    const 头 = 段们.findIndex((x) => x !== undefined);
+    for (const [i, x] of 段们.entries()) {
+      const n = x === undefined ? 0 : 段数(x, i === 头);
+      if (n === null) return null;
+      共 += n * [1e8, 1e4, 1][i];
+    }
+  }
+  const 尾 = 角分规则.exec(零头);
+  if (!尾) return null;
+  const 分 = Math.round(共 * 100) + (尾[1] ? 大写数字[尾[1]] : 0) * 10 + (尾[2] ? 大写数字[尾[2]] : 0);
+  return 分 > 0 ? 分 / 100 : null;
+}
+
+const 大写串 = new RegExp(`^${大写字}(?:[ \\t]*${大写字})*`);
+/** 一段文字开头的大写金额：后面紧跟着别的汉字（「小写」除外）= 中间有字认坏了，不算 */
+function 开头大写(s: string): number | null {
+  const 净 = s.replace(/^[^一-鿿〇¥$€£()\d\n]*/, "").replace(/^人[ \t]*民[ \t]*币[ \t]*:?[ \t]*/, "");
+  const m = 大写串.exec(净);
+  return m && !/^[ \t]*(?!小[ \t]*写)[一-鿿]/.test(净.slice(m[0].length)) ? 大写成数(m[0]) : null;
+}
+
+/** 票上的大写合计：先看「价税合计（大写）」标签后面，再看它上、下一行（框倾斜会拆开；整行就是大写金额才算，备注里的不会混进来）。读不到 null */
+function 票上大写(文: string): number | null {
+  const 起 = /价\s*税\s*合\s*计/.exec(文) ?? /[(]\s*大\s*写\s*[)]/.exec(文);
+  if (!起) return null;
+  const 行们 = 文.split("\n");
+  const 第 = 文.slice(0, 起.index).split("\n").length - 1;
+  const 本 = 行们[第].slice(起.index - (文.lastIndexOf("\n", 起.index - 1) + 1));
+  const 后 = 本.replace(/^价\s*税\s*合\s*计/, "").replace(/^[ \t]*[(]?[ \t]*大[ \t]*写[ \t]*[)]?/, "");
+  for (const s of [后, 行们[第 + 1], 行们[第 - 1]]) {
+    const n = s === undefined ? null : 开头大写(s);
+    if (n !== null) return n;
+  }
+  return null;
+}
+
+export const 没读到大写话 = "没读到大写金额，请核一眼";
+/** 大写和小写对不对得上：小写没读出、英文总计（境外票）不核 = null */
+function 核大写(文: string, 金: ReturnType<typeof 金额>): { 大写: number | null; 小写: number; 一致: boolean } | null {
+  if (!金 || 金.值 === null || !金.中文) return null;
+  const 大写 = 票上大写(文);
+  return { 大写, 小写: 金.值, 一致: 大写 !== null && Math.round(大写 * 100) === Math.round(金.值 * 100) };
+}
+
+/** 给财务看的那一句：对不上（这时 认字段 的金额是空的）/ 没读到大写（照常预填）；对得上、境外票 = null。只写换算出的数，不回显票面文字 */
+export function 金额核对提示(行们: string[]): string | null {
+  const 文 = 成文(行们);
+  const 核 = 核大写(文, 金额(文));
+  if (!核 || 核.一致) return null;
+  if (核.大写 !== null) return `大写是 ${核.大写.toFixed(2)}、小写是 ${核.小写.toFixed(2)}，请核对后手填`;
+  const 币 = 认字段(行们).币种;
+  return 币 !== null && 币 !== "CNY" ? null : 没读到大写话;
 }
 
 const 月名 = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -439,7 +523,7 @@ function 认购方(行们: { 段们: 段[] }[], 有位置: boolean): string | nu
  */
 export function 认字段(行们: string[], 块们?: 文字块[]): 发票字段 {
   const 行 = 行们.map(归一);
-  const 文 = 行.join("\n").slice(0, 20_000);
+  const 文 = 成文(行们);
   const 出 = 空字段();
   if (!文.trim()) return 出;
   出.发票代码 = 首中(文, 字段规则.发票代码);
@@ -462,6 +546,9 @@ export function 认字段(行们: string[], 块们?: 文字块[]): 发票字段 
     const 全 = 查币(行.filter((l) => !不看币种的行.test(l)).join("\n"));
     出.币种 = 全 === "不清" ? null : 全 !== "无" ? 全.码 : 出.金额 !== null && 税票字样.test(文) ? "CNY" : null;
   }
+  // 大写和小写对不上：不预填金额，由财务看票手填（提示见 金额核对提示）；放在认币种之后，币种照认
+  const 核 = 核大写(文, 金);
+  if (核 && 核.大写 !== null && !核.一致) 出.金额 = null;
   return 出;
 }
 

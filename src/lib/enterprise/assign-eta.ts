@@ -33,6 +33,7 @@ import { 查完再写 } from "@/lib/check-then-write";
 import { 回收暂停们, 回收暂停问题 } from "./recycle-cap";
 import { 本人不接收名单 } from "./receive-self";
 import { 当前时段, 是非日常, type 分配时段 } from "./assign-slot";
+import { 自动分配能用 } from "./auto-assign-on";
 export { 当前时段 }; // assign-actions 取此刻时段用（少一行 import，守文件行数基线）
 export type { 分配时段 };
 
@@ -206,6 +207,17 @@ export async function 指定问题(org: 组织, userId: string): Promise<string 
 }
 
 /**
+ * 上级 / 系统管理员手动指定（重复咨询待补建）能不能给这个人：指定问题 之外，手拨的「暂停 / 禁止」不管规则「线索分配」开没开都算
+ *（客户 E-1416 第 04 条：不接受线索、点了暂停的人，不管自己点的还是系统点的，都不能被指定）。本人关接收、接收日历、回收满在 指定问题 里本来就不看规则
+ */
+export async function 手动指定问题(org: 组织, userId: string): Promise<string | null> {
+  const 问 = await 指定问题(org, userId);
+  if (问) return 问;
+  const 态 = 参与状态of(await 手拨参与状态表(), userId);
+  return 态 === "允许" ? null : 不正常不能指定话(态 === "暂停" ? "暂停" : "禁止");
+}
+
+/**
  * 指定分配的选人下拉只列这些人（审核 11-18 追加：不等服务端拒）：组织里能被 指定问题 放行的——在职的销售 / 销售管理，
  * 规则「线索分配」开着时还要参与状态正常。和 指定问题 同一口径，一次读参与状态表
  */
@@ -221,7 +233,7 @@ export async function 可指定的人(org: 组织): Promise<string[]> {
  */
 export async function 估算轮到(org: 组织): Promise<Map<string, 轮到>> {
   const 出 = new Map<string, 轮到>();
-  if (!(await 规则开着("线索分配"))) return 出;
+  if (!自动分配能用() || !(await 规则开着("线索分配"))) return 出; // 没开通自动分配（付费，T-0577）：没有「轮到」这回事
   const 设 = await 读线部门();
   const 池们 = 两条线.map((l) => 自动分配池(org, null, l, 设));
   const 全部 = [...new Set(池们.flat())];

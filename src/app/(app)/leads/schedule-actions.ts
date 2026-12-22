@@ -17,6 +17,7 @@ import { 挑不到原因 } from "@/lib/enterprise/await-assign-core";
 import { 发待分配提醒 } from "@/lib/enterprise/lead-full-notice";
 import { 执行一条定时, 清定时, 能动定时 as 能动 } from "@/lib/enterprise/scheduled-assign";
 import { 认定时分配, 短时刻 } from "@/lib/project/time-fields";
+import { 自动分配没开通话, 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 
 type 结果 = { ok: true; 提示?: string } | { ok: false; error: string };
 const 不在 = "这条定时分配已经执行、取消了，或者你看不到它，刷新看看";
@@ -29,6 +30,8 @@ async function 读定时(projectId: unknown) {
   });
 }
 
+/** 排的是自动分配、后来没开通了（付费，T-0577）：改时间、现在分都不行，取消定时照常 */
+const 定时没开通话 = `${自动分配没开通话}：先取消定时，再指定给人`;
 const 不能动话 = "只有录入人和市场管理、销售管理、总管理员能改这条定时分配";
 
 function 刷新(id: string) {
@@ -46,6 +49,7 @@ export async function 改定时分配(projectId: string, 输入: { 时间?: stri
     if (!p) return { ok: false, error: 不在 };
     const org = await 读组织();
     if (!能动(me, p, org)) return { ok: false, error: 不能动话 };
+    if (!p.scheduledAssignTo && !自动分配能用()) return { ok: false, error: 定时没开通话 };
     const 时 = 输入?.时间 === undefined ? { ok: true as const, at: p.scheduledAssignAt! } : 认定时分配(输入.时间);
     if (!时.ok) return { ok: false, error: 时.error };
     let 接手人 = p.scheduledAssignTo;
@@ -98,6 +102,7 @@ export async function 定时分配现在分(projectId: string): Promise<结果> 
     if (!p) return { ok: false, error: 不在 };
     const org = await 读组织();
     if (!能动(me, p, org)) return { ok: false, error: 不能动话 };
+    if (!p.scheduledAssignTo && !自动分配能用()) return { ok: false, error: 定时没开通话 };
     const r = await 看全部(() => 执行一条定时({ ...p, scheduledAssignAt: p.scheduledAssignAt! }, me, new Date()));
     刷新(p.id);
     return r.ok ? { ok: true, 提示: `已分给 ${r.接手人}` } : { ok: false, error: `没分出去：${挑不到原因(r.error)}。已留在新线索待分配` };

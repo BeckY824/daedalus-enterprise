@@ -27,7 +27,7 @@ import { 通知里的客户名, 撞的写法 } from "./notice-mask";
 import { 全称或显名 } from "./customer-title";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
-import { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
+import { 并进未建, 读未建线索, type 未建线索记录 } from "./unbuilt-record";
 import { 点过不是的客户 } from "./repeat-inquiry-v1";
 import { 公海按线开着 } from "./pool-by-line-switch";
 import { 公海别线的 } from "./pool-line-guard";
@@ -130,6 +130,9 @@ export { 读未建线索, type 未建线索记录 } from "./unbuilt-record";
 
 /** 往一行上记待补建：原来没有 = 存成一个对象；已有 = 追加成数组（不盖掉前一次，同一人 10 分钟内再交两次都留得下） */
 function 追加未建(原: string | null | undefined, 记录: 未建线索记录): string {
+  // 同一条咨询已经留着（连点、两个标签页）：认那一条，不多留
+  const 并 = 并进未建(原, 记录);
+  if (并) return 并;
   const 已有 = 读未建线索(原);
   // 原来有字却读不出（不该有）：原样包进数组留着，不丢
   if (原 && !已有.length) return JSON.stringify([原, 记录]);

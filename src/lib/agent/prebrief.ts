@@ -23,6 +23,7 @@ import { 分片, 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
 import { chatJSON, llmEnabled } from "@/lib/llm";
+import { recordAiUse } from "@/lib/ai-usage";
 import { dayjs, 现在带周几 } from "@/lib/utils";
 import { formatTimeline } from "@/lib/ai-context";
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
@@ -453,5 +454,7 @@ ${timeline}
   }
   const 速览 = 校验速览(raw, 编号表);
   if (!速览) return { ok: false, error: "战前速览生成失败（AI 返回的格式不对），请稍后重试" };
+  // 记一次 AI 用量（T-0765）：摘要不带客户名和正文；写日志失败 recordAudit 自己吞掉，不影响结果
+  await recordAiUse(我, "prebrief", "AI 会前简报", 项目id || 客户id);
   return { ok: true, 速览 };
 }
