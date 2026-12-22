@@ -151,6 +151,8 @@ export type 窗里环境 = {
   只能看字段?: readonly string[];
   /** 还差底价时：这个人能不能填、不能的话找谁（load.ts 底价谁填）；没给 = 填不了 */
   底价?: { 能填: boolean; 话: string };
+  /** 底价现在会按哪种币记；草稿里填的时候不是这个币 = 要人核对过才算填好。没给 = 不比 */
+  底价币?: string;
   /** 渠道们有几个；undefined = 这个人拿不到 */
   渠道数?: number;
   有所在地: boolean;
@@ -275,8 +277,14 @@ export function 草稿是空的(项: 必填项, 值: 草稿值 | undefined): boo
   }
 }
 
+/** 底价是按别的币种填的、还没核对：填的时候的币；没有这回事 = null */
+export function 底价填时的币(值: 草稿值 | undefined, 底价币: string | undefined): string | null {
+  const v = 值 as 钱格值 | null | undefined;
+  return 底价币 && typeof v?.数 === "number" && !Number.isNaN(v.数) && v.币 && v.币 !== 底价币 ? v.币 : null;
+}
+
 /** 这样填算不算填了（null = 算）。判定和 required.ts 齐了 同一个口径。环 只用来认「已签收」改过名的（不给 = 只认默认名） */
-export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收" | "生效名" | "已备货名">): string | null {
+export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: Pick<窗里环境, "已签收" | "生效名" | "已备货名" | "底价币">): string | null {
   const 法 = 填法表[项];
   const 占位话 = (v: string) => `「${v.trim()}」是占位值，不算填了`;
   switch (法.控件) {
@@ -292,7 +300,10 @@ export function 草稿问题(项: 必填项, 值: 草稿值 | undefined, 环?: P
     case "底价": {
       const 数 = (值 as 钱格值 | null | undefined)?.数;
       if (typeof 数 === "number" && Number.isNaN(数)) return "金额认不出，请重填";
-      return 数 == null ? "还没填" : 数 < 0 ? "不能是负数" : null;
+      if (数 == null) return "还没填";
+      if (数 < 0) return "不能是负数";
+      const 填时 = 底价填时的币(值, 环?.底价币);
+      return 填时 ? `这个数是按 ${填时} 填的，现在按 ${环!.底价币} 记，请核对` : null;
     }
     case "物流": {
       if (!有字(值)) return "还没填";

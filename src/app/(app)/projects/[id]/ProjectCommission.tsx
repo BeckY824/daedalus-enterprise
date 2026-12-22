@@ -35,7 +35,15 @@ const 淡: React.CSSProperties = { color: "var(--text-muted)" };
 /** 底价叫：默认 = 原来的「项目底价」；「财务管理」开着由详情页传 底价名(true)（lib/project/settle-names.ts 一处定，Even E-1255 已定叫结算底价，改叫法只改那里） */
 export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = false, 底价叫 = 原底价名, 结算开 = false, 订单阶段 = false }: { projectId: string; t: 提成卡; 忙: boolean; 跑: 跑法; 不摆改?: boolean; 底价叫?: string; /** 「财务管理」开关值（不拿叫法判） */ 结算开?: boolean; 订单阶段?: boolean }) {
   const 卡名 = useCardName();
+  const router = useRouter();
   const [底价, set底价] = useState<number | null>(t.项目底价);
+  // 开着页面时成交币种被改了（刷新后才知道）：没存的数是按旧币种填的，清掉并说一句，不留着被当成新币种存进去
+  const [上次币, set上次币] = useState(t.币种);
+  const [没存成, set没存成] = useState(false);
+  if (上次币 !== t.币种) {
+    set上次币(t.币种);
+    if (底价 !== t.项目底价) { set底价(t.项目底价); set没存成(true); }
+  }
   const [分开着, set分开着] = useState(false);
   const [更正开着, set更正开着] = useState(false);
   const 钱 = (n: number | null | undefined) => (n == null ? "—" : 金额(n, t.币种));
@@ -52,6 +60,13 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
   // 开着且订单阶段：底价只在结算卡写（带「看到的」核对），提成卡不摆可编辑框，系统管理员也一样
   const 底价归结算 = 结算开 && 订单阶段;
   const 底价能改 = t.能填底价 && !固定了 && !底价归结算;
+  // 带上卡上显示的币种：和库里现在要记的不一样（别人刚改了币种）服务端拒；被拒就刷新，让人看到现在的币种
+  const 存底价 = async () => {
+    const r = await 存项目底价(projectId, 底价, null, null, t.币种);
+    if (r.ok) set没存成(false);
+    else router.refresh();
+    return r;
+  };
   // 设计语言 D5 · M11-a：折叠的卡都写条数。口径和「项目组（N）」一样 = 人数、含组长（每人 里组长也有一行）
 
   return (
@@ -62,13 +77,14 @@ export function ProjectCommissionCard({ projectId, t, 忙, 跑, 不摆改 = fals
         <span className="pd-cm-k">{底价叫}</span>
         {底价能改 ? (
           <Space.Compact>
-            <AmountInput aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => set底价(v ?? null)} />
+            <AmountInput aria-label={底价叫} min={0} precision={2} style={{ width: 160 }} placeholder="还没填" currency={t.币种} value={底价} onChange={(v) => { set底价(v ?? null); set没存成(false); }} />
             {/* 按钮内反馈（g.save）：转圈 → 已保存 ✓；没存上原因浮在按钮上方 */}
-            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, () => 存项目底价(projectId, 底价))}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
+            <SaveButton type="default" 未存={底价 !== t.项目底价} disabled={忙 || (底价 === t.项目底价 && !t.提示) || 金额认不出(底价)} 做={() => 跑给按钮(跑, 存底价)}>{t.提示 ? `按 ${t.币种} 确认` : "保存"}</SaveButton>
           </Space.Compact>
         ) : (
           <span title={t.能填底价 && 固定了 ? "已经赢单，实际提成已固定，不能再改" : 底价叫 === 原底价名 ? `${底价叫}由项目负责人填` : `${底价叫}赢单前由项目负责人填，订单阶段由财务在结算里填`}>{钱(t.实际?.项目底价 ?? t.项目底价)}</span>
         )}
+        {底价能改 && 没存成 && <span role="status" style={淡}>{`成交币种改成 ${t.币种} 了，刚填的底价没存，请按 ${t.币种} 重填`}</span>}
       </div>}
       {t.异常不计 && (
         <div className="pd-cm-row" data-testid="commission-exception">

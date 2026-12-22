@@ -257,6 +257,20 @@ describe("补填框存底价：币种对不上就拒", () => {
     expect(await 底价行(p.id)).toBeNull();
     expect(await 存项目底价(p.id, 5000)).toMatchObject({ ok: true, 变了: true });
   });
+  it("提成卡按 CNY 填、项目已改 USD：拒，库里不动", async () => {
+    const p = await 项目({ currency: "USD" });
+    expect(await 存项目底价(p.id, 5000, null, null, "CNY")).toMatchObject({ ok: false, error: expect.stringContaining("按 CNY 填的，项目现在按 USD 记") });
+    expect(await 底价行(p.id)).toBeNull();
+    expect(await 存项目底价(p.id, 5000, null, null, "USD")).toMatchObject({ ok: true, 变了: true });
+    expect(await 底价行(p.id)).toEqual({ basePrice: 5000, basePriceCurrency: "USD" });
+  });
+  it("传来的不是合法币种：拒，那串字不拼进话里", async () => {
+    const p = await 项目();
+    const r = await 补填项目底价(p.id, 5000, "<b>乱写</b>");
+    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("刷新") });
+    expect(JSON.stringify(r)).not.toContain("乱写");
+    expect(await 底价行(p.id)).toBeNull();
+  });
   it("订单阶段按合同币种核：填的是项目币种就拒，是合同币种才存", async () => {
     const p = await 项目({ phase: "订单", node: "合同审批", contractAmount: 9000, contractCurrency: "USD" });
     expect(await 补填项目底价(p.id, 5000, "CNY")).toMatchObject({ ok: false, error: expect.stringContaining("按 USD 记") });
