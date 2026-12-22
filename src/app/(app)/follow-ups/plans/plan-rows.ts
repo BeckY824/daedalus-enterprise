@@ -2,6 +2,8 @@
 
 import { prisma } from "@/lib/prisma";
 import { 计划页收窄 } from "./plan-scope";
+import { 别线计划们 } from "@/lib/enterprise/pool-line-ai";
+import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { requireUser } from "@/lib/auth";
 import { 取详情 } from "@/lib/plans-page";
 import { 带回访去处 } from "@/lib/project/after-sale-plan-link";
@@ -19,5 +21,6 @@ export async function 补计划详情(keys: string[]) {
   }
   const r = await 取详情(prisma, keys, undefined, await 计划页收窄(me));
   // 回访计划的去处同整页（E-283 第 3 条）
-  return { ...r, plans: await 带回访去处(me, r.plans) };
+  const 别线计划 = await 别线计划们(me, r.plans); // 同整页（T-0803）
+  return { ...r, plans: (await 带回访去处(me, r.plans)).map((p) => (别线计划.has(p.id) ? { ...p, subject: 别线内容不显示 } : p)) };
 }

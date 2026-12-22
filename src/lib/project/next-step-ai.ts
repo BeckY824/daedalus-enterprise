@@ -16,6 +16,7 @@ import { 能看项目, 带已加入, 权限项目选 } from "@/lib/enterprise/pe
 import { 创建人只读看带豁免 } from "@/lib/project/pool-owner";
 import { 抹联系方式 } from "@/lib/agent/prebrief";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
 import { 进行中有下一步, 下一步墙钟 } from "./next-step-time";
 
 export const AI项目下一步每段上限 = 10;
@@ -31,15 +32,16 @@ export async function 取AI项目下一步(a: { 我: { id: string; role?: string
   const 上限 = a.上限 ?? AI项目下一步每段上限;
   // 个人视角（给了 ownerId：「我的」计划 / 盯盘我名下）：客户在公海的项目不算（P-看-03，与 F-085 customer.pool is null 同口径）；待确认的共享项目借软删存在（EntShareConfirm），带限定的 prisma 已挡，这里再明写 deletedAt: null，在看已删时也不漏进来
   const 底 = { ...进行中有下一步, deletedAt: null, ...(a.ownerId ? { ownerId: a.ownerId, customer: { pool: { is: null } } } : {}), ...(a.customerId ? { customerId: a.customerId } : {}) };
+  const 口 = await 开AI口(a.我); // 别线公海项目的下一步不取、不数（T-0803）
   const 取段 = (时间: object, 序: "asc" | "desc") => prisma.project.findMany({
-    where: { ...底, ...时间 }, orderBy: [{ nextStepAt: 序 }, { id: 序 }], take: 上限,
+    where: 口.项目({ ...底, ...时间 }), orderBy: [{ nextStepAt: 序 }, { id: 序 }], take: 上限,
     select: { id: true, name: true, customerId: true, nextStepAt: true, nextStepText: true, customer: { select: { pool: { select: { customerId: true } } } } },
   });
   const [今起行, 逾期行, 今起数, 逾期数] = await Promise.all([
     a.只逾期 ? [] : 取段({ nextStepAt: { gte: 零点 } }, "asc"),
     取段({ nextStepAt: { lt: 零点 } }, "desc"),
-    a.只逾期 ? 0 : prisma.project.count({ where: { ...底, nextStepAt: { gte: 零点 } } }),
-    prisma.project.count({ where: { ...底, nextStepAt: { lt: 零点 } } }),
+    a.只逾期 ? 0 : prisma.project.count({ where: 口.项目({ ...底, nextStepAt: { gte: 零点 } }) }),
+    prisma.project.count({ where: 口.项目({ ...底, nextStepAt: { lt: 零点 } }) }),
   ]);
   const 行们 = [...今起行, ...逾期行];
   const ids = 行们.map((r) => r.id);

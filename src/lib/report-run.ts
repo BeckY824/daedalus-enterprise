@@ -73,7 +73,7 @@ function keyOf(groupBy: GroupBy | null, when: Date, dims: Record<string, { id: s
   return { key: "__all__", label: "全部" };
 }
 
-export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 带键?: boolean, 项目挡?: Prisma.ProjectWhereInput): Promise<ResultRow[]> {
+export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere?: Prisma.CustomerWhereInput, 金额不算的项目?: ReadonlySet<string>, 组成?: 签约组成, 带键?: boolean, 项目挡?: Prisma.ProjectWhereInput, 沟通挡?: Prisma.FollowUpWhereInput): Promise<ResultRow[]> {
   const byMonth = spec.groupBy === "month";
   // 数据核算起始时间（228，E-1372）：设了以后问数 / 报表一样按它截（项目、客户都按建档日）；没设 = 不加任何条件、逐字不变。
   // 客户、签约、沟通走「客户建档日」（客户表也有 createdAt，同一个条件对象），项目那条路在 企业版按项目 里按项目建档日截
@@ -154,7 +154,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
   const 沟通起算 = await 统计起算沟通条件();
   const followUps = await prisma.followUp.findMany({
     // 沟通条数默认只算有效沟通（P-沟通-16；无效的另有统计，不进报告里的条数）
-    where: { AND: [{ ...dateWhere("occurredAt", spec), ...只算有效, ...(原客户筛 ? { customer: { is: 原客户筛 } } : {}) }, ...(沟通起算 ? [沟通起算] : [])] },
+    where: { AND: [{ ...dateWhere("occurredAt", spec), ...只算有效, ...(原客户筛 ? { customer: { is: 原客户筛 } } : {}) }, ...(沟通起算 ? [沟通起算] : []), ...(沟通挡 ? [沟通挡] : [])] },
     select: { occurredAt: true, type: true, owner: { select: { id: true, name: true } } },
   });
   return sumRows(
