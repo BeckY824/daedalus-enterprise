@@ -62,7 +62,7 @@ import { 收回撤销转让的通知 } from "@/lib/enterprise/notice-recall";
 import { 记转让异议入口 } from "@/lib/enterprise/objection";
 import { 自动记已退回后补, 通知撤销作废异议 } from "@/lib/enterprise/objection-judge";
 import { 客户有未裁定异议, 改回异议人记已退回, 手工退回放行手拨, 随转不放行补话 } from "@/lib/enterprise/objection-guard";
-import { 异议已撤销, 异议可提, 异议待裁定 } from "@/lib/enterprise/objection-core";
+import { 作废转让异议 } from "@/lib/enterprise/objection-void";
 import { 还待分配状态 } from "@/lib/enterprise/market-transfer";
 import { 记换负责人, 是我刚换的, 删被撤的换负责人记录, 公海前负责人, 取转让留痕 } from "@/lib/owner-log-db";
 import { 撤回项目公海 } from "@/lib/enterprise/pool-undo";
@@ -1901,13 +1901,9 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
         // 12-22 审查 M2（口径 A8）：这次转让撤了，它记下的异议入口一起作废（可提 / 待裁定都标「已撤销」）；
         // 状态已是「待裁定」时撤销照常放行，先读出这几行，提交后通知异议人和裁定人
         if (严) {
-          const 撤的记录: string[] = []; // 只作废这次转让的异议，别次的不动（T-0767）
+          const 撤的记录: string[] = []; // 只作废这次转让的异议，别次的、项目已换去别家的不动（T-0767 / T-0775）
           for (const [k, v] of await 删被撤的换负责人记录(tx, cs, 原, 新负责人, me.id, 撤的记录)) 转让时刻.set(k, v);
-          for (const 段 of 分片(撤的记录)) {
-            const 条件 = { ownerLogId: { in: 段 }, operatorUserId: me.id, toOwnerId: 新负责人 };
-            作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
-            await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被撤销，异议作废" } });
-          }
+          作废的待裁定.push(...(await 作废转让异议(tx, { 记录们: 撤的记录, 客户们: cs, 发起人: me.id, 接手方: 新负责人 }, "转让已被撤销，异议作废")));
         } else {
           await 记换负责人(tx, cs.map((customerId) => ({ customerId, from: 新负责人, to: 原 })), me.id, "undo");
         }
@@ -1993,9 +1989,7 @@ export async function 条线撤回转让(customerId: string, 理由: string): Pr
     const 带 = await 重建带走的(tx, customerId, 判.原负责人, 判.接手方, 判.转让时刻, 判.发起人);
     await 还带过来的活(tx, 带, customerId, 判.接手方, 判.原负责人);
     await 还项目(tx, 带.项目, customerId, 判.接手方, 判.原负责人, me.id);
-    const 条件 = { ownerLogId: 判.记录id, operatorUserId: 判.发起人, toOwnerId: 判.接手方 };
-    作废的待裁定.push(...(await tx.entTransferObjection.findMany({ where: { ...条件, status: 异议待裁定 } })));
-    await tx.entTransferObjection.updateMany({ where: { ...条件, status: { in: [异议可提, 异议待裁定] } }, data: { status: 异议已撤销, judgeNote: "转让已被条线总管理撤回，异议作废" } });
+    作废的待裁定.push(...(await 作废转让异议(tx, { 记录们: [判.记录id], 客户们: [customerId], 发起人: 判.发起人, 接手方: 判.接手方 }, "转让已被条线总管理撤回，异议作废")));
     return true;
   }));
   if (!成了 && 在跟进) return { ok: false, error: 接手方在跟进话 };
