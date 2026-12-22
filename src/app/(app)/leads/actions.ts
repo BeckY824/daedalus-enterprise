@@ -1,5 +1,6 @@
 "use server";
 
+import { 带出下一步 } from "@/lib/enterprise/follow-next-step";
 import { 只用项目挡老入口 } from "@/lib/enterprise/project-only";
 import { hasVisibleText } from "@/lib/form-validation";
 import { 新建客户名必填话 } from "@/lib/enterprise/fullname-hint";
@@ -207,14 +208,14 @@ async function 转项目前查(b: { projectMode?: boolean }, me: { id: string },
   return { 建: true, 跟进: 好 };
 }
 
-async function 转项目之后(user: Actor, lead: { name: string }, customerId: string, projectId: string | undefined) {
+async function 转项目之后(user: Actor, lead: { name: string }, customerId: string, projectId: string | undefined, 跟进?: Parameters<typeof 带出下一步>[1]) {
   if (!projectId) return;
   // 客户三态：转项目带了首条跟进，马上重算这位的钟（关着不查库，出错不影响转化）
   await 存沟通后重算三态(customerId);
   await recordAudit({
     user, action: "create", entity: "Project", entityId: projectId,
     summary: `线索「${lead.name}」转化时新建项目，连同首条跟进`,
-    detail: { 项目: lead.name, customerId },
+    detail: { 项目: lead.name, customerId, ...带出下一步(projectId, 跟进) },
   });
   // 企业版客户状态跟着项目算：多了一个线索阶段的项目
   await 项目变了重算([customerId]);
@@ -397,7 +398,7 @@ export async function convertLead(id: string, 跟进?: 向导跟进, 确认?: �
     summary: `线索「${lead.name}」转为${b.customer}${确认了 ? 已确认单位名话([lead.name.trim()]) : ""}`,
     detail: { leadId: id, customerId: outcome.customerId, phone },
   });
-  await 转项目之后(user, lead, outcome.customerId, outcome.projectId);
+  await 转项目之后(user, lead, outcome.customerId, outcome.projectId, 项目?.跟进);
 
   revalidatePath("/leads");
   revalidatePath("/customers");
@@ -469,7 +470,7 @@ export async function mergeLeadInto(leadId: string, customerId: string, 跟进?:
     summary: `线索「${lead.name}」并入${b.customer}「${customer.name}」`,
     detail: { leadId, customerId, 并入: true },
   });
-  await 转项目之后(user, lead, customerId, 结果.projectId);
+  await 转项目之后(user, lead, customerId, 结果.projectId, 项目?.跟进);
   revalidatePath("/leads");
   revalidatePath("/customers");
   revalidatePath(`/customers/${customerId}`);

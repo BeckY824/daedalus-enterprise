@@ -30,6 +30,7 @@ import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
 import { 能改这条沟通, 能删沟通, 不能删沟通话, 本人限时改挡, 本人限时适用, 改沟通的顺带, 本人改不能变待办话, 本人改只改内容话, 卡片刚记的能撤, 在卡片撤销里, 卡片撤销过时话, 客户事项挡, 本人勾完成挡, 同事名下事项挡按id } from "@/lib/enterprise/follow-perm";
 import { 记沟通编号 } from "@/lib/project/followup-meta";
+import { 删沟通带走下一步 } from "@/lib/enterprise/follow-next-step";
 import { 卡点脱离沟通 } from "@/lib/project/blocker";
 import { 在推项目条件 } from "@/lib/project/active";
 import { 能记售后回访, 售后不能记话, 售后回访主题, 定沟通挂哪个项目, 可记沟通项目们, 要挂项目的类型, 免挂项目中, 能往项目记沟通, 沟通客户在公海话, 售后客户在公海话, 沟通项目不在话, 待办改沟通话, 沟通不是组员话, 沟通都不能记话, type 可记项目 } from "@/lib/project/follow-needs-project";
@@ -592,8 +593,12 @@ export async function deleteFollowUp(id: string, customerId: string) {
     // 企业版：系统管理员或身为负责人的管理能删沟通（软删进回收站，M-权限-09 原口径 11-09，销售负责人本人也删不了）。本人刚记的不再例外（P-沟通-01），只有 AI 卡片撤销那一条放行
     if (!(在卡片撤销里(id) && 卡片刚记的能撤(me, 待删)) && !(await 能删沟通(me, { customerId: 待删.customerId, id }))) return { ok: false as const, error: 不能删沟通话 };
     // 企业版（P9）：只记 deletedAt，进回收站；顺带的待办照旧删（回收站恢复时按跟进补回来）
-    if (软删开着()) await prisma.followUp.update({ where: { id }, data: { deletedAt: new Date() } });
-    else await prisma.followUp.delete({ where: { id } });
+    // 项目的下一步确实是这条带出来的、之后没人改过：同一个事务里一并清空（T-0788）
+    const 清了项目 = 软删开着() ? await 查完再写(async (tx) => {
+      const 带走 = await 删沟通带走下一步(tx, me, 待删); // 先判再删：删了以后挂项目那一行就读不到了
+      await tx.followUp.update({ where: { id }, data: { deletedAt: new Date() } });
+      return 带走;
+    }) : (await prisma.followUp.delete({ where: { id } }), null);
     await 跟着改待办(customerId, 待删.ownerId, 待删, null);
     await recordAudit({
       user: me, action: "delete", entity: "FollowUp", entityId: id,
@@ -617,6 +622,7 @@ export async function deleteFollowUp(id: string, customerId: string) {
     await 存沟通后重算三态(customerId);
   
     revalidatePath(`/customers/${customerId}`);
+    if (清了项目) for (const 页 of ["/projects", `/projects/${清了项目}`, "/follow-ups/plans", "/dashboard"]) revalidatePath(页);
     return { ok: true as const };
   } catch (e) {
     return 不在了(e);

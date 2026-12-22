@@ -10,6 +10,7 @@
  * 周末、节假日照常计时（2B）；夜里也不停表，只有提醒的发送走免打扰（夜里不发，08:30 后第一遍补发；已满 24 小时的直接作废、不再补提醒）。
  * 开关（组织规则「共享确认」）只管新建：关着也让已有的待确认项走完。时间一律从参数进来，不读真实今天。
  */
+import { 带出下一步 } from "./follow-next-step";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部, 系统写 } from "@/lib/team-scope";
@@ -117,7 +118,7 @@ export async function 记待确认(tx: Tx, o: { projectId: string; followUpId: s
 }
 
 /** 事务提交后：操作日志「申请」+ 通知确认人。从不抛；返回给建项目的人看的那句提示 */
-export async function 申请收尾(me: 谁, o: { projectId: string; 项目名: string; customerId: string; 客户负责人: string; 申请于: Date }): Promise<string> {
+export async function 申请收尾(me: 谁, o: { projectId: string; 项目名: string; customerId: string; 客户负责人: string; 申请于: Date; 下一步?: Parameters<typeof 带出下一步>[1] }): Promise<string> {
   const org = await 读组织于(prisma);
   const 确认们 = 确认人们(org, o.客户负责人, me.id);
   const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: o.customerId }, select: 显名列 }));
@@ -127,7 +128,7 @@ export async function 申请收尾(me: 谁, o: { projectId: string; 项目名: s
   await recordAudit({
     user: me, action: "share-confirm-ask", entity: "Project", entityId: o.projectId,
     summary: `在别人负责的客户「${客名}」下新建项目「${o.项目名}」，待${谁话}确认（确认前不算项目数、不进统计）`,
-    detail: { 项目: o.项目名, 客户: 客名, 客户负责人: 名.get(o.客户负责人) ?? null, 确认人: 确认们.map((x) => 名.get(x) ?? x) },
+    detail: { 项目: o.项目名, 客户: 客名, 客户负责人: 名.get(o.客户负责人) ?? null, 确认人: 确认们.map((x) => 名.get(x) ?? x), ...带出下一步(o.projectId, o.下一步) },
   });
   for (const 人 of 确认们) {
     await notify([人], {

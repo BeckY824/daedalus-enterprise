@@ -13,11 +13,11 @@ beforeAll(async () => {
     import MembersTab from '@/app/(app)/settings/MembersTab';
     const 行=(id,name,角色,在职=true)=>({id,name,email:id,title:'',role:'SALES',active:在职,customerCount:1,oppCount:0,业务角色:角色,系统管理员:{on:false,有线:true},不管设置:false,followCount:3});
     const 人=(id,name,deptId,bizRole,managerId=null)=>({id,name,deptId,bizRole,line:null,managerId,dottedManagerId:null});
-    window.__render=({宽})=>{
+    window.__render=({宽,停用设着})=>{
       const 们=[行('boss','老板',['director']),行('u1','销售甲',['sales']),行('u2','销售乙',['sales']),行('u3','销售丙',['sales']),行('u4','走了的丁',['sales'],false)];
       const 组织={部门:[{id:'d1',name:'内贸',parentId:null,sort:0},{id:'d2',name:'外贸',parentId:null,sort:1},{id:'d3',name:'外贸一组',parentId:'d2',sort:0}],
         成员:[人('boss','老板','d1','director'),人('u1','销售甲','d1','sales','boss'),人('u2','销售乙','d3','sales'),人('u3','销售丙',null,'sales')],
-        只看某人:{u1:'u4'},只看某人停用:[{id:'u4',name:'走了的丁'}],能改:true,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
+        只看某人:停用设着?{u1:'u4',u4:'u2'}:{u1:'u4'},只看某人停用:[{id:'u4',name:'走了的丁'}],能改:true,是老板:true,规则开着:{},字段权限:{},字段权限挡:null,改权限:{}};
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} button={{autoInsertSpace:false}}><App><div className="set-body" style={{width:宽,boxSizing:'border-box'}}>
         <MembersTab users={们} me={{id:'boss',name:'老板',email:'boss',role:'SALES',title:'',avatar:null}} isAdmin 用邮箱登录={false} 企业版 下属可停用={[]} 部门={组织.部门} 组织={组织}/>
       </div></App></ConfigProvider>);
@@ -82,6 +82,54 @@ describe("成员抽屉", () => {
       await page.locator('[data-set-id="member.drawer.save"]').click();
       await page.getByTestId("member-drawer").waitFor({ state: "detached" });
       expect((await 调用们(page)).filter(([n]) => n === "设只看某人")).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("T-0720 本人已停用：抽屉里只有「只看某人」一格能动，下拉只有原来那个人；清掉保存调 设只看某人(本人, null)", async () => {
+    const { page, errors } = await 开页(browser, bundle, { 宽: 732, 停用设着: true }, 1366);
+    try {
+      await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
+      const 抽屉 = page.getByTestId("member-drawer");
+      await 抽屉.waitFor();
+      expect(await 抽屉.locator('[data-set-id="org.member.dept"]').count()).toBe(0);
+      const 格 = 抽屉.locator('[data-set-id="org.member.only_see"]').first();
+      expect(await 格.count(), "停用的人也要有取消的入口").toBe(1);
+      expect(await 格.innerText()).toContain("销售乙");
+      await 格.click();
+      expect(await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option").allInnerTexts()).toEqual(["销售乙"]);
+      await 格.hover();
+      await 格.locator(".ant-select-clear").click();
+      await page.locator('[data-set-id="member.drawer.save"]').click();
+      await 抽屉.waitFor({ state: "detached" });
+      const 调 = await 调用们(page);
+      expect(调.filter(([n]) => n === "设只看某人")).toEqual([["设只看某人", ["u4", null]]]);
+      expect(调.filter(([n]) => n === "设成员")).toEqual([]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("T-0720 停用成员取消没成：只说这一项没取消成，不说「其余已保存」", async () => {
+    const { page } = await 开页(browser, bundle, { 宽: 732, 停用设着: true }, 1366);
+    try {
+      await page.evaluate(() => { (window as unknown as { __act: (n: string) => unknown }).__act = (n) => (n === "设只看某人" ? { ok: false, error: "稍后再试" } : { ok: true }); });
+      await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
+      const 格 = page.getByTestId("member-drawer").locator('[data-set-id="org.member.only_see"]').first();
+      await 格.hover();
+      await 格.locator(".ant-select-clear").click();
+      await page.locator('[data-set-id="member.drawer.save"]').click();
+      const 话 = await page.getByTestId("member-drawer-err").innerText();
+      expect(话).toContain("「只看某人」没取消成：稍后再试");
+      expect(话).not.toContain("其余已保存");
+    } finally { await page.close(); }
+  });
+
+  it("T-0720 本人已停用、没设过只看某人：抽屉里没有这一格", async () => {
+    const { page, errors } = await 开();
+    try {
+      await page.locator(".member-table tr.ant-table-row", { hasText: "走了的丁" }).locator("td").nth(2).click();
+      await page.getByTestId("member-drawer").waitFor();
+      expect(await page.locator('[data-set-id="org.member.only_see"]').count()).toBe(0);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   });
