@@ -42,7 +42,7 @@ import type { 附件 } from "@/lib/attachment-rules";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 负责人可推 } from "@/lib/project/org-rules";
 import { 读底价提示, 读项目提成 } from "@/lib/project/commission-db";
-import { 底价谁填 } from "@/lib/project/base-price-required";
+import { 底价谁填, 商机漏底价 } from "@/lib/project/base-price-required";
 import { 结算格of, 费用卡取 } from "@/lib/project/settle-card";
 import { 读算法包 } from "@/lib/project/fee-algo"; import { 结算开着 } from "@/lib/project/settle-switch"; import { 关着可开票格of } from "@/lib/project/invoice-closed";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
@@ -427,8 +427,8 @@ export async function 读项目详情(me: SessionUser, id: string, 选项?: { �
   const 有效沟通差 = 企业 && !创建只读 && p.phase === "线索" && !p.result ? 有效沟通还差(await 必填数据()).map(必填叫法) : [];
   // 企业版提成卡：只给组长、已进组的组员、管理员、主管和负责人的上级（lib/project/commission-db.ts 能看提成）；不是企业版不查
   const 提成 = 企业 && !钱遮 ? await 读项目提成(me, 套合同合计(p, 合同后), p.members.filter((m) => m.inviteStatus === "JOINED").map((m) => m.userId), org, (uid) => 叫(uid)!, prisma) : null;
-  // 头部「没填底价」标记（E-560）：能打开项目的人都给，不跟提成卡的可见范围走
-  const 底价提示 = 企业 && !钱遮 ? await 读底价提示(me, p, org, prisma) : null;
+  // 头部「没填底价」标记（E-560 订单阶段；E-1436 商机阶段过了配底价的节点）：能打开项目的人都给，不跟提成卡的可见范围走
+  const 底价提示 = 企业 && !钱遮 ? (await 读底价提示(me, p, org, prisma)) ?? (await 商机漏底价(规则, me, p, org, prisma)) : null;
   // 企业版教练主题（11-17，lib/enterprise/coach-topic-db.ts）：看得到的才给；没有、也发不了就不给这一块
   const 主题们 = 企业 ? await 读项目主题(me, p.id) : null;
   const 教练主题 = 主题们 && (主题们.能发 || 主题们.们.length) ? 主题们 : null;

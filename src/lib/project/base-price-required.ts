@@ -9,7 +9,8 @@ import type { 组织 } from "@/lib/enterprise/org";
 import { 能填底价, 事务里负责人的口径 } from "./commission-db";
 import { 结算开着 } from "./settle-switch";
 import { 订单底价由财务话 } from "./settle-words";
-import { 节点必填 } from "./required";
+import { 节点必填, 节点推进管 } from "./required";
+import { 字典of, 节点序号 } from "./nodes";
 import type { 组织规则 } from "./org-rules";
 import { 有效线索节点 } from "./stage-gates";
 
@@ -36,6 +37,8 @@ export async function 读底价格(tx: Prisma.TransactionClient, projectId: stri
 export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人名: string | null | undefined): { 能填: boolean; 话: string } {
   if (结算开着() && p.phase === "订单") return { 能填: false, 话: 订单底价由财务话 };
   if (能填底价({ id: me.id, role: me.role ?? "" }, p, org)) return { 能填: true, 话: "在「完成节点」的框里直接填，或在「提成」卡的项目底价里填" };
+  // 负责人自己也填不了（市场管理当负责人、只看某人等，能编辑项目 不放行）：现有规则里没有别人能填，不叫人去找他（他本人看就成了找自己）
+  if (org && !p.pooledAt && !能填底价({ id: p.ownerId, role: "" }, p, org)) return { 能填: false, 话: `项目负责人${负责人名 ? `「${负责人名}」` : ""}没有填底价的权限，请找系统管理员处理` };
   return { 能填: false, 话: `底价由项目负责人${负责人名 ? `「${负责人名}」` : ""}填，请先找 TA 填好` };
 }
 
@@ -43,4 +46,20 @@ export function 底价谁填(me: 谁, p: 项目, org: 组织 | null, 负责人�
 export async function 底价没填话(tx: Pick<Prisma.TransactionClient, "user">, me: 谁, p: 项目, org: 组织 | null): Promise<string> {
   const 负责人 = p.ownerId ? await tx.user.findUnique({ where: { id: p.ownerId }, select: { name: true } }) : null;
   return 底价谁填(me, p, org, 负责人?.name).话;
+}
+
+/**
+ * 项目页头部「没填底价」标记的商机那一半（Even E-1436「已过方案敲定、没底价的，项目页会提示补填」；订单那一半是 commission-db.ts 读底价提示）：
+ * 商机阶段、没结局、不在公海、已经过了配「底价」的节点，底价没填又要填。只回能不能填，不带数。
+ * 没配底价、节点推进不管这个项目：直接回，不查库
+ */
+export async function 商机漏底价(
+  规则: 组织规则, me: 谁, p: 项目 & { id: string; node: string; result?: string | null; createdAt: Date }, org: 组织 | null, db: Prisma.TransactionClient,
+): Promise<{ 能填: boolean } | null> {
+  if (p.phase !== "商机" || p.result || p.pooledAt || !节点推进管(规则, p)) return null;
+  const 字典 = 字典of(true), 在 = 节点序号(p, 字典);
+  const 过了 = (["线索", "商机"] as const).some((phase) => 字典.节点们[phase].some((node) => 节点必填(规则, node).includes("底价") && 节点序号({ phase, node }, 字典) < 在));
+  if (!过了) return null;
+  const 底 = await 读底价格(db, p.id);
+  return 底.填了 || 底.不要 ? null : { 能填: 能填底价({ id: me.id, role: me.role ?? "" }, p, org) };
 }

@@ -44,6 +44,14 @@ export function 定位到模块(id: string) {
   }, 60);
 }
 
+/** 去提成卡的底价格：展开、滚过去、聚焦（头部「没填底价」标记和缺项小块「底价」共用）。这页没有提成卡 → false */
+export function 去提成卡填底价(落点: string, 叫: string): boolean {
+  if (!document.getElementById(落点)) return false;
+  定位到模块(落点);
+  window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${落点} input[aria-label="${叫}"]`)?.focus({ preventScroll: true }), 400);
+  return true;
+}
+
 /** 附件类必填落在「项目附件」的哪一格（F-042）：值 = 格上的 data-att-cell（ProjectExtras.tsx 附件格们） */
 export const 附件必填格: Partial<Record<string, string>> = { 项目方案: "方案", 合同附件: "合同", 验收报告: "验收报告" };
 

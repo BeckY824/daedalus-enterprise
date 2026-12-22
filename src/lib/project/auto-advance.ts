@@ -38,10 +38,18 @@ export async function 记这个项目的自动推进(me: Actor, projectId: strin
  */
 export async function 填底价后推进(me: Actor & { role: string }, projectId: string): Promise<string[]> {
   try {
-    const p = await prisma.project.findUnique({ where: { id: projectId }, select: { node: true, ownerId: true, pooledAt: true, customerId: true } });
     const 规则 = await 生效组织规则();
-    if (!p || !节点必填(规则, p.node).includes("底价") || !能改节点(me, p, await 权限组织())) return [];
-    const 到 = await 查完再写((tx) => 按必填推进(tx, 规则, me, projectId));
+    // 哪个节点都没配底价：一句项目都不查
+    if (!Object.keys(规则.节点推进.必填).some((n) => 节点必填(规则, n).includes("底价"))) return [];
+    const 读 = (db: Pick<typeof prisma, "project">) => db.project.findUnique({ where: { id: projectId }, select: { node: true, ownerId: true, pooledAt: true, customerId: true } });
+    const p = await 读(prisma);
+    if (!p || !节点必填(规则, p.node).includes("底价")) return [];
+    const org = await 权限组织();
+    // 事务里重读再判：排队时别的保存已经推过一格（节点变了）、换了负责人、进了公海的，这次不推
+    const 到 = await 查完再写(async (tx) => {
+      const 现 = await 读(tx as typeof prisma);
+      return 现 && 现.node === p.node && 能改节点(me, 现, org) ? 按必填推进(tx, 规则, me, projectId) : [];
+    });
     if (!到.length) return [];
     await 项目变了重算([p.customerId]);
     await 记这个项目的自动推进(me, projectId, 到);

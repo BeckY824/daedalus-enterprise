@@ -59,7 +59,7 @@ import { useDetailNote, 框里原因, type 跑法, type 就地回执 } from "./d
 import { FoldSplit, ProjectFold, 模块钮色, useFoldMemo, 连体箭头, 计数题 } from "./ProjectFold";
 import { 卡名Provider, 客户详情卡点, 项目卡名 } from "./card-names";
 import type { AI卡入口 } from "@/lib/ai-card-entry";
-import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格 } from "./ProjectFillRequired";
+import { ProjectFillRequired, 定位到模块, 定位到附件格, 附件必填格, 去提成卡填底价 } from "./ProjectFillRequired";
 import { CustomerReadonlyCard } from "./CustomerReadonlyCard";
 import { 填法表, 客户格, type 窗外去处, type 草稿们, type 已签收格 } from "@/lib/project/required-fill";
 import ProjectStages from "./ProjectStages";
@@ -1069,7 +1069,7 @@ export default function ProjectDetail({
    * 1. 完成节点框开得了、又是这个节点缺的 → 开框、落到那一格（M-节点-09 同一套填法）
    * 2. 线索验证那两项 → 线索验证框
    * 3. 窗外的（lib/project/required-fill.ts 填法表）：沟通 → 新建沟通框；附件 / 回款 → 滚到那张卡；客户资料 → 客户页那一格（客户页项目区就地展开、滚过去）
-   * 4. 窗里的 → 右栏那一格进编辑；画像的 → 画像卡
+   * 4. 窗里的 → 右栏那一格进编辑（底价 → 提成卡那一格，填不了的说找谁）；画像的 → 画像卡
    * 都落不了（没权限、卡不在这页）→ 资料卡底部就地小条写「在哪里填」，不会点了没反应
    */
   const 去填 = (键: string) => {
@@ -1094,6 +1094,7 @@ export default function ProjectDetail({
       window.setTimeout(() => 落(10), 60);
       return;
     }
+    if (键 === "底价") return void ((p.必填?.底价?.能填 && 去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单))) || 说在哪(p.必填?.底价?.话 ?? "在「提成」卡的项目底价里填"));
     if ((键 === "有效沟通" || 键 === "线索验证结果") && p.线索验证?.我能) { set验证开着(true); return; }
     const 法 = (填法表 as Record<string, (typeof 填法表)[keyof typeof 填法表] | undefined>)[键];
     if (法?.控件 === "窗外") {
@@ -1501,18 +1502,17 @@ export default function ProjectDetail({
     </Card>
   );
   /**
-   * 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定就常驻，不发通知；能打开项目的人都看得到（不看提成卡的可见范围）。
+   * 头部「没填底价」标记（E-560）：订单阶段没填底价、实际提成没固定，或商机阶段过了配底价的节点还没填（E-1436）就常驻，不发通知；能打开项目的人都看得到（不看提成卡的可见范围）。
    * 摆在项目名旁边（嵌在客户页时在项目卡头的收藏星旁）：页头本来就有这块、一进页面就在视线里，状态条那行企业版多半是空的。
    * 负责人（能填）可点：展开提成卡、滚到底价格并聚焦；别人只看、不可点
    */
   const 去填底价 = () => {
-    // 「财务管理」开着：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着照旧去提成卡的底价格
-    if (p.结算) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
-    定位到模块(提成落点);
-    window.setTimeout(() => document.querySelector<HTMLInputElement>(`#${提成落点} input[aria-label="${底价名(!!p.结算, p.结算?.订单)}"]`)?.focus({ preventScroll: true }), 400);
+    // 「财务管理」开着的订单：去结算块（待确认 → 填结算，已确认 → 补结算底价，由 ProjectSettle 按状态开框）；关着、商机阶段去提成卡的底价格
+    if (p.结算?.订单) { 定位到模块("proj-settle"); set结算请求((n) => n + 1); return; }
+    去提成卡填底价(提成落点, 底价名(!!p.结算, p.结算?.订单));
   };
   const 底价标 = p.企业版 && p.底价提示 ? (
-    <Tooltip title={p.结算 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
+    <Tooltip title={p.phase === "商机" ? `已过要填底价的进程，还没填底价${p.底价提示.能填 ? "，点一下去填" : "（由有编辑权的项目负责人填）"}` : p.结算?.订单 ? (p.底价提示.能填 ? "由财务填，确认结算后才固定提成，点一下去填" : "由财务填，确认结算后才固定提成") : p.底价提示.能填 ? "这个订单还没填底价，填上就固定提成，点一下去填" : "这个订单还没填底价，填上就固定提成（由项目负责人填）"}>
       {p.底价提示.能填 ? (
         <Tag color="warning" className="pd-nobase is-act" role="button" tabIndex={0} data-testid="proj-nobase" onClick={去填底价} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); 去填底价(); } }}>没填底价</Tag>
       ) : (
