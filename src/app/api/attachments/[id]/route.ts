@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { Readable } from "node:stream";
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
+import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 附件文件, 删附件, 确保文件 } from "@/lib/attachments";
@@ -109,7 +110,7 @@ export async function DELETE(_req: Request, ctx: 参数) {
     await 记无效标记(prisma, r.a.followUpId).catch(() => null);
     await 附件落库后重算停表(r.a.followUpId, new Date(), true);
     // E-864：删的是沟通附件，这条沟通可能不再有效，按 followUpId 查客户重算三态钟（出错吞掉，附件已经删了）
-    await prisma.followUp.findUnique({ where: { id: r.a.followUpId }, select: { customerId: true } }).then((f) => 存沟通后重算三态(f?.customerId)).catch((e) => console.error("删附件后重算三态失败", e));
+    await 看全部(() => prisma.followUp.findUnique({ where: { id: r.a.followUpId! }, select: { customerId: true } })).then((f) => 存沟通后重算三态(f?.customerId)).catch((e) => console.error("删附件后重算三态失败", e));
   }
   // 沟通附件（P-删-11）：留痕写明谁传的、传了多久、凭什么能删（上传人本人 30 分钟内 / 系统管理员）
   const 沟通 = r.删依据 ? { 上传人: r.a.userId, 上传于: r.a.createdAt.toISOString(), 传后分钟: Math.floor((Date.now() - r.a.createdAt.getTime()) / 60_000), 依据: r.删依据 } : {};
