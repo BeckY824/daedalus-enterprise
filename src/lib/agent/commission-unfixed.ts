@@ -8,7 +8,7 @@ import { 公海名打码 } from "../enterprise/phone-mask";
 import { 分段查 } from "../sql-chunk";
 import { 一律看得到底价, 能看提成, 底价对我隐藏们, 事务里负责人的口径, 读项目提成 } from "../project/commission-db";
 import { 没固定的原因 } from "../project/settle-write";
-import { 公式导入补的话, 公式补上就固定话, 没固定原因 } from "../project/settle-words";
+import { 公式没算出来话, 没固定原因 } from "../project/settle-words";
 import { 每人选口径开着 } from "../project/settle-pick-switch";
 import { 视图外部拒 } from "../enterprise/view-as";
 import { 结算开着 } from "../project/settle-switch";
@@ -69,13 +69,6 @@ function 问到的项目(where: Record<string, unknown>): Prisma.ProjectWhereInp
     const 人 = x.userId as string;
     return [{ OR: [{ ownerId: 人 }, { members: { some: { userId: 人, inviteStatus: "JOINED" } } }, { entCommissionSplits: { some: { userId: 人 } } }] }];
   });
-}
-
-/** 提成卡上「缺什么」「怎么才固定」两句并成一句；说会自动固定的，补一句导入补的不会 */
-function 公式没算出来话(缺: string | undefined, 后: string | undefined): string {
-  if (!缺 || !后) return 缺 ?? 后 ?? 没固定原因.说不准;
-  if (/自动固定/.test(缺) && 后 === 公式补上就固定话) return 缺;
-  return `${缺.replace(/，[^，]*自动固定提成$/, "")}；${后}${/自动固定/.test(后) ? `（${公式导入补的话}）` : ""}`;
 }
 
 export type 没算出来说明 = { 说明: string; 按原因: Record<string, number>; 项目: { 项目: string; 原因: string }[]; 没列出?: number };

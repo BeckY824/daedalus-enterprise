@@ -32,12 +32,12 @@ export const 带确认拒话 = (给: 口气 = "脚本"): string | null => (!每�
 /**
  * 接着写时（T-0833、T-0836）：开批时开关关着、续写时开着，一样会拿旧数固定，带确认的批次也拒。回不能写的批次 → 原因；开关关着一句不查。
  * 写核对批次 每一段都过这里，脚本、页面一样；脚本另在备份之前先问一次，页面列表拿它灰掉「接着写」。
- * 早先的批次没记「带确认」，看有没有确认结算那一步或会固定的单。找不到、不是核对表的不管，写核对批次 自己会拒
+ * 早先的批次没记「带确认」，看有没有确认结算那一步或会固定的单。只管还在写的：写完的照常看结果，不叫人撤回；撤回了的、找不到的、不是核对表的，写核对批次 自己会说
  */
 export async function 接着写拒们(ids: readonly string[], 给: 口气 = "页面"): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
   if (!ids.length || !每人选口径开着()) return 出;
-  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", id: { in: 段 } }, select: { id: true, plan: true, report: true } }))) {
+  for (const b of await 分段查([...ids], (段) => prisma.entImportBatch.findMany({ where: { kind: "recon", status: "applying", id: { in: 段 } }, select: { id: true, plan: true, report: true } }))) {
     const 报告 = JSON.parse(b.report || "{}") as { 带确认?: boolean; 会固定单?: string[] }, 步们 = JSON.parse(b.plan || "[]") as { 类: string }[];
     if (报告.带确认 ?? (步们.some((x) => x.类 === "结算确认") || !!报告.会固定单?.length)) 出.set(b.id, 给 === "脚本"
       ? `「每人选结算口径」开着，这一批带着 --with-confirm，不能接着写：${数会错话}。先用 --undo 撤回这一批，去掉 --with-confirm 重新导入，再到页面上确认结算`

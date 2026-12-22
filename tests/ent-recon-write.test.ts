@@ -3,6 +3,7 @@
  */
 import { 北京日 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { AsyncResource } from "node:async_hooks";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -345,6 +346,18 @@ describe("提成、底价", () => {
     expect(补齐不固定话(1)).toMatch(/不会自动固定提成.*撤销结算确认.*再确认/);
     expect(带确认拒话()).toContain("--with-confirm");
     await 写能力开关("settle-pick", undefined);
+  });
+  it("写到一半开了「每人选」：手上这一单写完就停，后面的单不写，再接着写就拒（T-0836）", async () => {
+    const { 写能力开关 } = await import("@/lib/capability-store");
+    const o = 好(await 开(await 表of({ 主表: { "o-jia": { 居间费: 15 }, "o-yi": { 结算金额: 80, 结算币种: "CNY", 结算底价: 60, 结算确认状态: "已确认" } }, 回款: { "p-1": { 回款金额: 110.1 } } }), { 带确认: true }));
+    // 开关是别人在别处开的：不在这一批的写入范围里跑
+    mocks.坏 = AsyncResource.bind(async () => { mocks.坏 = null; await 写能力开关("settle-pick", true); });
+    const r = 好(await 接着写(o.批次Id!));
+    const 再 = await 接着写(o.批次Id!);
+    await 写能力开关("settle-pick", undefined);
+    expect([r.完了, r.没写, (await 款("p-1")).amount, (await 单("o-yi")).settleStatus]).toEqual([false, [], 110.1, null]);
+    expect(再).toMatchObject({ ok: false, 不能写: true });
+    expect(好(await 接着写(o.批次Id!))).toMatchObject({ 完了: true, 没写: [] });
   });
   it("溢价分档、外币、汇率写入时才取：预演列进会固定并标「取到汇率后会固定」，取到了就逐单对得上", async () => {
     const 表 = await 外币一单人民币一单();
@@ -692,6 +705,12 @@ describe("脚本", () => {
     expect(await 接着写拒话(带)).toBeNull();
     expect(跑().status).toBe(0);
     expect((await 单("o-jia")).settleStatus).toBe("已确认");
+    // 写完以后才开「每人选」：看结果照给，不叫人撤回（T-0836）
+    await 写能力开关("settle-pick", true);
+    expect(await 接着写拒话(带)).toBeNull();
+    const 看 = 跑();
+    expect([看.status, 看.stderr, 看.stdout]).toEqual([0, "", expect.stringMatching(/写成 \d+ 步，没写成 0 步/)]);
+    await 写能力开关("settle-pick", undefined);
     const 不带 = 好(await 开(await 表of({ 主表: { "o-bing": { 居间费: 25 } } }))).批次Id!;
     await 写能力开关("settle-pick", true);
     expect(await 接着写拒话(不带)).toBeNull();
