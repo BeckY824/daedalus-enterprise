@@ -393,6 +393,8 @@ body:has(.update-bar) .undo-bar { margin-top: 36px; }
 .ant-modal-wrap .ant-modal .ant-modal-body:has(.ant-form-item) + .ant-modal-footer { margin-top: 0; }
 /* 矮窗口（13 寸不全屏、或者拖矮了）：表单项间距从 24 收到 14，少滚几下 */
 @media (max-height: 820px) {
+  /* 填签约日期的小框靠上放：居中的话日期面板下半截（「今天」）出屏 */
+  .ant-modal-wrap.sign-date-wrap { align-items: flex-start; padding-top: var(--modal-gap); }
   .ant-modal-wrap .ant-modal .ant-form-item { margin-bottom: 14px; }
 }
 @keyframes crm-modal-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
