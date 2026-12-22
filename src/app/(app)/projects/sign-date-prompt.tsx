@@ -34,7 +34,7 @@ function SignDateField({ 定 }: { 定: (日: string | null) => void }) {
       onBlurCapture={() => { if (敲的.current !== null) { 收(null); set第几个((n) => n + 1); } }}
     >
       <DatePicker
-        key={第几个} aria-label="签约日期" style={{ width: "100%" }} value={值} disabledDate={是未来}
+        key={第几个} aria-label="签约日期" className="proj-fu-full" value={值} disabledDate={是未来}
         onChange={(d: unknown) => 收((d as dayjs.Dayjs | null) ?? null)}
         // 只认手敲出来的那一下；面板收起时日期框自己退回旧值也会通知，那个不算
         onCalendarChange={(d: unknown) => { const 日 = d as dayjs.Dayjs | null | undefined; if (日 && 成串(日) === 敲的.current && !是未来(日)) 收(日); }}
