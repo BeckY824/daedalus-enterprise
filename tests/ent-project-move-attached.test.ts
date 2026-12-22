@@ -20,7 +20,7 @@ import { 北京日 } from "./helpers/beijing-date";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 项目换客户, 撤销换客户, 挂靠说明 } from "@/lib/enterprise/project-move-customer";
+import { 项目换客户, 项目换客户预览, 撤销换客户, 挂靠说明 } from "@/lib/enterprise/project-move-customer";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 试跑, 重新试跑 } from "@/lib/enterprise-import/report";
 import { 写一批, 定这批业务线 } from "@/lib/enterprise-import/apply";
@@ -149,6 +149,25 @@ describe("撤销换客户：换完以后新记的也跟项目回去", () => {
     expect(await raw.contactCustomer.findMany({ where: { contactId: { in: [a1, b1] } }, select: { contactId: true, customerId: true, note: true } })).toEqual([{ contactId: b1, customerId: a, note: 挂靠说明 }]);
   });
 
+  it("换之前项目上就有目标客户的人：撤销后不多挂到原客户；老日志没记当时名单的，谁都不补挂", async () => {
+    for (const 老日志 of [false, true]) {
+      const [a, b] = [await 客户(), await 客户()];
+      const [b1] = await raw.contact.findMany({ where: { customerId: b } });
+      const b2 = await raw.contact.create({ data: { name: "后加的人", customerId: b } });
+      const p = await 项目(a);
+      await raw.projectContact.create({ data: { projectId: p, contactId: b1.id } });
+      const log = await 换(p, b);
+      await raw.projectContact.create({ data: { projectId: p, contactId: b2.id } });
+      if (老日志) {
+        const 行 = await raw.auditLog.findUniqueOrThrow({ where: { id: log } });
+        const { 换时联系人: _, ...老 } = JSON.parse(行.detail!) as Record<string, unknown>;
+        await raw.auditLog.update({ where: { id: log }, data: { detail: JSON.stringify(老) } });
+      }
+      expect(await 撤销换客户(prisma, log, 乙, 后(10))).toEqual({ ok: true });
+      expect((await raw.contactCustomer.findMany({ where: { customerId: a } })).map((x) => x.contactId), 老日志 ? "老日志" : "新日志").toEqual(老日志 ? [] : [b2.id]);
+    }
+  });
+
   it("上线前换的、还在时限内：老日志没有计划 / 待办 / 异议，计划本来就没挪；撤销后全在原客户", async () => {
     const [a, b] = [await 客户(), await 客户()];
     const p = await 项目(a);
@@ -186,6 +205,45 @@ describe("撤销换客户：换完以后新记的也跟项目回去", () => {
   });
 });
 
+describe("有没了结的跨负责人合并申请：换客户和撤销都拦", () => {
+  const 申请 = async (from: string, into: string, customerId: string, 补: Record<string, unknown> = {}) =>
+    (await raw.entProjectMergeRequest.create({ data: { fromProjectId: from, fromOwnerId: 丙.id, intoProjectId: into, intoOwnerId: 乙.id, customerId, byUserId: 乙.id, confirmerRole: "系统管理员", snapshot: "{}", at: 后(-100), expiresAt: 后(9999), ...补 } })).id;
+
+  it("待确认的，被并、留下两头都拦，预览和当场都写明怎么办；执行中的也拦", async () => {
+    const [a, b] = [await 客户(), await 客户()];
+    const [p, q] = [await 项目(a), await 项目(a)];
+    const id = await 申请(q, p, a);
+    for (const x of [p, q]) {
+      const 看 = await 项目换客户预览(prisma, x, b, 乙, 现在);
+      expect(看.能换).toBe(false);
+      expect(看.原因.join()).toMatch(/合并申请.*发起人撤回.*系统管理员作废/);
+      expect(await 项目换客户(prisma, x, b, 乙, 现在)).toMatchObject({ ok: false, error: expect.stringContaining("系统管理员作废") });
+    }
+    await raw.entProjectMergeRequest.update({ where: { id }, data: { status: "执行中" } });
+    expect(await 项目换客户(prisma, p, b, 乙, 现在)).toMatchObject({ ok: false, error: expect.stringContaining("正在执行") });
+    expect((await raw.project.findUniqueOrThrow({ where: { id: p } })).customerId).toBe(a);
+  });
+
+  it("过了期的、已撤回的、别的项目的不拦", async () => {
+    const [a, b] = [await 客户(), await 客户()];
+    const [p, q, 别] = [await 项目(a), await 项目(a), await 项目(a)];
+    await 申请(q, p, a, { expiresAt: 现在 });
+    await 申请(q, p, a, { status: "已撤回" });
+    await 申请(q, 别, a);
+    expect(await 项目换客户(prisma, p, b, 乙, 现在)).toMatchObject({ ok: true });
+  });
+
+  it("换完以后才发起的：撤销也拦（同「已合并」），撤回申请后撤得了", async () => {
+    const [a, b] = [await 客户(), await 客户()];
+    const [p, q] = [await 项目(a), await 项目(b)];
+    const log = await 换(p, b);
+    const id = await 申请(q, p, b);
+    expect(await 撤销换客户(prisma, log, 乙, 后(10))).toMatchObject({ ok: false, error: expect.stringContaining("合并申请") });
+    await raw.entProjectMergeRequest.update({ where: { id }, data: { status: "已撤回" } });
+    expect(await 撤销换客户(prisma, log, 乙, 后(10))).toEqual({ ok: true });
+  });
+});
+
 describe("导入不改已有项目的所属客户", () => {
   const 表 = (名: string, 实体: 实体, 表头: string[], 行: string[][]): 读出的表 => ({ 名, 实体, 表头, 行, 行号: 行.map((_, i) => i + 2), 提醒: [] });
   const 客户表 = () => 表("客户.xlsx", "customer", ["记录ID", "客户名称", "手机号码", "客户负责人"], [["C1", "测试甲公司", "13800000001", "乙"], ["C2", "测试丙公司", "13800000002", "乙"]]);
@@ -219,6 +277,39 @@ describe("导入不改已有项目的所属客户", () => {
     const 又 = await 导([客户表(), 商机表("C2", "服务器采购改名")]);
     expect(await 说明(又)).toContain("所属客户没改");
     expect((await 项(p)).customerId).toBe(c1);
+  });
+
+  it("已有商机和它的一条新跟进都写成另一位客户：新跟进挂到项目、落在项目现在的客户名下，明细写明；再导不重复", async () => {
+    const { c1, c2, p } = await 起手();
+    const 新跟进 = 表("跟进记录.xlsx", "followup", ["跟进ID", "客户ID", "商机ID", "跟进方式", "跟进内容", "跟进时间"], [["F2", "C2", "O1", "电话", "约了下次看样", `${北京日(后(-86_400))} 10:00`]]);
+    const 批 = await 导([客户表(), 商机表("C2"), 新跟进]);
+    const f2 = (await 对照("followup", "F2")).targetId;
+    expect((await 项(p)).customerId).toBe(c1);
+    expect(await 在谁("followUp", f2)).toBe(c1);
+    expect(await raw.followUpProject.findUnique({ where: { followUpId: f2 } })).toMatchObject({ projectId: p });
+    expect(JSON.parse(await 说明(批))).toContainEqual(expect.objectContaining({ 实体: "followup", 外部ID: "F2", 原因: expect.stringContaining("跟着项目") }));
+    await 导([客户表(), 商机表("C2"), 新跟进]);
+    expect(await raw.followUp.count({ where: { customerId: { in: [c1, c2] } } })).toBe(2);
+  });
+
+  it("本地删了的跟进，冲突里点「采用原系统」建回：同样跟项目走、写说明", async () => {
+    const { c1, p, f } = await 起手();
+    await raw.followUp.delete({ where: { id: f } });
+    await 导([客户表(), 商机表("C2"), 跟进表("C2", "聊了方案和报价")]);
+    const 冲 = await raw.entConflict.findFirstOrThrow({ where: { targetId: f, status: "待定" } });
+    const r = await 定冲突([冲.id], "采用原系统", 老板);
+    expect(r).toMatchObject({ 定了: 1 });
+    const 新 = (await 对照("followup", "F1")).targetId;
+    expect(await 在谁("followUp", 新)).toBe(c1);
+    expect(await raw.followUpProject.findUnique({ where: { followUpId: 新 } })).toMatchObject({ projectId: p });
+    expect(await 说明(r.批次Id!)).toContain("跟着项目");
+  });
+
+  it("跟进和商机客户一致的新跟进：不多写说明", async () => {
+    const { c1 } = await 起手();
+    const 批 = await 导([客户表(), 表("跟进记录.xlsx", "followup", ["跟进ID", "客户ID", "商机ID", "跟进方式", "跟进内容", "跟进时间"], [["F2", "C1", "O1", "电话", "约了下次看样", `${北京日(后(-86_400))} 10:00`]])]);
+    expect(await 在谁("followUp", (await 对照("followup", "F2")).targetId)).toBe(c1);
+    expect(await 说明(批)).not.toContain("跟着项目");
   });
 
   it("到项目上换了客户以后再导同一份：两边一样，不再提示，沟通留在项目上", async () => {
@@ -259,6 +350,26 @@ describe("导入不改已有项目的所属客户", () => {
     await 恢复一批(批, 老板);
     expect(await 项(p)).toMatchObject({ customerId: c2, name: "服务器采购改名" });
     expect(await 都在(们)).toEqual(全是(们, c2));
+  });
+
+  it("老批次同时改过商机和跟进的客户：撤回再恢复，跟进的内容也恢复；撤回后人又改过的照旧不动", async () => {
+    for (const 人改过 of [false, true]) {
+      if (人改过) { await raw.entImportBatch.deleteMany(); await raw.entExternalRef.deleteMany(); await raw.entImportRow.deleteMany(); await raw.entTrash.deleteMany(); await raw.customer.deleteMany(); }
+      const { c1, c2, p, f } = await 起手();
+      const 批 = await 导([客户表(), 商机表("C1", "服务器采购改名"), 跟进表("C1", "聊了方案和报价")]);
+      for (const entity of ["opportunity", "followup"]) {
+        const 行 = await raw.entImportRow.findFirstOrThrow({ where: { batchId: 批, entity } });
+        await raw.entImportRow.update({ where: { id: 行.id }, data: { before: JSON.stringify({ ...JSON.parse(行.before!), customerId: c1 }), written: JSON.stringify({ ...JSON.parse(行.written!), customerId: c2 }) } });
+      }
+      await raw.project.update({ where: { id: p }, data: { customerId: c2 } });
+      await raw.followUp.update({ where: { id: f }, data: { customerId: c2 } });
+      expect((await 撤回一批(批, 老板)).留下数).toBe(0);
+      expect(await raw.followUp.findUniqueOrThrow({ where: { id: f } })).toMatchObject({ customerId: c1, content: "聊了方案" });
+      if (人改过) await raw.followUp.update({ where: { id: f }, data: { content: "人又改了" } });
+      expect((await 恢复一批(批, 老板)).留下数).toBe(人改过 ? 1 : 0);
+      expect(await raw.followUp.findUniqueOrThrow({ where: { id: f } })).toMatchObject({ customerId: c2, content: 人改过 ? "人又改了" : "聊了方案和报价" });
+      expect(await raw.followUpProject.findUnique({ where: { followUpId: f } })).toMatchObject({ projectId: p });
+    }
   });
 
   it("兜底：直接调「改项目」带所属客户也不写，原来选的联系人不清", async () => {

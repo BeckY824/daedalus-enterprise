@@ -215,6 +215,15 @@ describe("带走项还原（M-公海-48 撤销 = 没发生过）", () => {
     expect((await prisma.task.findUniqueOrThrow({ where: { id: 早先带来的.id } })).ownerId).toBe(乙.id);
     expect((await prisma.project.findUniqueOrThrow({ where: { id: 本来的项目.id } })).ownerId).toBe(乙.id);
   });
+  it("只作废这一次转让的异议：同一个人之前转给同一位的那次，异议不动（T-0767）", async () => {
+    const c = await 转过();
+    const 这次 = await prisma.customerOwnerLog.findFirstOrThrow({ where: { customerId: c.id } });
+    const 建异议 = (ownerLogId: string) => prisma.entTransferObjection.create({ data: { ownerLogId, customerId: c.id, kind: "客户", targetKey: "customer", targetName: "客户", objectorUserId: 甲.id, operatorUserId: 甲.id, toOwnerId: 乙.id, expiresAt: 加天(30) } });
+    const [早, 今] = [await 建异议("早先那次转让"), await 建异议(这次.id)];
+    expect(await 条线撤回转让(c.id, "转错人了")).toEqual({ ok: true });
+    const 态 = async (id: string) => (await prisma.entTransferObjection.findUniqueOrThrow({ where: { id } })).status;
+    expect([await 态(早.id), await 态(今.id)]).toEqual(["可提", "已撤销"]);
+  });
   it("接手方之后把带来的待办转给了别人：不还", async () => {
     const c = await 转过();
     const 名 = (await prisma.user.findUniqueOrThrow({ where: { id: 甲.id } })).name;

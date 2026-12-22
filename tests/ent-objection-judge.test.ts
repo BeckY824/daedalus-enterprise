@@ -520,6 +520,17 @@ describe("撤销改负责人带走异议行（审查 M2）", () => {
     }
   });
 
+  it("只作废这一次转让的异议：同一个人之前转给同一位的那次，异议不动（T-0767）", async () => {
+    const a = await 客户(销售.id, { bizLine: "内贸" });
+    当(组长);
+    const r = await assignSalesOwner([a.id], 接手.id, null, undefined, { 说明: "客户说连着两周没人回" });
+    const { id: _, ...行 } = (await 行们()).find((x) => x.kind === "客户")!;
+    const 早 = await prisma.entTransferObjection.create({ data: { ...行, ownerLogId: "早先那次转让" } });
+    expect(await 撤销改负责人(r.ok ? (r.原值 ?? []) : [], 接手.id, r.ok ? r.带过来 : undefined)).toMatchObject({ ok: true, updated: 1 });
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: 早.id } })).status).toBe("可提");
+    expect((await prisma.entTransferObjection.findUniqueOrThrow({ where: { id: _ } })).status).toBe("已撤销");
+  });
+
   it("项目异议被撤销作废：通知标题写「转让已撤销」、正文按类别写「项目已回到…名下」，不写成客户", async () => {
     const a = await 客户(销售.id, { bizLine: "内贸" });
     const 转的 = await 项目(a.id, 同事.id);

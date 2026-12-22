@@ -12,7 +12,7 @@ import { prisma } from "../prisma";
 import { recordAudit, type Actor } from "../audit";
 import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
-import { 去掉锁定的分配方式, 开现场, 落值, 建, 改, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, 金额没写标记, 是金额没写标记, type 现场, type 改的批 } from "./apply";
+import { 去掉锁定的分配方式, 开现场, 落值, 建, 改, 说明跟进随项目, 记没写的格, 负责人被异议拦, 读现值, 引用键, 无主客户进公海, 换人带走键, 号码待补, 补号码待补的, 库里样, 冲突说明键, 金额没写标记, 是金额没写标记, type 现场, type 改的批 } from "./apply";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 企业版 } from "../enterprise/switch";
 import { 不接收的负责人们, 导入落暂停话 } from "../enterprise/receive-pause";
@@ -197,6 +197,7 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           }
           await tx.entExternalRef.update({ where: { id: ref.id }, data: { targetId: 新id, written: J(v), batchId: 批.id } });
           await tx.entImportRow.create({ data: { batchId: 批.id, entity: e, externalId: c.externalId, targetId: 新id, kind: "create", written: J(库里样(e, v!)), refBefore: J(ref) } });
+          await 说明跟进随项目(tx, 现, w, v!);
           if (e === "followup" && v!.customerId) 碰过.add(String(v!.customerId));
           建了++;
           continue;
