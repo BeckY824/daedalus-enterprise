@@ -1,13 +1,14 @@
 /**
  * X-147「仅记录用」（客户 11-17 提、11-18 第二轮选 A）：为记一条沟通新建的项目标来源 仅记录用、停在潜客培育，
- * 「不算在推、不进任何转化率的分母」；超时回收默认不收（组织规则 超时回收.仅记录用也回收）；建它要组织规则 阶段.仅记录用 开着（默认关）。
+ * 「不算在推、不进任何转化率的分母」；超时回收默认不收（组织规则 超时回收.仅记录用也回收）。
+ * T-0760（E-1513 第 10 条）起不能再建新的，已有的照旧算；设置里也没有了（ent-record-only-retired.test.ts）。
  *   - 常量：是仅记录用 / 仅记录用的 / 不进统计 / 不算补建；推进出潜客培育就不再算
  *   - 数据页 现在（阶段、节点、按人、漏斗、结局）、一段（新建、漏斗、结局）不算它；推进出去的照算
  *   - 持有数、首页卡（本月新增、重点、暂未跟进）、渠道项目条件不算它
  *   - 超时回收日：默认不收，开了「仅记录用也回收」照收；推进出去的照收
- *   - 客户页新建项目（给客户建项目）：开关关着交了仅记录用也当普通项目；开着记来源、只能潜客培育
+ *   - 客户页新建项目（给客户建项目）：库里开关存着开、旧页面还交仅记录用，都建普通项目、占持有数
  *   - 待定 5：单个指派 / 领取核持有上限时仅记录用的不 +1（算一个持有、超上限，同持有数）
- *   - 待定 6：仅记录用的不回收时记沟通不强制下一步时间（记沟通要下一步时间、记项目沟通、给客户建项目）；仅记录用也回收 开着照旧要
+ *   - 待定 6：仅记录用的不回收时记沟通不强制下一步时间（记沟通要下一步时间、记项目沟通）；仅记录用也回收 开着照旧要
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -193,17 +194,17 @@ describe("超时回收", () => {
     expect(超时回收日(开了, { ...p, source: null }, 起点, 企业版字典)).not.toBeNull();
   });
 
-  it("组织规则：两个开关默认关、只认 true、改动只收开或关；改动记成 record_only / record_only_recall", () => {
+  it("组织规则：两个开关默认关、只认 true、改动只收开或关；仅记录用 读成关（T-0760），仅记录用也回收 的改动照记", () => {
     expect(默认组织规则.阶段.仅记录用).toBe(false);
     expect(默认组织规则.超时回收.仅记录用也回收).toBe(false);
     expect(规整组织规则({ 阶段: { 仅记录用: "yes" }, 超时回收: { 仅记录用也回收: 1 } }).阶段.仅记录用).toBe(false);
     const 开 = 规整组织规则({ 阶段: { 仅记录用: true }, 超时回收: { 仅记录用也回收: true } });
-    expect([开.阶段.仅记录用, 开.超时回收.仅记录用也回收]).toEqual([true, true]);
+    expect([开.阶段.仅记录用, 开.超时回收.仅记录用也回收]).toEqual([false, true]);
     expect(合上改动(默认组织规则, { 阶段: { 仅记录用: "开" as never } })).toMatchObject({ error: expect.stringContaining("仅记录用") });
     expect(合上改动(默认组织规则, { 超时回收: { 仅记录用也回收: "开" as never } })).toMatchObject({ error: expect.stringContaining("仅记录用也回收") });
-    const 新 = 合上改动(默认组织规则, { 阶段: { 仅记录用: true }, 超时回收: { 仅记录用也回收: true } });
+    const 新 = 合上改动(默认组织规则, { 超时回收: { 仅记录用也回收: true } });
     if ("error" in 新) throw new Error(新.error);
-    expect(组织规则改动(默认组织规则, 新).map((x) => x.开关).sort()).toEqual(["record_only", "record_only_recall"]);
+    expect(组织规则改动(默认组织规则, 新).map((x) => x.话)).toEqual(["「仅记录用」项目也超时回收：关 → 开"]);
   });
 });
 
@@ -222,22 +223,20 @@ describe("客户页新建项目（给客户建项目）", () => {
     expect((await prisma.project.findUniqueOrThrow({ where: { id: r.projectId } })).source).toBeNull();
   });
 
-  it("开关开着：勾着的记来源仅记录用、停在潜客培育；没勾的照旧普通项目", async () => {
+  it("库里开关存着开、交了仅记录用：建的是普通项目，占持有数（T-0760）", async () => {
     await 开开关();
     const r = await 建项目({ 仅记录用: true });
     if (!r.ok) throw new Error(r.error);
     expect(await prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { source: true, phase: true, node: true } }))
-      .toEqual({ source: 仅记录用来源, phase: "线索", node: "潜客培育" });
-    const 普 = await 建项目();
-    if (!普.ok) throw new Error(普.error);
-    expect((await prisma.project.findUniqueOrThrow({ where: { id: 普.projectId } })).source).toBeNull();
+      .toEqual({ source: null, phase: "线索", node: "潜客培育" });
+    expect(await 持有数(prisma, 王)).toBe(1);
   });
 
-  it("开关开着、勾着仅记录用却交了别的进程：拦下说清楚，不悄悄改，一个都不建", async () => {
+  it("库里开关存着开、交了仅记录用和别的进程：照选的进程建普通项目，不拦（T-0760）", async () => {
     await 开开关();
     const r = await 建项目({ 仅记录用: true, 节点: "线索验证" });
-    expect(r).toMatchObject({ ok: false, error: expect.stringContaining("仅记录用") });
-    expect(await prisma.project.count()).toBe(0);
+    if (!r.ok) throw new Error(r.error);
+    expect(await prisma.project.findUniqueOrThrow({ where: { id: r.projectId }, select: { source: true, node: true } })).toEqual({ source: null, node: "线索验证" });
   });
 });
 
@@ -286,7 +285,7 @@ describe("待定 6：仅记录用的不回收时记沟通不强制下一步时�
     expect(await 记项目沟通({ id: 王, role: "SALES" }, p.id, 沟通 as never)).toMatchObject({ ok: false, error: expect.stringContaining("下一步") });
   });
 
-  it("给客户建项目：勾着仅记录用、不回收时首条沟通不填下一步也能建；不勾照旧要填", async () => {
+  it("给客户建项目：开了超时回收，交不交仅记录用首条沟通都要填下一步（T-0760）", async () => {
     await setSetting("orgRules", { ...开了, 阶段: { ...开了.阶段, 仅记录用: true } });
     const 建项目 = (仅记录用: boolean) => 给客户建项目({
       customerId: 客户,
@@ -294,7 +293,7 @@ describe("待定 6：仅记录用的不回收时记沟通不强制下一步时�
       跟进: { type: "PHONE", content: "问了价格", occurredAt: "2026-11-20 10:00", 节点: "潜客培育" },
       仅记录用,
     });
-    expect(await 建项目(true)).toMatchObject({ ok: true });
+    expect(await 建项目(true)).toMatchObject({ ok: false, error: expect.stringContaining("下一步") });
     expect(await 建项目(false)).toMatchObject({ ok: false, error: expect.stringContaining("下一步") });
   });
 });

@@ -16,7 +16,7 @@ import { 币种符号 } from "@/lib/currency";
 import { dayjs } from "@/lib/utils";
 import { 卡点类型们, 影响等级们, 原因最多, 清原因们 } from "@/lib/project/blocker-rules";
 import { 性别们 } from "@/lib/enterprise/customer-v2";
-import { 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
+import { 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type 项目卡 } from "@/lib/agent/project-proposals";
 
 /**
  * 全页面 AI 的项目类建议卡（project-proposals.ts）在卡片上的那几格。
@@ -31,6 +31,7 @@ const 带钟点宽 = { width: 170 };
 export default function ProjectProposalFields({ draft, setDraft }: { draft: 项目卡; setDraft: (p: 项目卡) => void }) {
   const 候 = draft.候选 ?? [];
   const 日 = (v: string) => (v ? dayjs(v) : null);
+  const 摆 = 卡上摆(draft); // 看情况才摆的格：和「还差什么」、回给模型的「已填好」同一处判断
   const 设 = (patch: Record<string, unknown>) => setDraft({ ...draft, ...patch } as 项目卡);
   // 无意义沟通（F-052）：记沟通的卡自己取一次开关（关着时那一行改说「不算有效沟通」）；别的卡不取
   const 判定 = useFollowJudge(draft.kind === "project_followup");
@@ -64,7 +65,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
           </F>
           {/* 跨阶段退不回去：卡本来就要人点确认，这里只把后果写上 */}
           {跨阶段提醒(draft) && <span className="prop-f-warn" data-testid="prop-cross-phase">{跨阶段提醒(draft)}</span>}
-          {draft.到?.result === "异常状态" && (
+          {摆.has("异常类别") && (
             <F label="异常类别">
               <Select
                 size="small"
@@ -76,13 +77,13 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               />
             </F>
           )}
-          {draft.要签约日期 && (
+          {摆.has("签约日期") && (
             <F label="签约日期">
               <DatePicker size="small" format="YYYY-MM-DD" aria-label="签约日期" placeholder="必填，不能是未来" disabledDate={(x) => x.isAfter(dayjs(), "day")} value={日(draft.签约日期 ?? "")} onChange={(d) => 设({ 签约日期: d ? d.format("YYYY-MM-DD") : "" })} />
               {!draft.签约日期 && <span className="prop-f-warn" data-testid="prop-sign-date-miss">推进到订单要先填签约日期，填了才能确认</span>}
             </F>
           )}
-          {!!draft.到?.result && (
+          {摆.has("原因") && (
             <F label="原因" block>
               <Input.TextArea size="small" autoSize={{ minRows: 1, maxRows: 4 }} value={draft.原因} onChange={(e) => 设({ 原因: e.target.value })} />
             </F>
@@ -112,7 +113,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
           {/* 售后回访（11-25）：交付结清的项目，锁着的标记，不摆下一步 */}
           {draft.售后回访 && <F label="标记"><AfterSaleLockTag /></F>}
           {/* 组员记（11-19 客户答复）：下一步归负责人，组员的卡不摆这两格 */}
-          {!draft.组员记 && !draft.售后回访 && (
+          {摆.has("下一步") && (
             <>
               <F label="下一步计划">
                 <Input size="small" style={{ width: 240 }} value={draft.下一步} onChange={(e) => 设({ 下一步: e.target.value })} />
@@ -122,7 +123,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               </F>
             </>
           )}
-          {draft.要卡点 && (
+          {摆.has("卡点") && (
             <>
               <F label="卡点类型">
                 <Select size="small" style={{ width: 140 }} value={draft.卡点类型 || undefined} placeholder="选" options={卡点类型们.filter((t) => t !== "暂无卡点").map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 卡点类型: v })} />
@@ -197,12 +198,12 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               <Select size="small" style={{ width: 140 }} value={draft.判 || undefined} placeholder="选" options={能判(draft.步, draft.隐藏培育).map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 判: v })} />
             </F>
           )}
-          {draft.步 === "初判" && draft.判 === "无效" && (
+          {摆.has("无效原因") && (
             <F label="无效原因">
               <Select size="small" style={{ width: 200 }} value={draft.无效原因 || undefined} placeholder="选" options={(draft.无效原因们 ?? []).map((v) => ({ value: v, label: v }))} onChange={(v) => 设({ 无效原因: v })} />
             </F>
           )}
-          {draft.判 === "还需培育" && (
+          {摆.has("培育计划") && (
             <>
               <F label="下一步时间">
                 <DatePicker size="small" format="YYYY-MM-DD" value={日(draft.下一步时间)} onChange={(d) => 设({ 下一步时间: d ? d.format("YYYY-MM-DD") : "" })} />

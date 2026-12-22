@@ -30,6 +30,7 @@ import { 在推项目条件 } from "@/lib/project/active";
 import { 交接中的客户, 离职交接中的客户, 离职交接中的项目 } from "./handover-db";
 import { 跟着项目重算, 客户状态自动 } from "./cust-status-auto-db";
 import { 合并后客户分配, 项目变了 } from "./assign-write";
+import { 归一分配落库 } from "./assign-five-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 不是同号留痕 } from "./same-number-mark";
 import { notify } from "./notify";
@@ -43,6 +44,8 @@ import { 号码脱敏器按客户, 联系方式脱敏, 在公海的客户们 } f
 import { 撞上别的写入 } from "@/lib/check-then-write";
 import { 序号撞了 } from "./repeat-inquiry";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 项目附属改客户 } from "./project-attached";
 import { 谁建档更早, 取早要改的, 要查关联记录, type 谁早, type 取早值, type 取早项 } from "./merge-earliest";
 
 type 库 = PrismaClient;
@@ -658,16 +661,14 @@ async function 挪(tx: Tx, A: 客户行, B: 客户行, me: 合并人, 现在: Da
 
 /**
  * 撤回合并：合并之后挂在挪回 B 的项目 / 联系人上的新行跟着回去（审查第二单 M4；挂在 A 本身的不回）：
- *   - 沟通：经 FollowUpProject 挂在挪回项目上、还挂着 A 的 → B
- *   - 卡点：挪回项目上、还挂着 A 的 → B
+ *   - 沟通、卡点、终止凭证、培育 / 回访计划、重复咨询待办、异议：挂在挪回项目上、还挂着 A 的 → B，
+ *     同项目换客户走 project-attached.ts 一处（T-0775）；起 = 合并时刻：之后新建又了结的待办、异议也带回
  *   - 号码：挪回联系人身上、还挂着 A 的 → B
  *   - 挪回项目的项目联系人（主联系人 + ProjectContact）是 A 的人的：照项目换客户的做法挂靠到 B（已挂着的跳过）
  */
-async function 带回新挂的(tx: Tx, A: string, B: string, 项目们: string[], 人们: string[]): Promise<void> {
+async function 带回新挂的(tx: Tx, A: string, B: string, 项目们: string[], 人们: string[], 起: Date): Promise<void> {
+  for (const id of 项目们) await 项目附属改客户(tx, id, A, B, { 起 });
   for (const 段 of 分段(项目们)) {
-    const 沟通们 = (await tx.followUpProject.findMany({ where: { projectId: { in: 段 } }, select: { followUpId: true } })).map((x) => x.followUpId);
-    for (const 小段 of 分段(沟通们)) await tx.followUp.updateMany({ where: { id: { in: 小段 }, customerId: A }, data: { customerId: B } });
-    await tx.entBlocker.updateMany({ where: { projectId: { in: 段 }, customerId: A }, data: { customerId: B } });
     const 主们 = (await tx.project.findMany({ where: { id: { in: 段 }, contactId: { not: null } }, select: { contactId: true } })).map((x) => x.contactId!);
     const 联们 = (await tx.projectContact.findMany({ where: { projectId: { in: 段 } }, select: { contactId: true } })).map((x) => x.contactId);
     const 候选 = [...new Set([...主们, ...联们])];
@@ -686,12 +687,16 @@ async function 带回新挂的(tx: Tx, A: string, B: string, 项目们: string[]
  *   - 号码、联系人挂靠：contactId 是留下的联系人
  *   - 沟通：经 FollowUpProject 挂在留下的项目上；没挂项目、contactId 是留下的联系人
  *   - 卡点、客户终止凭证：projectId 是留下的项目
+ *   - 跟进计划：培育（projectId）/ 售后回访（afterSaleProjectId）给留下的项目排的，做没做完都算（T-0775）
  */
 async function 随留下的(tx: Tx, t: 改指表名, ids: string[], 留人: ReadonlySet<string>, 留项目: ReadonlySet<string>): Promise<Map<string, string>> {
   const 随 = new Map<string, string>();
   if (!ids.length) return 随;
   const 人们 = [...留人];
   const 项目们 = [...留项目];
+  if (t === "followPlan" && 项目们.length)
+    for (const r of await 分段查(ids, (段) => tx.followPlan.findMany({ where: { id: { in: 段 } }, select: { id: true, projectId: true, afterSaleProjectId: true } })))
+      if ([r.projectId, r.afterSaleProjectId].some((p) => p && 留项目.has(p))) 随.set(r.id, "随项目留在原处");
   for (const 段 of 分段(ids)) {
     if ((t === "contactMethod" || t === "contactCustomer") && 人们.length) {
       const 行 = t === "contactMethod"
@@ -998,7 +1003,7 @@ export async function 撤回合并(db: 库, mergeId: string, me: 合并人, 现�
           }
           // 拆开合成时没能回到原来那位的号码 / 沟通（之后又合成到别人身上了，不连锁拆）：留在原处，挪回时也不改客户，免得号码挂 A 的人、记 B 的账
           const 拆没回 = new Set(结.map((x) => x.id));
-          结.push(...(await 挪回(tx, m.detail, A.id, B.id, A.poolReturns, 拆没回)));
+          结.push(...(await 挪回(tx, m.detail, A.id, B.id, A.poolReturns, m.at, 拆没回)));
           await tx.customer.update({ where: { id: B.id }, data: { deletedAt: null } });
           await 重算最近跟进(tx, A.id);
           await 重算最近跟进(tx, B.id);
@@ -1111,7 +1116,7 @@ async function 撤回合成(db: 库, mergeId: string, me: 合并人, 现在: Dat
   }
 }
 
-async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: number, 拆没回: ReadonlySet<string> = new Set()): Promise<没还原[]> {
+async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: number, 合并时刻: Date, 拆没回: ReadonlySet<string> = new Set()): Promise<没还原[]> {
   const 明 = JSON.parse(原文) as 合并明细;
   const 留: 没还原[] = [];
   const 留下 = (类: string, ids: string[], 原因: string) => ids.forEach((id) => 留.push({ 类, id, 原因 }));
@@ -1173,7 +1178,7 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
       留下(类叫(键), 段.filter((id) => !在.has(id)), "已彻底删除");
     }
   }
-  await 带回新挂的(tx, A, B, 回了项目, 回了人);
+  await 带回新挂的(tx, A, B, 回了项目, 回了人, 合并时刻);
   await 留下项目挂回来的人(tx, A, 回了人);
   if (明.A自指.referrer) await tx.customer.updateMany({ where: { id: A, referrerCustomerId: null }, data: { referrerCustomerId: B } });
   if (明.A自指.attribution) await tx.customer.updateMany({ where: { id: A, attributionCustomerId: null }, data: { attributionCustomerId: B } });
@@ -1226,8 +1231,11 @@ async function 挪回(tx: Tx, 原文: string, A: string, B: string, A退回: num
       }
     }
     if (改.客户分配) {
-      if (现?.assignWay === 改.客户分配.新) 回.assignWay = 改.客户分配.原;
-      else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
+      if (现?.assignWay === 改.客户分配.新) {
+        const 归 = await 归一分配落库(改.客户分配.原, tx); // T-0710：写回前归一成五值
+        if (归.ok) 回.assignWay = 归.值;
+        else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并前的值不在五种分配方式里，没写回，保留现在的值" });
+      } else 留.push({ 类: "客户资料", id: "分配方式", 原因: "合并之后被改过，保留现在的值" });
     }
     if (Object.keys(回).length) await tx.customer.update({ where: { id: A }, data: 回 });
     if (改.创建人) {

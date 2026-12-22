@@ -14,9 +14,8 @@
  * 业务线（A1，11-01 16:1x）：内贸 / 外贸 / 暂不分配三选一，带了分配方式（企业版新弹窗）就必填；没传分配方式的老调用不要求
  * 项目所在地（11-02）：选填，四格 + 详细地址，规整同编辑项目；弹窗按所在地给业务线建议，人确认（提交即确认），服务端不按地址改线
  */
-import { 新建跨线问题, 新建别线问题 } from "@/lib/enterprise/owner-same-line-new";
+import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 后售客户们 } from "@/lib/project/after-sale";
-import { 仅记录用来源, 仅记录用节点 } from "@/lib/project/system-created";
 import { 记沟通要下一步时间 } from "@/lib/project/timeout";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { revalidatePath } from "next/cache";
@@ -86,10 +85,7 @@ export type 给客户建项目输入 = {
   /** 弹窗里给首条沟通挑了截图 / 附件（11-18）：交了 true 才回附件票，同 建档向导 */
   要传附件?: boolean;
   /** 首条沟通挑的附件类型（附件建好后才传）：不算有效沟通的判断要带上 */ 附件摘要?: 沟通附件;
-  /**
-   * 仅记录用（X-147）：记沟通没项目时点「新建项目 / 去建项目」进来、勾着「仅记录用」建的。组织规则 阶段.仅记录用 开着才认（关着当没交，照旧建普通项目）；
-   * 认了就记 source = 仅记录用来源，进程只能是潜客培育（交了别的进程拦下说清楚，不悄悄改）
-   */
+  /** 已取消（T-0760）：旧页面可能还会交，不认，照建普通项目 */
   仅记录用?: boolean;
 };
 
@@ -263,14 +259,12 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     if ("error" in 认) return { ok: false, error: 认.error };
     const 落 = 认节点和回复(输入.跟进);
     if ("error" in 落) return { ok: false, error: 落.error };
-    const 记录用 = 输入.仅记录用 === true && 规则.阶段.仅记录用 === true;
-    if (记录用 && 落.节点 !== 仅记录用节点) return { ok: false, error: `「仅记录用」的项目停在「${仅记录用节点}」，要建在别的进程请取消勾选「仅记录用」` };
-    // 首条沟通的下一步（时间 + 计划）：开了超时回收要填；仅记录用的不回收时不强制（X-147 待定 6，timeout.ts 记沟通要下一步时间）
-    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: 记录用 ? 仅记录用来源 : null }) && !(!记录用 && await 终止免下一步(me, 输入.项目.市场判定));
+    // 首条沟通的下一步（时间 + 计划）：开了超时回收要填（timeout.ts 记沟通要下一步时间）
+    const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: null }) && !(await 终止免下一步(me, 输入.项目.市场判定));
     const 跟进 = 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if ("error" in 跟进) return { ok: false, error: 跟进.error };
-    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）；仅记录用的不是真线索（不进统计），不判
-    const 市场判 = 记录用 ? ({ ok: true, 判: null } as const) : await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText, 指定给自己: 输入.项目.分配方式 === 0 && 分配?.i === 3 });
+    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）
+    const 市场判 = await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进.nextStepText, 指定给自己: 输入.项目.分配方式 === 0 && 分配?.i === 3 });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 
     const 负责人 = await prisma.user.findUnique({ where: { id: 项目.ownerId }, select: { name: true, active: true } });
@@ -286,9 +280,11 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
     }
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建
     if (org) {
-      const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, bizLine: true } }));
+      const 客 = await 看全部(() => prisma.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true, bizLine: true, pool: { select: { customerId: true } } } }));
       const 别线 = await 新建别线问题(me.id, 业务线, "项目", { 客户线: 客?.salesOwnerId === me.id ? 客.bizLine : null, 分出去: 会分出去({ 分配方式: 分配?.i, 负责人: 定时?.接手人 ?? 项目.ownerId, 我: me.id }) }); // 市场成员分得出去的放行（E-1535）
       if (别线) return { ok: false, error: 别线 };
+      const 到点不行 = await 定时建前问题(定时, 客, 业务线); // T-0784：到点一定分不出去的，建前就拒
+      if (到点不行) return { ok: false, error: 到点不行 };
     }
     // 市场成员指定分配先定方向（P-转-26，11-20）：直接指定的负责人、「指定时间」到点的接手人都要在所选方向（业务线内贸 / 外贸）能挑的人里
     const 指定的人 = 定时?.接手人 ?? (指定给别人 ? 项目.ownerId : null);
@@ -328,14 +324,14 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         if (跨线) throw new 整批超上限(跨线);
       }
       if (项目.ownerId !== me.id) {
-        // 新建的是线索阶段，算 1 个（仅记录用的不占持有数，算 0 个，X-147 待定 5）；市场转客户时客户上同事待分配的项目随客户一起进手，照接待分配一起数。
+        // 新建的是线索阶段，算 1 个；市场转客户时客户上同事待分配的项目随客户一起进手，照接待分配一起数。
         // 市场自己的项目跟着客户走不算（同接待分配），所以写之前数、只数这两样（写前核上限）
         const 起 = await 持有上限起点(tx, 规则, 项目.ownerId);
         const 另进 = 起 && 转这位 ? await 数进手的持有项目([customerId], 项目.ownerId, { 同事待分配: true }, tx) : 0;
-        await 写前核上限(tx, 起, (记录用 ? 0 : 1) + 另进, "分配", 建项目超上限尾);
+        await 写前核上限(tx, 起, 1 + 另进, "分配", 建项目超上限尾);
       }
-      // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）；仅记录用的不动
-      const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, 仅记录用: 记录用, db: tx })).node;
+      // 隐藏潜客培育开着且分配方式是暂不分配：落线索验证（first-node-db.ts，M-节点-12 ①）
+      const 起点节点 = (await 新项目起点(分配?.名 ?? 指定分配名, { 原节点: 落.节点, db: tx })).node;
       if (教练建) {
         // 落库前在事务里再核一次（建项目那一笔之前）：中途退组 / 客户删了 / 进了公海 = 整笔回滚（项目和首条沟通都不落）
         const 仍在组 = await 看全部(async () => (await tx.projectMember.count({ where: { userId: me.id, inviteStatus: "JOINED", project: { customerId, deletedAt: null } } })) > 0
@@ -348,8 +344,6 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
           nextStepAt: 跟进.nextStepAt, nextStepText: 跟进.nextStepText,
           // 分配方式：选了的那一项；没选、指定给别人的记「指定分配」。项目来源：另选的，没选带客户来源（P-删-03 建时可选，审核 11-18 P1-1）
           ...新项目默认值(true, { 分配方式: 分配?.名 ?? 指定分配名, 项目来源 }),
-          // 仅记录用（X-147）：不算在推、不进统计，见 system-created.ts
-          ...(记录用 ? { source: 仅记录用来源 } : {}),
         },
       });
       教练状态.项目 = p.id;
@@ -380,8 +374,7 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
         : undefined;
       const 留下: 留下的活 | undefined = 转?.留下;
       // 市场指定给销售：刚建的项目选在潜客培育的进线索验证（审核 11-18，market-assign-node.ts）。
-      // 仅记录用的（X-147 待定 4）不进，停在潜客培育（市场分配进线索验证 本身也跳过仅记录用的，这里先不调）
-      if (指定给别人 && !记录用 && 算市场建给销售(org, me.id, 项目.ownerId)) await 市场分配进线索验证(tx, [p.id], 项目.ownerId, me.id);
+      if (指定给别人 && 算市场建给销售(org, me.id, 项目.ownerId)) await 市场分配进线索验证(tx, [p.id], 项目.ownerId, me.id);
       // 企业版客户状态跟着项目算：多了一个项目（没项目的客户从空变潜在）
       await 看全部(() => 跟着项目重算(tx, 状态开, [customerId]));
       return { projectId: p.id, followUpId: f.id, 留下, 同事待分配: 转?.同事待分配 ?? [] };
@@ -397,8 +390,8 @@ export async function 给客户建项目(输入: 给客户建项目输入): Prom
 
     await recordAudit({
       user: me, action: "create", entity: "Project", entityId: projectId,
-      summary: `客户页新建项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}${记录用 ? "，仅记录用" : ""}），连同首条沟通`,
-      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(记录用 ? { 数据来源: "仅记录用" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
+      summary: `客户页新建项目「${项目.name}」（客户${客户引(客户)}，负责人 ${负责人.name}${分配 ? `，分配方式「${分配.名}」` : ""}），连同首条沟通`,
+      detail: { 项目: 项目.name, 客户: 全称或显名(客户), 负责人: 负责人.name, 金额: 项目.amount, 币种: 项目.currency, 节点: 落.节点, ...(分配 ? { 分配方式: 分配.名 } : {}), ...(分配?.i === 3 && 输入.项目.分配方式 === 0 ? { 原选: "指定分配（负责人是自己，按 P-转-32 记暂不分配）" } : {}), ...(留下 ? { 客户转给: 负责人.name } : {}) },
     });
     // 转走了：这位客户我可能已经看不到了，放开范围，不然推进被拦、静默跳过（同 建档向导）
     if (留下) await 看全部(() => 客户存了推项目(me, customerId, { 新建的: projectId }));

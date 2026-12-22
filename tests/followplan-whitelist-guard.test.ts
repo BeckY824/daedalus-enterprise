@@ -32,6 +32,7 @@ const 白名单 = new Set<string>([
   "src/lib/enterprise/objection-judge.ts",
   "src/lib/enterprise/offboard-handover.ts",
   "src/lib/enterprise/plan-project-guard.ts",
+  "src/lib/enterprise/project-attached.ts", // 只把计划的所属客户跟着项目改（T-0767 / T-0775），不判有没有下一步
   "src/lib/enterprise/project-merge.ts",
   "src/lib/offboard-db.ts",
   "src/lib/offboard-move.ts",

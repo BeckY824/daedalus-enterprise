@@ -43,6 +43,17 @@ export function mergeSteps(list: StepEvent[], e: StepEvent): StepEvent[] {
 }
 
 /**
+ * 这条旧回答当时下面带没带过确认卡（T-0774）。卡本身不存，只看存下的结构，不猜正文：
+ *   - 新存的：refs.带卡（useHomeTurns 落库时记）；
+ *   - 以前存的：步骤里拟卡工具（propose_*）的结果是「建议：…」= 出了卡（agent/tools.ts、project-tools.ts）；没拟成的是「建议不合法：…」「没有这位」等，不算。
+ * 以前的名片识别卡不走 propose_*、也没留标记，认不出来，不标
+ */
+export function 带过确认卡(steps: unknown, refs: unknown): boolean {
+  if (refs && typeof refs === "object" && (refs as { 带卡?: unknown }).带卡 === true) return true;
+  return 认步骤(steps).some((s) => s.label.startsWith("propose_") && typeof s.detail === "string" && s.detail.startsWith("建议："));
+}
+
+/**
  * 库里读回来的那段轨迹，认成 StepEvent[]。
  *
  * **形状对不上的整条丢掉，而不是照单放行。** `AiMessage.steps` 存的是一段自由 JSON，
