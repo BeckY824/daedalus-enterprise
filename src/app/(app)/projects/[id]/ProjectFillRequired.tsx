@@ -15,6 +15,7 @@ import { dayjs } from "@/lib/utils";
 import { 企业客户级别, 企业级别说明 } from "@/lib/enterprise/customer-v2";
 import { 未选占位, 不填项, 去不填, 去多选不填 } from "@/lib/enterprise/dict-kinds";
 import { 必填叫法, 去掉宽的, 缺联系方式前半, 缺联系方式后半, type 必填项 } from "@/lib/project/required";
+import { 财务等待话 } from "@/lib/project/finance-required";
 import { 项目名上限 } from "@/lib/project/wizard";
 import { 成交需求上限 } from "@/lib/project/profile-rules";
 import { 合同状态们, 痛点标注上限, 备货状态们, 物流单号上限, 种子下拉, 状态名, 生效的合同状态, 已备货的备货状态 } from "@/lib/project/proj-fields";
@@ -332,6 +333,8 @@ export function ProjectFillRequired({ p, 联系人们, 能就地改, 改不了�
       <div><span className="proj-where-label">现在在</span> {现在在}</div>
       {缺.length ? (
         <Alert type="warning" showIcon message="还差这些必填，补齐了才能完成这个节点" />
+      ) : p.财务等待 ? (
+        <Alert type="warning" showIcon message={财务等待话(p.财务等待)} />
       ) : (
         <Alert type="success" showIcon message={p.必填 ? "这个节点的必填都齐了，可以推进" : "这个节点没有配必填，可以推进"} />
       )}

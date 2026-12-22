@@ -99,7 +99,7 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of } from "@/lib/enterprise/release-cap-words";
-import { 改项目节点 } from "../sign-date-prompt"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -707,7 +707,7 @@ export default function ProjectDetail({
   // 不弹顶部提示（原型 g.save / g.notice）：页面上做的事成没成写在正文底部的就地小条；弹框里的原因写在框里（跑 的 报错）
   const [就地, 回执条] = useDetailNote();
   const b = useBusiness();
-  const [忙, set忙] = useState(false);
+  const [忙, set忙] = useState(false); const [等预检, set等预检] = useState(false); // 等预检：「完成节点」转圈（T-0755）
   /** 后果框（PR5a）：判无效（dt.invalid）、删回款（dt.pay） */
   const [问后果, 后果框] = useConsequence();
   /** 合同与财务那组（定金、合同金额、居间费、其他费用、可开票）：整组都还空着、本节点也没配这几项必填时默认收起（P2-3） */
@@ -1000,9 +1000,11 @@ export default function ProjectDetail({
   };
 
   /** 结束类（结局）的去处要二次确认（10-30 P2）；异常、要写原因的本来就有自己的框，成功交付没勾齐的 改到 会直接提示 */
-  const 结束确认 = (到: 位置) => {
+  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程") => 推前预检(p.id, 到, 入口, { 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 就地.error, 刷新: () => router.refresh() });
+  const 结束确认 = async (到: 位置) => {
     if (!到.result || 到.result === "异常状态" || (p.企业版 && 要写原因(到.result)) || (是交付(到.result) && 差.length)) return 改到(到);
-    // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回
+    // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回；交付结清的财务项没齐先说原因、不弹框（T-0755）
+    if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程"))) return;
     void 问后果({
       题: `改到「${结局叫法(到.result, 字典)}」？`,
       后果: [
@@ -1146,14 +1148,14 @@ export default function ProjectDetail({
     }
     说在哪(法?.控件 === "勾" ? "在右栏「交付」卡上勾" : "在右栏项目资料里填");
   };
-  const 完成 = () => {
+  const 完成 = async () => {
     if (!完成到) return;
     if (完成到.result) return 结束确认(完成到);
     // 跨阶段（线索→商机、商机→订单）企业版退不回去（nodes.ts 改节点问题），撤销必然被拦：不给撤销条，只写就地回执
     const 跨阶段 = 完成到.phase !== p.phase;
-    // [待客户定 A] 跨阶段先确认（后果框，同 结束确认 的分级：回不来的那条标红，确认键用主色——往前推不是危险的事）
+    // [待客户定 A] 跨阶段先确认（后果框，同 结束确认 的分级：回不来的那条标红，确认键用主色）；必填、财务项没齐先说原因、不弹框（T-0755）
     if (跨阶段 && p.企业版) {
-      const 到 = 完成到;
+      const 到 = 完成到; if (!(await 先预检(到, "完成节点"))) return;
       void 问后果({
         题: "推过去就回不了上一阶段，确定？",
         后果: [
@@ -1356,9 +1358,9 @@ export default function ProjectDetail({
                   }}
                   content={完成补填框}
                 >
-                  <Button className="proj-done-btn" disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
+                  <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} aria-haspopup="dialog" aria-expanded={头部框 === "完成"}>完成节点</Button>
                 </Popover>
-              ) : <Button className="proj-done-btn" disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
+              ) : <Button className="proj-done-btn" loading={等预检} disabled={忙 || !!完成灰} onClick={() => 完成()}>完成节点</Button>, 点灰完成)}
               {菜单.length > 0 && (
                 <Dropdown trigger={["click"]} placement="bottomRight" disabled={忙} menu={{ items: 菜单, onClick: ({ key }) => { if (key === "stop") 开终止(); } }}>
                   <Button className="proj-done-btn split-caret" icon={连体箭头} aria-label="终止进程" />
@@ -1493,12 +1495,10 @@ export default function ProjectDetail({
           </div>
         </div>
       )}
-      {p.必填 && !p.result && !p.必填.还差.length && (
-        <div className="proj-miss is-ok">
-          <div className="proj-miss-t">{齐话}</div>
-        </div>
+      {p.必填 && !p.result && !p.必填.还差.length && !p.财务等待 && (
+        <div className="proj-miss is-ok"><div className="proj-miss-t">{齐话}</div></div>
       )}
-      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{p.财务等待.步 === "首款到账" ? "往下走" : "点交付结清"}还差财务项：{p.财务等待.缺.join("、")}；{p.财务等待.等谁.length ? `在等财务名单里的${p.财务等待.等谁.join("、")}` : "财务名单里还没有人，请系统管理员在设置里加"}</div></div>}
+      {p.财务等待 && !p.result && <div className="proj-miss" data-testid="proj-finance-wait"><div className="proj-miss-t">{财务等待话(p.财务等待)}</div></div>}
       {p.导入订单豁免 && (
         <div className="proj-import-exempt" data-testid="proj-import-order-exempt">
           {导入项目灰字}
@@ -1984,7 +1984,7 @@ export default function ProjectDetail({
       })}
       <div style={{ color: "var(--text-muted)", marginTop: 4 }}>
         {交付了 ? `已经${交付叫法}` : p.企业版
-          ? (交付不在尾款 ?? (差.length ? 交付还差话(差, 交付叫法, true) : `可以点${交付叫法}`))
+          ? (交付不在尾款 ?? (差.length ? 交付还差话(差, 交付叫法, true) : p.财务等待?.步 === "交付结清" ? 财务等待话(p.财务等待) : `可以点${交付叫法}`))
           : 差.length ? `两项都勾上才能点${交付叫法}（还差${差.join("、")}）` : `两项都勾上了，可以点${交付叫法}`}
       </div>
       {/* 售后回访（11-25，E-283）：交付结清了，能记的人在这张卡上直接点「记售后回访」（项目、标记都带好） */}
