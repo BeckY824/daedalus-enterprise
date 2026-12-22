@@ -37,6 +37,39 @@ describe("三档（输入 → 期望）", () => {
     expect(档("金海湾影城", ["金海湾影城"])).toBe("放行");
     expect(档("Zorvex", ["", "Other"])).toBe("放行");
   });
+  it.each(["巩总 13800000001", "巩测总13800000001", "巩总(测试市)", "巩总（微信加的）", "巩总 杭州", "巩总浙江杭州", "巩总 墨西哥", "老巩总-测试市 13800000001", "巩工 13800000001", "巩 总 电话13800000001"])("称呼后面只跟号码 / 地名 / 括号备注 = 提醒：%s", (名) => {
+    expect(判客户名({ 名 }), 名).toMatchObject({ 档: "提醒", 因: "称呼带备注" });
+  });
+  it.each(["巩总 投影咨询", "巩总 测试市 投影咨询", "巩总公司 13800000001", "测试市 13800000001"])("后面还有别的字、本来就是单位的照放行：%s", (名) => {
+    expect(档(名), 名).toBe("放行");
+  });
+  it.each(["巩 总", "巩测　总", "巩 测 总", "欧阳 女士", "巩 工"])("称呼中间带空格照样拦：%s", (名) => {
+    expect(判客户名({ 名 }), 名).toMatchObject({ 档: "拦", 因: "称呼" });
+  });
+  it.each(["ZORV TESTMAN", "ZORV AB TESTMAN", "Zorv·Testman", "Zorv.Testman", "ZORV.TESTMAN", "Z. Testman", "佐夫·测试曼", "ZORV TESTMAN|测试国"])("英文人名全大写、带间隔点 = 提醒：%s", (名) => {
+    expect(档(名), 名).toBe("提醒");
+  });
+  it.each(["ZORVEX", "ZORV TESTMAN LTD", "ZORV TESTMAN CO.", "ZORV INC", "ZORV TESTMAN GMBH", "ZORV AG", "ZORV LED", "zorv.testman", "Z.T.M", "Zorvex.com", "ZORV TESTMAN SHOP"])("公司缩写、单个词、全小写不提醒：%s", (名) => {
+    expect(档(名), 名).toBe("放行");
+  });
+  it("国名以「哥」结尾的不当称呼；人名照旧", () => {
+    for (const 名 of ["测试展会墨西哥", "测试展会 摩洛哥", "测试展会|墨西哥", "石墨西哥"]) expect(档(名), 名).toBe("放行");
+    expect(档("赵测试|墨西哥")).toBe("提醒");
+    expect(档("巩测哥")).toBe("拦");
+    expect(档("测试展会巩哥")).toBe("提醒");
+  });
+  it("英文尊称开头带店铺 / 公司类词 = 提醒，确认能存；没有的照拦", () => {
+    for (const 名 of ["Mr Testman Shop", "Mr.Testman Bar", "Dr. Testman Store"]) {
+      expect(档(名), 名).toBe("提醒");
+      expect(核客户名(名, [], 名), 名).toBeNull();
+    }
+    expect(档("Mr Barman")).toBe("拦");
+  });
+  it("和联系人同名但带单位词 = 提醒；原来就算单位字样的照放行；没有单位词的照拦", () => {
+    for (const 名 of ["测某装饰工程", "测某影视", "Zorvex Shop"]) expect(档(名, [名]), 名).toBe("提醒");
+    for (const 名 of ["测某公司", "测某厂", "测某店", "测某集团", "测某学校"]) expect(档(名, [名]), 名).toBe("放行");
+    for (const 名 of ["巩建设", "测工程师"]) expect(档(名, [名]), 名).toBe("拦");
+  });
   it("待补名只认开头", () => {
     expect(是待补名("名称待补")).toBe(true);
     expect(是待补名("某某名称待补")).toBe(false);
