@@ -3903,7 +3903,6 @@ describe("结算块（财务管理）", () => {
         const 框位 = (await page.getByTestId("proj-settle-base-owner").boundingBox())!;
         expect(框位.x).toBeGreaterThanOrEqual(0);
         expect(框位.x + 框位.width).toBeLessThanOrEqual(宽);
-        if (process.env.T0696_SHOT) await page.getByTestId("proj-settle").screenshot({ path: `${process.env.T0696_SHOT}/settle-${宽}.png` });
         expect(errors).toEqual([]);
       } finally { await page.close(); }
     }
