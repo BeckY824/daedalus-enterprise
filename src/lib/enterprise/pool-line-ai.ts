@@ -1,6 +1,6 @@
 /**
  * AI 材料和待办、日历里「挂在别线公海项目上的」沟通与计划（T-0803，P-公海-21 / E-881）：X³ 取数、智能总结、战前速览、复盘、待办、日历共用。
- * 判定不在这里：沟通走 pool-line-scope.ts 的 别线沟通给看，项目走 pool-line-view.ts 的 别线沟通项目们。
+ * 先排再取的查询条件在 pool-line-gate.ts；这里只剩留下的那几条怎么打码、计划主题怎么遮。判定不在这里：沟通走 pool-line-scope.ts 的 别线沟通给看，项目走 pool-line-view.ts 的 别线沟通项目们。
  */
 import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
@@ -10,7 +10,7 @@ import { 项目在公海 } from "@/lib/project/pool-cond";
 import { 公海文字打码 } from "./phone-mask";
 import type { 谁 } from "./permissions";
 import { 别线沟通给看, 收起话 } from "./pool-line-scope";
-import { 别线沟通项目们, 非别线公海客户条件, 非别线项目沟通条件 } from "./pool-line-view";
+import { 别线沟通项目们, 非别线公海客户条件 } from "./pool-line-view";
 
 /** 首页 AI 列项目时，别线公海项目那一行除了名字只写这句 */
 export const 别线项目说明 = "别业务线的公海项目，只给名字";
@@ -41,19 +41,7 @@ export async function 别线计划们(me: 谁, 计划们: readonly { id: string;
   return new Set(挂.filter((p) => 别.has(p.projectId!)).map((p) => p.id));
 }
 
-/** 只取最近几条沟通之前，先把别线公海项目上别人写的排掉，不然占了名额、遮完是空的。并上原来的可见条件；都没有 = null */
-export async function 排掉别线沟通(me: 谁, 可见: Prisma.FollowUpWhereInput | null): Promise<Prisma.FollowUpWhereInput | null> {
-  const 非别线 = await 非别线项目沟通条件(me);
-  return 可见 && 非别线 ? { AND: [可见, 非别线] } : 可见 ?? 非别线;
-}
-
 export const 沟通在别线话 = "有跟进，但记在别业务线的公海项目上，内容不显示";
-
-/** 一条都没剩时，是真没跟进过（null），还是都记在别线公海项目上（回这句话，不能说没跟进过）。可见 = 排别线之前的可见条件 */
-export async function 沟通全在别线(me: 谁, customerId: string, 可见: Prisma.FollowUpWhereInput | null, 剩: number): Promise<string | null> {
-  if (剩 || !(await 非别线公海客户条件(me))) return null;
-  return (await prisma.followUp.count({ where: { AND: [{ customerId }, 可见 ?? {}] } })) ? 沟通在别线话 : null;
-}
 
 /**
  * 按主题分组、筛、排时用的 where（T-0803）：要遮主题的计划整条排掉，不然分组结果直接列出主题、换着词筛也能试出来。

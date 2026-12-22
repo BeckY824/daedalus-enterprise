@@ -15,7 +15,8 @@ import { 视图外部拒 } from "@/lib/enterprise/view-as";
 import { 客户跟进可见条件 } from "@/lib/enterprise/customer-follow-feed";
 import { 全称或显名, 显名列 } from "@/lib/enterprise/customer-title";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
-import { AI可读沟通, 排掉别线沟通, 沟通全在别线 } from "@/lib/enterprise/pool-line-ai";
+import { 开AI口 } from "@/lib/enterprise/pool-line-gate";
+import { AI可读沟通 } from "@/lib/enterprise/pool-line-ai";
 import { 公海文字打码, 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-mask";
 import { 计量回执, 计量调用, 当前用户id, 取预估点数 } from "@/lib/enterprise/credit-meter";
 
@@ -46,7 +47,7 @@ async function 起草唤醒话术(input: {
 
   // 企业版：挂在我看不到 / 被遮的项目上的沟通不进起草的上文（同客户页沟通记录，P-看-12、P-看-20）；不是企业版只用项目 = 不滤
   const 可见跟进 = await 客户跟进可见条件(user, input.customerId);
-  const 取 = await 排掉别线沟通(user, 可见跟进); // 同事写在别线公海项目上的先排掉再取最近几条（T-0803）
+  const 口 = await 开AI口(user); // 同事写在别线公海项目上的先排掉再取最近几条（T-0803）
   const customer = await prisma.customer.findUnique({
     where: { id: input.customerId },
     select: {
@@ -57,7 +58,7 @@ async function 起草唤醒话术(input: {
       decisionStatus: true,
       remark: true,
       followUps: {
-        ...(取 ? { where: 取 } : {}),
+        where: 口.沟通({}, 可见跟进),
         orderBy: { occurredAt: "desc" },
         take: 8,
         select: { id: true, ownerId: true, type: true, content: true, occurredAt: true, source: { select: { text: true } } },
@@ -67,7 +68,7 @@ async function 起草唤醒话术(input: {
   if (!customer) return { ok: false, error: `${b.customer}不存在` };
   // 留下的别线行是自己写的：打码。一条都没剩时分清是真没跟进过，还是都在别线公海项目上
   customer.followUps = await AI可读沟通(user, customer.followUps, input.customerId);
-  const 别线话 = await 沟通全在别线(user, input.customerId, 可见跟进, customer.followUps.length);
+  const 别线话 = await 口.沟通空话(input.customerId, 可见跟进, customer.followUps.length);
   // 公海里的客户（看得到的）：沟通正文、原文、备注里写的号码 / 微信号也打公海码再喂模型（同客户页简报）
   const 公 = (await 在公海的客户们([input.customerId])).has(input.customerId);
   const 打 = <T extends string | null | undefined>(x: T): T => 公海文字打码(x, 公);

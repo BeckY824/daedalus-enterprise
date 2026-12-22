@@ -141,7 +141,7 @@ describe("二、X³ 取数", () => {
   });
   it("list_projects 公海：别线的只给名、不计数；本线照给", async () => {
     const r = JSON.parse(await 工具(内销, "list_projects", { pooled: true })) as { data: { 总数: number; 项目: Record<string, unknown>[] } };
-    expect(Object.keys(r.data.项目.find((p) => p.id === 池项)!).sort()).toEqual(["id", "名称", "客户", "说明"].sort());
+    expect(Object.keys(r.data.项目.find((p) => p.id === 池项)!).sort()).toEqual(["id", "名称", "说明"].sort());
     expect(r.data.项目.find((p) => p.id === 本池)).toMatchObject({ 下一步: "本池下一步", 阶段: "商机" });
     expect(r.data.总数).toBe(1);
     expect(await 关着(() => 工具(内销, "list_projects", { pooled: true }))).toContain("池项下一步WWW");
@@ -433,16 +433,17 @@ describe("六、按条件查不反推、先排再取、计划太多也查全", (
     expect(await 列(老板, { node: "节点名QQQ" })).toEqual([池项]);
   });
 
-  it("签约明细：别线公海项目只报笔数，不列名字和金额，总数不动；本线的、系统管理员、开关关着照列", async () => {
+  it("签约明细：别线公海项目不列、不算进笔数，只说一句不带数字的说明；本线的、系统管理员、开关关着照列", async () => {
     for (const metric of ["contract_amount", "contract_count"]) {
       const 看 = (id: string) => 查(id, "query_metric", { metric, listParts: true });
       const 他 = (await 看(内销)).data;
       expect(JSON.stringify(他.组成)).not.toContain("探-池项"); expect(JSON.stringify(他)).not.toContain("510001");
       expect(JSON.stringify(他.组成)).toContain("探-本池");
-      expect(他.总笔数).toBe(2); expect(他.已列出).toBe(1);
-      expect(他.别线说明).toContain("1 笔"); expect(他.别线说明).toContain("没列出");
+      // 笔数、金额也不算它：带着时间、负责人去问，多出来的那一笔就说出了它什么时候签、多少钱
+      expect(他.总笔数).toBe(1); expect(他.已列出).toBe(1);
+      expect(他.别线说明).toContain("不在结果和数字里"); expect(他.别线说明).not.toMatch(/\d/);
       for (const r of [await 看(外销), await 看(老板), await 关着(() => 看(内销))]) {
-        expect(JSON.stringify(r.data.组成)).toContain("探-池项"); expect(r.data.别线说明).toBeUndefined();
+        expect(JSON.stringify(r.data.组成)).toContain("探-池项"); expect(r.data.别线说明 ?? "").not.toMatch(/\d/); // 限在一条线的人固定带一句，不随查没查到变
         if (metric === "contract_amount") expect(JSON.stringify(r.data.组成)).toContain("510001");
       }
     }
