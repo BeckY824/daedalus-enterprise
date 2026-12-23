@@ -100,7 +100,7 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField";
-import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { use补填接着, 没推报错, 带已存, 取消推话 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -1281,7 +1281,7 @@ export default function ProjectDetail({
   const 原位 = 阶段与进程(p, 字典, !!p.后售);
   const 位 = { ...原位, 结局: 带流失细分(原位.结局, p.result, p.流失细分) };
   const 关头部框 = () => set头部框(null); const 现在在 = `${位.阶段} · ${位.进程}`;
-  const 补填接着 = use补填接着({ 在: 现在在, 结局: 位.结局 ?? null, 完成不了, 还差: [...节点缺, ...差], 框开着: 头部框 !== null, 别的框开着: 记一条开着 || 验证开着 }, { 开框: () => set头部框("完成"), 关框: 关头部框, 报: 就地.warning });
+  const 补填接着 = useFillAdvance({ 在: 现在在, 结局: 位.结局 ?? null, 完成不了, 还差: [...节点缺, ...差], 框开着: 头部框 !== null, 别的框开着: 记一条开着 || 验证开着 }, { 开框: () => set头部框("完成"), 关框: 关头部框, 报: 就地.warning });
   /** 框里点了要换到别的框（推进 → 结局确认）：先关这个，焦点回到页头（下面 on完成）。「管理沟通」框 M-权限-09 去掉了，改、删在每条沟通的「…」里 */
   /** 「完成节点」框里填不了的必填：关框，打开或滚到能填的地方 */
   const 去补必填 = (去: 窗外去处, 项?: string) => {

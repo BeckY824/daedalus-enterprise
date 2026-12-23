@@ -22,7 +22,7 @@ type 现况 = { 在: string; 结局: string | null; 完成不了?: string; 还�
  * 没推：框在「存完等刷新」时没了（别人先推走、项目有了结局、自己关了框），由页面来说，不然存了没推谁也不知道。
  * 去补：框里点「去项目附件」这类离开的，那一项补上、还停在同一个进程，就把框再打开
  */
-export function use补填接着(现: 现况, 做: { 开框: () => void; 关框: () => void; 报: (话: string) => void }) {
+export function useFillAdvance(现: 现况, 做: { 开框: () => void; 关框: () => void; 报: (话: string) => void }) {
   const [没推, set没推] = useState<{ 在: string; 整句?: string } | null>(null);
   const [等补, set等补] = useState<{ 在: string; 项: string } | null>(null);
   /* eslint-disable react-hooks/set-state-in-effect -- 要等带着新数据的那次渲染才知道原因；都是一次性的，处理完就清 */
