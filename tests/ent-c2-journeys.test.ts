@@ -285,6 +285,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 底 = () => 存项目底价("六号项", 80_000, { 结算币种: null, 底价: null, 底价币种: null });
     await 都拒("填底价", 底);
     成(await 当("甲", 底));
+    await raw.projectMember.create({ data: { projectId: "六号项", userId: id("乙"), inviteStatus: "JOINED" } });
     const 分配 = () => 存提成分配("六号项", { [id("乙")]: 30 });
     await 都拒("分提成", 分配);
     成(await 当("总管", 分配));
