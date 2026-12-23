@@ -189,6 +189,9 @@ it("停下的那句：后面多几个字、换行也认；写到最后一章、�
   for (const s of ["写到第 1 章，发「接着写」继续", "写到第 3 章，发「接着写」继续，我会从第四章开始往下写。", "写到第三章，\n发「接着写」\n继续。", "**写到第 4 章，发「接着写」继续**"]) expect(停在半路(s, 问), s).toBe(true);
   for (const s of ["写到第 20 章，发「接着写」继续", "写到第二十章，发「接着写」继续", "写到第 9 章，全部写完，不用再发「接着写」", "第二十章 正文到此结束。"]) expect(停在半路(s, 问), s).toBe(false);
   expect(停在半路("写到第 20 章，发「接着写」继续", "写一份两万字的手册")).toBe(true); // 没说几章，不猜
+  // 模型写到半句就停、还报正常结束：也算没写完；完整收尾、标题、表格、网址不算
+  for (const s of ["第二章 报价\n- 客户说没有尺寸表。动作：先问用途和数量，再确认下一", "**第二章**\n把样品照片和检测报告一起发给对方，并且约好"]) expect(停在半路(s, 问), s).toBe(true);
+  for (const s of ["把样品照片和检测报告一起发给对方，并且约好下次通话。", "## 第二章 报价之前要问清楚的几件事", "| 阶段 | 要做的动作 | 完成的标准 |", "参考资料见 https://example.com/guide/quotation", "祝工作顺利"]) expect(停在半路(s, 问), s).toBe(false);
 });
 
 it("问待负责人确认的线索验证：列得出自己的，同事的、已进公海的不列（T-0897）", async () => {
@@ -205,4 +208,15 @@ it("问待负责人确认的线索验证：列得出自己的，同事的、已�
   expect(文).toContain("编造待确认");
   expect(文).toContain("负责人确认");
   expect(文).not.toMatch(/编造已进公海|编造同事的/);
+});
+
+it("名下项目上千位时，问待负责人确认的线索验证照样列得出，不报查询超限（T-0965）", async () => {
+  await setSetting("enterprise.rule.org_scope", true); invalidateSettingsCache(); 忘掉企业版范围();
+  const c = await prisma.customer.findFirstOrThrow({ where: { salesOwnerId: 我, pool: { is: null } } });
+  await prisma.project.createMany({ data: Array.from({ length: 1200 }, (_, i) => ({ name: `编造多${i}`, customerId: c.id, ownerId: 我, creatorId: 我, phase: "线索", node: "线索验证" })) });
+  const p = await prisma.project.findFirstOrThrow({ where: { name: "编造多1100" } });
+  await prisma.entLeadVerify.create({ data: { projectId: p.id, pending: "销售终验", verdict: "初验无效" } });
+  const r = await 以谁的身份(我, () => TOOLS.find((t) => t.name === "query_records")!.run(
+    { 表: "线索验证", 条件: [{ 字段: "验证状态", 运算: "等于", 值: "待负责人确认" }] }, { userId: 我, userName: "名", b, recordOffset: 0, proposals: [] } as unknown as ToolContext));
+  expect(JSON.stringify(r.data)).toContain("编造多1100");
 });
