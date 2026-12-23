@@ -2,8 +2,8 @@
  * 左栏每一项记住上次停在哪（T-0903，lib/list-return.ts 末段）：纯函数和读写，没有 window 走内存兜底。
  * 点来点去、滚动、记录看不到，见 nav-memory.ui.test.ts（真壳）
  */
-import { beforeEach, describe, expect, it } from "vitest";
-import { 去一次性, 归属, 忘导航, 导航快照, 解析导航, 记一项, 记导航, 记左栏去, 记直达, 记进入, 记后退, 设列表主人, 清列表记忆, 左栏回来的根, 进来可还原, 是记录页, 记页位, 读页位 } from "@/lib/list-return";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { 去一次性, 归属, 忘导航, 导航快照, 解析导航, 记一项, 记导航, 记左栏去, 记直达, 记进入, 记后退, 设列表主人, 清列表记忆, 左栏回来的根, 进来可还原, 是记录页, 记页位, 读页位, 改去, 拦左栏, 补左栏去, 送回地址 } from "@/lib/list-return";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
 import { 企业版亮项 } from "@/lib/enterprise/nav";
 
@@ -86,7 +86,7 @@ describe("回来", () => {
 });
 
 it("一次性参数不记，筛选和页签留着", () => {
-  for (const k of ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "建项目", "hl"]) expect(去一次性(`/customers/c1?project=p&${k}=1#a`)).toBe("/customers/c1?project=p");
+  for (const k of ["landed", "new", "import", "do", "focus", "giveup", "merged", "crec", "建项目", "hl", "highlight"]) expect(去一次性(`/customers/c1?project=p&${k}=1#a`)).toBe("/customers/c1?project=p");
   expect(去一次性("/dashboard?q=问一句")).toBe("/dashboard");
   expect(去一次性("/dashboard?c=t1")).toBe("/dashboard?c=t1");
   expect(去一次性("/script-library?q=报价")).toBe(`/script-library?${new URLSearchParams({ q: "报价" })}`);
@@ -106,4 +106,45 @@ it("换人看不到上一个人的；退出清掉；站外地址、坏数据不�
   记一项("/pool", "//evil.example"); 记一项("/pool", "https://evil.example"); 记一项("/pool", "/\\evil.example");
   expect(记的()).toEqual({});
   expect(解析导航("坏")).toEqual({});
+});
+
+it("滚动位置表里没有搜索词和号码，换了搜索词认得出不是同一页", () => {
+  const 库 = new Map<string, string>();
+  vi.stubGlobal("window", { sessionStorage: { getItem: (k: string) => 库.get(k) ?? null, setItem: (k: string, v: string) => void 库.set(k, v) } });
+  记页位("/customers?keyword=13800000000", 300, []);
+  记页位("/customers/c1?project=p1", 40, []);
+  记页位("/customers", 7, []);
+  const 存 = [...库.values()].join();
+  expect(存).not.toContain("13800000000");
+  expect(存).not.toContain("keyword");
+  expect(读页位("/customers?keyword=13800000000")?.y).toBe(300);
+  expect(读页位("/customers?keyword=13900000000")).toBeNull();
+  expect(读页位("/customers")?.y).toBe(7);
+  vi.unstubAllGlobals();
+});
+
+it("从一位的详情里点通知、搜索打开另一位：算新点开的，不套上回的沟通筛选；点正文里的照旧算接着看", () => {
+  到("/customers"); 到("/customers/c1");
+  expect(进来可还原("/customers/c2")).toBe(true);
+  记直达(true);
+  expect(进来可还原("/customers/c2")).toBe(false);
+  expect(进来可还原("/customers")).toBe(true);
+});
+
+it("改去、补左栏去、送回地址", () => {
+  到("/overview?tab=block"); 到("/customers/c1"); 到("/dashboard");
+  记左栏去("/customers/c1", "/overview");
+  改去("/customers/c1?project=p"); // 同一位：不作废
+  expect(左栏回来的根("/customers/c1")).toBe("/overview");
+  expect(送回地址("/overview")).toBe("/overview?tab=block");
+  改去("/customers/c2");
+  expect(左栏回来的根("/customers/c1")).toBeNull();
+  expect(送回地址("/skill-score")).toBe("/skill-score");
+  // 拦下的不是左栏那几颗：不补
+  拦左栏({ getAttribute: () => null, closest: () => null } as unknown as Element);
+  补左栏去("/customers/c1");
+  expect(左栏回来的根("/customers/c1")).toBeNull();
+  拦左栏({ getAttribute: () => "/follow-ups/plans", closest: () => ({}) } as unknown as Element);
+  补左栏去("/customers/c1");
+  expect(归属("/customers/c1", 本来("/customers/c1"))).toEqual({ 左: "/customers", 底: "/follow-ups/plans" });
 });

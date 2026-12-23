@@ -450,7 +450,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
     let 下过脚本 = false;
     // 调度（限频、重热、回到页面、补漏）在 lib/prefetch-full 的 开预热器，这里只管外壳自己的：真宽度、先下界面脚本
     const 器 = 开预热器(router, 要, {
-      解析: (k) => 左栏地址此刻.current(k),
+      解析: (k) => 左栏地址此刻.current(k, true),
       // 小屏水合时先按服务端的「不是手机」跑一遍，这里再按真宽度挡一次
       能热: () => !window.matchMedia(手机宽).matches,
     });
@@ -557,7 +557,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
   /** 左栏的一项（主导航和「更多」共用）。选中那块底色仍是同一块在各项之间滑（layoutId） */
   const 一项 = (n: (typeof nav)[number]) => 带名(n.key, n.label, (
     <Link
-      href={左栏地址(n.key)}
+      href={左栏地址(n.key)} data-nav-key={n.key}
       /* 网页版只在悬停停住 120ms / 手指按下时整页预取（默认只取到骨架，点进去还要再等一趟数据）；
          不按视口取（PR-B 11-25）：按视口取的链接每次保存后都被 Next 全部重取一遍，和真点击挤在服务器同一个进程里。
          主组那几页另有空闲预热、保存后重热兜底。桌面端在本机，照旧 */
@@ -759,7 +759,7 @@ export default function AppShell({ user, workspace, 收藏 = [], 项目收藏 = 
                客户、公海先取，每页隔 300ms；菜单一关、点了哪项，没发的就撤掉；名单外的项，手指按到哪一项才取哪一项 */
             onOpenChange={(开) => {
               菜单批.current();
-              菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k) }) : () => {};
+              菜单批.current = 开 && !desktop ? 排预热(router, 菜单预热页, { 间隔: 菜单间隔, 解析: (k) => 左栏地址此刻.current(k, true) }) : () => {};
             }}
             menu={{
               /* 整行可点：label 里塞 <Link> 的话，点在图标或右边空白上只会把菜单关掉。onTouchStart 原样挂到那一行的 li 上 */

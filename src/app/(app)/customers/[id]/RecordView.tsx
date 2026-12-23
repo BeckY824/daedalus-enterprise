@@ -116,7 +116,7 @@ import { 少动, 滚法 } from "@/lib/reduced-motion";
 import { 放进公海, 领取, 撤销公海, 退回原因选项 } from "../pool-actions";
 import { useDeleteCustomers } from "../useDeleteCustomers";
 import { 释义下拉宽 } from "@/components/DictNote";
-import { 客户编号显示 } from "@/lib/customer-no";
+import { 客户编号显示 } from "@/lib/customer-no"; import { useListKeep } from "@/lib/list-keep";
 import { 客户抬头, 客户显名 } from "@/lib/enterprise/customer-title";
 import { 详情展示名, 抬头里的号码型名 } from "@/lib/pool-phone-mask";
 import { 详情背调电话 } from "@/lib/enterprise/primary-contact-phone";
@@ -402,7 +402,7 @@ export default function RecordView({
     return () => 登记详情名(null);
   }, [叫这位]);
 
-  const [filter, setFilter] = useState<string>("全部");
+  const [filter, setFilter] = useListKeep<string>(`list-keep:rec:${customer.id}:type`, "全部"); // 离开再回来还在（T-0903），下面的联系人展开同
   const [memo, setMemo] = useState("");
   /** 无意义沟通（F-052）：速记「直接记」存成一条「其他记录」，框下面边写边说一行；判定一页取一次（记跟进弹窗也用这份） */
   const 判定 = useFollowJudge();
@@ -452,7 +452,7 @@ export default function RecordView({
   // 刚加的联系人（11-03 C1-8）：这一页上排最前、底色闪一下淡掉（只动底色不位移，减弱动态下照样不晃）
   const [刚加的联系人, set刚加的联系人] = useState<string | null>(null);
   /** 企业版左栏联系人（设计语言 D3 · M4-a 方案 A）：先摊开前 3 位，其余收在「展开其余 N 位」后面 */
-  const [其余联系人开, set其余联系人开] = useState(false);
+  const [其余联系人开, set其余联系人开] = useListKeep(`list-keep:rec:${customer.id}:contacts`, false);
   const [我的组开, set我的组开] = useState(true);
   const [同事组开, set同事组开] = useState(false);
   /** 手机上「历史负责人」点「变更记录」开的底部面板（设计语言 D3 · M3-c） */

@@ -2092,3 +2092,27 @@ it("[T-0838] 手机宽：「⋯」和旁边的收起箭头点击区都到 44，�
     expect(await 不横滚(page)).toBe(true);
   } finally { await page.close(); }
 });
+
+it("离开再回来（T-0903）：沟通搜索词、「这位客户全部」、沟通类型、其余联系人展开都还在；新点进来的回默认；别的项目各记各的", async () => {
+  const { page, errors } = await 开(1366, { 八人: true });
+  const 回来 = async (o: 参 = { 八人: true }) => { await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle }); await 画(page, o); };
+  try {
+    const 搜 = page.locator(".rec-zone .proj-search input"), 卡 = page.locator(".cd-comm"), 其余 = page.locator(".rec-contact-rest-btn"), 类型 = 卡.locator(".rec-chip").nth(1);
+    await 搜.fill("项目一");
+    await 其余.click();
+    await 回来();
+    expect(await 搜.inputValue()).toBe("项目一");
+    expect(await 其余.getAttribute("aria-expanded")).toBe("true");
+    await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    await 类型.click();
+    await 回来();
+    expect(await 卡.getByRole("button", { name: "这位客户全部" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await 类型.getAttribute("aria-pressed")).toBe("true");
+    await 画(page, { 八人: true, 选: "p2" });
+    expect(await 卡.getByRole("button", { name: "本项目" }).getAttribute("aria-pressed")).toBe("true");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const 新 = await 开(1366, { 八人: true });
+  expect(await 新.page.locator(".rec-contact-rest-btn").getAttribute("aria-expanded")).toBe("false");
+  await 新.page.close();
+});

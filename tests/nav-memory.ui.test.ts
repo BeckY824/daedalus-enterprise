@@ -13,8 +13,8 @@ let 包 = "";
 const 路由 = `import {useSyncExternalStore as u} from 'react';
   const 听=new Set();const 发=()=>听.forEach(f=>f());window.addEventListener('popstate',()=>setTimeout(发,0));
   const 订=(f)=>{听.add(f);return()=>听.delete(f)};window.__走=[];
-  const 去=(法)=>(h)=>{window.__走.push(h);history[法](null,'',h);window.scrollTo(0,0);发();};
-  const r={push:去('pushState'),replace:去('replaceState'),refresh(){},prefetch(){}};window.__去=r.push;
+  const 去=(法)=>(h)=>{window.__走.push(h);if(window.__挂起)return;history[法](null,'',h);window.scrollTo(0,0);发();};
+  const r={push:去('pushState'),replace:去('replaceState'),refresh(){},prefetch(h){(window.__热??=[]).push(h)}};window.__去=r.push;
   export const useRouter=()=>r;export const usePathname=()=>u(订,()=>location.pathname);
   const 查=()=>u(订,()=>location.search);export const useSearchParams=()=>new URLSearchParams(查());`;
 const 插件: Plugin = { name: "nav-memory", setup(b) {
@@ -31,19 +31,21 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import Link from 'next/link';
     import {usePathname,useSearchParams} from 'next/navigation';
     import MotionTheme from '@/components/MotionTheme';import LandingNote from '@/components/LandingNote';import NavGone from '@/components/NavGone';
-    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';import * as 记 from '@/lib/list-return';import {useNavGo} from '@/lib/nav-pending';
     const 长=(n)=>Array.from({length:n},(_,i)=><p key={i} style={{height:40,margin:0}}>第{i}行</p>);
-    function 页(){const p=usePathname();const q=useSearchParams();
+    function 页(){const p=usePathname();const q=useSearchParams();const 跳=useNavGo();
+      // 设置页拦离开的写法照 SettingsView（真的那份在 ent-settings-leave-dirty.ui.test.ts）
+      if(p==='/settings'&&window.__脏) return <div><h1>设置</h1><button onClick={()=>{const 拦=(e)=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href);e.preventDefault();e.stopPropagation();window.__待去=u.pathname+u.search;记.拦左栏?.(a);document.removeEventListener('click',拦,true)};document.addEventListener('click',拦,true)}}>弄脏</button><button onClick={()=>{记.补左栏去?.(window.__待去);跳.push(window.__待去)}}>放弃并离开</button></div>;
       const 单=/^\\/customers\\/([^/]+)$/.exec(p);
       if(单&&(window.__没了||[]).includes(单[1])) return <NavGone><h1>没有找到这条记录</h1></NavGone>;
-      if(单) return <div className="rec-page" key={单[1]}><h1>客户 {单[1]} {q.get('project')}</h1>{q.get('do')&&<b>弹窗</b>}<div className="rec" id="栏" style={{height:300,overflowY:'auto'}}>{长(80)}</div></div>;
+      if(单) return <div className="rec-page" key={单[1]}><h1>客户 {单[1]} {q.get('project')}</h1>{q.get('do')&&<b>弹窗</b>}<div className="rec" id="栏" style={{height:300,overflowY:'auto'}}>{长(window.__短?50:80)}</div></div>;
       return <div key={p}>{p==='/customers'&&<LandingNote 路径={p}/>}<h1>页 {p}{'?'+q}</h1>
         {['a','b','gone'].map(x=><Link key={x} href={'/customers/'+x+'?project=p'+x}>开{x}</Link>)}<Link href="/customers/a?project=pa&do=followup&landed=1">开a记跟进</Link>
-        <button onClick={()=>history.replaceState(history.state,'',p+'?view=季')}>换档</button>
+        <button onClick={()=>跳.push('/customers/a?project=pa')}>行a</button><button onClick={()=>history.replaceState(history.state,'',p+'?view=季')}>换档</button>
         <table><tbody>{Array.from({length:60},(_,i)=><tr key={i} className="ant-table-row" style={{height:40}}><td>{i}</td></tr>)}</tbody></table></div>;}
     function 根(){const [人,set人]=React.useState('甲');window.__换人=set人;
       return <MotionTheme><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
-        <Shell key={人} user={{id:人,name:人,email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 预热="none"
+        <Shell key={人} user={{id:人,name:人,email:'qa@example.test',role:'ADMIN',title:''}} workspace={{name:'工作区'}} desktop={false} 反馈去向="none" 预热={window.__预热?.split(',')??[]}
           企业版项目 企业版 手机底栏 有开票入口 有教练台入口 有能力矩阵入口 有话术库入口 pane={null} ai={null} 要跟={{逾期:0,今天:0}} 收藏={[{id:'fav',name:'收藏客户'}]} 项目收藏={[]}
           全局搜索={async()=>({客户:[],项目:[],联系人:[]})}><页/></Shell></BusinessProvider></App></MotionTheme>;}
     createRoot(document.getElementById('root')).render(<根/>);` } });
@@ -197,5 +199,108 @@ it("手机底栏同一套：客户、待办各回各的上次", async () => {
   expect(await 在(page)).toBe("/customers/b?project=pb");
   await 底("待办");
   expect(await 在(page)).toBe("/follow-ups/plans");
+  await page.context().close();
+}, 30_000);
+
+type 窗 = { __脏?: boolean; __没了?: string[]; __挂起?: boolean; __短?: boolean; __预热?: string; __热?: string[] };
+const 设 = (page: Page, v: 窗) => page.evaluate((v) => void Object.assign(window, v), v);
+
+it("设置有没存的改动，点左栏被拦、再「放弃并离开」：归点的那一项，另一项的上次位置不动，滚动照样还原；目标没了照常送回列表", async () => {
+  const page = await 开("/customers?keyword=x");
+  await 设(page, { __脏: true });
+  await 正文点(page, "开a");
+  await 点(page, "公海");
+  await 正文点(page, "开b");
+  await page.evaluate(() => { document.getElementById("栏")!.scrollTop = 420; });
+  await page.waitForTimeout(250);
+  const 离开 = async () => {
+    await 点(page, "设置");
+    await page.getByRole("button", { name: "弄脏" }).click();
+    await 点(page, "公海");
+    expect(await 在(page)).toBe("/settings");
+    await page.getByRole("button", { name: "放弃并离开" }).click();
+  };
+  await 离开();
+  expect(await 在(page)).toBe("/customers/b?project=pb");
+  expect(await 亮(page)).toEqual(["公海"]);
+  expect(await 栏(page, "客户").getAttribute("href")).toBe("/customers/a?project=pa");
+  await expect.poll(() => page.evaluate(() => document.getElementById("栏")!.scrollTop)).toBe(420);
+  await 设(page, { __没了: ["b"] });
+  await 离开();
+  await expect.poll(() => 在(page)).toBe("/pool");
+  expect(await page.getByText("刚才那位客户现在看不到了").count()).toBe(1);
+  await page.context().close();
+}, 30_000);
+
+it("记录没了送回这一项：复盘、开票、教练台、能力矩阵、话术库也带着原来的筛选", async () => {
+  for (const [名, 址] of [["复盘", "/overview?tab=block&ownerId=u1"], ["开票", "/invoicing?status=wait&page=3"], ["教练台", "/coach-desk?x=1"], ["能力矩阵", "/skill-score?m=1"], ["话术库", "/script-library?q=k&scene=s"]] as const) {
+    const page = await 开(址);
+    await 正文点(page, "开b");
+    await 点(page, "首页");
+    await 设(page, { __没了: ["b"] });
+    await 点(page, 名);
+    await expect.poll(() => 在(page), { message: 名 }).toBe(址);
+    expect(await page.getByText("刚才那位客户现在看不到了").count(), 名).toBe(1);
+    await page.context().close();
+  }
+}, 60_000);
+
+it("点了左栏、新页还没出来又点正文里另一位（链接、整行跳转都试）：算眼前这一项的，不归到左栏那一项", async () => {
+  for (const 点法 of ["链接", "整行"]) {
+    const page = await 开("/pool");
+    await 正文点(page, "开b");
+    await 点(page, "客户");
+    await 设(page, { __挂起: true });
+    await 点(page, "公海");
+    await 设(page, { __挂起: false });
+    if (点法 === "链接") await 正文点(page, "开a");
+    else await page.getByRole("button", { name: "行a" }).click();
+    expect(await 亮(page), 点法).toEqual(["客户"]);
+    expect(await 栏(page, "公海").getAttribute("href"), 点法).toBe("/customers/b?project=pb");
+    await page.context().close();
+  }
+  // 等的时候点一下空白不算改主意
+  const page = await 开("/pool");
+  await 正文点(page, "开b");
+  await 点(page, "客户");
+  await 设(page, { __挂起: true });
+  await 点(page, "公海");
+  await page.locator("h1").click();
+  await 设(page, { __挂起: false });
+  await page.evaluate(() => (window as unknown as { __去: (h: string) => void }).__去("/customers/b?project=pb"));
+  await expect.poll(() => 亮(page)).toEqual(["公海"]);
+  await page.context().close();
+}, 40_000);
+
+it("内容比离开时短：滚到能到的最近处就停，不一直重试", async () => {
+  const page = await 开("/customers");
+  await 正文点(page, "开a");
+  await page.evaluate(() => { document.getElementById("栏")!.scrollTop = 2000; });
+  await page.waitForTimeout(250);
+  await 点(page, "首页");
+  await 设(page, { __短: true });
+  await 点(page, "客户");
+  await page.waitForTimeout(4000);
+  // 落在能到的最底下
+  expect(await page.evaluate(() => { const e = document.getElementById("栏")!; return e.scrollTop > 0 && e.scrollHeight - e.clientHeight - e.scrollTop < 2; })).toBe(true);
+  // 停了以后程序自己改滚动位置不再被拉回去
+  await page.evaluate(() => { document.getElementById("栏")!.scrollTop = 10; });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => document.getElementById("栏")!.scrollTop)).toBe(10);
+  await page.context().close();
+}, 30_000);
+
+it("空闲预热：记着的是一条记录就热这一项的列表，不热详情；悬停照旧取真要去的那页", async () => {
+  const page = await 开("/pool?tab=project");
+  await 正文点(page, "开b");
+  await 点(page, "首页");
+  await page.reload();
+  await 设(page, { __预热: "/customers,/pool" });
+  await 挂(page);
+  const 热 = () => page.evaluate(() => (window as unknown as { __热?: string[] }).__热 ?? []);
+  await expect.poll(async () => (await 热()).length, { timeout: 8000 }).toBe(2);
+  expect(await 热()).toEqual(["/customers", "/pool?tab=project"]);
+  await 栏(page, "公海").hover();
+  await expect.poll(热).toContain("/customers/b?project=pb");
   await page.context().close();
 }, 30_000);

@@ -126,7 +126,7 @@ import type { 回款 } from "@/lib/project/payment-db";
 import ProjectRelate from "./ProjectRelate";
 import { useFormDraft, 草稿范围 } from "@/components/FormDraft";
 import { 问放弃 } from "@/lib/discard-ask";
-import { 有字 } from "@/lib/form-draft";
+import { 有字 } from "@/lib/form-draft"; import { useListKeep } from "@/lib/list-keep";
 import { 动作出错话, 出错原话, 刷新再提交话 } from "@/lib/stale-deploy";
 import { 本人改沟通过时话, 本人改过时提示, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
 import type { 项目关联 } from "@/lib/project/relate";
@@ -765,9 +765,9 @@ export default function ProjectDetail({
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
   const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
   const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
-  const [搜, set搜] = useState("");
+  const [搜, set搜] = useListKeep(`list-keep:proj:${p.id}:q`, ""); // 只在手里这些沟通里筛，不重新取数；离开再回来还在（T-0903）
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
-  const [看全部沟通, set看全部沟通] = useState(false);
+  const [记看全部, set看全部沟通] = useListKeep(`list-keep:proj:${p.id}:all`, false); const 看全部沟通 = 记看全部 && !!嵌入 && !嵌入.无全部沟通; // 独立项目页、没有这颗钮时不认
   /** 负责人点了「隐藏接手前」（11-02）：只是不显示，默认显示全部 */
   const [只看接手后, set只看接手后] = useState(false);
   /** 企业版页头具名按钮开的那个框（10-31 R6），一次只开一个 */

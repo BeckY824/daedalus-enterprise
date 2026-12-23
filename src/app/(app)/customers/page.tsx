@@ -8,7 +8,7 @@ import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
-import HandoverPending from "./HandoverPendingLazy";
+import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
@@ -211,7 +211,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} />;
+      const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }

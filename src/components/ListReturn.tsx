@@ -13,7 +13,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useRememberedLists } from "@/components/BackToList";
 import LandingNote from "@/components/LandingNote";
 import { 底栏亮根 } from "@/lib/enterprise/mobile-tabs";
-import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记页位, 读页位, 内滚位 } from "@/lib/list-return";
+import { 列表行已出现, 列表种of, 左栏列表种, 是详情页, 是记录页, 现在滚到, 滚回, 读滚动, 记地址, 记滚动, 记后退, 记进入, 归属, 去一次性, 记导航, 导航快照, 解析导航, 订阅地址, 左栏回来的根, 改最近, 记直达, 记页位, 读页位, 内滚位, 改去, 没在加载 } from "@/lib/list-return";
 
 /** 当前地址（路径 + 查询串），和 记地址 存的同一个写法 */
 function useHereHref() {
@@ -74,7 +74,7 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
     let 取消: (() => void) | undefined;
     if (目标 && (目标.y > 0 || 目标.内.length)) {
       滚回中.current = true;
-      取消 = 滚回(目标.y, () => (滚回中.current = false), undefined, 种 ? 列表行出来了 : undefined, 目标.内);
+      取消 = 滚回(目标.y, () => (滚回中.current = false), undefined, 种 ? 列表行出来了 : 没在加载, 目标.内, true);
     } else if (种) {
       记滚动(种, href, 现在滚到());
     }
@@ -99,7 +99,11 @@ export function ListMemory({ 自然 = "" }: { 自然?: string }) {
     */
     const 动 = (e: Event) => {
       if (e.type === "keydown" && (e as KeyboardEvent).key !== "Enter") return;
-      记直达(e.target instanceof Element && !!e.target.closest(直达处));
+      const 点的 = e.target instanceof Element ? e.target : null;
+      记直达(!!点的?.closest(直达处));
+      const 链 = 点的?.closest<HTMLAnchorElement>("a[href]");
+      // 点左栏还没到、又点了别的站内链接：以后点的为准（左栏自己那几颗随后会再报一次）。新开窗口的不算
+      if (链 && 链.origin === location.origin && 链.target !== "_blank" && !(e as MouseEvent).metaKey && !(e as MouseEvent).ctrlKey && !(e as MouseEvent).shiftKey) 改去(链.pathname);
       if (location.pathname !== pathname) return;
       if (pathname !== "/settings") 记导航(归属(pathname, 本来), pathname, 去一次性(地址栏()));
       记位();
@@ -127,18 +131,22 @@ export function useNavOwner(自然: string, 栏: "左" | "底" = "左"): string 
   return useSyncExternalStore(订阅地址, () => 归属(pathname, { 左: 自然, 底: 自然 })[栏], () => 自然);
 }
 
-/** 左栏一项的链接（底 = 手机底栏）。亮着 = 现在亮的那一项 */
-export function useRailHref(亮着: string, 栏: "左" | "底" = "左"): (key: string) => string {
+/**
+ * 左栏一项的链接（底 = 手机底栏）。亮着 = 现在亮的那一项。
+ * 预热 = 空闲、开菜单时成批取的：记着的是一条记录就改取这一项的列表（详情整页比列表重，不替人还没点的一下去算）；悬停、按下照旧取真要去的那页
+ */
+export function useRailHref(亮着: string, 栏: "左" | "底" = "左"): (key: string, 预热?: boolean) => string {
   const 地址们 = useRememberedLists();
   const raw = useSyncExternalStore(订阅地址, 导航快照, () => "");
   const 记的 = useMemo(() => 解析导航(raw), [raw]);
   const pathname = usePathname();
   const 在详情 = 是详情页(pathname);
-  return (key: string) => {
+  return (key: string, 预热 = false) => {
     const 键 = 栏 === "底" ? `m:${key}` : key;
     const 种 = 左栏列表种(key);
     const 列表 = (在详情 && 种 && 地址们[种]) || key;
-    if (key !== 亮着) return 记的[键] ?? 记的[`外:${键}`] ?? 列表;
+    const 上次 = 记的[键];
+    if (key !== 亮着) return (预热 && 上次 && 是记录页(上次.split("?")[0]) ? undefined : 上次) ?? 记的[`外:${键}`] ?? 列表;
     return (是记录页(pathname) && 记的[`外:${键}`]) || 列表;
   };
 }

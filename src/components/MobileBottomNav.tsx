@@ -45,7 +45,7 @@ export default function MobileBottomNav({ 路径, 左栏键, 客户叫法, 要�
           return (
             <a
               key={t.key}
-              href={地址(t.href)}
+              href={地址(t.href)} data-nav-key={t.href}
               className={类}
               aria-current={t.选中 ? "page" : undefined}
               aria-label={t.角标 && 要跟说法 ? `${t.label}，${要跟说法}` : t.label}

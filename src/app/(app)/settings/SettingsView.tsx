@@ -9,7 +9,7 @@ import { ConfigProvider } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
-import { useNavGo } from "@/lib/nav-pending"; import { 记一项 } from "@/lib/list-return";
+import { useNavGo } from "@/lib/nav-pending"; import { 记一项, 拦左栏, 补左栏去 } from "@/lib/list-return";
 import "./settings.css";
 import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
@@ -447,7 +447,7 @@ export default function SettingsView({
       e.preventDefault();
       e.stopPropagation();
       set待跳(null);
-      set待去(u.pathname + u.search + u.hash);
+      set待去(u.pathname + u.search + u.hash); 拦左栏(a);
     };
     document.addEventListener("click", 拦, true);
     return () => document.removeEventListener("click", 拦, true);
@@ -671,7 +671,7 @@ export default function SettingsView({
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
               <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) 导航.push(h); }}>放弃并离开</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) { 补左栏去(h); 导航.push(h); } }}>放弃并离开</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}
