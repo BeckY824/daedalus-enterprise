@@ -7,7 +7,7 @@ import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
 import { ArrowLeftOutlined } from "@ant-design/icons";
-import { Button, Card, Checkbox, Collapse, Empty, Input, Modal, Pagination, Select, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Checkbox, Collapse, Empty, Input, Modal, Pagination, Select, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead, UserCell } from "@/components/ui";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -63,17 +63,18 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   const 筛后 = 显示条 ? 筛人们(人们, 词, 成员) : 人们;
   const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <Link href="/projects" className="plans-back ho-back" data-testid="handover-back"><ArrowLeftOutlined />返回项目<LinkPending /></Link>
       <PageHead
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
+      <div className="wmod-stack">
       {下属.length > 0 && <OffboardReport 下属={下属} />}
       {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
-        <div className="ho-bar" data-testid="handover-bar">
+        <div className="ho-bar list-bar wmod wmod-bar" data-testid="handover-bar">
           <Input.Search className="ho-q" allowClear placeholder="搜离职成员、客户或项目名" value={词} onChange={(e) => { set词(e.target.value); set页(1); }} aria-label="搜索待交接" />
           <Select
             className="ho-who"
@@ -90,17 +91,18 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         </div>
       )}
       {人们.length && !筛后.length ? (
-        <Card><Empty description="没有符合条件的离职成员" /></Card>
+        <Card className="wmod"><Empty description="没有符合条件的离职成员" /></Card>
       ) : 人们.length ? (
-        <Space orientation="vertical" size={16} style={{ width: "100%" }}>
+        <>
           {本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
-        </Space>
+        </>
       ) : (
-        <Card><Empty description="没有待交接的离职成员" /></Card>
+        <Card className="wmod"><Empty description="没有待交接的离职成员" /></Card>
       )}
       {筛后.length > 20 && (
         <div className="ho-pager"><Pagination size="small" current={当前页} pageSize={20} total={筛后.length} showSizeChanger={false} onChange={set页} /></div>
       )}
+      </div>
     </div>
   );
 }
@@ -358,7 +360,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
     <Card
       id={`ho-card-${p.id}`}
       ref={卡Ref}
-      className={定位 ? "ls-ho-card-focus" : undefined}
+      className={定位 ? "wmod ls-ho-card-focus" : "wmod"}
       data-focus={定位 ? "1" : undefined}
       size="small"
       title={
@@ -399,7 +401,7 @@ function PersonCard({ p, 候选: 候选全, 同线, 平均候选, 冷却, 项目
       )}
       {人工 && !p.整包 && !p.交接中 && <ManualAssign 人={p.id} 候选={人工.候选} 单条等确认={p.单条等确认} 忙={忙 === "manual"} 做={做} />}
       {p.客户.length > 0 && (
-        <div className="ls-ho-filter" role="group" aria-label={`筛选${b.customer}`}>
+        <div className="ls-ho-filter list-bar" role="group" aria-label={`筛选${b.customer}`}>
           {(["国家", "省", "市", "区", "级别"] as const).map((k) => (
             <FilterSelect<string[]> key={k} mode="multiple" allowClear maxTagCount="responsive" className="ls-ho-filter-s" aria-label={k === "级别" ? `${b.customer}级别` : k}
               placeholder={k === "级别" ? "全部级别" : `全部${k === "国家" ? "国家" : k === "省" ? "省" : k === "市" ? "市" : "区"}`}
@@ -489,7 +491,7 @@ function OffboardReport({ 下属 }: { 下属: 人[] }) {
   const [谁, set谁] = useState("");
   const 名 = 下属.find((u) => u.id === 谁)?.name ?? "";
   return (
-    <Card size="small" style={{ marginBottom: 16 }}>
+    <Card size="small" className="wmod">
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
         <Typography.Text style={{ fontSize: 13 }}>给直属下属办离职</Typography.Text>
         <Select
@@ -582,7 +584,7 @@ function TriPending({ 人们 }: { 人们: 离职待交接[] }) {
     { title: "原直属上级", dataIndex: "原直属上级", width: "16%", ellipsis: true, render: (v: string | null) => <span title={v ?? undefined} style={省略}>{v ?? 空值符}</span> },
   ];
   return (
-    <Card size="small" className="tri-pending" title={`已标待交接 / 等确认（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
+    <Card size="small" className="tri-pending wmod" title={`已标待交接 / 等确认（${行们.length}）${超期数 ? ` · 超期 ${超期数}` : ""}`}>
       <Typography.Paragraph type="secondary" className="tri-pending-p">
         已停用账号名下、到了回收节点被标「待交接」的{b.customer}，和离职交接还在等接手人确认的{b.customer}。挂起超过 15 个工作日或 30 个自然日（哪条先到算哪条）的标红；交给谁在下面各人的卡片里交。
       </Typography.Paragraph>

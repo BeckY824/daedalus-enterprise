@@ -433,7 +433,7 @@ export default function PlansView({
   const 空了 = 全部.length === 0 && done.length === 0 && 项目下一步.length === 0;
 
   return (
-    <div className={嵌入 ? "plans-embed" : "plans-page"}>
+    <div className={嵌入 ? "plans-embed" : "plans-page wmod-page"}>
       {/* 「沟通记录」主页 11-15 删了（沟通在客户档案里看）：页头只剩「新建计划」。
           「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里。
           UI-1208e B1 方案 C：整页限定居中阅读宽 + 「返回客户列表」；嵌入抽屉时没有页头，新建钮在正文顶 */}
@@ -463,7 +463,7 @@ export default function PlansView({
 
       {项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
       {空了 ? (
-        <div className="card-soft">
+        <div className={嵌入 ? "card-soft" : "wmod"}>
           <EmptyState
             title="还没有排任何跟进"
             hint={`跟进计划是「下次什么时候、找谁、谈什么」。排好之后，到时间了这一页会把它顶到最前面。`}
@@ -472,7 +472,7 @@ export default function PlansView({
         </div>
       ) : (
         <>
-          <Space wrap style={{ marginBottom: 16 }}>
+          <Space wrap className="plans-bar wmod-gapbar">
             {/* 值固定「待办 / 已完成」、字上带数：记下来的值不跟着条数变（29R 推广） */}
             <Segmented value={String(看).startsWith("已完成") ? "已完成" : "待办"} onChange={set看} options={[{ value: "待办", label: "待办" }, { value: "已完成", label: `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}` }]} />
             {!只有我 && <Segmented value={scope} onChange={setScope} options={["我的", "全部成员"]} />}

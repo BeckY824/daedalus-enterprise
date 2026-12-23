@@ -35,7 +35,7 @@ export async function 已登录吗(): Promise<boolean> {
 export default async function NotFound() {
   const 登录了 = await 已登录吗();
   return (
-    <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", padding: 24 }}>
+    <div className="state-full">
       <StatePage
         标题="没有找到这个页面"
         说明="这个地址不对应任何一个页面——可能是链接打错了，也可能是这一页改过地址。回首页从侧栏走一遍最快。"

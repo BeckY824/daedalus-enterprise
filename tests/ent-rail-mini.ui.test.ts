@@ -14,7 +14,7 @@ import { 左栏收窄 } from "@/lib/rail-mini";
 describe("左栏收窄（路由）", () => {
   it("只认客户详情 /customers/<id>", () => {
     expect(["/customers/c1", "/customers/abc123", "/customers/c1?tab=x"].map(左栏收窄)).toEqual([true, true, true]);
-    expect(["/customers", "/customers/", "/customers/new", "/customers/import", "/customers/c1/edit", "/projects/p1", "/pool", "/dashboard", "", null, undefined].map(左栏收窄)).toEqual(Array(11).fill(false));
+    expect(["/customers", "/customers/", "/customers/new", "/customers/import", "/customers/dupes", "/customers/merge-requests", "/customers/c1/edit", "/projects/p1", "/pool", "/dashboard", "", null, undefined].map(左栏收窄)).toEqual(Array(13).fill(false));
   });
 });
 

@@ -145,17 +145,17 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
   return (
     <div id="xmerge" className="mrq-stack">
       {要等我卡.length > 0 && (
-        <Card title={<span>项目合并 · 等我确认{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small">
+        <Card title={<span>项目合并 · 等我确认{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-wait-list">{要等我卡.map(等我卡)}</ul>
         </Card>
       )}
       {可作废.length > 0 && (
-        <Card title="项目合并 · 系统管理员：待确认的申请" size="small">
+        <Card title="项目合并 · 系统管理员：待确认的申请" size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-void-list">{可作废.map(作废卡)}</ul>
         </Card>
       )}
       {我发起.length > 0 && (
-        <Card title="项目合并 · 我发起的" size="small">
+        <Card title="项目合并 · 我发起的" size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-mine-list">{我发起.map(我发起卡)}</ul>
         </Card>
       )}

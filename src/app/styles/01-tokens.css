@@ -169,6 +169,8 @@
   --shell-pane-bg: var(--panel);       /* 中栏底：白 */
   --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
   --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
+  --wmod-gap: var(--s4);               /* 白块之间的空（.wmod-stack，T-0919） */
+  --wmod-in-bg: var(--row-hover);      /* 白块里再分组的浅底（.wmod-in） */
   --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
   --nav-h: 40px;                       /* 左栏一行的高 */
   --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;

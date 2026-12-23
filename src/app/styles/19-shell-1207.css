@@ -77,8 +77,8 @@
    客户列表 / 公海：DataList 传 白底 → 整块（筛选条 + 表格 + 分页）一个 .wmod，表格自己的表头线、行分隔线照旧。
    客户详情：.rec-page 里所有卡（左栏资料块、项目区各卡）都按白色模块画，块内标题和内容之间不画实线。
    头部（返回、客户名、标签行、发起点评 / 更多操作）直接放在底色上，不另套白块（首页对话区的标题栏也是直接在卡上，这里页头在卡外，放底色上最干净）。 */
-:root:root .shell:has(:is(.rec-page, .list-wmod)) { background: var(--shell-gap-bg); }
-:root:root .shell:has(:is(.rec-page, .list-wmod)) > .main { background: transparent; }
+:root:root .shell:has(:is(.rec-page, .list-wmod, .wmod-page)) { background: var(--shell-gap-bg); }
+:root:root .shell:has(:is(.rec-page, .list-wmod, .wmod-page)) > .main { background: transparent; }
 :root:root :is(.wmod, .rec-page .rec-card, .rec-page .ant-card, .proj-wrap .ant-card) { background: var(--shell-card-bg); border: 0; border-radius: var(--r-pop); box-shadow: none; }
 :root:root .rec-page .rec-rail-blocks, :root:root .rec-page .rec-col-blocks { background: transparent; }
 /* 块内标题行和内容之间：不画实线，靠留白 */
@@ -114,15 +114,25 @@
 @media (min-width: 1200px) and (max-width: 1439px) { :root:root .list-wmod > .pipe-top.list-bar .ant-input-affix-wrapper.fp-search { width: 184px; } }
 /* 手机：这两页一排最多两格，留得出内边距，筛选和看板列不贴住白块的边（客户页一排三格才收到 0） */
 @media (max-width: 767px) {
-  :root:root :is(.proj-page, .leads-page) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
+  :root:root :is(.proj-page, .leads-page, .chan-list) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); }
   /* 下拉的字离胶囊边和电脑一样：客户页收到 4px 也是因为一排三格 */
-  :root:root :is(.proj-page, .leads-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
-  :root:root :is(.proj-page, .leads-page) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
+  :root:root :is(.proj-page, .leads-page, .chan-list) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-content { padding-inline-start: 13px; }
+  :root:root :is(.proj-page, .leads-page, .chan-list) .list-wmod .list-bar .ant-select.ant-select-outlined .ant-select-suffix { margin-inline: 4px 13px; }
 }
 :root:root .wmod.proj-inbox { margin-bottom: var(--s4); }
-:root:root .wmod.proj-inbox > .ant-card-head { border-bottom: 0 !important; }
-:root:root .wmod.proj-inbox > .ant-card-head + .ant-card-body { padding-top: 0; }
+:root:root .wmod.ant-card > .ant-card-head { border-bottom: 0 !important; }
+:root:root .wmod.ant-card > .ant-card-head + .ant-card-body { padding-top: 0; }
 .proj-inbox-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+/* 不是 DataList 的页（T-0919）：页面最外层 .wmod-page（只管把底换成灰）；几块上下排用 .wmod-stack（块间距 --wmod-gap 只在这里定）；
+   块 = .wmod + .wmod-pad（有内边距）或 .wmod-bar（一排筛选 / 切换）；块里再分组用 .wmod-in（浅底、不画框），别再套带边的框；
+   直接放在灰底上的一排切换加 .wmod-gapbar（分段的槽和灰底几乎同色，深一档才看得见）。
+   DataList 传 白底="分块"：筛选条一块、表格一块，中间的汇总自己是几块（渠道页） */
+.wmod-stack, .dl-parts { display: flex; flex-direction: column; gap: var(--wmod-gap); min-width: 0; }
+.wmod-pad { padding: var(--card-pad); min-width: 0; }
+.wmod-bar { padding: var(--s3) var(--card-pad); min-width: 0; }
+:root:root .wmod-in { background: var(--wmod-in-bg); border: 0; border-radius: var(--r-card); box-shadow: none; }
+:root:root .wmod-gapbar .ant-segmented { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+@media (max-width: 767px) { .wmod-pad, .wmod-bar { padding: var(--s3); } }
 .proj-inbox-row + .proj-inbox-row { margin-top: var(--s2); }
 
 /* ---------- 客户详情二轮（12-07 用户）----------
@@ -299,3 +309,15 @@
 .home-share-confirm .sc-bar, .share-confirm-page .sc-bar { align-items: flex-start; }
 .home-share-confirm .sc-bar-text, .share-confirm-page .sc-bar-text { overflow: visible; white-space: normal; overflow-wrap: anywhere; }
 
+/* ---------- 圆角白块 · 乙包各页共用（T-0919）----------
+   .wmod-page 里的 DataList 手机留内边距（同项目页：一排最多两格，放得下）；卡片块里的表格不再自己画圆角和影子；
+   .wmod-ctl：这一页的小按钮、小下拉统一 32 高（只改高，左右内边距不动，操作列放得下） */
+@media (max-width: 767px) { :root:root .wmod-page .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
+:root:root .wmod.ant-card .ant-table-wrapper .ant-table { box-shadow: none; border-radius: 0; }
+@media (min-width: 768px) {
+  :root:root .wmod-ctl .ant-btn.ant-btn-sm, :root:root .wmod-ctl .ant-select.ant-select-sm { height: var(--ctl-h); min-height: var(--ctl-h); border-radius: var(--r-ctl); }
+}
+/* 手机卡片（DataList 手机卡）在白块里用浅底分开，不再描边 */
+:root:root .wmod-page .list-wmod .dl-card { border: 0; background: var(--wmod-in-bg); }
+/* 壳外的找不到页：整页灰底，说明在中间一个白块里 */
+.state-full { min-height: 100vh; display: grid; place-items: center; padding: var(--s5); box-sizing: border-box; background: var(--shell-gap-bg); }
