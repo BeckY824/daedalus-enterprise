@@ -40,7 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen";
+import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen"; import { 在等判的 } from "./lead-verify-guard";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -381,7 +381,7 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean):
   const r = await 放回公海(me, 核.p.id, undefined, { 验证放行: true });
   if (!r.ok) return r;
   // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
-  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交 };
+  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交(r.归) };
   await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 核.p.id, step: "销售认领", verdict: "退回公海", userId: me.id, at: 时 } }));
   return { ok: true };
 }
@@ -549,7 +549,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
   return 补项目去(me, await 待复核带凭证(me, await 看全部(async () => {
     const [行, org] = await Promise.all([
       prisma.entLeadVerify.findMany({
-        where: { pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } },
+        where: 在等判的(),
         include: { project: { select: 项目列 } },
         orderBy: { updatedAt: "asc" },
         take: 200,

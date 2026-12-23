@@ -1,6 +1,7 @@
 /** 公海动作（customers/pool-actions.ts 放进、领取、分配、撤销）的回执。只有类型；从那边挪出来的（T-0902），那边照旧导出同名类型 */
 import type { 带走数 } from "@/lib/carry-over";
 import type { 带走的 } from "@/lib/carry-over-db";
+import type { 归谁 } from "./release-cap-words";
 import type { 出公海原值 } from "./customer-assign-way";
 import type { 整包撤销 } from "./pool-assign-projects";
 
@@ -13,8 +14,8 @@ export type 公海结果 =
       unchanged: number;
       /** 不是自己的、自己又不是管理员——放不进去 */
       没权限: number;
-      /** E-612：今天放回已超 20 条，挂成「待直属上级审批」的几位（线索仍在自己名下，批了才进公海） */
-      待审批?: number;
+      /** E-612：今天放回已超 20 条，挂成「待直属上级审批」的几位（线索仍在原负责人名下，批了才进公海）；待审批归 = 在谁名下，都是自己的不带（T-0965） */
+      待审批?: number; 待审批归?: 归谁;
       /** 分配 / 领取：这批里标了无效、被跳过的几位（统一公海 P7；已含在 没权限 里，没有无效的不带）。界面单独说「n 个标了无效，没分 / 没领」 */
       无效?: number;
       /** 同上的现成一句话（部分跳过时回执明说，原来静默只分有效的；整批都是无效的走 error） */

@@ -1,3 +1,5 @@
+import { 要写长文 } from "./empty-answer"; // 两边互引，都只在函数里用
+
 /**
  * 最终回答的输出上限，和真写满时怎么说（T-0891 实操带出）。
  *
@@ -115,16 +117,17 @@ export function 挑上文轮<T extends 问答>(轮: readonly T[], 问: string, �
  * 收整段上文。平常每轮照 单问 / 单答 截；这次让接着写、前面有一答写满了时：
  *   - 那一答给全文并标 断（run.ts 拼提示词时说清没写完、从哪接），只给头尾模型会以为已经写完；
  *     中间夹过别的问题的，把它挪到最后：run.ts 认最后一轮；
- *   - 一路「接着写」往回找到最早那句要求，问句都给全。
+ *   - 一路「接着写」往回找到最早那句要求，问句都给全；那句要的是长文就带在 长 上，run.ts 照长文接着写（T-0965）。
  */
-export function 收上文们(轮: 问答[], 问: string, 单问: number, 单答: number): (问答 & { 断?: true })[] {
-  const 出: (问答 & { 断?: true })[] = 轮.map((x) => ({ q: x.q.trim().slice(0, 单问), a: 收上文答(x.a, 单答) }));
+export function 收上文们(轮: 问答[], 问: string, 单问: number, 单答: number): (问答 & { 断?: true; 长?: string })[] {
+  const 出: (问答 & { 断?: true; 长?: string })[] = 轮.map((x) => ({ q: x.q.trim().slice(0, 单问), a: 收上文答(x.a, 单答) }));
   const 接 = 找接写链(轮, 问);
   const 文 = 接 ? 写满正文(轮[接.断].a) : null;
   if (!接 || !文) return 出;
   for (const i of 接.链) 出[i].q = 轮[i].q.trim().slice(0, 接写上限.问);
   const 头 = Math.floor(接写上限.答 / 3);
+  const 原要求 = 出[接.链[0]].q;
   const [断的] = 出.splice(接.断, 1);
-  出.push({ q: 断的.q, a: 文.length <= 接写上限.答 ? 文 : `${文.slice(0, 头)}…${文.slice(头 + 1 - 接写上限.答)}`, 断: true });
+  出.push({ q: 断的.q, a: 文.length <= 接写上限.答 ? 文 : `${文.slice(0, 头)}…${文.slice(头 + 1 - 接写上限.答)}`, 断: true, ...(要写长文(原要求) ? { 长: 原要求 } : {}) });
   return 出;
 }

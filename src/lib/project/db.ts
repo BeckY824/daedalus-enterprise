@@ -40,7 +40,7 @@ import { 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口, 渠道启用 } from "@/lib/enterprise/channel-main-core";
 import { parseDateInput } from "@/lib/date-input";
 import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组织 } from "@/lib/enterprise/org";
-import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
+import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap"; import { 归谁of, type 归谁 } from "@/lib/enterprise/release-cap-words";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release"; import { 备单条判断, 记退回判断, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
 import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
@@ -1207,7 +1207,7 @@ export function 能放回公海(me: 谁, p: { ownerId: string; pooledAt?: Date |
  * 选项.分配放行：建项目向导选了「公海捞取」，分配方式已由 定分配方式 按业务角色核过（建的人不一定是负责人能放的角色），
  * 这里不再按 能放回公海 拦；阶段、复核照样核
  */
-export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean; /** 批准后再放：提交申请时的负责人，现在不是他就不放、回这句（T-0945） */ 应归?: { id: string; 话: string }; /** 冷项目三选一的放回：事务里再核「负责人仍是我、仍到档」，并在放回台账记一行「三选一放回」（不占每日额度，E-990 二） */ 三选一?: 三选一放回快照; /** 线索放回前的判断（T-0895，开关「退回前判断」开着才看）；没给 = 没选 */ 判断?: 退回判断来源 }): Promise<结果 | { ok: true; 线索判断: 退回判断 } | { ok: true; 待审批: true; 审批人: string[] }> {
+export async function 放回公海(me: 谁, projectId: string, 原因?: unknown, 选项?: { 验证放行?: boolean; 分配放行?: boolean; 跳过限额?: boolean; /** 批准后再放：提交申请时的负责人，现在不是他就不放、回这句（T-0945） */ 应归?: { id: string; 话: string }; /** 冷项目三选一的放回：事务里再核「负责人仍是我、仍到档」，并在放回台账记一行「三选一放回」（不占每日额度，E-990 二） */ 三选一?: 三选一放回快照; /** 线索放回前的判断（T-0895，开关「退回前判断」开着才看）；没给 = 没选 */ 判断?: 退回判断来源 }): Promise<结果 | { ok: true; 线索判断: 退回判断 } | { ok: true; 待审批: true; 审批人: string[]; 归: 归谁 }> {
   // 企业版可选「回收原因」（字典），事务外先核；记在 pool-release 那行的 reason
   const 选 = await 选的原因("recycle", 原因);
   if (!选.ok) return 选;
@@ -1246,7 +1246,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
       if (额.挂起.length) {
         const 行 = await tx.entReleaseCap.findFirst({ where: { userId: me.id, kind: "project", targetId: p.id, status: "待审批" }, select: { id: true } });
         挂起 = { 审批人: 额.审批人?.收 ?? [], 行id: 行?.id ?? p.id };
-        return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [] };
+        return { ok: true as const, 待审批: true as const, 审批人: 额.审批人?.收 ?? [], 归: 归谁of([p.ownerId], me.id) };
       }
     }
     const 现在 = new Date();
@@ -1273,7 +1273,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   // 挂了待审批：线索还在他名下，什么都没动；事务提交了再通知审批人
   if (r.ok && "待审批" in r && 挂起) {
     const 名 = (await prisma.user.findUnique({ where: { id: me.id }, select: { name: true } }))?.name ?? "";
-    await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id);
+    await 通知待审批(名, { 收: (挂起 as { 审批人: string[] }).审批人 }, 1, (挂起 as { 行id: string }).行id, r.归);
     return r;
   }
   // E-615：系统管理员不受限但留痕

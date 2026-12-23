@@ -38,7 +38,7 @@ import {
   FOLLOW_METHODS,
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
-import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含 } from "../project/lead-verify-words";
+import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含, 步认不出话 } from "../project/lead-verify-words";
 import { 企业版 } from "../enterprise/switch"; import { 退放 } from "@/lib/enterprise/pool-word";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
@@ -557,7 +557,7 @@ const 字段同义组: readonly (readonly string[])[] = [
   ["电话", "手机", "手机号", "联系电话", "电话号码", "phone"],
   ["最近跟进时间", "最近跟进", "最后跟进时间", "上次跟进时间", "上次跟进"],
   ["发生时间", "跟进时间", "沟通时间"],
-  ["回款日期", "回款时间"],
+  ["回款日期", "回款时间"], ["待谁处理", "验证状态", "状态", "当前状态", "当前步骤", "验证步骤", "等谁", "等谁处理"],
 ];
 
 /** 隐藏结算底价开着时，AI 查底价、溢价和算提成的比例统一回这句 */
@@ -680,7 +680,7 @@ function 认条件(表: 表名, raw: unknown, b?: BusinessConfig): 条件 {
     const 单 = (v: unknown) => (拆 ? String(v).split(/[,，、/]/) : [String(v)]);
     const xs = (Array.isArray(r.值) ? r.值.flatMap(单) : 单(r.值)).map((x) => x.trim()).filter(Boolean).map(原值);
     if (!xs.length) throw 错(`「${f.名} 属于」要至少一个值`);
-    if (f.取值) for (const x of xs) 校枚举(f, x);
+    for (const x of xs) 校枚举(f, x);
     return { 字段: 字段键, 运算: op, 值: xs };
   }
   if (op === "最近天数") {
@@ -704,7 +704,7 @@ function 认条件(表: 表名, raw: unknown, b?: BusinessConfig): 条件 {
   }
   const 显示值 = String(r.值).trim().slice(0, 100);
   const s = 原值(显示值);
-  if (f.取值 && op !== "包含") 校枚举(f, s);
+  if (f.同名 === "步名" || op !== "包含") 校枚举(f, s);
   return { 字段: 字段键, 运算: op, 值: s };
 }
 
@@ -713,7 +713,7 @@ function 认条件(表: 表名, raw: unknown, b?: BusinessConfig): 条件 {
  * 查「跟进状态 = 意向高」（正确的是「意向较高」）会如实返回 0 条，
  * 而模型会照着 0 条答「一位都没有」——这正是「查错了还很自信地报个数」。
  */
-function 校枚举(f: 字段, v: string) {
+function 校枚举(f: 字段, v: string) { if (f.同名 === "步名" && !步存名含(v).length) throw 错(步认不出话(f.名, v)); // T-0965
   if (f.取值 && !f.取值.includes(v)) {
     throw 错(`「${f.名}」没有「${v}」这个取值。只能是：${f.取值.join(" / ")}`);
   }
