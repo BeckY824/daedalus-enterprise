@@ -244,7 +244,7 @@ export function 该我问(我: 铃铛位, 们: Iterable<铃铛位>): boolean {
 }
 
 /**
- * 地址栏和 Next 手里那棵树对不对得上（T-0932）。点栏目、去参数只用原生 replaceState 改地址，Next 的树还是按旧查询取的；
+ * Next 认的查询串（useSearchParams）和它手里那棵树对不对得上（T-0932）。点栏目、去参数只用原生 replaceState 改地址，Next 的树还是按旧查询取的；
  * 这时直接 refresh，服务端按新地址回来的页对不上旧树，Next 会按「默认滚动」重试一遍，页面跳回顶部、旧地址那份缓存也坏掉。
  * 读的是 Next 记在 history.state 里的 renderedSearch（内部字段）：读不到就当对得上，照旧直接刷。
  */

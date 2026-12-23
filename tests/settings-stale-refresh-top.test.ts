@@ -4,6 +4,7 @@
  * 钟用注入的数，不真等。
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import fs from "node:fs";
 import Module, { createRequire } from "node:module";
 import { 地址歪了, 建对齐刷, 建空了刷, 该兜底刷新 } from "@/lib/page-fresh";
 
@@ -146,6 +147,12 @@ describe("设置页点栏目后来一次后台刷新（T-0932）", () => {
     const p = 开页();
     await 后台刷(p, true);
     expect(请求).toEqual(["?tab=profile"]);
+  });
+  it("接线：后台刷新走对齐刷，比的是 Next 认的查询串，不是地址栏", () => {
+    const s = fs.readFileSync("src/components/PageFreshness.tsx", "utf8");
+    expect(s).toContain("刷: () => 对齐刷.current?.刷()");
+    expect(s).toContain("地址歪了(window.history.state, 认的查询.current)");
+    expect(s).toContain("scroll: false");
   });
   it("一直对不齐：同一地址只试一次就刷，不循环；读不到 Next 的记录当对得上", () => {
     const 记: string[] = [];

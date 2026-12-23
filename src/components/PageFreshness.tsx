@@ -44,11 +44,16 @@ export default function PageFreshness() {
     路由.current = router;
   }, [router]);
 
+  /** Next 认的查询串。不读地址栏：客户列表等处有意原样传 history.state、不让 Next 知道改了地址，那些不对齐 */
+  const 认的查询 = useRef(查询);
+  useEffect(() => {
+    认的查询.current = 查询;
+  }, [查询]);
   const [对齐中, 开始对齐] = useTransition();
   const 对齐刷 = useRef<ReturnType<typeof 建对齐刷> | null>(null);
   useEffect(() => {
     对齐刷.current ??= 建对齐刷({
-      歪: () => 地址歪了(window.history.state, window.location.search),
+      歪: () => 地址歪了(window.history.state, 认的查询.current),
       现址: () => `${window.location.pathname}${window.location.search}${window.location.hash}`,
       换: (址) => 开始对齐(() => 路由.current.replace(址, { scroll: false })),
       刷: () => 路由.current.refresh(),
