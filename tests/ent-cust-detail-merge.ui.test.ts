@@ -1984,3 +1984,32 @@ it("没有入口：普通只读 / 纯教练 / 兼教练未入组 / 建档人只�
     } finally { await page.close(); }
   }
 });
+
+// T-0847：右栏窄卡（1440 / 1280 摆右栏，390 整宽）里合同号、下一步时间都要看得全、点得到；手机没有悬停，不能靠省略号
+it("窄卡（T-0847）：24 位和 60 位合同号整串看得见；下一步文字再长，改时间那颗按钮也在卡里、点得到", async () => {
+  const 号 = ["HT-0000-ABCDEFGH-0001-XY", "NO-SPACE-".repeat(7).slice(0, 60), "短-1"];
+  const 合同卡 = { projectId: "p1", 合同们: 号.map((contractNo, i) => ({ id: `k${i}`, contractNo, kind: i ? "补充协议" : "主合同", amount: 1234567.89, currency: "CNY", status: "生效" })), 合计: [{ 币种: "CNY", 数: 3703703.67 }], 能写: true, 结算已确认: false, 项目格: { 数: null, 币: null } };
+  for (const w of [1440, 1280, 390]) for (const 文 of ["约客户看样", "带样品上门给客户看，顺便确认交期和付款方式".repeat(4), "https://example.test/" + "a".repeat(80)]) {
+    const { page, errors } = await 开(w, { 单: true, 项目改: { 合同卡, nextStepText: 文, nextStepAt: "2000-01-02T02:00:00.000Z", nextStepShow: "2000-01-02 10:00", 能改下一步时间: true } });
+    try {
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/contract-card.css") });
+      const 出 = await page.evaluate(() => {
+        const 卡内 = (e: Element, 卡: Element) => { const r = e.getBoundingClientRect(), c = 卡.getBoundingClientRect(); return r.width > 0 && r.left >= c.left && r.right <= c.right; };
+        const 合 = document.querySelector('[data-testid="project-contracts-card"]')!, 资 = document.querySelector(".proj-info")!;
+        const 钮 = 资.querySelector('[aria-label="改下一步时间"]')!, 格 = 钮.closest(".proj-info-row")!.children[1] as HTMLElement;
+        const 件 = [...合.querySelectorAll(".pc-row > *, .pc-ops > button")];
+        return {
+          号: [...合.querySelectorAll<HTMLElement>(".pc-no")].map((e) => [e.innerText, e.scrollWidth <= e.clientWidth && 卡内(e, 合)]),
+          合同件都在卡里: 件.every((e) => 卡内(e, 合)),
+          钮在卡里: 卡内(钮, 资), 钮不截: 钮.scrollWidth <= 钮.clientWidth,
+          文字不截: 格.scrollWidth <= 格.clientWidth && 格.scrollHeight <= 格.clientHeight + 1,
+          横滚: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      expect(出, `${w} ${文.slice(0, 8)}`).toEqual({ 号: 号.map((n) => [n, true]), 合同件都在卡里: true, 钮在卡里: true, 钮不截: true, 文字不截: true, 横滚: 0 });
+      await page.locator(".proj-info").getByRole("button", { name: "改下一步时间" }).click();
+      await page.locator(".ant-picker-dropdown:visible").waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 120_000);

@@ -1872,9 +1872,9 @@ export default function ProjectDetail({
         <div {...资料行()}><span {...键}>历史</span><span className="proj-one" title={`历史负责人（把这个项目放回过公海的人）：${p.historyOwners.join("、")}`}>{p.historyOwners.join("、")}</span></div>
       )}
       {(p.nextStepText || p.nextStepAt || p.能改下一步时间) && !p.pooled && (
-        <div {...资料行()}>
+        <div {...资料行(多行行样)}>
           <span {...键}>下一步</span>
-          <span className="proj-one">
+          <span className="proj-next">
             {p.nextStepText}
             {p.nextStepText && (p.nextStepAt || p.能改下一步时间) && <span style={{ color: "var(--text-muted)" }}> · </span>}
             {p.能改下一步时间
