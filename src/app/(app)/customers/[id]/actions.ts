@@ -844,6 +844,7 @@ export async function deletePlan(id: string) {
 export async function completePlan(id: string, 完成 = true) {
   try {
     const me = await requireUser();
+    if (typeof id !== "string" || !id) return { ok: false as const, error: "没找到这条跟进计划" }; // 空编号会改到全部计划（T-0979）
     const 挡 = (await 勾完成挡(me, "plan", id)) ?? (await 同事项目计划挡(me, id));
     if (挡) return { ok: false as const, error: 挡 };
     // 同状态重复提交不重写首次完成时间。撤销时清空，再完成才记录新时刻。
