@@ -69,8 +69,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}
       />
-      <div className="wmod-stack">
-      {下属.length > 0 && <OffboardReport 下属={下属} />}
+      <div className="wmod-stack">{下属.length > 0 && <OffboardReport 下属={下属} />}
       {合计.客户数 > 0 && <div className="ho-summary" data-testid="handover-summary">{待交接说(合计)}</div>}
       {三态开 && <TriPending 人们={人们} />}
       {显示条 && (
@@ -93,16 +92,13 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
       {人们.length && !筛后.length ? (
         <Card className="wmod"><Empty description="没有符合条件的离职成员" /></Card>
       ) : 人们.length ? (
-        <>
-          {本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}
-        </>
+        <>{本页.map((p) => <PersonCard key={p.id} p={p} 人工={人工} 同线={同线} 定位={p.id === 定位id} 候选={候选} 平均候选={平均候选[p.id] ?? []} 冷却={平均冷却[p.id]} 项目模式={项目模式} />)}</>
       ) : (
         <Card className="wmod"><Empty description="没有待交接的离职成员" /></Card>
       )}
       {筛后.length > 20 && (
         <div className="ho-pager"><Pagination size="small" current={当前页} pageSize={20} total={筛后.length} showSizeChanger={false} onChange={set页} /></div>
-      )}
-      </div>
+      )}</div>
     </div>
   );
 }

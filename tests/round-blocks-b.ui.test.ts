@@ -94,13 +94,15 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
 
+/** 注入的固定时钟：编造数据都在 2000 年 1 月头几天，「今天」取第 3 天北京中午 */
+const 编造的今天 = 946_684_800_000 + 2 * 86_400_000 + 4 * 3_600_000;
 const 说明页 = new Set(["无权限", "未打开", "找不到记录", "找不到页"]);
 type 样 = { 窄栏?: boolean; 面板?: boolean; 深?: boolean };
 async function 开(名: string, w: number, o: 样 = {}): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width: w, height: 1000 }, ...(w < 768 ? { isMobile: true, hasTouch: true } : {}) });
   page.setDefaultTimeout(6000);
   // 固定时钟会把进场动效也停住：无权限、找不到这几屏不看时间，用真的
-  if (!说明页.has(名)) await page.clock.setFixedTime(new Date("2000-01-03T04:00:00.000Z"));
+  if (!说明页.has(名)) await page.clock.setFixedTime(编造的今天);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   // 壳同 AppShell：.shell > .rail + .main.app-content（+ .dock）；顶层找不到页在壳外面
   const 壳 = 名 === "找不到页" ? '<div id="root"></div>' : `<div class="shell has-ai-fab${o.窄栏 ? " rail-mini" : ""}${o.面板 ? " shell-dock-open" : ""}"><aside class="rail 桌"></aside><main class="main app-content"><div id="root"></div></main>${o.面板 ? '<aside class="dock"></aside>' : ""}</div>`;
