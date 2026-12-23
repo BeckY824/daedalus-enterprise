@@ -86,7 +86,7 @@ const 照库 = async () => JSON.stringify(await Promise.all([
   raw.entHandover.findMany({ orderBy: { id: "asc" } }), raw.entLeadAssign.findMany({ orderBy: { id: "asc" } }),
   raw.entCommission.findMany({ orderBy: { projectId: "asc" } }), raw.entCommissionSplit.findMany({ orderBy: { id: "asc" } }),
   raw.entNotice.findMany({ orderBy: { id: "asc" } }), raw.user.findMany({ orderBy: { id: "asc" }, select: { id: true, active: true } }),
-  raw.entProjectContract.findMany({ orderBy: { id: "asc" } }), raw.projectPayment.findMany({ orderBy: { id: "asc" } }),
+  raw.entProjectContract.findMany({ orderBy: { id: "asc" } }), raw.entProjectPayment.findMany({ orderBy: { id: "asc" } }),
 ]));
 /** 只看某人的人、教练各做一遍：回 ok:false 或抛无权，且库不变 */
 async function 都拒(步: string, 做: () => Promise<unknown>, 谁们: 名[] = ["盯人", "教练"]) {
@@ -266,7 +266,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 款 = { paidAt: 北京(现在).slice(0, 10), currency: "CNY", amount: 120_000 };
     await 都拒("记回款", () => 记回款("六号项", 款));
     成(await 当("甲", () => 记回款("六号项", 款)));
-    const 笔 = await raw.projectPayment.findFirstOrThrow({ where: { projectId: "六号项" } });
+    const 笔 = await raw.entProjectPayment.findFirstOrThrow({ where: { projectId: "六号项" } });
     await 都拒("确认回款", () => 确认回款Action(笔.id, "cash"), ["盯人", "教练", "甲"]);
     成(await 当("财务", () => 确认回款Action(笔.id, "cash")));
     const 底 = () => 存项目底价("六号项", 80_000);
