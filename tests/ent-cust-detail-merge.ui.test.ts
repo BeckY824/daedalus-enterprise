@@ -2149,6 +2149,12 @@ it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 
     }
     await 画(page, { ...底, 没在推: true, 公海: { ...公海, 别线: true } });
     expect(await page.getByTestId("cust-comm-why").innerText()).toBe("这位客户在公海：不是你业务线的，由本线销售领取后记沟通");
+    // 页头「领取」跟着置灰，停上去说同一句
+    const 头领取 = page.locator(".rec-pool").getByRole("button", { name: "领取" });
+    expect(await 头领取.count()).toBe(1);
+    expect(await 头领取.isDisabled()).toBe(true);
+    await 头领取.hover({ force: true });
+    await page.getByRole("tooltip").filter({ hasText: "不是你业务线的，由本线销售领取后记沟通" }).waitFor();
     await page.close();
     // 框里那句（?do=followup 进来的）和卡上同一句
     for (const [o, 话] of [该[0], 该[4], 该[5]]) {

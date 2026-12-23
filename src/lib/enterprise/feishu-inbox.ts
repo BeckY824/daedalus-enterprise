@@ -31,6 +31,7 @@ import { 读卡片态 } from "./feishu-card-flow";
 import { 写入记号, 按编号认, 认到话, 占位, 令条件, 读令, 带令, 新令, 处理中闲置毫秒 } from "./feishu-write-mark";
 import { 没读出占位句, 显示原因 } from "./feishu-raw-note";
 import { 可记沟通项目们, 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 撤销剩余们 } from "./feishu-undo-window";
 
 /** 列表里出现的状态（已忽略的不再出现） */
@@ -356,7 +357,7 @@ export async function 挑客户写入(me: 当前人, id: string, customerId: str
   if (!草稿读?.文 && !有附件) return { ok: false, error: 没读出无附件话 };
   let 草稿 = { 文: 草稿读?.文 || 没读出写入话, 卡: 草稿读?.文 ? 草稿读.卡 : null };
   const 客户 = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true, name: true } });
-  if (!客户) return { ok: false, error: "找不到这位客户，或你没有权限" };
+  if (!客户) return { ok: false, error: 看不到客户话 };
   const 占 = await 占位(id);
   if (!占) return { ok: false, error: "这条消息已被处理，请刷新" };
   try {

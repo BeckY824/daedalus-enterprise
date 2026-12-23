@@ -77,7 +77,7 @@ import LinkedCustomers from "./LinkedCustomers";
 import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
 import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
-import { 公海记沟通话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
+import { 公海记沟通话, 别线不能领话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
 import NewProjectEntry from "./NewProjectEntry";
 import { 两行, 更多操作菜单 } from "../../projects/[id]/project-menu";
 import { 客户页摆法, 级别选项, 企业级别, 拼地址, 地址叫法, 简称上限 } from "@/lib/enterprise/customer-v2";
@@ -1593,8 +1593,8 @@ export default function RecordView({
                   </>
                 : 管理员只读 || !能领 ? null
                 : <Tooltip title={无效客户不能领短话}><Button size="small" type="link" icon={<UserAddOutlined />} disabled aria-describedby="rec-pool-why">领取</Button></Tooltip>)
-              : 管理员只读 || !能领 ? null : 原负责人领不回
-              ? <WhyOff why={原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
+              : 管理员只读 || !能领 ? null : customer.pool.别线 || 原负责人领不回
+              ? <WhyOff why={customer.pool.别线 ? 别线不能领话 : 原负责人不能领回提示}><Button size="small" type="link" icon={<UserAddOutlined />} disabled>领取</Button></WhyOff>
               : <Button size="small" type="link" icon={<UserAddOutlined />} onClick={() => void 公海动作("领取")}>领取</Button>}
           </span>
         )}

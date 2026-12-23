@@ -36,6 +36,7 @@ import {
 import { 读表单勾选, 键of, type 卡片 } from "./feishu-card";
 import { 判项目, 认点的项目, 项目对得上, 点的是现卡, 查项目在推, 不在推话, 卡已更新话, 暂时没取到话, type 项目判 } from "./feishu-project-pick";
 import { 沟通要选项目话 } from "@/lib/project/follow-needs-project";
+import { 看不到客户话 } from "@/lib/project/follow-needs-project-text";
 import { 拼文 } from "./wechat-zip";
 import { 读未变跟进, 撤这条 } from "./feishu-undo-core";
 import { 卡片刚记的能撤, 卡片撤销过时话, 能改这条沟通, 本人限时改挡 } from "./follow-perm";
@@ -437,6 +438,8 @@ async function 动手(点: 回调, 入站id: string, 抢: 抢到, 我: SessionUs
 async function 换新项目卡(态: 卡片态, 客户id: string | null, 我: SessionUser, 现在: number, 话: string, 已判?: 项目判 | null, 清单作废?: boolean): Promise<结果> {
   const 判 = 已判 !== undefined ? 已判 : await 判项目(我, 客户id ?? "", 现在).catch(() => null);
   if (!判) return { 败: 暂时没取到话 };
+  // 看不到这位客户了：不带「已进公海 / 已不在名下」那半句，卡不换，客户在哪都回同一句（T-0893）
+  if (判.种 === "不能" && 判.话 === 看不到客户话) return { 败: 看不到客户话 };
   // 点的项目已不在推、剩 0 个：卡上换成「先建项目」的说明（旧按钮作废），建了项目回头还能点
   if (判.种 === "不能") return 清单作废 && 判.话 ? { 态: { ...态, 项目: 判 }, 提示: `${话}。${判.话}` } : { 败: 判.话 || 话 };
   return { 态: { ...态, 项目: 判 }, 提示: 话 };

@@ -10,6 +10,7 @@
  * 组员看客户是连带只读（P-看-08，限定层拦在下面新建）：核过「能往项目记沟通」的那一笔，两条写入路各自按全部写（只写沟通和连带几样），
  * 组员在只读客户上只能新记沟通，改已有的、建待办 / 计划照旧只读（P-沟通-04）。
  */
+import { 看不到客户话 } from "./follow-needs-project-text";
 import { prisma } from "../prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "../team-scope";
@@ -204,6 +205,7 @@ export async function 核沟通项目(me: 谁, customerId: string, projectId: st
 
 /**
  * 交付结清的项目上记沟通（核沟通项目、记项目沟通共用）：客户在公海 → 先领取那句；只看某人 → 只读那句；记不了 → 售后不能记话；没标 → 只能记售后回访。
+ * 记不了、又看不到这位客户的（按本人范围查）只说 看不到客户话，不说客户在不在公海（T-0893）。
  * 事务里核（记项目沟通）传 于 = { tx, org }，同 客户事项挡：读客户走 tx，不在事务里另走外面的 prisma（CRM_READ_POOL=0 时卡死主连接）
  */
 export async function 核售后回访(
@@ -212,10 +214,12 @@ export async function 核售后回访(
   于?: { tx: Prisma.TransactionClient; org: 组织 | null },
 ): Promise<string | null> {
   const 客 = await 售后客户(p.customerId, 于?.tx);
-  if (客.客户在公海) return 售后客户在公海话;
   const org = 于 ? 于.org : await 权限组织();
+  const 能记 = 能记售后回访(me, { ...p, ...客 }, org, 组员状态), 库: Pick<Prisma.TransactionClient, "customer"> = 于?.tx ?? prisma;
+  if (!能记 && !(await 库.customer.findUnique({ where: { id: p.customerId }, select: { id: true } }))) return 只看的人(org, me.id) ? 只看某人话 : 看不到客户话;
+  if (客.客户在公海) return 售后客户在公海话;
   if (只看的人(org, me.id)) return 只看某人话;
-  if (!能记售后回访(me, { ...p, ...客 }, org, 组员状态)) return 售后不能记话;
+  if (!能记) return 售后不能记话;
   if (!售后回访) return 交付结清要售后回访话;
   return null;
 }
