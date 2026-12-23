@@ -72,6 +72,8 @@ const 行 = (id: string) => raw.entCoachRecording.findUniqueOrThrow({ where: { i
 
 beforeAll(() => { process.env.CRM_ENTERPRISE = "1"; process.env.CRM_DATA_DIR = 临时.dir; delete process.env.DESKTOP_LOCAL; });
 beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(定钟);
   await raw.$executeRawUnsafe("PRAGMA foreign_keys = OFF");
   for (const t of ["EntCoachRecording", "EntNotice", "AuditLog", "FollowUp", "ProjectMember", "Project", "Setting", "EntMember", "Customer", "User"]) await raw.$executeRawUnsafe(`DELETE FROM "${t}"`);
   await raw.$executeRawUnsafe("PRAGMA foreign_keys = ON");
@@ -83,7 +85,7 @@ beforeEach(async () => {
   invalidateSettingsCache(); 忘掉企业版范围(); 清转写内存(); resetAiQuota();
   模型.值 = 好纪要; 模型.提示 = []; 登录.user = 老板;
 });
-afterAll(async () => { delete process.env.CRM_ENTERPRISE; delete process.env.CRM_DATA_DIR; 忘掉企业版范围(); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
+afterAll(async () => { vi.useRealTimers(); delete process.env.CRM_ENTERPRISE; delete process.env.CRM_DATA_DIR; 忘掉企业版范围(); await raw.$disconnect(); fs.rmSync(临时.dir, { recursive: true, force: true }); });
 
 describe("两个开关四种组合", () => {
   for (const [点评, 沟通] of [[false, false], [true, false], [false, true], [true, true]] as const) {
@@ -112,7 +114,7 @@ describe("两个开关四种组合", () => {
 });
 
 describe("重试转写失败分用途", () => {
-  const 坏 = () => ({ status: "整理失败", authorId: 老板.id, endedAt: new Date() });
+  const 坏 = () => ({ status: "整理失败", authorId: 老板.id, endedAt: new Date(定钟 - 天) });
   it("沟通开关关着：沟通录音不算进条数、不重新送；只开沟通时反过来", async () => {
     await 拨(true, false);
     const a = await 一条("点评", 坏()), b = await 一条("沟通", 坏());
