@@ -23,12 +23,15 @@ const 网络句 = "网络不稳";
 /** 回答那一趟：思考用掉多少 token、正文多少字（1 字按 0.7 token，真模型量到的约 0.68） */
 let 剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
 let 回答预算: number[] = [];
+/** 决策那一步（没查数）写的话；发给正式回答的整段对话 */
+let 决策话 = "可以回答了", 回答时对话 = "";
 
 function 桩() {
   vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
     const 体 = JSON.parse(String(init.body)) as { stream?: boolean; max_tokens: number };
-    if (!体.stream) return Response.json({ choices: [{ message: { content: "可以回答了" }, finish_reason: "stop" }] });
+    if (!体.stream) return Response.json({ choices: [{ message: { content: 决策话 }, finish_reason: "stop" }] });
     回答预算.push(体.max_tokens);
+    回答时对话 = String(init.body);
     const 能写 = Math.max(0, Math.floor((体.max_tokens - 剧.思考) / 0.7));
     const 写 = "写".repeat(Math.min(剧.字数, 能写));
     const 因 = 能写 < 剧.字数 ? "length" : "stop";
@@ -40,11 +43,11 @@ function 桩() {
     return new Response(文, { headers: { "content-type": "text/event-stream" } });
   });
 }
-async function 问() {
+async function 问(补: { question?: string; history?: { q: string; a: string; 断?: true }[] } = {}) {
   const { runAgent } = await import("@/lib/agent/run");
   let 屏 = "";
   const r = await runAgent(
-    { question: "写一段跟进方法说明", user: { id: "u1", name: "测试甲" }, b: { customer: "客户", brief: "", 术语: {} } as never },
+    { question: "写一段跟进方法说明", user: { id: "u1", name: "测试甲" }, b: { customer: "客户", brief: "", 术语: {} } as never, ...补 },
     { onToken: (t) => { 屏 += t; }, onReset: () => { 屏 = ""; } },
   );
   return { 文: r.text, 屏 };
@@ -58,7 +61,7 @@ beforeEach(async () => {
   Object.assign(记了, { 用量: 0, 明细: 0, 失败: 0 });
   (await import("@/lib/llm")).重置模型探测();
   剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
-  回答预算 = [];
+  回答预算 = []; 决策话 = "可以回答了"; 回答时对话 = "";
   vi.stubEnv("LLM_API_KEY", "test-key");
   vi.stubEnv("LLM_BASE_URL", "https://relay.example.com/v1");
   vi.stubEnv("LLM_MODEL", "main-model");
@@ -309,5 +312,29 @@ describe("让接着写时把断掉的那一答给全（实操：第四块断在�
     const { 要接着写 } = await import("@/lib/agent/answer-cap");
     for (const s of ["接着写", "继续", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "可以，继续吧"]) expect(要接着写(s), s).toBe(true);
     for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位"]) expect(要接着写(s), s).toBe(false);
+  });
+});
+
+describe("正式回答看到的对话", () => {
+  it("第一步没查数先写的长草稿不带进去（人没看过，带了就从草稿后面接着写，中间漏一截）；短的照旧带", async () => {
+    剧 = { ...剧, 字数: 100 };
+    决策话 = `草稿开头${"稿".repeat(1500)}`;
+    await 问();
+    expect(回答时对话).not.toContain("草稿开头");
+    expect(回答时对话).toContain("（直接作答）");
+    决策话 = "短草稿";
+    await 问();
+    expect(回答时对话).toContain("短草稿");
+  });
+
+  it("接着写：说清断在哪、往下写；平常的上文还是「不要重复回答」那句", async () => {
+    剧 = { ...剧, 字数: 100 };
+    await 问({ question: "接着写", history: [{ q: "写四块", a: "第一块写好，第二块断在这", 断: true }] });
+    expect(回答时对话).toContain("断在「第一块写好，第二块断在这」这里");
+    expect(回答时对话).toContain("从断的地方接着往下写");
+    expect(回答时对话).not.toContain("不要重复回答里面的内容");
+    await 问({ history: [{ q: "甲", a: "乙" }] });
+    expect(回答时对话).toContain("不要重复回答里面的内容");
+    expect(回答时对话).not.toContain("从断的地方接着往下写");
   });
 });
