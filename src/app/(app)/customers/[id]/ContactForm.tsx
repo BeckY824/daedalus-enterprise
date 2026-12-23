@@ -21,7 +21,7 @@ import { useBusiness } from "@/lib/business-client";
 import { 关系候选 } from "@/lib/business-config";
 import { 聚焦首项 } from "@/lib/modal-focus";
 import { useFormGuard } from "@/lib/form-guard";
-import InlineConfirm from "@/components/InlineConfirm";
+import InlineConfirm from "@/components/InlineConfirm"; import { WhyOff } from "@/components/SchemeC";
 import { 跑出原因, type 做的结果 } from "@/lib/confirm-result";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { useFormReject, type 字段对照 } from "@/lib/form-reject";
@@ -62,7 +62,7 @@ export default function ContactForm({
   学员们,
   record,
   未归属 = false,
-  onDelete,
+  onDelete, 只看挡话,
   号码种类,
   职务选项,
   存法,
@@ -83,7 +83,7 @@ export default function ContactForm({
    */
   未归属?: boolean;
   /** 给了就在左下角摆「彻底删除」，点了就地确认一次（ls.ct.orphan）。联系人页上未归属的人只有这儿能删 */
-  onDelete?: () => 做的结果 | Promise<做的结果>;
+  onDelete?: () => 做的结果 | Promise<做的结果>; /** 给了 = 只能看：格子、保存、彻底删除都灰着，表单顶上和按钮上都写这句（T-0957） */ 只看挡话?: string;
   /**
    * 企业版联系人改版（2026-10-29，定稿 P5 第 24 条）：给了就换成企业版那一套——性别、生日、爱好、地址，
    * 联系方式是几行「类型 + 号码」（类型来自字典 contactKind；active=false 的停用了，下拉里只给这位原来就用着的）。
@@ -316,13 +316,13 @@ export default function ContactForm({
     const 原来的 = (
       <>
         <Button onClick={关或收尾}>取消</Button>
-        <SaveButton 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={交回}>保存</SaveButton>
+        <WhyOff why={只看挡话} placement="topRight"><SaveButton disabled={只看挡话 ? true : undefined} 做={() => 保存()} 已保存={record ? "已保存" : "已添加"} 没保存="没存上" 原因在别处={(因) => 拒.原因在别处(因) || 是没填好话(因)} 成了={交回}>保存</SaveButton></WhyOff>
       </>
     );
     const 键们 = onDelete ? (
       <div style={{ flex: "1 1 100%", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span className="ls-ct-del">
-          <InlineConfirm
+          {只看挡话 ? <WhyOff why={只看挡话} placement="topLeft"><Button danger type="text" disabled>彻底删除</Button></WhyOff> : <InlineConfirm
             问="彻底删掉这位联系人？"
             是="彻底删除"
             做={async () => {
@@ -334,7 +334,7 @@ export default function ContactForm({
             <Button danger type="text">
               彻底删除
             </Button>
-          </InlineConfirm>
+          </InlineConfirm>}
           {删错 && <span className="ls-row-err" role="alert" title={删错}>{删错}</span>}
         </span>
         <div style={{ display: "flex", gap: 8 }}>{原来的}</div>
@@ -398,9 +398,9 @@ export default function ContactForm({
         />
       )}
       {守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(改) => { 拒.清(改); 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
+      <Form form={form} disabled={只看挡话 ? true : undefined} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(改) => { 拒.清(改); 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
         {/* 设计语言 D3 · M4-d（D03）：规矩先写在上面，不等点了保存才知道 */}
-        {企业 && <div className="cf-rule">姓名、联系方式至少填一项</div>}
+        {只看挡话 ? <div className="cf-rule" data-testid="contact-view-only">{只看挡话}</div> : 企业 && <div className="cf-rule">姓名、联系方式至少填一项</div>}
         <Row gutter={16}>
           {/* 从联系人列表进来时先选人：联系人挂在某一位学员下面，没有归属的联系人没有意义 */}
           {!customerId && (

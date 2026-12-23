@@ -67,7 +67,7 @@ const 明细上限 = 200;
 export type 留下明细 = { 实体: 实体; 外部ID: string; 名称: string; 原因: string };
 /** 存在批次 revertNote 里的账 */
 type 账 = { 动作: "撤回" | "恢复"; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] };
-export type 撤回结果 = { 状态: string; 完了: boolean } & Omit<账, "动作">;
+export type 撤回结果 = { 状态: string; 完了: boolean; /** 点之前就已经撤完了（旧窗口再点），这次什么都没做（T-0954） */ 早撤过?: true } & Omit<账, "动作">;
 
 /** 撤回 / 恢复让客户回公海时，这一批补过的潜客培育项目已经有人动过：项目留在原负责人名下，列进留下（P-撤销-01） */
 export const 培育留下话 = "这一批补的潜客培育项目已经有人动过，客户回了公海、项目留在原负责人名下";
@@ -578,7 +578,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
     if (await 别的在写(批.source, 批次Id)) throw new 导入业务拒绝("同一来源还有一批正在写入或撤回，等它完了再撤");
     await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "done" }, data: { status: "reverting", revertNote: J(空账("撤回")) } });
   } else if (批.status === "preview" || 批.status === "applying") throw new 导入业务拒绝("这一批还没导完，不能撤回");
-  else if (批.status !== "reverting") return 结果(批次Id);
+  else if (批.status !== "reverting") return { ...(await 结果(批次Id)), ...(批.status === "reverted" ? { 早撤过: true as const } : {}) };
   const 源 = 批.source as 来源;
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
   // 企业版客户状态跟着项目算：开关事务外读

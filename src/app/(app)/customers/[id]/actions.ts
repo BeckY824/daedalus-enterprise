@@ -26,7 +26,7 @@ import { 定沟通方式, 定发起主体 } from "@/lib/enterprise/dict";
 import { 软删开着, 撤销软删, 删除挡, 看已删 } from "@/lib/enterprise/soft-delete";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 占着待分配, 能恢复, 没设业务角色, 没业务角色不能领话, 能领公海, 不能领公海话, 只读角色, 只读话of, 能给客户建项目 } from "@/lib/enterprise/permissions";
-import { 权限组织 } from "@/lib/enterprise/org";
+import { 权限组织 } from "@/lib/enterprise/org"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules"; import { 这人公海记沟通话, 记沟通卡没项目话, 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import type { 组织 } from "@/lib/enterprise/org-core";
 import { 同事项目计划挡 } from "@/lib/enterprise/plan-project-guard";
@@ -1223,7 +1223,7 @@ export async function undoDetachContact(id: string, 原来是关键: boolean) {
     if (!u) return { ok: true as const };
     // 先过权限挡再看客户在不在：没权限的人（市场 / 渠道运营）拿 403，不因客户不在而回 400
     if (u.fromCustomerId) {
-      const 挡 = await 客户事项挡(me, u.fromCustomerId);
+      const 挡 = 只看写挡话(await 权限组织(), me.id) ?? (await 客户事项挡(me, u.fromCustomerId));
       if (挡) return { ok: false as const, error: 挡 };
     }
     // 看全部读到的行不都是自己拆出的：不是自己拆出的这条，不写库、静默成功
@@ -1250,8 +1250,8 @@ export async function undoDetachContact(id: string, 原来是关键: boolean) {
 export async function saveUnassignedContact(input: 联系人字段 & { id: string; customerId?: string | null; isPrimary?: boolean; 版本?: string | null }) {
   try {
     const me = await requireUser();
-    // 企业版：挂到哪位客户下面就按那位的负责人挡；只改资料（不挂）只挡没业务角色、管理员
-    const 挡 = await 客户事项挡(me, input.customerId);
+    // 企业版：挂到哪位客户下面就按那位的负责人挡；只改资料（不挂）只挡没业务角色、管理员；设了「只看某人」的一律不能改（T-0957）
+    const 挡 = 只看写挡话(await 权限组织(), me.id) ?? (await 客户事项挡(me, input.customerId));
     if (挡) return { ok: false as const, error: 挡 };
     const 名问题 = 联系人姓名问题(企业版(), input.name, [input.phone, input.email, input.wechat]);
     if (名问题) return { ok: false as const, error: 名问题 };
@@ -1355,7 +1355,7 @@ export async function deleteUnassignedContact(id: string) {
     const me = await requireUser();
     const 在 = await prisma.unassignedContact.findUnique({ where: { id }, select: { ownerId: true } });
     if (!在) return { ok: false as const, error: "这位联系人已经不在了，刷新看看" };
-    const 挡 = await 删除挡(me, [在.ownerId]);
+    const 挡 = 只看写挡话(await 权限组织(), me.id) ?? (await 删除挡(me, [在.ownerId]));
     if (挡) return { ok: false as const, error: 挡 };
     const u = await prisma.unassignedContact.delete({ where: { id } });
     await recordAudit({
@@ -1392,7 +1392,7 @@ export async function restoreContact(快照: 删掉的联系人) {
     const me = await requireUser();
     // 企业版：删联系人 = 负责人本人或系统管理员（删除挡），恢复 = 系统管理员、回收站副手；挂着的只认回收站里那一条，不照快照新建
     if (企业版()) {
-      if (!能恢复(me, await 权限组织())) return { ok: false as const, error: 只有总管理能恢复话 };
+      if (!能恢复(me, await 权限组织())) return { ok: false as const, error: 只有总管理能恢复话 }; // 只认能恢复（P-删-02）：副手兼「只看某人」也能，和回收站「恢复」一致
       if (快照.哪种 !== "未归属") {
         const 行 = await 看已删(() => defaultClient.contact.findUnique({ where: { id: 快照.id }, select: { customerId: true } }));
         if (!行 || 行.customerId !== 快照.customerId) return { ok: false as const, error: "这位联系人已经不在了，撤不回来" };
