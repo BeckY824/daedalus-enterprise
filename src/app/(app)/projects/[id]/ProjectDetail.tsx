@@ -67,7 +67,7 @@ import 只显已填 from "./OnlyFilled";
 import ProjectStarButton from "./ProjectStarButton";
 import { 两行, 等复核说法, 能项目转让, 项目转让灰话, 并进说明, 跨并说明, type 项目动作键 } from "./project-menu";
 import { 合并桥, type 合并请求 } from "../../customers/[id]/merge-bridge";
-import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useFrec, 并内容, 纪要下一步, 换原文附件 } from "@/components/FollowRec/use-follow-rec";
+import AiWait from "@/components/AiWait"; import { FollowRecBox } from "@/components/FollowRec/FollowRecBox"; import { useFollowRec, useShownOnce, useFrec, 并内容, 纪要下一步, 换原文附件 } from "@/components/FollowRec/use-follow-rec";
 import AiCost, { AiRemaining, useAiOutOfCredits } from "@/components/AiCost";
 import { WhyOff } from "@/components/SchemeC"; import { AI用完话 } from "@/lib/disabled-why";
 import { clearJob, runJob } from "@/lib/ai-jobs";
@@ -2971,9 +2971,8 @@ function RecordFollowModal({ p, 初录音, 售后 = false, 外贸, 卡点默认,
   const [选的模式, set选的模式] = useState<录入模式>(读录入模式);
   const 录音 = useFollowRec(p.id, 初录音), 交着 = useRef(false); // 次数用完照样能进「AI 录入」：录音、贴纪要不用次数，只灰「AI 解析填表」（T-0519）
   const 模式: 录入模式 = 给AI ? 选的模式 : "手动";
-  /** 录音那一块摆出来过就只藏不卸：卸了重挂会把旧纪要再填一遍。选着录音时手动也露着，看得到会带哪条 */
-  const [摆过录音, set摆过录音] = useState(模式 === "AI" || !!初录音);
-  const 换模式 = (v: 录入模式) => { set选的模式(v); 存录入模式(v); if (v === "AI") set摆过录音(true); };
+  const 摆过录音 = useShownOnce(模式 === "AI" || !!初录音);
+  const 换模式 = (v: 录入模式) => { set选的模式(v); 存录入模式(v); };
   const [原话, set原话] = useState("");
   const [解析, set解析] = useState<{ 起: number; 结果?: string; 出错?: string } | null>(null);
   const 解析中 = Boolean(解析 && !解析.结果 && !解析.出错);

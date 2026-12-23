@@ -10,6 +10,7 @@ import { 录音目录上限字节, 磁盘至少剩字节, 存储满了话 } from
 import { 录音根, 录音目录, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
 import { 读沟通音频保留天, 默认沟通音频保留天, 最长沟通音频保留天 } from "./follow-rec-keep";
 import { notify } from "./notify";
+import { 分段查 } from "@/lib/sql-chunk";
 import { 读组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 
@@ -171,5 +172,6 @@ async function 提醒一种(种: 提醒种, 记: { 原: string; 值: 提醒记�
   if (!收.length) return;
   const key = `${种.通知键}:${记.值.轮}`;
   await notify(收, { kind: "录音", ...种.话(x), link: "/settings", key });
-  if ((await prisma.entNotice.count({ where: { dedupeKey: key, userId: { in: 收 } } })) === 收.length) await 换提醒记录(种.记录键, 记.原, { ...记.值, 发了: true });
+  const 到了 = await 分段查(收, (段) => prisma.entNotice.findMany({ where: { dedupeKey: key, userId: { in: 段 } }, select: { id: true } }));
+  if (到了.length === 收.length) await 换提醒记录(种.记录键, 记.原, { ...记.值, 发了: true });
 }

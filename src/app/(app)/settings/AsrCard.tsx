@@ -159,7 +159,7 @@ export default function AsrCard() {
         {沟通打不开 && 打不开因}
         <div>
           声音保存后留{" "}
-          <InputNumber data-set-id="asr.follow_days" size="small" min={1} max={沟通.最长天} precision={0} value={现天} disabled={!概况.能改} onChange={(v) => { set天(v); set要删(null); }} aria-label="沟通录音声音保留天数" style={{ width: 84 }} />
+          <InputNumber data-set-id="asr.follow_days" size="small" min={1} max={沟通.最长天} precision={0} value={现天} disabled={!概况.能改} onChange={(v) => { set天(v); set要删(null); }} aria-label="沟通录音声音保留天数" className="asr-follow-days" />
           {" "}天{" "}
           <InlineConfirm 问={`会删掉 ${要删 ?? 0} 段已超期的声音，删了找不回来，文字保留`} 是="确认保存" 毫秒={15000}
             开={要删 !== null} set开={(v) => { if (!v) set要删(null); }}

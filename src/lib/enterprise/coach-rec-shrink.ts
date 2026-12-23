@@ -36,7 +36,7 @@ const 没活等毫秒 = 60_000;
 const 放多久才压毫秒 = 30 * 60_000;
 const 压超时毫秒 = 30 * 60_000;
 /** 还没转写成、或者正在转写的不碰 */
-const 不压的状态 = ["上传中", "待提交", "转写中", "已放弃"];
+const 不压的 = { notIn: ["上传中", "待提交", "转写中", "已放弃"] };
 
 type 行 = { id: string; createdAt: Date; audioPath: string | null };
 type 账 = { 源: string; 次: number; 定?: boolean };
@@ -83,7 +83,7 @@ const 读账 = async (f: string): Promise<账 | null> => {
 async function 换库(r: 行, 新相对: string, 采样率: number | null): Promise<boolean> {
   if (!r.id || !r.audioPath) return false;
   return (await 主题写(() => defaultClient.$executeRaw(Prisma.sql`UPDATE "EntCoachRecording" SET "audioPath" = ${新相对}, "format" = 'm4a', "sampleRate" = ${采样率}
-    WHERE "id" = ${r.id} AND "purpose" = '沟通' AND "audioPath" = ${r.audioPath} AND "transcript" IS NOT NULL AND "status" NOT IN (${Prisma.join(不压的状态)})
+    WHERE "id" = ${r.id} AND "purpose" = '沟通' AND "audioPath" = ${r.audioPath} AND "transcript" IS NOT NULL AND "status" NOT IN (${Prisma.join(不压的.notIn)})
       AND "deletedAt" IS NULL AND "audioPurgedAt" IS NULL`))) === 1;
 }
 
@@ -178,7 +178,7 @@ export async function 压缩一轮(opt: { 现在?: number; 压?: 压法 } = {}):
     if (忙) return "让路";
     const 现在 = opt.现在 ?? Date.now();
     const 们 = await defaultClient.entCoachRecording.findMany({
-      where: { purpose: "沟通", deletedAt: null, audioPurgedAt: null, transcript: { not: null }, status: { notIn: 不压的状态 }, audioPath: { contains: "asr." }, endedAt: { lte: new Date(现在 - 放多久才压毫秒) } },
+      where: { purpose: "沟通", deletedAt: null, audioPurgedAt: null, transcript: { not: null }, status: 不压的, audioPath: { contains: "asr." }, endedAt: { lte: new Date(现在 - 放多久才压毫秒) } },
       orderBy: { createdAt: "asc" },
       select: { id: true, createdAt: true, audioPath: true },
     });

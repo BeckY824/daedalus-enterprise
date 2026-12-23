@@ -389,8 +389,7 @@ export default function FollowUpForm({
   /** 弹窗在解析途中被关掉：回来的结果没人接，不许再往一个已经关掉的表单里填 */
   const 这一次 = useRef(0);
 
-  // AI 面板的状态在关闭/保存的事件处理里重置（见 resetAi），
-  // 不放进 effect（react-hooks/set-state-in-effect 禁止）。存成 = 刚保存成功：选的录音已挂上那条沟通，不带到下一条；只是关框的不清，再开还选着
+  // AI 面板状态在关闭/保存事件里重置、不进 effect（react-hooks/set-state-in-effect 禁止）。存成 = 刚保存成功：选的录音不带到下一条，只关框的再开还选着
   function resetAi(存成 = false) {
     这一次.current++; if (存成) 录音.选(null);
     clearJob(任务键);
@@ -408,17 +407,14 @@ export default function FollowUpForm({
     set存后(null);
     set停下看(false);
   }
-  /** 弹窗开的动画走完了没有：选着录音关掉再开，录音那块会自己先填一次，不算人动手——算了草稿就不带回，人写的下一步会丢（T-0519） */
-  const 开完 = useRef(false);
   /*
     点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。
     同一位客户的「新建跟进」是同一个弹窗；跟进页上挑人的，客户、联系人、商机不进草稿（下次重新挑）。
-    速记框带原文打开的不存：那是 AI 马上要填的
   */
   const 守 = useFormGuard({
     open,
     form,
-    // 11-17 起改老记录也留草稿（只存改过的格子，键带记录编号）；速记框带原文打开的照旧不存
+    // 11-17 起改老记录也留草稿（只存改过的格子，键带记录编号）；速记框带原文打开的照旧不存（那是 AI 马上要填的）
     草稿键: initialAiText ? null : record?.id ? `编辑跟进:${record.id}` : `新建跟进:${给定客户 ?? "挑人"}:${record?.type ?? ""}`,
     编辑: !!record?.id,
     关: () => {
@@ -436,7 +432,7 @@ export default function FollowUpForm({
       },
     },
     附件数: () => 附件们.length,
-    afterOpenChange: (开了) => { 开完.current = 开了; },
+    afterOpenChange: 录音.记开完,
     // 带回的草稿里有方式：以草稿为准，个人习惯晚到也不盖它
     on带回: (v) => {
       if ("type" in v || "method" in v) 人改过类型.current = true;
@@ -975,7 +971,7 @@ export default function FollowUpForm({
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
     {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div style={{ display: type === "TASK" || type === "REMIND" ? "none" : "contents" }}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容 ?? ""} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
-      填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); if (开完.current) 记改(); }} /></div>}</div>
+      填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); if (录音.开完了()) 记改(); }} /></div>}</div>
   );
 
   return (

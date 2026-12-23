@@ -40,7 +40,7 @@ beforeAll(async () => {
     import {FollowRecBox} from '@/components/FollowRec/FollowRecBox';import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';window.__库=建浏览器片存储();window.__box=(x)=>root.render(<App><FollowRecBox 项目名='甲' 选录音={()=>{}} 内容='' 填={()=>{}} {...x}/></App>);
     const root=createRoot(document.getElementById('root'));
     const 基={id:'p1',name:'交付项目甲',remark:null,amount:100000,currency:'CNY',customer:{id:'c1',name:'客户甲',school:''},contact:null,
-      来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'组长甲',creatorName:'组长甲',createdAt:'2026-01-01T00:00:00.000Z',historyOwners:[],
+      来源线索:null,原因选项:{回收:[],无效:[]},ownerId:'qa',ownerName:'组长甲',creatorName:'组长甲',createdAt:'2000-01-01T00:00:00.000Z',historyOwners:[],
       phase:'线索验证',node:'建联',result:null,exceptionReason:null,exceptionCategory:null,pooled:false,能放公海:false,能领取:false,领取不给:null,进公海:null,出口叫法:{},有效沟通差:[],
       nextStepAt:null,回收日:null,expectedDealAt:null,要下一步:false,必填:null,不给推:null,能改节点:false,能转让:false,
       balanceSettled:true,balanceSettledBy:null,balanceSettledAt:null,acceptancePassed:true,acceptancePassedBy:null,acceptancePassedAt:null,

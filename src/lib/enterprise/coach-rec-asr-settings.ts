@@ -98,33 +98,31 @@ async function 没配好话(): Promise<string | null> {
   return 检.ok ? null : `${检.话}，装好后再打开`;
 }
 
-/** 沟通录音开关（T-0519 单 3）：默认关，和点评分开；谁能改、打开前要什么同点评 */
-export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结果> {
-  if (!企业版()) return { ok: false, error: "只有企业版能用" };
-  if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
-  if (开 === (await 沟通录音开着())) return { ok: true, 概况: await 概况of(me) };
-  const 没好 = 开 ? await 没配好话() : null;
-  if (没好) return { ok: false, error: 没好 };
-  await setSetting(沟通录音开关键, 开 === true);
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 沟通录音开关键, summary: `${开 ? "打开" : "关掉"}沟通录音` });
-  return { ok: true, 概况: await 概况of(me) };
-}
-
 /** 沟通录音的声音留几天：判断、留痕都在 follow-rec-keep.ts，这里只把新概况带回去 */
 export async function 设沟通录音保留天(me: 人, 天: unknown, 确认段数?: unknown): Promise<结果 | { ok: false; error: string; 要删?: number }> {
   const r = await 设沟通音频保留天(me, 天, 确认段数);
   return r.ok ? { ok: true, 概况: await 概况of(me) } : r;
 }
 
-export async function 设录音点评开关(me: 人, 开: boolean): Promise<结果> {
+/** 点评、沟通录音两个开关同一套：谁能改、打开前要什么、写设置、留痕 */
+async function 设开关(me: 人, 开: boolean, 键: string, 现开着: () => Promise<boolean>, 名: string): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版能用" };
   if (!(await 能改(me))) return { ok: false, error: "只有系统管理员能改（切换视图时不能改）" };
-  if (开 === (await 录音点评开着())) return { ok: true, 概况: await 概况of(me) };
+  if (开 === (await 现开着())) return { ok: true, 概况: await 概况of(me) };
   const 没好 = 开 ? await 没配好话() : null;
   if (没好) return { ok: false, error: 没好 };
-  await setSetting(录音点评开关键, 开 === true);
-  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 录音点评开关键, summary: `${开 ? "打开" : "关掉"}录音点评（语音转文字）` });
+  await setSetting(键, 开 === true);
+  await recordAudit({ user: me, action: "update", entity: "Setting", entityId: 键, summary: `${开 ? "打开" : "关掉"}${名}` });
   return { ok: true, 概况: await 概况of(me) };
+}
+
+export async function 设录音点评开关(me: 人, 开: boolean): Promise<结果> {
+  return 设开关(me, 开, 录音点评开关键, 录音点评开着, "录音点评（语音转文字）");
+}
+
+/** 沟通录音开关（T-0519 单 3）：默认关，和点评分开 */
+export async function 设沟通录音开关(me: 人, 开: boolean): Promise<结果> {
+  return 设开关(me, 开, 沟通录音开关键, 沟通录音开着, "沟通录音");
 }
 
 /**

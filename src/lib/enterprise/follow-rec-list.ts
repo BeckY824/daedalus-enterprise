@@ -10,8 +10,7 @@ import { 企业版 } from "./switch";
 
 export async function 沟通录音行们(followUpIds: string[]): Promise<{ followUpId: string; 行: 附件 }[]> {
   if (!企业版() || !followUpIds.length) return [];
-  const 们 = await 分段查(followUpIds, (段) => defaultClient.entCoachRecording.findMany({
-    where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null },
+  const 们 = await 分段查(followUpIds, (段) => defaultClient.entCoachRecording.findMany({ where: { followUpId: { in: 段 }, purpose: "沟通", deletedAt: null },
     orderBy: { createdAt: "asc" },
     select: { id: true, followUpId: true, authorId: true, bytes: true, durationMs: true, audioPath: true, audioPurgedAt: true, createdAt: true, endedAt: true },
   }));

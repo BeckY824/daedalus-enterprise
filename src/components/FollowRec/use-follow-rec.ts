@@ -7,7 +7,16 @@ import { App } from "antd";
 export function useFollowRec(projectId: string | null | undefined, 初?: string | null) {
   const [选, set选] = useState<{ projectId: string; id: string } | null>(初 && projectId ? { projectId, id: 初 } : null);
   const id = 选 && 选.projectId === projectId ? 选.id : undefined;
-  return { id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null) };
+  // 弹窗开的动画走完了没有：选着录音关掉再开，录音那块会自己先填一次，不算人动手——算了草稿就不带回，人写的下一步会丢（T-0519）
+  const 开完 = useRef(false);
+  return { id, 选: (新: string | null) => set选(新 && projectId ? { projectId, id: 新 } : null), 记开完: (开了: boolean) => { 开完.current = 开了; }, 开完了: () => 开完.current };
+}
+
+/** 录音那一块摆出来过就只藏不卸：卸了重挂会把旧纪要再填一遍。选着录音时手动也露着，看得到会带哪条 */
+export function useShownOnce(现在: boolean) {
+  const [过, set过] = useState(现在);
+  if (现在 && !过) set过(true);
+  return 过 || 现在;
 }
 
 /** 整理好的填进沟通内容：空的直接填，写过的接在后面，已经有了不重复 */

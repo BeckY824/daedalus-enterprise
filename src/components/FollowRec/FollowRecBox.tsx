@@ -13,6 +13,7 @@ import { 建浏览器片存储, 有存不下记号, 清存不下记号, 尾丢�
 import { 占录音锁, 别窗在录 } from "@/components/CoachRecorder/rec-lock";
 import { 读本机片, 续传本机片 } from "@/components/CoachRecorder/stash-resume";
 import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
+import { useFormDraft } from "@/components/FormDraft";
 import { 录音每片毫秒 } from "@/lib/enterprise/coach-rec";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 
@@ -112,6 +113,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   const [传, set传] = useState<{ 续: 录音给界面 | null } | null>(null);
   const [贴, set贴] = useState(false);
   const [原文, set原文] = useState("");
+  const 稿 = useFormDraft({ 键: projectId ? `沟通纪要原文:${projectId}` : null, 值: { 原文 }, 带回: (v) => { set原文(v.原文 ?? ""); if (v.原文) set贴(true); } });
   const [忙, set忙] = useState<string | null>(null);
   const [话, set话] = useState<{ 坏: boolean; 文: string } | null>(null);
   const [问, set问] = useState<保存问 | null>(null);
@@ -177,6 +179,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     if (现项目.current !== 项目) return; // 等的时候换了项目：不往新项目里填
     if (!r.ok) return set话({ 坏: true, 文: r.error });
     填(r.纪要, new File([文], r.原文名, { type: "text/plain" }));
+    稿.存好了();
     set贴(false);
     set话({ 坏: false, 文: "已填进沟通内容，原文会存成附件。核对无误再保存" });
   };
@@ -189,6 +192,7 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
       </div>
       {录音灰 && <div className="crec-hint" data-testid="follow-rec-why">{录音灰}{都不能 ? "" : "。贴纪要照常能用"}</div>}
       {贴 && !都不能 && (<>
+        {稿.提示}
         <Input.TextArea aria-label="会议纪要" value={原文} onChange={(e) => set原文(e.target.value)} disabled={忙 === "贴"} autoSize={{ minRows: 3, maxRows: 8 }}
           placeholder="把会议纪要整段贴进来，AI 整理后填进沟通内容" />
         {原文.length > 纪要最多 && <div className="crec-warn" role="alert">超过 40,000 字，请删短一些或分两次贴</div>}
