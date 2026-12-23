@@ -79,6 +79,7 @@ import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/li
 import { 本月分配行, 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
+import { WhatsApp缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -1160,6 +1161,8 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   // 分配方向看客户地址 → 项目所在地（只领旧项目那条路看那条公海项目）→ 客户的号 → 我的事业部
   // 判无效待补（invalid-makeup.ts）：只在这次算本月已分时用（新建线索项目、或没有公海项目可挂；同下面 查满）
   const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, !指定 && (新建 || !目标)); // 指定不用待补（同平时指定分配）
+  const 缺号 = await WhatsApp缺手机号({ 沟通: 好, 记录人: me.id, customerId: cid, ...(!新建 && 目标 ? { projectId: 目标.id } : { 新项目: { bizLine: 候.向.线, ownerId: 指定 } }) });
+  if (缺号) return { ok: false, error: 缺号 };
   const 人不行 = 指定 ? await 指定领问题(org, me, 指定, cid, 候.向.线, 回避) : null;
   if (人不行) return { ok: false, error: 人不行 };
   const way = await 分配方式叫法(指定 ? 0 : 1);

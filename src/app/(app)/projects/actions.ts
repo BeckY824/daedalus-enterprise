@@ -119,6 +119,7 @@ import { 发布卡点, 读卡点默认, 能发卡点, 可选原因们, 发卡点
 import { 沟通卡点, 规整原因们, type 沟通卡点输入, type 卡点默认 } from "@/lib/project/blocker-rules";
 import { AI复核中带, 短沟通提示, 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 超时短沟通提示, 起链话 } from "@/lib/enterprise/reply-overdue";
+import { WhatsApp缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
 import type { 沟通附件 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 三态改天数预览 } from "@/lib/enterprise/tri-state-db";
@@ -158,6 +159,9 @@ function 向导号们(input: Pick<建档向导输入, "客户" | "联系人">): 
     .filter((x): x is string => typeof x === "string" && !!x.trim()).map((whatsapp) => ({ whatsapp }));
   return [...[input.客户.phone, 企号, input.联系人?.phone, ...手机行].filter((x): x is string => typeof x === "string" && !!x.trim()), ...WA];
 }
+/** 建档时一起录的手机、座机（外贸 WhatsApp 要手机号用，还没落库）；WhatsApp 那几格不算 */
+const 向导新号们 = (input: Pick<建档向导输入, "客户" | "联系人">) => [...向导号字们(input).map((值) => ({ 类型: "手机号", 值 })),
+  ...(Array.isArray(input.联系人?.号码们) ? input.联系人.号码们 : []).filter((r) => r?.kind === "landline").map((r) => ({ 类型: "座机", 值: r.value }))];
 /** 向导号们 里的字符串号码（名字放行核本次提交的全部号码用，WhatsApp 不算；服务端自己算，不信前端直交） */
 function 向导号字们(input: Pick<建档向导输入, "客户" | "联系人">): string[] {
   return 向导号们(input).filter((x): x is string => typeof x === "string");
@@ -373,7 +377,9 @@ export async function 建档向导(输入: 建档向导输入) {
       if (转客户) {
         // 1212A-70i：客户一起转过去，客户的线也要和接手人同线（客户自己选的线可能和项目线不一样；判线和写入同一事务，不过整笔回滚）。
         // 客户没标线又在市场手里的，按这次项目的线判
-        const 向线 = 好.企业?.业务线 === "内贸" || 好.企业?.业务线 === "外贸" ? 好.企业.业务线 : null;
+        const 缺号 = await WhatsApp缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 好.企业?.业务线, ownerId: 好.项目.ownerId }, 新号们: 向导新号们(input) });
+    if (缺号) return { ok: false as const, error: 缺号, 缺手机号: true as const };
+    const 向线 = 好.企业?.业务线 === "内贸" || 好.企业?.业务线 === "外贸" ? 好.企业.业务线 : null;
         const 客跨线 = await 客户跨线问题(好.项目.ownerId, [customerId], tx, 线组织, undefined, 向线);
         if (客跨线) throw new 整批超上限(客跨线);
         await 转客户给销售(tx, customerId, me.id, 好.项目.ownerId, me.id, 分配?.名 ?? "指定分配");
@@ -573,6 +579,8 @@ async function 只建客户写(me: Awaited<ReturnType<typeof requireUser>>, 输�
     }
   }
 
+  const 缺号 = await WhatsApp缺手机号({ 沟通: 好.跟进, 记录人: me.id, 新项目: { bizLine: 认业务线(客户.企业资料?.bizLine), ownerId: String(客户.salesOwnerId || me.id) }, 新号们: 向导新号们({ 客户, 联系人: 输入.联系人! }) });
+  if (缺号) return { ok: false as const, error: 缺号, 缺手机号: true as const };
   const 自建 = 客户.项目分配 ? null : await 自建不接收问题(me.id, String(客户.salesOwnerId || me.id)); if (自建) return { ok: false as const, error: 自建 };
   const 建了: Partial<建好的客户> = {};
   const 建 = 只建客户接着建(me, 好, 建了, 清历史隐藏标记, 补潜客培育, 记重复标记);

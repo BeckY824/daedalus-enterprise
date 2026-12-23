@@ -41,6 +41,7 @@ import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterp
 import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { WhatsApp缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe-ledger";
@@ -124,6 +125,8 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   if ("error" in 认) return { ok: false, error: 认.error };
   const 好 = 规整沟通({ ...认, 下一步: null, 下一步时间: null }, { 要下一步: false, 叫法: "这条" });
   if ("error" in 好) return { ok: false, error: 好.error };
+  const 缺号 = await WhatsApp缺手机号({ 沟通: 好, 记录人: me.id, customerId: 客户.id, 新项目: { ownerId: 负责人 } });
+  if (缺号) return { ok: false, error: 缺号 };
   // 这次的渠道必填（同查重领取：主渠道占位落成渠道、停用 / 历史渠道不认）
   const 渠道交 = typeof 新项目?.渠道 === "string" ? 新项目.渠道.trim() : "";
   if (!渠道交) return { ok: false, error: "请选这次的渠道：新建的线索记在这个渠道上" };
