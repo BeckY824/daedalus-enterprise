@@ -34,6 +34,13 @@ vi.mock("@/lib/enterprise/reply-overdue", async (原) => {
   } };
 });
 
+/** 建给自己的分配方式 被算了几次：它绕过缓存重读整张组织 */
+const 算 = vi.hoisted(() => ({ 次: 0 }));
+vi.mock("@/lib/project/self-assign-mode", async (原) => {
+  const m = await 原<typeof import("@/lib/project/self-assign-mode")>();
+  return { ...m, 建给自己的分配方式: (...a: Parameters<typeof m.建给自己的分配方式>) => { 算.次++; return m.建给自己的分配方式(...a); } };
+});
+
 import { SignJWT } from "jose";
 import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
@@ -242,6 +249,16 @@ describe("服务端拒，一个都不建", () => {
     expect(await 以(总管, () => 一键建培育项目(c))).toEqual({ ok: false, error: 要确认一键话 });
     expect(await 总数()).toBe(0);
     expect(await 以(甲, () => 一键建培育项目(c))).toMatchObject({ ok: true });
+  });
+
+  it("只问摆不摆按钮时不去算分配方式：客户详情每次打开都问，算它要绕过缓存重读整张组织，30 人同时开就慢", async () => {
+    const 自己的 = await 客户(甲.id), 别人的 = await 客户(乙.id);
+    算.次 = 0;
+    expect(await 以(甲, () => 能一键建培育(自己的))).toEqual({ 能: true });
+    await 以(总管, () => 能一键建培育(别人的));
+    expect(算.次).toBe(0);
+    expect((await 以(甲, () => 一键建培育项目(自己的))).ok).toBe(true);
+    expect(算.次).toBeGreaterThan(0); // 真建的时候照旧要算
   });
 
   it("公海客户：先领取", async () => {

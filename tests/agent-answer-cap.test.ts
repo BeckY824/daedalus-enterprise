@@ -276,3 +276,38 @@ describe("「接着写」接得上", () => {
     expect(收上文答(正文里提到, 600)).toBe(正文里提到.slice(0, 600));
   });
 });
+
+describe("让接着写时把断掉的那一答给全（实操：第四块断在表格里，模型只看到头尾，答「四块都写完了」）", () => {
+  const 正文 = "第一块" + "中".repeat(9000) + "第四块断在这";
+  const 要求 = "写四块讲义，" + "要".repeat(400);
+
+  it("断掉的一答给全文并标断，程序补的话去掉，最早那句要求也给全", async () => {
+    const { 收上文们, 写满话 } = await import("@/lib/agent/answer-cap");
+    const { 别线公海没算句 } = await import("@/lib/agent/pool-line-note");
+    const 满 = `${正文}\n\n${别线公海没算句}\n\n${写满话}`;
+    expect(收上文们([{ q: 要求, a: 满 }], "接着写", 200, 600)).toEqual([{ q: 要求, a: 正文, 断: true }]);
+    // 第二次接着写：一路找回最早那句要求
+    const 两轮 = 收上文们([{ q: 要求, a: 满 }, { q: "接着写", a: `又一段${正文}\n\n${写满话}` }], "继续写", 200, 600);
+    expect(两轮[0].q).toBe(要求);
+    expect(两轮[0].a.length).toBeLessThanOrEqual(600);
+    expect(两轮[1]).toEqual({ q: "接着写", a: `又一段${正文}`, 断: true });
+  });
+
+  it("超过一万二照样封顶；没写满、或这次不是让接着写：和原来一样截", async () => {
+    const { 收上文们, 收上文答, 写满话, 接写上限 } = await import("@/lib/agent/answer-cap");
+    const 巨 = `${"长".repeat(50_000)}断\n\n${写满话}`;
+    const 封 = 收上文们([{ q: 要求, a: 巨 }], "接着写", 200, 600)[0];
+    expect(封.a).toHaveLength(接写上限.答);
+    expect(封.a.endsWith("断")).toBe(true);
+    const 满 = `${正文}\n\n${写满话}`;
+    expect(收上文们([{ q: 要求, a: 满 }], "公海现在多少位", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 收上文答(满, 600) }]);
+    expect(收上文们([{ q: 要求, a: 正文 }], "接着写", 200, 600)).toEqual([{ q: 要求.slice(0, 200), a: 正文.slice(0, 600) }]);
+    expect(收上文们([], "接着写", 200, 600)).toEqual([]);
+  });
+
+  it("哪些话算让接着写", async () => {
+    const { 要接着写 } = await import("@/lib/agent/answer-cap");
+    for (const s of ["接着写", "继续", "请继续写", "好，接着写完", "往下写", "还没写完，补上", "剩下的也写出来", "可以，继续吧"]) expect(要接着写(s), s).toBe(true);
+    for (const s of ["继续跟进这位客户吗", "接着上次的沟通帮我记一条", "公海多少位"]) expect(要接着写(s), s).toBe(false);
+  });
+});
