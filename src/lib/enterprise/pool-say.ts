@@ -9,6 +9,10 @@ import { 查重提示, 是号码类型 } from "./contact-format";
 import { 查重可领 } from "./dedupe-claim";
 import { 权限组织 } from "./org";
 import { 能领公海, type 谁 } from "./permissions";
+import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 退回叫法 } from "./pool-rules";
+import { 系统操作人 } from "./unified-pool";
 
 /** 已经知道能不能领（调用方自己算过）时用：不能领 + 是公海待捞那一句 → 换说法 */
 export function 公海提示按能领(提示: string, 能领: boolean): string {
@@ -28,4 +32,10 @@ export async function 公海话按角色(提示: string, me: 谁, 号?: 撞的�
   const 类型 = 是号码类型(号?.类型) ? 号.类型 : "手机号";
   const 能 = 号?.值 ? await 查重可领(me.id, { 类型, 值: 号.值, 键: 号.键 ?? 号键(号.值) }) : false;
   return 公海提示按能领(提示, 能);
+}
+
+/** 线索公海分配时原负责人回避那一句（T-0983 余项）：按这个项目最近一次进公海是谁动的手说，上级代退、超时收的不说成他退的 */
+export async function 回避分配话(projectId: string, 我id: string): Promise<string> {
+  const 痕 = await 看全部(() => prisma.projectNodeLog.findFirst({ where: { projectId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { userId: true } }));
+  return `这个项目${退回叫法(痕?.userId === 系统操作人 ? "超时" : !!痕 && 痕.userId !== 我id)}，按规矩回避：请别的管理分配`;
 }

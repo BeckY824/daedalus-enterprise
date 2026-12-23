@@ -30,6 +30,7 @@ type 透传 = Omit<InputNumberProps<number>, "value" | "defaultValue" | "onChang
  * - 认得出：带「万 / 千 / k / w / 亿」的，敲的时候框上方浮一句「「12.5万」= 125,000」，失焦后框里就是换算后的数（千分位）；
  * - 认不出（负数、「约5万」「5万5」、超上限）：框标红，聚焦 / 悬停时框上方说为什么；失焦后框里空着、占位写「认不出「…」」；
  *   交上去的是 NaN，各处保存按 金额认不出 挡住（表单走校验），绝不把敲到一半的数或上一个数当成人要的。清空 = null（没填）。
+ * 原因在格下（合同表单，T-0983）：认不出的原因写在框下面，不浮在框上方盖住上一行的格；换算那句照旧浮。
  * 提示浮在框上方、不放进框里：项目卡就地改的金额框连币种只有一百来宽，放框里会把敲的字挤没（11-20 生产构建实量）。
  * 拼音输入（敲 wan 选「万」）中途不判，选完再认。
  * on原文 = 每敲一下报一声框里的原文（在交 onChange 之前、同步），保存挡住时拿它配 金额框挡住话 说清是认不出还是币种对不上。
@@ -38,8 +39,8 @@ type 透传 = Omit<InputNumberProps<number>, "value" | "defaultValue" | "onChang
  *   不悄悄按选的币种存；改了币种对上了就照常认。没写记号的照常按选的币种。
  */
 export default function AmountInput({
-  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, 允许算式, on算式, ...rest
-}: 透传 & { value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void; 允许算式?: boolean; on算式?: (原式: string | null) => void }) {
+  value, onChange, onInput, onFocus, onBlur, onCompositionStart, onCompositionEnd, onMouseEnter, onMouseLeave, max, status, currency, on原文, 允许算式, on算式, 原因在格下, ...rest
+}: 透传 & { 原因在格下?: boolean; value?: number | null; onChange?: (v: number | null) => void; currency?: string | null; on原文?: (s: string) => void; 允许算式?: boolean; on算式?: (原式: string | null) => void }) {
   const [原文, set原文] = useState<string | null>(null);
   const [聚焦, set聚焦] = useState(false);
   const [悬停, set悬停] = useState(false);
@@ -51,7 +52,7 @@ export default function AmountInput({
   const 换算 = !错 && (读?.类 === "换算" || 读?.类 === "算式") && 读.值 === value ? 读.值 : null;
   // 认不出的说为什么（聚焦、悬停都出）；换算只在敲的时候出
   const 浮 = 话 ?? (换算 !== null && 原文 ? `「${原文.trim()}」= ${千分位(换算)}` : null);
-  const 浮着 = 话 ? 聚焦 || 悬停 : 聚焦 && !!浮;
+  const 浮着 = 话 ? !原因在格下 && (聚焦 || 悬停) : 聚焦 && !!浮;
 
   /** 敲的每一下（拼音选完那一下也算）：认不出就交 NaN；认不出之后清空交 null。认得出的由 InputNumber 自己交数 */
   const 收 = (s: string) => {
@@ -80,7 +81,7 @@ export default function AmountInput({
     } else if (r.类 !== "空" && 错) onChange?.(r.值);
   }, [currency, 原文, 上限, 错, onChange, 允许算式]);
 
-  return (
+  const 框 = (
     <Tooltip open={浮着} title={浮}>
       <InputNumber<number>
         {...rest}
@@ -129,4 +130,6 @@ export default function AmountInput({
       />
     </Tooltip>
   );
+  if (!原因在格下) return 框;
+  return <div className="amt-cell">{框}{话 && <div className="fm-err" role="alert">{话}</div>}</div>;
 }
