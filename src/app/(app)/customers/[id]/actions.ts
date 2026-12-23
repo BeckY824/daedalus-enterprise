@@ -1392,7 +1392,7 @@ export async function restoreContact(快照: 删掉的联系人) {
     const me = await requireUser();
     // 企业版：删联系人 = 负责人本人或系统管理员（删除挡），恢复 = 系统管理员、回收站副手；挂着的只认回收站里那一条，不照快照新建
     if (企业版()) {
-      const org = await 权限组织(), 只看 = 只看写挡话(org, me.id); if (只看 || !能恢复(me, org)) return { ok: false as const, error: 只看 ?? 只有总管理能恢复话 };
+      if (!能恢复(me, await 权限组织())) return { ok: false as const, error: 只有总管理能恢复话 }; // 只认能恢复（P-删-02）：副手兼「只看某人」也能，和回收站「恢复」一致
       if (快照.哪种 !== "未归属") {
         const 行 = await 看已删(() => defaultClient.contact.findUnique({ where: { id: 快照.id }, select: { customerId: true } }));
         if (!行 || 行.customerId !== 快照.customerId) return { ok: false as const, error: "这位联系人已经不在了，撤不回来" };

@@ -1,6 +1,6 @@
 /**
- * T-0957 审后修：设了「只看某人」的人（P-看-09）不能改、挂、删、撤回自己名下的「未归属」联系人，回同一句，库一行不变。
- * 没设的人照旧能改、能挂。动作全走真库。
+ * T-0957 审后修：设了「只看某人」的人（P-看-09）不能改、挂、删、撤销移出自己名下的「未归属」联系人，回同一句，库一行不变。
+ * 撤销删除只认能恢复（P-删-02）：回收站副手兼「只看」也能。没设的人照旧能改、能挂、能删。动作全走真库。
  */
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -22,6 +22,10 @@ const 重算 = () => { invalidateSettingsCache(); 忘掉企业版范围(); };
 const 设只看 = async (开: boolean) => { await setSetting(只看某人键, 开 ? { [看]: 目标 } : {}); 重算(); };
 const 以看 = <T,>(fn: () => Promise<T>) => { mocks.user.id = 看; 忘掉企业版范围(); return 以谁的身份(看, fn); };
 const 库 = async () => ({ 散: await prisma.unassignedContact.findMany({ orderBy: { id: "asc" } }), 挂: await prisma.contact.findMany({ orderBy: { id: "asc" } }), 账: await prisma.auditLog.count() });
+const 删掉的 = {
+  哪种: "未归属" as const, id: "u2", name: "李经理", position: null, phone: null, email: null, wechat: null, remark: null, fromCustomerId: null, fromCustomerName: null,
+  followUpIds: null, detachedAt: new Date(0).toISOString(), createdAt: new Date(0).toISOString(),
+};
 const 拒 = { ok: false, error: 只看某人话 };
 
 beforeEach(async () => {
@@ -54,12 +58,15 @@ describe("设了「只看某人」：未归属联系人一律不能动", () => {
     await 拒且不变(() => saveUnassignedContact({ id: "u1", name: "王经理", customerId: 他客 }));
   });
   it("撤销移出", () => 拒且不变(() => undoDetachContact("u1", false)));
-  it("撤销删除：回收站副手也不行", async () => {
+  it("撤销删除：不是回收站副手的不能，库不变", async () => {
+    const 前 = await 库();
+    expect(await 以看(() => restoreContact(删掉的))).toEqual({ ok: false, error: "只有系统管理员或回收站副手能恢复删掉的记录" });
+    expect(await 库()).toEqual(前);
+  });
+  it("撤销删除：回收站副手照样能（P-删-02，和回收站「恢复」一致）", async () => {
     await setSetting(回收站副手键, [看]); 重算();
-    await 拒且不变(() => restoreContact({
-      哪种: "未归属", id: "u2", name: "李经理", position: null, phone: null, email: null, wechat: null, remark: null, fromCustomerId: null, fromCustomerName: null,
-      followUpIds: null, detachedAt: new Date(0).toISOString(), createdAt: new Date(0).toISOString(),
-    }));
+    expect(await 以看(() => restoreContact(删掉的))).toMatchObject({ ok: true });
+    expect((await prisma.unassignedContact.findUniqueOrThrow({ where: { id: "u2" } })).name).toBe("李经理");
   });
 });
 
@@ -71,6 +78,10 @@ describe("没设的人照旧", () => {
     expect(await 以看(() => saveUnassignedContact({ id: "u1", name: "改了名", customerId: 我客 }))).toMatchObject({ ok: true });
     expect(await prisma.unassignedContact.count()).toBe(0);
     expect((await prisma.contact.findUniqueOrThrow({ where: { id: "u1" } })).customerId).toBe(我客);
+  });
+  it("彻底删除", async () => {
+    expect(await 以看(() => deleteUnassignedContact("u1"))).toMatchObject({ ok: true });
+    expect(await prisma.unassignedContact.count()).toBe(0);
   });
   it("撤销移出", async () => {
     expect(await 以看(() => undoDetachContact("u1", false))).toMatchObject({ ok: true });
