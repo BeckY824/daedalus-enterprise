@@ -310,6 +310,7 @@ export function PendingCard({ 录, 删, 可提交 = false, 开确认, 补段 }: 
           ))
         : <audio className="crec-audio" controls preload="none" src={`/api/coach-rec/${现.id}/audio`} aria-label="回放录音" />)}
       {现.status === "整理失败" && 现.错 && <div role="alert" className="crec-warn" data-testid="crec-fail">{现.错}</div>}
+      {现.坏段话 && <div role="status" className="crec-warn" data-testid="crec-bad-seg">{现.坏段话}</div>}
       {现.到期于 && <div className="crec-hint" data-testid="crec-expire">没发出的草稿 {到期日(现.到期于)} 自动删除</div>}
       <div className="crec-acts">
         {现.status === "待提交" && <Button size="small" type="primary" disabled={!可提交} loading={忙} title={灰话} onClick={() => void 交(false)} data-testid="crec-submit">提交整理</Button>}
@@ -360,7 +361,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const [错, set错] = useState<string | null>(null);
   // 本机暂存（F-071 第二批）：本账号还有没传上去的片 → 草稿上写「有 N 段没传完，接着传 / 丢掉」；暂存里对不上草稿的（已传完、已删）安静清掉
   const 账号 = 数据?.填写人?.id;
-  const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[] }[]>([]);
+  const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[]; 待另存?: boolean }[]>([]);
   const 存储 = useRef<片存储 | null>(null);
   /** 页面被强杀、没切出来的那一小段：草稿条上说「最后约 N 秒没存上」（读本机「录到哪了」记号；正常结束的没有） */
   const [尾话们, set尾话们] = useState<Record<string, string>>({});
@@ -428,7 +429,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     let g: Awaited<ReturnType<typeof 重读>> = null;
     try { g = await 重读(录音); } catch { set忙(false); return set错("读不出这台设备上暂存的片，稍后再点「接着传」（片没有动）"); }
     if (!g) { set忙(false); set暂存们((x) => x.filter((y) => y.录音 !== 录音)); return set错("这台设备上已经没有没传的片了（可能在别的窗口传完了），刷新看看"); }
-    const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current, 令牌: 草稿们.find((d) => d.id === g.录音)?.令牌 ?? undefined }); // 带这条录音现在的幂等号：服务端凭它认「这是录的人自己的草稿条在接着传」
+    const q = 建片队列({ 每秒字节: 3000, 账号, 项目: g.项目 ?? projectId, 存储: 存储.current, 令牌: 草稿们.find((d) => d.id === g.录音)?.令牌 ?? undefined, 待另存: g.待另存 }); // 带这条录音现在的幂等号：服务端凭它认「这是录的人自己的草稿条在接着传」
     q.给编号(g.录音);
     // 带上每片原来的项目和存入时刻：重新写进暂存时不冲掉，到期清理才按原来的时刻算
     for (const x of g.片们) q.放(x.段, x.片, x.数据, { 项目: x.项目, 存入于: x.存入于 });
@@ -455,6 +456,8 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       let 读成 = true;
       try { 余 = await 重读(g.录音); } catch { 读成 = false; }
       if (读成) set暂存们((x) => (余 && 余.段数 > 0 ? (x.some((y) => y.录音 === g.录音) ? x.map((y) => (y.录音 === g.录音 ? 余! : y)) : [...x, 余]) : x.filter((y) => y.录音 !== g.录音)));
+      // 这条在别处已经结束：草稿条刷新后没有这一行了，没传上去的挪到 CoachRecLeftover 那几行，片不清（T-0871）
+      if (q.状态().错码 === 409 && (await 查服务端状态(g.录音)) === "不在上传中") { router.refresh(); return set错(`${失败}。没传上去的还留在这台设备上`); }
       return set错(`${失败}（已传上去的还在，可以保存或删掉）`);
     }
     const r = await 调(`/api/coach-rec/${g.录音}/finish`, { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
@@ -480,7 +483,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
     set忙(false);
     if (!r || !r.ok) return set错(r ? 话(r, "没删掉，请重试") : "网络断了，请重试");
     set问删(null);
-    void 丢暂存(id);
+    if (草稿们.find((d) => d.id === id)?.status === "上传中") void 丢暂存(id); // 已经传完的那条删掉，不连带本机另外没传上去的（CoachRecLeftover 那几行自己丢）
     router.refresh();
   };
   /** 录着断掉留下的「上传中」录音：这一段传上去了就传完（拼起来）；这一段一片没有、前面有段的退回待提交；都没有只能删 */
@@ -549,7 +552,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
               <span className="crec-acts">
                 <Button size="small" type="primary" loading={忙} onClick={() => void 接着传暂存(g)} data-testid="crec-local-resume">接着传</Button>
                 {忙 && <Button size="small" onClick={() => { 先停.current = true; }} data-testid="crec-local-stop">先停下</Button>}
-                {传不上.includes(g.录音) && 能另存的段(g.片们).map((x) => <Button key={x.段} size="small" disabled={忙} onClick={() => void 另存一段(x)} data-testid="crec-local-save">另存这段录音</Button>)}
+                {(g.待另存 || 传不上.includes(g.录音)) && 能另存的段(g.片们).map((x) => <Button key={x.段} size="small" disabled={忙} onClick={() => void 另存一段(x)} data-testid="crec-local-save">另存这段录音</Button>)}
                 <Button size="small" danger type="text" disabled={忙} onClick={() => set问丢(g.录音)} data-testid="crec-local-drop">丢掉</Button>
               </span>
             </div>

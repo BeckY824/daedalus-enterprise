@@ -25,10 +25,12 @@ beforeAll(async () => {
     import {CoachRecDrafts} from '@/app/(app)/projects/[id]/CoachRecUpload';
     import {HoldToTalkPanel} from '@/components/CoachRecorder/HoldToTalkPanel';
     import {建浏览器片存储} from '@/components/CoachRecorder/chunk-store';
+    import CoachTopics from '@/app/(app)/projects/[id]/CoachTopics';
     const root=createRoot(document.getElementById('root'));
     window.__库=建浏览器片存储();
     const 数据={们:[],能发:true,填写人:{id:'u1',name:'教练',身份:'销售教练'},负责人:{id:'u2',name:'负责人'},项目名:'项目一',当前节点:'线索验证',待回复数:0,冻结:false,录音:{可录:true,草稿们:[]}};
     window.__渲染草稿条=(草稿们)=>root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}><CoachRecDrafts projectId='p1' 项目名='项目一' 草稿们={草稿们} 可提交={true} 数据={数据}/></div></App>);
+    window.__渲染沟通=(草稿们)=>root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}><CoachTopics projectId='p1' 数据={{...数据,填写人:null,能发:false,我:'u1',录音:草稿们?{可录:true,草稿们}:undefined}}/></div></App>);
     window.__渲染面板=(续)=>root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}><HoldToTalkPanel projectId='p1' 项目名='项目一' 续={续} 关={()=>{}} 账号='u1'/></div></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -38,7 +40,9 @@ afterAll(async () => { await browser?.close(); });
 /** 服务端怎么答：chunk = 每片的回答；finish / drop 可以挂着不回（测锁的时序），放行靠 放行() */
 type 环境 = {
   请求: string[];
-  chunk: "ok" | "网关413" | "本应用400" | "本应用403";
+  chunk: "ok" | "网关413" | "本应用400" | "本应用403" | "第1片起409";
+  /** 这条在别处已经结束：status 接口怎么答（没有 = 还在上传中） */
+  结束?: "待提交" | "已放弃";
   /** finish / drop 挂着，直到调 放行() */
   挂: boolean;
   放行: () => void;
@@ -47,6 +51,8 @@ type 环境 = {
   段数: number;
   /** finish 答 500（本应用的 JSON 错）：传完了存不上 */
   finish失败: boolean;
+  /** finish 答 409（片都传上去了，保存时才撞上）：配合 结束 用 */
+  finish409?: boolean;
 };
 const 新环境 = (x: Partial<Pick<环境, "chunk" | "挂" | "段数">> = {}): 环境 => {
   let 放: () => void = () => {};
@@ -96,12 +102,14 @@ async function 开页(ctx: BrowserContext, 环: 环境, opt: { 抛?: boolean; �
     if (/\/chunk\/\d+\/\d+$/.test(url.pathname)) {
       if (环.chunk === "网关413") return r.fulfill({ status: 413, contentType: "text/html", body: "<html>413 Request Entity Too Large</html>" });
       if (环.chunk === "本应用400" || 环.chunk === "本应用403") return json({ error: "这一段录音的格式和前面的不一样" }, Number(环.chunk.slice(-3)));
+      if (环.chunk === "第1片起409" && !url.pathname.endsWith("/0")) return json({ error: 环.结束 === "已放弃" ? "这条录音已经放弃了" : "这条录音已经传完了" }, 409);
       return json({ ok: true });
     }
+    if (url.pathname.endsWith("/status") && 环.结束) return 环.结束 === "已放弃" ? json({ error: "找不到这条录音" }, 404) : json({ ok: true, 录音: 录("待提交", 1) });
     if (url.pathname.endsWith("/status")) return json({ ok: true, 录音: 录("上传中", 环.段数) });
     if (url.pathname.endsWith("/resume")) return json({ ok: true, 录音: 录("上传中", 环.段数) });
     if (url.pathname.endsWith("/start")) return json({ ok: true, 录音: 录("上传中", 0) });
-    if (url.pathname.endsWith("/finish")) { if (环.挂) await 环.闸; if (环.finish失败) return json({ error: "没存上，请重试" }, 500); return json({ ok: true, 录音: 录("待提交", 环.段数 + 1) }); }
+    if (url.pathname.endsWith("/finish")) { if (环.挂) await 环.闸; if (环.finish409) return json({ error: "这条录音已经放弃了" }, 409); if (环.finish失败) return json({ error: "没存上，请重试" }, 500); return json({ ok: true, 录音: 录("待提交", 环.段数 + 1) }); }
     if (url.pathname.endsWith("/drop")) { if (环.挂) await 环.闸; return json({ ok: true, 录音: 录("待提交", 环.段数) }); }
     return json({ error: "没有" }, 404);
   });
@@ -436,4 +444,59 @@ it("点「接着传」时本机读不出来：不说「已经没有没传的片�
   expect(await page.getByTestId("crec-local-left").count()).toBe(1);
   expect(环.请求.some((x) => x.includes("/chunk/"))).toBe(false);
   await ctx.close();
+}, 60_000);
+
+// ---------- T-0871 首审：录着时这条在别处已经结束 ----------
+
+for (const 结束 of ["已放弃", "待提交"] as const) it(`录着时这条在别处已经${结束}（409）：提示只说「另存这段录音」；关掉面板、重开页面后还能把整段（含已传上去的开头）另存；丢掉要先确认`, async () => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
+  const 环 = 新环境({ chunk: "第1片起409" });
+  环.结束 = 结束;
+  let page = await 开页(ctx, 环);
+  await page.evaluate(() => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(null));
+  await page.getByTestId("ptt-btn").click();
+  await page.getByTestId("ptt-tip").waitFor();
+  const 话 = await page.getByTestId("ptt-tip").innerText();
+  expect(话).toContain("另存这段录音");
+  expect(话).not.toContain("接着传");
+  expect(await page.getByTestId("ptt-save-file").count()).toBe(1);
+  const 片 = (await 暂存键(page)).sort();
+  expect(片).toEqual(["u1/crec1/1/0", "u1/crec1/1/1", "u1/crec1/1/2"]);
+  await page.close();
+
+  page = await 开页(ctx, 环);
+  await page.evaluate((d) => (window as unknown as { __渲染沟通: (x: unknown) => void }).__渲染沟通(d), 结束 === "待提交" ? [录("待提交", 1)] : null);
+  await page.getByTestId("crec-leftover").waitFor();
+  expect(await page.getByTestId("crec-local-resume").count()).toBe(0);
+  const [下] = await Promise.all([page.waitForEvent("download"), page.getByTestId("crec-leftover-save").click()]);
+  expect(statSync(await 下.path()).size).toBe(6500);
+  expect((await 暂存键(page)).length).toBe(3); // 另存不等于丢掉
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByTestId("crec-leftover-drop").click();
+  expect((await 暂存键(page)).length).toBe(3);
+  await page.getByTestId("crec-leftover-drop-ok").click();
+  await expect.poll(() => page.getByTestId("crec-leftover").count()).toBe(0);
+  expect(await 暂存键(page)).toEqual([]);
+  await ctx.close();
+}, 60_000);
+
+it("片都传上去了、保存时 409：这条已经结束的，整段留在本机、给「另存这段录音」，不出「重试保存」；没结束的（正在合成）照旧「重试保存」，本机不留假的「没传上去」", async () => {
+  for (const 结束 of ["已放弃", undefined] as const) {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const 环 = 新环境();
+    环.finish409 = true;
+    环.结束 = 结束;
+    const page = await 开页(ctx, 环);
+    await page.evaluate(() => (window as unknown as { __渲染面板: (x: unknown) => void }).__渲染面板(null));
+    await page.getByTestId("ptt-btn").click();
+    await page.getByTestId("ptt-float").waitFor();
+    await page.waitForTimeout(1300);
+    await page.getByTestId("ptt-btn").click();
+    await page.getByTestId("ptt-tip").waitFor();
+    expect(await page.getByTestId("ptt-retry-finish").count()).toBe(结束 ? 0 : 1);
+    expect(await page.getByTestId("ptt-save-file").count()).toBe(结束 ? 1 : 0);
+    expect((await 暂存键(page)).length > 0).toBe(!!结束);
+    if (结束) expect(await page.getByTestId("ptt-tip").innerText()).not.toContain("接着传");
+    await ctx.close();
+  }
 }, 60_000);

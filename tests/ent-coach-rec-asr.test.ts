@@ -77,7 +77,7 @@ import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
 import { 取给转写, 样例编号头, 样例目录 } from "@/lib/enterprise/coach-rec-read";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
-import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文 } from "@/lib/enterprise/coach-rec-jobs";
+import { 转写一轮, 清转写内存, 大文件交法键, 读任务们, 拼全文, 整理一轮 } from "@/lib/enterprise/coach-rec-jobs";
 import { 读转写设置, 设录音点评开关, 设大文件交法, 测转写连接, 重试转写失败, 上次测试键 } from "@/lib/enterprise/coach-rec-asr-settings";
 import { 通道错, 请求体上限字节, type 转写通道, type 提交输入, type 查询结果 } from "@/lib/enterprise/asr/channel";
 import { 腾讯云通道 } from "@/lib/enterprise/asr/tencent";
@@ -302,6 +302,43 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
     expect(x).toMatchObject({ status: "转写中", format: "m4a" });
     expect(x.audioPath).toMatch(/asr\.m4a$/);
     expect(Math.abs((x.durationMs ?? 0) - 5000)).toBeLessThan(200);
+  });
+
+  it("T-0871：两段里坏一段——好的照转到待确认，卡上、确认框、通知都说第几段坏了；两段都坏才整理失败，不叫人删掉", async () => {
+    const webm = execFileSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=900:sample_rate=48000:duration=2", "-ac", "1", "-c:a", "libopus", "-f", "webm", "-live", "1", "-"]);
+    const 坏 = webm.subarray(0, 60);
+    const 录两段 = async (一: Buffer, 二: Buffer) => {
+      当("教练");
+      const id = ((await 读(await 开始(请("/api/coach-rec/start", { method: "POST", body: JSON.stringify({ projectId: 项目, sourceKind: "网页录" }) })))).体.录音 as { id: string }).id;
+      for (const [i, b] of [一, 二].entries()) {
+        if (i) expect((await 补录(请(`/api/coach-rec/${id}/resume`, { method: "POST" }), 参({ id }))).status).toBe(200);
+        expect((await 传片(请(`/api/coach-rec/${id}/chunk/${i + 1}/0`, { method: "PUT", body: b as unknown as BodyInit }), 参({ id, seg: String(i + 1), seq: "0" }))).status).toBe(200);
+        expect((await 传完(请(`/api/coach-rec/${id}/finish`, { method: "POST" }), 参({ id }))).status).toBe(200);
+      }
+      expect((await 交(id)).status).toBe(200);
+      return id;
+    };
+    const 草稿 = async (id: string) => (await 读项目主题({ id: 人.教练, role: "ADMIN" }, 项目))?.录音?.草稿们.find((d) => d.id === id);
+    const 话 = "第 2 段录音坏了，没转出来，其余的照常";
+    const id = await 录两段(音.短!, 坏);
+    const c = 记通道();
+    const t0 = Date.now();
+    await 转写一轮({ 通道: c.通, 现在: t0 });
+    expect(c.交们).toHaveLength(1);
+    expect((await 草稿(id))).toMatchObject({ status: "转写中", 坏段话: 话, 打断们: [] });
+    await 转写一轮({ 通道: c.通, 现在: t0 + 10_000 });
+    expect((await 行(id)).status).toBe("整理中");
+    await 整理一轮({ 整理: async () => ({ 可总结: true, 主题: "主题", 要点: "要点", 调了: false }) as never });
+    expect(await 草稿(id)).toMatchObject({ status: "待确认", 坏段话: 话 });
+    expect((await raw.entNotice.findMany({ where: { userId: 人.教练 } })).find((n) => n.title.includes("整理好了"))?.body).toContain(话);
+
+    const 全坏 = await 录两段(坏, 坏);
+    await 转写一轮({ 通道: c.通, 现在: t0 + 20_000 });
+    expect(c.交们).toHaveLength(1);
+    const x = await 行(全坏);
+    expect(x.status).toBe("整理失败");
+    expect(x.error).toContain("每一段都坏了");
+    expect(x.error).not.toContain("删掉");
   });
 
   it("大文件：签名地址（取文件路由给规整后的文件）；设成切段 → 每段 ≤ 上限、起点按时间接；没配地址的签名地址也退到切段", async () => {

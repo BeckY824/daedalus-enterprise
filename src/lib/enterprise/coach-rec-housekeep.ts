@@ -60,12 +60,11 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
       if (草稿该删(r, 现在)) {
         if (await 自动放弃(r, 自动删话.到期, 此刻, r.updatedAt)) 果.到期 += 1;
       } else if (草稿该提醒(r, 现在)) {
-        // 裸 SQL：只记 remindedAt，不顶 updatedAt（上传中的草稿按 updatedAt 算到期）
+        // 先发、确认通知表里真有了才记 remindedAt（T-0871）：没写成的下一轮补发，满一天从真提醒到算起。通知键带起点，重跑、几个进程同时跑都只有一条
         const 起点 = 草稿起点(r);
-        const 记 = await defaultClient.$executeRaw(Prisma.sql`UPDATE "EntCoachRecording" SET "remindedAt" = ${现在} WHERE "id" = ${r.id} AND ("remindedAt" IS NULL OR "remindedAt" <= ${起点.getTime()})`);
-        if (记 !== 1) continue;
-        await 录音草稿快到期通知(r.authorId, r, 草稿到期({ ...r, remindedAt: 此刻 }), 起点);
-        果.提醒 += 1;
+        if (!(await 录音草稿快到期通知(r.authorId, r, 草稿到期({ ...r, remindedAt: 此刻 }), 起点))) continue;
+        // 裸 SQL：只记 remindedAt，不顶 updatedAt（上传中的草稿按 updatedAt 算到期）；发的这会儿又动过的（起点变了）不记，下次按新起点再说
+        果.提醒 += await defaultClient.$executeRaw(Prisma.sql`UPDATE "EntCoachRecording" SET "remindedAt" = ${现在} WHERE "id" = ${r.id} AND "status" = ${r.status} AND "updatedAt" = ${r.updatedAt.getTime()} AND ("remindedAt" IS NULL OR "remindedAt" <= ${起点.getTime()})`);
       }
     } catch (e) {
       记错("草稿到期", r.id, e);

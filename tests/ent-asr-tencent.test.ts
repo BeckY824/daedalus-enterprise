@@ -256,6 +256,31 @@ describe.skipIf(!有ffmpeg)("ffmpeg 规整、切段（本机装了 ffmpeg 才跑
     expect(Math.abs(频率(同.文件, 2.5) - 1200)).toBeLessThan(60);
   });
 
+  it("T-0871：好段 + 坏段（只剩文件头 / 有头没有声音 / 不是音频）——好的照转、说得出第几段坏；全坏才抛；工具跑不起来不算段坏", async () => {
+    const d = fs.mkdtempSync(path.join(临时, "bad-"));
+    const f = (名: string) => path.join(d, 名);
+    const 音 = (频: number) => ["-f", "lavfi", "-i", `sine=frequency=${频}:sample_rate=48000:duration=2`, "-ac", "1"];
+    生成(f("a.webm"), [...音(400), "-c:a", "libopus"]);
+    生成(f("b.webm"), [...音(900), "-c:a", "libopus"]);
+    生成(f("c.mp4"), [...音(900), "-c:a", "aac", "-movflags", "frag_keyframe+empty_moov"]);
+    fs.writeFileSync(f("坏.webm"), fs.readFileSync(f("b.webm")).subarray(0, 60));
+    fs.writeFileSync(f("坏.mp4"), fs.readFileSync(f("c.mp4")).subarray(0, 40));
+    // 头完整（认得出编码），一个声音包都没有
+    const 整 = fs.readFileSync(f("b.webm"));
+    fs.writeFileSync(f("空.webm"), 整.subarray(0, 整.indexOf(Buffer.from("1f43b675", "hex"))));
+    fs.writeFileSync(f("字.wav"), "这不是录音");
+    const 出 = () => fs.mkdtempSync(path.join(d, "out-"));
+    for (const 坏 of ["坏.webm", "坏.mp4", "空.webm", "字.wav"]) {
+      const 果 = await 规整([f("a.webm"), f(坏), f("b.webm")], 出());
+      expect(果.坏段, 坏).toEqual([2]);
+      expect(Math.abs(果.时长毫秒! - 4000), 坏).toBeLessThan(200);
+    }
+    expect(await 规整([f("坏.webm"), f("a.webm")], 出())).toMatchObject({ 坏段: [1], 格式: "ogg" });
+    expect((await 规整([f("a.webm"), f("c.mp4")], 出())).坏段 ?? []).toEqual([]);
+    await expect(规整([f("坏.webm"), f("坏.mp4")], 出())).rejects.toThrow("每一段都坏了");
+    await expect(规整([f("a.webm"), f("b.webm")], 出(), { ...process.env, FFPROBE_PATH: "/nonexistent/ffprobe" })).rejects.not.toThrow("每一段都坏了");
+  });
+
   it("切段：每段不超上限、起点递增、加起来是整条", async () => {
     const d = fs.mkdtempSync(path.join(临时, "seg-"));
     const f = path.join(d, "asr.wav");

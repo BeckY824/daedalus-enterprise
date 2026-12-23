@@ -57,6 +57,18 @@ export function 读打断们(x: string | null | undefined): 打断[] {
     return [];
   }
 }
+/** 规整时放不出声音、跳过了的段（T-0871）：和打断记在同一列（interrupts，读打断们 不认它），一直跟着这条走到确认框 */
+export const 记坏段 = (原: string | null, 坏段: readonly number[]): string | null => {
+  const 们 = [...读打断们(原), ...坏段.map((段) => ({ 段, 坏: true }))];
+  return 们.length ? JSON.stringify(们) : null;
+};
+/** 给人看的一句：第几段坏了、没转出来；没有坏的 = null */
+export function 坏段话(x: string | null | undefined): string | null {
+  let v: unknown;
+  try { v = JSON.parse(x ?? "[]"); } catch { return null; }
+  const 段们 = Array.isArray(v) ? v.filter((t): t is { 段: number } => !!t && t.坏 === true && Number.isInteger(t.段)).map((t) => t.段) : [];
+  return 段们.length ? `第 ${段们.join("、")} 段录音坏了，没转出来，其余的照常` : null;
+}
 /** 一条最多几段（录音被打断后接着录的；传文件固定 1 段） */
 export const 段数上限 = 20;
 /** 每个进程同时最多收几片（每片边收边写盘，不整片放内存）；满了 429，浏览器隔几秒自己重试 */
@@ -105,6 +117,8 @@ export const 草稿提醒过 = (r: 草稿行): boolean => !!r.remindedAt && r.re
 /** 哪一刻删：起点 + 7 天；提醒晚了的（服务停过、开关关过）从提醒那刻起再留满一天 */
 export const 草稿到期 = (r: 草稿行): Date =>
   new Date(Math.max(草稿起点(r).getTime() + 草稿保留天 * 天毫秒, 草稿提醒过(r) ? r.remindedAt!.getTime() + (草稿保留天 - 草稿提醒天) * 天毫秒 : 0));
+/** 给界面的删除日期（T-0871）：早过了 7 天、还没提醒的不给——要先提醒、再留一天，写出来是个过去的日子 */
+export const 草稿到期给人看 = (r: 草稿行, 现在: number): Date | null => (!草稿提醒过(r) && 草稿到期(r).getTime() <= 现在 ? null : 草稿到期(r));
 export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草稿提醒过(r) && 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
 /** 没提醒过的一律不删（先提醒、满一天再删） */
 export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();

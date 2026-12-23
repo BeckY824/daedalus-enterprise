@@ -28,7 +28,7 @@ import {
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, 认令牌, type 打断,
   type 录音状态, type 录音来源,
-  草稿到期, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
+  草稿到期给人看, 坏段话, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
 } from "./coach-rec";
 import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
@@ -114,10 +114,14 @@ export type 录音给界面 = {
   确认?: { 主题: string; 要点: string; 转写: string | null };
   /** 草稿哪天自动删（PR6：待提交、待确认、整理失败才有；ISO 时刻） */
   到期于?: string;
+  /** 几段里有放不出声音、没转的（T-0871）：「第 2 段录音坏了……」 */
+  坏段话?: string;
 };
 async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Promise<录音给界面> {
   const org = await 读组织();
   const 片们 = r.status === "上传中" ? await 已收片(录音目录(r)) : [];
+  const 到期 = !r.deletedAt && (r.status === "待提交" || r.status === "待确认" || r.status === "整理失败") ? 草稿到期给人看(r, Date.now()) : null;
+  const 坏 = 坏段话(r.interrupts);
   const 已收字节 = r.status === "上传中" ? 片们.reduce((a, x) => a + x.字节, 0) : r.bytes ?? 0;
   return {
     id: r.id, status: r.status as 录音状态, sourceKind: r.sourceKind as 录音来源, 文件名: 给人看的文件名(r.fileName, me, org, 判), 总字节: r.bytes, 已收字节,
@@ -128,7 +132,7 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
     ...(r.status === "待确认" || r.status === "整理失败"
       ? { 确认: { 主题: 给人看的文字(r.draftTitle, me, org, 判) ?? "", 要点: 给人看的文字(r.draftBody, me, org, 判) ?? "", 转写: 给人看的文字(r.transcript, me, org, 判) } }
       : {}),
-    ...(!r.deletedAt && (r.status === "待提交" || r.status === "待确认" || r.status === "整理失败") ? { 到期于: 草稿到期(r).toISOString() } : {}),
+    ...(到期 ? { 到期于: 到期.toISOString() } : {}), ...(坏 ? { 坏段话: 坏 } : {}),
   };
 }
 
@@ -233,6 +237,9 @@ export async function 收一片(me: 人, id: unknown, 段: number, 片: number, 
   const 本片上限 = Math.min(片上限字节, 总上限 - 已拼字节 - 别的字节);
   if (声明字节 !== null && 声明字节 > 片上限字节) return 不行(`一片最多 ${片上限字节 / 1024 / 1024}MB`, 413);
   if (本片上限 <= 0 || (声明字节 !== null && 声明字节 > 本片上限)) return 不行(r.sourceKind === "上传" ? "传的比文件本身还多，请重新选文件" : `录音超过 ${文件上限字节 / 1024 / 1024}MB`, 413);
+  // 每收一片都顶一下 updatedAt（T-0871）：补段的片只写盘、不改别的列，到期清理按 updatedAt 认「刚动过」。先顶再写盘：和清理谁先改到库算谁的，清理先放弃了的这里改不到、不收
+  const 动 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "上传中", deletedAt: null }, data: { updatedAt: new Date() } }));
+  if (动.count !== 1) return 不行("这条录音刚变了，刷新看看", 409);
   let 写: { 字节: number; 头: Uint8Array };
   try {
     写 = await 写片(dir, 段, 片, 体, 本片上限);

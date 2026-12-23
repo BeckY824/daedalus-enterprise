@@ -63,3 +63,14 @@ it("/drop 只出现在取消 / 太短、（丢或存 里 drop 分支）；传片
   // 丢或存 本体已搬到 panel-util.ts：那里仍按已传片数决定 finish / drop
   expect(readFileSync("src/components/CoachRecorder/panel-util.ts", "utf8")).toMatch(/async function 丢或存[\s\S]{0,200}丢段怎么办\(已传片\)/);
 });
+
+it("409 且这条在别处已放弃 / 已待提交（结束）：不提「接着传」「传录音文件」，只指面板里真有的「另存这段录音」；存不下的说关掉就没了（T-0871）", () => {
+  const 状 = { 待传字节: 1, 速度: null, 慢: false, 重试中: false, 错: "这条录音已经放弃了", 错码: 409, 错本应用: true, 停了: false, 待登录: false, 已传片: 1 };
+  for (const 段 of [1, 2]) for (const 存不下 of [false, true]) {
+    const 话 = 被拒话(状, { 段, 存不下, 结束: true });
+    expect(话).toContain("先点「另存这段录音」");
+    for (const x of ["接着传", "传录音文件", "保存已传的", "草稿条"]) expect(话, `段${段} 存不下=${存不下}`).not.toContain(x);
+    expect(话.includes("关掉这个窗口就没了")).toBe(存不下);
+    expect(话.includes("这台设备上")).toBe(!存不下);
+  }
+});

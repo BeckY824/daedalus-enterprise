@@ -62,6 +62,11 @@ import { POST as 开始 } from "@/app/api/coach-rec/start/route";
 import { PUT as 传片 } from "@/app/api/coach-rec/[id]/chunk/[seg]/[seq]/route";
 import { POST as 接着录 } from "@/app/api/coach-rec/[id]/resume/route";
 import { POST as 丢这段 } from "@/app/api/coach-rec/[id]/drop/route";
+import { POST as 传完 } from "@/app/api/coach-rec/[id]/finish/route";
+import { GET as 看状态 } from "@/app/api/coach-rec/[id]/status/route";
+import { 建片队列 } from "@/components/CoachRecorder/uploader";
+import { 建内存片存储, 按录音分组, 清死暂存, 清到期暂存 } from "@/components/CoachRecorder/chunk-store";
+import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { businessDayjs } from "@/lib/business-clock";
 
 const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;
@@ -404,7 +409,7 @@ describe("容量闸、通知、到期于", () => {
 
   it("「整理好了」通知写 7 天后自动删除；草稿给界面带到期于（待提交、待确认、整理失败）", async () => {
     await 开关(true);
-    const 起 = new Date("2026-11-22T10:00:00Z"); // 到期于 = 起 + 7 天，按输入推算
+    const 起 = new Date(Date.now() - 天); // 到期于 = 起 + 7 天，按输入推算
     const a = await 一条({ status: "待确认", endedAt: 起 });
     await 一条({ status: "转写中" });
     await 录音整理好了通知(人.教练, { id: a.id, projectId: 项目 });
@@ -412,5 +417,95 @@ describe("容量闸、通知、到期于", () => {
     const 们 = await 我的录音草稿({ id: 人.教练 }, 项目);
     expect(们.find((x) => x.id === a.id)?.到期于).toBe(new Date(起.getTime() + 7 * 天).toISOString());
     expect(们.find((x) => x.status === "转写中")?.到期于).toBeUndefined();
+  });
+});
+
+describe("T-0871 首审必改", () => {
+  const 头 = Buffer.from("00000020667479704d34412000000000", "hex");
+  const 参 = (o: object) => ({ params: Promise.resolve(o) }) as never;
+  const 传 = (id: string, seg: number, seq: number) => 传片(new Request("http://x/", { method: "PUT", body: Buffer.concat([头, Buffer.alloc(100)]) }), 参({ id, seg: String(seg), seq: String(seq) }));
+  const 改段数 = (id: string) => raw.$executeRawUnsafe(`UPDATE "EntCoachRecording" SET "segCount" = 0, "audioPath" = NULL WHERE "id" = ?`, id);
+  const 到期提醒数 = async () => (await 通知们(人.教练)).filter((n) => n.title.includes("明天到期")).length;
+
+  for (const 种 of ["进公海", "另一台点了保存"] as const) it(`录着时${种}：传片 409，本机没传上去的片不被任何一处清理清掉`, async () => {
+    await 开关(true); 当(人.教练);
+    const x = await 一条({ status: "上传中", 文件: {} });
+    await 改段数(x.id);
+    expect((await 传(x.id, 1, 0)).status).toBe(200);
+    if (种 === "进公海") {
+      await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date() } });
+      await raw.$transaction((tx) => 放弃没发出的录音(tx as never, [项目]));
+    } else expect((await 传完(new Request("http://x/", { method: "POST", body: "{}" }), 参({ id: x.id }))).status).toBe(200);
+    const 库 = 建内存片存储();
+    const q = 建片队列({ 每秒字节: 3000, 账号: 人.教练, 项目, 存储: 库, 取: ((u: string, o: RequestInit) => { const m = /chunk\/(\d+)\/(\d+)/.exec(u)!; return 传片(new Request("http://x/", { method: "PUT", body: Buffer.alloc(100, 7), headers: o.headers }), 参({ id: x.id, seg: m[1], seq: m[2] })); }) as never });
+    q.给编号(x.id);
+    q.放(1, 1, new Blob([Buffer.alloc(100, 7)]));
+    await q.等传完(5000);
+    expect(q.状态().错码).toBe(409);
+    const 查 = (id: string) => 查服务端状态(id, (async () => 看状态(new Request("http://x/"), 参({ id }))) as never);
+    expect(await 查(x.id)).toBe("不在上传中");
+    const 在 = new Set((await 我的录音草稿({ id: 人.教练 }, 项目)).filter((d) => d.status === "上传中").map((d) => d.id));
+    const 现在 = Date.now();
+    await 清死暂存({ 库, 账号: 人.教练, 组们: 按录音分组(库.全部()), 项目, 在草稿: 在, 现在, 保留毫秒: 7 * 天, 查 });
+    expect(库.全部()).toHaveLength(1);
+    await 清到期暂存({ 库, 账号: 人.教练, 现在: 现在 + 30 * 天, 保留毫秒: 7 * 天, 查 });
+    await 清到期暂存({ 库, 账号: "别的账号", 现在: 现在 + 30 * 天, 保留毫秒: 7 * 天, 查 });
+    expect(库.全部()).toHaveLength(1);
+  });
+
+  it("补段刚收过片的不删，到期往后推；清理已经先放弃了的，迟到的片回 409、不写盘", async () => {
+    await 开关(true); 当(人.教练);
+    const 现在 = Date.now();
+    const 快到期 = { status: "上传中", updatedAt: new Date(现在 - 7 * 天 + 5000), remindedAt: new Date(现在 - 天 + 5000) };
+    const x = await 一条(快到期);
+    expect((await 传(x.id, 2, 0)).status).toBe(200);
+    expect((await 传(x.id, 2, 1)).status).toBe(200);
+    expect((await 清理一轮({ 现在: 现在 + 6000 })).到期).toBe(0);
+    expect(await 行(x.id)).toMatchObject({ status: "上传中", segCount: 1 });
+    expect((await 行(x.id)).updatedAt.getTime()).toBeGreaterThanOrEqual(现在);
+    expect(fs.readdirSync(path.join(x.dir, "seg-02")).filter((f) => !f.startsWith("."))).toHaveLength(2);
+    // 对照：没再传的照旧到期删；删了以后迟到的片不收
+    const y = await 一条(快到期);
+    expect((await 清理一轮({ 现在: 现在 + 6000 })).到期).toBe(1);
+    expect((await 传(y.id, 2, 0)).status).toBe(409);
+    expect(fs.existsSync(path.join(y.dir, "seg-02"))).toBe(false);
+  });
+
+  it("通知没写进去不算提醒过：下一轮补发，满一天从真提醒到的那一轮起算，只提醒一次", async () => {
+    await 开关(true);
+    const x = await 一条({ status: "待提交", endedAt: new Date(定钟 - 6 * 天) });
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE INSERT ON "EntNotice" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    try { expect((await 清理一轮({ 现在: 定钟 })).提醒).toBe(0); } finally { await raw.$executeRawUnsafe(`DROP TRIGGER t_no`); }
+    expect((await 行(x.id)).remindedAt).toBeNull();
+    const 补 = 定钟 + 5 * 3600_000;
+    expect((await 清理一轮({ 现在: 补 })).提醒).toBe(1);
+    expect((await 行(x.id)).remindedAt?.getTime()).toBe(补);
+    await 清理一轮({ 现在: 补 + 天 - 1 });
+    expect((await 行(x.id)).status).toBe("待提交");
+    expect(await 到期提醒数()).toBe(1);
+    await 清理一轮({ 现在: 补 + 天 });
+    expect((await 行(x.id)).status).toBe("已放弃");
+  });
+
+  it("通知写进去了、remindedAt 没记上（中途停了）：下一轮只补记，不重复发；两轮同时跑也只有一条", async () => {
+    await 开关(true);
+    const x = await 一条({ status: "待提交", endedAt: new Date(定钟 - 6 * 天) });
+    await raw.$executeRawUnsafe(`CREATE TRIGGER t_no BEFORE UPDATE OF "remindedAt" ON "EntCoachRecording" BEGIN SELECT RAISE(ABORT, 'x'); END`);
+    try { await 清理一轮({ 现在: 定钟 }); } finally { await raw.$executeRawUnsafe(`DROP TRIGGER t_no`); }
+    expect(await 到期提醒数()).toBe(1);
+    expect((await 行(x.id)).remindedAt).toBeNull();
+    const 果 = await Promise.all([清理一轮({ 现在: 定钟 + 3600_000 }), 清理一轮({ 现在: 定钟 + 3600_000 })]);
+    expect(果.reduce((a, r) => a + r.提醒, 0)).toBe(1);
+    expect(await 到期提醒数()).toBe(1);
+    expect((await 行(x.id)).remindedAt?.getTime()).toBe(定钟 + 3600_000);
+  });
+
+  it("早过 7 天还没提醒的：草稿条不给过去的删除日期；提醒过以后才有", async () => {
+    await 开关(true);
+    const x = await 一条({ status: "待提交", endedAt: new Date(定钟 - 20 * 天) });
+    const 到期于 = async () => (await 我的录音草稿({ id: 人.教练 }, 项目)).find((d) => d.id === x.id)?.到期于;
+    expect(await 到期于()).toBeUndefined();
+    await 清理一轮({ 现在: 定钟 });
+    expect(await 到期于()).toBe(new Date(定钟 + 天).toISOString());
   });
 });
