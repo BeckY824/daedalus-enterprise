@@ -26,7 +26,6 @@ import {
   CalendarOutlined, CloseOutlined,
   CopyOutlined,
   DownloadOutlined,
-  UploadOutlined,
   UserSwitchOutlined,
   TagsOutlined,
   DeleteOutlined,
@@ -43,11 +42,11 @@ import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from 
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
-import { 转走项目预览of } from "./actions";
+import ImportHeadButton from "./ImportHeadButton";
 import { showUndo } from "@/components/UndoBar";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
 import { 带走说法, 批量结果说法 } from "@/lib/carry-over";
@@ -174,6 +173,8 @@ type Props = {
   能新建和领取?: boolean;
   /** 摆不摆「新建客户 / 新建项目」「新建第一位」：同服务端 能新建（1212A-71，「新建客户限角色」开着时销售管理、市场管理、总管理没有）；没传 = 照 能新建和领取 */
   能新建?: boolean;
+  /** 设了「只看某人」（T-0929）：「新建」「导入」灰着写这句；导出照旧 */
+  新建挡话?: string;
   /** 和服务端 领取 同一把尺（permissions.能领公海，P-公海-01）：市场管理、渠道运营能新建但不能领，不摆「领取」；不传按能领 */
   能领公海?: boolean;
   /** 公海「分配给…」的下拉（11-03 B2-7）：只列能当负责人的，不是系统管理员再收到同业务线；没给 = 用 users */
@@ -398,7 +399,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -705,7 +706,7 @@ export default function CustomersView({
   };
   /** 「新增客户」向导框（U-新建-01）：和项目页「新增项目」同一个向导，弹在本页 */
   const [建档开着, set建档开着] = useState(Boolean(直接新建 && 建档));
-  const [导入开着, set导入开着] = useState(Boolean(直接粘贴) && 能导入导出 && !企业);
+  const [导入开着, set导入开着] = useState(Boolean(直接粘贴) && 能导入导出 && !新建挡话 && !企业);
   /** 导入抽屉是懒块：第一次开才挂，挂上以后不卸（关抽屉的动画、抽屉里的进度都留着） */
   const [导入挂过, set导入挂过] = useState(导入开着);
   /** 企业版不用客户页这个旧导入抽屉（11-03）：导入走设置 →「企业版导入」，首页那张「开始」卡同一个去处 */
@@ -1455,7 +1456,7 @@ export default function CustomersView({
     <button key="dupes" type="button" className="cust-dupe-pill" onClick={() => 去页.push(疑似重复页)} data-testid="cust-dupes" aria-label={`疑似重复 ${疑似重复数} 条`}><span className="cust-dupe-dot" aria-hidden />疑似重复 {疑似重复数 > 99 ? "99+" : 疑似重复数} ›</button>
   );
   /** 「新建 ▾」（11-12 用户：「右上角改为新建，然后可以选择新建项目或者新建客户」）：只能建一样时直接是那一样，一样都不能不摆 */
-  const 新建钮 = <NewMenuButton key="new" 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
+  const 新建钮 = <NewMenuButton key="new" 挡话={新建挡话} 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
 
   // 批量转让（企业版）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦）。钮是电脑批量条和手机卡片批量条共用的；按钮文字写全（P-界面-43），选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
   const 摆批量转让 = !没开通批量转让 && !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
@@ -1549,11 +1550,7 @@ export default function CustomersView({
             导出中 / 导完那句不再塞在这排按钮中间（L-新13：导完那句约 40 字，把按钮往左推约 440），写在页头下一行
           */
           <Space wrap>
-            {能导入导出 && (
-              <Tooltip key="import" title={视图中 ? 视图外部话 : 图标收了 ? "导入" : undefined}>
-                <Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled={视图中} onClick={去导入}>导入</Button>
-              </Tooltip>
-            )}
+            {能导入导出 && <ImportHeadButton key="import" 挡话={新建挡话} 视图中={视图中} 图标收了={图标收了} 去导入={去导入} />}
             {能导入导出 && !空库 && (
               <Tooltip key="export" title={视图中 ? 视图外部话 : 导出叫.说明}>
                 <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>
@@ -1633,7 +1630,7 @@ export default function CustomersView({
             ? `${b.customer}是这套系统的中心：跟进记录、商机、订单都挂在他身上。`
             : `${b.customer}是这套系统的中心：跟进记录、商机、签约都挂在他身上，推荐归属也按他这条线往上算。`,
           primary: 能新建 ? { label: `新建第一位${b.customer}`, onClick: 新建 } : undefined,
-          secondary: 能导入导出 && !视图中 ? [{ label: "从 Excel 导入", onClick: 去导入 }] : [],
+          secondary: 能导入导出 && !视图中 && !新建挡话 ? [{ label: "从 Excel 导入", onClick: 去导入 }] : [],
         }}
         筛选={
           /*

@@ -34,9 +34,9 @@ import { 客户编号文字 } from "@/lib/customer-no";
 import { 重复线索名们 } from "./cust-status-auto-db";
 import { 企业版 } from "./switch";
 import { 权限组织 } from "./org";
-import { 是市场成员of, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
+import { 是市场成员of, 角色们算市场成员, 是系统管理员of, 管理员类别们of, 直属上级of, 离职直属上级, type 组织 } from "./org-core";
 import { 系统管理员们 } from "./tri-state-people";
-import { 不能当负责人话, 能分配线索 } from "./permissions";
+import { 不能当负责人话, 能分配线索, 只看的人, 只看某人话 } from "./permissions";
 import { 手动指定问题, 读线部门 } from "./assign-eta";
 import { 持有上限起点 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
@@ -132,6 +132,8 @@ export type 出口C目标 = {
 /** 发起人这一关：企业版项目模式、市场成员 */
 export async function 出口C发起人问题(org: 组织 | null, meId: string): Promise<string | null> {
   if (!企业版() || (await getBusiness()).projectMode !== true) return "在同事名下新建线索只在企业版项目模式里有";
+  // 本来是市场成员、只因设了「只看某人」才不算的：说真正原因（T-0929）
+  if (org && 只看的人(org, meId) && 角色们算市场成员(org.成员.get(meId)?.角色们 ?? [])) return 只看某人话;
   if (!org || !是市场成员of(org, meId)) return 不是市场成员出口C话;
   return null;
 }

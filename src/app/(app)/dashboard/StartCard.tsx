@@ -6,6 +6,7 @@ import { Button } from "antd";
 import { ExperimentOutlined, ImportOutlined, PlusOutlined, SettingOutlined, SnippetsOutlined, TeamOutlined } from "@ant-design/icons";
 import { 查演示数据状态, 灌一套演示数据, type 演示数据状态 } from "@/app/(app)/demo-data";
 import { useBusiness } from "@/lib/business-client";
+import { WhyOff } from "@/components/SchemeC";
 import { 外贸精简 } from "@/lib/business-config";
 
 /**
@@ -23,7 +24,7 @@ import { 外贸精简 } from "@/lib/business-config";
 /** 没设自定产品名（CRM_PRODUCT_NAME）时「欢迎使用 …」里的名字；企业版首页的欢迎语也用它 */
 export const 默认产品名 = "Daedalus CRM";
 
-export default function StartCard({ 自己服务器 = false, 去导入 = false, 企业版 = false, 产品名 = 默认产品名, 能新建 = true }: {
+export default function StartCard({ 自己服务器 = false, 去导入 = false, 只看挡话, 企业版 = false, 产品名 = 默认产品名, 能新建 = true }: {
   /** 能不能新建客户 / 项目（服务端 能新建，1212A-71；不能的不摆「手动录一位」「新建项目」） */
   能新建?: boolean;
   /**
@@ -38,6 +39,8 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
    * page.tsx 按 企业版() && 管理员 传；和设置页那一栏出现的条件一致
    */
   去导入?: boolean;
+  /** 本人设了「只看某人」（T-0929）：管理员的导入那颗灰着写这句、别的入口照旧；不是管理员的换成一句只能看，不摆步骤 */
+  只看挡话?: string;
   /**
    * 企业版（CRM_ENTERPRISE=1，2026-10-26 验收 #8）：不弹个人版那套「粘一段聊天 → AI 切客户」的引导，
    * 换成项目那条线——管理员先导入、建组织和成员、设项目规则；成员从新建项目开始。page.tsx 按 企业版() 传
@@ -67,7 +70,7 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
   */
   const 步骤 = [`粘一段聊天，切成${b.customer}`, "问一句进展", "让它记一笔"];
 
-  if (企业版) return <企业版开始 b={b} 管理员={去导入} 能新建={能新建} 产品名={产品名} 去={(u) => router.push(u)} />;
+  if (企业版) return <企业版开始 b={b} 管理员={去导入} 只看挡话={只看挡话} 能新建={能新建} 产品名={产品名} 去={(u) => router.push(u)} />;
 
   return (
     <>
@@ -159,7 +162,7 @@ export default function StartCard({ 自己服务器 = false, 去导入 = false, 
 }
 
 /** 企业版空库首页：项目从建档到推进一条线，不提演示数据和粘聊天（验收 #8） */
-function 企业版开始({ b, 管理员, 能新建, 产品名, 去 }: { b: ReturnType<typeof useBusiness>; 管理员: boolean; 能新建: boolean; 产品名: string; 去: (url: string) => void }) {
+function 企业版开始({ b, 管理员, 只看挡话, 能新建, 产品名, 去 }: { b: ReturnType<typeof useBusiness>; 管理员: boolean; 只看挡话?: string; 能新建: boolean; 产品名: string; 去: (url: string) => void }) {
   const 步骤 = 管理员 ? [`导入${b.customer}数据`, "建组织和成员", "设好项目规则"] : ["新建第一个项目", "记一次沟通", "按进程往前推"];
   return (
     <>
@@ -178,7 +181,7 @@ function 企业版开始({ b, 管理员, 能新建, 产品名, 去 }: { b: Retur
           <span>{b.customer}和项目资料存在部署这套系统的服务器上，用 AI 时只把你让它看的那一段发给服务器上配好的模型。</span>
         </li>
       </ul>
-      <div className="start">
+      {只看挡话 && !管理员 && !能新建 ? <div className="start"><div className="start-t">你设了「只看某人」，只能看</div></div> : <div className="start">
         <span className="start-badge">第 1 步</span>
         <div className="start-t">{管理员 ? "把团队搭起来" : "建你的第一个项目"}</div>
         <ol className="start-steps">
@@ -192,9 +195,9 @@ function 企业版开始({ b, 管理员, 能新建, 产品名, 去 }: { b: Retur
         <div className="start-a">
           {管理员 ? (
             <>
-              <Button type="primary" icon={<ImportOutlined />} onClick={() => 去("/settings?tab=enterprise")}>
+              <WhyOff why={只看挡话}><Button type="primary" icon={<ImportOutlined />} disabled={!!只看挡话} onClick={() => 去("/settings?tab=enterprise")}>
                 导入{b.customer}数据
-              </Button>
+              </Button></WhyOff>
               <Button icon={<TeamOutlined />} onClick={() => 去("/settings?tab=org")}>
                 组织架构
               </Button>
@@ -210,7 +213,7 @@ function 企业版开始({ b, 管理员, 能新建, 产品名, 去 }: { b: Retur
             )
           )}
         </div>
-      </div>
+      </div>}
     </>
   );
 }

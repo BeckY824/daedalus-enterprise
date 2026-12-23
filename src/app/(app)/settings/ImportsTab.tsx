@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { App, Alert, Button, Popconfirm, Table, Tag, Typography } from "antd";
 import { smartTime } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
-import { 最近批次, 撤销批次, type 批次 } from "@/app/(app)/customers/import-actions";
+import { 最近批次, 撤销批次 } from "@/app/(app)/customers/import-actions";
+import type { 批次 } from "@/app/(app)/customers/import-batch";
+import { WhyOff } from "@/components/SchemeC";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 
@@ -128,7 +130,8 @@ export default function ImportsTab() {
               ) : !r.能撤 ? (
                 <Typography.Text type="secondary">只能看</Typography.Text>
               ) : (
-                <Popconfirm
+                <WhyOff why={r.撤挡话}><Popconfirm
+                  disabled={!!r.撤挡话}
                   title="撤销这一批导入？"
                   description={r.recordedRows > r.created + r.updated
                     ? `这批计数未完成，将按 ${r.recordedRows} 条写入记录删除新建${叫法.customer}、还原补空字段。导入之后改过档案、记过跟进的那几位会留着。`
@@ -138,8 +141,8 @@ export default function ImportsTab() {
                   cancelText="不了"
                   onConfirm={() => 撤(r)}
                 >
-                  <Button size="small" danger loading={忙 === r.id}>撤销</Button>
-                </Popconfirm>
+                  <Button size="small" danger disabled={!!r.撤挡话} loading={忙 === r.id}>撤销</Button>
+                </Popconfirm></WhyOff>
               ),
           },
         ]}

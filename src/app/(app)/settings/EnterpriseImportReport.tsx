@@ -31,7 +31,7 @@ const 错话 = (e: unknown) => 出错原话(e, "没成功，请重试");
 export default function EnterpriseImportReport({
   批次Id,
   报告,
-  只读 = false,
+  只读: 只看报告 = false,
   概况,
   on改了,
   on完了,
@@ -40,7 +40,7 @@ export default function EnterpriseImportReport({
   报告: 试跑报告;
   /** 已经开始导入 / 导完的批次回头看报告：不给改、不给导 */
   只读?: boolean;
-  概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们">;
+  概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们" | "写挡话">;
   /** 重新试跑后的新报告 */
   on改了: (r: 试跑报告) => void;
   /** 导完了、或者丢掉了：回到列表 */
@@ -49,7 +49,7 @@ export default function EnterpriseImportReport({
   const { modal } = App.useApp();
   // 不弹顶部提示（原型 g.notice）：成没成写在报告底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
-  const 视图中 = useViewAs();
+  const 视图中 = useViewAs(), 写挡 = 概况.写挡话, 只读 = 只看报告 || !!写挡; // 写挡：设了「只看某人」，会写的灰着，下载对照表照旧（T-0929）
   const [改, set改] = useState<映射改动>({});
   const [忙, set忙] = useState<"重跑" | "导入" | "丢掉" | "对照表" | null>(null);
   const 选对照表 = useRef<HTMLInputElement>(null);
@@ -584,15 +584,15 @@ export default function EnterpriseImportReport({
 
       {进度 && <Progress percent={Math.floor((进度.写到 / Math.max(1, 进度.总数)) * 100)} status="active" format={() => `${进度.写到} / ${进度.总数}`} />}
 
-      {!只读 && (
+      {!只看报告 && (
         <Space wrap size={8}>
-          <WhyOff why={!改了几处 && "还没改映射，改了才用重新试跑"}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
+          <WhyOff why={写挡 || (!改了几处 && "还没改映射，改了才用重新试跑")}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙 || !!写挡} loading={忙 === "重跑"} onClick={() => void 重跑()}>
             按改的重新试跑{改了几处 ? `（改了 ${改了几处} 处）` : ""}
           </Button></WhyOff>
           <WhyOff why={视图中 && 视图外部话}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
             下载对照表
           </Button></WhyOff>
-          <WhyOff why={改了几处 > 0 && "页面上改的还没重新试跑，先试跑或撤掉再传对照表"}><Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0} onClick={() => 选对照表.current?.click()}>
+          <WhyOff why={写挡 || (改了几处 > 0 && "页面上改的还没重新试跑，先试跑或撤掉再传对照表")}><Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0 || !!写挡} onClick={() => 选对照表.current?.click()}>
             传回填好的对照表
           </Button></WhyOff>
           <input data-set-id="enterprise.rep.upload_sheet"
@@ -606,9 +606,9 @@ export default function EnterpriseImportReport({
               if (f) void 传对照表(f);
             }}
           />
-          <WhyOff why={忙 ? null : 要写 <= 0 ? (没变数 > 0 ? "都和上次导的一样，没有要写的" : "没有要写的") : 要选类别.length === 报告.文件.length && 报告.文件.length > 0 && "先在上面给文件选类别"}><Button data-set-id="enterprise.act.enterpriseimportreport3"
+          <WhyOff why={写挡 ? 写挡 : 忙 ? null : 要写 <= 0 ? (没变数 > 0 ? "都和上次导的一样，没有要写的" : "没有要写的") : 要选类别.length === 报告.文件.length && 报告.文件.length > 0 && "先在上面给文件选类别"}><Button data-set-id="enterprise.act.enterpriseimportreport3"
             type="primary"
-            disabled={!!忙 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
+            disabled={!!忙 || !!写挡 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
             loading={忙 === "导入"}
             onClick={() => set清单开(true)}
           >
@@ -650,11 +650,11 @@ export default function EnterpriseImportReport({
               <li>导完可以整批撤回。</li>
             </ol>
           </Modal>
-          <Popconfirm title="不要这次试跑了？" description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
-            <Button type="text" danger disabled={!!忙} loading={忙 === "丢掉"}>
+          <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
+            <Button type="text" danger disabled={!!忙 || !!写挡} loading={忙 === "丢掉"}>
               不要这次试跑
             </Button>
-          </Popconfirm>
+          </Popconfirm></WhyOff>
         </Space>
       )}
       {提示条}

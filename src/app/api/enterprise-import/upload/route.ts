@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { fmtDate } from "@/lib/utils";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 最高管理 } from "@/lib/enterprise/import-perm";
+import { 最高管理, 导入挡话 } from "@/lib/enterprise/import-perm";
 import { 读文件们, type 读出的表 } from "@/lib/enterprise-import/excel";
 import { 试跑 } from "@/lib/enterprise-import/report";
 import { 已认映射, 读同步设置 } from "@/lib/enterprise-import/sync";
@@ -33,6 +33,8 @@ export async function POST(req: Request) {
   const 拒 = await 视图拒绝响应();
   if (拒) return 拒;
   if (!(await 最高管理(我))) return NextResponse.json({ error: "只有总管理能做企业版导入" }, { status: 403 });
+  const 挡 = await 导入挡话(我); // 设了「只看某人」的不能导入（T-0929）
+  if (挡) return NextResponse.json({ error: 挡 }, { status: 403 });
 
   const 切了 = (await 读同步设置("excel")).切换;
   if (切了) return NextResponse.json({ error: `Excel 导入已经在 ${fmtDate(切了.时间)} 切换过了，不再收新文件` }, { status: 400 });
