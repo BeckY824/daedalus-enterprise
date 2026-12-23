@@ -1609,7 +1609,7 @@ it("[12-02] 联系人「和另一位合成」：有权时每位都递——自�
   } finally { await page.close(); }
 });
 
-it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那句摆在「← 回到客户列表」一行右端，一行省略、不推版面（那一行还是 24 高、页头不下移），能关、关了地址去掉 merged", async () => {
+it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那句摆在「← 返回客户列表」一行右端，一行省略、不推版面（那一行还是 24 高、页头不下移），能关、关了地址去掉 merged", async () => {
   const 话 = "NO.00012「" + "超长的被并客户名称".repeat(5) + "」已并入这位客户，原来的链接都会跳到这里";
   for (const 宽 of [390, 1024, 1280]) {
     const { page, errors } = await 开(宽, { 合并: { 客户: true, 联系人: true }, 地址: "merged=b" });
@@ -1625,7 +1625,7 @@ it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那�
       const 字 = 条.locator(".mrg-landed-t");
       expect(await 字.evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth, e.getAttribute("title")])).toEqual(["ellipsis", true, 话]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-      // 「回到客户列表」还看得见
+      // 「返回客户列表」还看得见
       expect((await page.getByTestId("back-to-list").boundingBox())!.width).toBeGreaterThan(20);
       await 条.getByRole("button", { name: "关掉这条提示" }).click();
       expect(await 条.count()).toBe(0);

@@ -139,7 +139,7 @@
 .set-more { margin-bottom: 12px; color: var(--text-muted); }
 .set-more > summary { width: fit-content; min-height: var(--hit); line-height: var(--hit); cursor: pointer; color: var(--brand); }
 .set-more > p { margin: 4px 0 8px; overflow-wrap: anywhere; }
-@media (max-width: 767px) { .set-more > summary { min-height: var(--hit-touch); line-height: var(--hit-touch); } }
+@media (max-width: 767px), (pointer: coarse) { .set-more > summary { min-height: var(--hit-touch); line-height: var(--hit-touch); } }
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: 12px; min-width: 0; }
 .ml-range { flex: 0 1 260px; min-width: 0; }
 .ml-type { flex: 0 1 130px; min-width: 0; }

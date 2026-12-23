@@ -16,14 +16,16 @@
 /* 窄的时候放不下的按钮换到下一行，不和名字抢地方。
    窗口最窄 1024、右边 AI 面板开着时，正文只剩四百来宽——原来名字那一块 min-width: 0，
    被右边四颗按钮挤到 3px，「钱同学」竖着一字一行（2026-09-28 走查时看到） */
-/* 详情页页头上面那一行「← 回到客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
+/* 详情页页头上面那一行「← 返回客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
 .back-to-list-row { display: flex; min-width: 0; margin: -6px 0 6px; }
+/* 名单收起时最左边补的那颗侧栏钮比这一行高：上下负外边距吃回去，收起 / 放回这一行都是 24 高，不推下面（触屏 44 那档在 14-cust-detail-d.css） */
+.back-to-list-row > .pane-toggle { margin-block: calc((24px - var(--hit)) / 2); }
 .back-to-list { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-ctl);
   color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; text-decoration: none; }
 .back-to-list:hover, .back-to-list:focus-visible { color: var(--ink); background: var(--row-hover); }
 .back-to-list > .anticon { flex: none; }
 .back-to-list-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 客户页顶上「NO.xxxxx「B」已并入这位客户」：放在「← 回到客户列表」那一行右端，不占新行、不推版面 */
+/* 客户页顶上「NO.xxxxx「B」已并入这位客户」：放在「← 返回客户列表」那一行右端，不占新行、不推版面 */
 .mrg-landed { display: inline-flex; align-items: center; gap: var(--s1); flex: 0 1 auto; min-width: 0; margin-left: auto; padding-left: var(--s3);
   color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; }
 .mrg-landed-i { flex: none; color: var(--brand); }
@@ -44,7 +46,7 @@
   /* 关掉的 ✕ 点击区放大到 36，用负外边距吃回去，那一行还是 24 高 */
   .mrg-landed-x { width: 36px; height: 36px; margin: -6px -6px -6px 0; }
 }
-/* 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：「← 回到客户列表」那一行右端两颗箭头，不缩、不占新行；到头那颗灰着 */
+/* 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：「← 返回客户列表」那一行右端两颗箭头，不缩、不占新行；到头那颗灰着 */
 .rec-step { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; padding-left: var(--s2); }
 /* 并入提示也在这一行：它已经顶到右边，箭头紧跟在它后面 */
 .mrg-landed + .rec-step { margin-left: 0; }

@@ -45,7 +45,7 @@
 :root:root .pane-ib:active { background: var(--hover); }
 @media (max-width: 767px), (pointer: coarse) {
   :root:root .rec-head .rec-star.ant-btn { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); }
-  :root:root .back-to-list-row > .pane-toggle { width: var(--hit-touch); height: var(--hit-touch); }
+  :root:root .back-to-list-row > .pane-toggle { width: var(--hit-touch); height: var(--hit-touch); margin-block: calc((24px - var(--hit-touch)) / 2); }
 }
 /* 手机（≤767）页头：头像和名字同一行，名字最多两行再省略（1366 照旧一行省略、悬停看全，P-界面-06 / 43）；
    原来名字一长，名字那格整块折到头像下面一行。≤575 下面一行两颗钮各半、高 40 */
