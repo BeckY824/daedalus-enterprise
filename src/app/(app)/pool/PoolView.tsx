@@ -499,6 +499,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       let 项目撤了 = 0;
       let 项目错: string | null = null;
       let 项目话: string | undefined;
+      let 随客户没撤 = 0; // 客户移交没了结、跟着没撤的项目：服务端已在 提示 里说了，下面不再算进「有人动过」（T-0931）
       let 有没撤成 = false;
       if (客户res?.ok && 客户到) {
         const r = await 撤销公海(动作, 客户res.原负责人 ?? [], 客户res.带过来, 客户res.给谁?.id, 客户res.公海项目);
@@ -517,6 +518,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         if (r.ok) {
           项目撤了 = r.updated + (r.已撤回 ?? 0);
           项目话 = r.提示;
+          随客户没撤 = r.随客户没撤 ?? 0;
           if (r.有没撤成) 有没撤成 = true;
         } else 项目错 = r.error;
       }
@@ -525,7 +527,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       // 回了 ok、但比到手的少、服务端又没带话的（项目逐个撤，撤不动的只少算、不说）：撤销条上按客户 / 项目各说一句，
       // 不再在表格上方另冒一条「已撤销 N 个，其余已经有人动过了」（位、个混着数，跟撤销条那句重复）
       const 客户没撤 = 客户res?.ok && 客户到 && !客户错 && !客户话 ? Math.max(0, 客户到 - 客户撤了) : 0;
-      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了) : 0;
+      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了 - 随客户没撤) : 0;
       const 错们 = [
         客户错 && `客户没撤销：${客户错}`,
         项目错 && `项目没撤销：${项目错}`,
