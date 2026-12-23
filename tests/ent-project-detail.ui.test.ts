@@ -4713,6 +4713,7 @@ describe("T-0755 财务项没齐时的提示", () => {
 describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 × 900）", () => {
   const 空格们 = {
     phase: "线索", node: "潜客培育", 客户入口: "文字", level: null, contact: null, expectedDealAt: null, amount: null,
+    渠道们: [{ id: "ch1", name: "测试渠道甲", attr: "线上", platform: "测试平台", active: true }],
     成交钱: { dealDemand: null, contractAmount: null, contractCurrency: "CNY", depositAmount: null, depositCurrency: "CNY" },
     项目新字段: { painPoints: null, contractStatus: null }, 项目标签: { 值: null, 选项: ["重点"] },
     备货物流: { 备货状态: null, 物流状态: { 值: null, 选项: ["待发货", "已签收"] }, 物流单号: null },
@@ -4773,6 +4774,24 @@ describe("缺项小块：每个键点了都有看得见的反应（1440 / 390 ×
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);
+
+  it.each([["独立项目页", false], ["嵌在客户页", true]] as const)("%s：一个启用的渠道都没有，项目来源看得到提示、焦点在格上，点别处和 Esc 都能收", async (_, 嵌) => {
+    const { page, errors } = await open(true, 1440);
+    try {
+      const 停用 = [{ id: "ch0", name: "停用渠道", attr: "线上", platform: "测试平台", active: false }];
+      await page.evaluate(([v, e]) => (window as unknown as { __缺: (x: unknown, e: unknown) => void }).__缺(v, e), [{ ...空格们, 渠道们: 停用, 能改节点: false, 必填: { 配了: ["项目来源"], 还差: ["项目来源"] } }, 嵌] as const);
+      const 格 = page.locator('.proj-inline-edit[data-inline-field="项目来源"]');
+      for (const 收 of [() => page.mouse.click(2, 2), () => page.keyboard.press("Escape")]) {
+        await page.locator('button.proj-miss-chip[data-miss="项目来源"]').click();
+        await 格.getByText("请系统管理员先添加渠道").waitFor();
+        await expect.poll(() => 格.evaluate((e) => e.contains(document.activeElement)), { timeout: 1500 }).toBe(true);
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await 收();
+        await 格.waitFor({ state: "detached" });
+      }
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 30_000);
 
   it.each([["独立项目页", false], ["嵌在客户页", true]] as const)("%s：「项目资料」卡收着，点了先展开再进那一格", async (_, 嵌) => {
     const 果 = await 逐个点(嵌, { 能改节点: false }, ["需求描述", "项目级别"], async (page) => {
