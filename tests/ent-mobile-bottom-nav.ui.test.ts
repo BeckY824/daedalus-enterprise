@@ -1,6 +1,6 @@
 /**
  * 二阶段 10.3 小单 A：手机底部导航（开关 mobile-bottom-nav）。真浏览器 + 真 antd + 真 globals.css + 真 AppShell。
- *   开着   390 宽有四格：待办 / 客户 / 速记 / 工作台；页面不横向撑出；375 同
+ *   开着   390 宽有四格：待办 / 客户 / 速记 / 首页；页面不横向撑出；375 同
  *   关着   没有底栏（也没有 has-bottom-nav 的留白）
  *   跳转   点每一格跳到对的页；当前页那格亮
  *   留白   滚到底，最后一行不被底栏挡
@@ -86,9 +86,9 @@ describe("手机底部导航", () => {
       try {
         const nav = page.getByRole("navigation", { name: "底部导航" });
         await nav.waitFor();
-        expect(await nav.locator(".m-bottom-tab").allInnerTexts()).toEqual(["待办", "客户", "速记", "工作台"]);
+        expect(await nav.locator(".m-bottom-tab").allInnerTexts()).toEqual(["待办", "客户", "速记", "首页"]);
         expect(await nav.getByRole("button", { name: "速记" }).count()).toBe(1);
-        expect(await nav.getByRole("link").allInnerTexts()).toEqual(["待办", "客户", "工作台"]);
+        expect(await nav.getByRole("link").allInnerTexts()).toEqual(["待办", "客户", "首页"]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
         const 格 = await nav.locator(".m-bottom-tab").evaluateAll((a) => a.map((x) => { const r = x.getBoundingClientRect(); return [r.left, r.right, r.bottom]; }));
         for (const [l, r, b] of 格) { expect(l).toBeGreaterThanOrEqual(0); expect(r).toBeLessThanOrEqual(宽 + 0.5); expect(b).toBeLessThanOrEqual(800); }
@@ -99,7 +99,7 @@ describe("手机底部导航", () => {
         await page.getByRole("dialog", { name: "速记" }).waitFor();
         await page.keyboard.press("Escape");
         await page.getByRole("dialog", { name: "速记" }).waitFor({ state: "hidden" });
-        expect(await 去("工作台")).toBe("/dashboard");
+        expect(await 去("首页")).toBe("/dashboard");
         expect(errors).toEqual([]);
       } finally { await page.context().close(); }
     }, 30_000);
@@ -115,8 +115,8 @@ describe("手机底部导航", () => {
     } finally { await page.context().close(); }
   }, 30_000);
 
-  it("当前页那格亮：/follow-ups/plans 亮待办，/dashboard 亮工作台", async () => {
-    for (const [址, 名] of [["/follow-ups/plans", "待办"], ["/dashboard", "工作台"], ["/customers", "客户"]] as const) {
+  it("当前页那格亮：/follow-ups/plans 亮待办，/dashboard 亮首页", async () => {
+    for (const [址, 名] of [["/follow-ups/plans", "待办"], ["/dashboard", "首页"], ["/customers", "客户"]] as const) {
       const { page } = await 开(390, true, 址);
       try {
         const nav = page.getByRole("navigation", { name: "底部导航" });
@@ -164,7 +164,7 @@ describe("手机底部导航", () => {
       expect(await nav.locator("[role=img]:not([aria-hidden=true])").count()).toBe(0);
       expect(await nav.locator(".anticon").evaluateAll((a) => a.map((x) => x.getAttribute("aria-hidden")))).toEqual(["true", "true", "true", "true"]);
       // 每一格的读屏名字是中文
-      expect(await nav.locator(".m-bottom-tab").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")))).toEqual(["待办", "客户", "速记", "工作台"]);
+      expect(await nav.locator(".m-bottom-tab").evaluateAll((a) => a.map((x) => x.getAttribute("aria-label")))).toEqual(["待办", "客户", "速记", "首页"]);
       await page.evaluate(() => { (window as unknown as { __route: string }).__route = ""; });
       await nav.getByRole("button", { name: "速记" }).click();
       await page.getByRole("dialog", { name: "速记" }).waitFor();
