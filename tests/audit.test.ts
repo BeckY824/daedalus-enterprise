@@ -5,6 +5,7 @@
  *   1. 该记的都记了，而且记的内容人能看懂
  *   2. 记录本身足够结实——成员被删也不该带走历史，写日志失败也不该拖垮业务
  */
+import { 北京日期, 北京时刻 } from "./helpers/beijing-date";
 import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -212,7 +213,7 @@ describe("商机、跟进、待办、计划、联系人的写操作也要记", (
 
   it("完成计划编号是空的：一条都不改（T-0979）", async () => {
     const cid = await 建一个("计划空编号的客户", "13800000105");
-    await savePlan({ customerId: cid, subject: "谈合同", plannedAt: new Date(2026, 8, 20, 9, 0, 0).toISOString(), method: "电话沟通" });
+    await savePlan({ customerId: cid, subject: "谈合同", plannedAt: 北京时刻(`${北京日期(1)} 09:00`).toISOString(), method: "电话沟通" });
     expect((await completePlan(undefined as unknown as string)).ok).toBe(false);
     expect(await prisma.followPlan.count({ where: { done: true } })).toBe(0);
   });
