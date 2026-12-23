@@ -18,6 +18,7 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
   stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);return {ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
+  stub(/onsite-preview-actions$/, "export const 三态预览填错撤销=async(...a)=>{(window.__calls??=[]).push(['预览填错撤销',a]);if(window.__填错==='throw')throw new Error('x');return window.__填错??{ok:true,影响:{总数:6,最早日:'2000-01-12',最早数:1}}};");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -214,17 +215,38 @@ it("[T-0857] 驻场暂缓撤销：过了开始日的先选「已回岗 / 填错�
       expect(盒.x).toBeGreaterThanOrEqual(0);
       expect(盒.x + 盒.width).toBeLessThanOrEqual(w);
       expect(await 框.getByRole("button", { name: "撤销暂缓" }).isDisabled()).toBe(true);
+      const 字 = await 框.innerText();
+      for (const 句 of ["补算回来", "今晚起就可能进公海", "6 位", "最早 2000-01-12 凌晨 1 位", "选了以后不能改", "撤销后当天就重新设置"]) expect(字).toContain(句);
       await 框.getByRole("radio", { name: "填错了" }).click();
       await 框.getByRole("button", { name: "撤销暂缓" }).click();
       await 框.waitFor({ state: "detached" });
-      expect(await 撤了()).toEqual([["u1", "2000-01-01"]]);
+      expect(await 撤了()).toEqual([["u1", "填错了", "2000-01-01"]]);
       await page.getByRole("button", { name: /^撤\s?销$/ }).click();
       await page.getByRole("dialog").getByRole("radio", { name: "已回岗" }).click();
       await page.getByRole("dialog").getByRole("button", { name: "撤销暂缓" }).click();
       await page.getByRole("dialog").waitFor({ state: "detached" });
       await 撤.click();
       await expect.poll(async () => (await 撤了()).length).toBe(3);
-      expect((await 撤了()).slice(1)).toEqual([["u1"], ["u2"]]);
+      expect((await 撤了()).slice(1)).toEqual([["u1", "已回岗", "2000-01-01"], ["u2"]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});
+
+it("[T-0857] 填错了那行：没有客户受影响就写没有；数不出来照样写会进公海、不写数字；那一段已被换掉直接说、不弹框", async () => {
+  for (const [回, 有, 弹] of [
+    [{ ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 } }, "没有客户会因此提前进公海", true],
+    ["throw", "今晚起就可能进公海", true],
+    [{ ok: false, error: "这一段暂缓刚被改过，请刷新后再看" }, "请刷新后再看", false],
+  ] as const) {
+    const { page, errors } = await open(true, undefined, 1280);
+    try {
+      await page.evaluate(([x, y]) => { (window as unknown as Record<string, unknown>).__填错 = y; document.getElementById("root")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
+        [{ 今天: "2000-01-11", 概览: [{ 态: "暂缓中", userId: "u1", 起日: "2000-01-01", 到期日: "2000-01-15", 续了几次: 0 }], 名们: { u1: "小甲" }, 候选: [] }, 回] as const);
+      await page.getByRole("button", { name: /^撤\s?销$/ }).click();
+      await page.getByText(有).first().waitFor();
+      expect(await page.getByRole("dialog").count()).toBe(弹 ? 1 : 0);
+      if (回 === "throw") expect(await page.getByRole("dialog").innerText()).not.toMatch(/\d+ 位/);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }

@@ -15,6 +15,7 @@ import { Button, Card, Input, InputNumber, Select, Space, Switch, Tag } from "an
 import { 按时段写, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { 改组织规则, 预览客户回收 } from "@/app/(app)/projects/actions";
 import { 三态存占位词, 三态存敷衍词, 三态开驻场暂缓, 三态撤驻场暂缓, 三态续驻场暂缓 } from "@/app/(app)/customers/tri-state-actions";
+import { 三态预览填错撤销 } from "./onsite-preview-actions";
 import type { 驻场暂缓行 } from "@/lib/enterprise/tri-state-onsite";
 import { 进公海最小, type 三态规则, type 三态天数 } from "@/lib/project/org-rules";
 import { 三态显示名 } from "@/lib/enterprise/tri-state-label";
@@ -326,19 +327,33 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   const 名 = (id: string) => 数据.名们[id] || "（未知成员）";
   const [问后果, 后果框] = useConsequence();
   /** 撤销：已经过了开始日的先问是回岗还是填错了（T-0857：两种算法不同）；当天开始的、还没开始的没有过去的天数，直接撤 */
-  const 点撤 = (概: 驻场暂缓行) => {
+  const 点撤 = async (概: 驻场暂缓行) => {
     if (概.态 !== "暂缓中" || 概.起日 >= 数据.今天) return void 做(() => 三态撤驻场暂缓(概.userId));
+    set忙(true);
+    set错("");
+    // 先数「填错了」会让几位进公海；最多等 5 秒，数不出来就不写数字、照常弹框（同改天数那个框）
+    const 看 = await Promise.race([
+      三态预览填错撤销(概.userId, 概.起日).catch(() => null),
+      new Promise<null>((ok) => setTimeout(() => ok(null), 5000)),
+    ]);
+    set忙(false);
+    if (看 && !看.ok) return void set错(看.error);
+    const 影 = 看?.影响 ?? null;
+    const 会进 = 影 && !影.总数 ? "按现在的数据，没有客户会因此提前进公海"
+      : `冻结期间本该到期的客户，今晚起就可能进公海${影 ? `（按现在的数据 ${影.总数} 位，最早 ${影.最早日} 凌晨 ${影.最早数} 位，撤销后会通知负责人）` : ""}`;
     void 问后果({
       题: `撤销 ${名(概.userId)} 从 ${概.起日} 起的驻场暂缓`,
       后果: [
         { 标: "已回岗", 话: `${概.起日} 到今天的天数算暂缓，今天起接着原来的天数走` },
-        { 标: "填错了", 话: "人或日期填错：这一段当没设过，过去的天数照常计时；要改日期，撤销后重新设置", 级: "警" },
+        { 标: "填错了", 话: `人或日期填错：这一段当没设过，这几天补算回来；${会进}`, 级: "警" },
+        { 标: "改日期", 话: "选「填错了」，撤销后当天就重新设置，别隔夜" },
+        { 标: "注意", 话: "选了以后不能改", 级: "警" },
       ],
       是: "撤销暂缓",
       危: false,
       原因: { 叫: "撤销原因", 选项: ["已回岗", "填错了"] },
       做: async (因) => {
-        const r = await (因 === "填错了" ? 三态撤驻场暂缓(概.userId, 概.起日) : 三态撤驻场暂缓(概.userId));
+        const r = await 三态撤驻场暂缓(概.userId, 因 === "填错了" ? "填错了" : "已回岗", 概.起日);
         if (r.ok) router.refresh();
         return r.ok ? { ok: true } : { ok: false, error: r.error };
       },
@@ -363,7 +378,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         给负责人冻结回收计时（可以同时设多位；同一个人同一时间只能一条，一次最多 14 天，开始日手填，不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
         开始日可以补设过去的日子：从那天起算暂缓，到期 = 开始 + 14 天，到期日已过的不用补设；补设不会补发提醒。
         回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。开始那天已经到期的客户不受影响。
-        人或日期填错了，撤销时选「填错了」：那一段当没设过，过去的天数照常计时。
+        人或日期填错了，撤销时选「填错了」：那一段当没设过，过去的天数补算回来，名下客户可能撤销当天夜里就进公海。
         到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。
       </div>
       {行们.map((概) => (
@@ -374,7 +389,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
               ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
               : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
-          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => 点撤(概)}>{概.态 === "待开始" ? "取消" : 概.起日 < 数据.今天 ? "撤销" : "撤销（回岗）"}</Button>}
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 点撤(概)}>{概.态 === "待开始" ? "取消" : 概.起日 < 数据.今天 ? "撤销" : "撤销（回岗）"}</Button>}
           {概.态 !== "待开始" && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
         </div>
       ))}

@@ -44,7 +44,7 @@ import { 待交接理由, 有内容的沟通, 沟通生效时刻, 沟通生效�
 import { 项目业务线 } from "./assign-line";
 import { 进公海理由句 } from "./tri-state-label";
 import { 读组织, type 组织 } from "./org";
-import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查 } from "./tri-state-onsite";
+import { 读驻场暂缓, 客户在暂缓, 客户的暂缓段们, 驻场暂缓到期检查, 驻场暂缓开始检查, type 驻场暂缓存档 } from "./tri-state-onsite";
 import { 找直属上级, 本人在职 } from "./tri-state-people";
 import { 是市场角色, 是销售角色 } from "./permissions";
 import { 无负责人占位Id, 无负责人占位Id只读 } from "@/lib/no-owner-db";
@@ -133,6 +133,8 @@ export type 三态预读 = {
   换人?: readonly (换人行 & { customerId: string; id: string })[];
   占位词?: 判定词表;
   占位Id?: string | null;
+  /** 按这份驻场暂缓算，不读库里存的（T-0857：撤销前先看「去掉这一段」会怎样） */
+  暂缓存?: 驻场暂缓存档;
 };
 
 export { 待交接理由 } from "./tri-state-quota";
@@ -169,7 +171,7 @@ export async function 收三态客户(db: 库, ids: readonly string[], 规则: �
   const 占位 = 预读.占位Id !== undefined ? 预读.占位Id : await 无负责人占位Id只读(db);
   const 起算日 = 规则.超时回收.起算日 || undefined;
   const 成员线 = new Map([...org.成员].map(([id, m]) => [id, { line: m.line }]));
-  const 暂缓存 = await 读驻场暂缓();
+  const 暂缓存 = 预读.暂缓存 ?? await 读驻场暂缓();
   const 暂缓今天 = beijingDay(现在);
   for (const 批 of 分批(ids)) {
     const 这批 = new Set(批);

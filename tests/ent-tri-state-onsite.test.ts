@@ -21,8 +21,9 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 读组织 } from "@/lib/enterprise/org";
 import { 三态夜扫, 收三态客户 } from "@/lib/enterprise/tri-state-db";
 import { 算三态, 驻场暂缓顺延天, 加天, type 三态事实 } from "@/lib/enterprise/tri-state";
-import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 某人现在暂缓中, 恢复影响of, 影响话, 客户的暂缓段们, 规整存档 } from "@/lib/enterprise/tri-state-onsite";
+import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 某人现在暂缓中, 恢复影响of, 影响话, 客户的暂缓段们, 规整存档, 预览填错撤销 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
+import { 钟上三态提醒 } from "@/lib/enterprise/tri-state-notice";
 import { 三态标们, 三态筛选条件 } from "@/lib/enterprise/tri-state-list";
 import { 读三态条 } from "@/lib/enterprise/tri-state-detail";
 import { 三态标字 } from "@/lib/enterprise/tri-state-label";
@@ -476,6 +477,95 @@ describe("驻场暂缓 · 落库", () => {
       expect(await 撤驻场暂缓(管, 乙, 时(0), 日(-10))).toMatchObject({ ok: false });
       expect(await 撤驻场暂缓({ id: 丙, name: "丙" }, 乙, 时(0), 日(-3))).toMatchObject({ ok: false });
       expect((await 读驻场暂缓()).当前们).toHaveLength(1);
+    });
+  });
+
+  describe("T-0857 填错了会让客户当晚起进公海：撤销前写位数、撤销当场通知负责人（21 / 42 / 1）", () => {
+    const 点 = (n: number, 几点: string) => new Date(`${日(n)}T${几点}:00+08:00`);
+    /** 一天：00:05 夜扫、09:00 提醒 */
+    const 过一天 = async (n: number) => {
+      const 收 = (await 三态夜扫(点(n, "00:05")))!.进公海;
+      await 钟上三态提醒(点(n, "09:00"));
+      await 等通知推完();
+      return 收;
+    };
+    const 号of = new Map<string, string>();
+    const 快进 = () => prisma.entNotice.findMany({ where: { dedupeKey: { startsWith: "tri-onsite-wrong" } } });
+    /** 名下各放一位：设暂缓那天（今天）正好走到第几天 */
+    const 备 = async (第几天们: number[]) => {
+      号of.clear();
+      await setSetting("orgRules", { ...默认组织规则, 超时回收: { ...默认组织规则.超时回收, 起算日: 日(-300) }, 三态: { ...默认三态规则, 开: true, 内贸: { 沉睡: 21, 待回收: 42, 进公海: 1 } } });
+      await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 丙 } });
+      for (const d of 第几天们) {
+        const c = await prisma.customer.create({ data: { name: `客${d}`, phone: "", salesOwnerId: 乙, createdAt: 时(-300) } });
+        await prisma.followUp.create({ data: { customerId: c.id, ownerId: 乙, type: "PHONE", title: "", content: "聊了报价和交期，下周再约时间细谈", occurredAt: 时(-d), createdAt: 时(-d) } });
+        号of.set(c.id, c.name);
+      }
+    };
+    const 名们 = (ids: readonly string[]) => ids.map((id) => 号of.get(id)).filter(Boolean).sort();
+
+    for (const [叫, 几点] of [["当天提醒发过以后", "10:00"], ["当天提醒发出以前", "07:00"]] as const) {
+      it(`冻结 13 天后选填错了（${叫}撤）：框里的位数、负责人当场收到的通知，和之后夜扫真收的一致`, async () => {
+        await 备([5, 20, 25, 28, 29, 30, 35, 41, 42]);
+        await 过一天(0);
+        expect(await 开驻场暂缓(管, 乙, 日(0), 时(0))).toMatchObject({ ok: true });
+        for (let n = 1; n < 13; n++) expect(名们(await 过一天(n))).toEqual([]);
+        await 三态夜扫(点(13, "00:05"));
+        if (几点 === "10:00") await 钟上三态提醒(点(13, "09:00"));
+        const 看 = await 预览填错撤销(管, 乙, 日(0), 点(13, 几点));
+        expect(await 快进()).toHaveLength(0); // 只看不发
+        expect(await 撤驻场暂缓(管, 乙, 点(13, 几点), 日(0))).toMatchObject({ ok: true });
+        const 发 = await 快进();
+        expect(发.map((x) => x.userId)).toEqual([乙]);
+        if (几点 === "07:00") await 钟上三态提醒(点(13, "09:00"));
+        const 晚们 = [await 过一天(14), await 过一天(15)].map(名们);
+        const 全 = 晚们.flat();
+        expect(晚们[0].length).toBeGreaterThan(0);
+        expect(全.length).toBeGreaterThanOrEqual(6);
+        expect(看).toEqual({ ok: true, 影响: { 总数: 全.length, 最早日: 日(14), 最早数: 晚们[0].length } });
+        expect(发[0].title).toContain(`${全.length} 位`);
+        expect(发[0].body).toContain(日(14));
+        for (const 名 of 号of.values()) expect(发[0].body.includes(`「${名}」`), 名).toBe(全.includes(名));
+        // 早的那晚排在前面
+        for (const 早 of 晚们[0]) for (const 晚 of 晚们[1]) expect(发[0].body.indexOf(`「${早}」`)).toBeLessThan(发[0].body.indexOf(`「${晚}」`));
+      });
+    }
+
+    it("重复点、两人同时撤：只发一次；选已回岗不发", async () => {
+      await 备([42]);
+      await 过一天(0);
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      const 丁 = (await prisma.user.create({ data: { email: "丁", name: "丁", title: "", role: "ADMIN", password: "x" } })).id;
+      await prisma.entMember.create({ data: { userId: 丁, bizRole: "director" } });
+      const r = await Promise.all([撤驻场暂缓(管, 乙, 时(3), 日(0)), 撤驻场暂缓({ id: 丁, name: "丁" }, 乙, 时(3), 日(0))]);
+      expect(r.filter((x) => x.ok)).toHaveLength(1);
+      expect((await 撤驻场暂缓(管, 乙, 时(3), 日(0))).ok).toBe(false);
+      expect(await 快进()).toHaveLength(1);
+      await prisma.entNotice.deleteMany();
+      await 开驻场暂缓(管, 乙, 日(0), 时(3));
+      expect(await 撤驻场暂缓(管, 乙, 时(4))).toMatchObject({ ok: true });
+      expect(await 快进()).toHaveLength(0);
+    });
+
+    it("没有受影响的客户：位数 0、不发通知；不是系统管理员、那一段已换掉：看不了", async () => {
+      await 备([1, 2]);
+      await 过一天(0);
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      expect(await 预览填错撤销(管, 乙, 日(0), 时(3))).toEqual({ ok: true, 影响: { 总数: 0, 最早日: null, 最早数: 0 } });
+      expect(await 预览填错撤销({ id: 丙, name: "丙" }, 乙, 日(0), 时(3))).toMatchObject({ ok: false });
+      expect(await 预览填错撤销(管, 乙, 日(-1), 时(3))).toMatchObject({ ok: false });
+      expect(await 撤驻场暂缓(管, 乙, 时(3), 日(0))).toMatchObject({ ok: true });
+      expect(await 快进()).toHaveLength(0);
+    });
+
+    it("页面隔夜没刷新：起日已过又没说原因的撤销拒掉、请刷新；当天开始的、还没开始的照撤", async () => {
+      await 开驻场暂缓(管, 乙, 日(0), 时(0));
+      const r = await 撤驻场暂缓(管, 乙, 时(1), undefined, true);
+      expect(r).toMatchObject({ ok: false, error: expect.stringContaining("刷新") });
+      expect((await 读驻场暂缓()).当前们[0].撤销日).toBeNull();
+      expect(await 撤驻场暂缓(管, 乙, 时(0), undefined, true)).toMatchObject({ ok: true });
+      await 开驻场暂缓(管, 丙, 日(2), 时(0));
+      expect(await 撤驻场暂缓(管, 丙, 时(0), undefined, true)).toMatchObject({ ok: true });
     });
   });
 

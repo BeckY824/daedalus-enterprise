@@ -146,10 +146,11 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   // 和查重摆哪颗键同一把判断：有恢复权限、但客户是别线的，照样能申请
   if (await 查重可恢复(me, 号)) return { ok: false, error: 申请话.能自己恢复 };
   const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } });
-  if (!客户) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
+  // 上面查到这里之间可能刚被别人恢复：不发申请，别说「恢复后会告诉你」（恢复已经过了，不会再有回执）
+  if (!客户?.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
   const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, orderBy: { at: "desc" }, select: { id: true, at: true } });
   // 上次申请之后客户恢复过、又被标无效：上次那条已经办结，这是新的一次
-  const 又标过 = !!过 && !!客户.poolInvalidAt && 客户.poolInvalidAt > 过.at;
+  const 又标过 = !!过 && 客户.poolInvalidAt > 过.at;
   if (过 && !又标过) return { ok: true, 已申请过: true, 提示: (await 被驳回的申请ids(客户.id)).has(过.id) ? 申请话.已驳回 : 申请话.已申请过 };
   const 收 = 系统管理员们(await 读组织());
   if (!收.length) return { ok: false, error: 申请话.没人可通知 };
