@@ -27,9 +27,10 @@ import {
   不能开始话, 不能传片话, 能看录音进度, 不能放弃话, 能听原声, 给人看的文件名, 给人看的文字, 规整文件名, 开始输入问题, 片们问题,
   认录音格式, 片上限字节, 文件上限字节, 每人未完成上限, 草稿状态, 是录音格式, 是录音编号, 拼合占位毫秒,
   能补段, 认打断, 读打断们, 认令牌, type 打断,
-  type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 录音目录上限字节, 磁盘至少剩字节, 收片磁盘至少剩字节, 存储满了话,
+  type 录音状态, type 录音来源, 是停录因, 停录因, 草稿到期给人看, 坏段话, 自动删头, 自动删话, 收片磁盘至少剩字节,
 } from "./coach-rec";
-import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时, 录音根, 目录字节, 磁盘剩字节 } from "./coach-rec-store";
+import { 录音目录, 写片, 已收片, 删片, 删段片, 拼段, 段文件, 片段格式, 删录音文件, 读段令牌, 写段令牌, 片超限, 片读超时 } from "./coach-rec-store";
+import { 读存储情况, 不让新录话 } from "./coach-rec-storage"; export { 读存储情况, 忘掉存储情况, type 存储情况 } from "./coach-rec-storage"; // 容量闸（T-0519 拆出去）
 import { 没声音话 } from "./coach-rec-sound";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { 选通道 } from "./asr/channel";
@@ -139,20 +140,6 @@ async function 给界面(me: 谁, r: 录音库行, 判: 主题项目 | null): Pr
   };
 }
 
-/* ── 容量闸（PR6）：录音目录 >5GB 或磁盘剩 <3GB → 不让开始新录音、补段、传文件；磁盘剩 <1GB 连片也不收 ── */
-export type 存储情况 = { 用了: number; 剩: number | null; 满了: boolean };
-let 存储缓存: { 到: number; 值: 存储情况 } | null = null;
-/** 录音目录用了多少、磁盘剩多少（每分钟最多量一次，目录大的时候走一遍也要点时间）；刷新 = 不用缓存（设置页、测试用） */
-export async function 读存储情况(刷新 = false): Promise<存储情况> {
-  if (!刷新 && 存储缓存 && 存储缓存.到 > Date.now()) return 存储缓存.值;
-  const [用了, 剩] = await Promise.all([目录字节(录音根()), 磁盘剩字节()]);
-  const 值 = { 用了, 剩, 满了: 用了 > 录音目录上限字节 || (剩 !== null && 剩 < 磁盘至少剩字节) };
-  存储缓存 = { 到: Date.now() + 60_000, 值 };
-  return 值;
-}
-/** 测试用：清掉缓存 */
-export const 忘掉存储情况 = () => { 存储缓存 = null; };
-
 /** 开始一条（传文件：报文件名、大小；录音 PR3 起用）。填写人 = 当前登录的人，不收 authorId */
 export async function 开始录音(me: 人, 输入: { 用途?: unknown; projectId?: unknown; sourceKind?: unknown; fileName?: unknown; bytes?: unknown; mime?: unknown; 令牌?: unknown }): Promise<结果<{ 录音: 录音给界面 }>> {
   const 用途 = 输入.用途 === undefined ? "点评" : 输入.用途; if (用途 !== "点评" && 用途 !== "沟通") return 不行("录音用途不对", 400);
@@ -172,8 +159,9 @@ export async function 开始录音(me: 人, 输入: { 用途?: unknown; projectI
   }
   const 没完 = await defaultClient.entCoachRecording.count({ where: { authorId: me.id, status: "上传中", deletedAt: null } });
   if (没完 >= 每人未完成上限) return 不行(`你还有 ${没完} 条没传完的录音，先接着传完或删掉几条再开新的`, 429);
-  if ((await 读存储情况()).满了) return 不行(存储满了话, 409);
   const 上传 = 输入.sourceKind === "上传";
+  const 满话 = await 不让新录话(用途, 上传 ? (输入.bytes as number) : 0);
+  if (满话) return 不行(满话, 409);
   const fileName = 上传 ? 规整文件名(输入.fileName) : null;
   const mime = typeof 输入.mime === "string" ? 输入.mime.slice(0, 100) : null;
   const r = await 主题写(() => prisma.entCoachRecording.create({
@@ -443,7 +431,8 @@ export async function 接着录(me: 人, id: unknown, 令牌输入?: unknown): P
   if (!能补段(r)) return 不行(r.sourceKind === "上传" ? "传的文件不能补录" : r.status !== "待提交" ? "这条已经交了，不能再补" : "这条录音段数到上限了，提交以后另录一条", 409);
   const 不能 = await 不能录话(r.purpose, me, p, await 读组织());
   if (不能) return 不行(不能, 403);
-  if ((await 读存储情况()).满了) return 不行(存储满了话, 409);
+  const 满话 = await 不让新录话(r.purpose);
+  if (满话) return 不行(满话, 409);
   const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({ where: { id: r.id, status: "待提交", deletedAt: null }, data: { status: "上传中", endedAt: null, remindedAt: null, recToken: 令牌 } }));
   if (改.count !== 1) return 不行("这条录音刚变了，刷新看看", 409);
   return { ok: true, 录音: await 给界面(me, (await 读录音(r.id))!, p) };
