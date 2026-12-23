@@ -12,6 +12,7 @@
  *   5. 音频到期：点评从录的那天算 180 天；已保存的沟通录音从保存那刻算（天数是设置值，follow-rec-keep.ts）。删音频文件、记 audioPurgedAt，文字留着
  *   6. 兜底：已经拼好的录音还剩的片目录删掉；转写成了的只留规整件（删原始段）；录音根下没主的目录（库里没有、或音频已删）放满 1 天的删掉
  *   7. 这个月转写超过 200 小时：给系统管理员铃铛提醒一次（防密钥被刷）
+ *   8. 沟通录音用到空间上限的 80%：给系统管理员铃铛提醒一次，降下去再涨回来才再提醒（coach-rec-storage.ts，沟通开关开着才查）
  * 单条出错只记日志、接着下一条，不挡整轮。
  */
 import fsp from "node:fs/promises";
@@ -23,6 +24,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 系统 } from "@/lib/project/timeout";
 import { 开着的用途 } from "./coach-rec-db";
 import { 读沟通音频保留天 } from "./follow-rec-keep";
+import { 沟通空间提醒 } from "./coach-rec-storage";
 import { 用途条件, 草稿状态, 草稿起点, 草稿到期, 草稿该提醒, 草稿该删, 音频保留天, 自动删头, 自动删话, 每月转写提醒秒 } from "./coach-rec";
 import { 录音根, 删录音文件, 只留规整件, 删剩下的片目录, 全部录音目录 } from "./coach-rec-store";
 import { 文件名打码 } from "./notice-mask";
@@ -182,6 +184,9 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
   } catch (e) {
     记错("转写时长", "-", e);
   }
+
+  // 8. 沟通录音用到 80%：前面该删的都删完了再量
+  if (用途们.includes("沟通")) await 沟通空间提醒();
 
   const 动了 = 果.提醒 + 果.到期 + 果.项目没了 + 果.停用 + 果.删文件 + 果.音频到期 + 果.兜底 + 果.没主目录;
   if (动了) console.log(`[录音清理] 提醒 ${果.提醒}、到期删 ${果.到期}、项目没了 ${果.项目没了}、停用 ${果.停用}、删文件 ${果.删文件}、音频到期 ${果.音频到期}、兜底 ${果.兜底}、没主目录 ${果.没主目录}`);
