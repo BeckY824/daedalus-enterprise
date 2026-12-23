@@ -6,6 +6,8 @@ export class CompletionStream {
   private finished = false;
   private truncated = false;
   get complete() { return (this.done || this.finished) && !this.truncated; }
+  /** 上游说写满了 max_tokens（finish_reason=length） */
+  get 写满() { return this.truncated; }
   hasContent = false;
   /** 收到过几次新字（正文、思考、工具调用都算；空行和保活注释不算），看门按它认「卡住了没有」 */
   新字数 = 0;
