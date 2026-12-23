@@ -14,7 +14,7 @@
  * 外贸模版例外：没有电话拿 WhatsApp 认，WhatsApp 也没有拿邮箱认（2026-10-07，lib/email-dedupe.ts），邮箱也没有拿微信号认（2026-10-19），
  * 微信也没有拿阿里国际站 ID 认（2026-10-21）。
  */
-import { 像WA用户名, 像WA用户名话, 去WA前缀, 拆出WA用户名 } from "../enterprise/wa-username";
+import { 像WA用户名, 像WA用户名话, 去WA前缀, 拆出WA用户名, 认用户名格, 逐个WA用户名, 验WA用户名 } from "../enterprise/wa-username";
 import { businessDayjs, businessTimeZone } from "../business-clock";
 import { parseDateInput } from "../date-input";
 import { calendarDay } from "../schedule-date";
@@ -77,6 +77,8 @@ export type 一行 = {
    * 和 #207 归档导入的 清洗 一个次序：先一行一行查已有客户，撞了的那行跳过，剩下的同号行再并成一条
    */
   撞已有?: string;
+  /** 企业版（T-0950）：WhatsApp 用户名只在回收站里撞到，不新建 */
+  名在回收站?: true;
 };
 
 /** 企业版合并同号行按 #207 的 带过去（lib/enterprise-import/clean.ts）：名字不同记「又名」、别的格子两行不同的记进备注 */
@@ -259,6 +261,8 @@ export function 摊开(p: 排布): 一行[] {
     };
     // 渠道两层（P-渠道-01 附.5）：子渠道单独一列时，主渠道那列（来源渠道）拼上它再认；子渠道那列自己不单独落
     const 子渠道列 = p.映射.indexOf("subChannel");
+    const 收名 = 规格.has("waUsername");
+    let 名错: string | null = null;
     const 有主渠道 = p.映射.some((字段, 列) => 字段 === "channelName" && 格值(列) !== "");
 
     p.映射.forEach((字段, 列) => {
@@ -276,6 +280,22 @@ export function 摊开(p: 排布): 一行[] {
         return;
       }
       if (字段 === "channelName" && 子渠道列 >= 0) v = 拼全称(v, 格值(子渠道列));
+
+      // 企业版（T-0950）：WhatsApp 用户名算有效联系方式，写在电话 / WhatsApp / 用户名哪一格都收；同格的号照常往下认
+      const 名格 = 收名 && (字段 === "phone" || 字段 === "whatsapp" || 字段 === "waUsername") ? 认用户名格(v, 字段 === "waUsername") : null;
+      if (名格) {
+        const 名们 = [...new Set([...(值.waUsername ? [值.waUsername] : []), ...名格.值们])];
+        if (名们[0]) 值.waUsername = 名们[0];
+        名错 ??= 名格.错;
+        const 有号 = 字段 !== "waUsername" && (号码粘着字母(名格.余) || 像手机号(规整手机号(名格.余)));
+        const 说 = [名格.错, 名们.length > 1 && `一行只收一个 WhatsApp 用户名，按 ${名们[0]} 导入`, !有号 && 名格.余 && `「${名格.余}」没有导入`].filter(Boolean);
+        if (说.length) {
+          问题.push({ 列, 字段, 原值: 原格, 说法: `${说.join("；")}，原文并进备注`, 严重: "照收" });
+          落默认的列.add(列);
+        }
+        if (!有号) return;
+        v = 名格.余;
+      }
 
       if (字段 === "phone") {
         /*
@@ -444,6 +464,14 @@ export function 摊开(p: 排布): 一行[] {
       const n = 规整手机号(值.whatsapp);
       if (像手机号(n)) 值.phone = n;
     }
+    // 整理时把「WhatsApp 用户名 @xxx」放进了备注、别的联系方式都没有：从备注里认出来，备注原文留着
+    if (收名 && !值.waUsername && !值.phone && !值.email && !值.wechat && !值.alibabaId && 值.remark) {
+      逐个WA用户名(值.remark, (名) => {
+        const x = 验WA用户名(名);
+        if (x.ok) 值.waUsername ??= x.值;
+        return 名;
+      });
+    }
     const 没对上 = (re: RegExp) => p.表头.flatMap((h, 列) => (!p.映射[列] && re.test(规整表头(h)) && (r[列] ?? "").trim() ? [(r[列] ?? "").trim()] : []));
     const 另号 = 没对上(另号表头);
     // 认人那两格。顺序要紧：先说没有手机号，再说姓名——手机号是认人的那一列
@@ -456,16 +484,21 @@ export function 摊开(p: 排布): 一行[] {
     const 按微信认 = !值.phone && !值.email && (外贸表 || Boolean(电话里的微信)) && !有格问题 && Boolean(值.wechat);
     // 微信也没有、只有阿里国际站 ID 的按它认（2026-10-21 客户反馈）
     const 按阿里认 = !值.phone && !值.email && !值.wechat && 外贸表 && !有格问题 && Boolean(值.alibabaId);
-    if (!值.phone && !按邮箱认 && !按微信认 && !按阿里认) {
+    // 都没有、只有 WhatsApp 用户名的按它认（T-0950）
+    const 按名认 = !有格问题 && Boolean(值.waUsername);
+    if (!值.phone && !按邮箱认 && !按微信认 && !按阿里认 && !按名认) {
       /*
         只有座机的（小满表里「座机」是公司总机，同一公司几位联系人共用）：不拿它认人，但不能说「没有电话」——表里明明写着一个号码（B.7）
       */
       const 有座机 = 没对上(座机表头).length > 0;
       进不了 = 有格问题
         ? "手机号看不出是个号码"
+        : 名错
+          ? 名错
         : 有座机
           ? `这一行只有座机（公司总机），不拿它认人；在表里补上联系人电话${外贸表 ? "、WhatsApp、邮箱、微信或阿里 ID" : ""}再导`
           : 外贸表 ? "这一行没有电话、WhatsApp、邮箱、微信，也没有阿里 ID" : "这一行没有手机号";
+      if (收名 && !有格问题 && !名错 && !有座机) 进不了 += "，也没有 WhatsApp 用户名";
     } else if (!值.name && !p.名称选填) {
       进不了 = "这一行没有姓名";
     }
@@ -517,17 +550,24 @@ export function 并重复行(rows: 一行[], 归档?: 按归档并): { 行: 一�
   const 有号的邮箱 = new Map<string, string>();
   const 有号的微信 = new Map<string, string>();
   const 有号的阿里 = new Map<string, string>();
+  const 有名的 = new Map<string, string>();
   for (const r of rows) {
     if (r.进不了 || !r.值.phone) continue;
     if (r.值.email && !有号的邮箱.has(邮箱键(r.值.email))) 有号的邮箱.set(邮箱键(r.值.email), r.值.phone);
     if (r.值.wechat && !有号的微信.has(邮箱键(r.值.wechat))) 有号的微信.set(邮箱键(r.值.wechat), r.值.phone);
     if (r.值.alibabaId && !有号的阿里.has(邮箱键(r.值.alibabaId))) 有号的阿里.set(邮箱键(r.值.alibabaId), r.值.phone);
   }
-  const 键 = (r: 一行) =>
+  const 键 = (r: 一行): string =>
     r.值.phone ||
     (r.值.email ? 有号的邮箱.get(邮箱键(r.值.email)) ?? `@${邮箱键(r.值.email)}` : "") ||
     (r.值.wechat ? 有号的微信.get(邮箱键(r.值.wechat)) ?? `wx:${邮箱键(r.值.wechat)}` : "") ||
-    (r.值.alibabaId ? 有号的阿里.get(邮箱键(r.值.alibabaId)) ?? `ali:${邮箱键(r.值.alibabaId)}` : "");
+    (r.值.alibabaId ? 有号的阿里.get(邮箱键(r.值.alibabaId)) ?? `ali:${邮箱键(r.值.alibabaId)}` : "") ||
+    (r.值.waUsername ? 有名的.get(r.值.waUsername) ?? `wa:${r.值.waUsername}` : "");
+  // 只有 WhatsApp 用户名的行（T-0950）：表里另有一行同用户名、还带着别的号的，就是那一位，合进去
+  for (const r of rows) {
+    const { phone, email, wechat, alibabaId, waUsername } = r.值;
+    if (!r.进不了 && !r.撞已有 && waUsername && (phone || email || wechat || alibabaId) && !有名的.has(waUsername)) 有名的.set(waUsername, 键(r));
+  }
   for (const r of rows) {
     if (r.进不了 || r.撞已有 || !键(r)) {
       出.push(r);

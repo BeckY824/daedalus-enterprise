@@ -112,3 +112,21 @@ export function 拆出WA用户名(v: string): { 名们: string[]; 余: string } 
   const 段 = 剩.split(/[,;/、\n]+/).map((x) => x.replace(/^[\s)]+|[\s(]+$/g, "")).filter(Boolean);
   return { 名们, 余: 段.join(" / ") };
 }
+
+/**
+ * 企业版粘贴 / Excel 导入的一格（T-0950）：认出里面的用户名，规整成存库的样子。整格是名 = 「WhatsApp 用户名」那一列，不带 @ 也认。
+ * 值们 = 认得的；错 = 头一个格式不对的说法；余 = 去掉用户名剩下的。一个像用户名的都没有回 null
+ */
+export function 认用户名格(v: string, 整格是名: boolean): { 值们: string[]; 错: string | null; 余: string } | null {
+  const 去 = 去WA前缀(v);
+  const 拆 = 拆出WA用户名(v) ?? (整格是名 || 像WA用户名(去) ? { 名们: [去], 余: "" } : null);
+  if (!拆) return null;
+  const 值们: string[] = [];
+  let 错: string | null = null;
+  for (const 名 of 拆.名们) {
+    const r = 验WA用户名(名);
+    if (r.ok) { if (!值们.includes(r.值)) 值们.push(r.值); }
+    else 错 ??= `${WA用户名叫法}「${名.trim()}」${r.因 === "认不出" ? "认不出来" : WA用户名格式话[r.因]}`;
+  }
+  return { 值们, 错, 余: 拆.余 };
+}
