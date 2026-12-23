@@ -126,6 +126,12 @@ function MoreFiltersButton({
  * 别的控件（日期段、号码框）自己有样子，照旧。
  * 宽度跟着字走（globals.css .cf-chip），每页不用改：名字、有值都在筛选项里了
  */
+/** 选中那一项的字（分组里的也找）；标签限宽时名字会省略，悬停给全 */
+function 选中的字(p: SelectProps): string | undefined {
+  const 们 = (p.options ?? []).flatMap((o) => (Array.isArray(o.options) ? o.options : [o])) as { value?: unknown; label?: ReactNode }[];
+  const 字 = 们.find((o) => o.value === p.value)?.label;
+  return typeof 字 === "string" ? 字 : undefined;
+}
 function 外露项(x: 筛选项): ReactElement {
   const el = x.有值 ? x.渲染({}) : x.渲染({ width: x.宽 });
   if (!x.有值 || (el.type !== Select && el.type !== FilterSelect)) return cloneElement(el, { key: x.键 });
@@ -133,7 +139,8 @@ function 外露项(x: 筛选项): ReactElement {
   const p = 下拉.props;
   // 逐个摆标签的多选照旧原宽；收成一句「甲 等 3 项」的（components/multi-select.ts）和单选一样是一枚标签
   if (p.mode && p.maxTagCount !== 0) return cloneElement(x.渲染({ width: x.宽 }), { key: x.键 });
-  return cloneElement(下拉, { key: x.键, prefix: `${x.名} · `, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
+  const 字 = 选中的字(p);
+  return cloneElement(下拉, { key: x.键, ...(字 ? { title: `${x.名} · ${字}` } : {}), prefix: `${x.名} · `, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
 }
 
 /**
