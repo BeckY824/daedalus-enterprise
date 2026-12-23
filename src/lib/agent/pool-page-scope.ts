@@ -113,6 +113,9 @@ export async function 公海页名单(args: Record<string, unknown>, ctx: ToolCo
   };
 }
 
+/** 一段都没有 = 查不到任何行。空的「或」套进 AND 会被 Prisma 丢掉、变成不限（T-0976） */
+const 或 = <T>(段们: T[]) => (段们.length ? { OR: 段们 } : { id: { in: [] as string[] } });
+
 export type 页面条件们 = { 客户: Prisma.CustomerWhereInput; 项目: Prisma.ProjectWhereInput; 话: string;
   /** 公海页默认藏起了几位历史导入的（以「；」开头，接在回答摘要后面）；没藏 = 空 */
   隐话: string };
@@ -135,8 +138,8 @@ export async function 页面范围条件(ctx: ToolContext, args: Record<string, 
   const 整位 = [...new Set(平.flatMap((r) => (r.种 === "客户" ? [r.customerId] : [])))];
   const 名单拆的 = 平.flatMap((r) => (r.种 === "客户" && r.id.split(":").length > 2 && r.projectId ? [r.projectId] : [])); // 渠道名单按项目一条一行：只认那几个项目
   return {
-    客户: { OR: 并入id们([...new Set(平.map((r) => r.customerId))]) },
-    项目: { OR: 名单拆的.length ? 并入id们([...项目ids, ...名单拆的]) : [...并入id们(项目ids), ...并入id们(整位, "customerId")] },
+    客户: 或(并入id们([...new Set(平.map((r) => r.customerId))])),
+    项目: 或(名单拆的.length ? 并入id们([...项目ids, ...名单拆的]) : [...并入id们(项目ids), ...并入id们(整位, "customerId")]),
     话: "当前公海页范围；",
     隐话: 隐藏 ? `；这一页${隐藏}（历史导入默认隐藏，回答里要写明；用户问历史导入或要全部公海时带 hist=true 再查）` : "",
   };
