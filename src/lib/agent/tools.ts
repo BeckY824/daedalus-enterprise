@@ -45,7 +45,7 @@ import { 客户来源线索 } from "../customer-lead-origin";
 import { 将回公海的客户们 } from "@/lib/project/home-cards-db";
 import { 即将逾期天数 } from "@/lib/project/home-cards";
 import { 阶段们, 结局们, 是阶段, 是结局, 同名们, 本套位置, 字典of } from "../project/nodes";
-import { 后售培育名, 显示节点名 } from "../project/stage-dict";
+import { 后售培育名, 显示节点名 } from "../project/stage-dict"; import { 步叫法 } from "../project/lead-verify-words";
 import { 看得到的客户, 露客户 } from "../project/db";
 import { 仅创建人ids, 仅创建人条件 } from "../project/list";
 import { 展开金额遮 } from "../project/amount-mask";
@@ -1460,6 +1460,7 @@ export const TOOLS: Tool[] = [
       const 状态名 = await 状态现名(规格.表 === "项目");
       const 显示 = (列: string, v: unknown) => 状态名(列, v) ?? (
         (列 === "followStatus" || 列 === "decisionStatus") && typeof v === "string" ? statusLabel(ctx.b, v)
+          : 规格.表 === "线索验证" && 列 === "pending" && typeof v === "string" ? 步叫法[v] ?? v // 库里是旧步名（T-0897）
           : 规格.表 === "节点记录" && 列 === "kind" && typeof v === "string" ? 节点记录类型叫法[v] ?? v
           : 规格.表 === "项目成员" && 列 === "inviteStatus" && v === "APPLYING" ? "申请中" // 教练申请入组还没批：不露内部值
           : v);

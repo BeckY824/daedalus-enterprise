@@ -161,7 +161,7 @@ describe("人工退回途中变了", () => {
     const c = await 客户(乙.id, "同时退");
     await 项目(乙.id, c, "线索");
     mocks.中间 = async () => { expect(await 退(上级, [c])).toMatchObject({ ok: true, updated: 1 }); };
-    expect(await 退(乙, [c])).toEqual({ ok: false, error: `这位${(await getBusiness()).customer}刚被放回公海了，请刷新后再看` });
+    expect(await 退(乙, [c])).toEqual({ ok: false, error: `这位${(await getBusiness()).customer}刚被退回公海了，请刷新后再看` });
     expect(await 态(c)).toMatchObject({ 池: true, 项: [{ 池: true }] });
     expect(await raw.customerOwnerLog.count({ where: { customerId: c, kind: "pool-release" } })).toBe(1);
     expect((await raw.customer.findUniqueOrThrow({ where: { id: c } })).poolReturns).toBe(1);

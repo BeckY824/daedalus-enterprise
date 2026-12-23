@@ -1223,13 +1223,13 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     if (p.pooledAt) return { ok: false as const, error: "这个项目已经在公海里了" };
-    if (!选项?.分配放行 && !能放回公海(me, p, org)) return { ok: false as const, error: "只有项目负责人、上级或总管理能放回公海" };
-    if (!(能进公海的阶段 as readonly string[]).includes(p.phase)) return { ok: false as const, error: "订单阶段的项目不能放回公海" };
+    if (!选项?.分配放行 && !能放回公海(me, p, org)) return { ok: false as const, error: "只有项目负责人、上级或总管理能退回公海" };
+    if (!(能进公海的阶段 as readonly string[]).includes(p.phase)) return { ok: false as const, error: "订单阶段的项目不能退回公海" };
     if (选项?.三选一) { const 错 = await 三选一放回复核(tx, me.id, p.id, 选项.三选一); if (错) return { ok: false as const, error: 错 }; }
     // 已结束的项目（有结局）不能单独放回公海（X-70、P-公海-02）；客户整体进公海时连带进去的不在这里（M-公海-02）
-    if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独放回公海` };
+    if (企业版() && p.result) return { ok: false as const, error: `这个项目已经结束（${p.result}），不能单独退回公海` };
     // 客户正在转让交接中（11-03 完成度 C3-2）：项目跟着客户走，这时放了，接手人确认后拿不到。别人发起的交接也算
-    if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再放回公海" };
+    if (企业版() && (await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接再退回公海" };
     if (号码表) {
       const 错 = await 看全部(() => 项目退回前查联系方式(tx, p.id, 号码表));
       if (错) return { ok: false as const, error: 错 };
@@ -1446,7 +1446,7 @@ export async function 领一个公海项目(
   const 原 = 列 ?? (p.ownerId || null); // 列没记的老数据照旧按 ownerId 认
   // E-978：拦的判定带 90 天冷却（满 90 天原负责人能领回）；留痕 / 卡点交接仍认上面的原列（不受冷却）。和项目页同一个函数（原列非空用回避人，否则 ownerId）
   const 拦 = 回避人of({ poolPrevOwnerId: 列, pooledAt: p.pooledAt }, p.ownerId);
-  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己放回公海的项目不能自己领回" };
+  if (me.id === 拦 && !(企业版() && 公海规则.原负责人能领回)) return { ok: false as const, error: 企业版() ? 原负责人不能领回提示 : "自己退回公海的项目不能自己领回" };
   // E-926 二：公海转回冷却（被系统收回 / 放回公海的，90 天内谁领都回不到原负责人）
   const 冷却话 = 上下文.冷却话?.get(id);
   if (冷却话) return { ok: false as const, error: 冷却话 };

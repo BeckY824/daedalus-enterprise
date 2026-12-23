@@ -38,7 +38,7 @@ import {
   FOLLOW_METHODS,
   FOLLOW_RECORD_STATUSES,
 } from "../constants";
-import { 同名们, 后售培育名 } from "../project/stage-dict";
+import { 同名们, 后售培育名 } from "../project/stage-dict"; import { 步存名们, 步存名含 } from "../project/lead-verify-words";
 import { 企业版 } from "../enterprise/switch";
 import { 项目画像项, 字典定义 } from "../enterprise/dict-kinds";
 import { 不算补建, 不进统计, 历史分析留痕人 } from "../project/system-created";
@@ -62,6 +62,8 @@ export type 字段 = {
   取值?: readonly string[];
   /** 节点 / 结局名：改过名的旧名也要一起查（同名们），否则改名前的项目查不出来 */
   同名?: true;
+  /** 线索验证的步名：库里存旧步名，给人看和筛选用现在的叫法 */
+  步名?: true;
 };
 
 const 字段们 = <T extends Record<string, 字段>>(t: T) => t;
@@ -332,7 +334,7 @@ export const 表们 = {
     主键: "projectId",
     字段: 字段们({
       判定: { 列: "verdict", 名: "验证结果", 型: "文本" },
-      待办: { 列: "pending", 名: "待谁处理", 型: "文本" },
+      待办: { 列: "pending", 名: "待谁处理", 型: "文本", 步名: true },
       无效原因: { 列: "invalidReason", 名: "无效原因", 型: "文本" },
       初验说明: { 列: "verifyNote", 名: "初验说明", 型: "文本" },
       初验人: { 列: "verifiedById", 名: "初验人", 型: "人" },
@@ -999,6 +1001,10 @@ function 条件成where(表: 表名, c: 条件, b?: BusinessConfig, 映射?: 名
     }
     const 名们 = 值们.flatMap((v) => 同名们(v));
     return c.运算 === "不等于" ? { [列]: { notIn: 名们 } } : { [列]: { in: 名们 } };
+  }
+  if (f.步名 && (c.运算 === "等于" || c.运算 === "属于" || c.运算 === "不等于" || c.运算 === "包含")) {
+    const 键们 = (Array.isArray(c.值) ? c.值 : [String(c.值)]).flatMap((v) => (c.运算 === "包含" ? 步存名含(String(v)) : 步存名们(String(v))));
+    return c.运算 === "不等于" ? { [列]: { notIn: 键们 } } : { [列]: { in: 键们 } };
   }
   const 日历列 = calendarColumns[表]?.[列];
   if (日历列 && ["不早于", "不晚于", "最近天数"].includes(c.运算)) {
