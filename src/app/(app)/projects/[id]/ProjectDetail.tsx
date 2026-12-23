@@ -765,7 +765,7 @@ export default function ProjectDetail({
   /** 企业版瀑布流（U-项目-01/04）：沟通默认展开、卡点与任务默认收起；搜索词非空时两块都摊开、只列搜得到的 */
   const [沟通开, set沟通开] = useFoldMemo("project-follow", true);
   const [卡点开, set卡点开] = useFoldMemo("project-blockers", false);
-  const [搜, set搜] = useListKeep(`list-keep:proj:${p.id}:q`, ""); // 只在手里这些沟通里筛，不重新取数；离开再回来还在（T-0903）
+  const [搜, set搜] = useListKeep(`list-keep:proj:${p.id}:q`, "", "page"); // 只在手里这些沟通里筛，不重新取数；离开再回来还在，原词不落存储、刷新就没（T-0903）
   /** 嵌在客户页：沟通卡看「本项目」还是「这位客户全部」（定稿 D1：默认本项目） */
   const [记看全部, set看全部沟通] = useListKeep(`list-keep:proj:${p.id}:all`, false); const 看全部沟通 = 记看全部 && !!嵌入 && !嵌入.无全部沟通; // 独立项目页、没有这颗钮时不认
   /** 负责人点了「隐藏接手前」（11-02）：只是不显示，默认显示全部 */

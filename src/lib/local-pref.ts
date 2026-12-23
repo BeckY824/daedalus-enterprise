@@ -22,8 +22,8 @@ const cache = new Map<string, { raw: string | null; value: unknown }>();
 /** 存不进去时（隐私模式、配额满）退到内存里，至少这一次点的还算数 */
 const memory = new Map<string, unknown>();
 
-/** local = 这台机器一直记着（列设置）；session = 这个标签页记着，刷新还在、关了就没（列表筛选，29R） */
-export type 存处 = "local" | "session";
+/** local = 这台机器一直记着（列设置）；session = 这个标签页记着，刷新还在、关了就没（列表筛选，29R）；page = 只放页面内存、哪个存储都不写，刷新就没 */
+export type 存处 = "local" | "session" | "page";
 const 库 = (处: 存处): Storage => (处 === "session" ? sessionStorage : localStorage);
 
 /** 内存兜底和解析缓存里的键：两处同名的键不串（local 的照旧用原键） */
@@ -32,6 +32,7 @@ const 缓存键 = (处: 存处, key: string) => (处 === "local" ? key : `${处}
 function read<T>(处: 存处, key: string, fallback: T): T {
   const 键 = 缓存键(处, key);
   if (memory.has(键)) return memory.get(键) as T;
+  if (处 === "page") return fallback;
   let raw: string | null = null;
   try {
     raw = 库(处).getItem(key);
@@ -61,6 +62,7 @@ export function 删(处: 存处, key: string) {
   const 键 = 缓存键(处, key);
   memory.delete(键);
   cache.delete(键);
+  if (处 === "page") return;
   try {
     库(处).removeItem(key);
   } catch {
@@ -71,7 +73,7 @@ export function 删(处: 存处, key: string) {
 /** 退出时清掉会话里记的列表筛选（内存兜底和解析缓存；sessionStorage 那边由 lib/list-return.ts 清列表记忆 按前缀清） */
 export function 清会话偏好() {
   清AI卡上次结果(); // 复盘卡 / 速览的「上次结果」同属会话里记的东西：退出、换人时一起清（1213A 审后修）
-  for (const k of [...memory.keys()]) if (k.startsWith("session:")) memory.delete(k);
+  for (const k of [...memory.keys()]) if (k.startsWith("session:") || k.startsWith("page:")) memory.delete(k);
   for (const k of [...cache.keys()]) if (k.startsWith("session:")) cache.delete(k);
   listeners.forEach((l) => l());
 }
@@ -101,7 +103,8 @@ export function usePref<T>(处: 存处, key: string, fallback: T): [T, (v: T) =>
   const 写 = useCallback(
     (v: T) => {
       const 键 = 缓存键(处, key);
-      try {
+      if (处 === "page") memory.set(键, v);
+      else try {
         库(处).setItem(key, JSON.stringify(v));
         memory.delete(键);
       } catch {

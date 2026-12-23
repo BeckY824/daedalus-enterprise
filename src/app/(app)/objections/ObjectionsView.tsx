@@ -29,21 +29,23 @@ const 标签 = (类别: string) => (合并(类别) ? "合并异议" : 类别);
 type 类别筛 = "全部" | "转让" | "合并异议";
 const 过 = <T extends { 类别: string }>(行们: T[], 筛: 类别筛) => (筛 === "全部" ? 行们 : 行们.filter((r) => (筛 === "合并异议") === 合并(r.类别)));
 
-export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 裁定上限, 首个页签, 打开裁定 }: {
+export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 带页签, 裁定上限, 首个页签, 打开裁定 }: {
   能提: 异议行[]; 已提: 异议行[]; 打开: string | null; 天数: number; 上限: number;
-  待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; 裁定上限: number; 首个页签: 页签键; 打开裁定: string | null;
+  待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; /** 地址里带着 ?tab= */ 带页签: boolean; 裁定上限: number; 首个页签: 页签键; 打开裁定: string | null;
 }) {
   const router = useRouter();
   const [记的页签, set页签] = useListKeep<页签键>("list-keep:objections:tab", 首个页签);
-  // 从通知点进来（?o= / ?j= 直接打开一条）：听链接的，不用上次停的页签
+  // 从通知、链接点进来（?o= / ?j= 直接打开一条，?tab= 指定页签）：听链接的，不用上次停的页签
   useEffect(() => {
-    if (打开 || 打开裁定) set页签(首个页签);
+    if (打开 || 打开裁定 || 带页签) set页签(首个页签);
     // 只在进来那一下
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /** 这次进来以后自己点开了「特殊裁定」、正等服务端查：只有这时才转圈 */
+  const [等台账, set等台账] = useState(false);
   const 有裁定页 = 待裁.length > 0 || 管理员 || 首个页签 === "judge";
-  // 记着的页签这会儿没有了（裁完了、不是系统管理员了）：回默认，不留空白页
-  const 页签: 页签键 = 记的页签 === "mine" || (记的页签 === "judge" ? 有裁定页 : 管理员 && (记的页签 !== "hand" || 待手工.length > 0)) ? 记的页签 : 首个页签;
+  // 记着的页签这会儿没有了（裁完了、不是系统管理员了），或记着特殊裁定但这次没查台账：回默认，不留空白页、不一直转圈
+  const 页签: 页签键 = 记的页签 === "mine" || (记的页签 === "judge" ? 有裁定页 : 管理员 && (记的页签 !== "hand" || 待手工.length > 0) && (记的页签 !== "special" || 台账已查 || 等台账)) ? 记的页签 : 首个页签;
   const [选, set选] = useState<异议行 | null>(能提.find((r) => r.id === 打开 && !r.过期) ?? null);
   const [理由, set理由] = useState("");
   const [忙, set忙] = useState(false);
@@ -55,6 +57,14 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   const [记的筛, set筛] = useListKeep<类别筛>("list-keep:objections:kind", "全部");
   const 有合并 = [...能提, ...已提, ...待裁, ...全部, ...待手工, ...台账].some((r) => 合并(r.类别));
   const 筛 = 有合并 ? 记的筛 : "全部"; // 没有合并类的行时筛选条不摆，也不能还筛着
+  /** 换了页签，地址里原来的 tab 就过时了（进来听地址的）：去掉；特殊裁定要靠 tab 才查台账，带上 */
+  const 地址跟着 = (k: 页签键) => {
+    const 参 = new URLSearchParams(window.location.search);
+    if (k === "special") { 参.set("tab", k); 参.set("month", 月); }
+    else if (参.has("tab")) { 参.delete("tab"); 参.delete("month"); }
+    else return;
+    window.history.replaceState(null, "", `${window.location.pathname}?${参}`.replace(/\?$/, ""));
+  };
   const 关 = () => { set选(null); set理由(""); set错(null); };
   const 关裁 = () => { set裁(null); set说明(""); set裁错(null); };
   async function 交() {
@@ -156,7 +166,8 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
         activeKey={页签} onChange={(k) => {
           set页签(k as 页签键);
           // 台账只在打开这个页签时才由服务端查：还没查过就带着 tab=special 重新取一次
-          if (k === "special" && !台账已查) router.replace(`/objections?tab=special&month=${月}`);
+          if (k === "special" && !台账已查) { set等台账(true); router.replace(`/objections?tab=special&month=${月}`); }
+          else 地址跟着(k as 页签键);
         }}
         items={[
           { key: "mine", label: "我的异议", children: 我的页 },

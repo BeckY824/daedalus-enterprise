@@ -31,14 +31,16 @@ beforeAll(async () => {
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';import Link from 'next/link';
     import {usePathname,useSearchParams} from 'next/navigation';
     import MotionTheme from '@/components/MotionTheme';import LandingNote from '@/components/LandingNote';import NavGone from '@/components/NavGone';
-    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';import * as 记 from '@/lib/list-return';import {useNavGo} from '@/lib/nav-pending';
+    import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import Shell from '@/components/AppShell';import * as 记 from '@/lib/list-return';import {useNavGo} from '@/lib/nav-pending';import {useListKeep} from '@/lib/list-keep';
     const 长=(n)=>Array.from({length:n},(_,i)=><p key={i} style={{height:40,margin:0}}>第{i}行</p>);
+    // 写法照 ProjectDetail 的沟通搜索词
+    function 搜项目({pid}){const [q,sq]=useListKeep('list-keep:proj:'+pid+':q','','page');return <input aria-label="搜沟通" value={q} onChange={e=>sq(e.target.value)}/>}
     function 页(){const p=usePathname();const q=useSearchParams();const 跳=useNavGo();
       // 设置页拦离开的写法照 SettingsView（真的那份在 ent-settings-leave-dirty.ui.test.ts）
       if(p==='/settings'&&window.__脏) return <div><h1>设置</h1><button onClick={()=>{const 拦=(e)=>{const a=e.target.closest?.('a[href]');if(!a)return;const u=new URL(a.href);e.preventDefault();e.stopPropagation();window.__待去=u.pathname+u.search;记.拦左栏?.(a);document.removeEventListener('click',拦,true)};document.addEventListener('click',拦,true)}}>弄脏</button><button onClick={()=>{记.补左栏去?.(window.__待去);跳.push(window.__待去)}}>放弃并离开</button></div>;
       const 单=/^\\/customers\\/([^/]+)$/.exec(p);
       if(单&&(window.__没了||[]).includes(单[1])) return <NavGone><h1>没有找到这条记录</h1></NavGone>;
-      if(单) return <div className="rec-page" key={单[1]}><h1>客户 {单[1]} {q.get('project')}</h1>{q.get('do')&&<b>弹窗</b>}<div className="rec" id="栏" style={{height:300,overflowY:'auto'}}>{长(window.__短?50:80)}</div></div>;
+      if(单) return <div className="rec-page" key={单[1]}><h1>客户 {单[1]} {q.get('project')}</h1>{q.get('do')&&<b>弹窗</b>}<搜项目 key={q.get('project')} pid={q.get('project')}/><div className="rec" id="栏" style={{height:300,overflowY:'auto'}}>{长(window.__短?50:80)}</div></div>;
       return <div key={p}>{p==='/customers'&&<LandingNote 路径={p}/>}<h1>页 {p}{'?'+q}</h1>
         {['a','b','gone'].map(x=><Link key={x} href={'/customers/'+x+'?project=p'+x}>开{x}</Link>)}<Link href="/customers/a?project=pa&do=followup&landed=1">开a记跟进</Link>
         <button onClick={()=>跳.push('/customers/a?project=pa')}>行a</button><button onClick={()=>history.replaceState(history.state,'',p+'?view=季')}>换档</button>
@@ -302,5 +304,27 @@ it("空闲预热：记着的是一条记录就热这一项的列表，不热详�
   expect(await 热()).toEqual(["/customers", "/pool?tab=project"]);
   await 栏(page, "公海").hover();
   await expect.poll(热).toContain("/customers/b?project=pb");
+  await page.context().close();
+}, 30_000);
+
+it("项目里的沟通搜索词（T-0903 第二轮）：点左栏切走再回来还在；别的项目、别的账号是空的；存储里没有原词，刷新后没了", async () => {
+  const page = await 开("/customers");
+  const 搜 = page.getByLabel("搜沟通", { exact: true });
+  const 存着 = () => page.evaluate(() => decodeURIComponent(JSON.stringify(Object.entries(sessionStorage))));
+  await 正文点(page, "开a");
+  await 搜.fill("编造搜索词");
+  await 点(page, "公海");
+  await 正文点(page, "开b");
+  expect(await 搜.inputValue()).toBe("");
+  await 点(page, "客户");
+  expect(await 搜.inputValue()).toBe("编造搜索词");
+  expect(await 存着()).not.toContain("编造搜索词");
+  await page.evaluate(() => (window as unknown as { __换人: (id: string) => void }).__换人("乙"));
+  await expect.poll(() => 搜.inputValue()).toBe("");
+  await page.evaluate(() => (window as unknown as { __换人: (id: string) => void }).__换人("甲"));
+  await expect.poll(() => 搜.inputValue()).toBe("编造搜索词");
+  await page.reload();
+  await 挂(page);
+  expect(await 搜.inputValue()).toBe("");
   await page.context().close();
 }, 30_000);

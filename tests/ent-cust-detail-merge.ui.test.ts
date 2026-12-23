@@ -69,10 +69,10 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
+    import {设列表主人} from '@/lib/list-return';import {清会话偏好} from '@/lib/local-pref';import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
     // 合并客户第一批（11-25）：合并口 由客户页画好递进来，这里放个探针，把 RecordView 经 merge-bridge 递来的请求写出来
     function 合并探针(){const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid='merge-probe'>{JSON.stringify({...请求,次:undefined})}<button type='button' onClick={收}>收</button></div>:null}
-    const root=createRoot(document.getElementById('root'));
+    const root=createRoot(document.getElementById('root'));window.__离开=()=>flushSync(()=>root.render(null));window.__换人=设列表主人;window.__清=清会话偏好;
     // T-0838：一键建培育两个动作（布局里那层 Provider）
     const 一键={能建:async()=>window.__能一键,建:async()=>({ok:false,error:'桩'})};
     const 人=(id,name,isPrimary)=>({id,name,position:'采购',phone:'1381200000'+id.slice(1),email:null,wechat:null,isPrimary,remark:null,updatedAt:'2026-01-01T00:00:00.000Z'});
@@ -2093,7 +2093,7 @@ it("[T-0838] 手机宽：「⋯」和旁边的收起箭头点击区都到 44，�
   } finally { await page.close(); }
 });
 
-it("离开再回来（T-0903）：沟通搜索词、「这位客户全部」、沟通类型、其余联系人展开都还在；新点进来的回默认；别的项目各记各的", async () => {
+it("离开再回来（T-0903）：「这位客户全部」、沟通类型、其余联系人展开刷新后都还在，沟通搜索词刷新就没了；新点进来的回默认；别的项目各记各的", async () => {
   const { page, errors } = await 开(1366, { 八人: true });
   const 回来 = async (o: 参 = { 八人: true }) => { await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle }); await 画(page, o); };
   try {
@@ -2101,7 +2101,7 @@ it("离开再回来（T-0903）：沟通搜索词、「这位客户全部」、�
     await 搜.fill("项目一");
     await 其余.click();
     await 回来();
-    expect(await 搜.inputValue()).toBe("项目一");
+    expect(await 搜.inputValue()).toBe("");
     expect(await 其余.getAttribute("aria-expanded")).toBe("true");
     await 卡.getByRole("button", { name: "这位客户全部" }).click();
     await 类型.click();
@@ -2116,3 +2116,31 @@ it("离开再回来（T-0903）：沟通搜索词、「这位客户全部」、�
   expect(await 新.page.locator(".rec-contact-rest-btn").getAttribute("aria-expanded")).toBe("false");
   await 新.page.close();
 });
+
+it("沟通搜索词只在页面内存（T-0903 第二轮）：切走回来还在；换项目、换账号是空的；清会话偏好后没了；sessionStorage 里没有原词", async () => {
+  const { page, errors } = await 开(1366);
+  type 窗 = { __离开: () => void; __换人: (id: string) => void; __清: () => void };
+  const 搜 = page.locator(".rec-zone .proj-search input");
+  const 切走 = () => page.evaluate(() => (window as unknown as 窗).__离开());
+  const 换人 = (id: string) => page.evaluate((id) => (window as unknown as 窗).__换人(id), id);
+  const 存着 = () => page.evaluate(() => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]));
+  try {
+    // 刷新进来的算「回来」，后面切走再画就会还原（真外壳点左栏那条路在 nav-memory.ui.test.ts）
+    await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await 换人("甲"); await 画(page, {});
+    await 搜.fill("编造搜索词");
+    expect(await 存着()).not.toContain("编造搜索词");
+    await 切走(); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("编造搜索词");
+    await 画(page, { 选: "p2" });
+    expect(await 搜.inputValue()).toBe("");
+    await 切走(); await 换人("乙"); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("");
+    await 切走(); await 换人("甲"); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("编造搜索词");
+    await 切走(); await page.evaluate(() => (window as unknown as 窗).__清()); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("");
+    expect(await 存着()).not.toContain("编造搜索词");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
