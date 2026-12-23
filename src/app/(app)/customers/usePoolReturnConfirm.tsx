@@ -74,7 +74,7 @@ export function usePoolReturnConfirm() {
     }
     if (!企业版 && !选项.length) return { 原因: null };
     const 额 = 企业版 ? await 额度后果条(条数) : [];
-    const 判 = 企业版 && ids.length ? await 退回判断框(ids) : { 后果: [] };
+    const 判: Awaited<ReturnType<typeof 退回判断框>> = 企业版 && ids.length ? await 退回判断框(ids) : { 后果: [] };
     let 选: string | null = null;
     const 成了 = await 问后果({
       // 标题写「动作 + 那条东西」，不写问号（后果框的口径）
