@@ -1,0 +1,50 @@
+/**
+ * 转让写库前，在写的那笔事务里再核一遍（T-0902 返修）：能不能转、归谁都是在事务外读的，读完到写之间客户可能刚被退回公海、刚被上级转给别人，
+ * 或者负责人本人刚发起了申请移交。照旧读的写下去两边都说成功、各成一半：客户在公海（或已归别人）却还挂着一笔待确认的移交，谁也领不走。
+ * 对不上的整批不做，抛 整批超上限 让事务回滚，调用方用 整批或不做 接住回那句话。退回公海那一侧同样的复核在 pool-recheck.ts
+ */
+import type { Prisma } from "@/generated/prisma";
+import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 整批或不做, 整批超上限 } from "@/lib/project/db";
+import { 查完再写 } from "@/lib/check-then-write";
+import { 交接中的客户 } from "./handover-db";
+import { 等确认的申请移交, type 等确认的申请 } from "./handover-void";
+
+export const 刚进公海没转话 = "有客户刚被放进公海了，这一批都没转，请刷新后重来";
+export const 刚换人没转话 = "有客户刚被别人转走了，这一批都没转，请刷新后重来";
+export const 刚发起移交没转话 = "有客户刚发起了移交（等接手人确认），这一批都没转，请刷新后重来";
+
+/** 挂待确认的移交之前：们 = 判权限之前读到的（各归谁）。有进了公海的、换了负责人的、不在了的，整批不挂。只多一句查询 */
+async function 挂移交前复核(tx: Prisma.TransactionClient, 们: readonly { id: string; salesOwnerId: string }[]): Promise<void> {
+  if (!们.length) return;
+  const 现 = new Map((await 看全部(() => 分段查(们.map((c) => c.id), (段) => tx.customer.findMany({ where: { id: { in: 段 } }, select: { id: true, salesOwnerId: true, pool: { select: { customerId: true } } } })))).map((c) => [c.id, c]));
+  if (们.some((c) => 现.get(c.id)?.pool)) throw new 整批超上限(刚进公海没转话);
+  if (们.some((c) => 现.get(c.id)?.salesOwnerId !== c.salesOwnerId)) throw new 整批超上限(刚换人没转话);
+}
+
+export type 挂上的 = { id: string; from: string; customerIds: string[] };
+
+/** 按原负责人一人一行记待确认的移交；已经在另一笔交接里的跳过（已在 = 几位）。复核、查、写在同一笔事务里 */
+export function 挂移交(发起人: string, 候选: readonly { id: string; salesOwnerId: string }[], to: string, reason: string | null): Promise<{ ok: true; 值: { 发起: 挂上的[]; 已在: number } } | { ok: false; 超: string }> {
+  return 整批或不做(() => 看全部(() => 查完再写(async (tx) => {
+    await 挂移交前复核(tx, 候选);
+    const 已在 = await 交接中的客户(候选.map((c) => c.id), tx);
+    const 按人 = new Map<string, string[]>();
+    for (const c of 候选) if (!已在.has(c.id)) 按人.set(c.salesOwnerId, [...(按人.get(c.salesOwnerId) ?? []), c.id]);
+    const 发起: 挂上的[] = [];
+    for (const [from, customerIds] of 按人) {
+      const h = await tx.entHandover.create({
+        data: { kind: "转让", fromUserId: from, toUserId: to, byUserId: 发起人, customerIds: JSON.stringify(customerIds), counts: JSON.stringify({ 客户: customerIds.length }), reason },
+      });
+      发起.push({ id: h.id, from, customerIds });
+    }
+    return { 发起, 已在: 已在.size };
+  })));
+}
+
+/** 直接换负责人之前：事务外查过之后又冒出来的申请移交（已知 = 查到过的，转成后由 作废申请移交 收掉），整批不转；不然客户归了新负责人、那笔移交还挂着 */
+export async function 直转前复核移交(tx: Prisma.TransactionClient, ids: readonly string[], 已知: readonly 等确认的申请[]): Promise<void> {
+  const 知 = new Set(已知.map((r) => r.id));
+  if ((await 等确认的申请移交(ids, tx)).行.some((r) => !知.has(r.id))) throw new 整批超上限(刚发起移交没转话);
+}

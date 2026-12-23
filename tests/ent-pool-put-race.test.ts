@@ -7,17 +7,30 @@
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({
+const mocks = await vi.hoisted(async () => ({
+  /** 两个人的请求真并发时各认各的（全局那个 user 会互相盖） */
+  谁在点: new (await import("node:async_hooks")).AsyncLocalStorage<{ id: string; name: string; role: string }>(),
+  /** 判完权限（查验证中那道）插进来的那一下、进「查完再写」事务之前插进来的那一下（各只跑一次） */
+  判完: null as null | (() => Promise<void>),
+  写前: null as null | (() => Promise<void>),
   /** 事务外读完、进事务之前插进来的那一下（只跑一次） */
   中间: null as null | (() => Promise<void>),
   user: { id: "", name: "老板", email: "boss@local", role: "ADMIN", title: "", avatar: null as string | null },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
-vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+vi.mock("@/lib/auth", () => ({ requireUser: async () => ({ ...mocks.user, ...mocks.谁在点.getStore() }) }));
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/contract-owner", async (原) => {
   const 真 = await 原<typeof import("@/lib/contract-owner")>();
   return { ...真, 钉住老签约: async () => { await 真.钉住老签约(); const 插 = mocks.中间; mocks.中间 = null; if (插) await 插(); } };
+});
+vi.mock("@/lib/project/lead-verify-guard", async (原) => {
+  const 真 = await 原<typeof import("@/lib/project/lead-verify-guard")>();
+  return { ...真, 客户有验证中线索: async (...a: Parameters<typeof 真.客户有验证中线索>) => { const r = await 真.客户有验证中线索(...a); const 插 = mocks.判完; mocks.判完 = null; if (插) await 插(); return r; } };
+});
+vi.mock("@/lib/check-then-write", async (原) => {
+  const 真 = await 原<typeof import("@/lib/check-then-write")>();
+  return { ...真, 查完再写: async (...a: Parameters<typeof 真.查完再写>) => { const 插 = mocks.写前; mocks.写前 = null; if (插) await 插(); return 真.查完再写(...a); } };
 });
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
@@ -39,7 +52,7 @@ import { 补内贸线 } from "./helpers/seed-line";
 import { saveBusiness, getBusiness } from "@/lib/business";
 
 type 人 = { id: string; name: string; role: string };
-let 总管: 人, 上级: 人, 乙: 人, 丙: 人;
+let 总管: 人, 上级: 人, 乙: 人, 丙: 人, 丁: 人;
 
 async function 造人(email: string, name: string, role: string, bizRole: string, managerId?: string): Promise<人> {
   const u = await raw.user.create({ data: { email, name, title: "", role, password: "x" } });
@@ -56,7 +69,7 @@ const 原因 = async () => (await 退回原因选项())[0];
 const 开 = async (v = true) => { await setSetting(规则.退回前判断.key, v); invalidateSettingsCache(); };
 
 beforeEach(async () => {
-  mocks.中间 = null;
+  mocks.中间 = mocks.判完 = mocks.写前 = null;
   await resetDb();
   invalidateSettingsCache();
   忘掉企业版范围();
@@ -65,6 +78,7 @@ beforeEach(async () => {
   上级 = await 造人("mgr@x", "上级某", "MANAGER", "sales_mgr");
   乙 = await 造人("yi@x", "销售乙", "SALES", "sales", 上级.id);
   丙 = await 造人("bing@x", "销售丙", "SALES", "sales", 上级.id);
+  丁 = await 造人("ding@x", "销售丁", "SALES", "sales", 上级.id);
   await raw.user.create({ data: { email: "no-owner@placeholder.local", name: "无负责人", role: "SALES", password: "x", active: false } });
   当(总管);
   await saveBusiness({ ...(await getBusiness()), projectMode: true });
@@ -147,7 +161,7 @@ describe("人工退回途中变了", () => {
     const c = await 客户(乙.id, "同时退");
     await 项目(乙.id, c, "线索");
     mocks.中间 = async () => { expect(await 退(上级, [c])).toMatchObject({ ok: true, updated: 1 }); };
-    expect(await 退(乙, [c])).toMatchObject({ ok: false, error: expect.stringContaining("公海") });
+    expect(await 退(乙, [c])).toEqual({ ok: false, error: `这位${(await getBusiness()).customer}刚被放回公海了，请刷新后再看` });
     expect(await 态(c)).toMatchObject({ 池: true, 项: [{ 池: true }] });
     expect(await raw.customerOwnerLog.count({ where: { customerId: c, kind: "pool-release" } })).toBe(1);
     expect((await raw.customer.findUniqueOrThrow({ where: { id: c } })).poolReturns).toBe(1);
@@ -191,7 +205,77 @@ describe("人工退回途中变了", () => {
   });
 });
 
+describe("负责人本人申请移交途中变了：整批不挂", () => {
+  beforeEach(async () => { await 补内贸线(); 忘掉企业版范围(); });
+  const 各自 = <T,>(u: 人, fn: () => Promise<T>): Promise<T> => mocks.谁在点.run(u, () => 以谁的身份(u.id, fn));
+  const 移交 = (c: string[]) => 各自(乙, () => assignSalesOwner(c, 丁.id));
+  const 直转 = (c: string) => 各自(上级, () => assignSalesOwner([c], 丙.id, null, undefined, { 说明: "测试原因" }));
+  const 挂着 = async (c: string) => (await raw.entHandover.findMany({ where: { status: "待确认" } })).filter((h) => h.customerIds.includes(c)).length;
+  const 备 = async (名: string) => { const c = await 客户(乙.id, 名); await 项目(乙.id, c, "线索"); return c; };
+
+  it("途中被退回公海：拒、请刷新，不留待确认的移交；一批里别的也不挂", async () => {
+    const c = await 备("途中退"), 别的 = await 备("同批的");
+    const 因 = await 原因();
+    mocks.写前 = async () => { expect(await 各自(上级, () => 放进公海([c], 因))).toMatchObject({ ok: true, updated: 1 }); };
+    expect(await 移交([c, 别的])).toMatchObject({ ok: false, error: expect.stringMatching(/公海.*请刷新/) });
+    expect(await raw.entHandover.count()).toBe(0);
+    expect(await 态(c)).toMatchObject({ 池: true, 项: [{ 池: true }] });
+    expect(await raw.auditLog.count({ where: { action: "assign" } })).toBe(0);
+  });
+
+  for (const 时 of ["写前", "判完"] as const) it(`途中被上级转给第三人（${时}）：拒、请刷新，不给已换人的客户挂旧移交`, async () => {
+    const c = await 备("途中转");
+    mocks[时] = async () => { expect(await 直转(c)).toMatchObject({ ok: true, updated: 1 }); };
+    expect(await 移交([c])).toMatchObject({ ok: false, error: 时 === "写前" ? expect.stringMatching(/转走.*请刷新/) : expect.any(String) });
+    expect(await raw.entHandover.count()).toBe(0);
+    expect(await 态(c)).toEqual(归丙没动());
+  });
+
+  it("一批混着自己的和下属的（整批走申请）：下属那位判完权限后被转走，也不算到新负责人头上", async () => {
+    const 主管的 = await 客户(上级.id, "主管自己的"), c = await 备("下属的");
+    mocks.判完 = 转给丙(c);
+    expect(await 各自(上级, () => assignSalesOwner([主管的, c], 丁.id))).toMatchObject({ ok: false, error: expect.stringContaining("请刷新") });
+    expect(await raw.entHandover.count()).toBe(0);
+  });
+
+  it("反过来：上级直接转的途中本人刚发起移交，直接转整批拒，移交照旧等确认", async () => {
+    const c = await 备("先挂上");
+    mocks.中间 = async () => { expect(await 移交([c])).toMatchObject({ ok: true, 交接中: 1 }); };
+    expect(await 直转(c)).toMatchObject({ ok: false, error: expect.stringMatching(/移交.*请刷新/) });
+    expect((await 态(c)).主).toBe(乙.id);
+    expect(await 挂着(c)).toBe(1);
+  });
+
+  it("真并发：移交和退回同时到，只成一边", async () => {
+    const 因 = await 原因();
+    for (let i = 0; i < 8; i++) {
+      const c = await 备(`并发退${i}`);
+      await Promise.allSettled([移交([c]), 各自(i % 2 ? 乙 : 上级, () => 放进公海([c], 因))]);
+      const 池 = (await 态(c)).池;
+      expect([池, await 挂着(c)], `第 ${i} 次`).toEqual(池 ? [true, 0] : [false, 1]);
+    }
+  });
+
+  it("真并发：移交和上级直接转同时到，只成一边", async () => {
+    for (let i = 0; i < 8; i++) {
+      const c = await 备(`并发转${i}`);
+      await Promise.allSettled([移交([c]), 直转(c)]);
+      const 主 = (await 态(c)).主;
+      expect([主, await 挂着(c)], `第 ${i} 次`).toEqual(主 === 丙.id ? [丙.id, 0] : [乙.id, 1]);
+    }
+  });
+
+  it("没人插进来：照旧挂上一笔；本人挂着时上级直接转，照旧成并作废那笔", async () => {
+    const c = await 备("正常移交");
+    expect(await 移交([c])).toMatchObject({ ok: true, 交接中: 1, 申请移交: true });
+    expect(await 挂着(c)).toBe(1);
+    expect(await 直转(c)).toMatchObject({ ok: true, updated: 1 });
+    expect(await 挂着(c)).toBe(0);
+  });
+});
+
 describe("批准后放回途中变了", () => {
+  const 没放成 = async () => { await 等通知推完(); return raw.entNotice.findFirstOrThrow({ where: { title: { contains: "没有放成" } } }); };
   const 挂 = async (c: string) => {
     await setSetting(每日上限设置键, 1);
     invalidateSettingsCache();
@@ -207,6 +291,25 @@ describe("批准后放回途中变了", () => {
     expect(await 以(上级, () => 批准放回([id]))).toMatchObject({ ok: true, 批了: 0, 没成: [{ id, 原因: 客户不在名下说明 }] });
     expect(await 态(c)).toEqual(归丙没动());
     expect(await raw.entReleaseCap.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "已作废", note: 客户不在名下说明 });
+    const 通知 = await 没放成();
+    expect(通知.userId).toBe(乙.id);
+    expect(通知.body).not.toContain("你名下");
+    expect(通知.body).not.toContain("他名下");
+  });
+  it("上级代下属退回挂的审批没放成：不对上级说「线索仍在你名下」", async () => {
+    const c = await 客户(乙.id, "代退审批");
+    await 项目(乙.id, c, "线索");
+    await setSetting(每日上限设置键, 1);
+    invalidateSettingsCache();
+    await 退(上级, [await 客户(上级.id, "垫额度")]);
+    expect(await 退(上级, [c])).toMatchObject({ ok: true, 待审批: 1 });
+    const { id } = await raw.entReleaseCap.findFirstOrThrow({ where: { targetId: c, status: "待审批" } });
+    mocks.中间 = async () => { await 项目(丙.id, c, "同事的"); };
+    expect(await 以(总管, () => 批准放回([id]))).toMatchObject({ ok: true, 批了: 0 });
+    const 通知 = await 没放成();
+    expect(通知.userId).toBe(上级.id);
+    expect(通知.body).toContain("同事在推");
+    expect(通知.body).not.toContain("你名下");
   });
   it("同事新建了线索：不放，申请作废写原因", async () => {
     const c = await 客户(乙.id, "审批客户");
@@ -216,6 +319,7 @@ describe("批准后放回途中变了", () => {
     expect(await 以(上级, () => 批准放回([id]))).toMatchObject({ ok: true, 批了: 0 });
     expect(await 态(c)).toMatchObject({ 池: false, 主: 乙.id, 项: [{ 池: false }, { 池: false }] });
     expect(await raw.entReleaseCap.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "已作废", note: expect.stringContaining("同事在推") });
+    expect((await 没放成()).body).toContain("线索仍在你名下");
   });
 });
 
@@ -240,6 +344,17 @@ describe("自动进公海途中变了：跳过这位", () => {
     mocks.中间 = async () => { await 项目(丙.id, d, "同事的"); };
     expect(await 恢复后停用负责人去向(d, 总管.id)).toMatchObject({ 进了公海: false, 没进原因: [expect.stringContaining("同事在推")] });
     expect((await 态(d)).池).toBe(false);
+  });
+
+  it("恢复后停用负责人去向：早就在验证的写「有线索在验证中」，途中才进验证的写「刚」", async () => {
+    await raw.user.update({ where: { id: 乙.id }, data: { active: false } });
+    const c = await 客户(乙.id, "早在验证"), d = await 客户(乙.id, "刚进验证");
+    const p = await 项目(乙.id, c, "线索"), q = await 项目(乙.id, d, "线索");
+    await raw.entLeadVerify.create({ data: { projectId: p, pending: "市场复核" } });
+    expect(await 恢复后停用负责人去向(c, 总管.id)).toEqual({ 原: 乙.id, 进了公海: false, 没进原因: ["有线索在验证中"] });
+    mocks.中间 = async () => { await raw.entLeadVerify.create({ data: { projectId: q, pending: "市场复核" } }); };
+    expect(await 恢复后停用负责人去向(d, 总管.id)).toEqual({ 原: 乙.id, 进了公海: false, 没进原因: ["名下刚有线索进入验证"] });
+    expect((await 态(c)).池 || (await 态(d)).池).toBe(false);
   });
 
   it("三态夜扫自动进公海：收之前刚转走的跳过，别的照收，不留半截", async () => {

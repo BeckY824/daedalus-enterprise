@@ -173,3 +173,24 @@ it("T-0853 不用问（开关关着 / 名下没线索）：框里没有线索判
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("T-0902 退了一部分、有几位没放：390 宽提示条折行，原因看得全", async () => {
+  const { page, errors } = await 开(列表包, 1280, "tr.ant-table-row");
+  try {
+    const 条 = page.locator(".undo-bar");
+    await page.evaluate((r) => Reflect.set(window, "__放回", r), { ok: true, updated: 1, unchanged: 0, 没权限: 0, 放了: ["c1"], 刚变了: 1, 有订单: 1, 订单项目: "超长订单项目名".repeat(6) });
+    await 勾n(page, 3);
+    await 批量钮(page, /退回公海/).click();
+    await 框(page).getByRole("radio", { name: "联系不上" }).click();
+    await 框(page).getByRole("button", { name: /^退回公海$/ }).click();
+    await expect.poll(() => 条.innerText()).toContain("1 位刚换了负责人或刚有变动，没放（刷新后再看）");
+    await page.setViewportSize({ width: 390, height: 844 });
+    const 量 = await 条.evaluate((el) => {
+      const 字 = el.querySelector(".undo-t")!, r = el.getBoundingClientRect();
+      return { 看得全: 字.scrollWidth <= 字.clientWidth + 1 && 字.scrollHeight <= 字.clientHeight + 1, 在屏里: r.left >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight };
+    });
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}/T-0902-390.png` });
+    expect(量).toEqual({ 看得全: true, 在屏里: true });
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});

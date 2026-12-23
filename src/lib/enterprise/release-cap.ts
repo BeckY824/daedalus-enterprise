@@ -22,6 +22,7 @@ import { 权限组织 } from "./org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
 
 /** 每人每日放回上限：0 = 不限（E-984 取代 E-612 的 20 条；放回不再挂审批，仍照常记 EntReleaseCap 台账供查「谁哪天退回几条」，E-990）。改成正数 = 恢复限额 */
@@ -196,6 +197,26 @@ export async function 通知申请人结果(
     link: null,
     key: `release-cap-done:${首行id}`,
   });
+}
+
+/**
+ * 批准了但没放成，告诉申请人（一条申请一条）。发之前重读负责人：还是申请人才写「线索仍在你名下」——
+ * 途中转走的、上级代下属退回的都不写；「不在他名下」是对批准人说的，对申请人换个说法（T-0902）
+ */
+export async function 通知没放成(批人: string, 行们: readonly { id: string; userId: string; kind: string; targetId: string; 原因: string }[]): Promise<void> {
+  const 号 = (kind: string) => 行们.filter((r) => r.kind === kind).map((r) => r.targetId);
+  const 主 = await 看全部(async () => new Map<string, string>([
+    ...(await 分段查(号("customer"), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { is: null } }, select: { id: true, salesOwnerId: true } }))).map((c) => [`customer:${c.id}`, c.salesOwnerId] as const),
+    ...(await 分段查(号("project"), (段) => prisma.project.findMany({ where: { id: { in: 段 }, ...项目不在公海 }, select: { id: true, ownerId: true } }))).map((p) => [`project:${p.id}`, p.ownerId] as const),
+  ]));
+  for (const r of 行们) {
+    const 原因 = r.原因 === 客户不在名下说明 ? "这位客户已经换了负责人或已在公海，没有放回" : r.原因;
+    await notify([r.userId], {
+      kind: "放回审批", title: "你的一条放回公海没有放成",
+      body: `${批人} 批准了，但没能放回：${原因}。${主.get(`${r.kind}:${r.targetId}`) === r.userId ? "线索仍在你名下。" : ""}`,
+      link: null, key: `release-cap-done:${r.id}`,
+    });
+  }
 }
 
 /** 系统管理员放回公海不受限但留痕（E-615）：每次放回写一条操作日志（谁、哪天、几条，批量一条带条数和 ids），日志里动作叫「管理员放回公海」 */
