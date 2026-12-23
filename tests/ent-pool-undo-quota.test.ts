@@ -17,8 +17,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { businessDayjs } from "@/lib/business-clock";
-import { 能力表 } from "@/lib/capability-data";
-import { 能力键前缀 } from "@/lib/capability-store";
+import { 写能力开关, 清能力缓存 } from "@/lib/capability-store";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 不设配额key, 本月已分, 月份 } from "@/lib/enterprise/lead-assign";
@@ -62,7 +61,7 @@ const 分项目 = async (p: string, 给 = 甲) => {
   return () => 以(总管, () => 撤销公海项目("分配", [p], 给.id, r.整包));
 };
 const 在公海 = async (c: string) => !!(await raw.customerPool.findUnique({ where: { customerId: c } }));
-const 设限额 = async (开: boolean) => { await setSetting(能力键前缀 + 能力表.每人限额, 开); invalidateSettingsCache(); };
+const 设限额 = async (开: boolean) => { await 写能力开关("lead-quota", 开); invalidateSettingsCache(); };
 
 beforeEach(async () => {
   await resetDb();
@@ -80,7 +79,7 @@ beforeEach(async () => {
   await 设限额(true);
   忘掉企业版范围();
 });
-afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); 清能力缓存(); invalidateSettingsCache(); });
 
 describe("撤销公海分配退回本月已分（T-0875）", () => {
   it("客户行：撤销退一个；再分给同一人照常计", async () => {

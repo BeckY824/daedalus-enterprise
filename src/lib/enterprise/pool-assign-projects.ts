@@ -92,8 +92,9 @@ export async function 在事务里分公海项目们(
         }
       }
       // 恢复也是分配（E-666 七）：恢复过的客户整包出公海，计接手人本月已分、满额不分（和整包指定分配同一把尺）；要在动手和客户公海那一行删掉之前判，记在这个项目上
+      const 时刻 = new Date();
       if (出整包 && (await 恢复过要计数(tx, p.customerId))) {
-        const 满 = await 记恢复分配(tx, { 给, 操作人, 原: (await 历史负责人(tx, id)) ?? (p.ownerId || null), projectId: id, way, 查额: 上下文.查额 ?? false });
+        const 满 = await 记恢复分配(tx, { 给, 操作人, 原: (await 历史负责人(tx, id)) ?? (p.ownerId || null), projectId: id, way, 查额: 上下文.查额 ?? false, 时刻 });
         if (满) return 满;
       }
       await tx.project.update({ where: { id }, data: { ...换负责人(给), pooledAt: null, nextStepAt: null, nextStepText: null } });
@@ -108,7 +109,7 @@ export async function 在事务里分公海项目们(
       const 几条 = await 换负责人待办(tx, p, 原, 给, 项目带);
       // 留痕原因以「从线索公海分配」开头（超时未跟进自动转算分给他；客户跟着市场转的那行是 market-assign，不能靠它认）
       await 记转让(tx, p, 操作人, 原, 给, "pool-claim", 接上待办痕(线索公海分配痕, 待办痕(项目带, 几条)));
-      if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign");
+      if (出整包) 包 = await 客户整包出公海(tx, p.customerId, 给, 操作人, 带, "pool-assign", 时刻);
       if (出整包) await 写项目公海捞取(tx, [id], 操作人, "分配", { [id]: p.assignMode ?? null }); // 1215A-07c：被点的这个项目（原来也在公海）也记公海捞取
       else await 单项目客户跟着领(tx, p.customerId, 给, 操作人, 这带);
       // 推节点 false：公海分配不推进线索验证（审核 11-18；这条路的撤销也不带 带过来）
