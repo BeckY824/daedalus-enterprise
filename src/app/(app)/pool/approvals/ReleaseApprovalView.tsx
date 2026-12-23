@@ -3,7 +3,8 @@
 import { useState, type ReactNode } from "react";
 import { WhyOff } from "@/components/SchemeC";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Empty, Input, Modal, Space, Table } from "antd";
+import { Alert, Button, Card, Input, Modal, Space, Table } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -76,7 +77,7 @@ export default function ReleaseApprovalView({ 行们, 上限, 记录 = null, 划
       <Alert type="info" showIcon message={上限 > 0 ? `同事单日退回公海超过 ${上限} 条，超出的要你审批后才进公海；批准前线索仍在他名下。批准后按他的名义放进公海，驳回则线索留在他名下。` : "退回公海不限条数；这里只留下限额时期挂起的旧申请，批准后按申请人的名义放进公海，驳回则线索留在他名下。"} />
       {话 && <Alert type={话.型} showIcon closable onClose={() => set话(null)} message={话.字} />}
       <Card size="small" className="wmod">
-        {行们.length === 0 ? <Empty description="没有等你审批的退回" /> : (
+        {行们.length === 0 ? <EmptyBlock title="没有等你审批的退回" /> : (
           <>
             <Space className="ls-release-ops">
               <WhyOff why={!选.length && 没勾话}><Button type="primary" disabled={!选.length || 忙} onClick={() => void 批(选)}>批准选中（{选.length}）</Button></WhyOff>

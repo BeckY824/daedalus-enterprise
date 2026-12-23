@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Checkbox, Empty, Input, Modal, Table, Tag } from "antd";
+import { Alert, Button, Card, Checkbox, Input, Modal, Table, Tag } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -251,7 +252,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
                 <ul className="mrq-list mrq-narrow" data-testid="merge-req-wait-list">{等我行.map(等我卡)}</ul>
               </>
             )
-            : <Empty description="没有等你同意的合并申请" />}
+            : <EmptyBlock title="没有等你同意的合并申请" hint="同事申请合并、要你同意的会列在这里" />}
         </Card>
         <Card title="我发起的" size="small" className="wmod">
           {我发起.length
@@ -261,7 +262,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
                 <ul className="mrq-list mrq-narrow" data-testid="merge-req-mine-list">{我发起.map(我发起卡)}</ul>
               </>
             )
-            : <Empty description="还没发过合并申请" />}
+            : <EmptyBlock title="还没发过合并申请" hint="你发起的合并申请和进度会列在这里" />}
         </Card>
       </div>
 

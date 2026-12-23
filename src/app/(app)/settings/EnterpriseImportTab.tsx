@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { App, Alert, Button, Card, Empty, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
 import { fmtDate, smartTime } from "@/lib/utils";
 import { 来源名, 字段中文 } from "@/lib/enterprise-import/types";
@@ -14,8 +15,7 @@ import {
   正式导入一段,
   撤回一段,
   恢复一段,
-  冲突列表,
-  定这些冲突,
+  冲突列表, 定这些冲突,
   改同步,
   立即同步,
   从接口拉全量,
@@ -472,7 +472,7 @@ function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: (
         size="middle"
         loading={载}
         dataSource={数据.条目}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有待定的冲突" /> }}
+        locale={{ emptyText: <EmptyBlock title="没有待定的冲突" /> }}
         rowSelection={{
           selectedRowKeys: 选,
           onChange: (k) => set选((k as string[]).slice(0, 200)),

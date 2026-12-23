@@ -230,8 +230,6 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .inv-range .ant-picker input::placeholder { color: var(--text-muted); }
 .inv-mark.ant-btn { border-radius: 999px; border-color: transparent; background: var(--brand-bg); color: var(--brand); }
 .inv-edit.ant-btn { color: var(--text-muted); }
-.inv-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; }
-.inv-none-hint { color: var(--text-muted); font-size: var(--fs-note); }
 .inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-card); margin-bottom: 8px; }
 .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); }
 .inv-adjust-ta.ant-input { border-radius: var(--r-card); }

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { App, Button, Empty, Input, Modal, Select, Tooltip } from "antd";
+import { App, Button, Input, Modal, Select, Tooltip } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import type { 场景行 } from "@/lib/enterprise/script-lib";
 import type { 待确认行 } from "@/lib/enterprise/recording-star";
 import { 读待确认录音, 撤销录音提名, 驳回录音提名, 确认录音提名 } from "./star-actions";
@@ -46,7 +47,7 @@ export default function StarPending({ 场景们, 视图中 }: { 场景们: 场�
   if (!行们) return <div data-testid="star-pending" className="wmod wmod-pad muted">加载中…</div>;
   return (
     <div data-testid="star-pending" className="slib-block wmod">
-      {行们.length === 0 ? <Empty description="没有待确认的录音" /> : 行们.map((r) => (
+      {行们.length === 0 ? <EmptyBlock title="没有待确认的录音" hint="被提名、还没确认的录音会列在这里" /> : 行们.map((r) => (
         <div className="slib-star-card" key={r.id} data-testid="star-row">
           <Tooltip title={r.录音名}><div className="slib-star-title">{r.录音名}</div></Tooltip>
           <p className="muted">{r.客户} · 提名人 {r.提名人} · {时间文(r.提名于)}{r.理由 ? ` · ${r.理由}` : ""}</p>
