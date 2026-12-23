@@ -390,9 +390,9 @@ export default function FollowUpForm({
   const 这一次 = useRef(0);
 
   // AI 面板的状态在关闭/保存的事件处理里重置（见 resetAi），
-  // 不放进 effect——react-hooks/set-state-in-effect 禁止，且事件里重置语义更准
-  function resetAi() {
-    这一次.current++;
+  // 不放进 effect（react-hooks/set-state-in-effect 禁止）。存成 = 刚保存成功：选的录音已挂上那条沟通，不带到下一条；只是关框的不清，再开还选着
+  function resetAi(存成 = false) {
+    这一次.current++; if (存成) 录音.选(null);
     clearJob(任务键);
     setAiText("");
     setExtras(null);
@@ -694,7 +694,7 @@ export default function FollowUpForm({
       return { ok: false, error: res.error };
     }
 
-    resetAi();
+    resetAi(true);
     守.存好了();
     const 话们: { 话: string; 错?: boolean }[] = [];
     // 客户三态（C12）：新记的这条不算有效沟通，另给一句轻提示（照常保存，不拦）
@@ -766,7 +766,7 @@ export default function FollowUpForm({
       if (错.length) 话们.push({ 话: `售后回访已记下，${错.length} 个截图 / 录音没存上（${错[0]}），请到项目里补一下`, 错: true });
       if (错.length < 附件们.length) router.refresh();
     }
-    resetAi();
+    resetAi(true);
     守.存好了();
     const 短 = 短沟通话of(res);
     提醒未计入(res, undefined, v.content);
@@ -827,7 +827,7 @@ export default function FollowUpForm({
       if (要收口) await completePlan(要收口.id);
       if (要收口 || extras?.tasks.some((x) => x.checked)) void window.desktopReminders?.刷新();
     }
-    resetAi();
+    resetAi(true);
     守.存好了();
     // 顺带的几件就地说在框里（不弹顶部提示）；有没成的（错）框停下来，看完点「知道了」
     const 话们: { 话: string; 错?: boolean }[] = [];
@@ -971,7 +971,7 @@ export default function FollowUpForm({
       </Button>
     </div>
     {速记错 && <div role="alert" className="csq-err">{速记错}</div>}
-    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && <div style={{ display: type === "TASK" || type === "REMIND" ? "none" : "contents" }}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
+    {AI已用完 && <AiRemaining />}{要须知 && !record?.id && !停下看 && <div style={{ display: type === "TASK" || type === "REMIND" ? "none" : "contents" }}><FollowRecBox projectId={projectId ?? null} 项目名={projects?.find((x) => x.id === projectId)?.name ?? ""} 录音id={录音.id} 选录音={录音.选} 内容={内容} 不能录={售后模式 ? "售后回访要录音、贴纪要，请到项目里记" : null}
       填={(文, 原文) => { form.setFieldsValue({ content: 并内容(form.getFieldValue("content") ?? "", 文), ...(form.getFieldValue("下一步")?.trim() ? {} : { 下一步: 纪要下一步(文) }) }); set附件们((v) => 换原文附件(v, 原文)); 记改(); }} /></div>}</div>
   );
 

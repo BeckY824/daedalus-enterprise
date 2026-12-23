@@ -464,14 +464,14 @@ export async function 丢掉这段(me: 人, id: unknown, 令牌输入?: unknown)
   for (const 段 of new Set((await 已收片(dir)).map((x) => x.段))) if (段 > r.segCount) await 删段片(dir, 段);
   return { ok: true, 录音: await 给界面(me, (await 读录音(r.id))!, await 读项目(r.projectId)) };
 }
-/** 放弃 / 删掉（POST abandon）：只有录的人；文件当场删、行打记号。已经放弃的当成功 */
-export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
+/** 放弃 / 删掉（POST abandon）：只有录的人；文件当场删、行打记号。已经放弃的当成功。只删草稿 = 从没保存的草稿那里点的，已挂上沟通的拒 */
+export async function 放弃录音(me: 人, id: unknown, 只删草稿 = false): Promise<结果> {
   // 开关关着也能删自己的草稿（12-08 F-071：草稿条在开关关时只留「保存 / 删掉」）
   if ((await 录音点评状态()) === "无") return 不行(没开放话, 404);
   const r = await 读录音(id);
-  if (是已存沟通录音(r)) return 删已存录音(me, r); if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
+  if (是已存沟通录音(r) && !只删草稿) return 删已存录音(me, r); if (!r || r.authorId !== me.id) return 不行("找不到这条录音", 404);
   if (r.deletedAt || r.status === "已放弃") return { ok: true };
-  const 不能 = 不能放弃话(me, r);
+  const 不能 = 是已存沟通录音(r) ? "这条录音已经随沟通存好了，要删请到那条沟通上删" : 不能放弃话(me, r);
   if (不能) return 不行(不能, 409);
   const 改 = await 主题写(() => prisma.entCoachRecording.updateMany({
     where: { id: r.id, status: { in: [...草稿状态] }, deletedAt: null },
