@@ -243,3 +243,30 @@ it("面板自己出错：只收掉面板、说一声，页面照常，再打开�
     await 开录(page);
   } finally { await page.close(); }
 }, 60_000);
+
+it("停下时一片都没录到（麦克风没给数据）：说没录到、把空的这条收掉，录音钮马上能再点；不去保存、不锁死", async () => {
+  const page = await 开页();
+  try {
+    await 画(page, 甲);
+    await 开面板(page);
+    await page.evaluate(() => {
+      const M = window.MediaRecorder as unknown as { prototype: { start: () => void; stop: () => void } };
+      M.prototype.start = function (this: { state: string }) { this.state = "recording"; };
+      M.prototype.stop = function (this: { state: string; ondataavailable?: (e: { data: Blob }) => void; onstop?: () => void }) { this.state = "inactive"; this.ondataavailable?.({ data: new Blob([]) }); queueMicrotask(() => this.onstop?.()); };
+      const 原 = window.fetch;
+      window.fetch = (async (u: string, i?: RequestInit) => {
+        const 答 = (s: number, x: unknown) => new Response(JSON.stringify(x), { status: s, headers: { "content-type": "application/json" } });
+        if (u.endsWith("/drop") || u.endsWith("/finish")) (window as unknown as 窗).__请求.push(`POST ${u}`);
+        return u.endsWith("/drop") ? 答(200, { ok: true, 录音: null }) : u.endsWith("/finish") ? 答(409, { error: "还没传任何内容" }) : 原(u, i);
+      }) as typeof fetch;
+    });
+    await 开录(page);
+    await 牌(page, "ptt-btn").click();
+    await 牌(page, "ptt-tip").waitFor();
+    expect(await 牌(page, "ptt-tip").innerText()).toContain("没录到声音");
+    await expect.poll(() => 牌(page, "ptt-btn").isEnabled()).toBe(true);
+    const 们 = await 请求们(page);
+    expect(们.filter((x) => x.endsWith("/drop"))).toHaveLength(1);
+    expect(们.filter((x) => x.endsWith("/finish"))).toHaveLength(0);
+  } finally { await page.close(); }
+}, 60_000);
