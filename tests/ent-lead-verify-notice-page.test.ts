@@ -168,7 +168,7 @@ describe("必改 1：能自己拍板的人，正文按他页面上的按钮写",
     await 扫到("11:30");
     expect(await 对得上代判行(销管, id)).toContain("请你（直属上级）代判");
   });
-  it("打不开项目的代判人点旧通知（链项目页）：轮到他判、判完以后都去「待复核的线索」；没收过的人照旧 404", async () => {
+  it("打不开项目的代判人点旧通知（链项目页）：轮到他判时去「待复核的线索」；判完以后，原来转到客户页的照旧转过去、原来 404 的仍去「待复核的线索」；没收过的人照旧 404", async () => {
     const id = await 线索(市场);
     await prisma.user.update({ where: { id: 市场 }, data: { active: false } });
     invalidateSettingsCache(); 忘掉企业版范围();
@@ -177,8 +177,12 @@ describe("必改 1：能自己拍板的人，正文按他页面上的按钮写",
     expect(await 打开(市管, id)).toBe("REDIRECT:/projects#verify-inbox");
     expect(await 打开(别的销售, id)).toBe("NOT_FOUND");
     expect(await 当(市管, () => 创建人代判({ id: 市管, role: "SALES" }, id, "销售初判", { 有效: false, invalidReason: "联系方式无效" }))).toMatchObject({ ok: true });
-    expect(await 打开(市管, id)).toBe("REDIRECT:/projects#verify-inbox");
+    expect(await 打开(市管, id)).toMatch(/^REDIRECT:\/customers/);
     expect(await 打开(别的销售, id)).toBe("NOT_FOUND");
+    // 完全打不开的（线索转走后的建线索的销售）：没有别处可去，判完仍去列表那一块
+    const 转走 = await 线索(别的销售, { createdAt: new Date() });
+    await prisma.entNotice.create({ data: { userId: 别的销售, kind: 验证时限通知种类, title: "代判", body: "", link: "/projects", dedupeKey: `verify-timeout:${转走}:${new Date().toISOString()}:90` } });
+    expect(await 打开(别的销售, 转走)).toBe("REDIRECT:/projects#verify-inbox");
   });
   it("等负责人确认 90 分钟：建线索的是系统管理员 → 写「接受复核 / 提交异议」，不写代判", async () => {
     const id = await 线索(系统管, { demandStatus: null });

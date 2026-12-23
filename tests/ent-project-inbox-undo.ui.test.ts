@@ -36,6 +36,7 @@ beforeAll(async () => {
       ]}/>
       {window.__首页 && <VerifyInbox 们={[{projectId:'v3',项目:'待复核三',负责人:'丙',步:'市场复核',无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-1',name:长+'聊天截图.png'},{attachmentId:'att-2',name:'公告.pdf'}]}]}/>}
       {window.__首页 && <VerifyInbox 首页 们={[{projectId:'h1',项目:'首页待复核'+长,负责人:'甲',步:'市场复核',无效原因:'销售自述客户终止、无沟通佐证',初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),无效凭证:[{attachmentId:'att-h',name:'首页凭证.png'}]}]}/>}
+      {window.__空 && <VerifyInbox 们={[]} 还有={window.__空==='还有'}/>}
       {window.__代判 && <VerifyInbox 还有 首页={window.__代判==='首页'} 们={[
         {projectId:'d1',项目:'代判缺项'+长,负责人:'甲',步:'销售初判',打不开:true,无效原因:null,初判说明:null,复核说明:null,异议说明:null,更新于:new Date(1e12).toISOString(),
           代判:{步:'销售初判',称:'直属上级',选项:['有效','无效'],缺项:['需求状态'],原因选项:['联系方式无效','销售自述客户终止、无沟通佐证'],原因字数上限:null,能传凭证:false}},
@@ -199,6 +200,20 @@ it("待复核的线索摆着凭证：390 宽点得到、触屏够高、不撑宽
   } finally { await page.close(); }
 });
 
+for (const [摆, 锚, 话] of [["空", "#verify-inbox", "这条已经判过了，或已不归你判"], ["空", "", null], ["还有", "", "可能还有等你代判的线索没列出来"]] as const)
+  it(`一条待判的都没有（${摆}，${锚 || "不带锚"}）：${话 ?? "什么都不出"}（T-0899）`, async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 900 } }); page.setDefaultTimeout(5000);
+    try {
+      await page.addInitScript((v) => { (window as unknown as Record<string, unknown>).__空 = v; }, 摆);
+      await page.route("http://inbox.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+      await page.goto(`http://inbox.test/${锚}`); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+      await page.getByTestId("verify-row-v1").waitFor();
+      const 块 = page.getByTestId("verify-inbox-empty");
+      if (话) expect(await 块.textContent()).toContain(话);
+      else expect(await 块.count()).toBe(0);
+    } finally { await page.close(); }
+  });
+
 for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
   it(`等我代判的（T-0899，${宽}，${摆}）：缺项「代判有效」灰着、写差哪项；打不开的不给链接；传不了凭证写明原因；判完只收这一行`, async () => {
     const page = await browser.newPage({ viewport: { width: 宽, height: 900 } }); page.setDefaultTimeout(5000);
@@ -222,7 +237,8 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
       // 无效：不选原因点不了；要凭证又传不了的写明原因、没有上传钮；服务端没让过，原因写在框里、框不关
       await 行("d1").getByRole("button", { name: "代判无效" }).click();
       const 弹 = page.getByRole("dialog");
-      const 确定 = 弹.getByRole("button", { name: /^确\s?定$/ });
+      // 按位置找：交过一次后转圈图标退场那一会儿，按钮的可读名字里还带着 loading，按名字找会找不到
+      const 确定 = 弹.locator(".ant-modal-footer .ant-btn-dangerous");
       expect(await 确定.isDisabled()).toBe(true);
       await 弹.getByRole("combobox").click();
       await page.locator(".ant-select-item-option", { hasText: "销售自述客户终止" }).click();

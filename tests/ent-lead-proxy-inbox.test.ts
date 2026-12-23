@@ -24,7 +24,9 @@ import { 是工作日 } from "@/lib/enterprise/cn-workday";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 销售初判 } from "@/lib/project/lead-verify";
-import { 创建人代判 } from "@/lib/project/lead-verify-creator";
+import { 创建人代判, 通知键头 } from "@/lib/project/lead-verify-creator";
+import { 单已合并, 项目单 } from "@/lib/enterprise/merge-kinds";
+import { 需附件的无效原因, 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
 import { 我能代判的 } from "@/lib/project/lead-verify-proxy-list";
 import { 验证时限扫一遍, 验证时限通知种类, 验证时限生效key, 初判计时生效key, 九十拍生效key, 补发生效key } from "@/lib/project/lead-verify-timeout";
 
@@ -93,7 +95,7 @@ beforeEach(async () => {
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); invalidateSettingsCache(); 忘掉企业版范围(); });
 
 const 列 = (谁: string) => 当(谁, () => 我能代判的({ id: 谁, role: "SALES" }));
-const 判 = (谁: string, id: string, 步: "销售初判" | "销售终验", 选: Parameters<typeof 创建人代判>[3]) => 当(谁, () => 创建人代判({ id: 谁, role: "SALES" }, id, 步, 选));
+const 判 = (谁: string, id: string, 步: "销售初判" | "市场复核" | "销售终验", 选: Parameters<typeof 创建人代判>[3]) => 当(谁, () => 创建人代判({ id: 谁, role: "SALES" }, id, 步, 选));
 const 状态 = (id: string) => prisma.entLeadVerify.findUnique({ where: { projectId: id } });
 const 停用 = async (id: string) => { await prisma.user.update({ where: { id }, data: { active: false } }); invalidateSettingsCache(); 忘掉企业版范围(); };
 
@@ -156,5 +158,43 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect(后.ok).toBe(false);
     expect((await 状态(id))?.invalidReason).toBe("联系方式无效");
     expect((await 列(别的销售)).们).toEqual([]);
+  });
+  it("要凭证的无效原因：负责人最近一条沟通带了附件，打不开客户的代判人也能判；没带的照旧要附件", async () => {
+    await prisma.entDictItem.create({ data: { kind: "invalid", name: 需附件的无效原因, sort: 99 } });
+    const [有, 没] = [await 线索(别的销售, { demandStatus: "有需求" }), await 线索(别的销售, { demandStatus: "有需求" })];
+    const 复 = await 线索(别的销售, {}, 市场);
+    await 等(复, "市场复核");
+    for (const [id, 带] of [[有, true], [没, false], [复, true]] as const) {
+      const { customerId } = await prisma.project.findUniqueOrThrow({ where: { id }, select: { customerId: true } });
+      const f = await prisma.followUp.create({ data: { customerId, ownerId: 销售, type: "PHONE", title: "沟通", content: "客户说不做了", occurredAt: 建于 } });
+      if (带) await prisma.attachment.create({ data: { followUpId: f.id, name: "a.png", mime: "image/png", size: 1, sha256: "a".repeat(64) } });
+    }
+    await 扫到("11:30");
+    const 选 = { 有效: false, invalidReason: 需附件的无效原因 };
+    expect(await 当(别的销售, () => prisma.followUp.count())).toBe(0);
+    expect(await 判(别的销售, 有, "销售初判", 选)).toMatchObject({ ok: true });
+    expect(await 判(别的销售, 复, "市场复核", 选)).toMatchObject({ ok: true });
+    expect(await 判(别的销售, 没, "销售初判", 选)).toEqual({ ok: false, error: 无效要附件话 });
+  });
+  it("系统管理员：建线索的人在岗的不占名额，真该他判的排在后面也列得出；等得最久的在前；最多列 20 条", async () => {
+    // 65 条建的人在岗（归别的销售自己判），等得更久
+    for (let i = 0; i < 65; i++) await 线索(别的销售, { createdAt: new Date(建于.getTime() - 60_000) });
+    const 走了 = await 人("gone", "sales");
+    const 该判: string[] = [];
+    for (let i = 0; i < 22; i++) 该判.push(await 线索(走了, { createdAt: new Date(建于.getTime() - i * 1000) }));
+    await 停用(走了);
+    vi.setSystemTime(点("11:40"));
+    for (const p of await prisma.project.findMany({ select: { id: true, createdAt: true } }))
+      await prisma.entNotice.create({ data: { userId: 系统管, kind: 验证时限通知种类, title: "代判", body: "", link: "/projects", dedupeKey: `${通知键头(p.id, p.createdAt)}:90`, createdAt: 点("11:35") } });
+    const { 们, 还有 } = await 列(系统管);
+    expect(们.map((r) => r.projectId)).toEqual([...该判].reverse().slice(0, 20));
+    expect(还有).toBe(true);
+  });
+  it("已并入别的项目的不列（点了也判不了）", async () => {
+    const [并走, 留下] = [await 线索(别的销售), await 线索(别的销售)];
+    await 扫到("11:30");
+    expect((await 列(别的销售)).们).toHaveLength(2);
+    await prisma.entCustomerMerge.create({ data: { kind: 项目单, status: 单已合并, fromId: 并走, intoId: 留下, fromName: "并走", detail: "{}", at: 点("11:30"), byUserId: 销售 } });
+    expect((await 列(别的销售)).们.map((r) => r.projectId)).toEqual([留下]);
   });
 });

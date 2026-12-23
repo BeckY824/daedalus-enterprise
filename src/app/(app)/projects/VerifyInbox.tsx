@@ -67,9 +67,22 @@ export default function VerifyInbox({ 们, 还有 = false, 首页 = false }: {
   const 稿 = useFormDraft({ 键: 框 ? `复核说明:${框.r.projectId}:${框.有效 ? "有效" : "无效"}` : null, 开: !!框, 值: { 说明 }, 带回: (v) => { if (v.说明 !== undefined) set说明(v.说明); } });
   // 从提醒点进来（/projects#verify-inbox）：列表是后画上来的，浏览器自己找锚点时多半还没有这块
   const 块 = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (window.location.hash === "#verify-inbox") 块.current?.scrollIntoView({ block: "center" }); }, []);
+  // 点旧提醒进来、一条待判的都没有：这一块写一句为什么（只看打开那一刻，自己刚判完最后一条不出）
+  const [旧提醒来, set旧提醒来] = useState(false);
+  const 一打开就空 = useRef(!们.length);
+  useEffect(() => {
+    if (window.location.hash !== "#verify-inbox") return;
+    if (一打开就空.current) set旧提醒来(true);
+    块.current?.scrollIntoView({ block: "center" });
+  }, [旧提醒来]);
   const 摆着 = 们.filter((r) => !收起的.has(r.projectId));
-  if (!摆着.length && !框) return null;
+  if (!摆着.length && !框) {
+    const 空话 = 还有 ? "可能还有等你代判的线索没列出来，过一会儿刷新再看。" : 旧提醒来 && !们.length ? "这条已经判过了，或已不归你判" : null;
+    if (!空话) return null;
+    return 首页
+      ? <div id="verify-inbox" ref={块} className="home-verify lead-verify-proxy-help" data-testid="verify-inbox-empty">{空话}</div>
+      : <Card id="verify-inbox" ref={块} title="待复核的线索" size="small" className="wmod proj-inbox" data-testid="verify-inbox-empty">{空话}</Card>;
+  }
   const 摆回 = (id: string) => set收起的((s) => { const n = new Set(s); n.delete(id); return n; });
   const 动作of = (r: 待复核行) => (r.步 === "总管理终判" ? 总管理终判Action : 市场复核Action);
   const 判有效 = (r: 待复核行) => {

@@ -465,7 +465,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
-      待复核={待复核们.length ? <VerifyInbox 们={待复核们} 还有={代判.还有} /> : undefined}
+      待复核={待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
       能转出自己的={能转出自己的(me, 删权限org)} 没开通批量转让={!批量转让能用()}

@@ -7,6 +7,7 @@
  * 原因值是字典里的一项（客户服务器上写入的数据，不在默认项里），所以按值认；选「其他」手打、首页 AI 写的一句按 要附件佐证 归一再认（T-0878）。文案、认法只写在 invalid-attach-texts.ts 一处。
  */
 import { prisma } from "@/lib/prisma";
+import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
 import type { Prisma } from "@/generated/prisma";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
@@ -16,15 +17,18 @@ import { 需附件的无效原因, 要附件佐证, 无效要附件话, 凭证�
 
 export { 需附件的无效原因, 要附件佐证, 无效要附件话, 凭证无效话 };
 
-/** 这位客户最近一条沟通（没删、不算任务提醒和系统同号留痕、不算未来时间，按发生时间倒序第一条）有没有附件 */
+/** 这位客户最近一条沟通（没删、不算任务提醒和系统同号留痕、不算未来时间，按发生时间倒序第一条）有没有附件。
+ *  包 看全部：代判人多半打不开这位客户，按他的范围读会读不到沟通、一律当没附件（T-0899）；只回有或没有，不带出内容 */
 export async function 最近沟通有附件(customerId: string, 库: Prisma.TransactionClient = prisma): Promise<boolean> {
-  const 最近 = await 库.followUp.findFirst({
-    where: { customerId, deletedAt: null, type: { notIn: [...不算沟通的类型] }, occurredAt: { lte: new Date() }, ...不是同号留痕 },
-    orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
-    select: { id: true },
+  return 看全部(async () => {
+    const 最近 = await 库.followUp.findFirst({
+      where: { customerId, deletedAt: null, type: { notIn: [...不算沟通的类型] }, occurredAt: { lte: new Date() }, ...不是同号留痕 },
+      orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
+      select: { id: true },
+    });
+    if (!最近) return false;
+    return (await 库.attachment.count({ where: { followUpId: 最近.id } })) > 0;
   });
-  if (!最近) return false;
-  return (await 库.attachment.count({ where: { followUpId: 最近.id } })) > 0;
 }
 
 /** 凭证选项：凭证 = 客户编号 → 凭证编号（上传接口给的 id）；用户 = 提交的人；项目 = 项目入口的项目编号 */

@@ -1,6 +1,6 @@
 /**
  * 「待复核的线索」里「我现在能代判」的那几条（T-0899，P-线索-07 / 08）：代判人多半看不到这个项目，在列表上直接判，不放开项目页、客户页。
- * 资格只认 我能代判（lead-verify-creator.ts）：这里先用 可能是代判人 和「90 分钟通知已发」把候选缩小，最后逐条问它，不另写一份。
+ * 资格只认 我能代判（lead-verify-creator.ts）：这里先用 可能是代判人、该谁代判（内存里算）和「90 分钟通知已发」把候选缩小，最后逐条问它，不另写一份。
  */
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
@@ -10,17 +10,18 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
 import { 重复咨询来源 } from "./system-created";
-import { 我能代判, 可能是代判人, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
+import { 我能代判, 可能是代判人, 该谁代判, 步起点, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
 import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
 import { 生效组织规则 } from "./org-rules-store";
 import { 能管项目 } from "./db";
 import { 有效线索节点 } from "./stage-gates";
-import { type 待复核项, type 谁 } from "./lead-verify";
+import { 项目列, 无效交给, 实际待, 能拍板, type 待复核项, type 谁 } from "./lead-verify";
+import { 初判代判者 } from "@/lib/enterprise/org-core";
 
 /** 列表最多摆几条；还有更多时页面写「只列前 N 条」 */
 export const 代判最多列 = 20;
-/** 一次最多逐条核几条资格、最多取几条候选项目 */
-const 最多核 = 60, 最多取 = 200;
+/** 一次最多逐条核几条资格（粗筛以后）、最多取几条候选项目（粗筛以前，只为防意外的大表） */
+const 最多核 = 60, 最多取 = 2000;
 
 export type 代判区 = NonNullable<Awaited<ReturnType<typeof 我能代判>>> & { 原因选项: string[]; 原因字数上限: number | null; /** 传得了客户终止凭证（同 api/invalid-proof：读得到项目、能管项目）；传不了的界面写明原因、不摆上传钮 */ 能传凭证: boolean };
 export type 代判项 = Omit<待复核项, "步"> & {
@@ -40,24 +41,32 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
     const [org, 创建人们] = await Promise.all([读组织(), prisma.project.findMany({ where: 在等, distinct: ["creatorId"], select: { creatorId: true } })]);
     const 我管的 = 创建人们.map((c) => c.creatorId).filter((c) => 可能是代判人(org, c, me.id));
     if (!我管的.length) return 无;
-    const 候选 = await prisma.project.findMany({
-      where: { ...在等, creatorId: { in: 我管的 } }, orderBy: { createdAt: "desc" }, take: 最多取,
-      select: { id: true, name: true, ownerId: true, createdAt: true, updatedAt: true, entLeadVerify: true },
+    const 取的 = await prisma.project.findMany({
+      where: { ...在等, creatorId: { in: 我管的 } }, orderBy: { createdAt: "asc" }, take: 最多取,
+      select: { ...项目列, createdAt: true, updatedAt: true, entLeadVerify: true },
     });
+    // 粗筛：这一步按组织真该他代判的才留（建线索的人在岗时轮不到系统管理员，不占名额）；「待我复核的」已经列着的也不要。等得最久的在前
+    const 交给 = await 无效交给(org);
+    const 候选 = 取的.flatMap((r) => {
+      const v = r.entLeadVerify, p = { ...r, 代判人: 初判代判者(v) };
+      const 该 = 该谁代判(org, p, v, 实际待(v?.pending ?? null, 交给));
+      if (!该?.代.人们.includes(me.id) || (该.步 === "市场复核" && 能拍板(me, "市场复核", p, org))) return [];
+      return [{ ...p, 等自: (步起点(该.步, v, p.createdAt) ?? p.createdAt).getTime() }];
+    }).sort((a, b) => a.等自 - b.等自);
     if (!候选.length) return 无;
     // 发过 90 分钟通知的才往下核（键 = verify-timeout:项目:起钟:90）；是不是当前这一轮由 我能代判 认
     const 最早 = new Date(Math.min(...候选.map((p) => p.createdAt.getTime())));
     const 发过 = new Set((await prisma.entNotice.findMany({
       where: { kind: 代判通知种类, createdAt: { gte: 最早, lte: 现在 }, dedupeKey: { startsWith: "verify-timeout:", endsWith: 代判键后缀 } }, select: { dedupeKey: true },
     })).map((n) => n.dedupeKey.split(":")[1]));
-    const 要核 = 候选.filter((p) => 发过.has(p.id));
-    if (!要核.length) return 无;
+    const 都要核 = 候选.filter((p) => 发过.has(p.id)), 要核 = 都要核.slice(0, 最多核);
+    if (!要核.length) return { ...无, 还有: 取的.length === 最多取 };
     const [原因选项, 规则, 人们] = await Promise.all([
       可选项("invalid"), 生效组织规则(), prisma.user.findMany({ where: { id: { in: [...new Set(要核.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),
     ]);
     const 名 = new Map(人们.map((u) => [u.id, u.name]));
     const 出: 代判项[] = [];
-    for (const p of 要核.slice(0, 最多核)) {
+    for (const p of 要核) {
       const 代 = await 我能代判(me.id, p.id, 现在);
       if (!代 || 代.步 === "总管理终判") continue;
       if (出.length === 代判最多列) return { 行: 出, 还有: true };
@@ -70,7 +79,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
         代判: { ...代, 原因选项, 原因字数上限: 规则.阶段.无效原因上限, 能传凭证: 能管项目(me, p, org) },
       });
     }
-    return { 行: 出, 还有: 要核.length > 最多核 || 候选.length === 最多取 };
+    return { 行: 出, 还有: 都要核.length > 最多核 || 取的.length === 最多取 };
   });
   if (!行.length) return { 们: [], 还有 };
   const 码 = (s: string | null) => s && 通知文字打码(s);
@@ -91,10 +100,11 @@ export const 并代判 = (复核: 待复核项[], 代: { 们: 代判项[] }) => 
   return [...复核, ...代.们.filter((r) => !有.has(r.projectId))].map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
 };
 
-/** 项目页打不开时：现在轮到他代判，或（含已判完）他收过这条线索的 90 分钟代判通知 */
-export async function 代判去列表(meId: string, projectId: string): Promise<boolean> {
+/** 项目页打不开时去不去「待复核的线索」：现在轮到他代判就去；去向是「无」（没有别处可去）的，收过这条线索的 90 分钟代判通知也去（含已判完）；「转向」的判完照旧转向 */
+export async function 代判去列表(meId: string, projectId: string, 去向: "无" | "转向"): Promise<boolean> {
   if (!企业版()) return false;
   if (await 我能代判(meId, projectId)) return true;
+  if (去向 === "转向") return false;
   return !!(await prisma.entNotice.findFirst({
     where: { userId: meId, kind: 代判通知种类, dedupeKey: { startsWith: `verify-timeout:${projectId}:`, endsWith: 代判键后缀 } }, select: { id: true },
   }));

@@ -244,14 +244,24 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   return r;
 }
 
-/** 当前登录人能不能代判这条线索的当前这一步（页面显示按钮用，也限定能点的选项）；不是代判人 / 没到点 / 已判 = null */
+/**
+ * 现在等哪一步、按组织该谁代判（只看内存，不查库）；这一步不能代判 = null。
+ * 我能代判 和列表粗筛（lead-verify-proxy-list.ts）共用；「90 分钟通知发没发」不在这里核
+ */
+export function 该谁代判(org: 组织, p: 当前项目, v: 当前["v"], 待: 当前["待"]): { 步: Exclude<验证钟步, "总管理终判">; 代: 代判人 } | null {
+  if (!在验证(p) || p.awaitAssignAt) return null;
+  const 步 = 待 === "市场复核" || 待 === "销售终验" ? 待 : !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt)) ? "销售初判" : null;
+  return 步 && { 步, 代: 解析代判人(org, p.creatorId, 代判排除们(org, 步, p)) };
+}
+type 当前 = Awaited<ReturnType<typeof 读当前>>;
+type 当前项目 = NonNullable<当前["p"]>;
+
+/** 当前登录人能不能代判这条线索的当前这一步（页面显示按钮用，也限定能点的选项）；不是代判人 / 没到点 / 已判 / 已并入别的项目（创建人代判 也会拒）= null */
 export async function 我能代判(meId: string, projectId: string, 现在: Date = new Date()): Promise<{ 步: 验证钟步; 称: 代判人["称"]; 选项: ("有效" | "无效" | "接受复核")[]; 缺项: string[] } | null> {
-  const { p, v, org, 待 } = await 读当前(projectId);
-  if (!p || !在验证(p)) return null;
-  const 步: 验证钟步 | null = 待 === "市场复核" || 待 === "销售终验" ? 待 : !待 && (!v || (v.verdict === "暂未判定" && !v.finalResult && !v.verifiedAt)) ? "销售初判" : null;
-  if (!步 || p.awaitAssignAt) return null;
-  const 代 = 解析代判人(org, p.creatorId, 代判排除们(org, 步, p));
-  if (!代.人们.includes(meId)) return null;
+  const { p, v, org, 待, 已并入 } = await 读当前(projectId);
+  const 该 = p && !已并入 ? 该谁代判(org, p, v, 待) : null;
+  if (!p || !该?.代.人们.includes(meId)) return null;
+  const { 步, 代 } = 该;
   const 建 = await 看全部(() => prisma.project.findUnique({ where: { id: p.id }, select: { createdAt: true } }));
   const 起 = 步起点(步, v, 建?.createdAt ?? null, 步 === "销售初判" ? await 换手于(p.id) : null);
   if (!(await 九十通知已发(p.id, 起, 现在))) return null;
