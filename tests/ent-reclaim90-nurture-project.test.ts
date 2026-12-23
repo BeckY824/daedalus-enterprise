@@ -93,7 +93,7 @@ describe("甲放客户 → 乙领（补培育项目）→ 乙只放回项目", (
     const r = await 以(甲, () => 领取公海项目(甲 as never, p));
     expect(r.ok).toBe(false);
     if (!r.ok) {
-      expect(r.error).toContain("79 天内不能回到"); // 第 0 天放、第 11 天领
+      expect(r.error).toMatch(/(79|80) 天内不能回到/); // 第 0 天放、第 11 天领；留痕时刻由库取，比起点晚几秒会多算一天
       expect(r.error).toContain("其他同事");
       expect(r.error).not.toContain(客户名);
     }
@@ -109,7 +109,7 @@ describe("甲放客户 → 乙领（补培育项目）→ 乙只放回项目", (
   });
   it("满 90 天：甲看得到、领得到", async () => {
     const { p } = await 走到乙放回项目();
-    到第(90);
+    到第(90.01); // 留痕时刻由库取，比起点晚几秒，多拨一刻钟
     expect(await 以(甲, async () => prisma.project.count({ where: { id: p } }))).toBe(1);
     成(await 以(甲, () => 领取公海项目(甲 as never, p)));
     expect((await 项目of(p)).ownerId).toBe(甲.id);

@@ -173,22 +173,22 @@ export async function 客户冷却问题(客户ids: readonly string[], 新负责
 export type 项目冷却底 = {
   项目: ReadonlyMap<string, 收回事件[]>;
   客户: ReadonlyMap<string, 收回事件[]>;
-  行: ReadonlyMap<string, { ownerId: string; customerId: string; 客户负责人: string }>;
+  行: ReadonlyMap<string, { ownerId: string; customerId: string; 客户负责人: string; 客户在公海: boolean }>;
 };
 type 读项目冷却库 = Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "user" | "customerOwnerLog" | "entImportRow">;
 export async function 读项目冷却底(db: 读项目冷却库, 项目ids: readonly string[]): Promise<项目冷却底> {
   // 包看全部：被挡的人多半看不到这些项目，看不到不能当成没有名单
-  const 行们 = await 看全部(() => 分段查([...new Set(项目ids)], (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, customerId: true, customer: { select: { salesOwnerId: true } } } }), { 每段: 400 }));
+  const 行们 = await 看全部(() => 分段查([...new Set(项目ids)], (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, customerId: true, customer: { select: { salesOwnerId: true, pool: { select: { customerId: true } } } } } }), { 每段: 400 }));
   return {
     项目: await 项目收回事件们(db, 项目ids),
     客户: await 客户收回事件们(db, 行们.map((p) => p.customerId)),
-    行: new Map(行们.map((p) => [p.id, { ownerId: p.ownerId, customerId: p.customerId, 客户负责人: p.customer.salesOwnerId }])),
+    行: new Map(行们.map((p) => [p.id, { ownerId: p.ownerId, customerId: p.customerId, 客户负责人: p.customer.salesOwnerId, 客户在公海: !!p.customer.pool }])),
   };
 }
 
 /**
  * 这批项目里哪几个不能交给 新负责人、各自的提示（没挡的不在 Map 里）。项目换负责人的唯一判定：先看项目自己的名单，再看所在客户的名单。
- * 已经是他负责的项目不算换人；客户现在就归他的（导入改的、上级放行分回的），客户那份名单不再挡
+ * 客户自己也在公海的，项目跟着客户整包走，话说客户那一句。已经是他负责的项目不算换人；客户现在就归他的（导入改的、上级放行分回的），客户那份名单不再挡
  */
 export async function 项目冷却问题们(项目ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: 读项目冷却库 = prisma, 传入设置?: 冷却设置, 预读?: 项目冷却底): Promise<Map<string, string>> {
   const 出 = new Map<string, string>();
@@ -205,7 +205,7 @@ export async function 项目冷却问题们(项目ids: readonly string[], 新负
     if (!有他(项) && !有他(客)) continue;
     if (名 === undefined) 名 = await 名字of(db, 新负责人id);
     const 上 = 经上级 ?? p?.ownerId !== 操作人id;
-    const r = 冷却挡({ 类: "项目", 事件: 项 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名) ?? 冷却挡({ 类: "项目的客户", 事件: 客 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名);
+    const r = 冷却挡({ 类: "项目", 事件: 项 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名) ?? 冷却挡({ 类: p?.客户在公海 ? "客户" : "项目的客户", 事件: 客 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名);
     if (r) 出.set(id, r.原因);
   }
   return 出;
