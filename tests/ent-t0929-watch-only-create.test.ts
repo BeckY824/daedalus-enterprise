@@ -26,6 +26,7 @@ import { 策略表开关 } from "@/lib/enterprise/policy-table";
 import { 能导入, 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 只看某人话 } from "@/lib/enterprise/permissions";
 import { 企业版导入概况, 正式导入一段, 下载快照 } from "@/app/(app)/settings/enterprise-import-actions";
+import { 不是市场成员出口C话 } from "@/lib/enterprise/repeat-inquiry";
 import { saveCustomer } from "@/app/(app)/customers/actions";
 import { 最近批次 } from "@/app/(app)/customers/import-actions";
 import { 建档只建客户, 建档向导 } from "@/app/(app)/projects/actions";
@@ -81,7 +82,7 @@ afterAll(() => prisma.$disconnect());
 
 const 角色们 = ["sales", "sales_mgr", "marketing_mgr", "channel_ops", "director", "marketing_mgr,sales"];
 
-const 拒话 = (_角: string, _口: string): string => 只看某人话;
+const 拒话 = (口: string): string => (口 === "重复咨询建线索" ? 不是市场成员出口C话 : 只看某人话);
 /** 没设只看某人时，逐角色建得成的入口（对照） */
 const 对照建成: Record<string, string[]> = {};
 
@@ -131,7 +132,7 @@ for (const 策略 of [false, true]) for (const 字段 of [false, true]) {
           expect(v, `${角} ${口}`).not.toContain("抛错");
         }
         // 拒的原话逐格对：别的原因拒掉的（单子没填对、没权限）混不进来
-        for (const 口 of Object.keys(表[角]).filter((k) => k !== "能导入")) expect(表[角][口], `${角} ${口}`).toBe(`${拒话(角, 口)} [客户+0 项目+0]`);
+        for (const 口 of Object.keys(表[角]).filter((k) => k !== "能导入")) expect(表[角][口], `${角} ${口}`).toBe(`${拒话(口)} [客户+0 项目+0]`);
       }
     }, 120_000);
 
