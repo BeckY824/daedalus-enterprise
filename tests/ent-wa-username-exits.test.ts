@@ -54,6 +54,10 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 
 describe("站内通知：和手机号同一规则，不写原样", () => {
+  // 注入固定时钟：只冻结 Date，不碰计时器（连库的异步照常走）
+  const 此刻 = new Date(1_700_000_000_000);
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: 此刻 }); });
+  afterEach(() => { vi.useRealTimers(); });
   const 通知文 = async (userId: string, kind: string) => {
     await 等通知推完();
     return (await prisma.entNotice.findMany({ where: { userId, kind } })).map((n) => `${n.title}\n${n.body}`);
@@ -68,7 +72,7 @@ describe("站内通知：和手机号同一规则，不写原样", () => {
     当(乙);
     for (let i = 0; i < 撞号预警.第一档次数; i++) {
       expect(await 查号码(T, "demo_lin")).toMatchObject({ 状态: "重复" });
-      await prisma.entDupeHit.updateMany({ data: { createdAt: new Date(Date.now() - (撞号预警.合并分钟 + 1) * 60_000) } });
+      await prisma.entDupeHit.updateMany({ data: { createdAt: new Date(此刻.getTime() - (撞号预警.合并分钟 + 1) * 60_000) } });
     }
     const 们 = await 通知文(丙, "撞号预警");
     expect(们).toHaveLength(1);
@@ -78,7 +82,7 @@ describe("站内通知：和手机号同一规则，不写原样", () => {
   it.each(["进公海", "关闭没审完的"])("查看申请：%s", async (哪) => {
     const c = await 客户(丙);
     const 进 = 哪 === "进公海";
-    await prisma.entDupeHit.create({ data: { userId: 乙, keyType: T, keyValue: "@demo_lin", customerId: c, ownerId: 丙, action: "申请挂靠", actionAt: new Date(), status: 进 ? 挂靠进公海状态 : "待处理", decidedAt: 进 ? new Date() : null } });
+    await prisma.entDupeHit.create({ data: { userId: 乙, keyType: T, keyValue: "@demo_lin", customerId: c, ownerId: 丙, action: "申请挂靠", actionAt: 此刻, status: 进 ? 挂靠进公海状态 : "待处理", decidedAt: 进 ? 此刻 : null } });
     if (进) await 进公海挂靠通知([c]); else expect(await 关闭未审完挂靠()).toBe(1);
     const 们 = await 通知文(乙, "挂靠");
     expect(们).toHaveLength(1);
