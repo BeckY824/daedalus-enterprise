@@ -39,7 +39,7 @@ import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 签无台账凭据 } from "./dedup-off-pass";
 
 /** 台账的键类型：号码四种照 号码类型 的叫法，名字两种 */
-export type 撞号键类型 = "手机号" | "邮箱" | "微信" | "旺旺ID" | "WhatsApp用户名" | "客户名" | "公司名";
+export type 撞号键类型 = "手机号" | "邮箱" | "微信" | "旺旺ID" | "客户名" | "公司名";
 
 /** 三档预警的口子（回执 X6）。第三档（绕过强录）随强录推迟：开着 = false，代码里不触发 */
 export const 撞号预警 = {
@@ -177,7 +177,7 @@ export async function 记未建线索(
  * 或这一次没写成 = 走 记未建线索 再补一行。返回存了待补建的台账行 id；都没写成 = null（调用方让人知道，不能悄悄丢）
  */
 export async function 没建记台账(我: string, 读的我: 谁 | null, 号: 验好的号, customerId: string, ownerId: string, 记录: 未建线索记录): Promise<string | null> {
-  if (企业版() && ["手机号", "邮箱", "微信", "旺旺ID", "WhatsApp用户名"].includes(号.类型)) {
+  if (企业版() && ["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) {
     const r = await 撞上客户记(我, 读的我, 号.类型 as 撞号键类型, 号.值, customerId, 没人接结果(记录.没建原因), 记录);
     if (r.行?.未建记上) return r.行.id;
   }
@@ -361,7 +361,7 @@ async function 撞上客户记(
     客户名: 看得见 || 键类型 === "客户名" ? 全称或显名(c) : null,
     负责人,
     ...(组 ? { 同组: 组 } : {}),
-    ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID", "WhatsApp用户名"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
+    ...(!组 && ["手机号", "邮箱", "微信", "旺旺ID"].includes(键类型) && (await (await import("./repeat-inquiry-v1")).已批准二次新建可放行(prisma, 我, [c.id], 键值)) ? { 二次新建已批准: true as const } : {}),
     ...(行?.action === "申请挂靠" ? { 已申请: true as const } : {}),
     ...(组 ? {} : { 客户状态: await (await import("./repeat-inquiry-v1")).客户当前状态(c.id).catch(() => "活跃" as const) }),
   };
@@ -370,7 +370,7 @@ async function 撞上客户记(
 
 /** 号码撞了（查号结论「重复」）：认首条（同 撞号结论），露出 + 记台账 */
 export async function 号码撞上(我: string, 读的我: 谁 | null, 号: 验好的号, 结果: Exclude<撞号结果, "同组提示"> = "拦截", 入口?: string): Promise<撞号露出 | null> {
-  if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID", "WhatsApp用户名"].includes(号.类型)) return null;
+  if (!企业版() || !["手机号", "邮箱", "微信", "旺旺ID"].includes(号.类型)) return null;
   // 本人已点过「不是」的跳过，出下一位的卡（E-850 审查必改）
   const ids = await 全公司查号(prisma, 号.类型, 号.值, 号.键);
   const 点过 = await 点过不是的客户(prisma, 我, ids, 号.值);

@@ -78,7 +78,7 @@ async function 取敏感词(): Promise<string[]> {
   };
   for (const c of await prisma.customer.findMany({ select: { name: true, shortName: true, phone: true } })) add(c.name, c.shortName, c.phone);
   for (const c of await prisma.contact.findMany({ select: { name: true, phone: true, email: true, wechat: true } })) add(c.name, c.phone, c.email, c.wechat);
-  for (const m of await prisma.contactMethod.findMany({ select: { value: true } })) add(m.value, m.value.replace(/^@/, "")); // WhatsApp 用户名不带 @ 的写法也隐去
+  for (const m of await prisma.contactMethod.findMany({ select: { value: true } })) add(m.value);
   for (const l of await prisma.lead.findMany({ select: { name: true, phone: true, email: true } })) add(l.name, l.phone, l.email);
   for (const u of await prisma.unassignedContact.findMany({ select: { name: true, phone: true, email: true, wechat: true, fromCustomerName: true } })) {
     add(u.name, u.phone, u.email, u.wechat, u.fromCustomerName);

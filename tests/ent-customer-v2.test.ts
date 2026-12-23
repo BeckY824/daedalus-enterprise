@@ -192,10 +192,10 @@ describe("字典默认", () => {
   it("分配方式、号码类型", async () => {
     expect(await 可选项("assign")).toEqual(["指定分配", "自动分配", "公海捞取", "暂不分配", "个人自持"]);
     // T-0221（E-1107 第 6、9 题）：类型里去掉 WhatsApp、Telegram；其余各项的字典号不变（默认号跳过 4、7）
-    expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真", "WhatsApp 用户名"]);
-    expect(字典定义.contactKind.默认号).toEqual([0, 1, 2, 3, 5, 6, 8]);
+    expect(字典定义.contactKind.默认).toEqual(["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"]);
+    expect(字典定义.contactKind.默认号).toEqual([0, 1, 2, 3, 5, 6]);
     const 表 = await 号码种类表();
-    expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax", "wa_username"]);
+    expect(表.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax"]);
     expect(认号码种类({ id: "dict-contactKind-5", name: "阿里国际站ID" }).kind).toBe("wangwang");
     // 迁移前的过渡态：库里老行 kind 还是 whatsapp / telegram，仍显示老叫法
     expect(种类叫法(表, "telegram")).toBe("Telegram");

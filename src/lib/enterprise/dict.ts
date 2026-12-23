@@ -52,11 +52,15 @@ async function 建了就算(建: PromiseLike<unknown>) {
   }
 }
 
+/** 上线过又整类撤掉的默认项（号码类型 8 号，用户 12-23）：老库里可能已经补进去了，读出来就当没有，设置页、下拉都不给 */
+const 撤掉的默认项: ReadonlySet<string> = new Set(["dict-contactKind-8"]);
+const 去撤掉的 = (行们: EntDictItem[]) => 行们.filter((x) => !撤掉的默认项.has(x.id));
+
 /** 一类的选项：按排序列出（停用的也列，界面自己挑）；这一类一行都没有就先建默认的 */
 export async function 企业字典(kind: 字典种类, db: Prisma.TransactionClient = prisma): Promise<EntDictItem[]> {
   // 切换视图（只读预览）：一笔不写，只读现有的；这一类一行都没有就在内存里给默认项（不落库），页面照常画
   if (await 视图中跳过()) {
-    const 有 = await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+    const 有 = 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
     if (有.length) return 有;
     const 停用 = 字典定义[kind].默认停用 ?? [];
     const 时 = new Date(0);
@@ -86,7 +90,7 @@ async function 企业字典本体(kind: 字典种类, db: Prisma.TransactionClie
     await 补新默认(kind, 停用, db);
     if (默认顺序) await 补换顺序(kind, db);
   }
-  return db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+  return 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
 }
 
 /**
@@ -311,7 +315,7 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
   ]);
   const 出 = new Map<字典种类, EntDictItem[]>();
   for (const k of kinds) {
-    const 这类 = 行们.filter((x) => x.kind === k);
+    const 这类 = 去撤掉的(行们.filter((x) => x.kind === k));
     出.set(k, 修补都做过(k, 记, 这类.length > 0) ? 这类 : await 企业字典(k));
   }
   return 出;
