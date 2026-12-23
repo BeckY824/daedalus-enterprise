@@ -102,6 +102,8 @@ it("名下 0 位问有多少位：走 search_customers 也答 0 位、写口径"
 
 it("别的数客户问法查到 0：公海、团队各写各的口径", async () => {
   await prisma.customer.deleteMany({ where: { salesOwnerId: 他 } });
+  const 看得到 = await 以谁的身份(空, () => prisma.customer.findMany({ where: { pool: { is: null } }, select: { name: true, salesOwnerId: true } }));
+  expect(看得到).toEqual([]); // 同事名下的本来就看不到
   expect((await 问(空, "公海里有多少客户", [{ name: "search_customers", args: { scope: "pool" } }])).text).toMatch(/^您看得到的公海客户有 0 位/);
   expect((await 问(空, "团队一共有几位客户", [{ name: "search_customers", args: { scope: "team" } }])).text).toBe("您看得到的客户有 0 位（不含公海）。");
 });
