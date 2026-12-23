@@ -689,6 +689,7 @@ it("T-0519 连点保存：同一下点两次、对勾还在时又点一次，都
     await page.waitForFunction(() => Reflect.get(window, "__存好"), undefined, { timeout: 15_000 });
     const 态们 = await page.evaluate(() => Reflect.get(window, "__态们") as string[]);
     expect(态们).toContain("成了"); expect(态们).not.toContain("没成");
+    expect(态们.slice(0, -1)).not.toContain("闲"); // 对勾没被同一下的第二次点冲掉
     expect(await page.evaluate(() => Reflect.get(window, "__存次"))).toBe(1);
   } finally { await page.close(); }
 });

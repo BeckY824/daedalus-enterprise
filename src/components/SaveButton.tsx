@@ -83,6 +83,8 @@ export default function SaveButton({
   const 原宽 = useRef(0);
   const 计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 活着 = useRef(true);
+  /** 做 还没回来：同一下点两次时第二下的 态 还是旧的，只看 态 拦不住（第二次校验会作废第一次，先回来的把对勾冲掉，T-0519） */
+  const 跑着 = useRef(false);
   const 成了回调 = useRef(成了);
   useEffect(() => {
     成了回调.current = 成了;
@@ -128,7 +130,8 @@ export default function SaveButton({
   }, [态]);
 
   async function 存() {
-    if (态 === "存着" || disabled) return;
+    if (跑着.current || 态 === "存着" || disabled) return;
+    跑着.current = true;
     if (计时.current) clearTimeout(计时.current);
     const el = 键.current;
     if (el) {
@@ -141,6 +144,7 @@ export default function SaveButton({
     set因("");
     set态("存着");
     const 原因 = await 跑出原因(做);
+    跑着.current = false;
     if (!活着.current) return;
     if (原因 && 原因在别处?.(原因)) {
       回去();
