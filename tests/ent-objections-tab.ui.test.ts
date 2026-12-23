@@ -178,8 +178,8 @@ it("换页签 → 后台 refresh → 再点特殊裁定：台账出得来，不�
   const page = await 开("/objections?tab=special&month=2000-01"); await 台账出来(page);
   await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
   await 后台刷新(page); await 停在(page, "全部待裁定");
-  expect(await page.evaluate(() => (window as unknown as 窗).__跳顶)).toBe(0);
   await 点(page, "特殊裁定"); await 停在(page, "特殊裁定"); await 台账出来(page);
+  expect(await page.evaluate(() => (window as unknown as 窗).__跳顶)).toBe(0);
   await page.context().close();
 }, 60_000);
 
