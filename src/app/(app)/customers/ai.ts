@@ -40,6 +40,9 @@ export async function 粘成表格(原文: string, 续作?: 粘贴续作): Promi
 }
 
 const 没做完 = "这段太长，一次没整理完";
+const 数行 = (批: string[]) => 批.reduce((n, x) => n + x.split("\n").filter((行) => 行.trim()).length, 0);
+/** 做好了前几批时给人看的：留着多少行、还差多少行（都按原文的行数，空行不算） */
+const 进度话 = (批次: string[], 做好: number) => ({ 留: 数行(批次.slice(0, 做好)), 剩: 数行(批次.slice(做好)) });
 
 async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴回执> {
   const user = await requireUser();
@@ -50,13 +53,20 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
   }
 
   const wait = consumeUserAiQuota(user);
-  if (wait !== null) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
+  const 批次 = 分批粘贴(文);
+  if (wait !== null) {
+    // 接着做时被挡：做好的几批原样还回去，说清等多久、再点只做剩下的（T-0894）
+    const 做好 = 续作?.原文 === 文 && Array.isArray(续作.已完成) && 续作.已完成.length < 批次.length ? 续作.已完成.length : 0;
+    if (!续作 || !做好) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
+    const { 留, 剩 } = 进度话(批次, 做好);
+    return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再点「整理成表格」。前 ${留} 行已整理好、都留着，再点只继续剩下的 ${剩} 行`, 续作 };
+  }
 
   const b = await getBusiness();
   // 企业版（11-19）：客户全称、联系人姓名分两列（P-抬头-13），和导入抽屉、落库同一份字段表
   const 建议 = 字段表(b, 企业版()).map((f) => f.label);
   const 完成: 粘贴批表[] = [];
-  const 截止 = 分批截止(); // 设了备用模型才有：几批合起来别超过反代的 300 秒（T-0869）
+  const 截止 = 分批截止(); // 几批合起来别超过反代的 300 秒（T-0869；没设备用也一样，T-0894）
 
   try {
     /*
@@ -70,7 +80,6 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
       是按「别让销售干等」定的，但这一次人是按了按钮在等一张表，
       等到一半被判超时、次数还照扣，比多等一分钟难受。
     */
-    const 批次 = 分批粘贴(文);
     // 续作来自客户端，逐批按原文重新校验；修改原文后不沿用旧结果。
     if (续作?.原文 === 文 && Array.isArray(续作.已完成) && 续作.已完成.length < 批次.length) {
       for (let i = 0; i < 续作.已完成.length; i++) {
@@ -109,7 +118,8 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
     return { ok: true, ...结果 };
   } catch (e) {
     const error = 到截止(截止) ? (完成.length ? 没做完 : "AI 响应超时，请稍后重试") : e instanceof Error ? e.message : "整理失败，请稍后重试";
-    return { ok: false, error: error + (完成.length ? `。已保留前 ${完成.length} 批，再点整理会只继续剩余部分；修改原文则重新开始` : ""),
+    const { 留, 剩 } = 进度话(批次, 完成.length);
+    return { ok: false, error: error + (完成.length ? `。前 ${留} 行已整理好，还有 ${剩} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始` : ""),
       ...(完成.length ? { 续作: { 原文: 文, 已完成: 完成 } } : {}) };
   }
 }

@@ -386,7 +386,7 @@ export default function ImportDrawer({
       const r = await 请求;
       if (轮 !== 这一次.current) return;
       // 出错写在原地那一行，红字留着——原来是一条几秒就走的提示，人回头看时已经不知道刚才怎么了
-      if (!r.ok) { set续作(r.续作); return set整理({ 起, 出错: r.error }); }
+      if (!r.ok) { set续作((旧) => r.续作 ?? 旧); return set整理({ 起, 出错: r.error }); }
       set续作(undefined);
       set整理(null);
       set编造(r.编造);

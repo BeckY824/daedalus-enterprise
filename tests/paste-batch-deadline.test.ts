@@ -1,4 +1,4 @@
-/** T-0869：设了备用模型时，粘贴整理几批合起来过了总截止就停在已整理好的那几批、可以接着做；没设备用照旧全做完。时钟注入，不真等。 */
+/** T-0869：粘贴整理几批合起来过了总截止就停在已整理好的那几批、可以接着做；设没设备用模型都一样（T-0894）。时钟注入，不真等。 */
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from "vitest";
 
 const 我 = vi.hoisted(() => ({ id: "", name: "甲", email: "jia", role: "ADMIN", title: "", avatar: null as string | null }));
@@ -18,15 +18,19 @@ vi.mock("@/lib/llm", async (原) => ({
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { consumeUserAiQuota, resetAiQuota } from "@/lib/ai-quota";
 import { 分批粘贴 } from "@/lib/import/paste";
 import { 粘成表格 } from "@/app/(app)/customers/ai";
 
 const 名单 = Array.from({ length: 150 }, (_, i) => `学员${i} 13912${String(i).padStart(6, "0")} 某某公司第${i}分部`).join("\n");
+const 首批 = 分批粘贴(名单)[0].split("\n").length;
+const 没做完话 = `这段太长，一次没整理完。前 ${首批} 行已整理好，还有 ${150 - 首批} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始`;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(20_000 * 86_400_000); // 固定时钟，不用真实今天
   await resetDb();
+  resetAiQuota();
   调.次 = 0;
   调.真 = false;
   我.id = (await prisma.user.create({ data: { email: "jia", name: "甲", title: "", role: "ADMIN", password: "x" } })).id;
@@ -35,20 +39,35 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.unstubAllGlobals();
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("粘贴整理的总截止", () => {
-  it("设了备用：第一批就过了截止 → 不再发第二批，已整理的那批留着可接着做", async () => {
-    vi.stubEnv("LLM_FALLBACK_MODEL", "backup-model");
+  it.each([["设了备用", "backup-model"], ["没设备用", ""]])("%s：第一批就过了截止 → 不再发第二批，已整理的那批留着；接着点只做剩下的", async (_名, 备) => {
+    vi.stubEnv("LLM_FALLBACK_MODEL", 备);
     const r = await 粘成表格(名单);
     expect(调.次).toBe(1);
     expect(r.ok).toBe(false);
     if (r.ok) return;
-    expect(r.error).toContain("已保留前 1 批");
+    expect(r.error).toBe(没做完话);
     expect(r.续作?.已完成).toHaveLength(1);
+    let 续: Awaited<ReturnType<typeof 粘成表格>> = r;
+    for (let i = 2; i <= 分批粘贴(名单).length; i++) 续 = await 粘成表格(名单, 续.ok ? undefined : 续.续作);
+    expect(调.次).toBe(分批粘贴(名单).length); // 做好的那批没再发
+    expect(续.ok && 续.数据).toHaveLength(150);
   });
-  it("没设备用：照旧各批都做完", async () => {
+  it("接着做时被「太频繁」挡下：做好的一行不丢，说清等多久；到时再点只做剩下的", async () => {
     vi.stubEnv("LLM_FALLBACK_MODEL", "");
-    const r = await 粘成表格(名单);
+    const 头 = await 粘成表格(名单);
+    if (头.ok) throw new Error("第一趟该停在半路");
+    while (consumeUserAiQuota(我) === null) { /* 把窗口内的次数用满 */ }
+    const 挡 = await 粘成表格(名单, 头.续作);
+    if (挡.ok) throw new Error("该被挡下");
+    expect(调.次).toBe(1);
+    expect(挡.续作).toEqual(头.续作);
+    const 秒 = Number(/请 (\d+) 秒后/.exec(挡.error)?.[1]);
+    expect(挡.error).toBe(`AI 调用太频繁，请 ${秒} 秒后再点「整理成表格」。前 ${首批} 行已整理好、都留着，再点只继续剩下的 ${150 - 首批} 行`);
+    vi.setSystemTime(Date.now() + 秒 * 1000);
+    let 续: Awaited<ReturnType<typeof 粘成表格>> = 挡;
+    for (let i = 2; i <= 分批粘贴(名单).length; i++) 续 = await 粘成表格(名单, 续.ok ? undefined : 续.续作);
     expect(调.次).toBe(分批粘贴(名单).length);
-    expect(r.ok).toBe(true);
+    expect(续.ok && 续.数据).toHaveLength(150);
   });
 });
 
@@ -85,7 +104,7 @@ describe("总截止是硬的：走真 chatJSON，只替 fetch（T-0869 审查 �
     expect(r.ok).toBe(false);
     if (r.ok) return;
     expect(r.续作?.已完成).toHaveLength(1);
-    expect(r.error).toBe("这段太长，一次没整理完。已保留前 1 批，再点整理会只继续剩余部分；修改原文则重新开始");
+    expect(r.error).toBe(没做完话);
   };
 
   it("甲：第一批备用压线写完；第二批主超时、备用回坏 JSON、再修", async () => {
@@ -105,6 +124,10 @@ describe("总截止是硬的：走真 chatJSON，只替 fetch（T-0869 审查 �
       expect(趟).toHaveLength(3);
       vi.setSystemTime(起 + 3_600_000); // 隔开，下一轮重新起算
     }
+  });
+  it("修 JSON 那次超时（总截止还没到）：说的是超时，不摆接口库的英文原话", async () => {
+    const { r } = await 跑([{ 回: "坏JSON", 用: 5_000 }, { 回: "超时" }]);
+    expect(r).toEqual({ ok: false, error: "AI 响应超时，请稍后重试" });
   });
   it("时间够：第二批照常做完", async () => {
     const { r } = await 跑([{ 回: "好", 用: 20_000 }]);

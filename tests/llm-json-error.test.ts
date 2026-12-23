@@ -45,6 +45,23 @@ describe("JSON 修过一次还坏", () => {
     expect(行.join("\n")).not.toContain("13812000000");
   });
 
+  it("修 JSON 那次超时：两个入口都说「AI 响应超时」，不是英文原话，也不是格式不对（T-0894）", async () => {
+    const 先坏后超时 = () => {
+      let 次 = 0;
+      globalThis.fetch = (async () => {
+        if (次++) throw Object.assign(new Error("The operation was aborted due to timeout"), { name: "TimeoutError" });
+        return new Response(JSON.stringify({ choices: [{ message: { content: 原文 }, finish_reason: "stop" }] }), { status: 200 });
+      }) as typeof fetch;
+    };
+    const { chatMessagesJSON, chatJSON } = await import("@/lib/llm");
+    for (const 跑 of [() => chatMessagesJSON([{ role: "user", content: "x" }]), () => chatJSON("x")]) {
+      先坏后超时();
+      const { e } = await 抓日志(跑);
+      expect(e?.message).toBe("AI 响应超时，请稍后重试");
+      expect(e).toHaveProperty("超时", true); // 计量认得是超时，不扣点
+    }
+  });
+
   it("chatJSON：同上", async () => {
     const { chatJSON, JSON格式不对 } = await import("@/lib/llm");
     const { e, 行 } = await 抓日志(() => chatJSON("x"));
