@@ -110,6 +110,8 @@
 :root:root .list-wmod > :is(.pipe-top, .pipe-found) { margin-bottom: 0; }
 /* 「→ 还有 N 列」和筛选条同一行：放不下由筛选组自己收进「更多筛选」，不另起一行 */
 @media (min-width: 768px) { :root:root .list-wmod > .pipe-top.list-bar { flex-wrap: nowrap; } }
+/* 1280 一行正好差几像素：搜索框收一点，阶段、进程留在外面 */
+@media (min-width: 1200px) and (max-width: 1439px) { :root:root .list-wmod > .pipe-top.list-bar .ant-input-affix-wrapper.fp-search { width: 184px; } }
 /* 手机：这两页一排最多两格，留得出内边距，筛选和看板列不贴住白块的边（客户页一排三格才收到 0） */
 @media (max-width: 767px) { :root:root :is(.proj-page, .leads-page) .list.list-wmod { --wmod-pad: var(--s3); padding: var(--wmod-pad); } }
 :root:root .wmod.proj-inbox { margin-bottom: var(--s4); }

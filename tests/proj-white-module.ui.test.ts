@@ -40,14 +40,15 @@ beforeAll(async () => {
     import Projects from '@/app/(app)/projects/ProjectsView';import {themeConfig} from '@/lib/theme';import {看板分列} from '@/lib/project/board';
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const 长='某某超长名字的智能制造装备与工业自动化系统集成有限公司华东区域采购项目第二期';
+    const 固定日='2000-01-01T01:00:00.000Z';
     window.__render=(o={})=>{
       const 段=o.新线索||o.挤一列?[['线索','潜客培育']]:[['线索','潜客培育'],['商机','需求确认'],['商机','方案敲定']];
       const 短=!o.长;
-      const row=(i)=>({id:'p'+i,name:短?'项目'+i:长+i,customerId:'c'+i,customerName:短?'客户'+i:长+i,ownerId:'u'+(i%2),ownerName:'王'+i,phase:段[i%段.length][0],node:段[i%段.length][1],result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1234567,currency:'CNY',updatedAt:new Date().toISOString(),下一步时间:new Date().toISOString()});
+      const row=(i)=>({id:'p'+i,name:短?'项目'+i:长+i,customerId:'c'+i,customerName:短?'客户'+i:长+i,ownerId:'u'+(i%2),ownerName:'王'+i,phase:段[i%段.length][0],node:段[i%段.length][1],result:null,exceptionCategory:null,exceptionReason:null,pooled:false,amount:1234567,currency:'CNY',updatedAt:固定日,下一步时间:固定日});
       const 行=o.空?[]:Array.from({length:o.挤一列?40:20},(_,i)=>row(i+1));
       createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={themeConfig} button={{autoInsertSpace:false}}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true,currency:'CNY'}}>
       <Projects 行={行} 列={看板分列(行)} 总数={o.空?0:57} 页={1} 每页={20} users={[{id:'u0',name:'王0',email:'a'},{id:'u1',name:'王1',email:'b'}]}
-        邀请们={o.邀请?[{id:'i1',projectId:'p1',项目:'编造项目甲',负责人:'王0',邀请人:'王1',角色:'技术支持',createdAt:new Date().toISOString()},{id:'i2',projectId:'p2',项目:长,负责人:'王0',邀请人:'王1',角色:null,createdAt:new Date().toISOString()}]:[]}
+        邀请们={o.邀请?[{id:'i1',projectId:'p1',项目:'编造项目甲',负责人:'王0',邀请人:'王1',角色:'技术支持',createdAt:固定日},{id:'i2',projectId:'p2',项目:长,负责人:'王0',邀请人:'王1',角色:null,createdAt:固定日}]:[]}
         filters={{keyword:'',ownerId:'',pool:'',phase:'',...(o.筛||{})}} 阶段={o.新线索?'线索':undefined} 线索分配开着={!!o.新线索} 能自动分配={!!o.新线索} 企业版 能新建 待交接={null}/>
       </BusinessProvider></App></ConfigProvider>);
     };
@@ -92,6 +93,8 @@ for (const [w, 看法, o] of 场) it(`${w} ${o.新线索 ? "新线索" : 看法}
     // 手机：筛选控件不贴住白块的边
     if (w < 768 && !o.空) expect(await page.locator(".list-bar .ant-input-affix-wrapper").first().evaluate((el) => el.getBoundingClientRect().left - el.closest(".list-wmod")!.getBoundingClientRect().left)).toBeGreaterThanOrEqual(8);
     if (看法 === "看板") {
+      // 1280、1440 没选筛选时阶段、进程都在外面，不被收进「更多筛选」
+      if (w >= 1280 && !o.面板 && !o.筛) expect(await page.locator(".list-bar").getByText(/^全部(阶段|进程)$/).count()).toBe(2);
       // 「→ 还有 N 列」和筛选条同一行，不另占一行
       if (w >= 768) expect(await page.evaluate(() => { const 中 = (q: string) => { const r = document.querySelector(q)!.getBoundingClientRect(); return r.top + r.height / 2; }; return Math.abs(中(".pipe-more-right") - 中(".list-bar .ant-input-affix-wrapper")); })).toBeLessThan(3);
       // 看板在模块里面自己横滚，模块不被撑宽
