@@ -101,7 +101,7 @@ export type 客户参 = { id: string; name: string | null; shortName?: string | 
 export type 自动分配结果 =
   /** 已触发 = 客户已进沉睡待定、也挑到了项目，但这次没换成（被别人先换了或验证中等）：出口 C 据此不再新建线索（口径第 6 条），把沟通记在这条项目上；
    *  没带 已触发 = 没触发（开关关着、客户活跃、没项目、挑不到人、出错……）：照旧走原流程 */
-  | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 } }
+  | { 换了: false; 原因: string; 已触发?: { 项目: 要换的项目 }; /** 只在 晚发通知 时带：挑不到人 / 判不出线那条通知，调用方确定照旧记上了再发（出错只记日志） */ 发挑不到通知?: () => Promise<void> }
   | {
       换了: true;
       项目: 要换的项目;
@@ -118,7 +118,7 @@ const 退回 = (原因: string, 已触发项目?: 要换的项目): 自动分配
  * 主函数：判触发、挑项目、换人、客户随线索、发通知、记操作日志。回 换了 = 项目负责人已经换了（调用方把留痕写在这条项目上、按新负责人通知 / 反馈）；
  * 没换（任何原因）= 调用方照旧并到现负责人，什么都没改。出错也当没换（不挡录入）
  */
-export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string; name: string }; 客户: 客户参; 待分配?: boolean; 入口: string; 现在?: Date; /** 同号再次录入、入口开关关着时给：回旧流程，负责人接不了也照旧换人 */ 不判接不了?: boolean }): Promise<自动分配结果> {
+export async function 重复咨询遇沉睡自动分配(参: { 我: { id: string; name: string }; 客户: 客户参; 待分配?: boolean; 入口: string; 现在?: Date; /** 同号再次录入、入口开关关着时给：回旧流程，负责人接不了也照旧换人 */ 不判接不了?: boolean; /** 挑不到人时先不发通知，交给调用方发 */ 晚发通知?: boolean }): Promise<自动分配结果> {
   try {
     // 系统在换人（同超时转的后台扫），不受录入人那一份可见范围限制：录入人（市场、别的销售）看不到这条线索也要换得了
     return await 看全部(() => 做(参));
@@ -162,10 +162,16 @@ export async function 会自动分配(我id: string, 客户: 客户参): Promise
   }
 }
 
-async function 做({ 我, 客户, 待分配, 入口, 现在, 不判接不了 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
+async function 做({ 我, 客户, 待分配, 入口, 现在, 不判接不了, 晚发通知 }: Parameters<typeof 重复咨询遇沉睡自动分配>[0]): Promise<自动分配结果> {
   const 判 = await 判能换({ 我id: 我.id, 客户, 待分配, 现在, 不判接不了 });
+  const 挑不到 = async (项目: 要换的项目, 缘由: "没有能接的人" | "判不出线", 原因: string): Promise<自动分配结果> => {
+    const 发 = () => 通知挑不到(客户, 项目, 我.name, 缘由);
+    if (晚发通知) return { 换了: false, 原因, 发挑不到通知: () => 看全部(发).catch((e) => console.error("[重复咨询遇沉睡自动分配] 挑不到人的通知没发成", e)) };
+    await 发();
+    return 退回(原因);
+  };
   if (!判.ok) {
-    if (判.判不出线 && 判.项目) await 通知挑不到(客户, 判.项目, 我.name, "判不出线");
+    if (判.判不出线 && 判.项目) return 挑不到(判.项目, "判不出线", 判.原因);
     return 退回(判.原因, 判.已触发项目);
   }
   const 项目 = 判.项目;
@@ -175,12 +181,10 @@ async function 做({ 我, 客户, 待分配, 入口, 现在, 不判接不了 }: 
   const 另排除 = [客户.salesOwnerId, ...(重复咨询换人排除录入人 ? [我.id] : [])];
   const r = await 重复咨询转出(重复咨询转令牌, 系统操作人, 项目.id, 项目.ownerId, 附, 另排除);
   if (!r.ok) {
-    if (r.挑不到) await 通知挑不到(客户, 项目, 我.name, "没有能接的人");
-    else if (r.判不出线) await 通知挑不到(客户, 项目, 我.name, "判不出线");
-    else console.warn(`[重复咨询遇沉睡自动分配] 没换成，照旧并到现负责人：${r.error}`);
     // 挑不到人 / 判不出线 = 照旧走原流程（口径第 4 条）；只有项目确实被别人先换了（已被分配，或重读负责人已变）才算已触发没换
-    if (r.挑不到) return 退回("挑不到人");
-    if (r.判不出线) return 退回("判不出线");
+    if (r.挑不到) return 挑不到(项目, "没有能接的人", "挑不到人");
+    if (r.判不出线) return 挑不到(项目, "判不出线", "判不出线");
+    console.warn(`[重复咨询遇沉睡自动分配] 没换成，照旧并到现负责人：${r.error}`);
     const 现 = r.已被分配 ? null : await prisma.project.findUnique({ where: { id: 项目.id }, select: { ownerId: true } });
     return r.已被分配 || (现 && 现.ownerId !== 项目.ownerId) ? 退回(r.error, 项目) : 退回(r.error);
   }

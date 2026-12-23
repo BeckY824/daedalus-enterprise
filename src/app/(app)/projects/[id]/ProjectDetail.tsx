@@ -43,7 +43,7 @@ import { 阶段们, 交付还差, 交付还差话, 交付不在尾款话, 终止
 import { 超时理由 } from "@/lib/project/timeout";
 import { 短沟通话of } from "@/lib/enterprise/tri-state-quota";
 import { 提醒未计入, 沟通判定标 } from "@/components/NotCountedTag";
-import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine";
+import FollowMeaningLine, { 内容没动不说 } from "@/components/FollowMeaningLine"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 进公海理由显示 } from "@/lib/enterprise/tri-state-label";
@@ -2808,7 +2808,7 @@ function EditFollowModal({ projectId, f, 外贸, 要下一步 = false, 限时到
         <div className="follow-pick-row">
           <div data-fk="沟通方式">
             <格标签 名="沟通方式" 必填 />
-            <FollowMethodSelect aria-label="沟通方式" style={满宽} type={type} method={method} 类型们={类型们} onChange={(v) => { setType(v.type); setMethod(v.method); }} />
+            <FollowMethodSelect 没存上={{ 话: 交错, projectId }} aria-label="沟通方式" style={满宽} type={type} method={method} 类型们={类型们} onChange={(v) => { setType(v.type); setMethod(v.method); }} />
           </div>
           {主体们 && (
             <div data-fk="发起主体">
@@ -2851,7 +2851,7 @@ function EditFollowModal({ projectId, f, 外贸, 要下一步 = false, 限时到
             <div className="fm-help">{要下一步 ? "" : "可不填；"}改了会同步到项目上的下一步</div>
           </div>
         </>)}
-        <框里原因 话={交错} />
+        <框里原因 话={是缺手机号(交错) ? null : 交错} />
       </div>
     </Modal>
   );
@@ -3152,7 +3152,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
       okButtonProps={{ loading: 交中 }}
       footer={(按钮) => (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end", gap: 8 }}>
-          {交错 && <span className="pd-modal-err pd-modal-err-inline" role="alert">{交错}</span>}
+          {交错 && !是缺手机号(交错) && <span className="pd-modal-err pd-modal-err-inline" role="alert">{交错}</span>}
           <span>{按钮}</span>
         </div>
       )}
@@ -3208,7 +3208,7 @@ function RecordFollowModal({ p, 售后 = false, 外贸, 卡点默认, 卡点原�
         <div className="follow-pick-row">
           <div data-fk="沟通方式">
             <格标签 名="沟通方式" 必填 />
-            <FollowMethodSelect aria-label="沟通方式" style={{ width: "100%" }} type={type} method={method} 类型们={能选类型} onChange={(v) => { setType(v.type); setMethod(v.method); 人改过方式.current = true; }} />
+            <FollowMethodSelect 没存上={{ 话: 交错, projectId: p.id }} aria-label="沟通方式" style={{ width: "100%" }} type={type} method={method} 类型们={能选类型} onChange={(v) => { setType(v.type); setMethod(v.method); 人改过方式.current = true; }} />
           </div>
           {主体们 && (
             <div data-fk="发起主体">

@@ -35,8 +35,8 @@ export default function ConvertProjectModal({
   /** 会带过去什么、会建什么项目：和原来确认框里那句一样 */
   说明: string;
   关: () => void;
-  /** 回 true = 转成了（草稿删掉）；没转成（撞号、出错）草稿留着 */
-  交: (跟进: 向导跟进) => Promise<boolean>;
+  /** 回 true = 转成了（草稿删掉）；没转成（撞号、出错）草稿留着；回一句话 = 写在「沟通方式」那格下（缺手机号） */
+  交: (跟进: 向导跟进) => Promise<boolean | string>;
 }) {
   const b = useBusiness();
   const 能选类型 = 跟进类型们(外贸精简(b)).filter((t) => t.value !== "TASK" && t.value !== "REMIND");
@@ -68,13 +68,14 @@ function Body({
   要下一步: boolean;
   说明: string;
   关: () => void;
-  交: (跟进: 向导跟进) => Promise<boolean>;
+  交: (跟进: 向导跟进) => Promise<boolean | string>;
 }) {
   const 判定 = useFollowJudge();
   const [f, setF] = useState<向导跟进>({ type: 能选类型[0]?.value ?? "PHONE", content: "", occurredAt: dayjs().format(时间格式), 下一步时间: null });
   // 沟通方式按个人习惯默认（11-18，同记沟通框）；人改过的不盖
   const 人改了方式 = useHabitDefault(true, (x) => setF((o) => ({ ...o, type: x.type, method: x.method })));
   const [交中, set交中] = useState(false);
+  const [没存上, set没存上] = useState<string | null>(null);
   // 首条跟进打了没交的字留草稿（复盘第 1 类：刷新、发版后重开同一条线索带回）。沟通方式、时间跟着习惯默认走，不进草稿
   const 稿 = useFormDraft({
     键: `线索转项目:${leadId}`,
@@ -95,7 +96,7 @@ function Body({
       <p className="muted" style={{ marginTop: 0 }}>{说明}</p>
       <p style={{ fontWeight: 500 }}>首条跟进：这次和对方聊了什么</p>
       {行("沟通方式", (
-        <FollowMethodSelect style={{ width: "100%" }} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
+        <FollowMethodSelect 没存上={{ 话: 没存上, 补法: "先在这条线索上填好手机号" }} style={{ width: "100%" }} aria-label="沟通方式" type={f.type} method={f.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); setF({ ...f, ...v }); }} />
       ), true)}
       {行("时间", (
         <DatePicker
@@ -132,7 +133,9 @@ function Body({
           onClick={async () => {
             set交中(true);
             try {
-              if (await 交(f)) 稿.存好了();
+              const r = await 交(f);
+              set没存上(typeof r === "string" ? r : null);
+              if (r === true) 稿.存好了();
             } finally {
               set交中(false);
             }

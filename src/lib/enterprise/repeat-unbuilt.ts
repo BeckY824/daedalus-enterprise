@@ -45,7 +45,7 @@ import { 算市场建给销售, 市场分配进线索验证 } from "./market-ass
 import { 客户状态自动, 跟着项目重算 } from "./cust-status-auto-db";
 import { 存沟通后重算三态 } from "./tri-state-db";
 import { 分配通知 } from "./notice-sources";
-import { notify } from "./notify";
+import { notify } from "./notify"; import { 补建后提醒补号 } from "./repeat-wa-phone";
 import { 交接中的客户 } from "./handover-db";
 import { 查重领取建线索项目, 查重领取记沟通, 落对接人, 查重领取作废 } from "./dedupe-claim";
 import { 负责人接不了原因, 待指定上级, 待指定线, 负责人到上限为什么, 出口C的线, 出口C项目名, 序号撞了 } from "./repeat-inquiry";
@@ -456,7 +456,7 @@ async function 补建收尾(
     body: `你交的客户 ${r.客户编号} 那次咨询，${me.name} 已补建成线索「${结果.名}」，交给 ${接手人名} 跟进；你在项目列表里能看到进度`,
     link: 待补建栏链接,
   });
-  await 存沟通后重算三态(客户id);
+  await 补建后提醒补号(r, 还原沟通(r), 结果, 线, 接手人名).catch((e) => console.error("[补建后提醒补号] 没发成，线索已建好、不影响", e)); await 存沟通后重算三态(客户id);
   return 接手人名;
 }
 

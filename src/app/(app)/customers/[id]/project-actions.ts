@@ -68,7 +68,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 认业务线, 业务线不认得, 业务线必填, 是项目线, 项目业务线, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 区域线of, 按区域分配of, 默认分配方向, 认分配方向, 电话定线, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/enterprise/lead-assign"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
@@ -284,7 +284,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: null }) && !(await 终止免下一步(me, 输入.项目.市场判定));
     const 跟进 = 认 && 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if (跟进 && "error" in 跟进) return { ok: false, error: 跟进.error };
-    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）
+    const 缺号 = await 挡缺手机号({ 沟通: 跟进, 记录人: me.id, customerId, 新项目: { bizLine: 业务线, ownerId: 项目.ownerId } }); if (缺号) return 缺号; // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）
     const 市场判 = await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进?.nextStepText, 指定给自己: 输入.项目.分配方式 === 0 && 分配?.i === 3 });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 

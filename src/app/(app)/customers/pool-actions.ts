@@ -78,7 +78,7 @@ import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配,
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
-import { 分配通知 } from "@/lib/enterprise/notice-sources";
+import { 分配通知 } from "@/lib/enterprise/notice-sources"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 签首条附件票 } from "@/lib/enterprise/first-follow-ticket";
 import { 进出公海重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -1160,7 +1160,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
   // 分配方向看客户地址 → 项目所在地（只领旧项目那条路看那条公海项目）→ 客户的号 → 我的事业部
   // 判无效待补（invalid-makeup.ts）：只在这次算本月已分时用（新建线索项目、或没有公海项目可挂；同下面 查满）
   const 候 = await 查重领取候选们(org, me.id, cid, 新建 ? null : (目标?.id ?? null), 回避, !指定 && (新建 || !目标)); // 指定不用待补（同平时指定分配）
-  const 人不行 = 指定 ? await 指定领问题(org, me, 指定, cid, 候.向.线, 回避) : null;
+  const 要号 = await 规则开着("WhatsApp要手机号"); const 人不行 = 指定 ? await 指定领问题(org, me, 指定, cid, 候.向.线, 回避) : null;
   if (人不行) return { ok: false, error: 人不行 };
   const way = await 分配方式叫法(指定 ? 0 : 1);
   // 计不计本月已分：只领旧项目那条路挂的是线索公海里带出来的那条 = 不计（同 assign-actions 这条算数 = counted && !p.pooledAt），也就不卡满额
@@ -1204,7 +1204,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
             : await 领旧的这条(tx, { cid, 谁, me: me.id, 目标, 出, way });
           // 无效客户恢复后领的：恢复也是分配，旧项目那条路也计本月已分（E-666 七；公海行出手时已删，按领取前读到的结论）
           const 挂 = 挂0.公海 && 恢复过 ? { ...挂0, 公海: false } : 挂0;
-          项目id = 挂.id;
+          项目id = 挂.id; const 缺号 = await 挡缺手机号({ 沟通: 好, 记录人: me.id, projectId: 项目id }, { tx, org, 开: 要号 }); if (缺号) throw new 查重领取作废(缺号.error, 缺号); // 项目落到接手人名下后按 TA 的线判，拦下整笔回滚
           算数 = 候.查满 && !挂.公海 && !补位id;
           带出 = 出.公海项目.filter((x) => x !== 项目id).length;
           const 记 = await tx.entLeadAssign.create({
@@ -1229,7 +1229,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);
         continue;
       }
-      if (e instanceof 查重领取作废) return { ok: false, error: (await 无效的([cid])).size ? `标了无效的客户不能领取，${await 先恢复话(me)}` : e.message };
+      if (e instanceof 查重领取作废) return e.缺号 ?? { ok: false, error: (await 无效的([cid])).size ? `标了无效的客户不能领取，${await 先恢复话(me)}` : e.message };
       throw e;
     }
     const 人 = await prisma.user.findUnique({ where: { id: 谁 }, select: { name: true } });

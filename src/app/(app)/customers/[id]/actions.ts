@@ -51,7 +51,7 @@ import { 联系人查重, 联系人撞号话, 联系人回收站撞, 联系人�
 import { 事务里再查, 新出现的号, 联系人事务里撞了 } from "@/lib/enterprise/contact-dedupe-tx";
 import { 企业版字典, 本套名, 同名们 } from "@/lib/project/stage-dict";
 import { AI复核中带, 短沟通提示 } from "@/lib/enterprise/tri-state-detail";
-import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue";
+import { 超时短沟通提示 } from "@/lib/enterprise/reply-overdue"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 沟通无意义挡, 读沟通判定须知, 规整附件摘要, type 沟通判定须知 } from "@/lib/enterprise/meaningless-follow";
 import { 不算沟通的类型 } from "@/lib/enterprise/tri-state-quota";
 import { 存沟通后重算三态, 记首次有效 } from "@/lib/enterprise/tri-state-db";
@@ -349,7 +349,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       if (!商机在) return { ok: false as const, error: "选的商机不是这位客户的，请重新选择" };
     }
     // 企业版沟通方式（10-31）：选的方式对出 type；改已有的、方式没变的不查停用
-    const 读原 = () => prisma.followUp.findUnique({ where: { id: input.id! }, select: { method: true, initiator: true, type: true, projectNode: { select: { projectId: true } } } });
+    const 读原 = () => prisma.followUp.findUnique({ where: { id: input.id! }, select: { method: true, initiator: true, type: true, ownerId: true, projectNode: { select: { projectId: true } } } });
     const 原 = input.id ? await (本人改只读的 || 自己项目 ? 看全部(读原) : 读原()) : null;
     const 方式 = await 定沟通方式(input.method, input.type, 原?.method);
     if (!方式.ok) return 方式;
@@ -422,7 +422,7 @@ export async function saveFollowUp(input: FollowUpInput) {
       const 挡 = await 无意义(input.content.trim());
       if (挡) return { ok: false as const, error: 挡, 无意义: true as const };
     }
-    const 领取了 = 在公海 && !无效公海 && await 领取([input.customerId]).then((r) => r.ok && r.updated > 0);
+    const 缺号 = (目标 || 自己项目 || 本人改只读的) ? await 挡缺手机号({ 沟通: 方式, 原, 记录人: 原?.ownerId ?? user.id, customerId: input.customerId, projectId: 挂到 ?? 原?.projectNode?.projectId }) : null; if (缺号) return 缺号; const 领取了 = 在公海 && !无效公海 && await 领取([input.customerId]).then((r) => r.ok && r.updated > 0);
     // 组员来记（上面已核过）：这位客户在限定层是「只能看」，新建沟通会被拦，这一笔按全部写——只写这条沟通、挂项目、客户最近跟进
     // 本人改只读的（上面核过）同理：只写这一条沟通（和它带的待办），按全部写
     const 这一笔 = <T,>(f: () => Promise<T>) => (组员来记 || 本人改只读的 || 自己项目 ? 看全部(f) : f());

@@ -25,7 +25,7 @@ import { 置顶, type 常用项 } from "@/lib/enterprise/recent-pick";
 import { 金额格式 } from "@/lib/money-input";
 import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/utils";
 import { 外贸精简 } from "@/lib/business-config";
-import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard";
+import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { 显示节点名, 企业版字典 } from "@/lib/project/stage-dict";
 import { 是占位值 } from "@/lib/project/required";
 import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
@@ -687,7 +687,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 服务端拒绝落到格：对得上摆着的那一格就写在格下面并滚过去；对不上写底栏上面一行（话一字不改） */
   const 落交错 = (原因: string) => {
-    const 名 = 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
+    const 名 = 是缺手机号(原因) ? null : 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
     if (!名) return void set交错(原因);
     set交错("");
     set格拒({ 格: 名[0] as 格, 话: 原因 });
@@ -1348,7 +1348,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
         <div className="cr-grid">
           {一格(null, "沟通方式", (
-            <FollowMethodSelect style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
+            <FollowMethodSelect 没存上={老客户 ? { 话: 交错, customerId: 老客户.id } : { 话: 交错, 补法: "在联系人那里填" }} style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
           ), true)}
           {一格(null, "时间", (
             <DatePicker
@@ -1410,7 +1410,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
       </section>
 
-      {交错 && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
+      {交错 && !是缺手机号(交错) && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
       {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
