@@ -66,7 +66,7 @@ async function open(口: object | null, o: { box?: object; 查?: string; 话?: s
   await page.evaluate((b) => { const w = window as unknown as Record<string, (x: object) => void>; if (b) w.__box(b); else w.__render({}); }, o.box ?? null);
   return { page, 请求 };
 }
-const 钮 = (page: import("playwright").Page, 名: string) => page.getByTestId("follow-rec").getByRole("button", { name: 名, exact: true });
+const 钮 = (page: import("playwright").Page, 名: string) => page.getByTestId("follow-rec").getByRole("button", { name: new RegExp(`^${[...名].join("\\s?")}$`) }); // antd 会在两个字的按钮中间加空格
 const 开弹窗 = async (page: import("playwright").Page) => { await page.getByRole("button", { name: "新增沟通" }).first().click(); await page.locator(".follow-modal .ant-modal").waitFor(); };
 
 it("开关关着：弹窗里没有录音那一块", async () => {

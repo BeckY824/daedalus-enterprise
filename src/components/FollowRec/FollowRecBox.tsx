@@ -9,6 +9,11 @@ import type { 沟通录音入口 } from "@/lib/enterprise/follow-rec-entry";
 import { CoachRecUploadModal } from "@/app/(app)/projects/[id]/CoachRecUpload";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
 import { 开录音面板, useRecEntry, type 录音面板参 } from "@/components/CoachRecorder/panel-store";
+import { 建浏览器片存储, 有存不下记号, 清存不下记号, 尾丢话, type 片存储 } from "@/components/CoachRecorder/chunk-store";
+import { 占录音锁, 别窗在录 } from "@/components/CoachRecorder/rec-lock";
+import { 读本机片, 续传本机片 } from "@/components/CoachRecorder/stash-resume";
+import { 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
+import { 录音每片毫秒 } from "@/lib/enterprise/coach-rec";
 import type { 录音给界面 } from "@/lib/enterprise/coach-rec-db";
 
 const 沟通录音面板 = (x: 录音面板参) => <HoldToTalkPanel {...x} 用途="沟通" />;
@@ -53,6 +58,46 @@ function useDraftSave(id: string | undefined, 内容: string, 已存: string | u
   return 错;
 }
 
+/** 「保存已传的」没直接保存、要人选：声音会少多少。能再试 = 本机还有片（或没读出来）；有已传 = 服务器上有能保存的 */
+type 保存问 = { id: string; 文: string; 能再试: boolean; 新段有片: boolean; 有已传: boolean };
+type 保存果 = { 问: 保存问 } | { 坏: boolean; 文: string } | null;
+
+/**
+ * 保存录着断掉的那条：别的标签在录的不动；本机没传完的先传上去再结束；传不成、读不出、或这台设备上没有片，都先问（不问 = 第二次点「就用已传的」）。
+ * 从续传到结束一直占着这条录音的锁，别的标签这时点不动它。
+ */
+async function 保存已传(d: 录音给界面, 账号: string, 项目: string, 库: 片存储 | null, 就用: 保存问 | null): Promise<保存果> {
+  if (await 别窗在录(d.id)) return { 坏: true, 文: "另一个标签正在录或正在传这条，等它完了再保存" };
+  const 放 = await 占录音锁(d.id);
+  try {
+    let 新段有片 = 就用?.新段有片 || d.已收片.some((x) => x.段 > d.段数);
+    const 问 = (文: string, 能再试: boolean): 保存果 => ({ 问: { id: d.id, 文, 能再试, 新段有片, 有已传: 新段有片 || d.段数 > 0 } });
+    if (!就用) {
+      let 组: Awaited<ReturnType<typeof 读本机片>>;
+      try { 组 = await 读本机片(库, 账号, d.id); } catch { return 问("读不出这台设备上有没有没传完的录音，现在保存可能会少一截", true); }
+      if (组) {
+        const r = await 续传本机片({ 库, 账号, 项目, 令牌: d.令牌 ?? undefined, 组 });
+        新段有片 ||= r.已传片 > 0;
+        if (!r.成) {
+          if (r.错码 === 409 && (await 查服务端状态(d.id)) === "不在上传中") return { 坏: true, 文: `${r.为什么}。没传上去的还留在这台设备上` };
+          const 差 = 组.片数 - r.已传片;
+          const 约 = d.sourceKind === "网页录" ? `（最多约 ${(差 * 录音每片毫秒) / 1000} 秒）` : "";
+          return 问(`${r.为什么}，还有 ${差} 小段没传上去${约}。就用已传的，这几小段就不要了`, true);
+        }
+      } else if (新段有片 || d.段数 > 0) {
+        return 问("这台设备上没有没传完的录音。如果是在别的设备上录的，那边没传完的不会带上", false);
+      }
+    }
+    if (!新段有片 && d.段数 === 0) return { 坏: true, 文: "这条还没有声音传上来，没有可保存的" };
+    const 错 = await 叫(`/api/coach-rec/${d.id}/${新段有片 ? "finish" : "drop"}`);
+    if (错) return { 坏: true, 文: 错 };
+    const 尾 = 尾丢话(账号, d.id) ?? (有存不下记号(账号, d.id) ? "最后一小段没存上" : null);
+    if (就用) await 库?.清录音(账号, d.id).catch(() => {}); // 问过了：没传上去的不要了
+    清存不下记号(账号, d.id);
+    return 尾 ? { 坏: false, 文: `${尾}，时长可能偏短` } : null;
+  } finally { 放(); }
+}
+
 export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id, 选录音, 内容, 填 }: {
   projectId: string | null; 项目名: string;
   /** 这个表单上录不了的原因（贴纪要也一起灰） */
@@ -68,6 +113,9 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
   const [原文, set原文] = useState("");
   const [忙, set忙] = useState<string | null>(null);
   const [话, set话] = useState<{ 坏: boolean; 文: string } | null>(null);
+  const [问, set问] = useState<保存问 | null>(null);
+  const [在存, set在存] = useState<string | null>(null);
+  const 片库 = useRef<片存储 | null>(null);
   const 现项目 = useRef(projectId);
   useEffect(() => { 现项目.current = projectId; }, [projectId]);
   useRecEntry(读?.口 ? projectId : null);
@@ -108,6 +156,15 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
     else if (步 === "abandon" && d.id === 录音id) 选录音(null);
     刷();
   };
+  const 保存 = async (d: 录音给界面, 就用: 保存问 | null = null) => {
+    set忙(d.id); set在存(d.id); set话(null); set问(null);
+    片库.current ??= 建浏览器片存储();
+    const 果 = await 保存已传(d, 口.账号, projectId!, 片库.current, 就用).catch((): 保存果 => ({ 坏: true, 文: "没保存上，请重试" }));
+    set忙(null); set在存(null);
+    if (果 && "问" in 果) set问(果.问);
+    else set话(果);
+    刷();
+  };
   const 开录 = (续: 录音给界面 | null) => 开录音面板({ 面板: 沟通录音面板, projectId: projectId!, 项目名, 账号: 口.账号, 续, 关: 刷, 改传文件: () => set传({ 续: null }) });
   const 整理 = async () => {
     const 项目 = projectId!, 文 = 原文;
@@ -136,15 +193,20 @@ export function FollowRecBox({ projectId, 项目名, 不能录 = null, 录音id,
       </>)}
       {!都不能 && 草稿们.map((d) => {
         const 选着 = d.id === 录音id, 忙着 = 忙 === d.id;
+        const 问着 = d.status === "上传中" && 问?.id === d.id ? 问 : null;
         return (
           <div key={d.id} className="crec-pending" data-testid="follow-rec-draft" data-status={d.status}>
             <div className="crec-pending-h"><span className="crec-file-name">{d.文件名 ?? "现场录音"}</span><span className="crec-hint">{选着 ? "会随这条沟通一起保存" : d.status}</span></div>
             {d.错 && <div className="crec-warn" role="alert">{d.错}</div>}
             {选着 && d.确认?.转写 && <details><summary>看转写文字</summary><pre className="crec-transcript-t">{d.确认.转写}</pre></details>}
             {选着 && !d.确认?.要点 && <div className="crec-hint">请在下面的沟通内容里自己写</div>}
+            {在存 === d.id && <div className="crec-hint" role="status">正在保存，没传完的会先传上去</div>}
+            {问着 && <div className="crec-warn" role="alert" data-testid="follow-rec-ask">{问着.文}</div>}
             <div className="crec-acts">
               {d.status === "上传中" && d.sourceKind === "上传" && <Button size="small" disabled={!!录音灰} onClick={() => set传({ 续: d })}>接着传</Button>}
-              {d.status === "上传中" && d.sourceKind !== "上传" && <Button size="small" loading={忙着} onClick={() => void 做(d, "finish")}>保存已传的</Button>}
+              {d.status === "上传中" && d.sourceKind !== "上传" && !问着 && <Button size="small" loading={忙着} onClick={() => void 保存(d)}>保存已传的</Button>}
+              {问着 && (问着.能再试 ? <Button size="small" type="primary" onClick={() => void 保存(d)}>再试</Button> : <Button size="small" onClick={() => set问(null)}>先不保存</Button>)}
+              {问着?.有已传 && <Button size="small" onClick={() => void 保存(d, 问着)}>就用已传的</Button>}
               {d.status === "待提交" && <Button size="small" type="primary" loading={忙着} onClick={() => void 做(d, "submit")}>转文字并整理</Button>}
               {d.status === "待提交" && d.能补 && <Button size="small" disabled={!!录音灰} onClick={() => 开录(d)}>接着录</Button>}
               {!选着 && d.确认 && <Button size="small" type={d.确认.要点 ? "primary" : "default"} onClick={() => 选录音(d.id)}>{d.确认.要点 ? "填进下面" : "看着文字自己写"}</Button>}
