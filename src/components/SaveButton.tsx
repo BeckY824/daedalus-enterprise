@@ -5,7 +5,7 @@
  *   点一下 → 收成一颗小圆、里面转圈 → 成了：变绿、对勾 +「已保存」，停一下回到原样
  *                                    → 没成：变红「没保存上」，原因浮在按钮正上方（不是顶部提示），停一会儿回原样，可以再点
  *
- * 保存中按钮不收第二下（防连点：网慢时点三下建出三条，见 tests/modal-double-submit.test.ts 的来由）。
+ * 保存中按钮不收第二下；传了 成了 的，对勾停留时也不收（防连点：网慢时点三下建出三条，见 tests/modal-double-submit.test.ts 的来由）。
  * 宽度在几个具体 px 之间过渡（auto 过渡不了）：原宽 → 圆 → 内容宽 → 原宽，再放开成 auto。
  * 过渡的时长曲线在 globals.css（.save-btn，--t / --ease-spring），这里不写数；开了减弱动态直接到位。
  * 读屏：三态各说一句（aria-live），失败原因也读出来。
@@ -83,6 +83,8 @@ export default function SaveButton({
   const 原宽 = useRef(0);
   const 计时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   const 活着 = useRef(true);
+  /** 做 还没回来：同一下点两次时第二下的 态 还是旧的，只看 态 拦不住（第二次校验会作废第一次，先回来的把对勾冲掉，T-0519） */
+  const 跑着 = useRef(false);
   const 成了回调 = useRef(成了);
   useEffect(() => {
     成了回调.current = 成了;
@@ -128,7 +130,10 @@ export default function SaveButton({
   }, [态]);
 
   async function 存() {
-    if (态 === "存着" || disabled) return;
+    if (跑着.current || 态 === "存着" || disabled) return;
+    // 存成了、对勾放完就关框的：停留期再点会再建一条（T-0996）。没传 成了 的页面停着，改了要能接着存，不挡
+    if (态 === "成了" && 成了) return;
+    跑着.current = true;
     if (计时.current) clearTimeout(计时.current);
     const el = 键.current;
     if (el) {
@@ -141,6 +146,7 @@ export default function SaveButton({
     set因("");
     set态("存着");
     const 原因 = await 跑出原因(做);
+    跑着.current = false;
     if (!活着.current) return;
     if (原因 && 原因在别处?.(原因)) {
       回去();
