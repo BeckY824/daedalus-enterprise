@@ -273,8 +273,14 @@ describe("客户和项目在同一张表", () => {
 
   it("恢复已撤回的导入：项目和客户现在同一个人、这批要各换给不同的人，客户没恢复，项目也随客户留下（T-0935 总控定）", async () => {
     await 导("编造客户", "张伟", "编造项目", "张伟", "王强");
+    // 项目一是别的业务线的：客户换给李娜时不带它走，这批另外换给王强（同线的会先被客户带走，走不到这种情形）
+    await prisma.project.updateMany({ where: { name: "编造项目一" }, data: { bizLine: "外贸" } });
+    await prisma.entMember.update({ where: { userId: await 人("王强") }, data: { line: "外贸" } });
+    忘掉企业版范围();
     const 批 = await 导("编造客户", "李娜", "编造项目", "王强", "王强");
+    expect(await 归("编造客户", "编造项目")).toEqual(["李娜", "王强", "王强"]);
     expect((await 撤回一批(批, 我)).留下).toEqual([]);
+    expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "张伟", "王强"]);
     await 挂移交("张伟", "王强", "编造客户");
     const r = await 恢复一批(批, 我);
     expect(await 归("编造客户", "编造项目")).toEqual(["张伟", "张伟", "王强"]);
