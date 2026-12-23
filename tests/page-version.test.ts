@@ -148,7 +148,7 @@ describe("页面版本", () => {
     await new Promise((r) => setTimeout(r, 5));
     await prisma.contact.update({ where: { id: 外.id }, data: { name: "外二" } });
     await 该变("挂来的人改名");
-    await prisma.contactMethod.create({ data: { contactId: 外.id, customerId: 另.id, kind: "PHONE", value: "13900000099" } });
+    await prisma.contactMethod.create({ data: { contactId: 外.id, customerId: 另.id, kind: "phone", value: "13900000099", numberKey: "13900000099" } });
     await 该变("挂来的人加号码");
     await prisma.contactCustomer.create({ data: { contactId: 自.id, customerId: 另.id } });
     await 该变("挂到别家");

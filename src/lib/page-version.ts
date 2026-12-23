@@ -38,16 +38,17 @@ async function 联系人附件聚合(联系人ids: readonly string[]): Promise<�
  * 分两条查，各走各的索引：写成一条「本客户 或 联系人的主客户是本客户」会把全表扫一遍（客户页每次回来都问版本）
  */
 async function 挂靠串(客户id: string, 自己人: readonly string[]): Promise<string> {
-  const [挂来, 挂出] = await 看全部(() => Promise.all([
-    prisma.contactCustomer.findMany({
+  const 挂出: { id: string; note: string | null }[] = [];
+  const 挂来 = await 看全部(async () => {
+    for (const 段 of 分片(自己人)) 挂出.push(...await prisma.contactCustomer.findMany({ where: { contactId: { in: 段 }, customerId: { not: 客户id } }, select: { id: true, note: true } }));
+    return prisma.contactCustomer.findMany({
       where: { customerId: 客户id, contact: { customerId: { not: 客户id } } },
       select: { id: true, note: true, contact: { select: { updatedAt: true, contactMethods: { select: { createdAt: true } } } } },
-    }),
-    Promise.all(分片(自己人).map((段) => prisma.contactCustomer.findMany({ where: { contactId: { in: 段 }, customerId: { not: 客户id } }, select: { id: true, note: true } }))),
-  ]));
+    });
+  });
   return JSON.stringify([
     挂来.map((x) => [x.id, x.note, 时(x.contact.updatedAt), x.contact.contactMethods.length, Math.max(0, ...x.contact.contactMethods.map((m) => 时(m.createdAt)))]).sort(按首),
-    挂出.flat().map((x) => [x.id, x.note]).sort(按首),
+    挂出.map((x) => [x.id, x.note]).sort(按首),
   ]);
 }
 const 按首 = (a: unknown[], b: unknown[]) => (String(a[0]) < String(b[0]) ? -1 : 1);
