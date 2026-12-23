@@ -4,7 +4,7 @@
  * 只认这位历史里最后收进去、有天数的那一段（最近一次重设 / 续期之前那段）；已作废的不再往前找，别的历史段不动。
  * 作废 = 在历史那一段上记「哪天、谁」，不删；算顺延时跳过（某人的暂缓段们）
  */
-import { 三态扫过键, 加天, 算三态, type 三态事实 } from "./tri-state";
+import { 三态扫过键, 加天, 算三态, 项目挡着, type 三态事实 } from "./tri-state";
 import type { 组织 } from "./org";
 import type { 驻场历史段, 驻场暂缓存档, 驻场暂缓当前 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
@@ -71,6 +71,18 @@ export function 下遍进日(x: 三态事实, 三态: 组织规则["三态"], �
   return { r, 快进, 进日: 日 < 遍.扫日 ? 遍.扫日 : 日 };
 }
 
+/**
+ * 这些客户里夜扫收得走的，返回「按某份暂缓存档读他们的事实」：交接中、等审批放回、有同事在推项目挡着的不在里面。
+ * 「最早进公海」和「变成哪天」共用
+ */
+export async function 夜扫收得走(名下: string[], 规则: 组织规则, org: 组织, 现在: Date) {
+  const db = await import("./tri-state-db");
+  const 不收 = new Set([...(await db.交接挡住的(prisma, 名下)), ...(await (await import("./release-cap")).待审批的客户ids(prisma))]);
+  const ids = 名下.filter((id) => !不收.has(id));
+  // r.被挡 到该进公海那天才为真；还在即将回收的，有同事在推的项目到那天也收不走，这里就排掉
+  return async (按: 驻场暂缓存档) => [...(await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 }))].filter(([, x]) => !项目挡着(x.事实.项目们));
+}
+
 /** 撤销框里「前一段」那行：两段都去掉后，几位快进公海、客户的到期日从哪天变成哪天。只看不写；算不出来 / 三态没开 = null */
 export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓当前, 旧: 旧段, org: 组织, 现在: Date): Promise<连旧段预览 | null> {
   try {
@@ -81,14 +93,14 @@ export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓�
     const { 填错影响of, 名下们 } = await import("./tri-state-onsite");
     const 影响 = 数影响(await 填错影响of(后, c, org, 现在, { 旧, 原历史: 存.历史 }));
     if (!影响) return null;
-    const db = await import("./tri-state-db");
     const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
     const 遍 = await 读下遍(今天);
     return await 看全部(async () => {
       const ids = await 名下们(c.userId, 从旧段起(c, 旧), { poolInvalidAt: null });
+      const 读 = await 夜扫收得走(ids, 规则, org, 现在);
       const 到期日们 = async (按: 驻场暂缓存档) => {
         const 出 = new Map<string, string>();
-        for (const [id, x] of await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 })) {
+        for (const [id, x] of await 读(按)) {
           // 还在暂缓里的按「到期那天恢复」算现在的到期日
           const 算 = 下遍进日({ ...x.事实, 驻场暂缓中: false }, 规则.三态, 遍);
           if (!算 || 算.r.订单在推 || 算.r.被挡) continue;

@@ -22,12 +22,12 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { beijingDay } from "@/lib/business-clock";
 import { 查完再写 } from "@/lib/check-then-write";
-import { 加天, 差天, 算三态, 项目挡着, type 驻场暂缓段 } from "./tri-state";
+import { 加天, 差天, 算三态, type 驻场暂缓段 } from "./tri-state";
 import { 读组织, type 组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
-import { 可连旧段, 作废旧段, 从旧段起, 预览连旧段, 数影响, 读下遍, 下遍进日, type 旧段, type 连旧段预览, type 填错影响 } from "./tri-state-onsite-past";
+import { 可连旧段, 作废旧段, 从旧段起, 预览连旧段, 数影响, 读下遍, 下遍进日, 夜扫收得走, type 旧段, type 连旧段预览, type 填错影响 } from "./tri-state-onsite-past";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
@@ -325,14 +325,11 @@ export async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当
     return await 看全部(async () => {
       const 名下 = await 名下们(c.userId, 从旧段起(c, 连?.旧), { poolInvalidAt: null });
       if (!名下.length) return [];
-      const 不收 = new Set([...(await db.交接挡住的(prisma, 名下)), ...(await (await import("./release-cap")).待审批的客户ids(prisma))]);
-      const ids = 名下.filter((id) => !不收.has(id));
+      const 读 = await 夜扫收得走(名下, 规则, org, 现在);
       /** 每位哪天进公海；下一遍夜扫时还没到即将回收的、不收的不在里面 */
       const 进日们 = async (按: 驻场暂缓存档) => {
         const 出 = new Map<string, 快进客户>();
-        for (const [id, x] of await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 })) {
-          // r.被挡 到该进公海那天才为真；还在即将回收的，有同事在推的项目到那天也收不走，这里就排掉
-          if (项目挡着(x.事实.项目们)) continue;
+        for (const [id, x] of await 读(按)) {
           const 算 = 下遍进日(x.事实, 规则.三态, 遍);
           if (!算?.快进) continue;
           出.set(id, { id, 名: 通知里的客户名(x), 线: x.bizLine, 主: x.salesOwnerId, 进日: 算.进日 });

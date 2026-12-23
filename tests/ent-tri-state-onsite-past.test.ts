@@ -86,6 +86,18 @@ describe("驻场暂缓 · 填错了，前一段也去掉", () => {
     expect(r.连旧段.变化.map((x) => x.新)).toEqual([r.连旧段.影响.最早日]);
   });
 
+  it("框里「变成哪天」只数夜扫收得走的：交接中、等审批放回、有同事项目挡着的不数", async () => {
+    await 客(10);
+    const 交 = await 客(9), 批 = await 客(8), 挡 = await 客(7);
+    await prisma.entHandover.create({ data: { kind: "转让", fromUserId: 乙, toUserId: 丙, byUserId: 乙, customerIds: JSON.stringify([交]) } });
+    await prisma.entReleaseCap.create({ data: { userId: 乙, day: 日(0), kind: "customer", targetId: 批, status: "待审批" } });
+    await prisma.project.create({ data: { name: "项目", customerId: 挡, ownerId: 丙, creatorId: 丙, createdAt: 时(-300) } });
+    await 续过的();
+    const r = await 预览填错撤销(管, 乙, 日(14), 时(16));
+    if (!r.ok || !r.连旧段) throw new Error("没算出来");
+    expect(r.连旧段.变化).toEqual([{ 原: 日(61), 新: 日(33), 数: 1 }]);
+  });
+
   it("只选填错了：前一段照旧算暂缓", async () => {
     await 客(10);
     await 续过的();
