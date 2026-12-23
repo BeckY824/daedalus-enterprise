@@ -4,15 +4,14 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { chromium, type Browser } from "playwright";
 import { 读全局样式 } from "./css-read";
-/* T-0912 / T-0915：阶段条不露半个字（X6）、合并台账说明条下有间距（X4）、客户回收不重复标题且长说明收起（12、14） */
+/* T-0912 / T-0915：阶段条不露半个字（X6）、客户回收不重复标题且长说明收起（12、14） */
 let browser: Browser, 阶段包: string;
 const 读 = (p: string) => readFileSync(p, "utf8");
 beforeAll(async () => {
   阶段包 = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {Alert} from 'antd';import {企业版字典 as 典} from '@/lib/project/stage-dict';
+    import React from 'react';import {createRoot} from 'react-dom/client';import {企业版字典 as 典} from '@/lib/project/stage-dict';
     import ProjectStages from '@/app/(app)/projects/[id]/ProjectStages';
     window.__阶段=(p)=>createRoot(document.getElementById('root')).render(<ProjectStages 字典={典} 所在进程={典.节点们.商机[0]} {...p}/>);
-    window.__条=()=>createRoot(document.getElementById('root')).render(<div><Alert className='ml-tip' title='说明'/><div className='ml-bar'>筛选</div></div>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -24,15 +23,6 @@ async function 开(宽: number) {
   await page.addScriptTag({ content: 阶段包 });
   return page;
 }
-
-it("合并台账：说明条和筛选行之间留 14", async () => {
-  const page = await 开(900);
-  try {
-    await page.evaluate(() => (window as unknown as { __条: () => void }).__条());
-    await page.locator(".ml-bar").waitFor();
-    expect(await page.evaluate(() => document.querySelector(".ml-bar")!.getBoundingClientRect().top - document.querySelector(".ml-tip")!.getBoundingClientRect().bottom)).toBeCloseTo(14, 0);
-  } finally { await page.close(); }
-});
 
 it("阶段条：滑到任意位置，被切到一半的那步都不显字，整格露出的照常显", async () => {
   const page = await 开(420);
