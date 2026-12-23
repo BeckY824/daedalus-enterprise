@@ -24,7 +24,7 @@ import { getLlmConfig, type LlmConfig } from "./llm-config";
 import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
-import { 认余额不足, 记AI恢复 } from "./enterprise/ai-balance";
+import { 换断供话, 记上游错, 记AI恢复 } from "./enterprise/ai-balance";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
@@ -212,14 +212,14 @@ async function chatRaw(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpts, 
     return await chatRaw主(cfg, messages, opts, useJsonFormat, stream, tools, 状态);
   } catch (e) {
     // 超时路径已在 chatRaw主 里把最后一趟改发了备用：备用也没成，抛主模型那次的原错误，人点停照抛
-    if (状态.已换) throw e instanceof Error && e.name === "AbortError" ? e : (状态.主错 ?? e);
+    if (状态.已换) throw e instanceof Error && e.name === "AbortError" ? e : await 换断供话(cfg, 状态.主错 ?? e, e);
     const 因 = 备 ? 换备用的原因(e, opts) : null;
-    if (!备 || !因 || 备 === (opts.model ?? cfg.model)) throw e;
+    if (!备 || !因 || 备 === (opts.model ?? cfg.model)) throw await 换断供话(cfg, e);
     console.warn(`[llm] 换备用模型 ${备}：${因}`);
     try {
       return await chatRaw主(cfg, messages, { ...opts, model: 备, 不重发: true }, useJsonFormat, stream, tools, { 起: 状态.起, 备: null, 已换: true });
     } catch (e2) {
-      throw e2 instanceof Error && e2.name === "AbortError" ? e2 : e;
+      throw e2 instanceof Error && e2.name === "AbortError" ? e2 : await 换断供话(cfg, e, e2);
     }
   }
 }
@@ -385,8 +385,8 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
     const 网关的 = /\/api\/gateway\/v1\/?$/.test(cfg.baseUrl) || /"type"\s*:\s*"gateway_error"/.test(errText);
     if (!网关的) console.warn(`[llm] 接口返回 ${res.status}：${errText.slice(0, 300)}`);
     记调用失败({ status: res.status }, 模型, opts.feature, 起);
-    const 断供话 = opts.不换备用 ? null : await 认余额不足(cfg, res.status, errText); // 测试连接照给原文、不发通知（T-0925）
-    throw Object.assign(new Error(断供话 ?? (网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`)), { status: res.status });
+    const 错 = Object.assign(new Error(网关的 ? AI报错人话(res.status, errText) : `接口返回 ${res.status}：${errText}`), { status: res.status });
+    throw opts.不换备用 ? 错 : 记上游错(错, res.status, errText); // 余额不足等整次没成再认（chatRaw）；测试连接照给原文、不发通知（T-0925）
   }
   if (!opts.不换备用) await 记AI恢复(cfg, 起);
   // 点数计量（P2-L1e）：只有入口外层开了计量上下文才记；没开（c2 现在所有调用）这一行什么都不做。
