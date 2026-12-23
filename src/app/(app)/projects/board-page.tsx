@@ -9,7 +9,7 @@ import { 读项目列表 } from "@/lib/project/list";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能新建, 只看新建挡话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能新建 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 离职交接入口 } from "@/lib/enterprise/offboard-handover";
 import { 看板三态点 } from "@/lib/project/board-tri-dots";

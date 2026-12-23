@@ -30,6 +30,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { showUndo } from "@/components/UndoBar";
 import type { 做的结果 } from "@/lib/confirm-result";
 import PoolAssignPicker from "./PoolAssignPicker";
+import PoolResultNote, { type 没到 } from "./PoolResultNote";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
@@ -217,26 +218,10 @@ const 行名 = (r: 公海行) => (r.种 === "项目" ? r.项目名 ?? r.客户�
 /** 提示条里叫这一行：项目行写明是项目，别读成客户被领走 / 分走（11-03 B2-6：只动了项目，提示写的是客户名） */
 const 叫 = (r: 公海行) => (r.种 === "项目" && r.项目名 ? `项目「${r.项目名}」` : `「${行名(r)}」`);
 
-type 没到 = { 名: string; 原因: string };
 /** 领取 / 分配做完的结果：调用方决定写在哪（行下、批量条里、表格上方），不弹顶部提示 */
 type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
-
-/** 表格上方一条就地提示：这一批有几个没领到 / 没分出去，能展开看每一条为什么，可以关掉 */
-function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没到[]; 关: () => void }) {
-  const [展开, set展开] = useState(false);
-  return (
-    <div className="pool-note" role="status">
-      <div className="pool-note-h">
-        <span>{文案}</span>
-        {没领到.length > 0 && <Button type="link" size="small" onClick={() => set展开(!展开)}>{展开 ? "收起" : "看原因"}</Button>}
-        <Button type="text" size="small" aria-label="关掉这条提示" icon={<CloseOutlined />} onClick={关} />
-      </div>
-      {展开 && <ul className="pool-note-list">{没领到.map((x, i) => <li key={i} className="muted">{x.名}：{x.原因}</li>)}</ul>}
-    </div>
-  );
-}
 
 export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
@@ -1189,7 +1174,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         汇总={结果 || 截断 || 回收站只读 || 分线 ? (
           <>
             {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
-            {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
+            {结果 && <PoolResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
             {截断 && <div className="muted pool-cut">公海里太多了，这里只列最近入池的 {数(总数)} 条；更早的请用搜索找</div>}
           </>

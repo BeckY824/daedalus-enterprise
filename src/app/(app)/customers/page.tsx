@@ -35,7 +35,7 @@ import { 本线能转的 } from "@/lib/enterprise/line-transfer";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色, 只看的人, 只看新建挡话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";

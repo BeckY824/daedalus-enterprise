@@ -17,6 +17,7 @@ import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import { 搜索时显示的列 } from "@/lib/project/board-search";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
+import { 分配果标 } from "./AssignResultTag";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
 import { useCustomFilters } from "@/components/CustomFilters"; import ProjectQuickChips from "./ProjectQuickChips";
@@ -1130,13 +1131,6 @@ export default function ProjectsView({
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );
-}
-
-/** 分配结果写在行末那一格：分成了「已分给 X ✓」（悬停看为什么分给他），没分写原因（一行放不下省略、悬停看全） */
-function 分配果标({ 果 }: { 果: { ok: true; 接手人: string; 为什么?: string } | { ok: false; error: string } }) {
-  return 果.ok
-    ? <Tag color="success" className="assign-done" title={果.为什么}>已分给 {果.接手人} ✓</Tag>
-    : <span className="assign-fail" title={果.error}>没分：{果.error}</span>;
 }
 
 /** 企业版超时回收：快到回收日的项目标一下（10-27）。标签直接写哪天，不用悬停；文字和项目详情同一套（recycle-text.ts） */

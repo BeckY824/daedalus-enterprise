@@ -8,7 +8,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 负责人候选 } from "@/lib/owners";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读组织, 权限组织 } from "@/lib/enterprise/org";
-import { 能新建, 能管公海, 只看新建挡话 } from "@/lib/enterprise/permissions";
+import { 能新建, 能管公海 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 能分配 } from "@/lib/enterprise/lead-assign";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";

@@ -25,6 +25,7 @@ import { 外贸键 } from "../customer-extra";
 import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
 import { 换负责人碰上移交 } from "./owner-blocks";
 import { 对照数据, 对照没动, 退对照 } from "./revert-ref";
+import { 解, 客户这批要换回负责人 } from "./revert-owner";
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
@@ -88,14 +89,6 @@ function 留下名of(detail: string): string {
 export const 带走对不上话 = "导入时随客户带过去的计划、待办或项目之后又被改过（换了人、做完了或删了）";
 
 const J = (v: unknown) => JSON.stringify(v);
-function 解<T>(s: string | null | undefined, 缺: T): T {
-  if (!s) return 缺;
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return 缺;
-  }
-}
 const 空账 = (动作: 账["动作"]): 账 => ({ 动作, 删掉: 0, 还原: 0, 恢复: 0, 留下数: 0, 留下: [] });
 
 /** 现值在 期望 的每一格上都一样 */
@@ -349,17 +342,6 @@ export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promis
 const 叫法 = (kind: string) => (kind === "sync" ? "同步" : kind === "resolve" ? "冲突处理" : "导入");
 
 /* ───────────────────────── 撤一行 ───────────────────────── */
-
-/** 项目所属客户在这一批里换过负责人、撤回要换回别人：没换过（或这批里没有这位客户的行）就不会因移交留下，项目照旧撤（T-0933） */
-async function 客户这批要换回负责人(tx: Tx, 批次Id: string, 项目Id: string): Promise<boolean> {
-  const p = await tx.project.findUnique({ where: { id: 项目Id }, select: { customerId: true, customer: { select: { salesOwnerId: true } } } });
-  if (!p?.customerId) return false;
-  const 行们 = await tx.entImportRow.findMany({ where: { batchId: 批次Id, entity: "customer", targetId: p.customerId, kind: "update" }, select: { before: true, written: true } });
-  return 行们.some((r) => {
-    const 原 = 解<值表>(r.before, {});
-    return "salesOwnerId" in 原 && "salesOwnerId" in 解<值表>(r.written, {}) && 原.salesOwnerId !== p.customer?.salesOwnerId;
-  });
-}
 
 type 一行结果 = "删掉" | "还原" | "无";
 

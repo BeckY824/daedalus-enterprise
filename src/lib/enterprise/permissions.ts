@@ -671,15 +671,11 @@ export function 能给客户建项目(me: 谁, org: 组织 | null, 客户只读:
   return 能新建和领取(me, org) && !客户只读;
 }
 
-/** 新建按钮灰着写的那句：只有设了「只看某人」的给（T-0929）；别的不能新建的人照旧不摆 = undefined */
-export const 只看新建挡话 = (org: 组织 | null, id: string): string | undefined => (只看的人(org, id) && !没设业务角色(org, id) && !只读角色({ id }, org) ? 只看某人要改话 : undefined);
-
 /** 新建项目（建档向导）挡在哪：能 = null；只读管理员说只能看，没设业务角色说去设（11-03 D3-7 ④）；设了「只看某人」说只能看（T-0929） */
 export function 不能新建项目话(me: 谁, org: 组织 | null): string | null {
   if (能新建(me, org)) return null;
   if (能新建和领取(me, org)) return 角色不能新建话; // 开关挡的：有业务角色、不是只读，只是角色不在 销售 / 渠道运营 / 项目运营
-  if (org && 只读角色(me, org)) return 只读话of(me, org);
-  return org && !没设业务角色(org, me.id) && 只看的人(org, me.id) ? 只看某人话 : 没业务角色不能新建话;
+  return org && 只读角色(me, org) ? 只读话of(me, org) : org && !没设业务角色(org, me.id) && 只看的人(org, me.id) ? 只看某人话 : 没业务角色不能新建话;
 }
 
 /**
