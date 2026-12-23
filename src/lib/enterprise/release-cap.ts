@@ -90,7 +90,7 @@ export type 拆分结果 =
  */
 export async function 占额度们(
   tx: Prisma.TransactionClient, me: 谁, org: 组织 | null, kind: "customer" | "project", 目标们: string[],
-  带: { reason?: string | null; opts?: Record<string, unknown> | null; 上限?: number } = {}, 现在: Date = new Date(),
+  带: { reason?: string | null; /** 给函数 = 每个目标各存各的（整批客户退回，线索判断按客户分开） */ opts?: Record<string, unknown> | null | ((targetId: string) => Record<string, unknown> | null); 上限?: number } = {}, 现在: Date = new Date(),
 ): Promise<拆分结果> {
   if (!企业版() || !org || 是系统管理员(me, org)) return { ok: true, 直接: [...目标们], 挂起: [], 已挂着: [], 审批人: null, 受限: false };
   const 挂着 = new Set((await tx.entReleaseCap.findMany({ where: { kind, targetId: { in: 目标们 }, status: "待审批" }, select: { targetId: true } })).map((r) => r.targetId));
@@ -105,9 +105,12 @@ export async function 占额度们(
   if (挂起.length && !审批人) return { ok: false, error: 额度话.没人可批 };
   const day = beijingDay(现在);
   const 原因 = 带.reason ?? null;
-  const opts = 带.opts && Object.keys(带.opts).length ? JSON.stringify(带.opts) : null;
-  if (直接.length) await tx.entReleaseCap.createMany({ data: 直接.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "已放回", reason: 原因, opts, createdAt: 现在 })) });
-  if (挂起.length) await tx.entReleaseCap.createMany({ data: 挂起.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "待审批", reason: 原因, opts, approverId: 审批人!.直属, createdAt: 现在 })) });
+  const opts = (targetId: string) => {
+    const o = typeof 带.opts === "function" ? 带.opts(targetId) : 带.opts;
+    return o && Object.keys(o).length ? JSON.stringify(o) : null;
+  };
+  if (直接.length) await tx.entReleaseCap.createMany({ data: 直接.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "已放回", reason: 原因, opts: opts(targetId), createdAt: 现在 })) });
+  if (挂起.length) await tx.entReleaseCap.createMany({ data: 挂起.map((targetId) => ({ userId: me.id, day, kind, targetId, status: "待审批", reason: 原因, opts: opts(targetId), approverId: 审批人!.直属, createdAt: 现在 })) });
   return { ok: true, 直接, 挂起, 已挂着, 审批人, 受限: true };
 }
 

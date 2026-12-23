@@ -1216,7 +1216,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
   // M-公海-15（11-05 用户）：手动退回先查联系方式；建项目向导「公海捞取」（分配放行）不是退回，不查
   const 号码表 = 企业版() && !选项?.分配放行 ? await 退回号码种类表() : null;
   const 额度上限 = !选项?.分配放行 && !选项?.跳过限额 ? await 每日上限() : 0; // 事务里不再另走连接读设置（非企业版时 占额度们 自己放行，不看这个数）
-  const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 别处判过的、不是退回的不重复问
+  const 判断闸 = await 备单条判断(选项?.分配放行 || 选项?.验证放行 || 选项?.三选一 ? { 没问过: true } : 选项?.判断); // 不问的三处见 备单条判断
   let 客户也进了: string | null = null, 挂起: { 审批人: string[]; 行id: string } | null = null;
   const r: Awaited<ReturnType<typeof 放回公海>> = await 查完再写(async (tx) => {
     客户也进了 = null; 挂起 = null;
@@ -1236,7 +1236,7 @@ export async function 放回公海(me: 谁, projectId: string, 原因?: unknown,
     }
     const 等着 = 选项?.验证放行 ? null : await 等复核拦(tx, p.id);
     if (等着) return { ok: false as const, error: 等着 };
-    const 核 = 判断闸(p.phase); if (!核.ok) return 核;
+    const 核 = 判断闸(p); if (!核.ok) return 核;
     // E-612：单人单日放回公海超 20 条，第 21 条起挂待直属上级审批（计数、挂起和下面的放回同一笔事务）。
     // 向导「公海捞取」不是退回、批准后照申请人再放（跳过限额）不走这里
     if (企业版() && !选项?.分配放行 && !选项?.跳过限额) {

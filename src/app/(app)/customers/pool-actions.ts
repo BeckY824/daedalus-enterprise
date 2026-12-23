@@ -214,6 +214,22 @@ export async function 放进公海(ids: string[], 原因?: unknown, 线索判断
   return 在一轮里(async () => 放进公海核心(await requireUser(), ids, 原因, false, { 值: 线索判断 }));
 }
 
+/** 有权限退的这几位里，哪些因为什么退不了（只查）。真退和退回框的线索判断预告共用，免得框里数的线索和真退时要不要判断对不上 */
+async function 退回拦截<T extends { id: string; salesOwnerId: string }>(有权限: T[]) {
+  const 查 = 企业版() && 有权限.length > 0;
+  // 名下有没结束的订单阶段项目的不能放（11-03 完成度 B1-4，同项目放回公海「订单阶段的项目不能放回公海」）。不按谁在看限定：别人负责的订单项目也算
+  const 订单们 = !查 ? [] : await 看全部(() => prisma.project.findMany({ where: { customerId: { in: 有权限.map((c) => c.id) }, pooledAt: null, result: null, phase: { notIn: [...能进公海的阶段] } }, select: { customerId: true, name: true, ownerId: true }, orderBy: { createdAt: "asc" } }));
+  const 有订单 = new Set(订单们.map((p) => p.customerId));
+  // 正在转让交接中的不能放（11-03 完成度 C3-2）：放了接手人确认后客户归他、公海那行还在，他看不到也领不到。别人发起的交接也算
+  const 交接中 = 查 ? await 看全部(() => 交接中的客户(有权限.map((c) => c.id))) : new Set<string>();
+  // P-公海-06 / M-公海-02 例外二：名下有同事负责、还没结束的项目的不能放（同事的项目不跟着进公海，客户进了他就跟不了）
+  const 同事在推 = 查 ? await 有同事在推的客户(prisma, 有权限) : new Set<string>();
+  // M-公海-15（11-05 用户）：客户电话、联系人、项目联系人的号码要有、而且全对才能放（谁放都一样）
+  const 号码错 = 查 ? await 看全部(async () => 客户退回前查联系方式(prisma, 有权限.map((c) => c.id), await 退回号码种类表())) : new Map<string, string>();
+  const 验证中 = 查 ? await 客户验证中不能放公海(prisma, 有权限.map((c) => c.id)) : new Map<string, string>(); // X-77「推进和放公海都拦」（审核 11-18 P0）：放了验证状态被清、市场复核这一步就没了
+  return { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放: 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id)) };
+}
+
 /** 放进公海的实际工作（不导出：导出的 server action 谁都能调、me 不能由前端传）。跳过限额 = 批准后照申请人再放，不再占当日额度（E-612） */
 async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, ids: string[], 原因: unknown, 跳过限额: boolean, 带判: 退回判断来源): Promise<公海结果> {
   const b = await getBusiness();
@@ -227,26 +243,9 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
   const 组织 = await 权限组织();
   // P-公海-02：能放回 = 能转让（负责人本人、实线直属上级、条线总管理、系统管理员），逐位判；按钮同一处判（P-公海-05）
   const 有权限 = 这些.filter((c) => 能放回客户公海(me, { salesOwnerId: c.salesOwnerId, 在公海: !!c.pool }, 组织));
-  // 企业版：名下有没结束的订单阶段项目的不能放（11-03 完成度 B1-4，同项目放回公海「订单阶段的项目不能放回公海」）。
-  // 不按谁在看限定：别人负责的订单项目也算
-  const 订单们 = 企业版() && 有权限.length
-    ? await 看全部(() => prisma.project.findMany({
-        where: { customerId: { in: 有权限.map((c) => c.id) }, pooledAt: null, result: null, phase: { notIn: [...能进公海的阶段] } },
-        select: { customerId: true, name: true, ownerId: true }, orderBy: { createdAt: "asc" },
-      }))
-    : [];
-  const 有订单 = new Set(订单们.map((p) => p.customerId));
+  const { 订单们, 有订单, 交接中, 同事在推, 号码错, 验证中, 能放 } = await 退回拦截(有权限);
   const 订单人名 = new Map((订单们.length ? await 分段查([...new Set(订单们.map((p) => p.ownerId).filter(Boolean))], (段) => 看全部(() => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))) : []).map((u) => [u.id, u.name] as const));
   const 订单项目 = 订单项目说法(订单们, me.id, 订单人名);
-  // 正在转让交接中的不能放（11-03 完成度 C3-2）：放了接手人确认后客户归他、公海那行还在，他看不到也领不到。别人发起的交接也算
-  const 交接中 = 企业版() && 有权限.length ? await 看全部(() => 交接中的客户(有权限.map((c) => c.id))) : new Set<string>();
-  // P-公海-06 / M-公海-02 例外二：名下有同事负责、还没结束的项目的不能放（同事的项目不跟着进公海，客户进了他就跟不了）
-  const 同事在推 = 企业版() && 有权限.length ? await 有同事在推的客户(prisma, 有权限) : new Set<string>();
-  // M-公海-15（11-05 用户）：客户电话、联系人、项目联系人的号码要有、而且全对才能放（谁放都一样）
-  const 号码错 = 企业版() && 有权限.length ? await 看全部(async () => 客户退回前查联系方式(prisma, 有权限.map((c) => c.id), await 退回号码种类表())) : new Map<string, string>();
-  // X-77「推进和放公海都拦」（审核 11-18 P0）：名下有线索在验证中的不能放，放了验证状态被清、市场复核这一步就没了
-  const 验证中 = 企业版() && 有权限.length ? await 客户验证中不能放公海(prisma, 有权限.map((c) => c.id)) : new Map<string, string>();
-  const 能放 = 有权限.filter((c) => !有订单.has(c.id) && !交接中.has(c.id) && !同事在推.has(c.id) && !号码错.has(c.id) && !验证中.has(c.id));
   // 同事的项目平时看不到，被拦时写项目名和负责人（E-1016，Even 12-08 选 A；原来 P-看-12 例外只说个数），按选的先后列
   const 被同事拦 = 有权限.filter((c) => 同事在推.has(c.id)).sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   // 别的照放时提示条只说「N 位…没放」，那就带上客户名
@@ -289,13 +288,13 @@ async function 放进公海核心(me: Awaited<ReturnType<typeof requireUser>>, i
         额错 = null;
         const 核 = await 判断闸(tx, 能放);
         if (!核.ok) { 额错 = 核.error; return []; }
-        const 额 = 跳过限额 ? null : await 占额度们(tx, me, 组织, "customer", 能放.map((c) => c.id), { reason: 选.值 ?? null, 上限: 额度上限, opts: 核.opts });
+        const 额 = 跳过限额 ? null : await 占额度们(tx, me, 组织, "customer", 能放.map((c) => c.id), { reason: 选.值 ?? null, 上限: 额度上限, opts: 核.存 });
         if (额 && !额.ok) { 额错 = 额.error; return []; }
         if (额 && 额.ok) 拆 = 额;
         const 直 = new Set(额 && 额.ok ? 额.直接 : 能放.map((c) => c.id));
         const 放 = 能放.filter((c) => 直.has(c.id));
-        判断 = 放.length ? 核.判断 : null;
-        return 放.length ? 放进公海连项目(tx, 放, me.id, reason, 核.判断) : [];
+        判断 = 放.some((c) => 核.线索?.has(c.id)) ? 核.判断 : null; // 有线索的那几位都挂了审批，这次直接放的就没有判断
+        return 放.length ? 放进公海连项目(tx, 放, me.id, reason, 判断) : [];
       })
     : (await prisma.customerPool.createMany({ data: 能放.map((c) => ({ customerId: c.id, userId: me.id, reason })) }), []);
   if (额错) return { ok: false, error: 额错 };
@@ -1298,7 +1297,7 @@ const 驳回理由上限 = 200;
 /** 放回前预告：会有几条挂待上级审批、找谁批（release-cap.ts 算放回额度）；带 ids 再看要不要先做线索判断（T-0853，return-judge.ts） */
 export async function 放回额度预告(条数: number, ids?: string[]): Promise<放回额度 & { 线索判断?: 退回判断预告 }> {
   const me = await requireUser();
-  const 判 = ids ? await 退回线索判断预告(me, ids, 放进公海一次最多) : null;
+  const 判 = ids ? await 退回线索判断预告(me, ids, 放进公海一次最多, async (选, 们) => ((await 虚线只读挡(defaultClient, 选)) ? [] : (await 退回拦截(们)).能放)) : null;
   return { ...(await 算放回额度(me, 条数)), ...(判 ? { 线索判断: 判 } : {}) };
 }
 

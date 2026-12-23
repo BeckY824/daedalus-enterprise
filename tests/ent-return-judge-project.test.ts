@@ -140,6 +140,17 @@ describe("开关开着", () => {
     expect(r.error).toContain("订单阶段");
   });
 
+  it("「仅记录用」的项目不归线索判定管：不问、不拦、不记；推进出潜客培育就照常问", async () => {
+    const p = await 项目(乙, "记录用", { phase: "线索", node: "潜客培育" }), q = await 项目(乙, "推进了的", { phase: "线索", node: "线索推进" });
+    await raw.project.updateMany({ where: { id: { in: [p, q] } }, data: { source: "record-only" } });
+    expect(await 以(乙, () => 预告(p))).toBeNull();
+    expect((await 以(乙, () => 放回项目公海(p))).ok).toBe(true);
+    expect((await 现(p)).pooledAt).not.toBeNull();
+    expect(await 判断们()).toEqual([]);
+    expect(await 以(乙, () => 预告(q))).toHaveLength(3);
+    expect((await 以(乙, () => 放回项目公海(q))).ok).toBe(false);
+  });
+
   it("上级、管理员代放一样问；退不了的人预告里不透露", async () => {
     const p = await 项目(乙, "代放线索");
     expect(await 以(丙, () => 预告(p))).toBeNull();
@@ -249,6 +260,8 @@ describe("看得见的话", () => {
   it("开关名两半都说得通；X³ 的退回步骤提到线索判断", () => {
     expect(规则.退回前判断.名).not.toContain("整位客户");
     expect(规则.退回前判断.说明).toMatch(/单条|单个项目/);
+    expect(规则.退回前判断.说明, "三选一没选过判断，不能写成已经判过").not.toMatch(/冷项目三选一[^；。]*已经判过/);
+    expect(规则.退回前判断.说明).toMatch(/冷项目三选一.*不再问/);
     expect(操作步骤表).toContain("线索判断");
     expect(操作步骤表).toContain("项目退回公海");
   });

@@ -3,7 +3,8 @@
  *   - 开关「退回前判断」默认关：关着时不问、不记、不拦，和原来一样
  *   - 开着：这次退的客户里有会跟着进公海的线索，没带判断就整批拒（服务端判，不靠弹框）；一次退多位只要一个判断，只落到线索上
  *   - 名下没线索的不问；判断记一行线索验证记录（EntLeadVerifyLog），节点不动；8 秒内撤销一起撤掉
- *   - 超每日限额挂审批的：判断跟着申请走，批准时照记；系统自动收回不问
+ *   - 超每日限额挂审批的：判断跟着申请走、按客户分开存（判过哪几条线索一起存），批准时照记，多出没判过的线索不放；系统自动收回不问
+ *   - 「仅记录用」的项目不归线索判定管：不问、不挡、不记
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -20,7 +21,9 @@ import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则, 默认开的规则 } from "@/lib/enterprise/rules";
-import { 每日上限设置键 } from "@/lib/enterprise/release-cap";
+import { 每日上限设置键, 待我批的放回 } from "@/lib/enterprise/release-cap";
+import { 权限组织 } from "@/lib/enterprise/org";
+import { 仅记录用来源, 仅记录用阶段, 仅记录用节点 } from "@/lib/project/system-created";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 撤销公海, 批准放回, 退回原因选项, 放回额度预告, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
@@ -200,6 +203,37 @@ describe("开关开着", () => {
     expect(await 以(乙, async () => 放进公海([c], await 原因(), "有效但不想跟"))).toMatchObject({ ok: true, updated: 1 });
   });
 
+  it("只有「仅记录用」项目的客户：不问、不挡、不记；和线索混着时只数、只记真线索；推进出潜客培育就照常问", async () => {
+    const 仅记 = async (cid: string, 名: string) => { const id = await 项目(乙.id, cid, 名, { phase: 仅记录用阶段, node: 仅记录用节点 }); await raw.project.update({ where: { id }, data: { source: 仅记录用来源 } }); return id; };
+    const a = await 客户(乙.id, "只有记录用"), b = await 客户(乙.id, "混着的"), d = await 客户(乙.id, "推进了的");
+    const ra = await 仅记(a, "记录一"), rb = await 仅记(b, "记录二"), rd = await 仅记(d, "记录三");
+    const pb = await 项目(乙.id, b, "真线索");
+    expect(await 以(乙, () => 退回线索判断预告([a]))).toBeNull();
+    expect(await 以(乙, async () => 放进公海([a], await 原因()))).toMatchObject({ ok: true, updated: 1 });
+    expect((await raw.project.findUnique({ where: { id: ra } }))!.pooledAt).not.toBeNull();
+    expect(await 以(乙, () => 退回线索判断预告([b]))).toMatchObject({ 线索: 1 });
+    expect(await 以(乙, async () => 放进公海([b], await 原因(), "需培育"))).toMatchObject({ ok: true, updated: 1 });
+    expect((await raw.project.findUnique({ where: { id: rb } }))!.pooledAt).not.toBeNull();
+    expect((await 判断们()).map((x) => x.projectId)).toEqual([pb]);
+    await raw.project.update({ where: { id: rd }, data: { node: "线索推进" } });
+    expect((await 以(乙, async () => 放进公海([d], await 原因()))).ok).toBe(false);
+  });
+
+  it("预告只数自己这次退得了的客户：同事在推、有订单、验证中、号码不对的都不数，和服务端要不要判断一致", async () => {
+    const 空 = await 客户(乙.id, "没线索"), 同 = await 客户(乙.id, "同事在推"), 单 = await 客户(乙.id, "有订单"), 验 = await 客户(乙.id, "验证中"), 号 = await 客户(乙.id, "号码不对");
+    for (const c of [同, 单, 号]) await 项目(乙.id, c, "自己的线索");
+    await 项目(丙.id, 同, "同事的");
+    await 项目(乙.id, 单, "订单", { phase: "订单", node: "合同签订" });
+    await raw.entLeadVerify.create({ data: { projectId: await 项目(乙.id, 验, "等复核的"), verdict: "无效", pending: "市场复核" } });
+    await raw.contact.updateMany({ where: { customerId: 号 }, data: { phone: "12" } });
+    const 批 = [空, 同, 单, 验, 号];
+    expect(await 以(乙, () => 退回线索判断预告(批))).toBeNull();
+    const 有 = await 客户(乙.id, "退得了的");
+    await 项目(乙.id, 有, "退得了的线索");
+    expect(await 以(乙, () => 退回线索判断预告([...批, 有]))).toMatchObject({ 线索: 1 });
+    expect(await 以(乙, async () => 放进公海(批, await 原因()))).toMatchObject({ ok: true, updated: 1, 同事在推: 1, 有订单: 1, 验证中: 1, 联系方式不全: 1 });
+  });
+
   it("系统自动收回（重复咨询）：不问、不拦、不记", async () => {
     const c = await 客户(乙.id, "系统收回客户");
     await 项目(乙.id, c, "系统收回线索");
@@ -248,5 +282,77 @@ describe("超每日限额挂审批", () => {
     expect(r).toMatchObject({ ok: true, 批了: 0 });
     if (r.ok) expect(r.没成[0].原因).toContain("线索判断");
     expect(await 在公海(c)).toBe(false);
+  });
+
+  const 待批行 = async (c: string) => (await raw.entReleaseCap.findFirst({ where: { targetId: c, status: "待审批" } }))!;
+  /** 批准后没放成：没进公海、一条判断都没记、原因说要重新选 */
+  const 没放成 = async (c: string, 行id: string) => {
+    const r = await 以(上级, () => 批准放回([行id]));
+    expect(r).toMatchObject({ ok: true, 批了: 0 });
+    if (r.ok) expect(r.没成[0].原因).toContain("线索判断");
+    expect(await 在公海(c)).toBe(false);
+    expect((await raw.project.findMany({ where: { customerId: c } })).every((p) => !p.pooledAt)).toBe(true);
+  };
+
+  it("甲：一批两位都挂审批，没线索的那位不存判断、审批页不显示；批准前他新有了线索 → 不放、不记；有线索的那位照放照记", async () => {
+    await 开();
+    const a = await 客户(乙.id, "有线索"), b = await 客户(乙.id, "没线索");
+    const pa = await 项目(乙.id, a, "甲线索");
+    expect(await 以(乙, async () => 放进公海([a, b], await 原因(), "有效但不想跟"))).toMatchObject({ ok: true, updated: 0, 待审批: 2 });
+    const 行a = await 待批行(a), 行b = await 待批行(b);
+    const 新 = await 项目(乙.id, b, "申请后新建");
+    await 没放成(b, 行b.id);
+    expect(await 判断们(新)).toEqual([]);
+    expect(JSON.parse(行b.opts!)).toEqual({ 线索判断: null });
+    expect(JSON.parse(行a.opts!)).toEqual({ 线索判断: "有效但不想跟", 线索们: [pa] });
+    expect(await 以(上级, async () => 待我批的放回(上级, (await 权限组织())!))).toMatchObject([{ id: 行a.id, 线索判断: "有效但不想跟" }]);
+    expect(await 以(上级, () => 批准放回([行a.id]))).toMatchObject({ ok: true, 批了: 1 });
+    expect((await 判断们()).map((x) => x.projectId)).toEqual([pa]);
+  });
+
+  it("乙：申请时有 1 条线索，批准前多出第 2 条 → 不放，两条都不记", async () => {
+    await 开();
+    const c = await 客户(乙.id, "多出一条");
+    await 项目(乙.id, c, "判过的");
+    const id = await 挂(c, "有效但不想跟");
+    await 项目(乙.id, c, "申请后新建");
+    await 没放成(c, id);
+    expect(await 判断们()).toEqual([]);
+  });
+
+  it("判过的线索批准前结束了一条：剩下的照放照记", async () => {
+    await 开();
+    const c = await 客户(乙.id, "少了一条");
+    const p = await 项目(乙.id, c, "还在的"), q = await 项目(乙.id, c, "会结束的");
+    const id = await 挂(c, "需培育");
+    await raw.project.update({ where: { id: q }, data: { result: "线索流失" } });
+    expect(await 以(上级, () => 批准放回([id]))).toMatchObject({ ok: true, 批了: 1 });
+    expect((await 判断们()).map((x) => x.projectId)).toEqual([p]);
+  });
+
+  it("老格式的在途申请（有判断、没存是哪几条线索）：名下有线索就不放，提示重新退回；名下没线索了照放", async () => {
+    await 开();
+    const a = await 客户(乙.id, "老格式有线索"), b = await 客户(乙.id, "老格式没线索");
+    await 项目(乙.id, a, "分不清判没判过");
+    const pb = await 项目(乙.id, b, "会结束的");
+    const ia = await 挂(a, "需培育"), ib = await 挂(b, "需培育");
+    await raw.entReleaseCap.updateMany({ where: { id: { in: [ia, ib] } }, data: { opts: JSON.stringify({ 线索判断: "需培育" }) } });
+    await raw.project.update({ where: { id: pb }, data: { result: "线索流失" } });
+    await 没放成(a, ia);
+    expect(await 以(上级, () => 批准放回([ib]))).toMatchObject({ ok: true, 批了: 1 });
+    expect(await 判断们()).toEqual([]);
+  });
+
+  it("一批里有线索的挂审批、直接放的那位没线索：直接放那条操作日志不写判断", async () => {
+    await setSetting(每日上限设置键, 2);
+    invalidateSettingsCache();
+    await 开();
+    const b = await 客户(乙.id, "直接放"), a = await 客户(乙.id, "挂着的");
+    await 项目(乙.id, a, "甲线索");
+    const r = await 以(乙, async () => 放进公海([b, a], await 原因(), "需培育"));
+    expect(r).toMatchObject({ ok: true, updated: 1, 待审批: 1 });
+    const 直 = r.ok ? r.放了![0] : "";
+    const 志 = (await raw.auditLog.findFirst({ where: { action: "pool", entityId: 直 } }))!.detail ?? "";
+    expect(志.includes("线索判断")).toBe(直 === a);
   });
 });
