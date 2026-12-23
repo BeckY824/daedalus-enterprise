@@ -482,7 +482,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
-      await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回) : 写回, 现值, new Date().toISOString(), 这批);
+      await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回, row) : 写回, 现值, new Date().toISOString(), 这批);
       const 写过 = 解<值表>(row.written, {});
       if (键.includes("assignWay") && 规(写过.assignWay) !== 规(写回.assignWay)) await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, 写回)) } });
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回

@@ -1,5 +1,5 @@
 /** T-0985：告警被每小时上限挡下的留在状态里，报错停了也在下一小时合并补发一条，不丢、不重复。伪造运行记录 + 注入 fetch 替身，数据都是编的 */
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -117,5 +117,87 @@ describe("超出每小时上限的留到下一小时合并补发", () => {
     fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ ...前, 留: { 甲: null, 乙: { 群: "x" } }, 补过: 3 }));
     await 跑(62);
     expect(补发(OURS)).toHaveLength(0);
+  });
+});
+
+describe("补发排在「已恢复」后面（T-0986）", () => {
+  it("已经发过「已恢复」的加一句「现已不再报」；没发过的不加", async () => {
+    for (let i = 0; i < 6; i++) 犯(`/编造${i}`, 0);
+    await 跑(0);
+    // 编造旧先只发过我方，又有第二个人撞上时上限已满：客户群那条留着
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({
+      ...状态(),
+      alerts: { "R1:TypeError||/编造旧": { 客户: false, 首次: T0, 上次发: T0 } },
+      留: { "R1:TypeError||/编造旧": { 名: "同类错误连发", 说: "编造旧那条", 起: T0, 止: T0, 群: ["客户群"] }, "R1:TypeError||/编造没恢复": { 名: "同类错误连发", 说: "编造没恢复那条", 起: T0, 止: T0, 群: ["客户群"] } },
+    }));
+    犯("/编造零星", 60);
+    for (let m = 60; m <= 66; m += 2) await 跑(m);
+    const 恢复序 = 收.findIndex((x) => x.文.startsWith("[已恢复]") && x.文.includes("/编造旧"));
+    // 编造旧那条等「已恢复」发完才补，和编造没恢复那条分在两次补
+    for (let m = 68; m <= 130; m += 2) await 跑(m);
+    const 序 = 收.findIndex((x) => x.群 === EVEN && x.文.includes("编造旧那条"));
+    expect(恢复序).toBeGreaterThanOrEqual(0);
+    expect(序).toBeGreaterThan(恢复序);
+    const 行 = 收[序].文.split("\n");
+    expect(行[行.findIndex((x) => x.includes("编造旧那条")) + 1]).toContain("现已不再报");
+    expect(补发(EVEN).filter((x) => x.文.includes("编造没恢复那条")).map((x) => x.文.includes("现已不再报"))).toEqual([false]);
+    不超();
+  });
+
+  it("恢复之后又零星出错：不说「现已不再报」", async () => {
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ heartbeatDay: 北京日(new Date(T0)), 留: { "R1:TypeError||/编造旧": { 名: "同类错误连发", 说: "编造旧那条", 起: T0, 止: T0, 群: ["客户群"], 恢复过: true } } }));
+    fs.writeFileSync(path.join(目录, "telemetry", `tel-${北京日(new Date(T0))}.p1.jsonl`), `${JSON.stringify({ t: new Date(T0 + 分).toISOString(), k: "err", src: "server", type: "服务端出错", name: "TypeError", route: "/编造旧", role: "sales", u: "a" })}\n`);
+    await 跑(2);
+    expect(补发(EVEN)).toHaveLength(1);
+    expect(补发(EVEN)[0].文).not.toContain("现已不再报");
+  });
+});
+
+describe("状态文件坏了（解析不出）（T-0986）", () => {
+  const 文件 = () => path.join(目录, "alert-state.json");
+  const 另存 = () => fs.readdirSync(目录).filter((x) => x.startsWith("alert-state.json.bad-"));
+  const 记 = () => vi.spyOn(console, "error").mockImplementation(() => {});
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it("当本小时已用满：任意一小时每群不超 6 条，原文另存一份，留着的捞回来，下一小时补发", async () => {
+    for (let i = 0; i < 9; i++) 犯(`/编造${i}`, 0);
+    await 跑(0);
+    const 留前 = 状态().留, 半截 = fs.readFileSync(文件(), "utf8").slice(0, -1);
+    expect(Object.keys(留前).length).toBeGreaterThan(0);
+    fs.writeFileSync(文件(), 半截);
+    const 错 = 记(), 条数 = 收.filter((x) => !x.文.startsWith("[心跳]")).length;
+    for (let i = 10; i < 16; i++) 犯(`/编造${i}`, 2);
+    await 跑(2);
+    expect(收.filter((x) => !x.文.startsWith("[心跳]"))).toHaveLength(条数);
+    expect(另存()).toHaveLength(1);
+    expect(fs.readFileSync(path.join(目录, 另存()[0]), "utf8")).toBe(半截);
+    expect(错.mock.calls.flat().join("\n")).toContain("状态文件坏了");
+    expect(Object.keys(状态().留)).toEqual(expect.arrayContaining(Object.keys(留前)));
+    for (let m = 4; m <= 200; m += 2) await 跑(m);
+    for (const 群 of [OURS, EVEN]) for (const 键 of Object.keys(留前).filter((k) => k.startsWith("R1:"))) expect(补发(群).map((x) => x.文).join()).toContain(键.split("|")[2]);
+    收 = 收.filter((x) => !x.文.startsWith("[心跳]"));
+    不超();
+    expect(另存()).toHaveLength(1);
+  });
+
+  it.each([["空文件", ""], ["乱码", "\u0000\u0001x"], ["不是对象", "[]"], ["「留」写到一半", '{"sent":[],"留":{"甲":{"名":"a","群":["我方群"],"起":1']])("%s：留着的读不出就如实记日志，照样按用满算；--dry 不另存", async (_, 文) => {
+    fs.writeFileSync(文件(), 文);
+    const 错 = 记();
+    犯("/编造0", 0);
+    await 跑(0, { dry: true });
+    expect(另存()).toHaveLength(0);
+    expect(fs.readFileSync(文件(), "utf8")).toBe(文);
+    await 跑(0);
+    expect(错.mock.calls.flat().join("\n")).toContain("读不出");
+    expect(收.filter((x) => !x.文.startsWith("[心跳]"))).toHaveLength(0);
+    expect(另存()).toHaveLength(1);
+  });
+
+  it("第一次跑（没有状态文件）照常发，不另存", async () => {
+    fs.unlinkSync(文件());
+    犯("/编造0", 0);
+    await 跑(0);
+    expect(收.some((x) => x.文.startsWith("[告警]"))).toBe(true);
+    expect(另存()).toHaveLength(0);
   });
 });

@@ -77,9 +77,55 @@ export function 读配置(目录) {
   return 配置;
 }
 
-function 读状态(目录) {
+/** 坏了的状态文本里把「留」那一段捞出来：按括号配对截（字符串里的括号不算）；没有或没写完回 null */
+function 捞留(文本) {
+  const 起 = 文本.indexOf('"留":{') + 4;
+  if (起 < 4) return null;
+  let 层 = 0;
+  for (const m of 文本.slice(起).matchAll(/"(?:[^"\\]|\\.)*"|[{}]/g)) {
+    层 += m[0] === "{" ? 1 : m[0] === "}" ? -1 : 0;
+    if (层) continue;
+    try {
+      return JSON.parse(文本.slice(起, 起 + m.index + 1));
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * 状态文件在、但解析不出（T-0986）：不当新的（每小时上限会清零、留着的会丢）。原文另存成 alert-state.json.bad-<它的修改时刻>，
+ * 这一小时当已经用满；留着的能捞就捞回来，捞不出写 stderr
+ */
+function 重建状态(目录, 文本, dry, 现在) {
+  const 文件 = path.join(目录, "alert-state.json");
+  const 留 = 捞留(文本);
+  let 存 = dry ? "--dry 不另存" : "";
+  if (!dry) {
+    try {
+      const 另 = `${文件}.bad-${Math.round(fs.statSync(文件).mtimeMs)}`;
+      存 = `原文另存 ${path.basename(另)}`;
+      fs.linkSync(文件, 另); // 硬链：读不了、磁盘满时也留得住；随后写状态是改名换上新文件，不动这份
+    } catch (e) {
+      if (e?.code !== "EEXIST") 存 = `原文没能另存（${e?.code ?? "Error"}）`;
+    }
+  }
+  console.error(`[ent-alert] 状态文件坏了，重建：${存}；本小时按已用满算；${留 ? `留着没发的捞回 ${Object.keys(留).length} 条` : "留着没发的读不出，可能有告警没补发"}`);
+  return { sent: Array(每小时上限).fill(现在), 留 };
+}
+
+function 读状态(目录, dry, 现在) {
   try {
-    const s = JSON.parse(fs.readFileSync(path.join(目录, "alert-state.json"), "utf8"));
+    let 文本 = "";
+    let s = null;
+    try {
+      文本 = fs.readFileSync(path.join(目录, "alert-state.json"), "utf8");
+      s = JSON.parse(文本);
+    } catch (e) {
+      if (e?.code === "ENOENT") throw e;
+    }
+    if (!s || typeof s !== "object" || Array.isArray(s)) s = 重建状态(目录, 文本, dry, 现在);
     if (s && typeof s === "object" && !Array.isArray(s)) {
       // 字段类型不对（手改出来的 null、字符串等）当没有，用默认，不让后面 .filter / 下标处抛错（审查可改 7）
       const 对象 = (x) => !!x && typeof x === "object" && !Array.isArray(x);
@@ -96,7 +142,7 @@ function 读状态(目录) {
       };
     }
   } catch {
-    /* 没有或坏了：当新的 */
+    /* 没有：当新的 */
   }
   return { alerts: {}, sent: [], 疑: [], 到: [], 试过: {}, 留: {}, 补过: {}, health: {}, heartbeatDay: "" };
 }
@@ -349,7 +395,7 @@ async function 运行内(选项) {
   const { 目录, dry = false, 现在 = Date.now(), 取 = fetch, 输出 = (s) => console.log(s) } = 选项;
   const 配置 = 读配置(目录);
   const 实例 = 配置.ALERT_INSTANCE || "企业版";
-  const 状态 = 读状态(目录);
+  const 状态 = 读状态(目录, dry, 现在);
   const 艾特 = 解析艾特(配置.ALERT_AT_EVEN);
   const 发出提醒 = [];
   const 待发 = []; // { 优先, 内容, 客户, 应用() }
@@ -569,7 +615,7 @@ async function 运行内(选项) {
       const 全 = Object.entries(状态.留).filter(([键, x]) => x.群.includes(名) && !待发键.has(键));
       if (!地址 || !全.length || 群歇着(名) || 疑满了(名) || 一小时内(状态.补过[名] ?? 0)) continue;
       const 们 = 全.slice(0, 单条最多补); // 列不下的还留着，再下一小时补
-      const 行们 = 们.map(([, x], i) => `${i + 1}. ${x.名}　${x.说}\n   时间：${双时区(x.起)}${x.止 > x.起 ? ` 至 ${双时区(x.止)}` : ""}`);
+      const 行们 = 们.map(([键, x], i) => `${i + 1}. ${x.名}　${x.说}\n   时间：${双时区(x.起)}${x.止 > x.起 ? ` 至 ${双时区(x.止)}` : ""}${x.恢复过 && !键还在发生(键, 记录, 现在) ? "　现已不再报" : ""}`);
       const 内容 = `[告警·补发] ${实例} 之前满了每小时 ${每小时上限} 条、没发出的 ${们.length} 条，合并补发\n${行们.join("\n")}\n补发时间：${双时区(现在)}`;
       if (dry) 输出(`--- 将发：仅${名}（合并补发）---\n${名 === "客户群" ? 客户群文本(内容, 艾特.有效) : 内容}`);
       const 果 = dry || (await 发(取, 地址, 密钥, 名 === "客户群" ? 客户群文本(内容, 艾特.有效) : 内容, 现在, 名));
@@ -650,6 +696,7 @@ async function 运行内(选项) {
     const 旧条 = 状态.alerts[项.键];
     发出.push({ 内容: 项.内容, 客户: 项.客户 });
     项.应用();
+    if (项.恢复 && 状态.留[项.键]) 状态.留[项.键].恢复过 = true; // 另一个群还留着没收到的那条：补发时写明现已不再报
     if (项.恢复 && 欠.length) 状态.alerts[项.键] = { ...旧条, 恢复欠: 欠 };
     else if (状态.alerts[项.键]) {
       if (欠.length) 状态.alerts[项.键].欠 = 欠;
