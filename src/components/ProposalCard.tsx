@@ -304,7 +304,7 @@ export default function ProposalCard({
    * 记沟通卡（企业版沟通必须挂项目，11-17）：这位客户我能挂沟通的在推项目。undefined = 还在问；null = 不是企业版、不用挂。
    * 几个要人在卡上选（不猜）；一个就挂它（服务端自己挂）；没有就说先建项目、不能确认
    */
-  const [项目缓存, set项目缓存] = useState<Record<string, { 项目们: { id: string; name: string }[] | null; 能建: boolean; 建好?: string } | null>>({});
+  const [项目缓存, set项目缓存] = useState<Record<string, { 项目们: { id: string; name: string }[] | null; 能建: boolean; 没项目话?: string; 建好?: string } | null>>({});
   /* 没项目时我能不能新建项目（跟进能建项目）：能 = 卡上给「去建项目」，不能 = 请负责人先建。换人状态：清单里用清单那份，单张卡自己一份；取项目的在途 / 超时 / 失败都记在里面 */
   const 本库 = useSwapStore(useMemo(() => [{ id: proposal.id, kind: proposal.kind, customerId: proposal.customerId, 写: (记号 && 建议结果(记号)) || undefined }], [proposal.id, proposal.kind, proposal.customerId, 记号]));
   const 库 = 批?.同换 ?? 本库;
@@ -317,7 +317,7 @@ export default function ProposalCard({
   const [项目重试, set项目重试] = useState(0); // 能不能确认全从换人状态算；草稿没跟上状态里的那位也不放行
   const 收项目 = (r: Awaited<ReturnType<typeof 沟通可选项目>> | null, 客: string) => {
     if (r?.ok && "判定" in r) 记下判定(r.判定); // 判定（F-052）：无意义沟通开关和占位词表一起带回来，给内容下面那一行用
-    set项目缓存((m) => (!r?.ok && m[客] ? m : { ...m, [客]: r?.ok ? { 项目们: r.项目们, 能建: r.能建项目 } : null })); // 已经到了的，之后的失败不清掉
+    set项目缓存((m) => (!r?.ok && m[客] ? m : { ...m, [客]: r?.ok ? { 项目们: r.项目们, 能建: r.能建项目, 没项目话: r.没项目话 } : null })); // 已经到了的，之后的失败不清掉
   };
   useProjectFetch(跟进客户, 项目重试, proposal.id, 发换, 沟通可选项目, 收项目, 取候选超时毫秒);
   // 换人核对中：换到的那位的项目也在这里取（卡仍写原来那位；到齐才一起换，没到 / 失败就不换）
@@ -877,10 +877,10 @@ export default function ProposalCard({
             {要挂项目 && 跟进项目们!.length === 1 && <Field label="关联项目"><span className="prop-proj-one">{跟进项目们![0].name}</span></Field>}{跟进客户 && 项目缓存[跟进客户]?.建好 && <div role="note" className="prop-f-block fu-np-ask">{项目缓存[跟进客户]?.建好}</div>}
             {跟进没项目 && draft.kind === "add_followup" && (
               <div role="note" className="prop-err prop-f-block">
-                {沟通没项目话}
+                {(跟进客户 && 项目缓存[跟进客户]?.没项目话) || 沟通没项目话}
                 {跟进能建项目
                   ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link>{" "}<QuickNurture 样="链接" customerId={draft.customerId} on建好={(r) => set项目缓存((m) => ({ ...m, [draft.customerId]: { 项目们: r.项目们, 能建: true, 建好: 建好话(r) } }))} /></>
-                  : `（${请负责人建项目话}）`}
+                  : 跟进客户 && 项目缓存[跟进客户]?.没项目话 ? null : `（${请负责人建项目话}）`}
               </div>
             )}
           </>
