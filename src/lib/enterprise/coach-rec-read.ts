@@ -23,7 +23,8 @@ export async function 取原声(me: 人, id: unknown, 段号?: unknown): Promise
   if (关) return 关;
   if (!r) return 不行("找不到这条录音", 404);
   const p = 已存 ? null : await 读项目(r.projectId);
-  if (已存 ? !(await 能听已存录音(已存)) : !p || !能听原声(me, r, p, await 读组织())) return 不行(已存 ? "这条录音听不了：没有权限，或者已经删掉、到期了" : "原声只有发起人和项目负责人能听", 403);
+  if (已存 && !(await 能听已存录音(已存))) return 不行(已存.authorId === me.id ? "这条录音听不了：没有权限，或者已经删掉、到期了" : "找不到这条录音", 404); // 和编号不存在一样回 404，试不出编号
+  if (!已存 && (!p || !能听原声(me, r, p, await 读组织()))) return 不行("原声只有发起人和项目负责人能听", 403);
   const 第 = typeof 段号 === "string" && /^\d{1,2}$/.test(段号) ? Number(段号) : null;
   const 分段 = 第 !== null && 第 >= 1 && 第 <= r.segCount && r.status === "待提交";
   const 段 = 分段 ? await 段文件(r, 第) : null; // 各段格式可以不一样（补录换了设备）

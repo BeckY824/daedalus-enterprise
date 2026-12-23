@@ -37,7 +37,7 @@ import { defaultClient as raw } from "@/lib/prisma";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { resetAiQuota } from "@/lib/ai-quota";
-import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 录音点评开关键, 放弃录音 } from "@/lib/enterprise/coach-rec-db";
 import { 沟通录音开关键 } from "@/lib/enterprise/follow-rec";
 import { 沟通音频保留天键, 读沟通音频保留天, 设沟通音频保留天 } from "@/lib/enterprise/follow-rec-keep";
 import { 贴纪要整理 } from "@/lib/enterprise/follow-rec-paste";
@@ -111,6 +111,20 @@ describe("两个开关四种组合", () => {
       expect((await 转写一轮({ 现在: 定钟, 通道: null })).查).toBe(Number(点评) + Number(沟通));
     });
   }
+});
+
+it("删草稿时另一处刚保存：不说成功，录音还在；已经放弃的再删仍算成功", async () => {
+  await 拨(false, true);
+  const { id, dir } = await 一条("沟通");
+  const 旧 = await 行(id);
+  await raw.entCoachRecording.update({ where: { id }, data: { status: "已发出", followUpId: "fj_f9" } });
+  const 假 = vi.spyOn(raw.entCoachRecording, "findUnique").mockResolvedValueOnce(旧 as never);
+  expect(await 放弃录音(老板, id)).toMatchObject({ ok: false, 状态: 409, error: "这条录音刚变了，刷新看看" });
+  假.mockRestore();
+  expect(fs.existsSync(dir)).toBe(true);
+  const b = await 一条("沟通");
+  expect(await 放弃录音(老板, b.id)).toEqual({ ok: true });
+  expect(await 放弃录音(老板, b.id)).toEqual({ ok: true });
 });
 
 describe("重试转写失败分用途", () => {

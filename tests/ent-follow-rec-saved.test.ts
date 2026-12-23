@@ -199,7 +199,7 @@ describe("谁能听、看文字（跟沟通附件一样）", () => {
   it("组员保存成功；组员、负责人、直属上级、系统管理员能听，同级、别的组长不能", async () => {
     const { id } = await 存好一条("组员");
     for (const r of ["组员", "甲", "组长", "老板"] as const) { 当(r); expect([r, await 听码(id)]).toEqual([r, 200]); }
-    for (const r of ["乙", "别组长"] as const) { 当(r); expect([r, await 听码(id), (await 作(() => 看(id))).status]).toEqual([r, 403, 404]); }
+    for (const r of ["乙", "别组长"] as const) { 当(r); expect([r, await 听码(id), (await 作(() => 看(id))).status]).toEqual([r, 404, 404]); }
   });
   it("教练看文字、文件名打码，负责人看原文", async () => {
     const { id } = await 存好一条();
@@ -247,7 +247,7 @@ describe("短正文和有效判定", () => {
     await raw.entCoachRecording.update({ where: { id }, data: { audioPurgedAt: new Date(起) } });
     expect(await 算录音(fid)).toBe(true);
     expect(await 客户()).toEqual(前);
-    expect(await 听码(id)).toBe(403);
+    expect(await 听码(id)).toBe(404);
     expect((await 作(() => 弃(id))).status).toBe(200);
     expect(await 算录音(fid)).toBe(false);
   });
@@ -279,7 +279,7 @@ describe("删", () => {
     const 客户id = (await raw.followUp.findUniqueOrThrow({ where: { id: fid } })).customerId;
     当("老板");
     expect(await 作(() => deleteFollowUp(fid, 客户id))).toMatchObject({ ok: true });
-    expect(await 听码(id)).toBe(403);
+    expect(await 听码(id)).toBe(404);
     expect(await 作(() => 恢复(登录.user as never, "FollowUp", fid))).toMatchObject({ ok: true });
     expect(await 听码(id)).toBe(200);
     expect(await 作(() => deleteFollowUp(fid, 客户id))).toMatchObject({ ok: true });
@@ -315,7 +315,7 @@ describe("已保存的不误删", () => {
     const { id } = await 存好一条();
     await raw.project.update({ where: { id: 项目 }, data: { deletedAt: new Date(起) } });
     await 清理一轮();
-    expect(await 听码(id)).toBe(403);
+    expect(await 听码(id)).toBe(404);
     await raw.project.update({ where: { id: 项目 }, data: { deletedAt: null } });
     expect([await 听码(id), await 文件在(id)]).toEqual([200, true]);
   });
@@ -394,7 +394,7 @@ describe("走真实入口：已保存的录音都在（验收 5）", () => {
     expect(await 作(() => 删除项目(项目))).toMatchObject({ ok: true });
     expect((await raw.project.findUniqueOrThrow({ where: { id: 项目 } })).deletedAt).toBeInstanceOf(Date);
     await 都在(id);
-    expect(await 两口("甲", id)).toEqual([403, 404]);
+    expect(await 两口("甲", id)).toEqual([404, 404]);
     当("老板");
     expect(await 作(() => 恢复回收站("Project", 项目))).toMatchObject({ ok: true });
     await 都在(id);
@@ -441,7 +441,7 @@ describe("听和看文字都拒（验收 7）", () => {
     const { id } = await 存好一条();
     当("市场2");
     expect([...(await 作(() => 被遮项目们(登录.user as never, [项目])))]).toEqual([项目]);
-    expect(await 两口("市场2", id)).toEqual([403, 404]);
+    expect(await 两口("市场2", id)).toEqual([404, 404]);
     await raw.projectMember.create({ data: { projectId: 项目, userId: 人.市场2, inviteStatus: "JOINED" } });
     expect(await 两口("市场2", id)).toEqual([200, 200]);
   });
@@ -455,7 +455,7 @@ describe("听和看文字都拒（验收 7）", () => {
     await raw.project.update({ where: { id: 项目 }, data: { pooledAt: new Date(), ownerId: 人.老板 } });
     await 拨(公海按线开关key, true);
     expect(await 两口("组员", id)).toEqual([200, 200]);
-    expect(await 两口("乙", id)).toEqual([403, 404]);
+    expect(await 两口("乙", id)).toEqual([404, 404]);
   });
   it("回避期：自己放回公海的，自己录的也听不了、看不了", async () => {
     const { id, fid } = await 存好一条(); await 对钟(fid);
@@ -466,14 +466,14 @@ describe("听和看文字都拒（验收 7）", () => {
     expect(放, JSON.stringify(放)).toMatchObject({ ok: true });
     当("甲");
     expect(await 作(() => 认父记录({ followUpId: fid }, false))).toMatchObject({ 错: 冷却内容不显示 });
-    expect(await 两口("甲", id)).toEqual([403, 404]);
+    expect(await 两口("甲", id)).toEqual([404, 404]);
   });
   it("看不到项目：同级销售不行；组员退了组，自己录的也不行", async () => {
     const { id } = await 存好一条("组员");
-    expect(await 两口("乙", id)).toEqual([403, 404]);
+    expect(await 两口("乙", id)).toEqual([404, 404]);
     expect(await 两口("组员", id)).toEqual([200, 200]);
     await raw.projectMember.deleteMany({ where: { projectId: 项目 } });
-    expect(await 两口("组员", id)).toEqual([403, 404]);
+    expect(await 两口("组员", id)).toEqual([404, 404]);
   });
 });
 
@@ -496,7 +496,7 @@ describe("彻底删沟通的三条路都走真实入口（验收 8）", () => {
     当("老板");
     expect(await 作(() => deleteFollowUp(fid, 客))).toMatchObject({ ok: true });
     await 都在(id);
-    expect(await 两口("甲", id)).toEqual([403, 404]);
+    expect(await 两口("甲", id)).toEqual([404, 404]);
     当("老板");
     expect(await 作(() => 恢复回收站("FollowUp", fid))).toMatchObject({ ok: true });
     expect(await 两口("甲", id)).toEqual([200, 200]);

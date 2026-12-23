@@ -475,7 +475,6 @@ export async function 丢掉这段(me: 人, id: unknown, 令牌输入?: unknown)
   for (const 段 of new Set((await 已收片(dir)).map((x) => x.段))) if (段 > r.segCount) await 删段片(dir, 段);
   return { ok: true, 录音: await 给界面(me, (await 读录音(r.id))!, await 读项目(r.projectId)) };
 }
-
 /** 放弃 / 删掉（POST abandon）：只有录的人；文件当场删、行打记号。已经放弃的当成功 */
 export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
   // 开关关着也能删自己的草稿（12-08 F-071：草稿条在开关关时只留「保存 / 删掉」）
@@ -489,7 +488,7 @@ export async function 放弃录音(me: 人, id: unknown): Promise<结果> {
     where: { id: r.id, status: { in: [...草稿状态] }, deletedAt: null },
     data: { status: "已放弃", deletedAt: new Date() },
   }));
-  if (改.count !== 1) return { ok: true };
+  if (改.count !== 1) return (await 读录音(r.id))?.deletedAt ? { ok: true } : 不行("这条录音刚变了，刷新看看", 409); // 另一处刚保存 / 发出了：没删
   await 删录音文件(r);
   await 记音频已删(r.id);
   const p = await 读项目(r.projectId);

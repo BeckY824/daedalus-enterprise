@@ -324,6 +324,7 @@ describe("迁移", () => {
     const 前 = 库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all();
     跑("20261223180000-ent-follow-rec.sql");
     跑("20261223180100-ent-follow-rec-followup.sql");
+    跑("20261223180200-ent-follow-rec-followup-idx.sql");
     expect(库.prepare('SELECT * FROM "EntCoachRecording" ORDER BY id').all()).toEqual(前.map((x) => ({ ...x, purpose: "点评", followUpId: null })));
     库.close();
   });
