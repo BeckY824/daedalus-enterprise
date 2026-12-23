@@ -16,6 +16,7 @@
 import type { LlmConfig } from "../llm-config";
 import type { 背调通道 } from "./channel";
 import { DEFAULT_MODEL } from "../llm-config";
+import { 认余额不足, 记AI恢复 } from "../enterprise/ai-balance";
 import { gpt搜索, 卡了重搜一次, 搜索出错, type 搜索服务 } from "./providers";
 import { 搜索上限, 搜索结果量 } from "./price";
 import { 读网页 } from "./read-page";
@@ -90,11 +91,16 @@ export function 企业通道(cfg: LlmConfig, env: Env = process.env, 依赖: 企
     没联网: () => 搜不了,
     async 搜索(_runId, query, signal) {
       if (搜不了) return [];
+      const 起 = Date.now();
       try {
         const r = await 卡了重搜一次(搜, undefined, query, { signal });
+        await 记AI恢复(cfg, 起);
         搜成过 = true;
         return r.results;
       } catch (e) {
+        // 余额不足（T-0925）：上游原文里有余额数字，不管搜成过没有都换成统一话；停不停照旧
+        const 断供话 = !signal?.aborted && e instanceof 搜索出错 ? await 认余额不足(cfg, e.status ?? 0, e.message) : null;
+        if (断供话) throw 搜成过 ? new 搜索出错(断供话, (e as 搜索出错).status) : new 背调停(断供话);
         if (signal?.aborted || 搜成过) throw e;
         console.warn("[research/ent] 联网搜索失败：", e instanceof Error ? e.message : String(e));
         const 话 = 搜索失败话(e, 搜索模型);
