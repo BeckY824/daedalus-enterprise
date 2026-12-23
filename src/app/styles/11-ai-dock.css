@@ -185,7 +185,7 @@
 }
 
 /* 列表筛出 0 条时那一句（DataList）。不是空库引导，安安静静一行 */
-.list-none { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+.list-none { padding: 40px 0; text-align: center; white-space: normal; color: var(--text-muted); font-size: var(--fs-note); }
 .list-none .list-none-go { padding: 0; }
 
 /* 公海（2026-10-03 第 6 块）：虚线框的「公海（原 X）」——人还挂着原负责人，但这一格是空出来的 */
