@@ -9,7 +9,7 @@ import { 读组织 } from "@/lib/enterprise/org";
 import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
-import { 重复咨询来源 } from "./system-created";
+import { 重复咨询来源 } from "./system-created"; import { 项目不在公海 } from "./pool-cond";
 import { 分段查 } from "../sql-chunk";
 import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
 import { 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
@@ -39,7 +39,7 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
   // 看不看得到项目、凭证要按本人的范围算，所以放在 看全部 外面（同 待我复核的）
   const { 行, 还有 } = await 看全部(async () => {
     const 满90 = new Date(现在.getTime() - 90 * 60_000);
-    const 在等 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, pooledAt: null, awaitAssignAt: null, deletedAt: null, createdAt: { lte: 满90 } };
+    const 在等 = { source: 重复咨询来源, phase: "线索", node: 有效线索节点, result: null, ...项目不在公海, awaitAssignAt: null, deletedAt: null, createdAt: { lte: 满90 } };
     const 无 = { 行: [] as 代判项[], 还有: false };
     const [org, 创建人们] = await Promise.all([读组织(), prisma.project.findMany({ where: 在等, distinct: ["creatorId"], select: { creatorId: true } })]);
     const 我管的 = 创建人们.map((c) => c.creatorId).filter((c) => 可能是代判人(org, c, me.id));
