@@ -2,7 +2,6 @@
 
 import type { 撞已有 } from "./import-actions";
 import { CheckBar, 第几行 } from "./import-steps";
-import css from "./import-not-in.module.css";
 
 /**
  * 一次导入的几个数。回收站里：号码撞上回收站、没新建的（企业版）。撞已有：撞上已有客户跳过的行和撞的号或名（企业版 M-导入-29，最多 20 条）。
@@ -14,7 +13,7 @@ export type 合计 = { 新建: number; 补空: number; 跳过: number; 进不了
 const 没进先列 = 200;
 export function 没进明细({ 行, 粘贴 = false }: { 行: 撞已有[]; 粘贴?: boolean }) {
   return (
-    <div className={css.list}>
+    <div className="import-not-in-list">
       {行.slice(0, 没进先列).map((x) => <div key={x.行号}>{第几行(x.行号, 粘贴)}：{x.原因}</div>)}
       {行.length > 没进先列 && <div>{`只列前 ${没进先列} 行，还有 ${行.length - 没进先列} 行没列出来`}</div>}
     </div>
