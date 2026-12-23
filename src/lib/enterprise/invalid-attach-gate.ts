@@ -69,7 +69,7 @@ export async function 挂无效凭证(库: Prisma.TransactionClient, 凭证id: s
 export type 无效凭证 = { id: string; attachmentId: string; name: string; mime: string; reason: string | null; createdAt: Date; createdById: string; projectId: string | null; customerId: string };
 
 /** 这位客户（或这个项目）上已经挂上无效记录的凭证，新的在前。客户详情、项目详情显示无效原因处用（调用方先核过能看这位客户） */
-export async function 列无效凭证(where: { customerId?: string; projectId?: string }, 库: Prisma.TransactionClient = prisma): Promise<无效凭证[]> {
+export async function 列无效凭证(where: { customerId?: string; projectId?: string | Prisma.StringFilter }, 库: Prisma.TransactionClient = prisma): Promise<无效凭证[]> {
   const 行们 = await 库.entInvalidProof.findMany({ where: { ...where, usedAt: { not: null } }, orderBy: { usedAt: "desc" } });
   if (!行们.length) return [];
   const 件们 = await 库.attachment.findMany({ where: { id: { in: 行们.map((r) => r.attachmentId) } }, select: { id: true, name: true, mime: true } });

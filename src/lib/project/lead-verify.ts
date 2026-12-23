@@ -27,7 +27,7 @@ import { 规则开着 } from "@/lib/enterprise/rules";
 import { 读市场成员们 } from "@/lib/enterprise/market-db";
 import { 可选项, 选的原因 } from "@/lib/enterprise/dict"; import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 核无效原因附件, 挂无效凭证, 凭证无效话, 要附件佐证 } from "@/lib/enterprise/invalid-attach-gate";
-import { 占过名额 } from "@/lib/enterprise/lead-assign";
+import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view"; import { 占过名额 } from "@/lib/enterprise/lead-assign";
 import { 记补位 } from "@/lib/enterprise/invalid-makeup";
 import { 改项目节点 } from "./node-write";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
@@ -535,6 +535,8 @@ export type 待复核项 = {
   无效原因: string | null; 初判说明: string | null; 复核说明: string | null; 异议说明: string | null; 更新于: Date;
   /** 点了去哪：项目页会跳去的最终地址（lib/project/customer-detail-direct.ts 项目链接们，跳转优化 PR-A）；没给 = /projects/<id>，项目页自己判 */
   项目去?: string;
+  /** 复核两步：我看得到的客户终止凭证（复核人多半进不了客户页、项目页，T-0876）；没有不带 */
+  无效凭证?: { attachmentId: string; name: string }[];
 };
 
 /**
@@ -552,8 +554,8 @@ export const 有等着判的 = async (ids: string[]): Promise<Set<string>> =>
 /** 列表顶上的「待复核的线索」：我能拍板的那几条（市场复核、总管理终判，以及我负责的销售终验、销售认领）。不是企业版空 */
 export async function 待我复核的(me: 谁): Promise<待复核项[]> {
   if (!企业版()) return [];
-  // 项目去在 看全部 外面算：看不看得到客户要按本人的范围判（同项目页那条跳转）
-  return 补项目去(me, await 看全部(async () => {
+  // 凭证、项目去在 看全部 外面算：看不看得到客户要按本人的范围判（同附件地址、同项目页那条跳转）
+  return 补项目去(me, await 待复核带凭证(me, await 看全部(async () => {
     const [行, org] = await Promise.all([
       prisma.entLeadVerify.findMany({
         where: { pending: { not: null }, project: { phase: "线索", OR: [有效线索节点, ...同名们("潜客培育")].map((node) => ({ node })), result: null, pooledAt: null } },
@@ -577,7 +579,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
       });
     }
     return 出;
-  }), (r) => r.projectId);
+  })), (r) => r.projectId);
 }
 
 export type 验证结果叫法 = "暂未验证" | "初验无效" | "复核有效" | "终验无效" | "有效线索" | "无效线索";

@@ -1,7 +1,7 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
-import { 看得到的凭证们, 审批人看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view";
+import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
@@ -18,7 +18,7 @@ import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
 import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";
 import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
-import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
@@ -356,8 +356,8 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
 
 /**
  * 客户终止凭证（EntInvalidProof，E-637 新口径）这个附件的权限：不挂任何父记录，按凭证表认。
- * 看：能看到这位客户的人（带限定的客户查得到），或能管公海的人（公海里的客户限定层可能看不到），或上传人本人；
- *     前两种再过一道和沟通附件同样的遮挡（看得到的凭证们，T-0876）：沟通上打不开的图，当凭证也打不开，审批人除外；
+ * 看：能看到这位客户的人（带限定的客户查得到），或能管公海、且客户或挂的项目真在公海的人（公海里的客户限定层可能看不到），或上传人本人；
+ *     前两种再过一道和沟通附件同样的遮挡（invalid-proof-view.ts 给看的凭证们，T-0876）：没进公海时沟通上打不开的图，当凭证也打不开，审批人除外；
  *     两样都够不着的审批人（建线索的渠道运营、无主线索复核人）只给他正等着判 / 判过的那条线索上、已经挂上的凭证（审批人看得到的凭证们）；
  * 删：看不到的人一律 404（同沟通附件，不露出有这份凭证）；看得到的里头只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
  * 不是凭证的附件回 null，由调用方走原来的 认附件父记录
@@ -370,9 +370,7 @@ export async function 认凭证附件(attachmentId: string, 要改: boolean | "�
   if (!我) return { 错: "请先登录", 状态: 401 };
   const 叫法 = "客户终止凭证";
   if (c.createdById !== 我.id) {
-    const 够得着 = (await 看得到的客户([c.customerId])).has(c.customerId) || 能管公海(我, await 权限组织());
-    const 给 = 够得着 ? await 看得到的凭证们(我, [c]) : c.usedAt ? await 审批人看得到的凭证们(我, [c]) : [];
-    if (!给.length) return { 错: "找不到这个附件", 状态: 404 };
+    if (!(await 给看的凭证们(我, [c])).length) return { 错: "找不到这个附件", 状态: 404 };
     return 要改 ? { 错: "只有上传的人能删凭证", 状态: 403 } : { 叫法 };
   }
   if (要改 && c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };

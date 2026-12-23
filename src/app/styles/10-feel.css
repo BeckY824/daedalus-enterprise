@@ -269,7 +269,11 @@
 .inv-proof-btn:hover { color: var(--brand-deep); }
 .inv-proof-btn:focus-visible { outline: 1.5px solid var(--brand); outline-offset: 2px; }
 .inv-proof-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; max-width: min(320px, 70vw); }
+.inv-proof-list li { min-width: 0; }
 .inv-proof-list a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 「待复核的线索」行里的凭证：手机（≤767 或触屏）按钮、点开的文件名都够 --hit-touch */
+span.verify-proof { margin-inline-start: var(--s2); }
+@media (max-width: 767px), (pointer: coarse) { .verify-proof .inv-proof-btn { min-height: var(--hit-touch); } .inv-proof-list a { line-height: var(--hit-touch); } }
 .csq-proof { margin-top: 12px; min-width: 0; }
 .csq-proof-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 .csq-proof-file { display: flex; align-items: center; gap: 6px; min-width: 0; }

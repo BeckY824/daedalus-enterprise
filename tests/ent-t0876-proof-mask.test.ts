@@ -18,10 +18,10 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 认凭证附件, 认附件父记录 } from "@/app/api/attachments/access";
 import { 列无效凭证, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-gate";
-import { 市场复核 } from "@/lib/project/lead-verify";
+import { 市场复核, 待我复核的 } from "@/lib/project/lead-verify";
 import { 读项目详情 } from "@/app/(app)/projects/[id]/load";
 import { DELETE as 删附件口 } from "@/app/api/attachments/[id]/route";
-import { 无主线索复核人键 } from "@/lib/enterprise/org-core";
+import { 无主线索复核人键, 只看某人键 } from "@/lib/enterprise/org-core";
 
 type 人 = { id: string; name: string; role: string };
 const 刻 = new Date(1_000_000_000_000);
@@ -182,6 +182,128 @@ describe("看不到客户的审批人：只多看到凭证这一样", () => {
     await defaultClient.project.update({ where: { id: x.p }, data: { deletedAt: null } });
     await prisma.customer.update({ where: { id: x.c }, data: { deletedAt: 刻 } });
     expect(await 凭证图(渠运, x), "客户已删").toBe(false);
+  });
+});
+
+const 待办里 = async (u: 人) => (await 作为(u, () => 待我复核的(u))).map((r) => ({ 线索: r.projectId, 证: (r.无效凭证 ?? []).map((c) => c.attachmentId) }));
+
+describe("「待复核的线索」里直接摆凭证", () => {
+  it("无主线索复核人、建线索的渠道运营、终判的系统管理员：轮到自己的那条带着凭证，每份都打得开；没凭证的不带", async () => {
+    const 兜底 = await 造人("兜底", "SALES", "channel_ops");
+    await setSetting(无主线索复核人键, 兜底.id);
+    invalidateSettingsCache();
+    const 无主 = await 造(甲, 甲, 老板), 渠建 = await 造(甲, 甲, 渠运), 没证 = await 造(甲, 甲, 老板);
+    for (const x of [无主, 渠建, 没证]) await 等市场复核(x);
+    await prisma.entInvalidProof.deleteMany({ where: { attachmentId: 没证.证.id } });
+    const 兜 = await 待办里(兜底);
+    expect(兜).toHaveLength(2);
+    expect(兜).toEqual(expect.arrayContaining([{ 线索: 无主.p, 证: [无主.证.id] }, { 线索: 没证.p, 证: [] }]));
+    expect(await 凭证图(兜底, 无主)).toBe(true);
+    expect(await 待办里(渠运)).toEqual([{ 线索: 渠建.p, 证: [渠建.证.id] }]);
+    await prisma.entLeadVerify.update({ where: { projectId: 无主.p }, data: { pending: "总管理终判" } });
+    expect(await 待办里(老板)).toContainEqual({ 线索: 无主.p, 证: [无主.证.id] });
+  });
+  it("没挂上的凭证不带；客户在公海时文件名里的号码打码", async () => {
+    const x = await 造(甲, 甲, 渠运);
+    await 等市场复核(x);
+    await prisma.entInvalidProof.update({ where: { attachmentId: x.证.id }, data: { usedAt: null } });
+    expect(await 待办里(渠运)).toEqual([{ 线索: x.p, 证: [] }]);
+    await prisma.entInvalidProof.update({ where: { attachmentId: x.证.id }, data: { usedAt: 刻 } });
+    const 号 = "139" + "0".repeat(7) + "1";
+    await prisma.attachment.update({ where: { id: x.证.id }, data: { name: `${号}.png` } });
+    await prisma.customerPool.create({ data: { customerId: x.c, reason: "x" } as never });
+    const 名 = (await 作为(渠运, () => 待我复核的(渠运)))[0].无效凭证![0].name;
+    expect(名).not.toContain(号);
+  });
+  it.each([false, true])("条数多了不逐条查库（公海按业务线=%s）：1 条和 12 条查凭证相关的句数一样", async (开) => {
+    await setSetting("enterprise.pool_by_line.on", 开);
+    await prisma.entMember.update({ where: { userId: 渠运.id }, data: { line: "外贸" } });
+    invalidateSettingsCache();
+    const { 待复核带凭证 } = await import("@/lib/enterprise/invalid-proof-view");
+    const 们: { projectId: string; 步: string }[] = [];
+    const 加 = async () => { const x = await 造(甲, 甲, 渠运); await 等市场复核(x); 们.push({ projectId: x.p, 步: "市场复核" }); };
+    const 数 = async () => {
+      const 表 = ["customer", "project", "entInvalidProof", "attachment", "customerPool", "entLeadVerify", "entLeadVerifyLog", "projectMember", "customerCreator"] as const;
+      const 盯 = 表.map((t) => vi.spyOn(defaultClient[t] as unknown as { findMany: () => unknown }, "findMany"));
+      const 限 = 表.map((t) => vi.spyOn(prisma[t] as unknown as { findMany: () => unknown }, "findMany"));
+      const r = await 作为(渠运, () => 待复核带凭证(渠运, 们));
+      const n = [...盯, ...限].reduce((a, s) => a + s.mock.calls.length, 0);
+      [...盯, ...限].forEach((s) => s.mockRestore());
+      expect(r.every((x) => x.无效凭证?.length === 1)).toBe(true);
+      return n;
+    };
+    await 加();
+    await 数(); // 热一遍，组织、规则进缓存
+    const 一 = await 数();
+    for (let i = 0; i < 11; i++) await 加();
+    expect(一).toBeGreaterThan(0);
+    expect(await 数()).toBe(一);
+  });
+});
+
+describe("能管公海：客户或项目真在公海才算（末轮总控定 A）", () => {
+  it.each([false, true])("公海按业务线=%s：不带他的销售管理、别线总管理，没进公海打不开；客户或项目进了公海照旧（别线按线遮）", async (开) => {
+    await setSetting("enterprise.pool_by_line.on", 开);
+    const 外销管 = await 造人("外销管", "SALES", "sales_mgr"), 别线总管 = await 造人("别线总管", "SALES", "director");
+    await prisma.entMember.update({ where: { userId: 别线总管.id }, data: { line: "外贸" } });
+    invalidateSettingsCache();
+    const x = await 造(甲, 甲, 甲);
+    await prisma.customer.update({ where: { id: x.c }, data: { bizLine: "内贸" } });
+    await prisma.project.update({ where: { id: x.p }, data: { bizLine: "内贸" } });
+    for (const u of [外销管, 别线总管]) {
+      expect(await 沟通图(u, x), u.name).toBe(false);
+      expect(await 凭证图(u, x), u.name).toBe(false);
+    }
+    for (const u of [销管, 老板]) expect(await 凭证图(u, x), u.name).toBe(true);
+    // 只有项目在公海
+    await prisma.project.update({ where: { id: x.p }, data: { pooledAt: 刻 } });
+    expect(await 凭证图(外销管, x), "项目在公海").toBe(true);
+    expect(await 凭证图(别线总管, x), "项目在公海、别线").toBe(!开);
+    // 只有客户在公海
+    await prisma.project.update({ where: { id: x.p }, data: { pooledAt: null } });
+    await prisma.customerPool.create({ data: { customerId: x.c, reason: "x" } as never });
+    expect(await 凭证图(外销管, x), "客户在公海").toBe(true);
+    expect(await 凭证图(别线总管, x), "客户在公海、别线").toBe(!开);
+  });
+  it.each([false, true])("公海按业务线=%s：公海里的无效客户，本线普通销售看得到凭证（总控定 B，行为不动）；别线的按线遮", async (开) => {
+    await setSetting("enterprise.pool_by_line.on", 开);
+    const 外贸销售 = await 造人("外贸销售", "SALES", "sales");
+    await prisma.entMember.update({ where: { userId: 外贸销售.id }, data: { line: "外贸" } });
+    invalidateSettingsCache();
+    const x = await 造(甲, 甲, 甲);
+    await prisma.customer.update({ where: { id: x.c }, data: { bizLine: "内贸" } });
+    await prisma.project.update({ where: { id: x.p }, data: { bizLine: "内贸", result: "线索流失" } });
+    await prisma.customerPool.create({ data: { customerId: x.c, reason: "x" } as never });
+    expect(await 凭证图(乙, x)).toBe(true);
+    expect(await 列表(乙, x)).toBe(1);
+    expect(await 凭证图(外贸销售, x)).toBe(!开);
+  });
+});
+
+describe("旧复核人（末轮总控定 C）", () => {
+  it("判完换了角色照给；设了「只看某人」的，不在他范围里的不给、在范围里的照给", async () => {
+    const x = await 造(甲, 甲, 渠运);
+    await 等市场复核(x);
+    expect(await 作为(市管, () => 市场复核(市管, x.p, false))).toMatchObject({ ok: true });
+    await prisma.entMember.update({ where: { userId: 市管.id }, data: { bizRole: "sales" } });
+    expect(await 凭证图(市管, x), "换角色").toBe(true);
+    await prisma.entMember.update({ where: { userId: 市管.id }, data: { bizRole: "marketing_mgr" } });
+    await setSetting(只看某人键, { [市管.id]: 乙.id });
+    invalidateSettingsCache();
+    expect(await 凭证图(市管, x), "只看乙").toBe(false);
+    expect((await 作为(市管, () => 读项目详情(mocks.user as never, x.p)).then((r) => JSON.stringify(r)).catch(() => ""))).not.toContain(x.证.id);
+    await setSetting(只看某人键, { [市管.id]: 甲.id });
+    invalidateSettingsCache();
+    expect(await 凭证图(市管, x), "只看甲").toBe(true);
+  });
+  it("只看某人、又在同客户别的线索组里：他判过的那条不在范围里，也不给", async () => {
+    const x = await 造(甲, 甲, 渠运, [市管]);
+    await prisma.entLeadVerifyLog.create({ data: { projectId: x.p, step: "市场复核", verdict: "无效", userId: 市管.id } });
+    expect(await 凭证图(市管, x)).toBe(true);
+    await setSetting(只看某人键, { [市管.id]: 乙.id });
+    invalidateSettingsCache();
+    expect(await 凭证图(市管, x)).toBe(false);
+    expect(await 列表(市管, x)).toBe(0);
   });
 });
 
