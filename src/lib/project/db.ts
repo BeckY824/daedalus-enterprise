@@ -99,7 +99,7 @@ import { 合同格被占话 } from "./contract-card-db";
 import { 改写合同列 } from "./contracts-db";
 import { 订单预计金额只读话 } from "./settle-words";
 import { 待分配占位, 待分配不能动 } from "@/lib/enterprise/await-assign";
-import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields";
+import { 规整指定回复, 时刻转北京墙钟, 回复键们 } from "./time-fields"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 清历史隐藏标记 } from "@/lib/enterprise/history-hide";
 import { 点评后有进展 } from "@/lib/enterprise/review-progress-notice";
 
@@ -639,7 +639,7 @@ export async function 删项目(me: 谁, projectId: string): Promise<结果 & { 
       // 状态拦（X-74、P-删-10）：交接中客户的项目、验证中的线索不能删；客户只剩这一个项目不能单删（M-公海-14 不再有零项目客户）
       if ((await 看全部(() => 交接中的客户([p.customerId], tx))).size) return { ok: false as const, error: "这个项目的客户正在转让交接中，先撤回交接或等接手人确认再删" };
       const 验 = await 看全部(() => tx.entLeadVerify.findUnique({ where: { projectId: p.id }, select: { pending: true } }));
-      if (验?.pending) return { ok: false as const, error: `这条线索在验证中（等${验.pending}），不能删；验证走完再删` };
+      if (验?.pending) return { ok: false as const, error: `这条线索在验证中（等${步叫法[验.pending] ?? 验.pending}），不能删；验证走完再删` };
       if (!(await 看全部(() => tx.project.count({ where: { customerId: p.customerId, id: { not: p.id } } })))) return { ok: false as const, error: "这是客户名下最后一个项目，不能单删；要删就删客户" };
       await 软删一条(tx, "Project", p.id);
       // 进回收站：判 MQL 不合格自动建、没完成的培育计划一起撤（E-396；从回收站恢复项目不重建）

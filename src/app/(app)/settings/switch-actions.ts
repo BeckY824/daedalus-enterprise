@@ -36,7 +36,7 @@ import { 粘贴开关们, 粘贴开关值of, type 粘贴开关键 } from "@/lib/
 import { 新功能开着 } from "@/lib/capability";
 import { 直写功能键 } from "@/lib/agent/direct-write";
 import { 接收日历开着 } from "@/lib/enterprise/receive-tier";
-import { 停表开着 } from "@/lib/enterprise/stop-clock-settings";
+import { 停表开着, 停表开关key } from "@/lib/enterprise/stop-clock-settings";
 import { 规整字段配置, 字段权限key } from "@/lib/enterprise/field-perm";
 import { 飞书推送开关键 } from "@/lib/enterprise/feishu-push";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
@@ -205,6 +205,7 @@ const 单键开关: Record<string, 开关键> = {
   [公海按线开关key]: "pool_by_line",
   [新建限角色开关key]: "create_roles",
   [教练范围开关key]: "coach_scope",
+  [停表开关key]: "stop_clock",
 };
 const 单键动作 = (summary: string): string | null =>
   /^打开|改成不设配额/.test(summary) ? "打开" : /^关掉|改回按配额/.test(summary) ? "关掉" : null;

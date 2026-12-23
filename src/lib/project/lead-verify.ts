@@ -40,6 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
+import { 步叫法, 痕备注 } from "./lead-verify-words";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -93,8 +94,8 @@ export function 能拍板(me: 谁, 步: 验证步, p: 复核看的项目 & { poo
 export const 拍不了: Record<验证步, string> = {
   销售初判: "只有项目负责人、老板或主管能判这条线索",
   市场复核: "只有建这条线索的市场成员或他的直属市场管理能复核；找不到的按客户创建人、无主线索复核人、系统管理员的顺序交",
-  销售终验: "只有项目负责人、老板或主管能终验",
-  总管理终判: "只有老板或总管理员能终判",
+  销售终验: "只有项目负责人、老板或主管能确认",
+  总管理终判: "只有老板或总管理员能最终确认",
   销售认领: "只有项目负责人、老板或主管能认领",
 };
 
@@ -204,7 +205,7 @@ export async function 判死(me: 谁, projectId: string, 读: 读到, 步: "销�
     await 抢到后挂凭证(tx, 挂);
     const 现在 = new Date();
     const 无效原因 = 步 === "销售初判" ? (段.invalidReason as string) : v?.invalidReason;
-    const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人初判无效（创建人是销售，初判即终判）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
+    const 原因 = [无效原因 ? `无效原因：${无效原因}` : "", 步 === "销售初判" ? "负责人判无效（项目是销售建的，负责人判的就是最终结果）" : 到期 ? `等${步}超过时限，按上一步判定无效` : `${步}判无效`, 说明].filter(Boolean).join("；").slice(0, 原因上限);
     // 写结局 + 提成 + 留痕走收口（2C 批 2）；补位（下面）、客户状态（事务尾）留在这里，顺序同迁移前
     await 改项目节点(tx, {
       projectId: p.id, 从: { phase: p.phase, node: p.node, result: null }, 到: { phase: p.phase, node: p.node, result: "线索流失" },
@@ -275,7 +276,7 @@ export async function 销售初判(
   // F-079 / E-1290：线索停在潜客培育也能直接判无效（销售建的当场结束，其余送复核；只判无效，不查节点必填 / 有效沟通，节点不动，交复核）；别的判法、别的线索仍只在线索验证
   const 潜客 = 在潜客培育(p);
   if (潜客 ? 判 !== "无效" || !可判无效(org, p) : !在验证(p)) return { ok: false, error: `只有停在「${有效线索节点}」的线索能判` };
-  if (待) return { ok: false, error: `这条线索在等${待}，不用再判` };
+  if (待) return { ok: false, error: `这条线索在等${步叫法[待] ?? 待}，不用再判` };
   if (待分配占位(me, p)) return { ok: false, error: 待分配不能动 };
   if (!能拍板(me, "销售初判", p, org)) return { ok: false, error: 拍不了.销售初判 };
   const 说明 = 字(附.verifyNote, 说明上限);
@@ -309,7 +310,7 @@ async function 核复核(me: 谁, projectId: string, 步: "市场复核" | "总�
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
   if (已并入) return { ok: false as const, error: 已并入 };
-  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${待}，不是${步}` : "这条线索没在等复核，刷新看看" };
+  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}，不是${步叫法[步]}` : "这条线索没在等复核，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
   if (!能拍板(me, 步, p, org)) return { ok: false as const, error: 拍不了[步] };
   return { ok: true as const, p, 读: 快照(v) };
@@ -343,7 +344,7 @@ async function 核销售(me: 谁, projectId: string, 步: "销售终验" | "销�
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
   if (已并入) return { ok: false as const, error: 已并入 };
-  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${待}` : "这条线索没在等你处理，刷新看看" };
+  if (待 !== 步) return { ok: false as const, error: 待 ? `这条线索现在等的是${步叫法[待] ?? 待}` : "这条线索没在等你处理，刷新看看" };
   if (!在验证或潜客(p)) return 作废;
   if (待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
   if (!能拍板(me, 步, p, org)) return { ok: false as const, error: 拍不了[步] };
@@ -522,7 +523,7 @@ export async function 读线索验证(me: 谁, p: 项目基): Promise<线索验�
     复核结果: v?.reviewResult ?? null, 最终结果: v?.finalResult ?? null, 终验, 初判即终判, 无效交给: 交给,
     ...(潜客初判 || (在潜客培育(p) && 待) ? { 潜客: true } : {}),
     ...(!待 && (在验证(p) || 在潜客培育(p)) && 可判无效(org, p) ? { 终止送复核: 初判即终判 ? "直接结束" as const : 交给 } : {}), 我能, 隐藏培育: (await 生效组织规则()).阶段.隐藏潜客培育 === true, 能撤回: !!待 && 能撤回(me, v ?? null, org),
-    痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: l.note, 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
+    痕: 痕.map((l) => ({ id: l.id, step: l.step, verdict: l.verdict, reason: l.reason, note: 痕备注(l), 谁: 名.get(l.userId) ?? (l.userId === 系统.id ? 系统.name : "已不在的成员"), at: l.at.toISOString() })),
   };
 }
 

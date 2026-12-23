@@ -56,6 +56,7 @@ import { 改写合同列 } from "@/lib/project/contracts-db";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 历史每页, type 历史筛选, type 历史事件, type 历史行, type 历史游标, type 建档格, type 历史页, type 项目概要, type 历史摘要 } from "./history-types";
+import { 步叫法, 痕备注, 节点理由显示 } from "@/lib/project/lead-verify-words";
 
 /** 首页对话（AI）新建线索时首条沟通的开头（dashboard/apply.ts 建成项目 写的那句）：客户建档入口认「AI 建档」靠它 */
 export const AI建档首条开头 = "在首页对话里新建的线索";
@@ -544,7 +545,7 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
           const 类 = l.categoryId ? 类别.get(l.categoryId) ?? "已不在的类别" : null;
           if (类) 因.push(`异常类别：${类}`);
           // 同进程变更卡：超时那句不当原因；换节点清掉的下一步原样一行
-          if (l.reason && l.reason !== 超时理由) 因.push(l.reason.startsWith("原下一步：") ? l.reason : `${类 ? "备注" : "原因"}：${l.reason}`);
+          if (l.reason && l.reason !== 超时理由) 因.push(l.reason.startsWith("原下一步：") ? l.reason : `${类 ? "备注" : "原因"}：${节点理由显示(l.reason)}`);
           return {
             id: l.id, at: l.at.toISOString(), 标: "节点",
             文: l.fromNode ? `${位置文字({ phase: l.fromPhase ?? "", node: l.fromNode, result: l.fromResult }, 字典)} → ${位置文字(to, 字典)}` : `建档，落在 ${位置文字(to, 字典)}`,
@@ -561,8 +562,8 @@ export async function 项目历史页(projectId: string, 号: 号码器, before?
     ...验证.map((v): 原 => ({
       at: v.at, id: v.id, 人: [v.userId],
       做: (叫) => ({
-        id: v.id, at: v.at.toISOString(), 标: "线索验证", 文: `${v.step}：${v.verdict}`, 谁: 叫(v.userId) ?? "已不在的成员",
-        因: [...(v.reason ? [`无效原因：${v.reason}`] : []), ...(v.note ? [`说明：${v.note}`] : [])],
+        id: v.id, at: v.at.toISOString(), 标: "线索验证", 文: `${步叫法[v.step] ?? v.step}：${v.verdict}`, 谁: 叫(v.userId) ?? "已不在的成员",
+        因: [...(v.reason ? [`无效原因：${v.reason}`] : []), ...(v.note ? [`说明：${痕备注(v)}`] : [])],
       }),
     })),
     ...开票.map((a): 原 => ({

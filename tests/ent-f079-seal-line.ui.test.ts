@@ -1,6 +1,6 @@
 /**
  * 首页 AI 卡确认后「已写入」那行取服务端回话的真实结果（F-079 尾巴）：
- *   - 回话带 结果话（已送市场复核 / 已判无效，这条线索结束）：写入行显示它，不显示出卡时的预告
+ *   - 回话带 结果话（已送管理员复核 / 已判无效，这条线索结束）：写入行显示它，不显示出卡时的预告
  *   - 服务端拒了：卡留着、写拒的原因、不出「已写入」，能再点
  *   - 回话没带 结果话（别的卡）：照旧显示 describeProposal
  */
@@ -60,15 +60,15 @@ async function 渲染(回: Record<string, unknown>, 卡面: Record<string, unkno
   return page;
 }
 
-it("预告写会送市场复核，服务端回「已判无效，这条线索结束」：写入行显示真实结果，不再是预告", async () => {
+it("预告写会送管理员复核，服务端回「已判无效，这条线索结束」：写入行显示真实结果，不再是预告", async () => {
   const page = await 渲染({ ok: true, message: "项目「项目甲」终止进程，已判无效，这条线索结束", 结果话: "项目「项目甲」终止进程，已判无效，这条线索结束" });
   try {
-    expect(await page.locator(".prop-t").innerText()).toContain("会送市场复核");
+    expect(await page.locator(".prop-t").innerText()).toContain("会送管理员复核");
     await page.locator(".prop-ok").click();
     await page.locator("[data-testid=prop-done-t]").waitFor();
     const 行 = await page.locator("[data-testid=prop-done-t]").innerText();
     expect(行).toContain("已判无效，这条线索结束");
-    expect(行).not.toContain("会送市场复核");
+    expect(行).not.toContain("会送管理员复核");
   } finally { await page.close(); }
 });
 

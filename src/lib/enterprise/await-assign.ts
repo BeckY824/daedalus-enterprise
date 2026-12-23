@@ -53,7 +53,7 @@ export async function 待分配占着(db: Prisma.TransactionClient | typeof pris
 export function 待分配占位(me: { id: string }, p: { ownerId: string; awaitAssignAt?: Date | null; pooledAt?: Date | null }): boolean {
   return 占着待分配(me, p);
 }
-export const 待分配不能动 = "这条新线索在等分配，你只是先占着负责人一格：能看、能改字段，初判、推进、删除要等分给负责人以后";
+export const 待分配不能动 = "这条新线索在等分配，你只是先占着负责人一格：能看、能改字段，判定、推进、删除要等分给负责人以后";
 /** 待分配占位人发起客户转让被拦时的原因话（12-01 清单第 3 项） */
 export const 待分配不能转让 = "这位客户下有你先占着的待分配新线索，分给负责人以前不能转让这位客户";
 /** 接手人确认时被拦：原负责人还占着待分配新线索 */

@@ -284,6 +284,8 @@ describe("历史变更：号码按看的人打码（审查后补）", () => {
     try {
       const 包 = await 回包(总管做);
       expect(包).toContain("QA-丙的项目");
+      expect(包).toContain("负责人判定：有效"); // 验证痕存的是「销售初判」，给人看换叫法（T-0886）
+      expect(包).not.toContain("销售初判");
       for (const n of 明文们) expect(包, n).not.toContain(n);
       // 老板也是总管理：同一格
       const 老板包 = await 回包(老板做);

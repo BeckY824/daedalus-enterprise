@@ -22,6 +22,7 @@ import { MQL合格去 } from "./mql";
 import { 改节点, 有效沟通差of } from "./db";
 import { 生效组织规则 } from "./org-rules-store";
 import { 缺有效沟通还差 } from "./stage-gates";
+import { 步叫法 } from "./lead-verify-words";
 import {
   读当前, 在验证, 判过了, 清空, 快照, 抢这一步, 写状态, 判死, 核无效原因, 字, 说明上限, 创建人是销售, 无效交给,
   type 谁, type 结果, type 待挂凭证,
@@ -154,9 +155,9 @@ export type 代判选 = { 有效?: boolean; 接受?: boolean; invalidReason?: un
 /** 创建人（或兜底人）代判。me = 点按钮的人；只在服务端核资格后才动 */
 export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟步, 选: 代判选, 现在: Date = new Date()): Promise<结果> {
   // 是否企业版由唯一调用方 线索代判Action → 验证一步（projects/actions.ts）先挡过，这里不再判
-  if (步 === "总管理终判") return 拒("总管理终判不能由创建人代判");
+  if (步 === "总管理终判") return 拒("管理员最终确认这一步不能代判");
   if (步 !== "销售初判" && 步 !== "市场复核" && 步 !== "销售终验") return 拒("这一步不能代判");
-  if (步 === "销售终验" && 选.接受 !== true) return 拒("代判销售终验只能接受复核，提交异议只能销售本人提");
+  if (步 === "销售终验" && 选.接受 !== true) return 拒("代判负责人确认这一步只能接受复核，提交异议只能负责人本人提");
   if (步 !== "销售终验" && typeof 选.有效 !== "boolean") return 拒("代判只能选有效或无效（不能选还需培育）");
   const { p, v, org, 待, 已并入 } = await 读当前(projectId);
   if (!p) return 拒("这个项目已经不在了，刷新看看");
@@ -232,7 +233,7 @@ export async function 创建人代判(me: 谁, projectId: string, 步: 验证钟
   收.delete(me.id);
   await notify([...收].filter((id) => org.成员.has(id)), {
     kind: 代判通知种类, title: `线索验证已由${代.称}代判：${p.name}`,
-    body: `这条重复咨询线索在等${步}，超过 90 分钟没判，已由${代.称}代判。`, link: `/projects/${encodeURIComponent(p.id)}#lead-verify`,
+    body: `这条重复咨询线索在等${步叫法[步]}，超过 90 分钟没判，已由${代.称}代判。`, link: `/projects/${encodeURIComponent(p.id)}#lead-verify`,
     key: `verify-proxy:${p.id}:${现在.toISOString()}`,
   });
   return r;
