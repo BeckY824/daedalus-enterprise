@@ -175,8 +175,8 @@ for (const 名 of 屏们) it(`${名}：灰底白块、无描边、间距 16、�
         await 查一屏(page, w, `${题}-${签}`);
       }
       if (名 === "渠道") {
-        // 手机没有「列」键，电脑照旧有
-        expect.soft(await page.getByRole("button", { name: "选择要显示的列" }).count(), 题).toBe(w < 768 ? 0 : 1);
+        // 手机上也是表格、没有卡片，「列」键照旧要有，不然没法选列
+        expect.soft(await page.getByRole("button", { name: "选择要显示的列" }).count(), 题).toBe(1);
         // 筛选条、表格各一块，看板在两块中间
         expect.soft(await page.locator(".dl-parts > .list-wmod").count(), 题).toBe(2);
       }
