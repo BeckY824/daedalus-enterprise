@@ -30,7 +30,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等拦下留痕 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
-import { 存我的偏好 } from "@/app/(app)/pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "@/app/(app)/pref-actions";
 import { 读账号偏好, 首次带上 } from "@/lib/user-pref-db";
 import { 偏好键类, 偏好值上限, 账号键of, 验偏好, 读偏好文 } from "@/lib/user-pref";
 
@@ -65,7 +65,7 @@ describe("键和值", () => {
     expect(await 读账号偏好(人.甲)).toEqual({ "cols:customers": ["a", "-b"] });
     expect((await 全部行()).map((r) => r[2])).toEqual(['["a",1,null,"-b"]', "[1,null]"]);
   });
-  it("白名单外的键、不是字符串数组的值、超过 4 KB 的都拒，一行不落；常用筛选的键留着位置、现在不收", async () => {
+  it("白名单外的键、不是字符串数组的值、超过 4 KB 的都拒，一行不落；常用筛选的键不走这条路", async () => {
     await 登录成(人.甲);
     for (const 键 of ["cols:nope", "x", "", "list-cols:customers", "shown:contacts", "__proto__", null, { a: 1 }]) expect((await 存我的偏好(键 as string, ["a"])).ok, String(键)).toBe(false);
     for (const 值 of [[1], "a", { a: 1 }, undefined, [["a"]]]) expect((await 存我的偏好("cols:customers", 值 as unknown as string[])).ok).toBe(false);
@@ -159,6 +159,78 @@ it("切换视图：会话回的是被看的人，读到他那份；存、首次�
   expect((await 存我的偏好("cols:customers", ["新"])).ok).toBe(true);
   expect(await 读账号偏好(人.总管)).toEqual({ "cols:customers": ["新"] });
   expect(await 读账号偏好(人.甲)).toEqual({ "cols:customers": ["甲的"] });
+});
+
+describe("常用筛选胶囊（T-0860）", () => {
+  const 存 = (名: string, 筛: Record<string, string> = { level: "A" }) => 改我的常用筛选("customers", { 做: "存", 名, 筛 });
+  const 名们 = async (id: string) => ((await 读账号偏好(id))["chips:customers"] as { 名: string }[] | undefined)?.map((x) => x.名);
+
+  it("存、改名、删都只动自己的；两页分开；只读角色也能存；个人版不收", async () => {
+    await 登录成(人.甲);
+    const r = await 存("重点");
+    if (!r.ok) throw new Error(r.error);
+    expect(r.值).toEqual([{ id: expect.any(String), 名: "重点", 筛: { level: "A" } }]);
+    expect(await 改我的常用筛选("customers", { 做: "改名", id: r.值[0].id, 名: "很重点" })).toMatchObject({ ok: true, 值: [{ 名: "很重点" }] });
+    expect((await 改我的常用筛选("projects", { 做: "存", 名: "项目", 筛: { phase: "线索" } })).ok).toBe(true);
+    await 登录成(人.只读);
+    expect(await 改我的常用筛选("customers", { 做: "删", id: r.值[0].id })).toMatchObject({ ok: true, 值: [] });
+    expect((await 存("我的")).ok).toBe(true);
+    expect(await 名们(人.甲)).toEqual(["很重点"]);
+    expect(await 名们(人.只读)).toEqual(["我的"]);
+    vi.stubEnv("CRM_ENTERPRISE", "");
+    expect((await 存("个人版")).ok).toBe(false);
+  });
+
+  it("搜索词、手机号、不认识的页和键、坏结构都拒，一行不落；整格超过 4 KB 也拒", async () => {
+    await 登录成(人.甲);
+    for (const k of ["keyword", "phone", "page"]) expect((await 存("甲", { [k]: "1" })).ok, k).toBe(false);
+    for (const 页 of ["pool", "", "__proto__", null]) expect((await 改我的常用筛选(页 as "customers", { 做: "存", 名: "甲", 筛: { level: "A" } })).ok).toBe(false);
+    for (const 坏 of [null, [], { 做: "清空" }]) expect((await 改我的常用筛选("customers", 坏 as never)).ok).toBe(false);
+    expect(await 全部行()).toEqual([]);
+    const 长 = `~${Array.from({ length: 16 }, (_, i) => `${"国".repeat(58)}${i}`).join(",")}`;
+    expect((await 存("一", { country: 长 })).ok).toBe(true);
+    expect(await 存("二", { country: 长 })).toMatchObject({ ok: false, error: expect.stringContaining("太长"), 值: [{ 名: "一" }] });
+    expect(await 名们(人.甲)).toEqual(["一"]);
+  });
+
+  it("两台设备同时存：两颗都在；同时存到满也只有 8 个", async () => {
+    await 登录成(人.甲);
+    const r = await Promise.all(["一", "二", "三"].map((x) => 存(x)));
+    expect(r.map((x) => x.ok)).toEqual([true, true, true]);
+    expect((await 名们(人.甲))!.sort()).toEqual(["一", "三", "二"]);
+    for (const x of ["四", "五", "六", "七"]) await 存(x);
+    const 末 = await Promise.all([存("八"), 存("九")]);
+    expect(末.filter((x) => x.ok)).toHaveLength(1);
+    expect(末.find((x) => !x.ok)).toMatchObject({ error: expect.stringContaining("先删一个") });
+    expect(await 名们(人.甲)).toHaveLength(8);
+  });
+
+  it("另一台删掉的再改名：说已经删掉，并带回库里最新那份", async () => {
+    await 登录成(人.甲);
+    const r = await 存("一"); await 存("二");
+    const id = r.ok ? r.值[0].id : "";
+    await 改我的常用筛选("customers", { 做: "删", id });
+    expect(await 改我的常用筛选("customers", { 做: "改名", id, 名: "三" })).toMatchObject({ ok: false, error: expect.stringContaining("删掉"), 值: [{ 名: "二" }] });
+  });
+
+  it("切换视图：看得到被看的人那份，改不了", async () => {
+    await 登录成(人.甲); await 存("甲的");
+    await 登录成(人.总管);
+    expect(await 开始视图(人.甲)).toEqual({ ok: true });
+    忘掉企业版范围();
+    const 前 = await 全部行();
+    expect((await 存("改")).ok).toBe(false);
+    await 等拦下留痕();
+    expect(await 全部行()).toEqual(前);
+  });
+
+  it("库里坏值当没存过，之后照样能存", async () => {
+    await defaultClient.userPref.create({ data: { userId: 人.甲, key: "chips:customers", value: '["旧写法"' } });
+    expect(await 读账号偏好(人.甲)).toEqual({});
+    await 登录成(人.甲);
+    expect((await 存("一")).ok).toBe(true);
+    expect(await 名们(人.甲)).toEqual(["一"]);
+  });
 });
 
 it("读一次只一条查询；库里有坏值、不认识的键就当没存过", async () => {

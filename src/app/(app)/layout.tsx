@@ -46,7 +46,7 @@ import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
 import { UserPrefProvider } from "@/lib/user-pref-client";
 import { 读账号偏好 } from "@/lib/user-pref-db";
-import { 存我的偏好 } from "./pref-actions";
+import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -230,7 +230,7 @@ export default async function AppLayout({
       <条线范围Provider value={条线名}>
       <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
-      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好 }}>
+      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}

@@ -72,9 +72,9 @@ import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterp
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters";
+import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
-import { 客户额外条目们 } from "./extra-filters";
+import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import dynamic from "next/dynamic";
@@ -228,7 +228,7 @@ type Props = {
    * 库里还有人在用、但业务配置里已经删掉的职位（第 2 期 2b）。筛选下拉原来只列现在的选项，
    * 删掉一项后那些老客户还在、显示也对，就是筛不出来
    */
-  旧职位?: string[];
+  旧职位?: string[]; /** 常用筛选里认的负责人：本人看得到的（下拉照旧是全部候选）；不给 = users */ 胶囊负责人?: string[];
   /** 库里用着的国家（外贸模版的国家筛选，2026-10-05） */
   国家们?: string[];
   filters: {
@@ -398,7 +398,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -935,7 +935,7 @@ export default function CustomersView({
           渲染: (style: CSSProperties) => (
             // 常用天数直接选，「自定义天数…」填 1–3650 天（原话「可统一设定时间」，components/IdleDaysFilter.tsx）
             <IdleDaysFilter style={style} value={f.idleDays ?? ""} 天数们={久未跟进天数们}
-              改={(v) => apply({ idleDays: v, ...(v && !f.sort ? { sort: "follow-asc" } : {}) })} />
+              改={(v) => apply({ idleDays: v, ...久未跟进顺带(v, f.sort) })} />
           ),
         }]
       : []),
@@ -986,7 +986,7 @@ export default function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ]);
+  ]); const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1673,7 +1673,7 @@ export default function CustomersView({
             {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
                 一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
                 「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}
-            <ResetFilters 显示={筛了 > 0} onClick={重置} />
+            <ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && <CustomerQuickChips 存 {...常用筛} />}
           </Space>
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
@@ -1794,7 +1794,7 @@ export default function CustomersView({
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
-        汇总={<>{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
+        汇总={<>{常用筛 && <CustomerQuickChips {...常用筛} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
           每页: pageSize,
