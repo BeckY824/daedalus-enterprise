@@ -27,7 +27,7 @@ import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 开着的用途 } from "./coach-rec-db";
-import { 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
+import { 用途条件, 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
 import { 录音根, 录音相对目录, 认录音文件, 只留规整件 } from "./coach-rec-store";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
@@ -364,7 +364,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   const 现在 = opt.现在 ?? Date.now();
   const 别碰 = [...整理别碰()].filter(([, 到]) => 到 > 现在).map(([id]) => id);
   const r = await defaultClient.entCoachRecording.findFirst({
-    where: { status: "整理中", purpose: { in: 用途们 }, deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
+    where: { status: "整理中", ...用途条件(用途们), deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
     orderBy: { updatedAt: "asc" },
     select: { id: true, purpose: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true, interrupts: true },
   });
@@ -419,7 +419,7 @@ export async function 转写一轮(opt: { 现在?: number; 通道?: 转写通道
   const 数 = { 交: 0, 查: 0 };
   const 用途们 = await 开着的用途();
   if (!用途们.length) return 数;
-  const 行们 = (await defaultClient.entCoachRecording.findMany({ where: { status: "转写中", purpose: { in: 用途们 }, deletedAt: null }, select: 选, orderBy: { updatedAt: "asc" }, take: 200 })) as 行[];
+  const 行们 = (await defaultClient.entCoachRecording.findMany({ where: { status: "转写中", ...用途条件(用途们), deletedAt: null }, select: 选, orderBy: { updatedAt: "asc" }, take: 200 })) as 行[];
   if (!行们.length) return 数;
   const 现在 = opt.现在 ?? Date.now();
   const 通道 = opt.通道 !== undefined ? opt.通道 : await 选通道();

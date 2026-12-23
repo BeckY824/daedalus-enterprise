@@ -21,6 +21,7 @@ import { 权限组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 正在切换视图 } from "./view-as";
 import { 读组织 } from "./org";
+import { 用途条件 } from "./coach-rec";
 import { 录音点评开关键, 录音点评开着, 录音可用, 开着的用途, 不能录话, 读项目, 读存储情况, type 存储情况 } from "./coach-rec-db";
 import { 样例编号头, 样例目录 } from "./coach-rec-read";
 import { 大文件交法键, 大文件交法们, 读大文件交法, type 大文件交法 } from "./coach-rec-jobs";
@@ -51,7 +52,7 @@ export const 失败看几天 = 30;
 /** 一次最多重试几条（防一下子把腾讯云交满） */
 export const 一次重试上限 = 20;
 /** 用途们：只算、只重送开着的那几种（T-0519：沟通开关关着时不动沟通录音） */
-const 转写失败条件 = (用途们: string[]) => ({ purpose: { in: 用途们 }, status: "整理失败", transcript: null, deletedAt: null, audioPurgedAt: null, endedAt: { gte: new Date(Date.now() - 失败看几天 * 86_400_000) } });
+const 转写失败条件 = (用途们: string[]) => ({ ...用途条件(用途们), status: "整理失败", transcript: null, deletedAt: null, audioPurgedAt: null, endedAt: { gte: new Date(Date.now() - 失败看几天 * 86_400_000) } });
 
 type 人 = Actor & { role: string };
 type 结果 = { ok: true; 概况: 转写设置概况 } | { ok: false; error: string };

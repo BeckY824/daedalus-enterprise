@@ -174,6 +174,8 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
 
 /** 录音用途（T-0519）：点评 = 录音点评；沟通 = 记沟通时录的，谁能录在 follow-rec.ts。没写的当点评 */
 export const 录音用途 = ["点评", "沟通"] as const;
+/** 查库时只要这几种用途的条件：两种都要 = 不加条件；一种都没有 = 查不到任何行（不能变成全查） */
+export const 用途条件 = (用途们: readonly string[]): { purpose?: string } => (录音用途.every((x) => 用途们.includes(x)) ? {} : { purpose: 用途们[0] ?? "" });
 /** 通知里怎么叫 */
 export const 录音叫法 = (r: { purpose?: string }) => (r.purpose === "沟通" ? "沟通录音" : "录音点评");
 export type 录音用途 = (typeof 录音用途)[number];

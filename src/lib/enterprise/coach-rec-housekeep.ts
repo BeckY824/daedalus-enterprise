@@ -23,7 +23,7 @@ import { businessDayjs } from "@/lib/business-clock";
 import { 系统 } from "@/lib/project/timeout";
 import { 开着的用途 } from "./coach-rec-db";
 import { 读沟通音频保留天 } from "./follow-rec-keep";
-import { 草稿状态, 草稿起点, 草稿到期, 草稿该提醒, 草稿该删, 音频保留天, 自动删头, 自动删话, 每月转写提醒秒 } from "./coach-rec";
+import { 用途条件, 草稿状态, 草稿起点, 草稿到期, 草稿该提醒, 草稿该删, 音频保留天, 自动删头, 自动删话, 每月转写提醒秒 } from "./coach-rec";
 import { 录音根, 删录音文件, 只留规整件, 删剩下的片目录, 全部录音目录 } from "./coach-rec-store";
 import { 文件名打码 } from "./notice-mask";
 import { 录音草稿快到期通知, 录音自动删除通知, 录音转写超量通知 } from "./notice-sources";
@@ -56,7 +56,7 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
   const 此刻 = new Date(现在);
 
   // 1. 草稿到期：满 6 天提醒一次，提醒过、满 7 天才删
-  const 草稿们 = (await defaultClient.entCoachRecording.findMany({ where: { purpose: { in: 用途们 }, status: { in: [...草稿状态] }, deletedAt: null }, select: 选 })) as 行[];
+  const 草稿们 = (await defaultClient.entCoachRecording.findMany({ where: { ...用途条件(用途们), status: { in: [...草稿状态] }, deletedAt: null }, select: 选 })) as 行[];
   for (const r of 草稿们) {
     try {
       if (草稿该删(r, 现在)) {
@@ -74,7 +74,7 @@ export async function 清理一轮(opt: { 现在?: number } = {}): Promise<清�
   }
 
   // 2、3. 没发出的：项目不在了 / 在公海里；录的人停用了
-  const 没发出们 = (await defaultClient.entCoachRecording.findMany({ where: { purpose: { in: 用途们 }, status: { in: 没发出 }, deletedAt: null }, select: 选 })) as 行[];
+  const 没发出们 = (await defaultClient.entCoachRecording.findMany({ where: { ...用途条件(用途们), status: { in: 没发出 }, deletedAt: null }, select: 选 })) as 行[];
   if (没发出们.length) {
     const 项目们 = new Map((await defaultClient.project.findMany({ where: { id: { in: [...new Set(没发出们.map((r) => r.projectId))] } }, select: { id: true, pooledAt: true, deletedAt: true } })).map((p) => [p.id, p]));
     const 在职 = new Set((await defaultClient.user.findMany({ where: { id: { in: [...new Set(没发出们.map((r) => r.authorId))] }, active: true }, select: { id: true } })).map((u) => u.id));
