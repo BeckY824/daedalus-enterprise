@@ -457,7 +457,9 @@ for (const 结束 of ["已放弃", "待提交"] as const) it(`录着时这条在
   await page.getByTestId("ptt-btn").click();
   await page.getByTestId("ptt-tip").waitFor();
   const 话 = await page.getByTestId("ptt-tip").innerText();
-  expect(话).toContain("另存这段录音");
+  expect(话).toContain("请先在这里点「另存这段录音」");
+  expect(话).toContain("还打得开这个项目"); // 进了回收站、看不到了就找不到：不许说「还能另存」
+  expect(话).not.toContain("还能另存");
   expect(话).not.toContain("接着传");
   expect(await page.getByTestId("ptt-save-file").count()).toBe(1);
   const 片 = (await 暂存键(page)).sort();
