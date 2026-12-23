@@ -30,7 +30,9 @@ import { revalidatePath } from "next/cache";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 看全部, 限定的我, 看得到 } from "@/lib/team-scope";
 import { requireUser } from "@/lib/auth";
-import { 能导入导出, 不能导入导出 } from "@/lib/enterprise/import-perm";
+import { 导入挡话 } from "@/lib/enterprise/import-perm";
+import { 只看某人话 } from "@/lib/enterprise/permissions";
+import type { 批次 } from "./import-batch";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 在售渠道条件, 能落的主渠道入口, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是历史渠道 } from "@/lib/enterprise/channel-main-core";
@@ -55,7 +57,8 @@ import { 验号码 } from "@/lib/enterprise/contact-format";
 import { 去联系人名渠道词, 原名备注 } from "@/lib/enterprise-import/contact-name";
 import { 有已确认回款的客户, 有已确认回款话 } from "@/lib/enterprise/confirmed-payment-guard";
 import { 客户名拆人名 } from "@/lib/enterprise/contact-name-from-customer";
-import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link";
+import { 记主客户挂靠 } from "@/lib/enterprise/contact-main-link"; import { 判导入行, 名称待核结果, type 待核行 } from "@/lib/enterprise-import/name-list";
+import { 邮箱那一批, 微信那一批, 阿里那一批 } from "./import-rows";
 
 /** 一次导入最多落多少条。和 parse.ts 的行数上限一致，服务端再收一道 */
 const 落库上限 = 10000;
@@ -76,7 +79,7 @@ export type 预览 = {
   /** 表里手机号重复、被合成一条的行数 */
   合掉几行: number;
   /** 有问题的格子，按「列 + 原值」归并——同一个写法改一次，整列一起生效 */
-  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 几行: number }[];
+  待复核: { 列: number; 列名: string; 字段: 字段名; 原值: string; 说法: string; 严重: string; 标?: string; 几行: number }[];
   /** 进不了的那些行：行号 + 原因，最多列 20 条 */
   挡下: { 行号: number; 原因: string }[];
   /**
@@ -162,7 +165,8 @@ function 补全(方案: 导入方案, userId: string): 导入方案 | null {
  */
 export async function 暂存导入表(号: string, 块: 一块, 头?: { 表头: string[]; 共: number }): Promise<{ ok: true; 收到: number } | { ok: false; error: string }> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const r = 收块(me.id, 号, 块, 头);
   return r.ok || r.error !== "暂存过期" ? r : { ok: false, error: 暂存过期.error };
 }
@@ -175,22 +179,6 @@ const 档案前缀 = "extra.";
 
 /** 「只补空字段」能碰的那几格。**故意不含推荐链和状态**，理由见文件头第 3 条。备注另有一条「添在后面」，见 执行导入 */
 const 补空字段名单 = ["school", "grade", "major", "expectedSignAt", "remark"] as const;
-
-
-/** 外贸按邮箱认的那些行（进得来、没有电话）的邮箱 */
-function 邮箱那一批(行: { 进不了?: string; 值: { phone?: string; email?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && r.值.email).map((r) => r.值.email!);
-}
-
-/** 外贸按微信认的那些行（电话、邮箱都没有，2026-10-19）的微信号 */
-function 微信那一批(行: { 进不了?: string; 值: { phone?: string; email?: string; wechat?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && !r.值.email && r.值.wechat).map((r) => r.值.wechat!);
-}
-
-/** 外贸按阿里国际站 ID 认的那些行（电话、邮箱、微信都没有，2026-10-21）的阿里 ID */
-function 阿里那一批(行: { 进不了?: string; 值: { phone?: string; email?: string; wechat?: string; alibabaId?: string } }[]): string[] {
-  return 行.filter((r) => !r.进不了 && !r.值.phone && !r.值.email && !r.值.wechat && r.值.alibabaId).map((r) => r.值.alibabaId!);
-}
 
 /**
  * 查重 = 企业版查重索引（M-导入-29）：给了就照 #207 归档导入的次序——先一行一行和已有客户比（撞了的记在 撞已有 上、不参与合并），
@@ -327,7 +315,8 @@ function 算补空(r: ReturnType<typeof 摊开>[number], 旧: { school: string |
 /** 预览反映当前数据库快照；执行前数据或权限变化时，以执行结果为准。 */
 export async function 预览导入(原方案: 导入方案): Promise<{ ok: true; 预览: 预览 } | { ok: false; error: string; 重送?: true }> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   const 查重 = 企业版() ? await 读导入查重索引() : null;
@@ -406,6 +395,7 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
           原值: q.原值,
           说法: q.说法,
           严重: q.严重,
+          标: q.标,
           几行: 1,
         });
     }
@@ -441,12 +431,12 @@ export async function 预览导入(原方案: 导入方案): Promise<{ ok: true;
 }
 
 /** 回收站里 = 号码撞上回收站里那位、没新建的几条（已算在 跳过 里） */
-export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[] } | { ok: false; error: string };
+export type 导入结果 = { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; /** 照常导进来、名字要看一眼的行（企业版 T-0850） */ 名称待核?: 撞已有[] } | { ok: false; error: string };
 
 type 排好的行 = Awaited<ReturnType<typeof 排好>>["行"];
 /** 查重：企业版的查重索引（M-导入-29），不是企业版 null */
 type 落库现场 = { batchId: string; 重复行: 导入方案["重复行"]; salesOwnerId: string; 渠道: Map<string, string>; 操作人: string; 查重: 导入查重索引 | null; 新建被拦?: string | null };
-type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[] };
+type 几条 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 撞已有: 撞已有[]; /** 没进来的行和原因（T-0950），完成页逐行列 */ 没进: 撞已有[]; 名核: 待核行[] };
 
 async function 落库准备(行: 排好的行, me: Awaited<ReturnType<typeof requireUser>>) {
   const salesOwnerId = await 唯一负责人() ?? me.id;
@@ -480,14 +470,15 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
   let 跳过 = 0;
   let 进不了 = 0;
   let 回收站里 = 0;
-  const 撞了: 撞已有[] = [];
+  const 撞了: 撞已有[] = [], 没进: 撞已有[] = [];
   const 记撞 = (行号: number, 原因: string) => {
     if (撞了.length < 撞已有上限) 撞了.push({ 行号, 原因 });
   };
-
+  const 名核: 待核行[] = [], 判名 = (r: 排好的行[number]) => void (现场.查重 && 名核.push(...判导入行(r))); // T-0850：只记不拦；接着导时上一趟写过、回话丢了的也补记
   for (const r of 行) {
     if (r.进不了) {
       进不了++;
+      没进.push({ 行号: r.行号, 原因: r.进不了 });
       continue;
     }
     // 外贸按邮箱 / 微信 / 阿里 ID 认的行 phone 是空串（lib/import/plan.ts 只放进来有其中一样的）
@@ -515,6 +506,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
     if (!旧 && 在回收站(r)) {
       跳过++;
       回收站里++;
+      没进.push({ 行号: r.行号, 原因: "联系方式在回收站里，没有新建" });
       continue;
     }
     // 企业版（M-导入-29）：合并之前就撞上已有客户的号（10 位以上）或客户名称（排好 里标的，#207 的次序）——整条跳过，不写导入记录
@@ -526,10 +518,10 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
     // 企业版短号不拿来认已有客户；但接着导时，这一批自己上一趟写过的那位照样认出来，不重复建
     if (短号 && 续接) {
       const 自己 = 表.认(phone).旧;
-      if (自己 && 本批写过.has(自己.id)) continue;
+      if (自己 && 本批写过.has(自己.id)) { 判名(r); continue; }
     }
     // 接着导（分段导入断了又续上）：上一趟这一批自己已经写过这位，算过了，不再记一次跳过
-    if (旧 && 本批写过.has(旧.id)) continue;
+    if (旧 && 本批写过.has(旧.id)) { 判名(r); continue; }
 
     /*
       企业版：认人认到已有客户，整条跳过——不导、不改已有客户，不补空，也不再给它的项目记「同号只记备注」
@@ -571,7 +563,7 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       continue;
     }
 
-    if (现场.新建被拦) { 进不了++; continue; } /* T-0222 余项：关了接收的导入人，新建行（都在自己名下）挡进「进不了」；补空 / 跳过不受影响 */ const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
+    if (现场.新建被拦) { 进不了++; 没进.push({ 行号: r.行号, 原因: 现场.新建被拦 }); continue; } /* T-0222 余项：关了接收的导入人，新建行（都在自己名下）挡进「进不了」；补空 / 跳过不受影响 */ const channelId = r.值.channelName ? (现场.渠道.get(r.值.channelName) ?? null) : null;
     const attribution = await resolveAttribution({ channelId, referrerCustomerId: null });
     try {
       /*
@@ -634,9 +626,10 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
       // 另一个窗口刚建了这个号码：算已在库里、跳过，不另建一份
       if (!c) {
         跳过++;
+        if (现场.查重) 记撞(r.行号, "导入这会儿，同一个联系方式刚被别人建过");
         continue;
       }
-      if (c === "写过") continue;
+      判名(r); if (c === "写过") continue;
       新建++;
       // 同一份表里后面还有同号的行（并重复行已合过，这里是防御），别再建一条
       const 记 = { id: c.id, phone, school: c.school, grade: c.grade, major: c.major, expectedSignAt: c.expectedSignAt, expectedSignOn: c.expectedSignOn, remark: c.remark, createdAt: c.createdAt, updatedAt: c.updatedAt, salesOwnerId: c.salesOwnerId, channelOwnerId: c.channelOwnerId, pool: null };
@@ -647,10 +640,11 @@ async function 落这些行(现场: 落库现场, 行: 排好的行, 续接 = fa
     } catch {
       // 唯一约束、非法枚举之类：这一条不进，别把整批带下水
       进不了++;
+      没进.push({ 行号: r.行号, 原因: "写进库时出错，这一行没有存" });
     }
   }
 
-  return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了 };
+  return { 新建, 补空, 跳过, 进不了, 回收站里, 撞已有: 撞了, 没进, 名核 };
 }
 
 /** 企业版导入时一起建的主要联系人 id 记在 create 行的 before 里（11-19）。老批次、桌面端没有 */
@@ -667,7 +661,7 @@ function 导入建的联系人(before: string | null): { id: string; 写后: str
   }
 }
 
-async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有"> & { 回收站里?: number }) {
+async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫法: string, batchId: string, fileName: string, n: Omit<几条, "回收站里" | "撞已有" | "没进" | "名核"> & { 回收站里?: number }) {
   await recordAudit({
     user: me,
     action: "import",
@@ -693,7 +687,8 @@ async function 记一笔(me: Awaited<ReturnType<typeof requireUser>>, 客户叫�
  */
 export async function 执行导入(原方案: 导入方案, fileName: string): Promise<导入结果> {
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   const 查重 = 企业版() ? await 读导入查重索引() : null;
@@ -704,10 +699,10 @@ export async function 执行导入(原方案: 导入方案, fileName: string): P
   const batch = await prisma.importBatch.create({
     data: { userId: me.id, userName: me.name, fileName: fileName.slice(0, 200), created: 0, updated: 0, skipped: 0, failed: 0 },
   });
-  const { 撞已有: 撞了, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
+  const { 撞已有: 撞了, 没进, 名核, ...n } = await 落这些行({ ...准备, batchId: batch.id, 重复行: 方案.重复行, 查重 }, 行);
   await prisma.importBatch.update({ where: { id: batch.id }, data: { created: n.新建, updated: n.补空, skipped: n.跳过, failed: n.进不了 } });
   await 记一笔(me, b.customer, batch.id, fileName, n);
-  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}) };
+  return { ok: true, batchId: batch.id, ...n, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)) };
 }
 
 /**
@@ -719,7 +714,7 @@ const 每片 = 200;
 
 export type 分段结果 =
   /** 回收站里只数这一趟的（批次上不存这个数），抽屉逐趟加起来；其余几项是整批累计 */
-  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[] }
+  | { ok: true; batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里: number; 下一个: number | null; 共: number; 撞已有?: 撞已有[]; 没进?: 撞已有[]; 名称待核?: 撞已有[] }
   | { ok: false; error: string; 重送?: true };
 
 /**
@@ -735,7 +730,8 @@ export type 分段结果 =
 export async function 分段导入(原方案: 导入方案, fileName: string, 续: { batchId?: string; 起: number }): Promise<分段结果> {
   const 开始 = Date.now();
   const me = await requireUser();
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const 方案 = 补全(原方案, me.id);
   if (!方案) return 暂存过期;
   // 企业版查重索引每趟读一次；这一批前几趟自己建的不算「已有」（它们由认人表 / 本批写过认出来）。批次归属下面再核，这里只读
@@ -765,7 +761,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   let 跳过 = 0;
   let 进不了 = 0;
   let 回收站里 = 0;
-  const 撞了: 撞已有[] = [];
+  const 撞了: 撞已有[] = [], 没进: 撞已有[] = [], 名核: 待核行[] = [];
   // 至少写一片再看钟：排好整张表本身就可能超过一趟的时长（大表、慢机器），先看钟就永远走不动
   while (i < 行.length) {
     const 片 = 行.slice(i, i + 每片);
@@ -774,6 +770,7 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
     进不了 += n.进不了;
     回收站里 += n.回收站里;
     撞了.push(...n.撞已有.slice(0, 撞已有上限 - 撞了.length));
+    没进.push(...n.没进); 名核.push(...n.名核);
     i += 片.length;
     if (Date.now() - 开始 >= 每趟最长()) break;
   }
@@ -786,21 +783,8 @@ export async function 分段导入(原方案: 导入方案, fileName: string, �
   const 合计 = { 新建, 补空, 跳过: 批.skipped, 进不了: 批.failed };
   const 完了 = i >= 行.length;
   if (完了) await 记一笔(me, b.customer, batchId, fileName, 合计);
-  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), 下一个: 完了 ? null : i, 共: 行.length };
+  return { ok: true, batchId, ...合计, 回收站里, ...(查重 ? { 撞已有: 撞了 } : {}), ...(查重 && 没进.length ? { 没进 } : {}), ...(await 名称待核结果(名核)), 下一个: 完了 ? null : i, 共: 行.length };
 }
-
-export type 批次 = {
-  id: string;
-  at: string;
-  userName: string;
-  fileName: string;
-  created: number;
-  updated: number;
-  recordedRows: number;
-  revertedAt: string | null;
-  /** 我能不能撤这一批（企业版虚线下属导的只能看） */
-  能撤: boolean;
-};
 
 /**
  * 企业版：谁的导入批次我看得到、撤得了（Y26 10-26：原来只查登录，业务员能列出、撤掉老板导的整批）。
@@ -819,7 +803,7 @@ async function 批次范围(me: { id: string; role: string }): Promise<{ 看: st
 /** 最近几批。设置页「数据」栏列它们，每批一颗撤销 */
 export async function 最近批次(take = 10): Promise<批次[]> {
   const me = await requireUser();
-  const 范围 = await 批次范围(me);
+  const 范围 = await 批次范围(me), 挡 = (await 导入挡话(me)) === 只看某人话 ? 只看某人话 : undefined;
   const rows = await prisma.importBatch.findMany({
     where: 范围 ? { userId: { in: 范围.看 } } : undefined,
     orderBy: [{ at: "desc" }, { id: "desc" }],
@@ -836,6 +820,7 @@ export async function 最近批次(take = 10): Promise<批次[]> {
     recordedRows: r._count.rows,
     revertedAt: r.revertedAt?.toISOString() ?? null,
     能撤: !范围 || 范围.撤.includes(r.userId),
+    ...(挡 ? { 撤挡话: 挡 } : {}),
   }));
 }
 
@@ -862,7 +847,8 @@ function 读批次(batchId: string) {
 export async function 撤销批次(batchId: string): Promise<撤销结果> {
   const me = await requireUser();
   // 撤销会真删客户：同导入只给能导入导出的（企业版 = 系统管理员）。以前当过总管理、后来改了角色的，自己当年导的那批也撤不了（审核 11-18 权限 P2-5）
-  if (!(await 能导入导出(me))) return { ok: false, error: 不能导入导出 };
+  const 挡导入 = await 导入挡话(me);
+  if (挡导入) return { ok: false, error: 挡导入 };
   const b = await getBusiness();
   const batch = await 读批次(batchId);
   if (!batch) return { ok: false, error: "这一批导入记录已经不在了" };
@@ -910,7 +896,11 @@ async function 撤这一批(
     customerNo: true,
     pool: { select: { customerId: true } },
     updatedAt: true,
-    _count: { select: { followUps: true, contracts: true, contacts: true, tasks: true, plans: true } },
+    // 不写 _count：Prisma 会把跟进等整张表分组数一遍（T-0994）。各取一行按编号走索引，只为认有没有；联系人看下面取的两行
+    followUps: { select: { id: true }, take: 1 },
+    contracts: { select: { id: true }, take: 1 },
+    tasks: { select: { id: true }, take: 1 },
+    plans: { select: { id: true }, take: 1 },
     // 企业版导入时一起建的主要联系人（11-19）：撤销时核对名下联系人是不是恰好就是它、没改过
     contacts: { select: { id: true, updatedAt: true }, take: 2 },
     /*
@@ -938,8 +928,8 @@ async function 撤这一批(
       // 导入时一起建的主要联系人（企业版「联系人」列）不算挂件：撤销连客户一起删
       // 名下联系人恰好只有导入建的那一位、而且没人改过，才不算挂件（审查 11-19：只看个数会放过「删了导入那位、另加了一位」）
       const 带的联系人 = row.kind === "create" ? 导入建的联系人(row.before) : null;
-      const 只有导入那位 = !!带的联系人 && c._count.contacts === 1 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
-      const 有挂件 = Object.entries(c._count).some(([k, n]) => n > (k === "contacts" && 只有导入那位 ? 1 : 0));
+      const 只有导入那位 = !!带的联系人 && c.contacts.length === 1 && c.contacts[0].id === 带的联系人.id && c.contacts[0].updatedAt.toISOString() === 带的联系人.写后;
+      const 有挂件 = [c.followUps, c.contracts, c.tasks, c.plans].some((x) => x.length) || c.contacts.length > (只有导入那位 ? 1 : 0);
       const 叫这位 = (x: { id: string; name: string | null; shortName: string | null; customerNo: number | null; pool: { customerId: string } | null }) => 公海名打码(客户显名(x), !!x.pool);
       const 下游 = [...new Set([...c.referrals, ...c.attributedCustomers].map((x) => 叫这位(x)))];
       /*

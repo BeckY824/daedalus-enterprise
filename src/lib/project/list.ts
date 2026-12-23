@@ -31,7 +31,7 @@ import { 字典of, 阶段与进程, 阶段们, 同名们, 归阶段的结局, ty
 import { 本套位置 } from "./nodes";
 import { 后售条件, 潜客不含后售条件, 后售项目们 } from "./after-sale";
 import type { Prisma } from "@/generated/prisma";
-import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify";
+import { 待我复核的, 验证结果叫法, 实际待, 无效交给 } from "./lead-verify"; import { 并代判, 我能代判的稳 } from "./lead-verify-proxy-list";
 import { 看全部, 照限定, 客户读条件 } from "../team-scope";
 import { 仅项目客户们 } from "@/lib/enterprise/project-only-customers";
 import { 读市场身份, 读市场并入项目, 读市场停用建, 读本人并入项目, 被遮的沟通们 } from "@/lib/enterprise/market-view-db";
@@ -64,9 +64,10 @@ import { 展开金额遮, 新增金额遮名单, 新增金额遮条件, 项目�
 import { 教练收窄中 } from "@/lib/enterprise/coach-scope";
 import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats";
 import { 汇总点开的名单 } from "@/lib/enterprise/stats-start-pure";
-import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 别线公海客户们, 非别线公海客户条件, 非别线公海项目条件 } from "@/lib/enterprise/pool-line-view"; import { 收起话, 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
 import { 认来源筛选 } from "@/lib/enterprise/customer-source-filter"; import { 写多选, 或起来, 读多选 } from "@/lib/multi-value"; import { 认进程 } from "./node-filter";
 import { 新排序们, 是新排序, 是金额排序, 新排序页ids, 按新排序重排, 金额能按列排 } from "./sort-extra";
+import { 步叫法, 痕备注 } from "@/lib/project/lead-verify-words";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 
 /** 判了无效的三个叫法：列表上叫法后面跟原因摘要（客户 11-05（X-09）：「初验无效 · 原因」） */
@@ -77,14 +78,10 @@ export function 验证摘要(叫法: 验证结果叫法, 无效原因: string | 
   return 带原因的叫法.has(叫法) && 因 ? `${叫法} · ${因}` : 叫法;
 }
 
-/** 每一步的叫法，和详情页线索验证时间线一致（projects/[id]/LeadVerifyPanel.tsx 步叫法） */
-const 步叫法: Record<string, string> = {
-  销售初判: "负责人初判", 市场复核: "管理员复核", 销售终验: "负责人确认", 总管理终判: "管理员最终确认", 销售认领: "负责人认领",
-};
 /** 一步在悬停全文里的那一行：哪天 谁 · 哪步 · 判定（无效原因：…；说明） */
 export function 痕一行(l: { step: string; verdict: string; reason: string | null; note: string | null; 谁: string; at: Date }): string {
   const 头 = `${dayjs(l.at).format("YYYY-MM-DD")} ${l.谁} · ${步叫法[l.step] ?? l.step} · ${l.verdict}`;
-  const 尾 = [l.reason?.trim() ? `无效原因：${l.reason.trim()}` : null, l.note?.trim() || null].filter(Boolean).join("；");
+  const 尾 = [l.reason?.trim() ? `无效原因：${l.reason.trim()}` : null, 痕备注(l)?.trim() || null].filter(Boolean).join("；");
   return 尾 ? `${头}（${尾}）` : 头;
 }
 
@@ -1095,11 +1092,11 @@ async function 读项目列表内(
   const 要的ids = [...new Set([...列表ids, ...(列ids ? [...列ids.values()].flat() : [])])];
   const rows: 行带include[] = 直接取 ?? (await 按序取行(要的ids, include, 条件.今));
 
-  const [users, 邀请, 申请们, 待复核] = await Promise.all([
+  const [users, 邀请, 申请们, 待复核, 代判] = await Promise.all([
     负责人候选(),
     待我回的邀请(me),
     待我批的申请(me),
-    企 ? 待我复核的(me) : Promise.resolve([]),
+    企 ? 待我复核的(me) : Promise.resolve([]), 我能代判的稳(me),
   ]);
   const 全部行 = await 拼项目行(me, rows, { ...条件, 超时线们, 待复核, 跳过: 列表跳过 });
   const 按id = new Map(全部行.map((r) => [r.id, r]));
@@ -1133,8 +1130,8 @@ async function 读项目列表内(
     邀请们: 邀请.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
     // 教练申请入组、等我（项目负责人）批的（12-03）
     申请们: 申请们.map((r) => ({ ...r, createdAt: r.createdAt.toISOString() })),
-    // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索
-    待复核们: 待复核.map((r) => ({ ...r, 更新于: r.更新于.toISOString() })),
+    // 企业版线索验证（P12）：等我复核 / 终验 / 认领的线索，加上等我代判的（T-0899；代判的不进 拼项目行）
+    待复核们: 并代判(待复核, 代判), 代判还有: 代判.还有,
     filters: { keyword: 词, ownerId: typeof sp.ownerId === "string" ? sp.ownerId : "", pool: sp.pool === "1" ? "1" : "", recycled: 收回筛, f: 卡 || (条件.待分配筛中 ? 待分配筛 : ""), phase: 阶进.阶段, node: 阶进.进程, creator: 创建人, channelId: 来源, channelIds: 来源 ? "" : 条件.来源们.join(","), level: 级别筛, projTag: 标签筛, source: 条件.来源筛,
       // 原样回给界面（选择器回显）；写错的那头 创建时间段 当没给
       createdFrom: 是日期(sp.createdFrom) ? sp.createdFrom : "", createdTo: 是日期(sp.createdTo) ? sp.createdTo : "",
@@ -1283,7 +1280,7 @@ export async function 读名单项目(me: { id: string; role?: string }, 字典:
     取到上限: 进得去.length > 项目上限 || 后面还有,
     rows: 列.map((r) => {
       const 露 = 露客户(me, r, 可见);
-      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || (!!档.get(f0.id)?.别线 && 档.get(f0.id)?.档 !== "本人正文")), f = f0 && !遮 ? f0 : undefined;
+      const f0 = 露 ? r.followUps[0]?.followUp : undefined, 遮 = !!f0 && (被遮.has(f0.id) || !!收起话(档.get(f0.id))), f = f0 && !遮 ? f0 : undefined;
       return {
         id: r.id, name: 公海名打码(r.name, !!r.customer.pool), ...阶段与进程(r, 字典, 后售们.has(r.id)), pooled: !!r.pooledAt,
         // 全称选填（11-19）：没全称的叫显名（简称 → 客户编号）。公海里号码型名字打码。

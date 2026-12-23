@@ -11,6 +11,8 @@ import { 存法 } from "./project-shared";
 import RateInput from "./RateInput";
 import { 比例格问题, type 比例格 } from "@/lib/project/rate-input";
 import { 原底价名 } from "@/lib/project/settle-names";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 提成比例（企业版）：底价提成 = 项目底价 × A，溢价提成 = 项目溢价 × B。内贸、外贸、不限三套，按项目负责人的业务线取（10-27 会议）。
@@ -72,7 +74,7 @@ export default function RatesCard({
       </div>
       {能改 && 改了 && 问题 && <div style={{ color: "var(--danger-text)", marginBottom: 8 }}>{问题}</div>}
       {能改 && (
-        <SaveButton disabled={忙 || !改了 || !!问题} 做={() => 存(() => 改提成比例(草稿 as 三套提成提交))}>保存</SaveButton>
+        <WhyOff why={!改了 ? 没改话 : 问题}><SaveButton disabled={忙 || !改了 || !!问题} 做={() => 存(() => 改提成比例(草稿 as 三套提成提交))}>保存</SaveButton></WhyOff>
       )}
     </Card>
   );

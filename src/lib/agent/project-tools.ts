@@ -13,18 +13,18 @@ import { 认英文键 } from "./arg-keys";
 import { prisma } from "../prisma";
 import { 露客户, 看得到的客户, 异常类别字典, 能管项目 } from "../project/db";
 import { 记沟通要下一步时间 } from "../project/timeout";
-import { 权限组织 } from "../enterprise/org";
+import { 权限组织 } from "../enterprise/org"; import { 签出卡负责 } from "../enterprise/own-project-follow";
 import { 本套位置, 字典of, type 阶段字典 } from "../project/nodes";
 import { 生效组织规则 } from "../project/org-rules-store";
 import { 有效线索节点 } from "../project/stage-gates";
 import { 认金额, 金额字带币 } from "../money-input";
-import { 读线索验证, 待我复核的 } from "../project/lead-verify";
+import { 在潜客培育, 潜客不出卡话, 有等着判的, 读线索验证, 待我复核的 } from "../project/lead-verify";
 import { 算判无效预告 } from "../project/lead-verify-terminate";
 import { 隐藏潜客培育开着 } from "../project/first-node-db";
 import { 可选项 } from "../enterprise/dict";
 import { buildProposal, describeProposal } from "./proposals";
 import { 认签约日期 } from "@/lib/project/sign-date";
-import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals";
+import { 卡上实情, 认目标, 要填签约日期, 能判, 联系人可改, type 候选, type 项目卡, type 项目卡Kind, type 验证步 } from "./project-proposals"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { 卡点类型们, 影响等级们, 卡点显示名, 清原因们, 新原因说明 } from "../project/blocker-rules";
 import { 可选原因们, 发卡点判断 } from "../project/blocker";
 import { dayjs } from "../utils";
@@ -118,7 +118,7 @@ const 项目说明 = (p: 项目行, 露: (p: 项目行) => boolean) => `${露(p)
 /** 这一轮出过哪些卡（按 ctx.proposals 这个数组记，一轮一份）：同一个对象同一类只留一张 */
 const 出过 = new WeakMap<object, Set<string>>();
 
-function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; name: string }, args: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): ToolResult {
+async function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; name: string }, args: Record<string, unknown>, 补话 = "", 现值?: Record<string, string>): Promise<ToolResult> {
   const 候 = (args.候选 as 候选[] | undefined) ?? [];
   const 键 = `${kind}:${args.要卡点 === true ? "卡点" : ""}:${str(args.targetId) || 候.map((c) => c.id).join(",")}`;
   const 记 = 出过.get(ctx.proposals) ?? new Set<string>();
@@ -126,9 +126,9 @@ function 出卡(ctx: ToolContext, kind: 项目卡Kind, 客户: { id: string; nam
   const 序 = `${kind}-${ctx.proposals.length}-${str(args.targetId) || "pick"}`;
   const r = buildProposal(序, kind, 客户, args, ctx.b);
   if (!r.ok) return { summary: `建议不合法：${r.error}`, data: { error: r.error } };
-  记.add(键);
-  出过.set(ctx.proposals, 记);
-  ctx.proposals.push(现值 ? { ...r.proposal, 现值 } : r.proposal);
+  const 签 = await 签出卡负责(ctx.userId, [args.projectId, args.targetId, ...候.flatMap((c) => [c.id, c.补?.projectId])], kind === "contact_update" || kind === "customer_delete" ? [客户.id, ...候.map((c) => c.补?.customerId)] : []); // 先签好再摆卡：签名查库出错时不留半张
+  记.add(键); 出过.set(ctx.proposals, 记);
+  ctx.proposals.push({ ...r.proposal, ...(现值 ? { 现值 } : {}), ...签 });
   const { 还缺: miss, 话: 实情话 } = 卡上实情(r.proposal as 项目卡); // 模型只看得到 data：填了什么、还缺什么得写在 note 里，不然它自己编
   const 挑 = 候.length ? `找到 ${候.length} 个，卡上让人挑` : "";
   /*
@@ -366,7 +366,7 @@ export const 项目写工具: Tool[] = ([
   },
   {
     name: "propose_lead_verify",
-    description: `建议对一条在「${有效线索节点}」的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
+    description: `建议对一条在「${有效线索节点}」（或停在潜客培育、正等复核）的线索做验证这一步（初判 / 市场复核 / 销售终验 / 总管理终判 / 销售认领，走到哪步工具自己算）。只出建议卡，人确认后才判。\
 判：初判 有效/无效/还需培育（组织隐藏了潜客培育时没有「还需培育」，选了会被拒，请改用跟进计划 / 待办）；市场复核、总管理终判 有效/无效；销售终验 接受/异议；销售认领 继续/退回公海。初判无效要给无效原因；还需培育要给下一步时间和计划内容；异议要写说明。`,
     args: `{"project": "项目名或客户名", "projectId": "项目 id，可空", "判": "这一步的判定", "说明": "说明，可空", "无效原因": "初判无效时的原因，可空", "下一步时间": "还需培育时 YYYY-MM-DD，可空", "计划内容": "还需培育时的计划，可空", "reason": "一句话理由"}`,
     async run(a, ctx) {
@@ -375,25 +375,25 @@ export const 项目写工具: Tool[] = ([
       const { 字典: 典 } = await 字典();
       const 名 = str(a.project, 60);
       // 复核的人多半看不到销售的项目：除了看得到的，再并上「待我复核的」里名字对得上的
-      const 找 = await 找项目(ctx, a);
+      const 找 = await 找项目(ctx, a, undefined, false, 候选上限 * 20); // 多取些：先判完能不能出卡，再截 候选上限（T-0870）
       const 行: 项目行[] = 找.ok ? [...找.行] : [];
       const 露 = 找.ok ? 找.露 : () => false;
       const 待我 = await 待我复核的(me);
       const 并 = 待我.filter((x) => !行.some((p) => p.id === x.projectId) && (x.projectId === str(a.projectId, 40) || (!!名 && x.项目.includes(名))));
       const 在验证 = (p: 项目行) => { const 位 = 本套位置(p, 典); return 位.phase === "线索" && 位.node === 有效线索节点 && !p.result && !p.pooledAt; };
-      const 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
-      for (const p of 行.filter(在验证).slice(0, 候选上限)) {
-        const 验 = await 读线索验证(me, { ...p, node: 本套位置(p, 典).node });
+      const 等着的 = await 有等着判的(行.filter(在潜客培育).map((p) => p.id));
+      let 潜客话 = "", 候们: { id: string; 名: string; 说明: string; 步: 验证步; 我能: boolean; 客户: { customerId: string; customerName: string } }[] = [];
+      for (const p of 行.filter((x) => 在验证(x) || 在潜客培育(x))) {
+        if (候们.filter((c) => c.我能).length >= 候选上限) break; const 验 = 在验证(p) || 等着的.has(p.id) ? await 读线索验证(me, { ...p, node: 本套位置(p, 典).node }) : null, 不出 = 在验证(p) ? null : 潜客不出卡话(显项目名(p), 验); if (不出) { 潜客话 ||= 不出; continue; }
         const 步 = (验?.待 ?? "初判") as 验证步;
-        候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
+        候们.push({ id: p.id, 名: 显项目名(p), 说明: `${项目说明(p, 露)} · 该${步叫法[步] ?? 步}`, 步, 我能: !!验?.我能, 客户: 客户of(p, 露) });
       }
-      for (const x of 并.slice(0, 候选上限 - 候们.length)) {
-        候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
+      for (const x of 并.slice(0, 候选上限)) {
+        候们.push({ id: x.projectId, 名: x.项目, 说明: `负责人 ${x.负责人 || "—"} · 该${步叫法[x.步] ?? x.步}`, 步: x.步, 我能: true, 客户: { customerId: "", customerName: "" } });
       }
-      if (!候们.length) {
-        const 话 = 找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话;
-        return { summary: 话, data: { error: 话 } };
-      }
+      候们 = [...候们.filter((c) => c.我能), ...候们.filter((c) => !c.我能)].slice(0, 候选上限); // 我能判的排前面，截掉的先是判不了的
+      const 没有话 = 潜客话 || (找.ok ? `「${名 || str(a.projectId)}」现在不在「${有效线索节点}」，或者已经验证完了` : 找.话);
+      if (!候们.length) return { summary: 没有话, data: { error: 没有话 } };
       const 判 = str(a.判, 10);
       const 原因们 = await 可选项("invalid");
       const 无效原因 = str(a.无效原因, 100);
@@ -402,9 +402,9 @@ export const 项目写工具: Tool[] = ([
       const 共 = { 判, 说明: a.说明, 无效原因, 无效原因们: 原因们, 隐藏培育, 下一步时间: a.下一步时间, 计划内容: a.计划内容, reason: a.reason };
       if (候们.length === 1) {
         const c = 候们[0];
-        if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
+        if (判 && !能判(c.步, 隐藏培育).includes(判)) return { summary: "这一步判不了这个", data: { error: `这条线索现在该「${步叫法[c.步] ?? c.步}」，只能判 ${能判(c.步, 隐藏培育).join(" / ")}` } };
         return 出卡(ctx, "lead_verify", { id: c.客户.customerId, name: c.客户.customerName }, { ...共, targetId: c.id, targetName: c.名, projectId: c.id, 步: c.步 },
-          c.我能 ? "" : `注意：这一步（${c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
+          c.我能 ? "" : `注意：这一步（${步叫法[c.步] ?? c.步}）现在不归你拍板，确认时会被拒，回答里照实说。`);
       }
       return 出卡(ctx, "lead_verify", { id: "", name: "" }, {
         ...共, targetId: "", targetName: "", 步: "",

@@ -4,7 +4,7 @@ import { useListKeep } from "@/lib/list-keep";
 import { 空显 } from "@/lib/empty-value";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Space, Avatar, Tag, Tooltip } from "antd";
+import { App, Button, Space, Avatar, Tag, Tooltip } from "antd";
 import { PlusOutlined } from "@ant-design/icons";
 import CopyValue from "@/components/CopyValue";
 import ResetFilters from "@/components/ResetFilters";
@@ -15,8 +15,9 @@ import { PageHead, CustomerLink, UserCell } from "@/components/ui";
 import DataList, { type 列 } from "@/components/DataList";
 import ContactForm from "../customers/[id]/ContactForm";
 import { deleteUnassignedContact, restoreContact } from "../customers/[id]/actions";
-import { showUndo } from "@/components/UndoBar";
+import { 删完提示 } from "../customers/[id]/useContactRemoval";
 import FlipRows from "@/components/FlipRows";
+import { WhyOff } from "@/components/SchemeC";
 import OrphanSidePanel from "./OrphanSidePanel";
 import { avatarColor, initial, AVATAR_TEXT, 成员选项 } from "@/lib/utils";
 import { useBusiness } from "@/lib/business-client";
@@ -54,6 +55,7 @@ export default function ContactsView({
   有客户 = 学员们.length > 0,
   能新建客户 = true,
   只能看 = false,
+  新建挡话,
   users,
   号码种类,
   职务选项,
@@ -70,6 +72,8 @@ export default function ContactsView({
   能新建客户?: boolean;
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「添加联系人」，点了必被拒 */
   只能看?: boolean;
+  /** 设了「只看某人」：「添加联系人」、未归属那位的保存 / 彻底删除灰着写这句（T-0957）；没设 = 不给 */
+  新建挡话?: string;
   /** 负责人候选。只用来判断是不是只有一个人 */
   users: { id: string; name: string }[];
   /** 企业版：给了「添加联系人」就用企业版那套表单（同客户页）；未归属的人编辑照旧 */
@@ -84,21 +88,19 @@ export default function ContactsView({
   /** 点开的那位未归属联系人（编辑、挂回某位客户、彻底删除都在这个框里） */
   const [在改, set在改] = useState<Row | null>(null);
   /**
-   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、顶部撤销条可撤（撤销 = 照快照恢复）。
+   * ls.ct.orphan：未归属的人在编辑框里「彻底删除」，就地确认一次；删成了关框、能恢复的顶部撤销条可撤（撤销 = 照快照恢复），不能的写明不能找回（未归属是真删，不进回收站）。
    * 没删成：问句留着，原因由框里就地确认那一行带回（不弹顶部提示）
    */
+  const { message } = App.useApp();
   async function 彻底删(r: Row) {
     const res = await deleteUnassignedContact(r.id);
     if (!res.ok) return res;
     set在改(null);
     router.refresh();
-    showUndo({
-      话: `已删除「${空显(r.name)}」`,
-      撤销: async () => {
-        const u = await restoreContact(res.快照);
-        if (u.ok) router.refresh();
-        return u;
-      },
+    删完提示(message, res, `已删除「${空显(r.name)}」`, async () => {
+      const u = await restoreContact(res.快照);
+      if (u.ok) router.refresh();
+      return u;
     });
     return { ok: true };
   }
@@ -201,7 +203,7 @@ export default function ContactsView({
   }
 
   return (
-    <>
+    <div className="wmod-page">
       {/*
         「添加联系人」在这儿也给一个（设计稿 14/PAGE）。
         它和页面规则「优先从记录页添加」不矛盾：规则说的是**填得对**——
@@ -213,9 +215,9 @@ export default function ContactsView({
         subtitle="档案里的联系人"
         extra={
           只能看 ? undefined : (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户}>
+            <WhyOff why={新建挡话} placement="topRight"><Button type="primary" icon={<PlusOutlined />} onClick={() => set表单开着(true)} disabled={!有客户 || !!新建挡话}>
               添加联系人
-            </Button>
+            </Button></WhyOff>
           )
         }
       />
@@ -228,6 +230,7 @@ export default function ContactsView({
         // 关系、负责人、归属是在本地筛的：拿取回来的行数比，筛完行变少不算截断（J-015）
         截断={{ 总数, 取回: 全部行.length }}
         页="contacts"
+        白底
         // 进客户详情再回来、刷新：第几页、横滚还原（29R 推广）
         回来还原
         空库={全部行.length === 0 && !keyword}
@@ -239,7 +242,7 @@ export default function ContactsView({
         空态={{
           title: "还没有联系人",
           hint: `联系人是${b.customer}那边真正在对话的人：${关系候选(b).slice(0, 3).join("、")}。他挂在某一位${b.customer}下面，所以要先有${b.customer}。`,
-          primary: 只能看
+          primary: 只能看 || 新建挡话
             ? undefined
             : 有客户
               ? { label: "添加第一位联系人", onClick: () => set表单开着(true) }
@@ -319,7 +322,7 @@ export default function ContactsView({
         }}
         学员们={学员们}
         record={在改}
-        未归属
+        未归属 只看挡话={新建挡话}
         onDelete={
           在改
             ? () => 彻底删(在改)
@@ -327,6 +330,6 @@ export default function ContactsView({
         }
       />
       </OrphanSidePanel>
-    </>
+    </div>
   );
 }

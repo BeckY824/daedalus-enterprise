@@ -18,7 +18,7 @@
  *   - 第 2 次被三态自动收回起，「已回公海」抄原负责人的直属上级（原负责人停用了按他停用前填的上级，M-公海-28）
  */
 import { 刷新公司自定日 } from "./cn-workday";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 看全部 } from "@/lib/team-scope";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { getSetting, setSetting } from "@/lib/settings";
@@ -38,6 +38,7 @@ import { 新功能开着 } from "@/lib/capability";
 import { 冷项目三选一开关 } from "./cold-choice";
 import { 冷档of } from "./cold-days";
 import { 找条线总管理, 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
+import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
 import { 在一轮里, 记或发, 列项, 按rowId改家数和名, type 一轮, type 汇总种 } from "./digest-round";
 import { 企业版 } from "./switch";
 import { 公海规则 } from "./pool-rules";
@@ -84,7 +85,7 @@ const 类叫法: Readonly<Record<今天提醒["事由"], string>> = {
 const 历史提醒事由: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", "待回收提醒"];
 const 类顺序: 今天提醒["事由"][] = ["进入沉睡", "沉睡周提醒", "待回收提醒", "暂缓解除", "被挡请裁决"];
 
-type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算; /** 今天能代选「我还在跟」的收件人（直属上级、在代选窗口内，同 能代选了 + 能代选三态；总管理、系统管理员、兜底收到的不在内） */ 可代选人?: ReadonlySet<string> };
+type 条 = { 客户: string; 名: string; 负责人: string; 事由: 今天提醒["事由"]; 第几次?: number; 历史不算?: 历史不算; /** 今天能代选「我还在跟」的收件人（直属上级、在代选窗口内，同 能代选了 + 能代选三态；总管理、系统管理员、兜底收到的不在内） */ 可代选人?: ReadonlySet<string>; /** 负责人已停用才有：收件人里能办他离职交接的（T-0898） */ 可交接人?: ReadonlySet<string> };
 
 /** 一个人这一天那条汇总：标题按类数家数，正文逐家列（最多列 30 家） */
 export function 汇总文字(条们: readonly 条[], org名: (id: string) => string, 收件人?: string, 冷?: { 收: 冷项目收件; 天数: { 标冷: number; 抄上级: number; 推总管理: number }; 新口径?: boolean }): { title: string; body: string } {
@@ -110,6 +111,12 @@ export function 汇总文字(条们: readonly 条[], org名: (id: string) => str
   // 直属上级真能代选的那几家（E-726）：今天是代选窗口，写明要填一条有效沟通
   const 可代选 = 收件人 === undefined ? [] : 条们.filter((x) => x.可代选人?.has(收件人));
   if (可代选.length) 行.push(`今天可以代选「我还在跟」（${可代选.slice(0, 5).map((x) => `「${x.名}」`).join("")}${可代选.length > 5 ? `等 ${可代选.length} 家` : ""}），要填一条有效沟通`);
+  // 负责人已停用的（T-0898）：收件人记不了沟通，写他真能办的；放最前，正文截断时不丢
+  const 停用的 = 条们.filter((x) => x.可交接人);
+  if (停用的.length) {
+    const 能办 = 收件人 !== undefined && 停用的.every((x) => x.可交接人?.has(收件人));
+    行.unshift(`其中 ${停用的.length} 家的负责人已停用，${能办 ? "请尽快到离职交接处理，交给接手人" : "要由他停用前的直属上级或系统管理员办离职交接"}`);
+  }
   if (冷) {
     // 「到冷项目页看」只数列表里有的行（待选 / 用满），选择结果行（结束 / 放回的项目列表里已经没有）不算进去，另写一句（总控 12-13 十）
     const 单选 = [...用满.map((x) => 三选一行文字(x, "用满", org名)), ...待选.map((x) => 三选一行文字(x, "待选", org名))];
@@ -135,9 +142,9 @@ export type 三态提醒明细 = { 客户: number; 人: number };
  */
 export async function 钟上三态提醒(现在: Date = new Date()): Promise<三态提醒明细 | null> {
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了三态提醒时刻(现在)) return null;
+  if (!过了三态提醒时刻(现在)) { 记夜扫没跑("三态提醒"); return null; }
   const 规则 = await 生效组织规则();
-  if (!(await 三态开着(规则))) return null;
+  if (!(await 三态开着(规则))) { 记夜扫没跑("三态提醒"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(三态提醒水位键)) === 今天) return null;
   // 今天 00:05 那遍没跑过（停机补跑）：先补跑一遍状态。补跑用现在的规则——停机期间没有更早的、当晚生效的规则可用
@@ -164,8 +171,8 @@ export const 交接兜底水位键 = "entHandoverStuckDay";
  */
 export async function 钟上交接挂起兜底(现在: Date = new Date()): Promise<number | null> {
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了三态提醒时刻(现在)) return null;
-  if (!企业版() || (await getBusiness()).projectMode !== true) return null;
+  if (!过了三态提醒时刻(现在)) { 记夜扫没跑("交接兜底"); return null; }
+  if (!企业版() || (await getBusiness()).projectMode !== true) { 记夜扫没跑("交接兜底"); return null; }
   const 今天 = beijingDay(现在);
   if ((await getSetting<string>(交接兜底水位键)) === 今天) return null;
   const n = await 看全部(async () => 交接挂起兜底(await 读组织(), 今天));
@@ -198,14 +205,22 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
   const org = await 读组织();
   const 给 = new Map<string, 条[]>();
   const 要记 = new Map<string, { 收件人: Set<string>; data: { noticeCount?: number; lastNoticeDay: string } | null }>();
+  /** 「停用的人:收件人」→ 能不能办他的离职交接，一轮只查一次 */
+  const 办过 = new Map<string, boolean>();
   for (const 批 of 分批(await 候选客户(prisma))) {
     // T6：离职交接等接手人确认的，挂起期间不推提醒（也不收，见 tri-state-db.ts 交接挡住的）
     const 挂起 = await 离职交接中的(prisma, 批);
-    for (const c of (await 收三态客户(prisma, 批, 规则, org, 现在)).values()) {
-      if (挂起.has(c.id)) continue;
+    const 要发 = [...(await 收三态客户(prisma, 批, 规则, org, 现在)).values()].flatMap((c) => {
+      if (挂起.has(c.id)) return [];
       const r = 算三态(c.事实, 规则.三态, 今天);
-      if (!r.计时 || !r.提醒 || !c.钟 || c.钟.state !== 钟状态of(r)) continue;
-      const 人们 = 提醒发给(org, r.提醒, c);
+      return !r.计时 || !r.提醒 || !c.钟 || c.钟.state !== 钟状态of(r) ? [] : [{ c, r: { ...r, 提醒: r.提醒 }, 原定: 提醒发给(org, r.提醒, c) }];
+    });
+    // 负责人停用的：打不开客户的不发（T-0898），一批查一次
+    const 改发 = await 停用收件人(org, 要发.filter((x) => !本人在职(org, x.c.salesOwnerId)).map((x) => ({ id: x.c.id, 人们: x.原定 })));
+    for (const { c, r, 原定 } of 要发) {
+      const 人们 = 改发.get(c.id) ?? 原定;
+      const 停用 = 改发.has(c.id);
+      if (停用) for (const u of 人们) if (!办过.has(`${c.salesOwnerId}:${u}`)) 办过.set(`${c.salesOwnerId}:${u}`, (await 能办交接的(c.salesOwnerId, [u])).has(u));
       const 可代选人 = r.提醒.事由 === "待回收提醒" && (r.提醒.第几次 === 1 || 能代选了(r, c, 今天)) ? new Set(人们.filter((u) => 能代选三态({ id: u }, c, org))) : new Set<string>();
       // 被挡请裁决不记：它按日子每 30 天推一次（算三态() 自己排），记了 lastNoticeDay 会被当成待回收提醒、把最早进公海日往后推
       const data = r.提醒.事由 === "待回收提醒" ? { noticeCount: r.提醒.第几次 ?? 1, lastNoticeDay: 今天 } : r.提醒.事由 === "被挡请裁决" ? null : { lastNoticeDay: 今天 };
@@ -215,7 +230,7 @@ async function 发三态提醒(规则: Awaited<ReturnType<typeof 生效组织规
         continue;
       }
       // 客户名称选填（11-19）：通知里叫客户同其他通知（通知里的客户名：全称空着兜简称 → 客户编号，号码打码）
-      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}), ...(历史提醒事由.includes(r.提醒.事由) && 有效历史标记(c, r) ? { 历史不算: 有效历史标记(c, r) } : {}), ...(可代选人.size ? { 可代选人 } : {}) };
+      const 条: 条 = { 客户: c.id, 名: 通知里的客户名(c), 负责人: c.salesOwnerId, 事由: r.提醒.事由, ...(r.提醒.第几次 ? { 第几次: r.提醒.第几次 } : {}), ...(历史提醒事由.includes(r.提醒.事由) && 有效历史标记(c, r) ? { 历史不算: 有效历史标记(c, r) } : {}), ...(可代选人.size ? { 可代选人 } : {}), ...(停用 ? { 可交接人: new Set(人们.filter((u) => 办过.get(`${c.salesOwnerId}:${u}`))) } : {}) };
       for (const u of 人们) 给.set(u, [...(给.get(u) ?? []), 条]);
       要记.set(c.id, { 收件人: new Set(人们), data });
     }

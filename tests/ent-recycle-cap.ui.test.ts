@@ -77,6 +77,17 @@ it("规则关着：只摆回收次数上限块和被暂停成员的确认恢复�
   await 空.page.close();
 });
 
+it("T-0880 规则开着：不在成员表里的（不是销售）被暂停也列出来，能确认恢复；没有表里成员时不摆空表", async () => {
+  const p = await 开页(browser, 包, { rows: [], 表外暂停们: [{ userId: "m1", name: "渠道甲", 本月次数: { 超时: 0, 沉睡: 1 }, 能确认恢复: true, 由: "直属上级" }] }, 1366, "?highlight=m1");
+  expect(await p.page.getByTestId("org-lead-assign-m1").getAttribute("data-highlight")).toBe("1");
+  expect(await p.page.getByTestId("org-lead-eta-note").count()).toBe(0);
+  await p.page.getByTestId("org-lead-recycle-resume-m1").click();
+  await p.page.getByRole("button", { name: "确认恢复" }).last().click();
+  await p.page.waitForFunction(() => ((window as unknown as { __calls?: [string, unknown[]][] }).__calls ?? []).some((c) => c[0] === "解除回收暂停动作"));
+  expect(p.errors).toEqual([]);
+  await p.page.close();
+});
+
 it("首页提示：有上级写直属上级，没上级写系统管理员，没暂停不画", async () => {
   const a = await 开页(browser, 包, { 首页: { 次数: 3, 由: "直属上级" } });
   // 12-08 对稿：首页只画一颗状态胶囊（短句），全文收进 ⓘ 浮层（aria-label 带全文）

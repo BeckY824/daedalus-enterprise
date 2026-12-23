@@ -8,7 +8,7 @@
  * 包只改开 / 关，不改数值和表（天数、上限个数、必填清单、字段权限表）；undefined = 这个开关不入包、保持现值。
  */
 import { 开关表, 开关of, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, 轻量预设, 新功能默认关, type 能力key } from "@/lib/capability-data";
+import { 能力表, 能力层级, 轻量预设, 新功能默认关, 没界面的能力, type 能力key } from "@/lib/capability-data";
 
 export type 包名 = "轻量" | "协同" | "强管控";
 export const 包名们: readonly 包名[] = Object.freeze(["轻量", "协同", "强管控"] as 包名[]);
@@ -33,9 +33,11 @@ export const 包开关值: Readonly<Record<开关键, Readonly<Record<包名, �
   lead_giveup: 值(false, true, true), // E-827：强管控也开，同协同档（Even 12-04 认）
   market_review: 值(false, true, true),
   block_meaningless: 值(false, true, true),
+  wa_need_phone: 值(undefined, undefined, undefined), // 到日子由人打开，不进场景包
   quiet_hours: 值(true, true, true),
   weekend_clock: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-69）
   share_confirm: 值(undefined, undefined, undefined), // 上线前先告诉 Even、通知全员，再单独打开，不进场景包（1213A-H10）
+  return_judge: 值(undefined, undefined, undefined), // Even 定默认不启用、启用前按她定的做，不进场景包（T-0853）
   node_advance: 值(false, true, true), // 范围见下面 包节点范围
   first_two: 值(false, false, true),
   hide_nurture: 值(undefined, undefined, undefined), // 要开之前先发清单给 Even、确认后才挪，客户亲手开
@@ -260,9 +262,10 @@ export function 预览(包: 包名, 现状: 现状值): 场景包预览 {
  * - script-library / recording-star：机制表 M-版本-17「录音加精开关默认关，何时开由我方定，与话术库同一天开，先在 3703 按角色实操」
  * - settle-pick / settle-base-off / payment-fx（随财务管理）、attach-usage、home-paste-direct-write：T-0810 补登记，不按授权写 true；其中 settle-pick / settle-base-off 空库开通时由 ent-provision.ts「新客户默认开」另写（E-1486），其余三项由人手动开
  * - feishu-notice-card：T-0468，要先在飞书后台配回调、再写名单，由人手动开
+ * - 没界面的能力（引导助手、手机底栏、冷项目新口径、开票按金额、财务确认）：T-0818 补登记，由我方确认后写库开
  * 其余同类（P-全局-18 只管现状白名单放行，不是「手动开」）无明文，不在此列。
  */
-export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.隐藏结算底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮] as 能力key[]);
+export const 开通不写的能力: readonly 能力key[] = Object.freeze([能力表.财务管理, 能力表.发票识别, 能力表.多合同, 能力表.话术库, 能力表.录音加精, 能力表.每人选结算口径, 能力表.藏底价, 能力表.回款汇率, 能力表.附件占比, 能力表.粘贴直写, 能力表.飞书提醒按钮, ...没界面的能力] as 能力key[]);
 
 export function 授权要写的能力(启用功能: readonly string[], 试验田 = false): 能力key[] {
   const 已写 = new Set<string>(Object.keys(包能力值.轻量));

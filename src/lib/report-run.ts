@@ -18,7 +18,7 @@ import { 企业版只用项目 } from "./enterprise/project-only";
 import { 项目算哪个渠道 } from "./enterprise/channel-stats";
 import { 渠道不进分组统计 } from "./enterprise/channel-main-core";
 import { 不算补建, 留痕不算历史分析, 并条件 } from "./project/system-created";
-import { 合计金额, 合计金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
+import { 合计金额, 合计金额列of, 待核算数, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
 import { beijingDay } from "@/lib/business-clock";
 import { 订单落段, 还在订单, 按签约日落, 老订单落段, 老订单当留痕 } from "@/lib/project/sign-date";
@@ -28,7 +28,7 @@ import { 统计起算条件, 统计起算客户条件, 统计起算沟通条件 
 export type 签约组成笔 = {
   projectId: string; 项目名: string; customerId: string; ownerId: string; pooledAt: Date | null;
   进订单日: string; /** 填了签约日期 = 它（北京日），没填 = null（那时「进订单日」就是第一次进订单那天） */ 签约日期: string | null; /** 不给钱的（只因创建人看得到）为 null */ 金额: number | null; 币种: string | null;
-  预计成交: string | null; 签订日期: string | null;
+  预计成交: string | null; 签订日期: string | null; /** 金额待核（T-0955）：只有金额指标、给钱的才标 */ 待核?: true;
 };
 export type 签约组成 = {
   /** 填了 = 走的是企业版按项目口径 */
@@ -47,7 +47,7 @@ export type 签约组成 = {
   笔们: 签约组成笔[];
 };
 
-function dateWhere(field: string, spec: QuerySpec) {
+export function dateWhere(field: string, spec: QuerySpec) {
   const cond: Record<string, Date> = {};
   if (spec.from) cond.gte = dayjs(spec.from).startOf("day").toDate();
   const now = new Date();
@@ -146,7 +146,7 @@ export async function runQuery(spec: QuerySpec, b: BusinessConfig, customerWhere
         const 币 = 签约币种(c);
         return { key: `${k.key}|${币}`, label: 多币 ? `${k.label}（${币}）` : k.label, value: 签约金额(c), currency: 币 };
       }),
-      { byMonth },
+      { byMonth, withKey: 带键 },
     );
   }
 
@@ -199,7 +199,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
   const 开 = 结算开着();
   const 客户筛 = customerWhere ? { customer: { is: customerWhere } } : undefined;
   const 项目选 = {
-    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, signDate: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true,
+    id: true, name: true, customerId: true, remark: true, expectedDealAt: true, signDate: true, ownerId: true, pooledAt: true, phase: true, result: true, amount: true, currency: true, amountPending: true,
     ...(开 ? { ...合计金额列of(true) } : {}),
     channel: { select: { id: true, name: true, main: { select: { category: true } } } },
     customer: { select: { channel: { select: { id: true, name: true, main: { select: { category: true } } } } } },
@@ -271,7 +271,7 @@ async function 企业版按项目(spec: QuerySpec, customerWhere?: Prisma.Custom
       return {
         projectId: p.id, 项目名: p.name, customerId: p.customerId, ownerId: p.ownerId, pooledAt: p.pooledAt,
         进订单日: dayjs(l.at).format("YYYY-MM-DD"), 签约日期: p.signDate ? beijingDay(p.signDate) : null, 金额: 钱 ? 钱.数 : null, 币种: 钱 ? 钱.币种 : null,
-        预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark),
+        预计成交: p.expectedDealAt ? dayjs(p.expectedDealAt).format("YYYY-MM-DD") : null, 签订日期: 备注签订日期(p.remark), ...(给钱 && 待核算数(p as unknown as 带金额的项目 & { amountPending?: boolean }, 开) ? { 待核: true as const } : {}),
       };
     });
     组成.没登记签订日期 = 组成.笔们.filter((x) => !x.签订日期).length;

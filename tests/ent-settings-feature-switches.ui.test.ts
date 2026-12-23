@@ -127,7 +127,7 @@ it("12-09 3703：开关行外层带与搜索结果一致的 id；每条组织规
       expect(await page.locator(`[id="org.switch.${锚}"] [data-set-id="org.switch.${锚}"]`).count(), 锚).toBe(1);
     }
     // 每条规则的外层 div 带 org.rule.<末段>，注册表里都有同 id 的项
-    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "weekend_clock", "share_confirm", "lead_giveup", "block_meaningless"]) {
+    for (const 后缀 of ["org_scope", "lead_assign", "field_perm", "market_review", "reply_overdue", "quiet_hours", "weekend_clock", "share_confirm", "return_judge", "lead_giveup", "block_meaningless"]) {
       expect(await page.locator(`.org-rule[data-set-id="org.rule.${后缀}"]`).count(), 后缀).toBe(1);
     }
   } finally { await page.close(); }

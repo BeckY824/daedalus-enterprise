@@ -17,13 +17,13 @@ import { prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { getSetting, invalidateSettingsCache } from "@/lib/settings";
 import type { 组织 } from "./org-core";
-import { 能分配线索 } from "./permissions";
+import { 能分配线索, 只看的人 } from "./permissions";
 import { 规则开着 } from "./rules";
 import { 记或发 } from "./digest-round";
 import type { 汇总种 } from "./digest-round";
 import {
   月份, 本月加额们, 生效配额, 前面几条, 计不计数, 自动候选人们, 认参与状态, 企划线索计数key, 自动分配不参与key, 不设配额key,
-  起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位,
+  起算时刻key, 认起算时刻, 起算补, 月初of月, 按行数已分, 参与状态of, 接手问题, 挂补位, 查满额,
   type 候选人, type 线, type 分配行, type 线索种类,
 } from "./lead-assign";
 import { 待用补位行, 放弃待补种类, 人工待补种类, 线对得上, type 补位行 } from "./invalid-makeup";
@@ -87,10 +87,10 @@ export async function 不设配额存的(): Promise<boolean> {
 /**
  * 自动分配这条线的候选池（P-转-26 按客户区域那一支、项目业务线那一支、「快轮到我」估算共用）：这条线的人（勾了部门按部门，没勾按成员标记），
  * 去掉现负责人；只留能接的（自动可接：销售；另加本人事业部是这条线的销售管理，内贸 11-18 第 9 题 B、外贸 11-23，不跨线）；
- * 整组不进自动分配的部门（义乌档口，11-18 第 8 题 B）去掉。参与状态、配额由 挑接手人 再筛
+ * 整组不进自动分配的部门（义乌档口，11-18 第 8 题 B）、设了「只看某人」的人（线勾了部门时按部门挑，不过 接手问题，T-0834）去掉。参与状态、配额由 挑接手人 再筛
  */
 export function 自动分配池(org: 组织, 现负责人: string | null, line: 线, 设: 线部门): string[] {
-  return 自动可接(org, 按部门候选(org, 现负责人, line, 设, 自动候选人们), line, 设).filter((id) => !在不进自动分配部门(org, id));
+  return 自动可接(org, 按部门候选(org, 现负责人, line, 设, 自动候选人们), line, 设).filter((id) => !在不进自动分配部门(org, id) && !只看的人(org, id));
 }
 
 /** 起算时刻表（见 lead-assign 起算时刻key）；存坏了当没设 */
@@ -209,6 +209,15 @@ export async function 指定问题(org: 组织, userId: string): Promise<string 
   if (!(await 规则开着("线索分配"))) return null;
   const 态 = 参与状态of(await 参与状态表(), userId);
   return 态 === "允许" ? null : 不正常不能指定话(态 === "暂停" ? "暂停" : "禁止");
+}
+
+/**
+ * 新建时直接指定给别人、领取并指定：他本月分满了也拦（T-0835，原来只有线索页「分配」拦）；批量导入不算指定分配、不记本月已分，不拦。规则「线索分配」没开、
+ * 「不设配额」开着、每人每月限额关着 = 不拦。不并进 指定问题：转让、定时指定的设定和到点、重复咨询也走那个，口径不变。
+ * 上级手选重复咨询待补建的接手人也用这个（T-0845，repeat-unbuilt.ts 在事务里判，传 月、tx）
+ */
+export async function 指定满额问题(userId: string, 月?: string, db?: Parameters<typeof 查满额>[2]): Promise<string | null> {
+  return !(await 规则开着("线索分配")) || (await 不设配额开着()) ? null : 查满额(userId, 月, db);
 }
 
 /**

@@ -52,7 +52,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 看全部 } from "@/lib/team-scope";
 import { 不能改客户事项话 } from "@/lib/enterprise/follow-perm";
 import {
-  交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后回访主题, 售后客户在公海话, 下次回访早于今天话, 下次回访日期不对话, 沟通项目已结束话, 能记售后回访, 售后客户,
+  交付结清要售后回访话, 核沟通项目, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后回访主题, 售后客户在公海话, 下次回访早于今天话, 下次回访日期不对话, 沟通项目已结束话, 能记售后回访, 售后客户,
 } from "@/lib/project/follow-needs-project";
 
 const 今天 = beijingDay(new Date());
@@ -430,6 +430,40 @@ describe("客户负责人在看不到的交付结清项目上记的售后回访�
     忘掉企业版范围();
     expect((await 客户沟通汇总(我们, 客户)).rows.map((f) => f.id)).not.toContain(我的);
     });
+    } finally {
+      vi.unstubAllEnvs();
+      忘掉企业版范围();
+    }
+  });
+});
+
+describe("看不到客户的人记售后回访（T-0893 审后）", () => {
+  it("客户在公海、已被同事领走都回同一句，不说在公海；看得到的照旧说先领取；项目负责人在客户被领走后照旧能记", async () => {
+    const 我负责的 = await 交付项目();
+    const 同事负责的 = await 交付项目({ ownerId: 同事, creatorId: 同事 });
+    vi.stubEnv("CRM_ENTERPRISE", "1");
+    await setSetting(规则.按组织看客户.key, true);
+    await setSetting("business", { ...DEFAULT_BUSINESS, projectMode: true });
+    invalidateSettingsCache();
+    const 以 = <T,>(id: string, f: () => Promise<T>) => { 身份(id); 忘掉企业版范围(); return 以谁的身份(id, f); };
+    const 看得到 = (id: string) => 以(id, async () => !!(await prisma.customer.findUnique({ where: { id: 客户 } })));
+    const 话 = "找不到这位客户，或你没有权限";
+    try {
+      await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, poolPrevOwnerId: 我 } });
+      await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 我 } });
+      expect(await 看得到(我)).toBe(false);
+      expect(await 看得到(组员)).toBe(true);
+      for (const 售后回访 of [true, false]) for (const p of [我负责的, 同事负责的]) {
+        expect(await 以(我, () => 核沟通项目({ id: 我, role: "SALES" }, 客户, p.id, 售后回访))).toBe(话);
+      }
+      expect(await 以(我, () => 项目上记(我, 我负责的.id))).toEqual({ ok: false, error: 话 });
+      expect(await 以(组员, () => 核沟通项目({ id: 组员, role: "SALES" }, 客户, 同事负责的.id, true))).toBe(售后客户在公海话);
+      // 被同事领走：记不了的还是这一句
+      await prisma.customerPool.deleteMany({});
+      expect(await 看得到(我)).toBe(false);
+      expect(await 以(我, () => 核沟通项目({ id: 我, role: "SALES" }, 客户, 同事负责的.id, true))).toBe(话);
+      expect(await prisma.followUp.count()).toBe(0);
+      expect(await 以(我, () => 项目上记(我, 我负责的.id))).toMatchObject({ ok: true });
     } finally {
       vi.unstubAllEnvs();
       忘掉企业版范围();

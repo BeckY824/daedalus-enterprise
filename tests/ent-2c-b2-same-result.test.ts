@@ -79,7 +79,7 @@ describe("判死：结局、痕、补位一样", () => {
     expect(await 项(id)).toMatchObject({ node: "线索验证", result: "线索流失", closedAt: expect.any(Date) });
     const 痕 = await 痕们(id);
     expect(痕).toHaveLength(1);
-    expect(痕[0]).toMatchObject({ userId: 乙.id, toResult: "线索流失", reason: "无效原因：联系方式无效；负责人初判无效（创建人是销售，初判即终判）" });
+    expect(痕[0]).toMatchObject({ userId: 乙.id, toResult: "线索流失", reason: "无效原因：联系方式无效；负责人判无效（项目是销售建的，负责人判的就是最终结果）" });
     expect((await 待补数们([乙.id])).get(乙.id) ?? 0).toBe(0);
   });
 });

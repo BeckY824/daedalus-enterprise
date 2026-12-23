@@ -22,12 +22,10 @@
   transition: background var(--t-fast) var(--ease);
 }
 .dock-sum-btn:hover { background: var(--hover); }
-.dock-sum-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 对话分包加载中 / 失败（LazyChat）：只占面板，不动页面其余 */
 .dock-load, .dock-load-fail { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; color: var(--muted); font-size: var(--fs-min); }
 .dock-load-fail button { height: 24px; padding: 0 8px; border: 1px solid var(--border); border-radius: var(--r-ctl); background: transparent; color: var(--ink); font-size: var(--fs-min); cursor: pointer; }
 .dock-load-fail button:hover { background: var(--hover); }
-.dock-load-fail button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 
 /* 面板头的历史下拉。窄，所以标题和时间各占一头，标题该省略就省略 */
 .dock-hist-r { display: flex; align-items: baseline; gap: var(--s2); max-width: 260px; }
@@ -125,7 +123,6 @@
 .ai-fab:hover { scale: 1.06; }
 /* 按下比悬停快：90ms 一档 */
 .ai-fab:active { scale: .94; transition-duration: var(--t-press); }
-.ai-fab:focus-visible { outline: 2px solid var(--brand); outline-offset: 4px; }
 @keyframes fab-breathe { 0%, 100% { opacity: .42; scale: .94; } 50% { opacity: .72; scale: 1.06; } }
 @keyframes fab-spin { to { rotate: 360deg; } }
 
@@ -188,10 +185,11 @@
 }
 
 /* 列表筛出 0 条时那一句（DataList）。不是空库引导，安安静静一行 */
-.list-none { padding: 40px 0; text-align: center; color: var(--text-muted); font-size: var(--fs-note); }
+.list-none { padding: 40px 0; text-align: center; white-space: normal; color: var(--text-muted); font-size: var(--fs-note); }
+.list-none .list-none-go { padding: 0; }
 
 /* 公海（2026-10-03 第 6 块）：虚线框的「公海（原 X）」——人还挂着原负责人，但这一格是空出来的 */
-.pool-tag { margin: 0; border-radius: 8px; border-style: dashed; color: var(--ink-soft); background: transparent; }
+.pool-tag { margin: 0; border-radius: var(--r-tag); border-style: dashed; color: var(--ink-soft); background: transparent; }
 /* 列表那一格：原负责人名字长时在列宽里省略，别压到右边「最近跟进」上（2026-10-04 实机）；全文在悬停提示里 */
 .ant-table-cell .pool-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: middle; }
 .rec-pool { display: inline-flex; align-items: center; gap: 2px; }
@@ -242,7 +240,7 @@
 .opt-popup-full .ant-select-item-option-content { white-space: normal; word-break: break-word; }
 /* 客户列表「客户来源」筛选下拉（F-049，11-25）：按内容撑开，最宽 360、手机上到屏幕宽减边距；再长一行省略（全站选项一行，悬停看全文走 TruncTip） */
 .src-filter-pop { max-width: min(360px, calc(100vw - 32px)); }
-.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.follow-more { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); min-width: 0; }
 /* 记一条沟通弹窗顶上「手动录入 | AI 录入」（11-12）：AI 灰着时原因写在旁边一行淡字，窄了折到下一行 */
 .follow-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-width: 0; }
 .follow-mode-why { color: var(--text-muted); font-size: var(--fs-note); min-width: 0; }
@@ -268,9 +266,8 @@
 .member-roles .member-role-main { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .member-roles .member-role-more { flex: none; }
 /* 成员管理角色格里的两个小图标（不加宽角色列）：系统管理员小盾牌（P-判定-06，实心 = 是，空心 = 只管本线）、不管设置齿轮（勾上 = 划掉的橙色齿轮） */
-.member-flag-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); font-size: var(--ic); cursor: pointer; }
+.member-flag-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--text-muted); font-size: var(--ic); cursor: pointer; }
 .member-flag-btn:hover:not([aria-disabled="true"]) { background: var(--brand-bg); }
-.member-flag-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .member-flag-btn[aria-disabled="true"] { cursor: not-allowed; opacity: 0.6; }
 .member-flag-btn.is-readonly { cursor: default; opacity: 1; }
 .member-sysadmin.is-on { color: var(--brand); }
@@ -371,11 +368,9 @@
 .copy-val-row { display: flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; }
 .copy-val-b { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none; color: var(--text-muted); font-size: var(--fs-note); line-height: 1; cursor: pointer; }
 .copy-val-b:hover { background: var(--hover); color: var(--ink); }
-.copy-val-b:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .copy-val-b.is-done { color: var(--success-text); }
 /* 客户背调只摆一个状态标签，点开弹详情 */
 .rec-research-tag { cursor: pointer; margin-inline-end: 0; }
-.rec-research-tag:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 @container rec (max-width: 629px) {
   .rec-acts-r > .acts-g:empty { display: none; }
 }

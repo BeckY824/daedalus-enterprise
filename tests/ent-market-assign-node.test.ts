@@ -367,7 +367,7 @@ describe("P 等复核时客户整位放进公海", () => {
     当(销管);
     const r = await 放进公海([c], "线索质量不达标");
     expect(r.ok).toBe(false);
-    expect(!r.ok && r.error).toMatch(/在等市场复核，复核完再放公海/);
+    expect(!r.ok && r.error).toMatch(/在等管理员复核，复核完再放公海/);
     expect((await prisma.entLeadVerify.findUnique({ where: { projectId: P } }))?.pending).toBe("市场复核");
     expect(await prisma.customerPool.count({ where: { customerId: c } })).toBe(0);
   });

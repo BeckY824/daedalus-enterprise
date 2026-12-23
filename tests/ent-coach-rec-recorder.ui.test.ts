@@ -25,7 +25,7 @@ import { chromium, type Browser, type Page } from "playwright";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "coach-rec-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});export const usePathname=()=>'/customers/c1';");
   stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -33,13 +33,13 @@ const plugin: Plugin = { name: "coach-rec-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import CoachTopics,{StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
     import {忙数} from '@/lib/swap-guard';window.__忙数=忙数;
     const root=createRoot(document.getElementById('root'));
     const 基=(录音)=>({们:[],能发:true,填写人:{id:'u1',name:'教练',身份:'销售教练'},负责人:{id:'u2',name:'负责人'},项目名:'项目一',当前节点:'线索验证',待回复数:0,冻结:false,...(录音?{录音:{可录:true,...录音}}:{})});
     window.__render=(what,录音)=>root.render(<App><div className="card-like" style={{maxWidth:'min(560px, calc(100vw - 32px))',margin:'0 auto',padding:16,border:'1px solid #ddd'}}>{
       what==='form'?<StartReviewButton 数据={基(录音)} projectId='p1'/>:<CoachTopics 数据={基(录音)} projectId='p1'/>
-    }</div></App>);
+    }</div><RecPanelHost 人="u1"/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -539,23 +539,23 @@ it("PR3 审查：补段沿用第一段的录法——网页录的在飞书里补
   await 二.page.close();
 });
 
-it("PR3 二审：补段传片被拒（415）→ 丢掉这段、退回待提交，前面的段留着，能接着提交", async () => {
+it("T-0871：点按录音录着，第一片（15 秒）被服务端拒 → 当场自己停下、说原因，不再计时；不丢这段（不发 drop）", async () => {
   const 草稿 = { id: "crec9", status: "待提交", sourceKind: "网页录", 文件名: null, 总字节: 9000, 已收字节: 9000, 已收片: [], 格式: "m4a", 开始于: "", 更新于: "1", 能听: true, 时长毫秒: 5000, 段数: 1, 打断们: [], 能补: true, 错: null };
-  const { page, errors } = await open("list", { 草稿们: [草稿] });
+  const { page, errors } = await open("list", { 草稿们: [草稿] }, { 假钟: true, 记式: "点按" });
   await page.evaluate(() => { (window as unknown as Record<string, unknown>).__拒段 = 2; });
   await page.getByTestId("crec-add-seg").click();
   await page.getByTestId("ptt-panel").waitFor();
-  await 按住(page);
+  await page.getByTestId("ptt-btn").click();
   await 等录着(page);
-  await page.waitForTimeout(1100);
-  await page.mouse.up();
-  await page.getByTestId("ptt-tip").filter({ hasText: "这一段录音没传上，前面录的还在" }).waitFor();
-  expect(await page.getByTestId("ptt-tip").innerText()).toBe("这一段录音没传上，前面录的还在（和前面录的格式不一样）");
-  expect(await 请求们(page)).toEqual(["POST /api/coach-rec/crec9/resume", "PUT /api/coach-rec/crec9/chunk/2/0", "POST /api/coach-rec/crec9/drop"]);
-  await page.getByTestId("ptt-pending").filter({ hasText: "已录 1 段" }).waitFor();
-  expect(await page.getByTestId("ptt-pending").getAttribute("data-status")).toBe("待提交");
-  await page.getByTestId("ptt-submit").click();
-  await page.waitForFunction(() => (window as unknown as 页).__请求.includes("POST /api/coach-rec/crec9/submit"));
+  await page.clock.runFor(14_000);
+  expect(await page.getByTestId("ptt-float").count()).toBe(1); // 第一片还没交：照常录
+  await page.clock.runFor(2_000);
+  await page.getByTestId("ptt-tip").filter({ hasText: "录音已停下，这一段没传上去（这一段和前面录的格式不一样）" }).waitFor();
+  expect(await page.getByTestId("ptt-tip").innerText()).toContain("前面录的还在");
+  expect(await page.getByTestId("ptt-float").count()).toBe(0);
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
+  await page.getByTestId("ptt-save-file").waitFor();
+  expect(await 请求们(page)).toEqual(["POST /api/coach-rec/crec9/resume", "PUT /api/coach-rec/crec9/chunk/2/0"]);
   expect(errors).toEqual([]);
   await page.close();
 });

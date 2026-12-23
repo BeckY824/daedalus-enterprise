@@ -21,6 +21,7 @@ import { useLocalPref } from "@/lib/local-pref";
 import type { 客户档案 } from "@/lib/research/subject";
 import { useCustomerResearch } from "./useCustomerResearch";
 import type { 最近背调结果 } from "@/lib/research/latest";
+import { 真回车 } from "@/lib/enter-key";
 
 type BriefAnswer = { brief: CustomerBrief; records: BriefRecord[] };
 
@@ -239,8 +240,8 @@ export default function AiPanel({
           maxLength={200}
           disabled={!hasRecords}
           aria-label={`问 AI 关于 ${叫} 的事`}
-          onPressEnter={() => {
-            if (q.trim() && !AI已用完) {
+          onPressEnter={(e) => {
+            if (真回车(e) && q.trim() && !AI已用完) {
               ask(q.trim());
               setQ("");
             }

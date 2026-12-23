@@ -20,6 +20,7 @@ import InlineConfirm from "@/components/InlineConfirm";
 import { isFormValidationError, 跳到第一处 } from "@/lib/form-validation";
 import { 主渠道名上限, 分类文字, type 主渠道行 } from "@/lib/enterprise/channel-main-core";
 import { 成员选项, type 可选成员 } from "@/lib/utils";
+import { 真回车 } from "@/lib/enter-key";
 
 export type 主渠道编辑中 = { id?: string; name: string; allowSub: boolean; selfDev: boolean; category: string | null; ownerId?: string | null; ownerName?: string | null; attr?: string | null };
 const 新主渠道: 主渠道编辑中 = { name: "", allowSub: true, selfDev: false, category: null, ownerId: null, attr: null };
@@ -76,7 +77,8 @@ export function MainChannelEdit({ 编辑, users = [], 属性选项 = [], 子渠�
             { pattern: /^[^|｜]*$/, message: "主渠道名里不能有「|」" },
           ]}
         >
-          <Input autoFocus maxLength={主渠道名上限} placeholder="如：阿里国际站" onPressEnter={存} />
+          {/* 回车 = 点「保存」：同一个在存标记、同样存成才关框（T-0998）；输入法选字的回车不算 */}
+          <Input autoFocus maxLength={主渠道名上限} placeholder="如：阿里国际站" onPressEnter={(e) => { if (真回车(e)) e.currentTarget.closest(".ant-modal")?.querySelector<HTMLButtonElement>(".ant-modal-footer .save-btn")?.click(); }} />
         </Form.Item>
         {问归属 && (
           <>

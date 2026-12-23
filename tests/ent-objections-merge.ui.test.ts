@@ -14,7 +14,9 @@ const 动作 = `
 const plugin: Plugin = { name: "objections", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/objections/actions.ts", 动作));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}});");
+  stub(/^next\/navigation$/, `import {useSyncExternalStore as u} from 'react';const r={refresh(){window.__刷新=(window.__刷新||0)+1},push(){},replace(){},prefetch(){}};export const useRouter=()=>r;
+    const 听=new Set();const 原=history.replaceState.bind(history);history.replaceState=(...a)=>{原(...a);听.forEach(f=>f())};
+    export const useSearchParams=()=>new URLSearchParams(u(f=>{听.add(f);return()=>听.delete(f)},()=>location.search));`);
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
@@ -31,15 +33,15 @@ const 长名 = "超长的被并项目名称用来看会不会撑破".repeat(6);
 const 异议 = (改: object = {}) => ({ id: "o1", 类别: "项目合并", 对象: "被并的线索", 状态: "可提", 操作人: "测试确认人", 新负责人: "测试销售乙", 转让于: "2026-11-20T06:00:00.000Z", 截止: "2026-12-20T06:00:00.000Z", 剩几天: 22, 过期: false, ...改 });
 const 转让 = (改: object = {}) => 异议({ id: "o9", 类别: "客户", 对象: "编造客户甲", 操作人: "测试销售管理", 新负责人: "测试销售丙", ...改 });
 const 待裁 = (改: object = {}) => ({ id: "j1", 类别: "项目合并", 对象: 长名, 客户名: "编造客户甲", 异议人: "测试销售甲", 理由: "这条线索我跟了三个月", 转让原因: "把「被并的线索」并入「留下的线索」", 发起人: "测试销售乙", 接手人: "测试销售乙", 转让于: "2026-11-20T06:00:00.000Z", 提于: "2026-11-21T06:00:00.000Z", 状态: "待裁定", 能自动退: true, 退回说明: "", 现裁定人: "测试条线总管理", 能裁: true, ...改 });
-const 基 = { 能提: [], 已提: [], 打开: null, 天数: 30, 上限: 200, 待裁: [], 全部: [], 待手工: [], 台账: [], 月: "2026-11", 月是默认: true, 管理员: false, 台账已查: false, 裁定上限: 200, 首个页签: "mine", 打开裁定: null };
+const 基 = { 能提: [], 已提: [], 打开: null, 天数: 30, 上限: 200, 待裁: [], 全部: [], 待手工: [], 台账: [], 月: "2026-11", 月是默认: true, 管理员: false, 台账已查: false, 裁定上限: 200, 打开裁定: null };
 
-async function open(width: number, props: object) {
+async function open(width: number, props: object, 查 = "") {
   const page = await browser.newPage({ viewport: { width, height: width < 768 ? 844 : 900 } }); page.setDefaultTimeout(5000);
   const 错: string[] = [];
   page.on("pageerror", e => 错.push(String(e)));
   page.on("console", m => { if (m.type() === "error") 错.push(m.text()); });
   await page.route("http://obj.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
-  await page.goto("http://obj.test");
+  await page.goto(`http://obj.test/objections${查}`);
   await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await page.evaluate((p) => (window as unknown as { __render: (x: unknown) => void }).__render(p), { ...基, ...props });
@@ -83,7 +85,7 @@ for (const 宽 of [1280, 390]) {
   }, 60_000);
 
   it(`${宽}：待我裁定 —— 合并类行写合并原因、客户名；一行省略；按钮「维持 / 撤回合并」；裁定框写合并口径；裁定 → 裁定异议(id, 撤回, 说明)`, async () => {
-    const { page, 错 } = await open(宽, { 待裁: [待裁()], 管理员: true, 首个页签: "judge" });
+    const { page, 错 } = await open(宽, { 待裁: [待裁()], 管理员: true }, "?tab=judge");
     try {
       const 行 = page.getByTestId("obj-judge-row");
       await 行.waitFor();
@@ -115,7 +117,7 @@ for (const 宽 of [1280, 390]) {
  
 for (const 宽 of [1280, 390]) {
   it(`${宽}：待手工退回 —— 合并类行带原因和「撤回合并并结案」入口，点它 → 已手工退回(id, 说明)`, async () => {
-    const { page, 错 } = await open(宽, { 待手工: [待裁({ id: "h1", 状态: "待手工退回", 能自动退: false, 退回说明: "留下的线索又被并走了", 裁定人: "测试条线总管理", 裁定说明: "维持不了" })], 管理员: true, 首个页签: "hand" });
+    const { page, 错 } = await open(宽, { 待手工: [待裁({ id: "h1", 状态: "待手工退回", 能自动退: false, 退回说明: "留下的线索又被并走了", 裁定人: "测试条线总管理", 裁定说明: "维持不了" })], 管理员: true }, "?tab=hand");
     try {
       const 手 = page.getByTestId("obj-hand-row");
       await 手.waitFor();
@@ -144,13 +146,13 @@ it("没有合并类行：不摆类别筛选；页头与导航页名同一个「�
 
 it("筛选后页签数字按筛后条数；因撤回终止不再重复出状态标签；特殊裁定台账合并行带「合并异议」标签", async () => {
   const { page, 错 } = await open(1280, {
-    管理员: true, 首个页签: "all",
+    管理员: true,
     已提: [异议({ id: "o2", 状态: "因撤回终止", 理由: "我的线索", 裁定说明: "因撤回终止" })],
     全部: [待裁({ id: "a1" }), 待裁({ id: "a2", 类别: "客户", 对象: "编造客户乙" }), 待裁({ id: "a3", 类别: "客户", 对象: "编造客户丙" })],
     待手工: [待裁({ id: "h1", 状态: "待手工退回", 能自动退: false, 退回说明: "x" }), 待裁({ id: "h2", 类别: "客户", 对象: "编造客户丁", 状态: "待手工退回" })],
     台账: [{ id: "t1", 裁定于: "2026-11-20 10:00", 客户名: "编造客户甲", 客户编号: "C-1", 项目: "被并的线索", 类别: "项目合并", 类型: "本人发起", 发起人: "甲", 接手人: "乙", 裁定人: "甲", 异议人: "丙", 异议理由: "x", 结果: "维持", 裁定说明: "y" }, { id: "t2", 裁定于: "2026-11-21 10:00", 客户名: "编造客户乙", 客户编号: "C-2", 项目: "（客户）", 类别: "客户", 类型: "本人接手", 发起人: "甲", 接手人: "乙", 裁定人: "乙", 异议人: "丙", 异议理由: "x", 结果: "维持", 裁定说明: "y" }],
     台账已查: true,
-  });
+  }, "?tab=all");
   try {
     const 页签 = (名: RegExp) => page.getByRole("tab", { name: 名 });
     await 页签(/全部待裁定/).waitFor();
@@ -175,9 +177,9 @@ it("筛选后页签数字按筛后条数；因撤回终止不再重复出状态�
 
 it("系统管理员：只有特殊裁定台账里有合并行时也摆类别筛选、副标题带「合并」", async () => {
   const { page, 错 } = await open(1280, {
-    管理员: true, 首个页签: "special", 台账已查: true,
+    管理员: true, 台账已查: true,
     台账: [{ id: "t1", 裁定于: "2026-11-20 10:00", 客户名: "编造客户甲", 客户编号: "C-1", 项目: "被并的线索", 类别: "项目合并", 类型: "本人发起", 发起人: "甲", 接手人: "乙", 裁定人: "甲", 异议人: "丙", 异议理由: "x", 结果: "维持", 裁定说明: "y" }],
-  });
+  }, "?tab=special");
   try {
     await page.locator(".ant-segmented").waitFor();
     expect(await page.locator(".ant-segmented").innerText()).toContain("合并异议");

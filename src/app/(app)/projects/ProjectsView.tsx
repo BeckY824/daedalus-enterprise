@@ -17,9 +17,10 @@ import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import { 搜索时显示的列 } from "@/lib/project/board-search";
 import { useKanbanMoreCols, 列底再看, 看板搜索无结果, 看板搜到几个 } from "./BoardParts";
+import { 分配果标 } from "./AssignResultTag";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters";
+import { useCustomFilters } from "@/components/CustomFilters"; import ProjectQuickChips from "./ProjectQuickChips";
 import { useBusiness } from "@/lib/business-client";
 import { useLocalPref } from "@/lib/local-pref";
 import { useUrlFilters } from "@/lib/url-filters";
@@ -121,7 +122,7 @@ function 待分配格({ r }: { r: 项目行 }) {
 }
 
 export default function ProjectsView({
-  行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
+  新建挡话, 行, 列: 看板, 总数, 页, 每页, 要的页, 排序 = "", 金额可排 = true, users, filters, 汇总名单中, 企业版 = false, 出口叫法, 要下一步 = false, 存下一步, 邀请们 = [], 申请们 = [], 待复核们 = [], 代判还有, 阶段, 线索分配开着 = false, 能自动分配 = false, 没开通自动 = false, 能分公海客户项目 = false, 待分配 = null, 能按号码筛 = false, 待认领提醒开 = false, 能新建 = true, 待交接 = null, 市场 = null, 高亮, 渠道筛选项 = [], 客户页 = false, 基址 = "/projects", 标题, 换回客户列表 = false, 能新建客户 = false, 顶条, 三态点, 每列, 我id,
 }: {
   /** 当前登录用户 id（F-075 看板位置记忆的键带它） */
   我id?: string;
@@ -167,7 +168,7 @@ export default function ProjectsView({
   /** 企业版：教练申请入组、等我批的（别的版本是空的） */
   申请们?: 申请行[];
   /** 企业版线索验证：等我复核 / 终验 / 认领的线索（别的版本是空的） */
-  待复核们?: 待复核行[];
+  待复核们?: 待复核行[]; 代判还有?: boolean;
   /** 企业版「新线索」页：只看线索阶段 */
   阶段?: "线索";
   /** 企业版「线索分配和配额」开着：页头摆「我分出去的」（新线索页；项目页筛到线索阶段时也摆） */
@@ -185,6 +186,8 @@ export default function ProjectsView({
   待分配?: 待分配数 | null;
   /** 新线索页摆不摆「新线索」（11-03 D3-7 ④：没设业务角色、只读管理员不摆；服务端向导另拦）。默认摆 */
   能新建?: boolean;
+  /** 设了「只看某人」（T-0929）：新建钮灰着写这句 */
+  新建挡话?: string;
   /** 企业版：我能处理、名下还有东西没交走的离职成员几位（11-03 B7-2）；null 不摆；0 = 我是谁的直属上级，摆入口不带数 */
   待交接?: number | null;
   /**
@@ -835,10 +838,11 @@ export default function ProjectsView({
       <Segmented<string> className="mkt-seg-c" aria-label="客户列表 / 我分出去的" options={[...市场视图名]} value={市场视图名[1]} onChange={(v) => v === 市场视图名[0] && 换市场视图("list", router, ["ownerId"])} />
     </div>
   ) : null;
+  const 常用块 = 企业版 && !新线索 && !客户页 && ((存: boolean) => <ProjectQuickChips 存={存} f={f} 套={(x) => apply(x)} 进程们={阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value))} 负责人={users} 创建人={市场?.视角 === "市场管理" ? 市场.创建人们 : undefined} 摆待认领={切换进筛选} 待认领提醒开={待认领提醒开} 渠道={渠道筛选项} 标签项={标签项} 取到标签={set标签项} />); const 常用行 = 常用块 && 常用块(false);
   const 筛选 = (<>
     {换回切换}
     {切换进筛选 && <div className="list-view-seg">{看法钮}</div>}
-    <Space wrap size={[10, 10]}>
+    <Space wrap className="bar-space">
       <ListSearch
         placeholder={`项目名称 / ${b.customer}`}
         value={f.keyword}
@@ -848,11 +852,10 @@ export default function ProjectsView({
       {筛选外露}
       {卡标}{批标}{待补筛标}{渠道们标}{口径们标}
       {更多筛选按钮}
-      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />
+      <ResetFilters 显示={Object.values(f).some(Boolean)} onClick={reset} />{常用块 && 常用块(true)}
       {/* 企业版项目首页只留看板、列表（U-项目-08）：「新线索列表」「沟通记录」入口去掉：/leads 路由还在、⌘K 搜得到；沟通记录主页 11-15 删了 */}
     </Space>
   </>);
-
   const 有分出去钮 = (新线索 || 项目页分) && 线索分配开着;
   const 离职交接钮 = !新线索 && !客户页 && 待交接 != null && <Link key="handover" href="/projects/handover"><Button>{待交接 ? `离职交接 ${待交接}` : "离职交接"}</Button></Link>;
   /** 项目专用的几颗按钮：项目页在页头；客户页看板视图在筛选行右端（C17 / C4；11-12 起新增项目挪进客户页页头「新建 ▾」） */
@@ -866,13 +869,13 @@ export default function ProjectsView({
       {/* 一个主按钮：新线索页叫「新线索」；企业版项目首页叫「新增项目」，点开先选新客户还是老客户（11-01 去掉旁边的下拉）。
           市场角色客户页的「我分出去的」：和客户页页头同一颗「新建 ▾」（新建客户 / 新建项目，11-12）。客户页看板视图不摆（在客户页页头） */}
       {!客户页 && (换回客户列表
-        ? <NewMenuButton 载入中={新项目.取档中} 项={[
+        ? <NewMenuButton 挡话={新建挡话} 载入中={新项目.取档中} 项={[
             ...(能新建客户 ? [{ key: "customer", label: `新建${b.customer}`, onClick: () => void 新项目.开建档("新增客户") }] : []),
             // 新建项目同客户页：服务端按 能新建和领取 拒（没设业务角色、只读管理员），这里不摆；两样都没有整颗不摆
             ...(能新建 ? [{ key: "project", label: "新建项目", onClick: 新建 }] : []),
           ]} />
         // D29（设计语言 E2）：项目页同新线索页、客户页看「能新建」——只读管理员、没设业务角色的不摆「新增项目」（服务端本来就拒）
-        : 能新建 && <Button type="primary" icon={<PlusOutlined />} onClick={新建}>{新线索 ? "新线索" : 企业版 ? "新增项目" : "新建项目"}</Button>)}
+        : (能新建 || 新建挡话) && <WhyOff why={新建挡话}><Button type="primary" icon={<PlusOutlined />} disabled={!!新建挡话} onClick={新建}>{新线索 ? "新线索" : 企业版 ? "新增项目" : "新建项目"}</Button></WhyOff>)}
     </>
   );
 
@@ -937,12 +940,12 @@ export default function ProjectsView({
       {/* 筛选行挪进「列表 | 看板」后（D31），列表空库时筛选行不画：那颗切换单独一行，不然回不到看板 */}
       {切换进筛选 && 看法 === "列表" && 总数 === 0 && !在筛 && <div className="cust-view-seg">{看法钮}</div>}
       <InviteInbox 邀请们={邀请们} 申请们={申请们} />
-      <VerifyInbox 们={待复核们} />
+      <VerifyInbox 们={待复核们} 还有={代判还有} />
       {新线索 && filters.f !== 待分配筛 && <AwaitAssignTodo 数据={待分配} />}
 
       <div key={看法} ref={视图包} className={换过 ? "proj-view-in" : undefined}>
       {看法 === "列表" ? (
-        <DataList<项目行>
+        <DataList<项目行> 白底
           // 企业版默认只摆 7 列（1366 宽不横滚），换个键让已存的旧列设置回到新默认
           页={企业版 ? (新线索 ? "ent-leads-v2" : 市场列 ? "ent-projects-market" : "ent-projects") : "projects"}
           // 进详情再回来、刷新：勾选和横滚位置还原（29R）
@@ -973,18 +976,18 @@ export default function ProjectsView({
                   primary: 能新建 ? { label: 企业版 ? "新增项目" : "新建第一个项目", onClick: 新建 } : undefined,
                 }
           }
-          筛选={客户页 ? undefined : 筛选}
+          筛选={客户页 ? undefined : 筛选} 汇总={总数 > 0 || 在筛 ? 常用行 : undefined}
           批量={批量钮}
         />
       ) : (
-        <>
+        <div className={客户页 ? "pipe-bare" : "list wmod list-wmod"}>
           {/* 客户页看板：筛选行是客户页的，看板上方只有「→ 还有 N 列」这一句（看板横向溢出时这一行一直在、滑到头按钮藏起来不跳；没溢出不占位） */}
           {(!客户页 || 还有列) && (
-            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top"}>
+            <div className={客户页 ? "pipe-top pipe-top-hint" : "pipe-top list-bar"}>
               {!客户页 && 筛选}
               {还有列}
             </div>
-          )}
+          )}{常用行}
           {看板词 && 搜到几个 === 0 ? (
             <看板搜索无结果 词={看板词} 客户页={客户页} 其他筛选在={其他筛选在} 只留搜索词={只留搜索词} />
           ) : (<>
@@ -1117,7 +1120,7 @@ export default function ProjectsView({
             </div>
           )}
           </>)}
-        </>
+        </div>
       )}
       </div>
       {/* 新增项目：先选新老客户、建档向导、给老客户开项目（NewProjectFlow.tsx）；新线索页、团队版只用到建档向导那一块 */}
@@ -1128,13 +1131,6 @@ export default function ProjectsView({
         分好了={(名) => { if (分配中) 记果({ [分配中.id]: { ok: true, 接手人: 名 } }); }} />}
     </div>
   );
-}
-
-/** 分配结果写在行末那一格：分成了「已分给 X ✓」（悬停看为什么分给他），没分写原因（一行放不下省略、悬停看全） */
-function 分配果标({ 果 }: { 果: { ok: true; 接手人: string; 为什么?: string } | { ok: false; error: string } }) {
-  return 果.ok
-    ? <Tag color="success" className="assign-done" title={果.为什么}>已分给 {果.接手人} ✓</Tag>
-    : <span className="assign-fail" title={果.error}>没分：{果.error}</span>;
 }
 
 /** 企业版超时回收：快到回收日的项目标一下（10-27）。标签直接写哪天，不用悬停；文字和项目详情同一套（recycle-text.ts） */

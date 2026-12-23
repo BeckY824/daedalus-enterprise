@@ -15,7 +15,9 @@
   :root:root .page-head:has(.cust-scope) > :first-child > p { display: none; }
   /* M1-c：只剩图标也守触屏点击区 44（--hit-touch），不是 32 */
   :root:root .cust-head-io { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); padding-inline: 0; }
-  :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
+  :root:root .cust-head-io:not(.cust-head-io-picked) > span:not(.ant-btn-icon) { display: none; }
+  /* T-0842 勾了人的导出：触屏没有悬停，「导出勾选的 N 位」要看得见 */
+  :root:root .cust-head-io-picked { width: auto; padding-inline: var(--s3); }
   /* F-056「跟进计划 N」：手机顶栏已有日历 + 红数入口（AppShell），页头这颗整个不要，免得把导入 / 导出 / 新建那一排挤到换行 */
   :root:root .cust-head-follow-box { display: none; }
   :root:root .cust-head-follow, :root:root .cust-head-follow-ph { display: none; }
@@ -103,8 +105,12 @@
 :root:root .home-verify-a { display: inline-flex; align-items: center; gap: var(--s1); }
 :root:root .home-verify-a .ant-btn { height: var(--ctl-h-sm); padding-inline: 6px; }
 :root:root .home-verify-err { flex-basis: 100%; }
+/* 等你代判的那一行（T-0899，ProxyJudgeRow）：代判块占满一行，摆在名字、负责人下面 */
+.verify-proxy { flex: 1 1 100%; min-width: 0; }
+.verify-proxy .lead-verify-proxy { margin-top: 0; }
 @media (max-width: 767px), (pointer: coarse) {
   :root:root .home-verify-a .ant-btn { height: var(--hit-touch); }
+  .verify-proxy .lead-verify-proxy-btns .ant-btn { height: var(--hit-touch); }
 }
 
 /* H-新1 / 新2（D30）：指标卡悬停只换底色——不上浮、不加阴影、数字不变蓝（「暂未跟进」橙数悬停还是橙）；右上一个 ›，展开时转朝下 */
@@ -190,7 +196,6 @@
 :root:root .rbk-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(48px, 0.8fr) 4ch; align-items: center; gap: var(--s2); width: 100%; min-height: 24px; padding: 0 var(--s1); border: 0; border-radius: var(--r-ctl); background: none; color: var(--ink); font: inherit; font-size: var(--fs-note); text-align: start; }
 :root:root .rbk-bar-row.is-btn { cursor: pointer; border-inline-start: 2px solid transparent; }
 :root:root .rbk-bar-row.is-btn:hover { background: var(--row-hover); }
-:root:root .rbk-bar-row.is-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 :root:root .rbk-bar-row.is-on { background: var(--brand-bg); border-inline-start-color: var(--brand); }
 :root:root .rbk-bar-k { display: inline-flex; align-items: center; gap: var(--s1); min-width: 0; }
 :root:root .rbk-bar-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

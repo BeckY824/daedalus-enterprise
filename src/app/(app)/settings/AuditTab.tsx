@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { Table, Tag, Alert } from "antd";
 import { dayjs } from "@/lib/utils";
 import { 明细文字 } from "@/lib/audit-detail";
@@ -27,7 +27,7 @@ export type AuditRow = {
 const ACTION_LABEL: Record<string, string> = {
   create: "新建", update: "修改", delete: "删除", assign: "转派",
   convert: "转化", deactivate: "停用", reactivate: "恢复", password: "改密码", device_revoke: "退出机器", ai_use: "AI", ai_call: "AI 调用明细", ai_apply: "确认 AI 建议", ai_helpful: "AI 建议反馈", ai_undo: "撤销 AI 建议", credit_leak: "AI 点数漏记", credit_member_cap: "成员月上限",
-  pool: "放回公海", "admin-release": "管理员放回公海", "release-cap-approve": "批准放回公海", "release-cap-reject": "驳回放回公海", claim: "领取", import: "导入", merge: "合并",
+  pool: "放回公海", "admin-release": "管理员退回公海", "release-cap-approve": "批准退回公海申请", "release-cap-reject": "驳回退回公海申请", claim: "领取", import: "导入", merge: "合并",
   restore: "从回收站恢复", purge: "彻底删除", sync: "同步", export: "导出", handover: "离职交接",
   // 教练主题（11-17）
   reply: "回复", close: "关闭", "pool-close": "进公海自动关闭",
@@ -65,7 +65,9 @@ const ACTION_LABEL: Record<string, string> = {
 const ACTION_LABEL_BY_ENTITY: Record<string, Record<string, string>> = {
   Project: { merge: "合并项目", "merge-undo": "撤回合并项目", "merge-undo-notice": "通知原负责人" },
 };
-const 动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
+/** 企业版叫「退回公海」（T-0947），别的版本照原字 */
+const 企业动作叫法 = (action: string, entity: string) => (action === "pool" ? "退回公海" : 通用动作叫法(action, entity));
+const 通用动作叫法 = (action: string, entity: string) => ACTION_LABEL_BY_ENTITY[entity]?.[action] ?? ACTION_LABEL[action] ?? action;
 const ENTITY_LABEL: Record<string, string> = {
   InboundCommunicationIngest: "飞书消息",
   EntRequiredBlock: "必填拦截记录", EntRepeatTodo: "重复咨询待办", EntRepeatCreateGate: "二次新建审批", EntRepeatEntry: "重复咨询录入记录",
@@ -100,18 +102,15 @@ const ACTION_COLOR: Record<string, string> = {
 
 /** 导出 = 设置 →「导出记录」：同一张表只放导出那几条，抬头换成导出的说法（11-03） */
 export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 查客户 = false }: { logs: AuditRow[]; /** 费用字段改动还有更早的：最老一条已显示的 at / id（给了才出「加载更早的」） */ 更早?: { at: string; id: string } | null; 导出?: boolean; /** 企业版操作日志页：出「客户编号」筛选（批量操作按客户查） */ 查客户?: boolean; /** 销售管理只看自己 + 下属（E-490 第 3 条），说明里写明 */ 范围?: "自己和下属" }) {
-  const b = useBusiness();
+  const b = useBusiness(), 动作叫法 = 查客户 ? 企业动作叫法 : 通用动作叫法; // 查客户 = 企业版
   const [更多, set更多] = useState<AuditRow[]>([]);
-  const 已有 = useRef<Set<string> | null>(null);
-  if (已有.current === null) 已有.current = new Set(logs.map((r) => r.id));
+  // 去重只看现在显示着的：设置页刷新后被挤出最近 200 条的，要能从「加载更早的」加回来（T-0881）
   const 追加 = useCallback((行们: AuditRow[]): number => {
-    const 有 = 已有.current ?? new Set<string>();
-    const 新 = 行们.filter((r) => !有.has(r.id));
-    新.forEach((r) => 有.add(r.id));
-    已有.current = 有;
-    if (新.length) set更多((c) => [...c, ...新]);
+    const 有 = new Set([...logs, ...更多].map((r) => r.id));
+    const 新 = 行们.filter((r) => !有.has(r.id) && !!有.add(r.id));
+    if (新.length) set更多((c) => [...c, ...新.filter((r) => !c.some((x) => x.id === r.id))]);
     return 新.length;
-  }, []);
+  }, [logs, 更多]);
   // 全部行合并后按时间新到旧排一次（同刻 id 大的在前）
   const 全部行 = [...logs, ...更多.filter((r) => !logs.some((l) => l.id === r.id))].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
   /** 补画像那条展开后取到的实际可撤态 → 底部「状态」行（audit-ai-detail.ts 状态句） */
@@ -126,7 +125,7 @@ export default function AuditTab({ logs, 更早 = null, 导出 = false, 范围, 
                 title={导出 ? "谁、什么时候导出了哪张表、多少行" : `${b.customer}等业务数据的修改会记录在这里`}
                 description={导出 ? "每导出一次记一条，展开看当时的筛选条件。只有系统管理员看得到，此处显示最近 200 条。" : 范围 ? "只显示你和你的下属的操作，只能看、不能导出；记录只增不改不删。此处显示最近 200 条。" : "记录只增不改不删，成员被停用或删除后其历史操作仍然保留。此处显示最近 200 条。"}
               />
-              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={动作叫法} />}
+              {查客户 && !导出 && <AuditCustomerFilter 动作叫法={企业动作叫法} />}
               <Table<AuditRow> data-set-id={导出 ? "exports.table" : "audit.table"}
                 rowKey="id"
                 size="middle"

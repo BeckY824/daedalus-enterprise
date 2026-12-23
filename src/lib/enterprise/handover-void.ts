@@ -4,6 +4,7 @@
  * 申请里的客户都在这次转的里面 = 整份作废（状态「已作废」，同 7 天超时作废）；只覆盖了一部分 = 把这几位从申请里去掉，申请余下的照旧等确认。
  * 带着「还待确认」条件改：刚被接手人确认 / 拒收 / 本人撤回的命中 0 行，不通知、不留痕。任何错只记日志，不往外抛（转让已经成了）。
  */
+import type { Prisma } from "@/generated/prisma";
 import { prisma } from "@/lib/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
@@ -15,9 +16,9 @@ export type 等确认的申请 = { id: string; fromUserId: string; toUserId: str
 /**
  * 这几位客户上还在等确认的转让申请。其他 = 里面有不是负责人本人发起的（老数据），那种不作废，照旧由 移交中挡 拦
  */
-export async function 等确认的申请移交(ids: readonly string[]): Promise<{ 行: 等确认的申请[]; 其他: boolean }> {
+export async function 等确认的申请移交(ids: readonly string[], db: Pick<Prisma.TransactionClient, "entHandover"> = prisma): Promise<{ 行: 等确认的申请[]; 其他: boolean }> {
   const 要 = new Set(ids);
-  const 行 = (await 看全部(() => prisma.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, counts: true } })))
+  const 行 = (await 看全部(() => db.entHandover.findMany({ where: { kind: "转让", status: 待确认 }, select: { id: true, fromUserId: true, toUserId: true, byUserId: true, customerIds: true, counts: true } })))
     .filter((r) => 读ids(r.customerIds).some((c) => 要.has(c)));
   return { 行, 其他: 行.some((r) => r.byUserId !== r.fromUserId) };
 }

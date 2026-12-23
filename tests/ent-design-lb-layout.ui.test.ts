@@ -50,7 +50,7 @@ const 看板桩: Plugin = { name: "design-lb-board", setup(b) {
   stub(/assign-actions$/, `const f=${好};export const 分配线索=f,自动分配线索=f,撤销自动分配=f,批量自动分配=f,分配候选人=async()=>[],我分出去的线索=async()=>[],项目分配线=async()=>null,分配带走的项目=async()=>({项目数:0,项目:[]});`);
   stub(/blocker-actions$/, `const f=${好};export const 发布卡点Action=f,认领卡点Action=f,完成卡点Action=f,删卡点Action=f,存卡点默认Action=f,存卡点角色开关Action=f,新增原因Action=f,改原因名Action=f,改原因状态Action=f,删原因Action=f,合并原因Action=f;`);
   stub(/customers\/\[id\]\/pick$/, "export const 搜客户=async()=>[],取客户选项=async()=>null,取客户近况=async()=>null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});");
+  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>null;");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
   stub(/board-actions$/, "export const 再看一列=async()=>({ok:true,行:[],总:0}),再看项目页一列=async()=>({ok:true,行:[],总:0}),项目标签筛选项=async()=>[];");
@@ -160,16 +160,18 @@ for (const w of [1024, 1280, 1366, 390]) {
 }
 
 // UI-08 起 1366 默认列按屏宽缩进一屏、表格不再横滚（渐隐按「右边还能滚才出」本就不出）；测渐隐样子用更窄的 1024（表格仍有横滚）
-it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade），不再贴边压一道墨色；右边还能滚时才出（1024 宽，表格有横滚）", async () => {
+it("L-新9：钉住列边上的渐隐 = 底色淡出、宽 24（--edge-fade），不再贴边压一道墨色；滚过去了才出（1024 宽，表格有横滚；放不下时操作列不钉右，量左边钉住的客户名，T-0909）", async () => {
   const { page, errors } = await 开列表(1024);
   try {
-    const 渐隐 = await page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => {
+    expect(await page.locator("tbody .ant-table-cell-fix-end").count()).toBe(0);
+    await page.locator(".ant-table-content").first().evaluate((el) => { el.scrollLeft = el.scrollWidth; });
+    const 渐隐 = await page.locator("tbody .dl-col-name.ant-table-cell-fix-start").first().evaluate((el) => {
       const s = getComputedStyle(el, "::after"); return { 宽: s.width, 底: s.backgroundImage };
     });
     expect(渐隐.宽).toBe("24px");
     // 两头：一头是格子底色（白），一头透明；没有混进墨色的那一档
-    expect(渐隐.底).toMatch(/^linear-gradient\(to left, rgb\(255, 255, 255\), rgba\(0, 0, 0, 0\)\)$/);
-    await expect.poll(() => page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
+    expect(渐隐.底).toMatch(/^linear-gradient\(to right, rgb\(255, 255, 255\), rgba\(0, 0, 0, 0\)\)$/);
+    await expect.poll(() => page.locator("tbody .dl-col-name.ant-table-cell-fix-start").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("1");
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
@@ -180,7 +182,7 @@ it("L-新9（UI-08）：1366 默认列不横滚——表格容器无横向溢出
     const r = await page.locator(".ant-table-content, .ant-table-body").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
     expect(r).toBe(true);
     expect(await 页横滚(page)).toBe(false);
-    expect(await page.locator("tbody .ant-table-cell-fix-end").first().evaluate((el) => getComputedStyle(el, "::after").opacity)).toBe("0");
+    expect(await page.locator("tbody :is(.ant-table-cell-fix-start, .ant-table-cell-fix-end)").evaluateAll((els) => els.filter((el) => getComputedStyle(el, "::after").opacity !== "0").length)).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

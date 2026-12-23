@@ -14,6 +14,7 @@
  * **中途失败不回滚**：已经写进去的项留着，结果里分「成功 / 失败」两张单列给调用方。理由：
  *   1. 单项 action 不在一个事务里（有的写 Setting、有的整份写 orgRules、改超时回收还会当场扫一遍公海回收），没法整体回滚；
  *   2. 手工把「已成功的项」反向写回，等于再来一轮没人看过预览的写入，比停在半路更危险（打开 / 关掉红项会动数据，反向写不一定能还原）；
+ *   例外（T-0819）：每人限额刚开成、「不设配额」没写成时，把限额关回去——不然库里存着的旧配额当场开始限人。
  *   3. 每一项的单项留痕和总留痕里的「应用前快照」都在，管理员能看清停在哪、再点一次同一个包（已一致的项自动跳过，只补没成的）。
  */
 import { revalidatePath } from "next/cache";
@@ -57,7 +58,7 @@ async function 认人() {
 /** 规则类开关 → 规则名（同 switch-actions 的 规则开关，反过来） */
 const 规则名of: Partial<Record<开关键, 规则名>> = {
   org_scope: "按组织看客户", field_perm: "字段权限", lead_assign: "线索分配", market_review: "市场复核",
-  reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦", quiet_hours: "免打扰", weekend_clock: "周末白天计时", share_confirm: "共享确认",
+  reply_overdue: "超时自动转", lead_giveup: "主动放弃", block_meaningless: "无意义沟通拦", wa_need_phone: "WhatsApp要手机号", quiet_hours: "免打扰", weekend_clock: "周末白天计时", share_confirm: "共享确认", return_judge: "退回前判断",
 };
 /** 整份组织规则里的开关 → 一次「改组织规则」的入参 */
 const 组织规则入参: Partial<Record<开关键, (v: boolean | string) => 规则改动>> = {
@@ -105,6 +106,44 @@ async function 写一条(条: { 键: string; 从: boolean | string; 到: boolean
   } catch (e) {
     return { ok: false, error: e instanceof Error ? e.message : "写入出错" };
   }
+}
+
+/** 这次刚开了每人限额、「不设配额」却没写成：把限额关回原样，从 成功 挪到 失败；关不回去的留在 成功（还能撤回），话写在「不设配额」那条上，也回给调用方拼进 error（界面只摆 error） */
+async function 限额关回(成功: 成功项[], 失败: 失败项[], me: Awaited<ReturnType<typeof requireUser>>, 包: 包名): Promise<string> {
+  const 没成 = 失败.find((x) => x.键 === "no_quota" && x.到 === true);
+  const i = 成功.findIndex((x) => x.键 === `cap:${能力表.每人限额}` && x.到 === true);
+  if (!没成 || i < 0) return "";
+  const 限额 = 成功[i];
+  const r = await 写一条({ 键: 限额.键, 从: 限额.到, 到: 限额.从 }, me, `应用场景包「${包}」时「${没成.名}」没写成，关回原样`);
+  if (r.ok) {
+    成功.splice(i, 1);
+    失败.push({ ...限额, 错: `「${没成.名}」没写成，这项已关回原样，免得按旧配额限人` });
+    return "";
+  }
+  const 话 = `；「${限额.名}」也没关回去（${r.error ?? "没写成"}），现在按旧配额限人，请到功能开关里关掉它`;
+  没成.错 += 话;
+  return 话;
+}
+
+/**
+ * 撤回时「不设配额」已还原成按配额、每人限额却没关成（T-0821）：把「不设配额」写回开，从 成功 挪到 失败，两项都留在快照里再撤。
+ * 不能改成先关限额：限额关着时 设不设配额 会拒写。
+ * 写不回的（库写失败；或「线索分配」应用前就关着、这次已先还原成关，设不设配额 照样拒写）留在 成功，回一句给调用方拼进 error，再撤一次只剩限额、撤得完
+ */
+async function 不设配额写回(成功: 成功项[], 失败: 失败项[], me: Awaited<ReturnType<typeof requireUser>>, 包: 包名): Promise<string> {
+  const 没关 = 失败.find((x) => x.键 === `cap:${能力表.每人限额}` && x.到 === false);
+  const i = 成功.findIndex((x) => x.键 === "no_quota" && x.到 === false);
+  if (!没关 || i < 0) return "";
+  const 配额 = 成功[i];
+  const r = await 写一条({ 键: 配额.键, 从: 配额.到, 到: 配额.从 }, me, `撤回场景包「${包}」时「${没关.名}」没关成，写回原样`);
+  if (r.ok) {
+    成功.splice(i, 1);
+    失败.push({ ...配额, 错: `「${没关.名}」没关成，这项已写回原样，免得按旧配额限人` });
+    return "";
+  }
+  const 话 = `；「${配额.名}」也没写回去，现在按旧配额限人，请再撤回一次，或到功能开关里关掉${没关.名}`;
+  没关.错 += 话;
+  return 话;
 }
 
 export async function 预览场景包(包: 包名): Promise<预览结果> {
@@ -159,6 +198,7 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
     if (结果.ok) 成功.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到 });
     else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.从, 到: 条.到, 错: 结果.error ?? "没写成" });
   }
+  const 限额话 = await 限额关回(成功, 失败, me, 包);
 
   // 收尾只在库里还是自己那份时才动：别的管理员并发应用写了他的快照，就让他的留着（我们这次不再可撤，不报错）
   if (成功.length > 0) {
@@ -190,7 +230,7 @@ export async function 应用场景包(包: 包名, 预览指纹: string, 确认�
     }
   }
   revalidatePath("/settings");
-  return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
+  return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚${限额话}` } : {}), 成功, 失败 };
 }
 
 /* ---------- 撤回上一次应用 / 把被关掉的功能模块开回来 ---------- */
@@ -262,6 +302,7 @@ export async function 撤回场景包(预览指纹: string, 确认?: string): Pr
     if (r.ok) 成功.push({ 键: 条.键, 名: 条.名, 从: 条.现, 到: 条.回到 });
     else 失败.push({ 键: 条.键, 名: 条.名, 从: 条.现, 到: 条.回到, 错: r.error ?? "没写成" });
   }
+  const 配额话 = await 不设配额写回(成功, 失败, me, 快.包);
   await recordAudit({
     user: me, action: "scene-pack-undo", entity: "Setting", entityId: "scenePack",
     summary: `撤回场景包「${快.包}」：还原了 ${成功.length} 项${失败.length ? `，${失败.length} 项没成功` : ""}`,
@@ -276,7 +317,7 @@ export async function 撤回场景包(预览指纹: string, 确认?: string): Pr
     await 条件写撤回快照(快.id, { ...快, 项: 快.项.filter((x) => 没成.has(x.键)) });
   }
   revalidatePath("/settings");
-  return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚` } : {}), 成功, 失败 };
+  return { ok: 失败.length === 0, ...(失败.length ? { error: `有 ${失败.length} 项没写成，已写成的不回滚${配额话}` } : {}), 成功, 失败 };
 }
 
 /** 把一个被关掉的功能模块开回来（场景包页「已关掉的功能模块」逐个开；只许开，不在这里关） */

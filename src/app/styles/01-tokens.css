@@ -6,6 +6,7 @@
 @font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"); font-weight: 451 900; }
 
 :root {
+  -webkit-tap-highlight-color: transparent; /* 安卓点按钮、链接时浏览器闪一块浅蓝：不要（T-0901，会继承，全站生效） */
   /* ---------- 色板 ----------
      十组，每组「底 / 字 / 线」齐全。页面里不再出现裸 hex。
      以前同一个浅蓝有 #e9eefb / #eaf2ff / #eef2ff / #eef5ff 四个版本，
@@ -73,7 +74,7 @@
 
   /* ---------- 间距与圆角 ---------- */
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
-  --r-ctl: 8px;              /* 控件（16a 起 6 → 8：32 高的控件配 8 圆角；五档 4 / 8 / 10 / 14 / 999） */
+  --r-ctl: 10px;             /* 控件：按键、输入框、下拉、小提示条（T-0454 起 8 → 10，和公海、客户页筛选条一样；档位 4 / 10 / 14 / 999） */
   --r-card: 10px;            /* 卡片 */
   --r-pop: 14px;             /* 浮层、抽屉、气泡 */
   --r-seg: 12px;             /* 分段切换槽（外槽 = 内项 9 + 内边距 3） */
@@ -169,6 +170,8 @@
   --shell-pane-bg: var(--panel);       /* 中栏底：白 */
   --shell-pane-on-bg: var(--brand-bg); /* 中栏选中行：浅蓝 */
   --shell-card-bg: var(--panel);       /* 首页正文白卡底 */
+  --wmod-gap: var(--s4);               /* 白块之间的空（.wmod-stack，T-0919） */
+  --wmod-in-bg: var(--row-hover);      /* 白块里再分组的浅底（.wmod-in） */
   --shell-card-gap: 8px;               /* 白卡离浅底边缘的间隙，两卡之间的缝同一个数 */
   --nav-h: 40px;                       /* 左栏一行的高 */
   --font-ui: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", "SF Pro SC", "PingFang SC", "Noto Sans SC", "Daedalus YaHei", "Microsoft YaHei", Roboto, sans-serif;
@@ -218,9 +221,14 @@
   --warn-mark: var(--warning);
   --scrollbar-thumb: var(--field-line);
   --scrollbar-track: transparent;
-  /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框、按钮键盘聚焦 --focus-ring，报错格子 --error-ring。
+  /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框聚焦 --focus-ring（只给正在打字的框），报错格子 --error-ring。
      原来的「输入框铺 4% 墨色灰底、不画框」（--field-bg）和底色只有约 1.08:1，用户 11-21 定为缺陷（D17），整段换掉 */
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+  /* 半透明的品牌色 / 墨色：同一个浓度只在这里调一次，各处用变量 */
+  --brand-a10: color-mix(in srgb, var(--brand) 10%, transparent);
+  --brand-a14: color-mix(in srgb, var(--brand) 14%, transparent);
+  --ink-a8: color-mix(in srgb, var(--ink) 8%, transparent);
+  --focus-tint: rgb(0 0 0 / 0.07); /* 键盘走到的可点项叠这层浅灰底，不画框（24-focus.css） */
   --error-ring: 0 0 0 3px color-mix(in srgb, var(--danger) 12%, transparent);
   /* 大数字的字距（PR2 外壳 g.feel「KPI 字号收紧」）：26px 的数字照正文字距会显得松，收 2%。各页的指标值按需接这个 token */
   --num-track: -0.02em;

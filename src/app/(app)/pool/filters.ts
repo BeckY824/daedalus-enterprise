@@ -65,6 +65,12 @@ export type 公海页筛 = ReturnType<typeof 读公海页筛>;
 /** 按项目一条一行（渠道名单 / 创建时间 / 导入批次 / 只带 open=1 的数据页「公海里还有 N 个」）：这几样有一样就是 */
 export const 按名单 = (f: Pick<公海页筛, "projChannel" | "createdFrom" | "createdTo" | "batch" | "open">) => !!(f.projChannel || f.createdFrom || f.createdTo || f.batch || f.open);
 
+/** 筛选 → 读公海页 的参数：页面（pool-body.tsx）和 X³（lib/agent/pool-page-scope.ts）共用。客户三态关着时「号码不全」当没筛（P-界面-19 ⑦） */
+export const 公海页读参 = (筛: 公海页筛, 三态开: boolean) => ({
+  筛选: { 属性: 筛.attr, 快捷: 筛.quick, 排序: 筛.sort, keyword: 筛.keyword, 来源: 筛.channelId, 号码不全: 三态开 ? 筛.phoneIncomplete : "", 导入未沟通: 筛.poolTag, 显示历史导入: 筛.hist, 跟进档: 筛.follow, 跟进起: 筛.followFrom, 跟进止: 筛.followTo },
+  名单: 按名单(筛) ? { channelId: 筛.projChannel, phase: 筛.phase, createdFrom: 筛.createdFrom, createdTo: 筛.createdTo, onlyNew: 筛.onlyNew, open: 筛.open, batch: 筛.batch, ss: 筛.ss } : undefined,
+});
+
 /**
  * 后到的数的两把键（1214A-06 审稿必改 2）：池键 = 四个池的数、被隐藏数，只随关键词 / 来源 / 号码不全 / 小标 / 显示历史 / 跟进 / 名单变；
  * 总键 = 池键再加池、入池方式（总数、入池方式的数、号码不全、本线 / 别线跟着池和入池方式变），再加「是不是默认排序」：

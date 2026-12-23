@@ -20,7 +20,7 @@ import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
 import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
-import { 内置号码叫法 } from "../enterprise/dict-kinds";
+import { 内置号码叫法 } from "../enterprise/dict-kinds"; import { 建档不收, 要手机号话 } from "../enterprise/at-name";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
 import { 对得上的方式 } from "../follow-method";
@@ -161,7 +161,7 @@ export const 线索号码上限 = 每人最多号码;
  * 给模型的那句（工具参数说明、系统提示里都用这一句）：类型按格式判断，判断不了就问；号码不进名称 / 联系人姓名（P-抬头-13）
  */
 export const 线索号码说明 =
-  "联系方式，可多条。用户只给了号码时按格式判断类型：含 @ 的是邮箱；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的也按手机填；没有 Telegram 这一类，写进备注）；" +
+  "联系方式，可多条。用户只给了号码时按格式判断类型：名字@域名 的是邮箱；@ 开头的账号名（WhatsApp 上看到的）不能当联系方式，先请人向客户要到手机号，别当微信填；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的也按手机填；没有 Telegram 这一类，写进备注）；" +
   "字母开头、字母数字混合的多为微信号；判断不了就先问人。号码、微信号、邮箱只放这里，不要填进 name（客户名称）或 contact（联系人姓名）——不知道名字就留空";
 /** 模型给的类型认法：kind 本身、字典叫法，再加几个常见说法 */
 const 号码类型别名: Record<string, string> = {
@@ -196,8 +196,8 @@ function 收联系方式(args: Record<string, unknown>): { ok: true; 行们?: �
   for (const x of 原) {
     const o = (x ?? {}) as Record<string, unknown>;
     const value = str(o.value ?? o.号码, 号码上限);
-    const 类 = o.kind ?? o.type ?? o.类型;
-    const kind = 认号码种类名(类);
+    const 类 = o.kind ?? o.type ?? o.类型, kind = 认号码种类名(类);
+    if (建档不收(kind, 类, value)) return { ok: false, error: 要手机号话 };
     if (!kind) {
       if (!value && !类) continue;
       return { ok: false, error: `号码类型「${String(类 ?? "")}」不认得，只能是：${线索号码种类.map((k) => k.名).join("/")}` };

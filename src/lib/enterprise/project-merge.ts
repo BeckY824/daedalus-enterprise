@@ -46,7 +46,7 @@ import { 改项目节点 } from "@/lib/project/node-write";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 实际待, 无效交给 } from "@/lib/project/lead-verify";
 import { 占过名额 } from "./lead-assign";
-import { 记并走待补, 作废并走待补 } from "./invalid-makeup";
+import { 记并走待补, 作废并走待补 } from "./invalid-makeup"; import { 步叫法 } from "@/lib/project/lead-verify-words";
 export { 项目单, 项目合并撤回天数, 项目合并验证步 };
 type 库 = PrismaClient;
 type Tx = Prisma.TransactionClient;
@@ -117,7 +117,7 @@ export function 业务线不同的原因(A: { bizLine?: string | null }, B: { bi
 }
 
 /** 留下的项目在线索验证里等人判：预览和候选的灰着列共用这一句 */
-export const 留下在等的原因 = (p: { name?: string | null }, 等: string) => `留下的项目「${名(p as 项目行)}」在等${等}，判完再并`;
+export const 留下在等的原因 = (p: { name?: string | null }, 等: string) => `留下的项目「${名(p as 项目行)}」在等${步叫法[等] ?? 等}，判完再并`;
 
 /** 不能并的原因（空 = 能并）。A = 留下，B = 并掉 */
 /** 销售判无效现在交给谁（实际待要用）：读规则要用外面的库连接，不能在合并事务里读，调用方先在事务外算好传进来 */
@@ -234,7 +234,7 @@ export async function 拦的原因(db: Tx | 库, A: 项目行 | null, B: 项目�
   const 留 = await 看全部(() => db.entLeadVerify.findUnique({ where: { projectId: A.id }, select: { pending: true } }));
   if (留?.pending) 因.push(留下在等的原因(A, 等谁(留.pending, 交给)));
   const v = await 看全部(() => db.entLeadVerify.findUnique({ where: { projectId: B.id }, select: { verdict: true, finalResult: true, pending: true } }));
-  if (v?.pending) 因.push(`「${名(B)}」在等${等谁(v.pending, 交给)}，判完再并`);
+  if (v?.pending) 因.push(`「${名(B)}」在等${步叫法[等谁(v.pending, 交给)] ?? v.pending}，判完再并`);
   else if (v?.verdict === "有效线索" || v?.finalResult === "有效线索") 因.push(`「${名(B)}」线索验证判过有效，不能并掉；要并请把它留下、并另一个`);
   else if (v?.verdict === "无效线索" || v?.finalResult === "无效线索") 因.push(`「${名(B)}」已判无效线索，不能再并`);
   if ((await 交接中的客户([A.customerId], db as Tx)).has(A.customerId)) 因.push("这位客户正在转让交接中，等接手人确认或撤回交接后再并");

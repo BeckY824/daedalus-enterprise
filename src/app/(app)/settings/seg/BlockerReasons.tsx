@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { Button, Card, Input, Select, Space, Tag } from "antd";
 import { useConsequence } from "@/components/ConsequenceDialog";
@@ -9,6 +9,8 @@ import { 新增原因Action, 改原因名Action, 改原因状态Action, 删原�
 import { 原因名上限 } from "@/lib/project/blocker-rules";
 import type { 原因行 } from "@/lib/project/blocker";
 import { 结果 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 真回车 } from "@/lib/enter-key";
 
 /**
  * 阻碍原因字典（11-01 B9 / B10）：发卡点时多选。总管理员能增、改名、启用 / 停用、删、合并；
@@ -27,10 +29,27 @@ export default function BlockerReasonsCard({
   const 现有 = 们.filter((r) => !r.并入);
   const 待审 = 现有.filter((r) => r.status === "待审核").length;
   const 名of = new Map(们.map((r) => [r.id, r.name]));
+  /** 回车和点「添加」同一个在存标记（T-0998）：忙 是状态、连按两下时还是旧的，用 ref 拦 */
+  const 加着 = useRef(false);
   const 加 = async () => {
     const n = 新名.trim();
-    if (!n) return;
-    if (await 跑(() => 新增原因Action(n), "已添加")) set新名("");
+    if (!n || 加着.current) return;
+    加着.current = true;
+    try {
+      if (await 跑(() => 新增原因Action(n), "已添加")) set新名("");
+    } finally {
+      加着.current = false;
+    }
+  };
+  const 改着 = useRef(false);
+  const 存改名 = async () => {
+    if (!改名中 || 改着.current) return;
+    改着.current = true;
+    try {
+      if (await 跑(() => 改原因名Action(改名中.id, 改名中.name), "已改名")) set改名中(null);
+    } finally {
+      改着.current = false;
+    }
   };
   return (
     <>
@@ -51,7 +70,7 @@ export default function BlockerReasonsCard({
                 <Input data-set-id="project.reason.rename"
                   size="small" autoFocus maxLength={原因名上限} value={改名中.name} aria-label="新名字"
                   onChange={(e) => set改名中({ id: r.id, name: e.target.value })}
-                  onPressEnter={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}
+                  onPressEnter={(e) => { if (真回车(e)) void 存改名(); }}
                 />
               ) : (
                 <>
@@ -66,7 +85,7 @@ export default function BlockerReasonsCard({
               <Space size={4} wrap className="blk-reason-ops">
                 {改名中?.id === r.id ? (
                   <>
-                    <Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={async () => { if (await 跑(() => 改原因名Action(r.id, 改名中.name), "已改名")) set改名中(null); }}>保存</Button>
+                    <WhyOff why={!改名中.name.trim() && "先写原因名"}><Button data-set-id="project.act.projectsettingstab2" size="small" type="primary" disabled={忙 || !改名中.name.trim()} onClick={() => void 存改名()}>保存</Button></WhyOff>
                     <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set改名中(null)}>取消</Button>
                   </>
                 ) : (
@@ -79,7 +98,7 @@ export default function BlockerReasonsCard({
                         {r.status === "待审核" ? "审核通过" : "启用"}
                       </Button>
                     )}
-                    <Button data-set-id="project.act.projectsettingstab11" size="small" type="link" disabled={忙 || !现有.some((x) => x.id !== r.id && x.status === "启用")} onClick={() => set并入({ 从: r.id })}>合并到…</Button>
+                    <WhyOff why={!现有.some((x) => x.id !== r.id && x.status === "启用") && "没有别的启用中的原因可以并进去"}><Button data-set-id="project.act.projectsettingstab11" size="small" type="link" disabled={忙 || !现有.some((x) => x.id !== r.id && x.status === "启用")} onClick={() => set并入({ 从: r.id })}>合并到…</Button></WhyOff>
                     {r.用了 === 0 && (
                       <InlineConfirm 问="没有卡点用它，删了就没了" 做={async () => ({ ok: await 跑(() => 删原因Action(r.id), "已删除") })}>
                         <Button size="small" type="link" danger disabled={忙}>删除</Button>
@@ -98,7 +117,7 @@ export default function BlockerReasonsCard({
                   onChange={(v: string) => set并入({ 从: r.id, 到: v })}
                   options={现有.filter((x) => x.id !== r.id && x.status === "启用").map((x) => ({ value: x.id, label: x.name }))}
                 />
-                <Button data-set-id="project.act.projectsettingstab12"
+                <WhyOff why={!并入.到 && "先选合并到哪个原因"}><Button data-set-id="project.act.projectsettingstab12"
                   size="small" type="primary" disabled={忙 || !并入.到}
                   onClick={async () => {
                     // 卡点原因合并（原型 st.merge，P-界面-40 后果框）：写明几条卡点会改、拆不回
@@ -114,7 +133,7 @@ export default function BlockerReasonsCard({
                       做: async () => ({ ok: await 跑(() => 合并原因Action(r.id, 到), `已合并到「${到名}」`) }),
                     })) set并入(null);
                   }}
-                >合并</Button>
+                >合并</Button></WhyOff>
                 <Button data-set-id="project.act.projectsettingstab3" size="small" disabled={忙} onClick={() => set并入(null)}>取消</Button>
               </div>
             )}
@@ -125,9 +144,9 @@ export default function BlockerReasonsCard({
         <Space.Compact style={{ marginTop: 12, width: "100%", maxWidth: 360 }}>
           <Input data-set-id="project.reason.new"
             aria-label="新阻碍原因" placeholder="新原因，比如：交期冲突" maxLength={原因名上限}
-            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={() => void 加()}
+            value={新名} onChange={(e) => set新名(e.target.value)} onPressEnter={(e) => { if (真回车(e)) void 加(); }}
           />
-          <Button data-set-id="project.act.projectsettingstab13" type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button>
+          <WhyOff why={!新名.trim() && "先写新原因"}><Button data-set-id="project.act.projectsettingstab13" type="primary" disabled={忙 || !新名.trim()} onClick={() => void 加()}>添加</Button></WhyOff>
         </Space.Compact>
       )}
     </Card>

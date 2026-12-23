@@ -227,3 +227,13 @@ describe("在哪一页问的（scope）", () => {
     expect((await 列对话({ scope: "/leads", 条数: 9999 })).length).toBe(12);
   });
 });
+
+it("编号是空的：不改名、不删，本人的对话一条不少（T-0979）", async () => {
+  await 落一轮({ question: "第一条", answer: "…" });
+  await 落一轮({ question: "第二条", answer: "…" });
+  for (const 空 of [undefined, ""] as unknown as string[]) {
+    expect((await 重命名对话(空, "全改了")).ok).toBe(false);
+    expect((await 删除对话(空)).ok).toBe(false);
+  }
+  expect((await 列对话()).map((c) => c.title).sort()).toEqual(["第一条", "第二条"].sort());
+});

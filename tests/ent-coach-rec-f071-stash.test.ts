@@ -81,7 +81,7 @@ it("编号晚到：编号一到就把攒着的片写进暂存", async () => {
   q.停();
 });
 
-it("服务器明说不行（4xx）或调用方叫停：清掉这条录音的暂存，别的录音不动", async () => {
+it("服务器明说不行（4xx）：片留着（T-0871）；调用方叫停：清掉这条录音的暂存，别的录音不动", async () => {
   const 存 = 建内存片存储();
   await 存.存({ 账号: "u1", 录音: "别条", 段: 1, 片: 0 }, 块(5));
   const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(415, { error: "格式不对" })) as typeof fetch });
@@ -89,6 +89,9 @@ it("服务器明说不行（4xx）或调用方叫停：清掉这条录音的暂�
   q.放(1, 0, 块(10));
   await vi.advanceTimersByTimeAsync(50);
   expect(q.状态().错).toBe("格式不对");
+  expect(键们(存).sort()).toEqual(["u1/c1/1/0", "u1/别条/1/0"].sort());
+  q.停();
+  await vi.advanceTimersByTimeAsync(10);
   expect(键们(存)).toEqual(["u1/别条/1/0"]);
   const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
   q2.给编号("c2");
@@ -165,11 +168,11 @@ it("finish 失败：面板留参数、给「重试保存」，重试只调同一
   expect(段).toContain("/finish`, f.体");
   expect(段).not.toContain("建片队列");
   expect(段).toContain('话(r, "没存上，请重试")');
-  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限 \}\)/);
+  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限, 次: x \}\)/);
 });
 
 it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 + finish", () => {
-  expect(面板).toMatch(/建片队列\(\{ 令牌, 每秒字节, 变了: set队, 账号, 项目: projectId, 存储: 暂存库, 存不下: \(\) => \{ 本段存不下 = true; set存不下\(true\); \} \}\)/);
+  expect(面板).toMatch(/建片队列\(\{ 令牌, 每秒字节, 变了: \(s\) => \{ set队\(s\); .+ \}, 账号, 项目: projectId, 存储: 暂存库, 存不下: \(\) => \{ 本段存不下 = true; set存不下\(true\); \} \}\)/);
   expect(面板).toContain("const 暂存库 = 账号 ? 建浏览器片存储() : null;");
   expect(草稿条).toContain("有 {g.段数} 段没传完");
   expect(草稿条).toContain('data-testid="crec-local-resume"');
@@ -186,7 +189,7 @@ it("开关关时（已暂停）：草稿行只有保存已传的 / 删掉，没�
   expect(草稿条).toContain("{!已暂停 && 补?.id !== d.id");
 });
 
-it("409「正在合成」只是这会儿不收：不清暂存；别的 4xx 照清", async () => {
+it("409「正在合成」只是这会儿不收：不清暂存；别的 4xx 也留着（T-0871）", async () => {
   const 存 = 建内存片存储();
   const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(409, { error: "正在合成录音文件，稍等几秒再看" })) as typeof fetch });
   q.给编号("c1");
@@ -199,7 +202,7 @@ it("409「正在合成」只是这会儿不收：不清暂存；别的 4xx 照�
   q2.给编号("c2");
   q2.放(1, 0, 块(10));
   await vi.advanceTimersByTimeAsync(50);
-  expect(键们(存2)).toEqual([]);
+  expect(键们(存2)).toEqual(["u1/c2/1/0"]);
 });
 
 it("停(true) 保留暂存、停(不带) 清暂存；一直断网时等传完到点返回 false，不无限等", async () => {
@@ -353,5 +356,5 @@ it("存不下暂存的话说清楚：传完前别关页、浏览器不支持 / �
 
 it("草稿条「再录一段」补段的面板也带账号（补的这一段同样本机暂存）", () => {
   const 草稿条 = readFileSync("src/app/(app)/projects/[id]/CoachRecUpload.tsx", "utf8");
-  expect(草稿条).toMatch(/<HoldToTalkPanel [^\n]*续=\{补\}[^\n]*账号=\{账号\}/);
+  expect(草稿条).toMatch(/开录音面板\(\{ 面板: HoldToTalkPanel, [^\n]*续: d, 账号,/);
 });

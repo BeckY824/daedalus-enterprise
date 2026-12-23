@@ -886,7 +886,7 @@ model AuditLog {
   @@index([at])
   @@index([entity, entityId])
   @@index([userId])
-  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000）：schema 写不出部分索引，这里不列
+  // 导出记录、本月 AI 用量用两条部分索引（AuditLog_export_at_idx / AuditLog_ai_use_at_idx，见迁移 20261214000000），恢复有效用一条（AuditLog_pool_restore_at_idx，20261223165000）：schema 写不出部分索引，这里不列
 }
 
 /// 系统设置（键值）。AI 接入、业务术语等在界面里改的配置都放这里，
@@ -1579,7 +1579,8 @@ model EntImportRow {
   written    String
   /// 写之前的对照行 JSON（update 撤回时把 EntExternalRef 也退回去）
   refBefore  String?
-  /// 整批撤回时这一行怎么处理的：空 = 还没处理；撤了；留下（导入后被动过等，原因记在批次的 revertNote）
+  /// 整批撤回时这一行怎么处理的：空 = 还没处理；撤了；留下（导入后被动过等，原因记在批次的 revertNote）；
+  /// 移交留下 = 撤回时因负责人的移交没了结留下（同「留下」，恢复完清空）；移交没恢复 = 恢复时因移交没恢复（同「撤了」，仍算撤着）
   undo       String?
   createdAt  DateTime       @default(now())
 
@@ -3377,4 +3378,15 @@ model EntReceiveVersion {
   createdAt   DateTime @default(now())
 
   @@index([userId, effectiveAt])
+}
+
+/// 每个人自己的界面偏好（T-0289，迁移 20261222120000）：列显示、哪些筛选摆外面，换设备登录也一样。键白名单、上限在 lib/user-pref.ts，不存业务数据。
+/// value 是 JSON 文本，"null" = 恢复默认（留着行，不删）。不建外键：同 AiConversation
+model UserPref {
+  userId    String
+  key       String
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@id([userId, key])
 }

@@ -25,7 +25,8 @@ import { 项目变了 } from "@/lib/enterprise/assign-write";
 import { 市场分配进验证理由, 推回潜客培育 } from "@/lib/enterprise/market-assign-node";
 import { 分配方式叫法 } from "@/lib/enterprise/dict";
 import { 是将回收提醒 } from "@/lib/project/timeout";
-import { 退回补位 } from "./invalid-makeup";
+import { 退已分 } from "./restore-count";
+import { 撤转让前查移交 } from "./transfer-recheck";
 import type { 搬走的 } from "@/lib/project/carry-tasks";
 
 /** 自动分配成了之后回给界面的「还原单」：撤销时原样交回来 */
@@ -95,11 +96,11 @@ export async function 撤回自动分配(
   方式: string, now = Date.now(),
 ): Promise<{ ok: true; 名: string; 原: string; 现: string; 转让时刻: Date } | { ok: false; error: string }> {
   const 撤不了 = (为什么: string) => ({ ok: false as const, error: `${为什么}，要改回请手工改` });
-  if (单.公海) return 撤不了("从公海分出去的撤不了整批（客户可能一起出了客户公海），到公海里放回");
+  if (单.公海) return 撤不了("从公海分出去的撤不了整批（客户可能一起出了客户公海），到公海里退回");
   if (!单.原) return 撤不了("分之前没有负责人");
   const p = await tx.project.findUnique({ where: { id: projectId }, select: { id: true, name: true, node: true, phase: true, result: true, ownerId: true, pooledAt: true, awaitAssignAt: true, customerId: true } });
   if (!p) return 撤不了("这条新线索已经不在了");
-  if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt) return 撤不了("这条新线索分完之后又被推进、放回公海或改过");
+  if (p.phase !== "线索" || p.result || p.pooledAt || p.awaitAssignAt) return 撤不了("这条新线索分完之后又被推进、退回公海或改过");
   const 现 = p.ownerId;
   // 分完紧跟着那行「市场分配进线索验证」不算「分完之后又动过」：跳过它找转让痕，下面推回时再删（reason 带 not null：空理由的节点变更照算，NOT 里遇 NULL 不丢行）
   const 痕 = await tx.projectNodeLog.findFirst({
@@ -118,6 +119,9 @@ export async function 撤回自动分配(
     if (客.customerId !== p.customerId) throw new 对不上("还原单和这条新线索的客户对不上");
     const c = await tx.customer.findUnique({ where: { id: 客.customerId }, select: { salesOwnerId: true } });
     if (c?.salesOwnerId !== 现) throw new 对不上("客户负责人分完之后又改过");
+    // 接手人自己又把这位客户发起了移交、还在等确认的，整批不撤（T-0926）；到这里还一行没写
+    const 移交拦 = await 撤转让前查移交(tx, [客.customerId], 现, "再手工转回原负责人");
+    if (移交拦) return { ok: false, error: 移交拦 };
     // 补方式：市场转一位 补的是这次的分配方式（自动分配），不是客户层的「指定分配」——自己核、自己还，不交给 带过来对不上 / 还待分配状态
     const 补 = [...new Set(客.带过来.补方式 ?? [])];
     const 带过来 = { ...客.带过来, 补方式: [] };
@@ -178,9 +182,8 @@ export async function 撤回自动分配(
   // 这次的分配记录（占本月额度）删掉：撤了 = 没分过
   const 记 = await tx.entLeadAssign.findFirst({ where: { projectId, toUserId: 现, byUserId: 操作人, fromUserId: 原 }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true } });
   if (记) {
-    await tx.entLeadAssign.delete({ where: { id: 记.id } });
-    // 这次自动分配用掉的判无效待补退回待用（invalid-makeup.ts）：分配撤了，补的那条也就没补上
-    await 退回补位(tx, [记.id]);
+    // 和撤销公海分配同一处（restore-count.ts）：用掉的判无效待补也退回待用，分配撤了，补的那条也就没补上
+    await 退已分(tx, 记.id);
   }
   return { ok: true, 名: p.name, 原, 现, 转让时刻: 痕.at };
 }

@@ -8,7 +8,7 @@ import DatePicker from "@/components/BusinessDatePicker";
 import { Select, Input, Tag, Checkbox } from "antd";
 import AmountTextInput from "@/components/AmountTextInput";
 import { FOLLOW_TYPES } from "@/lib/constants";
-import FollowMeaningLine from "@/components/FollowMeaningLine";
+import FollowMeaningLine from "@/components/FollowMeaningLine"; import NeedPhoneHint from "./NeedPhoneHint";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { useSameCustomerCopy } from "@/components/useSameCustomerCopy";
 import { 读项目客户上一条 } from "@/app/(app)/projects/actions";
@@ -28,7 +28,7 @@ import { 卡上摆, 能判, 联系人可改, 跨阶段提醒, 并进描述, type
 /** 日期 + 钟点两段并排，比纯日期宽（F-062） */
 const 带钟点宽 = { width: 170 };
 
-export default function ProjectProposalFields({ draft, setDraft }: { draft: 项目卡; setDraft: (p: 项目卡) => void }) {
+export default function ProjectProposalFields({ draft, setDraft, 没存上 }: { draft: 项目卡; setDraft: (p: 项目卡) => void; 没存上?: string | null }) {
   const 候 = draft.候选 ?? [];
   const 日 = (v: string) => (v ? dayjs(v) : null);
   const 摆 = 卡上摆(draft); // 看情况才摆的格：和「还差什么」、回给模型的「已填好」同一处判断
@@ -100,7 +100,7 @@ export default function ProjectProposalFields({ draft, setDraft }: { draft: 项�
               value={draft.type}
               options={FOLLOW_TYPES.filter((t) => t.value !== "TASK" && t.value !== "REMIND").map((t) => ({ value: t.value, label: t.label }))}
               onChange={(v) => 设({ type: v })}
-            />
+            />{draft.type === "WHATSAPP" && <NeedPhoneHint 话={没存上} projectId={draft.targetId} />}
           </F>
           <F label="内容" block>
             {/* 无意义沟通（F-052）：内容下面边改边说一行（判定这张卡自己取、一页共用一份，没取到按默认），判为无意义的服务端不存 */}

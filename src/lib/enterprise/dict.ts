@@ -14,12 +14,12 @@ import type { EntDictItem, Prisma } from "@/generated/prisma";
 import { 企业版 } from "./switch";
 import { 旧占位词 } from "@/lib/empty-value";
 import { 挡改设置 } from "./edit-perm";
-import { 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
+import { 去撤掉的, 字典种类们, 字典定义, 项目画像项, 选项名上限, 其他项, 其他前缀, 拆其他, 其他没写好, 是已撤回收原因, 已撤回收原因话, 是保留回收原因, 保留回收原因话, 字典项释义, 默认号of, 默认序号of, type 字典种类 } from "./dict-kinds";
 import { 分配谁能用key, 规整分配谁能用, 能用分配方式, 谁能用的话, type 分配谁能用配置 } from "./assign-use";
 import { 读组织 } from "./org";
 import { 没设业务角色, 没业务角色不能新建话 } from "./permissions";
 import { 规则开着 } from "./rules";
-import { 规则 } from "./rules-table";
+import { 规则名话 } from "./rules-table"; import { 每人限额能用 } from "./paid-assign";
 import { 方式对类型, 补的方式 } from "@/lib/follow-method";
 import { 默认已签收, 默认运输中 } from "@/lib/project/proj-fields";
 import { 是状态类 } from "./status-dict";
@@ -56,7 +56,7 @@ async function 建了就算(建: PromiseLike<unknown>) {
 export async function 企业字典(kind: 字典种类, db: Prisma.TransactionClient = prisma): Promise<EntDictItem[]> {
   // 切换视图（只读预览）：一笔不写，只读现有的；这一类一行都没有就在内存里给默认项（不落库），页面照常画
   if (await 视图中跳过()) {
-    const 有 = await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+    const 有 = 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
     if (有.length) return 有;
     const 停用 = 字典定义[kind].默认停用 ?? [];
     const 时 = new Date(0);
@@ -86,7 +86,7 @@ async function 企业字典本体(kind: 字典种类, db: Prisma.TransactionClie
     await 补新默认(kind, 停用, db);
     if (默认顺序) await 补换顺序(kind, db);
   }
-  return db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] });
+  return 去撤掉的(await db.entDictItem.findMany({ where: { kind }, orderBy: [{ sort: "asc" }, { createdAt: "asc" }] }));
 }
 
 /**
@@ -311,7 +311,7 @@ async function 批量读字典(kinds: readonly 字典种类[]): Promise<Map<字�
   ]);
   const 出 = new Map<字典种类, EntDictItem[]>();
   for (const k of kinds) {
-    const 这类 = 行们.filter((x) => x.kind === k);
+    const 这类 = 去撤掉的(行们.filter((x) => x.kind === k));
     出.set(k, 修补都做过(k, 记, 这类.length > 0) ? 这类 : await 企业字典(k));
   }
   return 出;
@@ -487,7 +487,7 @@ export async function 读分配谁能用(): Promise<分配谁能用配置> {
  * null = 能用，否则是挡住的那句；不是企业版 = null（不管）。事务外调
  */
 /** 「线索分配」开关关着：自动分配没人能分，新建页不给（X-79 → P-转-03）；已在待分配的由系统管理员在项目上改负责人 */
-const 线索分配没开话 = `规则「${规则.线索分配.名}」没开，不能自动分配：换一种分配方式`;
+const 线索分配没开话 = () => `规则「${规则名话("线索分配", !每人限额能用())}」没开，不能自动分配：换一种分配方式`;
 const 自动分配关着 = async (i: 分配方式序号) => i === 1 && !(await 规则开着("线索分配"));
 
 /** 不看付费：只问「这次是不是市场分配」的地方传（指定分配的限人、定方向照旧，和自动分配买没买无关，T-0577） */
@@ -495,7 +495,7 @@ export async function 挡分配方式(me: { id: string; role: string }, i: 分�
   if (!企业版()) return null;
   const id = 默认id("assign", i);
   const [org, 配置] = await Promise.all([读组织(), 读分配谁能用()]);
-  if (能用分配方式(org, me, id, 配置)) return (await 自动分配关着(i)) ? 线索分配没开话 : i === 1 && !不看付费 && !自动分配能用() ? 自动分配没开通话 : null;
+  if (能用分配方式(org, me, id, 配置)) return (await 自动分配关着(i)) ? 线索分配没开话() : i === 1 && !不看付费 && !自动分配能用() ? 自动分配没开通话 : null;
   // 没设角色的哪种都用不了，直说没设角色，别报「只有……能用」让人以为换一种就行（D3-6）
   if (没设业务角色(org, me.id)) return 没业务角色不能新建话;
   return 谁能用的话(id, await 分配方式叫法(i), 配置);

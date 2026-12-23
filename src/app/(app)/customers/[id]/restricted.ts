@@ -9,6 +9,7 @@
  * 受限页不出「项目已转走」回执（会带出同客户别的项目名和现负责人名，和「只给我自己的项目」不符），读项目区传 不取回执。
  * 客户本身照旧改不了：客户 update / 转让 / 放公海 / 删除 / 三态都走限定层，这里不开任何写入口。
  */
+import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import type { SessionUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -89,7 +90,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
       where: { projectId: { in: ids }, followUp: { deletedAt: null } },
       orderBy: [{ followUp: { occurredAt: "desc" } }, { followUpId: "desc" }],
       take: 沟通上限,
-      select: { projectId: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true, ownerId: true } } },
+      select: { projectId: true, followUp: { select: { id: true, occurredAt: true, type: true, method: true, content: true, ownerId: true, customerId: true } } },
     })),
     // 待办：只我名下的（带限定，Task / FollowPlan 本来就按 ownerId 放给我）
     prisma.task.findMany({ where: { customerId, ownerId: me.id, done: false }, orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 20, select: { id: true, title: true, dueAt: true, dueOn: true, dueHasTime: true, carriedFrom: true } }),
@@ -98,6 +99,8 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
     页面可选项("contactTitle"),
   ]);
   const 记的人 = new Map((await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(沟通行.map((r) => r.followUp.ownerId))] } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+
+  const 收 = await 冷却收起的沟通(me, 沟通行.map((r) => r.followUp)); // 本人回避期内的收正文，行照给（T-0804）
 
   return {
     // 页头和客户详情同一个抬头算法（11-19 客户名称选填：没全称也不空，最后兜客户编号）。
@@ -115,7 +118,7 @@ export async function 读受限客户详情(me: SessionUser, customerId: string,
     项目区,
     沟通: 沟通行.map((r) => ({
       id: r.followUp.id, 项目: { id: r.projectId, 名: 项目名.get(r.projectId) ?? "" }, occurredAt: r.followUp.occurredAt.toISOString(),
-      type: r.followUp.type, method: r.followUp.method, content: r.followUp.content, who: 记的人.get(r.followUp.ownerId) ?? "已不在的成员",
+      type: r.followUp.type, method: r.followUp.method, content: 收.has(r.followUp.id) ? 冷却内容不显示 : r.followUp.content, who: 记的人.get(r.followUp.ownerId) ?? "已不在的成员",
     })),
     待办: {
       任务: 任务.map((t) => ({ id: t.id, title: t.title, dueAt: scheduleValue(t.dueAt, t.dueOn), dueHasTime: t.dueHasTime, ...(t.carriedFrom ? { 接手自: t.carriedFrom } : {}) })),

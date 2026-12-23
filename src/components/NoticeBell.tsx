@@ -206,6 +206,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
 
   /** 「驳回」（申请恢复无效客户，E-599 二）：弹后果框写理由（预填「该客户已核实为无效，不予恢复」可改，必填）；成了这条换成「已驳回」 */
   const [问后果, 后果框] = useConsequence();
+  /** 驳回按客户办结：点的那一刻列表里这位客户的申请条都算驳回了；按通知 id 记，之后来的新申请不受影响（T-0856） */
   const [驳回成, set驳回成] = useState<ReadonlySet<string>>(new Set());
   const 点驳回 = async (r: 通知行) => {
     const 客 = r.驳回客户;
@@ -213,18 +214,18 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
     const 成了 = await 问后果({
       题: "驳回这条恢复申请",
       后果: [
-        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字", 级: "警" },
+        { 标: "通知", 话: "申请人会收到一条「未恢复」通知，带上理由和你的名字；已停用的收不到", 级: "警" },
         { 标: "之后", 话: "客户仍是无效；有恢复权限的人照旧可在原入口恢复" },
       ],
-      是: "驳回并通知申请人",
+      是: "驳回申请",
       危: false,
       原因: { 叫: "驳回理由", 选项: [默认驳回理由, 其他项], 默认选: 默认驳回理由 },
       做: async (理由) => {
-        const x = await 驳回恢复申请(客, 理由 ?? "");
+        const x = await 驳回恢复申请(客, 理由 ?? "", r.id);
         return x.ok ? { ok: true } : { ok: false, error: x.error };
       },
     });
-    if (成了) set驳回成((原) => new Set(原).add(客));
+    if (成了) set驳回成((原) => new Set([...原, r.id, ...(行们 ?? []).filter((x) => x.驳回客户 === 客).map((x) => x.id)]));
   };
 
   /** 「不再提醒这个项目」（F-072，点评后项目有进展的提醒）：记静音，这条换成「已设置」 */
@@ -358,7 +359,7 @@ export default function NoticeBell({ 初始未读 = 0, 手机 = false }: { 初�
                           <Button size="large" danger className="notice-giveup-btn" onClick={() => 点放弃(r)} data-testid="notice-giveup">豁免</Button>
                         </div>
                       ) : null}
-                      {r.驳回客户 && 驳回成.has(r.驳回客户) ? (
+                      {r.驳回客户 && 驳回成.has(r.id) ? (
                         <div className="notice-giveup-done" role="status" data-testid="notice-reject-done">已驳回，申请人已收到通知</div>
                       ) : r.驳回客户 ? (
                         <div className="notice-giveup">

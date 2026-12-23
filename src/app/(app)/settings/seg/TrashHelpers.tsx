@@ -6,6 +6,8 @@ import SaveButton from "@/components/SaveButton";
 import { 设回收站副手 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 export default function TrashHelpersCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 存, 人选项, 只看 } = ctx;
@@ -23,8 +25,8 @@ export default function TrashHelpersCard({ ctx }: { ctx: OrgCtx }) {
           options={人选项} />
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
-            <SaveButton disabled={!副手改了 || 忙("副手")} data-testid="org-trash-helpers-save" 做={() => 存("副手", () => 设回收站副手(副手))}>保存</SaveButton>
-            <Button data-set-id="org.act.orgtab1" disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button>
+            <WhyOff why={!副手改了 && 没改话}><SaveButton disabled={!副手改了 || 忙("副手")} data-testid="org-trash-helpers-save" 做={() => 存("副手", () => 设回收站副手(副手))}>保存</SaveButton></WhyOff>
+            <WhyOff why={!副手改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!副手改了 || 忙("副手")} onClick={() => set副手草稿(null)}>放弃修改</Button></WhyOff>
           </Space>
         )}
       </Card>

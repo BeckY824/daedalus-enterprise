@@ -258,7 +258,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
       const id = await 项目();
       当(乙);
       const r = await 终止项目进程(id, { 无效原因: "联系方式无效", 备注: "打了三次" });
-      expect(r).toMatchObject({ ok: true, 送复核: "市场复核", 成了话: expect.stringContaining("已送市场复核") });
+      expect(r).toMatchObject({ ok: true, 送复核: "市场复核", 成了话: expect.stringContaining("已送管理员复核") });
       expect(await 现(id)).toMatchObject({ node: "潜客培育", result: null });
       expect(await 状态(id)).toMatchObject({ pending: "市场复核", invalidReason: "联系方式无效", verifyNote: "打了三次" });
     });
@@ -417,7 +417,7 @@ describe("潜客培育 / 线索验证判无效、终止进程 = 判无效（销�
     it("非企业版：不看验证行（等复核拦 返回 null），自动推判断照旧", async () => {
       const id = await 项目({ budgetLevel: "预算充足" });
       await 判无效(id);
-      expect(await 等复核拦(prisma, id)).toContain("等市场复核");
+      expect(await 等复核拦(prisma, id)).toContain("等管理员复核");
       vi.stubEnv("CRM_ENTERPRISE", "");
       expect(await 等复核拦(prisma, id)).toBeNull();
     });

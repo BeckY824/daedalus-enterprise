@@ -191,7 +191,7 @@ describe("迁移文件", () => {
       // 067–071 给渠道加列，Channel 也是第一版就有
       db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
       // 073 给联系人加列，Contact 也是第一版就有；142 给联系人电话建号键索引，phone 也是第一版就有
-      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
+      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT, "email" TEXT, "wechat" TEXT)');
       // 098 给用户加飞书身份列，User 也是第一版就有
       db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
       db.prepare('INSERT INTO "FollowPlan" VALUES (?, ?, ?)').run("old-plan", 1, 123456);
@@ -234,7 +234,7 @@ describe("迁移文件", () => {
       db.exec('CREATE TABLE "Task" ("id" TEXT PRIMARY KEY)');
       db.exec('CREATE TABLE "FollowUp" ("id" TEXT PRIMARY KEY, "customerId" TEXT, "type" TEXT, "ownerId" TEXT, "occurredAt" DATETIME)');
       db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
-      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
+      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT, "email" TEXT, "wechat" TEXT)');
       db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
       // 老库：跑到旧版线下结清迁移（原 196，现 20261203100000）为止（旧版只有线下结清两列，没有待判定那列）
       for (const f of 文件.filter((x) => x < "196")) db.exec(readFileSync(path.join(DIR, f), "utf8"));
@@ -275,7 +275,7 @@ describe("迁移文件", () => {
       db.exec('CREATE TABLE "Task" ("id" TEXT PRIMARY KEY)');
       db.exec('CREATE TABLE "FollowUp" ("id" TEXT PRIMARY KEY, "customerId" TEXT, "type" TEXT, "ownerId" TEXT, "occurredAt" DATETIME)');
       db.exec('CREATE TABLE "Channel" ("id" TEXT PRIMARY KEY, "name" TEXT)');
-      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT)');
+      db.exec('CREATE TABLE "Contact" ("id" TEXT PRIMARY KEY, "name" TEXT, "phone" TEXT, "email" TEXT, "wechat" TEXT)');
       db.exec('CREATE TABLE "User" ("id" TEXT PRIMARY KEY, "name" TEXT)');
       // Project 由 042 建
       const 老的 = 文件.filter((f) => f < 许可重建的文件);

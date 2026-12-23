@@ -31,6 +31,17 @@ async function open(行?: unknown[]) {
 }
 const 框 = (page: import("playwright").Page) => page.getByLabel("赢单日汇率（1 单位外币折多少人民币）");
 describe("赢单日汇率录入框", () => {
+  it("没填汇率时保存灰着，说明先填汇率；填了就不说（T-0843）", async () => {
+    const page = await open();
+    await page.getByTestId("order-fx-JPY").getByRole("button", { name: "录汇率" }).click();
+    const 存 = page.getByRole("button", { name: "保存并锁定" });
+    const 灰因 = () => 存.locator("xpath=ancestor::*[contains(@class,'why-off')]").getAttribute("aria-description");
+    expect(await 存.isDisabled()).toBe(true);
+    expect(await 灰因()).toBe("先填汇率，才能保存");
+    await 框(page).fill("0.05");
+    await expect.poll(灰因).toBeNull();
+    await page.close();
+  });
   it("美元填一半切到日元：框是空的；收起再开也是空的", async () => {
     const page = await open();
     await page.getByTestId("order-fx-USD").getByRole("button", { name: "确认汇率" }).click();

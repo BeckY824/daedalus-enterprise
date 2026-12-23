@@ -8,6 +8,8 @@ import { 列表ids, 列表目录, 设置范围们, type 列表默认列配置, t
 import { useDirtyMark } from "@/lib/settings-dirty";
 import { 设列表默认列 } from "../list-cols-actions";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 范围名 = (r: 范围) => (r === "all" ? "全员" : 角色名[r]);
 
@@ -57,8 +59,8 @@ export default function ListColsCard({ ctx }: { ctx: OrgCtx }) {
       </div>
       {能改 && (
         <div className="set-lcols-actions">
-          <SaveButton disabled={!改了 || 忙("列表默认列")} data-testid="org-list-cols-save" 做={() => 存("列表默认列", () => 设列表默认列(表))}>保存</SaveButton>
-          <Button data-set-id="org.list_cols.clear" disabled={禁 || !现.length} onClick={() => 设([])}>清掉这一套</Button>
+          <WhyOff why={!改了 && 没改话}><SaveButton disabled={!改了 || 忙("列表默认列")} data-testid="org-list-cols-save" 做={() => 存("列表默认列", () => 设列表默认列(表))}>保存</SaveButton></WhyOff>
+          <WhyOff why={!现.length && "这一套还没设过，不用清"}><Button data-set-id="org.list_cols.clear" disabled={禁 || !现.length} onClick={() => 设([])}>清掉这一套</Button></WhyOff>
         </div>
       )}
     </Card>

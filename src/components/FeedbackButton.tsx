@@ -20,10 +20,12 @@ import { usePathname } from "next/navigation";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { Modal, Input, Button } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { WhyOff } from "@/components/SchemeC";
 import { useBusiness } from "@/lib/business-client";
 import { useMyFeedback, 刷新我的反馈 } from "./feedback/store";
 import { useFormDraft } from "@/components/FormDraft";
 import { 给人看的错 } from "@/lib/action-error";
+import { 真回车 } from "@/lib/enter-key";
 
 const ISSUES = "https://github.com/BeckY824/daedalus-crm/issues/new";
 
@@ -153,7 +155,7 @@ export default function FeedbackButton({ 去向 }: { 去向: "cloud" | "github" 
           maxLength={4000}
           /* ⌘/Ctrl+Enter 发送：这是个只有一个输入框的框，手不必离开键盘 */
           onKeyDown={(e) => {
-            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") 发送键.current?.querySelector("button")?.click();
+            if ((e.metaKey || e.ctrlKey) && 真回车(e)) 发送键.current?.querySelector("button")?.click();
           }}
         />
         {/* 承诺写在人看得见的地方，不写在隐私政策的第七条里 */}
@@ -169,19 +171,21 @@ export default function FeedbackButton({ 去向 }: { 去向: "cloud" | "github" 
           <span style={{ flex: 1 }} />
           <Button onClick={() => setOpen(false)}>取消</Button>
           <span ref={发送键}>
-            <SaveButton
-              做={发送}
-              disabled={!文字.trim()}
-              已保存="收到了，谢谢"
-              没保存="没发出去"
-              成了={() => {
-                稿.存好了();
-                setOpen(false);
-                set文字("");
-              }}
-            >
-              发送
-            </SaveButton>
+            <WhyOff why={!文字.trim() && "先写一句，才能发送"} placement="topRight">
+              <SaveButton
+                做={发送}
+                disabled={!文字.trim()}
+                已保存="收到了，谢谢"
+                没保存="没发出去"
+                成了={() => {
+                  稿.存好了();
+                  setOpen(false);
+                  set文字("");
+                }}
+              >
+                发送
+              </SaveButton>
+            </WhyOff>
           </span>
         </div>
       </Modal>

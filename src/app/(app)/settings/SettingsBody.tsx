@@ -83,6 +83,7 @@ import { 成员表有效沟通, 只算无效, 沟通没删 } from "@/lib/enterpr
 import { 读驻场暂缓, 暂缓概览 } from "@/lib/enterprise/tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import type { 客户回收设置 } from "./RecycleTab";
+import { 操作日志显示 } from "@/lib/project/lead-verify-words";
 import { 读历史起算显示 } from "@/lib/enterprise/reply-overdue";
 import { 读统计起算日 } from "@/lib/enterprise/stats-start";
 import { 带缓存读授权 } from "@/lib/capability-license";
@@ -258,6 +259,8 @@ export default async function SettingsBody() {
   const 回收上限 = 回收区?.设置 ?? null;
   // 规则关着（线索分配 = null）时没有成员表，被暂停的人单独给
   const 规则关着的暂停们 = 线索分配 === null && 回收区 ? 回收区.暂停们 : null;
+  // 规则开着：成员表只列能接线索的销售，别的角色被暂停了另列，不然没有地方确认恢复（T-0880）
+  const 表外暂停们 = 线索分配 && 回收区 ? 回收区.暂停们.filter((m) => !线索分配.some((r) => r.userId === m.userId)) : [];
   /**
    * 每样后台设置这个人能不能改：null = 能改，否则是挡住的那句（卡片右上角显示，控件灰掉）。
    * 企业版按「后台设置谁能改」表（B2 第 6 条），别的版本照旧只有老板。和服务端 挡改设置 同一套。
@@ -349,10 +352,11 @@ export default async function SettingsBody() {
           字段权限挡: 挡("字段权限"),
           列表默认列,
           改权限,
-          线索分配: 线索分配?.length ? 线索分配 : null,
+          线索分配: 线索分配?.length || 表外暂停们.length ? 线索分配 : null, 表外暂停们,
           回收上限,
           回收暂停们: 规则关着的暂停们,
           线索不设配额: 不设配额,
+          没限额: !每人限额能用(),
           免打扰时段,
           豁免: { 可用: 授权允许(能力表.豁免), 次数: 每月豁免次数 },
           功能开关,
@@ -409,9 +413,9 @@ export default async function SettingsBody() {
     市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能把销售在允许 / 暂停之间拨，别的后台设置照旧不开（只个人）。
     能不能拨只认服务端每行算好的 能改参与（lead-assign 参与可选）；这一栏里也有配额那一列，手下有能设配额的人时不再另摆「线索配额」
   */
-  const 线索分配栏 = 只个人 && 线索分配?.some((r) => r.能改参与) ? { 行: 线索分配, 不限额: 不设配额 === true, 回收上限 } : null;
+  const 线索分配栏 = 只个人 && 线索分配?.some((r) => r.能改参与) ? { 行: 线索分配, 不限额: 不设配额 === true, 回收上限, 表外暂停们 } : null;
   // 直属上级要看得到被暂停下属那一行：只给确认恢复，不给配额编辑（E-926）
-  const 线索配额 = 只个人 && !线索分配栏 && 线索分配?.some((r) => r.能设配额 || r.回收暂停?.能确认恢复) ? { 行: 线索分配, 不限额: 不设配额 === true } : null;
+  const 线索配额 = 只个人 && !线索分配栏 && 线索分配 && (表外暂停们.length || 线索分配.some((r) => r.能设配额 || r.回收暂停?.能确认恢复)) ? { 行: 线索分配, 不限额: 不设配额 === true, 表外暂停们 } : null;
   // 规则关着时：直属上级 / 兜底的系统管理员（只个人那种）仍要有地方确认恢复，不然人会永久卡住
   const 仅回收暂停栏 = 只个人 && 规则关着的暂停们?.length ? { 暂停们: 规则关着的暂停们, 回收上限 } : null;
   // 谁能导入只认 import-perm.ts 一处（现在企业版是老板、总管理员），以后放宽只改那里
@@ -430,7 +434,7 @@ export default async function SettingsBody() {
     userName: l.userName,
     action: l.action,
     entity: l.entity,
-    summary: l.summary,
+    summary: 操作日志显示(l.summary),
     detail: l.detail,
   });
 

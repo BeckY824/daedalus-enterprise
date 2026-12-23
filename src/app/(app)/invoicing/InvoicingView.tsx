@@ -6,6 +6,7 @@ import { App, Button, Input, Modal, Popconfirm, Popover, Tag } from "antd";
 import { InfoCircleOutlined } from "@ant-design/icons";
 import AmountInput, { 金额认不出 } from "@/components/AmountInput";
 import DataList, { type 列 } from "@/components/DataList";
+import { FilterEmpty } from "@/components/EmptyBlock";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import FilterSelect from "@/components/FilterSelect";
@@ -155,11 +156,8 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
   ];
 
   const 有筛 = !!(f.keyword || f.status || f.createdFrom || f.createdTo);
-  const 重置钮 = (
-    <Button type="primary" ghost onClick={reset}>重置筛选</Button>
-  );
   return (
-    <>
+    <div className="wmod-page wmod-ctl">
       <PageHead
         title="开票"
         subtitle="已成交的订单，只列客户、项目 / 订单、可开票金额、开票状态"
@@ -179,19 +177,14 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
       />
       <DataList<开票行>
         页="invoicing"
+        白底
         回来还原
         空库={总数 === 0 && !有筛}
         列={列们}
         行={行}
         加载中={pending}
         空态={{ title: "还没有已成交的订单", hint: "有成交的订单后这里按开票状态列出，财务在这里勾已开票。" }}
-        没对上={(
-          <div className="list-none inv-none">
-            <div>没有符合条件的开票记录</div>
-            <div className="inv-none-hint">换个筛选条件，或点击下方重置查看全部订单</div>
-            {重置钮}
-          </div>
-        )}
+        没对上={<FilterEmpty 话="没有符合条件的开票记录" 重置={reset} />}
         筛选={(
           <>
             <ListSearch className="inv-search" placeholder="搜索客户名 / 项目 / 订单" value={f.keyword} onChange={(v) => setF({ ...f, keyword: v })} onSearch={(v) => apply({ keyword: v })} />
@@ -223,6 +216,6 @@ export default function InvoicingView({ 行, 总数, 页, 每页, 能勾, 条件
           </>
         )}
       </Modal>
-    </>
+    </div>
   );
 }

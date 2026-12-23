@@ -17,6 +17,7 @@
  */
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { 全角数字转半角 } from "../fullwidth";
+import { 像账号名, 要手机号话 } from "./at-name";
 
 export const 号码类型们 = ["手机号", "邮箱", "微信", "旺旺ID", "二维码"] as const;
 export type 号码类型 = (typeof 号码类型们)[number];
@@ -115,6 +116,7 @@ function 验手机格式(原: string): 验号结果 {
   s = s.replace(/[\s\-()（）.－—–‐‑‒―]/g, "");
   // 「无」「暂无」「N/A」这类写着没有的：认不出（同空），不说像微信号
   if (/^(?:无|没有|暂无|空|不详|未知|n\/?a|none|null)$/i.test(s)) return 认不出;
+  if (像账号名(原)) return { ok: false, 状态: "格式错误", 提示: 要手机号话 };
   if (/\p{L}/u.test(s)) return { ok: false, 状态: "格式错误", 提示: 像微信号提示 };
   if (!/\d/.test(s)) return 认不出;
   s = s.replace(/^00(?=\d)/, "+");

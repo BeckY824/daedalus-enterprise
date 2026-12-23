@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import StatePage from "@/components/StatePage";
 import { 决定错误展示 } from "@/lib/error-display";
 import { 存好再刷新 } from "@/lib/stale-deploy";
+import { 忘导航 } from "@/lib/list-return";
 import { 报错 } from "@/lib/telemetry/report-client";
 
 /**
@@ -28,6 +29,9 @@ export default function AppError({
   useEffect(() => {
     if (展示.类型 !== "未登录") 报错("boundary", error);
   }, [error, 展示.类型]);
+
+  // 出错的这一页不记成左栏的「上次」：从别处点回来落到这一项的列表（T-0903）
+  useEffect(() => 忘导航(window.location.pathname), []);
 
   if (展示.类型 === "未登录") {
     return (

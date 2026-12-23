@@ -11,8 +11,9 @@ import { 下一序, type 排序态 } from "@/lib/sort-cycle";
 import type { ColumnType, TableProps } from "antd/es/table";
 import type { SortOrder } from "antd/es/table/interface";
 import EmptyState from "@/components/EmptyState";
-import Skeleton from "@/components/Skeleton";
-import { useLocalPref } from "@/lib/local-pref";
+import { FilterEmpty } from "@/components/EmptyBlock";
+import { 占位行, 骨架格 } from "@/components/DataListSkeleton";
+import { useAccountPref } from "@/lib/user-pref-client";
 import { useAdminDefaultCols } from "@/lib/list-cols-client";
 import { useNarrow } from "@/lib/roster";
 import { 只留当前行, 露出这一列, 算可见列, 切换后存 } from "@/lib/list-select";
@@ -20,6 +21,7 @@ import { 当前列表地址, 读勾选, 记勾选, 记横滚, 记本地页, 清�
 import { 列显示名 } from "@/lib/col-label";
 import DataListCards, { DataListCardBar, 列键, 行名, type 手机卡 } from "./DataListCards";
 import { 横滚回 } from "@/lib/hscroll-restore";
+import { 放不下重排 } from "./datalist-fit";
 import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
 
 /**
@@ -33,7 +35,7 @@ import { 躲开钉住列补宽 } from "@/lib/list-edge-clear";
  *     否则人看不见自己筛了什么，也点不到重置
  *   - 主动作不在这张表里，它在页头右上角（每个列表页自己用 PageHead 的 extra 放）。
  *     空状态里那个「新建第一位」是给第一次进来的人的引导，不是它的替代品
- *   - 列设置存在本地，一页一份。每个人常看的列不一样，不该逼所有人用同一套；
+ *   - 列设置一页一份、各人各的。每个人常看的列不一样，不该逼所有人用同一套；
  *     后来新增的列按它自己的默认值补进去，不然加了列的人永远看不到
  *   - 勾选只认眼前的行：行一变（筛选、搜索、翻页）就清掉不在当前行里的勾选。
  *     看不见的勾选留着，下一次批量删除删的就是人没看见的人（交互审查 S4）
@@ -70,6 +72,7 @@ export type 列<T> = ColumnType<T> & {
    * 手机上也得一眼看得见（e2e-ent/owner-first-batch A5：375 宽结果格不许跑出视口）
    */
   手机不钉?: boolean;
+  放不下靠前?: string; 判断宽?: number; // 框放不下时挪到哪一列（列键）后面，右固定列也不再钉；判断宽 = 宽随这一页数据变的列，判断放不放得下时按这个写死的数算。见 datalist-fit.ts
   /** true = 列设置里照列着、勾着，但灰掉不让取消（11-04 P-界面-08 市场角色项目页：项目、阶段、进程、验证结果、负责人锁定）。存的设置里藏过也照样显示 */
   锁定?: boolean;
   /** true = 这一列照旧折行写完（备注这类长文，11-04 用户：「除了备注，备注信息有时候过多」）。其余列一行、省略号、悬停看全 */
@@ -172,7 +175,10 @@ type Props<T> = {
    * 悬停浮层是全站的 TruncTip，被截了才出。备注列给列上的 折行；整张表不要就传 false
    */
   /** 白色模块：整块（筛选条 + 表格 + 分页）放进一个白色圆角模块，外面是页面底色（12-07 客户页起；样式 .wmod，见 globals.css）。表格自己的线照旧 */
-  白底?: boolean;
+  /** "分块"（T-0919 渠道页）：筛选条、表格各一块，中间的 汇总 直接摆在灰底上（它自己是几块） */
+  白底?: boolean | "分块";
+  /** 表格那一块最上面的一行（「渠道（N）· 统计：…」）；只在 白底="分块" 时用，别的页放 汇总 */
+  表头?: ReactNode;
   单行?: boolean;
   /** 可展开的行（antd expandable 原样传）：公海客户池一位客户多个项目，展开逐个领（11-11）。行上别用 children 字段，antd 会当成树 */
   展开?: TableProps<T>["expandable"];
@@ -180,7 +186,7 @@ type Props<T> = {
    * 进详情再回来（或刷新）还原勾选和表格横滚位置（29R，11-20 员工反馈「点进去再退出来，之前勾选的就全乱了」）。
    * 按「页 + 地址」记在 sessionStorage（lib/list-return.ts 读勾选）：地址一样才还原，还原的勾选也只留眼前的行。
    * 在浏览器里分页的表（不给 分页）第几页、每页几条也一起记。
-   * 筛选、排序、页码、页签在地址栏，纵向滚动由外壳 ListMemory 滚回去，列设置本来就记在本地（useLocalPref）；
+   * 筛选、排序、页码、页签在地址栏，纵向滚动由外壳 ListMemory 滚回去，列设置另记（useAccountPref）；
    * 筛选在本页 state 里的（联系人、渠道）用 lib/list-keep.ts 的 useListKeep 记。
    * 只在「回来」时还原（从详情页回来、浏览器后退、刷新），从左栏点进来回默认（lib/list-return.ts 进来可还原）
    */
@@ -205,24 +211,11 @@ function 排表头<T>(c: 列<T>, 排序: (key: string, order: SortOrder) => void
   };
 }
 
-/** 取数中、原来又一行都没有时摆的占位（骨架行要有行可摆）。id 只给 rowKey 用 */
-const 占位行 = [{ id: "skel-0" }, { id: "skel-1" }, { id: "skel-2" }] as never[];
-/** 取数中每一格换成一条灰条：td 的属性（类名、固定列的位置）照留，只换里面的东西 */
-const 骨架格 = {
-  body: {
-    cell: ({ children: _旧, ...td }: React.TdHTMLAttributes<HTMLTableCellElement> & { children?: React.ReactNode }) => (
-      <td {...td}>
-        <Skeleton 行={1} 静默 className="list-skel" />
-      </td>
-    ),
-  },
-};
-
 /** 手机宽时钉在左边的名字列最多这么宽：390 / 375 宽减去勾选列、页边，中间还能完整露出 150 宽的号码列 */
 const 手机名字宽 = 120;
 
 export default function DataList<T extends { id: string }>({
-  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底 = false, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
+  页, 列: 全部列, 行, 空库, 空态, 没对上, 筛选, 排序钮, 汇总, 替表格, 批量, 浮起操作条 = false, 加载中, 行链接, 行点击, 横向, 分页, 截断, 亮, 行类, 不可勾, 跨页选, 排序, 单行 = true, 白底, 表头, 展开, 回来还原 = false, 补宽列, 手机卡, 默认态按宽收, 缩列查询,
 }: Props<T>) {
   const router = useRouter();
   /** 点一行进详情：等新页时顶上的条亮、这一行先高亮（lib/nav-pending.ts） */
@@ -366,8 +359,8 @@ export default function DataList<T extends { id: string }>({
     const 管 = 管理员列 && 可选的.filter((c) => 管理员列.includes(列键(c)) || 管理员列.includes(c.存键 ?? 列键(c))).map((c) => c.存键 ?? 列键(c));
     return 管 && 管.length ? 管 : 可选的.filter((c) => c.默认 !== false).map((c) => c.存键 ?? 列键(c));
   }, [可选的, 管理员列]);
-  /** 列设置存在这台机器上，一页一份。丢了就回到默认那套，不影响用 */
-  const [存的原, 存列] = useLocalPref<string[] | null>(`list-cols:${页}`, null);
+  /** 列设置一页一份：企业版跟账号走（T-0289），别的版本存在这台机器上。丢了就回到默认那套，不影响用 */
+  const [存的原, 存列] = useAccountPref(`list-cols:${页}`);
   /* 老键迁移（UI-08 1e）：带 存键 的列，老设置里记成「+列键」「-+列键」的，换成「存键」「-存键」（勾过的人不用再勾）；没有老键就原样 */
   const 存的 = useMemo(() => {
     if (!存的原) return 存的原;
@@ -602,9 +595,9 @@ export default function DataList<T extends { id: string }>({
     只改宽窄，不增减列；服务端和首帧用原宽，挂上后量到框宽再收一次（列的显隐首帧与稳定一致）。勾选列固定 32
   */
   const 缩着查询 = useNarrow(缩列查询 ?? "not all");
-  const [框宽, set框宽] = useState<number | null>(null);
-  useEffect(() => {
-    if (!缩着查询 || 手机 || typeof ResizeObserver === "undefined") return;
+  const [框宽, set框宽] = useState<number | null>(null), 有靠前 = 全部列.some((c) => c.放不下靠前);
+  useLayoutEffect(() => { // 画之前量好，不先按原次序画一帧再挪
+    if ((!缩着查询 && !有靠前) || 手机 || typeof ResizeObserver === "undefined") return;
     const 外 = 表框.current;
     if (!外) return;
     const 量 = () => { const t = 外.querySelector<HTMLElement>(".ant-table"); if (t && t.clientWidth > 0) set框宽(Math.floor(t.clientWidth)); };
@@ -612,20 +605,21 @@ export default function DataList<T extends { id: string }>({
     const 看 = new ResizeObserver(量);
     看.observe(外);
     return () => 看.disconnect();
-  }, [缩着查询, 手机, 空库, 加载中]);
+  }, [缩着查询, 有靠前, 手机, 空库, 加载中]);
   const 显示的列 = useMemo(() => {
-    if (!缩着查询 || 框宽 === null || 手机) return 显示的列0;
     const 收的 = (c: (typeof 显示的列0)[number]) => 被收中 && !!c.默认态按宽收;
+    const 在 = (c: (typeof 显示的列0)[number]) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp]));
+    const 列们 = 放不下重排(显示的列0, 手机 ? null : 框宽, 缩着查询, 在); // 先重排再收窄：挪来的列加宽的那一截也算进去
+    if (!缩着查询 || 框宽 === null || 手机) return 列们;
     const 宽的 = (c: (typeof 显示的列0)[number]) => (typeof c.width === "number" ? c.width : 120);
-    const 在的 = 显示的列0.filter((c) => !收的(c) && (!c.responsive || c.responsive.some((bp) => 屏[bp])));
-    const 需 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0);
-    const 缺 = 需 - 框宽;
-    if (缺 <= 0) return 显示的列0;
+    const 在的 = 列们.filter(在);
+    const 缺 = 在的.reduce((a, c) => a + 宽的(c), 0) + (批量 ? 32 : 0) - 框宽;
+    if (缺 <= 0) return 列们;
     const 余 = (c: (typeof 显示的列0)[number]) => (typeof c.最小宽 === "number" && typeof c.width === "number" ? Math.max(0, c.width - c.最小宽) : 0);
     const 总余 = 在的.reduce((a, c) => a + 余(c), 0);
-    if (总余 <= 0) return 显示的列0;
+    if (总余 <= 0) return 列们;
     const 比 = Math.min(1, 缺 / 总余);
-    return 显示的列0.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
+    return 列们.map((c) => (!收的(c) && 余(c) > 0 ? { ...c, width: Math.floor((c.width as number) - 余(c) * 比) } : c));
   }, [显示的列0, 缩着查询, 框宽, 手机, 被收中, 批量, 屏]);
   /*
     补宽列：量表头。表格坐标 = 相对 <table> 左沿（横滚了也一样）；钉住的操作列左沿 = 框宽 − 右钉住各格宽。
@@ -683,16 +677,20 @@ export default function DataList<T extends { id: string }>({
     .reduce((s2, c) => s2 + (typeof c.width === "number" ? c.width : 120), 0);
   /** 页面 CSS 在收起宽度段里把 --dl-hide-w 设成 --dl-hide-sum（见 cust-default-cols.css），表格总宽扣掉被收的列；其他宽度 --dl-hide-w 取 0 */
   const 收的宽 = 默认态按宽收 && 默认态 ? 算宽(true) : 0;
+  const 分块 = 白底 === "分块";
+  const 单行类 = 单行 ? "list dl-one-line" : "list";
+  /** 分块时把这一段包成自己的白块；不分块原样 */
+  const 包 = (里: ReactNode) => (分块 ? <div className={`${单行类} wmod list-wmod`}>{里}</div> : 里);
   const x: number | string = 横向 ?? (收的宽 ? `calc(${算宽(false)}px - var(--dl-hide-w, 0px))` : 算宽(false));
 
   return (
-    <div className={[单行 ? "list dl-one-line" : "list", 收的宽 ? "dl-dflt" : "", 白底 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
+    <div className={[分块 ? "dl-parts" : 单行类, 收的宽 ? "dl-dflt" : "", 白底 && !分块 ? "wmod list-wmod" : "", 加载中 ? "list-skel-on" : ""].filter(Boolean).join(" ")} ref={表框} aria-busy={加载中 || undefined}
       style={收的宽 ? ({ "--dl-hide-sum": `${收的宽}px` } as CSSProperties) : undefined}>
       {加载中 && <span className="sr-only" role="status">正在加载</span>}
       {/* 工具栏只有一条：搜索 + 筛选在左，列设置顶到最右（设计稿 10-17 的六张列表页都是这个形）。
           主动作（新建 / 记录）不在这儿，它在页头右上角——那是全站找它的地方，
           列表页不该把它藏在筛选中间。 */}
-      {!空库 && (
+      {!空库 && 包(
         <div className="list-bar">
           {筛选}
           <span className="list-bar-gap" />
@@ -737,6 +735,8 @@ export default function DataList<T extends { id: string }>({
 
       {汇总}
 
+      {包(<>
+      {分块 && 表头}
       {替表格 !== undefined ? 替表格 : (<>
       {/* 批量工具条：勾了才出现，而且要说清「已选 N 条」——不说人对不上自己勾了几条 */}
       {批量 && !浮起操作条 && !能卡选 && !藏批量 && 选中.length > 0 && (
@@ -794,9 +794,7 @@ export default function DataList<T extends { id: string }>({
           筛出 0 条 ≠ 空库（2026-10-02 排查 H5）：原来一律画空库引导「还没有… / 新建第一位 / 从 Excel 导入 / 演示数据」，
           人筛了一下就以为数据没了。在筛的时候只说没对上，指一条回去的路（筛选栏上的「重置」）
         */
-        locale={{
-          emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <div className="list-none">没有符合条件的，换个条件或点「重置」看全部</div>),
-        }}
+        locale={{ emptyText: 空库 ? <EmptyState {...空态} /> : (没对上 ?? <FilterEmpty />) }}
         scroll={{ x }}
         expandable={展开}
         rowSelection={批量 ? { selectedRowKeys: 选中, onChange: (k) => set选中(跨 ? [...选中.filter((id) => !行.some((r) => r.id === id)), ...(k as string[]).filter((id) => 行.some((r) => r.id === id))] : (k as string[])), fixed: true, ...勾选框标签 } : undefined}
@@ -875,6 +873,7 @@ export default function DataList<T extends { id: string }>({
           这里只有最近 {取回} 条，库里一共 {截断.总数} 条{截断.说明 ? `。${截断.说明}` : "——用上面的筛选缩小范围"}
         </div>
       )}
+      </>)}
     </div>
   );
 }

@@ -111,7 +111,7 @@ it("T-0265：新角色输入框和「加上」分开 ≥ 8px，各自 10px 圆�
     const 框 = page.getByRole("textbox", { name: "新角色名" });
     await 框.waitFor();
     const 量 = await page.evaluate(() => {
-      const i = document.querySelector(".set-dict-add > .ant-input") as HTMLElement; const b = document.querySelector(".set-dict-add > .ant-btn") as HTMLElement;
+      const i = document.querySelector(".set-dict-add > .ant-input") as HTMLElement; const b = document.querySelector(".set-dict-add .ant-btn") as HTMLElement;
       return { 间: b.getBoundingClientRect().left - i.getBoundingClientRect().right, 框圆: getComputedStyle(i).borderTopLeftRadius, 钮圆: getComputedStyle(b).borderTopLeftRadius };
     });
     expect(量.间).toBeGreaterThanOrEqual(8);

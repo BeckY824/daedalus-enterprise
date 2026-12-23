@@ -11,6 +11,7 @@ import { useConsequence } from "@/components/ConsequenceDialog";
 import { useSettingsNote } from "./InlineNote";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 已并入沉底 } from "./trash-order";
+import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 回收站（企业版，P9 2026-10-29）：近 30 天删的客户、项目、联系人、沟通记录。
@@ -172,24 +173,21 @@ export default function TrashTab() {
             width: 96,
             align: "right",
             render: (_, r) => r.已并入 ? (
-              // 已并入的：两颗都灰着，悬停说只能在 A 上撤回（灰按钮收不到悬停，套一层 span 接）
-              <Tooltip title={r.表 === "Contact" ? `已合成进「${r.已并入.名}」，只能在「${r.已并入.名}」所在的客户上撤回合成` : `只能在「${r.已并入.名}」上撤回合并`}>
-                <span className="mrg-trash-acts mrg-trash-off" data-testid="trash-merged-acts" tabIndex={0}>
+              // 已并入的：两颗都灰着，悬停 / 点一下说只能在 A 上撤回
+              <WhyOff why={r.表 === "Contact" ? `已合成进「${r.已并入.名}」，只能在「${r.已并入.名}」所在的客户上撤回合成` : `只能在「${r.已并入.名}」上撤回合并`} placement="topRight" className="mrg-trash-acts mrg-trash-off" testid="trash-merged-acts">
                   <Button size="small" disabled>恢复</Button>
                   {能真删 && <Button size="small" type="link" danger disabled className="mrg-trash-x">彻底删除</Button>}
-                </span>
-              </Tooltip>
+              </WhyOff>
             ) : (
               <span style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-end", gap: 2 }}>
-                <Button data-set-id="trash.act.trashtab2"
+                <WhyOff why={r.客户?.也删了 && `先恢复${b.customer}「${r.客户.name}」`}><Button data-set-id="trash.act.trashtab2"
                   size="small"
                   loading={忙 === r.id}
                   disabled={!!r.客户?.也删了}
-                  title={r.客户?.也删了 ? `先恢复${b.customer}「${r.客户.name}」` : undefined}
                   onClick={() => 恢(r)}
                 >
                   恢复
-                </Button>
+                </Button></WhyOff>
                 {能真删 && (
                   <Button data-set-id="trash.act.trashtab3" size="small" type="link" danger disabled={忙 === r.id} onClick={() => 真删(r)} style={{ paddingInline: 0 }}>
                     彻底删除

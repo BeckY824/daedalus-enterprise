@@ -30,6 +30,7 @@ import { useMotionTheme } from "@/components/MotionTheme";
 import { showUndo } from "@/components/UndoBar";
 import type { 做的结果 } from "@/lib/confirm-result";
 import PoolAssignPicker from "./PoolAssignPicker";
+import PoolResultNote, { type 没到 } from "./PoolResultNote";
 import ListSearch from "@/components/ListSearch";
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
@@ -39,7 +40,7 @@ import { 跟进档们, 跟进档叫法, 是跟进档 } from "@/lib/enterprise/po
 import { useCustomFilters } from "@/components/CustomFilters";
 import { PageHead, RowLink } from "@/components/ui";
 import { fmtDateTime, smartTime, 成员选项, type 可选成员 } from "@/lib/utils";
-import { useUrlFilters } from "@/lib/url-filters";
+import { useUrlFilters } from "@/lib/url-filters"; import { useListKeep } from "@/lib/list-keep";
 import BatchFilterTag from "@/components/BatchFilterTag";
 import { 带走说法, 转走项目说法, type 转走项目预览 } from "@/lib/carry-over";
 import { 同事项目列表, 转走项目列表 } from "../customers/useCarryConfirm";
@@ -49,7 +50,7 @@ import { 领取, 分配公海, 撤销公海, type 公海结果 } from "../custom
 import { 确认条行们 } from "@/lib/enterprise/pool-ask-rows";
 import { 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 标无效客户, 恢复有效客户, 分配公海项目, 撤销公海项目, type 整包撤销 } from "./actions";
-import FilterSelect from "@/components/FilterSelect";
+import FilterSelect from "@/components/FilterSelect"; const 没展开: string[] = [];
 
 type Props = {
   /** 1212A-70c：服务端动作，分配框打开时取这批对象同线能接的人（page 传下来；没给 = 不筛） */
@@ -193,10 +194,10 @@ const 别线不分 = "不是你这条业务线的项目，分不了";
 /** 入池方式下拉里每一项的一行说明（规则 C）：「多次退回」的门槛是常量，跟着改 */
 const 快捷说明: Record<快捷, string> = {
   超时回收: "太久没跟进，系统自动收回来的",
-  首次退回: "被同事主动放回公海，累计第 1 次",
-  二次退回: "被同事主动放回公海，累计第 2 次",
-  三次退回: "被同事主动放回公海，累计第 3 次",
-  多次退回: `被同事主动放回公海，累计 ${多次退回起} 次及以上`,
+  首次退回: "被同事主动退回公海，累计第 1 次",
+  二次退回: "被同事主动退回公海，累计第 2 次",
+  三次退回: "被同事主动退回公海，累计第 3 次",
+  多次退回: `被同事主动退回公海，累计 ${多次退回起} 次及以上`,
   无效客户: "总管理或销售管理标了无效的客户：全员看得到、查重查得到，领不了，系统管理员能恢复",
 };
 
@@ -217,26 +218,10 @@ const 行名 = (r: 公海行) => (r.种 === "项目" ? r.项目名 ?? r.客户�
 /** 提示条里叫这一行：项目行写明是项目，别读成客户被领走 / 分走（11-03 B2-6：只动了项目，提示写的是客户名） */
 const 叫 = (r: 公海行) => (r.种 === "项目" && r.项目名 ? `项目「${r.项目名}」` : `「${行名(r)}」`);
 
-type 没到 = { 名: string; 原因: string };
 /** 领取 / 分配做完的结果：调用方决定写在哪（行下、批量条里、表格上方），不弹顶部提示 */
 type 动手结果 =
   | { ok: false; error: string; 没领到: 没到[] }
   | { ok: true; 文案: string; 没领到: 没到[]; 撤销: () => Promise<做的结果>; 到行: string[]; 字: string; 限时?: boolean };
-
-/** 表格上方一条就地提示：这一批有几个没领到 / 没分出去，能展开看每一条为什么，可以关掉 */
-function ResultNote({ 文案, 没领到, 关 }: { 文案: string; 没领到: 没到[]; 关: () => void }) {
-  const [展开, set展开] = useState(false);
-  return (
-    <div className="pool-note" role="status">
-      <div className="pool-note-h">
-        <span>{文案}</span>
-        {没领到.length > 0 && <Button type="link" size="small" onClick={() => set展开(!展开)}>{展开 ? "收起" : "看原因"}</Button>}
-        <Button type="text" size="small" aria-label="关掉这条提示" icon={<CloseOutlined />} onClick={关} />
-      </div>
-      {展开 && <ul className="pool-note-list">{没领到.map((x, i) => <li key={i} className="muted">{x.名}：{x.原因}</li>)}</ul>}
-    </div>
-  );
-}
 
 export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分项: 分项0, 当前页, pageSize, 快捷数: 快捷数0, 属性数: 属性数0, 截断, 库里有, 别线有 = false, 隐藏历史数: 隐藏历史数0, 计数, 计数键, 有历史隐藏, 有分线, filters, 渠道筛选项, 能标无效, 能恢复, 能分配, 别线ids = [], 本线数: 本线数0, 别线数: 别线数0, users, 候选信息 = {}, 无效原因选项 = [], 转走预览, 持有, 只读 = false, 三态开 = false, 号码不全数: 号码不全数0 = null, 能看小标 = false, 能看退回记录 = false }: Props) {
   const 晚 = useLateCounts(计数, 计数键);
@@ -305,8 +290,8 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
   const 到上限 = !!持有 && 持有.有 >= 持有.上限;
   const 分给谁 = 成员选项(users);
   /** 客户池并成一行、展开着的（行 id） */
-  const [展开的, set展开的] = useState<string[]>([]);
-  const 切展开 = (id: string) => set展开的((x) => (x.includes(id) ? x.filter((k) => k !== id) : [...x, id]));
+  const [展开的, set展开的] = useListKeep<string[]>("list-keep:pool:open", 没展开);
+  const 切展开 = (id: string) => set展开的(展开的.includes(id) ? 展开的.filter((k) => k !== id) : [...展开的, id]);
   /** 企业版 C-06：领取、分配时，进公海时关掉的原负责人待办一起转给新负责人（默认勾，可以手动关掉；pool-rules.ts） */
   const [带待办, set带待办] = useState<boolean>(公海规则.带待办默认勾);
   /** 后果框（标无效、批量分配） */
@@ -490,7 +475,10 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     // 混着标了无效的：服务端算好的「这几个是无效客户，没领 / 没分：名字…」原样接在后面（和客户列表页同一句）
     const 文案 = 并入无效说明(主文案, 客户res?.ok ? 客户res.无效说明 : undefined);
     // 撤销（顶部撤销条调）：没撤成的原因写在撤销条上（UndoBar「撤销不了：原因」），不另弹提示
-    const 撤销 = async (): Promise<做的结果> => {
+    // 中途出错的（没撤完，T-0993）：再点一次只交剩下的客户、项目
+    const 撤这些 = async (客户原: NonNullable<Extract<typeof 客户res, { ok: true }>["原负责人"]>, 项目到: string[], 整包: 整包撤销 | undefined, 客户到: number, 再 = false): Promise<做的结果> => {
+      let 客户剩: string[] = [];
+      let 项目剩: { 项目: string[]; 客户: string[] } = { 项目: [], 客户: [] };
       let 撤了 = 0;
       // 客户、项目两部分各说各的（复审 11-26 S2）：一边撤成、另一边 ok:false 时，不让后者盖掉整条成「撤销不了」
       let 客户撤了 = 0;
@@ -499,9 +487,11 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       let 项目撤了 = 0;
       let 项目错: string | null = null;
       let 项目话: string | undefined;
+      let 随客户没撤 = 0; // 客户移交没了结、跟着没撤的项目：服务端已在 提示 里说了，下面不再算进「有人动过」（T-0931）
       let 有没撤成 = false;
       if (客户res?.ok && 客户到) {
-        const r = await 撤销公海(动作, 客户res.原负责人 ?? [], 客户res.带过来, 客户res.给谁?.id, 客户res.公海项目);
+        const r = await 撤销公海(动作, 客户原, 客户res.带过来, 客户res.给谁?.id, 客户res.公海项目);
+        客户剩 = r.没撤完 ?? [];
         // 并发里先撤回去的（已撤回）也已经回了公海：算撤了，撤销条上说一句，不报错（11-26 审查）。
         // 撤成、已撤回、没撤成（负责人被改过 / 培育项目动过）混着时，服务端拼好了整句（「已撤销 N 位；…」），原样交给撤销条
         if (r.ok) {
@@ -510,22 +500,27 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
           if (r.有没撤成) 有没撤成 = true;
         } else 客户错 = r.error;
       }
-      if (项目到.length) {
+      if (项目到.length || (再 && 整包?.原.length)) {
         const r = await 撤销公海项目(动作, 项目到, 给谁?.id, 整包);
+        if (r.没撤完) 项目剩 = r.没撤完;
         // 只勾项目行的分配走整包：客户那一半的话（已撤回 / 没撤成）在 提示 里带回来（S1）
         // 另一个标签页先撤回了的（已撤回）也算撤了，服务端在 提示 里说「刚才已经撤回公海了」，不按「有人动过」算（小修 1126-g 第 4 条）
         if (r.ok) {
           项目撤了 = r.updated + (r.已撤回 ?? 0);
           项目话 = r.提示;
+          随客户没撤 = r.随客户没撤 ?? 0;
           if (r.有没撤成) 有没撤成 = true;
         } else 项目错 = r.error;
       }
       撤了 = 客户撤了 + 项目撤了;
       router.refresh();
+      const 再撤 = 客户剩.length || 项目剩.项目.length || 项目剩.客户.length
+        ? { 再撤: () => 撤这些(客户原.filter((x) => 客户剩.includes(x.id)), 项目剩.项目, 整包 && { ...整包, 原: 整包.原.filter((x) => 项目剩.客户.includes(x.id)) }, 客户剩.length, true) }
+        : {};
       // 回了 ok、但比到手的少、服务端又没带话的（项目逐个撤，撤不动的只少算、不说）：撤销条上按客户 / 项目各说一句，
       // 不再在表格上方另冒一条「已撤销 N 个，其余已经有人动过了」（位、个混着数，跟撤销条那句重复）
       const 客户没撤 = 客户res?.ok && 客户到 && !客户错 && !客户话 ? Math.max(0, 客户到 - 客户撤了) : 0;
-      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了) : 0;
+      const 项目没撤 = 项目到.length && !项目错 ? Math.max(0, 项目到.length - 项目撤了 - 随客户没撤 - 项目剩.项目.length) : 0;
       const 错们 = [
         客户错 && `客户没撤销：${客户错}`,
         项目错 && `项目没撤销：${项目错}`,
@@ -534,7 +529,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       ].filter((x): x is string => !!x);
       // 一个都没撤成：只有一边出错照旧说那一句，两边都出错各说各的。
       // 只勾项目行的整包撤销：项目 0 个撤成、客户那一半撤成了，服务端把客户那句放在 项目话 里带回来，算撤成一部分（小修 1126-g 第 1 条）
-      if (!撤了 && !项目话) return { ok: false, error: 错们.length > 1 ? 错们.join("；") : (客户错 ?? 项目错 ?? 错们[0] ?? "已经有人动过了") };
+      if (!撤了 && !项目话) return { ok: false, error: 错们.length > 1 ? 错们.join("；") : (客户错 ?? 项目错 ?? 错们[0] ?? "已经有人动过了"), ...再撤 };
       if (错们.length) 有没撤成 = true;
       // 一句话：撤成的那部分在前（客户那句只数客户，一起撤回的项目接在后面，不然像是只撤了那几位），没撤成的那部分接在后面。
       // 客户那句以「已撤销 N 位」开头、后面还有话（没撤成的原因、已撤回）时，「另撤销 N 个项目」插在开头那段后面、原因前面（复审 S-f）。
@@ -549,8 +544,9 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       const 话们 = 段.filter((x): x is string => !!x);
       // 只撤成了、没别的话说：照旧「已撤销」（客户那边没提示、项目这边没出错时不拼「另撤销 N 个项目」）
       const 提示 = 客户话 || 项目话 || 错们.length ? 话们.join("；") : undefined;
-      return { ok: true, 提示, ...(有没撤成 ? { 有没撤成: true } : {}) };
+      return { ok: true, 提示, ...(有没撤成 ? { 有没撤成: true } : {}), ...再撤 };
     };
+    const 撤销 = () => 撤这些(客户res?.ok ? (客户res.原负责人 ?? []) : [], 项目到, 整包, 客户到);
     // 真到手 / 分出去的那几行（客户池并成一行的：名下有一个项目到了就算），滑出、撤销后滑回用
     const 到客户 = new Set(客户res?.ok ? (客户res.原负责人 ?? []).map((x) => x.id) : []);
     const 到项目 = new Set(项目到);
@@ -570,17 +566,20 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       话: r.文案,
       ...(r.限时 ? { 折行: true } : {}),
       // 撤成了：那几行滑回原位、淡亮一下（撤销条自己写「已撤销」，不另弹提示）
-      撤销: async () => {
-        const x = await r.撤销();
+      撤销: 滑回(r.撤销),
+    });
+    function 滑回(撤: () => 做的结果 | Promise<做的结果>): () => Promise<做的结果> {
+      return async () => {
+        const x = await 撤();
         if (!x || x.ok) {
           set走的({});
           set回来的(r.到行);
           if (回来计时.current) clearTimeout(回来计时.current);
           回来计时.current = setTimeout(() => set回来的([]), 2400);
         }
-        return x;
-      },
-    });
+        return x?.再撤 ? { ...x, 再撤: 滑回(x.再撤) } : x;
+      };
+    }
   }
 
   /**
@@ -674,7 +673,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
     const res = await 恢复有效客户([r.customerId]);
     if (!res.ok) return res;
     if (!res.updated) return { ok: false, error: "已经恢复过了" };
-    showUndo({
+    if (res.能撤) showUndo({
       话: `已恢复「${行名(r)}」，现在能领了`,
       撤销: async () => {
         const x = await 标无效客户([r.customerId]);
@@ -682,7 +681,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         if (x.ok && !x.updated) return { ok: false, error: "已经有人动过了" };
         return x;
       },
-    });
+    }); else set结果({ 文案: `已恢复「${行名(r)}」，现在能领了`, 没领到: [] }); // 能恢复、不能标无效的人撤不了，不摆撤销（T-0991）
     router.refresh();
   }
 
@@ -1033,7 +1032,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
       键: "poolTag", 名: 导入未沟通小标, 宽: 160, 默认外露: false, 有值: f.poolTag === "1",
       渲染: (style: CSSProperties) => (
         <Button style={style} className="nowrap" aria-pressed={f.poolTag === "1"} type={f.poolTag === "1" ? "primary" : "default"} ghost={f.poolTag === "1"}
-          title="只看导入的线索、放回公海时原负责人没沟通过的客户"
+          title="只看导入的线索、退回公海时原负责人没沟通过的客户"
           onClick={() => apply({ poolTag: f.poolTag === "1" ? "" : "1" })}>
           {导入未沟通小标}
         </Button>
@@ -1187,7 +1186,7 @@ export default function PoolView({ 取同线可选人, 行, 总数: 总数0, 分
         汇总={结果 || 截断 || 回收站只读 || 分线 ? (
           <>
             {回收站只读 && <div className="pool-note pool-bin-tip" role="note">{回收站只读提示}</div>}
-            {结果 && <ResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
+            {结果 && <PoolResultNote 文案={结果.文案} 没领到={结果.没领到} 关={() => set结果(null)} />}
             {/* G2：13 号灰字、写数 */}
             {截断 && <div className="muted pool-cut">公海里太多了，这里只列最近入池的 {数(总数)} 条；更早的请用搜索找</div>}
           </>

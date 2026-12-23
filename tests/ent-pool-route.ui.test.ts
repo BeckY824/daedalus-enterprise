@@ -60,7 +60,7 @@ beforeAll(async () => {
       <div style={{display:'flex'}}><nav style={{width:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
         <Pool 行={[...行,并行]} 总数={2} 当前页={1} pageSize={20} 快捷数={快捷数} 属性数={{全部:2,线索池:0,商机池:0,订单池:1,客户池:1}} 截断={false} 库里有 filters={{keyword:'',attr:'',quick:'',sort:''}} 能标无效 能恢复 能分配 users={[{id:'u1',name:'同事甲',email:'a'}]} 持有={null}/>
       </main></div></BusinessProvider></App>);
-    // E-604 三：导入后未沟通即放回小标 + 筛选（只有能看小标的才摆）
+    // E-604 三：导入后未沟通即退回小标 + 筛选（只有能看小标的才摆）
     const 标行=[{...行[0],导入未沟通:true},{...行[0],id:'c2',customerId:'c2',客户名:'没标的客户'}];
     window.__render3=(能看小标,筛)=>createRoot(document.getElementById('root')).render(<App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}>
       <div style={{display:'flex'}}><nav style={{width:window.innerWidth<768?0:220,flex:'none'}}/><main style={{flex:1,minWidth:0,padding:24}}>
@@ -288,7 +288,7 @@ it.each([1024, 1280, 1366])("公海页 %ipx：三态开着「号码不全 N」�
   }
 });
 
-// E-604 三：公海列表小标「导入后未沟通即放回」+ 筛选，只给销售管理、总管理、系统管理员；销售看不到
+// E-604 三：公海列表小标「导入后未沟通即退回」+ 筛选，只给销售管理、总管理、系统管理员；销售看不到
 it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公海页 %ipx 能看小标=%s：小标和筛选按权限出现，一行省略 + 悬停，不横向撑出", async (w, 能) => {
   const page = await browser.newPage({ viewport: { width: w, height: 800 } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
@@ -300,7 +300,7 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
     const 标 = page.locator(".pool-imp-tag");
     expect(await 标.count()).toBe(能 ? 1 : 0);
     if (能) {
-      expect(await 标.first().innerText()).toBe("导入后未沟通即放回");
+      expect(await 标.first().innerText()).toBe("导入后未沟通即退回");
       // 样式规则没被切断：小标右外边距 4px；公海属性标签（.pool-attr）外边距 0、底色仍走 --tag-bg
       expect(await 标.first().evaluate((e) => getComputedStyle(e).marginInlineEnd)).toBe("4px");
       // 本页没摆属性列也要验：造一个同类名的标签探针
@@ -312,13 +312,13 @@ it.each([[1280, true], [1280, false], [390, true], [390, false]] as const)("公�
       });
       expect(探.margin).toBe("0px");
       expect(探.bg).toBe(探.want);
-      expect(await page.locator(".pool-why-cell[title*='导入后未沟通即放回']").count()).toBe(1);
+      expect(await page.locator(".pool-why-cell[title*='导入后未沟通即退回']").count()).toBe(1);
       // 一行：标签和同格的文字不折行（胶囊整颗、原因文字整段省略，UI-1208g）
       expect(await page.locator(".pool-why-cell").first().evaluate((e) => getComputedStyle(e).whiteSpace)).toBe("nowrap");
     }
-    expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即放回" }).count() > 0).toBe(能);
+    expect(await page.locator("td, .pool-card").filter({ hasText: "导入后未沟通即退回" }).count() > 0).toBe(能);
     await page.getByRole("button", { name: /更多筛选/ }).click();
-    const 钮 = page.getByRole("button", { name: "导入后未沟通即放回" });
+    const 钮 = page.getByRole("button", { name: "导入后未沟通即退回" });
     expect(await 钮.count()).toBe(能 ? 1 : 0);
     if (能) {
       await 钮.click();

@@ -48,7 +48,6 @@
 /* 只看进度（市场角色、已分给圈外的人，P-看-06）：卡片照摆、点不进详情，不给手型 */
 .pipe-card.pipe-card-ro { cursor: default; }
 .pipe-card.pipe-card-ro:hover { border-color: var(--line); }
-.pipe-card:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .pipe-card-t { font-weight: 500; color: var(--ink); } /* 再加 .fulltext：一行、省略号、悬停看全文（11-04） */
 .pipe-card-m { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: var(--s2); margin-top: var(--s1); }
 /* 列宽固定以后底行放不下金额 + 负责人：金额一行写完，负责人挤不下就折到下一行，再长就换行写完，不省略 */
@@ -119,7 +118,7 @@
 /* 项目首页「新增项目」先选新客户 / 老客户（11-01）：两张整行可点的选项，说明长了折行 */
 .new-proj-pick { display: flex; flex-direction: column; gap: var(--s2); }
 .new-proj-opt { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); width: 100%; min-width: 0; padding: 12px 14px; text-align: start; font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; overflow-wrap: anywhere; }
-.new-proj-opt:hover:not(:disabled), .new-proj-opt:focus-visible { border-color: var(--brand); background: var(--brand-bg); }
+.new-proj-opt:hover:not(:disabled), .new-proj-opt:focus-visible { border-color: transparent; background: var(--brand-bg); }
 /* 分配的后果写在框里（原型 pr.assign / pr.autobatch）：一行一件事，前面一枚小标签；一起转走的项目一行一个、放不下省略、悬停看全 */
 .assign-sure { display: flex; flex-direction: column; gap: var(--s2); overflow-wrap: anywhere; }
 .assign-carry { display: flex; flex-direction: column; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; overflow-wrap: anywhere; }
@@ -176,7 +175,6 @@
 .cmdk-sec-h { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); }
 .cmdk-sec-all { padding: 0 var(--s1); border: 0; background: none; color: var(--text-muted); font: inherit; font-size: var(--fs-min); white-space: nowrap; flex-shrink: 0; cursor: pointer; }
 .cmdk-sec-all:hover { color: var(--brand); text-decoration: underline; }
-.cmdk-sec-all:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 4px; }
 /* ⌘K 搜不到（11-03 C10-2）：输入已在 lib/cmdk.ts 截断，这里只兜一手不撑出横滚 */
 .cmdk-sec.cmdk-none { font-size: var(--fs-note); color: var(--text-muted); overflow-wrap: anywhere; }
 /* 录回款少于应收（A5-4）：黄字一句，不拦保存 */
@@ -221,7 +219,7 @@
 .set-nav-i.on { background: var(--nav-on-bg); color: var(--nav-on-fg); }
 /* 卡片改进（11-23）页面底改白以后，白块（--nav-on-bg）压在白底上看不出选中的是哪栏：浅色下改铺 --hover 浅灰；暗黑的 --nav-on-bg 是品牌浅底，本来就认得出，不动 */
 :root:not([data-mode="dark"]) .set-nav-i.on { background: var(--hover); }
-/* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的仍有 :focus-visible 轮廓（12-07） */
+/* 鼠标点过的项不留 :focus 底色，只有当前项（.on）高亮；键盘 Tab 到的铺浅灰底（24-focus.css） */
 .set-nav-i:focus:not(:focus-visible):not(:hover):not(.on) { background: none; outline: none; }
 /* U-15：当前组的组名只加粗变品牌色，不铺底色；底色只给当前这一栏（.on），目录里同时只亮一处 */
 .set-nav-grp[aria-current="true"] b { color: var(--brand-deep); font-weight: 600; }
@@ -279,7 +277,7 @@
 /* ---------- 空状态 ----------
    antd 默认那个「暂无数据」只说「没有」。第一次打开的人要知道的是「接下来做什么」，
    所以这里是：一句这是什么、一句为什么有用、一排能点的动作。见 components/EmptyState.tsx */
-.empty-state { padding: 52px 24px; text-align: center; }
+.empty-state { padding: 52px 24px; text-align: center; white-space: normal; } /* 单行表（.dl-one-line）的格子不折行，会传进来把说明切掉半句 */
 .empty-state-t { font-size: var(--fs-section); font-weight: 600; color: var(--ink); }
 .empty-state-h { margin: 6px auto 0; max-width: 440px; font-size: var(--fs-note); line-height: 1.7; color: var(--text-muted); }
 .empty-state-a { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
@@ -304,9 +302,9 @@
 .chat-row-new { animation: chat-row-in var(--t) var(--ease-spring) backwards; cursor: default; }
 @keyframes chat-row-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
 .cli-q { font: inherit; font-size: var(--fs-note); color: var(--ink); background: var(--panel); border: 1px solid var(--border); border-radius: 999px; padding: 6px 13px; cursor: pointer; transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
-.cli-q:hover { border-color: var(--brand); color: var(--brand); }
+.cli-q:hover { border-color: var(--field-line); color: var(--brand); }
 /* ↑↓ 选中的那条。只靠 hover 的话键盘走到哪儿是看不见的 */
-.cli-q-on { border-color: var(--brand); color: var(--brand); background: var(--brand-bg); }
+.cli-q-on { border-color: transparent; color: var(--brand); background: var(--brand-bg); }
 /* 回答后面那排追问。缩进和回答对齐，看得出是「接着这一段」而不是新的一轮 */
 .cli-next { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s3); padding-left: 20px; }
 

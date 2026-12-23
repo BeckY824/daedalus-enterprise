@@ -2,7 +2,7 @@
 
 import UnsignedDateNote from "@/components/UnsignedDateNote";
 import { 待核旁注 } from "@/lib/project/amount-pending-words";
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Button, Card, Row, Col, Table, Tooltip, Typography } from "antd";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
@@ -12,6 +12,7 @@ import EmptyState, { 表格空态 } from "@/components/EmptyState";
 import FlipRows from "@/components/FlipRows";
 import { palette, categorical } from "@/lib/palette";
 import { 金额, 金额缩写 } from "@/lib/currency";
+import { useListKeep } from "@/lib/list-keep";
 import { 滚法 } from "@/lib/reduced-motion";
 import type { 项目现在, 项目一段, 人行现在, 人行一段 } from "./project-stats";
 import type { 按人异常 } from "@/lib/project/review-extras";
@@ -24,6 +25,9 @@ import { 字典of, 结局叫法, 后售培育名, type 出口叫法改动 } from
 import { 带批次 } from "@/lib/project/import-batch";
 import { 带统计起算, 带汇总标 } from "@/lib/enterprise/stats-start-pure";
 import { 已排除历史导入字 } from "@/lib/project/system-created";
+
+/** 按人金额下面那行「含待核 N 单」；没有不出 */
+const 待核行 = (n?: number) => (n ? <div className="muted" data-testid="owner-amount-pending">{待核旁注(n)}</div> : null);
 
 /**
  * 企业版只用项目时「数据」页的正文（10-26 用户：「「数据」页改成按项目统计」）。
@@ -100,7 +104,7 @@ function 异常列们<T extends { id: string }>(异常?: 按人异常) {
 /** 按负责人表（R-新12）：默认摆 10 行，多了「展开全部 N 人」；排序照旧在全部人上排（多的行按序号藏，不是先截再排） */
 const 默认人数 = 10;
 function useOwnerFold(总: number) {
-  const [全开, set全开] = useState(false);
+  const [全开, set全开] = useListKeep("list-keep:overview:stats-all", false);
   const 收 = 总 > 默认人数 && !全开;
   return {
     行类: (_: unknown, i: number) => (收 && i >= 默认人数 ? "stat-row-more" : ""),
@@ -210,9 +214,9 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
     { title: "商机", dataIndex: "商机", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.商机 - b.商机 },
     { title: "订单", dataIndex: "订单", width: 72, sorter: (a: 人行现在, b: 人行现在) => a.订单 - b.订单 },
     { title: "待认领", dataIndex: "待认领", width: 84, sorter: (a: 人行现在, b: 人行现在) => (a.待认领 ?? 0) - (b.待认领 ?? 0), render: (v: number | undefined) => v || 0 },
-    { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    { title: "商机金额", dataIndex: "商机金额", width: 140, align: "right" as const, sorter: (a: 人行现在, b: 人行现在) => a.商机金额 - b.商机金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.商机待核)}</> },
     // 服务端原来是「商机金额 + 订单金额」隐式倒序、没有一列对得上：定成「订单金额 ↓」并标箭头（前端排序，不改接口）
-    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number) => <span className="nowrap">{money(v)}</span> },
+    { title: "订单金额", dataIndex: "订单金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const, sorter: (a: 人行现在, b: 人行现在) => a.订单金额 - b.订单金额, render: (v: number, r: 人行现在) => <><span className="nowrap">{money(v)}</span>{待核行(r.订单待核)}</> },
     ...异常列们<人行现在>(异常数),
   ];
 
@@ -237,7 +241,7 @@ export function ProjectNowView({ 异常数, 已排除历史导入, 数, 本位�
       <漏斗与瀑布
         数={数}
         漏斗说明="看得到的全部项目走到了哪一步，含已结束的"
-        瀑布说明="线索阶段各进程停着几个、流出去几个（线索流失 / 判无效 / 项目合并 / 重复线索 / 放回公海），加上已转商机阶段的，垒到合计"
+        瀑布说明="线索阶段各进程停着几个、流出去几个（线索流失 / 判无效 / 项目合并 / 重复线索 / 退回公海），加上已转商机阶段的，垒到合计"
         空={{ title: "还没有项目", hint: "新建一条线索，或者从飞书 / Excel 导入，这里会按线索 → 商机 → 订单 → 交付数出来。" }}
         脚={已结束字}
       />
@@ -316,7 +320,7 @@ export function ProjectPeriodView({ 只看人, 异常数, 已排除历史导入,
     名字列((id) => 带批次(带汇总标(带统计起算(`/projects?ownerId=${encodeURIComponent(id)}`, 起算)), 批次)),
     数列("新建"), 数列("转商机", "转商机阶段"), 数列("转订单"), 数列("成功交付", "交付"),
     { title: "交付金额", dataIndex: "交付金额", width: 140, align: "right" as const, defaultSortOrder: "descend" as const,
-      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number) => <span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span> },
+      sorter: (a: 人行一段, b: 人行一段) => a.交付金额 - b.交付金额, render: (v: number, r: 人行一段) => <><span className="nowrap" style={{ fontWeight: 500 }}>{money(v)}</span>{待核行(r.交付金额待核)}</> },
     数列("没成", `${流失名} / ${丢单名}`),
     ...异常列们<人行一段>(异常数),
   ];

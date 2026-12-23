@@ -150,20 +150,25 @@ export function 指纹(s: string): string {
   return h.toString(16).padStart(8, "0");
 }
 
+/** 网址、内嵌数据、邮箱换成占位（数据库报错 lib/prisma-log-mask.ts 也用） */
+export const 抹网址邮箱 = (s: string): string =>
+  s
+    .replace(/\b(?:https?|wss?|file|blob|ftp):\/\/[^\s"'`<>]*/gi, "[url]")
+    .replace(/\bdata:[\w/+.-]+[;,][^\s"'`]*/gi, "[data]")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]");
+/** 电话、编号：5 位以上数字（中间可夹空格、横线、括号、点）换成 # */
+export const 抹长号 = (s: string): string => s.replace(/\+?\d[\d\s().-]{3,}\d/g, (x) => ((x.match(/\d/g)?.length ?? 0) >= 5 ? "#" : x));
+
 /** 报错原文 → 能落盘的一行（规则见文件头）。空的回 "" */
 export function 脱敏报错(原: unknown): string {
   if (typeof 原 !== "string" || !原) return "";
   // 只取第一行，控制字符去掉
   let s = 原.slice(0, 2000).split(/\r?\n/)[0].replace(/[\u0000-\u001f\u007f]/g, " ").trim();
   if (!s) return "";
-  s = s
-    .replace(/\b(?:https?|wss?|file|blob|ftp):\/\/[^\s"'`<>]*/gi, "[url]")
-    .replace(/\bdata:[\w/+.-]+[;,][^\s"'`]*/gi, "[data]")
-    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[email]")
+  s = 抹长号(抹网址邮箱(s)
     // 引号里的内容（中英文各种引号）：像标识符的留，其余换成 …
     .replace(/(["'`“‘「『《])([^"'`”’」』》]{0,300})(["'`”’」』》])/g, (_, a: string, 里: string, b: string) => (像标识符.test(里) ? `${a}${里}${b}` : `${a}…${b}`))
-    // 电话、编号：5 位以上数字（中间可夹空格、横线、括号、点）
-    .replace(/\+?\d[\d\s().-]{3,}\d/g, (x) => ((x.match(/\d/g)?.length ?? 0) >= 5 ? "#" : x))
+  )
     // id、令牌、哈希
     .replace(/\b[A-Za-z0-9_-]{20,}\b/g, "[id]");
   if (含中文.test(s)) return `中文提示#${指纹(s)}`;

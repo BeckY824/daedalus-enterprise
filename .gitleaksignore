@@ -60,3 +60,5 @@ ef2c8db9fda7361d9ab1a0478f5a0a748e2f6de3:tests/ent-prebrief.test.ts:generic-api-
 88caa75a654ac37c934a303466630656521bf35e:tests/ent-skill-score-1213a.test.ts:generic-api-key:487
 # 测试里飞书加密键的假值 k0123456789abcdef，被 generic-api-key 误判（12-17，PR 756 密钥扫描）。
 23d89c966033a5e85145bac90d47e937151a8d39:tests/feishu-reply-name-1217.test.ts:generic-api-key:91
+# 测试里给 LLM_API_KEY 填的编造占位值，被 generic-api-key 误判（12-23，PR 838 密钥扫描）。
+e8255da832fb86e4023df844401bb309f99b4ad4:tests/paste-batch-deadline.test.ts:generic-api-key:63

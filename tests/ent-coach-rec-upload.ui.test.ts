@@ -221,6 +221,27 @@ it("断网：一片重试 3 次还不行就停下写已传几成；网好了点�
   await page.close();
 });
 
+it("传着传着项目进了公海 / 没权限：说的是传文件的话，不说「再录」，也不给点了没用的「继续」", async () => {
+  for (const [在哪, 码, 因, 要] of [
+    ["/chunk/1/1", 409, "项目进了公海", "项目进了公海，这个文件不能再往里传了"],
+    ["/finish", 403, "你没有权限再录这个项目", "你没有权限再往这个项目传录音文件"],
+    ["/finish", 409, "项目进过公海或被删除过", "项目进过公海或被删除过，这次传的没留下：重新选一下这个文件再传"],
+  ] as const) {
+    const { page } = await open("form", { 草稿们: [] });
+    await page.evaluate(([尾, 状态, 话]) => {
+      const 原 = window.fetch;
+      window.fetch = (async (u: string, i?: RequestInit) => u.endsWith(尾) ? new Response(JSON.stringify({ error: 话 }), { status: 状态, headers: { "content-type": "application/json" } }) : 原(u, i)) as typeof fetch;
+    }, [在哪, 码, 因] as const);
+    await page.getByTestId("coach-topic-new").click();
+    await page.getByTestId("coach-review-upload").click();
+    await page.getByTestId("crec-file").setInputFiles(文件("通话录音.m4a", 6 * MB));
+    await page.getByTestId("crec-start").click();
+    await expect.poll(() => page.getByTestId("crec-upload").getByRole("alert").allInnerTexts()).toEqual([要]);
+    expect(await page.getByTestId("crec-resume").count()).toBe(0);
+    await page.close();
+  }
+});
+
 it("服务器忙（429）按 Retry-After 等、不算进 3 次重试：连着忙 6 回照样传完", async () => {
   const { page } = await open("form", { 草稿们: [] }, 1280, true);
   await page.evaluate(() => { (window as unknown as { __忙: number }).__忙 = 6; });

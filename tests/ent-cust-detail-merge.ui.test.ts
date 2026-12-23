@@ -4,6 +4,7 @@ import { build, type Plugin } from "esbuild";
 import path from "node:path";
 import { chromium, type Browser, type Page } from "playwright";
 import { 补全动作桩 } from "./helpers/action-stubs";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 /* 11-12 客户详情合并第 2 批（定稿 UI 客户详情-定稿UI-20261112.html）：客户和项目合成一页。
    真 CustomerDetail（RecordView + ProjectZone + 嵌入版 ProjectDetail）+ globals.css，只桩掉服务端动作。钉的是：
    页签切换后左栏「关键」跟着换；项目各动作、客户的动作都收进右上角「更多操作 ▾」（11-12 用户两颗「项目操作 / 客户操作」，11-21 教练点评改版 PR1 合成一颗、分组）；
@@ -68,11 +69,13 @@ const plugin: Plugin = { name: "cust-detail-merge", setup(b) {
 
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
-    import React from 'react';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
-    import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';
+    import React from 'react';import {Button} from 'antd';import {createRoot} from 'react-dom/client';import {flushSync} from 'react-dom';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
+    import {设列表主人} from '@/lib/list-return';import {清会话偏好} from '@/lib/local-pref';import CustomerDetail from '@/app/(app)/customers/[id]/CustomerDetail';import {项目画像项,字典定义} from '@/lib/enterprise/dict-kinds';import RestrictedCustomerDetail from '@/app/(app)/customers/[id]/RestrictedCustomerDetail';import MergedIntoLine from '@/app/(app)/projects/[id]/MergedIntoLine';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';import {合并桥} from '@/app/(app)/customers/[id]/merge-bridge';import {QuickNurtureProvider} from '@/components/QuickNurture';
     // 合并客户第一批（11-25）：合并口 由客户页画好递进来，这里放个探针，把 RecordView 经 merge-bridge 递来的请求写出来
     function 合并探针(){const {请求,收}=React.useContext(合并桥);return 请求?<div data-testid='merge-probe'>{JSON.stringify({...请求,次:undefined})}<button type='button' onClick={收}>收</button></div>:null}
-    const root=createRoot(document.getElementById('root'));
+    const root=createRoot(document.getElementById('root'));window.__离开=()=>flushSync(()=>root.render(null));window.__换人=设列表主人;window.__清=清会话偏好;
+    // T-0838：一键建培育两个动作（布局里那层 Provider）
+    const 一键={能建:async()=>window.__能一键,建:async()=>({ok:false,error:'桩'})};
     const 人=(id,name,isPrimary)=>({id,name,position:'采购',phone:'1381200000'+id.slice(1),email:null,wechat:null,isPrimary,remark:null,updatedAt:'2026-01-01T00:00:00.000Z'});
     const contacts=[人('c1','王总',true),人('c2','李工',false),人('c3','陈经理',false)];
     // D3：8 位联系人（超长名字、没填名字、超长号码）
@@ -100,10 +103,12 @@ beforeAll(async () => {
     const 页签们=[{id:'p1',name:项目们.p1.name,节点:'方案报价',阶段:'商机',结局:null},{id:'p2',name:项目们.p2.name,节点:'需求确认',阶段:'商机',结局:null}];
     // 项目多（审查 #1）：再补 6 个只有页签的项目，一共 8 个
     const 多页签=[...页签们,...Array.from({length:6},(_,i)=>({id:'q'+i,name:'第'+(i+3)+'个项目'+长,节点:i===0?'丢单':'需求确认',阶段:i%2?'订单':'线索',结局:i===0?'丢单':null}))];
+    // T-0846：在公海里的客户（换掉整份 customer）
+    const 公海客户=(pool)=>({id:'a',extra:null,name:'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:null,salesOwnerName:null,signedAmount:0,updatedAt:new Date(${基准时钟}).toISOString(),pool});
     // 导航收成 56 宽的图标栏；名单在 1214 以上摆着（lib/roster.ts 名单门槛，再窄收成抽屉），手机没有导航
     const 名单=<aside className='pane pane-roster'><div className='pane-h'><span className='pane-t'>客户</span></div><div className='pane-rows'>{Array.from({length:20},(_,i)=><div key={i}>客户{i}</div>)}</div></aside>;
     window.__render=(o={})=>{
-      window.__sp=o.地址||'';window.__换=undefined;
+      window.__sp=o.地址||'';window.__换=undefined;window.__能一键=o.新建沟通;
       const 签0=o.空?[]:o.售后签?[{id:'p8',name:项目们.p8.name,节点:'交付结清',阶段:'订单',结局:'交付结清'}]:o.多?(o.末?[...多页签.slice(1),多页签[0]]:多页签):o.单?[页签们[0]]:页签们;
       // 11-23 合同号式项目名：按位置换掉页签的名字
       const 签=o.名们?签0.map((t,i)=>({...t,name:o.名们[i]??t.name})):签0;
@@ -118,16 +123,19 @@ beforeAll(async () => {
       // 教练点评改版 PR1：当前项目的教练主题（能发 = 服务端按 P-教练-11/12/13 算好的），按角色给；只读管理员看得到主题但不能发
       if(当前&&o.点评!==undefined) 当前.教练主题={们:[],能发:o.点评,填写人:{id:'qa',name:'QA',身份:'销售教练'},负责人:{id:'u2',name:'同事乙'},项目名:当前.p.name,当前节点:'方案报价',待回复数:0,冻结:false};
       flushSync(()=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={{...DEFAULT_BUSINESS,projectMode:true}}><div className='shell rail-mini'>{innerWidth>=768&&<nav className='rail' aria-label='主导航'/>}{innerWidth>=1214&&名单}<main className='main app-content' style={{padding:'22px 26px'}}><div>
+        <QuickNurtureProvider value={o.新建沟通?一键:null}>
         <CustomerDetail customer={{id:'a',extra:null,name:o.公司名||'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z',pool:null}}
           contacts={o.空人?[{...人('c1','王总',true),position:null,phone:null}]:o.八人?八人:o.挂一位?[人('c1','王总',true),{...人('c2','李工',false),挂靠:{linkId:'L1',note:null,主客户Id:'k9',主客户名:'主客户甲',主客户看得到:true,能改:false}}]:contacts} {...(o.名片?{联系人分类附件数:{c1:{名片:1,相册:0},c2:{名片:0,相册:0},c3:{名片:0,相册:2}}}:{})} {...(o.历史?{换负责人记录:o.线撤!==undefined?换负责人.map(r=>({...r,kind:'assign'})):换负责人}:{})} {...(o.线撤!==undefined?{线撤:o.线撤}:{})} contracts={[]} tasks={[{id:'t1',title:'周五带合同上门',dueAt:new Date(${基准时钟}+3*86400000).toISOString(),done:false}]} plan={null}
-          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={客户沟通} followUpsHasMore={false}
+          users={[{id:'qa',name:'QA',email:'qa@x'},{id:'u2',name:'同事乙',email:'b@x'}]} channels={[]} aiEnabled={false} followUps={o.没沟通?[]:客户沟通} followUpsHasMore={false}
           项目们={签.map(t=>({id:t.id,name:t.name,phase:'商机',node:t.节点,result:null,pooledAt:null,amount:0,currency:'CNY'}))} 参与项目们={[]} 关联们={[]} 旺旺们={[]}
-          跟进去处={[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null},...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
+          跟进去处={[...(o.没在推?[]:[{id:'p1',名:'项目一',主:true,结束:false,说明:null,下一步:null,下一步文字:null,...(o.都不能记?{能记:false}:{})}]),...(o.售后签?[{id:'p8',名:'交付项目乙',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.售后?[{id:'p9',名:'交付项目甲',主:true,结束:true,说明:'已结束',下一步:null,下一步文字:null,能记:false,能记售后:true}]:[]),...(o.关联在推?[{id:'px',名:'别家在推项目',主:false,结束:false,说明:null,下一步:null,下一步文字:null,能记:true}]:[])]} 待办计划={[]} 能放公海 新建项目={{节点们:['线索验证'],要下一步:false}}
           只读={o.只读?'全':false} 管理员只读={!!o.管理员只读} 仅看可建项目={!!o.仅看可建} {...(o.合并?{合并口:<合并探针/>,能合并:o.合并,并入话:o.并入话??null}:{})} {...(o.不能转?{能转让客户:false}:{})} {...(o.不能放?{能放公海:false}:{})}
           三态条={o.提醒?{状态:'沉睡',文字:'满 90 天没有有效沟通，也可以用右上角「客户操作」转让或退回公海',悬停:'满 90 天没有有效沟通',旁注:null,按钮们:[{动作:'继续持有',字:'我还在跟',说明:'顺延 30 天',要理由:false,主:true}]}:null}
-          项目数据={{customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
+          项目数据={{...(o.速览?{AI卡钮:<Button type='text' size='small'>战前速览</Button>}:{}),customerId:'a',页签们:签,锁数:o.锁数??0,当前,...(o.新建沟通?{新建沟通:o.新建沟通}:{}),...(o.只看在推?{只看进度在推:true}:{}),...(o.只看?{只看进度数:o.只看,只看进度去:'/customers?q=%E7%94%B2&hl=p9',...(o.按部门?{只看进度按部门:true}:{})}:{})}}
+          {...(o.只看某人?{待办挡话:o.只看某人,能新建项目:false}:{})}
           {...(o.疑似?{疑似重复数:o.疑似.数,疑似重复只公海:o.疑似.只公海}:{})}
-          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})}/>
+          {...(o.领取||{})} {...(o.能恢复?{恢复无效:async()=>({ok:true,updated:1,unchanged:0})}:{})} {...(o.公海?{customer:公海客户(o.公海)}:{})}
+          {...(o.号码?{号码种类:[{名:'手机',kind:'phone',active:true},{名:'座机',kind:'landline',active:true},{名:'WhatsApp',kind:'whatsapp',active:true}]}:{})}/></QuickNurtureProvider>
       </div></main></div></BusinessProvider></App></ConfigProvider>));
     };
     // 受限客户详情（只负责项目的人）：同一套项目区 + 嵌入版 ProjectDetail，左栏客户只读卡
@@ -147,7 +155,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 参 = { 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
+type 参 = { 速览?: boolean; 能恢复?: boolean; 只看在推?: boolean; 公海?: { reason: string; 无效?: boolean; 别线?: boolean }; 领取?: { 能领?: boolean; 原负责人领不回?: boolean }; 都不能记?: boolean; 进来?: string; 只看某人?: string; 新建沟通?: { 能: true } | { 能: false; 原因?: string }; 没在推?: boolean; 关联在推?: boolean; 没沟通?: boolean; 空人?: boolean; 线撤?: { 可撤: boolean; 原因?: string } | null; 疑似?: { 数: number; 只公海: boolean }; 合并?: { 客户: boolean; 联系人: boolean }; 挂一位?: boolean; 并入话?: string; 组员?: boolean | "只看"; 名片?: boolean; 名们?: string[]; hash?: string; 项目改?: Record<string, unknown>; 八人?: boolean; 历史?: boolean; 号码?: boolean; 单?: boolean; 末?: boolean; 选?: string; 空?: boolean; 只读?: boolean; 锁数?: number; 公司名?: string; 多?: boolean; 地址?: string; 删?: boolean; 领不了?: boolean; 提醒?: boolean; 点评?: boolean; 不能转?: boolean; 不能放?: boolean; 售后?: boolean; 售后签?: boolean; 只看?: number; 按部门?: boolean; 仅看可建?: boolean; 管理员只读?: boolean };
 /** 右上角下拉（11-21 教练点评改版 PR1：「发起点评 ▾」「更多操作 ▾」；原 11-12「AI / 项目操作 / 客户操作」）：点开，返回菜单 */
 const 开菜单 = async (page: Page, 名: "更多操作" | "发起点评") => {
   await page.locator(".rec-head-acts").getByRole("button", { name: new RegExp(名) }).click();
@@ -171,7 +179,7 @@ async function 开(width: number, o: 参 = {}, height = 800) {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
   await page.route("http://cust-merge.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
-  await page.goto("http://cust-merge.test/customers/a" + (o.hash ?? "")); await page.addStyleTag({ content: 读全局样式() });
+  await page.goto("http://cust-merge.test/customers/a" + (o.进来 ?? "") + (o.hash ?? "")); await page.addStyleTag({ content: 读全局样式() });
   await page.addScriptTag({ content: bundle });
   await 画(page, o);
   return { page, errors };
@@ -1050,7 +1058,7 @@ it("[D2 · M1-c] 四个宽度 × 超长公司名：页头不撑破、头像和�
       const 头 = await page.evaluate(() => {
         const r = (s: string) => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { x: Math.round(b.left), y: Math.round(b.top), 右: Math.round(b.right), 底: Math.round(b.bottom), 宽: Math.round(b.width), 高: Math.round(b.height) }; };
         const 名 = document.querySelector(".rec-head-name") as HTMLElement;
-        return { 头: r(".rec-head"), 钮: r(".rec-head > .pane-toggle"), 像: r(".rec-head-av"), 名格: r(".rec-head-id"), 名: r(".rec-head-name"), 行数: Math.round(名.getBoundingClientRect().height / parseFloat(getComputedStyle(名).lineHeight)), 截了: 名.scrollHeight > 名.clientHeight + 1 || 名.scrollWidth > 名.clientWidth + 1,
+        return { 头: r(".rec-head"), 钮: r(".back-to-list-row > .pane-toggle"), 像: r(".rec-head-av"), 名格: r(".rec-head-id"), 名: r(".rec-head-name"), 行数: Math.round(名.getBoundingClientRect().height / parseFloat(getComputedStyle(名).lineHeight)), 截了: 名.scrollHeight > 名.clientHeight + 1 || 名.scrollWidth > 名.clientWidth + 1,
           按钮们: [...document.querySelectorAll(".rec-head-acts > .ant-btn")].map(b => { const x = b.getBoundingClientRect(); return { y: Math.round(x.top), 高: Math.round(x.height), 宽: Math.round(x.width) }; }) };
       });
       expect(头.名格!.右, `宽 ${w} 名字那格不出页头`).toBeLessThanOrEqual(头.头!.右 + 1);
@@ -1067,7 +1075,7 @@ it("[D2 · M1-c] 四个宽度 × 超长公司名：页头不撑破、头像和�
       } else {
         expect(头.行数, "手机两行").toBe(2);
         expect(头.钮).toMatchObject({ 宽: 44, 高: 44 });
-        expect(头.钮!.y + 头.钮!.高 / 2, "名单钮和头像同一行").toBeCloseTo(像中, 0);
+        expect(头.钮!.底, "名单钮收进返回行，在头像上面一行（X7）").toBeLessThanOrEqual(头.像!.y);
         for (const b of 头.按钮们) { expect(b.高).toBe(40); expect(b.y).toBeGreaterThanOrEqual(头.名格!.底); }
         expect(Math.abs(头.按钮们[0].宽 - 头.按钮们[1].宽), "两颗各半").toBeLessThanOrEqual(1);
       }
@@ -1601,7 +1609,7 @@ it("[12-02] 联系人「和另一位合成」：有权时每位都递——自�
   } finally { await page.close(); }
 });
 
-it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那句摆在「← 回到客户列表」一行右端，一行省略、不推版面（那一行还是 24 高、页头不下移），能关、关了地址去掉 merged", async () => {
+it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那句摆在「← 返回客户列表」一行右端，一行省略、不推版面（那一行还是 24 高、页头不下移），能关、关了地址去掉 merged", async () => {
   const 话 = "NO.00012「" + "超长的被并客户名称".repeat(5) + "」已并入这位客户，原来的链接都会跳到这里";
   for (const 宽 of [390, 1024, 1280]) {
     const { page, errors } = await 开(宽, { 合并: { 客户: true, 联系人: true }, 地址: "merged=b" });
@@ -1617,7 +1625,7 @@ it("[合并客户第一批 11-25] ?merged= 旧链接进来：「已并入」那�
       const 字 = 条.locator(".mrg-landed-t");
       expect(await 字.evaluate((e) => [getComputedStyle(e).textOverflow, e.scrollWidth > e.clientWidth, e.getAttribute("title")])).toEqual(["ellipsis", true, 话]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-      // 「回到客户列表」还看得见
+      // 「返回客户列表」还看得见
       expect((await page.getByTestId("back-to-list").boundingBox())!.width).toBeGreaterThan(20);
       await 条.getByRole("button", { name: "关掉这条提示" }).click();
       expect(await 条.count()).toBe(0);
@@ -1984,3 +1992,282 @@ it("没有入口：普通只读 / 纯教练 / 兼教练未入组 / 建档人只�
     } finally { await page.close(); }
   }
 });
+
+// T-0847：右栏窄卡（1440 / 1280 摆右栏，390 整宽）里合同号、下一步时间都要看得全、点得到；手机没有悬停，不能靠省略号
+it("窄卡（T-0847）：24 位和 60 位合同号整串看得见；下一步文字再长，改时间那颗按钮也在卡里、点得到", async () => {
+  const 号 = ["HT-0000-ABCDEFGH-0001-XY", "NO-SPACE-".repeat(7).slice(0, 60), "短-1"];
+  const 合同卡 = { projectId: "p1", 合同们: 号.map((contractNo, i) => ({ id: `k${i}`, contractNo, kind: i ? "补充协议" : "主合同", amount: 1234567.89, currency: "CNY", status: "生效" })), 合计: [{ 币种: "CNY", 数: 3703703.67 }], 能写: true, 结算已确认: false, 项目格: { 数: null, 币: null } };
+  for (const w of [1440, 1280, 390]) for (const 文 of ["约客户看样", "带样品上门给客户看，顺便确认交期和付款方式".repeat(4), "https://example.test/" + "a".repeat(80)]) {
+    const { page, errors } = await 开(w, { 单: true, 项目改: { 合同卡, nextStepText: 文, nextStepAt: "2000-01-02T02:00:00.000Z", nextStepShow: "2000-01-02 10:00", 能改下一步时间: true } });
+    try {
+      await page.addStyleTag({ path: path.resolve("src/app/(app)/projects/[id]/contract-card.css") });
+      const 出 = await page.evaluate(() => {
+        const 卡内 = (e: Element, 卡: Element) => { const r = e.getBoundingClientRect(), c = 卡.getBoundingClientRect(); return r.width > 0 && r.left >= c.left && r.right <= c.right; };
+        const 合 = document.querySelector('[data-testid="project-contracts-card"]')!, 资 = document.querySelector(".proj-info")!;
+        const 钮 = 资.querySelector('[aria-label="改下一步时间"]')!, 格 = 钮.closest(".proj-info-row")!.children[1] as HTMLElement;
+        const 件 = [...合.querySelectorAll(".pc-row > *, .pc-ops > button")];
+        return {
+          号: [...合.querySelectorAll<HTMLElement>(".pc-no")].map((e) => [e.innerText, e.scrollWidth <= e.clientWidth && 卡内(e, 合)]),
+          合同件都在卡里: 件.every((e) => 卡内(e, 合)),
+          钮在卡里: 卡内(钮, 资), 钮不截: 钮.scrollWidth <= 钮.clientWidth,
+          文字不截: 格.scrollWidth <= 格.clientWidth && 格.scrollHeight <= 格.clientHeight + 1,
+          横滚: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      expect(出, `${w} ${文.slice(0, 8)}`).toEqual({ 号: 号.map((n) => [n, true]), 合同件都在卡里: true, 钮在卡里: true, 钮不截: true, 文字不截: true, 横滚: 0 });
+      await page.locator(".proj-info").getByRole("button", { name: "改下一步时间" }).click();
+      await page.locator(".ant-picker-dropdown:visible").waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+}, 120_000);
+
+/* T-0838：客户没有在推项目时，沟通记录卡头也有「新建沟通」（服务端 能一键建培育 说能才给），点开就是现成那个框，里面有「建一个培育项目」 */
+const 沟通卡of = (page: Page) => page.locator(".rec-zone .cd-comm");
+const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+for (const 宽 of [1280, 390]) {
+  it(`[T-0838] ${宽}：一个项目都没有——卡头「新建沟通」、空态那句对得上；点开框里有「建一个培育项目」；不横滚`, async () => {
+    const { page, errors } = await 开(宽, { 空: true, 没在推: true, 没沟通: true, 新建沟通: { 能: true } });
+    try {
+      const 卡 = 沟通卡of(page);
+      expect(await 卡.innerText()).toContain("点右上「新建沟通」记一条");
+      expect(await 卡.getByRole("button", { name: "更多沟通操作" }).count()).toBe(0);
+      expect(await 不横滚(page)).toBe(true);
+      await 卡.getByRole("button", { name: "新建沟通" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "建一个培育项目" }).waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it(`[T-0838] ${宽}：只有交付结清的项目（有页签 / 没页签）——主按钮「新建沟通」，「记售后回访」收进旁边的下拉，各开各的框；不横滚`, async () => {
+    for (const o of [{ 售后签: true }, { 空: true, 售后: true }] as 参[]) {
+      const { page, errors } = await 开(宽, { ...o, 没在推: true, 新建沟通: { 能: true } });
+      try {
+        const 卡 = 沟通卡of(page), 头 = 卡.locator(".ant-card-head").first();
+        expect(await 头.getByRole("button", { name: "新建沟通" }).count()).toBe(1);
+        expect(await 头.getByRole("button", { name: "记售后回访" }).count()).toBe(0);
+        const 框 = (await 头.boundingBox())!, 钮 = (await 头.locator(".split-btn").boundingBox())!;
+        expect(钮.x).toBeGreaterThanOrEqual(框.x);
+        expect(钮.x + 钮.width).toBeLessThanOrEqual(框.x + 框.width + 0.5);
+        expect(await 不横滚(page)).toBe(true);
+        await 头.getByRole("button", { name: "更多沟通操作" }).click();
+        await page.getByRole("menuitem", { name: "记售后回访" }).click();
+        const 售后框 = page.getByRole("dialog");
+        await 售后框.waitFor();
+        expect(await 售后框.innerText()).toContain("记售后回访");
+        expect(await 售后框.getByRole("button", { name: "建一个培育项目" }).count()).toBe(0);
+        await 售后框.getByRole("button", { name: /取\s*消/ }).click();
+        await 售后框.waitFor({ state: "hidden" });
+        await 头.getByRole("button", { name: "新建沟通" }).click();
+        await page.getByRole("dialog").getByRole("button", { name: "建一个培育项目" }).waitFor();
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }
+  });
+}
+
+it("[T-0838] 只有丢单的项目：停在它的页签上，卡头也是「新建沟通」", async () => {
+  const { page } = await 开(1280, { 单: true, 没在推: true, 新建沟通: { 能: true }, 项目改: { 能记沟通: false, result: "丢单" } });
+  try {
+    await 沟通卡of(page).getByRole("button", { name: "新建沟通" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "建一个培育项目" }).waitFor();
+  } finally { await page.close(); }
+});
+
+it("[T-0838] 不能一键建的：不摆按钮，说得清的写原因；空态不再叫人点一颗没有的按钮；整页只读的什么都不给", async () => {
+  const 原因 = "市场管理不能在项目上记沟通";
+  for (const o of [{ 空: true }, { 单: true, 项目改: { 能记沟通: false, result: "丢单" } }] as 参[]) {
+    const { page } = await 开(1280, { ...o, 没在推: true, 没沟通: true, 新建沟通: { 能: false, 原因 } });
+    try {
+      const 卡 = 沟通卡of(page);
+      expect(await 卡.getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+      expect(await 卡.getByText(原因).count()).toBe(1);
+      expect(await 卡.innerText()).not.toContain("点右上");
+      await 画(page, { ...o, 没在推: true, 没沟通: true, 新建沟通: { 能: false } });
+      expect(await 卡.getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+      expect(await 卡.innerText()).not.toContain("点右上");
+      await 画(page, { ...o, 没在推: true, 没沟通: true, 只读: true, 新建沟通: { 能: true } });
+      expect(await 卡.getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+      expect(await 卡.innerText()).not.toContain("点右上");
+    } finally { await page.close(); }
+  }
+});
+
+it("[T-0838] 自己没有在推项目、只关联在别家在推项目上：点「新建沟通」不选、不列那个关联项目，框里给一键建；自己有在推的照旧两个都能选", async () => {
+  const { page } = await 开(1280, { 空: true, 没在推: true, 关联在推: true, 新建沟通: { 能: true } });
+  try {
+    await 沟通卡of(page).getByRole("button", { name: "新建沟通" }).click();
+    const 框 = page.getByRole("dialog");
+    await 框.getByRole("button", { name: "建一个培育项目" }).waitFor();
+    expect(await 框.innerText()).not.toContain("别家在推项目");
+  } finally { await page.close(); }
+  // 没有页签能记、也不是一键（卡头没有这颗）：从 ?do=followup 进来照旧列自己的和关联的
+  const 二 = await 开(1280, { 关联在推: true, hash: "?do=followup" });
+  try {
+    const 框 = 二.page.getByRole("dialog");
+    await 框.getByLabel("关联项目").click();
+    const 项 = 二.page.locator(".ant-select-item-option");
+    await 项.first().waitFor();
+    expect(await 项.allInnerTexts()).toEqual(["项目一", "别家在推项目（关联）"]);
+  } finally { await 二.page.close(); }
+});
+
+it("[T-0838] 手机宽：「⋯」和旁边的收起箭头点击区都到 44，两颗不叠、卡头不变高", async () => {
+  const 量 = async (page: Page) => (await 沟通卡of(page).locator(".ant-card-head").first().boundingBox())!.height;
+  const { page } = await 开(390, { 空: true, 售后: true, 没在推: true, 新建沟通: { 能: true } });
+  try {
+    const 头 = 沟通卡of(page).locator(".ant-card-head").first();
+    const 多 = (await 头.getByRole("button", { name: "更多沟通操作" }).boundingBox())!, 收 = (await 头.getByRole("button", { name: "收起沟通记录" }).boundingBox())!;
+    for (const b of [多, 收]) { expect(b.width).toBeGreaterThanOrEqual(44); expect(b.height).toBeGreaterThanOrEqual(44); }
+    expect(收.x).toBeGreaterThanOrEqual(多.x + 多.width - 1.5);
+    const 高 = await 量(page);
+    await 画(page, { 空: true, 没在推: true, 新建沟通: { 能: true } });
+    expect(Math.abs(高 - await 量(page))).toBeLessThanOrEqual(1);
+    expect(await 不横滚(page)).toBe(true);
+  } finally { await page.close(); }
+});
+
+/* T-0846：客户在公海、同事另有在推项目——沟通卡和记沟通框里那句原因，说的是这个人当下真能做的：能领的先领取；领不了的不叫他领 */
+it("[T-0846] 客户在公海、同事有在推项目：能领 / 角色不能领 / 原负责人 / 标了无效各说各的；不在公海照旧", async () => {
+  const 底: 参 = { 空: true, 没沟通: true, 锁数: 1, 新建沟通: { 能: false, 原因: 沟通都不能记话 } };
+  const 公海 = { reason: "手动" };
+  const 该: [参, string, number][] = [
+    [{ 公海 }, "这位客户在公海：先点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个", 1],
+    [{ 公海, 领取: { 能领: false } }, "这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通", 0],
+    [{ 公海, 领取: { 原负责人领不回: true } }, "这位客户在公海：原负责人不能领回，等同事领取后由 TA 记沟通", 0],
+    [{ 公海: { ...公海, 无效: true } }, "这位客户标了无效，领不了也不能记沟通，要系统管理员先恢复", 0],
+    [{ 公海: { ...公海, 无效: true }, 能恢复: true }, "这位客户标了无效，领不了也不能记沟通：先点「恢复」", 0],
+    [{}, 沟通都不能记话, 0],
+  ];
+  const { page, errors } = await 开(1280, { ...底, 没在推: true });
+  try {
+    for (const [o, 话, 领] of 该) {
+      await 画(page, { ...底, 没在推: true, ...o });
+      expect(await page.getByTestId("cust-comm-why").innerText()).toBe(话);
+      // 叫人点「领取」的，页面上真有能点的那颗；没叫的没有
+      expect(await page.locator(".rec-pool").getByRole("button", { name: "领取", disabled: false }).count(), 话).toBe(领);
+      expect(await page.locator(".rec-pool").getByRole("button", { name: "恢复", disabled: false }).count(), 话).toBe(o.能恢复 ? 1 : 0);
+    }
+    await 画(page, { ...底, 没在推: true, 公海: { ...公海, 别线: true } });
+    expect(await page.getByTestId("cust-comm-why").innerText()).toBe("这位客户在公海：不是你业务线的，由本线销售领取后记沟通");
+    // 页头「领取」跟着置灰，停上去说同一句
+    const 头领取 = page.locator(".rec-pool").getByRole("button", { name: "领取" });
+    expect(await 头领取.count()).toBe(1);
+    expect(await 头领取.isDisabled()).toBe(true);
+    await 头领取.hover({ force: true });
+    await page.getByRole("tooltip").filter({ hasText: "不是你业务线的，由本线销售领取后记沟通" }).waitFor();
+    await page.close();
+    // 框里那句（?do=followup 进来的）和卡上同一句
+    for (const [o, 话] of [该[0], 该[4], 该[5]]) {
+      const 框 = await 开(390, { ...底, 都不能记: true, ...o, 进来: "?do=followup" });
+      await expect.poll(() => 框.page.locator(".fu-np-note").innerText()).toBe(话);
+      await 框.page.close();
+    }
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+/* T-0893 ②：分出去的项目还在推、自己只能看进度——沟通卡没有「新建沟通」，要写原因；不带项目名和负责人 */
+it("[T-0893] 只看进度、分出去的还在推：沟通卡写「由项目负责人记」；都结束了不写；客户在公海照公海那句", async () => {
+  const 底: 参 = { 空: true, 没沟通: true, 没在推: true, 只读: true, 只看: 1 };
+  const { page, errors } = await 开(1280, { ...底, 只看在推: true });
+  try {
+    const 原因 = page.getByTestId("cust-comm-why");
+    expect(await 原因.innerText()).toBe("你只能看这位客户的进度，沟通由项目负责人记");
+    expect(await 沟通卡of(page).getByRole("button", { name: "新建沟通" }).count()).toBe(0);
+    // 同一张卡上还给「记售后回访」（自己另有交付结清的）：话里把两样分清，页签上的和没页签的都是
+    for (const o of [{ 售后签: true, 没在推: true, 只看在推: true }, { 空: true, 没沟通: true, 没在推: true, 只看: 1, 只看在推: true, 售后: true }] as 参[]) {
+      await 画(page, o);
+      expect(await 原因.innerText()).toBe("在推的项目你只能看进度，沟通由项目负责人记；交付结清的项目可以记售后回访");
+      expect(await 沟通卡of(page).getByRole("button", { name: "记售后回访" }).count()).toBeGreaterThan(0);
+    }
+    await 画(page, 底);
+    expect(await 原因.count()).toBe(0);
+    await 画(page, { ...底, 只看在推: true, 公海: { reason: "手动" }, 领取: { 能领: false } });
+    expect(await 原因.innerText()).toBe("这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("离开再回来（T-0903）：「这位客户全部」、沟通类型、其余联系人展开刷新后都还在，沟通搜索词刷新就没了；新点进来的回默认；别的项目各记各的", async () => {
+  const { page, errors } = await 开(1366, { 八人: true });
+  const 回来 = async (o: 参 = { 八人: true }) => { await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle }); await 画(page, o); };
+  try {
+    const 搜 = page.locator(".rec-zone .proj-search input"), 卡 = page.locator(".cd-comm"), 其余 = page.locator(".rec-contact-rest-btn"), 类型 = 卡.locator(".rec-chip").nth(1);
+    await 搜.fill("项目一");
+    await 其余.click();
+    await 回来();
+    expect(await 搜.inputValue()).toBe("");
+    expect(await 其余.getAttribute("aria-expanded")).toBe("true");
+    await 卡.getByRole("button", { name: "这位客户全部" }).click();
+    await 类型.click();
+    await 回来();
+    expect(await 卡.getByRole("button", { name: "这位客户全部" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await 类型.getAttribute("aria-pressed")).toBe("true");
+    await 画(page, { 八人: true, 选: "p2" });
+    expect(await 卡.getByRole("button", { name: "本项目" }).getAttribute("aria-pressed")).toBe("true");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+  const 新 = await 开(1366, { 八人: true });
+  expect(await 新.page.locator(".rec-contact-rest-btn").getAttribute("aria-expanded")).toBe("false");
+  await 新.page.close();
+});
+
+it("沟通搜索词只在页面内存（T-0903 第二轮）：切走回来还在；换项目、换账号是空的；清会话偏好后没了；sessionStorage 里没有原词", async () => {
+  const { page, errors } = await 开(1366);
+  type 窗 = { __离开: () => void; __换人: (id: string) => void; __清: () => void };
+  const 搜 = page.locator(".rec-zone .proj-search input");
+  const 切走 = () => page.evaluate(() => (window as unknown as 窗).__离开());
+  const 换人 = (id: string) => page.evaluate((id) => (window as unknown as 窗).__换人(id), id);
+  const 存着 = () => page.evaluate(() => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]));
+  try {
+    // 刷新进来的算「回来」，后面切走再画就会还原（真外壳点左栏那条路在 nav-memory.ui.test.ts）
+    await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
+    await 换人("甲"); await 画(page, {});
+    await 搜.fill("编造搜索词");
+    expect(await 存着()).not.toContain("编造搜索词");
+    await 切走(); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("编造搜索词");
+    await 画(page, { 选: "p2" });
+    expect(await 搜.inputValue()).toBe("");
+    await 切走(); await 换人("乙"); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("");
+    await 切走(); await 换人("甲"); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("编造搜索词");
+    await 切走(); await page.evaluate(() => (window as unknown as 窗).__清()); await 画(page, {});
+    expect(await 搜.inputValue()).toBe("");
+    expect(await 存着()).not.toContain("编造搜索词");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+for (const 宽 of [1280, 390]) it(`设了「只看某人」、自己名下的客户（T-0929）${宽} 宽：空状态「＋ 新建项目」和「更多操作」里那项都灰着写原因`, async () => {
+  const 话 = "你设了「只看某人」，只能看，不能改，要改请找管理员";
+  const { page, errors } = await 开(宽, { 空: true, 只看某人: 话 });
+  try {
+    const 空 = page.getByTestId("project-zone-empty");
+    expect(await 空.getByRole("button", { name: /新建项目/ }).isDisabled()).toBe(true);
+    expect(await 空.locator(".why-off[data-off]").getAttribute("aria-description")).toBe(话);
+    expect(await 菜单项们(await 开菜单(page, "更多操作"))).toContain(`⊘新建项目 ${话}`);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("右栏「项目资料」卡头带「战前速览」（T-0912）：标题和收起钮同一条线；钮放不下落到下一行时和标题左边对齐，放得下就一行靠右", async () => {
+  for (const [宽, 折] of [[1440, false], [1280, true], [1024, true]] as const) {
+    const { page } = await 开(宽, { 速览: true });
+    try {
+      const r = await page.evaluate(() => {
+        const 卡 = document.querySelector(".cd-side .proj-info")!, 字 = document.createRange();
+        const 钮 = [...卡.querySelectorAll(".ant-card-head .cd-card-acts button")], 速 = 钮.find((x) => x.textContent === "战前速览")!;
+        字.selectNodeContents(速);
+        const 盒 = (e: Element | Range) => { const b = e.getBoundingClientRect(); return { 左: b.left, 右: b.right, 中: (b.top + b.bottom) / 2 }; };
+        return { 题: 盒(卡.querySelector(".ant-card-head-title")!), 速: 盒(字), 末: 盒(钮.at(-1)!), 收: 盒(卡.closest(".proj-fold")!.querySelector(".proj-fold-btn")!) };
+      });
+      expect(Math.abs(r.题.中 - r.收.中), `${宽} 标题和收起钮`).toBeLessThanOrEqual(2);
+      expect(r.速.中 - r.题.中 > 20, `${宽} 折没折`).toBe(折);
+      if (折) expect(Math.abs(r.速.左 - r.题.左), `${宽} 左边对齐`).toBeLessThanOrEqual(1);
+      else expect(r.收.左 - r.末.右, `${宽} 靠右`).toBeLessThanOrEqual(12);
+    } finally { await page.close(); }
+  }
+}, 30_000);

@@ -11,6 +11,7 @@ import { 能力表 } from "@/lib/capability-data";
 import { 规则名们 } from "@/lib/enterprise/rules-table";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 不设配额开着 } from "@/lib/enterprise/assign-eta";
+import { 每人限额能用 } from "@/lib/enterprise/paid-assign";
 import { 扫库检测开着 } from "@/lib/enterprise/scan-query";
 import { 重复咨询沉睡开着 } from "@/lib/enterprise/repeat-sleep-switch";
 import { 待认领提醒开着 } from "@/lib/enterprise/pending-claim-remind";
@@ -82,6 +83,7 @@ export const explain_system_usage: Tool = {
       能看开关,
       开关值,
       场景包可用: 新功能开着(能力表.场景包),
+      没限额: !每人限额能用(),
       免打扰时段: 规整免打扰(await getSetting<unknown>(免打扰key)),
     });
     return { summary: "系统用法", data: { 回答: r.文, 说明: 用法工具说明 } };

@@ -55,7 +55,7 @@
  *   - 超时基准：按时 = 指定回复时间的结束，没填结束用开始（一个时间点就是它；一段时间按段尾）；
  *     按分配 = 分配基准()：最近一次「别人把这条线索分给他」的时刻。起算的只有这几种留痕（算起算()）：
  *     只有「别人把这条项目分给他」起算，靠留痕原因的开头认（carry-tasks.ts 那几句，写痕的入口各自带上），不靠时间：
- *       · 分配入口（自动分配、指定分配、定时分配到点，assign-actions.ts 分项目给）：转让留痕，原因以「分配方式：」开头
+ *       · 分配入口（自动分配、指定分配、定时分配到点，assign-actions.ts 分项目给；市场新增客户时指定分配，new-cust-assign.ts）：转让留痕，原因以「分配方式：」开头
  *       · 手动转让（改项目，含改公海里项目的负责人）：转让留痕，原因是 待办痕（「原负责人没做完的待办…」），没碰待办的记「手动转让」
  *       · 管理从线索公海分项目（分配公海项目，pool-assign-projects.ts）：pool-claim，原因以「从线索公海分配」开头
  *         （客户还在市场手里、跟着市场转给他的也算，P-公海-11）
@@ -159,7 +159,7 @@ import { 是市场成员of, 直属上级of, 离职直属上级, 管理员类别�
 import { 只留销售 } from "./assign-line";
 import { 是工作日, 北京日, 北京时刻话, 下一天, 前一天, 刷新公司自定日, 读免打扰, 在夜里, 在夜里时段, 每份都在夜里, 在途算, 逐份顺延 } from "./cn-workday";
 import { 攒已记, type 汇总种 } from "./digest-round";
-import { 记夜扫结果 } from "@/lib/telemetry/job-error";
+import { 记夜扫结果, 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import { 客户跨线问题 } from "./owner-same-line";
 import { 读周末钟, 他休息日照常, type 周末钟 } from "./weekend-clock";
 
@@ -1050,9 +1050,9 @@ export async function 超时转扫一遍(现在: Date = new Date()): Promise<超
     const 停起 = await (await import("./stop-clock-settings")).读停表接管(现在);
     // 管理员暂停兜底（T-0423 审后②）：规则「线索分配」开关、直接改库这类没有拨动动作的变化，每遍扫描开头对一遍（停起有值 = 总开关开着才调；从不抛）
     if (停起) await (await import("./stop-clock-settings")).扫管理员暂停(现在).catch((e) => console.error("[超时自动转] 扫管理员暂停失败", e));
-    if (不执行(现在, true) && !(await 规则开着("周末白天计时")) && !停起) return 明细;
-    if (!(await 超时自动转开着())) return 明细;
-    if (await 视图中跳过()) return 明细;
+    if (不执行(现在, true) && !(await 规则开着("周末白天计时")) && !停起) { 记夜扫没跑("超时自动转"); return 明细; }
+    if (!(await 超时自动转开着())) { 记夜扫没跑("超时自动转"); return 明细; }
+    if (await 视图中跳过()) { 记夜扫没跑("超时自动转"); return 明细; }
     await 链表统计保鲜(); // E-577c：链表统计过期会让每遍从 0.2 秒涨到 20 秒；从不抛
     const { 带版本缓存 } = await import("./stop-clock-settings");
     await 看全部(() => 带版本缓存(async () => {

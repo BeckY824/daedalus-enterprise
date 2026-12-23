@@ -11,6 +11,7 @@ import { 节点推进生效 } from "./required";
 import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
 import { 读产品需求, 存产品需求 } from "./profile-rules";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 读现值, 同值 } from "./profile-suggest";
 
 type 谁 = { id: string; role: string };
@@ -92,7 +93,7 @@ export async function 改项目画像(me: 谁, projectId: string, patch: 画像�
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id }, select: { id: true, ownerId: true, pooledAt: true, customerId: true } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改" };
+    if (!能管项目(me, p, org)) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(org, me.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改" };
     if (留?.期望) {
       // 撤回：写前在事务里再核一遍「现值仍是写进去的值」，不一样就不写（外面的核对到这里之间可能被人改了）
       const 现 = 读现值((await tx.project.findUnique({ where: { id }, select: 画像列 })) as unknown as Record<string, unknown>);

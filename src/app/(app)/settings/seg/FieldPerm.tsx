@@ -9,6 +9,8 @@ import { 字段, 字段名们, 字段级别of, 推荐字段配置, 教练字段�
 import { 设字段权限 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 const 级别名 = { 改: "能改", 看: "只能看", 藏: "看不到" } as const;
 export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
@@ -61,8 +63,8 @@ export default function FieldPermCard({ ctx }: { ctx: OrgCtx }) {
         </div>
         {!字段权限挡 && (
           <Space wrap style={{ marginTop: 12 }}>
-            <SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={() => 存("字段权限", () => 设字段权限(表))}>保存字段权限</SaveButton>
-            <Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button>
+            <WhyOff why={!表改了 && 没改话}><SaveButton disabled={!表改了 || 忙("字段权限")} data-testid="org-field-perm-save" 做={() => 存("字段权限", () => 设字段权限(表))}>保存字段权限</SaveButton></WhyOff>
+            <WhyOff why={!表改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!表改了 || 忙("字段权限")} onClick={() => set草稿(null)}>放弃修改</Button></WhyOff>
             <Button data-set-id="org.act.orgtab2" disabled={忙("字段权限")} data-testid="org-field-perm-suggest" onClick={() => set草稿({ 基于: 页面表, 表: 推荐字段配置 })}>用推荐表</Button>
           </Space>
         )}

@@ -405,7 +405,7 @@ describe("无效客户", () => {
     当(经理);
     expect(await 恢复有效客户([c])).toEqual({ ok: false, error: "只有系统管理员或回收站副手能恢复无效客户" });
     当(老板);
-    expect(await 恢复有效客户([c])).toEqual({ ok: true, updated: 1, unchanged: 0 });
+    expect(await 恢复有效客户([c])).toEqual({ ok: true, updated: 1, unchanged: 0, 能撤: true });
     当(丙);
     expect(await 领取([c])).toMatchObject({ ok: true, updated: 1 });
     expect(await 负责人(c)).toBe(丙.id);
@@ -455,7 +455,7 @@ describe("无效客户", () => {
     const 分 = await 分配公海([有效, ...无效们], 丙.id);
     expect(分).toMatchObject({ ok: true, updated: 1, 无效: 12, 无效说明: `这 12 个是无效客户，没分：${await 名字们(无效们.slice(0, 10))}等 12 个` });
     const 全无效 = await 分配公海(无效们.slice(0, 3), 丙.id);
-    expect(全无效).toEqual({ ok: false, error: `这几个是无效客户，没分：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });
+    expect(全无效).toEqual({ ok: false, error: `这几个是无效客户，没分：${await 名字们(无效们.slice(0, 3))}；先点「恢复」` });
     当(丙);
     const 全领 = await 领取(无效们.slice(0, 3));
     expect(全领).toEqual({ ok: false, error: `这几个是无效客户，没领：${await 名字们(无效们.slice(0, 3))}；要系统管理员先恢复` });

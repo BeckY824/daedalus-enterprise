@@ -6,11 +6,13 @@
 :root:root .proj-stage-nodes.fade-l.fade-r:has(> .proj-stage-exit) { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
 :root:root .proj-stage-nodes > .proj-stage-exit::before { content: ""; position: absolute; top: 0; bottom: 0; right: 100%; width: var(--edge-fade); background: linear-gradient(90deg, transparent, var(--hover)); pointer-events: none; }
 :root:root .proj-stage-nodes > .proj-stage-exit { position: sticky; }
+/* 只露得出半格的那一步不显字（ProjectStages 量滚时打 data-cut），字还在 DOM 里，读屏照念 */
+.proj-stage-node > :is(.proj-stage-name, .proj-stage-mark) { transition: opacity .15s; }
+.proj-stage-node[data-cut]:not([aria-current]) > :is(.proj-stage-name, .proj-stage-mark) { opacity: 0; }
 
 /* 2b 待办两组：我的待办 / 同事计划，一行表头，点了折叠 */
 .cd-tgrp-h { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; height: 28px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--ink-soft); font-size: var(--fs-note); font-weight: 600; text-align: left; }
 .cd-tgrp-h:hover { color: var(--ink); }
-.cd-tgrp-h:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; border-radius: var(--r-ctl); }
 .cd-tgrp-c { flex: none; width: 12px; color: var(--text-muted); }
 .cd-tgrp-n { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cd-tgrp-k { flex: none; color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -43,7 +45,7 @@
 .aicard-muted { min-width: 0; color: var(--text-muted); font-size: var(--fs-note); }
 .aicard-note { overflow-wrap: anywhere; margin: 12px 0 0; color: var(--text-muted); font-size: var(--fs-note); }
 /* 冷项目三选一卡（1213A-cold180，projects/ColdChoiceCard.tsx）：电脑和手机同一个组件；手机宽按钮铺满一行、原因框竖排 */
-.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: 8px; margin: 8px 0; min-width: 0; }
+.cd-cold-choice { border: 1px solid var(--warning-line); background: var(--warning-bg); padding: 10px 12px; border-radius: var(--r-ctl); margin: 8px 0; min-width: 0; }
 .cd-cold-choice-title { font-weight: 600; color: var(--warning-text); }
 .cd-cold-choice-text { margin: 4px 0; overflow-wrap: anywhere; }
 .cd-cold-choice-muted { color: var(--text-muted); overflow-wrap: anywhere; }

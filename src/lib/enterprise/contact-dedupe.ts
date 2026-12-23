@@ -22,6 +22,7 @@
  * 没做：「❎首次录入，但与 X 存在重复」（要按客户名查重，清单 A8 定了不做）；「📁请上传二维码图片」
  * 「🔀请选择号码类型」两条是格式那一半的（contact-format.ts）
  */
+import { 恢复进公海理由 } from "@/lib/offboard-db";
 import type { Prisma } from "@/generated/prisma";
 import { 负责人显示名 } from "@/lib/pool";
 import { prisma, defaultClient } from "@/lib/prisma";
@@ -32,10 +33,11 @@ import { 看全部, 看得到, 限定的我, 只读错误, type 谁 } from "@/li
 import { 公海客户放回人们 } from "@/lib/owner-log-db";
 import { 问同事 } from "@/lib/sync/dedupe-client";
 import { 查重提示, 验号码, type 号码类型 } from "./contact-format";
+import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
 import { 通号种类, 号键变体, 通号键, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 号码归属地 } from "./phone-region";
-import { 拦原负责人 } from "./pool-rules";
+import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "./pool-rules";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 看已删, 在看已删 } from "./soft-delete-core";
 
@@ -51,23 +53,6 @@ const 进子表 = (类型: 号码类型): 类型 is 进子表的类型 => 类型
 export type 验好的号 = { 类型: 号码类型; 值: string; 键: string };
 
 type 库 = Prisma.TransactionClient | typeof prisma;
-
-/**
- * 联系人表里号码对得上的客户 id。联系人的电话存的是人填的原样，按号键比；国内号顺带认带 86 的写法。
- * 回收站里的联系人不算（P9）；包在 看已删 里（回收站里查号）连回收站里的一起算——裸 SQL 不经过软删扩展，这里自己认
- */
-async function 联系人里的(db: 库, 类型: "手机号" | "邮箱" | "微信", 键: string): Promise<string[]> {
-  const 未删 = 在看已删() ? "" : `"deletedAt" IS NULL AND `;
-  if (类型 === "手机号") {
-    const 键们 = /^\d{11}$/.test(键) ? [键, `86${键}`] : [键];
-    const 行 = await db.$queryRawUnsafe<{ id: string }[]>(
-      `SELECT DISTINCT "customerId" AS id FROM "Contact" WHERE ${未删}${号键SQL('"phone"')} IN (${键们.map(() => "?").join(", ")})`, ...键们);
-    return 行.map((r) => r.id);
-  }
-  const 列 = 类型 === "邮箱" ? "email" : "wechat";
-  const 行 = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT DISTINCT "customerId" AS id FROM "Contact" WHERE ${未删}lower(trim("${列}")) = ?`, 键);
-  return 行.map((r) => r.id);
-}
 
 /**
  * 号码撞到的客户 id（全公司，不分谁名下）。值 / 键 是 验号码 规整过的。除了 = 编辑时排除自己（现在只有新建用）。
@@ -144,11 +129,17 @@ export const 跨类SQL = {
     (["wechat", "whatsapp"] as const).map((列) => `SELECT "customerId" AS id FROM "CustomerExtra" WHERE ${号键SQL(`"${列}"`)} IN (${占位(n)})`).join(" UNION "),
   /**
    * 联系人电话、微信格（像电话的号）：电话按号键走 142 的 Contact_phoneKey2_idx；微信格先原样比、带分隔符的老写法再按号键比
-   * （联系人表几千行，整表比约 1ms，不另建索引）。也不带回收站条件（带上就改走 deletedAt 索引），查出来再滤
+   * （两半各走 20261223165100 的一条索引，少一条就整表扫）。也不带回收站条件（带上就改走 deletedAt 索引），查出来再滤
    */
   联系人号键: (号键n: number, 原样n: number) =>
     `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE ${号键SQL('"phone"')} IN (${占位(号键n)}) UNION ` +
     `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("wechat")) IN (${占位(原样n)}) OR ("wechat" GLOB '*[^0-9a-zA-Z_@.]*' AND ${号键SQL('"wechat"')} IN (${占位(号键n)}))`,
+  /**
+   * 联系人老三格比文字号（微信号、邮箱；4 个参数都是同一个键）：四半各走一条索引，少一条就整表扫。
+   * 电话格不分大小写分两半：键本来就是小写，没有大写字母的行直接按号键比（142），有大写字母的才转小写比（20261223173000）
+   */
+  联系人文字号: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE (${有邮箱SQL}lower(trim("email")) = ?) OR lower(trim("wechat")) = ?` +
+    ` OR ${号键SQL('"phone"')} = ? OR ("phone" GLOB '*[A-Z]*' AND lower(${号键SQL('"phone"')}) = ?)`,
 } as const;
 
 /**
@@ -190,13 +181,10 @@ async function 跨类查(db: 库, 值: string): Promise<{ 客户: Set<string>; �
     else 客户.add(r.customerId);
   }
 
-  // 2. 联系人老三格：像电话的按号键走索引；文字号整表比（联系人表几千行）
+  // 2. 联系人老三格：像电话的按号键走索引；文字号四半各走索引
   const 人 = k.电话
     ? { sql: 跨类SQL.联系人号键(号键们.length, 原样们.length), 参: [...号键们, ...原样们, ...号键们] }
-    : {
-        sql: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("email")) = ? OR lower(trim("wechat")) = ? OR lower(${号键SQL('"phone"')}) = ?`,
-        参: [k.键, k.键, k.键],
-      };
+    : { sql: 跨类SQL.联系人文字号, 参: [k.键, k.键, k.键, k.键] };
   for (const r of await db.$queryRawUnsafe<{ id: string; customerId: string; deletedAt: unknown }[]>(人.sql, ...人.参)) {
     if (删 || r.deletedAt == null) 联系人.set(r.id, r.customerId);
   }
@@ -353,7 +341,7 @@ export type 查号结论 =
   /** 在用的没撞、回收站里撞了（客户 11-05（X-10））：撞 只有「系统管理员」这个名字，没有客户名、id */
   | { 状态: "回收站里有"; 提示: string; 撞: 撞到的人 }
   /** 原负责人是我 = 我自己放回（或被收回）公海的、企业版原负责人领不回也看不到：向导不给「打开它」「去领取」（11-03 B7-3） */
-  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; 已标无效?: true };
+  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; /** 放进公海的不是我（上级、总管理代退）；超时 / 重复咨询 = 系统自动收的 */ 代退?: 退回来由; 已标无效?: true };
 
 /**
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
@@ -383,7 +371,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   if (挑.salesOwnerId === 我 && !挑.pool) return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞 };
   // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
   if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 提示: 查重提示.已标无效, 撞, 已标无效: true };
-  if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const } : {}) };
+  if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(!挑.pool.userId && 挑.pool.reason === 恢复进公海理由 ? {} : { 代退: 按进公海记录定来由(挑.pool.userId, 挑.pool.reason, 我) || undefined }) } : {}) };
   const 找谁 = await 离职负责人找谁(挑.salesOwnerId);
   if (找谁) return { 状态: "重复", 提示: 查重提示.重复离职(找谁, 撞.name), 撞: { ...撞, 负责人已离职找: 找谁 } };
   return { 状态: "重复", 提示: 查重提示.重复(同事, 撞.name), 撞 };
@@ -407,7 +395,7 @@ export async function 首条撞的(db: 库, ids: string[]) {
   if (!ids.length) return null;
   const 们 = await 看全部(async () => db.customer.findMany({
     where: { id: { in: ids } },
-    select: { ...显名列, school: true, createdAt: true, poolInvalidAt: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { customerId: true } }, salesOwner: { select: { name: true } } },
+    select: { ...显名列, school: true, createdAt: true, poolInvalidAt: true, salesOwnerId: true, channelOwnerId: true, pool: { select: { userId: true, reason: true } }, salesOwner: { select: { name: true } } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     take: 1,
   }));
@@ -560,7 +548,7 @@ export async function 联系人查重(
       for (const r of rs) 记(r.id, 行);
       // 客户电话格不比（E-260 客户没有电话）：原来这里比客户电话，本客户自己电话格的号放行（X-159 那条豁免）随之没了
     } else if (行.kind === "email" || 行.kind === "wechat") {
-      const rs = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "Contact" WHERE lower(trim("${行.kind}")) = ?`, 行.numberKey);
+      const rs = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "Contact" WHERE ${行.kind === "email" ? 有邮箱SQL : ""}lower(trim("${行.kind}")) = ?`, 行.numberKey);
       for (const r of rs) 记(r.id, 行);
     }
   }

@@ -51,7 +51,6 @@
 .tri-overdue-n { color: var(--danger-text); font-weight: 500; }
 
 /* 待交接卡（离职交接看板） */
-.tri-pending { margin-bottom: 16px; }
 .tri-pending-p.ant-typography { font-size: var(--fs-note); margin-top: 0; }
 /* 设置 → 客户回收 */
 .tri-recycle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }

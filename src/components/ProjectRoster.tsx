@@ -1,4 +1,5 @@
 "use client";
+import { 真回车 } from "@/lib/enter-key";
 import { dayjs } from "@/lib/utils";
 import Shortcut from "./Shortcut";
 
@@ -184,7 +185,7 @@ export default function ProjectRoster({ data: 服务端给的 }: { data: Project
           aria-label="搜索项目"
           onKeyDown={(e) => {
             // 回车：搜出来的第一位直接进（11-03 C1-2）；名单里一位都没有的，去全量表格里搜（lib/cmdk.ts）
-            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            if (!真回车(e)) return;
             // 第一行服务端给了最终地址（项目去，跳转优化 PR-A）就直接去，不经过 /projects/<id> 再跳
             const 去 = (q.trim() && 页签里[0]?.项目去) || 名单回车去处(q, 页签里, rows.length, "/projects");
             if (!去) return;

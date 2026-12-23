@@ -41,7 +41,7 @@ import ComposerPlus from "./ComposerPlus";
 import { useNarrow } from "@/lib/roster";
 import { 加引用, 引用事件 } from "./TurnMenu";
 import type { Suggestion } from "./HomeChat";
-import type { 这一屏 } from "./useHomeTurns";
+import type { 这一屏 } from "./useHomeTurns"; import { AI用完话 } from "@/lib/disabled-why"; import { useCanImport } from "@/lib/can-import-client"; import { 真回车 } from "@/lib/enter-key";
 
 /*
   导入抽屉不进首页的包：它连着切分、核对、撤销一整套，大多数人打开首页并不粘东西。
@@ -108,7 +108,7 @@ export type ComposerHandle = { 问: (q: string) => void };
   识别只看形状不看内容：**三行以上、六十字以上**才算。一句长问题不该被拦下来问
   「这是不是聊天记录」，而真正的聊天记录几乎不可能只有两行。
 */
-function usePaste() {
+function usePaste(能导入: boolean) {
   const [粘贴开着, set粘贴开着] = useState(false);
   /** 抽屉打开过没有：打开过就一直挂着 */
   const [开过粘贴, set开过粘贴] = useState(false);
@@ -128,7 +128,7 @@ function usePaste() {
     set粘来的("");
   }
   function 提示(文本: string, 行数: number) {
-    预载导入抽屉();
+    if (!能导入) return; 预载导入抽屉(); // 不能导入的人不问，照普通文字发（T-0944）
     set提示粘贴({ 文本, 行数 });
   }
   return { 粘贴开着, 开过粘贴, 粘来的, 提示粘贴, set提示粘贴, 提示, 去粘贴, 关粘贴 };
@@ -208,7 +208,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
   const 地址栏 = useSearchParams();
   /** 这一问要带的文件。发出去就清空——它属于那一问，不属于这个输入框 */
   const [files, setFiles] = useState<附件[]>([]);
-  const 粘 = usePaste();
+  const 能导入 = useCanImport(), 粘 = usePaste(能导入);
   const 调 = useResearchMode(runningKey);
   const { 背调模式, 邮件 } = 调;
   /*
@@ -536,7 +536,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
                   在跑={running != null}
                   邮件={邮件}
                   on开邮件={() => 调.set邮件框({})}
-                  摆粘贴键={!背调模式 && !(empty && 空库 && 宽)}
+                  摆粘贴键={能导入 /* 这颗只通向导入向导，不能导入的不摆（T-0951） */ && !背调模式 && !(empty && 空库 && 宽)}
                   on粘贴={() => 粘.去粘贴("")}
                   on预载={预载导入抽屉}
                   附件字={渠道名们 ? "附件" : undefined}
@@ -567,7 +567,7 @@ export default function Composer({ ref, 屏, scope, models, model, 模式, sugge
               on指命令={setCmdIdx}
             />
           }
-          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
+          发送={<SendKey 在跑={running != null} onStop={stop} canSend={canSend} 灰因={!q.trim() ? "先写要问的，才能发" : 背调模式 ? "背调这会儿发不了，看输入框下面那行说明" : AI用完话} 等价目={等价目} 已排队={待背调 && q.trim().length > 0} on发={(排队) => submit(q, { queue: 排队 })} />}
           onKeyDown={(e) =>
             按键(e, { q, setQ, cmdMatches, cmdIdx, setCmdIdx, showCmds, 摆建议, suggestions, suggIdx, setSuggIdx, 提示粘贴: 粘.提示粘贴, 收起提示: () => 粘.set提示粘贴(null), 在跑: running != null, stop, 问这条, submit })
           }
@@ -726,7 +726,7 @@ function 按键(
     c.stop();
     return;
   }
-  if (e.key === "Enter" && !e.shiftKey) {
+  if (真回车(e) && !e.shiftKey) {
     e.preventDefault();
     if (!cmdMatches.length && !q && suggIdx >= 0 && suggestions[suggIdx]) {
       c.问这条(suggestions[suggIdx]);

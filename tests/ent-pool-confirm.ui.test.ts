@@ -30,7 +30,7 @@ beforeAll(async () => {
     stub(/customers\/pool-actions$/, `export const 领取=${记("领取", 公海成, "{ok:false,error:'只有销售、销售管理、总管理能领'}")},分配公海=${记("分配公海", 公海成, "{ok:false,error:'只有总管理和销售管理能分配'}")},撤销公海=async()=>window.__撤客户??{ok:true,updated:1};`);
     stub(/\/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 领取项目=async()=>({ok:true,updated:0});"));
     stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-    stub(/^\.\/actions$/, `export const 标无效客户=${记("标无效", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有总管理和销售管理能标无效客户'}")},恢复有效客户=${记("恢复", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有系统管理员或回收站副手能恢复无效客户'}")},分配公海项目=${记("分配公海项目", "{ok:true,分到:a[0],没分到:[],给谁:{id:'u1',name:'同事'}}", "{ok:false,error:'没权限'}")},撤销公海项目=async()=>window.__撤项目??{ok:true,updated:1};`);
+    stub(/^\.\/actions$/, `export const 标无效客户=${记("标无效", "{ok:true,updated:1,unchanged:0}", "{ok:false,error:'只有总管理和销售管理能标无效客户'}")},恢复有效客户=${记("恢复", "{ok:true,updated:1,unchanged:0,能撤:!window.__不能撤}", "{ok:false,error:'只有系统管理员或回收站副手能恢复无效客户'}")},分配公海项目=${记("分配公海项目", "{ok:true,分到:a[0],没分到:[],给谁:{id:'u1',name:'同事'}}", "{ok:false,error:'没权限'}")},撤销公海项目=async(...a)=>{(window.__调.撤销公海项目??=[]).push(a);return window.__撤项目??{ok:true,updated:1}};`);
     b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
   } };
   bundle = (await build({ stdin: { contents: `
@@ -262,6 +262,16 @@ it("回收站：行上直接「恢复」（P-界面-44），一步完成、给�
     expect(await 撤销条(page).innerText()).toContain("已恢复");
   } finally { await page.close(); }
 });
+it("回收站：服务端说这个人撤不了（只有恢复权、不能标无效）的，恢复后不摆撤销条，只写已恢复（T-0991）", async () => {
+  const { page } = await open();
+  try {
+    await page.evaluate(() => { (window as unknown as { __不能撤: boolean }).__不能撤 = true; });
+    await 行(page, "c3").getByRole("button", { name: /恢\s*复/ }).click();
+    await expect.poll(() => page.locator(".pool-note").count()).toBe(1);
+    expect(await page.locator(".pool-note").innerText()).toContain("已恢复");
+    expect(await 撤销条(page).count()).toBe(0);
+  } finally { await page.close(); }
+});
 
 it("权限被挡：领取 / 批量领取 / 标无效 / 分配 / 恢复都不提示成功，原因就地写出来", async () => {
   const { page, errors } = await open(1366, { 挡: true });
@@ -481,6 +491,34 @@ it.each([
     await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe(态);
     expect(await 撤销条(page).locator(".undo-t").innerText()).toBe(应);
     expect(await 撤销条(page).innerText()).not.toContain("撤销不了");
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+// T-0993：随客户没撤（移交没了结）和出错没撤的是不同的项目，两样都已在 提示 里说了，不再说「有人动过」；再点只交出错那个
+it("领三个项目撤销：撤成 1、随客户没撤 1、出错 1，不多说「有人动过」；再点只交出错那个", async () => {
+  const { page, errors } = await open();
+  try {
+    const 话 = "已撤销 1 个项目；1 个项目跟着客户一起没撤；1 个项目没撤成，可以再点一次撤销";
+    await page.evaluate((t) => {
+      const w = window as unknown as W;
+      w.__回 = (a) => ({ ok: true, updated: 0, unchanged: 0, 原负责人: [], 项目: { 领到: ["p1", "p2", "p3"], 没领到: [] }, 领: a[0] });
+      w.__撤项目 = { ok: true, updated: 1, unchanged: 2, 有没撤成: true, 随客户没撤: 1, 没撤完: { 项目: ["p3"], 客户: [] }, 提示: t };
+      w.__render({ 项目行: true });
+    }, 话);
+    await 行(page, "p1").waitFor();
+    await 行(page, "p1").locator(".ant-checkbox-input").check();
+    const 条 = page.locator(".list-sel");
+    await 条.getByRole("button", { name: /^领\s*取$/ }).click();
+    await 条.getByRole("button", { name: /确认领取/ }).click();
+    await expect.poll(() => 撤销条(page).count()).toBe(1);
+    await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe("半");
+    expect(await 撤销条(page).locator(".undo-t").innerText()).toBe(话);
+    await page.evaluate(() => { (window as unknown as W).__撤项目 = { ok: true, updated: 1, unchanged: 0 }; });
+    await 撤销条(page).getByRole("button", { name: /撤销/ }).click();
+    await expect.poll(() => 撤销条(page).getAttribute("data-state")).toBe("撤了");
+    expect(await page.evaluate(() => (window as unknown as W).__调.撤销公海项目.map((a) => a[1]))).toEqual([["p1", "p2", "p3"], ["p3"]]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -10,7 +10,7 @@
  */
 import { 企业版 } from "./switch";
 import { 管理员类别, 权限组织 } from "./org";
-import { 是总管理 } from "./permissions";
+import { 是总管理, 只看的人, 只看某人话 } from "./permissions";
 
 type 谁 = { id: string; role: string };
 
@@ -21,6 +21,16 @@ export async function 最高管理(me: 谁): Promise<boolean> {
 
 export async function 能导入导出(me: 谁): Promise<boolean> {
   return !企业版() || (await 最高管理(me));
+}
+
+/** 导入（含撤销导入）挡在哪，能 = null：先过 能导入导出；设了「只看某人」的只能看，不能导入（T-0929）。导出不归这里，照 能导入导出 */
+export async function 导入挡话(me: 谁): Promise<string | null> {
+  if (!(await 能导入导出(me))) return 不能导入导出;
+  return 企业版() && 只看的人(await 权限组织(), me.id) ? 只看某人话 : null;
+}
+
+export async function 能导入(me: 谁): Promise<boolean> {
+  return (await 导入挡话(me)) === null;
 }
 
 export async function 新建只给自己(me: 谁): Promise<boolean> {

@@ -13,9 +13,12 @@
 import { prisma } from "@/lib/prisma";
 import { recordAudit, type Actor } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
+import { 退放 } from "@/lib/enterprise/pool-word";
 
 export const 快速放回毫秒 = 2 * 60 * 1000;
-export const 标记改联系人 = "改联系人后 2 分钟内放回";
+export const 标记改联系人 = "改联系人后 2 分钟内退回";
+/** 非企业版写的、和企业版改字（T-0947）前写进库的旧标记：旧记录照原样显示 */
+export const 标记改联系人旧 = "改联系人后 2 分钟内放回";
 /** 留痕那一行 detail 第一格的字段名：项目历史页按它认「放回留痕」，不把别的 Project update 日志放进来 */
 export const 放回留痕字段 = "放回公海";
 /** 同上，SQL / contains 用 */
@@ -83,21 +86,22 @@ export async function 记放回留痕(操作人: Actor, 们: readonly 放回对�
   const 要名 = [...new Set(们.map((o) => o.原负责人).filter((x): x is string => !!x))];
   const 名 = new Map((要名.length ? await 看全部(() => prisma.user.findMany({ where: { id: { in: 要名 } }, select: { id: true, name: true } })) : []).map((u) => [u.id, u.name]));
   const 判 = await 快速判定(们, 操作人.id, 现在).catch(() => (() => false) as (o: 放回对象) => boolean);
+  const 退 = 退放(); // 第一格字段（放回留痕字段）是查询用的键，两版都不改
   for (const o of 们) {
     const 代 = !!o.原负责人 && o.原负责人 !== 操作人.id;
     if (代) { 代放回.push(o.id); if (o.类 === "Customer") 客户数++; else 项目数++; }
-    const 标 = 判(o) ? [标记改联系人] : [];
+    const 标 = 判(o) ? [退 === "退回" ? 标记改联系人 : 标记改联系人旧] : [];
     if (!代 && !标.length) continue;
     const 原名 = o.原负责人 ? 名.get(o.原负责人) ?? "已不在的成员" : "（没有）";
     const 行们 = [
       { 字段: 放回留痕字段, 原值: `负责人 ${原名}`, 新值: "公海" },
-      ...(代 ? [{ 字段: "代放回", 原值: `原负责人 ${原名}`, 新值: `操作人 ${操作人.name}` }] : []),
-      ...(原因 ? [{ 字段: "放回原因", 原值: "（空）", 新值: 原因 }] : []),
+      ...(代 ? [{ 字段: `代${退}`, 原值: `原负责人 ${原名}`, 新值: `操作人 ${操作人.name}` }] : []),
+      ...(原因 ? [{ 字段: `${退}原因`, 原值: "（空）", 新值: 原因 }] : []),
       ...标.map((t) => ({ 字段: "标记", 原值: "（空）", 新值: t })),
     ];
     await recordAudit({
       user: 操作人, action: "update", entity: o.类, entityId: o.id,
-      summary: `${标.length ? `${标.join("、")}：` : ""}${代 ? `${操作人.name} 代 ${原名} ` : ""}放回公海${o.名 ? `「${o.名}」` : ""}`,
+      summary: `${标.length ? `${标.join("、")}：` : ""}${代 ? `${操作人.name} 代 ${原名} ` : ""}${退}公海${o.名 ? `「${o.名}」` : ""}`,
       detail: 行们,
     });
   }

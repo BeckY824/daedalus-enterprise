@@ -7,10 +7,11 @@ import { 解析CSV带行号, 解码CSV, 成表, 文件太大, 读不出来的话
 import { 字段表, 猜列, type 字段名 } from "@/lib/import/fields";
 import { type 编造格, type 粘贴结果, type 粘贴续作 } from "@/lib/import/paste";
 import { 并进来, 样例行数 } from "@/lib/jev/columns";
-import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览, type 导入方案, type 分段结果, type 撞已有 } from "./import-actions";
+import { 预览导入, 分段导入, 暂存导入表, 撤销批次, type 预览, type 导入方案, type 分段结果 } from "./import-actions";
 import { 粘成表格, 猜列建议, 导入认列状态 } from "./ai";
 import { 外贸精简, type BusinessConfig } from "@/lib/business-config";
 import { 页脚, 粘贴面板, 对列, 复核, 确认, 按处置, 回收站提示, 撞已有清单 } from "./import-steps";
+import { 没进清单, 名称待核清单, type 合计 } from "./import-not-in";
 import { SchemeBar } from "@/components/SchemeC";
 import { clearJob, runJob } from "@/lib/ai-jobs";
 import { 出错原话, 是旧版本动作错, 动作出错话 } from "@/lib/stale-deploy";
@@ -205,12 +206,7 @@ export default function ImportDrawer({
       算数 = false;
     };
   }, [open, 认列状态]);
-  const [结果, set结果] = useState<{ batchId: string; 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[] } | null>(null);
-  /**
-   * 回收站里：号码撞上回收站、没新建的（企业版）。撞已有：撞上已有客户跳过的行和撞的号或名（企业版 M-导入-29，最多 20 条）。
-   * 这两样服务端每趟只报那一趟的，这里逐趟加起来
-   */
-  type 合计 = { 新建: number; 补空: number; 跳过: number; 进不了: number; 回收站里?: number; 撞已有?: 撞已有[] };
+  const [结果, set结果] = useState<({ batchId: string } & 合计) | null>(null);
   /** 正在写：写到第几条、这一轮从哪条、什么时候开始的（估剩余时间用） */
   const [进度, set进度] = useState<({ 已: number; 共: number; 起点: number; 起时: number } & 合计) | null>(null);
   /**
@@ -390,7 +386,7 @@ export default function ImportDrawer({
       const r = await 请求;
       if (轮 !== 这一次.current) return;
       // 出错写在原地那一行，红字留着——原来是一条几秒就走的提示，人回头看时已经不知道刚才怎么了
-      if (!r.ok) { set续作(r.续作); return set整理({ 起, 出错: r.error }); }
+      if (!r.ok) { set续作((旧) => r.续作 ?? 旧); return set整理({ 起, 出错: r.error }); }
       set续作(undefined);
       set整理(null);
       set编造(r.编造);
@@ -484,10 +480,11 @@ export default function ImportDrawer({
         合 = {
           新建: r.新建, 补空: r.补空, 跳过: r.跳过, 进不了: r.进不了, 回收站里: (合.回收站里 ?? 0) + (r.回收站里 ?? 0),
           ...(r.撞已有 ? { 撞已有: [...(合.撞已有 ?? []), ...r.撞已有].slice(0, 20) } : {}),
+          没进: [...(合.没进 ?? []), ...(r.没进 ?? [])], 名称待核: [...(合.名称待核 ?? []), ...(r.名称待核 ?? [])],
         };
         set进度({ 已: 续.起, 共, 起点, 起时, ...合 });
         if (r.下一个 === null) {
-          set结果({ ...r, 回收站里: 合.回收站里, 撞已有: 合.撞已有 });
+          set结果({ ...r, 回收站里: 合.回收站里, 撞已有: 合.撞已有, 没进: 合.没进, 名称待核: 合.名称待核 });
           set进度(null);
           set步(4);
           onDone();
@@ -683,6 +680,7 @@ export default function ImportDrawer({
           </div>
           <回收站提示 几行={结果.回收站里 ?? 0} b={b} 导完 />
           <撞已有清单 撞={结果.撞已有} 共={结果.跳过 - (结果.回收站里 ?? 0)} 粘贴={文件名.startsWith("粘贴的文本")} b={b} 导完 />
+          <没进清单 行={结果.没进} 回收站里={结果.回收站里} 粘贴={文件名.startsWith("粘贴的文本")} /><名称待核清单 行={结果.名称待核} 粘贴={文件名.startsWith("粘贴的文本")} />
           {只导了前面的话(截断了, 数据.length) && (
             <div className="sc-check-gap"><SchemeBar kind="warn" label="只读了前面" testid="import-truncated-done">{只导了前面的话(截断了, 数据.length)}</SchemeBar></div>
           )}

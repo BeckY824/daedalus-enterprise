@@ -29,6 +29,7 @@ import { 露客户, 看得到的客户 } from "@/lib/project/db";
 import { 项目页去向 } from "@/app/(app)/projects/[id]/load";
 import { 订单展示金额含来源, 订单金额列of, type 带金额的项目 } from "@/lib/project/order-amount";
 import { 结算开着 } from "@/lib/project/settle-switch";
+import { 节点理由显示 } from "@/lib/project/lead-verify-words";
 import { 资料不够话, AI没配置话 } from "@/lib/ai-card-entry";
 import { 过花钱闸 } from "@/lib/enterprise/ai-card-gate";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
@@ -187,8 +188,8 @@ export async function 读复盘材料(projectId: string, 已知值: string[], p:
   const n = { N: 0, F: 0, B: 0 };
   for (const l of logs) {
     const 号 = `N${++n.N}`;
-    const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "放回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
-    记录们.push({ 号, id: l.id, 行: `${日(l.at)} 节点变更 ${动}${l.reason ? `；原因：${洗(截(l.reason, 单条正文上限))}` : ""}` });
+    const 动 = l.kind === "transfer" ? "负责人换手" : l.kind === "pool-release" ? "退回公海" : l.kind === "pool-claim" ? "公海领取" : `${l.fromNode ?? "—"}→${l.toNode}${l.toResult ? `（${l.toResult}）` : ""}`;
+    记录们.push({ 号, id: l.id, 行: `${日(l.at)} 节点变更 ${动}${l.reason ? `；原因：${洗(截(节点理由显示(l.reason), 单条正文上限))}` : ""}` });
   }
   for (const 挂 of [...沟通挂行].reverse()) {
     const f = 挂.followUp;

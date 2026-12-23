@@ -5,7 +5,7 @@ import { useState } from "react";
 import { Card, InputNumber, Switch } from "antd";
 import { 最多豁免次数, 是豁免次数, 没这项话 } from "@/lib/enterprise/lead-giveup-core";
 import { 设豁免次数 } from "../exempt-actions";
-import { 规则, 规则名们, 默认开的规则, 关掉后果, type 规则名 } from "@/lib/enterprise/rules-table";
+import { 规则, 规则名们, 默认开的规则, 关掉后果, 规则名话, 规则说明话, type 规则名 } from "@/lib/enterprise/rules-table";
 import { 父关着打不开 } from "@/lib/enterprise/switch-table";
 import { 设规则 } from "../org-actions";
 import HistoryFromRow from "../HistoryFromRow";
@@ -15,8 +15,8 @@ import type { OrgCtx } from "./org-shared";
 
 /** 开关的 data-testid：第一条沿用老名字，E2E 在用 */
 /** 每条规则外层 div 的锚（注册表 org.rule.<key 末段>）：搜索 / 地址 # 跳过来滚到这一条并闪一下 */
-const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless" };
-const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm" };
+const 规则锚: Record<规则名, string> = { 按组织看客户: "org.rule.org_scope", 线索分配: "org.rule.lead_assign", 字段权限: "org.rule.field_perm", 市场复核: "org.rule.market_review", 超时自动转: "org.rule.reply_overdue", 免打扰: "org.rule.quiet_hours", 周末白天计时: "org.rule.weekend_clock", 共享确认: "org.rule.share_confirm", 退回前判断: "org.rule.return_judge", 主动放弃: "org.rule.lead_giveup", 无意义沟通拦: "org.rule.block_meaningless", WhatsApp要手机号: "org.rule.wa_need_phone" };
+const 规则testid: Record<规则名, string> = { 按组织看客户: "org-rule-scope", 线索分配: "org-rule-lead-assign", 字段权限: "org-rule-field-perm", 市场复核: "org-rule-market-review", 超时自动转: "org-rule-reply-overdue", 主动放弃: "org-rule-lead-giveup", 无意义沟通拦: "org-rule-block-meaningless", WhatsApp要手机号: "org-rule-wa-need-phone", 免打扰: "org-rule-quiet-hours", 周末白天计时: "org-rule-weekend-clock", 共享确认: "org-rule-share-confirm", 退回前判断: "org-rule-return-judge" };
 export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
   const { value, 能改, 忙, 占, 刷新, 问后果, 不设配额, 拨不设, 只看, 跑, 就地 } = ctx;
   // 豁免次数没存（填得不对 / 服务端没成）：换 key 重画，框里还原成页面上的原值
@@ -29,7 +29,7 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
     set次数还原((x) => x + 1);
   };
   /** 说明里的钟点照现在设的免打扰时段写 */
-  const 说明 = (名: 规则名) => 按时段写(规则[名].说明, value.免打扰时段);
+  const 说明 = (名: 规则名) => 按时段写(规则说明话(名, value.没限额), value.免打扰时段);
   // 刚拨的开关先按拨的显示；「基于」是拨时页面上的值，页面数据一变（新数据回来、别人也改了）就听页面的
   const [拨了, set拨了] = useState<Partial<Record<规则名, { 基于: boolean; 开: boolean }>>>({});
   const 开着 = (名: 规则名) => {
@@ -45,9 +45,9 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
     if (忙(键)) return;
     占(键, true);
     const 成了 = await 问后果({
-      题: `${v ? "打开" : "关掉"}「${规则[名].名}」？`,
+      题: `${v ? "打开" : "关掉"}「${规则名话(名, value.没限额)}」？`,
       后果: [
-        { 标: "全员", 级: "警", 话: v ? 说明(名) : 关掉后果[名] ?? `关掉以后不再按「${规则[名].名}」管，所有人回到没开时的样子` },
+        { 标: "全员", 级: "警", 话: v ? 说明(名) : 关掉后果[名] ?? `关掉以后不再按「${规则名话(名, value.没限额)}」管，所有人回到没开时的样子` },
         { 标: "能改回", 话: "随时可以再拨回来，已有的客户、项目、记录不会删" },
       ],
       是: v ? "确认打开" : "确认关掉",
@@ -74,15 +74,15 @@ export default function OrgRulesCard({ ctx }: { ctx: OrgCtx }) {
             const 没买 = 名 === "主动放弃" && value.豁免?.可用 === false;
             return (
             <div className="org-rule" key={名} data-set-id={规则锚[名]}>
-              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开 || (没买 && !开着(名))} aria-label={规则[名].名} data-testid={规则testid[名]}
-                title={没买 ? 没这项话 : 打不开 ? 父关着打不开(规则.线索分配.名) : undefined}
+              <Switch data-set-id="org.rule.switch" checked={开着(名)} disabled={!能改 || 忙(`规则-${名}`) || 打不开 || (没买 && !开着(名))} aria-label={规则名话(名, value.没限额)} data-testid={规则testid[名]}
+                title={没买 ? 没这项话 : 打不开 ? 父关着打不开(规则名话("线索分配", value.没限额)) : undefined}
                 onChange={(v) => void 拨(名, v)} />
-              <b className="org-rule-name">{规则[名].名}</b>
+              <b className="org-rule-name">{规则名话(名, value.没限额)}</b>
               <p className="muted org-rule-say">{说明(名)}</p>
               {没买 && <p className="org-rule-say org-rule-lock" role="note" data-testid="org-rule-lead-giveup-none">{没这项话}{开着(名) ? "；现在开着不起作用，可以关掉" : ""}</p>}
               {!没买 && (打不开 || 不起作用) && (
                 <p className="org-rule-say org-rule-lock" role="note">
-                  {父关着打不开(规则.线索分配.名)}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
+                  {父关着打不开(规则名话("线索分配", value.没限额))}{不起作用 ? "；现在开着不起作用，可以关掉" : "，现在打不开"}
                 </p>
               )}
               {名 === "超时自动转" && value.起算时刻 && <SinceLines 行们={超时转起算行(value.起算时刻, false)} 关着={!开着(名)} />}

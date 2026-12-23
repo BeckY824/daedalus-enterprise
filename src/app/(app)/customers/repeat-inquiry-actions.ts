@@ -40,7 +40,7 @@ import { 写流转线 } from "@/lib/enterprise/flow-line";
 import { 算市场建给销售, 市场分配进线索验证 } from "@/lib/enterprise/market-assign-node";
 import { 持有上限起点, 写前核上限, 整批或不做 } from "@/lib/project/db";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
-import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db";
+import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-status-auto-db"; import { 出口C缺手机号 } from "@/lib/enterprise/repeat-wa-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 号码撞上, 写进现有项目带渠道 } from "@/lib/enterprise/dupe-ledger";
@@ -124,7 +124,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   if ("error" in 认) return { ok: false, error: 认.error };
   const 好 = 规整沟通({ ...认, 下一步: null, 下一步时间: null }, { 要下一步: false, 叫法: "这条" });
   if ("error" in 好) return { ok: false, error: 好.error };
-  // 这次的渠道必填（同查重领取：主渠道占位落成渠道、停用 / 历史渠道不认）
+  const 缺号 = await 出口C缺手机号(org!, me.id, 客户, 交销售, 好); if (缺号) return 缺号; // 这次的渠道必填（同查重领取：主渠道占位落成渠道、停用 / 历史渠道不认）
   const 渠道交 = typeof 新项目?.渠道 === "string" ? 新项目.渠道.trim() : "";
   if (!渠道交) return { ok: false, error: "请选这次的渠道：新建的线索记在这个渠道上" };
   const 落 = await 落到渠道(渠道交, me);
@@ -148,8 +148,8 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
   // E-706 重复咨询遇沉睡客户自动分配：开关开着且客户已进沉睡待定 = 不新建线索，把现有线索按自动分配换人，沟通记到它上面；
   // 没触发（开关关着、客户活跃、挑不到人……）= 往下走原出口 C；已触发但这次没换成（被别人先换了 / 验证中）= 也不新建（口径第 6 条），沟通记在现有线索上。
   // 渠道和新对接人（上面已按原流程认好）：换人 / 不换的分支里同样落（对接人建到客户下、渠道进留痕和撞号台账）。名额已由 分项目给 记过，这里不再记；待补建只在原流程挑不到人时记
-  const 换结果 = await 沉睡换人(me, 客户, 号, 好, { id: 渠道, 名: 渠道名 }, 对接人);
-  if (换结果) return 换结果;
+  const 换结果 = await 沉睡换人(me, 客户, 号, 好, { id: 渠道, 名: 渠道名 }, 对接人,
+    () => 出口C缺手机号(org!, me.id, 客户, 交销售, 好, true)); if (换结果) return 换结果; // 前面按换人判的、这次没换成：改按要建的线再判，过了才发挑不到人的通知
   // 负责人接不了：不由系统挑人，整笔不建，交他的直属上级手动指定（T-0577）。线在收尾里定（待指定线：原负责人的业务线，没有才按客户区域）
   if (交销售) {
     return 没人接收尾(org!, me, 号, 客户, { 为什么: 负责人接不了为什么, 类: "没人接", 负责人, 负责人名 }, { id: 渠道, 名: 渠道名 }, 好, 待补建对接人(对接人));
@@ -246,7 +246,7 @@ export async function 出口C建线索(类型: string, 值: string, 沟通: 查�
  */
 async function 沉睡换人(
   me: { id: string; name: string }, 客户: 客户参, 号: 验好的号, 好: 规整好的沟通,
-  渠道: { id: string; 名: string }, 对接人: 认好的对接人,
+  渠道: { id: string; 名: string }, 对接人: 认好的对接人, 没换再判: () => ReturnType<typeof 出口C缺手机号>,
 ): Promise<出口C结果 | null> {
   const 刚记过 = await 看全部(() =>
     prisma.followUp.findFirst({
@@ -255,9 +255,9 @@ async function 沉睡换人(
     }),
   );
   if (刚记过) return { ok: true, 没建: true, 提示: "这次已经提交过：客户已按规则重新分配，沟通已记上，不会再新建线索" };
-  const 换 = await 重复咨询遇沉睡自动分配({ 我: { id: me.id, name: me.name }, 客户, 入口: "出口C" });
+  const 换 = await 重复咨询遇沉睡自动分配({ 我: { id: me.id, name: me.name }, 客户, 入口: "出口C", 晚发通知: true });
   const 项目 = 换.换了 ? 换.项目 : 换.已触发?.项目;
-  if (!项目) return null;
+  if (!项目) { const 缺 = await 没换再判(); if (!缺 && !换.换了) await 换.发挑不到通知?.(); return 缺; }
   // 记在谁名下：换了 = 新负责人；没换成 = 项目现在的负责人（刚读，别人可能刚换过）
   let 负责: { id: string; 名: string };
   if (换.换了) 负责 = 换.新;

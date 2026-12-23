@@ -14,7 +14,7 @@ import { 是同事名下的, 公海事项锁话 } from "./colleague-item";
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
-import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
+import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话, 只看某人要改话, 只看换话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部 } from "@/lib/team-scope";
@@ -34,11 +34,11 @@ export const 不能删沟通话 = "沟通记录只有管理（销售管理、市
 type 谁 = { id: string; role: string };
 
 /**
- * 纯函数：是不是负责人（负责人们里有自己、有销售 / 销售管理 / 渠运角色、不是只读角色）。
+ * 纯函数：是不是负责人（负责人们里有自己、有销售 / 销售管理 / 渠运角色、不是只读角色、没设「只看某人」，T-0920）。
  * 客户事项挡（待办、计划、联系人）照这个；沟通的改、删还要再是管理（能改沟通of / 能删沟通of）
  */
 export function 负责人能改of(me: 谁, 负责人们: readonly (string | null | undefined)[], org: 组织 | null): boolean {
-  if (!org || 只读角色(me, org)) return false;
+  if (!org || 只读角色(me, org) || 只看的人(org, me.id)) return false;
   return 负责人们.includes(me.id) && 有业务角色(me, org, "sales", "sales_mgr", "channel_ops");
 }
 
@@ -129,6 +129,11 @@ export async function 系统记的沟通们(fs: readonly { id: string; title: st
 export async function 本人限时适用(me: { id: string }, f: { id: string; ownerId: string | null; createdAt: Date; type: string; title: string }, now: Date = new Date()): Promise<boolean> {
   if (!本人限时可改of(me, f, now) || !要挂项目的类型(f.type)) return false;
   return !(await 系统记的沟通们([f])).has(f.id);
+}
+
+/** 只是过了时限：我记的真沟通（不是待办 / 提醒、导入、系统留痕），30 分钟已过。别的情形不算，调用方照原话说（T-0821） */
+export async function 本人过时了(me: { id: string }, f: { id: string; ownerId: string | null; createdAt: Date; type: string; title: string }, now: Date = new Date()): Promise<boolean> {
+  return f.ownerId === me.id && !本人限时可改of(me, f, now) && 要挂项目的类型(f.type) && !(await 系统记的沟通们([f])).has(f.id);
 }
 
 /**
@@ -267,7 +272,7 @@ export async function 客户事项挡of(me: 谁, c: { salesOwnerId: string | nul
   if (只读角色(me, org)) return 只读话of(me, org);
   if (c.在公海) return 公海事项锁话;
   if (能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return null;
-  return 负责人能改of(me, await 项目负责人们(), org) ? null : 不能改客户事项话;
+  return 负责人能改of(me, await 项目负责人们(), org) ? null : 只看换话(org, me.id, 不能改客户事项话);
 }
 
 export const 只有负责人改客户话 = "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）";
@@ -306,7 +311,7 @@ export function 改客户挡of(me: 谁, c: { salesOwnerId: string | null; 在公
  */
 export async function 本人勾完成挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
   const 挡 = await 客户事项挡(me, customerId);
-  if (挡) return 挡 === 不能改客户事项话 && ownerId === me.id ? null : 挡;
+  if (挡) return (挡 === 不能改客户事项话 || 挡 === 只看某人要改话) && ownerId === me.id ? null : 挡;
   return 同事名下事项挡(me, customerId, ownerId);
 }
 

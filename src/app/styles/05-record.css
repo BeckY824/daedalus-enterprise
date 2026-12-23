@@ -16,14 +16,14 @@
 /* 窄的时候放不下的按钮换到下一行，不和名字抢地方。
    窗口最窄 1024、右边 AI 面板开着时，正文只剩四百来宽——原来名字那一块 min-width: 0，
    被右边四颗按钮挤到 3px，「钱同学」竖着一字一行（2026-09-28 走查时看到） */
-/* 详情页页头上面那一行「← 回到客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
+/* 详情页页头上面那一行「← 返回客户列表（第 N 页）」（员工反馈 1A，components/ListReturn.tsx）：单占一行，长了省略，不撑横滚 */
 .back-to-list-row { display: flex; min-width: 0; margin: -6px 0 6px; }
 .back-to-list { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; min-height: 24px; padding: 0 6px; margin-left: -6px; border-radius: var(--r-ctl);
   color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; text-decoration: none; }
 .back-to-list:hover, .back-to-list:focus-visible { color: var(--ink); background: var(--row-hover); }
 .back-to-list > .anticon { flex: none; }
 .back-to-list-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* 客户页顶上「NO.xxxxx「B」已并入这位客户」：放在「← 回到客户列表」那一行右端，不占新行、不推版面 */
+/* 客户页顶上「NO.xxxxx「B」已并入这位客户」：放在「← 返回客户列表」那一行右端，不占新行、不推版面 */
 .mrg-landed { display: inline-flex; align-items: center; gap: var(--s1); flex: 0 1 auto; min-width: 0; margin-left: auto; padding-left: var(--s3);
   color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; }
 .mrg-landed-i { flex: none; color: var(--brand); }
@@ -31,7 +31,6 @@
 .mrg-landed-x { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none;
   color: var(--text-muted); cursor: pointer; transition: background-color var(--t-press) var(--ease), color var(--t-press) var(--ease); }
 .mrg-landed-x:hover { background: var(--row-hover); color: var(--ink); }
-.mrg-landed-x:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 客户页顶上「还有 N 家客户和这位同名」（12-15 第三批 C 疑似重复）：醒目条之后单占一行淡字，一行省略、悬停看全，右端链到清单 */
 .dupe-hint { display: flex; align-items: center; gap: var(--s1); min-width: 0; margin-bottom: var(--s2); color: var(--text-muted); font-size: var(--fs-note); line-height: 24px; }
 .dupe-hint-i { flex: none; color: var(--brand); }
@@ -40,20 +39,18 @@
 /* 客户列表页头「疑似重复 N ›」（12-08 UI-1208e A1，方案 C）：纯白柔影胶囊 32 高，琥珀圆点，挨着离职交接；0 条不渲染 */
 .cust-dupe-pill { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 var(--s3); border: 0; border-radius: var(--r-tag); background: var(--panel); box-shadow: var(--sc-edge), var(--sc-bar-shadow); color: var(--ink-soft); font: inherit; font-size: var(--fs-note); white-space: nowrap; cursor: pointer; }
 .cust-dupe-pill:hover { background: var(--hover); color: var(--ink); }
-.cust-dupe-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .cust-dupe-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--sc-warn); }
 @media (max-width: 767px) {
   /* 关掉的 ✕ 点击区放大到 36，用负外边距吃回去，那一行还是 24 高 */
   .mrg-landed-x { width: 36px; height: 36px; margin: -6px -6px -6px 0; }
 }
-/* 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：「← 回到客户列表」那一行右端两颗箭头，不缩、不占新行；到头那颗灰着 */
+/* 客户详情「上一条 / 下一条」（E-332，customers/[id]/CustomerStep.tsx）：「← 返回客户列表」那一行右端两颗箭头，不缩、不占新行；到头那颗灰着 */
 .rec-step { display: inline-flex; flex: none; align-items: center; gap: 2px; margin-left: auto; padding-left: var(--s2); }
 /* 并入提示也在这一行：它已经顶到右边，箭头紧跟在它后面 */
 .mrg-landed + .rec-step { margin-left: 0; }
 .rec-step-b { display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--r-ctl); background: none;
   color: var(--text-muted); font-size: var(--fs-min); text-decoration: none; cursor: pointer; transition: background-color var(--t-press) var(--ease), color var(--t-press) var(--ease); }
 a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
-.rec-step-b:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 .rec-step-b:disabled { color: var(--text-faint); cursor: default; }
 @media (max-width: 767px) {
   /* 手机点击区放大到 36，上下负外边距吃回去，那一行还是 24 高 */
@@ -65,7 +62,6 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .mrg-trash-off { cursor: not-allowed; }
 .mrg-trash-off > .ant-btn { pointer-events: none; }
 .mrg-trash-off .mrg-trash-x { padding-inline: 0; }
-.mrg-trash-off:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; border-radius: var(--r-ctl); }
 .rec-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; row-gap: 8px; }
 /* 记录页页头左边那一块：名字 + 一行「年级 · 专业 · 负责人」。至少留八个字宽，再长的名字折行显示完整（10-30，原来省略） */
 .rec-head-id { min-width: 8em; flex: 0 1 auto; }
@@ -85,7 +81,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .ant-form-item-has-error .cf-any-hint { display: none; }
 /* 对方当地时间（2026-10-16 外贸基础）：夜里压暗、带一个「夜里」小标；客户等级是一枚小字母章 */
 .local-time-night { opacity: 0.7; }
-.local-time-tag { margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-min); line-height: 16px; background: var(--warning-bg); color: var(--warning-text); }
+.local-time-tag { margin-left: 4px; padding: 0 6px; border-radius: var(--r-tag); font-size: var(--fs-min); line-height: 16px; background: var(--warning-bg); color: var(--warning-text); }
 .cust-level { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border-radius: 4px; font-size: var(--fs-min); font-weight: 600; line-height: 1; border: 1px solid var(--line); color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .cust-level-A { border-color: var(--brand-line); color: var(--brand-deep); background: var(--brand-bg); }
 /* 完成计划时弹的小框（2026-10-16）：三行，左边一个短标签 */
@@ -225,15 +221,13 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .inv-neg, .inv-neg-hint { color: var(--danger-text); }
 .inv-adjust-err { margin: 8px 0 0; color: var(--danger-text); }
 .inv-total { color: var(--text-muted); font-size: var(--fs-note); font-variant-numeric: tabular-nums; }
-.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid var(--brand-line); border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
+.inv-formula-pill { display: inline-flex; align-items: center; gap: 4px; padding: 0 10px; height: 24px; border: 1px solid transparent; border-radius: 999px; background: var(--brand-bg); color: var(--brand); font: inherit; font-size: var(--fs-note); cursor: pointer; }
 .inv-formula { max-width: 320px; color: var(--ink); }
 .inv-formula > div { margin-top: 4px; color: var(--text-muted); }
 .inv-range .ant-picker { border-radius: var(--r-ctl); }
 .inv-range .ant-picker input::placeholder { color: var(--text-muted); }
-.inv-mark.ant-btn { border-radius: 999px; border-color: var(--brand-line); background: var(--brand-bg); color: var(--brand); }
+.inv-mark.ant-btn { border-radius: 999px; border-color: transparent; background: var(--brand-bg); color: var(--brand); }
 .inv-edit.ant-btn { color: var(--text-muted); }
-.inv-none { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 0; }
-.inv-none-hint { color: var(--text-muted); font-size: var(--fs-note); }
 .inv-adjust-amt.ant-input-number { width: 100%; border-radius: var(--r-card); margin-bottom: 8px; }
 .inv-modal .ant-modal-footer .ant-btn { border-radius: var(--r-card); }
 .inv-adjust-ta.ant-input { border-radius: var(--r-card); }
@@ -264,11 +258,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .proj-fold-btn {
   position: absolute; top: 14px; right: 14px; width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border: 1px solid var(--border); border-radius: 8px; background: var(--panel);
+  padding: 0; border: 1px solid var(--border); border-radius: var(--r-ctl); background: var(--panel);
   color: var(--text-muted); cursor: pointer; transition: background-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease);
 }
 .proj-fold-btn:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
-.proj-fold-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 .proj-fold-btn:disabled { cursor: default; opacity: .45; }
 .proj-fold-btn > svg { transition: transform var(--t-fast) var(--ease); }
 .proj-fold-btn[aria-expanded="true"] > svg { transform: rotate(180deg); }
@@ -390,7 +383,6 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
   background: none; color: var(--text-muted); font: inherit; cursor: pointer; border-radius: var(--r-ctl) var(--r-ctl) 0 0;
 }
 .proj-stage-tab:hover { color: var(--ink); background: var(--hover); }
-.proj-stage-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 .proj-stage-tab.is-on { color: var(--ink); font-weight: 600; border-bottom-color: var(--stage-c); }
 .proj-stage-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--stage-c); opacity: .45; margin-inline-start: 2px; }
 .proj-stage-tab.is-here .proj-stage-dot, .proj-stage-tab.is-on .proj-stage-dot { opacity: 1; }
@@ -468,11 +460,10 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 两头的小箭头：只在那一侧还有没露出来的块时出现。摆在这排两边、占自己的宽度，不叠在块上（叠上去会盖住节点名，排版闸门 10-31 拦过） */
 .proj-stage-scroll {
   flex: none; width: 26px; height: 38px; display: inline-flex; align-items: center; justify-content: center;
-  border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--text-muted); cursor: pointer;
+  border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--panel); color: var(--text-muted); cursor: pointer;
   box-shadow: 0 1px 4px color-mix(in srgb, var(--ink) 12%, transparent);
 }
 .proj-stage-scroll:hover { color: var(--ink); background: var(--hover); }
-.proj-stage-scroll:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 「完成节点」框里缺的必填 */
 .proj-miss-list { margin: 4px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
 /* 「完成节点」框的按钮排：贴在弹框正文底边（11-03 A6-5），上面的内容滚过它时不透出来 */
@@ -508,7 +499,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 .rec-composer-hint + :is(.ant-btn, .why-off) { margin-left: auto; }
 .rec-filters { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px 4px; }
 /* .rec-chip 的底样式在下面「沟通框」那段（D20，设计语言 E6c：原来这里还有一份，每一项都被下面那份盖掉，删了外观不变） */
-.rec-chip-on { background: var(--brand-bg); border-color: var(--brand-line); color: var(--brand); }
+.rec-chip-on { background: var(--brand-bg); border-color: transparent; color: var(--brand); }
 .rec-plan {
   margin: 12px 16px 0; padding: 10px 14px; border-radius: var(--r-card);
   background: linear-gradient(135deg, var(--brand-bg), var(--panel)); border: 1px solid var(--brand-line);
@@ -616,14 +607,14 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* AI 栏的输入框（AiPanel）：一个框，上面问一句，下面一排芯片（起草 / 语言 / 语气）+ 发送 */
 .rec-composer { margin-top: 12px; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s2) var(--s2); border: 1px solid var(--line); border-radius: var(--r-pop); background: var(--panel);
   transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease); }
-.rec-composer:focus-within { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+/* 只有「问一句」那种没有自己边框的单行框（AiPanel）才由外框画细边；记一笔的 textarea 自己有边，外框不再叠一圈（T-0901） */
+.rec-composer:has(.ant-input-borderless input:focus) { border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
 .rec-composer.off { opacity: 0.6; }
 .rec-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .rec-chip { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 9px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--workbench); font: inherit; font-size: var(--fs-min); color: var(--ink-soft); cursor: pointer;
   transition: border-color var(--t-fast) var(--ease), background var(--t-fast) var(--ease); }
 .rec-chip:hover { border-color: var(--field-line); color: var(--ink); }
-.rec-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-.rec-chip-main { color: var(--brand-deep); border-color: var(--brand-line); background: var(--brand-bg); }
+.rec-chip-main { color: var(--brand-deep); border-color: transparent; background: var(--brand-bg); }
 .rec-chip-caret { font-size: 9px; color: var(--text-faint); }
 .rec-send.ant-btn { border-radius: var(--r-ctl); }
 .rec-composer .ant-input-affix-wrapper { padding-inline: 4px 0; }
@@ -637,7 +628,7 @@ a.rec-step-b:hover { background: var(--row-hover); color: var(--ink); }
 /* 待办标题一行省略、悬停看全（11-04），到期时间不被挤出右栏 */
 .rec-task-t { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 待办卡里企业版多摆的「计划 / 项目」行打的小标（P14 第 2 条） */
-.rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 4px; line-height: 18px; }
+.rec-task-k { flex: none; font-size: var(--fs-note); color: var(--text-muted); border: 1px solid var(--border); border-radius: var(--r-tag); padding: 0 6px; line-height: 18px; }
 /* 从某某接手带来（E-597 四.3）：一行省略、悬停看全，不挤掉到期时间 */
 .rec-task .rec-task-carry { margin: 0; flex: 0 1 auto; min-width: 0; max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rec-task-due { flex: none; margin-left: auto; font-size: var(--fs-note); color: var(--text-muted); white-space: nowrap; }

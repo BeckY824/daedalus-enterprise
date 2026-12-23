@@ -8,6 +8,8 @@ import type { 主表槽, 测试结果, 数据表 } from "@/lib/enterprise/feishu
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 设置 → 组织架构 →「飞书连接」（企业版，10-26）：填 App ID / Secret → 测试连接 → 贴多维表格链接、对表。
@@ -119,7 +121,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
             onChange={(e) => set链接(e.target.value)} />
         </label>
         <div>
-          <Button data-set-id="org.act.feishuconnectcard1" type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button>
+          <WhyOff why={视图中 && 视图外部话}><Button data-set-id="org.act.feishuconnectcard1" type="primary" loading={忙 === "test"} disabled={!!忙 || 视图中} onClick={() => void 测试()} data-testid="feishu-test">测试并保存</Button></WhyOff>
         </div>
       </div>
 
@@ -156,7 +158,7 @@ export default function FeishuConnectCard({ 草稿, 初始 }: { 草稿: Record<s
             ))}
           </div>
           <div style={{ marginTop: 8 }}>
-            <Button data-set-id="org.act.feishuconnectcard2" disabled={!改过表 || !!忙 || !链接.trim() || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button>
+            <WhyOff why={视图中 ? 视图外部话 : !改过表 ? 没改话 : !链接.trim() && "先填多维表格链接"}><Button data-set-id="org.act.feishuconnectcard2" disabled={!改过表 || !!忙 || !链接.trim() || 视图中} loading={忙 === "save"} onClick={() => void 存表()} data-testid="feishu-tables-save">保存对照</Button></WhyOff>
           </div>
         </div>
       )}

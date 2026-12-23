@@ -52,7 +52,7 @@ import QuickNurture, { 建好话, type 建好的培育 } from "@/components/Quic
 import { 沟通没项目话, 请负责人建项目话, 要挂项目的类型, 售后回访主题 } from "@/lib/project/follow-needs-project-text";
 import AfterSaleLockTag from "@/components/AfterSaleLockTag";
 import { 动作出错话, 出错原话 } from "@/lib/stale-deploy";
-import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text";
+import { 本人改沟通过时话, 改格不收, 不能再改话 } from "@/lib/enterprise/follow-edit-text"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 
 /**
  * 记沟通时顺手标的卡点（F-跟进-08）：类型「暂无卡点」= 不生成（11-01 答复 #5；服务端 沟通卡点 同一条规则）。
@@ -799,7 +799,7 @@ export default function FollowUpForm({
         title: v.title ?? null, contactId: v.contactId ?? null, status: v.status ?? "已完成",
         durationMinutes: v.durationMinutes ?? null, participants: v.participants ?? null,
       },
-    }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined);
+    }, 须知.卡点默认 ? 卡点 : undefined, 附件们.length ? 附件of(附件们) : undefined, 谁);
     if (!r.ok) return { ok: false, error: "error" in r && r.error ? r.error : "没记上，请刷新后重试" };
     // 同项目详情的出口：沟通已存好，再异步请「补画像」建议卡（售后回访这条路不走这里）
     请画像建议(v.projectId, r.followUpId);
@@ -839,10 +839,10 @@ export default function FollowUpForm({
     const 短 = 短沟通话of(r);
     提醒未计入(r, undefined, v.content);
     if (短) 话们.push({ 话: 短 });
-    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(); 完成了计划(要收口, true); };
+    if (要收口 && !只读 && 完成了计划) 收尾.current = () => { onSaved(r.followUpId); 完成了计划(要收口, true); };
     else {
       if (要收口 && !只读) 话们.push({ 话: `计划「${要收口.subject}」一并完成` });
-      收尾.current = () => onSaved();
+      收尾.current = () => onSaved(r.followUpId);
     }
     存后说(话们);
     return { ok: true };
@@ -920,7 +920,7 @@ export default function FollowUpForm({
       <Form.Item name="method" hidden><Input /></Form.Item>
       <Form.Item label="沟通方式" required>
         <FollowMethodSelect
-          aria-label="沟通方式"
+          aria-label="沟通方式" 没存上={{ 话: 拒.总错, customerId: 给定客户 ?? form.getFieldValue("customerId"), projectId: form.getFieldValue("projectId") }}
           type={type ?? "PHONE"}
           method={method}
           类型们={跟进类型们(外贸精简(b)).filter((t) => !只读 || (t.value !== "TASK" && t.value !== "REMIND"))}
@@ -984,7 +984,7 @@ export default function FollowUpForm({
       footer={停下看 ? [
         <Button key="知道了" type="primary" onClick={做收尾}>知道了</Button>,
       ] : [
-        拒.总错行,
+        !是缺手机号(拒.总错) && 拒.总错行,
         <Button key="取消" onClick={关或收尾}>取消</Button>,
         <SaveButton key="存" 做={保存} disabled={须知问着 || !!不能改} title={不能改 ?? undefined} 已保存={成了字} 成了={存成了} 收错={收错} 原因在别处={(因) => 是没填好话(因) || 因 === 锁话.current || 拒.原因在别处(因)}>保存</SaveButton>,
       ]}
@@ -1074,7 +1074,7 @@ export default function FollowUpForm({
                         key={名}
                         size="small"
                         type={选着 ? "primary" : "default"}
-                        ghost={选着}
+                        ghost={选着} aria-pressed={选着}
                         onClick={() => {
                           form.setFieldsValue({ 下一步时间: 日 });
                           void form.validateFields(["下一步时间"]).catch(() => {});

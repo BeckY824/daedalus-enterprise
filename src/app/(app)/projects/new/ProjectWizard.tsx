@@ -25,7 +25,7 @@ import { 置顶, type 常用项 } from "@/lib/enterprise/recent-pick";
 import { 金额格式 } from "@/lib/money-input";
 import { 成员选项, 独自一人, dayjs, type 可选成员 } from "@/lib/utils";
 import { 外贸精简 } from "@/lib/business-config";
-import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard";
+import { 项目名上限, 备注上限, 占位名提示 } from "@/lib/project/wizard"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { 显示节点名, 企业版字典 } from "@/lib/project/stage-dict";
 import { 是占位值 } from "@/lib/project/required";
 import { 有效线索节点, 建档不能过线索验证 } from "@/lib/project/stage-gates";
@@ -49,7 +49,7 @@ import { 线索号码种类 } from "@/lib/agent/proposals";
 import ChannelPicker, { type 可选渠道 } from "@/components/ChannelPicker";
 import WizardCustomerAddress, { 向导客户地址值, type 向导客户地址 } from "./WizardCustomerAddress";
 import SameNumberEntry from "./SameNumberEntry";
-import { 自己退回公海提示 } from "@/lib/enterprise/pool-rules";
+import { 退回公海提示 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 建档向导, 建档只建客户 } from "../actions";
 import { 搜客户, type 可挑客户 } from "../../customers/[id]/pick";
@@ -83,7 +83,7 @@ import FollowMeaningLine from "@/components/FollowMeaningLine";
 import { useFollowJudge } from "@/components/useFollowJudge";
 import { 问单位名再存 } from "@/components/unit-name-confirm";
 import { 全称提示, 全称像人名, 像人名提示, 名称框提示, 新建客户名必填话, 客户名写单位话 } from "@/lib/enterprise/fullname-hint";
-import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
+import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text"; import { WhyOff } from "@/components/SchemeC";
 const 草稿键 = "项目建档向导";
 const 时间格式 = "YYYY-MM-DD HH:mm";
 /** 向导第一行下面多加的一行号码：kind = ContactMethod.kind（customer-v2.ts 内置号码种类） */
@@ -163,7 +163,7 @@ export type 建档数据 = { users: 可选成员[]; 要下一步: boolean; 企�
 type 弹窗模式 = { 关: () => void } | null;
 /**
  * 客户页「新增项目」（原型 cr.old，11-15 起和「新增项目」同一张表）：客户已经定了是这一位——客户段收成一行、不能换，
- * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目（landed 亮一下）
+ * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目
  */
 export type 预选客户 = {
   联系人们?: { id: string; name: string; isPrimary: boolean }[]; 项目名?: string; 默认负责人?: string | null;
@@ -687,7 +687,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
 
   /** 服务端拒绝落到格：对得上摆着的那一格就写在格下面并滚过去；对不上写底栏上面一行（话一字不改） */
   const 落交错 = (原因: string) => {
-    const 名 = 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
+    const 名 = 是缺手机号(原因) ? null : 找字段(原因, 向导字段对照, (n) => !!document.querySelector(`[data-ge="${n[0] === "号码类型" ? "号码" : n[0]}"]`));
     if (!名) return void set交错(原因);
     set交错("");
     set格拒({ 格: 名[0] as 格, 话: 原因 });
@@ -754,12 +754,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
         // 客户转给了销售、我看不到了：回客户列表（留着刷新就是 404）；项目分走了：留在原页刷新；
-        // 不然落到这位客户、停在新项目（landed：新项目卡亮 2 秒，原型 cr.submit）；本来就在这位客户页上的换地址不加历史
+        // 不然落到这位客户、停在新项目；本来就在这位客户页上的换地址不加历史
         if (看不到) return void 去页.push("/customers");
         if (r.转走) return void router.refresh();
         // 待客户负责人确认的项目藏着、客户页看不到：直接去项目页（那里给建的人看「待某某确认 · 还剩 N 小时」）
         if (r.待确认) return void 去页.push(`/projects/${encodeURIComponent(r.projectId)}`);
-        const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}&landed=1`;
+        const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}`;
         if (锁客户) 去页.replace(去, { scroll: false });
         else 去页.push(去);
       }, 看不到 ? `回${b.customer}列表` : undefined);
@@ -1077,7 +1077,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
           <span className="cr-sp" />
           {老客户
             ? (锁客户 ? null : <Button size="small" type="link" onClick={() => set老客户(null)}>换</Button>)
-            : <Button size="small" type="link" loading={查中 || 名查中} disabled={!!企业?.没角色} onClick={手动查重}>查重</Button>}
+            : <WhyOff why={企业?.没角色 && 没业务角色不能新建话} placement="topRight"><Button size="small" type="link" loading={查中 || 名查中} disabled={!!企业?.没角色} onClick={手动查重}>查重</Button></WhyOff>}
         </div>
         {查错 && <div role="alert" className="cd-task-err">{查错}</div>}
         {老客户 ? (
@@ -1348,7 +1348,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
         <div className="cr-grid">
           {一格(null, "沟通方式", (
-            <FollowMethodSelect style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
+            <FollowMethodSelect 没存上={老客户 ? { 话: 交错, customerId: 老客户.id } : { 话: 交错, 补法: "在联系人那里填" }} style={满宽} aria-label="沟通方式" type={d.跟进.type} method={d.跟进.method} 类型们={能选类型} onChange={(v) => { 人改了方式(); 改("跟进", v); }} />
           ), true)}
           {一格(null, "时间", (
             <DatePicker
@@ -1410,7 +1410,7 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
         </div>
       </section>
 
-      {交错 && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
+      {交错 && !是缺手机号(交错) && <div ref={交错条} role="alert" className="csq-err">{交错}</div>}
       {交错 && 交错挂靠 && <AttachEntry key={交错挂靠.撞号id ?? "attach"} 露出={交错挂靠} 取材料={取录入材料} 材料必填 选了不是={记放行} />}
       {建后话 && <div role="status" className="pj-wiz-after" data-warn={建后话.警 || undefined}>{建后话.话}</div>}
       <div className="cr-foot">
@@ -1490,7 +1490,7 @@ export function 撞号面板({ 查, users, 类型, 捞回了, 恢复话, 恢复�
           <div className="prop-claim-line" title={客户行全文}>{客户行全文}</div>
           <Space size={8} style={{ marginTop: 8 }} wrap>
             {撞?.id && !我退的 && <Link href={`/customers/${撞.id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-            {我退的 && <span style={{ color: "var(--text-muted)" }}>{自己退回公海提示}</span>}
+            {我退的 && <span style={{ color: "var(--text-muted)" }}>{退回公海提示(查.代退)}</span>}
             {销售领 && <SalesClaimKey 客户id={销售领} 领了={领成了} />}
             {市场领 && (
               <DedupeClaimKey

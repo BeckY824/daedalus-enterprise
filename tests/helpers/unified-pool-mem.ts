@@ -311,7 +311,7 @@ export async function 内存读公海页(me: { id: string; name: string; role?: 
  * 名单的项目走带限定的客户端取（可见范围、原负责人回避照旧）；骨架里没有对应行的（框外、刚被领走）不列
  */
 async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>, 名单条件: Prisma.ProjectWhereInput): Promise<公海行[]> {
-  const 们 = await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true } });
+  const 们 = await prisma.project.findMany({ where: 名单条件, orderBy: [{ pooledAt: "desc" }, { id: "asc" }], select: { id: true, customerId: true, name: true, phase: true, node: true, result: true, createdAt: true, poolTagAt: true, pooledAt: true } });
   const 项目行of = new Map(骨.行.flatMap((r) => (r.种 === "项目" && r.projectId ? [[r.projectId, r] as const] : [])));
   const 客户行of = new Map(骨.行.flatMap((r) => (r.种 === "客户" ? [[r.customerId, r] as const] : [])));
   return 们.flatMap((p): 公海行[] => {
@@ -320,7 +320,9 @@ async function 按名单展开(骨: Awaited<ReturnType<typeof 读公海骨架>>,
     const 客 = 客户行of.get(p.customerId);
     if (!客) return [];
     const x = 进程们([p], 骨.字典);
-    return [{ ...客, id: `c:${p.customerId}:${p.id}`, projectId: p.id, 项目名: p.name, 进程: x.进程, 进程明细: null }];
+    // 小标按这个项目自己认，不照抄客户行（同 unified-pool-db.ts 按名单展开，T-0883）
+    const { 导入未沟通: 客带标, ...客余 } = 客, 带标 = 客带标 && !!p.poolTagAt && p.poolTagAt.getTime() === p.pooledAt?.getTime();
+    return [{ ...客余, ...(带标 ? { 导入未沟通: true } : {}), id: `c:${p.customerId}:${p.id}`, projectId: p.id, 项目名: p.name, 进程: x.进程, 进程明细: null }];
   });
 }
 

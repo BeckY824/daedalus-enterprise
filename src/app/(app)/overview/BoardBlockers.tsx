@@ -7,6 +7,7 @@ import { Button, Segmented } from "antd";
 import { 卡点类型们, 影响等级们, type 卡点状态 } from "@/lib/project/blocker-rules";
 import type { 看板筛选, 看板统计 } from "@/lib/project/blocker";
 import { BlockerList, BlockerTable, type 卡点卡 } from "../projects/BlockerPanel";
+import { useListKeep } from "@/lib/list-keep";
 import FilterSelect from "@/components/FilterSelect";
 
 /**
@@ -72,8 +73,8 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
   const router = useRouter();
   const sp = useSearchParams();
   const [换着, start] = useTransition();
-  const [原因全开, set原因全开] = useState(false);
-  const [待接受全开, set待接受全开] = useState(false);
+  const [原因全开, set原因全开] = useListKeep("list-keep:overview:blk-reasons", false);
+  const [待接受全开, set待接受全开] = useListKeep("list-keep:overview:blk-wait", false);
   // 看板 | 列表：地址栏 bv=list（刷新、深链保留），默认看板
   const 列表视图 = sp.get("bv") === "list";
   const 换视图 = (v: string) => {
@@ -154,6 +155,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
 
   return (
     <div className={`rbk${换着 ? " is-pending" : ""}`} aria-busy={换着 || undefined}>
+      <div className="rbk-bar wmod wmod-bar">
       <div className="rbk-filter" role="group" aria-label="卡点筛选">
         <Segmented
           className="rbk-scope"
@@ -164,6 +166,18 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
         />
         <div className="rbk-sels">{下拉们}</div>
         {有筛 && <Button type="text" className="rbk-reset" onClick={重置}>重置</Button>}
+      </div>
+      {!(一条没有 && !有筛) && (
+          <div className="rbk-viewbar">
+            <Segmented
+              className="rbk-view"
+              aria-label="卡点视图"
+              value={列表视图 ? "list" : "board"}
+              onChange={(v) => 换视图(String(v))}
+              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
+            />
+          </div>
+      )}
       </div>
 
       {一条没有 && !有筛 ? (
@@ -207,7 +221,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                       />
                     ))}
                     {其余 > 0 && (
-                      <button type="button" className="rbk-more-rows" onClick={() => set原因全开((v) => !v)}>
+                      <button type="button" className="rbk-more-rows" onClick={() => set原因全开(!原因全开)}>
                         {原因全开 ? "收起" : `其余 ${其余} 个`}
                       </button>
                     )}
@@ -218,16 +232,6 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
               </div>
             </div>
           </section>
-
-          <div className="rbk-viewbar">
-            <Segmented
-              className="rbk-view"
-              aria-label="卡点视图"
-              value={列表视图 ? "list" : "board"}
-              onChange={(v) => 换视图(String(v))}
-              options={[{ value: "board", label: "看板" }, { value: "list", label: "列表" }]}
-            />
-          </div>
 
           {列表视图 ? (
             <section className="rbk-card rbk-list-card" aria-label="卡点列表">
@@ -256,7 +260,7 @@ export default function BoardBlockers({ 开, 全部, 栏, 已解决共, 统计, 
                     <div className="rbk-col-list">
                       <BlockerList 们={们} 带项目 在分栏 />
                       {s === "待接受" && 全们.length > 待接受首屏 && (
-                        <button type="button" className="rbk-more-rows rbk-col-more" aria-expanded={待接受全开} onClick={() => set待接受全开((v) => !v)}>
+                        <button type="button" className="rbk-more-rows rbk-col-more" aria-expanded={待接受全开} onClick={() => set待接受全开(!待接受全开)}>
                           {待接受全开 ? "收起 ‹" : `展开其余 ${全们.length - 待接受首屏} 条 ›`}
                         </button>
                       )}

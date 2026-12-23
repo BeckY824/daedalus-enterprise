@@ -384,10 +384,10 @@ it("J 统计条选中格：浅品牌底 + 品牌深色 600 标签 + 左右各缩
   // 四格之间竖线：选中格和未选中格的左线同宽同色（贯通不变）
   const 线 = await page.locator(".btodo-card").evaluateAll(es => es.map(e => { const c = getComputedStyle(e); return `${c.borderLeftWidth} ${c.borderLeftColor}`; }));
   expect(new Set(线.slice(1)).size).toBe(1);
-  // 键盘可达：聚焦时有可见描边
+  // 键盘可达：聚焦时叠浅灰底、不画框（T-0901）
   await page.locator(".btodo-card").nth(0).focus();
   await page.keyboard.press("Tab"); await page.keyboard.press("Shift+Tab");
-  expect(await page.locator(".btodo-card").nth(0).evaluate(e => getComputedStyle(e).outlineStyle)).not.toBe("none");
+  expect(await page.locator(".btodo-card").nth(0).evaluate(e => { const c = getComputedStyle(e); return { 框: c.outlineStyle, 灰底: c.backgroundImage.includes("linear-gradient") }; })).toEqual({ 框: "none", 灰底: true });
   expect(errors).toEqual([]);
   await page.close();
   const 窄 = await 打开({}, 480);

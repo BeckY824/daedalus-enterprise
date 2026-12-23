@@ -23,7 +23,11 @@ vi.mock("@/lib/llm", () => ({
   },
 }));
 
+const 视图 = vi.hoisted(() => ({ 中: false }));
+vi.mock("@/lib/enterprise/view-as", async (原) => ({ ...(await 原<object>()), 视图中跳过: async () => 视图.中 }));
+
 import { prisma } from "@/lib/prisma";
+import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
@@ -59,6 +63,16 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); });
 afterAll(async () => { await prisma.$disconnect(); });
 
 describe("只读的人不给出卡工具（20c）", () => {
+  it("切换视图里：能写的销售也不给出卡工具，提示词说清是视图、不能改（T-0821）", async () => {
+    const me = await 造人("视图里的销售", "sales");
+    视图.中 = true;
+    try {
+      const r = await 问(me);
+      expect(记.工具[0].filter((n) => n.startsWith("propose_"))).toEqual([]);
+      expect(r).toMatchObject({ 写不了: 视图只读话, proposals: [] });
+      expect(记.系统[0]).toContain("正在切换视图");
+    } finally { 视图.中 = false; }
+  });
   it.each([
     ["只读管理员", "admin", "管理员只能看"],
     ["销售教练", "coach", "销售教练只能看"],

@@ -4,7 +4,8 @@
  */
 import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma, defaultClient } from "../prisma";
-import { 签约金额看不到话 } from "./records-reply";
+import { 签约金额看不到话, 带待核话 } from "./records-reply";
+import { 待核角标说明 } from "../project/amount-pending-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看得到的客户 } from "../project/db";
 import { 客户显名, 显名列 } from "../enterprise/customer-title";
@@ -15,6 +16,7 @@ import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import type { AI口 } from "../enterprise/pool-line-gate";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
+import { 未分配话 } from "./answer-totals";
 import { 数未填签约日期 } from "../project/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
 import { 起算说明话 } from "../enterprise/stats-start-pure";
@@ -53,6 +55,9 @@ async function 没算进业绩数(我: string, 口?: AI口): Promise<number> {
   return u ? 数未填签约日期(u, undefined, 口?.收着 ? 口.项目() : undefined) : 0;
 }
 
+/** 签约金额里「金额待核」的单数（T-0955）：看不到金额的在取数时就没标 */
+export const 待核数of = (组成: Pick<签约组成, "笔们">): number => 组成.笔们.filter((x) => x.待核).length;
+
 /** 按项目口径的签约指标多给模型的几格；想看 = 追问「怎么来的」时才列明细（listParts） */
 export async function 签约组成回答(全组成: 签约组成, 金额: boolean, 想看: boolean, 谁?: { 我: string; 负责人名?: string; 口?: AI口 }): Promise<Record<string, unknown>> {
   // 别线公海项目取数时就排掉了，笔数、金额、明细里都没有（pool-line-gate.ts，T-0803）。这里只管客户在别线公海、项目没进公海的：不列行、只报笔数，自己负责的照旧只列名字
@@ -84,6 +89,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
     ...(起算话 ? { 起算说明: 起算话.replace(/^；/, "") } : {}),
     订单备注没登记签订日期的笔数: 组成.没登记签订日期,
     订单备注登记了签订日期的笔数: 组成.总笔数 - 组成.没登记签订日期,
+    ...(金额 && 待核数of(全组成) ? { 金额待核说明: 带待核话("上面的签约金额合计", 待核数of(全组成)) } : {}),
     ...(金额 && 组成.金额被遮笔数 ? { 金额看不到的说明: 签约金额看不到话(组成.金额被遮笔数) } : {}),
     ...(金额 && 组成.不计金额笔数 ? { 进了订单但金额不计的笔数: 组成.不计金额笔数, 不计原因: "结局是异常状态，或只因创建人看得到（不给金额）" } : {}),
     ...(想看
@@ -101,7 +107,7 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
               负责人: x.pooledAt ? "公海" : 人名们!.get(x.ownerId) ?? "已不在的成员",
               算在哪天: x.进订单日,
               签约日期: x.签约日期 ?? "还没填（暂按点进订单那天算）",
-              ...(金额 ? { 金额: x.金额, 币种: x.币种 } : {}),
+              ...(金额 ? { 金额: x.金额, 币种: x.币种, ...(x.待核 ? { 金额待核: 待核角标说明 } : {}) } : {}),
               预计成交日期: x.预计成交,
               订单备注签订日期: x.签订日期 ?? "没登记",
             };
@@ -115,17 +121,39 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
   };
 }
 
-/** query_metric 一次最多列 12 行（按月是最近 12 个月）；列不全时写明只列了几行、共几行，不让模型拿一部分下全部结论 */
-export function 只列一部分<R extends { label: string }>(rows: R[], 按月: boolean): { shown: R[]; truncation: string | null } {
-  const 月们 = 按月 ? [...new Set(rows.map((r) => r.label.slice(0, 7)))] : [];
-  const 近月 = 月们.slice(-12);
-  const shown = 按月 ? rows.filter((r) => 近月.includes(r.label.slice(0, 7))) : rows.slice(0, 12);
-  if (rows.length <= shown.length) return { shown, truncation: null };
+/**
+ * query_metric 一次最多列 12 行（按月是最近 12 个月）；列不全时写明只列了几行、共几行，不让模型拿一部分下全部结论。
+ * T-0858：签约金额按币种分行，同一个人 / 渠道会占两行以上。个数按分组键（人 / 渠道 id）数，不按行数，也不按名字（会重名）；
+ * 截断也按个截（前 12 个的各币种行都在），不把一个人截成半个。行带分组键（runQuery 带键）才认得出，交出去前去掉。
+ * 「未填/未分配」不是一个人 / 渠道：不算进个数、不占 12 个的位置，有就列出来，说成「N 个，另有未分配一行」。
+ * 话里只说个数、不说行数（行数和个数不一样时）：两个总数摆在一起模型会念错。
+ */
+export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 行数话: string } {
+  const 谁 = (r: R, i: number) => (按月 ? r.label.slice(0, 7) : r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
+  const 键们 = 带键行.map(谁);
+  const 是未分 = (k: string) => !按月 && k === "__none__";
+  const 组们 = [...new Set(键们)].filter((k) => !是未分(k));
+  const 列组 = new Set(按月 ? 组们.slice(-12) : 组们.slice(0, 12));
+  const 去键 = ({ key: _键, ...r }: R): Omit<R, "key"> => r;
+  const shown = 带键行.filter((_, i) => 列组.has(键们[i]) || 是未分(键们[i])).map(去键);
+  const 总 = 带键行.length;
+  const 共 = 组们.length, 列 = 列组.size;
+  const 未分行 = 键们.filter(是未分).length;
+  const 数 = { shown, 共几个: 共, 列几个: 列, 未分行 };
+  // 不分组（键是 __all__）的几行只是几种币，不说「几个」
+  const 分币 = !按月 && 共 < 总 - 未分行 && 组们[0] !== "__all__";
+  const 另 = 未分配话(未分行);
+  const 说个数 = 分币 || 未分行 > 0;
+  const 行数 = !说个数 ? `${总} 行` : 共 ? `${共} 个${分币 ? "（同一个有几种币就分成几行）" : ""}${另}` : 另.slice(3);
+  if (总 <= shown.length) return { ...数, truncation: null, 行数话: 行数 };
   return {
-    shown,
+    ...数,
+    行数话: 行数 + (按月 ? `（只列了有数据的最近 12 个月，共 ${共} 个月）` : 说个数 ? `（只看了前${列}个，共${共}个）` : `（只看了前${shown.length}行，共${总}行）`),
     truncation: 按月
-      ? `只列了有数据的最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
-      : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
+      ? `只列了有数据的最近12个月（共${共}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
+      : 说个数
+        ? `只列了数值排在前面的${列}个${分币 ? "（同一个按币种分成几行，都列了）" : ""}${另}，完整范围共${共}个${另}；其余${共 - 列}个没看，不要拿这${列}个下「全部」的结论，回答里写明「共${共}个，只列了前${列}个${另}」，个数不要按行数说`
+        : `只列了数值最高的${shown.length}行，完整范围共${总}行；其余${总 - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
 }
 

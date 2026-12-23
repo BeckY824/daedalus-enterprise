@@ -1,5 +1,6 @@
 "use client";
 
+import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -11,6 +12,9 @@ import { 设配额, 设自动分配参与, 存回收上限设置, 解除回收�
 import type { 参与状态 } from "@/lib/enterprise/lead-assign";
 import type { 回收次数 } from "@/lib/enterprise/recycle-cap";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
+import { 真回车 } from "@/lib/enter-key";
 
 const 参与选项: 参与状态[] = ["允许", "暂停", "禁止"];
 /** 和 assign-eta.ts 估算说明 同一句（那边连着库，这里不 import 值） */
@@ -29,10 +33,14 @@ const 轮到格 = (x: 分配情况[number]["轮到"]) => (!x ? 空值符 : x ===
  * - 前面约几条（11-18 客户定第 2 题 A，assign-eta.ts）：按自动分配挑人规则估的「再分几条轮到他」；分配线索的人、总管理看全部，
  *   销售管理只看本组，别的行、不参加自动分配的人写「—」；系统里还没有分配记录写「暂无法估算」。
  */
-export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 只拨暂停 = false, 回收上限 = null, 仅回收暂停 = null }: {
+export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 只拨暂停 = false, 回收上限 = null, 仅回收暂停 = null, 表外暂停们 = [], 规则没限额 = false }: {
   rows: 分配情况;
   /** 「线索分配」规则关着：只摆回收上限块和被暂停成员的确认恢复行（暂停照样生效，入口不能跟着关），不摆配额表；null = 正常 */
   仅回收暂停?: 回收暂停成员[] | null;
+  /** 规则开着时：不在成员表里（不是销售）却被暂停的人，另列一段给确认恢复（T-0880） */
+  表外暂停们?: 回收暂停成员[];
+  /** 没开通每人每月限额（T-0834）：规则关着时没有成员行带标记，由外面说 */
+  规则没限额?: boolean;
   /** 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读；null = 不摆（销售管理的「线索配额」栏不摆） */
   回收上限?: 回收上限块 | null;
   不限额?: boolean;
@@ -116,6 +124,19 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
     </span>
   );
 
+  const 暂停名单 = (们: 回收暂停成员[]) => (
+    <ul className="org-recycle-only-list">
+      {们.map((m) => (
+        <li key={m.userId} data-testid={`org-lead-assign-${m.userId}`} ref={m.userId === 高亮 ? (el) => { 高亮行.current = el as unknown as HTMLTableRowElement | null; } : undefined}
+          className={m.userId === 高亮 ? "org-lead-assign-highlight" : undefined} data-highlight={m.userId === 高亮 ? "1" : undefined}>
+          <span className="org-lead-assign-name" title={m.name}>{m.name}</span>{回收暂停格(m.userId, m.name, m)}
+        </li>
+      ))}
+    </ul>
+  );
+  // 成员表里一个人都没有、只为表外暂停的人摆出来：不摆空表和配额说明
+  const 不摆表 = !!仅回收暂停 || (rows.length === 0 && 表外暂停们.length > 0);
+
   return (
     <Card id="lead-assign" title={仅回收暂停 ? "回收次数上限" : "线索分配"} data-testid="org-lead-assign" data-set-find="配额">
       {/* 11-21 r30：这句原放在卡片头右侧 extra，390 宽把标题挤成「线.」→ 挪进正文第一行 */}
@@ -125,7 +146,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
       {回收上限 && 上限值 && (
         <div className="org-recycle-cap" data-testid="org-recycle-cap">
           <p className="muted org-recycle-cap-note">
-            回收次数上限（按自然月数、每月归零）：被系统收回（超时转走 / 沉睡进公海）的次数满了就暂停接收新客户和分配，不会自动恢复，由他的直属上级确认恢复（没有直属上级时系统管理员确认）。留空 = 不限。
+            回收次数上限（按自然月数、每月归零）：被系统收回（超时转走 / 沉睡进公海）的次数满了就暂停接收新客户和分配，不会自动恢复，由他的直属上级确认恢复（没有直属上级时系统管理员确认）。留空 = 不限。改次数只管以后的收回：不会当场暂停谁，已暂停的也不会因此恢复；本月已收回的次数会算进去。
           </p>
           <span className="org-recycle-cap-row">
             <span>超时转走每月</span>
@@ -140,27 +161,24 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
             <Switch data-set-id="quota.recycle_cap.self_claim" size="small" aria-label="暂停期间可自己去公海领" disabled={!回收上限.能改} checked={上限值.能自领公海}
               onChange={(v) => set上限草稿({ ...上限值, 能自领公海: v })} data-testid="org-recycle-cap-self-claim" />
             {回收上限.能改
-              ? <Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button>
+              ? <WhyOff why={!上限草稿 && 没改话}><Button data-set-id="quota.act.leadassigncard2" size="small" type="primary" disabled={!上限草稿 || 忙 !== null || 刷新中} onClick={存上限} data-testid="org-recycle-cap-save">保存</Button></WhyOff>
               : <span className="muted" data-testid="org-recycle-cap-readonly">只有系统管理员能改</span>}
           </span>
         </div>
       )}
       {仅回收暂停 && (
         <div data-testid="org-recycle-only">
-          <p className="muted">「线索分配和配额」规则没开：配额和自动分配先不用，但回收次数已满的暂停照样生效，下面能确认恢复。</p>
-          {仅回收暂停.length === 0 ? <p className="muted" data-testid="org-recycle-only-empty">现在没有因回收次数已满而暂停的人</p> : (
-            <ul className="org-recycle-only-list">
-              {仅回收暂停.map((m) => (
-                <li key={m.userId} data-testid={`org-lead-assign-${m.userId}`} ref={m.userId === 高亮 ? (el) => { 高亮行.current = el as unknown as HTMLTableRowElement | null; } : undefined}
-                  className={m.userId === 高亮 ? "org-lead-assign-highlight" : undefined} data-highlight={m.userId === 高亮 ? "1" : undefined}>
-                  <span className="org-lead-assign-name" title={m.name}>{m.name}</span>{回收暂停格(m.userId, m.name, m)}
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="muted">「{规则名话("线索分配", 规则没限额)}」规则没开：{规则没限额 ? "" : "配额和"}自动分配先不用，但回收次数已满的暂停照样生效，下面能确认恢复。</p>
+          {仅回收暂停.length === 0 ? <p className="muted" data-testid="org-recycle-only-empty">现在没有因回收次数已满而暂停的人</p> : 暂停名单(仅回收暂停)}
         </div>
       )}
-      {仅回收暂停 ? null : 不限额 ? (
+      {表外暂停们.length > 0 && (
+        <div data-testid="org-recycle-outside">
+          <p className="muted">不接线索、但回收次数已满被暂停接收的成员：</p>
+          {暂停名单(表外暂停们)}
+        </div>
+      )}
+      {不摆表 ? null : 不限额 ? (
         <p className="muted" data-testid="org-lead-no-quota-note">
           {没限额 ? "" : "现在是「不设配额」："}自动分配在 线索 页点「自动分配」，挑参与的人里本月白天已分最少的（夜间、休息日接的不算在内），一样多先给最早进分配池的{没限额 ? "" : "；配额不起作用，手动分也不查满额"}。
           「参与」选暂停或禁止的人照样不自动分给他。暂停 = 不接收任何新的客户、项目、线索（转让、公海分配、自己领、自己新建都不行），撤回和退回不受影响；禁止 = 不参加自动分配、不能被指定。{没限额 ? "" : "下面的配额先灰着、数留着，系统管理员在组织规则里关掉「不设配额」就照旧按配额分。"}分配数每月 1 日清零，持有数不清。
@@ -177,7 +195,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
         白天分的按「本月白天分到的最少」轮流；夜间、周末、节假日来的线索单独轮流，谁上一次夜间 / 休息日分到的时间最早先给谁、没分到过的最先，不影响白天的轮次，但算进配额。
       </p>
       )}
-      {!仅回收暂停 && <>
+      {!不摆表 && <>
       <p className="muted org-lead-eta-note" data-testid="org-lead-eta-note">「前面约几条」= 按自动分配挑人的规则、按现在的数估的再分几条轮到他。{估算说明}。</p>
       <div style={{ overflowX: "auto" }}>
         <table className="org-field-perm org-lead-assign">
@@ -209,7 +227,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                           title={不限额 ? "现在不设配额，配额不起作用" : undefined}
                           value={r.userId in 草稿 ? 草稿[r.userId] : r.设的配额}
                           onChange={(v) => set草稿((d) => ({ ...d, [r.userId]: typeof v === "number" ? v : null }))}
-                          onBlur={() => 存配额(r)} onPressEnter={() => 存配额(r)} />
+                          onBlur={() => 存配额(r)} onPressEnter={(e) => 真回车(e) && 存配额(r)} />
                       ) : (
                         <span className={不限额 ? "muted" : undefined}>{r.设的配额 ?? 空值符}</span>
                       )}
@@ -228,7 +246,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
                   </td>
                   <td>{r.持有}{(r.待认领 ?? 0) > 0 ? <sup className="muted" title={`另有 ${r.待认领} 个待认领，不算持有`} data-testid={`org-lead-pending-${r.userId}`}> 待认领 {r.待认领}</sup> : null}</td>
                   <td>
-                    {(() => {
+                    {r.只看某人 ? <span className="muted" data-testid={`org-lead-watch-${r.userId}`}>不参与：设了「只看某人」，不分给他</span> : (() => {
                       const 现在 = r.userId in 拨了 ? 拨了[r.userId] : r.参与状态;
                       const 不能动 = !r.能改参与 || 忙 !== null || 刷新中;
                       // 这一行能选的几态（市场管理只有允许 / 暂停）；一态都不能选的照三态摆出来、灰着，看得见现在是什么

@@ -7,13 +7,18 @@
 .pc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 0; border-top: 1px solid var(--line-soft); min-width: 0; }
 .pc-row.is-void { color: var(--text-muted); }
 .pc-row.is-void .pc-amt { text-decoration: line-through; }
-.pc-no { flex: 1 1 96px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 合同号写全、不省略（T-0847：手机没有悬停）：长的自己占一行，再长就折行 */
+.pc-no { flex: 1 1 auto; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .pc-kind, .pc-st, .pc-cur { white-space: nowrap; color: var(--text-muted); }
 .pc-ops { display: flex; gap: 2px; margin-left: auto; }
 .pc-add { margin-top: 8px; }
 .pc-form { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; min-width: 0; }
 .pc-form-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pc-form-row > * { min-width: 0; }
+/* 金额认不出的原因写在框下面（T-0983）：同一行的格顶对齐，长句在格里折行、不把格撑宽 */
+.pc-form-row:has(> .amt-cell) { align-items: flex-start; }
+.pc-form-row > .amt-cell { flex: 1 1 200px; }
+.amt-cell > .ant-input-number { width: 100%; }
 .pc-note { color: var(--text-muted); font-size: var(--dt-aux, 12px); overflow-wrap: anywhere; }
 @media (max-width: 767px), (pointer: coarse) {
   .pc-ops .ant-btn, .pc-add, .pc-form .ant-btn { min-height: var(--hit-touch); }

@@ -23,11 +23,14 @@ import { 查完再写 } from "../check-then-write";
 import { 看全部 } from "../team-scope";
 import { 外贸键 } from "../customer-extra";
 import { 锁定名们, 读现值, 改, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
+import { 换负责人碰上移交 } from "./owner-blocks";
+import { 对照数据, 对照没动, 退对照 } from "./revert-ref";
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
+import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户, 项目没跟上话 } from "./revert-parts";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
-import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
+import { 判死不挪位置, 判死改不了 } from "./verdict-skip"; import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
 import { 导入撤回填过结算话, 导入撤回订单金额已锁话, 填过结算 } from "../project/settle-words";
 import { 客户状态自动, 跟着项目重算 } from "../enterprise/cust-status-auto-db";
 import { 项目变了 } from "../enterprise/assign-write";
@@ -44,6 +47,7 @@ import { 要挂项目的类型 } from "../project/follow-needs-project-text";
 import { 企业版字典, 本套名 } from "../project/stage-dict";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 import { 企业版 } from "../enterprise/switch";
+import { 名下挂着移交, 撤回导入移交没了结话, 撤回导入项目随客户没撤话, 撤回导入客户随项目没撤话, 恢复导入移交没了结话, 恢复导入项目随客户没恢复话 } from "../enterprise/transfer-recheck";
 import { 补底价键 } from "../project/commission-db";
 import { 捞回客户号落主联系人 } from "../enterprise/restore-number-to-contact";
 import { 并入了哪 } from "../enterprise/soft-delete";
@@ -63,42 +67,19 @@ const 明细上限 = 200;
 export type 留下明细 = { 实体: 实体; 外部ID: string; 名称: string; 原因: string };
 /** 存在批次 revertNote 里的账 */
 type 账 = { 动作: "撤回" | "恢复"; 删掉: number; 还原: number; 恢复: number; 留下数: number; 留下: 留下明细[] };
-export type 撤回结果 = { 状态: string; 完了: boolean } & Omit<账, "动作">;
+export type 撤回结果 = { 状态: string; 完了: boolean; /** 点之前就已经撤完了（旧窗口再点），这次什么都没做（T-0954） */ 早撤过?: true } & Omit<账, "动作">;
 
 /** 撤回 / 恢复让客户回公海时，这一批补过的潜客培育项目已经有人动过：项目留在原负责人名下，列进留下（P-撤销-01） */
 export const 培育留下话 = "这一批补的潜客培育项目已经有人动过，客户回了公海、项目留在原负责人名下";
 
 /** 别的地方正在处理这一行 / 这一批 */
 class 让位 extends Error {}
-/** 这一条不动（给人看的原因） */
-class 不动 extends Error {}
-
 /** 撤回改客户负责人时，导入那一步随客户带过去的活已经被人动过：整条不撤（不半撤，P-撤销-01） */
-/** 整批撤回时这一批的客户已并入别的客户（合并客户）：跳过，报告里写这一句 */
-export const 已并入未撤话 = (留下名: string) => `已并入 → 「${留下名}」，未撤（要撤先在「${留下名}」上撤回合并）`;
-/** 整批撤回时这一批的项目已并入别的项目 / 有别的项目并进来（项目合并 2a）：跳过，报告里写这一句 */
-export const 项目已并入未撤话 = (留下名: string) => `已并入 → 「${留下名 || "另一个项目"}」，未撤（要撤先撤回那次项目合并）`;
-export const 项目有并入未撤话 = (被并名: string) => `「${被并名 || "另一个项目"}」并进了这个项目，未撤（要撤先撤回那次项目合并）`;
-function 留下名of(detail: string): string {
-  try { const v = (JSON.parse(detail) as { 留下名?: unknown }).留下名; return typeof v === "string" ? v : ""; } catch { return ""; }
-}
 export const 带走对不上话 = "导入时随客户带过去的计划、待办或项目之后又被改过（换了人、做完了或删了）";
 
 const J = (v: unknown) => JSON.stringify(v);
-function 解<T>(s: string | null | undefined, 缺: T): T {
-  if (!s) return 缺;
-  try {
-    return JSON.parse(s) as T;
-  } catch {
-    return 缺;
-  }
-}
 const 空账 = (动作: 账["动作"]): 账 => ({ 动作, 删掉: 0, 还原: 0, 恢复: 0, 留下数: 0, 留下: [] });
 
-/** 现值在 期望 的每一格上都一样 */
-function 一致(现值: 值表, 期望: 值表): boolean {
-  return Object.keys(期望).every((k) => 规(现值[k]) === 规(期望[k]));
-}
 /**
  * 撤回 / 恢复前核「导入之后有没有被人改过」：客户的分配方式现在会被系统按项目重算（1213A-B4），重算不算「有人改过」，比对时不看这一格；
  * 只有页面上人工改过（assignLock 有值）、或导入之后从公海领走（现值公海捞取，老数据可能没标记）才仍算改过。其余格照旧逐格比
@@ -119,10 +100,6 @@ async function 已随项目过来(tx: Tx, 现值: 值表, 写过: 值表): Promi
   if (!现值.projectId || !写过.customerId || 现值.customerId !== 写过.customerId) return false;
   return (await tx.project.findUnique({ where: { id: String(现值.projectId) }, select: { customerId: true } }))?.customerId === 现值.customerId;
 }
-function 拣(v: 值表, 键: string[]): 值表 {
-  return Object.fromEntries(键.filter((k) => k in v).map((k) => [k, v[k]]));
-}
-
 /** 分配方式写库前会归一（T-0710）：记账的那份跟着换成真写下的值，没写的去掉；不然下次恢复 / 再撤回会当成「有人改过」 */
 function 跟实写(存: 值表, 实写: 值表): 值表 {
   if (!("assignWay" in 存)) return 存;
@@ -131,6 +108,8 @@ function 跟实写(存: 值表, 实写: 值表): 值表 {
 }
 
 /* ───────────────────────── 动不得的 ───────────────────────── */
+
+const 有一行 = { select: { id: true }, take: 1 } as const;
 
 /**
  * 这一批新建的这条还能不能删：名下挂着别的记录、导入不碰的格子被人填过 → 不能，返回原因。
@@ -157,25 +136,21 @@ async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string 
         expectedSignOn: true,
         lead: { select: { id: true } },
         claim: { select: { customerId: true } },
-        _count: {
-          select: {
-            contacts: true,
-            followUps: true,
-            tasks: true,
-            plans: true,
-            opportunities: true,
-            contracts: true,
-            projects: true,
-            referrals: true,
-            attributedCustomers: true,
-          },
-        },
+        // 不写 _count：Prisma 会把跟进等整张表分组数一遍（T-0994）。各取一行按编号走索引，只为认有没有
+        contacts: 有一行,
+        followUps: 有一行,
+        tasks: 有一行,
+        plans: 有一行,
+        opportunities: 有一行,
+        contracts: 有一行,
+        projects: 有一行,
+        referrals: 有一行,
+        attributedCustomers: 有一行,
       },
     });
     if (!c) return null;
-    const { referrals, attributedCustomers, ...挂件 } = c._count;
-    if (referrals || attributedCustomers) return "他是别的客户的推荐人或业绩归属，删了那几位的归属会断";
-    if (Object.values(挂件).some((n) => n > 0)) return "名下已经有这一批以外的跟进、联系人、商机、任务或合同";
+    if (c.referrals.length || c.attributedCustomers.length) return "他是别的客户的推荐人或业绩归属，删了那几位的归属会断";
+    if ([c.contacts, c.followUps, c.tasks, c.plans, c.opportunities, c.contracts, c.projects].some((x) => x.length)) return "名下已经有这一批以外的跟进、联系人、商机、任务或合同";
     if (c.lead) return "有线索转成了这位客户";
     if (c.claim) return "有人从公海领过他";
     // 导入时照来源挂上的渠道（渠道直接推荐：渠道 = 业绩归属渠道，负责人跟着渠道）不算人补的
@@ -192,8 +167,8 @@ async function 还挂着(tx: Tx, e: 实体, id: string, 自己的对照: string 
     return l && (l.customerId || l.convertedAt) ? "这条线索已经转成客户了" : null;
   }
   if (e === "contact") {
-    const c = await tx.contact.findUnique({ where: { id }, select: { _count: { select: { followUps: true, projects: true } } } });
-    return c && (c._count.followUps || c._count.projects) ? "有这一批以外的跟进或项目挂在这位联系人上" : null;
+    const c = await tx.contact.findUnique({ where: { id }, select: { followUps: 有一行, projects: 有一行 } });
+    return c && (c.followUps.length || c.projects.length) ? "有这一批以外的跟进或项目挂在这位联系人上" : null;
   }
   if (e === "opportunity") {
     const o = await tx.opportunity.findUnique({
@@ -343,20 +318,6 @@ export async function 重算最近跟进(tx: Tx, 客户们: Set<string>): Promis
   await 清历史隐藏标记(tx, [...客户们]);
 }
 
-const 对照数据 = (r: 引用行) => ({ targetId: r.targetId, fingerprint: r.fingerprint, written: r.written, raw: r.raw, batchId: r.batchId });
-
-/** 恢复前：对照行还是撤回时退回去的那一份（撤回之后没再同步、没再处理冲突）；当时没有的现在也得没有 */
-function 对照没动(现: 引用行 | null, 原: 引用行 | null): boolean {
-  if (!原) return !现;
-  return !!现 && 现.fingerprint === 原.fingerprint && 现.batchId === 原.batchId && 现.targetId === 原.targetId;
-}
-
-/** 撤回时对照行退回去：写之前有的退回那一份，没有的删掉 */
-async function 退对照(tx: Tx, ref: 引用行, 原对照: 引用行 | null): Promise<void> {
-  if (原对照) await tx.entExternalRef.update({ where: { id: ref.id }, data: 对照数据(原对照) });
-  else await tx.entExternalRef.delete({ where: { id: ref.id } });
-}
-
 const 叫法 = (kind: string) => (kind === "sync" ? "同步" : kind === "resolve" ? "冲突处理" : "导入");
 
 /* ───────────────────────── 撤一行 ───────────────────────── */
@@ -423,7 +384,13 @@ async function 撤一行(tx: Tx, 源: 来源, 批次Id: string, row: 记的行, 
     if (e === "opportunity" && "amount" in 回 && (await 是项目(tx, row.targetId)) && (await 订单金额锁住(tx, row.targetId))) throw new 不动(导入撤回订单金额已锁话);
     // 撤回会让项目第二次进订单、签约日期又空着（T-0219）：不半撤，整条留下并写明
     if (e === "opportunity" && (await 进订单缺签约(tx, row.targetId, 回))) throw new 不动(导入进订单缺签约话);
+    // 项目先撤、客户后撤：客户会因移交没了结留下的，同一负责人的项目这里就先留下，不拆成两个人（T-0933；恢复那边同一个判断）
+    if (e === "opportunity" && (await 换负责人碰上移交(tx, e, row.targetId, 回, 现值)) && (await 客户这批要换负责人(tx, 批次Id, row.targetId, "原"))) throw new 移交留(撤回导入项目随客户没撤话);
     if (e === "customer" && "salesOwnerId" in 回 && 回.salesOwnerId !== 现值.salesOwnerId) {
+      // 导入换上的负责人自己又发起了移交、还没了结：这一行不撤（T-0926）
+      if (await 名下挂着移交(tx, [row.targetId], String(现值.salesOwnerId))) throw new 移交留(撤回导入移交没了结话);
+      // 前面项目那趟已经因移交留下、移交这会儿收回了：客户也留下，不拆成两个人（T-0935）
+      if (await 项目已因移交留下(tx, 批次Id, row.targetId, String(现值.salesOwnerId))) throw new 移交留(撤回导入客户随项目没撤话);
       const 记录 = 读换人带走(原);
       if (记录 && (await 带过来对不上(tx, 记录.带走, [row.targetId], String(现值.salesOwnerId)))) throw new 不动(带走对不上话);
       这批.撤回 = { 带走: 记录 };
@@ -493,8 +460,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
   // update：撤回时改回去的那几格没人再动过，就再改成导入后的样子
   if (!对照没动(现对照, 原对照)) throw new 不动("撤回之后原系统这条又同步过");
   const 改回 = 解<{ 还原?: 值表 }>(t.data, {}).还原 ?? {};
-  const 键 = Object.keys(改回);
-  let 恢复了 = false;
+  const 键 = Object.keys(改回); let 恢复了 = false;
   if (键.length) {
     const 现值 = await 读现值(tx, e, t.targetId);
     if (现值) {
@@ -508,9 +474,13 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       if (e === "opportunity" && (await 进订单缺签约(tx, t.targetId, 写回))) throw new 不动(导入进订单缺签约话); // 同撤回那边（T-0219）
+      const 判死 = e === "opportunity" && !批?.撤回导入 && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回；撤回途中项目改回来跟客户的是还原，不拦
+      // 现负责人自己发起了移交、还没了结：恢复会把负责人换走，这一行不恢复（T-0926；和客户同一负责人的项目一起管，客户这批没换过负责人的项目照旧恢复 T-0935）
+      if ((await 换负责人碰上移交(tx, e, t.targetId, 写回, 现值)) && (e === "customer" || (await 客户这批要换负责人(tx, row.batchId, t.targetId, "新")))) throw new 移交留(恢复导入移交没了结话);
+      if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);
       const 这批: 改的批 = 批 ?? { 批次Id: row.batchId, 补培育: false };
       这批.还原写 = true; // 1213A-B4：恢复照原样写回，不看分配方式的锁
-      await 改(tx, e, t.targetId, 写回, 现值, new Date().toISOString(), 这批);
+      await 改(tx, e, t.targetId, e === "opportunity" && 批?.撤回导入 ? await 判死不挪位置(tx, t.targetId, 写回, row) : 写回, 现值, new Date().toISOString(), 这批);
       const 写过 = 解<值表>(row.written, {});
       if (键.includes("assignWay") && 规(写过.assignWay) !== 规(写回.assignWay)) await tx.entImportRow.update({ where: { id: row.id }, data: { written: J(跟实写(写过, 写回)) } });
       // 又换了一次客户负责人：这次带走了哪些重记进导入记录，下回撤回按它带回
@@ -606,7 +576,7 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
     if (await 别的在写(批.source, 批次Id)) throw new 导入业务拒绝("同一来源还有一批正在写入或撤回，等它完了再撤");
     await prisma.entImportBatch.updateMany({ where: { id: 批次Id, status: "done" }, data: { status: "reverting", revertNote: J(空账("撤回")) } });
   } else if (批.status === "preview" || 批.status === "applying") throw new 导入业务拒绝("这一批还没导完，不能撤回");
-  else if (批.status !== "reverting") return 结果(批次Id);
+  else if (批.status !== "reverting") return { ...(await 结果(批次Id)), ...(批.status === "reverted" ? { 早撤过: true as const } : {}) };
   const 源 = 批.source as 来源;
   const 截止 = 开始 + (opts.段长毫秒 ?? 段长());
   // 企业版客户状态跟着项目算：开关事务外读
@@ -633,8 +603,17 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
             if (批.分配留下) 留.push({ 实体: "customer", 外部ID: row.externalId, 名称: await 名称(tx, "customer", row.targetId, 解(row.written, {})), 原因: 批.分配留下 });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
-            await tx.entImportRow.update({ where: { id: row.id }, data: { undo: "留下" } });
-            留.push({ 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message });
+            await tx.entImportRow.update({ where: { id: row.id }, data: { undo: e instanceof 移交留 ? 移交留下 : "留下" } });
+            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message };
+            留.push(这条);
+            if (row.entity !== "customer" || !(e instanceof 移交留)) continue;
+            // 项目那趟之后才发起的移交：已经撤了的项目改回来，跟客户一起留下（T-0935）
+            const { 改回, 没跟上 } = await 项目改回跟客户(tx, 批次Id, row.targetId, (t, p) => 恢复一条(tx, t, p, 碰过, 项目碰过, { 批次Id, 补培育, 操作人: 用户.id, 撤回导入: true, 改回撤前: true }));
+            for (const { 行: p, 原因 } of 没跟上) 这条.原因 += 项目没跟上话(await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因);
+            for (const p of 改回) {
+              加.还原--;
+              留.push({ 实体: "opportunity", 外部ID: p.externalId, 名称: await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因: 撤回导入项目随客户没撤话 });
+            }
           }
         }
         await 重算最近跟进(tx, 碰过);
@@ -730,7 +709,8 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
             if (row) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: null } });
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
-            // 跳过的这条仍算撤着（行上 undo 不清）；回收区里标成处理过，不再重试
+            // 跳过的这条仍算撤着（行上 undo 不清）；回收区里标成处理过，不再重试。因移交跳过的客户行记一笔，它的项目认（T-0935）
+            if (row && e instanceof 移交留) await tx.entImportRow.update({ where: { id: row.id }, data: { undo: 移交没恢复 } });
             留.push({ 实体: t.entity as 实体, 外部ID: row?.externalId ?? "", 名称: await 名称(tx, t.entity as 实体, t.targetId, 解(t.data, {})), 原因: e.message });
           }
         }
@@ -772,7 +752,7 @@ export async function 恢复一批(批次Id: string, 用户: Actor, opts: { 段�
     // 客户电话落主联系人时记进子表的号（E-260）：联系人、客户都建回了再记回去
     await 恢复补的子表号(tx, 批次Id);
     // 撤回时留下没动的那几行：恢复完又是这一批的了，下次撤回照常处理
-    await tx.entImportRow.updateMany({ where: { batchId: 批次Id, undo: "留下" }, data: { undo: null } });
+    await tx.entImportRow.updateMany({ where: { batchId: 批次Id, undo: { in: ["留下", 移交留下] } }, data: { undo: null } });
     // 冲突回到待定；同一条原系统记录之后又有一笔待定的，就不再翻出这一笔
     const 撤着 = await tx.entConflict.findMany({ where: { batchId: 批次Id, status: "已撤回" }, select: { id: true, source: true, entity: true, externalId: true } });
     for (const c of 撤着) {
@@ -824,7 +804,8 @@ const 那一行 = (tx: Tx, 批次Id: string, c: { entity: string; externalId: st
 async function 定的冲突回待定(tx: Tx, 批次Id: string): Promise<void> {
   const 定了 = await tx.entConflict.findMany({ where: { resolveBatchId: 批次Id, status: { in: ["采用原系统", "保留我们"] } } });
   for (const c of 定了) {
-    if ((await 那一行(tx, 批次Id, c))?.undo === "留下") continue;
+    const undo = (await 那一行(tx, 批次Id, c))?.undo;
+    if (undo === "留下" || undo === 移交留下) continue;
     const 有新的 = await tx.entConflict.count({ where: { source: c.source, entity: c.entity, externalId: c.externalId, status: "待定" } });
     if (!有新的) await tx.entConflict.update({ where: { id: c.id }, data: { status: "待定", resolvedById: null, resolvedAt: null } });
   }

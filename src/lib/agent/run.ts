@@ -15,17 +15,22 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
+import { 回答上限, 回答封顶, 写满话, 留草稿 } from "./answer-cap"; import { 要写东西, 查询命中数, 空写作要求, 空写作正文, 要写长文, 长文要求, 停在半路 } from "./empty-answer";
+import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
 import { 带号码出口 } from "./tool-context";
 import { 整轮失败也记 } from "../ai-call-log";
-import { 企业版 } from "@/lib/enterprise/switch";
+import { 企业版 } from "@/lib/enterprise/switch"; import { 视图中跳过 } from "@/lib/enterprise/view-as"; import { 视图只读话 } from "@/lib/enterprise/view-as-words";
 import { 新功能开着 } from "@/lib/capability";
 import { 项目写工具名, 原因名列多少 } from "./project-tools";
 import { 验证步们, 每步能判, 联系人可改 } from "./project-proposals";
 import { 卡点类型们, 影响等级们 } from "../project/blocker-rules";
 import { 能写卡点, 启用原因名们 } from "../project/blocker";
 import { 取没登记数, 没登记尾句 } from "./records-reply";
+import { listCustomers } from "./list-customers";
+import { 带别线说明, 补别线句, 补筛选句, 收名字, 是拒答 } from "./pool-line-note";
+import { 换分组头句, 补本人句 } from "./follow-mine";
 
 /**
  * 企业版只用项目时没有的老表工具：线索、商机、订单都是项目的阶段了，问它们走 list_projects。
@@ -70,7 +75,7 @@ export function 这一家的工具(b: Pick<BusinessConfig, "projectMode">, 只�
  * 和限定层（visibility.ts）、各写入口的判法同一套。不是企业版一律能（老规矩在各 action 里）
  */
 export async function AI写不了(userId: string): Promise<string | null> {
-  if (!企业版()) return null;
+  if (!企业版()) return null; if (await 视图中跳过()) return 视图只读话; // 切换视图里写不了：不出卡，也不说「点确认」（T-0821）
   const org = await 权限组织();
   const me = { id: userId };
   if (没设业务角色(org, userId)) return "你还没设业务角色，不能改数据，请找总管理设置";
@@ -93,6 +98,7 @@ export function 页面说法换成项目(s: string): string {
 import { SCHEMAS } from "./schemas"; import { 操作步骤表 } from "./howto";
 import { 查询表 } from "./query";
 import { 有DSML, 解析DSML } from "@/lib/llm-dsml";
+import { 按本页说法 } from "../ai-page-filters";
 import { 认意图, type 命中结果, type 页面范围 } from "./intents";
 import { 线索号码说明, type Proposal } from "./proposals";
 import type { Emit } from "../ai-steps";
@@ -195,18 +201,6 @@ export const 没答成 = "这一步没有顺利完成——模型把要查的东
 export const 没出卡片 = "这一轮没有生成卡片，刚才那句「卡片上确认」不对。请把要记的内容再说一次（哪位客户、什么事、什么时间），我重新生成一张让你确认。";
 const 可见范围未找到 = "当前可访问范围内未找到匹配记录（0 条）；记录可能不存在，也可能无权访问，无法据此区分。";
 
-/** 只认成功的记录查询；参数错误不算搜空，其他成功工具阻止把混合结果当成全空。 */
-function 查询命中数(name: string, data: unknown): number | null | undefined {
-  if (!data || typeof data !== "object") return null;
-  const d = data as Record<string, unknown>;
-  if ((name === "find_person" || name === "get_customer") && typeof d.找到 === "number") return d.找到;
-  if (d.error) return undefined;
-  if (name === "get_customer" && typeof d.id === "string") return 1;
-  if (name === "search_customers" && typeof d.total === "number") return Array.isArray(d.这个名字在别的表里) && d.这个名字在别的表里.length ? 1 : d.total;
-  if (name === "query_records" && typeof d.总数 === "number") return d.总数 + (typeof d.未归属联系人 === "number" ? d.未归属联系人 : 0);
-  return null;
-}
-
 export function 不是答案(text: string, 工具名: string[]): boolean {
   const t = text.trim();
   if (!t) return true;
@@ -247,7 +241,8 @@ export function 有卡时的要求(卡片数: number): string {
 }
 
 /** 之前几轮的问答，用来理解「他」「那个」「再约一下」这类指代 */
-export type HistoryTurn = { q: string; a: string };
+/** 断 = 这一答写到长度上限被截断，而这次是让接着写；长 = 最早那句要的是长文，放那句原话（都由 answer-cap.ts 收上文们 标） */
+export type HistoryTurn = { q: string; a: string; 断?: true; 长?: string };
 
 /**
  * 把历史折进**当前这条 user 消息**，而不是插成一串独立的 user/assistant。
@@ -268,6 +263,9 @@ function 拼上下文(history: HistoryTurn[] | undefined, question: string, 页�
   const 页 = 页面上下文 ? `当前所在页面：${页面上下文}\n\n` : "";
   if (!history?.length) return `${页}问题：${question}`;
   const 之前 = history.map((h, i) => `[${i + 1}] 我问：${h.q}\n    你答：${h.a}`).join("\n");
+  const 末 = history[history.length - 1];
+  if (末.断) return `这是我们之前的对话：\n${之前}\n\n第 [${history.length}] 段你答的写到长度上限被截断了，没有写完，断在「${末.a.slice(-60).trim()}」这里。
+这次请你从断的地方接着往下写：先补完断掉的那一句或那张表，再写原来要求里还没写到的部分。已经写过的不要重写，不要说已经写完了；真的全部写完，最后才说写完。\n\n${页}问题：${question}`;
   return `这是我们之前的对话，只用来理解我这次说的「他」「那个」「再约一下」指的是谁、是什么。不要重复回答里面的内容：
 ${之前}
 
@@ -460,7 +458,7 @@ async function runAgent内(
       buildSystemPrompt(b.brief).replace(/必须只输出用户要求的 JSON[^。]*。?/, "") +
       `\n你是销售「${user.name}」的助手，回答关于${b.customer}和业务数字的问题。现在是 ${现在带周几()}。
 ${日期对照()}
-${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}
+${页面范围?.筛选 && Object.keys(页面范围.筛选).length ? "当前客户页的筛选已在search_customers、query_records及query_metric中自动叠加。要回答这个子集，使用这三个工具；其他清单工具不代表本页范围。" : ""}${页面范围?.公海筛选 ? "用户在公海页上：问「这一页 / 页面上这些」有哪些、有几条，直接用 search_customers，不用带条件，返回的就是页面上那份；查公海里的客户、项目时，页面上的筛选自动叠加（search_customers、list_projects 带 pooled=true、query_records 查「公海」表）。query_metric、query_records 的 按本页：" + 按本页说法 + "，不要说成只是这一页的。结果里带「没按这一页」的，回答里要说清算的是全部。" : ""}
 query_records 的客户字段使用当前业务叫法：${Object.values(查询表("客户", b).字段).map(f => f.名).join("、")}。旧字段名学校/年级/专业也兼容；职位等档案字段可以查询已有自由文本。
 ${原生 ? "" : `你能调用的工具：\n${toolDoc}\n`}
 ${写不了 ? "" : `取值表（propose_* 的参数只能用这里的词）：
@@ -474,7 +472,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - 确定是客户、还要看他的跟进时间线时，用 find_person 给的 id 调 get_customer；同名多位时不要猜，直接 final 并在回答里说清楚有哪几位
 - 按条件筛一批客户（某个学校 / 状态 / 我负责的）才用 search_customers——那是「找一批」，不是「找一个人」
 - 问某一类人（某个学校 / 专业 / 跟进状态 / 我负责的，"有多少、分别是谁"）：search_customers 用那个关键词或过滤条件，它返回总数和名单，直接据此回答，不用逐个 get_customer
-- **「我的客户」只算我负责的**：search_customers 不给 scope 时首页默认只查我负责的；问团队 / 下属 / 某位同事名下的用 scope=team，问公海里的用 scope=pool。工具每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开列并写明，不要把别人负责的、公海里的混进「我的」
+- **「我的客户」只算我负责的**：search_customers 不给 scope 时首页默认只查我负责的；问团队 / 下属 / 某位同事名下的用 scope=team，问公海里的用 scope=pool。工具每行带「归属」（我负责的 / 同事或下属负责的 / 公海），回答按归属分开列并写明，不要把别人负责的、公海里的混进「我的」。结果里写「没查」的归属没有数：不提，或说没查，不能写 0 位、不能说没有
 - **工具回话里带了「这个名字在别的表里」时，那就是答案**：照着它给的记录直接回答（渠道、联系人、线索、团队成员都是这个库里的人），不要再说"没找到"，更不要反过来让用户给更完整的姓名
 - 所有查询都经过当前账号的权限和条件过滤；未找到或 0 条只表示当前可访问范围内未找到，不能判断全系统不存在，也不能判断是否由权限造成。不要说“不是权限问题”或断言别人拥有这条资料
 - 工具没找到、也没告诉你别处有时，只说“当前可访问范围内未找到”，不要把关键词当成人名
@@ -554,7 +552,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     而 AI 工具原来是**没人接上的第四个出口**——问一句就能拿到完整号码，
     还会原样写进回答和对话存档。见 lib/shared-ws/current.ts。
   */
-  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 页面: 页面范围?.表 });
+  const ctx: ToolContext = await 带号码出口({ userId: user.id, userName: user.name, 问题: input.原话, b, recordOffset: 0, proposals: [], 页面筛选: 页面范围?.表 === "客户" ? 页面范围.筛选 : undefined, 公海筛选: 页面范围?.表 === "公海" ? 页面范围.公海筛选 : undefined, 页面: 页面范围?.表 });
   const records: BriefRecord[] = [];
   const customers = new Map<string, 提到的客户>();
   const mentioned = new Map<string, 提到的客户>();
@@ -569,6 +567,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 空查询话们: string[] = [];
   /** 工具结果里带的「已排除历史导入 N 个项目」（E-822）：0 条时固定提示不能把它吞掉，接在后面 */
   const 排除历史话们: string[] = []; let 没登记数: number | undefined; // 没登记数：最近一次查询带的「没登记签订日期 N 笔」，服务端数好只搬不算
+  /** 本轮有工具结果带「别线说明」：答案末尾由程序补一句（T-0827，pool-line-note.ts） */
+  let 有别线说明 = false; const 结果里的名 = new Set<string>();
   /** 空手作答只顶一次，免得来回拉锯 */
   let 顶过 = false;
   /** 这一轮调过哪些「工具 + 参数」，值是当时的结果摘要。用来拦原地打转 */
@@ -590,10 +590,11 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     try {
       result = await tool.run(args, ctx);
       查过的工具 += 1;
+      if (带别线说明(tool.name, result)) 有别线说明 = true; 收名字(result.data, 结果里的名);
       if (!tool.name.startsWith("propose_")) {
         const n = 查询命中数(tool.name, result.data);
         if (n !== undefined) 查询命中们.push(n); 没登记数 = 取没登记数(result.data) ?? 没登记数;
-        const 话 = n === 0 && tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : undefined;
+        const 话 = n !== 0 ? undefined : tool.name === "find_person" ? (result.data as { 结论?: unknown }).结论 : (result.data as { 本人零位?: unknown }).本人零位;
         if (typeof 话 === "string" && !空查询话们.includes(话)) 空查询话们.push(话);
         const 排 = (result.data as { 已排除历史导入?: unknown } | null | undefined)?.已排除历史导入;
         if (typeof 排 === "string" && 排 && !排除历史话们.includes(排)) 排除历史话们.push(排);
@@ -665,7 +666,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           if (查过的工具 === 0 && !顶过) {
             顶过 = true;
             messages.push(
-              { role: "assistant", content: r.text || "（直接作答）" },
+              { role: "assistant", content: 留草稿(r.text, history?.at(-1)?.断) ?? "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
               {
                 role: "user",
                 content:
@@ -706,7 +707,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           tool: c.function.name,
           args,
           thought: r.text.slice(0, 80),
-          回执: [{ role: "assistant", content: r.text || null, tool_calls: [c] }],
+          回执: [{ role: "assistant", content: 留草稿(r.text, history?.at(-1)?.断), tool_calls: [c] }],
         };
         if (!TOOL_MAP.get(c.function.name)) {
           认拒写(c.function.name);
@@ -722,9 +723,9 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           中转站偶尔一次卡 30–200 秒，换协议也救不回来，只是多等）。其余（对面不吃 tools 的 4xx、
           回来的东西解析不了）照旧退回 JSON 协议
         */
-        const 状态 = (e as { status?: number }).status;
+        const { status: 状态, 不降级 } = e as { status?: number; 不降级?: boolean };
         const 名 = e instanceof Error ? e.name : "";
-        const 换协议也没用 = 名 === "TimeoutError" || 名 === "AbortError" || (状态 !== undefined && ([401, 402, 403, 429].includes(状态) || 状态 >= 500));
+        const 换协议也没用 = 不降级 || 名 === "TimeoutError" || 名 === "AbortError" || (状态 !== undefined && ([401, 402, 403, 429].includes(状态) || 状态 >= 500));
         if (换协议也没用) throw e;
         用原生 = false;
         messages[0] = { role: "system", content: 系统提示(false) };
@@ -814,6 +815,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     最后兜售一句「想让我帮你建新渠道说一声就行」——电话号码埋在第二条要点里。
     人要的是那个号码。所以：先答问的那个东西；一条记录不画表；不起小标题；不兜售。
   */
+  const 本问 = input.原话 ?? input.question, 长文 = 要写长文(本问) ? 本问 : history?.at(-1)?.断 && history.at(-1)!.长;
   const finalPrompt = `现在直接回答用户的问题。要求：
 - **第一句就是答案**：问电话给电话，问是谁给名字，问多少给数。铺垫、背景放后面或者不放
 - 用给销售看的口语化中文，短句短段，不要空话；能用列表就用列表，但一两句话说得清的不要列
@@ -825,11 +827,13 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
 - 数字类问题：先一句结论，再给关键数字；不要把整张表抄一遍。${合计照抄规则}
 - 如果是"该怎么推进"这类问题，给 3~5 条具体可执行的建议，并指出风险
 - 人没问的不要主动揽活（不要以「想让我帮你……说一声就行」这类话收尾）
-- 不要再输出 JSON，不要提到"工具"这个词`;
+- 不要再输出 JSON，不要提到"工具"这个词${长文 ? 长文要求 : ""}`;
+  let 写满 = false as boolean; // 最近一次回答是不是写满了上限
   /** 跑一次最终回答。静默时只把文本拿回来，不往界面推 token */
   const 组织回答 = async (提示: string, 静默: boolean) => {
+    写满 = false;
     const 清洗 = 开头清洗器((t) => { if (!静默) 推回答(t); });
-    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 1800, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
+    await chatTextStream([...messages, { role: "user", content: 提示 + 有卡时的要求(ctx.proposals.length) }], { maxTokens: 回答上限, 封顶: 回答封顶, 写满了: () => { 写满 = true; }, timeoutMs: 120_000, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" }, (t) => 清洗.推入(t));
     清洗.收尾();
     return 清洗.文本();
   };
@@ -870,16 +874,30 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     后面还得说缺哪几格、要不要补联系方式；换成固定那句，这些全没了（2026-10-28 3702 实测，新公司名片只回一句「未找到」）。
     那边的提示词自己管住口径——只说「你看得到的范围里没查到」，不许说库里没有
   */
-  const 只有空查询 = () => !input.指定调用 && ctx.proposals.length === 0 && 查询命中们.length > 0 && 查询命中们.every(n => n === 0);
-  const 推回答 = (value: string) => { if (!只有空查询()) ev.onToken?.(value); };
+  const 全搜空 = () => !input.指定调用 && ctx.proposals.length === 0 && 查询命中们.length > 0 && 查询命中们.every(n => n === 0);
+  const 写东西 = 要写东西(input.原话 ?? input.question), 只有空查询 = () => 全搜空() && !写东西, 空着写 = () => 全搜空() && 写东西; // 要写东西的不走固定话：正文攒着，开头断言「没有这位」的摘掉再推（T-0939）
+  /** 换了分组口径的那句放在最前（T-0840）：推第一个字之前先推它，抹掉重答时重来；没答成、出了卡、要写被拒的不说 */
+  let 头句: string | null = null;
+  const 重来 = () => { 头句 = null; ev.onReset?.(); };
+  const 推回答 = (value: string) => {
+    if (!value || 只有空查询()) return;
+    if (头句 === null) { 头句 = value === 没答成 || value === 没出卡片 || ctx.proposals.length || ctx.拒了写 ? "" : 换分组头句(ctx); if (头句) ev.onToken?.(头句); }
+    ev.onToken?.(value);
+  };
   // 空查询时先缓冲，不能把“不是权限问题、客户不存在”等无依据断言流到用户面前。
-  let text = await 组织回答(finalPrompt, 零工具 || 只有空查询());
+  let text = await 组织回答(finalPrompt + (空着写() ? 空写作要求 : ""), 零工具 || 全搜空());
+  /** 末尾由程序补的几句：别线公海没算（没答成、出了卡、要写被拒时不说），再是教练的「仅限你负责范围内」（E-1220 三）。流式的界面追推补出来的那段 */
+  const 补尾 = (原: string, 注: string | null, 固定话 = 只有空查询()) => {
+    const 答了 = 原 !== 没答成 && 原 !== 没出卡片 && !ctx.proposals.length && !ctx.拒了写;
+    const 句 = 补别线句(补筛选句(答了 && (固定话 || !是拒答(原, 结果里的名)) ? 补本人句(原, ctx) : 原, 答了 ? ctx.没算进来的筛选 : undefined), 有别线说明 && 答了 && (固定话 || !是拒答(原, 结果里的名)));
+    const 全 = 补范围注(句, 注);
+    if (全 !== 原) ev.onToken?.(全.slice(原.length));
+    return 全;
+  };
   const 空查询话 = () => (空查询话们.length ? 空查询话们.join("\n\n") : 可见范围未找到) + 没登记尾句(没登记数) + (排除历史话们.length ? `\n\n${排除历史话们.join("；")}。` : "");
   if (只有空查询() && !有DSML(text) && !不是答案(text, 工具名单)) {
     ev.onToken?.(空查询话());
-    // 收窄中的教练：末尾由代码补「仅限你负责范围内」，不只靠提示词（E-1220 三）
-    const 空尾 = 补范围注(空查询话(), 范围注);
-    if (空尾 !== 空查询话()) ev.onToken?.(空尾.slice(空查询话().length));
+    const 空尾 = 补尾(空查询话(), 范围注);
     ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
     return { text: 空尾, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
   }
@@ -896,7 +914,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   const 回答里的调用 = 有DSML(text) ? 解析DSML(text, 工具名单).调用 : [];
   if (回答里的调用.length) {
     console.warn(`[agent] 回答里吐了工具调用，回炉正式调一次：${回答里的调用.map((c) => c.function.name).join(",")}`);
-    if (!零工具) ev.onReset?.();
+    if (!零工具) 重来();
     let 调用们 = 回答里的调用;
     let 说明: string | null = null;
     if (用原生) {
@@ -909,7 +927,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
       try {
         const r = await chatTools(messages, 工具表, { maxTokens: 1500, timeoutMs: 60_000, temperature: 0, thinking: false, model: ev.model, signal: ev.signal, requestId: 问题id, feature: "ask" });
         if (r.toolCalls.length) 调用们 = r.toolCalls;
-        说明 = r.text || null;
+        说明 = 留草稿(r.text, history?.at(-1)?.断);
       } catch (e) {
         console.warn(`[agent] 回炉那一步失败，退回标记里认出来的：${e instanceof Error ? e.message.slice(0, 120) : e}`);
       }
@@ -934,15 +952,15 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     }
     if (调用们.length) messages.push(...回执);
     text = await 组织回答(
-      finalPrompt + `\n\n你刚才想调的已经调过了，结果在上面。直接用中文作答，不要再输出任何工具调用、标记或 JSON。`,
-      零工具,
+      finalPrompt + `\n\n你刚才想调的已经调过了，结果在上面。直接用中文作答，不要再输出任何工具调用、标记或 JSON。${空着写() ? 空写作要求 : ""}`,
+      零工具 || 空着写(),
     );
   }
   if (不是答案(text, 工具名单)) {
     // 下面这几道闸的日志只记字数，不记回答原文：回答里是查出来的客户名字、电话、金额（2026-10-22）
     console.warn(`[agent] 吐的不是答案，重答一次（${text.length} 字）`);
     // 零工具那次是攒着的、没推出去，不用抹
-    if (!零工具) ev.onReset?.();
+    if (!零工具) 重来();
     /*
       重答**攒着、验过再推**。原来重答是直接流出去的、也不再验——2026-09-28 桌面端连着四次
       重答还是吐标记，那串 DSML 就这么留在了屏幕上。重答本来就少，多等一个回答的时间换不上屏乱码，划算
@@ -970,7 +988,8 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
         `如实说你需要先查一下，或者只回答不依赖库里数据的那部分。`,
       false,
     );
-  } else if (零工具) {
+  } else if (零工具 || 空着写()) {
+    if (空着写()) text = 空写作正文(text) ?? 空查询话();
     推回答(text); // 攒着的那份验过了，原样推出去
   }
   /*
@@ -979,7 +998,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   */
   if (text !== 没答成 && ctx.proposals.length === 0 && 声称有卡片(text)) {
     console.warn(`[agent] 说有卡片但这一轮没生成卡片，重答一次（${text.length} 字）`);
-    ev.onReset?.();
+    重来();
     text = await 组织回答(
       finalPrompt +
         `\n\n**重要**：这一轮你**没有生成任何卡片**（建议卡只有真的提了才会出现），屏幕上什么卡片都没有。` +
@@ -996,7 +1015,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
   */
   if (text !== 没答成 && ctx.proposals.length > 0 && 声称已写入(text)) {
     console.warn(`[agent] 有 ${ctx.proposals.length} 张卡没确认，回答却说已经改好，重答一次（${text.length} 字）`);
-    ev.onReset?.();
+    重来();
     text = await 组织回答(
       finalPrompt +
         `\n\n**重要**：你刚才说「已经改好 / 已经记上」，这是假的——这一轮的 ${ctx.proposals.length} 张建议卡**还没有人点确认**，库里一条都没动。` +
@@ -1008,43 +1027,15 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
     推回答(text);
   }
   if (只有空查询()) { text = 空查询话(); ev.onToken?.(text); }
-  // 收窄中的教练：末尾由代码补「仅限你负责范围内」（模型没写就补，写了不重复），流式的界面也追推这一句
-  const 补后 = 补范围注(text, 本轮范围注(范围注, 查过的工具));
-  if (补后 !== text) { ev.onToken?.(补后.slice(text.length)); text = 补后; }
+  // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清。放在 补尾 前：被拒的不补
+  if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
+  // 换成固定话的（没答成、没出卡片、空查询）不是没写完，不补写满那句
+  const 要说写满 = (写满 || (长文 && 停在半路(text, 长文))) && ![没答成, 没出卡片, 点确认才会改(ctx.proposals.length), 空查询话()].includes(text);
+  text = (头句 ?? "") + 补尾(text, 本轮范围注(范围注, 查过的工具));
+  if (要说写满) { const 尾 = `\n\n${写满话}`; ev.onToken?.(尾); text += 尾; }
   ev.emit?.({ id: "answer", label: "组织回答", status: "done" });
   for (const r of mentioned.values()) if (!customers.has(r.id) && customers.size < 5 && text.includes(r.name)) customers.set(r.id, r);
-  // 只读被拒的兜底（HC-2b）：只读的人这一轮，回答里却说「已记下 / 已改好」——库里什么都没动，照样带 拒了写，界面那一行把话说清
-  if (写不了 && 声称已写入(text)) ctx.拒了写 = true;
   return { text, records, customers: [...customers.values()], proposals: ctx.proposals, steps, ...(写不了 ? { 写不了 } : {}), ...(ctx.拒了写 ? { 拒了写: true } : {}) };
 }
 
 export const runAgent = 整轮失败也记(runAgent内); // 整轮抛错补记一条「本地出错」，原样重抛（T-0651）
-
-/** 从工具结果里捞出「id + 姓名」的行（搜索名单、盯盘、计划的形状各不同，只认字段名） */
-function listCustomers(data: unknown): 提到的客户[] {
-  const rows: unknown[] = Array.isArray(data) ? data : data && typeof data === "object" && Array.isArray((data as { customers?: unknown }).customers) ? (data as { customers: unknown[] }).customers : [];
-  const out: 提到的客户[] = [];
-  for (const r of rows) {
-    if (!r || typeof r !== "object") continue;
-    const o = r as { id?: unknown; customerId?: unknown; name?: unknown; followStatus?: unknown; owner?: unknown; lastFollowAt?: unknown };
-    const id = typeof o.id === "string" ? o.id : typeof o.customerId === "string" ? o.customerId : "";
-    if (id && typeof o.name === "string")
-      out.push({
-        id,
-        name: o.name,
-        followStatus: typeof o.followStatus === "string" ? o.followStatus : "",
-        ...(typeof o.owner === "string" && o.owner ? { owner: o.owner } : {}),
-        ...(typeof o.lastFollowAt === "string" && o.lastFollowAt ? { lastFollowAt: o.lastFollowAt } : {}),
-      });
-  }
-  return out;
-}
-
-/**
- * 工具参数：JSON 解析，解出来不是对象的（无参工具时有的中转站给 `null`、给数组）一律当空对象。
- * 原来 null 直接往下走，第一次读字段就抛，整个问题崩成一句英文（第二轮 AI）。解析失败照旧抛给调用方
- */
-function 解参数(raw: string | null | undefined): Record<string, unknown> {
-  const v = JSON.parse(raw || "{}") as unknown;
-  return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
-}

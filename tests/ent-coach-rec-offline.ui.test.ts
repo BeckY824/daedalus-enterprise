@@ -14,7 +14,7 @@ import { 读全局样式 } from "./css-read";
 let browser: Browser, bundle: string;
 const plugin: Plugin = { name: "coach-rec-offline-boundaries", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, (a) => ({ path: a.path, namespace: "fixture", pluginData: code }));
-  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});");
+  stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){window.__刷=(window.__刷??0)+1},push(){}});export const usePathname=()=>'/customers/c1';");
   stub(/coach-topic-actions$/, "export const 发主题动作=async()=>({ok:true});export const 回复主题动作=async()=>({ok:true});export const 关闭主题动作=async()=>({ok:true});export const 删主题动作=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, (a) => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
@@ -22,10 +22,10 @@ const plugin: Plugin = { name: "coach-rec-offline-boundaries", setup(b) {
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
-    import {StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';
+    import {StartReviewButton} from '@/app/(app)/projects/[id]/CoachTopics';import {RecPanelHost} from '@/components/CoachRecorder/panel-host';
     const root=createRoot(document.getElementById('root'));
     const 数据={们:[],能发:true,填写人:{id:'u1',name:'教练',身份:'销售教练'},负责人:{id:'u2',name:'负责人'},项目名:'项目一',当前节点:'线索验证',待回复数:0,冻结:false,录音:{可录:true,草稿们:[]}};
-    window.__render=()=>root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}><StartReviewButton 数据={数据} projectId='p1'/></div></App>);
+    window.__render=()=>root.render(<App><div style={{maxWidth:560,margin:'0 auto',padding:16}}><StartReviewButton 数据={数据} projectId='p1'/></div><RecPanelHost 人="u1"/></App>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);

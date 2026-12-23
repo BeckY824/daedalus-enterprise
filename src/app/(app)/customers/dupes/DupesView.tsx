@@ -13,10 +13,12 @@ import "./dupes.css";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { App, Button, Empty, Pagination, Segmented } from "antd";
+import { App, Button, Pagination, Segmented } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { PageHead } from "@/components/ui";
 import { LinkPending } from "@/components/NavProgress";
+import { WhyOff } from "@/components/SchemeC";
 import { useViewAs } from "@/components/ViewAsContext";
 import { showUndo } from "@/components/UndoBar";
 import { 动作出错话 } from "@/lib/stale-deploy";
@@ -115,7 +117,7 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
     router.refresh();
   }
 
-  const 钮 = (b: ReactNode) => (不能写 ? <span className="dp-ro" title={不能写}>{b}</span> : b);
+  const 钮 = (b: ReactNode) => (不能写 ? <WhyOff why={不能写} className="dp-ro">{b}</WhyOff> : b);
   const 名格 = (m: { id: string; 名: string }, 能点: boolean) =>
     能点 ? <Link href={`/customers/${m.id}`} className="dp-one dp-link" title={m.名}>{m.名}<LinkPending /></Link> : 一行(m.名);
 
@@ -187,13 +189,14 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
   );
 
   return (
-    <div className="dp-page">
+    <div className="dp-page wmod-page wmod-ctl">
       {/* UI-12 2-二-4b：返回在左上（同跟进计划页的 .plans-back），不再放页头右边 */}
       <Link href="/customers" className="plans-back dp-back" data-testid="dupe-back"><ArrowLeftOutlined />返回客户列表<LinkPending /></Link>
       <PageHead
         title="疑似重复"
         subtitle={清单.管 ? "名字相同的客户，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列" : "你负责的客户里，和别的客户名字相同的，逐组看是不是同一位：是就合并，不是就标一下，标过的不再列"}
       />
+      <div className="dp-block wmod wmod-pad">
       <Segmented
         className="dp-tabs"
         value={页签值}
@@ -212,10 +215,11 @@ export default function DupesView({ 清单, 已标, 只读原因 = null, 栏 = "
               <Pagination className="dp-pager" size="small" current={清单.页} pageSize={清单.每页} total={清单.共} showSizeChanger={false} onChange={(p) => 去({ tab: 栏 === "公海" ? "pool" : undefined, page: p })} />
             )}
           </>
-        : <Empty description={栏 === "公海" ? "公海里没有同名的客户" : "没有疑似重复的客户"} />)}
+        : <EmptyBlock title={栏 === "公海" ? "公海里没有同名的客户" : "没有疑似重复的客户"} />)}
       {看已标 && (已标!.length
         ? <ul className="dp-list" data-testid="dupe-marked-list">{已标!.map(已标行)}</ul>
-        : <Empty description="还没有标过「不是同一个人」的" />)}
+        : <EmptyBlock title="还没有标过「不是同一个人」的" hint="在「待处理」里点「不是同一个人」，标过的列在这里" />)}
+      </div>
       {合 && (
         <MergePairDialog
           留下={{ id: 合.留下.id, name: 合.留下.名 }}

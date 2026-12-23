@@ -51,8 +51,16 @@ export async function 客户进公海清负责人(tx: Prisma.TransactionClient, 
     const 要清 = 们.filter((c) => c.salesOwnerId !== 占位);
     if (!要清.length) return;
     await 记换负责人(tx, 要清.map((c) => ({ customerId: c.id, from: c.salesOwnerId, to: 占位 })), 操作人 ?? 系统.id, "pool-release");
-    for (let i = 0; i < 要清.length; i += 500) {
-      await tx.customer.updateMany({ where: { id: { in: 要清.slice(i, i + 500).map((c) => c.id) } }, data: { salesOwnerId: 占位 } });
+    // 按原负责人分组写、带上「还归他」（T-0902）：对不上说明调用方拿的是旧数据，整笔回滚，不把别人刚接手的清掉
+    const 按主 = new Map<string, Set<string>>();
+    for (const c of 要清) 按主.set(c.salesOwnerId, (按主.get(c.salesOwnerId) ?? new Set()).add(c.id));
+    for (const [原主, 集] of 按主) {
+      const ids = [...集];
+      for (let i = 0; i < ids.length; i += 500) {
+        const 段 = ids.slice(i, i + 500);
+        const 改 = await tx.customer.updateMany({ where: { id: { in: 段 }, salesOwnerId: 原主 }, data: { salesOwnerId: 占位 } });
+        if (改.count !== 段.length) throw new Error(`客户进公海清负责人：应改 ${段.length} 行，实际 ${改.count} 行（负责人刚变了，整笔回滚）`);
+      }
     }
   });
 }
@@ -119,7 +127,7 @@ export async function 客户名下在推项目进公海(
       });
       for (const p of 项目) {
         if (!p.ownerId || p.ownerId !== 主.get(p.customerId)) continue;
-        await tx.project.update({ where: { id: p.id }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
+        await tx.project.update({ where: { id: p.id, ownerId: p.ownerId }, data: { ...换负责人(进公海后负责人(p.ownerId)), pooledAt: 现在, nextStepAt: null, nextStepText: null } });
         await 进公海清组员(tx, [p.id], 操作人);
         await 进公海清验证(tx, [p.id], 操作人);
         await 进公海关主题(tx, [p.id], 操作人, 现在);
@@ -198,20 +206,23 @@ export async function 客户整包出公海(
   操作人: string = 新,
   带待办?: boolean,
   kind: 换负责人种类 = "claim",
+  /** 领取行记的时刻：分配计了已分的，传和分配记录同一个（restore-count.ts 退公海已分 按它认） */
+  时刻: Date = new Date(),
 ): Promise<整包出公海 | null> {
   if (!企业版()) return null;
   return 看全部(async () => {
-    if (!(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } }))) return null;
+    const 池 = await tx.customerPool.findUnique({ where: { customerId }, select: { at: true } });
+    if (!池) return null;
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true } });
     if (!c) return null;
     // 顺序同客户公海领取：先改负责人、最后删公海那一行
     if (c.salesOwnerId !== 新) await tx.customer.update({ where: { id: customerId }, data: { salesOwnerId: 新 } });
     // 客户状态原值（prevCustStatus）由入口事务末尾记（cust-status-undo.ts 原状态记到出公海痕），这里先清掉上一次领取留下的
-    await tx.customerClaim.upsert({ where: { customerId }, update: { userId: 新, at: new Date(), prevCustStatus: null }, create: { customerId, userId: 新 } });
+    await tx.customerClaim.upsert({ where: { customerId }, update: { userId: 新, at: 时刻, prevCustStatus: null }, create: { customerId, userId: 新, at: 时刻 } });
     await tx.customerPool.deleteMany({ where: { customerId } });
     // 出客户公海归销售：客户分配记「公海捞取」（customer-assign-way.ts），撤销整包退回时按 分 还
     const 事由 = kind === "pool-assign" ? "分配" : "领取";
-    const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx });
+    const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx, 进公海: 池.at });
     const 带 = c.salesOwnerId !== 新 ? await 带走一位(tx, customerId, c.salesOwnerId, 新, kind === "claim" ? 新 : 操作人, kind) : null;
     // 管理分出去的（pool-assign、分的人不是接手人）：带出公海的项目留痕记「从客户公海分配」（超时未跟进自动转算分给他）；自己领的不记
     const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null) : [];

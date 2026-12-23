@@ -1,9 +1,10 @@
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 同事的客户, 只读话, 虚线只读线索, 改得了线索, 看全部 } from "@/lib/team-scope";
 import { 仅创建或市管 } from "@/lib/enterprise/market-built-scope";
+import { 给看的凭证们 } from "@/lib/enterprise/invalid-proof-view";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 别线公海只读, 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
-import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope";
+import { 沟通给看档 } from "@/lib/enterprise/pool-line-scope"; import { 冷却收起的沟通, 冷却内容不显示 } from "@/lib/enterprise/cooldown-talk-hide";
 import { 公海按线开着 } from "@/lib/enterprise/pool-by-line-switch";
 import { 别线自己的项目 } from "@/lib/enterprise/pool-line-own-project";
 import { 附件个数, 项目分类附件数 } from "@/lib/attachments";
@@ -17,7 +18,7 @@ import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
 import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";
 import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
-import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
@@ -115,7 +116,7 @@ async function 企业版改附件挡(要改: true | "删", 客户: string | null
   if (要改 === "删" && 能删除(我, org, c && !c.pool ? c.salesOwnerId : null)) return null;
   if (!c) return 没挂客户的线索挡(我, org, 要改, 线索);
   if (c.pool) return 要改 === "删" ? 只有总管理能删话 : 公海事项锁话;
-  return 能改客户(我, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 要改 === "删" ? "只有负责人能删附件" : "只有负责人能改附件";
+  return 能改客户(我, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 只看换话(org, 我.id, 要改 === "删" ? "只有负责人能删附件" : "只有负责人能改附件");
 }
 
 /** 没挂客户的线索上的附件能不能传、删：改得了这条线索才行（同上 企业版改附件挡）。只读角色、只看某人先给各自那句话 */
@@ -132,7 +133,7 @@ async function 认项目(projectId: string, 要改: boolean, 查被遮 = false):
   if ("错" in 底) return 底;
   const { 我, p } = 底;
   if (查被遮 && (await 项目附件被遮(我, p.id))) return 被遮话;
-  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改", 状态: 403 };
+  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(await 权限组织(), 我.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改", 状态: 403 };
   return { 叫法: `项目「${p.name}」`, ...(底.只本人传的 ? { 只本人传的: 底.只本人传的 } : {}) };
 }
 /** 认项目 的「看」那半：看得到就给我和项目（要改 再在上面判 能管项目）。项目附件入口 看、改一起问，只走一遍这半（11-12 客户详情速度） */
@@ -189,6 +190,8 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
   if (!我) return { 错: "请先登录", 状态: 401 };
   const f = await prisma.followUp.findFirst({ where: { id: followUpId }, select: { id: true, ownerId: true, customerId: true, afterSale: true } });
   if (!f) {
+    const 我记的 = await 看全部(() => prisma.followUp.findFirst({ where: { id: followUpId, ownerId: 我.id }, select: { id: true, ownerId: true, customerId: true } }));
+    if (我记的 && (await 冷却收起的沟通(我, [我记的])).size) return { 错: 冷却内容不显示, 状态: 404 }; // 同下面，客户不在他可见范围里的（T-0804）
     // 创建人只读（E-613，同市场 P-看-20 按记录人判）：只因创建人身份看得到的客户，本人记的那条的截图、录音本人能看（限定层不放开沟通表，按 id 取全再核）；
     // 只放「看」：传、删、别人记的、没挂项目的一概照旧不行；挂在回收站项目 / 项目公海里的也不给（同负责人那边 认项目 404）
     if (!要改) {
@@ -202,6 +205,7 @@ async function 认沟通(followUpId: string, 要改: boolean | "删", 附件?: �
   // 客户或项目在别线公海（T-0766）：记录人、上传人都得是本人（上传人由取附件的两处按 只本人传的 滤）。
   // 看：放；传、删：只在自己负责、没进公海的项目上放（T-0759 乙，删仍照 P-删-11 本人 30 分钟内），别的照旧不行
   const 给看 = (await 沟通给看档(我, [f])).get(f.id);
+  if (给看?.档 === "收起·回避") return { 错: 冷却内容不显示, 状态: 404 }; // 本人回避期内正文收起的，图和录音一样不给（T-0804）
   if (给看?.别线) {
     // 别人传的，删也回 404（不回「超时了」那句，免得试出来有这个附件）
     if (给看.档 !== "本人正文" || (附件 && 附件.userId !== 我.id) || (要改 && !(await 别线能动沟通附件(我, f.id)))) return { 错: 别线话, 状态: 404 };
@@ -352,8 +356,10 @@ export async function 项目附件入口(projectId: string): Promise<{ 合同: n
 
 /**
  * 客户终止凭证（EntInvalidProof，E-637 新口径）这个附件的权限：不挂任何父记录，按凭证表认。
- * 看：能看到这位客户的人（带限定的客户查得到），或能管公海的人（公海里的客户限定层可能看不到），或上传人本人；
- * 删：只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
+ * 看：能看到这位客户的人（带限定的客户查得到），或能管公海、且客户或挂的项目真在公海的人（公海里的客户限定层可能看不到），或上传人本人；
+ *     前两种再过一道和沟通附件同样的遮挡（invalid-proof-view.ts 给看的凭证们，T-0876）：没进公海时沟通上打不开的图，当凭证也打不开，审批人除外；
+ *     两样都够不着的审批人（建线索的渠道运营、无主线索复核人）只给他正等着判 / 判过的那条线索上、已经挂上的凭证（审批人看得到的凭证们）；
+ * 删：看不到的人一律 404（同沟通附件，不露出有这份凭证）；看得到的里头只有上传人本人、且凭证还没挂到无效记录上（换一份用；挂上以后留着给事后抽查，不让删）。
  * 不是凭证的附件回 null，由调用方走原来的 认附件父记录
  */
 export async function 认凭证附件(attachmentId: string, 要改: boolean | "删"): Promise<{ 叫法: string; 删依据?: string } | { 错: string; 状态: number } | null> {
@@ -363,13 +369,10 @@ export async function 认凭证附件(attachmentId: string, 要改: boolean | "�
   const 我 = await getCurrentUser();
   if (!我) return { 错: "请先登录", 状态: 401 };
   const 叫法 = "客户终止凭证";
-  if (要改) {
-    if (c.createdById !== 我.id) return { 错: "只有上传的人能删凭证", 状态: 403 };
-    if (c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };
-    return { 叫法 };
+  if (c.createdById !== 我.id) {
+    if (!(await 给看的凭证们(我, [c])).length) return { 错: "找不到这个附件", 状态: 404 };
+    return 要改 ? { 错: "只有上传的人能删凭证", 状态: 403 } : { 叫法 };
   }
-  if (c.createdById === 我.id) return { 叫法 };
-  if ((await 看得到的客户([c.customerId])).has(c.customerId)) return { 叫法 };
-  if (能管公海(我, await 权限组织())) return { 叫法 };
-  return { 错: "找不到这个附件", 状态: 404 };
+  if (要改 && c.usedAt) return { 错: "凭证已经挂到无效记录上，不能删", 状态: 403 };
+  return { 叫法 };
 }

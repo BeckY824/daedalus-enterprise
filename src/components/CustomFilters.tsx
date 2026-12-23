@@ -3,7 +3,7 @@
 import { cloneElement, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { Button, Checkbox, Popover, Select, Space, type SelectProps } from "antd";
 import { FilterOutlined, LeftOutlined, SettingOutlined } from "@ant-design/icons";
-import { useLocalPref } from "@/lib/local-pref";
+import { useAccountPref } from "@/lib/user-pref-client";
 import { 切换外露, 拆筛选项, 筛选偏好键, type 筛选项元 } from "@/lib/custom-filters";
 import FilterSelect from "@/components/FilterSelect";
 
@@ -26,6 +26,7 @@ function MoreFiltersButton({
   可见,
   筛了几个,
   能恢复,
+  跟账号,
   切换,
   恢复默认,
 }: {
@@ -34,6 +35,7 @@ function MoreFiltersButton({
   可见: string[];
   筛了几个: number;
   能恢复: boolean;
+  跟账号: boolean;
   切换: (键: string, 外露: boolean) => void;
   恢复默认: () => void;
 }) {
@@ -69,7 +71,7 @@ function MoreFiltersButton({
         {显示清单 ? (
           <Space orientation="vertical" size={8} style={{ width: 220 }}>
             <div className="muted" style={{ fontSize: 12 }}>
-              勾上的摆在外面，只在这台电脑生效
+              {跟账号 ? "勾上的摆在外面，换设备登录也一样" : "勾上的摆在外面，只在这台电脑生效"}
             </div>
             {全部.map((x) => (
               <Checkbox key={x.键} checked={可见.includes(x.键)} onChange={(e) => 切换(x.键, e.target.checked)}>
@@ -124,6 +126,12 @@ function MoreFiltersButton({
  * 别的控件（日期段、号码框）自己有样子，照旧。
  * 宽度跟着字走（globals.css .cf-chip），每页不用改：名字、有值都在筛选项里了
  */
+/** 选中那一项的字（分组里的也找）；标签限宽时名字会省略，悬停给全 */
+function 选中的字(p: SelectProps): string | undefined {
+  const 们 = (p.options ?? []).flatMap((o) => (Array.isArray(o.options) ? o.options : [o])) as { value?: unknown; label?: ReactNode }[];
+  const 字 = 们.find((o) => o.value === p.value)?.label;
+  return typeof 字 === "string" ? 字 : undefined;
+}
 function 外露项(x: 筛选项): ReactElement {
   const el = x.有值 ? x.渲染({}) : x.渲染({ width: x.宽 });
   if (!x.有值 || (el.type !== Select && el.type !== FilterSelect)) return cloneElement(el, { key: x.键 });
@@ -131,7 +139,8 @@ function 外露项(x: 筛选项): ReactElement {
   const p = 下拉.props;
   // 逐个摆标签的多选照旧原宽；收成一句「甲 等 3 项」的（components/multi-select.ts）和单选一样是一枚标签
   if (p.mode && p.maxTagCount !== 0) return cloneElement(x.渲染({ width: x.宽 }), { key: x.键 });
-  return cloneElement(下拉, { key: x.键, prefix: `${x.名} · `, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
+  const 字 = 选中的字(p);
+  return cloneElement(下拉, { key: x.键, ...(字 ? { title: `${x.名} · ${字}` } : {}), prefix: `${x.名} · `, allowClear: true, className: [p.className, "cf-chip"].filter(Boolean).join(" ") });
 }
 
 /**
@@ -140,7 +149,7 @@ function 外露项(x: 筛选项): ReactElement {
  * `停用`：这一页不给自定义（共用视图的线索页），只摆默认项、不要按钮。
  */
 export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false }: { 停用?: boolean } = {}): { 外露: ReactNode[]; 更多按钮: ReactNode } {
-  const [存的, 存] = useLocalPref<string[] | null>(筛选偏好键(页), null);
+  const [存的, 存, 跟账号] = useAccountPref(筛选偏好键(页));
   const 能挤 = 项.some((x) => x.挤);
   /*
     手机宽也收（设计语言 L-A · L-新5 / D06）：带「挤」的项（客户页阶段 / 进程 / 回收状态）原来 1366 收进「更多筛选」、390 摆外面，
@@ -164,6 +173,7 @@ export function useCustomFilters(页: string, 项: 筛选项[], { 停用 = false
           可见={可见}
           筛了几个={筛了几个}
           能恢复={存的 !== null}
+          跟账号={跟账号}
           切换={(键, 外露中) => 存(切换外露(可见, 存的, 键, 外露中))}
           恢复默认={() => 存(null)}
         />

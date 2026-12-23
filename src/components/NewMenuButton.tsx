@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { Button, Dropdown } from "antd";
 import { DownOutlined, PlusOutlined } from "@ant-design/icons";
+import { WhyOff } from "@/components/SchemeC";
 
 export type 新建项 = { key: string; label: string; onClick: () => void };
 
@@ -16,13 +17,14 @@ export type 新建项 = { key: string; label: string; onClick: () => void };
  * 等待：载入中 = 弹框的代码或数据还在路上（懒加载、取建档数据），按钮转圈、点不了，防连点、不像没反应。
  * 展开时 预取()：先把要懒加载的那块拿起来，点下去就快
  */
-export default function NewMenuButton({ 项, 载入中 = false, 预取 }: { 项: 新建项[]; 载入中?: boolean; 预取?: () => void }) {
+export default function NewMenuButton({ 项, 载入中 = false, 预取, 挡话 }: { 项: 新建项[]; /** 不能新建、又要说清原因的（设了「只看某人」，T-0929）：灰着写这句 */ 挡话?: string; 载入中?: boolean; 预取?: () => void }) {
   const 钮 = useRef<HTMLButtonElement>(null);
   /** 推到下一轮开框的那个定时器：卸载时清掉，不在没了的页面上开框 */
   const 定时 = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => {
     if (定时.current) clearTimeout(定时.current);
   }, []);
+  if (挡话) return <WhyOff why={挡话}><Button type="primary" icon={<PlusOutlined />} disabled>新建</Button></WhyOff>;
   if (!项.length) return null;
   const 点 = (x: 新建项) => {
     钮.current?.focus();

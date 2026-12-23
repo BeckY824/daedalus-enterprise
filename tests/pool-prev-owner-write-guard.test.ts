@@ -107,6 +107,9 @@ const 读 = new Set([
   "src/lib/enterprise/merge-moved-logs.ts",
   "src/lib/enterprise/notice-sources.ts",
   "src/lib/enterprise/pool-prev-owner-backfill.ts", // 回填脚本的逻辑：读最近一条 pool-release 回填，只写列、不写留痕
+  "src/lib/enterprise/restore-count.ts", // 撤销公海重建入池时刻：只读最近一条 pool-release，不写（T-0875）
+  "src/lib/enterprise/pool-say.ts", // 分配回避那句：只读最近一条 pool-release 的动手人，不写（T-0983）
+  "src/lib/enterprise/pool-mine-gone.ts", // 只读「从我手里进的公海」，不写（T-0942）
   "src/lib/enterprise/pool-prev-owner-compare.ts", // 对拍的旧算法集合：只读最近一条 pool-release（去掉导入写的），不写
   "src/lib/enterprise/pool-rules.ts",
   "src/lib/enterprise/pool-undo.ts",

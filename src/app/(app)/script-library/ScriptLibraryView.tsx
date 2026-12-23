@@ -2,13 +2,17 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { App, Button, Empty, Input, Modal, Select, Tag } from "antd";
+import { useListKeep } from "@/lib/list-keep";
+import { App, Button, Input, Modal, Select, Tag } from "antd";
+import EmptyBlock, { FilterEmpty } from "@/components/EmptyBlock";
 import { PageHead } from "@/components/ui";
 import { 复制文字, 复制失败文案 } from "@/lib/clipboard";
 import ListSearch from "@/components/ListSearch";
 import { useFormDraft } from "@/components/FormDraft";
 import type { 场景行, 话术行 } from "@/lib/enterprise/script-lib";
 import { 存新话术, 存话术修改, 删一条话术, 加场景, 改场景, 停场景 } from "./actions";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 type 行 = 话术行 & { 能改: boolean; 来源可听?: boolean };
 const 时间文 = (iso: string) =>
@@ -16,13 +20,15 @@ const 时间文 = (iso: string) =>
 const 空 = (s: string) => (s ? s : "—");
 
 export default function ScriptLibraryView({
-  行们, 场景们, 条件, 能写, 默认业务线, 能管场景,
-}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean }) {
+  行们, 场景们, 条件, 能写, 默认业务线, 能管场景, 库空 = false,
+}: { 行们: 行[]; 场景们: 场景行[]; 条件: { q: string; scene: string }; 能写: boolean; 默认业务线: string | null; 能管场景: boolean; 库空?: boolean }) {
   const { message, modal } = App.useApp();
   const router = useRouter();
   const [忙, 开始] = useTransition();
   const [搜, 设搜] = useState(条件.q);
-  const [看, 设看] = useState<行 | null>(null);
+  const [看着, 记看着] = useListKeep<string | null>("list-keep:script-library:open", null);
+  const 看 = 行们.find((r) => r.id === 看着) ?? null; // 记的是哪一条，内容用这次取回来的；删了、筛掉了就不开
+  const 设看 = (r: 行 | null) => 记看着(r?.id ?? null);
   const [编, 设编] = useState<{ id: string | null; title: string; body: string; sceneId: string | null; bizLine: string | null } | null>(null);
   const [管场景开, 设管场景开] = useState(false);
   const [新场景名, 设新场景名] = useState("");
@@ -48,6 +54,7 @@ export default function ScriptLibraryView({
       完?.();
       router.refresh();
     });
+  const 新建 = () => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 });
   const 存 = () => {
     if (!编) return;
     if (!编.bizLine) return void message.error("请选业务线（内贸 / 外贸 / 通用）");
@@ -64,9 +71,10 @@ export default function ScriptLibraryView({
       <PageHead
         title="话术库"
         subtitle="按场景查好用的话术，新人也能直接照着说"
-        extra={能写 ? <Button type="primary" onClick={() => 设编({ id: null, title: "", body: "", sceneId: null, bizLine: 默认业务线 })} data-testid="slib-new">新建话术</Button> : undefined}
+        extra={能写 ? <Button type="primary" onClick={新建} data-testid="slib-new">新建话术</Button> : undefined}
       />
-      <div className="slib-tools">
+      <div className="slib-block wmod">
+      <div className="slib-tools list-bar">
         <ListSearch value={搜} onChange={设搜} onSearch={(v) => 去(v, 条件.scene)} placeholder="搜标题或正文" />
         <Select
           value={条件.scene || ""} onChange={(v) => 去(搜, v)} disabled={忙} aria-label="按场景筛选" data-testid="slib-scene-filter"
@@ -76,7 +84,11 @@ export default function ScriptLibraryView({
         {能管场景 && <Button onClick={() => 设管场景开(true)} data-testid="slib-manage-scenes">管理场景</Button>}
       </div>
       {行们.length === 0 ? (
-        <Empty description={条件.q || 条件.scene ? "没有符合条件的话术" : "还没有话术"} />
+        条件.q || 条件.scene ? <FilterEmpty 话="没有符合条件的话术" 重置={() => { 设搜(""); 去("", ""); }} /> : (
+          <EmptyBlock title={库空 ? "还没有话术" : "没有你能看的话术"} hint="写好的话术会按场景列在这里">
+            {能写 && <Button type="primary" onClick={新建}>新建话术</Button>}
+          </EmptyBlock>
+        )
       ) : (
         <div role="table" aria-label="话术列表">
           <div className="slib-head" role="row"><span>标题</span><span className="slib-hide-m">场景</span><span className="slib-hide-m">来源</span><span className="slib-hide-m">创建人</span><span className="slib-hide-m">更新时间</span></div>
@@ -91,6 +103,7 @@ export default function ScriptLibraryView({
           ))}
         </div>
       )}
+      </div>
 
       <Modal open={!!看} title={看?.title} onCancel={() => 设看(null)} destroyOnHidden
         footer={看 ? [
@@ -121,14 +134,14 @@ export default function ScriptLibraryView({
         {场景们.map((s) => (
           <div className="slib-scene-row" key={s.id}>
             <Input value={改名[s.id] ?? s.name} maxLength={12} onChange={(e) => 设改名({ ...改名, [s.id]: e.target.value })} aria-label={`场景名：${s.name}`} />
-            <Button disabled={忙 || (改名[s.id] ?? s.name) === s.name} onClick={() => 做(() => 改场景(s.id, 改名[s.id] ?? s.name), "已改名")}>改名</Button>
+            <WhyOff why={(改名[s.id] ?? s.name) === s.name && 没改话}><Button disabled={忙 || (改名[s.id] ?? s.name) === s.name} onClick={() => 做(() => 改场景(s.id, 改名[s.id] ?? s.name), "已改名")}>改名</Button></WhyOff>
             {s.preset && <Tag>起始</Tag>}
             <Button danger disabled={忙} onClick={() => 做(() => 停场景(s.id), "已停用，原有话术归「未分类」")}>停用</Button>
           </div>
         ))}
         <div className="slib-scene-row">
           <Input value={新场景名} maxLength={12} placeholder="新场景名" onChange={(e) => 设新场景名(e.target.value)} data-testid="slib-new-scene" />
-          <Button type="primary" disabled={忙 || !新场景名.trim()} onClick={() => 做(() => 加场景(新场景名), "已新增", () => 设新场景名(""))}>新增</Button>
+          <WhyOff why={!新场景名.trim() && "先写场景名"}><Button type="primary" disabled={忙 || !新场景名.trim()} onClick={() => 做(() => 加场景(新场景名), "已新增", () => 设新场景名(""))}>新增</Button></WhyOff>
         </div>
       </Modal>
     </div>

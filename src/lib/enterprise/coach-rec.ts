@@ -57,6 +57,18 @@ export function 读打断们(x: string | null | undefined): 打断[] {
     return [];
   }
 }
+/** 规整时放不出声音、跳过了的段（T-0871）：和打断记在同一列（interrupts，读打断们 不认它），一直跟着这条走到确认框 */
+export const 记坏段 = (原: string | null, 坏段: readonly number[]): string | null => {
+  const 们 = [...读打断们(原), ...坏段.map((段) => ({ 段, 坏: true }))];
+  return 们.length ? JSON.stringify(们) : null;
+};
+/** 给人看的一句：第几段坏了、没转出来；没有坏的 = null */
+export function 坏段话(x: string | null | undefined): string | null {
+  let v: unknown;
+  try { v = JSON.parse(x ?? "[]"); } catch { return null; }
+  const 段们 = Array.isArray(v) ? v.filter((t): t is { 段: number } => !!t && t.坏 === true && Number.isInteger(t.段)).map((t) => t.段) : [];
+  return 段们.length ? `第 ${段们.join("、")} 段录音坏了，没转出来，其余的照常` : null;
+}
 /** 一条最多几段（录音被打断后接着录的；传文件固定 1 段） */
 export const 段数上限 = 20;
 /** 每个进程同时最多收几片（每片边收边写盘，不整片放内存）；满了 429，浏览器隔几秒自己重试 */
@@ -99,9 +111,17 @@ export const 音频保留天 = 180;
 export function 草稿起点(r: { status: string; endedAt: Date | null; updatedAt: Date }): Date {
   return r.status === "上传中" ? r.updatedAt : r.endedAt ?? r.updatedAt;
 }
-export const 草稿到期 = (r: { status: string; endedAt: Date | null; updatedAt: Date }): Date => new Date(草稿起点(r).getTime() + 草稿保留天 * 天毫秒);
-export const 草稿该提醒 = (r: { status: string; endedAt: Date | null; updatedAt: Date }, 现在: number): boolean => 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
-export const 草稿该删 = (r: { status: string; endedAt: Date | null; updatedAt: Date }, 现在: number): boolean => 现在 - 草稿起点(r).getTime() >= 草稿保留天 * 天毫秒;
+type 草稿行 = { status: string; endedAt: Date | null; updatedAt: Date; remindedAt: Date | null };
+/** 这一次到期提醒过没有（T-0871）：提醒时刻晚于现在的起点才算；早于起点的是上一次到期的旧提醒（之后补录、丢段、回到待提交把起点推后了） */
+export const 草稿提醒过 = (r: 草稿行): boolean => !!r.remindedAt && r.remindedAt.getTime() > 草稿起点(r).getTime();
+/** 哪一刻删：起点 + 7 天；提醒晚了的（服务停过、开关关过）从提醒那刻起再留满一天 */
+export const 草稿到期 = (r: 草稿行): Date =>
+  new Date(Math.max(草稿起点(r).getTime() + 草稿保留天 * 天毫秒, 草稿提醒过(r) ? r.remindedAt!.getTime() + (草稿保留天 - 草稿提醒天) * 天毫秒 : 0));
+/** 给界面的删除日期（T-0871）：早过了 7 天、还没提醒的不给——要先提醒、再留一天，写出来是个过去的日子 */
+export const 草稿到期给人看 = (r: 草稿行, 现在: number): Date | null => (!草稿提醒过(r) && 草稿到期(r).getTime() <= 现在 ? null : 草稿到期(r));
+export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草稿提醒过(r) && 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
+/** 没提醒过的一律不删（先提醒、满一天再删） */
+export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();
 export const 音频该删 = (r: { createdAt: Date }, 现在: number): boolean => 现在 - r.createdAt.getTime() >= 音频保留天 * 天毫秒;
 /** 系统自动删的（到期、项目进公海 / 回收站、成员停用）：error 带这个头，清理一轮删完文件按它给录的人发通知 */
 export const 自动删头 = "【自动删除】";
@@ -153,7 +173,7 @@ export function 读段片(seg: unknown, seq: unknown): { 段: number; 片: numbe
   return { 段, 片 };
 }
 
-export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null };
+export type 录音行 = { authorId: string; status: string; projectId: string; deletedAt?: Date | null; audioPurgedAt?: Date | null; error?: string | null };
 
 /** 能不能在这个项目上开始录 / 传：就是 能发主题（不新增规则） */
 export function 能开始录音(me: 谁, p: 主题项目, org: 组织 | null): boolean {
@@ -171,12 +191,29 @@ export function 不能开始话(me: 谁, p: 主题项目, org: 组织 | null): s
 export function 能传片(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): boolean {
   return !r.deletedAt && r.authorId === me.id && r.status === "上传中" && 能开始录音(me, p, org);
 }
+/** 录着时服务端不再收的真原因：接口的 error 就是这几句，面板（panel-util.ts 被拒话）照着认，不说「已经放弃了」「在别处已经结束」 */
+export const 停录因 = { 公海: "项目进了公海", 删除: "项目已删除", 恢复过: "项目进过公海或被删除过", 没权限: "你没有权限再录这个项目" } as const;
+export const 是停录因 = (x: unknown): x is string => (Object.values(停录因) as unknown[]).includes(x);
+/** 传录音文件的框里说停录因（这几句是给录着的人写的，传文件时换个说法）；别的原话照出 */
+export const 上传拒话 = (因: string): string =>
+  因 === 停录因.没权限 ? "你没有权限再往这个项目传录音文件"
+    : 因 === 停录因.恢复过 ? `${因}，这次传的没留下：重新选一下这个文件再传`
+      : 是停录因(因) ? `${因}，这个文件不能再往里传了` : 因;
+/** 看不到这个项目的人一律只说没有权限，不透露它进了公海还是被删了 */
+function 停录因of(me: 谁, p: 主题项目, org: 组织 | null): string {
+  if (!org || !能看项目(me, p, org)) return 停录因.没权限;
+  return p.deletedAt ? 停录因.删除 : p.pooledAt ? 停录因.公海 : 停录因.没权限;
+}
 export function 不能传片话(me: 谁, r: 录音行, p: 主题项目, org: 组织 | null): string | null {
   if (能传片(me, r, p, org)) return null;
-  if (r.deletedAt || r.status === "已放弃") return "这条录音已经放弃了";
+  if (r.deletedAt || r.status === "已放弃") {
+    if (r.authorId !== me.id || r.error !== `${自动删头}${自动删话.项目没了}`) return "这条录音已经放弃了";
+    // 服务端自动放弃的；项目又领走 / 恢复了、现在还能录的，说是进过
+    return 能开始录音(me, p, org) ? 停录因.恢复过 : 停录因of(me, p, org);
+  }
   if (r.authorId !== me.id) return "只有录的人能接着传";
   if (r.status !== "上传中") return "这条录音已经传完了";
-  return 不能开始话(me, p, org) ?? "你不能对这个项目发起录音点评";
+  return 停录因of(me, p, org);
 }
 
 /** 看进度、看草稿：只有录的人（第一版没有「替别人接着传」） */

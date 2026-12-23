@@ -45,7 +45,7 @@
 :root:root .pane-ib:active { background: var(--hover); }
 @media (max-width: 767px), (pointer: coarse) {
   :root:root .rec-head .rec-star.ant-btn { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); }
-  :root:root .rec-head > .pane-toggle { width: var(--hit-touch); height: var(--hit-touch); }
+  :root:root .back-to-list-row > .pane-toggle { width: var(--hit-touch); height: var(--hit-touch); margin-block: calc((24px - var(--hit-touch)) / 2); }
 }
 /* 手机（≤767）页头：头像和名字同一行，名字最多两行再省略（1366 照旧一行省略、悬停看全，P-界面-06 / 43）；
    原来名字一长，名字那格整块折到头像下面一行。≤575 下面一行两颗钮各半、高 40 */
@@ -76,7 +76,6 @@
 :root:root .pane-sheet .sheet-grab { background: var(--field-line); }
 :root:root .pane-sheet .pane-h { height: 52px; padding-right: 4px; }
 :root:root .pane-sheet .pane-ib { width: var(--hit-touch); height: var(--hit-touch); }
-:root:root .pane-sheet .pane-ib:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 :root:root .pane-sheet .roster-tabs .seg-pill-i { height: 36px; padding: 0 12px; }
 :root:root .pane-sheet .pane-search { height: 40px; }
 :root:root .pane-sheet .roster-row { padding-block: 10px; }
@@ -128,7 +127,6 @@
 :root:root .rec-field[role="button"] > .rec-field-pen { display: block; position: absolute; right: 8px; top: 10px; font-size: var(--fs-min); color: var(--text-muted); opacity: 0; transition: opacity var(--t-fast) var(--ease); }
 :root:root .rec-field[role="button"]:is(:hover, :focus-visible) > .rec-field-pen { opacity: 1; }
 :root:root .rec-field:not([role="button"], .rec-field-editing):hover { background: transparent; }
-:root:root .rec-field[role="button"]:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
 /* 带复制键的格（电话、邮箱、号码们）整行展开：名字一行（笔摆在这一行右端），号码下面独占整格宽——232 / 260 宽的左栏里
    值那一列只有 109–137，13 位国际号会被拆开、复制键挤到第三行（PR #401 实操）。和备注（.is-multi）一个摆法，不给笔留右边 24 */
 :root:root .rec-page.ui-v2 .rec-field:has(.copy-val) { grid-template-columns: minmax(0, 1fr); gap: 0; }
@@ -257,6 +255,11 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .split-btn.split-plain > .ant-btn:not(:disabled) { background: var(--panel); border-color: var(--line); color: var(--ink); box-shadow: none; }
 :root:root .split-btn.split-plain > .ant-btn:not(:disabled):hover { background: var(--row-hover); color: var(--ink); }
 :root:root .split-btn.split-plain > .ant-btn.split-caret:not(:disabled) { color: var(--ink-soft); }
+/* 卡头带「⋯」的连体钮（T-0838）：手机上「⋯」和收起箭头挨着，触屏点击区 44（--hit-touch）；上下负外边距收回，卡头不变高 */
+@media (max-width: 767px), (pointer: coarse) {
+  :root:root .split-btn.split-more > .ant-btn { height: var(--hit-touch); margin-block: calc((var(--ctl-h) - var(--hit-touch)) / 2); }
+  :root:root .split-btn.split-more > .ant-btn.split-caret { width: var(--hit-touch); min-width: var(--hit-touch); }
+}
 /* 节点条：还能往哪边滑，那一头渐隐（--edge-fade），不露半个字；结局钮写全「已转商机」，不省略 */
 :root:root .proj-stage-nodes.fade-r { -webkit-mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); }
 :root:root .proj-stage-nodes.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }
@@ -267,7 +270,6 @@ button.proj-miss-chip { cursor: pointer; }
 /* 缺项小块：悬停 / 按下深一档；键盘焦点同全站 */
 :root:root button.proj-miss-chip { transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease); }
 :root:root button.proj-miss-chip:hover { background: var(--warning-bg); border-color: var(--warning); }
-:root:root button.proj-miss-chip:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
 /* 沟通条目：阶段一个小块（无边浅灰），图标次要色 */
 :root:root .proj-fu-l > .ant-tag { margin-inline-end: 0; }
 @media (max-width: 767px) { :root:root .proj-fu-l > .ant-tag { padding-inline: 5px; } }
@@ -300,6 +302,8 @@ button.proj-miss-chip { cursor: pointer; }
 /* 字段名（ProjectDetail 键）：和原来的行内样式一字不差，挪成 class 好让卡片改进改列宽 */
 :root:root .proj-info-k { flex: 0 0 4.3em; color: var(--text-muted); font-size: var(--dt-label); white-space: nowrap; }
 :root:root .proj-info-row.is-top { align-items: flex-start; }
+/* 下一步那格折行写全（T-0847）：原来一行省略，文字一长就把后面改时间的按钮挤出卡外、点不到 */
+:root:root .proj-next { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 :root:root .proj-info-row:has(> .proj-inline):hover { background: var(--row-hover); }
 :root:root .proj-info-row:has(> .proj-inline):hover .proj-inline-pen { opacity: 1; }
 :root:root :is(.proj-info, .proj-profile.is-look) .proj-inline-pen { margin-inline-start: auto; }
@@ -311,10 +315,12 @@ button.proj-miss-chip { cursor: pointer; }
   :root:root .proj-info > .ant-card-head .ant-card-extra :is(.ant-btn, button) { min-width: var(--hit-touch); height: var(--hit-touch); }
 }
 /* U-08②：嵌在客户页的右栏「项目资料」卡头，标题不被卡头右边的几个钮（没填底价 / 战前速览 / 收藏星 / 编辑笔）挤成「项…」：
-   放不下时右边的钮整组落到下一行、靠右，标题始终写全。和沟通卡头同一做法（.cd-comm） */
-:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; row-gap: 2px; padding-block: 2px; }
-:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-title { flex: 0 0 auto; max-width: 100%; overflow: visible; text-overflow: clip; }
-:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-extra { margin-inline-start: auto; }
+   放不下时右边的钮整组落到下一行，标题始终写全；落下去那行和标题左边对齐、标题和收起钮同一条线（T-0912，原来靠右又让着收起钮，悬在半中间）；
+   放得下时照旧一行靠右 */
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; justify-content: space-between; padding-block: 2px; }
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-head-title { flex: 0 0 auto; line-height: var(--hit-touch); max-width: 100%; overflow: visible; text-overflow: clip; }
+:root:root:root .cd-side .proj-info > .ant-card-head .ant-card-extra { margin-inline-start: 0; }
+:root:root:root .cd-side .proj-info > .ant-card-head .cd-card-acts > .ant-btn-text:first-child { margin-inline-start: -7px; } /* 字和标题对齐，不算钮自己的内边距 */
 /* M10-b 金额不截断：放不下在「 · 」处换行，每段数字不拆 */
 :root:root .proj-inline-val:has(> .proj-money) { overflow: visible; white-space: normal; text-overflow: clip; }
 :root:root .proj-money { min-width: 0; white-space: normal; }

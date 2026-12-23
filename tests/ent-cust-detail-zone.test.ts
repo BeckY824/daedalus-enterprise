@@ -26,9 +26,11 @@ vi.mock("@/app/(app)/projects/[id]/SameNumberBanner", () => ({ default: () => nu
 vi.mock("@/app/(app)/customers/[id]/CustomerDetail", () => ({ default: () => null }));
 
 import type { ReactElement } from "react";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
+import { 只看某人键 } from "@/lib/enterprise/org-core";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import CustomerPage from "@/app/(app)/customers/[id]/page";
 import ProjectPage from "@/app/(app)/projects/[id]/page";
@@ -85,6 +87,28 @@ describe("客户详情的项目区", () => {
     expect(r.页签们.find((t) => t.id === 我结束的)?.节点).toBe("丢单");
   });
 
+  it("[T-0838] 有在推项目：不带 新建沟通；都结束了：客户页带上「能」；同事还有在推的：不能", async () => {
+    expect((await 区(甲, 客户))!.新建沟通).toBeUndefined();
+    await prisma.project.update({ where: { id: 我的 }, data: { result: "丢单" } });
+    // 说清为什么没有按钮；不带同事的项目名、负责人
+    expect((await 区(甲, 客户))!.新建沟通).toEqual({ 能: false, 原因: 沟通都不能记话 });
+    await prisma.project.update({ where: { id: 同事的 }, data: { result: "丢单" } });
+    expect((await 区(甲, 客户))!.新建沟通).toEqual({ 能: true });
+    const 空客户 = (await prisma.customer.create({ data: { name: "没项目的", phone: "13900000013", salesOwnerId: 甲.id } })).id;
+    expect((await 区(甲, 空客户))!.新建沟通).toEqual({ 能: true });
+    await prisma.customerPool.create({ data: { customerId: 空客户, reason: "手动" } });
+    expect((await 区(甲, 空客户).catch(() => null))?.新建沟通?.能 ?? false).toBe(false);
+  });
+
+  it("[T-0838] 设了「只看某人」的人：客户页不给「新建沟通」", async () => {
+    const 空客户 = (await prisma.customer.create({ data: { name: "没项目的", phone: "13900000014", salesOwnerId: 甲.id } })).id;
+    const 看的人 = await 造人("kan", "sales_mgr");
+    await setSetting(只看某人键, { [看的人.id]: 甲.id });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    expect((await 区(看的人, 空客户))!.新建沟通).toEqual({ 能: false });
+  });
+
   it("?project= 选页签；带的是看不了的（同事的、别家客户的、不存在的）退回默认那个，不报找不到", async () => {
     expect((await 区(甲, 客户, 我结束的))!.当前?.p.id).toBe(我结束的);
     expect((await 区(甲, 客户, 同事的))!.当前?.p.id).toBe(我的);
@@ -135,7 +159,7 @@ describe("客户详情的项目区", () => {
 
   it("没有项目：页签空、当前 null（空状态）", async () => {
     const 空 = (await prisma.customer.create({ data: { name: "空客户", phone: "13900000013", salesOwnerId: 甲.id } })).id;
-    expect(await 区(甲, 空)).toEqual({ customerId: 空, 页签们: [], 锁数: 0, 当前: null });
+    expect(await 区(甲, 空)).toEqual({ 新建沟通: { 能: true }, customerId: 空, 页签们: [], 锁数: 0, 当前: null });
   });
 
   it("/projects/<id>：进得了客户详情的跳到 /customers/<客户>?project=<id>；看不到的照旧 404", async () => {

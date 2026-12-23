@@ -89,7 +89,7 @@ export async function 指定领问题(org: 组织, me: { id: string }, 给: stri
   if (问) return 没指定成话(问);
   if (市场分配限指定(org, me.id) && !按方向挑(await 指定方向候选表(org), 向).includes(给)) return 没指定成话(指定方向话(向));
   if (!只留同线([{ id: 给 }], org, 向).length) return 没指定成话(`这位客户走${向}，他不是${向}线的`);
-  if (回避.includes(给)) return 没指定成话("他是这位客户的原负责人，或放回公海后还在冷却期，按规矩回避");
+  if (回避.includes(给)) return 没指定成话("他是这位客户的原负责人，或退回公海后还在冷却期，按规矩回避");
   const 跨 = await 客户跨线问题(给, [cid], prisma, org);
   return 跨 ? 没指定成话(跨) : null;
 }

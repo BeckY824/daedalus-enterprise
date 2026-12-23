@@ -95,8 +95,8 @@ describe("放进公海接上留痕", () => {
     expect(客户行).toBeTruthy();
     expect(客户行!.userId).toBe(总管.id);
     const 明细 = JSON.parse(客户行!.detail!) as { 字段: string; 新值: string }[];
-    expect(明细.map((x) => x.字段)).toEqual(expect.arrayContaining(["代放回", "放回原因", "标记"]));
-    expect(明细.find((x) => x.字段 === "放回原因")?.新值).toBe(选);
+    expect(明细.map((x) => x.字段)).toEqual(expect.arrayContaining(["代退回", "退回原因", "标记"]));
+    expect(明细.find((x) => x.字段 === "退回原因")?.新值).toBe(选);
     expect(明细.find((x) => x.字段 === "标记")?.新值).toBe(标记改联系人);
     // 跟着进公海的项目也留一行（同一个客户的联系人改动）
     expect((await 标们("Project", p)).length).toBe(1);
@@ -124,7 +124,7 @@ describe("放回项目公海接上留痕", () => {
     const 行 = (await 日志们("Project", p)).filter((l) => l.detail?.includes(放回留痕字段));
     expect(行).toHaveLength(1);
     const 明细 = JSON.parse(行[0].detail!) as { 字段: string; 新值: string }[];
-    expect(明细.find((x) => x.字段 === "放回原因")?.新值).toBe(选);
+    expect(明细.find((x) => x.字段 === "退回原因")?.新值).toBe(选);
     expect(明细.find((x) => x.字段 === "标记")?.新值).toBe(标记改联系人);
     // 项目历史页：放回留痕这一种读进来，别的 Project update（「放回线索公海」那条）不当留痕
     const 页 = await 以(总管, () => 项目历史页(p, ((x: string | null) => x) as never));
@@ -132,6 +132,22 @@ describe("放回项目公海接上留痕", () => {
     const 留痕 = 文们.filter((e) => e.文.includes(标记改联系人));
     expect(留痕).toHaveLength(1);
     expect(留痕[0].标).toBe("公海");
+  });
+
+  it("改字前的旧留痕（放回公海 / 代放回 / 放回原因 / 旧标记）：历史页仍认得出，字照原样（T-0947）", async () => {
+    const k = await 客户(乙.id, "旧留痕");
+    const p = await 项目(乙.id, k.c, "旧留痕的项目");
+    const 旧摘要 = "改联系人后 2 分钟内放回：甲 代 乙 放回公海「旧留痕的项目」";
+    await raw.auditLog.create({ data: { userId: 总管.id, userName: "总管", action: "update", entity: "Project", entityId: p, summary: 旧摘要, detail: JSON.stringify([
+      { 字段: "放回公海", 原值: "负责人 乙", 新值: "公海" }, { 字段: "代放回", 原值: "原负责人 乙", 新值: "操作人 甲" },
+      { 字段: "放回原因", 原值: "（空）", 新值: "客户要求" }, { 字段: "标记", 原值: "（空）", 新值: "改联系人后 2 分钟内放回" },
+    ]) } });
+    const 页 = await 以(总管, () => 项目历史页(p, ((x: string | null) => x) as never));
+    const 事 = 页.行们.flatMap((x) => (x.种 === "事件" ? [x.事件] : x.事件们)).filter((e) => e.文 === 旧摘要);
+    expect(事).toHaveLength(1);
+    expect(事[0].标).toBe("公海");
+    expect(JSON.stringify(事[0].因)).toContain("放回原因");
+    expect(JSON.stringify(事[0].因)).not.toContain("放回公海：");
   });
 
   it("字典外的原因：放回被拦，不留痕", async () => {
@@ -159,7 +175,7 @@ describe("E-612 放回审批通过后也留痕", () => {
     expect(留).toHaveLength(1);
     const 明细 = JSON.parse(留[0].detail!) as { 字段: string; 新值: string }[];
     expect(明细.find((x) => x.字段 === "标记")?.新值).toBe(标记改联系人);
-    expect(明细.find((x) => x.字段 === "放回原因")?.新值).toBe(选);
+    expect(明细.find((x) => x.字段 === "退回原因")?.新值).toBe(选);
   });
 
   it("项目：没改过联系人、原负责人自己放 → 批准后不留痕（和直接放回一致）", async () => {

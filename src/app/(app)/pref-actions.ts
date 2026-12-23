@@ -1,0 +1,42 @@
+"use server";
+
+import { requireUser } from "@/lib/auth";
+import { 企业版 } from "@/lib/enterprise/switch";
+import { 视图写拦 } from "@/lib/enterprise/view-as";
+import { 不在了 } from "@/lib/not-there";
+import { 读偏好文, 验偏好, type 偏好值 } from "@/lib/user-pref";
+import { 是胶囊页, type 胶囊, type 胶囊操作, type 胶囊页 } from "@/lib/quick-chips";
+import { 写账号偏好, 改账号常用, 首次带上 } from "@/lib/user-pref-db";
+
+/**
+ * 存自己的一项界面偏好（T-0289，UserPref 的写入口都在本文件）。存谁的只认会话，不收编号；切换视图时拒。
+ * 仅首次 = 把这台电脑的旧勾选带上账号：账号已有这一项就不动。回库里现在的值。
+ * 不记操作日志（界面偏好）、不 revalidate（界面已是刚点的样子，重取整页会闪）。
+ */
+export async function 存我的偏好(键: string, 值: 偏好值, 仅首次 = false): Promise<{ ok: true; 值: 偏好值 } | { ok: false; error: string }> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return { ok: false, error: "这个版本的偏好只存在本机" };
+    await 视图写拦("UserPref");
+    const 验 = 验偏好(键, 值);
+    if (!验.ok) return 验;
+    if (仅首次 === true) return { ok: true, 值: 读偏好文(await 首次带上(me.id, 验.键, 验.文)) ?? null };
+    await 写账号偏好(me.id, 验.键, 验.文);
+    return { ok: true, 值 };
+  } catch (e) {
+    return 不在了(e);
+  }
+}
+
+/** 常用筛选胶囊存 / 改名 / 删一颗（T-0860）。规矩同上；没改成也回库里最新那份（另一台设备可能刚改过） */
+export async function 改我的常用筛选(页: 胶囊页, 操作: 胶囊操作): Promise<{ ok: true; 值: 胶囊[] } | { ok: false; error: string; 值?: 胶囊[] }> {
+  const me = await requireUser();
+  try {
+    if (!企业版()) return { ok: false, error: "这个版本没有常用筛选" };
+    await 视图写拦("UserPref");
+    if (!是胶囊页(页)) return { ok: false, error: "这一页没有常用筛选" };
+    return await 改账号常用(me.id, 页, 操作);
+  } catch (e) {
+    return 不在了(e);
+  }
+}

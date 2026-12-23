@@ -12,6 +12,8 @@ import NurtureHidePanel from "../NurtureHidePanel";
 import { 企业版字典, 字典of, 出口叫法上限 } from "@/lib/project/stage-dict";
 import { 要沟通的节点 } from "@/lib/project/stage-gates";
 import { 存法, 结果 } from "./project-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 const 推进权限说明: Record<推进权限, string> = {
   负责人可推: "负责人自己、系统管理员能往前推（直属上级只看、只转让）",
@@ -88,7 +90,7 @@ export default function StageRuleCard({
           onChange={(v) => (v ? 确认改("hide_nurture", v, { 隐藏潜客培育: v }) : void 跑(() => 改组织规则({ 阶段: { 隐藏潜客培育: false } }), "已保存"))} /* 关不弹确认（T-0322，开着才有后果） */
         />
         <span className="org-rule-name">隐藏潜客培育</span>
-        <p className="muted org-rule-say">开了：市场「暂不分配 / 待认领」的项目停在线索验证；潜客培育原必填项并到线索验证，销售初判去掉「还需培育」；统计里潜客培育不单列。打开本身不挪项目，挪动在下面的清单里确认。默认关</p>
+        <p className="muted org-rule-say">开了：市场「暂不分配 / 待认领」的项目停在线索验证；潜客培育原必填项并到线索验证，负责人判定时去掉「还需培育」；统计里潜客培育不单列。打开本身不挪项目，挪动在下面的清单里确认。默认关</p>
       </div>
       {/* 隐藏潜客培育开着才出挪动清单（M-节点-12 ③）：只总管理看得到、点得了（服务端同样拦）；关着不出 */}
       {规则.隐藏潜客培育 === true && !挡 && <NurtureHidePanel />}
@@ -114,7 +116,7 @@ export default function StageRuleCard({
           </div>
         ))}
       </div>
-      {!挡 && <SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton>}
+      {!挡 && <WhyOff why={!上限改了 && 没改话}><SaveButton type="default" className="org-len-save" disabled={忙 || !上限改了} 做={存上限}>保存字数上限</SaveButton></WhyOff>}
       <div style={{ fontWeight: 500, marginBottom: 8 }}>结束状态叫法<span style={{ color: "var(--text-muted)", fontWeight: 400 }}>（空着 = 用默认；只换说法，已经定了结果的项目不变）</span></div>
       {阶段们.map((s) => {
         const [成, 没成] = 企业版字典.出口们[s];
@@ -140,7 +142,7 @@ export default function StageRuleCard({
           </div>
         );
       })}
-      {!挡 && <SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton>}
+      {!挡 && <WhyOff why={!改了 && 没改话}><SaveButton style={{ marginTop: 4 }} disabled={忙 || !改了} 做={存叫法}>保存叫法</SaveButton></WhyOff>}
     </Card>
   );
 }

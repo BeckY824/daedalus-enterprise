@@ -7,6 +7,8 @@ import { 设置项, 设置项们, 谁能改, type 改权限配置, type 能改�
 import { 设改权限 } from "../org-actions";
 import { useDirtyMark } from "@/lib/settings-dirty";
 import type { OrgCtx } from "./org-shared";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话, 没改放弃话 } from "@/lib/disabled-why";
 
 /** 「后台设置谁能改」表的列 */
 const 人列: readonly 能改的人[] = ["总管理员", "销售管理", "市场管理", "直属上级", "虚线上级"];
@@ -26,6 +28,9 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
     set权限草稿({ 基于: 页面改权限, 表: { ...改权限, [项]: 新 } });
   };
   useDirtyMark("org-edit-perm", 改权限改了 ? 1 : 0);
+  // 没开通每人每月限额（T-0834）：「线索分配配额」那行收起；一行都不剩时整张卡不摆
+  const 行们 = 设置项们.filter((项) => 设置项[项].可选.length > 0 && !(value.没限额 && 项 === "线索配额"));
+  if (!行们.length) return null;
   return (
       <Card title="后台设置谁能改" extra={只看}>
         <p className="muted">
@@ -41,7 +46,7 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
               </tr>
             </thead>
             <tbody>
-              {设置项们.filter((项) => 设置项[项].可选.length > 0).map((项) => {
+              {行们.map((项) => {
                 const 谁 = 谁能改(改权限, 项);
                 const 可选: readonly 能改的人[] = 设置项[项].可选;
                 return (
@@ -63,8 +68,8 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
         </div>
         {能改 && (
           <Space wrap style={{ marginTop: 12 }}>
-            <SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={() => 存("改权限", () => 设改权限(改权限))}>保存</SaveButton>
-            <Button data-set-id="org.act.orgtab1" disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button>
+            <WhyOff why={!改权限改了 && 没改话}><SaveButton disabled={!改权限改了 || 忙("改权限")} data-testid="org-edit-perm-save" 做={() => 存("改权限", () => 设改权限(改权限))}>保存</SaveButton></WhyOff>
+            <WhyOff why={!改权限改了 && 没改放弃话}><Button data-set-id="org.act.orgtab1" disabled={!改权限改了 || 忙("改权限")} onClick={() => set权限草稿(null)}>放弃修改</Button></WhyOff>
           </Space>
         )}
       </Card>

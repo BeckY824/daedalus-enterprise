@@ -6,7 +6,7 @@
  * 点进去是项目页「待认领」筛选（?pc=14）。满 28 天的再抄给直属上级；渠道运营名下的发给市场管理。
  * 只提醒：不改归属、不进公海、不算持有。开关关着 = 一条不发、一行不写。
  */
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/lib/prisma"; import { 记夜扫没跑 } from "@/lib/telemetry/job-error";
 import type { Prisma } from "@/generated/prisma";
 import { getSetting, setSetting } from "@/lib/settings";
 import { beijingDay } from "@/lib/business-clock";
@@ -76,16 +76,16 @@ export type 待认领提醒明细 = { 通知: number };
 /** 扫一遍：开关开着、过了 08:30、今天还没扫成才扫。从不抛给外层之外（外层 盯夜扫任务 兜）。返回新记几条站内通知 */
 export async function 钟上待认领提醒(现在: Date = new Date()): Promise<待认领提醒明细> {
   const 空 = { 通知: 0 };
-  if (!能力(能力表.项目)) return 空;
+  if (!能力(能力表.项目)) { 记夜扫没跑("待认领提醒"); return 空; }
   await 刷新公司自定日(); // 早间提醒时刻 = 免打扰结束，先读到位
-  if (!过了提醒时刻(现在)) return 空;
-  if (!(await 待认领提醒开着())) return 空;
+  if (!过了提醒时刻(现在)) { 记夜扫没跑("待认领提醒"); return 空; }
+  if (!(await 待认领提醒开着())) { 记夜扫没跑("待认领提醒"); return 空; }
   const 今 = beijingDay(现在);
   const 水位 = await getSetting<string>(待认领提醒水位key);
   if (水位 === 今) return 空;
-  if (await 视图中跳过()) return 空;
+  if (await 视图中跳过()) { 记夜扫没跑("待认领提醒"); return 空; }
   const 打开 = await 读打开时刻();
-  if (!打开) return 空;
+  if (!打开) { 记夜扫没跑("待认领提醒"); return 空; }
   const 间隔 = 补扫间隔(水位, beijingDay(打开), 今); // 只读一次水位。从没扫过：按打开日算（头几天一次没扫到也不漏第 14 天）；水位落后很久：封顶 6，只补最近 6 天内跨过的坎（恢复当天仍可能多数人命中，保证的是不永久漏提、同一个坎不重复，见 待认领间隔封顶）
 
   const 行们 = await 看全部(() => prisma.project.findMany({ where: { ...待认领在走条件(), ownerId: { not: "" } }, select: { ownerId: true, createdAt: true } }));

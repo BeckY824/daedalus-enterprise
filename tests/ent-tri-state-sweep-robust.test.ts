@@ -42,11 +42,14 @@ vi.mock("@/lib/enterprise/pool-link", async (orig) => {
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
+import { 盯夜扫任务, 重置夜扫连败 } from "@/lib/telemetry/job-error";
 import { 三态夜扫, 三态扫过键, 夜扫回海批 } from "@/lib/enterprise/tri-state-db";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { setSetting, getSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 加天 } from "@/lib/enterprise/tri-state";
 
+const 记 = vi.hoisted(() => ({ 行: [] as Record<string, unknown>[] }));
+vi.mock("@/lib/telemetry/store", async (原) => ({ ...(await 原<object>()), 遥测开着: () => true, 写一条: (x: Record<string, unknown>) => { 记.行.push(x); return true; } }));
 const 起 = "2026-11-01";
 const 第 = (n: number) => new Date(`${加天(起, n)}T00:10:00+08:00`);
 
@@ -180,6 +183,23 @@ describe("补发出错、第二轮重试、出错过多", () => {
     坏.ids.clear();
     await 三态夜扫(第(212));
     expect(String(await getSetting<string>(三态扫过键))).toContain(加天(起, 212));
+  });
+
+  it("出错过多：重来 3 次和最后放弃都记出错；放弃后「今天已扫过」记没跑、不清连败；次日真跑成才写跑成（T-0989）", async () => {
+    夜扫回海批.出错上限 = 1;
+    坏.ids.add(客户们[0]);
+    坏.ids.add(客户们[1]);
+    重置夜扫连败();
+    记.行 = [];
+    const 跑 = (n: number) => 盯夜扫任务("客户三态", () => 三态夜扫(第(n)));
+    const 种 = () => 记.行.filter((x) => x.route === "夜扫/客户三态").map((x) => (x.type === "夜扫任务出错" ? x.n : "跑成"));
+    for (let i = 1; i <= 4; i++) await 跑(211);
+    expect(种()).toEqual([1, 2, 3, 4]);
+    await 跑(211); // 已放弃、写了记号：今天已扫过
+    expect(种()).toEqual([1, 2, 3, 4]);
+    坏.ids.clear();
+    await 跑(212);
+    expect(种()).toEqual([1, 2, 3, 4, "跑成"]);
   });
 
   it("过了北京 06:00 的那遍：出错过多也照写记号", async () => {

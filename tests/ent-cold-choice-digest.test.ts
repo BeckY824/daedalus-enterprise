@@ -89,7 +89,7 @@ describe("三选一汇总行：待选", () => {
     await 跑(档.三选一 - 1);
     expect((await 冷行(人.乙, 档.三选一 - 1)).filter((l) => l.includes("等你选"))).toEqual([]);
     await 跑(档.三选一, 1);
-    expect(await 冷行(人.乙, 档.三选一)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟"]);
+    expect(await 冷行(人.乙, 档.三选一)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、退回公海或继续跟"]);
     expect((await 冷行(人.甲, 档.三选一)).filter((l) => l.includes("等你选"))).toEqual([]);
     expect(await 冷行(人.总内, 档.三选一)).toEqual([]);
     expect((await 当天汇总(人.乙, 档.三选一))[0].title).toContain("1 个冷项目等你选");
@@ -110,13 +110,13 @@ describe("三选一汇总行：待选", () => {
     await 跑(40, 1);
     expect(await 冷行(人.乙, 40)).toEqual([]);
     await 跑(档.三选一, 1);
-    expect(await 冷行(人.乙, 档.三选一)).toContain("「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟");
+    expect(await 冷行(人.乙, 档.三选一)).toContain("「客户甲」有 1 个冷项目等你选：结束、退回公海或继续跟");
   });
 
   it("已收扣行：同一天负责人那一层（标冷坎）和待选撞上（继续跟推到第 77 天 = 第 21 + 56 天），同一项目只出一行", async () => {
     await prisma.entProjectCold.create({ data: { projectId: 项目, coldDay: 冷日of(77, 过(77)), deferCount: 1, deferNext: 77 } });
     await 跑(77, 1);
-    expect(await 冷行(人.乙, 77)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、放回公海或继续跟"]);
+    expect(await 冷行(人.乙, 77)).toEqual(["「客户甲」有 1 个冷项目等你选：结束、退回公海或继续跟"]);
   });
 
   it("第 21 / 28 / 35 / 42 天负责人各收一次提醒，中间的天不收", async () => {
@@ -148,7 +148,7 @@ describe("三选一汇总行：3 次用满抄条线总管理", () => {
     const 起 = 三选一天(档, 3);
     await prisma.entProjectCold.create({ data: { projectId: 项目, coldDay: 冷日of(起, 过(起)), deferCount: 3, deferNext: 档.三选一 + 30 * 3 } });
     await 跑(起, 1);
-    expect(await 冷行(人.总内, 起)).toEqual(["「客户甲」有 1 个冷项目继续跟已用完，负责人 乙 只能选结束或放回公海（抄送你）"]);
+    expect(await 冷行(人.总内, 起)).toEqual(["「客户甲」有 1 个冷项目继续跟已用完，负责人 乙 只能选结束或退回公海（抄送你）"]);
     expect((await 冷行(人.乙, 起)).filter((l) => l.includes("等你选"))).toHaveLength(1);
     expect((await 当天汇总(人.总内, 起))[0].title).toContain("1 个冷项目继续跟已用完（抄送你）");
   });
@@ -218,7 +218,7 @@ describe("汇总文字（单元）", () => {
     expect(title).toContain("2 个冷项目等你选");
     expect(title).toContain("1 个冷项目继续跟已用完（抄送你）");
     expect(title).toContain("1 条冷项目选择结果");
-    expect(body).toContain("「客户甲」有 2 个冷项目等你选：结束、放回公海或继续跟");
+    expect(body).toContain("「客户甲」有 2 个冷项目等你选：结束、退回公海或继续跟");
     expect(body).toContain("「客户甲」冷项目：负责人 乙 选了结束项目");
   });
   it("文案里不写死天数档位", () => {

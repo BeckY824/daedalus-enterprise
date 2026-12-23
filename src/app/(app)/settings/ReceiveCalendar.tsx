@@ -1,9 +1,11 @@
 "use client";
 
+import { useListKeep } from "@/lib/list-keep";
 import { useCallback, useEffect, useState } from "react";
 import { Switch } from "antd";
 import { 读我的接收月历, 设我的日例外, 加我的请假, 删我的请假, 改我的接收时段 } from "./receive-actions";
 import type { 月历 } from "@/lib/enterprise/receive-calendar";
+import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 接收日历（付费档，T-0423 / E-1141 第 1 条）：按天点亮 / 点灭；工作日默认亮、不能点；周末和节假日点一下改一次（回到默认 = 清掉这一天的设置）。
@@ -18,7 +20,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
   const [历, set历] = useState<月历 | null>(null);
   const [错, set错] = useState<string | null>(null);
   const [忙, set忙] = useState(false);
-  const [展开, set展开] = useState(false);
+  const [展开, set展开] = useListKeep("list-keep:settings:receive-cal", false);
   const [起, set起] = useState("");
   const [止, set止] = useState("");
   const 读 = useCallback(async (m: string) => {
@@ -71,7 +73,7 @@ export default function ReceiveCalendar({ 今天 }: { 今天: string }) {
             <input type="date" data-set-id="profile.receive_leave_from" value={起} aria-label="请假开始日期" data-testid="receive-leave-from" onChange={(e) => set起(e.target.value)} />
             <span>至</span>
             <input type="date" data-set-id="profile.receive_leave_to" value={止} aria-label="请假结束日期" data-testid="receive-leave-to" onChange={(e) => set止(e.target.value)} />
-            <button type="button" disabled={忙 || !起 || !止} data-testid="receive-leave-add" onClick={() => 跑(async () => { const r = await 加我的请假(起, 止); if (r.ok) { set起(""); set止(""); } return r; })}>加</button>
+            <WhyOff why={(!起 || !止) && "先选请假的开始和结束日期"}><button type="button" disabled={忙 || !起 || !止} data-testid="receive-leave-add" onClick={() => 跑(async () => { const r = await 加我的请假(起, 止); if (r.ok) { set起(""); set止(""); } return r; })}>加</button></WhyOff>
           </div>
           {历.请假段们.map((x) => (
             <div className="receive-row" key={x.id} data-testid="receive-leave-row">

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Select } from "antd";
 import SaveButton from "@/components/SaveButton";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 import { 免打扰时段问题, 晚结束话, 结束最早, 结束最晚, 钟点话, type 免打扰时段 } from "@/lib/enterprise/quiet-hours";
 import { 设免打扰时段 } from "../quiet-actions";
 import type { OrgCtx } from "./org-shared";
@@ -28,7 +30,7 @@ export default function QuietHoursRow({ ctx, 值 }: { ctx: OrgCtx; 值: 免打�
         <Select data-set-id="org.rule.quiet_hours_start" size="small" value={在改.起} options={半点们} disabled={锁} aria-label="免打扰开始" onChange={(起: number) => 选({ 起 })} />
         <span className="muted">到</span>
         <Select data-set-id="org.rule.quiet_hours_end" size="small" value={在改.止} options={结束们} disabled={锁} aria-label="免打扰结束" onChange={(止: number) => 选({ 止 })} />
-        {能改 && <SaveButton disabled={锁 || !改了 || !!问题} 做={() => 存("免打扰时段", () => 设免打扰时段(在改, 值))}>保存</SaveButton>}
+        {能改 && <WhyOff why={!改了 ? 没改话 : 问题}><SaveButton disabled={锁 || !改了 || !!问题} 做={() => 存("免打扰时段", () => 设免打扰时段(在改, 值))}>保存</SaveButton></WhyOff>}
       </div>
       {问题 && <p className="org-rule-say org-rule-lock" role="alert">{问题}</p>}
       {晚话 && <p className="org-rule-say" role="status" data-testid="quiet-late">{晚话}</p>}

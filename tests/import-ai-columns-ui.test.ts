@@ -141,6 +141,13 @@ it("分批失败后再次整理把已完成批次传给续作，原文保留", a
   await page.getByRole("button", { name: "整理成表格" }).click();
   await expect.poll(async () => (await 调用(page, "粘")).length).toBe(2);
   expect((await 调用(page, "粘"))[1]).toEqual([原文, 续作]);
+  // 接着做时被挡、回来的错里没带续作（次数、点数那几道闸）：做好的照样留着，再点还带上（T-0894）
+  await page.evaluate(() => Object.assign(window, { __粘贴结果: { ok: false, error: "次数用完了" } }));
+  await page.getByRole("button", { name: "整理成表格" }).click();
+  await page.getByText("次数用完了", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "整理成表格" }).click();
+  await expect.poll(async () => (await 调用(page, "粘")).length).toBe(4);
+  expect((await 调用(page, "粘"))[3]).toEqual([原文, 续作]);
   expect(await 调用(page, "执行")).toHaveLength(0);
   await page.close();
 });

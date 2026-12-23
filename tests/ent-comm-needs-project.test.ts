@@ -24,6 +24,8 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { dayjs } from "@/lib/utils";
 import { saveFollowUp, 沟通可选项目, type FollowUpInput } from "@/app/(app)/customers/[id]/actions";
+import { 领取 } from "@/app/(app)/customers/pool-actions";
+import { 公海按线开关key } from "@/lib/enterprise/pool-by-line-switch";
 import { applyProposal } from "@/app/(app)/dashboard/apply";
 import { 记项目沟通 } from "@/lib/project/db";
 import { 规则 } from "@/lib/enterprise/rules";
@@ -34,9 +36,10 @@ import { 设客户背调 } from "@/lib/research/ent-switch";
 import { 背调权限话 } from "@/lib/research/ent-store";
 import { 无效客户不能记沟通话 } from "@/lib/enterprise/pool-rules";
 import {
-  不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通要选项目话, 沟通都不能记话, 沟通客户在公海话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
+  不挂项目也能存, 沟通没项目话, 沟通没在推项目话, 沟通项目都在公海话, 沟通要选项目话, 沟通都不能记话, 沟通项目已结束话, 沟通不是组员话, 待办改沟通话,
 } from "@/lib/project/follow-needs-project";
 
+const 先领取话 = "这位客户在公海：先点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个";
 let 我: string, 同事: string, 客户: string;
 let 序 = 0;
 const 项目 = (补: Record<string, unknown> = {}) =>
@@ -127,9 +130,72 @@ describe("客户页记沟通", () => {
   it("公海客户没在推项目：说先领取，不顺手领走", async () => {
     await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
     await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
-    expect(await 记()).toEqual({ ok: false, error: 沟通客户在公海话, 没项目: true });
+    expect(await 记()).toEqual({ ok: false, error: 先领取话, 没项目: true });
     expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
     expect((await prisma.customer.findUniqueOrThrow({ where: { id: 客户 } })).salesOwnerId).toBe(同事);
+  });
+
+  it("[T-0893] 公海客户、同事另有在推项目：能领 / 原负责人 / 渠道运营 / 标了无效 / 回收站副手各说各的，和客户页同一句；首页 AI 卡说到客户页去点", async () => {
+    await 项目({ ownerId: 同事, creatorId: 同事 });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
+    const 错 = async () => ((await 记()) as { error?: string }).error;
+    const 卡错 = async () => ((await applyProposal({ id: "k", kind: "add_followup", customerId: 客户, customerName: "客户甲", type: "PHONE", title: "", content: "聊了报价", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), reason: "测试" })) as { error?: string }).error;
+    expect(await 错()).toBe(先领取话);
+    expect(await 卡错()).toBe("这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个");
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: 我 } });
+    expect(await 错()).toBe("这位客户在公海：原负责人不能领回，等同事领取后由 TA 记沟通");
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: null } });
+    const 角色 = async (bizRole: string) => { await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole } }); 忘掉企业版范围(); };
+    await 角色("channel_ops");
+    expect(await 错()).toBe("这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通");
+    await 角色("sales");
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(1_700_000_000_000) } });
+    expect(await 错()).toBe(无效客户不能记沟通话);
+    await setSetting("enterprise.trash_helpers", 我); 忘掉企业版范围();
+    expect(await 错()).toBe("这位客户标了无效，领不了也不能记沟通：先点「恢复」");
+    expect(await 卡错()).toBe("这位客户标了无效，领不了也不能记沟通：先到客户页点「恢复」");
+    await 角色("channel_ops");
+    expect(await 错()).toBe("这位客户标了无效，领不了也不能记沟通：先点「恢复」");
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
+  });
+
+  it("[T-0893] 公海按业务线开着：别线客户说由本线销售领取，不叫他去领；判不出线、没设线、本线、开关关着照旧", async () => {
+    await 项目({ ownerId: 同事, creatorId: 同事 });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事, bizLine: "内贸" } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
+    const 设线 = async (line: string | null) => { await prisma.entMember.update({ where: { userId: 我 }, data: { line } }); 忘掉企业版范围(); };
+    const 设开关 = async (on: boolean) => { await setSetting(公海按线开关key, on); invalidateSettingsCache(); };
+    const 错 = async (补: Partial<FollowUpInput> = {}) => ((await 记(补)) as { error?: string }).error;
+    const 卡错 = async () => ((await applyProposal({ id: "k", kind: "add_followup", customerId: 客户, customerName: "客户甲", type: "PHONE", title: "", content: "聊了报价", occurredAt: dayjs().format("YYYY-MM-DD HH:mm"), reason: "测试" })) as { error?: string }).error;
+    const 别线话 = "这位客户在公海：不是你业务线的，由本线销售领取后记沟通";
+    await 设线("外贸");
+    expect(await 错()).toBe(先领取话); // 开关关着
+    expect(await 错({ 售后回访: true })).toBe("这位客户在公海，先领取或分配，再记售后回访");
+    await 设开关(true);
+    expect(await 错()).toBe(别线话);
+    expect(await 卡错()).toBe(别线话);
+    expect(await 错({ 售后回访: true })).toBe(别线话);
+    // 说的和领取时服务端判的是同一回事
+    expect(await 领取([客户])).toMatchObject({ ok: false, error: expect.stringContaining("不是外贸线的") });
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(1_700_000_000_000) } });
+    expect(await 错()).toBe(无效客户不能记沟通话);
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: null, bizLine: null } });
+    expect(await 错()).toBe(先领取话); // 判不出线
+    await prisma.customer.update({ where: { id: 客户 }, data: { bizLine: "内贸" } });
+    await 设线(null);
+    expect(await 错()).toBe(先领取话);
+    await 设线("内贸");
+    expect(await 错()).toBe(先领取话);
+    expect(await prisma.followUp.count()).toBe(0);
+    expect(await prisma.customerPool.count({ where: { customerId: 客户 } })).toBe(1);
+  });
+
+  it("[T-0893] 公海客户、自己有几个能记的在推项目没选：说要选项目，不叫人先领取", async () => {
+    await 项目(); await 项目();
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "手动", userId: 同事 } });
+    expect(await 记()).toEqual({ ok: false, error: 沟通要选项目话 });
   });
 
   // 11-20 c2 实操：公海回收站里的无效客户（P-公海-09）领不了（M-权限-03）。真正的沟通挂不上在推项目：整条不存、说先恢复（原来照存一条、领取悄悄没成）
@@ -220,6 +286,70 @@ describe("完成跟进计划时顺带记的一笔", () => {
     expect(await prisma.followUp.count()).toBe(0);
     expect((await prisma.followPlan.findUniqueOrThrow({ where: { id: plan.id } })).done).toBe(false);
     expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 项目们: [], 能建项目: true });
+  });
+
+  it("沟通可选项目一个能选的都没有时的那句（T-0849）：真没项目不带；都在公海说在公海；有结束的说没有在推的；有在推的不带", async () => {
+    const 话 = async () => { const r = await 沟通可选项目(客户); return r.ok ? r.没项目话 : r.error; };
+    expect(await 话()).toBeUndefined();
+    const 海 = await 项目({ ownerId: "", pooledAt: new Date(0) });
+    expect(await 话()).toBe(沟通项目都在公海话);
+    const 丢 = await 项目({ result: "丢单" });
+    expect(await 话()).toBe(沟通没在推项目话);
+    await prisma.project.delete({ where: { id: 海.id } });
+    expect(await 话()).toBe(沟通没在推项目话);
+    await prisma.project.delete({ where: { id: 丢.id } });
+    await 项目({ pooledAt: new Date(0) }); await 项目();
+    expect(await 话()).toBeUndefined();
+  });
+
+  it("看得到客户、不能建项目的人（T-0849 审后）：只说请负责人处理，不叫他领取或新建", async () => {
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "sales_mgr" } });
+    await prisma.entMember.update({ where: { userId: 同事 }, data: { dottedManagerId: 我 } });
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    const 海 = await 项目({ ownerId: 同事, pooledAt: new Date(0) });
+    await prisma.setting.upsert({ where: { key: 规则.按组织看客户.key }, update: { value: "true" }, create: { key: 规则.按组织看客户.key, value: "true" } });
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    const 问 = () => 以谁的身份(我, () => 沟通可选项目(客户));
+    expect(await 问()).toMatchObject({ ok: true, 项目们: [], 能建项目: false, 没项目话: "这位客户的项目在公海，请联系负责人处理" });
+    await prisma.project.update({ where: { id: 海.id }, data: { pooledAt: null, result: "丢单" } });
+    expect(await 问()).toMatchObject({ ok: true, 能建项目: false, 没项目话: "这位客户没有在推的项目（都已结束或在公海），请联系负责人处理" });
+  });
+
+  it("客户和项目都在公海：记沟通卡上和保存时同一句，领不了的人不叫他去领取（1222B-3）", async () => {
+    await prisma.customer.update({ where: { id: 客户 }, data: { salesOwnerId: 同事 } });
+    await prisma.customerPool.create({ data: { customerId: 客户, reason: "测试" } });
+    await 项目({ ownerId: "", creatorId: 同事, pooledAt: new Date(0) });
+    const 设 = async (bizRole: string, line: string | null = null) => { await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole, line } }); 忘掉企业版范围(); };
+    const 卡 = async () => { const r = await 沟通可选项目(客户); if (!r.ok) throw new Error(r.error); return r; };
+    const 存 = async () => { const r = await 记({ 不在客户页: true }); return r.ok ? "存上了" : r.error; };
+    // 能领的：先领取或新建一个
+    expect((await 卡()).没项目话).toBe("这位客户在公海：先到客户页点「领取」，领取后再记沟通；名下没有你的项目时，先用「新建项目」建一个");
+    expect(await 存()).toBe((await 卡()).没项目话);
+    // 能建项目、角色不能领（市场管理）
+    await 设("marketing_mgr");
+    const 市管 = await 卡();
+    expect(市管).toMatchObject({ 能建项目: true, 没项目话: "这位客户在公海：你的角色不能领取，要先由销售领取或分配给销售，才能记沟通" });
+    expect(await 存()).toBe(市管.没项目话);
+    // 标了无效
+    await 设("sales");
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: new Date(0) } });
+    expect((await 卡()).没项目话).toBe(无效客户不能记沟通话);
+    expect(await 存()).toBe(无效客户不能记沟通话);
+    // 别的业务线：不叫他去领，也不带出客户、项目名
+    await prisma.customer.update({ where: { id: 客户 }, data: { poolInvalidAt: null, bizLine: "内贸" } });
+    await setSetting(公海按线开关key, true); invalidateSettingsCache();
+    await 设("sales", "外贸");
+    const 别 = JSON.stringify(await 沟通可选项目(客户));
+    expect(别).not.toMatch(/点「领取」|先领取|客户甲|项目\d/u);
+    expect(await prisma.followUp.count()).toBe(0);
+  });
+
+  it("客户没进公海、只有项目在公海：角色不能领的人只说新建一个，不叫他领取（1222B-3）", async () => {
+    await 项目({ ownerId: "", creatorId: 同事, pooledAt: new Date(0) });
+    await prisma.entMember.update({ where: { userId: 我 }, data: { bizRole: "marketing_mgr" } });
+    忘掉企业版范围();
+    expect(await 沟通可选项目(客户)).toMatchObject({ ok: true, 能建项目: true, 没项目话: "这位客户的项目在公海，新建一个项目再记沟通" });
   });
 
   it("沟通可选项目的「能建项目」和服务端 给客户建项目 同一把尺：自己的客户 true，虚线下属的客户（只读）false，同样的客户页入口也这么摆", async () => {

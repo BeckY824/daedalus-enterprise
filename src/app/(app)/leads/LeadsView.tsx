@@ -36,7 +36,7 @@ import { useFormGuard } from "@/lib/form-guard";
 import { 转化会带上 } from "@/lib/lead-convert";
 import { 自动分配线索, type 自动分配结果 } from "./assign-actions";
 import { AssignLeadModal, AssignedOutButton, useBatchAutoAssign } from "./AssignLead";
-import ConvertProjectModal from "./ConvertProjectModal";
+import ConvertProjectModal from "./ConvertProjectModal"; import { 是缺手机号 } from "@/lib/enterprise/wa-need-phone-text";
 import { useNewProjectFlow } from "../projects/NewProjectFlow";
 import type { 向导跟进 } from "@/lib/project/wizard";
 import { 公海线索先领取话 } from "@/lib/enterprise/pool-rules";
@@ -398,6 +398,7 @@ export default function LeadsView({
       )}
 
       <DataList<Row>
+        白底
         截断={{ 总数 }}
         页="leads"
         // 进详情再回来、刷新：勾选、横滚还原（29R 推广；筛选、页码在地址栏）
@@ -537,7 +538,7 @@ export default function LeadsView({
             if (res.撞号) {
               set转项目(null);
               撞号了(r, res.撞号, res.error, 跟进);
-            } else 说(res.error, true);
+            } else if (是缺手机号(res.error)) return res.error; else 说(res.error, true);
             return false;
           }}
         />

@@ -11,6 +11,7 @@ import { 出错原话 } from "@/lib/stale-deploy";
 import { useSettingsNote } from "./InlineNote";
 import type { 台账行, 台账条件 } from "@/lib/enterprise/merge-ledger";
 import type { 查合并台账, 导出合并台账Action } from "./merge-ledger-actions";
+import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 合并台账（2026-12-02，客户 E-336 / E-337 / E-339）：项目合并一单一行，只读，只给系统管理员（SettingsBody 判、动作里再判）。
@@ -134,8 +135,8 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
         type="info"
         showIcon
         className="ml-tip"
-        title="项目合并、公海客户合并一单一行，只读"
-        description="每周一拿它和财务开票清单对一遍：开票自查勾错的，30 天内到被并项目详情里撤回（点项目名在新标签页打开）；公海客户合并到留下那家客户详情的历史变更里撤回。只有系统管理员看得到。"
+        title="项目合并、公海客户合并一单一行，只读，只有系统管理员看得到"
+        description="每周一和财务开票清单对一遍。开票自查勾错的，30 天内到被并项目详情里撤回；公海客户合并，到留下那家客户详情的历史变更里撤回。"
       />
       <div className="ml-bar">
         <DatePicker.RangePicker data-set-id="merges.range"
@@ -168,7 +169,7 @@ export default function MergeLedgerTab({ 查, 导出 }: { 查: typeof 查合并�
           }}
           onSearch={(v) => 重拉(范围, v)}
         />
-        <Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button>
+        <WhyOff why={!!行 && !行.length && "没有可导出的记录"}><Button data-set-id="merges.act.mergeledgertab1" onClick={() => void 导()} loading={导着} disabled={!行?.length}>导出</Button></WhyOff>
         {行 && !读不到 && (
           <span className="ml-count" role="status">
             共 {行.length} 单{截断 ? "（超上限，只列了最新的，缩小时间范围再看）" : ""}

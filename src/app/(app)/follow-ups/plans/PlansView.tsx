@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransiti
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Segmented, Space, Button, Tag } from "antd";
-import { PlusOutlined, ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, CheckCircleOutlined, EditOutlined, DeleteOutlined } from "@ant-design/icons";
 import { PageHead, RowLink, UserCell } from "@/components/ui";
 import EmptyState from "@/components/EmptyState";
 import { fmtDateTime } from "@/lib/utils";
@@ -17,6 +17,7 @@ import { 类型对方式 } from "@/lib/follow-method";
 import { 解轻, type 紧轻 } from "@/lib/plans-light";
 import { toggleTask, completePlan, deletePlan, deleteTask } from "../../customers/[id]/actions";
 import TaskForm from "../../customers/[id]/TaskForm";
+import NewPlanButton from "./NewPlanButton";
 import InlineConfirm from "@/components/InlineConfirm";
 import PlanForm from "../../customers/[id]/PlanForm";
 import { 截止说法 } from "@/lib/deadline";
@@ -154,7 +155,7 @@ export default function PlansView({
   done,
   meId,
   我是系统管理员 = false,
-  只能看 = false,
+  只能看 = false, 新建挡话,
   公海事项锁 = false,
   预选客户,
   直接新建,
@@ -182,6 +183,8 @@ export default function PlansView({
   我是系统管理员?: boolean;
   /** 只读管理员 / 纯销售教练（服务端写全拦，同 permissions.ts 只读角色）：不摆「新建计划」 */
   只能看?: boolean;
+  /** 设了「只看某人」（T-0920）：「新建计划」灰着、写原因；自己名下的照旧能勾，所以不并进 只能看 */
+  新建挡话?: string;
   /** 企业版才开：公海客户上的事项先领取再改（团队版服务端不挡，这里也不锁） */
   公海事项锁?: boolean;
   /** 从某位客户带过来的（?customer=）：「新建计划」预填这一位 */
@@ -433,14 +436,14 @@ export default function PlansView({
   const 空了 = 全部.length === 0 && done.length === 0 && 项目下一步.length === 0;
 
   return (
-    <div className={嵌入 ? "plans-embed" : "plans-page"}>
+    <div className={嵌入 ? "plans-embed" : "plans-page wmod-page"}>
       {/* 「沟通记录」主页 11-15 删了（沟通在客户档案里看）：页头只剩「新建计划」。
           「新建计划」就地弹框、第一格挑人；「上次谈到哪儿」跟着挑中的人进框里。
           UI-1208e B1 方案 C：整页限定居中阅读宽 + 「返回客户列表」；嵌入抽屉时没有页头，新建钮在正文顶 */}
       {嵌入 ? (
         <div className="plans-embed-bar">
           <span className="plans-embed-sub">{`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}</span>
-          {!只能看 && <Button type="primary" size="small" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>新建计划</Button>}
+          {!只能看 && <NewPlanButton 小 挡话={新建挡话} onClick={() => set新建开着(true)} />}
         </div>
       ) : (
         <>
@@ -448,31 +451,23 @@ export default function PlansView({
           <PageHead
             title="跟进计划"
             subtitle={`逾期、今天、本周要联系的人 · ${timeZone ? "北京时间（UTC+8）" : "本机时区"}`}
-            extra={
-              只能看 ? undefined : (
-                <Space>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => set新建开着(true)}>
-                    新建计划
-                  </Button>
-                </Space>
-              )
-            }
+            extra={只能看 ? undefined : <Space><NewPlanButton 挡话={新建挡话} onClick={() => set新建开着(true)} /></Space>}
           />
         </>
       )}
 
       {项目下一步总数 !== undefined && scope !== "我的" && <div className="plans-embed-sub" data-testid="plans-project-total">{`项目下一步共 ${项目下一步总数} 个，这里列最近的 ${项目下一步.length} 个`}</div>}
       {空了 ? (
-        <div className="card-soft">
+        <div className={嵌入 ? "card-soft" : "wmod"}>
           <EmptyState
             title="还没有排任何跟进"
             hint={`跟进计划是「下次什么时候、找谁、谈什么」。排好之后，到时间了这一页会把它顶到最前面。`}
-            primary={只能看 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
+            primary={只能看 || 新建挡话 ? undefined : { label: "排第一条计划", onClick: () => set新建开着(true) }}
           />
         </div>
       ) : (
         <>
-          <Space wrap style={{ marginBottom: 16 }}>
+          <Space wrap className="plans-bar wmod-gapbar">
             {/* 值固定「待办 / 已完成」、字上带数：记下来的值不跟着条数变（29R 推广） */}
             <Segmented value={String(看).startsWith("已完成") ? "已完成" : "待办"} onChange={set看} options={[{ value: "待办", label: "待办" }, { value: "已完成", label: `已完成${我的已完成.length ? ` ${我的已完成.length}` : ""}` }]} />
             {!只有我 && <Segmented value={scope} onChange={setScope} options={["我的", "全部成员"]} />}
@@ -553,7 +548,7 @@ export default function PlansView({
         />
       )}
       <PlanForm
-        open={新建开着 && 已水合}
+        open={新建开着 && 已水合 && !新建挡话}
         onClose={() => set新建开着(false)}
         onSaved={(id) => {
           set新建开着(false);

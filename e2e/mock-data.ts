@@ -19,6 +19,8 @@ export function 连库() {
 
 /** 清空全部业务数据，保留账号 */
 export async function 清空业务数据(p: PrismaClient) {
+  // 列勾选、筛选外露跟账号走（T-0289）：上一条用例勾过的不清，下一条同一个账号打开就不是默认列
+  await p.userPref.deleteMany();
   await p.auditLog.deleteMany();
   await p.task.deleteMany();
   await p.followPlan.deleteMany();

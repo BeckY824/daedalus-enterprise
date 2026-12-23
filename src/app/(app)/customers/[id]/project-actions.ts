@@ -37,7 +37,7 @@ import { 只是限时句 } from "@/lib/enterprise/claim-prompt-text";
 import { 权限组织 } from "@/lib/enterprise/org";
 import { 别线公海只读 } from "@/lib/enterprise/pool-line-view";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
-import { 没设业务角色, 只读角色, 只读话of, 只看的人, 能给客户建项目 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话, 能给客户建项目 } from "@/lib/enterprise/permissions";
 import { 认跟进方式, 我能用的分配方式 } from "@/lib/enterprise/dict";
 import { 规整项目, 规整沟通, 项目来源默认, 项目名上限, type 向导项目, type 向导跟进 } from "@/lib/project/wizard";
 import { 新数据渠道不行 } from "@/lib/enterprise/channel-main";
@@ -57,7 +57,7 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 定分配方式, 建好再分, 新建分配方式数据, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 指定问题 } from "@/lib/enterprise/assign-eta";
+import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 项目分给你通知, 同事待分配随客户通知, type 留下的活 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 客户在市场手里, 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
@@ -68,7 +68,7 @@ import { 钉住老签约 } from "@/lib/contract-owner";
 import { 认业务线, 业务线不认得, 业务线必填, 是项目线, 项目业务线, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 区域线of, 按区域分配of, 默认分配方向, 认分配方向, 电话定线, type 分配方向 } from "@/lib/enterprise/customer-region";
 import { 客户号们, 本人线of } from "@/lib/enterprise/assign-direction-db";
-import type { 线 } from "@/lib/enterprise/lead-assign";
+import type { 线 } from "@/lib/enterprise/lead-assign"; import { 挡缺手机号 } from "@/lib/enterprise/wa-need-phone";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
 import { 首条未计入 } from "@/lib/enterprise/tri-state-detail";
 import { 规整附件摘要 } from "@/lib/enterprise/meaningless-follow";
@@ -173,7 +173,7 @@ export async function 建项目带走的项目(customerId: string, 项目: { 分
 const 教练建只自己话 = "在同事的客户下建项目，只能自己负责";
 
 /** 指派给别人超了持有上限：「超了上限，」后面那半句 */
-const 建项目超上限尾 = "项目没有建；先推进或放回一些，或者换一位负责人";
+const 建项目超上限尾 = "项目没有建；先推进或退回一些，或者换一位负责人";
 
 export async function 给客户建项目(输入: 给客户建项目输入): Promise<结果> {
   return 建给客户(输入);
@@ -208,6 +208,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const org = await 权限组织();
     if (!org || 没设业务角色(org, me.id)) return { ok: false, error: "你还没有业务角色，不能改数据，请找总管理设置" };
     if (只读角色(me, org)) return { ok: false, error: 只读话of(me, org) };
+    if (只看的人(org, me.id)) return { ok: false, error: 只看某人话 }; // T-0929：不能建，也不能借指定负责人把客户转走
     // 兼教练放行的这一件（同事的客户下建项目）：负责人只许本人，分配方式只许「个人自持」「暂不分配」。
     // 客户在市场手里时指定 / 自动分配会触发转客户（X-18），把同事的客户连名下项目一起转走；公海、定时、指定别人同理不给
     const 不走一键 = 一键 ? await 一键不行话(me, org) : null;
@@ -283,7 +284,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 要下一步 = 记沟通要下一步时间(规则, { phase: "线索", node: 落.节点, result: null, source: null }) && !(await 终止免下一步(me, 输入.项目.市场判定));
     const 跟进 = 认 && 规整沟通(认, { 要下一步, 叫法: "首条", 要下一步文字: 要下一步 });
     if (跟进 && "error" in 跟进) return { ok: false, error: 跟进.error };
-    // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）
+    const 缺号 = await 挡缺手机号({ 沟通: 跟进, 记录人: me.id, customerId, 新项目: { bizLine: 业务线, ownerId: 项目.ownerId } }); if (缺号) return 缺号; // 市场判定（E-951）：给已有客户建项目也是建一条新线索（线索阶段项目 + 首条沟通），开关开着、操作人是市场成员时同样要选好去向（合格 / 不合格按去向推出）
     const 市场判 = await 市场判定闸(me, 输入.项目.市场判定, { 分配方式: 分配?.i ?? -1, 下一步已填: !!跟进?.nextStepText, 指定给自己: 输入.项目.分配方式 === 0 && 分配?.i === 3 });
     if (!市场判.ok) return { ok: false, error: 市场判.error };
 
@@ -295,7 +296,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 指定给别人 = 指定分配名 !== null && 项目.ownerId !== me.id;
     // 直接指定给别人：和建档向导、新线索列表同一条（11-18 第 8 题 B，审核追加）——只给参与状态正常的销售 / 销售管理
     if (指定给别人) {
-      const 问题 = await 指定问题(org, 项目.ownerId);
+      const 问题 = (await 指定问题(org, 项目.ownerId)) ?? (await 指定满额问题(项目.ownerId));
       if (问题) return { ok: false, error: 问题 };
     }
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建
@@ -485,11 +486,12 @@ export async function 能一键建培育(customerId: string): Promise<能一键>
     if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return 不能;
     const org = await 权限组织();
     if (!能给客户建项目(me, org, (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不能;
-    if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return 不能;
-    if ((await 可记沟通项目们(me, customerId)).在推数 > 0) return 不能;
+    const [池, 们] = await Promise.all([prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } }), 可记沟通项目们(me, customerId)]);
+    if (池 || 们.在推数 > 0) return 不能;
     const 不行 = await 一键不行话(me, org);
     if (不行) return 不行 === 建了记不了话 ? 不能 : { 能: false, 原因: 不行 };
-    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: await 一键分配方式(me), 定时: false, 指定给别人: false });
+    // 一键分配方式 只会是暂不分配 / 个人自持，两种都算自建、结论一样：这里不去算它（它绕过缓存重读整张组织，客户详情每次打开都走这里，30 人同时开慢 170 毫秒）
+    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: 4, 定时: false, 指定给别人: false });
     return 待.待 ? { 能: false, 原因: 要确认一键话 } : { 能: true };
   } catch {
     return 不能;

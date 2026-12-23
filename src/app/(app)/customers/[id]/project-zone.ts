@@ -1,6 +1,6 @@
 import { 别线公海项目只给名 } from "@/lib/enterprise/pool-line-view";
 import { 读离职交接批, 带交接痕 } from "@/lib/enterprise/offboard-trace";
-import { 回避期中的创建客户 } from "@/lib/enterprise/return-cooldown-db";
+import { 回避期中的创建客户, 回避期中的项目 } from "@/lib/enterprise/return-cooldown-db";
 import { 离职交接走了 } from "@/lib/enterprise/offboard-scope";
 import { 原底价名, 结算底价名 } from "@/lib/project/settle-names";
 import type { SessionUser } from "@/lib/auth";
@@ -21,6 +21,8 @@ import { 读项目详情 } from "../../projects/[id]/load";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 企业版字典 } from "@/lib/project/nodes";
+import { 能一键建培育 } from "./project-actions";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区数据 } from "./ProjectZone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -150,7 +152,7 @@ export async function 客户负责人看的同事项目(customerId: string, 可�
  * 不在公海、有别的负责人、建的人在我的圈里（或被合并留下的）、不是等我拍板的市场复核。
  * 可看ids = 页签上摆着的（进得了详情的）；不是市场身份的人（绝大多数）只读一次缓存的身份、不查项目。
  */
-export async function 只看进度的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]): Promise<{ id: string; name: string }[]> {
+export async function 只看进度的项目们(me: SessionUser, customerId: string, 可看ids: readonly string[]): Promise<{ id: string; name: string; 在推: boolean }[]> {
   const 身份 = await 读市场身份(me.id);
   let org = 身份?.org ?? null;
   let 成员集 = 身份?.成员集 ?? null;
@@ -162,7 +164,7 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
   const 可看 = new Set(可看ids);
   const 行 = (await 看全部(() => prisma.project.findMany({
     where: { customerId, deletedAt: null, pooledAt: null, NOT: { ownerId: me.id } },
-    select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, updatedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
+    select: { id: true, name: true, ownerId: true, creatorId: true, pooledAt: true, result: true, updatedAt: true, members: { where: { inviteStatus: "JOINED" }, select: { userId: true } } },
     orderBy: { updatedAt: "desc" },
   }))).map(带已加入).filter((p) => p.ownerId && !可看.has(p.id));
   if (!行.length) return [];
@@ -173,10 +175,10 @@ export async function 只看进度的项目们(me: SessionUser, customerId: stri
     const 候选 = 行.filter((p) => 身份.圈.includes(p.creatorId) || 并入.has(p.id) || (停用建.has(p.creatorId) && !离职交接走了(p.creatorId, 痕.get(p.id))));
     if (!候选.length) return [];
     const 复核 = await 等我复核的(me.id, 身份.org, 候选.map((p) => p.id));
-    return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId, 已加入: p.已加入 }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name }));
+    return 候选.filter((p) => 只看进度(身份.圈, me.id, { ownerId: p.ownerId, 已加入: p.已加入 }, 复核.has(p.id))).map((p) => ({ id: p.id, name: p.name, 在推: !p.result }));
   }
   const 并入 = await 读本人并入项目(me.id);
-  return 行.filter((p) => 部门市场无市场角色该转向(org, me.id, 成员集!, p, 并入)).map((p) => ({ id: p.id, name: p.name }));
+  return 行.filter((p) => 部门市场无市场角色该转向(org, me.id, 成员集!, p, 并入)).map((p) => ({ id: p.id, name: p.name, 在推: !p.result }));
 }
 
 /**
@@ -194,11 +196,13 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
   }));
   if (!客 || (await 回避期中的创建客户(defaultClient, me.id, [customerId])).size) return []; // 本人还在 90 天回避期：回避优先于创建人能看（T-0796）
   const 可看 = new Set(可看ids);
-  const 行 = (await 看全部(() => prisma.project.findMany({
+  const 全 = (await 看全部(() => prisma.project.findMany({
     where: { customerId, deletedAt: null, pooledAt: null },
-    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true },
+    select: { id: true, name: true, phase: true, node: true, result: true, ownerId: true, creatorId: true, pooledAt: true },
     orderBy: { updatedAt: "desc" },
   }))).filter((p) => !可看.has(p.id));
+  // 本人放回、还在 90 天里的项目不列（T-0804，E-978 第 5 条、E-857 二）；市场成员上面已经返回
+  const 避 = await 回避期中的项目(me.id, 全, false), 行 = 全.filter((p) => !避.has(p.id));
   if (!行.length) return [];
   const 人们 = await 看全部(() => prisma.user.findMany({ where: { id: { in: [...new Set(行.map((p) => p.ownerId))] } }, select: { id: true, name: true } }));
   const 名 = new Map(人们.map((u) => [u.id, u.name]));
@@ -215,7 +219,7 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
  *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** T-0838：名下没有在推项目时，问一句能不能从沟通卡头「新建沟通」一键建培育；只有客户页传 */ 问新建沟通?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -230,6 +234,9 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   同事行P.catch(() => undefined);
   const 锁数P = 选项?.不数锁 ? Promise.resolve(0) : 看不到的在推数(customerId, 可看.map((p) => p.id));
   锁数P.catch(() => undefined); // 下面读详情先抛错时别留一个没人接的 rejection；结果照样在后面 await
+  // 我看得到的有在推的就不问（卡头照项目自己的「新建沟通」）；都结束了 / 一个没有才问，判断同记沟通框里「建一个培育项目」那一份
+  const 新建沟通P = 选项?.问新建沟通 && 列表.every((p) => p.result || p.pooledAt) ? 能一键建培育(customerId) : Promise.resolve(null);
+  新建沟通P.catch(() => undefined);
   let 当前: 项目区数据["当前"] = null;
   const 读不了 = new Set<string>();
   for (const id of [...new Set(顺序)]) {
@@ -242,6 +249,10 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   // 只看进度的（我分出去的）：不当页签。「能看项目 过、读详情被转向」的已不在锁数里；能看项目 不过的（按部门认的市场成员）在锁数里，要扣掉，
   // 不然空状态同一句里又说「已分给销售」又说「看不到」。受限客户详情（不数锁）不查
   const 只看 = 选项?.不数锁 || 当前 ? [] : await 只看进度的项目们(me, customerId, 页签们.map((p) => p.id));
+  // T-0893：在推的只有我分出去、只能看进度的，沟通卡要说由项目负责人记。当前页签自己在推的不查；停在已结束页签上的补查一次，另有自己真能看的在推项目不算
+  const 在推们 = 列表.filter((p) => !p.result && !p.pooledAt), 当前id = 当前?.p.id;
+  const 看进度 = !选项?.问新建沟通 || (当前id && 在推们.some((p) => p.id === 当前id)) ? [] : 当前id ? await 只看进度的项目们(me, customerId, [当前id]) : 只看;
+  const 只看进度在推 = 看进度.some((p) => p.在推) && 在推们.every((p) => 看进度.some((x) => x.id === p.id));
   const 可看ids = new Set(可看.map((p) => p.id));
   const 在锁里 = 只看.filter((p) => !可看ids.has(p.id));
   if (在锁里.length) 锁数 = await 看不到的在推数(customerId, [...可看ids, ...在锁里.map((p) => p.id)]);
@@ -254,6 +265,8 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
   const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
-  const 同事 = await 同事行P;
-  return { customerId, ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
+  const [同事, 能新建] = await Promise.all([同事行P, 新建沟通P]);
+  // 在推的全是我看不到的（上面锁着的、只看进度的已写了个数）：说清为什么没有「新建沟通」，不带项目名和负责人。只看进度的里已结束的不算在推；客户在公海的由 RecordView 换成先领取那句（T-0846）
+  const 新建沟通 = 能新建 && !能新建.能 && !能新建.原因 && (锁数 > 0 || 只看.some((p) => p.在推)) ? { ...能新建, 原因: 沟通都不能记话 } : 能新建;
+  return { customerId, ...(新建沟通 ? { 新建沟通 } : {}), ...(只看进度在推 ? { 只看进度在推 } : {}), ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

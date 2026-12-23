@@ -9,6 +9,8 @@ import { 试算统计起算 } from "./stats-start-trial-actions";
 import type { 试算行 } from "@/lib/enterprise/stats-start-trial";
 import { 起算在今天之后 } from "@/lib/enterprise/stats-start-pure";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
+import { 没改话 } from "@/lib/disabled-why";
 
 /**
  * 设置 → 组织架构 →「数据核算起始时间」（T-0220）：系统管理员填一个北京日期，建档在这天之前的项目只留存、不进数据页统计；空 = 不启用。其他能看设置的人只读。
@@ -86,9 +88,9 @@ export default function StatsStartRow({ 日期, 能改, 现在 }: { 日期: stri
         <Space wrap className="org-hist-ctl">
           <Input data-set-id="org.stats_start" type="date" value={日} disabled={忙} aria-label="数据核算起始时间" data-testid="org-stats-start-input"
             className="org-hist-date" onChange={(e) => set草稿({ 基于: 日期, 日: e.target.value })} />
-          <Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button>
-          <Button data-set-id="org.act.statsstartrow3" disabled={忙 || 试忙 || !日} loading={试忙} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button>
-          <Button data-set-id="org.act.statsstartrow2" disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button>
+          <WhyOff why={!改了 ? 没改话 : !日 && "先选日期"}><Button data-set-id="org.act.statsstartrow1" type="primary" disabled={忙 || !改了 || !日} data-testid="org-stats-start-save" onClick={() => void 存(日)}>保存</Button></WhyOff>
+          <WhyOff why={!日 && "先选日期"}><Button data-set-id="org.act.statsstartrow3" disabled={忙 || 试忙 || !日} loading={试忙} data-testid="org-stats-start-trial" onClick={() => void 试()}>试算</Button></WhyOff>
+          <WhyOff why={!日期 && "现在就是不启用"}><Button data-set-id="org.act.statsstartrow2" disabled={忙 || !日期} data-testid="org-stats-start-clear" onClick={() => void 存(null)}>改成不启用</Button></WhyOff>
         </Space>
       )}
       {试算 && 试算.日 === 日 && (

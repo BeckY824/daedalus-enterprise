@@ -93,7 +93,7 @@ describe("企业版线索有效性验证", () => {
       expect((await 销售初判(乙, id, "还需培育", { 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD"), 计划内容: "下月问预算" })).ok).toBe(true);
       expect((await 现(id)).node).toBe("潜客培育");
       expect(await 状态(id)).toMatchObject({ verdict: "暂未判定", pending: null });
-      expect((await 痕(id)).map((l) => [l.step, l.verdict, l.note])).toEqual([["销售初判", "还需培育", "下月问预算"]]);
+      expect((await 痕(id)).map((l) => [l.step, l.verdict, l.note])).toEqual([["销售初判", "还需培育", "培育计划：下月问预算"]]);
       // 没写下一步时间：照 MQL 不合格的规矩拦下，一行不写
       const id2 = await 项目({ name: "二号" });
       expect((await 销售初判(乙, id2, "还需培育", { 计划内容: "x" })).ok).toBe(false);
@@ -397,7 +397,7 @@ describe("企业版线索有效性验证", () => {
       await 市场复核(市场, id, true);
       await 销售终验(乙, id, false, "坚持");
       for (const 谁 of [市场, 销售经理, 乙, 丙]) {
-        expect(await 总管理终判(谁, id, false)).toEqual({ ok: false, error: "只有老板或总管理员能终判" });
+        expect(await 总管理终判(谁, id, false)).toEqual({ ok: false, error: "只有老板或总管理员能最终确认" });
       }
       expect((await 现(id)).result).toBeNull();
       expect(await 痕(id)).toHaveLength(3);
@@ -409,9 +409,9 @@ describe("企业版线索有效性验证", () => {
       // 还在等市场复核：销售终验、认领、总管理终判都不是这步
       expect((await 销售终验(乙, id, false, "x")).ok).toBe(false);
       expect((await 销售认领(乙, id, true)).ok).toBe(false);
-      expect(await 总管理终判(总管, id, true)).toEqual({ ok: false, error: "这条线索现在等的是市场复核，不是总管理终判" });
+      expect(await 总管理终判(总管, id, true)).toEqual({ ok: false, error: "这条线索现在等的是管理员复核，不是管理员最终确认" });
       await 市场复核(市场, id, true);
-      expect(await 销售终验(丙, id, false, "x")).toEqual({ ok: false, error: "只有项目负责人、老板或主管能终验" });
+      expect(await 销售终验(丙, id, false, "x")).toEqual({ ok: false, error: "只有项目负责人、老板或主管能确认" });
       expect((await 销售终验(市场, id, false, "x")).ok).toBe(false);
       await 销售终验(乙, id, false, "坚持");
       await 总管理终判(总管, id, true);
@@ -491,7 +491,7 @@ describe("企业版线索有效性验证", () => {
       await 记有效沟通(id);
       await 判无效(id);
       const r0 = await 改节点(乙, id, { phase: "线索", node: "线索推进" });
-      expect(r0).toMatchObject({ ok: false, error: "这条线索在等市场复核，复核完再动" });
+      expect(r0).toMatchObject({ ok: false, error: "这条线索在等管理员复核，复核完再动" });
       expect((await 改节点(乙, id, { phase: "线索", node: "线索验证", result: "线索流失" })).ok).toBe(false);
       // 老板本来就不能改别人的项目（C2）
       expect((await 改节点(老板, id, { phase: "线索", node: "线索推进" })).ok).toBe(false);
@@ -511,7 +511,7 @@ describe("企业版线索有效性验证", () => {
       await 市场复核(市场, id, false, "确认空号");
       const r = await 改节点(乙, id, { phase: "线索", node: "线索验证" });
       expect(r.ok).toBe(false);
-      expect(r.ok ? "" : r.error).toContain("市场复核判了无效线索");
+      expect(r.ok ? "" : r.error).toContain("管理员复核判了无效线索");
       expect((await 现(id)).result).toBe("线索流失");
       const 自判 = await 项目({ name: "自判", creatorId: 乙.id });
       await 判无效(自判);

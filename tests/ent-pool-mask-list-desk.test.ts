@@ -64,7 +64,7 @@ describe.each([["客户在公海", true, 码文, 码], ["都不在公海", false
     expect(行).toHaveLength(1);
     expect.soft(行[0].exceptionReason).toBe(要);
     expect.soft(行[0].验证结果).toBe(`初验无效 · ${要}`);
-    expect.soft(行[0].验证全文).toBe(`2001-01-29 名${销售} · 负责人初判 · 无效（无效原因：${要}；${要}）`);
+    expect.soft(行[0].验证全文).toBe(`2001-01-29 名${销售} · 负责人判定 · 无效（无效原因：${要}；${要}）`);
     if (客户在) expect.soft(JSON.stringify(行)).not.toContain(号);
   });
   it("主管工作台：项目名、下一步、卡点标题、命中理由", async () => {

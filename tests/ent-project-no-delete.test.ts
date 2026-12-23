@@ -93,7 +93,7 @@ describe("企业版删项目的状态拦（X-74、P-删-10）", () => {
     await prisma.project.create({ data: { customerId: 客户, ownerId: 销售, creatorId: 销售, name: "二期", phase: "商机", node: "明确需求" } });
     await prisma.project.update({ where: { id: 项目 }, data: { phase: "线索", node: "线索验证" } });
     await prisma.entLeadVerify.create({ data: { projectId: 项目, pending: "市场复核" } });
-    expect(await 总管删(项目)).toMatchObject({ ok: false, error: expect.stringContaining("验证中") });
+    expect(await 总管删(项目)).toMatchObject({ ok: false, error: expect.stringContaining("验证中（等管理员复核）") });
     expect(await 还在()).toBe(true);
     await prisma.entLeadVerify.update({ where: { projectId: 项目 }, data: { pending: null } });
     expect(await 总管删(项目)).toMatchObject({ ok: true });

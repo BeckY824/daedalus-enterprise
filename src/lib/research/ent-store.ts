@@ -21,6 +21,8 @@ import { 号码脱敏器 } from "@/lib/enterprise/phone-mask";
 import { 全文号码换尾号, 换号码, 收号码, 全角数字 } from "./full-text-mask";
 import { 核验项表, type 核验项, type 真实性 } from "./verify/types";
 import { 定总灯 } from "./verify/rules";
+import { 冷却收起的沟通, 冷却内容不显示 } from "../enterprise/cooldown-talk-hide";
+import type { 谁 } from "../enterprise/permissions";
 
 type 我 = { id: string; name: string };
 
@@ -84,12 +86,19 @@ export async function 存企业背调(me: 我, customerId: string, 状态原: �
 
 export type 企业上次背调 = { id: string; at: string; 谁: string; 状态: 背调状态; 用量: 用量摘要 };
 
-/** 这位客户最新一次背调。看不到这位客户的查不到（先按限定过的 prisma 认一遍客户） */
-export async function 最近企业背调(customerId: string): Promise<企业上次背调 | null> {
+/** 收起正文的那一次：只剩哪天、谁发起，状态、公司名、用量都不带 */
+export type 收起的背调 = { id: string; at: string; 谁: string; 收起: string };
+
+/**
+ * 这位客户最新一次背调。看不到这位客户的查不到（先按限定过的 prisma 认一遍客户）。
+ * 看的人 90 天回避期内、放回那一刻以前自己发起的收正文（T-0841），和沟通同一处判定（冷却收起的沟通）：接手人新跑的、自己放回以后跑的照给
+ */
+export async function 最近企业背调(看的人: 谁 | undefined, customerId: string): Promise<企业上次背调 | 收起的背调 | null> {
   const c = await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } });
   if (!c) return null;
   const r = await defaultClient.entCustomerResearch.findFirst({ where: { customerId }, orderBy: { createdAt: "desc" } });
   if (!r) return null;
+  if ((await 冷却收起的沟通(看的人, [{ id: r.id, ownerId: r.createdById, customerId, 写于: r.createdAt }])).size) return { id: r.id, at: r.createdAt.toISOString(), 谁: r.createdByName, 收起: 冷却内容不显示 };
   let 状态: 背调状态 | null = null;
   let 用量: 用量摘要 = { searches: 0, pages: 0 };
   try {

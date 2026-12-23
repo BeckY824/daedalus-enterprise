@@ -10,7 +10,7 @@ import { 负责人候选 } from "@/lib/owners";
 import { 号码种类表, 联系人另挂 } from "@/lib/enterprise/customer-v2-db";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 被新建限角色拦, 只读角色 } from "@/lib/enterprise/permissions";
+import { 被新建限角色拦, 只看的人, 只读角色 } from "@/lib/enterprise/permissions"; import { 只看写挡话 } from "@/lib/enterprise/create-why";
 import { 客户显名 } from "@/lib/enterprise/customer-title";
 import { 页面可选项 } from "@/lib/enterprise/dict";
 
@@ -93,8 +93,9 @@ export default async function ContactsPage({
       keyword={sp.keyword ?? ""}
       学员们={[]}
       有客户={Boolean(firstCustomer)}
-      能新建客户={!被新建限角色拦(me, await 权限组织())}
+      能新建客户={!被新建限角色拦(me, await 权限组织()) && !只看的人(await 权限组织(), me.id)}
       只能看={企 && 只读角色(me, await 权限组织())}
+      新建挡话={只看写挡话(await 权限组织(), me.id) ?? undefined}
       users={users}
       号码种类={号码种类}
       职务选项={职务选项}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { Tooltip } from "antd";
 import { InfoCircleOutlined, LockOutlined } from "@ant-design/icons";
 
@@ -55,6 +55,7 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
 }) {
   const 灰 = !!why;
   const [开, set开] = useState(false);
+  if (开 && !灰) set开(false); // 能点了就收掉，免得存完又变灰时自己弹一次
   const 壳 = useRef<HTMLSpanElement>(null);
   /** 弹层（Popover / Modal）写在壳里时画在页面别处，事件照组件树冒到壳上：不在壳 DOM 里的一律不算点了壳 */
   const 在壳里 = (t: EventTarget | null) => !!壳.current?.contains(t as Node);
@@ -104,6 +105,12 @@ export function WhyOff({ why, children, on点灰, className, testid, placement =
     </Tooltip>
   );
 }
+
+/** 弹框底栏的确认键灰着时也说为什么：<Modal footer={说明脚(why)} okButtonProps={{ disabled }}>，取消、确认两颗和默认底栏一样 */
+export const 说明脚 = (why: string | null | undefined | false) =>
+  function 底栏(_: ReactNode, { OkBtn, CancelBtn }: { OkBtn: ComponentType; CancelBtn: ComponentType }) {
+    return <><CancelBtn /><WhyOff why={why} placement="topRight"><OkBtn /></WhyOff></>;
+  };
 
 /** 常态状态条：贴内容宽的白色柔影胶囊；tone：brand（轮到自己 / 优先）/ ok / idle（排队中）。说明收进 info */
 export function SchemeStatus({ tone = "brand", children, extra, info, testid }: {

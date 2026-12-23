@@ -1,14 +1,13 @@
 import { redirect } from "next/navigation";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 我放出去的公海客户 } from "@/lib/owner-log-db";
-import { prisma } from "@/lib/prisma";
-import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign";
-import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
+import { prisma, defaultClient } from "@/lib/prisma";
+import { 待分配不能转让, 待分配占位的客户 } from "@/lib/enterprise/await-assign"; import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
 import { requireUser } from "@/lib/auth";
 import CustomersView from "./CustomersView";
 import "./cust-default-cols.css";
 import VerifyInbox from "../projects/VerifyInbox";
-import HandoverPending from "./HandoverPendingLazy";
+import HandoverPending from "./HandoverPendingLazy"; import { Fragment } from "react"; import LandingNote from "@/components/LandingNote";
 import { 待确认的交接 } from "./handover-actions";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 公海页能搜到几位 } from "@/lib/enterprise/unified-pool-db";
@@ -20,8 +19,7 @@ import { 带常用 } from "@/lib/enterprise/channel-recent";
 import { 号码脱敏器按客户 } from "@/lib/enterprise/phone-mask";
 import { 离职交接概况 } from "@/lib/enterprise/offboard-handover";
 import { 重复客户处理待办数 } from "@/lib/enterprise/repeat-inquiry-v1-board";
-import { 疑似重复页 } from "@/lib/enterprise/dupe-groups";
-import { llmEnabled } from "@/lib/llm";
+import { 疑似重复页 } from "@/lib/enterprise/dupe-groups"; import { llmEnabled } from "@/lib/llm";
 import { 金额能排 } from "@/lib/enterprise/amount-sort-gate"; import { 客户节点分页 } from "./node-sort-page"; import { 规整多选条件 } from "./multi-filters";
 import { 客户筛选条件, 客户行字段, 成列表行, 客户金额分页, 在看子集, 只按页签, 关键词分页, 按序取客户行, 客户排序, 客户转入分页, 取转入时间, 认得的xf } from "./query";
 import type { Prisma } from "@/generated/prisma";
@@ -32,11 +30,10 @@ import { 看得到的下拉值 } from "@/lib/scope-sql";
 import { getBusiness } from "@/lib/business";
 import { 读的我, 虚线只读的 } from "@/lib/team-scope";
 import { 本线能转的 } from "@/lib/enterprise/line-transfer";
-import { defaultClient } from "@/lib/prisma";
 import { 读团队 } from "@/lib/sync/client";
 import { 客户页签归属 } from "@/lib/pool";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能转出自己的, 能删除, 能新建, 被新建限角色拦, 能新建和领取, 能放回客户公海, 有管理范围, 能领公海, 只读角色, 只看的人 } from "@/lib/enterprise/permissions"; import { 只看新建挡话 } from "@/lib/enterprise/create-why";
 import { 生效客户范围, 默认客户范围, 客户范围选项, 是客户范围, 回显负责人 } from "@/lib/enterprise/customer-scope";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard";
 import { 摊平部门 } from "@/lib/sync/dept-policy";
@@ -59,6 +56,7 @@ import { cookies } from "next/headers";
 import { 客户页看法键 } from "@/lib/customers-view-pref";
 import { 项目页, type 项目页参数 } from "../projects/board-page";
 import { 待我复核的 } from "@/lib/project/lead-verify";
+import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 客户页看板首屏条件 } from "./board-query";
 import { 仅项目一小块 } from "./project-only-block";
 import { 阶段筛选太多 } from "@/lib/project/customer-list-projects";
@@ -211,7 +209,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       // F-078b：这一支（市场角色 / 被挡转来，两样的前提都是企业版）不走 CustomersView，「等你确认 / 移交申请中」条要自己挂在看板上面（和列表视图同一个组件、同一份数据），否则停在看板视图时接手人看不到。
       // 条作为 顶条 传进项目页、由它画在页首，不在外面包一层 Fragment（返回的还是那一个 ProjectsView 元素，按 props 取页数据的用例不受影响）
       const [交接们, 候选们] = await Promise.all([待确认的交接(), 负责人候选()]);
-      const 条 = <HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} />;
+      const 条 = <Fragment><LandingNote 路径="/customers" /><HandoverPending 等我确认={交接们.等我确认} 我发起的={交接们.我发起的} 候选={候选们} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), 候选们)} 我={me.id} /></Fragment>;
       return 项目页(me, sp as 项目页参数, undefined, { ...落, 顶条: 条 });
     }
   }
@@ -347,7 +345,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     rows, users, channels, 用着的职位, 用着的国家,
     号, aiEnabled, 交接, 可导入导出, 只给自己, 客户状态选项, 分配方式选项, 客户类型选项, 只读ids, 转让选项, 直接推荐, 业务员,
     建档, 客户状态字典, 状态自动, 客户属性选项, 客户属性字典, 字典释义, 待交接入口, 重复待处理, 渠道筛选项, 项目概况, 组织规则, 三态标, 最近一句, 抬头节点,
-    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 疑似重复数, 转入时间们,
+    公海分给, 删挡, 公海别线ids, 原负责人领不回ids, 可自动分配, 仅项目行, 阶段太多, 看板, 待复核原, 代判, 疑似重复数, 转入时间们,
   ] = await Promise.all([
     行P,
     负责人候选(),
@@ -429,6 +427,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     看板P ?? undefined,
     // 「待我复核」（审核 11-18 节点 P2-3）：列表视图顶上摆（看板视图里的项目列表自己带）；读不出来不挡列表
     企 && 按项目 && !看板视图 ? 待我复核的(me).catch((e) => { console.error("[待我复核] 客户页没读出来", e); return []; }) : [],
+    企 && 按项目 && !看板视图 ? 我能代判的稳(me) : { 们: [], 还有: false },
     // 页头「疑似重复 N ›」胶囊的数（12-08 UI-1208e A1）：同「疑似重复」清单那一页的口径（谁看哪些组不变；整表成组有进程内增量缓存），读不出来不挡列表、不摆胶囊
     企 ? 删权限orgP.then((o) => 疑似重复页(prisma, me, o, 1, "普通")).then((r) => r.共).catch(() => null) : null,
     // 「转入时间」列（12-09）：这一页每位客户的负责人最近一次变成现在这位的时间，来源 CustomerOwnerLog（query.ts 取转入时间）；一页一句
@@ -443,8 +442,8 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
   */
   // 权限组织() 就是 删权限org 那一份（企业版读组织缓存，别的版本 null），不再另 await
   const 组织 = 删权限org;
-  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；地址栏没带负责人就不读
-  const 按组织看开着 = !!组织 && !!sp.salesOwnerId && (await 规则开着("按组织看客户"));
+  // 负责人框回显要按列表同一口径（规则「按组织看客户」开没开）；常用筛选也按它收负责人。规则在设置缓存里，不多查库
+  const 按组织看开着 = !!组织 && (await 规则开着("按组织看客户"));
   const 带部门的人 = 组织 ? users.map((u) => {
     const 部门id = 组织.成员.get(u.id)?.deptId;
     return { ...u, 部门: 部门id ? 组织.部门.get(部门id)?.name ?? null : null };
@@ -458,13 +457,13 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
     : [];
 
   // 「待我复核」：上面 Promise.all 里一起取的
-  const 待复核们 = 待复核原.map((r) => ({ ...r, 更新于: r.更新于.toISOString() }));
+  const 待复核们 = 并代判(待复核原, 代判);
   const 视图 = (
     <CustomersView
       取同线可选人={企 ? 取同线可选人 : undefined}
       取标签线数={企 ? 取标签线数 : undefined}
       交接条={企 ? <HandoverPending 等我确认={交接?.等我确认 ?? []} 我发起的={交接?.我发起的 ?? []} 候选={users} 暂停话们={只留候选的暂停话(await 暂停置灰话们(), users)} 我={me.id} 待交接概况={待交接入口?.概况 ?? undefined} /> : undefined}
-      待复核={待复核们.length ? <VerifyInbox 们={待复核们} /> : undefined}
+      待复核={待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} /> : undefined}
       // 公海里的直接分给同事：只给管理员（团队版的老板）。业务员那边不摆（2026-10-20）
       能分配公海={能管公海(me, 删权限org)}
       能转出自己的={能转出自己的(me, 删权限org)} 没开通批量转让={!批量转让能用()}
@@ -473,6 +472,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       能新建和领取={能新建和领取(me, 删权限org)}
       // 新建客户 / 新建项目 / 新建第一位另按 能新建（「新建客户限角色」开着时销售管理、市场管理、总管理不摆，1212A-71）；领取不受影响
       能新建={能新建(me, 删权限org)}
+      新建挡话={只看新建挡话(删权限org, me.id)}
       // 领取钮和服务端同一把尺：市场管理、渠道运营能新建、不能领公海，不摆（P-公海-01）
       能领公海={能领公海(me, 删权限org)}
       // 公海「分配给…」只列分得过去的（11-03 B2-7）；不是企业版同 users
@@ -506,7 +506,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       users={带部门的人}
       channels={channels}
       渠道筛选项={渠道筛选项}
-      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org)}
+      直接新建={sp.new === "1" && !被新建限角色拦(me, 删权限org) && !只看的人(删权限org, me.id)}
       // 企业版项目模式：「新建客户」在本页弹向导框「新增客户」（U-新建-01），向导要的数据一起给
       建档={建档}
       建档要取={!!b.projectMode && !建档}
@@ -579,7 +579,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: SP
       公海里匹配={公海里匹配}
       公海里隐藏={公海里隐藏}
       aiEnabled={aiEnabled}
-      旧职位={[...new Set(旧职位)]}
+      旧职位={[...new Set(旧职位)]} 胶囊负责人={组织 ? users.filter((u) => 回显可见(组织, me.id, u.id, 按组织看开着)).map((u) => u.id) : undefined}
       国家们={用着的国家.filter(Boolean)}
       项目概况={项目概况}
       最近一句={最近一句}

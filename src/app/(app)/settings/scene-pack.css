@@ -8,7 +8,6 @@
 .scp-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3); min-width: 0; }
 .scp-card { display: grid; gap: 6px; min-width: 0; padding: 14px 16px; border: 0; border-radius: var(--r-card); background: var(--panel); box-shadow: 0 0 0 .5px rgba(0,0,0,.08), var(--shadow-card); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .scp-card:hover:not(:disabled) { box-shadow: 0 0 0 .5px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.08); }
-.scp-card:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .scp-card:disabled { cursor: not-allowed; opacity: .6; }
 .scp-card b { font-size: var(--fs-body, 14px); font-weight: 600; }
 .scp-ell { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

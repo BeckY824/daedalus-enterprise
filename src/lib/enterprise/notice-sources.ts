@@ -29,6 +29,7 @@ import { 号码型名打码, 引号里的号码型名 } from "@/lib/pool-phone-m
 import { 草稿保留天 } from "./coach-rec";
 import { businessDayjs } from "@/lib/business-clock";
 import { 离职交接链接 } from "./offboard-notice-link";
+import { 名单, 公海分给你文案, 公海分给你键头 } from "./notice-pool-assign";
 
 type 人 = { id: string; name: string };
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
@@ -45,7 +46,6 @@ async function 稳(名: string, 做: () => Promise<unknown>): Promise<void> {
   }
 }
 
-const 名单 = (名们: string[], 最多 = 10) => (名们.length > 最多 ? `${名们.slice(0, 最多).join("、")} 等 ${名们.length} 条` : 名们.join("、"));
 const 分钟 = () => Math.floor(Date.now() / 60_000);
 
 /* ───────────────────────── 分配线索 ───────────────────────── */
@@ -259,17 +259,11 @@ export async function 公海分配通知(谁点的: 人, toUserId: string, 对�
       : prisma.project.findMany({ where: { id: { in: [...ids] } }, select: { id: true, name: true } })));
     const 名 = new Map(行们.map((x) => [x.id, x.name]));
     const 名们 = ids.map((id) => 名.get(id) ?? `（一个${对象}）`);
-    const n = ids.length;
-    const 页 = 对象 === "客户" ? "/customers" : "/projects";
-    const 跟来话 = (连客户 ? (n === 1 && 连客户 === 1 ? "客户也一起给你了。" : `${连客户} 位客户也一起给你了。`) : "")
-      + (跟来 ? `名下 ${跟来} 个公海里的项目也一起给你了。` : "");
     await 记或发([toUserId], 公海分给你种, 名们.join("、"), {
       kind: "分配",
-      title: n === 1 ? `${谁点的.name} 把公海里的${对象}分给你：${名们[0]}` : `${谁点的.name} 把公海里 ${n} 个${对象}分给你`,
-      body: n === 1 ? 跟来话 : `${名单(名们)}${跟来话 ? `。${跟来话}` : ""}`,
-      link: n === 1 ? `${页}/${ids[0]}` : 页,
-      key: `pool-assign:${对象 === "客户" ? "customer" : "project"}:${[...ids].sort().join(",").slice(0, 400)}:${toUserId}:${分钟()}`,
-    }, n);
+      ...公海分给你文案(谁点的.name, 对象, ids, 名们, 跟来, 连客户),
+      key: `${公海分给你键头(对象, ids, toUserId)}${分钟()}`,
+    }, ids.length);
   });
 }
 
@@ -321,7 +315,7 @@ const 改分种 = 简种("市场改分", "名下改分给别人", "分配", "/le
 const 公海分给你种 = 简种("公海分给你", "公海分给你", "分配", null);
 const 客户分给你种 = 简种("客户分给你", "客户分给你", "分配", "/customers");
 const 改负责人种 = 简种("改负责人", "名下客户改给别人", "交接", "/customers");
-const 放回公海种 = 简种("放回公海", "名下客户放回公海", "回收", null);
+const 放回公海种 = 简种("放回公海", "名下客户退回公海", "回收", null);
 
 /** E-496：同一轮里同一位同事收到的几次「待分配项目随客户给了别人」→ 飞书 1 条（站内逐条照旧） */
 const 同事待分配汇总种: 汇总种 = {
@@ -420,10 +414,10 @@ export async function 离职带走待分配通知(离职者: string, 接手人: 
 /* ───────────────────────── 线索验证（P12） ───────────────────────── */
 
 const 验证标题: Record<待哪步, (项目: string) => string> = {
-  市场复核: (p) => `线索「${p}」判了无效，待你市场复核`,
-  总管理终判: (p) => `线索「${p}」待你终判`,
-  销售终验: (p) => `线索「${p}」复核完了，待你终验`,
-  销售认领: (p) => `线索「${p}」终判有效，待你认领`,
+  市场复核: (p) => `线索「${p}」判了无效，待你复核`,
+  总管理终判: (p) => `线索「${p}」待你最终确认`,
+  销售终验: (p) => `线索「${p}」管理员判了有效，待你确认`,
+  销售认领: (p) => `线索「${p}」管理员最终判了有效，待你认领`,
 };
 
 /**
@@ -482,7 +476,7 @@ async function 判无效结果通知(me: 人, org: Awaited<ReturnType<typeof 读
   const 补了 = await 这条记了补位(p.id, p.ownerId);
   await notify(在职负责人或上级(org, p.ownerId).filter((id) => id !== me.id), {
     kind: "线索验证",
-    title: `线索「${p.name}」${末.step}最终判了无效`,
+    title: `线索「${p.name}」管理员最终判了无效`,
     body: `${me.name} 判了无效${末.note ? `：${末.note}。` : "。"}${补了 ? "已记 1 条判无效待补，下一条自动分配优先补给你。" : ""}`,
     link: `/projects/${p.id}`,
     key: `verify:${p.id}:判无效:${版.getTime()}`,
@@ -655,7 +649,7 @@ export async function 交接通知(me: 人, handoverId: string, 事件: 交接�
       新离职 && 事件 === "发起" ? `${从} 离职，${me.name} 把他名下的${单条名 ? 单条名 : ` ${离职发起段}`} 交接给你，等你确认`
       : 新离职 && 事件 === "已确认" && 离职实 ? (离职实.段
         ? `${me.name} 确认接手了 ${从} 名下的 ${离职实.段}${客户名}${离职实.跳过 ? `；另有 ${离职实.跳过}在交接期间已被处理，没转` : ""}`
-        : `${me.name} 确认了交接，但这些在交接期间已放回公海、换了人或结束了，没有转到 ${me.name} 名下`)
+        : `${me.name} 确认了交接，但这些在交接期间已退回公海、换了人或结束了，没有转到 ${me.name} 名下`)
       : 新离职 && 事件 === "已拒收" ? `${me.name} 拒收了你发起的离职交接（${离职发起段}），数据留在 ${从} 名下`
       : 申请 && 事件 === "发起" ? `${me.name} 申请把${几位}${发起名 ? `${发起名} ` : ""}移交给你，等你确认`
       : 申请 && 事件 === "已拒收" ? `${me.name} 拒绝了你的移交申请，客户仍在你名下`
@@ -875,7 +869,7 @@ const 放回原因 = (原因?: string | null) => (typeof 原因 === "string" && 
  * 放回后原负责人看不到这位客户（回避），所以不给链接。公海项目 = 跟着进线索公海的项目 id（客户原负责人自己负责的）
  */
 export async function 客户放回公海通知(me: 人, 客户们: readonly { id: string; name: string; shortName?: string | null; customerNo?: number | null; salesOwnerId: string }[], 原因?: string | null, 公海项目: readonly string[] = []): Promise<void> {
-  await 稳("客户放回公海通知", async () => {
+  await 稳("客户退回公海通知", async () => {
     const 收 = await 在职的原负责人(me, 客户们.map((c) => c.salesOwnerId));
     if (!收.size) return;
     const 项目行 = 公海项目.length ? await 看全部(() => prisma.project.findMany({ where: { id: { in: [...公海项目] } }, select: { customerId: true } })) : [];
@@ -888,11 +882,11 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
         单条 ? "" : `客户：${名单(我的.map((c) => 叫公海(c)))}`,
         放回原因(原因),
         项目数 ? `你在${单条 ? "这位客户" : "这些客户"}上负责的 ${项目数} 个项目一起进了线索公海` : null,
-        `放回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
+        `退回后你看不到${单条 ? "这位客户" : "这些客户"}，也不能自己领回`,
       ].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), "");
       await 记或发([原], 放回公海种, 我的.map((c) => 叫公海(c)).join("、"), {
         kind: "回收",
-        title: 单条 ? `${me.name} 把你名下的客户放回了公海：${叫公海(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户放回了公海`,
+        title: 单条 ? `${me.name} 把你名下的客户退回了公海：${叫公海(我的[0])}` : `${me.name} 把你名下的 ${我的.length} 位客户退回了公海`,
         body: 正文,
         link: null,
         key: `pool-return:customer:${[...ids].sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
@@ -903,7 +897,7 @@ export async function 客户放回公海通知(me: 人, 客户们: readonly { id
 
 /** 撤销了刚才的放进公海：前面那条「放回了公海」已经发出去了，再告诉原负责人客户回到他名下。现 = 撤销后的客户（负责人已还回去） */
 export async function 客户撤销放回通知(me: 人, 客户ids: readonly string[]): Promise<void> {
-  await 稳("客户撤销放回通知", async () => {
+  await 稳("客户撤销退回通知", async () => {
     if (!客户ids.length) return;
     const 现 = await 看全部(() => prisma.customer.findMany({ where: { id: { in: [...客户ids] }, pool: { is: null } }, select: { ...显名列, salesOwnerId: true } }));
     const 收 = await 在职的原负责人(me, 现.map((c) => c.salesOwnerId));
@@ -912,7 +906,7 @@ export async function 客户撤销放回通知(me: 人, 客户ids: readonly stri
       const 单条 = 我的.length === 1;
       await notify([原], {
         kind: "回收",
-        title: 单条 ? `${me.name} 撤销了刚才的放回公海，客户回到你名下：${叫客(我的[0])}` : `${me.name} 撤销了刚才的放回公海，${我的.length} 位客户回到你名下`,
+        title: 单条 ? `${me.name} 撤销了刚才的退回公海，客户回到你名下：${叫客(我的[0])}` : `${me.name} 撤销了刚才的退回公海，${我的.length} 位客户回到你名下`,
         body: 单条 ? "" : `客户：${名单(我的.map((c) => 叫客(c)))}`,
         link: 单条 ? `/customers/${我的[0].id}` : "/customers",
         key: `pool-return-undo:${我的.map((c) => c.id).sort().join(",").slice(0, 400)}:${原}:${分钟()}`,
@@ -927,7 +921,7 @@ export async function 客户撤销放回通知(me: 人, 客户ids: readonly stri
  * 放回后他打不开这个项目（回避）：客户还归他就链客户详情，不然不给链接
  */
 export async function 项目放回公海通知(me: 人, projectId: string, 原因?: string | null): Promise<void> {
-  await 稳("项目放回公海通知", async () => {
+  await 稳("项目退回公海通知", async () => {
     const 痕 = await 看全部(() => prisma.projectNodeLog.findFirst({
       where: { projectId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { userId: true, fromOwnerId: true },
     }));
@@ -939,8 +933,8 @@ export async function 项目放回公海通知(me: 人, projectId: string, 原�
     const 客户还归他 = p.customer.salesOwnerId === 原 && !p.customer.pool;
     await notify([原], {
       kind: "回收",
-      title: `${me.name} 把你名下的项目放回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
-      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "放回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
+      title: `${me.name} 把你名下的项目退回了线索公海：${公海名打码(p.name, !!p.customer.pool)}`,
+      body: [`客户：${叫客(p.customer)}`, 放回原因(原因), "退回后你看不到这个项目，也不能自己领回"].reduce<string>((a, b) => 接一句(a, b ? `${b}。` : null), ""),
       link: 客户还归他 ? `/customers/${p.customerId}` : null,
       key: `pool-return:project:${projectId}:${原}:${分钟()}`,
     });
@@ -1097,13 +1091,13 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
  * 链接带 crec=<录音编号>：点开回到客户页（项目页按原规则跳客户页、带上参数），沟通卡上的草稿条认出这一条就直接打开确认框。
  * 键带录音编号和时刻：重新整理一次又好了，各算一条
  */
-export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string }): Promise<void> {
+export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string }, 坏话: string | null = null): Promise<void> {
   await 稳("录音整理好了通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     await notify([authorId], {
       kind: "录音",
       title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评整理好了`,
-      body: `到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿 ${草稿保留天} 天后自动删除`,
+      body: `${坏话 ? `${坏话}。` : ""}到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿 ${草稿保留天} 天后自动删除`,
       link: `/projects/${r.projectId}?crec=${r.id}`,
       key: `coach-rec-ready:${r.id}:${分钟()}`,
     });
@@ -1112,9 +1106,12 @@ export async function 录音整理好了通知(authorId: string, r: { id: string
 
 /**
  * 录音点评草稿明天到期（PR6，清理一轮在第 6 天发）：只给录的人。标题只写项目名；正文写哪天删、去哪发出。
- * 键带草稿起点：同一条重新整理过（起点变了）再到期，各算一条
+ * 键带草稿起点：同一条重新整理过（起点变了）再到期，各算一条。
+ * 回：通知表里有没有这一条（这次写的、以前写过的都算）——没写成的不能当提醒过（T-0871）
  */
-export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; status: string }, 到期: Date, 起点: Date): Promise<void> {
+export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; status: string }, 到期: Date, 起点: Date): Promise<boolean> {
+  const key = `coach-rec-expire-soon:${r.id}:${起点.getTime()}`;
+  let 有了 = false;
   await 稳("录音草稿快到期通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     const 哪天 = businessDayjs(到期).format("M 月 D 日 HH:mm");
@@ -1123,9 +1120,11 @@ export async function 录音草稿快到期通知(authorId: string, r: { id: str
       title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评草稿明天到期`,
       body: `没发出的草稿放满 ${草稿保留天} 天自动删除（约 ${哪天}）：到项目详情「沟通记录」卡顶上的录音草稿里${r.status === "待确认" ? "确认发出" : r.status === "待提交" ? "提交整理" : "处理"}，不要了可以直接删掉`,
       link: r.status === "待确认" ? `/projects/${r.projectId}?crec=${r.id}` : `/projects/${r.projectId}`,
-      key: `coach-rec-expire-soon:${r.id}:${起点.getTime()}`,
+      key,
     });
+    有了 = !!(await prisma.entNotice.findUnique({ where: { userId_dedupeKey: { userId: authorId, dedupeKey: key } }, select: { id: true } }));
   });
+  return 有了;
 }
 
 /** 录音点评被系统自动删了（PR6：草稿到期、项目进公海 / 回收站）：只给录的人，正文是为什么（不带转写、文件名） */

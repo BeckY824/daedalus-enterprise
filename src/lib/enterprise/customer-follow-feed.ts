@@ -12,6 +12,8 @@
  */
 import { 附件名公海码 } from "./pool-attach-name";
 import { 汇总按档收 } from "./pool-line-own-talk";
+import { 读沟通底 } from "./cooldown-talk-hide";
+import { 挂项目的客户们 } from "./follow-feed-sql";
 import { 别线沟通给看, 收起话 } from "./pool-line-scope";
 import { 别线公海项目只给名 } from "./pool-line-view";
 import { 下一步有效时刻, 下一步墙钟 } from "@/lib/project/next-step-time";
@@ -209,15 +211,6 @@ function 排去处(me: { id: string; role?: string }, 项目们: { 行: 项目�
   return [...行们.filter((x) => !x.结束), ...行们.filter((x) => x.结束), ...售后.补];
 }
 
-/** 挂在这些项目上的跟进记在哪几位客户名下（去重）。从 FollowUpProject 出发走 projectId 索引、再按主键连跟进，只碰这几个项目的那几条 */
-async function 挂项目的客户们(ids: string[]): Promise<string[]> {
-  const rows = await prisma.$queryRawUnsafe<{ c: string }[]>(
-    `SELECT DISTINCT f."customerId" AS c FROM "FollowUpProject" lk CROSS JOIN "FollowUp" f WHERE f.id = lk."followUpId" AND lk."projectId" IN (SELECT value FROM json_each(?))`,
-    JSON.stringify(ids),
-  );
-  return rows.map((r) => r.c);
-}
-
 /** 和 followHistoryOrder 同一个顺序（occurredAt 倒序、同一刻按 id 倒序；id 按字节比，同 SQLite 的 BINARY） */
 function 按时间线顺序(a: { occurredAt: Date; id: string }, b: { occurredAt: Date; id: string }): number {
   return +b.occurredAt - +a.occurredAt || Buffer.compare(Buffer.from(b.id), Buffer.from(a.id));
@@ -321,7 +314,6 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
   const pids = 按项目滤 ? [...new Set([...最近.values()].flatMap((f) => (f.projectNode ? [f.projectNode.projectId] : [])))] : [];
   const 能看 = new Set<string>();
   const 删了的 = new Map<string, string>();
-  const 不在公海 = new Map<string, string>(); // 不在公海的项目 → 它的客户
   if (pids.length) {
     // 限定层给的项目（没删的）；常见情形到这一句就够了，下面三样只在用得上时才查（一页最多多这几句，和行数无关）
     const ps = await prisma.project.findMany({ where: { id: { in: pids } }, select: { id: true, customerId: true, ownerId: true, pooledAt: true } });
@@ -329,7 +321,6 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     const 本页 = new Set(行们.map((r) => r.id));
     const 别家 = [...new Set(ps.map((p) => p.customerId).filter((c) => !本页.has(c)))];
     const 给了 = new Set(ps.map((p) => p.id));
-    for (const p of ps) if (!p.pooledAt) 不在公海.set(p.id, p.customerId);
     const 没给 = pids.filter((id) => !给了.has(id));
     const [看得到别家, 回避表, 删] = await Promise.all([
       别家.length ? 可见(别家) : Promise.resolve(new Set<string>()),
@@ -356,9 +347,9 @@ export async function 列表最近一句们(me: { id: string; role?: string }, �
     : new Set<string>();
   const 结果: Record<string, string> = {};
   // 公海里的客户：这一句里写的号码打公海码（E-628 三 审查必改 1），先打码再截
-  const 公海们 = 最近.size ? await 在公海的客户们([...最近.keys()]) : new Set<string>();
-  // 客户、项目、或项目的客户在别线公海（T-0766 / T-0803）：同客户页沟通，别人写的不给这一句，自己写的给、打码。客户不在公海、又没挂项目或挂的是这位自己没进公海的项目，不用判
-  const 给看 = await 别线沟通给看(me, [...最近.values()].filter((f) => 公海们.has(f.customerId) || (f.projectNode && 不在公海.get(f.projectNode.projectId) !== f.customerId)), 公海们);
+  const 底 = await 读沟通底(me.id, [...最近.values()]), 公海们 = 底.公海客户; // 一句取齐：在不在公海、挂的项目、有没有从我手里收回过
+  // 同客户页沟通：本人回避期内的不给这一句（T-0804）；客户、项目、或项目的客户在别线公海（T-0766 / T-0803），别人写的不给、自己写的给、打码
+  const 给看 = await 别线沟通给看(me, [...最近.values()], 公海们, { 底 });
   for (const [cid, f] of 最近) {
     const 档 = 给看.get(f.id);
     if (收起话(档)) continue;
@@ -459,18 +450,18 @@ export async function 跨客户跟进可见条件(me: { id: string; role?: strin
   return { OR: [非导入条件(非导入ids), 基线] };
 }
 
-/** 汇总一页内 + 别线公海项目那几条按记录人收（T-0759）：客户自己看得到、项目在别线公海时，别人写的不给正文 */
+/** 汇总一页内 + 按档收：项目在别线公海时别人写的不给正文（T-0759），本人回避期内的收起（T-0804） */
 const 汇总一页 = async (...a: Parameters<typeof 汇总一页内>): Promise<汇总页> => {
-  const r = await 汇总一页内(...a);
   // 汇总按档收 要按上传人滤，所以 汇总一页内 留着上传人 id，到这里才去掉，不下发浏览器
-  return { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0])).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) };
+  const { 记在哪, 没收回, ...r } = await 汇总一页内(...a);
+  return { ...r, rows: (await 汇总按档收(a[5], r.rows, a[0], 记在哪, 没收回)).map((f) => (f.附件 ? { ...f, 附件: f.附件.map(({ 传的人: _, ...x }) => x) } : f)) };
 };
 
 /**
  * 本人售后：本人记的售后回访那一段（本人售后项目）——收进这位客户那一句；这几条标 本人售后（客户页这条能传截图 / 录音、项目名不做链接，项目页我进不去），
  * 30 分钟内的再给 本人可改到（客户页这条摆「修改」，服务端 saveFollowUp 照 本人限时改挡 核）
  */
-async function 汇总一页内(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页> {
+async function 汇总一页内(customerId: string, 项目们: Map<string, string>, before?: 沟通游标, 本人售后?: { me: { id: string }; 项目: Map<string, string> }, 只这条?: string, 我?: { id: string; role?: string }, 本客户在公海?: boolean): Promise<汇总页 & { 记在哪?: Map<string, string>; 没收回?: boolean }> {
   // 只因创建人身份看得到的客户（E-602 / F-058，E-613）：沟通按记录人分，同市场那条（P-看-20）——本人记的给正文和本人的截图（不论挂在哪个项目、挂没挂项目），
   // 别人记的只给条数和最近一次时间（走 被遮 那一格）；名单过上限退回关联条件时 仅 照样是全的，判定同一份。没带 我 = 不知道是谁，什么都不给
   const 仅创建 = (await 仅创建或市管([customerId])).size > 0;
@@ -496,8 +487,10 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
     { occurredAt: { lt: new Date(before.occurredAt) } },
     { occurredAt: new Date(before.occurredAt), id: { lt: before.id } },
   ] }] : []), ...(只这条 ? [{ id: 只这条 }] : [])];
-  const 别的客户 = ids.length ? (await 挂项目的客户们(ids)).filter((c) => c !== customerId) : [];
   const 这位的项目 = [...ids, ...删了的];
+  // 顺带问这些客户、项目上有没有从我手里收回过（T-0804）：没有就不用再判回避，不多一句。市场全看、创建人只读时行会超出这批项目，不顺带、另判
+  const 挂 = ids.length ? await 挂项目的客户们(ids, 我 && !仅创建 && !市场全看 ? { 人: 我.id, 客户: customerId, 项目: [...这位的项目, ...(本人售后?.项目.keys() ?? [])] } : null) : { 客户们: [], 没收回: false };
+  const 别的客户 = 挂.客户们.filter((c) => c !== customerId);
   // 被遮的项目（P-看-20，尺 = 项目详情进不去）：先判出项目 id 再按 id 列表查，不在 where 里挂跨表子查询（85k 级每句多 35–60 ms）
   const 被遮 = 仅创建 ? { ownerId: { not: 我!.id } } satisfies Prisma.FollowUpWhereInput : 我 ? await 被遮沟通条件(我, [...这位的项目, ...(本人售后?.项目.keys() ?? [])]) : null;
   const 一位 = (c: string, 条件: Prisma.FollowUpWhereInput, 遮: Prisma.FollowUpWhereInput | null = 被遮) => 看全部(() => prisma.followUp.findMany({
@@ -592,7 +585,7 @@ async function 汇总一页内(customerId: string, 项目们: Map<string, string
         ...(本人 ? { 本人售后: true as const } : {}), ...(可改到.has(f.id) ? { 本人可改到: 可改到.get(f.id)! } : {}),
       };
     }),
-    hasMore: rows.length > 汇总每页,
+    hasMore: rows.length > 汇总每页, 记在哪: new Map(页.map((f) => [f.id, f.customerId])), 没收回: 挂.没收回,
     ...(摘要?._count._all && 摘要._max.occurredAt ? { 被遮: { 条数: 摘要._count._all, 最近: 摘要._max.occurredAt.toISOString(), ...(仅创建 ? { 创建人: true as const } : {}) } } : {}),
   };
 }

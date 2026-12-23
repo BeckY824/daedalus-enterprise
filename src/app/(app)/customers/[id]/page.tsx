@@ -1,4 +1,4 @@
-import "./detail-1210.css"; import "../merge-soft.css";
+import "./detail-1210.css"; import "../merge-soft.css"; import "../../projects/[id]/contract-card.css"; import "../../projects/[id]/proof-card.css"; import "../../projects/[id]/fee-card.css"; // 项目页会跳到这里显示同一套卡（T-0832）
 import { scheduleValue, scheduleOrder, earliestScheduled } from "@/lib/schedule-date";
 import { 后售项目们 } from "@/lib/project/after-sale";
 import { 负责人显示名 } from "@/lib/pool";
@@ -9,7 +9,7 @@ import { 收藏了吗 } from "@/lib/favorites";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { 历史负责人of, 我放出去的公海客户 } from "@/lib/owner-log-db";
 import { 企业版 } from "@/lib/enterprise/switch";
-import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
+import { 列无效凭证 } from "@/lib/enterprise/invalid-attach-gate"; import { 看得到的凭证们 } from "@/lib/enterprise/invalid-proof-view"; import { 附件名公海码 } from "@/lib/enterprise/pool-attach-name";
 import { 页面能改沟通, 页面能删沟通, 改客户挡of, 客户事项挡of } from "@/lib/enterprise/follow-perm";
 import { 企业版只用项目 } from "@/lib/enterprise/project-only";
 import { 拦原负责人 } from "@/lib/enterprise/pool-rules";
@@ -19,7 +19,7 @@ import { 改项目下一步时间 } from "../../projects/actions";
 import RestrictedCustomerDetail from "./RestrictedCustomerDetail";
 import { 读受限客户详情 } from "./restricted";
 import { 读项目区, 客户页项目列表, 清看不到项目的金额 } from "./project-zone";
-import { 金额遮的项目ids } from "@/lib/project/amount-mask";
+import { 能看钱的页签ids } from "./tab-money";
 import { 客户页可看项目 } from "./history-data"; import { 历史入口摘要 } from "./history-pool-line";
 import { 是市场创建全看客户 } from "@/lib/enterprise/market-view-db";
 import HistoryChanges from "./HistoryChanges";
@@ -61,7 +61,7 @@ import { 正在切换视图 } from "@/lib/enterprise/view-as";
 import { 能发起客户背调 } from "@/lib/research/ent-store";
 import { 客户背调开着 } from "@/lib/research/ent-switch";
 import { 字段权限of, 客户列字段 } from "@/lib/enterprise/field-perm";
-import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 转让为什么不给, 能转出自己的, 能放回客户公海, 只读角色, 能给客户建项目, 转自己客户要申请, 能恢复, 能领公海, 能删除, 是系统管理员, 只看的人, 只看某人要改话 } from "@/lib/enterprise/permissions";
 import { 公海别线的 } from "@/lib/enterprise/pool-line-guard"; import { 别线计划们 } from "@/lib/enterprise/pool-line-ai"; import { 别线内容不显示 } from "@/lib/enterprise/pool-line-view";
 import { 恢复有效客户 } from "../../pool/actions";
 import { 客户在市场手里 } from "@/lib/enterprise/market-transfer";
@@ -92,17 +92,11 @@ import { 读客户三态, 读冷项目, 客户页要标冷 } from "@/lib/enterpr
 import { 三态开着 } from "@/lib/enterprise/tri-state-db";
 import { 补项目去 } from "@/lib/project/customer-detail-direct";
 import CustomerStep from "./CustomerStep";
-import { 别线客户页 } from "./pool-line-gate";
+import { 别线客户页 } from "./pool-line-gate"; import { 领取会按线拦 } from "@/lib/enterprise/pool-follow-reason";
 import OutOfCoachScope from "../../projects/[id]/OutOfCoachScope";
 import { 客户在教练范围外 } from "@/lib/enterprise/coach-scope-notice";
 
 export const dynamic = "force-dynamic";
-
-/** 客户页项目行带不带金额：页签里的项目，去掉 E-1266 遮金额的（公海里的、下级建别人负责的） */
-async function 能看钱的页签ids(me: { id: string }, ids: string[]): Promise<Set<string>> {
-  const 遮 = await 金额遮的项目ids(me, ids);
-  return new Set(ids.filter((id) => !遮.has(id)));
-}
 
 export default async function CustomerDetailPage({
   params,
@@ -180,7 +174,7 @@ export default async function CustomerDetailPage({
 
   const 企 = 企业版();
   // 已挂上无效记录的凭证（E-637）：不依赖别的，起成 promise 进下面的大 Promise.all，不多串一轮
-  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
+  const 凭证们P = 企 ? 列无效凭证({ customerId: customer.id }).then((cs) => 看得到的凭证们(me, cs)).then((cs) => 附件名公海码(cs, !!customer.pool).map((c) => ({ attachmentId: c.attachmentId, name: c.name }))) : Promise.resolve([]);
   // 字段权限里改不了的格（11-03 D5-1）：档案那几格不给点，免得打开编辑框存了才被拒（规则没开 = 全能改，不读库）
   const 只能看的格P = 企 ? 字段权限of(me.id).then((级) => Object.entries(客户列字段).flatMap(([列, 名]) => (级(名) === "改" ? [] : [列]))) : Promise.resolve([]);
   /*
@@ -205,7 +199,7 @@ export default async function CustomerDetailPage({
   const 占位P = 项目行P ? 项目行P.then((ps) => 占着待分配的项目在内(me.id, ps)) : Promise.resolve(false);
   // 客户详情合并（11-12 第 2 批）：企业版项目模式下右边是项目区，?project=<id> 选页签；按项目详情页同一个取数读当前项目
   // 右栏不摆「项目进程变更」卡（11-24 挪进「历史变更」弹窗）：当前项目不取那 200 条节点记录
-  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
+  const 项目区P = 项目们P ? 项目们P.then((ps) => 读项目区(me, customer.id, ps, sp.project ?? null, { 不取留痕: true, 问新建沟通: true, 客户负责人: 企 && !customer.pool && customer.salesOwnerId === me.id })) : Promise.resolve(null);
   const aiP = llmEnabled();
   // 待办计划那 20 条：下面「只项目几样」和「归属人们」共用同一次查询（归属人取这 20 条的 ownerId，不另查一遍）
   const 待办计划P = 只项目 ? prisma.followPlan.findMany({ where: { customerId: customer.id, done: false }, orderBy: [{ plannedAt: "asc" }, { id: "asc" }], take: 20 }) : null;
@@ -289,7 +283,7 @@ export default async function CustomerDetailPage({
     // server action 一次只走一个，排着队等）。下拉口径同 follow-method-actions.ts（启用项，空的给 null）；背调只在 AI 开着时有人要
     企 ? 页面可选项("followMethod").then((们) => (们.length ? 们 : null)) : undefined,
     企 ? 页面可选项("followInitiator").then((们) => (们.length ? 们 : null)) : undefined,
-    aiP.then((开) => (开 ? 读最近背调(customer.id) : undefined)),
+    aiP.then((开) => (开 ? 读最近背调(me, customer.id) : undefined)),
     // 客户名下那一行的「历史变更」小方框（11-24）：只数条数、取最近时刻（一句 SQL），明细点开才取（history-actions.ts）；项目按页签那几个算（E-745 市场创建人按名下项目算）
     企 ? 项目区P.then(async (z) => {
       // 开票类记录只数钱可见的项目（只读建档人那几个不数）：入口数 = 弹窗各节相加
@@ -501,6 +495,7 @@ export default async function CustomerDetailPage({
         if (!话) return null;
         return customer.pool ? { 话, 公海: true, 公海删: { 联系人: 能删除(me, org, customer.salesOwnerId), 附件: 能删除(me, org, null) } } : { 话, 公海: false };
       })() : null}
+      待办挡话={企 && 只看的人(组织, me.id) ? 只看某人要改话 : undefined}
       // D-52：新增联系人、挂到本客户跟 saveContact / 挂到客户 的 客户事项挡 同一口径，点之前就收起
       能改联系人={!企 || !(await 客户事项挡of(me, { salesOwnerId: customer.salesOwnerId, 在公海: !!customer.pool }, 组织, () => prisma.project.findMany({ where: { customerId: customer.id, pooledAt: null }, select: { ownerId: true } }).then((ps) => ps.map((x) => x.ownerId))))}
       // 摆不摆可点的「领取」（含无效客户灰着的领取和「要先恢复」那句）：和服务端 领取 同一把尺（能领公海：市管、渠运、项目组员、只看某人的都不摆，审查 29A）
@@ -571,7 +566,7 @@ export default async function CustomerDetailPage({
         signedAmount: customer.contracts.reduce((a, c) => a + 签约金额(c), 0),
         signedTotals: 签约合计(customer.contracts),
         // 标了无效（公海回收站，P-公海-09）：详情页和公海列表一样摆「无效」标、领取灰着（M-权限-03 无效客户不能领）
-        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}) } : null,
+        pool: customer.pool ? { reason: customer.pool.reason, ...(企 && customer.poolInvalidAt ? { 无效: true, 无效凭证: 凭证们 } : {}), ...(企 && await 领取会按线拦(me, customer.id) ? { 别线: true } : {}) } : null,
         ...(企 && 凭证们.length ? { 无效凭证: 凭证们 } : {}),
         // WhatsApp 也是号码：共享试用区和电话一样打码
         extra: (() => { const x = 取档案(customer.extra); return { ...x, whatsapp: x.whatsapp && 号(x.whatsapp), wechat: 文字(x.wechat), email: 文字(x.email), alibabaId: 文字(x.alibabaId) }; })(),

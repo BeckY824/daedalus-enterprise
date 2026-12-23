@@ -34,6 +34,13 @@ vi.mock("@/lib/enterprise/reply-overdue", async (原) => {
   } };
 });
 
+/** 建给自己的分配方式 被算了几次：它绕过缓存重读整张组织 */
+const 算 = vi.hoisted(() => ({ 次: 0 }));
+vi.mock("@/lib/project/self-assign-mode", async (原) => {
+  const m = await 原<typeof import("@/lib/project/self-assign-mode")>();
+  return { ...m, 建给自己的分配方式: (...a: Parameters<typeof m.建给自己的分配方式>) => { 算.次++; return m.建给自己的分配方式(...a); } };
+});
+
 import { SignJWT } from "jose";
 import { prisma } from "@/lib/prisma";
 import { readSecret } from "@/lib/secret";
@@ -45,7 +52,7 @@ import { 签视图票, 视图票 } from "@/lib/enterprise/view-as";
 import { 公海客户先领取话 } from "@/lib/enterprise/pool-rules";
 import { 看全部 } from "@/lib/team-scope";
 import { 沟通都不能记话 } from "@/lib/project/follow-needs-project";
-import { 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
+import { 不是这位客户项目话, 市场管理一键话, 要判市场一键话, 要确认一键话 } from "@/lib/project/follow-needs-project-text";
 import { 市场判定开关key } from "@/lib/enterprise/market-judge-core";
 import { 超时转生效key } from "@/lib/enterprise/reply-overdue";
 import { 设公司自定日 } from "@/lib/enterprise/cn-workday";
@@ -54,6 +61,7 @@ import { 不算补建 } from "@/lib/project/system-created";
 import { 默认组织规则 } from "@/lib/project/org-rules";
 import { saveFollowUp } from "@/app/(app)/customers/[id]/actions";
 import { 一键建培育项目, 能一键建培育, 给客户建项目 } from "@/app/(app)/customers/[id]/project-actions";
+import { 记项目沟通Action } from "@/app/(app)/projects/actions";
 import { 北京日期 } from "./helpers/beijing-date";
 
 type 人 = typeof mocks.user;
@@ -243,6 +251,16 @@ describe("服务端拒，一个都不建", () => {
     expect(await 以(甲, () => 一键建培育项目(c))).toMatchObject({ ok: true });
   });
 
+  it("只问摆不摆按钮时不去算分配方式：客户详情每次打开都问，算它要绕过缓存重读整张组织，30 人同时开就慢", async () => {
+    const 自己的 = await 客户(甲.id), 别人的 = await 客户(乙.id);
+    算.次 = 0;
+    expect(await 以(甲, () => 能一键建培育(自己的))).toEqual({ 能: true });
+    await 以(总管, () => 能一键建培育(别人的));
+    expect(算.次).toBe(0);
+    expect((await 以(甲, () => 一键建培育项目(自己的))).ok).toBe(true);
+    expect(算.次).toBeGreaterThan(0); // 真建的时候照旧要算
+  });
+
   it("公海客户：先领取", async () => {
     const c = await 客户(甲.id);
     await prisma.customerPool.create({ data: { customerId: c, reason: "手动" } });
@@ -260,4 +278,27 @@ it("到持有上限：自己建照建，和向导一样", async () => {
   expect(await 以(甲, () => 一键建培育项目(一))).toMatchObject({ ok: true });
   expect(await 向导建(甲, 二, 4)).toMatchObject({ ok: true });
   expect(await 在推(一)).toHaveLength(1);
+});
+
+describe("从客户页记沟通，项目是别家客户的（关联进来的）", () => {
+  const 记 = (projectId: string, 客户页?: string) => 以(甲, () => 记项目沟通Action(projectId, {
+    type: "PHONE", content: "聊了需求，对方想要报价", occurredAt: `${北京日期()} 00:00`, 阶段: "线索", 下一步: "发报价", 下一步时间: `${北京日期(1)} 10:00`,
+  } as never, undefined, undefined, 客户页));
+  const 条数 = () => 看全部(() => prisma.followUp.count());
+
+  it("这位客户没有在推项目、能一键建：拦下，一条都不写；这位客户自己的项目、别处（不带客户页）照记", async () => {
+    const [本, 别] = [await 客户(甲.id), await 客户(甲.id)];
+    const 别家 = await 项目(别, 甲.id);
+    expect(await 记(别家.id, 本)).toEqual({ ok: false, error: 不是这位客户项目话 });
+    expect(await 条数()).toBe(0);
+    expect(await 记(别家.id, 别)).toMatchObject({ ok: true });
+    expect(await 记(别家.id)).toMatchObject({ ok: true });
+  });
+
+  it("这位客户自己有在推项目：照旧能记到关联项目上", async () => {
+    const [本, 别] = [await 客户(甲.id), await 客户(甲.id)];
+    await 项目(本, 甲.id);
+    const 别家 = await 项目(别, 甲.id);
+    expect(await 记(别家.id, 本)).toMatchObject({ ok: true });
+  });
 });

@@ -15,6 +15,7 @@ import { loadWatchlistPage } from "@/lib/sentinel-data";
 import HomeChat, { type Suggestion } from "./HomeChat";
 import StartCard from "./StartCard";
 import { 读对话 } from "./threads";
+import { 最近客户 } from "../global-search";
 import { 数逾期跟进 } from "@/lib/overdue";
 import { 带币种, 签约合计 } from "@/lib/money-db";
 import { 数提醒 } from "@/lib/reminders-db";
@@ -36,8 +37,9 @@ import { 能导入导出 } from "@/lib/enterprise/import-perm";
 import { 数新线索, 数待分配 } from "@/lib/project/list";
 import { 数首页卡 } from "@/lib/project/home-cards-db";
 import { 待我复核的 } from "@/lib/project/lead-verify";
+import { 并代判, 我能代判的稳 } from "@/lib/project/lead-verify-proxy-list";
 import { 权限组织, 读组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 角色不能新建话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 是管理层, 有业务角色, 被新建限角色拦, 角色不能新建话, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 我能放弃的 } from "@/lib/enterprise/lead-giveup";
 import GiveUpHomeTodo from "./GiveUpHomeTodo";
 import { 待我审的划转行 } from "../projects/legacy-transfer-slot";
@@ -53,7 +55,10 @@ export const dynamic = "force-dynamic";
 
 /** 客户自己部署的服务器（企业版、自部署网页版）：空库那张「开始」卡不说「数据只在你的电脑上」 */
 const 自己服务器 = () => !multiTenant();
-/** 企业版能导入的人（import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */
+/** 企业版能导入的人（设了「只看某人」的管理员也算，导入那颗由 只看挡 灰掉，别的管理入口照旧，T-0929；import-perm.ts，和设置里「导入记录」同一个口径）：空库「开始」卡的主按钮是去企业版导入（企业版不给灌演示数据，见 demo-data.ts） */
+/** 首页摆不摆新建：角色被限、设了「只看某人」（T-0929）都不摆 */
+const 新建拦 = (user: { id: string; role: string }, org: Awaited<ReturnType<typeof 权限组织>>) => 被新建限角色拦(user, org) || !!只看的人(org, user.id);
+const 只看挡 = async (user: { id: string }) => (只看的人(await 权限组织(), user.id) ? 只看某人话 : undefined);
 const 去导入 = async (user: { id: string; role: string }) => 企业版() && !multiTenant() && (await 能导入导出(user));
 /** 企业版首页输入框底下的示例：点了只填进输入框（kind "fill"），不直接发、不扣次数 */
 const 业务员示例: Suggestion[] = [
@@ -102,8 +107,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   // 企业版首页一行「自动分配：前面约 N 条轮到你」（11-18）：参加自动分配的销售才有，首页加载时现算；算不出来不挡首页
   const 轮到 = 企业版() ? await 我的轮到(await 读组织(), user.id).catch((e) => { console.error("[快轮到] 首页没算出来", e); return null; }) : null;
   // 企业版首页待办「待我复核」（审核 11-18 节点 P2-3，P-线索-02 / 03）：和项目列表、客户页同一份数据（能拍板的人）；读不出来不挡首页
-  const 待复核们 = 企业版() ? (await 待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; })).map((r) => ({ ...r, 更新于: r.更新于.toISOString() })) : [];
-  const 待复核 = 待复核们.length ? <VerifyInbox 们={待复核们} 首页 /> : undefined;
+  const [待复核原, 代判] = 企业版() ? await Promise.all([待我复核的(user).catch((e) => { console.error("[待我复核] 首页没读出来", e); return []; }), 我能代判的稳(user)]) : [[], { 们: [], 还有: false }];
+  const 待复核们 = 并代判(待复核原, 代判);
+  const 待复核 = 待复核们.length || 代判.还有 ? <VerifyInbox 们={待复核们} 还有={代判.还有} 首页 /> : undefined;
   // 首页待办里去项目的（待回复主题 / 客户、新分到你的线索）：直接给项目页会跳去的地址，一次算（跳转优化 PR-A：不经过重定向那段空白；待复核的 待我复核的 自己带着）
   const 能放弃原 = await 能放弃P;
   const 直达 = 企业版() ? await 项目链接们(user, [待回复主题原?.最早?.projectId, 待回复客户原?.最早?.projectId, ...能放弃原.map((x) => x.projectId)]).catch((e) => { console.error("[首页待办] 项目直达地址没算出来，照旧去项目页", e); return new Map<string, string>(); }) : new Map<string, string>();
@@ -135,11 +141,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     const 学员数 = await 客户总数();
     if (学员数 === 0 && (await 数线索(只用项目)) === 0) {
       // StartCard 自带那句「欢迎使用 <产品名>」，这里不再叠一个页头
-      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 企业版={企业版()} 能新建={!被新建限角色拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
+      return <StartCard 自己服务器={自己服务器()} 去导入={await 去导入(user)} 只看挡话={await 只看挡(user)} 企业版={企业版()} 能新建={!新建拦(user, await 权限组织())} 产品名={自定产品名() ?? undefined} />;
     }
     // 老的数据看板（Board / DashboardView）10-28 删了：企业版只用项目，没配 AI 的首页一律是这一屏
     // 「去设置里配 AI」那个按钮：能改后台设置的人才摆（企业版 = 总管理，11-01 只认业务角色）
-    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!被新建限角色拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} />;
+    return <NoAiHome 管理员={企业版() ? 能改后台设置(user, await 权限组织()) : user.role === "ADMIN"} 能新建={!新建拦(user, await 权限组织())} 找谁={企业版() ? "总管理" : "管理员"} 待分配={待分配} 待回复主题={待回复主题} 待回复客户={待回复客户} 轮到={轮到} 待复核={待复核} 放弃条={放弃条} 超上限们={超上限们} 回收暂停={回收暂停} 接收状态={接收状态} />;
   }
 
   if (只用项目) {
@@ -164,7 +170,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       企 ? 负责人候选() : null,
       企 ? 新建分配方式数据(user) : null,
     ]);
-    const 不能新建话 = 被新建限角色拦(user, await 权限组织()) ? 角色不能新建话 : null;
+    const 新建组织 = await 权限组织();
+    const 不能新建话 = 只看的人(新建组织, user.id) ? 只看某人话 : 被新建限角色拦(user, 新建组织) ? 角色不能新建话 : null;
     // 卡上负责人下拉把暂停接收的人置灰写原因（T-0384；自己不灰）
     const 暂停话们 = 企 ? await 暂停置灰话们除(user.id) : {};
     const 新线索企业格 = 候选 && 分配
@@ -195,9 +202,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         context=""
         models={models}
         自己服务器={自己服务器()}
-        去导入={await 去导入(user)}
+        去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
         企业版
-        能新建={!被新建限角色拦(user, await 权限组织())}
+        能新建={!新建拦(user, await 权限组织())}
         产品名={自定产品名() ?? undefined}
         待分配={待分配}
         待回复主题={待回复主题}
@@ -213,6 +220,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         新线索企业={新线索企业格}
         空库={学员数 === 0 && 线索数 === 0 && myPlans === 0 && 没做完的待办 === 0}
         指标卡={卡}
+        最近客户={最近客户}
+        用户id={user.id}
       />
     );
   }
@@ -310,9 +319,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       models={models}
       /* 一条业务数据都没有：首页换成一张「开始」卡，不摆信号也不摆指标 */
       自己服务器={自己服务器()}
-      去导入={await 去导入(user)}
+      去导入={await 去导入(user)} 只看挡话={await 只看挡(user)}
       企业版={企业版()}
-      能新建={!被新建限角色拦(user, await 权限组织())}
+      能新建={!新建拦(user, await 权限组织())}
       产品名={自定产品名() ?? undefined}
       空库={学员数 === 0 && 线索数 === 0 && mine.total === 0 && myPlans === 0 && 没做完的待办 === 0}
       信号={{

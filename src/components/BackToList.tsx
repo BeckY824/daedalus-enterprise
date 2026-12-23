@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * 详情页页头上面那一行「← 回到客户列表（第 N 页）」（员工反馈 1A，规矩见 lib/list-return.ts）：
+ * 详情页页头上面那一行「← 返回客户列表（第 N 页）」（员工反馈 1A，规矩见 lib/list-return.ts）：
  * 回最近看的那张列表的原地址（筛选、排序、页码、页签），滚动由外壳上的 ListMemory 滚回去（components/ListReturn.tsx）
  */
 import { useMemo, useSyncExternalStore } from "react";
@@ -19,7 +19,7 @@ export function useRememberedLists() {
 }
 
 /**
- * 详情页页头「← 回到客户列表（第 N 页）」：回最近看的那张列表、原来的筛选和页码（滚动由 ListMemory 滚回去）。
+ * 详情页页头「← 返回客户列表（第 N 页）」：回最近看的那张列表、原来的筛选和页码（滚动由 ListMemory 滚回去）。
  * 没记过（从通知、收藏、别人发的链接进来）就回 默认 那张列表的第 1 页
  */
 export default function BackToList({ 默认 = "客户" }: { 默认?: 列表种 }) {

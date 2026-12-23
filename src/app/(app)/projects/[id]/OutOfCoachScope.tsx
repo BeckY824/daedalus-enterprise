@@ -1,4 +1,5 @@
 import BackToList from "@/components/BackToList";
+import NavGone from "@/components/NavGone";
 import { 不在负责范围话 } from "@/lib/enterprise/coach-scope";
 
 /**
@@ -6,7 +7,7 @@ import { 不在负责范围话 } from "@/lib/enterprise/coach-scope";
  */
 export default function OutOfCoachScope() {
   return (
-    <div className="rec-page ui-v2" data-testid="coach-out-of-scope">
+    <NavGone><div className="rec-page ui-v2" data-testid="coach-out-of-scope">
       <div className="back-to-list-row"><BackToList /></div>
       <div className="rec-head">
         <div className="rec-head-id">
@@ -15,6 +16,6 @@ export default function OutOfCoachScope() {
           </div>
         </div>
       </div>
-    </div>
+    </div></NavGone>
   );
 }

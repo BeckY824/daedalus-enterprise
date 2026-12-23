@@ -14,14 +14,22 @@
  * 超时回收、离职交接、导入、撤销、跟着客户 / 项目一起进公海的、建项目向导「公海捞取」（分配放行）不走这里。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 验一行号码, type 号码种类 } from "./customer-v2";
+import { 像账号名, 要手机号话 } from "./at-name";
+import { 验一行号码, 内置号码种类, 自定种类前缀, type 号码种类 } from "./customer-v2";
 import { 号码种类表, 种类叫法, 联系人号码们 } from "./customer-v2-db";
 
 type 库 = Pick<Prisma.TransactionClient, "customer" | "project">;
 type 种类表 = readonly 号码种类[];
 
 export const 退回补号尾 = "，改好再退回公海";
-export const 联系方式空话 = "联系方式是空的，先给联系人补上号码再退回公海";
+/** 谁能删见 permissions-delete 能删除：负责人本人（销售、销管、渠运）和系统管理员 */
+const 要不到尾 = "；确实要不到的，请客户负责人本人或系统管理员删除";
+export const 联系方式空话 = `联系方式是空的，先给联系人补上号码再退回公海${要不到尾}`;
+/** 填的是账号名、没有手机号（用户 12-23）：改不好的，说清先去要手机号 */
+export const 没手机号尾 = `，没有手机号，先向客户要到手机号再退${要不到尾}`;
+
+/** 这批联系人里另有能用的手机号：只说删掉这一行，不引人删客户 */
+export const 删这行尾 = "，删掉这一行再退回公海";
 
 /** 事务外先读号码类型字典（要读设置），再把表交给下面两个 */
 export const 退回号码种类表 = 号码种类表;
@@ -37,13 +45,21 @@ function 并进(们: Map<string, 联系人行>, p: { contact: 带删行 | null; 
   for (const c of [p.contact, ...p.contactLinks.map((x) => x.contact)]) if (c && !c.deletedAt && !们.has(c.id)) 们.set(c.id, c);
 }
 
+/** 这位联系人有没有验得过的手机号（占位号不算；老的 WhatsApp 号码并入手机，按手机号验） */
+const 有手机号 = (c: 联系人行): boolean =>
+  联系人号码们(c, c.contactMethods).some((x) => ["phone", "whatsapp"].includes(x.kind) && !!x.value.trim() && 验一行号码({ 名: "手机", kind: "phone", 验: "手机号" }, x.value).ok);
+
 /** 一位联系人的号码：返回 [号码个数, 第一句错话] */
-function 查联系人(表: 种类表, c: 联系人行): [number, string | null] {
+function 查联系人(表: 种类表, c: 联系人行, 另有号: boolean): [number, string | null] {
   const 号们 = 联系人号码们(c, c.contactMethods);
   for (const 号 of 号们) {
     const 种 = 表.find((x) => x.kind === 号.kind) ?? { 名: 种类叫法(表, 号.kind), kind: 号.kind };
     // 查的是库里已有的号，占位号这条（P-全局-06）管的是新填，这里照旧放过
     const r = 验一行号码(种, 号.value, { 放过占位: true });
+    // 已经撤掉、不认识的类型里存着账号名的（用户 12-23）：同样不算有联系方式
+    const 不认识 = !号.kind.startsWith(自定种类前缀) && !内置号码种类.some((x) => x.kind === 号.kind);
+    if ((不认识 && 像账号名(号.value)) || (!r.ok && r.error.includes(要手机号话)))
+      return [号们.length, `联系人「${c.name || "未注明"}」的${种.名}「${号.value}」是 WhatsApp 用户名${另有号 ? 删这行尾 : 没手机号尾}`];
     if (!r.ok) return [号们.length, `联系人「${c.name || "未注明"}」的${r.error}${退回补号尾}`];
   }
   return [号们.length, null];
@@ -52,8 +68,9 @@ function 查联系人(表: 种类表, c: 联系人行): [number, string | null] 
 /** 一串联系人：没错没空返回 null */
 function 判(联系人们: readonly 联系人行[], 表: 种类表): string | null {
   let 个数 = 0;
+  const 另有号 = 联系人们.some(有手机号);
   for (const c of 联系人们) {
-    const [n, 错] = 查联系人(表, c);
+    const [n, 错] = 查联系人(表, c, 另有号);
     if (错) return 错;
     个数 += n;
   }

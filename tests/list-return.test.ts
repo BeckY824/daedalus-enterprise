@@ -1,5 +1,5 @@
 /**
- * 列表记住位置 + 「回到列表」（员工反馈 1A，lib/list-return.ts）：纯函数和读写。
+ * 列表记住位置 + 「返回列表」（员工反馈 1A，lib/list-return.ts）：纯函数和读写。
  * 真浏览器里回来后筛选、页码、滚动还在，见 e2e-ent/list-return.spec.ts。
  * 这里没有 window：读写走模块里的内存兜底（和存储被禁时同一条路）。
  */
@@ -34,18 +34,18 @@ describe("页码和文字", () => {
     expect(页码of("/customers?page=2.5")).toBe(1);
   });
 
-  it("「回到客户列表（第 7 页）」；第 1 页不写页码；客户跟着业务叫法；公海、项目", () => {
-    expect(回列表文字("客户", "/customers?page=7")).toBe("回到客户列表（第 7 页）");
-    expect(回列表文字("客户", "/customers?keyword=a")).toBe("回到客户列表");
-    expect(回列表文字("客户", "/customers", "学员")).toBe("回到学员列表");
-    expect(回列表文字("公海", "/pool?page=3")).toBe("回到公海（第 3 页）");
-    expect(回列表文字("项目", "/projects")).toBe("回到项目列表");
-    expect(回列表文字("线索", "/leads?page=2")).toBe("回到线索列表（第 2 页）");
+  it("「返回客户列表（第 7 页）」；第 1 页不写页码；客户跟着业务叫法；公海、项目", () => {
+    expect(回列表文字("客户", "/customers?page=7")).toBe("返回客户列表（第 7 页）");
+    expect(回列表文字("客户", "/customers?keyword=a")).toBe("返回客户列表");
+    expect(回列表文字("客户", "/customers", "学员")).toBe("返回学员列表");
+    expect(回列表文字("公海", "/pool?page=3")).toBe("返回公海（第 3 页）");
+    expect(回列表文字("项目", "/projects")).toBe("返回项目列表");
+    expect(回列表文字("线索", "/leads?page=2")).toBe("返回线索列表（第 2 页）");
     // 项目模式页名叫「新线索」，返回字和页名一致（#381 实操）
-    expect(回列表文字("线索", "/leads", "客户", "新线索")).toBe("回到新线索列表");
-    expect(回列表文字("渠道", "/channels")).toBe("回到渠道列表");
-    expect(回列表文字("联系人", "/contacts?keyword=a")).toBe("回到联系人列表");
-    expect(回列表文字("跟进", "/follow-ups/plans")).toBe("回到跟进计划");
+    expect(回列表文字("线索", "/leads", "客户", "新线索")).toBe("返回新线索列表");
+    expect(回列表文字("渠道", "/channels")).toBe("返回渠道列表");
+    expect(回列表文字("联系人", "/contacts?keyword=a")).toBe("返回联系人列表");
+    expect(回列表文字("跟进", "/follow-ups/plans")).toBe("返回跟进计划");
   });
 });
 

@@ -5,8 +5,8 @@
  *
  * 来源四种：默认（没人拨过）/ 场景包「X」（最近一次改它的就是场景包）/ 手动改过 / 授权未含 / 恒开；读不出的写「—」。
  */
-import { 开关表, 开关组们, type 开关键 } from "@/lib/enterprise/switch-table";
-import { 能力表, 能力层级, type 能力key } from "@/lib/capability-data";
+import { 开关表, 开关组们, 开关话, type 开关键 } from "@/lib/enterprise/switch-table";
+import { 能力表, 能力层级, 没界面的能力, type 能力key } from "@/lib/capability-data";
 import { 高危等级, type 包名, type 高危 } from "@/lib/scene-packs";
 
 export type 来源种 = "默认" | "场景包" | "手动" | "开通或手动" | "授权未含" | "恒开" | "—";
@@ -85,18 +85,20 @@ export function 值话of(k: 开关键, v: boolean | string, 入: Pick<全览入�
 export function 全览(入: 全览入参): 全览行[] {
   const 行们: 全览行[] = [];
   const 包们 = [...(入.最近包 ? [入.最近包] : []), ...(入.往次包 ?? [])];
+  // 没开通每人每月限额：不写「配额」，「不设配额」那行收起（同设置页组织规则，T-0920）
+  const 没限额 = 入.能力[能力表.每人限额]?.有效 === false;
   for (const s of 开关表) {
     const v = 入.值[s.k];
-    if (v === undefined) continue;
+    if (v === undefined || (没限额 && s.k === "no_quota")) continue;
     const 上 = 入.上次[s.k];
     const at = !上 ? null : "比不出" in 上 ? "比不出" : 上.at;
     const 组名 = 开关组们.find((g) => g.id === s.g)?.名 ?? "";
     const { 来源, 话 } = 来源of(s.k, at, v === s.默认, 包们);
-    行们.push({ 键: s.k, 名: s.名, 组: 组名, 种: "开关", 值: v, 值话: 值话of(s.k, v, 入), 来源, 来源话: 话, 级: 高危等级(s.k) });
+    行们.push({ 键: s.k, 名: 开关话(s.名, 没限额), 组: 组名, 种: "开关", 值: v, 值话: 值话of(s.k, v, 入), 来源, 来源话: 话, 级: 高危等级(s.k) });
   }
   const 名of = (k: string) => Object.entries(能力表).find(([, x]) => x === k)?.[0] ?? k;
   for (const k of Object.values(能力表)) {
-    if (k === "scene-pack" || k === 能力表.豁免) continue; // 入口本身，不是被切的东西；豁免只有组织规则那一个开关，不另摆一行
+    if (k === "scene-pack" || k === 能力表.豁免 || 没界面的能力.includes(k)) continue; // 入口本身，不是被切的东西；豁免只有组织规则那一个开关，不另摆一行；没界面的五项这里「开回」开不了
     const c = 入.能力[k];
     if (!c) continue;
     const 层 = 能力层级(k);

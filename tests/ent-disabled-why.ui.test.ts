@@ -33,6 +33,7 @@ beforeAll(async () => {
       const 申请={id:'r1',userId:'u1',申请人:'申请人甲',kind:'customer',targetId:'t1',名称:'客户甲',reason:'客户要求',createdAt:'2000-01-02T03:04:05.000Z',day:'2000-01-02'};
       function 壳(){const [灰,set灰]=useState(true);return <div onClick={()=>{window.__行=(window.__行??0)+1}} style={{padding:80}}>
         <button id='前'>前</button><WhyOff why={灰?'先选一位，才能点':null} testid='壳'><Button disabled={灰} onClick={()=>{window.__点=1}}>动作</Button></WhyOff><button id='后' onClick={()=>set灰(!灰)}>后</button><i id='空'>空处</i></div>}
+      function 存完(){const [灰,set灰]=useState(true);return <div style={{padding:80}}><WhyOff why={灰?'还没改动':null} testid='壳'><Button disabled={灰}>动作</Button></WhyOff><button id='变' onClick={()=>set灰((v)=>!v)}>变</button></div>}
       function 弹层(){const [灰,set灰]=useState(false);const [开,set开]=useState(true);return <div style={{padding:'20px 80px 300px'}}>
         <WhyOff why={灰?'等复核，先不能推':null} testid='壳' on点灰={()=>{window.__拦=(window.__拦??0)+1}}>
           <Popover open={开} trigger='click' placement='bottomLeft' content={<div><Input.TextArea aria-label='补填'/><Button onClick={()=>set开(false)}>取消</Button></div>}><Button disabled={灰}>完成节点</Button></Popover>
@@ -44,6 +45,8 @@ beforeAll(async () => {
         弹层:()=><弹层/>,速记:()=><速记/>,
         合同:()=><Contracts 数据={{projectId:'p1',合同们:[],合计:[],能写:true,结算已确认:false,项目格:{数:null,币:null}}}/>,
         壳:()=><壳/>,
+        存完:()=><存完/>,
+        飞书行:()=><table className='fi-table'><tbody><tr><td>发</td><td>时</td><td><WhyOff why='先选客户'><Button disabled>写入</Button></WhyOff><Button>标为已看</Button><Button>忽略</Button></td></tr></tbody></table>,
         后果:()=><Consequence open 题='退回公海？' 后果={[{标:'之后',话:'谁都能领'}]} 原因={{选项:['联系不上','其他'],叫:'退回原因'}} 须知='我知道了' 是='退回公海' 做={()=>{}} onClose={()=>{}}/>,
         转让:()=><Transfer open 题='把 2 位客户转给' 人们={[{value:'u2',label:'小张'}]} 原因选项={['工作量调整','其他']} 自己='me' 做={()=>{}} onClose={()=>{}}/>,
         审批:()=><Approvals 行们={[申请]} 上限={20} 记录={[]}/>,
@@ -63,7 +66,7 @@ async function 开(景: string, width = 1280, 触屏 = false) {
   const page = await ctx.newPage(); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://why-off.test/**", (r) => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><meta name='viewport' content='width=device-width'><div id='root'></div>" }));
-  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") }); await page.addScriptTag({ content: 包 });
+  await page.goto("http://why-off.test"); await page.addStyleTag({ content: 读全局样式() + fs.readFileSync(path.resolve("src/app/(app)/projects/[id]/contract-card.css"), "utf8") + fs.readFileSync(path.resolve("src/app/(app)/feishu-inbox/feishu-inbox.css"), "utf8") }); await page.addScriptTag({ content: 包 });
   await page.evaluate((n) => (window as unknown as { __go: (n: string) => void }).__go(n), 景);
   return { page, errors, 关: () => ctx.close() };
 }
@@ -225,6 +228,58 @@ it("390 合同卡新建：「保存」占满一行，和「取消」同宽", asy
     });
     expect(宽.钮).toHaveLength(2);
     for (const w of 宽.钮) expect(Math.abs(w - 宽.行)).toBeLessThan(1);
+    expect(await 不横滚(page)).toBe(true);
+  } finally { await 关(); }
+});
+
+it.each([390, 1280])("%i 合同卡金额认不出：原因写在金额格下面，不盖别的格、合同号点得进（T-0983）", async (屏) => {
+  const { page, 关 } = await 开("合同", 屏, 屏 === 390);
+  try {
+    await page.getByRole("button", { name: "新增合同" }).click();
+    await page.getByLabel("合同金额").fill("约5万");
+    await page.getByTestId("contract-form").locator(".fm-err").waitFor({ timeout: 3000 });
+    const 量 = await page.getByTestId("contract-form").evaluate((el) => {
+      const 框 = (e: Element) => { const r = e.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.top), r: Math.round(r.right), b: Math.round(r.bottom) }; };
+      const 行 = el.querySelectorAll(".pc-form-row")[1];
+      return { 因: 框(el.querySelector(".fm-err")!), 金额: 框(el.querySelector(".amt-cell .ant-input-number")!), 邻: [...el.querySelectorAll(".ant-input, .ant-select, .ant-input-number, .ant-btn")].map(框), 币: 框(行.querySelector(".ant-select")!) };
+    });
+    console.log("T-0983", 屏, JSON.stringify(量));
+    expect(量.因.y).toBeGreaterThanOrEqual(量.金额.b);
+    for (const k of 量.邻) expect(量.因.x >= k.r || 量.因.r <= k.x || 量.因.y >= k.b || 量.因.b <= k.y, JSON.stringify(k)).toBe(true);
+    expect(await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "认不出" }).count()).toBe(0);
+    await page.getByLabel("合同号").click({ timeout: 2000 });
+  } finally { await 关(); }
+});
+
+it("说明开着时按钮变成能点，之后又变灰（存完）：不自己弹；移开再停上去才弹", async () => {
+  const { page, errors, 关 } = await 开("存完");
+  const 变 = () => page.locator("#变").evaluate((el) => (el as HTMLButtonElement).click()); // 不动鼠标
+  try {
+    await page.getByTestId("壳").hover();
+    await 浮层(page, "还没改动").waitFor();
+    await 变();
+    await expect.poll(() => 浮层(page, "还没改动").count()).toBe(0);
+    await 变();
+    expect(await page.getByRole("button", { name: /动\s*作/ }).isDisabled()).toBe(true);
+    await page.waitForTimeout(400);
+    expect(await 浮层(page, "还没改动").count()).toBe(0);
+    await page.mouse.move(2, 2);
+    await page.getByTestId("壳").hover();
+    await 浮层(page, "还没改动").waitFor();
+    expect(errors).toEqual([]);
+  } finally { await 关(); }
+});
+
+it("390 飞书消息行：灰着的「写入」和另两颗一起撑满一行，按钮占满自己那一格", async () => {
+  const { page, 关 } = await 开("飞书行", 390, true);
+  try {
+    const 量 = await page.locator("td:last-child").evaluate((td) => {
+      const 右 = (el: Element) => el.getBoundingClientRect().right, 壳 = td.querySelector(".why-off")!, 宽 = (el: Element) => el.getBoundingClientRect().width;
+      return { 剩: 右(td) - Math.max(...[...td.children].map(右)), 壳: 宽(壳), 钮: 宽(壳.querySelector(".ant-btn")!), 已看: 宽(td.children[1]), 忽略: 宽(td.children[2]) };
+    });
+    expect(Math.abs(量.剩)).toBeLessThan(1);
+    expect(Math.abs(量.壳 - 量.钮)).toBeLessThan(1);
+    expect(量.壳).toBeGreaterThan(量.忽略 - 1);
     expect(await 不横滚(page)).toBe(true);
   } finally { await 关(); }
 });

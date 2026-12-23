@@ -10,15 +10,15 @@
 .set-mini-sw[aria-checked="true"] { background: var(--brand); }
 .set-mini-sw[aria-checked="true"]::after { transform: translateX(12px); }
 .set-mini-sw:focus { outline: none; }
-.set-mini-sw:focus-visible { box-shadow: var(--focus-ring); }
 /* 窄屏（目录横排）里这一行不撑满，跟着内容走 */
 @media (max-width: 1199px) { .set-only-row { flex: none; gap: var(--s3); } }
 
 /* T-0265：新角色 / 新类别输入框和「加上」分开 8px，各自 10px 圆角；「默认每人最多」等数字框同一个圆角 */
 .set-dict-add { display: flex; align-items: center; gap: 8px; margin-top: 4px; min-width: 0; }
-.set-dict-add > .ant-input { flex: 1 1 auto; min-width: 0; border-radius: 10px; }
-.set-dict-add > .ant-btn { flex: none; border-radius: 10px; }
-.set .set-hc-num, .set .set-hc-num .ant-input-number-input-wrap, .set .set-hc-num.ant-input-number-affix-wrapper { border-radius: 10px; }
+.set-dict-add > .ant-input { flex: 1 1 auto; min-width: 0; border-radius: var(--r-ctl); }
+.set-dict-add > :is(.ant-btn, .why-off) { flex: none; }
+.set-dict-add .ant-btn { border-radius: var(--r-ctl); }
+.set .set-hc-num, .set .set-hc-num .ant-input-number-input-wrap, .set .set-hc-num.ant-input-number-affix-wrapper { border-radius: var(--r-ctl); }
 
 /* T-0266：说明条（蓝点）不再贴着卡左边：补回左右内边距，点不再被卡边裁掉；左栏当前组只在底下那项上亮，组名不再另外变蓝 */
 .set .set-body .ant-alert.ant-alert-info { padding-inline: 12px; }

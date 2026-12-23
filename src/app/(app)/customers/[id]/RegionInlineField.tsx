@@ -8,6 +8,7 @@ import { 有值, 空值符 } from "@/lib/empty-value";
 import { 只读上下文, 只能看的格上下文, 资料改挡上下文 } from "./read-only";
 import { patchCustomerRegion } from "../actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { 真回车 } from "@/lib/enter-key";
 
 const 同 = (a: 客户地址, b: 客户地址) => 拼地址(a) === 拼地址(b) && (a.addrCountry ?? "") === (b.addrCountry ?? "");
 
@@ -109,7 +110,7 @@ export default function RegionInlineField({ customerId, value, 空时横线 = fa
         if (e.nativeEvent.isComposing) return;
         if (e.key === "Escape") return 放弃();
         // 国家下拉里回车是选项用的：等一拍，选中的值先进草稿再存
-        if (e.key === "Enter") setTimeout(() => void commit(), 0);
+        if (真回车(e)) setTimeout(() => void commit(), 0);
       }}
     >
       <div className="rec-field-k">所在地区</div>

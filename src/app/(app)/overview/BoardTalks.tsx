@@ -88,21 +88,20 @@ export default function BoardTalks({ 数, 段, 区间, 方式 = "", 只看自己
   const 时段钮 = (
     <>
             <Segmented
-              size="small"
               aria-label="时间范围"
               value={显段}
               onChange={(v) => 改({ t: v as 沟通段 })}
               options={沟通段们.map((k) => ({ value: k, label: 沟通段叫法[k] }))}
             />
             {显段 === "custom" && (
-              <CustomRangePicker size="small" 段={区间 ?? 读日期段()} 改={(d) => 改({ t: "custom", 区间: d })} />
+              <CustomRangePicker 段={区间 ?? 读日期段()} 改={(d) => 改({ t: "custom", 区间: d })} />
             )}
     </>
   );
   const 有效数 = 数.无效数 ? 沟通有效数(数) : null;
   return (
     <>
-    <div className="rtalk-bar" role="group" aria-label="沟通筛选">
+    <div className="rtalk-bar wmod wmod-bar" role="group" aria-label="沟通筛选">
       {有主题 && <TalkKindSwitch 当前="talk" />}
       {时段钮}
     </div>

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { App, Alert, Button, Card, Empty, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import { App, Alert, Button, Card, Popconfirm, Select, Space, Spin, Switch, Table, Tabs, Tag, Typography, Upload, type UploadFile } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { InboxOutlined } from "@ant-design/icons";
 import { fmtDate, smartTime } from "@/lib/utils";
 import { 来源名, 字段中文 } from "@/lib/enterprise-import/types";
@@ -14,8 +15,7 @@ import {
   正式导入一段,
   撤回一段,
   恢复一段,
-  冲突列表,
-  定这些冲突,
+  冲突列表, 定这些冲突,
   改同步,
   立即同步,
   从接口拉全量,
@@ -31,7 +31,7 @@ import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { useSettingsNote } from "./InlineNote";
 import { 出错原话 } from "@/lib/stale-deploy";
 import { 切换按钮样式 } from "@/lib/ent-import-switch";
-import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse";
+import { 是导入拒绝, type 导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写标题, 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip"; import { SchemeAct, SchemeBar, WhyOff } from "@/components/SchemeC";
 
 /**
  * 设置 → 企业版导入（只有 CRM_ENTERPRISE=1、管理员、不在共享试用区时才摆出来）。
@@ -64,7 +64,7 @@ export default function EnterpriseImportTab() {
   const [出错, set出错] = useState<string | null>(null);
   const [页签, set页签] = useState("import");
   /** 正在看的试跑报告（刚上传的、批次列表里点开的、接口拉全量出来的） */
-  const [看, set看] = useState<{ 批次Id: string; 报告: 试跑报告; 只读: boolean } | null>(null);
+  const [看, set看] = useState<{ 批次Id: string; 报告: 试跑报告; 只读: boolean; 没写格?: 没写格 } | null>(null);
   /** 正在一段一段跑的批次（导入 / 撤回 / 恢复），同一时间只跑一个 */
   const [跑, set跑] = useState<{ id: string; 话: string } | null>(null);
 
@@ -96,8 +96,8 @@ export default function EnterpriseImportTab() {
   }
   if (!概况) return <Spin style={{ display: "block", margin: "48px auto" }} />;
 
-  const 打开报告 = (批次Id: string, 报告: 试跑报告, 只读 = false) => {
-    set看({ 批次Id, 报告, 只读 });
+  const 打开报告 = (批次Id: string, 报告: 试跑报告, 只读 = false, 没写格?: 没写格) => {
+    set看({ 批次Id, 报告, 只读, 没写格 });
     set页签("import");
   };
 
@@ -134,11 +134,11 @@ export default function EnterpriseImportTab() {
 
   async function 写(b: 批次行) {
     const r = await 一直跑(b, "导入中", "applying", 正式导入一段);
-    if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}`);
+    if (r) 就地.success(`导入完成：新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，冲突 ${r.冲突}` : ""}${r.失败 ? `，失败 ${r.失败}` : ""}${没写格话(r.没写格) && `。${没写格话(r.没写格)}`}`);
   }
-  async function 撤(b: 批次行) {
-    const r = await 一直跑(b, "撤回中", "reverting", 撤回一段);
-    if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
+  async function 撤(b: 批次行) { // 旧窗口再点（头一段就早撤过）：不把上次的明细重弹一遍；中途别人先收尾的照旧弹结果（T-0954）
+    let 段 = 0; const r = await 一直跑(b, "撤回中", "reverting", (id) => { 段++; return 撤回一段(id); });
+    if (r?.早撤过 && 段 === 1) 就地.info("这批已经撤回过"); else if (r) (r.留下数 ? modal.warning : modal.success)({ title: r.留下数 ? `撤回完成，${r.留下数} 条没撤` : "整批撤回完成", content: 撤回的话(r, "撤回", b.新建) });
   }
   async function 恢复(b: 批次行) {
     const r = await 一直跑(b, "恢复中", "restoring", 恢复一段);
@@ -149,7 +149,7 @@ export default function EnterpriseImportTab() {
     try {
       const r = await 取试跑报告(b.id);
       if (!r) return 就地.warning("这一批没有存报告");
-      打开报告(b.id, r.报告, r.状态 !== "preview");
+      打开报告(b.id, r.报告, r.状态 !== "preview", r.没写格);
     } catch (e) {
       就地.error(错话(e));
     }
@@ -184,7 +184,7 @@ export default function EnterpriseImportTab() {
       dataSource={概况.批次们}
       pagination={{ pageSize: 20, showSizeChanger: false, hideOnSinglePage: true }}
       locale={{ emptyText: "还没有导入过" }}
-      expandable={{
+      expandable={{ fixed: true, // 展开的内容按看得见的宽折行，不跟着表横滚（T-0944）
         rowExpandable: (b) => b.失败明细.length > 0 || !!b.撤回账,
         expandedRowRender: (b) => (
           <Space orientation="vertical" size={6} style={{ display: "flex" }}>
@@ -202,7 +202,7 @@ export default function EnterpriseImportTab() {
                 · {s}
               </Typography.Text>
             ))}
-            {b.失败明细.length > 0 && <Typography.Text type="danger">没写进去的：</Typography.Text>}
+            {b.失败明细.length > 0 && <Typography.Text type="danger">{没写标题(b.失败, b.没写格)}</Typography.Text>}
             {b.失败明细.map((s, i) => (
               <Typography.Text key={`f${i}`} type="secondary">
                 · {s}
@@ -237,24 +237,24 @@ export default function EnterpriseImportTab() {
           title: "",
           width: 190,
           render: (_, b) => {
-            const 忙 = !!跑;
+            const 写挡 = 概况.写挡话, 忙 = !!跑 || !!写挡;
             switch (b.状态) {
               case "preview":
                 return (
                   <Space size={8}>
                     <Button data-set-id="enterprise.act.enterpriseimporttab2" size="small" onClick={() => void 看报告(b)}>看报告</Button>
-                    <Popconfirm title="不要这次试跑了？" okText="不要了" onConfirm={() => void 丢(b)}>
-                      <Button size="small" type="text" danger>丢掉</Button>
-                    </Popconfirm>
+                    <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} okText="不要了" onConfirm={() => void 丢(b)}>
+                      <Button size="small" type="text" danger disabled={!!写挡}>丢掉</Button>
+                    </Popconfirm></WhyOff>
                   </Space>
                 );
               case "applying":
-                return <Button data-set-id="enterprise.act.enterpriseimporttab3" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 写(b)}>接着导入</Button>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab3" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 写(b)}>接着导入</Button></WhyOff>;
               case "done":
                 return (
                   <Space size={8}>
-                    {b.类型 === "full" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
-                    <Popconfirm
+                    {b.类型 !== "resolve" && <Button data-set-id="enterprise.act.enterpriseimporttab4" size="small" type="text" onClick={() => void 看报告(b)}>报告</Button>}
+                    <WhyOff why={写挡}><Popconfirm disabled={!!写挡}
                       title="整批撤回？"
                       description="这批新建的删掉（进回收站），更新过的还原成导入前。导入之后又被人改过的不动，撤完会列出来。之后还能恢复。"
                       okText="撤回"
@@ -262,19 +262,19 @@ export default function EnterpriseImportTab() {
                       onConfirm={() => void 撤(b)}
                     >
                       <Button size="small" danger disabled={忙}>撤回</Button>
-                    </Popconfirm>
+                    </Popconfirm></WhyOff>
                   </Space>
                 );
               case "reverting":
-                return <Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab5" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 撤(b)}>接着撤回</Button></WhyOff>;
               case "reverted":
                 return (
-                  <Popconfirm title="把撤回的恢复回来？" okText="恢复" onConfirm={() => void 恢复(b)}>
+                  <WhyOff why={写挡}><Popconfirm title="把撤回的恢复回来？" disabled={!!写挡} okText="恢复" onConfirm={() => void 恢复(b)}>
                     <Button size="small" disabled={忙}>恢复</Button>
-                  </Popconfirm>
+                  </Popconfirm></WhyOff>
                 );
               case "restoring":
-                return <Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button>;
+                return <WhyOff why={写挡}><Button data-set-id="enterprise.act.enterpriseimporttab6" size="small" disabled={忙} loading={跑?.id === b.id} onClick={() => void 恢复(b)}>接着恢复</Button></WhyOff>;
               default:
                 return null;
             }
@@ -302,7 +302,7 @@ export default function EnterpriseImportTab() {
                 key={看.批次Id}
                 批次Id={看.批次Id}
                 报告={看.报告}
-                只读={看.只读}
+                只读={看.只读} 没写格={看.没写格}
                 概况={概况}
                 on改了={(r) => set看((x) => (x ? { ...x, 报告: r } : x))}
                 on完了={() => {
@@ -313,14 +313,14 @@ export default function EnterpriseImportTab() {
               />
             </Space>
           ) : (
-            <UploadPane on出报告={(id, r) => { 打开报告(id, r); void 载入(); }} />
+            <UploadPane 写挡={概况.写挡话} on出报告={(id, r) => { 打开报告(id, r); void 载入(); }} />
           ),
         },
         { key: "batches", label: "批次", children: 批次表 },
         {
           key: "conflicts",
           label: 概况.待定冲突 ? `冲突（${概况.待定冲突}）` : "冲突",
-          children: <ConflictPane on变了={() => void 载入()} />,
+          children: <ConflictPane 写挡={概况.写挡话} on变了={() => void 载入()} />,
         },
         {
           key: "sync",
@@ -336,7 +336,7 @@ export default function EnterpriseImportTab() {
 
 /* ───────────────────────── 导入：传文件 ───────────────────────── */
 
-function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: 试跑报告) => void }) {
+function UploadPane({ 写挡, on出报告 }: { 写挡: string | null; on出报告: (批次Id: string, 报告: 试跑报告) => void }) {
   // 不弹顶部提示（原型 g.notice）：成没成写在这一块底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
   const 视图中 = useViewAs();
@@ -368,23 +368,23 @@ function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: �
         title="从飞书 / 钉钉导出 Excel 传上来，先试跑出报告，看过再正式导入"
         description="客户、联系人、商机、跟进记录可以分几个文件一起传，也可以放在一个 Excel 的几个工作表里。AI 认列和清洗（重名、负责人对不上、阶段名不同），用的是你们自己在「AI 设置」里填的 Key；没填就只按规则认。每条记下原系统 ID，以后再导同一批只更新变了的。"
       />
-      <Upload.Dragger data-set-id="enterprise.upload"
+      <WhyOff why={视图中 ? 视图外部话 : 写挡} className="why-off-block"><Upload.Dragger data-set-id="enterprise.upload"
         multiple
         accept=".xlsx,.csv"
         fileList={文件们}
         beforeUpload={() => false}
         onChange={({ fileList }) => set文件们(fileList.slice(-10))}
-        disabled={传 || 视图中}
+        disabled={传 || 视图中 || !!写挡}
       >
         <p className="ant-upload-drag-icon">
           <InboxOutlined />
         </p>
         <p className="ant-upload-text">点这里或把文件拖进来</p>
         <p className="ant-upload-hint">.xlsx / .csv，最多 10 个文件，合计 200 MB 以内</p>
-      </Upload.Dragger>
-      <Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中} title={视图中 ? 视图外部话 : undefined} loading={传} onClick={() => void 试跑()}>
+      </Upload.Dragger></WhyOff>
+      <WhyOff why={视图中 ? 视图外部话 : 写挡 || (!文件们.length && "先选文件")}><Button data-set-id="enterprise.act.enterpriseimporttab8" type="primary" disabled={!文件们.length || 视图中 || !!写挡} loading={传} onClick={() => void 试跑()}>
         {传 ? "读文件、认列、清洗中…" : "试跑"}
-      </Button>
+      </Button></WhyOff>
       {提示条}
     </Space>
   );
@@ -394,13 +394,14 @@ function UploadPane({ on出报告 }: { on出报告: (批次Id: string, 报告: �
 
 const 每页冲突 = 50;
 
-function ConflictPane({ on变了 }: { on变了: () => void }) {
+function ConflictPane({ 写挡, on变了 }: { 写挡: string | null; on变了: () => void }) {
   const { modal } = App.useApp();
   // 不弹顶部提示（原型 g.notice）：成没成写在这一块底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
   const [页, set页] = useState(1);
   const [数据, set数据] = useState<冲突页 | null>(null);
   const [载, set载] = useState(false);
+  const [读错, set读错] = useState(false);
   const [选, set选] = useState<string[]>([]);
   const [定, set定] = useState<"采用原系统" | "保留我们" | null>(null);
 
@@ -408,8 +409,8 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
   const 拉 = useCallback(
     (p: number) =>
       冲突列表({ 跳过: (p - 1) * 每页冲突, 取: 每页冲突 })
-        .then(set数据)
-        .catch((e: unknown) => 就地.error(错话(e)))
+        .then((r) => { set数据(r); set读错(false); if (!r.条目.length && r.总数) set页(Math.ceil(r.总数 / 每页冲突)); }) // 当页定空了：退到有内容的末页
+        .catch((e: unknown) => { set读错(true); 就地.error(错话(e)); })
         .finally(() => set载(false)),
     [就地],
   );
@@ -449,8 +450,7 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
     }
   }
 
-  if (!数据) return <Spin style={{ display: "block", margin: "32px auto" }} />;
-
+  if (!数据) return 读错 ? <SchemeBar kind="warn" label="读取失败" role="alert" actions={<SchemeAct onClick={() => { set读错(false); void 拉(页); }}>重试</SchemeAct>}>没读出来，请重试</SchemeBar> : <Spin style={{ display: "block", margin: "32px auto" }} />;
   return (
     <Space orientation="vertical" size={12} style={{ display: "flex" }}>
       <Alert
@@ -460,19 +460,19 @@ function ConflictPane({ on变了 }: { on变了: () => void }) {
         description="原系统那边也改了同一条的，记在这里。选「采用原系统」会换成原系统的值（能整批撤回），选「保留我们」就不再提这几处。"
       />
       <Space wrap size={8}>
-        <Button data-set-id="enterprise.act.enterpriseimporttab9" disabled={!选.length || !!定} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
+        <WhyOff why={写挡 || (!选.length && "先勾选要定的冲突")}><Button data-set-id="enterprise.act.enterpriseimporttab9" disabled={!选.length || !!定 || !!写挡} loading={定 === "采用原系统"} onClick={() => void 定这些("采用原系统")}>
           采用原系统{选.length ? `（${选.length}）` : ""}
-        </Button>
-        <Button data-set-id="enterprise.act.enterpriseimporttab10" disabled={!选.length || !!定} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
+        </Button></WhyOff>
+        <WhyOff why={写挡 || (!选.length && "先勾选要定的冲突")}><Button data-set-id="enterprise.act.enterpriseimporttab10" disabled={!选.length || !!定 || !!写挡} loading={定 === "保留我们"} onClick={() => void 定这些("保留我们")}>
           保留我们{选.length ? `（${选.length}）` : ""}
-        </Button>
+        </Button></WhyOff>
       </Space>
       <Table data-set-id="enterprise.source"
         rowKey="id"
         size="middle"
         loading={载}
         dataSource={数据.条目}
-        locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有待定的冲突" /> }}
+        locale={{ emptyText: <EmptyBlock title="没有待定的冲突" /> }}
         rowSelection={{
           selectedRowKeys: 选,
           onChange: (k) => set选((k as string[]).slice(0, 200)),
@@ -526,7 +526,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
   const { modal } = App.useApp();
   // 不弹顶部提示（原型 g.notice）：成没成写在这一块底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
-  const 视图中 = useViewAs();
+  const 视图中 = useViewAs(), 写挡 = 概况.写挡话;
   const [忙, set忙] = useState<string | null>(null);
 
   /** 开关 / 频率改不成的原因（服务端返回，原样显示在开关旁） */
@@ -592,27 +592,27 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     />
                   )}
                   <Space wrap size={8}>
-                    <Switch data-set-id="enterprise.map_switch"
+                    <WhyOff why={写挡}><Switch data-set-id="enterprise.map_switch" disabled={!!写挡}
                       checked={设置.开}
                       loading={忙 === `开-${源}`}
                       onChange={(v) => void 改同步并显示(源, { 开: v }, `开-${源}`)}
-                    />
+                    /></WhyOff>
                     自动同步
-                    <Select data-set-id="enterprise.map_select"
+                    <WhyOff why={写挡}><Select data-set-id="enterprise.map_select" disabled={!!写挡}
                       size="small"
                       style={{ width: 120 }}
                       value={设置.频率}
                       options={[{ value: "每小时", label: "每小时" }, { value: "每晚", label: "每晚" }]}
                       onChange={(v) => void 改同步并显示(源, { 频率: v }, `频-${源}`)}
-                    />
+                    /></WhyOff>
                     {设置.频率 === "每晚" && (
-                      <Select data-set-id="enterprise.map_select"
+                      <WhyOff why={写挡}><Select data-set-id="enterprise.map_select" disabled={!!写挡}
                         size="small"
                         style={{ width: 200 }}
                         value={设置.几点}
                         options={Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${h}:00（服务器时间）` }))}
                         onChange={(v) => void 改同步并显示(源, { 几点: v }, `点-${源}`)}
-                      />
+                      /></WhyOff>
                     )}
                   </Space>
                   {开关话[源] ? (
@@ -621,23 +621,21 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                     <Typography.Text type="secondary" data-testid={`sync-switch-note-${源}`}>先做一次首次导入，才能开自动同步</Typography.Text>
                   ) : null}
                   <Space wrap size={8}>
-                    <Button data-set-id="enterprise.act.enterpriseimporttab11"
+                    <WhyOff why={视图中 ? 视图外部话 : 写挡}><Button data-set-id="enterprise.act.enterpriseimporttab11"
                       size="small"
                       loading={!!拉着}
-                      disabled={!!忙 || !!拉着 || 视图中}
-                      title={视图中 ? 视图外部话 : undefined}
+                      disabled={!!忙 || !!拉着 || 视图中 || !!写挡}
                       onClick={async () => {
                         const r = await 做(`同步-${源}`, () => 立即同步(源));
                         if (r) 就地[r.结果 === "出错" ? "error" : r.结果 === "成功" ? "success" : "info"](r.话);
                       }}
                     >
                       立即同步
-                    </Button>
-                    <Button data-set-id="enterprise.act.enterpriseimporttab12"
+                    </Button></WhyOff>
+                    <WhyOff why={视图中 ? 视图外部话 : 写挡 || (!接好了 && `${名}接口还没接：要客户在${名}后台开应用、给读取权限、填好连接配置后才能拉。先用${名}导出的 Excel 导入。`)}><Button data-set-id="enterprise.act.enterpriseimporttab12"
                       size="small"
                       loading={忙 === `全量-${源}`}
-                      disabled={!!忙 || !!拉着 || 视图中 || !接好了}
-                      title={视图中 ? 视图外部话 : !接好了 ? `${名}接口还没接：要客户在${名}后台开应用、给读取权限、填好连接配置后才能拉。先用${名}导出的 Excel 导入。` : undefined}
+                      disabled={!!忙 || !!拉着 || 视图中 || !!写挡 || !接好了}
                       onClick={async () => {
                         const r = await 做(`全量-${源}`, () => 从接口拉全量(源));
                         if (!r) return;
@@ -646,7 +644,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                       }}
                     >
                       从{名}拉全量试跑
-                    </Button>
+                    </Button></WhyOff>
                   </Space>
                   {设置.上次 && (
                     <Typography.Text type="secondary">
@@ -659,7 +657,7 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
               {!能同步 && <Typography.Text type="secondary">Excel 没有自动同步：把新导出的文件再传一次，按原系统 ID 只更新变了的。</Typography.Text>}
               {!设置.切换 && (
                 <div>
-                  <Popconfirm
+                  <WhyOff why={写挡}><Popconfirm disabled={!!写挡}
                     title={`确认切换${名}？`}
                     description={
                       <div style={{ maxWidth: 320 }}>
@@ -677,10 +675,10 @@ function SyncPane({ 概况, on变了, on出报告 }: { 概况: 企业版概况; 
                         });
                     }}
                   >
-                    <Button size="small" danger={切换样式.danger} disabled={切换样式.disabled} loading={忙 === `切换-${源}`}>
+                    <Button size="small" danger={切换样式.danger} disabled={切换样式.disabled || !!写挡} loading={忙 === `切换-${源}`}>
                       切换（不再从{名}同步）
                     </Button>
-                  </Popconfirm>
+                  </Popconfirm></WhyOff>
                 </div>
               )}
             </Space>

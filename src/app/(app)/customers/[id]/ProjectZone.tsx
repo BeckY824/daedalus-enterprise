@@ -7,14 +7,16 @@ import { 项目计数 } from "./project-count";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card } from "antd";
-import { SchemeChip } from "@/components/SchemeC";
+import { SchemeChip, WhyOff } from "@/components/SchemeC";
 import { FolderAddOutlined, LeftOutlined, RightOutlined } from "@ant-design/icons";
 import { FoldSplit, ProjectFold, 模块钮色 } from "../../projects/[id]/ProjectFold";
 import ProjectDetail, { type 项目详情Props } from "../../projects/[id]/ProjectDetail";
 import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
+import { 只看进度能售后话, 只看进度记不了话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区槽 } from "./types";
+import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
@@ -49,6 +51,13 @@ export type 项目区数据 = {
   只看进度按部门?: boolean;
   /** 创建人只读（E-602 / F-058）：我创建、现由别人负责的客户名下的项目，只列项目名、负责人、阶段 / 节点，点不进详情；没有 = 不给 */
   创建人看的项目?: { id: string; 名: string; 负责人: string; 阶段: string; 节点: string }[];
+  /**
+   * T-0838：名下没有在推项目时，沟通记录卡头给不给「新建沟通」（打开现成记沟通框，里面能一键建培育项目）。服务端 能一键建培育 判：
+   * 能 = 摆按钮；不能但说得清 = 不摆、写原因；没有这一项 = 有在推项目，照项目自己的按钮
+   */
+  新建沟通?: 能一键;
+  /** T-0893：在推的只有我分出去、只能看进度的；沟通卡没有「新建沟通」时写「由项目负责人记」 */
+  只看进度在推?: boolean;
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
@@ -108,31 +117,6 @@ function 胶囊身({ t }: { t: 项目页签 }) {
   );
 }
 
-/** 落地高亮多久（PR8：新建弹窗建好落到客户页 ?project=<新项目>，新项目卡亮 2 秒） */
-export const 落地亮毫秒 = 2000;
-/**
- * 打开客户页时地址带 ?project=：那个项目的卡亮 2 秒（只认进页面时那一个；页内切页签不算落地、不亮）。
- * 只动叠上去那层光圈的透明度（globals.css .cd-pj-flash），减弱动态下也只是淡入淡出
- */
-function useLandingFlash(): string | null {
-  const 参数 = useSearchParams();
-  const [亮, set亮] = useState<string | null>(() => 参数.get("project"));
-  // 页内落地（客户页「新增项目」建好后换到 ?project=<新项目>&landed=1，原型 cr.submit「新项目卡亮 2 秒」）：
-  // 组件不重挂，按 landed 那一下再亮一次；切页签的链接不带 landed，不亮
-  const 新落 = 参数.get("landed") === "1" ? 参数.get("project") : null;
-  const [上次落, set上次落] = useState(新落);
-  if (新落 !== 上次落) {
-    set上次落(新落);
-    if (新落) set亮(新落);
-  }
-  useEffect(() => {
-    if (!亮) return;
-    const t = window.setTimeout(() => set亮(null), 落地亮毫秒);
-    return () => window.clearTimeout(t);
-  }, [亮]);
-  return 亮;
-}
-
 /**
  * 进程卡卡头左边的项目切换（12-07 用户：「项目」二字和「客户资料」同样的模块标题；项目名放进可横滑的切换条，胶囊里写 项目名 + 阶段）。
  * 每个项目一颗圆角胶囊（样式同全站圆角分段：灰槽 + 白色滑块表示当前项目），名字一行、超长省略号，名字后面是小一档、次文字色的阶段（有结局写结局）；
@@ -140,8 +124,6 @@ function useLandingFlash(): string | null {
  * 同事项目照旧只给带锁的个数
  */
 export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区数据; 当前id: string | null; 计数?: number }) {
-  const 亮id = useLandingFlash();
-  const 亮 = (id: string | undefined) => (!!id && id === 亮id ? " cd-pj-flash" : "");
   const 排 = useRef<HTMLDivElement>(null);
   const 页签们 = 数据.页签们;
   const [能滚, set能滚] = useState({ 左: false, 右: false });
@@ -182,8 +164,7 @@ export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区�
                   key={t.id}
                   role="tab"
                   aria-selected={on}
-                  className={`cd-pj-pill${on ? " on" : ""}${亮(t.id)}`}
-                  data-flash={亮(t.id) ? "" : undefined}
+                  className={`cd-pj-pill${on ? " on" : ""}`}
                   data-long={t.name.length >= 18 ? "" : undefined}
                   href={地址(t.id)}
                   scroll={false}
@@ -233,7 +214,13 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     const 查 = 现在.toString();
     router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
+  const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
+  // 不能的写原因；多是叫人用「新建项目」，没有那颗的（整页只读等）不写。客户在公海的换成先领取那句（T-0846）
+  // 只看进度的人（分出去的还在推）没有那颗也写一句：由项目负责人记（T-0893）
+  const 为什么 = 新建沟通 ? null : (数据.新建沟通?.能 === false && 槽.开建项目 ? 数据.新建沟通.原因 : null) ?? (!数据.只看进度在推 ? null : 槽.记售后回访 || 数据.当前?.p.能记售后回访 ? 只看进度能售后话 : 只看进度记不了话);
+  const 沟通原因 = 为什么 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{槽.公海沟通话 ?? 为什么}</div> : null;
   if (!数据.当前) {
+    const 售后钮 = 槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null;
     // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）
     const 纯空 = 数据.锁数 <= 0 && !(数据.只看进度数 ?? 0) && !数据.创建人看的项目?.length && !槽.记售后回访;
     return (
@@ -272,9 +259,10 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
           <div className="cd-empty-d">
             {槽.记售后回访 ? `有交付结清的项目，可以在下面「沟通记录」点「记售后回访」。${槽.开建项目 ? "有新需求点「＋ 新建项目」。" : ""}`
               : 纯空 ? (槽.开建项目 ? "阶段推进、沟通记录和跟进待办都会沉淀在项目里，现在就为这位客户开启第一个项目。" : "这位客户还没有项目。")
-              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」给这位客户开一个。" : 槽.全只读 ? "这位客户你只能看。" : "项目由负责人新建。"}
+              : 槽.开建项目 ? "阶段、沟通、待办都记在项目里。点「＋ 新建项目」给这位客户开一个。" : 槽.全只读 || 槽.建项目挡话 ? "这位客户你只能看。" : "项目由负责人新建。"}
           </div>
           <转走回执条 们={数据.转走回执} />
+          {!槽.开建项目 && 槽.建项目挡话 && <WhyOff why={槽.建项目挡话}><button type="button" className="cd-add cd-add-big" disabled>＋ 新建项目</button></WhyOff>}
           {槽.开建项目 && (
             <button type="button" className="cd-add cd-add-big" onClick={槽.开建项目}>
               ＋ 新建项目
@@ -285,7 +273,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有这位客户的事：老的沟通记录（不挂项目的）、待办照样摆，只看 */}
         <div className="cd-mid cd-empty-more">
           <ProjectFold id="project-follow" 名="沟通记录" 连体>
-            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null} />}>{槽.全部沟通}</Card>
+            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{槽.全部沟通}</Card>
           </ProjectFold>
           {槽.待办}
         </div>
@@ -315,6 +303,8 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         进程变更卡: 槽.进程变更卡,
         无全部沟通: 槽.无全部沟通,
         走后去: 槽.走后去,
+        新建沟通,
+        沟通原因,
         记售后回访: 槽.记售后回访,
         页签外售后回访: 槽.记这几个售后回访 && 页签外售后.length ? () => 槽.记这几个售后回访!(页签外售后) : null,
       }}

@@ -42,7 +42,7 @@ import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
-import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过进订单, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target";
+import { 读项目, 建项目, 改项目, 导入不换项目客户话, 导入跟进随项目话, 订单金额锁住, 跳过位置格, 是项目, 无主入池理由, 无主项目进公海 } from "./project-target"; import { 并判死 } from "./verdict-skip";
 import { 规, 写不进, type 值表, type 标量 } from "./values";
 import { 要挂项目的类型 } from "@/lib/project/follow-needs-project-text";
 import { 无负责人占位邮箱, 是历史创建人账号 } from "../pool";
@@ -65,9 +65,10 @@ import { 导入分配方式 } from "../project/proj-fields";
 import { 企业版只用项目 } from "../enterprise/project-only";
 import { 企业版 } from "../enterprise/switch";
 import { 导入订单金额已锁话 } from "../project/settle-words";
+import { 导入移交没了结话 } from "../enterprise/transfer-recheck";
 import { 跳过合同格 } from "./contract-cell-skip";
 import { 导入分配方式已锁话 } from "../enterprise/assign-lock";
-import { 客户有未裁定异议, 项目有未裁定异议 } from "../enterprise/objection-guard";
+import { 负责人被异议拦, 换负责人碰上移交 } from "./owner-blocks";
 import { 对照被项目合并改指, 对照已随合并话 } from "../enterprise/project-merge-guard";
 import { 是项目线 } from "../enterprise/assign-line";
 import { 公海客户要先领取, 公海客户先领取说 } from "../enterprise/pool-customer-guard";
@@ -107,9 +108,9 @@ const 只补的格 = new Set<string>([...客户新列, ...联系人新列, "chan
 const 段长 = () => Number(process.env.ENT_IMPORT_SEGMENT_MS) || 20_000;
 const 每趟条数 = 25;
 /** note 里最多留多少条「没写进去」的明细 */
-const 失败上限 = 200;
+export const 失败上限 = 200;
 
-export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[] };
+export type 失败明细 = { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string; 原因: string; 锁位数?: number; 锁编号们?: string[]; /** 明细记满后判死的合并条：这一批的总数 */ 判死数?: number };
 /** 锁定客户的分配方式没改（导入分配方式已锁话）合并成的那一条：位数 + 前几个编号，不占 失败上限 的名额（一批里锁定的客户可能成百上千位） */
 const 锁条编号数 = 10;
 const 是锁合并条 = (x: 失败明细) => x.锁位数 !== undefined;
@@ -519,6 +520,8 @@ export type 改的批 = {
   撤回?: { 带走: 换人带走 | null };
   /** 1212A-70i：这一笔是整批撤回导入在把改过的格子改回去：把负责人还给原来那位是还原，不判跨业务线（撤销不拦，同撤销自动分配）；导入 / 同步 / 冲突处理照判 */
   撤回导入?: true;
+  /** T-0935：撤回到一半客户因移交留下，把同一趟撤回里刚退掉的项目改回撤之前的样子：负责人本来就是 TA，不当成新换人，「只能销售当负责人」也不判 */
+  改回撤前?: true;
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
   还原写?: true;
   /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
@@ -587,20 +590,6 @@ async function 撤回导入换的负责人(tx: Tx, customerId: string, 现: stri
   for (const id of 带.公海项目 ?? []) await 撤回项目公海(tx, id, 现, 谁);
 }
 
-/**
- * 12-22 审查 M5：导入要给客户 / 项目换负责人（项目还有所属客户）时，碰上这条有转让异议在「待裁定」就拦（口径 A7）：
- * 命中的行整行跳过、不写，原因进这一批「没写进去的」明细；返回拦话，没命中 / 没换负责人 / 不是企业版 = null。
- * 只看改动里真变了的负责人格；同一客户别的格不动的行不受影响
- */
-export async function 负责人被异议拦(tx: Tx, e: 实体, id: string, 改动: 值表, 现值: 值表 | null): Promise<string | null> {
-  if (!企业版()) return null;
-  const 变 = (k: string) => k in 改动 && 串(改动[k] ?? null) !== 串(现值?.[k] ?? null);
-  if (e === "customer") return 变("salesOwnerId") ? 客户有未裁定异议(tx, [id]) : null;
-  if (e !== "opportunity" || !(变("ownerId") || 变("customerId")) || !(await 是项目(tx, id))) return null;
-  const p = await tx.project.findUnique({ where: { id }, select: { id: true, customerId: true, ownerId: true } });
-  return p ? 项目有未裁定异议(tx, [p]) : null;
-}
-
 /** 这一行的某一格因规矩没写（行里别的格照写）：记进这一批「没写进去的」明细（batch.note），满了不再记 */
 export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实体; 外部ID: string; 行号?: number; 出处?: string }, 原因: string): Promise<void> {
   const 批 = await tx.entImportBatch.findUnique({ where: { id: 批次Id }, select: { note: true } });
@@ -620,8 +609,8 @@ export async function 记没写的格(tx: Tx, 批次Id: string, w: { 实体: 实
     await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
     return;
   }
-  if (明细满了(们)) return;
-  们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  if (!明细满了(们)) 们.push({ 实体: w.实体, 外部ID: w.外部ID, 行号: w.行号, 出处: w.出处, 原因 });
+  else if (!并判死(们, w.实体, 原因)) return;
   await tx.entImportBatch.update({ where: { id: 批次Id }, data: { note: J(们) } });
 }
 
@@ -763,7 +752,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写, !!批?.改回撤前);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);
@@ -1260,8 +1249,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   }
   // 「多合同」开着、项目已有合同行：合同金额 / 币种导入不写，说明进「没写进去的」（金额第二刀 H）
   if (w.实体 === "opportunity" && (await 跳过合同格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
-  // T-0219：以前进过订单、签约日期空着的项目，导入不改进订单（阶段、结局不写），说明进「没写进去的」
-  if (w.实体 === "opportunity" && (await 跳过进订单(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
+  // T-0219：以前进过订单、签约日期空着的项目，导入不改进订单；复核 / 终判判死的线索不改回（T-0962）：阶段、结局不写，说明进「没写进去的」
+  if (w.实体 === "opportunity" && (await 跳过位置格(tx, ref.targetId, { 改动, 冲, before, 上次, 新上次 }, (话) => 记没写的格(tx, 现.批次Id, w, 话)))) 金额没写 = true;
   // 1213A-small4 第 6 条：客户分配方式是锁定的（公海捞取 / 个人自持 / 人工锁定）：这一格不写、其余格照写，原因进「没写进去的」明细；「上次已写」留旧值（不当成原系统没改）
   if (await 去掉锁定的分配方式(tx, w.实体, ref.targetId, 改动, before, 冲, 现值, 上次, 新上次)) await 记没写的格(tx, 现.批次Id, w, 导入分配方式已锁话);
   // 1215A-06c：已有的行，原系统这次给的负责人是此刻不接收（暂停 / 回收满 / 本人关了）的人、又和现在的不同 = 不改负责人（其余格照写），记进「没写进去的」；没变的照常更新
@@ -1280,6 +1269,15 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
   if (拦) {
     await 记被异议拦的行(tx, 现.批次Id, w, 拦);
     return "跳过";
+  }
+  // T-0926：现负责人自己发起的移交还没了结：负责人不换、其余格照写，「上次已写」留旧值、不记完整指纹（移交了结后同一份表再导能写进去）
+  const 移交键 = await 换负责人碰上移交(tx, w.实体, ref.targetId, 改动, 现值);
+  if (移交键) {
+    delete 改动[移交键];
+    delete before[移交键];
+    if (移交键 in 上次) 新上次[移交键] = 上次[移交键]; else delete 新上次[移交键];
+    await 记没写的格(tx, 现.批次Id, w, 导入移交没了结话);
+    金额没写 = true;
   }
   if (Object.keys(改动).length) await 改(tx, w.实体, ref.targetId, 改动, 现值, 现.现在, 批);
   // 换了客户负责人带走了哪些：记进这一行的 before，撤回按它原样带回（不碰接手人原本就有的）
@@ -1464,8 +1462,7 @@ export async function 预演(
   源: 来源,
   m: 映射,
   计划: 待写[],
-  用户: Actor,
-  限时 = 预演限时毫秒,
+  用户: Actor, 限时 = 预演限时毫秒, 没写?: 失败明细[], // 没写：给了就把演出来的「没写进去的」明细放进去
 ): Promise<Record<实体, 预演计数> | null> {
   if (计划.length > 预演上限) return null;
   const 底 = await 开现场("", 源, m, 用户);
@@ -1489,6 +1486,7 @@ export async function 预演(
             }
             await tx.$executeRawUnsafe("RELEASE ent_pre");
           }
+          没写?.push(...解<失败明细[]>((await tx.entImportBatch.findUnique({ where: { id: 批.id }, select: { note: true } }))?.note ?? null, []));
           throw new 预演完了(数);
         }),
       { maxWait: 10_000, timeout: 限时 + 10_000 },

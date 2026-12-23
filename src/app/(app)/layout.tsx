@@ -41,9 +41,14 @@ import { 权限组织 } from "@/lib/enterprise/org";
 import { 条线的线 } from "@/lib/enterprise/line-viewer";
 import { 条线范围Provider } from "@/lib/line-scope-client";
 import { 自动分配关Provider } from "@/lib/auto-assign-client";
+import { 能导入Provider } from "@/lib/can-import-client";
+import { 能导入 } from "@/lib/enterprise/import-perm";
 import { 自动分配能用 } from "@/lib/enterprise/auto-assign-on";
 import { 列表默认列Provider } from "@/lib/list-cols-client";
 import { 我的列表默认列 } from "@/lib/enterprise/list-cols";
+import { UserPrefProvider } from "@/lib/user-pref-client";
+import { 读账号偏好 } from "@/lib/user-pref-db";
+import { 存我的偏好, 改我的常用筛选 } from "./pref-actions";
 import { 能进话术库 } from "@/lib/enterprise/script-roles";
 import { 能进待确认 } from "@/lib/enterprise/recording-star";
 import { 在职成员名 } from "@/lib/enterprise/member-names";
@@ -55,6 +60,7 @@ import { 槽位 } from "@/components/SlotSkeleton";
 import { 读预热设置 } from "@/lib/nav-prewarm";
 import UpdateBanner from "@/components/UpdateBanner";
 import PageFreshness from "@/components/PageFreshness";
+import { RecPanelHost } from "@/components/CoachRecorder/panel-host";
 import ErrorReporter from "@/components/ErrorReporter";
 import GuideCard from "@/components/guide/GuideCard";
 import ReceiveNotice from "@/components/guide/ReceiveNotice";
@@ -115,7 +121,8 @@ export default async function AppLayout({
     左栏「客户」右边的灰数（lib/pool-db.ts 客户总数）。企业版左栏不摆这个数（AppShell 10-30），也就不数：
     客户页要的页签数在客户页自己数（同一次渲染 cache() 只数一遍，谁先叫谁数）。别的版本照旧数、同样不等
   */
-  const 客户数 = 企业版()
+  const 是企业版 = 企业版();
+  const 客户数 = 是企业版
     ? undefined
     : 客户总数().catch((e: unknown) => {
         unstable_rethrow(e);
@@ -124,19 +131,19 @@ export default async function AppLayout({
       });
 
   // 财务和系统管理员左栏多一项「开票」（E-593）；别人没有这一项，地址直开也回首页
-  const 有开票入口 = 企业版() && !user.视图由 && (await 能用开票列表(user));
+  const 有开票入口 = 是企业版 && !user.视图由 && (await 能用开票列表(user));
   const 有教练台入口 = await 教练台入口of(user);
   const 有能力矩阵入口 = await 能力矩阵入口of(user);
   // 话术库（6.3）：功能开关开着才有左栏入口；关着时页面本身也是 404
   // 能进话术库的人，或只因勾了录音确认角色而要去「待确认」的人（左栏入口直达待确认，页面只给待确认）
-  const 有话术库入口 = 企业版() && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
+  const 有话术库入口 = 是企业版 && 新功能开着(能力表.话术库) && ((await 能进话术库(user, await 权限组织())) || (await 能进待确认(user, await 权限组织())));
   const 业务 = getBusiness();
   const 有AIP = llmEnabled();
   /*
     剩下这些决定壳长什么样（菜单、账号菜单里的名单、收藏两栏），照旧等，但一起起、不再一样等完再起下一样：
     记下分机留存起、业务术语、UA、AI 面板要的模型清单和计次、收藏、切换视图、演示名单、工作区
   */
-  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名] = await Promise.all([
+  const [, business, ua, 有AI, models, 收藏, 项目收藏, 视图, AI计次, 演示名单, workspaces, 成员名, 偏好] = await Promise.all([
     // 升级后第一次进来：记下「号码从这一刻起留着分机」，查重据此只拿主号认这之前的老记录（lib/phone-dedupe）。只写一次
     记下分机留存起(),
     // 业务术语（学员/客户、院校/年级/专业…）：全站客户端组件从这里拿
@@ -169,6 +176,14 @@ export default async function AppLayout({
     user.accountId ? accessibleWorkspacesFor(user.accountId) : Promise.resolve([]),
     // AI 面板把地址栏的负责人 id 说成人名用；只企业版查
     有AIP.then((有) => (有 ? 在职成员名() : {})),
+    // 列显示、哪些筛选摆外面跟账号走（T-0289）：一条查询，随页面带下去首屏不闪；切换视图时 user 就是被看的人。读不出来按 null = 照旧用本机那份
+    是企业版
+      ? 读账号偏好(user.id).catch((e: unknown) => {
+          unstable_rethrow(e);
+          console.error("[layout] 界面偏好没读成，这一页用本机那份：", e instanceof Error ? e.message : e);
+          return null;
+        })
+      : null,
   ]);
   const [视图名单, 视图票在, 视图身份] = 视图;
   const 正在视图 = user.视图由 ? { 名: user.name, 身份: 视图身份 ?? (await 视图身份说明(user.id)) } : 视图票在 ? { 名: null } : null;
@@ -197,7 +212,7 @@ export default async function AppLayout({
   // 到期只读那套机制还在 computeWritable 里，共享工作区靠 paidUntil 设在很远来绕过它——
   // 机制留着是因为运营台还要用它停用工作区，不是因为网页版还在计时。
 
-  const 企项目 = 企业版() && business.projectMode === true;
+  const 企项目 = 是企业版 && business.projectMode === true;
   // 页头只读徽章「当前范围：某业务线」（T-0275）：业务角色是条线总管理、又挂了业务线的人才有；用上面本来就读的组织，不加查询
   const 条线名 = await 权限组织().then((org) => (org ? 条线的线(org, user.id) : null));
   // 管理员设的列表默认显示列（1214A）：走设置缓存，没人设过 = {}（不读组织、不加查询）；读不出来按没设（列表照旧）
@@ -215,8 +230,10 @@ export default async function AppLayout({
       {/* 记沟通时客户没有在推项目：「建一个培育项目」的两个动作（T-0763） */}
       <QuickNurtureProvider value={企项目 ? { 能建: 能一键建培育, 建: 一键建培育项目 } : null}>
       <条线范围Provider value={条线名}>
+      <能导入Provider value={await 能导入(user)}>
       <自动分配关Provider value={企业版() && !自动分配能用()}>
       <列表默认列Provider value={列表默认列}>
+      <UserPrefProvider value={偏好 && { 人: user.id, 视图中: !!正在视图, 值: 偏好, 存: 存我的偏好, 改常用: 改我的常用筛选 }}>
       <AppShell
         user={user}
         workspace={workspace ? { name: workspace.name } : undefined}
@@ -254,8 +271,10 @@ export default async function AppLayout({
       >
         {children}
       </AppShell>
+      </UserPrefProvider>
       </列表默认列Provider>
       </自动分配关Provider>
+      </能导入Provider>
       </条线范围Provider>
       {/* 浮层槽位：首屏骨架在这里什么都不画（components/SlotSkeleton.tsx） */}
       <槽位 名="modal">{modal}</槽位>
@@ -268,6 +287,8 @@ export default async function AppLayout({
       <UpdateBanner 载入时={本次构建号()} />
       {/* 先出缓存、后台更新（PR-D）：切到客户 / 项目详情时问「变了没」，变了才后台刷新；客户列表走 60 秒兜底 */}
       <PageFreshness />
+      {/* 录音面板挂在壳上（T-0905）：项目进公海、换项目，页面上那颗钮没了，没另存的录音还在 */}
+      {企业版() && <RecPanelHost 人={user.id} />}
       {/* 整页「打开」功能计数（15b-2）：企业版、非切换视图才记 */}
       {企业版() && !user.视图由 && <PageOpenCount 人={user.id} />}
       {/* 企业版运行记录（28-⑤）：浏览器里没人接住的错报给服务器，每天出摘要（lib/telemetry/、scripts/telemetry-daily.mjs） */}

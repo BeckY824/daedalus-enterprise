@@ -2,7 +2,8 @@
 
 import { useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Checkbox, Empty, Input, Modal, Table, Tag } from "antd";
+import { Alert, Button, Card, Checkbox, Input, Modal, Table, Tag } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import type { ColumnsType } from "antd/es/table";
 import { PageHead } from "@/components/ui";
 import PageBack from "@/components/PageBack";
@@ -12,6 +13,7 @@ import { dayjs } from "@/lib/utils";
 import { 撤回客户合并申请, 处理客户合并申请, type 合并申请一条 } from "../merge-actions";
 import { 凭叫法, 等待工作日, 撤回天数, 拒绝原因上限, 看别人视角话 } from "../merge-request-words";
 import "../merge.css";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const 省略 = { ellipsis: true } as const;
@@ -148,7 +150,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   };
 
   /** 只读时按钮置灰，外面包一层 span 写原因（禁用的按钮自己收不到悬停） */
-  const 钮 = (b: ReactNode) => (不能写 ? <span className="mrq-ro" title={不能写}>{b}</span> : b);
+  const 钮 = (b: ReactNode) => (不能写 ? <WhyOff why={不能写} className="mrq-ro">{b}</WhyOff> : b);
   const 处理钮 = (r: 合并申请一条) => (
     <div className="mrq-ops">
       {钮(<Button size="small" type="primary" disabled={!!不能写 || (!!忙 && 忙 !== r.id)} onClick={() => 开("同意", r)} data-testid="merge-request-agree">同意</Button>)}
@@ -236,13 +238,13 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
   const 需勾 = 开着?.种 === "同意" && !!框行?.管理员判;
 
   return (
-    <div>
+    <div className="wmod-page wmod-ctl">
       <PageBack href="/customers" 文字="返回客户列表" testid="merge-req-back" />
       <PageHead title="合并申请" subtitle={`同事负责的客户，或名下有同事在推的项目，合并要发申请：要同意的人都同意了才合并；${等待工作日} 个工作日内（法定节假日不算）没全部同意，申请失效`} />
       <div className="mrq-stack">
         {项目区}
         {不能写 && <Alert type="info" showIcon title={`${不能写}：列表照常显示，同意、拒绝、撤回按钮都点不了`} data-testid="merge-req-ro" />}
-        <Card title={<span>等我同意{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small">
+        <Card title={<span>等我同意{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small" className="wmod">
           {等我行.length
             ? (
               <>
@@ -250,9 +252,9 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
                 <ul className="mrq-list mrq-narrow" data-testid="merge-req-wait-list">{等我行.map(等我卡)}</ul>
               </>
             )
-            : <Empty description="没有等你同意的合并申请" />}
+            : <EmptyBlock title="没有等你同意的合并申请" hint="同事申请合并、要你同意的会列在这里" />}
         </Card>
-        <Card title="我发起的" size="small">
+        <Card title="我发起的" size="small" className="wmod">
           {我发起.length
             ? (
               <>
@@ -260,7 +262,7 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
                 <ul className="mrq-list mrq-narrow" data-testid="merge-req-mine-list">{我发起.map(我发起卡)}</ul>
               </>
             )
-            : <Empty description="还没发过合并申请" />}
+            : <EmptyBlock title="还没发过合并申请" hint="你发起的合并申请和进度会列在这里" />}
         </Card>
       </div>
 
@@ -277,8 +279,8 @@ export default function MergeRequestsView({ 等我, 我发起, 我, 只读原因
             <span className="mrg-foot-sp" />
             <Button onClick={关} disabled={!!忙}>取消</Button>
             {开着?.种 === "拒绝"
-              ? <Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid="merge-request-reject-ok">确认拒绝</Button>
-              : <Button type="primary" loading={!!忙} disabled={需勾 && !问过} onClick={() => void 定()} data-testid="merge-request-agree-ok">确认同意</Button>}
+              ? <WhyOff why={超了 ? "原因太长，删短些" : 没写 && "先写拒绝原因"} placement="topRight"><Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid="merge-request-reject-ok">确认拒绝</Button></WhyOff>
+              : <WhyOff why={需勾 && !问过 && "先勾上「已问过负责人」"} placement="topRight"><Button type="primary" loading={!!忙} disabled={需勾 && !问过} onClick={() => void 定()} data-testid="merge-request-agree-ok">确认同意</Button></WhyOff>}
           </div>
         )}
       >

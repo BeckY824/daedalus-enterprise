@@ -29,7 +29,7 @@ describe("设置项注册表 守门", () => {
     // 企业选项每一类一个锚（dict.<种类>，E-1026）：模板写法，种类由 字典种类们 生成；每类都能搜到见 tests/ent-dict-search.test.ts
     { 文件: "seg/EntDictSeg.tsx", 前缀: ["dict."] },
     // 组织规则每条一个锚（org.rule.<规则 key 末段>，挂在每条规则的外层 div 上，12-09 3703）：地图写成字面量，见 seg/OrgRules.tsx 的 规则锚
-    { 文件: "seg/OrgRules.tsx", 前缀: ["org.rule.org_scope", "org.rule.lead_assign", "org.rule.field_perm", "org.rule.market_review", "org.rule.reply_overdue", "org.rule.quiet_hours", "org.rule.lead_giveup", "org.rule.block_meaningless", "org.rule.weekend_clock", "org.rule.share_confirm"] },
+    { 文件: "seg/OrgRules.tsx", 前缀: ["org.rule.org_scope", "org.rule.lead_assign", "org.rule.field_perm", "org.rule.market_review", "org.rule.reply_overdue", "org.rule.quiet_hours", "org.rule.lead_giveup", "org.rule.block_meaningless", "org.rule.wa_need_phone", "org.rule.weekend_clock", "org.rule.share_confirm", "org.rule.return_judge"] },
   ];
 
   it("① 注册表每条的锚都能在组件源码里找到；动态锚只许白名单里的文件", () => {

@@ -16,8 +16,8 @@ import path from "node:path";
 const ROOT = path.resolve(__dirname, "..");
 const 名单文件 = process.env.CRM_REAL_NAMES_FILE ?? path.join(homedir(), ".crm-real-names.txt");
 const 读行 = (f: string) => readFileSync(f, "utf8").split("\n").map((s) => s.trim()).filter((s) => s && !s.startsWith("#"));
-const 文件们 = execFileSync("git", ["ls-files", "src", "tests", "scripts", "docs", "e2e", "e2e-ent", "hooks", "prisma", ".github"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64e6 })
-  .split("\n").filter((f) => f && !f.startsWith("src/generated/") && existsSync(path.join(ROOT, f)));
+const 文件们 = execFileSync("git", ["ls-files", "-z", "src", "tests", "scripts", "docs", "e2e", "e2e-ent", "hooks", "prisma", ".github"], { cwd: ROOT, encoding: "utf8", maxBuffer: 64e6 })
+  .split("\0").filter((f) => f && !f.startsWith("src/generated/") && existsSync(path.join(ROOT, f)));
 const 内容 = new Map<string, string[]>();
 for (const f of 文件们) { try { 内容.set(f, readFileSync(path.join(ROOT, f), "utf8").split("\n")); } catch { /* 二进制等读不了的跳过 */ } }
 /** 在所有文件里找含 needles 任一的行，只返回「文件:行号」 */
@@ -49,6 +49,9 @@ describe("真名守门", () => {
       行们.forEach((l, i) => { if (号码们(l).some((n) => 真.has(n))) 命中.push(`${f}:${i + 1}`); });
     }
     expect(命中, "命中的文件:行号").toEqual([]);
+  });
+  it("中文名文件也读得到（git ls-files 不带 -z 会把文件名转码，整份漏查）", () => {
+    expect([...内容.keys()].some((f) => /[\u4e00-\u9fff]/.test(f))).toBe(true);
   });
   it("自测：名单里放一个假名字，守门能抓到（红）", () => {
     const 样本 = 文件们.find((f) => f.startsWith("tests/") && f !== "tests/no-real-names.test.ts" && 内容.get(f)?.some((l) => l.includes("import")))!;

@@ -18,6 +18,7 @@ import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海, 项目在公海 } from "@/lib/project/pool-cond";
 import type { 谁 } from "./permissions";
 import { 沟通在别线话 } from "./pool-line-ai";
+import { 冷却内容不显示 } from "./cooldown-talk-hide";
 import { 非别线公海项目条件, 非别线沟通项目条件, 非别线项目沟通条件 } from "./pool-line-view";
 
 /** 别线公海项目看得到的列（只写在这一处）：按它们筛、排才列得出别线项目的名字 */
@@ -83,7 +84,12 @@ export async function 开AI口(谁或id: 谁 | string): Promise<AI口> {
     项目下的: (where) => (照给 ? ({ AND: [where, { project: { is: 照给 } }] } as unknown as typeof where) : where),
     沟通,
     沟通遮了几条,
-    沟通空话: async (customerId, 固定, 剩) => (!剩 && (await 沟通遮了几条(customerId, 固定)) ? 沟通在别线话 : null),
+    沟通空话: async (customerId, 固定, 剩) => {
+      if (剩) return null;
+      if (await 沟通遮了几条(customerId, 固定)) return 沟通在别线话;
+      // 查得到却一条没剩 = 本人回避期内的都收了（AI可读沟通，T-0804）
+      return (await prisma.followUp.count({ where: 沟通({ customerId }, 固定) })) ? `有跟进，但${冷却内容不显示}` : null;
+    },
     别线项目名: async (条件, 最多, 固定) => {
       if (!公海的 || 最多 <= 0 || 用到别的项目列(条件, "项目")) return [];
       const 基 = 并(条件, 固定, 项目在公海);

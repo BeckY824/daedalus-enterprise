@@ -23,9 +23,9 @@ describe("渠道页白卡样式接线（T-0236 / T-0240）", () => {
     expect(读("src/app/(app)/channels/page.tsx")).toContain('import "./chan-cell-cards.css";');
     expect(视图).not.toMatch(/import\s+["'][^"']+\.css["']/);
   });
-  it("卡无硬边 + 漏斗 subgrid", () => {
+  it("卡无硬边、无阴影（T-0919 同全站白块） + 漏斗 subgrid", () => {
     const 表 = 读("src/app/(app)/channels/chan-cell-cards.css");
-    expect(表).toMatch(/\.chan-dash \.chan-dash-cell \{[^}]*border: 0;[^}]*box-shadow: var\(--ck-shadow\)/);
+    expect(表).toMatch(/\.chan-dash \.chan-dash-cell \{[^}]*border: 0;[^}]*box-shadow: none/);
     expect(表).toMatch(/\.chan-dash-fun > li \{[^}]*grid-template-columns: subgrid/);
   });
 });

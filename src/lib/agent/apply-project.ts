@@ -7,18 +7,20 @@
  *
  * 落库前把卡按库里此刻的样子再核一遍：项目进程、验证走到哪步变了就不写（卡是几分钟前按旧样子出的）。
  */
+import { 步叫法 } from "@/lib/project/lead-verify-words";
 import { prisma, defaultClient } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import type { BusinessConfig } from "@/lib/business-config";
 import { 看全部, 只读客户, 只读话 } from "@/lib/team-scope";
+import { 客户卡转走话, 项目卡转走话, 撤销转走话, 签出卡负责 } from "@/lib/enterprise/own-project-follow";
 import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 字典of, 本套位置 } from "@/lib/project/nodes";
 import { 有效线索节点 } from "@/lib/project/stage-gates";
-import { 读线索验证 } from "@/lib/project/lead-verify";
+import { 在潜客培育, 读线索验证 } from "@/lib/project/lead-verify";
 import { buildProjectProposal, 项目卡缺, 描述项目卡, 认目标, 同一落点, 并进描述, type 项目卡 } from "./project-proposals";
 import { 自动推进话of } from "@/lib/project/auto-advance-text";
 import { 短沟通话of, 未计入of } from "@/lib/enterprise/tri-state-quota";
-import { 无效要附件话 } from "@/lib/enterprise/invalid-attach-texts";
+import { 无效要附件话, 需附件的无效原因 } from "@/lib/enterprise/invalid-attach-texts";
 import { 读落笔底子, 画像落笔, 读现值, 同值 } from "@/lib/project/profile-suggest";
 import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 带事务内留痕 } from "@/lib/project/profile";
@@ -61,7 +63,7 @@ export async function 做项目卡(input: 项目卡, me: 我, b: BusinessConfig,
   if (miss.length) return { ok: false, error: `还差${miss.join("、")}，填好再确认` };
 
   const done = await 分派(p, me, 选项);
-  if (!done.ok) return done;
+  if (!done.ok) return { ok: false, error: (await 项目卡转走话(me, input as object)) ?? (await 客户卡转走话(me, input as object)) ?? done.error };
   // 线索判无效走的是送复核 / 当场结束（成了话），回执和操作记录都写它，不写「定结局」
   const summary = `确认 AI 建议：${描述项目卡(p, done.成了话, true)}`;
   // 留痕单独兜：写已经成了，留痕失败不把回执变成「没写成」；没有留痕 = 撤回找不到凭据，照实标为不可撤（撤销凭据不给）
@@ -98,7 +100,8 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       }
       const 附 = { categoryId, 备注: p.原因 || null };
       const 结 = 认.终止 ? await 终止项目进程(p.targetId, 附) : await 改项目节点(p.targetId, 认.到, 附, null, "首页AI", p.签约日期 || undefined);
-      if (!结.ok) return { ok: false, error: 话(结) };
+      // 要附件佐证（T-0878）：卡上传不了凭证，说清到哪传
+      if (!结.ok) return { ok: false, error: 话(结) === 无效要附件话 ? `这个原因要附件佐证：请到项目详情点「终止进程」，无效原因选「${需附件的无效原因}」并上传客户终止凭证，或先补一条带附件的沟通` : 话(结) };
       if ("变了" in 结 && 结.变了 === false) return { ok: false, error: "项目已经在这一步了，没有改动" };
       const 推 = "自动推到" in 结 && Array.isArray(结.自动推到) && 结.自动推到.length ? `；按规则自动推到了 ${结.自动推到.join("、")}` : "";
       const 推进 = 自动推进话of(结);
@@ -164,10 +167,13 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       if (!项) return { ok: false, error: "这个项目已经不在了" };
       const 字典 = 字典of(true, (await 生效组织规则()).阶段.出口叫法);
       const 位 = 本套位置(项, 字典);
-      if (!(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
+      // 停在潜客培育、正等着复核 / 终验 / 终判 / 认领的也能判，和项目页同一规则（F-079，T-0870）；潜客培育里没在等的不从这张卡判
+      const 潜客 = 在潜客培育(项);
+      if (!潜客 && !(位.phase === "线索" && 位.node === 有效线索节点 && !项.result && !项.pooledAt)) return { ok: false, error: `这条线索现在不在「${有效线索节点}」，没法验证` };
       const 验 = await 读线索验证(me, { ...项, node: 位.node });
+      if (潜客 && !验?.待) return { ok: false, error: `这条线索在「${位.node}」，现在没有等着判的一步：要判无效请到项目详情判，或让 AI 终止这条线索` };
       const 该 = 验?.待 ?? "初判";
-      if (该 !== p.步) return { ok: false, error: `这条线索现在该「${该}」，不是「${p.步}」：刷新后重新让 AI 出卡` };
+      if (该 !== p.步) return { ok: false, error: `这条线索现在该「${步叫法[该] ?? 该}」，不是「${步叫法[p.步] ?? p.步}」：刷新后重新让 AI 出卡` };
       const 结 =
         p.步 === "初判" ? await 线索初判Action(p.targetId, p.判 as "有效" | "无效" | "还需培育", { invalidReason: p.无效原因 || null, verifyNote: p.说明 || null, 下一步时间: p.下一步时间 || null, 计划内容: p.计划内容 || null })
         : p.步 === "市场复核" ? await 市场复核Action(p.targetId, p.判 === "有效", p.说明 || null)
@@ -187,7 +193,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
           prisma.project.findUnique({ where: { id: p.targetId }, select: { result: true } }),
         ]));
         const 待 = 后[0]?.pending;
-        补话 = 待 ? `；已送${待 === "总管理终判" ? "管理员最终确认" : 待}` : 后[1]?.result === "线索流失" ? "；已结束，这条线索结束" : undefined;
+        补话 = 待 ? `；已送${步叫法[待] ?? 待}` : 后[1]?.result === "线索流失" ? "；已结束，这条线索结束" : undefined;
       }
       return { ok: true, 项目: p.targetId, ...(补话 ? { 补话 } : {}) };
     }
@@ -235,6 +241,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 推进 = 自动推进话of(结);
       // 每项的旧值 / 新值记进留痕（撤回凭这条认「现在仍是我写进去的值」再改回旧值）；写了自动推进就不给撤销（推不回去）
       const 号 = globalThis.crypto.randomUUID();
+      const 签 = await 签出卡负责(me.id, [p.targetId]).catch(() => ({})); // 这张卡只出给负责人；签名记进留痕，回执、操作记录、项目画像三处撤销都认它（T-0824）
       // 新值取写入后从库里读回的（字典规范化后和卡上勾的可能不是同一个字），撤回凭它核「现值仍是写进去的」
       const 回读 = 回读盒.值;
       const 写入 = Object.entries(落.patch).map(([键, v]) => ({ 键, 旧: 底.现值[键 as keyof typeof 底.现值], 新: 回读 ? (回读 as Record<string, string[]>)[键] : Array.isArray(v) ? v : v ? [v] : [] }));
@@ -244,7 +251,7 @@ async function 分派(p: 项目卡, me: 我, 选项?: 做卡选项): Promise<分
       const 撤销 = 推到.length || 推进 ? undefined : { kind: "project_profile" as const, customerId: p.customerId, projectId: p.targetId, 号 };
       const 画像项 = 写入.map((w) => ({ 键: w.键, 名: 画像项名(w.键), 旧文: w.旧.join("、") || "—", 新文: w.新.join("、") || "—" }));
       return {
-        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销 } },
+        ok: true, 项目: p.targetId, ...(撤销 ? { 撤销 } : {}), 画像项, 留痕: { 画像: { 号, 项目: p.targetId, 写入, 可撤: !!撤销, ...签 } },
         补话: `（${落.写了.join("、")}${落.没写.length ? `；没写：${落.没写.join("；")}` : ""}）${推}`,
         ...(推进 ? { 推进: `${推进}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : 推到.length ? { 推进: `按规则自动推到了 ${推到.join("、")}（${推进状态话}。${推进下一步({ 能管: true, 负责人名: 属.负责人名, 自己负责: 属.自己负责, 能领: false, 自己放的: false })}）` } : {}),
       };
@@ -292,8 +299,10 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   let 留项目 = "";
   let 写入: { 键: string; 旧: string[]; 新: string[] }[] = [];
   let 可撤: boolean | undefined;
+  let 出卡负责: unknown;
   try {
-    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean } } | null;
+    const d = JSON.parse(留.detail ?? "null") as { 画像?: { 项目?: string; 写入?: typeof 写入; 可撤?: boolean; 出卡负责?: unknown } } | null;
+    出卡负责 = d?.画像?.出卡负责;
     可撤 = d?.画像?.可撤;
     写入 = Array.isArray(d?.画像?.写入) ? d!.画像!.写入! : [];
     留项目 = String(d?.画像?.项目 ?? "");
@@ -304,9 +313,9 @@ export async function 撤回画像卡(me: 我, u: { projectId?: unknown; 号?: u
   // 撤不掉的三种都带下一步（找谁改、从哪个入口改）：带自动推进的整次不能撤；项目转走 / 进公海管不了
   const 现况 = await 取撤销现况(me, projectId);
   if (可撤 === false) return { ok: false, error: `${推进状态话}。${推进下一步({ 能管: !!现况?.能管, 能看: 现况?.能看, 负责人名: 现况?.负责人名 ?? null, 在公海: !!现况?.在公海, 能领: !!现况?.能领, 自己放的: !!现况?.自己放的, 自己负责: !!现况?.自己负责 })}` };
-  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责, ...(现况.待裁定 ? { 异议: { 待裁定: true } } : 现况.异议id ? { 异议: { id: 现况.异议id } } : {}) })) };
+  if (现况 && !现况.能管) return { ok: false, error: 合一句(项目管不了话({ 负责人名: 现况.负责人名, 在公海: 现况.在公海, 能领: 现况.能领, 自己放的: 现况.自己放的, 自己负责: 现况.自己负责, 只看话: 现况.只看话, ...(现况.待裁定 ? { 异议: { 待裁定: true } } : 现况.异议id ? { 异议: { id: 现况.异议id } } : {}) })) };
   const 行 = await prisma.project.findFirst({ where: { id: projectId }, select: { name: true, ...Object.fromEntries(项目画像项.map((x) => [x.键, true])) } });
-  if (!行) return { ok: false, error: "这个项目已经不在了，没法撤销" };
+  if (!行) return { ok: false, error: (await 撤销转走话(me, { projectId, 出卡负责 })) ?? "这个项目已经不在了，没法撤销" };
   const 现 = 读现值(行 as unknown as Record<string, unknown>);
   const 项目名 = String((行 as { name?: string }).name ?? "");
   const 全部 = 写入.map((w) => ({ w, 项: 项目画像项.find((x) => x.键 === w.键) }));

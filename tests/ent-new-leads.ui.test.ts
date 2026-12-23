@@ -20,7 +20,7 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) {
   stub(/^next\/navigation$/, "export const useRouter=()=>({push(u){window.__去.push(u)},refresh(){},replace(){}});export const usePathname=()=>location.pathname;export const useSearchParams=()=>new URLSearchParams(location.search);");
   stub(/follow-method-actions$/, 补全动作桩("src/app/(app)/follow-method-actions.ts", "export const 沟通方式选项=async()=>null;export const 发起主体选项=async()=>null;export const 我常用的沟通方式=async()=>window.__习惯??null;", "async()=>null"));
   stub(/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;");
-  stub(/^\.\/actions$/, "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});export const 补填项目底价=async()=>({ok:true});");
+  stub(/^\.\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 回项目邀请=async()=>({ok:true}),批项目入组申请=async()=>({ok:true}),市场复核Action=async()=>({ok:true}),总管理终判Action=async()=>({ok:true}),看板推进预检=async()=>({ok:true,还差:[]}),改项目节点=async()=>({ok:true}),编辑项目=async(...a)=>{(window.__调||=[]).push(['编辑项目',...a]);return {ok:true}},看板补必填料=async()=>({ok:false,error:'x'});export const 补填项目底价=async()=>({ok:true});"));
   stub(/^\.\.\/actions$/, "const 好=async()=>({ok:true});export const 编辑项目=好,改项目画像Action=好,勾项目交付=好,补填项目底价=好;");
   // 分配那几个 server action：记下调了什么，回成功
   stub(/assign-actions$/, "const 记=(n)=>async(...a)=>{(window.__调||=[]).push([n,...a]);return n==='分配候选人'?{月:'2026-10',人:[]}:n==='我分出去的线索'?[]:n==='批量自动分配'?(window.__批量||{ok:true,结果:[]}):{ok:true,toUserId:'u1',接手人:'王1',已分:1,配额:null,为什么:'按顺序',还原:{原:'u1',待分配:null,公海:null}}};export const 分配线索=记('分配线索'),自动分配线索=记('自动分配线索'),撤销自动分配=async(...a)=>{(window.__调||=[]).push(['撤销自动分配',...a]);return window.__撤销||{ok:true}},批量自动分配=记('批量自动分配'),分配候选人=记('分配候选人'),我分出去的线索=记('我分出去的线索'),项目分配线=async()=>({线:'内贸'}),分配带走的项目=async(...a)=>{(window.__调||=[]).push(['分配带走的项目',...a]);return window.__带走||{项目数:0,项目:[]}};");
@@ -29,7 +29,7 @@ const plugin: Plugin = { name: "ent-new-leads", setup(b) {
   // 「给老客户开项目」挑客户、建项目那几个 server action：这几条测试不点，空着就行
   // window.__搜到：挑得到一位老客户（走「给老客户开项目」整条链看焦点回位）
   stub(/customers\/\[id\]\/pick$/, "const 甲={id:'c9',name:'老客户甲',附注:null};export const 搜客户=async()=>window.__搜到?[甲]:[],取客户选项=async()=>window.__搜到?甲:null,取客户近况=async()=>window.__搜到?{id:'c9',name:'老客户甲',上次跟进:null,未完成计划:null,未完成计划数:0,contacts:[]}:null;");
-  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});");
+  stub(/project-actions$/, "export const 给客户建项目=async()=>({ok:true});export const 新项目分配数据=async()=>null;export const 建项目带走的项目=async()=>({项目数:0,项目:[]});export const 一键建培育项目=async()=>({ok:true});export const 能一键建培育=async()=>({能:false});");
   // 「新增项目」→「新客户」：取向导数据记一笔；向导框本身换成一块写着标题的牌子（向导另有测试）
   stub(/new\/wizard-actions$/, "export const 取建档数据=async()=>{(window.__调||=[]).push(['取建档数据']);if(window.__慢取档)await new Promise(r=>window.__放取档=r);return {users:[],要下一步:false,企业:null}};");
   stub(/new\/ProjectWizard$/, "export const 建档弹窗=()=>null;");
@@ -158,7 +158,11 @@ it("能分配的人：每条没结局的新线索有「分配」「自动分配�
   // 原型 pr.autoone（11-15）：分给谁原地写在这一行（悬停看为什么），底部撤销条 6 秒可撤
   const 标 = page.locator(".assign-done", { hasText: "已分给 王1 ✓" });
   await 标.waitFor();
-  expect(await 标.getAttribute("title")).toBe("按顺序");
+  // 悬停说明走统一浅色提示，不用原生 title
+  expect(await 标.getAttribute("title")).toBeNull();
+  await 标.hover();
+  await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "按顺序" }).waitFor();
+  await page.mouse.move(0, 0);
   expect(await page.getByRole("button", { name: `自动分配 ${长}1` }).count()).toBe(0);
   const 调 = await page.evaluate(() => (window as unknown as { __调: unknown[][] }).__调);
   expect(调.find((c) => c[0] === "自动分配线索")).toEqual(["自动分配线索", "p1", { 项目: true, 原负责人: "u1" }]);
@@ -623,7 +627,11 @@ it("批量自动分配（原型 pr.autobatch）：结果原地写进每一行—
   await page.locator("tr[data-row-key=p1] .assign-done", { hasText: "已分给 王1 ✓" }).waitFor();
   const 败 = page.locator("tr[data-row-key=p2] .assign-fail");
   expect(await 败.innerText()).toBe("没分：这条线的销售本月都满额了");
-  expect(await 败.getAttribute("title")).toBe("这条线的销售本月都满额了");
+  // 悬停说明走统一浅色提示，不用原生 title
+  expect(await 败.getAttribute("title")).toBeNull();
+  await 败.hover();
+  await page.locator(".ant-tooltip:not(.ant-tooltip-hidden)", { hasText: "这条线的销售本月都满额了" }).waitFor();
+  await page.mouse.move(0, 0);
   expect(await page.getByTestId("lead-auto-assign-result").count()).toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]); await page.close();

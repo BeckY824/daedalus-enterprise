@@ -4,14 +4,14 @@ import { useMemo, useRef, useState } from "react";
 import { App, Alert, Button, Checkbox, Collapse, Input, Modal, Popconfirm, Progress, Radio, Select, Space, Table, Tag, Typography } from "antd";
 import { 实体名, 实体顺序, 标准字段, 字段中文, type 实体, type 格式类, type 问题, type 值对照名 } from "@/lib/enterprise-import/types";
 import type { 试跑报告, 映射改动, 报告列 } from "@/lib/enterprise-import/report";
-import { 是导入拒绝 } from "@/lib/enterprise-import/refuse";
+import { 是导入拒绝 } from "@/lib/enterprise-import/refuse"; import { 没写格话, type 没写格 } from "@/lib/enterprise-import/cell-skip";
 import { 改映射重新试跑, 丢掉试跑, 正式导入一段, 下载对照表, 填回对照表, type 企业版概况 } from "./enterprise-import-actions";
 import { useViewAs } from "@/components/ViewAsContext";
 import { 视图外部话 } from "@/lib/enterprise/view-as-words";
 import { 补停用成员选项 } from "@/lib/enterprise-import/member-options";
 import { 无负责人占位名 } from "@/lib/pool";
 import { useSettingsNote } from "./InlineNote";
-import { 出错原话 } from "@/lib/stale-deploy";
+import { 出错原话 } from "@/lib/stale-deploy"; import { WhyOff } from "@/components/SchemeC";
 
 /**
  * 企业版导入的试跑报告：看清这次会写多少、哪些跳过、映射认得对不对；改了映射重新试跑；确认后正式导入。
@@ -31,7 +31,7 @@ const 错话 = (e: unknown) => 出错原话(e, "没成功，请重试");
 export default function EnterpriseImportReport({
   批次Id,
   报告,
-  只读 = false,
+  只读: 只看报告 = false, 没写格: 没写,
   概况,
   on改了,
   on完了,
@@ -39,8 +39,8 @@ export default function EnterpriseImportReport({
   批次Id: string;
   报告: 试跑报告;
   /** 已经开始导入 / 导完的批次回头看报告：不给改、不给导 */
-  只读?: boolean;
-  概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们">;
+  只读?: boolean; /** 这一批有几处没写进去（T-0944）：重开的报告顶上说一句 */ 没写格?: 没写格;
+  概况: Pick<企业版概况, "成员们" | "全部成员名" | "合法值们" | "写挡话">;
   /** 重新试跑后的新报告 */
   on改了: (r: 试跑报告) => void;
   /** 导完了、或者丢掉了：回到列表 */
@@ -49,7 +49,7 @@ export default function EnterpriseImportReport({
   const { modal } = App.useApp();
   // 不弹顶部提示（原型 g.notice）：成没成写在报告底部的就地小条，出错 role=alert
   const [就地, 提示条] = useSettingsNote();
-  const 视图中 = useViewAs();
+  const 视图中 = useViewAs(), 写挡 = 概况.写挡话, 只读 = 只看报告 || !!写挡; // 写挡：设了「只看某人」，会写的灰着，下载对照表照旧（T-0929）
   const [改, set改] = useState<映射改动>({});
   const [忙, set忙] = useState<"重跑" | "导入" | "丢掉" | "对照表" | null>(null);
   const 选对照表 = useRef<HTMLInputElement>(null);
@@ -145,7 +145,7 @@ export default function EnterpriseImportReport({
         if (r.完了) {
           modal.success({
             title: "导入完成",
-            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。整批可以撤回。`,
+            content: `新建 ${r.新建}，更新 ${r.更新}，跳过 ${r.跳过}${r.冲突 ? `，${r.冲突} 条和我们这边改过的冲突，等人定` : ""}${r.失败 ? `，${r.失败} 条没写进去（批次列表里展开能看原因）` : ""}。${没写格话(r.没写格) && `${没写格话(r.没写格)}。`}整批可以撤回。`,
           });
           on完了();
           return;
@@ -207,14 +207,14 @@ export default function EnterpriseImportReport({
             title: "落到我们的",
             width: 200,
             render: (_, c) => (
-              <Select data-set-id="enterprise.rep.col_target"
+              <WhyOff why={写挡}><Select data-set-id="enterprise.rep.col_target"
                 size="small"
                 style={{ width: 180 }}
                 disabled={只读}
                 value={改.列?.[e]?.[c.表头] ?? c.字段}
                 options={选项}
                 onChange={(v) => 改列(e, c.表头, v)}
-              />
+              /></WhyOff>
             ),
           },
           { title: "谁认的", width: 80, render: (_, c) => (改.列?.[e]?.[c.表头] !== undefined ? <Tag color="blue">手动</Tag> : c.说明 ? <Tag color={说明色[c.说明]}>{c.说明}</Tag> : null) },
@@ -234,7 +234,7 @@ export default function EnterpriseImportReport({
   const 默认当前 = 改.默认负责人Id ?? 报告.映射.默认负责人.id;
 
   return (
-    <Space orientation="vertical" size={14} style={{ display: "flex" }}>
+    <Space orientation="vertical" size={14} style={{ display: "flex" }}>{没写格话(没写) && <Typography.Text role="status" data-testid="ent-import-cells-skipped">{没写格话(没写)}</Typography.Text>}
       {报告.提醒.length > 0 && (
         <Alert
           type="warning"
@@ -264,7 +264,7 @@ export default function EnterpriseImportReport({
               title: "是哪一类",
               width: 200,
               render: (_, f) => (
-                <Select<实体> data-set-id="enterprise.rep.file_kind"
+                <WhyOff why={写挡}><Select<实体> data-set-id="enterprise.rep.file_kind"
                   size="small"
                   style={{ width: 170 }}
                   // 从客户表里拆出来的联系人：跟着那张表走，改那张表的类别就行
@@ -275,7 +275,7 @@ export default function EnterpriseImportReport({
                   value={改.文件实体?.[f.名] ?? f.实体 ?? undefined}
                   options={实体顺序.map((e) => ({ value: e, label: 名(e) }))}
                   onChange={(v) => set改((x) => ({ ...x, 文件实体: { ...x.文件实体, [f.名]: v } }))}
-                />
+                /></WhyOff>
               ),
             },
             { title: "读的时候发现的", render: (_, f) => f.提醒.join("；") || "—" },
@@ -436,14 +436,14 @@ export default function EnterpriseImportReport({
                           title: "换成我们的",
                           width: 220,
                           render: (_, v) => (
-                            <Select data-set-id="enterprise.rep.value_to"
+                            <WhyOff why={写挡}><Select data-set-id="enterprise.rep.value_to"
                               size="small"
                               style={{ width: 200 }}
                               disabled={只读}
                               value={改.值?.[v.名]?.[v.原值] ?? v.我们的值}
                               options={(概况.合法值们[v.名] ?? []).map((x) => ({ value: x.值, label: x.说法 }))}
                               onChange={(x) => 改值(v.名, v.原值, x)}
-                            />
+                            /></WhyOff>
                           ),
                         },
                         { title: "谁认的", width: 80, render: (_, v) => (改.值?.[v.名]?.[v.原值] !== undefined ? <Tag color="blue">手动</Tag> : v.说明 ? <Tag color={说明色[v.说明]}>{v.说明}</Tag> : null) },
@@ -463,9 +463,9 @@ export default function EnterpriseImportReport({
                       <Typography.Text type="secondary">
                         只补规则认不出的格子：AI 认的还要按规则再认一遍才用，认不出的照原样进备注。不对就在这里改，或整块不采用。
                       </Typography.Text>
-                      <Checkbox data-set-id="enterprise.rep.no_ai_clean" disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
+                      <WhyOff why={写挡}><Checkbox data-set-id="enterprise.rep.no_ai_clean" disabled={只读} checked={!!改.不采用AI清洗} onChange={(e) => set改((x) => ({ ...x, 不采用AI清洗: e.target.checked || undefined }))}>
                         整块不采用 AI 认的（人改过的留着）
-                      </Checkbox>
+                      </Checkbox></WhyOff>
                       {清洗.格式.length > 0 && (
                         <Table data-set-id="enterprise.rep.formats"
                           rowKey={(f) => `${f.类}-${f.原值}`}
@@ -480,14 +480,14 @@ export default function EnterpriseImportReport({
                               title: "认作",
                               width: 220,
                               render: (_, f) => (
-                                <Input data-set-id="enterprise.rep.format_as"
+                                <WhyOff why={写挡}><Input data-set-id="enterprise.rep.format_as"
                                   size="small"
                                   style={{ width: 200 }}
                                   disabled={只读}
                                   placeholder="不认，进备注"
                                   value={改.格式?.[f.类]?.[f.原值] ?? f.认作}
                                   onChange={(e) => 改格式(f.类, f.原值, e.target.value)}
-                                />
+                                /></WhyOff>
                               ),
                             },
                             { title: "谁认的", width: 80, render: (_, f) => 谁认(改.格式?.[f.类]?.[f.原值] !== undefined, f.说明) },
@@ -508,7 +508,7 @@ export default function EnterpriseImportReport({
                               title: "是不是同一家",
                               width: 160,
                               render: (_, g) => (
-                                <Select data-set-id="enterprise.rep.same_firm_pick"
+                                <WhyOff why={写挡}><Select data-set-id="enterprise.rep.same_firm_pick"
                                   size="small"
                                   style={{ width: 140 }}
                                   disabled={只读}
@@ -518,7 +518,7 @@ export default function EnterpriseImportReport({
                                     { value: false, label: "不是，分开导" },
                                   ]}
                                   onChange={(v) => 改同一家(g.键, v)}
-                                />
+                                /></WhyOff>
                               ),
                             },
                             { title: "谁认的", width: 80, render: (_, g) => 谁认(改.同一家?.[g.键] !== undefined, g.说明) },
@@ -537,14 +537,14 @@ export default function EnterpriseImportReport({
               <Space orientation="vertical" size={10} style={{ display: "flex" }}>
                 <Space size={8}>
                   空着、对不上的落到
-                  <Select data-set-id="enterprise.rep.default_owner"
+                  <WhyOff why={写挡}><Select data-set-id="enterprise.rep.default_owner"
                     size="small"
                     style={{ width: 180 }}
                     disabled={只读}
                     value={默认当前}
                     options={补停用成员选项([{ value: "", label: "不指定（进公海）" }, ...成员选项], 默认当前, 概况.全部成员名)}
                     onChange={(v) => set改((x) => ({ ...x, 默认负责人Id: v }))}
-                  />
+                  /></WhyOff>
                   名下
                 </Space>
                 {报告.映射.负责人.length > 0 && (
@@ -561,14 +561,14 @@ export default function EnterpriseImportReport({
                         render: (_, p) => {
                           const 当前 = 改.负责人?.[p.写法] ?? p.成员Id;
                           return (
-                          <Select data-set-id="enterprise.rep.owner_pick"
+                          <WhyOff why={写挡}><Select data-set-id="enterprise.rep.owner_pick"
                             size="small"
                             style={{ width: 200 }}
                             disabled={只读}
                             value={当前}
                             options={补停用成员选项([{ value: "", label: "用默认负责人" }, ...成员选项], 当前, 概况.全部成员名)}
                             onChange={(v) => 改人(p.写法, v)}
-                          />
+                          /></WhyOff>
                           );
                         },
                       },
@@ -584,17 +584,17 @@ export default function EnterpriseImportReport({
 
       {进度 && <Progress percent={Math.floor((进度.写到 / Math.max(1, 进度.总数)) * 100)} status="active" format={() => `${进度.写到} / ${进度.总数}`} />}
 
-      {!只读 && (
+      {!只看报告 && (
         <Space wrap size={8}>
-          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙} loading={忙 === "重跑"} onClick={() => void 重跑()}>
+          <WhyOff why={写挡 || (!改了几处 && "还没改映射，改了才用重新试跑")}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!改了几处 || !!忙 || !!写挡} loading={忙 === "重跑"} onClick={() => void 重跑()}>
             按改的重新试跑{改了几处 ? `（改了 ${改了几处} 处）` : ""}
-          </Button>
-          <Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} title={视图中 ? 视图外部话 : undefined} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
+          </Button></WhyOff>
+          <WhyOff why={视图中 && 视图外部话}><Button data-set-id="enterprise.act.enterpriseimportreport1" disabled={!!忙 || 视图中} loading={忙 === "对照表"} onClick={() => void 下对照表()}>
             下载对照表
-          </Button>
-          <Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0} title={改了几处 ? "页面上改的还没重新试跑，先试跑或撤掉再传对照表" : undefined} onClick={() => 选对照表.current?.click()}>
+          </Button></WhyOff>
+          <WhyOff why={写挡 || (改了几处 > 0 && "页面上改的还没重新试跑，先试跑或撤掉再传对照表")}><Button data-set-id="enterprise.act.enterpriseimportreport2" disabled={!!忙 || 改了几处 > 0 || !!写挡} onClick={() => 选对照表.current?.click()}>
             传回填好的对照表
-          </Button>
+          </Button></WhyOff>
           <input data-set-id="enterprise.rep.upload_sheet"
             ref={选对照表}
             type="file"
@@ -606,15 +606,14 @@ export default function EnterpriseImportReport({
               if (f) void 传对照表(f);
             }}
           />
-          <Button data-set-id="enterprise.act.enterpriseimportreport3"
+          <WhyOff why={写挡 ? 写挡 : 忙 ? null : 要写 <= 0 ? (没变数 > 0 ? "都和上次导的一样，没有要写的" : "没有要写的") : 要选类别.length === 报告.文件.length && 报告.文件.length > 0 && "先在上面给文件选类别"}><Button data-set-id="enterprise.act.enterpriseimportreport3"
             type="primary"
-            disabled={!!忙 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
+            disabled={!!忙 || !!写挡 || 要写 <= 0 || (要选类别.length === 报告.文件.length && 报告.文件.length > 0)}
             loading={忙 === "导入"}
-            title={要写 <= 0 && 没变数 > 0 ? "都和上次导的一样，没有要写的" : undefined}
             onClick={() => set清单开(true)}
           >
             确认，正式导入
-          </Button>
+          </Button></WhyOff>
           <Modal
             open={清单开}
             title="正式导入"
@@ -651,11 +650,11 @@ export default function EnterpriseImportReport({
               <li>导完可以整批撤回。</li>
             </ol>
           </Modal>
-          <Popconfirm title="不要这次试跑了？" description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
-            <Button type="text" danger disabled={!!忙} loading={忙 === "丢掉"}>
+          <WhyOff why={写挡}><Popconfirm title="不要这次试跑了？" disabled={!!写挡} description="只删这份报告，什么都还没写进去。" okText="不要了" onConfirm={() => void 丢掉()}>
+            <Button type="text" danger disabled={!!忙 || !!写挡} loading={忙 === "丢掉"}>
               不要这次试跑
             </Button>
-          </Popconfirm>
+          </Popconfirm></WhyOff>
         </Space>
       )}
       {提示条}

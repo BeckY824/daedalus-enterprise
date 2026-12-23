@@ -2,14 +2,14 @@
 
 import { 记一次使用 } from "@/lib/use-count-client";
 import { useBusinessTimeZone } from "@/lib/business-client";
-import { 同名带邮箱 } from "@/lib/utils";
+import { 同名带邮箱 } from "@/lib/utils"; import { 右边还有 } from "@/lib/edge-more";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ConfigProvider } from "antd";
 import { LockOutlined } from "@ant-design/icons";
 import { useSearchParams, usePathname } from "next/navigation";
 import { PageHead } from "@/components/ui";
-import { useNavGo } from "@/lib/nav-pending";
+import { useNavGo } from "@/lib/nav-pending"; import { 记一项, 拦左栏, 补左栏去 } from "@/lib/list-return";
 import "./settings.css";
 import type { SessionUser } from "@/lib/auth";
 import type { 机器 } from "./actions";
@@ -40,7 +40,7 @@ import LeadAssignCard from "./LeadAssignCard";
 import type { 分配情况, 回收上限块, 回收暂停成员 } from "../leads/assign-actions";
 import { 我能做什么, type 设置身份 } from "@/lib/enterprise/settings-scope-data";
 import { 落点, 组们, 段新位置 } from "@/lib/enterprise/settings-groups";
-import { 跳到项事件 } from "@/lib/settings-jump";
+import { 跳到项事件 } from "@/lib/settings-jump"; import { 不守了, 人动事件, 守保存位置 } from "@/lib/settings-save-scroll";
 import { 没存数, 清没存, 订阅没存, 脏键们 } from "@/lib/settings-dirty";
 import { PermTab, RulesTab } from "./IdentityTabs";
 import HolidayCard from "./HolidayCard";
@@ -243,11 +243,11 @@ export default function SettingsView({
   /** 登录身份（P-界面-46）：系统管理员 / 只读管理员 / 成员 */
   身份?: 设置身份;
   /** 不是系统管理员、手下有能设配额的人（PR10b ③）：单给一栏「线索配额」；null = 不摆（系统管理员在组织架构里设） */
-  线索配额?: { 行: 分配情况; 不限额: boolean } | null;
+  线索配额?: { 表外暂停们?: 回收暂停成员[]; 行: 分配情况; 不限额: boolean } | null;
   /** 「线索分配」规则关着、不是系统管理员的人：被暂停成员的确认恢复（落在「线索配额」栏，通知链接 ?tab=quota 到这）；null = 不摆 */
   仅回收暂停栏?: { 暂停们: 回收暂停成员[]; 回收上限?: 回收上限块 | null } | null; /** 没开通每人每月限额（付费，T-0813）：不出现「配额」字样 */ 没限额?: boolean;
   /** 市场管理（客户 11-21 选 A）：单给一栏「线索分配」，只能暂停 / 允许销售参与自动分配；null = 不摆（系统管理员在组织架构里改） */
-  线索分配栏?: { 行: 分配情况; 不限额: boolean; 回收上限?: 回收上限块 | null } | null;
+  线索分配栏?: { 表外暂停们?: 回收暂停成员[]; 行: 分配情况; 不限额: boolean; 回收上限?: 回收上限块 | null } | null;
   /** 我的业务角色（「我能做什么」按它列） */
   我的角色?: string[];
   /** 是条线总管理（总管理设了业务线） */
@@ -270,7 +270,7 @@ export default function SettingsView({
   /** 自己写进地址栏的最近一个 tab：useSearchParams 跟着变时不当成「外面又指了一次」 */
   const 我写的栏 = useRef<string | null>(null);
   /** 点了目录后一小会儿内，滚动高亮听点的那个，不听 IntersectionObserver（平滑滚动路过的段不抢亮） */
-  const 锁到 = useRef(0);
+  const 锁到 = useRef(0), 补算 = useRef(() => {});
 
   /** 设置的几项。说明一句话写清这一项管什么——只有名字的话，「业务配置」是个谜 */
   // 持有上限名单每人一行：同名的带邮箱才分得清是谁（10-27）
@@ -296,9 +296,9 @@ export default function SettingsView({
     ...(财务提成比例 ? [{ key: "rates", label: "提成比例", children: <FinanceRatesTab value={财务提成比例} /> }] : []),
     ...(企业版 ? [{ key: "perm", label: "我能做什么", children: <PermTab 身份名={身份名} 项们={我能做什么(我的角色, 身份, 条线, 没限额)} /> }] : []),
     ...(企业版 && 只个人 ? [{ key: "rules", label: "全公司规则", children: <><RulesTab /><HolidayCard 去业务配置改 /></> }] : []),
-    ...(线索配额 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={线索配额.行} 不限额={线索配额.不限额} /> }] : []),
-    ...(仅回收暂停栏 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} /> }] : []),
-    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
+    ...(线索配额 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={线索配额.行} 表外暂停们={线索配额.表外暂停们} 不限额={线索配额.不限额} /> }] : []),
+    ...(仅回收暂停栏 ? [{ key: "quota", label: 没限额 ? "线索分配" : "线索配额", children: <LeadAssignCard rows={[]} 回收上限={仅回收暂停栏.回收上限 ?? null} 仅回收暂停={仅回收暂停栏.暂停们} 规则没限额={没限额} /> }] : []),
+    ...(线索分配栏 ? [{ key: "assign", label: "线索分配", children: <LeadAssignCard rows={线索分配栏.行} 表外暂停们={线索分配栏.表外暂停们} 不限额={线索分配栏.不限额} 回收上限={线索分配栏.回收上限} 只拨暂停 /> }] : []),
     ...(客户回收 ? [{ key: "recycle", label: "客户回收", children: <RecycleTab value={客户回收} /> }] : []),
     ...(导入记录 ? [{ key: "imports", label: "导入记录", children: <ImportsTab /> }] : []),
     ...(企业版导入 ? [{ key: "enterprise", label: "企业版导入", children: <EnterpriseImportTab /> }] : []),
@@ -340,7 +340,12 @@ export default function SettingsView({
   /** 左目录亮哪项：滚动时跟着变；没动过就是 ?tab= 指的那段，再没有就是本组第一段 */
   const 当前 = 高亮 && 本组段.some((x) => x.key === 高亮) ? 高亮 : (落点(写明的栏, 段们, 身份 === "系统管理员")?.段 && 本组段.some((x) => x.key === 落点(写明的栏, 段们, 身份 === "系统管理员")?.段) ? 落点(写明的栏, 段们, 身份 === "系统管理员")!.段! : 本组段[0]?.key);
   const 定时们 = useRef<number[]>([]);
-  useEffect(() => () => 定时们.current.forEach((t) => window.clearTimeout(t)), []);
+  useEffect(() => {
+    // 锁着时人动了：100 毫秒后放开；这期间丢掉的观察回调，真滚过就补算一次（滚一下就停也对得上）
+    const 人动了 = () => { const 放 = Date.now() + 100, y = window.scrollY; if (锁到.current > 放) { 锁到.current = 放; 定时们.current.push(window.setTimeout(() => { if (window.scrollY !== y) 补算.current(); }, 130)); } }, 放守 = 守保存位置();
+    人动事件.forEach((t) => window.addEventListener(t, 人动了, { capture: true, passive: true }));
+    return () => { 放守(); 人动事件.forEach((t) => window.removeEventListener(t, 人动了, true)); 定时们.current.forEach((t) => window.clearTimeout(t)); };
+  }, []);
 
   /**
    * 滚到某一段。点目录用平滑滚（减弱动态时瞬移）；?tab= 进页、搜索直达用瞬移。
@@ -349,10 +354,9 @@ export default function SettingsView({
    */
   function 跳到(key: string, o: { 词?: string | null; 锚?: string; 项id?: string; 闪?: boolean; 平滑?: boolean } = {}) {
     if (!段们.includes(key)) return; if (o.平滑) 记一次使用("settings-nav");
-    set强挂((m) => (m.has(key) ? m : new Set(m).add(key)));
-    set选组(段组(key));
-    set高亮(key);
-    锁到.current = Date.now() + 1000;
+    set强挂((m) => (m.has(key) ? m : new Set(m).add(key))); 不守了();
+    set选组(段组(key)); set高亮(key);
+    锁到.current = Date.now() + (o.平滑 ? 1000 : 5000); // 地址指过来的（含后退回来）：内容晚撑开、浏览器还原滚动会把页面带偏，5 秒内没人动过就不让高亮跟着跑
     我写的栏.current = key;
     // B5：保留 ?as= 等其他参数；点到具体某一项时地址带 #<set-id>，没有就清掉旧的 #
     const 参 = new URLSearchParams(window.location.search);
@@ -383,7 +387,7 @@ export default function SettingsView({
     window.requestAnimationFrame(() => {
       对齐(o.平滑 ? 滚法() : "instant");
       if (o.平滑) 隔(900, () => 对齐("instant"));
-      else [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant")));
+      else { [100, 400, 900].forEach((t) => 隔(t, () => 对齐("instant"))); if (!o.锚 && !o.词) [2000, 4000].forEach((t) => 隔(t, () => { if (Date.now() < 锁到.current) 对齐("instant"); })); }
       const 锚 = o.锚;
       if (锚 && !锚.startsWith("seg.")) {
         let 次 = 0;
@@ -424,9 +428,7 @@ export default function SettingsView({
   /** 真跳了返回 true；被离开提示拦下返回 false */
   function 去(key: string, o: Parameters<typeof 跳到>[1] = {}): boolean {
     if (段组(key) !== 当前组 && 没存数() > 0) { set待跳({ key, o }); return false; }
-    set待跳(null);
-    set待去(null);
-    跳到(key, o);
+    set待跳(null); set待去(null); 跳到(key, o);
     return true;
   }
 
@@ -444,10 +446,8 @@ export default function SettingsView({
       let u: URL;
       try { u = new URL(a.href, window.location.href); } catch { return; }
       if (u.origin !== window.location.origin || u.pathname === window.location.pathname) return;
-      e.preventDefault();
-      e.stopPropagation();
-      set待跳(null);
-      set待去(u.pathname + u.search + u.hash);
+      e.preventDefault(); e.stopPropagation(); set待跳(null);
+      set待去(u.pathname + u.search + u.hash); 拦左栏(a);
     };
     document.addEventListener("click", 拦, true);
     return () => document.removeEventListener("click", 拦, true);
@@ -455,8 +455,7 @@ export default function SettingsView({
 
   /** 「去保存」：留在本组，滚到真正脏的那张卡（useDirtyMark 标的 data-dirty-key），没标到才退回第一张还能点保存的卡；并高亮 */
   function 去保存() {
-    set待跳(null);
-    set待去(null);
+    set待跳(null); set待去(null);
     let 卡: HTMLElement | undefined;
     for (const k of 脏键们()) {
       卡 = document.querySelector<HTMLElement>(`[data-dirty-key="${k}"]`) ?? undefined;
@@ -555,17 +554,17 @@ export default function SettingsView({
   useEffect(() => {
     if (typeof IntersectionObserver === "undefined") return;
     const 在带里 = new Set<string>();
+    const 算 = 补算.current = () => {
+      if (Date.now() < 锁到.current) return;
+      const 第一个 = 段序.split(",").find((k) => 在带里.has(k)); if (第一个) { set高亮(第一个); 记一项("/settings", `/settings?tab=${第一个}`); }
+    };
     const io = new IntersectionObserver((es) => {
       for (const e of es) {
-        const k = (e.target as HTMLElement).dataset.setSec ?? "";
-        if (e.isIntersecting) 在带里.add(k); else 在带里.delete(k);
+        const k = (e.target as HTMLElement).dataset.setSec ?? ""; if (e.isIntersecting) 在带里.add(k); else 在带里.delete(k);
       }
-      if (Date.now() < 锁到.current) return;
-      const 第一个 = 段序.split(",").find((k) => 在带里.has(k));
-      if (第一个) set高亮(第一个);
+      算();
     }, { rootMargin: "-96px 0px -65% 0px" });
-    段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); });
-    return () => io.disconnect();
+    段序.split(",").forEach((k) => { const el = document.getElementById(k); if (el) io.observe(el); }); return () => io.disconnect();
   }, [段序]);
 
   const 词 = 搜.trim().toLowerCase();
@@ -602,7 +601,7 @@ export default function SettingsView({
       {/* set-box 只为让下面按「正文实际多宽」排（settings.css）：1024 宽 + AI 栏常驻时正文只剩约 420px，按窗口宽度判断还是两栏，设置内容被挤成 150px 一条（10-19 排版闸门） */}
       <div className="set-box">
       <div className="set">
-        <nav className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
+        <nav ref={右边还有} className="set-nav" role="tablist" aria-orientation="vertical" aria-label="设置分类">
           <input
             className="set-search"
             type="search"
@@ -671,7 +670,7 @@ export default function SettingsView({
             <div ref={提示Ref} className="set-leave" role="alertdialog" aria-label="有没保存的改动" data-testid="set-leave-guard">
               有 {没存数()} 处没保存，现在离开{待去 ? "设置页" : "这一组"}会丢掉。
               <button type="button" className="set-nav-i" data-testid="set-leave-back" onClick={去保存}>去保存</button>
-              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) 导航.push(h); }}>放弃并离开</button>
+              <button type="button" className="set-nav-i" data-testid="set-leave-drop" onClick={() => { const t = 待跳, h = 待去; 清没存(); set待跳(null); set待去(null); if (t) 跳到(t.key, t.o); else if (h) { 补左栏去(h); 导航.push(h); } }}>放弃并离开</button>
               <button type="button" className="set-nav-i" data-testid="set-leave-stay" onClick={() => { set待跳(null); set待去(null); }}>留下</button>
             </div>
           )}

@@ -18,9 +18,10 @@ import RestoreInvalidKey from "../customers/RestoreInvalidKey";
 import RequestRestoreKey from "../customers/RequestRestoreKey";
 import RepeatInquiryKey from "../customers/RepeatInquiryKey";
 import { 向导能选类型, 号码类型叫法, 查重提示, 二次新建放行, type 号码类型 } from "@/lib/enterprise/contact-format";
-import { 自己退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
+import { 退回公海提示, 在公海短话 } from "@/lib/enterprise/pool-rules";
 import { 公海查重链接 } from "@/lib/customer-no";
 import { 动作出错话 } from "@/lib/stale-deploy";
+import { WhyOff } from "@/components/SchemeC";
 
 /** 小框放不下：能翻就翻，左右放不下就整块挪进屏（放外面，每次渲染同一个对象） */
 const 挪进屏 = { adjustX: 1, adjustY: 1, shiftX: true } as Exclude<PopoverProps["autoAdjustOverflow"], boolean | undefined>;
@@ -80,7 +81,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
           }}
           onPressEnter={() => void 查()}
         />
-        <Button type="primary" loading={查中} disabled={!号.trim()} onClick={() => void 查()}>查</Button>
+        <WhyOff why={!号.trim() && "先填号码"} placement="topRight"><Button type="primary" loading={查中} disabled={!号.trim()} onClick={() => void 查()}>查</Button></WhyOff>
       </Space.Compact>
       {结果 && (
         结果.ok && 结果.状态 === "首次录入" ? <Alert type="success" showIcon title={结果.提示} description={结果.归属地 ? `归属地：${结果.归属地}` : undefined} />
@@ -111,7 +112,7 @@ export default function DedupeKey({ 宽, 藏键 = false, 开: 开ref }: {
                 {结果.状态 === "公海待捞" && (
                   <div className="home-dedupe-act">
                     {结果.原负责人是我
-                      ? <span className="muted">{自己退回公海提示}</span>
+                      ? <span className="muted">{退回公海提示(结果.代退)}</span>
                       : 结果.不能领
                       ? <span className="muted" data-testid="claim-ask-others">{查重提示.请找领取}</span>
                       : (() => {

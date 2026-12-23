@@ -1,6 +1,7 @@
 "use client";
 
 import { 待审批话, 待审批另 } from "@/lib/enterprise/release-cap-words";
+import { PickedReport, 导出怎么说, 导完话 } from "./export-picked";
 import { 不含已隐藏句 } from "@/lib/enterprise/history-hide-text";
 import LandingNote from "@/components/LandingNote";
 import { 有值, 空显, 空值符 } from "@/lib/empty-value";
@@ -25,7 +26,6 @@ import {
   CalendarOutlined, CloseOutlined,
   CopyOutlined,
   DownloadOutlined,
-  UploadOutlined,
   UserSwitchOutlined,
   TagsOutlined,
   DeleteOutlined,
@@ -42,12 +42,12 @@ import { RowLink, FollowStatusTag, PageHead, UserCell, DecisionStatusTag } from 
 import DataList, { type 列 } from "@/components/DataList";
 import type { CustomerRow } from "./CustomerForm";
 import { 签约各币 } from "./export-table";
-import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, type BulkResult } from "./actions";
+import { assignSalesOwner, bulkFollowStatus, 撤销改负责人, 取全部客户ids, 转走项目预览of, type BulkResult } from "./actions";
 import { useDeleteCustomers } from "./useDeleteCustomers";
 import { useTransferConfirm } from "./useTransferConfirm";
 import { usePoolReturnConfirm, 批量退回题 } from "./usePoolReturnConfirm";
-import { 转走项目预览of } from "./actions";
-import { showUndo } from "@/components/UndoBar";
+import ImportHeadButton from "./ImportHeadButton";
+import { showUndo } from "@/components/UndoBar"; import { 能再撤 } from "@/lib/confirm-result";
 import { 问后果, 预取弹框 } from "@/components/dialog-host";
 import { 带走说法, 批量结果说法 } from "@/lib/carry-over";
 import { useBusiness } from "@/lib/business-client";
@@ -71,9 +71,9 @@ import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterp
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters";
+import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips"; import { useQuickChips } from "@/lib/user-pref-client";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
-import { 客户额外条目们 } from "./extra-filters";
+import { 客户额外条目们 } from "./extra-filters"; import { 久未跟进顺带 } from "@/lib/quick-chips";
 import CurrencySelect from "@/components/CurrencySelect";
 import { 释义下拉, type 客户字典释义 } from "@/components/DictNote";
 import dynamic from "next/dynamic";
@@ -86,7 +86,7 @@ import { 归档档位们 } from "@/lib/enterprise/archive-tier";
 import { 三态筛选值们, 三态标字, 三态标说明, 三态显示名, 进公海理由显示, type 三态标 } from "@/lib/enterprise/tri-state-label";
 import { 字典of, 阶段们, 后售培育名, type 阶段, type 出口叫法改动 } from "@/lib/project/stage-dict";
 import type { 客户项目概况 } from "@/lib/project/customer-list-projects";
-import { 电话列宽 } from "./phone-col-width";
+import { 电话列宽, 电话判断宽 } from "./phone-col-width";
 import type { 仅项目列表行 } from "@/lib/enterprise/project-only-list-rows";
 import { useTransferLabelDist } from "./useTransferLine";
 import ProjectOnlyBlock from "./ProjectOnlyBlock";
@@ -173,6 +173,8 @@ type Props = {
   能新建和领取?: boolean;
   /** 摆不摆「新建客户 / 新建项目」「新建第一位」：同服务端 能新建（1212A-71，「新建客户限角色」开着时销售管理、市场管理、总管理没有）；没传 = 照 能新建和领取 */
   能新建?: boolean;
+  /** 设了「只看某人」（T-0929）：「新建」「导入」灰着写这句；导出照旧 */
+  新建挡话?: string;
   /** 和服务端 领取 同一把尺（permissions.能领公海，P-公海-01）：市场管理、渠道运营能新建但不能领，不摆「领取」；不传按能领 */
   能领公海?: boolean;
   /** 公海「分配给…」的下拉（11-03 B2-7）：只列能当负责人的，不是系统管理员再收到同业务线；没给 = 用 users */
@@ -227,7 +229,7 @@ type Props = {
    * 库里还有人在用、但业务配置里已经删掉的职位（第 2 期 2b）。筛选下拉原来只列现在的选项，
    * 删掉一项后那些老客户还在、显示也对，就是筛不出来
    */
-  旧职位?: string[];
+  旧职位?: string[]; /** 常用筛选里认的负责人：本人看得到的（下拉照旧是全部候选）；不给 = users */ 胶囊负责人?: string[];
   /** 库里用着的国家（外贸模版的国家筛选，2026-10-05） */
   国家们?: string[];
   filters: {
@@ -397,7 +399,7 @@ type Props = {
 const 无订阅 = () => () => {};
 
 export default function CustomersView({
-  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
+  rows, total, page, requestedPage, pageSize, users, 能分配公海 = false, 能转出自己的 = false, 没开通批量转让 = false, 能导入导出 = true, 能删 = true, 负责人只能自己 = false, 能新建和领取 = true, 能新建: 能新建传 = undefined, 新建挡话, 能领公海: 能领 = true, 公海分给, 暂停话们, 待退回异议人, channels, 渠道筛选项 = [], filters, 直接新建, 直接粘贴, 本月新增, 直接推荐 = null, 本批, 公海数 = null, 客户数 = null, 客户页签 = "我的", 公海里匹配 = 0, 公海里隐藏 = 0, aiEnabled, 旧职位 = [], 胶囊负责人, 国家们 = [], 部门选项 = [], 只读ids = [], 只读能转ids = [], 只能看: 角色只能看 = false, 删不了ids = [], 放不了ids = [], 转让待分配ids = [], 转让待分配话 = "", 公海别线ids = [], 原负责人领不回ids = [], 转让原因, 取同线可选人, 取标签线数, 自动分配预看, 批量自动分配客户, 金额排序 = "", 等级排序 = "", 创建排序 = "", 跟进排序 = "", 转入排序 = "", 编号排序 = "", 节点排序 = "", 金额可排 = true, 能按号码筛 = true, 排序币种, 企业版: 企业 = false, 客户状态选项 = [], 客户状态色, 客户状态自动 = false, 分配方式选项 = [], 分配方式筛选名 = [], 客户类型选项 = [], 客户属性选项 = [], 客户属性字典 = [], 字典释义, 建档 = null, 建档要取 = false, 待交接 = null, 重复待处理 = null, 疑似重复数 = null, 项目概况, 最近一句, 抬头节点, 仅项目行 = [], 仅项目超了 = false, 待复核, 交接条, 三态标, 出口叫法, 项目看板 = false, 看板体, 市场视图 = false, 阶段太多 = false, 客户范围,
 }: Props) {
   const router = useRouter();
   const 要跟 = useContext(要跟Context);
@@ -530,7 +532,7 @@ export default function CustomersView({
   function 公海提示(res: 公海结果, 动作: "放进" | "领取" | "分配", ids: string[]) {
     router.refresh();
     if (!res.ok) return void 说(res.error, true);
-    const 名 = 动作 === "放进" ? "放回公海" : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
+    const 名 = 动作 === "放进" ? (企业 ? "退回公海" : "放回公海") : 动作 === "分配" ? `分给「${res.给谁?.name ?? "同事"}」` : "领取";
     if (!res.updated) {
       const 空话 = 动作 === "放进" ? "选中的已经都在公海里了" : 动作 === "分配" ? "选中的已经被领走了，没有可分的" : "选中的已经被领走了，没有可领的";
       return void 说(并入无效说明(空话, res.无效说明));
@@ -544,11 +546,11 @@ export default function CustomersView({
       res.交接中 && `${res.交接中} 位正在转让交接中，没放`,
       res.同事在推 && `${res.同事在推} 位名下有同事负责、还没结束的项目，没放${res.同事项目 ? `（${res.同事项目}）` : ""}`,
       res.联系方式不全 && `${res.联系方式不全} 位联系方式空着或有号码不对，没放（改好再放）`,
-      res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`,
-      res.待审批 && 待审批另(res.待审批),
+      res.验证中 && `${res.验证中} 位名下有线索在验证中（等复核或等确认），没放（处理完再放）`, res.刚变了 && `${res.刚变了} 位刚换了负责人或刚有变动，没放（刷新后再看）`,
+      res.待审批 && 待审批另(res.待审批, res.待审批归),
     ].filter(Boolean);
     const 限时 = 动作 === "领取" && res.沟通限时 ? res.沟通限时 : "";
-    // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿
+    // 带限时的：限时那句挪到最前（钟点不被一行截断吃掉），条里折行、多停一会儿；退回公海有几位没放的也折行，原因看得全（T-0902）
     const 主话 = 动作 === "分配" ? `已把 ${res.updated} 位${名}${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}` : `已${名} ${res.updated} 位${另.length ? `；${另.join("，")}` : ""}${带走说法(res.带走)}`;
     const 文案 = 限时 ? `${限时}；${主话}` : 主话;
     // 撤销放进只撤这次真放进去的（服务端回 放了）：没放的（本来就在公海、被拦下的）交上去会被报成「没撤成」（复审 M1）
@@ -557,27 +559,27 @@ export default function CustomersView({
     showUndo({
       话: 文案,
       毫秒: 8000,
-      ...(限时 ? { 折行: true } : {}),
-      撤销: async () => {
-        const r = await 撤销公海(动作, 原, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
+      ...(限时 || (动作 === "放进" && 另.length) ? { 折行: true } : {}),
+      撤销: 能再撤(原, async (这些) => {
+        const r = await 撤销公海(动作, 这些, res.ok ? res.带过来 : undefined, res.ok ? res.给谁?.id : undefined, res.ok ? res.公海项目 : undefined);
         router.refresh();
         if (!r.ok) return r; // 原因原样给撤销条（它自己加「撤销不了：」），不再叠「没能撤销：」（复审 11-26 M-b）
         // 批量里撤成、已撤回、没撤成混着时服务端拼好了整句（「已撤销 N 位；M 位刚才已经撤回公海了；…」），撤销条原样写；
         // 有没撤成的（有没撤成）撤销条按出错样式留久一点
-        return { ok: true, 提示: r.提示, 有没撤成: r.有没撤成 };
-      },
+        return { ok: true, 提示: r.提示, 有没撤成: r.有没撤成, 没撤完: r.没撤完 };
+      }),
     });
   }
   /**
    * 退回公海在后果框里做（原型 cu.return）：没退成、一位都没退的，原因写在框里、框不关；退了的走 公海提示（撤销条）
    */
-  async function 退回做(ids: string[], 原因?: string | null) {
-    const res = await 放进公海(ids, 原因);
+  async function 退回做(ids: string[], 原因?: string | null, 线索判断?: string) {
+    const res = await (线索判断 ? 放进公海(ids, 原因, 线索判断) : 放进公海(ids, 原因));
     if (!res.ok) return res;
     // E-612：限额时期（上限设为正数时）全超出今日上限、都挂了待审批：不是没退成，框关、提示条说清（线索仍在自己名下，没有撤销可点）
     if (!res.updated && res.待审批) {
       router.refresh();
-      void 说(待审批话(res.待审批), false);
+      void 说(待审批话(res.待审批, res.待审批归), false);
       return;
     }
     if (!res.updated) {
@@ -639,6 +641,7 @@ export default function CustomersView({
   const [存的看法, set看法] = useLocalPref<"列表" | "看板">("customers-view", "列表");
   const 看法 = 能看板 ? 存的看法 : "列表";
   const [导出中, set导出中] = useState(false);
+  const [勾选的, set勾选的] = useState<string[]>([]);
   const [导出进度, set导出进度] = useState("");
   const 导出取消 = useRef<AbortController | null>(null);
   // 离开客户页不打断导出：请求接着跑，下完照样存 ZIP、弹提示（D8-3：原先一卸载就 abort，几万条时「点了导出没东西」）。
@@ -703,7 +706,7 @@ export default function CustomersView({
   };
   /** 「新增客户」向导框（U-新建-01）：和项目页「新增项目」同一个向导，弹在本页 */
   const [建档开着, set建档开着] = useState(Boolean(直接新建 && 建档));
-  const [导入开着, set导入开着] = useState(Boolean(直接粘贴) && 能导入导出 && !企业);
+  const [导入开着, set导入开着] = useState(Boolean(直接粘贴) && 能导入导出 && !新建挡话 && !企业);
   /** 导入抽屉是懒块：第一次开才挂，挂上以后不卸（关抽屉的动画、抽屉里的进度都留着） */
   const [导入挂过, set导入挂过] = useState(导入开着);
   /** 企业版不用客户页这个旧导入抽屉（11-03）：导入走设置 →「企业版导入」，首页那张「开始」卡同一个去处 */
@@ -933,7 +936,7 @@ export default function CustomersView({
           渲染: (style: CSSProperties) => (
             // 常用天数直接选，「自定义天数…」填 1–3650 天（原话「可统一设定时间」，components/IdleDaysFilter.tsx）
             <IdleDaysFilter style={style} value={f.idleDays ?? ""} 天数们={久未跟进天数们}
-              改={(v) => apply({ idleDays: v, ...(v && !f.sort ? { sort: "follow-asc" } : {}) })} />
+              改={(v) => apply({ idleDays: v, ...久未跟进顺带(v, f.sort) })} />
           ),
         }]
       : []),
@@ -984,7 +987,7 @@ export default function CustomersView({
       : []),
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
-  ]);
+  ]); const 能存常用 = !!useQuickChips("customers")?.能改; const 常用筛 = 企业 && !空库 && { f, 套: (x: Record<string, string>) => apply(x), 客户范围, 进程们: 阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value)), 外贸, b, 能按号码筛, 候选: { 状态: 客户状态选项, 类型: 客户类型选项, 旧职位, 分配方式: 分配方式筛选名, 来源: 渠道筛选项, 负责人: 胶囊负责人 ?? users.map((u) => u.id), 部门: 部门选项, 国家: 国家们 } };
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1051,7 +1054,8 @@ export default function CustomersView({
   const 电话宽 = 电话列宽(rows.map((r) => r.phone));
   // 客户状态列宽按状态取值全集算（字典启用项 + 这一页用到的，含停用后的老值）：最长名字连标签内边距 16 + 格内边距 16 + 余量放得下，表头「客户状态」至少 96；
   // 中文按 13（标签 12px 字体偏宽时的余量）、其余按 8；220 封顶，再长的省略号、悬停看全名（全站 TruncTip 量到截了才出浮层，不用原生 title）
-  const 状态宽 = Math.min(220, Math.max(0, ...[...new Set([...客户状态选项, ...rows.map((r) => r.custStatus ?? "")])].map((n) => Math.ceil([...n].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : 8), 0)) + 16 + 16 + 6)));
+  const 状态宽of = (名们: string[]) => Math.min(220, Math.max(0, ...[...new Set(名们)].map((n) => Math.ceil([...n].reduce((w, c) => w + (/[\u3000-\u9fff\uff00-\uffef]/.test(c) ? 13 : 8), 0)) + 16 + 16 + 6)));
+  const 状态宽 = 状态宽of([...客户状态选项, ...rows.map((r) => r.custStatus ?? "")]);
   /** 这一页有公海里的、我又能领（能新建和领取、能领公海，同行内钮，批量「领取」钮 + 「领不回」提示也按这两条）：操作列多一颗「领取」、加宽到 132，手机宽照旧钉右。
    *  领不了的角色（没设业务角色、只读）行里不摆领取，操作列只剩「⋯」，照 56 宽、手机宽不钉（32B） */
   const 能新建 = 能新建传 ?? 能新建和领取;
@@ -1149,7 +1153,7 @@ export default function CustomersView({
       默认显示、紧跟客户名 / 编号（#381 实操，客户口径「号码可以全部显示」）：摆在最后 1280 宽要横滚才看得到，等于没默认显示。
       存过列设置的老用户：只有主动藏过（存了 -phone）的照旧收着，其余（存过别的列、没提过号码）一律显示（PR #384 审查）
     */
-    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, 最小宽: 电话宽, render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
+    { title: "联系电话", key: "phone", dataIndex: "phone", width: 电话宽, 最小宽: 电话宽, 判断宽: 电话判断宽, render: (v: string | null) => (v ? <CopyValue 叫法="电话" value={v} /> : 空) },
     /*
       「当前节点」「项目数」（11-12 客户详情合并第 3 批，定稿 UI 表格）：只算我能看的项目。
       当前节点 = 点进这位客户默认停的那个项目页签的节点（lib/project/customer-list-projects.ts）；没有我能看的项目写「—」，项目数写 0。
@@ -1203,7 +1207,7 @@ export default function CustomersView({
     } satisfies 列<CustomerRow>]),
     // 企业版：跟进状态换成客户状态（字典 custStatus，10-28 去遗留 A1）
     企业
-      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: Math.max(宽(110, 96), 状态宽), 最小宽: Math.max(96, 状态宽), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "middle" }}>{v}</Tag> : 空) }
+      ? { title: "客户状态", key: "custStatus", dataIndex: "custStatus", width: Math.max(宽(110, 96), 状态宽), 最小宽: Math.max(96, 状态宽), 判断宽: Math.max(96, 状态宽of(客户状态选项)), render: (v: string | null) => (有值(v) ? <Tag color={客户状态色of(客户状态色, v)} style={{ margin: 0, maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", verticalAlign: "middle" }}>{v}</Tag> : 空) }
       : { title: "跟进状态", key: "followStatus", dataIndex: "followStatus", width: 110, render: (v: string) => <FollowStatusTag status={v} /> },
     // 外贸不摆预计签约（2026-10-05 外贸客户：「没有意义」——采购时间点看商机的询盘时间）
     // 三态开着默认收进「列」（11-17 客户抬头 PR-1）：给默认显示的「编号」腾位置，1280 宽照旧不出表格内部横滚；要看的人在「列」里勾回来
@@ -1219,15 +1223,15 @@ export default function CustomersView({
     ...(企业 ? 企业列 : 外贸 ? 外贸列 : []),
     ...(不问归属 ? [] : [{
       // 这一页有公海里的（「公海（原 X）」标签）照旧 140，三态开着也不收
-      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
+      title: "负责人", 列名: "负责人", key: "salesOwnerName", dataIndex: "salesOwnerName", width: 140, 判断宽: 140, ...(rows.some((r) => r.pool) ? {} : { 最小宽: 92 }), // 92 = 格内边距 6×2 + 头像 24 + 间隙 8 + 3 个汉字 48 + 余量：真实数据负责人 2–3 字，放全；两列合计 152 = 原来 88 + 64，1280 表内横滚不增（T-0255）
       // 在公海里：写「公海（原 X）」——原负责人还挂着，但谁都能领
       render: (v: string, r: CustomerRow) => r.pool
-        ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? "手动放回公海" : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
+        ? <Tag className="pool-tag" title={`${公海标签(v)} · ${r.pool.reason === "手动" ? (企业 ? "手动退回公海" : "手动放回公海") : 进公海理由显示(r.pool.reason)}`}>{公海标签(v)}</Tag>
         : <UserCell name={v} size={24} />,
     }]),
     // 12-08 UI-1208e A1：三态开着也给各列合理最小宽（负责人放下头像 + 3 字全名、级别表头不和排序箭头叠、当前节点 / 最近跟进可读）；放不下就表格内横向滚动，不再靠压窄列、也不藏列
     {
-      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100,
+      title: <span className="clamp-1">最近跟进</span>, 列名: "最近跟进", key: "lastFollowAt", dataIndex: "lastFollowAt", width: 宽(180, 148), 最小宽: 100, ...(企业 ? { 放不下靠前: "customerNo" } : {}),
       // 企业版点表头在全部筛选结果里排（1I，11-16）：正序 = 最久没跟进的在前，从没跟进过的最前
       ...(企业 ? { sorter: true, sortOrder: 跟进排序 === "follow-asc" ? "ascend" as const : 跟进排序 === "follow-desc" ? "descend" as const : null } : {}),
       // 冷热在前：扫一眼这一列就知道谁凉了，日期留着给要细看的人
@@ -1291,7 +1295,7 @@ export default function CustomersView({
       // 一行只摆一个字按钮（领取），分配、编辑、删除收进「⋯」（交互规则 D，2026-10-30）；领不了的原因写在按钮下面，不靠悬停
       // 手机不钉（#381 实操）：只一颗「⋯」（56 宽）时手机宽不钉右，让出中间给号码列整列横滚进来（DataList 手机不钉）；
       // 这一页有公海行、多出「领取」（132 宽）时照旧钉右：领取是要一眼看得见的主按钮
-      title: "", key: "action", width: 有领取 ? 132 : 56, 常驻: true, fixed: "right", 手机不钉: !有领取,
+      title: "", key: "action", width: 有领取 ? 132 : 56, 判断宽: !不问归属 && 能新建和领取 && 能领 ? 132 : 56, 常驻: true, fixed: "right", 手机不钉: !有领取, ...(企业 ? { 放不下靠前: "customerNo" } : {}), // 放不下时不钉（T-0909）：跟着「最近跟进」挪到前面，「领取」「⋯」都不用横滚就看得见
       render: (_, r) => {
         // 虚线下属的客户：编辑、删除点了也会被拦，不摆按钮，直接说只能看
         if (只读的.has(r.id) || 角色只能看) {
@@ -1407,7 +1411,7 @@ export default function CustomersView({
     ...(项目看板 && 能新建 ? [{ key: "project", label: "新建项目", onClick: 点新建项目 }] : []),
   ];
   const [工具位, set工具位] = useState<HTMLDivElement | null>(null);
-  /** 导出：按服务端这次查询用的条件导全部（filters），不是当前这一页，也不是输入框里还没搜的草稿 */
+  /** 导出：勾了就只导勾选的（T-0842）；没勾按服务端这次查询用的条件导全部（filters），不是当前这一页，也不是输入框里还没搜的草稿 */
   const 导出做 = async () => {
     const controller = new AbortController();
     导出取消.current = controller;
@@ -1416,8 +1420,8 @@ export default function CustomersView({
     try {
       // 导出代码（拼包、校验、worker 调度）点了才拉，不压客户列表首屏 JS（12-10）
       const { 完整导出 } = await import("./export-client");
-      const r = await 完整导出(filters, b, set导出进度, controller.signal);
-      set导出话({ 话: `已完整导出 ${r.客户} 位${b.customer}、${r.跟进} 条跟进，ZIP内附分批Excel和核对清单` });
+      const r = await 完整导出(filters, b, set导出进度, controller.signal, 勾选的.length ? 勾选的 : undefined);
+      set导出话({ 话: 导完话(r, 勾选的.length, b.customer) });
     } catch (error) {
       if (!controller.signal.aborted) set导出话({ 话: 出错原话(error, "导出失败，请重试"), 错: true });
     } finally {
@@ -1426,12 +1430,7 @@ export default function CustomersView({
       set导出进度("");
     }
   };
-  /*
-    「导出」悬停说清导什么、导多少（设计语言 L-A · L-新4）：点了直接按当前范围和筛选导全部，原来事先一个字不说。
-    不加确认框（P-界面-40「能一次做完的不加确认」）；条数 = 列表上面的总数（同一份 filters，仅项目那一小块本来不进导出）
-  */
   const 导出范围名 = 客户范围 && filters.scope ? 客户范围名[filters.scope as 客户范围] : undefined;
-  const 导出说明 = `按当前${[导出范围名 && `范围「${导出范围名}」`, 筛了 > 0 && "筛选"].filter(Boolean).join("和") || "条件"}导出 ${total.toLocaleString("zh-CN")} 位${b.customer}（含跟进记录）`;
   /** 导出中旁边那颗「取消导出」：只有它 abort（离开页面不打断导出，D8-3）；摆在页头下一行 */
   const 取消导出钮 = <Button size="small" onClick={() => 导出取消.current?.abort()}>取消导出</Button>;
   // F-056：按钮只在收成图标时才挂悬停提示（宽屏字还在，再出一遍是重复）；服务端先按宽屏不挂，水合后按真实宽度。断点同 globals.css：导入 / 离职交接 ≤1199，跟进计划 ≤1439
@@ -1458,10 +1457,13 @@ export default function CustomersView({
     <button key="dupes" type="button" className="cust-dupe-pill" onClick={() => 去页.push(疑似重复页)} data-testid="cust-dupes" aria-label={`疑似重复 ${疑似重复数} 条`}><span className="cust-dupe-dot" aria-hidden />疑似重复 {疑似重复数 > 99 ? "99+" : 疑似重复数} ›</button>
   );
   /** 「新建 ▾」（11-12 用户：「右上角改为新建，然后可以选择新建项目或者新建客户」）：只能建一样时直接是那一样，一样都不能不摆 */
-  const 新建钮 = <NewMenuButton key="new" 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
+  const 新建钮 = <NewMenuButton key="new" 挡话={新建挡话} 项={新建项} 载入中={项目流程载入 || 表单料取中} 预取={() => { void 取新建项目流程().catch(() => {}); void 要表单料(false); }} />;
 
   // 批量转让（企业版）：管理、总管理；负责人只转自己的（11-02，服务端 assignSalesOwner 同样拦）。钮是电脑批量条和手机卡片批量条共用的；按钮文字写全（P-界面-43），选人、一起转走的项目、原因在同一个框里（原型 cu.transfer）
   const 摆批量转让 = !没开通批量转让 && !不问归属 && !(公海页 && 能分配公海) && (!企业 || 能分配公海 || (能转出自己的 && !公海页));
+  /** 客户页列表才有「选择全部 M 位」（公海页签、看板不开） */
+  const 能跨页选 = 摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板";
+  const 导出叫 = 导出怎么说(勾选的.length, 导出范围名, 筛了 > 0, total, b.customer, 能跨页选 && total > rows.length);
   const 批量转让钮 = (selected: string[], 清空: () => void, 选中行: CustomerRow[], 写出 = false) => {
     // 1213A：勾的里有自己不能转的（虚线下属名下只读、不是上级也不在条线里）：按钮灰着、说清为什么，不等点了服务端才拦（放不了ids 同 能转让客户，公海里的不算）。写出：手机没有悬停，原因直接写在条里（P-界面-79）
     const 转不了数 = 企业 ? 选中行.filter((r) => !r.pool && 放不了.has(r.id)).length : 0;
@@ -1545,18 +1547,14 @@ export default function CustomersView({
           /*
             设计语言 L-A · L-新3 / D31：主按钮「新建 ▾」固定最右，离职交接排在它左边（谁看得见不变，P-界面-18 / P-转-06）；
             导入、导出是次动作排最左，图标分开（D35：导入 = 往上传、导出 = 往下载，原来两个都是方框加箭头）。
-            手机宽导入、导出只留图标（字靠 aria-label / 悬停），四颗一排放得下，首屏多露几行（D06）。
+            手机宽导入、导出只留图标（字靠 aria-label / 悬停；勾了人的导出除外，要写出「导出勾选的 N 位」），四颗一排放得下，首屏多露几行（D06）。
             导出中 / 导完那句不再塞在这排按钮中间（L-新13：导完那句约 40 字，把按钮往左推约 440），写在页头下一行
           */
           <Space wrap>
-            {能导入导出 && (
-              <Tooltip key="import" title={视图中 ? 视图外部话 : 图标收了 ? "导入" : undefined}>
-                <Button className="cust-head-io" aria-label="导入" icon={<UploadOutlined />} disabled={视图中} onClick={去导入}>导入</Button>
-              </Tooltip>
-            )}
+            {能导入导出 && <ImportHeadButton key="import" 挡话={新建挡话} 视图中={视图中} 图标收了={图标收了} 去导入={去导入} />}
             {能导入导出 && !空库 && (
-              <Tooltip key="export" title={视图中 ? 视图外部话 : 导出说明}>
-                <Button className="cust-head-io" aria-label="导出" icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>导出</Button>
+              <Tooltip key="export" title={视图中 ? 视图外部话 : 导出叫.说明}>
+                <Button className={勾选的.length ? "cust-head-io cust-head-io-picked" : "cust-head-io"} aria-label={导出叫.钮} icon={<DownloadOutlined />} loading={导出中} disabled={视图中} onClick={导出做}>{导出叫.钮}</Button>
               </Tooltip>
             )}
             {跟进计划钮}
@@ -1593,7 +1591,7 @@ export default function CustomersView({
         // 手机宽（≤767）一行一张轻卡片（P3-4）：客户名、当前节点胶囊、负责人、最近跟进
         // 胶囊 = 电脑表格里「当前节点」那一列（projectNode，按项目才有）；没这列（非项目模式）才退回客户状态 / 跟进状态
         手机卡={{ 名: "name", 节点: 项目概况 ? "projectNode" : 企业 ? "custStatus" : "followStatus", 负责人: "salesOwnerName", 跟进: "lastFollowAt", 操作: "action",
-          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
+          批量: 摆批量转让 ? (selected, 清空, 选中行) => <><PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />{批量转让钮(selected, 清空, 选中行, true)}</> : undefined }}
         // 进详情再回来、刷新：勾选和横滚位置还原（29R）
         回来还原
         // 企业版每格一行、放不下省略号悬停看全（11-01 会议 §11）
@@ -1633,7 +1631,7 @@ export default function CustomersView({
             ? `${b.customer}是这套系统的中心：跟进记录、商机、订单都挂在他身上。`
             : `${b.customer}是这套系统的中心：跟进记录、商机、签约都挂在他身上，推荐归属也按他这条线往上算。`,
           primary: 能新建 ? { label: `新建第一位${b.customer}`, onClick: 新建 } : undefined,
-          secondary: 能导入导出 && !视图中 ? [{ label: "从 Excel 导入", onClick: 去导入 }] : [],
+          secondary: 能导入导出 && !视图中 && !新建挡话 ? [{ label: "从 Excel 导入", onClick: 去导入 }] : [],
         }}
         筛选={
           /*
@@ -1642,7 +1640,7 @@ export default function CustomersView({
           */
           <>
           {看法切换 && <div className="list-view-seg">{看法切换}</div>}
-          <Space wrap size={[10, 10]}>
+          <Space wrap className="bar-space">
             {子集 && f.pool && (
               <Tag closable onClose={() => apply({ pool: "" })} closeIcon={<CloseOutlined aria-label="清掉「公海里的」筛选" />} color="processing" className="list-chip">
                 只看：公海里的
@@ -1673,13 +1671,13 @@ export default function CustomersView({
             {/* 没有「搜索」按钮：下拉改了就生效，关键词回车或清空就生效。
                 一个要再点一下才算数的筛选栏，会让人以为自己已经筛了其实没有。
                 「重置」只在真筛了东西的时候看得见；位置一直留着，筛的那一下表格不往下跳（M17） */}
-            <ResetFilters 显示={筛了 > 0} onClick={重置} />
+            <ResetFilters 显示={筛了 > 0} onClick={重置} />{常用筛 && 能存常用 ? <CustomerQuickChips 存 {...常用筛} /> : null}
           </Space>
           {看板体 !== undefined && <div className="list-bar-end" ref={set工具位} />}
           </>
         }
         // 跨页全选只客户页开、且能批量转让才给（页外的只能转让，不能转就没事可做，T-0813）（公海页签、看板不开）；筛键 = 服务端这次查询用的条件（不含页码），一变就清空勾选
-        跨页选={摆批量转让 && !公海页 && 看板体 === undefined && 看法 !== "看板" ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
+        跨页选={能跨页选 ? { 总数: total, 筛键: JSON.stringify(filters), 取全部: () => 取全部客户ids(filters) } : undefined}
         批量={/* 这一页一样批量操作都做不了 = 不给勾选列，条件同下面各个钮（T-0813） */ !(摆批量转让 || !企业 || 能删 || (!不问归属 && (公海页 ? 能分配公海 || (能新建和领取 && 能领) : rows.some((r) => (r.pool ? 子集 && 能新建和领取 && 能领 : !放不了.has(r.id)))))) ? undefined : (selected, 清空, 选中行) => {
           const 全领不回 = 选中行.some((r) => r.pool) && 选中行.filter((r) => r.pool).every((r) => 领不回.has(r.id));
           // 跨页全选（选择全部 M 位）后勾的含页外的客户：页上看不见他们，退回公海 / 删除 / 批量状态这些不摆，只留「转让给同事」（服务端逐条照旧判）
@@ -1689,7 +1687,7 @@ export default function CustomersView({
           const 含只读能转 = 只读能转数 > 0;
           return (
           <>
-            <PrefetchOnPick />
+            <PrefetchOnPick /><PickedReport ids={selected} 报={set勾选的} />
             {/* 公海页签的老板：「分配给…」= 从公海直接分出去（出公海、记领取时间）；批量分配只换负责人、人还在公海里，这里不摆 */}
             {!含页外 && !含只读能转 && !不问归属 && 公海页 && 能分配公海 && <Dropdown
               menu={{
@@ -1733,7 +1731,7 @@ export default function CustomersView({
                     // 退回这件事在框里做：没退成原因写在框里；退了 → 清勾、撤销条（6 秒）
                     // 家数提示只数能退的行（已在公海、自己放不了的服务端会跳过，不算进「将把 N 家」）
                     const 能退数 = 选中行.filter((r) => !r.pool && !放不了.has(r.id)).length;
-                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因) => 退回做(ids, 原因), 能退数);
+                    const 问 = await 问放回公海(批量退回题(能退数), true, "退回公海", (原因, 线索判断) => 退回做(ids, 原因, 线索判断), 能退数, ids.filter((id) => !放不了.has(id)));
                     if (问) 清空();
                     return;
                   }
@@ -1794,7 +1792,7 @@ export default function CustomersView({
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
-        汇总={<>{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
+        汇总={<>{常用筛 && <CustomerQuickChips {...常用筛} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
           每页: pageSize,

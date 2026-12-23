@@ -14,6 +14,7 @@ import { 确认重复咨询 } from "@/app/(app)/customers/number-actions";
 import type { 撞号露出, 负责人露出 } from "@/lib/enterprise/dupe-ledger";
 import { 动作出错话 } from "@/lib/stale-deploy";
 import { 录入材料缺的, 材料没填话 } from "@/lib/enterprise/repeat-material";
+import { WhyOff } from "@/components/SchemeC";
 
 /** 姓名 · 级别 · 状态（和服务端 负责人一行 同一个写法；那个文件连着数据库，客户端不引） */
 export const 负责人说法 = (r: 负责人露出) => [r.姓名, r.级别, r.状态].filter(Boolean).join(" · ") + (r.离职找 ? `（请联系 ${r.离职找}）` : "");
@@ -79,8 +80,8 @@ export default function AttachEntry({ 露出, 不给打开 = false, 取材料, �
       </div>
       <Space size={8} wrap>
         {露出.客户id && !不给打开 && <Link href={`/customers/${露出.客户id}`}><Button size="small">打开它</Button><LinkPending /></Link>}
-        <Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button>
-        {!名撞 && <Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button>}
+        <WhyOff why={已选 && "已经选过了"}><Button size="small" type="primary" data-testid="repeat-yes" disabled={!!已选} loading={忙} onClick={() => void 交(true)}>是，重复咨询</Button></WhyOff>
+        {!名撞 && <WhyOff why={已选 && "已经选过了"}><Button size="small" data-testid="repeat-no" disabled={!!已选} onClick={() => set选否(true)}>不是</Button></WhyOff>}
       </Space>
       {选否 && !已选 && (
         <Space size={8} wrap>

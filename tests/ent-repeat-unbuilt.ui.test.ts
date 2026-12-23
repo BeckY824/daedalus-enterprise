@@ -59,6 +59,7 @@ beforeAll(async () => {
   const 我交的 = [{ 键: "h1:0", 客户编号: "NO.000123", 交的时间: "2026-11-23T03:00:00.000Z", 状态: "已关闭", 结果: { 话: "不补建：客户只是问问价", 谁: "销管某", 时间: "2026-11-23T05:00:00.000Z" } }];
   包.市场 = await 打包(`function Test(){return <AttachView 我的={[]} 待补建={{管:null,我交的:${JSON.stringify(我交的)}}}/>}`);
   包.销售 = await 打包("function Test(){return <AttachView 我的={[]} 待补建={{管:null,我交的:[]}}/>}");
+  包.管空 = await 打包("function Test(){return <AttachView 我的={[]} 待补建={{管:[],我交的:[]}}/>}");
   browser = await chromium.launch();
 }, 180_000);
 afterAll(async () => { await browser?.close(); });
@@ -244,6 +245,35 @@ for (const 宽 of [1280, 390]) {
     } finally { await page.close(); }
   }, 60_000);
 
+  it(`${宽} 宽：选的人本月分满了：框留着、那句话整句看得到；换一位再交就成（T-0845）`, async () => {
+    const { page, errors } = await 开(包.管, 宽);
+    try {
+      const 满话 = "他这个月已经分了 30 条，配额 30 条，分满了：找他的上级调配额，或者分给别人";
+      const 挡 = (话: string | null) => page.evaluate((x) => { (window as unknown as { __挡: object }).__挡 = x ? { 补建待补建: x } : {}; }, 话);
+      await page.evaluate(() => { (window as unknown as { __要手选: boolean }).__要手选 = true; });
+      await 栏(page).getByRole("button", { name: 补建键 }).first().click();
+      await 确认浮层(page).getByRole("button", { name: 补建键 }).click();
+      const 框 = page.getByRole("dialog").filter({ hasText: "选一位接手的销售" });
+      await 框.waitFor();
+      await 挡(满话);
+      await 框.locator(".ant-select").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option").nth(1).click();
+      await 框.getByRole("button", { name: "补建给他" }).click();
+      const 错 = 框.locator(".ls-row-err");
+      await 错.waitFor();
+      expect(await 错.innerText()).toBe(满话);
+      expect(await 错.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)).toBe(true);
+      await 挡(null);
+      await 框.locator(".ant-select").click();
+      await page.locator(".ant-select-dropdown:visible .ant-select-item-option", { hasText: "小王" }).click();
+      await 错.waitFor({ state: "detached" });
+      await 框.getByRole("button", { name: "补建给他" }).click();
+      await 框.waitFor({ state: "hidden" });
+      expect(await 调了(page)).toEqual([["补建待补建", "h1:0", null], ["补建待补建", "h1:0", "s2"], ["补建待补建", "h1:0", "s1"]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
   it(`${宽} 宽：挑不到人弹框手选，选了才点得了、带着选的人再调；不补建原因必填`, async () => {
     const { page, errors } = await 开(包.管, 宽);
     try {
@@ -302,12 +332,16 @@ for (const 宽 of [1280, 390]) {
       expect(await 不横滚(市.page)).toBe(true);
       expect(市.errors).toEqual([]);
     } finally { await 市.page.close(); }
-    const 销 = await 开(包.销售, 宽);
-    try {
-      await 销.page.getByText("没有要处理的重复客户").waitFor();
-      expect(await 栏(销.page).count()).toBe(0);
-      expect(await 销.page.getByText(/重复咨询待补建|我交的重复咨询/).count()).toBe(0);
-      expect(销.errors).toEqual([]);
-    } finally { await 销.page.close(); }
+    // 销售（不给看）、上级一条都没有（T-0839）：都只留一句，不摆空卡
+    for (const 谁 of ["销售", "管空"] as const) {
+      const 销 = await 开(包[谁], 宽);
+      try {
+        await 销.page.getByText(/没有要处理的重复客户|没有待补建的重复咨询/).first().waitFor();
+        expect(await 销.page.getByText("没有要处理的重复客户").count(), 谁).toBe(1);
+        expect(await 栏(销.page).count(), 谁).toBe(0);
+        expect(await 销.page.getByText(/重复咨询待补建|我交的重复咨询|没有待补建/).count(), 谁).toBe(0);
+        expect(销.errors).toEqual([]);
+      } finally { await 销.page.close(); }
+    }
   }, 60_000);
 }

@@ -25,7 +25,6 @@ export function TalkKindSwitch({ 当前 }: { 当前: 沟通档 }) {
   const [, start] = useTransition();
   return (
     <Segmented
-      size="small"
       aria-label="看沟通还是主题"
       value={当前}
       data-testid="talk-kind"
@@ -85,7 +84,6 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
   );
   const 谁钮 = (
             <Segmented
-              size="small"
               aria-label="谁的主题"
               value={范围}
               onChange={(v) => 改({ tw: v as 主题范围 })}
@@ -94,7 +92,7 @@ export default function BoardTopics({ 数, 范围, 状态 = "" }: { 数: 复盘�
   );
   return (
     <>
-    <div className="rtalk-bar" role="group" aria-label="主题筛选">
+    <div className="rtalk-bar wmod wmod-bar" role="group" aria-label="主题筛选">
       <TalkKindSwitch 当前="topic" />
       {谁钮}
     </div>

@@ -1,10 +1,12 @@
 "use client";
 
+import { useNeedPhoneOpen } from "@/components/use-need-phone-open";
 import { useCallback, useRef, useState } from "react";
 import Link from "next/link";
 import { LinkPending } from "@/components/NavProgress";
 import { useRouter } from "next/navigation";
-import { Button, Card, Dropdown, Empty, Tag } from "antd";
+import { Button, Card, Dropdown, Tag } from "antd";
+import EmptyBlock from "@/components/EmptyBlock";
 import { DownOutlined } from "@ant-design/icons";
 import { fmtDate, fmtDateTime } from "@/lib/utils";
 import { 空显 } from "@/lib/empty-value";
@@ -35,6 +37,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
   // 联系人编辑框：null = 关着；"新" = 新增（挂到当前页签的项目上）；一行 = 改自己新增的那位
   const [框, set框] = useState<"新" | ContactRow | null>(null);
   const 当前项目 = 项目区.当前?.p.id ?? null;
+  useNeedPhoneOpen(() => set框(可改联系人[0] ?? (当前项目 ? "新" : null)));
   const 可改 = new Map(可改联系人.map((c) => [c.id, c]));
   // 「更多操作 ▾」同客户详情（CustomerDetail / RecordView）：点了经 动作口 交给嵌入版 ProjectDetail 开框
   const 动作口 = useRef<((key: 项目动作键) => void) | null>(null);
@@ -48,7 +51,7 @@ export default function RestrictedCustomerDetail({ 数据 }: { 数据: 受限客
     : [];
   const 全部沟通 = (
     <div className="proj-mod-body" data-testid="restricted-follow-all">
-      {!沟通.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="你的项目上还没有沟通记录" />}
+      {!沟通.length && <EmptyBlock title="你的项目上还没有沟通记录" />}
       {沟通.map((f) => (
         <div key={f.id} className="rcd-follow">
           <div className="rcd-follow-meta">

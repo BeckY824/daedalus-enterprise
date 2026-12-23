@@ -16,6 +16,7 @@ import { 号键 } from "../phone";
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { hasVisibleText } from "../form-validation";
 import { 全角数字转半角 } from "../fullwidth";
+import { 像账号名, 要手机号话 } from "./at-name";
 
 /** 企业版联系人姓名选填（11-17 员工反馈「联系人姓名不一定知道」）：姓名、联系方式至少一项 */
 export const 姓名号码至少一项 = "联系人姓名和联系方式至少填一项";
@@ -265,6 +266,7 @@ export function 验一行号码(种: 号码种类, 原: unknown, 选项: { 放�
   }
   if (种.kind === "telegram") return 验Telegram(种.名, s);
   if (数字类.has(种.kind)) {
+    if (像账号名(s)) return { ok: false, error: `${种.名}「${s}」：${要手机号话}` };
     const 数字 = s.replace(/\D/g, "");
     if (!/^[\d+\-()（）\s#]+$/.test(s.replace(/[０-９]/g, "0")) || 数字.length < 5 || 数字.length > 20) return { ok: false, error: `${种.名}「${s}」格式不对：只填数字（可以带 + - 和括号）` };
     // 座机 / WhatsApp / 传真填占位假号（P-全局-06）：拦下、叫人填真实号码

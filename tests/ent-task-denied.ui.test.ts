@@ -42,21 +42,21 @@ beforeAll(async () => {
     import Record from '@/app/(app)/customers/[id]/RecordView';import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     const root=createRoot(document.getElementById('root'));
     const tasks=[{id:'t1',title:'整理报价单',dueAt:null,done:false},{id:'t2',title:'寄样品',dueAt:null,done:false}];
-    root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><Record customer={{id:'a',extra:null,name:'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2026-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={tasks} plan={window.__plan??null} users={[]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false} 项目们={window.__plan?null:[]} 旺旺们={[]}/></BusinessProvider></App></ConfigProvider>);
+    root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><Record customer={{id:'a',extra:null,name:'客户A',phone:'13800138000',school:null,grade:null,major:null,followStatus:'跟进中',decisionStatus:'了解中',expectedSignAt:null,lastFollowAt:null,remark:null,referrerCustomerId:null,channelId:null,channelOwnerId:null,salesOwnerId:'qa',salesOwnerName:'QA',signedAmount:0,updatedAt:'2000-01-01T02:00:00.000Z'}} contacts={[]} contracts={[]} opportunities={[]} tasks={tasks} plan={window.__plan??null} users={[]} channels={[]} aiEnabled={false} followUps={[]} followUpsHasMore={false} 待办挡话={window.__挡话} 项目们={window.__plan?null:[]} 旺旺们={[]}/></BusinessProvider></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
 const 挡话 = "只有客户负责人和上级能改这位客户的待办";
-async function open(回: { toggle?: unknown; delete?: unknown; plan?: unknown; planDone?: unknown } = {}, width = 1366): Promise<{ page: Page; errors: string[] }> {
+async function open(回: { toggle?: unknown; delete?: unknown; plan?: unknown; planDone?: unknown; 挡话?: string } = {}, width = 1366): Promise<{ page: Page; errors: string[] }> {
   const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("http://task.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://task.test");
   await page.addStyleTag({ content: 读全局样式() });
-  await page.evaluate((x) => { const w = window as unknown as Record<string, unknown>; w.__toggle = x.toggle; w.__delete = x.delete; w.__plan = x.plan; w.__planDone = x.planDone; }, 回);
+  await page.evaluate((x) => { const w = window as unknown as Record<string, unknown>; w.__toggle = x.toggle; w.__delete = x.delete; w.__plan = x.plan; w.__planDone = x.planDone; w.__挡话 = x.挡话; }, 回);
   await page.addScriptTag({ content: bundle });
   await page.getByRole("checkbox", { name: "完成 整理报价单" }).waitFor();
   return { page, errors };
@@ -173,3 +173,23 @@ it("下次跟进完成被挡：原因就地写在那块上面、不出撤销条�
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });
+
+it("设了「只看某人」（T-0920）：「新建待办」灰着、悬停写原因；没设的照旧能点（手机宽也一样）", async () => {
+  const 话 = "你设了「只看某人」，只能看，不能改，要改请找管理员";
+  for (const 宽 of [1366, 390]) {
+    const { page, errors } = await open({ 挡话: 话 }, 宽);
+    try {
+      const 钮 = page.getByRole("button", { name: "新建待办" });
+      expect(await 钮.isDisabled()).toBe(true);
+      await 钮.hover({ force: true });
+      await page.getByText(话).first().waitFor();
+      // 自己名下的待办照旧能勾，删除不摆（点了也会被拒）
+      const 行 = page.locator(".rec-task", { hasText: "寄样品" });
+      expect(await 行.getByRole("checkbox").isEnabled()).toBe(true);
+      expect(await 行.getByRole("button", { name: "删除待办" }).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+  const { page } = await open();
+  try { expect(await page.getByRole("button", { name: "新建待办" }).isEnabled()).toBe(true); } finally { await page.close(); }
+}, 30_000);

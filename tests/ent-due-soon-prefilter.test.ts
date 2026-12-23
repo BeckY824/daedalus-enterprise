@@ -158,6 +158,12 @@ describe("即将逾期：紧筛和粗筛数出来的一样", () => {
     const 挡旧 = await 我(() => 按粗筛(挡, 此刻));
     expect(挡旧.ids).toEqual([]);
     expect(await 我(() => prisma.project.count({ where: 即将逾期紧筛(挡, 字典of(true), 此刻)! }))).toBe(0);
+    // 名单空着就直接给空结果，不套空的「或」：库里不丢条件、不打日志（T-0985）
+    const 日志 = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect(await 我(() => 即将逾期的项目(挡, 此刻))).toEqual([]);
+    expect(await 我(() => prisma.project.count({ where: { AND: [即将逾期紧筛(挡, 字典of(true), 此刻)!] } }))).toBe(0);
+    expect(日志.mock.calls.flat().filter((x) => String(x).includes("空的或"))).toEqual([]);
+    日志.mockRestore();
     // 设了的节点全是 60 天：粗筛按最短的默认 7 天卡，几乎全取回来；紧筛按各节点自己的天数卡
     const 长 = 规则of(全六十);
     const 长旧 = await 我(() => 按粗筛(长, 此刻));

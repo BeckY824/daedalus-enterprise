@@ -9,6 +9,7 @@ import { dayjs } from "@/lib/utils";
 import { 撤回跨并申请单, 处理跨并, 作废跨并申请单, type 跨并申请一条 } from "../merge-actions";
 import { 撤回天数, 拒绝原因上限, 看别人视角话, 等待工作日 } from "../merge-request-words";
 import "../merge.css";
+import { WhyOff } from "@/components/SchemeC";
 
 const 时刻 = (d: Date | string | null) => (d ? dayjs(d).format("YYYY-MM-DD HH:mm") : "");
 const 天 = 86_400_000;
@@ -77,7 +78,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
     return r;
   };
 
-  const 钮 = (b: ReactNode) => (不能写 ? <span className="mrq-ro" title={不能写}>{b}</span> : b);
+  const 钮 = (b: ReactNode) => (不能写 ? <WhyOff why={不能写} className="mrq-ro">{b}</WhyOff> : b);
   const 项 = (k: string, v: ReactNode) => (
     <div className="mrq-kv"><span className="mrq-k">{k}</span><span className="mrq-v">{v}</span></div>
   );
@@ -144,17 +145,17 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
   return (
     <div id="xmerge" className="mrq-stack">
       {要等我卡.length > 0 && (
-        <Card title={<span>项目合并 · 等我确认{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small">
+        <Card title={<span>项目合并 · 等我确认{待处理数 ? <span className="mrq-cnt">{待处理数} 张等你处理</span> : null}</span>} size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-wait-list">{要等我卡.map(等我卡)}</ul>
         </Card>
       )}
       {可作废.length > 0 && (
-        <Card title="项目合并 · 系统管理员：待确认的申请" size="small">
+        <Card title="项目合并 · 系统管理员：待确认的申请" size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-void-list">{可作废.map(作废卡)}</ul>
         </Card>
       )}
       {我发起.length > 0 && (
-        <Card title="项目合并 · 我发起的" size="small">
+        <Card title="项目合并 · 我发起的" size="small" className="wmod">
           <ul className="mrq-list" data-testid="xmerge-mine-list">{我发起.map(我发起卡)}</ul>
         </Card>
       )}
@@ -171,7 +172,7 @@ export default function ProjectMergeRequests({ 等我, 我发起, 可作废 = []
             <span className="mrg-foot-sp" />
             <Button onClick={关} disabled={!!忙}>取消</Button>
             {开着?.种 === "拒绝" || 开着?.种 === "作废"
-              ? <Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid={开着.种 === "作废" ? "xmerge-void-ok" : "xmerge-reject-ok"}>{开着.种 === "作废" ? "确认作废" : "确认拒绝"}</Button>
+              ? <WhyOff why={超了 ? "原因太长，删短些" : 没写 && "先写原因"} placement="topRight"><Button type="primary" danger loading={!!忙} disabled={超了 || 没写} onClick={() => void 定()} data-testid={开着.种 === "作废" ? "xmerge-void-ok" : "xmerge-reject-ok"}>{开着.种 === "作废" ? "确认作废" : "确认拒绝"}</Button></WhyOff>
               : <Button type="primary" loading={!!忙} onClick={() => void 定()} data-testid="xmerge-confirm-ok">确认合并</Button>}
           </div>
         )}

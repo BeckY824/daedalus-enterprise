@@ -21,9 +21,9 @@ import { requireUser, type SessionUser } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
 import { 不在了 } from "@/lib/not-there";
 import { getSetting, setSetting, invalidateSettingsCache } from "@/lib/settings";
-import { 规则, 规则开着 } from "@/lib/enterprise/rules";
+import { 规则, 规则开着 } from "@/lib/enterprise/rules"; import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { 读组织, type 组织 } from "@/lib/enterprise/org";
-import { 能改后台设置, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
+import { 能改后台设置, 只看的人, 是系统管理员, 是市场角色, 是销售角色, 能管公海, 虚线上级只读改派, 虚线上级只读转让话 } from "@/lib/enterprise/permissions";
 import { 已被分配, 已被分配之后, 待分配已被分走 } from "@/lib/enterprise/assign-stale";
 import { 查完再写 } from "@/lib/check-then-write";
 import { 读改权限, 谁能改的话 } from "@/lib/enterprise/edit-perm";
@@ -61,6 +61,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, 线部门key, 规整线部门, 线勾了部门, 按部门候选, 自动可接, 在不进自动分配部门, 两条线, 是业务线, type 线部门, type 项目线 } from "@/lib/enterprise/assign-line";
 import { 历史负责人, 原负责人回避, 原负责人挡着, 项目回避人 } from "@/lib/project/pool-owner";
+import { 回避分配话 } from "@/lib/enterprise/pool-say";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 超时转的线 } from "@/lib/enterprise/flow-line-core";
 import { 换人定线 } from "@/lib/enterprise/flow-line";
@@ -71,7 +72,7 @@ import type { 客户地址 } from "@/lib/enterprise/customer-v2";
 import { 换负责人待办, 待办痕, 接上待办痕, 带待办勾, type 搬走的 } from "@/lib/project/carry-tasks";
 import { 规整还原单, 撤回自动分配, 自动分配撤销对不上, type 自动分配还原 } from "@/lib/enterprise/auto-assign-undo";
 import {
-  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 满了, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 配额of, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
+  企划线索计数key, 我分出去的, 月份, 月初of, 本月已分, 本月加额们, 生效配额, 查满额, 接手问题, 岗位问题, 管这条线的人, 能分配, 能设配额, 能设配额同线, 能改参与, 线索种类, 计不计数, 挑接手人, 挑的理由, 自动分配不参与key, 参与改动挡, 参与可选,
   认参与状态, 参与状态of, 是参与状态, type 参与状态, 不设配额key, 自动候选人们, 起算时刻key,
   type 分出去的线索, type 线, type 候选人,
 } from "@/lib/enterprise/lead-assign";
@@ -90,7 +91,7 @@ type 结果 = { ok: true } | { ok: false; error: string };
 type 目标 = { leadId: string; projectId?: undefined } | { projectId: string; leadId?: undefined };
 const 目标of = (x: { leadId?: unknown; projectId?: unknown }): 目标 | null =>
   typeof x.projectId === "string" && x.projectId ? { projectId: x.projectId } : typeof x.leadId === "string" && x.leadId ? { leadId: x.leadId } : null;
-const 没开: { ok: false; error: string } = { ok: false, error: `规则「${规则.线索分配.名}」没开：总管理在 设置 → 组织架构 里打开` };
+const 没开 = (): { ok: false; error: string } => ({ ok: false, error: `规则「${规则名话("线索分配", !每人限额能用())}」没开：总管理在 设置 → 组织架构 里打开` });
 
 /** 规则开着才放行 */
 async function 进门() {
@@ -140,7 +141,7 @@ async function 指派可选(org: 组织, 线: 项目线): Promise<string[]> {
  */
 export async function 分配线索(input: { leadId?: string; projectId?: string; toUserId: string; line?: 线 | null; kind?: 线索种类; 原负责人?: string | null; 原待分配?: boolean; 带待办?: boolean }): Promise<结果 | { ok: false; error: string; 已被分配: true }> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   const 哪条 = 目标of(input ?? {});
   if (!哪条) return { ok: false, error: "要分哪一条？刷新看看" };
   const line = input.line ?? null;
@@ -273,9 +274,8 @@ async function 分给(
     if (现在.ownerId === input.toUserId) return { ok: false, error: "这条线索已经在他名下了" };
     if (input.复核 && !(await input.复核(tx))) return 换人;
     if (查额) {
-      const 已分 = await 本月已分(input.toUserId, 月, tx);
-      const 配额 = await 配额of(input.toUserId, tx, 月);
-      if (满了(已分, 配额)) return { ok: false, 满: true, error: `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` };
+      const 满话 = await 查满额(input.toUserId, 月, tx);
+      if (满话) return { ok: false, 满: true, error: 满话 };
     }
     // 写的时候 where 带上刚读到的负责人：中间被别人改了就一行都不动
     const 改 = await tx.lead.updateMany({ where: { id: lead.id, ownerId: 现在.ownerId }, data: { ownerId: input.toUserId } });
@@ -314,7 +314,6 @@ const 留下字段 = (留下: 留下的活 | undefined): { 留下?: 留下的活
 const 通知字段 = (r: { 留下?: 留下的活; 原名下?: string }): { 留下?: 留下的活; 原名下?: string } => ({ ...留下字段(r.留下), ...(r.原名下 ? { 原名下: r.原名下 } : {}) });
 
 const 公海只给管的话 = "线索公海里的项目只有总管理和销售管理能分配：请找销售管理";
-const 自己放的回避话 = "这个项目是你放回公海的，按规矩回避：请别的管理分配";
 
 /**
  * 线索公海里的项目（11-18 审核「分配与归属」P0-3）：项目列表上的「分配 / 自动分配」也是在分公海，
@@ -332,7 +331,7 @@ async function 线索公海挡(me: SessionUser, org: 组织, projectId: string):
   if (!能管公海(me, org)) return 公海只给管的话;
   const 别线 = await 公海按线拦(prisma, me, org, { 项目: [p.id] }, "分配");
   if (别线) return 别线;
-  return (await 原负责人挡着(prisma, me, p)) ? 自己放的回避话 : null;
+  return (await 原负责人挡着(prisma, me, p)) ? 回避分配话(p.id, me.id) : null;
 }
 
 /**
@@ -391,9 +390,8 @@ async function 分项目给(
     const 补位id = input.用补位 && counted && !p.pooledAt ? await 找待用补位(tx, input.toUserId, input.用补位.线) : null;
     const 这条算数 = counted && (!p.pooledAt || 恢复算数) && !补位id;
     if (查额 && (!p.pooledAt || 恢复算数) && !补位id) {
-      const 已分 = await 本月已分(input.toUserId, 月, tx);
-      const 配额 = await 配额of(input.toUserId, tx, 月);
-      if (满了(已分, 配额)) return { ok: false, 满: true, error: `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` };
+      const 满话 = await 查满额(input.toUserId, 月, tx);
+      if (满话) return { ok: false, 满: true, error: 满话 };
     }
     // 唯一例外（规划第五节问题 1）：客户负责人有市场角色且没有销售角色（兼任按销售算）、接手人是销售角色 = 市场第一次分给销售，算转客户。
     // 其他项目层动作都不碰客户。下面改的只是项目，客户在这里先读，拦上限和后面转客户都用它
@@ -645,7 +643,7 @@ async function 挑不到就标(projectId: string, r: 内部自动结果): Promis
  */
 export async function 自动分配线索(id: string, opts: { line?: 线 | null; kind?: 线索种类; 项目?: boolean; 原负责人?: string | null; 原待分配?: boolean } = {}): Promise<自动分配结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   const line = opts.line ?? null;
   const kind = opts.kind ?? "营销";
   if (line !== null && !是线(line)) return { ok: false, error: "业务线只能是内贸或外贸" };
@@ -686,7 +684,7 @@ export async function 自动分配线索(id: string, opts: { line?: 线 | null; 
  */
 export async function 撤销自动分配(projectId: string, 还原: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     if (!能分配(org, me)) return { ok: false, error: 能分配的话 };
@@ -725,7 +723,7 @@ export async function 撤销自动分配(projectId: string, 还原: unknown): Pr
  */
 export async function 向导自动分配(projectId: string, 方向?: unknown): Promise<自动分配结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   // 分配方向（11-18）：建好再分 交建档时算好的那个（手动 / 默认，审核 11-18 P2-4：和记进业务线的同一个结果）；
   // 只交「内贸 / 外贸」= 手动；没交按项目上存的手选方向 / 默认顺序现算
   const 向 = 认交来的方向(方向);
@@ -975,7 +973,7 @@ export async function 超时转出(
   const 定的线 = 超时转的线(org, 设, 存的, 原);
   const r = await 自动分给(谁, org, { projectId }, null, "营销", 原, 附, undefined, 排除, undefined, true, 定的线, 现在, undefined, 计回收 ? true : undefined); // 豁免（计回收 = false）借这里转出，照看付费开关
   if (!r.ok) return { ok: false, error: r.error, ...(r.待分配 ? { 挑不到: true as const } : {}) };
-  // E-926：被系统超时转走，算原负责人被收回一次（撤销自动分配时按对象 key 扣回）
+  // E-926：被系统超时转走，算原负责人被收回一次（撤销自动分配只认本人刚分的，撤不了系统转的，不扣回）
   // 主动放弃（lead-giveup）也走这里，但不是系统收回，传 计回收=false 不记
   if (计回收) await 记回收(原, "超时", `overdue:${projectId}:${(现在 ?? new Date()).getTime()}`, 现在);
   return { ok: true, 接手人Id: r.toUserId, 接手人: r.接手人, ...留下字段(r.留下) };
@@ -1072,7 +1070,7 @@ async function 自动分一位客户(
  */
 export async function 客户自动分配(customerId: string, 原因?: string | null, 方向?: unknown): Promise<客户自动分配结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     // 先认人再看参数：不是市场成员的直接拒（权限表按这一格记 403）
@@ -1124,7 +1122,7 @@ export type 批量客户预看 = { ok: true; 可: string[]; 不可: { customerId
  */
 export async function 批量客户自动分配预看(customerIds: string[]): Promise<批量客户预看> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     if (!按区域分配of(org, me.id)) return { ok: false, error: 不是市场话 };
@@ -1166,7 +1164,7 @@ export async function 批量客户自动分配(customerIds: string[], 原因?: s
 }
 async function 批量客户自动分配内(customerIds: string[], 原因?: string | null): Promise<{ ok: true; 结果: 批量客户自动分配行[] } | { ok: false; error: string }> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     // 先认人再看参数（同 客户自动分配）
@@ -1236,7 +1234,7 @@ async function 批量自动分配内(
   leadIds: string[], opts: { 项目?: boolean; 原负责人们?: Record<string, string | null>; 原待分配们?: Record<string, boolean> } = {},
 ): Promise<{ ok: true; 结果: 批量自动分配结果[] } | { ok: false; error: string }> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   const ids = [...new Set(Array.isArray(leadIds) ? leadIds.filter((x) => typeof x === "string") : [])];
   if (!ids.length) return { ok: false, error: "先勾选要分的线索" };
   if (ids.length > 批量最多) return { ok: false, error: `一次最多自动分配 ${批量最多} 条，分几次点` };
@@ -1307,7 +1305,7 @@ const 状态说法: Record<参与状态, (名: string) => string> = {
  */
 export async function 设自动分配参与(userId: string, 状态: 参与状态 | boolean): Promise<结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   const 新状态: 参与状态 | null = 状态 === true ? "允许" : 状态 === false ? "禁止" : 是参与状态(状态) ? 状态 : null;
   if (!新状态) return { ok: false, error: "参与只能是允许、暂停或禁止" };
   try {
@@ -1379,7 +1377,7 @@ export async function 读不设配额(): Promise<boolean | null> {
  */
 export async function 设不设配额(on: boolean): Promise<结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     // 和拨规则开关同一道门（org-actions 能改的人）：只有总管理，勾了「不管设置」的不算（11-01）
@@ -1536,7 +1534,7 @@ export async function 读线部门设置(): Promise<线部门设置 | null> {
 export async function 设线部门(v: unknown): Promise<结果> {
   if (!企业版()) return { ok: false, error: "只有企业版有这个设置" };
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   try {
     const org = await 读组织();
     if (!能改后台设置(me, org)) return { ok: false, error: "只有总管理员能改各条线参与自动分配的部门" };
@@ -1563,7 +1561,7 @@ export async function 设线部门(v: unknown): Promise<结果> {
 /** 设每月配额；quota = null 是清空配额（手动分不限，自动分配不再挑他） */
 export async function 设配额(userId: string, quota: number | null): Promise<结果> {
   const me = await 进门();
-  if (!me) return 没开;
+  if (!me) return 没开();
   if (quota !== null && (!Number.isInteger(quota) || quota < 0 || quota > 10000)) return { ok: false, error: "配额填 0 到 10000 的整数；不设就清空" };
   try {
     const org = await 读组织();
@@ -1615,7 +1613,7 @@ export type 分配情况 = {
   /** 待认领（pending-claim.ts）：他名下 11-17 补建批次、导入时创建人不是负责人、负责人不带销售角色的导入线索、建档后一直没再跟进的（卡着）这几类里没人接手的线索，不算在 持有 里，单列让人看得见；0 = 界面不显示 */
   待认领: number;
   /** 允许才进自动分配轮转；暂停、禁止都不进 */
-  参与: boolean;
+  参与: boolean; /** 设了「只看某人」，不当负责人：不参与（T-0819） */ 只看某人?: true;
   参与状态: 参与状态;
   能设配额: boolean;
   /** 没开通每人每月限额（T-0813）：配额那一列不显示，设的配额 / 加额也不带出来 */
@@ -1697,7 +1695,7 @@ export async function 本月分配情况(): Promise<分配情况 | null> {
       持有: 持.get(m.userId) ?? 0,
       待认领: 待.get(m.userId) ?? 0,
       // 参与（自动分配判定）按合并值；参与状态 / 参与可选只认手拨表，回收暂停另给字段
-      参与: 参与状态of(状态表, m.userId) === "允许" && !回收停.has(m.userId), 参与状态: 参与状态of(状态表, m.userId), 能设配额: 设得了(m.userId),
+      参与: 参与状态of(状态表, m.userId) === "允许" && !回收停.has(m.userId) && !只看的人(org, m.userId), ...(只看的人(org, m.userId) ? { 只看某人: true as const } : {}), 参与状态: 参与状态of(状态表, m.userId), 能设配额: 设得了(m.userId),
       ...((可选) => ({ 能改参与: 可选.length > 0, 参与可选: 可选 }))(同线(m.userId) ? 参与可选(org, me, 参与状态of(状态表, m.userId)) : []),
       轮到: 能看轮到(org, me, m.userId) ? (估.get(m.userId) ?? null) : null,
       回收暂停: 回收停.has(m.userId)
@@ -1774,11 +1772,13 @@ export async function 读回收暂停区(): Promise<{ 设置: 回收上限块; �
   const 停 = await 回收暂停们();
   if (!停.size) return { 设置, 暂停们: [] };
   const 看全部 = 是系统管理员(me, org);
-  const 名们 = new Map((await 分段查([...停.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名们 = new Map((await 分段查([...停.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 暂停们 = [...停].flatMap(([userId, 本月次数]) => {
+    const name = 名们.get(userId);
+    if (name === undefined) return []; // 已停用的人不列
     const 能确认恢复 = 能解除回收暂停(org, me.id, userId);
     if (!能确认恢复 && !看全部) return [];
-    return [{ userId, name: 名们.get(userId) ?? userId, 本月次数, 能确认恢复, 由: 确认恢复人of(org, userId) ? "直属上级" as const : "系统管理员" as const }];
+    return [{ userId, name, 本月次数, 能确认恢复, 由: 确认恢复人of(org, userId) ? "直属上级" as const : "系统管理员" as const }];
   });
   return { 设置, 暂停们 };
 }

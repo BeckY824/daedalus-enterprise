@@ -2,13 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Alert, Button, Card, Empty, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
+import { Alert, Button, Card, Input, Modal, Popconfirm, Select, Space, Table, Tag, type PopoverProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { RowLink } from "@/components/ui";
 import { dayjs } from "@/lib/utils";
 import type { 待补建栏, 待补建行, 我交的待补建, 处理结果 } from "@/lib/enterprise/repeat-unbuilt";
 import type { 未建状态 } from "@/lib/enterprise/unbuilt-record";
 import { 补建待补建, 不补建待补建 } from "./unbuilt-actions";
+import { 真回车 } from "@/lib/enter-key";
 
 /** 同 repeat-unbuilt.ts 待补建栏id（那个文件连库，客户端不引） */
 const 栏id = "repeat-unbuilt";
@@ -85,6 +86,7 @@ const 网断: { ok: false; error: string; 刷新?: true } = { ok: false, error: 
  *   - 管（客户负责人的直属上级、系统管理员）：每条的客户编号、渠道、对接人、沟通、没建原因、通知了谁、交的人和时间、处理结果；
  *     待补建的可点「补建」（锚在键上的确认浮层；落给谁按点的那一刻，负责人接不了时弹框选一位能接的销售）、「不补建」（弹框写原因，必填）
  *   - 我交的（交的市场同事）：只有客户编号、交的时间、状态、处理结果；没有任何键
+ * 一条都没有就不摆卡（T-0839）；刚处理完最后一条的那句结果照样留着。
  * 没办成的原因就地写在那一行（不弹顶部提示）；办成了刷新，顶上留一句结果。出口 C 没建的通知链到这一栏（锚点）
  */
 export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
@@ -123,11 +125,15 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
     set手选(null);
     收(手选.键, r);
   };
+  /** 连按两下回车时 忙 还是旧的，用 ref 拦（T-1001）：第二下回错会把关掉的框又弹出来 */
+  const 关着 = useRef(false);
   const 关交 = async () => {
-    if (!关) return;
+    if (!关 || 关着.current) return;
     if (!关.原因.trim()) { set关({ ...关, 错: "请写不补建的原因（会告诉交的同事）" }); return; }
+    关着.current = true;
     set忙(关.键);
     const r = await 不补建待补建(关.键, 关.原因).catch(() => 网断);
+    关着.current = false;
     set忙(null);
     if (!r.ok) { set关({ ...关, 错: r.error }); if (r.刷新) router.refresh(); return; }
     set关(null);
@@ -166,21 +172,22 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
   const 管宽 = 管列.reduce((s, c) => s + Number(c.width ?? 0), 0);
   const 待几条 = 栏.管?.filter((x) => x.状态 === "待补建").length ?? 0;
 
+  const 结果句 = 成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />;
+
   return (
     <>
-      {栏.管 && (
-        <Card id={栏id} title="重复咨询待补建" size="small" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
+      {!栏.管?.length && 结果句}
+      {!!栏.管?.length && (
+        <Card id={栏id} title="重复咨询待补建" size="small" className="wmod" extra={待几条 ? <Tag color="orange">{待几条} 条待处理</Tag> : null}>
           <p className="ls-ld-note" title="市场同事查号码撞上同事的客户，客户负责人接不了（停用、暂停接收、到持有上限等）时没建线索，留在这里等直属上级指定：满 90 分钟没处理会再提醒并通知系统管理员；不补建要写原因；客户进了公海会自动关闭">
             市场同事交了、客户负责人接不了的咨询：点补建选一位销售接手；不补建要写原因；客户进了公海会自动关闭
           </p>
-          {成了 && <Alert className="ls-ld-result" type="success" showIcon closable title={成了} onClose={() => set成了(null)} />}
-          {栏.管.length
-            ? <Table rowKey="键" size="small" className="ls-ub-tbl" columns={管列} dataSource={栏.管} pagination={false} tableLayout="fixed" scroll={{ x: 管宽 }} />
-            : <Empty description="没有待补建的重复咨询" />}
+          {结果句}
+          <Table rowKey="键" size="small" className="ls-ub-tbl" columns={管列} dataSource={栏.管} pagination={false} tableLayout="fixed" scroll={{ x: 管宽 }} />
         </Card>
       )}
       {栏.我交的.length > 0 && (
-        <Card id={栏.管 ? undefined : 栏id} title="我交的重复咨询" size="small">
+        <Card id={栏.管?.length ? undefined : 栏id} title="我交的重复咨询" size="small" className="wmod">
           <Table rowKey="键" size="small" columns={我列} dataSource={栏.我交的} pagination={false} tableLayout="fixed" scroll={{ x: 680 }} />
         </Card>
       )}
@@ -209,7 +216,7 @@ export default function UnbuiltCard({ 栏 }: { 栏: 待补建栏 }) {
           <Space orientation="vertical" size={8} className="ls-ub-full">
             <div>原因必填，会通知交的同事；这条标「已关闭」</div>
             <Input autoFocus maxLength={原因上限} showCount placeholder="比如：客户只是问问价，已电话回过" value={关.原因}
-              onChange={(e) => set关({ ...关, 原因: e.target.value, 错: null })} onPressEnter={() => void 关交()} />
+              onChange={(e) => set关({ ...关, 原因: e.target.value, 错: null })} onPressEnter={(e) => 真回车(e) && void 关交()} />
             {关.错 && <div className="ls-row-err" role="alert" title={关.错}>{关.错}</div>}
           </Space>
         )}

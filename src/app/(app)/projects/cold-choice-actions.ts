@@ -10,7 +10,7 @@ import { prisma } from "@/lib/prisma";
 import { requireUser } from "@/lib/auth";
 import { 不在了 } from "@/lib/not-there";
 import { 新功能开着 } from "@/lib/capability";
-import { 冷项目三选一开关, 读三选一卡, 冷项目继续跟, 记三选一 } from "@/lib/enterprise/cold-choice";
+import { 冷项目三选一开关, 读三选一卡, 冷项目继续跟, 记三选一, 结束写法of } from "@/lib/enterprise/cold-choice";
 import { 放回公海 } from "@/lib/project/db";
 import { recordAudit } from "@/lib/audit";
 import { 记放回留痕 } from "@/lib/enterprise/pool-release-trace";
@@ -29,13 +29,13 @@ async function 三选一放回(me: Awaited<ReturnType<typeof requireUser>>, proj
   const 轮 = await prisma.entProjectCold.findUnique({ where: { projectId }, select: { coldDay: true, deferCount: true, deferNext: true } });
   const 原负责人 = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { ownerId: true, customerId: true, name: true } })).catch(() => null);
   const r = await 放回公海(me, projectId, 原因, { 跳过限额: true, 三选一: { 读于, 轮 } });
-  if (!r.ok || "待审批" in r) return { ok: false as const, error: r.ok ? "放回没有成功，刷新看看" : r.error };
+  if (!r.ok || "待审批" in r) return { ok: false as const, error: r.ok ? "退回没有成功，刷新看看" : r.error };
   if (原负责人) {
     const 选 = await 选的原因("recycle", 原因).catch(() => null);
     await 记放回留痕(me, [{ 类: "Project", id: projectId, 客户id: 原负责人.customerId, 原负责人: 原负责人.ownerId || null, 名: 原负责人.name }], 选?.ok ? 选.值 : null).catch(() => null);
   }
   const 选了 = typeof 原因 === "string" && 原因.trim() ? 原因.trim() : null;
-  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${原负责人?.name ?? ""}」放回线索公海${选了 ? `（${选了}）` : ""}`, detail: { 冷项目三选一: true, ...(选了 ? { 回收原因: 选了 } : {}) } });
+  await recordAudit({ user: me, action: "update", entity: "Project", entityId: projectId, summary: `把项目「${原负责人?.name ?? ""}」退回线索公海${选了 ? `（${选了}）` : ""}`, detail: { 冷项目三选一: true, ...(选了 ? { 回收原因: 选了 } : {}) } });
   await 项目放回公海通知(me, projectId, 选了);
   return r;
 }
@@ -53,13 +53,16 @@ export async function 冷项目三选一(projectId: string, 选: "结束项目" 
     if (!卡) return { ok: false as const, error: "这个项目现在不用三选一，刷新看看" };
     if (卡.不能点原因) return { ok: false as const, error: 卡.不能点原因 };
     if (!卡.能选) return { ok: false as const, error: "只有项目负责人能选，换人跟请用项目转让" };
-    let r: { ok: boolean };
+    // 成了话：终止项目进程 回的那句（送了复核 / 已结束），界面照它提示
+    let r: { ok: boolean; error?: string; 成了话?: string };
     if (选 === "继续跟") r = await 冷项目继续跟(me, projectId);
     else if (选 === "结束项目") {
       // 照「判无效」那一支：无效原因必选（字典 invalid）
       if (!(typeof 附?.无效原因 === "string" && 附.无效原因.trim())) return { ok: false as const, error: "请选无效原因" };
-      r = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附.无效原因, 凭证: 附?.凭证 ?? null });
-      if (r.ok) await 记三选一(me, projectId, "结束项目").catch(() => {});
+      const 终 = await 终止项目进程(projectId, { 备注: 附?.备注 ?? null, 无效原因: 附.无效原因, 凭证: 附?.凭证 ?? null });
+      r = 终;
+      // 市场建的线索只是送了复核、项目没结束：照实记（T-0884）
+      if (终.ok) await 记三选一(me, projectId, 结束写法of("送复核" in 终 ? 终.送复核 : undefined)).catch(() => {});
     } else if (选 === "放回公海") {
       r = await 三选一放回(me, projectId, 附?.原因 ?? null, 读于);
       if (r.ok) await 记三选一(me, projectId, "放回公海").catch(() => {});

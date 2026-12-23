@@ -9,6 +9,8 @@ export const 电话复制键占 = 20 + 2;
 export const 电话宽余量 = 4;
 export const 电话最小宽 = 150;
 export const 电话封顶宽 = 260;
+/** 判断整张表放不放得下时用的写死的宽（T-0909）：16 位号码（带 + 和空格）放得下；不跟这一页的号码走，列序才不跳 */
+export const 电话判断宽 = 200;
 
 /** 数字、+、空格按 8.7，中文 / 全角 14 */
 export function 号码文字估宽(号: string): number {
