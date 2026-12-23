@@ -87,7 +87,7 @@ describe("后果文案", () => {
  */
 const 开关入口: Record<开关键, string> = {
   org_scope: "org.rule.switch", field_perm: "org.rule.switch", lead_assign: "org.rule.switch", lead_giveup: "org.rule.switch",
-  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch", weekend_clock: "org.rule.switch", share_confirm: "org.rule.switch",
+  market_review: "org.rule.switch", reply_overdue: "org.rule.switch", block_meaningless: "org.rule.switch", quiet_hours: "org.rule.switch", weekend_clock: "org.rule.switch", share_confirm: "org.rule.switch", return_judge: "org.rule.switch",
   no_quota: "org.rule.no_quota",
   scan_detect: "org.switch.scan_detect", repeat_sleep_assign: "org.switch.repeat_sleep", pending_claim_remind: "org.switch.pending_claim", market_judge: "org.switch.market_judge", pool_by_line: "org.switch.pool_by_line", create_roles: "org.switch.create_roles",
   node_advance: "project.advance.switch", first_two: "project.stage.talk", hide_nurture: "project.stage.hide_nurture",

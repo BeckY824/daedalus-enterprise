@@ -36,7 +36,7 @@ const 桩: Plugin = { name: "pr7b-detail", setup(b) {
   stub(/^\.\/link-actions$/, "export const 关联客户=async()=>({ok:true}),改关联说明=关联客户,取消关联=关联客户;");
   stub(/^\.\/useContactRemoval$/, "export const useContactRemoval=()=>({});export const ContactRemoveInline=()=>null;");
   stub(/^\.\/ai$/, "export const parseFollowUpDraft=async()=>({ok:false,error:'no AI'});");
-  stub(/(^|\/)pool-actions$/, "export const 放进公海=async(ids,原因)=>{(window.__放??=[]).push({ids,原因});return window.__放回??{ok:true,updated:1,unchanged:0}},领取=async()=>({ok:false}),撤销公海=async()=>{window.__撤=true;return{ok:true,updated:1}},退回原因选项=async()=>['客户无意向','联系不上','其他'];");
+  stub(/(^|\/)pool-actions$/, "export const 退回线索判断预告=async()=>window.__预告??null;export const 放进公海=async(ids,原因,...判)=>{(window.__放??=[]).push({ids,原因,...(判.length?{判:判[0]}:{})});return window.__放回??{ok:true,updated:1,unchanged:0}},领取=async()=>({ok:false}),撤销公海=async()=>{window.__撤=true;return{ok:true,updated:1}},退回原因选项=async()=>['客户无意向','联系不上','其他'];");
   stub(/^\.\.\/actions$/, 补全动作桩("src/app/(app)/customers/actions.ts", "export const 转走项目预览of=async()=>(window.__预览??{项目数:0,项目:[]});export const deleteContract=async()=>({ok:false}),删签约前清点=async()=>({退回商机:[]}),assignSalesOwner=async(ids,to,因)=>{window.__转={ids,to,因};return window.__转回??{ok:false,error:'桩'}},撤销改负责人=async()=>{window.__撤转=true;return{ok:true,updated:1}},patchCustomerRegion=async()=>({ok:true});"));
   stub(/^\.\/follow-history-actions$/, "export const loadFollowHistory=async()=>({ok:true,rows:[],hasMore:false}),readFollowHistoryRow=async()=>({ok:true,row:null}),loadCustomerFeed=async()=>({ok:true,rows:[],hasMore:false}),readCustomerFeedRow=async()=>({ok:true,row:null});");
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", "export const 项目沟通须知=async()=>({ok:true,能记:false}),记项目沟通Action=async()=>({ok:true,followUpId:'f1'});"));
@@ -332,4 +332,20 @@ it("dt.transfer：直接转成了关框、底部撤销条能撤；1024 / 1366 + 
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }
+});
+
+it("T-0853 dt.pool：名下有线索多一问「线索判断」，没选点不了；选了带给服务端", async () => {
+  const { page, errors } = await 开([项("p1", "项目一")]);
+  try {
+    await page.evaluate(() => Reflect.set(window, "__预告", { 线索: 1, 选项: ["有效但不想跟", "需培育"] }));
+    const 框 = await 点退回(page);
+    expect(await 框.innerText()).toContain("名下有 1 条线索一起进公海");
+    const 确认 = 框.getByRole("button", { name: /^退回公海$/ });
+    await 框.getByRole("radio", { name: "联系不上" }).click();
+    expect(await 确认.isDisabled()).toBe(true);
+    await 框.getByRole("radio", { name: "有效但不想跟" }).click();
+    await 确认.click();
+    await expect.poll(() => 取(page, "__放")).toMatchObject([{ 原因: "联系不上", 判: "有效但不想跟" }]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
 });

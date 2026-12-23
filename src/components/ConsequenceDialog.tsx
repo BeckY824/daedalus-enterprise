@@ -58,10 +58,12 @@ export type 后果框参数 = {
    * 查询 = 「customerId=…」（公海）或「projectId=…」（项目），给 POST /api/invalid-proof。没给 = 不出现
    */
   凭证?: { 当原因是: string; 查询: string };
+  /** 原因之外再必选一项（退回公海前的线索判断，T-0853）：选好的作为 做 的第三个参数。不给 = 不出现 */
+  再选?: 原因设定;
   /** 要先勾上才让确认：「我知道签约也会删掉」 */
   须知?: string;
   /** 确认之后做的事。回 { ok:false, error } 或抛错 = 没成：原因写在框里，框不关 */
-  做: (原因?: string, 凭证id?: string) => 做的结果 | Promise<做的结果>;
+  做: (原因?: string, 凭证id?: string, 再选的?: string) => 做的结果 | Promise<做的结果>;
   /** 框宽，默认 440 */
   宽?: number;
 };
@@ -78,6 +80,7 @@ export default function ConsequenceDialog({
   默认否,
   原因,
   凭证,
+  再选,
   须知,
   做,
   宽 = 440,
@@ -88,6 +91,7 @@ export default function ConsequenceDialog({
 }) {
   const [选, set选] = useState<string | null>(open ? 原因?.默认选 ?? null : null);
   const [写, set写] = useState("");
+  const [再选了, set再选了] = useState<string | null>(null);
   const [勾, set勾] = useState(false);
   const [传的, set传的] = useState<已传凭证 | null>(null);
   const [忙, set忙] = useState(false);
@@ -100,6 +104,7 @@ export default function ConsequenceDialog({
     if (open) {
       set选(原因?.默认选 ?? null);
       set写("");
+      set再选了(null);
       set勾(false);
       set传的(null);
       set错("");
@@ -110,15 +115,15 @@ export default function ConsequenceDialog({
   const 原因值 = 原因 ? 原因成句(原因, 选, 写) : undefined;
   const 原因齐 = !原因 || 原因选齐(原因, 选, 写);
   const 要凭证 = !!凭证 && 选 === 凭证.当原因是;
-  const 能确认 = 原因齐 && (!须知 || 勾) && !忙;
+  const 能确认 = 原因齐 && (!再选 || !!再选了) && (!须知 || 勾) && !忙;
   /** 确认键为什么灰（T-0456）：和 能确认 同一组条件，正在提交不算 */
-  const 灰因 = 忙 ? null : (原因 && 原因缺话(原因, 选, 写)) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
+  const 灰因 = 忙 ? null : (原因 && 原因缺话(原因, 选, 写)) || (再选 && 原因缺话(再选, 再选了, "")) || (须知 && !勾 ? (typeof 须知 === "string" ? `先勾上「${须知}」` : "先勾上框里那句确认") : null);
 
   async function 确认() {
     if (!能确认) return;
     set忙(true);
     set错("");
-    const 因 = await 跑出原因(() => 要凭证 && 传的 ? 做(原因值 ?? undefined, 传的.id) : 做(原因值 ?? undefined));
+    const 因 = await 跑出原因(() => 再选 ? 做(原因值 ?? undefined, 要凭证 ? 传的?.id : undefined, 再选了 ?? undefined) : 要凭证 && 传的 ? 做(原因值 ?? undefined, 传的.id) : 做(原因值 ?? undefined));
     set忙(false);
     if (因) {
       set错(因);
@@ -191,6 +196,7 @@ export default function ConsequenceDialog({
         />
       )}
       {要凭证 && 凭证 && <InvalidProofUpload 查询={凭证.查询} 值={传的} on改={set传的} disabled={忙} />}
+      {再选 && <ReasonChips 原因={再选} 选={再选了} 写="" disabled={忙} on选={(o) => { set再选了(o); set错(""); }} on写={() => {}} on回车={() => void 确认()} />}
       {须知 && (
         <Checkbox className="csq-ack" checked={勾} disabled={忙} onChange={(e) => set勾(e.target.checked)}>
           {须知}
