@@ -13,7 +13,7 @@ const plugin: Plugin = { name: "form-err-t0916", setup(b) {
   const stub = (filter: RegExp, code: string) => b.onResolve({ filter }, a => ({ path: a.path, namespace: "fixture", pluginData: code }));
   stub(/^next\/navigation$/, "export const useRouter=()=>({refresh(){},push(){},replace(){},prefetch(){}});export const usePathname=()=>'/';export const useSearchParams=()=>new URLSearchParams();");
   stub(/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}");
-  stub(/^\.\/actions$/, `const f=async x=>{window.__次=(window.__次||0)+1;return window.__回};
+  stub(/^\.\/actions$/, `const f=async x=>{window.__次=(window.__次||0)+1;await window.__等;return window.__回};
     export const saveTask=f,savePlan=f,saveContact=f,saveUnassignedContact=f,deletePlan=async()=>({ok:true}),联系人号码先查=async()=>({ok:true,撞了:[]});`);
   stub(/^\.\.\/actions$/, `export const saveContract=async x=>{window.__次=(window.__次||0)+1;return window.__回},listContractLinks=async()=>({商机:[],计划:[],待办:[]});`);
   stub(/^\.\/contact-link-actions$/, "export const 挂到客户=async()=>({ok:true});");
@@ -28,15 +28,15 @@ beforeAll(async () => {
     import {BusinessProvider} from '@/lib/business-client';import {DEFAULT_BUSINESS} from '@/lib/business-config';
     import ContactForm from '@/app/(app)/customers/[id]/ContactForm';import TaskForm from '@/app/(app)/customers/[id]/TaskForm';
     import PlanForm from '@/app/(app)/customers/[id]/PlanForm';import ContractForm from '@/app/(app)/customers/[id]/ContractForm';
-    const 空=()=>{},种类=[{名:'手机',kind:'phone',active:true},{名:'微信',kind:'wechat',active:true}];
+    const 空=()=>{},关=()=>{window.__关=(window.__关||0)+1},种类=[{名:'手机',kind:'phone',active:true},{名:'微信',kind:'wechat',active:true}];
     const 号码们=[{kind:'wechat',value:'wx_test_a'},{kind:'phone',value:'12345'}];
     const 人={id:'p1',name:'测试人甲',position:null,phone:null,email:null,wechat:null,isPrimary:false,remark:null};
     const 表={
-      联系人:()=><ContactForm open onClose={空} onSaved={空} customerId='k0' record={人}/>,
-      企业联系人:()=><ContactForm open onClose={空} onSaved={空} customerId='k0' record={{...人,号码们}} 号码种类={种类}/>,
+      联系人:()=><ContactForm open onClose={关} onSaved={空} customerId='k0' record={人}/>,
+      企业联系人:()=><ContactForm open onClose={空} onSaved={空} customerId='k0' record={{...人,gender:'男',号码们}} 号码种类={种类}/>,
       可删联系人:()=><ContactForm open 未归属 onClose={空} onSaved={空} record={人} onDelete={async()=>({ok:true})}/>,
-      待办:()=><TaskForm open onClose={空} onSaved={空} customerId='k0' record={{id:'t1',title:'测试待办',dueAt:'2000-01-02T09:00:00.000Z',dueHasTime:true}}/>,
-      计划:()=><PlanForm open onClose={空} onSaved={空} customerId='k0' record={{id:'l1',subject:'测试计划',plannedAt:'2000-01-02T09:00:00.000Z',plannedHasTime:true,method:'电话沟通'}}/>,
+      待办:()=><TaskForm open onClose={关} onSaved={空} customerId='k0' record={{id:'t1',title:'测试待办',dueAt:'2000-01-02T09:00:00.000Z',dueHasTime:true}}/>,
+      计划:()=><PlanForm open onClose={关} onSaved={空} customerId='k0' record={{id:'l1',subject:'测试计划',plannedAt:'2000-01-02T09:00:00.000Z',plannedHasTime:true,method:'电话沟通'}}/>,
       合同:()=><ContractForm open onClose={空} customerId='k0' editing={{id:'c1',amount:100,currency:'CNY',signedAt:'2000-01-02T00:00:00.000Z',remark:null}}/>,
     };
     createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>{表[window.__哪张]()}</BusinessProvider></App></ConfigProvider>);
@@ -142,6 +142,65 @@ describe("T-0916 对不上格子：留在按钮上方，不自动消失", () => 
       await page.evaluate(() => Reflect.set(window, "__回", { ok: false, error: "爱好最多 50 个字" }));
       await 键(page).click();
       await 轮询(() => 红字(page).allInnerTexts()).toEqual(["爱好最多 50 个字"]);
+    } finally { await page.close(); }
+  });
+});
+
+describe("T-0916 审查补：保存中不让关、红字收得干净", () => {
+  for (const [哪张, 话, 在格下] of [["联系人", "电话里不能有 *", true], ["计划", "请填写跟进主题", true], ["待办", 改过了, false]] as const) {
+    it(`${哪张}：慢回失败，中途点取消、按 Esc 都不关，原因照常显示`, async () => {
+      const { page, errors } = await 开(哪张, 话);
+      try {
+        await page.evaluate(() => { Reflect.set(window, "__等", new Promise((r) => Reflect.set(window, "__放", r))); });
+        await 键(page).click();
+        await 轮询(() => page.evaluate(() => Reflect.get(window, "__次"))).toBe(1);
+        // 直接派发点击：取消键就算在保存中禁用了，也不该等它可点
+        await page.getByRole("dialog").getByRole("button", { name: /取\s*消/ }).dispatchEvent("click");
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+        expect(await page.evaluate(() => Reflect.get(window, "__关") ?? 0)).toBe(0);
+        await page.evaluate(() => (Reflect.get(window, "__放") as () => void)());
+        await 轮询(() => (在格下 ? 红字(page) : page.locator(".fm-foot-err")).allInnerTexts()).toEqual([话]);
+        expect(await page.evaluate(() => Reflect.get(window, "__关") ?? 0)).toBe(0);
+        // 回来之后照旧能关
+        await page.getByRole("dialog").getByRole("button", { name: /取\s*消/ }).click();
+        await 轮询(() => page.evaluate(() => Reflect.get(window, "__关"))).toBe(1);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    });
+  }
+
+  it("去掉前面一行号码：后面那行的红字一起收，不留在挪上来的行上", async () => {
+    const { page, errors } = await 开("企业联系人", "手机「12345」：位数不对");
+    try {
+      await 键(page).click();
+      await 轮询(() => 红字(page).allInnerTexts()).toEqual(["手机「12345」：位数不对"]);
+      await page.getByRole("button", { name: "去掉这一行" }).first().click();
+      await 轮询(() => page.getByLabel("号码", { exact: true }).count()).toBe(1);
+      await 轮询(() => 红字(page).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("下拉清空（值变成 undefined）：那一格的红字也收", async () => {
+    const { page, errors } = await 开("企业联系人", "性别选择不正确");
+    try {
+      await 键(page).click();
+      await 轮询(() => 红字(page).allInnerTexts()).toEqual(["性别选择不正确"]);
+      const 格 = page.locator(".ant-form-item").filter({ has: page.locator('[id="gender"]') });
+      await 格.locator(".ant-select").hover();
+      await 格.locator(".ant-select-clear").click();
+      await 轮询(() => 红字(page).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  });
+
+  it("「手机」开头的话：非企业版写在手机号那一格下面", async () => {
+    const { page } = await 开("联系人", "手机「12345」：位数不对");
+    try {
+      await 键(page).click();
+      await 轮询(() => 红字(page).allInnerTexts()).toEqual(["手机「12345」：位数不对"]);
+      expect(await page.locator(".ant-form-item").filter({ has: page.locator('[id="phone"]') }).filter({ has: 红字(page) }).count()).toBeGreaterThan(0);
     } finally { await page.close(); }
   });
 });

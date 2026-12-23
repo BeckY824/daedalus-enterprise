@@ -103,6 +103,12 @@ export default function PlanForm({
     set近况(null);
     onClose();
   }
+  /*
+    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
+    校验没过（validateFields 抛出）也会走 finally 放开。
+    也交给 useFormGuard 的「忙」：保存中不让关，不然没存上的原因没处看（T-0916）
+  */
+  const [存着, set存着] = useState(false);
   // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。计划页上挑人的，客户不进草稿
   const 守 = useFormGuard({
     open,
@@ -110,15 +116,11 @@ export default function PlanForm({
     草稿键: record ? `编辑计划:${record.id}` : `新建计划:${customerId ?? "挑人"}`,
     编辑: !!record,
     关,
+    忙: 存着,
     afterOpenChange: 聚焦首项,
     不存: customerId ? [] : ["customerId"],
   });
 
-  /*
-    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
-    校验没过（validateFields 抛出）也会走 finally 放开
-  */
-  const [存着, set存着] = useState(false);
   /** 存好之后、对勾放完才做的事（关框 + 列表页上的撤销条）；SaveButton 的 成了 调它 */
   const 存好后 = useRef<(() => void) | null>(null);
   function 收尾() {

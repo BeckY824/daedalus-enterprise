@@ -28,6 +28,16 @@ export function 找字段(原因: string, 对照: 字段对照, 摆着?: (名: (
   return null;
 }
 
+/** 改动那包里有没有这一格：看键在不在，不看值——下拉清空时值就是 undefined，也算改了 */
+function 有这格(改了: unknown, 格: (string | number)[]): boolean {
+  let v = 改了;
+  for (const k of 格) {
+    if (typeof v !== "object" || v === null || !(k in v)) return false;
+    v = (v as Record<string | number, unknown>)[k];
+  }
+  return true;
+}
+
 export function useFormReject(form: 表, 对照: 字段对照) {
   const [总错, set总错] = useState<string | null>(null);
   const 落过 = useRef<string | null>(null);
@@ -38,7 +48,7 @@ export function useFormReject(form: 表, 对照: 字段对照) {
   /** 改了 = onValuesChange 给的那包：改到挂着红字的那一格就收它的红字（没挂规则的格 antd 不会自己收）；不给只收按钮上方那行 */
   const 清 = useCallback((改了?: Record<string, unknown>) => {
     const 格 = 上一格.current;
-    if (改了 && 格 && 格.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], 改了) !== undefined) {
+    if (改了 && 格 && 有这格(改了, 格)) {
       上一格.current = null;
       form.setFields([{ name: 格, errors: [] }]);
     }

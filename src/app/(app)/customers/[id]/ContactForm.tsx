@@ -29,7 +29,7 @@ import { useFormReject, type 字段对照 } from "@/lib/form-reject";
 /** 服务端拒绝对到哪一格：只认开头几个字；号码几行另由 号码哪一行 认；对不上的（撞号、没权限、别人改过）写在按钮上方 */
 const 联系人字段对照: 字段对照 = [
   [/^请填写(联系人)?姓名/, ["name"]],
-  [/^(电话|号码已打码)/, ["phone"]],
+  [/^(电话|手机|号码已打码)/, ["phone"]],
   [/^性别/, ["gender"]],
   [/^生日/, ["birthday"]],
   [/^爱好/, ["hobby"]],
@@ -112,6 +112,12 @@ export default function ContactForm({
   /** 未归属又还没挑客户：谈不上是谁的关键联系人，那个开关不摆 */
   const 还没归属 = 未归属 && !挑的;
   const 拒 = useFormReject(form, 联系人字段对照);
+  /*
+    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
+    校验没过（validateFields 抛出）也会走 finally 放开。
+    也交给 useFormGuard 的「忙」：保存中不让关，不然没存上的原因没处看（T-0916）
+  */
+  const [存着, set存着] = useState(false);
   // 点外面不关、关前问一句、新建的草稿留在本机（2026-10-19 客户反馈，lib/form-guard.tsx）。联系人页上挑客户的，客户不进草稿
   const 守 = useFormGuard({
     open,
@@ -119,6 +125,7 @@ export default function ContactForm({
     草稿键: record ? `编辑联系人:${record.id}` : `新建联系人:${customerId ?? "挑人"}`,
     编辑: !!record,
     关: () => { 拒.清(); onClose(); },
+    忙: 存着,
     afterOpenChange: 聚焦首项,
     不存: customerId ? [] : ["customerId"],
   });
@@ -165,6 +172,11 @@ export default function ContactForm({
     const 这类 = (x: { 类: string }) => !!x.类 && (因.startsWith(`${x.类}「`) || 因.startsWith(`${x.类}最多`));
     return 找("value", (x) => 这类(x) && 因.includes(`「${x.值}」`)) ?? 找("value", 这类);
   }
+  /** 去掉一行之前先收掉几行的红字：后面的行会挪上来，红字跟着挪就对错行了 */
+  function 收号码红字() {
+    const 几行 = ((form.getFieldValue("号码们") ?? []) as unknown[]).length;
+    form.setFields(Array.from({ length: 几行 }, (_, i) => ["kind", "value"].map((格) => ({ name: ["号码们", i, 格], errors: [] }))).flat());
+  }
   /** 撞号黄条里摆不摆「挂到本客户」，话术和按钮用同一个条件 */
   const 能挂过来 = !record && !!customerId && !存法 && 能挂到本客户;
   /** 撞到的那位直接挂到本客户上（不新建），关框 */
@@ -182,11 +194,6 @@ export default function ContactForm({
     }
   }
 
-  /*
-    保存中：网慢时连点两下会建出两条一样的记录（跟进带的 AI 待办和计划也各建两份，2026-10-02 排查）。
-    校验没过（validateFields 抛出）也会走 finally 放开
-  */
-  const [存着, set存着] = useState(false);
   /** 企业版姓名、联系方式一项都没填就点保存（设计语言 D3 · M4-d，D03）：两格一起标红，原因写在联系方式下面 */
   const [两格红, set两格红] = useState(false);
   /** 彻底删除没删成的原因：就地写在删除键旁（不弹顶部提示） */
@@ -476,7 +483,7 @@ export default function ContactForm({
                           <Form.Item name={[行.name, "value"]} noStyle>
                             <Input maxLength={号码上限} placeholder="号码或账号" aria-label="号码" status={两格红 ? "error" : undefined} onBlur={() => void 失焦查号()} />
                           </Form.Item>
-                          <Button icon={<MinusCircleOutlined />} onClick={() => remove(行.name)} aria-label="去掉这一行" />
+                          <Button icon={<MinusCircleOutlined />} onClick={() => { 收号码红字(); remove(行.name); }} aria-label="去掉这一行" />
                         </Space.Compact>
                         </Form.Item>
                       ))}
