@@ -209,6 +209,29 @@ it.each(["保存", "放弃", "清空", "留着"] as const)("项目页贴了原�
   } finally { await page.close(); }
 }, 40_000);
 
+it.each(["保存", "放弃", "清空"] as const)("纪要框这次没露出来，%s别的沟通：存着的原文还在，下次打开照样带回", async (怎么) => {
+  const { page } = await open(开口());
+  const 弹窗 = page.locator(".follow-modal .ant-modal");
+  const 关 = async () => { await page.locator(".follow-modal .ant-modal-close").click(); };
+  const 手写 = async () => { await page.getByLabel("沟通内容", { exact: true }).fill("别的电话"); await page.getByLabel("下一步计划").fill("回电"); };
+  try {
+    await 开弹窗(page); await 钮(page, "贴纪要").click(); await 纪要格(page).fill("甲的原文"); await expect.poll(() => 纪要稿(page)).toBe("甲的原文");
+    await 关(); await 弹窗.waitFor({ state: "detached" });
+    await page.evaluate(() => localStorage.removeItem("daedalus.follow.mode")); // 回到默认的手动录入：纪要框不摆
+    await 开弹窗(page); await 手写(); expect(await 纪要格(page).count()).toBe(0);
+    if (怎么 === "保存") { await page.locator(".follow-modal .ant-modal-footer .ant-btn-primary").click(); await page.waitForFunction(() => Reflect.get(window, "__记沟通")); }
+    else if (怎么 === "放弃") { await 关(); await page.getByRole("button", { name: /^放\s*弃$/ }).click(); await 弹窗.waitFor({ state: "detached" }); }
+    else {
+      await 关(); await page.getByRole("button", { name: /^留着草稿/ }).click(); await 弹窗.waitFor({ state: "detached" });
+      await 开弹窗(page); await page.locator(".draft-hint-clear").first().click(); await expect.poll(() => page.getByLabel("沟通内容", { exact: true }).inputValue()).toBe("");
+    }
+    await page.waitForTimeout(300); expect(await 纪要稿(page)).toBe("甲的原文");
+    await page.evaluate(() => localStorage.setItem("daedalus.follow.mode", "AI"));
+    await page.reload(); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle }); await page.evaluate(() => (window as unknown as { __render: (x: object) => void }).__render({}));
+    await 开弹窗(page); await expect.poll(async () => (await 纪要格(page).count()) ? 纪要格(page).inputValue() : null).toBe("甲的原文");
+  } finally { await page.close(); }
+}, 40_000);
+
 // ---------- 「保存已传的」：不结束别的标签正在录的，本机没传完的先传上去 ----------
 type 传片 = "ok" | "拒" | "断网";
 const 没传完 = (x: object = {}) => 条({ status: "上传中", 能听: false, 段数: 0, 已收片: [{ 段: 1, 片: 0 }], 令牌: "t1", ...x });
