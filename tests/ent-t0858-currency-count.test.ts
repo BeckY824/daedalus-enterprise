@@ -117,6 +117,54 @@ describe("T-0858 多币种：「共 N 个」说人数 / 渠道数，不说行数
     expect(summary).not.toMatch(/\d+ 个（/);
   });
 
+  /** 没分配的一单：在公海、没有负责人 */
+  const 没分配 = async (钱: number, 币: string) => {
+    await 单({ 钱, 币 });
+    await prisma.project.updateMany({ where: { name: `编造单${序}` }, data: { pooledAt: new Date(Date.now() - 1800_000) } });
+  };
+  const 全部话 = (summary: string, d: 数据) => [summary, String(d.说明 ?? ""), String(d.合计说明)].filter(Boolean);
+
+  it.each([["两种币", true], ["一种币", false]])("12 个销售加未分配一行（%s）：说 12 个、另有未分配一行，不说 13 个", async (_n, 两币) => {
+    if (两币) await 造人(12);
+    else for (let i = 0; i < 12; i++) await 单({ 负责: (await prisma.user.create({ data: { email: `s${i}`, name: `销售${i}`, title: "", role: "SALES", password: "x" } })).id, 钱: (i + 1) * 1000, 币: "CNY" });
+    await 没分配(500, "CNY");
+    const { summary, d } = await 问({ groupBy: "sales" });
+    expect(d.rows.some((r) => r.label.startsWith("未填/未分配"))).toBe(true);
+    expect(d.rows).toHaveLength(两币 ? 25 : 13);
+    expect(summary).toContain("12 个");
+    expect(summary).toContain("另有未分配一行");
+    expect(String(d.合计说明)).toContain("共 12 个，另有未分配一行");
+    for (const 话 of 全部话(summary, d)) expect(话).not.toMatch(/13 ?[个行]|25 ?[个行]|只列了|只看了/);
+    expect(d.总行数, "和「12 个」打架的总数不交给模型").toBeUndefined();
+  });
+
+  it("14 个销售加未分配：列前 12 个，未分配那行也列出来；合计含它", async () => {
+    await 造人(14);
+    await 没分配(500, "CNY");
+    const { summary, d } = await 问({ groupBy: "sales" });
+    expect([d.共几项, d.已列几项]).toEqual([14, 12]);
+    expect(d.rows).toHaveLength(25);
+    expect(String(d.合计说明)).toContain("共 14 个，只列了前 12 个，另有未分配一行");
+    expect(String(d.说明)).toContain("共14个，只列了前12个，另有未分配一行");
+    expect(d.分币种合计).toEqual(expect.arrayContaining([{ 币种: "CNY", 合计: 105_500 }]));
+    for (const 话 of 全部话(summary, d)) expect(话).not.toMatch(/15 ?个|29 ?[个行]|13 ?个/);
+  });
+
+  it("只有未分配、两种币：不说「共 0 个」", async () => {
+    await 没分配(500, "CNY");
+    await 没分配(5, "USD");
+    const { summary, d } = await 问({ groupBy: "sales" });
+    expect(d.rows).toHaveLength(2);
+    for (const 话 of 全部话(summary, d)) { expect(话).not.toMatch(/\b0 个/); expect(话).toContain("未分配"); }
+  });
+
+  it("两种币 14 人：交给模型的材料里没有「28 行 / 28 个」", async () => {
+    await 造人(14);
+    const { summary, d } = await 问({ groupBy: "sales" });
+    expect(d.总行数).toBeUndefined();
+    for (const 话 of 全部话(summary, d)) expect(话).not.toMatch(/28 ?[个行]/); // 「共 28 笔」是单数，不算
+  });
+
   it("首页 AI 走完整一轮：交给最终回答的材料里是「共 14 个」，没有「共 28 个」", async () => {
     await 造人(14);
     const { runAgent } = await import("@/lib/agent/run");

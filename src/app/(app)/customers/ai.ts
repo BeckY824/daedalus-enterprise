@@ -14,7 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { chatJSON } from "@/lib/llm";
-import { 分批截止 } from "@/lib/llm-fallback";
+import { 分批截止, 到截止, 新一批至少剩 } from "@/lib/llm-fallback";
 import { getBusiness } from "@/lib/business";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 问选择, type 选择答案 } from "@/lib/jev/client";
@@ -39,6 +39,8 @@ export async function 粘成表格(原文: string, 续作?: 粘贴续作): Promi
   return 带额度("paste", () => 计量回执(计量调用({ 入口: "ai-paste", 用户: 当前用户id, 预估点数: () => 取预估点数("ai-paste") }, () => 切成表(原文, 续作))));
 }
 
+const 没做完 = "这段太长，一次没整理完";
+
 async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴回执> {
   const user = await requireUser();
   const 文 = (原文 ?? "").trim();
@@ -54,6 +56,7 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
   // 企业版（11-19）：客户全称、联系人姓名分两列（P-抬头-13），和导入抽屉、落库同一份字段表
   const 建议 = 字段表(b, 企业版()).map((f) => f.label);
   const 完成: 粘贴批表[] = [];
+  const 截止 = 分批截止(); // 设了备用模型才有：几批合起来别超过反代的 300 秒（T-0869）
 
   try {
     /*
@@ -82,9 +85,8 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
       }
     }
     const requestId = globalThis.crypto.randomUUID();
-    const 截止 = 分批截止(); // 设了备用模型才有：几批合起来别超过反代的 300 秒（T-0869）
     for (let i = 完成.length; i < 批次.length; i++) {
-      if (完成.length && 截止.总截止 && Date.now() >= 截止.总截止) throw new Error("这段太长，一次没整理完");
+      if (完成.length && 到截止(截止, 新一批至少剩)) throw new Error(没做完);
       const raw = await chatJSON(组提示词(批次[i], 建议, b.customer), { maxTokens: 8000, timeoutMs: 120_000, feature: "paste", requestId, thinking: false, ...截止 });
       const checked = 核对(raw, 批次[i]);
       if (!checked.数据.length) throw new Error("没能从这段文本里读出可用资料，请检查原文后重试");
@@ -106,7 +108,7 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
     await recordAiUse(user, "paste", `AI 把粘贴的文本整理成 ${结果.数据.length} 行`);
     return { ok: true, ...结果 };
   } catch (e) {
-    const error = e instanceof Error ? e.message : "整理失败，请稍后重试";
+    const error = 到截止(截止) ? (完成.length ? 没做完 : "AI 响应超时，请稍后重试") : e instanceof Error ? e.message : "整理失败，请稍后重试";
     return { ok: false, error: error + (完成.length ? `。已保留前 ${完成.length} 批，再点整理会只继续剩余部分；修改原文则重新开始` : ""),
       ...(完成.length ? { 续作: { 原文: 文, 已完成: 完成 } } : {}) };
   }

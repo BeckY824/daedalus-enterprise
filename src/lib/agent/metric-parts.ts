@@ -15,6 +15,7 @@ import { 别线公海只给名 } from "../enterprise/pool-line-view";
 import type { AI口 } from "../enterprise/pool-line-gate";
 import { 非历史创建人账号 } from "../pool";
 import { 签约口径说明 } from "../report-query";
+import { 未分配话 } from "./answer-totals";
 import { 数未填签约日期 } from "../project/home-cards-db";
 import { 统计起算条件, 读统计起算日 } from "../enterprise/stats-start";
 import { 起算说明话 } from "../enterprise/stats-start-pure";
@@ -119,26 +120,34 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
  * query_metric 一次最多列 12 行（按月是最近 12 个月）；列不全时写明只列了几行、共几行，不让模型拿一部分下全部结论。
  * T-0858：签约金额按币种分行，同一个人 / 渠道会占两行以上。个数按分组键（人 / 渠道 id）数，不按行数，也不按名字（会重名）；
  * 截断也按个截（前 12 个的各币种行都在），不把一个人截成半个。行带分组键（runQuery 带键）才认得出，交出去前去掉。
+ * 「未填/未分配」不是一个人 / 渠道：不算进个数、不占 12 个的位置，有就列出来，说成「N 个，另有未分配一行」。
+ * 话里只说个数、不说行数（行数和个数不一样时）：两个总数摆在一起模型会念错。
  */
-export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 行数话: string } {
-  const 谁 = (r: R, i: number) => (r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
-  const 组们 = 按月 ? [...new Set(带键行.map((r) => r.label.slice(0, 7)))] : [...new Set(带键行.map(谁))];
+export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 未分行: number; 行数话: string } {
+  const 谁 = (r: R, i: number) => (按月 ? r.label.slice(0, 7) : r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
+  const 键们 = 带键行.map(谁);
+  const 是未分 = (k: string) => !按月 && k === "__none__";
+  const 组们 = [...new Set(键们)].filter((k) => !是未分(k));
   const 列组 = new Set(按月 ? 组们.slice(-12) : 组们.slice(0, 12));
   const 去键 = ({ key: _键, ...r }: R): Omit<R, "key"> => r;
-  const shown = 带键行.filter((r, i) => 列组.has(按月 ? r.label.slice(0, 7) : 谁(r, i))).map(去键);
+  const shown = 带键行.filter((_, i) => 列组.has(键们[i]) || 是未分(键们[i])).map(去键);
   const 总 = 带键行.length;
-  const 数 = { shown, 共几个: 组们.length, 列几个: 列组.size };
+  const 共 = 组们.length, 列 = 列组.size;
+  const 未分行 = 键们.filter(是未分).length;
+  const 数 = { shown, 共几个: 共, 列几个: 列, 未分行 };
   // 不分组（键是 __all__）的几行只是几种币，不说「几个」
-  const 分币 = !按月 && 组们.length < 总 && 带键行[0].key?.startsWith("__all__") !== true;
-  const 行数 = 分币 ? `${组们.length} 个（按币种分成 ${总} 行）` : `${总} 行`;
+  const 分币 = !按月 && 共 < 总 - 未分行 && 组们[0] !== "__all__";
+  const 另 = 未分配话(未分行);
+  const 说个数 = 分币 || 未分行 > 0;
+  const 行数 = !说个数 ? `${总} 行` : 共 ? `${共} 个${分币 ? "（同一个有几种币就分成几行）" : ""}${另}` : 另.slice(3);
   if (总 <= shown.length) return { ...数, truncation: null, 行数话: 行数 };
   return {
     ...数,
-    行数话: 行数 + (按月 ? `（只列了有数据的最近 12 个月，共 ${组们.length} 个月）` : 分币 ? `（只看了前${列组.size}个，共${组们.length}个）` : `（只看了前${shown.length}行，共${总}行）`),
+    行数话: 行数 + (按月 ? `（只列了有数据的最近 12 个月，共 ${共} 个月）` : 说个数 ? `（只看了前${列}个，共${共}个）` : `（只看了前${shown.length}行，共${总}行）`),
     truncation: 按月
-      ? `只列了有数据的最近12个月（共${组们.length}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
-      : 分币
-        ? `只列了数值排在前面的${列组.size}个（同一个按币种分成几行，都列了），完整范围共${组们.length}个；其余${组们.length - 列组.size}个没看，不要拿这${列组.size}个下「全部」的结论，回答里写明「共${组们.length}个，只列了前${列组.size}个」，个数不要按行数说`
+      ? `只列了有数据的最近12个月（共${共}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
+      : 说个数
+        ? `只列了数值排在前面的${列}个${分币 ? "（同一个按币种分成几行，都列了）" : ""}${另}，完整范围共${共}个${另}；其余${共 - 列}个没看，不要拿这${列}个下「全部」的结论，回答里写明「共${共}个，只列了前${列}个${另}」，个数不要按行数说`
         : `只列了数值最高的${shown.length}行，完整范围共${总}行；其余${总 - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
 }
