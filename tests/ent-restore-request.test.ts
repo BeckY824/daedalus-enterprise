@@ -22,6 +22,7 @@ import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 申请恢复无效号码的客户, 恢复无效并重查, 查号码 } from "@/app/(app)/customers/number-actions";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 看全部 } from "@/lib/team-scope";
+import { 规则 } from "@/lib/enterprise/rules";
 import { 申请话, 默认驳回理由, 有待驳回申请 } from "@/lib/enterprise/restore-request";
 import { 驳回恢复申请, 读我的通知 } from "@/app/(app)/notice-actions";
 import { 恢复有效客户, 标无效客户 } from "@/app/(app)/pool/actions";
@@ -444,5 +445,77 @@ describe("T-0856 办结后 24 小时内客户又被标无效，同一人再申�
     const 们 = await Promise.all([申请恢复无效号码的客户("手机号", 号), 申请恢复无效号码的客户("手机号", 号)]);
     expect(们.filter((x) => x.ok && !x.已申请过)).toHaveLength(1);
     expect(await 待办()).toBe(2);
+  });
+});
+
+/** 正式环境的样子：开着「按组织架构看客户」，操作日志各人只读得到自己写的。驳回日志是管理员写的、申请日志是申请人写的，两边要互相认得 */
+describe("开着按组织看客户：申请、驳回、恢复互相认得（T-0856 尾巴）", () => {
+  const 申请 = (谁 = 销, 名 = "小销") => { 当(谁, 名, "SALES"); return 申请恢复无效号码的客户("手机号", 号); };
+  const 铃铛申请们 = async () => { 当(管, "老板", "ADMIN"); return (await 读我的通知()).行们.filter((r) => r.kind === "申请恢复"); };
+  beforeEach(async () => {
+    await prisma.customer.update({ where: { id: 客户id }, data: { poolInvalidAt: new Date(0) } });
+    await setSetting(规则.按组织看客户.key, true);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+  });
+
+  it("驳回后申请人再点：说已被驳回；另有别人也申请、恢复过又重标，都按他最近那次说", async () => {
+    expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已申请过 });
+    当(管, "老板", "ADMIN");
+    expect(await 驳回恢复申请(客户id, "不予恢复")).toMatchObject({ ok: true });
+    // 前提：申请人自己读不到管理员写的那行驳回日志
+    当(销, "小销", "SALES");
+    expect(await prisma.auditLog.count({ where: { action: "restore-reject" } })).toBe(0);
+    expect(await 申请()).toEqual({ ok: true, 已申请过: true, 提示: 申请话.已驳回 });
+    expect(await 申请(另, "小另")).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(await 申请(另, "小另")).toMatchObject({ 提示: 申请话.已申请过 });
+    expect(await 申请()).toMatchObject({ 提示: 申请话.已驳回 });
+    expect(await 铃铛申请们()).toHaveLength(2);
+    当(管, "老板", "ADMIN");
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+    expect(await 标无效客户([客户id])).toMatchObject({ ok: true, updated: 1 });
+    expect(await 申请()).toEqual({ ok: true, 提示: 申请话.已发 });
+    expect(await 申请()).toMatchObject({ 提示: 申请话.已申请过 });
+  });
+
+  it("回收站副手恢复：申请人照样收到「已恢复」", async () => {
+    const 副 = (await prisma.user.create({ data: { email: "deputy", name: "小副", title: "", role: "SALES", password: "x" } })).id;
+    await prisma.entMember.create({ data: { userId: 副, bizRole: "sales_mgr" } });
+    await setSetting(回收站副手键, [副]);
+    invalidateSettingsCache();
+    忘掉企业版范围();
+    await 申请();
+    当(副, "小副", "SALES");
+    expect(await 恢复无效并重查("手机号", 号)).toMatchObject({ ok: true });
+    await 等通知推完();
+    expect(await prisma.entNotice.count({ where: { kind: "恢复回执", userId: 销 } })).toBe(1);
+  });
+
+  it("铃铛里办结的旧申请不摆「驳回」；停在旧列表上点旧条，不会驳回到新申请", async () => {
+    await 申请();
+    const [旧] = await 铃铛申请们();
+    expect(旧.驳回客户).toBe(客户id);
+    await 恢复无效并重查("手机号", 号);
+    await 标无效客户([客户id]);
+    await 申请();
+    const 们 = await 铃铛申请们();
+    expect(们).toHaveLength(2);
+    const 新 = 们.find((r) => r.id !== 旧.id)!;
+    expect(们.find((r) => r.id === 旧.id)?.驳回客户).toBeUndefined();
+    expect(新.驳回客户).toBe(客户id);
+    expect(await 驳回恢复申请(客户id, "点了旧的", 旧.id)).toMatchObject({ ok: false });
+    expect(await prisma.entNotice.count({ where: { kind: "驳回恢复" } })).toBe(0);
+    expect(await 驳回恢复申请(客户id, "点了新的", 新.id)).toMatchObject({ ok: true });
+    expect(await prisma.entNotice.count({ where: { kind: "驳回恢复", userId: 销 } })).toBe(1);
+  });
+
+  it("先驳回一位、另一位再申请：重开铃铛只有后一条有「驳回」", async () => {
+    await 申请();
+    当(管, "老板", "ADMIN");
+    await 驳回恢复申请(客户id, "不予恢复");
+    await 申请(另, "小另");
+    const 们 = await 铃铛申请们();
+    expect(们.filter((r) => r.驳回客户).map((r) => r.title.startsWith("小另"))).toEqual([true]);
   });
 });
