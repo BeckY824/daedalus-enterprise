@@ -1616,7 +1616,7 @@ export default function CustomersView({
             <div className="list-none">公海里现在没有{b.customer}</div>
           ) : (
             // D21 空态句式：搜索时「没有对得上「词」的客户」，只是筛了写「没有对得上这些筛选的客户」，后面指回「重置」；13 muted、不带句号
-            <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点「重置」看全部</div>
+            <div className="list-none">{f.keyword ? `没有对得上「${f.keyword}」的${b.customer}` : `没有对得上这些筛选的${b.customer}`}，换个条件或点<span className="nowrap">「重置」</span>看全部</div>
           )
         }
         列={列表}

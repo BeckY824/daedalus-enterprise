@@ -556,6 +556,7 @@ export async function 待我复核的(me: 谁): Promise<待复核项[]> {
       }),
       读组织(),
     ]);
+    if (!行.length) return []; // 没有在等的：不去查负责人名字（空 in 也会真发一句）
     const 交给 = await 无效交给(org);
     const 人 = new Map((await prisma.user.findMany({ where: { id: { in: [...new Set(行.map((v) => v.project.ownerId))] } }, select: { id: true, name: true } })).map((u) => [u.id, u.name]));
     const 出: 待复核项[] = [];

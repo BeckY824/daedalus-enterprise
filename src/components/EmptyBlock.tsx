@@ -31,7 +31,7 @@ export function FilterEmpty({ 话 = "没有符合条件的", 重置 }: { 话?: s
     <div className="list-none">
       {重置
         ? <>{话}，换个条件或 <Button type="link" size="small" className="list-none-go" onClick={重置}>重置筛选</Button></>
-        : `${话}，换个条件或点「重置」看全部`}
+        : <>{话}，换个条件或点<span className="nowrap">「重置」</span>看全部</>}
     </div>
   );
 }
