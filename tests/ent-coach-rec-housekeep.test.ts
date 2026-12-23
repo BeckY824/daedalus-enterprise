@@ -12,7 +12,7 @@
  *   - 容量闸：磁盘剩 <3GB 开始录音、接着录 409「请联系系统管理员」；剩 <1GB 片也不收；设置概况带存储
  *   - 「整理好了」通知写「7 天后自动删除」；草稿给界面带到期于
  */
-import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 
@@ -73,6 +73,9 @@ const 人 = { 老板: "hk_boss", 甲: "hk_a", 教练: "hk_coach" } as const;
 const 天 = 24 * 60 * 60 * 1000;
 /** T-0871 几条用的注入时刻：任意一个过去的整天，不跟真实今天走 */
 const 定钟 = 20_000 * 天;
+/** 接口里读的「现在」也拨到注入时刻（只换 Date，定时器照走）；每条用例后还原 */
+const 拨钟 = (t: number) => { vi.useFakeTimers({ toFake: ["Date"], now: t }); };
+afterEach(() => { vi.useRealTimers(); });
 let 项目: string;
 let 客户: string;
 
@@ -409,7 +412,8 @@ describe("容量闸、通知、到期于", () => {
 
   it("「整理好了」通知写 7 天后自动删除；草稿给界面带到期于（待提交、待确认、整理失败）", async () => {
     await 开关(true);
-    const 起 = new Date(Date.now() - 天); // 到期于 = 起 + 7 天，按输入推算
+    拨钟(定钟);
+    const 起 = new Date(定钟 - 天); // 到期于 = 起 + 7 天，按输入推算
     const a = await 一条({ status: "待确认", endedAt: 起 });
     await 一条({ status: "转写中" });
     await 录音整理好了通知(人.教练, { id: a.id, projectId: 项目 });
@@ -445,7 +449,7 @@ describe("T-0871 首审必改", () => {
     const 查 = (id: string) => 查服务端状态(id, (async () => 看状态(new Request("http://x/"), 参({ id }))) as never);
     expect(await 查(x.id)).toBe("不在上传中");
     const 在 = new Set((await 我的录音草稿({ id: 人.教练 }, 项目)).filter((d) => d.status === "上传中").map((d) => d.id));
-    const 现在 = Date.now();
+    const 现在 = 定钟;
     await 清死暂存({ 库, 账号: 人.教练, 组们: 按录音分组(库.全部()), 项目, 在草稿: 在, 现在, 保留毫秒: 7 * 天, 查 });
     expect(库.全部()).toHaveLength(1);
     await 清到期暂存({ 库, 账号: 人.教练, 现在: 现在 + 30 * 天, 保留毫秒: 7 * 天, 查 });
@@ -455,14 +459,15 @@ describe("T-0871 首审必改", () => {
 
   it("补段刚收过片的不删，到期往后推；清理已经先放弃了的，迟到的片回 409、不写盘", async () => {
     await 开关(true); 当(人.教练);
-    const 现在 = Date.now();
+    const 现在 = 定钟;
+    拨钟(现在);
     const 快到期 = { status: "上传中", updatedAt: new Date(现在 - 7 * 天 + 5000), remindedAt: new Date(现在 - 天 + 5000) };
     const x = await 一条(快到期);
     expect((await 传(x.id, 2, 0)).status).toBe(200);
     expect((await 传(x.id, 2, 1)).status).toBe(200);
     expect((await 清理一轮({ 现在: 现在 + 6000 })).到期).toBe(0);
     expect(await 行(x.id)).toMatchObject({ status: "上传中", segCount: 1 });
-    expect((await 行(x.id)).updatedAt.getTime()).toBeGreaterThanOrEqual(现在);
+    expect((await 行(x.id)).updatedAt.getTime()).toBe(现在);
     expect(fs.readdirSync(path.join(x.dir, "seg-02")).filter((f) => !f.startsWith("."))).toHaveLength(2);
     // 对照：没再传的照旧到期删；删了以后迟到的片不收
     const y = await 一条(快到期);

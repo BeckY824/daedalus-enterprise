@@ -322,7 +322,7 @@ describe.skipIf(!有ffmpeg)("全链路（假通道）", () => {
     const 话 = "第 2 段录音坏了，没转出来，其余的照常";
     const id = await 录两段(音.短!, 坏);
     const c = 记通道();
-    const t0 = Date.now();
+    const t0 = 20_000 * 24 * 60 * 60 * 1000; // 注入时刻：任意一个整天
     await 转写一轮({ 通道: c.通, 现在: t0 });
     expect(c.交们).toHaveLength(1);
     expect((await 草稿(id))).toMatchObject({ status: "转写中", 坏段话: 话, 打断们: [] });
