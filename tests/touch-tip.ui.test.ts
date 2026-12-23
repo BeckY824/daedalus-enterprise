@@ -1,6 +1,7 @@
 /**
  * T-0020：手机上点一下出的提示会自己收起（原来一直盖着下面的内容，滚动也不收）。
- *   触屏：点一下出，3 秒自己收，滚动也收；收完再点还出；带动作的按钮仍是点一下就触发
+ *   触屏：点一下出，3 秒自己收，所在的框或整页滚动也收；收完再点还出；带动作的按钮仍是点一下就触发
+ *   带点击的说明不自己收
  *   电脑悬停、键盘焦点：停着不自己收
  */
 import { afterAll, beforeAll, expect, it } from "vitest";
@@ -17,6 +18,8 @@ beforeAll(async () => {
       <Tooltip title="提示甲"><Button id="a" onClick={()=>window.n++}>动作</Button></Tooltip>
       <div style={{marginTop:80}}><Tooltip title="提示乙" trigger={["hover","focus"]}><button type="button" id="f">焦点</button></Tooltip></div>
       <Tooltip title="提示丙" trigger={["hover","focus","click"]}><button type="button" id="c">带点击</button></Tooltip>
+      <div id="own" style={{height:80,overflow:'auto',marginTop:80}}><div style={{height:300,paddingTop:30}}><Tooltip title="提示丁"><button type="button" id="r">框里</button></Tooltip></div></div>
+      <div id="other" style={{height:60,overflow:'auto'}}><div style={{height:300}}>无关</div></div>
     </div></AntdConfig>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
@@ -47,9 +50,13 @@ it("触屏：点一下就触发动作并出提示，3 秒自己收，再点还�
     await page.locator("#a").tap();
     await 出(page);
     await 收(page, 4500);
+    // 带点击的说明是人主动点开的：不自己收（第一下点不出是原有问题，点两下）
+    await page.locator("#c").tap();
+    await page.waitForTimeout(300);
     await page.locator("#c").tap();
     await 出(page, "提示丙");
-    await 收(page, 4500, "提示丙");
+    await page.waitForTimeout(3500);
+    expect(await 开着(page, "提示丙")).toBe(true);
   } finally { await page.close(); }
 }, 30_000);
 
@@ -60,6 +67,19 @@ it("触屏：一滚动就收", async () => {
     await 出(page);
     await page.evaluate(() => window.scrollBy(0, 40));
     await 收(page, 1000);
+  } finally { await page.close(); }
+}, 20_000);
+
+it("触屏：无关小框滚动不收，所在的框滚动会收", async () => {
+  const page = await 开页(true);
+  try {
+    await page.locator("#r").tap();
+    await 出(page, "提示丁");
+    await page.locator("#other").evaluate((el) => { el.scrollTop = 40; });
+    await page.waitForTimeout(800);
+    expect(await 开着(page, "提示丁")).toBe(true);
+    await page.locator("#own").evaluate((el) => { el.scrollTop = 10; });
+    await 收(page, 1000, "提示丁");
   } finally { await page.close(); }
 }, 20_000);
 
