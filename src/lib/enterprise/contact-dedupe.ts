@@ -52,6 +52,9 @@ export type 验好的号 = { 类型: 号码类型; 值: string; 键: string };
 
 type 库 = Prisma.TransactionClient | typeof prisma;
 
+/** 联系人邮箱的索引只收填了邮箱的行（20261223173000）：按邮箱比的句子前面带上这半句，查询计划才认；比的键都不空，结果不变 */
+const 有邮箱SQL = `"email" <> '' AND `;
+
 /**
  * 联系人表里号码对得上的客户 id。联系人的电话存的是人填的原样，按号键比；国内号顺带认带 86 的写法。
  * 回收站里的联系人不算（P9）；包在 看已删 里（回收站里查号）连回收站里的一起算——裸 SQL 不经过软删扩展，这里自己认
@@ -65,7 +68,7 @@ async function 联系人里的(db: 库, 类型: "手机号" | "邮箱" | "微信
     return 行.map((r) => r.id);
   }
   const 列 = 类型 === "邮箱" ? "email" : "wechat";
-  const 行 = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT DISTINCT "customerId" AS id FROM "Contact" WHERE ${未删}lower(trim("${列}")) = ?`, 键);
+  const 行 = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT DISTINCT "customerId" AS id FROM "Contact" WHERE ${未删}${列 === "email" ? 有邮箱SQL : ""}lower(trim("${列}")) = ?`, 键);
   return 行.map((r) => r.id);
 }
 
@@ -149,6 +152,12 @@ export const 跨类SQL = {
   联系人号键: (号键n: number, 原样n: number) =>
     `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE ${号键SQL('"phone"')} IN (${占位(号键n)}) UNION ` +
     `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("wechat")) IN (${占位(原样n)}) OR ("wechat" GLOB '*[^0-9a-zA-Z_@.]*' AND ${号键SQL('"wechat"')} IN (${占位(号键n)}))`,
+  /**
+   * 联系人老三格比文字号（微信号、邮箱；4 个参数都是同一个键）：四半各走一条索引，少一条就整表扫。
+   * 电话格不分大小写分两半：键本来就是小写，没有大写字母的行直接按号键比（142），有大写字母的才转小写比（20261223173000）
+   */
+  联系人文字号: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE (${有邮箱SQL}lower(trim("email")) = ?) OR lower(trim("wechat")) = ?` +
+    ` OR ${号键SQL('"phone"')} = ? OR ("phone" GLOB '*[A-Z]*' AND lower(${号键SQL('"phone"')}) = ?)`,
 } as const;
 
 /**
@@ -190,13 +199,10 @@ async function 跨类查(db: 库, 值: string): Promise<{ 客户: Set<string>; �
     else 客户.add(r.customerId);
   }
 
-  // 2. 联系人老三格：像电话的按号键走索引；文字号整表比（联系人表几千行）
+  // 2. 联系人老三格：像电话的按号键走索引；文字号四半各走索引
   const 人 = k.电话
     ? { sql: 跨类SQL.联系人号键(号键们.length, 原样们.length), 参: [...号键们, ...原样们, ...号键们] }
-    : {
-        sql: `SELECT "id", "customerId", "deletedAt" FROM "Contact" WHERE lower(trim("email")) = ? OR lower(trim("wechat")) = ? OR lower(${号键SQL('"phone"')}) = ?`,
-        参: [k.键, k.键, k.键],
-      };
+    : { sql: 跨类SQL.联系人文字号, 参: [k.键, k.键, k.键, k.键] };
   for (const r of await db.$queryRawUnsafe<{ id: string; customerId: string; deletedAt: unknown }[]>(人.sql, ...人.参)) {
     if (删 || r.deletedAt == null) 联系人.set(r.id, r.customerId);
   }
@@ -560,7 +566,7 @@ export async function 联系人查重(
       for (const r of rs) 记(r.id, 行);
       // 客户电话格不比（E-260 客户没有电话）：原来这里比客户电话，本客户自己电话格的号放行（X-159 那条豁免）随之没了
     } else if (行.kind === "email" || 行.kind === "wechat") {
-      const rs = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "Contact" WHERE lower(trim("${行.kind}")) = ?`, 行.numberKey);
+      const rs = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT "id" FROM "Contact" WHERE ${行.kind === "email" ? 有邮箱SQL : ""}lower(trim("${行.kind}")) = ?`, 行.numberKey);
       for (const r of rs) 记(r.id, 行);
     }
   }
