@@ -39,6 +39,7 @@ import { 导入号落主联系人, 不是同步来的 } from "../enterprise/prim
 import { 客户名拆人名 } from "../enterprise/contact-name-from-customer";
 import { 验号码 } from "../enterprise/contact-format";
 import { 客户附加列, 客户新列, 联系人新列 } from "./clean";
+import { 外贸缺号话 } from "./wa-phone";
 import { 客户类型未定 } from "./mapping";
 import { 成交钱键 as 项目成交钱列 } from "../project/profile-rules";
 import { 来源名, type 来源, type 实体, type 映射, type 待写 } from "./types";
@@ -917,6 +918,8 @@ export async function 说明跟进随项目(tx: Tx, 现: 现场, w: 待写, v: �
 }
 
 async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
+  // 外贸要有手机号（E-1588）：只有 WhatsApp 用户名的不新建，原因逐行进「没写进去的」；内贸、暂不分配照旧
+  if (现.业务线 === "外贸" && w.只有用户名) throw new 写不进(`${外贸缺号话}，这一条没导`);
   const v = await 落值(tx, 现, w, null, null);
   const 创建人 = w.创建人 && 现.可任.has(w.创建人) ? w.创建人 : undefined;
   // 1212A-70（E-1246-回）：导入按表里的负责人判——销售、销售管理、条线总管理名下不能新建别线的客户 / 项目（这批的业务线是暂不分配 / 同线 / 占位账号的不拦）
@@ -934,6 +937,7 @@ async function 新建(tx: Tx, 现: 现场, w: 待写): Promise<结果> {
   if (w.实体 === "customer") {
     await 无主客户进公海(tx, 现, id, v);
     await 号码待补(tx, 现.批次Id, id, v.phone, true, 创建人);
+    for (const 号 of w.另号 ?? []) await 号码待补(tx, 现.批次Id, id, 号, true, 创建人);
   }
   if (w.实体 === "lead" && 现.项目) await 线索落项目(tx, 现, w, id, v);
   return "新建";
@@ -1187,7 +1191,8 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     // 新几格 / 渠道：原系统这次没带就不碰（逐格留空，空值不算冲突）
     if (只补的格.has(k) && !(k in v)) continue;
     // 客户全称（P-抬头-16）：原系统这次空着不带这一格，不拿空值清掉我们这边的全称，也不算冲突
-    if (w.实体 === "customer" && k === "name" && !(k in v)) continue;
+    // WhatsApp 那格有东西的企业版不带（号码进手机号、用户名不写）：同样不碰
+    if (w.实体 === "customer" && (k === "name" || k === "whatsapp") && !(k in v)) continue;
     // 客户类型：老占位「暂不确认」（10-30 ～ 11-11 落过，对照里、库里都可能还有）三边都当空的看——
     // 脚本 49 把库里的改空之后，原系统再给真类型照「我们没动过」改，不算冲突
     const 规格 = (x: unknown) => (k === "customerType" && 客户类型未定(规(x)) ? null : 规(x));
@@ -1224,6 +1229,7 @@ async function 对照(tx: Tx, 现: 现场, w: 待写, ref: 引用行): Promise<�
     } else if (同(c, n)) 新上次[k] = n; // 两边改成一样的了
     else 冲[k] = { 原系统: n, 我们: c, 上次: l };
   }
+  if (w.实体 === "customer") for (const 号 of w.另号 ?? []) await 号码待补(tx, 现.批次Id, ref.targetId, 号);
   const 批: 改的批 = { 批次Id: 现.批次Id, 补培育: !!现.补培育, 操作人: 现.操作人 };
   // 「财务管理」开着：订单阶段项目的预计成交金额只读（金额第一刀 E-1250 回 2），导入也不改它：这一格跳过、其余格照常，原因进「没写进去的」明细。
   // 真正拦在 project-target.ts 改项目（兜底）；这里先判好才能写说明、也才能把「上次已写」留在旧值：不然关开关后同一个值再导进来会被当成没变而永远写不进

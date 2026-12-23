@@ -14,12 +14,12 @@ import { 是占位号 } from "@/lib/placeholder-phone";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目业务线, type 项目线 } from "./assign-line";
 import { 有电话 } from "./contact-guard";
-import { 验号码 } from "./contact-format";
 import { 权限组织 } from "./org";
+import { 号算数, 只差加号 } from "./phone-counts";
 import { 规则开着 } from "./rules";
 import { 缺手机号话, 号没写加号话, type 缺手机号回 } from "./wa-need-phone-text";
 
-export { 缺手机号话 };
+export { 缺手机号话, 号算数 };
 
 type 沟通方式 = { type?: string | null; method?: string | null };
 export type 新录的号 = { 类型?: string | null; 值?: string | null };
@@ -27,18 +27,6 @@ export type 新录的号 = { 类型?: string | null; 值?: string | null };
 /** 选了方式按方式认，没选按类型（老记录、AI 只给类型的） */
 export const 是WhatsApp = (f: 沟通方式 | null | undefined): boolean => !!f && (f.method ? 方式对类型(f.method) : f.type) === "WHATSAPP";
 
-const 座机 = /^(\+?86[- ]?)?\(?0\d{2,3}\)?[- ]?\d{7,8}([-转]\d{1,6})?$/;
-/** 一个号算不算数：手机或座机格式对，又不是占位假号 */
-export function 号算数(v: string | null | undefined): boolean {
-  const s = String(v ?? "").trim();
-  return !!s && !是占位号(s) && (验号码("手机号", s).ok || 座机.test(s));
-}
-
-/** 不算数，但补上 + 就是对的国外号：只是没写 + 和国家码 */
-const 只差加号 = (v: string | null | undefined): boolean => {
-  const s = String(v ?? "").trim();
-  return !!s && !s.startsWith("+") && !是占位号(s) && !号算数(s) && 验号码("手机号", `+${s}`).ok;
-};
 const 是电话类 = (k: string | null | undefined) => k === "手机号" || k === "座机" || k === "phone" || k === "landline";
 
 type 判的 = {
