@@ -520,6 +520,8 @@ export type 改的批 = {
   撤回?: { 带走: 换人带走 | null };
   /** 1212A-70i：这一笔是整批撤回导入在把改过的格子改回去：把负责人还给原来那位是还原，不判跨业务线（撤销不拦，同撤销自动分配）；导入 / 同步 / 冲突处理照判 */
   撤回导入?: true;
+  /** T-0935：撤回到一半客户因移交留下，把同一趟撤回里刚退掉的项目改回撤之前的样子：负责人本来就是 TA，不当成新换人，「只能销售当负责人」也不判 */
+  改回撤前?: true;
   /** 1213A-B4：这一笔是撤回 / 恢复在把导入写过的格子照原样写回：客户分配方式不再看锁（锁只拦「再导入」去盖锁定的值） */
   还原写?: true;
   /** 回填（T-0710）：客户分配方式归不进五种、这一格没写，调用方拿这句列进「留下」 */
@@ -784,7 +786,7 @@ export async function 改(tx: Tx, e: 实体, id: string, 改动: 值表, 现值:
     }
     return;
   }
-  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写);
+  if (e === "opportunity" && (await 是项目(tx, id))) return 改项目(tx, id, 改动, 现值, 现在, 批?.操作人, !!批?.撤回导入, !!批?.撤回导入 || !!批?.还原写, !!批?.改回撤前);
   if (e === "opportunity") {
     const data: Prisma.OpportunityUncheckedUpdateInput = {};
     for (const k of ["name", "stage", "status", "ownerId", "customerId"] as const) if (有(k)) data[k] = String(改动[k]);

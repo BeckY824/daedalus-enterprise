@@ -6,7 +6,7 @@
  * 撤回时项目已经撤了、客户才碰上移交的，在客户那笔事务里把这几个项目改回来一起留下。
  */
 import type { Prisma } from "@/generated/prisma";
-import { 规, type 值表 } from "./values";
+import { 写不进, 规, type 值表 } from "./values";
 
 type Tx = Prisma.TransactionClient;
 type 记的行 = Prisma.EntImportRowGetPayload<object>;
@@ -24,6 +24,8 @@ export const 已并入未撤话 = (留下名: string) => `已并入 → 「${留
 /** 整批撤回时这一批的项目已并入别的项目 / 有别的项目并进来（项目合并 2a）：跳过，报告里写这一句 */
 export const 项目已并入未撤话 = (留下名: string) => `已并入 → 「${留下名 || "另一个项目"}」，未撤（要撤先撤回那次项目合并）`;
 export const 项目有并入未撤话 = (被并名: string) => `「${被并名 || "另一个项目"}」并进了这个项目，未撤（要撤先撤回那次项目合并）`;
+/** 客户因移交留下、它前面已撤的项目改不回来（撤回之后又改过、填过结算、订单金额锁住……）：接在客户那条原因后面 */
+export const 项目没跟上话 = (项目名: string, 原因: string) => `；项目「${项目名}」前面已经撤回，没能改回来跟客户一起留下：${原因}`;
 export function 留下名of(detail: string): string {
   try { const v = (JSON.parse(detail) as { 留下名?: unknown }).留下名; return typeof v === "string" ? v : ""; } catch { return ""; }
 }
@@ -81,23 +83,25 @@ export async function 项目已因移交留下(tx: Tx, 批次Id: string, 客户I
 
 /**
  * 撤回：客户因移交留下，可它的项目前面已经撤了（移交是中间才发起的）→ 原来跟客户同一个人的改回导入后的样子，这几行算留下。
- * 恢复 = revert.ts 恢复一条，它自己会核「撤回之后又改过」：对不上的不硬改，仍算撤了。回改回来的那几行
+ * 恢复 = revert.ts 恢复一条，它自己会核「撤回之后又改过」：对不上的不硬改，仍算撤了，放进 没跟上（调用方写进报告）。
+ * 写不进 都在改项目动笔之前抛，和 不动 一样接住，不让整趟回滚
  */
-export async function 项目改回跟客户(tx: Tx, 批次Id: string, 客户Id: string, 恢复: (t: 回收行, row: 记的行) => Promise<unknown>): Promise<记的行[]> {
+export async function 项目改回跟客户(tx: Tx, 批次Id: string, 客户Id: string, 恢复: (t: 回收行, row: 记的行) => Promise<unknown>): Promise<{ 改回: 记的行[]; 没跟上: { 行: 记的行; 原因: string }[] }> {
   const 现 = (await tx.customer.findUnique({ where: { id: 客户Id }, select: { salesOwnerId: true } }))?.salesOwnerId;
-  const 出: 记的行[] = [];
+  const 改回: 记的行[] = [], 没跟上: { 行: 记的行; 原因: string }[] = [];
   for (const row of await 客户的项目行(tx, 批次Id, 客户Id, "撤了")) {
     const t = await tx.entTrash.findFirst({ where: { batchId: 批次Id, rowId: row.id, restoredAt: null } });
     if (!t || !("ownerId" in (解<{ 还原?: 值表 }>(t.data, {}).还原 ?? {})) || 解<值表>(row.written, {}).ownerId !== 现) continue;
     try {
       await 恢复(t, row);
     } catch (e) {
-      if (e instanceof 不动) continue;
-      throw e;
+      if (!(e instanceof 不动 || e instanceof 写不进)) throw e;
+      没跟上.push({ 行: row, 原因: e.message });
+      continue;
     }
     await tx.entTrash.delete({ where: { id: t.id } });
     await tx.entImportRow.update({ where: { id: row.id }, data: { undo: 移交留下 } });
-    出.push(row);
+    改回.push(row);
   }
-  return 出;
+  return { 改回, 没跟上 };
 }

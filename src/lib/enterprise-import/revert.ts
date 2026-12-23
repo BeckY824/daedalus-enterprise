@@ -25,7 +25,7 @@ import { 外贸键 } from "../customer-extra";
 import { 锁定名们, 读现值, 改, 换负责人碰上移交, 引用键, 摘联系人号, 记客户号, 记联系人号, 沟通没对上项目话, 读换人带走, 换人带走键, 撤回补的子表号, 恢复补的子表号, type 改的批 } from "./apply";
 import { 带过来对不上 } from "../carry-over-db";
 import { 规, type 值表 } from "./values";
-import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户 } from "./revert-parts";
+import { 不动, 移交留, 移交留下, 移交没恢复, 已并入未撤话, 项目已并入未撤话, 项目有并入未撤话, 留下名of, 解, 一致, 拣, 客户这批要换负责人, 项目该随客户不恢复, 项目已因移交留下, 项目改回跟客户, 项目没跟上话 } from "./revert-parts";
 import { 导入业务拒绝, 核对表批次话 } from "./refuse";
 import { 来源名, 实体名, 实体顺序, type 来源, type 实体 } from "./types";
 import { 建回项目, 是项目, 项目快照, 项目挂件, 订单金额锁住, 进订单缺签约, 导入进订单缺签约话 } from "./project-target";
@@ -618,10 +618,13 @@ export async function 撤回一批(批次Id: string, 用户: Actor, opts: { 段�
           } catch (e) {
             if (!(e instanceof 不动)) throw e;
             await tx.entImportRow.update({ where: { id: row.id }, data: { undo: e instanceof 移交留 ? 移交留下 : "留下" } });
-            留.push({ 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message });
+            const 这条: 留下明细 = { 实体: row.entity as 实体, 外部ID: row.externalId, 名称: await 名称(tx, row.entity as 实体, row.targetId, 解(row.written, {})), 原因: e.message };
+            留.push(这条);
             if (row.entity !== "customer" || !(e instanceof 移交留)) continue;
             // 项目那趟之后才发起的移交：已经撤了的项目改回来，跟客户一起留下（T-0935）
-            for (const p of await 项目改回跟客户(tx, 批次Id, row.targetId, (t, p) => 恢复一条(tx, t, p, 碰过, 项目碰过, { 批次Id, 补培育, 操作人: 用户.id }))) {
+            const { 改回, 没跟上 } = await 项目改回跟客户(tx, 批次Id, row.targetId, (t, p) => 恢复一条(tx, t, p, 碰过, 项目碰过, { 批次Id, 补培育, 操作人: 用户.id, 撤回导入: true, 改回撤前: true }));
+            for (const { 行: p, 原因 } of 没跟上) 这条.原因 += 项目没跟上话(await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因);
+            for (const p of 改回) {
               加.还原--;
               留.push({ 实体: "opportunity", 外部ID: p.externalId, 名称: await 名称(tx, "opportunity", p.targetId, 解(p.written, {})), 原因: 撤回导入项目随客户没撤话 });
             }
@@ -815,7 +818,8 @@ const 那一行 = (tx: Tx, 批次Id: string, c: { entity: string; externalId: st
 async function 定的冲突回待定(tx: Tx, 批次Id: string): Promise<void> {
   const 定了 = await tx.entConflict.findMany({ where: { resolveBatchId: 批次Id, status: { in: ["采用原系统", "保留我们"] } } });
   for (const c of 定了) {
-    if ((await 那一行(tx, 批次Id, c))?.undo === "留下") continue;
+    const undo = (await 那一行(tx, 批次Id, c))?.undo;
+    if (undo === "留下" || undo === 移交留下) continue;
     const 有新的 = await tx.entConflict.count({ where: { source: c.source, entity: c.entity, externalId: c.externalId, status: "待定" } });
     if (!有新的) await tx.entConflict.update({ where: { id: c.id }, data: { status: "待定", resolvedById: null, resolvedAt: null } });
   }

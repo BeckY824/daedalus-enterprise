@@ -317,7 +317,8 @@ export async function 撤销公海项目(动作: "领取" | "分配", ids: strin
   const 随包 = 们.filter((id) => { const p = 项目客户.get(id); return !!p && !p.pooledAt && 整包客户.has(p.customerId); });
   const 包果 = 包 ? await 撤销公海("分配", 包.原, 包.带过来, 现, [...new Set([...包.公海项目, ...随包])]) : null;
   const 移交没撤 = new Set(包果?.移交没撤);
-  const 随包撤了 = new Set(随包.length ? (await 看全部(() => prisma.project.findMany({ where: { id: { in: 随包 }, pooledAt: { not: null } }, select: { id: true } }))).map((p) => p.id) : []);
+  // 只认这一次真撤成的（撤销公海 带回来）：另一个标签页先撤掉的不算自己的，留给下面 刚撤回过的项目 认
+  const 随包撤了 = new Set(包果?.ok ? 包果.撤成项目 : []);
   let 随客户没撤 = 0;
   for (const [客户, 全部] of 组) {
     撤成的.push(...全部.filter((id) => 随包撤了.has(id)));
