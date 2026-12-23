@@ -299,11 +299,11 @@ body:has(.update-bar) .ant-message { margin-top: 36px; }
 .undo-bar[data-state="挡了"] .undo-ic, .undo-bar[data-state="没成"] .undo-ic, .undo-bar[data-state="半"] .undo-ic { background: var(--sc-err); }
 .undo-bar[data-state="挡了"] .undo-t, .undo-bar[data-state="没成"] .undo-t, .undo-bar[data-state="半"] .undo-t { color: var(--danger-text); }
 .undo-t { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2） */
-.undo-bar[data-state="半"] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
+/* 撤成了一部分（「已撤销 2 位；1 位负责人刚被别人改过…」）：整句就是要读的原因，折行不截（复审 11-26 M2）；「撤销不了：原因」同样（T-0926，390 宽原来截掉后半句的出路） */
+.undo-bar:is([data-state="半"], [data-state="挡了"]) .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
 /* 带限时那句（领取后「请在 X 前记录一条有效沟通」，E-577）、退回公海有几位没放的原因（T-0902）：整句折行读完，不上红色。
    条靠 left: 50% 居中，自动宽度只有半个屏，390 宽折成一字一行：折行的按内容撑开，封顶照旧是 max-width */
-.undo-bar[data-wrap], .undo-bar[data-state="半"] { width: max-content; }
+.undo-bar[data-wrap], .undo-bar:is([data-state="半"], [data-state="挡了"]) { width: max-content; }
 .undo-bar[data-wrap] .undo-t { white-space: normal; overflow-wrap: anywhere; line-height: 1.5; padding-block: 4px; }
 .undo-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; min-width: 32px; justify-content: center; padding: 0 12px; border: 0; border-radius: var(--r-tag);
   background: transparent; font: inherit; font-size: var(--fs-body); font-weight: 600; color: var(--brand); cursor: pointer;

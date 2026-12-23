@@ -255,11 +255,12 @@ export async function 定冲突(冲突Ids: string[], 选: 冲突选择, 用户: 
           }
         }
         // T-0926：现负责人的移交还没了结：负责人不写、其余格照写（同再导入）
-        if (选 === "采用原系统" && (await 换负责人碰上移交(tx, e, c.targetId, 改动, 现值))) {
-          delete 改动.salesOwnerId;
-          delete before.salesOwnerId;
-          if ("salesOwnerId" in 上次) 新上次.salesOwnerId = 上次.salesOwnerId;
-          else delete 新上次.salesOwnerId;
+        const 移交键 = 选 === "采用原系统" ? await 换负责人碰上移交(tx, e, c.targetId, 改动, 现值) : null;
+        if (移交键) {
+          delete 改动[移交键];
+          delete before[移交键];
+          if (移交键 in 上次) 新上次[移交键] = 上次[移交键];
+          else delete 新上次[移交键];
           await 记没写的格(tx, 批.id, { 实体: e, 外部ID: c.externalId }, 导入移交没了结话);
           金额没写 = true;
         }
