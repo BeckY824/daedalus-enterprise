@@ -213,10 +213,11 @@ export async function 指定问题(org: 组织, userId: string): Promise<string 
 
 /**
  * 新建时直接指定给别人、领取并指定：他本月分满了也拦（T-0835，原来只有线索页「分配」拦）；批量导入不算指定分配、不记本月已分，不拦。规则「线索分配」没开、
- * 「不设配额」开着、每人每月限额关着 = 不拦。不并进 指定问题：转让、定时指定的设定和到点、重复咨询也走那个，口径不变
+ * 「不设配额」开着、每人每月限额关着 = 不拦。不并进 指定问题：转让、定时指定的设定和到点、重复咨询也走那个，口径不变。
+ * 上级手选重复咨询待补建的接手人也用这个（T-0845，repeat-unbuilt.ts 在事务里判，传 月、tx）
  */
-export async function 指定满额问题(userId: string): Promise<string | null> {
-  return !(await 规则开着("线索分配")) || (await 不设配额开着()) ? null : 查满额(userId);
+export async function 指定满额问题(userId: string, 月?: string, db?: Parameters<typeof 查满额>[2]): Promise<string | null> {
+  return !(await 规则开着("线索分配")) || (await 不设配额开着()) ? null : 查满额(userId, 月, db);
 }
 
 /**
