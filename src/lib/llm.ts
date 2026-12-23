@@ -1,4 +1,4 @@
-import { CompletionStream } from "./llm-stream";
+import { CompletionStream, 流式看门 } from "./llm-stream";
 import { 已知AI用完, 记AI余额 } from "./ai-credit-cache";
 /**
  * LLM 调用层 —— 任何 OpenAI 兼容接口（DeepSeek 官方、OpenAI、中转站、本地 Ollama…）。
@@ -17,6 +17,7 @@ import { 记托管版一次 } from "./tenant/ai-cost";
 import { 当前计量, 内容字符数, 记请求字符, 记模型用量, 截断超长输入, 标超时 } from "./enterprise/credit-meter-ctx";
 import { 有DSML, 解析DSML } from "./llm-dsml";
 import { 抹掉密钥 } from "./secret";
+import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";
 import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记 } from "./ai-call-log";
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
@@ -25,6 +26,7 @@ import { 视图外部拦 } from "./enterprise/view-as";
 import { 备用模型名, 换备用的原因 } from "./llm-fallback";
 
 export * from "./llm-config";
+export { AI报错人话 };
 
 export function stripCodeFence(text: string): string {
   let t = text.trim();
@@ -169,7 +171,7 @@ export type 工具声明 = { type: "function"; function: { name: string; descrip
 /**
  * 第一次等多久就重发（见 chatRaw）。导出给测试改小。
  * 实测（2026-10-02）：「AI 解析」同一份请求跑 6 次，正常 9–14 秒，3 次卡了 140–235 秒；agent 决策正常 2–3 秒。
- * 非流式要等整段写完才回：短的（≤2000，agent 决策）25 秒，中等（≤4000，解析 / 简报）45 秒；流式收到响应头就算回音，20 秒
+ * 非流式要等整段写完才回：短的（≤2000，agent 决策）25 秒，中等（≤4000，解析 / 简报）45 秒；流式收到响应头就算回音，20 秒（只管到响应头，正文见 llm-stream.ts 流式看门）
  */
 /*
   短输出 25 → 15 秒（2026-10-06 G.3 实测）：同一份 agent 决策请求直打中转站 5 次，4 次 2–4 秒回、1 次 60 秒没回音——
@@ -184,6 +186,9 @@ const 实际模型表 = new WeakMap<object, string>();
 function 实际模型(res: object, 默认: string): string {
   return 实际模型表.get(res) ?? 默认;
 }
+
+/** 流式那一趟的时限挂在 Response 上，读正文的（chatTextStream）接着用、读完收掉 */
+const 看门表 = new WeakMap<object, 流式看门>();
 
 /** 一次 chatRaw 里主 / 备两趟共用的计时与换备用状态（总超时只算一份，从 起 起算） */
 type 换备状态 = { 起: number; 备: string | null; 已换: boolean; 主错?: unknown };
@@ -268,13 +273,21 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   // agent 每一步决策（1500）正常 2–3 秒，25 秒就算卡住；解析 / 简报（默认 4000）正常 9–14 秒，给 45 秒
   const 要多长 = opts.maxTokens ?? DEFAULT_MAX_TOKENS;
   const 首轮 = opts.不重发 ? 总超时 : 该快 ? Math.min(总超时, stream ? 首字等待毫秒.流式 : 要多长 <= 2_000 ? 首字等待毫秒.短输出 : 首字等待毫秒.中输出) : 总超时;
-  const 发 = (等: number) =>
-    fetch(`${cfg.baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}`, ...额外头 },
-      body: JSON.stringify(body),
-      signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(等)]) : AbortSignal.timeout(等),
-    });
+  const 发 = async (等: number) => {
+    const 门 = stream ? new 流式看门(等) : null; // 流式：等 只管到响应头，正文另算（T-0891）；非流式照旧一个时限管到读完
+    const 时限 = 门?.signal ?? AbortSignal.timeout(等);
+    const 到 = Math.max(状态.起 + 总超时, Date.now() + 等);
+    try {
+      const r = await fetch(`${cfg.baseUrl}/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${cfg.apiKey}`, ...额外头 },
+        body: JSON.stringify(body),
+        signal: opts.signal ? AbortSignal.any([opts.signal, 时限]) : 时限,
+      });
+      if (门 && r.ok) { 门.收到响应头(到 - Date.now()); 看门表.set(r, 门); }
+      return r;
+    } catch (e) { 门?.收工(); throw e; }
+  };
   let res: Response;
   const 起 = 状态.起;
   /** 重发给多久：总共还剩多少就给多少，至少 15 秒（原来写成 总超时 − 首轮，502 秒回时长输出的重发只剩 15 秒，第四轮 B1） */
@@ -347,7 +360,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
       }
     }
   }
-  const 错误正文 = !res.ok ? 抹掉密钥((await res.text()).slice(0, 300), cfg.apiKey) : "";
+  const 错误正文 = !res.ok ? 抹掉密钥(await res.text(), cfg.apiKey).slice(0, 300) : "";
   if (云端网关) {
     const remaining = res.headers.get("X-Credits-Remaining");
     if (remaining !== null) 记AI余额(cfg, Number(remaining), res.ok ? opts.requestId : undefined);
@@ -538,9 +551,11 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   if (!cfg) throw new Error(AI未启用说法());
   const res = await chatRaw(cfg, messages, opts, false, true);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
+  const 门 = 看门表.get(res);
   const ctype = res.headers.get("content-type") ?? "";
   if (!ctype.includes("text/event-stream") || !res.body) {
     const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
+    门?.收工();
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     记结束原因(res, data);
     if (text) onToken(text);
@@ -553,10 +568,13 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   const state = new CompletionStream(onToken);
   记流状态(res, state);
   try {
+    门?.重计无新字();
     while (!state.done) {
       const { value, done } = await reader.read();
       if (done) { state.push(decoder.decode()); state.finish(); break; }
+      const 前 = state.新字数;
       state.push(decoder.decode(value, { stream: true }));
+      if (state.新字数 > 前) 门?.重计无新字();
     }
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
@@ -574,7 +592,7 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
     }
     if (e instanceof Error && e.name === "AbortError") throw e;
     throw 标已记(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));
-  } finally { await reader.cancel().catch(() => {}); reader.releaseLock(); }
+  } finally { 门?.收工(); await reader.cancel().catch(() => {}); reader.releaseLock(); }
 
 }
 
@@ -652,40 +670,6 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
       throw new Error(JSON格式不对);
     }
   }
-}
-
-/**
- * 模型接口报错时给人看的那一句（2026-10-02 排查 AI B1）。
- *
- * 原来是「接口返回 402：{"error":{"message":"免费的 AI 次数已经用完…","type":"gateway_error"}}」整串摆到界面上，
- * 桌面端用户看不懂，也看不出该做什么。网关自己的报错正文是中文的那句 message，取出来；其余按状态码说人话。
- * 原文照旧进服务端日志（抹掉 Key 之后）。
- */
-function 旧网关上游状态(text: string): number | null {
-  const match = /上游模型接口返回\s+(\d{3})[：:]/.exec(text);
-  return match ? Number(match[1]) : null;
-}
-
-export function AI报错人话(status: number, 正文: string): string {
-  if (旧网关上游状态(正文)) return "AI 服务配置暂时不可用，请稍后再试；持续失败可从反馈联系我们";
-  let 说: string | undefined;
-  try {
-    const j = JSON.parse(正文) as { error?: { message?: string } | string; message?: string };
-    说 = typeof j.error === "string" ? j.error : j.error?.message ?? j.message;
-  } catch {
-    /* 不是 JSON */
-  }
-  const 中文 = 说 && /[\u4e00-\u9fa5]/.test(说) ? 说 : undefined;
-  if (status === 402) return 中文 ?? "AI 次数用完了";
-  if (status === 401 || status === 403) return 中文 ?? "AI 登录凭据失效了，请在设置里退出登录再登录一次";
-  if (status === 429) return 中文 ?? "问得太快了，稍等一会儿再试";
-  if (status >= 500) {
-    console.warn(`[llm] 上游 ${status}：${正文.slice(0, 300)}`);
-    return "AI 服务暂时不可用，稍后再试";
-  }
-  if (中文) return 中文;
-  console.warn(`[llm] 接口返回 ${status}：${正文.slice(0, 300)}`);
-  return `AI 接口没接受这次请求（${status}），稍后再试；一直这样请从「反馈」告诉我们`;
 }
 
 /** 没有可用的 AI 配置时那句话。桌面端没有「管理员」也没有「设置管理」：那里是没登录、或登录信息坏了（第二轮 AI） */
