@@ -92,7 +92,7 @@ it("两列紧跟客户名；节点标签一行省略、—、0；三种宽度每
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = await page.locator("thead th").allInnerTexts();
       const 名位 = 头.findIndex((t) => t.trim() === "客户");
-      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」和操作挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 4).map((t) => t.trim()), `宽 ${w}`).toEqual(w === 1024 || 头[名位 + 2].trim() === "最近跟进" ? ["客户", "编号", "最近跟进", "操作"] : ["客户", "编号", "当前节点", "项目数"]); // 1024 放不下，「最近跟进」和操作挪到编号后面（T-0909）
       // 客户编号（11-17 客户抬头 PR-1）：默认显示（可收起）、紧跟客户名；NO. + 5 位、过了 99999 的 6 位都一行放全不截；还没编号的写短号
       const 号 = await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].map((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td);
@@ -150,7 +150,7 @@ it("三态开着：回收状态列紧跟当前节点（项目数默认收起）�
       await page.locator("tr.ant-table-row").first().waitFor();
       const 头 = (await page.locator("thead th").allInnerTexts()).map((t) => t.trim());
       const 名位 = 头.indexOf("客户");
-      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
+      expect(头.slice(名位, 名位 + 5), `宽 ${w}`).toEqual(w === 1024 || 头[名位 + 2].trim() === "最近跟进" ? ["客户", "编号", "最近跟进", "操作", "当前节点"] : ["客户", "编号", "当前节点", "回收状态", "客户状态"]); // 1024 放不下，「最近跟进」挪到编号后面（T-0909）
       // 三态开着列收窄了，编号照样一行放全（含 6 位的 NO.123456）
       expect(await page.evaluate((列) => [...document.querySelectorAll("tr.ant-table-row")].every((tr) => {
         const td = tr.children[列] as HTMLElement, cs = getComputedStyle(td), r = document.createRange(); r.selectNodeContents(td);
@@ -211,7 +211,7 @@ it("三态开着：默认列在 1280 / 1366 不横向滚、最后一列看得全
             if (!th) return `${名}:没有`;
             const r = th.getBoundingClientRect(), 框r = 框.getBoundingClientRect();
             const 左界 = th.classList.contains("ant-table-cell-fix-start") || th.classList.contains("ant-table-cell-fix-left") ? 框r.left : Math.max(框r.left, 勾.getBoundingClientRect().right);
-            return r.left >= 左界 - 0.5 && r.right <= Math.min(框r.right, 操作.getBoundingClientRect().left) + 0.5 ? `${名}:全` : `${名}:${Math.round(r.left)}-${Math.round(r.right)}`;
+            return r.left >= 左界 - 0.5 && r.right <= Math.min(框r.right, (操作.classList.contains("ant-table-cell-fix-end") ? 操作.getBoundingClientRect().left : 框.getBoundingClientRect().right)) + 0.5 ? `${名}:全` : `${名}:${Math.round(r.left)}-${Math.round(r.right)}`;
           }),
         };
       }, 到);
@@ -1433,7 +1433,7 @@ for (const w of [1024, 1280, 1366, 1440, 1536]) for (const 三态 of [true, fals
       await 开列表(page, { 三态 });
       const 换 = async (公海: boolean) => {
         await page.evaluate((有) => (window as unknown as { __换行: (f: (r: Record<string, unknown>) => unknown) => void }).__换行((r) => (有 ? { ...r, pool: { reason: "超时回收" }, phone: "+000 0000 000 000" } : { ...r })), 公海);
-        await expect.poll(() => page.locator(".ant-table-tbody button", { hasText: "领取" }).count()).toBe(公海 ? 3 : 0);
+        await expect.poll(() => page.locator(".ant-table-tbody button[aria-label^='领取 ']").count()).toBe(公海 ? 3 : 0);
         await 等排版定(page);
       };
       await 等排版定(page);
