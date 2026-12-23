@@ -640,6 +640,15 @@ describe("原负责人回避（用户 11-19：仅对创建人豁免，对其他�
     expect(话).toBe("这个号码的客户在公海，是超时退回公海的，原负责人不能领回，本次录入已拦截");
   });
 
+  it("重复咨询收回公海的（T-0999）：原负责人撞到按真实原因说，不说「从你名下退回」", async () => {
+    const c = await 公海客户(甲.id);
+    await prisma.customerPool.update({ where: { customerId: c.id }, data: { userId: "system", reason: "项目沉睡期重复咨询触发自动收回" } });
+    当(甲);
+    expect(await 以谁的身份(甲.id, () => 查号码("手机号", c.号))).toMatchObject({ 原负责人是我: true, 代退: "重复咨询" });
+    const 话 = (await AI建档查重详([{ 类型: "手机号", 值: c.号, 键: c.号 }], 甲))?.话;
+    expect(话).toBe("这个号码的客户在公海，是重复咨询触发自动收回公海的，原负责人不能领回，本次录入已拦截");
+  });
+
   it("发起的市场成员是原负责人、又是客户创建人：放行，照常领取 + 写沟通 + 自动分配", async () => {
     const c = await 公海客户(市场.id, 市场.id);
     当(市场);

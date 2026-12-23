@@ -37,7 +37,7 @@ import { 联系人里的, 有邮箱SQL } from "./contact-dedupe-contact";
 import { 通号种类, 号键变体, 通号键, 撞号怎么办, 回收站话, 联系人显名 } from "./customer-v2";
 import { 全角转半角 } from "@/lib/fullwidth";
 import { 号码归属地 } from "./phone-region";
-import { 拦原负责人 } from "./pool-rules";
+import { 拦原负责人, 按进公海记录定来由, type 退回来由 } from "./pool-rules";
 import { 离职负责人找谁 } from "./departed-owner";
 import { 看已删, 在看已删 } from "./soft-delete-core";
 
@@ -341,7 +341,7 @@ export type 查号结论 =
   /** 在用的没撞、回收站里撞了（客户 11-05（X-10））：撞 只有「系统管理员」这个名字，没有客户名、id */
   | { 状态: "回收站里有"; 提示: string; 撞: 撞到的人 }
   /** 原负责人是我 = 我自己放回（或被收回）公海的、企业版原负责人领不回也看不到：向导不给「打开它」「去领取」（11-03 B7-3） */
-  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; /** 放进公海的不是我（上级、总管理代退）；超时 = 系统自动收的 */ 代退?: true | "超时"; 已标无效?: true };
+  | { 状态: "公海待捞"; 提示: string; 撞: 撞到的人; 原负责人是我?: true; /** 放进公海的不是我（上级、总管理代退）；超时 / 重复咨询 = 系统自动收的 */ 代退?: 退回来由; 已标无效?: true };
 
 /**
  * 撞到的 id → 提示。好几位都撞的认首条（建档最早、同一刻按 id）：首条在我名下 📒，在公海 ⛔公海待捞，否则说首条的负责人。
@@ -371,7 +371,7 @@ export async function 撞号结论(db: 库, ids: string[], 我: string, 读的�
   if (挑.salesOwnerId === 我 && !挑.pool) return { 状态: "我的通讯录已有", 提示: 查重提示.我的通讯录已有, 撞 };
   // 公海里标了无效的（M-权限-03、X-137）：不能领不能分，单独提示，由能恢复的人恢复；仍按「公海待捞」走，别的入口认这一格
   if (挑.pool && 挑.poolInvalidAt) return { 状态: "公海待捞", 提示: 查重提示.已标无效, 撞, 已标无效: true };
-  if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(挑.pool.userId ? (挑.pool.userId !== 我 ? { 代退: true as const } : {}) : 挑.pool.reason !== 恢复进公海理由 ? { 代退: "超时" as const } : {}) } : {}) };
+  if (挑.pool) return { 状态: "公海待捞", 提示: 查重提示.公海待捞, 撞, ...((await 我回避的(db, 挑, 我)) ? { 原负责人是我: true as const, ...(!挑.pool.userId && 挑.pool.reason === 恢复进公海理由 ? {} : { 代退: 按进公海记录定来由(挑.pool.userId, 挑.pool.reason, 我) || undefined }) } : {}) };
   const 找谁 = await 离职负责人找谁(挑.salesOwnerId);
   if (找谁) return { 状态: "重复", 提示: 查重提示.重复离职(找谁, 撞.name), 撞: { ...撞, 负责人已离职找: 找谁 } };
   return { 状态: "重复", 提示: 查重提示.重复(同事, 撞.name), 撞 };
