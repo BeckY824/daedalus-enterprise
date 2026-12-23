@@ -160,8 +160,8 @@ it("那位看不到了：回这一项的列表、说一句、忘掉，不来回�
   await 正文点(page, "开gone");
   await page.getByText("没有找到这条记录").waitFor();
   await 点(page, "首页");
-  await 点(page, "公海");
-  expect(await 在(page)).toBe("/pool?tab=project");
+  // 说明页本身不记成「上次」：点回来直接是列表，不先撞一下再送回
+  expect(await 栏(page, "公海").getAttribute("href")).toBe("/pool?tab=project");
   await page.context().close();
 }, 30_000);
 

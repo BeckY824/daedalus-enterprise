@@ -138,7 +138,7 @@ export function useRailHref(亮着: string, 栏: "左" | "底" = "左"): (key: s
     const 键 = 栏 === "底" ? `m:${key}` : key;
     const 种 = 左栏列表种(key);
     const 列表 = (在详情 && 种 && 地址们[种]) || key;
-    if (key !== 亮着) return 记的[键] ?? 列表;
+    if (key !== 亮着) return 记的[键] ?? 记的[`外:${键}`] ?? 列表;
     return (是记录页(pathname) && 记的[`外:${键}`]) || 列表;
   };
 }

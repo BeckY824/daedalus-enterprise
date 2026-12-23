@@ -45,7 +45,7 @@ beforeAll(async () => {
     [/^next\/link$/, "export default function L({prefetch,...p}){return <a {...p}/>}"],
     [/^next\/navigation$/, 路由],
     [/^@\/app\/\(app\)\/demo-data$/, "export const 查演示数据状态=async()=>({可灌:false,可清:false}),灌一套演示数据=async()=>({ok:true}),清除演示数据=灌一套演示数据;"],
-    [/^\.\/ChannelDrawer$/, "export default function D(){return null}"],
+    [/^\.\/ChannelDrawer$/, "export default function D({row}){return <aside data-testid='抽屉'>{row.name}</aside>}"],
     [/^\.\/actions$/, "const f=async()=>({ok:true});export const saveChannel=f,toggleChannel=f,deleteChannel=f,saveMainChannel=f,toggleMainChannel=f,deleteMainChannel=f;"],
   ], `${壳头}import ChannelsView from '@/app/(app)/channels/ChannelsView';
     const users=[{id:'me',name:'小王',email:'s1',role:'ADMIN',active:true}];
@@ -205,6 +205,24 @@ it("#381 跟进计划：「已完成」不再整个标签页粘着——左栏�
     await page.goto("http://keep.test/follow-ups/plans");
     await 挂上(page, "跟进", ".plan-row");
     expect((await page.locator(".ant-segmented-item-selected").allInnerTexts()).map((t) => t.trim())).toEqual(["待办", "我的"]);
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("渠道抽屉：开着时离开再回来还开着同一个（T-0903）；从别处新进来不开", async () => {
+  const errors: string[] = [];
+  const page = await 新页(1366, errors);
+  try {
+    await page.goto("http://keep.test/channels");
+    await 挂上(page, "渠道", "tr.ant-table-row");
+    expect(await page.getByTestId("抽屉").count()).toBe(0);
+    await page.locator("tr.ant-table-row .chan-name").nth(1).click();
+    const 名 = await page.getByTestId("抽屉").innerText();
+    await 回来(page, "渠道", "tr.ant-table-row");
+    await expect.poll(() => page.getByTestId("抽屉").allInnerTexts()).toEqual([名]);
+    await page.goto("http://keep.test/channels?again=1");
+    await 挂上(page, "渠道", "tr.ant-table-row");
+    expect(await page.getByTestId("抽屉").count()).toBe(0);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

@@ -165,6 +165,7 @@ export function 记进入(pathname: string, 自然: 归 = 没归) {
   待后退 = false;
   待左栏 = null;
   直达 = false;
+  打不开 = "";
   if (是记录页(pathname)) 存归属(pathname, 归);
 }
 /** 这一页是整页刷新 / 浏览器前进后退进来的（不是新开、不是输地址） */
@@ -443,8 +444,11 @@ export function 记一项(键: string, href: string) {
   写(导航键, JSON.stringify({ ...表, [键]: href }));
   for (const cb of 听的) cb();
 }
+/** 眼前这一页打不开：在它上面点别处时不再把它记回来 */
+let 打不开 = "";
 /** 人停在这一页：记到它归的那一项名下（左栏一份、手机底栏一份） */
 export function 记导航(谁: 归, pathname: string, href: string) {
+  if (pathname === 打不开) return;
   for (const [键, 根] of [[谁.左, 谁.左], [谁.底 && `m:${谁.底}`, 谁.底]]) {
     记一项(键, href);
     if (根 === pathname) 记一项(键 && `外:${键}`, href);
@@ -452,6 +456,7 @@ export function 记导航(谁: 归, pathname: string, href: string) {
 }
 /** 这一页打不开了：哪一项记着它都忘掉，下次点回列表 */
 export function 忘导航(pathname: string) {
+  打不开 = pathname;
   const 表 = 解析导航(导航快照());
   const 留 = Object.entries(表).filter(([, href]) => href.split("?")[0] !== pathname);
   if (留.length === Object.keys(表).length) return;
