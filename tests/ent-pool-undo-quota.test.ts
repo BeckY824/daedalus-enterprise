@@ -184,7 +184,7 @@ describe("撤销公海分配退回本月已分（T-0875）", () => {
       expect(await 本月已分(给.id)).toBe(0);
       await 查撤后();
     }
-    await raw.entLeadQuota.create({ data: { userId: 甲.id, quota: 1 } });
+    await raw.entLeadQuota.create({ data: { userId: 甲.id, quota: 1, setById: 总管.id } });
     await raw.entLeadAssign.create({ data: { toUserId: 甲.id, byUserId: 总管.id, counted: true, month: 月份() } });
     expect(JSON.stringify(await 拦(甲))).toContain("分满了");
     expect(await 本月已分(甲.id)).toBe(1);
