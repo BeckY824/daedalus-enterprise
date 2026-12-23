@@ -48,13 +48,13 @@ beforeAll(async () => {
   包 = (await build({ bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, loader: { ".css": "empty" }, define: { "process.env.NODE_ENV": '"production"' }, banner: { js: "var process=globalThis.process??{env:{}};" }, logLevel: "silent", plugins: [插件], stdin: { loader: "tsx", resolveDir: process.cwd(), contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App} from 'antd';
     import {usePathname,use数据} from 'next/navigation';
-    import V from '@/app/(app)/objections/ObjectionsView';import {ListMemory,useRailHref} from '@/components/ListReturn';
+    import V from '@/app/(app)/objections/ObjectionsView';import {月份合法} from '@/app/(app)/objections/tab';import {ListMemory,useRailHref} from '@/components/ListReturn';
     const 条=(id)=>({id,类别:'客户',对象:'编造客户'+id,客户名:'',异议人:'测试甲',理由:'x',转让原因:'x',发起人:'测试乙',接手人:'测试丙',转让于:'2000-01-03T06:00:00.000Z',提于:'2000-01-03T06:00:00.000Z',状态:'待裁定',能自动退:true,退回说明:'',能裁:true,现裁定人:'测试主管'});
-    // 照 page.tsx：台账只在 tab=special 时查
+    // 照 page.tsx：台账只在 tab=special 时查；取数页签 = 服务端这次收到的 tab
     window.__服务=(查)=>{const q=new URLSearchParams(查);const tab=q.get('tab'),j=q.get('j'),month=q.get('month');const 管=!window.__非管理员;
-      const 已查=管&&tab==='special';const 月=month||'2000-01';const 待裁=window.__有待裁&&!window.__裁完?[条('w')]:[];const 手=管&&!window.__没手工?[条('h')]:[];
+      const 已查=管&&tab==='special';const 月合法=月份合法(month);const 月=月合法?month:'2000-01';const 待裁=window.__有待裁&&!window.__裁完?[条('w')]:[];const 手=管&&!window.__没手工?[条('h')]:[];
       const 台账=已查?[{id:'t',裁定于:'2000-01-03 10:00',客户名:'台账'+月,客户编号:'C-1',项目:'p',类别:'客户',类型:'本人发起',裁定人:'甲',异议人:'丙',异议理由:'x',结果:'维持',裁定说明:'y'}]:[];
-      return {能提:[],已提:[],打开:q.get('o'),天数:30,上限:200,待裁,全部:管?[条('a')]:[],待手工:手,台账,台账已查:已查,月,月是默认:!month,管理员:管,裁定上限:200,打开裁定:j}};
+      return {能提:[],已提:[],打开:q.get('o'),天数:30,上限:200,待裁,全部:管?[条('a')]:[],待手工:手,台账,台账已查:已查,月,月是默认:!月合法,取数页签:window.__页签总不对?'总不对':tab,管理员:管,裁定上限:200,打开裁定:j}};
     window.__进();
     function 根(){const p=usePathname();const 数=use数据();const 址=useRailHref(p);
       return <App><ListMemory 自然={p}/><nav>{['/objections','/other'].map(k=><a key={k} href={址(k)} onClick={e=>{e.preventDefault();window.__去(e.currentTarget.getAttribute('href'))}}>{k==='/other'?'别的页':'异议页'}</a>)}</nav>
@@ -64,7 +64,7 @@ beforeAll(async () => {
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
 
-type 旗 = { __非管理员?: boolean; __有待裁?: boolean; __没手工?: boolean };
+type 旗 = { __非管理员?: boolean; __有待裁?: boolean; __没手工?: boolean; __页签总不对?: boolean };
 async function 开(址: string, 旗: 旗 = {}) {
   const page = await (await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: "reduce" })).newPage();
   page.setDefaultTimeout(5000);
@@ -211,4 +211,47 @@ it("月份记得住：从旧月换到别的页签，左栏、后退、刷新之�
   await 点(page, "我的异议"); await 停在(page, "我的异议");
   expect(await 在(page)).toBe("/objections?month=1999-12");
   await page.context().close();
+}, 60_000);
+
+it("对齐没答完就去别页 → 后退 → 后台 refresh → 点特殊裁定：不跳顶，台账出得来", async () => {
+  const page = await 开("/objections?tab=special&month=1999-12"); await 台账出来(page, "1999-12");
+  await page.evaluate(() => { (window as unknown as { __挂起: boolean }).__挂起 = true; });
+  await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
+  await page.evaluate(() => { (window as unknown as { __挂起: boolean }).__挂起 = false; });
+  await 去别页(page);
+  const 前 = (await 齐(page)).length;
+  await page.goBack(); await 停在(page, "全部待裁定");
+  // 后退拿到的是特殊裁定那份旧数据，页面自己补一次；给它时间补完再刷新
+  await page.waitForTimeout(300);
+  const 补 = (await 齐(page)).slice(前);
+  await 后台刷新(page); await 停在(page, "全部待裁定");
+  expect(await page.evaluate(() => (window as unknown as 窗).__跳顶)).toBe(0);
+  await 点(page, "特殊裁定"); await 停在(page, "特殊裁定"); await 台账出来(page, "1999-12");
+  expect(补).toEqual([["/objections?tab=all&month=1999-12", false]]);
+  await page.context().close();
+}, 60_000);
+
+it("服务端给的页签一直和地址对不上：同一地址只补一次，不循环", async () => {
+  const page = await 开("/objections?tab=all", { __页签总不对: true }); await 停在(page, "全部待裁定");
+  await page.waitForTimeout(500);
+  expect(await 齐(page)).toEqual([["/objections?tab=all", false]]);
+  await 后台刷新(page); await page.waitForTimeout(300);
+  expect((await 齐(page)).length).toBe(1);
+  // 换了地址：点页签那一次就算补过，也不多补
+  await 点(page, "待手工退回"); await 停在(page, "待手工退回"); await page.waitForTimeout(300);
+  expect((await 齐(page)).slice(1)).toEqual([["/objections?tab=hand", false]]);
+  await page.context().close();
+}, 60_000);
+
+it("month 不合法：按默认月出台账，不转圈、不补取；换走再点回来带的是默认月", async () => {
+  for (const 坏月 of ["2000-13", "乱写"]) {
+    const page = await 开(`/objections?tab=special&month=${坏月}`); await 停在(page, "特殊裁定"); await 台账出来(page);
+    expect(await page.locator(".ant-spin").count()).toBe(0);
+    expect(await 齐(page)).toEqual([]);
+    await 点(page, "全部待裁定"); await 停在(page, "全部待裁定");
+    expect(await 在(page)).toBe("/objections?tab=all");
+    await 点(page, "特殊裁定"); await 停在(page, "特殊裁定"); await 台账出来(page);
+    expect(await 在(page)).toBe("/objections?tab=special&month=2000-01");
+    await page.context().close();
+  }
 }, 60_000);
