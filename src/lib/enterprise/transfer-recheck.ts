@@ -5,7 +5,7 @@
  */
 import type { Prisma } from "@/generated/prisma";
 import { 看全部 } from "@/lib/team-scope";
-import { 分段查 } from "@/lib/sql-chunk";
+import { 分段查, 分片 } from "@/lib/sql-chunk";
 import { 整批或不做, 整批超上限 } from "@/lib/project/db";
 import { 查完再写 } from "@/lib/check-then-write";
 import { defaultClient } from "@/lib/prisma";
@@ -24,7 +24,8 @@ export const 刚发起移交没转话 = "有客户刚发起了移交（等接手
  */
 export async function 公海挡(ids: string[], db: Pick<Prisma.TransactionClient, "customerPool"> = defaultClient): Promise<string | null> {
   if (!企业版()) return null;
-  return (await 看全部(() => db.customerPool.count({ where: { customerId: { in: ids } } }))) ? 公海先领话 : null;
+  for (const 段 of 分片(ids)) if (await 看全部(() => db.customerPool.count({ where: { customerId: { in: 段 } } }))) return 公海先领话;
+  return null;
 }
 
 /** 挂待确认的移交之前：们 = 判权限之前读到的（各归谁）。有进了公海的、换了负责人的、不在了的，整批不挂。只多一句查询 */

@@ -463,7 +463,8 @@
 :root:root .qc-chip button:focus-visible, :root:root .qc-save.ant-btn:focus-visible { outline: none; box-shadow: none; background: var(--hover); }
 /* 「存为常用」在筛选行里紧跟「重置」，占位和淡入淡出用 .list-reset；1440 以下只留图标（1024 宽筛选行刚好一行） */
 @media (max-width: 1439px) { .qc-save.ant-btn { width: var(--ctl-h); } :root:not(#_) .qc-save.ant-btn { padding-inline: 0; } .qc-save-t { display: none; } }
-/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去。看板的筛选行在 .pipe-top 里，同一套。格间距在 antd Space 的行内样式里，页面那边写成 var(--bar-gap, 10px)，这里只改这个变量 */
+/* 筛选行里多了这一颗的页（客户、项目），窄窗口把搜索框、格间距收一点，筛没筛都在一行、「列」不掉下去。看板的筛选行在 .pipe-top 里，同一套。格间距由 .bar-space 定（页面上不给 Space 传数字 size：传了就是行内样式，这里压不过），这里只改 --bar-gap */
+:root:not(#_) .ant-space.bar-space { column-gap: var(--bar-gap, 10px); row-gap: 10px; }
 @media (min-width: 768px) and (max-width: 1439px) { :root:root :is(.list-bar, .pipe-top):has(.qc-save) > .ant-space { --bar-gap: 6px; } }
 @media (min-width: 1200px) and (max-width: 1439px) {
   :root:root .list-bar:has(.qc-save) .ant-input-affix-wrapper.fp-search { width: 200px; }

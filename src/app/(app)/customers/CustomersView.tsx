@@ -1642,7 +1642,7 @@ export default function CustomersView({
           */
           <>
           {看法切换 && <div className="list-view-seg">{看法切换}</div>}
-          <Space wrap size={[10, 10]} style={{ columnGap: "var(--bar-gap, 10px)" }}>
+          <Space wrap className="bar-space">
             {子集 && f.pool && (
               <Tag closable onClose={() => apply({ pool: "" })} closeIcon={<CloseOutlined aria-label="清掉「公海里的」筛选" />} color="processing" className="list-chip">
                 只看：公海里的
