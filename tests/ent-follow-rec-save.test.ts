@@ -289,6 +289,16 @@ describe("保存前后", () => {
     expect(await 存(id)).toEqual(变了);
     expect(await raw.followUp.count()).toBe(1);
   });
+  it("已经挂上沟通的，从草稿那颗「删掉」走要拒，录音还在；没存的照删", async () => {
+    const 删草稿 = async (id: string) => 读(await 放弃(请(`/api/coach-rec/${id}/abandon`, { method: "POST", body: JSON.stringify({ 只删草稿: true }) }), 参({ id })));
+    const id = await 待确认一条();
+    expect(await 存(id)).toMatchObject({ ok: true });
+    expect(await 删草稿(id)).toMatchObject({ status: 409, 体: { error: "这条录音已经随沟通存好了，要删请到那条沟通上删" } });
+    expect(await 行(id)).toMatchObject({ status: "已发出", deletedAt: null });
+    const 没存 = await 待确认一条();
+    expect((await 删草稿(没存)).status).toBe(200);
+    expect((await 行(没存))?.status).toBe("已放弃");
+  });
   it("别的项目的录音、空编号、乱编号：整笔不写", async () => {
     const id = await 待确认一条("老板");
     expect(await 存(id, 乙项目)).toEqual(变了);

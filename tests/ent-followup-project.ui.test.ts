@@ -39,8 +39,8 @@ beforeAll(async () => {
     const 一键={能建:async()=>window.__不能一键?{能:false,原因:window.__不能一键}:{能:true},建:async(c)=>{window.__一键=[...(window.__一键||[]),c];await new Promise(r=>setTimeout(r,80));return window.__一键回??{ok:true,projectId:'n1',项目们:[{id:'n1',name:'新培育'}],进程:'后售培育',提示:'请在 今天 10:30 前记录一条有效沟通'}}};
     const root=createRoot(document.getElementById('root'));
     const 长='某某超长贸易进出口有限公司年度框架采购项目'.repeat(5);
-    window.__render=({项目,编辑,新建,售后,关,一键开,只记售后,速记})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
-      <FollowUpForm open={!关} onClose={()=>{}} onSaved={(id)=>{window.__存好=[id??null]}} customerId="c1" aiEnabled={!!速记} initialAiText={速记}
+    window.__render=({项目,编辑,新建,售后,关,一键开,只记售后,速记,录音口})=>root.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}><QuickNurtureProvider value={一键开?一键:null}>
+      <FollowUpForm open={!关} onClose={()=>{}} onSaved={(id)=>{window.__存好=[id??null]}} customerId="c1" aiEnabled={!!速记||!!录音口} initialAiText={速记}
         record={编辑?{id:'f9',type:'PHONE',title:'',content:'原来的',status:'已完成',occurredAt:'2026-10-20T10:00:00.000Z',updatedAt:'2026-10-20T10:00:00.000Z'}:null}
         contacts={[]} opportunities={项目==null?[{id:'o1',name:'一个商机'}]:[]}
         projects={项目==='有'?[{id:'p1',name:长}]:项目==='多'?[{id:'p1',name:长},{id:'p2',name:'二号项目'}]:项目==='空'?[]:null}
@@ -51,11 +51,11 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 120_000);
 afterAll(async () => { await browser?.close(); });
-type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown };
+type 参数 = { 项目?: "有" | "多" | "空" | null; 编辑?: boolean; 须知?: unknown; 新建?: "能" | "不能"; 售后?: boolean; 关?: boolean; 一键开?: boolean; 只记售后?: boolean; 不能一键?: string; 速记?: string; 解析?: unknown; 录音口?: { 账号: string; 不能: null; 录音不能: null; 草稿们: object[] } };
 async function open(p: 参数, width = 1366, height = 900) {
   const page = await browser.newPage({ viewport: { width, height } }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
-  await page.route("http://fup.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
+  await page.route("http://fup.test/**", r => r.fulfill(p.录音口 && r.request().url().includes("/api/coach-rec/follow") ? { json: { 口: p.录音口 } } : { contentType: "text/html", body: "<meta charset='utf-8'><div id='root'></div>" }));
   await page.goto("http://fup.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: bundle });
   await page.evaluate(x => { Reflect.set(window, "__须知", x.须知); Reflect.set(window, "__不能一键", x.不能一键); Reflect.set(window, "__解析", x.解析); (window as unknown as { __render: (x: 参数) => void }).__render(x); }, p);
   await page.getByRole("button", { name: /保\s*存/ }).waitFor();
@@ -680,11 +680,65 @@ it("T-0519 连点保存：同一下点两次、对勾还在时又点一次，都
   const { page } = await open({ 项目: "有" });
   try {
     await page.locator("#content").fill("聊了报价");
-    const 键 = page.locator(".ant-modal-footer .save-btn");
-    await 键.evaluate((b: HTMLButtonElement) => { b.click(); b.click(); });
-    await page.locator('.save-btn[data-state="成了"]').waitFor();
-    await 键.evaluate((b: HTMLButtonElement) => b.click());
-    await page.waitForFunction(() => Reflect.get(window, "__存好"));
+    // 对勾只停 1.4 秒：由页面里的观察器一见「成了」就点第三下，不靠测试这头赶上（机器忙时赶不上）
+    await page.locator(".ant-modal-footer .save-btn").evaluate((b: HTMLButtonElement) => {
+      const 态们: string[] = []; Reflect.set(window, "__态们", 态们);
+      new MutationObserver(() => { const 态 = b.dataset.state!; if (态们.at(-1) === 态) return; 态们.push(态); if (态们.filter((x) => x === "成了").length === 1 && 态 === "成了") b.click(); }).observe(b, { attributes: true, attributeFilter: ["data-state"] });
+      b.click(); b.click();
+    });
+    await page.waitForFunction(() => Reflect.get(window, "__存好"), undefined, { timeout: 15_000 });
+    const 态们 = await page.evaluate(() => Reflect.get(window, "__态们") as string[]);
+    expect(态们).toContain("成了"); expect(态们).not.toContain("没成");
     expect(await page.evaluate(() => Reflect.get(window, "__存次"))).toBe(1);
   } finally { await page.close(); }
 });
+
+const 录音稿 = { 用途: "沟通", id: "r1", status: "待确认", sourceKind: "网页录", 文件名: null, 已收片: [], 段数: 1, 能补: false, 错: null, 确认: { 主题: "", 要点: "谈了什么：交期", 转写: null } };
+const 录音参 = (): 参数 => ({ 项目: "有", 须知: 须知(null), 录音口: { 账号: "qa", 不能: null, 录音不能: null, 草稿们: [录音稿] } });
+const 再画 = (page: import("playwright").Page, p: 参数) => page.evaluate((x) => (window as unknown as { __render: (x: 参数) => void }).__render(x), p);
+const 点存 = async (page: import("playwright").Page) => {
+  await page.evaluate(() => Reflect.set(window, "__项目存", undefined));
+  await page.locator(".ant-modal-footer .save-btn").click(); await page.waitForFunction(() => Reflect.get(window, "__项目存"));
+  return page.evaluate(() => Reflect.get(window, "__项目存") as Record<string, unknown>);
+};
+const 展开 = async (page: import("playwright").Page) => { const 键 = page.getByRole("button", { name: /更多：/ }); await 键.waitFor(); if ((await 键.getAttribute("aria-expanded")) !== "true") await 键.click(); };
+const 选录音 = async (page: import("playwright").Page) => {
+  await 展开(page); await page.getByTestId("follow-rec").getByRole("button", { name: "填进下面" }).click();
+  await expect.poll(() => page.locator("#content").inputValue()).toBe("谈了什么：交期");
+  await 格(page, "下一步计划").locator("input").fill("回电");
+};
+
+it("T-0519 连存两条：第一条带录音，不刷新再记一条不带旧编号；没存成、关掉再开，选好的录音还在", async () => {
+  const p = 录音参(); const { page, errors } = await open(p);
+  try {
+    await 选录音(page);
+    await page.evaluate(() => Reflect.set(window, "__项目存回", { ok: false, error: "网络断了" }));
+    expect((await 点存(page)).录音id).toBe("r1");
+    await page.locator('.save-btn[data-state="闲"]').waitFor({ timeout: 15_000 });
+    // 没存成：选着的还在；关掉（内容留草稿）再开也还在
+    expect(await page.getByText("会随这条沟通一起保存").count()).toBe(1);
+    await page.locator(".ant-modal-footer").getByRole("button", { name: /取\s*消/ }).click();
+    await page.getByRole("button", { name: "留着草稿，先关掉" }).click();
+    await 再画(page, { ...p, 关: true }); await page.locator(".ant-modal-footer").waitFor({ state: "hidden" }); await 再画(page, p); await 展开(page);
+    await page.getByText("会随这条沟通一起保存").waitFor();
+    await page.evaluate(() => Reflect.set(window, "__项目存回", undefined));
+    expect((await 点存(page)).录音id).toBe("r1");
+    await page.waitForFunction(() => Reflect.get(window, "__存好"), undefined, { timeout: 15_000 });
+    p.录音口!.草稿们 = [];
+    await 再画(page, { ...p, 关: true }); await page.locator(".ant-modal-footer").waitFor({ state: "hidden" }); await 再画(page, p);
+    await page.locator("#content").fill("又聊了一次报价"); await 格(page, "下一步计划").locator("input").fill("回电");
+    const 二 = await 点存(page);
+    expect(二.content).toBe("又聊了一次报价"); expect(二.录音id).toBeUndefined();
+    expect(errors).toEqual([]);
+  } finally { await page.close(); }
+}, 60_000);
+
+it("T-0519 存成了但卡点没成、框停着：录音那一块收起，删不到刚存进沟通的录音", async () => {
+  const { page } = await open(录音参());
+  try {
+    await 选录音(page);
+    await page.evaluate(() => Reflect.set(window, "__项目存回", { ok: true, followUpId: "f1", 卡点没发: "没权限" }));
+    await 点存(page); await page.getByRole("button", { name: "知道了" }).waitFor({ timeout: 15_000 });
+    expect(await page.getByTestId("follow-rec").count()).toBe(0);
+  } finally { await page.close(); }
+}, 30_000);
