@@ -280,30 +280,3 @@ export function 建对齐刷(d: { 歪: () => boolean; 现址: () => string; 换:
     },
   };
 }
-
-/**
- * 改完地址就先对齐，不等到刷新那一刻：保存走 server action（revalidatePath），Next 收到回来的页直接按「默认滚动」换树，
- * 不经 PageFreshness 的刷新，歪着就跳回页顶；各卡片自己的 router.refresh 也一样。忙（弹层、打字、请求没回）时隔一会儿再看。
- * 同一地址只试一次；对上了就清掉记录，之后再点回来照样对齐。
- */
-export function 建先对齐(d: { 歪: () => boolean; 忙: () => boolean; 现址: () => string; 换: (址: string) => void; 设钟: (f: () => void, 毫秒: number) => number; 清钟: (id: number) => void }): { 起: () => void; 停: () => void } {
-  let 钟 = 0;
-  let 试过: string | null = null;
-  const 试 = () => {
-    if (!d.歪()) {
-      试过 = null;
-      return;
-    }
-    const 址 = d.现址();
-    if (试过 === 址) return;
-    if (d.忙()) {
-      钟 = d.设钟(试, 1000);
-      return;
-    }
-    试过 = 址;
-    d.换(址);
-  };
-  const 停 = () => d.清钟(钟);
-  // 等 1 秒：连着点几栏只对齐最后一栏，少让服务端重出整页
-  return { 起: () => { 停(); 钟 = d.设钟(试, 1000); }, 停 };
-}
