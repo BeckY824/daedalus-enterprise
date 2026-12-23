@@ -47,7 +47,7 @@ export default function ColdChoiceCard({ projectId, 卡, 原因选项 }: { proje
               <DictSelect placeholder={要原因 === "结束项目" ? "无效原因（必选）" : "退回原因（可不选）"} aria-label={要原因 === "结束项目" ? "无效原因" : "退回原因"} value={原因} onChange={设原因} options={要原因 === "结束项目" ? 原因选项.无效.filter((x) => x !== 需附件的无效原因) : 原因选项.回收} />
               {要原因 === "放回公海" && <div className="cd-cold-choice-muted">直接进公海，不用审批。</div>}
               {要原因 === "结束项目" && <div className="cd-cold-choice-muted">要传凭证的原因，请到项目里「判无效」。</div>}
-              <Button size="small" danger loading={忙} onClick={() => 选(要原因)}>确认{要原因}</Button>
+              <Button size="small" danger loading={忙} onClick={() => 选(要原因)}>确认{要原因 === "放回公海" ? "退回公海" : 要原因}</Button>
             </div>
           )}
         </>
