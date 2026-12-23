@@ -24,7 +24,7 @@ import { 粘成表格 } from "@/app/(app)/customers/ai";
 
 const 名单 = Array.from({ length: 150 }, (_, i) => `学员${i} 13912${String(i).padStart(6, "0")} 某某公司第${i}分部`).join("\n");
 const 首批 = 分批粘贴(名单)[0].split("\n").length;
-const 没做完话 = `这段太长，一次没整理完。前 ${首批} 行已整理好，还有 ${150 - 首批} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始`;
+const 没做完话 = `这段太长，一次没整理完。原文前 ${首批} 行已整理好，还有 ${150 - 首批} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始`;
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -62,7 +62,7 @@ describe("粘贴整理的总截止", () => {
     expect(调.次).toBe(1);
     expect(挡.续作).toEqual(头.续作);
     const 秒 = Number(/请 (\d+) 秒后/.exec(挡.error)?.[1]);
-    expect(挡.error).toBe(`AI 调用太频繁，请 ${秒} 秒后再点「整理成表格」。前 ${首批} 行已整理好、都留着，再点只继续剩下的 ${150 - 首批} 行`);
+    expect(挡.error).toBe(`AI 调用太频繁，请 ${秒} 秒后再点「整理成表格」。原文前 ${首批} 行已整理好、都留着，再点只继续剩下的 ${150 - 首批} 行`);
     vi.setSystemTime(Date.now() + 秒 * 1000);
     let 续: Awaited<ReturnType<typeof 粘成表格>> = 挡;
     for (let i = 2; i <= 分批粘贴(名单).length; i++) 续 = await 粘成表格(名单, 续.ok ? undefined : 续.续作);

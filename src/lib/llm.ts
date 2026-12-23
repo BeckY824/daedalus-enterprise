@@ -470,7 +470,7 @@ function 不该降级(e: unknown): boolean {
 }
 
 /** 超时换成人话再抛（首发、降级、修 JSON 都走这句，T-0894：原来修 JSON 那次把接口库的英文原话摆到界面上）；别的错原样 */
-const 超时说人话 = (e: unknown): unknown => (e instanceof Error && e.name === "TimeoutError" ? 标超时(new Error("AI 响应超时，请稍后重试")) : e);
+const 超时说人话 = (e: unknown): unknown => (e instanceof Error && e.name === "TimeoutError" ? 标超时(Object.assign(new Error("AI 响应超时，请稍后重试"), { name: "TimeoutError" })) : e);
 
 export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts = {}): Promise<unknown> {
   const cfg = await getLlmConfig();

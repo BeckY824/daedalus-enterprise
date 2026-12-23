@@ -59,7 +59,7 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
     const 做好 = 续作?.原文 === 文 && Array.isArray(续作.已完成) && 续作.已完成.length < 批次.length ? 续作.已完成.length : 0;
     if (!续作 || !做好) return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再试` };
     const { 留, 剩 } = 进度话(批次, 做好);
-    return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再点「整理成表格」。前 ${留} 行已整理好、都留着，再点只继续剩下的 ${剩} 行`, 续作 };
+    return { ok: false, error: `AI 调用太频繁，请 ${wait} 秒后再点「整理成表格」。原文前 ${留} 行已整理好、都留着，再点只继续剩下的 ${剩} 行`, 续作 };
   }
 
   const b = await getBusiness();
@@ -119,7 +119,7 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
   } catch (e) {
     const error = 到截止(截止) ? (完成.length ? 没做完 : "AI 响应超时，请稍后重试") : e instanceof Error ? e.message : "整理失败，请稍后重试";
     const { 留, 剩 } = 进度话(批次, 完成.length);
-    return { ok: false, error: error + (完成.length ? `。前 ${留} 行已整理好，还有 ${剩} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始` : ""),
+    return { ok: false, error: error + (完成.length ? `。原文前 ${留} 行已整理好，还有 ${剩} 行没整理；点「整理成表格」只继续剩余部分，修改原文则重新开始` : ""),
       ...(完成.length ? { 续作: { 原文: 文, 已完成: 完成 } } : {}) };
   }
 }
