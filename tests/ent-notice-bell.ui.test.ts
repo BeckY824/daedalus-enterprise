@@ -469,6 +469,24 @@ it("[E-599 二] 不改理由、直接交：提交的是默认理由", async () =
   } finally { await page.close(); }
 });
 
+it("[T-0856] 驳回过一次后，同一客户又来新申请：重开铃铛，新的那条有「驳回」键、不显示上次的「已驳回」", async () => {
+  const 条 = (id: string, 谁: string, 分: number) => ({ id, kind: "申请恢复", title: `${谁} 申请恢复无效客户：甲`, body: "", link: "/customers/c1", 驳回客户: "c1", read: true, createdAt: 刚才(分) });
+  const { page } = await 打开([条("r1", "小销", 5), 条("r0", "小另", 6)], { width: 1280, 减弱: true });
+  try {
+    await 铃(page).click();
+    await page.getByTestId("notice-reject-restore").first().click();
+    await page.getByRole("dialog", { name: "驳回这条恢复申请" }).getByRole("button", { name: "驳回并通知申请人" }).click();
+    // 驳回按客户办结：当时在场的两条都换成已驳回
+    await expect.poll(() => page.getByTestId("notice-reject-done").count()).toBe(2);
+    await page.locator(".notice-drawer .ant-drawer-close").click();
+    await page.evaluate((x) => { const w = window as unknown as { __通知: unknown[] }; w.__通知 = [x, ...w.__通知.map((r) => ({ ...(r as object), 驳回客户: undefined }))]; }, 条("r2", "小另", 0));
+    await 铃(page).click();
+    await expect.poll(() => page.locator(".notice-item").count()).toBe(3);
+    await expect.poll(() => page.getByTestId("notice-reject-restore").count()).toBe(1);
+    expect(await page.getByTestId("notice-reject-done").count()).toBe(0);
+  } finally { await page.close(); }
+});
+
 it("[12-06] 库里残留的「挂靠」kind 和旧文案：抽屉里整页不出现「挂靠」，标签是「重复客户处理」", async () => {
   const 行们 = [
     { id: "g1", kind: "挂靠", title: "挂靠申请的审批人已停用，转给你审批：客户「甲」", body: "李四 申请挂靠 张三 负责的这位客户，原审批人已停用。到「挂靠申请」里批准或拒绝", link: "/projects/attach", read: false, createdAt: 刚才(60 * 24 * 3) },

@@ -324,6 +324,26 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
   const 在暂缓数 = 行们.filter((x) => x.态 === "暂缓中").length;
   const 占用们 = new Set(行们.filter((x) => x.态 !== "已到期").map((x) => x.userId));
   const 名 = (id: string) => 数据.名们[id] || "（未知成员）";
+  const [问后果, 后果框] = useConsequence();
+  /** 撤销：已经过了开始日的先问是回岗还是填错了（T-0857：两种算法不同）；当天开始的、还没开始的没有过去的天数，直接撤 */
+  const 点撤 = (概: 驻场暂缓行) => {
+    if (概.态 !== "暂缓中" || 概.起日 >= 数据.今天) return void 做(() => 三态撤驻场暂缓(概.userId));
+    void 问后果({
+      题: `撤销 ${名(概.userId)} 从 ${概.起日} 起的驻场暂缓`,
+      后果: [
+        { 标: "已回岗", 话: `${概.起日} 到今天的天数算暂缓，今天起接着原来的天数走` },
+        { 标: "填错了", 话: "人或日期填错：这一段当没设过，过去的天数照常计时；要改日期，撤销后重新设置", 级: "警" },
+      ],
+      是: "撤销暂缓",
+      危: false,
+      原因: { 叫: "撤销原因", 选项: ["已回岗", "填错了"] },
+      做: async (因) => {
+        const r = await (因 === "填错了" ? 三态撤驻场暂缓(概.userId, 概.起日) : 三态撤驻场暂缓(概.userId));
+        if (r.ok) router.refresh();
+        return r.ok ? { ok: true } : { ok: false, error: r.error };
+      },
+    });
+  };
   const 做 = async (动作: () => Promise<{ ok: boolean; error?: string }>) => {
     set忙(true);
     set错("");
@@ -343,6 +363,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         给负责人冻结回收计时（可以同时设多位；同一个人同一时间只能一条，一次最多 14 天，开始日手填，不填不生效，上线后不会自动给任何人打）：他名下客户显示「驻场暂缓」，不进沉睡待定、即将回收，不发回收提醒，也不会自动进公海。
         开始日可以补设过去的日子：从那天起算暂缓，到期 = 开始 + 14 天，到期日已过的不用补设；补设不会补发提醒。
         回岗（撤销）后接着冻结时的位置走；冻结期间有有效沟通的，计时归零，但冻结期内仍不走，冻结结束后从 0 开始。开始那天已经到期的客户不受影响。
+        人或日期填错了，撤销时选「填错了」：那一段当没设过，过去的天数照常计时。
         到期前 2 天和到期当天会提醒系统管理员，并写清恢复后会放掉多少位客户；要继续请再点一次「续 14 天」。
       </div>
       {行们.map((概) => (
@@ -353,7 +374,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
               ? <><span className="nowrap">{概.起日}</span> 开始，<span className="nowrap">{概.到期日}</span> 到期</>
               : <><span className="nowrap">{概.起日}</span> 起{概.态 === "暂缓中" ? <>，<span className="nowrap">{概.到期日}</span> 到期自动恢复计时</> : <>，已于 <span className="nowrap">{概.到期日}</span> 到期，已恢复计时</>}</>}
           </span>
-          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态撤驻场暂缓(概.userId))}>{概.态 === "待开始" ? "取消" : "撤销（回岗）"}</Button>}
+          {(概.态 === "暂缓中" || 概.态 === "待开始") && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => 点撤(概)}>{概.态 === "待开始" ? "取消" : 概.起日 < 数据.今天 ? "撤销" : "撤销（回岗）"}</Button>}
           {概.态 !== "待开始" && <Button data-set-id="recycle.act.recycletab4" disabled={忙} onClick={() => void 做(() => 三态续驻场暂缓(概.userId))}>续 14 天</Button>}
         </div>
       ))}
@@ -366,6 +387,7 @@ function OnsiteCard({ 数据 }: { 数据: NonNullable<客户回收设置["驻场
         <WhyOff why={!选 ? "先选一位负责人" : !起日 && "先选开始日期"}><Button data-set-id="recycle.act.recycletab5" type="primary" disabled={忙 || !选 || !起日} onClick={() => 选 && void 做(() => 三态开驻场暂缓(选, 起日))}>{起日 && 起日 < 数据.今天 ? "补设 14 天暂缓" : "排上 14 天暂缓"}</Button></WhyOff>
       </div>
       {错 && <div className="tri-err" role="alert">{错}</div>}
+      {后果框}
     </Card>
   );
 }

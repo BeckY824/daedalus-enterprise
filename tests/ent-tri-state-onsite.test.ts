@@ -426,6 +426,59 @@ describe("驻场暂缓 · 落库", () => {
     expect(await prisma.entNotice.count({ where: { dedupeKey: { startsWith: "tri-onsite-expire" } } })).toBe(1);
   });
 
+  describe("T-0857 撤销时说明是「填错了」：整段当没设过；「回岗了」照旧算冻结", () => {
+    const 钟 = () => prisma.entCustomerClock.findUnique({ where: { customerId: 客户 }, select: { state: true, enteredDay: true, noticeCount: true, lastNoticeDay: true } });
+    beforeEach(async () => {
+      await 开三态(95);
+      await 三态夜扫(时(0));
+      await 等通知推完();
+    });
+
+    it("补设 10 天前、当天发现填错撤销：天数、状态、钟和从没设过一样，存档里不留这一段；再按对的日子补设，只算对的那段", async () => {
+      const 前 = await 算(0), 前钟 = await 钟();
+      expect(前).toMatchObject({ 第几天: 95, 状态: "沉睡" });
+      expect(await 开驻场暂缓(管, 乙, 日(-10), 时(0))).toMatchObject({ ok: true });
+      expect(await 撤驻场暂缓(管, 乙, 时(0), 日(-10))).toMatchObject({ ok: true });
+      expect(await 算(0)).toEqual(前);
+      expect(await 算(5)).toMatchObject({ 第几天: 100 });
+      expect(await 钟()).toEqual(前钟);
+      expect(await 读驻场暂缓()).toEqual({ 当前们: [], 历史: [] });
+      expect(await prisma.auditLog.count({ where: { summary: { contains: "填错" } } })).toBe(1);
+      // 真的从 3 天前开始驻场：重新补设，第 4 天回岗，只扣这 7 天
+      expect(await 开驻场暂缓(管, 乙, 日(-3), 时(0))).toMatchObject({ ok: true });
+      expect(await 撤驻场暂缓(管, 乙, 时(4))).toMatchObject({ ok: true });
+      expect(await 算(4)).toMatchObject({ 计时: true, 第几天: 95 + 4 - 7 });
+    });
+
+    it("过了 3 天才发现填错：补设前后的天都不算冻结", async () => {
+      await 开驻场暂缓(管, 乙, 日(-10), 时(0));
+      expect(await 撤驻场暂缓(管, 乙, 时(3), 日(-10))).toMatchObject({ ok: true });
+      expect(await 算(3)).toMatchObject({ 计时: true, 第几天: 98 });
+    });
+
+    it("补设后真的回岗了（M-公海-72）：从开始日到回岗那天照旧都算冻结", async () => {
+      await 开驻场暂缓(管, 乙, 日(-10), 时(0));
+      expect(await 撤驻场暂缓(管, 乙, 时(3))).toMatchObject({ ok: true });
+      expect(await 算(3)).toMatchObject({ 计时: true, 第几天: 85 });
+    });
+
+    it("只去掉填错的那一段：以前真驻场过的照算", async () => {
+      await 开驻场暂缓(管, 乙, 日(-30), 时(-30));
+      await 撤驻场暂缓(管, 乙, 时(-25));
+      expect(await 算(0)).toMatchObject({ 第几天: 90 });
+      await 开驻场暂缓(管, 乙, 日(-10), 时(0));
+      await 撤驻场暂缓(管, 乙, 时(0), 日(-10));
+      expect(await 算(0)).toMatchObject({ 第几天: 90 });
+    });
+
+    it("页面上看的那一段已被别人换掉、或不是系统管理员：不动", async () => {
+      await 开驻场暂缓(管, 乙, 日(-3), 时(0));
+      expect(await 撤驻场暂缓(管, 乙, 时(0), 日(-10))).toMatchObject({ ok: false });
+      expect(await 撤驻场暂缓({ id: 丙, name: "丙" }, 乙, 时(0), 日(-3))).toMatchObject({ ok: false });
+      expect((await 读驻场暂缓()).当前们).toHaveLength(1);
+    });
+  });
+
   it("补设时到期日已近：到期前 2 天预告视为已发，补设那一刻 / 夜扫不补发预告；到期当天照常提醒", async () => {
     expect(await 开驻场暂缓(管, 乙, 日(-12), 时(0))).toMatchObject({ ok: true, 到期日: 日(2) });
     expect((await 读驻场暂缓()).当前们[0]).toMatchObject({ 预告已发: true, 免已定: true });

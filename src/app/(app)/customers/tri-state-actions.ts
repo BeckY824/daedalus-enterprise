@@ -119,8 +119,9 @@ async function 暂缓接住(做: (me: Awaited<ReturnType<typeof requireUser>>) =
 export async function 三态开驻场暂缓(userId: string, 起日: string): Promise<暂缓结果> {
   return 暂缓接住((me) => 开驻场暂缓(me, userId, 起日));
 }
-export async function 三态撤驻场暂缓(userId: string): Promise<暂缓结果> {
-  return 暂缓接住((me) => 撤驻场暂缓(me, userId));
+/** 填错的起日：不是回岗、是当初填错了（T-0857），给页面上那一段的开始日，整段当没设过 */
+export async function 三态撤驻场暂缓(userId: string, 填错的起日?: string): Promise<暂缓结果> {
+  return 暂缓接住((me) => 撤驻场暂缓(me, userId, new Date(), 填错的起日));
 }
 export async function 三态续驻场暂缓(userId: string): Promise<暂缓结果> {
   return 暂缓接住((me) => 续驻场暂缓(me, userId));

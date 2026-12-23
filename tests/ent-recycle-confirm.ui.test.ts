@@ -17,14 +17,14 @@ const plugin: Plugin = { name: "recycle-confirm", setup(b) {
   stub(/projects\/actions$/, 补全动作桩("src/app/(app)/projects/actions.ts", `
     export const 改组织规则=async(改)=>{(window.__calls??=[]).push(['改组织规则',改]);return {ok:true,收回:0}};
     export const 预览客户回收=async(改)=>{(window.__calls??=[]).push(['预览客户回收',改]);if(window.__预览==='throw')throw new Error('x');return window.__预览};`));
-  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async()=>({ok:true});export const 三态续驻场暂缓=async()=>({ok:true});");
+  stub(/customers\/tri-state-actions$/, "export const 三态存占位词=async(词们)=>({ok:true,词们});export const 三态存敷衍词=async(词们)=>({ok:true,词们});export const 三态开驻场暂缓=async()=>({ok:true});export const 三态撤驻场暂缓=async(...a)=>{(window.__calls??=[]).push(['撤驻场暂缓',a]);return {ok:true}};export const 三态续驻场暂缓=async()=>({ok:true});");
   b.onLoad({ filter: /.*/, namespace: "fixture" }, a => ({ contents: a.pluginData, loader: "jsx", resolveDir: process.cwd() }));
 } };
 beforeAll(async () => {
   bundle = (await build({ stdin: { contents: `
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
     import RecycleTab from '@/app/(app)/settings/RecycleTab';import {默认三态规则} from '@/lib/project/org-rules';
-    window.__render=(开,超时回收开)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><RecycleTab value={{三态:{...默认三态规则,开},超时回收开,挡:null,占位词:[]}}/></App></ConfigProvider>);
+    window.__render=(开,超时回收开,驻场暂缓)=>createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN}><App><RecycleTab value={{三态:{...默认三态规则,开},超时回收开,挡:null,占位词:[],驻场暂缓}}/></App></ConfigProvider>);
   `, loader: "tsx", resolveDir: process.cwd() }, bundle: true, write: false, format: "iife", jsx: "automatic", alias: { "@": path.resolve("src") }, define: { "process.env.NODE_ENV": '"production"' }, plugins: [plugin], logLevel: "silent" })).outputFiles[0].text;
   browser = await chromium.launch();
 }, 120_000);
@@ -196,3 +196,36 @@ it("确认框在 Windows 常见宽度（1024 / 1280 / 1366）不溢出、页面�
     } finally { await page.close(); }
   }
 }, 60_000);
+
+it("[T-0857] 驻场暂缓撤销：过了开始日的先选「已回岗 / 填错了」，没选点不了；填错了带上那段的开始日；当天开始的直接撤", async () => {
+  for (const w of [1280, 390]) {
+    const { page, errors } = await open(true, undefined, w);
+    try {
+      const 行 = (userId: string, 起日: string, 到期日: string) => ({ 态: "暂缓中", userId, 起日, 到期日, 续了几次: 0 });
+      await page.evaluate((x) => { document.getElementById("root")!.id = "旧"; document.getElementById("旧")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
+        { 今天: "2000-01-11", 概览: [行("u1", "2000-01-01", "2000-01-15"), 行("u2", "2000-01-11", "2000-01-25")], 名们: { u1: "某某超长名字的外派负责人", u2: "小乙" }, 候选: [] });
+      const 撤 = page.getByRole("button", { name: "撤销（回岗）" });
+      const 撤了 = async () => (await 调用们(page)).filter((c) => c[0] === "撤驻场暂缓").map((c) => c[1]);
+      await expect.poll(() => page.getByTestId("onsite-status").count()).toBe(2);
+      await page.getByRole("button", { name: /^撤\s?销$/ }).click();
+      const 框 = page.getByRole("dialog");
+      await 框.waitFor();
+      const 盒 = (await 框.boundingBox())!;
+      expect(盒.x).toBeGreaterThanOrEqual(0);
+      expect(盒.x + 盒.width).toBeLessThanOrEqual(w);
+      expect(await 框.getByRole("button", { name: "撤销暂缓" }).isDisabled()).toBe(true);
+      await 框.getByRole("radio", { name: "填错了" }).click();
+      await 框.getByRole("button", { name: "撤销暂缓" }).click();
+      await 框.waitFor({ state: "detached" });
+      expect(await 撤了()).toEqual([["u1", "2000-01-01"]]);
+      await page.getByRole("button", { name: /^撤\s?销$/ }).click();
+      await page.getByRole("dialog").getByRole("radio", { name: "已回岗" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "撤销暂缓" }).click();
+      await page.getByRole("dialog").waitFor({ state: "detached" });
+      await 撤.click();
+      await expect.poll(async () => (await 撤了()).length).toBe(3);
+      expect((await 撤了()).slice(1)).toEqual([["u1"], ["u2"]]);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }
+});

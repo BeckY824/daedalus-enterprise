@@ -5,6 +5,7 @@
  *   - 只有系统管理员（业务角色判，没设业务角色就没权限）能打 / 撤 / 续，不设申请入口；打、撤、续、到期都写操作日志
  *   - 暂缓中：他名下客户状态「驻场暂缓」，计时停住、不进沉睡待定 / 即将回收、不发回收提醒、夜扫不收（算三态 返回 不计时）
  *   - 撤销 / 到期后：接着原来的天数走，暂缓那整段天数不算（基准日顺延，同「推后天数」做法，见 tri-state.ts 驻场暂缓顺延天）
+ *   - 撤销时说明是填错了（人或日期不对，T-0857）：这一段整个去掉，不进历史，名下客户的计时和从没设过一样；真的回岗才按上一条算
  *   - 暂缓期间有有效沟通：从那天起照常重新算第 0 天（不再扣暂缓天数）
  *   - 一次最多 14 天（E-680），开始日由系统管理员在设置页手填（不填不生效，不自动给任何人打）；开始日可以是过去的日子（补设：从那天起算暂缓，
  *     到期 = 开始 + 14 天，到期日已过的不让设；区间内已发的提醒不撤回，补设那一刻不补发、不集中弹）；到期前 2 天预告、到期自动恢复计时，
@@ -239,8 +240,11 @@ export async function 开驻场暂缓(me: 谁, userId: string, 起日: string, �
   return { ok: true, 到期日 };
 }
 
-/** 撤：回岗，今天起恢复计时（接着原来的天数走）。这位没有在暂缓中的 = 拒 */
-export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = new Date()): Promise<暂缓结果> {
+/**
+ * 撤：回岗，今天起恢复计时（接着原来的天数走）。这位没有在暂缓中的 = 拒。
+ * 填错的起日（T-0857）：给了 = 不是回岗，是当初填错了，整段去掉、当没设过；值是页面上那一段的开始日，对不上（刚被别人换掉）= 拒
+ */
+export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = new Date(), 填错的起日?: string): Promise<暂缓结果> {
   const org = await 读组织();
   const 表 = await 读名表();
   const 今天 = beijingDay(现在);
@@ -248,9 +252,11 @@ export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = ne
   const r = await 改存档(me, org, (存) => {
     const 在 = 占用中(存, 今天, userId);
     if (!在) return "这位现在没有在驻场暂缓";
+    if (填错的起日 !== undefined && 填错的起日 !== 在.起日) return "这一段暂缓刚被改过，请刷新后再看";
     撤的 = 在;
     // 还没开始的（起日在以后）：取消，不进历史、不影响任何人
-    if (今天 < 在.起日) return { ...存, 当前们: 存.当前们.filter((c) => c.userId !== userId) };
+    // 填错了的：同样整条去掉，已过去的天数也不算冻结
+    if (今天 < 在.起日 || 填错的起日 !== undefined) return { ...存, 当前们: 存.当前们.filter((c) => c.userId !== userId) };
     return { ...存, 当前们: 存.当前们.map((c) => (c.userId === userId ? { ...在, 撤销日: 今天 } : c)) };
   });
   if (!r.ok) return r;
@@ -259,7 +265,9 @@ export async function 撤驻场暂缓(me: 谁, userId: string, 现在: Date = ne
     await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: c!.userId, summary: `驻场暂缓：取消 ${名字(表, c!.userId)} 排在 ${c!.起日} 的暂缓（还没开始）`, detail: { 驻场暂缓: "取消", 起日: c!.起日 } });
     return { ok: true, 到期日: c!.到期日 };
   }
-  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: c!.userId, summary: `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓，${今天} 起恢复计时（暂缓 ${c!.起日} ～ ${今天} 的天数不算）`, detail: { 驻场暂缓: "撤销", 起日: c!.起日, 撤销日: 今天 } });
+  await recordAudit({ user: { id: me.id, name: me.name ?? "" }, action: "update", entity: "User", entityId: c!.userId, summary: 填错的起日 !== undefined
+    ? `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓（填错了，${c!.起日} 起的这一段当没设过，计时照常算）`
+    : `驻场暂缓：撤销 ${名字(表, c!.userId)} 的暂缓，${今天} 起恢复计时（暂缓 ${c!.起日} ～ ${今天} 的天数不算）`, detail: { 驻场暂缓: 填错的起日 !== undefined ? "填错撤销" : "撤销", 起日: c!.起日, 撤销日: 今天 } });
   await 重算名下(c!.userId, 现在);
   return { ok: true, 到期日: c!.到期日 };
 }

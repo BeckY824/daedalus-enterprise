@@ -3,7 +3,9 @@
  * 当场点一下，给全部在岗系统管理员发一条站内通知（走 notify，飞书推送和别的通知一样），带客户号、客户名、申请人、申请时刻，点进去落到该客户。
  * - 不是审批流：不记申请表，写一行操作日志（action = restore-request）；不改恢复权限，仍只有系统管理员 / 回收站副手能恢复
  * - 界面只传号码（类型 + 值），不传客户 id：申请人看不到无效客户的其他信息；服务端重查、确认这个号码当前确实撞到一家已标无效的公海客户才发
- * - 同一人对同一客户 24 小时内只发一次，再点说「已申请过，等系统管理员处理」
+ * - 同一人对同一客户 24 小时内只发一次，再点说「已申请过，等系统管理员处理」（被驳回的说「已被驳回」）；
+ *   这期间客户恢复过、又被标无效的是另一回事，照常再发（T-0856）
+ * - 设了业务线的回收站副手撞上别线的无效客户：自己恢复不了（P-公海-07），和销售一样能申请（T-0856）
  * - 系统管理员恢复后（pool/actions 恢复有效客户）给 30 天内申请过的人回一条「你申请恢复的客户 NO.xxx 已恢复」，一次申请只回一次
  * - 驳回（E-599 二）：收到申请的系统管理员判定这个客户确实无效，写一句理由驳回，给还在等的申请人各发一条「未恢复」；
  *   驳回和恢复互斥：已恢复的不能驳回、已驳回的申请不再收「已恢复」回执、同一批申请重复驳回只生效一次；写操作日志 restore-reject
@@ -14,12 +16,12 @@ import { recordAudit } from "@/lib/audit";
 import { 客户编号显示 } from "@/lib/customer-no";
 import { businessDayjs } from "@/lib/business-clock";
 import { 企业版 } from "./switch";
-import { 读组织, 权限组织 } from "./org";
-import { 能恢复 } from "./permissions";
+import { 读组织 } from "./org";
 import { notify } from "./notify";
 import { 客户显名 } from "./customer-title";
 import { 号码型名打码 } from "@/lib/pool-phone-mask";
 import { 全公司查号, 首条撞的, type 验好的号 } from "./contact-dedupe";
+import { 查重可恢复 } from "./dedupe-claim";
 import { 系统管理员们 } from "./tri-state-people";
 import { getBusiness } from "@/lib/business";
 export { 默认驳回理由 } from "./dict-kinds";
@@ -141,17 +143,20 @@ export async function 申请恢复无效客户(me: 人, 号: 验好的号): Prom
   if ((await getBusiness()).projectMode !== true) return { ok: false, error: "企业版项目模式才有无效客户" };
   const 挑 = await 首条撞的(prisma, await 全公司查号(prisma, 号.类型, 号.值, 号.键));
   if (!挑?.pool || !挑.poolInvalidAt) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
-  if (能恢复(me, await 权限组织())) return { ok: false, error: 申请话.能自己恢复 };
-  const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true } });
+  // 和查重摆哪颗键同一把判断：有恢复权限、但客户是别线的，照样能申请
+  if (await 查重可恢复(me, 号)) return { ok: false, error: 申请话.能自己恢复 };
+  const 客户 = await prisma.customer.findUnique({ where: { id: 挑.id }, select: { id: true, name: true, shortName: true, customerNo: true, poolInvalidAt: true } });
   if (!客户) return { ok: true, 已不在: true, 提示: 申请话.不是无效 };
-  const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, select: { id: true } });
-  if (过) return { ok: true, 已申请过: true, 提示: (await 被驳回的申请ids(客户.id)).has(过.id) ? 申请话.已驳回 : 申请话.已申请过 };
+  const 过 = await prisma.auditLog.findFirst({ where: { action: 申请动作, entityId: 客户.id, userId: me.id, at: { gte: new Date(Date.now() - 去重毫秒) } }, orderBy: { at: "desc" }, select: { id: true, at: true } });
+  // 上次申请之后客户恢复过、又被标无效：上次那条已经办结，这是新的一次
+  const 又标过 = !!过 && !!客户.poolInvalidAt && 客户.poolInvalidAt > 过.at;
+  if (过 && !又标过) return { ok: true, 已申请过: true, 提示: (await 被驳回的申请ids(客户.id)).has(过.id) ? 申请话.已驳回 : 申请话.已申请过 };
   const 收 = 系统管理员们(await 读组织());
   if (!收.length) return { ok: false, error: 申请话.没人可通知 };
   const 号显 = 客户编号显示(客户);
   const 现在 = new Date();
   const 新记ids: string[] = [];
-  const 申请键 = `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 去重毫秒)}`;
+  const 申请键 = `restore-request:${客户.id}:${me.id}:${Math.floor(现在.getTime() / 去重毫秒)}${又标过 ? `:${过.id}` : ""}`;
   await notify(收, {
     kind: 申请通知种类,
     title: `${me.name} 申请恢复无效客户：${号码型名打码(客户显名(客户))}`,
