@@ -62,8 +62,8 @@ beforeAll(async () => {
 afterAll(async () => { await browser?.close(); });
 
 type 参 = { 页?: number; 总?: number; 词?: string; 多钮?: boolean };
-async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}, 留卡片 = false) {
-  const page = await browser.newPage({ viewport: { width, height: 900 } }); page.setDefaultTimeout(5000);
+async function 开(width: number, 参: 参 = {}, 设: Record<string, unknown> = {}, 留卡片 = false, 触屏 = false) {
+  const page = await browser.newPage({ viewport: { width, height: 900 }, ...(触屏 ? { hasTouch: true, isMobile: true } : {}) }); page.setDefaultTimeout(5000);
   const errors: string[] = []; page.on("pageerror", e => errors.push(e.message));
   await page.route("http://export-picked.test/**", r => r.fulfill({ contentType: "text/html", body: "<meta charset='utf-8'><style>body{margin:0}</style><div id='root'></div>" }));
   await page.goto("http://export-picked.test"); await page.addStyleTag({ content: 读全局样式() }); await page.addScriptTag({ content: 列表包 });
@@ -174,5 +174,20 @@ for (const w of [390, 768, 1024]) for (const 多钮 of [false, true]) it(`${w} �
       await expect.poll(async () => (await 导钮(page).boundingBox())!.width).toBe(原宽);
     }
     expect(errors).toEqual([]);
+  } finally { await page.close(); }
+});
+
+it("1024 宽触屏平板：没勾选时导入、导出两颗点击区都不小于 44×44；勾选后看得见字、仍不小于 44 高", async () => {
+  const { page } = await 开(1024, { 总: 60 }, {}, false, true);
+  try {
+    expect(await page.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+    for (const i of [0, 1]) {
+      const 框 = (await page.locator(".cust-head-io").nth(i).boundingBox())!;
+      expect(框.width, `第 ${i + 1} 颗宽`).toBeGreaterThanOrEqual(44);
+      expect(框.height, `第 ${i + 1} 颗高`).toBeGreaterThanOrEqual(44);
+    }
+    await 勾(page, ["c1", "c3"]);
+    await expect.poll(() => 可见字(page)).toMatch(/^导出勾选的 \d+ 位$/);
+    expect((await 导钮(page).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   } finally { await page.close(); }
 });
