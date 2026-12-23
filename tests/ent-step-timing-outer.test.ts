@@ -53,6 +53,10 @@ describe("计整次（纯）", () => {
     expect(await 计整次(头, async () => { throw 错; }).then(() => null, (e: unknown) => e)).toBe(错);
     expect(行们.map((r) => r.成败)).toEqual(["成", "被拦", "没变", "成", "被拦", "抛错"]);
     expect(行们[1].从).toBe("没读到");
+    // 送市场复核 / 总管理终判：节点没动，单独写「送复核」；销售自己建的当场结束，照旧是「成」
+    行们.length = 0;
+    for (const x of [{ 送复核: "市场复核" }, { 送复核: "总管理终判" }, { 已结束: true }]) await 计整次(头, async () => ({ ok: true, 变了: true, ...x }));
+    expect(行们.map((r) => r.成败)).toEqual(["送复核", "送复核", "成"]);
   });
   it("界面交上来的乱字不进日志：不认识的阶段、节点、结局写「其他」，编号不像编号的写空", async () => {
     await 计整次({ ...头, projectId: "编造客户丙 138", 到: { phase: "编造客户丙", node: "编造项目丁", result: "987654" } }, async (记从) => { 记从({ phase: "订单", node: "尾款结算", result: "交付结清" }); return { ok: false }; });

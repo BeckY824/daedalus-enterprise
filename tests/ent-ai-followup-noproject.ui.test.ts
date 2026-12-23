@@ -93,15 +93,16 @@ it("没项目、我不能建项目：不给入口，写「请联系负责人先�
   } finally { await page.close(); }
 });
 
-it("项目都在公海（T-0849）：说项目在公海，不说还没有项目；能不能建两种尾巴照旧，不撑宽（390 / 1280）", async () => {
+it("项目都在公海（T-0849）：说项目在公海，不说还没有项目；能建的给入口，不能建的只说请负责人处理，不撑宽（390 / 1280）", async () => {
   for (const w of [390, 1280]) for (const 能建项目 of [true, false]) {
-    const { page, errors } = await open(w, { ok: true, 项目们: [], 能建项目, 没项目话: "这位客户的项目在公海，先领取项目或新建一个，再记沟通" });
+    const 话 = 能建项目 ? "这位客户的项目在公海，先领取项目或新建一个，再记沟通" : "这位客户的项目在公海，请联系负责人处理";
+    const { page, errors } = await open(w, { ok: true, 项目们: [], 能建项目, 没项目话: 话 });
     try {
-      const 说 = page.getByRole("note").filter({ hasText: "这位客户的项目在公海，先领取项目或新建一个，再记沟通" });
+      const 说 = page.getByRole("note").filter({ hasText: 话 });
       await 说.waitFor();
       expect(await page.getByText("还没有项目").count()).toBe(0);
       expect(await 说.getByRole("link", { name: "去建项目" }).count()).toBe(能建项目 ? 1 : 0);
-      expect((await 说.innerText()).includes("请联系负责人先建项目")).toBe(!能建项目);
+      if (!能建项目) expect((await 说.innerText()).trim()).toBe(话);
       expect(await page.locator(".prop-ok").isDisabled()).toBe(true);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       expect(errors).toEqual([]);

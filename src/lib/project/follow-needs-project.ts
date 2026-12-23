@@ -23,6 +23,9 @@ import { 待分配不能动 } from "../enterprise/await-assign";
 import { 不是同号留痕SQL } from "../enterprise/same-number-mark";
 import { 本套名, 字典of } from "./nodes";
 import { 在推项目条件 } from "./active";
+import { 回避人of } from "./pool-owner";
+import { 拦原负责人 } from "../enterprise/pool-rules";
+import { 沟通原负责项目在公海话, 项目在公海请负责人话, 没在推项目请负责人话 } from "./follow-needs-project-text";
 
 export { 售后回访名, 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话, 下次回访日期不对话, 下次回访早于今天话, 售后回访主题 } from "./follow-needs-project-text";
 import { 交付结清要售后回访话, 请选在推或售后话, 售后只在交付结清话, 售后不能记话, 售后客户在公海话 } from "./follow-needs-project-text";
@@ -129,14 +132,14 @@ export function 按最近在跟排<T extends { id: string; updatedAt: Date }>(�
  * 售后 = 我能记售后回访的交付结清项目（客户在公海时为空），另列一组，自动挂不从这里挑。
  * 现在：注入的时钟（测试用），只影响「最近在跟」不算将来才发生的沟通
  */
-export async function 可记沟通项目们(me: 谁, customerId: string, 现在: Date = new Date()): Promise<{ 总数: number; 在推数: number; 公海数: number; 占位数: number; 可记: 可记项目[]; 售后: 可记项目[] }> {
+export async function 可记沟通项目们(me: 谁, customerId: string, 现在: Date = new Date()): Promise<{ 总数: number; 在推数: number; 公海数: number; 领不回数: number; 占位数: number; 可记: 可记项目[]; 售后: 可记项目[] }> {
   const org = await 权限组织();
   // 组员不一定看得到这位客户（P-看-08 连带只读）：项目按客户 id 取全，能不能记下面逐个判
   const 们 = await 看全部(() => prisma.project.findMany({
     where: { customerId },
     orderBy: { updatedAt: "desc" },
     take: 200,
-    select: { id: true, name: true, createdAt: true, updatedAt: true, phase: true, node: true, ownerId: true, pooledAt: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
+    select: { id: true, name: true, createdAt: true, updatedAt: true, phase: true, node: true, ownerId: true, pooledAt: true, poolPrevOwnerId: true, awaitAssignAt: true, result: true, members: { where: { userId: me.id }, select: { inviteStatus: true } } },
   }));
   const 在推 = 们.filter((p) => !p.result && !p.pooledAt);
   const 交付 = 企业版() ? 们.filter((p) => 是交付(p.result)) : [];
@@ -148,6 +151,8 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
     总数: 们.length,
     在推数: 在推.length,
     公海数: 们.filter((p) => !p.result && p.pooledAt).length,
+    // 公海里我是原负责人、还领不回的几个（同 领一个公海项目 的拦法）：只用来把话说准
+    领不回数: 拦原负责人() ? 们.filter((p) => !p.result && p.pooledAt && 回避人of(p, p.ownerId) === me.id).length : 0,
     // 在推项目里我占着待分配的几个：只用来把「都不能记」的提示说准（不影响权限判断）
     占位数: 企业版() ? 在推.filter((p) => 占着待分配(me, p)).length : 0,
     可记: 排好.map((p) => ({ id: p.id, name: p.name, 阶段: `${p.phase} · ${p.node}`, 建: p.createdAt.getTime() })),
@@ -155,10 +160,14 @@ export async function 可记沟通项目们(me: 谁, customerId: string, 现在:
   };
 }
 
-/** 名下有项目、只是一个在推的都没有（T-0849）：卡上照实说在公海 / 没有在推的；真没项目、或有在推只是我记不了的回 undefined，卡上照旧那句 */
-export function 没在推的话(们: { 总数: number; 在推数: number; 公海数: number }): string | undefined {
+/** 名下有项目、只是一个在推的都没有（T-0849）：卡上照实说在公海 / 没有在推的；真没项目、或有在推只是我记不了的回 undefined，卡上照旧那句。
+ * 不能建项目的只说请负责人处理；在公海的全是我原来负责的（领不回）只说新建。这句说得出别人项目的状态：调用方先核过看得到这位客户才能给 */
+export function 没在推的话(们: { 总数: number; 在推数: number; 公海数: number; 领不回数: number }, 能建项目: boolean): string | undefined {
   if (!们.总数 || 们.在推数) return undefined;
-  return 们.公海数 === 们.总数 ? 沟通项目都在公海话 : 沟通没在推项目话;
+  const 都在公海 = 们.公海数 === 们.总数;
+  if (!能建项目) return 都在公海 ? 项目在公海请负责人话 : 没在推项目请负责人话;
+  if (!都在公海) return 沟通没在推项目话;
+  return 们.领不回数 === 们.公海数 ? 沟通原负责项目在公海话 : 沟通项目都在公海话;
 }
 
 /**

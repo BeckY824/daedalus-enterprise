@@ -880,7 +880,7 @@ export default function ProposalCard({
                 {(跟进客户 && 项目缓存[跟进客户]?.没项目话) || 沟通没项目话}
                 {跟进能建项目
                   ? <>{" "}<Link href={`/customers/${draft.customerId}?建项目=1`}>去建项目<LinkPending /></Link>{" "}<QuickNurture 样="链接" customerId={draft.customerId} on建好={(r) => set项目缓存((m) => ({ ...m, [draft.customerId]: { 项目们: r.项目们, 能建: true, 建好: 建好话(r) } }))} /></>
-                  : `（${请负责人建项目话}）`}
+                  : 跟进客户 && 项目缓存[跟进客户]?.没项目话 ? null : `（${请负责人建项目话}）`}
               </div>
             )}
           </>

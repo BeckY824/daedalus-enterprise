@@ -15,8 +15,8 @@ export const 慢步毫秒 = 500;
 /** 第几轮 = 第几次进到事务里（撞锁会整段重来）；不在 改节点 的事务里的步没有这一格 */
 export type 慢步记录 = { 事件: "改节点慢步"; 步名: string; 毫秒: number; projectId: string; 第几轮?: number };
 
-/** 成 = 做成了（预检：放行）；没变 = 本来就在那一格；被拦 = 回了原因（预检：还差几项也算）；抛错 = 往外抛了 */
-export type 整次记录 = { 事件: "改节点整次"; 步名: "改项目节点" | "看板推进预检"; 毫秒: number; 入口: 拦截入口; 从: string; 到: string; 成败: "成" | "没变" | "被拦" | "抛错"; projectId: string };
+/** 成 = 做成了（预检：放行）；没变 = 本来就在那一格；被拦 = 回了原因（预检：还差几项也算）；抛错 = 往外抛了；送复核 = 改送市场复核 / 总管理终判，节点还没动 */
+export type 整次记录 = { 事件: "改节点整次"; 步名: "改项目节点" | "看板推进预检"; 毫秒: number; 入口: 拦截入口; 从: string; 到: string; 成败: "成" | "没变" | "被拦" | "抛错" | "送复核"; projectId: string };
 
 const 默认计时器 = (): number => performance.now();
 const 默认输出 = (行: 慢步记录): void => { console.warn(`[改节点慢步] ${JSON.stringify(行)}`); };
@@ -64,8 +64,9 @@ function 位置字(p: unknown): string {
 }
 
 function 成败of(r: unknown, 步名: 整次记录["步名"]): 整次记录["成败"] {
-  const x = (r ?? {}) as { ok?: unknown; 变了?: unknown; 还差?: unknown };
+  const x = (r ?? {}) as { ok?: unknown; 变了?: unknown; 还差?: unknown; 送复核?: unknown };
   if (x.ok !== true || (Array.isArray(x.还差) && x.还差.length)) return "被拦";
+  if (x.送复核) return "送复核";
   return 步名 === "改项目节点" && !x.变了 ? "没变" : "成";
 }
 
