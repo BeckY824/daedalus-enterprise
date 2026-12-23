@@ -6,6 +6,7 @@ import { 签约日期开着 } from "@/lib/project/sign-date-on";
 import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 挡字段 } from "@/lib/enterprise/field-perm";
 import { 能管项目 } from "./db";
 import type { Prisma } from "@/generated/prisma";
@@ -21,7 +22,7 @@ export async function 存签约日期(me: 谁, projectId: string, 输入: unknow
   if (!认.ok) return { ok: false, error: 认.error };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { id: true, name: true, ownerId: true, pooledAt: true, customerId: true, signDate: true, phase: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
-  if (!能管项目(me, p, await 权限组织())) return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
+  if (!能管项目(me, p, await 权限组织())) return { ok: false, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(await 权限组织(), me.id, "只有项目负责人能改") };
   if (认.值 === null && p.phase === "订单") return { ok: false, error: 订单清空话 }; // 232：订单阶段只许改、不许清空
   const 挡 = await 挡字段(me.id, ["商机金额"]); // 和合同金额同一级
   if (挡) return { ok: false, error: 挡 };

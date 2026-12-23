@@ -17,7 +17,7 @@ import { 原负责人挡着 } from "@/lib/project/pool-owner";
 import type { 归属 } from "@/lib/attachment-rules";
 import { 能改这条沟通 } from "@/lib/enterprise/follow-perm";
 import { 沟通附件删权of } from "@/lib/enterprise/follow-attach-del";
-import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
+import { 能管公海, 能删除, 能改客户, 没设业务角色, 只读角色, 只读话of, 只看的人, 只看某人话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 只有总管理能删话 } from "@/lib/enterprise/soft-delete";
 import { 公海事项锁话 } from "@/lib/enterprise/colleague-item";
 import { 能往项目记沟通, 核售后回访, 核沟通项目 } from "@/lib/project/follow-needs-project";
@@ -115,7 +115,7 @@ async function 企业版改附件挡(要改: true | "删", 客户: string | null
   if (要改 === "删" && 能删除(我, org, c && !c.pool ? c.salesOwnerId : null)) return null;
   if (!c) return 没挂客户的线索挡(我, org, 要改, 线索);
   if (c.pool) return 要改 === "删" ? 只有总管理能删话 : 公海事项锁话;
-  return 能改客户(我, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 要改 === "删" ? "只有负责人能删附件" : "只有负责人能改附件";
+  return 能改客户(我, { salesOwnerId: c.salesOwnerId, 在公海: false }, org) ? null : 只看换话(org, 我.id, 要改 === "删" ? "只有负责人能删附件" : "只有负责人能改附件");
 }
 
 /** 没挂客户的线索上的附件能不能传、删：改得了这条线索才行（同上 企业版改附件挡）。只读角色、只看某人先给各自那句话 */
@@ -132,7 +132,7 @@ async function 认项目(projectId: string, 要改: boolean, 查被遮 = false):
   if ("错" in 底) return 底;
   const { 我, p } = 底;
   if (查被遮 && (await 项目附件被遮(我, p.id))) return 被遮话;
-  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改", 状态: 403 };
+  if (要改 && !能管项目(我, p, await 权限组织())) return { 错: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(await 权限组织(), 我.id, "只有项目负责人能改") : "只有项目负责人、老板或主管能改", 状态: 403 };
   return { 叫法: `项目「${p.name}」`, ...(底.只本人传的 ? { 只本人传的: 底.只本人传的 } : {}) };
 }
 /** 认项目 的「看」那半：看得到就给我和项目（要改 再在上面判 能管项目）。项目附件入口 看、改一起问，只走一遍这半（11-12 客户详情速度） */

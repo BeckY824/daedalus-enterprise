@@ -11,7 +11,7 @@ import { 项目画像项, 字典定义 } from "@/lib/enterprise/dict-kinds";
 import { 读现值, 同值 } from "./profile-suggest";
 import { 能管项目 } from "./db";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 没设业务角色, 能领公海, 只读角色, 能进设置, 能看项目, 权限项目选, 带已加入, 只看的人, 只看某人话 } from "@/lib/enterprise/permissions";
 import { 公海规则 } from "@/lib/enterprise/pool-rules";
 import { 历史负责人 } from "./pool-owner";
 import { 项目管不了话, 写入人管不了话, 推进下一步, 改过下一步, type 撤销指引 } from "./profile-undo-hint";
@@ -188,7 +188,7 @@ export async function 取补画像记录们(projectId: string, 筛?: { 谁?: str
     const 还能退 = 画.可撤 !== false && 写入.some((w) => !项态[w.键]);
     if (还能退 && 看 && 行.userId === 看.id && !能管) {
       const 异议 = await 取异议();
-      指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, ...(await 取领情况()), ...(异议 ? { 异议 } : {}) });
+      指引.项目 = 项目管不了话({ 负责人名, 在公海, 自己负责, 只看话: 只看的人(org, 看.id) && 只看某人话, ...(await 取领情况()), ...(异议 ? { 异议 } : {}) });
     }
     if (画.可撤 === false) 指引.推进 = 推进下一步({ 能管, 能看, 负责人名, 在公海, 自己负责, ...(在公海 && !能管 ? await 取领情况() : { 能领: false, 自己放的: false }) });
     for (const w of 写入) {
@@ -277,7 +277,7 @@ export async function 取撤销现况(me: Parameters<typeof 能管项目>[0], pr
   const 自己放的 = 在公海 && !公海规则.原负责人能领回 && (await 历史负责人(prisma, projectId)) === me.id;
   const 能领 = 在公海 && !自己放的 && !没设业务角色(org, me.id) && !只读角色(me, org) && 能领公海(me, org);
   const 口 = 负责人名 ? await 项目异议入口of(me.id, projectId) : null;
-  return { 能管, 能看, 在公海, 负责人名, 自己负责, 自己放的, 能领, 异议id: 口 && !口.待裁定 ? 口.id : null, 待裁定: !!口?.待裁定 };
+  return { 能管, 能看, 在公海, 负责人名, 自己负责, 只看话: 只看的人(org, me.id) && 只看某人话, 自己放的, 能领, 异议id: 口 && !口.待裁定 ? 口.id : null, 待裁定: !!口?.待裁定 };
 }
 
 /** 一次补画像里「又改过」的各项的下一步（键 → 第二行；谁、什么时候改成了什么，查得到才写） */

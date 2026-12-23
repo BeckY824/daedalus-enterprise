@@ -116,7 +116,7 @@ import type { EntTransferObjection, Prisma } from "@/generated/prisma";
 import { 客户状态自动 } from "@/lib/enterprise/cust-status-auto-db";
 import { 原状态记到出公海痕, 项目痕原状态, 写回出公海前状态 } from "@/lib/enterprise/cust-status-undo";
 import { 交接通知, 分给你通知, 收回分给你通知, 改负责人通知, 同事待分配随客户通知, 市场改分通知 } from "@/lib/enterprise/notice-sources";
-import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
+import { 记新建指定分配 } from "@/lib/enterprise/direct-assign"; import { 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 认新客户分配, 落新客户分配, 新客户建好再分, type 新客户分配交 } from "@/lib/project/new-cust-assign";
 import { 同号再次录入 } from "@/lib/enterprise/same-number-collab";
 import { 是占位号, 占位号提示 } from "@/lib/placeholder-phone";
@@ -797,7 +797,7 @@ export async function saveCustomer(input: CustomerInput, 接着?: unknown, 入�
   if (salesOwnerId !== 改前?.salesOwnerId) {
     // 编辑换负责人、新建给别人 = 接收，回收暂停的人也挡（Even：暂停接收新的分配和转让）；新建给自己不挡「暂停接收」，但关了接收的人自建自己名下的另判 自建不接收问题（建档向导、市场选了分配方式的已在前面判过，跳过）
     const 不行 = 改前 || salesOwnerId !== me.id ? await 不能接收(salesOwnerId, 接收方式of(me.id, salesOwnerId), 改前 ? await 手工退回放行手拨(prisma, me.id, salesOwnerId, { customerIds: [改前.id] }) : false) : (await 不能当负责人(salesOwnerId)) ?? (已判负责人(接着) || 新分配 ? null : await 自建不接收问题(me.id, salesOwnerId));
-    if (不行) return { ok: false, error: 不行 };
+    if (不行) return { ok: false, error: 不行 }; if (!改前 && salesOwnerId !== me.id) { const 满 = await 指定满额问题(salesOwnerId); if (满) return { ok: false, error: 满 }; } // T-0835：新建直接给别人
     // T-0226：已分出的客户负责人只能是销售（编辑客户换负责人）
     if (改前) { const 非销售 = await 客户分出后只能销售(salesOwnerId, [改前.id]); if (非销售) return { ok: false, error: 非销售 }; }
     // 1212A-70：不跨业务线当负责人（改负责人按库里这位客户的线；新建给别人按表单选的业务线；新建自己名下的由 新建别线问题 管，E-1246 已接）

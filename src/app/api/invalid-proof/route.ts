@@ -9,7 +9,7 @@ import { 企业版 } from "@/lib/enterprise/switch";
 import { 视图拒绝响应 } from "@/lib/enterprise/view-as";
 import { getBusiness } from "@/lib/business";
 import { 权限组织 } from "@/lib/enterprise/org";
-import { 能管公海, 没设业务角色, 只读角色, 只看的人 } from "@/lib/enterprise/permissions";
+import { 能管公海, 没设业务角色, 只读角色, 只看的人, 只看换话 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 能管项目 } from "@/lib/project/db";
 
@@ -54,7 +54,7 @@ export async function POST(req: Request) {
   } else {
     const p = await prisma.project.findFirst({ where: { id: 项目参! }, select: { id: true, customerId: true, ownerId: true, pooledAt: true } });
     if (!p) return NextResponse.json({ error: "这个项目已经不在了，刷新看看" }, { status: 404 });
-    if (!能管项目(我, p, org)) return NextResponse.json({ error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" }, { status: 403 });
+    if (!能管项目(我, p, org)) return NextResponse.json({ error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, 我.id, "只有项目负责人能改") }, { status: 403 });
     customerId = p.customerId;
     projectId = p.id;
   }

@@ -68,7 +68,7 @@ import { 组织规则改动摘要 } from "@/lib/project/org-rules-diff";
 import { 读组织规则, 生效组织规则, 存组织规则 } from "@/lib/project/org-rules-store";
 import { 企业版 } from "@/lib/enterprise/switch";
 import { 能力, 能力表 } from "@/lib/capability";
-import { 不能新建项目话 } from "@/lib/enterprise/permissions";
+import { 不能新建项目话, 只看换话 } from "@/lib/enterprise/permissions";
 import { 看全部 } from "@/lib/team-scope";
 import { 是历史成交无合同 } from "@/lib/project/system-created";
 import { 补填留痕类 } from "@/lib/project/history-deal-fill";
@@ -77,7 +77,7 @@ import { 读组织, 权限组织 } from "@/lib/enterprise/org";
 import { 新数据渠道不行, 落到渠道 } from "@/lib/enterprise/channel-main";
 import { 是主渠道入口 } from "@/lib/enterprise/channel-main-core";
 import { 认渠道触点, 渠道触点们, 新建来源还差 } from "@/lib/enterprise/touchpoint";
-import { 指定问题 } from "@/lib/enterprise/assign-eta";
+import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
 import { 新建跨线问题, 新建别线问题, 定时建前问题 } from "@/lib/enterprise/owner-same-line-new";
 import { 客户跨线问题 } from "@/lib/enterprise/owner-same-line";
@@ -305,7 +305,7 @@ export async function 建档向导(输入: 建档向导输入) {
       // 参与状态要「正常」（11-18 第 8 题 B，和新线索列表「分配」一致：暂停、禁止的不能被指定）
       if (企业版()) {
         const org = await 读组织();
-        const 问题 = await 指定问题(org, 好.项目.ownerId);
+        const 问题 = (await 指定问题(org, 好.项目.ownerId)) ?? (await 指定满额问题(好.项目.ownerId));
         if (问题) return { ok: false as const, error: 问题 };
         // 市场成员指定分配也先定方向（P-转-26，11-20 3703 实操）：负责人要在所选方向（业务线内贸 / 外贸）能挑的人里，不然线会记错
         const 方向不符 = await 新建指定方向挡(me, org, 好.项目.ownerId, 好.企业?.业务线);
@@ -727,7 +727,7 @@ export async function 看板补必填料(projectId: string): Promise<
     return {
       ok: true, p, 联系人们,
       能就地改: 能改 && !p.pooled && !!p.企业版,
-      改不了话: p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
+      改不了话: p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改",
     };
   } catch {
     return { ok: false, error: "没读到这个项目，进项目里补" };
@@ -1781,7 +1781,7 @@ export async function 改项目下一步时间(projectId: string, 新墙钟: str
       if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
       if (p.pooledAt) return { ok: false, error: "这个项目在公海里，先领取再改" };
       if (p.result) return { ok: false, error: `这个项目已经结束（${p.result}），不能改下一步时间` };
-      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: "只有项目负责人能改" };
+      if (!能改项目下一步时间(me, p, org)) return { ok: false, error: 只看换话(org, me.id, "只有项目负责人能改") };
       // 没变不写。早于今天的拦截放在这之后：待办原样存回去（逾期的点开没改钟点）不算改
       if ((p.nextStepAt?.getTime() ?? null) === 新.getTime()) return { ok: true, 变了: false };
       const 新日 = 时刻转北京墙钟(新)?.slice(0, 10);

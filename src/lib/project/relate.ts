@@ -33,6 +33,7 @@ import { 公海名打码, 在公海的客户们 } from "@/lib/enterprise/phone-m
 import { 显名列 } from "@/lib/enterprise/customer-title";
 import type { 阶段字典 } from "./stage-dict";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 只看换话 } from "@/lib/enterprise/permissions";
 
 const 带池 = { ...显名列, pool: { select: { customerId: true } } };
 
@@ -47,7 +48,7 @@ const 项目不在 = { ok: false as const, error: "这个项目已经不在了�
 const 客户不在 = { ok: false as const, error: "这位客户已经不在了（或你看不到），刷新看看" };
 const 人不在 = { ok: false as const, error: "这位联系人已经不在了（或你看不到），刷新看看" };
 const 已关联 = { ok: false as const, error: "已经关联过了，刷新看看" };
-const 管不了 = (p: { pooledAt: Date | null }) => ({ ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? "只有项目负责人能改" : "只有项目负责人、老板或主管能改" });
+const 管不了 = (p: { pooledAt: Date | null }, org: Awaited<ReturnType<typeof 权限组织>>, 我: string) => ({ ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 企业版() ? 只看换话(org, 我, "只有项目负责人能改") : "只有项目负责人、老板或主管能改" });
 
 /** 多选：要是字符串数组；新选的得在启用着的里，已经存着的（停用了也算）不再对字典 */
 async function 认多选(kind: 字典种类, 名: string, v: unknown, 已有: readonly string[]): Promise<{ ok: true; 值: string | null } | { ok: false; error: string }> {
@@ -101,7 +102,7 @@ export async function 加关联客户(me: 谁, projectId: string, customerId: st
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, customerId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     if (现.customerId === customerId) return { ok: false as const, error: "这就是项目的主客户，直接在它那一行勾身份" };
     if (await tx.projectCustomer.findFirst({ where: { projectId: p.id, customerId }, select: { id: true } })) return 已关联;
     const 已有 = await tx.projectCustomer.count({ where: { projectId: p.id, customerId: { not: 现.customerId } } });
@@ -134,7 +135,7 @@ export async function 改客户身份(me: 谁, projectId: string, customerId: st
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, customerId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     const 有 = await tx.projectCustomer.findFirst({ where: { projectId: p.id, customerId }, select: { id: true } });
     if (有) await tx.projectCustomer.update({ where: { id: 有.id }, data: { roles: 身份.值 } });
     else if (customerId === 现.customerId) await tx.projectCustomer.create({ data: { projectId: p.id, customerId, roles: 身份.值 } });
@@ -155,7 +156,7 @@ export async function 解除关联客户(me: 谁, projectId: string, customerId:
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, customerId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     if (现.customerId === customerId) return { ok: false as const, error: "主客户解除不了，要换在「编辑项目」里换" };
     const n = await tx.projectCustomer.deleteMany({ where: { projectId: p.id, customerId } });
     if (!n.count) return { ok: false as const, error: "这家已经不在关联里了，刷新看看" };
@@ -182,7 +183,7 @@ export async function 加关联联系人(me: 谁, projectId: string, contactId: 
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, contactId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     if (现.contactId === contactId) return { ok: false as const, error: "这就是项目的主联系人，直接在它那一行改角色、立场" };
     if (await tx.projectContact.findFirst({ where: { projectId: p.id, contactId }, select: { id: true } })) return 已关联;
     const 已有 = await tx.projectContact.count({ where: { projectId: p.id, ...(现.contactId ? { contactId: { not: 现.contactId } } : {}) } });
@@ -224,7 +225,7 @@ export async function 改联系人角色立场(me: 谁, projectId: string, conta
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, contactId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     const 有 = await tx.projectContact.findFirst({ where: { projectId: p.id, contactId }, select: { id: true } });
     if (有) await tx.projectContact.update({ where: { id: 有.id }, data: 新 });
     else if (contactId === 现.contactId) await tx.projectContact.create({ data: { projectId: p.id, contactId, ...新 } });
@@ -245,7 +246,7 @@ export async function 解除关联联系人(me: 谁, projectId: string, contactI
   return 查完再写(async (tx) => {
     const 现 = await tx.project.findUnique({ where: { id: p.id }, select: { ownerId: true, pooledAt: true, contactId: true } });
     if (!现) return 项目不在;
-    if (!能管项目(me, 现, org)) return 管不了(现);
+    if (!能管项目(me, 现, org)) return 管不了(现, org, me.id);
     if (现.contactId === contactId) return { ok: false as const, error: "主联系人解除不了，要换在「编辑项目」里换" };
     const n = await tx.projectContact.deleteMany({ where: { projectId: p.id, contactId } });
     if (!n.count) return { ok: false as const, error: "这位已经不在关联里了，刷新看看" };

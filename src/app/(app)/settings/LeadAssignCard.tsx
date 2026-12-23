@@ -1,5 +1,6 @@
 "use client";
 
+import { 规则名话 } from "@/lib/enterprise/rules-table";
 import { useSettingsNote } from "./InlineNote";
 import { 空值符 } from "@/lib/empty-value";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -31,10 +32,12 @@ const 轮到格 = (x: 分配情况[number]["轮到"]) => (!x ? 空值符 : x ===
  * - 前面约几条（11-18 客户定第 2 题 A，assign-eta.ts）：按自动分配挑人规则估的「再分几条轮到他」；分配线索的人、总管理看全部，
  *   销售管理只看本组，别的行、不参加自动分配的人写「—」；系统里还没有分配记录写「暂无法估算」。
  */
-export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 只拨暂停 = false, 回收上限 = null, 仅回收暂停 = null }: {
+export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 只拨暂停 = false, 回收上限 = null, 仅回收暂停 = null, 规则没限额 = false }: {
   rows: 分配情况;
   /** 「线索分配」规则关着：只摆回收上限块和被暂停成员的确认恢复行（暂停照样生效，入口不能跟着关），不摆配额表；null = 正常 */
   仅回收暂停?: 回收暂停成员[] | null;
+  /** 没开通每人每月限额（T-0834）：规则关着时没有成员行带标记，由外面说 */
+  规则没限额?: boolean;
   /** 回收次数上限设置块（E-926）：系统管理员可改、市场管理只读；null = 不摆（销售管理的「线索配额」栏不摆） */
   回收上限?: 回收上限块 | null;
   不限额?: boolean;
@@ -149,7 +152,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
       )}
       {仅回收暂停 && (
         <div data-testid="org-recycle-only">
-          <p className="muted">「线索分配和配额」规则没开：配额和自动分配先不用，但回收次数已满的暂停照样生效，下面能确认恢复。</p>
+          <p className="muted">「{规则名话("线索分配", 规则没限额)}」规则没开：{规则没限额 ? "" : "配额和"}自动分配先不用，但回收次数已满的暂停照样生效，下面能确认恢复。</p>
           {仅回收暂停.length === 0 ? <p className="muted" data-testid="org-recycle-only-empty">现在没有因回收次数已满而暂停的人</p> : (
             <ul className="org-recycle-only-list">
               {仅回收暂停.map((m) => (

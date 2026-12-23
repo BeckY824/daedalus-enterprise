@@ -88,8 +88,8 @@ export const 是销售角色 = (org: 组织, id: string): boolean => 有(org, id
 export function 只看的人(org: 组织 | null, id: string): string | null {
   return (!老() && org?.只看某人?.get(id)) || null;
 }
-/** 设了「只看某人」的人写的时候那一句 */
-export const 只看某人话 = "你设了「只看某人」，只能看，不能改";
+/** 设了「只看某人」的人写的时候那一句；换话（T-0834）：原话说「只有负责人能改」，他自己就是负责人时说不通，换成这句 */
+export const 只看某人话 = "你设了「只看某人」，只能看，不能改", 只看某人要改话 = `${只看某人话}，要改请找管理员`, 只看换话 = (org: 组织 | null, id: string, 原: string): string => (只看的人(org, id) ? 只看某人要改话 : 原);
 
 /**
  * 不是企业版时的老规矩（团队版 / 老测试）：账号 ADMIN / MANAGER 放行，org 传不传都不看。

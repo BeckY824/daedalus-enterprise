@@ -182,11 +182,11 @@ describe("服务端拒，一行不写", () => {
     await 没动(y.id, 市场二);
   });
 
-  it("本月名额满、持有到上限：整笔回滚、不顺延给别人，不露数", async () => {
+  it("本月名额满、持有到上限：整笔回滚、不顺延给别人；名额满说和线索页同一句（T-0835），持有上限不露数", async () => {
     const x = await 公海客户();
     await 设(不设配额key, false);
     await prisma.entLeadQuota.create({ data: { userId: 甲.id, quota: 0, setById: 总管.id } });
-    expect(await x.领(甲.id)).toMatchObject({ ok: false, error: expect.stringContaining("名额已满") });
+    expect(await x.领(甲.id)).toMatchObject({ ok: false, error: expect.stringContaining("分满了：找他的上级调配额，或者分给别人") });
     await 没动(x.id);
     await 设("orgRules", { ...默认组织规则, 公海: { ...默认组织规则.公海, 持有上限开: true, 默认上限: 10, 每人上限: { [乙.id]: 0 } } });
     const r = await x.领(乙.id);

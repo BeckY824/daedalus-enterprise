@@ -57,7 +57,7 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 定分配方式, 建好再分, 新建分配方式数据, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 指定问题 } from "@/lib/enterprise/assign-eta";
+import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 项目分给你通知, 同事待分配随客户通知, type 留下的活 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 客户在市场手里, 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
@@ -295,7 +295,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 指定给别人 = 指定分配名 !== null && 项目.ownerId !== me.id;
     // 直接指定给别人：和建档向导、新线索列表同一条（11-18 第 8 题 B，审核追加）——只给参与状态正常的销售 / 销售管理
     if (指定给别人) {
-      const 问题 = await 指定问题(org, 项目.ownerId);
+      const 问题 = (await 指定问题(org, 项目.ownerId)) ?? (await 指定满额问题(项目.ownerId));
       if (问题) return { ok: false, error: 问题 };
     }
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建

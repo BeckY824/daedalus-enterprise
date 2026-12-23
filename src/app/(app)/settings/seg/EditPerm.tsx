@@ -28,6 +28,9 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
     set权限草稿({ 基于: 页面改权限, 表: { ...改权限, [项]: 新 } });
   };
   useDirtyMark("org-edit-perm", 改权限改了 ? 1 : 0);
+  // 没开通每人每月限额（T-0834）：「线索分配配额」那行收起；一行都不剩时整张卡不摆
+  const 行们 = 设置项们.filter((项) => 设置项[项].可选.length > 0 && !(value.没限额 && 项 === "线索配额"));
+  if (!行们.length) return null;
   return (
       <Card title="后台设置谁能改" extra={只看}>
         <p className="muted">
@@ -43,7 +46,7 @@ export default function EditPermCard({ ctx }: { ctx: OrgCtx }) {
               </tr>
             </thead>
             <tbody>
-              {设置项们.filter((项) => 设置项[项].可选.length > 0).map((项) => {
+              {行们.map((项) => {
                 const 谁 = 谁能改(改权限, 项);
                 const 可选: readonly 能改的人[] = 设置项[项].可选;
                 return (

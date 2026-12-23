@@ -11,6 +11,7 @@ import { prisma } from "@/lib/prisma";
 import { recordAudit } from "@/lib/audit";
 import { 看全部 } from "@/lib/team-scope";
 import { 权限组织 } from "@/lib/enterprise/org";
+import { 只看换话 } from "@/lib/enterprise/permissions";
 import { 能改项目下一步时间 } from "@/lib/project/db";
 import { 北京墙钟转时刻, 时刻转北京墙钟 } from "@/lib/project/time-fields";
 import { 解析下一步时间 } from "@/lib/project/next-step-time";
@@ -67,12 +68,12 @@ export async function 定计划落点(me: 我, customerId: string, 选的?: stri
     if (!它) return { ok: false, error: "选的项目不属于这位客户，刷新看看" };
     if (它.pooledAt || 它.result) return { ok: false, error: "选的项目已不在进行中（在公海或已有结局），不能写下一步" };
     const r = await 读计划可选项目(me, customerId);
-    if (!r.项目们.some((x) => x.id === 选)) return { ok: false, error: "只有项目负责人能改项目的下一步" };
+    if (!r.项目们.some((x) => x.id === 选)) return { ok: false, error: 只看换话(await 权限组织(), me.id, "只有项目负责人能改项目的下一步") };
     return { ok: true, 去: "项目", 项目: 选 };
   }
   const r = await 读计划可选项目(me, customerId);
   if (r.默认) return { ok: true, 去: "项目", 项目: r.默认 };
-  if (r.有进行中但不能写) return { ok: false, error: "只有项目负责人能改项目的下一步" };
+  if (r.有进行中但不能写) return { ok: false, error: 只看换话(await 权限组织(), me.id, "只有项目负责人能改项目的下一步") };
   return { ok: true, 去: "客户" };
 }
 
@@ -106,7 +107,7 @@ export async function 写项目下一步(me: 我, 项目id: string, 文字: stri
       if (!q) throw new 写不了("这个项目已经不在了，刷新看看");
       if (q.pooledAt) throw new 写不了("这个项目在公海里，先领取再改");
       if (q.result) throw new 写不了(`这个项目已经结束（${q.result}），不能改下一步`);
-      if (!能改项目下一步时间(me, q, org)) throw new 写不了("只有项目负责人能改项目的下一步");
+      if (!能改项目下一步时间(me, q, org)) throw new 写不了(只看换话(org, me.id, "只有项目负责人能改项目的下一步"));
       // AI 读到的、卡上显示的下一步是打码样子：没动的换回原文，动过还带码的拒，绝不落库
       const 换 = await 公海码换回(交回, q.nextStepText, async () => !!(await 看全部(() => tx.customerPool.findUnique({ where: { customerId: q.customerId }, select: { customerId: true } }))));
       if (换 === null) throw new 写不了(打码不能存话);
