@@ -137,7 +137,7 @@
 .ant-alert.ml-tip { margin-bottom: 14px; } /* 带上 .ant-alert：antd 后注入的 margin: 0 同权重会盖掉单独一个类 */
 /* 长说明收起：只露一句，点开看全 */
 .set-more { margin-bottom: 12px; color: var(--text-muted); }
-.set-more > summary { width: fit-content; min-height: var(--hit); line-height: var(--hit); cursor: pointer; color: var(--brand); }
+.set-more > summary { width: fit-content; min-height: var(--hit); line-height: 28px; cursor: pointer; color: var(--brand); }
 .set-more > p { margin: 4px 0 8px; overflow-wrap: anywhere; }
 @media (max-width: 767px), (pointer: coarse) { .set-more > summary { min-height: var(--hit-touch); line-height: var(--hit-touch); } }
 .ml-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2, 8px); margin-bottom: 12px; min-width: 0; }
