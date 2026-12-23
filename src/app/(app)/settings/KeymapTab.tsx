@@ -23,6 +23,16 @@ const 组: { 名: string; 项: { 键: string[]; 说明: string }[] }[] = [
     ],
   },
   {
+    名: "客户详情",
+    项: [
+      { 键: ["C"], 说明: "记一条沟通（正在打字、开着弹窗时不算）" },
+      { 键: ["T"], 说明: "新建待办" },
+      { 键: ["Alt", "↑"], 说明: "上一位客户（从客户列表点进来时）" },
+      { 键: ["Alt", "↓"], 说明: "下一位客户" },
+      { 键: ["Esc"], 说明: "收起最上面那一层；填过没存的先问一句" },
+    ],
+  },
+  {
     名: "问一句的时候",
     项: [
       { 键: ["Enter"], 说明: "发送" },
@@ -39,7 +49,8 @@ function 按中(键: string[], e: KeyboardEvent): boolean {
   const 要命令 = 键.includes("⌘") || 键.includes("Ctrl");
   if (要命令 !== (e.metaKey || e.ctrlKey)) return false;
   if (键.includes("Shift") !== e.shiftKey) return false;
-  const 主 = 键[键.length - 1];
+  if (键.includes("Alt") !== e.altKey) return false;
+  const 主 = ({ "↑": "ArrowUp", "↓": "ArrowDown", Esc: "Escape" } as Record<string, string>)[键[键.length - 1]] ?? 键[键.length - 1];
   return 主.length === 1 ? e.key.toLowerCase() === 主.toLowerCase() || (主 === "\\" && e.code === "Backslash") : e.key === 主;
 }
 
@@ -70,7 +81,7 @@ export default function KeymapTab() {
                 >
                   <div className="keymap-keys">
                     {x.键.map((k) => (
-                      <kbd key={k}>{k === "⌘" ? modifier.replace("+", "") : k}</kbd>
+                      <kbd key={k}>{k === "⌘" ? modifier.replace("+", "") : k === "Alt" && modifier === "⌘" ? "⌥" : k}</kbd>
                     ))}
                   </div>
                   <span><Shortcut>{x.说明}</Shortcut></span>

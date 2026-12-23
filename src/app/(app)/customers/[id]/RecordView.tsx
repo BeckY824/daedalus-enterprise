@@ -75,7 +75,7 @@ import RegionInlineField from "./RegionInlineField";
 import AiPanel from "./AiPanel";
 import { 登记智能总结 } from "@/lib/ai-float";
 import LinkedCustomers from "./LinkedCustomers";
-import { FoldSplit, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
+import { FoldSplit, 键属性, ProjectFold, 模块钮色, 计数题, type 连体主钮, type 连体色 } from "../../projects/[id]/ProjectFold";
 import 只显已填 from "../../projects/[id]/OnlyFilled";
 import { 客户详情左栏, 客户详情待办 } from "../../projects/[id]/card-names";
 import { 公海记沟通话, 别线不能领话, 沟通都不能记话, 售后回访名 } from "@/lib/project/follow-needs-project-text";
@@ -1282,7 +1282,7 @@ export default function RecordView({
       <div className="rec-side-t">
         <span>待办 {标题待办数 > 0 && 标题待办数}</span>
         {!只读 && (
-          <WhyOff why={待办挡话}><Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} disabled={!!待办挡话} onClick={() => setTaskOpen(true)}>
+          <WhyOff why={待办挡话}><Button type="link" size="small" style={{ padding: 0, height: "auto", fontWeight: 400 }} icon={<PlusOutlined />} disabled={!!待办挡话} {...键属性("T", 待办挡话 ? undefined : "新建待办")} onClick={() => setTaskOpen(true)}>
             新建待办
           </Button></WhyOff>
         )}
@@ -1489,7 +1489,7 @@ export default function RecordView({
           </Button>
         )}
         {!去项目跟进 && !全只读 && <Space.Compact>
-          <Button type="primary" onClick={() => openFollow(null)}>
+          <Button type="primary" {...键属性("C", "记录跟进")} onClick={() => openFollow(null)}>
             记录跟进
           </Button>
           <Dropdown
@@ -1871,7 +1871,7 @@ export default function RecordView({
         {项目区?.({
           全部沟通: <div className="proj-mod-body">{筛选条}{时间线}</div>,
           全部沟通数: `${history.rows.length + (被遮沟通?.条数 ?? 0)}${history.hasMore ? "+" : ""}`,
-          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 }) : null,
+          待办: 摆法.待办 ? 节(客户详情待办, 标题待办数, null, <div className="proj-mod-body" aria-label={客户详情待办}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话, 键: "T" }, 色: 模块钮色.待办 }) : null,
           开建项目: 能建项目 ? 开建项目 : null, 建项目挡话,
           全只读,
           提醒: 提醒条,
@@ -1951,9 +1951,9 @@ export default function RecordView({
                     </Button>
                   )}
                 </Space>
-              ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进 }, 色: 模块钮色.沟通 })}
+              ), <div className="proj-mod-body">{筛选条}{时间线}</div>, { 主: { 字: "新建沟通", onClick: 点跟进, 键: "C" }, 色: 模块钮色.沟通 })}
               {/* 待办单独一块（11-01 用户：「你看待办板块你就和沟通记录放一起了」），摆在沟通记录下面 */}
-              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话 }, 色: 模块钮色.待办 })}
+              {摆法.待办 && 节(去项目跟进 ? 客户详情待办 : "待办", 标题待办数, null, <div className="proj-mod-body" aria-label={去项目跟进 ? 客户详情待办 : "待办"}>{待办身}</div>, { 主: 只读 ? null : { 字: "新建待办", onClick: () => setTaskOpen(true), 原因: 待办挡话, 键: "T" }, 色: 模块钮色.待办 })}
             </>
           ) : (
             <>

@@ -2133,7 +2133,7 @@ export default function ProjectDetail({
       <button type="button" className={看全部沟通 ? "on" : undefined} aria-pressed={看全部沟通} onClick={() => { set看全部沟通(true); set搜(""); }}>这位客户全部</button>
     </span>
   );
-  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new", 主快捷: true } : 嵌入?.新建沟通 ? { 字: "新建沟通", onClick: 嵌入.新建沟通, disabled: 忙, testid: "cust-comm-new", 主快捷: true } : 售后钮;
+  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new", 主快捷: true, 键: 嵌入 ? "C" as const : undefined } : 嵌入?.新建沟通 ? { 字: "新建沟通", onClick: 嵌入.新建沟通, disabled: 忙, testid: "cust-comm-new", 主快捷: true, 键: "C" as const } : 售后钮;
   const 客户页售后 = 嵌入?.记售后回访 && !售后钮 ? { 字: "记售后回访", onClick: 嵌入.记售后回访, disabled: 忙, testid: "cust-after-sale-visit" }
     // 售后钮已占主按钮、字也是「记售后回访」：另一颗写清是别的项目，免得两颗同名
     : 售后钮 && 嵌入?.页签外售后回访 ? { 字: "其他项目售后回访", onClick: 嵌入.页签外售后回访, disabled: 忙, testid: "cust-after-sale-visit-other" } : null;

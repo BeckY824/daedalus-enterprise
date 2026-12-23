@@ -24,6 +24,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { DownOutlined, UpOutlined } from "@ant-design/icons";
+import { useModifierKey } from "@/components/Shortcut";
 import { LinkPending } from "@/components/NavProgress";
 import { useShellNavGo } from "@/lib/nav-pending";
 import { 地址快照, 定详情来源, 解析地址们, 记地址, 记详情来源, 读详情来源, 清详情来源, 进来的前一页, 列表主人, 页码of, type 详情来源 } from "@/lib/list-return";
@@ -135,6 +136,7 @@ function 点(d: 方向) {
 export default function CustomerStep({ customerId }: { customerId: string }) {
   const pathname = usePathname() ?? "";
   const 去页 = useShellNavGo();
+  const Alt键 = useModifierKey() === "⌘" ? "⌥" : "Alt+";
   const 态 = useSyncExternalStore(订阅, 快照, 服务端快照);
 
   useEffect(() => {
@@ -195,7 +197,8 @@ export default function CustomerStep({ customerId }: { customerId: string }) {
         className="rec-step-b"
         aria-label={到 ? `${名}客户` : `正在找${名}`}
         aria-busy={到 ? undefined : "true"}
-        title={到 ? 名 : `正在找${名}`}
+        title={到 ? `${名}（${Alt键}${d === "上" ? "↑" : "↓"}）` : `正在找${名}`}
+        aria-keyshortcuts={d === "上" ? "Alt+ArrowUp" : "Alt+ArrowDown"}
         data-testid={testid}
         onClick={(e) => {
           // 带修饰键（新窗口打开等）走浏览器默认——相邻还没回来时 href 是当前这位，不开（A4）；普通点击自己走游标，连点才按目标往后算
@@ -212,7 +215,7 @@ export default function CustomerStep({ customerId }: { customerId: string }) {
     );
   };
   return (
-    <nav className="rec-step" aria-label="按列表顺序换客户" data-testid="rec-step">
+    <nav className="rec-step" aria-label="按列表顺序换客户" data-testid="rec-step" data-moving={态.目标 !== customerId ? "" : undefined}>
       {一颗("上")}
       {一颗("下")}
     </nav>
