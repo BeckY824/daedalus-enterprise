@@ -69,10 +69,10 @@ beforeEach(async () => {
 
 describe("类型：号码类型字典默认六项", () => {
   it("顺序同取值表；工具参数的枚举也是这六项", () => {
-    const 六种 = ["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真"];
+    const 六种 = ["手机", "座机", "微信", "邮箱", "阿里国际站ID", "传真", "WhatsApp 用户名"];
     expect(线索号码种类.map((x) => x.名)).toEqual(六种);
-    expect(线索号码种类.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax"]);
-    expect(线索号码种类.some((x) => /whatsapp|telegram/i.test(x.kind + x.名))).toBe(false);
+    expect(线索号码种类.map((x) => x.kind)).toEqual(["phone", "landline", "wechat", "email", "wangwang", "fax", "wa_username"]);
+    expect(线索号码种类.some((x) => /^(whatsapp|telegram)$/i.test(x.kind) || /^(whatsapp|telegram)$/i.test(x.名))).toBe(false);
     const numbers = SCHEMAS.propose_lead.properties.numbers as { items: { properties: { type: { enum: string[] } } } };
     expect(numbers.items.properties.type.enum).toEqual(六种);
     // 老的电话 / 微信 / 邮箱 / WhatsApp 格不再给模型（不然两处都填、对不上）

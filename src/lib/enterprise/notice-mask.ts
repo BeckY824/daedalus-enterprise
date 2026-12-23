@@ -470,13 +470,16 @@ export function 逐个微信号(s: string, 换: (账号: string) => string): str
   if (!s) return s;
   const 影 = 全角转半角(匹配用(s));
   const 前缀 = "(?<![A-Za-z])(?:微信号?|威信|薇信|v\\s*信|vx|wx(?!id_)|we\\s*chat|weixin|wechat|加\\s*v|whatsapp|line|skype|qq)";
-  const 正则 = new RegExp(`(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
+  // WhatsApp 用户名（T-0918）：「WhatsApp 用户名：@lin.demo」「WhatsApp: @lin.demo」，带点、3 位起也认
+  const WA用户名段 = "((?<![A-Za-z])whatsapp\\s*(?:用户名\\s*[:=是]?\\s*@?|[:=是]?\\s*@)\\s*)([a-z0-9_][a-z0-9_.]{2,34})";
+  const 正则 = new RegExp(`${WA用户名段}|(${前缀}\\s*[:=是]?\\s*|(?<![a-z0-9_-])(?=wxid_))((?:wxid_)?[a-z0-9][-_a-z0-9]{4,})`, "gi");
   let 出 = "";
   let 到 = 0;
   for (const m of 影.matchAll(正则)) {
-    const i = (m.index ?? 0) + m[1].length;
-    出 += s.slice(到, i) + 换(s.slice(i, i + m[2].length));
-    到 = i + m[2].length;
+    const [头, 号] = m[4] ? [m[3], m[4]] : [m[1], m[2]];
+    const i = (m.index ?? 0) + 头.length;
+    出 += s.slice(到, i) + 换(s.slice(i, i + 号.length));
+    到 = i + 号.length;
   }
   return 出 + s.slice(到);
 }

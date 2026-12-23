@@ -12,6 +12,7 @@ import { maskPhone } from "./utils";
 import { 是公海码 } from "./pool-phone-mask";
 import { 是占位号, 占位号提示 } from "./placeholder-phone";
 import { 全角数字转半角 } from "./fullwidth";
+import { 像WA用户名, 像WA用户名话 } from "./enterprise/wa-username";
 
 /**
  * 手机号规整：只留数字，去掉国家码和分隔符。
@@ -212,6 +213,7 @@ export const 电话带字话 = "电话里除了号码还有别的字（或不止
  */
 export function 录入电话(v: string | null | undefined, opts: { 必填: boolean; 放过占位?: boolean }): { ok: true; phone: string } | { ok: false; error: string } {
   const 原 = (v ?? "").trim();
+  if (像WA用户名(原)) return { ok: false, error: 像WA用户名话.线索 }; // T-0918：线索、渠道没有类型可选
   const r = 查电话(原, opts);
   if (!r.ok || !r.phone) return r;
   if (号码粘着字母(原)) return { ok: false, error: 电话夹字母话 };

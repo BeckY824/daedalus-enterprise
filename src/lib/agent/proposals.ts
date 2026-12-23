@@ -20,6 +20,7 @@ import { 认金额, 金额字带币, 币种对不上话 } from "../money-input";
 import { 有效线索节点, 建档不能过线索验证 } from "../project/stage-gates";
 import { 是项目卡, buildProjectProposal, 项目卡缺, 描述项目卡, type 项目卡, type 项目卡Kind } from "./project-proposals";
 import { 内置号码种类, 已去掉的号码种类, 每人最多号码, 号码上限 } from "../enterprise/customer-v2";
+import { WA用户名种类, 像WA用户名 } from "../enterprise/wa-username";
 import { 内置号码叫法 } from "../enterprise/dict-kinds";
 import { 认出备注里的号码 } from "../enterprise/remark-numbers";
 import { 没国家认得出 } from "../enterprise/cn-place";
@@ -161,12 +162,13 @@ export const 线索号码上限 = 每人最多号码;
  * 给模型的那句（工具参数说明、系统提示里都用这一句）：类型按格式判断，判断不了就问；号码不进名称 / 联系人姓名（P-抬头-13）
  */
 export const 线索号码说明 =
-  "联系方式，可多条。用户只给了号码时按格式判断类型：含 @ 的是邮箱；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的也按手机填；没有 Telegram 这一类，写进备注）；" +
+  "联系方式，可多条。用户只给了号码时按格式判断类型：@ 开头、后面没有域名的是 WhatsApp 用户名（如 @lin.demo，只看得到用户名看不到号码）；名字@域名 的是邮箱；纯数字长串多为手机（+ 开头的国外号、人提到 WhatsApp 的也按手机填；没有 Telegram 这一类，写进备注）；" +
   "字母开头、字母数字混合的多为微信号；判断不了就先问人。号码、微信号、邮箱只放这里，不要填进 name（客户名称）或 contact（联系人姓名）——不知道名字就留空";
 /** 模型给的类型认法：kind 本身、字典叫法，再加几个常见说法 */
 const 号码类型别名: Record<string, string> = {
   手机号: "phone", 电话: "phone", 移动电话: "phone", mobile: "phone", 固话: "landline", 固定电话: "landline", 座机号: "landline",
   微信号: "wechat", email: "email", 电子邮箱: "email", 邮件: "email", 旺旺: "wangwang", 旺旺id: "wangwang", 阿里id: "wangwang", 阿里旺旺: "wangwang", 阿里国际站: "wangwang",
+  whatsapp用户名: "wa_username", whatsapp账号: "wa_username", whatsappusername: "wa_username", wa用户名: "wa_username",
   传真号: "fax", whatsapp: "phone", // WhatsApp 号码就是手机号（T-0221：类型里去掉了 WhatsApp）
 };
 export function 认号码种类名(v: unknown): string | null {
@@ -183,7 +185,7 @@ export function 认号码种类名(v: unknown): string | null {
  */
 export function 线索号码行(p: { 联系方式?: 线索联系方式[]; phone?: string; wechat?: string; email?: string; whatsapp?: string }): 线索联系方式[] {
   if (Array.isArray(p.联系方式)) return p.联系方式.filter((x) => x.value.trim());
-  return ([["phone", p.phone], ["wechat", p.wechat], ["email", p.email], ["phone", p.whatsapp]] as const)
+  return ([["phone", p.phone], ["wechat", p.wechat], ["email", p.email], [像WA用户名(p.whatsapp) ? WA用户名种类 : "phone", p.whatsapp]] as const)
     .flatMap(([kind, v]) => (v?.trim() ? [{ kind, value: v.trim() }] : []));
 }
 
@@ -197,7 +199,8 @@ function 收联系方式(args: Record<string, unknown>): { ok: true; 行们?: �
     const o = (x ?? {}) as Record<string, unknown>;
     const value = str(o.value ?? o.号码, 号码上限);
     const 类 = o.kind ?? o.type ?? o.类型;
-    const kind = 认号码种类名(类);
+    // 只说「WhatsApp」、给的是「@xxx」：是用户名，不当手机号
+    const kind = String(类 ?? "").trim().toLowerCase() === "whatsapp" && 像WA用户名(value) ? WA用户名种类 : 认号码种类名(类);
     if (!kind) {
       if (!value && !类) continue;
       return { ok: false, error: `号码类型「${String(类 ?? "")}」不认得，只能是：${线索号码种类.map((k) => k.名).join("/")}` };

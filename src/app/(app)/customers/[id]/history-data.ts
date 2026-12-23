@@ -111,8 +111,12 @@ function 文字打码(s: string, 号: 号码器): string {
 
 const 事件打码 = (e: 历史事件, 号: 号码器): 历史事件 => ({ ...e, 文: 文字打码(e.文, 号), 谁: 文字打码(e.谁, 号), 因: e.因.map((x) => 文字打码(x, 号)) });
 /** 联系号码一格：「手机 138…；微信 wxid；邮箱 a@b」按「；」切段，号码类的段走原来的号码打码，其余整段值前 2 位 */
-function 联系号码打码(s: string, 号: 号码器, 号码叫法: ReadonlySet<string>): string {
+function 联系号码打码(s: string, 号: 号码器, 号码叫法: ReadonlySet<string>, 在公海: boolean): string {
   return s.split("；").map((段) => {
+    // 「WhatsApp 用户名 @xxx」（T-0918）：没有数字、叫法里带空格，先按末尾的 @ 认，整个过 号码脱敏器
+    const 用户名 = /(?:^|\s)(@[A-Za-z0-9_.]+)$/.exec(段)?.[1];
+    if (用户名) return `${段.slice(0, -用户名.length)}${号(用户名)}`;
+    if (!在公海) return 文字打码(段, 号);
     const i = 段.indexOf(" ");
     if (i <= 0) return 文字打码(段, 号);
     const 叫法 = 段.slice(0, i);
@@ -135,7 +139,7 @@ function 改动行们(detail: string | null, 号: 号码器, 在公海 = !!号.�
       const 字段 = o.字段 as string;
       const 值 = (v: unknown) => {
         if (v == null || v === "" || v === "（空）") return "（空）";
-        if (在公海 && 联系号码字段.test(字段)) return 联系号码打码(String(v), 号, 号码叫法);
+        if (联系号码字段.test(字段)) return 联系号码打码(String(v), 号, 号码叫法, 在公海);
         if (在公海 && 公海文字字段.test(字段)) return 公海打码文字(String(v));
         return 号码字段.test(字段) ? 文字打码(String(v), 号) : String(v);
       };

@@ -15,6 +15,7 @@ import { prisma } from "./prisma";
 import type { Prisma } from "@/generated/prisma";
 import { 看成客户编号 } from "./customer-no";
 import { 搜索词, 拆搜索词, 号码片段, 整号键们, 网址域名 } from "./search-terms";
+import { WA用户名种类 } from "./enterprise/wa-username";
 import { 名字数字串, 名整号SQL, 是号码名SQL } from "./pool-phone-mask";
 
 // 纯文本那几样挪到了 search-terms.ts（23D：统一公海的 筛排 在浏览器里也要拆词），这里原样再导出，老的 import 不用改
@@ -259,6 +260,25 @@ const 联系人子表微信子查询 = (取: "customerId" | "contactId", 公海:
   return `SELECT m."customerId" FROM "ContactMethod" m LEFT JOIN "Contact" mt ON mt.id = m."contactId" WHERE m.kind IN ('wechat', 'email', 'wangwang') AND (m."contactId" IS NULL OR mt."deletedAt" IS NULL) AND m.value GLOB ?${池句}`;
 };
 
+/**
+ * 号码子表里的 WhatsApp 用户名（T-0918）：带不带 @、大小写都搜得到。照电话 / WhatsApp 的规矩：电话「藏」着的人不比（调用方判），公海客户名下只认整串。
+ * 行很少，走 kind 索引前缀
+ */
+const 子表用户名子查询 = (取: "customerId" | "contactId", 公海: "池外" | "池内") =>
+  `SELECT m."${取}" FROM "ContactMethod" m CROSS JOIN "Contact" mt ON mt.id = m."contactId" WHERE mt."deletedAt" IS NULL AND m.kind = '${WA用户名种类}' AND ltrim(m.value, '@') GLOB ? AND ${(公海 === "池外" ? 池外SQL : 池内SQL)(取 === "contactId" ? 'mt."customerId"' : 'm."customerId"')}`;
+const 去艾特 = (词: string) => 词.trim().replace(/^[@＠]+/, "");
+
+/** 子表 WhatsApp 用户名对上这个词的联系人 id。电话「藏」着的人不要调 */
+export async function 子表用户名联系人ids(词: string): Promise<string[]> {
+  const k = 去艾特(词);
+  if (!k) return [];
+  const [外, 内] = await Promise.all([
+    prisma.$queryRawUnsafe<{ contactId: string }[]>(子表用户名子查询("contactId", "池外"), 包含模式(k, true)),
+    prisma.$queryRawUnsafe<{ contactId: string }[]>(子表用户名子查询("contactId", "池内"), 整串模式(k, true)),
+  ]);
+  return [...外, ...内].map((r) => r.contactId);
+}
+
 /** 全局搜索「联系人」组、联系人页用（同一句子表微信 SQL，取联系人 id）：子表里有这个微信的联系人，联系人没删的才算。公海客户名下只认整串相等（防片段试探，E-628 三），不在公海包含 */
 export async function 子表微信联系人ids(词: string): Promise<string[]> {
   const [外, 内] = await Promise.all([
@@ -398,6 +418,12 @@ function 联系人句们(o: { k: string; phone: string | null; pattern: string; 
   if (全) {
     出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池外")})`, values: [pattern] });
     出.push({ sql: `c.id IN (${联系人子表微信子查询("customerId", "池内")})`, values: [整串模式(k, true)] });
+  }
+  // WhatsApp 用户名（T-0918）：同电话，选客户弹窗、全局搜索也比，藏着不比
+  const 名 = 去艾特(k);
+  if (比号 && 名) {
+    出.push({ sql: `c.id IN (${子表用户名子查询("customerId", "池外")})`, values: [包含模式(名, true)] });
+    出.push({ sql: `c.id IN (${子表用户名子查询("customerId", "池内")})`, values: [整串模式(名, true)] });
   }
   if (比号 && phone) {
     出.push({ sql: 联系人子表号SQL(true, true), values: [phonePattern] });
@@ -603,15 +629,16 @@ export const 联系人号码微信条件 = (w: string, 比号: boolean): Promise
 async function 联系人号码微信条件本体(w: string, 比号: boolean): Promise<Prisma.ContactWhereInput[]> {
   const phone = 号码片段(w);
   // 公海那一半不能用 Prisma 的 in / equals：库里存 +86 / +1 带格式的老号要按号键比，微信大小写不同也要整串认；先 raw SQL 取联系人 id 再 id in 交回
-  const [ids0, 子表微, 子表号, 主电话] = await Promise.all([
+  const [ids0, 子表微, 子表号, 主电话, 用户名] = await Promise.all([
     公海联系人整号命中(w, 比号 ? ["phone", "wechat"] : ["wechat"]),
     子表微信联系人ids(w),
     // 子表手机 / WhatsApp / 座机（12-02 1.1）。电话藏着不比号。公海整号、其余包含，都在 子表号码联系人ids 里
     比号 ? 子表号码联系人ids(w) : Promise.resolve([] as string[]),
     // 主电话格按号键比（12-06 B1-4 实操）：库里存「021-5550-0001」带横线，搜框的号码片段是纯数字，Prisma contains 比不上。电话藏着不比
     比号 ? 联系人主电话号键ids(w) : Promise.resolve([] as string[]),
+    比号 ? 子表用户名联系人ids(w) : Promise.resolve([] as string[]),
   ]);
-  const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话])];
+  const ids = [...new Set([...ids0, ...子表微, ...子表号, ...主电话, ...用户名])];
   const 段们: Prisma.ContactWhereInput[] = [];
   for (const 段 of 分片(ids)) 段们.push({ id: { in: 段 } });
   return [

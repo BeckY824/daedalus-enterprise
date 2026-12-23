@@ -31,6 +31,7 @@
  *   - 同名不同号放行（M-导入-29 续）：名字撞上时，这一行和那家（已有客户，或本批前面同名的那条）两边都有 10 位以上的号、
  *     且没一个相同 → 不算重复、照常导入，问题清单里记一条「同名不同号放行」（提醒级，报告按类可数）；任一边没号仍按名字算重复跳过
  */
+import { WA用户名叫法, 像WA用户名, 像WA用户名话 } from "../enterprise/wa-username";
 import { createHash } from "node:crypto";
 import { CUSTOMER_SOURCES, FOLLOW_TYPES, OPP_STAGES, STAGE_PROBABILITY, TRADE_SOURCES } from "../constants";
 import { 国家候选, 认国家 } from "../customer-extra";
@@ -461,6 +462,14 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     出问题(r, "提醒", "格式不对", `电话「${v}」按 ${号} 导入，号码以外的字连同原文放进了备注`);
   };
 
+  /** WhatsApp 用户名（「@xxx」，T-0918）：导入没有这一类，不当微信也不当号码，写明是什么进备注、报告里说怎么补；是就返回 true */
+  const 用户名进备注 = (r: 原始记录, v: string, 附加: string[]): boolean => {
+    if (!像WA用户名(v)) return false;
+    附加.push(`${WA用户名叫法}：${v.trim()}`);
+    出问题(r, "提醒", "格式不对", `「${v.trim()}」${像WA用户名话.导入}`);
+    return true;
+  };
+
   /** 占位假号（M-导入-36）：是就记一笔提醒、返回 true，调用方丢掉这个号 */
   const 丢占位 = (r: 原始记录, v: string | undefined, 标签: string): boolean => {
     if (!v || !是占位号(v)) return false;
@@ -486,7 +495,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         continue;
       }
       if (前缀) {
-        if (!丢占位(r, 前缀[2], "WhatsApp")) {
+        if (!丢占位(r, 前缀[2], "WhatsApp") && !用户名进备注(r, 前缀[2], 附加)) {
           if (!whatsapp) whatsapp = 前缀[2].trim();
           else 附加.push(`另一个 WhatsApp：${前缀[2].trim()}`);
         }
@@ -497,6 +506,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         科学计数待核对(r, x, 附加);
         continue;
       }
+      if (用户名进备注(r, x, 附加)) continue;
       // 带字母的：英文分机写法（「… ext 12」「… x12」）还是号，其余整段当微信
       const 分机号 = /^\+?[\d\s\-()（）.]+(?:ext\.?|x)\s*\d{1,6}$/i.test(x);
       if (/[A-Za-z]/.test(x) && !分机号) {
@@ -535,11 +545,12 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
     const 前缀 = /^(微信|weixin|wechat|wx|vx|whatsapp|wa)号?\s*[:：\s]\s*(\S.*)$/i.exec(t);
     if (前缀) {
       const 微信 = /^(微信|weixin|wechat|wx|vx)$/i.test(前缀[1]);
-      if (!微信 && 丢占位(r, 前缀[2], "WhatsApp")) return { phone: "", 另: [] };
+      if (!微信 && (丢占位(r, 前缀[2], "WhatsApp") || 用户名进备注(r, 前缀[2], 附加))) return { phone: "", 另: [] };
       出问题(r, "提醒", "格式不对", `电话格里写的是${微信 ? "微信" : " WhatsApp "}「${t}」，放进了${微信 ? "微信" : " WhatsApp "}`);
       return 微信 ? { phone: "", wechat: 前缀[2].trim(), 另: [] } : { phone: "", whatsapp: 前缀[2].trim(), 另: [] };
     }
     if (全部电话) return 拆全部电话(r, t, 附加);
+    if (!/[,，;；/、\n]/.test(t) && 用户名进备注(r, t, 附加)) return { phone: "", 另: [] };
     // 科学计数法（「8.61391E+12」）：表格把长号存成了数字，后几位已经丢了，不当号，原样进备注待核对（11-17）
     if (是科学计数(t)) {
       科学计数待核对(r, t, 附加);
@@ -1007,7 +1018,7 @@ export function 清洗(记录: readonly 原始记录[], m: 映射, 本地: 本�
         // 占位假号（M-导入-36）：座机、WhatsApp 那格是占位号的丢掉，不写、不查重
         const 座机原 = s.值.landline?.trim();
         const 座机 = 座机原 && !丢占位(r, 座机原, "座机") ? 座机原 : undefined;
-        const 原WhatsApp = s.值.whatsapp && !丢占位(r, s.值.whatsapp, "WhatsApp") ? s.值.whatsapp : undefined;
+        const 原WhatsApp = s.值.whatsapp && !丢占位(r, s.值.whatsapp, "WhatsApp") && !用户名进备注(r, s.值.whatsapp, 附加) ? s.值.whatsapp : undefined;
         const 号 = 认电话(r, s.值.phone || 座机, 附加, 归档导入 && !!s.值.phone);
         if (座机 && s.值.phone) 附加.push(`座机：${座机}`);
         const phone = 号.phone;

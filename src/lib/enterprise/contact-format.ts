@@ -17,8 +17,9 @@
  */
 import { 是占位号, 占位号提示 } from "../placeholder-phone";
 import { 全角数字转半角 } from "../fullwidth";
+import { 验WA用户名, 像WA用户名, 像WA用户名提示, 像WA用户名话, WA用户名叫法, WA用户名格式话 } from "./wa-username";
 
-export const 号码类型们 = ["手机号", "邮箱", "微信", "旺旺ID", "二维码"] as const;
+export const 号码类型们 = ["手机号", "邮箱", "微信", "旺旺ID", "二维码", "WhatsApp用户名"] as const;
 export type 号码类型 = (typeof 号码类型们)[number];
 export const 是号码类型 = (v: unknown): v is 号码类型 => (号码类型们 as readonly unknown[]).includes(v);
 
@@ -26,10 +27,10 @@ export const 是号码类型 = (v: unknown): v is 号码类型 => (号码类型�
  * 给人看的叫法（10-29 客户：「旺旺ID」改叫「阿里国际站ID」）。只改显示：类型值「旺旺ID」、库里的 kind「wangwang」、
  * 存的号都不动（向导、保存、查重照旧传「旺旺ID」）。下拉选项、提示、备注里写的都走这里
  */
-export const 号码类型叫法 = (t: 号码类型): string => (t === "旺旺ID" ? "阿里国际站ID" : t);
+export const 号码类型叫法 = (t: 号码类型): string => (t === "旺旺ID" ? "阿里国际站ID" : t === "WhatsApp用户名" ? WA用户名叫法 : t);
 
 /** 向导下拉里能选的：二维码要传图，客户这一级还没有放图的地方（附件只挂商机 / 订单），先不给选 */
-export const 向导能选类型: readonly 号码类型[] = ["手机号", "邮箱", "微信", "旺旺ID"];
+export const 向导能选类型: readonly 号码类型[] = ["手机号", "邮箱", "微信", "旺旺ID", "WhatsApp用户名"];
 
 /** 对方系统的提示原文；开头的图标 10-30 去掉了（规则 E：界面不用 emoji） */
 export const 号码提示 = {
@@ -42,6 +43,7 @@ export const 号码提示 = {
     微信: "⚠️微信号格式错误",
     旺旺ID: "⚠️阿里国际站ID格式错误",
     二维码: "请上传二维码图片",
+    WhatsApp用户名: WA用户名格式话.格式,
   } satisfies Record<号码类型, string>,
 } as const;
 
@@ -115,6 +117,8 @@ function 验手机格式(原: string): 验号结果 {
   s = s.replace(/[\s\-()（）.－—–‐‑‒―]/g, "");
   // 「无」「暂无」「N/A」这类写着没有的：认不出（同空），不说像微信号
   if (/^(?:无|没有|暂无|空|不详|未知|n\/?a|none|null)$/i.test(s)) return 认不出;
+  // @ 开头带字母的是 WhatsApp 用户名（T-0918）：不再指去选微信
+  if (像WA用户名(s)) return { ok: false, 状态: "格式错误", 提示: 像WA用户名提示 };
   if (/\p{L}/u.test(s)) return { ok: false, 状态: "格式错误", 提示: 像微信号提示 };
   if (!/\d/.test(s)) return 认不出;
   s = s.replace(/^00(?=\d)/, "+");
@@ -141,6 +145,7 @@ export function 验客户电话(原: string | null | undefined, 选项: { 放过
   if (!s) return { ok: true, 值: "", 键: "" };
   const r = 验号码("手机号", s, 选项);
   if (r.ok) return { ok: true, 值: r.值, 键: r.键, ...(r.国外 ? { 国外: true } : {}) };
+  if (r.提示 === 像WA用户名提示) return { ok: false, error: 像WA用户名话.客户表单 }; // 这一格旁边没有类型可选
   const 话 = r.提示.replace(/^⚠️/, "");
   return { ok: false, error: r.状态 === "格式错误" && r.提示 === 号码提示.格式错误.手机号 ? 电话格式话 : 话 };
 }
@@ -207,6 +212,11 @@ export function 验号码(类型: unknown, 原: unknown, 选项: { 有图?: bool
   if (类型 === "手机号") return 验手机(s, 选项.放过占位);
   if (类型 === "邮箱") return 验邮箱(s);
   if (类型 === "微信") return 验微信(s);
+  if (类型 === "WhatsApp用户名") {
+    const r = 验WA用户名(s);
+    if (r.ok) return { ok: true, 类型, 值: r.值, 键: r.键 };
+    return r.因 === "认不出" ? 认不出 : { ok: false, 状态: "格式错误", 提示: WA用户名格式话[r.因] };
+  }
   return 验旺旺(s);
 }
 
