@@ -257,6 +257,11 @@ button.proj-miss-chip { cursor: pointer; }
 :root:root .split-btn.split-plain > .ant-btn:not(:disabled) { background: var(--panel); border-color: var(--line); color: var(--ink); box-shadow: none; }
 :root:root .split-btn.split-plain > .ant-btn:not(:disabled):hover { background: var(--row-hover); color: var(--ink); }
 :root:root .split-btn.split-plain > .ant-btn.split-caret:not(:disabled) { color: var(--ink-soft); }
+/* 卡头带「⋯」的连体钮（T-0838）：手机上「⋯」和收起箭头挨着，触屏点击区 44（--hit-touch）；上下负外边距收回，卡头不变高 */
+@media (max-width: 767px), (pointer: coarse) {
+  :root:root .split-btn.split-more > .ant-btn { height: var(--hit-touch); margin-block: calc((var(--ctl-h) - var(--hit-touch)) / 2); }
+  :root:root .split-btn.split-more > .ant-btn.split-caret { width: var(--hit-touch); min-width: var(--hit-touch); }
+}
 /* 节点条：还能往哪边滑，那一头渐隐（--edge-fade），不露半个字；结局钮写全「已转商机」，不省略 */
 :root:root .proj-stage-nodes.fade-r { -webkit-mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); mask-image: linear-gradient(90deg, black 0, black calc(100% - var(--edge-fade)), transparent 100%); }
 :root:root .proj-stage-nodes.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); mask-image: linear-gradient(90deg, transparent 0, black var(--edge-fade), black 100%); }

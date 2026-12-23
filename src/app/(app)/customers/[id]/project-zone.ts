@@ -21,6 +21,8 @@ import { 读项目详情 } from "../../projects/[id]/load";
 import { 短时刻 } from "@/lib/project/time-fields";
 import { 显示节点名 } from "@/lib/project/stage-dict";
 import { 企业版字典 } from "@/lib/project/nodes";
+import { 能一键建培育 } from "./project-actions";
+import { 沟通都不能记话 } from "@/lib/project/follow-needs-project-text";
 import type { 项目区数据 } from "./ProjectZone";
 import type { 同事项目行 } from "./ColleagueProjectRows";
 import { 默认页签 } from "@/lib/project/customer-detail-href";
@@ -217,7 +219,7 @@ export async function 创建人看的项目们(me: SessionUser, customerId: stri
  *   - 不取回执：受限客户详情不出「项目已转走」回执（会带出别的项目名和现负责人名）
  *   - 页签 = 可看去掉读详情时读不了的那几个（过得了能看、读详情被拦的转向类，点了会跳回默认项目，不摆）；「历史变更」弹窗按可看算，极少数情况下比页签多几条（11-24 定，不改现有页签行为）
  */
-export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
+export async function 读项目区(me: SessionUser, customerId: string, 列表: readonly 列表项目[], 要的: string | null, 选项?: { 不数锁?: boolean; 不取留痕?: boolean; 不取回执?: boolean; /** T-0838：名下没有在推项目时，问一句能不能从沟通卡头「新建沟通」一键建培育；只有客户页传 */ 问新建沟通?: boolean; /** E-1016：我是这位客户的负责人（客户不在公海）= 看得到同事项目一行行的名单；只有页面传 */ 客户负责人?: boolean; 今?: Date }): Promise<项目区数据> {
   const 能看 = await 能看的项目(me, 列表.map((p) => p.id));
   const 可看 = 列表.filter((p) => 能看.has(p.id));
 
@@ -232,6 +234,9 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   同事行P.catch(() => undefined);
   const 锁数P = 选项?.不数锁 ? Promise.resolve(0) : 看不到的在推数(customerId, 可看.map((p) => p.id));
   锁数P.catch(() => undefined); // 下面读详情先抛错时别留一个没人接的 rejection；结果照样在后面 await
+  // 我看得到的有在推的就不问（卡头照项目自己的「新建沟通」）；都结束了 / 一个没有才问，判断同记沟通框里「建一个培育项目」那一份
+  const 新建沟通P = 选项?.问新建沟通 && 列表.every((p) => p.result || p.pooledAt) ? 能一键建培育(customerId) : Promise.resolve(null);
+  新建沟通P.catch(() => undefined);
   let 当前: 项目区数据["当前"] = null;
   const 读不了 = new Set<string>();
   for (const id of [...new Set(顺序)]) {
@@ -256,6 +261,8 @@ export async function 读项目区(me: SessionUser, customerId: string, 列表: 
   ]);
   // 创建人只读（E-602）：页签空着才查，别的人只多一次判断都不进库；受限客户详情（不数锁）不给
   const 创建人看 = 选项?.不数锁 || 当前 || 页签们.length ? [] : await 创建人看的项目们(me, customerId, [...可看ids]);
-  const 同事 = await 同事行P;
-  return { customerId, ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
+  const [同事, 能新建] = await Promise.all([同事行P, 新建沟通P]);
+  // 在推的全是我看不到的（上面锁着的、只看进度的已写了个数）：说清为什么没有「新建沟通」，不带项目名和负责人
+  const 新建沟通 = 能新建 && !能新建.能 && !能新建.原因 && (锁数 > 0 || 只看.length > 0) ? { ...能新建, 原因: 沟通都不能记话 } : 能新建;
+  return { customerId, ...(新建沟通 ? { 新建沟通 } : {}), ...(同事?.行们.length ? { 同事项目行: 同事.行们, 同事项目共: 同事.共 } : {}), ...(创建人看.length ? { 创建人看的项目: 创建人看 } : {}), 页签们: 页签们.map((p) => ({ id: p.id, name: p.name, 节点: 节点字(后售们.has(p.id) ? { ...p, node: 后售培育名 } : p), 阶段: p.phase, 结局: p.result })), 锁数, 当前, ...(只看.length ? { 只看进度数: 只看.length, ...(按部门 ? { 只看进度按部门: true } : {}), 只看进度去: `/customers?q=${encodeURIComponent(只看[0].name)}&hl=${encodeURIComponent(只看[0].id)}` } : {}), ...(转走回执.length ? { 转走回执 } : {}) };
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import { Button, Space, Tooltip } from "antd";
+import { Button, Dropdown, Space, Tooltip } from "antd";
+import { MoreOutlined } from "@ant-design/icons";
 import { WhyOff } from "@/components/SchemeC";
 import { useLocalPref } from "@/lib/local-pref";
 
@@ -102,9 +103,10 @@ export type 连体主钮 = { 字: string; onClick: () => void; disabled?: boolea
 
 /**
  * 模块卡头的连体按钮（外形照「完成节点」：左半主动作 + 右半一个小箭头），右半是这个模块的收起 / 展开（ProjectFold 连体）。
+ * 更多 = 同一块的次要动作（T-0838），收进主钮右边一格「⋯」下拉，窄屏也不挤；空的不摆。
  * 左半没有可用动作（只读、没权限）就只剩右半那颗，外形不变。只能放在 <ProjectFold 连体> 里面
  */
-export function FoldSplit({ 主, 色 = "plain" }: { 主?: 连体主钮 | null; 色?: 连体色 }) {
+export function FoldSplit({ 主, 色 = "plain", 更多 }: { 主?: 连体主钮 | null; 色?: 连体色; 更多?: 连体主钮[] }) {
   const 折 = useContext(折叠上下文);
   if (!折) return null;
   const 型 = 色 === "brand" ? "primary" as const : undefined;
@@ -123,8 +125,13 @@ export function FoldSplit({ 主, 色 = "plain" }: { 主?: 连体主钮 | null; �
     </Button>
   );
   return (
-    <Space.Compact className={`split-btn split-${色}${主 ? "" : " split-solo"}`}>
+    <Space.Compact className={`split-btn split-${色}${主 ? "" : " split-solo"}${更多?.length ? " split-more" : ""}`}>
       {左 && (主!.原因 ? <WhyOff why={主!.原因} className="proj-stage-tip">{左}</WhyOff> : 左)}
+      {!!更多?.length && (
+        <Dropdown trigger={["click"]} placement="bottomRight" menu={{ items: 更多.map((x, i) => ({ key: String(i), label: <span data-testid={x.testid}>{x.字}</span>, disabled: !!x.disabled, onClick: x.onClick })) }}>
+          <Button type={型} className="split-caret" icon={<MoreOutlined />} aria-label="更多沟通操作" />
+        </Dropdown>
+      )}
       {/* 右半是收起 / 展开，不是菜单（P-界面-22 ⑥ 保留连体）：悬停给一句「收起 / 展开」（D4 · M9-a），原来只有浏览器自带的 title */}
       <Tooltip title={收展话}>
         <Button
