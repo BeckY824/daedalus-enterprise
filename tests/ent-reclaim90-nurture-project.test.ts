@@ -232,7 +232,7 @@ describe("回避名单过上限（100）前后，看得到的必须一样（审�
   it("冷却客户的项目自己就过上限：退回条件，照样一样", async () => {
     const 名 = await 造一组();
     expect(await 甲看得到(名)).toEqual(该看到);
-    for (let i = 0; i < 101; i++) await 造公海项目({});
+    for (let i = 0; i < 110; i++) await 造公海项目({});
     expect(await 甲看得到(名)).toEqual(该看到);
   });
   it("前 101 个都是导入的，排在后面真该藏的照样藏、领不到", async () => {

@@ -628,17 +628,17 @@ async function 公海回避of(db: PrismaClient, id: string, 创建人豁免 = fa
     const 行 = await db.project.findMany({ where: { customerId: { in: 他的客户.slice(i, i + 一批id数) }, deletedAt: null }, select: { id: true }, take: 回避名单上限 + 1 });
     for (const r of 行) 项目们.add(r.id);
   }
-  const { 冷却客户的公海项目, 冷却客户的公海项目条件 } = await import("./return-cooldown-db");
+  const { 冷却客户的公海项目带条件 } = await import("./return-cooldown-db");
   // 所在客户还在他 90 天冷却里、客户已归别人的公海项目（T-0975）：同样看不到；创建人豁免由 回避项目条件 放过
-  const 冷客项目 = await 冷却客户的公海项目(db, id, undefined, 回避名单上限 + 1);
-  for (const p of 冷客项目) 项目们.add(p.id);
+  const 冷客 = await 冷却客户的公海项目带条件(db, id, 回避名单上限);
+  for (const p of 冷客.ids) 项目们.add(p);
   if (!客户们.size && !项目们.size) return undefined;
   return {
     本人: id,
     冷却起点: 起点,
     客户: 客户超 ? null : [...客户们],
     项目: 客户超 || 项目们.size > 回避名单上限 ? null : [...项目们],
-    ...(冷客项目.length ? { 冷却客户项目: 冷却客户的公海项目条件(id, 起点) } : {}),
+    ...(冷客.条件 ? { 冷却客户项目: 冷客.条件 } : {}),
     // 市场成员创建人自己建的项目：回避只拦领、不拦看（E-855 / E-857），项目那一段（回避项目条件）放过他建的
     ...(创建人豁免 ? { 创建人豁免: true } : {}),
   };

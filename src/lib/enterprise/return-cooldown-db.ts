@@ -35,6 +35,7 @@ import { 原负责人回避 } from "@/lib/project/pool-owner";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
 import { 冷却起点, 还在冷却 } from "./pool-cooldown";
 import {
+  导入入池理由,
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
 } from "./return-cooldown";
@@ -218,20 +219,62 @@ export async function 项目冷却问题(...参: Parameters<typeof 项目冷却�
 
 /**
  * 他看不到的那几个公海项目（T-0975，「看不到、领不回」的看不到）：项目在公海、所在客户还在他的 90 天冷却里、客户现在归别人。
- * 客户自己也在公海的不在这里：那边项目跟着客户走现行的回避。先按关联圈一次，再用和领取同一份名单细认（导入的不算），不逐行查。
- * db 传底层 defaultClient 或包着 看全部 调；上限 = 最多取几个（算可见范围用，多取一个好判过没过）
+ * 客户自己也在公海的不在这里：那边项目跟着客户走现行的回避。先圈一次（导入入池的、设置里不记的超时转走在这句就去掉），
+ * 再用和领取同一份名单细认（老数据的导入要对账本才认得出），不逐行查，也不先截断。
+ *
+ * 圈的那句是原生 SQL：放掉过几千位客户的人，Prisma 关联条件要三四百毫秒，从留痕按人起头十毫秒左右（CROSS JOIN 钉住先后）。
+ * 只看这几个项目时反过来从项目起头。种类走参数：'pool-release' 写进 SQL 会被 只读SQL() 当成写。
  */
-export const 冷却客户的公海项目条件 = (人: string, 起点: Date): Prisma.ProjectWhereInput => ({
-  pooledAt: { not: null },
-  customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: ["pool-release", "overdue-assign"] }, at: { gte: 起点 } } } } },
-});
-export async function 冷却客户的公海项目(db: Pick<Prisma.TransactionClient, "project" | "customerOwnerLog" | "entImportRow" | "setting">, 人: string, 只看?: readonly string[], 上限?: number): Promise<{ id: string; creatorId: string }[]> {
-  if (!能力("customer-pool") || !原负责人回避()) return [];
+type 冷客库 = Pick<Prisma.TransactionClient, "$queryRawUnsafe" | "customerOwnerLog" | "entImportRow" | "setting">;
+type 冷客行 = { id: string; creatorId: string; customerId: string };
+const 记的种类 = (设置: 冷却设置): string[] => (设置.超时转走也记 ? ["pool-release", "overdue-assign"] : ["pool-release"]);
+
+async function 圈冷客项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ 冷: 冷客行[]; 误圈客户: string[]; 起点: Date; 种类: string[] }> {
   const 现在 = new Date();
-  const 行 = await 看全部(() => db.project.findMany({ where: { deletedAt: null, ...(只看 ? { id: { in: [...只看] } } : {}), ...冷却客户的公海项目条件(人, 冷却起点(现在)) }, select: { id: true, creatorId: true, customerId: true }, ...(上限 ? { take: 上限 } : {}) }));
-  if (!行.length) return [];
-  const 冷 = new Set(回避期中的(await 客户收回事件们(db, 行.map((p) => p.customerId), 人), 人, await 读冷却设置(db), 现在));
-  return 行.filter((p) => 冷.has(p.customerId)).map((p) => ({ id: p.id, creatorId: p.creatorId }));
+  const 起点 = 冷却起点(现在);
+  const 设置 = await 读冷却设置(db);
+  const 种类 = 记的种类(设置);
+  const 查 = (段?: string[]) => {
+    const 从 = 段
+      ? `"Project" p CROSS JOIN "Customer" c ON c."id" = p."customerId" CROSS JOIN "CustomerOwnerLog" o ON o."customerId" = c."id"`
+      : `"CustomerOwnerLog" o CROSS JOIN "Customer" c ON c."id" = o."customerId" CROSS JOIN "Project" p ON p."customerId" = c."id"`;
+    return db.$queryRawUnsafe<冷客行[]>(
+      `SELECT DISTINCT p."id" AS "id", p."creatorId" AS "creatorId", p."customerId" AS "customerId" FROM ${从}` +
+        ` WHERE o."fromOwnerId" = ? AND o."kind" IN (${种类.map(() => "?").join(",")}) AND o."at" >= ? AND (o."reason" IS NULL OR o."reason" <> ?)` +
+        ` AND c."salesOwnerId" <> ? AND NOT EXISTS (SELECT 1 FROM "CustomerPool" k WHERE k."customerId" = c."id")` +
+        ` AND p."pooledAt" IS NOT NULL AND p."deletedAt" IS NULL${段 ? ` AND p."id" IN (${段.map(() => "?").join(",")})` : ""}`,
+      人, ...种类, 起点.getTime(), 导入入池理由, 人, ...(段 ?? []),
+    );
+  };
+  const 行 = 只看 ? await 分段查([...new Set(只看)], 查, { 每段: 400 }) : await 查();
+  if (!行.length) return { 冷: [], 误圈客户: [], 起点, 种类 };
+  const 冷客 = new Set(回避期中的(await 客户收回事件们(db, 行.map((p) => p.customerId), 人), 人, 设置, 现在));
+  return { 冷: 行.filter((p) => 冷客.has(p.customerId)), 误圈客户: [...new Set(行.map((p) => p.customerId))].filter((c) => !冷客.has(c)), 起点, 种类 };
+}
+
+export async function 冷却客户的公海项目(db: 冷客库, 人: string, 只看?: readonly string[]): Promise<{ id: string; creatorId: string }[]> {
+  if (!能力("customer-pool") || !原负责人回避()) return [];
+  return (await 圈冷客项目(db, 人, 只看)).冷.map((p) => ({ id: p.id, creatorId: p.creatorId }));
+}
+
+/**
+ * 算可见范围用：上面那份 id，加上回避名单过上限时要带的条件（和名单同一口径）。
+ * 自己没过上限就带细认过的 id；自己也过了才按列写，把细认出是老数据导入的那几位客户排除掉（最多排 400 位：一句的参数有上限）
+ */
+export async function 冷却客户的公海项目带条件(db: 冷客库, 人: string, 上限: number): Promise<{ ids: string[]; 条件?: Prisma.ProjectWhereInput }> {
+  if (!能力("customer-pool") || !原负责人回避()) return { ids: [] };
+  const { 冷, 误圈客户, 起点, 种类 } = await 圈冷客项目(db, 人);
+  const ids = 冷.map((p) => p.id);
+  if (!ids.length) return { ids };
+  if (ids.length <= 上限) return { ids, 条件: { id: { in: ids } } };
+  return {
+    ids,
+    条件: {
+      pooledAt: { not: null },
+      ...(误圈客户.length ? { customerId: { notIn: 误圈客户.slice(0, 400) } } : {}),
+      customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: 种类 }, at: { gte: 起点 }, OR: [{ reason: null }, { reason: { not: 导入入池理由 } }] } } } },
+    },
+  };
 }
 
 async function 名字of(db: Pick<Prisma.TransactionClient, "user">, id: string): Promise<string | null> {
