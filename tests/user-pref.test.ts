@@ -32,7 +32,7 @@ import { 等拦下留痕 } from "@/lib/enterprise/view-as";
 import { 开始视图, 退出视图 } from "@/app/(app)/view-as-actions";
 import { 存我的偏好 } from "@/app/(app)/pref-actions";
 import { 读账号偏好, 首次带上 } from "@/lib/user-pref-db";
-import { 偏好键类, 偏好值上限, 账号键of, 验偏好 } from "@/lib/user-pref";
+import { 偏好键类, 偏好值上限, 账号键of, 验偏好, 读偏好文 } from "@/lib/user-pref";
 
 const 人 = { 总管: "", 只读: "", 教练: "", 甲: "", 乙: "" };
 const 签 = (sub: string) => new SignJWT({}).setProtectedHeader({ alg: "HS256" }).setSubject(sub).setIssuedAt().setExpirationTime("1h").sign(new TextEncoder().encode(readSecret()));
@@ -58,6 +58,13 @@ afterEach(() => { vi.unstubAllEnvs(); 罐.票.clear(); 忘掉企业版范围(); 
 afterAll(() => prisma.$disconnect());
 
 describe("键和值", () => {
+  it("库里那格混了坏值（T-0848）：读的时候滤掉、好的留着；全坏或不是清单当没存过；空清单和 null 原样；读完库里一个字不动", async () => {
+    for (const [文, 该] of [['["a",1,null,"-b"]', ["a", "-b"]], ["[1,null]", undefined], ["[]", []], ["null", null], ['{"a":1}', undefined], ['"a"', undefined], ["[", undefined]] as const) expect(读偏好文(文), 文).toEqual(该);
+    await defaultClient.userPref.create({ data: { userId: 人.甲, key: "cols:customers", value: '["a",1,null,"-b"]' } });
+    await defaultClient.userPref.create({ data: { userId: 人.甲, key: "cols:leads", value: "[1,null]" } });
+    expect(await 读账号偏好(人.甲)).toEqual({ "cols:customers": ["a", "-b"] });
+    expect((await 全部行()).map((r) => r[2])).toEqual(['["a",1,null,"-b"]', "[1,null]"]);
+  });
   it("白名单外的键、不是字符串数组的值、超过 4 KB 的都拒，一行不落；常用筛选的键留着位置、现在不收", async () => {
     await 登录成(人.甲);
     for (const 键 of ["cols:nope", "x", "", "list-cols:customers", "shown:contacts", "__proto__", null, { a: 1 }]) expect((await 存我的偏好(键 as string, ["a"])).ok, String(键)).toBe(false);
