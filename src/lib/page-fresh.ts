@@ -242,3 +242,41 @@ export function 该我问(我: 铃铛位, 们: Iterable<铃铛位>): boolean {
   }
   return 我.手机 || !有手机;
 }
+
+/**
+ * 地址栏和 Next 手里那棵树对不对得上（T-0932）。点栏目、去参数只用原生 replaceState 改地址，Next 的树还是按旧查询取的；
+ * 这时直接 refresh，服务端按新地址回来的页对不上旧树，Next 会按「默认滚动」重试一遍，页面跳回顶部、旧地址那份缓存也坏掉。
+ * 读的是 Next 记在 history.state 里的 renderedSearch（内部字段）：读不到就当对得上，照旧直接刷。
+ */
+export function 地址歪了(历史状态: unknown, 查询串: string): boolean {
+  const 树 = (历史状态 as { __PRIVATE_NEXTJS_INTERNALS_TREE?: { renderedSearch?: unknown } } | null)?.__PRIVATE_NEXTJS_INTERNALS_TREE;
+  if (typeof 树?.renderedSearch !== "string") return false;
+  return new URLSearchParams(树.renderedSearch).toString() !== new URLSearchParams(查询串).toString();
+}
+
+/**
+ * 刷新前先对齐：歪了就跟一次同地址、不滚动的 replace，答完（齐完）再刷。
+ * 等的时候人又点了别的栏 → 按新地址再对齐；同一地址对齐过还是歪（地址被改写之类）→ 不再试，直接刷，不循环。
+ */
+export function 建对齐刷(d: { 歪: () => boolean; 现址: () => string; 换: (址: string) => void; 刷: () => void }): { 刷: () => void; 齐完: () => void } {
+  let 齐着: string | null = null;
+  const 走 = () => {
+    const 址 = d.现址();
+    if (d.歪() && 齐着 !== 址) {
+      齐着 = 址;
+      d.换(址);
+      return;
+    }
+    齐着 = null;
+    d.刷();
+  };
+  return {
+    刷: () => {
+      齐着 = null;
+      走();
+    },
+    齐完: () => {
+      if (齐着 !== null) 走();
+    },
+  };
+}
