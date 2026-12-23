@@ -28,9 +28,9 @@ const 标签 = (类别: string) => (合并(类别) ? "合并异议" : 类别);
 type 类别筛 = "全部" | "转让" | "合并异议";
 const 过 = <T extends { 类别: string }>(行们: T[], 筛: 类别筛) => (筛 === "全部" ? 行们 : 行们.filter((r) => (筛 === "合并异议") === 合并(r.类别)));
 
-export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 裁定上限, 打开裁定 }: {
+export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限, 待裁, 全部, 待手工, 台账, 月, 月是默认, 管理员, 台账已查, 取数页签, 裁定上限, 打开裁定 }: {
   能提: 异议行[]; 已提: 异议行[]; 打开: string | null; 天数: number; 上限: number;
-  待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; 裁定上限: number; 打开裁定: string | null;
+  待裁: 待裁定行[]; 全部: 待裁定行[]; 待手工: 待裁定行[]; 台账: 特殊裁定行[]; 月: string; 月是默认: boolean; 管理员: boolean; 台账已查: boolean; 取数页签: string | null; 裁定上限: number; 打开裁定: string | null;
 }) {
   const router = useRouter();
   // 页签只听地址（T-0930），不另存一份：点页签改地址，通知链接、后退、左栏回来都自然对上
@@ -41,8 +41,12 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
   // 手里的台账是不是地址要看的那个月：刚点开、后退回来（Next 用旧数据）时可能不是，要补取
   const 台账对上 = 台账已查 && (地址月 ? 地址月 === 月 : 月是默认);
   const 缺台账 = 页签 === "special" && !台账对上;
+  // 手里这份数据是不是按地址的页签取的：对齐没答完就去了别页，后退回来地址是新的、数据和 Next 的树还是旧的
+  const 地址签 = 查.get("tab");
+  const 页签歪 = 取数页签 !== 地址签;
   const [点次, set点次] = useState(0);
   const 齐过 = useRef(0);
+  const 补过 = useRef<string | null>(null);
   useEffect(() => {
     // 点过页签：跟一次同地址的 replace，让 Next 手里的树和地址对齐；不对齐的话，之后一次 refresh 会让旧地址那一页变空、还跳回顶部。
     // 放在 effect 里：和换页签挤在同一批，页签就要等取数答完才切
@@ -50,8 +54,13 @@ export default function ObjectionsView({ 能提, 已提, 打开, 天数, 上限,
     齐过.current = 点次;
     // 按地址栏现在的取：连点时这一轮渲染可能已经旧了
     const 址 = window.location.search;
-    if (要对齐 || (缺台账 && new URLSearchParams(址).get("tab") === "special")) router.replace(`/objections${址}`, { scroll: false });
-  }, [缺台账, 地址月, 点次, router]);
+    // 对上了就清掉记录；一直对不上时同一地址只补一次，不循环
+    if (!缺台账 && !页签歪) 补过.current = null;
+    const 要补 = (缺台账 || 页签歪) && new URLSearchParams(址).get("tab") === 地址签 && 补过.current !== 址;
+    if (!要对齐 && !要补) return;
+    补过.current = 址;
+    router.replace(`/objections${址}`, { scroll: false });
+  }, [缺台账, 页签歪, 地址签, 地址月, 点次, router]);
   function 换页签(k: 页签键) {
     const 现 = new URLSearchParams(window.location.search);
     if (看哪个页签(现, 有) === k) return;
