@@ -67,7 +67,7 @@ async function open(口: object | null, o: { box?: object; 查?: string; 话?: s
   return { page, 请求 };
 }
 const 钮 = (page: import("playwright").Page, 名: string) => page.getByTestId("follow-rec").getByRole("button", { name: 名, exact: true });
-const 开弹窗 = async (page: import("playwright").Page) => { await page.getByRole("button", { name: "新建沟通" }).first().click(); await page.locator(".follow-modal .ant-modal").waitFor(); };
+const 开弹窗 = async (page: import("playwright").Page) => { await page.getByRole("button", { name: "新增沟通" }).first().click(); await page.locator(".follow-modal .ant-modal").waitFor(); };
 
 it("开关关着：弹窗里没有录音那一块", async () => {
   const { page, 请求 } = await open(null);
@@ -83,7 +83,7 @@ it("空间满了只灰录音两项", async () => {
 }, 30_000);
 it("转写失败：能重试，也能自己写", async () => {
   const { page, 请求 } = await open(开口({ 草稿们: [条({ status: "整理失败", 错: "没转成", 确认: { 主题: "", 要点: "", 转写: null } })] }), { box: { projectId: "p1" } });
-  try { expect(await 钮(page, "看着文字自己写").count()).toBe(1); await 钮(page, "重试").click(); await expect.poll(() => 请求.some((x) => x.url === "/api/coach-rec/r1/retry")).toBe(true); } finally { await page.close(); }
+  try { await 钮(page, "看着文字自己写").waitFor(); await 钮(page, "重试").click(); await expect.poll(() => 请求.some((x) => x.url === "/api/coach-rec/r1/retry")).toBe(true); } finally { await page.close(); }
 }, 30_000);
 it.each([390, 1280])("%ipx：贴纪要填进内容和下一步，原文进附件；连点保存只存一次", async (宽) => {
   const { page } = await open(开口(), { 宽 });
