@@ -11,8 +11,8 @@ export function 数(内容) {
   return (内容.match(真今天) ?? []).length;
 }
 export function 统计() {
-  const 文件们 = execFileSync("git", ["ls-files", "tests", "e2e", "e2e-ent"], { cwd: 根, encoding: "utf8", maxBuffer: 64e6 })
-    .split("\n").filter((f) => /\.(test|spec)\.tsx?$/.test(f));
+  const 文件们 = execFileSync("git", ["ls-files", "-z", "tests", "e2e", "e2e-ent"], { cwd: 根, encoding: "utf8", maxBuffer: 64e6 })
+    .split("\0").filter((f) => /\.(test|spec)\.tsx?$/.test(f));
   const 表 = {};
   for (const f of 文件们) {
     let n = 0; try { n = 数(readFileSync(resolve(根, f), "utf8")); } catch { continue; }
