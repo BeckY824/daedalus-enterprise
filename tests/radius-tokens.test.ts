@@ -1,21 +1,24 @@
 /**
- * 圆角只许五档：4 / 8（--r-ctl）/ 10（--r-card）/ 14（--r-pop）/ 999（--r-tag，胶囊），外加 0 和 50%（正圆）。
+ * 圆角只许这几档：4 / 10（--r-ctl、--r-card）/ 14（--r-pop）/ 999（--r-tag，胶囊），外加 0 和 50%（正圆）；8 只剩存量里的图表、图片。
+ * T-0454：控件那档 8 → 10，和公海、客户页一样；px 直接写死的按文件记数（radius-literal-baseline.json），只减不增。
  * 16a（2026-11-11）：控件那档 6 → 8（32 高的控件配 8），仍是五档不加档；原来写死 6 的小元素（20px 的头像块、等级章）改 4，其余改 8。
  *
  * 2026-11-10 盘点：圆角写死了 1/2/3/5/8/9/12 多种，主题（luxe 直角、pixel 全 0）改 --r-* 管不到写死的；
  * 状态标签 <Tag> 有三十多处手写 borderRadius: 6，把 antd 主题和 globals.css 的 .ant-tag 规则都盖掉了，标签形状没法统一管。
  *
- * 四条：
+ * 五条：
  *   1. css 的 border-radius 只许 var(--r-*)、五档 px、0、50%；min()/calc() 里夹的字面量也要在档上。微型字形（9px 停止方块、图例色块）放行，名单在下面
  *   2. tsx/ts 写死的 borderRadius（含 echarts 的 [a, b, c, d]）和字符串里的 border-radius:Npx 也要在档上
  *   3. <Tag> 不许在 style 里写 borderRadius——标签形状只归 lib/theme.ts 的 components.Tag 和 .ant-tag 管
  *   4. antd 主题抄的圆角和 :root 一致
+ *   5. 新写死的 px 圆角会红：css 和 tsx/ts 都算，存量在 radius-literal-baseline.json，去掉一处就改小一处
  * 暗黑（dark.css）这类 token 块可以改 --r-* 的值，不受第 1 条管。
  */
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import { 源, 去注释, 根变量, 读全局样式 } from "./css-read";
+import 存量 from "./radius-literal-baseline.json";
 
 const 五档 = new Set([0, 4, 8, 10, 14, 999]);
 
@@ -129,6 +132,17 @@ describe("圆角只用五档 token", () => {
       }
     }
     expect(错, `这些 <Tag> 手写了圆角，删掉，让 lib/theme.ts 的 components.Tag 和 .ant-tag 管：\n${错.join("\n")}`).toEqual([]);
+  });
+
+  it("新写死的圆角会红：改用 var(--r-ctl|card|pop|tag)；去掉一处就把 radius-literal-baseline.json 改小", () => {
+    const 数: Record<string, number> = {};
+    const 加 = (rel: string, n: number) => { if (n) 数[rel] = (数[rel] ?? 0) + n; };
+    for (const d of css圆角声明()) 加(d.rel, /(?<![\w-])[1-9]\d*(?:\.\d+)?px/.test(d.值) ? 1 : 0);
+    for (const f of 所有源文件(源, /\.tsx?$/)) {
+      if (相对(f) === "lib/theme.ts") continue; // antd 主题只认数字，和 :root 由下一条对
+      加(相对(f), [...去注释(fs.readFileSync(f, "utf8")).matchAll(/\bborderRadius\w*\s*:\s*(?:\[|["'`]?[1-9]\d*(?!\d*%))|border-radius\s*:\s*[1-9]\d*px/g)].length);
+    }
+    expect(数, "多出来的改用 var(--r-*)，少了的把存量改小").toEqual(存量);
   });
 
   it("antd 主题抄的圆角和 :root 一致，标签是胶囊", async () => {

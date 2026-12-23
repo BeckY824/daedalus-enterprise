@@ -14,7 +14,7 @@
 .pfun-track { display: flex; min-width: 0; }
 .pfun-bar {
   display: flex; align-items: center; min-width: 3em; height: 32px; padding: 0 var(--s3); box-sizing: border-box;
-  border-radius: var(--r-ctl); border: 1px solid var(--funnel-bar-line);
+  border-radius: 8px; border: 1px solid var(--funnel-bar-line);
   background: var(--funnel-bar);
   /* ov.data：进页从零长出（从左往右揭开，条上的数字不被压扁），一条接一条；换本月 / 本年同一张图，宽度平滑过去 */
   animation: pfun-grow var(--t-morph) var(--ease-morph) backwards;
@@ -22,7 +22,7 @@
   transition: width var(--t-morph) var(--ease-morph);
 }
 /* 起点留 6px 的柱头，不从全空长出来（换视图 / 进页时不闪白） */
-@keyframes pfun-grow { from { clip-path: inset(0 calc(100% - 6px) 0 0 round var(--r-ctl)); } to { clip-path: inset(0 0 0 0 round var(--r-ctl)); } }
+@keyframes pfun-grow { from { clip-path: inset(0 calc(100% - 6px) 0 0 round 8px); } to { clip-path: inset(0 0 0 0 round 8px); } }
 .pfun-row:nth-child(2) .pfun-bar { --pfun-i: 1; }
 .pfun-row:nth-child(3) .pfun-bar { --pfun-i: 2; }
 .pfun-row:nth-child(n+4) .pfun-bar { --pfun-i: 3; }
@@ -227,7 +227,7 @@
 .rtalk-who { margin-left: auto; min-width: 0; overflow-wrap: anywhere; text-align: right; }
 .rtalk-side .btodo-head { flex-wrap: nowrap; }
 .rtalk-miss { display: flex; flex-direction: column; gap: 2px; margin: 0 0 var(--s2); padding: 0; list-style: none; }
-.rtalk-miss-a { display: flex; flex-direction: column; min-width: 0; padding: var(--s1) var(--s2); border-radius: 8px; color: inherit; }
+.rtalk-miss-a { display: flex; flex-direction: column; min-width: 0; padding: var(--s1) var(--s2); border-radius: var(--r-ctl); color: inherit; }
 .rtalk-miss-a:hover { background: var(--hover); color: inherit; }
 .rtalk-miss-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .rtalk-miss-s { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-min); color: var(--text-muted); }

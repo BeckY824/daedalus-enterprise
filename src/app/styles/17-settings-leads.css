@@ -74,7 +74,7 @@
 :root:root:root .rec-zone .cd-proc .cd-pj { gap: 8px; }
 :root:root:root .rec-zone .cd-proc .cd-pj-one { align-items: center; }
 :root:root:root .rec-zone .cd-proc .cd-pj-one > .cd-pj-nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 24px; }
-:root:root:root .rec-zone .cd-proc .cd-pj-tag { align-self: center; height: 22px; gap: 6px; padding: 0 8px; border-radius: 4px; background: var(--tag-bg); color: var(--tag-fg); font-weight: 500; line-height: 22px; }
+:root:root:root .rec-zone .cd-proc .cd-pj-tag { align-self: center; height: 22px; gap: 6px; padding: 0 8px; border-radius: var(--r-tag); background: var(--tag-bg); color: var(--tag-fg); font-weight: 500; line-height: 22px; }
 
 /* 进程卡卡头折两行（11-23）：项目切换按「放得下一个完整合同号」量过还放不下（ProjectZone.tsx 量() 在 .cd-pj 上挂 data-wrap），
    同手机那样项目切换占满一行、「完成节点」落下一行靠右；不折的宽照旧一行 48 高 */

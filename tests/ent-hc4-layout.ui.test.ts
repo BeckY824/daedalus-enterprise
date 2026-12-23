@@ -75,7 +75,7 @@ const 样 = (page: Page, sel: string, 属: string) => page.locator(sel).first().
 const 色 = (page: Page, token: string) => page.evaluate((t) => { const d = document.createElement("div"); d.style.background = `var(${t})`; document.body.appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, token);
 const 不横滚 = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）、不加竖条，行内缩圆角 8；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
+it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）、不加竖条，行内缩圆角 10；悬停别的行灰底、⋯ 悬停才出；组名 muted", async () => {
   const { page, errors } = await 开({ 宽: 1366 });
   try {
     await page.locator(".pane-chat .chat-row.on").waitFor();
@@ -87,7 +87,7 @@ it("C4-B（1366 中栏）：当前对话白底 + 轻柔影（12-07 去浅蓝）�
     expect(await 样(page, 选, "box-shadow")).not.toBe("none");
     expect(await 样(page, 选, "box-shadow")).not.toContain("inset");
     expect(await 样(page, 选, "border-left-width")).toBe("0px");
-    expect(await 样(page, 选, "border-top-left-radius")).toBe("8px");
+    expect(await 样(page, 选, "border-top-left-radius")).toBe("10px");
     // 内缩：行左右都离中栏边 ≥ 8
     const 栏 = await 盒(page, ".pane-chat"), 行 = await 盒(page, 选);
     expect(行.l - 栏.l).toBeGreaterThanOrEqual(8);
