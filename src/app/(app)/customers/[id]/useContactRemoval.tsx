@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "antd";
+import { App, Button } from "antd";
 import { DeleteOutlined } from "@ant-design/icons";
 import { useRouter } from "next/navigation";
 import InlineConfirm from "@/components/InlineConfirm";
@@ -9,6 +9,12 @@ import { showUndo } from "@/components/UndoBar";
 import { useBusiness } from "@/lib/business-client";
 import { deleteContact, deleteUnassignedContact, detachContact, restoreContact, undoDetachContact } from "./actions";
 import { 动作出错话 } from "@/lib/stale-deploy";
+
+/** 删完那一句：能恢复的摆撤销条；没有恢复权的（企业版只有系统管理员、回收站副手能恢复，P-删-02）不摆，写找谁 */
+export function 删完提示(message: { success: (话: string) => unknown }, r: { 能撤: boolean }, 话: string, 撤销: Parameters<typeof showUndo>[0]["撤销"]) {
+  if (r.能撤) showUndo({ 话, 毫秒: 8000, 撤销 });
+  else message.success(`${话}，要找回请联系系统管理员`);
+}
 
 /**
  * 拿掉一位联系人的两条路，客户详情和联系人页共用（2026-10-01 用户反馈）。
@@ -21,6 +27,7 @@ import { 动作出错话 } from "@/lib/stale-deploy";
  */
 export function useContactRemoval() {
   const router = useRouter();
+  const { message } = App.useApp();
 
   async function 移出(c: { id: string; name: string }) {
     const r = await detachContact(c.id);
@@ -43,14 +50,10 @@ export function useContactRemoval() {
     const r = c.未归属 ? await deleteUnassignedContact(c.id) : await deleteContact(c.id);
     router.refresh();
     if (!r.ok) return r;
-    showUndo({
-      话: `「${c.name}」已删除`,
-      毫秒: 8000,
-      撤销: async () => {
-        const u = await restoreContact(r.快照);
-        router.refresh();
-        return u;
-      },
+    删完提示(message, r, `「${c.name}」已删除`, async () => {
+      const u = await restoreContact(r.快照);
+      router.refresh();
+      return u;
     });
     return { ok: true };
   }
