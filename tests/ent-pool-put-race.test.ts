@@ -318,6 +318,13 @@ describe("批准后放回途中变了", () => {
     expect(await 以(上级, () => 驳回放回([id], "再跟跟"))).toMatchObject({ ok: true });
     expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索仍在你名下。" });
   });
+  it("驳回时客户已经在公海了：不说仍在你名下", async () => {
+    const c = await 客户(乙.id, "已进公海的");
+    const id = await 挂(c);
+    await raw.customerPool.create({ data: { customerId: c, userId: 上级.id, reason: "手动" } });
+    expect(await 以(上级, () => 驳回放回([id], "再跟跟"))).toMatchObject({ ok: true });
+    expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索已在公海或已不在。" });
+  });
   it("驳回上级代下属退的：不对上级说仍在你名下；和他自己的一起驳回时分开报数，不带客户名", async () => {
     const 下属的 = await 客户(乙.id, "代退驳回"), 自己的 = await 客户(上级.id, "自己的驳回");
     await setSetting(每日上限设置键, 1);

@@ -120,7 +120,7 @@ export async function 撤回自动分配(
     const c = await tx.customer.findUnique({ where: { id: 客.customerId }, select: { salesOwnerId: true } });
     if (c?.salesOwnerId !== 现) throw new 对不上("客户负责人分完之后又改过");
     // 接手人自己又把这位客户发起了移交、还在等确认的，整批不撤（T-0926）；到这里还一行没写
-    const 移交拦 = await 撤转让前查移交(tx, [客.customerId], 现);
+    const 移交拦 = await 撤转让前查移交(tx, [客.customerId], 现, "再手工转回原负责人");
     if (移交拦) return { ok: false, error: 移交拦 };
     // 补方式：市场转一位 补的是这次的分配方式（自动分配），不是客户层的「指定分配」——自己核、自己还，不交给 带过来对不上 / 还待分配状态
     const 补 = [...new Set(客.带过来.补方式 ?? [])];

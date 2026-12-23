@@ -1907,7 +1907,7 @@ export async function 撤销改负责人(原值: { id: string; 值: string }[], 
       for (const 段 of 分片(退.map((x) => x.id))) for (const c of await tx.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 新负责人 }, select: { id: true } })) 还在.add(c.id);
       const 这批 = 退.filter((x) => 还在.has(x.id));
       if (严 && 这批.length < 退.length) return { 错: `${退.length - 这批.length} 位${b.customer}的负责人刚又被改过` };
-      const 移交拦 = 严 ? await 撤转让前查移交(tx, 这批.map((x) => x.id), 新负责人) : null;
+      const 移交拦 = 严 ? await 撤转让前查移交(tx, 这批.map((x) => x.id), 新负责人, "再直接转回原负责人") : null;
       if (移交拦) return { 移交拦 };
       if (严 && 带过来) {
         const 差 = await 带过来对不上(tx, 带过来, 这批.map((x) => x.id), 新负责人);
