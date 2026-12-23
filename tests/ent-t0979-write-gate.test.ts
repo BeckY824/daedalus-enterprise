@@ -1,6 +1,6 @@
 /** T-0979 写库总闸：批量改、批量删的条件里套着空的「或」会被 Prisma 丢掉、变成不限，拦下不写；读只记一条日志。数据都是编的 */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma";
 import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { 去掉已删, 看已删, 看待确认 } from "@/lib/enterprise/soft-delete-core";
 import { resetDb } from "./reset";

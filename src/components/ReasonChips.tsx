@@ -62,7 +62,7 @@ export default function ReasonChips({ 原因, 选, 写, on选, on写, disabled, 
           aria-label={`${原因.叫 ?? "原因"}：其他的具体内容`}
           value={写}
           onChange={(e) => on写(e.target.value)}
-          onPressEnter={(e) => 真回车(e) && on回车()}
+          onPressEnter={(e) => 真回车(e) && on回车?.()}
         />
       )}
     </div>
