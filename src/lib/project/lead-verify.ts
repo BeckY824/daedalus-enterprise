@@ -40,7 +40,7 @@ import { 生效组织规则 } from "./org-rules-store";
 import { 原因上限 } from "./nodes";
 import { 市场判定步 } from "@/lib/enterprise/market-judge-core";
 import { 补项目去 } from "./customer-detail-direct";
-import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样 } from "./lead-verify-reopen";
+import { 步叫法, 痕备注 } from "./lead-verify-words"; import { 清空, 回原样, 培育计划头 } from "./lead-verify-reopen";
 import { 被并项目拦 } from "@/lib/enterprise/project-merge-guard";
 
 export type 谁 = { id: string; role: string };
@@ -284,7 +284,7 @@ export async function 销售初判(
     if ((await 生效组织规则()).阶段.隐藏潜客培育 === true) return { ok: false, error: "已隐藏潜客培育，不能选「还需培育」：请建一条跟进计划或待办，之后再判" };
     const r = await 判MQL(me, p.id, false, 附.下一步时间, now, 附.计划内容);
     if (!r.ok) return r;
-    return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(附.计划内容, 说明上限), userId: me.id });
+    return 写状态(p.id, 读, { ...清空, ...验证人, invalidReason: null, verdict: "暂未判定", pending: null }, { step: "销售初判", verdict: "还需培育", note: 说明 || 字(`${培育计划头}${附.计划内容}`, 说明上限), userId: me.id });
   }
   // 判无效 = 把线索结局改成流失（当场结束或送复核）：和 改节点 同一格字段权限「商机阶段」（T-0870）。页面终止、判无效、首页 AI 都落到这里；
   // 判有效 / 还需培育 经 改节点 自己查；市场复核、终判是审批，代判是替人判，不查这一格

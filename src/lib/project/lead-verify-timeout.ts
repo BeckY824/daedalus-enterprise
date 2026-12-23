@@ -125,8 +125,7 @@ export async function 验证时限扫一遍(现在: Date = new Date(), 上限: n
   await 刷新公司自定日();
   if (不执行(现在)) { 记夜扫没跑("验证时限"); return 明细; }
   try {
-    if (!(await 超时自动转开着())) return 明细;
-    if (await 视图中跳过()) return 明细;
+    if (!(await 超时自动转开着()) || (await 视图中跳过())) { 记夜扫没跑("验证时限"); return 明细; }
     const 转生效 = await 超时转生效时刻(现在);
     // 超时转生效时刻存坏了会回「现在」，起钟都早于它 = 这一遍全跳过：打一行日志（同一个坏值只一次），别静默
     if (转生效.getTime() === 现在.getTime()) {

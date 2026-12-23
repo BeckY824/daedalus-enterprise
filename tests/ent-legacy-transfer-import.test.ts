@@ -183,4 +183,25 @@ describe("以前进过订单、签约日期空着：导入不改进订单", () =
     expect(await 留下(二)).toContain(导入进订单缺签约话);
     expect(await 进订单次数()).toBe(1);
   });
+
+  it("T-0885：导入把判无效的线索改回，撤回导入后结局回到线索流失、验证结果也回到无效线索；恢复再撤回也一样", async () => {
+    await 导([客户表(), 商机表("线索流失", "")]);
+    const { id } = await 项目();
+    const 判时 = 时(6, 1);
+    const 无效 = { verdict: "无效线索", finalResult: "无效线索", pending: null, invalidReason: "联系方式无效", verifyNote: "打了三次", verifiedById: 甲.id, verifiedAt: 判时 };
+    expect(await 项目()).toMatchObject({ result: "线索流失" });
+    await raw.entLeadVerify.create({ data: { projectId: id, ...无效 } });
+    await raw.entLeadVerifyLog.create({ data: { projectId: id, step: "销售初判", verdict: "无效", reason: "联系方式无效", note: "打了三次", userId: 甲.id, at: 判时 } });
+    const 二 = await 导([商机表("线索推进", "")]);
+    const 态 = () => raw.entLeadVerify.findUniqueOrThrow({ where: { projectId: id } });
+    expect(await 项目()).toMatchObject({ result: null });
+    expect(await 态()).toMatchObject({ verdict: "暂未判定", finalResult: null });
+    await 撤回一批(二, 管);
+    expect(await 项目()).toMatchObject({ result: "线索流失" });
+    expect(await 态()).toMatchObject(无效);
+    await 恢复一批(二, 管);
+    expect(await 态()).toMatchObject({ verdict: "暂未判定", finalResult: null });
+    await 撤回一批(二, 管);
+    expect(await 态()).toMatchObject(无效);
+  });
 });

@@ -349,8 +349,8 @@ async function 运行内(选项) {
   let 读到了 = false;
   const 遥测目录 = path.join(目录, "telemetry");
   try {
-    // 夜扫告警要看到首次以后的「跑成」：隔了很久才跑的任务、脚本自己停过，都不能漏看
-    const 夜扫起 = Object.entries(状态.alerts).filter(([k, v]) => k.startsWith("R5:") && Number.isFinite(v.首次)).map(([, v]) => v.首次);
+    // 夜扫告警要看到最后出错以后的「跑成」：隔了很久才跑的任务、脚本自己停过，都不能漏看
+    const 夜扫起 = Object.entries(状态.alerts).filter(([k, v]) => k.startsWith("R5:") && Number.isFinite(v.末错 ?? v.首次)).map(([, v]) => v.末错 ?? v.首次);
     全部 = 读记录(遥测目录, Math.min(现在 - 重报毫秒, ...夜扫起), 现在).记录;
     记录 = 全部.filter((x) => 时刻(x.t) >= 现在 - 重报毫秒 && 算数(x));
     读到了 = true;
@@ -393,6 +393,12 @@ async function 运行内(选项) {
     }
   }
 
+  // 夜扫某一项最后出错的时刻（另存在状态「末错」）：告警的「首次」是发出时刻，会晚于后来的「跑成」，不能拿来比；旧状态没有这格，退回用首次
+  const 夜扫末错 = (键, 条) => {
+    const 错们 = 全部.filter((x) => 夜扫出错(x) && x.route === 键.slice(3)).map((x) => 时刻(x.t));
+    return 错们.length ? Math.max(...错们) : (条?.末错 ?? 条?.首次 ?? 0);
+  };
+
   // 规则
   const 命中 = 评规则(记录, 现在);
   const 命中键 = new Set(命中.map((h) => h.键));
@@ -401,8 +407,8 @@ async function 运行内(选项) {
     if (状态.alerts[h.键]?.恢复欠) delete 状态.alerts[h.键];
     const 条 = 状态.alerts[h.键];
     const 客户 = h.客户 || !!条?.客户;
-    if (条?.欠?.length && 条.客户 === 客户) {
-      // 上次有一个群没发出去：只补那个群
+    if (条?.欠?.length && 条.客户 === 客户 && 现在 - 条.上次发 < 重报毫秒) {
+      // 上次有一个群没发出去：只补那个群（满 60 分钟走下面「仍在发生」，两个群都发）
       待发.push({ 键: h.键, 优先: 1, 内容: `[告警] ${实例} ${h.名}\n${h.内容}`, 客户, 只: 条.欠, 应用: () => {} });
     } else if (!条) {
       待发.push({ 键: h.键, 优先: 1, 内容: `[告警] ${实例} ${h.名}\n${h.内容}`, 客户, 应用: () => (状态.alerts[h.键] = { 客户, 首次: 现在, 上次发: 现在 }) });
@@ -432,18 +438,13 @@ async function 运行内(选项) {
     }
   }
   // 恢复（探活的上面已处理）。没有数据不等于没有出错（T-0885）：
-  //   夜扫 = 最后一次出错之后真跑成过；别的 = 运行记录读得到，且这 30 分钟系统确实活着（探活一直通；没配探活就看有没有写过记录）
-  const 活着 = 地址们.length
-    ? 地址们.every((u) => 新健康[u].fails === 0 && 现在 - 新健康[u].通自 >= 恢复毫秒)
-    : 全部.some((x) => 时刻(x.t) >= 现在 - 恢复毫秒);
-  const 夜扫跑成了 = (路由) => {
-    const 这项 = 全部.filter((x) => x.route === 路由);
-    const 末错 = Math.max(状态.alerts[`R5:${路由}`]?.首次 ?? 0, ...这项.filter(夜扫出错).map((x) => 时刻(x.t)));
-    return 这项.some((x) => x.type === 夜扫跑成类 && 时刻(x.t) >= 末错);
-  };
+  //   夜扫 = 最后一次出错之后真跑成过；别的 = 运行记录读得到，且这 30 分钟系统确实活着：写过记录，配了探活的主地址（第一个）还要一直通
+  const 主 = 新健康[地址们[0]];
+  const 活着 = 全部.some((x) => 时刻(x.t) >= 现在 - 恢复毫秒) && (!主 || (主.fails === 0 && 现在 - 主.通自 >= 恢复毫秒));
+  const 夜扫跑成了 = (键, 条) => 全部.some((x) => x.route === 键.slice(3) && x.type === 夜扫跑成类 && 时刻(x.t) >= 夜扫末错(键, 条));
   for (const [键, 条] of Object.entries(状态.alerts)) {
     if (键.startsWith("R4:") || 命中键.has(键)) continue;
-    if (!读到了 || !(键.startsWith("R5:") ? 夜扫跑成了(键.slice(3)) : 活着)) continue;
+    if (!读到了 || !(键.startsWith("R5:") ? 夜扫跑成了(键, 条) : 活着)) continue;
     if (!键还在发生(键, 记录, 现在)) {
       const 谁 = 键.startsWith("R5:") ? `夜扫任务连续失败：${键.slice(3)}` : 键.startsWith("R1:") ? `同类错误：${键.slice(3).replace(/\|/g, " / ")}` : (规则名[键] ?? 键);
       // 告警没到过客户群的，恢复也不发客户群
@@ -516,8 +517,11 @@ async function 运行内(选项) {
   // 探活类（R4：服务挂了 / 仍不通 / 恢复）不计入、也不受每小时上限，否则前几轮报错类用满后「服务挂了」要晚最多 60 分钟（审查 s2b 必改 3）
   const 探活项 = 待发.filter((x) => x.探活);
   const 常规项 = 待发.filter((x) => !x.探活);
-  const 本次 = [...探活项, ...常规项.slice(0, 余)];
-  if (常规项.length > 余) console.error(`[ent-alert] 每小时上限 ${每小时上限} 条，本次 ${常规项.length - 余} 条留到下次`);
+  // 只补一个群的重发最多用到一半：一个群长期发不出，不能把另一个群的新告警挤掉
+  let 剩 = 余;
+  const 发得了 = 常规项.filter((x) => 剩 > (x.只 ? 每小时上限 / 2 : 0) && 剩-- > 0);
+  const 本次 = [...探活项, ...发得了];
+  if (常规项.length > 发得了.length) console.error(`[ent-alert] 每小时上限 ${每小时上限} 条，本次 ${常规项.length - 发得了.length} 条留到下次`);
 
   const 发出 = [...发出提醒];
   for (const 项 of 本次) {
@@ -531,6 +535,8 @@ async function 运行内(选项) {
       配置.ALERT_WEBHOOK_OURS && { 名: "我方群", 送: () => 发(取, 配置.ALERT_WEBHOOK_OURS, 配置.ALERT_SECRET_OURS, 项.内容, 现在, "我方群") },
       项.客户 && 配置.ALERT_WEBHOOK_EVEN && { 名: "客户群", 送: () => 发(取, 配置.ALERT_WEBHOOK_EVEN, 配置.ALERT_SECRET_EVEN, 客户群文本(项.内容, 艾特.有效), 现在, "客户群") },
     ].filter((g) => g && (!项.只 || 项.只.includes(g.名)));
+    // 发之前就记一次：失败的也算（超时那种对方可能其实收到了），重发不会每 2 分钟刷屏
+    if (!项.探活) 状态.sent.push(现在);
     const 欠 = [];
     for (const g of 群们) if (!(await g.送())) 欠.push(g.名);
     // 一个群都没发出去：不记已报 / 已恢复，下一轮再发；只差一个群的记着，下一轮只补那个群
@@ -543,8 +549,9 @@ async function 运行内(选项) {
       if (欠.length) 状态.alerts[项.键].欠 = 欠;
       else delete 状态.alerts[项.键].欠;
     }
-    if (!项.探活) 状态.sent.push(现在);
   }
+
+  for (const [键, 条] of Object.entries(状态.alerts)) if (键.startsWith("R5:") && 读到了) 条.末错 = 夜扫末错(键, 条);
 
   // 心跳：北京 09:00 起当天第一次，只发我方
   const 今天 = 北京日(现在);

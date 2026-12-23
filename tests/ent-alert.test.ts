@@ -697,6 +697,22 @@ describe("R5：夜扫任务连续失败（短板 #2）", () => {
     const r = await 跑(T0 + 40 * 分);
     expect(r.发出.some((x) => x.内容.includes("已恢复") && x.内容.includes("夜扫任务连续失败：夜扫/挂靠审批"))).toBe(true);
   });
+  it("连败 3 次后马上跑成、才轮到首次告警：30 分钟后照报已恢复；隔 60 分钟以上再连败是新告警（T-0885）", async () => {
+    for (const n of [1, 2, 3]) 记(1, 5 - n, 夜("挂靠审批", n), [undefined]);
+    记(1, 1, { k: "info", type: "夜扫任务跑成", route: "夜扫/挂靠审批" }, [undefined]);
+    expect((await 跑()).发出).toHaveLength(1);
+    expect((await 跑(T0 + 35 * 分)).发出.map((x) => x.内容.slice(0, 5))).toEqual(["[已恢复]"]);
+    记(1, -99, 夜("挂靠审批", 3), [undefined]);
+    const 再 = await 跑(T0 + 100 * 分);
+    expect(再.发出).toHaveLength(1);
+    expect(再.发出[0].内容).not.toContain("仍在发生");
+  });
+  it("旧状态文件没有「末错」：照旧拿首次比，跑成过就报已恢复", async () => {
+    fs.writeFileSync(path.join(目录, "alert-state.json"), JSON.stringify({ alerts: { "R5:夜扫/挂靠审批": { 客户: false, 首次: T0, 上次发: T0 } }, sent: [] }));
+    expect((await 跑(T0 + 80 * 分)).发出).toHaveLength(0);
+    记(1, -81, { k: "info", type: "夜扫任务跑成", route: "夜扫/挂靠审批" }, [undefined]);
+    expect((await 跑(T0 + 82 * 分)).发出).toHaveLength(1);
+  });
   it("夜扫 P2034 连着 3 分钟：不发客户群（R3 不统计夜扫行），只有 R5 发我方", async () => {
     记(1, 3, 夜("到期提醒", 1, { code: "P2034", src: "server" }), [undefined]);
     记(1, 2, 夜("到期提醒", 2, { code: "P2034", src: "server" }), [undefined]);
@@ -757,7 +773,9 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     expect(已恢复数(await 跑(T0 + 40 * 分))).toBe(0);
     健康好 = true;
     expect(已恢复数(await 跑(T0 + 42 * 分))).toBe(0);
-    expect(已恢复数(await 跑(T0 + 73 * 分))).toBe(1);
+    expect(已恢复数(await 跑(T0 + 73 * 分))).toBe(0); // 探活通满了，但运行记录一直没再写：不报
+    活着(74);
+    expect(已恢复数(await 跑(T0 + 75 * 分))).toBe(1);
   });
 
   it("运行记录读不出来：不报已恢复", async () => {
@@ -767,7 +785,45 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     fs.renameSync(path.join(目录, "telemetry"), path.join(目录, "tel-x"));
     expect(已恢复数(await 跑(T0 + 40 * 分))).toBe(0);
     fs.renameSync(path.join(目录, "tel-x"), path.join(目录, "telemetry"));
+    活着(41);
     expect(已恢复数(await 跑(T0 + 42 * 分))).toBe(1);
+  });
+
+  it("多个探活地址：别的地址一直不通，主地址通就照报已恢复；主地址不通不报", async () => {
+    for (const [坏的, 应报] of [["9999", 1], ["3010", 0]] as const) {
+      目录 = path.join(根, `d${++序}`);
+      fs.mkdirSync(path.join(目录, "telemetry"), { recursive: true });
+      fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\nALERT_HEALTH_URLS=http://127.0.0.1:3010/api/health,http://127.0.0.1:9999/api/health\n`);
+      const 取 = (async (url: string, init?: { body?: string }) => (String(url).includes(坏的) ? { ok: false, status: 503, json: async () => ({}) } : 假取(url, init as RequestInit))) as unknown as typeof fetch;
+      记(6, 3);
+      await 跑(T0, { 取 });
+      活着(39);
+      expect(已恢复数(await 跑(T0 + 40 * 分, { 取 }))).toBe(应报);
+    }
+  });
+
+  it("客户群长期发不出：重发计入每小时上限且不占满；我方群满 60 分钟照收「仍在发生」，别的新告警照发", async () => {
+    let 试客户 = 0;
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      if (String(url) === EVEN) return 试客户++, { ok: false, status: 500, json: async () => ({}) };
+      return 假取(url, init as RequestInit);
+    }) as unknown as typeof fetch;
+    for (let m = 0; m <= 62; m += 2) {
+      记(6, 1 - m);
+      if (m === 40) 记(1, 1 - m, { type: "夜扫任务出错", route: "夜扫/样例", n: 3 }, [undefined]);
+      await 跑(T0 + m * 分, { 取 });
+      if (m === 58) expect(试客户).toBeLessThanOrEqual(6);
+    }
+    const 我方 = 发往(OURS).map(文本);
+    expect(我方.filter((t) => t.includes("夜扫/样例") || t.includes("任务：样例"))).toHaveLength(1);
+    expect(我方.filter((t) => t.includes("仍在发生") && t.includes("customers"))).toHaveLength(1);
+  });
+
+  it("全都发不出（对方可能其实收到了）：一小时最多试 6 次", async () => {
+    fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\n`);
+    发送模式 = "http500";
+    for (let m = 0; m < 40; m += 2) { 记(6, 1 - m); await 跑(T0 + m * 分); }
+    expect(发往(OURS)).toHaveLength(6);
   });
 
   it("只有客户群没发出去：下一轮只补客户群，我方不重复；恢复没发出去也再发", async () => {
@@ -785,6 +841,7 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     await 跑(T0 + 4 * 分, { 取 });
     expect([发往(OURS).length, 发往(EVEN).length]).toEqual([1, 1]);
     坏 = [OURS, EVEN];
+    活着(39);
     expect(已恢复数(await 跑(T0 + 40 * 分, { 取 }))).toBe(0);
     坏 = [];
     expect(已恢复数(await 跑(T0 + 42 * 分, { 取 }))).toBe(1);

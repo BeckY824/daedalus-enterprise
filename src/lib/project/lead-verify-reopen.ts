@@ -20,6 +20,9 @@ export const 清空 = {
 /** 撤回验证、潜客培育里复核有效后回到「还没验证」的原样（初判那几格都清掉，痕里照留） */
 export const 回原样 = { ...清空, verdict: "暂未判定", pending: null, invalidReason: null, verifyNote: null, verifiedById: null, verifiedAt: null };
 
+/** 「还需培育」没写说明时，痕的备注记的是计划内容，前面带这个头：重放时认得出它不是说明（带头之前的旧痕认不出，照原样当说明） */
+export const 培育计划头 = "培育计划：";
+
 type 验证格 = { [K in keyof typeof 回原样]: string | Date | null };
 type 痕行 = { step: string; verdict: string; reason: string | null; note: string | null; userId: string; at: Date };
 /** 会改验证状态的步；市场判定、退回公海前判断只留痕、不动状态，不读 */
@@ -36,7 +39,7 @@ export function 重放验证(痕们: readonly 痕行[], 在潜客: (at: Date) =>
       // 上一次初判无效没有下文（没复核、没撤回）又来一次初判 = 当时就判死、后来改回过：从判死之前接着算
       if (判前) 今 = 判前;
       判前 = h.verdict === "无效" ? 今 : null;
-      const 初 = { ...清空, verifiedById: h.userId, verifiedAt: h.at, verifyNote: h.note, invalidReason: h.verdict === "无效" ? h.reason : null, pending: null };
+      const 初 = { ...清空, verifiedById: h.userId, verifiedAt: h.at, verifyNote: h.verdict === "还需培育" && h.note?.startsWith(培育计划头) ? null : h.note, invalidReason: h.verdict === "无效" ? h.reason : null, pending: null };
       今 = h.verdict === "有效" ? { ...初, ...有效了 } : { ...初, verdict: h.verdict === "无效" ? "初验无效" : "暂未判定" };
       continue;
     }
@@ -69,5 +72,17 @@ export async function 改回还原验证(tx: Prisma.TransactionClient, projectId
     const data = 重放验证(痕们.slice(0, -1), 在潜客) as Prisma.EntLeadVerifyUncheckedUpdateInput;
     await tx.entLeadVerify.update({ where: { projectId }, data });
     return true;
+  });
+}
+
+/** 撤回导入把结局退回「线索流失」：导入改回时还原掉的那次初判无效也放回去。之后有人重新判过的（最后一条痕不是它）不动 */
+export async function 撤回导入放回无效(tx: Prisma.TransactionClient, projectId: string): Promise<void> {
+  if (!企业版()) return;
+  await 看全部(async () => {
+    const v = await tx.entLeadVerify.findUnique({ where: { projectId } });
+    if (!v || v.pending || v.verdict === "无效线索") return;
+    const 末 = await tx.entLeadVerifyLog.findFirst({ where: { projectId, step: { in: 动状态的步 } }, orderBy: [{ at: "desc" }, { id: "desc" }] });
+    if (末?.step !== "销售初判" || 末.verdict !== "无效") return;
+    await tx.entLeadVerify.update({ where: { projectId }, data: { ...清空, verdict: "无效线索", finalResult: "无效线索", pending: null, invalidReason: 末.reason, verifyNote: 末.note, verifiedById: 末.userId, verifiedAt: 末.at } });
   });
 }

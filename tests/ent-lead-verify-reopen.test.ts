@@ -4,12 +4,16 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ user: { id: "", name: "", email: "", role: "SALES", title: "", avatar: null as null } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {}, revalidateTag: () => {} }));
 vi.mock("@/lib/auth", () => ({ requireUser: async () => mocks.user }));
+const 关口 = vi.hoisted(() => ({ 开: null as boolean | null, 视图: false }));
+vi.mock("@/lib/enterprise/reply-overdue", async (原) => { const m = await 原<typeof import("@/lib/enterprise/reply-overdue")>(); return { ...m, 超时自动转开着: async () => 关口.开 ?? m.超时自动转开着() }; });
+vi.mock("@/lib/enterprise/view-as", async (原) => { const m = await 原<typeof import("@/lib/enterprise/view-as")>(); return { ...m, 视图中跳过: async () => 关口.视图 || m.视图中跳过() }; });
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 
 import { prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { 改节点 } from "@/lib/project/db";
 import { 销售初判, 市场复核, 读线索验证 } from "@/lib/project/lead-verify";
+import { 验证时限扫一遍 } from "@/lib/project/lead-verify-timeout";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 终止项目进程, 改项目节点 } from "@/app/(app)/projects/actions";
 
@@ -57,7 +61,7 @@ describe("线索终止后改回进程，验证结果回到终止前", () => {
     });
     客户 = (await prisma.customer.create({ data: { name: "客户甲", phone: "", salesOwnerId: 乙.id, contacts: { create: { name: "甲联系人", phone: "13900001234", isPrimary: true } } } })).id;
   });
-  afterEach(() => { vi.unstubAllEnvs(); invalidateSettingsCache(); });
+  afterEach(() => { 关口.开 = null; 关口.视图 = false; vi.unstubAllEnvs(); invalidateSettingsCache(); });
 
   const 改回 = async (id: string, node = "潜客培育") => { 当(乙); return 改项目节点(id, { phase: "线索", node, result: null }); };
   const 终止 = async (id: string) => { 当(乙); return 终止项目进程(id, { 无效原因: "联系方式无效" }); };
@@ -99,5 +103,28 @@ describe("线索终止后改回进程，验证结果回到终止前", () => {
     expect((await 市场复核(市管, id, false)).ok).toBe(true);
     expect((await 改节点(老板, id, { phase: "线索", node: "潜客培育", result: null })).ok).toBe(false);
     expect(await 状态(id)).toMatchObject({ verdict: "无效线索", finalResult: "无效线索" });
+  });
+
+  it("终止前选过「还需培育」：没写说明的，备注不带计划内容；写了说明的还原说明", async () => {
+    for (const verifyNote of ["", "聊过一次"]) {
+      const id = await 项目({ creatorId: 销售建.id, node: "线索验证" });
+      const 远 = new Date(Date.now() + 5 * 86400_000).toISOString().slice(0, 10);
+      expect(await 销售初判(乙, id, "还需培育", { 下一步时间: 远, 计划内容: "问预算", verifyNote })).toMatchObject({ ok: true });
+      const 前 = await 状态(id);
+      expect((await 终止(id)).ok).toBe(true);
+      expect((await 改回(id)).ok).toBe(true);
+      expect(await 状态(id)).toMatchObject({ verdict: "暂未判定", verifyNote: 前!.verifyNote });
+    }
+  });
+
+  it("验证时限这一遍规则关着 / 视图中跳过：标「没跑」，不当跑成", async () => {
+    const 标记 = (globalThis as unknown as { __crmNightlyMark: Map<string, string> }).__crmNightlyMark;
+    const 工作日 = new Date(Date.UTC(2001, 0, 3, 3)); // 固定的周三北京 11:00
+    for (const [开, 视图] of [[false, false], [true, true]]) {
+      关口.开 = 开; 关口.视图 = 视图;
+      标记.delete("验证时限");
+      await 验证时限扫一遍(工作日);
+      expect(标记.get("验证时限")).toBe("跳");
+    }
   });
 });

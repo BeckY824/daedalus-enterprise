@@ -93,7 +93,7 @@ describe("企业版线索有效性验证", () => {
       expect((await 销售初判(乙, id, "还需培育", { 下一步时间: dayjs().add(3, "day").format("YYYY-MM-DD"), 计划内容: "下月问预算" })).ok).toBe(true);
       expect((await 现(id)).node).toBe("潜客培育");
       expect(await 状态(id)).toMatchObject({ verdict: "暂未判定", pending: null });
-      expect((await 痕(id)).map((l) => [l.step, l.verdict, l.note])).toEqual([["销售初判", "还需培育", "下月问预算"]]);
+      expect((await 痕(id)).map((l) => [l.step, l.verdict, l.note])).toEqual([["销售初判", "还需培育", "培育计划：下月问预算"]]);
       // 没写下一步时间：照 MQL 不合格的规矩拦下，一行不写
       const id2 = await 项目({ name: "二号" });
       expect((await 销售初判(乙, id2, "还需培育", { 计划内容: "x" })).ok).toBe(false);
