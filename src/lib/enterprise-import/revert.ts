@@ -476,7 +476,7 @@ async function 恢复一条(tx: Tx, t: 回收行, row: 记的行 | null, 碰过:
       }
       if (e === "opportunity" && "amount" in 写回 && (await 是项目(tx, t.targetId)) && (await 订单金额锁住(tx, t.targetId))) throw new 不动(导入撤回订单金额已锁话);
       if (e === "opportunity" && (await 进订单缺签约(tx, t.targetId, 写回))) throw new 不动(导入进订单缺签约话); // 同撤回那边（T-0219）
-      const 判死 = e === "opportunity" && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回
+      const 判死 = e === "opportunity" && !批?.撤回导入 && ("stage" in 写回 || "status" in 写回) ? await 判死改不了(tx, t.targetId, 写回.status ?? 解<值表>(存的对照?.written ?? null, {}).status) : null; if (判死) throw new 不动(判死); // T-0962：撤回之后被复核 / 终判判死的，恢复不改回；撤回途中项目改回来跟客户的是还原，不拦
       // 现负责人自己发起了移交、还没了结：恢复会把负责人换走，这一行不恢复（T-0926；和客户同一负责人的项目一起管，客户这批没换过负责人的项目照旧恢复 T-0935）
       if ((await 换负责人碰上移交(tx, e, t.targetId, 写回, 现值)) && (e === "customer" || (await 客户这批要换负责人(tx, row.batchId, t.targetId, "新")))) throw new 移交留(恢复导入移交没了结话);
       if (e === "opportunity" && "ownerId" in 写回 && (await 项目该随客户不恢复(tx, row.batchId, t.targetId, 写回.ownerId))) throw new 移交留(恢复导入项目随客户没恢复话);

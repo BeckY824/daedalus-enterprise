@@ -190,6 +190,21 @@ describe("P-线索-07 / 08 我能代判的：看不到项目的代判人", () =>
     expect(们.map((r) => r.projectId)).toEqual([...该判].reverse().slice(0, 20));
     expect(还有).toBe(true);
   });
+  it("已并走的、换手后重新起算没满 90 分钟的不占核资格的名额：排在它们后面真该判的列得出", async () => {
+    const 早 = new Date(建于.getTime() - 60_000), 占: string[] = [];
+    for (let i = 0; i < 64; i++) 占.push(await 线索(别的销售, { createdAt: 早 }));
+    const 该判 = await 线索(别的销售);
+    vi.setSystemTime(点("11:40"));
+    for (const p of await prisma.project.findMany({ select: { id: true, createdAt: true } }))
+      await prisma.entNotice.create({ data: { userId: 别的销售, kind: 验证时限通知种类, title: "代判", body: "", link: "/projects", dedupeKey: `${通知键头(p.id, p.createdAt)}:90`, createdAt: 点("11:35") } });
+    for (const [i, id] of 占.entries()) {
+      if (i % 2) await prisma.entCustomerMerge.create({ data: { kind: 项目单, status: 单已合并, fromId: id, intoId: 该判, fromName: "并走", detail: "{}", at: 点("11:36"), byUserId: 销售 } });
+      else await prisma.projectNodeLog.create({ data: { projectId: id, userId: 销售, kind: "transfer", toPhase: "线索", toNode: "线索验证", at: 点("11:36") } });
+    }
+    const { 们, 还有 } = await 列(别的销售);
+    expect(们.map((r) => r.projectId)).toEqual([该判]);
+    expect(还有).toBe(false);
+  });
   it("已并入别的项目的不列（点了也判不了）", async () => {
     const [并走, 留下] = [await 线索(别的销售), await 线索(别的销售)];
     await 扫到("11:30");

@@ -1,6 +1,6 @@
 /**
  * 「待复核的线索」里「我现在能代判」的那几条（T-0899，P-线索-07 / 08）：代判人多半看不到这个项目，在列表上直接判，不放开项目页、客户页。
- * 资格只认 我能代判（lead-verify-creator.ts）：这里先用 可能是代判人、该谁代判（内存里算）和「90 分钟通知已发」把候选缩小，最后逐条问它，不另写一份。
+ * 资格只认 我能代判（lead-verify-creator.ts）：这里先用 可能是代判人、该谁代判（内存里算）、没并走、「这一轮的 90 分钟通知已发」把候选缩小，最后逐条问它，不另写一份。
  */
 import { prisma } from "../prisma";
 import { 看全部 } from "../team-scope";
@@ -10,7 +10,10 @@ import { 可选项 } from "@/lib/enterprise/dict";
 import { 通知文字打码 } from "@/lib/enterprise/notice-mask";
 import { 待复核带凭证 } from "@/lib/enterprise/invalid-proof-view";
 import { 重复咨询来源 } from "./system-created";
-import { 我能代判, 可能是代判人, 该谁代判, 步起点, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
+import { 分段查 } from "../sql-chunk";
+import { 跨并重新起算时刻们 } from "@/lib/enterprise/project-merge-request";
+import { 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
+import { 我能代判, 可能是代判人, 该谁代判, 步起点, 并后起点, 换手时刻们, 通知键头, 代判键后缀, 代判通知种类 } from "./lead-verify-creator";
 import { 打得开项目的, 补项目去 } from "./customer-detail-direct";
 import { 生效组织规则 } from "./org-rules-store";
 import { 能管项目 } from "./db";
@@ -45,21 +48,32 @@ export async function 我能代判的(me: 谁, 现在: Date = new Date()): Promi
       where: { ...在等, creatorId: { in: 我管的 } }, orderBy: { createdAt: "asc" }, take: 最多取,
       select: { ...项目列, createdAt: true, updatedAt: true, entLeadVerify: true },
     });
-    // 粗筛：这一步按组织真该他代判的才留（建线索的人在岗时轮不到系统管理员，不占名额）；「待我复核的」已经列着的也不要。等得最久的在前
+    // 粗筛：这一步按组织真该他代判的才留（建线索的人在岗时轮不到系统管理员，不占名额）；「待我复核的」已经列着的也不要
     const 交给 = await 无效交给(org);
     const 候选 = 取的.flatMap((r) => {
       const v = r.entLeadVerify, p = { ...r, 代判人: 初判代判者(v) };
       const 该 = 该谁代判(org, p, v, 实际待(v?.pending ?? null, 交给));
       if (!该?.代.人们.includes(me.id) || (该.步 === "市场复核" && 能拍板(me, "市场复核", p, org))) return [];
-      return [{ ...p, 等自: (步起点(该.步, v, p.createdAt) ?? p.createdAt).getTime() }];
-    }).sort((a, b) => a.等自 - b.等自);
+      return [{ ...p, 等步: 该.步 }];
+    });
     if (!候选.length) return 无;
-    // 发过 90 分钟通知的才往下核（键 = verify-timeout:项目:起钟:90）；是不是当前这一轮由 我能代判 认
+    // 发过 90 分钟通知的才往下核（键 = verify-timeout:项目:起钟:90）
     const 最早 = new Date(Math.min(...候选.map((p) => p.createdAt.getTime())));
     const 发过 = new Set((await prisma.entNotice.findMany({
       where: { kind: 代判通知种类, createdAt: { gte: 最早, lte: 现在 }, dedupeKey: { startsWith: "verify-timeout:", endsWith: 代判键后缀 } }, select: { dedupeKey: true },
-    })).map((n) => n.dedupeKey.split(":")[1]));
-    const 都要核 = 候选.filter((p) => 发过.has(p.id)), 要核 = 都要核.slice(0, 最多核);
+    })).map((n) => n.dedupeKey));
+    const 发过的项目 = new Set([...发过].map((k) => k.split(":")[1])), 有通知 = 候选.filter((p) => 发过的项目.has(p.id));
+    // 已并走的、换手或并入申请结束后重新起算还没满 90 分钟的（通知是旧一轮的）：点了也判不了，不占名额。起点算法同 我能代判；等得最久的在前
+    const ids = 有通知.map((p) => p.id);
+    const [换手, 重起, 单们] = await Promise.all([
+      换手时刻们(有通知.filter((p) => p.等步 === "销售初判").map((p) => p.id)), 跨并重新起算时刻们(prisma, ids),
+      分段查(ids, async (段) => [...(await 项目合并单们(prisma, 段, 现在))]),
+    ]);
+    const 并走 = new Set(单们.filter(([, 单]) => 单.我是 === "被并").map(([id]) => id));
+    const 都要核 = 有通知.flatMap((p) => {
+      const 起 = 并走.has(p.id) ? null : 并后起点(步起点(p.等步, p.entLeadVerify, p.createdAt, 换手.get(p.id)), 重起.get(p.id));
+      return 起 && 发过.has(`${通知键头(p.id, 起)}${代判键后缀}`) ? [{ ...p, 等自: 起.getTime() }] : [];
+    }).sort((a, b) => a.等自 - b.等自), 要核 = 都要核.slice(0, 最多核);
     if (!要核.length) return { ...无, 还有: 取的.length === 最多取 };
     const [原因选项, 规则, 人们] = await Promise.all([
       可选项("invalid"), 生效组织规则(), prisma.user.findMany({ where: { id: { in: [...new Set(要核.map((p) => p.ownerId))] } }, select: { id: true, name: true } }),

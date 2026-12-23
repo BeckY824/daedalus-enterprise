@@ -6,6 +6,7 @@ import type { Prisma } from "@/generated/prisma";
 import { 复核判死拦 } from "../project/lead-verify-guard";
 import { 企业版字典, 本套名 } from "../project/nodes";
 import type { 失败明细 } from "./apply";
+import type { 实体 } from "./types";
 
 const 开头 = "阶段和状态没改：";
 
@@ -18,9 +19,24 @@ export async function 判死改不了(tx: Prisma.TransactionClient, id: string, 
   return 话 && 开头 + 话;
 }
 
-/** 试跑报告顶上的提醒：同一个原因一句，写明是哪几行 */
+/** 「没写进去的」明细已经记满：判死的合并成一条，写这一批的总数（前面逐条列过的也算）；不是判死的回 false，不记 */
+export function 并判死(们: 失败明细[], 实体: 实体, 原因: string): boolean {
+  if (!原因.startsWith(开头)) return false;
+  const i = 们.findIndex((x) => x.判死数 !== undefined);
+  const 数 = (i < 0 ? 们.filter((x) => x.原因.startsWith(开头)).length : 们[i].判死数!) + 1;
+  const 条: 失败明细 = { 实体, 外部ID: "多个项目", 原因: `${开头}这一批共 ${数} 个项目的线索已经判了无效线索，是终局（明细记满了，没逐条列全）`, 判死数: 数 };
+  if (i < 0) 们.push(条); else 们[i] = 条;
+  return true;
+}
+
+/** 试跑没演成时跟在提醒后面的那句；这次没有项目要写 = 空 */
+export const 没查判死话 = (待写: { 实体: 实体 }[]) =>
+  待写.some((w) => w.实体 === "opportunity") ? "。也没逐条查哪些项目的线索已经判死：正式导入时会跳过这些项目的阶段和状态，并列出原因" : "";
+
+/** 试跑报告顶上的提醒：同一个原因一句，写明是哪几行；明细记满了再加一句总数 */
 export function 判死没写提醒(明细: 失败明细[]): string[] {
   const 组 = new Map<string, string[]>();
-  for (const x of 明细) if (x.原因.startsWith(开头)) 组.set(x.原因, [...(组.get(x.原因) ?? []), `${x.出处 ? `${x.出处} ` : ""}${x.行号 ? `第 ${x.行号} 行` : x.外部ID}`]);
-  return [...组].map(([因, 行]) => `有 ${行.length} 个项目${因}；其余格照写（${行.slice(0, 10).join("、")}${行.length > 10 ? " 等" : ""}）`);
+  for (const x of 明细) if (x.判死数 === undefined && x.原因.startsWith(开头)) 组.set(x.原因, [...(组.get(x.原因) ?? []), `${x.出处 ? `${x.出处} ` : ""}${x.行号 ? `第 ${x.行号} 行` : x.外部ID}`]);
+  const 句们 = [...组].map(([因, 行]) => `有 ${行.length} 个项目${因}；其余格照写（${行.slice(0, 10).join("、")}${行.length > 10 ? " 等" : ""}）`);
+  return [...句们, ...明细.filter((x) => x.判死数 !== undefined).map((x) => x.原因)];
 }

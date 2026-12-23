@@ -239,6 +239,7 @@ for (const [宽, 摆] of [[1280, "卡"], [390, "首页"]] as const)
       const 弹 = page.getByRole("dialog");
       // 按位置找：交过一次后转圈图标退场那一会儿，按钮的可读名字里还带着 loading，按名字找会找不到
       const 确定 = 弹.locator(".ant-modal-footer .ant-btn-dangerous");
+      expect((await 确定.textContent())?.replace(/\s/g, "")).toContain("确定");
       expect(await 确定.isDisabled()).toBe(true);
       await 弹.getByRole("combobox").click();
       await page.locator(".ant-select-item-option", { hasText: "销售自述客户终止" }).click();

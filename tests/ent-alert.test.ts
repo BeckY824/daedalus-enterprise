@@ -879,6 +879,37 @@ describe("没数据不当恢复、没发出去不记已报（T-0885）", () => {
     expect(试我方).toBe(6);
   });
 
+  it("我方群超时占满 3 条、客户群有一条被拒收只差补发：客户群好了当轮就补，不等我方群的空位", async () => {
+    let 客户群坏 = true;
+    const 取 = (async (url: string, init?: { body?: string }) => {
+      if (String(url) === OURS && String(init?.body).includes("夜扫")) throw 超时();
+      if (String(url) === EVEN && 客户群坏) return { ok: false, status: 500, json: async () => ({}) };
+      return 假取(url, init as RequestInit);
+    }) as unknown as typeof fetch;
+    记(6, 1);
+    await 跑(T0, { 取 }); // 我方收到、客户群拒收：只差补客户群
+    expect([发往(OURS).length, 发往(EVEN).length]).toEqual([1, 0]);
+    for (let m = 2; m <= 8; m += 2) { 连败(m); await 跑(T0 + m * 分, { 取 }); }
+    客户群坏 = false;
+    记(6, 1 - 10);
+    await 跑(T0 + 10 * 分, { 取 });
+    expect([发往(OURS).length, 发往(EVEN).length]).toEqual([1, 1]);
+  });
+
+  it("超时占满停发后，满 1 小时自动恢复发送", async () => {
+    fs.writeFileSync(path.join(目录, ".alert-env"), `ALERT_WEBHOOK_OURS=${OURS}\n`);
+    let 试 = 0;
+    const 坏取 = (async () => { 试++; throw 超时(); }) as unknown as typeof fetch;
+    for (let m = 0; m < 20; m += 2) { 连败(m, `样例${m}`); await 跑(T0 + m * 分, { 取: 坏取 }); }
+    expect(试).toBe(6);
+    连败(50, "新来的");
+    await 跑(T0 + 50 * 分);
+    expect(发往(OURS)).toHaveLength(0); // 群已经好了，这一小时的次数还没滚掉
+    连败(72, "新来的");
+    await 跑(T0 + 72 * 分);
+    expect(发往(OURS).map(文本).filter((t) => t.includes("新来的"))).toHaveLength(1);
+  });
+
   it("只有客户群没发出去：下一轮只补客户群，我方不重复；恢复没发出去也再发", async () => {
     let 坏: string[] = [EVEN];
     const 取 = (async (url: string, init?: { body?: string }) => {
