@@ -212,7 +212,11 @@ describe("c2 现值开关下的关键旅程", () => {
     await 等通知推完();
     expect(转).toBe(1);
     expect(await 项("三号项")).toMatchObject({ ownerId: 新 });
-    console.log("通知3", JSON.stringify([await 通知(原), await 通知(新)]), (await 客("三号客")).salesOwnerId);
+    const 标题们 = async (u: string) => (await 通知(u)).map((x) => x.title);
+    expect(await 标题们(原)).toContain("超时未跟进已自动收回并分配给其他成员：三号项");
+    expect(await 标题们(新)).toContain("自动分配给你一条新线索：三号项");
+    // 客户原来就不在被转走的人名下（在上级名下），超时改派不动客户
+    expect((await 客("三号客")).salesOwnerId).toBe(id("上级"));
     expect(await 当("总管", () => 撤销自动分配("三号项", r2.还原))).toMatchObject({ ok: false });
     expect(await 项("三号项")).toMatchObject({ ownerId: 新 });
   });
@@ -278,7 +282,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 笔 = await raw.entProjectPayment.findFirstOrThrow({ where: { projectId: "六号项" } });
     // c2 没有凭证那个开关：逐笔确认回款谁都做不了，财务确认的是结算（下面）
     await 都拒("确认回款", () => 确认回款Action(笔.id, "cash"), ["盯人", "教练", "甲", "财务"]);
-    const 底 = () => 存项目底价("六号项", 80_000);
+    const 底 = () => 存项目底价("六号项", 80_000, { 结算币种: null, 底价: null, 底价币种: null });
     await 都拒("填底价", 底);
     成(await 当("甲", 底));
     const 分配 = () => 存提成分配("六号项", [{ userId: id("甲"), percent: 100 }] as never);
