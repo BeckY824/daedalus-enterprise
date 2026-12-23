@@ -11,7 +11,7 @@ import { TOOLS } from "@/lib/agent/tools";
 import type { ToolContext } from "@/lib/agent/tool-context";
 import { resetDb } from "./reset";
 
-const 现在 = new Date(1_700_013_600_000);
+const 现在 = new Date(1_700_013_600_000); // 2023-11 里的一刻
 const 我 = "t0924_me", 他 = "t0924_other";
 const b = { ...DEFAULT_BUSINESS, projectMode: true };
 
@@ -56,8 +56,63 @@ it("没说是自己的：数看得到的全部，写明含公海、分开列", a
   expect(r.data.客户口径).toContain("不能说成");
 });
 
+it("名下 0 位、这段时间 0 位：照样只算自己的，rows 写 0、照附按归属；查表也答 0 位，不说没找到", async () => {
+  await prisma.customer.updateMany({ where: { salesOwnerId: 我 }, data: { createdAt: new Date(现在.getTime() - 90 * 86_400_000) } });
+  const 月 = await 跑("query_metric", { metric: "customers_count", from: "2023-11-01" }, "我这个月新增了多少客户");
+  expect(月.data.rows.map((r) => r.value)).toEqual([0]);
+  expect(月.data.按归属).toEqual({ ...归属, 我负责的: 0 });
+  const 表 = await 跑("query_records", { 表: "客户", 只计数: true, 条件: [{ 字段: "建档时间", 运算: "晚于", 值: "2023-11-01" }] }, "我这个月新增了多少客户");
+  expect(表.data.总数).toBe(0);
+  await prisma.customer.updateMany({ where: { salesOwnerId: 我 }, data: { salesOwnerId: 他 } });
+  忘掉企业版范围();
+  const 全 = await 跑("query_metric", { metric: "customers_count" }, "我名下有多少客户");
+  expect(全.data.rows.map((r) => r.value)).toEqual([0]);
+  expect(全.summary).toContain("只算我负责的");
+  expect((全.data.按归属 as Record<string, number>).公海).toBe(3);
+
+  vi.stubEnv("LLM_API_KEY", "test-key"); vi.stubEnv("LLM_BASE_URL", "https://relay.example.com/v1"); vi.stubEnv("LLM_MODEL", "main-model"); vi.stubEnv("LLM_FALLBACK_MODEL", "");
+  let 次 = 0;
+  vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+    if ((JSON.parse(String(init.body)) as { stream?: boolean }).stream) return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: "没有找到" }, finish_reason: "stop" }] })}\n\ndata: [DONE]\n\n`, { headers: { "content-type": "text/event-stream" } });
+    const 调 = 次++ === 0 ? { tool_calls: [{ id: "c1", type: "function", function: { name: "query_records", arguments: JSON.stringify({ 表: "客户", 只计数: true }) } }] } : {};
+    return Response.json({ choices: [{ message: { content: "", ...调 }, finish_reason: "stop" }] });
+  });
+  const { runAgent } = await import("@/lib/agent/run");
+  const r = await 以谁的身份(我, () => runAgent({ question: "我名下有多少客户", user: { id: 我, name: `名${我}` }, b } as never, {}));
+  vi.unstubAllGlobals();
+  expect(r.text).toContain("0 位");
+  expect(r.text).not.toContain("未找到");
+});
+
+it("按归属里的公海和公海页同数：别线公海不数、默认隐藏的历史导入不数并写明几位", async () => {
+  const 建公海 = (name: string, bizLine: string) => prisma.customer.create({ data: { name, phone: "", createdAt: 现在, bizLine, salesOwnerId: 他, pool: { create: { userId: 他, reason: "" } } } });
+  await 建公海("编造别线", "内贸");
+  const 藏 = await 建公海("编造历史导入", "外贸");
+  await prisma.project.create({ data: { name: "编造项目", customerId: 藏.id, ownerId: 他, creatorId: 他, pooledAt: new Date(现在.getTime() - 1000), historyHideAt: 现在 } });
+  await setSetting("enterprise.pool_by_line.on", true);
+  invalidateSettingsCache(); 忘掉企业版范围();
+  const r = await 跑("query_metric", { metric: "customers_count" }, "一共有多少位客户");
+  expect(r.data.按归属).toEqual(归属);
+  expect(r.data.客户口径).toContain("不含已隐藏的 1 位");
+  expect((await 跑("search_customers", { scope: "pool" }, "公海有多少")).summary).toContain("不含已隐藏的 1 位");
+});
+
+it("查客户表数数、没问自己：写明不含公海；查公海表不写", async () => {
+  const r = await 跑("query_records", { 表: "客户", 只计数: true }, "一共有多少位客户");
+  expect(r.data.总数).toBe(3);
+  expect(r.summary).toContain("不含公海");
+  expect((await 跑("query_records", { 表: "公海", 只计数: true }, "公海有多少")).summary).not.toContain("不含公海");
+});
+
 it("哪些话算问自己的", async () => {
   const { 问的是我的客户 } = await import("@/lib/agent/customer-scope");
-  for (const s of ["我现在一共有多少位客户", "我名下几个客户", "我负责的客户有多少", "我想知道我有多少客户", "我这个月新增了多少客户"]) expect.soft(问的是我的客户(s), s).toBe(true);
-  for (const s of ["帮我查一下有多少客户", "告诉我客户总数", "我想知道有多少客户", "我们有多少客户", "我能看到多少客户", "公海有多少客户", "我建的客户有几个", "我下属有多少客户", "", undefined]) expect.soft(问的是我的客户(s), String(s)).toBe(false);
+  for (const s of [
+    "我现在一共有多少位客户", "我名下几个客户", "我负责的客户有多少", "我想知道我有多少客户", "我这个月新增了多少客户", "我有多少客户", "我名下有多少客户？", "我手上有几位客户", "我手里的客户有多少", "我这边有多少客户",
+    "我的客户总数是多少", "帮我查一下我有多少客户", "请问我自己现在有多少个客户", "本人名下客户数量", "我查一下我有多少客户",
+  ]) expect.soft(问的是我的客户(s), s).toBe(true);
+  const 谁们 = ["我线上", "我这条线", "我业务线", "我区域", "我管的", "我管理的", "我带的人", "我带的销售", "我底下", "我的销售", "我徒弟", "我和张三一共", "张三和我一共", "我看张三", "我问下张三", "不是我负责的", "不归我负责的", "我不负责的", "除我以外", "除了我", "我查一下", "我看看", "我看下系统里一共", "我协作的", "我参与的", "我跟进过的", "我加的", "我上传的"];
+  for (const s of [
+    ...谁们.flatMap((w) => [`${w}有多少客户`, `${w}客户有多少`, `${w}现在一共有多少位客户`]),
+    "帮我查一下有多少客户", "告诉我客户总数", "告诉我有多少客户", "我想知道有多少客户", "我们有多少客户", "我能看到多少客户", "公海有多少客户", "我建的客户有几个", "我下属有多少客户", "", undefined,
+  ]) expect.soft(问的是我的客户(s), String(s)).toBe(false);
 });
