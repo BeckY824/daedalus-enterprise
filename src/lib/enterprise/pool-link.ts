@@ -211,7 +211,8 @@ export async function 客户整包出公海(
 ): Promise<整包出公海 | null> {
   if (!企业版()) return null;
   return 看全部(async () => {
-    if (!(await tx.customerPool.findUnique({ where: { customerId }, select: { customerId: true } }))) return null;
+    const 池 = await tx.customerPool.findUnique({ where: { customerId }, select: { at: true } });
+    if (!池) return null;
     const c = await tx.customer.findUnique({ where: { id: customerId }, select: { salesOwnerId: true } });
     if (!c) return null;
     // 顺序同客户公海领取：先改负责人、最后删公海那一行
@@ -221,7 +222,7 @@ export async function 客户整包出公海(
     await tx.customerPool.deleteMany({ where: { customerId } });
     // 出客户公海归销售：客户分配记「公海捞取」（customer-assign-way.ts），撤销整包退回时按 分 还
     const 事由 = kind === "pool-assign" ? "分配" : "领取";
-    const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx });
+    const 分 = await 写公海捞取(tx, customerId, { 操作人, 事由, db: tx, 进公海: 池.at });
     const 带 = c.salesOwnerId !== 新 ? await 带走一位(tx, customerId, c.salesOwnerId, 新, kind === "claim" ? 新 : 操作人, kind) : null;
     // 管理分出去的（pool-assign、分的人不是接手人）：带出公海的项目留痕记「从客户公海分配」（超时未跟进自动转算分给他）；自己领的不记
     const 公海项目 = 公海规则.领客户带走公海里的项目 ? await 带走公海项目(tx, [customerId], 新, 操作人, 带待办, kind === "pool-assign" && 操作人 !== 新 ? 公海分配痕 : null) : [];

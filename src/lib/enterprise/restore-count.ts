@@ -2,7 +2,9 @@ import type { Prisma } from "@/generated/prisma";
 import { 时段of } from "./assign-slot";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
+import { 企业版 } from "./switch";
 import { 退回补位 } from "./invalid-makeup";
+import { 出公海前的入池时刻 } from "./pool-way";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
 /**
@@ -22,6 +24,24 @@ export async function 恢复过要计数(db: Pick<Prisma.TransactionClient, "cus
     },
   });
   return n > 0;
+}
+
+/**
+ * 撤销领取 / 分配重建公海那一行时，at 写哪个时刻（停留天数、公海排序、恢复过要计数 都读它）。依次取：
+ * 最近一条 pool-release 留痕（E-978）→ 出公海时记下的公海行原 at（导入直接进公海的没有 pool-release，T-0875）→
+ * 最近一次恢复有效的时刻（不晚于这次领取的；原 at 没记下时用，恢复过的再分照样计数）。都没有回 undefined，照旧落当前。
+ */
+export async function 重建公海时刻(tx: Pick<Prisma.TransactionClient, "customerOwnerLog" | "auditLog">, customerId: string, 领取时刻: Date | undefined): Promise<Date | undefined> {
+  const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
+  if (原进) return 原进.at;
+  if (!企业版() || !领取时刻) return undefined;
+  const 记下的 = await 出公海前的入池时刻(tx, customerId, 领取时刻);
+  if (记下的) return 记下的;
+  const 恢复 = await tx.auditLog.findFirst({
+    where: { action: "pool-restore", entity: "Customer", at: { lte: 领取时刻 }, OR: [{ entityId: customerId }, { detail: { contains: customerId } }] },
+    orderBy: { at: "desc" }, select: { at: true },
+  });
+  return 恢复?.at;
 }
 
 /**
