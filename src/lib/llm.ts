@@ -21,6 +21,7 @@ import { AI报错人话, 旧网关上游状态 } from "./llm-error-text";
 import { 记调用, 记调用失败, 记输入字符, 记结束原因, 记流状态, 记流中断, 标已记 } from "./ai-call-log";
 import type { AI功能 } from "./ai-features";
 import { getLlmConfig, type LlmConfig } from "./llm-config";
+import { 降输出上限, type 输出封顶 } from "./llm-token-cap";
 import { 本地模式 } from "./desktop/cloud";
 import { 视图外部拦 } from "./enterprise/view-as";
 import { 备用给多久, 备用模型名, 到截止, 换备用的原因 } from "./llm-fallback";
@@ -92,6 +93,10 @@ type ChatOpts = {
   不换备用?: true; // 设置页测试连接用：测的就是填的这个模型，备用顶上去会把坏的报成好的（T-0869）；自己的重发照旧
   /** 一个请求里连着调好几次的（粘贴分批）：到这个时刻（毫秒）为止：每趟最多等到这里，过了不再发（重发、换备用、修 JSON、降级都算），见 llm-fallback.ts 分批截止 */
   总截止?: number;
+  /** 只有 chatTextStream 看：写满 max_tokens 时照样交回正文并叫一次它，由调用方告诉人没写完。不给、或一个字没写出来 = 抛 被截断 */
+  写满了?: () => void;
+  /** 实际发出的 max_tokens（含思考预算）最多多少；上游嫌大时降到 被拒退回 再试一次。不给 = 照旧（llm-token-cap.ts） */
+  封顶?: 输出封顶;
 };
 
 const DEFAULT_MAX_TOKENS = 4000;
@@ -235,7 +240,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   // 请求体按模型造：超时路径换备用时要整份重造（思考预算、不认 thinking、不认用量都按「上游 + 模型」各记各的）
   const 造体 = (m: string): { 键: string; body: Record<string, unknown> } => {
     const k = 上游键(cfg, m);
-    const 预算 = (opts.maxTokens ?? DEFAULT_MAX_TOKENS) + (官方 || 思考模型.has(k) ? 思考预算 : 0);
+    const 预算 = Math.min((opts.maxTokens ?? DEFAULT_MAX_TOKENS) + (官方 || 思考模型.has(k) ? 思考预算 : 0), opts.封顶?.最多 ?? Infinity);
     const b: Record<string, unknown> = 官方
       ? { model: m, messages, max_completion_tokens: 预算 }
       : { model: m, messages, temperature: opts.temperature ?? 0.3, max_tokens: 预算 };
@@ -303,6 +308,14 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   */
   const 最多 = opts.不重发 ? 1 : stream || 要多长 <= 2_000 ? 3 : 2;
   let 重发过 = false;
+  /** 没拿到回包：记一行失败（T-0651），回该抛的错 */
+  const 没发成 = (e: unknown): unknown => {
+    记调用失败(e, 模型, opts.feature, 起);
+    // 超时、人点了停：原样抛，调用方按 name 认（TimeoutError / AbortError）
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) return e;
+    // 断网时 fetch 抛的是一句英文「fetch failed」，原来直接摆到界面上（2026-10-02 排查 AI B1）
+    return 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
+  };
   try {
     for (let 第 = 1; ; 第++) {
       try {
@@ -325,11 +338,7 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
       }
     }
   } catch (e) {
-    记调用失败(e, 模型, opts.feature, 起); // 没拿到回包：记一行失败（T-0651）
-    // 超时、人点了停：原样抛，调用方按 name 认（TimeoutError / AbortError）
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-    // 断网时 fetch 抛的是一句英文「fetch failed」，原来直接摆到界面上（2026-10-02 排查 AI B1）
-    throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
+    throw 没发成(e);
   }
   /*
     502 / 503 / 504：中转站或网关临时出错，原样重发一次（第二轮 AI）。原来 agent 碰到它会退回 JSON 协议「碰巧」救回来，
@@ -338,29 +347,17 @@ async function chatRaw主(cfg: LlmConfig, messages: ToolMessage[], opts: ChatOpt
   if ([502, 503, 504].includes(res.status) && !opts.signal?.aborted && !重发过 && !opts.不重发 && !到截止(opts)) {
     console.warn(`[llm] 上游 ${res.status}，重发一次`);
     await res.body?.cancel().catch(() => {});
-    try {
-      res = await 发(还剩());
-    } catch (e) {
-      记调用失败(e, 模型, opts.feature, 起);
-      if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-      throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
-    }
+    res = await 发(还剩()).catch((e: unknown) => { throw 没发成(e); });
   }
-  // 中转站不认 stream_options：记下并去掉参数重发一次（回包没 usage 的情况由 记模型用量 按字符兜底）
-  if (!res.ok && body.stream_options && [400, 422].includes(res.status) && !opts.signal?.aborted) {
+  // 改一下请求体就能过的 4xx，改完重发一次：不认 stream_options（记下、去掉，用量由 记模型用量 按字符兜底）；嫌 max_tokens 大（只管给了 封顶 的）
+  while ([400, 422].includes(res.status) && (body.stream_options || opts.封顶) && !opts.signal?.aborted) {
     const 原文 = await res.clone().text().catch(() => "");
-    if (/stream_options|include_usage/i.test(原文)) {
+    if (body.stream_options && /stream_options|include_usage/i.test(原文)) {
       不认用量.add(键);
       delete body.stream_options;
-      await res.body?.cancel().catch(() => {});
-      try {
-        res = await 发(还剩());
-      } catch (e) {
-        记调用失败(e, 模型, opts.feature, 起);
-        if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e;
-        throw 标已记(new Error("连不上 AI 服务，检查一下网络再试"));
-      }
-    }
+    } else if (!降输出上限(body, res.status, 原文, opts.封顶)) break;
+    await res.body?.cancel().catch(() => {});
+    res = await 发(还剩()).catch((e: unknown) => { throw 没发成(e); });
   }
   const 错误正文 = !res.ok ? 抹掉密钥(await res.text(), cfg.apiKey).slice(0, 300) : "";
   if (云端网关) {
@@ -544,6 +541,14 @@ export async function chatTools(
   return { toolCalls, text };
 }
 
+/** 流式那条写满 max_tokens 时的收尾：账照记（明细记「截断」），调用方说了写满也要才交回正文，否则抛 被截断 */
+function 收写满(res: Response, usage: unknown, text: string, 模型: string, opts: ChatOpts): string {
+  if (text) 记模型用量(res, usage, text.length, 模型); // 一个字没写出来的不算点数，和原来一样
+  记调用(res, usage, text.length, 模型, opts.feature);
+  if (text && opts.写满了) { opts.写满了(); return text; }
+  throw 标已记(Object.assign(new Error(text ? `AI 这次回答没写完就被截断了（模型 ${模型}），请再试一次` : "AI 这次想得太久，还没写出回答就到了长度上限，再问一次试试"), { 被截断: true }));
+}
+
 /**
  * 流式文本：逐 token 回调，给最终回答用——人看到字一个个出来，而不是等十几秒砸出一整块。
  * 网关不支持 stream 时（响应不是事件流）退化为一次性返回。
@@ -556,11 +561,12 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
   const 门 = 看门表.get(res);
   const ctype = res.headers.get("content-type") ?? "";
   if (!ctype.includes("text/event-stream") || !res.body) {
-    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string } }[]; usage?: unknown } | null;
+    const data = (await res.json().catch(() => null)) as { choices?: { message?: { content?: string }; finish_reason?: string }[]; usage?: unknown } | null;
     门?.收工();
     const text = (data?.choices?.[0]?.message?.content ?? "").trim();
     记结束原因(res, data);
     if (text) onToken(text);
+    if (data?.choices?.[0]?.finish_reason === "length") return 收写满(res, data.usage, text, 模型, opts);
     记模型用量(res, data?.usage, text.length, 模型);
     记调用(res, data?.usage, text.length, 模型, opts.feature);
     return text;
@@ -578,12 +584,16 @@ export async function chatTextStream(messages: ToolMessage[], opts: ChatOpts, on
       state.push(decoder.decode(value, { stream: true }));
       if (state.新字数 > 前) 门?.重计无新字();
     }
+    if (state.写满) return 收写满(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.trim(), 模型, opts);
     if (!state.complete) throw new Error("Incomplete stream");
     // 计量模式流式请求带了 stream_options.include_usage；中转站不认或没回 usage 时按字符估（见 credit-meter-ctx）
     记模型用量(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型);
     记调用(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.length, 模型, opts.feature);
     return state.text.trim();
   } catch (e) {
+    if (是被截断(e)) throw e; // 收写满 已记过账、话也对
+    // 已经说写满了，只是连接没收干净（报错、不发 [DONE] 也不关）：照写满收，不说网络不稳；人点停的除外
+    if (state.写满 && !opts.signal?.aborted) return 收写满(res, (state.usage as { usage?: unknown } | undefined)?.usage, state.text.trim(), 模型, opts);
     记流中断(res, e, state.text.length, opts.feature); // 超时 / 截断 / 中断记一行；人点停且没写出字不记（T-0651）
     // 读流时撞上总超时（E-771 第 2 条）：这一次不扣点——不记用量，打超时记号，计量外壳整笔退回
     if (e instanceof Error && e.name === "TimeoutError") throw 标超时(new Error(state.text ? "回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次" : "回答还没开始就断了（网络不稳），再问一次试试"));

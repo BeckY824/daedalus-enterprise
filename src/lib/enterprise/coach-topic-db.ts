@@ -14,6 +14,7 @@ import { prisma, defaultClient } from "@/lib/prisma";
 import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { 企业版 } from "./switch";
+import { 正在切换视图 } from "./view-as";
 import { 公海名打码, 公海文字打码 } from "./phone-mask";
 import { 读组织, type 组织 } from "./org";
 import { 分段查 } from "@/lib/sql-chunk";
@@ -74,6 +75,8 @@ export type 项目主题们 = {
   待回复数: number;
   /** 公海、回收站：只读 */
   冻结: boolean;
+  /** 当前登录的人（切换视图时没有）：这台设备上没传上去的录音按账号认，项目进了公海也要认得出（T-0871） */
+  我?: string;
   /**
    * 录音点评（11-22 PR2，lib/enterprise/coach-rec-db.ts）：开关开着、我能发时才有——「传录音文件」入口和我自己没传完 / 待提交的录音草稿。
    * 开关关着 = 没有这一格，页面和原来一样。
@@ -157,9 +160,10 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
   });
   const 看得到 = 行们.filter((t) => 能看主题(me, t, 判, org));
   const 身份 = 发起身份of(me, 判, org);
+  const 认我 = (await 正在切换视图()) ? {} : { 我: me.id };
   if (!看得到.length && !能发主题(me, 判, org)) {
     // 什么都没有、也发不了：不给这一块（组员、市场成员、没身份的人）
-    return { 们: [], 能发: false, 填写人: null, 负责人: null, 项目名: 项目名出口(p), 当前节点: p.node, 待回复数: 0, 冻结: 冻结了(判) };
+    return { 们: [], 能发: false, 填写人: null, 负责人: null, 项目名: 项目名出口(p), 当前节点: p.node, 待回复数: 0, 冻结: 冻结了(判), ...认我 };
   }
   const { 们, 叫 } = await 给界面(me, 看得到, p, 判, org);
   // 没关的排前面（待回复最前），同一档新的在前
@@ -174,6 +178,7 @@ export async function 读项目主题(me: 谁, projectId: string): Promise<项�
     当前节点: p.node,
     待回复数: 们.filter((t) => t.status === "待回复").length,
     冻结: 冻结了(判),
+    ...认我,
     ...(await (async () => {
       if (!能发主题(me, 判, org)) return {};
       if (await 录音点评开着()) return { 录音: { 草稿们: await 我的录音草稿(me, p.id), 可录: await 录音可用() } };

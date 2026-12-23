@@ -539,23 +539,23 @@ it("PR3 审查：补段沿用第一段的录法——网页录的在飞书里补
   await 二.page.close();
 });
 
-it("PR3 二审：补段传片被拒（415）→ 丢掉这段、退回待提交，前面的段留着，能接着提交", async () => {
+it("T-0871：点按录音录着，第一片（15 秒）被服务端拒 → 当场自己停下、说原因，不再计时；不丢这段（不发 drop）", async () => {
   const 草稿 = { id: "crec9", status: "待提交", sourceKind: "网页录", 文件名: null, 总字节: 9000, 已收字节: 9000, 已收片: [], 格式: "m4a", 开始于: "", 更新于: "1", 能听: true, 时长毫秒: 5000, 段数: 1, 打断们: [], 能补: true, 错: null };
-  const { page, errors } = await open("list", { 草稿们: [草稿] });
+  const { page, errors } = await open("list", { 草稿们: [草稿] }, { 假钟: true, 记式: "点按" });
   await page.evaluate(() => { (window as unknown as Record<string, unknown>).__拒段 = 2; });
   await page.getByTestId("crec-add-seg").click();
   await page.getByTestId("ptt-panel").waitFor();
-  await 按住(page);
+  await page.getByTestId("ptt-btn").click();
   await 等录着(page);
-  await page.waitForTimeout(1100);
-  await page.mouse.up();
-  await page.getByTestId("ptt-tip").filter({ hasText: "这一段录音没传上，前面录的还在" }).waitFor();
-  expect(await page.getByTestId("ptt-tip").innerText()).toBe("这一段录音没传上，前面录的还在（和前面录的格式不一样）");
-  expect(await 请求们(page)).toEqual(["POST /api/coach-rec/crec9/resume", "PUT /api/coach-rec/crec9/chunk/2/0", "POST /api/coach-rec/crec9/drop"]);
-  await page.getByTestId("ptt-pending").filter({ hasText: "已录 1 段" }).waitFor();
-  expect(await page.getByTestId("ptt-pending").getAttribute("data-status")).toBe("待提交");
-  await page.getByTestId("ptt-submit").click();
-  await page.waitForFunction(() => (window as unknown as 页).__请求.includes("POST /api/coach-rec/crec9/submit"));
+  await page.clock.runFor(14_000);
+  expect(await page.getByTestId("ptt-float").count()).toBe(1); // 第一片还没交：照常录
+  await page.clock.runFor(2_000);
+  await page.getByTestId("ptt-tip").filter({ hasText: "录音已停下，这一段没传上去（这一段和前面录的格式不一样）" }).waitFor();
+  expect(await page.getByTestId("ptt-tip").innerText()).toContain("前面录的还在");
+  expect(await page.getByTestId("ptt-float").count()).toBe(0);
+  expect(await page.getByTestId("ptt-btn").isDisabled()).toBe(true);
+  await page.getByTestId("ptt-save-file").waitFor();
+  expect(await 请求们(page)).toEqual(["POST /api/coach-rec/crec9/resume", "PUT /api/coach-rec/crec9/chunk/2/0"]);
   expect(errors).toEqual([]);
   await page.close();
 });

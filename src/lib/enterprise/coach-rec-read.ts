@@ -8,25 +8,27 @@ import { defaultClient } from "@/lib/prisma";
 import { 企业版 } from "./switch";
 import { 读组织 } from "./org";
 import { 能听原声, 格式类型, 是录音格式, 是录音编号 } from "./coach-rec";
-import { 录音相对目录, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./coach-rec-store";
+import { 段文件, 录音根, 认录音文件, 文件大小, 删录音文件 } from "./coach-rec-store";
 import { 录音点评开着, 没开放话, 读录音, 读项目, 不行, 记音频已删, type 人, type 结果 } from "./coach-rec-db";
 
 /**
  * 听原声（GET :id/audio）：回文件绝对路径、类型；判定在 coach-rec.ts 能听原声。
  * PR3：录了几段的，交之前（待提交）带 ?seg=N 听第 N 段（audioPath 只指第 1 段；交了以后规整成一整条，seg 不认、给整条）
  */
-export async function 取原声(me: 人, id: unknown, 段?: unknown): Promise<结果<{ 文件: string; 类型: string; 大小: number; 名: string }>> {
+export async function 取原声(me: 人, id: unknown, 段号?: unknown): Promise<结果<{ 文件: string; 类型: string; 大小: number; 名: string }>> {
   if (!(await 录音点评开着())) return 不行(没开放话, 404);
   const r = await 读录音(id);
   if (!r) return 不行("找不到这条录音", 404);
   const p = await 读项目(r.projectId);
   if (!p || !能听原声(me, r, p, await 读组织())) return 不行("原声只有发起人和项目负责人能听", 403);
-  const 第 = typeof 段 === "string" && /^\d{1,2}$/.test(段) ? Number(段) : null;
-  const 分段 = 第 !== null && 第 >= 1 && 第 <= r.segCount && r.status === "待提交" && 是录音格式(r.format);
-  const 文件 = 认录音文件(分段 ? path.join(录音相对目录(r), `seg-${String(第).padStart(2, "0")}.${r.format}`) : r.audioPath);
+  const 第 = typeof 段号 === "string" && /^\d{1,2}$/.test(段号) ? Number(段号) : null;
+  const 分段 = 第 !== null && 第 >= 1 && 第 <= r.segCount && r.status === "待提交";
+  const 段 = 分段 ? await 段文件(r, 第) : null; // 各段格式可以不一样（补录换了设备）
+  const 文件 = 分段 ? 段?.文件 ?? null : 认录音文件(r.audioPath);
+  const 格式 = 分段 ? 段?.格式 : r.format;
   const 大小 = 文件 ? 文件大小(文件) : null;
-  if (!文件 || 大小 === null || !是录音格式(r.format)) return 不行(r.status === "上传中" ? "还没传完" : "录音文件不在了", 404);
-  return { ok: true, 文件, 类型: 格式类型[r.format], 大小, 名: `录音-${r.id.slice(-6)}${分段 ? `-${第}` : ""}.${r.format}` };
+  if (!文件 || 大小 === null || !是录音格式(格式)) return 不行(r.status === "上传中" ? "还没传完" : "录音文件不在了", 404);
+  return { ok: true, 文件, 类型: 格式类型[格式], 大小, 名: `录音-${r.id.slice(-6)}${分段 ? `-${第}` : ""}.${格式}` };
 }
 
 /** 设置页「测试连接」的样例音频（ffmpeg 现生成的 3 秒正弦音，不是业务数据）：编号前缀、放哪、多久以后不给取 */

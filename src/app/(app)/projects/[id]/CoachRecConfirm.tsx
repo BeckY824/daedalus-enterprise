@@ -76,6 +76,7 @@ export function CoachRecConfirm({ 录, 数据, 可整理, 关 }: { 录: 录音�
   return (
     <Modal open title="确认录音点评" onCancel={() => void 存(true)} destroyOnHidden width={560} maskClosable={false} className="crec-modal crec-confirm" footer={底}>
       <div className="cth-form" data-testid="crec-confirm">
+        {录.坏段话 && <div role="status" className="crec-warn" data-testid="crec-confirm-bad-seg">{录.坏段话}</div>}
         {录.错 && <div role="status" className="crec-warn" data-testid="crec-confirm-hint">{录.错}</div>}
         {行("关联项目", <span className="cth-ellipsis" title={数据?.项目名}>{数据?.项目名 ?? "—"}</span>)}
         {行("关联节点", <span>{数据?.当前节点 || "—"}（当前节点）</span>)}

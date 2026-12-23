@@ -1,0 +1,278 @@
+/**
+ * 首页 X³ 长回答写到一半断（T-0891 实操带出）：思考和正文共用 max_tokens，1800 常被思考占掉大半。
+ * 钉：约 1500 字写得完；真写满时留住正文、说实话（连接没收干净也一样）；没声明「写满也要」的调用和 JSON 调用写满仍算失败；
+ * 实际发出的 max_tokens 不超过 8000，上游嫌大就降回 1800 再试一次（T-0904）。
+ * fetch 打桩，走真的 llm.ts 和 run.ts。
+ */
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+
+vi.mock("@/lib/settings", async (原) => ({ ...(await 原<object>()), getSetting: async () => null }));
+
+const 记了 = vi.hoisted(() => ({ 用量: 0, 明细: 0, 失败: 0 }));
+vi.mock("@/lib/enterprise/credit-meter-ctx", async (原) => {
+  const m = await 原<typeof import("@/lib/enterprise/credit-meter-ctx")>();
+  return { ...m, 记模型用量: (...a: Parameters<typeof m.记模型用量>) => { 记了.用量++; return m.记模型用量(...a); } };
+});
+vi.mock("@/lib/ai-call-log", async (原) => {
+  const m = await 原<typeof import("@/lib/ai-call-log")>();
+  return { ...m, 记调用: (...a: Parameters<typeof m.记调用>) => { 记了.明细++; return m.记调用(...a); }, 记调用失败: (...a: Parameters<typeof m.记调用失败>) => { 记了.失败++; return m.记调用失败(...a); } };
+});
+
+const 写满句 = "回答太长，先写到这里，可以让我接着写";
+const 网络句 = "网络不稳";
+/** 回答那一趟：思考用掉多少 token、正文多少字（1 字按 0.7 token，真模型量到的约 0.68） */
+let 剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
+let 回答预算: number[] = [];
+
+function 桩() {
+  vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+    const 体 = JSON.parse(String(init.body)) as { stream?: boolean; max_tokens: number };
+    if (!体.stream) return Response.json({ choices: [{ message: { content: "可以回答了" }, finish_reason: "stop" }] });
+    回答预算.push(体.max_tokens);
+    const 能写 = Math.max(0, Math.floor((体.max_tokens - 剧.思考) / 0.7));
+    const 写 = "写".repeat(Math.min(剧.字数, 能写));
+    const 因 = 能写 < 剧.字数 ? "length" : "stop";
+    const usage = { prompt_tokens: 10, completion_tokens: Math.min(体.max_tokens, 剧.思考 + Math.ceil(剧.字数 * 0.7)) };
+    if (!剧.事件流) return Response.json({ choices: [{ message: { content: 写 }, finish_reason: 因 }], usage });
+    const 行 = (o: object) => `data: ${JSON.stringify(o)}\n\n`;
+    const 文 = 行({ choices: [{ delta: { reasoning_content: "想" } }] }) + (写 ? 行({ choices: [{ delta: { content: 写 } }] }) : "") +
+      (剧.断网 ? "" : 行({ choices: [{ delta: {}, finish_reason: 因 }], usage }) + "data: [DONE]\n\n");
+    return new Response(文, { headers: { "content-type": "text/event-stream" } });
+  });
+}
+async function 问() {
+  const { runAgent } = await import("@/lib/agent/run");
+  let 屏 = "";
+  const r = await runAgent(
+    { question: "写一段跟进方法说明", user: { id: "u1", name: "测试甲" }, b: { customer: "客户", brief: "", 术语: {} } as never },
+    { onToken: (t) => { 屏 += t; }, onReset: () => { 屏 = ""; } },
+  );
+  return { 文: r.text, 屏 };
+}
+const 流式问 = async (opts: object = {}) => {
+  const { chatTextStream } = await import("@/lib/llm");
+  return chatTextStream([{ role: "user", content: "x" }], { maxTokens: 600, ...opts }, () => {});
+};
+
+beforeEach(async () => {
+  Object.assign(记了, { 用量: 0, 明细: 0, 失败: 0 });
+  (await import("@/lib/llm")).重置模型探测();
+  剧 = { 思考: 0, 字数: 0, 断网: false, 事件流: true };
+  回答预算 = [];
+  vi.stubEnv("LLM_API_KEY", "test-key");
+  vi.stubEnv("LLM_BASE_URL", "https://relay.example.com/v1");
+  vi.stubEnv("LLM_MODEL", "main-model");
+  vi.stubEnv("LLM_FALLBACK_MODEL", "");
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  桩();
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("首页问答的长回答", () => {
+  it("思考用掉 1838（真模型量到的最多一次），1500 字照样写完，不带写满那句", async () => {
+    剧 = { ...剧, 思考: 1838, 字数: 1500 };
+    const r = await 问();
+    expect(r.文).toBe("写".repeat(1500));
+    expect(r.屏).toBe(r.文);
+    expect(回答预算).toHaveLength(1);
+  });
+
+  it("真写满上限：正文留着，末尾说实话，不说网络不稳；屏上和存下来的一致", async () => {
+    剧 = { ...剧, 思考: 1000, 字数: 50_000 };
+    const r = await 问();
+    expect(r.文).toMatch(/^写{1000,}\n\n/);
+    expect(r.文).toContain(写满句);
+    expect(r.文).not.toContain(网络句);
+    expect(r.屏).toBe(r.文);
+  });
+
+  it("额度全被思考用掉、一个字没写：按失败，不说网络不稳，也不说回答太长", async () => {
+    剧 = { ...剧, 思考: 99_999, 字数: 1500 };
+    const e = await 问().then(() => null, (x: Error) => x);
+    expect(e?.message).toContain("还没写出回答");
+    expect(e?.message).not.toContain(网络句);
+  });
+
+  it("真断网：提示不变", async () => {
+    剧 = { ...剧, 字数: 100, 断网: true };
+    await expect(问()).rejects.toThrow("回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次");
+  });
+});
+
+describe("别的调用写满仍按失败", () => {
+  it.each([true, false])("chatTextStream 没声明写满也要（事件流 = %s）：抛 被截断，不说网络不稳", async (事件流) => {
+    剧 = { ...剧, 字数: 5000, 事件流 };
+    const { 是被截断 } = await import("@/lib/llm");
+    const e = await 流式问().then(() => null, (x: Error) => x);
+    expect(是被截断(e)).toBe(true);
+    expect(e?.message).not.toContain(网络句);
+  });
+
+  it("chatJSON 写满：就算半截恰好能解析也不算成功", async () => {
+    vi.stubGlobal("fetch", async () => Response.json({ choices: [{ message: { content: '{"a":1}' }, finish_reason: "length" }] }));
+    const { chatJSON } = await import("@/lib/llm");
+    await expect(chatJSON("x")).rejects.toMatchObject({ 被截断: true });
+  });
+});
+
+/** 写了些字、收到（或没收到）写满，然后连接按 收尾 的样子坏掉 */
+function 坏收尾桩(收尾: "报错" | "挂着", 因: string | null, 正文 = "写了一半") {
+  vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+    if (!(JSON.parse(String(init.body)) as { stream?: boolean }).stream) return Response.json({ choices: [{ message: { content: "可以回答了" }, finish_reason: "stop" }] });
+    const 行 = (o: object) => new TextEncoder().encode(`data: ${JSON.stringify(o)}\n\n`);
+    let 第 = 0;
+    return new Response(new ReadableStream<Uint8Array>({
+      start(c) { init.signal!.addEventListener("abort", () => { try { c.error(init.signal!.reason); } catch { /* 已收掉 */ } }); },
+      pull(c) {
+        第++;
+        if (第 === 1) c.enqueue(行({ choices: [{ delta: 正文 ? { content: 正文 } : { reasoning_content: "想" } }] }));
+        else if (第 === 2 && 因) c.enqueue(行({ choices: [{ delta: {}, finish_reason: 因 }] }));
+        else if (收尾 === "报错") c.error(new TypeError("terminated"));
+      },
+    }), { headers: { "content-type": "text/event-stream" } });
+  });
+}
+
+describe("已经收到写满、连接没收干净", () => {
+  beforeEach(async () => {
+    const { 流式时限 } = await import("@/lib/llm-stream");
+    const 原 = 流式时限.无新字;
+    流式时限.无新字 = 60;
+    return () => { 流式时限.无新字 = 原; };
+  });
+
+  it.each(["报错", "挂着"] as const)("%s：按写满收尾，正文留下、屏上和返回的一致，只记一次账", async (收尾) => {
+    坏收尾桩(收尾, "length");
+    const r = await 问();
+    expect(r.文).toBe(`写了一半\n\n${写满句}。`);
+    expect(r.屏).toBe(r.文);
+    记了.用量 = 记了.明细 = 0;
+    const 写满了 = vi.fn();
+    expect(await 流式问({ 写满了 })).toBe("写了一半");
+    expect(写满了).toHaveBeenCalledTimes(1);
+    expect(记了).toMatchObject({ 用量: 1, 明细: 1 });
+  });
+
+  it("一个字没写就写满、又断了：说想得太久，不说网络不稳", async () => {
+    坏收尾桩("报错", "length", "");
+    await expect(问()).rejects.toThrow("还没写出回答");
+  });
+
+  it.each(["报错", "挂着"] as const)("没收到写满就%s：真断网的提示一字不变", async (收尾) => {
+    坏收尾桩(收尾, null);
+    await expect(流式问({ 写满了: () => {} })).rejects.toThrow("回答写到一半断了（网络不稳），上面是已经写出来的部分，可以再问一次");
+  });
+
+  it("收到写满后人点了停：仍是停止，不当写满", async () => {
+    坏收尾桩("挂着", "length");
+    const 停 = new AbortController();
+    const 写满了 = vi.fn();
+    const { chatTextStream } = await import("@/lib/llm");
+    const p = chatTextStream([{ role: "user", content: "x" }], { maxTokens: 600, signal: 停.signal, 写满了 }, () => { setTimeout(() => 停.abort(), 10); });
+    await expect(p).rejects.toMatchObject({ name: "AbortError" });
+    expect(写满了).not.toHaveBeenCalled();
+  });
+});
+
+describe("实际发出的 max_tokens", () => {
+  /** 先让这个模型被记成「会思考」，之后每次都会多加 2500 */
+  const 见过思考 = async () => {
+    const 原 = globalThis.fetch;
+    vi.stubGlobal("fetch", async () => Response.json({ choices: [{ message: { content: "{}" }, finish_reason: "stop" }], usage: { completion_tokens_details: { reasoning_tokens: 9 } } }));
+    const { chatJSON } = await import("@/lib/llm");
+    await chatJSON("x");
+    vi.stubGlobal("fetch", 原);
+  };
+  /** 回答那一趟超过 顶 就按 文 报 状态；别的照原桩 */
+  const 嫌大 = (顶: number, 文: string, 状态 = 400) => {
+    const 原 = globalThis.fetch;
+    const 编号: (string | undefined)[] = [];
+    vi.stubGlobal("fetch", async (u: string, init: RequestInit) => {
+      const 体 = JSON.parse(String(init.body)) as { stream?: boolean; max_tokens: number };
+      if (体.stream) 编号.push((init.headers as Record<string, string>)["X-Question-Id"]);
+      if (体.stream && 体.max_tokens > 顶) { 回答预算.push(体.max_tokens); return new Response(文, { status: 状态 }); }
+      return 原(u, init);
+    });
+    return 编号;
+  };
+
+  it("见过思考的模型叠加补偿后封顶 8000；没声明封顶的调用照旧加 2500", async () => {
+    剧 = { ...剧, 字数: 10 };
+    await 见过思考();
+    await 问();
+    expect(回答预算).toEqual([8000]);
+    await 流式问({ maxTokens: 6000 });
+    expect(回答预算).toEqual([8000, 8500]);
+  });
+
+  it.each([
+    '{"error":{"message":"max_tokens is too large: 6000. This model supports at most 4096 completion tokens"}}',
+    '{"error":{"message":"Invalid max_tokens value, the valid range of max_tokens is [1, 4096]"}}',
+    '{"error":{"message":"max_tokens: 6000 > 4096, which is the maximum allowed number of output tokens"}}',
+    '{"error":{"message":"max_tokens 不能超过 4096"}}',
+  ])("上游嫌大 %s：降回 1800 再试一次就答出来，同一个问题编号、只记一次账", async (文) => {
+    剧 = { ...剧, 字数: 100 };
+    const 编号 = 嫌大(4096, 文);
+    const r = await 问();
+    expect(r.文).toBe("写".repeat(100));
+    expect(回答预算).toEqual([6000, 1800]);
+    expect(编号[0]).toBeTruthy();
+    expect(编号[1]).toBe(编号[0]);
+    expect(记了.失败).toBe(0);
+  });
+
+  it("降了还嫌大：报错，不再试", async () => {
+    嫌大(1000, "max_tokens is too large");
+    await expect(问()).rejects.toThrow("接口返回 400");
+    expect(回答预算).toEqual([6000, 1800]);
+  });
+
+  it.each([
+    [400, "This model's maximum context length is 4096 tokens. However, you requested 9000 tokens"],
+    [400, "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead."],
+    [400, "max_tokens must be greater than 0"],
+    [400, "content policy violation"],
+    [422, "max_tokens is too large"],
+  ])("别的报错（%s %s）照旧直接报，不重试", async (状态, 文) => {
+    嫌大(0, 文, 状态);
+    await expect(问()).rejects.toThrow(`接口返回 ${状态}`);
+    expect(回答预算).toEqual([6000]);
+  });
+
+  it("没声明封顶的调用被嫌大：照旧直接报", async () => {
+    嫌大(0, "max_tokens is too large");
+    await expect(流式问()).rejects.toThrow("接口返回 400");
+    expect(回答预算).toEqual([600]);
+  });
+});
+
+describe("「接着写」接得上", () => {
+  const 长 = "开头结论不含公海" + "中".repeat(2000) + "断在这";
+
+  it("写满的那轮留开头和末尾，去掉提示句，不超过上限", async () => {
+    const { 收上文答, 写满话 } = await import("@/lib/agent/answer-cap");
+    const 满 = 收上文答(`${长}\n\n${写满话}`, 600);
+    expect(满).toBe(`${长.slice(0, 200)}…${长.slice(-399)}`);
+    expect(满).toHaveLength(600);
+    expect(收上文答(`短\n\n${写满话}`, 600)).toBe("短");
+  });
+
+  it("写满句后面又补了别的提示句：照样认得出，那句留着", async () => {
+    const { 收上文答, 写满话 } = await import("@/lib/agent/answer-cap");
+    const { 没认出话 } = await import("@/lib/agent/direct-write");
+    const 满 = 收上文答(`${长}\n\n${写满话}\n\n${没认出话}`, 600);
+    expect(满.startsWith("开头结论不含公海")).toBe(true);
+    expect(满.endsWith(`断在这\n\n${没认出话}`)).toBe(true);
+    expect(满).not.toContain(写满话);
+    expect(满.length).toBeLessThanOrEqual(600);
+  });
+
+  it("没写满的轮次一字不变：留开头", async () => {
+    const { 收上文答, 写满话 } = await import("@/lib/agent/answer-cap");
+    expect(收上文答(长, 600)).toBe(长.slice(0, 600));
+    expect(收上文答("短", 600)).toBe("短");
+    const 正文里提到 = `系统会说「${写满话}」这句。${长}`;
+    expect(收上文答(正文里提到, 600)).toBe(正文里提到.slice(0, 600));
+  });
+});

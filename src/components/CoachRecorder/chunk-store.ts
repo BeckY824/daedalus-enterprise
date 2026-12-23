@@ -6,7 +6,10 @@
  * - IndexedDB 不可用（隐私模式、旧浏览器）：所有方法安静地什么都不做，退回「只在内存里攒」的老样子，不报错
  * 存储接口可注入（测试用内存实现）。
  */
-export type 片键 = { 账号: string; 录音: string; 段: number; 片: number; 项目?: string; 存入于?: number };
+/** 待另存（T-0871）：传片被服务端拒过的片。哪一处自动清理都不清它，只有传上去了、或录的人自己点丢掉 / 删掉 / 保存已传的才没 */
+export type 片键 = { 账号: string; 录音: string; 段: number; 片: number; 项目?: string; 存入于?: number; 待另存?: boolean };
+/** 本机留下了待另存的片：面板发、项目页「没传上去的录音」那几行听到就重读 */
+export const 暂存变了事件 = "crec-stash-changed";
 export type 存的片 = 片键 & { 数据: Blob };
 export type 片存储 = {
   存: (键: 片键, 数据: Blob) => Promise<void>;
@@ -88,10 +91,10 @@ export function 建浏览器片存储(): 片存储 | null {
 }
 
 /** 草稿条用：本账号的未传片按录音编号分组，数「有几段」 */
-export function 按录音分组(片们: 存的片[]): { 录音: string; 段数: number; 片数: number; 片们: 存的片[]; 项目?: string; 存入于?: number }[] {
+export function 按录音分组(片们: 存的片[]): { 录音: string; 段数: number; 片数: number; 片们: 存的片[]; 项目?: string; 存入于?: number; 待另存?: boolean }[] {
   const g = new Map<string, 存的片[]>();
   for (const x of 片们) g.set(x.录音, [...(g.get(x.录音) ?? []), x]);
-  return [...g].map(([录音, 们]) => ({ 录音, 段数: new Set(们.map((x) => x.段)).size, 片数: 们.length, 片们: [...们].sort((a, b) => a.段 - b.段 || a.片 - b.片), 项目: 们.find((x) => x.项目)?.项目, 存入于: 们.every((x) => typeof x.存入于 === "number") ? Math.max(...们.map((x) => x.存入于 as number)) : undefined }));
+  return [...g].map(([录音, 们]) => ({ 录音, 段数: new Set(们.map((x) => x.段)).size, 片数: 们.length, 片们: [...们].sort((a, b) => a.段 - b.段 || a.片 - b.片), 项目: 们.find((x) => x.项目)?.项目, 存入于: 们.every((x) => typeof x.存入于 === "number") ? Math.max(...们.map((x) => x.存入于 as number)) : undefined, ...(们.some((x) => x.待另存) ? { 待另存: true } : {}) }));
 }
 
 export type 服务端状态 = "上传中" | "不在上传中" | "未知";
@@ -100,7 +103,7 @@ export type 服务端状态 = "上传中" | "不在上传中" | "未知";
  * 清死暂存（F-071 第二批 opus 复审）：只清「服务端明确已不在上传中」的录音，查不到 / 请求失败（未知）一律不清。
  *   - 本项目、不在草稿条里的片：服务端明说不在上传中（已完成、已作废、已删）才清（打开项目 B 不会动项目 A 的片；另一页正在录同一项目的，服务端还是上传中，不清）
  *   - 别的项目的片：只有存入时刻已过草稿到期（保留毫秒，用的是服务端 草稿保留天）、且服务端明说不在上传中才清（防堆积）
- *   - 旧片（没记项目 / 存入时刻）不清
+ *   - 旧片（没记项目 / 存入时刻）不清；被拒过、待另存的不清（T-0871）
  * 现在 由调用方传（注入时钟）。回：清掉的录音编号
  */
 export async function 清死暂存(opt: {
@@ -109,7 +112,7 @@ export async function 清死暂存(opt: {
 }): Promise<string[]> {
   const 清了: string[] = [];
   for (const g of opt.组们) {
-    if (!g.项目 || opt.在草稿.has(g.录音)) continue;
+    if (!g.项目 || g.待另存 || opt.在草稿.has(g.录音)) continue;
     const 本项目 = g.项目 === opt.项目;
     const 过期 = typeof g.存入于 === "number" && opt.现在 - g.存入于 >= opt.保留毫秒;
     if (!本项目 && !过期) continue;
@@ -131,6 +134,7 @@ const 天毫秒 = 24 * 60 * 60 * 1000;
  *   - 自己账号的片（不论到没到期）：先问服务端，答「上传中」或「未知」（断网、5xx、查不到）一律留；明确答「不在上传中」才清
  *     （续传过的录音第 9 天服务端仍可能在上传中；本机时钟被调快也不会丢刚存的片）
  *   - 旧片（没记存入时刻）：别的账号的不清；自己账号的照上一条问服务端；本机没有暂存时一个请求也不发
+ *   - 被拒过、待另存的（T-0871）：不论谁的、到没到期都不清
  * 退出登录不清（片要留着让人再登录接着传）。现在 由调用方传（注入时钟）。回：清掉的 { 账号, 录音 }
  */
 export async function 清到期暂存(opt: {
@@ -153,6 +157,7 @@ export async function 清到期暂存(opt: {
   const 清 = async (g: { 账号: string; 录音: string }) => { await opt.库.清录音(g.账号, g.录音).catch(() => {}); 清存不下记号(g.账号, g.录音); 清了.push({ 账号: g.账号, 录音: g.录音 }); };
   const 我的: typeof 清了 = [];
   for (const g of 组.values()) {
+    if (g.们.some((x) => x.待另存)) continue;
     if (g.账号 === opt.账号) { 我的.push(g); continue; }
     const 全有时刻 = g.们.every((x) => typeof x.存入于 === "number");
     const 存入于 = 全有时刻 ? Math.max(...g.们.map((x) => x.存入于 as number)) : undefined;
