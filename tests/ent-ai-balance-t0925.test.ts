@@ -93,6 +93,10 @@ describe("各出口", () => {
     "You exceeded your current quota. quota_metric: requests_per_minute. Please retry in 20s",
     "Allocated quota exceeded, please increase your quota limit",
     "Rate limit reached: quota exceeded",
+    "TPM quota exceeded",
+    "quota exceeded: limit 60 RPM",
+    "concurrency quota exceeded",
+    "并发额度不足，请稍后再试",
   ])("限流 429 不算余额不足：%s", async (message) => {
     打桩(JSON.stringify({ error: { message } }), 429);
     expect(await 错话(chatJSON("x"))).toContain("接口返回 429");
@@ -111,6 +115,28 @@ describe("各出口", () => {
     expect(await 通知()).toHaveLength(0);
     备用成 = false;
     expect(await 错话(chatJSON("x"))).toBe(AI停用话);
+    expect(await 通知()).toHaveLength(1);
+  });
+
+  it.each([
+    ["非流式", () => chatJSON("x")],
+    ["流式", () => chatTextStream([{ role: "user", content: "x" }], {}, () => {})],
+    ["非流式长输出", () => chatJSON("x", { maxTokens: 8000 })],
+  ])("主模型超时、备用回 400 余额不足（%s）：员工看到中文那句，不再降级重发", async (_名, 做) => {
+    vi.stubEnv("LLM_FALLBACK_MODEL", "m2");
+    const 发的: string[] = [];
+    // 真的 fetch 超时抛的就是 DOMException，message 只读
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, o: RequestInit) => {
+      发的.push(JSON.parse(String(o.body)).model);
+      if (发的.at(-1) === "m2") return 回(真实形状, 400);
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    }));
+    const e = await 做().then(() => null, (x: Error & { status?: number }) => x);
+    expect(e?.message).toBe(AI停用话);
+    expect(e?.name).toBe("Error");
+    expect(e?.status).toBe(400);
+    expect(发的.filter((m) => m === "m2")).toHaveLength(1);
+    expect(发的.at(-1)).toBe("m2");
     expect(await 通知()).toHaveLength(1);
   });
 

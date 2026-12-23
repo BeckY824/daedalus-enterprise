@@ -4,7 +4,7 @@
  * - 设置存 Setting「aiBalanceLow」：提醒线（积分，null = 关）和上次查的情况放同一行，改提醒线和钟上写结果靠比对旧值，谁也不盖谁
  * - 挂每分钟的钟（lib/project/nightly.ts），满 查间隔 才查；先占住这一次再发请求，多进程同时到点也只一个查
  * - 只认 b.ai 的 GET /v1/balance（docs.b.ai 的 Balance API 页）：个人 Key 看 personal_balance，团队 Key 只有团队管理员的带 team_balance
- * - 查不到、格式不对、没权限都是「不知道」：不当 0、不提醒、不清「已经低了」的记号；连续满 查不到满 在设置项下写「余额查不到」
+ * - 查不到、格式不对、没权限都是「不知道」：不当 0、不提醒、不清「已经低了」的记号；一次没查到就在设置项下写明，查到了就清
  * - 低于提醒线发一条，回到线上（含正好等于）才清，再低再发。通知键和「已断供」的分开
  * - 日志只记状态码，不记余额和密钥
  */
@@ -17,7 +17,6 @@ import { 断供键, 能管设置的人 } from "./ai-balance";
 
 export const 余额提醒键 = "aiBalanceLow";
 export const 查间隔 = 30 * 60_000;
-export const 查不到满 = 24 * 60 * 60_000;
 const 查时限 = 10_000;
 
 /** 户 = 上次查的是哪个账户（指纹）；低 = 这次低于提醒线的编号；失败起 = 从什么时候开始一直查不到 */
@@ -130,7 +129,7 @@ export async function 读余额提醒(): Promise<余额提醒现状> {
   const [行, c] = await Promise.all([prisma.setting.findUnique({ where: { key: 余额提醒键 } }), getLlmConfig()]);
   const 存 = 认存档(行?.value);
   const 能查 = !!c && 查余额地址(c.baseUrl) !== null;
-  const 查不到 = 能查 && 存.线 !== null && 存.户 === 断供键(c!) && 存.失败起 !== undefined && (存.上次查 ?? 0) - 存.失败起 >= 查不到满;
+  const 查不到 = 能查 && 存.线 !== null && 存.户 === 断供键(c!) && 存.失败起 !== undefined;
   return { 线: 存.线, 能查, 查不到 };
 }
 
