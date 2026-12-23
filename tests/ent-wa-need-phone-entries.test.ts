@@ -49,7 +49,7 @@ const 邮箱 = "buyer@example.com";
 
 /** 外贸客户：主联系人只有邮箱，没有手机、座机 */
 async function 客户(owner: string, 有项目 = true) {
-  const c = await prisma.customer.create({ data: { name: "Sample Buyer", phone: "", salesOwnerId: owner, channelOwnerId: owner, channelId: 渠道 } });
+  const c = await prisma.customer.create({ data: { name: "Sample Trading Ltd", addrCountry: "美国", phone: "", salesOwnerId: owner, channelOwnerId: owner, channelId: 渠道 } });
   const 联系人 = await prisma.contact.create({ data: { name: "Test Person", customerId: c.id, isPrimary: true } });
   await prisma.contactMethod.create({ data: { customerId: c.id, contactId: 联系人.id, kind: "email", value: 邮箱, numberKey: 邮箱, formatStatus: "ok" } });
   const p = 有项目 ? await prisma.project.create({ data: { name: "外贸项目", bizLine: "外贸", customerId: c.id, ownerId: owner, creatorId: owner, phase: "商机", node: "明确需求" } }) : null;
@@ -86,7 +86,7 @@ afterEach(() => { vi.unstubAllEnvs(); 忘掉企业版范围(); invalidateSetting
 afterAll(async () => { await prisma.$disconnect(); });
 
 const 客户格 = (owner: string) => ({
-  name: "New Buyer", phone: "", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
+  name: "Newfield Trading Ltd", phone: "", school: null, grade: null, major: null, followStatus: "待跟进", decisionStatus: "了解中", expectedSignAt: null, remark: null,
   salesOwnerId: owner, channelId: 渠道, referrerCustomerId: null, touchpoint: "公司资源", 企业资料: { bizLine: "外贸" },
 });
 const 新联系人 = { name: "New Person", position: "Buyer", phone: "", 号码们: [{ kind: "email", value: "new@example.com" }] };
@@ -111,10 +111,10 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
     await 客户(甲.id);
     await 拦下(市场, () => 出口C建线索("邮箱", 邮箱, 沟通() as never, { 渠道, 对接人: { 撞上的: true }, 负责人名: 甲.name }));
   });
-  it("线索转客户：线索不带号拦、并到已有客户也拦；线索自带号照转", async () => {
+  it("线索转客户：线索的号不算数就拦、并到已有客户也拦；线索自带号照转", async () => {
     const c = await 客户(甲.id);
-    const 线索 = (phone: string) => prisma.lead.create({ data: { name: `Lead ${phone}`, phone, contact: "Test Person", ownerId: 甲.id } });
-    const 没号 = await 线索("");
+    const 线索 = (phone: string) => prisma.lead.create({ data: { name: "Harbor Trading Ltd", phone, contact: "Test Person", ownerId: 甲.id } });
+    const 没号 = await 线索("12"); // 空的更早就拦了（要先补电话），这里用格式不对的号
     await 拦下(总管, () => convertLead(没号.id, 沟通()));
     await 拦下(总管, () => mergeLeadInto(没号.id, c.id, 沟通()));
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: 没号.id } })).customerId).toBeNull();
@@ -124,7 +124,7 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
   it("X³ 记沟通卡：客户的、项目的", async () => {
     const c = await 客户(甲.id);
     await 拦下(甲, () => applyProposal(客户卡(c)));
-    await 拦下(甲, () => applyProposal({ id: "p2", kind: "project_followup", targetId: c.项目, type: "WHATSAPP", content: 沟通().content, 下一步: "", 下一步时间: "", 要卡点: false } as unknown as Proposal));
+    await 拦下(甲, () => applyProposal({ id: "p2", reason: "记下这次沟通", kind: "project_followup", targetId: c.项目, type: "WHATSAPP", content: 沟通().content, 下一步: "", 下一步时间: "", 要卡点: false } as unknown as Proposal));
   });
   it("飞书卡写入", async () => {
     const c = await 客户(甲.id);
@@ -154,4 +154,4 @@ describe("「去补手机号」给谁", () => {
 });
 
 const 客户卡 = (c: { id: string; 项目: string }) =>
-  ({ id: "p1", kind: "add_followup", customerId: c.id, customerName: "Sample Buyer", projectId: c.项目, title: "", ...沟通() }) as unknown as Proposal;
+  ({ id: "p1", kind: "add_followup", customerId: c.id, customerName: "Sample Trading Ltd", reason: "记下这次沟通", projectId: c.项目, title: "", ...沟通() }) as unknown as Proposal;
