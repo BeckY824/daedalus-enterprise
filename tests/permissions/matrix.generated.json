@@ -212,7 +212,7 @@
       "src/lib/agent/find-name.ts": "1751daf8c9d6b177",
       "src/lib/agent/plan-to-project.ts": "2e48d8a0c0082ae3",
       "src/lib/agent/query.ts": "868af114d8429ec1",
-      "src/lib/agent/run.ts": "ef68179d574afe34",
+      "src/lib/agent/run.ts": "9fb820f1e64c2568",
       "src/lib/agent/tools.ts": "ffa7aa2953884d12",
       "src/lib/agent/usage-guide.ts": "89a9f80394add32b",
       "src/lib/agent/usage-tool.ts": "65ac16ebac26da88",
