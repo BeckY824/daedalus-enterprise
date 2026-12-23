@@ -1,8 +1,7 @@
 /**
  * T-0975 原负责人 90 天回避 × 系统补的培育项目（P-公海-04、M-公海-05、M-公海-06）。
  *   甲放客户 → 乙领（系统补一个潜客培育项目）→ 乙只放回这个项目 → 甲单独领项目。
- * 现状：能领。回避名单按「客户」「项目」各认各的留痕，这个项目是乙领走以后才建的，没有从甲手里放出过。
- * 「客户还在回避期，名下新建的项目算不算」总表没写，等 Even 定；定了「也要挡」，把「现状」那条改成被挡。
+ * 应拦：客户还在甲的 90 天冷却里，名下后来新建的项目甲也看不到、领不到（E-978 第 5 条、E-989 第 5 条）；别人照领，满 90 天放行，导入不算。
  * 对照三条是写清了的口径：自己放的客户、项目领不回；经过别人的手洗不掉。
  * 时钟固定注入：以开跑那一刻为起点，按天往后拨，不写日历日期。
  */
@@ -14,13 +13,15 @@ vi.mock("@/lib/auth", async (原) => ({ ...(await 原<object>()), requireUser: a
 vi.mock("@/lib/sync/client", () => ({ 读团队: () => null }));
 vi.mock("@/lib/llm", () => ({ llmEnabled: async () => false }));
 
-import { defaultClient as raw } from "@/lib/prisma";
+import { defaultClient as raw, prisma } from "@/lib/prisma";
 import { resetDb } from "./reset";
 import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 等通知推完 } from "@/lib/enterprise/notify";
 import { 放进公海, 领取 } from "@/app/(app)/customers/pool-actions";
+import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 导入入池理由 } from "@/lib/enterprise/return-cooldown";
 import { 放回公海, 领取公海项目, 领取公海项目们 } from "@/lib/project/db";
 
 type 人 = { id: string; name: string; email: string; role: string; title: string; avatar: null };
@@ -28,7 +29,7 @@ const 天 = 86_400_000;
 const 原因 = "线索质量不达标";
 const 起点 = Date.now();
 const 到第 = (n: number) => vi.setSystemTime(起点 + n * 天);
-let 甲: 人, 乙: 人;
+let 甲: 人, 乙: 人, 丙: 人;
 let 序 = 0;
 
 const 造人 = async (key: string, name: string): Promise<人> => {
@@ -71,6 +72,7 @@ beforeEach(async () => {
   vi.stubEnv("CRM_ENTERPRISE", "1");
   甲 = await 造人("jia", "编造销售甲");
   乙 = await 造人("yi", "编造销售乙");
+  丙 = await 造人("bing", "编造销售丙");
   await setSetting("business", { projectMode: true });
   await setSetting(规则.按组织看客户.key, true);
   await setSetting(规则.线索分配.key, true);
@@ -85,15 +87,51 @@ afterEach(async () => {
 });
 
 describe("甲放客户 → 乙领（补培育项目）→ 乙只放回项目", () => {
-  it("现状（口径待定）：甲在客户回避期内能单独领到这个项目，客户仍归乙", async () => {
+  it("甲领这个项目被拦，说清还差几天、由别人领，不露客户名", async () => {
     const { c, p } = await 走到乙放回项目();
-    成(await 以(甲, () => 领取公海项目(甲 as never, p)));
-    expect((await 项目of(p)).ownerId).toBe(甲.id);
+    const 客户名 = (await raw.customer.findUniqueOrThrow({ where: { id: c } })).name;
+    const r = await 以(甲, () => 领取公海项目(甲 as never, p));
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(r.error).toContain("79 天内不能回到"); // 第 0 天放、第 11 天领
+      expect(r.error).toContain("其他同事");
+      expect(r.error).not.toContain(客户名);
+    }
+    expect((await 项目of(p)).pooledAt).not.toBeNull();
     expect(await 客户负责人(c)).toBe(乙.id);
   });
-  it("现状（口径待定）：批量领同样能领到", async () => {
+  it("甲看不到这个项目，丙看得到、领得到", async () => {
     const { p } = await 走到乙放回项目();
-    expect(await 以(甲, () => 领取公海项目们(甲 as never, [p]))).toMatchObject({ ok: true, 领到: [p] });
+    expect(await 以(甲, async () => prisma.project.count({ where: { id: p } }))).toBe(0);
+    expect(await 以(丙, async () => prisma.project.count({ where: { id: p } }))).toBe(1);
+    成(await 以(丙, () => 领取公海项目(丙 as never, p)));
+    expect((await 项目of(p)).ownerId).toBe(丙.id);
+  });
+  it("满 90 天：甲看得到、领得到", async () => {
+    const { p } = await 走到乙放回项目();
+    到第(90);
+    expect(await 以(甲, async () => prisma.project.count({ where: { id: p } }))).toBe(1);
+    成(await 以(甲, () => 领取公海项目(甲 as never, p)));
+    expect((await 项目of(p)).ownerId).toBe(甲.id);
+  });
+  it("批量领混着：只挡这一个，别的照领", async () => {
+    const { p } = await 走到乙放回项目();
+    const 别的 = await 造项目(await 造客户(乙.id), 乙.id);
+    成(await 以(乙, () => 放回公海(乙 as never, 别的, 原因)));
+    const r = await 以(甲, () => 领取公海项目们(甲 as never, [p, 别的]));
+    expect(r).toMatchObject({ ok: true, 领到: [别的], 没领到: [{ id: p, 原因: expect.stringContaining("天内不能回到") }] });
+  });
+  it("转让、上级分配同一个判定：给甲挡，给丙放行；客户已归甲的不挡", async () => {
+    const { c, p } = await 走到乙放回项目();
+    expect(await 项目冷却问题([p], 甲.id, 乙.id)).toContain("天内不能回到");
+    expect(await 项目冷却问题([p], 丙.id, 乙.id)).toBeNull();
+    await raw.customer.update({ where: { id: c }, data: { salesOwnerId: 甲.id } });
+    expect(await 项目冷却问题([p], 甲.id, 乙.id)).toBeNull();
+  });
+  it("甲那次进公海是导入放的：不受冷却，照旧能领", async () => {
+    const { c, p } = await 走到乙放回项目();
+    await raw.customerOwnerLog.updateMany({ where: { customerId: c, kind: "pool-release" }, data: { reason: 导入入池理由 } });
+    成(await 以(甲, () => 领取公海项目(甲 as never, p)));
   });
   it("乙自己刚放回的，乙领不回", async () => {
     const { p } = await 走到乙放回项目();

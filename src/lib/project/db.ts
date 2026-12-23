@@ -20,7 +20,7 @@ import { 项目分出后只能销售 } from "./../enterprise/owner-sales-only";
 import { 项目跨线问题, 改成别线问题 } from "./../enterprise/owner-same-line";
 import { 换成本人话 } from "./../enterprise/owner-same-line-core";
 import { 回收暂停问题, 记回收 } from "@/lib/enterprise/recycle-cap";
-import { 项目冷却问题 } from "@/lib/enterprise/return-cooldown-db";
+import { 项目冷却问题, 项目冷却问题们 } from "@/lib/enterprise/return-cooldown-db";
 import { 查完再写 } from "../check-then-write";
 import { 改节点问题, 原因上限, 要写原因, 终止结局, 下一步, 节点序号, 字典of, 本套位置, 本套名, 同名们, 是交付, 结局叫法, type 位置 } from "./nodes";
 import { 被并项目拦, 项目合并单们 } from "@/lib/enterprise/project-merge-guard";
@@ -1400,17 +1400,8 @@ export async function 领公海项目准备(me: 谁, projectIds: string[], 带�
     if (钉) await (await import("@/lib/contract-owner")).钉住老签约();
   }
   const way = 市场 ? await (await import("@/lib/enterprise/dict")).分配方式叫法(2) : "";
-  // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外逐项目查好，事务里只查表
-  const 冷却话 = new Map<string, string>();
-  if (能力("customer-pool")) {
-    const 全 = [...new Set(projectIds.map((x) => String(x ?? "")).filter(Boolean))];
-    if (全.length && (await 项目冷却问题(全, me.id, me.id, undefined, false))) {
-      for (const id of 全) {
-        const 话 = await 项目冷却问题([id], me.id, me.id, undefined, false);
-        if (话) 冷却话.set(id, 话);
-      }
-    }
-  }
+  // E-926 二：领取也挡公海转回冷却（本人领，经上级明确 false；先回收暂停、再冷却）。事务外一批查好（项目自己的 + 所在客户的，T-0975），事务里只查表
+  const 冷却话 = await 项目冷却问题们(projectIds.map((x) => String(x ?? "")).filter(Boolean), me.id, me.id, undefined, false);
   return { ok: true, 上下文: { 规则, 市场, org, way, 带待办, 冷却话 } };
 }
 
@@ -1429,6 +1420,9 @@ export async function 领一个公海项目(
     if (!真) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
     // 还在公海、只是我看不到：是我放回的（原负责人回避），话说准（11-03 完成度 B4-3）
     if (真.pooledAt && 企业版() && !公海规则.原负责人能领回 && (await 项目回避人(tx, id)) === me.id) return { ok: false as const, error: 原负责人不能领回提示 };
+    // 所在客户还在我的冷却里，这个项目我看不到（T-0975）：说还差几天，不说成被人领走
+    const 冷 = 真.pooledAt ? 上下文.冷却话?.get(id) : undefined;
+    if (冷) return { ok: false as const, error: 冷 };
     return 领走了;
   }
   if (!p.pooledAt) return 领走了;

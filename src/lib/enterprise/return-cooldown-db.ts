@@ -33,7 +33,7 @@ import { prisma } from "@/lib/prisma";
 import { 能力 } from "@/lib/capability";
 import { 原负责人回避 } from "@/lib/project/pool-owner";
 import { 系统, 超时自动转理由 } from "@/lib/project/timeout";
-import { 还在冷却 } from "./pool-cooldown";
+import { 冷却起点, 还在冷却 } from "./pool-cooldown";
 import {
   冷却设置键, 解析冷却设置, 冷却挡, 客户留痕转事件, 项目留痕转事件, 补认导入入池,
   type 冷却设置, type 冷却结果, type 收回事件,
@@ -166,19 +166,72 @@ export async function 客户冷却问题(客户ids: readonly string[], 新负责
   return null;
 }
 
-export async function 项目冷却问题(项目ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "user"> = prisma, 传入设置?: 冷却设置, 预读事件们?: ReadonlyMap<string, 收回事件[]>): Promise<string | null> {
-  if (!能力("customer-pool") || !新负责人id || !项目ids.length) return null;
+/**
+ * 项目换负责人要看的两份名单（T-0975，E-978 第 5 条、E-989 第 5 条）：项目自己的收回事件 + 所在客户的收回事件。
+ * 放掉客户的人，90 天内也不能拿到这位客户名下后来新建的项目（如别人领走客户时系统补的培育项目）。一批 id 各查一次，不逐个查
+ */
+export type 项目冷却底 = {
+  项目: ReadonlyMap<string, 收回事件[]>;
+  客户: ReadonlyMap<string, 收回事件[]>;
+  行: ReadonlyMap<string, { ownerId: string; customerId: string; 客户负责人: string }>;
+};
+type 读项目冷却库 = Pick<Prisma.TransactionClient, "projectNodeLog" | "project" | "user" | "customerOwnerLog" | "entImportRow">;
+export async function 读项目冷却底(db: 读项目冷却库, 项目ids: readonly string[]): Promise<项目冷却底> {
+  // 包看全部：被挡的人多半看不到这些项目，看不到不能当成没有名单
+  const 行们 = await 看全部(() => 分段查([...new Set(项目ids)], (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true, customerId: true, customer: { select: { salesOwnerId: true } } } }), { 每段: 400 }));
+  return {
+    项目: await 项目收回事件们(db, 项目ids),
+    客户: await 客户收回事件们(db, 行们.map((p) => p.customerId)),
+    行: new Map(行们.map((p) => [p.id, { ownerId: p.ownerId, customerId: p.customerId, 客户负责人: p.customer.salesOwnerId }])),
+  };
+}
+
+/**
+ * 这批项目里哪几个不能交给 新负责人、各自的提示（没挡的不在 Map 里）。项目换负责人的唯一判定：先看项目自己的名单，再看所在客户的名单。
+ * 已经是他负责的项目不算换人；客户现在就归他的（导入改的、上级放行分回的），客户那份名单不再挡
+ */
+export async function 项目冷却问题们(项目ids: readonly string[], 新负责人id: string, 操作人id: string | null, 现在: Date = new Date(), 经上级?: boolean, db: 读项目冷却库 = prisma, 传入设置?: 冷却设置, 预读?: 项目冷却底): Promise<Map<string, string>> {
+  const 出 = new Map<string, string>();
+  if (!能力("customer-pool") || !新负责人id || !项目ids.length) return 出;
   const 设置 = 传入设置 ?? (await 读冷却设置());
-  const 事件们 = 预读事件们 ?? (await 项目收回事件们(db, 项目ids));
-  const 有 = [...事件们.keys()].filter((id) => 事件们.get(id)!.some((e) => e.人 === 新负责人id));
-  if (!有.length) return null;
-  const 现 = new Map((await 分段查(有, (段) => db.project.findMany({ where: { id: { in: 段 } }, select: { id: true, ownerId: true } }), { 每段: 400 })).map((p) => [p.id, p.ownerId]));
-  for (const id of 有) {
-    if (现.get(id) === 新负责人id) continue;
-    const r = 冷却挡({ 类: "项目", 事件: 事件们.get(id)!, 经上级: 经上级 ?? 现.get(id) !== 操作人id }, 新负责人id, 现在, 设置, await 名字of(db, 新负责人id));
-    if (r) return r.原因;
+  const 底 = 预读 ?? (await 读项目冷却底(db, 项目ids));
+  const 有他 = (们: readonly 收回事件[] | undefined) => !!们?.some((e) => e.人 === 新负责人id);
+  let 名: string | null | undefined;
+  for (const id of new Set(项目ids)) {
+    const p = 底.行.get(id);
+    if (p?.ownerId === 新负责人id) continue;
+    const 项 = 底.项目.get(id);
+    const 客 = p && p.客户负责人 !== 新负责人id ? 底.客户.get(p.customerId) : undefined;
+    if (!有他(项) && !有他(客)) continue;
+    if (名 === undefined) 名 = await 名字of(db, 新负责人id);
+    const 上 = 经上级 ?? p?.ownerId !== 操作人id;
+    const r = 冷却挡({ 类: "项目", 事件: 项 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名) ?? 冷却挡({ 类: "项目的客户", 事件: 客 ?? [], 经上级: 上 }, 新负责人id, 现在, 设置, 名);
+    if (r) 出.set(id, r.原因);
   }
-  return null;
+  return 出;
+}
+
+/** 同上，只要第一条提示；都放行 = null */
+export async function 项目冷却问题(...参: Parameters<typeof 项目冷却问题们>): Promise<string | null> {
+  return [...(await 项目冷却问题们(...参)).values()][0] ?? null;
+}
+
+/**
+ * 他看不到的那几个公海项目（T-0975，「看不到、领不回」的看不到）：项目在公海、所在客户还在他的 90 天冷却里、客户现在归别人。
+ * 客户自己也在公海的不在这里：那边项目跟着客户走现行的回避。先按关联圈一次，再用和领取同一份名单细认（导入的不算），不逐行查。
+ * db 传底层 defaultClient 或包着 看全部 调；上限 = 最多取几个（算可见范围用，多取一个好判过没过）
+ */
+export const 冷却客户的公海项目条件 = (人: string, 起点: Date): Prisma.ProjectWhereInput => ({
+  pooledAt: { not: null },
+  customer: { is: { pool: { is: null }, salesOwnerId: { not: 人 }, ownerLogs: { some: { fromOwnerId: 人, kind: { in: ["pool-release", "overdue-assign"] }, at: { gte: 起点 } } } } },
+});
+export async function 冷却客户的公海项目(db: Pick<Prisma.TransactionClient, "project" | "customerOwnerLog" | "entImportRow" | "setting">, 人: string, 只看?: readonly string[], 上限?: number): Promise<{ id: string; creatorId: string }[]> {
+  if (!能力("customer-pool") || !原负责人回避()) return [];
+  const 现在 = new Date();
+  const 行 = await 看全部(() => db.project.findMany({ where: { deletedAt: null, ...(只看 ? { id: { in: [...只看] } } : {}), ...冷却客户的公海项目条件(人, 冷却起点(现在)) }, select: { id: true, creatorId: true, customerId: true }, ...(上限 ? { take: 上限 } : {}) }));
+  if (!行.length) return [];
+  const 冷 = new Set(回避期中的(await 客户收回事件们(db, 行.map((p) => p.customerId), 人), 人, await 读冷却设置(db), 现在));
+  return 行.filter((p) => 冷.has(p.customerId)).map((p) => ({ id: p.id, creatorId: p.creatorId }));
 }
 
 async function 名字of(db: Pick<Prisma.TransactionClient, "user">, id: string): Promise<string | null> {
