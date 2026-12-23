@@ -16,6 +16,7 @@ import { resetDb } from "./reset";
 import { setSetting, invalidateSettingsCache } from "@/lib/settings";
 import { 默认组织规则, 默认三态规则 } from "@/lib/project/org-rules";
 import { 三态夜扫 } from "@/lib/enterprise/tri-state-db";
+import { 三态提醒水位键 } from "@/lib/enterprise/tri-state-notice";
 import { 加天 } from "@/lib/enterprise/tri-state";
 import { 开驻场暂缓, 撤驻场暂缓, 续驻场暂缓, 读驻场暂缓, 暂缓概览, 预览填错撤销 } from "@/lib/enterprise/tri-state-onsite";
 import { 等通知推完 } from "@/lib/enterprise/notify";
@@ -73,6 +74,16 @@ describe("驻场暂缓 · 填错了，前一段也去掉", () => {
     expect((await 钟(id))?.state).toBe("沉睡");
     const 日志 = await prisma.auditLog.findFirstOrThrow({ where: { summary: { contains: "填错" } } });
     expect(日志.summary).toContain(`前一段 ${日(0)} 起、原到 ${日(14)} 结束`);
+  });
+
+  it("今天的夜扫和提醒都跑过、去掉后直接落进即将回收：变成哪天和最早进公海是同一天", async () => {
+    await 客(26);
+    await 续过的();
+    await setSetting(三态提醒水位键, 日(16));
+    const r = await 预览填错撤销(管, 乙, 日(14), 时(16));
+    if (!r.ok || !r.连旧段) throw new Error("没算出来");
+    expect(r.连旧段.影响.总数).toBe(1);
+    expect(r.连旧段.变化.map((x) => x.新)).toEqual([r.连旧段.影响.最早日]);
   });
 
   it("只选填错了：前一段照旧算暂缓", async () => {

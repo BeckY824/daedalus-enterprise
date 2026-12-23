@@ -246,6 +246,7 @@
 .csq-chip { height: 28px; max-width: 100%; padding: 0 12px; border: 1px solid var(--field-line); border-radius: var(--r-tag); background: var(--panel);
   font: inherit; font-size: var(--fs-note); color: var(--ink); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease), color var(--t-fast) var(--ease), scale var(--t-press) var(--ease); }
+.csq-chip-wrap { height: auto; min-height: 28px; padding-block: 4px; white-space: normal; text-align: start; }
 .csq-chip:hover { border-color: var(--ink-soft); }
 .csq-chip:active { scale: 0.96; }
 .csq-chip[aria-checked="true"] { background: var(--brand-bg); border-color: transparent; color: var(--brand-deep); font-weight: 500; }

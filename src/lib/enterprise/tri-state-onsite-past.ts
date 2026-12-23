@@ -4,12 +4,14 @@
  * 只认这位历史里最后收进去、有天数的那一段（最近一次重设 / 续期之前那段）；已作废的不再往前找，别的历史段不动。
  * 作废 = 在历史那一段上记「哪天、谁」，不删；算顺延时跳过（某人的暂缓段们）
  */
-import { 算三态 } from "./tri-state";
+import { 三态扫过键, 加天, 算三态, type 三态事实 } from "./tri-state";
 import type { 组织 } from "./org";
 import type { 驻场历史段, 驻场暂缓存档, 驻场暂缓当前 } from "./tri-state-onsite";
 import { beijingDay } from "@/lib/business-clock";
 import { 看全部 } from "@/lib/team-scope";
 import { prisma } from "@/lib/prisma";
+import { getSetting } from "@/lib/settings";
+import type { 组织规则 } from "@/lib/project/org-rules";
 
 export type 旧段 = { 起日: string; 止日: string };
 /** 去掉以后几位快进公海、最早哪天凌晨几位 */
@@ -44,6 +46,31 @@ export function 作废旧段(存: 驻场暂缓存档, userId: string, 旧: 旧�
 /** 两段一起去掉时按较早的开始日算：从那天起转走的客户也带着旧段的天数 */
 export const 从旧段起 = (c: 驻场暂缓当前, 旧: 旧段 | null | undefined): 驻场暂缓当前 => (旧 && 旧.起日 < c.起日 ? { ...c, 起日: 旧.起日 } : c);
 
+/** 下一遍夜扫是哪天的（今天那遍已经跑过 = 明天凌晨）、今天的提醒发过没有 */
+export type 下遍 = { 今天: string; 扫日: string; 今天提醒过: boolean };
+export async function 读下遍(今天: string): Promise<下遍> {
+  const { 三态提醒水位键 } = await import("./tri-state-notice");
+  const 扫过 = await getSetting<string>(三态扫过键);
+  return { 今天, 扫日: typeof 扫过 === "string" && 扫过.slice(0, 10) === 今天 ? 加天(今天, 1) : 今天, 今天提醒过: (await getSetting<string>(三态提醒水位键)) === 今天 };
+}
+
+/**
+ * 按下一遍夜扫算这位客户哪天进公海；「最早进公海」、发给负责人的通知、「变成哪天」都从这里出数。今天的提醒还没发的，先当今天发了再往后推。
+ * 到那遍还没进即将回收的按进公海节点；不计时 = null
+ */
+export function 下遍进日(x: 三态事实, 三态: 组织规则["三态"], 遍: 下遍) {
+  let 事实 = x;
+  if (遍.扫日 > 遍.今天 && !遍.今天提醒过) {
+    const 今 = 算三态(事实, 三态, 遍.今天);
+    if (今.计时 && 今.提醒?.事由 === "待回收提醒") 事实 = { ...事实, 本轮待回收提醒次数: 今.提醒.第几次 ?? 1, 本轮最近待回收提醒日: 遍.今天 };
+  }
+  const r = 算三态(事实, 三态, 遍.扫日);
+  if (!r.计时) return null;
+  const 快进 = r.状态 === "待回收" || r.状态 === "该进公海";
+  const 日 = r.状态 === "该进公海" ? 遍.扫日 : 快进 ? r.最早进公海日 ?? 遍.扫日 : r.节点.进公海;
+  return { r, 快进, 进日: 日 < 遍.扫日 ? 遍.扫日 : 日 };
+}
+
 /** 撤销框里「前一段」那行：两段都去掉后，几位快进公海、客户的到期日从哪天变成哪天。只看不写；算不出来 / 三态没开 = null */
 export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓当前, 旧: 旧段, org: 组织, 现在: Date): Promise<连旧段预览 | null> {
   try {
@@ -56,16 +83,16 @@ export async function 预览连旧段(存: 驻场暂缓存档, c: 驻场暂缓�
     if (!影响) return null;
     const db = await import("./tri-state-db");
     const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
+    const 遍 = await 读下遍(今天);
     return await 看全部(async () => {
       const ids = await 名下们(c.userId, 从旧段起(c, 旧), { poolInvalidAt: null });
       const 到期日们 = async (按: 驻场暂缓存档) => {
         const 出 = new Map<string, string>();
         for (const [id, x] of await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 })) {
           // 还在暂缓里的按「到期那天恢复」算现在的到期日
-          const r = 算三态({ ...x.事实, 驻场暂缓中: false }, 规则.三态, 今天);
-          if (!r.计时 || r.订单在推 || r.被挡) continue;
-          const 日 = r.最早进公海日 && r.最早进公海日 > r.节点.进公海 ? r.最早进公海日 : r.节点.进公海;
-          出.set(id, 日 < 今天 ? 今天 : 日);
+          const 算 = 下遍进日({ ...x.事实, 驻场暂缓中: false }, 规则.三态, 遍);
+          if (!算 || 算.r.订单在推 || 算.r.被挡) continue;
+          出.set(id, 算.进日);
         }
         return 出;
       };

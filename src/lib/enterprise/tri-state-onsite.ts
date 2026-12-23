@@ -27,7 +27,7 @@ import { 读组织, type 组织 } from "./org";
 import { 能改后台设置 } from "./permissions";
 import { 找直属上级, 本人在职, 系统管理员们 } from "./tri-state-people";
 import { 停用收件人, 能办交接的 } from "./tri-state-stopped";
-import { 可连旧段, 作废旧段, 从旧段起, 预览连旧段, 数影响, type 旧段, type 连旧段预览, type 填错影响 } from "./tri-state-onsite-past";
+import { 可连旧段, 作废旧段, 从旧段起, 预览连旧段, 数影响, 读下遍, 下遍进日, type 旧段, type 连旧段预览, type 填错影响 } from "./tri-state-onsite-past";
 import { 离职交接链接 } from "./offboard-notice-link";
 import { notify } from "./notify";
 import { 通知里的客户名 } from "./notice-mask";
@@ -321,12 +321,7 @@ export async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当
     const db = await import("./tri-state-db");
     const 规则 = await (await import("@/lib/project/org-rules-store")).生效组织规则();
     if (!(await db.三态开着(规则))) return "没开";
-    const { 三态提醒水位键 } = await import("./tri-state-notice");
-    const 今天 = beijingDay(现在);
-    const 扫过 = await getSetting<string>(db.三态扫过键);
-    // 下一遍夜扫是哪天的：今天那遍已经跑过 = 明天凌晨
-    const 扫日 = typeof 扫过 === "string" && 扫过.slice(0, 10) === 今天 ? 加天(今天, 1) : 今天;
-    const 今天提醒过 = (await getSetting<string>(三态提醒水位键)) === 今天;
+    const 今天 = beijingDay(现在), 遍 = await 读下遍(今天);
     return await 看全部(async () => {
       const 名下 = await 名下们(c.userId, 从旧段起(c, 连?.旧), { poolInvalidAt: null });
       if (!名下.length) return [];
@@ -338,14 +333,9 @@ export async function 填错影响of(存: 驻场暂缓存档, c: 驻场暂缓当
         for (const [id, x] of await db.收三态客户(prisma, ids, 规则, org, 现在, { 暂缓存: 按 })) {
           // r.被挡 到该进公海那天才为真；还在即将回收的，有同事在推的项目到那天也收不走，这里就排掉
           if (项目挡着(x.事实.项目们)) continue;
-          let 事实 = x.事实;
-          if (扫日 > 今天 && !今天提醒过) {
-            const 今 = 算三态(事实, 规则.三态, 今天);
-            if (今.计时 && 今.提醒?.事由 === "待回收提醒") 事实 = { ...事实, 本轮待回收提醒次数: 今.提醒.第几次 ?? 1, 本轮最近待回收提醒日: 今天 };
-          }
-          const r = 算三态(事实, 规则.三态, 扫日);
-          if (!r.计时 || (r.状态 !== "待回收" && r.状态 !== "该进公海")) continue;
-          出.set(id, { id, 名: 通知里的客户名(x), 线: x.bizLine, 主: x.salesOwnerId, 进日: r.状态 === "该进公海" || !r.最早进公海日 || r.最早进公海日 < 扫日 ? 扫日 : r.最早进公海日 });
+          const 算 = 下遍进日(x.事实, 规则.三态, 遍);
+          if (!算?.快进) continue;
+          出.set(id, { id, 名: 通知里的客户名(x), 线: x.bizLine, 主: x.salesOwnerId, 进日: 算.进日 });
         }
         return 出;
       };

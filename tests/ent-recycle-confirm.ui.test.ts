@@ -280,7 +280,7 @@ it("[T-0892] 已到期、已回岗的那一段：有「填错了」，框里不�
 it("[T-0971] 有前一段的：框里写前一段日期和到期日变成哪天，选了才带上；没算出来不给选", async () => {
   const 旧段 = { 起日: "1999-12-10", 止日: "1999-12-24" };
   const 连旧段 = { ...旧段, 影响: { 总数: 2, 最早日: "2000-01-12", 最早数: 1 }, 变化: [{ 原: "2000-02-20", 新: "2000-01-23", 数: 3 }] };
-  for (const [w, 态, 起日, 连] of [[390, "暂缓中", "2000-01-11", 连旧段], [1280, "已到期", "1999-12-25", 连旧段], [1280, "暂缓中", "2000-01-01", null]] as const) {
+  for (const [w, 态, 起日, 连, 隔] of [[390, "暂缓中", "2000-01-11", 连旧段, 18], [1280, "已到期", "1999-12-25", 连旧段, 1], [1280, "暂缓中", "2000-01-01", null, 8]] as const) {
     const { page, errors } = await open(true, undefined, w);
     try {
       await page.evaluate(([x, y]) => { (window as unknown as Record<string, unknown>).__填错 = y; document.getElementById("root")!.remove(); const d = document.createElement("div"); d.id = "root"; document.body.append(d); (window as unknown as { __render: (...a: unknown[]) => void }).__render(true, false, x); },
@@ -289,14 +289,17 @@ it("[T-0971] 有前一段的：框里写前一段日期和到期日变成哪天�
       const 框 = page.getByRole("dialog");
       await 框.waitFor();
       const 字 = await 框.innerText();
-      expect(字).toContain("1999-12-10 起、1999-12-24 结束的那一段");
-      const 选 = 框.getByRole("radio", { name: 态 === "已到期" ? "前一段也去掉" : "填错了，前一段也去掉" });
+      const 段话 = `前一段：12 月 10 日 – 12 月 24 日（离这段 ${隔} 天）`;
+      const 选 = 框.getByRole("radio", { name: `${态 === "已到期" ? "前一段也去掉" : "填错了，前一段也去掉"}。${段话}` });
       if (!连) {
+        expect(字).toContain(段话.slice(4));
         expect(字).toContain("先不能一起去掉");
         expect(await 选.count()).toBe(0);
       } else {
         expect(字).toContain("3 位从 2000-02-20 变成 2000-01-23");
         const 确认 = 框.getByRole("button", { name: 态 === "已到期" ? "填错了，去掉" : "撤销暂缓" });
+        expect(await 选.isChecked()).toBe(false);
+        expect(await 选.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true); // 手机上天数不被截掉
         expect(await 确认.isDisabled()).toBe(true);
         await 选.click();
         await 确认.click();
