@@ -21,6 +21,7 @@ import { notify } from "./notify";
 import { 权限组织 } from "./org";
 import { getSetting } from "@/lib/settings";
 import { 申请带的判断, 认退回判断 } from "./return-judge-core";
+import { 归谁of, type 归谁 } from "./release-cap-words";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 看全部 } from "@/lib/team-scope";
 import { 项目不在公海 } from "@/lib/project/pool-cond";
@@ -62,7 +63,7 @@ const 行主 = (r: { userId: string; opts: string | null }): string => 提交时
 export const 额度话 = {
   没人可批: "今天退回公海已超过限额，需要直属上级审批，但现在没有在岗的上级或总管理可以审批，请联系系统管理员",
   已在审批: "已经在待上级审批了，批了才会进公海",
-  项目已提交: "今天退回公海已超过限额：这个项目已提交直属上级审批，批准后才会进公海，批准前仍在你名下",
+  项目已提交: (归: 归谁 = "你") => `今天退回公海已超过限额：这个项目已提交直属上级审批，批准后才会进公海，批准前仍在${归}名下`,
 } as const;
 
 /** 这位今天（北京自然日）已用的条数 */
@@ -80,9 +81,9 @@ export function 找审批人(org: 组织, 申请人: string): { 直属: string |
   return 管.length ? { 直属: null, 收: 管 } : null;
 }
 
-export type 放回额度 = { 已用: number; 会挂起: number; 审批人: string | null };
+export type 放回额度 = { 已用: number; 会挂起: number; 审批人: string | null; /** 要退的在谁名下，都是自己的不带（T-0965） */ 归?: 归谁 };
 /** 这位再放 N 条，会有几条挂待上级审批、找谁批（确认框里提示用；系统管理员不受限） */
-export async function 算放回额度(me: 谁, 条数: number): Promise<放回额度> {
+export async function 算放回额度(me: 谁, 条数: number, kind: "customer" | "project" = "customer", ids: string[] = []): Promise<放回额度> {
   const 空 = { 已用: 0, 会挂起: 0, 审批人: null };
   if (!企业版()) return 空;
   const org = await 权限组织();
@@ -92,7 +93,9 @@ export async function 算放回额度(me: 谁, 条数: number): Promise<放回�
   const 会挂起 = 上限 <= 0 ? 0 : Math.max(0, 已用 + Math.max(0, Math.floor(Number(条数) || 0)) - 上限);
   const 人 = 会挂起 ? 找审批人(org, me.id) : null;
   const 名 = 人 ? (await 分段查(人.收, (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { name: true } }))).map((u) => u.name).join("、") : null;
-  return { 已用, 会挂起, 审批人: 名 };
+  const 主们 = 会挂起 && ids.length ? [...(await 现在归谁(ids.map((targetId) => ({ kind, targetId })))).values()] : [];
+  const 归 = 归谁of(主们, me.id);
+  return { 已用, 会挂起, 审批人: 名, ...(归 === "你" ? {} : { 归 }) };
 }
 
 export type 拆分结果 =
@@ -146,18 +149,18 @@ export async function 作废已放回(db: 库, userId: string, kind: "customer" 
 }
 
 /** 给审批人发一条站内通知（同时推飞书，走 notify）：一次放回挂起 N 条合一条，key 按第一条台账行 */
-export async function 通知待审批(申请人名: string, 审批人: { 收: string[] }, n: number, 首行id: string): Promise<void> {
+export async function 通知待审批(申请人名: string, 审批人: { 收: string[] }, n: number, 首行id: string, 归: 归谁 = "你"): Promise<void> {
   await notify(审批人.收, {
     kind: "放回审批",
     title: `${申请人名} 有 ${n} 条放回公海等你审批`,
-    body: `${申请人名} 今天放回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在他名下。`,
+    body: `${申请人名} 今天放回公海已超过限额，超出的 ${n} 条要直属上级审批后才会进公海；批准前线索仍在${归 === "你" ? "他" : 归}名下。`,
     link: 审批页,
     key: `release-cap:${首行id}`,
   });
 }
 
 export type 待批行 = {
-  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; /** 申请人退回时选的线索判断（T-0853 / T-0895）；没问过 = null */ 线索判断: string | null; createdAt: Date; day: string;
+  id: string; userId: string; 申请人: string; kind: "customer" | "project"; targetId: string; 名称: string; reason: string | null; /** 申请人退回时选的线索判断（T-0853 / T-0895）；没问过 = null */ 线索判断: string | null; /** 上级代退的：线索不在申请人名下（T-0965） */ 代退: boolean; createdAt: Date; day: string;
 };
 
 /** 我能批的人：存的审批人本人；存的审批人已停用 / 没有审批人时，总管理；系统管理员都能批 */
@@ -178,14 +181,15 @@ export async function 待我批的放回(me: 谁, org: 组织): Promise<待批�
   const { 看全部 } = await import("@/lib/team-scope");
   const { 客户显名 } = await import("./customer-title");
   const 客户们 = await 看全部(() => prisma.customer.findMany({
-    where: { id: { in: 能.filter((r) => r.kind === "customer").map((r) => r.targetId) } }, select: { id: true, name: true, shortName: true, customerNo: true },
+    where: { id: { in: 能.filter((r) => r.kind === "customer").map((r) => r.targetId) } }, select: { id: true, name: true, shortName: true, customerNo: true, salesOwnerId: true },
   }));
-  const 项目们 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 能.filter((r) => r.kind === "project").map((r) => r.targetId) } }, select: { id: true, name: true } }));
+  const 项目们 = await 看全部(() => prisma.project.findMany({ where: { id: { in: 能.filter((r) => r.kind === "project").map((r) => r.targetId) } }, select: { id: true, name: true, ownerId: true } }));
+  const 主 = new Map([...客户们.map((c) => [c.id, c.salesOwnerId] as const), ...项目们.map((p) => [p.id, p.ownerId] as const)]); // 旧行没存提交时负责人，看现负责人
   const 客户名 = new Map(客户们.map((c) => [c.id, 客户显名(c)]));
   const 项目名 = new Map(项目们.map((p) => [p.id, p.name]));
   return 能.map((r) => ({
     id: r.id, userId: r.userId, 申请人: 人.get(r.userId) ?? "", kind: r.kind as "customer" | "project", targetId: r.targetId,
-    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, 线索判断: 认退回判断(申请带的判断(r.opts).值), createdAt: r.createdAt, day: r.day,
+    名称: (r.kind === "customer" ? 客户名 : 项目名).get(r.targetId) ?? "（已不在）", reason: r.reason, 线索判断: 认退回判断(申请带的判断(r.opts).值), 代退: (提交时负责人(r.opts) ?? 主.get(r.targetId) ?? r.userId) !== r.userId, createdAt: r.createdAt, day: r.day,
   }));
 }
 
@@ -209,7 +213,7 @@ export async function 抢定(ids: string[], status: "已批准" | "已驳回" | 
 type 申请目标 = { id: string; userId: string; kind: string; targetId: string; opts: string | null };
 
 /** 这几条申请的线索现在归谁（`kind:targetId` → 负责人）；进了公海的、不在了的不在表里。发通知前现读，不拿申请人当负责人 */
-async function 现在归谁(行们: readonly 申请目标[]): Promise<Map<string, string | null>> {
+async function 现在归谁(行们: readonly Pick<申请目标, "kind" | "targetId">[]): Promise<Map<string, string | null>> {
   const 号 = (kind: string) => 行们.filter((r) => r.kind === kind).map((r) => r.targetId);
   return 看全部(async () => new Map<string, string | null>([
     ...(await 分段查(号("customer"), (段) => prisma.customer.findMany({ where: { id: { in: 段 }, pool: { is: null } }, select: { id: true, salesOwnerId: true } }))).map((c) => [`customer:${c.id}`, c.salesOwnerId] as const),

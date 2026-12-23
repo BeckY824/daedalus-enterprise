@@ -391,7 +391,7 @@ export async function 销售认领(me: 谁, projectId: string, 继续: boolean):
   const r = await 放回公海(me, 核.p.id, undefined, { 验证放行: true });
   if (!r.ok) return r;
   // E-612：今天已超 20 条，挂了待审批，批准时再放、再记这一步
-  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交 };
+  if ("待审批" in r) return { ok: false, error: 额度话.项目已提交(r.归) };
   await 看全部(() => prisma.entLeadVerifyLog.create({ data: { projectId: 核.p.id, step: "销售认领", verdict: "退回公海", userId: me.id, at: 时 } }));
   return { ok: true };
 }

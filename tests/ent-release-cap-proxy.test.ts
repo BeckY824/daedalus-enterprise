@@ -18,8 +18,9 @@ import { invalidateSettingsCache, setSetting } from "@/lib/settings";
 import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 规则 } from "@/lib/enterprise/rules";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 放进公海, 退回原因选项, 批准放回, 驳回放回 } from "@/app/(app)/customers/pool-actions";
-import { 放回项目公海 } from "@/app/(app)/projects/actions";
+import { 放进公海, 退回原因选项, 批准放回, 驳回放回, 放回额度预告 } from "@/app/(app)/customers/pool-actions";
+import { 放回项目公海, 项目放回额度预告 } from "@/app/(app)/projects/actions";
+import { 待审批话, 待审批另, 预告话 } from "@/lib/enterprise/release-cap-words";
 import { saveBusiness, getBusiness } from "@/lib/business";
 import { 每日上限设置键, 今日已用, 清理离开名下的待审批, 待审批的项目ids, 待审批的客户ids, 重计时刻们, 待我批的放回 } from "@/lib/enterprise/release-cap";
 import { 权限组织 } from "@/lib/enterprise/org";
@@ -212,5 +213,42 @@ describe("T-0945 计时与上限关着", () => {
     const c = await 备("customer");
     expect(await 以(上级, async () => 放进公海([c], await 原因()))).toMatchObject({ ok: true, updated: 1 });
     expect(await 行of(c)).toMatchObject({ status: "已放回", opts: null });
+  });
+});
+
+describe("T-0965 挂审批的话：本人退的说「你名下」，上级代退的说「原负责人名下」", () => {
+  const 垫满 = async (谁: 人) => { await 设上限(1); expect(await 以(谁, async () => 放进公海([await 客户(谁.id, "垫额度")], await 原因()))).toMatchObject({ ok: true, updated: 1 }); await 等通知推完(); await raw.entNotice.deleteMany(); };
+  const 退客户们 = async (谁: 人, ids: string[]) => {
+    const 预 = await 以(谁, () => 放回额度预告(ids.length, ids));
+    const r = await 以(谁, async () => 放进公海(ids, await 原因()));
+    if (!r.ok || !r.待审批) throw new Error("没挂上审批");
+    return [预告话(预.已用, 预.会挂起, 预.审批人, 预.归), 待审批话(r.待审批, r.待审批归), 待审批另(r.待审批, r.待审批归)];
+  };
+  const 退项目 = async (谁: 人, id: string) => {
+    const 预 = await 以(谁, () => 项目放回额度预告(id));
+    const r = await 以(谁, async () => 放回项目公海(id, await 原因()));
+    return [预告话(预.已用, 预.会挂起, 预.审批人, 预.归), r.ok ? "" : r.error];
+  };
+  const 审批人看到 = async (kind: string) => ({ 通知: (await 通知of(上上级)).concat(await 通知of(上级)).join(), 代退: (await 以(上上级, async () => 待我批的放回({ ...上上级, role: "ADMIN" }, (await 权限组织())!))).filter((r) => r.kind === kind).map((r) => r.代退) });
+
+  it("本人退：客户、项目、预告、给审批人的通知都照旧", async () => {
+    await 垫满(上级);
+    const c = await 客户(上级.id, "自己的客户"), c2 = await 客户(上级.id, "自己的客户二");
+    for (const 话 of [...await 退客户们(上级, [c]), ...await 退项目(上级, await 项目(上级.id, c2, "自己的项目"))]) expect(话).toContain("批准前仍在你名下");
+    const 看 = await 审批人看到("project");
+    expect(看.通知).toContain("批准前线索仍在他名下");
+    expect(看.通知).not.toContain("原负责人");
+    expect(看.代退).toEqual([false]);
+  });
+
+  it("代退：三处都说原负责人名下，给审批人的通知也是；自己的和代退的混着一批说各自负责人", async () => {
+    await 垫满(上级);
+    const c2 = await 客户(乙.id, "代退的客户二");
+    for (const 话 of [...await 退客户们(上级, [await 客户(乙.id, "代退的客户")]), ...await 退项目(上级, await 项目(乙.id, c2, "代退的项目"))]) { expect(话).toContain("批准前仍在原负责人名下"); expect(话).not.toContain("你名下"); }
+    const 看 = await 审批人看到("project");
+    expect(看.通知).toContain("批准前线索仍在原负责人名下");
+    expect(看.通知).not.toContain("他名下");
+    expect(看.代退).toEqual([true]);
+    for (const 话 of await 退客户们(上级, [await 客户(上级.id, "混一"), await 客户(乙.id, "混二")])) expect(话).toContain("批准前仍在各自负责人名下");
   });
 });

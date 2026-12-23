@@ -839,7 +839,7 @@ export default function RecordView({
     // E-612：今天已超 20 条，挂了待直属上级审批：客户还在自己名下，留在详情页，不放撤销条
     if (!r.updated && r.待审批) {
       router.refresh();
-      return void 说就地(待审批话(r.待审批), false);
+      return void 说就地(待审批话(r.待审批, r.待审批归), false);
     }
     showUndo({
       话: `已把「${叫这位}」退回公海`,
