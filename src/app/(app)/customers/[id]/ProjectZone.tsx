@@ -117,31 +117,6 @@ function 胶囊身({ t }: { t: 项目页签 }) {
   );
 }
 
-/** 落地高亮多久（PR8：新建弹窗建好落到客户页 ?project=<新项目>，新项目卡亮 2 秒） */
-export const 落地亮毫秒 = 2000;
-/**
- * 打开客户页时地址带 ?project=：那个项目的卡亮 2 秒（只认进页面时那一个；页内切页签不算落地、不亮）。
- * 只动叠上去那层光圈的透明度（globals.css .cd-pj-flash），减弱动态下也只是淡入淡出
- */
-function useLandingFlash(): string | null {
-  const 参数 = useSearchParams();
-  const [亮, set亮] = useState<string | null>(() => 参数.get("project"));
-  // 页内落地（客户页「新增项目」建好后换到 ?project=<新项目>&landed=1，原型 cr.submit「新项目卡亮 2 秒」）：
-  // 组件不重挂，按 landed 那一下再亮一次；切页签的链接不带 landed，不亮
-  const 新落 = 参数.get("landed") === "1" ? 参数.get("project") : null;
-  const [上次落, set上次落] = useState(新落);
-  if (新落 !== 上次落) {
-    set上次落(新落);
-    if (新落) set亮(新落);
-  }
-  useEffect(() => {
-    if (!亮) return;
-    const t = window.setTimeout(() => set亮(null), 落地亮毫秒);
-    return () => window.clearTimeout(t);
-  }, [亮]);
-  return 亮;
-}
-
 /**
  * 进程卡卡头左边的项目切换（12-07 用户：「项目」二字和「客户资料」同样的模块标题；项目名放进可横滑的切换条，胶囊里写 项目名 + 阶段）。
  * 每个项目一颗圆角胶囊（样式同全站圆角分段：灰槽 + 白色滑块表示当前项目），名字一行、超长省略号，名字后面是小一档、次文字色的阶段（有结局写结局）；
@@ -149,8 +124,6 @@ function useLandingFlash(): string | null {
  * 同事项目照旧只给带锁的个数
  */
 export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区数据; 当前id: string | null; 计数?: number }) {
-  const 亮id = useLandingFlash();
-  const 亮 = (id: string | undefined) => (!!id && id === 亮id ? " cd-pj-flash" : "");
   const 排 = useRef<HTMLDivElement>(null);
   const 页签们 = 数据.页签们;
   const [能滚, set能滚] = useState({ 左: false, 右: false });
@@ -191,8 +164,7 @@ export function ProjectSwitch({ 数据, 当前id, 计数 }: { 数据: 项目区�
                   key={t.id}
                   role="tab"
                   aria-selected={on}
-                  className={`cd-pj-pill${on ? " on" : ""}${亮(t.id)}`}
-                  data-flash={亮(t.id) ? "" : undefined}
+                  className={`cd-pj-pill${on ? " on" : ""}`}
                   data-long={t.name.length >= 18 ? "" : undefined}
                   href={地址(t.id)}
                   scroll={false}

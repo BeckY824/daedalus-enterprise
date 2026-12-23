@@ -9,8 +9,9 @@
 .cd-head { padding: 0 var(--s3); font-size: var(--fs-note); color: var(--text-muted); }
 .cd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s2); }
 .cd-person { border: 1px solid var(--line-soft); border-radius: var(--r-card); background: var(--panel); }
-.cd-person.on { border-color: var(--brand-line); }
+.cd-person.on { border-color: var(--field-line); }
 .cd-row { width: 100%; padding: var(--s3); border: 0; background: transparent; cursor: pointer; text-align: left; font-size: var(--fs-body); color: var(--ink); }
+.cd-person.on > .cd-row { background: var(--row-hover); border-radius: var(--r-card) var(--r-card) 0 0; }
 .cd-name { display: flex; align-items: center; gap: var(--s2); }
 .cd-src { font-size: var(--fs-min); color: var(--text-muted); flex: none; }
 .cd-cell { min-width: 0; }

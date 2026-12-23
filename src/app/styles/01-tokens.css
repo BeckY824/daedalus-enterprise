@@ -6,6 +6,7 @@
 @font-face { font-family: "Daedalus YaHei"; src: local("Microsoft YaHei UI Bold"), local("MicrosoftYaHeiUI-Bold"), local("Microsoft YaHei Bold"), local("MicrosoftYaHei-Bold"); font-weight: 451 900; }
 
 :root {
+  -webkit-tap-highlight-color: transparent; /* 安卓点按钮、链接时浏览器闪一块浅蓝：不要（T-0901，会继承，全站生效） */
   /* ---------- 色板 ----------
      十组，每组「底 / 字 / 线」齐全。页面里不再出现裸 hex。
      以前同一个浅蓝有 #e9eefb / #eaf2ff / #eef2ff / #eef5ff 四个版本，
@@ -218,9 +219,10 @@
   --warn-mark: var(--warning);
   --scrollbar-thumb: var(--field-line);
   --scrollbar-track: transparent;
-  /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框、按钮键盘聚焦 --focus-ring，报错格子 --error-ring。
+  /* 聚焦 / 报错的光晕（D1 · 设计语言 11-21）：输入框聚焦 --focus-ring（只给正在打字的框），报错格子 --error-ring。
      原来的「输入框铺 4% 墨色灰底、不画框」（--field-bg）和底色只有约 1.08:1，用户 11-21 定为缺陷（D17），整段换掉 */
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--brand) 18%, transparent);
+  --focus-tint: rgb(0 0 0 / 0.07); /* 键盘走到的可点项叠这层浅灰底，不画框（24-focus.css） */
   --error-ring: 0 0 0 3px color-mix(in srgb, var(--danger) 12%, transparent);
   /* 大数字的字距（PR2 外壳 g.feel「KPI 字号收紧」）：26px 的数字照正文字距会显得松，收 2%。各页的指标值按需接这个 token */
   --num-track: -0.02em;

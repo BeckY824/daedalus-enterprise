@@ -12,6 +12,7 @@
 :root[data-mode="dark"],
 [data-mode-preview="dark"] {
   color-scheme: dark;
+  --focus-tint: rgb(255 255 255 / 0.1);
   --workbench: #0f1115; --panel: #171a1f; --hover: #23272e; --row-hover: #1d2026;
   --line: #2c3038; --line-soft: #24272e; --field-line: #3a3f48;
   --field-line-hover: var(--text-faint); --ctl-line: var(--text-faint); --toggle-off: var(--text-faint);

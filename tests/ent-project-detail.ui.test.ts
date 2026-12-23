@@ -2272,8 +2272,8 @@ describe("F-042：项目方案、合同附件分两格各带提示；点黄框�
         await expect.poll(() => 进视口(page, "[data-att-cell='方案']")).toBe(true);
         expect(await page.locator(".pd-fill-pop").count()).toBe(0);
         expect(await 合同格.evaluate(e => e.classList.contains("rec-tl-item-flash"))).toBe(false);
-        // 亮一圈只动阴影：动画名是 rec-ring，不动尺寸
-        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-ring");
+        // 闪淡底、不画圈（T-0901）：动画名是 rec-tint，不动尺寸
+        expect(await 方案格.evaluate(e => getComputedStyle(e).animationName)).toBe("rec-tint");
         await page.waitForSelector("[data-att-cell='方案']:not(.rec-tl-item-flash)", { timeout: 3000 });
         await 黄框.getByRole("button", { name: "合同附件" }).click();
         await page.waitForSelector("[data-att-cell='合同'].rec-tl-item-flash");

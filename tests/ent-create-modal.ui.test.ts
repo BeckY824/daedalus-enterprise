@@ -280,7 +280,7 @@ it("老客户新增项目（cr.old）：客户名直接搜到老客户，挑中�
     const 交 = (await 调(page)).find((x) => x[0] === "给客户建项目")![1] as { customerId: string; 项目: Record<string, unknown>; 跟进: Record<string, unknown> };
     expect(交).toMatchObject({ customerId: "c9", 项目: { name: "华东展具-二期", ownerId: "u1", 业务线: "外贸" }, 跟进: { content: "老客户要加一套", 节点: "潜客培育" } });
     expect((await 调(page)).some((x) => x[0] === "建档向导" || x[0] === "建档只建客户" || x[0] === "查号码")).toBe(false);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c9?project=np9&landed=1"]);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c9?project=np9"]);
   } finally { await page.close(); }
 });
 
@@ -311,7 +311,7 @@ it.each([1280, 390])("名字撞上自己名下的客户（12-15 第三批 E 件�
     const 交 = (await 调(page)).find((x) => x[0] === "给客户建项目")![1] as { customerId: string; 项目: Record<string, unknown>; 跟进: Record<string, unknown> };
     expect(交).toMatchObject({ customerId: "c7", 项目: { name: "示例精工科技" }, 跟进: { content: "老客户又来问一套" } });
     expect((await 调(page)).some((x) => x[0] === "建档向导" || x[0] === "建档只建客户")).toBe(false);
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c7?project=np9&landed=1"]);
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __跳?: string[] }).__跳 ?? [])).toEqual(["/customers/c7?project=np9"]);
   } finally { await page.close(); }
 });
 

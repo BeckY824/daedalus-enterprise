@@ -119,9 +119,9 @@
 :root:root .list-bar .ant-input-affix-wrapper.fp-search .ant-input-prefix { color: var(--text-muted); margin-inline-end: 6px; }
 :root:root .list-bar .ant-input-affix-wrapper.fp-search:focus-within .ant-input-prefix { color: var(--brand); }
 :root:root .list-bar .ant-input-affix-wrapper.fp-search input::placeholder { color: var(--text-muted); }
-/* 已选中（.cf-chip）：白底柔影 + 浅蓝描边 + 深蓝粗体；✕ 是紧凑圆形钮，箭头让给它 */
+/* 已选中（.cf-chip）：白底柔影 + 深蓝粗体，不描边；✕ 是紧凑圆形钮，箭头让给它 */
 :root:root .list-bar .ant-select.cf-chip.ant-select-outlined,
-:root:root .list-bar .ant-select.cf-chip.ant-select-outlined:hover { background: var(--panel); box-shadow: inset 0 0 0 1px var(--brand-line), var(--fp-shadow-hover); color: var(--brand-deep); font-weight: 600; max-width: 280px; }
+:root:root .list-bar .ant-select.cf-chip.ant-select-outlined:hover { background: var(--panel); box-shadow: var(--fp-shadow-hover); color: var(--brand-deep); font-weight: 600; max-width: 280px; }
 :root:root .list-bar .ant-select.cf-chip .ant-select-prefix { color: var(--brand-deep); padding-inline-start: 13px; }
 :root:root .list-bar .ant-select.cf-chip .ant-select-content { padding-inline-start: 0; color: var(--brand-deep); font-weight: 600; }
 :root:root .list-bar .ant-select.cf-chip .ant-select-clear {
@@ -140,7 +140,7 @@
 :root:root .ant-select.ms-one .ant-select-content-item-prefix { height: auto; }
 :root:root .ant-select.ms-one .ant-select-selection-item { background: none; font-weight: inherit; padding-inline: 0; margin-inline: 0; }
 :root:root .ant-select.ms-one .ant-select-prefix { margin-inline-start: 0; }
-:root:root .list-bar .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); box-shadow: inset 0 0 0 1px var(--brand-line); color: var(--brand-deep); }
+:root:root .list-bar .ant-btn.pool-bin[aria-pressed="true"] { background: var(--brand-bg); box-shadow: none; color: var(--brand-deep); }
 /* 图标：细线、统一灰，激活随字变品牌蓝 */
 :root:root .list-bar :is(.anticon-search, .anticon-filter, .anticon-down) { color: var(--text-muted); }
 :root:root .list-bar .ant-btn:hover :is(.anticon-filter), :root:root .list-bar .ant-select-open .anticon-down { color: var(--brand); }
@@ -199,11 +199,10 @@
 .dl-card-body { flex: 1 1 0; min-width: 0; }
 /* 按钮灰着的原因另起一行写全，× 留在第一行 */
 .list-sel-cards .list-sel-note { order: 1; flex: 1 0 100%; }
-.dl-card-on { border-color: var(--brand-line); background: var(--brand-bg); }
+.dl-card-on { border-color: transparent; background: var(--brand-bg); }
 /* ── 复盘数据页（UI-1208f D4）── */
 /* 口径胶囊：已排除历史导入 + 外币未换汇合成一颗，整句放 Tooltip */
 .rb-note-pill { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; margin: 0 0 var(--s3); padding: 2px var(--s3); border-radius: 999px; background: var(--line-soft); color: var(--text-muted); font-size: var(--fs-note); line-height: 1.5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: default; }
-.rb-note-pill:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 /* KPI：数字等宽，0 / — 浅灰 */
 :root:root .rkpi-v, :root:root .rkpi-s { font-variant-numeric: tabular-nums; }
 :root:root .rkpi-v.rkpi-v-0 { color: var(--text-muted); font-weight: 500; }

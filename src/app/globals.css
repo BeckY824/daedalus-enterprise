@@ -25,3 +25,4 @@
 @import "./styles/21-1208.css"; /* 12-08 客户详情空态 / 详情页与设置页面板 */
 @import "./styles/22-rail-narrow.css"; /* UI-16 768–1120 左栏收成 64px 图标栏 + 名字提示 */
 @import "./styles/23-attach-kind.css"; /* T-0498 项目附件上传选类型 */
+@import "./styles/24-focus.css"; /* T-0901 全站焦点：可点的不画框、键盘走到铺浅灰底（要排最后） */

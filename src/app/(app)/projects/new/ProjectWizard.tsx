@@ -163,7 +163,7 @@ export type 建档数据 = { users: 可选成员[]; 要下一步: boolean; 企�
 type 弹窗模式 = { 关: () => void } | null;
 /**
  * 客户页「新增项目」（原型 cr.old，11-15 起和「新增项目」同一张表）：客户已经定了是这一位——客户段收成一行、不能换，
- * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目（landed 亮一下）
+ * 项目名默认带客户名，负责人默认客户负责人（在候选里才带），首条沟通挂哪位联系人可选；建好落回这位客户页、停在新项目
  */
 export type 预选客户 = {
   联系人们?: { id: string; name: string; isPrimary: boolean }[]; 项目名?: string; 默认负责人?: string | null;
@@ -754,12 +754,12 @@ function WizardBody({ users, 要下一步, 企业, 新线索, 弹窗, 开关, �
       await 读完再走(话, !!r.转走 && !附件话, () => {
         弹窗?.关();
         // 客户转给了销售、我看不到了：回客户列表（留着刷新就是 404）；项目分走了：留在原页刷新；
-        // 不然落到这位客户、停在新项目（landed：新项目卡亮 2 秒，原型 cr.submit）；本来就在这位客户页上的换地址不加历史
+        // 不然落到这位客户、停在新项目；本来就在这位客户页上的换地址不加历史
         if (看不到) return void 去页.push("/customers");
         if (r.转走) return void router.refresh();
         // 待客户负责人确认的项目藏着、客户页看不到：直接去项目页（那里给建的人看「待某某确认 · 还剩 N 小时」）
         if (r.待确认) return void 去页.push(`/projects/${encodeURIComponent(r.projectId)}`);
-        const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}&landed=1`;
+        const 去 = `/customers/${encodeURIComponent(客.id)}?project=${encodeURIComponent(r.projectId)}`;
         if (锁客户) 去页.replace(去, { scroll: false });
         else 去页.push(去);
       }, 看不到 ? `回${b.customer}列表` : undefined);
