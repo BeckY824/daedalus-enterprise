@@ -3530,8 +3530,8 @@ it("没填底价标记：看不到提成卡的人头部也有、不可点；负�
 
 /* 12-07 3703 实操：销售在补填框点「保存并完成节点」，存完页面刷新后还差为空，按钮从「带补填框」换成普通按钮、框被卸掉，推进没调用（第二次点才推） */
 describe("完成节点：补齐必填后点一次就推进", () => {
-  const 一次开 = async (初: object, 后: object) => {
-    const { page, errors } = await open(true, 1280);
+  const 一次开 = async (初: object, 后: object, 宽 = 1280) => {
+    const { page, errors } = await open(true, 宽);
     await page.evaluate(([a, b]) => (window as unknown as { __一次: (a: object, b: object) => void }).__一次(a, b), [初, 后]);
     await page.waitForFunction(() => document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("线索") || document.querySelector(".proj-stage-tab.is-on")?.textContent?.startsWith("商机"));
     return { page, errors };
@@ -3545,7 +3545,7 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByTitle(项, { exact: true }).click();
     }
     await 窗.locator(".pd-fill-pop-t").click();
-    await 窗.getByRole("button", { name: "保存并完成节点" }).click();
+    await 窗.getByRole("button", { name: "保存并推进" }).click();
     return 窗;
   };
   const 还差 = { 配了: ["需求", "需求类型"], 还差: ["需求", "需求类型"] };
@@ -3584,6 +3584,215 @@ describe("完成节点：补齐必填后点一次就推进", () => {
       await 窗.waitFor({ state: "hidden" });
       await page.waitForTimeout(600);
       expect(await 记(page, "__改节点")).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  /* T-0917：存成了、推没成要说清；别人先推走的不再多推一格 */
+  const 停 = { phase: "线索", node: "潜客培育" };
+  const 条 = (page: import("playwright").Page) => page.locator(".pd-note");
+  for (const 宽 of [390, 1440]) {
+    it(`${宽}：存成了但服务端没让推，写「已保存，没推进：原因」，不说推进成功`, async () => {
+      const { page, errors } = await 一次开({ ...停, 必填: 还差 }, { ...停, 必填: 齐了 }, 宽);
+      try {
+        await page.evaluate(() => Reflect.set(window, "__改节点回", { ok: false, error: "这个项目刚被别人改过" }));
+        await 填并存(page);
+        await 条(page).getByText("已保存，没推进：这个项目刚被别人改过").waitFor();
+        expect(await page.getByText("已推进到").count()).toBe(0);
+        expect(await 记(page, "__改节点")).toBe(1);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }, 60_000);
+
+    it(`${宽}：字段没存成就不推，红字在那一格下面，主按钮在屏幕里`, async () => {
+      const { page, errors } = await 一次开({ ...停, 必填: 还差 }, { ...停, 必填: 还差 }, 宽);
+      try {
+        await page.evaluate(() => Reflect.set(window, "__画像回", { ok: false, error: "没有权限改这一项" }));
+        const 窗 = await 填并存(page);
+        await 窗.locator('[data-required="需求"] [role="alert"]').getByText("没有权限改这一项").waitFor();
+        await page.waitForTimeout(400);
+        expect(await 记(page, "__改节点")).toBe(0);
+        const 钮 = 窗.getByRole("button", { name: "保存并推进" });
+        const 量 = async () => { const [框, 钮框] = await Promise.all([窗.boundingBox(), 钮.boundingBox()]); return { 左: 框!.x, 右: 框!.x + 框!.width, 钮底: 钮框!.y + 钮框!.height }; };
+        const 平 = await 量();
+        expect(平.左).toBeGreaterThanOrEqual(0);
+        expect(平.右).toBeLessThanOrEqual(宽);
+        expect(平.钮底).toBeLessThanOrEqual(900);
+        if (宽 === 390) {
+          // 软键盘占掉 340：主按钮还在键盘上面，点得到
+          await page.evaluate(() => document.documentElement.style.setProperty("--kb-lift", "340px"));
+          await expect.poll(async () => (await 量()).钮底).toBeLessThanOrEqual(900 - 340);
+          // 框里那张卡贴到屏幕顶 8px、左右都在屏里、下沿不进键盘
+          const 卡 = (await page.locator(".pd-fill-pop .ant-popover-container").boundingBox())!;
+          expect(Math.round(卡.y)).toBe(8);
+          expect(Math.round(卡.x)).toBe(8);
+          expect(卡.x + 卡.width).toBeLessThanOrEqual(宽);
+          expect(卡.y + 卡.height).toBeLessThanOrEqual(900 - 340);
+          await 钮.click({ trial: true });
+        }
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }, 60_000);
+  }
+
+  for (const [名, 后, 话] of [
+    ["同阶段往前一格", { phase: "线索", node: "线索验证", 必填: 齐了 }, "已保存，没推进：项目已经到「线索 · 线索验证」了"],
+    ["换了阶段", { phase: "商机", node: "方案报价", 必填: 齐了 }, "已保存，没推进：项目已经到「商机 · 方案报价」了"],
+    ["有了结局", { ...停, result: "线索流失", 必填: 齐了 }, "已保存，没推进：项目已经是「"],
+  ] as const) {
+    it(`存的时候别人先动了（${名}）：说清楚，不接着再推一格`, async () => {
+      const { page, errors } = await 一次开({ ...停, 必填: 还差 }, 后);
+      try {
+        await 填并存(page);
+        await page.getByText(话).first().waitFor();
+        await page.waitForTimeout(400);
+        expect(await 记(page, "__改节点")).toBe(0);
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }, 60_000);
+  }
+
+  it("跨阶段确认框点了取消：写已保存、没推进", async () => {
+    const { page, errors } = await 一次开({ phase: "线索", node: "线索推进", 必填: 还差 }, { phase: "线索", node: "线索推进", 必填: 齐了 });
+    try {
+      await 填并存(page);
+      const 问 = page.getByRole("dialog").filter({ hasText: "推过去就回不了上一阶段" });
+      await 问.getByRole("button", { name: /取\s*消/ }).click();
+      await 条(page).getByText("已保存，没推进：你点了取消").waitFor();
+      expect(await 记(page, "__改节点")).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  /* 去别处补：点「去项目附件」离开，附件那项补上后框自己再打开 */
+  const 缺仨 = { 配了: ["需求", "需求类型", "项目方案"], 还差: ["需求", "需求类型", "项目方案"] };
+  const 补上附件 = { ...缺仨, 还差: ["需求", "需求类型"] };
+  const 项目附件 = { 合同: 0, 方案: 0, 其它: 0, 只读: false };
+  const 刷 = (page: import("playwright").Page) => page.evaluate(() => (window as unknown as { __刷新: () => void }).__刷新());
+  const 去附件 = async (后: object, 宽 = 1280, 点前?: (page: import("playwright").Page) => Promise<void>, 初: object = {}) => {
+    const { page, errors } = await 一次开({ ...停, ...初, 项目附件, 必填: 缺仨 }, { ...停, 项目附件, ...后 }, 宽);
+    await 点前?.(page);
+    await page.locator(".proj-stage-acts").getByRole("button", { name: "完成节点" }).click();
+    const 窗 = page.getByRole("dialog").filter({ hasText: "完成节点 · " });
+    await 窗.locator('[data-required="需求"]').getByRole("combobox").click();
+    await page.locator(".ant-select-dropdown:not(.ant-select-dropdown-hidden)").getByTitle("方向明晰", { exact: true }).click();
+    await 窗.getByText("10 分钟内补上，这个框会自己再打开").waitFor();
+    await 窗.getByRole("button", { name: "去项目附件" }).click();
+    await 窗.waitFor({ state: "hidden" });
+    return { page, errors, 窗 };
+  };
+
+  it("附件去别处补：补上后框自己再打开，已填的还在", async () => {
+    const { page, errors, 窗 } = await 去附件({ 必填: 补上附件 }, 390);
+    try {
+      await 刷(page);
+      await 窗.waitFor();
+      expect(await 窗.locator('[data-required="需求"]').innerText()).toContain("方向明晰");
+      expect(await 窗.locator('[data-required="项目方案"]').count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("附件补上时编辑框开着：补填框不叠上去，编辑框关了才打开", async () => {
+    const { page, errors, 窗 } = await 去附件({ 必填: 补上附件 });
+    try {
+      await 编辑钮(page).click();
+      const 编辑框 = page.locator(".ant-modal-wrap:visible");
+      await 编辑框.waitFor();
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await 编辑框.locator(".ant-modal-close").click();
+      await 窗.waitFor();
+      expect(await 编辑框.count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("附件补上时子组件自己的框开着：也等它关了才打开", async () => {
+    const { page, errors, 窗 } = await 去附件({ 必填: 补上附件 });
+    try {
+      // 子组件的框页面这层不知道，只能从页面上看：放一个同样外形的
+      await page.evaluate(() => { const d = document.createElement("div"); d.className = "ant-modal-wrap"; d.id = "别的框"; d.style.cssText = "position:fixed;inset:0"; document.body.append(d); });
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.evaluate(() => { document.getElementById("别的框")!.style.display = "none"; });
+      await 窗.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  const 两格 = { 成交钱: { contractAmount: 1000, contractCurrency: "CNY", depositAmount: null, depositCurrency: null, dealDemand: null, brokerFee: 100, otherFee: 50, 关着可开票: null } };
+  const 就地填 = (page: import("playwright").Page, 名: string) => page.locator(`.proj-inline-edit[data-inline-field="${名}"] input`).first();
+  it("附件传完时人已在别的格里打字：补填框不弹、字留在原格；连着跳两格也不弹，离开后才弹", async () => {
+    const { page, errors, 窗 } = await 去附件({ ...两格, 必填: 补上附件 }, 1280, undefined, 两格);
+    try {
+      await page.getByRole("button", { name: "改其他费用", exact: true }).click();
+      await 就地填(page, "其他费用").fill("");
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.keyboard.type("345");
+      expect(await 就地填(page, "其他费用").inputValue()).toBe("345");
+      // 跳两格：按下时上一格先失焦，松手才开下一格，中间焦点是空的（往上跳：往下跳时上一格收起会把下一行顶上去，松手点不中）
+      for (const 名 of ["居间费", "合同金额"]) {
+        await page.getByRole("button", { name: `改${名}`, exact: true }).click({ delay: 150 });
+        await 就地填(page, 名).waitFor();
+        await page.waitForTimeout(800);
+        expect(await 窗.count()).toBe(0);
+        expect(await 就地填(page, 名).evaluate((x) => x === document.activeElement)).toBe(true);
+      }
+      await 就地填(page, "合同金额").blur();
+      await 窗.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  it("附件补上时开着下拉或气泡：等它收了才打开", async () => {
+    const { page, errors, 窗 } = await 去附件({ 必填: 补上附件 });
+    try {
+      await page.evaluate(() => { for (const 类 of ["ant-dropdown", "ant-popover"]) { const d = document.createElement("div"); d.className = 类; d.style.cssText = "position:fixed;top:0;left:0;width:9px;height:9px"; document.body.append(d); } });
+      await 刷(page);
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.evaluate(() => document.querySelector("body > .ant-dropdown")!.classList.add("ant-dropdown-hidden"));
+      await page.waitForTimeout(800);
+      expect(await 窗.count()).toBe(0);
+      await page.evaluate(() => document.querySelector("body > .ant-popover")!.classList.add("ant-popover-hidden"));
+      await 窗.waitFor();
+      expect(errors).toEqual([]);
+    } finally { await page.close(); }
+  }, 60_000);
+
+  const 起 = 1_900_000_000_000;
+  for (const [名, 后, 过, 弹] of [
+    ["刚好 10 分钟：还弹", { 必填: 补上附件 }, 600_000, true],
+    ["超过 10 分钟：不弹", { 必填: 补上附件 }, 600_001, false],
+    ["换了节点：不弹", { node: "线索验证", 必填: 补上附件 }, 0, false],
+    ["换了项目：不弹", { id: "另一个项目", 必填: 补上附件 }, 0, false],
+    ["那一项从必填里去掉了：不弹", { 必填: { 配了: ["需求", "需求类型"], 还差: ["需求", "需求类型"] } }, 0, false],
+  ] as const) {
+    it(`附件去别处补，${名}`, async () => {
+      const { page, errors, 窗 } = await 去附件(后, 1280, (page) => page.clock.setFixedTime(起));
+      try {
+        await page.clock.setFixedTime(起 + 过);
+        await 刷(page);
+        if (弹) await 窗.waitFor();
+        else { await page.waitForTimeout(800); expect(await 窗.count()).toBe(0); }
+        expect(errors).toEqual([]);
+      } finally { await page.close(); }
+    }, 60_000);
+  }
+
+  it("存过字段后取消签约日期框：「没推进」只写一遍", async () => {
+    const { page, errors } = await 一次开({ ...停, 必填: 还差 }, { ...停, 必填: 齐了 });
+    try {
+      await page.evaluate((缺) => Reflect.set(window, "__改节点回", { ok: false, error: 缺 }), 进订单要签约日期话);
+      await 填并存(page);
+      await page.locator(".ant-modal-confirm").filter({ hasText: "先填签约日期" }).getByRole("button", { name: "先不推" }).click();
+      await 条(page).getByText("已保存，没推进：进订单要先填签约日期").waitFor();
+      expect((await 条(page).innerText()).match(/没推进：/g)).toHaveLength(1);
       expect(errors).toEqual([]);
     } finally { await page.close(); }
   }, 60_000);

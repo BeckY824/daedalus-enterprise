@@ -100,7 +100,7 @@ import { 下一步选择器属性, 几天后默认钟点 } from "@/lib/project/n
 import { parseFollowUpDraft } from "../../customers/[id]/ai";
 import { 请画像建议 } from "@/lib/profile-suggest-event";
 import { 预告话 as 预告话of, 项目退回说明, 领回话 } from "@/lib/enterprise/release-cap-words"; import ReturnJudgeField, { 能退回了, 收判断选项, 是判无效, type 单条判断 } from "./ReturnJudgeField";
-import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
+import { 改项目节点 } from "../sign-date-prompt"; import { 推前预检, 静默问财务 } from "./advance-precheck"; import { 财务等待话 } from "@/lib/project/finance-required"; import { useFillAdvance, 没推报错, 带已存, 取消推话 } from "./fill-advance"; import { 记完成节点被拦, 终止项目进程, 勾项目交付, 勾项目已开票, 切项目金额待核, 删除项目, 放回项目公海, 项目放回额度预告, 领取项目, 记项目沟通Action, 改项目沟通, 删项目沟通, 编辑项目, 改项目下一步时间, 读项目客户上一条 } from "../actions";
 import { 下一步时刻 } from "@/components/NextStepTimeButton";
 import type { 可选成员 } from "@/lib/utils";
 import { ProjectEditModal, ProjectTeamCard, type 组员, type 角色, type 联系人 } from "./ProjectTeam";
@@ -915,7 +915,7 @@ export default function ProjectDetail({
   };
 
   /** 终止 = true：异常框 / 没成框 点确定走 终止项目进程（M-节点-04，审计写「终止进程」）；成了 = 改成了以后的提示 */
-  const 改到 = (到: 位置, 附: { 终止?: boolean; 成了?: string; 可撤?: boolean; 入口?: "完成节点" } = {}) => {
+  const 改到 = (到: 位置, 附: { 终止?: boolean; 成了?: string; 可撤?: boolean; 入口?: "完成节点"; 存过?: boolean } = {}) => {
     // 被缺必填拦下时服务端记哪个入口（必填拦截记录）：完成节点 / 别的改进程
     const 入口 = 附.入口 ?? "改进程";
     set终止中(!!附.终止);
@@ -933,7 +933,7 @@ export default function ProjectDetail({
       return;
     }
     if (是交付(到.result) && 差.length) {
-      就地.warning(交付还差话(差, 交付叫法, p.企业版));
+      带已存(附.存过, 就地.warning)(交付还差话(差, 交付叫法, p.企业版));
       return;
     }
     // 完成节点往前推一步（dt.stage，P-界面-40「推进节点可撤销」）：不弹顶部提示，顶部撤销条，撤销 = 改回原来那个节点
@@ -944,7 +944,7 @@ export default function ProjectDetail({
     if (附.可撤) {
       const 页上: 位置 = { phase: p.phase, node: p.node, result: p.result ?? null };
       const 回: { r?: Awaited<ReturnType<typeof 改项目节点>> } = {};
-      void 跑(async () => (回.r = await 改项目节点(p.id, 到, null, null, 入口))).then((ok) => {
+      void 跑(async () => (回.r = await 改项目节点(p.id, 到, null, null, 入口)), undefined, 没推报错(附.存过, 就地.error)).then((ok) => {
         if (!ok) return;
         const 原 = 回.r && "原" in 回.r && 回.r.原 ? 回.r.原 : null;
         const 回到: 位置 = 原 ? { phase: 原.phase, node: 原.node, result: 原.result } : 页上;
@@ -961,7 +961,7 @@ export default function ProjectDetail({
       });
       return;
     }
-    void 跑(() => 改项目节点(p.id, 到, null, null, 入口), 附.成了 ?? `已改到 ${位置文字(到, 字典)}`);
+    void 跑(() => 改项目节点(p.id, 到, null, null, 入口), 附.成了 ?? `已改到 ${位置文字(到, 字典)}`, 没推报错(附.存过, 就地.error));
   };
 
   /**
@@ -1003,12 +1003,12 @@ export default function ProjectDetail({
   };
 
   /** 结束类（结局）的去处要二次确认（10-30 P2）；异常、要写原因的本来就有自己的框，成功交付没勾齐的 改到 会直接提示 */
-  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程") => 推前预检(p.id, 到, 入口, { 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 就地.error, 刷新: () => router.refresh() });
-  const 结束确认 = async (到: 位置) => {
-    if (!到.result || 到.result === "异常状态" || (p.企业版 && 要写原因(到.result)) || (是交付(到.result) && 差.length)) return 改到(到);
+  const 先预检 = (到: 位置, 入口: "完成节点" | "改进程", 存过?: boolean) => 推前预检(p.id, 到, 入口, { 忙: (v) => { set忙(v); set等预检(v && 入口 === "完成节点"); }, 报: 带已存(存过, 就地.error), 刷新: () => router.refresh() });
+  const 结束确认 = async (到: 位置, 存过?: boolean) => {
+    if (!到.result || 到.result === "异常状态" || (p.企业版 && 要写原因(到.result)) || (是交付(到.result) && 差.length)) return 改到(到, { 存过 });
     // 后果框（PR5a，P-界面-40）：结局是一件事到此结束，写清能改回；交付结清的财务项没齐先说原因、不弹框（T-0755）
-    if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程"))) return;
-    void 问后果({
+    if (p.企业版 && 是交付(到.result) && !(await 先预检(到, "改进程", 存过))) return;
+    const 点了 = await 问后果({
       题: `改到「${结局叫法(到.result, 字典)}」？`,
       后果: [
         { 标: "会发生", 话: 是交付(到.result) ? `项目算${交付叫法}、到此结束` : "项目到此结束", 级: "警" },
@@ -1016,8 +1016,8 @@ export default function ProjectDetail({
       ],
       是: "确定",
       危: false,
-      做: () => 改到(到),
-    });
+      做: () => 改到(到, { 存过 }),
+    }); if (!点了 && 存过) 就地.info(取消推话);
   };
   const 不能往前 = !!缺必填 || !!p.不给推 || 卡有效沟通;
   const 更多去处项 = 节点可改 && !等复核 ? 更多去处(当前, 去处们(当前, 不能往前, 字典, p.企业版 && !!p.交付只在尾款), 字典) : [];
@@ -1151,15 +1151,15 @@ export default function ProjectDetail({
     }
     说在哪(法?.控件 === "勾" ? "在右栏「交付」卡上勾" : "在右栏项目资料里填");
   };
-  const 完成 = async () => {
+  const 完成 = async (存过?: boolean) => {
     if (!完成到) return;
-    if (完成到.result) return 结束确认(完成到);
+    if (完成到.result) return 结束确认(完成到, 存过);
     // 跨阶段（线索→商机、商机→订单）企业版退不回去（nodes.ts 改节点问题），撤销必然被拦：不给撤销条，只写就地回执
     const 跨阶段 = 完成到.phase !== p.phase;
     // [待客户定 A] 跨阶段先确认（后果框，同 结束确认 的分级：回不来的那条标红，确认键用主色）；必填、财务项没齐先说原因、不弹框（T-0755）
     if (跨阶段 && p.企业版) {
-      const 到 = 完成到; if (!(await 先预检(到, "完成节点"))) return;
-      void 问后果({
+      const 到 = 完成到; if (!(await 先预检(到, "完成节点", 存过))) return;
+      const 点了 = await 问后果({
         题: "推过去就回不了上一阶段，确定？",
         后果: [
           { 标: "会发生", 话: 完成到字, 级: "警" },
@@ -1167,11 +1167,11 @@ export default function ProjectDetail({
         ],
         是: `进${到.phase}`,
         危: false,
-        做: () => 改到(到, { 成了: 完成到字, 入口: "完成节点" }),
-      });
+        做: () => 改到(到, { 成了: 完成到字, 入口: "完成节点", 存过 }),
+      }); if (!点了 && 存过) 就地.info(取消推话);
       return;
     }
-    改到(完成到, { 成了: 跨阶段 ? `${完成到字}` : `已推进到 ${完成到.node}`, 可撤: !跨阶段, 入口: "完成节点" });
+    改到(完成到, { 成了: 跨阶段 ? `${完成到字}` : `已推进到 ${完成到.node}`, 可撤: !跨阶段, 入口: "完成节点", 存过 });
   };
   /** 勾 / 撤回「已开票」：后果框写清勾了不能并、撤回期限；没成原因写在框里（服务端 勾已开票 判权限和 30 天） */
   const 问已开票 = (格: 已开票格, 勾: boolean) => {
@@ -1280,12 +1280,12 @@ export default function ProjectDetail({
   // 线索流失拆出的两类（P-界面-66）：结局标签、「现在在」写「线索流失・项目合并」/「线索流失・重复线索」，同看板列
   const 原位 = 阶段与进程(p, 字典, !!p.后售);
   const 位 = { ...原位, 结局: 带流失细分(原位.结局, p.result, p.流失细分) };
-  const 关头部框 = () => set头部框(null);
-  /** 框里点了要换到别的框（推进 → 结局确认）：先关这个，焦点回到页头。「管理沟通」框 M-权限-09 去掉了，改、删在每条沟通的「…」里 */
-  const 换框 = (f: () => void) => () => { set头部框(null); f(); };
+  const 关头部框 = () => set头部框(null); const 现在在 = `${位.阶段} · ${位.进程}`;
+  const 补填接着 = useFillAdvance({ 项目: p.id, 配了: p.必填?.配了 ?? [], 在: 现在在, 结局: 位.结局 ?? null, 完成不了, 还差: [...节点缺, ...差], 框开着: 头部框 !== null, 别的框开着: 编辑开着 || 记一条开着 || 验证开着 || !!发卡点于 || !!改沟通于 || !!删问于 || !!开着的框 }, { 开框: () => set头部框("完成"), 关框: 关头部框, 报: 就地.warning });
+  /** 框里点了要换到别的框（推进 → 结局确认）：先关这个，焦点回到页头（下面 on完成）。「管理沟通」框 M-权限-09 去掉了，改、删在每条沟通的「…」里 */
   /** 「完成节点」框里填不了的必填：关框，打开或滚到能填的地方 */
   const 去补必填 = (去: 窗外去处, 项?: string) => {
-    set头部框(null);
+    set头部框(null); 补填接着.去补(项);
     if (去 === "沟通") 开记一条();
     else if (去 === "线索验证") set验证开着(true);
     else if (去 === "附件") { if (!项 || !定位到附件格(项)) 定位到模块("project-attachments-fold"); }
@@ -1307,13 +1307,13 @@ export default function ProjectDetail({
         联系人们={联系人们}
         能就地改={能就地改}
         改不了话={改不了话}
-        现在在={`${位.阶段} · ${位.进程}`}
+        现在在={现在在} 主钮字="保存并推进" on没推={补填接着.on没推}
         能推进={!!完成到 && !完成不了}
         完成不了={完成不了}
         完成到字={完成到字}
         交付还差={完成到?.result && 是交付(完成到.result) ? 差 : undefined}
         忙={忙}
-        on完成={换框(完成)}
+        on完成={(存过) => { set头部框(null); void 完成(存过); }}
         on关={关头部框}
         on去={去补必填}
         读草稿={() => 必填草稿.current[p.id]}
@@ -1340,7 +1340,7 @@ export default function ProjectDetail({
           ? 灰着(改回灰, <Button disabled={忙 || !!改回灰} onClick={() => set头部框("推进")}>改回进程</Button>)
           : (
             <Space.Compact className="split-btn split-success">
-              {灰着(完成灰, 走补填框 ? (
+              {灰着(头部框 === "完成" ? undefined : 完成灰, 走补填框 ? (
                 // dt.stage：还差必填 → 从「完成节点」下面长出补填小框（不再开大框），就地补齐再推。
                 // 内容推迟到弹出时才画（content 给函数）：补填框用到的几样在下面才定义。点外面、Esc 收起，填过的留草稿
                 <Popover
@@ -2356,7 +2356,7 @@ export default function ProjectDetail({
           <div className="proj-modal-sec">
             <div><span className="proj-where-label">现在在</span> {位.阶段} · {位.进程}{位.结局 ? ` · ${位.结局}` : ""}</div>
             <div>
-              <Button type="primary" disabled={忙 || !!推不了} onClick={换框(() => 下 && 改到(下))}>{下一步字}</Button>
+              <Button type="primary" disabled={忙 || !!推不了} onClick={() => { set头部框(null); if (下) 改到(下); }}>{下一步字}</Button>
               {推不了 && <div style={{ marginTop: 4, color: "var(--text-muted)", fontSize: "var(--dt-aux, 12px)" }}>{推不了}</div>}
             </div>
             {更多去处项.length > 0 && (
