@@ -114,7 +114,7 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
   it("线索转客户：线索的号不算数就拦、并到已有客户也拦；线索自带号照转", async () => {
     const c = await 客户(甲.id);
     const 线索 = (phone: string) => prisma.lead.create({ data: { name: "Harbor Trading Ltd", phone, contact: "Test Person", ownerId: 甲.id } });
-    const 没号 = await 线索("12"); // 空的更早就拦了（要先补电话），这里用格式不对的号
+    const 没号 = await 线索("123456"); // 空的更早就拦了（要先补电话），这里用格式不对的号
     await 拦下(总管, () => convertLead(没号.id, 沟通()));
     await 拦下(总管, () => mergeLeadInto(没号.id, c.id, 沟通()));
     expect((await prisma.lead.findUniqueOrThrow({ where: { id: 没号.id } })).customerId).toBeNull();
@@ -124,7 +124,7 @@ describe("开关开着、没有手机号：各入口都拦，一行不写", () =
   it("X³ 记沟通卡：客户的、项目的", async () => {
     const c = await 客户(甲.id);
     await 拦下(甲, () => applyProposal(客户卡(c)));
-    await 拦下(甲, () => applyProposal({ id: "p2", reason: "记下这次沟通", kind: "project_followup", targetId: c.项目, type: "WHATSAPP", content: 沟通().content, 下一步: "", 下一步时间: "", 要卡点: false } as unknown as Proposal));
+    await 拦下(甲, () => applyProposal({ id: "p2", reason: "记下这次沟通", kind: "project_followup", targetId: c.项目, type: "WHATSAPP", content: 沟通().content, 下一步: "寄样品", 下一步时间: dayjs().add(1, "day").format("YYYY-MM-DD HH:mm"), 要卡点: false } as unknown as Proposal));
   });
   it("飞书卡写入", async () => {
     const c = await 客户(甲.id);
