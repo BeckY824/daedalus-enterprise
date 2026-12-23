@@ -115,17 +115,31 @@ export async function 签约组成回答(全组成: 签约组成, 金额: boolea
   };
 }
 
-/** query_metric 一次最多列 12 行（按月是最近 12 个月）；列不全时写明只列了几行、共几行，不让模型拿一部分下全部结论 */
-export function 只列一部分<R extends { label: string }>(rows: R[], 按月: boolean): { shown: R[]; truncation: string | null } {
-  const 月们 = 按月 ? [...new Set(rows.map((r) => r.label.slice(0, 7)))] : [];
-  const 近月 = 月们.slice(-12);
-  const shown = 按月 ? rows.filter((r) => 近月.includes(r.label.slice(0, 7))) : rows.slice(0, 12);
-  if (rows.length <= shown.length) return { shown, truncation: null };
+/**
+ * query_metric 一次最多列 12 行（按月是最近 12 个月）；列不全时写明只列了几行、共几行，不让模型拿一部分下全部结论。
+ * T-0858：签约金额按币种分行，同一个人 / 渠道会占两行以上。个数按分组键（人 / 渠道 id）数，不按行数，也不按名字（会重名）；
+ * 截断也按个截（前 12 个的各币种行都在），不把一个人截成半个。行带分组键（runQuery 带键）才认得出，交出去前去掉。
+ */
+export function 只列一部分<R extends { label: string; key?: string; currency?: string }>(带键行: R[], 按月: boolean): { shown: Omit<R, "key">[]; truncation: string | null; 共几个: number; 列几个: number; 行数话: string } {
+  const 谁 = (r: R, i: number) => (r.key === undefined ? `#${i}` : r.currency ? r.key.slice(0, r.key.lastIndexOf("|")) : r.key);
+  const 组们 = 按月 ? [...new Set(带键行.map((r) => r.label.slice(0, 7)))] : [...new Set(带键行.map(谁))];
+  const 列组 = new Set(按月 ? 组们.slice(-12) : 组们.slice(0, 12));
+  const 去键 = ({ key: _键, ...r }: R): Omit<R, "key"> => r;
+  const shown = 带键行.filter((r, i) => 列组.has(按月 ? r.label.slice(0, 7) : 谁(r, i))).map(去键);
+  const 总 = 带键行.length;
+  const 数 = { shown, 共几个: 组们.length, 列几个: 列组.size };
+  // 不分组（键是 __all__）的几行只是几种币，不说「几个」
+  const 分币 = !按月 && 组们.length < 总 && 带键行[0].key?.startsWith("__all__") !== true;
+  const 行数 = 分币 ? `${组们.length} 个（按币种分成 ${总} 行）` : `${总} 行`;
+  if (总 <= shown.length) return { ...数, truncation: null, 行数话: 行数 };
   return {
-    shown,
+    ...数,
+    行数话: 行数 + (按月 ? `（只列了有数据的最近 12 个月，共 ${组们.length} 个月）` : 分币 ? `（只看了前${列组.size}个，共${组们.length}个）` : `（只看了前${shown.length}行，共${总}行）`),
     truncation: 按月
-      ? `只列了有数据的最近12个月（共${月们.length}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
-      : `只列了数值最高的${shown.length}行，完整范围共${rows.length}行；其余${rows.length - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
+      ? `只列了有数据的最近12个月（共${组们.length}个月），更早月份请指定起止日期查询；列出的这几行不是全部月份，有合计的，合计的范围看「合计范围」`
+      : 分币
+        ? `只列了数值排在前面的${列组.size}个（同一个按币种分成几行，都列了），完整范围共${组们.length}个；其余${组们.length - 列组.size}个没看，不要拿这${列组.size}个下「全部」的结论，回答里写明「共${组们.length}个，只列了前${列组.size}个」，个数不要按行数说`
+        : `只列了数值最高的${shown.length}行，完整范围共${总}行；其余${总 - shown.length}行没看，不要拿这${shown.length}行下「全部」的结论，回答里写明「只列了前${shown.length}行」`,
   };
 }
 

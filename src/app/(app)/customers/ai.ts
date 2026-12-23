@@ -14,6 +14,7 @@ import { requireUser } from "@/lib/auth";
 import { consumeUserAiQuota } from "@/lib/ai-quota";
 import { recordAiUse } from "@/lib/ai-usage";
 import { chatJSON } from "@/lib/llm";
+import { 分批截止 } from "@/lib/llm-fallback";
 import { getBusiness } from "@/lib/business";
 import { 字段表, type 字段名 } from "@/lib/import/fields";
 import { 问选择, type 选择答案 } from "@/lib/jev/client";
@@ -81,8 +82,10 @@ async function 切成表(原文: string, 续作?: 粘贴续作): Promise<粘贴�
       }
     }
     const requestId = globalThis.crypto.randomUUID();
+    const 截止 = 分批截止(); // 设了备用模型才有：几批合起来别超过反代的 300 秒（T-0869）
     for (let i = 完成.length; i < 批次.length; i++) {
-      const raw = await chatJSON(组提示词(批次[i], 建议, b.customer), { maxTokens: 8000, timeoutMs: 120_000, feature: "paste", requestId, thinking: false });
+      if (完成.length && 截止.总截止 && Date.now() >= 截止.总截止) throw new Error("这段太长，一次没整理完");
+      const raw = await chatJSON(组提示词(批次[i], 建议, b.customer), { maxTokens: 8000, timeoutMs: 120_000, feature: "paste", requestId, thinking: false, ...截止 });
       const checked = 核对(raw, 批次[i]);
       if (!checked.数据.length) throw new Error("没能从这段文本里读出可用资料，请检查原文后重试");
       完成.push({ 表头: checked.表头, 数据: checked.数据, 编造: checked.编造, 截断了: checked.截断了 });

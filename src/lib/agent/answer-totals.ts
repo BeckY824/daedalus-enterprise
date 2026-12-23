@@ -11,10 +11,11 @@ export const 合计照抄规则 =
 
 const 凑整 = (n: number) => Math.round(n * 100) / 100;
 
-/** query_metric 的合计。只对「各行相加就是总数」的指标（金额、笔数、人数、次数）给；转化率、只有一行的不给 */
-export function 指标合计(metric: string, rows: { value: number; currency?: string; label?: string }[], 总行数: number, 只列行数: number, 按月 = false): Record<string, unknown> | null {
+/** query_metric 的合计。总个数 / 只列个数 按人、渠道数（只列一部分 数好的），不是行数：两种币的同一个人占两行（T-0858）。只对「各行相加就是总数」的指标（金额、笔数、人数、次数）给；转化率、只有一行的不给 */
+export function 指标合计(metric: string, rows: { value: number; currency?: string; label?: string }[], 总个数: number, 只列个数: number, 按月 = false, 分组 = true): Record<string, unknown> | null {
   if (metric === "lead_conversion" || rows.length < 2) return null;
-  const 列不全 = 总行数 > 只列行数;
+  const 列不全 = 总个数 > 只列个数;
+  const 分币 = !按月 && 分组 && rows.length > 总个数; // 同一个按币种占了几行：行数和个数分开说
   // 按月只列最近 12 个月（metric-parts.ts 只列一部分），要说月数、不是行数
   const 月们 = 按月 ? [...new Set(rows.map((r) => (r.label ?? "").slice(0, 7)))].sort() : [];
   const 月数 = 月们.length;
@@ -24,10 +25,10 @@ export function 指标合计(metric: string, rows: { value: number; currency?: s
   const 列起止 = `${月们[月数 - 列月]} ~ ${月们[月数 - 1]}`;
   const 话 = 列不全 && 按月
     ? `这是全部 ${月数} 个月合计（${起止}，有数据的月份），系统加好的，照抄、不要自己加，合计覆盖全部 ${月数} 个月，包括没列出的；回答里先写「全部 ${月数} 个月合计（${起止}，有数据的月份）」，再写明「共 ${月数} 个月，只列了最近 ${列月} 个月（${列起止}，有数据的月份）」；不得把这个合计写成最近 ${列月} 个月的合计，要最近 ${列月} 个月的合计，带 from / to 再查一次（含本月往前数 ${列月} 个自然月，from 是最早那个月的 1 号）；列出范围中间没出现的月份就是没有数`
-    : `系统按全部 ${rows.length} 行加好的，回答里的合计照抄，不要自己加${列不全 ? `（上面只列了 ${只列行数} 行，合计覆盖全部 ${总行数} 个，包括没列出的；回答里必须写明「共 ${总行数} 个，只列了前 ${只列行数} 个」）` : ""}`;
+    : `系统按全部 ${rows.length} 行加好的，回答里的合计照抄，不要自己加${列不全 ? `（上面只列了 ${分币 ? `前 ${只列个数} 个` : `${只列个数} 行`}，合计覆盖全部 ${总个数} 个，包括没列出的；回答里必须写明「共 ${总个数} 个，只列了前 ${只列个数} 个」）` : ""}${分币 ? `；同一个有几种币就分成几行，一共是 ${总个数} 个、不是 ${rows.length} 个，要说个数就说「共 ${总个数} 个」` : ""}`;
   const 数目 = !列不全 ? {} : 按月
     ? { 合计范围: `${起止}，有数据的 ${月数} 个月`, 列出范围: `${列起止}，有数据的最近 ${列月} 个月`, 共几个月: 月数, 已列几个月: 列月 }
-    : { 共几项: 总行数, 已列几项: 只列行数 };
+    : { 共几项: 总个数, 已列几项: 只列个数 };
   if (metric === "contract_amount") {
     const 各币 = 按币种合计(rows, (r) => r.value, (r) => r.currency).map((x) => ({ 币种: x.币种, 合计: 凑整(x.合计) }));
     return { 合计: 合计文字(各币), 分币种合计: 各币, ...数目, 合计说明: 话 };
