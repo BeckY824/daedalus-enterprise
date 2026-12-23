@@ -485,11 +485,12 @@ export async function 能一键建培育(customerId: string): Promise<能一键>
     if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return 不能;
     const org = await 权限组织();
     if (!能给客户建项目(me, org, (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不能;
-    if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return 不能;
-    if ((await 可记沟通项目们(me, customerId)).在推数 > 0) return 不能;
+    const [池, 们] = await Promise.all([prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } }), 可记沟通项目们(me, customerId)]);
+    if (池 || 们.在推数 > 0) return 不能;
     const 不行 = await 一键不行话(me, org);
     if (不行) return 不行 === 建了记不了话 ? 不能 : { 能: false, 原因: 不行 };
-    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: await 一键分配方式(me), 定时: false, 指定给别人: false });
+    // 一键分配方式 只会是暂不分配 / 个人自持，两种都算自建、结论一样：这里不去算它（它绕过缓存重读整张组织，客户详情每次打开都走这里，30 人同时开慢 170 毫秒）
+    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: 4, 定时: false, 指定给别人: false });
     return 待.待 ? { 能: false, 原因: 要确认一键话 } : { 能: true };
   } catch {
     return 不能;
