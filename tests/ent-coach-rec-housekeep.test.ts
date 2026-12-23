@@ -545,4 +545,21 @@ describe("录着时服务端停了：说真原因，看不到项目的不多透�
     await 改项目({ ownerId: 人.教练 });
     expect(await 两句(y.id)).toEqual(都是(403, "你没有权限再录这个项目"));
   });
+
+  it("自己要回避的公海项目（放回人是自己、或客户是自己放走的）：不告诉他进了公海 / 被删，只说没有权限", async () => {
+    await 开关(true); 当(人.甲);
+    const 改项目 = (data: object) => raw.project.update({ where: { id: 项目 }, data });
+    const x = await 一条({ status: "上传中", authorId: 人.甲 });
+    await 改项目({ ownerId: 人.老板, pooledAt: new Date() });
+    expect(await 两句(x.id)).toEqual(都是(403, "项目进了公海"));
+    await 改项目({ poolPrevOwnerId: 人.甲 });
+    expect(await 两句(x.id)).toEqual(都是(403, "你没有权限再录这个项目"));
+    await 放弃();
+    expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+    await 改项目({ poolPrevOwnerId: null });
+    await raw.customer.update({ where: { id: 客户 }, data: { poolPrevOwnerId: 人.甲 } });
+    expect(await 两句(x.id)).toEqual(都是(409, "项目进了公海"));
+    await raw.customerPool.create({ data: { customerId: 客户 } });
+    expect(await 两句(x.id)).toEqual(都是(409, "你没有权限再录这个项目"));
+  });
 });
