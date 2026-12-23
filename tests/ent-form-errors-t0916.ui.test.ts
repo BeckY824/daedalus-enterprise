@@ -65,7 +65,7 @@ const 看得见 = (page: Page, 选: string) => page.locator(选).first().evaluat
   return r.height > 0 && r.y >= 0 && r.bottom <= innerHeight && r.x >= 0 && r.right <= innerWidth && !!顶 && (el.contains(顶) || 顶.contains(el));
 });
 
-/** 哪张、服务端原话、该聚焦的控件 id、改成什么 */
+/** 哪张、服务端原话、该聚焦的控件 id（币种那格控件没有同名 id，认 aria-label）、改成什么 */
 const 对得上: [string, string, string, string][] = [
   ["联系人", "电话里不能有 *", "phone", "13800000000"],
   ["企业联系人", "手机「12345」：位数不对", "号码们_1_value", "13800000000"],
@@ -85,8 +85,8 @@ describe("T-0916 对得上格子：写在那一格下面", () => {
       try {
         await 键(page).click();
         await 轮询(() => 红字(page).allInnerTexts()).toEqual([话]);
-        await 轮询(() => page.evaluate(() => document.activeElement?.id)).toBe(id);
-        expect(await page.locator(".ant-form-item").filter({ has: page.locator(`[id="${id}"]`) }).filter({ has: 红字(page) }).count()).toBeGreaterThan(0);
+        await 轮询(() => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "币种" ? "currency" : document.activeElement?.id)).toBe(id);
+        expect(await page.locator(".ant-form-item").filter({ has: page.locator(id === "currency" ? '[aria-label="币种"]' : `[id="${id}"]`) }).filter({ has: 红字(page) }).count()).toBeGreaterThan(0);
         await 轮询(() => 看得见(page, ".ant-form-item-explain-error")).toBe(true);
         expect(await page.locator(".save-why, .fm-foot-err").count()).toBe(0);
         await 拍(page, `${哪张}-${id}-${宽}`);

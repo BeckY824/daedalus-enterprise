@@ -35,11 +35,17 @@ export function useFormReject(form: 表, 对照: 字段对照) {
   /** 上一次红字挂在哪一格：没挂规则的格再点保存时 antd 不会自己收，下一次落之前这里收 */
   const 上一格 = useRef<(string | number)[] | null>(null);
 
-  const 清 = useCallback(() => {
+  /** 改了 = onValuesChange 给的那包：改到挂着红字的那一格就收它的红字（没挂规则的格 antd 不会自己收）；不给只收按钮上方那行 */
+  const 清 = useCallback((改了?: Record<string, unknown>) => {
+    const 格 = 上一格.current;
+    if (改了 && 格 && 格.reduce<unknown>((v, k) => (v as Record<string | number, unknown> | null | undefined)?.[k], 改了) !== undefined) {
+      上一格.current = null;
+      form.setFields([{ name: 格, errors: [] }]);
+    }
     if (落过.current === null) return;
     落过.current = null;
     set总错(null);
-  }, []);
+  }, [form]);
 
   /** 指定 = 表单自己认出来的那一格（如号码几行里的第几行，对照表写不出来）；不给就查对照表 */
   const 落 = useCallback((原因: string | undefined | null, 指定?: (string | number)[] | null) => {

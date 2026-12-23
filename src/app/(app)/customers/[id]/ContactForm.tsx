@@ -391,7 +391,7 @@ export default function ContactForm({
         />
       )}
       {守.提示}
-      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={() => { 拒.清(); 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
+      <Form form={form} layout="vertical" style={{ marginTop: 8 }} onValuesChange={(改) => { 拒.清(改); 守.改了(); 查序.current++; if (撞号) set撞号(null); if (回收站号) set回收站号(null); if (两格红) set两格红(false); }}>
         {/* 设计语言 D3 · M4-d（D03）：规矩先写在上面，不等点了保存才知道 */}
         {企业 && <div className="cf-rule">姓名、联系方式至少填一项</div>}
         <Row gutter={16}>
