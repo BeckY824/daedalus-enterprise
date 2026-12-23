@@ -185,7 +185,7 @@ describe("公海页撤项目", () => {
   it("项目自己出错：别的照撤、通知只剩出错那个；再点只撤它，通知收回", async () => {
     await 开项目模式();
     const 们 = [await 建(1, ["项目一"]), await 建(2, ["项目二"])].map((x) => x.项目[0]);
-    await prisma.project.updateMany({ where: { id: { in: 们 } }, data: { pooledAt: new Date() } });
+    await prisma.project.updateMany({ where: { id: { in: 们 } }, data: { pooledAt: (await prisma.user.findFirstOrThrow({ select: { createdAt: true } })).createdAt } });
     const r = await 分配公海项目(们, 丙);
     if (!r.ok) throw new Error(r.error);
     expect(r.分到).toHaveLength(2);

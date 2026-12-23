@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { 撤销时限毫秒 } from "@/lib/owner-log-db";
 import { 看全部 } from "@/lib/team-scope";
 import { 分段查 } from "@/lib/sql-chunk";
+import { 项目不在公海 } from "@/lib/project/pool-cond";
 import { 公海名打码 } from "./phone-mask";
 import { 客户显名, 显名列 } from "./customer-title";
 import { 公海分给你文案, 公海分给你键头, 拆键尾, 拼键尾 } from "./notice-pool-assign";
@@ -121,7 +122,7 @@ export async function 改小公海分给你通知(谁点的: { name: string }, �
     const 上次 = 拆键尾(近.dedupeKey.slice(头.length));
     const 全 = [...new Set([...ids, ...上次.这批])];
     const 客户在 = (们: readonly string[]) => 看全部(() => 分段查([...new Set(们)], (段) => prisma.customer.findMany({ where: { id: { in: 段 }, salesOwnerId: 接手人, pool: null }, select: 显名列 })));
-    const 项目在 = (们: readonly string[]) => 看全部(() => 分段查([...new Set(们)], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, pooledAt: null }, select: { id: true, name: true } })));
+    const 项目在 = (们: readonly string[]) => 看全部(() => 分段查([...new Set(们)], (段) => prisma.project.findMany({ where: { id: { in: 段 }, ownerId: 接手人, ...项目不在公海 }, select: { id: true, name: true } })));
     const 名 = new Map(对象 === "客户"
       ? (await 客户在(全)).map((c) => [c.id, 公海名打码(客户显名(c), false)] as const)
       : (await 项目在(全)).map((p) => [p.id, p.name] as const));
