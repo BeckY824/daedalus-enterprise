@@ -1,7 +1,7 @@
 /**
  * T-0875：撤销公海分配后，被误分的人「本月已分」要退回一个（恢复过的客户分配才计数，E-666 七）。
  * 两个入口都走真的服务端动作：客户行（分配公海 / 撤销公海）、项目行整包（分配公海项目 / 撤销公海项目），「按组织看客户」开着。
- * 只退这一次分配写的那行、只退一次；跨月退的是分配那个月；没撤成的一个不退；限额关着照旧不退。人名、客户名都是编造的。
+ * 只退这一次分配写的那行、只退一次；跨月退的是分配那个月；没撤成的一个不退；限额关着也退。人名、客户名都是编造的。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
@@ -165,12 +165,12 @@ describe("撤销公海分配退回本月已分（T-0875）", () => {
     expect([await 在公海(a.c), await 在公海(b.c), await 本月已分(甲.id)]).toEqual([false, false, 2]);
   });
 
-  it("限额关着：撤销照做，数照旧不退", async () => {
+  it("限额关着：撤销照做，数也退（自动分配仍按已分谁少排）", async () => {
     await 设限额(false);
     const { c } = await 公海客户();
     const 撤 = await 分客户([c]);
     expect(await 本月已分(甲.id)).toBe(1);
     expect(await 撤()).toMatchObject({ ok: true, updated: 1 });
-    expect([await 在公海(c), await 本月已分(甲.id)]).toEqual([true, 1]);
+    expect([await 在公海(c), await 本月已分(甲.id)]).toEqual([true, 0]);
   });
 });

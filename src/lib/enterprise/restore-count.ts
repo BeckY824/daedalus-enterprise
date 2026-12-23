@@ -2,7 +2,6 @@ import type { Prisma } from "@/generated/prisma";
 import { 时段of } from "./assign-slot";
 import { 刷新公司自定日 } from "./cn-workday";
 import { 接收现在 } from "./receive-clock";
-import { 每人限额能用 } from "./paid-assign";
 import { 退回补位 } from "./invalid-makeup";
 import { 本月已分, 配额of, 满了, 月份 } from "@/lib/enterprise/lead-assign";
 
@@ -77,13 +76,12 @@ export async function 退已分(tx: Pick<Prisma.TransactionClient, "entLeadAssig
 /**
  * 撤销公海分配时退回接手人的已分（T-0875）：只认这一次分配写的那行（记恢复分配 的 时刻 = 领取行的 at），
  * 以前撤过没退的旧行、同一批别的客户的行都不动；没恢复过的客户本来就没记，认不到就不退。要在删领取行之前读好 时刻。
- * 每人每月限额关着（付费开关）时照旧不退
+ * 每人每月限额关着也退：自动分配照旧按本月已分谁少排，不退他会少派；撤销自动分配也一直是退的
  */
 export async function 退公海已分(
   tx: Pick<Prisma.TransactionClient, "entLeadAssign" | "entLeadMakeup" | "project">,
   a: { customerId: string; 给: string; 操作人: string; 时刻: Date },
 ): Promise<void> {
-  if (!每人限额能用()) return;
   const 行 = await tx.entLeadAssign.findFirst({
     where: { toUserId: a.给, byUserId: a.操作人, counted: true, createdAt: a.时刻 },
     select: { id: true, projectId: true },
