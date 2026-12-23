@@ -46,7 +46,7 @@ import { 以谁的身份, 忘掉企业版范围 } from "@/lib/enterprise/visibil
 import { 规则 } from "@/lib/enterprise/rules";
 import { 每日上限设置键, 客户不在名下说明 } from "@/lib/enterprise/release-cap";
 import { 等通知推完 } from "@/lib/enterprise/notify";
-import { 放进公海, 撤销公海, 批准放回, 退回原因选项, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
+import { 放进公海, 撤销公海, 批准放回, 驳回放回, 退回原因选项, 重复咨询收回公海 } from "@/app/(app)/customers/pool-actions";
 import { 重复咨询转令牌 } from "@/lib/enterprise/scheduled-assign-token";
 import { 补内贸线 } from "./helpers/seed-line";
 import { saveBusiness, getBusiness } from "@/lib/business";
@@ -310,6 +310,30 @@ describe("批准后放回途中变了", () => {
     expect(通知.userId).toBe(上级.id);
     expect(通知.body).toContain("同事在推");
     expect(通知.body).not.toContain("你名下");
+  });
+  const 没批准 = async () => { await 等通知推完(); return raw.entNotice.findFirstOrThrow({ where: { title: { contains: "没有批准" } } }); };
+  it("驳回本人退的：照旧写仍在你名下", async () => {
+    const c = await 客户(乙.id, "驳回的");
+    const id = await 挂(c);
+    expect(await 以(上级, () => 驳回放回([id], "再跟跟"))).toMatchObject({ ok: true });
+    expect(await 没批准()).toMatchObject({ userId: 乙.id, body: "上级某 驳回了：再跟跟。这些线索仍在你名下。" });
+  });
+  it("驳回上级代下属退的：不对上级说仍在你名下；和他自己的一起驳回时分开报数，不带客户名", async () => {
+    const 下属的 = await 客户(乙.id, "代退驳回"), 自己的 = await 客户(上级.id, "自己的驳回");
+    await setSetting(每日上限设置键, 1);
+    invalidateSettingsCache();
+    await 退(上级, [await 客户(上级.id, "垫额度")]);
+    expect(await 退(上级, [下属的])).toMatchObject({ ok: true, 待审批: 1 });
+    const 一 = await raw.entReleaseCap.findFirstOrThrow({ where: { targetId: 下属的, status: "待审批" } });
+    expect(await 以(总管, () => 驳回放回([一.id], "再跟跟"))).toMatchObject({ ok: true });
+    const 通知 = await 没批准();
+    expect(通知.userId).toBe(上级.id);
+    expect(通知.body).toBe("总管某 驳回了：再跟跟。这些线索没有放进公海，仍由其他同事负责。");
+    await raw.entNotice.deleteMany();
+    expect(await 退(上级, [下属的, 自己的])).toMatchObject({ ok: true, 待审批: 2 });
+    const 二 = await raw.entReleaseCap.findMany({ where: { status: "待审批" } });
+    expect(await 以(总管, () => 驳回放回(二.map((r) => r.id), "再跟跟"))).toMatchObject({ ok: true });
+    expect((await 没批准()).body).toBe("总管某 驳回了：再跟跟。其中 1 条仍在你名下；其中 1 条没有放进公海，仍由其他同事负责。");
   });
   it("同事新建了线索：不放，申请作废写原因", async () => {
     const c = await 客户(乙.id, "审批客户");
