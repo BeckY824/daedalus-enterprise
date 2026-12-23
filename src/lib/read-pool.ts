@@ -2,6 +2,7 @@ import { PrismaClient } from "@/generated/prisma";
 import { 加上限定 } from "./team-scope";
 import { 企业版 } from "./enterprise/switch";
 import { 带等锁 } from "./sqlite-url";
+import { 日志档, 藏值 } from "./prisma-log-mask";
 
 /**
  * 企业版的只读通道（2026-10-24）：查询另开 4 个连接，写入照旧走那 1 个。
@@ -145,8 +146,9 @@ export function 读通道(): 只读客户端 | null {
   if (!g.__读通道) {
     const 原 = new PrismaClient({
       datasourceUrl: 读连接串(process.env.DATABASE_URL!),
-      log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
+      log: 日志档(),
     });
+    藏值(原);
     g.__读通道 = { 原, 门: 守门(加上限定(原)) };
   }
   return g.__读通道.门;
@@ -175,7 +177,8 @@ export type 固定SQL = string & { readonly __固定SQL: true };
  */
 export async function 只读跑固定SQL<T>(sql: 固定SQL, ...参数: (string | number)[]): Promise<T | null> {
   if (!读通道开着()) return null;
-  const db = new PrismaClient({ datasourceUrl: 读连接串(process.env.DATABASE_URL!).replace(/connection_limit=\d+/, "connection_limit=1"), log: ["error"] });
+  const db = new PrismaClient({ datasourceUrl: 读连接串(process.env.DATABASE_URL!).replace(/connection_limit=\d+/, "connection_limit=1"), log: 日志档() });
+  藏值(db);
   try {
     await db.$queryRawUnsafe("PRAGMA query_only = ON");
     const [r] = await db.$queryRawUnsafe<{ query_only: number | bigint }[]>("PRAGMA query_only");

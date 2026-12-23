@@ -414,6 +414,13 @@ export async function 配额of(userId: string, db: 库 = prisma, 月 = 月份())
   return 基 === null ? null : 生效配额(基, await 本月加额(userId, 月, db));
 }
 
+/** 本月分满了没：满了回给人看的那句，没满 / 没设配额回 null。线索页「分配」和各处直接指定（assign-eta 指定满额问题）同一处判、同一句话（T-0835） */
+export async function 查满额(userId: string, 月 = 月份(), db: 库 = prisma): Promise<string | null> {
+  const 已分 = await 本月已分(userId, 月, db);
+  const 配额 = await 配额of(userId, db, 月);
+  return 满了(已分, 配额) ? `他这个月已经分了 ${已分} 条，配额 ${配额} 条，分满了：找他的上级调配额，或者分给别人` : null;
+}
+
 export type 分出去的线索 = {
   /** 老的线索表；企业版只用项目以后分的是项目，这里为空、看 projectId */
   leadId: string | null;

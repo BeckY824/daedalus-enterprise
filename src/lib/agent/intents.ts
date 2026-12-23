@@ -236,7 +236,7 @@ export type 命中结果 = { 名: string; 调用: { name: string; args: Record<s
  * **带了上文就不匹配**：「他呢？」「那这个月呢？」这类指代要靠模型解，
  * 而这张表只认完整问句。宁可漏。
  */
-export type 页面范围 = { 表: string; 工具: string; 参数: string; 名字: readonly string[]; 筛选?: import("../ai-page-filters").页面客户筛选 };
+export type 页面范围 = { 表: string; 工具: string; 参数: string; 名字: readonly string[]; 筛选?: import("../ai-page-filters").页面客户筛选; 公海筛选?: import("../ai-page-filters").公海页面筛选 };
 
 /**
  * 「X 的电话 / 联系方式」——X 正列在当前页上时，直接用这一页的工具查 X。
@@ -305,6 +305,8 @@ export function 认意图(问题: string, 有上文 = false, 范围?: 页面范�
   if (!q || 有上文) return null;
   // 一句话里塞了两个问题（「有哪些渠道？另外这个月谁签得最多？」）交给模型，别只答一半
   if ((q.match(/[？?]/g) ?? []).length > 1) return null;
+  // 说了「这一页 / 页面上」的要按页面筛选算，直连的参数是写死的、带不上，留给模型（T-0828）
+  if (/(这一?|本|当前)页(?!面)|页面上/.test(q)) return null;
   // 站在某一页上时那条更准（直接查那一页那张表）；否则走跨表的 find_person
   const 页上 = 认页面上的一个(q, 范围) ?? 认要联系方式(q) ?? 认只发号码(q) ?? 认系统用法(q);
   if (页上) return 页上;

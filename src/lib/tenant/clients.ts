@@ -1,6 +1,7 @@
 import path from "node:path";
 import fs from "node:fs";
 import { 单连接 } from "../sqlite-url";
+import { 日志档, 藏值 } from "../prisma-log-mask";
 import { PrismaClient } from "@/generated/prisma";
 
 /**
@@ -63,10 +64,10 @@ export function workspaceClient(dbFile: string): PrismaClient {
   }
   const file = workspaceDbPath(key);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  const client = new PrismaClient({
+  const client = 藏值(new PrismaClient({
     datasources: { db: { url: 单连接(`file:${file}`)! } },
-    log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-  });
+    log: 日志档(),
+  }));
   void applyPragmas(client).catch((e) => console.error(`工作区 ${key} 设置 pragma 失败：`, e));
   clients.set(key, { client, lastUsed: Date.now() });
   startSweeper();

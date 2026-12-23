@@ -43,7 +43,7 @@ import { 直属上级of, 权限组织, 读组织, 负责人和上级, type 组�
 import { 占额度们, 每日上限, 通知待审批, 额度话, 待审批的项目ids, 记管理员放回, 三选一放回状态 } from "@/lib/enterprise/release-cap";
 import { 三选一放回复核, type 三选一放回快照 } from "@/lib/enterprise/cold-choice-release";
 import { beijingDay } from "@/lib/business-clock"; import { 进订单签约 } from "./sign-date";
-import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
+import { 能编辑项目, 能转让项目, 能放回公海 as 能放回公海判, 是总管理, 是经理, 能删除, 能删一些, 没设业务角色, 没业务角色不能领话, 不能领公海话, 能领公海, 只读角色, 只读话of, 有业务角色, 是系统管理员, 只看的人, 只看某人话, 只看换话, 有教练身份, 能看项目, 权限项目选, 带已加入 } from "@/lib/enterprise/permissions";
 import { 公海按线拦 } from "@/lib/enterprise/pool-line-guard";
 import { 忘掉企业版范围 } from "@/lib/enterprise/visibility";
 import { 软删一条 } from "@/lib/enterprise/soft-delete";
@@ -605,7 +605,7 @@ export async function 勾交付(me: 谁, projectId: string, 项: 交付项, 勾:
   return 查完再写(async (tx) => {
     const p = await tx.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!p) return { ok: false as const, error: "这个项目已经不在了，刷新看看" };
-    if (!能管项目(me, p, org)) return { ok: false as const, error: "只有项目负责人能勾" };
+    if (!能管项目(me, p, org)) return { ok: false as const, error: 只看换话(org, me.id, "只有项目负责人能勾") };
     if (p[项] === 勾) return { ok: true as const, 变了: false };
     if (!勾 && 是交付(p.result)) return { ok: false as const, error: `已经${结局叫法(p.result!, 字典of(企业版()))}了；要取消「${交付项们[项]}」，先把进程改回去` };
     const 谁勾 = 项 === "balanceSettled" ? { balanceSettledById: 勾 ? me.id : null, balanceSettledAt: 勾 ? new Date() : null } : { acceptancePassedById: 勾 ? me.id : null, acceptancePassedAt: 勾 ? new Date() : null };
@@ -767,7 +767,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
   if (企业版() && 是主渠道入口(patch.channelId)) {
     const 现 = await prisma.project.findUnique({ where: { id: String(projectId ?? "") } });
     if (!现) return { ok: false, error: "这个项目已经不在了，刷新看看" };
-    if (!能管项目(me, 现, await 权限组织())) return { ok: false, error: 现.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
+    if (!能管项目(me, 现, await 权限组织())) return { ok: false, error: 现.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(await 权限组织(), me.id, "只有项目负责人能改") };
     if (现.channelId) return { ok: false, error: 项目来源不能改 };
     const 落 = await 落到渠道(patch.channelId, me);
     if (!落.ok) return { ok: false, error: 落.error };
@@ -813,7 +813,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     const 能转 = 能转让项目(me, p, org);
     // 指定回复时间（11-17）：定时 / 待分配期间录入人也能改（方案「谁能改」；市场管理当负责人也不能编辑 P-判定-02 不因此放开别的格）
     const 录入人改回复 = 企业版() && !!p.awaitAssignAt && !p.pooledAt && p.creatorId === me.id;
-    if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只有项目负责人能改" };
+    if (!能改 && !能转 && !录入人改回复) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只有项目负责人能改") };
     // 只校验、只写这次传了的格子（11-02 就地改）：老项目名称、备注超长或带首尾空白，改别的格子不报错，也不被顺手规整掉
     const 传 = 传了的(patch);
     // 客户在公海时页面上的备注是打码样子（转给、编辑弹窗会原样带回来）：没动的换回原文，动过还带码的拒，绝不落库
@@ -889,7 +889,7 @@ export async function 改项目(me: 谁, projectId: string, patch: 编辑项目�
     // 改负责人 = 转让，要 能转让项目；别的字段 = 编辑内容，要 能管项目（11-01：总管理、上级能转不能改；11-02：负责人本人能改，也能把自己的转出去）
     if (变了.includes("ownerId") && 待分配占位(me, p)) return { ok: false as const, error: 待分配不能动 };
     if (变了.includes("ownerId") && !能转) return { ok: false as const, error: "只有负责人本人、直属上级、条线总管理或系统管理员能转让这个项目" };
-    if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : "只能转让负责人，项目内容只有负责人能改" };
+    if (变了.some((k) => k !== "ownerId" && !(录入人改回复 && (回复键们 as readonly string[]).includes(k))) && !能改) return { ok: false as const, error: p.pooledAt ? "这个项目在公海里，先领取再改" : 只看换话(org, me.id, "只能转让负责人，项目内容只有负责人能改") };
     // 1212A-70（1213A-small9 挪到权限判断之后：没权限的人先看到权限话，不靠试别线编号探出跨线提示）：换负责人不跨业务线（同一次又改了业务线的，按提交后的新线判，不按库里旧线）
     if (好.ownerId !== p.ownerId) {
       const 跨线 = await 项目跨线问题(好.ownerId, [p.id], tx, org, 改线 ? 线 : undefined);
@@ -2292,7 +2292,7 @@ export async function 换组员角色(me: 谁, memberId: string, roleId: string 
   return 查完再写(async (tx) => {
     const m = await tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { ownerId: true, pooledAt: true } } } });
     if (!m) return { ok: false as const, error: "这位已经不在项目组里了，刷新看看" };
-    if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能改组员" };
+    if (!能改组员(me, m.project, org)) return { ok: false as const, error: 只看换话(org, me.id, "只有项目负责人能改组员") };
     if ((roleId || null) === m.roleId) return { ok: true as const };
     const 角色 = await 可用角色(tx, roleId);
     if (typeof 角色 === "object" && 角色) return 角色;
@@ -2310,7 +2310,7 @@ export async function 移出组员(me: 谁, memberId: string): Promise<结果> {
   return 查完再写(async (tx) => {
     const m = await tx.projectMember.findUnique({ where: { id: String(memberId ?? "") }, include: { project: { select: { ownerId: true, pooledAt: true } } } });
     if (!m) return { ok: true as const };
-    if (!能改组员(me, m.project, org)) return { ok: false as const, error: "只有项目负责人能改组员" };
+    if (!能改组员(me, m.project, org)) return { ok: false as const, error: 只看换话(org, me.id, "只有项目负责人能改组员") };
     await tx.projectMember.delete({ where: { id: m.id } });
     if (m.project.pooledAt === null && m.project.ownerId && m.userId !== m.project.ownerId) {
       await 卡点随项目换人(tx, m.projectId, m.userId, m.project.ownerId, me.id, 移出组员接手理由);

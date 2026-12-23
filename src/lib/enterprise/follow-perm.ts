@@ -14,7 +14,7 @@ import { 是同事名下的, 公海事项锁话 } from "./colleague-item";
 import { cache } from "react";
 import { 企业版 } from "./switch";
 import { 权限组织, type 组织 } from "./org";
-import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话 } from "./permissions";
+import { 是系统管理员, 能删除, 有业务角色, 只读角色, 只读话of, 没设业务角色, 能改客户, 只看的人, 只看某人话, 只看某人要改话, 只看换话 } from "./permissions";
 import { defaultClient, prisma } from "@/lib/prisma";
 import { 分段查 } from "@/lib/sql-chunk";
 import { 限定的我, 看全部 } from "@/lib/team-scope";
@@ -272,7 +272,7 @@ export async function 客户事项挡of(me: 谁, c: { salesOwnerId: string | nul
   if (只读角色(me, org)) return 只读话of(me, org);
   if (c.在公海) return 公海事项锁话;
   if (能改客户(me, { salesOwnerId: c.salesOwnerId, 在公海: false }, org)) return null;
-  return 负责人能改of(me, await 项目负责人们(), org) ? null : 不能改客户事项话;
+  return 负责人能改of(me, await 项目负责人们(), org) ? null : 只看换话(org, me.id, 不能改客户事项话);
 }
 
 export const 只有负责人改客户话 = "只有负责人或系统管理员能改客户资料（上级、条线总管理只能看、转让）";
@@ -311,7 +311,7 @@ export function 改客户挡of(me: 谁, c: { salesOwnerId: string | null; 在公
  */
 export async function 本人勾完成挡(me: 谁, customerId: string | null | undefined, ownerId: string | null | undefined): Promise<string | null> {
   const 挡 = await 客户事项挡(me, customerId);
-  if (挡) return 挡 === 不能改客户事项话 && ownerId === me.id ? null : 挡;
+  if (挡) return (挡 === 不能改客户事项话 || 挡 === 只看某人要改话) && ownerId === me.id ? null : 挡;
   return 同事名下事项挡(me, customerId, ownerId);
 }
 

@@ -57,7 +57,7 @@ import { 客户状态自动, 跟着项目重算 } from "@/lib/enterprise/cust-st
 import { 新项目起点 } from "@/lib/project/first-node-db";
 import { 定分配方式, 建好再分, 新建分配方式数据, 认新建定时 } from "@/lib/project/after-create-assign";
 import { 新建指定方向挡 } from "@/lib/enterprise/assign-direction-pick";
-import { 指定问题 } from "@/lib/enterprise/assign-eta";
+import { 指定问题, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 项目分给你通知, 同事待分配随客户通知, type 留下的活 } from "@/lib/enterprise/notice-sources";
 import { 记新建指定分配 } from "@/lib/enterprise/direct-assign";
 import { 客户在市场手里, 算市场转客户, 转客户给销售 } from "@/lib/enterprise/market-transfer";
@@ -295,7 +295,7 @@ async function 建给客户(输入: 给客户建项目输入, 一键 = false): P
     const 指定给别人 = 指定分配名 !== null && 项目.ownerId !== me.id;
     // 直接指定给别人：和建档向导、新线索列表同一条（11-18 第 8 题 B，审核追加）——只给参与状态正常的销售 / 销售管理
     if (指定给别人) {
-      const 问题 = await 指定问题(org, 项目.ownerId);
+      const 问题 = (await 指定问题(org, 项目.ownerId)) ?? (await 指定满额问题(项目.ownerId));
       if (问题) return { ok: false, error: 问题 };
     }
     // 1212A-70（E-1246-回）：销售、销售管理、条线总管理不能在别人的客户下新建别线的项目；客户归我（存量跨线）、项目线跟客户线一样的照常建
@@ -485,11 +485,12 @@ export async function 能一键建培育(customerId: string): Promise<能一键>
     if (!(await prisma.customer.findUnique({ where: { id: customerId }, select: { id: true } }))) return 不能;
     const org = await 权限组织();
     if (!能给客户建项目(me, org, (await 同事的客户(defaultClient, customerId)) && !(await 教练可建项目(defaultClient, customerId)))) return 不能;
-    if (await prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } })) return 不能;
-    if ((await 可记沟通项目们(me, customerId)).在推数 > 0) return 不能;
+    const [池, 们] = await Promise.all([prisma.customerPool.findUnique({ where: { customerId }, select: { customerId: true } }), 可记沟通项目们(me, customerId)]);
+    if (池 || 们.在推数 > 0) return 不能;
     const 不行 = await 一键不行话(me, org);
     if (不行) return 不行 === 建了记不了话 ? 不能 : { 能: false, 原因: 不行 };
-    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: await 一键分配方式(me), 定时: false, 指定给别人: false });
+    // 一键分配方式 只会是暂不分配 / 个人自持，两种都算自建、结论一样：这里不去算它（它绕过缓存重读整张组织，客户详情每次打开都走这里，30 人同时开慢 170 毫秒）
+    const 待 = await 要待确认({ 我: me.id, 项目负责人: me.id, 客户id: customerId, 分配方式: 4, 定时: false, 指定给别人: false });
     return 待.待 ? { 能: false, 原因: 要确认一键话 } : { 能: true };
   } catch {
     return 不能;

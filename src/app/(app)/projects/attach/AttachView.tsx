@@ -33,8 +33,8 @@ export default function AttachView({ 我的, 待补建 = { 管: null, 我交的:
     set卡({ 开着: true, 卡: r.ok ? r.卡 : null, 错: r.ok ? null : r.error });
   };
 
-  /** 一栏都没有时给一句话，不留白页（待补建那栏：管 = null 是不给看，我交的空 = 没交过） */
-  const 全空 = !我的.length && !重复咨询.待办.length && !重复咨询.待审.length && !待补建.管 && !待补建.我交的.length;
+  /** 一条都没有时只给一句话，不留白页也不摆空卡（待补建那栏：管 = null 是不给看，空的是没有要处理的，T-0839；我交的空 = 没交过） */
+  const 全空 = !我的.length && !重复咨询.待办.length && !重复咨询.待审.length && !待补建.管?.length && !待补建.我交的.length;
   const 我的列: ColumnsType<我的挂靠> = [
     { title: "客户", dataIndex: "客户名", width: 180, ...省略, render: (v: string | null) => v ?? "—" },
     { title: "撞的", dataIndex: "撞的", width: 180, ...省略 },

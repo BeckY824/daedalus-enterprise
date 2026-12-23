@@ -15,6 +15,7 @@ import { 客户页项目地址 } from "@/lib/project/customer-detail-href";
 import { 放弃参数 } from "@/lib/enterprise/lead-giveup-core";
 import { 异议页名, 异议页地址 } from "@/lib/project/profile-undo-hint";
 import type { 项目区槽 } from "./types";
+import type { 能一键 } from "./project-actions";
 import { 同事项目区, type 同事项目行 } from "./ColleagueProjectRows";
 export type { 同事项目行 };
 import type { 项目动作键 } from "../../projects/[id]/project-menu";
@@ -49,6 +50,11 @@ export type 项目区数据 = {
   只看进度按部门?: boolean;
   /** 创建人只读（E-602 / F-058）：我创建、现由别人负责的客户名下的项目，只列项目名、负责人、阶段 / 节点，点不进详情；没有 = 不给 */
   创建人看的项目?: { id: string; 名: string; 负责人: string; 阶段: string; 节点: string }[];
+  /**
+   * T-0838：名下没有在推项目时，沟通记录卡头给不给「新建沟通」（打开现成记沟通框，里面能一键建培育项目）。服务端 能一键建培育 判：
+   * 能 = 摆按钮；不能但说得清 = 不摆、写原因；没有这一项 = 有在推项目，照项目自己的按钮
+   */
+  新建沟通?: 能一键;
   /** 当前页签的项目：项目详情的那一份数据；没有项目可选 = null（空状态） */
   当前: 项目详情Props | null;
   /** 当前项目顶上「已并入 → 留下的项目」那一行（第二批 2a，page.tsx 递 MergedIntoLine 进来）：递给 ProjectDetail 摆在告示格最上面 */
@@ -233,7 +239,11 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
     const 查 = 现在.toString();
     router.replace(`${客户页}${查 ? `?${查}` : ""}${window.location.hash}`, { scroll: false });
   }, [参数字, 显示的, 客户页, router]);
+  const 新建沟通 = 数据.新建沟通?.能 ? 槽.新建沟通 ?? null : null;
+  // 不能的三种人写原因；都是叫人用「新建项目」，没有那颗的（整页只读等）不写
+  const 沟通原因 = 数据.新建沟通?.能 === false && 数据.新建沟通.原因 && 槽.开建项目 ? <div className="rec-empty" role="note" data-testid="cust-comm-why">{数据.新建沟通.原因}</div> : null;
   if (!数据.当前) {
+    const 售后钮 = 槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null;
     // 纯空：没锁着的、没只看进度的、没创建人可看的、没售后回访可记的——只有这种才用「还没有项目」那套新文案（E-602 / r84 两条分支文案不动）
     const 纯空 = 数据.锁数 <= 0 && !(数据.只看进度数 ?? 0) && !数据.创建人看的项目?.length && !槽.记售后回访;
     return (
@@ -285,7 +295,7 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         {/* 没有项目也有这位客户的事：老的沟通记录（不挂项目的）、待办照样摆，只看 */}
         <div className="cd-mid cd-empty-more">
           <ProjectFold id="project-follow" 名="沟通记录" 连体>
-            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={槽.记售后回访 ? { 字: "记售后回访", onClick: 槽.记售后回访, testid: "cust-after-sale-visit" } : null} />}>{槽.全部沟通}</Card>
+            <Card className="cd-comm" title={`沟通记录（${槽.全部沟通数}）`} extra={<FoldSplit 色={模块钮色.沟通} 主={新建沟通 ? { 字: "新建沟通", onClick: 新建沟通, testid: "cust-comm-new", 主快捷: true } : 售后钮} 更多={新建沟通 && 售后钮 ? [售后钮] : undefined} />}>{沟通原因}{槽.全部沟通}</Card>
           </ProjectFold>
           {槽.待办}
         </div>
@@ -315,6 +325,8 @@ export default function ProjectZone({ 数据, 槽, 挂动作, 报忙 }: { 数据
         进程变更卡: 槽.进程变更卡,
         无全部沟通: 槽.无全部沟通,
         走后去: 槽.走后去,
+        新建沟通,
+        沟通原因,
         记售后回访: 槽.记售后回访,
         页签外售后回访: 槽.记这几个售后回访 && 页签外售后.length ? () => 槽.记这几个售后回访!(页签外售后) : null,
       }}

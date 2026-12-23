@@ -179,7 +179,7 @@ export type 项目详情 = {
   /** 在公海里、最近一次是我放回的（load.ts）；老调用方没给当不是 */
   放回的是我?: boolean;
   /** 服务端读的 企业版()：放回公海的说法跟着它走 */
-  企业版: boolean; /** 隔级只看：沟通正文不给（空了写「沟通内容不可见」，不写「还没有沟通」） */ 沟通被遮?: boolean;
+  企业版: boolean; /** 设了「只看某人」的人看：为什么改不了那句（T-0834）；没有 = 照原来说 */ 改不了话?: string; /** 隔级只看：沟通正文不给（空了写「沟通内容不可见」，不写「还没有沟通」） */ 沟通被遮?: boolean;
   /** 能删这个项目：企业版系统管理员或负责人本人（销售、销管、渠运，V3.5.1；进回收站），别的版本 = 能改 */
   能删?: boolean;
   /** 摆不摆「换客户」（合并客户第一批，11-25）：企业版、看得到客户、客户负责人本人（能删客户的角色）或系统管理员；拦不拦在预览里说 */
@@ -681,7 +681,7 @@ export type 嵌在客户页 = {
    * 这一页签自己就是售后回访（售后钮）时，名下还有我能记、却没有页签的交付结清项目（项目是同事的、我只是客户负责人）：
    * 卡头另摆一颗小的，开客户页记沟通框的售后模式、只列那几个（E-283 审查：不然那几个没入口）
    */
-  页签外售后回访?: (() => void) | null;
+  页签外售后回访?: (() => void) | null; /** T-0838：客户没有在推项目时开客户页记沟通框（占主按钮，售后那几颗进下拉）；沟通原因 = 不能时那一句 */ 新建沟通?: (() => void) | null; 沟通原因?: ReactNode;
 };
 
 export default function ProjectDetail({
@@ -790,7 +790,7 @@ export default function ProjectDetail({
   const 异常 = p.result === "异常状态";
   const 可改 = 能改 && !p.pooled;
   // 企业版 11-01：只有负责人能改内容，总管理、上级、组员都只能看
-  const 改不了话 = p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
+  const 改不了话 = p.改不了话 ? p.改不了话 : p.企业版 ? "只有项目负责人能改，其他人只能看" : "只有项目负责人、老板或主管能改";
   const 不能改 = p.pooled ? (p.能领取 || p.领取不给 ? "这个项目在线索公海里，领取了才能改" : "这个项目在线索公海里，请找销售或销售管理领取后才能改") : 能改 ? undefined : 改不了话;
   const 节点可改 = p.能改节点 && !p.pooled;
   const 节点不能改 = p.能改节点 ? (p.pooled ? 不能改 : undefined) : 不能改;
@@ -2136,7 +2136,7 @@ export default function ProjectDetail({
       <button type="button" className={看全部沟通 ? "on" : undefined} aria-pressed={看全部沟通} onClick={() => { set看全部沟通(true); set搜(""); }}>这位客户全部</button>
     </span>
   );
-  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new", 主快捷: true } : 售后钮;
+  const 沟通主钮 = p.能记沟通 ? { 字: "新建沟通", onClick: () => 开记一条(), disabled: 忙, testid: "follow-card-new", 主快捷: true } : 嵌入?.新建沟通 ? { 字: "新建沟通", onClick: 嵌入.新建沟通, disabled: 忙, testid: "cust-comm-new", 主快捷: true } : 售后钮;
   const 客户页售后 = 嵌入?.记售后回访 && !售后钮 ? { 字: "记售后回访", onClick: 嵌入.记售后回访, disabled: 忙, testid: "cust-after-sale-visit" }
     // 售后钮已占主按钮、字也是「记售后回访」：另一颗写清是别的项目，免得两颗同名
     : 售后钮 && 嵌入?.页签外售后回访 ? { 字: "其他项目售后回访", onClick: 嵌入.页签外售后回访, disabled: 忙, testid: "cust-after-sale-visit-other" } : null;
@@ -2151,12 +2151,12 @@ export default function ProjectDetail({
               原来这里的「发起主题」挪到客户页右上角「发起点评 ▾」（教练点评改版 PR1，11-21），卡头只剩「隐藏接手前」和「新建沟通」 */}
           {/* 客户页「记售后回访」（E-283）：这一页签没有主按钮就占主按钮；主按钮是「新建沟通」时另摆一颗小的；这一页签自己就是售后回访（售后钮）时，
               只在还有没页签的交付结清项目时另摆「其他项目售后回访」（只列那几个） */}
-          {客户页售后 && 沟通主钮 && <Button size="small" disabled={忙} onClick={客户页售后.onClick} data-testid={客户页售后.testid}>{客户页售后.字}</Button>}
-          <FoldSplit 色={模块钮色.沟通} 主={沟通主钮 ?? 客户页售后} />
+          {客户页售后 && 沟通主钮 && !嵌入.新建沟通 && <Button size="small" disabled={忙} onClick={客户页售后.onClick} data-testid={客户页售后.testid}>{客户页售后.字}</Button>}
+          <FoldSplit 色={模块钮色.沟通} 主={沟通主钮 ?? 客户页售后} 更多={嵌入.新建沟通 ? [售后钮, 客户页售后].filter((x) => !!x) : undefined} />
         </Space>
       )}
     >
-      {沟通范围钮 && <div className="cd-comm-bar">{沟通范围钮}</div>}
+      {嵌入.沟通原因}{沟通范围钮 && <div className="cd-comm-bar">{沟通范围钮}</div>}
       {看全部沟通 ? 嵌入.全部沟通 : 沟通身()}
     </Card>
   ) : (

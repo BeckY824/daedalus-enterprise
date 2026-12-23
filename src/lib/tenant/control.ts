@@ -1,5 +1,6 @@
 import { PrismaClient } from "@/generated/control";
 import { 单连接 } from "../sqlite-url";
+import { 日志档, 藏值 } from "../prisma-log-mask";
 
 /**
  * 控制面库的客户端：账号、工作区、成员、验证码、邀请。
@@ -21,10 +22,10 @@ const globalForControl = globalThis as unknown as {
 function create(): PrismaClient {
   const client =
     globalForControl.control ??
-    new PrismaClient({
+    藏值(new PrismaClient({
       datasourceUrl: 单连接(process.env.CONTROL_DATABASE_URL),
-      log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
-    });
+      log: 日志档(),
+    }));
 
   if (!globalForControl.controlPragmas) {
     globalForControl.controlPragmas = true;

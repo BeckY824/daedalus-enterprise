@@ -23,6 +23,7 @@ import { 生效组织规则 } from "@/lib/project/org-rules-store";
 import { 默认三态规则, type 组织规则 } from "@/lib/project/org-rules";
 import { 能管项目 } from "@/lib/project/db";
 import { 权限组织, 读组织 } from "./org";
+import { 只看换话 } from "./permissions";
 import { 正在切换视图, 视图只读错误 } from "./view-as";
 import { 项目跨线问题 } from "./owner-same-line";
 import { 本人在职 } from "./tri-state-people";
@@ -158,7 +159,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
     if (await 正在切换视图()) 不能点原因 = new 视图只读错误().message;
     else {
       const me = await prisma.user.findUnique({ where: { id: 我 } });
-      if (!me || !能管项目(me, p, await 权限组织())) 不能点原因 = "你的角色是只读，不能操作冷项目";
+      if (!me || !能管项目(me, p, await 权限组织())) 不能点原因 = 只看换话(await 权限组织(), 我, "你的角色是只读，不能操作冷项目");
     }
   }
   return { 天, 已顺延: n, 轮日: 冷.动静日, 能继续跟: 能再顺延(n), 还剩: Math.max(0, 顺延上限 - n), 抄总管理: !能再顺延(n), 能选, 不能点原因, 结束后成交天: await 结束后成交天(p.id, 规则) };
@@ -176,7 +177,7 @@ export async function 冷项目继续跟(me: Parameters<typeof 能管项目>[0],
   if (await 正在切换视图()) return { ok: false, error: new 视图只读错误().message };
   const p = await prisma.project.findUnique({ where: { id: String(projectId ?? "") }, select: { ownerId: true, pooledAt: true } });
   if (!p) return { ok: false, error: "这个项目已经不在了，刷新看看" };
-  if (p.ownerId !== me.id || !能管项目(me, p, await 权限组织())) return { ok: false, error: "只有项目负责人能选，换人跟请用项目转让" };
+  if (p.ownerId !== me.id || !能管项目(me, p, await 权限组织())) return { ok: false, error: 只看换话(await 权限组织(), me.id, "只有项目负责人能选，换人跟请用项目转让") };
   const 跨线 = await 项目跨线问题(p.ownerId, [projectId], prisma);
   if (跨线) return { ok: false, error: 跨线 };
   const 卡 = await 读三选一卡(projectId, me.id, 现在);

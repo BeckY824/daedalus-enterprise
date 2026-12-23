@@ -162,9 +162,11 @@ export default function EntResearchCard({
   const 刚跑的 = job?.status === "done" && !job.value?.answer?.存了 ? job.value?.answer?.research : undefined;
   const 上次 = 刚跑的
     ? { 状态: 刚跑的, at: new Date().toISOString(), 谁: "我", 不完整: !!刚跑的.done?.不完整, 公司: 本次公司 || 刚跑的.目标.name }
-    : 数据?.上次
+    : 数据?.上次 && !("收起" in 数据.上次)
       ? { 状态: 数据.上次.状态, at: 数据.上次.at, 谁: 数据.上次.谁, 不完整: !!数据.上次.用量.不完整, 公司: 数据.上次.用量.公司 ?? 数据.上次.状态.目标.name }
       : null;
+  /** 回避期内收起正文的那一次（T-0841）：只写那一句，不给看报告 */
+  const 收起的 = !刚跑的 && 数据?.上次 && "收起" in 数据.上次 ? 数据.上次 : null;
   /** 这次按的公司名和客户资料上的不一样（弹窗里改过）：卡和抽屉上说一句 */
   const 另按 = 上次 && 上次.公司 && !同名(上次.公司, 客户公司) ? 上次.公司 : null;
   // 服务端开跑前就拒了（次数用完、别人在跑、没权限）：任务里的状态还是 runStream 垫的初始状态，一步都没动 → 当没有结果、把原因摆出来
@@ -259,6 +261,13 @@ export default function EntResearchCard({
             <Button size="small" disabled={!能点} onClick={(e) => void 开框(true, 客户公司 || 上次.公司 || "", e.currentTarget)}>重新背调</Button>
           )}
         </div>
+      </div>
+    );
+  } else if (收起的) {
+    身 = (
+      <div className="ent-rs-empty">
+        <div className="ent-rs-note">{收起的.收起}</div>
+        <div className="ent-rs-meta">{dayjs(收起的.at).format("YYYY-MM-DD HH:mm")} · {收起的.谁}发起</div>
       </div>
     );
   } else {

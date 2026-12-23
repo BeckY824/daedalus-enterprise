@@ -72,7 +72,7 @@ import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 预读恢复时段 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
-import { 本月分配行, 读挑人底子, 不设配额开着 } from "@/lib/enterprise/assign-eta";
+import { 本月分配行, 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
 import { 分配通知 } from "@/lib/enterprise/notice-sources";
 import { 存沟通后重算三态 } from "@/lib/enterprise/tri-state-db";
@@ -1222,7 +1222,7 @@ export async function 查重领取(类型: string, 值: string, 沟通: 查重�
       if (!r.ok) { 超上限 = true; 跳过.add(谁); continue; }
     } catch (e) {
       if (e instanceof 查重领取换人) {
-        if (指定) return { ok: false, error: 没指定成话("他本月的分配名额已满") };
+        if (指定) return { ok: false, error: 没指定成话((await 指定满额问题(指定)) ?? "他本月的分配名额已满") };
         if (e.满) { 跳过.add(谁); continue; }
         if (++重挑 > 查重领取最多重挑) return { ok: false, error: "同时分配的太多，这次没领，请稍后再试" };
         底 = await 读挑人底子(候.人们, 候.月, 候.补位);

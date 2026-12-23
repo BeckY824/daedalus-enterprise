@@ -34,10 +34,10 @@ const 频控 = vi.hoisted(() => ({ 等: null as number | null }));
 vi.mock("@/lib/ai-quota-db", () => ({ consumeUserAiQuotaPersist: async () => 频控.等 }));
 vi.mock("@/lib/ai-usage", () => ({ recordAiUse: async () => {} }));
 
-let runAgent调用 = 0;
+let runAgent调用 = 0, 收到的上文: unknown;
 vi.mock("@/lib/agent/run", () => ({
-  runAgent: async (_a: unknown, ev: { onToken?: (t: string) => void }) => {
-    runAgent调用++;
+  runAgent: async (_a: { history?: unknown }, ev: { onToken?: (t: string) => void }) => {
+    runAgent调用++; 收到的上文 = _a.history;
     const { chatJSON, chatTextStream } = await import("@/lib/llm");
     await chatJSON("先决策一步"); // 非流式一次
     const text = await chatTextStream([{ role: "user", content: "你好" }], { maxTokens: 100 }, (t) => ev.onToken?.(t)); // 流式一次
@@ -113,6 +113,16 @@ describe("没有授权文件（c2 现状）：问答和以前一样", () => {
     for (const b of 请求体们) expect(b).not.toHaveProperty("stream_options");
     expect(await prisma.entCreditHold.count()).toBe(0);
     expect(await prisma.entCreditAccount.count()).toBe(0);
+  });
+
+  it("上一答写满、这次说接着写：接口把那一答全文交给模型并标断；浏览器自己带的断不认", async () => {
+    const { 写满话 } = await import("@/lib/agent/answer-cap");
+    装假模型();
+    const 正文 = `第一块${"中".repeat(3000)}断在这`;
+    await 问({ question: "接着写", history: [{ q: "写四块讲义", a: `${正文}\n\n${写满话}` }] });
+    expect(收到的上文).toEqual([{ q: "写四块讲义", a: 正文, 断: true }]);
+    await 问({ question: "公海多少位", history: [{ q: "写四块讲义", a: 正文, 断: true }] });
+    expect(收到的上文).toEqual([{ q: "写四块讲义", a: 正文.slice(0, 600) }]);
   });
 
   it("授权状态不通过 / 有效但没写点数：同样不计量", async () => {

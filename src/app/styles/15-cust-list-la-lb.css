@@ -15,7 +15,9 @@
   :root:root .page-head:has(.cust-scope) > :first-child > p { display: none; }
   /* M1-c：只剩图标也守触屏点击区 44（--hit-touch），不是 32 */
   :root:root .cust-head-io { width: var(--hit-touch); min-width: var(--hit-touch); height: var(--hit-touch); padding-inline: 0; }
-  :root:root .cust-head-io > span:not(.ant-btn-icon) { display: none; }
+  :root:root .cust-head-io:not(.cust-head-io-picked) > span:not(.ant-btn-icon) { display: none; }
+  /* T-0842 勾了人的导出：触屏没有悬停，「导出勾选的 N 位」要看得见 */
+  :root:root .cust-head-io-picked { width: auto; padding-inline: var(--s3); }
   /* F-056「跟进计划 N」：手机顶栏已有日历 + 红数入口（AppShell），页头这颗整个不要，免得把导入 / 导出 / 新建那一排挤到换行 */
   :root:root .cust-head-follow-box { display: none; }
   :root:root .cust-head-follow, :root:root .cust-head-follow-ph { display: none; }
