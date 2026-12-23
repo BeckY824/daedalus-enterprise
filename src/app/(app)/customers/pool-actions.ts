@@ -73,7 +73,7 @@ import { 认跟进方式 } from "@/lib/enterprise/dict";
 import { 规整沟通 } from "@/lib/project/wizard";
 import { 规则开着 } from "@/lib/enterprise/rules";
 import { 备退回判断, 记退回判断, 撤退回判断, 申请带的判断, 退回线索判断预告, type 退回判断预告, type 退回判断来源, type 退回判断 } from "@/lib/enterprise/return-judge";
-import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 预读恢复时段 } from "@/lib/enterprise/restore-count";
+import { 恢复过要计数, 仍在项目公海的最晚一条, 记恢复分配, 退公海已分, 重建公海时刻, 预读恢复时段 } from "@/lib/enterprise/restore-count";
 import { 挑接手人, 挑的理由, 本月已分, 配额of, 满了 } from "@/lib/enterprise/lead-assign";
 import { 本月分配行, 读挑人底子, 不设配额开着, 指定满额问题 } from "@/lib/enterprise/assign-eta";
 import { 找待用补位, 用掉补位, 待用补位行 } from "@/lib/enterprise/invalid-makeup";
@@ -549,13 +549,17 @@ async function 公海客户出手(
       看全部（团队版业务员，lib/team-scope.ts）：业务员能领，是因为这位在公海里；删掉公海那一行之后、负责人改成我之前，
       他在业务员眼里「不见了」——限定着读会读不到。能不能领只看事务里还在公海，不用再限定
     */
+    let 上一刻 = 0;
     const 客户部分 = await 看全部(async () => {
       const 到: 出公海原值[] = [];
       for (const id of ids) {
-        if (!(await tx.customerPool.findUnique({ where: { customerId: id }, select: { customerId: true } }))) continue;
+        const 池 = await tx.customerPool.findUnique({ where: { customerId: id }, select: { at: true } });
+        if (!池) continue;
         const c = await tx.customer.findUnique({ where: { id }, select: { salesOwnerId: true, poolInvalidAt: true } });
         // 客户没了、查完到这一刻之间被标了无效（企业版统一公海）：不领
         if (!c || (企业版() && c.poolInvalidAt)) continue;
+        // 领取行和分配记录写同一时刻，一批里每位不重：撤销按它认是哪一次分配（退公海已分，T-0875）
+        const 时刻 = new Date((上一刻 = Math.max(Date.now(), 上一刻 + 1)));
         // 恢复也是分配（E-666 七）：恢复过的客户，公海页分给他算本月已分、满额整批拦（和整包指定分配同一把尺）；要在删公海那一行之前判。
         // 项目号：还在项目公海的，插入时就写最晚入池那条；没有则先空着，等下面补培育后再按这行 id 补（F593）
         if (恢复计数 && 企业版() && (await 恢复过要计数(tx, id))) {
@@ -563,7 +567,7 @@ async function 公海客户出手(
           const 出参: { 行id?: string } = {};
           const 满 = await 记恢复分配(
             tx,
-            { 给, 操作人, 原: c.salesOwnerId || null, projectId: 项目号, way: 恢复计数.way, 查额: 恢复计数.查额 },
+            { 给, 操作人, 原: c.salesOwnerId || null, projectId: 项目号, way: 恢复计数.way, 查额: 恢复计数.查额, 时刻 },
             项目号 ? undefined : 出参,
           );
           if (满) throw new 整批超上限(满);
@@ -572,10 +576,10 @@ async function 公海客户出手(
         // 团队范围同步（2026-10-14）：先改负责人、最后删公海那一行
         if (c.salesOwnerId !== 给) await tx.customer.update({ where: { id }, data: { salesOwnerId: 给 } });
         // 客户状态原值不在这里记：事务末尾 原状态记到出公海痕 统一记（prevCustStatus 先清掉，免得留着上一次领取的）
-        await tx.customerClaim.upsert({ where: { customerId: id }, update: { userId: 给, at: new Date(), prevCustStatus: null }, create: { customerId: id, userId: 给 } });
+        await tx.customerClaim.upsert({ where: { customerId: id }, update: { userId: 给, at: 时刻, prevCustStatus: null }, create: { customerId: id, userId: 给, at: 时刻 } });
         await tx.customerPool.deleteMany({ where: { customerId: id } });
         // 出客户公海归 给：客户分配记「公海捞取」（领取、分配公海都是，customer-assign-way.ts）；盖掉的原值带回去，撤销按它还
-        const 分 = await 写公海捞取(tx, id, { 操作人, 事由: kind === "pool-assign" ? "分配" : "领取", db: tx });
+        const 分 = await 写公海捞取(tx, id, { 操作人, 事由: kind === "pool-assign" ? "分配" : "领取", db: tx, 进公海: 池.at });
         到.push({ id, 值: c.salesOwnerId, ...(分 ? { 分: 分.原 } : {}) });
       }
       const { 数, 记下 } = await 带走并记下在事务里(tx, 到.map((x) => ({ customerId: x.id, 旧: x.值 })), 给, 操作人, kind);
@@ -589,7 +593,7 @@ async function 公海客户出手(
     });
     const 项目结果 = 项目?.ids.length ? await 在事务里领公海项目们(tx, 项目.me, 项目.ids, 项目.上下文) : null;
     // 分配时一起勾的项目行（总管理公海页客户行 + 项目行一起分，11-11）：同一个事务里分，和客户合起来核
-    const 分项目结果 = 分项目?.ids.length ? await 看全部(() => 在事务里分公海项目们(tx, 操作人, 给, 分项目.ids, { ...分项目.上下文, 冷却: 分项目.上下文.冷却 ?? 冷却 })) : null;
+    const 分项目结果 = 分项目?.ids.length ? await 看全部(() => 在事务里分公海项目们(tx, 操作人, 给, 分项目.ids, { ...分项目.上下文, 冷却: 分项目.上下文.冷却 ?? 冷却, 上一刻 })) : null;
     // 零项目客户出公海补潜客培育（M-公海-14）：放在核上限前面，补的这个也算进持有数。
     // 名下只有已结束的历史分析回填项目的也补（11-18「领走补一个能推进的项目」，nurture.ts 算有项目）：那几个已随客户带出公海（带走公海项目）
     if (补培育 && 客户部分.到.length) {
@@ -929,9 +933,11 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
     const 成 = await prisma.$transaction((tx) => 看全部(async () => {
       if (企业版() && (await 名下挂着移交(tx, [x.id], 现))) throw new 移交挂着();
       // 先放回公海、再把负责人还回去（团队范围同步：放回公海那一刻还归我，之后人人可写；反过来还完负责人我就写不了公海那一行）
-      // E-978：重建公海行沿用原进公海时刻（最近一条 pool-release 留痕），不把 90 天冷却重置；取不到再用当前
-      const 原进 = await tx.customerOwnerLog.findFirst({ where: { customerId: x.id, kind: "pool-release" }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true } });
-      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(原进 ? { at: 原进.at } : {}) } });
+      // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
+      const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
+      // E-978：重建公海行沿用原进公海时刻，不把 90 天冷却重置；没有 pool-release 留痕的取哪个见 重建公海时刻（要在还客户分配之前读）
+      const 原进 = await 重建公海时刻(tx, x.id, 领?.userId === 现 ? 领.at : undefined);
+      await tx.customerPool.create({ data: { customerId: x.id, userId: me.id, reason: "手动", ...(原进 ? { at: 原进 } : {}) } });
       // 历史负责人记在还负责人之前：业务员互看时，还完这位就是同事的客户，挂在下面新建会被挡
       if (企业版()) await 删被撤的换负责人记录(tx, x.id, x.值, 现, me.id);
       else await 记换负责人(tx, [{ customerId: x.id, from: 现, to: x.值 }], me.id, "undo");
@@ -939,9 +945,9 @@ export async function 撤销公海(动作: "放进" | "领取" | "分配", 原: 
       if (!还.count) throw new Error(负责人被改过);
       // 出公海时盖成「公海捞取」的客户分配还回原值（P-撤销-01）
       await 还公海捞取前的客户分配(tx, x.id, x.分, { 操作人: me.id, 事由: 动作 === "分配" ? "撤销分配" : "撤销领取", db: tx });
-      // 出公海前存的客户状态记在领取这一行（cust-status-undo.ts），删之前读出来；不是 现 领的那一行不认
-      const 领 = await tx.customerClaim.findUnique({ where: { customerId: x.id }, select: { userId: true, prevCustStatus: true, at: true } });
       const 原状态 = 领?.userId === 现 ? 读原状态(领.prevCustStatus) : undefined;
+      // 被误分的人本月已分退回一个（T-0875）：要在删领取行、删补的培育之前
+      if (企业版() && 动作 === "分配" && 领?.userId === 现) await 退公海已分(tx, { customerId: x.id, 给: 现, 操作人: me.id, 时刻: 领.at });
       await tx.customerClaim.deleteMany({ where: { customerId: x.id, userId: 现 } });
       // 领取 / 分配时带过来的活还回去：还挂在领到的人名下、还没做完的才还。
       // 还给谁：x.值 是占位账号时活本来挂在进公海前的负责人名下，按 pool-release 认；客户本身回占位账号

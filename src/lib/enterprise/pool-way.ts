@@ -40,15 +40,32 @@ export async function 历史里的公海捞取叫法(db: Pick<Prisma.Transaction
 /** 一格分配方式变了，记一条历史（和改值同一笔事务）。操作人 id 查不到名字就记 id */
 export async function 记分配方式历史(
   db: 历史库, 人: { id: string; 名?: string }, 对象: { entity: "Customer" | "Project"; id: string }, 原: string | null, 新: string | null, 事由: 事由,
+  /** 客户出公海时公海那一行的 at：那一行马上要删，记在明细里，撤销重建时按它还（出公海前的入池时刻，T-0875） */
+  进公海?: Date,
 ): Promise<void> {
   const 名 = 人.名 ?? (await db.user.findUnique({ where: { id: 人.id }, select: { name: true } }))?.name ?? (人.id === "system" ? "系统" : 人.id); // 系统自动分出的（id=system）显示「系统」，不露英文
   await db.auditLog.create({
     data: {
       userId: 人.id, userName: 名, action: 公海捞取历史动作, entity: 对象.entity, entityId: 对象.id,
       summary: 分配方式历史句(原, 新, 事由),
-      detail: JSON.stringify({ 字段: "分配方式", 原, 新, 事由 }),
+      detail: JSON.stringify({ 字段: "分配方式", 原, 新, 事由, ...(进公海 ? { 进公海: 进公海.toISOString() } : {}) }),
     },
   });
+}
+
+/**
+ * 这次领取 / 分配写的那条客户历史里记下的入池时刻；要在撤销写自己那条历史之前读。
+ * 最近一条不是这次的（这次没改分配方式就没写）、是撤销那条、老历史没记的，回 null
+ */
+export async function 出公海前的入池时刻(db: Pick<Prisma.TransactionClient, "auditLog">, customerId: string, 领取时刻: Date): Promise<Date | null> {
+  const 史 = await db.auditLog.findFirst({ where: { entity: "Customer", entityId: customerId, action: 公海捞取历史动作 }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { at: true, detail: true } });
+  if (!史 || 史.at.getTime() < 领取时刻.getTime() - 60_000) return null;
+  try {
+    const d = JSON.parse(史.detail ?? "{}") as { 事由?: unknown; 进公海?: unknown };
+    if ((d.事由 !== "领取" && d.事由 !== "分配") || typeof d.进公海 !== "string") return null;
+    const at = new Date(d.进公海);
+    return Number.isNaN(at.getTime()) ? null : at;
+  } catch { return null; }
 }
 
 /** 随客户带走的公海项目：分配方式写「公海捞取」，原值记历史。回实际改了的项目 id；不是企业版 / 字典停用 / 本来就是它的不写 */
