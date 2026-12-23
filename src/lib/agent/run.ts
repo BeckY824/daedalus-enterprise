@@ -15,7 +15,7 @@ import { 合计照抄规则 } from "./answer-totals";
  * 每步与最终回答都有超时；用户按 Esc 时 signal 中断。
  * 过程通过 emit 推出去：每次工具调用一条 step（running → done + summary）。
  */
-import { 回答上限, 回答封顶, 写满话 } from "./answer-cap";
+import { 回答上限, 回答封顶, 写满话, 草稿最长 } from "./answer-cap";
 import { 解参数 } from "./tool-args";
 import { chatMessagesJSON, chatTextStream, buildSystemPrompt, chatTools, type ToolMessage } from "../llm";
 import { TOOLS as 全部工具, TOOL_MAP as 全部工具表, proposalVocab, query_records说明, query_records参数, 工具结果字数上限, type ToolContext } from "./tools";
@@ -678,7 +678,7 @@ ${范围注 ? `- 这位用户只能看到他负责范围内的人的数据，所
           if (查过的工具 === 0 && !顶过) {
             顶过 = true;
             messages.push(
-              { role: "assistant", content: r.text || "（直接作答）" },
+              { role: "assistant", content: r.text && r.text.length <= 草稿最长 ? r.text : "（直接作答）" }, // 长草稿没给人看过，留着会让正式回答从它后面接着写，中间漏一截
               {
                 role: "user",
                 content:
