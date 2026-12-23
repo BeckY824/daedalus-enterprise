@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Button, Input, InputNumber } from "antd";
 import { useRouter } from "next/navigation";
 import SaveButton from "@/components/SaveButton";
+import { WhyOff } from "@/components/SchemeC";
 import { 币种名, 金额 } from "@/lib/currency";
 import { 折人民币格of, 汇率没录话, 必须录话, 赢单汇率已锁, 赢单汇率说明, 汇率已锁话, 不知哪天话, 取不到话, type 折格, type 赢单汇率行, type 赢单汇率块 } from "@/lib/project/order-fx";
 import { 录赢单日汇率, 重取赢单日汇率 } from "../payment-actions";
@@ -59,6 +60,7 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
       <span className="pay-fx-line">
         {汇率.行.map((r) => {
           const 锁 = 赢单汇率已锁(r);
+          const 没填 = !率 && !(!输过 && r.rate != null && r.source === "auto" && !锁);
           const 可改 = 汇率.能录 && (!锁 || !!汇率.能改锁定);
           return (
             <span key={r.currency} className="order-fx-one" data-testid={`order-fx-${r.currency}`}>
@@ -71,7 +73,7 @@ export function OrderFxDetail({ projectId, 汇率 }: { projectId: string; 汇率
                   <InputNumber aria-label="赢单日汇率（1 单位外币折多少人民币）" placeholder={r.rate == null ? "1 单位外币折多少元" : r.source === "auto" && !锁 ? `${r.rate}（自动取到的，直接保存即确认）` : `${r.rate}`} min={0.0001} max={1000} precision={6} controls={false} value={率} onChange={(v) => { set率(typeof v === "number" ? v : null); set输过(true); set问差(null); }} />
                   <Input aria-label="赢单日汇率原因" placeholder="手录 / 改动要写原因" maxLength={200} value={原因} onChange={(e) => set原因(e.target.value)} />
                   {问差 && <span className="pay-fx-todo" data-testid="order-fx-ask">{问差}</span>}
-                  <SaveButton disabled={!率 && !(!输过 && r.rate != null && r.source === "auto" && !锁)} 做={() => 存(r, !!问差)} 已保存="已录汇率并锁定">{问差 ? "确认用这个" : "保存并锁定"}</SaveButton>
+                  <WhyOff why={没填 && "先填汇率，才能保存"}><SaveButton disabled={没填} 做={() => 存(r, !!问差)} 已保存="已录汇率并锁定">{问差 ? "确认用这个" : "保存并锁定"}</SaveButton></WhyOff>
                 </span>
               )}
             </span>

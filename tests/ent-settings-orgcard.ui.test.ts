@@ -109,13 +109,17 @@ it("免打扰时段（T-0469）：没改不能存；起止相同就地说明、�
       };
       const 保存 = 块.getByRole("button", { name: /保\s*存/ });
       expect(await 保存.isDisabled()).toBe(true);
+      const 灰因 = () => 保存.locator("xpath=ancestor::*[contains(@class,'why-off')]").getAttribute("aria-description");
+      expect(await 灰因()).toBe("还没改动，改了才能保存"); // T-0843：灰着要说为什么
       expect(await page.getByTestId("org-rules").innerText()).toContain("北京时间 23:00–07:00：07:00 先提醒一次、07:30");
       expect(await page.evaluate(() => document.querySelector(".quiet-hours-row")!.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
       await 选("免打扰开始", "07:00");
       await 块.getByRole("alert").waitFor();
       expect(await 块.getByRole("alert").innerText()).toContain("不能相同");
       expect(await 保存.isDisabled()).toBe(true);
+      expect(await 灰因()).toBe(await 块.getByRole("alert").innerText());
       await 选("免打扰开始", "21:30");
+      expect(await 灰因()).toBeNull();
       expect(await 块.getByTestId("quiet-late").count()).toBe(0);
       await 选("免打扰结束", "09:30");
       expect(await 块.getByTestId("quiet-late").innerText()).toBe("早间提醒和「即将回收」预告也会推到 09:30 才发；到期提醒和项目下一步提醒不跟着推迟");
