@@ -26,6 +26,7 @@ import { CoachRecConfirm } from "./CoachRecConfirm";
 import { 片上限字节, 文件上限字节, 建议WiFi字节, 选文件accept, 草稿保留天 } from "@/lib/enterprise/coach-rec";
 import { 文件名打码 } from "@/lib/enterprise/notice-mask";
 import { HoldToTalkPanel } from "@/components/CoachRecorder/HoldToTalkPanel";
+import { 开录音面板, useRecEntry } from "@/components/CoachRecorder/panel-store";
 import { 传文件慢话, 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
 import { 能另存的段, 另存一段 } from "@/components/CoachRecorder/panel-util";
 import { 忙原因数 } from "@/lib/swap-guard";
@@ -361,6 +362,9 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
   const [错, set错] = useState<string | null>(null);
   // 本机暂存（F-071 第二批）：本账号还有没传上去的片 → 草稿上写「有 N 段没传完，接着传 / 丢掉」；暂存里对不上草稿的（已传完、已删）安静清掉
   const 账号 = 数据?.填写人?.id;
+  useRecEntry(草稿们.length ? projectId : null);
+  /** 「再录一段」：面板挂在应用壳上（T-0905），这一条刷没了面板也还在 */
+  const 开补 = (d: 录音给界面) => { set补(d); 开录音面板({ 面板: HoldToTalkPanel, projectId, 项目名, 续: d, 账号, 关: () => { set补(null); router.refresh(); } }); };
   const [暂存们, set暂存们] = useState<{ 录音: string; 段数: number; 片们: { 段: number; 片: number; 数据: Blob }[]; 待另存?: boolean }[]>([]);
   const 存储 = useRef<片存储 | null>(null);
   /** 页面被强杀、没切出来的那一小段：草稿条上说「最后约 N 秒没存上」（读本机「录到哪了」记号；正常结束的没有） */
@@ -544,7 +548,7 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
               </span>
             </div>
           ) : (
-            <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={set补} />
+            <PendingCard 录={d} 删={() => set问删(d.id)} 可提交={可提交} 开确认={set确认} 补段={开补} />
           )}
           {!已暂停 && 补?.id !== d.id && !(d.status === "上传中" && d.sourceKind !== "上传" && 面板在录()) && 暂存们.filter((g) => g.录音 === d.id).map((g) => (
             <div key={g.录音} className="crec-draft-row" data-testid="crec-local-left">
@@ -590,7 +594,6 @@ export function CoachRecDrafts({ projectId, 项目名, 草稿们, 可提交 = fa
       {错 && <div role="alert" className="cd-task-err">{错}</div>}
       {话说 && <div role="status" className="crec-hint" data-testid="crec-local-short">{话说}</div>}
       {续 && <CoachRecUploadModal projectId={projectId} 项目名={项目名} 续={续} 可提交={可提交} 关={() => set续(null)} />}
-      {补 && <HoldToTalkPanel projectId={projectId} 项目名={项目名} 续={补} 关={() => { set补(null); router.refresh(); }} 账号={账号} />}
       {确认 && <CoachRecConfirm 录={确认} 数据={数据} 可整理={可提交} 关={() => set确认(null)} />}
     </div>
   );

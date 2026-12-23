@@ -168,7 +168,7 @@ it("finish 失败：面板留参数、给「重试保存」，重试只调同一
   expect(段).toContain("/finish`, f.体");
   expect(段).not.toContain("建片队列");
   expect(段).toContain('话(r, "没存上，请重试")');
-  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限 \}\)/);
+  expect(面板).toMatch(/set存失败\(\{ id, 体, 合计, 打断, 式, 上限, 次: x \}\)/);
 });
 
 it("面板建队列时带账号和本机暂存；草稿条续传走同一队列 + finish", () => {
@@ -356,5 +356,5 @@ it("存不下暂存的话说清楚：传完前别关页、浏览器不支持 / �
 
 it("草稿条「再录一段」补段的面板也带账号（补的这一段同样本机暂存）", () => {
   const 草稿条 = readFileSync("src/app/(app)/projects/[id]/CoachRecUpload.tsx", "utf8");
-  expect(草稿条).toMatch(/<HoldToTalkPanel [^\n]*续=\{补\}[^\n]*账号=\{账号\}/);
+  expect(草稿条).toMatch(/开录音面板\(\{ 面板: HoldToTalkPanel, [^\n]*续: d, 账号,/);
 });
