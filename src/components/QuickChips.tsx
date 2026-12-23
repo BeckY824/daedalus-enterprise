@@ -72,7 +72,7 @@ export default function QuickChips({ 页, 筛, 认, 默认 = {}, 套, 先取 }: 
     <div className="qc-row" role="group" aria-label="常用筛选">
       {胶囊们.map((c) => (
         <span key={c.id} className={`qc-chip${c.id === 亮着?.id ? " is-on" : ""}`}>
-          <button type="button" className="qc-go" aria-pressed={c.id === 亮着?.id} title={c.id === 亮着?.id ? "再点一下取消" : undefined} onClick={() => void 点(c)}>{c.名}</button>
+          <button type="button" className="qc-go" aria-pressed={c.id === 亮着?.id} onClick={() => void 点(c)}>{c.名}</button>
           {能改 && (
             <Dropdown trigger={["click"]} menu={{ items: [{ key: "改名", label: "改名" }, { key: "删", label: "删除", danger: true }],
               onClick: ({ key }) => { if (key === "删") return void 删(c); set名(c.名); set错(""); set起名({ id: c.id }); } }}>

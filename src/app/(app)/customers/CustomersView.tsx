@@ -72,7 +72,7 @@ import { 原负责人不能领回提示, 并入无效说明 } from "@/lib/enterp
 import ResetFilters from "@/components/ResetFilters";
 import CreatedRangeFilter from "@/components/CreatedRangeFilter";
 import PhoneFilter from "@/components/PhoneFilter";
-import { useCustomFilters } from "@/components/CustomFilters"; import QuickChips from "@/components/QuickChips"; import { 认选项, 都认, type 认项 } from "@/lib/quick-chips"; import { 写额外筛选, 解析额外筛选 } from "@/lib/extra-filters";
+import { useCustomFilters } from "@/components/CustomFilters"; import CustomerQuickChips from "./CustomerQuickChips";
 import { 额外筛选项们 } from "@/components/extra-filter-items"; import { 多选属性 } from "@/components/multi-select"; import { 读多选 } from "@/lib/multi-value"; import { 选项个数 } from "@/lib/filter-search";
 import { 客户额外条目们 } from "./extra-filters";
 import CurrencySelect from "@/components/CurrencySelect";
@@ -987,22 +987,6 @@ export default function CustomersView({
     // 按字段类型筛（E-1095 第 3 条）：条目只给这个人看得到的字段，默认收着
     ...额外筛选项们(客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛, 分配方式名们: 分配方式筛选名 }), f.xf ?? "", (xf) => apply({ xf })),
   ]);
-  /*
-    常用筛选胶囊（T-0860）：套用前按这个人现在下拉里有的候选认一遍。停用的不认：渠道带「（已停用）」的、已不在选项里的旧职位、
-    分配方式只认启用的（筛选下拉里它们还能选，是给老客户用的）
-  */
-  const 额外条目 = 客户额外条目们({ 企业版: 企业, 看得到电话: 能按号码筛 }).map((x) => (x.键 === "assignway" ? { ...x, 选项: 分配方式选项.map((v) => ({ value: v, label: v })) } : x));
-  const 启用来源 = 渠道筛选项.flatMap((x) => ("options" in x ? x.options : [x])).filter((x) => !x.label.endsWith("（已停用）")).map((x) => x.value);
-  const 胶囊认: Partial<Record<string, 认项>> = 企业 ? {
-    custStatus: 认选项(客户状态选项, true), salesOwnerId: 认选项(users.map((u) => u.id)), dept: 认选项(部门选项.map((o) => o.value)),
-    ...(客户范围 ? { scope: 认选项(客户范围.选项) } : {}),
-    ...(filters.phase !== undefined ? { phase: 认选项(阶段们), node: 认选项(阶段们.flatMap((s) => 进程组(s).options.map((o) => o.value)), true) } : {}),
-    ...(filters.triState !== undefined ? { triState: 认选项(三态筛选值们) } : {}),
-    grade: 认选项(b.grades), level: 认选项([...级别选项().map((o) => o.value), 未分级], true), customerType: 认选项(客户类型选项), archiveTier: 认选项(归档档位们),
-    channelId: 认选项(启用来源, true), country: 认选项(国家们, true), ...(外贸 ? { source: 认选项(b.sources, true) } : {}),
-    idleDays: 都认, createdFrom: 都认, createdTo: 都认,
-    xf: (v) => { const 值 = 写额外筛选(解析额外筛选(v, 额外条目)); return { 值, 跳过: 值 !== v }; },
-  } : {};
   // 单格没填（含导入占位的 "-"）一律写「—」（11-01 用户定，lib/empty-value.ts）
   const 空 = <span className="muted">{空值符}</span>;
   const 外贸列: 列<CustomerRow>[] = [
@@ -1810,7 +1794,7 @@ export default function CustomersView({
           if (key === "lastFollowAt") apply({ sort: order === "ascend" ? "follow-asc" : order === "descend" ? "follow-desc" : "" });
         }}
         替表格={看板体 !== undefined ? 看板体 : 看法 === "看板" ? <CustomerBoard 行们={rows} 字典={客户属性字典} 加载中={pending} 页={page} 每页={pageSize} 总数={total} 翻页={翻页} 去={(id) => { set去的卡(id); 去页.push(`/customers/${id}`); }} 去的={去页.pending ? 去的卡 : null} 抬头节点={抬头节点} 搜索词={filters.keyword ?? ""} /> : undefined}
-        汇总={<>{企业 && !空库 && <QuickChips 页="customers" 筛={f} 认={胶囊认} 默认={客户范围 ? { scope: 客户范围.默认 } : undefined} 套={(x) => apply(x)} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
+        汇总={<>{企业 && !空库 && <CustomerQuickChips f={f} 套={(x) => apply(x)} 客户范围={客户范围} 进程们={阶段们.flatMap((x) => 进程组(x).options.map((o) => o.value))} 外贸={外贸} b={b} 能按号码筛={能按号码筛} 候选={{ 状态: 客户状态选项, 类型: 客户类型选项, 分配方式: 分配方式选项, 来源: 渠道筛选项, 负责人: users, 部门: 部门选项, 国家: 国家们 }} />}{看板体 === undefined && 看法 !== "看板" && 待复核}{看板体 === undefined && 看法 !== "看板" && <ProjectOnlyBlock 行们={仅项目行} 超了={仅项目超了} />}{金额排序 && <Space wrap style={{ marginBottom: 12 }}><span>金额按</span><CurrencySelect aria-label="金额排序币种" value={f.sortCurrency || b.currency} onChange={v => apply({ sortCurrency: v })}/><span>在全部筛选结果中{金额排序 === "amount-asc" ? "升序" : "降序"}排列；其他币种不相加</span></Space>}</>}
         分页={{
           当前页: page,
           每页: pageSize,
