@@ -1,4 +1,5 @@
-import { 丢段怎么办 } from "./uploader";
+import { 认录音格式, 格式类型 } from "@/lib/enterprise/coach-rec";
+import { 丢段怎么办, 再传没用, type 队列状态 } from "./uploader";
 // 录音面板（HoldToTalkPanel.tsx）里不依赖组件状态的小工具，拆出来是为了那个文件不超行数基线。
 export type 录法式 = "按住" | "点按";
 const 式键 = "crec-rec-mode";
@@ -41,3 +42,35 @@ export async function 丢或存(id: string, 已传片: number, 令牌: string) {
   return 调(`/api/coach-rec/${id}/${丢段怎么办(已传片)}`, { 令牌 }, 收尾超时毫秒).catch(() => null);
 }
 export const 话 = (x: { 体: Record<string, unknown> }, 默认: string) => (typeof x.体.error === "string" ? x.体.error : 默认);
+
+/**
+ * 这一段传片被拒（任何 4xx，登录过期除外：那个是暂停、自己接着传）时给人看的一句：原因 + 怎么办（T-0871，不许静默丢）。
+ * 段 > 1 = 前面还有录好的；存不下 = 这台设备存不进暂存，关了窗口就没了，只能先另存
+ */
+export function 被拒话(s: 队列状态, x: { 段: number; 存不下: boolean }): string {
+  const 头 = `录音已停下，这一段没传上去（${s.错}）。`;
+  const 前面 = x.段 > 1 ? "；前面录的还在，到草稿条点「保存已传的」就能提交" : "";
+  if (再传没用(s)) return `${头}再传也不会收：先点「另存这段录音」存成文件，再用「传录音文件」单独传一条${前面}`;
+  if (x.存不下) return `${头}这台设备存不下它，关掉这个窗口就没了：先点「另存这段录音」；已传上去的到草稿条点「保存已传的」`;
+  return `${头}片还留在这台设备上：${s.错码 === 403 || s.错码 === 404 ? "恢复以后" : ""}到草稿条点「接着传」，也可以先点「另存这段录音」${x.段 > 1 ? "；处理完之前这个窗口不能再录" : ""}`;
+}
+
+/** 从第 0 片起连着、一片不缺的段才拼得成能放的文件（中间的片没有文件头，单独存下来放不了） */
+export function 能另存的段(片们: readonly { 段: number; 片: number; 数据: Blob }[]): { 段: number; 片们: Blob[] }[] {
+  return [...new Set(片们.map((x) => x.段))].sort((a, b) => a - b)
+    .map((段) => ({ 段, 们: 片们.filter((x) => x.段 === 段).sort((a, b) => a.片 - b.片) }))
+    .filter((x) => x.们.every((y, i) => y.片 === i))
+    .map((x) => ({ 段: x.段, 片们: x.们.map((y) => y.数据) }));
+}
+/** 把一段的片拼成一个文件存到这台设备：扩展名按文件头认，之后能用「传录音文件」传上来 */
+export async function 另存一段(x: { 段: number; 片们: readonly Blob[] }): Promise<void> {
+  const 格式 = 认录音格式(new Uint8Array(await x.片们[0].slice(0, 16).arrayBuffer()));
+  const url = URL.createObjectURL(new Blob([...x.片们], { type: 格式 ? 格式类型[格式] : "application/octet-stream" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `录音-第${x.段}段.${格式 ?? "bin"}`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}

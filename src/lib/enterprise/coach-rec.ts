@@ -99,9 +99,15 @@ export const 音频保留天 = 180;
 export function 草稿起点(r: { status: string; endedAt: Date | null; updatedAt: Date }): Date {
   return r.status === "上传中" ? r.updatedAt : r.endedAt ?? r.updatedAt;
 }
-export const 草稿到期 = (r: { status: string; endedAt: Date | null; updatedAt: Date }): Date => new Date(草稿起点(r).getTime() + 草稿保留天 * 天毫秒);
-export const 草稿该提醒 = (r: { status: string; endedAt: Date | null; updatedAt: Date }, 现在: number): boolean => 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
-export const 草稿该删 = (r: { status: string; endedAt: Date | null; updatedAt: Date }, 现在: number): boolean => 现在 - 草稿起点(r).getTime() >= 草稿保留天 * 天毫秒;
+type 草稿行 = { status: string; endedAt: Date | null; updatedAt: Date; remindedAt: Date | null };
+/** 这一次到期提醒过没有（T-0871）：提醒时刻晚于现在的起点才算；早于起点的是上一次到期的旧提醒（之后补录、丢段、回到待提交把起点推后了） */
+export const 草稿提醒过 = (r: 草稿行): boolean => !!r.remindedAt && r.remindedAt.getTime() > 草稿起点(r).getTime();
+/** 哪一刻删：起点 + 7 天；提醒晚了的（服务停过、开关关过）从提醒那刻起再留满一天 */
+export const 草稿到期 = (r: 草稿行): Date =>
+  new Date(Math.max(草稿起点(r).getTime() + 草稿保留天 * 天毫秒, 草稿提醒过(r) ? r.remindedAt!.getTime() + (草稿保留天 - 草稿提醒天) * 天毫秒 : 0));
+export const 草稿该提醒 = (r: 草稿行, 现在: number): boolean => !草稿提醒过(r) && 现在 - 草稿起点(r).getTime() >= 草稿提醒天 * 天毫秒;
+/** 没提醒过的一律不删（先提醒、满一天再删） */
+export const 草稿该删 = (r: 草稿行, 现在: number): boolean => 草稿提醒过(r) && 现在 >= 草稿到期(r).getTime();
 export const 音频该删 = (r: { createdAt: Date }, 现在: number): boolean => 现在 - r.createdAt.getTime() >= 音频保留天 * 天毫秒;
 /** 系统自动删的（到期、项目进公海 / 回收站、成员停用）：error 带这个头，清理一轮删完文件按它给录的人发通知 */
 export const 自动删头 = "【自动删除】";

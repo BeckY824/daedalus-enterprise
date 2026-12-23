@@ -81,7 +81,7 @@ it("编号晚到：编号一到就把攒着的片写进暂存", async () => {
   q.停();
 });
 
-it("服务器明说不行（4xx）或调用方叫停：清掉这条录音的暂存，别的录音不动", async () => {
+it("服务器明说不行（4xx）：片留着（T-0871）；调用方叫停：清掉这条录音的暂存，别的录音不动", async () => {
   const 存 = 建内存片存储();
   await 存.存({ 账号: "u1", 录音: "别条", 段: 1, 片: 0 }, 块(5));
   const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(415, { error: "格式不对" })) as typeof fetch });
@@ -89,6 +89,9 @@ it("服务器明说不行（4xx）或调用方叫停：清掉这条录音的暂�
   q.放(1, 0, 块(10));
   await vi.advanceTimersByTimeAsync(50);
   expect(q.状态().错).toBe("格式不对");
+  expect(键们(存).sort()).toEqual(["u1/c1/1/0", "u1/别条/1/0"].sort());
+  q.停();
+  await vi.advanceTimersByTimeAsync(10);
   expect(键们(存)).toEqual(["u1/别条/1/0"]);
   const q2 = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 回(503)) as typeof fetch });
   q2.给编号("c2");

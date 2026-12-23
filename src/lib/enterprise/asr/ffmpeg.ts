@@ -5,6 +5,7 @@
  *   - 多段（被打断后接着录的）用 concat 接成一个；只转封装（-c:a copy），按编码选腾讯云收的封装：
  *     aac → m4a、mp3 → mp3、opus → ogg（webm 腾讯云不收，转成 ogg）、amr → amr、flac → flac、pcm → wav
  *   - 编码腾讯云不收（vorbis 等）、多声道（16k 引擎只收单声道）、采样率在 8k 和 16k 之间的，才重新编码成 m4a（AAC 单声道）
+ *   - 各段编码 / 采样率 / 声道不一样的（补录换了设备、浏览器，T-0871）：concat 分离器会接坏，改用 concat 滤镜逐段解码、统一成单声道同一采样率再编码成 m4a
  *   - 只转封装失败的（分片 mp4、时间戳乱的）退一步重新编码，再失败才算规整不了
  * 时长：规整后的文件 ffprobe 读；读不出（webm 头里常没有时长）就整段解一遍按解到哪算
  * 切段（签名地址取不了时的退路）：-f segment -c copy 切成每段 ≤ 上限字节，按每段实际时长累加出起点
@@ -101,13 +102,33 @@ const 转封装 = (编码: string | null): { 格式: "m4a" | "mp3" | "ogg" | "am
 
 export type 规整结果 = { 文件: string; 格式: "m4a" | "mp3" | "ogg" | "amr" | "flac" | "wav"; 采样率: number | null; 时长毫秒: number | null; 重编码: boolean };
 
+/** 各段格式不一样的：每段各开一路输入、各自解码，统一成单声道 + 同一采样率后按顺序接起来，编码成 asr.m4a */
+async function 混合规整(段们: readonly string[], 头们: readonly 探到[], 出目录: string, env: 环境): Promise<规整结果> {
+  const 最高 = Math.max(...头们.map((x) => x.采样率 ?? 0));
+  const 率 = 最高 <= 0 ? 48000 : 最高 <= 8000 ? 8000 : Math.min(48000, Math.max(16000, 最高));
+  const 出 = path.join(出目录, "asr.m4a");
+  await fsp.rm(出, { force: true });
+  const 滤 = `${段们.map((_, i) => `[${i}:a:0]aresample=${率},aformat=sample_fmts=fltp:sample_rates=${率}:channel_layouts=mono[a${i}]`).join(";")};${段们.map((_, i) => `[a${i}]`).join("")}concat=n=${段们.length}:v=0:a=1[out]`;
+  try {
+    await 跑(ffmpeg(env), ["-hide_banner", "-nostdin", "-y", ...段们.flatMap((f) => ["-i", path.resolve(f)]), "-filter_complex", 滤, "-map", "[out]", "-map_metadata", "-1", "-c:a", "aac", "-b:a", "48k", "-f", "mp4", "-movflags", "+faststart", 出]);
+  } catch (e) {
+    await fsp.rm(出, { force: true });
+    throw e;
+  }
+  const 后 = await 探(出, env);
+  return { 文件: 出, 格式: "m4a", 采样率: 后.采样率 ?? 率, 时长毫秒: 后.时长毫秒 ?? (await 解出时长(出, env)), 重编码: true };
+}
+
 /**
  * 把一条录音的几段（按顺序）规整成 出目录/asr.<格式> 一个文件。已经有这个文件的先删（重试时重做，不认半截）。
  * 出错抛 Error（话给日志，不带业务内容；给人看的话由调用方写「录音文件处理不了」）
  */
 export async function 规整(段们: readonly string[], 出目录: string, env: 环境 = process.env): Promise<规整结果> {
   if (!段们.length) throw new Error("没有录音文件");
-  const 头 = await 探(段们[0], env);
+  const 头们: 探到[] = [];
+  for (const f of 段们) 头们.push(await 探(f, env));
+  const 头 = 头们[0];
+  if (头们.some((x) => x.编码 !== 头.编码 || x.采样率 !== 头.采样率 || x.声道 !== 头.声道)) return 混合规整(段们, 头们, 出目录, env);
   const 封 = 转封装(头.编码);
   const 要重编 = !封 || (头.声道 ?? 1) > 1 || (头.采样率 !== null && 头.采样率 > 8000 && 头.采样率 < 16000);
   const 输入参数: string[] = [];

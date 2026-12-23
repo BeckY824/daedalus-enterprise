@@ -5,7 +5,7 @@
  */
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { 建片队列 } from "@/components/CoachRecorder/uploader";
+import { 建片队列, 再传没用 } from "@/components/CoachRecorder/uploader";
 import { 建内存片存储, 清到期暂存, 清死暂存, 按录音分组, 记存不下, 有存不下记号, type 服务端状态, type 片存储 } from "@/components/CoachRecorder/chunk-store";
 import { 开机清暂存, 查服务端状态 } from "@/components/CoachRecorder/stash-sweep";
 import { 别窗在录, 占录音锁 } from "@/components/CoachRecorder/rec-lock";
@@ -114,20 +114,21 @@ it("开机清暂存：没有 IndexedDB（库 = null）回 0；查服务端状态
   expect(await 查服务端状态("c1", 取(() => { throw new TypeError("断网"); }))).toBe("未知");
 });
 
-it("切换视图的 403 和 404 / 409 一样：不清片；本应用 JSON 带 error 的别的 4xx 照清；网关自己的 400 / 413（HTML / 空体）不清", async () => {
+it("切换视图的 403 和 404 / 409 一样：不清片；本应用 JSON 带 error 的别的 4xx、网关自己的 400 / 413（HTML / 空体）也都不清（T-0871：不许静默丢）；再传没用 只认本应用明说的", async () => {
   const 网关 = (码: number) => new Response("<html><body>Request Entity Too Large</body></html>", { status: 码, headers: { "content-type": "text/html" } });
   const 例: [number, () => Response, boolean][] = [
     [403, () => 回(403, { error: "不行" }), false], [404, () => 回(404, { error: "不行" }), false], [409, () => 回(409, { error: "不行" }), false],
-    [400, () => 回(400, { error: "不行" }), true], [415, () => 回(415, { error: "格式不对" }), true],
+    [400, () => 回(400, { error: "不行" }), true], [413, () => 回(413, { error: "录音超过 200MB" }), true], [415, () => 回(415, { error: "格式不对" }), true],
     [400, () => 网关(400), false], [413, () => 网关(413), false], [413, () => new Response(null, { status: 413 }), false], [400, () => 回(400, { message: "没有 error 字段" }), false],
   ];
-  for (const [码, 造, 清掉] of 例) {
+  for (const [码, 造, 没用] of 例) {
     const 存 = 建内存片存储();
     const q = 建片队列({ 每秒字节: 3000, 账号: "u1", 存储: 存, 取: (async () => 造()) as typeof fetch });
     q.给编号("c1");
     q.放(1, 0, 块(10));
     await vi.advanceTimersByTimeAsync(50);
-    expect(存.全部().length, `状态码 ${码} 清掉=${清掉}`).toBe(清掉 ? 0 : 1);
+    expect(存.全部().length, `状态码 ${码} 片要留着`).toBe(1);
+    expect(再传没用(q.状态()), `状态码 ${码} 再传没用=${没用}`).toBe(没用);
     expect(q.状态().错码).toBe(码); // 都停下报错，片留不留是另一回事
     expect(q.状态().错).not.toBeNull();
   }
