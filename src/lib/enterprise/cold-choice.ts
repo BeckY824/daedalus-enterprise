@@ -33,6 +33,8 @@ import { 是仅记录用 } from "@/lib/project/system-created";
 import { 读冷项目们 } from "./tri-state-detail";
 import { 通知里的客户名 } from "./notice-mask";
 import { 看全部 } from "@/lib/team-scope";
+import { 分段查 } from "@/lib/sql-chunk";
+import { 等复核的 } from "@/lib/project/lead-verify-guard";
 import { 冷档of, 冷项目新口径开关, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
 
@@ -81,6 +83,16 @@ export async function 暂不出的客户们(项目们: readonly { customerId: st
 }
 
 /**
+ * 卡、列表、汇总同一个「线索验证没走完」判断（T-0884）：等复核（市场复核 / 总管理终判）、复核有结果等负责人处理（销售终验 / 认领）时，
+ * 结束和放回都被 等复核拦 拦着，三选一没得选，先不出；验证走完（pending 清空）项目还冷的照常出。回 项目 id → 列表「现在哪个节点」那句
+ */
+export async function 验证中的项目们(ids: readonly string[]): Promise<Map<string, string>> {
+  if (!ids.length) return new Map();
+  const 行 = await 分段查([...ids], (段) => 看全部(() => prisma.entLeadVerify.findMany({ where: { projectId: { in: 段 }, pending: { not: null } }, select: { projectId: true, pending: true } })));
+  return new Map(行.map((v) => [v.projectId, (等复核的 as readonly string[]).includes(v.pending!) ? "已送复核，等复核结果" : "复核有结果了，等负责人在「线索验证」里处理"]));
+}
+
+/**
  * 结束这个项目后这家客户会不会按成交客户算（E-909）：结束的是名下最后一个没结束的项目、客户又曾有订单做完。
  * 判断复用现有成交条件（成交条件满足，M-公海-21 / M-公海-22）；客户钟已经记过成交（dealDay）的不再提示。回 N = 组织规则「成交 · 活跃段」（N 天没动静才进沉睡待定），不满足回 null
  */
@@ -120,7 +132,7 @@ export async function 读本轮(projectId: string, 天: number, 现在: Date, �
 
 /**
  * 这个项目现在要不要出三选一卡（项目页 / 冷项目列表用）；不在条件内 = null。现在可注入。
- * 条件：开关开、线索 / 商机、没结局、不在公海、没删、客户没删 / 不在公海 / 活跃、有负责人且负责人在职（停用的由原直属上级安排，不出卡）、客户不在驻场暂缓 / 离职交接中、冷天数 >= 本次出卡天数
+ * 条件：开关开、线索 / 商机、没结局、不在公海、没删、客户没删 / 不在公海 / 活跃、有负责人且负责人在职（停用的由原直属上级安排，不出卡）、客户不在驻场暂缓 / 离职交接中、线索验证没在走、冷天数 >= 本次出卡天数
  */
 export async function 读三选一卡(projectId: string, 我: string, 现在: Date = new Date()): Promise<三选一卡 | null> {
   if (!新功能开着(冷项目三选一开关)) return null;
@@ -137,6 +149,7 @@ export async function 读三选一卡(projectId: string, 我: string, 现在: Da
   const 规则 = await 生效组织规则();
   const { n, 起 } = await 读本轮(p.id, 天, 现在, 冷档(规则), 冷.动静日);
   if (n > 顺延上限 || 天 < 起) return null;
+  if ((await 验证中的项目们([p.id])).has(p.id)) return null;
   // 客户同一天进公海的，项目跟客户一起进，不用选（E-1279 1A）
   if ((await 同日进公海的项目们([{ id: p.id, customerId: p.customerId, 起日: 到档起日(beijingDay(现在), 天, 起) }], 现在)).has(p.id)) return null;
   const 能选 = p.ownerId === 我;
@@ -186,8 +199,13 @@ export async function 冷项目继续跟(me: Parameters<typeof 能管项目>[0],
   return { ok: true, 已顺延: 新 };
 }
 
+/** 选了「结束项目」记成哪一种：只是送了复核的（终止项目进程 回里带 送复核 = 送给谁）照实写，当场结束的才写「结束项目」 */
+export type 三选一结束写法 = "结束项目" | "结束项目（待市场复核）" | "结束项目（待管理员最终确认）";
+export const 结束写法of = (送复核?: "市场复核" | "总管理终判"): 三选一结束写法 =>
+  !送复核 ? "结束项目" : 送复核 === "总管理终判" ? "结束项目（待管理员最终确认）" : "结束项目（待市场复核）";
+
 /** 三选一审计（三个动作都记，次日汇总读它通知直属上级）。detail 带负责人 / 线 / 客户名 */
-export async function 记三选一(me: Parameters<typeof 能管项目>[0], projectId: string, 选: "结束项目" | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = ""): Promise<void> {
+export async function 记三选一(me: Parameters<typeof 能管项目>[0], projectId: string, 选: 三选一结束写法 | "放回公海" | "继续跟" | "放回公海（待上级审批）", 附 = ""): Promise<void> {
   const p = await 看全部(() => prisma.project.findUnique({ where: { id: projectId }, select: { name: true, customer: { select: { id: true, salesOwnerId: true, name: true, shortName: true, customerNo: true, bizLine: true } } } }));
   await recordAudit({
     user: me as never, action: "update", entity: "Project", entityId: projectId,

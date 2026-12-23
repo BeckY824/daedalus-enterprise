@@ -27,14 +27,14 @@ import { 主题写 } from "@/lib/team-scope";
 import { recordAudit } from "@/lib/audit";
 import { getSetting } from "@/lib/settings";
 import { 录音点评开着 } from "./coach-rec-db";
-import { 时长上限毫秒 } from "./coach-rec";
+import { 时长上限毫秒, 记坏段, 坏段话 } from "./coach-rec";
 import { 录音根, 录音相对目录, 认录音文件, 只留规整件 } from "./coach-rec-store";
 import { 签取文件地址 } from "./coach-rec-sign";
 import { 站点源 } from "./feishu-jsapi";
 import { 录音没整理成通知, 录音整理好了通知 } from "./notice-sources";
 import { AI整理, 没听清话, 回的不对错 } from "./coach-rec-summary";
 import { 选通道, 通道错, 请求体上限字节, type 转写通道, type 转写句, type 交的音频 } from "./asr/channel";
-import { 规整, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
+import { 规整, 全坏错, 切段, 采样档, ffmpeg自检, 读时长, type 规整结果 } from "./asr/ffmpeg";
 import { 清理一轮, 清理间隔毫秒 } from "./coach-rec-housekeep";
 import { 计量调用, 取预估点数, 转写点数, 点数不足错, 本月点数用完错, 转写前判月上限, 请求号错, 记漏记, type 计量参数 } from "@/lib/enterprise/credit-meter";
 
@@ -57,9 +57,9 @@ export const 钟间隔毫秒 = 5_000;
 export const 最短毫秒 = 1_000;
 
 type 任务 = { t: string; 起: number };
-const 选 = { id: true, projectId: true, authorId: true, status: true, format: true, segCount: true, audioPath: true, durationMs: true, sampleRate: true, asrTaskId: true, asrSubmittedAt: true, createdAt: true } as const;
+const 选 = { id: true, projectId: true, authorId: true, status: true, format: true, segCount: true, audioPath: true, durationMs: true, sampleRate: true, asrTaskId: true, asrSubmittedAt: true, createdAt: true, interrupts: true } as const;
 type 行 = { id: string; projectId: string; authorId: string; status: string; format: string | null; segCount: number; audioPath: string | null; durationMs: number | null; sampleRate: number | null;
-  asrTaskId: string | null; asrSubmittedAt: Date | null; createdAt: Date };
+  asrTaskId: string | null; asrSubmittedAt: Date | null; createdAt: Date; interrupts: string | null };
 
 type 内存 = { 退避: Map<string, { 次: number; 下次: number }>; 上次查: Map<string, number>; 在跑: boolean; 整理在跑: boolean; 钟?: ReturnType<typeof setInterval>;
   /** 整理好了但写库一直失败的（连 整理失败 也写不进）：到这个时刻以前不再拿出来整理（不每 5 秒重调一次模型，PR5 审查） */
@@ -147,6 +147,8 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
       规 = await 规整(原!, 目录);
     } catch (e) {
       console.warn(`[录音转写] ${r.id} 规整失败：${e instanceof Error ? e.message.slice(0, 200) : e}`);
+      if (e instanceof 全坏错) return 失败(r, `录的 ${原!.length} 段每一段都坏了，放不出声音，转不了`);
+      if (原!.length > 1) return 失败(r, "录音文件处理不了，录音都还留着，可以点「重试整理」；还不行请联系系统管理员"); // 几段的不叫人整条不要：好的段可能还救得回来（T-0871）
       return 失败(r, "录音文件处理不了（可能文件坏了或者不是录音），可以删掉重新传");
     }
   }
@@ -160,7 +162,7 @@ async function 交一条(r: 行, 通道: 转写通道 | null, 现在: number): P
   const 相对 = path.relative(录音根(), 规.文件);
   await 主题写(() => prisma.entCoachRecording.updateMany({
     where: { id: r.id, status: "转写中" },
-    data: { audioPath: 相对, format: 规.格式, durationMs: 规.时长毫秒, sampleRate: 规.采样率 },
+    data: { audioPath: 相对, format: 规.格式, durationMs: 规.时长毫秒, sampleRate: 规.采样率, ...(现成 ? {} : { interrupts: 记坏段(r.interrupts, 规.坏段 ?? []) }) },
   }));
   const 档 = 采样档(规.采样率);
   const 大小 = (await fsp.stat(规.文件)).size;
@@ -356,7 +358,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
   const r = await defaultClient.entCoachRecording.findFirst({
     where: { status: "整理中", deletedAt: null, ...(别碰.length ? { id: { notIn: 别碰 } } : {}) },
     orderBy: { updatedAt: "asc" },
-    select: { id: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true },
+    select: { id: true, projectId: true, authorId: true, transcript: true, speakers: true, asrTaskId: true, asrSubmittedAt: true, endedAt: true, interrupts: true },
   });
   if (!r) return 0;
   if (!r.transcript) {
@@ -396,7 +398,7 @@ export async function 整理一轮(opt: { 整理?: typeof AI整理; 现在?: num
     return 1;
   }
   整理别碰().delete(r.id);
-  if (改.count === 1) await 录音整理好了通知(r.authorId, { id: r.id, projectId: r.projectId });
+  if (改.count === 1) await 录音整理好了通知(r.authorId, { id: r.id, projectId: r.projectId }, 坏段话(r.interrupts));
   return 1;
 }
 

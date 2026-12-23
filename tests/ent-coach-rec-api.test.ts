@@ -7,7 +7,7 @@
  *   - 越权：别人的录音传片、看进度、传完、放弃一律 404（不露编号在不在）；听原声只给录的人（发出后另给负责人）
  *   - 每片重判：开始以后丢了上下级关系、项目进了公海，下一片就拒
  *   - 大小：开始报 >200MB 拒；一片 >5MB 拒；传的比报的多拒；没传齐不能传完
- *   - 格式：每段第 0 片按文件头认，认不出的拒收、当场删；一片都没收就被拒的整条放弃（不留空的上传中）
+ *   - 格式：每段第 0 片按文件头认，认不出的拒收、当场删；传文件一片都没收就被拒的整条放弃（不留空的上传中）；录音各段格式可以不一样（T-0871）
  *   - 传完同时只许一个（审查必修 1）：两个传完并发 / 晚 20–60ms，文件逐字节对、库里待提交、只记一条留痕；
  *     别的进程占着位（endedAt 未过期）时回 409 且不收新片，占位过期了能接手；传完以后再传完回现状
  *   - 收一片 60 秒没来字节就停（片读超时）、不留临时文件；每人同时最多 2 片
@@ -66,6 +66,7 @@ import { 规则 } from "@/lib/enterprise/rules";
 import { invalidateSettingsCache } from "@/lib/settings";
 import { 视图票, 签视图票 } from "@/lib/enterprise/view-as";
 import { 录音点评开关键 } from "@/lib/enterprise/coach-rec-db";
+import { 取原声 } from "@/lib/enterprise/coach-rec-read";
 import { 读项目主题 } from "@/lib/enterprise/coach-topic-db";
 import { 录音根, 写片, 片读超时 } from "@/lib/enterprise/coach-rec-store";
 import { 占片位, 还片位 } from "@/app/api/coach-rec/common";
@@ -456,7 +457,7 @@ describe("开关开着：传、传完、续传、放弃", () => {
     expect(await raw.entCoachRecording.count({ where: { authorId: 人.教练, status: "上传中" } })).toBe(0);
   });
 
-  it("录音多段：每段第 0 片都核文件头；第 2 段认不出 / 格式和第 1 段不一样都拒，已收的不动", async () => {
+  it("录音多段：每段第 0 片都核文件头；第 2 段认不出就拒，格式和第 1 段不一样照收（T-0871），已收的不动", async () => {
     当("教练");
     const id = ((await 开一条(项目, { sourceKind: "网页录" })).体.录音 as { id: string }).id;
     expect((await 片(id, 0, 字节(100))).status).toBe(200);
@@ -465,9 +466,7 @@ describe("开关开着：传、传完、续传、放弃", () => {
     // 网页录说录音的话，不说「文件」（跟进 11-22）
     expect(认不出.体.error).toBe("这一段录音的格式认不出来");
     const 不一样 = await 片(id, 0, 字节(100, new Uint8Array(Buffer.from("OggS"))), "2");
-    expect(不一样.status).toBe(415);
-    expect(不一样.体.error).toContain("格式不一样");
-    expect((await 片(id, 0, 字节(100), "2")).status).toBe(200);
+    expect(不一样.status).toBe(200);
     expect((await 看(id)).体.录音).toMatchObject({ status: "上传中", 格式: "m4a", 已收片: [{ 段: 1, 片: 0, 字节: 100 }, { 段: 2, 片: 0, 字节: 100 }] });
   });
 
@@ -824,7 +823,7 @@ describe("录音 PR3：补段、丢段、打断", () => {
     expect(await raw.entCoachRecording.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "待提交" });
   });
 
-  it("PR3 审查：飞书原生录第一段（wav），再切网页录补一段（webm）→ 只拒这一片 415，前一段不丢、整条不放弃", async () => {
+  it("PR3 审查：飞书原生录第一段（wav），再切网页录补一段（webm）→ 照收，两段各按自己的格式存、各自能听（T-0871）", async () => {
     当("教练");
     const 头wav = new Uint8Array(Buffer.from("RIFF\0\0\0\0WAVE", "binary"));
     const id = ((await 开一条(项目, { sourceKind: "飞书原生录", fileName: undefined, bytes: undefined, mime: undefined })).体.录音 as { id: string }).id;
@@ -832,17 +831,25 @@ describe("录音 PR3：补段、丢段、打断", () => {
     expect((await 完(id)).体.录音).toMatchObject({ status: "待提交", 段数: 1, 格式: "wav" });
     expect((await 续录(id)).status).toBe(200);
     const 网页段 = await 片(id, 0, 字节(100, new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])), "2");
-    expect(网页段.status).toBe(415);
-    expect(网页段.体.error).toContain("格式不一样");
+    expect(网页段.status).toBe(200);
     const 行 = await raw.entCoachRecording.findUniqueOrThrow({ where: { id } });
     expect(行).toMatchObject({ status: "上传中", segCount: 1, deletedAt: null, bytes: 120 });
     const 目录 = path.join(录音根(), 行.createdAt.toISOString().slice(0, 7).replace("-", ""), id);
     expect(fs.existsSync(path.join(目录, "seg-01.wav"))).toBe(true);
-    // 11-23：被拒的这段一片都没收，片目录 seg-02 一起删，不留空目录
-    expect(fs.existsSync(path.join(目录, "seg-02"))).toBe(false);
-    // 丢掉这段 → 回到待提交，第 1 段还能听、能交
-    expect((await 丢(id)).体.录音).toMatchObject({ status: "待提交", 段数: 1, 总字节: 120 });
-    expect(fs.existsSync(path.join(目录, "seg-01.wav"))).toBe(true);
+    // 上次拼好没落库剩下的同段旧格式文件：拼的时候清掉，一段只留一个文件
+    fs.writeFileSync(path.join(目录, "seg-02.wav"), "旧");
+    expect((await 完(id)).体.录音).toMatchObject({ status: "待提交", 段数: 2, 总字节: 220, 格式: "wav" });
+    expect(fs.readdirSync(目录).filter((f) => f.startsWith("seg-")).sort()).toEqual(["seg-01.wav", "seg-02.webm"]);
+    const 人们 = { id: 人.教练, name: "教练", role: "ADMIN" };
+    expect(await 取原声(人们, id, "1")).toMatchObject({ ok: true, 类型: "audio/wav", 大小: 120 });
+    expect(await 取原声(人们, id, "2")).toMatchObject({ ok: true, 类型: "audio/webm", 大小: 100 });
+  });
+
+  it("T-0871：录音的第一片认不出格式 → 415，但这一条留着（本机那一段还能从草稿条另存），不自动放弃", async () => {
+    当("教练");
+    const id = ((await 开一条(项目, { sourceKind: "网页录" })).体.录音 as { id: string }).id;
+    expect((await 片(id, 0, 字节(100, new Uint8Array(Buffer.from("<html>"))))).status).toBe(415);
+    expect(await raw.entCoachRecording.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: "上传中", deletedAt: null });
   });
 
   it("PR3 审查：补段时 200MB 总量连前面拼好的段一起算", async () => {

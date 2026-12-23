@@ -1097,13 +1097,13 @@ export async function 录音没整理成通知(authorId: string, r: { id: string
  * 链接带 crec=<录音编号>：点开回到客户页（项目页按原规则跳客户页、带上参数），沟通卡上的草稿条认出这一条就直接打开确认框。
  * 键带录音编号和时刻：重新整理一次又好了，各算一条
  */
-export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string }): Promise<void> {
+export async function 录音整理好了通知(authorId: string, r: { id: string; projectId: string }, 坏话: string | null = null): Promise<void> {
   await 稳("录音整理好了通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     await notify([authorId], {
       kind: "录音",
       title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评整理好了`,
-      body: `到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿 ${草稿保留天} 天后自动删除`,
+      body: `${坏话 ? `${坏话}。` : ""}到项目详情「沟通记录」卡顶上的录音草稿里确认主题和要点，没问题就发出；没发出的草稿 ${草稿保留天} 天后自动删除`,
       link: `/projects/${r.projectId}?crec=${r.id}`,
       key: `coach-rec-ready:${r.id}:${分钟()}`,
     });
@@ -1112,9 +1112,12 @@ export async function 录音整理好了通知(authorId: string, r: { id: string
 
 /**
  * 录音点评草稿明天到期（PR6，清理一轮在第 6 天发）：只给录的人。标题只写项目名；正文写哪天删、去哪发出。
- * 键带草稿起点：同一条重新整理过（起点变了）再到期，各算一条
+ * 键带草稿起点：同一条重新整理过（起点变了）再到期，各算一条。
+ * 回：通知表里有没有这一条（这次写的、以前写过的都算）——没写成的不能当提醒过（T-0871）
  */
-export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; status: string }, 到期: Date, 起点: Date): Promise<void> {
+export async function 录音草稿快到期通知(authorId: string, r: { id: string; projectId: string; status: string }, 到期: Date, 起点: Date): Promise<boolean> {
+  const key = `coach-rec-expire-soon:${r.id}:${起点.getTime()}`;
+  let 有了 = false;
   await 稳("录音草稿快到期通知", async () => {
     const p = await 看全部(() => prisma.project.findUnique({ where: { id: r.projectId }, select: { name: true } }));
     const 哪天 = businessDayjs(到期).format("M 月 D 日 HH:mm");
@@ -1123,9 +1126,11 @@ export async function 录音草稿快到期通知(authorId: string, r: { id: str
       title: `你在项目「${p?.name ?? "（项目不在了）"}」的录音点评草稿明天到期`,
       body: `没发出的草稿放满 ${草稿保留天} 天自动删除（约 ${哪天}）：到项目详情「沟通记录」卡顶上的录音草稿里${r.status === "待确认" ? "确认发出" : r.status === "待提交" ? "提交整理" : "处理"}，不要了可以直接删掉`,
       link: r.status === "待确认" ? `/projects/${r.projectId}?crec=${r.id}` : `/projects/${r.projectId}`,
-      key: `coach-rec-expire-soon:${r.id}:${起点.getTime()}`,
+      key,
     });
+    有了 = !!(await prisma.entNotice.findUnique({ where: { userId_dedupeKey: { userId: authorId, dedupeKey: key } }, select: { id: true } }));
   });
+  return 有了;
 }
 
 /** 录音点评被系统自动删了（PR6：草稿到期、项目进公海 / 回收站）：只给录的人，正文是为什么（不带转写、文件名） */

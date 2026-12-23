@@ -405,6 +405,17 @@ describe("额度", () => {
     expect(日志.join("\n")).not.toContain("upstream-key");
   });
 
+  it("回显的 Key 恰好跨在 500 字截断处：不露半截（先抹再截）", async () => {
+    const { token } = await 建账号带令牌();
+    vi.stubGlobal("fetch", async () => new Response("x".repeat(492) + "upstream-key", { status: 400 }));
+    const w = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { POST } = await import("@/app/api/gateway/v1/chat/completions/route");
+    const 正文 = await (await POST(请求(token, 一次问话))).text();
+    w.mockRestore();
+    expect(正文).toContain("xxxx"); // 走到了接上游原文那一支
+    expect(正文).not.toContain("upstream");
+  });
+
   it("普通问答空白正文且没有工具调用：不保留扣次", async () => {
     const { token, acc } = await 建账号带令牌();
     vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ choices: [{ message: { content: "   " }, finish_reason: "stop" }] })));

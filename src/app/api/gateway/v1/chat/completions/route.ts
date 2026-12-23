@@ -262,7 +262,7 @@ async function 处理请求(req: Request) {
       中转站余额不足回的是 400（b.ai：insufficient_user_quota，10-17 实验把线上余额花光那次），
       OpenAI 是 429 insufficient_quota——不管哪个状态码，认出来就是我们的锅，并且打告警（lib/upstream-alert.ts）
     */
-    const text = 抹掉密钥((await upstream.text()).slice(0, 500), process.env.GATEWAY_API_KEY);
+    const text = 抹掉密钥(await upstream.text(), process.env.GATEWAY_API_KEY).slice(0, 500);
     const 余额不够 = 是余额不足(text);
     const 我们的锅 = [401, 402, 403, 404].includes(upstream.status) || 余额不够;
     if (upstream.status >= 500 || upstream.status === 429 || upstream.status === 408 || 我们的锅) {

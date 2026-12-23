@@ -20,7 +20,7 @@ import { 分段查 } from "@/lib/sql-chunk";
 import { 找条线总管理, 找直属上级, 本人在职 } from "./tri-state-people";
 import { 冷档of, 冷项目再提间隔 as 再提间隔常量, 冷项目客户条件 } from "./cold-days";
 import { 同日进公海的项目们, 到档起日 } from "./cold-same-day";
-import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们 } from "./cold-choice";
+import { 看不到客户写法, 冷项目三选一开关, 本轮三选一, 顺延上限, 三选一审计前缀, 能再顺延, 暂不出的客户们, 验证中的项目们 } from "./cold-choice";
 import { 首页卡的人 } from "@/lib/project/home-cards-db";
 
 /** 一行：某位客户名下、同一位负责人的几个冷项目（同一档） */
@@ -142,8 +142,10 @@ export async function 冷项目分档(org: 组织, 规则: 组织规则, 现在:
   if (待选候选.length) {
     const 今 = beijingDay(现在);
     const 同日 = await 同日进公海的项目们(待选候选.map((x) => ({ id: x.p.id, customerId: x.p.customerId, 起日: 到档起日(今, x.天, x.起) })), 现在);
+    // 线索验证没走完的（已送复核等）：没得选，不出（同卡、同列表，T-0884）
+    const 验证 = await 验证中的项目们(待选候选.map((x) => x.p.id));
     for (const { p, 天, n } of 待选候选) {
-      if (同日.has(p.id)) continue;
+      if (同日.has(p.id) || 验证.has(p.id)) continue;
       const k = `${p.customerId}\n${p.ownerId}`;
       并(待选行们, `${k}\n待选`, 天, p);
       if (!能再顺延(n)) 并(用满行们, `${k}\n用满`, 天, p);

@@ -16,7 +16,7 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { 附件目录 } from "@/lib/attachments";
-import { 是录音编号, 录音月份, 是录音格式, 片上限字节, 片读超时毫秒, 片总时长毫秒, type 录音格式 } from "./coach-rec";
+import { 是录音编号, 录音月份, 是录音格式, 认录音格式, 片上限字节, 片读超时毫秒, 片总时长毫秒, type 录音格式 } from "./coach-rec";
 
 /** 数据目录下的 coach-rec/（和 attachments/ 同级） */
 export function 录音根(): string {
@@ -157,6 +157,7 @@ export async function 删段片(dir: string, 段: number): Promise<void> {
 
 /**
  * 把一段的片按片号接起来写成 seg-NN.<格式>（.tmp → fsync → 改名），再删片目录。回相对 录音根 的路径。
+ * 同一段别的格式的旧文件（拼好了没落库、又换设备重录的）一起删，一段只留一个文件。
  * 只是字节相接：传文件切的片接回去就是原文件；网页录 MediaRecorder 的分片接起来也是一份完整的（PR3）。转封装、多段拼接是 PR4 的 ffmpeg
  */
 export async function 拼段(r: { id: string; createdAt: Date }, 段: number, 格式: 录音格式, 根 = 录音根()): Promise<string> {
@@ -179,8 +180,29 @@ export async function 拼段(r: { id: string; createdAt: Date }, 段: number, �
   }
   await fsp.rename(临时, 正式);
   await 写盘同步目录(dir);
+  for (const f of await fsp.readdir(dir)) if (f !== path.basename(正式) && 段文件名(段).test(f)) await fsp.rm(path.join(dir, f), { force: true });
   await fsp.rm(段目录, { recursive: true, force: true });
   return 相对;
+}
+
+const 段文件名 = (段: number) => new RegExp(`^${段名(段)}\\.[a-z0-9]{2,4}$`);
+/** 拼好的第 N 段在哪、什么格式：各段格式可以不一样（补录换了设备，T-0871），按目录里真有的文件认，不按库里的 format 猜；没有 = null */
+export async function 段文件(r: { id: string; createdAt: Date }, 段: number, 根 = 录音根()): Promise<{ 文件: string; 格式: 录音格式 } | null> {
+  const dir = 录音目录(r, 根);
+  const 名 = (await fsp.readdir(dir).catch(() => [] as string[])).find((f) => 段文件名(段).test(f));
+  const 格式 = 名 ? path.extname(名).slice(1) : null;
+  return 名 && 是录音格式(格式) ? { 文件: path.join(dir, 名), 格式 } : null;
+}
+/** 还没拼的第 N 段是什么格式：读第 0 片的文件头；认不出 = null */
+export async function 片段格式(dir: string, 段: number): Promise<录音格式 | null> {
+  const h = await fsp.open(path.join(dir, 段名(段), 片名(0)), "r").catch(() => null);
+  if (!h) return null;
+  try {
+    const { buffer, bytesRead } = await h.read(new Uint8Array(16), 0, 16, 0);
+    return 认录音格式(buffer.subarray(0, bytesRead));
+  } finally {
+    await h.close();
+  }
 }
 
 /** 放弃 / 删掉：整条录音的目录连片带文件删掉 */

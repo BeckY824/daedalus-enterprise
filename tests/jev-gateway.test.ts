@@ -185,6 +185,13 @@ describe("放行之后", () => {
     expect(文).toContain("****");
   });
 
+  it("回显的 key 恰好跨在 500 字截断处：不露半截（先抹再截）", async () => {
+    const { token } = await 建账号带令牌();
+    vi.stubGlobal("fetch", async () => new Response("x".repeat(485) + "our-jev-key-abcdefgh", { status: 401 }));
+    const { POST } = await import("@/app/api/gateway/v1/systemone/route");
+    expect(await (await POST(请求(token, 一次判断))).text()).not.toContain("our-jev");
+  });
+
   it("打太频繁会被拦成 429", async () => {
     const { token } = await 建账号带令牌();
     假上游([]);
