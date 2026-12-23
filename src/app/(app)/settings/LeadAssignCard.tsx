@@ -145,7 +145,7 @@ export default function LeadAssignCard({ rows, 不限额: 不设配额 = false, 
       {回收上限 && 上限值 && (
         <div className="org-recycle-cap" data-testid="org-recycle-cap">
           <p className="muted org-recycle-cap-note">
-            回收次数上限（按自然月数、每月归零）：被系统收回（超时转走 / 沉睡进公海）的次数满了就暂停接收新客户和分配，不会自动恢复，由他的直属上级确认恢复（没有直属上级时系统管理员确认）。留空 = 不限。改次数只管以后的收回：不会当场暂停谁，已暂停的也不会因此恢复。
+            回收次数上限（按自然月数、每月归零）：被系统收回（超时转走 / 沉睡进公海）的次数满了就暂停接收新客户和分配，不会自动恢复，由他的直属上级确认恢复（没有直属上级时系统管理员确认）。留空 = 不限。改次数只管以后的收回：不会当场暂停谁，已暂停的也不会因此恢复；本月已收回的次数会算进去。
           </p>
           <span className="org-recycle-cap-row">
             <span>超时转走每月</span>

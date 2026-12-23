@@ -248,7 +248,8 @@ it("项目能记：不再问客户明确回复了吗，下一步计划必填，�
     // 卡点没动：类型「暂无卡点」，照样交给服务端判（不生成）；11-19 起不再带标题、描述
     expect(await page.evaluate(() => Reflect.get(window, "__卡点"))).toEqual({ type: "暂无卡点", impact: null, reasons: [] });
     // T-0881：带回新沟通的 id，客户页据此就地读回、计数立刻加 1
-    await expect.poll(() => page.evaluate(() => Reflect.get(window, "__存好"))).toEqual(["f1"]);
+    // 对勾放完（SaveButton 成了留 1400 ms）才交给页面，默认等 1 秒不够
+    await expect.poll(() => page.evaluate(() => Reflect.get(window, "__存好")), { timeout: 10_000 }).toEqual(["f1"]);
     expect(errors).toEqual([]);
   } finally { await page.close(); }
 });

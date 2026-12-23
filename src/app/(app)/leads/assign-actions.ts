@@ -1772,11 +1772,13 @@ export async function 读回收暂停区(): Promise<{ 设置: 回收上限块; �
   const 停 = await 回收暂停们();
   if (!停.size) return { 设置, 暂停们: [] };
   const 看全部 = 是系统管理员(me, org);
-  const 名们 = new Map((await 分段查([...停.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 } }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
+  const 名们 = new Map((await 分段查([...停.keys()], (段) => prisma.user.findMany({ where: { id: { in: 段 }, active: true }, select: { id: true, name: true } }))).map((u) => [u.id, u.name]));
   const 暂停们 = [...停].flatMap(([userId, 本月次数]) => {
+    const name = 名们.get(userId);
+    if (name === undefined) return []; // 已停用的人不列
     const 能确认恢复 = 能解除回收暂停(org, me.id, userId);
     if (!能确认恢复 && !看全部) return [];
-    return [{ userId, name: 名们.get(userId) ?? userId, 本月次数, 能确认恢复, 由: 确认恢复人of(org, userId) ? "直属上级" as const : "系统管理员" as const }];
+    return [{ userId, name, 本月次数, 能确认恢复, 由: 确认恢复人of(org, userId) ? "直属上级" as const : "系统管理员" as const }];
   });
   return { 设置, 暂停们 };
 }
