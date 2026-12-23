@@ -119,9 +119,9 @@ describe("主模型超时后给备用多久（调用方真实参数）", () => {
     expect(用了()).toBeLessThanOrEqual(285_000);
   });
 
-  it("没设备用：分批不加总截止", async () => {
+  it("没设备用：分批也有同一个总截止（T-0894）", async () => {
     vi.stubEnv("LLM_FALLBACK_MODEL", "");
     const { 分批截止 } = await import("@/lib/llm-fallback");
-    expect(分批截止()).toEqual({});
+    expect(分批截止()).toEqual({ 总截止: Date.now() + 285_000 });
   });
 });

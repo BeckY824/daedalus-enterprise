@@ -406,14 +406,14 @@ async function chatOnce(cfg: LlmConfig, system: string, prompt: string, opts: Ch
 /**
  * 读回模型接口的 JSON。读不出来的（酒店 / 公司网的登录页、反代回的 HTML）说人话，不摆英文的 SyntaxError（第二轮 AI）
  */
-async function 读回JSON<T>(res: Response): Promise<T> {
+async function 读回JSON<T>(res: Response, key: string | null | undefined): Promise<T> {
   const text = await res.text();
   try {
     const j = JSON.parse(text) as T;
     记结束原因(res, j);
     return j;
   } catch {
-    console.warn(`[llm] 回来的不是 JSON：${text.slice(0, 200)}`);
+    console.warn(`[llm] 回来的不是 JSON：${抹掉密钥(text, key).slice(0, 200)}`);
     throw new Error("AI 服务回来的东西看不懂（可能网络被拦了，比如要先登录的 Wi-Fi），换个网络或稍后再试");
   }
 }
@@ -423,7 +423,7 @@ async function chatMessagesOnce(cfg: LlmConfig, messages: ToolMessage[], opts: C
   const data = await 读回JSON<{
     choices?: { message?: { content?: string }; finish_reason?: string }[];
     usage?: { completion_tokens_details?: { reasoning_tokens?: number } };
-  }>(res);
+  }>(res, cfg.apiKey);
   const model = 实际模型(res, opts.model ?? cfg.model); // 换了备用就是备用：思考能力、用量、明细都记它头上
   const 键 = 上游键(cfg, model);
 
@@ -469,6 +469,9 @@ function 不该降级(e: unknown): boolean {
   return 换协议也没用(e) || (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError"));
 }
 
+/** 超时换成人话再抛（首发、降级、修 JSON 都走这句，T-0894：原来修 JSON 那次把接口库的英文原话摆到界面上）；别的错原样 */
+const 超时说人话 = (e: unknown): unknown => (e instanceof Error && e.name === "TimeoutError" ? 标超时(Object.assign(new Error("AI 响应超时，请稍后重试"), { name: "TimeoutError" })) : e);
+
 export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts = {}): Promise<unknown> {
   const cfg = await getLlmConfig();
   if (!cfg) throw new Error(AI未启用说法());
@@ -476,12 +479,12 @@ export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts =
   try {
     content = await chatMessagesOnce(cfg, messages, opts, true);
   } catch (e) {
-    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw e.name === "AbortError" ? e : 标超时(new Error("AI 响应超时，请稍后重试"));
+    if (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError")) throw 超时说人话(e);
     // 换个请求体也救不回来的（5xx 已在 chatRaw 重发过、限流、令牌 / 权限）：直接抛，别给出错的上游再加一轮（第三轮 B5）
     if (换协议也没用(e)) throw e;
     // 网关不认 response_format / thinking 时是 4xx：两个都去掉再试一次
     console.warn(`[llm] JSON 调用失败，降级重试：${e instanceof Error ? e.message.slice(0, 160) : e}`);
-    content = await chatMessagesOnce(cfg, messages, { ...opts, thinking: undefined }, false);
+    content = await chatMessagesOnce(cfg, messages, { ...opts, thinking: undefined }, false).catch((e2) => { throw 超时说人话(e2); });
   }
   try {
     return JSON.parse(stripCodeFence(content));
@@ -490,7 +493,7 @@ export async function chatMessagesJSON(messages: ToolMessage[], opts: ChatOpts =
       // 降级只救「请求体不被认」；超时、人点停、5xx / 429 / 令牌这些换协议也没用，直接抛（第四轮 B2）
       if (不该降级(e)) throw e;
       return chatMessagesOnce(cfg, messages, opts, false);
-    });
+    }).catch((e) => { throw 超时说人话(e); });
     try {
       return JSON.parse(stripCodeFence(retry));
     } catch {
@@ -521,7 +524,7 @@ export async function chatTools(
   const res = await chatRaw(cfg, messages, opts, false, false, tools);
   const data = await 读回JSON<{
     choices?: { message?: { content?: string | null; tool_calls?: 工具调用[] }; finish_reason?: string }[];
-  }>(res);
+  }>(res, cfg.apiKey);
   const 模型 = 实际模型(res, opts.model ?? cfg.model);
   await 记托管版一次(data, 模型, opts.feature);
   const m = data.choices?.[0]?.message;
@@ -654,13 +657,10 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
   } catch (e) {
     // 网关不支持 response_format 时表现为 4xx，降级为普通调用再试一次；
     // 网络/超时类错误也顺带走这条兜底（多花一次调用，换少一类需要人排查的失败）
-    if (e instanceof Error && e.name === "TimeoutError") {
-      throw 标超时(new Error("AI 响应超时，请稍后重试"));
-    }
-    if (opts.不重发) throw e;
+    if (opts.不重发 || (e instanceof Error && e.name === "TimeoutError")) throw 超时说人话(e);
     // 5xx 在 chatRaw 里已经原样重发过一次了：再降级重试只是给正在出错的上游多加一倍请求
     if (换协议也没用(e)) throw e;
-    content = await chatOnce(cfg, system, prompt, opts, false);
+    content = await chatOnce(cfg, system, prompt, opts, false).catch((e2) => { throw 超时说人话(e2); });
   }
 
   const cleaned = stripCodeFence(content);
@@ -676,7 +676,7 @@ export async function chatJSON(prompt: string, opts: ChatOpts = {}): Promise<unk
       await chatOnce(cfg, system, repairPrompt, opts, true).catch((e) => {
         if (不该降级(e)) throw e;
         return chatOnce(cfg, system, repairPrompt, opts, false);
-      }),
+      }).catch((e) => { throw 超时说人话(e); }),
     );
     try {
       return JSON.parse(retried);
