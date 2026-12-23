@@ -175,7 +175,10 @@ describe("c2 现值开关下的关键旅程", () => {
     成(await 当("甲", () => 改项目节点("二号项", 从, null, { 期望在: 往, 下一步: { 文字: "约技术会", 时间: 北京(现在 + 天) } })));
     expect(await 项("二号项")).toMatchObject({ ...从, nextStepText: "约技术会", nextStepAt: new Date(现在 + 天) });
     const 痕 = await raw.projectNodeLog.findMany({ where: { projectId: "二号项" }, orderBy: [{ at: "asc" }, { id: "asc" }], select: { fromNode: true, toNode: true, userId: true } });
-    console.log("痕2", JSON.stringify(痕));
+    expect(痕).toEqual([
+      { fromNode: 从.node, toNode: 往.node, userId: id("甲") },
+      { fromNode: 往.node, toNode: 从.node, userId: id("甲") },
+    ]);
     const 页 = await 当("甲", () => 读项目详情(我("甲") as never, "二号项"));
     expect(JSON.stringify(页)).toContain("痛点挖掘");
   });
@@ -193,15 +196,16 @@ describe("c2 现值开关下的关键旅程", () => {
     expect([id("甲"), id("乙")]).toContain(首);
     expect(await 项("三号项")).toMatchObject({ ownerId: 首, awaitAssignAt: null });
     const 首通知 = await 通知(首);
-    console.log("首3", JSON.stringify(首通知));
     expect(首通知.filter((x) => x.kind === "自动分配")).toHaveLength(1);
     await 都拒("撤销分配", () => 撤销自动分配("三号项", r.还原));
     成(await 当("总管", () => 撤销自动分配("三号项", r.还原)));
     expect(await 项("三号项")).toMatchObject({ ownerId: id("上级"), awaitAssignAt: 前(0) });
-    console.log("撤3", JSON.stringify(await 通知(首)));
     expect((await 通知(首)).filter((x) => x.kind === "自动分配")).toHaveLength(0);
 
     const r2 = 成(await 当("总管", 分一次));
+    // 留痕、分配记录的时刻是库默认的真实时间，不跟假时钟走：拨到分配那一刻，超时从它起算
+    await raw.projectNodeLog.updateMany({ where: { projectId: "三号项" }, data: { at: new Date(现在) } });
+    await raw.entLeadAssign.updateMany({ where: { projectId: "三号项" }, data: { createdAt: new Date(现在) } });
     const 原 = r2.toUserId, 新 = 原 === id("甲") ? id("乙") : id("甲");
     let 转 = 0;
     for (let i = 1; i <= 8 && !转; i++) { 到(现在 + i * 30 * 分); 转 = (await 超时转扫一遍(new Date(现在 + i * 30 * 分))).转出; }
@@ -219,12 +223,11 @@ describe("c2 现值开关下的关键旅程", () => {
     const 因 = (await 当("甲", () => 退回原因选项()))[0];
     await 都拒("退回公海", () => 放进公海(["四号客"], 因).then((r) => (r.ok && !r.updated ? { ok: false } : r)));
     const 放 = 成(await 当("甲", () => 放进公海(["四号客"], 因)));
-    console.log("放4", JSON.stringify(放));
     expect((await 客("四号客")).pool).not.toBeNull();
     const 领 = (n: 名) => 当(n, () => 领取(["四号客"]));
     到(现在 + 10 * 分);
     const 自领 = await 领("甲");
-    console.log("自领4", JSON.stringify(自领));
+    expect(自领).toEqual({ ok: false, error: "原负责人不能领回" });
     expect((await 客("四号客")).pool).not.toBeNull();
     await 都拒("领取", () => 领取(["四号客"]).then((r) => (r.ok && !r.updated ? { ok: false } : r)));
     const 得 = 成(await 领("乙"));
@@ -259,7 +262,7 @@ describe("c2 现值开关下的关键旅程", () => {
     expect(await 红数("乙")).toBe(起 + 1);
   });
 
-  it("6. 两份合同 → 回款 → 财务确认回款和结算 → 提成固定，销售和财务的提成表里都有", async () => {
+  it("6. 两份合同 → 回款 → 财务确认结算 → 提成固定，销售和财务的提成表里都有", async () => {
     await 建客户("六号客", "甲");
     await 建项目("六号项", "六号客", "甲", { phase: "订单", node: "首款支付", amount: 100_000, currency: "CNY" });
     const 合同 = (kind: string, amount: number) => 建合同Action("六号项", { kind, amount, currency: "CNY", contractNo: `${kind}-测` });
@@ -267,15 +270,14 @@ describe("c2 现值开关下的关键旅程", () => {
     成(await 当("甲", () => 合同("主合同", 100_000)));
     成(await 当("甲", () => 合同("补充协议", 20_000)));
     const 合同们 = await raw.entProjectContract.findMany({ where: { projectId: "六号项" }, orderBy: { createdAt: "asc" } });
-    const 合计 = 合计合同(合同们 as never, await 项("六号项"));
-    console.log("合6", JSON.stringify(合计));
+    expect(合计合同(合同们 as never, await 项("六号项"))).toMatchObject({ 数: 120_000, 币种: "CNY", 生效份数: 2 });
     expect(合同们.map((x) => x.amount).sort((a, b) => a - b)).toEqual([20_000, 100_000]);
     const 款 = { paidAt: 北京(现在).slice(0, 10), currency: "CNY", amount: 120_000 };
     await 都拒("记回款", () => 记回款("六号项", 款));
     成(await 当("甲", () => 记回款("六号项", 款)));
     const 笔 = await raw.entProjectPayment.findFirstOrThrow({ where: { projectId: "六号项" } });
-    await 都拒("确认回款", () => 确认回款Action(笔.id, "cash"), ["盯人", "教练", "甲"]);
-    成(await 当("财务", () => 确认回款Action(笔.id, "cash")));
+    // c2 没有凭证那个开关：逐笔确认回款谁都做不了，财务确认的是结算（下面）
+    await 都拒("确认回款", () => 确认回款Action(笔.id, "cash"), ["盯人", "教练", "甲", "财务"]);
     const 底 = () => 存项目底价("六号项", 80_000);
     await 都拒("填底价", 底);
     成(await 当("甲", 底));
@@ -301,7 +303,6 @@ describe("c2 现值开关下的关键旅程", () => {
     for (const c of ["内公海客", "外海客"]) await raw.customerPool.create({ data: { customerId: c, userId: id("总管"), reason: "手动", at: 前(1) } });
     const 列 = async (n: 名) => JSON.stringify(await 当(n, () => 读公海页(我(n) as never, {}, 1, 20)));
     const 有 = async (n: 名) => { const s = await 列(n); return ["内公海客", "外海客"].map((c) => s.includes(c)); };
-    console.log("海8", await 列("甲"));
     expect({ 甲: await 有("甲"), 外: await 有("外"), 总管: await 有("总管") }).toEqual({ 甲: [true, false], 外: [false, true], 总管: [true, true] });
     for (const [n, c] of [["甲", "外海客"], ["外", "内公海客"]] as const) {
       await 都拒("领别线公海", () => 领取([c]).then((r) => (r.ok && !r.updated ? { ok: false } : r)), [n]);
