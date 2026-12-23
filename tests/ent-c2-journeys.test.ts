@@ -285,7 +285,7 @@ describe("c2 现值开关下的关键旅程", () => {
     const 底 = () => 存项目底价("六号项", 80_000, { 结算币种: null, 底价: null, 底价币种: null });
     await 都拒("填底价", 底);
     成(await 当("甲", 底));
-    const 分配 = () => 存提成分配("六号项", [{ userId: id("甲"), percent: 100 }] as never);
+    const 分配 = () => 存提成分配("六号项", { [id("甲")]: 100 });
     await 都拒("分提成", 分配);
     成(await 当("总管", 分配));
     const 填 = () => 填项目结算("六号项", { 结算金额: 120_000, 币种: "CNY" });
@@ -297,8 +297,14 @@ describe("c2 现值开关下的关键旅程", () => {
     const 固 = await raw.entCommission.findUniqueOrThrow({ where: { projectId: "六号项" } });
     expect(固).toMatchObject({ fixedDeal: 120_000, fixedBase: 80_000 });
     expect(固.fixedAt).not.toBeNull();
-    const 表 = (n: 名) => 当(n, async () => JSON.stringify((await TOOLS.find((t) => t.name === "query_records")!.run({ 表: "提成" }, { userId: id(n), userName: n, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never) as { data: unknown }).data));
-    console.log("表6", await 表("甲"), await 表("财务"), await 表("盯人"), await 表("教练"));
+    const 提成表 = (n: 名) => 当(n, async () => {
+      const ctx = { userId: id(n), userName: n, b: { ...DEFAULT_BUSINESS, projectMode: true }, recordOffset: 0, proposals: [] } as never;
+      const r = (await TOOLS.find((t) => t.name === "query_records")!.run({ 表: "提成" }, ctx)) as { data: unknown };
+      return JSON.stringify(r.data).includes(String(固.fixedTotal));
+    });
+    expect(固.fixedTotal).toBeGreaterThan(0);
+    expect({ 甲: await 提成表("甲"), 财务: await 提成表("财务"), 乙: await 提成表("乙"), 盯人: await 提成表("盯人"), 教练: await 提成表("教练") })
+      .toEqual({ 甲: true, 财务: true, 乙: false, 盯人: false, 教练: false });
   });
 
   it("8. 内贸、外贸互相看不到公海：列表、领取都分线", async () => {
