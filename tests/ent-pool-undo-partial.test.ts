@@ -117,7 +117,7 @@ const 挂移交 = (customerId: string) => prisma.entHandover.create({
   data: { kind: "转让", fromUserId: 丙, toUserId: 甲, byUserId: 丙, customerIds: JSON.stringify([customerId]), counts: JSON.stringify({ 客户: 1 }) },
 });
 
-it("出错的混着已转走、刚撤回、移交没了结的：通知只列还在他名下的；再点一次撤完，通知收回", async () => {
+it("出错的混着已转走、刚撤回、移交没了结的：通知只列还在他名下的；再点一次撤完，移交没了结那位还在他名下，通知留着只列他", async () => {
   const { 原, 序, 撤 } = await 分(5);
   const [, 出错, 转走, 撤回过, 移交中] = 序;
   expect(await 撤(原.filter((x) => x.id === 撤回过))).toMatchObject({ ok: true, updated: 1 });
@@ -132,10 +132,27 @@ it("出错的混着已转走、刚撤回、移交没了结的：通知只列还�
 
   m.坏.clear();
   expect(await (r as { 再撤: () => Promise<unknown> }).再撤()).toMatchObject({ ok: true, updated: 1 });
+  const 末 = await 通知();
+  expect(末).toHaveLength(1);
+  expect(末[0]).toMatchObject({ title: "总管某 把公海里的客户分给你：客户5", body: "", link: `/customers/${移交中}` });
+});
+
+it("连着两次没撤完：移交没了结那位一直列着；他也转走后再点，通知收回", async () => {
+  const { 原, 序, 撤 } = await 分(3);
+  await 挂移交(序[2]);
+  m.坏.add(序[0]); m.坏.add(序[1]);
+  const 一 = await 能再撤(原, 撤)();
+  m.坏.delete(序[0]);
+  const 二 = await (一 as { 再撤: () => Promise<unknown> }).再撤();
+  expect(二).toMatchObject({ ok: true, updated: 1, 没撤完: [序[1]] });
+  expect((await 通知())[0]).toMatchObject({ title: "总管某 把公海里 2 个客户分给你", body: "客户2、客户3" });
+  m.坏.clear();
+  await prisma.customer.update({ where: { id: 序[2] }, data: { salesOwnerId: 甲 } });
+  expect(await (二 as { 再撤: () => Promise<unknown> }).再撤()).toMatchObject({ ok: true, updated: 1 });
   expect(await 通知()).toHaveLength(0);
 });
 
-it("一位都没撤成也认得出：再点之前出错那位被转走了，通知收回", async () => {
+it("一位都没撤成也认得出：再点之前出错那位被转走了，通知只列移交没了结那位", async () => {
   const { 原, 序, 撤 } = await 分(2);
   await 挂移交(序[1]);
   m.坏.add(序[0]);
@@ -145,7 +162,9 @@ it("一位都没撤成也认得出：再点之前出错那位被转走了，通�
   m.坏.clear();
   await prisma.customer.update({ where: { id: 序[0] }, data: { salesOwnerId: 甲 } });
   expect(await (r as { 再撤: () => Promise<unknown> }).再撤()).toMatchObject({ ok: false });
-  expect(await 通知()).toHaveLength(0);
+  const 末 = await 通知();
+  expect(末).toHaveLength(1);
+  expect(末[0]).toMatchObject({ title: "总管某 把公海里的客户分给你：客户2", link: `/customers/${序[1]}` });
 });
 
 describe("公海页撤项目", () => {
@@ -183,7 +202,7 @@ describe("公海页撤项目", () => {
     expect(await 通知()).toHaveLength(0);
   });
 
-  it("整包里一位客户出错、一位移交没了结：正文留着「也一起给你了」；随客户没撤不重复数；整包再点收回通知", async () => {
+  it("整包里一位客户出错、一位移交没了结：正文留着「也一起给你了」；随客户没撤不重复数；整包再点后通知只列移交没了结那位的", async () => {
     await 开项目模式();
     const 位 = [await 建(1, ["甲一", "乙一"]), await 建(2, ["甲二", "乙二"]), await 建(3, ["甲三", "乙三"])];
     const 管 = m.user;
@@ -208,6 +227,8 @@ describe("公海页撤项目", () => {
     const 二 = await 撤销公海项目("分配", [点的[1]], 丙, { ...r.整包!, 原: r.整包!.原.filter((x) => x.id === 位[1].c) });
     expect(二).toMatchObject({ ok: true, updated: 1 });
     expect(await Promise.all(位[1].项目.map(在公海))).toEqual([true, true]);
-    expect(await 通知()).toHaveLength(0);
+    const 末 = await 通知();
+    expect(末).toHaveLength(1);
+    expect(末[0]).toMatchObject({ title: "总管某 把公海里的项目分给你：甲三", body: "客户也一起给你了。名下 1 个公海里的项目也一起给你了。", link: `/projects/${点的[2]}` });
   });
 });
