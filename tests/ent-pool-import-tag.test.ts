@@ -299,6 +299,22 @@ describe("公海列表小标 + 筛选（第二阶段）", () => {
     expect(筛.属性数.全部).toBe(2);
   });
 
+  it("按名单一条一行：同一位客户一个带标、一个不带，只有带标的那条显示、筛后剩 1 条；看不了小标的人都不带（T-0883）", async () => {
+    const c = await 客户(乙.id);
+    const 标的 = await 项目(乙.id, c, 导入);
+    const 不标 = await 项目(乙.id, c, 导入);
+    await 放进公海([c], 够);
+    await raw.project.update({ where: { id: 不标 }, data: { poolTagAt: null } });
+    const 名单读 = (sp: Record<string, string>, 看小标: boolean) => 读公海页(老板, sp, 1, 50, { open: "1" }, { 看小标 });
+    const 全 = await 名单读({}, true);
+    expect(全.行.map((r) => r.projectId).sort()).toEqual([标的, 不标].sort());
+    expect(全.行.filter((r) => r.导入未沟通).map((r) => r.projectId)).toEqual([标的]);
+    const 筛 = await 名单读({ 导入未沟通: "1" }, true);
+    expect(筛.行.map((r) => r.projectId)).toEqual([标的]);
+    expect(筛.总数).toBe(1);
+    expect((await 名单读({}, false)).行.some((r) => r.导入未沟通)).toBe(false);
+  });
+
   it("销售（不能看小标）：行不带这一格，带筛选参数也忽略（总数不变）", async () => {
     await 造三();
     const 全 = await 读({ 导入未沟通: "1" }, false);

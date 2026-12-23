@@ -109,7 +109,7 @@ beforeAll(async () => {
         客户:[{id:'c'+(i+1),name:(i===24?'独特客户':'某某超长公司名'.repeat(6))+(i+1),项目数:0}],项目:[],其余:{线索:0,渠道:0,主渠道:0,待办:0}}));
       根=根||createRoot(document.getElementById('root'));
       根.render(<ConfigProvider locale={zhCN}><App><BusinessProvider value={DEFAULT_BUSINESS}>
-        <HandoverView 人们={人们} 候选={[{id:'x',name:'接手甲'}]} 项目模式={false} 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
+        <HandoverView 人们={人们} 候选={[{id:'x',name:'接手甲'}]} 项目模式={n===4} 系统管理员 下属={[]}/></BusinessProvider></App></ConfigProvider>);
     };`);
   重复包 = await 打包(`
     import React from 'react';import {createRoot} from 'react-dom/client';import {App,ConfigProvider} from 'antd';import zhCN from 'antd/locale/zh_CN';
@@ -157,6 +157,17 @@ for (const width of [1440, 1024]) {
     } finally { await page.close(); }
   }, 60_000);
 }
+
+it("返回链接：项目模式开着回项目，没开回客户列表（/projects 没开时是 404，T-0883）", async () => {
+  for (const [n, 去, 字] of [[4, "/projects", "返回项目"], [5, "/customers", "返回客户列表"]] as const) {
+    const { page } = await 开(1440, 交接包, n);
+    try {
+      const 回 = page.getByTestId("handover-back");
+      expect(await 回.getAttribute("href")).toBe(去);
+      expect((await 回.innerText()).trim()).toBe(字);
+    } finally { await page.close(); }
+  }
+}, 60_000);
 
 it("离职成员不多（5 位以内）：不摆搜索条，页面其余照旧", async () => {
   const { page, errors } = await 开(1440, 交接包, 5, ["src/app/(app)/projects/handover/handover.css"]);

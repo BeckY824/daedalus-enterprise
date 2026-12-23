@@ -65,7 +65,7 @@ export default function HandoverView({ 人们, 候选, 平均候选 = {}, 平均
   const { 本页, 页: 当前页 } = 分页(筛后, 页);
   return (
     <div className="wmod-page wmod-ctl">
-      <Link href="/projects" className="plans-back ho-back" data-testid="handover-back"><ArrowLeftOutlined />返回项目<LinkPending /></Link>
+      <Link href={项目模式 ? "/projects" : "/customers"} className="plans-back ho-back" data-testid="handover-back"><ArrowLeftOutlined />{项目模式 ? "返回项目" : `返回${b.customer}列表`}<LinkPending /></Link>
       <PageHead
         title="离职交接"
         subtitle={`已离职成员名下还没交走的${b.customer}${项目模式 ? "和项目" : ""}：${系统管理员 ? "系统管理员看全部" : "你是他们的直属上级"}，给每条选接手人，或一键全部交给一个人；接手人确认后才转过去`}

@@ -33,7 +33,7 @@ import { 统计按未收窄范围算 } from "@/lib/enterprise/coach-scope-stats"
 
 export type 节点格 = { phase: 阶段; node: string; count: number; amount: number };
 /** 待认领（pending-claim.ts，E-564）：他名下 11-17 补建批次里没人接手的在推项目，不算在 线索 / 商机 / 订单 里（数据页按人排待认领 = true 时整个不算，这一列恒 0） */
-export type 人行现在 = { id: string; name: string; 线索: number; 商机: number; 订单: number; 商机金额: number; 订单金额: number; 待认领: number };
+export type 人行现在 = { id: string; name: string; 线索: number; 商机: number; 订单: number; 商机金额: number; 订单金额: number; 待认领: number; /** 金额待核的单数（已含在金额里）；没有 = 不给 */ 商机待核?: number; 订单待核?: number };
 
 export type 项目现在 = {
   阶段: { phase: 阶段; count: number; amount: number }[];
@@ -311,7 +311,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     后售那些,
     流失去向们(范围),
     // 待核单只数展示币种 = 本位币的（外币单的金额不进合计，不该算进「含待核 N 单」），所以按展示币种分组再筛
-    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency"] as const, 开, 合同开), 只看 === undefined ? 限线公海数(看的人, 并条件(在公海条件, { result: null })) : null,
+    按展示金额分组(prisma, 并条件(在跟条件, { amountPending: true, phase: { in: ["商机", "订单"] } }, ...(开 ? [{ NOT: 订单取结算条件 }] : []), ...(遮条 ? [{ NOT: 遮条 }] : [])), ["phase", "currency", "ownerId"] as const, 开, 合同开), 只看 === undefined ? 限线公海数(看的人, 并条件(在公海条件, { result: null })) : null,
   ]);
   const 后 = 后售分组(后售行们, 开);
   const [不在公海, 在公海, 结了组, 领走的历史] = [
@@ -356,6 +356,8 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
     else if (p.phase === "订单") { r.订单 += p.n; r.订单金额 += 钱(p); }
     人.set(p.ownerId, r);
   }
+  for (const g of 待核组) { // 待核单数分到负责人头上（只数本位币、遮着的不数，同合计那份）
+    const r = g.currency === 本位币 && g._count._all ? 人.get(g.ownerId as string) : undefined, k = g.phase === "商机" ? "商机待核" as const : "订单待核" as const; if (r) r[k] = (r[k] ?? 0) + g._count._all; }
   for (const r of 人.values()) {
     r.线索 = Math.max(0, r.线索 - (待.get(`${r.id}|线索`) ?? 0));
     r.商机 = Math.max(0, r.商机 - (待.get(`${r.id}|商机`) ?? 0));
@@ -395,7 +397,7 @@ async function 项目现在内(本位币: string, 只看?: 只看谁, 批次?: �
 }
 
 export type 段桶 = { label: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number };
-export type 人行一段 = { id: string; name: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number };
+export type 人行一段 = { id: string; name: string; 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 没成: number; 交付金额待核?: number };
 
 export type 项目一段 = {
   合计: { 新建: number; 转商机: number; 转订单: number; 成功交付: number; 交付金额: number; 线索流失: number; 丢单: number; 异常状态: number; 交付金额待核?: number };
@@ -443,8 +445,7 @@ export function 加总一段(
   };
 
   for (const p of 新) {
-    进桶(p.createdAt, "新建");
-    行(p.ownerId).新建++;
+    进桶(p.createdAt, "新建"); 行(p.ownerId).新建++;
   }
   const 数过 = new Set<string>();
   for (const l of 变) {
@@ -456,8 +457,7 @@ export function 加总一段(
   }
   const 合计 = { 新建: 新.length, 转商机: 0, 转订单: 0, 成功交付: 0, 交付金额: 0, 线索流失: 0, 丢单: 0, 异常状态: 0 };
   for (const k of 数过) 合计[k.startsWith("转商机") ? "转商机" : "转订单"]++;
-  let 外币 = 0;
-  let 交付待核 = 0;
+  let 外币 = 0, 交付待核 = 0;
   for (const p of 结) {
     const r = (是交付(p.result) ? "成功交付" : p.result) as "成功交付" | "线索流失" | "丢单" | "异常状态";
     if (!(r in 合计)) continue;
@@ -468,8 +468,8 @@ export function 加总一段(
       const 算 = 钱.币种 === 本位币 ? 钱.数 : 0;
       if (钱.币种 !== 本位币 && 钱.数 > 0) 外币++;
       合计.交付金额 += 算;
-      if (钱.币种 === 本位币 && 待核算数(p)) 交付待核++;
       const x = 行(p.ownerId);
+      if (钱.币种 === 本位币 && 待核算数(p)) { 交付待核++; x.交付金额待核 = (x.交付金额待核 ?? 0) + 1; }
       x.成功交付++;
       x.交付金额 += 算;
     } else if (r === "线索流失" || r === "丢单") 行(p.ownerId).没成++;
