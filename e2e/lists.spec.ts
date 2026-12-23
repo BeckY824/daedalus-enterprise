@@ -183,7 +183,7 @@ test("J-020 批量改状态：提示条点「撤销」，两位各回各的原�
     const 下拉 = page.locator(".ant-dropdown:not(.ant-dropdown-hidden)");
     await 下拉.waitFor({ state: "visible" });
     // 下拉还在弹出的动画里时点下去会落空：等它停稳
-    await page.waitForTimeout(300);
+    await expect(下拉).not.toHaveClass(/ant-slide-[\w-]+-(appear|enter)/);
     await 下拉.getByRole("menuitem", { name: "意向较高" }).click();
     await expect(page.locator(".ant-message")).toContainText("已改为「意向较高」");
     await expect.poll(状态).toEqual(["意向较高", "意向较高"]);
@@ -399,7 +399,8 @@ test.describe("配了 AI 的首页", () => {
     await expect(一轮).toBeVisible({ timeout: 20_000 });
     await expect(page.locator(".cli-welcome")).toHaveCount(0);
     // 等这一轮落定（打不通的模型会很快回一句出错）
-    await page.waitForTimeout(1500);
+    await expect(一轮.locator('.ais[data-state="error"], .ais[data-state="done"], .cli-err').first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".cli-stop")).toHaveCount(0);
     const 轮 = (await 一轮.boundingBox())!;
     const 输入 = (await page.locator(".cli-composer").boundingBox())!;
     expect(输入.y - (轮.y + 轮.height), "最后一轮和输入框之间空了一大片").toBeLessThan(80);
